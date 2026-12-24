@@ -483,7 +483,7 @@ app's cgroup, and reconnects from a kernel thread, so it can't be a firewall app
 | Share list, export list | test server on VM 125 | Samba's `Public` and `Private`, its export; reached over a veth to a network namespace, not over the LAN |
 | `share-mount` / `share-unmount` | VM 125 (kernel 6.12) against that server | guest, password, wrong password (`share.denied`), NFS 4.2, writing as the user, refusals (public address, `..`, a folder that isn't a share) |
 | The page and the sheet in a real `lord-server` | VM 125, a private headless session (as root with `--user`, so with the admin helper), built with `LAN_ANY_LINK` so the veth counted | the list, Connect as guest, with a typed password, NFS, ⏏, the keyring's "not remembered" note, a dead server |
-| Guest, and a slow share (#390, #491; in development) | a PROXMOX2 test machine (kernel 7.0), Samba 4.22 in a private network namespace; `build/lan-guest-test` | the Guest account after a refused anonymous session (mount and write), the anonymous session still first, a share delayed with `netem` (300 ms per round trip with another call asking, and 1 s) no longer stat'd read-only, a wrong password and a guest with nowhere to go refused, another local user can't reach the mount; the list through Guest only against the fake server (Samba refuses IPC$ to guests whenever it refuses anonymous sessions) |
+| Guest, and a slow share (#390, #491; since 0.8.10.3) | a PROXMOX2 test machine (kernel 7.0), Samba 4.22 in a private network namespace; `build/lan-guest-test` | the Guest account after a refused anonymous session (mount and write), the anonymous session still first, a share delayed with `netem` (300 ms per round trip with another call asking, and 1 s) no longer stat'd read-only, a wrong password and a guest with nowhere to go refused, another local user can't reach the mount; the list through Guest only against the fake server (Samba refuses IPC$ to guests whenever it refuses anonymous sessions) |
 | Parsers | `build/lan-test` under ASan/UBSan | every format against crafted, truncated and 40,000 damaged answers |
 
 **Not tested:** a real SMB or NFS server on the LAN (the only ones there refuse anonymous sessions, and the
@@ -566,7 +566,7 @@ A file downloaded, or made by the Terminal or another app, appears in the folder
   `fs.listAsync` every 3 s (5 s on a share) and redrawn only when names, sizes or dates changed; each tick tries to
   watch it again. A Cloud account's folder is not polled here (its once-a-minute listing from rclone stays). Deeper
   columns and unfolded folders that don't fit are listed again only with the shown folder.
-## Split view (in development)
+## Split view (since 0.8.10.3)
 
 F3 or View → Split View shows two panes side by side in one window (`apps/files/splitmodel.js`, `splitpane.jsx`).
 

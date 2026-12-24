@@ -35,6 +35,7 @@
 #include "caret.h"
 #include "grapheme.h"
 #include "../admin.h"
+#include "../conffile.h"
 #include "../secret/secfield.h"
 #include "../secret/secuse.h"
 #include "../hands/hands.h"
@@ -3258,12 +3259,8 @@ static JSValue f_users_list(JSContext *c, JSValueConst this_val, int argc, JSVal
     }
     endpwent();
     JS_SetPropertyStr(c, o, "users", arr);
-    char au[40] = "";
-    size_t len;
-    char *conf = read_small("/etc/lordos/session.conf", 4096, &len);
-    const char *a = conf ? strstr(conf, "AUTOLOGIN=") : NULL;
-    if (a) { a += 10; size_t k = strspn(a, "abcdefghijklmnopqrstuvwxyz0123456789_-"); if (k < sizeof au) { memcpy(au, a, k); au[k] = 0; } }
-    free(conf);
+    char au[64];                        /* read as lord-sessiond reads it at boot (conffile.h) */
+    conf_file_value("/etc/lordos/session.conf", "AUTOLOGIN", 1, au, sizeof au);
     JS_SetPropertyStr(c, o, "autologin", JS_NewString(c, au));
     /* Settings → Users & Login → Start in text mode (the boot-text action; docs/SESSIONS.md, "Text mode") */
     JS_SetPropertyStr(c, o, "textMode", JS_NewBool(c, access("/etc/lordos/text-mode", F_OK) == 0));

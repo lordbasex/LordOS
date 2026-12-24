@@ -278,6 +278,14 @@ export const SCROLL_GUTTER = 11;
 // changes height, as a window does when it shrinks for the on-screen keyboard. A wheel scroll with a
 // field focused doesn't ask.
 const ScrollReveal = createContext(null);
+// The views that are scrolled away from their start, measured again a moment after any commit: contents that get
+// shorter by themselves (Settings → Android once Android is removed) tell the view nothing, and it stayed past their
+// end, blank, until something redrew it (QA 0.8.10.3 R9). One timer for all of them, and none while all are at the top.
+const scrolledViews = new Set();
+let scrolledTimer = 0;
+onCommit(() => {
+  if (scrolledViews.size && !scrolledTimer) scrolledTimer = setTimeout(() => { scrolledTimer = 0; for (const fn of [...scrolledViews]) fn(); }, 50);
+});
 export function ScrollView({ style, contentStyle, children, scrollRef, gutter, resetKey, resetTo, onScroll, onWheel, focusable, horizontal = false }) {
   const t = useTheme();
   const mode = scrollbarMode(t.scrollBars);
@@ -308,6 +316,14 @@ export function ScrollView({ style, contentStyle, children, scrollRef, gutter, r
   useEffect(() => { const id = setTimeout(measure, 50); return () => clearTimeout(id); });
   const max = Math.max(0, metrics.content - metrics.view);
   const y = Math.min(offset, max);
+  const measureNow = useRef(measure);
+  measureNow.current = measure;
+  useEffect(() => {
+    if (!(y > 0)) return undefined;
+    const fn = () => measureNow.current();
+    scrolledViews.add(fn);
+    return () => scrolledViews.delete(fn);
+  }, [y > 0]);
   const geom = thumbGeometry(metrics.view, metrics.content, y);
 
   // ---- showing and hiding ----

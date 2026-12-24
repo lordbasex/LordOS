@@ -393,7 +393,7 @@
   "write.why": "क्या हुआ",
   "general.moreLanguages": "और भाषाएँ",
   "general.langSince": "{name} के लिए LordOS {v} या नई इमेज चाहिए।",
-  "err.langImage": "यह इमेज उस भाषा में शुरू नहीं हो सकती: English, Español या Português चुनें, या नई इमेज।",
+  "err.langImage": "यह इमेज उस भाषा में शुरू नहीं हो सकती: English, Español (Argentina) या Português चुनें, या नई इमेज।",
   "device.pi": "Raspberry Pi",
   "device.piCount": "{n} मॉडल समर्थित",
   "device.piNext": "आगे आप मॉडल चुनते हैं। वे एक ही LordOS इमेज उपयोग करते हैं; मॉडल सही सुझाव और कूलिंग विकल्प तय करता है।",

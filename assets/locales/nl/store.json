@@ -1,4 +1,8 @@
 {
+  "job.keepOn": "Zet de computer niet uit en start hem niet opnieuw op tot dit klaar is.",
+  "unfinished.title": "Een update is onderbroken",
+  "unfinished.text": "Sommige pakketten zijn half bijgewerkt, waarschijnlijk omdat de computer midden in een update opnieuw is gestart. Rond de update nu af; de andere updates worden ook geïnstalleerd.",
+  "unfinished.finish": "Update afronden",
   "ai.addSource": "Voeg de repository van de maker toe",
   "ai.adding": "Toevoegen…",
   "ai.intro": "De selectie AI-hulpmiddelen van LordOS: agents die met je meeprogrammeren, editors en engines die modellen draaien en spraak omzetten in tekst op deze computer. Apps waarvan de maker een ondertekende repository heeft, komen daarvandaan, met de sleutel van de maker vastgelegd door LordOS; de andere komen uit de ondertekende repository van LordOS, door LordOS gebouwd uit geverifieerde bronnen of gekopieerd na controle van de handtekening van de maker.",

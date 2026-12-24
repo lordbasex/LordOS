@@ -209,8 +209,8 @@ int  gpu_frost_image(GpuTex *t, float dx, float dy, float dw, float dh, float sx
 void gpu_read_next(uint32_t *px, int w, int h);
 int  gpu_read_done(void);
 
-/* Direct scanout of a fullscreen dmabuf (without composing). done(data) is called when
- * the buffer leaves the screen. 0 if the flip was sent. */
+/* Direct scanout of a fullscreen dmabuf (without composing). 0 if the flip was sent: done(data) is called when the
+ * buffer leaves the screen. -1 if it can't be shown: done is never called, nothing changed, and the frame is composed. */
 int  gpu_scanout(const GpuDmabuf *d, void (*done)(void *), void *data);
 /* The same, and tear = 1 flips it without waiting for vblank when the driver can (tearing-control-v1's "async", a
  * fullscreen game; docs/WAYLAND.md, "Frame timing"). gpu_flip_torn: the last flip was one (no vblank's time). */

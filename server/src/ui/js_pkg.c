@@ -717,7 +717,38 @@ static JSValue f_owner_of_app(JSContext *c, JSValueConst this_val, int argc, JSV
     return o;
 }
 
+/* warmOwnersAsync() -> req: dpkg's file lists read on an fsasync.c worker (over a thousand files: 770 ms on a slow
+ * computer), for the ownerOfApp calls after its answer. No arguments; nothing of this file's state is touched there. */
+static char *owners_warm_job(const char *arg) {
+    (void)arg;
+    dpkg_owner_warm(DPKG_INFO);
+    return strdup("{}");
+}
+static JSValue f_warm_owners_async(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val; (void)argc; (void)argv;
+    char err[256] = "";
+    int req = fsasync_submit_fn(owners_warm_job, "", err, sizeof err);
+    if (req < 0) return js_throw_line(c, err);
+    return JS_NewInt32(c, req);
+}
+
+/* unfinished() -> true when an update was cut short and nobody is finishing it (status.h dpkg_unfinished): Store →
+ * Updates offers to finish it. Read-only, no arguments. */
+static JSValue f_unfinished(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val; (void)argc; (void)argv;
+    return JS_NewBool(c, dpkg_unfinished("/var/lib/dpkg", NULL, 0, NULL) == 2 && !dpkg_running("/var/lib/dpkg"));
+}
+
+/* installing() -> true while someone holds dpkg's front-end lock (sdk/power.jsx: Restart and Shut Down warn). */
+static JSValue f_installing(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val; (void)argc; (void)argv;
+    return JS_NewBool(c, dpkg_running("/var/lib/dpkg"));
+}
+
 static const JSCFunctionListEntry pkg_funcs[] = {
+    JS_CFUNC_DEF("installing", 0, f_installing),
+    JS_CFUNC_DEF("unfinished", 0, f_unfinished),
+    JS_CFUNC_DEF("warmOwnersAsync", 0, f_warm_owners_async),
     JS_CFUNC_DEF("ownerOfApp", 1, f_owner_of_app),
     JS_CFUNC_DEF("releaseNotes", 2, f_release_notes),
     JS_CFUNC_DEF("featured", 0, f_featured),

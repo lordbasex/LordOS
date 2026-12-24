@@ -9,8 +9,9 @@
  *                                   through lordos-guest to lord-server's clipboard, and the next lordos-guest hands it
  *                                   back; a peer that doesn't hold the port gets no clipboard (--direct, at its end)
  * Then: the hello says "windows", the app list and the window list arrive; launching a token that isn't listed opens
- * nothing; launching a listed app opens its window; a move puts its content where asked; an action on an id that
- * isn't listed changes nothing; close takes it away. Exit 0 when all of it held. */
+ * nothing; launching a listed app opens its window; apps mode goes on, as the host has it before it moves anything, and
+ * each move puts the content exactly where asked and leaves it there, under where the guest's own bars were too; an
+ * action on an id that isn't listed changes nothing; close takes it away. Exit 0 when all of it held. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -54,6 +55,8 @@ static void send_frame(uint16_t kind, const uint8_t *p, size_t n) {
     if (write(fd, h, AG_HEAD) != AG_HEAD || (n && write(fd, p, n) != (ssize_t)n)) { fprintf(stderr, "write failed\n"); exit(1); }
 }
 
+static void note_place(void);
+
 /* reads frames for up to ms; returns early once done() says so */
 static int pump(int ms, int (*done)(void)) {
     long long end = now_ms() + ms;
@@ -75,7 +78,7 @@ static int pump(int ms, int (*done)(void)) {
             if (!k) break;
             if (f.kind == AGK_HELLO) { hello_windows = memmem(f.data, f.len, " windows", 8) != NULL; hello_clip = (ag_hello_caps(f.data, f.len) & AG_HELLO_CLIPBOARD) && !(ag_hello_caps(f.data, f.len) & AG_HELLO_CLIPX); }
             else if (f.kind == AGK_CLIP) { clip_in = 1; snprintf(clip_text, sizeof clip_text, "%.*s", (int)(f.len < 255 ? f.len : 255), (const char *)f.data); }
-            else if (f.kind == LAG_WINDOWS) { if (lag_winlist_read(f.data, f.len, &wl)) { fprintf(stderr, "a window list that doesn't parse\n"); fails++; } else have_list = 1; }
+            else if (f.kind == LAG_WINDOWS) { if (lag_winlist_read(f.data, f.len, &wl)) { fprintf(stderr, "a window list that doesn't parse\n"); fails++; } else { have_list = 1; note_place(); } }
             else if (f.kind == LAG_APPLIST) { if (lag_applist_read(f.data, f.len, &al)) { fprintf(stderr, "an app list that doesn't parse\n"); fails++; } else have_apps = 1; }
             else if (f.kind == LAG_WINICON) { uint32_t id; uint16_t w, h; const uint8_t *px; if (lag_winicon_parse(f.data, f.len, &id, &w, &h, &px)) fails++; else icons++; }
             memmove(buf, buf + k, have - (size_t)k);
@@ -87,6 +90,24 @@ static int pump(int ms, int (*done)(void)) {
 static int ready(void) { return hello_windows && have_list && have_apps; }
 static int base_n;
 static uint32_t new_id;
+/* every place the watched window was seen at since the last move was asked, for a failure's report: a window that never
+ * got there, one that got there and left, and one that came late are three different faults */
+static struct { long long t; int x, y, w, h; } seen[24];
+static int nseen;
+static long long asked;
+static void note_place(void) {
+    if (!new_id || !asked) return;
+    for (int i = 0; i < wl.n; i++) {
+        const LagWinEntry *w = &wl.w[i];
+        if (w->id != new_id) continue;
+        const int k = nseen - 1;
+        if (k >= 0 && seen[k].x == w->x && seen[k].y == w->y && seen[k].w == w->w && seen[k].h == w->h) return;
+        if (nseen == (int)(sizeof seen / sizeof *seen)) return;
+        seen[nseen].t = now_ms() - asked;
+        seen[nseen].x = w->x; seen[nseen].y = w->y; seen[nseen].w = w->w; seen[nseen].h = w->h;
+        nseen++;
+    }
+}
 static int grew(void) {
     if (wl.n <= base_n) return 0;
     for (int i = 0; i < wl.n; i++) if (wl.w[i].flags & LAGW_FOCUSED) { new_id = wl.w[i].id; return 1; }
@@ -94,8 +115,9 @@ static int grew(void) {
     return 1;
 }
 static const LagWinEntry *find(uint32_t id) { for (int i = 0; i < wl.n; i++) if (wl.w[i].id == id) return &wl.w[i]; return NULL; }
-static int tx = 100, ty = 140, tw = 420, th = 300;      /* where the move puts the content (another place through the relay) */
-static int moved(void) { const LagWinEntry *w = find(new_id); return w && abs(w->x - tx) <= 2 && abs(w->y - ty) <= 2 && abs(w->w - tw) <= 2 && abs(w->h - th) <= 2; }
+static int tx, ty, tw, th;          /* where the move puts the content */
+/* exact at 100 %, what the test runs at: the host draws its window over these very pixels */
+static int moved(void) { const LagWinEntry *w = find(new_id); return w && w->x == tx && w->y == ty && w->w == tw && w->h == th; }
 static int gone(void) { return !find(new_id); }
 
 static void launch(const char *tok) { uint8_t b[LAG_TOKEN_MAX + 2]; size_t n = lag_launch_write(tok, b, sizeof b); send_frame(LAG_LAUNCH, b, n); }
@@ -161,6 +183,7 @@ static int clip_test(const char *bin, const char *link) {
 }
 
 int main(int argc, char **argv) {
+    setvbuf(stdout, NULL, _IOLBF, 0);       /* in order with the failures (stderr), into a file too */
     if (argc == 4 && !strcmp(argv[1], "--clip")) { clip_test(argv[2], argv[3]); printf("guestwin-client --clip: %d failed\n", fails); return fails ? 1 : 0; }
     if (argc != 3) { fprintf(stderr, "usage: guestwin-client --direct|--host PATH\n"); return 2; }
     struct sockaddr_un a = { .sun_family = AF_UNIX };
@@ -191,18 +214,39 @@ int main(int argc, char **argv) {
     CHECK(pump(10000, grew), "launching a listed app opens its window (id %u, %d windows)", new_id, wl.n);
     const LagWinEntry *w = find(new_id);
     if (w) printf("  window: \"%s\" (%s) %d,%d %dx%d flags %u\n", w->title, w->app, w->x, w->y, w->w, w->h, w->flags);
-    if (strcmp(argv[1], "--direct")) { tx = 230; ty = 210; tw = 480; th = 360; }
-    act(new_id, LAGA_MOVE, tx, ty, tw, th);
-    CHECK(pump(5000, moved), "a move puts the content at %d,%d %dx%d", tx, ty, tw, th);
+    pump(500, NULL);                        /* where the desktop's own placing leaves it (a tile) */
     w = find(new_id);
-    if (w) printf("  now: %d,%d %dx%d\n", w->x, w->y, w->w, w->h);
+    if (w) printf("  settled: %d,%d %dx%d\n", w->x, w->y, w->w, w->h);
+    uint8_t on = 1;
+    send_frame(LAG_APPS, &on, 1);
+    pump(500, NULL);
+    /* the second one puts the title bar where the desktop's own top bar was; the third only moves, its size kept */
+    static const int to[2][3][4] = { { { 100, 140, 420, 300 }, { 60, 66, 420, 320 }, { 330, 90, 420, 320 } },
+                                     { { 230, 210, 480, 360 }, { 40, 70, 480, 340 }, { 300, 96, 480, 340 } } };
+    const int via = strcmp(argv[1], "--direct") != 0;
+    for (int i = 0; i < 3; i++) {
+        tx = to[via][i][0]; ty = to[via][i][1]; tw = to[via][i][2]; th = to[via][i][3];
+        nseen = 0;
+        asked = now_ms();
+        note_place();                       /* where it was */
+        act(new_id, LAGA_MOVE, tx, ty, tw, th);
+        int there = pump(5000, moved);
+        const long long took = now_ms() - asked;
+        pump(400, NULL);                    /* and stays: the desktop's own placing would answer a moment later */
+        w = find(new_id);
+        CHECK(there && moved(), "a move puts the content at %d,%d %dx%d and it stays (now %d,%d %dx%d)", tx, ty, tw, th,
+              w ? w->x : -1, w ? w->y : -1, w ? w->w : 0, w ? w->h : 0);
+        if (there && moved()) continue;
+        printf("FAIL  %s; where it was seen:", there ? "it got there and left" : w ? "it never got there" : "the window is gone");
+        if (there) printf(" (there after %lld ms)", took);
+        for (int k = 0; k < nseen; k++) printf(" %lld ms %d,%d %dx%d;", seen[k].t, seen[k].x, seen[k].y, seen[k].w, seen[k].h);
+        printf("\n");
+    }
+    asked = 0;
     int before = wl.n;
     act(424242, LAGA_CLOSE, 0, 0, 0, 0);
     pump(800, NULL);
     CHECK(wl.n == before, "an action on an id that isn't listed changes nothing");
-    uint8_t on = 1;
-    send_frame(LAG_APPS, &on, 1);
-    pump(500, NULL);
     act(new_id, LAGA_CLOSE, 0, 0, 0, 0);
     CHECK(pump(5000, gone), "close takes the window away");
     on = 0;

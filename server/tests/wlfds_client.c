@@ -56,6 +56,7 @@
 #include <sys/wait.h>
 #include <wayland-client.h>
 #include "client/xdg-shell-client-protocol.h"
+#include "inflight.h"
 #include "client/linux-dmabuf-v1-client-protocol.h"
 
 #define SIDE 64
@@ -525,6 +526,7 @@ static int ctrunc_flood(int count) {
 }
 
 int main(int argc, char **argv) {
+    inflight_raise();
     if (argc < 2) { fprintf(stderr, "usage: wlfds-client <mode> <lord-server's pid> [count]\n"); return 2; }
     const char *mode = argv[1];
     setvbuf(stdout, NULL, _IOLBF, 0);

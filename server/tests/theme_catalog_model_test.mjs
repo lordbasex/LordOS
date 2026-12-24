@@ -46,6 +46,9 @@ eq('Celeste: a community style to install', [by('celeste').action, by('celeste')
 eq('Meridian: both screenshots', by('meridian').shots, { dark: true, light: true });
 eq('Celeste\'s wallpaper from the catalog', by('celeste').wallpaperId, 'anime-15-shooting-stars');
 eq('Celeste\'s points in Spanish', localList(raw.themes.find((t) => t.id === 'celeste').points, 'es').length > 0, true);
+eq('a style\'s points in Spanish (Spain): Spanish, not English (QA 0.8.10.3)', localList({ en: ['A bar'], es: ['Una barra'] }, 'es-ES'), ['Una barra']);
+eq('points in a language of their own', localList({ en: ['A bar'], es: ['Una barra'], 'es-ES': ['Barra'] }, 'es-ES'), ['Barra']);
+eq('points in a language without them', localList({ en: ['A bar'], es: ['Una barra'] }, 'zh-Hant'), ['A bar']);
 eq('a style in several categories', by('luna').categories, ['retro', 'familiar']);
 
 // forward compatibility: a newer catalog's fields this LordOS doesn't know (at the top, in a style, in a category, a

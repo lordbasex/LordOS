@@ -6,7 +6,7 @@ In **Settings → Desktop & Dock** you choose:
 - its size, magnification and how much it magnifies;
 - whether it hides: never, only while a window covers it, or always (0.8.8.6, issue #46);
 - whether it shows recent apps;
-- **Minimize on click** (in development, GitHub #427; off by default): a click on the app in front minimizes its
+- **Minimize on click** (since 0.8.10.3, GitHub #427; off by default): a click on the app in front minimizes its
   windows and another click brings them back (see "Minimize on click" below);
 - **Reset Dock to defaults** (the theme's apps, after a confirmation in the page).
 
@@ -38,7 +38,7 @@ Everything is applied live, without restarting, and is saved in
 | `dockAutohide` | `true`/`false`: the Dock hides | `false` |
 | `dockIntellihide` | `true`/`false`: with `dockAutohide`, it hides only while a window covers it (0.8.8.6) | `false` |
 | `dockRecents` | `true`/`false`: the last 3 used apps that are not pinned, after a separator line | `false` |
-| `dockClickMinimize` | `true`/`false`: a click on the app in front minimizes its windows, another brings them back (in development, #427) | `false` |
+| `dockClickMinimize` | `true`/`false`: a click on the app in front minimizes its windows, another brings them back (since 0.8.10.3, #427) | `false` |
 | `taskbarPosition` | `bottom`, `top`, `left`, `right` (Classic theme) | `bottom` |
 | `taskbarAlign` | `center`, `start`: where the taskbar's buttons go when it is at the bottom or top (Classic theme, 0.8.3) | `center` |
 | `loginApps` | Dock item ids opened when the session starts (Options › Open at Login, 0.8.5) | `[]` |
@@ -171,7 +171,7 @@ while it has windows: `fn(entry)` returns true when it handled the click. Machin
 machines are open; every other app keeps the usual click. Its Window menu can start with the app's own items too
 (`registerWindowMenuItems(appId, fn)` in `sdk/windowmenu.js`, Machines: "Machines Library", ❖0).
 
-**Minimize on click (in development, GitHub #427).** With Settings → Desktop & Dock → **Minimize on click** on
+**Minimize on click (since 0.8.10.3, GitHub #427).** With Settings → Desktop & Dock → **Minimize on click** on
 (`settings.dockClickMinimize`, off by default), `dockActivate` asks the pure `dockClickAction` (`sdk/dockmodel.js`)
 before the usual click:
 
@@ -196,8 +196,8 @@ minimizes on a click, even with the switch on from another style. Tests: `server
 Flow, with real presses on its Dock item, Classic and Luna); Cube, isolated and Xwayland windows not by a scene yet.
 
 **Open at Login and Assign To (0.8.5).** Options › **Open at Login** (every item except the
-shell's own) adds the item to `settings.loginApps`; once per session, about 3 s after it starts, each
-one is opened through `launchDockItem`, the same paths as a Dock click (never in the live system's
+shell's own) adds the item to `settings.loginApps`; once per session (not again at a theme switch or after a
+crash: `SESSIONS.md`, "What starts at login"), about 3 s after it starts, each one is opened through `launchDockItem`, the same paths as a Dock click (never in the live system's
 first run, in the sign-in screen or in an isolated app's process; an uninstalled one is skipped).
 With more than one display, Options › **Assign To** lists them ("None" follows the pointer): the
 app's new windows open on that display, kept in `settings.appDisplays` by the display's connector

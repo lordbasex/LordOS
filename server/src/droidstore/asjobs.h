@@ -93,6 +93,9 @@ const AsCatalog *asj_catalog(void);
 typedef struct { int on; long long updated; int apps; int expired; char error[ASJ_ERR_MAX]; } AsjRepo;
 void asj_repo(int repo, AsjRepo *out);
 int asj_installed(AsInst *out, int max);
+/* the person's Android was removed: the Store's record (installed.tsv) of what it had goes too. Nothing while a job that
+ * writes it runs. 1 when there was something to forget */
+int asj_forget_installed(void);
 /* the verified "Comerciales" list in use (NULL: none, or the origin is off) */
 const AcList *asj_comm_list(void);
 /* what the Store knows about one of its entries: an update is there (an installed app), the last check's version (the

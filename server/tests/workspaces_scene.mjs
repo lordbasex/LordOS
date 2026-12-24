@@ -328,6 +328,23 @@ await flush();
   check('bar: a window opened over the bar goes down to the work area, its size kept', [frameOf(hi).y, frameOf(hi).w, frameOf(hi).h], [plan(R).work.y, 700, 500]);
   sdk.wm.close(hi, true);
   await new Promise((res) => setTimeout(res, 1100));
+  // (0.8.10.3) in a Machines guest's apps mode the header isn't drawn and the host places the windows: one it puts
+  // higher than the work area stays there, in Free and over tiles; off again, the desktop places its windows as before
+  for (const layout of ['free', 'single']) {
+    tiler.setLayout(desk, 'HDMI-A-1', layout);
+    const gw = sdk.wm.open('extra45', { frame: { x: R.x + 300, y: R.y + 300, w: 700, h: 500 } });
+    for (let i = 0; i < 3; i++) await flush();
+    sdk.guestAppsMode.set(true);
+    const { w, h: gh } = frameOf(gw);
+    sdk.wm.setFrame(gw, { x: R.x + 60, y: R.y + 29, w, h: gh });
+    for (let i = 0; i < 3; i++) await flush();
+    check(`apps mode: a window stays where the host put it (${layout})`, frameOf(gw), { x: R.x + 60, y: R.y + 29, w, h: gh });
+    sdk.guestAppsMode.set(false);
+    for (let i = 0; i < 3; i++) await flush();
+    check(`apps mode off: the desktop places it again (${layout})`, frameOf(gw), layout === 'free' ? { x: R.x + 60, y: plan(R).work.y, w, h: gh } : tileRects('single', plan(R).work, 1, 0.5)[0]);
+    sdk.wm.close(gw, true);
+    await new Promise((res) => setTimeout(res, 1100));
+  }
   tiler.setLayout(desk, 'HDMI-A-1', 'single');
   await flush();
 }

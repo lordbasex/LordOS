@@ -187,7 +187,8 @@ function SignedBadge({ msg, onResult }) {
 // the reason of a failed Decrypt or Send (lord-maild answers "decrypt"/"crypto" with lord-mailpriv's or the vault's reason)
 export function cryptoError(e) {
   const r = e && (e.code === 'decrypt' || e.code === 'crypto') ? e.message : e?.code || e?.message || '';
-  const known = ['no-key', 'locked', 'no-vault', 'not-for-me', 'bad-mdc', 'no-mdc', 'malformed', 'unsupported', 'recipient-key', 'no-grant', 'hands', 'no-signing-key', 'bcc-smime'];
+  if (r === 'vault-unreadable') return t('passwords.unlock.unreadable');      // there is one: not "no key"
+  const known = ['no-key', 'key-lost', 'locked', 'no-vault', 'not-for-me', 'bad-mdc', 'no-mdc', 'malformed', 'unsupported', 'recipient-key', 'no-grant', 'hands', 'no-signing-key', 'bcc-smime'];
   return known.includes(r) ? t(`mail.crypto.err.${r}`) : t('mail.crypto.err.other', { code: String(r || '?') });
 }
 

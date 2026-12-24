@@ -26,12 +26,12 @@ export const RAM_ADVICE = [
   { gb: 4, level: 'min' }, { gb: 8, level: 'comfortable' }, { gb: 16, level: 'max' },
 ];
 
-// The languages a LordOS image can start in (lordos-firstrun's lang=). English, Español and
-// Português are shown first; the others after them. since: the first image version whose first-run
+// The languages a LordOS image can start in (lordos-firstrun's lang=). English, Español
+// (Argentina) and Português are shown first; the others after them. since: the first image version whose first-run
 // program knows the language (an older one would refuse the whole file).
 export const LANGUAGES = [
   { id: 'en', name: 'English', english: 'English', locale: 'en_US.UTF-8', core: true },
-  { id: 'es', name: 'Español', english: 'Spanish', locale: 'es_AR.UTF-8', core: true },
+  { id: 'es', name: 'Español (Argentina)', english: 'Spanish (Argentina)', locale: 'es_AR.UTF-8', core: true },
   { id: 'pt', name: 'Português', english: 'Portuguese', locale: 'pt_BR.UTF-8', core: true },
   { id: 'fr', name: 'Français', english: 'French', locale: 'fr_FR.UTF-8', since: '0.8.8' },
   { id: 'it', name: 'Italiano', english: 'Italian', locale: 'it_IT.UTF-8', since: '0.8.9' },

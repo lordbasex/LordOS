@@ -489,6 +489,18 @@ int main(void) {
         CHECK(hasv && !hasg, "installed.tsv keeps Companion only");
         as_installed_set(store, "com.android.vending", 0, NULL, 0);
     }
+    /* (QA 0.8.10.3 R5) Android removed: the record of its apps goes, but never under a job that writes it */
+    {
+        CHECK(as_installed_set(store, "org.example.hello", 3, "fdroid", 1) == 0, "a record before the removal");
+        int before = sent, rj = asj_remove("org.example.hello", 0, err);
+        wait_sent(before + 1, rj);
+        AsInst left[2];
+        CHECK(!asj_forget_installed() && as_installed_load(store, left, 2) == 1, "kept while a job runs");
+        asj_admin_reply(77, "ERR", "android.busy");
+        CHECK(!strcmp(err_of(rj), "android.busy"), "the job ended");
+        CHECK(asj_forget_installed() && as_installed_load(store, left, 2) == 0 && asj_installed(left, 2) == 0, "forgotten");
+        CHECK(!asj_forget_installed(), "nothing left to forget");
+    }
     close(store);
 
     /* ---- the refresh's refusals ---- */    close(store);

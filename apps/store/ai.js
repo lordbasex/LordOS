@@ -157,7 +157,7 @@ function Authorize({ a, onAllow }) {
 function MoreDrivers({ a }) {
   const th = useTheme();
   const here = useHere();
-  const { job } = useStore(debian.state);
+  const job = debian.useBusy();
   const [plan, setPlan] = useState(null);
   const missing = a.drivers.filter((d) => !d.arches || d.arches.includes(here)).flatMap((d) => d.optional || []).filter((p) => !installed(p));
   if (!missing.length) return null;

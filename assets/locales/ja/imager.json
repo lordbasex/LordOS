@@ -393,7 +393,7 @@
   "write.why": "何が起きたか",
   "general.moreLanguages": "その他の言語",
   "general.langSince": "{name} には LordOS {v} 以降のイメージが必要です。",
-  "err.langImage": "このイメージはその言語では起動できません：English、Español、Português を選ぶか、新しいイメージを使ってください。",
+  "err.langImage": "このイメージはその言語では起動できません：English、Español (Argentina)、Português を選ぶか、新しいイメージを使ってください。",
   "device.pi": "Raspberry Pi",
   "device.piCount": "{n} モデルに対応",
   "device.piNext": "次にモデルを選びます。どれも同じ LordOS イメージを使い、モデルによって適切なヒントと冷却のオプションが決まります。",

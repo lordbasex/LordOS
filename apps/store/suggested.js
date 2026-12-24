@@ -150,7 +150,7 @@ function Notes({ s, th }) {
 
 function Card({ s, deb }) {
   const th = useTheme();
-  const { job } = useStore(deb.state);
+  const job = useStore(deb.state, (s) => !!s.job);
   const [plan, setPlan] = useState(null);
   const [more, setMore] = useState(false);
   const [error, setError] = useState('');
@@ -203,7 +203,7 @@ function Card({ s, deb }) {
 export function Suggested({ deb, page }) {
   const th = useTheme();
   const { list, fixture, ready } = useStore(suggestions);
-  const { gen } = useStore(deb.state);
+  const gen = useStore(deb.state, (s) => s.gen);
   useEffect(() => { if (!suggestions.get().ready) refreshSuggestions(); }, []);
   useEffect(() => { if (ready) markSuggestionsSeen(list); }, [ready, list]);
   useEffect(() => { if (gen) reevaluateSuggestions(); }, [gen]);     // installed or removed something

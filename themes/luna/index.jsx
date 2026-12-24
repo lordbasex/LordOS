@@ -16,7 +16,7 @@ import {
   DesktopWidgets, PowerDialog, findWallpaper, wallpaperIdFor, wallpaperSrc, setBannerPlacement, useShortcuts, AppSwitcher, openSwitcher, switcherKeys,
   switcherGrabs, switcherHold, spotlight, launchApp, screen, screenDisplays, mainDisplay, hasBar, menuBarEveryDisplay, barDisplays,
   pointerDisplay, titleBarPx, registerStylePack, registerAppSkins, useThemeFont, LevelHud,
-  windowFrameKey, DesktopIcons,
+  windowFrameKey, DesktopIcons, guestAppsMode,
   FullscreenEdge,
 } from '@lordos/sdk';
 import { apps } from '@lordos/apps';
@@ -108,27 +108,29 @@ function App() {
   const pd = panel ? bars.find((d) => d.id === panel.display) : null;
   const isOnBar = (x, y) => bars.some((m) => x >= m.x && x < m.x + m.w && y >= m.y + m.h - BAR_H && y < m.y + m.h);
   const dark = s.mode === 'dark';
+  // inside a Machines guest in apps mode (sdk/guestwin.js) only the windows are drawn: the host shows them one by one
+  const ga = useStore(guestAppsMode);
   return (
     <ThemeProvider tokens={t}>
-      <View style={{ width: '100%', height: '100%', backgroundColor: dark ? '#0d1b33' : '#2c6fd6' }}>
-        {all.map((d) => (s.wallpaper
+      <View style={{ width: '100%', height: '100%', backgroundColor: ga ? '#000' : dark ? '#0d1b33' : '#2c6fd6' }}>
+        {!ga && all.map((d) => (s.wallpaper
           ? <Image key={d.id} src={wallpaperSrc(findWallpaper(t.wallpapers, wallpaperIdFor(s, d)), d.w * (d.scale || 100) / 100, d.h * (d.scale || 100) / 100)}
             onContextMenu={(e) => setDesk({ x: e.x, y: e.y })} style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, objectFit: 'cover' }} />
           : <View key={d.id} onContextMenu={(e) => setDesk({ x: e.x, y: e.y })} style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h }}><Sky d={{ ...d, x: 0, y: 0 }} dark={dark} /></View>))}
         {/* the icons of the Desktop folder (sdk/deskicons.jsx): in each display's work area, so never under the taskbar;
             the desktop widgets are obstacles by themselves. Their menu is this desktop's menu while they are on. */}
-        {all.map((d) => (
+        {!ga && all.map((d) => (
           <DesktopIcons key={'icons:' + d.id + ':' + d.x} display={d} look={deskLook} menuItems={deskMenuItems}
             onShowInLauncher={() => { const b = bars.find((x) => x.id === d.id) || here(); setPanel({ name: 'start', display: b.id }); }} />
         ))}
-        <DesktopWidgets layer="below" />
+        {!ga && <DesktopWidgets layer="below" />}
         {mounted.map((w) => (
           <Fragment key={w.id}>
             <Window win={w} t={t} font={font} focused={w.id === focused} app={getApp(w.id)} frameKey={windowFrameKey(w)} />
           </Fragment>
         ))}
-        <DesktopWidgets layer="above" />
-        <Layer name="dock">
+        {!ga && <DesktopWidgets layer="above" />}
+        {!ga && <Layer name="dock">
           {bars.map((d) => (
             <View key={d.id} style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, pointerEvents: 'box-none' }}>
               {/* (0.8.10) over a full-screen desktop on this display the bar slides out and comes back at the bottom edge */}
@@ -137,7 +139,7 @@ function App() {
               </FullscreenEdge>
             </View>
           ))}
-        </Layer>
+        </Layer>}
         {panel?.name === 'start' && pd && <Layer name="overlay"><StartMenu key={pd.id} t={t} font={font} display={pd} barH={BAR_H} onClose={() => setPanel(null)} /></Layer>}
         {panel?.name === 'quick' && pd && (
           <Layer name="popover">

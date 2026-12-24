@@ -238,6 +238,9 @@ checked, "–" for a minimized one. A title is the app's, so a window that names
 brings itself forward. **❖`** cycles the windows of the app in front within the activity (`cycleAppWindows`, listed in
 Settings → Keyboard).
 
+**In a Machines guest's apps mode** (`guestAppsMode`, docs/VIRTUALIZATION.md 7.2) none of this is drawn and the host
+places the windows: the tiler and the magnet do nothing until it ends, then each display is laid out again.
+
 **Browser profiles** (since 0.8.9.6; the profile launch approved by the maintainer 2026-11-24). The SDK reads a
 Chromium-family browser's profiles (Google Chrome, Chromium, Brave, Edge: a fixed table in `sdk/browserprofilemodel.js`)
 from the browser's own `Local State` as untrusted data: at most 1 MiB, a regular file and not a link, `JSON.parse`,

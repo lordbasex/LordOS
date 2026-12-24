@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { testTimeScale } from './timescale.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const S = await import(path.join(here, '../../apps/store/search.js'));
@@ -124,10 +125,12 @@ for (const a of catalog.apps) {
 
 // ---- fast enough: 5,000 items, 20 queries ----
 const many = Array.from({ length: 5000 }, (_, i) => ({ name: `App number ${i}`, id: `app-${i}`, package: `pkg${i}`, summary: { en: `Summary ${i} for a tool` } }));
+// (60 ms on the development machine; a slower or loaded one gets it scaled, tests/timescale.mjs)
+const most = 60 * testTimeScale();
 const t0 = Date.now();
 for (let i = 0; i < 20; i++) S.search(many, i % 2 ? 'tool 42' : 'number 4999', (a) => S.catalogFields(a, 'en'));
 const ms = (Date.now() - t0) / 20;
-eq(`5,000 items searched in under 60 ms (${ms.toFixed(1)} ms)`, ms < 60, true);
+eq(`5,000 items searched in under ${most.toFixed(0)} ms (${ms.toFixed(1)} ms)`, ms < most, true);
 
 console.log(`store-search-test: ${n - bad}/${n} checks passed`);
 process.exit(bad ? 1 : 0);

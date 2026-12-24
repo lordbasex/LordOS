@@ -651,6 +651,7 @@
   "crypto.removeMissing": "Bỏ họ ra",
   "settings.section.security": "Bảo mật",
   "crypto.err.no-key": "Tài khoản này không có khóa trong Mật khẩu.",
+  "crypto.err.key-lost": "Khóa của tài khoản này đã mất phần riêng tư. Mở khóa trong Mật khẩu → Khóa thư để xem cách lấy lại.",
   "crypto.err.locked": "Mật khẩu đang khóa: mở khóa rồi thử lại.",
   "crypto.err.no-vault": "Hãy thiết lập Mật khẩu trước: khóa được giữ ở đó.",
   "crypto.err.not-for-me": "Thư này không được mã hóa cho khóa của bạn.",

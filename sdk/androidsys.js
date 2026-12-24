@@ -33,7 +33,7 @@
 //                               images, a package of their own: docs/ANDROID-IMAGE-PACKAGE.md) in one pkg-install, after a
 //                               free-space check, then the binder modules
 //   removeAndroid(all)          android-remove data|all; "all" then removes both packages (pkg-remove); the person's
-//                               ~/Android goes to the Trash first (Settings)
+//                               ~/Android folder stays (it holds the protected From LordOS)
 //   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], microgPush }
 //   carryMicChoice()            hands an older version's saved microphone choice (settings migration 12) to root once
 //                               (android-mic on), at the desktop's start

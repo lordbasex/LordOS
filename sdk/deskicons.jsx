@@ -66,7 +66,8 @@ import { Layer } from './layers.js';
 import { ContextMenu } from './contextmenu.jsx';
 import { TextInput, hasTextFocus } from './components.jsx';
 import { ConfirmDialog } from './controls.jsx';
-import { EntryIcon, FolderGlyph, TrashGlyph, DriveGlyph } from './fileglyphs.jsx';
+import { EntryIcon } from './fileglyphs.jsx';
+import { DesktopPlaceIcon } from './placeicons.jsx';
 import { workAreaOf, wm, desktopFocus, setDesktopFocus } from './windows.js';
 import { desktopWidgets } from './widgets.js';
 import { t, direction } from './i18n.js';
@@ -86,6 +87,7 @@ import { compareNames } from './collate.js';
 import { admin } from './admin.js';
 import { disks } from './disks.js';
 import { diskRelease } from './diskplaces.js';
+import { diskIconOf } from './diskicon.js';
 import { lan } from './lan.js';
 import { wayland } from './wayland.js';
 import {
@@ -178,21 +180,34 @@ function placeItems(places, home, volumes) {
   for (const v of volumes || []) {
     if (!v || typeof v.path !== 'string') continue;
     const share = isShare(v);
-    if ((share && !places.network) || (!share && !places.drives)) continue;
-    out.push({ key: placeKey(`${share ? 'net' : 'disk'}:${v.path}`), fixed: true, place: share ? 'network' : 'drive', path: v.path, fs: v.fs,
-      label: displayName(v.name || fs.basename(v.path)) });
+    const disk = share ? null : v.disk;
+    if (share ? !places.network : disk?.internal ? !places.internal : !places.drives) continue;
+    const name = displayName(v.name || fs.basename(v.path));
+    // the system by name too, unless the disk's own name says it
+    const sys = disk?.name && !name.toLowerCase().includes(disk.name.toLowerCase()) ? disk.name : '';
+    out.push({ key: placeKey(`${share ? 'net' : 'disk'}:${v.path}`), fixed: true, place: share ? 'network' : 'drive', path: v.path, fs: v.fs, disk,
+      label: sys ? t('shell.deskIcons.diskSystem', { name, system: sys }) : name });
   }
   return out;
 }
 
-const readVolumes = () => { try { return fs.volumes() || []; } catch (e) { return []; } };
+// each volume with what its icon shows (diskicon.js); its free space isn't kept, so a disk being written to draws nothing
+// (cur: the last answer, kept when the same volumes are mounted: the 5 s look asks lord.disks nothing then)
+const readVolumes = (cur) => {
+  let vols = [], list = [];
+  try { vols = fs.volumes() || []; } catch (e) { return []; }
+  vols = vols.filter((v) => v && typeof v.path === 'string');
+  if (cur && cur.length === vols.length && vols.every((v, i) => v.path === cur[i].path && v.fs === cur[i].fs)) return cur;
+  if (vols.some((v) => !isShare(v))) { try { list = disks.list(); } catch (e) { list = []; } }
+  return vols.map((v) => ({ path: v.path, name: v.name, fs: v.fs, disk: isShare(v) ? null : diskIconOf(list, v.path, v.fs) }));
+};
 function useVolumes(on) {
   const [v, setV] = useState(() => (on ? readVolumes() : []));
   useEffect(() => {
     if (!on) return undefined;
     setV(readVolumes());
-    const off = disks.watch(() => setV(readVolumes()));
-    const id = setInterval(() => setV((cur) => { const n = readVolumes(); return JSON.stringify(n) === JSON.stringify(cur) ? cur : n; }), 5000);
+    const off = disks.watch(() => setV((cur) => { const n = readVolumes(); return JSON.stringify(n) === JSON.stringify(cur) ? cur : n; }));
+    const id = setInterval(() => setV((cur) => readVolumes(cur)), 5000);
     return () => { off(); clearInterval(id); };
   }, [on]);
   return v;
@@ -203,7 +218,7 @@ function useDeskItems(prefs) {
   const folder = useDeskFolder();
   const apps = useLauncherApps();
   const showExt = useStore(settings, (s) => s.files?.showExtensions !== false);
-  const anyVolumes = prefs.places.drives || prefs.places.network;
+  const anyVolumes = prefs.places.drives || prefs.places.internal || prefs.places.network;
   const volumes = useVolumes(anyVolumes);
   let home = '';
   try { home = fs.home(); } catch (e) { home = ''; }
@@ -797,7 +812,7 @@ function DeskIconsOn({ display, area: areaProp, obstacles: obstaclesProp, look: 
           return (
             <DeskIcon key={p.key} it={it} x={p.x - area.x} y={p.y - area.y} w={p.w} h={p.h} icon={z.icon} font={font} L={L}
               selected={selected.has(p.key)} faded={!!dragging && dragging.has(p.key)} hot={dropHotKey === p.key}
-              previews={prefs.previews} dark={th.mode !== 'light'} dropPath={dropPath}
+              previews={prefs.previews} dark={th.mode !== 'light'} trashFull={it.place === 'trash' && trash.full} dropPath={dropPath}
               renaming={r && r.key === p.key ? r.value : null}
               onDown={onIconDown} onOpen={onIconOpen}
               onMenu={(key, e) => openMenu(e.x, e.y, itemMenu(key))}
@@ -816,7 +831,7 @@ function DeskIconsOn({ display, area: areaProp, obstacles: obstaclesProp, look: 
         ) : null}
         <Band dk={dk} area={area} L={L} />
       </View>
-      {drag && drag.dk === dk ? <Ghost drag={drag} layout={layout} byKey={byKey} icon={z.icon} font={font} L={L} previews={prefs.previews} dark={th.mode !== 'light'} /> : null}
+      {drag && drag.dk === dk ? <Ghost drag={drag} layout={layout} byKey={byKey} icon={z.icon} font={font} L={L} previews={prefs.previews} dark={th.mode !== 'light'} trashFull={trash.full} /> : null}
       {menu ? (
         // inside this display: near an edge it opens inwards, never onto the next monitor
         <Layer name="popover">
@@ -865,7 +880,7 @@ function Band({ dk, area, L }) {
 }
 
 // the icons being dragged, following the pointer
-function Ghost({ drag, layout, byKey, icon, font, L, previews, dark }) {
+function Ghost({ drag, layout, byKey, icon, font, L, previews, dark, trashFull }) {
   return (
     <Layer name="drag">
       <View style={{ position: 'absolute', left: drag.dx, top: drag.dy, width: 0, height: 0, opacity: 0.7, pointerEvents: 'none' }}>
@@ -873,7 +888,7 @@ function Ghost({ drag, layout, byKey, icon, font, L, previews, dark }) {
           const it = byKey.get(p.key);
           return it ? (
             <View key={p.key} style={{ position: 'absolute', left: p.x, top: p.y, width: p.w, height: p.h, alignItems: 'center', paddingTop: 6 }}>
-              <ItemGlyph it={it} size={icon} previews={previews} dark={dark} />
+              <ItemGlyph it={it} size={icon} previews={previews} dark={dark} trashFull={trashFull} />
               <Text style={{ marginTop: 4, fontSize: font, color: L.label, textShadow: L.labelShadow, textAlign: 'center', numberOfLines: 1, textOverflow: 'ellipsis', maxWidth: p.w - 8 }}>{it.label}</Text>
             </View>
           ) : null;
@@ -890,10 +905,8 @@ function Ghost({ drag, layout, byKey, icon, font, L, previews, dark }) {
   );
 }
 
-function ItemGlyph({ it, size, previews, dark }) {
-  if (it.place === 'trash') return <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}><TrashGlyph color="#e8e8ee" size={Math.round(size * 0.9)} /></View>;
-  if (it.place === 'drive' || it.place === 'network') return <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}><DriveGlyph color="#e8e8ee" size={Math.round(size * 0.9)} /></View>;
-  if (it.place === 'home') return <FolderGlyph size={size} special="⌂" />;
+function ItemGlyph({ it, size, previews, dark, trashFull }) {
+  if (it.place) return <DesktopPlaceIcon place={it.place} size={size} full={it.place === 'trash' && trashFull} disk={it.disk} />;
   if ((it.launcher || it.app) && it.Icon) {
     const I = it.Icon;
     return (
@@ -923,7 +936,7 @@ function ShortcutBadge({ size }) {
   );
 }
 
-const DeskIcon = memo(function DeskIcon({ it, x, y, w, h, icon, font, L, selected, faded, hot, previews, dark, dropPath, renaming,
+const DeskIcon = memo(function DeskIcon({ it, x, y, w, h, icon, font, L, selected, faded, hot, previews, dark, trashFull, dropPath, renaming,
   onDown, onOpen, onMenu, onRenameChange, onRenameCommit, onRenameCancel }) {
   const [hover, setHover] = useState(false);
   const lines = selected ? SELECTED_LINES : 2;
@@ -937,7 +950,7 @@ const DeskIcon = memo(function DeskIcon({ it, x, y, w, h, icon, font, L, selecte
       style={{ position: 'absolute', left: x, top: y, width: w, minHeight: h, alignItems: 'center', paddingTop: 6, opacity: faded ? 0.45 : 1,
         ...(selected ? { zIndex: 2 } : null) }}>
       <View style={{ padding: 3, borderRadius: L.iconRadius, backgroundColor: hot ? L.dropFill : selected ? L.iconSel : hover ? L.hover : 'transparent' }}>
-        <ItemGlyph it={it} size={icon} previews={previews} dark={dark} />
+        <ItemGlyph it={it} size={icon} previews={previews} dark={dark} trashFull={trashFull} />
       </View>
       {renaming != null ? (
         <View onMouseDown={(ev) => ev.stopPropagation()} style={{ marginTop: 3, width: Math.max(w + 24, 120), height: 22 }}>

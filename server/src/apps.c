@@ -65,6 +65,7 @@
 #include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -76,7 +77,8 @@ extern char **environ;
 static DesktopApp *apps;
 static int napps;
 static char cached_lang[32];
-static long long cached_mtime[2];      /* the folders' mtimes in ns: a file added in the same second still shows */
+static long long cached_mtime[2];      /* the folders' mtimes in ns: a file added in the same second still shows; -1: read again */
+#define APPS_SETTLE_NS 50000000LL
 
 /* ---- reading a .desktop file ---- */
 
@@ -414,6 +416,14 @@ int apps_list(const char *lang, const DesktopApp **out) {
     app_dirs(dirs);
     long long mt[2];
     for (int d = 0; d < 2; d++) { struct stat st; mt[d] = stat(dirs[d], &st) ? 0 : st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec; }
+    /* A folder changed a moment ago may change again without a new time: the kernel's file times advance in steps of up to
+     * 10 ms, and an app being installed writes its entry while we read (lord-droid-wm, 2026-12-24: the new app stayed out of
+     * the launcher and its Open failed). What is read then is shown, but not kept: the next call reads again. */
+    struct timespec now;
+    clock_gettime(CLOCK_REALTIME, &now);
+    long long t = now.tv_sec * 1000000000LL + now.tv_nsec;
+    int fresh[2];
+    for (int d = 0; d < 2; d++) fresh[d] = mt[d] && t - mt[d] < APPS_SETTLE_NS && mt[d] - t < APPS_SETTLE_NS;
     if (apps && !strcmp(cached_lang, lang) && mt[0] == cached_mtime[0] && mt[1] == cached_mtime[1]) { *out = apps; return napps; }
 
     DesktopApp *list = calloc(MAX_APPS, sizeof *list);
@@ -467,8 +477,8 @@ int apps_list(const char *lang, const DesktopApp **out) {
     apps = list;
     napps = n;
     snprintf(cached_lang, sizeof cached_lang, "%s", lang);
-    cached_mtime[0] = mt[0];
-    cached_mtime[1] = mt[1];
+    cached_mtime[0] = fresh[0] ? -1 : mt[0];
+    cached_mtime[1] = fresh[1] ? -1 : mt[1];
     *out = apps;
     return napps;
 }

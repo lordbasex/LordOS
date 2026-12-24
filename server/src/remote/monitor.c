@@ -175,7 +175,8 @@ static int send_msg(int type, const void *d, size_t n, const int *fds, int nfds)
         memcpy(CMSG_DATA(cm), fds, sizeof(int) * (size_t)nfds);
     }
     ssize_t r;
-    while ((r = sendmsg(conn, &mh, MSG_NOSIGNAL)) < 0 && errno == EINTR) {}
+    /* never a wait: the session is the user's, and one that is stopped or full would hold the monitor for everybody. These are small, and go whole or not at all */
+    while ((r = sendmsg(conn, &mh, MSG_NOSIGNAL | MSG_DONTWAIT)) < 0 && errno == EINTR) {}
     return r == (ssize_t)(5 + n) ? 0 : -1;
 }
 

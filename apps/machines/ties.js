@@ -12,7 +12,7 @@
 // machine chose to start with the session, and search only when the person types.
 // The decisions are model.js's pure functions (searchMachines, sessionStarts, batteryNotice, awayStep), tested in
 // server/tests/vm_model_test.mjs.
-import { registerSpotlightSource, settings, battery, notify, addListener, t as tr, vmState, vmAnyActive, appInstalled } from '@lordos/sdk';
+import { registerSpotlightSource, settings, battery, notify, addListener, t as tr, vmState, vmAnyActive, appInstalled, loginItems } from '@lordos/sdk';
 import { openMachine } from './library.jsx';
 import { startPrep, vmRefusal } from './ui.jsx';
 import { readMeta } from './meta.js';
@@ -37,12 +37,14 @@ export function startMachinesTies() {
   });
   // start with the session: one at a time, a moment apart, after the desktop is up
   setTimeout(() => {
-    const want = settings.get().machinesAtLogin;
-    if (!Array.isArray(want) || !want.length) return;
-    const todo = sessionStarts(list(), want);
+    const wanted = () => { const w = settings.get().machinesAtLogin; return Array.isArray(w) ? w : []; };
+    // once per session: a theme switch runs this again, and a machine turned off meanwhile must stay off (sdk/loginonce.js)
+    const take = loginItems('machines', wanted().length ? sessionStarts(list(), wanted()).map((m) => m.id) : []);
     const next = () => {
-      const m = todo.shift();
-      if (!m) return;
+      const id = take();
+      if (!id) return;
+      const [m] = wanted().includes(id) ? sessionStarts(list(), [id]) : [];
+      if (!m) { next(); return; }
       startPrep(m).then(() => {
         if (!lord.vm.startDetached(m.dir)) notify({ app: 'machines', label: tr('machines.title'), title: tr('machines.atLogin.failed', { name: m.name }), body: vmRefusal(''), sound: false });
         setTimeout(next, START_GAP_MS);

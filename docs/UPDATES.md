@@ -157,6 +157,26 @@ Signed-By: /usr/share/keyrings/lordos-archive-keyring.gpg
   install. Only administrators (members of `sudo`, `admin` or `wheel`; `SESSIONS.md`, "Who is an administrator") can update.
 - **Debian updates** are listed below with "Update all" (`pkg-upgrade`, which also takes lordos if
   it is pending).
+- **"An update was interrupted"** (0.8.10.3) appears when `dpkg` was cut short, usually by a restart in the middle of an
+  update: its journal (`/var/lib/dpkg/updates`) isn't empty, or packages are unpacked, half configured or half installed
+  (`lord.pkg.unfinished()`, `status.c` `dpkg_unfinished`), and nobody holds dpkg's lock. "Finish the Update" runs
+  `pkg-upgrade`, which first runs `dpkg --configure -a`, then plans the upgrades together with the packages dpkg can only
+  install again. The Store of 0.8.10.2 says nothing, but Check for updates and Update (or Update all) repair it too.
+  **The same repair in a terminal**, one line:
+
+  ```sh
+  sudo apt update; cd $(mktemp -d) && apt download lordos lordos-themes && sudo dpkg -iB *.deb; sudo dpkg --configure -a; sudo apt --fix-broken full-upgrade
+  ```
+
+  It gives the two LordOS packages to `dpkg` directly (`-B` deconfigures what depends on them), configures what was
+  waiting, and lets apt finish with everything else. The shorter ways don't cover every cut: `apt full-upgrade` alone stops
+  with "dpkg was interrupted" while dpkg's journal isn't empty; `apt --fix-broken install` asks again for the *installed*
+  version of a half installed `lordos` and runs `dpkg --configure` on `lordos-themes` first, which its exact dependency
+  (`lordos (= <version>)`) refuses; and a `lordos` left unpacked with "reinstall required" is never unpacked again by
+  `--fix-broken` or `full-upgrade`. Tried on 2026-12-22 on virtual machines of 0.8.10.2 with 0.8.10.3 on staging: 14 reset
+  in the middle of an update (nine by apt or by the Store at different moments of `lordos`, one of them left worse by a
+  failed repair; three with Machines, Databases and Web too; one with 76 Debian packages) and 3 healthy ones, all ending
+  with every package installed. The Store's own repair was tried on 8 of them.
 - **"Restart required"** appears when an installed update needs it: the running `lord-server` is
   not the installed `lordos` version, or `/run/reboot-required` exists (the Debian convention: the
   lordos `postinst` writes it on an upgrade, and its kernel hook
@@ -199,7 +219,12 @@ Signed-By: /usr/share/keyrings/lordos-archive-keyring.gpg
 The whole path is our own engine ([PACKAGES.md](PACKAGES.md)): the `InRelease` signature is checked
 by `server/src/pkg/pgp.c` (Ed25519 v4, SHA-512) against the keyring named in `Signed-By`, every
 file by its SHA-256, and dpkg installs. `apt` and the Store share dpkg's lock and see the same
-state, so either can be used.
+state, so either can be used. In a terminal: `sudo apt update && sudo apt full-upgrade`.
+
+**While it updates.** The Store before 0.8.10.3 can leave the desktop without answering for seconds at a time while it
+downloads and installs (up to 10.8 s in the measured run, for more than half of the job), and `dpkg` goes on meanwhile.
+Wait for it: restarting then is what leaves packages half done. Closing the session doesn't stop `dpkg`; turning off or
+restarting the computer does.
 
 ## The tested-hardware snapshot (lordos-hwdata)
 

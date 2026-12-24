@@ -19,17 +19,38 @@ export const isMailKey = (e) => e && e.cat === 'mailkeys' && !!mk(e);
 // lord-vault's and lord-mailpriv's reasons, in words
 function keyError(code) {
   const known = ['bad-pass', 'need-pass', 'malformed', 'unsupported', 'bad-key', 'locked', 'helper', 'busy', 'write'];
+  if (code === 'key-lost') return t('passwords.mailkeys.lost');
   return known.includes(code) ? t(`passwords.mailkeys.err.${code}`) : errorText(code);
 }
 
 // what Mail's key shows besides its fields: expiry, the private key's line, and its actions
-export function MailKeyPanel({ e, onChanged }) {
+// A key without its private part: LordOS 0.8.10-beta to 0.8.10.3-beta wrote the vault without it (vault/vmodel.c). What it can
+// still do is said, and nothing that needs the private part is offered: no dots, no copy to export, and no revocation, which
+// is a signature made with it. Nor its public key: whoever got it would write what nobody can open.
+function LostPanel({ m, trash, onGone }) {
+  const [imp, setImp] = useState(false);
+  if (trash) return <Warning>{t('passwords.mailkeys.lost')}</Warning>;
+  return (
+    <View style={{ gap: 12 }}>
+      <Warning>{t('passwords.mailkeys.lost')}</Warning>
+      <Hint>{t(m.kind === 'smime' ? 'passwords.mailkeys.lostFixSmime' : 'passwords.mailkeys.lostFix')}</Hint>
+      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+        <Button small primary handsDeny label={t('passwords.mailkeys.import')} onClick={() => setImp(true)} />
+      </View>
+      {m.kind === 'smime' ? null : <Hint>{t('passwords.mailkeys.lostRevoke')}</Hint>}
+      {imp ? <MailKeyImportSheet kind={m.kind} onClose={() => setImp(false)} onDone={onGone} /> : null}
+    </View>
+  );
+}
+
+export function MailKeyPanel({ e, onChanged, onGone }) {
   const th = useTheme();
   const m = mk(e) || {};
   const [sheet, setSheet] = useState(null);
   const now = Date.now() / 1000;
   const left = m.expires ? Math.floor((m.expires - now) / DAY) : null;
   const pub = e.f.find((f) => f.k === 'public_key')?.v || '';
+  if (e.f.find((f) => f.k === 'private_key')?.has === false) return <LostPanel m={m} trash={!!e.trash} onGone={onGone} />;
   return (
     <View style={{ gap: 12 }}>
       {m.revoked ? <Warning>{t('passwords.mailkeys.revokedNote')}</Warning> : null}
@@ -63,26 +84,37 @@ function BackupSheet({ e, kind, onClose }) {
   const [err, setErr] = useState('');
   const same = samePasswords(p1, p2);
   const ok = p1.chars >= 8 && same;
-  const go = async (path) => {
-    setPicking(false); setBusy(true); setErr('');
+  // the copy is made first and its file chosen after: choosing a file creates it, or empties the copy that was there, so a
+  // backup that can't be made must fail before
+  const fail = (x) => { setErr(x.code === 'mismatch' ? t('passwords.mailkeys.passDiffer') : keyError(x.code)); p1.clear(); p2.clear(); setBusy(false); };
+  const make = async () => {
+    setBusy(true); setErr('');
     try {
-      if (p1.native) await reqSecret('vault.mailkey-backup', { pass: p1.take(), repeat: p2.take() }, { eid: e.id }, fileReq([path, 'w']));
-      else await req('mailkey-backup', { eid: e.id, pass: p1.text }, fileReq([path, 'w']));
-      toast(t('passwords.mailkeys.backupDone')); onClose();
-    } catch (x) { setErr(x.code === 'mismatch' ? t('passwords.mailkeys.passDiffer') : keyError(x.code)); p1.clear(); p2.clear(); }
-    setBusy(false);
+      if (p1.native) await reqSecret('vault.mailkey-backup', { pass: p1.take(), repeat: p2.take() }, { eid: e.id });
+      else await req('mailkey-backup', { eid: e.id, pass: p1.text });
+      setPicking(true);
+    } catch (x) { fail(x); }
   };
+  const go = async (path) => {
+    setPicking(false);
+    try {
+      await req('mailkey-backup', { eid: e.id, made: true }, fileReq([path, 'w']));
+      toast(t('passwords.mailkeys.backupDone')); onClose();
+    } catch (x) { fail(x); }
+  };
+  // no file chosen: nothing was written, and the passphrase is asked for again
+  const none = () => { setPicking(false); p1.clear(); p2.clear(); setBusy(false); };
   return (
     <Sheet title={t('passwords.mailkeys.backup')} onClose={onClose} width={480} footer={[
       <Button key="c" label={t('passwords.cancel')} onClick={onClose} />,
-      <Button key="g" primary final disabled={!ok || busy} label={t('passwords.mailkeys.backupButton')} onClick={() => setPicking(true)} />]}>
+      <Button key="g" primary final disabled={!ok || busy} label={t('passwords.mailkeys.backupButton')} onClick={make} />]}>
       <Hint>{t('passwords.mailkeys.backupSheetHint')}</Hint>
       <PasswordField field={p1} autoFocus placeholder={t('passwords.mailkeys.newPass')} />
       <PasswordField field={p2} placeholder={t('passwords.mailkeys.repeatPass')} />
       {p1.filled && p1.chars < 8 ? <Text style={{ fontSize: 12, color: RED }}>{t('passwords.mailkeys.passShort')}</Text> : null}
       {p2.filled && !same ? <Text style={{ fontSize: 12, color: RED }}>{t('passwords.mailkeys.passDiffer')}</Text> : null}
       {err ? <Text style={{ fontSize: 12, color: RED }}>{err}</Text> : null}
-      {picking && <FilePicker save suggest={kind === 'smime' ? 'mail-key-backup.p12' : 'mail-key-backup.asc'} title={t('passwords.mailkeys.backup')} onClose={() => setPicking(false)} onPick={go} />}
+      {picking && <FilePicker save suggest={kind === 'smime' ? 'mail-key-backup.p12' : 'mail-key-backup.asc'} title={t('passwords.mailkeys.backup')} onClose={none} onPick={go} />}
     </Sheet>
   );
 }
@@ -111,8 +143,8 @@ function RevokeSheet({ e, kind, onClose, onDone }) {
 }
 
 // Import a key file: the file and the passphrase go to lord-mailpriv through the vault; the bare key is stored
-export function MailKeyImportSheet({ onClose }) {
-  const [kind, setKind] = useState('pgp');
+export function MailKeyImportSheet({ onClose, onDone, kind: first }) {
+  const [kind, setKind] = useState(first === 'smime' ? 'smime' : 'pgp');
   const pass = usePassword(PLAIN);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -123,7 +155,7 @@ export function MailKeyImportSheet({ onClose }) {
       // a key file without a passphrase has no field to read: the request goes with an empty one, as before
       if (pass.native && pass.filled) await reqSecret('vault.mailkey-import', { pass: pass.take() }, { kind }, fileReq([path, 'r']));
       else await req('mailkey-import', { kind, pass: pass.text }, fileReq([path, 'r']));
-      toast(t('passwords.mailkeys.imported')); onClose();
+      toast(t('passwords.mailkeys.imported')); onClose(); onDone?.();
     } catch (x) { setErr(keyError(x.code)); pass.clear(); }
     setBusy(false);
   };

@@ -5,5 +5,6 @@
 export function countdownEnds(ask) {
   if (!ask || ask.state !== 'ask') return 'none';
   // a community theme's code or an AI agent (Hands) asked: the countdown cancels instead of confirming
-  return ask.byTheme || ask.byAgent ? 'cancel' : 'confirm';
+  // updates are being installed (0.8.10.3): only the person's own click cuts them short, never the clock
+  return ask.byTheme || ask.byAgent || ask.updating ? 'cancel' : 'confirm';
 }

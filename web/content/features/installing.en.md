@@ -9,7 +9,7 @@ Think of a removal company that walks through the house with you first: it write
 ## Three ways to install
 
 - **Erase the disk.** LordOS takes the whole disk. You confirm it, with the disk named, before anything is written.
-- **Beside what is there.** LordOS goes into the disk's largest free space as a new partition, and every existing partition stays exactly as it was. Since 0.8.8 on a computer started through UEFI; since 0.8.10, also on one started in **Legacy BIOS** mode, on a GPT disk: GRUB then goes in the disk's first sector and a 1 MB BIOS boot partition, and both are saved first and put back if anything fails. In development (after 0.8.10.2), on UEFI: a copy of LordOS's boot loader also goes to the firmware's fallback folder `EFI/BOOT`, only when that folder doesn't exist, so the computer still starts LordOS if its boot entry is lost; another system's `EFI/BOOT` is never touched.
+- **Beside what is there.** LordOS goes into the disk's largest free space as a new partition, and every existing partition stays exactly as it was. Since 0.8.8 on a computer started through UEFI; since 0.8.10, also on one started in **Legacy BIOS** mode, on a GPT disk: GRUB then goes in the disk's first sector and a 1 MB BIOS boot partition, and both are saved first and put back if anything fails. Since 0.8.10.3, on UEFI: a copy of LordOS's boot loader also goes to the firmware's fallback folder `EFI/BOOT`, only when that folder doesn't exist, so the computer still starts LordOS if its boot entry is lost; another system's `EFI/BOOT` is never touched.
 - **Advanced** (since 0.8.10). You choose which partitions LordOS uses, deletes, formats or creates.
 
 ## Advanced: start from a template, change anything

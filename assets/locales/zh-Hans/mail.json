@@ -651,6 +651,7 @@
   "crypto.removeMissing": "移除他们",
   "settings.section.security": "安全",
   "crypto.err.no-key": "此账户在密码中没有密钥。",
+  "crypto.err.key-lost": "此账户的密钥丢失了私钥部分。请在“密码”→“邮件密钥”中打开它，查看如何找回。",
   "crypto.err.locked": "密码已锁定：请解锁后重试。",
   "crypto.err.no-vault": "请先设置密码：密钥保存在那里。",
   "crypto.err.not-for-me": "此邮件不是为你的密钥加密的。",

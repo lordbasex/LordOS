@@ -64,3 +64,17 @@ build/brokerkr-e2e: tests/brokerkr_e2e.c src/sec/brokerkr.c src/sec/json.c src/v
 # demo vault for the screenshots (not a test)
 build/vault-demo: tests/vault_demo.c src/vault/vclient.c src/vault/vwire.c src/vault/fidodev.c src/vault/vjson.c src/vault/smem.c $(VAULT_HDR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/vault_demo.c src/vault/vclient.c src/vault/vwire.c src/vault/fidodev.c src/vault/vjson.c src/vault/smem.c -lpthread
+# a vault made with a security key (simulated), and a touch that comes late
+VFT_SRC := $(filter-out src/vault/vault.c src/vault/ctap2.c src/vault/p256.c src/vault/cbor.c,$(LV_SRC))
+build/vault-fido-test: tests/vault_fido_test.c $(LV_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o $(VAULT_HDR)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/vault_fido_test.c $(VFT_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
+	./$@ || { rm -f $@; exit 1; }
+test: build/vault-fido-test
+# nothing an item holds is lost when its vault is written, exported or its password changed
+VRT_SRC := $(filter-out src/vault/vault.c src/vault/ctap2.c src/vault/p256.c src/vault/cbor.c,$(LV_SRC))
+build/vault-roundtrip-test: tests/vault_roundtrip_test.c $(LV_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o $(VAULT_HDR)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/vault_roundtrip_test.c $(VRT_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
+	./$@ || { rm -f $@; exit 1; }
+test: build/vault-roundtrip-test

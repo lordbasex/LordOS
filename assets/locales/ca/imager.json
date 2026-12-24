@@ -393,7 +393,7 @@
   "write.why": "Què ha passat",
   "general.moreLanguages": "Més idiomes",
   "general.langSince": "{name} necessita una imatge de LordOS {v} o més recent.",
-  "err.langImage": "Aquesta imatge no pot arrencar en aquest idioma: tria English, Español o Português, o una imatge més recent.",
+  "err.langImage": "Aquesta imatge no pot arrencar en aquest idioma: tria English, Español (Argentina) o Português, o una imatge més recent.",
   "device.pi": "Raspberry Pi",
   "device.piCount": "{n} models compatibles",
   "device.piNext": "A continuació tries el model. Fan servir la mateixa imatge de LordOS; el model defineix els consells adequats i les opcions de refrigeració.",

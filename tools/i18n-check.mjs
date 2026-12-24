@@ -16,6 +16,9 @@
 // tools/desc-check.mjs: an app or LordOS program without an English description, and tools/gen-open-desktop.mjs: the
 // names of LordOS's file-handler entries for Linux apps (packaging/desktop/open/) against the catalogs, and (#405)
 // tools/voseo-check.mjs: a vos form or Rioplatense word in Spanish (Spain), es-ES.
+// (0.8.10.3) It also fails on a key put together in the code (tr(`ns.part.${x}`)) that no English key can match, on an
+// item of the menu bar with no name (sdk/menubarmodel.js barItemKey), which showed a raw key in Settings, and on a text of
+// es-ES that is no longer es's converted (tools/es-es/convert.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +27,7 @@ import { checkBrands } from './brand-check.mjs';
 import { checkOpenDesktop } from './gen-open-desktop.mjs';
 import { checkDescriptions } from './desc-check.mjs';
 import { checkVoseo } from './voseo-check.mjs';
+import { staleTexts } from './es-es/convert.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const { PLURALS, pluralCategories } = await import(path.join(root, 'sdk/plurals.js'));   // the rules sdk/i18n.js uses
@@ -49,6 +53,9 @@ const flat = (cats) => Object.fromEntries(Object.entries(cats).flatMap(([ns, o])
 const vars = (v) => [...new Set((typeof v === 'object' ? Object.values(v).join(' ') : String(v)).match(/\{\w+\}/g) || [])].sort().join(',');
 
 // keys used in the code
+// (tOptional has a fallback of its own, so it never shows a key.) templates: the ones put together, as the text between the ${…}: "settings.dock.menubar.${id}" → ['settings.dock.menubar.', '']
+// barItems: the ids registered with registerStatusItem('id', …)
+const templates = new Map(), barItems = new Map();
 function usedKeys() {
   const out = new Map();
   const walk = (d) => {
@@ -58,6 +65,10 @@ function usedKeys() {
       if (!/\.(jsx?|mjs)$/.test(e.name) || e.name.endsWith('.bundle.js')) continue;
       const src = fs.readFileSync(p, 'utf8').replace(/^\s*\/\/.*$/gm, '');
       for (const m of src.matchAll(/\b(?:t|T|tr)\(\s*'([a-z][\w-]*\.[\w.-]+)'/g)) out.set(m[1], path.relative(root, p));
+      for (const m of src.matchAll(/\b(?:t|T|tr)\(\s*`([a-z][\w-]*\.(?:[^`$]|\$\{(?:[^{}`]|\{[^{}]*\})*\})*)`/g)) {
+        if (m[1].includes('${')) templates.set(m[1], path.relative(root, p));
+      }
+      for (const m of src.matchAll(/\bregisterStatusItem\(\s*'([\w-]+)'/g)) barItems.set(m[1], path.relative(root, p));
     }
   };
   for (const d of ['apps', 'themes', 'sdk']) walk(path.join(root, d));
@@ -67,6 +78,18 @@ function usedKeys() {
 const ref = flat(loadLang(REF).cats);
 let bad = 0;
 for (const [k, file] of usedKeys()) if (!(k in ref)) { console.log(`✗ ${k} (used in ${file}) is not in ${REF}`); bad++; }
+const refKeys = Object.keys(ref);
+for (const [tpl, file] of templates) {
+  const re = new RegExp(`^${tpl.split(/\$\{(?:[^{}]|\{[^{}]*\})*\}/).map((x) => x.replace(/[.*+?^()|[\]\\{}$]/g, '\\$&')).join('.+')}$`);
+  if (!refKeys.some((k) => re.test(k))) { console.log(`✗ \`${tpl}\` (used in ${file}) matches no key of ${REF}`); bad++; }
+}
+// The bar's items that can be moved are named in Settings → Desktop & Dock → Order of the items, the style's own included
+const { barItemKey } = await import(path.join(root, 'sdk/menubarmodel.js'));
+for (const id of ['keyboard', 'search', 'bell']) if (!barItems.has(id)) barItems.set(id, 'apps/settings/Dock.jsx');
+for (const [id, file] of barItems) {
+  const key = barItemKey(id);
+  if (!key || !(key in ref)) { console.log(`✗ the menu bar's item '${id}' (${file}) has no name: sdk/menubarmodel.js BAR_ITEM_KEYS${key ? `, ${key} is not in ${REF}` : ''}`); bad++; }
+}
 
 // (0.8.9.6.2) The labels a theme's theme.json shows in Settings (its options' label, hint and choices) are English keys
 // too: shell.* or the theme's own namespace theme-<id> (sdk/thememeta.js; lordos-theme-kit copies a community theme's
@@ -141,6 +164,11 @@ if (!process.argv[2]) {
   bad += checkErrors().problems.length + checkBrands().problems.length + od.length;
   // (#405) Spanish (Spain) stays in tú: no vos form or Rioplatense word in es-ES (tools/voseo-check.mjs)
   bad += checkVoseo().problems.length;
+  // (0.8.10.3) and says what es says now
+  const old = staleTexts();
+  for (const k of old) console.log(`✗ es-ES ${k}: out of date with es (run node tools/es-es/convert.mjs; a correction goes in tools/es-es/fixes.json)`);
+  console.log(`es-ES against es: ${old.length ? `${old.length} problem(s)` : 'ok'}`);
+  bad += old.length;
   // (0.8.9.6) every LordOS app and program says what it is, in English at least (tools/desc-check.mjs)
   const d = checkDescriptions();
   for (const p of d.problems) console.log(`✗ ${p}`);

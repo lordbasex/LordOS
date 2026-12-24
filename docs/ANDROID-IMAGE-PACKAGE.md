@@ -1,5 +1,24 @@
 # The Android image as an APT package
 
+## Status
+
+Published, as a beta, apart from any LordOS version: `lordos-android-image` 17.0+b26 (Android 17, based on LineageOS 24.0, the
+signed release build 26) and `lordos-bridge-android` 0.0.4. They work on LordOS 0.8.10.3 and later, on x86-64 PCs.
+
+- **Turning it on:** with 0.8.10.3 or later (Store → Updates), Settings → Android → "Turn on Android apps", then the Store's
+  Android apps. The switch appears after LordOS's next check for updates (once a day); Check for updates in Store → Updates
+  does it at once.
+- **Size:** about 0.6 GB to download and 2.6 GB installed. The exact numbers below ("Install, upgrade, removal") are build
+  b25b's, measured before build 26.
+- **Limits:**
+  - x86-64 PCs only: nothing for arm64 or the Raspberry Pi.
+  - Android draws with the processor. LordOS doesn't pass it the graphics card, so games and heavy 3D aren't for it.
+  - Apps built only for ARM don't install. The camera and the location don't reach Android.
+  - Tested on virtual machines only, not yet on a real computer with a graphics card.
+  - If an app crashes several times in a row, the window of another Android app can sometimes come to the front.
+
+## The decision
+
 Decided by the maintainer on 2026-12-21 for 0.8.10.3. The Android 17 image used to be a download of its own: two files
 from `https://lordos.org/android/<series>/`, checked against a `SHA256SUMS` signed with the release key (`admin.c`
 `android-image-get`, AGENTS.md X11), or copied from the person's `~/.cache/lordos/android/images` (`android-image-install`,
@@ -64,9 +83,15 @@ replaces them when `lordos-android-image` is installed (dpkg only refuses files 
   `~/.local/share/applications`, which a removal can't delete (that folder is protected, and root doesn't write in a
   home). Until the person's Android data is there again (`lord.android.state().data`: `/var/lib/lordos/android/<uid>`,
   made at the first start), the launcher and Settings leave those entries out (`androidEntriesShown`); the first sync
-  after a start sweeps the stale ones (until it runs, an entry of an app only the removed Android had can show).
-- **`~/Android` stays.** Settings asks to move it to the Trash after the removal, but it holds the protected
-  `~/Android/From LordOS` (S2), so `fsops_rename` refuses it (`fs.protected`) and the folder stays, as before 0.8.10.3.
+  after a start sweeps the stale ones (until it runs, an entry of an app only the removed Android had can show). While
+  Android runs the folder is watched (`sdk/androidwatch.js`, `lord.fs.watch`), so Settings, the launchers, the Dock and
+  the Store drop them, and show what Android gained, at once. The Store's own record of what it installed
+  (`installed.tsv`) is forgotten when it is read with the person's Android data gone (`asj_forget_installed`).
+- **`~/Android` stays.** It holds the protected `~/Android/From LordOS` (S2), so `fsops_rename` refuses to move it
+  (`fs.protected`). Until 0.8.10.3 Settings said the folder went to the Trash and asked for that move, which was refused
+  without a word. Since 0.8.10.3 it doesn't ask, and both questions (Remove My Android Data, Remove Android Completely) and
+  the page say that the folder stays and that the person can delete their files in it. The protection is unchanged.
+  Tested by `server/tests/android_remove_scene.mjs`.
 
 ## How activation finds it
 

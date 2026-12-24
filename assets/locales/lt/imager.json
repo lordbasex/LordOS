@@ -393,7 +393,7 @@
   "write.why": "Kas nutiko",
   "general.moreLanguages": "Daugiau kalbų",
   "general.langSince": "Kalbai {name} reikia LordOS {v} ar naujesnio atvaizdo.",
-  "err.langImage": "Šis atvaizdas negali pasileisti šia kalba: pasirinkite English, Español arba Português, arba naujesnį atvaizdą.",
+  "err.langImage": "Šis atvaizdas negali pasileisti šia kalba: pasirinkite English, Español (Argentina) arba Português, arba naujesnį atvaizdą.",
   "device.pi": "Raspberry Pi",
   "device.piCount": "Palaikomi modeliai: {n}",
   "device.piNext": "Toliau pasirinksite modelį. Jie naudoja tą patį LordOS atvaizdą; modelis nustato tinkamus patarimus ir aušinimo parinktis.",

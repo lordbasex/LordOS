@@ -21,7 +21,7 @@ LordOS is a free GNU/Linux distribution based on Debian, with its own desktop en
 a display server and Wayland compositor written in C, its own interface engine, and native apps
 made to feel calm, clear and private. It runs on 64-bit PCs and on the Raspberry Pi 5, and the
 Linux apps you already use (Chromium, Firefox, GTK and Qt apps) run alongside the native ones. The machines it has
-been reported on (22 so far: 14 with Intel graphics, 4 with AMD, none with NVIDIA yet) are listed in
+been reported on (40 so far: 24 with Intel graphics, 5 with AMD, 7 with NVIDIA) are listed in
 [`docs/HARDWARE-REPORT.md`](docs/HARDWARE-REPORT.md).
 
 <p align="center">
@@ -41,7 +41,7 @@ been reported on (22 so far: 14 with Intel graphics, 4 with AMD, none with NVIDI
 | **[LordOS Web Runtime](https://lordos.org/features/web-apps/)** | Web apps installed as LordOS apps, with their own window, Dock icon and unread count. Each app and each profile runs in its own sandboxed process, and the Store offers a catalog of 37. |
 | **[Your Linux apps too](https://lordos.org/features/linux-apps/)** | Chromium, Firefox and GTK apps fit right in, with the same window frame and dark mode. |
 | **AI apps in the Store** | A curated catalog: Claude Code, Claude Desktop, Visual Studio Code, Cursor, Codex CLI, goose, opencode, and llama.cpp and whisper.cpp to run models on your own computer, each from a pinned, verified source. The Store downloads over HTTPS. |
-| **System Information** | Every piece of hardware and what LordOS makes of it, a report you can read before you copy it, and checks that try LordOS's security claims on your own computer. A Performance tab runs LordBench: quick and full tests shown against reference machines, never as one score. Community hardware reports: share yours on GitHub with your own account (LordOS sends nothing); the Compatibility panel shows the accepted ones, and [`docs/HARDWARE-REPORT.md`](docs/HARDWARE-REPORT.md) compares every machine reported so far (22). |
+| **System Information** | Every piece of hardware and what LordOS makes of it, a report you can read before you copy it, and checks that try LordOS's security claims on your own computer. A Performance tab runs LordBench: quick and full tests shown against reference machines, never as one score. Community hardware reports: share yours on GitHub with your own account (LordOS sends nothing); the Compatibility panel shows the accepted ones, and [`docs/HARDWARE-REPORT.md`](docs/HARDWARE-REPORT.md) compares every machine reported so far (40). |
 | **Cleaner** | See what uses the disk and remove what can safely go. A scan only reads, and nothing changes until you review and confirm a plan. |
 | **Remote Desk** | One app for RDP and VNC, drawn by LordOS itself, with no client window or toolkit. Files connects to servers too: SMB, NFS, SFTP, FTP and WebDAV open as folders. |
 | **Moving wallpapers** | Short loops behind the desktop and the login screen, for a compatible GPU with hardware decoding, with no software mode. They pause when nobody sees them. |
@@ -57,21 +57,29 @@ started ([`results/0.8.5-beta/vmware-fusion`](results/0.8.5-beta/vmware-fusion))
 
 ## Get LordOS
 
-The latest release is **[0.8.10.2-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.2-beta)**
-(2026-12-21), with new amd64 images; installed systems get it through Store → Updates and `apt`. It ships without
-Android apps, which are still in development. Until its arm64 images are added to the same release, the arm64 images below are
-[0.8.10.1-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta)'s. Releases are signed and published on [GitHub Releases](https://github.com/lordbasex/LordOS/releases)
+The latest release is **[0.8.10.4-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.4-beta)**
+(2026-12-24), an update of fixes with no new images: installed systems get it through Store → Updates and `apt`. To install
+LordOS, use the images below and then update from the Store: the amd64 ones are
+[0.8.10.3-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.3-beta)'s and the arm64 ones
+[0.8.10.1-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta)'s (arm64 has nothing newer yet).
+Releases are signed and published on [GitHub Releases](https://github.com/lordbasex/LordOS/releases)
 and on [lordos.org](https://lordos.org/#download). Before you download, see
 [what LordOS needs](https://lordos.org/requirements/) and
 [how to run it in a virtual machine](https://lordos.org/virtual-machine/).
 
-- **PC (64-bit):** a live and installable ISO, `lordos-live-0.8.10.2-amd64.iso`. Try it without installing.
-- **Virtual machine:** an OVA for VirtualBox and VMware, `lordos-0.8.10.2-amd64.ova`. Give any virtual machine at least 4 CPUs and 4 GB of memory, ideally 16 GB with many apps.
+- **PC (64-bit):** a live and installable ISO, `lordos-live-0.8.10.3-amd64.iso`. Try it without installing.
+- **Virtual machine:** an OVA for VirtualBox and VMware, `lordos-0.8.10.3-amd64.ova`. Give any virtual machine at least 4 CPUs and 4 GB of memory, ideally 16 GB with many apps.
 - **Generic arm64 (UEFI):** a live and installable ISO for arm64 machines and virtual machines,
   `lordos-live-0.8.10.1-arm64.iso`, new in 0.8.7. Tested on emulated QEMU only.
 - **Raspberry Pi 5:** a ready-to-flash image for SD card or NVMe, `lordos-0.8.10.1-rpi5-arm64.img.xz`,
   with fan control and our own kernel. The Raspberry Pi 5 and the Raspberry Pi 500 (same image) are the supported boards.
 - **Already running LordOS?** It updates in place from the signed repository on lordos.org.
+- **Android apps (beta), on x86-64 PCs with LordOS 0.8.10.3 or later:** Settings → Android → *Turn on Android apps*, then
+  install them from the Store. They come as two packages of their own, about 0.6 GB to download and 2.6 GB installed, with
+  no new LordOS version; if Settings still says "Soon", press Check for updates in Store → Updates. Not for arm64 or the
+  Raspberry Pi. Android draws with the processor, not the graphics card, so games and heavy 3D aren't for it; apps built only
+  for ARM don't install; and it has been tested on virtual machines only so far
+  ([`docs/ANDROID-IMAGE-PACKAGE.md`](docs/ANDROID-IMAGE-PACKAGE.md)).
 - **Already on Debian 13?** Install LordOS on top of your current system with one command:
 
   ```sh

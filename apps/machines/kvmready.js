@@ -6,7 +6,7 @@
 // It is the action the app's own buttons ask for (First run's Turn On, What Machines Needs, the window's Allow): it adds
 // the account to the kvm group for the next logins and gives it an access list on /dev/kvm now. The admin helper answers
 // only an administrator; for anyone else, or when it fails, nothing is said here and the app's own controls remain.
-import { admin } from '@lordos/sdk';
+import { admin, loginFirst } from '@lordos/sdk';
 import { kvmNotAllowed } from './model.js';
 
 let asked = false;
@@ -16,6 +16,7 @@ export function kvmReadyOnce() {
     if (typeof lord === 'undefined' || !lord.vm || !lord.vm.host || !admin.available()) return;
     if (!kvmNotAllowed(lord.vm.host())) return;
     asked = true;
+    if (!loginFirst('kvm')) return;      // asked already in this session, before a theme switch (sdk/loginonce.js)
     admin.run('vm-kvm', '', null, { quiet: true }).catch(() => {});
   } catch (e) { /* the app's own controls remain */ }
 }

@@ -79,9 +79,10 @@ The releases page is the project's public changelog: every release is documented
      (below); `REQUIRE_SIGNED_CODE=1 tools/iso/mkdeb-hwdata.sh` refuses an unsigned one or one whose signature
      doesn't verify with `lordos-release.pub.pem`.
    - Send the tree, with both files, to the build VMs (never the key). Build lord-server as a release:
-     `sh tools/upscale/fetch-ncnn.sh && make -C server RELEASE=1` (it only runs code signed with the release key, with
-     no development mode). `fetch-ncnn.sh` first, on each build VM: without its pinned ncnn `make` leaves `lord-upscale`
-     out, and `mkdeb.sh` refuses the package without it.
+     `sh tools/upscale/fetch-ncnn.sh && sh tools/tts/fetch-audiocpp.sh && sh tools/stt/fetch-whispercpp.sh && make -C server
+     RELEASE=1` (it only runs code signed with the release key, with no development mode). The three pinned sources first,
+     on each build VM: without them `make` leaves `lord-upscale`, `lord-tts` or `lord-stt` out, and `mkdeb.sh` refuses the
+     package without them.
    - Build the ISO on the build VM (`sudo REQUIRE_SIGNED_CODE=1 tools/iso/build.sh`, [ISO.md](ISO.md)),
      then, in the same folder, the OVA from that ISO's system (0.8.8; `sudo tools/iso/build-ova.sh`, needs `qemu-utils` and
      `libarchive13t64`; it writes `lordos-<version>-amd64.ova` and its `.sha256` next to the ISO. It has no signature of its

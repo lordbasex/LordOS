@@ -31,12 +31,17 @@ export const powerAsk = createStore(null);
 export const canPower = () => typeof lord.session !== 'undefined' && typeof lord.session.power === 'function' && lord.session.managed()
   && (typeof lord.session.onMonitor !== 'function' || lord.session.onMonitor());
 
+// dpkg is installing (the Store's job, or apt in a terminal): a restart now leaves packages half done (0.8.10.3)
+function updating() {
+  try { return typeof lord.pkg?.installing === 'function' && !!lord.pkg.installing(); } catch (e) { return false; }
+}
+
 // opts.byTheme: a community theme's code asked (sdk/themeapi.js): the countdown cancels instead of confirming
 export function askPower(action, opts) {
   if (action !== 'reboot' && action !== 'poweroff') return;
   // byAgent: an AI agent's input opened it (Hands, docs/HANDS.md): only the person confirms, the countdown cancels
   const byAgent = typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && !!lord.hands.injecting();
-  powerAsk.set({ action, until: Date.now() + POWER_SECONDS * 1000, state: 'ask', byTheme: !!(opts && opts.byTheme), byAgent });
+  powerAsk.set({ action, until: Date.now() + POWER_SECONDS * 1000, state: 'ask', byTheme: !!(opts && opts.byTheme), byAgent, updating: updating() });
 }
 
 // lord-sessiond's answers reach the session through the login screen's channel (RP_GREETER_IN);
@@ -104,7 +109,9 @@ export function PowerDialog() {
     const id = setInterval(() => {
       if (Date.now() >= powerAsk.get()?.until) {
         clearInterval(id);
-        if (countdownEnds(powerAsk.get()) === 'cancel') { console.log('power: the countdown a community theme or an agent started ran out: cancelled'); cancel(); } else confirm();
+        const p = powerAsk.get();
+        if (p && !p.updating) p.updating = updating();            // started after the dialog opened
+        if (countdownEnds(p) === 'cancel') { console.log(p.updating ? 'power: updates are being installed: the countdown ran out and was cancelled' : 'power: the countdown a community theme or an agent started ran out: cancelled'); cancel(); } else confirm();
       } else tick((n) => n + 1);
     }, 250);
     return () => clearInterval(id);
@@ -140,7 +147,9 @@ export function PowerDialog() {
     if (info?.others.length) say(t('shell.power.others', { count: info.others.length, list: info.others.join(', ') }));
     say(t(reboot ? 'shell.power.needAdminRestart' : 'shell.power.needAdminShutdown'), '#e5483f');
   } else {
-    say(t(reboot ? 'shell.power.restartCountdown' : 'shell.power.shutdownCountdown', { count: left }));
+    // with updates being installed the clock never restarts it (countdownEnds), so it isn't said
+    if (!ask.updating) say(t(reboot ? 'shell.power.restartCountdown' : 'shell.power.shutdownCountdown', { count: left }));
+    if (ask.updating) say(t('shell.power.updating'), '#e5483f');
     if (apps.length) say(t('shell.power.apps', { list: apps.join(', ') }));
     if (info?.others.length) say(t('shell.power.others', { count: info.others.length, list: info.others.join(', ') }));
   }

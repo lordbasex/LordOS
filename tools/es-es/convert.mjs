@@ -1,15 +1,17 @@
 // convert.mjs — Spanish (Spain), es-ES, from the Rioplatense Spanish LordOS is written in (es, voseo), #405.
 //
-//   node tools/es-es/convert.mjs          adds to assets/locales/es-ES only what it lacks: a key, plural form or
-//                                         namespace new in es, converted; every text already in es-ES stays as it is
-//   node tools/es-es/convert.mjs --all    converts every text again from es (reviewed corrections in es-ES are lost,
-//                                         except the ones kept in tools/es-es/fixes.json)
-//   node tools/es-es/convert.mjs --help   the same for the Help articles (assets/help/es → assets/help/es-ES)
+//   node tools/es-es/convert.mjs          writes assets/locales/es-ES and assets/help/es-ES again from es, and lists
+//                                         every text that changed, to be read
+//   node tools/es-es/convert.mjs --check  only lists what is out of date, and fails if anything is (i18n-check runs it)
+//
+// es-ES holds nothing of its own: each text is es's, converted. A correction for one text goes in tools/es-es/fixes.json
+// ([from, to] on the converted text, by key) and one for a word in words.mjs, never in es-ES itself. That is what makes a
+// text left behind visible: until 0.8.10.3 the converter only added missing keys, so a text changed later in es kept its
+// old words in es-ES (Settings → Android said "about 2 GB" after es had stopped saying it).
 //
 // The conversion: vos → tú ("Mantené" → "Mantén", "podés" → "puedes", "apagala" → "apágala"), and the words Spain says
 // differently (computadora → ordenador with its gender, acá → aquí, mouse → ratón, placa de video → tarjeta
-// gráfica, agregar → añadir, video → vídeo…): tools/es-es/words.mjs, then the per-key corrections of fixes.json. It is a
-// first draft for a person to read: every key it adds is listed. tools/voseo-check.mjs (run by tools/i18n-check.mjs)
+// gráfica, agregar → añadir, video → vídeo…): tools/es-es/words.mjs, then the per-key corrections of fixes.json. tools/voseo-check.mjs (run by tools/i18n-check.mjs)
 // fails on any vos form left in es-ES.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -93,36 +95,38 @@ export function convert(s, key = '') {
   return s;
 }
 
-// es's value over es-ES's: the texts es-ES has are kept unless all
-function merge(es, own, key, all, added) {
+// es's value converted, keys in es's order; changed collects the keys whose text in es-ES (own) isn't that
+function convertAll(es, own, key, changed) {
   if (typeof es === 'string') {
-    if (!all && typeof own === 'string') return own;
-    added.push(key);
-    return convert(es, key);
+    const text = convert(es, key);
+    if (own !== text) changed.push(key);
+    return text;
   }
   if (es && typeof es === 'object') {
     const o = own && typeof own === 'object' && !Array.isArray(own) ? own : {};
-    return Object.fromEntries(Object.entries(es).map(([k, v]) => [k, merge(v, o[k], `${key}.${k}`, all, added)]));
+    return Object.fromEntries(Object.entries(es).map(([k, v]) => [k, convertAll(v, o[k], `${key}.${k}`, changed)]));
   }
   return es;
 }
+const readOr = (f, other) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : other);
 
-function catalogs(all) {
-  const src = path.join(root, 'assets/locales/es'), dst = path.join(root, 'assets/locales/es-ES');
-  fs.mkdirSync(dst, { recursive: true });
-  const added = [];
+function catalogs(base, write) {
+  const src = path.join(base, 'assets/locales/es'), dst = path.join(base, 'assets/locales/es-ES');
+  if (write) fs.mkdirSync(dst, { recursive: true });
+  const changed = [];
   for (const f of fs.readdirSync(src).sort()) {
     if (!f.endsWith('.json') || f === 'meta.json') continue;
     const text = fs.readFileSync(path.join(src, f), 'utf8'), out = path.join(dst, f);
-    if (VERBATIM.has(f)) { if (all || !fs.existsSync(out)) fs.writeFileSync(out, text); continue; }
-    const ns = f.slice(0, -5);
-    const own = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : {};
-    const es = JSON.parse(text);
-    // the keys in es's order; a key es no longer has is dropped (i18n-check would call it extra)
-    const res = Object.fromEntries(Object.entries(es).map(([k, v]) => [k, merge(v, own[k], `${ns}.${k}`, all, added)]));
-    fs.writeFileSync(out, `${JSON.stringify(res, null, 2)}\n`);
+    if (VERBATIM.has(f)) {
+      if (readOr(out, '') !== text) { changed.push(`${f} (the same file as es)`); if (write) fs.writeFileSync(out, text); }
+      continue;
+    }
+    const before = changed.length;
+    // a key es no longer has is dropped (i18n-check would call it extra)
+    const res = convertAll(JSON.parse(text), JSON.parse(readOr(out, '{}')), f.slice(0, -5), changed);
+    if (write && changed.length > before) fs.writeFileSync(out, `${JSON.stringify(res, null, 2)}\n`);
   }
-  return added;
+  return changed;
 }
 
 // a Help article: the text only, never a link's target, a code span or the front matter's keys
@@ -137,23 +141,27 @@ function article(md, id) {
   }).join('\n');
 }
 
-function help(all) {
-  const src = path.join(root, 'assets/help/es'), dst = path.join(root, 'assets/help/es-ES');
-  fs.mkdirSync(dst, { recursive: true });
-  const added = [];
+function help(base, write) {
+  const src = path.join(base, 'assets/help/es'), dst = path.join(base, 'assets/help/es-ES');
+  if (write) fs.mkdirSync(dst, { recursive: true });
+  const changed = [];
   for (const f of fs.readdirSync(src).sort()) {
     if (!f.endsWith('.md')) continue;
-    const out = path.join(dst, f);
-    if (!all && fs.existsSync(out)) continue;
-    fs.writeFileSync(out, article(fs.readFileSync(path.join(src, f), 'utf8'), f.slice(0, -3)));
-    added.push(f);
+    const out = path.join(dst, f), text = article(fs.readFileSync(path.join(src, f), 'utf8'), f.slice(0, -3));
+    if (readOr(out, null) === text) continue;
+    changed.push(`assets/help/es-ES/${f}`);
+    if (write) fs.writeFileSync(out, text);
   }
-  return added;
+  return changed;
 }
 
+// The texts of es-ES that are not es's converted now (tools/i18n-check.mjs)
+export const staleTexts = (base = root) => [...catalogs(base, false), ...help(base, false)];
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const all = process.argv.includes('--all');
-  const added = process.argv.includes('--help') ? help(all) : catalogs(all);
-  for (const k of added.slice(0, 200)) console.log(`  ${k}`);
-  console.log(`es-es: ${added.length} converted${added.length > 200 ? ' (first 200 listed)' : ''}; read them before committing`);
+  const check = process.argv.includes('--check');
+  const changed = check ? staleTexts() : [...catalogs(root, true), ...help(root, true)];
+  for (const k of changed.slice(0, 200)) console.log(`  ${k}`);
+  console.log(`es-es: ${changed.length} ${check ? 'out of date' : 'converted'}${changed.length > 200 ? ' (first 200 listed)' : ''}${changed.length && !check ? '; read them before committing' : ''}`);
+  if (check && changed.length) process.exit(1);
 }

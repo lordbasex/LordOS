@@ -107,5 +107,14 @@ eq('the autosave is queued and durable', [M.markerSave(false), M.markerSave('the
 // a log out: queued (main.c waits for it, synced, before the session ends), never an fsync on the click (QA ws229)
 eq('the log out\'s last word is queued', [M.markerSave(true, true), M.markerSave(false, true)], ['queued', 'queued']);
 
+// QA 0.8.10.3: the question leaves out what Open at Login opens anyway
+{
+  const L = [{ id: 'app:terminal' }, { id: 'app:passwords' }, { id: 'app:terminal' }];
+  eq('the first window of a login app is not asked about', [...M.openedAtLogin(L, ['app:terminal'])], [0]);
+  eq('no login apps', [...M.openedAtLogin(L, [])], []);
+  eq('another login app', [...M.openedAtLogin(L, ['app:files'])], []);
+  eq('nothing saved, broken settings', [[...M.openedAtLogin(null, null)], [...M.openedAtLogin(L, 'app:terminal')]], [[], []]);
+}
+
 console.log(bad ? `session-model: ${bad}/${n} failed` : `session-model: ${n} ok`);
 process.exit(bad ? 1 : 0);

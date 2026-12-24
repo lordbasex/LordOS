@@ -40,7 +40,8 @@ export const MAX_POSITIONS = 500;           // saved cells per display; the leas
 export const LAUNCHER_GRACE_MS = 30 * 24 * 3600 * 1000;   // an uninstalled app's launcher is kept hidden this long
 export const ARRANGE = ['keep', 'manual'];
 export const SORT_KEYS = ['name', 'kind', 'date', 'size'];
-export const PLACES = ['home', 'trash', 'drives', 'network'];
+// 'drives': disks that plug in; 'internal': the ones inside the computer (0.8.10.3), which follow 'drives' until chosen
+export const PLACES = ['home', 'trash', 'drives', 'internal', 'network'];
 export const DISPLAY_MODES = ['main', 'all'];
 export const PLACE_PREFIX = '/place/';
 export const APP_PREFIX = '/app/';
@@ -617,7 +618,7 @@ export function desktopDirState(real, stat, home) {
 
 // ---- preferences ----
 // settings.desktopIcons (new key, no migration: missing reads as the defaults):
-//   { on: { [theme id]: bool }, size, arrange, sortBy, places: { [theme id]: { home, trash, drives, network } },
+//   { on: { [theme id]: bool }, size, arrange, sortBy, places: { [theme id]: { home, trash, drives, internal, network } },
 //     display: 'main' | 'all', previews, launchers: [{ id, missing? }], cells: { [display key]: { [key]: [c, r, t] } } }
 // A theme's defaults come from its theme.json "desktopIcons": { "default": bool, "places": [...] } (sdk/thememeta.js).
 const THEME = /^[a-z][a-z0-9-]{0,39}$/;
@@ -655,6 +656,8 @@ export function deskPrefsFor(raw, theme, parseId) {
   const defPlaces = Array.isArray(meta.places) ? meta.places : [];
   const own = p.places[id] || {};
   const places = Object.fromEntries(PLACES.map((k) => [k, typeof own[k] === 'boolean' ? own[k] : defPlaces.includes(k)]));
+  // before 0.8.10.3 'drives' was every disk: a theme or a saved choice that doesn't name 'internal' still means both
+  if (typeof own.internal !== 'boolean' && !defPlaces.includes('internal')) places.internal = places.drives;
   return { ...p, on, places, themeId: id };
 }
 // The settings value after a change: { on } and { places: { home: true } } apply to `themeId` only; the rest to all.

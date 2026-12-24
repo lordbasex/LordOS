@@ -663,6 +663,7 @@
   "crypto.removeMissing": "Rimuovili",
   "settings.section.security": "Sicurezza",
   "crypto.err.no-key": "Questo account non ha una chiave in Password.",
+  "crypto.err.key-lost": "La chiave di questo account ha perso la parte privata. Aprila in Password → Chiavi di posta per vedere come recuperarla.",
   "crypto.err.locked": "Password è bloccato: sbloccalo e riprova.",
   "crypto.err.no-vault": "Configura prima Password: le chiavi sono lì.",
   "crypto.err.not-for-me": "Questo messaggio non è stato cifrato per la tua chiave.",

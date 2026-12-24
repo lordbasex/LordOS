@@ -3,7 +3,7 @@
 // "sign in again" sheet and the accounts panel. Passwords go to the system keyring (Passwords), never to a file; a
 // Microsoft sign-in happens in the person's own browser and its tokens never reach this app (docs/MAIL.md "OAuth").
 import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, usePassword, mailSecretOk, stripsSpaces, Segmented, Toggle, Checkbox, ScrollView, t, mailAccounts, mailStatus, mailConfig, autoconfig, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, guideFor, cleanAppPassword, openGuidePage,
-  isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS, accountNames, accountColor, wm, Portal, DenyView } from '@lordos/sdk';
+  isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS, accountNames, accountColor, wm, Portal, DenyView, useKeyboard } from '@lordos/sdk';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { CATEGORY_COLORS } from './util.js';
 import { CalendarPicker, ServicesBox } from './Calendars.jsx';
@@ -595,13 +595,16 @@ export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = 
     const l = mailAccounts.list();
     setList(l); setSel(l.some((x) => x.id === sel) ? sel : l[0]?.id || null); setConfirm(false); setConfirmId(null); setBusy(false);
   };
+  // Escape: Cancel in the question, Close in the list (as in Mail's other sheets); not while an account is being removed
+  const back = () => { if (busy) return; if (!(confirm && target) || confirm0) onClose(); else { setConfirm(false); setConfirmId(null); } };
+  useKeyboard((e) => { if (e.key === 'Escape') back(); });
   if (confirm && target) {
     return (
       <Sheet width={420} handsDeny="never">
         <Text style={{ fontSize: 16, fontWeight: 700, color: th.text }}>{t('mail.accounts.removeTitle', { name: names.get(target.id) || target.name || target.email || target.user })}</Text>
         <Text style={{ fontSize: 13, color: th.textDim }}>{t(target.kind === 'dav' ? 'mail.accounts.removeBodyDav' : 'mail.accounts.removeBody')}</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-          <Button label={t('mail.cancel')} onClick={() => (confirm0 ? onClose() : (setConfirm(false), setConfirmId(null)))} />
+          <Button label={t('mail.cancel')} onClick={back} />
           <Button destructive disabled={busy} label={busy ? t('mail.working') : t('mail.accounts.removeConfirm')} onClick={async () => { await remove(); if (confirm0) onClose(); }} />
         </View>
       </Sheet>
@@ -633,7 +636,7 @@ export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = 
               <Text style={{ fontSize: 14, fontWeight: 600, color: th.text }}>{names.get(a.id) || a.email}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Text style={{ width: 54, fontSize: 12, color: th.textDim }}>{t('mail.accounts.label')}</Text>
-                <View style={{ flex: 1 }}><TextInput value={label} onChange={setLabel} onSubmit={saveLabel} placeholder={a.kind === 'dav' ? a.name : a.email || a.user} /></View>
+                <View style={{ flex: 1 }}><TextInput value={label} onChange={setLabel} onSubmit={saveLabel} onCancel={back} placeholder={a.kind === 'dav' ? a.name : a.email || a.user} /></View>
                 <Button small label={t('mail.accounts.saveLabel')} onClick={saveLabel} />
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

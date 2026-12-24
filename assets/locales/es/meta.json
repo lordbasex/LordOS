@@ -1,7 +1,7 @@
 {
   "id": "es",
-  "name": "Español",
-  "english": "Spanish",
+  "name": "Español (Argentina)",
+  "english": "Spanish (Argentina)",
   "plural": "one-other",
   "region": "es_AR",
   "direction": "ltr"

@@ -101,6 +101,8 @@ SRC += $(FW_SRC)
 SRC += src/ui/js_guestwin.c
 # Files' search by name in slices on fsasync.c's workers (src/fssearch.c: lord.fs.searchAsync)
 SRC += src/fssearch.c
+# What starts with the session starts once (src/loginonce.c: lord.login)
+SRC += src/loginonce.c src/ui/js_login.c
 # The machines command's session channel (ui/js_vmcli.c, vm/vmcli.c): start and open a machine as the Machines app does
 SRC += src/ui/js_vmcli.c src/vm/vmcli.c
 # Machines' pictures the desktop's GPU can't import (an Intel GVT-g machine's Y-tiled dmabufs): read on their own render node
@@ -492,7 +494,7 @@ all: $(ALL)
 # every prerequisite of `test` is done, tests/run_suites.sh runs them (a few seconds) and fails if any
 # fails; a suite whose tool or data isn't installed says "skipped: needs X". `make test-full` adds the
 # helpers (lord-media, lord-doc), the sandbox (Landlock kernel) and the HarfBuzz comparison.
-test: build/lord-claude-status build/popup-client build/focusback-client build/wlperf-client build/syncobj-client build/wltiming-client build/syncobj-kernel-test build/guestwin-client build/lordos-guest build/vt-dump build/vt-ring-test build/vt-keys-test build/shake-test build/term-secret-test build/term-guest-test build/term-capture-test build/shape-test build/bidi-test build/ime-test build/thbrk-test build/sound-test build/wasm-test build/net-test build/wasm-js-test build/pkg-test build/pkg-asan-test build/browserprefs-test build/lord-browser-prefs build/fsops-test build/droidshare-test build/portal-check-test build/fsasync-test build/fssearch-test build/netcache-test build/bgsave-test build/fswatch-test build/sign-test build/mmdb-test build/canvas-test build/arcpath-test build/ipp-test build/tp-test build/media-test build/imgops-test
+test: build/lord-claude-status build/popup-client build/focusback-client build/wlperf-client build/syncobj-client build/wltiming-client build/syncobj-kernel-test build/guestwin-client build/lordos-guest build/vt-dump build/vt-ring-test build/vt-keys-test build/shake-test build/term-secret-test build/term-guest-test build/term-capture-test build/shape-test build/bidi-test build/ime-test build/thbrk-test build/sound-test build/wasm-test build/net-test build/wasm-js-test build/pkg-test build/pkg-asan-test build/browserprefs-test build/lord-browser-prefs build/fsops-test build/droidshare-test build/portal-check-test build/fsasync-test build/fssearch-test build/netcache-test build/bgsave-test build/fswatch-test build/loginonce-test build/sign-test build/mmdb-test build/canvas-test build/arcpath-test build/ipp-test build/tp-test build/media-test build/imgops-test
 	@sh tests/run_suites.sh
 test-full: test build/sandbox-test build/doc-test $(filter build/lord-media build/lord-doc build/lord-ocr build/lord-tts,$(ALL))
 	@sh tests/run_suites.sh full
@@ -896,7 +898,7 @@ test: build/fw-rules-test build/dnsmap-test build/broker-restrict-test
 # the firewall's non-network restrictions in the real broker code (docs/FIREWALL.md); open() is
 # wrapped so a fake /dev/video9 can be opened
 BROKER_RESTRICT_SRC := src/sec/brokersrv.c src/sec/capgate.c src/sec/brokerhands.c src/hands/handsapp.c src/hands/handsev.c src/sec/brokerclip.c src/sec/brokercam.c src/sec/restrict.c src/sec/perms.c src/sec/json.c \
-                       src/fw/rules.c src/fw/fwmap.c src/media/proto.c
+                       src/fw/rules.c src/fw/fwmap.c src/media/proto.c src/fsops.c
 build/broker-restrict-test: tests/broker_restrict_test.c $(BROKER_RESTRICT_SRC) $(wildcard src/sec/*.h src/fw/*.h src/media/*.h)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/broker_restrict_test.c $(BROKER_RESTRICT_SRC) -Wl,--wrap=open
@@ -1166,6 +1168,9 @@ build/fsasync-test: tests/fsasync_test.c src/fsasync.c src/fsasync.h src/fsops.c
 build/droidshare-test: tests/droidshare_test.c src/droid/droidshare.c src/droid/droidshare.h src/fsops.c src/fsops.h src/sec/json.c src/sec/json.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DDROIDSHARE_TEST -o $@ tests/droidshare_test.c src/droid/droidshare.c src/fsops.c src/sec/json.c -lpthread
 # lord.fs.watch / unwatch (desktop icons, Files): coalesced, name-free folder changes, the limit and the refusals
+build/loginonce-test: tests/loginonce_test.c src/loginonce.c src/loginonce.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/loginonce_test.c src/loginonce.c
 build/fswatch-test: tests/fswatch_test.c src/fswatch.c src/fswatch.h src/fsops.c src/fsops.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFSWATCH_TEST -o $@ tests/fswatch_test.c src/fswatch.c src/fsops.c -lpthread
 # touchpad driver (src/tp): gestures of the simulated touchpad (../tests/touchpad-sim) → what's recognized
@@ -1347,7 +1352,7 @@ build/wlburst-client: tests/wlburst_client.c $(CLIENT_GEN)
 test: build/wlburst-client
 # a client that tries to take lord-server's open files (src/wl/wlfds.h; tests/wlfds_headless.sh, a headless lord-server
 # of its own with a low limit of open files)
-build/wlfds-client: tests/wlfds_client.c $(CLIENT_GEN) build/gen/client/linux-dmabuf-v1-client-protocol.h build/gen/client/linux-dmabuf-v1-protocol.c
+build/wlfds-client: tests/wlfds_client.c tests/inflight.h $(CLIENT_GEN) build/gen/client/linux-dmabuf-v1-client-protocol.h build/gen/client/linux-dmabuf-v1-protocol.c
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/wlfds_client.c build/gen/client/xdg-shell-protocol.c build/gen/client/linux-dmabuf-v1-protocol.c -lwayland-client
 test: build/wlfds-client
 # a client's dmabuf planes counted until lord-server frees the buffer, in process (src/wl/wlfds.c; ASan + UBSan)
@@ -1368,7 +1373,7 @@ test: build/moddrag-x11 build/xpopup-x11 build/fskbd-x11
 endif
 # An app that runs once, as a browser (tests/handoff_headless.sh, run by tests/run_suites.sh): a later launch hands over to
 # the copy running, which brings its window forward with a token of its own (xdgact.h xact_take_launch)
-build/handoff-client: tests/handoff_client.c $(CLIENT_GEN) build/gen/client/xdg-activation-v1-client-protocol.h build/gen/client/xdg-activation-v1-protocol.c
+build/handoff-client: tests/handoff_client.c tests/inflight.h $(CLIENT_GEN) build/gen/client/xdg-activation-v1-client-protocol.h build/gen/client/xdg-activation-v1-protocol.c
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/handoff_client.c $(filter build/gen/client/xdg-shell-protocol.c,$(CLIENT_GEN)) build/gen/client/xdg-activation-v1-protocol.c -lwayland-client
 test: build/handoff-client
 # Android's composer as LordOS sees it (tests/droidact_headless.sh, run by tests/run_suites.sh): windows that ask to be raised
@@ -1658,7 +1663,7 @@ SESSIOND_OBJ := build/obj/remote/sessiond.o build/obj/remote/sess.o build/obj/re
                 build/obj/remote/enc.o build/obj/remote/pages.o build/obj/sec/cgroup.o build/obj/sec/memguard.o build/obj/remote/netsup.o build/obj/remote/cgsup.o \
                 build/obj/remote/rsec.o build/obj/remote/ipnet.o build/obj/remote/lockout.o build/obj/remote/rtcwire.o build/obj/remote/rtc.o \
                 build/obj/bench/boottest.o build/obj/lordlog.o build/obj/users/admingroups.o \
-                build/obj/remote/greeterscale.o build/obj/outputs.o build/obj/sigwho.o build/obj/hw/resumewatch.o
+                build/obj/remote/greeterscale.o build/obj/outputs.o build/obj/sigwho.o build/obj/hw/resumewatch.o build/obj/remote/adopt.o
 # The remote desktop shows the screen only over WebRTC (docs/REMOTE.md, "Video (WebRTC)"): our own peer in
 # the bridge, on Debian's libsrtp2 and usrsctp (and OpenSSL's DTLS). lord-sessiond can't be built without
 # them (libsrtp2-dev, libusrsctp-dev).
@@ -1867,7 +1872,7 @@ build/resize-test: tests/resize_test.c src/disk/resize.c src/install/freespace.c
 # the privileged helper's reply lines (src/adminline.h, GitHub #280): a disk with seven partitions is one whole line,
 # a longer text is cut but stays one line, a reader drops a line too long for it whole and keeps the next one
 test: build/adminline-test
-build/adminline-test: tests/adminline_test.c src/adminline.h src/admin.h
+build/adminline-test: tests/adminline_test.c src/adminline.h src/adminwait.h src/admin.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/adminline_test.c
 	./$@ || { rm -f $@; exit 1; }
@@ -1920,9 +1925,15 @@ build/admin-groups-test: tests/admin_groups_test.c src/users/admingroups.c src/u
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/admin_groups_test.c src/users/admingroups.c
 	./$@ || { rm -f $@; exit 1; }
+# one value of session.conf, default/locale, default/keyboard (src/conffile.h): comments, duplicates, quotes, links
+test: build/conffile-test
+build/conffile-test: tests/conffile_test.c src/conffile.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/conffile_test.c
+	./$@ || { rm -f $@; exit 1; }
 # user folders (src/users/homedirs.c): languages, user-dirs.dirs, no overwriting, no symlinks
 test: build/homedirs-test
-build/homedirs-test: tests/homedirs_test.c src/users/homedirs.c src/users/homedirs.h
+build/homedirs-test: tests/homedirs_test.c src/users/homedirs.c src/users/homedirs.h src/web/weblangid.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/homedirs_test.c src/users/homedirs.c
 	./$@ || { rm -f $@; exit 1; }
@@ -1969,7 +1980,7 @@ test: build/pngcheck-test
 # a Wayland app that behaves like Google Chrome with profiles (a picker, then the browser window, a dialog told its parent
 # late), for Workspaces' launch placement: tests/launchplace_headless.sh (tests/launchplace_client.c)
 test: build/launchplace-client build/lord-server-test
-build/launchplace-client: tests/launchplace_client.c $(CLIENT_GEN)
+build/launchplace-client: tests/launchplace_client.c tests/inflight.h $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/launchplace_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
 
 # a Wayland window that maps as an Android app's does (app_id waydroid.<package>, one buffer of its own size, then idle),

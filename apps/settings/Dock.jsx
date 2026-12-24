@@ -17,7 +17,7 @@
 import {
   View, Text, Button, useTheme, useLocale, useSettings, Toggle, Slider, Segmented, dockPrefs, dockHideSettings, DOCK_HIDE_MODES, DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, dock, themes,
   spacing, typeScale, menuBarPrefs, menuBarPatch, barHideMode, barHidePatch, cleanerItemShown, getApp, menuBarEveryDisplay,
-  themeSupports, themeHides, useStore, statusItems, shownStatusIds, savedBarOrder, barOrder, barOrderMove, barOrderReset,
+  themeSupports, themeHides, useStore, statusItems, shownStatusIds, savedBarOrder, barItemKey, barOrder, barOrderMove, barOrderReset,
   barLookPrefs, barLookPatch, BAR_TEXT_TONES, appName, ToolbarButton, useTrayItems, trayNames,
 } from '@lordos/sdk';
 import { useState } from 'react';
@@ -197,9 +197,8 @@ function BarOrderSection({ builtIn }) {
     if (id.startsWith('app:')) return appName(getApp(id.slice(4))) || id.slice(4);
     if (id.startsWith('machines:')) return appName(getApp('machines')) || id;
     if (id.startsWith('tray:')) return trayOf[id.slice(5)];
-    if (id === 'cloud') return tr('settings.section.cloud');
-    if (id === 'clock') return tr('clock.tab.alarms');
-    return tr(`settings.dock.menubar.${id}`);
+    const key = barItemKey(id);
+    return key ? tr(key) : id;
   };
   return (
     <Section title={tr('settings.dock.menubar.order')} footer={tr('settings.dock.menubar.orderHint')}>

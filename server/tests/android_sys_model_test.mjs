@@ -412,6 +412,8 @@ eq('busy: garbage', [M.storeJobsRunning(null), M.storeJobsRunning({ busy: 'yes' 
       eq(`${lang} android.version.${k}`, [[...txt.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort(), txt.includes('LordOS'), /Lineage/i.test(txt)],
         [want.sort(), true, false]);
     }
+    // (0.8.10.3) removing Android leaves ~/Android where it is (it holds the protected From LordOS), and the texts say so
+    eq(`${lang}: the removal's texts name the folder that stays`, ['removeDataDetail', 'removeAllDetail', 'storageFooter'].filter((k) => !(cat[`settings.${k}`] || '').includes('~/Android')), []);
     eq(`${lang}: no old version keys`, ['full', 'lineage', 'build', 'android'].filter((k) => `version.${k}` in cat), []);
   }
 }

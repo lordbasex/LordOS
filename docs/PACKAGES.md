@@ -810,7 +810,7 @@ with, never both (they conflict):
   (UEFI: `grub2/update_nvram` false, so the firmware entries stay as the installer left them;
   `grub2/force_efi_extra_removable` true only where the installer gave GRUB the whole removable path: a disk LordOS had
   alone or an EFI partition it formatted). On a shared EFI partition where `EFI/BOOT` didn't exist, the installer puts a
-  marked copy there instead (`server/src/pkg/efifallback.h`, in development after 0.8.10.2) and the answer stays false:
+  marked copy there instead (`server/src/pkg/efifallback.h`, since 0.8.10.3) and the answer stays false:
   the package engine refreshes that copy after its dpkg runs, only while the marker and the loader's SHA-256 say it is
   LordOS's, so another system's `EFI/BOOT` is never rewritten. The package's postinst runs `grub-install` and `update-grub` once more, to the same
   place. A failure is logged (`install.grubMetaWarning`), the package is removed again (never purged: its purge deletes

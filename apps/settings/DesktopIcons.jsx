@@ -72,7 +72,7 @@ export function DesktopIconsSection() {
         <Section title={tr('settings.deskIcons.places')}>
           {DESK_ICON_PLACES.map((k) => (
             <SettingRow key={k} label={tr(`settings.deskIcons.place.${k}`)}>
-              <Toggle small on={!!p.places[k]} onChange={(v) => set({ places: { [k]: v } })} />
+              <Toggle small on={!!p.places[k]} onChange={(v) => set({ places: { drives: p.places.drives, internal: p.places.internal, [k]: v } })} />
             </SettingRow>
           ))}
           <SettingRow label={tr('settings.deskIcons.launchers')} hint={tr('settings.deskIcons.launchersHint')}>

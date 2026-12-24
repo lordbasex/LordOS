@@ -393,7 +393,7 @@
   "write.why": "Mi történt",
   "general.moreLanguages": "További nyelvek",
   "general.langSince": "A(z) {name} nyelvhez LordOS {v} vagy újabb lemezkép szükséges.",
-  "err.langImage": "Ez a lemezkép nem tud ezen a nyelven indulni: válassza az English, Español vagy Português nyelvet, vagy egy újabb lemezképet.",
+  "err.langImage": "Ez a lemezkép nem tud ezen a nyelven indulni: válassza az English, Español (Argentina) vagy Português nyelvet, vagy egy újabb lemezképet.",
   "device.pi": "Raspberry Pi",
   "device.piCount": "{n} támogatott modell",
   "device.piNext": "Ezután kiválasztja a modellt. Ugyanazt a LordOS-lemezképet használják; a modell határozza meg a megfelelő tippeket és a hűtési beállításokat.",

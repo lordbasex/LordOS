@@ -11,14 +11,16 @@
  *     mailkey-put  {kind,id,email,created,expires,name} + fds [key, public part]: a key lord-mailpriv made → a new entry
  *     mailkey-take {email,kind} + fd [the write end of a pipe]: the newest usable key of that address, written into the
  *                  pipe for one lord-mailpriv job (sign, encrypt, decrypt) → {eid,id}
- *     mailkey-list → [{eid,kind,id,email,created,expires,revoked,pub}] (public parts only)
+ *     mailkey-list → [{eid,kind,id,email,created,expires,revoked,lost,pub}] (public parts only)
  *   the Passwords app only (its own channel: the person in a person-only window), each through lord-mailpriv:
  *     mailkey-import {kind,pass} + fd [the key file]: the file and the passphrase go to an import job; the bare key that
  *                  comes back is stored
- *     mailkey-backup {eid,pass} + fd [the file to write]: the key and the passphrase go to a backup job
+ *     mailkey-backup {eid,pass}: the key and the passphrase go to a backup job; the encrypted copy that comes back waits here
+ *     mailkey-backup {eid,made:true} + fd [the file to write]: that copy, written in the file. The file is chosen when there
+ *                  is something to put in it: choosing it creates it, or empties the one that was there
  *     mailkey-revoke {eid}: a revocation (OpenPGP) → {revocation}; the entry goes to the Trash
  * A job goes to lord-server as an event on the system channel only ({"ev":"mailpriv-job"} with the descriptors: pipes
- * this process wrote the key and the passphrase into, and the person's file); lord-server runs lord-mailpriv and answers
+ * this process wrote the key and the passphrase into); lord-server runs lord-mailpriv and answers
  * with VW_CTL "mailpriv-done" (+ the outputs as memfds), and then the Passwords app gets its reply. */
 #include "vault_int.h"
 #include "smem.h"
@@ -41,10 +43,15 @@ enum { J_BACKUP = 1, J_REVOKE, J_IMPORT };
 typedef struct { int used, type, chanfd; uint32_t jid, reqid; char eid[33]; time_t started; } Job;
 static Job jobs[8];
 static uint32_t next_jid = 1;
+/* the encrypted copy just made (a sealed memfd), until its file is chosen: one, for the window that asked, ten minutes */
+static struct { int fd, chanfd; char eid[33]; time_t at; } copy = { .fd = -1 };
+static void copy_drop(void) { if (copy.fd >= 0) close(copy.fd); copy.fd = -1; }
 
 static int ready(Chan *c, uint32_t id) {
     if (MAIN->unlocked) return 1;
-    reply_err(c, id, MAIN->exists == 1 ? "locked" : "no-vault");
+    /* "no-vault" tells Mail that there never was a key, and a message may go unsigned: only when there is no vault */
+    if (MAIN->exists != 1) vault_probe(MAIN);
+    reply_err(c, id, !MAIN->exists ? "no-vault" : MAIN->exists == 1 ? "locked" : "vault-unreadable");
     return 0;
 }
 
@@ -98,6 +105,8 @@ static int text_ok(const uint8_t *p, size_t n) {
     return 1;
 }
 
+static const char *private_of(const VEntry *e) { return vm_field(e, "private_key"); }
+
 static VEntry *mk_by_eid(const char *eid) {
     VEntry *e = vm_find(&MAIN->m, eid);
     return e && e->mailkey ? e : NULL;
@@ -111,7 +120,13 @@ static int mk_store(const char *kind, const char *id, const char *email, long lo
         (pl && !text_ok(pub, pl)) || created < 0 || expires < 0) { snprintf(err, ecap, "bad-key"); return -1; }
     for (int i = 0; i < MAIN->m.n; i++) {
         MkInfo k;
-        if (mk_info(MAIN->m.e[i], &k) && !strcmp(k.id, id) && !MAIN->m.e[i]->trash) { snprintf(eid, 33, "%s", MAIN->m.e[i]->id); return 0; }
+        if (!mk_info(MAIN->m.e[i], &k) || strcmp(k.id, id) || MAIN->m.e[i]->trash) continue;
+        /* versions before 0.8.10.4 wrote the vault without the private keys: one that has only its public part gives its
+         * place to the same key, imported again from its backup */
+        const char *have = private_of(MAIN->m.e[i]);
+        if (!have || !have[0]) { vm_remove(&MAIN->m, MAIN->m.e[i]->id); break; }
+        snprintf(eid, 33, "%s", MAIN->m.e[i]->id);
+        return 0;
     }
     char c[16], x[16], fp[100] = "", title[300];
     ymd(created, c);
@@ -178,7 +193,27 @@ static int filled_pipe(const void *p, size_t len) {
     return fds[0];
 }
 
-static const char *private_of(const VEntry *e) { return vm_field(e, "private_key"); }
+
+/* mailkey-backup {made:true}: the copy that waits, into the person's file. All of it, or the file is left empty and said */
+static void copy_write(Chan *c, uint32_t id, const Vj *j, VMsg *m) {
+    char eid[40] = "";
+    size_t n = 0, o = 0;
+    vj_getsbuf(j, 0, "eid", eid, sizeof eid);
+    int mine = copy.fd >= 0 && copy.chanfd == c->fd && !strcmp(copy.eid, eid) && time(NULL) - copy.at < 600;
+    if (m->nfds < 1 || !mine) { reply_err(c, id, "helper"); return; }
+    uint8_t *b = lseek(copy.fd, 0, SEEK_SET) ? NULL : vault_read_fd(copy.fd, PUB_MAX, &n);
+    copy_drop();
+    while (b && o < n) {
+        ssize_t w = write(m->fds[0], b + o, n - o);
+        if (w < 0 && errno == EINTR) continue;
+        if (w <= 0) break;
+        o += (size_t)w;
+    }
+    int ok = b && n && o == n && (!fsync(m->fds[0]) || errno == EINVAL || errno == EROFS);
+    if (b) sm_free(b);
+    if (!ok && ftruncate(m->fds[0], 0)) { /* not a file of a disk */ }
+    if (ok) reply_ok(c, id); else reply_err(c, id, "write");
+}
 
 static void list_json(VjB *b) {
     vb_key(b, "keys");
@@ -191,6 +226,7 @@ static void list_json(VjB *b) {
         vb_open(b, '{');
         vb_ks(b, "eid", e->id); vb_ks(b, "kind", k.kind); vb_ks(b, "id", k.id); vb_ks(b, "email", k.email);
         vb_ki(b, "created", k.created); vb_ki(b, "expires", k.expires); vb_kb(b, "revoked", k.revoked); vb_kb(b, "trash", e->trash != 0);
+        if (vm_mailkey_lost(e)) vb_kb(b, "lost", 1);              /* only its public part is left: Mail must not use it nor send it */
         const char *pub = vm_field(e, "public_key");
         vb_ks(b, "pub", pub ? pub : "");
         vb_close(b, '}');
@@ -256,15 +292,17 @@ int mailkeys_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, 
         vj_getsbuf(j, 0, "email", email, sizeof email);
         int64_t now = (int64_t)time(NULL);
         VEntry *best = NULL;
+        int lost = 0;                                    /* there is one, without its private part */
         MkInfo bk = { 0 };
         for (int i = 0; i < MAIN->m.n; i++) {
             VEntry *e = MAIN->m.e[i];
             MkInfo k;
             if (!mk_info(e, &k) || e->trash || k.revoked || strcmp(k.kind, kind) || strcmp(k.email, email) || (k.expires && k.expires <= now)) continue;
+            if (vm_mailkey_lost(e)) { lost = 1; continue; }
             if (!best || k.created > bk.created) { best = e; bk = k; }
         }
         const char *key = best ? private_of(best) : NULL;
-        if (!key || m->nfds < 1) { reply_err(c, id, "no-key"); return 1; }
+        if (!key || m->nfds < 1) { reply_err(c, id, !key && lost ? "key-lost" : "no-key"); return 1; }
         size_t kl = strlen(key);
         int sz = fcntl(m->fds[0], F_GETPIPE_SZ);
         if (sz < 0 || (size_t)sz < kl) { reply_err(c, id, "pipe"); return 1; }
@@ -284,6 +322,8 @@ int mailkeys_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, 
     }
     /* the person, in the Passwords app */
     if (!app) { reply_err(c, id, "denied"); return 1; }
+    /* before the lock is looked at: it may have locked while the file was chosen, and the copy is encrypted already */
+    if (!strcmp(verb, "backup") && vj_getb(j, 0, "made", 0)) { copy_write(c, id, j, m); return 1; }
     if (!ready(c, id)) return 1;
     char *pass = vj_gets(j, 0, "pass");
     size_t pl = pass ? strlen(pass) : 0;
@@ -308,7 +348,8 @@ int mailkeys_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, 
         int backup = verb[0] == 'b';
         const char *key = e ? private_of(e) : NULL;
         if (!e || !mk_info(e, &k) || !key) reply_err(c, id, "not-found");
-        else if (backup && (m->nfds < 1 || pl < 1 || pl > PASS_MAX)) reply_err(c, id, "bad-request");
+        else if (!key[0] && (backup || !strcmp(k.kind, "pgp"))) reply_err(c, id, "key-lost");
+        else if (backup && (m->nfds || pl < 1 || pl > PASS_MAX)) reply_err(c, id, "bad-request");
         else if (!backup && strcmp(k.kind, "pgp")) {
             /* an S/MIME certificate is revoked by its authority: here it only goes to the Trash */
             e->trash = (int64_t)time(NULL);
@@ -320,14 +361,14 @@ int mailkeys_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, 
             if (i < 0) reply_err(c, id, "busy");
             else {
                 int kfd = filled_pipe(key, strlen(key));
-                int fds[3] = { kfd, backup ? filled_pipe(pass, pl) : -1, backup ? m->fds[0] : -1 };
-                if (backup) m->fds[0] = -1;
+                int fds[2] = { kfd, backup ? filled_pipe(pass, pl) : -1 };
+                if (backup) copy_drop();
                 const char *name = backup ? (!strcmp(k.kind, "pgp") ? "backup-pgp" : "backup-smime") : "revoke-pgp";
                 if (kfd < 0 || (backup && fds[1] < 0)) {
-                    for (int q = 0; q < 3; q++) if (fds[q] >= 0) close(fds[q]);
+                    for (int q = 0; q < 2; q++) if (fds[q] >= 0) close(fds[q]);
                     jobs[i].used = 0;
                     reply_err(c, id, "helper");
-                } else if (job_send(i, name, fds, backup ? 3 : 1)) reply_err(c, id, "helper");     /* it closed them */
+                } else if (job_send(i, name, fds, backup ? 2 : 1)) reply_err(c, id, "helper");     /* it closed them */
             }
         }
     } else r = 0;
@@ -350,7 +391,17 @@ void mailkeys_done(const Vj *j, VMsg *m) {
     vj_getsbuf(j, ans, "error", err, sizeof err);
     if (!c) return;                                      /* the Passwords app went away */
     if (err[0]) { reply_err(c, jb.reqid, err); return; }
-    if (jb.type == J_BACKUP) { reply_ok(c, jb.reqid); return; }
+    if (jb.type == J_BACKUP) {
+        if (m->nfds < 1) { reply_err(c, jb.reqid, "helper"); return; }
+        copy_drop();
+        copy.fd = m->fds[0];
+        m->fds[0] = -1;
+        copy.chanfd = c->fd;
+        copy.at = time(NULL);
+        snprintf(copy.eid, sizeof copy.eid, "%s", jb.eid);
+        reply_ok(c, jb.reqid);
+        return;
+    }
     if (!MAIN->unlocked) { reply_err(c, jb.reqid, "locked"); return; }
     if (jb.type == J_REVOKE) {
         VEntry *e = mk_by_eid(jb.eid);

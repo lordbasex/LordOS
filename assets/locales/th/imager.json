@@ -393,7 +393,7 @@
   "write.why": "สิ่งที่เกิดขึ้น",
   "general.moreLanguages": "ภาษาเพิ่มเติม",
   "general.langSince": "{name} ต้องใช้อิมเมจ LordOS {v} หรือใหม่กว่า",
-  "err.langImage": "อิมเมจนี้เริ่มในภาษานั้นไม่ได้: เลือก English, Español หรือ Português หรือใช้อิมเมจที่ใหม่กว่า",
+  "err.langImage": "อิมเมจนี้เริ่มในภาษานั้นไม่ได้: เลือก English, Español (Argentina) หรือ Português หรือใช้อิมเมจที่ใหม่กว่า",
   "device.pi": "Raspberry Pi",
   "device.piCount": "รองรับ {n} รุ่น",
   "device.piNext": "ถัดไปคุณจะเลือกรุ่น ทุกรุ่นใช้อิมเมจ LordOS เดียวกัน รุ่นที่เลือกจะกำหนดคำแนะนำและตัวเลือกการระบายความร้อนที่เหมาะสม",

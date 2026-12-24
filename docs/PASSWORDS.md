@@ -598,6 +598,7 @@ whose only verification is built in (fingerprint) are not implemented/tested.
 | `server/src/vault/ctap2.c`, `cbor.c`, `p256.c`, `fidodev.c` | FIDO2 client, CBOR, P-256, device discovery |
 | `server/src/vault/dbus.c`, `secretsvc.c` | own D-Bus and the Secret Service |
 | `server/src/vault/vimport.c`, `kdbx.c`, `csvp.c`, `xmlmini.c` | importers |
+| `server/src/vault/kdbxw.c` | KDBX 4.1 writer (its tests only; not in `lord-vault` yet, see [PASSWORDS-KDBX.md](PASSWORDS-KDBX.md)) |
 | `server/src/vault/vclient.c`, `server/src/ui/js_vault.c` | lord-server side, `lord.vault` (shell and app mode) |
 | `server/src/app/appspawn.c`, `appclient.c` | system package lookup, the vault channel for the app, window size from the manifest |
 | `server/src/sec/brokersrv.c`, `server/src/ui/js_broker.c` | `BOP_VAULT_FIDO`, `BOP_CLIP_SECRET` |
@@ -618,3 +619,11 @@ Passwords app imports a key file, exports an encrypted backup and revokes (`mail
 `mailkey-revoke`), each through a `lord-mailpriv` job the vault asks lord-server for on its system channel
 (`{"ev":"mailpriv-job"}` with the descriptors), answered by `VW_CTL mailpriv-done`. The vault never parses or builds a key
 format.
+
+**The backup is made before its file is chosen** (0.8.10.4): `mailkey-backup {eid,pass}` has it made and keeps the encrypted
+copy (one, for the window that asked, ten minutes); `mailkey-backup {eid,made:true}` with the file writes it. Choosing a file
+to save creates it or empties it, so an export that can't be made must fail before that.
+
+**Keys without their private part.** LordOS 0.8.10-beta to 0.8.10.3-beta wrote the vault without it. `vm_mailkey_lost` marks
+them: `list` says `keyLost` to Passwords and `mailkey-list` says `lost` to Mail, and nothing chooses such a key, offers it or
+sends its public part.

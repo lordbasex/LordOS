@@ -54,6 +54,7 @@
 #include "../hands/hands.h"
 #include "../sec/codesig.h"
 
+#include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -426,10 +427,20 @@ static JSValue f_remove(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     return id ? JS_NewInt32(c, id) : refuse(c, err);
 }
 
+/* the person's Android data (made at its first start, deleted by android-remove) isn't there; not told apart (an error
+ * other than "no such file"): it counts as there */
+static int data_gone(void) {
+    char p[sizeof DROIDA_VAR + 16];
+    struct stat st;
+    snprintf(p, sizeof p, "%s/%u", DROIDA_VAR, (unsigned)getuid());
+    return lstat(p, &st) && errno == ENOENT;
+}
+
 static JSValue f_installed(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
     JSValue o = JS_NewObject(c);
     if (!ensure_init()) return o;
+    if (data_gone()) asj_forget_installed();       /* a removed Android's apps aren't the next one's */
     AsInst *all = calloc(AS_INSTALLED_MAX, sizeof *all);
     int k = all ? asj_installed(all, AS_INSTALLED_MAX) : 0;
     for (int i = 0; i < k; i++) {

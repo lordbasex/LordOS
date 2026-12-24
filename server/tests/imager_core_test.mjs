@@ -20,6 +20,17 @@ const cat = await core('catalog.js');
 let n = 0, bad = 0;
 const ok = (name, cond, info = '') => { n++; if (!cond) { bad++; console.log(`✗ ${name} ${info}`); } };
 
+// ---- languages: named as LordOS names them in every list (assets/locales/<id>/meta.json); 0.8.10.3, "Español (Argentina)" ----
+{
+  const locales = path.join(here, '../../assets/locales');
+  const json = (...p) => JSON.parse(fs.readFileSync(path.join(locales, ...p), 'utf8'));
+  for (const l of cat.LANGUAGES) { const m = json(l.id, 'meta.json'); ok(`language ${l.id}`, m.name === l.name && m.english === l.english, `${l.name} / ${m.name}`); }
+  ok('es says Argentina', cat.LANGUAGES.find((l) => l.id === 'es').name === 'Español (Argentina)');
+  // the error that names the three every image starts in names them the same way
+  const core = cat.LANGUAGES.filter((l) => l.core).map((l) => l.name);
+  for (const id of fs.readdirSync(locales)) if (fs.existsSync(path.join(locales, id, 'imager.json'))) { const s = json(id, 'imager.json')['err.langImage'] || ''; ok(`${id}: err.langImage`, core.every((x) => s.includes(x)), s); }
+}
+
 // ---- validators (the same cases as tests/firstrun_test.c) ----
 for (const h of ['pi', 'living-room-pi5', 'a', 'pi5']) ok(`hostname ${h}`, v.hostname(h) === null);
 for (const h of ['', '-pi', 'pi-', 'Pi', 'pi.local', 'pi_5', '12345', 'localhost', 'x'.repeat(64), 'piñ']) ok(`bad hostname ${h}`, v.hostname(h) !== null);

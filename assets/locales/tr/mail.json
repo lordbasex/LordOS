@@ -663,6 +663,7 @@
   "crypto.removeMissing": "Onları çıkar",
   "settings.section.security": "Güvenlik",
   "crypto.err.no-key": "Bu hesabın Parolalar içinde anahtarı yok.",
+  "crypto.err.key-lost": "Bu hesabın anahtarı özel bölümünü kaybetti. Nasıl geri alacağınızı görmek için onu Parolalar → Posta anahtarları’nda açın.",
   "crypto.err.locked": "Parolalar kilitli: kilidi açıp yeniden deneyin.",
   "crypto.err.no-vault": "Önce Parolalar uygulamasını kurun: anahtarlar orada tutulur.",
   "crypto.err.not-for-me": "Bu ileti sizin anahtarınız için şifrelenmemiş.",

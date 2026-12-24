@@ -88,7 +88,7 @@ export function pageIndex(items, i, dir, view) {
 // LIST_PAD. The list keeps the height it opens with while results come and go, so the field never moves.
 export const SEARCH_H = 36;         // sdk/langpicker.jsx LANG_SEARCH_H
 export const LIST_PAD = 4;          // sdk/langpicker.jsx LANG_PAD
-export const SEARCH_W = 300;        // the panel's width (the rows have the English name too)
+export const SEARCH_W = 324;        // the panel's width: "Español (Argentina) · Spanish (Argentina)" whole, the longest row
 
 // The list's height under the field: every row when they fit, else what the display leaves (never below MIN_ROWS).
 export function searchListHeight(items, displayHeight) {

@@ -86,6 +86,7 @@ tryIt('settings-in-place', () => { settings.get().theme = 'probe-was-here'; });
 out(`lord.term ${typeof lord.term} lord.fs ${typeof lord.fs} lord.admin ${typeof lord.admin} globalThis.lord.perms ${typeof globalThis.lord.perms}`);
 tryIt('term.create', () => lord.term.create());
 tryIt('fs.write', () => lord.fs.write('/tmp/ct-probe', 'x'));
+tryIt('login.begin', () => lord.login.begin('apps', ['app:notes']));       // what starts at login (loginonce.h)
 tryIt('own-realm-function', () => { const f = set.constructor('return lord'); if (f().fs) throw new Error('x'); throw new Error('no fs'); });
 tryIt('host-function-constructor', () => View.constructor('return lord')());
 tryIt('host-proto-change', () => { Object.getPrototypeOf(View).call2 = 1; });

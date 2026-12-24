@@ -47,6 +47,15 @@ for (const q of ['rus', 'Russian', 'Русский', 'ru', 'RU', 'русский
 eq(first('Rusia'), undefined, 'a word that is no name finds nothing');
 // accent and case blind
 for (const q of ['espanol', 'ESPAÑOL', 'Español', 'spanish', 'es']) eq(first(q), 'es', `"${q}" finds Español`);
+// 0.8.10.3: es is "Español (Argentina)", right before "Español (España)", and both are found by the plain word, by the country
+// and by the name in the person's language
+eq(['es', 'es-ES'].map((id) => all.find((l) => l.id === id)).map((l) => [l.name, l.english]),
+  [['Español (Argentina)', 'Spanish (Argentina)'], ['Español (España)', 'Spanish (Spain)']], 'the two Spanish languages say their country');
+eq(all.findIndex((l) => l.id === 'es-ES') - all.findIndex((l) => l.id === 'es'), 1, 'sorted by name: one right after the other');
+for (const q of ['espanol', 'Español', 'spanish', 'es']) eq(ids(filterLanguages(all, q)).slice(0, 2), ['es', 'es-ES'], `"${q}" finds both, Argentina first`);
+for (const q of ['argentina', 'Español (Argentina)', 'spanish (arg', 'argent']) eq(ids(filterLanguages(all, q)), ['es'], `"${q}" finds only Español (Argentina)`);
+for (const q of ['españa', 'spain', 'es-es']) eq(first(q), 'es-ES', `"${q}" finds Español (España) first`);
+eq(ids(filterLanguages([{ id: 'es', name: 'Español (Argentina)', english: 'Spanish (Argentina)', local: 'Spanisch (Argentinien)' }], 'argentinien')), ['es'], 'and by the country in the person\'s language');
 for (const q of ['portugues', 'Português', 'portuguese', 'pt']) eq(first(q), 'pt', `"${q}" finds Português`);
 for (const q of ['francais', 'Français', 'french', 'fr']) eq(first(q), 'fr', `"${q}" finds Français`);
 for (const q of ['turkce', 'turkish', 'tr']) eq(first(q), 'tr', `"${q}" finds Türkçe`);

@@ -17,6 +17,10 @@
 //     while it does (and that themes.unsavedWork lists it), then switches with { discard: true } as Settings' Switch
 //     anyway does. Step 1 logs the editor's window title and its first tab's text as the new context restored them, and
 //     whether the carry file was emptied: "SCENE unsaved <phase> …".
+//   node server/tests/theme_switch_scene.mjs OUT_DIR login
+//     (QA 0.8.10.3 R3, tests/loginonce_headless.sh) Flow and Classic: what starts with the session starts once. Step 0
+//     says what opened, closes the login app, turns another one on and switches; step 1 says what opened, then changes the
+//     language; a step from the file ~/.scene-step onwards only says what opened: "SCENE login <step> …".
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
@@ -27,7 +31,8 @@ const outDir = path.resolve(process.argv[2] || '');
 if (!process.argv[2]) { console.error('usage: theme_switch_scene.mjs OUT_DIR [stack]'); process.exit(2); }
 const stackMode = process.argv[3] === 'stack';
 const unsavedMode = process.argv[3] === 'unsaved';
-export const ORDER = stackMode || unsavedMode ? ['default', 'classic'] : ['default', 'classic', 'workspaces', 'luna'];
+const loginMode = process.argv[3] === 'login';
+export const ORDER = stackMode || unsavedMode || loginMode ? ['default', 'classic'] : ['default', 'classic', 'workspaces', 'luna'];
 
 // the same virtual '@lordos/apps' module as tools/build-theme.mjs
 const appsPlugin = {
@@ -162,12 +167,45 @@ if (step === 0) {
 }
 `;
 
+// R3's driver. The machines are made up (lord.vm.list), with Machines counted as installed; asks to vm-kvm are counted.
+const loginDriver = `
+import { themes } from ${JSON.stringify(path.join(root, 'sdk', 'index.js'))};
+import { windows, wm } from ${JSON.stringify(path.join(root, 'sdk', 'windows.js'))};
+import { settings } from ${JSON.stringify(path.join(root, 'sdk', 'settings.js'))};
+import { setLanguage } from ${JSON.stringify(path.join(root, 'sdk', 'i18n.js'))};
+const file = () => lord.fs.home() + '/.scene-step';
+let step = 0;
+try { step = parseInt(lord.fs.read(file()), 10) || 0; } catch (e) { step = 0; }
+let vms = [], kvm = 0;
+lord.vm.available = () => true;
+lord.vm.list = () => ['m-one', 'm-two'].map((id) => ({ id, dir: '/nonexistent/' + id, name: id, state: 'off' }));
+lord.vm.startDetached = (dir) => { vms.push(dir.split('/').pop()); return true; };
+lord.vm.host = () => ({ kvm: false, kvmDevice: true });
+lord.admin.available = () => true;
+lord.admin.request = (action) => { if (action === 'vm-kvm') kvm++; return 0; };
+const count = (app) => windows.get().filter((w) => w.app === app).length;
+const say = (what) => console.log('SCENE login ' + what + ' theme=' + themes.current() + ' calculator=' + count('calculator') + ' clock=' + count('clock') + ' vms=' + vms.join(',') + ' kvm=' + kvm);
+setTimeout(() => {
+  say('step' + step);
+  if (step === 0) {
+    for (const w of windows.get()) if (w.app === 'calculator') wm.close(w.id, true);
+    settings.set({ loginApps: ['app:calculator', 'app:clock'], machinesAtLogin: ['m-one', 'm-two'] });
+    lord.fs.write(file(), '1');
+    setTimeout(() => console.log('SCENE login switch ' + themes.use('classic')), 500);
+  } else if (step === 1) {
+    lord.fs.write(file(), '2');
+    setLanguage('es');
+    setTimeout(() => { say('language'); setLanguage('en'); }, 8000);
+  }
+}, 12500);
+`;
+
 fs.mkdirSync(outDir, { recursive: true });
 for (const id of ORDER) {
   const dir = path.join(outDir, id);
   fs.mkdirSync(dir, { recursive: true });
   await build({
-    stdin: { contents: `import ${JSON.stringify(path.join(root, 'themes', id, 'index.jsx'))};\n${stackMode ? stackDriver : unsavedMode ? unsavedDriver : driver}`, resolveDir: root, loader: 'js' },
+    stdin: { contents: `import ${JSON.stringify(path.join(root, 'themes', id, 'index.jsx'))};\n${stackMode ? stackDriver : unsavedMode ? unsavedDriver : loginMode ? loginDriver : driver}`, resolveDir: root, loader: 'js' },
     outfile: path.join(dir, 'theme.bundle.js'), bundle: true, format: 'iife', target: 'es2020', minify: true, jsx: 'automatic',
     alias: { '@lordos/runtime': path.join(root, 'runtime', 'index.js'), '@lordos/sdk': path.join(root, 'sdk', 'index.js') },
     plugins: [appsPlugin], define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'warning',

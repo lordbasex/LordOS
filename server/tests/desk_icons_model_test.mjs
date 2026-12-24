@@ -334,13 +334,16 @@ eq('defaults', cleanDeskPrefs(null), { on: {}, size: 'm', arrange: 'keep', sortB
 const flow = { id: 'default', desktopIcons: { default: true, places: ['drives'] } };
 const classic = { id: 'classic', desktopIcons: { default: true, places: ['home', 'trash'] } };
 const ws = { id: 'workspaces', desktopIcons: null };
-eq('flow default on, drives', [deskPrefsFor(null, flow, parseDockId).on, deskPrefsFor(null, flow, parseDockId).places], [true, { home: false, trash: false, drives: true, network: false }]);
-eq('classic home + trash', deskPrefsFor(null, classic, parseDockId).places, { home: true, trash: true, drives: false, network: false });
+eq('flow default on, drives', [deskPrefsFor(null, flow, parseDockId).on, deskPrefsFor(null, flow, parseDockId).places], [true, { home: false, trash: false, drives: true, internal: true, network: false }]);
+eq('classic home + trash', deskPrefsFor(null, classic, parseDockId).places, { home: true, trash: true, drives: false, internal: false, network: false });
 eq('workspaces off', deskPrefsFor(null, ws, parseDockId).on, false);
 let raw = deskPrefsPatch(null, 'default', { on: false, size: 'xl', places: { home: true } }, parseDockId);
 eq('patch per theme', [deskPrefsFor(raw, flow, parseDockId).on, deskPrefsFor(raw, classic, parseDockId).on], [false, true]);
 eq('patch size for all', deskPrefsFor(raw, classic, parseDockId).size, 'xl');
 eq('patch places per theme', [deskPrefsFor(raw, flow, parseDockId).places.home, deskPrefsFor(raw, flow, parseDockId).places.drives, deskPrefsFor(raw, classic, parseDockId).places.home], [true, true, true]);
+const only = (p) => { const x = deskPrefsFor(deskPrefsPatch(null, 'default', { places: p }, parseDockId), flow, parseDockId).places; return [x.drives, x.internal]; };
+eq('internal disks follow disks until chosen (a choice saved before 0.8.10.3)', [only({ drives: false }), only({ drives: true, internal: false }), only({ drives: false, internal: true })], [[false, false], [true, false], [false, true]]);
+eq('a theme can ask for internal disks alone', deskPrefsFor(null, { id: 'x', desktopIcons: { default: true, places: ['internal'] } }, parseDockId).places, { home: false, trash: false, drives: false, internal: true, network: false });
 raw = deskPrefsPatch(raw, 'default', { arrange: 'free', sortBy: 'colour', display: 'every' }, parseDockId);
 eq('patch rejects unknown values', [raw.arrange, raw.sortBy, raw.display], ['keep', 'name', 'main']);
 eq('bad theme id ignored', deskPrefsPatch(null, '../x', { on: true }, parseDockId).on, {});

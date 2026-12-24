@@ -9,7 +9,9 @@
  *   - the signal from anyone but logind's own connection, or with the wrong signature, is ignored;
  *   - while the theme hears "resume" the display says it is waking, so a lock then is not handed on dark (GitHub #534);
  *   - without the bus (the login screen), a wake is seen from CLOCK_BOOTTIME growing over CLOCK_MONOTONIC
- *     (src/hw/resumewatch.c, GitHub #534): the rule, and the timerfd that wakes the loop is made and armed. */
+ *     (src/hw/resumewatch.c, GitHub #534): the rule, whole boots with the clocks replaced (the first sleep of a boot
+ *     whose clocks are 95 ns apart the wrong way, and the second), lord-sessiond's mark, and the kernel's count of
+ *     sleeps where the clocks go on; the timerfd that wakes the loop is made and armed. */
 #include "hw/sleeplock.h"
 #include "hw/sysbus.h"
 #include "hw/display.h"
@@ -21,6 +23,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 static int fails, total;
@@ -106,6 +109,125 @@ static void prepare(const char *sender, int sleeping, const char *sig) {
     else check(0, "building PrepareForSleep");
     dw_free(&raw);
     dw_free(&b);
+}
+
+/* ---- the wake without the bus (src/hw/resumewatch.c, GitHub #534): the real functions on clocks and a count of the
+ * test's own ---- */
+static int fake;                        /* the clocks are the test's */
+static long long mono_ns, gap_ns;       /* CLOCK_MONOTONIC, and how far CLOCK_BOOTTIME is ahead of it (or behind) */
+int __real_clock_gettime(clockid_t id, struct timespec *t);
+int __wrap_clock_gettime(clockid_t id, struct timespec *t);
+int __wrap_clock_gettime(clockid_t id, struct timespec *t) {
+    if (!fake || (id != CLOCK_MONOTONIC && id != CLOCK_BOOTTIME)) return __real_clock_gettime(id, t);
+    long long v = mono_ns + (id == CLOCK_BOOTTIME ? gap_ns : 0);
+    t->tv_sec = (time_t)(v / 1000000000);
+    t->tv_nsec = (long)(v % 1000000000);
+    return 0;
+}
+#define MS 1000000LL
+static char count_path[] = "/tmp/sleeplock-count-XXXXXX";
+static void set_count(long n) {
+    FILE *f = fopen(count_path, "w");
+    if (!f) { check(0, "writing the count"); return; }
+    fprintf(f, "%ld\n", n);
+    fclose(f);
+}
+static int woke_now(double *slept) { mono_ns += 1000 * MS; return resumewatch_check(slept); }   /* a loop turn, 1 s later */
+
+/* a boot whose clocks start `base` ns apart: the first sleep must be seen like the second one */
+static void first_and_second_sleep(long long base, const char *name) {
+    char what[120];
+    double s;
+    ResumeMark lock;
+#define SAY(t) (snprintf(what, sizeof what, "%s: %s", name, t), what)
+    mono_ns = 40000 * MS;
+    gap_ns = base;
+    resumewatch_count_file("/nonexistent");         /* the clocks alone */
+    check(resume_gap_ms() >= 0, SAY("the gap is never negative"));
+    check(resumewatch_start() == 0 && !woke_now(&s), SAY("nothing slept yet"));
+    resume_mark(&lock);                             /* lord-sessiond, at the lock */
+    check(!resume_since(&lock, &s), SAY("nor since the lock"));
+    gap_ns += 35120 * MS;
+    check(resume_since(&lock, &s) && s > 35000 && s < 35200, SAY("lord-sessiond: slept since the lock, the first time"));
+    check(woke_now(&s) && s > 35000 && s < 35200, SAY("the first sleep is seen"));
+    check(!woke_now(&s), SAY("once"));
+    resume_mark(&lock);
+    gap_ns += 36030 * MS;
+    check(resume_since(&lock, &s) && s > 36000 && s < 36100, SAY("lord-sessiond: and the second time"));
+    check(woke_now(&s) && s > 36000 && s < 36100, SAY("the second sleep is seen"));
+    check(!woke_now(&s), SAY("once too"));
+    resumewatch_stop();
+#undef SAY
+}
+
+static void wake_tests(void) {
+    double s = 0;
+    /* the rule */
+    ResumeMark m = { 0 };
+    check(!resume_seen(&m, 1000, -1, 0, &s) && m.set && m.gap == 1000, "the first gap is the base");
+    check(!resume_seen(&m, 1001, -1, 0, &s) && m.gap == 1000, "a millisecond of jitter is no sleep");
+    check(!resume_seen(&m, 1000 + RESUME_MIN_MS - 1, -1, 0, &s), "less than the minimum is no sleep");
+    check(resume_seen(&m, 61000, -1, 0, &s) && s == 60000 && m.gap == 61000, "the gap grew a minute: a minute asleep");
+    check(!resume_seen(&m, 61000, -1, 0, &s), "seen once");
+    check(!resume_seen(&m, 500, -1, 0, &s) && m.gap == 500, "a smaller gap is taken as the base");
+    check(resume_seen(&m, 500 + RESUME_MIN_MS, -1, 0, &s) && s == RESUME_MIN_MS, "exactly the minimum counts");
+    m.set = 0;
+    check(!resume_seen(&m, -0.000095, -1, 0, &s) && resume_seen(&m, 35120, -1, 0, &s), "a base below 0 is a base like any other");
+
+    /* whole boots, on the real functions */
+    fake = 1;
+    first_and_second_sleep(-95, "clocks 95 ns behind (a boot that never slept)");
+    first_and_second_sleep(0, "clocks equal");
+    first_and_second_sleep(90000 * MS, "a boot that slept before");
+
+    /* clocks that go on during the sleep (s2idle with no cpuidle driver): only the kernel's count tells */
+    int fd = mkstemp(count_path);
+    if (fd >= 0) close(fd);
+    resumewatch_count_file(count_path);
+    gap_ns = -95;
+    set_count(0);
+    check(resume_count() == 0, "the kernel's count is read");
+    check(resumewatch_start() == 0 && !woke_now(&s), "no sleep counted yet");
+    ResumeMark lock;
+    resume_mark(&lock);
+    mono_ns += 90000 * MS;
+    set_count(1);
+    check(resume_since(&lock, &s) && s == 0, "lord-sessiond: slept since the lock, by the count");
+    check(woke_now(&s) && s == 0, "the first counted sleep is seen, with no time asleep");
+    check(!woke_now(&s), "once");
+    set_count(2);
+    check(woke_now(&s), "and the second");
+    /* clocks that stop: the count comes a moment after the clocks, for the same wake */
+    gap_ns += 20000 * MS;
+    check(woke_now(&s) && s > 19000, "the clocks tell first");
+    set_count(3);
+    check(!woke_now(&s), "the count of that same wake is not a second one");
+    gap_ns += 20000 * MS;
+    set_count(4);
+    check(woke_now(&s) && s > 19000 && !woke_now(&s), "both at once: one wake");
+    mono_ns += 60000 * MS;
+    set_count(5);
+    check(woke_now(&s) && s == 0, "a later one the clocks missed is seen");
+    set_count(6);
+    (void)resumewatch_check(&s);        /* less than RESUME_COUNT_MS after the last look */
+    check(woke_now(&s), "a count that came between two looks is seen at the next");
+    FILE *f = fopen(count_path, "w");
+    if (f) { fputs("junk\n", f); fclose(f); }
+    check(resume_count() == -1 && !woke_now(&s), "a file that is no number tells nothing");
+    set_count(6);
+    check(!woke_now(&s), "and the count it had goes on from there");
+    unlink(count_path);
+    resumewatch_stop();
+    resumewatch_count_file(NULL);
+    fake = 0;
+
+    /* the timer, on the real clocks */
+    check(resumewatch_start() == 0 && resumewatch_fd() >= 0, "the wake timer is made (CLOCK_REALTIME, cancel on set)");
+    check(!resumewatch_check(&s), "no sleep right after it starts");
+    resumewatch_read();                 /* nothing to read: drained and armed again, still there */
+    check(resumewatch_fd() >= 0, "read with nothing pending keeps the timer");
+    resumewatch_stop();
+    check(resumewatch_fd() < 0 && !resumewatch_check(&s), "stopped");
 }
 
 int main(void) {
@@ -207,21 +329,7 @@ int main(void) {
 
     check(sleeplock_running(), "running on the bus: the clock watch is not needed (hw.c)");
 
-    /* GitHub #534: the wake seen from the clocks, without the bus (the login screen) */
-    double last = -1;
-    check(resume_slept_ms(&last, 1000, RESUME_MIN_MS) == 0 && last == 1000, "the first gap is the base");
-    check(resume_slept_ms(&last, 1001, RESUME_MIN_MS) == 0 && last == 1000, "a millisecond of jitter is no sleep");
-    check(resume_slept_ms(&last, 1000 + RESUME_MIN_MS - 1, RESUME_MIN_MS) == 0, "less than the minimum is no sleep");
-    check(resume_slept_ms(&last, 61000, RESUME_MIN_MS) == 60000 && last == 61000, "the gap grew a minute: a minute asleep");
-    check(resume_slept_ms(&last, 61000, RESUME_MIN_MS) == 0, "seen once");
-    check(resume_slept_ms(&last, 500, RESUME_MIN_MS) == 0 && last == 500, "a smaller gap (a new boot base) is taken as the base");
-    check(resume_slept_ms(&last, 500 + RESUME_MIN_MS, RESUME_MIN_MS) == RESUME_MIN_MS, "exactly the minimum counts");
-    check(resumewatch_start() == 0 && resumewatch_fd() >= 0, "the wake timer is made (CLOCK_REALTIME, cancel on set)");
-    check(resumewatch_check() == 0, "no sleep right after it starts");
-    resumewatch_read();                 /* nothing to read: drained and armed again, still there */
-    check(resumewatch_fd() >= 0, "read with nothing pending keeps the timer");
-    resumewatch_stop();
-    check(resumewatch_fd() < 0 && resumewatch_check() == 0, "stopped");
+    wake_tests();
 
     printf("sleeplock-test: %d/%d\n", total - fails, total);
     return fails ? 1 : 0;

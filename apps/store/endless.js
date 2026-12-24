@@ -32,6 +32,8 @@ export function makeEnds(scrollRef) {
     check,
     // how far each list had grown, so back from an app's page the list is as long as it was (and where it was)
     limits: new Map(),
+    // the lists drawn whole already (useSteps)
+    steps: new Set(),
     recheck: () => check(null, 0),
     reset: () => { fired = -1; },
     subscribe: (f) => { subs.add(f); return () => subs.delete(f); },
@@ -61,6 +63,24 @@ export function usePaged(total, resetKey) {
     return () => clearTimeout(id);
   }, [ends, limit, total]);
   return { limit, more: () => setLimit((l) => l + PAGE) };
+}
+
+// How many of total pieces of a page are drawn: `first` with the page, `step` more on each turn of the main loop until all
+// are (0.8.10.3). A page of a thousand nodes mounted at once held the pointer and the keyboard for as long as it took
+// (a second on a slow computer). Each piece must be memoized: a turn draws the new ones only.
+export function useSteps(total, resetKey, first, step) {
+  const ends = useContext(EndsContext);
+  // back from an app's page the page is whole at once, so its scroll can go back to where it was (as usePaged's length)
+  const start = () => (ends && ends.steps.has(resetKey) ? Infinity : first);
+  const [n, setN] = useState(start);
+  const [key, setKey] = useState(resetKey);
+  if (key !== resetKey) { setKey(resetKey); setN(start()); }
+  useEffect(() => {
+    if (n >= total) { if (ends && total > first) ends.steps.add(resetKey); return undefined; }
+    const id = setTimeout(() => setN((x) => x + step), 0);
+    return () => clearTimeout(id);
+  }, [ends, resetKey, n, total, first, step]);
+  return n;
 }
 
 // The light "Show more (N left)" at the end of a paged list, for when scrolling doesn't bring the next page.

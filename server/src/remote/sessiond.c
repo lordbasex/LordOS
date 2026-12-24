@@ -28,12 +28,14 @@
  * It's the only LordOS program that links OpenSSL (TLS): lord-server doesn't. */
 #include "../hw/resumewatch.h"
 #include "sessiond.h"
+#include "adopt.h"
 #include "rtcwire.h"
 #include "../sec/cgroup.h"
 #include "proto.h"
 #include "rsec.h"
 #include "lord_version.h"           /* build/gen: version, channel and build (Makefile) */
 #include "../bench/boottest.h"
+#include "../conffile.h"
 #include "../lordlog.h"
 #include "../users/admingroups.h"
 #include "startlogin.h"
@@ -420,21 +422,7 @@ static void avatar_color(const char *user, char out[8]) {
     memcpy(out, c, 8);
 }
 
-static void file_value(const char *path, const char *key, char *out, size_t n) {
-    out[0] = 0;
-    FILE *f = fopen(path, "r");
-    char line[256];
-    size_t kl = strlen(key);
-    while (f && fgets(line, sizeof line, f)) {
-        if (strncmp(line, key, kl) || line[kl] != '=') continue;
-        char *v = line + kl + 1;
-        if (*v == '"') v++;
-        size_t k = 0;
-        while (v[k] && v[k] != '"' && v[k] != '\n' && (isalnum((unsigned char)v[k]) || strchr(",._@-", v[k])) && k + 1 < n) { out[k] = v[k]; k++; }
-        out[k] = 0;
-    }
-    if (f) fclose(f);
-}
+static void file_value(const char *path, const char *key, char *out, size_t n) { conf_file_value(path, key, 1, out, n); }
 
 static char greeter_mode[8] = "login", greeter_user[33];
 /* A lock's idle state (docs/SETTINGS.md, "Display off, lock, sleep"): the locked session's screen was
@@ -442,10 +430,10 @@ static char greeter_mode[8] = "login", greeter_user[33];
  * left until sleep. The login screen keeps those deadlines, since the session no longer has the monitor.
  * Only for "lock". */
 static int greeter_dark, greeter_off_s, greeter_sleep_s, greeter_sleep_left_s;
-/* resume_gap_ms() when that lock came: a computer that slept after it woke the person's way (the power button, the
+/* when that lock came (resume_mark): a computer that slept after it woke the person's way (the power button, the
  * lid), so the login screen that only gets the monitor after the wake is not kept dark (GitHub #534: the hand-off of
  * a lock sent right before a sleep can finish only after the wake) */
-static double greeter_dark_gap = -1;
+static ResumeMark greeter_dark_mark;
 /* The login screen costs a lord-server (about 50 MB of its own memory, measured in a VM) and isn't
  * needed while a session is on the monitor: it is stopped this long after a session takes the monitor,
  * and started again for a lock, a user switch or a log out (sd_greeter_get starts it on demand). */
@@ -602,12 +590,10 @@ static void set_mode(const char *mode, const char *user) {
 static void work_greeter(void) {
     int fd = sd_greeter_get(1280, 800);         /* takes the monitor's size when shown */
     if (fd < 0) _exit(1);
-    if (greeter_dark && greeter_dark_gap >= 0) {   /* the computer slept since the lock: the wake lights it (#534) */
-        double last = greeter_dark_gap, slept = resume_slept_ms(&last, resume_gap_ms(), RESUME_MIN_MS);
-        if (slept > 0) {
-            sd_log("the login screen is lit: the computer slept %.0f s since the lock and woke up", slept / 1000.0);
-            greeter_dark = 0;
-        }
+    double slept;
+    if (greeter_dark && resume_since(&greeter_dark_mark, &slept)) {   /* slept since the lock: the wake lights it (#534) */
+        sd_log("the login screen is lit: the computer slept since the lock (%.0f s by its clocks) and woke up", slept / 1000.0);
+        greeter_dark = 0;
     }
     char msg[256];
     snprintf(msg, sizeof msg, "greeter-in {\"t\":\"mode\",\"mode\":\"%s\",\"user\":\"%s\",\"dark\":%s,\"off\":%d,\"sleep\":%d,"
@@ -629,7 +615,7 @@ static void send_keyring(int fd, char *pass) {
     memcpy(buf, &len, 4);
     buf[4] = RP_KEYRING;
     memcpy(buf + 5, pass, n);
-    ssize_t w = send(fd, buf, 5 + n, MSG_NOSIGNAL);
+    ssize_t w = send(fd, buf, 5 + n, MSG_NOSIGNAL | MSG_DONTWAIT);
     (void)w;
     explicit_bzero(buf, sizeof buf);
 }
@@ -1119,7 +1105,7 @@ static void from_shown(int type, const char *j) {
             if (lp) rd_tokens_drop_uid(lp->pw_uid);        /* locking also signs that user's browsers out */
             /* before the worker that sends the mode is forked (set_mode keeps them for "lock") */
             greeter_dark = strstr(j, "\"dark\":true") != NULL;
-            greeter_dark_gap = resume_gap_ms();
+            resume_mark(&greeter_dark_mark);
             greeter_off_s = jint(j, "off", 86400);
             greeter_sleep_s = jint(j, "sleep", 86400);
             greeter_sleep_left_s = jint(j, "sleepLeft", 86400);
@@ -1649,6 +1635,20 @@ static void on_term(int s) { (void)s; stop = 1; }
 static void on_hup(int s) { (void)s; reload = 1; }
 static void on_vt(int s) { if (s == SIGUSR1) vt_leave = 1; else vt_back = 1; }
 
+static void adopted(pid_t pid, uid_t uid) {
+    struct passwd *pw = getpwuid(uid);
+    if (!pw) return;
+    for (int i = 0; i < SD_MAX_SESSIONS; i++) {
+        if (rd_shared->sessions[i].pid) continue;
+        rd_shared->sessions[i] = (SdSession){ .pid = pid, .uid = uid, .since = rd_now() };
+        snprintf(rd_shared->sessions[i].user, sizeof rd_shared->sessions[i].user, "%.32s", pw->pw_name);
+        /* it keeps the environment it started with: LORD_GPU or LORD_SW_CURSOR set since then reach it only
+         * after logging out (KillMode=process keeps sessions across a restart of the service; #57) */
+        sd_log("%s's session is still open (it keeps the GPU settings it started with until it logs out)", pw->pw_name);
+        return;
+    }
+}
+
 int main(int argc, char **argv) {
     int no_monitor = 0;
     for (int i = 1; i < argc; i++) {
@@ -1718,26 +1718,9 @@ int main(int argc, char **argv) {
     sd_dummy_init();
     load_lockout();
     unblock_requests();
-    /* sessions that stayed alive from before a service restart */
-    for (uid_t u = 1000; u < 1100; u++) {
-        int fd = sd_session_connect(u);
-        if (fd < 0) continue;
-        struct ucred cr;
-        socklen_t cl = sizeof cr;
-        struct passwd *pw = getpwuid(u);
-        if (pw && !getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &cr, &cl) && cr.uid == u) {
-            for (int i = 0; i < SD_MAX_SESSIONS; i++) {
-                if (rd_shared->sessions[i].pid) continue;
-                rd_shared->sessions[i] = (SdSession){ .pid = cr.pid, .uid = u, .since = rd_now() };
-                snprintf(rd_shared->sessions[i].user, sizeof rd_shared->sessions[i].user, "%s", pw->pw_name);
-                break;
-            }
-            /* it keeps the environment it started with: LORD_GPU or LORD_SW_CURSOR set since then reach it only
-             * after logging out (KillMode=process keeps sessions across a restart of the service; #57) */
-            sd_log("%s's session is still open (it keeps the GPU settings it started with until it logs out)", pw->pw_name);
-        }
-        close(fd);
-    }
+    /* sessions that stayed alive from before a service restart: from the kernel, never from the sockets where they would answer, which are the
+     * users' (adopt.h). Nothing else runs yet, so whoever held this up would keep everybody out */
+    if (sd_exe()[0]) adopt_sessions("/proc", sd_exe(), adopted);
     /* app scopes are root's: placed on request (cgsup.c). Started only here: its child reads rd_shared (which
      * lord-server pids keep the low OOM score), so the shared state must exist and already list the sessions that
      * stayed alive. Forked before the mmap (0.8.10-beta to 0.8.10.1), the child had rd_shared NULL and died in

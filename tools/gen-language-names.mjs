@@ -28,11 +28,17 @@ if (fs.existsSync(supported)) {
 }
 // and LordOS's own interface languages with a script ("zh-Hans", "zh-Hant"): ✨ AI's "Translate to" names them
 codes.push(...fs.readdirSync(dir).filter((l) => l.includes('-') && fs.existsSync(path.join(dir, l, 'meta.json'))));
+// the Spanish LordOS's `es` is written in, for the lists where the interface language is picked (sdk/localename.js
+// uiLanguageName); `es` itself stays plain Spanish
+codes.push('es-AR');
 codes = [...new Set(codes)].sort();
 
 const nameIn = (lang, code) => {
   try {
-    const v = new Intl.DisplayNames([lang], { type: 'language', fallback: 'none' }).of(code);
+    // a language of one country reads the same way in every catalog: "Spanish (Spain)" next to "Spanish (Argentina)",
+    // not CLDR's dialect name ("European Spanish")
+    const languageDisplay = /-[A-Z]{2}$/.test(code) ? 'standard' : 'dialect';
+    const v = new Intl.DisplayNames([lang], { type: 'language', fallback: 'none', languageDisplay }).of(code);
     return v && v !== code ? v : '';
   } catch (e) { return ''; }
 };

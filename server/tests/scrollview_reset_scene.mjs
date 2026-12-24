@@ -80,4 +80,21 @@ check('onScroll still wants the kept spot', seen[seen.length - 1], 600);
 globalThis.__contentH = 1000;
 tick(); await flush(); await sleep(80); await flush();
 check('the content grows: on to the kept spot', shift(), 600);
+// 0.8.10.3 (QA R9): the content gets shorter by itself, so nothing redraws the view: it goes to the new end by itself
+// instead of staying past it, blank (Settings → Android after Remove Android)
+let setPart = null;
+function Part() { const [n, set] = React.useState(0); setPart = set; return h(rt.View, { style: { height: 10 + n } }); }
+rt.render(h(rt.View, { style: { width: 300, height: 100 } }, h(ScrollView, { scrollRef: ref, key: 'own' }, h(Part))));
+await flush(); await sleep(80); await flush();
+ref.current.scrollTo(600);
+await flush();
+check('scrolled down', shift(), 600);
+globalThis.__contentH = 150;
+setPart(1);
+await flush(); await sleep(150); await flush();
+check('shorter content: the view stops at its end', shift(), 50);
+globalThis.__contentH = 60;
+setPart(2);
+await flush(); await sleep(150); await flush();
+check('content that fits: the top', shift(), 0);
 process.exit(0);

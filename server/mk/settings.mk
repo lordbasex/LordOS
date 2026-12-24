@@ -50,7 +50,7 @@ test: build/sleeplock-test
 SLEEPLOCK_TEST_SRC := tests/sleeplock_test.c src/hw/sleeplock.c src/hw/resumewatch.c src/vault/dbus.c
 build/sleeplock-test: $(SLEEPLOCK_TEST_SRC) $(HW_HDR)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ $(SLEEPLOCK_TEST_SRC)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ $(SLEEPLOCK_TEST_SRC) -Wl,--wrap=clock_gettime
 	./$@ || { rm -f $@; exit 1; }
 # logind's Lock and LockedHint (hw/lockstate.c, the rules; hw/logindlock.c, the bus side): the own
 # session or any of the user's, Unlock refused, the hint following the lock, with the bus and the theme

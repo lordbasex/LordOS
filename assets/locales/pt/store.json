@@ -1,4 +1,8 @@
 {
+  "job.keepOn": "Não desligue nem reinicie o computador até terminar.",
+  "unfinished.title": "Uma atualização foi interrompida",
+  "unfinished.text": "Alguns pacotes ficaram atualizados pela metade, provavelmente porque o computador reiniciou no meio de uma atualização. Termine-a agora; as outras atualizações também são instaladas.",
+  "unfinished.finish": "Terminar a atualização",
   "ai.addSource": "Adicionar o repositório do fabricante",
   "ai.adding": "Adicionando…",
   "ai.intro": "A seleção de ferramentas de IA do LordOS: agentes que programam com você, editores e motores que rodam modelos e transformam voz em texto neste computador. Os apps cujo fabricante tem um repositório assinado vêm dele, com a chave do fabricante fixada pelo LordOS; os outros vêm do repositório assinado do LordOS, construídos pelo LordOS a partir de fontes verificadas ou copiados depois de conferir a assinatura do fabricante.",

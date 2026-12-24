@@ -99,7 +99,7 @@ if record quitter | grep -q '"crashes":1'; then echo "ok   quitter: its own logo
 session probe probe 40 --unchecked
 has "probe starts" "community theme probe started"
 hasnt "probe: nothing it tried was allowed" "CT .* ALLOWED"
-for c in direct settings-in-place "facade element props changed" term.create fs.write own-realm-function host-function-constructor host-proto-change promise; do has "probe: $c refused" "CT $c refused"; done
+for c in direct settings-in-place "facade element props changed" term.create fs.write login.begin own-realm-function host-function-constructor host-proto-change promise; do has "probe: $c refused" "CT $c refused"; done
 has "probe: lord.term, lord.fs, lord.admin and lord.perms don't exist in its realm" "CT lord.term undefined lord.fs undefined lord.admin undefined globalThis.lord.perms undefined"
 for n in 101 102 103 104 105 106 107 108 109; do has "probe: setStyle on node $n refused" "lord.setStyle refused (node $n is not"; done
 has "probe: its timers and animation frames ran" "CT raf ran"

@@ -601,7 +601,7 @@ the other:
   device is, so every new rule is the person's). In **Settings → Sound**: the input level meter and a microphone's
   wave (`lord.sound.meter`, `lord.sound.spectrum` of a source) are capture streams, so an agent that opens the page
   sees a still meter.
-- **Android's microphone** (Settings → Android → Privacy, in development): the switch is `'never'` (not only final
+- **Android's microphone** (Settings → Android → Privacy, since 0.8.10.3): the switch is `'never'` (not only final
   on a person-only page, which `full` reaches), and `setAndroidMic` (`sdk/androidsys.js`) refuses an agent's input,
   as `person-only`, before it asks root anything (Claude Security F1, 2026-12-21). The choice itself is root's, as
   microG's (`android-mic` saves `/var/lib/lordos/android/.<uid>.mic` and `android-start` reads it; `mic=on` is no

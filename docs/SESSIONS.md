@@ -54,6 +54,12 @@ If a browser watches the session that's on the monitor, the session composites o
 long as that connection lasts (the image has to be in memory to send it). When nobody is left
 watching, it goes back to the GPU on its own. It was like that in M7 too.
 
+- **Who answers there is checked.** The socket is in a folder of the user's, so answering there proves nothing, and what goes through it is the
+  monitor, the input devices and the password for the keyring. `lord-sessiond` connects without waiting and goes on
+  only if who listens is the `lord-server` it started for that account: the socket's credentials and its pidfd, and then the kernel's process list, as when it
+  starts (`sess_connect` in `remote/adopt.c`). The same for the login screen's. Somebody else there is not used and a new session is started, which
+  takes the socket back; the log says so. If a session of theirs was open behind that program, it goes on running but can't be reached: nothing of the user's
+  can vouch for it. One that is there and doesn't take anybody in is tried for 5 seconds before that. What `lord-sessiond` sends to a session never waits either.
 - **Creation:** when creating a session, the monitor and the network take a per-user lock
   (`/run/lordos/spawn-<uid>.lock`). So two sessions of the same user are never created.
 - **`/run/user/<uid>`:** if it doesn't exist, `user@<uid>.service` is started, which also starts
@@ -356,6 +362,11 @@ after the screen went dark`.
 - **Restarting `lord-sessiond`:**
   - sessions stay alive (`KillMode=process`), and on return you get back in through the login
     screen;
+  - the new `lord-sessiond` finds them in the kernel's process list (`remote/adopt.c`): a person's process whose parent is root's, is called
+    `lord-sessreap` and runs `lord-sessiond`'s own file, which is the one that waits for each session's `lord-server`. It asks nothing of the
+    sessions' sockets: they are the users', and a program there could answer for a session that isn't, or never answer and keep
+    everybody out. A session started by a version before 0.8.9.6.3 has no such parent: signing in doesn't return to
+    it, it opens another (below), so after an update from one of those, restart the computer;
   - `lord-netd` keeps running too and the new `lord-sessiond` adopts it: the network is not cut;
   - the login screen does **not** survive: it keeps no state, so `lord-sessiond` stops every
     process of `lordos-greeter` when it stops, and any left over (after a crash) when it starts,
@@ -402,7 +413,8 @@ is unchecked in every hardware report; the only report after waking is #14's Wi-
   inside its `ThemeProvider`) says what will happen and counts down 60 seconds; at zero it does it,
   as if confirmed. Cancel, Escape or a click outside stops it. It lists the apps that are open
   (they are closed; there is no "unsaved changes" signal to read yet) and the other users with a
-  session open.
+  session open. While `dpkg` is installing (`lord.pkg.installing()`: someone holds its front-end lock) it says so, and
+  at zero it cancels: only the person's own click or Enter cuts an update (0.8.10.3).
 - **The request:** `session.restart()` / `session.shutdown()` → `lord.session.power('reboot'|'poweroff')`
   (`js_sys.c`), which only knows those two words and sends a fixed `RP_SESSION`
   `{"a":"power","p":"reboot"|"poweroff"}`. lord-server runs nothing.
@@ -490,6 +502,34 @@ answer that for it, and an app with no such feature loses what it had open (only
 
 What doesn't come back: the state inside a Linux app, a Files window's current folder when it wasn't the one it
 opened with (only `args` are saved), a Terminal's shells after a reboot (a new one opens in its window).
+
+### What starts at login
+
+The Dock's Open at Login apps (`settings.loginApps`, `sdk/dock.js`) and the machines that start with the session
+(`settings.machinesAtLogin`, `apps/machines/ties.js`) start **once per session**. The interface's JavaScript asks each
+time it starts, and that is not only the login: a theme switch discards it and starts it again. Until 0.8.10.3 every
+theme switch therefore opened the login apps again, and started a machine the person had just turned off.
+
+- **Who remembers.** lord-server (`server/src/loginonce.c`, `lord.login`): per kind, the ids still to start.
+  `lord.login.begin(kind, ids)` takes the list only the first time in the session, `lord.login.next(kind)` gives the next
+  id and takes it off before it starts. `sdk/loginonce.js` is the SDK's side. An empty list counts as begun, so an app or a
+  machine turned on in the middle of a session waits for the next login. The third kind, `kvm`, has no ids: Machines'
+  quiet request for `/dev/kvm` (`apps/machines/kvmready.js`), also once per session.
+- **What it survives.** A theme switch, a language change and a restart of the interface in the same process: the list is
+  in lord-server's memory. lord-server dying: it is also in `$XDG_RUNTIME_DIR/lordos/login-started` (0600, replaced by a
+  rename, never through a link), so the session signed in after a crash doesn't start them again; what was open is
+  Session restore's question.
+- **When it ends.** `login_end()`, first thing after the main loop: a log out, Restart, Shut Down or a signal. A power cut
+  or a reset empties the folder, which is in memory.
+- **Who can touch it.** The list says what is left to start, never what may start: an id is started only if the
+  person's own list in `settings.json` still has it, through the same path as a Dock click. `lord.fs` neither reads nor
+  writes `/run`, an isolated app's sandbox and a Flatpak don't have the folder, the broker has no `lord.login`, and a
+  community theme is refused it (`jst_policy` has no rule for it).
+- **Session restore.** An app that comes back with its windows isn't opened by Open at Login too, also when its turn (one
+  window every 450 ms) comes after Open at Login's 3 s.
+
+Tests: `build/loginonce-test`; `tests/loginonce_headless.sh` (the real Flow and Classic: the login, a theme switch, a
+language change, lord-server killed, the next session, eight windows that come back).
 
 ## cgroups: one subtree per session
 
@@ -611,7 +651,7 @@ desktop"); none takes a value from a user or an app:
   device back (`min(ram / 2, 4096)`, the kernel's compressor); `systemd.zram=0` on the kernel's command line makes
   none. Existing installs get it from migration `016-0.8.10.1-zram` ([UPDATES.md](UPDATES.md), "Migrations"), without
   a restart.
-  **At a shutdown it is turned off last** (in development after 0.8.10.2, #500). Before, systemd turned it off while the
+  **At a shutdown it is turned off last** (since 0.8.10.3, #500). Before, systemd turned it off while the
   session's programs were still running (they outlive `lordos.service`, `KillMode=process`), so everything in it was
   decompressed first: 0.6 s for 1.2 GB on a test VM. Two things stopped it: the slice systemd makes for
   `systemd-zram-setup@.service`, and the swap units it derives from `/dev/disk/by-diskseq`, `by-label` and `by-uuid`.
@@ -669,7 +709,9 @@ Measured on VM 146 (`build/cgmem-test` checks the numbers; the runs are in the C
 ## Autologin
 
 It's configured in `/etc/lordos/session.conf`: `AUTOLOGIN=user`, or empty to use the login
-screen.
+screen. lord-sessiond, the `user-*` actions and Settings read it with the same code (`server/src/conffile.h`,
+`build/conffile-test`): the key starts its line (a comment or `AUTOLOGIN = user` isn't it), quotes are allowed, and the
+last line with it wins, also when it is empty. There is no drop-in folder.
 
 - **Installed system:** the installer writes an empty `AUTOLOGIN=`. You log in through the login
   screen.

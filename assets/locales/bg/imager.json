@@ -393,7 +393,7 @@
   "write.why": "Какво се случи",
   "general.moreLanguages": "Още езици",
   "general.langSince": "{name} изисква образ на LordOS {v} или по-нов.",
-  "err.langImage": "Този образ не може да стартира на този език: изберете English, Español или Português, или по-нов образ.",
+  "err.langImage": "Този образ не може да стартира на този език: изберете English, Español (Argentina) или Português, или по-нов образ.",
   "device.pi": "Raspberry Pi",
   "device.piCount": "Поддържани модели: {n}",
   "device.piNext": "След това избирате модела. Те използват един и същ образ на LordOS; моделът определя правилните съвети и опциите за охлаждане.",

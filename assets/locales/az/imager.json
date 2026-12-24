@@ -393,7 +393,7 @@
   "write.why": "Nə baş verdi",
   "general.moreLanguages": "Digər dillər",
   "general.langSince": "{name} üçün LordOS {v} və ya daha yeni obraz lazımdır.",
-  "err.langImage": "Bu obraz həmin dildə başlaya bilməz: English, Español və ya Português seçin, yaxud daha yeni obraz.",
+  "err.langImage": "Bu obraz həmin dildə başlaya bilməz: English, Español (Argentina) və ya Português seçin, yaxud daha yeni obraz.",
   "device.pi": "Raspberry Pi",
   "device.piCount": "{n} model dəstəklənir",
   "device.piNext": "Sonra modeli seçirsiniz. Onlar eyni LordOS obrazından istifadə edir; model düzgün məsləhətləri və soyutma seçimlərini təyin edir.",

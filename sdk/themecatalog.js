@@ -17,7 +17,8 @@ export const FICHA_TABS = ['general', 'windows', 'own', 'about'];
 export const KNOWN_CATEGORIES = ['familiar', 'productivity', 'minimal', 'retro', 'anime'];
 export const REVOKE_REASONS = ['security', 'broken', 'license', 'author-request'];
 
-// A catalog text ({ en, es, pt, … }) in the language, else English, else ''.
+// A catalog text ({ en, es, pt, … }) in the language, else in its own one (es-ES → es), else English, else ''. The same
+// for a list (a style's points: they were in English in Spanish (Spain), which the catalog doesn't have).
 export function localText(v, lang) {
   if (!v || typeof v !== 'object') return '';
   const s = v[lang] ?? v[String(lang || '').split('-')[0]] ?? v.en;
@@ -25,7 +26,7 @@ export function localText(v, lang) {
 }
 export function localList(v, lang) {
   if (!v || typeof v !== 'object') return [];
-  const l = Array.isArray(v[lang]) ? v[lang] : Array.isArray(v.en) ? v.en : [];
+  const l = [v[lang], v[String(lang || '').split('-')[0]], v.en].find(Array.isArray) || [];
   return l.filter((x) => typeof x === 'string');
 }
 

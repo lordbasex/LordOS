@@ -43,6 +43,7 @@ import { profileMenu, webDockId, webPrefs, dockBadge, badgeTotal, badgeLabel, pa
 import { errorText } from './errors.js';
 import { notify } from './notify.js';
 import { restoredIds } from './sessionrestore.jsx';
+import { loginItems } from './loginonce.js';
 import * as fs from './fs.js';
 import { formatBytes } from './system.js';
 import { trashMenuItems } from './trashmenumodel.js';
@@ -599,7 +600,14 @@ setDisplayAssignment((key) => {
   return d ? d.id : null;
 });
 // once per session, a few seconds after it starts (never in the live system's first run, never in an
-// isolated app's process), each through launchDockItem: the same safe paths as a Dock click
+// isolated app's process), each through launchDockItem: the same safe paths as a Dock click. This runs at every
+// theme switch too: loginonce.js gives each app only once until the session ends (QA 0.8.10.3 R3)
 if (typeof lord !== 'undefined' && typeof lord.appId !== 'string' && typeof lord.greeter === 'undefined' && !isLiveSystem()) {
-  setTimeout(() => { for (const id of loginApps()) { if (restoredIds.has(id)) continue; try { launchDockItem(id); } catch (e) { /* uninstalled */ } } }, 3000);
+  setTimeout(() => {
+    const next = loginItems('apps', loginApps());
+    for (let id = next(); id; id = next()) {
+      if (restoredIds.has(id) || !loginApps().includes(id)) continue;
+      try { launchDockItem(id); } catch (e) { /* uninstalled */ }
+    }
+  }, 3000);
 }

@@ -1,7 +1,7 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh settings_appearance_scene (0.8.9.6.3): Settings →
 // Appearance's gallery with the styles catalog. The hero (★ Official, In use, the Preview control, the theme's wallpaper,
 // Style Settings), the filters with counts, Install from a File's panel, the categories as stacks and a category's
-// grid, a community style selected into the hero (Install), and its page with the four tabs; then (0.8.9.6.3) the same
+// grid, a community style picked into the bar under the page (Install) with the hero still the style in use (#587), and its page with the four tabs; then (0.8.9.6.3) the same
 // style installed, whose General and Windows tabs show only what its theme.json "supports" lists. Screenshots of each;
 // run it in Flow and Classic, and in Arabic for right to left. Lines start with "APP-SCENE".
 (function () {
@@ -79,18 +79,23 @@
     step('Meridian\'s card with Install, Celeste\'s with what it needs', !!card && has(t('appearance.install')) && !!textId('Celeste'));
     if (card) { hover(card); await sleep(600); }
     await shot('category-minimal');
-    // a click selects it into the hero (the card only lifts under the pointer: no label over its picture, GitHub #530)
+    // a click picks it into the bar under the page (the card only lifts under the pointer: no label over its picture, GitHub #530)
     if (card) click(card);
     await sleep(800);
-    step('Meridian in the hero: Community, Not installed, Install', has(t('appearance.communityBadge')) && has(t('appearance.notInstalled')) && has(t('appearance.install')));
-    await shot('hero-meridian');
-    // the hero's Install, the topmost one (an unpicked community card below keeps its own, #530)
+    // (the hero's column: two up from the Preview label)
+    let col = textId(t('appearance.viewLabel'));
+    for (let i = 0; i < 2 && col; i++) col = P.parent.get(col);
+    const inHero = (name) => { for (const [raw, s] of P.texts) if (s === name) for (let x = raw, i = 0; x && i < 64; x = P.parent.get(x), i++) if (x === col) return true; return false; };
+    step('the hero stays the style in use (#587)', !!col && !!cur && inHero(cur.name) && !inHero('Meridian'));
+    step('Meridian in the bar: Community, Not installed, Install', has(t('appearance.communityBadge')) && has(t('appearance.notInstalled')) && has(t('appearance.install')));
+    await shot('bar-meridian');
+    // the bar's Install, the lowest one (an unpicked community card keeps its own, #530)
     const installs = []; for (const [raw, s] of P.texts) if (s === t('appearance.install')) { const id = P.parent.get(raw); if (id && box(id)) installs.push(id); }
-    const install = installs.sort((a, b) => box(a)[1] - box(b)[1])[0] || null;
+    const install = installs.sort((a, b) => box(b)[1] - box(a)[1])[0] || null;
     if (install) { click(install); await sleep(600); }
     step('Install asks lord-server with the id only', P.installs.includes('meridian'), P.installs.join(','));
     // Style Settings: the style's page and its tabs
-    const settingsBtn = startsId('⚙');
+    const settingsBtn = lastStartsId('⚙');
     if (settingsBtn) { click(settingsBtn); await sleep(1200); }
     // not installed: its theme.json isn't here, so only the settings every style follows (sdk/thememeta.js themeSupports)
     const undeclared = t('appearance.hiddenUndeclared', { name: 'Meridian' });
@@ -124,9 +129,13 @@
     step('installed Meridian: Windows has the side, tiling and browsers, no button size', !has(t('dock.windows.sizes.large')) && has(t('dock.tiling.label'))
       && has(t('browserTabs.label')) && has(t('dock.drag.label')) && has(t('dock.windows.buttons')) && has(t('dock.windows.right')) && has(some));
     await shot('meridian-windows');
-    // back, and the page of the style in use
+    // back, with the picked style one that couldn't start: the bar says so, with Report and Try Again (#587: the panel at
+    // the top is the style in use's)
+    P.meridianFailed = true;
     const back = textId(t('appearance.back'));
     if (back) { click(back); await sleep(900); }
+    step('a picked style that couldn\'t start: said in the bar', !!cur && has(t('style.failed', { name: cur.name })) && has(t('style.report')) && has(t('style.retry')));
+    await shot('bar-failed');
     if (cur) {
       sdk.wm.open('settings', { args: { section: 'appearance', nonce: 2 } });
       await sleep(900);

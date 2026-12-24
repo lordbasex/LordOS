@@ -335,6 +335,14 @@ the home folder and survives reboots. Image previews are first stored in
    never a client's (`tests/wlfds_headless.sh`). The bounds are per client: many clients that each stay under
    theirs can still fill the table, and then the one that sends next is disconnected and no new
    app connects until files are freed.
+   One more bound is the kernel's and is per user, not per app: when all of a user's processes
+   together have more files sent and not read yet than an app's own soft limit (1024 for the apps
+   lord-server starts), that app's next file is refused (`ETOOMANYREFS`, "Too many references:
+   cannot splice") and libwayland ends its connection. An app that asks for files and never reads
+   them (or any program of the same user, with no lord-server involved) can cause it until its
+   socket is closed. The bounds above are higher than that and don't prevent it; lord-server
+   itself keeps working, as its own limit is higher. The suites' clients raise theirs
+   (`tests/inflight.h`), so that `tests/wlfds_headless.sh` doesn't end them.
 
 ### Hidden windows (0.8.8.8)
 

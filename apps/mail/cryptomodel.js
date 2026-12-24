@@ -2,20 +2,35 @@
 // LordOS line inside an encrypted body, the legend outside it, and each recipient's state. No I/O: Compose.jsx and
 // Settings.jsx call it; tests in server/tests/mail_crypto_model_test.mjs.
 
-// The account's keys from lord-vault's public list (mailkey-list): the newest usable one of each kind for an address.
+// The account's keys from lord-vault's public list (mailkey-list): the newest usable one of each kind for an address. A key
+// that lost its private part (LordOS before 0.8.10.4 didn't save it) signs nothing and opens nothing: it is never one to use
+// nor to send to people. lost: there is such a key, and none to use in its place.
 export function accountKeys(keys, email, now = Date.now() / 1000) {
   const e = String(email || '').toLowerCase();
-  const pick = (kind) => (keys || [])
-    .filter((k) => k && k.kind === kind && String(k.email || '').toLowerCase() === e && !k.revoked && !k.trash && (!k.expires || k.expires > now))
-    .sort((a, b) => (b.created || 0) - (a.created || 0))[0] || null;
-  return { pgp: pick('pgp'), smime: pick('smime') };
+  const inDate = (keys || []).filter((k) => usable(k, now) && String(k.email || '').toLowerCase() === e);
+  const pick = (kind) => inDate.filter((k) => k.kind === kind && !k.lost).sort((a, b) => (b.created || 0) - (a.created || 0))[0] || null;
+  const pgp = pick('pgp'), smime = pick('smime');
+  return { pgp, smime, lost: !pgp && !smime && inDate.some((k) => k.lost) };
 }
+const usable = (k, now) => !!k && !k.revoked && !k.trash && (!k.expires || k.expires > now);
 
 // The defaults of a new message from the person's choices and the account's keys: sign with the key it has (OpenPGP first),
-// encrypt only when the choice is on (Compose turns it off again when a recipient has no key).
+// encrypt only when the choice is on (Compose turns it off again when a recipient has no key). With a lost key both choices
+// stay asked for without a kind: Compose doesn't send the message until the person turns them off or there is a key again.
 export function cryptoDefaults(prefs, own) {
   const kind = own?.pgp ? 'pgp' : own?.smime ? 'smime' : null;
-  return { kind, sign: !!(prefs?.signAll && kind), encrypt: !!(prefs?.encryptWhenAll && kind) };
+  const asks = !!kind || !!own?.lost;
+  return { kind, sign: !!(prefs?.signAll && asks), encrypt: !!(prefs?.encryptWhenAll && asks) };
+}
+
+// What a new message asks for while the account's keys aren't known (Passwords is locked, or hasn't answered): the person's
+// choices, with nothing to do them with yet. Compose holds the message until the keys are known, or the person takes them off.
+export function cryptoAsked(prefs) { return { kind: null, sign: !!prefs?.signAll, encrypt: !!prefs?.encryptWhenAll }; }
+// The keys are known now: what the account can do, without what the person took off meanwhile
+export function cryptoSettled(cur, prefs, own) {
+  if (cur?.kind) return cur;
+  const d = cryptoDefaults(prefs, own);
+  return { kind: d.kind, sign: d.sign && !!cur?.sign, encrypt: d.encrypt && !!cur?.encrypt };
 }
 
 // One digit per address from lord-mailpriv's lookup ("101") → { address: true|false }
@@ -67,19 +82,18 @@ export function cryptoRequest(state, prefs, legend) {
 
 // ---- Settings → Security: one card per account ----
 
-const usable = (k, now) => !!k && !k.revoked && !k.trash && (!k.expires || k.expires > now);
-
 // An account's keys for its card: the one Mail uses (the newest usable one; OpenPGP before S/MIME, as accountKeys and
 // cryptoDefaults choose), the others it still keeps (newest first: they still open old mail), and the state in one word:
-// 'ready' | 'none' | 'expired' (keys, none usable, at least one only out of date) | 'revoked' (every one revoked).
+// 'ready' | 'none' | 'lost' | 'expired' (keys, none usable, at least one only out of date) | 'revoked' (every one revoked).
+// A lost key is not among the others either: it opens no mail. Passwords shows it, with what can be done.
 export function accountKeyState(keys, email, now = Date.now() / 1000) {
   const e = String(email || '').toLowerCase();
   const mine = (keys || []).filter((k) => k && !k.trash && String(k.email || '').toLowerCase() === e)
     .sort((a, b) => (b.created || 0) - (a.created || 0));
   const own = accountKeys(mine, e, now);
   const current = own.pgp || own.smime || null;
-  const older = mine.filter((k) => k !== current);
-  const state = current ? 'ready' : !mine.length ? 'none' : mine.some((k) => !k.revoked) ? 'expired' : 'revoked';
+  const older = mine.filter((k) => k !== current && !k.lost);
+  const state = current ? 'ready' : own.lost ? 'lost' : !mine.length ? 'none' : mine.some((k) => !k.revoked) ? 'expired' : 'revoked';
   return { current, older, state };
 }
 

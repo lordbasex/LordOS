@@ -31,7 +31,7 @@ import { settings } from './settings.js';
 import { wm } from './windows.js';
 import { setAndroidSource, refreshAndroid } from './android.js';
 import { androidSys, refreshAndroidSys, ensureAndroid, whenAndroidReady, syncAndroidNow, androidSyncs, setAndroidBeforeStop, noteAndroidLaunch, endAndroidLaunch } from './androidsys.js';
-import { launchApp, launcherAppsNow } from './apps.js';
+import { launchApp, launcherAppsNow, onLinuxApps } from './apps.js';
 import { locale } from './i18n.js';
 import * as M from './androidmodel.js';
 
@@ -481,12 +481,17 @@ export function startAndroidStore() {
   patch({ available: true });
   setAndroidSource(source);
   state.subscribe(refreshAndroid);
+  // Android's entries came or went (androidwatch.js), or all of them at a removal: the Store's own list too
+  onLinuxApps(syncLauncher);
   let on = !!androidSys.get().installed;
+  let data = !!androidSys.get().data;
   let running = !!androidSys.get().running;
   androidSys.subscribe(() => {
     const st = androidSys.get();
     const now = !!st.installed;
     if (now !== on) { on = now; refreshAndroid(); }
+    // the person's Android removed, or a new one started: what the Store installed in it (lord-server forgets a removed one's)
+    if (!!st.data !== data) { data = !!st.data; readRecord(); }
     // Android running again: "Android isn't running" is no longer true (androidmodel.js msgAfterStart)
     if (!!st.running !== running) {
       running = !!st.running;

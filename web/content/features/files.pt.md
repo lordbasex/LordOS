@@ -1,12 +1,10 @@
-**A visualização dividida está em desenvolvimento (a última versão publicada é a 0.8.10.2-beta).**
-
 ## Em poucas palavras
 
 Arquivos é o navegador de arquivos próprio do LordOS. Tem abas, quatro visualizações (ícones, lista, colunas e galeria), Visualização rápida com a barra de espaço, a Lixeira, etiquetas, busca, arquivos compactados que abrem como pastas, os computadores e pastas compartilhadas da sua rede, pastas remotas por SFTP, FTP e WebDAV, e suas contas na nuvem. Toda mudança no disco passa por `lord.fs`, que só escreve na sua pasta pessoal e nos seus próprios discos.
 
 [[shot:0]]
 
-## Dois painéis lado a lado (em desenvolvimento)
+## Dois painéis lado a lado (desde a 0.8.10.3)
 
 Aperte **F3**, ou escolha **Visualizar → Visualização dividida**, e a janela mostra dois painéis lado a lado. Cada painel tem sua própria pasta, seu próprio Voltar e Avançar, sua própria visualização e sua própria seleção. Uma faixa sobre cada painel diz qual pasta ele mostra, e o painel em que você está trabalhando fica sublinhado com a cor de destaque.
 

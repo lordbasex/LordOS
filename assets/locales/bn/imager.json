@@ -393,7 +393,7 @@
   "write.why": "কী হয়েছে",
   "general.moreLanguages": "আরও ভাষা",
   "general.langSince": "{name}-এর জন্য LordOS {v} বা নতুন ইমেজ লাগে।",
-  "err.langImage": "এই ইমেজ সেই ভাষায় চালু হতে পারে না: English, Español বা Português বেছে নিন, অথবা একটি নতুন ইমেজ।",
+  "err.langImage": "এই ইমেজ সেই ভাষায় চালু হতে পারে না: English, Español (Argentina) বা Português বেছে নিন, অথবা একটি নতুন ইমেজ।",
   "device.pi": "Raspberry Pi",
   "device.piCount": "{n}টি মডেল সমর্থিত",
   "device.piNext": "এরপর আপনি মডেল বেছে নেবেন। সেগুলি একই LordOS ইমেজ ব্যবহার করে; মডেল সঠিক টিপস ও কুলিং বিকল্প ঠিক করে।",

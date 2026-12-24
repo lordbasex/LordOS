@@ -1,6 +1,6 @@
 // What the bar shows (sdk/menubarmodel.js, issue #58): the choices' defaults, the settings patch, the outputs a sound
 // panel offers and the month calendar's cells. node server/tests/menubar_model_test.mjs
-import { MENUBAR_DEFAULTS, menuBarPrefs, menuBarPatch, cleanerItemShown, cleanerPanelAction, outputChoices, monthCells, monthWeeks, weekStartFor,
+import { barItemKey, MENUBAR_DEFAULTS, menuBarPrefs, menuBarPatch, cleanerItemShown, cleanerPanelAction, outputChoices, monthCells, monthWeeks, weekStartFor,
   menuBarEveryDisplay, barDisplays, hasBar, hiddenBars, maximizedOn, withBarStrip, BAR_HIDE_MODES, barHideMode, barHidePatch, BAR_DWELL_MS, BAR_PULL_PX, edgeDwells, edgePulled, displayIdFor, activeBarId, pinBar, focusDisplayId, panelLeft, inBar, insideDisplay,
   wifiBars, wifiTile, wifiTileView, backlightOf, backlightValue,
   BAR_PROTECTED, statusItemShown, savedBarOrder, barOrder, barOrderMove, barOrderReset, barLookPrefs, barLookPatch, fadeColor, barSurface, barStrip, shownStatusIds,
@@ -327,5 +327,11 @@ eq('side by side when chosen', netItemSideBySide({ monitor: { menuSideBySide: tr
 eq('lines stacked', netItemLines({ rx: '340K', tx: '12K' }, false), ['↑12K', '↓340K']);
 eq('lines side by side', netItemLines({ rx: '1.2M', tx: '0' }, true), ['↑0 ↓1.2M']);
 eq('lines with nothing yet', netItemLines(null, false), ['↑0', '↓0']);
+
+// QA 0.8.10.3 R6: the Android item's name in Settings' order list was a raw key
+eq('Android has a name', barItemKey('android'), 'settings.section.android');
+eq('the ones with a switch', barItemKey('backup'), 'settings.dock.menubar.backup');
+eq('cloud and the alarms', [barItemKey('cloud'), barItemKey('clock')], ['settings.section.cloud', 'clock.tab.alarms']);
+eq('an unknown item has no key', [barItemKey('nope'), barItemKey('toString'), barItemKey('app:x')], [null, null, null]);
 
 console.log(`menubar-model-test: ${ok} ok`);

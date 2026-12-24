@@ -651,6 +651,7 @@
   "crypto.removeMissing": "Buang mereka",
   "settings.section.security": "Keselamatan",
   "crypto.err.no-key": "Akaun ini tiada kunci dalam Kata Laluan.",
+  "crypto.err.key-lost": "Kunci akaun ini kehilangan bahagian peribadinya. Buka di Kata Laluan → Kunci mel untuk melihat cara mendapatkannya semula.",
   "crypto.err.locked": "Kata Laluan berkunci: buka kunci dan cuba lagi.",
   "crypto.err.no-vault": "Sediakan Kata Laluan dahulu: kunci disimpan di sana.",
   "crypto.err.not-for-me": "Mesej ini tidak disulitkan untuk kunci anda.",
