@@ -427,6 +427,8 @@ checked and how.
 
 | § | Claim | How | State |
 |---|---|---|---|
+| 10.3 | Android has its network with Debian's AppArmor profile for `pasta` enforced, since `lordos-bridge-android` 0.0.5; not with 0.0.4 | On two VMs (Debian 13 with install.sh; the 0.8.10.3 ISO after a kernel update through apt), 2026-12-24: LordOS-bridge `tests/droid_net_vm.sh` fails with 0.0.4 and passes with 0.0.5 | Holds |
+| 10.3 | In development: Android without its network is said once per start, not when offline or blocked in the firewall | Test (`tests/android_net_scene.mjs`, `tests/android_sys_model_test.mjs`, `build/droid-admin-test`) | Holds in tests |
 | 0, 10.3 | Android apps can be turned on, on x86-64 PCs with 0.8.10.3 or later, once the repository carries both packages; the switch and the Store's section appear after a check for updates, "Soon" until then | Test (`tests/android_offer_scene.mjs`, `tests/android_sys_model_test.mjs`); on a system: `apt-cache policy lordos-android-image lordos-bridge-android` | Holds from the packages' publication |
 | 10.3 | About 0.6 GB to download and 2.6 GB installed | Measured on build b25b (`docs/ANDROID-IMAGE-PACKAGE.md`: `.deb` 630,506,048 bytes, `Installed-Size` 2,605,004 KiB); the switch shows the engine's plan for the published build | Measured on b25b; b26's numbers to confirm |
 | 10.2, 10.3 | Android draws with the processor, apps built only for ARM don't install, the camera and the location don't reach it | Code of 0.8.10.4 (its `sdk/androidsysmodel.js` `startArgOf` passes no `gpu=`; the row below is in development; the Store's ABI check, `build/astore-test`, `build/acomm-test`) | Holds (code) |

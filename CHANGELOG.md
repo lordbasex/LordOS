@@ -61,6 +61,23 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     empty instead of closing every Android window.
   - Nothing new for root: `android-start` already took the card's name, and `lord-droid` checks it as before.
 
+- **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
+  says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
+  Android has a "Network" row with the same advice.
+  - **When it isn't said:** while Android is starting or paused, while the computer itself is offline, and while the person blocks
+    Android in the firewall (Settings → Privacy). In the last two the row says "Offline" or "Blocked in Settings → Privacy".
+  - It needs `lordos-bridge-android` 0.0.6, not published yet; with an older one there is no row and no notice. The word (`on`,
+    `starting` or `off`, nothing else) comes from the state file `lord-droid` writes (`lord.android.state().net`). Tests:
+    `build/droid-admin-test`, `tests/android_sys_model_test.mjs`, `tests/android_net_scene.mjs`.
+
+### Android has a network where AppArmor is on (`lordos-bridge-android` 0.0.5, no new LordOS version)
+
+- **Fixed: Android had no network at all where Debian's AppArmor profiles are loaded.** That is a Debian 13 with LordOS added by
+  `install.sh`, and a LordOS installed from its ISO once `apt` has updated the kernel, which brings the `apparmor` package.
+  AppArmor stopped `pasta`, the program that gives Android its network, from opening a file where the launcher had put it. The
+  launcher now uses the place Debian's own profile allows; AppArmor's rules don't change. The update arrives in Store → Updates;
+  if Android is running, stop it and start it again.
+
 ### Android apps are available (two packages, no new LordOS version)
 
 - **Android apps can be turned on, as a beta, on 64-bit PCs (x86-64) with LordOS 0.8.10.3 or later.** Their two packages are

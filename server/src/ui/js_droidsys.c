@@ -15,6 +15,8 @@
  *                 while Android runs), or "" (stopped, or not told)
  *     launchFailed  { pkg, at } when lord-droid-wm saw the last launched app close as it opened (its state file's
  *                 launch_failed=<package> <unix seconds>, droida_launchfail_parse), else null; only while running
+ *     net         whether Android has its network: "on", "starting", "off" (its network process ended: none until the
+ *                 next start), or "" (stopped, or an older lord-droid)
  *     microgSupported  the installed lord-droid can run microG's switch (its "lord-droid-caps:" line)
  *     version     { android, build } of the installed images: Android's version and LordOS's own build number of
  *                 the image (lord-droid's image=, "" in an image built before it; the base's version stays out), read whether
@@ -156,6 +158,9 @@ static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     JS_SetPropertyStr(c, o, "microg", JS_NewBool(c, droida_microg(uid) == 1));
     /* X28 (2026-12-21): the microphone choice root saved (android-mic); Settings → Android's switch shows it */
     JS_SetPropertyStr(c, o, "mic", JS_NewBool(c, droida_mic(uid) == 1));
+    char net[16] = "";
+    if (running) droida_net(uid, net);
+    JS_SetPropertyStr(c, o, "net", JS_NewString(c, net));
     char render[16] = "", id[128] = "";
     if (running) droida_render(uid, render);
     JS_SetPropertyStr(c, o, "render", JS_NewString(c, render));

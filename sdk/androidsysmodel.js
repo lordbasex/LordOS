@@ -370,6 +370,30 @@ export function sharedNotice(prev, cur) {
   return { key: `android.shared.off.${why}` };
 }
 
+// ---- whether Android has a network (lord.android.state().net, lord-droid's state file) ----
+// 'on', 'starting', 'off' (its network process ended: none until Android's next start), '' for anything else (stopped, or
+// an older lord-droid). Android's own piece only: a computer that is offline or the firewall leave it 'on'.
+export const androidNetOf = (v) => (v === 'on' || v === 'starting' || v === 'off' ? v : '');
+// The computer has a way out: a default route in lord.net.routes(). Unknown (no list) counts as yes.
+export const computerOnline = (routes) => !Array.isArray(routes) || routes.some((r) => !!r && r.dst === 'default');
+// "Android has no network", once per Android run. st: the state just read; told: what the last call gave (null: the first
+// look of this desktop). Said only once Android is up and awake, the computer is online and the firewall doesn't block
+// Android; until then it waits. A desktop that finds it already off (a theme switch) doesn't say it again.
+// → { told, say }
+export function netNotice({ told, st, online, blocked } = {}) {
+  const a = st || {}, off = !!a.running && androidNetOf(a.net) === 'off';
+  if (!a.running) return { told: false, say: false };
+  if (told === null) return { told: off, say: false };
+  if (told || !off || !a.ready || a.frozen || online === false || blocked) return { told: !!told, say: false };
+  return { told: true, say: true };
+}
+// Settings → Android's "Network" row while it runs: 'on' | 'starting' | 'off' | 'blocked' (the firewall) | 'offline' (the
+// computer), or '' (no row: stopped, or an older lord-droid)
+export function netRow({ st, online, blocked } = {}) {
+  const net = st && st.running ? androidNetOf(st.net) : '';
+  return !net ? '' : blocked ? 'blocked' : online === false ? 'offline' : net;
+}
+
 // ---- an AI agent's launch (Hands' open_app, open_path, a click on a launcher entry) ----
 // Starting or thawing Android is an administrator action, refused to an agent's input (hands.c hands_admin_allowed): a
 // launch that needs one would only leave the loading window ending in "couldn't start". So an agent's launch runs only

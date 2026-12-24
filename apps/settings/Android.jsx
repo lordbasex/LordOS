@@ -17,7 +17,7 @@ import {
   admin, useSettings, fs, useLauncherApps, launchApp, direction, formatBytes, useSystemInfo,
   androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, androidTurnOnSize, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
   ANDROID_IDLE_CHOICES, androidVersionLabel, microgAvailable, setMicrog, microgLeftoversNow, restartAndroid,
-  androidGpuPlan, setAndroidGpu, retryAndroidGpu, gpuInUse, gpuNote, gpuRestartNeeded,
+  androidNetRow, androidGpuPlan, setAndroidGpu, retryAndroidGpu, gpuInUse, gpuNote, gpuRestartNeeded,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Stack, Section, SettingRow, ValueRow, Note, Actions, Message, PopUp } from './ui.jsx';
@@ -119,6 +119,10 @@ export function AndroidSettings() {
   const stateText = st.running ? (st.frozen ? tr('android.status.paused') : st.memoryMiB
     ? tr('android.status.runningMemory', { mb: String(st.memoryMiB) }) : tr('android.status.running')) : tr('android.settings.stopped');
   const busy = !!st.busy || !!step;
+  // Android's network (lord-droid's net=): the row only while it runs; what to do when it has none
+  const net = androidNetRow(st);
+  const netText = net === 'on' ? tr('network.status.connected') : net === 'starting' ? tr('android.settings.starting') : net === 'offline' ? tr('cloud.state.offline')
+    : net === 'blocked' ? tr('android.net.state.blocked') : tr('android.net.state.off');
   const ver = androidVersionLabel(st.version);
   const versionText = ver ? tr(ver.key, ver.vars) : '—';
   // An answer is drawn beside what was pressed: at the page's end, "Nothing was removed" was below the fold (QA 0.8.10.3
@@ -141,6 +145,8 @@ export function AndroidSettings() {
         {on ? <ValueRow label={tr('android.settings.state')} value={stateText} /> : null}
         {/* the installed images' version, stopped too (what lord-droid read from them at its last start); "—" until then */}
         {on ? <ValueRow label={tr('android.settings.imageVersion')} value={versionText} /> : null}
+        {on && net ? <ValueRow label={tr('shell.cc.network')} value={netText} /> : null}
+        {on && net === 'off' ? <Note>{tr('android.net.off')}</Note> : null}
         {on && st.running ? (
           <Actions style={{ paddingVertical: spacing.s }}>
             <Button small label={tr('android.status.stop')} disabled={busy} onClick={() => stopAndroid().catch((e) => setMsg({ ok: false, text: errorText(e), at: 'top' }))} />
