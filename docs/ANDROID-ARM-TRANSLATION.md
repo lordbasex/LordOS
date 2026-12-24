@@ -1,10 +1,18 @@
 # Running ARM apps in LordOS's Android: a lab with Digitalis
 
-Status 2026-12-24: **lab, in progress (wip).** Nothing here ships, and nothing was added to the Android image or to
-LordOS's code. Sections 5 and 6 are not finished.
+Status 2026-12-24: **lab finished.** Nothing here ships, and nothing was added to the Android image or to LordOS's code.
 
 The question: can LordOS use **Digitalis**, an open translator that runs ARM64 Android apps on PCs, in its own
 Android 17 image? It is built on Google's open-source **Berberis**.
+
+**The answer: technically yes, but not yet for people.**
+
+- LordOS's released Android 17 image (b26) boots with it, in the normal closed container and with no new permission on the PC.
+- ARM-only apps that can't be installed today opened, among them a 3D shooter we could play and a PDF reader. No app crashed.
+- **Firefox hangs** (its native version doesn't).
+- Processor work was mostly 2.5 to 5 times slower than native, and calls between Java and native code much slower than that.
+- It would add about 7.6 % of F-Droid's apps. 32-bit ARM stays out.
+- There is one origin doubt that the maintainer has to decide on (section 1), and two security points to fix (3.2).
 
 Each statement is one of three kinds: a **fact** was read in the source or measured, a **claim** is what the project
 says about itself and we did not check, and a **guess** is ours.
@@ -107,12 +115,12 @@ component that opens untrusted code, so it needs the maintainer's review and an 
 In a throw-away VM: Debian 13, kernel 6.12.122, LordOS's packages from the public APT (`lordos-android-image`
 17.0+b26, `lordos-bridge-android` 0.0.4), 4 virtual processors capped at 2 cores, 2.6 GB of memory plus swap, no
 graphics card and no sound card. The system image was copied, enlarged by 300 MB, and given the project's prebuilt
-Android 17 bundle and four properties. No file of ours was replaced. The project's binaries ran only in that VM.
+Android 17 bundle and four properties. Apart from the property file, no file of ours was replaced. The project's binaries ran only in that VM.
 
 Facts so far:
 
 - b26 boots with Digitalis in LordOS's normal unprivileged container, with the released `lord-droid` unchanged.
-  First boot took 138.6 s with it and 136.4 s without (one boot each, busy host).
+  A first boot took 138.6 s with it and 136.4 s without (one boot each, on a busy host).
 - **binfmt_misc is not needed for apps.** The bridge loaded without it, and Android announces `x86_64,arm64-v8a`. What
   fails without it is an ARM helper program that an app starts as a separate process.
 - **Turned on, binfmt_misc stays inside Android.** On kernel 6.12 the container gets its own private table: the two ARM entries
@@ -125,54 +133,57 @@ Facts so far:
 
 ## 6. Measurements
 
-Work in progress: this section is not final.
-
 ### 6.1 Our own test app, the same code for both processors
 
-In one boot of b26 with Digitalis, 2026-12-24 15:21-15:27, order native, translated, translated, native. The memory
-guard stopped the VM during the last native run, so there is one complete native run and two translated ones. Each time is
-the best of three passes inside the app. The host (16 threads, Xeon Silver 4108) had a load of about 3 to 6 and was 64 to 91 % idle.
-Every whole-number result was identical.
+Two sets on 2026-12-24, in the order native, translated, translated, native. The memory guard cut the last native run of the first
+set, so there are 3 native runs and 4 translated ones. Each time is the best of three passes inside the app. The PC's
+processor was a Xeon Silver 4108. The host's load was about 3 to 6 in the first set (64 to 91 % idle) and 2 to 5 in the second (55 % idle or more).
+Every whole-number result was identical on both sides.
 
-| Work | Native x86_64 | Translated ARM64 (two runs) | Times slower |
+| Work | Native, range | Translated, range | Times slower (medians) |
 |---|---|---|---|
-| Sorting | 142.5 ms | 443.4 / 575.5 ms | 3.1-4.0 |
-| Hashing | 133.3 ms | 474.4 / 480.5 ms | 3.6 |
-| Mandelbrot (floating point) | 101.9 ms | 259.7 / 263.9 ms | 2.6 |
-| Matrices (vector instructions) | 34.8 ms | 175.2 / 183.2 ms | 5.0-5.3 |
-| Virtual calls | 561.7 ms | 1354.3 / 1442.6 ms | 2.4-2.6 |
-| Copying memory | 205.2 ms | 210.0 / 221.8 ms | 1.0-1.1 |
-| Maths library | 98.6 ms | 364.4 / 373.1 ms | 3.7-3.8 |
-| Hashing on 4 threads | 257.0 ms | 532.8 / 568.2 ms | 2.1-2.2 |
-| Java calling native code, 5 million times | 358 ms | 26,032 / 29,698 ms | 73-83 |
-| Native code calling Java, 300,000 times | 50.6 ms | 471.9 / 516.2 ms | 9-10 |
-| OpenGL ES by software, 100 frames | 3,071 ms | 2,581 / 2,945 ms | same |
-| Sound, 3 s (AAudio) | 122 callbacks, 0 gaps | 121 / 120 callbacks, 0 gaps | same |
-| App start, three starts | 855, 797, 730 ms | 1516, 4762, 1174 / 1229, 1078, 1176 ms | about 1.5 |
-| Memory of the app (PSS) | 125 MB | 152 / 154 MB | +28 MB |
+| Copying memory | 205-214 ms | 201-309 ms | 1.0 |
+| Mandelbrot (floating point) | 100-104 ms | 228-264 ms | 2.5 |
+| Virtual calls | 529-562 ms | 1147-1700 ms | 2.6 |
+| Sorting | 143-153 ms | 393-576 ms | 2.9 |
+| Hashing | 130-134 ms | 409-481 ms | 3.4 |
+| Maths library | 93-99 ms | 296-458 ms | 3.8 |
+| Matrices (vector instructions) | 29-35 ms | 159-183 ms | 5.3 |
+| Native code calling Java, 300,000 times | 27-68 ms | 412-516 ms | 9 |
+| **Java calling native code, 5 million times** | 358-596 ms | 24.5-29.7 s | **58** |
+| App start (second and third) | 0.7-1.4 s | 1.1-1.5 s, once 4.8 s | about 1.4 |
+| Memory of the app (PSS) | 121-125 MB | 151-154 MB | about +29 MB |
 
-Threads, locks, atomics, exceptions in both directions between Java and native code, caught crashes and rewritten
-code all passed. The only failure is the seccomp filter of 3.2.
+- **One Java-to-native call costs about 5 microseconds** instead of about 0.1. Apps that make many tiny calls will feel it.
+- **Four threads:** 2.1 times slower in the first set, about 3 in the second. The numbers varied too much to give one figure.
+- **OpenGL ES** through the software renderer: the same speed on both sides (2.6-2.9 s against 3.1 s; 6.5-6.6 s against 7.7-7.8 s).
+- **Sound** (AAudio): in the first set, 3 s played with no gaps on both sides. In the second it failed **on both sides**, with
+  Android's own sound service busy at 41 % of a core. That is not the translator; we did not look into it.
+- Threads, locks, atomics, exceptions in both directions between Java and native code, caught crashes and rewritten code
+  all passed. The only failure of the translator is the seccomp filter of 3.2.
 
-### 6.2 Free apps from F-Droid, first round
+### 6.2 Free apps from F-Droid
 
-2026-12-24, three starts each and one screenshot after 30 s. "Start" is Android's own `TotalTime` for starts 2 and 3. The
-host's load was 3 to 14, so the start times are rough.
+2026-12-24. Every app was installed as ARM64, and translated code was seen in its process. "Start" is Android's own
+`TotalTime` for the second and third starts, with the host's load between 3 and 14, so it is rough.
 
-| App | ARM64 translated | Start, translated | Start, native | Memory, translated / native |
+| App | Translated ARM64 | Start, translated | Start, native | Memory, translated / native |
 |---|---|---|---|---|
+| Freedoom 0.4.3 (ARM only) | **works:** a level was played, it turned and fired | 2.9, 3.0 s | no build | 108 MB (its launcher) |
+| MuPDF 1.28.5a (ARM only) | **works:** opened our PDF | not measured | no build | 126 MB |
+| SuperTuxKart 1.4 | draws its menu, identical to the native picture; no race run | 1.5, 1.4 s | 1.4, 1.3 s | 450 / 354 MB |
+| Shattered Pixel Dungeon 4.0.4 | draws its title and hero screen, like the native one | 1.2, 1.4 s | 1.3, 1.3 s | 177 / 155 MB |
+| Ball2Box 4.1.9 (Godot, ARM only) | draws the game; not played | 3.6, 3.2 s | no build | 457 MB |
 | TIC-80 1.0 | draws its console | 1.9, 1.9 s | 1.3, 1.6 s | 133 / 94 MB |
-| Shattered Pixel Dungeon | draws its title | 1.2, 1.4 s | 1.3, 1.3 s | 177 / 155 MB |
-| SuperTuxKart 1.4 | draws its menu, pixel for pixel like the native one | 1.5, 1.4 s | 1.4, 1.3 s | 450 / 354 MB |
-| Ball2Box (Godot, ARM only) | draws the game | 3.6, 3.2 s | no build | 457 MB |
-| VLC 3.7.2 | welcome screen only | 1.2, 1.5 s | 0.9, 0.9 s | 197 / 159 MB |
-| FinalBenchmark 2 | welcome screen only | 2.2, 2.2 s | 1.9, 1.9 s | 153 / 151 MB |
-| Freedoom (ARM only) | its launcher only, not the game yet | 2.9, 3.0 s | no build | 108 MB |
-| Wesnoth (ARM only) | "Tap to Start" only | 1.3, 1.4 s | no build | 97 MB |
-| MuPDF (ARM only) | file chooser only, no PDF yet | not valid | no build | - |
-| Luanti 5.18.1 | empty screen, **and the same natively**: says nothing about the translator | 1.6, 1.6 s | 1.5, 1.4 s | 83 / 70 MB |
+| Wesnoth 1.19.29 (ARM only) | opens; only "Tap to Start" seen | 1.3, 1.4 s | no build | 97 MB |
+| FinalBenchmark 2 0.5.1 | opens; only its welcome seen, benchmark not run | 2.2, 2.2 s | 1.9, 1.9 s | 153 / 151 MB |
+| VLC 3.7.2 | opens; a video gave a black picture, **and natively too**: no conclusion | 1.2, 1.5 s | 0.9, 0.9 s | 197 / 159 MB |
+| Luanti 5.18.1 | empty screen, **and natively too**: no conclusion | 1.6, 1.6 s | 1.5, 1.4 s | 83 / 70 MB |
+| **Fennec (Firefox) 162** | **fails:** the welcome card appears, but the browser engine never starts | 3.0, 3.2 s (first starts) | 2.2, 1.7 s (first starts) | 309 / 281 MB |
 
-No app crashed in this round.
+No app crashed. **Firefox** was tried twice. In the second try its engine used one full core for five minutes without getting
+ready, while the native version was ready within the first minute. We did not find the cause. The project says Firefox
+works, on its own emulator image; we ran its bundle of 2026-11-23, and its source has changed since.
 
 **The project's own claims** (Android Emulator, not our container, not checked by us): translated code is 1.3 to 6.4
 times slower than native in its benchmarks, and Geekbench 6 gives 18 % of native on one core. It lists commercial
