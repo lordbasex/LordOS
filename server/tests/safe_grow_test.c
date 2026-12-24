@@ -101,7 +101,7 @@ int main(void) {
     total++;
     check(safegrow_target(128 * MB, 100 * GB, 36 * MB, 92 * MB, 30000, 0, 0, SAFE_HOLES, 0) == 2 * GB, "a new one: 2 GB and not a little more, which would leave ext4's tables of the next 2 at its end");
     check(safegrow_target(128 * MB, 3 * GB, 36 * MB, 92 * MB, 30000, 0, 0, SAFE_WRITTEN, 0) == 304 * MB, "on a FAT32 stick, 256 MB ahead: %llu", (unsigned long long)safegrow_target(128 * MB, 3 * GB, 36 * MB, 92 * MB, 30000, 0, 0, SAFE_WRITTEN, 0) / MB);
-    check(safegrow_target(256 * MB, 3 * GB, 36 * MB, 200 * MB, 30000, 0, 1, SAFE_WRITTEN, 0) >= 256 * MB + 376 * MB, "more while it is being filled");
+    check(safegrow_target(256 * MB, 3 * GB, 36 * MB, 200 * MB, 30000, 0, 1, SAFE_WRITTEN, 0) >= 256 * MB + 376 * MB && safegrow_target(256 * MB, 3 * GB, 36 * MB, 200 * MB, 30000, 0, 1, SAFE_TAKEN, 0) > GB && safegrow_target(256 * MB, 3 * GB, 36 * MB, 200 * MB, 30000, 0, 0, SAFE_TAKEN, 0) == 256 * MB, "more while it is being filled");
     check(safegrow_target(256 * MB, 3 * GB, 36 * MB, 200 * MB, 30000, 0, 0, SAFE_WRITTEN, 0) == 256 * MB, "and nothing while there is some");
 
     check(safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 600 * MB, SAFE_HOLES, 0) >= 22 * GB && safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 0, SAFE_HOLES, 0) == 20 * GB, "filled fast: twelve seconds of it ahead");
@@ -173,9 +173,9 @@ int main(void) {
     /* a stick: root is asked first when little is left, and again when the file is longer; its disk is full */
     opened(400 * MB, 3 * GB); holes = 0; is_open = 0; safegrow_look(); pump(300); is_open = 1; safegrow_look();
     used = 390 * MB; asked = 0;
-    UNTIL(inside_len >= 700 * MB);
+    UNTIL(inside_len >= 640 * MB);
     int tight = 0;
-    check(asked >= 1 && inside_len >= 700 * MB && safegrow_solid(&one.id, &tight), "%d asked, %llu", asked, (unsigned long long)inside_len / MB);
+    check(asked >= 1 && inside_len >= 640 * MB && safegrow_solid(&one.id, &tight), "%d asked, %llu", asked, (unsigned long long)inside_len / MB);
     pump(400);
     pthread_mutex_lock(&mu); below_left = 520 * MB; used = inside_len - 20 * MB; pthread_mutex_unlock(&mu);
     l = file_len(); n = asked; pump(500);

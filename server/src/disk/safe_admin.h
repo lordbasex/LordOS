@@ -37,6 +37,7 @@ typedef struct {
     int (*dm_load_in)(const char *name, uint64_t len, uint64_t max, unsigned lmaj, unsigned lmin, int ro);      /* the inner one: linear, then error */
     int (*dm_load)(const char *name, uint64_t sectors, const char *params, int ro);   /* one crypt target; params say no key */
     int (*dm_open)(unsigned minor, int inner);                                /* fd of /dev/dm-<minor> */
+    int (*half_cut)(int dev);                                                 /* 1 its last cut at closing (safe_grow.c) didn't end */
     int (*fs_bytes)(int dev, uint64_t *n);                                    /* what its ext4 says it takes; -ENOENT there is none */
     int (*read_key)(uint8_t key[64]);                                         /* from the pipe lord-server made: all or nothing */
     long (*key_add)(const char *desc, const uint8_t key[64]);
@@ -70,6 +71,7 @@ typedef struct {
 extern const SafeGrowSys *safe_grow_sys;
 int safe_load_inner(const char *name, uint64_t len, uint64_t max, unsigned lmaj, unsigned lmin, int ro);
 int safe_super(int dev, uint64_t *bytes, uint64_t *free_);     /* ext4's superblock: how large, how much is free; -ENOENT there is none */
+int safe_half_cut(int dev);                                   /* 1: resize2fs was cut off in the middle of it, and nothing else is wrong that the kernel knows of */
 /* the loop device under a safe, straight or through its inner mapping (*in: that one's minor + 1, or 0) */
 extern const SafeCut safe_grow_cut;                           /* safe_end.h: what closing does with the free end */
 int safe_loop_of(unsigned minor, char *loop, size_t n, unsigned *in);

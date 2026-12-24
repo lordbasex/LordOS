@@ -231,7 +231,7 @@ static int k_orphan(void) { return admin_parent_gone(); }
 static
 #endif
 const SafeSys safe_kernel = {
-    k_open_file, k_stat_file, k_local_fs, safe_in_safe, k_loop_attach, k_dm_create, safe_load_inner, k_dm_load, k_dm_open, k_fs_bytes, k_read_key, k_key_add, k_key_drop, k_tool,
+    k_open_file, k_stat_file, k_local_fs, safe_in_safe, k_loop_attach, k_dm_create, safe_load_inner, k_dm_load, k_dm_open, safe_half_cut, k_fs_bytes, k_read_key, k_key_add, k_key_drop, k_tool,
     k_mkpoint, k_mount, k_own, k_close, k_orphan,
 };
 const SafeSys *safe_sys = &safe_kernel;
@@ -377,7 +377,9 @@ static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_
         if ((e = s->tool("/usr/sbin/mkfs.ext4", a->max ? mg : mk, dm))) { fprintf(stderr, "safe: mkfs.ext4: %d\n", e); why = "failed"; goto out; }
     }
     if (!whole(a, dev)) { why = "check"; goto out; }
-    const char *const ck[] = { a->ro ? "-n" : "-p", "-f", FSTOOL_FD_PATH, NULL };
+    /* -p repairs what can't lose anything, and asks for a person for the rest. The one thing it needs one for that is known to lose nothing is a cut at closing that
+     * was itself cut off (safe_half_cut): what is half written then is only of the free end */
+    const char *const ck[] = { a->ro ? "-n" : a->max && s->half_cut(dev) ? "-y" : "-p", "-f", FSTOOL_FD_PATH, NULL };
     e = s->tool("/usr/sbin/e2fsck", ck, dm);
     if (e != 0 && (e != 1 || a->ro)) { fprintf(stderr, "safe: e2fsck: %d\n", e); why = e < 0 ? "failed" : "check"; goto out; }
     if (!whole(a, dev)) { why = "check"; goto out; }            /* its journal may have said more */

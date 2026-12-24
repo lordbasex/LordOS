@@ -26,7 +26,7 @@
 #define BUSY_MS 50                      /* between looks while something writes in it, and otherwise */
 #define QUIET_MS 250
 #define FILES_LOW 4096                  /* thousands of small files fill its list of files before its space */
-#define ASK_MS 70000                    /* root waits a minute at most for a longer file */
+#define ASK_MS 150000                   /* root waits two minutes at most for a longer file */
 #define CUT_FILES 200000                /* the check before a cut reads all of them: with more it isn't cut */
 #define FLEX (2 * GB)                   /* ext4 puts the tables of each 2 GB at their beginning: not a new one for a little */
 
@@ -51,10 +51,10 @@ static void (*wake)(void);
 
 uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rate, int kind, int exact) {
     const int holes = kind == SAFE_HOLES;
-    /* room ahead: it takes nothing on a disk that keeps holes, and is cut off when it closes; on exFAT it takes the space at once; on FAT32 every byte of it is written */
-    uint64_t ahead = holes ? 2 * GB : kind == SAFE_TAKEN ? GB : 576 * MB, low = holes ? 1536 * MB : kind == SAFE_TAKEN ? 640 * MB : 352 * MB;
-    /* and there only while it is being filled: opened to read one letter, it isn't written half a gigabyte longer */
-    if (kind == SAFE_WRITTEN && !rate) ahead = 256 * MB, low = 96 * MB;
+    /* room ahead: it takes nothing on a disk that keeps holes, and is cut off when it closes; on exFAT it takes the space at once, and stays; on FAT32 every byte of it is written */
+    uint64_t ahead = holes ? 2 * GB : kind == SAFE_TAKEN ? GB : 832 * MB, low = holes ? 1536 * MB : kind == SAFE_TAKEN ? 640 * MB : 352 * MB;
+    /* and on those only while it is being filled: opened to read one letter, it isn't made half a gigabyte longer, which stays */
+    if (!holes && !rate) ahead = 256 * MB, low = 96 * MB;
     if (holes && SAFE_CUT_ON && used / 4 > ahead) ahead = used / 4 < 64 * GB ? used / 4 : 64 * GB, low = ahead / 2;
     /* ext4 can take ten seconds to grow while somebody writes in it at full speed on a slow disk (measured). Not more than that, and not for a moment's writing: it
      * puts new folders anywhere in the space it has, and where the last one is, the cut at closing ends. For a sudden one there is the pause (saferoom_grow_low) */
@@ -378,13 +378,14 @@ uint64_t safegrow_cut_at(const SafeOpen *s) {
     const Grow *x = of(&s->id);
     const int filling = x && x->filling;                       /* somebody is still at it: writing what is pending would have no end, and it won't close */
     pthread_mutex_unlock(&mu);
-    if (!SAFE_CUT_ON || filling || !s->grows || s->readonly || !s->mount[0] || safewait_is(s->mount)) return 0;
+    /* not on exFAT or FAT32: without a journal, a file that is being made shorter when the power goes can be lost whole. Make It Smaller is for those */
+    if (!SAFE_CUT_ON || filling || safegrow_holes(s->file) != SAFE_HOLES || !s->grows || s->readonly || !s->mount[0] || safewait_is(s->mount)) return 0;
     int top = open(s->mount, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), fd = safegrow_open_file(s);
     /* what is still in memory has no place yet */
     if (top >= 0 && fd >= 0 && !fstat(top, &st) && major(st.st_dev) == s->maj && minor(st.st_dev) == s->min && !fstat(fd, &f) && (uint64_t)f.st_size > s->off &&
         !syncfs(top) && !safemap_end(top, &used, &end)) {
-        /* a little is left: on a stick, what is enough to go on without writing more of it the next time */
-        cut = (end + (safegrow_holes(s->file) == SAFE_HOLES ? 4 * MB : 192 * MB) + SAFE_SECTOR_SIZE - 1) / SAFE_SECTOR_SIZE * SAFE_SECTOR_SIZE;
+        /* (a little is left) */
+        cut = (end + 4 * MB + SAFE_SECTOR_SIZE - 1) / SAFE_SECTOR_SIZE * SAFE_SECTOR_SIZE;
         uint64_t have = (uint64_t)f.st_size - s->off;
         if (have > s->max) have = s->max;
         /* and resize2fs goes no lower than what is used in all, the tables of the groups that would go too */

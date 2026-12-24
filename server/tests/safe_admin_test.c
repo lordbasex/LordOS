@@ -59,7 +59,7 @@ static struct {
     uint64_t fs, fs_after, inner_len, inner_next, inner_max, loop_size, resized;   /* a safe that grows: its ext4; the inner table; the loop device */
     char mk_args[512];
     int in_open, in_of, ro;
-    uint64_t avail, all, end, free_later, grows_to, pieces, pieces_end; int looks_to_grow, no_holes, end_fails, rs, sync_no, past;    /* room inside; where what is used ends; free after the unmount */
+    uint64_t avail, all, end, free_later, grows_to, pieces, pieces_end; int looks_to_grow, no_holes, end_fails, rs, sync_no, past, half;    /* room inside; where what is used ends; free after the unmount */
     char tool[64], tool_args[256];
 } K;
 static const uint8_t KEY[64] = "0123456789abcdef0123456789abcdef-the-volume-key-of-this-test-xx";
@@ -148,6 +148,7 @@ static int o_load_in(const char *name, uint64_t len, uint64_t max, unsigned a, u
     m->next = T_LINEAR; K.inner_max = max; K.inner_next = len;
     return 0;
 }
+static int o_half(int dev) { check(dev == F_DEV, "half"); return K.half; }
 static int o_bytes(int dev, uint64_t *n) { check(dev == F_DEV, "bytes"); if (fail("bytes")) return -EIO; *n = K.fs; if (K.fs_after) { K.fs = K.fs_after; K.fs_after = 0; } return *n ? 0 : -ENOENT; }
 static void o_sweep_in(unsigned uid) { settle(); for (int i = 0; i < 32; i++) { unsigned u; if (map[i].used && sscanf(map[i].uuid, "LORDSAFEIN-%u-", &u) == 1 && u == uid && !map[i].opened) memset(&map[i], 0, sizeof map[i]); } settle(); }
 static int o_remove(const char *name, int deferred) {
@@ -240,7 +241,7 @@ static void o_let(int h, const char *name, int gone) { (void)name; check(h == F_
 static void o_close(int fd) { if (fd == F_SAFEFILE) K.file_open = 0; if (fd == F_SAFELOCK) K.lock = 0; if (fd == F_LOOP) K.loop_fd = 0; if (fd == F_DEV) K.dev_open = 0; if (fd == F_INNER) K.in_open = 0; if (fd >= F_TOP) top(fd)->tops--; settle(); }
 static void o_nap(int ms) { (void)ms; }
 static int o_orphan(void) { return K.orphan; }
-static const SafeSys fake = { o_open, o_stat, o_local, o_inside, o_loop, o_create, o_load_in, o_load, o_dopen, o_bytes, o_key, o_add, o_drop, o_tool, o_mkpoint, o_mount, o_own, o_close, o_orphan };
+static const SafeSys fake = { o_open, o_stat, o_local, o_inside, o_loop, o_create, o_load_in, o_load, o_dopen, o_half, o_bytes, o_key, o_add, o_drop, o_tool, o_mkpoint, o_mount, o_own, o_close, o_orphan };
 static const SafeEndSys fake_end = { o_lock, o_list, o_sweep_in, o_status, o_remove, o_error, o_resume, o_mounts, o_umount, o_detach, o_rm, o_top, o_trim, o_sync, o_hold, o_mark, o_freeze, o_let, o_close, o_nap };
 /* the disk below, for the keeper */
 static int r_below(unsigned mi, const SafeId *id) { check(of(mi) && id->ino == 4242, "below"); return fail("below") ? -ESTALE : F_BELOW; }
@@ -476,7 +477,7 @@ int main(void) {
       check(strstr(K.log, "signals ") < f && f < in && in < t && t < z, "frozen, longer, goes on, and then the file system: %s", K.log); }
     /* a stick, where it gets longer a piece at a time: not at the first one */
     TIGHT; K.no_holes = 1; K.pieces = 16 << 20;
-    check(!strcmp(GROW_("8.1.4242"), "OK 1258291200") && K.looks == 12, "twelve pieces, 192 MB: %s, %d looks", said, K.looks);
+    check(!strcmp(GROW_("8.1.4242"), "OK 1593835520") && K.looks == 32, "thirty-two pieces, 512 MB: %s, %d looks", said, K.looks);
     TIGHT; K.no_holes = 1; K.pieces = 16 << 20; K.pieces_end = (1ull << 30) + (48 << 20);
     check(!strcmp(GROW_("8.1.4242"), "OK 1107296256") && K.looks > 70 && K.looks < 90, "whoever made it longer ended before: with what there is, a moment later: %s, %d", said, K.looks);
     TIGHT; K.size = 3ull << 30; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !K.looks && !map[1].frozen, "the file is longer already: %s", said);
@@ -521,6 +522,11 @@ int main(void) {
     CUTS; check(!strcmp(shut("8.1.4242\n1048576000"), "OK closed") && !strstr(K.log, "resize2fs"), "not worth it: %s", said);
     CUTS; K.end_fails = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs"), "where it ends can't be known: %s", said);
     CUTS; K.free_later = K.all - 4096; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "e2fsck") && nothing_left(), "written to in between: %s", said);
+    CUTS; K.no_holes = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs") && nothing_left(), "on a stick without a journal: never: %s", said);
+    /* one whose cut was cut off: the full check, and only for that */
+    GROW; K.half = 1; check(!strcmp(ask(GOLD), "OK /media/ana/Papers") && !strcmp(K.tool_args, "-y -f " FSTOOL_FD_PATH " "), "%s: %s", said, K.tool_args);
+    GROW; check(!strcmp(ask(GOLD), "OK /media/ana/Papers") && !strcmp(K.tool_args, "-p -f " FSTOOL_FD_PATH " "), "%s", K.tool_args);
+    reset(); K.half = 1; check(!strcmp(ask(OLD), "OK /media/ana/Papers") && !strcmp(K.tool_args, "-p -f " FSTOOL_FD_PATH " "), "one of a fixed size is never cut: %s", K.tool_args);
     CUTS; K.past = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs") && nothing_left(), "a file or a table it needs is past it: %s", said);
     CUTS; K.e2 = 4; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs"), "its check found something: left alone: %s", said);
     CUTS; K.rs = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && nothing_left(), "resize2fs said no: the file isn't touched: %s", said);
@@ -840,6 +846,15 @@ int main(void) {
         check(!safe_super(fd, &n, &fr) && n == 4ull << 30 && fr > 3ull << 30 && fr < n, "%llu, %llu free", (unsigned long long)n, (unsigned long long)fr);
         check(AT(4096) == 0 && AT(1200) == 0 && AT(300) == 0, "an empty one: %d %d %d", AT(4096), AT(1200), AT(300));
         check(AT(1) == 1 && AT(5) == 0, "its own tables of the groups that stay: %d %d", AT(1), AT(5));
+        /* the mark of a resize2fs that didn't end, and one of the kernel's */
+        {
+            uint8_t st[2], none[2], cnt[4] = { 1, 0, 0, 0 }, zero[4] = { 0 };
+            check(safe_half_cut(fd) == 0 && pread(fd, none, 2, 1024 + 0x3a) == 2, "a good one");
+            st[0] = (uint8_t)(none[0] | 2); st[1] = none[1];
+            check(pwrite(fd, st, 2, 1024 + 0x3a) == 2 && safe_half_cut(fd) == 1, "marked, and no error counted");
+            check(pwrite(fd, cnt, 4, 1024 + 0x194) == 4 && safe_half_cut(fd) == 0, "the kernel found one: that isn't a cut");
+            check(pwrite(fd, zero, 4, 1024 + 0x194) == 4 && pwrite(fd, none, 2, 1024 + 0x3a) == 2, "as it was");
+        }
         /* a file without contents in the last group: no block of it anywhere, and still it is there */
         check(!RUN("printf 'set_bg 31 flags 4\\nset_bg 31 free_inodes_count 8191\\nset_bg 31 itable_unused 0\\nset_bg 31 checksum calc\\n' | /usr/sbin/debugfs -w -f - %s >/dev/null 2>&1", img), "debugfs");
         check(AT(4096) == 0 && AT(3000) == 1 && AT(300) == 1, "a file without contents past it: %d %d %d", AT(4096), AT(3000), AT(300));

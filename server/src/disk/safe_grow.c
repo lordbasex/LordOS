@@ -149,6 +149,14 @@ int safe_super(int dev, uint64_t *n, uint64_t *free_) {
     return 0;
 }
 
+/* resize2fs marks a file system as having errors before its first change and takes the mark off after its last one. The kernel, when it is the one that finds an error, counts it
+ * too: with the mark and no count it was resize2fs, whose changes are all of the free end (cut_before saw to it) */
+int safe_half_cut(int dev) {
+    uint8_t b[4096] __attribute__((aligned(4096)));
+    if (pread(dev, b, sizeof b, 0) != (ssize_t)sizeof b || b[1024 + 0x38] != 0x53 || b[1024 + 0x39] != 0xef) return 0;
+    return (b[1024 + 0x3a] & 2) && !b[1024 + 0x194] && !b[1024 + 0x195] && !b[1024 + 0x196] && !b[1024 + 0x197];
+}
+
 static int g_resize(int top, uint64_t blocks) { return ioctl(top, EXT4_IOC_RESIZE_FS, &blocks) ? -errno : 0; }
 static int g_inside(int top, uint64_t *avail, uint64_t *free_) {
     struct statvfs v;
@@ -203,7 +211,7 @@ const SafeGrowSys *safe_grow_sys = &safe_grow_kernel;
 
 #define GROW_LOOK_MS 20
 #define GROW_STILL_MS 1500
-#define GROW_WAIT_MS 60000                  /* 256 MB on a slow FAT32 stick */
+#define GROW_WAIT_MS 120000                 /* 512 MB on a slow FAT32 stick */
 static int thaw(int top, int h) {
     int e = 0;
     for (int t = 0; (e = safe_end_sys->freeze(top, 0)) && t < 20; t++) safe_end_sys->nap(100);
@@ -303,6 +311,8 @@ static int cut_before(const SafeMap *m, int top, uint64_t cut) {
     if (cut % SAFE_SECTOR_SIZE || cut < (1u << 20) || g->inner(inner, &have) || cut > have * 512) return -1;
     if ((e = g->inside(top, &avail, &free_before)) || (e = g->end(top, &end))) { safe_failed("asking where it ends", e); return -1; }
     if (end > cut) return -1;
+    /* a disk without a journal of its own (exFAT, FAT32) can be left without the file at all when it is made shorter and the power goes (tests/safe_replay.py): never there */
+    if (g->holes(m->minor, &m->id) != SAFE_HOLES) return -1;
     if ((dev = safe_sys->dm_open(m->minor, 0)) < 0) return -1;
     if (safe_sys->fs_bytes(dev, &fs) || fs < cut + SAFE_CUT_LEAST) { safe_end_sys->close(dev); return -1; }
     return dev;
