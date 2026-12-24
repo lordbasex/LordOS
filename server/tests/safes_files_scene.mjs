@@ -265,17 +265,18 @@ check('it closed by itself: the window leaves the folder that is gone', !shown()
   control.set({ shares: [], rescue: { how: 'space', files: 7 } }); set(null); await flush(); set({ kind: 'rescue', path: DOC }); await flush(); await flush(); await type(12); await click('safes.rescue.go'); await settle('safes.rescue.done');
   check('the disk filled up: said, with what there is', has('safes.rescue.space'), JSON.stringify(shown()));
   // Cancel takes what had come out with it; the window closing, whoever closes it, keeps it and says where it is
-  const start = async () => { set(null); await flush(); for (const x of lord.safe.rescued()) lord.safe.keepRescued(x.path); control.set({ shrinkMs: 3000, rescue: null }); set({ kind: 'rescue', path: DOC }); await flush(); await flush(); await type(12); asked.length = 0; await click('safes.rescue.go'); await flush(); };
+  const until = async (f) => { for (let i = 0; i < 200 && !f(); i++) await flush(); };
+  const start = async () => { set(null); await flush(); for (const x of lord.safe.rescued()) S.safes.keepRescued(x.path); control.set({ speed: 0, rescue: null }); set({ kind: 'rescue', path: DOC }); await flush(); await flush(); await type(12); asked.length = 0; control.set({ speed: 1, shrinkMs: 3000 }); await click('safes.rescue.go'); await until(() => shown().some((x) => String(x).startsWith('safes.rescue.checking'))); await new Promise((r) => setTimeout(r, 500)); };
   const news = () => notifications.get().filter((n) => n.title.startsWith('safes.rescue.found')).length;
   await start(); await click('files.cancel'); await flush(); await flush();
   check('Cancel: asked to delete it, and nothing is left', !!last('cancelRescue') && !lord.safe.rescued().length, JSON.stringify(asked.map((a) => a[0])));
   let before_ = news();
-  await start(); mount(h('view', { style: {} })); await flush(); await flush(); await flush();
+  await start(); set(null); await until(() => news() > before_);
   check('the window closes: only stopped, what came out stays, and it is said', !!last('cancel') && !last('cancelRescue') && lord.safe.rescued().length === 1 && news() === before_ + 1, JSON.stringify([asked.map((a) => a[0]), news()]));
-  mount(h(Sheet)); await flush(); before_ = news();
+  before_ = news();
   await start(); agent = true; await click('files.cancel'); await flush(); await flush(); agent = false;
   check('an agent that gets to press it can only stop it', !last('cancelRescue') && lord.safe.rescued().length === 1, JSON.stringify(asked.map((a) => a[0])));
-  control.set({ shrinkMs: 0, rescue: { how: 'space', files: 7 } }); for (const x of lord.safe.rescued()) lord.safe.keepRescued(x.path);
+  control.set({ speed: 0, shrinkMs: 0, rescue: { how: 'space', files: 7 } }); for (const x of lord.safe.rescued()) S.safes.keepRescued(x.path);
   for (const n of notifications.get().filter((x) => x.title.startsWith('safes.rescue.found'))) dismissNotification(n.id);
   set(null); await flush(); set({ kind: 'rescue', path: DOC }); await flush(); await flush(); await type(12); await click('safes.rescue.go'); await settle('safes.rescue.done');
   // the session ends with that on the screen: told at the next one
