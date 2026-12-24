@@ -153,7 +153,7 @@ export function safeNext(s, ev) {
     case 'touch': return at === 'opening' || at === 'touch' ? { state: 'touch' } : cur;
     case 'work': return at === 'touch' ? { state: 'opening' } : cur;           // touched: the rest goes on
     // (what lord-server says is open is open, whatever was thought here: another window opened it)
-    case 'opened': return { state: 'open', mount: ev.mount || cur.mount || '', ...(ev.readOnly ? { readOnly: true } : {}) };
+    case 'opened': return { state: 'open', mount: ev.mount || cur.mount || '' };
     case 'failed':
       if (at === 'closing') return { state: 'open', mount: cur.mount, error: errorCode(ev.code) };
       if (at !== 'opening' && at !== 'touch') return cur;
@@ -332,14 +332,20 @@ export const groupMatches = (code, index, typed) => { const g = recoveryGroups(c
 // said). null: a good place.
 export const recoveryPlace = (file, { path, mount }) => (mount && within(String(file), mount) ? 'inside' : folder(file) === folder(path) ? 'beside' : null);
 
-// Rescuing the files of a damaged safe isn't offered yet: root refuses it (disk/safe_admin.h SAFE_RESCUE_MOUNT)
-export const RESCUE = false;
+// Where the files of a damaged safe go: a new folder in dir. null: a good place; else why not; or 'cloud' (they aren't encrypted there) and
+// 'unknown' (whether it is shared can't be known): only when the person says yes. shared: the folders shared on the network, or null when that can't be known, as for who isn't an administrator
+export function rescuePlace({ dir, mounts = [], remote = false, shared = [] }) {
+  if (mounts.some((m) => m && within(dir, m))) return 'inside';
+  if ((shared || []).some((p) => p && within(dir, p))) return 'shared';
+  return remote ? 'cloud' : shared ? null : 'unknown';
+}
+export const rescueFolder = (dir, words, taken) => { for (let i = 1; ; i++) { const f = `${dir === '/' ? '' : dir}/${words}${i > 1 ? ` ${i}` : ''}`; if (!taken(f)) return f; } };
 
 // ---- errors: a closed list ----
 // Every code safenative.js's calls may answer with, and only these; each has its text (errorKey). An unknown one is
 // 'failed'. SILENT: the person's own Cancel, and an agent's refused input (docs/HANDS.md): nothing to say.
 export const ERRORS = Object.freeze(['wrong', 'other-key', 'pin', 'pin-needed', 'pin-locked', 'no-key', 'no-touch', 'key-unsupported', 'vault-locked', 'not-kept', 'busy',
-  'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'norescue', 'last-way', 'mismatch', 'short', 'missing', 'unreadable', 'differs', 'failed']);
+  'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'norescue', 'cloud', 'last-way', 'mismatch', 'short', 'missing', 'unreadable', 'differs', 'failed']);
 export const SILENT = Object.freeze(['cancelled', 'refused']);
 export const errorCode = (code) => (ERRORS.includes(code) ? code : 'failed');
 export const errorKey = (code) => (!code || SILENT.includes(code) ? null : code === 'last-way' ? 'safes.ways.last' : `safes.err.${errorCode(code)}`);

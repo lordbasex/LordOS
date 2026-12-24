@@ -50,7 +50,7 @@ static void (*wake)(void);
 /* ---- how much ---- */
 
 /* the most it keeps free while what is inside is little. Only the measurements change it (tests/safe_e2e.c) */
-uint64_t safegrow_floor = 768 * MB, safegrow_little = 256 * MB;
+uint64_t safegrow_floor = 768 * MB, safegrow_little = 64 * MB;     /* little: root is asked before its file is long enough. More, and who writes waits for the rest of every step */
 uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rush, int kind, int exact) {
     /* Room ahead. What is there when it closes stays in its file, so it is what is needed and no more: a little, and while it is being filled what goes in before anybody notices (rush).
      * While it grows who writes waits, so nothing is needed for that. On a disk without holes a little at a time, because each step is written there. Never more than an eighth of what is

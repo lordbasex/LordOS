@@ -25,6 +25,7 @@ import { formatBytes } from './system.js';
 import { direction, formatNumber, t as tr } from './i18n.js';
 import { notify } from './notify.js';
 import * as fs from './fs.js';
+import { fileshare } from './fileshare.js';
 import { safes, safesAvailable, useSafes, safeAsked } from './safe.js';
 import * as M from './safemodel.js';
 import { LockGlyph, SafeIcon } from './fileglyphs.jsx';
@@ -383,37 +384,35 @@ function RecoveryKey({ path, mount, code, onDone }) {
 
 // ---- opening ----
 
-function OpenSafe({ path, onClose, onOpened }) {
+function OpenSafe({ path, onClose, onOpened, onRescue }) {
   const desktop = useContext(OnDesktop);
   const name = M.safeName(path);
   const [info, failed] = useInfo(path);
   const ways = info?.ways || [];
   const u = useUnlock(ways);
   const w = useWork();
-  const [rescue, setRescue] = useState(false);            // a check couldn't repair it, and the person asked for its files
   const close = () => { if (w.busy) w.cancel(); u.clear(); safes.settle(path); onClose(); };
   const go = (way = u.way) => {
     if (w.busy || (way !== 'passwords' && !u.ready)) return;
     const fields = way === 'passwords' ? {} : u.fields(false);
-    w.run((step) => safes.open(path, rescue ? { way, rescue: true } : { way }, fields, step), (r) => onOpened(path, r.mount));
+    w.run((step) => safes.open(path, { way }, fields, step), (r) => onOpened(path, r.mount));
   };
   const error = failed || w.error;
   return (
-    <Sheet title={tr(rescue ? 'safes.rescue.title' : 'safes.open.title', { name })} sub={shortPath(fs.parent(path))} icon={<SafeIcon size={44} />} width={440} onClose={close}
+    <Sheet title={tr('safes.open.title', { name })} sub={shortPath(fs.parent(path))} icon={<SafeIcon size={44} />} width={440} onClose={close}
       footer={failed ? <Button label={tr('files.close')} onClick={close} /> : (
         <>
           {info?.kept ? <Button label={tr('safes.open.withPasswords')} disabled={w.busy} onClick={() => go('passwords')} /> : null}
           {info?.kept ? <View style={{ flexGrow: 1 }} /> : null}
           <Button label={tr('files.cancel')} onClick={close} />
-          <Button primary busy={w.busy} label={tr(w.busy ? 'safes.open.opening' : rescue ? 'safes.rescue.go' : 'files.menu.open')} disabled={!info || !u.ready} onClick={() => go()} />
+          <Button primary busy={w.busy} label={tr(w.busy ? 'safes.open.opening' : 'files.menu.open')} disabled={!info || !u.ready} onClick={() => go()} />
         </>
       )}>
       {!info && !failed ? <Waiting /> : null}
-      {rescue ? <Note>{tr('safes.rescue.why')}</Note> : null}
       {info && !w.busy ? <Unlock ways={ways} u={u} autoFocus onSubmit={() => go()} onCancel={close} /> : null}
       {w.busy ? <Step step={w.step} idle={tr('safes.open.opening')} /> : null}
       <Problem>{errText(error)}</Problem>
-      {M.RESCUE && w.error === 'check' && !rescue ? <View style={{ alignItems: 'flex-start' }}><Button small label={tr('safes.rescue.ask')} onClick={() => { setRescue(true); w.clear(); }} /></View> : null}
+      {w.error === 'check' && onRescue ? <View style={{ alignItems: 'flex-start' }}><Button small label={tr('safes.rescue.ask')} onClick={() => { close(); onRescue(path); }} /></View> : null}
       {error === 'vault-locked' ? <View style={{ alignItems: 'flex-start' }}><Button small label={tr('safes.open.unlockPasswords')} onClick={() => { wm.open('passwords'); if (desktop) close(); }} /></View> : null}
     </Sheet>
   );
@@ -622,6 +621,82 @@ function MakeSmaller({ path, onClose, onMade }) {
   );
 }
 
+// ---- the files of a damaged one, copied out ----
+
+function RescueFiles({ path, mounts, onClose, onMade }) {
+  const t = useTheme();
+  const name = M.safeName(path);
+  const [info, failed] = useInfo(path);
+  const ways = info?.ways || [];
+  const u = useUnlock(ways);
+  const w = useWork();
+  // beside a safe of the home, and in the home for one on a disk that may be failing
+  const [dir, setDir] = useState(() => { const p = fs.parent(path); return p === fs.home() || p.startsWith(`${fs.home()}/`) ? p : fs.home(); });
+  const [picking, setPicking] = useState(false);
+  const [yes, setYes] = useState(false);
+  const [done, setDone] = useState(0);
+  const [out, setOut] = useState(null);
+  // the folders shared on the network: until it is known, nothing goes anywhere. null: it couldn't be known
+  const [shared, setShared] = useState(undefined);
+  useEffect(() => {
+    let alive = true;
+    const put = (x) => { if (alive) setShared(x); };
+    if (!fileshare.available() || !fileshare.live().installed) put([]);
+    else fileshare.status().then((s) => put(s.shares.map((x) => x.path).filter(Boolean)), () => put(null));
+    return () => { alive = false; };
+  }, []);
+  const why = shared === undefined ? null : M.rescuePlace({ dir, mounts, remote: fs.isRemote(dir), shared });
+  const ready = shared !== undefined && (!why || ((why === 'cloud' || why === 'unknown') && yes));
+  const close = () => { if (w.busy) w.cancel(); u.clear(); onClose(); };
+  const go = (way = u.way) => {
+    if (w.busy || !ready || (way !== 'passwords' && !u.ready)) return;
+    const to = M.rescueFolder(dir, tr('safes.rescue.name', { name }), (f) => { try { fs.stat(f); return true; } catch (e) { return false; } });
+    const fields = way === 'passwords' ? {} : u.fields(false);
+    setDone(0);
+    w.run((step) => safes.rescue(path, { way, to, cloud: why === 'cloud' && yes }, fields, (what, data) => { if (what === 'progress') setDone(Number(data?.done) || 0); else step(what); }), (r) => { setOut(r); onMade?.(r.path); });
+  };
+  if (out) {
+    return (
+      <Sheet title={tr('safes.rescue.done', { name })} sub={shortPath(out.path)} icon={<SafeIcon size={44} />} width={460} onClose={onClose}
+        footer={<><Button label={tr('files.close')} onClick={onClose} /><Button primary label={tr('safes.rescue.show')} onClick={() => { onClose(); wm.open('files', { new: true, args: { path: out.path, nonce: Date.now() } }); }} /></>}>
+        <View style={{ gap: spacing.s }}>
+          <Row label={tr('safes.rescue.files')}><Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{formatNumber(out.files)}</Text></Row>
+          <Row label={tr('safes.rescue.unread')}><Text style={{ fontSize: typeScale.body, fontWeight: 600, color: out.unread ? '#ff9f0a' : t.text, textAlign: 'start' }}>{formatNumber(out.unread)}</Text></Row>
+        </View>
+        {out.how !== 'all' ? <Note tone="warn">{tr(out.how === 'space' ? 'safes.rescue.space' : 'safes.rescue.early')}</Note> : null}
+        <Note tone="warn">{tr('safes.rescue.doubt')}</Note>
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet title={tr('safes.rescue.title', { name })} sub={shortPath(fs.parent(path))} icon={<SafeIcon size={44} />} width={460} onClose={close}
+      over={picking ? <FilePicker mode="folder" title={tr('safes.rescue.where')} start={dir} finalPick onClose={() => setPicking(false)} onPick={(p) => { setPicking(false); setYes(false); setDir(Array.isArray(p) ? p[0] : p); }} /> : null}
+      footer={failed ? <Button label={tr('files.close')} onClick={close} /> : (
+        <>
+          {info?.kept ? <Button label={tr('safes.open.withPasswords')} disabled={w.busy || !ready} onClick={() => go('passwords')} /> : null}
+          {info?.kept ? <View style={{ flexGrow: 1 }} /> : null}
+          <Button label={tr('files.cancel')} onClick={close} />
+          <Button primary busy={w.busy} label={tr('safes.rescue.go')} disabled={!info || !u.ready || !ready} onClick={() => go()} />
+        </>
+      )}>
+      <Dim>{tr('safes.rescue.why')}</Dim>
+      {!w.busy ? (
+        <Row label={tr('safes.rescue.where')}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s }}>
+            <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.body, color: t.text, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{shortPath(dir)}</Text>
+            <Button small label={tr('safes.new.change')} onClick={() => setPicking(true)} />
+          </View>
+        </Row>
+      ) : null}
+      {(why === 'cloud' || why === 'unknown') && !w.busy ? <Checkbox checked={yes} onChange={setYes} label={tr(`safes.rescue.${why}`)} /> : null}
+      {!info && !failed ? <Waiting /> : null}
+      {info && !w.busy ? <Unlock ways={ways} u={u} autoFocus onSubmit={() => go()} onCancel={close} /> : null}
+      {w.busy ? <Step step={w.step} idle={done ? tr('safes.rescue.copied', { size: formatBytes(done) }) : tr('safes.rescue.checking')} /> : null}
+      <Problem>{why === 'inside' || why === 'shared' ? tr(`safes.rescue.not.${why}`) : errText(failed || w.error)}</Problem>
+    </Sheet>
+  );
+}
+
 export function SafeSheets({ ask, onAsk, onOpened, onClosed, onMade }) {
   const map = useSafes();
   if (!ask) return null;
@@ -630,7 +705,8 @@ export function SafeSheets({ ask, onAsk, onOpened, onClosed, onMade }) {
   switch (ask.kind) {
     case 'new': return <NewSafe dir={ask.dir} mounts={mounts} onClose={close} onMade={(r) => { onMade(r.path); onAsk({ kind: 'recovery', ...r }); }} />;
     case 'recovery': return <RecoveryKey path={ask.path} mount={ask.mount} code={ask.code} onDone={() => { onAsk(null); if (ask.mount) onOpened(ask.path, ask.mount); }} />;
-    case 'open': return <OpenSafe key={ask.path} path={ask.path} onClose={close} onOpened={(p, m) => { onAsk(null); onOpened(p, m); }} />;
+    case 'open': return <OpenSafe key={ask.path} path={ask.path} onClose={close} onOpened={(p, m) => { onAsk(null); onOpened(p, m); }} onRescue={(p) => onAsk({ kind: 'rescue', path: p })} />;
+    case 'rescue': return <RescueFiles key={ask.path} path={ask.path} mounts={mounts} onClose={close} onMade={onMade} />;
     case 'busy': return <BusySafe key={ask.path} path={ask.path} onClose={close} onClosed={(p) => { onAsk(null); onClosed(p); }} />;
     case 'ways': return <WaysToOpen key={ask.path} path={ask.path} onClose={close} onRecovery={(path, code) => onAsk({ kind: 'recovery', path, code, mount: '' })} />;
     case 'smaller': return <MakeSmaller key={ask.path} path={ask.path} onClose={close} onMade={onMade} />;

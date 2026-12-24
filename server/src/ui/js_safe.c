@@ -87,12 +87,13 @@ static const char *const KINDS[] = { "password", "key", NULL };
 static const struct { int what; const char *json[6], *fields[8]; int nargs; } CALL[] = {
     [SAFE_INFO] = { SAFE_INFO, { NULL }, { NULL }, 1 },
     [SAFE_CREATE] = { SAFE_CREATE, { "size", "password", "key", "keep", NULL }, { "password", "repeat", "pin", NULL }, 3 },
-    [SAFE_OPEN] = { SAFE_OPEN, { "way", "rescue", NULL }, { "password", "recovery", "pin", NULL }, 3 },
+    [SAFE_OPEN] = { SAFE_OPEN, { "way", NULL }, { "password", "recovery", "pin", NULL }, 3 },
     [SAFE_CLOSE] = { SAFE_CLOSE, { NULL }, { NULL }, 1 },
     [SAFE_ADD] = { SAFE_ADD, { "kind", "label", "proof", NULL }, { "password", "repeat", "pin", PROOFS, NULL }, 3 },
     [SAFE_REMOVE] = { SAFE_REMOVE, { "id", "proof", NULL }, { PROOFS, NULL }, 3 },
     [SAFE_NEWRECOVERY] = { SAFE_NEWRECOVERY, { "proof", NULL }, { PROOFS, NULL }, 3 },
     [SAFE_SHRINK] = { SAFE_SHRINK, { "way", "to", NULL }, { "password", "recovery", "pin", NULL }, 3 },
+    [SAFE_RESCUE] = { SAFE_RESCUE, { "way", "to", "cloud", NULL }, { "password", "recovery", "pin", NULL }, 3 },
 };
 
 /* the person's own call? An agent's is refused at every level (docs/HANDS.md) */
@@ -128,18 +129,18 @@ static JSValue f_call(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     char *way = NULL, *proof = NULL, *label = NULL, *wid = NULL, *to = NULL;
     const char *path = bad ? NULL : JS_ToCString(c, argv[0]);
     if (!bad && CALL[what].json[0]) {
-        way = str_of(c, a, what == SAFE_OPEN || what == SAFE_SHRINK ? "way" : "kind", &bad);
+        way = str_of(c, a, what == SAFE_OPEN || what == SAFE_SHRINK || what == SAFE_RESCUE ? "way" : "kind", &bad);
         to = str_of(c, a, "to", &bad);
         proof = str_of(c, a, "proof", &bad);
         label = str_of(c, a, "label", &bad);
         wid = str_of(c, a, "id", &bad);
-        if (((what == SAFE_OPEN || what == SAFE_SHRINK) && !one_of(way, OPENS)) || (what == SAFE_SHRINK && !to) || (what == SAFE_ADD && !one_of(way, KINDS)) || (what >= SAFE_ADD && what <= SAFE_NEWRECOVERY && !one_of(proof, WAYS)) ||
+        if (((what == SAFE_OPEN || what == SAFE_SHRINK || what == SAFE_RESCUE) && !one_of(way, OPENS)) || ((what == SAFE_SHRINK || what == SAFE_RESCUE) && !to) || (what == SAFE_ADD && !one_of(way, KINDS)) || (what >= SAFE_ADD && what <= SAFE_NEWRECOVERY && !one_of(proof, WAYS)) ||
             (what == SAFE_REMOVE && !wid)) bad = 1;
         k.r.size = num_of(c, a, "size", 0);
         k.r.password = what == SAFE_ADD ? way && !strcmp(way, "password") : bool_of(c, a, "password");
         k.r.key = bool_of(c, a, "key");
         k.r.keep = bool_of(c, a, "keep");
-        k.r.rescue = bool_of(c, a, "rescue");
+        k.r.cloud = bool_of(c, a, "cloud");
         if (what == SAFE_CREATE && !k.r.password && !k.r.key) bad = 1;
     }
     JS_FreeValue(c, a);
@@ -244,6 +245,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_MAGIC_DEF("removeWay", 3, f_call, SAFE_REMOVE),
     JS_CFUNC_MAGIC_DEF("newRecovery", 3, f_call, SAFE_NEWRECOVERY),
     JS_CFUNC_MAGIC_DEF("shrink", 3, f_call, SAFE_SHRINK),
+    JS_CFUNC_MAGIC_DEF("rescue", 3, f_call, SAFE_RESCUE),
     JS_CFUNC_DEF("setClosing", 2, f_set_closing),
     JS_CFUNC_DEF("publish", 1, f_publish),
 };

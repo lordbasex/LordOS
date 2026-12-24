@@ -427,6 +427,14 @@ const char *safe_end(unsigned uid, const char *user, const SafeId *id, int how) 
     int e = safe_live(uid, id, &m);
     if (e) { s->close(lock); return e == -ENXIO ? "missing" : "failed"; }
     int n = s->mounts(m.minor, user, dirs, sizeof dirs);
+    if (n <= 0 && m.ro) {
+        /* its files are being copied out (safe_admin.c rescue): whoever does it is asked to end, and then everything of it goes */
+        s->close(lock);
+        int r = s->hold(m.name, SAFE_HOLD_MS, &frozen);
+        if (r >= 0) s->let_go(r, m.name, 1);
+        if (!safe_wait_gone(m.name, 3000)) return NULL;
+        return how == SAFE_CERTAIN ? certain(uid, &m, user, NULL) : "held";
+    }
     if (n <= 0) {
         /* no folder: either a leftover nobody holds, or something still holds what was unmounted */
         e = m.opened ? -EBUSY : s->dm_remove(m.name, 0);

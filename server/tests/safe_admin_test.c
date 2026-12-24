@@ -38,10 +38,11 @@ static int key_pipe = -1;
 int admin_request_fd(void) { int f = key_pipe; key_pipe = -1; return f; }
 static int parent_gone;
 int admin_parent_gone(void) { return parent_gone; }
+int fstool_rescue(const char *p, int o, unsigned u, uint64_t m, int (*f)(void *, uint64_t), void *d, FsToolRescue *h) { (void)p; (void)o; (void)u; (void)m; (void)f; (void)d; (void)h; return -1; }
 int fstool_run(const char *p, const char *const a[], const char *d, const char *i, char *c, size_t n, int q) { (void)p; (void)a; (void)d; (void)i; (void)c; (void)n; (void)q; return -1; }
 
 /* ---- the pretend kernel ---- */
-enum { F_SAFEFILE = 10, F_SAFELOCK, F_LOOP, F_DEV, F_HOLD, F_BELOW, F_INNER, F_TOP = 100 };
+enum { F_SAFEFILE = 10, F_SAFELOCK, F_LOOP, F_DEV, F_HOLD, F_BELOW, F_INNER, F_NEWDIR, F_TOP = 100 };
 enum { T_NONE, T_CRYPT, T_ERROR, T_LINEAR };
 /* table: at work; next: loaded and waiting. Either being the cipher's is the key in the kernel */
 typedef struct { int used, opened, mounted, deferred, table, next, held, frozen, cover, tops; char name[96], uuid[128]; unsigned minor; char at[256]; const char *under; } Map;
@@ -58,7 +59,7 @@ static struct {
     int made_fs;
     uint64_t fs, fs_after, inner_len, inner_next, inner_max, loop_size, resized;   /* a safe that grows: its ext4; the inner table; the loop device */
     char mk_args[512];
-    int in_open, in_of, ro, checks, less, less_failed, given, noload;
+    int in_open, in_of, ro, checks, less, less_failed, given, rescuing, rescued, meanwhile, bad_dir, asked_end; const FsToolRescue *how;
     uint64_t avail, all, grows_to, pieces, pieces_end; int looks_to_grow, no_holes;    /* room inside; how its file gets longer meanwhile */
     const char *img;                    /* a real file system in a file: the tools are the real ones */
     char tool[64], tool_args[256];
@@ -205,7 +206,7 @@ static int o_mount(const char *dev, const char *dir, int ro) {
     check(sscanf(dev, "/dev/dm-%u", &mi) == 1, "%s", dev);
     if (fail("mount")) return -EINVAL;
     Map *m = of(mi);
-    m->mounted = 1; K.noload = ro == 2;
+    m->mounted = 1; 
     snprintf(m->at, sizeof m->at, "%s", dir);
     return 0;
 }
@@ -228,6 +229,7 @@ static int o_hold(const char *name, int ms, int *frozen) {
     note_("hold");
     if (K.keeper && (ms <= 0 || K.keeper == 2)) return -EBUSY;
     if (K.keeper) { K.keeper = 0; map[0].frozen = 0; K.mark = 0; note_("keeper-thaws"); }
+    if (K.rescued && K.hold) { check(ms > 0, "asked to end"); K.asked_end = 1; return -EBUSY; }
     check(!K.hold, "held twice");
     K.hold = 1;
     if (frozen) *frozen = K.mark;
@@ -245,7 +247,21 @@ static void o_let(int h, const char *name, int gone) { (void)name; check(h == F_
 static void o_close(int fd) { if (fd == F_SAFEFILE) K.file_open = 0; if (fd == F_SAFELOCK) K.lock = 0; if (fd == F_LOOP) K.loop_fd = 0; if (fd == F_DEV) K.dev_open = 0; if (fd == F_INNER) K.in_open = 0; if (fd >= F_TOP) top(fd)->tops--; settle(); }
 static void o_nap(int ms) { (void)ms; }
 static int o_orphan(void) { return K.orphan; }
-static const SafeSys fake = { o_open, o_stat, o_local, o_inside, o_loop, o_create, o_load_in, o_load, o_dopen, o_given_up, o_bytes, o_key, o_add, o_drop, o_tool, o_mkpoint, o_mount, o_less, o_own, o_close, o_orphan };
+static const char *shut_while(void);
+static int o_new_dir(const AdminReq *r, const char *p) { check(r->uid == 1000 && !strcmp(p, "/home/ana/Rescued"), "where: %s", p); if (K.bad_dir) return -ENOTEMPTY; return fail("folder") ? -EIO : F_NEWDIR; }
+static int o_rescue(const char *dev, int out, unsigned uid, uint64_t most, int (*step)(void *, uint64_t), void *ud, FsToolRescue *how) {
+    unsigned mi = 0;
+    check(sscanf(dev, "dm-%u", &mi) == 1 && of(mi) && of(mi)->table == T_CRYPT && !of(mi)->mounted && K.ro && out == F_NEWDIR && uid == 1000 && most == 1056964608, "from the read-only mapping to that folder, as the person");
+    check(K.hold && !K.lock && !K.key_in_ring, "the keeper's lock is held, and closing can ask");
+    K.rescued++;
+    memset(how, 0, sizeof *how);
+    if (fail("rescue")) return -2;
+    if (K.meanwhile) { K.meanwhile = 2; shut_while(); return 0; }
+    check(!step(ud, 77), "nobody asked it to end");
+    if (K.how) *how = *K.how; else how->unread = 3, how->bytes = 12345;
+    return 0;
+}
+static const SafeSys fake = { o_open, o_stat, o_local, o_inside, o_loop, o_create, o_load_in, o_load, o_dopen, o_given_up, o_bytes, o_key, o_add, o_drop, o_tool, o_mkpoint, o_mount, o_less, o_own, o_close, o_orphan, o_new_dir, o_rescue };
 static const SafeEndSys fake_end = { o_lock, o_list, o_sweep_in, o_status, o_remove, o_error, o_resume, o_mounts, o_umount, o_detach, o_rm, o_top, o_trim, o_sync, o_hold, o_mark, o_freeze, o_let, o_close, o_nap };
 /* the disk below, for the keeper */
 static int r_below(unsigned mi, const SafeId *id) { check(of(mi) && id->ino == 4242, "below"); return fail("below") ? -ESTALE : F_BELOW; }
@@ -253,7 +269,7 @@ static int r_room(int fd, uint64_t *l, uint64_t *m) { check(fd == F_BELOW, "room
 static int r_stuck(void) { return K.stuck_from && K.looks >= K.stuck_from; }
 static int r_orphan(void) { return K.orphan_at && K.looks >= K.orphan_at; }
 static int cover_at;
-static int r_wait(int ms) { if (cover_at && K.looks == cover_at) map[0].cover = 1; check((map[0].frozen || map[1].frozen) && ms <= 1000, "looked at once a second at least"); K.looks++; return K.looks > 200 || (K.asked_at && K.looks >= K.asked_at); }
+static int r_wait(int ms) { if (K.rescued) { check(!ms, "a rescue only looks"); return 0; } if (cover_at && K.looks == cover_at) map[0].cover = 1; check((map[0].frozen || map[1].frozen) && ms <= 1000, "looked at once a second at least"); K.looks++; return K.looks > 200 || (K.asked_at && K.looks >= K.asked_at); }
 static void r_signals(void) { note_("signals"); }
 static const SafeRoomSys fake_room = { r_below, r_room, r_stuck, r_orphan, r_wait, r_signals };
 
@@ -282,6 +298,15 @@ static const char *ask(const char *arg) { said[0] = 0; safe_act_open(&me, arg, s
 static const char *shut(const char *arg) { said[0] = 0; safe_act_close(&me, arg, strlen(arg)); return said; }
 #define OLD "old\n16777216\n" LEN "\n0\n8.1.4242\n/home/ana/Papers.safe"
 #define NEW "new\n16777216\n" LEN "\n0\n8.1.4242\n/home/ana/Papers.safe"
+static const char *shut_while(void) {
+    const char *grow = (said[0] = 0, safe_act_grow(&me, "8.1.4242", 8), said);
+    check(!strncmp(grow, "ERR safe.", 9) && !K.resized, "larger meanwhile: %s", grow);
+    const int was = K.ro;
+    check(!strcmp(ask("old\n16777216\n" LEN "\n107374182400\n8.1.4242\n/home/ana/Papers.safe"), "ERR safe.in-use"), "opened to write in it meanwhile: %s", said);
+    K.ro = was;
+    check(!strcmp(shut("8.1.4242"), "ERR safe.held") && K.asked_end, "closing asks it to end: %s", said);
+    return said;
+}
 static const char *freeze_(const char *arg) { said[0] = 0; safe_act_freeze(&me, arg, strlen(arg)); return said; }
 static const char *thaw_(const char *arg) { said[0] = 0; safe_act_thaw(&me, arg, strlen(arg)); return said; }
 static const SafeId ID = { 8, 1, 4242 };
@@ -513,27 +538,34 @@ int main(void) {
     GROW; check(!strcmp(ask("ro\n16777216\n" LEN "\n" MAXI "\n8.1.4242\n/home/ana/Papers.safe"), "OK /media/ana/Papers") && K.ro, "one that grows too: %s", said);
     reset(); check(!strcmp(ask("rw\n16777216\n" LEN "\n0\n8.1.4242\n/home/ana/Papers.safe"), "ERR safe.numbers"), "%s", said);
 
-    /* a rescue: only of one that a check gave up and that has errors, and everything read-only, its journal left as it is */
-#define RES(m) "rescue\n16777216\n" LEN "\n" m "\n8.1.4242\n/home/ana/Papers.safe"
+    /* a rescue: only of one that a check gave up and that has errors, everything read-only, and never mounted: its files are copied out and everything goes */
+#define RES_(m) "rescue\n16777216\n" LEN "\n" m "\n8.1.4242\n/home/ana/Papers.safe\n/home/ana/Rescued"
+#define RES(m) (K.rescuing = 1, RES_(m))
     for (int k = 0; k < 2; k++) for (int mark = 1; mark <= 2; mark++) {
         if (k) { GROW; } else reset();
         K.given = mark; K.e2 = 4;
-        check(!strcmp(ask(k ? RES(MAXI) : RES("0")), "OK /media/ana/Papers") && K.ro == 2 && K.noload && !strcmp(K.tool_args, "-n -f " FSTOOL_FD_PATH " ") && !K.less, "%d %d: %s: %s", k, mark, said, K.tool_args);
+        check(!strcmp(ask(k ? RES(MAXI) : RES("0")), "OK 3 12345 all") && K.ro == 1 && !strcmp(K.tool_args, "-n -f " FSTOOL_FD_PATH " ") && !K.less, "%d %d: %s: %s", k, mark, said, K.tool_args);
+        check(!strstr(K.log, "mount") && !strstr(K.log, "mkpoint") && K.rescued == 1 && nothing_left(), "never mounted, and nothing of it is left: %s", K.log);
         check(strstr(K.params, " 1 sector_size:4096") && !strstr(K.params, "discards"), "%s", K.params);
-        K.log[0] = 0; K.size = 3ull << 30;
-        check(!strcmp(GROW_("8.1.4242"), "ERR safe.fixed") && !K.log[0] && !K.resized && !K.hold, "it is never made larger: %s: %s", said, K.log);
-        check(!strcmp(ask(k ? GOLD : OLD), "ERR safe.in-use"), "nor opened again to write in it while it is open: %s", said);
-        K.ro = 2; check(!strcmp(shut("8.1.4242"), "OK closed") && nothing_left(), "it closes like any other: %s", said);
+        check(strstr(all_said, "LOG rescued 77"), "it says how far it is: %s", all_said);
     }
-    reset(); K.e2 = 4; check(!strcmp(ask(RES("0")), "ERR safe.failed") && !strstr(K.log, "e2fsck") && nothing_left(), "one that no check gave up: %s", said);
+    static const struct { FsToolRescue h; const char *say; } ways[] = { { { .stopped = 1 }, "OK 0 0 stopped" }, { { .no_space = 1, .unread = 1, .bytes = 9 }, "OK 1 9 space" }, { { .too_much = 1 }, "OK 0 0 much" }, { { .died = 1 }, "OK 0 0 died" } };
+    for (size_t i = 0; i < sizeof ways / sizeof *ways; i++) { reset(); K.given = 1; K.e2 = 4; K.how = &ways[i].h; check(!strcmp(ask(RES("0")), ways[i].say) && nothing_left(), "%s", said); }
+    /* while its files come out: it can't be opened, nor made larger, and closing it asks for the end of it */
+    GROW; K.given = 1; K.e2 = 4; K.meanwhile = 1; ask(RES(MAXI)); check(K.meanwhile == 2 && nothing_left(), "%s", said);
+    reset(); K.given = 1; K.e2 = 4; K.bad_dir = 1; check(!strcmp(ask(RES("0")), "ERR safe.folder") && !K.rescued && nothing_left(), "a folder that isn't empty, or isn't theirs: %s", said);
+    reset(); K.e2 = 4; check(!strcmp(ask(RES("0")), "ERR safe.failed") && !strstr(K.log, "e2fsck") && !K.rescued && nothing_left(), "one that no check gave up: %s", said);
     static const int ends_[] = { 1, 2, 3, 5, 8, 12, 16, 32, 64, 126, 127, 128, 134, 137, 139, 255 };
-    for (size_t i = 0; i < sizeof ends_ / sizeof *ends_; i++) { reset(); K.given = 1; K.e2 = ends_[i]; check(!strcmp(ask(RES("0")), "ERR safe.check") && !strstr(K.log, "mount") && nothing_left(), "the check didn't end finding errors, %d: %s", ends_[i], said); }
-    reset(); K.given = 1; K.e2 = 0; check(!strcmp(ask(RES("0")), "ERR safe.failed") && nothing_left(), "one without errors: %s", said);
+    for (size_t i = 0; i < sizeof ends_ / sizeof *ends_; i++) { reset(); K.given = 1; K.e2 = ends_[i]; check(!strcmp(ask(RES("0")), "ERR safe.check") && !K.rescued && nothing_left(), "the check didn't end finding errors, %d: %s", ends_[i], said); }
+    reset(); K.given = 1; K.e2 = 0; check(!strcmp(ask(RES("0")), "ERR safe.failed") && !K.rescued && nothing_left(), "one without errors: %s", said);
     reset(); K.given = 1; K.e2 = 4; check(!strcmp(ask(OLD), "ERR safe.check") && !strstr(K.log, "e2fsck") && nothing_left(), "and to write in it, it isn't opened: %s", said);
+    static const char *const badres[] = { "rescue\n16777216\n" LEN "\n0\n8.1.4242\n/home/ana/Papers.safe", "rescue\n16777216\n" LEN "\n0\n8.1.4242\n/home/ana/Papers.safe\n", "rescue\n16777216\n" LEN "\n0\n8.1.4242\n/home/ana/Papers.safe\nRescued",
+        "rescue\n16777216\n" LEN "\n0\n8.1.4242\n/home/ana/Papers.safe\n/home/ana/R\n/etc", "old\n16777216\n" LEN "\n0\n8.1.4242\n/home/ana/Papers.safe\n/home/ana/R", "ro\n16777216\n" LEN "\n0\n8.1.4242\n/home/ana/Papers.safe\n/home/ana/R" };
+    for (size_t i = 0; i < sizeof badres / sizeof *badres; i++) { reset(); check(!strcmp(ask(badres[i]), "ERR safe.numbers") && !strstr(K.log, "open"), "%zu: %s", i, said); }
     for (int i = 1; i < 60; i++) {
         GROW; K.given = 1; K.e2 = 4; K.fail_at = i;
         const char *a = ask(RES(MAXI));
-        if (K.calls < i) { check(!strncmp(a, "OK", 2) && i > 15, "%d: %s", i, a); K.ro = 2; shut("8.1.4242"); break; }
+        if (K.calls < i) { check(!strncmp(a, "OK", 2) && i > 15, "%d: %s", i, a); break; }
         check(!strncmp(a, "ERR safe.", 9) && nothing_left(), "rescue, %d (%s): %s", i, K.log, a);
     }
     /* what waits to be written: a limit for each one that grows, and it opens without it too */
@@ -852,8 +884,8 @@ int main(void) {
         SUM(was);
         for (int i = 0; i < 3; i++) {
             reset(); K.img = img; K.given = 1;
-            check(!strcmp(ask(RES("0")), "OK /media/ana/Papers") && K.checks == 1 && K.noload, "a rescue: %s", said);
-            K.ro = 2; shut("8.1.4242"); SUM(now);
+            check(!strcmp(ask(RES("0")), "OK 3 12345 all") && K.checks == 1 && nothing_left(), "a rescue: %s", said);
+            SUM(now);
             check(was[0] && !strcmp(was, now), "not one byte: %s %s", was, now);
         }
         unlink(img);

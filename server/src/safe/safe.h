@@ -9,7 +9,9 @@
 
 #include <stddef.h>
 
-enum { SAFE_INFO = 1, SAFE_CREATE, SAFE_OPEN, SAFE_CLOSE, SAFE_ADD, SAFE_REMOVE, SAFE_NEWRECOVERY, SAFE_SHRINK };
+enum { SAFE_INFO = 1, SAFE_CREATE, SAFE_OPEN, SAFE_CLOSE, SAFE_ADD, SAFE_REMOVE, SAFE_NEWRECOVERY, SAFE_SHRINK, SAFE_RESCUE };
+/* two that take as long as a copy does, and stop when they are told to */
+#define LONG(o) ((o)->what == SAFE_SHRINK || (o)->what == SAFE_RESCUE)
 
 /* A request's secret texts, straight from the secret fields (secret/secfield.h): what isn't used is NULL */
 typedef struct { const char *name, *text; size_t n; } SafeSecret;
@@ -18,9 +20,9 @@ typedef struct {
     const char *path;
     double size;                            /* create */
     int password, key, keep;                /* create: which ways; keep: its password in Passwords */
-    int rescue;                             /* open: read-only, one that a check couldn't repair, to copy its files out */
-    const char *to;                         /* shrink: the new file, beside it */
-    const char *way;                        /* open and shrink: password, key, recovery, passwords; add: password, key */
+    const char *to;                         /* shrink: the new file, beside it; rescue: the new folder */
+    int cloud;                              /* rescue: also into a folder of a cloud or of the network, where the files aren't encrypted */
+    const char *way;                        /* open, shrink and rescue: password, key, recovery, passwords; add: password, key */
     const char *proof;                      /* add, remove, new recovery key: password, key, recovery */
     const char *label;                      /* add */
     const char *id;                         /* remove: one of info's */

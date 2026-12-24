@@ -74,7 +74,7 @@ globalThis.__lordSafe = (id, what, json) => {
   }
   if (typeof data.path !== 'string') return;
   if (what === 'opened') move(data.path, { type: 'opened', mount: data.mount });
-  else if (what === 'closed') { tellRoom(what, data.path); move(data.path, { type: 'closed' }); endGrowing(data.path); endRescue(data.path); }
+  else if (what === 'closed') { tellRoom(what, data.path); move(data.path, { type: 'closed' }); endGrowing(data.path); }
   else if (what === 'left') tellLeft(data);
   else if (what === 'growing' || what === 'grown') tellGrowing(what === 'growing', data.path);
   else tellRoom(what, data.path);
@@ -97,14 +97,6 @@ function tellRoom(what, path) {
   if (!n && what !== 'closed') return;
   if (roomTold.has(path)) { dismissNotification(roomTold.get(path)); roomTold.delete(path); }
   if (n) roomTold.set(path, notify({ app: 'files', title: t(`safes.room.${n.text}.title`, { name: safeName(path) }), body: t(`safes.room.${n.text}.body`, { name: safeName(path) }), sticky: n.stays }));
-}
-
-// A damaged one is open only to be read: that stays on the screen until it closes, with what is to be done meanwhile
-const rescued = new Map();                            // path → the notification
-function endRescue(path) { if (rescued.has(path)) { dismissNotification(rescued.get(path)); rescued.delete(path); } }
-function tellRescue(path) {
-  endRescue(path);
-  rescued.set(path, notify({ app: 'files', title: t('safes.rescue.open.title', { name: safeName(path) }), body: t('safes.rescue.open.body'), sticky: true, sound: false }));
 }
 
 // Its file is being made longer and programs that write in it wait: said only when that takes long enough to be noticed, and until none has waited for a while
@@ -160,7 +152,7 @@ export const safes = {
     try { list = safeApi()?.list() || []; } catch (e) { return; }
     const open = new Map(list.filter((x) => x && typeof x.path === 'string').map((x) => [x.path, x]));
     for (const p of Object.keys(safesState.get())) if (safesState.get()[p].state === 'open' && !open.has(p)) move(p, { type: 'closed' });
-    for (const [p, x] of open) if (!safesState.get()[p]) move(p, { type: 'opened', mount: x.mount, readOnly: !!x.readOnly });
+    for (const [p, x] of open) if (!safesState.get()[p]) move(p, { type: 'opened', mount: x.mount });
   },
   info: (path) => chain(ask('info', path), (r) => ({ size: Number(r.size) || 0, used: Number(r.used) || 0, kept: !!r.kept, ways: waysOf(r.ways), closing: closingOf(r.closing) })),
   create: (path, args, fields, step) => chain(ask('create', path, { args, fields, step }), (r) => {
@@ -171,15 +163,14 @@ export const safes = {
   open: (path, args, fields, step) => {
     move(path, { type: 'open' });
     return chain(ask('open', path, { args, fields, step: (w) => { move(path, { type: w === 'work' ? 'work' : 'touch' }); if (step) step(w); } }), (r) => {
-      move(path, { type: 'opened', mount: r.mount, readOnly: !!r.readOnly });
+      move(path, { type: 'opened', mount: r.mount });
       rememberSafe(path);
-      if (r.readOnly) tellRescue(path);
-      return { mount: String(r.mount || ''), readOnly: !!r.readOnly };
+      return { mount: String(r.mount || '') };
     }, (e) => { move(path, { type: 'failed', code: e.code }); throw e; });
   },
   close: (path) => {
     move(path, { type: 'close' });
-    return chain(ask('close', path), (r) => { move(path, { type: 'closed' }); endRescue(path); offerSmaller(path, Number(r.spare) || 0); }, (e) => {
+    return chain(ask('close', path), (r) => { move(path, { type: 'closed' }); offerSmaller(path, Number(r.spare) || 0); }, (e) => {
       move(path, e.code === 'busy' ? { type: 'busy', by: e.by } : { type: 'failed', code: e.code });
       throw e;
     });
@@ -203,6 +194,8 @@ export const safes = {
     rememberSafe(String(r.path || ''));
     return { path: String(r.path || ''), size: Number(r.size) || 0, was: Number(r.was) || 0, files: Number(r.files) || 0 };
   }),
+  // the files of a damaged one, into the new folder args.to. It stays closed and as it is
+  rescue: (path, args, fields, step) => chain(ask('rescue', path, { args, fields, step }), (r) => ({ path: String(r.path || ''), files: Number(r.files) || 0, unread: Number(r.unread) || 0, how: String(r.how || 'all') })),
   setClosing: (path, options) => { if (!mine()) return false; try { return !!safeApi()?.setClosing(path, membersOf('setClosing', closingOf(options))); } catch (e) { return false; } },
 };
 export const useSafes = () => useStore(safesState);

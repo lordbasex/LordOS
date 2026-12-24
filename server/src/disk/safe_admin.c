@@ -1,6 +1,6 @@
 /* safe_admin.c — safe-open and safe-close: a person's encrypted file opens as a disk, and closes (safe_admin.h).
  *
- *   safe-open   <new|old|ro|rescue> \n <offset> \n <length> \n <maximum, or 0> \n <major.minor.inode> \n <path>     + a pipe with the 64 bytes of the key
+ *   safe-open   <new|old|ro> \n <offset> \n <length> \n <maximum, or 0> \n <major.minor.inode> \n <path>     + a pipe with the 64 bytes of the key
  *               OK <the folder it is mounted on>
  *   safe-close  <major.minor.inode>
  *               OK closed
@@ -28,9 +28,13 @@
  * ro: only to be read, for comparing it with a smaller copy: the file, the loop device, the mappings and the mount are all read-only, and it is checked with
  * e2fsck -n, which changes nothing. One that wasn't closed well isn't opened so.
  *
- * rescue: to copy the files out of one that a check couldn't repair, when the person asks. All that is read-only with ro is here too, and its journal isn't replayed (noload).
- * Only one that says it was given up, and in which e2fsck -n finds errors: any other opens as always, or not at all. Nothing makes it writable afterwards: the file is open only
- * to be read, the loop device and both mappings are read-only in the kernel, and safe-grow refuses it.
+ *   safe-open   rescue \n (the same) \n <the new folder>
+ *               LOG rescued <bytes so far>
+ *               OK <things that couldn't be read> <bytes> <all | stopped | space | much | died>
+ *
+ * rescue: the files of one that a check couldn't repair, copied out when the person asks. It is NEVER mounted: the kernel's ext4 driver doesn't read an image known to be corrupt, which may be
+ * somebody else's. The file, the loop device and the mappings are read-only as with ro; e2fsck -n has to end finding errors in one that says it was given up; and debugfs, with none of
+ * root's powers, writes what it finds in a new and empty folder of the person's and nowhere else (fstool.c fstool_rescue). Then everything goes. safe-close of it stops it.
  *
  * One that grows has at most SAFE_WAITING_MAX waiting to be written (the bdi of the mapping made here, and only that): the freeze before each growth writes it down first, and
  * without a limit that was 45 seconds on a slow stick. If the kernel doesn't take it, the safe opens all the same.
@@ -45,6 +49,7 @@
 #include "fstool.h"
 #include "safe_end.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
@@ -86,6 +91,26 @@ static int k_open_file(const AdminReq *r, const char *path, int ro) {
     setfsuid(0);
     setfsgid(0);
     return fd < 0 ? -e : fd;
+}
+
+/* where the files of a rescue go: a folder of the person's, opened as them, with nothing in it, and not inside a safe */
+static int k_open_new_dir(const AdminReq *r, const char *path) {
+    setfsgid(r->gid);
+    setfsuid(r->uid);
+    int fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), e = fd < 0 ? errno : 0, at = fd < 0 ? -1 : openat(fd, ".", O_PATH | O_DIRECTORY | O_CLOEXEC);
+    setfsuid(0);
+    setfsgid(0);
+    if (fd < 0) return -e;
+    struct stat st;
+    if (at < 0 || fstat(fd, &st)) e = EIO;
+    else if (st.st_uid != (uid_t)r->uid) e = EPERM;
+    else if (safe_in_safe(major(st.st_dev), minor(st.st_dev))) e = EXDEV;
+    DIR *d = fdopendir(fd);
+    if (!d) { close(fd); if (at >= 0) close(at); return -EIO; }
+    for (struct dirent *x; !e && (x = readdir(d));) if (strcmp(x->d_name, ".") && strcmp(x->d_name, "..")) e = ENOTEMPTY;
+    closedir(d);
+    if (e && at >= 0) close(at);
+    return e ? -e : at;
 }
 
 static int k_stat_file(int fd, unsigned *maj, unsigned *min, uint64_t *ino, uint64_t *size, unsigned *uid, int *regular) {
@@ -219,7 +244,7 @@ static int k_mkpoint(const AdminReq *r, const char *leaf, char *dir, size_t n) {
 }
 
 static int k_mount(const char *dev, const char *dir, int ro) {
-    return mount(dev, dir, "ext4", MS_NOSUID | MS_NODEV | (ro ? MS_RDONLY : 0), ro == 2 ? "errors=remount-ro,noload" : "errors=remount-ro") ? -errno : 0;
+    return mount(dev, dir, "ext4", MS_NOSUID | MS_NODEV | (ro ? MS_RDONLY : 0), "errors=remount-ro") ? -errno : 0;
 }
 
 /* /sys/class/bdi/<the mapping's own numbers>/: strict_limit, so that the limit counts always and not only when the whole computer has a lot waiting, and max_bytes */
@@ -253,27 +278,30 @@ static
 #endif
 const SafeSys safe_kernel = {
     k_open_file, k_stat_file, k_local_fs, safe_in_safe, k_loop_attach, k_dm_create, safe_load_inner, k_dm_load, k_dm_open, safe_given_up, k_fs_bytes, k_read_key, k_key_add, k_key_drop, k_tool,
-    k_mkpoint, k_mount, k_less_waiting, k_own, k_close, k_orphan,
+    k_mkpoint, k_mount, k_less_waiting, k_own, k_close, k_orphan, k_open_new_dir, fstool_rescue,
 };
 const SafeSys *safe_sys = &safe_kernel;
 
 /* ================= safe-open ================= */
 
-typedef struct { int fresh, ro; uint64_t off, len, max; SafeId id; const char *path; } OpenArg;
+typedef struct { int fresh, ro, rescue; uint64_t off, len, max; SafeId id; const char *path, *to; } OpenArg;
 
 /* the argument, taken apart in place; 0 */
 static int parse_open(char *a, OpenArg *o) {
-    char *f[6];
-    for (int i = 0; i < 6; i++) {
+    char *f[7];
+    const int n = strncmp(a, "rescue\n", 7) ? 6 : 7;        /* one more: where to */
+    for (int i = 0; i < n; i++) {
         f[i] = a;
         char *nl = strchr(a, '\n');
-        if (!nl != (i == 5)) return -1;
+        if (!nl != (i == n - 1)) return -1;
         if (nl) { *nl = 0; a = nl + 1; }
     }
     const char *e;
     if (!strcmp(f[0], "new")) o->fresh = 1; else if (!strcmp(f[0], "old") || !strcmp(f[0], "ro") || !strcmp(f[0], "rescue")) o->fresh = 0; else return -1;
-    o->ro = !strcmp(f[0], "rescue") ? 2 : f[0][0] == 'r';
-    if (o->ro == 2 && !SAFE_RESCUE_MOUNT) return -1;
+    o->ro = f[0][0] == 'r';
+    o->rescue = n == 7;
+    o->to = o->rescue ? f[6] : "";
+    if (o->rescue && (o->to[0] != '/' || strlen(o->to) >= PATH_MAX)) return -1;
     if (!(e = safedm_num(f[1], INT64_MAX, &o->off)) || *e || !(e = safedm_num(f[2], INT64_MAX, &o->len)) || *e ||
         !(e = safedm_num(f[3], INT64_MAX, &o->max)) || *e || safedm_id(f[4], &o->id)) return -1;
     o->path = f[5];
@@ -300,6 +328,29 @@ static int whole(const OpenArg *a, int dev) {
     if (e == -ENOENT) return 1;                                /* e2fsck will say */
     if (e || n > a->len) { fprintf(stderr, "safe: its file is shorter than what is in it\n"); return 0; }
     return 1;
+}
+
+static int rescue_step(void *ud, uint64_t bytes) {
+    (void)ud;
+    admin_say("LOG", "rescued %llu", (unsigned long long)bytes);     /* i18n-ok */
+    return safe_room_sys->wait(0) || safe_room_sys->orphan();
+}
+/* The files, out. The mapping is this process's meanwhile: whoever closes the safe (the person, a sleep, a sign-out) finds the keeper's lock taken and asks it to let go, as with
+ * the pause of one that grows (safe_end.c hold) */
+static const char *rescue(const AdminReq *r, const OpenArg *a, const char *name, const char *dm, char *said, size_t n) {
+    const SafeSys *s = safe_sys;
+    const SafeEndSys *k = safe_end_sys;
+    FsToolRescue how;
+    int out = s->open_new_dir(r, a->to), h, e;
+    if (out < 0) { safe_failed("the folder for its files", out); return "folder"; }
+    safe_room_sys->signals();
+    if ((h = k->hold(name, 0, NULL)) < 0) { s->close(out); return "in-use"; }
+    e = s->rescue(dm, out, (unsigned)r->uid, a->len, rescue_step, NULL, &how);
+    k->let_go(h, name, 1);
+    s->close(out);
+    if (e) { fprintf(stderr, "safe: the files couldn't be copied out: %d\n", e); return "failed"; }
+    snprintf(said, n, "%ld %llu %s", how.unread, (unsigned long long)how.bytes, how.stopped ? "stopped" : how.no_space ? "space" : how.too_much ? "much" : how.died ? "died" : "all");
+    return NULL;
 }
 
 static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_t dn) {
@@ -404,15 +455,16 @@ static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_
      * without contents. And nothing is guessed from the marks in the file system: they look the same whatever left them there */
     const char *const ck[] = { a->ro ? "-n" : "-p", "-f", FSTOOL_FD_PATH, NULL };
     /* and one that it couldn't repair before isn't tried again, not to write a byte more in it */
-    if (a->ro == 2 && !s->given_up(dev)) { fprintf(stderr, "safe: a rescue of one that no check gave up\n"); why = "failed"; goto out; }
+    if (a->rescue && !s->given_up(dev)) { fprintf(stderr, "safe: a rescue of one that no check gave up\n"); why = "failed"; goto out; }
     if (!a->ro && !a->fresh && s->given_up(dev) == 1) { fprintf(stderr, "safe: a check gave it up before: not touched\n"); why = "check"; goto out; }
     e = s->tool("/usr/sbin/e2fsck", ck, dm);
     /* a rescue: 4 and nothing else, the check ended and found errors that it left there. Any other says nothing about what is inside: 8 it couldn't work, 32 it was stopped, 128 and more
      * it died, which an image made to do that can bring about */
-    if (a->ro == 2 ? e != 4 : e != 0 && (e != 1 || a->ro)) { fprintf(stderr, "safe: e2fsck: %d\n", e); why = e < 0 || (a->ro == 2 && !e) ? "failed" : "check"; goto out; }
+    if (a->rescue ? e != 4 : e != 0 && (e != 1 || a->ro)) { fprintf(stderr, "safe: e2fsck: %d\n", e); why = e < 0 || (a->rescue && !e) ? "failed" : "check"; goto out; }
     if (!whole(a, dev)) { why = "check"; goto out; }            /* its journal may have said more */
     STEP(8);
     if (s->orphan()) { why = "failed"; goto out; }
+    if (a->rescue) { why = rescue(r, a, name, dm, dir, dn); goto out; }
     /* 9 */
     leaf_of(a->path, leaf, 220);
     if ((e = s->mkpoint(r, leaf, dir, dn))) { safe_failed("its folder", e); why = "failed"; goto out; }
@@ -431,8 +483,8 @@ out:
     if (lock >= 0) s->close(lock);
     if (file >= 0) s->close(file);
     /* said only when it is so: after a failure the mapping, and the key with it, are gone */
-    if (why && !made && dev >= 0) safe_wait_gone(name, 3000);
-    if (why && !made_in && in >= 0) safe_wait_gone(iname, 3000);
+    if ((why || a->rescue) && !made && dev >= 0) safe_wait_gone(name, 3000);
+    if ((why || a->rescue) && !made_in && in >= 0) safe_wait_gone(iname, 3000);
     return why;
 }
 

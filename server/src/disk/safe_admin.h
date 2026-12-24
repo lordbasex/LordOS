@@ -5,6 +5,7 @@
 
 #include "../admin.h"
 #include "safe_end.h"
+#include "fstool.h"
 #include "safedm.h"
 
 #include <stdint.h>
@@ -44,11 +45,13 @@ typedef struct {
     void (*key_drop)(long id);
     int (*tool)(const char *prog, const char *const args[], const char *dev); /* fstool_run: the exit code, < 0 not run */
     int (*mkpoint)(const AdminReq *r, const char *leaf, char *dir, size_t n); /* /media/<user>/<leaf>, empty, root's */
-    int (*mount)(const char *dev, const char *dir, int ro);                   /* ro 2: its journal isn't replayed either */
+    int (*mount)(const char *dev, const char *dir, int ro);
     int (*less_waiting)(unsigned maj, unsigned min);                          /* the kernel keeps little of what is written to that mapping waiting */
     int (*own)(const char *dir);                                              /* a new safe's top folder: only its owner enters */
     void (*close)(int fd);
     int (*orphan)(void);                                                      /* 1: who asked is gone */
+    int (*open_new_dir)(const AdminReq *r, const char *path);                 /* a rescue: the person's own empty folder, O_PATH */
+    int (*rescue)(const char *dev, int out, unsigned uid, uint64_t most, int (*step)(void *, uint64_t), void *ud, FsToolRescue *how);     /* fstool_rescue */
 } SafeSys;
 extern const SafeSys *safe_sys;
 
@@ -69,11 +72,6 @@ typedef struct {
 extern const SafeGrowSys *safe_grow_sys;
 int safe_load_inner(const char *name, uint64_t len, uint64_t max, unsigned lmaj, unsigned lmin, int ro);
 int safe_given_up(int dev);
-/* Mounting a damaged safe to read it is OFF: root refuses the word. It has the kernel's ext4 driver read, as root, an image that is known to be corrupt and may be somebody else's.
- * Reading its files without mounting it is being decided (docs/ENCRYPTED-DISKS.md 6.3). The unit test turns it on to try it */
-#ifndef SAFE_RESCUE_MOUNT
-#define SAFE_RESCUE_MOUNT 0
-#endif
 #define SAFE_WAITING_MAX (16u << 20)       /* bytes: what the freeze of a safe that grows has to write down first */
 int safe_super(int dev, uint64_t *bytes, uint64_t *free_);     /* ext4's superblock: how large, how much is free; -ENOENT there is none */
 /* the loop device under a safe, straight or through its inner mapping (*in: that one's minor + 1, or 0) */

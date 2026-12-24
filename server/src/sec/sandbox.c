@@ -1320,7 +1320,23 @@ static const unsigned long fstool_ioctls[] = {
     BLKALIGNOFF, BLKDISCARDZEROES, HDIO_GETGEO, FDGETPRM, TCGETS, TIOCGWINSZ,
 };
 
-static int fstool_filter(struct sock_filter *f, int cap, int bin_fd, unsigned self) {
+static const int fstool_makes[] = {
+    NR(SYS_mkdirat),
+#ifdef SYS_mkdir
+    NR(SYS_mkdir),
+#endif
+};
+static const int fstool_noops[] = {
+    NR(SYS_fchmod), NR(SYS_fchmodat), NR(SYS_fchown), NR(SYS_fchownat), NR(SYS_utimensat),
+#ifdef SYS_fchmodat2
+    NR(SYS_fchmodat2),
+#endif
+#ifdef SYS_chmod
+    NR(SYS_chmod), NR(SYS_chown), NR(SYS_lchown), NR(SYS_utime), NR(SYS_utimes), NR(SYS_futimesat),
+#endif
+};
+
+static int fstool_filter(struct sock_filter *f, int cap, int bin_fd, unsigned self, int out) {
     int n = 0;
 #define EMIT(stmt) do { if (n < cap) f[n] = (struct sock_filter)stmt; n++; } while (0)
 #define LD_NR() EMIT(BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)))
@@ -1397,6 +1413,14 @@ static int fstool_filter(struct sock_filter *f, int cap, int bin_fd, unsigned se
     RET_ERR(EPERM);
     RET_OK();
     LD_NR();
+    for (size_t i = 0; out && i < sizeof fstool_makes / sizeof fstool_makes[0]; i++) {
+        EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (unsigned)fstool_makes[i], 0, 1));
+        RET_OK();
+    }
+    for (size_t i = 0; out && i < sizeof fstool_noops / sizeof fstool_noops[0]; i++) {
+        EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (unsigned)fstool_noops[i], 0, 1));
+        RET_ERR(0);
+    }
     for (size_t i = 0; i < sizeof allow_fstool / sizeof allow_fstool[0]; i++) {
         EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (unsigned)allow_fstool[i], 0, 1));
         RET_OK();
@@ -1454,6 +1478,14 @@ static int fstool_landlock(const SandboxFsToolCfg *cfg) {
 #ifdef LANDLOCK_ACCESS_NET_CONNECT_TCP
     if (abi < 4) asz = offsetof(struct landlock_ruleset_attr, handled_access_net);
 #endif
+    uint64_t out_rw = LANDLOCK_ACCESS_FS_MAKE_DIR | LANDLOCK_ACCESS_FS_MAKE_REG | LANDLOCK_ACCESS_FS_WRITE_FILE | LANDLOCK_ACCESS_FS_READ_DIR;
+#ifdef LANDLOCK_ACCESS_FS_TRUNCATE
+    out_rw |= LANDLOCK_ACCESS_FS_TRUNCATE;
+#endif
+    if (cfg->out_uid > 0) {
+        if (abi < 3) { fprintf(stderr, "sandbox-fstool: this Landlock doesn't cover truncating: not started\n"); return -1; }
+        dev_rw &= ~(uint64_t)LANDLOCK_ACCESS_FS_WRITE_FILE;
+    }
     int rs = ll_create(&attr, asz);
     if (rs < 0) return -1;
     int bad = 0;
@@ -1471,6 +1503,7 @@ static int fstool_landlock(const SandboxFsToolCfg *cfg) {
     if (!bad && FSTOOL_INTERP[0]) bad = ll_path(rs, FSTOOL_INTERP, LANDLOCK_ACCESS_FS_EXECUTE | LANDLOCK_ACCESS_FS_READ_FILE);
     /* read and write: the one partition the action validated; and /dev/null (e2fsck opens it to make sure 0-2 exist) */
     if (!bad) bad = ll_fd(rs, cfg->dev_fd, dev_rw);
+    if (!bad && cfg->out_uid > 0) bad = ll_fd(rs, cfg->out_fd, out_rw);
     if (!bad) bad = ll_path(rs, "/dev/null", LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_WRITE_FILE);
     if (bad || ll_enforce(rs)) { close(rs); return -1; }
     close(rs);
@@ -1492,9 +1525,10 @@ int sandbox_exec_fs_tool(const SandboxFsToolCfg *cfg, char *const argv[]) {
     for (int c = 0; c <= 63; c++) prctl(PR_CAPBSET_DROP, c, 0, 0, 0);
     prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_CLEAR_ALL, 0, 0, 0);
     gid_t g = cfg->disk_gid;
-    if (setgroups(1, &g) || setresgid(g, g, g) || setresuid(65534, 65534, 65534)) return -1;
+    const uid_t to = cfg->out_uid > 0 ? cfg->out_uid : 65534;
+    if (setgroups(1, &g) || setresgid(g, g, g) || setresuid(to, to, to)) return -1;
     uid_t ru, eu, su;
-    if (getresuid(&ru, &eu, &su) || ru != 65534 || eu != 65534 || su != 65534) return -1;
+    if (getresuid(&ru, &eu, &su) || ru != to || eu != to || su != to) return -1;
     if (apply_nopriv() || drop_caps()) return -1;
     /* every capability really gone (setresuid to non-root clears them; checked, not assumed) */
     struct __user_cap_header_struct hdr = { 0x20080522, 0 };
@@ -1504,7 +1538,7 @@ int sandbox_exec_fs_tool(const SandboxFsToolCfg *cfg, char *const argv[]) {
     if (prctl(PR_CAPBSET_READ, CAP_SYS_ADMIN, 0, 0, 0) != 0) return -1;
     if (fstool_landlock(cfg)) return -1;
     static struct sock_filter filt[512];
-    int n = fstool_filter(filt, (int)(sizeof filt / sizeof filt[0]), cfg->bin_fd, (unsigned)getpid());
+    int n = fstool_filter(filt, (int)(sizeof filt / sizeof filt[0]), cfg->bin_fd, (unsigned)getpid(), cfg->out_uid > 0);
     if (n > (int)(sizeof filt / sizeof filt[0])) return -1;
     struct sock_fprog prog = { .len = (unsigned short)n, .filter = filt };
     if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, SECCOMP_FILTER_FLAG_TSYNC, &prog)) return -1;

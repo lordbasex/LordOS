@@ -10,13 +10,18 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
+#include <poll.h>
+#include <linux/fs.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifdef RZ_TEST
@@ -214,5 +219,104 @@ int fstool_run(const char *prog, const char *const args[], const char *part, con
         if (rc == FSTOOL_SANDBOX_FAILED) admin_log("disk.resize.sandboxFailed", NULL);
         else admin_say("LOG", "exit %d", rc);   /* i18n-ok: the program's exit code, for the command log */
     }
+    return rc;
+}
+
+/* what a process has read and written, by its own calls */
+static void io_of(pid_t pid, uint64_t *rd, uint64_t *wr) {
+    char p[48], t[512];
+    snprintf(p, sizeof p, "/proc/%d/io", (int)pid);
+    int fd = open(p, O_RDONLY | O_CLOEXEC);
+    ssize_t n = fd >= 0 ? read(fd, t, sizeof t - 1) : 0;
+    if (fd >= 0) close(fd);
+    t[n > 0 ? n : 0] = 0;
+    const char *a = strstr(t, "rchar: "), *b = strstr(t, "wchar: ");
+    if (a) *rd = strtoull(a + 7, NULL, 10);
+    if (b) *wr = strtoull(b + 7, NULL, 10);
+}
+
+int fstool_rescue(const char *part, int out, unsigned uid, uint64_t most, int (*step)(void *ud, uint64_t bytes), void *ud, FsToolRescue *how) {
+    static const char *const argv[] = { "/usr/sbin/debugfs", "-R", "rdump / /proc/self/fd/7", FSTOOL_FD_PATH, NULL };
+    memset(how, 0, sizeof *how);
+    if (!uid || !safedm_devname(part) || !safe_mapping(part)) return -1;
+    char dev[48];
+    snprintf(dev, sizeof dev, "/dev/%s", part);
+    struct group *g = getgrnam("disk");
+    struct stat bs, a, b, o;
+    int bin = open(argv[0], O_RDONLY | O_CLOEXEC), rd = open(dev, O_RDONLY | O_CLOEXEC), at = open(dev, O_PATH | O_NOFOLLOW | O_CLOEXEC), pi[2] = { -1, -1 }, st[2] = { -1, -1 }, ro = 0;
+    int nul = open("/dev/null", O_RDONLY | O_CLOEXEC), rc = -1;
+    pid_t pid = -1;
+    if (!g || nul < 0 || bin < 0 || fstat(bin, &bs) || !S_ISREG(bs.st_mode) || bs.st_uid != 0 || (bs.st_mode & 022)) goto out;
+    /* a mapping that the kernel itself doesn't let anybody write */
+    if (rd < 0 || at < 0 || fstat(rd, &a) || fstat(at, &b) || !S_ISBLK(a.st_mode) || !S_ISBLK(b.st_mode) || a.st_rdev != b.st_rdev || ioctl(rd, BLKROGET, &ro) || !ro) goto out;
+    if (fstat(out, &o) || !S_ISDIR(o.st_mode) || o.st_uid != uid) goto out;
+    if (pipe2(pi, O_CLOEXEC) || pipe2(st, O_CLOEXEC)) goto out;
+    pid = fork();
+    if (!pid) {
+        /* 0 nothing, 1 and 2 the pipe, 3 the mapping, 4 the program, 5 the mapping's O_PATH, 6 the status pipe, 7 the new folder */
+        int fds[] = { nul, pi[1], pi[1], rd, bin, at, st[1], out }, hi[8];
+        for (int i = 0; i < 8; i++) hi[i] = fcntl(fds[i], F_DUPFD_CLOEXEC, 64);
+        for (int i = 0; i < 8; i++) if (hi[i] < 0 || dup2(hi[i], i) < 0) _exit(127);
+        for (int i = 4; i < 7; i++) fcntl(i, F_SETFD, FD_CLOEXEC);
+        syscall(SYS_close_range, 8u, ~0u, 0u);
+        sigset_t none;
+        sigemptyset(&none);
+        sigprocmask(SIG_SETMASK, &none, NULL);
+        signal(SIGTERM, SIG_DFL);
+        /* one file larger than all of it is a size that lies: that file ends there, with an error, and the next one goes on */
+        signal(SIGXFSZ, SIG_IGN);
+        const struct rlimit f = { most, most };
+        umask(077);
+        if (chdir("/") || setrlimit(RLIMIT_FSIZE, &f)) _exit(127);
+        SandboxFsToolCfg cfg = { .bin_fd = 4, .dev_fd = 5, .disk_gid = g->gr_gid, .out_uid = uid, .out_fd = 7 };
+        sandbox_exec_fs_tool(&cfg, (char *const *)argv);
+        char x = 'S';
+        if (write(6, &x, 1) < 0) { /* the parent sees EOF and an exit code instead */ }
+        _exit(126);
+    }
+    close(pi[1]); close(st[1]);
+    pi[1] = st[1] = -1;
+    if (pid < 0) goto out;
+    /* what it says: a line for each thing it couldn't read. The names in them are the person's, and go nowhere */
+    char line[512], buf[4096];
+    size_t ll = 0;
+    int over = 0, eof = 0;
+    uint64_t got = 0, put = 0;
+    while (!eof) {
+        struct pollfd p = { pi[0], POLLIN, 0 };
+        int k = poll(&p, 1, 500);
+        if (k > 0) {
+            ssize_t r = read(pi[0], buf, sizeof buf);
+            if (r <= 0 && !(r < 0 && errno == EINTR)) eof = 1;
+            for (ssize_t i = 0; i < r; i++) {
+                if (buf[i] != '\n') { if (ll + 1 < sizeof line) line[ll++] = buf[i]; continue; }
+                line[ll] = 0; ll = 0;
+                if (!strncmp(line, "debugfs 1", 9)) continue;            /* its version */
+                how->unread++;
+                if (strstr(line, strerror(ENOSPC)) || strstr(line, strerror(EDQUOT))) how->no_space = 1;
+            }
+        }
+        static int64_t last;
+        struct timespec t;
+        clock_gettime(CLOCK_MONOTONIC, &t);
+        const int64_t now = (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+        if (over || (k > 0 && now - last < 500)) continue;
+        last = now;
+        io_of(pid, &got, &put);
+        how->too_much = put > 2 * most + (1ull << 30) || got > 8 * most + (1ull << 30);
+        how->stopped = step && step(ud, put);
+        if (how->too_much || how->stopped || how->no_space) { kill(pid, SIGKILL); over = 1; }
+    }
+    int status = 0;
+    while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+    char x = 0;
+    ssize_t sr;
+    while ((sr = read(st[0], &x, 1)) < 0 && errno == EINTR) {}
+    how->bytes = put;
+    how->died = !over && !(WIFEXITED(status) && !WEXITSTATUS(status));
+    rc = sr == 1 ? FSTOOL_SANDBOX_FAILED : 0;
+out:;
+    int all[] = { bin, rd, at, nul, pi[0], pi[1], st[0], st[1] };
+    for (size_t i = 0; i < sizeof all / sizeof *all; i++) if (all[i] >= 0) close(all[i]);
     return rc;
 }

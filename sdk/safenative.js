@@ -23,15 +23,17 @@
 //                                       size, used, kept (Passwords has its password), closing: { sleep, lock, idle } }
 //   create(path, json, fields)    → id; json { size, password, key, keep }; fields password, repeat, pin
 //                                       done: { recovery, mount }: made, and open
-//   open(path, json, fields)      → id; json { way: 'password' | 'key' | 'recovery' | 'passwords', rescue }; fields password,
-//                                       recovery, pin; done: { mount, readOnly }. rescue: only to be read, one that `check` was the answer of, to copy its files out;
-//                                       error 'norescue': it can't even be read
+//   open(path, json, fields)      → id; json { way: 'password' | 'key' | 'recovery' | 'passwords' }; fields password,
+//                                       recovery, pin; done: { mount, readOnly }
 //   close(path)                   → id; done: { spare }: how much free space stays in its file, for one that grows; error 'busy' carries by: [{ app, file }]. Never forced
 //   cancel(id)                    → bool; stops waiting for a security key, or for a password being tried
 //   addWay(path, json, fields)    → id; json { kind: 'password' | 'key', label, proof }; fields password, repeat, pin
 //                                       and the proof's; done: { ways }
 //   removeWay(path, json, fields) → id; json { id, proof }; the proof's fields; done: { ways }
 //   newRecovery(path, json, fields) → id; json { proof }; the proof's fields; done: { recovery }: the old one stops working
+//   rescue(path, json, fields)    → id; json { way, to, cloud }: the files of a closed safe that a check couldn't repair (`check` was open's answer), copied to `to`, a new folder. It is never
+//                                       opened. 'progress' { part: 'rescue', done }; done: { path, files, unread, bytes, how: 'all' | 'stopped' | 'space' | 'much' | 'died' }. error 'cloud': `to`
+//                                       isn't only on this computer, and cloud wasn't said; 'norescue': nothing could be read
 //   shrink(path, json, fields)    → id; json { way, to }: way and fields as open's, of a closed safe. Makes the new file `to` beside it, a safe with the same
 //                                       ways and everything in this one, as long as what it holds, and compares every file; this one is only read.
 //                                       done: { path, size, was, files }. Meanwhile 'progress' { part: 'copy' | 'compare', done, total } (bytes).
@@ -55,7 +57,7 @@
 //   'growing' { path }     its file is being made longer: who writes in it waits, and lord.fs's synchronous calls answer `fs.growing`   'grown' { path }   they go on
 //   'goes' { path }        there is room again, and they went on
 //
-// Hands: create, open, close, addWay, removeWay, newRecovery, shrink and setClosing are the person's only: they belong on
+// Hands: create, open, close, addWay, removeWay, newRecovery, shrink, rescue and setClosing are the person's only: they belong on
 // hands_native_guard's refused list and refuse again in the native while an agent's input is delivered (docs/HANDS.md).
 // This side refuses them too, before asking (mine). list and info say nothing a listing of the folder and of /media doesn't,
 // but info reads a header: refused as well.
@@ -91,13 +93,14 @@ export const CALLS = Object.freeze({
   seen: { sync: true },
   info: { path: true },
   create: { path: true, json: ['size', 'password', 'key', 'keep'], fields: ['password', 'repeat', 'pin'], person: true },
-  open: { path: true, json: ['way', 'rescue'], fields: ['password', 'recovery', 'pin'], person: true },
+  open: { path: true, json: ['way'], fields: ['password', 'recovery', 'pin'], person: true },
   close: { path: true, person: true },
   cancel: { sync: true },
   addWay: { path: true, json: ['kind', 'label', 'proof'], fields: ['password', 'repeat', 'pin', ...PROOF], person: true },
   removeWay: { path: true, json: ['id', 'proof'], fields: PROOF, person: true },
   newRecovery: { path: true, json: ['proof'], fields: PROOF, person: true },
   shrink: { path: true, json: ['way', 'to'], fields: ['password', 'recovery', 'pin'], person: true },
+  rescue: { path: true, json: ['way', 'to', 'cloud'], fields: ['password', 'recovery', 'pin'], person: true },
   setClosing: { path: true, sync: true, json: ['sleep', 'lock', 'idle'], person: true },
   publish: { sync: true },
 });

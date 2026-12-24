@@ -66,7 +66,8 @@ typedef struct {
     char path[PATH_MAX], real[PATH_MAX];    /* as it was asked for; where it really is */
     double size;
     int password, key, keep, slot;
-    int rescue;                             /* open: only to be read, one that a check couldn't repair */
+    int cloud;                              /* rescue: the person said yes to a folder that isn't only on this computer */
+    int closer; double close_at;            /* rescue: root was asked to end it, and when to ask again (main thread) */
     char way[12], label[64];
     char *req;                              /* the request for lord-vault: locked memory, wiped as soon as it is sent */
     size_t req_n;
@@ -255,7 +256,7 @@ static const char *ask_root(Op *o, const char *action, const char *arg, int fd, 
     while (!o->admin_done) pthread_cond_wait(&cv, &mu);
     int ok = !strcmp(o->kind, "OK");
     static const char *const words[][2] = { { "safe.missing", "missing" }, { "safe.place", "place" }, { "safe.in-use", "in-use" }, { "safe.too-many", "too-many" },
-                                            { "safe.check", "check" }, { "safe.busy", "busy" }, { "safe.held", "held" } };
+                                            { "safe.check", "check" }, { "safe.folder", "place" }, { "safe.busy", "busy" }, { "safe.held", "held" } };
     const char *why = ok ? NULL : "failed";
     for (size_t i = 0; !ok && i < sizeof words / sizeof *words; i++) if (!strcmp(o->text, words[i][0])) why = words[i][1];
     if (why && !strcmp(why, "failed") && !halted(o)) fprintf(stderr, "safes: the root helper answered %s\n", o->text[0] ? o->text : "nothing");
@@ -308,19 +309,29 @@ static const char *root_open_as(Op *o, const char *mode, uint64_t len, uint64_t 
     free(arg);
     return why;
 }
+/* the files of a damaged one, to the folder to: how it went, as root says it (disk/safe_admin.c rescue) */
+static const char *root_rescue(Op *o, const char *to, int pipe_fd, char *said, size_t n) {
+    char *arg = malloc(PATH_MAX * 2 + 128);
+    if (!arg) { close(pipe_fd); return "failed"; }
+    snprintf(arg, PATH_MAX * 2 + 128, "rescue\n%llu\n%llu\n%llu\n%u.%u.%llu\n%s\n%s", (unsigned long long)o->ans.off, (unsigned long long)o->ans.len, (unsigned long long)o->ans.max, o->sid.maj, o->sid.min,
+             (unsigned long long)o->sid.ino, o->real, to);
+    safelist_will_open();
+    const char *why = ask_root(o, "safe-open", arg, pipe_fd, said, n);
+    free(arg);
+    return why;
+}
 static const char *root_open(Op *o, const char *mode, int pipe_fd) { return root_open_as(o, mode, o->ans.len, o->ans.max, &o->sid, o->real, pipe_fd, o->mount); }
 
 static void do_open(Op *o) {
     struct stat st;
     const char *why = NULL;
-    int fd = open_file(o, o->rescue ? O_RDONLY : O_RDWR, &o->sid, &st, &why), p[2];
+    int fd = open_file(o, O_RDWR, &o->sid, &st, &why), p[2];
     if (fd < 0) { finish(o, why, NULL); return; }
     SafeOpen *is = malloc(sizeof *is);
     /* open already: another window did it, or an earlier session. One that is there without a folder is root's to tell: what a
      * killed helper left, which it removes, or one that something still holds, which it refuses */
     if (is && safelist_find(&o->sid, is) && is->mount[0]) {
         close(fd);
-        o->rescue = is->readonly;
         snprintf(o->mount, sizeof o->mount, "%s", is->mount);
         free(is);
         finish(o, why, NULL);
@@ -330,10 +341,9 @@ static void do_open(Op *o) {
     if (pipe2(p, O_CLOEXEC)) { close(fd); finish(o, "failed", NULL); return; }
     int fds[2] = { fd, p[1] };
     if ((why = ask_vault(o, fds, 2))) close(p[0]);
-    else why = root_open(o, o->rescue ? "rescue" : "old", p[0]);
-    if (o->rescue && why && !strcmp(why, "check")) why = "norescue";       /* too damaged for that as well */
+    else why = root_open(o, "old", p[0]);
     safelist_refresh();
-    if (!why && !o->rescue) {
+    if (!why) {
         /* what was looked at inside an archive in it, the last time it was open (apps/files/archive.js) */
         safegrow_opened(&o->sid, &o->hurry);
         if (safelist_seen_clear(o->mount)) fprintf(stderr, "safes: what was looked at in an archive of one couldn't be deleted from it: %s\n", strerror(errno));
@@ -509,11 +519,57 @@ out:
     finish(o, why, json);
 }
 
+/* Its files into a new folder, without opening it: nothing is mounted, and root and debugfs do the reading (disk/safe_admin.c). What comes out is the person's, with plain permissions,
+ * whatever the damaged one said about them */
+static void do_rescue(Op *o) {
+    char real[PATH_MAX], said[128] = "", how[16] = "", *json = NULL;
+    const char *why = NULL;
+    struct stat st;
+    SafeOpen *is = malloc(sizeof *is);
+    int fd = open_file(o, O_RDONLY, &o->sid, &st, &why), p[2] = { -1, -1 }, made = 0;
+    long unread = 0, files = 0;
+    unsigned long long bytes = 0;
+    if (fd < 0) goto out;
+    if (!is || safelist_find(&o->sid, is)) { why = is ? "in-use" : "failed"; goto out; }
+    if (strpbrk(o->to, "\n\r") || fsops_resolve_target(o->to, real, sizeof real, NULL, 0, NULL) || safelist_inside(real)) { why = "place"; goto out; }
+    if (!o->cloud && fsops_remote_path(real)) { why = "cloud"; goto out; }
+    if (mkdir(real, 0700)) { why = errno == EEXIST ? "exists" : errno == ENOSPC || errno == EDQUOT ? "space" : "place"; goto out; }
+    made = 1;
+    if (pipe2(p, O_CLOEXEC)) { why = "failed"; goto out; }
+    pthread_mutex_lock(&mu);
+    o->pair[0] = o->sid;                                        /* it isn't one that is open, for whoever lists them */
+    pthread_mutex_unlock(&mu);
+    int fds[2] = { fd, p[1] };
+    fd = p[1] = -1;
+    if ((why = ask_vault(o, fds, 2))) goto out;
+    int k = p[0]; p[0] = -1;
+    why = root_rescue(o, real, k, said, sizeof said);
+    if (why && !strcmp(why, "check")) why = "norescue";
+    if (!why && sscanf(said, "%ld %llu %15s", &unread, &bytes, how) != 3) why = "failed";
+    files = safecopy_plain(real);
+    if (!why && !files) why = !strcmp(how, "stopped") ? "cancelled" : !strcmp(how, "space") ? "space" : "norescue";
+    if (!why) {
+        char *q = NULL;
+        quoted(&q, o->to);
+        if (!q || asprintf(&json, "{\"path\":%s,\"files\":%ld,\"unread\":%ld,\"bytes\":%llu,\"how\":\"%s\"}", q, files, unread, bytes, how) < 0) json = NULL;
+        free(q);
+    }
+out:
+    if (made && !files) rmdir(real);                            /* only while it is empty */
+    if (fd >= 0) close(fd);
+    for (int i = 0; i < 2; i++) if (p[i] >= 0) close(p[i]);
+    free(is);
+    pthread_mutex_lock(&mu);
+    memset(o->pair, 0, sizeof o->pair);
+    pthread_mutex_unlock(&mu);
+    finish(o, why, json);
+}
+
 static void do_change(Op *o) {
     struct stat st;
     const char *why = NULL;
     int fd = open_file(o, O_RDWR, &o->sid, &st, &why);
-    /* nothing is written in a damaged one that is open to be rescued, not in its header either */
+    /* nothing is written in one whose files are being copied out, not in its header either */
     SafeOpen *is = fd >= 0 ? malloc(sizeof *is) : NULL;
     if (fd >= 0 && (!is || (safelist_find(&o->sid, is) && is->readonly))) { why = is ? "in-use" : "failed"; close(fd); fd = -1; }
     free(is);
@@ -592,6 +648,7 @@ static void *op_thread(void *arg) {
     case SAFE_OPEN: do_open(o); break;
     case SAFE_CLOSE: do_close(o); break;
     case SAFE_SHRINK: do_shrink(o); break;
+    case SAFE_RESCUE: do_rescue(o); break;
     default: do_change(o); break;
     }
     return NULL;
@@ -675,7 +732,7 @@ static int add_secret(Op *o, const SafeSecret *s) {
 }
 
 static int build(Op *o, const SafeReq *r) {
-    static const char *const verb[] = { "", "safe-info", "safe-create", "safe-open", "", "safe-add", "safe-remove", "safe-recovery", "safe-twin" };
+    static const char *const verb[] = { "", "safe-info", "safe-create", "safe-open", "", "safe-add", "safe-remove", "safe-recovery", "safe-twin", "safe-open" };
     if (o->no || r->what == SAFE_CLOSE) return 0;
     o->req = mmap(NULL, REQ_CAP, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (o->req == MAP_FAILED) { o->req = NULL; return -1; }
@@ -684,7 +741,7 @@ static int build(Op *o, const SafeReq *r) {
     madvise(o->req, REQ_CAP, MADV_DONTFORK);
     o->req_n = (size_t)snprintf(o->req, REQ_CAP, "{\"op\":\"%s\",\"rid\":%d,\"key\":%s,\"keep\":%s", verb[r->what], o->id, o->key ? "true" : "false", o->keep ? "true" : "false");
     int bad = 0;
-    if (r->way) bad |= add_text(o, r->what == SAFE_OPEN || r->what == SAFE_SHRINK ? "way" : "kind", r->way);
+    if (r->way) bad |= add_text(o, r->what == SAFE_OPEN || LONG(r) ? "way" : "kind", r->way);
     if (r->proof) bad |= add_text(o, "proof", r->proof);
     if (r->what == SAFE_CREATE && r->size >= SIZE_MIN - SAFE_SECTOR_SIZE && r->size <= (double)SAFE_GROW_MAX)
         o->req_n += (size_t)snprintf(o->req + o->req_n, REQ_CAP - o->req_n, ",\"max\":%llu", (unsigned long long)r->size / SAFE_SECTOR_SIZE * SAFE_SECTOR_SIZE - HEADER);
@@ -712,7 +769,7 @@ static int begin(const SafeReq *r, const char *why, int silent, const SafeId *si
     if (next_id > 1 << 30) next_id = 1;
     o->what = r->what; o->size = r->size; o->password = r->password; o->keep = r->keep && r->password;
     o->key = r->what == SAFE_ADD ? r->way && !strcmp(r->way, "key") : r->key;
-    o->no = r->no; o->silent = silent; o->rescue = r->what == SAFE_OPEN && r->rescue;
+    o->no = r->no; o->silent = silent; o->cloud = r->cloud;
     if (sid && r->what == SAFE_INFO) o->whose = *sid;
     else if (sid) o->sid = *sid;
     else if (r->what == SAFE_CLOSE) { const Known *k = open_at(r->path); if (k) o->whose = k->id; }
@@ -720,10 +777,10 @@ static int begin(const SafeReq *r, const char *why, int silent, const SafeId *si
     snprintf(o->why, sizeof o->why, "%s", why ? why : "");
     snprintf(o->way, sizeof o->way, "%s", r->way ? r->way : "");
     snprintf(o->to, sizeof o->to, "%s", r->to ? r->to : "");
-    if (r->what == SAFE_SHRINK && (!r->to || r->to[0] != '/' || strlen(r->to) >= PATH_MAX || strlen(r->to) < 6)) o->no = "place";
+    if (LONG(r) && (!r->to || r->to[0] != '/' || strlen(r->to) >= PATH_MAX || strlen(r->to) < 6)) o->no = "place";
     snprintf(o->label, sizeof o->label, "%s", r->label ? r->label : "");
     o->slot = r->id && r->id[0] >= '0' && r->id[0] <= '9' && strlen(r->id) <= 2 ? atoi(r->id) : -1;
-    if ((r->what == SAFE_CREATE || r->what == SAFE_INFO || r->what == SAFE_OPEN || r->what == SAFE_SHRINK) && !o->no && (strlen(o->path) < 6 || strcasecmp(o->path + strlen(o->path) - 5, ".safe")))
+    if ((r->what == SAFE_CREATE || r->what == SAFE_INFO || r->what == SAFE_OPEN || LONG(r)) && !o->no && (strlen(o->path) < 6 || strcasecmp(o->path + strlen(o->path) - 5, ".safe")))
         o->no = r->what == SAFE_CREATE ? "place" : "not-safe";
     if (build(o, r)) { drop_req(o); return 0; }
     /* lord-vault dies with the thread that starts it (its PR_SET_PDEATHSIG): never a request's own, which ends */
@@ -744,7 +801,18 @@ static int begin(const SafeReq *r, const char *why, int silent, const SafeId *si
 
 int safe_request(const SafeReq *r) { return begin(r, NULL, 0, NULL); }
 
-static void halt(Op *o) { __atomic_store_n(&o->halt, 1, __ATOMIC_RELEASE); safegrow_hurry(&o->hurry); }
+static void halt(Op *o) { __atomic_store_n(&o->halt, 1, __ATOMIC_RELEASE); safegrow_hurry(&o->hurry); if (o->what == SAFE_RESCUE) o->close_at = 1; }
+/* files are being copied out of one by root, and it has to end: closing that safe is what ends it. Asked again until it does: it may not have got that far */
+static void end_rescue(Op *o, double now) {
+    pthread_mutex_lock(&mu);
+    const int at_it = o->used && o->what == SAFE_RESCUE && o->rooted && !o->admin_done && o->admin > 0;
+    pthread_mutex_unlock(&mu);
+    if (!at_it || !halted(o) || now < o->close_at) return;
+    char a[80];
+    int n = snprintf(a, sizeof a, "%u.%u.%llu", o->sid.maj, o->sid.min, (unsigned long long)o->sid.ino);
+    o->closer = admin_send("safe-close", a, (size_t)n);
+    o->close_at = now + 1000;
+}
 
 int safe_cancel(int id) {
     for (int i = 0; i < OPS_MAX; i++) {
@@ -754,7 +822,7 @@ int safe_cancel(int id) {
         int late = o->rooted;                                  /* root is at it: it goes on, and the answer says how it ended */
         if (!late) { o->cancelled = 1; o->want = 0; pthread_cond_broadcast(&cv); }
         pthread_mutex_unlock(&mu);
-        if (o->what == SAFE_SHRINK) { halt(o); if (late) return 1; }       /* it stops where it is, and nothing of it is left */
+        if (LONG(o)) { halt(o); if (late) return 1; }       /* it stops where it is, and nothing of it is left */
         if (late) return 0;
         char j[64];
         snprintf(j, sizeof j, "{\"op\":\"safe-cancel\",\"rid\":%d}", id);
@@ -866,7 +934,7 @@ static char *done_json(const Op *o) {
     if (o->what == SAFE_CREATE || o->what == SAFE_NEWRECOVERY) put(&b, ",\"recovery\":\"%s\"", a->recovery);
     if (o->what == SAFE_CREATE || o->what == SAFE_OPEN) {
         quoted(&m, o->mount);
-        put(&b, ",\"mount\":%s,\"readOnly\":%s", m ? m : "\"\"", o->rescue ? "true" : "false");
+        put(&b, ",\"mount\":%s,\"readOnly\":%s", m ? m : "\"\"", "false");
         free(m);
     }
     if (o->what == SAFE_CLOSE && o->spare > 0) put(&b, ",\"spare\":%.0f", o->spare);
@@ -963,7 +1031,7 @@ static void ended(Op *o, const char *what, char *json) {
             else if (!gone && (!k || !k->told)) { if (k) k->told = 1; tell("left", o->path, o->why, json); }
         }
     }
-    if (ok && !o->silent && o->what != SAFE_SHRINK) json = mine = done_json(o);
+    if (ok && !o->silent && !LONG(o)) json = mine = done_json(o);
     if (!o->silent) say(o->id, held ? "error" : what, json);
     if (mine) { explicit_bzero(mine, strlen(mine)); free(mine); }
     const SafeId sid = o->sid, sid2 = o->was[1];              /* (the other one of a smaller copy) */
@@ -1021,8 +1089,14 @@ int safe_admin_reply(int id, const char *kind, const char *text) {
     if (safewait_reply(id, kind, text) || safegrow_reply(id, kind, text)) return 1;
     for (int i = 0; i < OPS_MAX; i++) {
         Op *o = &ops[i];
+        if (o->used && o->closer == id) return 1;
         if (!o->used || o->admin != id) continue;
-        if (strcmp(kind, "OK") && strcmp(kind, "ERR")) return 1;
+        if (strcmp(kind, "OK") && strcmp(kind, "ERR")) {
+            unsigned long long n;
+            char j[80];
+            if (o->what == SAFE_RESCUE && !o->silent && sscanf(text, "rescued %llu", &n) == 1) { snprintf(j, sizeof j, "{\"part\":\"rescue\",\"done\":%llu,\"total\":0}", n); say(o->id, "progress", j); }
+            return 1;
+        }
         pthread_mutex_lock(&mu);
         snprintf(o->kind, sizeof o->kind, "%s", kind);
         snprintf(o->text, sizeof o->text, "%s", text);
@@ -1117,7 +1191,7 @@ int safe_moment(const char *why) {
         if (!o->used || o->silent || o->what == SAFE_CLOSE || o->what == SAFE_INFO) continue;
         /* a smaller copy has two open, or about to be: for a sleep it stops wherever it is, and nothing more is opened (ask_root); for a lock too, unless that safe
          * stays open on a lock */
-        if (o->what != SAFE_SHRINK || sleep || !__atomic_load_n(&o->ans.ok, __ATOMIC_ACQUIRE) || moment_closes(o->ans.uuid, why)) safe_cancel(o->id);
+        if (!LONG(o) || sleep || !__atomic_load_n(&o->ans.ok, __ATOMIC_ACQUIRE) || moment_closes(o->ans.uuid, why)) safe_cancel(o->id);
         if (o->what == SAFE_OPEN || o->what == SAFE_CREATE || o->what == SAFE_SHRINK) { o->must |= bit; if (o->what != SAFE_SHRINK) safegrow_hurry(&o->hurry); }
     }
     adopt(NULL, NULL, NULL, "");
@@ -1127,7 +1201,7 @@ int safe_moment(const char *why) {
 
 int safe_closing(void) {
     int n = 0;
-    for (int i = 0; i < OPS_MAX; i++) n += ops[i].used && (ops[i].what == SAFE_CLOSE || (ops[i].what == SAFE_SHRINK ? halted(&ops[i]) : ops[i].must));
+    for (int i = 0; i < OPS_MAX; i++) n += ops[i].used && (ops[i].what == SAFE_CLOSE || (LONG(&ops[i]) ? halted(&ops[i]) : ops[i].must));
     for (int i = 0; i < nknown; i++) n += known[i].open && known[i].due;
     return n + (letting_go && safewait_busy());
 }
@@ -1136,6 +1210,7 @@ double safe_timeout(double now) {
     double best = -1;
 #define SOONER(t) do { double t_ = (t) - now; if (t_ < 0) t_ = 0; if (best < 0 || t_ < best) best = t_; } while (0)
     for (int i = 0; i < OPS_MAX; i++) if (ops[i].used && ops[i].want) SOONER(ops[i].look_at);
+    for (int i = 0; i < OPS_MAX; i++) if (ops[i].used && ops[i].what == SAFE_RESCUE && halted(&ops[i])) SOONER(now + 200);
     for (int i = 0; i < nknown; i++) {
         if (known[i].held) SOONER(now + GONE_MS);
         if (known[i].open && known[i].due && !unknown_yet(&known[i])) SOONER(now + 100);
@@ -1151,6 +1226,7 @@ double safe_timeout(double now) {
 void safe_tick(double now) {
     static double held_at;
     for (int i = 0; i < OPS_MAX; i++) if (ops[i].used && ops[i].want && now >= ops[i].look_at) look_for_key(&ops[i], now);
+    for (int i = 0; i < OPS_MAX; i++) end_rescue(&ops[i], now);
     int look = now - held_at >= GONE_MS;
     int closing = 0;
     for (int i = 0; i < OPS_MAX; i++) closing |= ops[i].used && ops[i].what == SAFE_CLOSE;
@@ -1193,7 +1269,7 @@ static int waits(const char *real) { return safewait_is(real) ? 1 : safegrow_wai
 void safe_ending(void) {
     if (!say) return;
     safewait_let_go(1);
-    for (int i = 0; i < OPS_MAX; i++) if (ops[i].used) { safegrow_hurry(&ops[i].hurry); if (ops[i].what == SAFE_SHRINK) halt(&ops[i]); }
+    for (int i = 0; i < OPS_MAX; i++) if (ops[i].used) { safegrow_hurry(&ops[i].hurry); if (LONG(&ops[i])) halt(&ops[i]); }
 }
 
 /* ---- the session's start and end ---- */
@@ -1236,7 +1312,7 @@ static void stop_reply(int id, const char *kind, const char *text) {
 static int rooted(void) {
     int n = 0;
     pthread_mutex_lock(&mu);
-    for (int i = 0; i < OPS_MAX; i++) n += ops[i].used && ((ops[i].rooted && !ops[i].admin_done) || ops[i].what == SAFE_SHRINK);
+    for (int i = 0; i < OPS_MAX; i++) n += ops[i].used && ((ops[i].rooted && !ops[i].admin_done) || LONG(&ops[i]));
     pthread_mutex_unlock(&mu);
     return n;
 }

@@ -178,6 +178,14 @@
       await sleep(900);
       step('a large free end is said, with how much', said(T('safes.smaller.offer', { name: 'Papers', size: sdk.formatBytes(60 * GB) })));
       await shot('14f-offer');
+      // programs wait while its file is made longer: said after a second and a half, and gone a while after
+      globalThis.__lordSafe(0, 'growing', JSON.stringify({ path: `${H}/Documents/Papers.safe` }));
+      await sleep(2200);
+      step('it says why it is slow', said(T('safes.room.grows.title', { name: 'Papers' })));
+      await shot('14g-making-room');
+      globalThis.__lordSafe(0, 'grown', JSON.stringify({ path: `${H}/Documents/Papers.safe` }));
+      await sleep(6500);
+      step('and that goes away', !said(T('safes.room.grows.title', { name: 'Papers' })));
       S.set({ spare: 0 });
       // open again, for what follows
       await go('Papers');

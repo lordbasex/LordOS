@@ -9,7 +9,7 @@ mkdir -p /run/lordos
 say() { printf '%-26s %6s MB  %5s MB/s  %-9s file %6s MB, inside %6s MB, free end %5s MB   %s\n' "$@"; }
 one() { # NAME COMMAND MB
     n=$((${n:-0} + 1)); [ $n -le "${ONLY:-9}" ] || return 0                       # ONLY=n: the first n ways
-    [ -e "$S" ] && unlink "$S"; [ -e /tmp/m.stop ] && unlink /tmp/m.stop; : > $ERR
+    : > /tmp/m.out; [ -e "$S" ] && unlink "$S"; [ -e /tmp/m.stop ] && unlink /tmp/m.stop; : > $ERR
     "$B/safe-e2e" $U "create|$S|$((${MAXG:-12} * 1073741824))|$P" "until|/tmp/m.stop" "close|$S" "settle" "wait|400" >/tmp/m.out 2>>$ERR & SP=$!
     i=0; while ! grep -q '1 done\|1 error' /tmp/m.out && [ $i -lt 1800 ]; do sleep 0.1; i=$((i + 1)); done
     grep -q '1 done' /tmp/m.out || { echo "$1: $(tail -1 /tmp/m.out)"; kill -9 $SP; return; }
