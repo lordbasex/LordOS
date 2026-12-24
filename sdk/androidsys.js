@@ -282,8 +282,9 @@ function gpuTick(g) {
     return;
   }
   if (r.verdict !== 'failed') {
+    // it works, or what runs is another start's: either way this one got its answer
     gpuEnd();
-    if (r.verdict === 'ok') setAndroidPrefs({ gpuTry: null });
+    setAndroidPrefs({ gpuTry: null });
     return;
   }
   console.log(`android: it didn't finish starting on ${g.plan.render} (${g.plan.card}, ${r.why}); started once more without the graphics card`);
@@ -505,8 +506,8 @@ export function startAndroidSys(registerItem) {
   const st = refreshAndroidSys();
   if (st.installed) carryMicChoice();
   life = step(life, { type: 'sync', running: st.running, frozen: st.frozen, ready: st.ready, now: Date.now() }).state;
-  // Android still starting on the card when this context began (a theme switch): its start is judged here
-  if (st.running && !st.ready && st.render) {
+  // a start on the card not judged yet when this context began (a theme switch): judged here
+  if (st.running && st.render && (!st.ready || androidPrefs().gpuTry)) {
     const p = gpuPlan({ offer: st.gpu, imageId: st.imageId });
     if (p.render === st.render) gpuBegin(p, true).w = gpuWatchStart(Date.now(), p.render);
   }

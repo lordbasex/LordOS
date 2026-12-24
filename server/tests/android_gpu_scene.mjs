@@ -160,4 +160,20 @@ await reset();
 st.gpu = { render: '', card: '', name: '', why: 'driver' };
 await AS.ensureAndroid();
 check('no driver for the card: the processor, nothing watched', starts().join('|') === 'android-start' && ticks.size === 0 && !saved().gpuTry, asked.join('|'));
+
+// 10. what runs is another start's (Android already up without the card): the count goes, nothing else happens
+await reset();
+st.gpu = CARD;
+onStart = () => { st.render = ''; st.ready = true; };
+await AS.ensureAndroid();
+await seconds(3);
+check('another start\'s Android: no count left, not a failure', starts().length === 1 && !saved().gpuTry && !saved().gpuFailed && ticks.size === 0, JSON.stringify([asked, saved()]));
+
+// 11. a theme switch before the start was judged (its launcher already up): the new context judges it
+await reset();
+settings.set((s) => ({ ...s, android: { gpuTry: { card: CARD.card, image: IMAGE, n: 1 } } }));
+Object.assign(st, { running: true, ready: true, render: 'renderD129', systemUi: 9 });
+AS.startAndroidSys();
+await seconds(35);
+check('a theme switch: judged by the new context', !saved().gpuTry && !saved().gpuFailed && ticks.size === 0 && starts().length === 0, JSON.stringify([asked, saved()]));
 process.exit(0);

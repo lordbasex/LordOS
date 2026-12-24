@@ -37,7 +37,8 @@ A start with the card is watched for as long as it takes to settle (`sdk/android
 Then Android is stopped and started **once** without the card. When that start works, the card is remembered in
 `settings.android.gpuFailed`, by its driver and PCI ids and by the installed images, and a notification says so. The next
 starts go without it until the images or the card change, or the person presses *Try the Card Again*. If Android doesn't
-start without the card either, nothing is concluded about the card. An app being opened waits through the second start.
+start without the card either, nothing is concluded about the card. An app opened while Android was starting
+waits through the second start; one already launched when the card failed has to be opened again.
 
 `settings.android.gpuTry` counts the starts that never got an answer (the computer hung, the session died): after two, the
 card counts as failed too. It is saved before Android touches the card.
@@ -48,6 +49,21 @@ Settings → Android → Graphics: the graphics card (the default) or the proces
 Android draws with now, read from the state file `lord-droid` writes (`render=`). A choice applies at the next start; the
 page offers to restart Android.
 
+## The frames
+
+Android's composer sends each layer as one dma-buf with one plane, over `zwp_linux_dmabuf_v1` version 3, and picks its
+layout among the modifiers lord-server lists for that card. A card whose driver names none (AMD's before Vega) sends the
+implicit one, and lord-server imports it without naming it either. The composer never leaves the card the desktop renders
+on, so on a computer with two cards both sides still speak of the same one.
+
+- **A video's layer** is YUV with its planes one after another in that one buffer, which the composer doesn't say:
+  lord-server finds them from Android's layout and checks that they lie inside the buffer (`server/src/wl/droidbuf.h`).
+- **A layer that can't be shown** (another format, or a 16-bit game or a video while the desktop is off the GPU) stays empty.
+  Refusing it is a protocol error that ends the composer's connection, and with it every Android window. The four 32-bit
+  formats are still refused: a card that can't import those can't show Android.
+- **Off the GPU** (the session in the background, a recording, a remote viewer) an implicit layout is read back through the
+  driver and only then taken for linear: mapped as linear, a tiled ARGB8888 buffer would come out scrambled.
+
 ## Seeing it without `nsenter`
 
 ```sh
@@ -55,7 +71,31 @@ grep render= /run/lordos-android/$(id -u)/state                                 
 sudo /usr/lib/lordos/bin/lord-droid logs $(id -u) | grep -a "GPU:" | tail -1      # the card lord-droid gave it, and its driver
 ```
 
+To see what Android's processes really loaded, Mesa or the software renderer:
+
+```sh
+for p in $(cat /sys/fs/cgroup/system.slice/lordos-android-$(id -u).service/android/cgroup.procs); do
+  sudo grep -qa libgallium_dri /proc/$p/maps && echo "$(cat /proc/$p/comm): Mesa"
+  sudo grep -qa vulkan.pastel /proc/$p/maps && echo "$(cat /proc/$p/comm): the processor"
+done
+```
+
 ## Tests
 
-`build/droid-gpu-test` (the offer, with a fake `/sys`), `build/droid-admin-test` (`render=`), `android_gpu_model_test.mjs`
-(the plan, the watch, the memory), `android_gpu_scene.mjs` (the whole way back, and Settings).
+`build/droid-gpu-test` (the offer, with a fake `/sys`), `build/droid-admin-test` (`render=`), `build/droidbuf-test` (a video's
+planes), `droidbuf_headless.sh` (a refused layer never ends the composer's connection), `android_gpu_model_test.mjs` (the plan,
+the watch, the memory), `android_gpu_scene.mjs` (the whole way back, and Settings). `gpudmabuf_headless.sh` needs a render node
+that makes GBM buffers, which the test virtual machines don't have.
+
+By hand, 2026-12-24, on a virtual machine with a virtio-gpu without 3D that a test build of lord-server offered as a card
+(image b26, `lord-droid` 0.0.4): the System UI kept dying, Android was stopped and started once without the card, the card was
+remembered and the notification shown. **Not tried:** any real card, and so everything the card is for.
+
+## Known limits
+
+- Tux Rider, a GLES 1 game, shows an empty window, and not because of the renderer: with software rendering Android draws it (its
+  own screenshot has the game's menu). The game makes its `SurfaceView` with the application's context, the image then names that
+  layer without its task, and the composer leaves out layers it can't give to a window. The fix belongs in the image.
+- `lord-droid` sets `ro.hardware.vulkan=intel` for every Intel card, also those before Gen 9, whose Vulkan driver is
+  `intel_hasvk`: apps that need Vulkan may not find it there.
+- The card is offered only while the desktop is on the GPU: Android started from a remote session draws with the processor.

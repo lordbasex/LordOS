@@ -51,6 +51,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     says so, and that card isn't tried again until Android is updated or the person asks. The same after two starts that hung
     the computer.
   - **The choice:** Settings → Android → Graphics has the graphics card (the default) or the processor, and shows which one is in use.
+  - **Frames:** a video's layer is shown (its colour planes come in one piece), and a layer in a format that can't be shown stays
+    empty instead of closing every Android window. For Linux apps too: with the desktop off the GPU (in the background, recording, a
+    remote viewer), an ARGB8888 buffer in a layout the driver doesn't name, as on AMD cards before Vega, is read through the driver
+    instead of being taken for linear.
   - Nothing new for root: `android-start` already took the card's name, and `lord-droid` checks it as before.
 
 ### Android apps are available (two packages, no new LordOS version)
