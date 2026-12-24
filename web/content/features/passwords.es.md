@@ -56,7 +56,7 @@ La próxima versión puede guardar la bóveda en un archivo `.kdbx` estándar, e
 - **Si el disco no está conectado**, te lo dice, y tus cambios esperan acá, cifrados.
 - **Ninguna otra app de LordOS puede tocar el archivo,** y las apps Flatpak no pueden abrir la carpeta donde está, así que una que la sincroniza no lo incluye. Lo mejor es una carpeta solo para la bóveda. Los demás programas de Linux que corrés pueden leerlo o borrarlo, como a cualquier archivo tuyo; sin tu contraseña no lo pueden abrir.
 
-Los archivos nuevos son KDBX 4.1 con AES-256 y Argon2id. En nuestras pruebas `keepassxc-cli` 2.7.10 los abrió, los modificó y los guardó; todavía no se probó la ventana de ningún otro programa, ninguna app de teléfono ni una llave de seguridad real.
+Los archivos nuevos son KDBX 4.1 con AES-256 y Argon2id. En nuestras pruebas la herramienta de línea de comandos de otro gestor de contraseñas los abrió, los modificó y los guardó; todavía no se probó la ventana de ningún programa, ninguna app de teléfono ni una llave de seguridad real.
 
 Las claves privadas de Correo quedan en una bóveda chica propia de LordOS, así que no están en el `.kdbx`: si te llevás solo ese archivo a otra computadora, exportá esas claves aparte.
 

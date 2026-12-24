@@ -237,8 +237,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   (`docs/PASSWORDS-KDBX.md`; `vault/{kdbxw,kdbxmap,kways,vkdbx,vplace}.c`, `apps/passwords/VaultFile.jsx`; a real security
   key hasn't been tried yet: `docs/PASSWORDS-YUBIKEY-TEST.md`)
 - **The vault's file is KDBX 4.1**, with AES-256 (with the processor's own instructions where it has them) and Argon2id for
-  the password. Tried with `keepassxc-cli` 2.7.10: it opened, changed and merged our files, for an hour in turns with Passwords
-  and nothing was lost. Not tried: its window, other programs, apps for phones (`docs/PASSWORDS-KDBX.md` section 13).
+  the password. Tried with another password manager's command-line tool: it opened, changed and merged our files, for an hour in turns with Passwords
+  and nothing was lost. Not tried: that program's window, other programs, apps for phones (`docs/PASSWORDS-KDBX.md` section 13).
 
 ## [0.8.10.4-beta] - 2026-12-24
 
