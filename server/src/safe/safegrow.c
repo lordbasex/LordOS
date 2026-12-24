@@ -156,6 +156,7 @@ static void *longer(void *arg) {
     pthread_mutex_unlock(&mu);
     return NULL;
 }
+static int low_below;                                          /* the disk below one that is being filled is about to fill: safewait.c looks at once */
 static double clock_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6; }
 
 /* with mu: root is asked (once at a time) and answers, or it takes too long. 1 it said how large it is now */
@@ -172,7 +173,7 @@ static void *follow(void *arg) {
     uint64_t io = 0, was = 0;
     double again = 0, written = 0, at = 0;
     uint64_t before = 0, rate = 0, last = 0, most = UINT64_MAX - 4 * MB, burst = 0;
-    double looked = 0;
+    double looked = 0, warned = 0;
     double filled = -1e9;                                      /* when it last had something more in it */
     pthread_mutex_lock(&mu);
     while (!x->gone) {
@@ -203,7 +204,11 @@ static void *follow(void *arg) {
         if (to > len && x->kind != SAFE_HOLES && (room = below_room(s.file)) < to - len) to = len + room / (16 * MB) * (16 * MB);
         /* a file with holes takes nothing by being longer, but what is written in it does. With its disk about to fill who writes has to wait for that (safewait.c), and it isn't made
          * longer meanwhile: both need the same lock */
-        if (to > len && x->kind == SAFE_HOLES && !below_room(s.file)) to = len;
+        if (known && x->kind == SAFE_HOLES && (to > len || now - filled < 5000) && !below_room(s.file)) {
+            to = len;
+            /* and it is looked at now: once a second is too late for a fast copy, which fills what is left inside in less, and is told that there is no space */
+            if (now - warned >= 100) { warned = now; __atomic_store_n(&low_below, 1, __ATOMIC_RELEASE); wake(); }
+        }
         pthread_mutex_lock(&mu);
         if (known) {
             x->avail = avail;
@@ -303,6 +308,7 @@ void safegrow_look(void) {
 }
 
 void safegrow_tick(void) {
+    if (__atomic_exchange_n(&low_below, 0, __ATOMIC_ACQ_REL)) safewait_look();
     pthread_mutex_lock(&mu);
     for (int i = 0; i < SAFE_OPEN_MAX * 2; i++) {
         Grow *x = &g[i];

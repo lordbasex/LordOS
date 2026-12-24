@@ -31,6 +31,8 @@ static char arg[128], action[32];
 int safelist(SafeOpen *o, int max) { pthread_mutex_lock(&mu); int n = is_open && max > 0; if (n) *o = one; pthread_mutex_unlock(&mu); return n; }
 int safelist_find(const SafeId *id, SafeOpen *o) { SafeOpen x; int n = safelist(&x, 1) && safedm_same(&x.id, id); if (n && o) *o = x; return n; }
 int safelist_io(const SafeOpen *o, uint64_t *n) { (void)o; static uint64_t v; *n = ++v; return 0; }
+static int looked_now;
+void safewait_look(void) { looked_now++; }
 int safewait_is(const char *real) { (void)real; return waits; }
 static int room(const char *f, uint64_t *l, uint64_t *m) { (void)f; pthread_mutex_lock(&mu); *l = below_left; *m = 512 * MB; pthread_mutex_unlock(&mu); return 0; }
 int (*safewait_room)(const char *, uint64_t *, uint64_t *) = room;
@@ -191,7 +193,8 @@ int main(void) {
     /* a disk that keeps holes, and is about to fill: it isn't made longer, so that who writes can be made to wait for the disk (the same lock) */
     opened(400 * MB, 100 * GB); UNTIL(asked == 0); pump(200);
     pthread_mutex_lock(&mu); below_left = 500 * MB; used = inside_len - 20 * MB; pthread_mutex_unlock(&mu);
-    n = asked; l = file_len(); pump(500); check(asked == n && file_len() == l, "asked %d times with its disk about to fill", asked - n);
+    n = asked; l = file_len(); looked_now = 0; pump(500); check(asked == n && file_len() == l, "asked %d times with its disk about to fill", asked - n);
+    check(looked_now >= 2 && looked_now <= 6, "and who makes them wait is told at once, not many times: %d", looked_now);
     pthread_mutex_lock(&mu); below_left = 20 * GB; pthread_mutex_unlock(&mu);
     UNTIL(file_len() > l); check(file_len() > l, "and when there is room, it is");
 
