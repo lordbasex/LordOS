@@ -33,9 +33,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
-- **Files → Network: a Microsoft account signs in to a shared folder with its e-mail address.** Listing the folders took the
+- **Files → Network: an account whose user name is an e-mail address signs in to a shared folder.** Listing the folders took the
   address and mounting one refused it. The remote user name may have "@" and "+" now; the domain, and everything else on the
-  root side, keeps its strict set. Not tried against a real Windows computer. By ffabiomc (#390, #397; `build/lan-test`).
+  root side, keeps its strict set. Not tried against the real server it was reported on. By ffabiomc (#390, #397; `build/lan-test`).
 - **Japanese input: katakana comes before hiragana for a reading the dictionary doesn't have, or one with a long-vowel
   mark**, which is most likely a loanword. By yokotato (#537, #586).
 - **Turkish: clearer texts for the browsers' tabs in the title bar.** By Alphan Özcan (#393).
