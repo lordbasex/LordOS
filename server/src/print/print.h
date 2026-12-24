@@ -6,7 +6,7 @@
 
 #include <stddef.h>
 
-/* kind: printers | jobs | cancel | submit | add | remove | default | discover | scancaps | scan.
+/* kind: printers | jobs | cancel | forget | submit | add | remove | default | discover | scancaps | scan.
  * json: arguments (already validated by js_print.c; validated again here). docfd (submit): the
  * PDF to print; print_task keeps it. Returns the id (> 0) or -1. */
 int   print_task(const char *kind, const char *json, size_t len, int docfd, size_t doclen);

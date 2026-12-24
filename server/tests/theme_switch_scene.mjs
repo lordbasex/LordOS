@@ -131,13 +131,13 @@ import { themes } from ${JSON.stringify(path.join(root, 'sdk', 'index.js'))};
 import { launchApp } from ${JSON.stringify(path.join(root, 'sdk', 'apps.js'))};
 import { windows, wm, unsavedWorkOf } from ${JSON.stringify(path.join(root, 'sdk', 'windows.js'))};
 import { settings } from ${JSON.stringify(path.join(root, 'sdk', 'settings.js'))};
-import { CARRY_FILE } from ${JSON.stringify(path.join(root, 'sdk', 'themecarrymodel.js'))};
 const file = () => lord.fs.home() + '/.scene-step';
 let step = 0;
 try { step = parseInt(lord.fs.read(file()), 10) || 0; } catch (e) { step = 0; }
 const ed = () => windows.get().find((w) => w.app === 'editor');
 const firstText = () => { try { const c = unsavedWorkOf(ed().id).carry(); return c && c.tabs[0] ? c.tabs[0].text : null; } catch (e) { return null; } };
-const carryLeft = () => { try { return lord.fs.read(CARRY_FILE).length; } catch (e) { return 0; } };
+// what lord-server still keeps of it; and nothing of it is ever on the disk
+const carryLeft = () => { let disk = 0; try { disk = lord.fs.read('.cache/lordos/theme-carry.json').length; } catch (e) { disk = 0; } return lord.themes.carried().length + disk; };
 if (step === 0) {
   setTimeout(() => { launchApp('files'); launchApp('editor'); }, 2500);
   setTimeout(() => {

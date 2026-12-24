@@ -22,7 +22,7 @@ function useTiming(e, ready) {
   const done = useRef(null);
   if (ready && done.current !== e?.path) {
     done.current = e?.path;
-    console.log(`quick-look: ${kindOf(e)} ${e.name} in ${Date.now() - t0.current} ms`);
+    console.log(`quick-look: ${kindOf(e)} in ${Date.now() - t0.current} ms`);
   }
 }
 

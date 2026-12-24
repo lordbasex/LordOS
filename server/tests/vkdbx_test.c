@@ -40,21 +40,25 @@ static pthread_cond_t tcv = PTHREAD_COND_INITIALIZER;
 static int held, released;                                 /* waiting for the finger */
 static void finger(void) { pthread_mutex_lock(&tmu); while (vault_test_async && !released) { held = 1; pthread_cond_wait(&tcv, &tmu); } held = 0; pthread_mutex_unlock(&tmu); }
 static void secret_of(int key, const uint8_t salt[32], uint8_t out[32]) { uint8_t k[32] = { (uint8_t)key, 77 }; crypto_blake2b_keyed(out, 32, k, 32, salt, 32); }
-int fido_hmac_secret(int fd, const char *pin, const uint8_t *cred, size_t cl, const uint8_t salt[32], uint8_t out[32], int ms, FidoStatusCb cb, void *ud) {
+int fido_hmac_secret(int fd, const char *rp, const char *pin, const uint8_t *cred, size_t cl, const uint8_t salt[32], uint8_t out[32], int ms, FidoStatusCb cb, void *ud) {
     (void)fd; (void)pin; (void)ms; (void)cb; (void)ud;
+    if (strcmp(rp, FIDO_RP_ID)) return FIDO_ERR_IO;          /* Passwords' keys, never a safe's */
     if (!cl || cred[0] != plugged) return FIDO_ERR_NO_CREDENTIAL;
     finger();
     if (!plugged) return FIDO_ERR_IO;
     secret_of(plugged, salt, out);
     return FIDO_OK;
 }
-int fido_make_credential(int fd, const char *pin, uint8_t *cred, size_t *cl, int ms, FidoStatusCb cb, void *ud) {
+int fido_make_credential(int fd, const char *rp, const char *pin, uint8_t *cred, size_t *cl, int ms, FidoStatusCb cb, void *ud) {
     (void)fd; (void)pin; (void)ms; (void)cb; (void)ud;
+    if (strcmp(rp, FIDO_RP_ID)) return FIDO_ERR_IO;
     finger();
     if (!plugged) return FIDO_ERR_IO;
     memset(cred, 0, 32); cred[0] = (uint8_t)plugged; vc_random(cred + 1, 31); *cl = 32;
     return FIDO_OK;
 }
+int fido_get_info(int fd, FidoInfo *info) { (void)fd; (void)info; return FIDO_ERR_IO; }      /* (these two: only safevault.c) */
+void fido_cancel(int fd) { (void)fd; }
 const char *fido_strerror(int e) { return e ? "error" : "ok"; }
 
 /* ---- a home, lord-server's side, and lord-vault's ---- */

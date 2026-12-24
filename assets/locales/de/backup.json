@@ -18,6 +18,8 @@
     "one": "{count} Maschine lief: ihre Datenträger in diesem Backup stammen aus dem vorherigen",
     "other": "{count} Maschinen liefen: ihre Datenträger in diesem Backup stammen aus dem vorherigen"
   },
+  "safeOpen": "{name}: geöffnet, nicht kopiert. Letzte Kopie: {when}",
+  "safeOpenNever": "{name}: geöffnet, noch nie kopiert. Schließe ihn, damit er im nächsten Backup enthalten ist.",
   "todayAt": "heute um {time}",
   "now": "Jetzt sichern",
   "pause": "Pausieren",

@@ -459,5 +459,7 @@
   "undo.why.noFolder": "Kohteen ”{name}” kansiota ei ole enää.",
   "undo.why.notEmpty": "Kansio ”{name}” ei ole enää tyhjä.",
   "undo.why.notInTrash": "”{name}” ei ole enää roskakorissa.",
-  "undo.partial": "Osa vaiheista oli jo tehty; mitään ei korvattu."
+  "undo.partial": "Osa vaiheista oli jo tehty; mitään ei korvattu.",
+  "kind.safe": "Kassakaappi",
+  "group.kind.safe": "Kassakaapit"
 }

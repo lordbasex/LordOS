@@ -32,6 +32,7 @@
     "other": "Uppackad till ”{name}” ({count} filer); {skipped} hoppades över av säkerhetsskäl"
   },
   "extractError": "Kunde inte packa upp ”{name}” ({error})",
+  "extractFirst": "Det går inte att öppna inifrån arkivet just nu. Packa upp arkivet först.",
   "opening": "Öppnar ”{name}”…",
   "loading": "Läser in…",
   "locked": "lösenordsskyddad",

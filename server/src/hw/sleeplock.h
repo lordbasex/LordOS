@@ -17,6 +17,9 @@
 void   sleeplock_start(void);           /* after sysbus_start */
 int    sleeplock_running(void);         /* started (on the system bus): it hears the wake itself */
 void   sleeplock_lock_sent(void);       /* lord.session.lock() sent a lock (js_sys.c) */
+/* start() on PrepareForSleep(true), whether or not this session is on the screen; the sleep then waits (within the same time)
+ * until busy() is 0: safes are closed before the computer sleeps (safe/safe.c) */
+void   sleeplock_set_wait(void (*start)(void), int (*busy)(void));
 void   sleeplock_monitor_taken(void);   /* RP_UNDISPLAY: lord-sessiond took the monitor (main.c) */
 double sleeplock_timeout(double now_ms);/* ms until the inhibitor must be let go anyway, or -1 */
 void   sleeplock_tick(double now_ms);

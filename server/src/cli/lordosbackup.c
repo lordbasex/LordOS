@@ -108,25 +108,24 @@ static const char *T(const char *key) { const char *s = lookup(&cli_lang, &cli_e
 static const char *TB(const char *key) { const char *s = lookup(&bk_lang, &bk_en, key); return s ? s : key; }
 
 /* key's text with placeholders ("name", value, ..., NULL) */
-static const char *say(const char *key, ...) {
+static const char *say_in(const char *(*text)(const char *), const char *key, va_list ap) {
     static char out[4][2048];
     static int slot;
     const char *kv[17];
     int n = 0;
-    va_list ap;
-    va_start(ap, key);
     while (n < 16) {
         const char *k = va_arg(ap, const char *);
         if (!k) break;
         kv[n++] = k;
         kv[n++] = va_arg(ap, const char *);
     }
-    va_end(ap);
     kv[n] = NULL;
     char *o = out[slot++ & 3];
-    mcli_fill(T(key), kv, o, sizeof out[0]);
+    mcli_fill(text(key), kv, o, sizeof out[0]);
     return o;
 }
+static const char *say(const char *key, ...) { va_list ap; va_start(ap, key); const char *s = say_in(T, key, ap); va_end(ap); return s; }
+static const char *say_app(const char *key, ...) { va_list ap; va_start(ap, key); const char *s = say_in(TB, key, ap); va_end(ap); return s; }
 
 /* text for a terminal: control characters (a file named with an escape sequence) become '?' */
 static void tputs_clean(const char *s, FILE *f) {
@@ -587,6 +586,16 @@ static int cmd_status(void) {
             printf("  (%s)", say("lastDetail", "files", num_text(json_num(last, "files", 0), b, sizeof b),
                                  "copied", num_text(json_num(last, "copied", 0), c, sizeof c),
                                  "size", bytes_text(json_num(last, "bytes", 0), d, sizeof d), NULL));
+        putchar('\n');
+    }
+    /* the safes that backup didn't copy because they were open, in the app's words */
+    const JVal *safes = last && json_num(last, "ok", 0) != 0 ? json_get(last, "safesOpen") : NULL;
+    for (const JVal *e = safes && safes->type == J_ARR ? safes->kid : NULL; e; e = e->next) {
+        const char *name = json_str(e, "name");
+        double at = json_num(e, "copied", 0);
+        if (!name) continue;
+        printf("%*s", w + 2, "");
+        tputs_clean(at > 0 ? say_app("safeOpen", "name", name, "when", time_text(at, a, sizeof a), NULL) : say_app("safeOpenNever", "name", name, NULL), stdout);
         putchar('\n');
     }
     label("label.next", w);

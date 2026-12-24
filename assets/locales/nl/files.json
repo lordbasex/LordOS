@@ -459,5 +459,7 @@
   "undo.why.noFolder": "De map van ‘{name}’ bestaat niet meer.",
   "undo.why.notEmpty": "De map ‘{name}’ is niet meer leeg.",
   "undo.why.notInTrash": "‘{name}’ staat niet meer in de prullenmand.",
-  "undo.partial": "Een deel van de stappen was al uitgevoerd; er is niets overschreven."
+  "undo.partial": "Een deel van de stappen was al uitgevoerd; er is niets overschreven.",
+  "kind.safe": "Kluis",
+  "group.kind.safe": "Kluizen"
 }

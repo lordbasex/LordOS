@@ -12,7 +12,7 @@ Cópias automáticas da sua pasta pessoal.
 ## Começar
 
 1. Em **Ajustes** do app escolha o **destino**: um disco externo (de preferência ext4) ou uma
-   pasta. As cópias são guardadas em `LordOS-Copias`.
+   pasta. As cópias são guardadas em `LordOS-Backups`.
 2. Escolha a **frequência**: a cada hora, a cada dia, a cada semana ou manual.
 3. **Copiar agora** faz a primeira.
 
@@ -27,13 +27,16 @@ Cópias automáticas da sua pasta pessoal.
 - Se for interrompida (o disco é desconectado, o computador desliga), a próxima continua de onde
   parou.
 - **Exclusões:** pastas que você não quer copiar. O cache e a Lixeira nunca são copiados.
+- **Cofres:** o que está aberto não é copiado, porque é um disco em uso. O app diz quais são e de quando é a última cópia
+  de cada um. Feche-o antes da próxima cópia. O que está dentro de um cofre aberto também não é copiado.
 - Roda com o seu usuário: não precisa de senha de administrador.
 
 ## Restaurar
 
 Em **Cópias** escolha a data e navegue como no Arquivos. Você pode **restaurar** um arquivo, uma
 pasta ou **tudo**. Se o arquivo já existir, os dois são mantidos (com “(restaurado)” no nome), a
-menos que você escolha substituir.
+menos que você escolha substituir. Um cofre aberto nunca é substituído: o restaurado fica ao lado.
 
-Ao terminar, um [aviso](help:notifications) conta como foi. A criptografia das cópias ainda não
-está disponível: se precisar, use um disco criptografado.
+Ao terminar, um [aviso](help:notifications) conta como foi.
+
+As cópias podem ser criptografadas com uma frase: **Ajustes → Criptografia**, antes da primeira cópia nesse destino.

@@ -18,6 +18,8 @@
     "one": "Mashine {count} ilikuwa ikiendeshwa: diski zake katika hifadhi rudufu hii ni za ile iliyotangulia",
     "other": "Mashine {count} zilikuwa zikiendeshwa: diski zake katika hifadhi rudufu hii ni za ile iliyotangulia"
   },
+  "safeOpen": "{name}: iko wazi, haikunakiliwa. Nakala ya mwisho: {when}",
+  "safeOpenNever": "{name}: iko wazi, haijawahi kunakiliwa. Ifunge ili iwe katika hifadhi rudufu ijayo.",
   "todayAt": "leo saa {time}",
   "now": "Hifadhi Nakala Sasa",
   "pause": "Sitisha",

@@ -113,6 +113,11 @@ With only LordOS and KeePassXC on the file, three small things:
 
 XML comments and an attachment that no entry refers to are not kept. No program we tried writes either.
 
+**A safe's password** (`docs/ENCRYPTED-DISKS.md` 4.4), when the person chose to keep it in Passwords, is an ordinary item of the
+category *Safe*, with the safe's file and its identity as fields. It is converted, moved and taken back like the rest, and
+"Open with Passwords" works with either kind of vault (`build/safe-vault-e2e`). Nothing the safe needs is only there: its header, with
+every way to open it, is in the safe's own file. In a `.kdbx`, other programs show that password to whoever has the vault's, like any other.
+
 **Mail's keys** (category *Mail keys*) are the hard case. Today a private key only leaves as an encrypted backup.
 Inside a `.kdbx`, whoever opens the file with its password in another program can see it, as a hidden attribute. It is
 the person's key and the person's password, but it changes a promise, so it is approval K7. Two rules go with it:
@@ -265,7 +270,7 @@ less than half a second do wait: a change is never answered as saved before it i
 | Any other folder of the person's, on this computer's disks | Yes |
 | A USB stick or another disk | Yes, with a note: Passwords only opens with the disk connected. On FAT and exFAT, whoever has the stick can copy the file |
 | A folder another program synchronises (Nextcloud, Dropbox, Syncthing) | Yes, with a note: changes made on two computers are merged, and the service sees the encrypted file. Not with that service's app from the Store: a Flatpak app doesn't see the vault (6.4) |
-| Inside a safe (`docs/ENCRYPTED-DISKS.md`) | Yes. Closing the safe locks Passwords first, and waits for the save. **Refused if that safe's password is kept in this vault**: neither would open |
+| Inside an open safe (`docs/ENCRYPTED-DISKS.md`) | **Refused** (`js_vault.c`'s `in_safe`), when it is chosen and again when it is used. A safe closes by itself when the screen locks, and a safe whose password is kept in the vault inside it could never be opened with it again. Doing it well (the safe waits for Passwords, and a vault never goes in a safe whose password it keeps) is K8, not approved |
 | LordOS's own cloud folders, network shares | Not in the first version. A save there is done later, by someone else, and can fail after it said yes. The sheet says why and suggests a synchronised folder |
 | `/tmp`, the Trash, folders of the system or of other people, folders shared with Android or the network, the Backups disk | Refused |
 | Loose in the home folder, outside any folder | Refused: a folder can be closed to other apps, and the home can't (6.4) |

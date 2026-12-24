@@ -153,7 +153,7 @@ function Dialog({ req }) {
       const opts = { name: secret ? '' : src.title || '', copies, color: hasColor ? color : 'monochrome', media: MEDIA[paper] };
       if (pages) opts.pages = pagesText;
       if (hasDuplex) opts.sides = duplex;
-      const r = await print.submit(dest, blob || src.path, opts);
+      const r = await print.submit(dest, blob || src.path, opts, { forget: secret });
       finish({ job: r.job, printer: dest });
     } catch (e) {
       setBusy(false);

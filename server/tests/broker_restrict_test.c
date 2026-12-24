@@ -77,6 +77,7 @@ void brokermail_conn_closed(int conn) { (void)conn; }
 void brokerspell_handle(int conn, int fd, uint32_t reqid, int op, char *payload, uint32_t len) { (void)conn; (void)fd; (void)reqid; (void)op; (void)payload; (void)len; }
 void brokerspell_conn_closed(int conn) { (void)conn; }
 void brokervoice_handle(int conn, int fd, uint32_t reqid, char *payload, uint32_t len) { (void)conn; (void)fd; (void)reqid; (void)payload; (void)len; }
+void brokersafe_handle(int conn, int fd, uint32_t reqid, const char *payload, uint32_t len) { (void)conn; (void)fd; (void)reqid; (void)payload; (void)len; }
 void brokervoice_conn_closed(int conn) { (void)conn; }
 void brokermail_tick(void) {}
 /* secret fields (sec/brokersecret.c, tested by build/brokersecret-test) */

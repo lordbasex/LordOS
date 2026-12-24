@@ -244,6 +244,8 @@ static int fs_local(const char *fs) {
 
 static int (*_Atomic shared_fn)(const char *dir);
 void vplace_set_shared(int (*fn)(const char *)) { shared_fn = fn; }
+static int (*_Atomic safe_fn)(const char *dir);
+void vplace_set_safe(int (*fn)(const char *)) { safe_fn = fn; }
 
 const char *vplace_check(const char *path, int existing, char *real, size_t n, unsigned *warn) {
     char dir[PATH_MAX], rdir[PATH_MAX], point[PATH_MAX], fs[64], cloud[PATH_MAX + 16];
@@ -267,9 +269,11 @@ const char *vplace_check(const char *path, int existing, char *real, size_t n, u
     if (!strncmp(fs, "fuse.rclone", 11)) return "cloud";
     snprintf(cloud, sizeof cloud, "%s/Cloud", g_home);
     if (under(rdir, cloud)) return "cloud";
-    /* SAFES (K8, docs/ENCRYPTED-DISKS.md; not in main yet): an open safe is ext4 on a mapped device under
-     * /media/<user>, so it passes here like any disk. What goes in this place when they are: refuse one whose password
-     * is kept in this vault, and have safe-close lock Passwords and wait for its save (vplace_handle "busy"). */
+    /* An open safe is ext4 on a mapped device under /media/<user>, like any disk, but it goes away when it closes, by itself too
+     * (the screen's lock): the vault would be locked inside, and with it the safe's own password when Passwords keeps it. Having it
+     * there, with the safe waiting for Passwords, is K8 (docs/PASSWORDS-KDBX.md 11), not approved yet */
+    int (*sf)(const char *) = safe_fn;
+    if (sf && sf(rdir)) return "safe";
     if (!strcmp(fs, "tmpfs") || !strcmp(fs, "ramfs") || !strcmp(fs, "devtmpfs")) return "temp";
     if (!fs_local(fs)) return "network";
     if (!fsops_allowed(rdir)) return !strncmp(rdir, "/tmp", 4) || !strncmp(rdir, "/var/tmp", 8) ? "temp" : "outside";

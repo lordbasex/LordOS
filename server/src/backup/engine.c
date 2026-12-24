@@ -8,6 +8,9 @@
  *   - fifos, sockets and devices are skipped;
  *   - a file is copied to "<name>.bkpart~" and renamed when done, so a final name is always a
  *     complete file (which is what makes resuming an interrupted run possible);
+ *   - holes stay holes: only what a file really holds is read and written (sparse_copy). Such a file is on the disk
+ *     (fsync) before it gets its final name: its size alone no longer says that it is complete;
+ *   - an open safe is never copied, not even one opened while it is being copied (engine.h);
  *   - deletion only happens inside the machine folder and with validated names;
  *   - virtual machines ("*.lordvm" folders, see engine.h): temporary files left out, a shared flock
  *     on the machine's lock while its folder is copied, and a running machine's disks carried over
@@ -22,17 +25,24 @@
 #include <fcntl.h>
 #include <ftw.h>
 #include <limits.h>
+#include <linux/fs.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <unistd.h>
 
 #define CHUNK (8u << 20)
 #define MAX_DEPTH 128
+#define BIG (1 << 20)                   /* from here on: worth sharing blocks with the previous copy, and worth an fsync on restore */
+#define DELTA 4096                      /* what is compared and written then: the block of the file systems that share */
+#ifndef USE_EVERY_MS
+#define USE_EVERY_MS 1000u              /* how often a file being copied is asked for again: is it an open safe now? */
+#endif
 
 /* The folder walks below recurse once per level, up to MAX_DEPTH. Their path buffers live on the heap, one block per
  * level, never in the frame: with PATH_MAX arrays on the stack a level took about 21 KB, and a home 22 levels deep
@@ -260,6 +270,14 @@ typedef struct {
         size_t len;                             /* strlen(rel) */
         char rel[PATH_MAX];
     } vm;
+    struct {                                    /* the file being copied */
+        int on, busy;                           /* busy: it is an open safe now */
+        dev_t dev;
+        ino_t ino;
+        uint64_t asked;                         /* ms */
+    } cur;
+    char (*ids)[BK_ID_LEN];                     /* the snapshots there were, oldest first */
+    int nids;
 } Walk;
 
 static int excluded(const Walk *w, const char *rel) {
@@ -292,61 +310,218 @@ static int try_link(const char *base, const char *rel, const struct stat *st, co
     return 0;                           /* EMLINK, EPERM (FAT/exFAT): copy instead */
 }
 
-static int enc_tick(void *ud, size_t n) {
-    Walk *w = ud;
-    w->r->bytes += n;
-    w->r->copied_bytes += n;
-    return check(w);
+static uint64_t mono_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000; }
+
+/* Is the file being copied an open safe? Asked by its device and inode, never by a path. now = 0: at most once a second */
+static int cur_busy(Walk *w, int now) {
+    if (!w->cur.on || w->cur.busy || !w->r->in_use) return w->cur.busy;
+    uint64_t t = mono_ms();
+    if (!now && w->cur.asked + USE_EVERY_MS > t) return 0;
+    w->cur.asked = t;
+    return w->cur.busy = w->r->in_use(w->r, w->cur.dev, w->cur.ino) != 0;
 }
 
-/* -1 file error, -2 out of space (fatal), 1 interrupted, 0 ok */
-static int copy_data(Walk *w, int in, int out) {
-    char *buf = NULL;
-    int use_cfr = 1;
-    for (;;) {
-        ssize_t k;
-        if (use_cfr) {
-            k = copy_file_range(in, NULL, out, NULL, CHUNK, 0);
-            if (k < 0 && (errno == EXDEV || errno == EINVAL || errno == ENOSYS || errno == EOPNOTSUPP || errno == EBADF)) {
-                use_cfr = 0;
-                continue;
-            }
-        } else {
-            if (!buf && !(buf = malloc(1 << 20))) return -1;
-            k = read(in, buf, 1 << 20);
-            for (ssize_t o = 0; k > 0 && o < k;) {
-                ssize_t wr = write(out, buf + o, (size_t)(k - o));
-                if (wr < 0 && errno == EINTR) continue;
-                if (wr <= 0) { k = -1; break; }
-                o += wr;
-            }
-        }
+/* all: how far it got, holes included; data: what was written. != 0 stops */
+typedef int (*Tick)(void *ud, uint64_t all, uint64_t data);
+
+static int walk_tick(void *ud, uint64_t all, uint64_t data) {
+    Walk *w = ud;
+    w->r->bytes += all;
+    w->r->copied_bytes += data;
+    return check(w) || cur_busy(w, 0);
+}
+static int enc_tick(void *ud, size_t n) { return walk_tick(ud, n, n); }
+
+static int no_room(int e) { return e == ENOSPC || e == EDQUOT; }
+
+static int pwrite_all(int fd, const char *b, size_t n, off_t at) {
+    while (n) {
+        ssize_t k = pwrite(fd, b, n, at);
         if (k < 0 && errno == EINTR) continue;
-        if (k < 0) { int e = errno; free(buf); return e == ENOSPC || e == EDQUOT ? -2 : -1; }
-        if (k == 0) break;
-        w->r->bytes += (uint64_t)k;
-        w->r->copied_bytes += (uint64_t)k;
-        if (check(w)) { free(buf); return 1; }
+        if (k <= 0) return k < 0 && no_room(errno) ? -2 : -1;
+        b += k; at += k; n -= (size_t)k;
     }
-    free(buf);
     return 0;
 }
 
-static int copy_file(Walk *w, const char *src, const char *dst, const struct stat *st) {
+/* From at (< end): is it data or a hole there, and up to where? A file system that can't say: all data */
+static int next_part(int fd, off_t at, off_t end, off_t *to) {
+    off_t d = lseek(fd, at, SEEK_DATA);
+    if (d < 0 && errno == ENXIO) { *to = end; return 0; }           /* nothing but a hole is left */
+    if (d > at) { *to = d < end ? d : end; return 0; }
+    off_t h = d < 0 ? end : lseek(fd, at, SEEK_HOLE);
+    *to = h > at && h < end ? h : end;
+    return 1;
+}
+
+/* in into out, an empty file: the same bytes, and the same holes. *holes: it has some, and then its size was set, not
+ * reached by writing. -1 file error, -2 out of space, 1 stopped, 0 ok */
+static int sparse_copy(int in, int out, Tick tick, void *ud, int *holes) {
+    struct stat st;
+    *holes = 0;
+    if (fstat(in, &st)) return -1;
+    off_t at = 0, end = st.st_size, to;
+    char *buf = NULL;
+    int use_cfr = 1, r = 0;
+    while (at < end && !r) {
+        if (!next_part(in, at, end, &to)) {
+            *holes = 1;
+            r = tick(ud, (uint64_t)(to - at), 0) ? 1 : 0;
+            at = to;
+            continue;
+        }
+        while (at < to && !r) {
+            ssize_t k;
+            size_t want = to - at < (off_t)CHUNK ? (size_t)(to - at) : CHUNK;
+            if (use_cfr) {
+                off_t i = at, o = at;
+                k = copy_file_range(in, &i, out, &o, want, 0);
+                if (k < 0 && (errno == EXDEV || errno == EINVAL || errno == ENOSYS || errno == EOPNOTSUPP || errno == EBADF)) { use_cfr = 0; continue; }
+                if (k < 0 && errno != EINTR) { r = no_room(errno) ? -2 : -1; break; }
+            } else {
+                if (!buf && !(buf = malloc(BIG))) { r = -1; break; }
+                k = pread(in, buf, want < BIG ? want : BIG, at);
+                if (k < 0 && errno != EINTR) { r = -1; break; }
+                if (k > 0 && (r = pwrite_all(out, buf, (size_t)k, at))) break;
+            }
+            if (k < 0) continue;
+            if (k == 0) { end = to = at; break; }                   /* it was cut short meanwhile */
+            at += k;
+            r = tick(ud, (uint64_t)k, (uint64_t)k) ? 1 : 0;
+        }
+    }
+    free(buf);
+    if (!r && *holes && ftruncate(out, end)) r = no_room(errno) ? -2 : -1;
+    return r;
+}
+
+/* On a file system that shares blocks between files (Btrfs, XFS): out starts as the previous copy, taking no space, and
+ * only the blocks that differ are written. What is stored is a file like any other. 2: not here, out is empty; else as
+ * sparse_copy. Every block is compared, so a previous copy that went bad is put right */
+static int share_copy(int in, int prev, int out, Tick tick, void *ud) {
+    struct stat st;
+    if (fstat(in, &st) || ioctl(out, FICLONE, prev)) return 2;
+    char *a = malloc(2 * BIG), *b = a ? a + BIG : NULL;
+    off_t at = 0, end = st.st_size, to;
+    int r = !a ? -1 : ftruncate(out, end) ? (no_room(errno) ? -2 : -1) : 0;
+    while (at < end && !r) {
+        if (!next_part(in, at, end, &to)) {
+            if (fallocate(out, FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE, at, to - at)) { r = no_room(errno) ? -2 : errno == EOPNOTSUPP ? 2 : -1; break; }
+            r = tick(ud, (uint64_t)(to - at), 0) ? 1 : 0;
+            at = to;
+            continue;
+        }
+        size_t n = 0, m = 0, want = to - at < BIG ? (size_t)(to - at) : BIG, wrote = 0;
+        while (n < want) {
+            ssize_t k = pread(in, a + n, want - n, at + (off_t)n);
+            if (k < 0 && errno == EINTR) continue;
+            if (k < 0) r = -1;
+            if (k <= 0) break;
+            n += (size_t)k;
+        }
+        if (r) break;
+        if (!n) { if (ftruncate(out, at)) r = -1; break; }          /* it was cut short meanwhile */
+        while (m < n) {                                             /* what can't be read of the previous copy differs */
+            ssize_t k = pread(prev, b + m, n - m, at + (off_t)m);
+            if (k < 0 && errno == EINTR) continue;
+            if (k <= 0) break;
+            m += (size_t)k;
+        }
+        for (size_t o = 0; o < n && !r;) {
+            size_t e = o;
+            while (e < n && (e + DELTA > m || memcmp(a + e, b + e, n - e < DELTA ? n - e : DELTA))) e += DELTA;
+            if (e > n) e = n;
+            if (e > o) { r = pwrite_all(out, a + o, e - o, at + (off_t)o); wrote += e - o; }
+            o = e + DELTA;
+        }
+        at += (off_t)n;
+        if (!r) r = tick(ud, n, wrote) ? 1 : 0;
+    }
+    free(a);
+    if (r == 2 && ftruncate(out, 0)) r = -1;
+    return r;
+}
+
+/* The folder rel of a snapshot ("" its top), opened one folder at a time without following links. -1: none */
+static int snap_dir(const char *base, const char *rel) {
+    int fd = base[0] ? open(base, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) : -1;
+    char tmp[PATH_MAX], *save = NULL;
+    snprintf(tmp, sizeof tmp, "%s", rel);
+    for (char *tok = strtok_r(tmp, "/", &save); tok && fd >= 0; tok = strtok_r(NULL, "/", &save)) {
+        int nfd = openat(fd, tok, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        close(fd);
+        fd = nfd;
+    }
+    return fd;
+}
+/* The folder that holds rel in a snapshot, and rel's name in it */
+static int snap_parent(const char *base, const char *rel, const char **name) {
+    char dir[PATH_MAX];
+    const char *slash = strrchr(rel, '/');
+    *name = slash ? slash + 1 : rel;
+    if (pathf(dir, sizeof dir, "%.*s", (int)(slash ? slash - rel : 0), rel)) return -1;
+    return snap_dir(base, dir);
+}
+/* The last copy of rel: what an interrupted run had copied, else the previous snapshot's. An open fd, or -1 */
+static int prev_file(const Walk *w, const char *rel) {
+    const char *bases[2] = { w->link1, w->link2 }, *name;
+    for (int i = 0; i < 2; i++) {
+        int d = snap_parent(bases[i], rel, &name), fd = d < 0 ? -1 : openat(d, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
+        struct stat st;
+        if (d >= 0) close(d);
+        if (fd >= 0 && !fstat(fd, &st) && S_ISREG(st.st_mode)) return fd;
+        if (fd >= 0) close(fd);
+    }
+    return -1;
+}
+
+static int is_luks(int fd) {
+    char m[6];
+    return pread(fd, m, sizeof m, 0) == (ssize_t)sizeof m && !memcmp(m, "LUKS\xba\xbe", sizeof m);
+}
+
+/* -1 file error, -2 out of space (fatal), 1 interrupted, R_BUSY an open safe: not copied, 0 ok */
+#define R_BUSY 3
+static int copy_file_at(Walk *w, const char *rel, const char *src, const char *dst);
+static int copy_file(Walk *w, const char *rel, const char *src, const char *dst) {
+    w->cur.on = w->cur.busy = 0;
+    int r = copy_file_at(w, rel, src, dst);
+    w->cur.on = w->cur.busy = 0;            /* what comes next, its last copy too, isn't that file */
+    return r;
+}
+static int copy_file_at(Walk *w, const char *rel, const char *src, const char *dst) {
     char tmp[PATH_MAX];
     if (pathf(tmp, sizeof tmp, "%s.bkpart~", dst)) return -1;
+    uint64_t before = w->r->bytes;
     for (int attempt = 0; attempt < 3; attempt++) {
         int in = open(src, O_RDONLY | O_NOFOLLOW | O_NOCTTY | O_CLOEXEC);
         if (in < 0) return -1;
         struct stat a;
         if (fstat(in, &a) || !S_ISREG(a.st_mode)) { close(in); return -1; }
-        int out = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
-        if (out < 0) { int e = errno; close(in); return e == ENOSPC || e == EDQUOT ? -2 : -1; }
+        w->cur.on = a.st_size >= BK_SAFE_MIN;
+        w->cur.dev = a.st_dev;
+        w->cur.ino = a.st_ino;
+        if (cur_busy(w, 1)) { close(in); return R_BUSY; }
+        int out = open(tmp, O_RDWR | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+        if (out < 0) { int e = errno; close(in); return no_room(e) ? -2 : -1; }
         posix_fadvise(in, 0, 0, POSIX_FADV_SEQUENTIAL);
-        uint64_t before = w->r->bytes;
-        int r = w->r->key ? bkc_encrypt_fd(in, out, w->r->key, enc_tick, w) : copy_data(w, in, out);
+        int r = 2, set = 0, prev = -1;
+        struct stat o;
+        if (w->r->key) r = bkc_encrypt_fd(in, out, w->r->key, enc_tick, w);
+        else {
+            /* (between two files of the same file system, copy_file_range shares what can be shared) */
+            if (a.st_size >= BIG && !fstat(out, &o) && o.st_dev != a.st_dev && (prev = prev_file(w, rel)) >= 0) {
+                r = share_copy(in, prev, out, walk_tick, w);
+                set = r != 2;
+                posix_fadvise(prev, 0, 0, POSIX_FADV_DONTNEED);
+                close(prev);
+            }
+            if (r == 2) { w->r->bytes = before; r = sparse_copy(in, out, walk_tick, w, &set); }
+        }
         struct stat b;
         int changed = !fstat(in, &b) && (b.st_size != a.st_size || b.st_mtim.tv_sec != a.st_mtim.tv_sec || b.st_mtim.tv_nsec != a.st_mtim.tv_nsec);
+        if (cur_busy(w, 1)) r = R_BUSY;                             /* opened while it was copied */
+        else if (!r && changed && attempt == 2 && is_luks(in)) r = R_BUSY;    /* opened and closed, or its ways changed, three times over */
         /* do not pollute the desktop's page cache with the copy */
         posix_fadvise(in, 0, 0, POSIX_FADV_DONTNEED);
         if (r == 0) {
@@ -354,15 +529,16 @@ static int copy_file(Walk *w, const char *src, const char *dst, const struct sta
             struct timespec ts[2] = { a.st_atim, a.st_mtim };
             futimens(out, ts);
             /* no fsync per file (too slow with many small files): syncfs at the end, before the
-             * snapshot is renamed */
+             * snapshot is renamed. But a file whose size was set has it before its data: after a power
+             * cut a resumed run would take it for a complete one */
+            if (set && (!changed || attempt == 2) && fsync(out)) r = no_room(errno) ? -2 : -1;
             posix_fadvise(out, 0, 0, POSIX_FADV_DONTNEED);
         }
         close(in);
         if (close(out) && r == 0) r = -1;
-        if (r != 0) { unlink(tmp); return r; }
+        if (r != 0) { unlink(tmp); if (r == R_BUSY) w->r->bytes = before; return r; }
         if (changed && attempt < 2) { w->r->bytes = before; continue; }   /* changed while being copied */
         if (rename(tmp, dst)) { unlink(tmp); return -1; }
-        (void)st;
         return 0;
     }
     return -1;
@@ -522,6 +698,81 @@ static int vm_is_disks(const Walk *w, const char *rel) {
     return !strncmp(rel, w->vm.rel, w->vm.len) && rel[w->vm.len] == '/' && !strcmp(rel + w->vm.len + 1, "disks");
 }
 
+/* The file name of the snapshot folder sfd (st: its lstat) into dst, as it is stored (already encrypted, if the destination
+ * is): a hard link, or a copy where there are none (FAT). tmp: PATH_MAX of the caller's */
+static void carry_file(Walk *w, int sfd, const char *name, const struct stat *st, const char *dst, char *tmp) {
+    int ok = linkat(sfd, name, AT_FDCWD, dst, 0) == 0;
+    if (!ok && errno == EEXIST) { unlink(dst); ok = linkat(sfd, name, AT_FDCWD, dst, 0) == 0; }
+    if (ok) {
+        w->r->linked++;
+        w->r->bytes += (uint64_t)st->st_size;
+        return;
+    }
+    int in = openat(sfd, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC), out = -1, r = -1, set = 0;
+    struct stat a;
+    if (in >= 0 && !fstat(in, &a) && S_ISREG(a.st_mode) && !pathf(tmp, PATH_MAX, "%s.bkpart~", dst) &&
+        (out = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600)) >= 0) {
+        r = sparse_copy(in, out, walk_tick, w, &set);
+        if (!r) {
+            fchmod(out, a.st_mode & 07777);
+            struct timespec ts[2] = { a.st_atim, a.st_mtim };
+            futimens(out, ts);
+            if (set && fsync(out)) r = no_room(errno) ? -2 : -1;
+        }
+        if (close(out) && !r) r = -1;
+        if (!r && rename(tmp, dst)) r = -1;
+        if (r) unlink(tmp);
+    }
+    if (in >= 0) close(in);
+    if (r == -2) { w->fatal = 1; lerr_set(w->r->error, sizeof w->r->error, "backup.noSpace", NULL); }
+    else if (r == 0) w->r->copied++;
+    else if (r < 0) w->r->errors++;
+}
+
+/* When a snapshot's copy of rel was made (st: its lstat; name in the folder dfd): the date of the oldest snapshot with that
+ * same copy, or of the file itself when it is older (that snapshot may have been deleted since) */
+static time_t copied_when(const Walk *w, const char *rel, int dfd, const char *name, const struct stat *st) {
+    time_t t = 0;
+    for (int i = w->nids - 1; i >= 0; i--) {
+        char p[PATH_MAX];
+        struct stat o;
+        if (pathf(p, sizeof p, "%s/%s/%s", w->r->machine, w->ids[i], rel) || lstat(p, &o)) break;
+        if ((o.st_dev != st->st_dev || o.st_ino != st->st_ino) &&
+            (o.st_size != st->st_size || o.st_mtim.tv_sec != st->st_mtim.tv_sec || o.st_mtim.tv_nsec != st->st_mtim.tv_nsec)) break;
+        t = bk_id_time(w->ids[i]);
+    }
+    struct statx x;
+    if (!statx(dfd, name, AT_SYMLINK_NOFOLLOW, STATX_BTIME, &x) && (x.stx_mask & STATX_BTIME) && x.stx_btime.tv_sec > 0 && (t <= 0 || x.stx_btime.tv_sec < t))
+        t = (time_t)x.stx_btime.tv_sec;
+    return t > 0 ? t : st->st_mtim.tv_sec;
+}
+
+/* rel is an open safe: its last copy (an interrupted run's, else the previous snapshot's) goes into this snapshot too, or
+ * deleting the old ones would lose it. Told in safes[] */
+static void keep_safe(Walk *w, const char *rel, const struct stat *src, const char *dst, char *tmp) {
+    const char *bases[2] = { w->link1, w->link2 }, *name = rel;
+    time_t when = 0;
+    for (int i = 0; i < 2 && !when; i++) {
+        struct stat st;
+        int d = snap_parent(bases[i], rel, &name);
+        if (d < 0) continue;
+        if (!fstatat(d, name, &st, AT_SYMLINK_NOFOLLOW) && S_ISREG(st.st_mode)) {
+            when = copied_when(w, rel, d, name, &st);
+            carry_file(w, d, name, &st, dst, tmp);
+        }
+        close(d);
+    }
+    if (!when) w->r->bytes += (uint64_t)src->st_size;
+    if (w->r->safes_open < BK_SAFES) {
+        char raw[NAME_MAX + 1];
+        size_t n = strlen(name);
+        snprintf(raw, sizeof raw, "%.*s", (int)(ends_with(name, ".safe") ? n - 5 : n), name);
+        vm_clean_name(raw, w->r->safes[w->r->safes_open].name, BK_VM_NAME);
+        w->r->safes[w->r->safes_open].copied = when;
+    }
+    w->r->safes_open++;
+}
+
 /* A running machine's disks: the previous snapshot's copy (sfd: that disks/ folder) is linked into
  * dst. A link is never followed and temporary names are skipped; where hard links are not possible
  * (FAT) the stored file is copied as it is (already encrypted, if the destination is). */
@@ -577,31 +828,7 @@ static void vm_carry_at(Walk *w, int sfd, const char *dst, const char *rel, int 
         } else if (S_ISREG(st.st_mode)) {
             if (w->r->progress) w->r->progress(w->r, rp);
             w->r->files++;
-            int ok = linkat(sfd, names[i], AT_FDCWD, dp, 0) == 0;
-            if (!ok && errno == EEXIST) { unlink(dp); ok = linkat(sfd, names[i], AT_FDCWD, dp, 0) == 0; }
-            if (ok) {
-                w->r->linked++;
-                w->r->bytes += (uint64_t)st.st_size;
-            } else {
-                int in = openat(sfd, names[i], O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC), out = -1, r = -1;
-                struct stat a;
-                if (in >= 0 && !fstat(in, &a) && S_ISREG(a.st_mode) && !pathf(tmp, PATH_MAX, "%s.bkpart~", dp) &&
-                    (out = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600)) >= 0) {
-                    r = copy_data(w, in, out);
-                    if (!r) {
-                        fchmod(out, a.st_mode & 07777);
-                        struct timespec ts[2] = { a.st_atim, a.st_mtim };
-                        futimens(out, ts);
-                    }
-                    if (close(out) && !r) r = -1;
-                    if (!r && rename(tmp, dp)) r = -1;
-                    if (r) unlink(tmp);
-                }
-                if (in >= 0) close(in);
-                if (r == -2) { w->fatal = 1; lerr_set(w->r->error, sizeof w->r->error, "backup.noSpace", NULL); }
-                else if (r == 0) w->r->copied++;
-                else if (r < 0) w->r->errors++;
-            }
+            carry_file(w, sfd, names[i], &st, dp, tmp);
         } else if (S_ISLNK(st.st_mode)) {
             ssize_t k = readlinkat(sfd, names[i], target, PATH_MAX - 1);
             w->r->files++;
@@ -620,21 +847,8 @@ static void vm_carry_at(Walk *w, int sfd, const char *dst, const char *rel, int 
 /* The previous copy of rel (a running machine's disks/), opened one folder at a time without
  * following links: from the previous snapshot, else from an interrupted run. -1: none. */
 static int vm_prev_disks(const Walk *w, const char *rel) {
-    const char *bases[2] = { w->link2, w->link1 };
-    for (int i = 0; i < 2; i++) {
-        if (!bases[i][0]) continue;
-        int fd = open(bases[i], O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-        char tmp[PATH_MAX];
-        snprintf(tmp, sizeof tmp, "%s", rel);
-        char *save = NULL;
-        for (char *tok = strtok_r(tmp, "/", &save); tok && fd >= 0; tok = strtok_r(NULL, "/", &save)) {
-            int nfd = openat(fd, tok, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-            close(fd);
-            fd = nfd;
-        }
-        if (fd >= 0) return fd;
-    }
-    return -1;
+    int fd = snap_dir(w->link2, rel);
+    return fd >= 0 ? fd : snap_dir(w->link1, rel);
 }
 
 static void walk(Walk *w, const char *rel, int depth);
@@ -682,13 +896,15 @@ static void entry_at(Walk *w, const char *rel, int depth, char *buf) {
             w->r->bytes += (uint64_t)st.st_size;
             return;
         }
-        int r = copy_file(w, src, dst, &st);
-        if (r == -2) {
-            /* out of space: delete old snapshots (never the newest) and retry once */
-            if (bk_prune(w->r->machine, time(NULL), (uint64_t)st.st_size + (w->r->min_free ? w->r->min_free : (512u << 20))) > 0)
-                r = copy_file(w, src, dst, &st);
-            if (r == -2) { w->fatal = 1; lerr_set(w->r->error, sizeof w->r->error, "backup.noSpace", NULL); return; }
-        }
+        int r = copy_file(w, rel, src, dst);
+        /* out of space: delete old snapshots (never the newest) and retry. First for what the file really takes; for its
+         * whole size only if the destination turned out not to keep holes */
+        uint64_t whole = (uint64_t)st.st_size, takes = (uint64_t)st.st_blocks * 512, room = w->r->min_free ? w->r->min_free : (512u << 20);
+        if (w->r->key || takes > whole) takes = whole;
+        if (r == -2 && bk_prune(w->r->machine, time(NULL), takes + room) > 0) r = copy_file(w, rel, src, dst);
+        if (r == -2 && takes < whole && bk_prune(w->r->machine, time(NULL), whole + room) > 0) r = copy_file(w, rel, src, dst);
+        if (r == -2) { w->fatal = 1; lerr_set(w->r->error, sizeof w->r->error, "backup.noSpace", NULL); return; }
+        if (r == R_BUSY) { keep_safe(w, rel, &st, dst, target); return; }
         if (r == 0) w->r->copied++;
         else if (r < 0) w->r->errors++;
         return;
@@ -758,6 +974,7 @@ int bk_snapshot(BkRun *r, time_t now) {
     r->total_files = r->total_bytes = 0;
     r->vm_busy = r->vm_left_out = 0;
     r->vm_nnames = 0;
+    r->safes_open = 0;
     r->error[0] = r->id[0] = 0;
     static Walk w;
     memset(&w, 0, sizeof w);
@@ -777,6 +994,8 @@ int bk_snapshot(BkRun *r, time_t now) {
 
     static char ids[BK_MAX_SNAPS][BK_ID_LEN];
     int n = bk_list(r->machine, ids, BK_MAX_SNAPS);
+    w.ids = ids;
+    w.nids = n;
     bk_id_make(now, r->id);
     while (n && strcmp(r->id, ids[n - 1]) <= 0) bk_id_make(++now, r->id);   /* always later than the previous one */
     if (n) pathf(w.link2, sizeof w.link2, "%s/%s", r->machine, ids[n - 1]);
@@ -894,44 +1113,49 @@ static int rest_tick(void *ud, size_t n) {
     x->o->bytes += n;
     return rcancel(x);
 }
+static int rest_part(void *ud, uint64_t all, uint64_t data) { (void)data; return rest_tick(ud, (size_t)all); }
 
-static int restore_file(Rest *x, const char *src, const char *dst, const struct stat *st) {
+/* An open safe's file is never replaced: what is written to the safe afterwards would go to a file without a name */
+static int in_use_now(const char *dst) {
+    char parent[PATH_MAX], real[PATH_MAX], full[PATH_MAX + NAME_MAX + 2];
+    if (pathf(parent, sizeof parent, "%s", dst)) return 1;
+    char *slash = strrchr(parent, '/');
+    if (!slash || slash == parent) return 1;
+    *slash = 0;
+    if (!realpath(parent, real) || pathf(full, sizeof full, "%s/%s", real, slash + 1)) return 1;
+    return fsops_in_use(full);
+}
+
+/* *beside: an open safe was there by the time the copy was done, so the copy went next to it */
+static int restore_file(Rest *x, const char *src, const char *dst, const struct stat *st, int *beside) {
     char tmp[PATH_MAX];
     if (pathf(tmp, sizeof tmp, "%s.bkpart~", dst)) return -1;
     int in = open(src, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
     if (in < 0) return -1;
-    int out = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_EXCL | O_CLOEXEC, 0600);
-    if (out < 0 && errno == EEXIST) { unlink(tmp); out = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_EXCL | O_CLOEXEC, 0600); }
+    int out = open(tmp, O_RDWR | O_CREAT | O_TRUNC | O_NOFOLLOW | O_EXCL | O_CLOEXEC, 0600);
+    if (out < 0 && errno == EEXIST) { unlink(tmp); out = open(tmp, O_RDWR | O_CREAT | O_TRUNC | O_NOFOLLOW | O_EXCL | O_CLOEXEC, 0600); }
     if (out < 0) { close(in); return -1; }
-    int r = 0;
+    int r = 0, holes = 0;
     if (x->o->key) {
-        r = bkc_decrypt_fd(in, out, x->o->key, rest_tick, x);
+        r = bkc_decrypt_fd(in, out, x->o->key, rest_tick, x);        /* 64 KiB of zeros comes back as a hole */
         if (r == -3) lerr_set(x->o->error, sizeof x->o->error, "backup.verifyFailed", NULL);
-        if (r < 0) r = -1;
-    } else {
-        char *buf = malloc(1 << 20);
-        r = buf ? 0 : -1;
-        while (!r) {
-            ssize_t k = read(in, buf, 1 << 20);
-            if (k < 0 && errno == EINTR) continue;
-            if (k < 0) { r = -1; break; }
-            if (k == 0) break;
-            for (ssize_t o = 0; o < k;) {
-                ssize_t w = write(out, buf + o, (size_t)(k - o));
-                if (w < 0 && errno == EINTR) continue;
-                if (w <= 0) { r = -1; break; }
-                o += w;
-            }
-            x->o->bytes += (uint64_t)k;
-            if (rcancel(x)) r = 1;
-        }
-        free(buf);
-    }
+    } else r = sparse_copy(in, out, rest_part, x, &holes);
+    if (r == -2) lerr_set(x->o->error, sizeof x->o->error, "backup.noSpace", NULL);
+    if (r < 0) r = -1;
     fchmod(out, st->st_mode & 07777);
     struct timespec ts[2] = { st->st_atim, st->st_mtim };
     futimens(out, ts);
+    /* its final name only once it is on the disk: after a power cut, one with its size and date but not all its data would be
+     * taken for a restored one. Small files without holes don't have that problem (their size comes with their data) */
+    struct stat o;
+    if (!r && (fstat(out, &o) || o.st_size >= BIG || lseek(out, 0, SEEK_HOLE) < o.st_size) && fsync(out)) r = -1;
     close(in);
     if (close(out) && !r) r = -1;
+    char alt[PATH_MAX];
+    if (!r && !lstat(dst, &o) && in_use_now(dst)) {
+        if (alt_name(dst, x->suffix, alt, sizeof alt)) r = -1;
+        else { dst = alt; *beside = 1; }
+    }
     if (r || rename(tmp, dst)) { unlink(tmp); return r ? r : -1; }
     return 0;
 }
@@ -954,7 +1178,7 @@ static void restore_entry_at(Rest *x, const char *src, const char *dst, int dept
 
     if (S_ISDIR(st.st_mode)) {
         if (exists && !S_ISDIR(cur.st_mode)) {
-            if (x->replace) { if (unlink(dst)) { x->o->errors++; return; } x->o->replaced++; exists = 0; }
+            if (x->replace && !in_use_now(dst)) { if (unlink(dst)) { x->o->errors++; return; } x->o->replaced++; exists = 0; }
             else if (alt_name(dst, x->suffix, target, PATH_MAX)) { x->o->errors++; return; }
             else { x->o->kept_both++; exists = 0; }
         }
@@ -992,13 +1216,16 @@ static void restore_entry_at(Rest *x, const char *src, const char *dst, int dept
             x->o->skipped++;                    /* identical: nothing to do */
             return;
         }
-        if (S_ISDIR(cur.st_mode) || !x->replace) {
+        if (S_ISDIR(cur.st_mode) || !x->replace || in_use_now(dst)) {
             if (alt_name(dst, x->suffix, target, PATH_MAX)) { x->o->errors++; return; }
             x->o->kept_both++;
         } else x->o->replaced++;
     }
-    int r;
-    if (S_ISREG(st.st_mode)) r = restore_file(x, src, target, &st);
+    int r, beside = 0, over = exists && !strcmp(target, dst);
+    if (S_ISREG(st.st_mode)) {
+        r = restore_file(x, src, target, &st, &beside);
+        if (beside) { x->o->kept_both++; if (over) x->o->replaced--; }
+    }
     else {
         ssize_t k = readlink(src, l, PATH_MAX - 1);
         r = -1;
@@ -1068,6 +1295,10 @@ int bk_restore(const char *machine, const char *id, const char *rel, const char 
         }
         if (!tok || pathf(dst, sizeof dst, "%s/%s", cur, tok)) return -1;
         restore_entry(&x, src, dst, 0);
+    }
+    if (out->files) {                   /* said to be done: on the disk */
+        int bfd = open(breal, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        if (bfd >= 0) { syncfs(bfd); close(bfd); }
     }
     if (rcancel(&x)) return 1;
     return 0;

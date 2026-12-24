@@ -32,6 +32,7 @@
     "other": "Imetolewa kwenda “{name}” (faili {count}); {skipped} zimerukwa kwa usalama"
   },
   "extractError": "Imeshindwa kutoa “{name}” ({error})",
+  "extractFirst": "Hii haiwezi kufunguliwa kutoka ndani ya kifurushi kwa sasa. Toa kifurushi kwanza.",
   "opening": "Inafungua “{name}”…",
   "loading": "Inapakia…",
   "locked": "imelindwa kwa nenosiri",

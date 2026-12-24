@@ -1,9 +1,9 @@
 // archive.js — archives in Files: browse them like a folder, open or view a file inside
-// (only that one is extracted, to the cache), "Extract Here" and "Compress". The work is done by
+// (only that one is extracted: placeFor), "Extract Here" and "Compress". The work is done by
 // the confined helper lord-doc (libarchive), which never writes outside the destination folder
 // (see docs/DOCUMENTS.md).
 //   location: { type: 'archive', path: '/…/photos.zip', inner: 'folder/sub' }
-import { archive, createStore, fs } from '@lordos/sdk';
+import { archive, createStore, fs, safes, t } from '@lordos/sdk';
 import { bump, freeName } from './ops.js';
 
 const lists = new Map();            // path → { mtime, state: 'loading' | 'ok' | 'error', dirs, info, error }
@@ -44,26 +44,34 @@ export function archiveEntries(loc) {
 }
 export const archiveState = (path) => lists.get(path) || null;
 
-// cache folder for what is extracted from this archive (one per path and date)
-function cacheDir(file) {
+// Where what is looked at inside an archive goes: the archive's own disk when that is a safe (lord-server empties it when the safe opens), or it
+// would stay in the home, readable, after the safe closed; the cache otherwise (lord-server empties it when a session starts). null: it has to be
+// extracted somewhere chosen. That is: in a safe where that folder can't be (a link was left with its name), or, once a safe has been open, an archive
+// that isn't known to be outside one (a network folder, a disk that is gone)
+function placeFor(file, name) {
+  if (safes.mountHolding(file)) { const dir = safes.seenIn(file, name); return dir ? { dir, to: name, existing: 'safe' } : null; }
+  if (safes.names(file)) return null;
+  let dir = fs.home();
+  for (const p of ['.cache', 'lordos', 'archives', name]) { dir = `${dir}/${p}`; try { fs.mkdir(dir); } catch (e) { /* already there */ } }
+  return { dir, to: dir, existing: true };
+}
+// one folder per archive's path and date
+const nameOf = (file) => {
   let h = 2166136261;
   const key = `${file}|${lists.get(file)?.mtime || 0}`;
   for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
-  for (const p of ['.cache', '.cache/lordos', '.cache/lordos/archives']) { try { fs.mkdir(p); } catch (e) { /* already there */ } }
-  const dir = `${fs.home()}/.cache/lordos/archives/${h.toString(16)}`;
-  try { fs.mkdir(dir); } catch (e) { /* already there */ }
-  return dir;
-}
+  return h.toString(16);
+};
 
-// Extracts an entry to the cache and returns its real path (to open or view it).
-const extracted = new Map();
+// Extracts an entry and returns its real path (to open or view it).
 export async function extractEntry(e) {
-  const dir = cacheDir(e.arc.file);
-  const real = `${dir}/${e.arc.inner}`;
-  if (extracted.get(real)) return real;
-  try { fs.stat(real); extracted.set(real, true); return real; } catch (err) { /* it has to be extracted */ }
-  await archive.extract(e.arc.file, dir, { only: [e.arc.inner], existing: true });
-  extracted.set(real, true);
+  const place = placeFor(e.arc.file, nameOf(e.arc.file));
+  if (!place) throw new Error(t('docs.extractFirst'));
+  const real = `${place.dir}/${e.arc.inner}`;
+  // there from before; one without its archive's mark (it couldn't be set that time) is as if it weren't
+  try { if (fs.stat(real).quarantine || !fs.stat(e.arc.file).quarantine) return real; } catch (err) { /* it has to be extracted */ }
+  // in a safe lord-server decides on the folder again, by what it opens: the name goes, not the path
+  await archive.extract(e.arc.file, place.to, { only: [e.arc.inner], existing: place.existing });
   return real;
 }
 

@@ -115,6 +115,9 @@ static void test_places(void) {
     vplace_set_shared(in_docs);
     ok(!strcmp(why_of(P("Docs/a.kdbx"), 0), "shared") && !strcmp(why_of(P("Docs/there.kdbx"), 1), "shared"), "a folder a machine has");
     vplace_set_shared(NULL);
+    vplace_set_safe(in_docs);
+    ok(!strcmp(why_of(P("Docs/a.kdbx"), 0), "safe") && !strcmp(why_of(P("Docs/there.kdbx"), 1), "safe"), "in an open safe");
+    vplace_set_safe(NULL);
     unsigned c1 = vplace_candidate(P("Docs/there.kdbx"), 1, &w, j, sizeof j), c2 = vplace_candidate(P("Docs/new.kdbx"), 0, &w, j, sizeof j), c3 = vplace_candidate(P("Docs/new2.kdbx"), 0, &w, j, sizeof j);
     ok(c1 && c2 && c3 && good(with("new", c2, body(1, "n"))) && good(check_new(c2)), "chosen, and one made");
     vplace_set_shared(in_docs);

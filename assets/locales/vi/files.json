@@ -451,5 +451,7 @@
   "undo.why.noFolder": "Thư mục của “{name}” không còn nữa.",
   "undo.why.notEmpty": "Thư mục “{name}” không còn trống.",
   "undo.why.notInTrash": "“{name}” không còn trong Thùng rác.",
-  "undo.partial": "Một số bước đã được thực hiện; không có gì bị ghi đè."
+  "undo.partial": "Một số bước đã được thực hiện; không có gì bị ghi đè.",
+  "kind.safe": "Két an toàn",
+  "group.kind.safe": "Két an toàn"
 }

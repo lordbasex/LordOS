@@ -18,6 +18,8 @@
     "one": "{count} machine was running: its disks in this backup are from the previous one",
     "other": "{count} machines were running: their disks in this backup are from the previous one"
   },
+  "safeOpen": "{name}: open, not copied since {when}",
+  "safeOpenNever": "{name}: open, never copied. Close it so that the next backup has it.",
   "todayAt": "today at {time}",
   "now": "Back Up Now",
   "pause": "Pause",

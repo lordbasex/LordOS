@@ -44,6 +44,14 @@ const char *fsops_home(void);                  /* the resolved home folder given
  * a link on its way leads. "" or NULL clears it */
 void fsops_protect_hands(const char *real);
 
+/* Files in use that lord.fs doesn't move, rename or put in the Trash, nor a folder with one of them: 1 for such a real path
+ * (an open safe's file, safe/safelist.h; NULL: none) */
+void fsops_set_in_use(int (*fn)(const char *real));
+/* a path nothing is written to for now (a safe whose disk is full, safe/safewait.h): fsops_resolve_target answers -3 */
+void fsops_set_waiting(int (*fn)(const char *real));
+int  fsops_waiting(const char *real);
+int  fsops_in_use(const char *real);
+
 /* rename for lord.fs: refuses a protected path, a parent of one (as source or destination) and an existing target */
 int  fsops_rename(const char *from, const char *to, char *err, size_t errlen);
 
@@ -76,6 +84,8 @@ int  fstrash_any(void);                  /* 1: some trash holds something (no si
 int  fstrash_restore(const char *id, char *err, size_t errlen);
 int  fstrash_remove(const char *id, char *err, size_t errlen);          /* delete permanently */
 int  fstrash_empty(void);
+/* deletes a folder of LordOS's own with what is in it, where the writable roots are; never through a link. 0 gone */
+int  fsops_drop(const char *real);
 
 /* ---- bounded walks ---- */
 typedef struct { double size; long files, dirs; int complete; } FsDu;
@@ -120,8 +130,8 @@ void fs_volumes(FsVolFn fn, void *ud);
  * because the share it lies on doesn't answer (fsops_share_down). */
 int fsops_resolve_readable(const char *path, char *out, int *down);    /* 0; -1 refused or missing; -2 exists but not read */
 /* A destination inside the writable roots, even if it doesn't exist yet: the parent resolved, the last name kept.
- * 0; -1 outside the roots, out and dir empty; -2 protected (fsops_protected), both filled as with 0. dir (optional) gets the
- * resolved parent. */
+ * 0; -1 outside the roots, out and dir empty; -2 protected (fsops_protected), both filled as with 0; -3 fsops_waiting, the
+ * same. dir (optional) gets the resolved parent. */
 int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_t dn, int *down);
 /* 1 when the last name of path is longer than a file system takes (255 bytes, NAME_MAX): fsops_resolve_target refuses it
  * with -1, and lord.fs says the name is too long instead of "outside your home folder" (GitHub #102) */
@@ -157,10 +167,14 @@ typedef struct {
 } FsStat;
 /* the marks of a file from a Machines guest (user.lordos.*, user.xdg.origin.url) copied from in to out; 0 none or copied */
 int fsops_copy_marks(int in, int out);
-/* the same marks from the file src (when it has them) onto dest and, for a folder, everything in it (never following a
- * link): what comes out of a quarantined archive stays quarantined. The number of files and folders marked, 0 when src
- * isn't marked, -1 dest can't be read */
-int fsops_inherit_marks(const char *src, const char *dest);
+/* The same marks taken from an archive and put on what comes out of it, by descriptors, so that it is what was opened that has them.
+ * read: 1 it is marked, 0 it isn't, -1 it can't be known. set: the folder and all that is in it, on its own disk and never through a link; -1 when
+ * one thing couldn't be marked, and then nothing of it may be opened. one: that file or folder only */
+#define FS_MARKS 4
+typedef struct { char v[FS_MARKS][256]; ssize_t n[FS_MARKS]; int on; } FsMarks;
+int fsops_marks_read(int fd, FsMarks *m);
+int fsops_marks_set(int dir, const FsMarks *m);
+int fsops_marks_one(int fd, const FsMarks *m);
 int fsops_stat(const char *target, int writable_root, FsStat *o);  /* 0, or -1 (errno) */
 void fsops_user_name(uid_t u, char *out, size_t n);                /* "?" when unknown (thread-safe) */
 void fsops_group_name(gid_t g, char *out, size_t n);

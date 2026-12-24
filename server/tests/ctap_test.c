@@ -377,7 +377,7 @@ static void test_ctaphid(void) {
         } else {
             check(rc == 0 && info.hmac_secret == 0, "CTAPHID: U2F-only key → no hmac-secret");
             uint8_t cred[8] = { 1 }, salt[32] = { 0 }, out[32];
-            check(fido_hmac_secret(sv[0], NULL, cred, 8, salt, out, 1000, NULL, NULL) == FIDO_ERR_NO_HMAC, "CTAPHID: U2F → FIDO_ERR_NO_HMAC");
+            check(fido_hmac_secret(sv[0], FIDO_RP_ID, NULL, cred, 8, salt, out, 1000, NULL, NULL) == FIDO_ERR_NO_HMAC, "CTAPHID: U2F → FIDO_ERR_NO_HMAC");
         }
         close(sv[0]);
         pthread_join(th, NULL);

@@ -17,6 +17,8 @@
   "machinesBusy": {
     "other": "머신 {count}대가 실행 중이었습니다: 이 백업의 디스크는 이전 백업의 것입니다"
   },
+  "safeOpen": "{name}: 열려 있어 복사하지 않았습니다. 마지막 복사: {when}",
+  "safeOpenNever": "{name}: 열려 있어 한 번도 복사하지 않았습니다. 다음 백업에 포함하려면 닫으십시오.",
   "todayAt": "오늘 {time}",
   "now": "지금 백업",
   "pause": "일시 정지",

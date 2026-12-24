@@ -61,6 +61,7 @@ export const VOSEO = {
   'traela': 'tráela', 'enviala': 'envíala', 'respondele': 'respóndele', 'mantenela': 'mantenla', 'expulsala': 'expúlsala',
   'encendela': 'enciéndela', 'descargalo': 'descárgalo', 'configurala': 'configúrala', 'ingresala': 'introdúcela',
   'avisanos': 'avísanos', 'desactivala': 'desactívala', 'liberala': 'libérala', 'achicala': 'redúcela', 'agrandala': 'amplíala',
+  'tocala': 'tócala', 'tenela': 'tenla', 'llenás': 'llenas', 'confirmás': 'confirmas', 'destruí': 'destruye',
   'descartala': 'descártala', 'configuralas': 'configúralas', 'cerrala': 'ciérrala', 'instalalos': 'instálalos',
   'descargala': 'descárgala', 'pegalos': 'pégalos', 'actualizalas': 'actualízalas', 'restablecelo': 'restablécelo',
   'agregalos': 'añádelos', 'creala': 'créala', 'mandales': 'mándales', 'acortalo': 'acórtalo', 'preguntale': 'pregúntale',

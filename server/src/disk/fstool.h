@@ -1,7 +1,8 @@
 /* fstool.h — running a file-system tool on one partition without root's powers (Disks: resize and rename).
  *
  * The closed list of programs that parse the volume they change: ntfsresize, resize2fs, e2fsck, e2label (tune2fs),
- * ntfslabel, fatlabel, exfatlabel. Each runs in a child the root helper forks, through sandbox_exec_fs_tool()
+ * ntfslabel, fatlabel, exfatlabel; and mkfs.ext4, only on the mapping of a safe that safe-open just made (safe_admin.c), where
+ * e2fsck may run too: no other program takes a "dm-N". Each runs in a child the root helper forks, through sandbox_exec_fs_tool()
  * (sec/sandbox.h): uid 65534, group disk, no capabilities, Landlock writes only that partition, seccomp allowlist.
  * The partition comes as fd 3 and the program is given "/proc/self/fd/3", never a path from the caller. */
 #ifndef LORD_DISK_FSTOOL_H

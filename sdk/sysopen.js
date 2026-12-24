@@ -24,6 +24,7 @@ import { books as addressBooks, contacts } from './contacts.js';
 import { runsCode } from './runscode.js';
 import { guidePageUrl } from './mailguidemodel.js';
 import { isArchive } from './archive.js';
+import { safesAvailable } from './safenative.js';
 
 export const revealPath = (path) => wm.open('files', { new: true, args: { path: fs.parent(path), select: fs.basename(path), nonce: Date.now() } });
 export const openFolder = (path) => wm.open('files', { new: true, args: { path, nonce: Date.now() } });
@@ -56,6 +57,8 @@ export function openFileWithApps(path, name, opts = {}) {
   // opts.untrusted: the file came from content (a note, a mail): a file that would run (by its shown name OR its real
   // file name) never reaches any opener; it is shown in Files, or nothing when the caller asked for no reveal
   if (opts.untrusted && (runsCode(n) || runsCode(String(path || '').split('/').pop()))) return opts.reveal === false ? false : revealPath(path);
+  // a safe (docs/ENCRYPTED-DISKS.md): Files asks how to open it
+  if (/[^/]\.safe$/.test(n) && safesAvailable()) return wm.open('files', { new: true, args: { path: fs.parent(path), safe: path, nonce: Date.now() } });
   if (/\.pdf$/.test(n) && getApp('pdf')) return wm.open('pdf', { new: true, args: { path } });
   if (/\.(png|jpe?g|gif|webp|bmp|heic|heif|avif|tiff?)$/.test(n) && getApp('photos')) {
     return wm.open('photos', { new: true, args: opts.single ? { path, single: true, nonce: Date.now() } : { path } });

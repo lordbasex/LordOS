@@ -16,12 +16,20 @@
  * cannot be copied consistently, so the previous snapshot's copy is carried over (hard links) and
  * the machine is reported in vm_busy / vm_busy_names.
  *
+ * Holes stay holes, in the copy and on restore (an encrypted destination's copy has none: crypt.h). On a destination that
+ * shares blocks between files (Btrfs, XFS) a changed file of 1 MiB or more takes only the blocks that changed.
+ *
+ * Safes (docs/ENCRYPTED-DISKS.md section 9): an open one is a disk in use, so it isn't copied; one opened while it is being
+ * copied counts as open. Its last copy is carried over (a hard link), so that it is in every snapshot, and safes[] says
+ * since when. Restoring never replaces an open one's file: the copy goes next to it.
+ *
  * This file knows nothing about threads or JS (backup.c uses it, tests/backup_test.c tests it). */
 #ifndef LORD_BACKUP_ENGINE_H
 #define LORD_BACKUP_ENGINE_H
 
 #include <stddef.h>
 #include <stdint.h>
+#include <sys/types.h>
 #include <time.h>
 
 #define BK_DIRNAME "LordOS-Backups"
@@ -31,6 +39,9 @@
 #define BK_VM_NAMES 8                   /* busy machines named in the status */
 #define BK_VM_NAME 64                   /* bytes of a machine's name, with the 0 */
 #define BK_VM_JSON_MAX (1u << 20)       /* a larger machine.json is not read (backed up, named after its folder) */
+
+#define BK_SAFES 8                      /* open safes named in the status (SAFE_OPEN_MAX can be open at once) */
+#define BK_SAFE_MIN (1 << 20)           /* no safe's file is smaller (safedm.h safedm_range_ok): smaller ones aren't asked for */
 
 typedef struct BkRun BkRun;
 struct BkRun {
@@ -43,6 +54,9 @@ struct BkRun {
     /* A path (relative to home) the caller holds back this run, != 0 to skip it and all below it: a running
      * machine's disks (backup.c, docs/VIRTUALIZATION.md 6.14). Counted in `skipped`. May be NULL. */
     int  (*hold)(BkRun *r, const char *rel);
+    /* Is this file, by its device and inode, an open safe? Asked before a file is copied, once a second while it is, and
+     * when it is done. May be NULL. */
+    int  (*in_use)(BkRun *r, dev_t dev, ino_t ino);
     volatile int *cancel;               /* != 0: stop as soon as possible (left to resume) */
     /* Called between files and every ~8 MB: may block (pause); returns != 0 to stop. */
     int  (*checkpoint)(BkRun *r);
@@ -61,6 +75,8 @@ struct BkRun {
     uint64_t vm_busy, vm_left_out;      /* machines running (disks carried over) / with "backup": false */
     int vm_nnames;                      /* names kept in vm_busy_names (at most BK_VM_NAMES) */
     char vm_busy_names[BK_VM_NAMES][BK_VM_NAME];   /* UTF-8, no control characters */
+    uint64_t safes_open;                /* open safes that had changed: not copied, their last copy carried over */
+    struct { char name[BK_VM_NAME]; time_t copied; } safes[BK_SAFES];      /* copied: when that copy was made; 0: there is none */
     char id[BK_ID_LEN];                 /* snapshot created */
     char error[256];
 };

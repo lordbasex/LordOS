@@ -459,5 +459,7 @@
   "undo.why.noFolder": "Folda ya “{name}” haipo tena.",
   "undo.why.notEmpty": "Folda “{name}” si tupu tena.",
   "undo.why.notInTrash": "“{name}” haipo tena kwenye Tupio.",
-  "undo.partial": "Baadhi ya hatua zake zilikuwa zimeshafanywa; hakuna kilichoandikwa juu."
+  "undo.partial": "Baadhi ya hatua zake zilikuwa zimeshafanywa; hakuna kilichoandikwa juu.",
+  "kind.safe": "Sefu",
+  "group.kind.safe": "Sefu"
 }

@@ -203,7 +203,7 @@ export function errorText(code) {
   if (code === 'ways-renew') return t('passwords.file.waysStale');
   const file = ['ways-stale', 'read-only', 'waiting', 'changed-now', 'unconfirmed', 'read-back', 'different', 'prove', 'that-key', 'cancelled', 'not-saved', 'changed-outside',
     'no-disk', 'missing', 'readonly', 'full', 'io', 'place-name', 'place-gone', 'place-notfile', 'place-nofolder', 'place-exists', 'place-network', 'place-cloud', 'place-temp',
-    'place-outside', 'place-trash', 'place-hidden', 'place-protected', 'place-shared', 'place-others', 'place-readonly', 'place-restricted', 'place-home'];
+    'place-outside', 'place-trash', 'place-hidden', 'place-protected', 'place-shared', 'place-others', 'place-readonly', 'place-restricted', 'place-home', 'place-safe'];
   // in LordOS's own folder it is there and can't be read now; where the person keeps it, it is that disk
   if (code === 'io' && (app.get().status?.main?.place?.state || 'none') === 'none') return t('passwords.unlock.unreadable');
   if (file.includes(code)) return t(`passwords.file.err.${code}`);

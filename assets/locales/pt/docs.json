@@ -32,6 +32,7 @@
     "other": "Extraído em “{name}” ({count} arquivos); {skipped} ignorados por segurança"
   },
   "extractError": "Não foi possível extrair “{name}” ({error})",
+  "extractFirst": "Agora não dá para abrir isto de dentro do arquivo compactado. Extraia primeiro o conteúdo.",
   "opening": "Abrindo “{name}”…",
   "loading": "Carregando…",
   "locked": "protegido por senha",

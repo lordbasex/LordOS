@@ -23,6 +23,8 @@
 #include "../fsops.h"
 #include "../sec/perms.h"
 #include "../vault/vclient.h"
+#include "../vault/vplace.h"
+#include "../safe/safelist.h"
 #include "../secret/secfield.h"
 #include "../secret/secuse.h"
 #include "../vault/fidodev.h"
@@ -204,7 +206,11 @@ static const JSCFunctionListEntry vault_funcs[] = {
     JS_CFUNC_DEF("unlockLogin", 1, f_unlock_login),
 };
 
+/* a folder in an open safe: by what lord-server knows, and by the disk it is on, with no safe opened in this session */
+static int in_safe(const char *dir) { struct stat st; return safelist_inside(dir) || (!stat(dir, &st) && safelist_dev(st.st_dev)); }
+
 void js_vault_register(JSContext *c, JSValue lord) {
+    vplace_set_safe(in_safe);
     JSValue o = JS_NewObject(c);
     JS_SetPropertyFunctionList(c, o, vault_funcs, sizeof vault_funcs / sizeof vault_funcs[0]);
     JS_SetPropertyStr(c, lord, "vault", o);

@@ -71,6 +71,7 @@
 #include "../fswatch.h"
 #include "../remote/mirror.h"
 #include "js_share.h"
+#include "js_safe.h"
 #include "../pkg/crypto.h"
 #include "../sysreport/sysreport.h"
 #include "../media/droidicon.h"
@@ -1348,7 +1349,7 @@ static JSValue fs_path_error(JSContext *c, int r) {
     int long_name = name_long;
     name_long = 0;                      /* told once: a later refusal by another check isn't taken for this one */
     if (r == -1 && long_name) return js_throw_code(c, "fs.nameTooLong", "max", "255", NULL);
-    return js_throw_code(c, r == -2 || r == -3 ? "fs.protected" : share_down ? "share.notResponding" : "fs.outsideHome", NULL);
+    return js_throw_code(c, r == -3 ? "fs.waiting" : r == -2 ? "fs.protected" : share_down ? "share.notResponding" : "fs.outsideHome", NULL);
 }
 
 /* lord.fs.write(path, text | ArrayBuffer): creates or replaces the file atomically. */
@@ -1468,7 +1469,7 @@ static JSValue f_fs_copy(JSContext *c, JSValueConst this_val, int argc, JSValueC
      * (fsops_resolve_copy_source, GitHub #188); copying FROM a protected folder is allowed, except the Passwords vault */
     int r = !a || !b ? -1 : move ? resolve_target(a, from, sizeof from, NULL, 0) : fsops_resolve_copy_source(a, from, sizeof from, &share_down);
     if (!move && r == -1) name_long = !share_down && fsops_name_too_long(a);
-    if (!move && (r == -2 || r == 1)) r = 0;
+    if (!move && (r == -2 || r == -3 || r == 1)) r = 0;
     if (!r) r = resolve_target(b, to, sizeof to, NULL, 0);
     if (a) JS_FreeCString(c, a);
     if (b) JS_FreeCString(c, b);
@@ -1593,20 +1594,6 @@ static JSValue f_fs_trash_empty(JSContext *c, JSValueConst this_val, int argc, J
 }
 
 /* lord.fs.stat(path) → { name, path, dir, link, target, size, mode, user, group, mtime, atime, ctime, btime } */
-/* inheritMarks(from, to): a file a Machines guest sent (6.21) that is an archive: what was extracted from it (to, a file or a
- * folder in the person's own places) gets its quarantine marks too. Only ever adds the marks; → how many were marked */
-static JSValue f_fs_inherit_marks(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
-    (void)this_val;
-    if (argc < 2) return JS_NewInt32(c, 0);
-    const char *a = JS_ToCString(c, argv[0]), *b = JS_ToCString(c, argv[1]);
-    char ra[PATH_MAX], rb[PATH_MAX];
-    int n = 0;
-    if (a && b && realpath(a, ra) && realpath(b, rb) && fsops_allowed(rb)) n = fsops_inherit_marks(ra, rb);
-    if (a) JS_FreeCString(c, a);
-    if (b) JS_FreeCString(c, b);
-    return JS_NewInt32(c, n);
-}
-
 static JSValue f_fs_stat(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc;
     const char *p = JS_ToCString(c, argv[0]);
@@ -1999,7 +1986,7 @@ static const JSCFunctionListEntry fs_funcs[] = {
     JS_CFUNC_DEF("restore", 1, f_fs_restore),
     JS_CFUNC_DEF("removeFromTrash", 1, f_fs_trash_remove),
     JS_CFUNC_DEF("emptyTrash", 0, f_fs_trash_empty),
-    JS_CFUNC_DEF("stat", 1, f_fs_stat), JS_CFUNC_DEF("inheritMarks", 2, f_fs_inherit_marks),
+    JS_CFUNC_DEF("stat", 1, f_fs_stat),
     JS_CFUNC_DEF("du", 2, f_fs_du),
     JS_CFUNC_DEF("free", 1, f_fs_free),
     JS_CFUNC_DEF("search", 3, f_fs_search),
@@ -3555,6 +3542,7 @@ void js_sys_register(JSContext *c, JSValue lord) {
     add_object(c, lord, "apps", apps_funcs, sizeof apps_funcs / sizeof apps_funcs[0]);
     add_object(c, lord, "remote", remote_funcs, sizeof remote_funcs / sizeof remote_funcs[0]);
     js_share_register(c, lord);
+    if (!js_sys_greeter()) js_safe_register(c, lord);
     add_object(c, lord, "ssh", ssh_funcs, sizeof ssh_funcs / sizeof ssh_funcs[0]);
     add_object(c, lord, "session", session_funcs, sizeof session_funcs / sizeof session_funcs[0]);
     add_object(c, lord, "users", users_funcs, sizeof users_funcs / sizeof users_funcs[0]);

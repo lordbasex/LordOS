@@ -10,6 +10,39 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### In development, not in any release
+
+- **Safes ("Caja fuerte", "Cofre").** An encrypted file that opens as a disk in Files (docs/ENCRYPTED-DISKS.md, part A), and
+  that any Linux with `cryptsetup` opens too: a LUKS2 image with AES-256-XTS and ext4 inside.
+  - **Opening one:** a password (Argon2id), a FIDO2 security key (systemd's `systemd-fido2` token, with its PIN if it has one),
+    the recovery key, or the password kept in Passwords, off at first. Each is a slot of its own; the last password or key can't
+    be removed, the recovery key is replaced and never removed, and changing any of them asks for a way that stays.
+  - **Who does what:** `lord-vault`, in its sandbox, reads the file's header from a descriptor and works out the volume key; the
+    key goes to the root helper through a pipe, and nowhere else. The root actions `safe-open` and `safe-close` attach the
+    encrypted part of the file, set up one fixed `dm-crypt` table and mount it with `nosuid,nodev`; root never reads the header
+    and never sees a password. The file system is made and checked by `mkfs.ext4` and `e2fsck` without root's powers.
+  - **Closing:** with the eject button, at sign-out, when the computer sleeps (it waits for it), and, if chosen for that safe, when
+    the screen locks or after 5, 15 or 60 minutes without use. A plain unmount: with a file open it stays open and says who has
+    it. "Closed" is said only when the kernel no longer has the key. **At sign-out it always closes**, also with a file open:
+    what was written is kept, `lord-sessiond` replaces the disk under it by one that only gives errors, and the key is gone. If lord-server
+    dies and nobody signs in again, `lord-sessiond` closes them too, with a plain unmount.
+  - **Space:** what is deleted inside goes back to the disk when the safe closes. When the disk that holds it is about to fill, LordOS
+    says so; and before it is full the safe waits, so that nothing a program saves is lost, until there is room.
+  - **Removing a password or a key** says what it can't do: older copies of the file still open with it, and after a loss the safe
+    thing is a new safe (docs/ENCRYPTED-DISKS.md section 7).
+  - **What is inside stays inside:** no thumbnails, Recents, tags, favourites or saved windows of its files, and no names of them in
+    the logs: once a safe has been open, a session writes down only the paths it knows to be outside; what is copied once a safe has been open in the session isn't saved with the clipboard's history; what is looked at inside an archive in it stays on its own disk; what is printed doesn't stay in CUPS; deleting uses the safe's own Trash. Also for
+    every other file: the unsaved text a window keeps over a change of style no longer goes through a file in `~/.cache`.
+  - **Files, Passwords:** New Safe and the safes in the sidebar; Passwords has a Safes section, and the desktop draws the sheets.
+    Passwords, PINs and recovery keys are typed only into secret fields, and all of it is the person's alone for Hands. In all 36
+    languages.
+  - **Backups:** an open safe isn't copied, as it is a disk in use, nor one that is opened while it is being copied; it is known by its
+    file's device and inode, never by its path. The page and `lordos-backup status` say which ones and since when ("Papers: open, not copied
+    since Tuesday 10:00"), in all languages. Its last copy stays in every new backup, so deleting the old ones doesn't lose it. Restoring never
+    replaces an open safe: the restored one goes next to it. A closed one is restored byte for byte, with its holes.
+  - Refused: a network, cloud or FUSE mount, a file inside another safe, another person's file, a link, more than 8 open at once,
+    and files with other settings (512-byte sectors, another cipher, over 512 MiB of Argon2 memory).
+
 ### Android apps are available (two packages, no new LordOS version)
 
 - **Android apps can be turned on, as a beta, on 64-bit PCs (x86-64) with LordOS 0.8.10.3 or later.** Their two packages are
@@ -40,6 +73,21 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   recognised by what it is (device and inode) wherever the link leads at that moment, so a disk connected later or a link
   changed while running count too, and the folder the Passwords helper has open stays protected (`server/src/fsops.c`,
   `vault/vclient.c`; `build/fsops-test`).
+- **What was looked at inside an archive stayed in the home folder for good.** Files takes a file out of an archive to show or open it, into
+  `~/.cache/lordos/archives`, and nothing deleted it. That folder is now emptied when a session starts, with what older versions left in it.
+- **What comes out of an archive that a machine sent keeps its mark, or isn't opened.** The mark that stops Files from opening a program from a machine
+  was put on by path, and a failure went unnoticed. lord-server now puts it on the folder it opened, and extracting fails when it can't.
+- **A document printed once a safe has been open, and a recovery key always, doesn't stay in the printing system.** CUPS keeps each one for a day; now it is taken out
+  when it has been printed (`sdk/printforget.js`).
+- **Backups: files with holes no longer take their full size.** Safes, virtual machines' raw disks, databases and other sparse files were
+  copied, and restored, with their holes filled: 2 GB that held 50 MB became 2 GB each time they changed. Now 50 MB, both ways. An encrypted
+  destination still stores the full size (its format has no holes), but what is restored from it has them again.
+- **Backups: only the blocks that changed, on Btrfs and XFS.** On a backup disk with one of those, not encrypted, a changed file of 1 MiB or more shares
+  what didn't change with the previous backup: 10 MB changed inside a safe take 10 MB, not all of it. What is stored is a plain file as before,
+  and existing backups aren't touched. On ext4 a changed file is still stored whole; `docs/BACKUP-CHANGES.md` has a proposal, with numbers.
+- **Backups: a full disk no longer makes a file with holes delete more old backups than it needs**, and after a power cut in the middle of a restore no
+  large file has its name without all its data.
+- **Help said that backups can't be encrypted, and named their folder wrongly.** They can (Settings → Encryption), and it is `LordOS-Backups`.
 - **Files → Network: an account whose user name is an e-mail address signs in to a shared folder.** Listing the folders took the
   address and mounting one refused it. The remote user name may have "@" and "+" now; the domain, and everything else on the
   root side, keeps its strict set. Not tried against the real server it was reported on. By ffabiomc (#390, #397; `build/lan-test`).
@@ -107,7 +155,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   since. Today's vault can also be moved to another folder as it is.
 - **No other LordOS app can read, change, move, lend or share the vault's file**, whatever its name or the folder it is
   reached through, and a machine isn't given a folder that has it, not even to read. The vault can't be put in a folder
-  shared with a machine either.
+  shared with a machine either, nor in an open safe.
 - **Flatpak apps can't open the folder the vault is in**, those allowed to see your whole home folder or other disks included. A
   folder for the vault alone is best, and Passwords says so when you choose another one. An app from the Store that synchronises
   that folder doesn't synchronise the vault. The vault can't be loose in your home folder.

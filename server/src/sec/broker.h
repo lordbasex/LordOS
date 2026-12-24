@@ -97,6 +97,9 @@ enum BrokerOp {
                          * "suggested\0folder\0name" (no dialog: a folder of its own in the home) | "save\0name" | "open" → JSON
                          * {"to":n,"folder","name",…}: a number, never a path or a descriptor (vault/vplace.h); an error is why
                          * that place can't be. Refused on an AI agent's input. AGENTS.md "Passwords on a .kdbx", K2 */
+    BOP_SAFE,           /* (Passwords only, 2026-12-23) safes: payload "rows" → the list the desktop last published | "ask\0kind\0path"
+                         * → "1" the desktop was asked for that sheet, "0" not (refused on an AI agent's input). Event "safes": the
+                         * list changed. No password, key or file goes through it. See sec/brokersafe.c, docs/ENCRYPTED-DISKS.md */
     BOP_EVENT = 100,    /* server → app, unrequested (reqid 0): payload "type\0json" */
 };
 
@@ -230,6 +233,7 @@ void brokersrv_revoke(const char *app, const char *perm);
 /* The user picked a file in the system dialog (powerbox): lord-server opens it and passes
  * the fd to the app. Empty or NULL path = cancelled. */
 void brokersrv_pick_result(uint32_t reqid, const char *path);
+int  brokersrv_pick_reads(uint32_t ui);         /* 1: a file asked for to read, not to save */
 /* The user picked an item from an app's menu (from the system menu bar): the app is notified
  * through the broker. */
 void brokersrv_menu_click(const char *app, const char *item);

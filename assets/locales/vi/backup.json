@@ -17,6 +17,8 @@
   "machinesBusy": {
     "other": "{count} máy ảo đang chạy: ổ đĩa của chúng trong bản sao lưu này là từ bản trước"
   },
+  "safeOpen": "{name}: đang mở, chưa được sao chép. Bản sao gần nhất: {when}",
+  "safeOpenNever": "{name}: đang mở, chưa từng được sao chép. Hãy đóng két để có trong lần sao lưu tiếp theo.",
   "todayAt": "hôm nay lúc {time}",
   "now": "Sao lưu ngay",
   "pause": "Tạm dừng",

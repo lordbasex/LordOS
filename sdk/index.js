@@ -132,6 +132,7 @@ export { docAvailable, DocImage, releaseImage, releaseBlob, saveBlob, fontInfo, 
 export { pdf } from './pdf.js';
 export { archive } from './archive.js';
 export { print, queueName } from './print.js';
+import { startPrintForget } from './print.js';
 export { emoji, Grid as EmojiGrid, ToneBar as EmojiToneBar } from './emoji.jsx';
 import { PrintDialog } from './printdialog.jsx';
 import { RestorePrompt, startSessionRestore, markThemeSwitch, unmarkThemeSwitch, logOut, themeFellBack } from './sessionrestore.jsx';
@@ -240,7 +241,7 @@ import { maybeStartTour } from './help.js';
 import { FirstStart, startFirstStart } from './firststart.jsx';
 import { liveStartWindow } from './livestart.js';
 import { getApp as getAppOf, isLiveSystem as isLiveSystemOf, wm as wmOf, windows as windowsStore, unsavedWorkOf, unsavedWorkIds, runBeforeThemeSwitch } from './windows.js';
-import { planSwitch, encodeCarry, decodeCarry, unsavedApps, CARRY_FILE, CARRY_DIR } from './themecarrymodel.js';
+import { planSwitch, encodeCarry, decodeCarry, unsavedApps } from './themecarrymodel.js';
 export const windowIcon = (w) => windowIconOf(w, getAppOf);
 export { systemInfo, systemReport, lordosVersion, useSystemInfo, selfAccount, useSelfAccount, useServerStats, useCpuUsage, memUsedKB, formatBytes, formatDuration } from './system.js';
 export * as fs from './fs.js';
@@ -267,7 +268,7 @@ export { agentRefused, handsKeyNode, keyFocused } from './focus.js';
 export { slowClick, DOUBLE_CLICK_MS, SLOW_CLICK_MAX_MS, SLOW_CLICK_SLOP } from './slowclick.js';   // the slow second click that renames in place (Files)
 // Files' clipboard, copy/move jobs and free names, shared with the desktop's icons (sdk/fileops.js)
 export { fsVersion, bump as bumpFiles, fileClipboard, copyFiles, cutFiles, canPaste as canPasteFiles, freeName, jobState as fileJobState, jobsWaiting as fileJobsWaiting,
-  jobErrors as fileJobErrors, cancelJob as cancelFileJob, transfer as transferFiles, transferAsking as transferFilesAsking, pastePlan, paste as pasteFiles, jobsNow as fileJobsNow, moveExact as moveFileExact } from './fileops.js';
+  jobErrors as fileJobErrors, cancelJob as cancelFileJob, onFileMoved, transfer as transferFiles, transferAsking as transferFilesAsking, pastePlan, paste as pasteFiles, jobsNow as fileJobsNow, moveExact as moveFileExact } from './fileops.js';
 export { pasteFrom, offerable, pasteAsk } from './clipfiles.js';
 export { freeNameOf, nameBytes, NAME_MAX, renameSelection } from './filenames.js';
 export { conflictChoices, planTransfer } from './fileconflicts.js';
@@ -303,6 +304,16 @@ export * as imageEdit from './imageeditmodel.js';   // the image editor's math (
 export { upscaleModels, upscaleSize, enhanceImage, UPSCALE_MODELS, UPSCALE_PACKAGES, enhancedName, imageMenu } from './upscale.js';   // Real-ESRGAN (lord-upscale; docs/AI.md "Image")
 export { disks, useDisks, needsDiskFormats, openDiskFormats } from './disks.js';
 export { unmountedDisks, diskRelease, partMountable, partUnmountable } from './diskplaces.js';
+// safes (docs/ENCRYPTED-DISKS.md): in no release yet; without lord.safe, safesAvailable() is false and nothing shows
+export { safes, safesAvailable, safeRefusesAgent, useSafes, useKnownSafes, forgetSafe, forgetSafes, safeMoved, safesListed, useSafeRows, askSafe } from './safe.js';
+export { SafeSheets, SafePrompt, safeMenu } from './safesheets.jsx';
+export { SafeGlyph, SafeIcon, LockGlyph } from './fileglyphs.jsx';
+import { SafePrompt } from './safesheets.jsx';
+import { startSafes } from './safe.js';
+import { namesSafe } from './insafe.js';
+import { settingsText } from './settings.js';
+export { namesSafe, safeGate } from './insafe.js';
+export * as safeModel from './safemodel.js';
 export { lan } from './lan.js';                                  // Files → Network (docs/FILES.md)
 export { smart, smartSummaries, useSmartSummaries, diskTempLimit, diskAlertPrefs, setDiskAlerts } from './smart.js';
 export { parseSmartctl, prettyAttrName, ATTR_KEYS, HEALTH_RANK } from './smartparse.js';
@@ -489,7 +500,7 @@ export const themes = {
     let reopen = [];
     try {
       reopen = open.filter((w) => plan.keep.has(w.id))
-        .map((w) => ({ app: w.app, id: w.id, args: w.args ? JSON.parse(JSON.stringify(w.args)) : null, minimized: !!w.minimized,
+        .map((w) => ({ app: w.app, id: w.id, args: w.args && !namesSafe(w.args) ? JSON.parse(JSON.stringify(w.args)) : null, minimized: !!w.minimized,
           frame: { x: w.x, y: w.y, w: w.w, h: w.h }, maximized: !!w.maximized, desk: indexOfDesktop(w.desktop) }));
     } catch (e) { reopen = []; }
     let entry = null;
@@ -510,7 +521,7 @@ export const themes = {
     // (QA 0.8.10.2 RC1-06) the minimized windows that stay connected (Linux, Android, isolated apps: Mail's) stay minimized
     let mins = null;
     try { mins = themeMinimizedForSwitch(); } catch (e) { mins = null; }
-    // the carried states on the disk before lord-server is asked: one that can't be written is unsaved work like any other
+    // the carried states kept before lord-server is asked: one that can't be is unsaved work like any other
     const carried = encodeCarry(plan.carry);
     if (carried && !writeCarry(carried)) {
       const lost = open.filter((w) => { try { return w.id in plan.carry && !!unsavedWorkOf(w.id)?.dirty?.(); } catch (e) { return true; } });
@@ -524,7 +535,7 @@ export const themes = {
     try {
       settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch(), themeStack: stack && stack.length ? stack : null,
         themeMinimized: mins && mins.length ? mins : null, ...modes });
-      lord.settings.save(JSON.stringify(settings.get(), null, 2));
+      lord.settings.save(settingsText());
       showThemeSwitch(entry?.name || id);
       switched = !!lord.themes.use(id);
     } catch (e) { holdAndroidSettings(false); throw e; }   // never left held by a throw (a false answer: released below)
@@ -536,7 +547,7 @@ export const themes = {
       themeMinimized: before.themeMinimized ?? null, mode: before.mode, themeModes: before.themeModes ?? {} });
     unmarkThemeSwitch();
     holdAndroidSettings(false);
-    lord.settings.save(JSON.stringify(settings.get(), null, 2));
+    lord.settings.save(settingsText());
     try { entry = themes.list().find((x) => x.id === id) || entry; } catch (e) { /* keep the one read before */ }
     notifyThemeNotApplied(entry || { id });
     return false;
@@ -555,26 +566,21 @@ export const themes = {
 };
 
 // ---- unsaved work carried across a theme switch (sdk/themecarrymodel.js) ----
-// Written synchronously (lord.fs.write: a temporary file renamed over it) before lord.themes.use; emptied ('') when the
-// switch didn't happen, and CARRY_KEEP_MS after the new context started, not when it read it: a new style that fails in
-// its first seconds sends lord-server back to the old one, whose startShell reads the same file again. A watchdog
-// fallback after that (a community style that stalls) and Ctrl+Alt+Shift+Backspace don't go through themes.use and
-// carry nothing. true when it is on the disk.
+// Kept in lord-server's memory (lord.themes.keepCarry), which outlives this JavaScript context, and never on the disk: it has the
+// text of files, those of a safe among them (docs/ENCRYPTED-DISKS.md section 7). Emptied ('') when the switch didn't happen, and
+// CARRY_KEEP_MS after the new context started, not when it read it: a new style that fails in its first seconds sends
+// lord-server back to the old one, whose startShell reads the same text again. A watchdog fallback after that (a community
+// style that stalls) and Ctrl+Alt+Shift+Backspace don't go through themes.use and carry nothing. true when it is kept.
 function writeCarry(text) {
-  try {
-    if (text) { try { lord.fs.mkdir(CARRY_DIR); } catch (e) { /* already there */ } }
-    else { try { if (!lord.fs.stat(CARRY_FILE)) return true; } catch (e) { return true; } }
-    lord.fs.write(CARRY_FILE, text);
-    return true;
-  } catch (e) { console.error('theme switch: the unsaved work could not be kept:', e?.message || e); return false; }
+  try { return lord.themes.keepCarry(text) === true; } catch (e) { console.error('theme switch: the unsaved work could not be kept:', e?.message || e); return false; }
 }
 let carriedIn = new Map();
 let carryFailed = [];       // [{ id, app }]: windows whose carried state the last themes.use couldn't write
 function readCarry() {
   let text = '';
-  try { text = lord.fs.read(CARRY_FILE); } catch (e) { text = ''; }
+  try { text = lord.themes.carried() || ''; } catch (e) { text = ''; }
   carriedIn = decodeCarry(text);
-  // what no window took by then (its app turned off or removed) is dropped, and the file emptied
+  // what no window took by then (its app turned off or removed) is dropped, and lord-server's copy emptied
   if (text) setTimeout(() => { carriedIn = new Map(); writeCarry(''); }, CARRY_KEEP_MS);
 }
 const CARRY_KEEP_MS = 15000;
@@ -669,6 +675,8 @@ export function startShell(element) {
   startMail();                          // new-mail notifications and passwords on demand (docs/MAIL.md)
   startReminders();                     // calendar and reminder alarms, with the apps closed
   startAndroidReceived();               // files Android apps shared with LordOS: "Show in Files" (androidreceived.js)
+  startPrintForget();                  // what was printed and is still to be taken out of the printing system (printforget.js)
+  startSafes();                         // safes: what is open, and the list Passwords shows (safe.js; nothing without lord.safe)
   // (0.8.9) a new account's first session: choose the desktop (firststart.jsx); "Welcome to LordOS" waits for it
   if (!startFirstStart({ list: themes.list, current: themes.current, use: (id) => themes.use(id), onDone: maybeStartTour })) maybeStartTour();
   startHardware();                      // Night Light, idle timers, battery in the menu bar (hardware.jsx)
@@ -761,7 +769,7 @@ export function LocaleRoot({ children }) {
     at('floating', FloatingWindows),
     at('overlay', SpotlightPanel, LiveSpeechPanel),
     at('popover', ClipboardPanel, EmojiPanel, WindowMenuFallback, KeyMoveOverlay, MaximizeMenu),
-    at('modal', PrintDialog, RestorePrompt, FirstStart),
+    at('modal', SafePrompt, PrintDialog, RestorePrompt, FirstStart),
     at('notification', NotificationBanner, ClipboardToast, RemoteBadge, CaptureCorner, DisplayIdentify, VoicePlayer),
     at('system', HandsPrompt, HandsApprove, HandsConfirm, PermissionPrompt, SharePrompt, Powerbox, MailPickPrompt, KeyringPrompt, BluetoothPrompt, PolkitPrompt, PortalFilePrompt, PortalOpenPrompt, GlobalShortcutsPrompt, ScreenCastPrompt, ShotOverlay, WebAppAskPrompt, WebAppInspectPrompt, WebAppRestartPrompt, VoiceSavePrompt, DisplayConfirm, WebAppMenu),
     at('agent', HandsBanner, HandsCursor, AlmaPanel),

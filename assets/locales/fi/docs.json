@@ -32,6 +32,7 @@
     "other": "Purettu kohteeseen ”{name}” ({count} tiedostoa); {skipped} ohitettu turvallisuussyistä"
   },
   "extractError": "Kohdetta ”{name}” ei voitu purkaa ({error})",
+  "extractFirst": "Tätä ei voi nyt avata arkiston sisältä. Pura arkisto ensin.",
   "opening": "Avataan ”{name}”…",
   "loading": "Ladataan…",
   "locked": "suojattu salasanalla",

@@ -12,6 +12,7 @@
 //       { code: 'missing-volume', volume } when one is missing
 import { waitFor } from './doc.js';
 import { tOptional } from './i18n.js';
+import { codeError } from './errors.js';
 import { splitVolume, volumeSet, setName } from './archivevol.js';
 
 const EXTS = /\.(zip|tar|tgz|tbz2?|txz|tzst|tar\.(gz|xz|zst|bz2|lz|lzma)|7z|gz|xz|zst|bz2|cpio|iso|ar|deb|rar|lha|lzh|cab|jar|apk|war|xpi)$/i;
@@ -50,11 +51,12 @@ function extract(path, dest, { only, existing = false, onProgress } = {}) {
   if (only) args.only = only;
   if (isRawCompressed(path)) args.rawname = rawName(String(path).split('/').pop());
   try { r = lord.doc.arcExtract(docArg(path), dest, JSON.stringify(args), existing); } catch (e) { return Promise.reject(e); }
-  const done = waitFor(r.sid, r.req, { onProgress }).finally(() => lord.doc.close(r.sid));
-  // an archive a Machines guest sent (docs/VIRTUALIZATION.md 6.21): what comes out of it is marked as from that machine
-  // too, so Files never opens a program or installer from inside it by itself
-  const first = Array.isArray(path) ? path[0] : path;
-  const p = done.then((res) => { try { if (lord.fs.inheritMarks) lord.fs.inheritMarks(String(first), dest); } catch (e) { /* not marked */ } return res; });
+  // an archive a Machines guest sent (docs/VIRTUALIZATION.md 6.21): what comes out of it is marked as from that machine too, so Files never opens a
+  // program or installer from inside it by itself. lord-server marks what it opened; if it can't, this fails, and nobody opens it
+  const p = waitFor(r.sid, r.req, { onProgress }).then((res) => {
+    if (!lord.doc.arcMark(r.sid)) throw codeError('doc.markFailed');
+    return res;
+  }).finally(() => lord.doc.close(r.sid));
   p.sid = r.sid;
   return p;
 }

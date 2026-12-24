@@ -38,6 +38,7 @@
     "other": "Išskleista į „{name}“ ({count} failų); saugumo sumetimais praleista: {skipped}"
   },
   "extractError": "Nepavyko išskleisti „{name}“ ({error})",
+  "extractFirst": "Dabar to negalima atidaryti iš archyvo vidaus. Pirmiausia išskleiskite archyvą.",
   "opening": "Atidaroma „{name}“…",
   "loading": "Įkeliama…",
   "locked": "apsaugota slaptažodžiu",

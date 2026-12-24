@@ -15,7 +15,7 @@
  *   - The folder is watched. The last versions are kept in ~/.local/share/lordos/vault/kept, the one of now too: a
  *     damaged file or a disk that isn't there leave something to open.
  *
- * Safes (docs/ENCRYPTED-DISKS.md): when they exist, a vault may be in an open one. See vplace_check, "SAFES". */
+ * Not in an open safe (docs/ENCRYPTED-DISKS.md): vplace_check says why. */
 #ifndef LORD_VAULT_VPLACE_H
 #define LORD_VAULT_VPLACE_H
 
@@ -42,6 +42,8 @@ void vplace_handle(const char *json, size_t len, char *rep, size_t rcap, int *ou
 const char *vplace_check(const char *path, int existing, char *real, size_t n, unsigned *warn);
 /* Asked for every place (any thread): 1 when this folder, or one it is in, is given to a virtual machine (vm_dir_shared). Set
  * by ui/js_vm.c */
+/* says whether a folder is in an open safe (docs/ENCRYPTED-DISKS.md): refused, as K8 isn't approved. From any thread */
+void vplace_set_safe(int (*fn)(const char *dir));
 void vplace_set_shared(int (*fn)(const char *dir));
 /* The place the person just chose, checked: its number (> 0), or 0 with *why. It is good for 15 minutes and one use. */
 unsigned vplace_candidate(const char *path, int existing, const char **why, char *json, size_t jn);

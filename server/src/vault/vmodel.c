@@ -485,7 +485,8 @@ static const char *subtitle(const VEntry *e, char *tmp, size_t n) {
         u = vm_field(e, key);
         if (u && u[0]) return u;
     }
-    return "";
+    u = vm_field(e, "safe_file");                /* a safe's password (safevault.c): where the safe is */
+    return u ? u : "";
 }
 
 int vm_mailkey_lost(const VEntry *e) {

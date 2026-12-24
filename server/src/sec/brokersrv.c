@@ -6,6 +6,7 @@
 #include "../hands/handsapp.h"
 #include "../term/term.h"
 #include "broker_int.h"
+#include "brokersafe.h"
 #include "perms.h"
 #include "restrict.h"
 #include "../fw/rules.h"
@@ -42,7 +43,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define MAX_APPS 32
+#define MAX_APPS BROKERSRV_CONNS
 #define MAX_PENDING 32
 
 typedef struct {
@@ -141,6 +142,7 @@ static int send_reply(int fd, uint32_t reqid, int status, const void *data, uint
 typedef struct { int used, save, place; uint32_t ui, reqid; int fd; char id[48]; } Pick;
 static Pick picks[MAX_PENDING];
 
+int brokersrv_pick_reads(uint32_t ui) { for (int i = 0; i < MAX_PENDING; i++) if (picks[i].used && picks[i].ui == ui) return !picks[i].save; return 0; }
 int brokersrv_open_picked(const char *path, int save) {
     char full[PATH_MAX], real[PATH_MAX], at[64], now[PATH_MAX];
     struct stat st;
@@ -941,6 +943,9 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
     case BOP_SPELL:
     case BOP_WRITING:
         brokerspell_handle((int)(a - apps), fd, h->reqid, (int)h->op, payload, h->len);
+        break;
+    case BOP_SAFE:
+        brokersafe_handle((int)(a - apps), fd, h->reqid, payload, h->len);
         break;
     case BOP_VOICE:
         brokervoice_handle((int)(a - apps), fd, h->reqid, payload, h->len);

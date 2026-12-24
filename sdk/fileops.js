@@ -87,10 +87,14 @@ export const jobsWaiting = createStore(0);
 // the copies and moves running or waiting now ([{ src, dst }]): Files' Undo waits for them
 export const jobsNow = () => { let now = []; try { now = fs.jobs().filter((j) => !j.done); } catch (e) { now = jobState.get(); } return [...now, ...queue.waiting()]; };
 const failText = (f) => `${fs.basename(f.src)}: ${f.error?.message || f.error}`;
+// fn(src, dst) after every move that ended well, whoever asked for it (Files, a paste, a drag, the desktop's icons, Undo)
+const movedHooks = new Set();
+export const onFileMoved = (fn) => { movedHooks.add(fn); return () => movedHooks.delete(fn); };
 let polling = null;
 function poll() {
   const { finished, failed, running } = queue.drain();
   for (const j of finished) { const r = jobBatch.get(j.id); if (r) { jobBatch.delete(j.id); itemEnded(r.b, r.it, !j.failed); } }
+  for (const j of finished) if (j.move && !j.failed) for (const fn of movedHooks) { try { fn(j.src, j.dst); } catch (e) { console.log(`fileops: ${e?.message || e}`); } }
   startsFailed(failed);
   const errs = [...finished.filter((j) => j.failed).map((j) => `${fs.basename(j.src)}: ${errorText(j.error)}`), ...failed.map(failText)];
   if (errs.length) jobErrors.set((e) => [...e, ...errs].slice(-5));

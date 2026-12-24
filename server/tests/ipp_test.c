@@ -5,7 +5,11 @@
 #include "print/mdns.h"
 #include "print/cups.h"
 
+#include <pthread.h>
 #include <stdio.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -230,7 +234,80 @@ static void t_ranges(void) {
           !cups_valid_uri("cups-pdf:/"), "uris");
 }
 
+/* a pretend CUPS with one job: it is processing for two looks, and then completed. What it was asked, in order: a the job's state, C cancel, P cancel
+ * and purge */
+static char asked[64];
+static int job_state, looks_left, job_there;
+static void *cupsd(void *arg) {
+    int l = *(int *)arg;
+    for (;;) {
+        int c = accept(l, NULL, NULL);
+        if (c < 0) return NULL;
+        char b[8192];
+        size_t n = 0;
+        char *body = NULL;
+        while (n < sizeof b - 1) {
+            ssize_t r = read(c, b + n, sizeof b - 1 - n);
+            if (r <= 0) break;
+            n += (size_t)r;
+            b[n] = 0;
+            if (!body && (body = strstr(b, "\r\n\r\n"))) body += 4;
+            if (body && (size_t)(b + n - body) > 8 && b[n - 1] == 3) break;       /* the end tag */
+        }
+        if (!body) { close(c); continue; }
+        int op = (uint8_t)body[2] << 8 | (uint8_t)body[3], purge = memmem(body, (size_t)(b + n - body), "purge-job", 9) != NULL;
+        size_t k = strlen(asked);
+        if (k < sizeof asked - 2) { asked[k] = op == IPP_OP_GET_JOB_ATTRIBUTES ? 'a' : purge ? 'P' : 'C'; asked[k + 1] = 0; }
+        IppBuf q;
+        ipp_init(&q, job_there ? 0 : 0x0406, 1);
+        ipp_group(&q, IPP_G_OPERATION);
+        ipp_add_str(&q, IPP_T_CHARSET, "attributes-charset", "utf-8");
+        if (op == IPP_OP_GET_JOB_ATTRIBUTES) { ipp_group(&q, IPP_G_JOB); ipp_add_int(&q, IPP_T_ENUM, "job-state", looks_left-- > 0 ? 5 : job_state); }
+        if (purge) job_there = 0;
+        ipp_end(&q);
+        char h[160];
+        int hn = snprintf(h, sizeof h, "HTTP/1.1 200 OK\r\nContent-Type: application/ipp\r\nContent-Length: %zu\r\nConnection: close\r\n\r\n", q.n);
+        if (write(c, h, (size_t)hn) < 0 || write(c, q.p, q.n) < 0) { /* it went away */ }
+        ipp_free(&q);
+        close(c);
+    }
+}
+static void t_forget(void) {
+    char path[] = "/tmp/lordos-cupsXXXXXX";
+    int l = socket(AF_UNIX, SOCK_STREAM, 0), f = mkstemp(path);
+    if (f >= 0) { close(f); unlink(path); }
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    snprintf(a.sun_path, sizeof a.sun_path, "%s", path);
+    if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) || listen(l, 4)) { CHECK(0, "socket"); return; }
+    cups_socket = path;
+    pthread_t t;
+    pthread_create(&t, NULL, cupsd, &l);
+    /* one look, and never a wait: it has not ended, it says so; it has, it is taken out */
+    for (int st = 7; st <= 9; st++) {
+        JBuf o1, o2;
+        jb_init(&o1); jb_init(&o2);
+        asked[0] = 0; job_state = st; looks_left = 1; job_there = 1;
+        CHECK(!cups_forget(12, &o1) && !strcmp(asked, "a") && job_there && strstr(o1.p, "\"gone\":false"), "still printing: one look and back: %s %s", asked, o1.p);
+        CHECK(!cups_forget(12, &o2) && !strcmp(asked, "aaP") && !job_there && strstr(o2.p, "\"gone\":true"), "state %d: taken out: %s %s", st, asked, o2.p);
+        jb_free(&o1); jb_free(&o2);
+    }
+    JBuf o;
+    jb_init(&o);
+    asked[0] = 0; job_there = 0;
+    CHECK(!cups_forget(12, &o) && !strcmp(asked, "a") && strstr(o.p, "\"gone\":true"), "one that isn't there any more: %s", asked);
+    jb_free(&o); jb_init(&o);
+    asked[0] = 0; job_there = 1; looks_left = 9;
+    CHECK(!cups_cancel(12, &o) && !strcmp(asked, "C"), "cancel is only that: %s", asked);
+    CHECK(cups_forget(0, &o) == -1, "no job");
+    jb_free(&o);
+    shutdown(l, SHUT_RDWR);
+    pthread_join(t, NULL);
+    close(l);
+    unlink(path);
+}
+
 int main(void) {
+    t_forget();
     t_roundtrip();
     t_response();
     t_mdns();

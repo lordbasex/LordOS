@@ -19,12 +19,12 @@
 #define DEFAULT_META "{\"autolock\":300,\"clip\":30}"
 
 static const char *const BUILTIN[] = { "general", "internet", "email", "finance", "cards", "network", "wifi", "ssh", "database", "apps",
-                                       "licenses", "api", "identity", "crypto", "vpn", "notes", NULL };
+                                       "licenses", "api", "identity", "crypto", "vpn", "notes", "safe", NULL };
 /* the names when the file was made without the interface's (kmap_names) */
 static const char *const NAME_EN[][2] = {
     { "general", "General" }, { "internet", "Internet" }, { "email", "Email" }, { "finance", "Finance" }, { "cards", "Cards" }, { "network", "Network" },
     { "wifi", "Wi-Fi" }, { "ssh", "Servers/SSH" }, { "database", "Databases" }, { "apps", "Apps" }, { "licenses", "Licenses" }, { "api", "API and tokens" },
-    { "identity", "Identity and documents" }, { "crypto", "Crypto" }, { "vpn", "VPN" }, { "notes", "Secure notes" }, { NULL, NULL } };
+    { "identity", "Identity and documents" }, { "crypto", "Crypto" }, { "vpn", "VPN" }, { "notes", "Secure notes" }, { "safe", "Safe" }, { NULL, NULL } };
 
 static int seq(const char *a, const char *b) { return !strcmp(a ? a : "", b ? b : ""); }
 static int is(const XNode *n, const char *name) { return !strcmp(n->name, name); }

@@ -20,6 +20,9 @@ extern const char *cups_socket;            /* "/run/cups/cups.sock" (the tests c
 int cups_printers(JBuf *out);
 int cups_jobs(JBuf *out);
 int cups_cancel(int job, JBuf *out);
+/* one look at a job: when it has ended, it is taken out of CUPS, with the document that it keeps in its spool (a day, by default) and the job's
+ * name in its history. {"gone": true}, or false while it hasn't: whoever asks looks again later (sdk/printforget.js). It never waits for it */
+int cups_forget(int job, JBuf *out);
 /* opts: {name, copies, pages:"1-3,5", sides, color, media} */
 int cups_submit(const char *printer, int docfd, size_t len, const JVal *opts, JBuf *out);
 int cups_add(const char *name, const char *uri, const char *info, const char *location, JBuf *out);

@@ -17,6 +17,8 @@
   "machinesBusy": {
     "other": "{count} mesin sedang berjalan: disknya di cadangan ini berasal dari cadangan sebelumnya"
   },
+  "safeOpen": "{name}: terbuka, tidak disalin. Salinan terakhir: {when}",
+  "safeOpenNever": "{name}: terbuka, belum pernah disalin. Tutup agar masuk ke cadangan berikutnya.",
   "todayAt": "hari ini pukul {time}",
   "now": "Cadangkan Sekarang",
   "pause": "Jeda",
