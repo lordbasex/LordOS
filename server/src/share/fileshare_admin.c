@@ -23,8 +23,9 @@
  * lord-sharemount again). Then the service is stopped whatever state it seems to be in: one that was already starting, or
  * waiting to be restarted after a crash, is stopped too, and nothing changes until no process of it is left. So once a
  * change has been made, nobody is being served with what was there before. The file goes when the change is whole, and only
- * then does the service start again: a helper killed halfway, or a power cut, leaves sharing off and not half changed. The next action finds the file, takes back or finishes what it names, and leaves
- * sharing off for the person to turn on again (recover).
+ * then does the service start again: a helper killed halfway, or a power cut, leaves sharing off and not half changed. The
+ * next action finds the file, takes back or finishes what it names, and leaves sharing off for the person to turn on again
+ * (recover).
  *
  * /etc/samba and /var/lib/samba are only looked at, to see that Samba is in use. */
 #include "fileshare_admin.h"
@@ -222,7 +223,7 @@ static int own_dir(const char *path, mode_t mode, uid_t uid, gid_t gid) {
 }
 static int make_dirs(const ShAcct *a) {
     mkdir(SH_PREFIX "/etc/lordos", 0755);
-        return own_dir(SH_ETC, 0755, ROOT_UID, 0) || own_dir(SH_VAR, 0700, a->uid, a->gid) || own_dir(SH_RUN, 0755, ROOT_UID, 0) ||
+    return own_dir(SH_ETC, 0755, ROOT_UID, 0) || own_dir(SH_VAR, 0700, a->uid, a->gid) || own_dir(SH_RUN, 0755, ROOT_UID, 0) ||
            own_dir(SH_TOOLS, 0700, a->uid, a->gid) ? failed("making the folders") : 0;
 }
 
@@ -412,8 +413,6 @@ static int networks_add(const ShSeen *v, int n, int keep) {
     size_t len = shn_format(k, nk, t, sizeof t);
     return !len || STEP("write") || shfile_write(NETWORKS, t, len, 0600, (gid_t)-1) ? -1 : 0;
 }
-
-static int make_dirs(const ShAcct *a);
 
 /* a change begins: noted on the disk, then nothing of the service is left. 0; or -1 with nothing changed, and then the
  * caller turns sharing off (change_broken) */

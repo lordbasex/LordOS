@@ -464,8 +464,8 @@ it. It is never in an argv, a file, a log or the notice of work in progress (`qu
 (remote desktop, on-screen keyboard) the form falls back to the ordinary password field, as every other form does;
 then the text does pass through JavaScript, as documented there.
 
-**Guessing from the network:** 10 wrong passwords block that account for 5 minutes (`pdbedit -P`, set by
-`fileshare-prepare`). A device on the network can use this to lock someone out for those minutes: accepted, since it
+**Guessing from the network:** 10 wrong passwords block that account for 5 minutes (`pdbedit -P`, set each
+time a password is saved, before it). A device on the network can use this to lock someone out for those minutes: accepted, since it
 only affects sharing.
 
 **An administrator who no longer is one** keeps the folders they shared, and nobody else can remove just those: any

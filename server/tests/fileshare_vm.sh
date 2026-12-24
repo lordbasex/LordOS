@@ -150,6 +150,21 @@ if [ -n "$DISK" ]; then
     yes "btrfs: ana's" "$(stat -c %U /home/ana/Btr/n.txt)" ana
 fi
 
+part "accounts named as something Samba knows"
+# "network" is also the group of everybody who signed in from the network, and "lordos" the name of the accounts' domain: a
+# name in smb.conf must mean the account and nobody else
+for u in network lordos; do id $u >/dev/null 2>&1 || useradd -M -s /usr/sbin/nologin $u; W $u "sharing-of-$u" >/dev/null; done
+yes "ana lets network and lordos in" "$(F ana 'set\nNames\n/home/ana/Photos/in\nro\nnetwork:ro,lordos:rw\n0')" "OK fileshare.saved"
+echo named > $P/in/n.txt; chown ana:ana $P/in/n.txt
+like "network reads" "$(smb //$H/Names -U network%sharing-of-network -c 'get n.txt -')" named
+like "but doesn't write" "$(smb //$H/Names -U network%sharing-of-network -c 'put /tmp/new z')" ACCESS_DENIED
+like "lordos reads" "$(smb //$H/Names -U lordos%sharing-of-lordos -c 'get n.txt -')" named
+unlike "and writes" "$(smb //$H/Names -U lordos%sharing-of-lordos -c 'put /tmp/new z; del z')" NT_STATUS
+like "bob isn't on it" "$(smb //$H/Names -U "$BO" -c 'get n.txt -')" ACCESS_DENIED
+F ana 'remove\nNames' >/dev/null; rm -f $P/in/n.txt
+for u in network lordos; do R ana fileshare-password "remove\n$u" >/dev/null; userdel $u; done
+rm -f /run/lordos/same-as-login.*
+
 part "what is mounted later, and links swapped"
 U ana 'mkdir -p Photos/usb'
 mount -t tmpfs x $P/usb; echo inside > $P/usb/f

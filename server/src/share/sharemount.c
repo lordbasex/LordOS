@@ -39,24 +39,10 @@ extern int umount2(const char *target, int flags);
 #define LSM_NOFOLLOW 8                          /* UMOUNT_NOFOLLOW */
 #define LSM_PRIVATE  (1 << 18)                  /* MS_PRIVATE */
 
-/* tests (tests/fileshare_mount_e2e.sh) run it in a user namespace of their own, with their folders: only then */
-#ifdef SHAREMOUNT_TEST
-static const char *env(const char *n, const char *d) { const char *v = getenv(n); return v && *v ? v : d; }
-#define P_SHARES env("SM_SHARES", SH_SHARES)
-#define P_PENDING env("SM_PENDING", SH_PENDING)
-#define P_RUN    env("SM_RUN", SH_RUN)
-#define P_NS     env("SM_NS", "/proc/1/ns/mnt")
-#else
-#define P_SHARES SH_SHARES
-#define P_PENDING SH_PENDING
-#define P_RUN    SH_RUN
-#define P_NS     "/proc/1/ns/mnt"
-#endif
-
 #define SAY(...) fprintf(stderr, "lord-sharemount: " __VA_ARGS__)
 
 static int enter_host(void) {
-    int fd = open(P_NS, O_RDONLY | O_CLOEXEC);
+    int fd = open("/proc/1/ns/mnt", O_RDONLY | O_CLOEXEC);
     if (fd < 0) return -1;
     int r = ioctl(fd, NS_GET_NSTYPE) == CLONE_NEWNS && !setns(fd, CLONE_NEWNS) ? 0 : -1;
     close(fd);
@@ -67,7 +53,7 @@ static int enter_host(void) {
  * folder is reachable without passing by its home, so everybody else must stop here. The descriptor of s, or -1 */
 static int mounts_dir(gid_t gid) {
     struct stat st;
-    int run = open(P_RUN, O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), s = -1;
+    int run = open(SH_RUN, O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), s = -1;
     if (run < 0) return -1;
     if (!fstat(run, &st) && st.st_uid == geteuid() && !(st.st_mode & 022)) {
         if (mkdirat(run, "s", 0700) && errno != EEXIST) { close(run); return -1; }
@@ -81,7 +67,7 @@ static int mounts_dir(gid_t gid) {
 /* whatever is mounted at s/<n>, as many times as it is */
 static int take_off(int n) {
     char p[PATH_MAX];
-    snprintf(p, sizeof p, "%s/s/%d", P_RUN, n);
+    snprintf(p, sizeof p, "%s/s/%d", SH_RUN, n);
     int left = 0;
     for (int i = 0; i < 16; i++) {
         if (!umount2(p, LSM_NOFOLLOW)) continue;
@@ -96,7 +82,7 @@ static int take_off(int n) {
 static int down(void) {
     char p[PATH_MAX];
     struct stat st;
-    snprintf(p, sizeof p, "%s/s", P_RUN);
+    snprintf(p, sizeof p, "%s/s", SH_RUN);
     if (lstat(p, &st)) return 0;
     if (!S_ISDIR(st.st_mode) || st.st_uid != geteuid()) return 1;
     int left = 0;
@@ -189,13 +175,13 @@ static int up(void) {
     static ShList l;
     struct stat st;
     /* a change of the shares is halfway (fileshare_admin.c): the unit's condition was already asked when it began */
-    if (!lstat(P_PENDING, &st) || errno != ENOENT) { SAY("a change is halfway: not now\n"); return 1; }
+    if (!lstat(SH_PENDING, &st) || errno != ENOENT) { SAY("a change is halfway: not now\n"); return 1; }
     struct passwd *pw = getpwnam(SH_USER), to;
     if (!pw || !pw->pw_uid || !pw->pw_gid) { SAY("there is no account " SH_USER "\n"); return 1; }
     to = *pw;                                   /* only its numbers are used: getpwnam's memory is reused below */
-    if (shfile_load(P_SHARES, &l)) { SAY("%s is not a list this can trust\n", P_SHARES); return 1; }
+    if (shfile_load(SH_SHARES, &l)) { SAY("%s is not a list this can trust\n", SH_SHARES); return 1; }
     int dir = mounts_dir(to.pw_gid);
-    if (dir < 0) { SAY("%s: %s\n", P_RUN, strerror(errno)); return 1; }
+    if (dir < 0) { SAY("%s: %s\n", SH_RUN, strerror(errno)); return 1; }
     /* a share that can't be brought in is skipped: the others go on, and Settings shows which and why */
     for (int i = 0; i < l.count; i++) {
         ShFolder r = mount_one(dir, &l.s[i], &to);
