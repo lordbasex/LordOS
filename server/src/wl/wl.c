@@ -591,6 +591,45 @@ static int damage_box(Surf *s, Box *b) {
     return 1;
 }
 
+/* who repaints the desktop, for the log's busy line (busywatch.h): a few apps, the commonest reason of each */
+enum { RP_FRAME, RP_SHAPE, RP_WHOLE };          /* its new frame (CPU path); drawn with another shape than painted; a subsurface */
+static struct { char app[64]; long n, why[3]; } rp_app[8];
+static long rp_n;
+static void repaint_note(const Surf *top, int why) {
+    char id[sizeof rp_app[0].app];
+    int i = 0, low = 0;
+    snprintf(id, sizeof id, "%.63s", top->app_id[0] ? top->app_id : "?");
+    for (char *c = id; *c; c++) if ((unsigned char)*c < 0x20 || *c == 0x7f) *c = '?';     /* the app's own text, in one line */
+    rp_n++;
+    for (; i < 8 && rp_app[i].n; i++) {
+        if (!strcmp(rp_app[i].app, id)) break;
+        if (rp_app[i].n < rp_app[low].n) low = i;
+    }
+    if (i == 8) { i = low; rp_app[i].n = 0; }
+    if (!rp_app[i].n) { memset(&rp_app[i], 0, sizeof rp_app[i]); memcpy(rp_app[i].app, id, sizeof id); }
+    rp_app[i].n++;
+    rp_app[i].why[why]++;
+}
+long wl_repaints_take(char *out, size_t n) {
+    static const char *const say[] = { "its frames", "its shape changed", "a subsurface changed" };
+    long all = rp_n;
+    size_t len = 0;
+    if (n) out[0] = 0;
+    for (int k = 0; k < 3; k++) {
+        int b = -1, w = 0;
+        for (int i = 0; i < 8; i++) if (rp_app[i].n && (b < 0 || rp_app[i].n > rp_app[b].n)) b = i;
+        if (b < 0) break;
+        for (int i = 1; i < 3; i++) if (rp_app[b].why[i] > rp_app[b].why[w]) w = i;
+        int l = snprintf(out + len, n - len, "%s%s %ld (%s)", len ? ", " : "", rp_app[b].app, rp_app[b].n, say[w]);
+        if (l < 0 || (size_t)l >= n - len) { out[len] = 0; break; }
+        len += (size_t)l;
+        rp_app[b].n = 0;
+    }
+    memset(rp_app, 0, sizeof rp_app);
+    rp_n = 0;
+    return all;
+}
+
 /* whole: all of the window, never its own last damage, and on the GPU path painted again (its draw list changes: a
  * subsurface came, moved or went) */
 static void damage_node_ex(Surf *s, int whole) {
@@ -606,6 +645,7 @@ static void damage_node_ex(Surf *s, int whole) {
     }
     /* GPU path: if only the content changed, presenting again is enough */
     if (!whole && gpu_active() && (top->role == R_POPUP || top == fs_surf || hole_sig(s) == s->hole_sig)) { new_on(surf_keys(top)); return; }
+    repaint_note(top, whole ? RP_WHOLE : hole_sig(s) != s->hole_sig ? RP_SHAPE : RP_FRAME);
     Node *n = top->node ? node_get(top->node) : NULL;
     if (have_part) { if (part.x1 > part.x0) damage_add(part); }     /* CPU path: only what the app damaged */
     else if (n && n->prev_box.x1 > n->prev_box.x0) damage_add(n->prev_box);

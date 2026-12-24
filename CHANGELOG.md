@@ -80,6 +80,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Monitor takes a fraction of the processor.** With 20 threads and Monitor on its CPU tab, `lord-server` drew the whole tab again four times a second.
+  - **A number is drawn again only when it changes, and a chart adds the new sample to the picture it has**, instead of being
+    drawn from nothing. A refresh of the CPU tab takes 7 ms of the main thread instead of 23 (measured headless on a 10-core PC; maximized, 11 instead of 43). The look is the same, pixel by pixel, in the five styles and in Arabic; only a moving curve may be up to a pixel away.
+  - **Processes, Memory and Network** draw again only the cells, rows and sections that changed. The row of a process that ended is used for the next one.
+  - **Out of sight** (minimized, on another desktop or covered) Network is still too, as the charts already were. Its history of the last minute goes on.
+  - **A process's proportional memory** is read less often when reading it is slow (a build's 2 GB interpreters took 18 ms each, every second), at most every 10 s;
+    in between it follows the resident memory.
+- **Sentinela no longer stops the desktop for a moment every ten seconds.** With a few hundred processes its rules often took more than 50 ms of the main thread. The rules are the same.
+- **The session's log says when the main thread stays busy, and with what:** one line at most every five minutes when it takes over 40 % of a core for ten seconds
+  (docs/MAIN-THREAD.md, "Busy for long"). Many short repaints left no trace before.
+
 - **Files: copying to a slow USB stick.** The bar ran ahead of the disk and then stood still, and its ✕ seemed to do nothing for minutes.
   - The bar says how much is written of how much, and that a slow disk is still writing. The ✕ says "Cancelling…" at once, and
     what it waits for if that takes long. A style's own bar says the same.

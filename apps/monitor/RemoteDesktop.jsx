@@ -40,7 +40,8 @@ export function useRemoteDesktop() {
         rates.current.set(c.pid, old && dt ? [Math.max(0, (c.rx || 0) - old[0]) / dt, Math.max(0, (c.tx || 0) - old[1]) / dt] : [0, 0]);
       }
       prev.current = { t: now, bytes };
-      if (alive) setSt(s);
+      // the same state doesn't draw the page again (the rates show with the connections' next reading)
+      if (alive) setSt((p) => (JSON.stringify(p) === JSON.stringify(s) ? p : s));
     };
     const failures = () => {
       if (!admin.available()) return;

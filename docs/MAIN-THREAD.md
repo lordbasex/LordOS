@@ -47,6 +47,20 @@ At most three times until one of that display's flips completes again (then `sti
 modesets: left as it is`), and never while the displays are off after idle, which a modeset would light. A late
 event for the dropped flip completes nothing. Test: `build/kms-recover-test`.
 
+### Busy for long (0.8.10.5)
+
+A pause under 50 ms leaves no line, but sixty repaints a second of 10 ms each are two thirds of a core. So every 10 s the
+main loop looks at its thread's CPU time (`busy_watch` in `server/src/main.c`, `server/src/busywatch.h`): over 40 % of a core, one line, at most
+every five minutes, says how it was split and what asked for the repaints:
+
+```
+busy: the main thread took 72 % of a core for 10 s: JavaScript 18, layout 1, paint 48; a second: 60 frames, 59 repainting the desktop (118.2 Mpx), 0 animation frames, 0 terminal changes, 58 app changes that repaint: org.example.App 580 (its shape changed)
+```
+
+The reason after an app: `its frames` (the CPU path, where an app's picture is part of the canvas), `its shape changed` (its
+window isn't painted with the size or the geometry it has now) or `a subsurface changed`. On the GPU path an app that only
+shows a new frame repaints nothing, so an app named there is worth a look. Test: `build/busywatch-test`.
+
 ### Reading a stack
 
 The bundles are minified, so a stack names places like `theme.bundle.js:26:8524`. A source map made from the
@@ -91,6 +105,14 @@ same seeded files), `cameraNatives` (the camera list from a worker and from the 
 suspended) and `appsOpen` (each native app opened alone, then two quiet steps; `PERF_APPS=files,store,…` picks them).
 `PERF_MARK=1` logs a line before each step, so the stall lines of `PERF_OUT` can be put under the step they happened
 in.
+
+`ticks` (0.8.10.5) is for what the main thread does by itself: the desktop alone, each tab of Monitor (its charts full, then
+behind another window and minimized) and a dozen apps, each left alone for 15 seconds after it settled. A line per scene says, per
+second, the CPU of the main thread and of the whole process (`tests/perf/cpu.mjs` reads them from `/proc`), the
+JavaScript, layout and paint time, how many runs of timers and frames took over 0.5 ms with their median, 95th percentile
+and longest, the nodes React changed and the styles, texts and properties sent to lord-server. `PERF_SCENES=monitor-cpu,store`
+picks scenes, `PERF_PROCS=300` starts that many idle processes for Monitor's lists, `PERF_SIZE` the screen's size and
+`PERF_SERVER` another build's binary (with `PERF_BUNDLE`, to compare). It takes about eight minutes.
 
 ## Rules
 
@@ -324,7 +346,9 @@ session already waits for.
 
 - Opening the Store builds its first page (about 1000 nodes) in one run of about 200 ms.
 - The first `media.hwDecode` of a boot (~65 ms, once, at the session's start; "Other apps" above).
-- Monitor redraws its charts in JavaScript four times a second while it has the focus (about 10 % of the main
-  thread with the Overview tab shown).
+- (0.8.10.5) QuickJS's garbage collection of the whole heap stops the main thread: in a session with a heap of 117 MB it is the
+  likely cause of the lines with no JavaScript stack (994 of the 6,394 JavaScript lines of eight hours, 116 ms each in the median); not measured apart yet.
+- (0.8.10.5) The Store reads the Android apps' catalog in one run once per session: 110 to 280 ms in `lord.android.store.catalog`
+  and about 700 ms of `adaptRow` over some thousands of rows (`sdk/androidstore.js`).
 - Components that read `settings.get()` while rendering and rely on a parent's re-render to see a change keep
   `useSettings()` (every change); moving them to selectors is done one component at a time.

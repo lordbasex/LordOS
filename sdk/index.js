@@ -188,7 +188,7 @@ export { setCardMode } from './soundcards.js';         // (#332) a sound card's 
 export { modeChoices, modeLabel, hasModes, stuckProfile, isModeCard } from './soundcardmodel.js';
 export { isBluetoothCard } from './btaudiomodel.js';
 export { SoundOutputList, useSoundOutputs } from './soundoutputs.js';   // choosing the output by the volume (issue #58)
-export { monitor, useMonitor, monitorSamples, monitorProcesses, monitorConnections, monitorDevices, monitorDetail, MONITOR_HISTORY, diskTempHistory, DISK_TEMP_HISTORY, firewall, firewallState } from './monitor.js';
+export { monitor, useMonitor, followSamples, monitorSamples, monitorProcesses, monitorConnections, monitorDevices, monitorDetail, MONITOR_HISTORY, diskTempHistory, DISK_TEMP_HISTORY, firewall, firewallState } from './monitor.js';
 export * as fwRule from './fwrule.js';            // checks what the user types for a firewall rule
 export * as netModel from './netmodel.js';        // (0.8.5) Monitor → Network: search tokens, filters, the tree
 export { packages, packageList, refreshPackages, packageFile, loadWasm } from './packages.js';

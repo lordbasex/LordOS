@@ -66,7 +66,61 @@
   const SETTINGS_PAGES = ['general', 'appearance', 'wallpaper', 'dock', 'displays', 'network', 'bluetooth', 'sound', 'notifications',
     'printers', 'clipboard', 'sharing', 'cloud', 'language', 'datetime', 'keyboard', 'trackpad', 'defaultapps', 'webapps', 'flatpak',
     'ai', 'battery', 'power', 'cooling', 'firmware', 'gpus', 'privacy', 'users', 'updates', 'session'];
+  // (0.8.10.5) What the main thread does by itself, second by second (docs/MAIN-THREAD.md, "What ticks at rest"): each
+  // scene is left alone for TICK_S seconds after it settled, and its line says the main thread's JavaScript runs, promise jobs
+  // included (how many took over 0.5 ms, the median, the 95th and the longest one), the nodes React changed and the style, text and
+  // property calls it sent, all per second; perf_headless.sh adds the CPU of the main thread and of the whole process.
+  // PERF_SCENES=monitor-cpu,store,… picks some.
+  const TICK_S = 15;
+  const T = { runs: [], calls: { setStyle: 0, setText: 0, setProp: 0 }, on: false };
+  const watchTicks = () => {
+    if (T.on) return;
+    T.on = true;
+    for (const k of ['setStyle', 'setText', 'setProp']) { const real = lord[k]; lord[k] = (...a) => { T.calls[k]++; return real(...a); }; }
+    // the longest run since the last timer tick, with its promise jobs (React draws a store's change in one, after the
+    // timer's own call): lord-server times them (lord.stats(1).maxRunMs)
+    const real = globalThis.__lordTick;
+    globalThis.__lordTick = (now) => { const d = lord.stats(1).maxRunMs; if (d > 0.5) T.runs.push(d); return real(now); };
+  };
+  let bkTimer = 0, bkFiles = 0;
+  const fakeBackup = (on) => {
+    clearInterval(bkTimer);
+    const st = { ...(lord.backup?.status?.() || {}) };
+    const say = () => globalThis.__lordBackup({ ...st, state: on ? 'running' : 'idle', progress: { files: (bkFiles += 400), totalFiles: 600000, bytes: bkFiles * 1e4, totalBytes: 6e9, copied: 10, linked: bkFiles, file: `folder/file-${bkFiles}` } });
+    say();
+    if (on) bkTimer = setInterval(say, 500);
+  };
+  const winOf = (app) => sdk.windows.get().find((x) => x.id === app || x.id.startsWith(app + '#'));
+  const monTab = (tab, prefs) => () => {
+    if (prefs) sdk.settings.set({ monitor: { ...(sdk.settings.get().monitor || {}), ...prefs } });
+    sdk.wm.open('monitor', { args: { tab, nonce: Math.random() } });
+    sdk.wm.focus('monitor');
+  };
+  // name, what sets it up, seconds before measuring (Monitor's first: its charts hold a minute of samples)
+  const SCENES = [
+    ['desktop', closeAll, 6],
+    ['monitor-overview', monTab('overview'), 64], ['monitor-cpu', monTab('cpu'), 4], ['monitor-memory', monTab('memory'), 4],
+    ['monitor-gpu', monTab('gpu'), 4], ['monitor-network', monTab('network'), 4], ['monitor-disks', monTab('disks'), 4],
+    ['monitor-processes', monTab('processes', { procGrouped: false }), 4], ['monitor-grouped', monTab('processes', { procGrouped: true }), 4],
+    ['monitor-cooling', monTab('cooling'), 4],
+    ['monitor-cpu-max', () => { monTab('cpu')(); const w = winOf('monitor'); if (w && !w.maximized) sdk.wm.toggleMaximize(w.id); }, 5],
+    ['monitor-cpu-behind', () => { monTab('cpu')(); const w = winOf('monitor'); if (w && w.maximized) sdk.wm.toggleMaximize(w.id); sdk.wm.open('editor'); sdk.wm.focus('editor'); }, 5],
+    ['monitor-minimized', () => { const w = winOf('monitor'); if (w) sdk.wm.minimize(w.id); }, 4],
+    ['network-minimized', () => { monTab('network')(); const w = winOf('monitor'); if (w) setTimeout(() => sdk.wm.minimize(w.id), 1500); }, 5],
+    // a backup running with Backups' item by the clock: its arrow turns, and its state comes twice a second (backup.c), made up
+    ['backup-running', () => { closeAll(); sdk.settings.set({ menuBar: { ...(sdk.settings.get().menuBar || {}), backup: true } }); fakeBackup(true); }, 4],
+    ['backup-window', () => sdk.wm.open('backup'), 5],
+    ['backup-done', () => fakeBackup(false), 4],
+    ...['files', 'store', 'terminal', 'settings', 'notes', 'sysinfo', 'machines', 'disks', 'clock', 'logs'].map((a) => [a, () => { closeAll(); sdk.wm.open(a); }, 8]),
+  ];
   const plans = {
+    ticks() {
+      const only = globalThis.PERF_SCENES;
+      for (const [name, fn, settle] of SCENES) {
+        if (only && !only.includes(name) && !(name === 'monitor-overview' && only.some((x) => x.startsWith('monitor')))) continue;
+        steps.push({ quiet: name, fn, settle });
+      }
+    },
     idle() { begin('idle'); for (let i = 0; i < 3; i++) step('idle', () => {}); end(); },
     settingsSet() {
       begin('settings.set (one key, 6 times)');
@@ -431,6 +485,24 @@
     cursor++;
     if (cursor >= steps.length) { log({ done: true, stalls: lord.stats().stalls, worst: lord.stats().stallWorstMs }); lord.quit?.(); return; }
     const s = steps[cursor];
+    if (s.quiet) {
+      watchTicks();
+      try { s.fn(); } catch (e) { log({ error: String(e && e.message || e), step: s.quiet }); }
+      setTimeout(() => {
+        T.runs.length = 0;
+        for (const k in T.calls) T.calls[k] = 0;
+        const a = lord.stats(1), o0 = globalThis.__lordReactOps(), t0 = Date.now();
+        setTimeout(() => {
+          const b = lord.stats(1), t1 = Date.now(), sec = (t1 - t0) / 1000, r = T.runs.slice().sort((x, y) => x - y);
+          const per = (v) => +(v / sec).toFixed(1), q = (f) => +(r.length ? r[Math.min(r.length - 1, Math.floor(r.length * f))] : 0).toFixed(1);
+          log({ quiet: s.quiet, t0, t1, js: per(b.busyJsMs - a.busyJsMs), layout: per(b.busyLayoutMs - a.busyLayoutMs), paint: per(b.busyPaintMs - a.busyPaintMs),
+            runs: per(r.length), p50: q(0.5), p95: q(0.95), max: q(1), changed: per(globalThis.__lordReactOps() - o0),
+            styles: per(T.calls.setStyle), texts: per(T.calls.setText), props: per(T.calls.setProp), nodes: b.nodes });
+          next();
+        }, TICK_S * 1000);
+      }, s.settle * 1000);
+      return;
+    }
     if (s.begin) { log({ begin: s.begin, heap: heap() }); setTimeout(() => { last = lord.stats(1); next(); }, 300); return; }
     if (s.end) { log({ end: s.end, heap: heap() }); setTimeout(() => { last = lord.stats(1); next(); }, 300); return; }
     let ok = true;

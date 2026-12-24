@@ -53,6 +53,18 @@ int main(void) {
     }
     CHECK(proc_stat_parse("12 (x) S 1 2", &s) == -1);
 
+    {   /* a process's proportional memory: a cheap read every second, an expensive one seldom, following rss meanwhile */
+        PssKept k = { 0 };
+        CHECK(mon_pss_due(&k, 1000));                                                 /* never read */
+        k = (PssKept){ .pss = 60ull << 20, .rss = 100ull << 20, .at = 1000, .ms = 0.4 };
+        CHECK(!mon_pss_due(&k, 1050)); CHECK(mon_pss_due(&k, 1990));
+        k.ms = 18; CHECK(!mon_pss_due(&k, 4000)); CHECK(mon_pss_due(&k, 4700));       /* 200 times what it took */
+        k.ms = 400; CHECK(!mon_pss_due(&k, 10900)); CHECK(mon_pss_due(&k, 11000));    /* never more than 10 s */
+        CHECK(mon_pss_now(&k, 100ull << 20) == 60ull << 20);
+        CHECK(mon_pss_now(&k, 200ull << 20) == 120ull << 20);
+        k.pss = 0; CHECK(mon_pss_now(&k, 200ull << 20) == 0);                         /* unreadable: the list shows rss */
+    }
+
     /* the app scope from /proc/<pid>/cgroup (mon_scope_parse: the process list carries it, read by the monitor's thread) */
     {
         char id[MON_SCOPE_MAX];

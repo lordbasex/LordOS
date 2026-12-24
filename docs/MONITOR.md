@@ -1230,6 +1230,62 @@ The map is drawn as vectors, sharp at any zoom (no scaled PNG).
 
 With `Uint32Array` it costs one pixel per write.
 
+**A chart that follows the samples keeps its pixels (0.8.10.5).** `AreaPlot` in `draw.js`: a new sample moves the picture
+left by whole pixels (one native copy, `copyWithin`) and draws only the columns it brings, two or three of a thousand
+(`drawColumns`). What is left of a step is carried on, so the newest sample is at the right edge or less than a pixel past
+it: the curve may be up to a pixel from where a whole drawing would put it, and nothing else differs. It is drawn whole
+(`drawArea`) at first, for another size, scale or colour, and when most of its samples are new. The chart hands its pixels
+to lord-server itself, without React. The Network tab's strip (`drawMirror`) copies its track row by row and draws only the
+bars over it. `tests/monitor_draw_test.mjs` compares both with the per-pixel versions they replaced.
+
+### What a refresh costs (0.8.10.5)
+
+Every sample used to draw the whole tab again: four times a second, on the CPU tab of a 20-thread computer, some 250 nodes
+and 21 charts from nothing. Now a tab is drawn once and each part follows the samples by itself (`apps/monitor/live.js`):
+
+- **`<LiveSamples>`** holds the samples for what is inside, at the tab's rate (four a second in front, one behind), and
+  draws nothing. Out of sight (minimized, on another desktop, wholly covered) it stops, and the history goes on.
+- **A number** is a `<LiveText of={(m) => …}>`: a function of the latest sample that gives its text. Only that text is
+  drawn again, and only when it changes. `useLive(select)` is the same for a component; `select` gives a plain value,
+  never a new object.
+- **A chart** takes `pick` in its series, what it takes of a sample, and adds each new one to its pixels ("Charts" above).
+  Scrolled away it stops, and catches up when it comes back into sight.
+- **`<Same deps={[…]}>`** keeps a part of a page that comes from the once-a-second lists (Memory's apps, Network's panel)
+  while what it shows is the same, in the same language and region.
+- **The process table** draws again only the cells that changed of a row that changed (`cellSig` in `sdk/lists.jsx`), and
+  the tab's toolbar and filters only when they change. In Network, a closed row and the map are kept while what they show
+  is the same, and the blocklists are read every half minute instead of every second.
+- **Proportional memory** (`pss`): the kernel walks a process's page tables to add it up, 18 ms for each 2 GB interpreter of a
+  build. It is read again after 200 times what the last read took (every second for nearly all, at most every 10 s) and
+  follows the resident memory in between (`mon_pss_due`, `mon_pss_now` in `monitor/mon.c`).
+
+`tests/monitor_refresh_scene.mjs` (in `make test`) counts, tab by tab, the nodes React changed and the styles, texts and
+pictures lord-server got per refresh: with the same numbers nothing but the charts, with new ones only their texts, nothing
+while it is minimized. `tests/app_scene_headless.sh monitor_tabs_scene` takes the tabs over fixed numbers, to compare two
+builds pixel by pixel.
+
+Measured with `PERF_PROCS=300 tests/perf_headless.sh default ticks` (`MAIN-THREAD.md`, "What ticks at rest"):
+
+| Scene | CPU of the main thread, % of a core | Main thread per refresh, ms |
+|---|---|---|
+| CPU tab, 20 threads | 9.4 → 3.0 | 22.9 → 7.2 |
+| CPU tab, maximized (1920 × 1080) | 17.5 → 4.6 | 42.9 → 10.6 |
+| Overview | 6.0 → 2.7 | 14.6 → 6.3 |
+| Disks | 6.4 → 2.2 | 14.8 → 4.7 |
+| Processes (about 850) | 5.4 → 3.9 | 50.7 → 34.9 |
+| Processes, Grouped | 4.1 → 2.7 | 37.4 → 23.4 |
+| Memory | 3.8 → 2.3 | 36.4 → 21.3 a second |
+| Network | 11.2 → 5.0 | 109.2 → 46.9 a second |
+| CPU tab behind another window | 3.5 → 1.9 | |
+| Network, minimized | 6.0 → 1.0 | |
+| No window open | 0.3 | |
+
+Development PC (i9-10900), headless at 1920 × 1080 on the CPU path, two runs of each build in turn, with other builds running on
+the computer (load 12 to 25), so single numbers vary; before is commit ba9fc9229. "Per refresh" is all the main
+thread's JavaScript, layout and paint of a second over its refreshes: four for a chart tab, one for a list; a list's refresh
+is spread over three or four runs. Memory and Network have both kinds, so theirs is per second. The thread that reads `/proc`, with
+nine 2 GB interpreters running: 24.5 → 8.1 % of a core (both builds at once). Not measured: composition on the GPU, which a headless session never uses.
+
 ## Privacy
 
 Settings → Privacy → **Monitor** (registered with `registerPrivacySection` if the page exists) has

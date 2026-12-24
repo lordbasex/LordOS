@@ -433,6 +433,7 @@ static void prof_wrap_obj(JSContext *c, JSValueConst obj, const char *prefix, in
 }
 
 int js_stall_count(void) { return stall.count; }
+void js_busy_totals(double *js, double *layout, double *paint) { *js = stall.busy_js; *layout = stall.busy_layout; *paint = stall.busy_paint; }
 
 const char *js_init_error(void) { return last_error; }
 
