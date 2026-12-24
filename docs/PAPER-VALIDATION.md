@@ -3,7 +3,7 @@
 The technical paper (https://lordos.org/paper/, `docs/PAPER.md`) makes claims about LordOS. This page was
 written against its 0.8.0 edition and lists each claim with how it is checked today and its state in 0.8.5, with rows added for the
 0.8.6 edition (published with the 0.8.6-beta release on 2026-10-30) and for what the paper marks in 0.8.7, and one section per 0.8.8.x release up to 0.8.8.9 (2026-11-15), and one for 0.8.9 (2026-11-18; the 0.8.8.10 pre-release
-never shipped) and each 0.8.9.x release up to 0.8.9.6.3 (2026-11-30), one for 0.8.10 and one for 0.8.10.1 (both 2026-12-07), one for 0.8.10.2 (2026-12-21) and several for 0.8.10.3 (2026-12-23, the latest release; the paper's current edition), so anyone can see what is proven, what was measured once and what is not tested. **The rows marked
+never shipped) and each 0.8.9.x release up to 0.8.9.6.3 (2026-11-30), one for 0.8.10 and one for 0.8.10.1 (both 2026-12-07), one for 0.8.10.2 (2026-12-21) and several for 0.8.10.3 (2026-12-23) and one for 0.8.10.4 (2026-12-24, the latest release; the paper's current edition), so anyone can see what is proven, what was measured once and what is not tested. **The rows marked
 Outdated were corrected in the paper's 0.8.5 edition (2026-10-26; published with the 0.8.5-beta release on
 2026-10-27)**, which also separates whole-system
 memory from a process's RSS (§7.1) and points to versioned results (§11.5, `docs/RESULTS.md`).
@@ -371,6 +371,22 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 2.4 | The Control Center's Wi-Fi tile switches Wi-Fi through the existing closed `net-up`/`net-down` actions and shows the connected network's name, read without root from nl80211 (#192) | Test (`net-test wireless`: `net_ssid_text`; `menubar_model_test.mjs`: `wifiTile`, `wifiTileView`); strace shows the unprivileged `GET_INTERFACE` answered | Not yet on hardware: no connected network was read, the switch not pressed |
 | 5.1 | A paused Cloud account sends nothing to its provider: no mount retries, check listing, quota call, background listing or change polling (#194) | Test (`cloud-test` `t_pause`: `cloud_bring_up_ok` and the `vfs/poll-interval` call) | Not yet with a real Google account or a packet capture |
 | 5.1 | The package installs `assets/cloud/providers.json`, so verified providers read verified (#195) | Test (`cloud_model_test.mjs`: mkdeb.sh installs `assets/cloud`, the fallback) | Not yet in a built .deb |
+
+## 0.8.10.4: fixes, with no new images (the paper's edition of 2026-12-24)
+
+The paper names 0.8.10.4 Beta as the latest release and says that it is packages only: the images stay 0.8.10.3 Beta's
+(amd64) and 0.8.10.1 Beta's (arm64).
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5.1, 6.10 | Mail's OpenPGP and S/MIME private keys are kept in the vault. **Wrong from 0.8.10 to 0.8.10.3**: the file was written without them | Test (`build/vault-roundtrip-test`: every field of every kind of item before and after the vault is written, locked and opened) | Holds since 0.8.10.4; the paper says what was wrong |
+| 5.1, 6.10 | A key that lost its private part is marked, is never chosen, offered nor sent (its public part neither), and is put back by importing the same key | Test (`build/mailkey-lost-e2e`, with a vault that lost it; `mail_crypto_model_test.mjs`, `mail_compose_scene.mjs`, `build/cryptod-test`, `passwords_lostkey_scene`); by hand in a virtual machine updated from 0.8.10.3 | Holds |
+| 5.1 | A message set to be signed or encrypted never leaves in clear because the keys can't be read. **Wrong from 0.8.10 to 0.8.10.3** with Passwords locked | Test (`mail_compose_scene.mjs`, 8 of its checks fail without the change; `mail_crypto_model_test.mjs`) | Holds since 0.8.10.4 |
+| 6.10 | A vault made with only a security key opens with it, and a late touch replaces nothing | Test (`build/vault-fido-test`, a software authenticator) | Holds in the test; no real security key tried |
+| 6.5 | The Open and Save dialog hands over the regular file that was picked: no link followed for saving, nothing emptied before it is checked | Test (`build/broker-restrict-test`) | Holds |
+| 3.2 | A full-screen app's buffer is imported through GBM and a refusal at any step is composed (#573) | Test (`build/scanout-test`, a model of the kernel's handles and of GBM, and on each render node with the real Mesa, offscreen) | Holds in the test and on an Intel UHD 630 and a Radeon RX 580, offscreen; not tried on the reported Intel HD 4000 |
+| 10.1 | A hostile `.kdbx` can't take all the memory of the Passwords helper | Test (`build/kdbxw-test`) | Holds |
+| 8 | Settings → Appearance: the style in use stays at the top (#587) | Test (`appearance_bar_scene.mjs`, `settings_appearance_scene`) | Holds |
 
 ## 0.8.10.3: icons of the desktop's places and disks (#410; the paper's edition of 2026-12-22)
 

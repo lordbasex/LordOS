@@ -214,6 +214,122 @@ c0 = count(O); c1 = count('Can we talk tomorrow?');
 await show(reply);
 check('no HTML in the original: quoted in the editor as before', count(O) === c0 && count('Can we talk tomorrow?') > c1, `${count(O)} ${c0}`);
 
+// ---- a key that lost its private part (LordOS before 0.8.10.4 didn't save it) ----
+{
+  const SEND = `➤ ${mailEn['compose.send']}`, press = (x) => click(parents.get(nodes(x).pop()));
+  const LOST = mailEn['crypto.err.key-lost'], SIGNED = 'OpenPGP', sends = () => fake.reqs.filter((r) => r.op === 'send').length;
+  const pillS = tr('crypto.signedPill', { proto: SIGNED }), pillE = `🔒 ${mailEn['crypto.encryptedPill']}`;
+  const lostKey = { eid: 'L1', kind: 'pgp', id: 'F'.repeat(40), email: 'ana@work.example', created: 1900000001, expires: 0, revoked: false, trash: false, lost: true, pub: '-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nTE9TVA==\n-----END PGP PUBLIC KEY BLOCK-----' };
+  fake.cryptoKeys.length = 0; fake.cryptoKeys.push(lostKey);
+  setMailPref('undoSend', 0); setMailPref('signAll', true); setMailPref('encryptWhenAll', true); setMailPref('attachKey', true);
+  await flush();
+  let c = count(LOST);
+  await show(reply);
+  check('Compose says that the key was lost', count(LOST) === c + 1, `${count(LOST)} ${c}`);
+  let k = sends();
+  c = count(LOST);
+  await clickText(SEND, () => count(LOST) > c, -1);
+  check('set to sign and encrypt always: nothing is sent, and why is said', sends() === k && count(LOST) > c, `${sends()} ${k}`);
+  await press(pillS);
+  await clickText(SEND, () => sends() > k, -1);
+  check('Signed taken off: Encrypted still holds it', sends() === k, `${sends()} ${k}`);
+  await press(pillE);
+  await clickText(SEND, () => sends() > k, -1);
+  check('both taken off by the person: it goes, with no key in it', sends() === k + 1 && !lastOp('send').crypto && !JSON.stringify(lastOp('send')).includes('TE9TVA'), `${sends()} ${k} ${JSON.stringify(lastOp('send')).slice(0, 300)}`);
+  rt.render(h(rt.View, { key: ++key0, style: { width: 1000, height: 700 } }, h(MailSettings, { initial: 'security' })));
+  c = count(mailEn['sec.state.ready']);
+  await flush();
+  check('Settings → Security: not ready, said, and a new one can be made', count(mailEn['sec.state.ready']) === c && shown(LOST) && shown(mailEn['crypto.create']));
+  // ---- Passwords is locked, as it does by itself after some minutes: the account's keys can't be read ----
+  const LOCKED = mailEn['crypto.err.locked'];
+  const whole = { ...lostKey, eid: 'W1', lost: false, pub: lostKey.pub.replace('TE9TVA==', 'V0hPTEU=') };
+  fake.cryptoKeys.length = 0; fake.cryptoKeys.push(whole);
+  setMailPref('attachKey', false);
+  fake.fail.keys = 'locked'; fake.fail.knows = ['team@nimbus.example'];
+  await flush();
+  c = count(LOCKED);
+  await show(reply);
+  check('Passwords locked, set to sign and encrypt: said in the window', count(LOCKED) === c + 1, `${count(LOCKED)} ${c}`);
+  k = sends(); c = count(LOCKED);
+  await clickText(SEND, () => count(LOCKED) > c || sends() > k, -1);
+  check('Send sends nothing in clear, and says why', sends() === k && count(LOCKED) > c, `${sends()} ${k}`);
+  await key('return', '', ctrl);
+  check('nor does Ctrl+Return', sends() === k, `${sends()} ${k}`);
+  fake.fail.keys = '';                                    // unlocked: Mail finds out by itself
+  for (let i = 0; i < 40 && count(LOCKED) > c - 1; i++) await new Promise((res) => setTimeout(res, 100));
+  await flush();
+  check('unlocked: the window clears by itself', count(LOCKED) === c - 1, `${count(LOCKED)} ${c}`);
+  await clickText(SEND, () => sends() > k, -1);
+  check('and it goes signed and encrypted', sends() === k + 1 && lastOp('send').crypto?.sign === 'pgp' && lastOp('send').crypto?.encrypt === true, JSON.stringify(lastOp('send').crypto));
+  fake.fail.keys = 'helper';
+  await flush(); await show(reply);
+  k = sends();
+  await clickText(SEND, () => sends() > k, -1);
+  check('any other failure holds it too', sends() === k, `${sends()} ${k}`);
+  // there is a vault and it can't be read now (too many files open, its permissions): that isn't "there never was a key"
+  const UNREAD = sdk.t('passwords.unlock.unreadable');
+  fake.fail.keys = 'vault-unreadable';
+  await flush(); c = count(UNREAD); await show(reply);
+  k = sends();
+  check('Passwords can\'t be read: said in the window', count(UNREAD) === c + 1, `${count(UNREAD)} ${c}`);
+  await clickText(SEND, () => sends() > k || count(UNREAD) > c + 1, -1);
+  check('and nothing is sent', sends() === k && count(UNREAD) > c + 1, `${sends()} ${k}`);
+  const kept = ++key0;
+  c = count(UNREAD); let none = count(mailEn['sec.state.none']);
+  rt.render(h(rt.View, { key: kept, style: { width: 1000, height: 700 } }, h(MailSettings, { initial: 'security' })));
+  await flush(); await flush();
+  check('Settings → Security says it too, never that the account has no key', shown(UNREAD) && count(mailEn['sec.state.none']) <= none, `${count(UNREAD)} ${c} ${count(mailEn['sec.state.none'])} ${none}`);
+  await show(reply);
+  k = sends();
+  await press(pillS); await press(pillE);
+  await clickText(SEND, () => sends() > k, -1);
+  check('the person takes both off: it goes', sends() === k + 1 && !lastOp('send').crypto, JSON.stringify(lastOp('send').crypto));
+  // pressed before the answer about the keys: it is said, and it never goes by itself later (an agent's press would pass for
+  // the person's)
+  fake.fail.keys = ''; fake.fail.hold = ['crypto-keys'];
+  await flush(); await show(reply);
+  k = sends();
+  await clickText(SEND, () => sends() > k, -1);
+  check('Send before the keys are known sends nothing', sends() === k && shown(mailEn['crypto.err.no-grant']), `${sends()} ${k}`);
+  fake.fail.hold = [];
+  while (fake.release()) await flush();
+  await flush(); await flush();
+  check('nor by itself when they are, and the note goes', sends() === k && !shown(mailEn['crypto.err.no-grant']), `${sends()} ${k}`);
+  await clickText(SEND, () => sends() > k, -1);
+  check('pressed again it goes signed and encrypted', sends() === k + 1 && lastOp('send').crypto?.sign === 'pgp' && lastOp('send').crypto?.encrypt === true, JSON.stringify(lastOp('send').crypto));
+  // the recipients' keys can't be looked up: Encrypted doesn't become clear
+  fake.fail.lookup = 'helper';
+  await flush(); await show(reply);
+  k = sends();
+  await clickText(SEND, () => sends() > k, -1);
+  check('the recipients\' keys can\'t be looked up: nothing goes in clear', sends() === k, `${sends()} ${k}`);
+  fake.fail.lookup = '';
+  // nobody who didn't ask for it is asked anything
+  setMailPref('signAll', false); setMailPref('encryptWhenAll', false);
+  fake.fail.keys = 'locked';
+  await flush();
+  c = count(LOCKED);
+  await show(reply);
+  k = sends();
+  await clickText(SEND, () => sends() > k, -1);
+  check('with neither choice on, a locked Passwords changes nothing', sends() === k + 1 && count(LOCKED) === c && !lastOp('send').crypto);
+  setMailPref('signAll', true); setMailPref('encryptWhenAll', true);
+  fake.fail.keys = 'no-vault';
+  await flush();
+  await show(reply);
+  k = sends();
+  await clickText(SEND, () => sends() > k, -1);
+  check('without Passwords set up there never was a key: it goes as always', sends() === k + 1 && !shown(mailEn['crypto.err.no-vault']), `${sends()} ${k}`);
+  fake.fail.keys = ''; fake.cryptoKeys.length = 0;
+  await flush(); await show(reply);
+  k = sends();
+  await clickText(SEND, () => sends() > k, -1);
+  check('nor with an account that has no key', sends() === k + 1 && !lastOp('send').crypto, `${sends()} ${k}`);
+  fake.fail.knows = [];
+  setMailPref('signAll', false); setMailPref('encryptWhenAll', false); setMailPref('attachKey', false); setMailPref('undoSend', 10);
+  await flush();
+}
+
 // ---- Settings → Appearance ----
 rt.render(h(rt.View, { key: ++key0, style: { width: 1000, height: 700 } }, h(MailSettings, { initial: 'appearance' })));
 await flush();

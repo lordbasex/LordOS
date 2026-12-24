@@ -19,6 +19,33 @@ ok(own.pgp && own.pgp.created === 10, 'the newest usable OpenPGP key: not revoke
 ok(own.smime === null, 'a key in the Trash is not used');
 ok(cryptoDefaults({ signAll: true, encryptWhenAll: false }, own).sign === true, 'sign every message');
 ok(cryptoDefaults({ signAll: true }, { pgp: null, smime: null }).sign === false, 'nothing to sign with: off');
+// a key that lost its private part (LordOS 0.8.10-beta to 0.8.10.3-beta) is never one to use, and a message that asks to be
+// signed or encrypted keeps asking: Compose doesn't send it without
+{
+  const L = (o) => ({ kind: 'pgp', email: 'ana@x.test', created: 30, expires: 0, lost: true, ...o });
+  const o = accountKeys([L(), L({ kind: 'smime' })], 'ana@x.test', 100);
+  ok(!o.pgp && !o.smime && o.lost === true, 'a lost key is not usable, and it is said');
+  const c = cryptoDefaults({ signAll: true, encryptWhenAll: true, attachKey: true }, o);
+  ok(c.kind === null && c.sign === true && c.encrypt === true, 'sign and encrypt always: still asked for, with nothing to do it');
+  ok(cryptoRequest(c, { attachKey: true }, 'L') === null, 'and its public key goes in no message');
+  const p = cryptoDefaults({ signAll: false, encryptWhenAll: false }, o);
+  ok(p.kind === null && !p.sign && !p.encrypt, 'without those choices: a plain message, as always');
+  const w = accountKeys([...keys, L()], 'ana@x.test', 100);
+  ok(w.pgp && w.pgp.created === 10 && !w.lost, 'an older whole key is used instead of a newer lost one');
+  ok(accountKeys([L({ revoked: true }), L({ trash: true }), L({ expires: 5 }), L({ email: 'b@x.test' })], 'ana@x.test', 100).lost === false, 'one that could not be used anyway is not "lost"');
+}
+{
+  const { cryptoAsked, cryptoSettled } = await import('../../apps/mail/cryptomodel.js');
+  const P = { signAll: true, encryptWhenAll: true }, none = { pgp: null, smime: null, lost: false };
+  const a = cryptoAsked(P);
+  ok(a.kind === null && a.sign && a.encrypt && !cryptoAsked({}).sign && !cryptoAsked({}).encrypt, 'keys not known: what the person asked for, with no kind; nothing when nothing was asked');
+  ok(cryptoRequest(a, { attachKey: true }, 'L') === null, 'which is no request: Compose has to hold the message');
+  ok(String(Object.values(cryptoSettled(a, P, own))) === 'pgp,true,true', 'known: signed and encrypted');
+  ok(String(Object.values(cryptoSettled({ ...a, encrypt: false }, P, own))) === 'pgp,true,false', 'what the person took off meanwhile stays off');
+  ok(String(Object.values(cryptoSettled(a, P, none))) === ',false,false', 'an account without a key: plain, as always');
+  const set = { kind: 'pgp', sign: false, encrypt: true };
+  ok(cryptoSettled(set, P, own) === set, 'a later reading changes nothing chosen');
+}
 const st = keyStates(['bob@x.test', 'carl@x.test'], '10');
 ok(st['bob@x.test'] && !st['carl@x.test'], 'one digit per address');
 ok(missingKeys([{ email: 'Bob@x.test' }, { email: 'carl@x.test' }], st).length === 1, 'missing keys');
@@ -48,6 +75,11 @@ ok(s.sign === 'smime' && !s.attachKey && !s.legend, 'S/MIME: no Autocrypt key, n
   ok(createNeedsConfirm(st), 'a working key: Create asks first');
   st = accountKeyState([K({ created: 10, expires: NOW - 1 }), K({ created: 5, revoked: true })], 'a@x.org', NOW);
   ok(st.state === 'expired' && !st.current && st.older.length === 2 && !createNeedsConfirm(st), 'out of date: no current key, Create needs no question');
+  st = accountKeyState([K({ lost: true, created: 9 }), K({ kind: 'smime', lost: true })], 'a@x.org', NOW);
+  ok(st.state === 'lost' && !st.current && !st.older.length && !createNeedsConfirm(st), 'a lost key: never "ready", not offered to anyone, and Create needs no question');
+  ok(String(howSteps([st], 0)) === 'false,false,false', 'nor is "how it works" done with it');
+  st = accountKeyState([K({ lost: true, created: 99 }), k1], 'a@x.org', NOW);
+  ok(st.state === 'ready' && st.current === k1 && !st.older.length, 'a whole key beside a lost one: that one');
   st = accountKeyState([K({ revoked: true })], 'a@x.org', NOW);
   ok(st.state === 'revoked', 'only revoked keys');
   st = accountKeyState([K({ trash: true })], 'a@x.org', NOW);

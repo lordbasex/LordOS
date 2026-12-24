@@ -46,7 +46,7 @@
     click(row('Ana Demo — OpenPGP'));
     await sleep(900);
     await wait('the page says what happened and what to do', () => has(t('passwords.mailkeys.lost')) && has(t('passwords.mailkeys.lostFix')) && has(t('passwords.mailkeys.lostRevoke')));
-    await wait('no dots, no copy to export, no revoking', () => !has('••••••••••') && !has(t('passwords.mailkeys.backup')) && !has(t('passwords.mailkeys.revoke')));
+    await wait('no dots, no copy to export, no revoking, no public key to give', () => !has(t('passwords.mailkeys.copyPublic')) && !has('••••••••••') && !has(t('passwords.mailkeys.backup')) && !has(t('passwords.mailkeys.revoke')));
     await wait('importing and the Trash are there', () => has(t('passwords.mailkeys.import')) && ids(t('passwords.trash.move')).length === 1);
     await shot('OpenPGP');
     click(row('Ana Demo — S/MIME'));

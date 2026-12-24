@@ -617,7 +617,7 @@ static JSValue f_mic_level(JSContext *c, JSValueConst t, int argc, JSValueConst 
 
 /* lord.broker.openApp(app, json, newWindow) → true: a system app opens another one with args
  * (Mail → Calendar, Contacts → a new message). lord-server allows it only between Mail, Calendar,
- * Contacts and Reminders, and only small args without paths (sec/brokermail.c). */
+ * Contacts and Reminders, and only small args without paths, and from Mail to Passwords with none (sec/brokermail.c). */
 static JSValue f_broker_open_app(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     const char *app = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;

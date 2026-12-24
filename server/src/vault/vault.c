@@ -142,19 +142,23 @@ static uint8_t *read_stream(int fd, size_t max, size_t *len) {
     return b;
 }
 
-/* reads the file header (without unlocking): exists, slots */
-static void vault_probe(Vault *v) {
+/* reads the file header (without unlocking): exists (vault_int.h), slots */
+void vault_probe(Vault *v) {
     vf_header_free(&v->h);
     memset(&v->h, 0, sizeof v->h);
-    v->exists = 0;
     int fd = openat(vault_dirfd, v->file, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) return;
+    if (fd < 0) {
+        /* nothing there. A link to a place that isn't there now (a disk not mounted) is a vault that can't be read */
+        struct stat st;
+        v->exists = errno == ENOENT && fstatat(vault_dirfd, v->file, &st, AT_SYMLINK_NOFOLLOW) && errno == ENOENT ? 0 : -1;
+        return;
+    }
+    v->exists = -1;
     size_t len;
     uint8_t *d = read_fd_all(fd, VF_MAX_BODY + (512u << 20), &len, 0);
     close(fd);
     if (!d) return;
     if (vf_parse(d, len, &v->h) == VF_OK) v->exists = 1;
-    else v->exists = -1;                          /* exists but cannot be read */
     free(d);
 }
 
@@ -201,7 +205,7 @@ static int slot_type_of(const char *s) {
 int vault_unlock_with(Vault *v, int type, const VFactors *f, char *err, size_t errn) {
     if (v->unlocked) return 0;
     int fd = openat(vault_dirfd, v->file, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) { snprintf(err, errn, "not-found"); return -1; }
+    if (fd < 0) { snprintf(err, errn, "%s", errno == ENOENT ? "not-found" : "io"); return -1; }
     size_t len;
     uint8_t *d = read_fd_all(fd, VF_MAX_BODY + (512u << 20), &len, 0);
     if (!d) { close(fd); snprintf(err, errn, "io"); return -1; }

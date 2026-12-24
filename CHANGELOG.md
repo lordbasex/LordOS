@@ -10,6 +10,32 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+## [0.8.10.4-beta] - 2026-12-24
+
+An update of fixes for 0.8.10.3-beta, for 64-bit PCs. **Mail's private keys were not saved in Passwords**, and were lost: see
+Upgrading. It also fixes a vault made with only a security key, an Open and Save dialog that could hand over or empty another
+file, a full-screen video that ended the session (#573), and Settings → Appearance (#587).
+**There are no new images**: 0.8.10.3-beta's ISO and OVA install LordOS, and Store → Updates brings this version. arm64 stays
+at 0.8.10.1-beta. Android apps are still not available, as in 0.8.10.3. Themes pinned to
+LordOS-themes-official@fb3a7fc39ec7. The paper's edition of 2026-12-24 ("0.8.10.4 Beta") and the FAQ describe it.
+
+### Upgrading
+
+- **If you made or imported an OpenPGP or S/MIME key in Mail since 0.8.10-beta, its private part is probably lost.** It worked
+  until Passwords was locked, and it was never written to the disk: it isn't in the vault or in any copy of it, and this
+  update can't bring it back. After updating, open Passwords → Mail keys: a key that lost its private part says so.
+  - Before updating, don't export the key over a copy you have: those versions empty the file you choose even when there is
+    nothing to save. If an export ended with "Error: no-key", the file it left is empty: it isn't a copy.
+  - With the file you imported it from, or a copy you exported: import it again there. It works again, also for the messages
+    you already have.
+  - Without one: make a new key in Mail (for S/MIME, ask the authority that issued it for a new one), send people the new
+    public key and tell them to stop using the old one. Messages encrypted for the lost key can't be opened.
+- **If you made your Passwords vault with only a security key**, that key doesn't open it. Open it with the recovery key you
+  were given then, and add the security key again in Passwords → Vault Settings.
+- Update from Store → Updates, or with `sudo apt update && sudo apt upgrade` in the Terminal, and restart. From 0.8.10.2
+  or older the Store can leave the desktop without answering for a while: wait, and don't turn off or restart the computer
+  (see 0.8.10.3-beta's Upgrading).
+
 ### Fixed
 
 - **Mail's private keys are really saved in Passwords.** The vault's file was written without them: the rule that never
@@ -19,6 +45,34 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   place of the one that was lost), or make new ones and send people the new public key. Passwords says it on
   the key's page and in the list, with what can be done, and Mail points there instead of failing without saying why
   (`fields_json` in `vault/vmodel.c`, `vault/mailkeys.c`; `build/vault-roundtrip-test`, `build/mailkey-lost-e2e`).
+- **A lost key is not offered nor sent anywhere.** Mail → Settings → Security says that it was lost, instead of "Ready to sign
+  and to receive encrypted mail", and offers to make a new one; its public key is no longer among what can be sent by mail
+  or copied, nor goes in the messages when Attach my public key is on. With Sign every message or Encrypt when every recipient
+  has a key on, Compose says it before you write and doesn't send until you take Signed and Encrypted off yourself: a
+  message never leaves in clear on its own because the key is gone (`apps/mail/cryptomodel.js`, `Compose.jsx`,
+  `autocrypt_keydata` in `mail/cryptod.c`; `mail_crypto_model_test.mjs`, `mail_compose_scene.mjs`, `build/cryptod-test`).
+- **Mail never sends in clear because Passwords is locked.** With Sign every message or Encrypt when every recipient has a
+  key on, a message written while Passwords was locked (it locks by itself after some minutes) went out neither signed nor
+  encrypted, and nothing said so: Compose couldn't read the account's keys and dropped both. Every version since
+  0.8.10-beta does it. Now it says so in the window, looks again by itself, and Send holds the message until the keys can
+  be read or you take Signed and Encrypted off for that message. The same if the keys can't be read for any other reason,
+  in every way a message leaves the window: Send, Ctrl+Return, Send Later, Undo Send, Alma's translation and mail merge.
+  Nothing changes without those two settings, or with an account that has no key once Passwords is open (`Compose.jsx`,
+  `cryptomodel.js`; `mail_compose_scene.mjs`, `mail_crypto_model_test.mjs`).
+- **A vault that can't be read for a moment is no longer taken for no vault.** With too many files open, its permissions
+  changed or its disk not mounted, Passwords could offer to start again and Mail was told that there are no keys, so a message could go unsigned. Only
+  a file that doesn't exist means that there is none now: otherwise it is said that the vault is there and can't be read,
+  nothing is made over it, nor over the session keyring, and Mail holds the message. Mail → Settings → Security no longer says
+  "No key yet" of each account while the keys can't be read, or Passwords is locked (`vault_probe`; `build/vault-e2e`,
+  `mail_compose_scene.mjs`).
+- **Mail's Open Passwords opens Passwords.** The button of Mail → Settings → Security, and Show in Passwords in a key's menu, did
+  nothing: Mail runs on its own and could ask only for Calendar, Contacts and Reminders. It can bring Passwords' window to
+  the front now, and nothing more: it can't say what to show there, and an AI agent's press never opens it
+  (`brokermail_sys_open`; `build/brokermail-test`).
+- **Passwords: exporting a Mail key that can't be exported leaves no empty file.** The file was chosen first, and choosing it
+  creates it, or empties the one that was there: when the export then failed, an empty file looked like a copy, or a good
+  copy was gone. Now the encrypted copy is made first and its file chosen after, and it is written even if Passwords locks
+  meanwhile (`mailkey-backup` in `vault/mailkeys.c`; `build/mailkey-lost-e2e`).
 - **Passwords: a vault made with only a security key opens with that key.** The key's credential wasn't written in the
   vault, so afterwards the key never opened it: only the recovery key did. For a vault made that way, open it with the
   recovery key and add the security key again in Settings. A key added later, or next to a password, was always right.
@@ -25290,7 +25344,8 @@ we published. See [docs/SIGNING.md](docs/SIGNING.md).
 
 Never published; superseded by 0.8.0-beta.
 
-[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.3-beta...HEAD
+[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.4-beta...HEAD
+[0.8.10.4-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.3-beta...v0.8.10.4-beta
 [0.8.10.3-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.2-beta...v0.8.10.3-beta
 [0.8.10.2-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.1-beta...v0.8.10.2-beta
 [0.8.10.1-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10-beta...v0.8.10.1-beta
