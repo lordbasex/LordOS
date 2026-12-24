@@ -89,13 +89,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   measure is slow.** A `vmdisplay-fuzz` run with a call past QEMU's 1000 ms is made again, the same calls from the same seed,
   in a quiet moment, up to five times; `vm-list-cache` times 200 more cached lists, up to ten times, a second apart. Slow
   every time is a failure: checked with a deliberate delay of 1.2 s in one `UpdateMap` of 20 and of 2 ms in `lord.vm.list()`.
-- **Tests: four more that a busy computer made fail, each for a reason of its own.** `apps-term-test` ended in a segmentation
+- **Tests: five more that a busy computer made fail, each for a reason of its own.** `apps-term-test` ended in a segmentation
   fault: it kept an entry of the launcher's list after asking for the list again, which frees the old one when the folder
   changed less than 50 ms ago; it keeps copies now and runs under AddressSanitizer. `llm-engine-test` asked things of a
   restarted engine that had already been stopped for idling 1.5 s, and gave the blocklist 5 s for work that reads the disk; it
   waits for what must happen, not for how fast. `vkdbx-test` could stop for two minutes at a time in a child forked while
   another thread held a lock of AddressSanitizer's; it forks when the other threads sleep. `idle-rerender` compared a
-  quiet phase in which the desktop was still starting; one that draws too much is counted again, up to five times.
+  quiet phase in which the desktop was still starting; one that draws too much is counted again, up to five times. `safe-moments-test`
+  asked for a safe's choices before the thread that reads them had a CPU (56 of its 1848 cases fail when that takes 30 ms; now none).
 - **Local AI: the engine's process number was written without its lock** when the engine was stopped, or died while starting, and
   read at the same moment by the state that Settings shows (found with ThreadSanitizer).
 
