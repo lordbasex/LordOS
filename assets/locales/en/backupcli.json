@@ -14,6 +14,7 @@
   "help.battery": "pause backups while the computer runs on battery",
   "help.unlock": "enter the passphrase of encrypted backups for this session; --create turns encryption on for a destination without backups",
   "help.lock": "forget the passphrase until it is entered again",
+  "help.check": "are the encrypted backups encrypted as they should be? Waits for the check that runs after unlocking (exit 1 when something is wrong)",
   "help.backup": "BACKUP is a backup's name (2026-11-29-101500), \"latest\", or the start of a name when only one matches.",
   "help.path": "PATH is a file or folder of your home folder: relative to it, ~/… or its full path.",
   "help.session": "Everything is done by your running LordOS session, as the Backups app does it. Without a session, status, list, ls and exclude list read the destination without changing it.",

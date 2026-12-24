@@ -14,6 +14,7 @@
   "help.battery": "jeda pencadangan saat komputer menggunakan baterai",
   "help.unlock": "masukkan frasa sandi cadangan terenkripsi untuk sesi ini; --create menyalakan enkripsi untuk tujuan tanpa cadangan",
   "help.lock": "lupakan frasa sandi sampai dimasukkan lagi",
+  "help.check": "apakah cadangan terenkripsi dienkripsi sebagaimana mestinya? Menunggu pemeriksaan setelah kunci dibuka (keluar 1 jika ada yang salah)",
   "help.backup": "BACKUP adalah nama cadangan (2026-11-29-101500), “latest”, atau awal nama jika hanya satu yang cocok.",
   "help.path": "PATH adalah berkas atau folder di folder rumah Anda: relatif terhadapnya, ~/… atau jalur lengkapnya.",
   "help.session": "Semuanya dikerjakan oleh sesi LordOS Anda yang berjalan, seperti yang dilakukan aplikasi Cadangan. Tanpa sesi, status, list, ls, dan exclude list membaca tujuan tanpa mengubahnya.",

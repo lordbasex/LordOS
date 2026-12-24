@@ -81,11 +81,23 @@ const ops = () => globalThis.__lordReactOps();
 // once, rightly (~400 nodes), so a phase that happened to hold it could not be compared with one that didn't. It starts
 // 2.5 s after the change when the next one is too near.
 const clearOfMinute = () => { const at = Date.now() % 60000; return at < 2500 ? 2500 - at : at + PHASE + 500 > 60000 ? 62500 - at : 0; };
-setTimeout(() => setTimeout(() => {
-  on = true;
+// The last quiet phase is compared with the first (idle_rerender_headless.sh: at most half more, and 60). On a busy machine
+// the desktop may still be starting then, so one that is over is counted again, up to TRIES times: what a desktop left
+// running is in every one.
+const FIRST = lord.fs.home() + '/.scene-first', TRIES = 5;
+const limit = () => { try { return Math.floor(parseInt(lord.fs.read(FIRST), 10) * 3 / 2) + 60; } catch (e) { return Infinity; } };
+const quiet = (n, then) => setTimeout(() => {
   const t0 = ops();
   setTimeout(() => {
     const idle = ops() - t0;
+    if (step + 1 >= ORDER.length && step > 0 && idle > limit() && n < TRIES) { console.log('PROBE busy ' + idle + ' nodes in quiet phase ' + n + ': once more'); quiet(n + 1, then); return; }
+    if (step === 0) lord.fs.write(FIRST, String(idle));
+    then(idle);
+  }, PHASE);
+}, clearOfMinute());
+setTimeout(() => {
+  on = true;
+  quiet(1, (idle) => {
     spinning = true;
     const t1 = ops();
     setTimeout(() => {
@@ -99,8 +111,8 @@ setTimeout(() => setTimeout(() => {
       lord.fs.write(file(), String(step + 1));
       console.log('PROBE switch ' + themes.use(ORDER[step + 1]));
     }, PHASE);
-  }, PHASE);
-}, clearOfMinute()), ${+(process.env.SETTLE || 8000)});
+  });
+}, ${+(process.env.SETTLE || 8000)});
 `;
 fs.mkdirSync(outDir, { recursive: true });
 for (const id of new Set(ORDER)) {

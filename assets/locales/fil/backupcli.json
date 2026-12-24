@@ -14,6 +14,7 @@
   "help.battery": "i-pause ang mga backup habang nasa baterya ang computer",
   "help.unlock": "ilagay ang passphrase ng mga naka-encrypt na backup para sa session na ito; binubuksan ng --create ang encryption sa destinasyong walang backup",
   "help.lock": "kalimutan ang passphrase hanggang ilagay itong muli",
+  "help.check": "naka-encrypt ba nang tama ang mga naka-encrypt na backup? Hinihintay ang pagsusuring tumatakbo pagka-unlock (exit 1 kapag may mali)",
   "help.backup": "Ang BACKUP ay pangalan ng isang backup (2026-11-29-101500), “latest”, o ang simula ng pangalan kapag iisa lang ang tumutugma.",
   "help.path": "Ang PATH ay isang file o folder ng iyong home folder: kaugnay nito, ~/… o ang buong path nito.",
   "help.session": "Lahat ay ginagawa ng tumatakbo mong LordOS session, gaya ng ginagawa ng app na Mga Backup. Kapag walang session, binabasa ng status, list, ls at exclude list ang destinasyon nang hindi ito binabago.",

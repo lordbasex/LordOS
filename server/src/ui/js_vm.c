@@ -431,14 +431,18 @@ static double lc_now(void) {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (double)ts.tv_sec * 1e3 + ts.tv_nsec / 1e6;
 }
-/* an active machine's lord-vm is still there (run_state's own check) */
+/* an active machine's lord-vm is still there (run_state asks this too). One that ended and that its parent hasn't
+ * collected yet (state Z) is gone: its pidfd has already said so, once, and nothing would ask again */
 static int lc_alive(long pid) {
-    char cp[64], comm[32] = "";
-    snprintf(cp, sizeof cp, "/proc/%ld/comm", pid);
+    char cp[64], st[128] = "";
+    snprintf(cp, sizeof cp, "/proc/%ld/stat", pid);
     int cf = pid > 0 ? open(cp, O_RDONLY | O_CLOEXEC) : -1;
-    ssize_t k = cf >= 0 ? read(cf, comm, sizeof comm - 1) : -1;
+    ssize_t k = cf >= 0 ? read(cf, st, sizeof st - 1) : -1;
     if (cf >= 0) close(cf);
-    return k > 0 && !strncmp(comm, "lord-vm", 7);
+    if (k <= 0) return 0;
+    st[k] = 0;
+    const char *name = strchr(st, '('), *end = strrchr(st, ')');        /* "pid (name) S …"; a name may hold ')' */
+    return name && end && !strncmp(name + 1, "lord-vm", 7) && end[1] == ' ' && end[2] != 'Z' && end[2] != 'X';
 }
 
 /* run.json, read as lord-vm writes it; a state that says "active" with no lord-vm behind it is a machine whose
@@ -468,13 +472,7 @@ static void run_state(const char *dir, JSContext *c, JSValue o) {
             long pid = (long)json_num(d.root, "pid", 0);
             int active = !strcmp(st, "starting") || !strcmp(st, "running") || !strcmp(st, "paused") || !strcmp(st, "stopping");
             if (active) {
-                char cp[64], comm[32] = "";
-                snprintf(cp, sizeof cp, "/proc/%ld/comm", pid);
-                int cf = pid > 0 ? open(cp, O_RDONLY | O_CLOEXEC) : -1;
-                ssize_t k = cf >= 0 ? read(cf, comm, sizeof comm - 1) : -1;
-                if (cf >= 0) close(cf);
-                if (k > 0) comm[k] = 0;
-                if (k <= 0 || strncmp(comm, "lord-vm", 7)) { snprintf(st, sizeof st, "stopped"); snprintf(rs, sizeof rs, "supervisor-lost"); }
+                if (!lc_alive(pid)) { snprintf(st, sizeof st, "stopped"); snprintf(rs, sizeof rs, "supervisor-lost"); }
                 else { set_int(c, o, "vmPid", pid); vmlc_pid(&lcache, pid); }   /* its lord-vm: a group's link is made again when it changes (19.3) */
             }
             json_free(&d);

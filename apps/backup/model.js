@@ -11,6 +11,23 @@ export function openSafes(last) {
     .map((s) => ({ key: s.copied > 0 ? 'backup.safeOpen' : 'backup.safeOpenNever', name: s.name, copied: s.copied > 0 ? s.copied : 0 }));
 }
 
+// What the check of the encrypted backups found (status.check, docs/SYSTEM.md "Backups made wrong before 0.8.10.5") → null when
+// there is nothing to say, else { running } or { lines: [{ key, count }], ids (the backups, newest first), more }
+export function wrongFiles(check) {
+  if (!check || typeof check !== 'object') return null;
+  if (check.state === 'running') return { running: true, count: check.files || 0 };
+  if (check.state !== 'done' || !(check.count > 0)) return null;
+  const lines = [['clear', check.clear], ['empty', check.empty], ['broken', check.unknown]].filter(([, n]) => n > 0).map(([k, count]) => ({ key: `backup.check.${k}`, count }));
+  const ids = (Array.isArray(check.backups) ? check.backups : []).map((b) => b.id);
+  // exposed: whoever has the disk can read them (one that no key opens, nobody can)
+  return { lines, ids, exposed: check.clear > 0 || check.empty > 0, more: Math.max(0, check.count - ids.length) };
+}
+// The same for one backup: its own files, or []
+export function wrongIn(check, id) {
+  const b = check && check.state === 'done' && Array.isArray(check.backups) ? check.backups.find((x) => x.id === id) : null;
+  return b ? [['clear', b.clear], ['empty', b.empty], ['broken', b.unknown]].filter(([, n]) => n > 0).map(([k, count]) => ({ key: `backup.check.${k}`, count })) : [];
+}
+
 // Is it one of the last six days, before today? Then its weekday says it best. (sec and now in seconds)
 export function lastDays(sec, now) {
   const day = (s) => { const d = new Date(s * 1000); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };

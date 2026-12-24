@@ -17,7 +17,8 @@ N=${VMLIST_N:-12}
 D=$(mktemp -d "${TMPDIR:-/tmp}/lvml.XXXXXX") || exit 1
 P=
 V=
-cleanup() { [ -n "$V" ] && kill "$V" 2>/dev/null; [ -n "$P" ] && { kill "$P" 2>/dev/null; wait "$P" 2>/dev/null; }; [ -n "$KEEP" ] || rm -rf "$D"; }
+VP=
+cleanup() { [ -n "$V" ] && kill "$V" 2>/dev/null; [ -n "$VP" ] && { kill "$VP" 2>/dev/null; wait "$VP" 2>/dev/null; }; [ -n "$P" ] && { kill "$P" 2>/dev/null; wait "$P" 2>/dev/null; }; [ -n "$KEEP" ] || rm -rf "$D"; }
 trap cleanup EXIT
 chmod 700 "$D"
 L="$D/home/Machines"
@@ -53,12 +54,16 @@ mkdir -p "$L/.new.tmp" && machine New "c0000000-3b4d-4e5f-8a6b-7c8d9e0f1a2b" "Ne
 for k in $(seq 1 300); do seen START && break; seen done && break; sleep 0.1; done
 if seen START && ! seen done; then
     mkdir -p "$D/bin" && cp "$(command -v sleep)" "$D/bin/lord-vm"
-    "$D/bin/lord-vm" 600 &
-    V=$!
+    # its parent becomes a sleep, which never collects it: once killed it stays a zombie, and lord-server must count that
+    # as gone (its pidfd says so only once; on a busy machine the parent is often late)
+    ( "$D/bin/lord-vm" 600 & echo $! >"$D/vm.pid"; exec sleep 600 ) &
+    VP=$!
+    for k in $(seq 1 100); do [ -s "$D/vm.pid" ] && break; sleep 0.1; done
+    V=$(cat "$D/vm.pid")
     printf '{"state":"running","reason":"none","code":0,"pid":%d,"qemu_pid":0,"passt_pid":0,"since":"2026-11-26T20:00:00Z","detail":"","agent":"off"}\n' "$V" >"$L/M5.lordvm/.run.json.tmp"
     mv "$L/M5.lordvm/.run.json.tmp" "$L/M5.lordvm/run.json"
     for k in $(seq 1 300); do seen KILL && break; seen done && break; sleep 0.1; done
-    kill "$V" 2>/dev/null; wait "$V" 2>/dev/null; V=
+    kill "$V" 2>/dev/null; V=
 fi
 for k in $(seq 1 300); do seen done && break; sleep 0.1; done
 grep -ah 'VMLIST' "$LOG" "$D/out.log" 2>/dev/null | sed 's/.*VMLIST/ /' | sort -u
