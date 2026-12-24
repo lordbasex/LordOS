@@ -347,7 +347,7 @@ needs no disk. The slowest answer is how long the desktop stood still:
 | A backup | 1.4 s | 0.29 s |
 | A restore | 20.4 s | 0.12 s |
 | A disk that never answers | still stopped after 4 minutes | 85 ms |
-| The disk pulled out | not reached | 23 ms (an earlier run) |
+| The disk pulled out | not reached | 17 ms |
 
 Each answer includes starting the client's process, on a computer that was busy with other work (load 22 to 26 on 20 threads); the
 stall detector logged nothing over 100 ms in the runs after the change.
