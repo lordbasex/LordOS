@@ -887,7 +887,7 @@ without AES instructions; arm64; a safe of hundreds of GB, whose check before op
 
 ## 18. A file that is as small as what it holds (design, not built)
 
-**Status: a proposal of 2026-12-24. Nothing of it is in the code, and it needs the approvals of 18.8.**
+**Status: designed on 2026-12-24 and approved by the maintainer the same day (18.8). It is being built in a branch of its own; nothing of it is in the code here.**
 
 Asked by the maintainer after using a safe: its file must weigh what is in it and grow as things are put in, so that it can be copied anywhere a folder is
 mounted (a stick, another disk, a cloud's folder) by any program. Today's file is as long as its maximum, with holes. LordOS shows what it really takes, but
@@ -967,7 +967,7 @@ opened for reading and every file is compared. Only then it says that the new on
 
 Backups copy the closed file as today: smaller to look at, the same bytes stored. Who sees the file learns about how much it holds; today, from what it takes on the disk, they learn the same.
 
-### 18.8 What would need approval
+### 18.8 What was approved
 
 | | In plain words | Technically |
 |---|---|---|
