@@ -7,18 +7,20 @@ set -u
 B=$2 W=$3 MB=$4 U=ana P='correct horse battery' ERR=/tmp/safe-measure.err S="$3/Measure.safe" M=/media/ana/Measure
 mkdir -p /run/lordos
 say() { printf '%-26s %6s MB  %5s MB/s  %-9s file %6s MB, inside %6s MB, free end %5s MB   %s\n' "$@"; }
-one() { # NAME COMMAND
+one() { # NAME COMMAND MB
+    n=$((${n:-0} + 1)); [ $n -le "${ONLY:-9}" ] || return 0                       # ONLY=n: the first n ways
     [ -e "$S" ] && unlink "$S"; [ -e /tmp/m.stop ] && unlink /tmp/m.stop; : > $ERR
-    "$B/safe-e2e" $U "create|$S|$((12 * 1073741824))|$P" "until|/tmp/m.stop" "close|$S" "wait|400" >/tmp/m.out 2>>$ERR & SP=$!
-    i=0; while ! grep -q '1 done\|1 error' /tmp/m.out && [ $i -lt 600 ]; do sleep 0.1; i=$((i + 1)); done
+    "$B/safe-e2e" $U "create|$S|$((${MAXG:-12} * 1073741824))|$P" "until|/tmp/m.stop" "close|$S" "settle" >/tmp/m.out 2>>$ERR & SP=$!
+    i=0; while ! grep -q '1 done\|1 error' /tmp/m.out && [ $i -lt 1800 ]; do sleep 0.1; i=$((i + 1)); done
     grep -q '1 done' /tmp/m.out || { echo "$1: $(tail -1 /tmp/m.out)"; kill -9 $SP; return; }
     t0=$(date +%s%N); su $U -s /bin/sh -c "$2" 2>/tmp/m.err; r=$?; sync -f $M; ms=$((($(date +%s%N) - t0) / 1000000))
     sleep 1; used=$(df -m --output=used $M | tail -1 | tr -d ' ') left=$(df -m --output=avail $M | tail -1 | tr -d ' ')
     : > /tmp/m.stop; wait $SP 2>/dev/null
-    say "$1" "$MB" $((MB * 1000 / (ms + 1))) "$([ $r = 0 ] && echo "whole" || echo "FAILED")" $(($(stat -c %s "$S") / 1048576)) "$used" "$left" "$(grep -o 'grew.*' $ERR | tail -1)"
+    [ $r = 0 ] || { echo "$1: FAILED with $left MB free: $(tail -1 /tmp/m.err)"; exit 1; }
+    say "$1" "$3" $(($3 * 1000 / (ms + 1))) whole $(($(stat -c %s "$S") / 1048576)) "$used" "$left" "$(grep -o 'grew.*' $ERR | tail -1)"
 }
-one "one large file" "head -c $((MB * 1048576)) /dev/zero > $M/a"
-one "the same, a copy (cp)" "head -c $((MB * 1048576)) /dev/zero | dd of=$M/a bs=128k 2>/dev/null"
-one "in bursts, 100 MB a second" "i=0; while [ \$i -lt $((MB / 100)) ]; do head -c 104857600 /dev/zero > $M/a\$i || exit 1; sleep 1; i=\$((i + 1)); done"
-one "many small files" "i=0; while [ \$i -lt $((MB * 2)) ]; do head -c 40000 /dev/zero > $M/a\$i || exit 1; i=\$((i + 1)); done"
+one "one large file" "head -c $((MB * 1048576)) /dev/zero > $M/a" $MB
+one "the same, a copy (cp)" "head -c $((MB * 1048576)) /dev/zero | dd of=$M/a bs=128k 2>/dev/null" $MB
+one "in bursts, 100 MB a second" "i=0; while [ \$i -lt $((MB / 100)) ]; do head -c 104857600 /dev/zero > $M/a\$i || exit 1; sleep 1; i=\$((i + 1)); done" $MB
+one "many small files" "i=0; while [ \$i -lt $((MB * 2)) ]; do head -c 40000 /dev/zero > $M/a\$i || exit 1; i=\$((i + 1)); done" $((MB * 2 * 40000 / 1048576))
 unlink "$S"

@@ -966,13 +966,13 @@ them. And after deleting two fifths, the end didn't move. Two answers, together:
 | | Can a file have holes? | To grow 1 GB (measured in the VM) | So |
 |---|---|---|---|
 | ext4, btrfs, XFS | yes | nothing | 2 GB of room ahead |
-| exFAT, most sticks | no | 1 s | the room ahead is real space on the stick: 256 MB, and it is cut off when it closes |
+| exFAT, most sticks | no | 1 s to take the space, **and it still has to be written with zeros** (18.9) | the room ahead is real space on the stick, and stays when it closes |
 | FAT32 | no | **17 s**, it writes zeros | the same, and up to 4 GB in all |
 
 - **FAT32's 4 GB:** a safe that would pass it isn't put there. New Safe already offers no more than 4 GB, and copying a larger one says why and what to do: format the stick as exFAT
   in Disks. A safe in pieces only for this isn't worth its risks.
 - **A stick with no room left:** the safe stops growing, who writes waits, and the person is told, with the words of today's notice ("“Papers” is waiting for space"). Nothing saved is lost.
-- **A slow stick:** growing there costs as much again as writing, on FAT32 only.
+- **A slow stick:** growing there costs as much again as writing, on FAT32, exFAT and NTFS.
 
 ### 18.7 The safes there are now
 
@@ -988,7 +988,7 @@ Backups copy the closed file as today: smaller to look at, the same bytes stored
 |---|---|---|
 | G1 | The administrator's part of LordOS may make an open safe larger, only that person's own and only up to the maximum chosen when it was made | one more root action, `safe-grow`: the loop device's size, the mapping under the cipher, `EXT4_IOC_RESIZE_FS`. No key, no path: only the safe's own number |
 | G2 | One more layer when a safe opens, that holds no key and no data | `safe-open`'s fixed table under the cipher: `linear` and `error` |
-| G3 | One more system tool, to make the closed disk inside smaller | `resize2fs` in the closed list of S4, in the same sandbox, on the same device, before it is let go |
+| G3 (**withdrawn**, 18.9: nothing is cut) | One more system tool, to make the closed disk inside smaller | `resize2fs` in the closed list of S4, in the same sandbox, on the same device, before it is let go |
 | G4 | New safes are made this way, and the maximum is written in the safe | in LUKS2's own JSON, as a token that other programs ignore |
 
 Before it ships: 20 real power cuts while growing and 20 while making it smaller, on ext4, exFAT and FAT32; a real stick; and a security scan of G1.
@@ -1012,8 +1012,13 @@ that was cut short isn't opened: ext4's own size is compared with the file's bef
   answers yes to everything (`e2fsck -y`) goes on with, and nothing in it says that it was that and not real damage: `e2fsck -p`, when it gives up, leaves exactly the same marks, and there `-y` loses the names of the files. It can't be done
   again (it refuses without that check), and what would undo it is a file with the safe's contents outside it. On exFAT making the file shorter can also leave exFAT without the file. So **a closed safe keeps what it had ahead**, and Make It
   Smaller, which works beside it, gives it back.
-- **Room ahead follows what is going on,** because it stays: 320 MB while nothing much goes in. While it is being filled, 1 GB, or 12 seconds of what has been written lately, 8 GB at most: ext4 took 12 seconds to grow once, with a program
-  writing at full speed on a slow disk. On FAT32, where every byte of a longer file is written, 832 MB.
+- **Room ahead is what one growth needs, because it stays in the file:** 320 MB while nothing much goes in. While it is being filled, twice what goes in it during one growth, and how long a growth takes is measured as it goes (0.3 s on a fast disk; 12 s
+  were seen once, with a program writing at full speed on a slow one). **Never more than an eighth of what is inside**, 768 MB while that is less, 2 GB at most. When it isn't enough, who writes waits: that is the pause, and it is there for what the
+  room isn't. The figures are in 18.11 (`tests/safe_grow_measure.sh`).
+- **A large free end is said, once for each safe,** when the person closes it: a gigabyte, and a fifth of its file. The notice says how much and opens Make It Smaller. Below that it is what every safe keeps.
+- **On exFAT and NTFS lord-server writes the new part before root uses it.** They take the space at once, but keep how far the file has been written, and when something is written farther on they fill what is before with zeros. ext4 puts its tables
+  far on as it grows, so on a stick of 10 MB/s one growth took 82 s and the next 52 (measured), at the only moment when who writes can't be made to wait: the room was filled meanwhile, and a file of 900 MB failed at 344. Now it is written 16 MB
+  at a time before root is asked, as on FAT32, and the pause covers it. It costs the same writing as before, earlier.
 - **A safe is said to be open once it has room ahead** (2 seconds at most, and not one moment more when the screen locks or the computer sleeps). A program that wrote the instant it was mounted found it full.
 - **Make It Smaller makes a new safe and copies the files into it**, instead of shrinking a copy of the file. It needs only room for what is inside, it works on a stick, and nothing is ever moved in a file system that has something in it.
   The old one is opened only to be read. The new file has another name until every file was read back from its disk and compared.
@@ -1021,7 +1026,7 @@ that was cut short isn't opened: ext4's own size is compared with the file's bef
 **Limits:**
 
 - A program that asks for all its space first, and for more than there is ahead, is told that there isn't (`fallocate`). LordOS's own copies ask for it before they start.
-- A program that writes several hundred MB in an instant could still find it full: every look is 50 ms from the last. On FAT32, where a longer file is written whole, who writes a lot waits for seconds at a time.
+- A program that writes several hundred MB in an instant could still find it full: every look is 50 ms from the last. On FAT32, exFAT and NTFS, where a longer file is written whole, who writes a lot waits for seconds at a time.
 - FAT32: 4 GB for each safe, as before.
 - After deleting things the file stays as long as it was. Make It Smaller is for that.
 

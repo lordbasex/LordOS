@@ -25,7 +25,8 @@
 #define BUSY_MS 50                      /* between looks while something writes in it, and otherwise */
 #define QUIET_MS 50                     /* (the first quarter of a second of a fast copy is three hundred megabytes) */
 #define FILES_LOW 4096                  /* thousands of small files fill its list of files before its space */
-#define ASK_MS 150000                   /* root waits two minutes at most for a longer file */
+#define LOOK_MS 20                      /* and while its file is being made longer */
+#define ASK_MS 300000                   /* root waits two minutes at most for a longer file, and before that for what was written to be on a slow stick */
 
 enum { A_NONE, A_WANTED, A_SENT, A_DONE };
 typedef struct {
@@ -48,12 +49,14 @@ static void (*wake)(void);
 
 /* ---- how much ---- */
 
-uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rush, int exact) {
-    /* Room ahead. What is there when it closes stays in its file, so it is what is needed and no more: a little, and while it is being filled what goes in it during one growth (rush: how
-     * fast it is filled, times how long the last ones took), twice. Never more than an eighth of what is inside, or 768 MB while that is less, or 2 GB: when that isn't enough, who writes
-     * waits (saferoom_grow_low) */
-    const uint64_t most = used / 8 < 768 * MB ? 768 * MB : used / 8 < 2 * GB ? used / 8 : 2 * GB;
-    uint64_t low = 128 * MB + rush, ahead = 2 * low + 64 * MB;
+/* the most it keeps free while what is inside is little. Only the measurements change it (tests/safe_e2e.c) */
+uint64_t safegrow_floor = 768 * MB;
+uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rush, int kind, int exact) {
+    /* Room ahead. What is there when it closes stays in its file, so it is what is needed and no more: a little, and while it is being filled what goes in before anybody notices (rush).
+     * While it grows who writes waits, so nothing is needed for that. On a disk without holes a little at a time, because each step is written there. Never more than an eighth of what is
+     * inside, or safegrow_floor while that is less, or 2 GB */
+    const uint64_t most = used / 8 < safegrow_floor ? safegrow_floor : used / 8 < 2 * GB ? used / 8 : 2 * GB;
+    uint64_t low = 128 * MB + rush, ahead = low + (kind == SAFE_HOLES ? low + 64 * MB : 192 * MB);
     if (ahead > most) ahead = most, low = most / 4 * 3 < low ? most / 4 * 3 : low;
     if (exact) ahead = 64 * MB, low = 32 * MB;
     if (len >= max || (avail >= want + low && files >= FILES_LOW)) return len;
@@ -94,19 +97,15 @@ int safegrow_open_file(const SafeOpen *s) {
 
 /* 0, or -errno. On the disk before root is asked: what is inside must never be larger than the file that a power cut leaves. On a disk without holes a little at a
  * time: each piece is written, seconds of it on a slow stick, and one that is to be closed for a sleep can't wait for it */
-static void ask(Grow *x);
-/* between two pieces: 1 it isn't made longer any more. And if little has been left inside meanwhile, root is asked now, so that who writes waits for the rest */
-static int stopped(Grow *x, const SafeOpen *s, int kind) {
-    uint64_t used, avail = UINT64_MAX, files;
-    if (kind != SAFE_HOLES && safegrow_inside(s->mount, &used, &avail, &files)) avail = UINT64_MAX;
+/* between two pieces: 1 it isn't made longer any more */
+static int stopped(Grow *x) {
     pthread_mutex_lock(&mu);
     int r = x->holding || x->gone;
-    if (!r && kind != SAFE_HOLES && avail < saferoom_grow_low(kind)) ask(x);
     pthread_mutex_unlock(&mu);
     return r;
 }
 static int lengthen(Grow *x, const SafeOpen *s, uint64_t to, int kind) {
-    const uint64_t piece = (kind == SAFE_TAKEN ? 64 : 16) * MB;
+    const uint64_t piece = 16 * MB;
     struct stat st;
     int fd = safegrow_open_file(s), e = 0;
     if (fd < 0) return -ESTALE;
@@ -114,9 +113,14 @@ static int lengthen(Grow *x, const SafeOpen *s, uint64_t to, int kind) {
     struct flock l = { .l_type = F_WRLCK, .l_whence = SEEK_SET };
     fcntl(fd, F_OFD_SETLK, &l);
     if (fstat(fd, &st)) e = -errno;
-    for (uint64_t at = e ? 0 : (uint64_t)st.st_size; !e && at < s->off + to && !stopped(x, s, kind);) {
+    for (uint64_t at = e ? 0 : (uint64_t)st.st_size; !e && at < s->off + to && !stopped(x);) {
         at = kind == SAFE_HOLES || s->off + to - at < piece ? s->off + to : at + piece;
-        if (ftruncate(fd, (off_t)at) || (kind != SAFE_HOLES && fdatasync(fd))) e = -errno;
+        if (ftruncate(fd, (off_t)at)) e = -errno;
+        /* exFAT and NTFS take the space at once and write nothing: they keep how far the file has been written, and fill what is before with zeros when something is written farther on. The
+         * file system inside puts its tables far on as it grows, so that was done there, a minute and a half on a slow stick, and who wrote had the room filled meanwhile. It is done here,
+         * where they can wait for it: the last byte of what is new, where nothing of anybody's can be */
+        if (!e && kind == SAFE_TAKEN && pwrite(fd, "", 1, (off_t)at - 1) != 1) e = errno ? -errno : -EIO;
+        if (!e && kind != SAFE_HOLES && fdatasync(fd)) e = -errno;
     }
     if (!e && fsync(fd)) e = -errno;
     close(fd);
@@ -140,6 +144,17 @@ static void nap(int ms) {
     t.tv_nsec %= 1000000000;
     pthread_cond_timedwait(&cv, &mu, &t);
 }
+/* in a thread of its own: it waits for a disk, and whoever looks at the room inside must not */
+typedef struct { Grow *x; const SafeOpen *s; uint64_t to; int kind, e, done; } Longer;
+static void *longer(void *arg) {
+    Longer *l = arg;
+    int e = lengthen(l->x, l->s, l->to, l->kind);
+    pthread_mutex_lock(&mu);
+    l->e = e; l->done = 1;
+    pthread_cond_broadcast(&cv);
+    pthread_mutex_unlock(&mu);
+    return NULL;
+}
 static double clock_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6; }
 
 /* with mu: root is asked (once at a time) and answers, or it takes too long. 1 it said how large it is now */
@@ -156,7 +171,7 @@ static void *follow(void *arg) {
     uint64_t io = 0, was = 0;
     double again = 0, written = 0, at = 0;
     uint64_t before = 0, rate = 0, last = 0, most = UINT64_MAX - 4 * MB, burst = 0;
-    double looked = 0, took = 400;                             /* how long one growth takes, from here to root's answer: the last ones, the longest more */
+    double looked = 0;
     double filled = -1e9;                                      /* when it last had something more in it */
     pthread_mutex_lock(&mu);
     while (!x->gone) {
@@ -179,16 +194,16 @@ static void *follow(void *arg) {
                 last = r; at = t; before = used;
             }
         }
-        /* how much goes in while it grows once. It has only begun: as if it were the first second */
+        /* how much goes in before root is asked and has it wait: three tenths of a second. It has only begun: as if it were the first second */
         const double now = clock_ms();
         if (now - filled > 5000) burst = 0;
-        const uint64_t speed = rate > burst ? rate : burst, rush = speed && now - filled < 5000 ? (uint64_t)((double)speed * (took * 1.5 + 100) / 1000) : 0;
-        uint64_t to = known ? safegrow_target(len, s.max, used, avail, files, want, rush, x->exact) : len, room = 0;
+        const uint64_t speed = rate > burst ? rate : burst, rush = speed && now - filled < 5000 ? speed * 3 / 10 : 0;
+        uint64_t to = known ? safegrow_target(len, s.max, used, avail, files, want, rush, x->kind, x->exact) : len, room = 0;
         if (to > len && x->kind != SAFE_HOLES && (room = below_room(s.file)) < to - len) to = len + room / (16 * MB) * (16 * MB);
         pthread_mutex_lock(&mu);
         if (known) {
             x->avail = avail;
-            x->tight = avail < saferoom_grow_low(x->kind) && len < s.max;
+            x->tight = avail < saferoom_grow_low() && len < s.max;
             x->full = x->kind != SAFE_HOLES && len < s.max && to == len && room < 16 * MB && avail < want + 96 * MB;
             pthread_cond_broadcast(&cv);
         }
@@ -196,16 +211,28 @@ static void *follow(void *arg) {
         if (x->gone || x->holding || to <= len) { if (!x->gone) nap(clock_ms() - written < 2000 ? BUSY_MS : QUIET_MS); continue; }
         /* where it isn't at once, root is asked as soon as little is left (stopped), so that who writes waits; and again when it is done */
         x->longer = 1;
-        const double began = clock_ms();
-        pthread_mutex_unlock(&mu);
-        int e = lengthen(x, &s, to, x->kind);
-        pthread_mutex_lock(&mu);
+        Longer l = { x, &s, to, x->kind, 0, 0 };
+        pthread_t th;
+        if (pthread_create(&th, NULL, longer, &l)) l.e = -EAGAIN, l.done = 1;
+        else {
+            while (!l.done) {
+                nap(LOOK_MS);
+                if (l.done || x->gone || x->holding || x->ask == A_WANTED || x->ask == A_SENT) continue;
+                pthread_mutex_unlock(&mu);
+                const int little = !safegrow_inside(s.mount, &used, &avail, &files) && avail < saferoom_grow_low();
+                pthread_mutex_lock(&mu);
+                if (little && !l.done && !x->gone && !x->holding) ask(x);
+            }
+            pthread_mutex_unlock(&mu);
+            pthread_join(th, NULL);
+            pthread_mutex_lock(&mu);
+        }
+        const int e = l.e;
         x->longer = 0;
         pthread_cond_broadcast(&cv);
-        if (x->ask != A_NONE) answer(x);
-        int ok = 0;
-        if (!e && !x->gone && !x->holding) { ask(x); ok = answer(x); }
-        if (ok) { const double ms = clock_ms() - began; took = ms > took ? ms : (took * 3 + ms) / 4; x->grown++; }
+        int ok = x->ask != A_NONE && answer(x) && x->len >= to;
+        if (!ok && !e && !x->gone && !x->holding) { ask(x); ok = answer(x); }
+        if (ok) x->grown++;
         if (e) { fprintf(stderr, "safes: one couldn't be made longer: %s\n", strerror(-e)); if (e == -ENOSPC || e == -EFBIG) x->full = 1; }
         if (!ok && !x->gone) again = clock_ms() + (e ? 5000 : 300);
         pthread_cond_broadcast(&cv);

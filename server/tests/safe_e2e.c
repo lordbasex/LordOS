@@ -21,6 +21,7 @@
  *     copy|from|folder                    Files' own copy, to its end: "copied <ms> <errno>"
  *     die                                 as if lord-server were killed: nothing is closed
  *   At the end, safe_stop() as at sign-out. Prints each event: "<id> <what> <json>", and "<id> text" of what was asked.
+ *   SAFE_E2E_FLOOR=MB: the most a safe with little inside keeps free (safe/safegrow.c), to measure others
  *   SAFE_E2E_KILL=n: the root action kills itself (SIGKILL) after its step n (safe_admin.c). SAFE_E2E_STEPS=file: the last step it reached, on its disk
  *
  *   safe-e2e end <user> plain|certain     what lord-sessiond does once that session has ended (safe_end_all): "left <n>"
@@ -32,6 +33,7 @@
 #include "disk/safe_end.h"
 #include "fsops.h"
 #include "safe/safe.h"
+#include "safe/safegrow.h"
 #include "safe/safelist.h"
 #include "safe/safewait.h"
 #include "sec/json.h"
@@ -227,6 +229,7 @@ static void look_one(unsigned uid, const SafeId *id) { struct passwd *p = getpwu
 
 int main(int argc, char **argv) {
     steps_to = getenv("SAFE_E2E_STEPS");
+    if (getenv("SAFE_E2E_FLOOR")) safegrow_floor = strtoull(getenv("SAFE_E2E_FLOOR"), NULL, 10) << 20;
     if (getenv("SAFE_E2E_KILL") || steps_to) { kill_step = getenv("SAFE_E2E_KILL") ? atoi(getenv("SAFE_E2E_KILL")) : -1; safe_test_step = killer; }
     if (argc == 4 && !strcmp(argv[1], "end")) { struct passwd *p = getpwnam(argv[2]); printf("left %d\n", p ? safe_end_all(p->pw_uid, argv[2], !strcmp(argv[3], "certain") ? SAFE_CERTAIN : SAFE_PLAIN) : -1); return 0; }
     if (argc == 2 && !strcmp(argv[1], "look")) { safe_frozen_left(look_one); return 0; }

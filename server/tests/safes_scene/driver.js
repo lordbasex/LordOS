@@ -170,6 +170,19 @@
       // open again, for what follows
       await go('Papers');
       P.type(12);
+      await sleep(400);                                            // the button wakes up with what is typed
+      await click(last(T('files.menu.open')), 0, 3000);
+      // closed with a lot of free space in its file: said once
+      S.set({ spare: 60 * 1024 ** 3 });
+      await sdk.safes.close(`${H}/Documents/Papers.safe`);
+      await sleep(900);
+      step('a large free end is said, with how much', said(T('safes.smaller.offer', { name: 'Papers', size: sdk.formatBytes(60 * GB) })));
+      await shot('14f-offer');
+      S.set({ spare: 0 });
+      // open again, for what follows
+      await go('Papers');
+      P.type(12);
+      await sleep(400);                                            // the button wakes up with what is typed
       await click(last(T('files.menu.open')), 0, 3000);
     }
 

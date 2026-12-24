@@ -212,7 +212,7 @@ void safe_act_grow(const AdminReq *r, const char *arg, size_t len) {
     uint64_t off = 0, size = 0, have = 0, was = 0, to = 0;
     unsigned lmaj = 0, lmin = 0;
     uint64_t avail = 0, all = 0;
-    int loop = -1, h = -1, top = -1, frozen = 0, e = 0, waits = 0, asked = 0, kind = SAFE_HOLES;
+    int loop = -1, h = -1, top = -1, frozen = 0, e = 0, waits = 0, asked = 0;
     const SafeRoomSys *k = safe_room_sys;
     const char *step = NULL;
     if (len > 80 || safedm_id(arg, &id)) { no("numbers"); return; }
@@ -228,18 +228,17 @@ void safe_act_grow(const AdminReq *r, const char *arg, size_t len) {
     safedm_in_name(&id, m.gen, inner, sizeof inner);
     DO("its inner mapping", g->inner(inner, &was));
     DO("the loop device's size", g->loop_size(loop, &have));
-    /* 0 little room is left inside: who writes waits until there is more (FIFREEZE, as in safe_room.c, with the same mark and the same lock). lord-server is
+    /* 0 unless there is plenty of room inside, who writes waits until it is longer: what they had written goes to its disk first, so that the file system grows at once (FIFREEZE, as in safe_room.c, with the same mark and the same lock). lord-server is
      * making the file longer at the same time, which on a stick without holes takes a while */
-    if (have / 512 < m.sectors && !g->inside(top, &avail, &all) && avail < saferoom_grow_low(kind = g->holes(m.minor, &id))) {
+    if (have / 512 < m.sectors && !g->inside(top, &avail, &all) && avail < saferoom_grow_pause()) {
         k->signals();
         s->mark(h, r->uid);
         if ((e = s->freeze(top, 1))) { s->mark(h, 0); step = "freezing it"; goto out; }        /* (its keeper, if there was one, had this lock) */
         waits = 1;
         SAFE_STEP(44);
         admin_say("LOG", "frozen");                              /* i18n-ok */
-        /* until there is a good deal more, or as much as there can be, or whoever makes it longer has ended. (A moment for it to begin) */
-        const uint64_t enough = have + saferoom_grow_step(kind) < m.sectors * 512 ? have + saferoom_grow_step(kind) : m.sectors * 512;
-        for (int t = 0, stuck = 0; size < off + enough; t += GROW_LOOK_MS) {
+        /* until whoever makes it longer has ended, or it is as long as it can be. (A moment for it to begin) */
+        for (int t = 0, stuck = 0; size < off + m.sectors * 512; t += GROW_LOOK_MS) {
             const int on = g->longer(&id);
             if (!on && (size > off + have || t >= GROW_BEGIN_MS)) break;
             if (t >= GROW_WAIT_MS || k->wait(GROW_LOOK_MS) || k->orphan() || (stuck = k->stuck() ? stuck + 1 : 0) * GROW_LOOK_MS >= 1000) { asked = 1; break; }

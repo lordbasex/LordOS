@@ -476,13 +476,13 @@ int main(void) {
     { const char *f = strstr(K.log, "freeze "), *in = strstr(K.log, "inner "), *t = strstr(K.log, "thaw "), *z = strstr(K.log, "resize ");
       check(strstr(K.log, "signals ") < f && f < in && in < t && t < z, "frozen, longer, goes on, and then the file system: %s", K.log); }
     /* a stick, where it gets longer a piece at a time: not at the first one */
-    TIGHT; K.no_holes = 1; K.pieces = 16 << 20;
-    check(!strcmp(GROW_("8.1.4242"), "OK 1593835520") && K.looks == 32, "thirty-two pieces, 512 MB: %s, %d looks", said, K.looks);
+    TIGHT; K.no_holes = 1; K.pieces = 16 << 20; K.pieces_end = (1ull << 30) + (256 << 20);
+    check(!strcmp(GROW_("8.1.4242"), "OK 1325400064") && K.looks == 16, "not before whoever makes it longer has ended: %s, %d looks", said, K.looks);
     TIGHT; K.no_holes = 1; K.pieces = 16 << 20; K.pieces_end = (1ull << 30) + (48 << 20);
     check(!strcmp(GROW_("8.1.4242"), "OK 1107296256") && K.looks < 10, "whoever made it longer has ended: with what there is, at once: %s, %d", said, K.looks);
     TIGHT; K.size = 3ull << 30; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !K.looks && !map[1].frozen, "the file is longer already: %s", said);
     GROW; ask(GOLD); K.size = 3ull << 30; K.log[0] = 0; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !strstr(K.log, "freeze"), "with room it never waits: %s", K.log);
-    GROW; ask(GOLD); K.avail = 300ull << 20; K.no_holes = 1; K.size = 3ull << 30; K.log[0] = 0; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !strstr(K.log, "freeze"), "a stick: with less is enough: %s", K.log);
+    GROW; ask(GOLD); K.avail = 3ull << 30; K.no_holes = 1; K.size = 3ull << 30; K.log[0] = 0; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !strstr(K.log, "freeze"), "a stick: the same: %s", K.log);
     TIGHT; K.asked_at = 3; check(!strcmp(GROW_("8.1.4242"), "ERR safe.failed") && !map[1].frozen && !K.mark && !K.hold && !K.resized, "asked to let go (⏏, a sleep, a sign-out): %s", said);
     TIGHT; K.orphan_at = 3; check(!strcmp(GROW_("8.1.4242"), "ERR safe.failed") && !map[1].frozen && !K.mark, "who asked died: %s", said);
     TIGHT; K.stuck_from = 1; check(!strcmp(GROW_("8.1.4242"), "ERR safe.failed") && !map[1].frozen && K.looks <= 52, "the desktop itself waited for it: %d", K.looks);
