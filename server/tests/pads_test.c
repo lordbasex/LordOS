@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -127,6 +128,15 @@ int main(void) {
     for (int i = 0; i < 50; i++) move(0, ABS_X, 128 + i % 4);
     CHECK(used == 0); move(0, ABS_X, 240); CHECK(used == 1);
 
+    /* A/B and X/Y swapped for its model, and only for it */
+    uint32_t sw[] = { 0x057e2009u, 0x054c0ce6u };
+    pads_swap(sw, 1); press(0, BTN_SOUTH, 1); CHECK(KEY(0, BTN_SOUTH) == 1); press(0, BTN_SOUTH, 0);
+    pads_swap(sw, 2);
+    press(0, BTN_SOUTH, 1); CHECK(KEY(0, BTN_EAST) == 1 && KEY(0, BTN_SOUTH) == 0); press(0, BTN_SOUTH, 0);
+    press(0, BTN_WEST, 1); CHECK(KEY(0, BTN_NORTH) == 1 && KEY(0, BTN_WEST) == 0);
+    pads_swap(NULL, 0); press(0, BTN_TL, 1); CHECK(KEY(0, BTN_NORTH) == 0 && KEY(0, BTN_WEST) == 1);   /* changed with one held: none stays down */
+    press(0, BTN_WEST, 0); press(0, BTN_TL, 0); CHECK(at_rest(0) || AX(0, ABS_X) == 240); move(0, ABS_X, 128);
+
     /* closing: everything up and centred, the rumble stops */
     press(0, BTN_EAST, 1); move(0, ABS_RZ, 200); move(0, ABS_HAT0X, -1);
     ask_rumble(0, 40000, 20000, 3000); deliver(); CHECK(pads_test_strong == 40000 && pads_test_weak == 20000 && pads_test_ms == 3000);
@@ -190,6 +200,18 @@ int main(void) {
     pads_gone(); connect_android(0); turn(1, 1);
     int p[2]; CHECK(!pipe(p)); int nul = open("/dev/null", O_RDWR), fds[3] = { p[0], p[1], nul };
     pads_add_fds(fds, 3); CHECK(pads_count() == 0 && fcntl(p[0], F_GETFD) < 0 && fcntl(nul, F_GETFD) < 0);
+
+    /* what Settings lists: read from sysfs, with nothing opened; a touchpad, motion sensors, a keyboard and one made with uinput aren't
+     * listed, two of a model are one line, and the device's own name isn't used */
+    CHECK(!system("rm -rf build/padsys; mkdir -p build/padsys/class/input; cd build/padsys/class/input; "
+        "mk() { t=../../devices/$2/input/$1; mkdir -p $t/id $t/capabilities; ln -s $t $1; echo $3 >$t/capabilities/ev; echo $4 >$t/capabilities/key; echo $5 >$t/capabilities/abs; echo $6 >$t/properties; echo $7 >$t/id/vendor; echo $8 >$t/id/product; echo \"Ana's\" >$t/name; }; "
+        "mk input5 usb1/a 20000b '7fdb000000000000 0 0 0 0' 3003f 0 054c 0ce6; mk input6 usb1/a 19 0 3f 40 054c 0ce6; mk input7 usb1/a b '2420 10000 0 0 0 0' 260800000000003 5 054c 0ce6; "
+        "mk input8 virtual/misc/uhid/b 20000b '7fff000000000000 0 0 0 0' 3001b 0 057e 2009; mk input9 virtual/misc/uhid/c 20000b '7fff000000000000 0 0 0 0' 3001b 0 057e 2009; "
+        "mk input10 virtual 20000b '7fdb000000000000 0 0 0 0' 3003f 0 045e 028e; mk input0 platform/i8042 120013 '402000000 3803078f800d001 feffffdfffefffff fffffffffffffffe' 0 0 1 1"));
+    PadSeen ps[8]; int np = pads_present("build/padsys", ps, 8), sony = 0, nin = 0;
+    for (int i = 0; i < np; i++) { sony += ps[i].vendor == 0x054c && !strcmp(ps[i].name, "DualSense Wireless Controller"); nin += ps[i].product == 0x2009 && !strcmp(ps[i].name, "Pro Controller"); }
+    CHECK(np == 2 && sony == 1 && nin == 1);
+    CHECK(pads_present("build/nothing", ps, 8) == 0);
 
     /* lord-droid's listener: only a listening SOCK_SEQPACKET Unix socket; and only Android's `system` user is let in */
     struct sockaddr_un u = { .sun_family = AF_UNIX }; snprintf(u.sun_path, sizeof u.sun_path, "build/pads-test.sock"); unlink(u.sun_path);

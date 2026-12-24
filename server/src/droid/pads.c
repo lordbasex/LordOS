@@ -1,6 +1,7 @@
 /* pads.c — game controllers for Android games (pads.h). */
 #include "pads.h"
 #include "../inputkind.h"
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -39,6 +40,8 @@ static struct {
     double ctl_end, next_try, rate_t0, accept_after;
     int rate_n;
     int stop_due;                       /* slots whose stop came over the rate */
+    uint32_t swap[PADS_SWAPS];
+    int nswap;
 } S = { .ctl = -1, .lis = -1, .link = -1, .p = { { .fd = -1 }, { .fd = -1 }, { .fd = -1 }, { .fd = -1 } } };
 
 #ifdef PADS_TEST
@@ -94,6 +97,47 @@ int pads_describe(const unsigned long *keys, const unsigned long *abs, const str
 /* lord-droid's map: a million users from 0x40000000 for each person's uid from 1000 (LordOS-bridge plan.c droid_map_base) */
 uid_t pads_android_uid(uid_t u) {
     return u >= 1000 && u <= 2023 ? 0x40000000u + (u - 1000) * 0x100000u + 1000 : (uid_t)-1;
+}
+
+int pads_present(const char *sys, PadSeen *out, int max) {
+    char d[300], p[640], v[1200];
+    snprintf(d, sizeof d, "%s/class/input", sys);
+    DIR *dp = opendir(d);
+    int n = 0;
+    for (struct dirent *e; dp && n < max && (e = readdir(dp));) {
+        if (strncmp(e->d_name, "input", 5) || strlen(e->d_name) > 12) continue;
+        snprintf(p, sizeof p, "%s/%s", d, e->d_name);
+        ssize_t l = readlink(p, v, sizeof v - 1);
+        if (l <= 0) continue;
+        v[l] = 0;
+        if (strstr(v, "/devices/virtual/input/")) continue;             /* made with uinput: never lent */
+        unsigned long bits[4][NL(KEY_CNT)] = {{0}};
+        static const char *const f[4] = { "capabilities/ev", "capabilities/abs", "capabilities/key", "properties" };
+        unsigned id[2] = { 0, 0 };
+        for (int i = 0; i < 6; i++) {
+            snprintf(p, sizeof p, "%s/%s/%s", d, e->d_name, i < 4 ? f[i] : i == 4 ? "id/vendor" : "id/product");
+            int fd = open(p, O_RDONLY | O_CLOEXEC);
+            l = fd >= 0 ? read(fd, v, sizeof v - 1) : -1;
+            if (fd >= 0) close(fd);
+            v[l > 0 ? l : 0] = 0;
+            if (i >= 4) { id[i - 4] = (unsigned)strtoul(v, NULL, 16); continue; }
+            /* words in hexadecimal, the highest first */
+            size_t w = 0;
+            for (char *end = v + strcspn(v, "\n"); end > v && w < NL(KEY_CNT); w++) {
+                *end = 0;
+                char *s = end;
+                while (s > v && s[-1] != ' ') s--;
+                bits[i][w] = strtoul(s, NULL, 16);
+                end = s > v ? s - 1 : v;
+            }
+        }
+        if (!input_is_gamepad(bits[0], bits[1], bits[2], bits[3])) continue;
+        int dup = 0;
+        for (int i = 0; i < n; i++) dup |= out[i].vendor == id[0] && out[i].product == id[1];
+        if (!dup) out[n++] = (PadSeen){ (uint16_t)id[0], (uint16_t)id[1], pads_model(id[0], id[1]) };
+    }
+    if (dp) closedir(dp);
+    return n;
 }
 
 /* ---- the device ---- */
@@ -167,6 +211,16 @@ static int far(const Pad *p, int i, int v, int from) {
     return llabs((long long)v - from) * 8 > (long long)p->d.axis[i].max - p->d.axis[i].min;
 }
 
+/* which button of the controller answers for button i: another one when the person swapped A/B and X/Y for its model */
+static int source_of(const PadAdd *d, int i) {
+    static const int pair[4][2] = { { BTN_SOUTH, BTN_EAST }, { BTN_EAST, BTN_SOUTH }, { BTN_NORTH, BTN_WEST }, { BTN_WEST, BTN_NORTH } };
+    for (int k = 0; k < S.nswap; k++) {
+        if (S.swap[k] != ((uint32_t)d->vendor << 16 | d->product)) continue;
+        for (int j = 0; j < 4; j++) if (pad_key_code(i) == pair[j][0] && pad_bit(d->keys, pad_key_index(pair[j][1]))) return pad_key_index(pair[j][1]);
+    }
+    return i;
+}
+
 /* Android is told the difference between what it knows and what it may know now: the controller's state with the gate
  * open, nothing pressed with it closed. A full queue changes nothing here, so the next try carries it all. */
 static int tell(int slot) {
@@ -188,7 +242,7 @@ static int tell(int slot) {
     int used = 0;
     for (int i = 0; i < PAD_KEYS; i++) {
         if (!pad_bit(p->d.keys, i)) continue;
-        int v = S.open && pad_bit(p->now, i) && !pad_bit(p->mute, i);
+        int src = source_of(&p->d, i), v = S.open && pad_bit(p->now, src) && !pad_bit(p->mute, src);
         if (v == pad_bit(p->sent, i)) continue;
         used |= v;
         f.c[f.n++] = (PadChange){ EV_KEY, (uint8_t)i, 0, v };
@@ -345,6 +399,7 @@ static void take_android(uid_t android) {
 void pads_init(const PadsHost *h) { S.h = *h; }
 void pads_enable(int on) { S.on = on != 0; }
 int  pads_enabled(void) { return S.on; }
+void pads_swap(const uint32_t *ids, int n) { S.nswap = n < 0 ? 0 : n > PADS_SWAPS ? PADS_SWAPS : n; if (S.nswap) memcpy(S.swap, ids, sizeof *ids * (size_t)S.nswap); }
 int  pads_count(void) { int n = 0; for (int i = 0; i < PAD_MAX; i++) n += S.p[i].fd >= 0; return n; }
 
 void pads_add_fds(const int *fds, int n) {

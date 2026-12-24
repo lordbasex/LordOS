@@ -15,7 +15,7 @@
 import {
   View, Text, useLocale, useTheme, useStore, Button, Toggle, ConfirmDialog, WindowSheet, errorText, wm, spacing, typeScale,
   admin, useSettings, fs, useLauncherApps, launchApp, direction, formatBytes, useSystemInfo,
-  androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, androidTurnOnSize, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
+  androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, androidTurnOnSize, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, setAndroidGamepads, setAndroidGamepadSwap, androidGamepadsPresent, androidPrefs, setAndroidPrefs,
   ANDROID_IDLE_CHOICES, androidVersionLabel, microgAvailable, setMicrog, microgLeftoversNow, restartAndroid,
   androidGpuPlan, setAndroidGpu, retryAndroidGpu, gpuInUse, gpuNote, gpuRestartNeeded,
 } from '@lordos/sdk';
@@ -37,6 +37,7 @@ export function AndroidSettings() {
   const prefs = androidPrefs(s);
   const [step, setStep] = useState(null);
   const [msg, setMsg] = useState(null);          // { ok, text, at }: said by the control it answers ('top' | 'apps' | 'mic' | 'gpu' | 'storage')
+  const [pads, setPads] = useState(() => androidGamepadsPresent());   // null: this lord-droid has no controllers
   const [ask, setAsk] = useState(null);          // 'data' | 'all' | 'microgOn' | 'microgOff' while the confirmation shows
   const [mgStep, setMgStep] = useState(null);
   const [mgMsg, setMgMsg] = useState(null);      // the switch's outcome, said in its own card (QA: failures were silent)
@@ -47,7 +48,7 @@ export function AndroidSettings() {
       version: Number.isFinite(a.androidVersion) ? a.androidVersion : null }));
   useEffect(() => {
     refreshAndroidSys();
-    const id = setInterval(refreshAndroidSys, 3000);
+    const id = setInterval(() => { refreshAndroidSys(); setPads(androidGamepadsPresent()); }, 3000);
     return () => clearInterval(id);
   }, []);
   const on = st.installed && st.images;
@@ -220,6 +221,23 @@ export function AndroidSettings() {
             </Actions>
           ) : null}
           {answer('gpu')}
+        </Section>
+      ) : null}
+      {on && pads ? (
+        <Section title={tr('android.gamepads.title')} footer={tr('android.gamepads.footer')}>
+          {/* docs/ANDROID-CONTROLLERS.md: only once the installed lord-droid knows them (null before). The names are LordOS's
+              own for each model; what a controller does never reaches JavaScript */}
+          <SettingRow label={tr('android.gamepads.use')} hint={tr('android.gamepads.useHint')} handsFinal>
+            <Toggle small handsDeny="never" on={prefs.gamepads} onChange={(v) => { try { setAndroidGamepads(v); } catch (e) { setMsg({ ok: false, text: errorText(e), at: 'gamepads' }); } }} />
+          </SettingRow>
+          {pads.map((p) => (
+            <SettingRow key={p.id} label={p.name} hint={tr('android.gamepads.swap')}>
+              <Toggle small handsDeny="never" disabled={!prefs.gamepads} on={prefs.gamepadSwap.includes(p.id)}
+                onChange={(v) => { try { setAndroidGamepadSwap(p.id, v); } catch (e) { setMsg({ ok: false, text: errorText(e), at: 'gamepads' }); } }} />
+            </SettingRow>
+          ))}
+          {pads.length ? null : <Note>{tr('android.gamepads.none')}</Note>}
+          {answer('gamepads')}
         </Section>
       ) : null}
       {on ? (

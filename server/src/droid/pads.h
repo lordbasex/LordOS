@@ -32,6 +32,13 @@ typedef struct {
 void   pads_init(const PadsHost *h);
 void   pads_enable(int on);         /* the person's switch */
 int    pads_enabled(void);
+/* the models whose A/B and X/Y are exchanged ("Swap A/B and X/Y"): vendor << 16 | product, at most PADS_SWAPS */
+#define PADS_SWAPS 16
+void   pads_swap(const uint32_t *ids, int n);
+/* the controllers plugged in now, for Settings: read from <sys>/class/input, no device is opened; the model and LordOS's own
+ * name for it, never the device's own name or its serial. One line a model; how many */
+typedef struct { uint16_t vendor, product; const char *name; } PadSeen;
+int    pads_present(const char *sys, PadSeen *out, int max);
 /* controllers lent (the fds are ours from here); each checked again, at most PAD_MAX, the rest closed */
 void   pads_add_fds(const int *fds, int n);
 /* the session left the monitor: every controller is closed, whatever lord-sessiond revoked */
