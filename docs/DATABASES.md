@@ -41,7 +41,8 @@ apps/databases  ──lord.sql.request/poll──▶  lord-server (ui/js_sql.c, 
   Passwords entries whose host field or site is exactly the favorite's host (no title guesses; none for a
   socket), each shown with its host, while the vault is unlocked; the secret leaves lord-vault only when the
   user picks one.
-- **Certificates** are checked against the system store (or the favorite's CA file, opened by lord-server)
+- **Certificates** are checked against the system store (or the favorite's CA file, opened by lord-server, and never one in
+  a folder other computers have open)
   and the host name. A failure is an event; only an explicit Trust stores that sha256 in the favorite.
 - **The password itself** (`caching_sha2_password` full authentication, the first login of a user on MySQL 8)
   goes only over TLS whose certificate was verified or trusted by fingerprint: over plain text, or TLS with an

@@ -39,6 +39,9 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 InaccessiblePaths=-/media -/mnt -/srv -/boot -/run/dbus -/run/lordos -/var/log
+# Samba answers "which accounts are there?" (SAMR, LSA, netlogon) to anybody, with no password, and "restrict anonymous"
+# would take the list of shares away with it. This program is the one that answers: without it nobody asks
+InaccessiblePaths=-/usr/libexec/samba/rpcd_lsad
 PrivateTmp=yes
 PrivateDevices=yes
 PrivateIPC=yes

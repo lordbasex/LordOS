@@ -3,7 +3,8 @@
  *
  *   status()  { installed, on, listening, clients: ['192.168.1.34', …], net }   read without root, cheap enough to ask
  *             every 2 s. The shares and the passwords' owners are root's: the fileshare-status action. net, while it is on
- *             and lord-sharenet has looked: { here, networks: [{ wifi, name, state: 'known'|'new'|'open'|'router' }] }
+ *             and lord-sharenet has looked: { here, networks: [{ wifi, name, id,
+ *             state: 'known'|'new'|'open'|'router' }] }; id: '', or what tells it from another (for fileshare-set)
  *   setPassword(user, handle, repeatHandle)   the request's id (0: not sent, the two differ or a field is empty): the
  *             closed fileshare-password action, put together here from two secret fields (docs/TEXT-INPUT-SECRET.md);
  *             both are wiped and closed whatever happens */
@@ -14,6 +15,7 @@
 #include "../net/net.h"
 #include "../secret/secfield.h"
 #include "../secret/secuse.h"
+#include "../share/shnet.h"
 
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -56,7 +58,7 @@ static void connections(Conns *c) {
     }
 }
 
-/* what lord-sharenet wrote (share/sharenet.c write_state): "here 0|1", then "wifi|wired <state> <name in hexadecimal or ->".
+/* what lord-sharenet wrote (share/sharenet.c write_state): "here 0|1", then "wifi|wired <state> <name in hexadecimal or -> <id or ->".
  * It runs as an account of its own with no privilege, so its text is taken as any stranger's: exactly this, or nothing */
 #define NET_STATE "/run/lordos-fileshare-net/state"
 static JSValue net_state(JSContext *c) {
@@ -73,11 +75,11 @@ static JSValue net_state(JSContext *c) {
     char *save = NULL;
     for (char *l = strtok_r(b + 7, "\n", &save); l && k < 16; l = strtok_r(NULL, "\n", &save)) {
         static const char *const states[] = { "known", "new", "open", "router", NULL };
-        char kind[8] = "", state[8] = "", name[66] = "";
+        char kind[8] = "", state[8] = "", name[66] = "", id[34] = "";
         int end = 0, known = -1;
-        if (sscanf(l, "%7s %7s %65s%n", kind, state, name, &end) != 3 || l[end] || (strcmp(kind, "wifi") && strcmp(kind, "wired"))) continue;
+        if (sscanf(l, "%7s %7s %65s %33s%n", kind, state, name, id, &end) != 4 || l[end] || (strcmp(kind, "wifi") && strcmp(kind, "wired"))) continue;
         for (int i = 0; states[i]; i++) if (!strcmp(states[i], state)) known = i;
-        if (known < 0) continue;
+        if (known < 0 || (strcmp(id, "-") && !shn_id_ok(id))) continue;
         unsigned char raw[32];
         size_t len = 0, hex = strlen(name);
         ssid[0] = 0;
@@ -90,6 +92,7 @@ static JSValue net_state(JSContext *c) {
         JS_SetPropertyStr(c, e, "wifi", JS_NewBool(c, kind[2] == 'f'));
         JS_SetPropertyStr(c, e, "name", JS_NewString(c, ssid));
         JS_SetPropertyStr(c, e, "state", JS_NewString(c, states[known]));
+        JS_SetPropertyStr(c, e, "id", JS_NewString(c, id[0] == '-' ? "" : id));
         JS_SetPropertyUint32(c, a, k++, e);
     }
     JS_SetPropertyStr(c, o, "networks", a);

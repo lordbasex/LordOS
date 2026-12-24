@@ -1122,5 +1122,8 @@
   "fileshare.passwordFailed": "Delningslösenordet kunde inte sparas. {name} har inget nu: ange det igen.",
   "fileshare.passwordStuck": "Delningslösenordet för {name} kunde varken sparas eller tas tillbaka, så mappdelningen är av. Se Loggar.",
   "fileshare.networkOpen": "Mappdelning kan inte slås på här: {name} har inget lösenord, eller inget som LordOS kan kontrollera, så vilket nätverk som helst skulle kunna utge sig för att vara det.",
-  "fileshare.networkUnknown": "Mappdelning kan inte slås på här: ingen router hittades, så nätverket skulle inte kunna kännas igen senare."
+  "fileshare.networkUnknown": "Mappdelning kan inte slås på här: ingen router hittades, så nätverket skulle inte kunna kännas igen senare.",
+  "fileshare.placeShared": "Den mappen är öppen för andra datorer (Inställningar → Delning). Välj en som inte är delad.",
+  "fileshare.networkChanged": "Datorn är nu på ett annat nätverk än det som visades. Kontrollera namnet och försök igen.",
+  "termconf.shared": "Terminals konfigurationsfil låg i en mapp som är öppen för andra datorer (Inställningar → Delning). Terminal har gått tillbaka till sin egen kopia på standardplatsen."
 }

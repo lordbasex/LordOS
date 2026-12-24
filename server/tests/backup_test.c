@@ -4,6 +4,7 @@
  * (a pure function, with made-up dates) and encryption. */
 /* the test paths are short: GCC cannot know that and warns on every path snprintf */
 #pragma GCC diagnostic ignored "-Wformat-truncation"
+#include "../src/share/shserved.h"
 #include "backup/engine.h"
 #include "backup/crypt.h"
 #include "fsops.h"
@@ -269,6 +270,32 @@ static void on_small_stack(void *(*fn)(void *)) {
     if (pthread_create(&t, &a, fn, NULL)) { perror("pthread_create"); exit(2); }
     pthread_join(t, NULL);
     pthread_attr_destroy(&a);
+}
+/* a folder of this test's, as if other computers had it open (share/shserved.h) */
+static void serve(const char *dir) {
+    static char f[PATH_MAX];
+    snprintf(f, sizeof f, "/tmp/%s-mountinfo-%d", "backup", (int)getpid());
+    if (!dir) { unlink(f); sh_mountinfo = "/proc/self/mountinfo"; return; }
+    FILE *o = fopen(f, "w");
+    if (!o) { perror(f); exit(1); }
+    fprintf(o, "1 0 9:9 / / rw - ext4 x rw\n2 1 9:9 %s /run/lordos-fileshare/s/1 rw - ext4 x rw\n", dir);
+    fclose(o);
+    sh_mountinfo = f;
+}
+/* the destination, or what holds it, open to other computers (backup.c asks when it is chosen and before every copy) */
+static void test_dest_shared(void) {
+    char d[PATH_MAX], in[PATH_MAX];
+    snprintf(d, sizeof d, "%s/Disk", H);
+    snprintf(in, sizeof in, "%s/Disk/Photos", H);
+    CHECK(!bk_dest_shared(d), "nothing is shared");
+    serve(d);
+    CHECK(bk_dest_shared(d) && bk_dest_shared(in) && !bk_dest_shared(H), "the shared folder, and one inside it; not what holds it");
+    serve(in);
+    CHECK(!bk_dest_shared(d), "a folder beside the backups is shared: they aren't seen from there");
+    snprintf(in, sizeof in, "%s/Disk/" BK_DIRNAME, H);
+    serve(in);
+    CHECK(bk_dest_shared(d), "the folder of the backups itself");
+    serve(NULL);
 }
 /* the destination check (backup.c valid_dest, do_snapshot): the home itself or a folder of it on its disk is refused */
 static void test_dest_in_source(void) {
@@ -594,6 +621,7 @@ int main(void) {
 
     test_crypt();
     test_dest_in_source();
+    test_dest_shared();
     test_deep();
 
     char cmd[PATH_MAX + 32];

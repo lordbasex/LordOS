@@ -108,7 +108,7 @@ yes "carla's is taken away" "$(R ana fileshare-password 'remove\ncarla')" "OK fi
 yes "the database is the account's" "$(stat -c '%U %a' /var/lib/lordos-fileshare)" "lordos-share 700"
 
 part "on"
-yes "on" "$(R ana fileshare-set on)" "OK fileshare.on"
+yes "on, and it says where" "$(R ana fileshare-set on)" "OK fileshare.onWired"
 yes "active, one port, its mounts" "$(state) $(ss -ltnH | grep -c smbd) $(ss -ltnpH | grep smbd | grep -vc ':445 ')" "active 0 0"
 yes "listens" "$(port)" 2
 M=$(systemctl show -p MainPID --value lordos-fileshare.service)
@@ -148,6 +148,20 @@ if [ -n "$DISK" ]; then
     n=$(ls /run/lordos-fileshare/s | tail -1)
     unlike "btrfs: write" "$(smb //$H/Btr -U "$AN" -c 'put /tmp/new n.txt; put /tmp/new n.txt; mkdir d')" NT_STATUS
     yes "btrfs: ana's" "$(stat -c %U /home/ana/Btr/n.txt)" ana
+fi
+
+part "who has an account here: nobody is told"
+useradd -M dana; rpc() { u=$1; shift; timeout 20 rpcclient -U "$u" $H -c "$*" 2>&1; }
+yes "the program that would tell is where the unit says" "$(test -x /usr/libexec/samba/rpcd_lsad && echo y)" y
+for c in enumdomusers querydispinfo querydispinfo2 querydominfo getdompwinfo "lookupsids S-1-22-1-$(id -u ana) S-1-22-1-$(id -u dana)" "lookupnames ana dana" "samlookuprids domain 1000 1001" "queryuser 1000" lsaenumsid "enumalsgroups builtin"; do
+    for u in % "$AN"; do o=$(rpc "$u" "$c"); like "${c%% *}, as '${u%%%*}': refused" "$o" ACCESS_DENIED; o=$(echo "$o" | grep -v "$c"); unlike "${c%% *}: no name of ana's" "$o" ana; unlike "${c%% *}: nor dana's" "$o" dana; done
+done
+userdel dana
+like "the list of shares, without a password" "$(smb -L $H -N)" "Photos          Disk"
+like "and as a person" "$(smb -L $H -U "$BO")" "Work            Disk"
+if [ -x "$B/build/lan-list" ]; then     # Files' own reader (lord-lan)
+    like "Files lists them without a password" "$(cd "$B"; build/lan-list $H 445 --guest 2>&1)" Photos
+    like "and with one" "$(cd "$B"; LAN_PW='sharing % ana ñ' build/lan-list $H 445 ana 2>&1)" Work
 fi
 
 part "accounts named as something Samba knows"
@@ -252,7 +266,7 @@ like "status" "$(A ana fileshare-status)" '"on":false,"active":false,"broken":tr
 yes "the next action" "$(R ana fileshare-prepare)" "OK fileshare.saved"
 yes "off, and bob's password is gone" "$(state) $(systemctl is-enabled lordos-fileshare-net) $(A ana fileshare-status | grep -o '"passwords":[^ ]*\]')" 'inactive disabled "passwords":["ana"]'
 yes "bob's again" "$(sleep 2; W bob sharing-of-bob)" "OK fileshare.saved"
-yes "and on" "$(R ana fileshare-set on)" "OK fileshare.on"
+yes "and on" "$(R ana fileshare-set on)" "OK fileshare.onWired"
 like "works" "$(smb //$H/Photos -U "$BO" -c 'get bob644 -')" public
 
 part "taking access away while the service is on its way"
@@ -301,19 +315,23 @@ part "networks"
 # something talks to that router, as anything on the computer does with the network it uses; without it the kernel doesn't
 # know its hardware address and the network isn't recognised (docs/FOLDER-SHARING.md section 11.2, "Limits")
 talk() { python3 -c 'import socket,sys; socket.socket(2,2).sendto(b"x",(sys.argv[1],9))' $1; sleep 1; }
-snet() { sort /run/lordos-fileshare-net/state 2>/dev/null | tr '\n' ';'; }
+snet() { cut -d' ' -f1-3 /run/lordos-fileshare-net/state 2>/dev/null | sort | tr '\n' ';'; }
+seen() { awk '$2 == "new" { printf "\\n%s", $4 }' /run/lordos-fileshare-net/state; }     # the ids of what is on the screen
+here_too() { R ana fileshare-set "on$(seen)"; }
 wait_for() { for _ in $(seq 40); do [ "$(eval "$2")" = "$3" ] && break; sleep 0.25; done; yes "$1" "$(eval "$2")" "$3"; }
 W=$(systemctl show -p MainPID --value lordos-fileshare-net)
 yes "lord-sharenet: nobody, no capability" "$(grep -E '^(CapPrm|CapEff|CapBnd|CapAmb|NoNewPrivs)' /proc/$W/status | tr -s '\t\n' '  ') $(awk '/^Uid/ { print ($2 > 60000 && $2 < 65535) ? "own" : $2 }' /proc/$W/status)" "CapPrm: 0000000000000000 CapEff: 0000000000000000 CapBnd: 0000000000000000 CapAmb: 0000000000000000 NoNewPrivs: 1  own"
 yes "no home, no list but the one it is given" "$(nsenter -t $W -m sh -c 'ls /home | wc -l') $(ls -ld /run/lordos-fileshare-net | cut -c1-10)" "0 drwxr-xr-x"
-yes "the state says no address" "$(snet)" "here 1;wired known -;"
+yes "the state" "$(snet)" "here 1;wired known -;"
+yes "it says no address" "$(grep -ciE '([0-9]+\.){3}|fe80|52:?54:?00|52:?55:?0a' /run/lordos-fileshare-net/state)" 0
 yes "the list is root's" "$(stat -c '%U %a' /etc/lordos/fileshare/networks)" "root 600"
 kill -9 $W; sleep 0.4; yes "it dies: smbd stops with it" "$(port)" 0
 wait_for "and comes back with it" state active
 echo garbage > /etc/lordos/fileshare/networks; systemctl restart lordos-fileshare-net; sleep 3
 yes "a list that can't be read: paused" "$(state) $(snet)" "inactive here 0;wired new -;"
 systemctl start lordos-fileshare 2>/dev/null; yes "and it can't be started by hand" "$(state)" inactive
-yes "share here" "$(R ana fileshare-set on)" "OK fileshare.on"; yes "it is on" "$(state)" active
+yes "without saying which network" "$(R ana fileshare-set on)" "ERR fileshare.networkChanged"
+yes "share here" "$(here_too)" "OK fileshare.onWired"; yes "it is on" "$(state)" active
 ip route del default; ip neigh flush all 2>/dev/null
 wait_for "no router any more: paused" state inactive
 wait_for "it says why" snet "here 0;wired router -;"
@@ -325,9 +343,12 @@ if [ "$FILESHARE_LINKS" = 1 ]; then     # the host plugs a second card in and ou
     ask() { echo "ASK $1" > /dev/ttyS0; echo "ASK $1" >> /tmp/asked; }
     ask "nicb on"; wait_for "a cable to another network: paused" state inactive; yes "within" "$(port)" 0
     wait_for "its router isn't known until something talks to it" snet "here 0;wired known -;wired router -;"; talk 10.71.0.2; wait_for "both are told" snet "here 0;wired known -;wired new -;"
-    yes "share here too" "$(sleep 2; R ana fileshare-set on)" "OK fileshare.on"; yes "on in both" "$(state) $(snet)" "active here 1;wired known -;wired known -;"
+    OLD=$(seen); yes "share here too" "$(sleep 2; here_too)" "OK fileshare.onWired"; yes "on in both" "$(state) $(snet)" "active here 1;wired known -;wired known -;"
     ask "nicb off"; sleep 3; yes "unplugged: still on" "$(state)" active
     ask "nicc on"; wait_for "a third one: paused" state inactive
+    talk 10.72.0.2; wait_for "it is told" snet "here 0;wired known -;wired new -;"
+    yes "the button of an older notice, about the other one" "$(R ana fileshare-set "on$OLD")" "ERR fileshare.networkChanged"
+    yes "nothing was approved" "$(state) $(snet)" "inactive here 0;wired known -;wired new -;"
     ask "nicc off"; wait_for "unplugged: on by itself" state active
     ask "nicb on"; sleep 4; talk 10.71.0.2; wait_for "the second one again: on" state active
     ask "nicb off"; sleep 2
@@ -353,7 +374,7 @@ if modprobe mac80211_hwsim radios=2 2>/dev/null && command -v hostapd >/dev/null
     wait_for "on before it" state active
     apup Home 02:00:00:aa:00:01 $WPA2; yes "joined Home" "$(join Home 'psk="the-home-key"')" 1
     wait_for "a Wi-Fi with a password, new: paused" state inactive; wait_for "told by its name" "snet | grep -c 'wifi new 486f6d65'" 1
-    yes "share here too" "$(R ana fileshare-set on)" "OK fileshare.on"; yes "on" "$(state)" active
+    yes "share here too" "$(here_too)" "OK fileshare.onWifi name=Home"; yes "on" "$(state)" active
     leave; apdown; sleep 1
     apup Home 02:00:00:aa:00:01; yes "the same name and router, open" "$(join Home key_mgmt=NONE)" 1
     wait_for "paused" state inactive; wait_for "it is not the same" "snet | grep -c 'wifi open 486f6d65'" 1
@@ -411,7 +432,7 @@ part "off"
 yes "off with somebody connected" "$(R ana fileshare-set off)" "OK fileshare.off"
 yes "no port, no mount, no announcement" "$(port) $(mounts) $(ls /etc/avahi/services | grep -c fileshare) $(systemctl is-enabled lordos-fileshare-net 2>&1)" "0 0 0 disabled"
 yes "the folders are whole" "$(ls $P | tr '\n' ' ')" "a.txt big bob600 bob644 d in link ren.txt usb "
-yes "on again: folders and passwords were kept" "$(R ana fileshare-set on)" "OK fileshare.on"
+yes "on again: folders and passwords were kept" "$(R ana fileshare-set on)" "OK fileshare.onWired"
 like "works" "$(smb //$H/Photos -U "$AN" -c 'get bob644 -')" public
 yes "removing the last folders turns it off" "$(F ana 'remove\nPhotos'; F ana 'remove\nHandouts'; [ -n "$DISK" ] && F ana 'remove\nBtr' >/dev/null; state)" "OK fileshare.saved
 OK fileshare.saved

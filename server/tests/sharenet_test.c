@@ -232,6 +232,18 @@ static void list(void) {
     for (int i = 0; no[i]; i++) { checks++; if (shn_parse(no[i], strlen(no[i]), w, SHN_KNOWN) != -1) { bad++; printf("FAIL list %d accepted\n", i); } }
 }
 
+/* a network's id: the same for the same one, another for any difference, and nothing of its addresses in it */
+static void ids(void) {
+    ShNet a = { .family = AF_INET, .gw = { 10, 0, 0, 1 }, .mac = { 2, 0, 0, 0, 0, 9 } }, b = a;
+    char x[SHN_ID], y[SHN_ID];
+    shn_id(&a, x); shn_id(&b, y);
+    CHECK(!strcmp(x, y) && shn_id_ok(x) && !strstr(x, "020000000009"));
+#define OTHER(change) do { b = a; change; shn_id(&b, y); CHECK(strcmp(x, y)); } while (0)
+    OTHER(b.mac[5]++); OTHER(b.gw[3]++); OTHER((b.wifi = 1, b.ssid_len = 1, b.ssid[0] = 'a'));
+    CHECK(!shn_id_ok("") && !shn_id_ok("0123") && !shn_id_ok("0123456789ABCDEF0123456789abcdef") && !shn_id_ok("0123456789abcdef0123456789abcdef0") && !shn_id_ok("0123456789abcdef0123456789abcde\n") &&
+          shn_id_ok("0123456789abcdef0123456789abcdef"));
+}
+
 /* ---- the fuzzer ---- */
 static unsigned long long seed = 0x528112;
 static unsigned rnd(unsigned n) { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; return (unsigned)(seed % n); }
@@ -280,6 +292,7 @@ static void fuzz(long rounds) {
 int main(int argc, char **argv) {
     networks();
     list();
+    ids();
     fuzz(argc > 1 ? atol(argv[1]) : 60000);
     printf("sharenet: %d checks passed, %d failed\n", checks - bad, bad);
     return bad != 0;

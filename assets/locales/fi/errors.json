@@ -1122,5 +1122,8 @@
   "fileshare.passwordFailed": "Jakosalasanaa ei voitu tallentaa. Käyttäjällä {name} ei ole nyt salasanaa: aseta se uudelleen.",
   "fileshare.passwordStuck": "Käyttäjän {name} jakosalasanaa ei voitu tallentaa eikä perua, joten kansioiden jakaminen on pois päältä. Katso Lokit.",
   "fileshare.networkOpen": "Kansioiden jakamista ei voi ottaa käyttöön täällä: verkolla {name} ei ole salasanaa tai LordOS ei voi tarkistaa sitä, joten mikä tahansa verkko voisi tekeytyä siksi.",
-  "fileshare.networkUnknown": "Kansioiden jakamista ei voi ottaa käyttöön täällä: reititintä ei löytynyt, joten verkkoa ei voisi myöhemmin tunnistaa."
+  "fileshare.networkUnknown": "Kansioiden jakamista ei voi ottaa käyttöön täällä: reititintä ei löytynyt, joten verkkoa ei voisi myöhemmin tunnistaa.",
+  "fileshare.placeShared": "Kansio on avoinna muille tietokoneille (Asetukset → Jakaminen). Valitse kansio, jota ei ole jaettu.",
+  "fileshare.networkChanged": "Tietokone on nyt eri verkossa kuin näytetty. Tarkista verkon nimi ja yritä uudelleen.",
+  "termconf.shared": "Päätteen määritystiedosto oli kansiossa, joka on avoinna muille tietokoneille (Asetukset → Jakaminen). Pääte palasi käyttämään omaa kopiotaan oletuspaikassa."
 }

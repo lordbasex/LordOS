@@ -1122,5 +1122,8 @@
   "fileshare.passwordFailed": "No se pudo guardar la contraseña para compartir. {name} ahora no tiene ninguna: ponela de nuevo.",
   "fileshare.passwordStuck": "No se pudo guardar ni deshacer la contraseña para compartir de {name}, así que compartir carpetas está apagado. Mirá Registros.",
   "fileshare.networkOpen": "Acá no se puede activar compartir carpetas: {name} no tiene contraseña, o no una que LordOS pueda comprobar, así que cualquier red podría hacerse pasar por ella.",
-  "fileshare.networkUnknown": "Acá no se puede activar compartir carpetas: no se encontró un router, así que después no se podría reconocer esta red."
+  "fileshare.networkUnknown": "Acá no se puede activar compartir carpetas: no se encontró un router, así que después no se podría reconocer esta red.",
+  "fileshare.placeShared": "Esa carpeta está abierta a otras computadoras (Ajustes → Compartir). Elegí una que no esté compartida.",
+  "fileshare.networkChanged": "Esta computadora ahora está en otra red, no en la que se mostraba. Mirá el nombre y probá de nuevo.",
+  "termconf.shared": "El archivo de configuración de la Terminal estaba en una carpeta abierta a otras computadoras (Ajustes → Compartir). La Terminal volvió a su propia copia, en el lugar predeterminado."
 }

@@ -204,5 +204,8 @@
   "fileshare.saved": "保存しました",
   "fileshare.removed": "フォルダ共有を削除しました",
   "fileshare.removedKept": "フォルダ共有を削除しました。ほかで必要とされているため Samba は残りますが、自動では起動しません。",
-  "users.shareLeftovers": "以前のアカウント {name} が残したフォルダ共有の一部を削除できなかったため、フォルダ共有はオフになっています"
+  "users.shareLeftovers": "以前のアカウント {name} が残したフォルダ共有の一部を削除できなかったため、フォルダ共有はオフになっています",
+  "fileshare.onWifi": "フォルダ共有はオンです：{name}",
+  "fileshare.onWired": "フォルダ共有はオンです：有線ネットワーク",
+  "fileshare.onBoth": "フォルダ共有はオンです：{name}、有線ネットワーク"
 }

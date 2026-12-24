@@ -213,5 +213,8 @@
   "fileshare.saved": "Salvo",
   "fileshare.removed": "Compartilhamento de pastas removido",
   "fileshare.removedKept": "Compartilhamento de pastas removido. O Samba fica porque outra coisa precisa dele; ele não inicia sozinho.",
-  "users.shareLeftovers": "Algo do compartilhamento de pastas deixado por uma conta anterior {name} não pôde ser removido, então o compartilhamento de pastas está desativado"
+  "users.shareLeftovers": "Algo do compartilhamento de pastas deixado por uma conta anterior {name} não pôde ser removido, então o compartilhamento de pastas está desativado",
+  "fileshare.onWifi": "O compartilhamento de pastas está ativado: {name}",
+  "fileshare.onWired": "O compartilhamento de pastas está ativado: rede com fio",
+  "fileshare.onBoth": "O compartilhamento de pastas está ativado: {name}, rede com fio"
 }

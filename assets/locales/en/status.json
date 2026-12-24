@@ -213,5 +213,8 @@
   "fileshare.saved": "Saved",
   "fileshare.removed": "Folder sharing removed",
   "fileshare.removedKept": "Folder sharing removed. Samba stays because something else needs it; it doesn't start by itself.",
-  "users.shareLeftovers": "Something of folder sharing left by an earlier account {name} couldn't be removed, so folder sharing is off"
+  "users.shareLeftovers": "Something of folder sharing left by an earlier account {name} couldn't be removed, so folder sharing is off",
+  "fileshare.onWifi": "Folder sharing is on: {name}",
+  "fileshare.onWired": "Folder sharing is on: wired network",
+  "fileshare.onBoth": "Folder sharing is on: {name}, wired network"
 }

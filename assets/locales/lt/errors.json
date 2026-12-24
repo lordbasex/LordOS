@@ -1123,5 +1123,8 @@
   "fileshare.passwordFailed": "Bendrinimo slaptažodžio įrašyti nepavyko. Dabar {name} jo neturi: nustatykite iš naujo.",
   "fileshare.passwordStuck": "Bendrinimo slaptažodžio ({name}) nepavyko nei įrašyti, nei atšaukti, todėl aplankų bendrinimas išjungtas. Žr. Žurnalus.",
   "fileshare.networkOpen": "Čia aplankų bendrinimo įjungti negalima: tinklas {name} neturi slaptažodžio arba „LordOS“ negali jo patikrinti, todėl juo galėtų apsimesti bet kuris tinklas.",
-  "fileshare.networkUnknown": "Čia aplankų bendrinimo įjungti negalima: nerastas maršruto parinktuvas, todėl vėliau šio tinklo nebūtų galima atpažinti."
+  "fileshare.networkUnknown": "Čia aplankų bendrinimo įjungti negalima: nerastas maršruto parinktuvas, todėl vėliau šio tinklo nebūtų galima atpažinti.",
+  "fileshare.placeShared": "Šis aplankas atviras kitiems kompiuteriams (Nustatymai → Bendrinimas). Pasirinkite nebendrinamą aplanką.",
+  "fileshare.networkChanged": "Šis kompiuteris dabar kitame tinkle, ne rodytame. Patikrinkite pavadinimą ir bandykite dar kartą.",
+  "termconf.shared": "Terminalo konfigūracijos failas buvo aplanke, atvirame kitiems kompiuteriams (Nustatymai → Bendrinimas). Terminalas grįžo prie savo kopijos numatytojoje vietoje."
 }

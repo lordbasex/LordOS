@@ -1122,5 +1122,8 @@
   "fileshare.passwordFailed": "Paylaşım parolu saxlanıla bilmədi. İndi {name} üçün parol yoxdur: yenidən təyin edin.",
   "fileshare.passwordStuck": "{name} üçün paylaşım parolu nə saxlanıla, nə də geri götürülə bildi, ona görə qovluq paylaşımı söndürülüb. Jurnallara baxın.",
   "fileshare.networkOpen": "Qovluq paylaşımı burada yandırıla bilməz: {name} şəbəkəsinin parolu yoxdur və ya LordOS onu yoxlaya bilmir, ona görə istənilən şəbəkə özünü onun kimi göstərə bilər.",
-  "fileshare.networkUnknown": "Qovluq paylaşımı burada yandırıla bilməz: marşrutlaşdırıcı tapılmadı, ona görə bu şəbəkəni sonra tanımaq olmaz."
+  "fileshare.networkUnknown": "Qovluq paylaşımı burada yandırıla bilməz: marşrutlaşdırıcı tapılmadı, ona görə bu şəbəkəni sonra tanımaq olmaz.",
+  "fileshare.placeShared": "Bu qovluq başqa kompüterlərə açıqdır (Parametrlər → Paylaşma). Paylaşılmayan bir qovluq seçin.",
+  "fileshare.networkChanged": "Bu kompüter indi göstəriləndən başqa şəbəkədədir. Adına baxın və yenidən cəhd edin.",
+  "termconf.shared": "Terminalın konfiqurasiya faylı başqa kompüterlərə açıq olan qovluqda idi (Parametrlər → Paylaşma). Terminal standart yerdəki öz nüsxəsinə qayıtdı."
 }

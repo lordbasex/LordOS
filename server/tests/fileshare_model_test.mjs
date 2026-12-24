@@ -56,16 +56,40 @@ eq('paths', [M.tidyPath('/home/ana/P', '/home/ana'), M.tidyPath('/home/anabel/P'
 
 // ---- paused on another network
 const net = (here, ...n) => ({ on: true, net: { here, networks: n } });
-const cafe = { wifi: true, name: 'Cafe', state: 'open' }, home = { wifi: true, name: 'Home', state: 'known' }, cable = { wifi: false, name: '', state: 'new' };
+const ID = (c) => c.repeat(32);
+const cafe = { wifi: true, name: 'Cafe', state: 'open', id: '' }, home = { wifi: true, name: 'Home', state: 'known', id: ID('a') }, cable = { wifi: false, name: '', state: 'new', id: ID('b') };
 eq('at home', M.pausedBy(net(true, home)), null);
 eq('off, or nothing looked yet', [M.pausedBy({ on: false, net: net(false, cable).net }), M.pausedBy({ on: true, net: null }), M.pausedBy(null)], [null, null, null]);
 eq('no network at all', M.pausedBy(net(false)), null);
 eq('known, about to start', M.pausedBy(net(false, home)), null);
-eq('a cable elsewhere', M.pausedBy(net(false, cable)), { name: '', can: true, key: 'e:' });
-eq('a new Wi-Fi', M.pausedBy(net(false, { wifi: true, name: 'Work', state: 'new' })), { name: 'Work', can: true, key: 'w:Work' });
-eq('an open one can\'t be shared on', M.pausedBy(net(false, cafe)), { name: 'Cafe', can: false, key: 'w:Cafe' });
-eq('home by cable and an open one', M.pausedBy(net(false, { ...home }, cafe)), { name: 'Cafe', can: false, key: 'w:Cafe' });
-eq('a new one and one without a router', M.pausedBy(net(false, cable, { wifi: false, name: '', state: 'router' })).can, false);
+eq('a cable elsewhere', M.pausedBy(net(false, cable)), { name: '', can: true, ids: [ID('b')], key: ID('b') });
+eq('a new Wi-Fi', M.pausedBy(net(false, { wifi: true, name: 'Work', state: 'new', id: ID('c') })), { name: 'Work', can: true, ids: [ID('c')], key: ID('c') });
+eq('an open one can\'t be shared on', M.pausedBy(net(false, cafe)), { name: 'Cafe', can: false, ids: [], key: 'w:Cafe' });
+eq('home by cable and an open one', M.pausedBy(net(false, { ...home }, cafe)), { name: 'Cafe', can: false, ids: [], key: 'w:Cafe' });
+eq('a new one and one without a router', M.pausedBy(net(false, cable, { wifi: false, name: '', state: 'router', id: '' })).can, false);
+
+eq('two cables are two networks', M.pausedBy(net(false, cable)).key === M.pausedBy(net(false, { ...cable, id: ID('d') })).key, false);
+eq('Share here too says which', M.onArg(M.pausedBy(net(false, home, cable, { wifi: true, name: 'W', state: 'new', id: ID('c') }))), `on\n${ID('b')}\n${ID('c')}`);
+
+// ---- the notice: a click on it only opens the page; the button says yes to the network it was made for, also when it is old
+{
+  const text = fs.readFileSync(new URL('../../sdk/fileshare.js', import.meta.url), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
+  const asked = [], shown = [], opened = [];
+  let live = null, tick = null;
+  const make = new Function('admin', 'errorText', 'statusText', 't', 'notify', 'wm', 'onArg', 'parseStatus', 'pausedBy', 'lord', 'setInterval', `${text}; return { fileshare, startFileshareNotice };`);
+  make({ available: () => true, run: (a, arg) => { asked.push([a, arg]); return Promise.resolve('ok'); }, sent: () => null }, (e) => e, (x) => x, (k, v) => (v ? `${k}(${v.name})` : k), (n) => shown.push(n),
+    { open: (...a) => opened.push(a) }, M.onArg, M.parseStatus, M.pausedBy, { fileshare: { status: () => live }, system: { info: () => ({ admin: true }) } }, (f) => { tick = f; }).startFileshareNotice();
+  live = { ...net(false, { wifi: true, name: 'Hotel', state: 'new', id: ID('e') }), installed: true };
+  tick(); tick();
+  eq('one notice, naming the network', [shown.length, shown[0]?.body], [1, 'settings.sharing.fs.pausedOn(Hotel)']);
+  shown[0].defaultAction?.run();
+  eq('a click on it opens the page and asks for nothing', [asked, opened], [[], [['settings', { args: { section: 'sharing' } }]]]);
+  yes('the click is not the button', shown[0].defaultAction && !shown[0].actions.includes(shown[0].defaultAction));
+  live = { ...net(false, { wifi: true, name: 'Airport', state: 'new', id: ID('f') }), installed: true };
+  shown[0].actions[0].run();
+  eq('the button of an old notice carries the network of then', asked, [['fileshare-set', `on\n${ID('e')}`]]);
+}
+yes('and so does the page\'s button', /onClick=\{\(\) => act\(\(\) => admin\.run\('fileshare-set', FS\.onArg\(paused\)\)\)\}/.test(fs.readFileSync(new URL('../../apps/settings/FolderSharing.jsx', import.meta.url), 'utf8')));
 
 // ---- the person's only: no agent at any level, no isolated app
 const src = (p) => fs.readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
@@ -85,6 +109,12 @@ const page = src('apps/settings/FolderSharing.jsx');
 const errors = JSON.parse(src('assets/locales/en/errors.json'));
 for (const k of [...page.match(/const WHY = \{([^}]*)\}/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1])) yes(`there is a text for ${k}`, errors[`fileshare.${k}`]);
 yes('the vault is not put in a folder other computers have open', /static int vault_shared\(const char \*dir\) \{[^\n]*if \(sh_dir_served\(dir\)\) return 1;/.test(src('server/src/ui/js_vm.c')) && /vplace_set_shared\(vault_shared\)/.test(src('server/src/ui/js_vm.c')));
+
+// ---- what LordOS trusts and the person keeps where they like isn't put where other computers write (share/shserved.h)
+const backup = src('server/src/backup/backup.c');
+yes('Backups asks when the folder is chosen and before every copy', /if \(bk_dest_shared\(r\)\)/.test(backup) && /if \(bk_dest_shared\(dreal\)\)/.test(backup));
+yes('Databases asks at every connection', /sql_open_ca\(paths\[i\], &e\)/.test(src('server/src/sql/sqlc.c')));
+yes('the folder of the backups has one name', /BK_DIRNAME "LordOS-Backups"/.test(src('server/src/backup/engine.h')) && /"\/LordOS-Backups"/.test(src('server/src/share/shfolder.c')));
 
 console.log(`fileshare model: ${ok} checks passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

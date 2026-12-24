@@ -1123,5 +1123,8 @@
   "fileshare.passwordFailed": "Nie udało się zapisać hasła udostępniania. {name} nie ma teraz żadnego: ustaw je ponownie.",
   "fileshare.passwordStuck": "Hasła udostępniania ({name}) nie udało się ani zapisać, ani wycofać, więc udostępnianie folderów jest wyłączone. Zajrzyj do Dzienników.",
   "fileshare.networkOpen": "Tutaj nie można włączyć udostępniania folderów: {name} nie ma hasła albo LordOS nie może go sprawdzić, więc każda sieć mogłaby się za nią podać.",
-  "fileshare.networkUnknown": "Tutaj nie można włączyć udostępniania folderów: nie znaleziono routera, więc później nie dałoby się rozpoznać tej sieci."
+  "fileshare.networkUnknown": "Tutaj nie można włączyć udostępniania folderów: nie znaleziono routera, więc później nie dałoby się rozpoznać tej sieci.",
+  "fileshare.placeShared": "Ten folder jest otwarty dla innych komputerów (Ustawienia → Udostępnianie). Wybierz taki, który nie jest udostępniony.",
+  "fileshare.networkChanged": "Ten komputer jest teraz w innej sieci niż pokazana. Sprawdź jej nazwę i spróbuj ponownie.",
+  "termconf.shared": "Plik konfiguracji Terminala był w folderze otwartym dla innych komputerów (Ustawienia → Udostępnianie). Terminal wrócił do własnej kopii w domyślnym miejscu."
 }

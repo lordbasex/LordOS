@@ -329,6 +329,17 @@ static void folders(void) {
     dir("/h4/.config"); dir("/h4/.config/lordos");
     put("/h4/.config/lordos/settings.json", "{\"terminalConfigPath\":\"~/Photos/t.json\"}");
     CHECK(ask("/h4", "/Photos") == SHF_PROTECTED && ask("/h4", "/Docs") == SHF_OK);
+    /* the folder of the backups (backup.json): what isn't encrypted would be read from outside, and a restore believes it */
+    home_at("/h6");
+    dir("/h6/.config"); dir("/h6/.config/lordos"); dir("/h6/Docs/term/LordOS-Backups");
+    snprintf(s, sizeof s, "{\"dest\":\"%s\",\"interval\":3600}", at("/h6/Docs/term"));
+    put("/h6/.config/lordos/backup.json", s);
+    CHECK(ask("/h6", "/Docs") == SHF_PROTECTED && ask("/h6", "/Docs/term") == SHF_PROTECTED && ask("/h6", "/Docs/term/LordOS-Backups") == SHF_PROTECTED);
+    CHECK(ask("/h6", "/Photos") == SHF_OK);
+    dir("/h6/Docs/term/Beside");
+    CHECK(ask("/h6", "/Docs/term/Beside") == SHF_OK);           /* the backups aren't seen from it */
+    put("/h6/.config/lordos/backup.json", "{\"dest\":\"\"}");
+    CHECK(ask("/h6", "/Docs") == SHF_OK);
     home_at("/h5");
     dir("/h5/.config"); dir("/h5/.config/lordos");
     put("/h5/.config/lordos/settings.json", "{not json");

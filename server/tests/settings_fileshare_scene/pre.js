@@ -36,7 +36,7 @@
       answer(id, [`fileshare ${JSON.stringify(head)}`, ...shares.map((s) => `share ${JSON.stringify(s)}`)], ['OK', 'fileshare.saved']);
       return id;
     }
-    if (action === 'fileshare-set') { r.on = arg === 'on'; r.active = r.on; answer(id, [], ['OK', r.on ? 'fileshare.on' : 'fileshare.off']); return id; }
+    if (action === 'fileshare-set') { r.on = /^on(\n[0-9a-f]{32})*$/.test(arg); r.active = r.on; answer(id, [], ['OK', r.on ? 'fileshare.on' : 'fileshare.off']); return id; }
     if (action.startsWith('fileshare-')) { answer(id, [], ['OK', 'fileshare.saved']); return id; }
     return real(action, arg);
   };

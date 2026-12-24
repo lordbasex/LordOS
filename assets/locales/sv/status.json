@@ -213,5 +213,8 @@
   "fileshare.saved": "Sparat",
   "fileshare.removed": "Mappdelning har tagits bort",
   "fileshare.removedKept": "Mappdelning har tagits bort. Samba finns kvar eftersom något annat behöver det; det startar inte av sig självt.",
-  "users.shareLeftovers": "Något från mappdelningen som ett tidigare konto {name} lämnade kunde inte tas bort, så mappdelningen är av"
+  "users.shareLeftovers": "Något från mappdelningen som ett tidigare konto {name} lämnade kunde inte tas bort, så mappdelningen är av",
+  "fileshare.onWifi": "Mappdelning är på: {name}",
+  "fileshare.onWired": "Mappdelning är på: trådbundet nätverk",
+  "fileshare.onBoth": "Mappdelning är på: {name}, trådbundet nätverk"
 }

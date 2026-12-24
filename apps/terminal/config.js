@@ -43,8 +43,23 @@ function where(patch = {}) {
   termConfig.set((s) => ({ ...s, path: w.path, cache: w.cache, custom: w.custom, ...patch }));
 }
 
+// The chosen file is in a folder other computers have open (Settings → Sharing): what is in it may be a visitor's, and a
+// profile can type a command. That place is left for good, not only while it is shared: the Terminal goes on with its own
+// copy, in the default place, and says why
+function leaveShared(problem) {
+  const a = api();
+  a.setPath('');
+  let data = {};
+  mtime = 0;
+  try { const r = a.read('active'); data = parseConfig(r.text); mtime = r.mtime; } catch (e) { /* no copy: the defaults */ }
+  settings.set({ terminalConfigPath: undefined });
+  where({ data, readOnly: false, problem: { code: problem.code } });
+}
+const SHARED = ['termconf.shared', 'fileshare.placeShared'];
+
 // the chosen file isn't usable: the cache, read-only; an empty configuration only when there is no cache either
 function fallBack(problem) {
+  if (SHARED.includes(problem.code)) { leaveShared({ code: 'termconf.shared' }); return; }
   let data = {};
   try { data = parseConfig(api().read('cache').text); } catch (e) { /* nothing to fall back on */ }
   where({ data, readOnly: true, problem: { code: problem.code || 'termconf.unavailable' } });
@@ -93,6 +108,9 @@ export function loadTermConfig() {
   watch();
 }
 
+// what is on screen stays, but for what came from a shared folder
+const keep = (st, e) => { if (!SHARED.includes(e.code)) termConfig.set((x) => ({ ...x, data: st.data || x.data })); };
+
 // Changed from outside (a backup restored, a git pull): read again. While read-only, the chosen place is tried
 // again now and then and used as soon as it is back.
 function watch() {
@@ -107,10 +125,10 @@ function watch() {
       // gone: the default file is written again from memory; a chosen one's place is away (a folder renamed, a disk
       // unmounted), so the last good copy is used read-only until it's back
       if (!a.where().custom) { if (st.data) saveTermConfig(st.data); return; }
-      try { readActive(); } catch (e) { fallBack(e); termConfig.set((x) => ({ ...x, data: st.data || x.data })); }
+      try { readActive(); } catch (e) { fallBack(e); keep(st, e); }
       return;
     }
-    try { readActive(true); termConfig.set((x) => ({ ...x, reloaded: x.reloaded + 1 })); } catch (e) { fallBack(e); termConfig.set((x) => ({ ...x, data: st.data || x.data })); }
+    try { readActive(true); termConfig.set((x) => ({ ...x, reloaded: x.reloaded + 1 })); } catch (e) { fallBack(e); keep(st, e); }
   }, 2000);
 }
 
@@ -127,6 +145,7 @@ export function saveTermConfig(data) {
     return true;
   } catch (e) {
     fallBack(e);
+    if (SHARED.includes(e.code)) return false;
     termConfig.set((s) => ({ ...s, data }));          // what was just changed stays on screen
     return false;
   }

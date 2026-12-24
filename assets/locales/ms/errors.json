@@ -1121,5 +1121,8 @@
   "fileshare.passwordFailed": "Kata laluan perkongsian tidak dapat disimpan. {name} kini tiada kata laluan: tetapkan semula.",
   "fileshare.passwordStuck": "Kata laluan perkongsian {name} tidak dapat disimpan atau ditarik balik, jadi perkongsian folder dimatikan. Lihat Log.",
   "fileshare.networkOpen": "Perkongsian folder tidak boleh dihidupkan di sini: {name} tiada kata laluan, atau LordOS tidak dapat menyemaknya, jadi mana-mana rangkaian boleh menyamar sebagainya.",
-  "fileshare.networkUnknown": "Perkongsian folder tidak boleh dihidupkan di sini: tiada penghala ditemui, jadi rangkaian ini tidak dapat dikenali kemudian."
+  "fileshare.networkUnknown": "Perkongsian folder tidak boleh dihidupkan di sini: tiada penghala ditemui, jadi rangkaian ini tidak dapat dikenali kemudian.",
+  "fileshare.placeShared": "Folder itu terbuka kepada komputer lain (Tetapan → Perkongsian). Pilih yang tidak dikongsi.",
+  "fileshare.networkChanged": "Komputer ini kini berada pada rangkaian lain, bukan yang ditunjukkan. Semak namanya dan cuba lagi.",
+  "termconf.shared": "Fail konfigurasi Terminal berada dalam folder yang terbuka kepada komputer lain (Tetapan → Perkongsian). Terminal telah kembali kepada salinannya sendiri, di tempat lalai."
 }

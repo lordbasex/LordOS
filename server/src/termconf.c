@@ -2,6 +2,7 @@
 #include "termconf.h"
 #include "fsops.h"
 #include "errcode.h"
+#include "share/shserved.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -32,6 +33,13 @@ void termconf_init(const char *h) {
 const char *termconf_path(void) { return custom[0] ? custom : def; }
 const char *termconf_cache(void) { return def; }
 int termconf_is_custom(void) { return custom[0] != 0; }
+int termconf_served(void) { return custom[0] && sh_file_served(custom); }
+/* asked at every read and write too, not only when the place is chosen */
+static int refused(const char *path, char *err, size_t n) {
+    if (strcmp(path, custom) || !termconf_served()) return 0;
+    seterr(err, n, "termconf.shared");
+    return 1;
+}
 
 /* lexically clean: absolute, no empty, "." or ".." components */
 static int clean_path(const char *p) {
@@ -77,6 +85,12 @@ int termconf_set_custom(const char *path, char *err, size_t n) {
         seterr(err, n, "fs.protected");
         return -1;
     }
+    /* a folder other computers have open: whoever may write there would type commands in the person's Terminal */
+    if (sh_file_served(full)) {
+        fsops_protect_file(FSOPS_PF_TERMINAL_CUSTOM, was);
+        seterr(err, n, "fileshare.placeShared");
+        return -1;
+    }
     snprintf(custom, sizeof custom, "%s", full);
     fsops_protect_file(FSOPS_PF_TERMINAL_CUSTOM, custom);
     return 0;
@@ -90,6 +104,7 @@ static int dir_of(const char *path, char *out, size_t n) {
 
 char *termconf_read(const char *path, size_t *len, double *mtime, char *err, size_t n) {
     if (!path || !path[0]) { seterr(err, n, "termconf.badPath"); return NULL; }
+    if (refused(path, err, n)) return NULL;
     int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
     if (fd < 0) {
         int e = errno;
@@ -173,6 +188,7 @@ static void rotate(const char *path) {
 static int do_write(const char *path, const char *txt, size_t len, int backups, double *mtime, char *err, size_t n) {
     if (!path || !path[0]) { seterr(err, n, "termconf.badPath"); return -1; }
     if (len > TERMCONF_MAX) { seterr(err, n, "termconf.tooLarge"); return -1; }
+    if (refused(path, err, n)) return -1;
     char dir[PATH_MAX];
     if (dir_of(path, dir, sizeof dir)) { seterr(err, n, "termconf.badPath"); return -1; }
     if (!strcmp(path, def)) {               /* the default file's folders are made; a chosen file's never are */

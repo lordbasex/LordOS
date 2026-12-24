@@ -1122,5 +1122,8 @@
   "fileshare.passwordFailed": "A megosztási jelszót nem sikerült menteni. {name} most nem rendelkezik jelszóval: állítsd be újra.",
   "fileshare.passwordStuck": "{name} megosztási jelszavát sem menteni, sem visszavonni nem sikerült, ezért a mappamegosztás ki van kapcsolva. Nézd meg a Naplókat.",
   "fileshare.networkOpen": "Itt nem kapcsolható be a mappamegosztás: a(z) {name} hálózatnak nincs jelszava, vagy a LordOS nem tudja ellenőrizni, így bármely hálózat kiadhatná magát érte.",
-  "fileshare.networkUnknown": "Itt nem kapcsolható be a mappamegosztás: nem található útválasztó, így ezt a hálózatot később nem lehetne felismerni."
+  "fileshare.networkUnknown": "Itt nem kapcsolható be a mappamegosztás: nem található útválasztó, így ezt a hálózatot később nem lehetne felismerni.",
+  "fileshare.placeShared": "Ez a mappa nyitva áll más számítógépek előtt (Beállítások → Megosztás). Válasszon olyat, amely nincs megosztva.",
+  "fileshare.networkChanged": "A számítógép most másik hálózaton van, nem a megjelenítetten. Nézze meg a nevét, és próbálja újra.",
+  "termconf.shared": "A Terminál konfigurációs fájlja olyan mappában volt, amely nyitva áll más számítógépek előtt (Beállítások → Megosztás). A Terminál visszatért a saját példányához, az alapértelmezett helyen."
 }

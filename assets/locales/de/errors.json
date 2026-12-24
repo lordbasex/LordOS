@@ -1122,5 +1122,8 @@
   "fileshare.passwordFailed": "Das Freigabepasswort konnte nicht gespeichert werden. {name} hat jetzt keines: Lege es erneut fest.",
   "fileshare.passwordStuck": "Das Freigabepasswort von {name} konnte weder gespeichert noch zurückgenommen werden, daher ist die Ordnerfreigabe aus. Sieh in Protokolle nach.",
   "fileshare.networkOpen": "Die Ordnerfreigabe lässt sich hier nicht einschalten: {name} hat kein Passwort oder keines, das LordOS prüfen kann; jedes Netzwerk könnte sich dafür ausgeben.",
-  "fileshare.networkUnknown": "Die Ordnerfreigabe lässt sich hier nicht einschalten: Es wurde kein Router gefunden, daher ließe sich dieses Netzwerk später nicht wiedererkennen."
+  "fileshare.networkUnknown": "Die Ordnerfreigabe lässt sich hier nicht einschalten: Es wurde kein Router gefunden, daher ließe sich dieses Netzwerk später nicht wiedererkennen.",
+  "fileshare.placeShared": "Dieser Ordner ist für andere Computer geöffnet (Einstellungen → Freigaben). Wähle einen, der nicht freigegeben ist.",
+  "fileshare.networkChanged": "Dieser Computer ist jetzt in einem anderen Netzwerk als dem angezeigten. Sieh dir den Namen an und versuche es noch einmal.",
+  "termconf.shared": "Die Konfigurationsdatei des Terminals lag in einem Ordner, der für andere Computer geöffnet ist (Einstellungen → Freigaben). Das Terminal verwendet wieder seine eigene Kopie am Standardort."
 }

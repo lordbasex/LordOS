@@ -1,6 +1,7 @@
 /* shnet.c — recognising a network (see shnet.h). */
 #include "shnet.h"
 #include "../net/netpriv.h"
+#include "../pkg/crypto.h"
 
 #include <net/if.h>                 /* before the linux/ ones */
 
@@ -95,6 +96,15 @@ size_t shn_format(const ShNet *v, int n, char *out, size_t cap) {
     }
     return o < cap ? o : 0;
 }
+
+void shn_id(const ShNet *n, char out[SHN_ID]) {
+    char line[256];
+    uint8_t h[32];
+    size_t l = shn_format(n, 1, line, sizeof line);
+    sha256(line, l, h);
+    for (int i = 0; i < 16; i++) snprintf(out + i * 2, 3, "%02x", h[i]);
+}
+int shn_id_ok(const char *s) { return strlen(s) == SHN_ID - 1 && strspn(s, "0123456789abcdef") == SHN_ID - 1; }
 
 /* element 48 (RSN), version 1: group cipher (4), pairwise ciphers (count, 4 each), then the ways in (count, 4 each). All of
  * them must be a personal password's: an access point that also lets people in without one is not told apart from one

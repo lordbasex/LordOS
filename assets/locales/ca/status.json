@@ -213,5 +213,8 @@
   "fileshare.saved": "Desat",
   "fileshare.removed": "S’ha eliminat la compartició de carpetes",
   "fileshare.removedKept": "S’ha eliminat la compartició de carpetes. El Samba es queda perquè alguna altra cosa el necessita; no s’inicia sol.",
-  "users.shareLeftovers": "No s’ha pogut eliminar alguna cosa de la compartició de carpetes que va deixar un compte anterior {name}, i la compartició de carpetes està desactivada"
+  "users.shareLeftovers": "No s’ha pogut eliminar alguna cosa de la compartició de carpetes que va deixar un compte anterior {name}, i la compartició de carpetes està desactivada",
+  "fileshare.onWifi": "La compartició de carpetes està activada: {name}",
+  "fileshare.onWired": "La compartició de carpetes està activada: xarxa amb cable",
+  "fileshare.onBoth": "La compartició de carpetes està activada: {name}, xarxa amb cable"
 }

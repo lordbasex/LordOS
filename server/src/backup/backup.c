@@ -164,6 +164,7 @@ static int valid_dest(const char *in, char *real, size_t n, char *err, size_t en
     if (fsops_cloud_path(r)) { lerr_set(err, en, "backup.destCloud", NULL); return -1; }
     /* the home folder (or a folder of it, on its disk) is what is copied: the folder picker saved ~ itself once */
     if (bk_dest_in_source(r, home)) { lerr_set(err, en, "backup.destInHome", NULL); return -1; }
+    if (bk_dest_shared(r)) { lerr_set(err, en, "fileshare.placeShared", NULL); return -1; }
     if (access(r, W_OK)) { lerr_set(err, en, "backup.destUnwritable", NULL); return -1; }
     snprintf(real, n, "%s", r);
     return 0;
@@ -360,6 +361,13 @@ static void do_snapshot(void) {
         last.ok = 0;
         last.when = last_try = time(NULL);
         snprintf(last_error, sizeof last_error, "backup.destCloud");
+        emit();
+        return;
+    }
+    if (bk_dest_shared(dreal)) {
+        last.ok = 0;
+        last.when = last_try = time(NULL);
+        snprintf(last_error, sizeof last_error, "fileshare.placeShared");
         emit();
         return;
     }

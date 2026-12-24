@@ -213,5 +213,8 @@
   "fileshare.saved": "Guardado",
   "fileshare.removed": "Compartir carpetas se quitó",
   "fileshare.removedKept": "Compartir carpetas se quitó. Samba queda porque algo más lo necesita; no se inicia solo.",
-  "users.shareLeftovers": "No se pudo quitar algo de compartir carpetas que dejó una cuenta anterior {name}, así que compartir carpetas está apagado"
+  "users.shareLeftovers": "No se pudo quitar algo de compartir carpetas que dejó una cuenta anterior {name}, así que compartir carpetas está apagado",
+  "fileshare.onWifi": "Compartir carpetas está activado: {name}",
+  "fileshare.onWired": "Compartir carpetas está activado: red por cable",
+  "fileshare.onBoth": "Compartir carpetas está activado: {name}, red por cable"
 }

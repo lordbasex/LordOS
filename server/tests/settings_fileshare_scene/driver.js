@@ -95,15 +95,15 @@
     click(sdk.t('settings.sharing.save'), -1);
     await sleep(1200);
     step('it is saved as it was', P.asked.some((a) => a === `fileshare-folder set|Photos|${home}/Photos|rw|bob:ro|0`), P.asked.slice(-3).join(' ; '));
-    P.net = { here: false, networks: [{ wifi: true, name: 'Café del puerto', state: 'new' }] };
+    P.net = { here: false, networks: [{ wifi: true, name: 'Café del puerto', state: 'new', id: 'c'.repeat(32) }] };
     await sleep(2600);
     step('paused says where and offers to share there', has(T('pausedOn', { name: 'Café del puerto' })) && shown(T('shareHere')));
     await shot('paused');
     const asked = P.asked.length;
     click(T('shareHere'));
     await sleep(900);
-    step('Share here too asks for it', P.asked.slice(asked).includes('fileshare-set on'));
-    P.net = { here: true, networks: [{ wifi: true, name: 'Café del puerto', state: 'known' }] };
+    step('Share here too asks for it', P.asked.slice(asked).includes(`fileshare-set on|${'c'.repeat(32)}`));
+    P.net = { here: true, networks: [{ wifi: true, name: 'Café del puerto', state: 'known', id: 'c'.repeat(32) }] };
     await sleep(2600);
     step('and then it is not paused', !has(T('pausedOn', { name: 'Café del puerto' })));
     click(T('removeAll'));

@@ -204,5 +204,8 @@
   "fileshare.saved": "Disimpan",
   "fileshare.removed": "Perkongsian folder dibuang",
   "fileshare.removedKept": "Perkongsian folder dibuang. Samba kekal kerana diperlukan oleh yang lain; ia tidak bermula sendiri.",
-  "users.shareLeftovers": "Sesuatu daripada perkongsian folder akaun {name} yang terdahulu tidak dapat dibuang, jadi perkongsian folder dimatikan"
+  "users.shareLeftovers": "Sesuatu daripada perkongsian folder akaun {name} yang terdahulu tidak dapat dibuang, jadi perkongsian folder dimatikan",
+  "fileshare.onWifi": "Perkongsian folder dihidupkan: {name}",
+  "fileshare.onWired": "Perkongsian folder dihidupkan: rangkaian berwayar",
+  "fileshare.onBoth": "Perkongsian folder dihidupkan: {name}, rangkaian berwayar"
 }

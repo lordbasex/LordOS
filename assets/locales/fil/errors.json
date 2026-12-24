@@ -1122,5 +1122,8 @@
   "fileshare.passwordFailed": "Hindi na-save ang password sa pagbabahagi. Wala na ngayon si {name}: itakda ito ulit.",
   "fileshare.passwordStuck": "Hindi na-save at hindi rin nabawi ang password sa pagbabahagi ni {name}, kaya naka-off ang pagbabahagi ng folder. Tingnan ang Mga Log.",
   "fileshare.networkOpen": "Hindi ma-on dito ang pagbabahagi ng folder: walang password ang {name}, o hindi ito masuri ng LordOS, kaya kahit anong network ay puwedeng magpanggap na ito.",
-  "fileshare.networkUnknown": "Hindi ma-on dito ang pagbabahagi ng folder: walang nakitang router, kaya hindi na makikilala ang network na ito sa susunod."
+  "fileshare.networkUnknown": "Hindi ma-on dito ang pagbabahagi ng folder: walang nakitang router, kaya hindi na makikilala ang network na ito sa susunod.",
+  "fileshare.placeShared": "Bukas ang folder na iyon sa ibang mga computer (Mga Setting → Pagbabahagi). Pumili ng hindi naka-share.",
+  "fileshare.networkChanged": "Nasa ibang network na ang computer na ito, hindi sa ipinakita. Tingnan ang pangalan nito at subukan ulit.",
+  "termconf.shared": "Nasa folder na bukas sa ibang mga computer ang configuration file ng Terminal (Mga Setting → Pagbabahagi). Bumalik ang Terminal sa sarili nitong kopya, sa default na lugar."
 }

@@ -7,6 +7,7 @@
 #include "../fsops.h"
 #include "../sec/json.h"
 #include "../sec/netconn.h"
+#include "../share/shserved.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -447,6 +448,22 @@ static int open_user_file(const char *path) {
     return fd;
 }
 
+/* The certificate authority's file: it decides which server is believed, so never one a visitor of a shared folder may write
+ * over (Settings → Sharing, share/shserved.h) */
+int sql_open_ca(const char *path, const char **why) {
+    char l[64], p[PATH_MAX];
+    int fd = open_user_file(path);
+    *why = "tls";
+    if (fd < 0) return -1;
+    snprintf(l, sizeof l, "/proc/self/fd/%d", fd);
+    ssize_t n = readlink(l, p, sizeof p - 1);
+    p[n > 0 ? n : 0] = 0;
+    if (!sh_file_served(p)) return fd;
+    close(fd);
+    *why = "caserved";
+    return -1;
+}
+
 /* ---- the SSH tunnel (type "ssh", sshtun.h) ---- */
 
 /* The private key ssh reads: in home or a mounted disk like a TLS file, real, a regular file of the user's that nobody
@@ -764,8 +781,9 @@ static void *conn_thread(void *arg) {
         static const char *const names[3] = { "ca", "cert", "key" };
         for (int i = 0; i < 3 && !fail; i++) {
             if (!paths[i][0]) continue;
-            int x = open_user_file(paths[i]);
-            if (x < 0) { fail = "tls"; detail = names[i]; break; }
+            const char *e = "tls";
+            int x = i ? open_user_file(paths[i]) : sql_open_ca(paths[i], &e);
+            if (x < 0) { fail = e; detail = names[i]; break; }
             files[nfiles++] = x;
             has[i] = 1;
         }

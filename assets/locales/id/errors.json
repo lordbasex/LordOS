@@ -1121,5 +1121,8 @@
   "fileshare.passwordFailed": "Kata sandi berbagi tidak dapat disimpan. {name} sekarang tidak punya: atur lagi.",
   "fileshare.passwordStuck": "Kata sandi berbagi {name} tidak dapat disimpan maupun dibatalkan, jadi berbagi folder dimatikan. Lihat Log.",
   "fileshare.networkOpen": "Berbagi folder tidak dapat diaktifkan di sini: {name} tidak punya kata sandi, atau LordOS tidak dapat memeriksanya, jadi jaringan mana pun bisa menyamar sebagai jaringan itu.",
-  "fileshare.networkUnknown": "Berbagi folder tidak dapat diaktifkan di sini: router tidak ditemukan, jadi jaringan ini tidak akan bisa dikenali nanti."
+  "fileshare.networkUnknown": "Berbagi folder tidak dapat diaktifkan di sini: router tidak ditemukan, jadi jaringan ini tidak akan bisa dikenali nanti.",
+  "fileshare.placeShared": "Folder itu terbuka untuk komputer lain (Pengaturan → Berbagi). Pilih folder yang tidak dibagikan.",
+  "fileshare.networkChanged": "Komputer ini sekarang berada di jaringan lain, bukan yang ditampilkan. Periksa namanya dan coba lagi.",
+  "termconf.shared": "Berkas konfigurasi Terminal berada di folder yang terbuka untuk komputer lain (Pengaturan → Berbagi). Terminal kembali ke salinannya sendiri, di tempat bawaan."
 }

@@ -160,6 +160,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     folders and its sharing password. No AI agent reaches any of it at any level.
   - Removing the `lordos` package with that Samba still installed leaves Debian's own Samba units masked: without the masks
     its next update would start it as root with Debian's default shares.
+  - **Nobody is told who has an account here.** Samba gives the list to anyone who asks, without a password. Its program that
+    answers is out of the service's reach; the list of shared folders still works without one.
+  - **"Share here too" says yes to one network:** the one on the screen. An old notice doesn't approve the network you are on
+    by then, the answer names the one that was approved, and a click on the notice only opens Settings.
+  - **What LordOS trusts isn't kept where others write.** The Terminal's configuration file and the Backups folder can't be in
+    a shared folder, nor a folder that has one be shared, and Databases doesn't believe a certificate authority kept in one.
   - Not there yet: read-only access for guests, disks, and "Share" in Files' menu. Tried with Linux clients; not yet with
     other systems, phones or televisions.
   Tests: `build/fileshare-test` and `build/sharenet-test` (both fuzzed), `build/fileshare-admin-test` (every step failing

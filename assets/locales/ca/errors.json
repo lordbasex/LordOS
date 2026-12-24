@@ -1122,5 +1122,8 @@
   "fileshare.passwordFailed": "No s’ha pogut desar la contrasenya de compartició. {name} ara no en té cap: torna-la a definir.",
   "fileshare.passwordStuck": "La contrasenya de compartició de {name} no s’ha pogut desar ni desfer, i la compartició de carpetes està desactivada. Consulta Registres.",
   "fileshare.networkOpen": "La compartició de carpetes no es pot activar aquí: {name} no té contrasenya, o no en té una que LordOS pugui comprovar, i qualsevol xarxa podria fer-se passar per ella.",
-  "fileshare.networkUnknown": "La compartició de carpetes no es pot activar aquí: no s’ha trobat cap encaminador, i després no es podria reconèixer aquesta xarxa."
+  "fileshare.networkUnknown": "La compartició de carpetes no es pot activar aquí: no s’ha trobat cap encaminador, i després no es podria reconèixer aquesta xarxa.",
+  "fileshare.placeShared": "Aquesta carpeta està oberta a altres ordinadors (Configuració → Compartir). Tria’n una que no estigui compartida.",
+  "fileshare.networkChanged": "Aquest ordinador ara és en una xarxa diferent de la que es mostrava. Mira’n el nom i torna-ho a provar.",
+  "termconf.shared": "El fitxer de configuració del Terminal era en una carpeta oberta a altres ordinadors (Configuració → Compartir). El Terminal ha tornat a la seva còpia, al lloc per defecte."
 }

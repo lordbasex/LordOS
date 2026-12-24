@@ -213,5 +213,8 @@
   "fileshare.saved": "Saxlanıldı",
   "fileshare.removed": "Qovluq paylaşımı silindi",
   "fileshare.removedKept": "Qovluq paylaşımı silindi. Samba qalır, çünki başqa nəyəsə lazımdır; özü işə düşmür.",
-  "users.shareLeftovers": "Əvvəlki {name} hesabının qovluq paylaşımından qalan nəsə silinə bilmədi, ona görə qovluq paylaşımı söndürülüb"
+  "users.shareLeftovers": "Əvvəlki {name} hesabının qovluq paylaşımından qalan nəsə silinə bilmədi, ona görə qovluq paylaşımı söndürülüb",
+  "fileshare.onWifi": "Qovluq paylaşımı yandırılıb: {name}",
+  "fileshare.onWired": "Qovluq paylaşımı yandırılıb: kabelli şəbəkə",
+  "fileshare.onBoth": "Qovluq paylaşımı yandırılıb: {name}, kabelli şəbəkə"
 }

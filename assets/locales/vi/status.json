@@ -204,5 +204,8 @@
   "fileshare.saved": "Đã lưu",
   "fileshare.removed": "Đã gỡ chia sẻ thư mục",
   "fileshare.removedKept": "Đã gỡ chia sẻ thư mục. Samba vẫn còn vì thứ khác cần đến; nó không tự khởi động.",
-  "users.shareLeftovers": "Không gỡ được phần chia sẻ thư mục còn lại của tài khoản {name} trước đây, nên chia sẻ thư mục đang tắt"
+  "users.shareLeftovers": "Không gỡ được phần chia sẻ thư mục còn lại của tài khoản {name} trước đây, nên chia sẻ thư mục đang tắt",
+  "fileshare.onWifi": "Chia sẻ thư mục đang bật: {name}",
+  "fileshare.onWired": "Chia sẻ thư mục đang bật: mạng có dây",
+  "fileshare.onBoth": "Chia sẻ thư mục đang bật: {name}, mạng có dây"
 }

@@ -98,7 +98,7 @@ static JSValue f_export(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 static JSValue f_mtime(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
     struct stat st;
-    if (lstat(termconf_path(), &st) || !S_ISREG(st.st_mode)) return JS_NULL;
+    if (termconf_served() || lstat(termconf_path(), &st) || !S_ISREG(st.st_mode)) return JS_NULL;
     return JS_NewFloat64(c, st.st_mtim.tv_sec + st.st_mtim.tv_nsec / 1e9);
 }
 

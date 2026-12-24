@@ -213,5 +213,8 @@
   "fileshare.saved": "Mentve",
   "fileshare.removed": "A mappamegosztás eltávolítva",
   "fileshare.removedKept": "A mappamegosztás eltávolítva. A Samba marad, mert valami másnak szüksége van rá; magától nem indul el.",
-  "users.shareLeftovers": "Egy korábbi {name} fiók mappamegosztásából valamit nem sikerült eltávolítani, ezért a mappamegosztás ki van kapcsolva"
+  "users.shareLeftovers": "Egy korábbi {name} fiók mappamegosztásából valamit nem sikerült eltávolítani, ezért a mappamegosztás ki van kapcsolva",
+  "fileshare.onWifi": "A mappamegosztás be van kapcsolva: {name}",
+  "fileshare.onWired": "A mappamegosztás be van kapcsolva: vezetékes hálózat",
+  "fileshare.onBoth": "A mappamegosztás be van kapcsolva: {name}, vezetékes hálózat"
 }

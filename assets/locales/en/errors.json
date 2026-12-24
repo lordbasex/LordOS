@@ -1122,5 +1122,8 @@
   "fileshare.passwordFailed": "The sharing password could not be saved. {name} has none now: set it again.",
   "fileshare.passwordStuck": "The sharing password of {name} could not be saved or taken back, so folder sharing is off. See Logs.",
   "fileshare.networkOpen": "Folder sharing can't be turned on here: {name} has no password, or not one LordOS can check, so any network could pass for it.",
-  "fileshare.networkUnknown": "Folder sharing can't be turned on here: no router was found, so this network can't be recognized later."
+  "fileshare.networkUnknown": "Folder sharing can't be turned on here: no router was found, so this network can't be recognized later.",
+  "fileshare.placeShared": "That folder is open to other computers (Settings → Sharing). Choose one that isn’t shared.",
+  "fileshare.networkChanged": "This computer is now on a different network from the one shown. Check its name and try again.",
+  "termconf.shared": "The Terminal’s configuration file was in a folder that other computers can open (Settings → Sharing). The Terminal has gone back to its own copy, in the default place."
 }

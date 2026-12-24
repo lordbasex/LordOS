@@ -1122,5 +1122,8 @@
   "fileshare.passwordFailed": "Nenosiri la kushiriki halikuhifadhiwa. {name} sasa hana lolote: liweke tena.",
   "fileshare.passwordStuck": "Nenosiri la kushiriki la {name} halikuweza kuhifadhiwa wala kurudishwa, kwa hivyo kushiriki folda kumezimwa. Tazama Kumbukumbu.",
   "fileshare.networkOpen": "Kushiriki folda hakuwezi kuwashwa hapa: {name} haina nenosiri, au LordOS haiwezi kulikagua, kwa hivyo mtandao wowote ungeweza kujifanya ndio huo.",
-  "fileshare.networkUnknown": "Kushiriki folda hakuwezi kuwashwa hapa: hakuna ruta iliyopatikana, kwa hivyo mtandao huu hautaweza kutambuliwa baadaye."
+  "fileshare.networkUnknown": "Kushiriki folda hakuwezi kuwashwa hapa: hakuna ruta iliyopatikana, kwa hivyo mtandao huu hautaweza kutambuliwa baadaye.",
+  "fileshare.placeShared": "Folda hiyo iko wazi kwa kompyuta nyingine (Mipangilio → Kushiriki). Chagua isiyoshirikiwa.",
+  "fileshare.networkChanged": "Kompyuta hii sasa iko kwenye mtandao mwingine, si ule ulioonyeshwa. Angalia jina lake kisha ujaribu tena.",
+  "termconf.shared": "Faili ya usanidi wa Terminal ilikuwa kwenye folda iliyo wazi kwa kompyuta nyingine (Mipangilio → Kushiriki). Terminal imerudi kwenye nakala yake yenyewe, mahali pa chaguomsingi."
 }

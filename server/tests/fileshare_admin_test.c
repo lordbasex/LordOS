@@ -43,7 +43,7 @@ typedef struct {
     Entry db[8];
     int policy;                                 /* of the three limits on guessing, how many are set */
     int ndb_policy_when_added;                  /* and how many were when a password was last added */
-    int net, why;                               /* the network it is on (0: none), and how it is seen (ShWhy) */
+    int net, why, wifi;                         /* the network it is on (0: none), how it is seen (ShWhy), and whether it is a Wi-Fi */
     int steps, fail_at, kill_at;                /* the step that fails, or where the helper dies; 0 none */
     char last[4096];                            /* the action's answer */
 } World;
@@ -67,8 +67,21 @@ int fileshare_test_networks(ShSeen *v) {
     v->why = (ShWhy)w->why;
     v->net.family = AF_INET;
     v->net.gw[0] = 10; v->net.gw[3] = 1; v->net.mac[5] = (uint8_t)w->net;
-    if (w->why == SHN_OPEN) { v->net.wifi = 1; v->net.ssid_len = 4; memcpy(v->net.ssid, "Cafe", 4); }
+    if (w->why == SHN_OPEN || w->wifi) { v->net.wifi = 1; v->net.ssid_len = 4; memcpy(v->net.ssid, "Cafe", 4); }
     return 1;
+}
+/* "Share here too" as the page asks for it: "on" and the network that was on the screen */
+static const char *on_in(int net, int wifi) {
+    char t[64];
+    World was = *w;
+    ShSeen v[1];
+    char id[SHN_ID];
+    w->net = net; w->why = SHN_FULL; w->wifi = wifi;
+    fileshare_test_networks(v);
+    *w = was;
+    shn_id(&v[0].net, id);
+    snprintf(t, sizeof t, "on\n%s", id);
+    return strdup(t);
 }
 static int known_here(void) {                   /* lord-sharenet's answer */
     ShNet k[SHN_KNOWN];
@@ -364,9 +377,44 @@ int main(void) {
     run(&drop, 0, 0);
     check("paused", "no fault", 0, w->active ? "a change started it on another network" : !there(WANTS) ? "a change turned it off" : NULL);
     /* "Share here too": there and here; off and on again: only here */
-    every_step("share here too", &paused, &on, "");
+    Act here = { "ana", 1000, fileshare_act_set, on_in(2, 0) };
+    every_step("share here too", &paused, &here, "");
+    /* only the network that was on the screen: another one by now, or a request that doesn't say which, changes nothing */
+    static const struct { const char *arg, *want; } ask[] = {
+        { "on", "ERR fileshare.networkChanged" }, { NULL, "ERR fileshare.networkChanged" }, { "on\n", "ERR fileshare.networkChanged" },
+        { "on\nx", "ERR admin.invalidArgument" }, { "on\n0123456789abcdef0123456789abcde", "ERR admin.invalidArgument" }, { "on\n0123456789abcdef0123456789abcdef0", "ERR admin.invalidArgument" },
+        { "on\n0123456789ABCDEF0123456789abcdef", "ERR admin.invalidArgument" }, { "on\n\n0123456789abcdef0123456789abcdef", "ERR admin.invalidArgument" },
+        { "on\n0123456789abcdef0123456789abcdef x", "ERR admin.invalidArgument" }, { "on 0123456789abcdef0123456789abcdef", "ERR admin.invalidArgument" },
+        { "off\n0123456789abcdef0123456789abcdef", "ERR admin.invalidArgument" }, { "", "ERR admin.invalidArgument" }, { "ON", "ERR admin.invalidArgument" } };
+    for (size_t i = 0; i < sizeof ask / sizeof ask[0]; i++) {
+        load(&paused);
+        Act a = { "ana", 1000, fileshare_act_set, ask[i].arg ? ask[i].arg : on_in(3, 0) };
+        run(&a, 0, 0);
+        check("share here too, asked wrongly", ask[i].arg ? ask[i].arg : "the id of another network", (int)i,
+              strcmp(w->last, ask[i].want) ? "not refused" : w->active || !there(WANTS) || there(SH_PENDING) || !same_text(paused.nets, SH_ETC "/networks") ? "something changed" : whole());
+    }
+    char many[8 + 17 * 33] = "on";
+    for (int i = 0; i < 17; i++) strcat(many, "\n0123456789abcdef0123456789abcdef");
     load(&paused);
+    Act toomany = { "ana", 1000, fileshare_act_set, many };
+    run(&toomany, 0, 0);
+    check("share here too, too many", "refused", 0, strcmp(w->last, "ERR admin.invalidArgument") ? "not refused" : NULL);
+    many[2 + 16 * 33] = 0;                      /* sixteen: fits, and none of them is this one */
+    run(&toomany, 0, 0);
+    check("share here too, sixteen others", "refused", 0, strcmp(w->last, "ERR fileshare.networkChanged") ? "not refused" : NULL);
+    /* the answer says where */
+    load(&paused);
+    run(&here, 0, 0);
+    check("share here too", "the answer", 0, strcmp(w->last, "OK fileshare.onWired") ? "doesn't say it is a cable" : NULL);
     run(&on, 0, 0);
+    check("said again with nothing new", "the answer", 0, strcmp(w->last, "OK fileshare.on") ? "not a plain yes" : NULL);
+    load(&paused);
+    w->wifi = 1;
+    Act wifi = { "ana", 1000, fileshare_act_set, on_in(2, 1) };
+    run(&wifi, 0, 0);
+    check("share here too", "the answer", 0, strcmp(w->last, "OK fileshare.onWifi name=Cafe") ? "doesn't name the Wi-Fi" : NULL);
+    load(&paused);
+    run(&here, 0, 0);
     check("share here too", "no fault", 0, w->active != 1 ? "it isn't on" : NULL);
     w->net = 1;
     check("share here too", "no fault", 0, !known_here() ? "the first network was forgotten" : NULL);

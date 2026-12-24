@@ -4,8 +4,10 @@
  *   fileshare-prepare                 Debian's own Samba units are masked before Samba is installed; refused when this
  *                                     computer already uses Samba by itself
  *   fileshare-set on|off              LordOS's own units and the announcement. "on" also notes the networks connected now
- *                                     (/etc/lordos/fileshare/networks): sharing is paused on any other. Said again while
- *                                     it is on, it adds the ones it is on to them ("Share here too")
+ *                                     (/etc/lordos/fileshare/networks): sharing is paused on any other
+ *   fileshare-set on \n id \n id…     while it is on, "Share here too": adds the networks connected now, only if each one that
+ *                                     isn't known yet is among those the person was shown (shnet.h shn_id). Root looks at the
+ *                                     networks by itself: the ids only take away, and nothing of them is written
  *   fileshare-folder set \n name \n path \n ro|rw \n people \n 0|1        one share of the calling administrator's
  *   fileshare-folder remove \n name
  *   fileshare-password set \n user \n password  |  remove \n user         Samba's own database, never the login password
@@ -559,12 +561,30 @@ static int masks_ok(void) {
     return 1;
 }
 
+/* the answer to "on": the networks it was said of, by their names */
+static void say_on(const ShSeen *v, const int *fresh, int n) {
+    char all[SHN_SEEN * 40] = "";
+    int wired = 0, any = 0;
+    for (int i = 0; i < n; i++) if (fresh[i]) {
+        char name[33];
+        if (!v[i].net.wifi) { wired = 1; continue; }
+        if (!net_ssid_text(v[i].net.ssid, (size_t)v[i].net.ssid_len, name, sizeof name)) snprintf(name, sizeof name, "Wi-Fi");
+        size_t k = strlen(all);
+        snprintf(all + k, sizeof all - k, "%s%s", any++ ? ", " : "", name);
+    }
+    if (any) admin_ok(wired ? "fileshare.onBoth" : "fileshare.onWifi", "name", all, NULL);
+    else admin_ok(wired ? "fileshare.onWired" : "fileshare.on", NULL);
+}
+
 void fileshare_act_set(const AdminReq *r, const char *arg, size_t len) {
     ShAcct a;
-    char w[8], *f[1];
-    if (len >= sizeof w) { admin_err("admin.invalidArgument", NULL); return; }
+    char w[8 + SHN_SEEN * SHN_ID], *f[1 + SHN_SEEN];
+    int ids = 0;
+    if (!len || len >= sizeof w) { admin_err("admin.invalidArgument", NULL); return; }
     memcpy(w, arg, len);
-    if (sh_lines(w, len, f, 1) || (strcmp(w, "on") && strcmp(w, "off"))) { admin_err("admin.invalidArgument", NULL); return; }
+    for (size_t i = 0; i + 1 < len; i++) ids += w[i] == '\n';
+    if (ids > SHN_SEEN || sh_lines(w, len, f, 1 + ids) || (strcmp(w, "on") && (strcmp(w, "off") || ids))) { admin_err("admin.invalidArgument", NULL); return; }
+    for (int i = 1; i <= ids; i++) if (!shn_id_ok(f[i])) { admin_err("admin.invalidArgument", NULL); return; }
     if (!strcmp(w, "off")) {
         /* noted while it is halfway, where there is something to note it in: a shutdown in the middle doesn't leave it on */
         int noted = 0;
@@ -595,6 +615,18 @@ void fileshare_act_set(const AdminReq *r, const char *arg, size_t len) {
     }
     for (int i = 0; i < nn; i++) if (now[i].why != SHN_FULL) nn = -1;
     if (nn <= 0) { admin_err("fileshare.networkUnknown", NULL); return; }
+    /* while it is on this approves another network: only the ones that were on the screen when the person said yes. A notice
+     * can be hours old, and a computer that moved is in a place nobody chose */
+    static ShNet had[SHN_KNOWN];
+    int fresh[SHN_SEEN], nh = keep ? networks_read(had) : 0;
+    for (int i = 0; i < nn; i++) {
+        char id[SHN_ID];
+        int shown = !keep && !ids;
+        shn_id(&now[i].net, id);
+        fresh[i] = !is_known(had, nh, &now[i]);
+        for (int k = 1; k <= ids; k++) shown |= !strcmp(f[k], id);
+        if (fresh[i] && !shown) { admin_err("fileshare.networkChanged", NULL); return; }
+    }
     /* enabled while the note keeps it from starting, and started when all of it is there */
     int touched;
     struct stat st;
@@ -604,7 +636,7 @@ void fileshare_act_set(const AdminReq *r, const char *arg, size_t len) {
     /* being found by name is a comfort: without the announcement the address works */
     if (!bad && !lstat(AVAHI_DIR, &st) && S_ISDIR(st.st_mode) && !STEP("write")) shfile_write(AVAHI_FILE, avahi_text, strlen(avahi_text), 0644, (gid_t)-1);
     if (bad || change_close(&list)) { change_broken(); admin_err("fileshare.startFailed", NULL); return; }
-    admin_ok("fileshare.on", NULL);
+    say_on(now, fresh, nn);
 }
 
 static const char *folder_error(ShFolder f) {

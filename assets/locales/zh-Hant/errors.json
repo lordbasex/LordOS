@@ -1121,5 +1121,8 @@
   "fileshare.passwordFailed": "無法儲存共享密碼。{name} 現在沒有共享密碼：請重新設定。",
   "fileshare.passwordStuck": "{name} 的共享密碼既無法儲存也無法復原，因此資料夾共享已關閉。請查看「記錄」。",
   "fileshare.networkOpen": "無法在此處開啟資料夾共享：{name} 沒有密碼，或 LordOS 無法核實其密碼，因此任何網路都可能冒充它。",
-  "fileshare.networkUnknown": "無法在此處開啟資料夾共享：找不到路由器，因此日後無法辨識此網路。"
+  "fileshare.networkUnknown": "無法在此處開啟資料夾共享：找不到路由器，因此日後無法辨識此網路。",
+  "fileshare.placeShared": "該資料夾已開放給其他電腦（設定 → 分享）。請選擇未分享的資料夾。",
+  "fileshare.networkChanged": "這台電腦目前所在的網路與顯示的不同。請查看網路名稱後再試一次。",
+  "termconf.shared": "終端機的設定檔位於已開放給其他電腦的資料夾中（設定 → 分享）。終端機已改回使用預設位置的自有副本。"
 }

@@ -213,5 +213,8 @@
   "fileshare.saved": "Na-save",
   "fileshare.removed": "Inalis ang pagbabahagi ng folder",
   "fileshare.removedKept": "Inalis ang pagbabahagi ng folder. Mananatili ang Samba dahil may ibang nangangailangan nito; hindi ito kusang nagsisimula.",
-  "users.shareLeftovers": "May natira sa pagbabahagi ng folder ng dating account na {name} na hindi naalis, kaya naka-off ang pagbabahagi ng folder"
+  "users.shareLeftovers": "May natira sa pagbabahagi ng folder ng dating account na {name} na hindi naalis, kaya naka-off ang pagbabahagi ng folder",
+  "fileshare.onWifi": "Naka-on ang pagbabahagi ng folder: {name}",
+  "fileshare.onWired": "Naka-on ang pagbabahagi ng folder: wired na network",
+  "fileshare.onBoth": "Naka-on ang pagbabahagi ng folder: {name}, wired na network"
 }

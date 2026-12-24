@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+const char *sh_mountinfo = "/proc/self/mountinfo";
+
 typedef struct { char dev[32], root[PATH_MAX], at[PATH_MAX]; } Mount;
 
 static void unescape(char *s) {                                 /* \040 and friends */
@@ -66,7 +68,7 @@ out:
 }
 
 int sh_dir_served(const char *dir) {
-    FILE *f = fopen("/proc/self/mountinfo", "re");
+    FILE *f = fopen(sh_mountinfo, "re");
     char *t = NULL;
     size_t n = 0;
     int hit = 1;
@@ -74,4 +76,13 @@ int sh_dir_served(const char *dir) {
     free(t);
     if (f) fclose(f);
     return hit;
+}
+
+int sh_file_served(const char *file) {
+    char d[PATH_MAX];
+    const char *s = file ? strrchr(file, '/') : NULL;
+    if (!s || (size_t)(s - file) >= sizeof d) return 1;
+    memcpy(d, file, (size_t)(s - file));
+    d[s - file] = 0;
+    return sh_dir_served(d[0] ? d : "/");
 }

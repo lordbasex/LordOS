@@ -213,5 +213,8 @@
   "fileshare.saved": "Tallennettu",
   "fileshare.removed": "Kansioiden jakaminen poistettu",
   "fileshare.removedKept": "Kansioiden jakaminen poistettu. Samba jää, koska jokin muu tarvitsee sitä; se ei käynnisty itsestään.",
-  "users.shareLeftovers": "Jotain aiemman tilin {name} kansioiden jakamisesta ei voitu poistaa, joten kansioiden jakaminen on pois päältä"
+  "users.shareLeftovers": "Jotain aiemman tilin {name} kansioiden jakamisesta ei voitu poistaa, joten kansioiden jakaminen on pois päältä",
+  "fileshare.onWifi": "Kansioiden jakaminen on päällä: {name}",
+  "fileshare.onWired": "Kansioiden jakaminen on päällä: langallinen verkko",
+  "fileshare.onBoth": "Kansioiden jakaminen on päällä: {name}, langallinen verkko"
 }

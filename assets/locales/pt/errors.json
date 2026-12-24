@@ -1122,5 +1122,8 @@
   "fileshare.passwordFailed": "A senha de compartilhamento não pôde ser salva. {name} agora não tem nenhuma: defina-a de novo.",
   "fileshare.passwordStuck": "A senha de compartilhamento de {name} não pôde ser salva nem desfeita, então o compartilhamento de pastas está desativado. Veja Registros.",
   "fileshare.networkOpen": "O compartilhamento de pastas não pode ser ativado aqui: {name} não tem senha, ou não uma que o LordOS possa verificar, então qualquer rede poderia se passar por ela.",
-  "fileshare.networkUnknown": "O compartilhamento de pastas não pode ser ativado aqui: nenhum roteador foi encontrado, então esta rede não poderia ser reconhecida depois."
+  "fileshare.networkUnknown": "O compartilhamento de pastas não pode ser ativado aqui: nenhum roteador foi encontrado, então esta rede não poderia ser reconhecida depois.",
+  "fileshare.placeShared": "Essa pasta está aberta a outros computadores (Ajustes → Compartilhar). Escolha uma que não esteja compartilhada.",
+  "fileshare.networkChanged": "Este computador agora está em outra rede, não na que aparecia. Veja o nome dela e tente de novo.",
+  "termconf.shared": "O arquivo de configuração do Terminal estava em uma pasta aberta a outros computadores (Ajustes → Compartilhar). O Terminal voltou à própria cópia, no lugar padrão."
 }

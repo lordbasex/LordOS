@@ -35,6 +35,11 @@ typedef struct { ShNet net; ShWhy why; int ifindex; char ifname[16]; } ShSeen;
 int    shn_same(const ShNet *a, const ShNet *b);
 /* "lordos-fileshare-networks 1", then "wifi <name in hexadecimal> <mac> <address>" or "wired - <mac> <address>" lines */
 int    shn_parse(const char *text, size_t len, ShNet *v, int max);      /* how many, or -1: not exactly this */
+/* what tells a network from another, for the page and the notice: SHA-256 of its line, cut to 32 hexadecimal digits. It says
+ * nothing of its addresses. It isn't a proof: root compares it with the networks it finds by itself */
+#define SHN_ID 33
+void   shn_id(const ShNet *n, char out[SHN_ID]);
+int    shn_id_ok(const char *s);        /* exactly that form */
 size_t shn_format(const ShNet *v, int n, char *out, size_t cap);
 /* the access point's RSN element (802.11 "information elements"): every way in must be a personal password */
 int    shn_personal(const uint8_t *ies, size_t len);

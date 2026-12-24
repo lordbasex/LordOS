@@ -213,5 +213,8 @@
   "fileshare.saved": "Gespeichert",
   "fileshare.removed": "Ordnerfreigabe entfernt",
   "fileshare.removedKept": "Ordnerfreigabe entfernt. Samba bleibt, weil etwas anderes es braucht; es startet nicht von selbst.",
-  "users.shareLeftovers": "Etwas von der Ordnerfreigabe eines früheren Kontos {name} konnte nicht entfernt werden, daher ist die Ordnerfreigabe aus"
+  "users.shareLeftovers": "Etwas von der Ordnerfreigabe eines früheren Kontos {name} konnte nicht entfernt werden, daher ist die Ordnerfreigabe aus",
+  "fileshare.onWifi": "Die Ordnerfreigabe ist eingeschaltet: {name}",
+  "fileshare.onWired": "Die Ordnerfreigabe ist eingeschaltet: kabelgebundenes Netzwerk",
+  "fileshare.onBoth": "Die Ordnerfreigabe ist eingeschaltet: {name}, kabelgebundenes Netzwerk"
 }

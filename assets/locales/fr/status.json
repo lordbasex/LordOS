@@ -213,5 +213,8 @@
   "fileshare.saved": "Enregistré",
   "fileshare.removed": "Partage de dossiers supprimé",
   "fileshare.removedKept": "Partage de dossiers supprimé. Samba reste, car autre chose en a besoin ; il ne démarre pas tout seul.",
-  "users.shareLeftovers": "Un reste du partage de dossiers laissé par un ancien compte {name} n’a pas pu être supprimé ; le partage de dossiers est donc désactivé"
+  "users.shareLeftovers": "Un reste du partage de dossiers laissé par un ancien compte {name} n’a pas pu être supprimé ; le partage de dossiers est donc désactivé",
+  "fileshare.onWifi": "Le partage de dossiers est activé : {name}",
+  "fileshare.onWired": "Le partage de dossiers est activé : réseau filaire",
+  "fileshare.onBoth": "Le partage de dossiers est activé : {name}, réseau filaire"
 }

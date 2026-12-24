@@ -213,5 +213,8 @@
   "fileshare.saved": "Salvato",
   "fileshare.removed": "Condivisione cartelle rimossa",
   "fileshare.removedKept": "Condivisione cartelle rimossa. Samba resta perché serve a qualcos’altro; non si avvia da solo.",
-  "users.shareLeftovers": "Non è stato possibile rimuovere qualcosa della condivisione cartelle lasciato da un account precedente {name}, quindi la condivisione cartelle è disattivata"
+  "users.shareLeftovers": "Non è stato possibile rimuovere qualcosa della condivisione cartelle lasciato da un account precedente {name}, quindi la condivisione cartelle è disattivata",
+  "fileshare.onWifi": "La condivisione cartelle è attiva: {name}",
+  "fileshare.onWired": "La condivisione cartelle è attiva: rete cablata",
+  "fileshare.onBoth": "La condivisione cartelle è attiva: {name}, rete cablata"
 }

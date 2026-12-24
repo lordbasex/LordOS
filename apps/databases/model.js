@@ -844,6 +844,6 @@ export const NUMERIC_TYPE_NAMES = new Set(['TINY', 'SHORT', 'LONG', 'LONGLONG', 
 export const isNumericColumn = (col) => !!col && NUMERIC_TYPE_NAMES.has(String(col.typeName || '').toUpperCase());
 
 // lord-sql's error codes the app knows (each has databases.err.<code>)
-export const ERROR_CODES = ['unavailable', 'notfound', 'dns', 'connect', 'tls', 'cert', 'auth', 'sql', 'closed', 'busy', 'toolarge', 'unsupported',
+export const ERROR_CODES = ['unavailable', 'notfound', 'dns', 'connect', 'tls', 'cert', 'caserved', 'auth', 'sql', 'closed', 'busy', 'toolarge', 'unsupported',
   'hostkey_new', 'hostkey', 'sshauth', 'sshkey', 'sshforward', 'ssh'];
 export const errorCode = (e) => (ERROR_CODES.includes(e?.code) ? e.code : 'other');

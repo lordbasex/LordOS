@@ -1122,5 +1122,8 @@
   "fileshare.passwordFailed": "Paylaşım parolası kaydedilemedi. {name} için artık parola yok: yeniden ayarlayın.",
   "fileshare.passwordStuck": "{name} için paylaşım parolası ne kaydedilebildi ne de geri alınabildi, bu yüzden klasör paylaşımı kapalı. Günlükler’e bakın.",
   "fileshare.networkOpen": "Klasör paylaşımı burada açılamaz: {name} ağının parolası yok veya LordOS’un denetleyebileceği bir parola değil, bu yüzden herhangi bir ağ onun yerine geçebilir.",
-  "fileshare.networkUnknown": "Klasör paylaşımı burada açılamaz: yönlendirici bulunamadı, bu yüzden bu ağ sonra tanınamaz."
+  "fileshare.networkUnknown": "Klasör paylaşımı burada açılamaz: yönlendirici bulunamadı, bu yüzden bu ağ sonra tanınamaz.",
+  "fileshare.placeShared": "Bu klasör başka bilgisayarlara açık (Ayarlar → Paylaşım). Paylaşılmayan bir klasör seçin.",
+  "fileshare.networkChanged": "Bu bilgisayar artık gösterilenden farklı bir ağda. Adına bakıp yeniden deneyin.",
+  "termconf.shared": "Terminal yapılandırma dosyası başka bilgisayarlara açık bir klasördeydi (Ayarlar → Paylaşım). Terminal, varsayılan yerdeki kendi kopyasına döndü."
 }

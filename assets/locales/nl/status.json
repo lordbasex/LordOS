@@ -213,5 +213,8 @@
   "fileshare.saved": "Opgeslagen",
   "fileshare.removed": "Mappen delen verwijderd",
   "fileshare.removedKept": "Mappen delen verwijderd. Samba blijft omdat iets anders het nodig heeft; het start niet vanzelf.",
-  "users.shareLeftovers": "Iets van mappen delen dat een eerder account {name} achterliet, kon niet worden verwijderd, dus mappen delen staat uit"
+  "users.shareLeftovers": "Iets van mappen delen dat een eerder account {name} achterliet, kon niet worden verwijderd, dus mappen delen staat uit",
+  "fileshare.onWifi": "Mappen delen staat aan: {name}",
+  "fileshare.onWired": "Mappen delen staat aan: bekabeld netwerk",
+  "fileshare.onBoth": "Mappen delen staat aan: {name}, bekabeld netwerk"
 }

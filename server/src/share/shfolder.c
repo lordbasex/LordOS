@@ -101,11 +101,12 @@ int shf_vault_hit(const char *home, const char *real) {
     return hit;
 }
 
-/* the Terminal's configuration may be anywhere the person chose (settings.json, "terminalConfigPath"; termconf.c): the
- * session protects it, so here it is read from their own file with their own rights. 1: hit, or it can't be told */
-static int terminal_hit(const char *home, const char *real) {
-    char p[PATH_MAX + 64];
-    int n = snprintf(p, sizeof p, "%s/.config/lordos/settings.json", home);
+/* What the person may keep anywhere and the session trusts: the Terminal's configuration (settings.json,
+ * "terminalConfigPath"; termconf.c) and the folder of the backups (backup.json, "dest"; backup/engine.h BK_DIRNAME). Read from
+ * their own files with their own rights. file, key: which; more: what goes after that path. 1: hit, or it can't be told */
+static int kept_hit(const char *home, const char *real, const char *file, const char *key, const char *more) {
+    char p[2 * PATH_MAX + 64];
+    int n = snprintf(p, sizeof p, "%s/.config/lordos/%s", home, file);
     if (n < 0 || (size_t)n >= sizeof p) return 1;
     int fd = open(p, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOCTTY);
     if (fd < 0) return errno != ENOENT && errno != ENOTDIR;
@@ -121,9 +122,12 @@ static int terminal_hit(const char *home, const char *real) {
     JDoc d;
     int hit = 0;
     if (!json_parse(buf, len, &d, NULL, 0)) {
-        const char *c = json_str(d.root, "terminalConfigPath");
-        if (c && c[0] == '~' && c[1] == '/') { n = snprintf(p, sizeof p, "%s%s", home, c + 1); c = n > 0 && (size_t)n < sizeof p ? p : NULL; if (!c) hit = 1; }
-        if (c && c[0] == '/') hit = fsprotect_hit(real, c);
+        const char *c = json_str(d.root, key);
+        int tilde = c && c[0] == '~' && c[1] == '/';
+        if (tilde || (c && c[0] == '/')) {
+            n = snprintf(p, sizeof p, "%s%s%s", tilde ? home : "", tilde ? c + 1 : c, more);
+            hit = n < 0 || n >= PATH_MAX || fsprotect_hit(real, p);
+        }
         json_free(&d);
     }
     free(buf);
@@ -146,7 +150,7 @@ ShFolder shf_check(const char *path, const char *home, uid_t uid, int *out) {
     else if (!fs_ok(fd) || in_safe(st.st_dev)) r = SHF_FS;
     else if (st.st_uid != uid) r = SHF_OWNER;
     else if (snprintf(lib, sizeof lib, "%s/Machines", h) >= (int)sizeof lib || fsprotect_home_hit(h, path) || fsprotect_hit(path, lib) ||
-             terminal_hit(h, path)) r = SHF_PROTECTED;
+             kept_hit(h, path, "settings.json", "terminalConfigPath", "") || kept_hit(h, path, "backup.json", "dest", "/LordOS-Backups")) r = SHF_PROTECTED;
     else if (shf_vault_hit(h, path)) r = SHF_VAULT;
     /* the checks above read names; the descriptor must still be what those names mean */
     else if ((n = readlink(self, back, sizeof back - 1)) < 0 || (back[n] = 0, strcmp(back, path))) r = SHF_GONE;

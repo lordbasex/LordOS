@@ -1122,5 +1122,8 @@
   "fileshare.passwordFailed": "Non è stato possibile salvare la password di condivisione. {name} ora non ne ha nessuna: impostala di nuovo.",
   "fileshare.passwordStuck": "Non è stato possibile salvare né annullare la password di condivisione di {name}, quindi la condivisione cartelle è disattivata. Consulta Registri.",
   "fileshare.networkOpen": "La condivisione cartelle non si può attivare qui: {name} non ha una password, o non una che LordOS possa verificare, quindi qualsiasi rete potrebbe spacciarsi per lei.",
-  "fileshare.networkUnknown": "La condivisione cartelle non si può attivare qui: non è stato trovato alcun router, quindi in seguito questa rete non sarebbe riconoscibile."
+  "fileshare.networkUnknown": "La condivisione cartelle non si può attivare qui: non è stato trovato alcun router, quindi in seguito questa rete non sarebbe riconoscibile.",
+  "fileshare.placeShared": "Quella cartella è aperta ad altri computer (Impostazioni → Condivisione). Scegline una che non sia condivisa.",
+  "fileshare.networkChanged": "Questo computer ora è su una rete diversa da quella mostrata. Controlla il nome e riprova.",
+  "termconf.shared": "Il file di configurazione del Terminale era in una cartella aperta ad altri computer (Impostazioni → Condivisione). Il Terminale è tornato alla propria copia, nella posizione predefinita."
 }

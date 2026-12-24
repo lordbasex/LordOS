@@ -8,7 +8,7 @@ SHARE_SRV_OBJ := $(SHARE_PURE:src/%.c=build/obj/%.o) build/obj/share/shnet.o bui
 build/lord-server: $(SHARE_SRV_OBJ)
 $(SHARE_SRV_OBJ): $(SHARE_HDR) src/admin.h src/errcode.h src/users/users_admin.h src/ui/js_fileshare.h
 build/obj/ui/js.o: src/ui/js_fileshare.h
-build/obj/ui/js_vm.o: src/share/shserved.h
+build/obj/ui/js_vm.o build/obj/termconf.o build/obj/backup/engine.o build/obj/sql/sqlc.o: src/share/shserved.h
 build/obj/admin.o build/obj/users/users_admin.o: src/share/fileshare_admin.h
 build/obj/fsops.o: src/fsprotect.h
 
@@ -21,7 +21,7 @@ build/lord-sharemount: $(SHAREMOUNT_SRC) $(SHARE_HDR)
 
 # lord-sharenet (src/share/sharenet.c): no privilege, libc only, started only by lordos-fileshare-net.service
 all: build/lord-sharenet
-SHARENET_SRC := src/share/shnet.c src/net/nl.c
+SHARENET_SRC := src/share/shnet.c src/net/nl.c src/pkg/crypto.c
 build/lord-sharenet: src/share/sharenet.c $(SHARENET_SRC) src/share/shnet.h src/net/netpriv.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 $(LDFLAGS) -o $@ src/share/sharenet.c $(SHARENET_SRC)

@@ -1121,5 +1121,8 @@
   "fileshare.passwordFailed": "无法保存共享密码。{name} 现在没有共享密码：请重新设置。",
   "fileshare.passwordStuck": "{name} 的共享密码既无法保存也无法撤销，因此文件夹共享已关闭。请查看“日志”。",
   "fileshare.networkOpen": "无法在此处开启文件夹共享：{name} 没有密码，或 LordOS 无法核实其密码，因此任何网络都可能冒充它。",
-  "fileshare.networkUnknown": "无法在此处开启文件夹共享：未找到路由器，因此以后无法识别此网络。"
+  "fileshare.networkUnknown": "无法在此处开启文件夹共享：未找到路由器，因此以后无法识别此网络。",
+  "fileshare.placeShared": "该文件夹已向其他电脑开放（设置 → 共享）。请选择一个未共享的文件夹。",
+  "fileshare.networkChanged": "这台电脑现在所在的网络与显示的不同。请查看网络名称后重试。",
+  "termconf.shared": "“终端”的配置文件位于已向其他电脑开放的文件夹中（设置 → 共享）。“终端”已改回使用默认位置的自有副本。"
 }

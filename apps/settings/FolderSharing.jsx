@@ -201,7 +201,7 @@ export function FolderSharingSection({ isAdmin, ips, user, hostname }) {
       {paused ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.m }}>
           <Note tone="warn" style={{ flex: 1 }}>{`${paused.name ? tr('settings.sharing.fs.pausedOn', { name: paused.name }) : tr('settings.sharing.fs.paused')} ${tr('settings.sharing.fs.pausesElsewhere')}`}</Note>
-          {isAdmin ? <Button small label={tr('settings.sharing.fs.shareHere')} disabled={!!busy} onClick={() => act(() => admin.run('fileshare-set', 'on'))} /> : null}
+          {isAdmin ? <Button small label={tr('settings.sharing.fs.shareHere')} disabled={!!busy} onClick={() => act(() => admin.run('fileshare-set', FS.onArg(paused)))} /> : null}
         </View>
       ) : null}
       {live.on && !live.listening && !paused && !busy && (!live.net || live.net.here) && <Note tone="warn">{tr('settings.sharing.fs.notRunning')}</Note>}

@@ -16,6 +16,7 @@
  *     on the machine's lock while its folder is copied, and a running machine's disks carried over
  *     from the previous snapshot instead of copied half-written. */
 #include "engine.h"
+#include "../share/shserved.h"
 #include "../errcode.h"
 #include "../fsops.h"
 #include "crypt.h"
@@ -69,6 +70,11 @@ int bk_dest_in_source(const char *dest_real, const char *home_real) {
     struct stat d, h;
     if (stat(dest_real, &d) || stat(home_real, &h)) return 1;
     return d.st_dev == h.st_dev;
+}
+
+int bk_dest_shared(const char *dest_real) {
+    char p[PATH_MAX];
+    return snprintf(p, sizeof p, "%s/" BK_DIRNAME, dest_real) >= (int)sizeof p || sh_dir_served(p);
 }
 
 static int mkdir_p(const char *path, mode_t mode) {

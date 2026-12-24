@@ -1121,5 +1121,8 @@
   "fileshare.passwordFailed": "Không lưu được mật khẩu chia sẻ. Hiện {name} không có mật khẩu nào: hãy đặt lại.",
   "fileshare.passwordStuck": "Mật khẩu chia sẻ của {name} không lưu được cũng không hủy được, nên chia sẻ thư mục đang tắt. Xem Nhật ký.",
   "fileshare.networkOpen": "Không thể bật chia sẻ thư mục ở đây: {name} không có mật khẩu, hoặc LordOS không kiểm tra được mật khẩu đó, nên mạng nào cũng có thể giả làm nó.",
-  "fileshare.networkUnknown": "Không thể bật chia sẻ thư mục ở đây: không tìm thấy bộ định tuyến nên sau này không thể nhận ra mạng này."
+  "fileshare.networkUnknown": "Không thể bật chia sẻ thư mục ở đây: không tìm thấy bộ định tuyến nên sau này không thể nhận ra mạng này.",
+  "fileshare.placeShared": "Thư mục đó đang mở cho máy tính khác (Cài đặt → Chia sẻ). Hãy chọn thư mục không được chia sẻ.",
+  "fileshare.networkChanged": "Máy tính này hiện ở một mạng khác, không phải mạng đã hiển thị. Hãy xem tên mạng rồi thử lại.",
+  "termconf.shared": "Tệp cấu hình của Terminal nằm trong thư mục mở cho máy tính khác (Cài đặt → Chia sẻ). Terminal đã quay lại dùng bản sao của chính nó, ở vị trí mặc định."
 }

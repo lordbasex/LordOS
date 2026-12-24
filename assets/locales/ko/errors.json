@@ -1121,5 +1121,8 @@
   "fileshare.passwordFailed": "공유 암호를 저장할 수 없습니다. 이제 {name}의 암호가 없으니 다시 설정하십시오.",
   "fileshare.passwordStuck": "{name}의 공유 암호를 저장하지도 되돌리지도 못해 폴더 공유가 꺼져 있습니다. 로그를 확인하십시오.",
   "fileshare.networkOpen": "여기서는 폴더 공유를 켤 수 없습니다. {name}에 암호가 없거나 LordOS가 확인할 수 없어 어떤 네트워크든 이 네트워크로 가장할 수 있습니다.",
-  "fileshare.networkUnknown": "여기서는 폴더 공유를 켤 수 없습니다. 라우터를 찾지 못해 나중에 이 네트워크를 알아볼 수 없습니다."
+  "fileshare.networkUnknown": "여기서는 폴더 공유를 켤 수 없습니다. 라우터를 찾지 못해 나중에 이 네트워크를 알아볼 수 없습니다.",
+  "fileshare.placeShared": "그 폴더는 다른 컴퓨터에 열려 있습니다(설정 → 공유). 공유하지 않은 폴더를 선택하십시오.",
+  "fileshare.networkChanged": "이 컴퓨터는 이제 표시된 것과 다른 네트워크에 있습니다. 이름을 확인하고 다시 시도하십시오.",
+  "termconf.shared": "터미널 구성 파일이 다른 컴퓨터에 열려 있는 폴더에 있었습니다(설정 → 공유). 터미널이 기본 위치에 있는 자체 사본으로 돌아갔습니다."
 }

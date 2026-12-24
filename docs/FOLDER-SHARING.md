@@ -100,7 +100,8 @@ All of it is in **Settings → Sharing**, after "Remote login (SSH)".
 ```
 
 6. **On another network** the switch stays on and the page says "Paused: this isn't a network where you share", with
-   the network's name and **Share here too**. A notice says it once per network.
+   the network's name and **Share here too**. A notice says it once per network; a click on it opens this page, and only its
+   button says yes.
 7. **Files** (stage 3): "Share on the Network…" in a folder's menu only opens this page with the folder filled in. It
    changes nothing by itself, so Files gets no new power. A shared folder shows a small badge.
 
@@ -235,6 +236,9 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 InaccessiblePaths=-/media -/mnt -/srv -/boot -/run/dbus -/run/lordos -/var/log
+# Samba answers "which accounts are there?" (SAMR, LSA, netlogon) to anybody, with no password, and "restrict anonymous"
+# would take the list of shares away with it. This program is the one that answers: without it nobody asks
+InaccessiblePaths=-/usr/libexec/samba/rpcd_lsad
 PrivateTmp=yes
 PrivateDevices=yes
 PrivateIPC=yes
@@ -307,7 +311,7 @@ In a new `server/src/share/fileshare_admin.c`, table `FILESHARE_ADMIN_ACTIONS`. 
 | Action | Argument | What it does |
 |---|---|---|
 | `fileshare-prepare` | none | Refuses with `fileshare.otherSamba` if Samba is already in use here (section 12). Else links `smbd`, `nmbd`, `samba-ad-dc` and `winbind` `.service` in `/etc/systemd/system` to `/dev/null` where nothing is there yet, and notes which ones it made |
-| `fileshare-set` | `on` or `off` | on: needs smbd, at least one share and a password for its owner; writes the configuration, checks it, remembers the networks connected now (section 11.2), `systemctl enable --now` of the two units of section 11.2 and the announcement. Sent again on another network, it adds that one ("Share here too"). off: `disable --now`, announcement removed |
+| `fileshare-set` | `on` or `off`; while it is on, `on` and the ids of the networks shown (section 11.2) | on: needs smbd, at least one share and a password for its owner; writes the configuration, checks it, remembers the networks connected now (section 11.2), `systemctl enable --now` of the two units of section 11.2 and the announcement. Sent while it is on, it adds the networks connected now ("Share here too"), only if every new one is among those ids. The answer names them. off: `disable --now`, announcement removed |
 | `fileshare-folder` | `set`, name, path, `ro`\|`rw`, people, `0`\|`1` (guests) — or `remove`, name | adds, changes or removes one share of the **calling** user |
 | `fileshare-password` | `set`, user, password — or `remove`, user | the sharing password of a person's account (uid 1000–59999) |
 | `fileshare-devices` | `recent` or `older` | section 9 |
@@ -437,6 +441,8 @@ under `/media/<user>`.
   ([PASSWORDS-KDBX.md](PASSWORDS-KDBX.md) 6.4), not to read either (`shf_vault_hit`, `fileshare.folderVault`). One
   *inside* the vault's folder may be shared, as with machines: nothing above it can be seen. If the vault's record can't
   be read, nothing is shared;
+- **a folder that has the Terminal's configuration or the Backups folder**, wherever the person keeps them (`kept_hit`): the
+  first can type commands, and the second is a copy of the home that a restore believes;
 - **an open safe** ([ENCRYPTED-DISKS.md](ENCRYPTED-DISKS.md)): what is in it would leave its encryption. Safes open under
   `/media`, which is outside; one reached by another path is known by its disk's name in the kernel (`in_safe`);
 - another user's folder, even one that can be read;
@@ -463,6 +469,14 @@ chosen and again when it is used (`sh_dir_served`, asked by `vplace_check`). The
 goes by what is being served: the mounts it can see in `/proc/self/mountinfo`. With sharing off or paused the vault may go
 there, and that folder is left out the next time sharing starts; Settings says why.
 
+The same is asked of everything else LordOS trusts and the person may keep anywhere (`share/shserved.h`):
+
+| What | When | If the folder is open to others |
+|---|---|---|
+| The Terminal's configuration file | chosen, read, written | refused; one found there is left for good and the Terminal goes back to its own copy |
+| The Backups folder | chosen, before every copy | refused, and the app says why |
+| A database favorite's certificate authority | every connection | not believed: no connection |
+
 **A safe always closes:** nothing of sharing is on it. The service's own view gets the unmount from the system's, also
 when the safe was open before the service started. Tried on a machine, the forced close of a sign-out too.
 
@@ -487,8 +501,28 @@ it. It is never in an argv, a file, a log or the notice of work in progress (`qu
 then the text does pass through JavaScript, as documented there.
 
 **What anyone on the network sees without a password:** that this computer shares, and the names of the shared folders
-(Samba answers "what do you share?" to an anonymous session, as it does everywhere). Not what is in them, nor who has a
-password. Samba's `restrict anonymous` would hide the names; it isn't set, and hasn't been tried with other systems.
+(Samba answers "what do you share?" to an anonymous session, as it does everywhere). Not what is in them, nor who has an
+account here.
+
+The second half takes a piece out of Samba. As Debian ships it, anybody gets the accounts without a password: the ones
+with a sharing password (SAMR: `enumdomusers`, `querydispinfo`) and every other one (LSA: `lookupsids S-1-22-1-<uid>`).
+Tried on a machine:
+
+| | Accounts, SAMR | Accounts, LSA | List of shares without a password | Guest folders |
+|---|---|---|---|---|
+| Samba as it is | told | told | works | work |
+| `restrict anonymous = 1` | refused | **told** | **refused** | work, if their name is known |
+| `restrict anonymous = 2` | refused | refused | **refused** | work, if their name is known |
+| `rpcd_lsad` out of the service's view (chosen) | refused | refused | works | work |
+
+Samba answers SAMR, LSA and netlogon with a program of its own, `/usr/libexec/samba/rpcd_lsad`, and the unit makes it
+unreachable. It only tightens the sandbox. **What it costs:** nobody gets those answers, people with a password included.
+A client that wants the name behind a file's owner (Windows' Security tab, say) sees a number. `smbclient`, the kernel's
+`cifs` and LordOS's Files need none of it; Windows and macOS haven't been tried. If Debian moves that program, this stops
+working without a word: `tests/fileshare_vm.sh` checks where it is and asks every question again.
+
+With a folder for guests, someone can still tell whether a name they guess has a sharing password: a wrong password is
+refused for one that has, and any other name comes in as a guest. That is how guests work (`map to guest = Bad User`).
 
 **Guessing from the network:** 10 wrong passwords block that account for 5 minutes (`pdbedit -P`, set each
 time a password is saved, before it). A device on the network can use this to lock someone out for those minutes: accepted, since it
@@ -601,10 +635,13 @@ may talk to, so it can't ask. What to do about it is the maintainer's decision.
   a crash included. `ConditionPathExists=` keeps it from being started by hand on another network.
 - systemd restarts `lord-sharenet`, which waits for a known network again.
 
-It writes what it sees to `/run/lordos-fileshare-net/state` (the kind and name of the network and whether it is known)
+It writes what it sees to `/run/lordos-fileshare-net/state` (the kind and name of the network, whether it is known, and an
+id: a hash of what recognises it, so no address is in the file)
 for the page and the notice: "Folder sharing is paused on *Café*. [Share here too]". The button is
-`fileshare-set on`, by an administrator. Root works out the network again by itself: nothing from the page or from
-`lord-sharenet` is written to the list, and only `fileshare-set on` writes it. At most 16 networks. Turning sharing off
+`fileshare-set on`, by an administrator, with the ids of the networks that were on the screen. Root works out the networks
+again by itself and refuses if a new one isn't among them (`fileshare.networkChanged`): a notice can be hours old, and the
+computer may be somewhere else. The ids only take away; nothing from the page or from `lord-sharenet` is written to the
+list, and only `fileshare-set on` writes it. The first time, from the switch, it needs no ids: it is on where the person is. At most 16 networks. Turning sharing off
 and on again starts a new list with the network of that moment; said while it is on, it adds to it.
 
 ### 11.3 Being found
@@ -692,17 +729,9 @@ pause on other networks, from the first version.
 If the sandboxed unit needs any capability, address, path or privilege that isn't in that entry, the work stops and
 asks.
 
-**Proposed wording, NOT yet in `AGENTS.md`.** Trying it on a machine (stage 0) needed three corrections. None of them
-adds a privilege; they are for the maintainer to add if he wants them written there:
-
-> - `lord-sharemount` first enters PID 1's mount namespace (`/proc/1/ns/mnt`, checked to be a mount namespace), because
->   systemd gives a unit's `+` lines one of their own, where the mounts would be lost. It does so before it reads
->   anything, and there it only mounts and unmounts under `/run/lordos-fileshare/s`. Every path of a person is looked up,
->   checked and mounted in that one namespace. The mounts are also private, and read only when nobody may write.
-> - `/run/lordos-fileshare/s` is root's and only `lordos-share`'s group may enter (0750): through a mount a folder is
->   reached without passing by its home.
-> - The units' system call filter answers "not permitted" instead of killing (`SystemCallErrorNumber=EPERM`; Samba asks
->   for disk quotas), and also leaves out `@privileged`, `@resources` and `@keyring`.
+Trying it on a machine needed three corrections (PID 1's mount namespace for `lord-sharemount`, who may enter
+`/run/lordos-fileshare/s` with the units' system call filter, and LordOS's own masks on Debian's units). The maintainer
+approved them on 2026-12-24 and they are in the same entry, "Three corrections".
 
 The dependency table in [ARCHITECTURE.md](ARCHITECTURE.md) gets a note beside Xwayland's: Samba is a separate program,
 installed on demand, linked by nothing.

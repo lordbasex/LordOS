@@ -1122,5 +1122,8 @@
   "fileshare.passwordFailed": "Het deelwachtwoord kon niet worden opgeslagen. {name} heeft er nu geen: stel het opnieuw in.",
   "fileshare.passwordStuck": "Het deelwachtwoord van {name} kon niet worden opgeslagen en ook niet worden teruggedraaid, dus mappen delen staat uit. Bekijk Logboeken.",
   "fileshare.networkOpen": "Mappen delen kan hier niet aan: {name} heeft geen wachtwoord, of niet een dat LordOS kan controleren, dus elk netwerk zou zich ervoor kunnen uitgeven.",
-  "fileshare.networkUnknown": "Mappen delen kan hier niet aan: er is geen router gevonden, dus dit netwerk is later niet te herkennen."
+  "fileshare.networkUnknown": "Mappen delen kan hier niet aan: er is geen router gevonden, dus dit netwerk is later niet te herkennen.",
+  "fileshare.placeShared": "Die map staat open voor andere computers (Instellingen → Delen). Kies er een die niet wordt gedeeld.",
+  "fileshare.networkChanged": "Deze computer zit nu op een ander netwerk dan het getoonde. Kijk naar de naam en probeer het opnieuw.",
+  "termconf.shared": "Het configuratiebestand van de Terminal stond in een map die open is voor andere computers (Instellingen → Delen). De Terminal gebruikt weer zijn eigen kopie, op de standaardplek."
 }

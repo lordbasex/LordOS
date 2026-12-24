@@ -82,17 +82,19 @@ static int put(const char *name, const char *text) {
     return bad || rename(t, p) ? -1 : 0;
 }
 
-/* "here 0|1", then "wifi|wired known|new|open|router <name in hexadecimal or ->" for each. No address of anything */
+/* "here 0|1", then "wifi|wired known|new|open|router <name in hexadecimal or -> <its id (shn_id), or ->" for each. No address
+ * of anything */
 static int write_state(int here, const ShSeen *v, int n) {
     static char was[4096];
     char b[4096];
     size_t o = (size_t)snprintf(b, sizeof b, "here %d\n", here);
     for (int i = 0; i < n; i++) {
-        char name[65] = "-";
+        char name[65] = "-", id[SHN_ID] = "-";
         int in = 0;
+        if (v[i].why == SHN_FULL) shn_id(&v[i].net, id);
         for (int k = 0; k < nknown; k++) if (v[i].why == SHN_FULL && shn_same(&known[k], &v[i].net)) in = 1;
         for (int k = 0; v[i].net.wifi && k < v[i].net.ssid_len; k++) snprintf(name + k * 2, 3, "%02x", v[i].net.ssid[k]);
-        o += (size_t)snprintf(b + o, sizeof b - o, "%s %s %s\n", v[i].net.wifi ? "wifi" : "wired", in ? "known" : v[i].why == SHN_OPEN ? "open" : v[i].why == SHN_ROUTER ? "router" : "new", name);
+        o += (size_t)snprintf(b + o, sizeof b - o, "%s %s %s %s\n", v[i].net.wifi ? "wifi" : "wired", in ? "known" : v[i].why == SHN_OPEN ? "open" : v[i].why == SHN_ROUTER ? "router" : "new", name, id);
     }
     if (!strcmp(b, was)) return 0;
     snprintf(was, sizeof was, "%s", b);

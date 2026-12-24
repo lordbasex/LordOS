@@ -5,7 +5,7 @@ import { errorText, statusText } from './errors.js';
 import { t } from './i18n.js';
 import { notify } from './notify.js';
 import { wm } from './windows.js';
-import { parseStatus, pausedBy } from './filesharemodel.js';
+import { onArg, parseStatus, pausedBy } from './filesharemodel.js';
 
 const NONE = { installed: false, on: false, listening: false, clients: [], net: null };
 
@@ -39,11 +39,13 @@ function look() {
   if (before !== p.key) { before = p.key; return; }        // seen twice: not a network that is only just connecting
   if (told.has(p.key)) return;
   told.add(p.key);
-  const here = () => admin.run('fileshare-set', 'on').then((ok) => notify({ app: 'settings', title: statusText(ok) }), (e) => notify({ app: 'settings', title: errorText(e) }));
+  const here = () => admin.run('fileshare-set', onArg(p)).then((ok) => notify({ app: 'settings', title: statusText(ok) }), (e) => notify({ app: 'settings', title: errorText(e) }));
   notify({
     app: 'settings',
     title: t('settings.sharing.fs.notice'),
     body: p.name ? t('settings.sharing.fs.pausedOn', { name: p.name }) : t('settings.sharing.fs.paused'),
+    // a click on the notice only looks: saying yes to a network takes the button, and says yes to this one alone
+    defaultAction: { id: 'open', run: openPage },
     actions: [p.can ? { id: 'here', label: t('settings.sharing.fs.shareHere'), run: here } : { id: 'open', label: t('shell.remote.blockedOpen'), run: openPage }],
   });
 }
