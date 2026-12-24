@@ -599,8 +599,8 @@ void fsops_set_in_use(int (*fn)(const char *real)) { in_use = fn; }
 static int (*waits)(const char *real);
 void fsops_set_waiting(int (*fn)(const char *real)) { waits = fn; }
 static double (*grows)(const char *real);
-static void (*make_room)(const char *real, uint64_t bytes);
-void fsops_set_growing(double (*more)(const char *real), void (*room)(const char *real, uint64_t bytes)) { grows = more; make_room = room; }
+static void (*make_room)(const char *real, uint64_t bytes, int (*stop)(const void *), const void *ud);
+void fsops_set_growing(double (*more)(const char *real), void (*room)(const char *real, uint64_t bytes, int (*stop)(const void *), const void *ud)) { grows = more; make_room = room; }
 static int (*broken)(const char *real);
 void fsops_set_broken(int (*fn)(const char *real)) { broken = fn; }
 double fsops_more(const char *real) { return grows ? grows(real) : 0; }
@@ -1062,10 +1062,11 @@ static int copy_data(int in, int out, const struct stat *st, FsJob *j) {
     return ok ? 0 : -1;
 }
 
+static int job_cancelled(const void *j) { return cancelled(j); }
 static int copy_file(const char *s, const char *d, const struct stat *st, FsJob *j) {
     int in = open(s, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
     if (in < 0) return -1;
-    if (make_room && st->st_size > 0) make_room(d, (uint64_t)st->st_size);
+    if (make_room && st->st_size > 0) make_room(d, (uint64_t)st->st_size, job_cancelled, j);
     int out = open(d, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, st->st_mode & 07777);
     if (out < 0) { int e = errno; close(in); errno = e; return -1; }
     __atomic_store_n(&j->made, 1, __ATOMIC_RELAXED);

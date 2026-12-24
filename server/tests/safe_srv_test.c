@@ -150,7 +150,7 @@ int safelist_seen_clear(const char *m) { (void)m; return 0; }
 void fsops_set_waiting(int (*fn)(const char *)) { waiting_set = fn == safewait_is; }
 static int growing_set;
 void fsops_set_broken(int (*fn)(const char *)) { (void)fn; }
-void fsops_set_growing(double (*more)(const char *), void (*room_)(const char *, uint64_t)) { growing_set = more == safegrow_more && room_ == safegrow_room; }
+void fsops_set_growing(double (*more)(const char *), void (*room_)(const char *, uint64_t, int (*)(const void *), const void *)) { growing_set = more == safegrow_more && room_ == safegrow_room; }
 static int will;
 void safelist_will_open(void) { will++; }
 int safelist_inside(const char *p) { (void)p; return 0; }

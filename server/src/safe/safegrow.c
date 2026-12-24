@@ -25,6 +25,7 @@
 #define BUSY_MS 50                      /* between looks while something writes in it, and otherwise */
 #define QUIET_MS 50                     /* (the first quarter of a second of a fast copy is three hundred megabytes) */
 #define FILES_LOW 4096                  /* thousands of small files fill its list of files before its space */
+#define PIECE_FIRST (256ull << 20)
 #define LOOK_MS 20                      /* and while its file is being made longer */
 #define ASK_MS 300000                   /* root waits two minutes at most for a longer file, and before that for what was written to be on a slow stick */
 
@@ -59,7 +60,7 @@ uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t ava
     uint64_t low = 128 * MB + rush, ahead = 2 * low + 64 * MB;
     if (kind != SAFE_HOLES) low = low < 192 * MB ? 192 * MB : low, ahead = low + 64 * MB;      /* sooner and in smaller steps: who writes catches up with a long one, and waits for the rest of it */
     if (ahead > most) ahead = most, low = most / 4 * 3 < low ? most / 4 * 3 : low;
-    if (exact) ahead = 64 * MB, low = 32 * MB;
+    if (exact) ahead = kind == SAFE_HOLES ? 64 * MB : 192 * MB, low = kind == SAFE_HOLES ? 32 * MB : 96 * MB;
     if (len >= max || (avail >= want + low && files >= FILES_LOW)) return len;
     uint64_t to = avail < want + low ? len + (want + ahead - avail) : len;
     if (files < FILES_LOW && to < len + 512 * MB) to = len + 512 * MB;
@@ -400,16 +401,18 @@ double safegrow_more(const char *real) {
     return r;
 }
 
-void safegrow_room(const char *real, uint64_t n) {
+void safegrow_room(const char *real, uint64_t n, int (*stop)(const void *), const void *ud) {
     pthread_mutex_lock(&mu);
     Grow *x = with(real);
     const uint64_t most = x ? x->s.max : 0;
+    /* without holes all of it would be written first, minutes on a stick with nothing to show for it: a piece, and the rest as it is filled */
+    if (x && x->kind != SAFE_HOLES && n > PIECE_FIRST) n = PIECE_FIRST;
     if (x && n > 32 * MB && n < most) {
         if (n > x->want) x->want = n;
         x->waiting++;
         pthread_cond_broadcast(&cv);
         /* until there is room for it, or there can't be: then writing it says so */
-        for (double end = clock_ms() + ASK_MS; x->used && !x->gone && !x->holding && !x->full && x->len < most && x->avail < n && clock_ms() < end;) nap(200);
+        for (double end = clock_ms() + ASK_MS; x->used && !x->gone && !x->holding && !x->full && x->len < most && x->avail < n && clock_ms() < end && !(stop && stop(ud));) nap(100);
         if (!--x->waiting) x->want = 0;
     }
     pthread_mutex_unlock(&mu);

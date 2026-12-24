@@ -84,7 +84,9 @@ static void opened(uint64_t len, uint64_t max) {
     is_open = 1;
     safegrow_look();
 }
-static void *wants(void *n) { static double t; t = now_ms(); safegrow_room("/media/ana/Papers/film.mkv", *(uint64_t *)n); t = now_ms() - t; return &t; }
+static int stop_;
+static int stop_now(const void *p) { (void)p; return __atomic_load_n(&stop_, __ATOMIC_ACQUIRE); }
+static void *wants(void *n) { static double t; t = now_ms(); safegrow_room("/media/ana/Papers/film.mkv", *(uint64_t *)n, stop_now, NULL); t = now_ms() - t; return &t; }
 
 static int hurry;
 static void *waits_open(void *n) { (void)n; static double t; t = now_ms(); safegrow_opened(&one.id, &hurry); t = now_ms() - t; if (inside_len < 300 * MB && !hurry) t = 1e9; return &t; }
@@ -187,6 +189,9 @@ int main(void) {
     UNTIL(inside_len > 30 * GB);
     pthread_join(t, &took);
     check(inside_len - used >= 30 * GB && *(double *)took < 2000, "it waited %.0f ms and there is %llu GB", *(double *)took, (unsigned long long)(inside_len / GB));
+    /* nobody wants it any more: Cancel, a sleep, a sign-out */
+    big = 60 * GB; refuse = 1; pthread_create(&t, NULL, wants, &big); pump(150); __atomic_store_n(&stop_, 1, __ATOMIC_RELEASE); double s0 = now_ms(); pthread_join(t, &took); check(now_ms() - s0 < 400, "it doesn't wait for room any more: %.0f ms", now_ms() - s0);
+    stop_ = 0; refuse = 0; pump(400);
     big = 200 * GB; pthread_create(&t, NULL, wants, &big); pump(50); pthread_join(t, &took);
     check(*(double *)took < 100, "more than it can ever hold: writing it will say so (%.0f ms)", *(double *)took);
 
@@ -204,6 +209,8 @@ int main(void) {
     UNTIL(inside_len >= 640 * MB);
     int tight = 0;
     check(asked >= 1 && inside_len >= 640 * MB && safegrow_solid(&one.id, &tight), "%d asked, %llu", asked, (unsigned long long)inside_len / MB);
+    /* and a large file there: a piece of the room for it, and not all of it written before it begins */
+    pump(400); used = inside_len - 300 * MB; big = 2 * GB; { uint64_t was_ = inside_len; pthread_create(&t, NULL, wants, &big); pump(300); pthread_join(t, &took); check(inside_len < was_ + 700 * MB && *(double *)took < 1500, "%llu MB more for one of 2 GB, in %.0f ms", (unsigned long long)(inside_len - was_) / MB, *(double *)took); }
     pump(400);
     pthread_mutex_lock(&mu); below_left = 520 * MB; used = inside_len - 20 * MB; pthread_mutex_unlock(&mu);
     l = file_len(); n = asked; pump(500);

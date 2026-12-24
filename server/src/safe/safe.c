@@ -428,6 +428,7 @@ static const char *close_one(Op *o, const SafeId *id) {
     return why;
 }
 
+static int op_halted(const void *o) { return halted(o); }
 static void do_shrink(Op *o) {
     char dir[PATH_MAX], real[PATH_MAX], part[PATH_MAX], m1[PATH_MAX] = "", m2[PATH_MAX] = "", *json = NULL;
     const char *why = NULL, *base = "", *pbase = "";
@@ -483,7 +484,7 @@ static void do_shrink(Op *o) {
         uint64_t need = c.bytes + c.bytes / 50 + (uint64_t)c.items * 4096, tables = (uint64_t)c.items * 16384 + (uint64_t)c.items * 1024, left, limit;
         if (tables > need) need = tables;
         if (safewait_room(o->real, &left, &limit) || left < limit + need) { why = "space"; goto out; }
-        safegrow_room(m2, need);
+        safegrow_room(m2, need, op_halted, o);
         c.step = progress; c.ud = &p;
         r = safecopy_all(m1, m2, &c);
     }

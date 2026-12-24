@@ -52,7 +52,7 @@ void fsops_set_waiting(int (*fn)(const char *real));
 int  fsops_waiting(const char *real);                   /* 1 its disk is full; 2 it is a safe that grows, only for the main thread */
 /* a safe whose file grows as it is filled (safe/safegrow.h). more: what it can still grow by, added to what its disk says is free and in all (fsops_more);
  * room: before a large file is written there: waits until there is place for it, or there can't be */
-void   fsops_set_growing(double (*more)(const char *real), void (*room)(const char *real, uint64_t bytes));
+void   fsops_set_growing(double (*more)(const char *real), void (*room)(const char *real, uint64_t bytes, int (*stop)(const void *), const void *ud));
 double fsops_more(const char *real);
 /* the disk that holds that safe has errors: what is copied there fails for that, and not for want of space */
 void   fsops_set_broken(int (*fn)(const char *real));

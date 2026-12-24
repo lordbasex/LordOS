@@ -139,7 +139,7 @@ int fsops_remote_path(const char *p) { (void)p; return 0; }
 void fsops_set_in_use(int (*fn)(const char *)) { (void)fn; }
 void fsops_set_waiting(int (*fn)(const char *)) { (void)fn; }
 void fsops_set_broken(int (*fn)(const char *)) { (void)fn; }
-void fsops_set_growing(double (*more)(const char *), void (*room_)(const char *, uint64_t)) { (void)more; (void)room_; }
+void fsops_set_growing(double (*more)(const char *), void (*room_)(const char *, uint64_t, int (*)(const void *), const void *)) { (void)more; (void)room_; }
 const char *fsops_home(void) { return home; }
 int fsops_resolve_target(const char *p, char *out, size_t n, char *d, size_t dn, int *down) { (void)d; (void)dn; (void)down; snprintf(out, n, "%s", p); return 0; }
 int bgsave_put(const char *dst, const char *tmp, const char *data, size_t len, unsigned f) { (void)dst; (void)tmp; (void)data; (void)len; (void)f; return 0; }
