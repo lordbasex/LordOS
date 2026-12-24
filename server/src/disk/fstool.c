@@ -264,7 +264,7 @@ int fstool_rescue(const char *part, int out, unsigned uid, uint64_t most, int (*
         sigemptyset(&none);
         sigprocmask(SIG_SETMASK, &none, NULL);
         signal(SIGTERM, SIG_DFL);
-        /* one file larger than all of it is a size that lies: that file ends there, with an error, and the next one goes on */
+        /* one file larger than all of it is a size that lies: it isn't written past that, and everything ends there (below) */
         signal(SIGXFSZ, SIG_IGN);
         const struct rlimit f = { most, most };
         umask(077);
@@ -281,7 +281,7 @@ int fstool_rescue(const char *part, int out, unsigned uid, uint64_t most, int (*
     /* what it says: a line for each thing it couldn't read. The names in them are the person's, and go nowhere */
     char line[512], buf[4096];
     size_t ll = 0;
-    int over = 0, eof = 0, status = 0;
+    int over = 0, eof = 0, status = 0, lies = 0;
     uint64_t got = 0, put = 0;
     /* until the process itself has ended: one that closes its output and goes on is still watched, and still stopped */
     for (;;) {
@@ -301,6 +301,8 @@ int fstool_rescue(const char *part, int out, unsigned uid, uint64_t most, int (*
                 how->unread++;
                 /* (it runs in the C locale, whatever this one's is) */
                 if (strstr(line, "No space left on device") || strstr(line, "Disk quota exceeded")) how->no_space = 1;
+                /* it doesn't go on with the next file: it tries to write the rest of this one, terabytes of it, and none of that is counted as written */
+                if (strstr(line, "File too large")) lies = 1;
             }
         }
         static int64_t last;
@@ -308,10 +310,10 @@ int fstool_rescue(const char *part, int out, unsigned uid, uint64_t most, int (*
         clock_gettime(CLOCK_MONOTONIC, &t);
         const int64_t now = (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
         if (over) { kill(pid, SIGKILL); continue; }
-        if (now - last < 500) continue;
+        if (now - last < 500 && !lies) continue;
         last = now;
         io_of(pid, &got, &put);
-        how->too_much = put > 2 * most + (1ull << 30) || got > 8 * most + (1ull << 30);
+        how->too_much = lies || put > 2 * most + (1ull << 30) || got > 8 * most + (1ull << 30);
         how->stopped = step && step(ud, put);
         if (how->too_much || how->stopped || how->no_space) { kill(pid, SIGKILL); over = 1; }
     }

@@ -100,7 +100,7 @@ image "mknod disk b 8 0" "mknod mem c 1 1" "mknod pipe p" "set_inode_field /f1 m
 into "devices, setuid and root's"; rescued "devices, setuid and root's"; is "and they are all there" "$(whole)" 10
 image "ln <2> /docs/again" "ln /docs /docs/deep/up" "ln <2> /docs/deep/top"; into "folders that go round"; t0=$(date +%s); rescued "folders that go round"; echo "      it ended in $(($(date +%s) - t0)) s, with $(find $R 2>/dev/null | wc -l) things and $(du -sm $R 2>/dev/null | cut -f1) MB"
 image "set_inode_field /f1 size 9000000000000"; into "a size that lies"; t0=$(date +%s); rescued "a size that lies"; echo "      it ended in $(($(date +%s) - t0)) s, with $(du -sm $R 2>/dev/null | cut -f1) MB"
-is "and the rest came out" "$([ "$(whole)" -ge 9 ] && echo yes)" yes
+has "it ends there, and says so" "$d" '"how":"much"'
 [ -e $R ] && rm -r $R
 
 echo "== the person says what to do with it"

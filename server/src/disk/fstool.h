@@ -24,7 +24,7 @@ int fstool_run(const char *prog, const char *const args[], const char *part, con
 
 /* A safe that a check gave up: its files copied into out (a folder of that person's, new and empty, O_PATH) with debugfs, whose only command here is
  * `rdump / <that folder>`. No other caller, no argument of anybody's; without the sandbox of SandboxFsToolCfg.out_uid nothing of it runs. part: the safe's mapping, only read.
- * most: how much its file system holds; what is read and written is limited by it, because in a damaged one folders can go round in circles and sizes lie.
+ * most: how much its file system holds; what is read and written is limited by it, because in a damaged one folders can go round in circles and sizes lie. A file larger than that ends it.
  * step: twice a second, with the bytes written so far; not 0: it is ended. 0, or FSTOOL_SANDBOX_FAILED, or -1; and in how, how it ended */
 typedef struct { int stopped, too_much, no_space, died; long unread; uint64_t bytes; } FsToolRescue;
 int fstool_rescue(const char *part, int out, unsigned uid, uint64_t most, int (*step)(void *ud, uint64_t bytes), void *ud, FsToolRescue *how);

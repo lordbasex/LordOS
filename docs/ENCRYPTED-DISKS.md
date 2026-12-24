@@ -246,8 +246,8 @@ instead, when the person asks for it after that answer (`lord.safe.rescue`):
 - **`debugfs` has none of root's powers** (`sandbox.h` `SandboxFsToolCfg.out_uid`): it runs as the person, in the group `disk` only, so that their own programs can't look into it; Landlock lets it read that mapping, and make files and folders in the
   new folder and nowhere else; no link, device or socket, no other program, no network. Changing permissions, owners or dates does nothing, because Landlock has no say in those and a damaged image can hold names like `../../x`: so **the files don't
   keep their dates**. It dies with root's helper.
-- **It always ends:** no file larger than the whole safe, and in all no more than twice what the safe holds written and eight times read, 1 GB more each. Folders that go round in circles and sizes that lie end there. If several files lie about their size, the
-  ones that come after them may not come out.
+- **It always ends:** no file larger than the whole safe, and in all no more than twice what the safe holds written and eight times read, 1 GB more each. Folders that go round in circles end there.
+  A file that says it is larger than the whole safe ends it at once, and what comes after it doesn't come out: `debugfs` can't be told to go on with the next. ext4's own checksums catch a damaged size before that, so it takes an image made on purpose.
 - **What comes out isn't encrypted,** and the screen says so, with how many files came out, how many things couldn't be read, and that some may be damaged without a sign, because ext4 has no checksum of what is in a file. The new folder is never inside a safe
   or a folder shared on the network; lord-server decides it with the folder as it really is, whatever link leads to it. In a Cloud or network folder, or when it can't be known whether it is shared (root tells it only to an administrator), only if
   the person says yes.
@@ -1078,7 +1078,7 @@ One run for each line, so they aren't exact: the plain slow disk's longest wait 
 |---|---|---|---|---|---|
 | Slow, exFAT | the disk alone | 0.6 s | - | 60 s | - |
 | | a safe, no limit on what waits | 45.1 s | 45.1 s | 141 s | 325 MB |
-| | **a safe, 16 MB** | **6.5 s** | 8.3 s | 136 s | 215 MB |
+| | **a safe, 16 MB** | **9.8 s** | 11.9 s | 134 s | 215 MB |
 | Slow, FAT32 | the disk alone | 4.5 s | - | 61 s | - |
 | | a safe, no limit on what waits | 23.3 s | 23.4 s | 130 s | 357 MB |
 | | **a safe, 16 MB** | **10.2 s** | 9.3 s | 135 s | 215 MB |

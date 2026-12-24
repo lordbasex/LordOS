@@ -11,14 +11,18 @@ keys() { dmsetup table 2>/dev/null | grep -c '^lordos-safe-.* crypt '; }
 maps() { dmsetup info -c --noheadings -o uuid 2>/dev/null | grep -c '^LORDSAFE'; }
 now() { date +%s%3N; }
 mkdir -p /run/lordos; : > $ERR
-[ -e "$S" ] && unlink "$S"
-"$B/safe-e2e" $U "create|$S|3221225472|$P" "wait|500" die >/dev/null 2>>$ERR
-su $U -s /bin/sh -c "head -c 20M /dev/urandom > $M/kept; sync $M/kept; sha256sum < $M/kept > ~/kept.sum"
-"$B/safe-e2e" $U "wait|300" "close|$S" "settle" >/dev/null 2>>$ERR
+# a new one for each time: its file stays as long as it got, and then it has nothing to grow for
+fresh() {
+    [ -e "$S" ] && unlink "$S"
+    "$B/safe-e2e" $U "create|$S|3221225472|$P" "wait|500" die >/dev/null 2>>$ERR
+    su $U -s /bin/sh -c "head -c 20M /dev/urandom > $M/kept; sync $M/kept; sha256sum < $M/kept > ~/kept.sum"
+    "$B/safe-e2e" $U "wait|300" "close|$S" "settle" >/dev/null 2>>$ERR
+}
 frozen() { [ -s "/run/lordos/safe-room-$(dmsetup ls 2>/dev/null | awk '/^lordos-safe-/ {print $1; exit}')" ]; }
 for what in "moment|lock" "moment|sleep" "close|$S" out; do for gone in no yes; do
     # gone: whether the program ends at that same moment, or goes on writing
     name="${what%%|/*} (the program $([ $gone = yes ] && echo ends || echo "goes on"))"
+    fresh
     [ -e /tmp/m.go ] && unlink /tmp/m.go
     # it closes when the screen locks and when the computer sleeps
     case $what in out) set -- ;; *) set -- "$what" "settle" ;; esac
