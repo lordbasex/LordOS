@@ -1324,7 +1324,7 @@ pattern of go-link-console), with live measurements around it:
   for CI and for the VMs (the input tests then use the remote desktop's injected keys and pointer, as the
   tests in this repository already do).
 
-## In development, ships after 0.8.10.3: folder sharing (GitHub #528)
+## In development, ships after 0.8.10.4: folder sharing (GitHub #528)
 
 | § | Claim | How | State |
 |---|---|---|---|

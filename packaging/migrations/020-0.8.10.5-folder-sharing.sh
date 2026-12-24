@@ -1,4 +1,4 @@
-# 0.8.10.4: the account folder sharing's smbd runs as (GitHub #528; docs/FOLDER-SHARING.md): lordos-share, a system user
+# 0.8.10.5: the account folder sharing's smbd runs as (GitHub #528; docs/FOLDER-SHARING.md): lordos-share, a system user
 # with no home, no shell, no password and no other group, from /usr/lib/sysusers.d/lordos-fileshare.conf. It is made on a
 # new install and on an update; an account that is already there is kept as it is. Nothing is turned on.
 # LORDOS_MIGRATION_ROOT is for tests only (server/tests/migration_folder_sharing_test.sh): the commands are printed.

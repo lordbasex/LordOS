@@ -1,7 +1,7 @@
 #!/bin/sh
-# migration_folder_sharing_test.sh — packaging/migrations/020-0.8.10.4-folder-sharing.sh on made-up systems (the commands
+# migration_folder_sharing_test.sh — packaging/migrations/020-0.8.10.5-folder-sharing.sh on made-up systems (the commands
 # printed, none run), and the account and unit files it goes with. Run from server/.
-M=../packaging/migrations/020-0.8.10.4-folder-sharing.sh
+M=../packaging/migrations/020-0.8.10.5-folder-sharing.sh
 U=../packaging/systemd/lordos-fileshare.service
 # a folder of the build tree, written over at every run: nothing to remove afterwards
 T=$PWD/build/migration-020-root

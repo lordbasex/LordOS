@@ -1,7 +1,7 @@
 # Sharing folders on the local network (GitHub #528)
 
 **Status: approved by the maintainer on 2026-12-22. Stages 0 to 2 are built and in development: no release has it.** It
-ships in the version after 0.8.10.3. What has been tried, and on what, is in section 4.3; Windows, macOS, phones and
+ships in the version after 0.8.10.4. What has been tried, and on what, is in section 4.3; Windows, macOS, phones and
 arm64 have not. It lives in Settings → Sharing and is handled the way SSH is there today ([REMOTE.md](REMOTE.md), "Remote
 login (SSH)"). The security exception is in `AGENTS.md`, "Folder sharing (GitHub #528)"; where the two differ,
 `AGENTS.md` wins.
@@ -719,7 +719,7 @@ waiting for real devices. They are estimates, not measurements.
 a folder, a password), and there is no guests' switch yet: root accepts it, the page doesn't offer it.
 
 Stages 0 to 2 are useful on their own and can ship: folders with a password, on the networks where they were shared.
-Nothing of it goes to `main` before 0.8.10.3 is released. The change log, the
+No release has it yet. The change log, the
 paper, FAQ and features pages go with the stage that ships.
 
 ## 19. Decisions

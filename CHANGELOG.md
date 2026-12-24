@@ -61,7 +61,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
-- **Folder sharing: other computers open folders of this one (GitHub #528, in development; ships after 0.8.10.3).**
+- **Folder sharing: other computers open folders of this one (GitHub #528, in development; ships after 0.8.10.4).**
   Settings → Sharing gains **Folder sharing**, under Remote login. An administrator turns it on, picks a folder of their
   home, says who may read or write it, and sets a sharing password; the page then shows the address other computers open.
   Off by default. How it is built (`docs/FOLDER-SHARING.md`; the exception was approved by the maintainer on 2026-12-22):
