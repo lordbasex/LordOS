@@ -52,6 +52,12 @@ eq('menu running, size unknown', backupMenu({ ...running, progress: {} }).lines[
 eq('menu paused on battery', backupMenu({ ...running, state: 'paused', battery: true }), { lines: [{ key: 'backup.pausedBattery' }], action: { kind: 'stop', disabled: false } });
 eq('menu failed', backupMenu({ ...idle, last: { ok: 0 } }).lines.map((l) => l.key), ['backup.item.failed', 'backup.lastOk', 'backup.next']);
 eq('menu disk missing: no Next, Back Up Now off', backupMenu({ ...idle, destAvailable: false }), { lines: [{ key: 'backup.destMissing' }, { key: 'backup.lastOk', when: 1700000000 }], action: { kind: 'now', disabled: true } });
+// a disk that hasn't answered yet (status.checking): never "not connected", and no "no backups yet"
+const asking = { ...idle, destAvailable: null, checking: true, lastOk: 0, next: 0 };
+eq('checking: no badge', backupItemState(on, asking), { shown: true, mode: 'idle', badge: false, motion: false, pct: null });
+eq('menu checking', backupMenu(asking), { lines: [{ key: 'backup.checking' }], action: { kind: 'now', disabled: false } });
+eq('checking again a disk that was missing', backupItemState(on, { ...idle, state: 'nodest', destAvailable: false, checking: true }).badge, false);
+eq('menu checking, with a last backup', backupMenu({ ...asking, lastOk: 1700000000 }).lines.map((l) => l.key), ['backup.checking', 'backup.lastOk']);
 eq('menu no destination', backupMenu({ ...idle, dest: '', state: 'nodest', lastOk: 0, next: 0 }), { lines: [{ key: 'backup.item.noDest' }], action: { kind: 'now', disabled: true } });
 eq('menu locked', backupMenu({ ...idle, state: 'locked' }).lines[0].key, 'backup.item.locked');
 eq('menu locked: Back Up Now off', backupMenu({ ...idle, state: 'locked' }).action.disabled, true);

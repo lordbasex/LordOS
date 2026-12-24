@@ -14,6 +14,7 @@
   "help.battery": "pune copiile pe pauză cât timp computerul funcționează pe baterie",
   "help.unlock": "introduce fraza de acces a copiilor criptate pentru această sesiune; --create activează criptarea pe o destinație fără copii",
   "help.lock": "uită fraza de acces până când este introdusă din nou",
+  "help.check": "copiile criptate sunt criptate cum trebuie? Așteaptă verificarea de după deblocare (cod 1 dacă ceva nu este în regulă)",
   "help.backup": "BACKUP este numele unei copii (2026-11-29-101500), „latest” sau începutul unui nume când se potrivește unul singur.",
   "help.path": "PATH este un fișier sau dosar din dosarul dvs. personal: relativ la el, ~/… sau calea completă.",
   "help.session": "Totul e făcut de sesiunea dvs. LordOS pornită, așa cum face aplicația Copii de rezervă. Fără sesiune, status, list, ls și exclude list citesc destinația fără să o schimbe.",

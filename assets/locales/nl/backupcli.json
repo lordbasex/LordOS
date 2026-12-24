@@ -14,6 +14,7 @@
   "help.battery": "pauzeer reservekopieën zolang de computer op de batterij werkt",
   "help.unlock": "voer de wachtzin van versleutelde reservekopieën in voor deze sessie; --create zet versleuteling aan voor een bestemming zonder reservekopieën",
   "help.lock": "vergeet de wachtzin tot hij opnieuw wordt ingevoerd",
+  "help.check": "zijn de versleutelde reservekopieën versleuteld zoals het hoort? Wacht op de controle na het ontgrendelen (exit 1 als er iets mis is)",
   "help.backup": "BACKUP is de naam van een reservekopie (2026-11-29-101500), “latest”, of het begin van een naam als er maar één past.",
   "help.path": "PATH is een bestand of map van je thuismap: relatief daaraan, ~/… of het volledige pad.",
   "help.session": "Alles wordt gedaan door je draaiende LordOS-sessie, zoals de app Reservekopieën het doet. Zonder sessie lezen status, list, ls en exclude list de bestemming zonder iets te wijzigen.",

@@ -14,6 +14,7 @@
   "help.battery": "mette in pausa i backup mentre il computer è alimentato a batteria",
   "help.unlock": "inserisci la passphrase dei backup cifrati per questa sessione; --create attiva la cifratura su una destinazione senza backup",
   "help.lock": "dimentica la passphrase finché non viene inserita di nuovo",
+  "help.check": "i backup cifrati sono cifrati come dovrebbero? Attende il controllo che parte dopo lo sblocco (esce con 1 se qualcosa non va)",
   "help.backup": "BACKUP è il nome di un backup (2026-11-29-101500), «latest» o l’inizio di un nome quando ne corrisponde uno solo.",
   "help.path": "PATH è un file o una cartella della tua cartella home: relativo a essa, ~/… o il percorso completo.",
   "help.session": "Tutto viene fatto dalla tua sessione di LordOS in esecuzione, come fa l’app Backup. Senza sessione, status, list, ls ed exclude list leggono la destinazione senza modificarla.",

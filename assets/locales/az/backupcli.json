@@ -14,6 +14,7 @@
   "help.battery": "kompüter batareyadan işləyərkən ehtiyat nüsxələrə fasilə ver",
   "help.unlock": "şifrələnmiş ehtiyat nüsxələrin parol ifadəsini bu seans üçün daxil edin; --create ehtiyat nüsxəsi olmayan təyinatda şifrələməni açır",
   "help.lock": "parol ifadəsini yenidən daxil edilənə qədər unut",
+  "help.check": "şifrələnmiş nüsxələr lazım olduğu kimi şifrələnibmi? Kilid açıldıqdan sonrakı yoxlamanı gözləyir (səhv varsa, çıxış kodu 1)",
   "help.backup": "BACKUP ehtiyat nüsxənin adıdır (2026-11-29-101500), “latest” və ya yalnız biri uyğun gələndə adın əvvəli.",
   "help.path": "PATH ev qovluğunuzdakı fayl və ya qovluqdur: ona nisbətən, ~/… və ya tam yolu.",
   "help.session": "Hər şeyi Ehtiyat nüsxələr tətbiqi kimi işləyən LordOS sessiyanız edir. Sessiya olmadan status, list, ls və exclude list təyinatı dəyişmədən oxuyur.",

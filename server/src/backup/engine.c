@@ -24,6 +24,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <fts.h>
 #include <ftw.h>
 #include <limits.h>
 #include <linux/fs.h>
@@ -306,11 +307,11 @@ static int check(Walk *w) {
 }
 
 /* Hard-links dst to base/rel if it is the same file. 1: linked. */
-static int try_link(const char *base, const char *rel, const struct stat *st, const char *dst, const uint8_t *key) {
+static int try_link(const char *base, const char *rel, const struct stat *st, const char *dst, const BkRun *r) {
     if (!base[0]) return 0;
     char p[PATH_MAX];
     struct stat o;
-    if (pathf(p, sizeof p, "%s/%s", base, rel) || lstat(p, &o) || !same_file(st, &o, key)) return 0;
+    if (pathf(p, sizeof p, "%s/%s", base, rel) || lstat(p, &o) || !same_file(st, &o, r->key) || (r->key && r->wrong && r->wrong(o.st_dev, o.st_ino))) return 0;
     if (link(p, dst) == 0) return 1;
     if (errno == EEXIST) { unlink(dst); return link(p, dst) == 0; }
     return 0;                           /* EMLINK, EPERM (FAT/exFAT): copy instead */
@@ -897,7 +898,7 @@ static void entry_at(Walk *w, const char *rel, int depth, char *buf) {
         if (w->counting) { w->r->total_files++; w->r->total_bytes += (uint64_t)st.st_size; return; }
         if (w->r->progress) w->r->progress(w->r, rel);
         w->r->files++;
-        if (try_link(w->link1, rel, &st, dst, w->r->key) || try_link(w->link2, rel, &st, dst, w->r->key)) {
+        if (try_link(w->link1, rel, &st, dst, w->r) || try_link(w->link2, rel, &st, dst, w->r)) {
             w->r->linked++;
             w->r->bytes += (uint64_t)st.st_size;
             return;
@@ -997,6 +998,13 @@ int bk_snapshot(BkRun *r, time_t now) {
         if (!stat(r->skip_real, &ss)) { w.has_skip = 1; w.skip_dev = ss.st_dev; w.skip_ino = ss.st_ino; }
     }
     if (mkdir_p(r->machine, 0700)) { lerr_set(r->error, sizeof r->error, "backup.createFailed", "path", r->machine, "errno", lerr_errno(errno), NULL); return -1; }
+
+    /* the last word on writing in the clear, whatever the caller believes */
+    uint8_t salt[BKC_SALT], chk[16], mine[16];
+    int info = bkc_info_read(r->machine, salt, chk);
+    if (r->key) bkc_check(r->key, mine);
+    const char *no = info < 0 || (info > 0 && r->key) ? "backup.encUnreadable" : !info && (!r->key || memcmp(mine, chk, sizeof mine)) ? "backup.locked" : NULL;
+    if (no) { lerr_set(r->error, sizeof r->error, no, NULL); return -1; }
 
     static char ids[BK_MAX_SNAPS][BK_ID_LEN];
     int n = bk_list(r->machine, ids, BK_MAX_SNAPS);
@@ -1141,9 +1149,9 @@ static int restore_file(Rest *x, const char *src, const char *dst, const struct 
     int out = open(tmp, O_RDWR | O_CREAT | O_TRUNC | O_NOFOLLOW | O_EXCL | O_CLOEXEC, 0600);
     if (out < 0 && errno == EEXIST) { unlink(tmp); out = open(tmp, O_RDWR | O_CREAT | O_TRUNC | O_NOFOLLOW | O_EXCL | O_CLOEXEC, 0600); }
     if (out < 0) { close(in); return -1; }
-    int r = 0, holes = 0;
+    int r = 0, holes = 0, empty = 0;
     if (x->o->key) {
-        r = bkc_decrypt_fd(in, out, x->o->key, rest_tick, x);        /* 64 KiB of zeros comes back as a hole */
+        r = bkc_rescue_fd(in, out, x->o->key, rest_tick, x, &empty);        /* 64 KiB of zeros comes back as a hole */
         if (r == -3) lerr_set(x->o->error, sizeof x->o->error, "backup.verifyFailed", NULL);
     } else r = sparse_copy(in, out, rest_part, x, &holes);
     if (r == -2) lerr_set(x->o->error, sizeof x->o->error, "backup.noSpace", NULL);
@@ -1158,11 +1166,12 @@ static int restore_file(Rest *x, const char *src, const char *dst, const struct 
     close(in);
     if (close(out) && !r) r = -1;
     char alt[PATH_MAX];
-    if (!r && !lstat(dst, &o) && in_use_now(dst)) {
+    if (!r && !lstat(dst, &o) && (empty || in_use_now(dst))) {
         if (alt_name(dst, x->suffix, alt, sizeof alt)) r = -1;
         else { dst = alt; *beside = 1; }
     }
     if (r || rename(tmp, dst)) { unlink(tmp); return r ? r : -1; }
+    if (empty) x->o->empty++;
     return 0;
 }
 
@@ -1248,7 +1257,7 @@ static void restore_entry_at(Rest *x, const char *src, const char *dst, int dept
 
 int bk_restore(const char *machine, const char *id, const char *rel, const char *base,
                int replace, const char *suffix, BkRestore *out) {
-    out->files = out->bytes = out->kept_both = out->replaced = out->skipped = out->errors = 0;
+    out->files = out->bytes = out->kept_both = out->replaced = out->skipped = out->errors = out->empty = 0;
     out->error[0] = 0;
     if (!bk_id_valid(id) || !bk_rel_valid(rel)) { lerr_set(out->error, sizeof out->error, "backup.badPath", NULL); return -1; }
     size_t sl = strlen(suffix);
@@ -1310,6 +1319,115 @@ int bk_restore(const char *machine, const char *id, const char *rel, const char 
     return 0;
 }
 
+/* ---- are they encrypted as they should be? ---- */
+
+typedef struct { dev_t dev; ino_t ino; int what; } Seen;
+typedef struct { Seen *v; size_t n, cap; } SeenSet;
+static Seen *seen_at(SeenSet *s, dev_t dev, ino_t ino) {
+    size_t i = ((size_t)ino * 0x9e3779b97f4a7c15ull ^ (size_t)dev) & (s->cap - 1);
+    while (s->v[i].what && (s->v[i].ino != ino || s->v[i].dev != dev)) i = (i + 1) & (s->cap - 1);
+    return &s->v[i];
+}
+static Seen *seen_get(SeenSet *s, dev_t dev, ino_t ino) {
+    if ((s->n + 1) * 2 > s->cap) {
+        SeenSet t = { calloc(s->cap ? s->cap * 2 : 4096, sizeof(Seen)), s->n, s->cap ? s->cap * 2 : 4096 };
+        if (!t.v) return NULL;
+        for (size_t i = 0; i < s->cap; i++) if (s->v[i].what) *seen_at(&t, s->v[i].dev, s->v[i].ino) = s->v[i];
+        free(s->v);
+        *s = t;
+    }
+    return seen_at(s, dev, ino);
+}
+static int wrong_cmp(const void *a, const void *b) {
+    const struct { dev_t dev; ino_t ino; } *x = a, *y = b;
+    return x->dev != y->dev ? (x->dev < y->dev ? -1 : 1) : x->ino != y->ino ? (x->ino < y->ino ? -1 : 1) : 0;
+}
+int bk_check_wrong(const BkCheck *c, dev_t dev, ino_t ino) {
+    struct { dev_t dev; ino_t ino; } k = { dev, ino };
+    return c->nwrong && bsearch(&k, c->wrong, c->nwrong, sizeof *c->wrong, wrong_cmp) != NULL;
+}
+void bk_check_free(BkCheck *c) { free(c->backups); free(c->wrong); c->backups = NULL; c->wrong = NULL; c->nbackups = 0; c->nwrong = 0; }
+
+static int check_tree(BkCheck *c, SeenSet *s, const char *dir, BkCheckOne *one) {
+    char *roots[] = { (char *)dir, NULL };
+    FTS *f = fts_open(roots, FTS_PHYSICAL | FTS_NOCHDIR | FTS_XDEV, NULL);
+    if (!f) return -1;
+    int r = 0;
+    for (FTSENT *e; !r && (e = fts_read(f));) {
+        if (e->fts_info == FTS_DNR || e->fts_info == FTS_ERR || (e->fts_info == FTS_NS && e->fts_errno != ENOENT)) c->errors++;
+        if (e->fts_info != FTS_F || !S_ISREG(e->fts_statp->st_mode)) continue;
+        if (c->between && c->between()) { r = 1; break; }
+        Seen *q = seen_get(s, e->fts_statp->st_dev, e->fts_statp->st_ino);
+        if (!q) { r = -1; break; }
+        if (!q->what) {
+            struct stat st;
+            int fd = open(e->fts_accpath, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+            int what = fd < 0 || fstat(fd, &st) ? BKC_IO : bkc_probe_fd(fd, (uint64_t)st.st_size, c->key);
+            if (fd >= 0) { posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED); close(fd); }
+            if (fd < 0 && errno == ENOENT) continue;            /* that backup is being deleted */
+            *q = (Seen){ e->fts_statp->st_dev, e->fts_statp->st_ino, what + 1 };
+            s->n++;
+            c->files++;
+            if (what == BKC_CLEAR) c->clear++;
+            else if (what == BKC_EMPTY) c->empty++;
+            else if (what == BKC_UNKNOWN) c->unknown++;
+            else if (what == BKC_IO) c->errors++;
+        }
+        if (q->what - 1 == BKC_CLEAR) one->clear++;
+        else if (q->what - 1 == BKC_EMPTY) one->empty++;
+        else if (q->what - 1 == BKC_UNKNOWN) one->unknown++;
+    }
+    fts_close(f);
+    return r;
+}
+
+int bk_check(BkCheck *c) {
+    c->files = c->clear = c->empty = c->unknown = c->errors = 0;
+    c->backups = NULL; c->wrong = NULL; c->nbackups = 0; c->nwrong = 0;
+    snprintf(c->through, sizeof c->through, "%s", c->after ? c->after : "");
+    SeenSet s = { 0 };
+    char (*ids)[BK_ID_LEN] = malloc(BK_MAX_SNAPS * sizeof *ids), p[PATH_MAX];
+    int r = ids ? 0 : -1;
+    /* the interrupted ones first, then the backups, and the ones made meanwhile */
+    DIR *d = r ? NULL : opendir(c->machine);
+    for (struct dirent *e; d && !r && (e = readdir(d));) {
+        BkCheckOne none = { .id = "" };
+        if ((!strncmp(e->d_name, ".inprogress-", 12) || !strncmp(e->d_name, ".resume-", 8)) && !pathf(p, sizeof p, "%s/%s", c->machine, e->d_name))
+            r = check_tree(c, &s, p, &none);
+    }
+    if (d) closedir(d);
+    for (int more = 1; !r && more;) {
+        more = 0;
+        int n = bk_list(c->machine, ids, BK_MAX_SNAPS);
+        for (int i = 0; !r && i < n; i++) {
+            if (strcmp(ids[i], c->through) <= 0) continue;
+            BkCheckOne one = { .id = "" };
+            memcpy(one.id, ids[i], BK_ID_LEN);
+            if (pathf(p, sizeof p, "%s/%s", c->machine, ids[i])) continue;
+            r = check_tree(c, &s, p, &one);
+            if (r) break;
+            memcpy(c->through, ids[i], BK_ID_LEN);
+            more = 1;
+            if (!one.clear && !one.empty && !one.unknown) continue;
+            BkCheckOne *nb = realloc(c->backups, (size_t)(c->nbackups + 1) * sizeof *nb);
+            if (!nb) { r = -1; break; }
+            c->backups = nb;
+            c->backups[c->nbackups++] = one;
+        }
+    }
+    size_t bad = 0;
+    for (size_t i = 0; i < s.cap; i++) if (s.v[i].what - 1 == BKC_CLEAR || s.v[i].what - 1 == BKC_EMPTY || s.v[i].what - 1 == BKC_UNKNOWN) bad++;
+    if (r >= 0 && bad && !(c->wrong = malloc(bad * sizeof *c->wrong))) r = -1;
+    for (size_t i = 0; c->wrong && i < s.cap; i++) {
+        int w = s.v[i].what - 1;
+        if (w == BKC_CLEAR || w == BKC_EMPTY || w == BKC_UNKNOWN) { c->wrong[c->nwrong].dev = s.v[i].dev; c->wrong[c->nwrong++].ino = s.v[i].ino; }
+    }
+    if (c->nwrong) qsort(c->wrong, c->nwrong, sizeof *c->wrong, wrong_cmp);
+    free(s.v);
+    free(ids);
+    return r;
+}
+
 int bk_restore_list_valid(const char *const *rels, int n) {
     if (!rels || n < 1 || n > BK_RESTORE_MAX) return 0;
     for (int i = 0; i < n; i++) {
@@ -1327,7 +1445,7 @@ static int rel_within(const char *a, const char *b) {
 
 int bk_restore_list(const char *machine, const char *id, const char *const *rels, int n, const char *base, int replace,
                     const char *suffix, BkRestore *out, BkItem *items, void (*step)(void *ud, int i), void *ud) {
-    out->files = out->bytes = out->kept_both = out->replaced = out->skipped = out->errors = 0;
+    out->files = out->bytes = out->kept_both = out->replaced = out->skipped = out->errors = out->empty = 0;
     out->error[0] = 0;
     if (!bk_restore_list_valid(rels, n) || !items) { lerr_set(out->error, sizeof out->error, "backup.badPath", NULL); return -1; }
     for (int i = 0; i < n; i++) {
@@ -1347,6 +1465,7 @@ int bk_restore_list(const char *machine, const char *id, const char *const *rels
         it->files = one.files; it->kept_both = one.kept_both; it->replaced = one.replaced;
         it->skipped = one.skipped; it->errors = one.errors;
         snprintf(it->error, sizeof it->error, "%s", one.error);
+        out->empty += one.empty;
         out->files += one.files; out->bytes += one.bytes; out->kept_both += one.kept_both;
         out->replaced += one.replaced; out->skipped += one.skipped; out->errors += one.errors + (r < 0 ? 1 : 0);
         if (!out->error[0] && one.error[0]) snprintf(out->error, sizeof out->error, "%s", one.error);

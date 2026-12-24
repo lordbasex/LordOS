@@ -36,10 +36,14 @@ static void desktop(const char *id, const char *body) {
     fclose(f);
 }
 
+/* a copy: apps_list's array lives only until its next call, which reads the folder again (and frees the old array) when it
+ * changed a moment ago. The last eight stay valid */
 static const DesktopApp *listed(const char *id) {
+    static DesktopApp kept[8];
+    static unsigned next;
     const DesktopApp *list;
     int na = apps_list("en", &list);
-    for (int i = 0; i < na; i++) if (!strcmp(list[i].id, id)) return &list[i];
+    for (int i = 0; i < na; i++) if (!strcmp(list[i].id, id)) { DesktopApp *k = &kept[next++ % 8]; *k = list[i]; return k; }
     return NULL;
 }
 

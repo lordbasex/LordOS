@@ -298,14 +298,15 @@ static int runtime_dir(void) {
 }
 
 static void engine_kill(void) {
-    if (E.pid > 0) {
-        kill(E.pid, SIGTERM);
+    pid_t p = E.pid;                    /* only this thread writes it, and with the lock: llm_state_json reads it */
+    if (p > 0) {
+        kill(p, SIGTERM);
         for (int i = 0; i < 50; i++) {
-            if (waitpid(E.pid, NULL, WNOHANG) == E.pid) { E.pid = -1; break; }
+            if (waitpid(p, NULL, WNOHANG) == p) { p = -1; break; }
             struct timespec ts = { 0, 100 * 1000000L };
             nanosleep(&ts, NULL);
         }
-        if (E.pid > 0) { kill(E.pid, SIGKILL); waitpid(E.pid, NULL, 0); }
+        if (p > 0) { kill(p, SIGKILL); waitpid(p, NULL, 0); }
     }
     pthread_mutex_lock(&E.mu);
     E.pid = -1;
@@ -612,7 +613,13 @@ static int wait_ready(char **err) {
     double end = now_ms() + LLM_START_MS;
     while (now_ms() < end) {
         int stt;
-        if (waitpid(E.pid, &stt, WNOHANG) == E.pid) { E.pid = -1; *err = "llm.start"; return -1; }
+        if (waitpid(E.pid, &stt, WNOHANG) == E.pid) {
+            pthread_mutex_lock(&E.mu);
+            E.pid = -1;
+            pthread_mutex_unlock(&E.mu);
+            *err = "llm.start";
+            return -1;
+        }
         int status = 0;
         char *b = NULL;
         size_t bn = 0;

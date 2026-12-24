@@ -36,6 +36,21 @@ static int fails;
 
 static void msleep(int ms) { struct timespec ts = { ms / 1000, (ms % 1000) * 1000000L }; nanosleep(&ts, NULL); }
 
+/* waits for something that must happen, not for how fast it does: a busy machine takes its time (up to a minute) */
+#define WAIT_TICKS 1200                 /* of 50 ms */
+#define IDLE_MS 1500                    /* the engine is stopped this long after its last answer */
+/* a child just forked is its own program now (until its exec, /proc shows this test) */
+static void started(pid_t k) {
+    char p[64], me[PATH_MAX], it[PATH_MAX];
+    snprintf(p, sizeof p, "/proc/%d/exe", (int)k);
+    ssize_t m = readlink("/proc/self/exe", me, sizeof me);
+    for (int t = 0; t < WAIT_TICKS; t++) {
+        ssize_t n = readlink(p, it, sizeof it);
+        if (n < 0 || n != m || memcmp(me, it, (size_t)n)) break;
+        msleep(50);
+    }
+    msleep(200);                        /* a shell reaches its script */
+}
 static char *wait_take(int id, int ms) {
     for (int t = 0; t < ms; t += 50) { char *r = llm_take(id); if (r) return r; msleep(50); }
     return NULL;
@@ -651,6 +666,7 @@ static int state_int(const char *st, const char *key) {
 /* the engine started with the person's count (-t, -tb), the automatic one, a clamped one; an idle engine restarted
  * with a new count without a job; the same effective count restarts nothing */
 static void threads_engine(const char *sock) {
+    llm_set_idle_ms(120000);            /* what is asked here is of a running engine: on a busy machine a restart takes longer than IDLE_MS */
     char jail[8192], want[64];
     int cpus = llmjail_cpus(), aut = llmjail_threads_auto(cpus);
     CHECK(llm_set_threads(-1) < 0 && errno == EINVAL, "a negative count refused");
@@ -697,6 +713,7 @@ static void threads_engine(const char *sock) {
         free(st);
     } else printf("skipped: needs 2 cores to restart the engine with another count\n");
     llm_set_threads(0);
+    llm_set_idle_ms(IDLE_MS);
     llm_stop();
     msleep(300);
 }
@@ -865,7 +882,7 @@ int main(int argc, char **argv) {
     chmod(p, 0666);
     setenv("XDG_RUNTIME_DIR", rt, 1);
     llm_set_paths(mdir, fake, launcher, info);
-    llm_set_idle_ms(1500);
+    llm_set_idle_ms(IDLE_MS);
     /* (0.8.9.6.2) no GPU module in an empty folder: the processor, whatever this computer has */
     char gdir[300], fdev[300];
     snprintf(gdir, sizeof gdir, "%s/ggml", dir);
@@ -1057,11 +1074,11 @@ int main(int argc, char **argv) {
          * computer (a plain copy of sleep would match every sleep the user runs) */
         snprintf(cmdl, sizeof cmdl, "cp /bin/sleep '%.4000s' && head -c 64 /dev/urandom >> '%.4000s' && cp '%.4000s' '%.4000s'", bin, bin, bin, copy);
         CHECK(system(cmdl) == 0, "a program of its own");
-        write_file(sc, "#!/bin/sh\n# a made-up miner\nsleep 30\n");
+        write_file(sc, "#!/bin/sh\n# a made-up miner\nsleep 120\n");
         { FILE *u = fopen("/dev/urandom", "r"), *o = fopen(sc, "a"); unsigned char rb[8]; if (u && o && fread(rb, 1, 8, u) == 8) fprintf(o, "# %02x%02x%02x%02x%02x%02x%02x%02x\n", rb[0], rb[1], rb[2], rb[3], rb[4], rb[5], rb[6], rb[7]); if (u) fclose(u); if (o) fclose(o); }
         blockwatch_init(list);
-        #define SPAWN(...) ({ pid_t k_ = fork(); if (k_ == 0) { execl(__VA_ARGS__, (char *)NULL); _exit(127); } msleep(200); k_; })
-        pid_t a = SPAWN(bin, "miner-bin", "30");
+        #define SPAWN(...) ({ pid_t k_ = fork(); if (k_ == 0) { execl(__VA_ARGS__, (char *)NULL); _exit(127); } started(k_); k_; })
+        pid_t a = SPAWN(bin, "miner-bin", "120");
         unsigned long long ast = 0;
         {
             char sp[64], tx[1024] = "";
@@ -1076,7 +1093,7 @@ int main(int argc, char **argv) {
         }
         int bid = blockwatch_block(a, ast, 0);
         char *br = NULL;
-        for (int t = 0; t < 100 && !(br = blockwatch_take(bid)); t++) msleep(50);
+        for (int t = 0; t < WAIT_TICKS && !(br = blockwatch_take(bid)); t++) msleep(50);
         CHECK(br && strstr(br, "\"ok\":true") && strstr(br, "\"kind\":\"binary\""), "blocked: %s", br ? br : "(none)");
         free(br);
         struct stat ls, ld;
@@ -1086,11 +1103,11 @@ int main(int argc, char **argv) {
         CHECK(!stat(ldir, &ld) && (ld.st_mode & 0777) == 0700, "its folder is 0700 (%o)", ld.st_mode & 0777);
         int status = 0;
         /* the running one is looked at again now that the list changed: ended */
-        for (int t = 0; t < 60 && waitpid(a, &status, WNOHANG) == 0; t++) msleep(50);
+        for (int t = 0; t < WAIT_TICKS && waitpid(a, &status, WNOHANG) == 0; t++) msleep(50);
         CHECK(WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL, "the blocked program, running, is ended (%x)", status);
-        pid_t b = SPAWN(copy, "renamed-copy", "30");
+        pid_t b = SPAWN(copy, "renamed-copy", "120");
         status = 0;
-        for (int t = 0; t < 60 && waitpid(b, &status, WNOHANG) == 0; t++) msleep(50);
+        for (int t = 0; t < WAIT_TICKS && waitpid(b, &status, WNOHANG) == 0; t++) msleep(50);
         CHECK(WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL, "the same program under another name is ended when it starts (%x)", status);
         char *evs = blockwatch_events_json();
         CHECK(evs && strstr(evs, "miner-bin") && strstr(evs, "renamed-copy"), "the notices: %s", evs ? evs : "");
@@ -1111,15 +1128,15 @@ int main(int argc, char **argv) {
         }
         bid = blockwatch_block(s1, sst, 1);
         br = NULL;
-        for (int t = 0; t < 100 && !(br = blockwatch_take(bid)); t++) msleep(50);
+        for (int t = 0; t < WAIT_TICKS && !(br = blockwatch_take(bid)); t++) msleep(50);
         CHECK(br && strstr(br, "\"kind\":\"script\"") && strstr(br, "\"interp\":\"shell\"") && strstr(br, "\"pkg\":null"), "a script blocked, its interpreter's package never kept: %s", br ? br : "");
         free(br);
         status = 0;
-        for (int t = 0; t < 60 && waitpid(s1, &status, WNOHANG) == 0; t++) msleep(50);
+        for (int t = 0; t < WAIT_TICKS && waitpid(s1, &status, WNOHANG) == 0; t++) msleep(50);
         CHECK(WIFSIGNALED(status), "the blocked script is ended (%x)", status);
         pid_t sh2 = SPAWN("/bin/sh", "sh", "-c", "sleep 1");
         status = 0;
-        for (int t = 0; t < 60 && waitpid(sh2, &status, WNOHANG) == 0; t++) msleep(50);
+        for (int t = 0; t < WAIT_TICKS && waitpid(sh2, &status, WNOHANG) == 0; t++) msleep(50);
         CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0, "the shell itself still runs other things (%x)", status);
         pid_t sh3 = SPAWN("/bin/sh", "sh", "-c", "sleep 3");
         unsigned long long s3 = 0;
@@ -1136,7 +1153,7 @@ int main(int argc, char **argv) {
         }
         bid = blockwatch_block(sh3, s3, 0);
         br = NULL;
-        for (int t = 0; t < 100 && !(br = blockwatch_take(bid)); t++) msleep(50);
+        for (int t = 0; t < WAIT_TICKS && !(br = blockwatch_take(bid)); t++) msleep(50);
         CHECK(br && strstr(br, "sentinela.blockRefused"), "an interpreter itself is refused: %s", br ? br : "");
         free(br);
         kill(sh3, SIGKILL);
@@ -1151,12 +1168,12 @@ int main(int argc, char **argv) {
         free(l);
         bid = blockwatch_unblock(id64);
         br = NULL;
-        for (int t = 0; t < 100 && !(br = blockwatch_take(bid)); t++) msleep(50);
+        for (int t = 0; t < WAIT_TICKS && !(br = blockwatch_take(bid)); t++) msleep(50);
         CHECK(br && strstr(br, "\"ok\":true"), "unblocked: %s", br ? br : "");
         free(br);
         pid_t c2 = SPAWN(copy, "renamed-copy", "1");
         status = 0;
-        for (int t = 0; t < 60 && waitpid(c2, &status, WNOHANG) == 0; t++) msleep(50);
+        for (int t = 0; t < WAIT_TICKS && waitpid(c2, &status, WNOHANG) == 0; t++) msleep(50);
         CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0, "after Unblock it runs (%x)", status);
         #undef SPAWN
     }

@@ -277,6 +277,16 @@ const char *droida_busy_parse(const char *state, size_t len, char *out, size_t n
     return out;
 }
 
+const char *droida_net_parse(const char *state, size_t len, char out[16]) {
+    static const char *const ok[] = { "on", "starting", "off" };
+    size_t vl = 0;
+    const char *v = state_value(state, len, "net", &vl);
+    out[0] = 0;
+    for (size_t k = 0; v && k < sizeof ok / sizeof ok[0]; k++)
+        if (strlen(ok[k]) == vl && !memcmp(v, ok[k], vl)) { memcpy(out, v, vl); out[vl] = 0; break; }
+    return out;
+}
+
 int droida_launchfail_parse(const char *state, size_t len, char *pkg, size_t pn, long long *at) {
     if (pkg && pn) pkg[0] = 0;
     if (at) *at = 0;
@@ -356,6 +366,12 @@ const char *droida_render(uid_t uid, char out[16]) {
     char buf[4096];
     ssize_t k = state_read(uid, buf, sizeof buf);
     return droida_render_parse(buf, k > 0 ? (size_t)k : 0, out);
+}
+
+const char *droida_net(uid_t uid, char out[16]) {
+    char buf[4096];
+    ssize_t k = state_read(uid, buf, sizeof buf);
+    return droida_net_parse(buf, k > 0 ? (size_t)k : 0, out);
 }
 
 int droida_launchfail(uid_t uid, char *pkg, size_t pn, long long *at) {
