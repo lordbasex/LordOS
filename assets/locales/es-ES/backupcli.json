@@ -14,6 +14,7 @@
   "help.battery": "pausa las copias mientras el equipo usa la batería",
   "help.unlock": "introduce la frase de las copias cifradas para esta sesión; --create activa el cifrado en un destino sin copias",
   "help.lock": "olvida la frase hasta que se vuelva a introducir",
+  "help.check": "¿las copias cifradas están cifradas como corresponde? Espera la revisión que corre al desbloquear (sale con 1 si algo está mal)",
   "help.backup": "BACKUP es el nombre de una copia (2026-11-29-101500), «latest», o el comienzo de un nombre cuando solo uno coincide.",
   "help.path": "PATH es un archivo o una carpeta de tu carpeta personal: relativo a ella, ~/… o su ruta completa.",
   "help.session": "Todo lo hace tu sesión de LordOS en marcha, como lo hace la app Copias de seguridad. Sin sesión, status, list, ls y exclude list leen el destino sin cambiarlo.",

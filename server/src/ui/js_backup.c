@@ -1,11 +1,13 @@
-/* js_backup.c — lord.backup: Backups (see backup/backup.c and docs/SYSTEM.md).
+/* js_backup.c — lord.backup: Backups (see backup/backup.c and docs/SYSTEM.md). Nothing here waits for a disk.
  *
  *   status()                         status (also pushed by itself: __lordBackup(status))
  *   config() / configure(obj)        { dest, interval: 'hourly'|'daily'|'weekly'|'manual',
- *                                      pauseOnBattery, exclude: ['rel', …], encrypt }
+ *                                      pauseOnBattery, exclude: ['rel', …], encrypt }; a new dest is checked off this
+ *                                      thread: status().choice says how it went
  *   runNow() / pause(bool) / cancel()
- *   list()                           [{ id, time }] oldest first
- *   ls(id, rel)                      [{ name, dir, link, size, mtime }] inside a snapshot
+ *   list()                           [{ id, time }] oldest first; null while the disk hasn't said (status().checking)
+ *   ls(id, rel)                      [{ name, dir, link, size, mtime }] inside a snapshot; null while it is being read: call
+ *                                    it again when status().reads changes
  *   path(id)                         real path of the snapshot (to open it in Files)
  *   restore(id, rel | [rel, …], { replace, suffix, to })   rel '' = everything (alone); a list: up to 64 files and
  *                                      folders, each checked as one (#231); runs in the thread, the
@@ -90,6 +92,7 @@ static JSValue f_ls(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) 
     char *j = id ? backup_ls_json(id, rel ? rel : "", err, sizeof err) : NULL;
     if (id) JS_FreeCString(c, id);
     if (rel) JS_FreeCString(c, rel);
+    if (!j && id && !err[0]) return JS_NULL;        /* being read */
     if (!j) return fail(c, id ? err : "missing backup id");
     return parsed(c, j, "<backup.ls>");
 }

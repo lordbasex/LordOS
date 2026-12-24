@@ -14,6 +14,7 @@
   "help.battery": "suspendre les sauvegardes quand l’ordinateur fonctionne sur batterie",
   "help.unlock": "saisir la phrase secrète des sauvegardes chiffrées pour cette session ; --create active le chiffrement sur une destination sans sauvegarde",
   "help.lock": "oublier la phrase secrète jusqu’à ce qu’elle soit saisie à nouveau",
+  "help.check": "les sauvegardes chiffrées le sont-elles comme il faut ? Attend la vérification qui suit le déverrouillage (code 1 si quelque chose ne va pas)",
   "help.backup": "BACKUP est le nom d’une sauvegarde (2026-11-29-101500), « latest », ou le début d’un nom quand un seul correspond.",
   "help.path": "PATH est un fichier ou un dossier de votre dossier personnel : relatif à celui-ci, ~/… ou son chemin complet.",
   "help.session": "Tout est fait par votre session LordOS ouverte, comme le fait l’app Sauvegardes. Sans session, status, list, ls et exclude list lisent la destination sans la modifier.",

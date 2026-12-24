@@ -110,6 +110,30 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **The desktop no longer freezes after signing in while the backup disk is busy.** It stood still for 16 to 28 seconds with
+  Backups on a mechanical disk that something else was reading. It could happen since 0.8.0 to anybody with a backup disk.
+  - Everything the desktop asks Backups is answered at once from what is already known; the disk is read apart, and the
+    page changes when it answers. This covers the state, the list of backups, their folders, choosing a destination and
+    starting a restore, also from `lordos-backup`. A disk that never answers no longer holds anything else, and another one can be
+    chosen meanwhile.
+  - Until the disk answers, Backups, its item in the bar and `lordos-backup status` say "Checking the disk…", not "not
+    connected" nor "No backups yet".
+  - Changing the schedule or an exclusion works with the backup disk unplugged; it was refused.
+  - Choosing another destination, or Stop Using, while a backup copies stops that backup. It went on, and the new destination
+    was then said to have it, which put off its first backup.
+- **Encrypted backups are never written unencrypted.** Since 0.8.0, when `encryption.json` on the backup disk couldn't be read, was
+  empty or was missing, a backup could be copied in the clear next to the encrypted ones, even with them unlocked.
+  - In any doubt no backup is made and nothing is restored, and Backups says why. A disk whose backups are encrypted is remembered
+    as such.
+  - Pressing Lock, or choosing another destination, while an encrypted backup was being made wiped the key it was using: the
+    files still to be copied were encrypted with an empty key, so they couldn't be restored and weren't protected. A backup now
+    keeps its key to the end.
+  - **If you use encrypted backups, look at them once.** Open Backups, unlock them, and wait for the check that runs by itself; or
+    run `lordos-backup check`. If it says that all is right, there is nothing to do. If it names backups with files that aren't
+    protected, press Back Up Now: the new backup has right copies of everything you still have. Then restore from the named
+    backups any old file you need, and delete them. Until then, whoever has that disk can read those files. Backups that
+    were never encrypted aren't affected.
+  - Files encrypted with the empty key can be restored again. They never replace a file you have: they are kept alongside.
 - **Files: copying to a slow USB stick.** The bar ran ahead of the disk and then stood still, and its ✕ seemed to do nothing for minutes.
   - The bar says how much is written of how much, and that a slow disk is still writing. The ✕ says "Cancelling…" at once, and
     what it waits for if that takes long. A style's own bar says the same.

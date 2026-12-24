@@ -114,7 +114,37 @@ int bkc_encrypt_fd(int in, int out, const uint8_t key[BKC_KEY], int (*tick)(void
 
 static int all_zero(const uint8_t *p, size_t n) { return n && !p[0] && !memcmp(p, p + 1, n - 1); }
 
+static const uint8_t no_key[BKC_KEY];
+
 int bkc_decrypt_fd(int in, int out, const uint8_t key[BKC_KEY], int (*tick)(void *ud, size_t n), void *ud) {
+    return bkc_rescue_fd(in, out, key, tick, ud, NULL);
+}
+
+int bkc_probe_fd(int fd, uint64_t size, const uint8_t key[BKC_KEY]) {
+    uint8_t hdr[BKC_HDR];
+    ssize_t k = pread(fd, hdr, sizeof hdr, 0);
+    if (k < 0) return BKC_IO;
+    if (k < 4 || memcmp(hdr, magic, 4)) return BKC_CLEAR;
+    if (k != (ssize_t)sizeof hdr || size < BKC_HDR + BKC_MAC) return BKC_UNKNOWN;
+    uint64_t i = (size - BKC_HDR - 1) / (BKC_CHUNK + BKC_MAC), at = BKC_HDR + i * (BKC_CHUNK + BKC_MAC);
+    size_t n = (size_t)(size - at);
+    if (n < BKC_MAC) return BKC_UNKNOWN;
+    uint8_t *c = malloc(n), *p = malloc(n), nonce[24], ad[9];
+    int r = BKC_IO;
+    if (c && p && (k = pread(fd, c, n, (off_t)at)) == (ssize_t)n) {
+        chunk_nonce(hdr + 4, i, nonce);
+        chunk_ad(i, 1, ad);
+        size_t len = n - BKC_MAC;
+        r = !crypto_aead_unlock(p, c + len, key, nonce, ad, sizeof ad, c, len) ? BKC_RIGHT :
+            !crypto_aead_unlock(p, c + len, no_key, nonce, ad, sizeof ad, c, len) ? BKC_EMPTY : BKC_UNKNOWN;
+        crypto_wipe(p, n);
+    } else if (c && p && k >= 0) r = BKC_UNKNOWN;           /* cut short */
+    free(c); free(p);
+    return r;
+}
+
+int bkc_rescue_fd(int in, int out, const uint8_t key[BKC_KEY], int (*tick)(void *ud, size_t n), void *ud, int *empty) {
+    if (empty) *empty = 0;
     uint8_t hdr[BKC_HDR];
     if (read_full(in, hdr, sizeof hdr) != (ssize_t)sizeof hdr || memcmp(hdr, magic, 4)) return -3;
     uint8_t *a = malloc(BKC_CHUNK + BKC_MAC), *b = malloc(BKC_CHUNK + BKC_MAC), *p = malloc(BKC_CHUNK);
@@ -131,7 +161,11 @@ int bkc_decrypt_fd(int in, int out, const uint8_t key[BKC_KEY], int (*tick)(void
         chunk_nonce(hdr + 4, i, nonce);
         chunk_ad(i, last, ad);
         size_t len = (size_t)n - BKC_MAC;
-        if (crypto_aead_unlock(p, a + len, key, nonce, ad, sizeof ad, a, len)) { r = -3; break; }
+        if (crypto_aead_unlock(p, a + len, key, nonce, ad, sizeof ad, a, len)) {
+            if (!empty || key == no_key || crypto_aead_unlock(p, a + len, no_key, nonce, ad, sizeof ad, a, len)) { r = -3; break; }
+            key = no_key;               /* and so to the end */
+            *empty = 1;
+        }
         /* a whole chunk of zeros is left as a hole; the size is set at the end if it finishes with one */
         hole = len == BKC_CHUNK && all_zero(p, len) && lseek(out, (off_t)len, SEEK_CUR) >= 0;
         if (!hole && (r = write_full(out, p, len))) break;
@@ -193,11 +227,46 @@ int bkc_info_write(const char *machine, const uint8_t salt[BKC_SALT], const uint
     return 0;
 }
 
+static void checked_mac(const char *through, const uint8_t key[BKC_KEY], uint8_t out[32]) {
+    char t[80];
+    int n = snprintf(t, sizeof t, "LordOS-Backups checked v1 %s", through);
+    crypto_blake2b_keyed(out, 32, key, BKC_KEY, (const uint8_t *)t, (size_t)n);
+}
+int bkc_checked_write(const char *machine, const char *through, const uint8_t key[BKC_KEY]) {
+    char p[4200], tmp[4210], h[65];
+    uint8_t m[32];
+    if ((size_t)snprintf(p, sizeof p, "%s/checked.json", machine) >= sizeof p) return -1;
+    snprintf(tmp, sizeof tmp, "%s.new", p);
+    checked_mac(through, key, m);
+    hex(m, 32, h);
+    unlink(tmp);
+    FILE *f = fopen(tmp, "wx");
+    if (!f) return -1;
+    fprintf(f, "{\"v\":1,\"through\":\"%s\",\"mac\":\"%s\"}\n", through, h);
+    if (fclose(f) || rename(tmp, p)) { unlink(tmp); return -1; }
+    return 0;
+}
+int bkc_checked_read(const char *machine, char *through, size_t n, const uint8_t key[BKC_KEY]) {
+    char p[4200], b[256];
+    uint8_t m[32], want[32];
+    if ((size_t)snprintf(p, sizeof p, "%s/checked.json", machine) >= sizeof p) return -1;
+    int fd = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    ssize_t k = fd >= 0 ? read(fd, b, sizeof b - 1) : -1;
+    if (fd >= 0) close(fd);
+    if (k <= 0) return -1;
+    b[k] = 0;
+    const char *t = strstr(b, "\"through\":\""), *h = strstr(b, "\"mac\":\"");
+    if (!t || !h || strcspn(t + 11, "\"") >= n || unhex(h + 7, m, 32)) return -1;
+    snprintf(through, n, "%.*s", (int)strcspn(t + 11, "\""), t + 11);
+    checked_mac(through, key, want);
+    return crypto_verify32(m, want) ? -1 : 0;
+}
+
 int bkc_info_read(const char *machine, uint8_t salt[BKC_SALT], uint8_t check[16]) {
     char p[4200], buf[512];
     if ((size_t)snprintf(p, sizeof p, "%s/" BKC_FILE, machine) >= sizeof p) return -1;
     int fd = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-    if (fd < 0) return -1;
+    if (fd < 0) return errno == ENOENT ? 1 : -1;
     ssize_t n = read(fd, buf, sizeof buf - 1);
     close(fd);
     if (n <= 0) return -1;
@@ -209,7 +278,8 @@ int bkc_info_read(const char *machine, uint8_t salt[BKC_SALT], uint8_t check[16]
 
 int bkc_unlock(const char *machine, const char *pass, uint8_t key[BKC_KEY]) {
     uint8_t salt[BKC_SALT], check[16], got[16];
-    if (bkc_info_read(machine, salt, check)) return -2;
+    int info = bkc_info_read(machine, salt, check);
+    if (info) return info > 0 ? -2 : -3;
     if (bkc_derive(pass, salt, key)) return -1;
     bkc_check(key, got);
     if (crypto_verify16(got, check)) { crypto_wipe(key, BKC_KEY); return -1; }
