@@ -3,7 +3,7 @@
 ## Status
 
 Published, as a beta, apart from any LordOS version: `lordos-android-image` 17.0+b26 (Android 17, based on LineageOS 24.0, the
-signed release build 26) and `lordos-bridge-android` 0.0.3. They work on LordOS 0.8.10.3 and later, on x86-64 PCs.
+signed release build 26) and `lordos-bridge-android` 0.0.4. They work on LordOS 0.8.10.3 and later, on x86-64 PCs.
 
 - **Turning it on:** with 0.8.10.3 or later (Store → Updates), Settings → Android → "Turn on Android apps", then the Store's
   Android apps. The switch appears after LordOS's next check for updates (once a day); Check for updates in Store → Updates

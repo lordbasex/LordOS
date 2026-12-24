@@ -420,7 +420,7 @@ The paper names 0.8.10.4 Beta as the latest release and says that it is packages
 
 ## Android apps available: the two packages, after 0.8.10.4
 
-`lordos-android-image` 17.0+b26 and `lordos-bridge-android` 0.0.3 were published in the APT repository with no new LordOS
+`lordos-android-image` 17.0+b26 and `lordos-bridge-android` 0.0.4 were published in the APT repository with no new LordOS
 version. The abstract, §5.1, §10.1, §10.2 and §10.3 stopped saying "not available yet". The rows of the next section still say what was
 checked and how.
 

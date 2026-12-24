@@ -14,7 +14,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 - **Android apps can be turned on, as a beta, on 64-bit PCs (x86-64) with LordOS 0.8.10.3 or later.** Their two packages are
   in LordOS's signed APT repository: `lordos-android-image` 17.0+b26 (LordOS's own Android 17, based on LineageOS 24.0, build
-  26, the first signed release build) and `lordos-bridge-android` 0.0.3 (its launcher, made in LordBridge, a separate project). LordOS
+  26, the first signed release build) and `lordos-bridge-android` 0.0.4 (its launcher, made in LordBridge, a separate project). LordOS
   itself doesn't change: 0.8.10.4-beta is still the latest release, and what its notes and 0.8.10.3-beta's say about Android
   not being available was true until these packages came out.
   - *Turning them on:* update to 0.8.10.3 or later (Store → Updates), then Settings → Android → "Turn on Android apps". It

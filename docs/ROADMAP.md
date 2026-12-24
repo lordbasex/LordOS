@@ -1704,7 +1704,7 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
     slower;
   - later, a lightweight engine of our own only for Linux guests (like crosvm/Firecracker).
 - [ ] **Android apps** (available as a beta on x86-64 PCs with 0.8.10.3 or later, from the packages `lordos-bridge-android`
-  0.0.3 and `lordos-android-image` 17.0+b26, published after 0.8.10.4 with no new LordOS version; LordBridge's stage A1,
+  0.0.4 and `lordos-android-image` 17.0+b26, published after 0.8.10.4 with no new LordOS version; LordBridge's stage A1,
   `docs/LORDBRIDGE.md`). Direction
   approved 2026-12-06: Android in an unprivileged user-namespace container started by LordBridge's own `lord-droid`
   launcher (not Waydroid's privileged container, not a Machines VM); it replaced the 2026-11-22 "Android only as a

@@ -7,7 +7,7 @@ switch like `nvm` (`lordos-bridge runtime use wine 9.0`, a per-app pin). macOS a
 
 Status (after 0.8.10.4, December 2026): stage 0 (`lordos-bridge detect`, `doctor`, the runtime layout) is done, and LordOS's side of
 Android's first stage is in LordOS 0.8.10.3 and later (x86-64 PCs). Its two packages, `lordos-android-image` 17.0+b26 and
-`lordos-bridge-android` 0.0.3, are in LordOS's APT repository, published apart from any LordOS version, so Settings → Android
+`lordos-bridge-android` 0.0.4, are in LordOS's APT repository, published apart from any LordOS version, so Settings → Android
 offers the switch. The Windows stages follow.
 Nothing in LordOS needs LordBridge until the person turns on Android apps.
 
