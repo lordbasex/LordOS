@@ -39,7 +39,7 @@ echo secret > $P/bob600; echo public > $P/bob644; chown bob:bob $P/bob6*; chmod 
 U bob 'mkdir -p Work; echo w > Work/w.txt'
 if [ -n "$DISK" ]; then mountpoint -q /home/ana/Btr || { mkfs.btrfs -q -f "$DISK" && mount "$DISK" /home/ana/Btr && chown ana:ana /home/ana/Btr; }; fi
 mkdir -p /etc/lordos
-snap() { { find /etc /var/lib/lordos* /run/lordos-fileshare /etc/systemd -xdev -not -path '/etc/ld.so.cache' 2>/dev/null | sort; systemctl list-unit-files --no-legend | sort; cut -d: -f1 /etc/passwd | sort; findmnt -rno TARGET | sort; ss -ltnH; } 2>/dev/null; }
+snap() { { find /etc /var/lib/lordos* /run/lordos-fileshare /etc/systemd -xdev -not -path '/etc/ld.so.cache' 2>/dev/null | sort; systemctl list-unit-files --no-legend | grep -v 'scope ' | sort; cut -d: -f1 /etc/passwd | sort; findmnt -rno TARGET | sort; ss -ltnH; } 2>/dev/null; }
 snap > /tmp/before
 
 part "nothing there yet"

@@ -464,6 +464,10 @@ it. It is never in an argv, a file, a log or the notice of work in progress (`qu
 (remote desktop, on-screen keyboard) the form falls back to the ordinary password field, as every other form does;
 then the text does pass through JavaScript, as documented there.
 
+**What anyone on the network sees without a password:** that this computer shares, and the names of the shared folders
+(Samba answers "what do you share?" to an anonymous session, as it does everywhere). Not what is in them, nor who has a
+password. Samba's `restrict anonymous` would hide the names; it isn't set, and hasn't been tried with other systems.
+
 **Guessing from the network:** 10 wrong passwords block that account for 5 minutes (`pdbedit -P`, set each
 time a password is saved, before it). A device on the network can use this to lock someone out for those minutes: accepted, since it
 only affects sharing.
@@ -617,6 +621,9 @@ shares belong to people:
   `/run/lordos-fileshare` and the announcement, and takes away only the masks LordOS made. If another package still
   needs Samba, the masks stay, so Debian's smbd doesn't start by itself, and the page says it.
 - The shared folders themselves are never touched. Files visitors wrote are already the owner's.
+- **The `lordos` package removed** with Samba still installed: the service and the announcement go, and the masks stay.
+  Without them the next update of Samba enables and starts Debian's smbd, as root, with its default shares
+  (seen on a machine). `systemctl unmask smbd nmbd` gives Samba back to whoever wants it. Without Samba the masks go too.
 - What stays: the inert unit and the `lordos-share` user, which belong to the `lordos` package, and the journal.
 - A test compares `/etc`, `/var/lib`, units, users, mounts and ports before and after.
 

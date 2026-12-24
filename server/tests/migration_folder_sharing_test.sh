@@ -19,6 +19,17 @@ rc=0"
 echo 'lordos-share:x:990:990::/nonexistent:/usr/sbin/nologin' >> "$S/etc/passwd"
 check "run again: nothing" "$(mig "$S")" "rc=0"
 check "the account: no home, no shell" "$(grep -c '^u lordos-share - .* /nonexistent /usr/sbin/nologin$' ../packaging/sysusers/lordos-fileshare.conf)" 1
+# the lordos package removed (tools/iso/mkdeb.sh, prerm): the masks on Debian's Samba go only when Samba isn't there, or its
+# next update would start smbd as root
+R=$T/rm; mkdir -p "$R/etc/systemd/system" "$R/etc/lordos/fileshare" "$R/usr/sbin" "$R/bin"
+printf '#!/bin/sh\n' > "$R/bin/systemctl"; chmod 755 "$R/bin/systemctl"
+sed -n '/^# folder sharing stops with LordOS/,/^fi$/p' ../tools/iso/mkdeb.sh | sed "s#/etc/#$R/etc/#g; s#/usr/sbin/#$R/usr/sbin/#g" > "$R/prerm"
+printf 'smbd.service\nnmbd.service\n' > "$R/etc/lordos/fileshare/masked"
+masks() { for u in smbd nmbd winbind; do ln -sfn /dev/null "$R/etc/systemd/system/$u.service"; done; PATH="$R/bin:$PATH" sh -eu "$R/prerm" remove; (cd "$R/etc/systemd/system" && echo *); }
+: > "$R/usr/sbin/smbd"
+check "removed with Samba here: its masks stay" "$(masks)" "nmbd.service smbd.service winbind.service"
+rm -f "$R/usr/sbin/smbd"
+check "removed without Samba: LordOS's masks go, somebody else's stays" "$(masks)" "winbind.service"
 # the unit's limits, as approved (AGENTS.md, "Folder sharing"): a change here is a change of the exception
 has() { check "unit: $1" "$(grep -cxF -- "$1" "$U")" 1; }
 has 'User=lordos-share'

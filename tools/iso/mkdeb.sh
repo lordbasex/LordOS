@@ -871,13 +871,14 @@ if [ "$1" = remove ] && command -v systemctl >/dev/null 2>&1; then
     systemctl disable lord-fand.service >/dev/null 2>&1 || true
     systemctl disable lordos-text-login.service >/dev/null 2>&1 || true
 fi
-# folder sharing stops with LordOS, and the masks it put on Debian's Samba go (docs/FOLDER-SHARING.md)
+# folder sharing stops with LordOS, and the masks it put on Debian's Samba go only when Samba isn't installed: without
+# them its next update would start smbd as root with Debian's default shares (docs/FOLDER-SHARING.md section 13)
 if [ "$1" = remove ] && command -v systemctl >/dev/null 2>&1; then
     systemctl disable --now lordos-fileshare.path lordos-fileshare-net.service lordos-fileshare.service >/dev/null 2>&1 || true
     rm -f /etc/avahi/services/lordos-fileshare.service
     for u in smbd nmbd winbind samba-ad-dc; do
+        [ -e /usr/sbin/smbd ] && break
         if grep -qsx "$u.service" /etc/lordos/fileshare/masked && [ "$(readlink "/etc/systemd/system/$u.service")" = /dev/null ]; then
-            systemctl disable "$u.service" >/dev/null 2>&1 || true      # still installed: it stays off
             rm -f "/etc/systemd/system/$u.service"
         fi
     done

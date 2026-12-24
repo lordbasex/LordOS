@@ -82,6 +82,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     being served with what was there before it.
   - Removing it takes away Samba, the list and the passwords; the folders stay. Removing an account takes away its shared
     folders and its sharing password. No AI agent reaches any of it at any level.
+  - Removing the `lordos` package with that Samba still installed leaves Debian's own Samba units masked: without the masks
+    its next update would start it as root with Debian's default shares.
   - Not there yet: read-only access for guests, disks, and "Share" in Files' menu. Tried with Linux clients; not yet with
     other systems, phones or televisions.
   Tests: `build/fileshare-test` and `build/sharenet-test` (both fuzzed), `build/fileshare-admin-test` (every step failing
