@@ -120,7 +120,7 @@ function later(fn, sync, path) {
   try { req = lord.fs[fn](path); } catch (e) { return Promise.reject(e); }
   return new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(r || {}))));
 }
-// [{ name, link, dir, locked?, size, mtime, mode, user, group, atime, ctime }] (as lord.fs.list, with what the list
+// [{ name, link, dir, locked?, size, disk (files: the bytes it takes on its disk, fewer when it has holes), mtime, mode, user, group, atime, ctime }] (as lord.fs.list, with what the list
 // view's columns would ask lord.fs.stat for). At most 5000 entries; opts.all (Files) lists the whole folder, up to
 // 50 000 (server/src/fsasync.h), and opts.lean with it gives only lord.fs.list's fields (no mode, user, group, atime,
 // ctime). The array's `truncated` is true when the folder had more than were listed.

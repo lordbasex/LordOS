@@ -36,7 +36,7 @@ const mount = (el) => rt.render(h(Win, null, el));
 const files = new Set([DOC]);
 const realStat = lord.fs.stat;
 const fsApi = { list: lord.fs.list, stat: (p) => (files.has(p) ? { name: p.split('/').pop(), path: p, dir: false, size: 48, mtime: 1 } : realStat(p)) };
-{ const base = lord.fs; lord.fs = new Proxy(base, { get: (o, k) => (k in fsApi ? fsApi[k] : k === 'listAsync' ? (p) => { const req = Math.floor(Math.random() * 1e9); setTimeout(() => globalThis.__lordFsReply(req, { entries: p === HOME ? [...o.list(p), { name: 'Papers.safe', dir: false, size: 48, mtime: 1 }] : [] }), 0); return req; } : o[k]) }); }
+{ const base = lord.fs; lord.fs = new Proxy(base, { get: (o, k) => (k in fsApi ? fsApi[k] : k === 'statAsync' || k === 'freeAsync' ? (p) => { const req = Math.floor(Math.random() * 1e9); setImmediate(() => { let r; try { r = k === 'statAsync' ? { stat: lord.fs.stat(p) } : lord.fs.free(p); } catch (e) { r = { error: 'sys.errno errno=ENOENT' }; } globalThis.__lordFsReply(req, r); }); return req; } : k === 'listAsync' ? (p) => { const req = Math.floor(Math.random() * 1e9); setTimeout(() => globalThis.__lordFsReply(req, { entries: p === HOME ? [...o.list(p), { name: 'Papers.safe', dir: false, size: 48, mtime: 1 }] : [] }), 0); return req; } : o[k]) }); }
 
 // ---- 1. without lord.safe: nothing ----
 check('no natives, no safes', !S.safesAvailable() && !S.safesListed());
@@ -137,6 +137,49 @@ control.event('signout');
 await flush();
 check('it closed by itself: the window leaves the folder that is gone', !shown().includes('safes.open.title') && !S.safesState.get()[DOC]);
 
+// ---- 4b. what it takes, and how much of it is used ----
+{
+  const GB = 1024 ** 3, disk0 = lord.fs;
+  let sizes = { size: 100 * GB, disk: 7 * GB }, inside = { total: 98 * GB, free: 91 * GB }, host = { total: 900 * GB, free: 400 * GB }, slow = false;
+  const say = (r) => (slow ? { error: 'share.notResponding' } : r);
+  let n = 9e8;
+  const later = (r) => { const req = ++n; setImmediate(() => globalThis.__lordFsReply(req, r)); return req; };
+  lord.fs = new Proxy(disk0, { get: (o, k) => (k === 'stat' ? (p) => ({ ...o.stat(p), ...(p === DOC ? sizes : null) }) : k === 'statAsync' ? (p) => later(say({ stat: { ...o.stat(p), ...sizes } }))
+    : k === 'freeAsync' ? (p) => later(p.startsWith('/media/test/Papers') ? say(inside) : host) : k === 'free' ? (p) => (p.startsWith('/media/test/Papers') ? inside : host)
+      : k === 'listAsync' ? () => later({ entries: [{ name: 'Papers.safe', link: false, dir: false, ...sizes, mtime: 1 }] }) : o[k]) });
+  const has = (re) => shown().some((x) => re.test(String(x)));
+  await S.measureSafe(DOC); await flush();
+  const closed = S.safeSpaces.get()[DOC];
+  check('closed: what its file takes, up to its maximum', closed && !closed.open && closed.used === 7 * GB && closed.max === 100 * GB && !closed.below, JSON.stringify(closed));
+  mount(h('view', { style: {} })); await flush(); mount(h(Files)); await flush(); await flush();
+  await click('Papers.safe'); await flush();
+  check('the status bar says both for the one selected', has(/^.*safes\.space\.closed/), JSON.stringify(shown().slice(-10)));
+  check('the row isn\'t as large as its maximum', !has(/^100\.0 GB$/), JSON.stringify(shown().filter((x) => /GB/.test(x))));
+  await S.safes.open(DOC, { way: 'recovery' }, { recovery: field(47) }); await flush(); await S.measureSafe(DOC); await flush();
+  const open = S.safeSpaces.get()[DOC];
+  check('open: what is inside', open?.open && open.used === 7 * GB && open.max === 98 * GB && open.free === 91 * GB, JSON.stringify(open));
+  // (startSafes, as the shell does: the list goes to lord-server for the app)
+  S.startSafes(); await flush(); await flush();
+  const rows = () => JSON.parse(asked.filter((a) => a[0] === 'publish').pop()[1]);
+  const row = rows().find((r) => r.path === DOC);
+  check('Passwords is given the numbers, and nothing else', JSON.stringify(Object.keys(row)) === JSON.stringify(['path', 'name', 'where', 'state', 'used', 'max', 'free']) && row.used === 7 * GB, JSON.stringify(row));
+  const told = asked.filter((a) => a[0] === 'publish').length;
+  inside = { total: 98 * GB, free: 91 * GB - 1e6 }; await S.measureSafe(DOC); await flush();
+  check('a change too small to be read isn\'t told', asked.filter((a) => a[0] === 'publish').length === told);
+  host = { total: 900 * GB, free: 0 }; await S.measureSafe(DOC); await flush();
+  check('its disk is full: it says so', S.safeSpaces.get()[DOC].below === true, JSON.stringify(S.safeSpaces.get()[DOC]));
+  mount(h('view', { style: {} })); await flush(); mount(h(SafesView, { onOpenItem: () => {} })); await flush();
+  check('Passwords shows its bar, its text and why', has(/safes\.space\.open/) && has(/safes\.space\.percent/) && has(/⚠ safes\.space\.below/), JSON.stringify(shown().slice(-20)));
+  slow = true; const before = S.safeSpaces.get()[DOC]; await S.measureSafe(DOC); await flush();
+  check('a disk that doesn\'t answer: what was known stays', S.safeSpaces.get()[DOC] === before);
+  slow = false; host = { total: 900 * GB, free: 400 * GB }; sizes = { size: 4 * GB, disk: 4 * GB };
+  await S.safes.close(DOC); await flush(); await S.measureSafe(DOC); await flush(); await flush();
+  check('closed on a disk that takes its whole size: no bar is made up', S.safeSpaces.get()[DOC]?.part === null && !has(/safes\.space\.percent/), JSON.stringify([S.safeSpaces.get()[DOC], shown().slice(-12)]));
+  check('nothing of it is in the settings', !JSON.stringify(settings.get().safes).includes('used'));
+  lord.fs = disk0;
+  S.safesState.set({}); mount(h('view', { style: {} })); await flush();
+}
+
 // ---- 5. a new safe, without this computer's keyboard and with it ----
 let ask = null, made = null, opened = null;
 const sheets = () => mount(h('view', null, h(SafeSheets, { ask, onAsk: (a) => { ask = a; sheets(); }, onOpened: (p, m) => { opened = m; }, onClosed: () => {}, onMade: (p) => { made = p; } })));
@@ -172,7 +215,7 @@ mount(h('view', null, h(SafesView, { onOpenItem: () => {} }), h(SafePrompt)));
 S.startSafes();
 await flush();
 check('Passwords lists it', shown().includes('Papers') && shown().includes('safes.menu.new') && S.safesListed(), JSON.stringify(shown()));
-check('lord-server has the list for the app: path, name, folder and state only', (() => { const r = JSON.parse(control.published()); return r.length > 0 && r.every((x) => Object.keys(x).join() === 'path,name,where,state'); })(), control.published());
+check('lord-server has the list for the app: path, name, folder, state and three numbers only', (() => { const r = JSON.parse(control.published()); return r.length > 0 && r.every((x) => ['path,name,where,state', 'path,name,where,state,used,max,free'].includes(Object.keys(x).join()) && [x.used, x.max, x.free].every((v) => v == null || Number.isFinite(v))); })(), control.published());
 check('a path that isn\'t in the list is refused', globalThis.__lordSafeAsk('open', '/etc/passwd.safe') === false && globalThis.__lordSafeAsk('format', DOC) === false);
 check('the app\'s Open is the desktop\'s sheet', globalThis.__lordSafeAsk('open', DOC) === true);
 await flush(); await flush();

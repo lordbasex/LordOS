@@ -298,10 +298,11 @@ function NewSafe({ dir: from, mounts, onClose, onMade }) {
             <Row label={tr('safes.new.size')}>
               <View style={{ gap: 4 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.m }}>
-                  <Dropdown width={110} value={chosen} onChange={setSize} options={choices.map((s) => [s, sizeName(s)])} />
+                  <Dropdown width={190} value={chosen} onChange={setSize} options={choices.map((s) => [s, s === M.usualSize(free, place) ? tr('safes.new.suggested', { size: sizeName(s) }) : sizeName(s)])} />
                   <Dim style={{ flex: 1 }}>{tr('safes.new.free', { size: formatBytes(free) })}</Dim>
                 </View>
-                <Dim>{tr(place.full ? 'safes.new.whole' : 'safes.new.grows')}</Dim>
+                <Dim>{tr(place.full ? 'safes.new.whole' : 'safes.new.grows', { size: sizeName(chosen) })}</Dim>
+                {!place.full && M.isLarge(chosen, free) ? <Dim>{tr('safes.new.large')}</Dim> : null}
               </View>
             </Row>
           ) : null}

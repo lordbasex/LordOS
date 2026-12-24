@@ -3,7 +3,7 @@
 // video frame or an audio cover. What comes from outside (PDFs, fonts, archives) is opened by the
 // confined helper lord-doc.
 import * as sdk from '@lordos/sdk';
-import { View, Text, Image, useTheme, formatBytes, DocImage, releaseImage, pdfThumb, fontSample, archive, warmDocs, t as tr } from '@lordos/sdk';
+import { View, Text, Image, useTheme, formatBytes, fileSizeText, DocImage, releaseImage, pdfThumb, fontSample, archive, warmDocs, t as tr } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { Preview, kindLabel } from './views.jsx';
 import { shownFileName } from './names.js';
@@ -46,7 +46,7 @@ function Footer({ e, th, extra }) {
   return (
     <View style={{ alignItems: 'center', gap: 2, paddingTop: 12 }}>
       <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'center' }}>{shownFileName(e)}</Text>
-      <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'center' }}>{[kindLabel(e), e.dir ? '' : formatBytes(e.size), extra].filter(Boolean).join(' · ')}</Text>
+      <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'center' }}>{[kindLabel(e), e.dir ? '' : fileSizeText(e), extra].filter(Boolean).join(' · ')}</Text>
     </View>
   );
 }
