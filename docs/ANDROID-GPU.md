@@ -88,9 +88,17 @@ done
 planes), `droidbuf_headless.sh` (a refused layer never ends the composer's connection), `android_gpu_model_test.mjs` (the plan,
 the watch, the memory), `android_gpu_scene.mjs` (the whole way back, and Settings).
 
-By hand, 2026-12-24, on a virtual machine with a virtio-gpu without 3D that a test build of lord-server offered as a card
-(image b26, `lord-droid` 0.0.4): the System UI kept dying, Android was stopped and started once without the card, the card was
-remembered and the notification shown. **Not tried:** any real card, and so everything the card is for.
+By hand, 2026-12-24, on virtual machines with a virtio-gpu without 3D that a test build of lord-server offered as a card
+(image b26, `lord-droid` 0.0.4):
+
+- Android really started on it: the System UI kept dying, Android was stopped and started once without the card, the card was
+  remembered and the notification shown.
+- Buffers whose import fails (`droidbuf-client android AB24`, with the desktop composing through Mesa's llvmpipe; Android
+  itself drawing with the processor, so that nothing else could fail): refused as Android came up, and refused a minute after
+  a start that had settled, with a window open. Both times one start without the card within 5 s; three more refusals after
+  that changed nothing.
+
+**Not tried:** any real card, and so everything the card is for.
 
 ## Known limits
 
