@@ -34,7 +34,10 @@
 //                               free-space check, then the binder modules
 //   removeAndroid(all)          android-remove data|all; "all" then removes both packages (pkg-remove); the person's
 //                               ~/Android folder stays (it holds the protected From LordOS)
-//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], microgPush }
+//   androidGpuPlan() / setAndroidGpu(choice) / retryAndroidGpu()   the graphics card Android draws on: what the next start
+//                               gives it, the person's choice ('card' | 'cpu'), and a card that failed tried again
+//                               (androidgpumodel.js, docs/ANDROID-GPU.md)
+//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], microgPush, gpu, gpuFailed, gpuTry }
 //   carryMicChoice()            hands an older version's saved microphone choice (settings migration 12) to root once
 //                               (android-mic on), at the desktop's start
 //   startAndroidSys()           the lifecycle (windows → freeze → stop) and the menu bar item (androidstatus.jsx)
@@ -42,9 +45,10 @@
 // Settings → Android is where the person turns it on and off; nothing here runs before Android is installed.
 import { createStore } from './store.js';
 import { admin } from './admin.js';
-import { settings, takeAndroidMicCarry } from './settings.js';
+import { settings, saveSettingsNow, takeAndroidMicCarry } from './settings.js';
 import { windows } from './windows.js';
 import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer, androidRoom, androidSizeOf, androidRemoveNames, androidEntriesShown, ANDROID_IMAGE_PACKAGE, REMOVE_PKG_TRIES, REMOVE_PKG_WAIT_MS, pkgBusyCode, settingsPushAllowed, SETTINGS_SETTLE_MS } from './androidsysmodel.js';
+import { androidRenderOk, androidGpuChoice, gpuMark, gpuPlan, gpuTryNext, gpuWatch, gpuWatchStart, gpuRefused } from './androidgpumodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
 import { androidEntries } from './androidentries.js';
 import { androidLook } from './androidlook.js';
@@ -55,7 +59,7 @@ import { codeError } from './errors.js';
 import { refuseAgentInput } from './handsdeny.js';
 
 export const ANDROID_PACKAGE = 'lordos-bridge-android';
-const EMPTY = { known: false, offered: false, installed: false, images: false, data: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', ready: false, androidBusy: '', microg: false, microgSupported: false, version: null, busy: null, error: null };
+const EMPTY = { known: false, offered: false, installed: false, images: false, data: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', ready: false, androidBusy: '', microg: false, microgSupported: false, version: null, render: '', gpu: null, imageId: '', busy: null, error: null };
 export const androidSys = createStore({ ...EMPTY });
 
 const native = () => (typeof lord !== 'undefined' && lord.android && typeof lord.android.state === 'function' ? lord.android : null);
@@ -75,6 +79,8 @@ export function refreshAndroidSys() {
     // the launcher is up (never frozen before), and what Android itself says it is busy with (lord-droid's busy=)
     ready: st.ready === true, androidBusy: st.busy === 'install' ? 'install' : '',
     microg: st.microg === true, microgSupported: st.microgSupported === true, mic: st.mic === true,
+    // the card it draws on ('' the processor), the one a start could be given, the installed images' stamp (js_droidsys.c)
+    render: androidRenderOk(st.render) ? st.render : '', systemUi: Number(st.systemUi) || 0, refused: Number(st.refused) || 0, gpu: st.gpu && typeof st.gpu === 'object' ? st.gpu : null, imageId: typeof st.imageId === 'string' ? st.imageId : '',
     // the last launched app closed as it opened (lord-droid-wm's launch_failed=, C-1): { pkg, at } (at: unix seconds)
     launchFailed: launchFailedOf(st.launchFailed) };
   // the installed images' version, Android running or not (null: no images, or not recorded since they changed); the
@@ -95,7 +101,7 @@ export function androidPrefs(s = settings.get()) {
   const a = (s && s.android) || {};
   // the microphone choice is root's (android-mic, X28; lord.android.state().mic), never a setting
   return { idleMinutes: idleMinutesOf(a.idleMinutes), background: backgroundList(a.background), stopOnClose: backgroundList(a.stopOnClose),
-    microgPush: a.microgPush === true };
+    microgPush: a.microgPush === true, gpu: androidGpuChoice(a.gpu), gpuFailed: gpuMark(a.gpuFailed), gpuTry: gpuMark(a.gpuTry) };
 }
 export function setAndroidPrefs(patch) {
   settings.set((s) => ({ ...s, android: { ...androidPrefs(s), ...patch } }));
@@ -202,29 +208,120 @@ function apply(ev) {
     freezeAt = at;    // ordered and not in the state yet: an agent's launch must not take Android for running (launchGate)
     return admin.run('android-freeze', 'on', null, { quiet: true }).then(() => { refusedSaid = ''; }, lifeRefused('freeze', idleBefore)).finally(() => { if (freezeAt === at) freezeAt = 0; refreshAndroidSys(); });
   }
+  if (r.action === 'stop') gpuEnd();
   if (r.action === 'stop') return admin.run('android-stop', '', null, { quiet: true }).then(() => { refusedSaid = ''; }, lifeRefused('stop', idleBefore)).finally(refreshAndroidSys);
   return Promise.resolve();
 }
 
-function startArg() {
+function startArg(gpu) {
   let set = {};
   try { set = androidSettingsNow(); } catch (e) { set = {}; }
-  return startArgOf({ set });
+  return startArgOf({ set, gpu });
 }
+const askStart = (arg) => admin.run('android-start', arg, null, { quiet: true })
+  // refused as an invalid argument with the language or time zone in it: a root helper older than this bundle; once
+  // more without them (androidsysmodel.js startRetryArg)
+  .catch((e) => {
+    const again = startRetryArg(arg, e);
+    if (again === null) throw e;
+    console.log('android: android-start refused the language and time zone words (an older root helper?): started without them');
+    return admin.run('android-start', again, null, { quiet: true });
+  });
 function start() {
+  const plan = androidGpuPlan(refreshAndroidSys());
+  const g = plan.render ? gpuBegin(plan) : gpuEnd();
   busy('starting');
-  const arg = startArg();
-  return admin.run('android-start', arg, null, { quiet: true })
-    // refused as an invalid argument with the language or time zone in it: a root helper older than this bundle; once
-    // more without them (androidsysmodel.js startRetryArg)
-    .catch((e) => {
-      const again = startRetryArg(arg, e);
-      if (again === null) throw e;
-      console.log('android: android-start refused the language and time zone words (an older root helper?): started without them');
-      return admin.run('android-start', again, null, { quiet: true });
-    })
-    .then(() => { busy(null); refreshAndroidSys(); })
-    .catch((e) => { life = initial(); busy(null, e); refreshAndroidSys(); throw e; });
+  return askStart(startArg(plan.render))
+    .then(() => { if (g && gw === g) g.w = gpuWatchStart(Date.now(), plan.render, g.refused); busy(null); refreshAndroidSys(); })
+    .catch((e) => { if (g && gw === g) { gpuEnd(); setAndroidPrefs({ gpuTry: null }); } life = initial(); busy(null, e); refreshAndroidSys(); throw e; });
+}
+
+// ---- the graphics card (androidgpumodel.js; docs/ANDROID-GPU.md) ----
+export function androidGpuPlan(st = androidSys.get()) {
+  const p = androidPrefs();
+  return gpuPlan({ offer: st.gpu, imageId: st.imageId, choice: p.gpu, failed: p.gpuFailed, tried: p.gpuTry });
+}
+// the person's choice, for the next start (Settings offers to restart a running Android)
+export function setAndroidGpu(choice) { setAndroidPrefs({ gpu: androidGpuChoice(choice) }); }
+// a card that didn't work is tried again at the next start
+export function retryAndroidGpu() { setAndroidPrefs({ gpu: 'card', gpuFailed: null, gpuTry: null }); }
+
+// The start being watched: { plan, name, w: gpuWatch's state (null until android-start answered), step: 'card' (started
+// with it), 'back' (being started again without it) or 'cpu' (that start being watched), timer }. The timer is set in the
+// start itself, so its runs have the start's own origin (js_prelude.h): the person's, or the desktop's.
+let gw = null;
+// the start that worked and still runs on the card: its first window may open much later, and its buffers be refused then
+let cardRun = null;
+function gpuEnd() {
+  cardRun = null;
+  if (gw) clearInterval(gw.timer);
+  gw = null;
+  return null;
+}
+function gpuBegin(plan, adopted) {
+  gpuEnd();
+  const g = { plan, name: (androidSys.get().gpu || {}).name || '', refused: androidSys.get().refused || 0, w: null, step: 'card', timer: 0 };
+  // on the disk before Android touches the card: a computer that hangs with it finds the count at the next start
+  if (!adopted) { setAndroidPrefs({ gpuTry: gpuTryNext(androidPrefs().gpuTry, plan) }); try { saveSettingsNow('queued'); } catch (e) { /* saved in 300 ms */ } }
+  g.timer = setInterval(() => gpuTick(g), 1000);
+  gw = g;
+  return g;
+}
+function gpuTick(g) {
+  if (gw !== g || !g.w || g.step === 'back') return;
+  const r = gpuWatch(g.w, refreshAndroidSys(), Date.now());
+  g.w = r.w;
+  if (r.verdict === 'wait') return;
+  if (g.step === 'cpu') {
+    gpuEnd();
+    if (r.verdict === 'ok') {
+      // Android works without the card: the card is what failed. Remembered, and said once
+      setAndroidPrefs({ gpuFailed: { card: g.plan.card, image: g.plan.image }, gpuTry: null });
+      notify({ app: 'settings', title: t('android.gpu.fellBackTitle'), body: t('android.gpu.fellBack', { card: g.name || t('android.gpu.card') }), sticky: true });
+    } else {
+      setAndroidPrefs({ gpuTry: null });         // it doesn't start either way: nothing learnt about the card
+      if (r.verdict === 'failed') busy(null, codeError('android.startFailed'));
+    }
+    return;
+  }
+  if (r.verdict !== 'failed') {
+    // it works, or what runs is another start's: either way this one got its answer
+    gpuEnd();
+    setAndroidPrefs({ gpuTry: null });
+    if (r.verdict === 'ok') cardRun = g;
+    return;
+  }
+  console.log(`android: it didn't finish starting on ${g.plan.render} (${g.plan.card}, ${r.why}); started once more without the graphics card`);
+  gpuBack(g);
+}
+// the lifecycle's tick: Android running on the card since a start that worked, and lord-server can't take its buffers
+function gpuLate(st) {
+  const g = cardRun;
+  if (!g || gw) return;
+  if (!st.running || st.render !== g.plan.render) { cardRun = null; return; }
+  if (!gpuRefused(st, g.refused)) return;
+  gpuBegin(g.plan, true).w = gpuWatchStart(Date.now(), g.plan.render, g.refused);     // judged at its next look: 'buffers'
+}
+// stopped, then started without the card. An answer that comes after the person's Stop (gw is another's) changes nothing
+async function gpuBack(g) {
+  g.step = 'back';
+  busy('starting');
+  try {
+    if (refreshAndroidSys().running) await admin.run('android-stop', '', null, { quiet: true });
+    if (gw !== g) return;
+    await askStart(startArg(''));
+    if (gw !== g) return;
+    g.w = gpuWatchStart(Date.now());
+    g.step = 'cpu';
+    busy(null);
+  } catch (e) {
+    if (gw !== g) return;
+    // refused while an AI agent's input is the last (as the lifecycle's own stop): asked again at the next tick
+    if (refusedBy(e)) { g.step = 'card'; return; }
+    gpuEnd();
+    setAndroidPrefs({ gpuTry: null });
+    busy(null, e);
+  } finally { refreshAndroidSys(); }
 }
 
 // whose input is being handled: an AI agent's (lord.hands.injecting; false without Hands, or when it can't be asked)
@@ -290,7 +387,7 @@ export function whenAndroidReady(everyMs = 500) {
   return new Promise((resolve) => {
     let w = launchWaitStart(Date.now());
     const look = () => {
-      const r = launchWait(w, refreshAndroidSys(), Date.now());
+      const r = launchWait(w, { ...refreshAndroidSys(), switching: !!gw }, Date.now());
       w = r.w;
       if (r.verdict === 'wait') setTimeout(look, everyMs);
       else resolve(r.verdict);
@@ -300,6 +397,9 @@ export function whenAndroidReady(everyMs = 500) {
 }
 
 export function stopAndroid() {
+  gpuEnd();
+  // stopped by the person before the start was judged: not a start that never got an answer
+  if (androidPrefs().gpuTry) setAndroidPrefs({ gpuTry: null });
   busy('stopping');
   const at = opened;
   return holdStop().then(() => (opened !== at ? null : admin.run('android-stop', ''))).then(() => { if (opened === at) life = initial(); busy(null); refreshAndroidSys(); },
@@ -394,6 +494,7 @@ async function removePackages(names, pause = wait) {
 
 // { wait }: how pkg-remove's retries wait (tests: android_offer_scene.mjs, without the real 3 s)
 export async function removeAndroid(all, { wait: pause = wait } = {}) {
+  gpuEnd();
   busy('removing');
   try {
     // "all": refused with android.pkgBusy, before anything is touched, while another package job holds dpkg's locks
@@ -417,6 +518,11 @@ export function startAndroidSys(registerItem) {
   const st = refreshAndroidSys();
   if (st.installed) carryMicChoice();
   life = step(life, { type: 'sync', running: st.running, frozen: st.frozen, ready: st.ready, now: Date.now() }).state;
+  // a start on the card not judged yet when this context began (a theme switch): judged here
+  if (st.running && st.render && (!st.ready || androidPrefs().gpuTry)) {
+    const p = gpuPlan({ offer: st.gpu, imageId: st.imageId });
+    if (p.render === st.render) gpuBegin(p, true).w = gpuWatchStart(Date.now(), p.render, st.refused);
+  }
   let last = -1;
   windows.subscribe(() => {
     const n = androidWindows();
@@ -443,6 +549,7 @@ export function startAndroidSys(registerItem) {
       apply({ type: 'tick', now, idleMinutes: p.idleMinutes, background: keepsAndroidRunning(p, s.microg), busy: !!s.androidBusy || jobsBusyNow() });
     }
     follow(s);
+    gpuLate(s);
     nextAt = now + (s.running ? 5000 : 30000) - 500;
   };
   setInterval(tick, 5000);
