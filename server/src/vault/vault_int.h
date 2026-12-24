@@ -20,7 +20,7 @@ typedef struct {
     const char *file;          /* name in the vaults folder */
     int unlocked;
     VHeader h;                 /* slots (also when locked, if the file exists) */
-    int exists;                /* 0: there is none, and only when the system says so (ENOENT); 1: there is; -1: there is, or may be, and it can't be
+    int exists;                /* 0: there is none, and only when the system says so (ENOENT, and no link to nowhere); 1: there is; -1: there is, or may be, and it can't be
                                 * read now (damaged, its permissions, too many files). Only 0 may lead to making one or to "no keys" */
     uint8_t *vk;               /* 32 bytes in smem; NULL when locked */
     VModel m;

@@ -81,6 +81,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [PASSWORDS.md](PASSWORDS.md) | Passwords and the system keyring |
 | [PASSWORDS-KDBX.md](PASSWORDS-KDBX.md) | The Passwords vault as a KeePass file (.kdbx) in a folder the person chooses: format, saving, merging, converting |
 | [PASSWORDS-YUBIKEY-TEST.md](PASSWORDS-YUBIKEY-TEST.md) | Trying a real security key with that vault, by hand |
+| [PASSWORDS-BROWSER.md](PASSWORDS-BROWSER.md) | Design, not approved: Passwords in the browsers, through KeePassXC's published protocol and an extension of our own |
 | [COMPLIANCE.md](COMPLIANCE.md) | Licence compliance, the SBOM, and the standards our processes align with |
 | [SOURCE-OFFER.md](SOURCE-OFFER.md) | The written offer for the source of the GPL programs in the images, and each image's list of source packages |
 | [../SECURITY.md](../SECURITY.md) | How to report a vulnerability |

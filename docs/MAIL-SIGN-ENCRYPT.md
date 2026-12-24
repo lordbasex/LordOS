@@ -180,7 +180,7 @@ The design it follows:
 2. **New closed `lord-vault` verbs**: `mailkey-put` (store key bytes `lord-mailpriv` made or imported, from its fd),
    `mailkey-take` (write one `mailkeys` entry's private key into a pipe lord-server gives it, for one job),
    `mailkey-backup` (hand the key bytes and the passphrase typed in the vault's window to `lord-mailpriv`'s export job,
-   each by fd), `mailkey-revoke`; and the vault refusing every other way to read that field (reveal, copy, Secret
+   each by fd; since 0.8.10.4 the encrypted copy comes back to the vault, which writes it once its file is chosen), `mailkey-revoke`; and the vault refusing every other way to read that field (reveal, copy, Secret
    Service, `lord.keyring`, Hands). `lord-vault` only stores and hands out key bytes.
 3. **Key files are parsed in `lord-mailpriv`, not in `lord-vault`** (changed at approval): OpenPGP secret keys (`.asc`)
    and PKCS #12 (`.p12` / `.pfx`) at import, and the encrypted-backup formats at export; the passphrase typed in the

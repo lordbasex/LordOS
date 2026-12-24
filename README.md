@@ -57,10 +57,12 @@ started ([`results/0.8.5-beta/vmware-fusion`](results/0.8.5-beta/vmware-fusion))
 
 ## Get LordOS
 
-The latest release is **[0.8.10.3-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.3-beta)**
-(2026-12-23), with new amd64 images; installed systems get it through Store → Updates and `apt`. Android apps
-are not available yet: they appear by themselves in Settings when their packages are published. Until its arm64 images are published, the arm64 images below are
-[0.8.10.1-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta)'s. Releases are signed and published on [GitHub Releases](https://github.com/lordbasex/LordOS/releases)
+The latest release is **[0.8.10.4-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.4-beta)**
+(2026-12-24), an update of fixes with no new images: installed systems get it through Store → Updates and `apt`. To install
+LordOS, use the images below and then update from the Store: the amd64 ones are
+[0.8.10.3-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.3-beta)'s and the arm64 ones
+[0.8.10.1-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta)'s (arm64 has nothing newer yet).
+Releases are signed and published on [GitHub Releases](https://github.com/lordbasex/LordOS/releases)
 and on [lordos.org](https://lordos.org/#download). Before you download, see
 [what LordOS needs](https://lordos.org/requirements/) and
 [how to run it in a virtual machine](https://lordos.org/virtual-machine/).
@@ -72,6 +74,12 @@ and on [lordos.org](https://lordos.org/#download). Before you download, see
 - **Raspberry Pi 5:** a ready-to-flash image for SD card or NVMe, `lordos-0.8.10.1-rpi5-arm64.img.xz`,
   with fan control and our own kernel. The Raspberry Pi 5 and the Raspberry Pi 500 (same image) are the supported boards.
 - **Already running LordOS?** It updates in place from the signed repository on lordos.org.
+- **Android apps (beta), on x86-64 PCs with LordOS 0.8.10.3 or later:** Settings → Android → *Turn on Android apps*, then
+  install them from the Store. They come as two packages of their own, about 0.6 GB to download and 2.6 GB installed, with
+  no new LordOS version; if Settings still says "Soon", press Check for updates in Store → Updates. Not for arm64 or the
+  Raspberry Pi. Android draws with the processor, not the graphics card, so games and heavy 3D aren't for it; apps built only
+  for ARM don't install; and it has been tested on virtual machines only so far
+  ([`docs/ANDROID-IMAGE-PACKAGE.md`](docs/ANDROID-IMAGE-PACKAGE.md)).
 - **Already on Debian 13?** Install LordOS on top of your current system with one command:
 
   ```sh

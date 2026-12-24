@@ -25,7 +25,7 @@ static int fails, total;
 static void (*crypto)(uint32_t, const char *, size_t, int *, int);
 static pthread_mutex_t mu_ = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cv_ = PTHREAD_COND_INITIALIZER;
-static char got[4096], text[4096];
+static char got[16384], text[4096];
 static int answered;
 void mail_set_crypto_hook(void (*fn)(uint32_t id, const char *json, size_t len, int *fds, int nfds)) { crypto = fn; }
 int mail_crypto_reply(uint32_t id, const char *json, int fd) {
@@ -42,6 +42,8 @@ int mail_crypto_reply(uint32_t id, const char *json, int fd) {
 int mail_account_info(const char *id, MailAcctInfo *o) { memset(o, 0, sizeof *o); snprintf(o->id, sizeof o->id, "%s", id); snprintf(o->email, sizeof o->email, "ana@example.test"); return 0; }
 int mailkeys_take_grant(const char *a, int w) { (void)a; (void)w; return 1; }
 int mailkeys_acct_ok(const char *a) { return a && a[0]; }
+
+static int sh(const char *f, ...);
 
 /* ---- the Passwords app's channel ---- */
 static int app = -1;
@@ -88,6 +90,22 @@ static const char *decrypt(const char *kind, const char *file) {
     return got;
 }
 static int opens(const char *kind, const char *file) { decrypt(kind, file); int r = strstr(text, "for ana only") != NULL; if (!r) printf("  %s: %s\n", kind, got); return r; }
+/* the public keys Mail is given to choose from and to send to people, asked as lord-maild does */
+static const char *maillist(void) {
+    const char *j = "{\"job\":\"list\"}";
+    pthread_mutex_lock(&mu_);
+    answered = 0;
+    crypto(2, j, strlen(j), NULL, 0);
+    struct timespec t;
+    clock_gettime(CLOCK_REALTIME, &t);
+    t.tv_sec += 20;
+    while (!answered && !pthread_cond_timedwait(&cv_, &mu_, &t)) {}
+    pthread_mutex_unlock(&mu_);
+    return got;
+}
+/* an exported copy: made first, then written in the file */
+static int made(const char *eid, const char *pass) { char j[200]; snprintf(j, sizeof j, "{\"op\":\"mailkey-backup\",\"eid\":\"%s\",\"pass\":\"%s\"}", eid, pass); return good(ask(j, -1)); }
+static int kept(const char *eid, int fd) { char j[200]; snprintf(j, sizeof j, "{\"op\":\"mailkey-backup\",\"eid\":\"%s\",\"made\":true}", eid); return good(ask(j, fd)); }
 static int says(const char *kind, const char *file, const char *code) { char c[60]; snprintf(c, sizeof c, "\"error\":\"%s\"", code); return strstr(decrypt(kind, file), c) != NULL; }
 static int count(const char *s, const char *w) { int n = 0; for (; (s = strstr(s, w)); s++) n++; return n; }
 
@@ -113,12 +131,11 @@ static int part_after(void) {
     snprintf(j, sizeof j, "{\"op\":\"get\",\"id\":\"%s\",\"reveal\":false}", eid[0]);
     ok(strstr(ask(j, -1), "\"k\":\"private_key\",\"t\":\"hidden\",\"has\":false"), "and its page");
     ok(says("pgp", "m.pgp", "key-lost") && says("smime", "m.der", "key-lost"), "Mail is told that the key lost it, not that there is none");
+    ok(count(maillist(), "\"lost\":true") == 2, "and its list says it of both, so it offers neither");
     int pgp = 0;
     for (int i = 0; i < 2; i++) {
-        int f = memfd_create("b", 0);
         snprintf(j, sizeof j, "{\"op\":\"mailkey-backup\",\"eid\":\"%s\",\"pass\":\"12345678\"}", eid[i]);
-        ok(strstr(ask(j, f), "\"key-lost\""), "there is no copy to export");
-        close(f);
+        ok(strstr(ask(j, -1), "\"key-lost\""), "there is no copy to export, and no file was asked for");
         snprintf(j, sizeof j, "{\"op\":\"get\",\"id\":\"%s\",\"reveal\":false}", eid[i]);
         if (!strstr(ask(j, -1), "\"kind\":\"pgp\"")) continue;
         pgp = 1;
@@ -131,6 +148,30 @@ static int part_after(void) {
     l = ask("{\"op\":\"list\"}", -1);
     ok(!count(l, "keyLost") && count(l, "\"cat\":\"mailkeys\"") == 2, "two keys, whole: each in the place of the one that was lost");
     ok(opens("pgp", "m.pgp") && opens("smime", "m.der"), "the messages from before open again");
+    ok(!strstr(maillist(), "lost") && count(got, "\"pub\":\"-----BEGIN") == 2, "Mail's list has them whole");
+    /* a copy: nothing is written in the person's file until it is made */
+    for (p = l; (p = strstr(p, "{\"id\":\"")); p += 7) {
+        char e[40], f2[] = "copy";
+        snprintf(e, sizeof e, "%.32s", p + 7);
+        snprintf(j, sizeof j, "{\"op\":\"get\",\"id\":\"%s\",\"reveal\":false}", e);
+        if (!strstr(ask(j, -1), "\"kind\":\"pgp\"")) continue;
+        int f = open(f2, O_RDWR | O_CREAT | O_TRUNC, 0600);
+        struct stat st;
+        ok(!kept(e, f) && !fstat(f, &st) && !st.st_size, "no copy to keep before it is made");
+        ok(made(e, "new pass 1"), "the copy is made without a file");
+        ok(!kept(eid[0][0] && strcmp(eid[0], e) ? eid[0] : "x", f), "it is of that key only");
+        ok(made(e, "new pass 1") && kept(e, f) && !fstat(f, &st) && st.st_size > 200, "then it is written");
+        ok(!kept(e, f), "once");
+        close(f);
+        ok(made(e, "new pass 1") && good(ask("{\"op\":\"lock\"}", -1)), "made, and Passwords locks while the file is chosen");
+        f = open(f2, O_RDWR | O_CREAT | O_TRUNC, 0600);
+        ok(kept(e, f) && !fstat(f, &st) && st.st_size > 200, "it is still written: it is the encrypted copy");
+        close(f);
+        f = open("/dev/full", O_WRONLY);
+        ok(good(ask(UNLOCK, -1)) && made(e, "new pass 1") && !kept(e, f), "a disk that is full is said");
+        close(f);
+        ok(!sh("mkdir -m 700 g2 && GNUPGHOME=\"$PWD/g2\" gpg --batch --pinentry-mode loopback --passphrase 'new pass 1' --import copy && GNUPGHOME=\"$PWD/g2\" gpg --batch --pinentry-mode loopback --passphrase 'new pass 1' -d m.pgp | grep -q 'for ana only'; r=$?; GNUPGHOME=\"$PWD/g2\" gpgconf --kill all; exit $r"), "gpg opens a message with it");
+    }
     ok(good(ask("{\"op\":\"lock\"}", -1)) && good(ask(UNLOCK, -1)), "locked and opened");
     ok(opens("pgp", "m.pgp") && opens("smime", "m.der"), "and they still open");
     return fails;

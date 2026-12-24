@@ -3,7 +3,7 @@
 The technical paper (https://lordos.org/paper/, `docs/PAPER.md`) makes claims about LordOS. This page was
 written against its 0.8.0 edition and lists each claim with how it is checked today and its state in 0.8.5, with rows added for the
 0.8.6 edition (published with the 0.8.6-beta release on 2026-10-30) and for what the paper marks in 0.8.7, and one section per 0.8.8.x release up to 0.8.8.9 (2026-11-15), and one for 0.8.9 (2026-11-18; the 0.8.8.10 pre-release
-never shipped) and each 0.8.9.x release up to 0.8.9.6.3 (2026-11-30), one for 0.8.10 and one for 0.8.10.1 (both 2026-12-07), one for 0.8.10.2 (2026-12-21) and several for 0.8.10.3 (2026-12-23, the latest release; the paper's current edition), so anyone can see what is proven, what was measured once and what is not tested. **The rows marked
+never shipped) and each 0.8.9.x release up to 0.8.9.6.3 (2026-11-30), one for 0.8.10 and one for 0.8.10.1 (both 2026-12-07), one for 0.8.10.2 (2026-12-21) and several for 0.8.10.3 (2026-12-23) and one for 0.8.10.4 (2026-12-24, the latest release; the paper's current edition), so anyone can see what is proven, what was measured once and what is not tested. **The rows marked
 Outdated were corrected in the paper's 0.8.5 edition (2026-10-26; published with the 0.8.5-beta release on
 2026-10-27)**, which also separates whole-system
 memory from a process's RSS (§7.1) and points to versioned results (§11.5, `docs/RESULTS.md`).
@@ -372,6 +372,22 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 5.1 | A paused Cloud account sends nothing to its provider: no mount retries, check listing, quota call, background listing or change polling (#194) | Test (`cloud-test` `t_pause`: `cloud_bring_up_ok` and the `vfs/poll-interval` call) | Not yet with a real Google account or a packet capture |
 | 5.1 | The package installs `assets/cloud/providers.json`, so verified providers read verified (#195) | Test (`cloud_model_test.mjs`: mkdeb.sh installs `assets/cloud`, the fallback) | Not yet in a built .deb |
 
+## 0.8.10.4: fixes, with no new images (the paper's edition of 2026-12-24)
+
+The paper names 0.8.10.4 Beta as the latest release and says that it is packages only: the images stay 0.8.10.3 Beta's
+(amd64) and 0.8.10.1 Beta's (arm64).
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5.1, 6.10 | Mail's OpenPGP and S/MIME private keys are kept in the vault. **Wrong from 0.8.10 to 0.8.10.3**: the file was written without them | Test (`build/vault-roundtrip-test`: every field of every kind of item before and after the vault is written, locked and opened) | Holds since 0.8.10.4; the paper says what was wrong |
+| 5.1, 6.10 | A key that lost its private part is marked, is never chosen, offered nor sent (its public part neither), and is put back by importing the same key | Test (`build/mailkey-lost-e2e`, with a vault that lost it; `mail_crypto_model_test.mjs`, `mail_compose_scene.mjs`, `build/cryptod-test`, `passwords_lostkey_scene`); by hand in a virtual machine updated from 0.8.10.3 | Holds |
+| 5.1 | A message set to be signed or encrypted never leaves in clear because the keys can't be read. **Wrong from 0.8.10 to 0.8.10.3** with Passwords locked | Test (`mail_compose_scene.mjs`, 8 of its checks fail without the change; `mail_crypto_model_test.mjs`) | Holds since 0.8.10.4 |
+| 6.10 | A vault made with only a security key opens with it, and a late touch replaces nothing | Test (`build/vault-fido-test`, a software authenticator) | Holds in the test; no real security key tried |
+| 6.5 | The Open and Save dialog hands over the regular file that was picked: no link followed for saving, nothing emptied before it is checked | Test (`build/broker-restrict-test`) | Holds |
+| 3.2 | A full-screen app's buffer is imported through GBM and a refusal at any step is composed (#573) | Test (`build/scanout-test`, a model of the kernel's handles and of GBM, and on each render node with the real Mesa, offscreen) | Holds in the test and on an Intel UHD 630 and a Radeon RX 580, offscreen; not tried on the reported Intel HD 4000 |
+| 10.1 | A hostile `.kdbx` can't take all the memory of the Passwords helper | Test (`build/kdbxw-test`) | Holds |
+| 8 | Settings → Appearance: the style in use stays at the top (#587) | Test (`appearance_bar_scene.mjs`, `settings_appearance_scene`) | Holds |
+
 ## 0.8.10.3: icons of the desktop's places and disks (#410; the paper's edition of 2026-12-22)
 
 | Section | Claim | Evidence | Verdict |
@@ -402,10 +418,24 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 4.2 | Loading the theme is linear in its number of variables | Test (`build/qjs-scale-test`: 40,000 variables at most 8 times the processor time of 10,000 and under 5 s; 18 times and 9.0 s without the patch) | Holds |
 | 4.2 | Settings → Session shows what opens at login and how long the desktop took | Test (`tests/login_items_model_test.mjs`); the page itself by hand with `tests/app_scene_headless.sh settings_session_scene` (headless, English and Arabic, the startup numbers stubbed) | Partly tested |
 
+## Android apps available: the two packages, after 0.8.10.4
+
+`lordos-android-image` 17.0+b26 and `lordos-bridge-android` 0.0.4 were published in the APT repository with no new LordOS
+version. The abstract, §5.1, §10.1, §10.2 and §10.3 stopped saying "not available yet". The rows of the next section still say what was
+checked and how.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 0, 10.3 | Android apps can be turned on, on x86-64 PCs with 0.8.10.3 or later, once the repository carries both packages; the switch and the Store's section appear after a check for updates, "Soon" until then | Test (`tests/android_offer_scene.mjs`, `tests/android_sys_model_test.mjs`); on a system: `apt-cache policy lordos-android-image lordos-bridge-android` | Holds from the packages' publication |
+| 10.3 | About 0.6 GB to download and 2.6 GB installed | Measured on build b25b (`docs/ANDROID-IMAGE-PACKAGE.md`: `.deb` 630,506,048 bytes, `Installed-Size` 2,605,004 KiB); the switch shows the engine's plan for the published build | Measured on b25b; b26's numbers to confirm |
+| 10.2, 10.3 | Android draws with the processor, apps built only for ARM don't install, the camera and the location don't reach it | Code (`sdk/androidsysmodel.js` `startArgOf` passes no `gpu=`; the Store's ABI check, `build/astore-test`, `build/acomm-test`) | Holds (code) |
+| 10.3 | After several crashes in a row, another Android app's window can sometimes come to the front | LordBridge's `boot-check.sh`, "crash three times with another app open": failed in one run of build 26 and passed in the repeats, and in 2 of 12 repeats of b25b (LordBridge's `docs/ANDROID-IMAGE.md`) | Known problem, open |
+| 10.3 | Tested on virtual machines only | By hand and `boot-check.sh`, on virtual machines without a graphics card | **Untested** on real hardware |
+
 ## 0.8.10.3 (first in the paper's edition of 2026-12-07, in development): Android apps
 
 0.8.10.3 Beta (2026-12-23) carries LordOS's side of it, on x86-64 PCs only. The packages `lordos-android-image` and
-`lordos-bridge-android` are not published yet, so nobody can turn it on. §10.3 was written again for that edition: what is
+`lordos-bridge-android` were not published with it, so nobody could turn it on then (published later: the section above). §10.3 was written again for that edition: what is
 ready, what is missing, and a paragraph on what was tried and what was not. The rows below keep the dates and states of the time each part was written; the one that answers for all of them
 is the first. Nothing here was tried on real hardware by the project.
 

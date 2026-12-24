@@ -319,7 +319,7 @@ export function RecoveryView({ code, onDone }) {
         <Text style={{ fontSize: 15, fontWeight: 600, color: th.text, fontFamily: 'monospace', textAlign: 'center', lineHeight: 22 }}>{code}</Text>
       </View>
       <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
-        {!appMode && <Button small label={t('passwords.recovery.print')} onClick={() => print.open({ title: t('passwords.recovery.printTitle'), text })} />}
+        {!appMode && <Button small label={t('passwords.recovery.print')} onClick={() => print.open({ title: t('passwords.recovery.printTitle'), text, secret: true })} />}
         <Button small label={t('passwords.recovery.save')} onClick={() => setSaving(true)} />
       </View>
       <Check on={ok} onChange={setOk} label={t('passwords.recovery.confirm')} />

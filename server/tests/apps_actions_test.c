@@ -12,6 +12,7 @@
 #include "sec/perms.h"
 #include "sec/restrict.h"
 
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -132,6 +133,33 @@ int main(void) {
     snprintf(path, sizeof path, "%s/spaced", home);
     CHECK("its Exec ran", appeared(path));
     CHECK("the raw name with spaces is not an id", apps_launch("Lord Spaced App") != 0);
+
+    /* an entry written in the same step of the kernel's clock as our last read (the folder's time doesn't change): seen at
+     * the next read; a folder that settled is not read again */
+    {
+        char dir[512], late[600];
+        struct stat st;
+        const DesktopApp *l3;
+        snprintf(dir, sizeof dir, "%s/.local/share/applications", home);
+        snprintf(late, sizeof late, "%s/lord-touch.desktop", dir);
+        f = fopen(late, "w");
+        if (f) fclose(f);
+        stat(dir, &st);
+        apps_list("en", &l3);
+        snprintf(late, sizeof late, "%s/lord-late.desktop", dir);
+        f = fopen(late, "w");
+        if (f) { fprintf(f, "[Desktop Entry]\nType=Application\nName=Late\nExec=/usr/bin/true\n"); fclose(f); }
+        struct timespec same[2] = { st.st_mtim, st.st_mtim }, wait = { 0, 120 * 1000 * 1000 };
+        utimensat(AT_FDCWD, dir, same, 0);
+        int m = apps_list("en", &l3), got = 0;
+        for (int i = 0; i < m; i++) if (!strcmp(l3[i].id, "lord-late")) got = 1;
+        CHECK("an entry written as the folder was being read shows at the next read", got);
+        nanosleep(&wait, NULL);
+        apps_list("en", &l3);
+        const DesktopApp *kept = l3;
+        apps_list("en", &l3);
+        CHECK("a settled folder is read once", kept == l3);
+    }
 
     /* a web address for the browser (lord.apps.launchUri): Cloud's GitHub issue form with its report is ~1.5 KB (#79) */
     snprintf(path, sizeof path, "%s/.local/share/applications/lord-web.desktop", home);

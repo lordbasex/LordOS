@@ -10,6 +10,81 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Android apps are available (two packages, no new LordOS version)
+
+- **Android apps can be turned on, as a beta, on 64-bit PCs (x86-64) with LordOS 0.8.10.3 or later.** Their two packages are
+  in LordOS's signed APT repository: `lordos-android-image` 17.0+b26 (LordOS's own Android 17, based on LineageOS 24.0, build
+  26, the first signed release build) and `lordos-bridge-android` 0.0.4 (its launcher, made in LordBridge, a separate project). LordOS
+  itself doesn't change: 0.8.10.4-beta is still the latest release, and what its notes and 0.8.10.3-beta's say about Android
+  not being available was true until these packages came out.
+  - *Turning them on:* update to 0.8.10.3 or later (Store → Updates), then Settings → Android → "Turn on Android apps". It
+    needs an administrator, downloads about 0.6 GB and takes about 2.6 GB on the disk; the switch shows the exact sizes. The
+    switch and the Store's Android apps appear by themselves after LordOS's next check for updates, once a day; if Settings
+    still says "Soon", press Check for updates in Store → Updates. New images and launchers arrive there too. "Remove Android
+    Completely" takes it all away and leaves `~/Android`.
+  - *Its limits:* x86-64 PCs only, not arm64 nor the Raspberry Pi. Android draws with the processor, because LordOS doesn't pass
+    it the graphics card, so games and heavy 3D aren't for it. Apps built only for ARM don't install. The camera and the
+    location don't reach it. If an app crashes several times in a row, the window of another Android app can sometimes come
+    to the front.
+  - *What was tested:* virtual machines only. The project hasn't tried it on a real computer with a graphics card yet.
+- **README, the site and the paper say so:** the FAQ's two questions on Android, the Desktops and Private by design pages, the
+  licenses page, the paper (abstract, §5.1, §10.1, §10.2 and §10.3), `docs/PAPER-VALIDATION.md`, `docs/ROADMAP.md`,
+  `docs/LORDBRIDGE.md` and `docs/ANDROID-IMAGE-PACKAGE.md`.
+
+### Fixed
+
+- **The Passwords vaults' folder is protected also when it is reached through a link.** With `~/.local`, `~/.local/share` or
+  the folder itself moved to another disk and a link left in its place, Files and the other apps could rename, move or
+  delete the encrypted vault there, or write over it: the check compared the path with the link's name. They couldn't read
+  what is in it without its password. Now the folder is
+  recognised by what it is (device and inode) wherever the link leads at that moment, so a disk connected later or a link
+  changed while running count too, and the folder the Passwords helper has open stays protected (`server/src/fsops.c`,
+  `vault/vclient.c`; `build/fsops-test`).
+- **Files → Network: an account whose user name is an e-mail address signs in to a shared folder.** Listing the folders took the
+  address and mounting one refused it. The remote user name may have "@" and "+" now; the domain, and everything else on the
+  root side, keeps its strict set. Not tried against the real server it was reported on. By ffabiomc (#390, #397; `build/lan-test`).
+- **Japanese input: katakana comes before hiragana for a reading the dictionary doesn't have, or one with a long-vowel
+  mark**, which is most likely a loanword. By yokotato (#537, #586).
+- **Turkish: clearer texts for the browsers' tabs in the title bar.** By Alphan Özcan (#393).
+- **An app just installed always shows in the launcher.** The list of apps was read again only when its folder's time had
+  changed, and that time advances in steps of up to 10 ms: an entry written as the list was being read stayed out of the
+  launcher, the search and the Store until something else changed there ("android.noLauncherEntry" when opening an Android
+  app just installed). A list read less than 50 ms after a change is no longer kept (`server/src/apps.c`; test in
+  `build/apps-actions-test`). `lordos-bridge-android` 0.0.4 avoids it on 0.8.10.3 and 0.8.10.4.
+- **A recovery key's print dialog is the person's alone.** The window with Passwords' recovery key is closed to agents (Hands) and out of every
+  capture; its Print button passed the key to the system's print dialog, which wasn't. Now that dialog is too, and it doesn't offer "Save as PDF", which left
+  the key in Documents. In the released versions Passwords runs in its own process, where that button isn't shown (`sdk/printdialog.jsx`).
+- **A user's program could stop everybody from signing in when `lord-sessiond` started, or pass for a session.** After a restart (an update
+  of LordOS, for one) `lord-sessiond` looks for the sessions that are still open. It did so by connecting to each user's own session
+  socket and waiting. A program of a user's listening there without accepting held it for good, before the login screen came up; and one that
+  answered was listed as that user's session. Now it asks the kernel: a session is the child of the process with which `lord-sessiond`
+  itself waits for it. Nothing that a user can answer or hold up is asked, sessions that were open are taken back as before, and the ones of
+  user ids past 1099, which it didn't look for, are too. Every version up to 0.8.10.4 has the bug (`server/src/remote/adopt.c`; `build/adopt-test`).
+- **Security: signing in could hand the typed password, the screen and the keyboard to another program of the same account.** It needed a program
+  already running in that account on this computer when its owner signed in on the monitor. It could then get that account's password as typed,
+  and the graphics card and input devices for as long as it had the screen. It didn't give one account another's password by itself, and it couldn't be
+  done from the network without an account. Now `lord-sessiond` only signs people in to the session it started itself, and never waits for a program of theirs.
+  Every version up to 0.8.10.4 has the bug (`server/src/remote/adopt.c`; `build/adopt-test`).
+- **Logs: a line written while a helper writes too stays whole and in its own file.** lord-server sent each line to its log
+  as its first letter and then the rest, and a helper process writing between the two (they share the log's pipe) made
+  two wrong lines: "jsandbox-helper..." and, in `compositor.log` instead of `shell.log`, "s: theme ... loaded". Nothing
+  else was affected. Lines now go out in one write (`server/src/lordlog.c`), and so does the helpers' line about their
+  sandbox (`server/src/sec/sandbox.c`), which was cut at 128 bytes. Test: `build/lordlog-test` with a helper writing
+  beside the shell; without the change about 250 of 700 lines went to the wrong file.
+
+### Documentation
+
+- **Passwords in the browsers: the design, and an extension of our own against a stand-in (`docs/PASSWORDS-BROWSER.md`,
+  `assets/browser/passwords/`). In development: not approved, not in the package, connected to nothing.** The design compares
+  answering the published protocol of an existing open-source extension with an extension of LordOS's, and proposes one program for both; it
+  lists how each browser can get the extension on Linux, what the stores ask for and the approvals it needs. The
+  extension (Manifest V3, one source for Chromium and Firefox, no library, no network, en/es/pt) finds sign-in fields,
+  shows the menu, fills one login after a click (in Firefox confirmed in the toolbar's popup), offers to save and update, suggests passwords and writes 2FA codes, talking
+  only to a stand-in with invented logins. Tests: `pwext_match_test`, `pwext_detect_test`, `pwext_background_test` and `pwext_approval_test` in
+  `make test`, and `tests/pwext/browser.mjs` in a real Chromium and Firefox on a test VM.
+- `docs/VIDEO.md`: Debian's Firefox ESR does take an unsigned extension from its system folder; what refused ours was the
+  policy.
+
 ### Added
 
 - **Passwords can keep the vault in a `.kdbx` file, in the folder you choose.** It is a standard file: other password
@@ -33,20 +108,43 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **No other LordOS app can read, change, move, lend or share the vault's file**, whatever its name or the folder it is
   reached through, and a machine isn't given a folder that has it, not even to read. The vault can't be put in a folder
   shared with a machine either.
-- **Flatpak apps don't see the vault's file**, those allowed to see your whole home folder or other disks included. An app from
-  the Store that synchronises that folder doesn't synchronise the vault.
+- **Flatpak apps can't open the folder the vault is in**, those allowed to see your whole home folder or other disks included. A
+  folder for the vault alone is best, and Passwords says so when you choose another one. An app from the Store that synchronises
+  that folder doesn't synchronise the vault. The vault can't be loose in your home folder.
 - Mail's private keys don't go in that file: they stay in a small vault of their own in LordOS's folder, opened by the
   first one. If you take only the `.kdbx` to another computer, export those keys apart.
 
   (`docs/PASSWORDS-KDBX.md`; `vault/{kdbxw,kdbxmap,kways,vkdbx,vplace}.c`, `apps/passwords/VaultFile.jsx`; a real security
   key hasn't been tried yet: `docs/PASSWORDS-YUBIKEY-TEST.md`)
 
+## [0.8.10.4-beta] - 2026-12-24
+
+An update of fixes for 0.8.10.3-beta, for 64-bit PCs. **Mail's private keys were not saved in Passwords**, and were lost: see
+Upgrading. It also fixes a vault made with only a security key, an Open and Save dialog that could hand over or empty another
+file, a full-screen video that ended the session (#573), and Settings → Appearance (#587).
+**There are no new images**: 0.8.10.3-beta's ISO and OVA install LordOS, and Store → Updates brings this version. arm64 stays
+at 0.8.10.1-beta. Android apps are still not available, as in 0.8.10.3. Themes pinned to
+LordOS-themes-official@fb3a7fc39ec7. The paper's edition of 2026-12-24 ("0.8.10.4 Beta") and the FAQ describe it.
+
+### Upgrading
+
+- **If you made or imported an OpenPGP or S/MIME key in Mail since 0.8.10-beta, its private part is probably lost.** It worked
+  until Passwords was locked, and it was never written to the disk: it isn't in the vault or in any copy of it, and this
+  update can't bring it back. After updating, open Passwords → Mail keys: a key that lost its private part says so.
+  - Before updating, don't export the key over a copy you have: those versions empty the file you choose even when there is
+    nothing to save. If an export ended with "Error: no-key", the file it left is empty: it isn't a copy.
+  - With the file you imported it from, or a copy you exported: import it again there. It works again, also for the messages
+    you already have.
+  - Without one: make a new key in Mail (for S/MIME, ask the authority that issued it for a new one), send people the new
+    public key and tell them to stop using the old one. Messages encrypted for the lost key can't be opened.
+- **If you made your Passwords vault with only a security key**, that key doesn't open it. Open it with the recovery key you
+  were given then, and add the security key again in Passwords → Vault Settings.
+- Update from Store → Updates, or with `sudo apt update && sudo apt upgrade` in the Terminal, and restart. From 0.8.10.2
+  or older the Store can leave the desktop without answering for a while: wait, and don't turn off or restart the computer
+  (see 0.8.10.3-beta's Upgrading).
+
 ### Fixed
 
-- **A vault that can't be read for a moment is no longer taken for no vault.** With too many files open, or its permissions
-  changed, Passwords could offer to start again, and Mail was told that there are no keys. Now it is said that the vault is
-  there and can't be read, nothing is made over it, and Mail keeps the message until it knows (`vault_probe`;
-  `build/vault-e2e`, `build/vkdbx-test`).
 - **Mail's private keys are really saved in Passwords.** The vault's file was written without them: the rule that never
   shows a private key was also applied to the file itself. A key made or imported worked until Passwords was locked, and
   then only its public part was left. Every version from 0.8.10-beta to 0.8.10.3-beta has the bug. **Keys kept with those
@@ -54,6 +152,34 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   place of the one that was lost), or make new ones and send people the new public key. Passwords says it on
   the key's page and in the list, with what can be done, and Mail points there instead of failing without saying why
   (`fields_json` in `vault/vmodel.c`, `vault/mailkeys.c`; `build/vault-roundtrip-test`, `build/mailkey-lost-e2e`).
+- **A lost key is not offered nor sent anywhere.** Mail → Settings → Security says that it was lost, instead of "Ready to sign
+  and to receive encrypted mail", and offers to make a new one; its public key is no longer among what can be sent by mail
+  or copied, nor goes in the messages when Attach my public key is on. With Sign every message or Encrypt when every recipient
+  has a key on, Compose says it before you write and doesn't send until you take Signed and Encrypted off yourself: a
+  message never leaves in clear on its own because the key is gone (`apps/mail/cryptomodel.js`, `Compose.jsx`,
+  `autocrypt_keydata` in `mail/cryptod.c`; `mail_crypto_model_test.mjs`, `mail_compose_scene.mjs`, `build/cryptod-test`).
+- **Mail never sends in clear because Passwords is locked.** With Sign every message or Encrypt when every recipient has a
+  key on, a message written while Passwords was locked (it locks by itself after some minutes) went out neither signed nor
+  encrypted, and nothing said so: Compose couldn't read the account's keys and dropped both. Every version since
+  0.8.10-beta does it. Now it says so in the window, looks again by itself, and Send holds the message until the keys can
+  be read or you take Signed and Encrypted off for that message. The same if the keys can't be read for any other reason,
+  in every way a message leaves the window: Send, Ctrl+Return, Send Later, Undo Send, Alma's translation and mail merge.
+  Nothing changes without those two settings, or with an account that has no key once Passwords is open (`Compose.jsx`,
+  `cryptomodel.js`; `mail_compose_scene.mjs`, `mail_crypto_model_test.mjs`).
+- **A vault that can't be read for a moment is no longer taken for no vault.** With too many files open, its permissions
+  changed or its disk not mounted, Passwords could offer to start again and Mail was told that there are no keys, so a message could go unsigned. Only
+  a file that doesn't exist means that there is none now: otherwise it is said that the vault is there and can't be read,
+  nothing is made over it, nor over the session keyring, and Mail holds the message. Mail → Settings → Security no longer says
+  "No key yet" of each account while the keys can't be read, or Passwords is locked (`vault_probe`; `build/vault-e2e`,
+  `mail_compose_scene.mjs`).
+- **Mail's Open Passwords opens Passwords.** The button of Mail → Settings → Security, and Show in Passwords in a key's menu, did
+  nothing: Mail runs on its own and could ask only for Calendar, Contacts and Reminders. It can bring Passwords' window to
+  the front now, and nothing more: it can't say what to show there, and an AI agent's press never opens it
+  (`brokermail_sys_open`; `build/brokermail-test`).
+- **Passwords: exporting a Mail key that can't be exported leaves no empty file.** The file was chosen first, and choosing it
+  creates it, or empties the one that was there: when the export then failed, an empty file looked like a copy, or a good
+  copy was gone. Now the encrypted copy is made first and its file chosen after, and it is written even if Passwords locks
+  meanwhile (`mailkey-backup` in `vault/mailkeys.c`; `build/mailkey-lost-e2e`).
 - **Passwords: a vault made with only a security key opens with that key.** The key's credential wasn't written in the
   vault, so afterwards the key never opened it: only the recovery key did. For a vault made that way, open it with the
   recovery key and add the security key again in Settings. A key added later, or next to a password, was always right.
@@ -68,13 +194,6 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   longer holds the desktop. Places no app may write (startup, the Passwords vaults' folder…) aren't written through the
   dialog either, also when their folder is behind a link, and saving over a link is refused. The same for the photos and videos an app saves from the camera (`brokersrv_open_picked`;
   `build/broker-restrict-test`).
-- **The Passwords vaults' folder is protected also when it is reached through a link.** With `~/.local`, `~/.local/share` or
-  the folder itself moved to another disk and a link left in its place, Files and the other apps could rename, move or
-  delete the encrypted vault there, or write over it: the check compared the path with the link's name. They couldn't read
-  what is in it without its password. Now the folder is
-  recognised by what it is (device and inode) wherever the link leads at that moment, so a disk connected later or a link
-  changed while running count too, and the folder the Passwords helper has open stays protected (`server/src/fsops.c`,
-  `vault/vclient.c`; `build/fsops-test`).
 - **Importing a hostile `.kdbx` can no longer take all the memory of the Passwords helper.** A small file, with a password
   its author gives, could hold compressed parts that inflate to gigabytes, or name one attachment or a long folder thousands
   of times. The size a compressed part states is now checked before a byte of it is inflated, and what comes out of one file
@@ -25332,7 +25451,8 @@ we published. See [docs/SIGNING.md](docs/SIGNING.md).
 
 Never published; superseded by 0.8.0-beta.
 
-[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.3-beta...HEAD
+[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.4-beta...HEAD
+[0.8.10.4-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.3-beta...v0.8.10.4-beta
 [0.8.10.3-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.2-beta...v0.8.10.3-beta
 [0.8.10.2-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.1-beta...v0.8.10.2-beta
 [0.8.10.1-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10-beta...v0.8.10.1-beta

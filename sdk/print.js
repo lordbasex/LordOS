@@ -64,7 +64,8 @@ export const print = {
   scanCaps: (s) => call(() => lord.print.scanCaps(s.addr, s.port, s.rs || 'eSCL')),
   scan: (s, settings) => call(() => lord.print.scan(s.addr, s.port, s.rs || 'eSCL', JSON.stringify(settings))),
   submit: (printer, source, options = {}) => call(() => lord.print.submit(printer, source, JSON.stringify(options))),
-  // Opens the dialog. If one is already open, the new one waits its turn (returns null).
+  // Opens the dialog. source.secret: a recovery key. The dialog is the person's alone, its preview is in no capture, and it isn't offered as a PDF.
+  // If one is already open, the new one waits its turn (returns null).
   open(source) {
     if (printRequest.get()) return Promise.resolve(null);
     return new Promise((resolve) => printRequest.set({ source, resolve }));

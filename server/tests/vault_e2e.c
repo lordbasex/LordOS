@@ -581,7 +581,27 @@ int main(void) {
         free(rep); rep = NULL;
         check(strstr(req("{\"op\":\"status\"}", NULL, 0), "\"main\":{\"exists\":false,\"unreadable\":false") != NULL && !vc_request_wait(list, strlen(list), &rep, &rl, 10000) && rep && err(rep, "no-vault"), "really gone: that is \"none\"");
         free(rep);
+        rep = NULL;
+        check(!symlink("/nonexistent/disk/contrasenas.lvault", f) && !vc_request_wait(list, strlen(list), &rep, &rl, 10000) && rep && err(rep, "vault-unreadable"), "a link to a disk that isn't there: not \"none\" either");
+        free(rep);
+        check(err(req("{\"op\":\"create\",\"method\":\"password\",\"password\":\"otra clave larga\"}", NULL, 0), "exists") && !unlink(f), "nor is one made in its place");
         check(!rename(away, f) && strstr(req("{\"op\":\"status\"}", NULL, 0), "\"main\":{\"exists\":true") != NULL, "back");
+    }
+
+    /* the same for the keyring: one that can't be opened isn't made again over the one there */
+    {
+        char f[1024];
+        struct stat was, is;
+        snprintf(f, sizeof f, "%s/.local/share/lordos/vault/login.lvault", getenv("HOME"));
+        check(ok(req("{\"op\":\"lock\",\"v\":\"login\"}", NULL, 0)) && !stat(f, &was) && !chmod(f, 0), "the keyring locked, and not to be read");
+        vc_session_password("clave de la sesión");
+        usleep(1500000);
+        check(!stat(f, &is) && is.st_size == was.st_size && is.st_ino == was.st_ino && strstr(req("{\"op\":\"status\"}", NULL, 0), "\"login\":{\"exists\":false,\"unreadable\":true") != NULL, "isn't made again");
+        check(err(req("{\"op\":\"kr-set\",\"owner\":\"mail\",\"service\":\"imap.example.com\",\"account\":\"ana\",\"secret\":\"s\"}", NULL, 0), "locked"), "nor is an app told that there is none");
+        chmod(f, 0600);
+        vc_session_password("clave de la sesión");
+        usleep(1500000);
+        check(ok(req("{\"op\":\"kr-get\",\"owner\":\"mail\",\"service\":\"imap.example.com\",\"account\":\"ana\"}", NULL, 0)), "the same one, later");
     }
 
     /* protected process memory */

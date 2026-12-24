@@ -1,11 +1,11 @@
 {
   "name": "lordos",
   "private": true,
-  "version": "0.8.10.3",
+  "version": "0.8.10.4",
   "description": "LordOS — React themes and apps for lord-server",
   "lordos": {
     "channel": "beta",
-    "media": "0.8.8",
+    "media": "0.8.10.3",
     "imager": "0.8.6"
   },
   "scripts": {

@@ -435,7 +435,8 @@ function MailKeys({ accts, states, loaded, err, onErr, reload }) {
     <GroupBox title={t('mail.crypto.keysTitle')} footer={`${t('mail.crypto.keysHint')} ${t('mail.crypto.importHint')}`}>
       <LockedNote err={err} reload={reload} />
       {!accts.length ? <View style={{ paddingVertical: 10 }}><Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.sec.noAccounts')}</Text></View> : null}
-      {loaded ? accts.map((a, i) => <KeyCard key={a.id} a={a} st={states[i]} reload={reload} onErr={onErr} />) : null}
+      {/* while the keys can't be read nothing is said of each account: "no key yet" would be untrue, and Create would make a second one */}
+      {loaded && !err ? accts.map((a, i) => <KeyCard key={a.id} a={a} st={states[i]} reload={reload} onErr={onErr} />) : null}
     </GroupBox>
   );
 }
@@ -475,7 +476,7 @@ function KeyCard({ a, st, reload, onErr }) {
         <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: accountColor(a) || th.textDim }} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start' }}>{a.email}</Text>
-          <Text style={{ fontSize: 12, color: st.state === 'ready' ? '#30a46c' : st.state === 'none' ? th.textDim : '#ff9f0a', textAlign: 'start' }}>{t(`mail.sec.state.${st.state}`)}</Text>
+          <Text style={{ fontSize: 12, color: st.state === 'ready' ? '#30a46c' : st.state === 'none' ? th.textDim : '#ff9f0a', textAlign: 'start' }}>{t(st.state === 'lost' ? 'mail.crypto.err.key-lost' : `mail.sec.state.${st.state}`)}</Text>
         </View>
         {k ? <MenuButton small items={menu} title={a.email} />
           : <Button small primary handsDeny="never" final disabled={busy} label={busy ? t('mail.crypto.creating') : t('mail.crypto.create')} onClick={create} />}

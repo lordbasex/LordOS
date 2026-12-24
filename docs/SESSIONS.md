@@ -54,6 +54,12 @@ If a browser watches the session that's on the monitor, the session composites o
 long as that connection lasts (the image has to be in memory to send it). When nobody is left
 watching, it goes back to the GPU on its own. It was like that in M7 too.
 
+- **Who answers there is checked.** The socket is in a folder of the user's, so answering there proves nothing, and what goes through it is the
+  monitor, the input devices and the password for the keyring. `lord-sessiond` connects without waiting and goes on
+  only if who listens is the `lord-server` it started for that account: the socket's credentials and its pidfd, and then the kernel's process list, as when it
+  starts (`sess_connect` in `remote/adopt.c`). The same for the login screen's. Somebody else there is not used and a new session is started, which
+  takes the socket back; the log says so. If a session of theirs was open behind that program, it goes on running but can't be reached: nothing of the user's
+  can vouch for it. One that is there and doesn't take anybody in is tried for 5 seconds before that. What `lord-sessiond` sends to a session never waits either.
 - **Creation:** when creating a session, the monitor and the network take a per-user lock
   (`/run/lordos/spawn-<uid>.lock`). So two sessions of the same user are never created.
 - **`/run/user/<uid>`:** if it doesn't exist, `user@<uid>.service` is started, which also starts
@@ -356,6 +362,11 @@ after the screen went dark`.
 - **Restarting `lord-sessiond`:**
   - sessions stay alive (`KillMode=process`), and on return you get back in through the login
     screen;
+  - the new `lord-sessiond` finds them in the kernel's process list (`remote/adopt.c`): a person's process whose parent is root's, is called
+    `lord-sessreap` and runs `lord-sessiond`'s own file, which is the one that waits for each session's `lord-server`. It asks nothing of the
+    sessions' sockets: they are the users', and a program there could answer for a session that isn't, or never answer and keep
+    everybody out. A session started by a version before 0.8.9.6.3 has no such parent: signing in doesn't return to
+    it, it opens another (below), so after an update from one of those, restart the computer;
   - `lord-netd` keeps running too and the new `lord-sessiond` adopts it: the network is not cut;
   - the login screen does **not** survive: it keeps no state, so `lord-sessiond` stops every
     process of `lordos-greeter` when it stops, and any left over (after a crash) when it starts,
