@@ -176,6 +176,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   shows the menu, fills one login after a click (in Firefox confirmed in the toolbar's popup), offers to save and update, suggests passwords and writes 2FA codes, talking
   only to a stand-in with invented logins. Tests: `pwext_match_test`, `pwext_detect_test`, `pwext_background_test` and `pwext_approval_test` in
   `make test`, and `tests/pwext/browser.mjs` in a real Chromium and Firefox on a test VM.
+- **Designs and a study for Android, nothing of them in the package:** running apps built only for ARM on a PC, LordOS Bridge's roadmap, and
+  game controllers for Android games (`docs/README.md` lists them).
 - `docs/VIDEO.md`: Debian's Firefox ESR does take an unsigned extension from its system folder; what refused ours was the
   policy.
 
