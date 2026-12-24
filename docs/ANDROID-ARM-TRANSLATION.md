@@ -8,7 +8,7 @@ Android 17 image? It is built on Google's open-source **Berberis**.
 **The answer: technically yes, but not yet for people.**
 
 - LordOS's released Android 17 image (b26) boots with it, in the normal closed container and with no new permission on the PC.
-- ARM-only apps that can't be installed today opened, among them a 3D shooter we could play and a PDF reader. No app crashed.
+- Apps that have no version for our Android today opened, among them a 3D shooter we could play and a PDF reader. No app crashed.
 - **Firefox hangs** (its native version doesn't).
 - Processor work was mostly 2.5 to 5 times slower than native, and calls between Java and native code much slower than that.
 - It would add about 7.6 % of F-Droid's apps. 32-bit ARM stays out.
@@ -113,9 +113,9 @@ component that opens untrusted code, so it needs the maintainer's review and an 
 ## 5. Trying it
 
 In a throw-away VM: Debian 13, kernel 6.12.122, LordOS's packages from the public APT (`lordos-android-image`
-17.0+b26, `lordos-bridge-android` 0.0.4), 4 virtual processors capped at 2 cores, 2.6 GB of memory plus swap, no
+17.0+b26, `lordos-bridge-android` 0.0.4), 4 virtual processors, 2.6 to 3 GB of memory plus swap, no
 graphics card and no sound card. The system image was copied, enlarged by 300 MB, and given the project's prebuilt
-Android 17 bundle and four properties. Apart from the property file, no file of ours was replaced. The project's binaries ran only in that VM.
+Android 17 bundle and five property lines. Apart from the property file, no file of ours was replaced. The project's binaries ran only in that VM.
 
 Facts so far:
 
@@ -137,7 +137,7 @@ Facts so far:
 
 Two sets on 2026-12-24, in the order native, translated, translated, native. The memory guard cut the last native run of the first
 set, so there are 3 native runs and 4 translated ones. Each time is the best of three passes inside the app. The PC's
-processor was a Xeon Silver 4108. The host's load was about 3 to 6 in the first set (64 to 91 % idle) and 2 to 5 in the second (55 % idle or more).
+processor was a Xeon Silver 4108. The host's load was about 3 to 6 in the first set (64 to 91 % idle) and about 2.5 to 4 in the second (idle time not recorded).
 Every whole-number result was identical on both sides.
 
 | Work | Native, range | Translated, range | Times slower (medians) |
@@ -170,7 +170,7 @@ Every whole-number result was identical on both sides.
 | App | Translated ARM64 | Start, translated | Start, native | Memory, translated / native |
 |---|---|---|---|---|
 | Freedoom 0.4.3 (ARM only) | **works:** a level was played, it turned and fired | 2.9, 3.0 s | no build | 108 MB (its launcher) |
-| MuPDF 1.28.5a (ARM only) | **works:** opened our PDF | not measured | no build | 126 MB |
+| MuPDF 1.28.5a (no x86_64 build) | **works:** opened our PDF | not measured | no build | 126 MB |
 | SuperTuxKart 1.4 | draws its menu, identical to the native picture; no race run | 1.5, 1.4 s | 1.4, 1.3 s | 450 / 354 MB |
 | Shattered Pixel Dungeon 4.0.4 | draws its title and hero screen, like the native one | 1.2, 1.4 s | 1.3, 1.3 s | 177 / 155 MB |
 | Ball2Box 4.1.9 (Godot, ARM only) | draws the game; not played | 3.6, 3.2 s | no build | 457 MB |
