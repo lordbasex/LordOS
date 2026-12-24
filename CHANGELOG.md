@@ -33,6 +33,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **An app just installed always shows in the launcher.** The list of apps was read again only when its folder's time had
+  changed, and that time advances in steps of up to 10 ms: an entry written as the list was being read stayed out of the
+  launcher, the search and the Store until something else changed there ("android.noLauncherEntry" when opening an Android
+  app just installed). A list read less than 50 ms after a change is no longer kept (`server/src/apps.c`; test in
+  `build/apps-actions-test`). `lordos-bridge-android` 0.0.4 avoids it on 0.8.10.3 and 0.8.10.4.
 - **A recovery key's print dialog is the person's alone.** The window with Passwords' recovery key is closed to agents (Hands) and out of every
   capture; its Print button passed the key to the system's print dialog, which wasn't. Now that dialog is too, and it doesn't offer "Save as PDF", which left
   the key in Documents. In the released versions Passwords runs in its own process, where that button isn't shown (`sdk/printdialog.jsx`).
@@ -41,12 +46,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   socket and waiting. A program of a user's listening there without accepting held it for good, before the login screen came up; and one that
   answered was listed as that user's session. Now it asks the kernel: a session is the child of the process with which `lord-sessiond`
   itself waits for it. Nothing that a user can answer or hold up is asked, sessions that were open are taken back as before, and the ones of
-  user ids past 1099, which it didn't look for, are too. Every version up to 0.8.10.3 has the bug (`server/src/remote/adopt.c`; `build/adopt-test`).
+  user ids past 1099, which it didn't look for, are too. Every version up to 0.8.10.4 has the bug (`server/src/remote/adopt.c`; `build/adopt-test`).
 - **Security: signing in could hand the typed password, the screen and the keyboard to another program of the same account.** It needed a program
   already running in that account on this computer when its owner signed in on the monitor. It could then get that account's password as typed,
   and the graphics card and input devices for as long as it had the screen. It didn't give one account another's password by itself, and it couldn't be
   done from the network without an account. Now `lord-sessiond` only signs people in to the session it started itself, and never waits for a program of theirs.
-  Every version up to 0.8.10.3 has the bug (`server/src/remote/adopt.c`; `build/adopt-test`).
+  Every version up to 0.8.10.4 has the bug (`server/src/remote/adopt.c`; `build/adopt-test`).
 - **Logs: a line written while a helper writes too stays whole and in its own file.** lord-server sent each line to its log
   as its first letter and then the rest, and a helper process writing between the two (they share the log's pipe) made
   two wrong lines: "jsandbox-helper..." and, in `compositor.log` instead of `shell.log`, "s: theme ... loaded". Nothing
