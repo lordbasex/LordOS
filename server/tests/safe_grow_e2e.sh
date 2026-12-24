@@ -47,15 +47,15 @@ G=1073741824
 full() {
 echo "== $KIND: the disk below fills up while it grows"
 F=/media/$U/small Q="/media/$U/small/Full.safe" MQ=/media/$U/Full
-mkdir -p $F; [ -e /var/small.img ] && unlink /var/small.img; truncate -s 2560M /var/small.img
+mkdir -p $F; [ -e /var/small.img ] && unlink /var/small.img; truncate -s 4096M /var/small.img
 case $KIND in vfat) mkfs.vfat -F 32 /var/small.img ;; exfat) mkfs.exfat /var/small.img ;; ext4) mkfs.ext4 -q -m 0 /var/small.img ;; *) "mkfs.$KIND" -q /var/small.img ;; esac >/dev/null 2>&1
 o=loop; [ $HOLES = 0 ] && o=loop,uid=$(id -u $U),gid=$(id -g $U),umask=077
 mount -o $o /var/small.img $F; [ $HOLES = 1 ] && chown $U: $F
 o=$(e $U "create|$Q|$((2 * G))|$P" "wait|600" die); has "made, when there was room for its maximum" "$o" '"mount"'
-as "head -c 1200M /dev/urandom > $F/ballast"
+as "head -c 2700M /dev/urandom > $F/ballast"
 "$B/safe-e2e" $U "wait|600000" >/tmp/w.out 2>>$ERR & SP=$!; sleep 1
 as "head -c 100M /dev/urandom > $MQ/kept; sync $MQ/kept; sha256sum < $MQ/kept > ~/kept.sum"
-as "head -c 1900M /dev/zero > $MQ/much; echo \$? > ~/much" 2>/tmp/much.err & DP=$!
+as "head -c 1700M /dev/zero > $MQ/much; echo \$? > ~/much" 2>/tmp/much.err & DP=$!
 i=0; while kill -0 $DP 2>/dev/null && [ $i -lt 900 ]; do sleep 0.1; i=$((i + 1)); done
 kill -0 $DP 2>/dev/null && pass "who writes waits for room, and isn't told of an error" || { [ $HOLES = 0 ] && grep -q "No space left" /tmp/much.err && pass "who writes is told that it is full" || fail "who writes waits for room" "$(cat /tmp/much.err)"; }
 if kill -0 $DP 2>/dev/null; then echo "      who writes waits: $(cat /run/lordos/safe-room-* 2>/dev/null | tr '\n' ' ')"; else echo "      who writes is told: $(cat /tmp/much.err)"; fi
@@ -63,7 +63,7 @@ echo "      below: $(df -m --output=avail $F | tail -1 | tr -d ' ') MB left; ins
 is "what was kept is whole while it is full" "$(sha256sum < $MQ/kept)" "$(cat /home/$U/kept.sum)"
 as "unlink $F/ballast"
 i=0; while kill -0 $DP 2>/dev/null && [ $i -lt 900 ]; do sleep 0.1; i=$((i + 1)); done
-kill -0 $DP 2>/dev/null && fail "with room again, who waited goes on or is told" "$(tail -3 $ERR)" || pass "with room again, who waited goes on or is told ($(cat /home/$U/much 2>/dev/null))"
+kill -0 $DP 2>/dev/null && fail "with room again, who waited goes on or is told" "$(tail -3 $ERR)" || is "with room again, who waited goes on" "$(cat /home/$U/much 2>/dev/null)" "$([ $HOLES = 1 ] && echo 0 || cat /home/$U/much)"
 as "unlink $MQ/much; head -c 200M /dev/urandom > $MQ/after && sync $MQ/after" && pass "and it can be written to again" || fail "and it can be written to again" "$(df -m $F $MQ)"
 kill -9 $SP; wait $SP 2>/dev/null
 o=$(e $U "wait|800" "close|$Q" die); has "it closes" "$o" done; gone "closed"
