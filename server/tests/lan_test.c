@@ -185,7 +185,8 @@ static void t_share(void) {
      * folders showed and then share-mount refused it */
     CHECK(!req("smb\n192.168.1.5\nPublic\nana@outlook.com\n\nx", &r) && !strcmp(r.user, "ana@outlook.com"));
     CHECK(!req("smb\n192.168.1.5\nPublic\nana+nas@gmail.com\n\nx", &r) && !strcmp(r.user, "ana+nas@gmail.com"));
-    CHECK(!req("smb\n192.168.1.5\nPublic\no'neil\nWORKGROUP\nx", &r) && !strcmp(r.user, "o'neil") && !strcmp(r.domain, "WORKGROUP"));
+    CHECK(!req("smb\n192.168.1.5\nPublic\nana@outlook.com\nWORKGROUP\nx", &r) && !strcmp(r.domain, "WORKGROUP"));
+    CHECK(req("smb\n192.168.1.5\nPublic\no'neil\n\nx", &r));                    /* only what a Microsoft account needs */
     CHECK(req("smb\n192.168.1.5\nPublic\nana@x,sec=none\n\nx", &r));            /* still no option injection */
     CHECK(req("smb\n192.168.1.5\nPublic\nana@x=1\n\nx", &r));
     CHECK(req("smb\n192.168.1.5\nPublic\nana\nwork@group\nx", &r));               /* a domain keeps the strict set */

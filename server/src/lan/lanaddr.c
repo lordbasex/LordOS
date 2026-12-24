@@ -72,13 +72,13 @@ static int domain_ok(const char *s) {
     return 1;
 }
 
-/* a user name: the same set, plus "@", "+" and "'" so a Microsoft account (ana@outlook.com), a UPN or a name like
- * O'Neil can sign in (GitHub #390). Listing the shares never checked the characters, so such a login listed the folders
+/* a user name: the same set, plus "@" and "+", so a Microsoft account (ana@outlook.com) or a UPN
+ * can sign in (GitHub #390). Listing the shares never checked the characters, so such a login listed the folders
  * and then failed here. "," and "=" stay out: each option reaches the kernel through its own fsconfig(), but nothing
  * that looks like "user,sec=none" should pass this far. */
 static int user_ok(const char *s) {
     if (!field_ok(s, 60)) return 0;
-    for (; *s; s++) if (!((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z') || (*s >= '0' && *s <= '9') || (unsigned char)*s >= 0x80 || strchr("._- @+'", *s))) return 0;
+    for (; *s; s++) if (!((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z') || (*s >= '0' && *s <= '9') || (unsigned char)*s >= 0x80 || strchr("._- @+", *s))) return 0;
     return 1;
 }
 

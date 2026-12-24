@@ -33,6 +33,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Files → Network: a Microsoft account signs in to a shared folder with its e-mail address.** Listing the folders took the
+  address and mounting one refused it. The remote user name may have "@" and "+" now; the domain, and everything else on the
+  root side, keeps its strict set. Not tried against a real Windows computer. By ffabiomc (#390, #397; `build/lan-test`).
+- **Japanese input: katakana comes before hiragana for a reading the dictionary doesn't have, or one with a long-vowel
+  mark**, which is most likely a loanword. By yokotato (#537, #586).
+- **Turkish: clearer texts for the browsers' tabs in the title bar.** By Alphan Özcan (#393).
 - **An app just installed always shows in the launcher.** The list of apps was read again only when its folder's time had
   changed, and that time advances in steps of up to 10 ms: an entry written as the list was being read stayed out of the
   launcher, the search and the Store until something else changed there ("android.noLauncherEntry" when opening an Android
