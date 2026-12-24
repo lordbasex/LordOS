@@ -43,6 +43,8 @@ int admin_send(const char *a, const char *x, size_t n) {
     snprintf(arg, sizeof arg, "%.*s", (int)n, x);
     return last_id = refuse == 2 ? -1 : ++id;
 }
+static char told[200];
+static void tells(const char *what, const SafeOpen *s, double left) { (void)left; size_t l = strlen(told); check(safedm_same(&s->id, &one.id), "which"); snprintf(told + l, sizeof told - l, "%s ", what); }
 static void wake(void) { __atomic_store_n(&woken, 1, __ATOMIC_RELEASE); }
 
 /* the main loop: root makes it as large as its file is */
@@ -112,7 +114,7 @@ int main(void) {
     FILE *f = fopen(file, "w");
     if (!f || fclose(f)) return 1;
     safegrow_inside = inside; safegrow_holes = has_holes;
-    safegrow_start(wake, NULL);
+    safegrow_start(wake, tells);
     check(safegrow_more("/media/ana/Papers") == 0, "none is open");
 
     /* it is said to be open once there is room ahead, and at once when it has it */
@@ -132,6 +134,23 @@ int main(void) {
         check(now_ms() - h0 < 60 && *(double *)ms < 400, "%d: %.0f ms", k, *(double *)ms);
     }
     hurry = 0;
+
+    /* while root is asked, who writes there may have to wait: said, and until it ends, however it does */
+    static const char *const ends[][2] = { { "LOG", "thawed" }, { "ERR", "safe.failed" }, { "OK", "4096" } };
+    for (int k = 0; k < 3; k++) {
+        opened(128 * MB, 100 * GB);
+        check(!safegrow_waits("/home/ana") && !safegrow_waits("/media/ana/Papers2"), "not elsewhere");
+        for (double e = now_ms() + 3000; !__atomic_load_n(&woken, __ATOMIC_ACQUIRE) && now_ms() < e;) usleep(500);
+        check(safegrow_waits("/media/ana/Papers/a"), "from before root is asked");
+        __atomic_store_n(&woken, 0, __ATOMIC_RELEASE); told[0] = 0;
+        safegrow_tick();
+        safegrow_reply(last_id, "LOG", "freezing"); safegrow_reply(last_id, "LOG", "frozen");
+        check(!strcmp(told, "growing ") && safegrow_waits("/media/ana/Papers"), "%s", told);
+        safegrow_reply(last_id, ends[k][0], ends[k][1]);
+        check(!strcmp(told, "growing grown "), "%d: %s", k, told);
+        if (!k) safegrow_reply(last_id, "ERR", "safe.failed");
+        check(!strcmp(told, "growing grown ") && !safegrow_waits("/media/ana/Papers"), "%d: once, and over: %s", k, told);
+    }
 
     /* it grows while it is filled, by itself, and says what is left up to its maximum */
     opened(128 * MB, 100 * GB);

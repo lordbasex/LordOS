@@ -193,6 +193,7 @@ const SafeGrowSys *safe_grow_sys = &safe_grow_kernel;
 
 /* ---- the action ---- */
 
+uint64_t safe_grow_little = 256ull << 20;      /* saferoom_grow_low. Only the measurements change it (tests/safe_e2e.c) */
 #define GROW_LOOK_MS 20
 #define GROW_BEGIN_MS 1500
 #define GROW_WAIT_MS 120000                 /* 512 MB on a slow FAT32 stick */
@@ -229,9 +230,9 @@ void safe_act_grow(const AdminReq *r, const char *arg, size_t len) {
     safedm_in_name(&id, m.gen, inner, sizeof inner);
     DO("its inner mapping", g->inner(inner, &was));
     DO("the loop device's size", g->loop_size(loop, &have));
-    /* 0 unless there is plenty of room inside, who writes waits until it is longer: what they had written goes to its disk first, so that the file system grows at once (FIFREEZE, as in safe_room.c, with the same mark and the same lock). lord-server is
+    /* 0 when little room is left inside, who writes waits until it is longer: what they had written goes to its disk first, so that the file system grows at once (FIFREEZE, as in safe_room.c, with the same mark and the same lock). lord-server is
      * making the file longer at the same time, which on a stick without holes takes a while */
-    if (have / 512 < m.sectors && !g->inside(top, &avail, &all) && avail < saferoom_grow_pause()) {
+    if (have / 512 < m.sectors && !g->inside(top, &avail, &all) && avail < safe_grow_little) {
         k->signals();
         s->mark(h, r->uid);
         admin_say("LOG", "freezing");                            /* i18n-ok: from here on who writes waits; what they wrote goes to its disk */

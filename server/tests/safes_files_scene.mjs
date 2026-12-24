@@ -296,6 +296,20 @@ room('goes');
 check('and it goes on', JSON.stringify(notices()) === '[["safes.room.goes.title",false]]', JSON.stringify(notices()));
 room('waiting'); room('closed');
 check('closed: nothing left on the screen', !notices().length, JSON.stringify(notices()));
+// it grows and programs wait: said only when it is long enough to be noticed, once for several waits, and gone a while after the last
+{
+  const later = (ms) => new Promise((r) => setTimeout(r, ms)), GROWS = '[["safes.room.grows.title",true]]', now = () => JSON.stringify(notices());
+  room('growing'); await later(600); room('grown'); await later(1300);
+  check('a short wait: nothing is said', now() === '[]', now());
+  room('growing'); await later(1700);
+  check('a long one: said, and it stays', now() === GROWS, now());
+  room('grown'); await later(1000); room('growing'); await later(200); room('grown'); await later(1000);
+  check('several waits: one notice', now() === GROWS, now());
+  await later(3500);
+  check('a while after the last: gone', now() === '[]', now());
+  room('growing'); await later(1700); room('closed');
+  check('closed meanwhile: gone', now() === '[]', now());
+}
 
 // what is looked at inside an archive goes to the archive's own disk when that is a safe, by any link (the scan's F1); and once one has been open, an archive
 // that nobody can say is outside isn't taken out by itself

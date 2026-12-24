@@ -56,7 +56,8 @@ uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t ava
      * While it grows who writes waits, so nothing is needed for that. On a disk without holes a little at a time, because each step is written there. Never more than an eighth of what is
      * inside, or safegrow_floor while that is less, or 2 GB */
     const uint64_t most = used / 8 < safegrow_floor ? safegrow_floor : used / 8 < 2 * GB ? used / 8 : 2 * GB;
-    uint64_t low = 128 * MB + rush, ahead = low + (kind == SAFE_HOLES ? low + 64 * MB : 192 * MB);
+    uint64_t low = 128 * MB + rush, ahead = 2 * low + 64 * MB;
+    if (kind != SAFE_HOLES) low = low < 192 * MB ? 192 * MB : low, ahead = low + 64 * MB;      /* sooner and in smaller steps: who writes catches up with a long one, and waits for the rest of it */
     if (ahead > most) ahead = most, low = most / 4 * 3 < low ? most / 4 * 3 : low;
     if (exact) ahead = 64 * MB, low = 32 * MB;
     if (len >= max || (avail >= want + low && files >= FILES_LOW)) return len;

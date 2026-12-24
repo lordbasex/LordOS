@@ -207,8 +207,20 @@ static int run(char *cmd) {
         int id = fsjob_start(a[1], a[2], 0, err, sizeof err);
         const FsJob *j = NULL;
         for (int i = 0; id > 0 && i < FSJOB_MAX; i++) if (fsjob_get(i) && fsjob_get(i)->id == id) j = fsjob_get(i);
-        while (j && !j->done) turn();
+        /* meanwhile the desktop's own thread goes on, and saves a small file beside it, as an app would: how long it stood still, and how often it was refused */
+        double worst = 0; int saved = 0, refused = 0;
+        char small[PATH_MAX + 16], real[PATH_MAX * 2];
+        snprintf(small, sizeof small, "%s.small", a[2]);
+        while (j && !j->done) {
+            turn();
+            double b = now_ms();
+            int r = fsops_resolve_target(small, real, sizeof real, NULL, 0, NULL), f = r ? -1 : open(real, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+            if (r == -4) refused++;
+            else if (f >= 0) { if (write(f, "x", 1) == 1) saved++; close(f); }
+            if (now_ms() - b > worst) worst = now_ms() - b;
+        }
         printf("copied %.0f %s\n", now_ms() - t, j && !j->failed ? "0" : j ? j->error : err);
+        printf("desktop %.0f ms still at most, %d saved, %d refused\n", worst, saved, refused);
     }
     else if (!strcmp(a[0], "waits")) printf("waits %d\n", safewait_is(a[1]));
     else if (!strcmp(a[0], "write")) {
@@ -229,6 +241,7 @@ static void look_one(unsigned uid, const SafeId *id) { struct passwd *p = getpwu
 
 int main(int argc, char **argv) {
     steps_to = getenv("SAFE_E2E_STEPS");
+    if (getenv("SAFE_E2E_PAUSE")) { extern uint64_t safe_grow_little; safe_grow_little = strtoull(getenv("SAFE_E2E_PAUSE"), NULL, 10) << 20; }
     if (getenv("SAFE_E2E_LITTLE")) safegrow_little = strtoull(getenv("SAFE_E2E_LITTLE"), NULL, 10) << 20;
     if (getenv("SAFE_E2E_FLOOR")) safegrow_floor = strtoull(getenv("SAFE_E2E_FLOOR"), NULL, 10) << 20;
     if (getenv("SAFE_E2E_KILL") || steps_to) { kill_step = getenv("SAFE_E2E_KILL") ? atoi(getenv("SAFE_E2E_KILL")) : -1; safe_test_step = killer; }

@@ -92,6 +92,8 @@ echo "== $KIND: what asks for all its room first"
 [ -e /home/$U/five ] && unlink /home/$U/five; as "dd if=/dev/urandom of=\$HOME/five bs=1M count=$([ $KIND = vfat ] && echo 900 || echo 3000) 2>/dev/null"
 o=$(e $U "open|$S|password|$P" "copy|/home/$U/five|$M/five" "wait|300" die)
 has "Files' own copy waits for its room, and it is there" "$(echo "$o" | grep copied)" " 0"; echo "      $(echo "$o" | grep copied)"
+d=$(echo "$o" | grep '^desktop'); echo "      $d"
+upto "the desktop never stood still with it, ms" "$(echo "$d" | cut -d' ' -f2)" 300
 from "it was all copied, in MB" "$(du -m $M/five | cut -f1)" $([ $KIND = vfat ] && echo 900 || echo 3000)
 is "whole" "$(cmp /home/$U/five $M/five && echo same)" same
 "$B/safe-e2e" $U "wait|600000" >/dev/null 2>>$ERR & SP=$!; sleep 2

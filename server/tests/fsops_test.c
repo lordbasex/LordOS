@@ -799,6 +799,10 @@ static void vault_quick_child(void) {
     CHECK(p > 0 && waitpid(p, &st, 0) == p && WIFEXITED(st) && !WEXITSTATUS(st));
 }
 
+static int wait_kind;
+static int waits_for(const char *real) { (void)real; return wait_kind; }
+static void *worker_target(void *p) { char out[PATH_MAX * 2]; return (void *)(intptr_t)fsops_resolve_target(p, out, sizeof out, NULL, 0, NULL); }
+
 int main(void) {
     test_remote_child();
     test_mount_type();
@@ -1268,6 +1272,20 @@ int main(void) {
         CHECK(fsops_readable(out) && fsops_protected(lex));                         /* cleared; the written path still holds */
         snprintf(out, sizeof out, "rm -rf '%s'", away);
         if (system(out)) {}
+    }
+
+    /* a safe whose disk is full refuses everybody; one that grows, only the desktop's own thread */
+    {
+        char p[PATH_MAX + 32], out[PATH_MAX * 2];
+        snprintf(p, sizeof p, "%s/new-file", H);
+        fsops_set_waiting(waits_for);
+        pthread_t w; void *r;
+        for (wait_kind = 0; wait_kind < 3; wait_kind++) {
+            CHECK(fsops_resolve_target(p, out, sizeof out, NULL, 0, NULL) == (wait_kind == 2 ? -4 : wait_kind ? -3 : 0));
+            pthread_create(&w, NULL, worker_target, p); pthread_join(w, &r);
+            CHECK((intptr_t)r == (wait_kind == 1 ? -3 : 0));
+        }
+        fsops_set_waiting(NULL);
     }
 
     char cmd[300];
