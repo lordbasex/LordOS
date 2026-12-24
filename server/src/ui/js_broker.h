@@ -43,5 +43,7 @@ void js_brokercam_event(const char *data, size_t len);
 
 /* Passwords (app mode): ask lord-server to hand the FIDO2 key to lord-vault (see js_broker.c). */
 int js_broker_vault_fido(char *name, size_t n, char *err, size_t en);
+/* Where the vault goes (BOP_VAULT_PLACE): 0 and the answer's JSON (malloc'd) in *out; 1 the person cancelled; -1 and why in err */
+int js_broker_vault_place(const char *kind, const char *a, const char *b, char **out, char *err, size_t en);
 
 #endif

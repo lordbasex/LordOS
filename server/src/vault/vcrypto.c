@@ -27,20 +27,22 @@ static const uint8_t SB[256] = {
     0xe1,0xf8,0x98,0x11,0x69,0xd9,0x8e,0x94,0x9b,0x1e,0x87,0xe9,0xce,0x55,0x28,0xdf,
     0x8c,0xa1,0x89,0x0d,0xbf,0xe6,0x42,0x68,0x41,0x99,0x2d,0x0f,0xb0,0x54,0xbb,0x16,
 };
-static uint8_t ISB[256];
-static int isb_ready;
-
-static void make_isb(void) {
-    if (isb_ready) return;
-    for (int i = 0; i < 256; i++) ISB[SB[i]] = (uint8_t)i;
-    isb_ready = 1;
-}
-
 static uint8_t xt(uint8_t x) { return (uint8_t)((x << 1) ^ ((x >> 7) * 0x1b)); }
 static uint8_t gmul(uint8_t a, uint8_t b) {
     uint8_t r = 0;
     while (b) { if (b & 1) r ^= a; a = xt(a); b >>= 1; }
     return r;
+}
+
+static uint8_t ISB[256], M9[256], M11[256], M13[256], M14[256];       /* the inverse, and what decrypting multiplies by */
+static _Atomic int isb_ready;
+static void make_isb(void) {
+    if (isb_ready) return;
+    for (int i = 0; i < 256; i++) {
+        ISB[SB[i]] = (uint8_t)i;
+        M9[i] = gmul((uint8_t)i, 9); M11[i] = gmul((uint8_t)i, 11); M13[i] = gmul((uint8_t)i, 13); M14[i] = gmul((uint8_t)i, 14);
+    }
+    isb_ready = 1;
 }
 
 int aes_init(Aes *a, const uint8_t *key, int keybits) {
@@ -111,10 +113,10 @@ void aes_decrypt(const Aes *a, const uint8_t in[16], uint8_t out[16]) {
         if (r) {
             for (int c = 0; c < 4; c++) {
                 uint8_t *x = t + 4 * c, a0 = x[0], a1 = x[1], a2 = x[2], a3 = x[3];
-                s[4 * c]     = (uint8_t)(gmul(a0, 14) ^ gmul(a1, 11) ^ gmul(a2, 13) ^ gmul(a3, 9));
-                s[4 * c + 1] = (uint8_t)(gmul(a0, 9) ^ gmul(a1, 14) ^ gmul(a2, 11) ^ gmul(a3, 13));
-                s[4 * c + 2] = (uint8_t)(gmul(a0, 13) ^ gmul(a1, 9) ^ gmul(a2, 14) ^ gmul(a3, 11));
-                s[4 * c + 3] = (uint8_t)(gmul(a0, 11) ^ gmul(a1, 13) ^ gmul(a2, 9) ^ gmul(a3, 14));
+                s[4 * c]     = (uint8_t)(M14[a0] ^ M11[a1] ^ M13[a2] ^ M9[a3]);
+                s[4 * c + 1] = (uint8_t)(M9[a0] ^ M14[a1] ^ M11[a2] ^ M13[a3]);
+                s[4 * c + 2] = (uint8_t)(M13[a0] ^ M9[a1] ^ M14[a2] ^ M11[a3]);
+                s[4 * c + 3] = (uint8_t)(M11[a0] ^ M13[a1] ^ M9[a2] ^ M14[a3]);
             }
         } else memcpy(s, t, 16);
     }
@@ -292,4 +294,122 @@ int vc_equal(const void *a, const void *b, size_t n) {
     uint8_t d = 0;
     for (size_t i = 0; i < n; i++) d |= x[i] ^ y[i];
     return d == 0;
+}
+
+/* ---- AES-256-CBC with the processor's own instructions ----
+ * They have no table, so what they take doesn't depend on the key or the data, and they are many times faster. Chosen when
+ * running: x86-64 with AES-NI, and 64-bit ARM with its cryptography extension (a Raspberry Pi 5; a Pi 4 hasn't got it). Without
+ * them, the bytewise version above, whose tables another program on the same computer could try to time. */
+int aes_hw_off;
+
+#if defined(__x86_64__) && defined(__GNUC__)
+#include <immintrin.h>
+#define HW __attribute__((target("aes,sse2")))
+int aes_hw(void) { return !aes_hw_off && __builtin_cpu_supports("aes"); }
+
+HW static __m128i mix(__m128i k, __m128i g) {
+    k = _mm_xor_si128(k, _mm_slli_si128(k, 4));
+    k = _mm_xor_si128(k, _mm_slli_si128(k, 8));
+    return _mm_xor_si128(k, g);
+}
+/* the fifteen round keys of a 256-bit key (FIPS 197, 5.2) */
+HW static void hw_keys(const uint8_t key[32], __m128i K[15]) {
+    K[0] = _mm_loadu_si128((const __m128i *)key);
+    K[1] = _mm_loadu_si128((const __m128i *)(key + 16));
+#define EVEN(i, rc) K[i] = mix(K[i - 2], _mm_shuffle_epi32(_mm_aeskeygenassist_si128(K[i - 1], rc), 0xff))
+#define ODD(i) K[i] = mix(K[i - 2], _mm_shuffle_epi32(_mm_aeskeygenassist_si128(K[i - 1], 0), 0xaa))
+    EVEN(2, 1); ODD(3); EVEN(4, 2); ODD(5); EVEN(6, 4); ODD(7); EVEN(8, 8); ODD(9); EVEN(10, 16); ODD(11); EVEN(12, 32); ODD(13); EVEN(14, 64);
+#undef EVEN
+#undef ODD
+}
+HW static void hw_cbc(int enc, const uint8_t key[32], const uint8_t iv[16], const uint8_t *in, uint8_t *out, size_t len) {
+    __m128i K[15], v = _mm_loadu_si128((const __m128i *)iv);
+    hw_keys(key, K);
+    size_t at = 0;
+    if (enc) {
+        for (; at < len; at += 16) {
+            v = _mm_xor_si128(_mm_xor_si128(v, _mm_loadu_si128((const __m128i *)(in + at))), K[0]);
+            for (int r = 1; r < 14; r++) v = _mm_aesenc_si128(v, K[r]);
+            v = _mm_aesenclast_si128(v, K[14]);
+            _mm_storeu_si128((__m128i *)(out + at), v);
+        }
+    } else {
+        for (int r = 1; r < 14; r++) K[r] = _mm_aesimc_si128(K[r]);
+        for (; len - at >= 64; at += 64) {                   /* four at once: each block needs only the one before, encrypted */
+            __m128i c[4], b[4];
+            for (int i = 0; i < 4; i++) { c[i] = _mm_loadu_si128((const __m128i *)(in + at + 16 * i)); b[i] = _mm_xor_si128(c[i], K[14]); }
+            for (int r = 13; r > 0; r--) for (int i = 0; i < 4; i++) b[i] = _mm_aesdec_si128(b[i], K[r]);
+            for (int i = 0; i < 4; i++) { _mm_storeu_si128((__m128i *)(out + at + 16 * i), _mm_xor_si128(_mm_aesdeclast_si128(b[i], K[0]), v)); v = c[i]; }
+        }
+        for (; at < len; at += 16) {
+            __m128i c = _mm_loadu_si128((const __m128i *)(in + at)), b = _mm_xor_si128(c, K[14]);
+            for (int r = 13; r > 0; r--) b = _mm_aesdec_si128(b, K[r]);
+            _mm_storeu_si128((__m128i *)(out + at), _mm_xor_si128(_mm_aesdeclast_si128(b, K[0]), v));
+            v = c;
+        }
+    }
+    explicit_bzero(K, sizeof K);
+}
+
+#elif defined(__aarch64__) && defined(__GNUC__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+#include <arm_neon.h>
+#include <sys/auxv.h>
+#ifndef HWCAP_AES
+#define HWCAP_AES (1 << 3)
+#endif
+#define HW __attribute__((target("+crypto")))
+int aes_hw(void) { return !aes_hw_off && (getauxval(AT_HWCAP) & HWCAP_AES); }
+
+/* the S-box on four bytes: a round with a zero key, whose row shift is the same for four equal columns */
+HW static uint32_t hw_sub(uint32_t w) { return vgetq_lane_u32(vreinterpretq_u32_u8(vaeseq_u8(vreinterpretq_u8_u32(vdupq_n_u32(w)), vdupq_n_u8(0))), 0); }
+HW static void hw_keys(const uint8_t key[32], uint8x16_t K[15]) {
+    uint32_t w[60], rc = 1;
+    memcpy(w, key, 32);
+    for (int i = 8; i < 60; i++) {
+        uint32_t t = w[i - 1];
+        if (i % 8 == 0) { t = hw_sub(t >> 8 | t << 24) ^ rc; rc <<= 1; }
+        else if (i % 8 == 4) t = hw_sub(t);
+        w[i] = w[i - 8] ^ t;
+    }
+    for (int i = 0; i < 15; i++) K[i] = vreinterpretq_u8_u32(vld1q_u32(w + 4 * i));
+    explicit_bzero(w, sizeof w);
+}
+HW static void hw_cbc(int enc, const uint8_t key[32], const uint8_t iv[16], const uint8_t *in, uint8_t *out, size_t len) {
+    uint8x16_t K[15], v = vld1q_u8(iv);
+    hw_keys(key, K);
+    size_t at = 0;
+    if (enc) {
+        for (; at < len; at += 16) {
+            v = veorq_u8(v, vld1q_u8(in + at));
+            for (int r = 0; r < 13; r++) v = vaesmcq_u8(vaeseq_u8(v, K[r]));
+            v = veorq_u8(vaeseq_u8(v, K[13]), K[14]);
+            vst1q_u8(out + at, v);
+        }
+    } else {
+        for (int r = 1; r < 14; r++) K[r] = vaesimcq_u8(K[r]);
+        for (; at < len; at += 16) {
+            uint8x16_t c = vld1q_u8(in + at), b = c;
+            for (int r = 14; r > 1; r--) b = vaesimcq_u8(vaesdq_u8(b, K[r]));
+            b = veorq_u8(vaesdq_u8(b, K[1]), K[0]);
+            vst1q_u8(out + at, veorq_u8(b, v));
+            v = c;
+        }
+    }
+    explicit_bzero(K, sizeof K);
+}
+#else
+int aes_hw(void) { return 0; }
+static void hw_cbc(int enc, const uint8_t key[32], const uint8_t iv[16], const uint8_t *in, uint8_t *out, size_t len) { (void)enc; (void)key; (void)iv; (void)in; (void)out; (void)len; }
+#endif
+
+int aes256_cbc(int enc, const uint8_t key[32], const uint8_t iv[16], const uint8_t *in, uint8_t *out, size_t len) {
+    if (len % 16) return -1;
+    if (aes_hw()) { hw_cbc(enc, key, iv, in, out, len); return 0; }
+    Aes a;
+    uint8_t v[16];
+    if (aes_init(&a, key, 256)) return -1;
+    memcpy(v, iv, 16);
+    int r = enc ? aes_cbc_encrypt(&a, v, in, out, len) : aes_cbc_decrypt(&a, v, in, out, len);
+    aes_wipe(&a);
+    return r;
 }

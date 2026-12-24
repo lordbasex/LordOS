@@ -1269,6 +1269,37 @@ static void test_host(void) {
     CHECK(!vm_backup_hold("Machines/Debian.lordvmx/disks") && !vm_backup_hold("disks") && !vm_backup_hold("") && !vm_backup_hold(NULL));
     /* the library's active machines (vm_budget_used_mb): run.json's state with a live supervisor, top level and a group's
      * members, the starting machine left out, symbolic links and damaged files counting nothing */
+    /* the folders a library's machines give their guests (the Passwords vault isn't put there) */
+    {
+        char lib[] = "/tmp/vmsharedXXXXXX", p[PATH_MAX + 64], q[PATH_MAX + 64];
+        if (mkdtemp(lib)) {
+            static const char *const dirs[] = { "lib", "lib/A.lordvm", "lib/G.lordgroup", "lib/G.lordgroup/B.lordvm", "lib/Transfer", "lib/Transfer/A", "docs", "docs/in", "docs2", "real", "ro" };
+            for (size_t i = 0; i < sizeof dirs / sizeof *dirs; i++) { snprintf(p, sizeof p, "%s/%s", lib, dirs[i]); CHECK(!mkdir(p, 0700)); }
+            char l[PATH_MAX];
+            snprintf(l, sizeof l, "%s/lib", lib);
+#define D(x) (snprintf(p, sizeof p, "%s/%s", lib, x), p)
+            CHECK(!vm_dir_shared(l, D("docs")) && !vm_dir_shared(l, D("ro")) && vm_dir_shared(l, D("lib/Transfer/A")) && !vm_dir_shared(NULL, D("docs")));
+            VmMachine x = m;
+            x.n_shares = 1;
+            snprintf(x.share_path[0], sizeof x.share_path[0], "%s/docs", lib);
+            snprintf(x.share_tag[0], sizeof x.share_tag[0], "docs");
+            x.share_rw[0] = 1;
+            CHECK(vm_machine_save(D("lib/A.lordvm"), &x) == VM_OK);
+            snprintf(q, sizeof q, "%s/link", lib);
+            CHECK(!symlink(D("real"), q));
+            x.n_shares = 2;                                  /* a group's member: a link, and one it only reads */
+            snprintf(x.share_path[0], sizeof x.share_path[0], "%s/link", lib);
+            snprintf(x.share_path[1], sizeof x.share_path[1], "%s/ro", lib);
+            snprintf(x.share_tag[1], sizeof x.share_tag[1], "ro");
+            x.share_rw[1] = 0;
+            CHECK(vm_machine_save(D("lib/G.lordgroup/B.lordvm"), &x) == VM_OK);
+            CHECK(vm_dir_shared(l, D("docs")) && vm_dir_shared(l, D("docs/in")) && !vm_dir_shared(l, D("docs2")) && !vm_dir_shared(l, lib));
+            CHECK(vm_dir_shared(l, D("real")) && vm_dir_shared(l, D("ro")) && !vm_dir_shared(l, D("lib")));
+#undef D
+            snprintf(p, sizeof p, "find '%s' -delete", lib);
+            if (system(p)) { /* left */ }
+        } else CHECK(0);
+    }
     {
         char lib[] = "/tmp/vm-budget-XXXXXX";
         if (mkdtemp(lib)) {

@@ -2,7 +2,7 @@
 // Lo descifrado vive en lord-vault; acá llega solo lo que se muestra: la lista liviana (sin
 // secretos), la entrada abierta (los ocultos sin valor) y un valor cuando el usuario lo pide
 // (mostrar, copiar, editar). Ver docs/PASSWORDS.md.
-import { createStore, vaultRequest, vaultRequestSecret, onVaultEvent, clipboard, t } from '@lordos/sdk';
+import { createStore, requestPermission, vaultRequest, vaultRequestSecret, onVaultEvent, clipboard, t } from '@lordos/sdk';
 
 export const APP_ID = 'passwords';
 
@@ -31,13 +31,32 @@ export const reqSecret = (verb, fields, args, opts) => vaultRequestSecret(verb, 
 export async function refreshStatus() {
   try {
     const st = await req('status');
-    app.set((s) => ({ ...s, status: st, phase: st.main.unlocked ? 'unlocked' : st.main.exists ? 'locked' : st.main.unreadable ? 'locked' : 'none' }));
-    if (st.main.unlocked) await reload();
+    // (hold: a new vault's recovery key hasn't been shown yet, and an event gets here before the answer that has it)
+    app.set((s) => ({ ...s, status: st, phase: s.hold ? s.phase : st.main.unlocked ? 'unlocked' : st.main.exists ? 'locked' : st.main.unreadable ? 'locked' : 'none' }));
+    if (st.main.unlocked && !app.get().hold) await reload();
     return st;
   } catch (e) {
     app.set((s) => ({ ...s, phase: 'unavailable', error: e.code || e.message }));
     return null;
   }
+}
+
+// ---- the vault's file (docs/PASSWORDS-KDBX.md) ----
+
+// Whether the person can choose where the vault goes: only in the app's own process, where lord-server draws the dialog.
+export const placesOk = () => appMode && typeof lord.vault.place === 'function' && !!app.get().status?.main?.places;
+export const isKdbx = (st = app.get()) => st.status?.main?.format === 'kdbx';
+// lord.vault.place, with why a place can't be as an error
+export function askPlace(kind, a, b) {
+  const r = lord.vault.place(kind, a, b);
+  if (r && r.error) throw Object.assign(new Error(r.error), { code: `place-${r.error}` });
+  return r;
+}
+// a security key for lord-vault: the permission, and the device
+export async function attachKey() {
+  if (!(await requestPermission(APP_ID, 'usb'))) throw Object.assign(new Error(''), { code: 'fido-denied' });
+  const a = lord.vault.fidoAttach(APP_ID);
+  if (!a.ok) throw Object.assign(new Error(''), { code: a.error });
 }
 
 export async function reload() {
@@ -172,6 +191,8 @@ export function wireEvents() {
   onVaultEvent((ev) => {
     if (ev.ev === 'locked' && ev.v === 'main') app.set((s) => ({ ...s, phase: s.phase === 'unlocked' ? 'locked' : s.phase, entries: [], touch: false }));
     else if (ev.ev === 'changed' && ev.v === 'login' && app.get().phase === 'unlocked') reloadLogin();
+    else if (ev.ev === 'place') refreshStatus();
+    else if (ev.ev === 'outside') refreshStatus().then(() => toast(t('passwords.file.updated')));
     else if (ev.ev === 'touch') app.set((s) => ({ ...s, touch: true }));
     else if (ev.ev === 'crash') app.set((s) => ({ ...s, phase: 'loading' }));
   });
@@ -179,10 +200,16 @@ export function wireEvents() {
 
 // Mensaje legible para un código de error de lord-vault
 export function errorText(code) {
+  if (code === 'ways-renew') return t('passwords.file.waysStale');
+  const file = ['ways-stale', 'read-only', 'waiting', 'changed-now', 'unconfirmed', 'read-back', 'different', 'prove', 'that-key', 'cancelled', 'not-saved', 'changed-outside',
+    'no-disk', 'missing', 'readonly', 'full', 'io', 'place-name', 'place-gone', 'place-notfile', 'place-nofolder', 'place-exists', 'place-network', 'place-cloud', 'place-temp',
+    'place-outside', 'place-trash', 'place-hidden', 'place-protected', 'place-shared', 'place-others', 'place-readonly', 'place-restricted', 'place-home', 'place-safe'];
+  // in LordOS's own folder it is there and can't be read now; where the person keeps it, it is that disk
+  if (code === 'io' && (app.get().status?.main?.place?.state || 'none') === 'none') return t('passwords.unlock.unreadable');
+  if (file.includes(code)) return t(`passwords.file.err.${code}`);
   const known = ['bad-key', 'locked', 'not-found', 'corrupt', 'truncated', 'not-a-vault', 'unsupported-version', 'no-device', 'keyfile-read',
     'keyfile-short', 'keyfile-write', 'unknown-format', 'bad-password', 'encrypted-export', 'unsupported-cipher', 'unsupported-kdf',
     'too-big', 'no-qr', 'not-an-image', 'last-slot', 'exists', 'busy', 'file', 'fido-timeout', 'fido-pin-required', 'fido-pin-invalid',
-    'fido-pin-blocked', 'fido-no-credential', 'fido-no-hmac', 'fido-denied', 'fido-restricted', 'unavailable', 'bad-keyfile'];
-  if (code === 'io') return t('passwords.unlock.unreadable');     // it is there and can't be read now
+    'fido-pin-blocked', 'fido-no-credential', 'fido-no-hmac', 'fido-denied', 'fido-restricted', 'unavailable', 'bad-keyfile', 'new-key'];
   return known.includes(code) ? t(`passwords.err.${code}`) : t('passwords.err.other', { code: String(code || '?') });
 }

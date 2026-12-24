@@ -14,14 +14,27 @@ int  fsops_allowed(const char *real);          /* already resolved path (realpat
  * share that stopped answering. Doesn't touch the path itself and waits under a second. */
 int fsops_share_fs(const char *fstype);
 int fsops_share_down(const char *path);
+int  fsops_vault(const char *real);            /* is it the Passwords vault (its family, another name of it, or in the folder of the ones LordOS keeps)? */
+int  fsops_vault_holds(const char *real);      /* a folder that holds it, at any depth */
+int  fsops_vault_file_in(const char *real);    /* real is, or holds, the vault's own file where the person keeps it (or the one from before) */
+/* The folders an app that may read the whole home mustn't see (the launcher's view of a Flatpak app): the one that holds the
+ * vault's file and the one that holds the one from before. The folder, whatever else is in it: each save puts another file in
+ * the place of the vault, and nothing put over a file lasts longer than that; nor is there a list of names to fill. How many;
+ * -1: one of them can't be closed, and the app isn't started. */
+int  fsops_vault_cover(const char *home, char out[2][4096]);
+void fsops_vault_open(int dirfd);              /* the folder lord-vault is about to get; -1: none */
 int  fsops_readable(const char *real);         /* (0.8.5) read-only: the whole tree but /proc, /sys, /dev, /run */
 int  fsops_protected(const char *real);        /* folders JS does not write to (launcher, apps, settings) */
 int  fsops_protected_below(const char *real);  /* a protected path lies strictly below real (rule tables) */
 /* Files protected with their family (the file, and "<file>." followed by anything: .tmp-…, .1 … .5, .bak), set at
  * run time: the Terminal's configuration may be anywhere the user chose (termconf.h). "" clears a slot.
  * FSOPS_PF_XAUTH (xwayland.c): the X cookie's files, $XDG_RUNTIME_DIR/lord-xauth.<n>; lord.fs neither writes nor
- * reads them (fsops_readable), wherever the runtime folder is. */
-enum { FSOPS_PF_TERMINAL, FSOPS_PF_TERMINAL_CUSTOM, FSOPS_PF_SETTINGS, FSOPS_PF_XAUTH, FSOPS_PF_COUNT };
+ * reads them (fsops_readable), wherever the runtime folder is.
+ * FSOPS_PF_VAULT, FSOPS_PF_VAULT_OLD (vault/vplace.c; AGENTS.md "Passwords on a .kdbx", K3): the Passwords vault where the
+ * person keeps it, and the one from before a conversion. Out of every root (fsops_allowed): no app of LordOS's reads,
+ * changes, moves or deletes it, and no folder that holds it is renamed or lent (fsops_protected_below, _resolved). Other
+ * processes that use these rules (lordos-machines, lord-clean) read the place by themselves (fsops_init). */
+enum { FSOPS_PF_TERMINAL, FSOPS_PF_TERMINAL_CUSTOM, FSOPS_PF_SETTINGS, FSOPS_PF_XAUTH, FSOPS_PF_VAULT, FSOPS_PF_VAULT_OLD, FSOPS_PF_COUNT };
 void fsops_protect_file(int slot, const char *real);
 /* real is, lies under or holds a protected path, each protected path resolved first (links followed): for folders
  * handed to something outside lord.fs (a machine's writable share) */
@@ -46,6 +59,7 @@ int  fsops_rename(const char *from, const char *to, char *err, size_t errlen);
 #define FSJOB_MAX 8
 typedef struct {
     int id, used, move, done, failed, cancel;
+    int left_out;                     /* the Passwords vault was in what was copied, and wasn't copied (error fs.vaultLeftOut) */
     int try_rename;                 /* a move on a slow mount: the rename is tried on the job's thread, not the caller's */
     int check;                      /* on a slow mount: the source's and the destination's lstat on the job's thread too */
     char src[4096], dst[4096];
@@ -116,14 +130,18 @@ void fs_volumes(FsVolFn fn, void *ud);
  * because the share it lies on doesn't answer (fsops_share_down). */
 int fsops_resolve_readable(const char *path, char *out, int *down);    /* 0; -1 refused or missing; -2 exists but not read */
 /* A destination inside the writable roots, even if it doesn't exist yet: the parent resolved, the last name kept.
- * 0; -1 outside the roots; -2 protected (fsops_protected); -3 fsops_waiting. dir (optional) gets the resolved parent. */
+ * 0; -1 outside the roots, out and dir empty; -2 protected (fsops_protected), both filled as with 0; -3 fsops_waiting, the
+ * same. dir (optional) gets the resolved parent. */
 int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_t dn, int *down);
 /* 1 when the last name of path is longer than a file system takes (255 bytes, NAME_MAX): fsops_resolve_target refuses it
  * with -1, and lord.fs says the name is too long instead of "outside your home folder" (GitHub #102) */
 int fsops_name_too_long(const char *path);
-/* lord.fs.stat's: 0 in the writable roots, 1 read-only elsewhere where reading is allowed, -1 refused, -2 protected */
+/* lord.fs.stat's: 0 in the writable roots, 1 read-only elsewhere where reading is allowed, -1 refused, -2 protected (target is
+ * filled: the name, the size and the dates of a protected thing are told, the Passwords vault's too, since Files shows the
+ * folder it is in; its contents never are) */
 int fsops_resolve_stat(const char *path, char *target, size_t n, int *down);
-/* lord.fs.copy's source: 0 in the writable roots, -2 protected there (a copy still reads it), 1 a regular file read-only
+/* lord.fs.copy's source: 0 in the writable roots, -2 protected there (a copy still reads it), -3 the
+ * Passwords vault (it doesn't; out is empty), 1 a regular file read-only
  * elsewhere where reading is allowed (no folder, no link), -1 refused (GitHub #188) */
 int fsops_resolve_copy_source(const char *path, char *out, size_t n, int *down);
 typedef struct {

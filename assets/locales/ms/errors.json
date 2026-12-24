@@ -1097,5 +1097,8 @@
   "android.microgFailed": "Tetapan microG tidak dapat diubah",
   "android.leftovers": "Data Android yang ditinggalkan akaun terdahulu dengan nombor yang sama belum dapat dibuang; Android kekal mati sehingga itu",
   "android.microgUnavailable": "microG belum boleh dipasang pada LordOS ini",
-  "android.microgGapps": "microG tidak boleh digunakan semasa Google Play dipasang dalam Android"
+  "android.microgGapps": "microG tidak boleh digunakan semasa Google Play dipasang dalam Android",
+  "fs.vaultLeftOut": "Folder disalin tanpa bilik kebal Kata Laluan anda. Untuk membuat salinan bilik kebal, gunakan Eksport dalam Kata Laluan.",
+  "vm.shareVault": "Folder itu mengandungi bilik kebal Kata Laluan anda. Mesin tidak boleh melihatnya: kongsi folder tanpa bilik kebal itu.",
+  "apps.vaultFolder": "Itu berada dalam folder bilik kebal Kata Laluan anda, yang tidak boleh digunakan oleh apl Flatpak: ia tidak dibuka"
 }

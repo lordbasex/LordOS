@@ -1098,5 +1098,8 @@
   "android.microgFailed": "Não foi possível alterar a configuração do microG",
   "android.leftovers": "Ainda não foi possível remover os dados Android deixados por uma conta anterior com o mesmo número; o Android fica desligado até lá",
   "android.microgUnavailable": "O microG ainda não pode ser instalado neste LordOS",
-  "android.microgGapps": "O microG não pode ser usado enquanto o Google Play estiver instalado no Android"
+  "android.microgGapps": "O microG não pode ser usado enquanto o Google Play estiver instalado no Android",
+  "fs.vaultLeftOut": "A pasta foi copiada sem o seu cofre do Senhas. Para fazer uma cópia do cofre, use Exportar no Senhas.",
+  "vm.shareVault": "Essa pasta contém o seu cofre do Senhas. Uma máquina não pode vê-lo: compartilhe uma pasta sem ele.",
+  "apps.vaultFolder": "Isso está na pasta do seu cofre do Senhas, que apps Flatpak não podem usar: não foi aberto"
 }

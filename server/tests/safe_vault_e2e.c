@@ -4,6 +4,9 @@
  * device: what happens to the key after the pipe is tests/safe_e2e.sh's, in a virtual machine. */
 #include "vault/luks2.h"
 #include "vault/vclient.h"
+#include "vault/vplace.h"
+#include "vault/vwire.h"
+#include "fsops.h"
 #include "sec/json.h"
 
 #include <errno.h>
@@ -55,7 +58,7 @@ static void on_safe(const char *json, size_t n) {
     json_free(&d);
 }
 
-static char ans[1 << 16], file[512], all[1 << 20];
+static char ans[1 << 16], file[600], all[1 << 20];
 static JDoc doc;
 static uint8_t vk[64];
 static int got_vk;
@@ -125,8 +128,90 @@ static int main_vault(const char *json) {
     return ok;
 }
 
+/* the channel of the Passwords app, the only one that may choose where the vault goes and how it opens */
+static int app = -1;
+static int asks(const char *want, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+static int asks(const char *want, const char *fmt, ...) {
+    static uint32_t id;
+    static const VwAlloc al = { malloc, realloc, free };
+    char j[1024], got[2048] = "none";
+    VMsg m;
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(j, sizeof j, fmt, ap);
+    va_end(ap);
+    if (app < 0) app = vc_attach_app(NULL);
+    int r = app < 0 || vw_send(app, VW_REQ, ++id, j, strlen(j), NULL, 0);
+    while (!r && !(r = vw_recv(app, &m, &al))) {
+        int mine = m.kind == VW_REP && m.id == id;
+        if (mine) snprintf(got, sizeof got, "%.*s", (int)m.len, m.json ? m.json : "");
+        vw_msg_free(&m, &al);
+        if (mine) break;
+    }
+    if (!strstr(got, want)) printf("%s -> %s\n", j, got);
+    return strstr(got, want) != NULL;
+}
+static void *slow_kept(void *a) { (void)a; req(1, "\"op\":\"safe-open\",\"way\":\"passwords\""); return NULL; }
+/* the vault as a .kdbx in a folder of the person's (docs/PASSWORDS-KDBX.md) and safes: each one goes on opening with Passwords,
+ * after converting, moving and going back, and its password is only ever in the vault */
+static void on_kdbx(const char *home, off_t size) {
+    char was[sizeof file], first[sizeof file], second[sizeof file], place[1024];
+    const char *why = NULL;
+    snprintf(was, sizeof was, "%s", file);
+    snprintf(first, sizeof first, "%s/First.safe", home);
+    snprintf(second, sizeof second, "%s/Second.safe", home);
+    fsops_init(home, "ana");
+    snprintf(file, sizeof file, "%s", first);
+    new_file(size);
+    IS("ok", 1, "\"op\":\"safe-create\",\"password\":\"" PW "\",\"keep\":true,\"title\":\"First\",\"where\":\"/home/ana/First.safe\"");
+    unsigned to = vplace_suggested("Boveda", "v.kdbx", &why, place, sizeof place);
+    check(to && asks("\"ok\":true", "{\"op\":\"prepare\",\"what\":\"convert\",\"to\":%u,\"title\":\"T\"}", to), "a place: %s", why ? why : "-");
+    check(asks("\"ok\":true", "{\"op\":\"create\",\"method\":\"password\",\"password\":\"the vault\"}"), "converted");
+    check(asks("\"format\":\"kdbx\"", "{\"op\":\"status\"}"), "a .kdbx");
+    IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"passwords\"");
+    check(fits(), "the first one, after converting");
+    snprintf(file, sizeof file, "%s", second);
+    new_file(size);
+    IS("ok", 1, "\"op\":\"safe-create\",\"password\":\"another one 2\",\"keep\":true,\"title\":\"Second\",\"where\":\"/home/ana/Second.safe\"");
+    check(json_num(doc.root, "kept", 0) == 1, "%s", ans);
+    for (int turn = 0; turn < 3; turn++) {
+        if (turn == 1) {
+            to = vplace_suggested("Otra", "v.kdbx", &why, place, sizeof place);
+            check(to && asks("\"ok\":true", "{\"op\":\"place-move\",\"to\":%u,\"leave\":false}", to), "moved: %s", why ? why : "-");
+        }
+        if (turn == 2) {
+            check(asks("\"ok\":true", "{\"op\":\"prepare\",\"what\":\"back\"}") && asks("\"ok\":true", "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"the vault\"}"), "back, with what changed since");
+            check(!asks("\"format\":\"kdbx\"", "{\"op\":\"status\"}"), "today's vault");
+        }
+        asks("\"ok\":true", "{\"op\":\"lock\"}");
+        for (int i = 0; i < 2; i++) {
+            snprintf(file, sizeof file, "%s", i ? second : first);
+            IS("vault-locked", 1, "\"op\":\"safe-open\",\"way\":\"passwords\"");
+            IS("ok", 0, "\"op\":\"safe-info\"");
+            check(json_num(doc.root, "kept", 0) == -1, "%s", ans);
+        }
+        IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"password\",\"password\":\"another one 2\"");
+        check(fits(), "with Passwords locked its own password opens it");
+        check(asks("\"ok\":true", "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"the vault\"}"), "unlocked");
+        for (int i = 0; i < 2; i++) {
+            snprintf(file, sizeof file, "%s", i ? second : first);
+            IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"passwords\"");
+            check(fits(), "turn %d, safe %d", turn, i);
+        }
+        /* locked while a safe is being opened with it */
+        pthread_t t;
+        pthread_create(&t, NULL, slow_kept, NULL);
+        usleep(20000);
+        asks("\"ok\":true", "{\"op\":\"lock\"}");
+        pthread_join(t, NULL);
+        check((strstr(ans, "\"ok\":true") && fits()) || (strstr(ans, "vault-locked") && !got_vk), "locked meanwhile: %s", ans);
+        check(asks("\"ok\":true", "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"the vault\"}"), "unlocked again");
+    }
+    snprintf(file, sizeof file, "%s", was);
+}
+
 int main(void) {
-    char home[] = "/tmp/lordos-safe-e2e-XXXXXX";
+    char home[] = "/var/tmp/lordos-safe-e2e-XXXXXX";      /* not /tmp: a .kdbx is refused in memory */
     if (!mkdtemp(home)) return 1;
     setenv("HOME", home, 1);
     unsetenv("DBUS_SESSION_BUS_ADDRESS");
@@ -332,6 +417,7 @@ int main(void) {
         pthread_join(t, NULL);
         check(answered && during && fits(), "answered while it opened (%.0f ms)", now_ms() - t0);
     }
+    on_kdbx(home, SIZE);
     check(!strstr(all, PW) && !strstr(all, "another one 2") && !strstr(all, "2468"), "a password or a PIN was in an answer");
     char hex[17];
     for (int i = 0; i < 8; i++) snprintf(hex + i * 2, 3, "%02x", orig[i]);

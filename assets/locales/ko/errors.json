@@ -1097,5 +1097,8 @@
   "android.microgFailed": "microG 설정을 변경할 수 없습니다",
   "android.leftovers": "같은 번호를 쓰던 이전 계정이 남긴 Android 데이터를 아직 지우지 못했습니다. 지울 때까지 Android는 꺼진 상태로 있습니다",
   "android.microgUnavailable": "이 LordOS에는 아직 microG를 설치할 수 없습니다",
-  "android.microgGapps": "Android에 Google Play가 설치되어 있는 동안에는 microG를 사용할 수 없습니다"
+  "android.microgGapps": "Android에 Google Play가 설치되어 있는 동안에는 microG를 사용할 수 없습니다",
+  "fs.vaultLeftOut": "암호 앱 보관함을 제외하고 폴더를 복사했습니다. 보관함의 사본을 만들려면 암호 앱의 내보내기를 사용하십시오.",
+  "vm.shareVault": "그 폴더에는 암호 앱 보관함이 있습니다. 머신에 보관함을 보여 줄 수 없습니다. 보관함이 없는 폴더를 공유하십시오.",
+  "apps.vaultFolder": "암호 앱 보관함 폴더에 있는 항목이며 Flatpak 앱은 이 폴더를 사용할 수 없습니다. 열지 않았습니다"
 }

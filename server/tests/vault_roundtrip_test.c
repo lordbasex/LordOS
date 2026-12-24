@@ -115,6 +115,7 @@ int main(void) {
     if (!mkdtemp(d) || socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, s) || pipe2(fpipe, O_CLOEXEC)) return 1;
     int big = 4 << 20;
     setsockopt(s[0], SOL_SOCKET, SO_SNDBUF, &big, sizeof big);
+    vault_no_place = 1;
     vault_dirfd = open(d, O_RDONLY | O_DIRECTORY);
     chans[0].fd = s[0]; chans[0].role = ROLE_APP; nchans = 1; peer = s[1];
     Vault *v = &vaults[V_MAIN];

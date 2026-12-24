@@ -12,7 +12,7 @@ test: build/import-test
 # The KDBX 4.1 writer (src/vault/kdbxw.c; docs/PASSWORDS-KDBX.md). Not in lord-vault yet: Passwords still keeps its .lvault.
 KDBXW_DEP := src/vault/kdbx.c src/vault/xmlmini.c src/vault/vimport.c src/vault/csvp.c src/vault/vjson.c src/vault/vcrypto.c src/pkg/crypto.c \
              build/obj/vault/vstb.o build/obj/vault/monocypher.o
-KDBXW_HDR := src/vault/kdbxw.c src/vault/kdbxw.h tests/kdbxw_v3.h $(IMPORT_HDR)
+KDBXW_HDR := src/vault/kdbxw.c src/vault/kdbxw.h tests/kdbxw_v3.h tests/covfuzz.h $(IMPORT_HDR)
 KDBXW_SAN = $(if $(IMPORT_SAN),$(IMPORT_SAN) -fno-sanitize-recover=undefined)
 KDBXW_CC = $(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11
 build/kdbxw-test: tests/kdbxw_test.c tests/import_smem_shim.c $(KDBXW_DEP) $(KDBXW_HDR)
@@ -24,6 +24,12 @@ build/kdbxw-arena-test: tests/kdbxw_test.c src/vault/smem.c $(KDBXW_DEP) $(KDBXW
 	@mkdir -p build
 	$(KDBXW_CC) -DKDBXW_ARENA -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc -o $@ tests/kdbxw_test.c src/vault/smem.c $(KDBXW_DEP) -lm -lpthread
 	./$@ || { rm -f $@; exit 1; }
+# AES-256-CBC with the processor's instructions and with the tables: published vectors, and one against the other
+build/aescbc-test: tests/aescbc_test.c src/vault/vcrypto.c src/vault/vcrypto.h src/pkg/crypto.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) $(KDBXW_SAN) -std=c11 -o $@ tests/aescbc_test.c src/vault/vcrypto.c src/pkg/crypto.c
+	./$@ || { rm -f $@; exit 1; }
+test: build/aescbc-test
 # makes, rewrites and lists files for tests/kdbxw_cli.sh, which asks keepassxc-cli about them (run by tests/run_suites.sh)
 build/kdbxw-tool: tests/kdbxw_tool.c src/vault/kdbxw.c src/vault/smem.c src/vault/totp.c $(KDBXW_DEP) $(KDBXW_HDR) src/vault/totp.h
 	@mkdir -p build
@@ -34,3 +40,32 @@ build/kdbxw-fuzz: tests/kdbxw_fuzz.c tests/import_smem_shim.c $(KDBXW_DEP) $(KDB
 	$(KDBXW_CC) $(KDBXW_SAN) -fsanitize-coverage=trace-pc -o $@ tests/kdbxw_fuzz.c tests/import_smem_shim.c $(KDBXW_DEP) -lm
 	./$@ 5 || { rm -f $@; exit 1; }
 test: build/kdbxw-test build/kdbxw-arena-test build/kdbxw-tool build/kdbxw-fuzz
+# Passwords' items in a .kdbx and back, and merging (src/vault/kdbxmap.c)
+build/kdbxmap-test: tests/kdbxmap_test.c tests/import_smem_shim.c src/vault/kdbxmap.c src/vault/kdbxmap.h src/vault/kdbxw.c src/vault/vmodel.c src/vault/vmodel.h src/vault/totp.c $(KDBXW_DEP) $(KDBXW_HDR)
+	@mkdir -p build
+	$(KDBXW_CC) $(KDBXW_SAN) -o $@ tests/kdbxmap_test.c tests/import_smem_shim.c src/vault/kdbxmap.c src/vault/kdbxw.c src/vault/vmodel.c src/vault/totp.c $(KDBXW_DEP) -lm
+	./$@ || { rm -f $@; exit 1; }
+test: build/kdbxmap-test
+# hostile files read as items, and two of them merged: 5 s here; by hand, build/kdbxmap-fuzz SECONDS [SEED]
+build/kdbxmap-fuzz: tests/kdbxmap_fuzz.c tests/covfuzz.h tests/import_smem_shim.c src/vault/kdbxmap.c src/vault/kdbxmap.h src/vault/kdbxw.c src/vault/vmodel.c src/vault/vmodel.h src/vault/totp.c $(KDBXW_DEP) $(KDBXW_HDR)
+	@mkdir -p build
+	$(KDBXW_CC) $(KDBXW_SAN) -fsanitize-coverage=trace-pc -o $@ tests/kdbxmap_fuzz.c tests/import_smem_shim.c src/vault/kdbxmap.c src/vault/kdbxw.c src/vault/vmodel.c src/vault/totp.c $(KDBXW_DEP) -lm
+	./$@ 5 || { rm -f $@; exit 1; }
+test: build/kdbxmap-fuzz
+# the security key's and the recovery key's ways into a .kdbx (src/vault/kways.c)
+build/kways-test: tests/kways_test.c tests/import_smem_shim.c src/vault/kways.c src/vault/kways.h src/vault/kdbxw.c $(KDBXW_DEP) $(KDBXW_HDR)
+	@mkdir -p build
+	$(KDBXW_CC) $(KDBXW_SAN) -o $@ tests/kways_test.c tests/import_smem_shim.c src/vault/kways.c src/vault/kdbxw.c $(KDBXW_DEP) -lm
+	./$@ || { rm -f $@; exit 1; }
+test: build/kways-test
+# changing how a .kdbx vault opens, with a failure at every step (src/vault/vkdbx.c change_keys, with vplace.c)
+VKT_SRC := tests/vkdbx_test.c tests/import_smem_shim.c src/vault/vault.c src/vault/keyring.c src/vault/mailkeys.c src/vault/safevault.c src/vault/luks2.c src/vault/vimport.c src/vault/csvp.c src/vault/kdbx.c \
+  src/vault/xmlmini.c src/vault/kdbxmap.c src/vault/kdbxw.c src/vault/kways.c src/vault/qr.c src/vault/secretsvc.c src/vault/dbus.c src/vault/vcrypto.c \
+  src/vault/vjson.c src/vault/vfile.c src/vault/vmodel.c src/vault/vgen.c src/vault/totp.c src/vault/vwire.c src/vault/vplace.c src/fsops.c src/sec/json.c \
+  src/sec/sandbox.c src/sec/cgroup.c src/pkg/crypto.c
+build/vkdbx-test: $(VKT_SRC) src/vault/vkdbx.c build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o $(wildcard src/vault/*.h) src/fsops.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -DVKDBX_TEST -DVPLACE_TEST -Dmain=vault_test_main_ -c -o build/vkt_vault.o src/vault/vault.c
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 $(KDBXW_SAN) -DVKDBX_TEST -DVPLACE_TEST -o $@ $(filter-out src/vault/vault.c,$(VKT_SRC)) build/vkt_vault.o build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
+	./$@ || { rm -f $@; exit 1; }
+test: build/vkdbx-test

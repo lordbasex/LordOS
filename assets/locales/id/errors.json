@@ -1097,5 +1097,8 @@
   "android.microgFailed": "Pengaturan microG tidak dapat diubah",
   "android.leftovers": "Data Android yang ditinggalkan akun sebelumnya dengan nomor yang sama belum bisa dihapus; Android tetap mati sampai saat itu",
   "android.microgUnavailable": "microG belum bisa dipasang di LordOS ini",
-  "android.microgGapps": "microG tidak bisa digunakan selama Google Play terpasang di Android"
+  "android.microgGapps": "microG tidak bisa digunakan selama Google Play terpasang di Android",
+  "fs.vaultLeftOut": "Folder disalin tanpa brankas Kata Sandi Anda. Untuk membuat salinan brankas, gunakan Ekspor di Kata Sandi.",
+  "vm.shareVault": "Folder itu berisi brankas Kata Sandi Anda. Mesin tidak boleh melihatnya: bagikan folder yang tidak berisi brankas.",
+  "apps.vaultFolder": "Itu ada di folder brankas Kata Sandi Anda, yang tidak dapat dipakai aplikasi Flatpak: tidak dibuka"
 }

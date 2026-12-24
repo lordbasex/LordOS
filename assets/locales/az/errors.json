@@ -1098,5 +1098,8 @@
   "android.microgFailed": "microG ayarı dəyişdirilə bilmədi",
   "android.leftovers": "Eyni nömrəli əvvəlki hesabın qoyduğu Android məlumatları hələ silinə bilmədi; o vaxta qədər Android söndürülü qalır",
   "android.microgUnavailable": "microG hələ bu LordOS-a quraşdırıla bilməz",
-  "android.microgGapps": "Android-də Google Play quraşdırılı olduğu müddətdə microG istifadə edilə bilməz"
+  "android.microgGapps": "Android-də Google Play quraşdırılı olduğu müddətdə microG istifadə edilə bilməz",
+  "fs.vaultLeftOut": "Qovluq Parollar seyfiniz olmadan kopyalandı. Seyfin surətini yaratmaq üçün Parollar tətbiqində İxrac funksiyasından istifadə edin.",
+  "vm.shareVault": "Bu qovluqda Parollar seyfiniz var. Maşın onu görə bilməz: onsuz bir qovluq paylaşın.",
+  "apps.vaultFolder": "Bu, Parollar seyfinizin qovluğundadır və Flatpak tətbiqləri ondan istifadə edə bilmir: açılmadı"
 }

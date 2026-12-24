@@ -1098,5 +1098,8 @@
   "android.microgFailed": "A microG beállítását nem sikerült módosítani",
   "android.leftovers": "Egy korábbi, azonos számú fiók által hagyott Android-adatokat még nem sikerült eltávolítani; addig az Android kikapcsolva marad",
   "android.microgUnavailable": "A microG még nem telepíthető erre a LordOS-re",
-  "android.microgGapps": "A microG nem használható, amíg a Google Play telepítve van az Androidban"
+  "android.microgGapps": "A microG nem használható, amíg a Google Play telepítve van az Androidban",
+  "fs.vaultLeftOut": "A mappa a Jelszavak széfje nélkül lett átmásolva. A széf másolatának elkészítéséhez használja az Exportálás lehetőséget a Jelszavakban.",
+  "vm.shareVault": "Ebben a mappában van a Jelszavak széfje. Egy gép nem láthatja: osszon meg egy mappát nélküle.",
+  "apps.vaultFolder": "Ez a Jelszavak széfed mappájában van, amelyet a Flatpak-alkalmazások nem használhatnak: nem nyílt meg"
 }

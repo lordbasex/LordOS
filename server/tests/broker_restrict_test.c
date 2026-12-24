@@ -19,6 +19,8 @@
 #include "media/media_int.h"
 #include "errcode.h"
 #include "fsops.h"
+#include "vault/vplace.h"
+#include "pkg/crypto.h"
 #include <errno.h>
 #include <limits.h>
 
@@ -59,7 +61,6 @@ void term_clipboard_wipe(void) {}
 const char *kb_layouts(void) { return "us"; }
 const char *kb_variants(void) { return ""; }
 int kb_group(void) { return 0; }
-void sha256(const void *d, size_t n, uint8_t out[32]) { (void)d; (void)n; memset(out, 0, 32); }
 int vc_fido_attach(char *name, size_t n) { snprintf(name, n, "test key"); return 0; }
 void brokerkr_handle(int conn, int fd, uint32_t reqid, const char *app, char *payload, uint32_t len) { (void)conn; (void)fd; (void)reqid; (void)app; (void)payload; (void)len; }
 int brokerkr_resolve(uint32_t prompt, int allow) { (void)prompt; (void)allow; return 0; }
@@ -150,7 +151,7 @@ int mstudio_open(void *src, int w, int h, const char **code) {
 /* /dev/video9 → /dev/null, so the broker's camera open succeeds without a camera */
 int __real_open(const char *path, int flags, ...);
 static char swap_before[PATH_MAX + 60], swap_kept[PATH_MAX + 60];
-static const char *swap_to, *swap_dir;
+static const char *swap_to, *swap_dir, *swap_hard;
 int __wrap_open(const char *path, int flags, ...) {
     va_list ap;
     va_start(ap, flags);
@@ -159,7 +160,7 @@ int __wrap_open(const char *path, int flags, ...) {
     if (swap_before[0] && !strcmp(path, swap_before)) {    /* what somebody puts in its place between the choice and the opening */
         swap_before[0] = 0;
         if (swap_dir) { rename(swap_dir, swap_kept); if (symlink(swap_to, swap_dir)) return -1; }
-        else { unlink(path); if (!strcmp(swap_to, "fifo") ? mkfifo(path, 0600) : symlink(swap_to, path)) return -1; }
+        else { unlink(path); if (!strcmp(swap_to, "hard") ? link(swap_hard, path) : !strcmp(swap_to, "fifo") ? mkfifo(path, 0600) : symlink(swap_to, path)) return -1; }
     }
     if (!strcmp(path, "/dev/video9")) return __real_open("/dev/null", O_RDWR | O_CLOEXEC);
     return __real_open(path, flags, mode);
@@ -575,6 +576,43 @@ int main(void) {
         check(brokersrv_open_picked(pick_, 1) == -1 && stat(pick_, &st), "picked: nor by the name it goes by");
         snprintf(pick_, sizeof pick_, "%s/moved-config/autostart/x.desktop", rh);
         check(brokersrv_open_picked(pick_, 1) == -1 && stat(pick_, &st), "picked: nor by its real one");
+    }
+
+    /* ---- the Passwords vault (AGENTS.md "Passwords on a .kdbx", K2, K3) ---- */
+    {
+        char real[PATH_MAX], v[900], l[900];
+        snprintf(v, sizeof v, "%s/vault.kdbx", home);
+        snprintf(l, sizeof l, "%s/other-name", home);
+        { int f = open(v, O_WRONLY | O_CREAT | O_TRUNC, 0644); if (f >= 0) { if (write(f, "vault", 5) != 5) fails++; close(f); } }
+        fsops_init(home, "nobody-here");
+        fsops_protect_file(FSOPS_PF_VAULT, v);
+        check(symlink(v, l) == 0, "vault: a link to it");
+        for (int save = 0; save < 2; save++) for (int i = 0; i < 2; i++) {
+            check(call(BOP_PICK, save ? "1\0x.txt" : "0\0x.txt", 7) == 0 && has_event("pick"), "vault: the picker opens");
+            unsigned id = 0;
+            for (int q = 0; q < nevs; q++) { const char *w = strstr(evs[q], "\"reqid\":"); if (strstr(evs[q], "pick") && w) id = (unsigned)strtoul(w + 8, NULL, 10); }
+            brokersrv_pick_result(id, i ? l : v);
+            read_reply();
+            check(got_status == BST_DENIED, "vault: not handed over to an app, picked by its name or through a link");
+        }
+        struct stat st;
+        check(!stat(v, &st) && st.st_size == 5, "vault: and saving over it didn't empty it");
+        snprintf(real, sizeof real, "%s/vault.kdbx.lordos-tmp", home);
+        check(brokersrv_open_picked(real, 1) == -1 && access(real, F_OK), "vault: nor its temporary");
+        /* put in the place of what was picked, under another name of the same file */
+        snprintf(real, sizeof real, "%s/chosen-one", home);
+        { int f = open(real, O_WRONLY | O_CREAT, 0600); close(f); }
+        char rr[PATH_MAX];
+        if (!realpath(real, rr)) fails++;
+        snprintf(swap_before, sizeof swap_before, "%s", rr);
+        swap_to = "hard"; swap_hard = v;
+        check(brokersrv_open_picked(real, 1) == -1 && !stat(v, &st) && st.st_size == 5, "vault: nor another name of it, put there meanwhile");
+        vplace_init(home, "nobody-here", NULL);
+        check(call(BOP_VAULT_PLACE, "suggested\0Folder\0a.kdbx", 23) && ((got_status == BST_OK && strstr(got, "\"to\":")) || (got_status == BST_ERROR && !strcmp(got, "temp"))), "vault: Passwords gets a number for a place, or why not (a home in /tmp)");
+        check(!strstr(got, home), "vault: and no path");
+        check(call(BOP_VAULT_PLACE, "read\0/etc/passwd", 16) && got_status == BST_ERROR, "vault: nothing else can be asked");
+        check(brokersrv_hands_refuses(BOP_VAULT_PLACE, 1, 1, 0) && !brokersrv_hands_refuses(BOP_VAULT_PLACE, 0, 0, 0), "vault: never on an AI agent's input");
+        fsops_protect_file(FSOPS_PF_VAULT, "");
     }
 
     /* ---- USB (the FIDO2 key of Passwords) ---- */

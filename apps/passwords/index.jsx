@@ -20,6 +20,7 @@ import { SecurityView, CodesView } from './Security.jsx';
 import { GeneratorSheet } from './Generator.jsx';
 import { SettingsSheet, ImportSheet, ExportSheet, CategorySheet, TagSheet } from './Settings.jsx';
 import { MailKeyImportSheet } from './MailKeys.jsx';
+import { VaultBars, OfferBar, MergeSheet, OpenSheet, WaysSheet, ConvertSheet } from './VaultFile.jsx';
 import { SafesView } from './Safes.jsx';
 import { compareNames } from '../../sdk/collate.js';
 
@@ -328,7 +329,10 @@ export default function Passwords() {
       </View>
   );
   return (
-    <View ref={rootRef} style={{ flex: 1, flexDirection: 'row', backgroundColor: th.windowBg }}>
+    <View ref={rootRef} style={{ flex: 1, backgroundColor: th.windowBg }}>
+      <VaultBars onSheet={openSheet} />
+      <OfferBar onSheet={openSheet} />
+      <View style={{ flex: 1, minHeight: 0, flexDirection: 'row' }}>
       {side.narrow ? null : sidebar}
       {fullPane ? (
         <View style={{ flex: 1, minWidth: 0 }}>{toggle ? <View style={{ height: 36, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>{toggle}</View> : null}{sel === 'security'
@@ -377,12 +381,18 @@ export default function Passwords() {
           </View>}
         </>
       )}
+      </View>
       {side.narrow && side.shown ? <SidebarOverlay width={sideW} onClose={side.close}>{sidebar}</SidebarOverlay> : null}
       {sheet === 'gen' && <GeneratorSheet onClose={() => setSheet(null)} />}
-      {sheet === 'settings' && <SettingsSheet onClose={() => setSheet(null)} />}
+      {sheet === 'settings' && <SettingsSheet onClose={() => setSheet(null)} onSheet={openSheet} />}
       {sheet === 'import' && <ImportSheet onClose={() => setSheet(null)} />}
       {sheet === 'export' && <ExportSheet onClose={() => setSheet(null)} />}
       {sheet === 'mailkey-import' && <MailKeyImportSheet onClose={() => { setSheet(null); reload(); }} />}
+      {sheet === 'convert' && <ConvertSheet onClose={() => setSheet(null)} />}
+      {sheet === 'merge' && <MergeSheet onClose={() => setSheet(null)} />}
+      {sheet === 'ways' && <WaysSheet key={sheetArg?.what} {...sheetArg} onClose={() => setSheet(null)} />}
+      {sheet === 'open' && <OpenSheet kind={sheetArg} onClose={() => setSheet(null)} />}
+      {['rekey', 'later', 'back'].includes(sheet) && <OpenSheet kind={sheet} onSheet={openSheet} onClose={() => setSheet(null)} />}
       {sheet === 'cat' && <CategorySheet cat={sheetArg} onClose={() => setSheet(null)} />}
       {sheet === 'tag' && <TagSheet tag={sheetArg} onClose={() => setSheet(null)} />}
       <Overlays />

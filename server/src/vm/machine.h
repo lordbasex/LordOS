@@ -317,6 +317,10 @@ int vm_share_allowed(const char *path, const char *home, const char *user, const
  * is the folder that holds `dir`. 0, or -1 when the machine's folder name can't give one (not <name>.lordvm, hidden, too
  * long) */
 int vm_transfer_path(const char *dir, char *out, size_t n);
+/* 1: a machine of this library (a group's member too) gives its guest the folder dir, or one it is in: a shared folder, read-only
+ * ones too, or a transfer folder. dir and lib: as realpath gives them. lord-vm refuses to change the shares of a machine that
+ * runs, so what machine.json says is what a running one has. For the Passwords vault's place (vault/vplace.h). */
+int vm_dir_shared(const char *lib, const char *dir);
 /* The transfer folder needs the guest agent: a Linux guest mounts it through qemu-guest-agent (#498: on with the agent
  * off, the folder never showed up in the guest), and a Windows guest's VirtIO-FS service is set up through it. What
  * lord-vm --set was asked for (*agent, *xfer: -1 not asked, 0 off, 1 on) is paired as Configure pairs its switches:

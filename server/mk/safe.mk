@@ -7,8 +7,8 @@ build/safe-admin-test: tests/safe_admin_test.c $(SAFE_ROOT_SRC) src/disk/safe_ad
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-admin-test
 # a safe's requests against the real lord-vault, with the software security key at the other end of a socket
-SAFE_VE_SRC := tests/safe_vault_e2e.c tests/softfido_pair.c src/vault/vclient.c src/vault/vwire.c src/vault/fidodev.c src/sec/json.c \
-               src/vault/luks2.c src/vault/vjson.c src/vault/smem.c src/vault/vcrypto.c src/vault/p256.c src/vault/cbor.c src/pkg/crypto.c
+SAFE_VE_SRC := tests/safe_vault_e2e.c tests/softfido_pair.c src/vault/vclient.c src/vault/vplace.c src/vault/vwire.c src/vault/fidodev.c src/fsops.c src/sec/json.c src/pkg/crypto.c \
+               src/vault/luks2.c src/vault/vjson.c src/vault/smem.c src/vault/vcrypto.c src/vault/p256.c src/vault/cbor.c
 build/safe-vault-e2e: $(SAFE_VE_SRC) ../tests/fido-soft/softfido.c src/vault/luks2.h src/vault/vclient.h build/obj/vault/monocypher.o build/lord-vault
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -o $@ $(SAFE_VE_SRC) build/obj/vault/monocypher.o -lpthread -lm

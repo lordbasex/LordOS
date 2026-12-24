@@ -1097,5 +1097,8 @@
   "android.microgFailed": "microG の設定を変更できませんでした",
   "android.leftovers": "同じ番号の以前のアカウントが残した Android データをまだ削除できません。削除できるまで Android は起動しません",
   "android.microgUnavailable": "この LordOS にはまだ microG をインストールできません",
-  "android.microgGapps": "Android に Google Play がインストールされている間は microG を使えません"
+  "android.microgGapps": "Android に Google Play がインストールされている間は microG を使えません",
+  "fs.vaultLeftOut": "フォルダはコピーされましたが、「パスワード」の保管庫は含まれていません。保管庫のコピーを作るには、「パスワード」の「書き出す」を使ってください。",
+  "vm.shareVault": "そのフォルダには「パスワード」の保管庫があります。マシンに見せることはできません：保管庫のないフォルダを共有してください。",
+  "apps.vaultFolder": "それは「パスワード」の保管庫のフォルダにあり、Flatpak アプリは使えません：開きませんでした"
 }

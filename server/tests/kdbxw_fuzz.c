@@ -18,6 +18,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#define MAXN 65536
 static const uint8_t COMP[32] = { 7 };
 #define NEED(c) do { if (!(c)) { fprintf(stderr, "kdbxw-fuzz: line %d: %s\n", __LINE__, #c); abort(); } } while (0)
 
@@ -34,7 +35,9 @@ static void again(KdbxDoc *d) {
     if (r && (!strcmp(err, "too-big") || !strcmp(err, "bad-kdf"))) return;
     if (r) fprintf(stderr, "write: %s\n", err);
     NEED(!r);
+    aes_hw_off = !aes_hw_off;                                /* written one way, read the other */
     r = kdbxw_open(&b, f, n, COMP, err, sizeof err);
+    aes_hw_off = !aes_hw_off;
     if (r) fprintf(stderr, "open: %s\n", err);
     NEED(!r);
     r = kdbxw_equal(d, &b, where, sizeof where);
@@ -90,7 +93,9 @@ static void calls(In in) {
     KdbxDoc d;
     char a[64], b[64];
     small(&d);
-    d.cipher = take(&in) & 1;
+    uint8_t cw = take(&in);
+    d.cipher = cw & 1;
+    aes_hw_off = cw >> 1 & 1;                                /* the processor's AES or the tables */
     d.gzip = take(&in) & 1;
     for (int steps = 0; in.n && steps < 400; steps++) {
         uint8_t op = take(&in), r = take(&in);
@@ -206,33 +211,11 @@ static void one(const uint8_t *p, size_t n) {
     sm_free(out.p);
 }
 
-/* ---- coverage ---- */
-
-static uint8_t hits[65536], seen[65536];                    /* by pair of consecutive places; seen: one bit per magnitude */
-static uintptr_t last_pc;
-void __sanitizer_cov_trace_pc(void);
-__attribute__((no_sanitize_coverage, no_sanitize_address)) void __sanitizer_cov_trace_pc(void) {
-    uintptr_t pc = (uintptr_t)__builtin_return_address(0);
-    uint8_t *h = &hits[(pc ^ last_pc >> 1) & 65535];
-    if (*h < 255) ++*h;
-    last_pc = pc;
-}
-/* runs a case; 1 if it went somewhere new */
-__attribute__((no_sanitize_coverage)) static int runs_new(const uint8_t *p, size_t n) {
-    memset(hits, 0, sizeof hits);
-    last_pc = 0;
-    one(p, n);
-    int fresh = 0;
-    for (size_t i = 0; i < sizeof hits; i++) if (hits[i]) {
-        uint8_t h = hits[i], b = (uint8_t)(h < 2 ? 1 : h < 3 ? 2 : h < 4 ? 4 : h < 8 ? 8 : h < 16 ? 16 : h < 32 ? 32 : h < 128 ? 64 : 128);
-        if (!(seen[i] & b)) { seen[i] |= b; fresh = 1; }
-    }
-    return fresh;
-}
+#define COVFUZZ_CASE "build/kdbxw-fuzz.case"
+#include "covfuzz.h"
 
 /* ---- seeds and the mutator ---- */
 
-#define MAXN 65536
 typedef struct { uint8_t *p; size_t n; } Case;
 #define MAXSEEDS 20000
 static Case seeds[MAXSEEDS];
@@ -385,20 +368,6 @@ static size_t mutate(uint8_t *b, size_t n) {
     }
     return n;
 }
-
-static uint8_t cur[MAXN];
-static size_t curn;
-/* called by the sanitizers and abort: leaves the case that did it */
-static void on_death(void) {
-    FILE *f = fopen("build/kdbxw-fuzz.case", "wb");
-    if (f) { fwrite(cur, 1, curn, f); fclose(f); fprintf(stderr, "kdbxw-fuzz: the case is in build/kdbxw-fuzz.case\n"); }
-}
-static void on_abort(int sig) { (void)sig; on_death(); _exit(1); }
-#if defined(__SANITIZE_ADDRESS__)
-void __sanitizer_set_death_callback(void (*f)(void));
-#else
-#define __sanitizer_set_death_callback(f) (void)(f)
-#endif
 
 int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[1], "case")) {

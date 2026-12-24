@@ -1098,5 +1098,8 @@
   "android.microgFailed": "Non è stato possibile modificare l'impostazione di microG",
   "android.leftovers": "Non è stato ancora possibile rimuovere i dati Android lasciati da un account precedente con lo stesso numero; fino ad allora Android resta spento",
   "android.microgUnavailable": "microG non si può ancora installare su questo LordOS",
-  "android.microgGapps": "microG non si può usare mentre Google Play è installato in Android"
+  "android.microgGapps": "microG non si può usare mentre Google Play è installato in Android",
+  "fs.vaultLeftOut": "La cartella è stata copiata senza la tua cassaforte di Password. Per fare una copia della cassaforte, usa Esporta in Password.",
+  "vm.shareVault": "Quella cartella contiene la tua cassaforte di Password. Una macchina non può vederla: condividi una cartella che non la contenga.",
+  "apps.vaultFolder": "Si trova nella cartella della tua cassaforte di Password, che le app Flatpak non possono usare: non è stato aperto"
 }

@@ -692,6 +692,14 @@ int sandbox_files_isolate(const SandboxFilesCfg *cfg) {
             docfd = -1;
         }
     }
+    /* folders the app doesn't see: one of the view's own, that can't be opened, over each. After everything bound before */
+    for (int i = 0; !bad && i < SANDBOX_HIDE_MAX && cfg->hide[i]; i++) {
+        const char *h = cfg->hide[i];
+        struct stat hs;
+        if (h[0] != '/' || strstr(h, "/../") || !strcmp(h, cfg->home)) { bad = 1; break; }
+        if (lstat(h, &hs)) { bad = errno != ENOENT; continue; }        /* its disk isn't here */
+        bad = !S_ISDIR(hs.st_mode) || mount("tmpfs", h, "tmpfs", MS_RDONLY | MS_NOSUID | MS_NODEV | MS_NOEXEC, "mode=0000,size=4k");
+    }
     /* the working directory again, inside the view: the one inherited still points into the real
      * folders under the tmpfs (relative connect() to the session bus, sockets in the home) */
     if (!bad && (!cfg->cwd || chdir(cfg->cwd)) && chdir(cfg->home)) bad = 1;

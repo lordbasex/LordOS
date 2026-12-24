@@ -93,6 +93,10 @@ enum BrokerOp {
                          * "paste\0h" | "check\0h\0rule" | "caps" | "usable" | "use\0verb\0fields\0rid\0json" (+ files): the one
                          * use of the fields named, through the CLOSED table of secret/secuse_app.c. Events come back as
                          * "secret" {h, what, chars, caps}. See sec/brokersecret.c, docs/TEXT-INPUT-SECRET.md */
+    BOP_VAULT_PLACE,    /* (Passwords only) where its vault goes, chosen by the person in the system's dialog: payload
+                         * "suggested\0folder\0name" (no dialog: a folder of its own in the home) | "save\0name" | "open" → JSON
+                         * {"to":n,"folder","name",…}: a number, never a path or a descriptor (vault/vplace.h); an error is why
+                         * that place can't be. Refused on an AI agent's input. AGENTS.md "Passwords on a .kdbx", K2 */
     BOP_SAFE,           /* (Passwords only, 2026-12-23) safes: payload "rows" → the list the desktop last published | "ask\0kind\0path"
                          * → "1" the desktop was asked for that sheet, "0" not (refused on an AI agent's input). Event "safes": the
                          * list changed. No password, key or file goes through it. See sec/brokersafe.c, docs/ENCRYPTED-DISKS.md */
@@ -128,7 +132,8 @@ int  brokersrv_count(void);
  * use BOP_VAULT_FIDO. */
 void brokersrv_set_vault(int fd, unsigned tag);
 /* Opens for an app what the person picked in the system's dialog: that file and no other, even if something is put in its place
- * between the choice and this. save: to write it, empty (made if it isn't there). The descriptor, or -1 */
+ * between the choice and this. save: to write it, empty (made if it isn't there). The Passwords vault is no app's (AGENTS.md
+ * "Passwords on a .kdbx", K3). The descriptor, or -1 */
 int  brokersrv_open_picked(const char *path, int save);
 /* The app on broker fd `fd` is a system package (assets/sysapps, verified by app_package_dir): it
  * keeps the keyring owner and lord-maild access it had in-process. */

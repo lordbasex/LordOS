@@ -381,10 +381,11 @@ static int keep_password(SJob *j) {
     int ok = 0;
     if (!b.oom && !vj_parse(&p, b.p, b.n)) {
         VEntry *e = NULL;
-        char err[64];
+        char err[64], id[33] = "";
         if (!vm_upsert(&v->m, &p, 0, &e, err, sizeof err)) {
+            if (e) snprintf(id, sizeof id, "%s", e->id);      /* before saving: the items may be read again there (vkdbx.c) */
             ok = vault_save(v) == VF_OK;
-            if (!ok && e) vm_remove(&v->m, e->id);
+            if (!ok && id[0]) vm_remove(&v->m, id);
         }
         vj_free(&p);
     }

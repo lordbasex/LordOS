@@ -1098,5 +1098,8 @@
   "android.microgFailed": "microG-asetusta ei voitu muuttaa",
   "android.leftovers": "Aiemman samanumeroisen tilin jättämiä Android-tietoja ei vielä voitu poistaa; Android pysyy siihen asti pois päältä",
   "android.microgUnavailable": "microG:tä ei voi vielä asentaa tähän LordOSiin",
-  "android.microgGapps": "microG:tä ei voi käyttää, kun Google Play on asennettu Androidiin"
+  "android.microgGapps": "microG:tä ei voi käyttää, kun Google Play on asennettu Androidiin",
+  "fs.vaultLeftOut": "Kansio kopioitiin ilman Salasanat-holviasi. Jos haluat tehdä holvista kopion, käytä Salasanoissa toimintoa Vie.",
+  "vm.shareVault": "Kansiossa on Salasanat-holvisi. Kone ei voi nähdä sitä: jaa kansio, jossa sitä ei ole.",
+  "apps.vaultFolder": "Se on Salasanat-holvisi kansiossa, jota Flatpak-sovellukset eivät voi käyttää: sitä ei avattu"
 }

@@ -66,6 +66,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **The Passwords vaults' folder is protected also when it is reached through a link.** With `~/.local`, `~/.local/share` or
+  the folder itself moved to another disk and a link left in its place, Files and the other apps could rename, move or
+  delete the encrypted vault there, or write over it: the check compared the path with the link's name. They couldn't read
+  what is in it without its password. Now the folder is
+  recognised by what it is (device and inode) wherever the link leads at that moment, so a disk connected later or a link
+  changed while running count too, and the folder the Passwords helper has open stays protected (`server/src/fsops.c`,
+  `vault/vclient.c`; `build/fsops-test`).
 - **What was looked at inside an archive stayed in the home folder for good.** Files takes a file out of an archive to show or open it, into
   `~/.cache/lordos/archives`, and nothing deleted it. That folder is now emptied when a session starts, with what older versions left in it.
 - **What comes out of an archive that a machine sent keeps its mark, or isn't opened.** The mark that stops Files from opening a program from a machine
@@ -125,6 +132,38 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `make test`, and `tests/pwext/browser.mjs` in a real Chromium and Firefox on a test VM.
 - `docs/VIDEO.md`: Debian's Firefox ESR does take an unsigned extension from its system folder; what refused ours was the
   policy.
+
+### Added
+
+- **Passwords can keep the vault in a `.kdbx` file, in the folder you choose.** It is a standard file: other password
+  managers open it with your password. The first time, Passwords says where it goes and lets you choose another folder or
+  open a file you already have. A security key, a key file and the recovery key still open it here; other programs keep
+  what they need and don't use it.
+- **Another program can change the file while Passwords is open.** The changes show up at once. If both sides changed
+  different things, they are joined; if both changed the same item, Passwords shows the two and you choose, and the other
+  stays in the item's history. What that program wrote over without having seen it comes back. If its password was changed
+  there, Passwords asks for it, then for a touch of each security key you want to keep, and gives you a new recovery key: whoever
+  had the old password and an earlier copy can't open what you save from then on.
+- **Replacing the recovery key, or taking a security key off, says what it doesn't do:** whoever has the old one and an earlier
+  copy of the file can still open the vault until the password changes. The same sheet can change it in that step.
+- **A disk that isn't connected, a full one, a file cut short:** Passwords says so, keeps your changes here, encrypted, and
+  saves them when it can. Nothing is written over a file that can't be read. The last copies of the vault are kept in
+  LordOS's own folder.
+- **Today's vault stays as it is until you say so.** Settings → File → Convert… makes the new file and compares every item and
+  attachment with the vault before using it. You get a new recovery key, and each security key that has to open the new file
+  is touched then. The vault from before stays until you delete it, and you can go back to it, with or without what changed
+  since. Today's vault can also be moved to another folder as it is.
+- **No other LordOS app can read, change, move, lend or share the vault's file**, whatever its name or the folder it is
+  reached through, and a machine isn't given a folder that has it, not even to read. The vault can't be put in a folder
+  shared with a machine either, nor in an open safe.
+- **Flatpak apps can't open the folder the vault is in**, those allowed to see your whole home folder or other disks included. A
+  folder for the vault alone is best, and Passwords says so when you choose another one. An app from the Store that synchronises
+  that folder doesn't synchronise the vault. The vault can't be loose in your home folder.
+- Mail's private keys don't go in that file: they stay in a small vault of their own in LordOS's folder, opened by the
+  first one. If you take only the `.kdbx` to another computer, export those keys apart.
+
+  (`docs/PASSWORDS-KDBX.md`; `vault/{kdbxw,kdbxmap,kways,vkdbx,vplace}.c`, `apps/passwords/VaultFile.jsx`; a real security
+  key hasn't been tried yet: `docs/PASSWORDS-YUBIKEY-TEST.md`)
 
 ## [0.8.10.4-beta] - 2026-12-24
 

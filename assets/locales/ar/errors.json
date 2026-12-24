@@ -1102,5 +1102,8 @@
   "android.microgFailed": "تعذّر تغيير إعداد microG",
   "android.leftovers": "تعذّر حتى الآن حذف بيانات Android التي تركها حساب سابق بالرقم نفسه؛ يبقى Android متوقفًا حتى يتم ذلك",
   "android.microgUnavailable": "لا يمكن تثبيت microG على LordOS هذا بعد",
-  "android.microgGapps": "لا يمكن استخدام microG ما دام Google Play مثبّتًا في Android"
+  "android.microgGapps": "لا يمكن استخدام microG ما دام Google Play مثبّتًا في Android",
+  "fs.vaultLeftOut": "نُسخ المجلد دون خزنة «كلمات السر». لإنشاء نسخة من الخزنة، استخدم «تصدير» في «كلمات السر».",
+  "vm.shareVault": "يحوي هذا المجلد خزنة «كلمات السر». لا يمكن لآلة افتراضية أن تراها: شارك مجلدًا لا يحويها.",
+  "apps.vaultFolder": "هذا في مجلد خزنة كلمات السر، ولا يمكن لتطبيقات Flatpak استخدامه: لم يُفتح"
 }

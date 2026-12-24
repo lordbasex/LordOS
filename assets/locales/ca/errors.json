@@ -1098,5 +1098,8 @@
   "android.microgFailed": "No s'ha pogut canviar la configuració de microG",
   "android.leftovers": "Encara no s'han pogut esborrar les dades d'Android que va deixar un compte anterior amb el mateix número; Android queda aturat fins aleshores",
   "android.microgUnavailable": "microG encara no es pot instal·lar en aquest LordOS",
-  "android.microgGapps": "microG no es pot fer servir mentre Google Play estigui instal·lat a Android"
+  "android.microgGapps": "microG no es pot fer servir mentre Google Play estigui instal·lat a Android",
+  "fs.vaultLeftOut": "La carpeta s’ha copiat sense la teva caixa forta de Contrasenyes. Per fer una còpia de la caixa forta, fes servir Exporta a Contrasenyes.",
+  "vm.shareVault": "Aquesta carpeta té la teva caixa forta de Contrasenyes. Una màquina no la pot veure: comparteix una carpeta que no la tingui.",
+  "apps.vaultFolder": "Això és a la carpeta de la teva caixa forta de Contrasenyes, que les aplicacions Flatpak no poden fer servir: no s’ha obert"
 }

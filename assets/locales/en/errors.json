@@ -1098,5 +1098,8 @@
   "android.microgFailed": "The microG setting couldn't be changed",
   "android.leftovers": "Android data left by an earlier account with the same number couldn't be removed yet; Android stays off until it is",
   "android.microgUnavailable": "microG can't be installed on this LordOS yet",
-  "android.microgGapps": "microG can't be used while Google Play is installed in Android"
+  "android.microgGapps": "microG can't be used while Google Play is installed in Android",
+  "fs.vaultLeftOut": "The folder was copied without your Passwords vault. To make a copy of the vault, use Export in Passwords.",
+  "vm.shareVault": "That folder has your Passwords vault. A machine can’t see it: share a folder without it.",
+  "apps.vaultFolder": "That is in the folder of your Passwords vault, which Flatpak apps can’t use: it was not opened"
 }

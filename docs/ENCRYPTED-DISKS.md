@@ -101,6 +101,8 @@ and that program gets errors from then on.
   **Open with Passwords**; if Passwords is locked, it asks for *its* password or key first. It never opens by itself.
 - Off at first, because then whoever opens Passwords opens the safe too.
 - The password goes from `lord-vault` to `lord-vault`: it never crosses JavaScript.
+- With the vault as a `.kdbx` it is the same, and the item goes with it when it is converted, moved or taken back. The vault itself can't be
+  put in an open safe (docs/PASSWORDS-KDBX.md 6.2).
 
 ### 4.5 The screens, as written (in development, shown by no release)
 

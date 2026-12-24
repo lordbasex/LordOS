@@ -850,6 +850,41 @@ long vm_budget_used_mb(const char *lib, const char *exclude, int (*alive)(long p
     return sum;
 }
 
+static int is_in(const char *p, const char *dir) { size_t n = strlen(dir); return !strncmp(p, dir, n) && (!p[n] || p[n] == '/' || !strcmp(dir, "/")); }
+/* does this machine give its guest dir, or a folder it is in? (its shares as they lead now) */
+static int gives(const char *md, const char *dir) {
+    VmMachine m;
+    char real[PATH_MAX];
+    struct stat st;
+    if (lstat(md, &st) || !S_ISDIR(st.st_mode) || vm_machine_load(md, &m, NULL, 0)) return 0;      /* one that can't be read can't start */
+    for (int i = 0; i < m.n_shares; i++) if (realpath(m.share_path[i], real) && is_in(dir, real)) return 1;
+    return 0;
+}
+
+int vm_dir_shared(const char *lib, const char *dir) {
+    char p[PATH_MAX + 300], real[PATH_MAX];
+    if (!lib || !dir) return 0;
+    if ((size_t)snprintf(p, sizeof p, "%s/" VM_XFER_DIR, lib) < sizeof p && realpath(p, real) && is_in(dir, real)) return 1;
+    DIR *d = opendir(lib);
+    if (!d) return 0;
+    int hit = 0;
+    for (struct dirent *e; !hit && (e = readdir(d));) {
+        size_t l = strlen(e->d_name);
+        struct stat st;
+        if (e->d_name[0] == '.' || (size_t)snprintf(p, sizeof p, "%s/%s", lib, e->d_name) >= sizeof p) continue;
+        if (budget_suffix(e->d_name, l, ".lordvm")) { hit = gives(p, dir); continue; }
+        if (!budget_suffix(e->d_name, l, ".lordgroup") || lstat(p, &st) || !S_ISDIR(st.st_mode)) continue;
+        DIR *g = opendir(p);
+        for (struct dirent *f; g && !hit && (f = readdir(g));) {
+            char md[PATH_MAX + 600];
+            if (f->d_name[0] != '.' && budget_suffix(f->d_name, strlen(f->d_name), ".lordvm") && (size_t)snprintf(md, sizeof md, "%s/%s", p, f->d_name) < sizeof md) hit = gives(md, dir);
+        }
+        if (g) closedir(g);
+    }
+    closedir(d);
+    return hit;
+}
+
 const char *vm_gl_refusal(const VmMachine *m, int host_arch, int installing) {
     if (m->devices == VM_DEV_WINDOWS) return "3D graphics are for Linux machines";
     if (m->display != VM_DISPLAY_WINDOW) return "the machine has no display";
