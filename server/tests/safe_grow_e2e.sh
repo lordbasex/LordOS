@@ -32,13 +32,19 @@ id $U >/dev/null 2>&1 || useradd -m -s /bin/sh $U
 mkdir -p /run/lordos; : > $ERR
 su $U -s /bin/sh -c 'mkdir -p ~/.config/lordos'
 TMP=/home/$U W=/home/$U HOLES=1 MAXG=16
-case $KIND in ext4) ;; *)
+# DEVICE=/dev/sdX: a real disk of 7 GB or more, given whole to this machine and ERASED, instead of one made in a file: with less of everything
+DEVICE=${DEVICE:-}
+[ -z "$DEVICE" ] || { [ "$(lsblk -dnro TYPE "$DEVICE")" = disk ] && ! lsblk -nro MOUNTPOINT "$DEVICE" | grep -q .; } || { echo "$DEVICE isn't a disk that can be erased"; exit 2; }
+[ "$KIND" = vfat ] || [ -n "$DEVICE" ] && LESS=1 || LESS=0
+small() { if [ -n "$DEVICE" ]; then umount "$DEVICE"* 2>/dev/null; printf 'label: gpt\n,4000MiB\n' | sfdisk -q --wipe always --wipe-partitions always "$DEVICE" >/dev/null; udevadm settle; echo "${DEVICE}1"; else [ -e /var/small.img ] && unlink /var/small.img; truncate -s 4096M /var/small.img; echo /var/small.img; fi; }
+case $KIND$DEVICE in ext4) ;; *)
     [ "$KIND" = exfat ] || [ "$KIND" = vfat ] && HOLES=0
-    MAXG=10; [ "$KIND" = vfat ] && MAXG=3
-    mkdir -p /media/$U/disk; [ -e /var/disk.img ] && unlink /var/disk.img; truncate -s 14G /var/disk.img
-    "mkfs.$KIND" $([ "$KIND" = vfat ] && echo "-F 32") $([ "$KIND" = btrfs ] || [ "$KIND" = xfs ] && echo "-q") /var/disk.img >/dev/null 2>&1 || { echo "skipped: no mkfs.$KIND"; exit 77; }
-    chmod 755 /media/$U; o=loop; [ $HOLES = 0 ] && o=loop,uid=$(id -u $U),gid=$(id -g $U),umask=077
-    mount -o $o /var/disk.img /media/$U/disk || { echo "skipped: $KIND can't be mounted here"; exit 77; }
+    MAXG=10; [ $LESS = 1 ] && MAXG=3
+    mkdir -p /media/$U/disk; D0=$DEVICE
+    if [ -n "$D0" ]; then wipefs -qa "$D0" || { echo "$D0 can't be erased"; exit 2; }; else D0=/var/disk.img; [ -e $D0 ] && unlink $D0; truncate -s 14G $D0; fi
+    "mkfs.$KIND" $([ "$KIND" = vfat ] && echo "-F 32") $([ "$KIND" = btrfs ] || [ "$KIND" = xfs ] && echo "-q") $([ "$KIND" = ext4 ] && echo "-q -F") $D0 >/dev/null 2>&1 || { echo "skipped: no mkfs.$KIND"; exit 77; }
+    chmod 755 /media/$U; L=loop; [ -z "$DEVICE" ] || L=rw; o=$L; [ $HOLES = 0 ] && o=$L,uid=$(id -u $U),gid=$(id -g $U),umask=077
+    mount -o $o $D0 /media/$U/disk || { echo "skipped: $KIND can't be mounted here"; exit 77; }
     [ $HOLES = 1 ] && chown $U: /media/$U/disk
     W=/media/$U/disk ;; esac
 S="$W/Papers.safe" M=/media/$U/Papers
@@ -47,10 +53,10 @@ G=1073741824
 full() {
 echo "== $KIND: the disk below fills up while it grows"
 F=/media/$U/small Q="/media/$U/small/Full.safe" MQ=/media/$U/Full
-mkdir -p $F; [ -e /var/small.img ] && unlink /var/small.img; truncate -s 4096M /var/small.img
-case $KIND in vfat) mkfs.vfat -F 32 /var/small.img ;; exfat) mkfs.exfat /var/small.img ;; ext4) mkfs.ext4 -q -m 0 /var/small.img ;; *) "mkfs.$KIND" -q /var/small.img ;; esac >/dev/null 2>&1
-o=loop; [ $HOLES = 0 ] && o=loop,uid=$(id -u $U),gid=$(id -g $U),umask=077
-mount -o $o /var/small.img $F; [ $HOLES = 1 ] && chown $U: $F
+mkdir -p $F; I=$(small)
+case $KIND in vfat) mkfs.vfat -F 32 $I ;; exfat) mkfs.exfat $I ;; ext4) mkfs.ext4 -q -m 0 $I ;; *) "mkfs.$KIND" -q $I ;; esac >/dev/null 2>&1
+L=loop; [ -z "$DEVICE" ] || L=rw; o=$L; [ $HOLES = 0 ] && o=$L,uid=$(id -u $U),gid=$(id -g $U),umask=077
+mount -o $o $I $F; [ $HOLES = 1 ] && chown $U: $F
 o=$(e $U "create|$Q|$((2 * G))|$P" "wait|600" die); has "made, when there was room for its maximum" "$o" '"mount"'
 as "head -c 2700M /dev/urandom > $F/ballast"
 "$B/safe-e2e" $U "wait|600000" >/tmp/w.out 2>>$ERR & SP=$!; sleep 1
@@ -69,7 +75,7 @@ kill -9 $SP; wait $SP 2>/dev/null
 o=$(e $U "wait|800" "close|$Q" die); has "it closes" "$o" done; gone "closed"
 o=$(e $U "open|$Q|password|$P" die); has "it opens" "$o" '"mount"'; is "whole" "$(sha256sum < $MQ/kept)" "$(cat /home/$U/kept.sum)"
 e $U "wait|300" "close|$Q" >/dev/null; gone "closed"
-umount $F; unlink /var/small.img
+umount $F; [ -n "$DEVICE" ] || unlink /var/small.img
 }
 # FULL=n: only that, n times
 if [ -n "${FULL:-}" ]; then for n in $(seq "$FULL"); do full; done; echo "safe-grow-e2e $KIND, full disk: $ok checks passed, $bad failed"; [ $bad = 0 ]; exit; fi
@@ -96,7 +102,7 @@ if command -v cryptsetup >/dev/null; then
 fi
 
 echo "== $KIND: filled at full speed"
-BIG=$([ $KIND = vfat ] && echo 2200 || echo 6000)
+BIG=$([ $LESS = 1 ] && echo 2200 || echo 6000)
 "$B/safe-e2e" $U "open|$S|password|$P" "wait|600000" >/tmp/w.out 2>>$ERR & SP=$!
 until_ 100 "grep -q '1 done' /tmp/w.out"
 as "dd if=/dev/zero of=$M/fast bs=4M count=$((BIG / 4)) 2>&1 | tail -1; echo; stat -c %s $M/fast" > /tmp/dd.out
@@ -119,7 +125,7 @@ is "what was kept is whole" "$(sha256sum < $M/r)" "$(cat /home/$U/r.sum)"
 e $U "close|$S" >/dev/null; gone "closed"
 
 echo "== $KIND: what asks for all its room first"
-[ -e /home/$U/five ] && unlink /home/$U/five; as "dd if=/dev/urandom of=\$HOME/five bs=1M count=$([ $KIND = vfat ] && echo 900 || echo 3000) 2>/dev/null"
+[ -e /home/$U/five ] && unlink /home/$U/five; as "dd if=/dev/urandom of=\$HOME/five bs=1M count=$([ $LESS = 1 ] && echo 900 || echo 3000) 2>/dev/null"
 o=$(e $U "open|$S|password|$P" "copy|/home/$U/five|$M/five" "wait|300" die)
 has "Files' own copy waits for its room, and it is there" "$(echo "$o" | grep copied)" " 0"; echo "      $(echo "$o" | grep copied)"
 d=$(echo "$o" | grep '^desktop'); echo "      $d"
@@ -127,10 +133,10 @@ d=$(echo "$o" | grep '^desktop'); echo "      $d"
 b=$(e $U "copy|/home/$U/five|$W/five.plain" die | grep '^desktop'); as "unlink $W/five.plain; [ ! -e $W/five.plain.small ] || unlink $W/five.plain.small"; echo "      the same without a safe: $b"
 b=$(echo "$b" | cut -d' ' -f2); [ "${b:-0}" -gt 150 ] || b=150
 upto "the desktop stood still no longer than twice what that disk makes it, ms" "$(echo "$d" | cut -d' ' -f2)" $((b * 2))
-from "it was all copied, in MB" "$(du -m $M/five | cut -f1)" $([ $KIND = vfat ] && echo 900 || echo 3000)
+from "it was all copied, in MB" "$(du -m $M/five | cut -f1)" $([ $LESS = 1 ] && echo 900 || echo 3000)
 is "whole" "$(cmp /home/$U/five $M/five && echo same)" same
 "$B/safe-e2e" $U "wait|600000" >/dev/null 2>>$ERR & SP=$!; sleep 2
-o=$(as "fallocate -l $([ $KIND = vfat ] && echo 700M || echo 9G) $M/reserved 2>&1; echo \$?")
+o=$(as "fallocate -l $([ $LESS = 1 ] && echo 700M || echo 9G) $M/reserved 2>&1; echo \$?")
 echo "      another program that reserves more than there is ahead: $(echo "$o" | tr '\n' ' ')"
 as "[ -e $M/reserved ] && unlink $M/reserved"; kill -9 $SP; wait $SP 2>/dev/null
 e $U "wait|300" "close|$S" >/dev/null; gone "closed"
@@ -140,7 +146,7 @@ as "sha256sum < \$HOME/five" > /tmp/five.sum
 for k in 40 41 42 43 44; do
     e $U "open|$S|password|$P" die >/dev/null
     SAFE_E2E_KILL=$k "$B/safe-e2e" $U "wait|600000" >/dev/null 2>>$ERR & SP=$!
-    as "dd if=/dev/zero of=$M/more bs=1M count=$([ $KIND = vfat ] && echo 500 || echo 2500) 2>/dev/null; sync $M/more" & DP=$!
+    as "dd if=/dev/zero of=$M/more bs=1M count=$([ $LESS = 1 ] && echo 500 || echo 2500) 2>/dev/null; sync $M/more" & DP=$!
     sleep 6; kill -9 $SP; wait $SP 2>/dev/null
     "$B/safe-e2e" $U "wait|600000" >/dev/null 2>>$ERR & SP=$!
     i=0; while kill -0 $DP 2>/dev/null && [ $i -lt 600 ]; do sleep 0.1; i=$((i + 1)); done
@@ -152,7 +158,7 @@ for k in 40 41 42 43 44; do
 done
 
 echo "== $KIND: closed, asleep and signed out while it grows"
-writer() { as "dd if=/dev/zero of=$M/w bs=1M count=$([ $KIND = vfat ] && echo 600 || echo 5000) 2>/dev/null; sleep 0.2" & DP=$!; }
+writer() { as "dd if=/dev/zero of=$M/w bs=1M count=$([ $LESS = 1 ] && echo 600 || echo 5000) 2>/dev/null; sleep 0.2" & DP=$!; }
 o=$( (until_ 100 "mountpoint -q $M"; sleep 1; writer; wait) & e $U "open|$S|password|$P" "wait|3200" "close|$S" "wait|100" die); has "eject while a program writes in it: in use" "$o" '"code":"busy"'
 wait; is "whole" "$(sha256sum < $M/five)" "$(cat /tmp/five.sum)"
 o=$( (sleep 1; writer; wait) & e $U "wait|2200" "moment|sleep" settle "wait|200" die); case $o in *"0 left"*) pass "a sleep while it is written to: it stays open, and that is said" ;; *"0 closed"*) pass "a sleep: closed, once who wrote had ended" ;; *) fail "a sleep while it is written to" "$o" ;; esac
@@ -249,7 +255,7 @@ e $U "open|$S|password|$P" die >/dev/null
 o=$("$B/safe-e2e" daemon "rootact|safe-grow|$ID" die 2>>$ERR); has "nor another person's" "$o" "ERR safe.missing"
 e $U "wait|300" "close|$S" >/dev/null; gone "closed"
 
-full
+[ -n "$DEVICE" ] || full        # (a real one: FULL=n, by itself)
 
 if [ -n "${SAFE_E2E_OLD:-}" ] && [ $KIND = ext4 ]; then
     echo "== made by an earlier version"
@@ -262,7 +268,7 @@ if [ -n "${SAFE_E2E_OLD:-}" ] && [ $KIND = ext4 ]; then
     e $U "wait|300" "close|$W/Old.safe" >/dev/null; gone "closed"
     is "its file is as long as it was" "$(stat -c %s "$W/Old.safe")" "$L"
 fi
-[ $KIND = ext4 ] || { umount /media/$U/disk; }
+[ $KIND$DEVICE = ext4 ] || { umount /media/$U/disk; }
 [ "$(grep -c 'one waits' $ERR)" = 0 ] || echo "      ($(grep -c 'one waits' $ERR) waits because the disk was full)"
 echo "safe-grow-e2e $KIND: $ok checks passed, $bad failed"
 [ $bad = 0 ]

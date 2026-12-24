@@ -92,6 +92,7 @@ int safegrow_open_file(const SafeOpen *s) {
     struct stat st;
     int fd = s->file[0] ? open(s->file, O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC) : -1;
     if (fd < 0) return -1;
+    errno = ESTALE;
     if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_uid != getuid() || major(st.st_dev) != s->id.maj || minor(st.st_dev) != s->id.min || st.st_ino != s->id.ino) { close(fd); return -1; }
     return fd;
 }
@@ -109,7 +110,7 @@ static int lengthen(Grow *x, const SafeOpen *s, uint64_t to, int kind) {
     const uint64_t piece = 16 * MB;
     struct stat st;
     int fd = safegrow_open_file(s), e = 0;
-    if (fd < 0) return -ESTALE;
+    if (fd < 0) return errno == EROFS ? -EROFS : -ESTALE;       /* read-only: the kernel found errors in the disk that holds it (a stick that was pulled out) */
     /* root sees by this lock that there is more to come (disk/safe_grow.c g_longer). It goes with the descriptor */
     struct flock l = { .l_type = F_WRLCK, .l_whence = SEEK_SET };
     fcntl(fd, F_OFD_SETLK, &l);

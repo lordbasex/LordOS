@@ -45,7 +45,7 @@ refused() {
     [ "$(lsblk -dnro TYPE "/dev/$1" 2>/dev/null)" = disk ] || { echo not_a_disk; return; }
     system_disks | grep -qx "$1" && { echo is_system; return; }
     [ "$(lsblk -dnro TRAN "/dev/$1")" = usb ] || { echo not_usb; return; }
-    [ "$(lsblk -dnbro SIZE "/dev/$1")" -ge 15000000000 ] || { echo too_small; return; }
+    [ "$(lsblk -dnbro SIZE "/dev/$1")" -ge 7000000000 ] || { echo too_small; return; }
     [ "$(cat "/sys/block/$1/ro")" = 0 ] || { echo read_only; return; }
     lsblk -nro MOUNTPOINT "/dev/$1" | grep -q . && echo in_use
 }
@@ -68,7 +68,9 @@ prepare_usb() {
     # looked at again: what was typed is what is erased
     w=$(refused "$DISK"); [ -z "$w" ] || stop_ "$w" "$DISK"
     say preparing
-    printf 'label: gpt\n,4700MiB\n,4700MiB\n,4000MiB\n' | sfdisk -q --wipe always --wipe-partitions always "/dev/$DISK" >/dev/null 2>&1 || stop_ cant_prepare
+    # three alike, of what there is, up to what the 40 need
+    m=$(($(lsblk -dnbro SIZE "/dev/$DISK") / 1048576 / 3 - 8)); [ $m -le 4700 ] || m=4700
+    printf 'label: gpt\n,%sMiB\n,%sMiB\n,%sMiB\n' $m $m $m | sfdisk -q --wipe always --wipe-partitions always "/dev/$DISK" >/dev/null 2>&1 || stop_ cant_prepare
     udevadm settle; sleep 1
     p=$DISK; case $DISK in *[0-9]) p=${DISK}p ;; esac
     { mkfs.ext4 -q -F -L CUTEXT4 "/dev/${p}1" && mkfs.exfat -L CUTEXFAT "/dev/${p}2" && mkfs.vfat -F 32 -n CUTFAT32 "/dev/${p}3"; } >/dev/null 2>&1 || stop_ cant_prepare
@@ -144,7 +146,8 @@ save_one() { # NAME KILOBYTES: written, on its disk, and only then in the list
 now_pull() { if [ "$(get way)" = usb ]; then big pull_usb "$(nice_kind "$KIND")"; else big pull_plug; fi; }
 work() { # WHAT
     S=$W/Cuts.safe; r=$(get round 0); i=0
-    top=4294967296; [ "$KIND" = vfat ] && top=3221225472
+    # half of its partition, so that a smaller copy fits beside it
+    top=$(($(df -B1 --output=size "$W" | tail -1) / 2 / 1048576 * 1048576)); [ $top -le 3221225472 ] || top=3221225472
     # a new one when there is none, and when it has got nearly as long as it can: then it wouldn't grow any more
     if [ ! -s "$S" ] || [ ! -s "$D/saved.$KIND" ] || { [ "$1" = grow ] && [ "$(stat -c %s "$S")" -gt $((top / 4 * 3)) ]; }; then
         rm -f "$S" "$W/Cuts (smaller)"*.safe; : > "$D/saved.$KIND"
@@ -197,6 +200,13 @@ status() {
 }
 # where the cut fell: root's last step while it grew (disk/safe_grow.c: 40 to 42 and 44 are in the middle of it), or the copy
 where_() { [ "$1" = smaller ] && { echo copy; return; }; case $(cat "$D/step" 2>/dev/null) in 40 | 41 | 42 | 44) echo longer ;; *) echo writing ;; esac; }
+# whole as it was: now the stick's own file system is put right, as another system would do when it is plugged in, so that what this cut left there isn't found by the next one
+mend() {
+    [ "$KIND" != ext4 ] && [ "$(get way)" = usb ] || return 0
+    dev=$(blkid -c /dev/null -U "$(get "uuid.$KIND")") || return 0
+    case $KIND in exfat) fsck.exfat -y "$dev" ;; *) fsck.vfat -a -w "$dev" ;; esac >>"$D/log" 2>&1
+    return 0
+}
 finish_round() { # after the power came back
     set -- $(get doing); [ $# = 2 ] || return 0
     KIND=$1; say checking
@@ -211,7 +221,7 @@ finish_round() { # after the power came back
         put broken "$1 $2: $(get why)"; cp "$D/saved.$1" "$D/keep/"
         big round_bad "$(get why)" "$D"; unmount_it; exit 1
     fi
-    unmount_it; rm -f "$D/doing"; put round $(($(get round 0) + 1)); status
+    unmount_it; mend; rm -f "$D/doing"; put round $(($(get round 0) + 1)); status
 }
 gone() { # KIND: the disk isn't there any more
     [ "$(get way)" = usb ] && ! blkid -c /dev/null -U "$(get "uuid.$1")" >/dev/null 2>&1; }
