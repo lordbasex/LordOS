@@ -470,15 +470,19 @@ static void pad_plug(const char *name) {
     sd_log("game controller lent: %s", name);
 }
 
-void sd_mon_pads(int on) {
-    if (!on) { if (pads_on) pads_back(); return; }
-    if (pads_on || conn < 0 || drm < 0) return;
-    pads_on = 1;
-    for (int i = 0; i < 64; i++) {
+static void pads_look(void) {
+    for (int i = 0; i < 64 && npads < PADS_MAX; i++) {
         char n[16];
         snprintf(n, sizeof n, "event%d", i);
         pad_plug(n);
     }
+}
+
+void sd_mon_pads(int on) {
+    if (!on) { if (pads_on) pads_back(); return; }
+    if (pads_on || conn < 0 || drm < 0) return;
+    pads_on = 1;
+    pads_look();
 }
 
 static void plug(const char *name) {
@@ -505,6 +509,7 @@ static void unplug(const char *name) {
         pads[i] = pads[npads - 1];
         memmove(padname[i], padname[npads - 1], sizeof padname[i]);
         npads--;
+        pads_look();                                /* one that waited for a place */
         return;
     }
     for (int i = 0; i < nin; i++) {

@@ -1,6 +1,6 @@
 # Game controllers for Android games
 
-**Approved on 2026-12-24 as option (c). LordOS's side and the launcher's are built; the Android image's isn't yet**
+**Approved on 2026-12-24 as option (c). LordOS's side and the launcher's are built, and the Android image's is written and tried; no image has it yet**
 ([section 11](#11-what-is-built)), so no controller reaches Android today, by USB or Bluetooth. This document compares the ways to do it
 and says why this one.
 
@@ -339,12 +339,19 @@ added in Settings should also get controllers in Linux games.
 | Settings → Android → Game controllers | `apps/settings/Android.jsx`, `sdk/androidsys.js` | the model's test, and in the virtual machine |
 | `lord-droid`'s socket and the verb `pads` | LordOS-bridge | `build/ctl-test`, and in the virtual machine |
 | Android's end | `server/src/droid/android/LordPads.h`, the image's own file | `build/lordpads-test`: this file and `pads.c` together, over a real socket |
-| Its few lines in `EventHub` | a patch of the image, after build 27 | **not compiled yet** |
+| Its few lines in `EventHub` | a patch of the image, for the one after build 27 | compiled alone with build 27's own commands, and in the virtual machine, below. **In no image yet** |
 
-In the virtual machine, with Android build 26 running, a small program inside its container (`server/tests/padreader.c`) stood in for Android's
-reader. The DualSense and the Pro Controller, imitated below the kernel's drivers as in section 3, reached it with everything section 7 says: nothing with
+**First, without the image's part.** In the virtual machine, with Android build 26 running, a small program inside its container
+(`server/tests/padreader.c`) stood in for Android's reader. The DualSense and the Pro Controller, imitated below the kernel's drivers as in section 3, reached it with everything section 7 says: nothing with
 a LordOS window or menu in front or the screen locked, all released on leaving, given back with the last Android window. An Android app, another
 person's program and a second reader were refused, and so was a controller made with `uinput`. The line took 0.04 ms (the middle of 40 presses).
+
+**Then with real Android.** Android's input library, built with the patch, was put over build 26's in the running container, with the DualSense's layout file
+corrected as in build 27. A real app saw both controllers as gamepads, numbered 1 and 2, with `/dev/input` holding only the four pipes it had
+before. Buttons, sticks, L2 and R2 by degrees, the d-pad, the swap and both rumbles worked; so did unplugging, another window in front, a text console
+and coming back. From the press to the app it took 1.2 ms (the middle of 51), 4.2 at worst, and Android's main process never restarted.
+
+Not tried: a real controller, a real game, a whole image, an Xbox controller through the line, more than two at once outside the unit tests.
 
 Differences from the design:
 
