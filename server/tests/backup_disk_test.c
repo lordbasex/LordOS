@@ -45,8 +45,9 @@ static int on_disk(const char *p) { size_t n = strlen(D); return p && !strncmp(p
 
 /* a call that reads a disk (or /sys, /proc) is about to run. -1: the disk was unplugged */
 static int touch(const char *what, const char *path) {
-    if (!armed) return 0;
-    if (pthread_equal(pthread_self(), interface_thread)) {
+    int mine = pthread_equal(pthread_self(), interface_thread);
+    if (!armed && mine) return 0;           /* the test's own calls; Backups' threads always go through the disk */
+    if (mine) {
         if (!on_interface++ && !first_bad[0]) snprintf(first_bad, sizeof first_bad, "%s %.200s on the interface's thread", what, path ? path : "?");
     }
     if (held) {
