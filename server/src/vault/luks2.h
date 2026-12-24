@@ -98,6 +98,8 @@ typedef struct {
     uint64_t seq;
     char uuid[40];
     int nslots;
+    uint64_t max;                              /* a safe whose file grows: how large its data may get, in bytes (its lordos-safe token); 0: none, or not a
+                                                * number of whole 4096-byte sectors within L2_GROW_MAX. Anybody can write it there: whoever uses it checks it */
     int one_copy;                              /* 1: only one of the two header copies is good (luks2_repair) */
 } L2Info;
 void luks2_info(const L2 *l, L2Info *i);
@@ -147,6 +149,10 @@ int luks2_check_vk(const L2 *l, const uint8_t vk[L2_VK_LEN]);        /* LUKS2_OK
 /* Makes a header in a new file (io->size: its final size, at least 16 MiB and one sector) with a new
  * random volume key and one slot. What was before the data area is erased. */
 int luks2_create(const L2Io *io, uint32_t sector_size, const L2Key *k, const L2Kdf *kdf, uint8_t vk[L2_VK_LEN], L2 **out);
+/* The same for a safe whose file grows: it also says how large its data may get, in a token of its own that no slot uses and that other
+ * programs leave alone: {"type":"lordos-safe","keyslots":[],"max":"<bytes>"}. max: whole 4096-byte sectors, no less than the data there is now */
+#define L2_GROW_MAX (1ull << 46)               /* 64 TiB */
+int luks2_create_growing(const L2Io *io, uint32_t sector_size, uint64_t max, const L2Key *k, const L2Kdf *kdf, uint8_t vk[L2_VK_LEN], L2 **out);
 
 /* Changes. Each one leaves, at every moment, a file that opens with the ways it had before or with
  * the new ones: slot areas are written before the header that names them, and the two copies of the

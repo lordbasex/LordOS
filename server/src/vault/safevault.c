@@ -30,6 +30,7 @@ typedef struct SJob {
     char *text, *pin;                  /* the way's password or recovery key (the proof's, when one changes); its key's PIN */
     char *npass, *npin;                /* the new way's */
     int with_key, keep, slot;
+    uint64_t max;                      /* create: how large it may get, from lord-server; 0: a file of its whole size */
     char *title, *where;
     /* with mu */
     int want, dev, dev_answer, cancelled, waits_item;
@@ -247,7 +248,7 @@ static L2 *do_create(SJob *j, const L2Io *io, uint8_t *vk, uint8_t *secret) {
     L2Key kk = { .kind = L2K_FIDO2, .data = secret, .len = 32, .fido = &f };
     if (pass) password_cost(&kdf);
     L2Key kp = { .kind = L2K_PASSWORD, .data = j->text, .len = pass ? strlen(j->text) : 0 };
-    if (cancelled(j) || bad(j, luks2_create(io, SAFE_SECTOR, pass ? &kp : &kk, pass ? &kdf : NULL, vk, &l))) return NULL;
+    if (cancelled(j) || bad(j, luks2_create_growing(io, SAFE_SECTOR, j->max, pass ? &kp : &kk, pass ? &kdf : NULL, vk, &l))) return NULL;
     if ((pass && j->with_key && bad(j, luks2_add(l, vk, &kk, NULL, NULL))) || add_recovery(j, l, vk, NULL) || give_key(j, vk)) { luks2_free(l); return NULL; }
     return l;
 }
@@ -409,6 +410,7 @@ static void finish(SJob *j) {
         vb_ks(&b, "uuid", j->info.uuid);
         vb_kn(&b, "off", (double)j->info.data_off);
         vb_kn(&b, "len", (double)j->info.data_len);
+        if (j->info.max > j->info.data_len) vb_kn(&b, "max", (double)j->info.max); else if (j->info.max) vb_kn(&b, "max", (double)j->info.data_len);
         vb_ki(&b, "kept", kept);
         if (j->rec[0]) vb_ks(&b, "recovery", j->rec);
         if (j->op == SJ_ADD) vb_ki(&b, "made", j->made);
@@ -501,6 +503,8 @@ int safevault_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m,
     s->with_key = vj_getb(j, 0, "key", 0);
     s->keep = vj_getb(j, 0, "keep", 0) && s->text && s->text[0];
     s->slot = (int)vj_getn(j, 0, "slot", -1);
+    double max = vj_getn(j, 0, "max", 0);
+    s->max = max > 0 && max <= (double)L2_GROW_MAX ? (uint64_t)max : 0;
     s->title = plain(j, "title");
     s->where = plain(j, "where");
     const char *no = s->file < 0 || (what <= SJ_OPEN && s->out < 0) || ((change || what == SJ_OPEN) && !s->way) ? "failed"

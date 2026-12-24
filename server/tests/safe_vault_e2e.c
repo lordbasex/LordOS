@@ -385,6 +385,19 @@ int main(void) {
         IS("settings", 1, "\"op\":\"safe-open\",\"way\":\"password\",\"password\":\"" PW "\"");
         check(!got_vk, "nothing");
     }
+    /* one whose file grows says its maximum, in every answer; a longer file, all of it; never less than there is; and one without it says nothing */
+    new_file(SIZE);
+    IS("ok", 1, "\"op\":\"safe-create\",\"password\":\"" PW "\",\"max\":107374182400");
+    check(json_num(doc.root, "max", 0) == 107374182400.0, "%s", ans);
+    { double was = json_num(doc.root, "len", 0); check(!truncate(file, (off_t)SIZE + (8 << 20)), "longer");
+      IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"password\",\"password\":\"" PW "\"");
+      check(json_num(doc.root, "len", 0) == was + (8 << 20) && json_num(doc.root, "max", 0) == 107374182400.0, "%s", ans); }
+    new_file(SIZE);
+    IS("failed", 1, "\"op\":\"safe-create\",\"password\":\"" PW "\",\"max\":4096");
+    IS("failed", 1, "\"op\":\"safe-create\",\"password\":\"" PW "\",\"max\":107374182401");
+    new_file(SIZE);
+    IS("ok", 1, "\"op\":\"safe-create\",\"password\":\"" PW "\"");
+    check(json_num(doc.root, "max", -1) == -1, "%s", ans);
     /* a cut left one copy of the header: opening puts it back */
     new_file(SIZE);
     IS("ok", 1, "\"op\":\"safe-create\",\"password\":\"" PW "\"");
