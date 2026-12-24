@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """safe_replay.py — a power cut at every write (docs/ENCRYPTED-DISKS.md 18.10). As root, IN A THROWAWAY VIRTUAL MACHINE ONLY.
 
-The kernel's dm-log-writes keeps every write that reaches the disk a safe's file is on, in the order in which it was on the disk, with every flush, while a safe is filled, grows, closes and is cut. Then
+The kernel's dm-log-writes keeps every write that reaches the disk a safe's file is on, in the order in which it was on the disk, with every flush, while a safe is filled, grows and closes. Then
 the disk is made again as it was after the first n of them, for thousands of n, and each time the safe is opened with LordOS's own code (safe-e2e: the root helper, lord-vault, e2fsck) and
 every file that had been said to be saved by then has to be there, whole. A third of the times the last writes that no flush had confirmed are lost at random, as a drive with a memory of its own may do.
 
@@ -67,7 +67,7 @@ def record():
             as_user(f'head -c {(150 if KIND == "ext4" else 60) * MB} /dev/zero > {M}/fill{i}')
         as_user(f'rm -f {M}/fill*; sync'); save(5)
         p.kill(); p.wait()
-        mark('cut'); o = e2e('wait|100', f'close|{S}'); mark('cut-done')
+        mark('close'); o = e2e('wait|100', f'close|{S}'); mark('closed')
         if ' done ' not in o: raise SystemExit(f'it didn\'t close: {o}')
         print(f'  turn {turn + 1}: {n} files saved, closed at {os.path.getsize(S) // MB} MB', flush=True)
     sh(f'umount {DISK}'); sh('dmsetup remove --retry lw'); sh(f'losetup -d {d}; losetup -d {l}')
@@ -132,24 +132,24 @@ def main():
     writes = [i for i, x in enumerate(log) if not x[2] & MARK]
     cuts, on = [], None
     for i, x in enumerate(log):
-        if x[4] in ('grow', 'cut', 'cut-done'): on = x[4]
-        elif on == 'cut' and not x[2] & MARK: cuts.append(i)
-    # every write of the cuts, while there is room for them; the rest anywhere, and next to the flushes
+        if x[4] in ('grow', 'close', 'closed'): on = x[4]
+        elif on == 'close' and not x[2] & MARK: cuts.append(i)
+    # the closings, the flushes, and the rest anywhere
     flushes = [i for i in writes if log[i][2] & (FLUSH | FUA)]
-    pick = set(cuts if len(cuts) <= POINTS // 2 else rnd.sample(cuts, POINTS // 2))
+    pick = set(cuts if len(cuts) <= POINTS // 4 else rnd.sample(cuts, POINTS // 4))
     pick |= set(rnd.sample(flushes, min(len(flushes), POINTS // 4)))
     while len(pick) < min(POINTS, len(writes)): pick.add(rnd.choice(writes))
-    print(f'  {len(writes)} writes and flushes, {len(cuts)} of them while it was cut; {len(pick)} points', flush=True)
+    print(f'  {len(writes)} writes and flushes, {len(cuts)} of them while it closed; {len(pick)} points', flush=True)
     # now: every write so far. flushed: only the ones that a flush (or FUA) has confirmed
     for x in ('now', 'flushed'): sh(f'cp --sparse=always {W}/base {W}/{x}')
     now, flushed = open(f'{W}/now', 'r+b', buffering=0), open(f'{W}/flushed', 'r+b', buffering=0)
     want, pending, bad, done, lost, t0 = [], [], 0, 0, 0, time.time()
-    kinds = {'grow': 0, 'cut': 0}; on = 'grow'
+    kinds = {'grow': 0, 'close': 0}; on = 'grow'
     for i, x in enumerate(log):
         if x[2] & MARK:
             if x[4].startswith('saved:'): want.append('f' + x[4][6:])
-            elif x[4] == 'grow' or x[4] == 'cut': on = x[4]
-            elif x[4] == 'cut-done': on = 'grow'
+            elif x[4] == 'grow' or x[4] == 'close': on = x[4]
+            elif x[4] == 'closed': on = 'grow'
             continue
         if x[2] & FLUSH:
             for y in pending: put(y, flushed)
@@ -167,7 +167,7 @@ def main():
             bad += 1; print(f'FAIL after write {i} ({on}), {len(want)} files saved: {why}', flush=True)
             if bad >= 10: break
         if done % 100 == 0: print(f'  {done} points, {bad} bad, {time.time() - t0:.0f} s', flush=True)
-    print(f'safe-replay {KIND}: {done} points ({kinds["grow"]} while it was used and grew, {kinds["cut"]} while it was cut; {lost} with writes lost), {len(saved)} files, seed {SEED}: {bad} failed')
+    print(f'safe-replay {KIND}: {done} points ({kinds["grow"]} while it was used and grew, {kinds["close"]} while it closed; {lost} with writes lost), {len(saved)} files, seed {SEED}: {bad} failed')
     return bad != 0
 
 sys.exit(main())

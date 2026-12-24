@@ -18,8 +18,6 @@
 #endif
 #include "safe_admin.h"
 #include "safe_end.h"
-#include "safemap.h"
-#include "fstool.h"
 #include "saferoom.h"
 
 #include <dirent.h>
@@ -30,6 +28,7 @@
 #include <linux/fs.h>
 #include <linux/loop.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
@@ -149,12 +148,12 @@ int safe_super(int dev, uint64_t *n, uint64_t *free_) {
     return 0;
 }
 
-/* resize2fs marks a file system as having errors before its first change and takes the mark off after its last one. The kernel, when it is the one that finds an error, counts it
- * too: with the mark and no count it was resize2fs, whose changes are all of the free end (cut_before saw to it) */
-int safe_half_cut(int dev) {
+/* e2fsck -p marks a file system that it can't repair by itself as having errors. The kernel does too, when it is the one that finds one, and then it counts it. With the mark and no
+ * count, a check gave up. It is only ever a reason to leave it alone: other things leave it the same way (a resize2fs that was cut off), and nothing may be repaired because of it */
+int safe_given_up(int dev) {
     uint8_t b[4096] __attribute__((aligned(4096)));
     if (pread(dev, b, sizeof b, 0) != (ssize_t)sizeof b || b[1024 + 0x38] != 0x53 || b[1024 + 0x39] != 0xef) return 0;
-    return (b[1024 + 0x3a] & 2) && !b[1024 + 0x194] && !b[1024 + 0x195] && !b[1024 + 0x196] && !b[1024 + 0x197];
+    return (b[1024 + 0x3a] & 2) && !(b[1024 + 0x194] | b[1024 + 0x195] | b[1024 + 0x196] | b[1024 + 0x197]);
 }
 
 static int g_resize(int top, uint64_t blocks) { return ioctl(top, EXT4_IOC_RESIZE_FS, &blocks) ? -errno : 0; }
@@ -171,46 +170,30 @@ static int g_holes(unsigned mi, const SafeId *id) {
     if (fd >= 0) close(fd);
     return r;
 }
-static int g_end(int top, uint64_t *n) { return safemap_end(top, n, NULL); }
-/* ext4's list of groups, right after its superblock: of each group that stays, its two bitmaps and its table of files are before the cut; and each one that goes
- * has no file. Only numbers that are compared; a layout that isn't the one mkfs.ext4 gives a safe isn't cut */
-static int g_beyond(int dev, uint64_t bytes) {
-    uint8_t s[4096] __attribute__((aligned(4096))), d[4096] __attribute__((aligned(4096)));
-#define U32(b, o) ((uint64_t)(b)[o] | (uint64_t)(b)[(o) + 1] << 8 | (uint64_t)(b)[(o) + 2] << 16 | (uint64_t)(b)[(o) + 3] << 24)
-#define U16(b, o) ((uint64_t)(b)[o] | (uint64_t)(b)[(o) + 1] << 8)
-    if (pread(dev, s, sizeof s, 0) != (ssize_t)sizeof s) return -EIO;
-    const uint8_t *b = s + 1024;
-    const uint64_t incompat = U32(b, 0x60), per = U32(b, 0x20), files = U32(b, 0x28), isize = U16(b, 0x58), dsize = incompat & 0x80 ? U16(b, 0xfe) : 32;
-    const uint64_t blocks = U32(b, 4) | (incompat & 0x80 ? U32(b, 0x150) << 32 : 0), cut = bytes / 4096;
-    if (U16(b, 0x38) != 0xef53 || U32(b, 0x18) != 2 || U32(b, 0x14) || per != 32768 || !files || files > 32768 || (isize != 256 && isize != 128) || (dsize != 64 && dsize != 32) ||
-        (incompat & 0x10) || blocks / per > SAFE_GROW_MAX / 4096 / 32768) return -EUCLEAN;      /* (0x10: the list is in pieces, meta_bg) */
-    const uint64_t groups = (blocks + per - 1) / per, table = (files * isize + 4095) / 4096;
-    for (uint64_t g = 0; g < groups; g++) {
-        const size_t at = (size_t)(g * dsize % 4096);
-        if (!at && pread(dev, d, sizeof d, (off_t)(4096 + g * dsize)) != (ssize_t)sizeof d) return -EIO;
-        const uint8_t *x = d + at;
-        const uint64_t hi = dsize == 64, bb = U32(x, 0) | (hi ? U32(x, 0x20) << 32 : 0), ib = U32(x, 4) | (hi ? U32(x, 0x24) << 32 : 0), it = U32(x, 8) | (hi ? U32(x, 0x28) << 32 : 0);
-        const uint64_t none = U16(x, 0x0e) | (hi ? U16(x, 0x2e) << 16 : 0);
-        if (g * per < cut ? bb >= cut || ib >= cut || it >= cut || table > cut - it : !(U16(x, 0x12) & 1) && none != files) return 1;      /* 1: INODE_UNINIT */
-    }
-#undef U32
-#undef U16
-    return 0;
+/* whether it is still being made longer: whoever does it has a lock on the file meanwhile (safegrow.c lengthen), which the kernel lists by the file's numbers. The file
+ * isn't opened for that */
+static int g_longer(const SafeId *id) {
+    char want[64], *line = NULL;
+    size_t cap = 0;
+    int r = 0;
+    FILE *f = fopen("/proc/locks", "re");
+    snprintf(want, sizeof want, " %02x:%02x:%llu ", id->maj, id->min, (unsigned long long)id->ino);
+    while (f && !r && getline(&line, &cap, f) > 0) r = strstr(line, " WRITE ") && strstr(line, want);
+    free(line);
+    if (f) fclose(f);
+    return r;
 }
-static int g_fs_free(int dev, uint64_t *n) { return safe_super(dev, NULL, n); }
-/* the mapping's own, which goes down to the file */
-static int g_sync(int dev) { return fsync(dev) ? -errno : 0; }
 
 #ifndef SAFE_TEST
 static
 #endif
-const SafeGrowSys safe_grow_kernel = { g_loop, g_file, g_capacity, g_loop_size, g_numbers, g_inner, safe_load_inner, g_resize, g_inside, g_holes, g_end, g_beyond, g_fs_free, g_sync };
+const SafeGrowSys safe_grow_kernel = { g_loop, g_file, g_capacity, g_loop_size, g_numbers, g_inner, safe_load_inner, g_resize, g_inside, g_holes, g_longer };
 const SafeGrowSys *safe_grow_sys = &safe_grow_kernel;
 
 /* ---- the action ---- */
 
 #define GROW_LOOK_MS 20
-#define GROW_STILL_MS 1500
+#define GROW_BEGIN_MS 1500
 #define GROW_WAIT_MS 120000                 /* 512 MB on a slow FAT32 stick */
 static int thaw(int top, int h) {
     int e = 0;
@@ -254,15 +237,15 @@ void safe_act_grow(const AdminReq *r, const char *arg, size_t len) {
         waits = 1;
         SAFE_STEP(44);
         admin_say("LOG", "frozen");                              /* i18n-ok */
-        /* until there is a good deal more, or as much as there can be, or it hasn't got longer for a while: whoever makes it longer has ended */
+        /* until there is a good deal more, or as much as there can be, or whoever makes it longer has ended. (A moment for it to begin) */
         const uint64_t enough = have + saferoom_grow_step(kind) < m.sectors * 512 ? have + saferoom_grow_step(kind) : m.sectors * 512;
-        uint64_t last = size;
-        for (int t = 0, still = 0, stuck = 0; size < off + enough && (size <= off + have || still < GROW_STILL_MS); t += GROW_LOOK_MS) {
+        for (int t = 0, stuck = 0; size < off + enough; t += GROW_LOOK_MS) {
+            const int on = g->longer(&id);
+            if (!on && (size > off + have || t >= GROW_BEGIN_MS)) break;
             if (t >= GROW_WAIT_MS || k->wait(GROW_LOOK_MS) || k->orphan() || (stuck = k->stuck() ? stuck + 1 : 0) * GROW_LOOK_MS >= 1000) { asked = 1; break; }
             if ((e = g->file(m.minor, &id, &size))) { step = "its file"; goto out; }
-            still = size == last ? still + GROW_LOOK_MS : 0;
-            last = size;
         }
+        if (size <= off + have) asked = 1;
     }
     /* 1 only ever longer: a file that somebody made shorter is not followed */
     if (size > off && size - off > have) {
@@ -294,47 +277,3 @@ out:
     if (step) { safe_failed(step, e); no(e == -EOPNOTSUPP ? "fixed" : e == -EBUSY ? "in-use" : "failed"); }
     else admin_say("OK", "%llu", (unsigned long long)to * 512);  /* i18n-ok */
 }
-
-/* ---- the cut at closing (safe_end.c safe_end_to; SAFE_CUT_ON) ---- */
-
-/* The number comes from lord-server, so it is anybody's. It is taken only if nothing that the file system uses is past it, by the kernel's own word while it is mounted and by its own list of groups after; if it isn't more
- * than the file has; and if what it gives back is worth it. After the unmount the free space has to be what it was here: if something was
- * written in between, it isn't cut this time. Nothing that is in use is ever moved */
-static uint64_t free_before;
-static int cut_before(const SafeMap *m, int top, uint64_t cut) {
-    const SafeGrowSys *g = safe_grow_sys;
-    char inner[96];
-    uint64_t have = 0, end = 0, avail, fs = 0;
-    int dev, e;
-    if (!SAFE_CUT_ON) return -1;
-    safedm_in_name(&m->id, m->gen, inner, sizeof inner);
-    if (cut % SAFE_SECTOR_SIZE || cut < (1u << 20) || g->inner(inner, &have) || cut > have * 512) return -1;
-    if ((e = g->inside(top, &avail, &free_before)) || (e = g->end(top, &end))) { safe_failed("asking where it ends", e); return -1; }
-    if (end > cut) return -1;
-    /* a disk without a journal of its own (exFAT, FAT32) can be left without the file at all when it is made shorter and the power goes (tests/safe_replay.py): never there */
-    if (g->holes(m->minor, &m->id) != SAFE_HOLES) return -1;
-    if ((dev = safe_sys->dm_open(m->minor, 0)) < 0) return -1;
-    if (safe_sys->fs_bytes(dev, &fs) || fs < cut + SAFE_CUT_LEAST) { safe_end_sys->close(dev); return -1; }
-    return dev;
-}
-static int cut_after(const SafeMap *m, int dev, uint64_t cut) {
-    uint64_t now = 0, fs = 0;
-    char dm[24], blocks[24];
-    int e;
-    SAFE_STEP(50);
-    if (safe_grow_sys->fs_free(dev, &now) || now != free_before) return 0;
-    if ((e = safe_grow_sys->beyond(dev, cut))) { if (e < 0) safe_failed("looking past the cut", e); return 0; }
-    snprintf(dm, sizeof dm, "dm-%u", m->minor);
-    snprintf(blocks, sizeof blocks, "%llu", (unsigned long long)(cut / 4096));
-    const char *const ck[] = { "-p", "-f", FSTOOL_FD_PATH, NULL }, *const rs[] = { FSTOOL_FD_PATH, blocks, NULL };
-    e = safe_sys->tool("/usr/sbin/e2fsck", ck, dm);
-    if (e != 0 && e != 1) { fprintf(stderr, "safe: e2fsck before the cut: %d\n", e); return 0; }
-    SAFE_STEP(51);
-    if ((e = safe_sys->tool("/usr/sbin/resize2fs", rs, dm))) { fprintf(stderr, "safe: resize2fs: %d\n", e); return 0; }
-    SAFE_STEP(52);
-    /* said only when it is so, and when it is on the disk: the file is made shorter next */
-    if (safe_sys->fs_bytes(dev, &fs) || fs > cut || (e = safe_grow_sys->sync(dev))) { fprintf(stderr, "safe: it wasn't cut\n"); return 0; }
-    SAFE_STEP(53);
-    return 1;
-}
-const SafeCut safe_grow_cut = { cut_before, cut_after };

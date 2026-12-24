@@ -2,8 +2,8 @@
  *
  *   safe-open   <new|old|ro> \n <offset> \n <length> \n <maximum, or 0> \n <major.minor.inode> \n <path>     + a pipe with the 64 bytes of the key
  *               OK <the folder it is mounted on>
- *   safe-close  <major.minor.inode> [ \n <where to cut, in bytes of its data> ]
- *               OK closed          or "OK closed <bytes>" when it was cut there: the file can be made that much shorter (safe_grow.c)
+ *   safe-close  <major.minor.inode>
+ *               OK closed
  *   ERR safe.<word>: only lord-server's own code reads them (safe/safe.c)
  *
  * Root is given three numbers and a key, and never the LUKS2 header, a password, a PIN or a recovery key. It opens the file as
@@ -231,7 +231,7 @@ static int k_orphan(void) { return admin_parent_gone(); }
 static
 #endif
 const SafeSys safe_kernel = {
-    k_open_file, k_stat_file, k_local_fs, safe_in_safe, k_loop_attach, k_dm_create, safe_load_inner, k_dm_load, k_dm_open, safe_half_cut, k_fs_bytes, k_read_key, k_key_add, k_key_drop, k_tool,
+    k_open_file, k_stat_file, k_local_fs, safe_in_safe, k_loop_attach, k_dm_create, safe_load_inner, k_dm_load, k_dm_open, safe_given_up, k_fs_bytes, k_read_key, k_key_add, k_key_drop, k_tool,
     k_mkpoint, k_mount, k_own, k_close, k_orphan,
 };
 const SafeSys *safe_sys = &safe_kernel;
@@ -377,9 +377,11 @@ static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_
         if ((e = s->tool("/usr/sbin/mkfs.ext4", a->max ? mg : mk, dm))) { fprintf(stderr, "safe: mkfs.ext4: %d\n", e); why = "failed"; goto out; }
     }
     if (!whole(a, dev)) { why = "check"; goto out; }
-    /* -p repairs what can't lose anything, and asks for a person for the rest. The one thing it needs one for that is known to lose nothing is a cut at closing that
-     * was itself cut off (safe_half_cut): what is half written then is only of the free end */
-    const char *const ck[] = { a->ro ? "-n" : a->max && s->half_cut(dev) ? "-y" : "-p", "-f", FSTOOL_FD_PATH, NULL };
+    /* only what can't lose anything (-p). What it doesn't dare to repair isn't repaired here, ever: -y answers yes to everything, and leaves files without a name or
+     * without contents. And nothing is guessed from the marks in the file system: they look the same whatever left them there */
+    const char *const ck[] = { a->ro ? "-n" : "-p", "-f", FSTOOL_FD_PATH, NULL };
+    /* and one that it couldn't repair before isn't tried again, not to write a byte more in it */
+    if (!a->ro && !a->fresh && s->given_up(dev)) { fprintf(stderr, "safe: a check gave it up before: not touched\n"); why = "check"; goto out; }
     e = s->tool("/usr/sbin/e2fsck", ck, dm);
     if (e != 0 && (e != 1 || a->ro)) { fprintf(stderr, "safe: e2fsck: %d\n", e); why = e < 0 ? "failed" : "check"; goto out; }
     if (!whole(a, dev)) { why = "check"; goto out; }            /* its journal may have said more */
@@ -424,17 +426,7 @@ void safe_act_open(const AdminReq *r, const char *arg, size_t len) {
 
 void safe_act_close(const AdminReq *r, const char *arg, size_t len) {
     SafeId id;
-    uint64_t cut = 0;
-    char a[96], *n;
-    const char *e = NULL;
-    if (len >= sizeof a) { no("numbers"); return; }
-    memcpy(a, arg, len);
-    a[len] = 0;
-    if ((n = strchr(a, '\n'))) *n++ = 0;
-    if (safedm_id(a, &id) || (n && (!(e = safedm_num(n, SAFE_GROW_MAX, &cut)) || *e || !cut || cut % SAFE_SECTOR_SIZE))) { no("numbers"); return; }
-    safe_cut = &safe_grow_cut;
-    const char *why = safe_end_to((unsigned)r->uid, r->user, &id, SAFE_PLAIN, &cut);
-    if (why) no(why);
-    else if (cut) admin_say("OK", "closed %llu", (unsigned long long)cut);   /* i18n-ok */
-    else admin_say("OK", "closed");   /* i18n-ok */
+    if (len > 80 || safedm_id(arg, &id)) { no("numbers"); return; }
+    const char *why = safe_end((unsigned)r->uid, r->user, &id, SAFE_PLAIN);
+    if (why) no(why); else admin_say("OK", "closed");   /* i18n-ok */
 }

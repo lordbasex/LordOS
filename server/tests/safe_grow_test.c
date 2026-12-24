@@ -83,7 +83,7 @@ static void opened(uint64_t len, uint64_t max) {
 static void *wants(void *n) { static double t; t = now_ms(); safegrow_room("/media/ana/Papers/film.mkv", *(uint64_t *)n); t = now_ms() - t; return &t; }
 
 static int hurry;
-static void *waits_open(void *n) { (void)n; static double t; t = now_ms(); safegrow_opened(&one.id, &hurry); t = now_ms() - t; if (inside_len < GB && !hurry) t = 1e9; return &t; }
+static void *waits_open(void *n) { (void)n; static double t; t = now_ms(); safegrow_opened(&one.id, &hurry); t = now_ms() - t; if (inside_len < 300 * MB && !hurry) t = 1e9; return &t; }
 
 int main(void) {
     /* ---- how much: whatever is asked, it is never shorter, never past the maximum, whole sectors, and enough ---- */
@@ -93,18 +93,16 @@ int main(void) {
         uint64_t max = (RND(16384) + 1) * 64 * MB, len = (RND(max / 4096) + 1) * 4096, us = RND(len + 1), av = RND(len - us + 1), fi = RND(3) ? 1000000 : RND(9000), want = RND(3) ? 0 : RND(200 * GB);
         int h = (int)RND(3), ex = !RND(4);
         uint64_t rate = RND(3) ? 0 : RND(4 * GB);
-        uint64_t to = safegrow_target(len, max, us, av, fi, want, rate, h, ex);
+        uint64_t to = safegrow_target(len, max, av, fi, want, rate, h, ex);
         if (to < len || to > max || to % 4096) { check(0, "len %llu max %llu -> %llu", (unsigned long long)len, (unsigned long long)max, (unsigned long long)to); break; }
-        if (to < max && av + (to - len) < want + (ex ? 32 * MB : h == 2 ? GB : 96 * MB)) { check(0, "not enough: %llu + %llu, %llu wanted", (unsigned long long)av, (unsigned long long)(to - len), (unsigned long long)want); break; }
+        if (to < max && av + (to - len) < want + (ex ? 32 * MB : 128 * MB)) { check(0, "not enough: %llu + %llu, %llu wanted", (unsigned long long)av, (unsigned long long)(to - len), (unsigned long long)want); break; }
         if (to < max && fi < 4096 && to < len + 256 * MB) { check(0, "no room for more files"); break; }
     }
     total++;
-    check(safegrow_target(128 * MB, 100 * GB, 36 * MB, 92 * MB, 30000, 0, 0, SAFE_HOLES, 0) == 2 * GB, "a new one: 2 GB and not a little more, which would leave ext4's tables of the next 2 at its end");
-    check(safegrow_target(128 * MB, 3 * GB, 36 * MB, 92 * MB, 30000, 0, 0, SAFE_WRITTEN, 0) == 304 * MB, "on a FAT32 stick, 256 MB ahead: %llu", (unsigned long long)safegrow_target(128 * MB, 3 * GB, 36 * MB, 92 * MB, 30000, 0, 0, SAFE_WRITTEN, 0) / MB);
-    check(safegrow_target(256 * MB, 3 * GB, 36 * MB, 200 * MB, 30000, 0, 1, SAFE_WRITTEN, 0) >= 256 * MB + 376 * MB && safegrow_target(256 * MB, 3 * GB, 36 * MB, 200 * MB, 30000, 0, 1, SAFE_TAKEN, 0) > GB && safegrow_target(256 * MB, 3 * GB, 36 * MB, 200 * MB, 30000, 0, 0, SAFE_TAKEN, 0) == 256 * MB, "more while it is being filled");
-    check(safegrow_target(256 * MB, 3 * GB, 36 * MB, 200 * MB, 30000, 0, 0, SAFE_WRITTEN, 0) == 256 * MB, "and nothing while there is some");
-
-    check(safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 600 * MB, SAFE_HOLES, 0) >= 22 * GB && safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 0, SAFE_HOLES, 0) == 20 * GB, "filled fast: twelve seconds of it ahead");
+    check(safegrow_target(128 * MB, 100 * GB, 92 * MB, 30000, 0, 0, SAFE_HOLES, 0) == 368 * MB, "a new one: %llu", (unsigned long long)safegrow_target(128 * MB, 100 * GB, 92 * MB, 30000, 0, 0, SAFE_HOLES, 0) / MB);
+    check(safegrow_target(368 * MB, 100 * GB, 200 * MB, 30000, 0, 0, SAFE_HOLES, 0) == 368 * MB, "and nothing while there is some");
+    check(safegrow_target(368 * MB, 100 * GB, 200 * MB, 30000, 0, 1, SAFE_HOLES, 0) >= 368 * MB + 800 * MB, "more while it is being filled");
+    check(safegrow_target(20 * GB, 500 * GB, 5 * GB, 1000000, 0, 600 * MB, SAFE_HOLES, 0) >= 22 * GB && safegrow_target(20 * GB, 500 * GB, 5 * GB, 1000000, 0, 0, SAFE_HOLES, 0) == 20 * GB, "filled fast: twelve seconds of it ahead");
 
     char dir[] = "/var/tmp/lordos-safegrow-XXXXXX";
     if (!mkdtemp(dir)) return 1;
@@ -117,7 +115,7 @@ int main(void) {
 
     /* it is said to be open once there is room ahead, and at once when it has it */
     opened(128 * MB, 100 * GB);
-    { pthread_t w; void *ms; pthread_create(&w, NULL, waits_open, NULL); UNTIL(inside_len > 128 * MB); pthread_join(w, &ms); check(inside_len == 2 * GB && *(double *)ms < 1500, "%.0f ms", *(double *)ms); }
+    { pthread_t w; void *ms; pthread_create(&w, NULL, waits_open, NULL); UNTIL(inside_len > 128 * MB); pthread_join(w, &ms); check(inside_len == 368 * MB && *(double *)ms < 1500, "%.0f ms", *(double *)ms); }
 
     /* a lock, a sleep or a sign-out: it isn't waited for one moment more, whether it came before or in the middle */
     for (int k = 0; k < 2; k++) {
@@ -136,25 +134,24 @@ int main(void) {
     /* it grows while it is filled, by itself, and says what is left up to its maximum */
     opened(128 * MB, 100 * GB);
     UNTIL(inside_len > 128 * MB);
-    check(file_len() == OFF + 2 * GB && inside_len == 2 * GB && !strcmp(action, "safe-grow"), "%llu", (unsigned long long)file_len());
+    check(file_len() == OFF + 368 * MB && inside_len == 368 * MB && !strcmp(action, "safe-grow"), "%llu", (unsigned long long)file_len());
     char want[64]; snprintf(want, sizeof want, "%u.%u.%llu", one.id.maj, one.id.min, (unsigned long long)one.id.ino);
     check(!strcmp(arg, want), "root is told which, and nothing else: %s", arg);
     pump(100);
     double more = safegrow_more("/media/ana/Papers/a/b");
-    check(more > 95.0 * (double)GB && more < 98.0 * (double)GB && !safegrow_more("/media/ana/Papers2") && !safegrow_more("/home/ana") && !safegrow_more(NULL), "%.0f", more);
+    check(more > 96.0 * (double)GB && more < 98.0 * (double)GB && !safegrow_more("/media/ana/Papers2") && !safegrow_more("/home/ana") && !safegrow_more(NULL), "%.0f", more);
     int n = asked;
     pump(400);
     check(asked == n, "with room nothing is asked: %d", asked - n);
-    used = inside_len - 500 * MB;
-    UNTIL(inside_len >= 3 * GB);
-    check(inside_len >= 3 * GB && file_len() == OFF + inside_len, "again when little is left");
+    used = inside_len - 100 * MB;
+    UNTIL(inside_len >= 600 * MB);
+    check(inside_len >= 600 * MB && file_len() == OFF + inside_len, "again when little is left");
     files = 100; uint64_t l = inside_len; used = 40 * MB;
     UNTIL(inside_len > l);
     check(inside_len > l, "and when it is the list of files that fills");
     /* up to its maximum and no more */
     opened(128 * MB, 3 * GB); used = 100 * MB;
-    UNTIL(inside_len > 2 * GB - 1); used = inside_len;
-    UNTIL(inside_len == 3 * GB);
+    for (double e = now_ms() + 8000; inside_len < 3 * GB && now_ms() < e;) { pthread_mutex_lock(&mu); used = inside_len; pthread_mutex_unlock(&mu); uint64_t w = inside_len; UNTIL(inside_len > w); }
     used = inside_len; n = asked; pump(300);
     check(inside_len == 3 * GB && file_len() == OFF + 3 * GB && asked == n && safegrow_more("/media/ana/Papers") == 0, "full is full");
 
@@ -194,7 +191,7 @@ int main(void) {
         check(asked >= 2 && inside_len == 128 * MB && safegrow_more("/media/ana/Papers") > 97.0 * (double)GB, "%s: it isn't taken for larger, and asked again", how[r]);
         refuse = 0;
         UNTIL(inside_len > 128 * MB);
-        check(inside_len == 2 * GB, "%s: and then it grows", how[r]);
+        check(inside_len == 368 * MB, "%s: and then it grows", how[r]);
     }
     check(!safegrow_reply(0, "OK", "1") && !safegrow_reply(987654, "OK", "1"), "somebody else's answer");
 
@@ -214,7 +211,7 @@ int main(void) {
 
     /* closing: from hold on its file stays as it is; if it didn't close it goes on */
     opened(128 * MB, 100 * GB);
-    UNTIL(inside_len == 2 * GB);
+    UNTIL(inside_len == 368 * MB);
     safegrow_hold(&one.id);
     l = file_len(); used = inside_len; pump(500);
     check(file_len() == l, "held: %llu", (unsigned long long)file_len());
@@ -223,16 +220,10 @@ int main(void) {
     safegrow_go(&one.id);
     UNTIL(file_len() > l);
     check(file_len() > l, "it didn't close: it goes on");
-    /* and the cut: only of a safe that is closed, of that file, and only shorter */
+    /* and its file is never made shorter */
     safegrow_hold(&one.id);
-    int fd = safegrow_open_file(&one);
-    l = file_len();
-    check(fd >= 0 && safegrow_cut(&one, fd, 200 * MB) == -1 && file_len() == l, "open: never");
-    is_open = 0;
-    check(safegrow_cut(&one, fd, 0) == -1 && safegrow_cut(&one, fd, 900 * GB) == -1 && safegrow_cut(&one, -1, 200 * MB) == -1 && file_len() == l, "only shorter");
-    check(!safegrow_cut(&one, fd, 200 * MB) && file_len() == OFF + 200 * MB, "%llu", (unsigned long long)file_len());
-    close(fd);
-    check(safegrow_cut_at(&one) == 0, "its folder isn't that mapping's: nothing is cut");
+    l = file_len(); is_open = 0; safegrow_look(); pump(300);
+    check(file_len() == l, "closed: as long as it was");
     /* one of the other kind, or opened only to be read, is never followed */
     for (int k = 0; k < 3; k++) {
         opened(128 * MB, 100 * GB); is_open = 0; safegrow_look(); pump(300);

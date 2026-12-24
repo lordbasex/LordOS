@@ -58,8 +58,9 @@ static struct {
     int made_fs;
     uint64_t fs, fs_after, inner_len, inner_next, inner_max, loop_size, resized;   /* a safe that grows: its ext4; the inner table; the loop device */
     char mk_args[512];
-    int in_open, in_of, ro;
-    uint64_t avail, all, end, free_later, grows_to, pieces, pieces_end; int looks_to_grow, no_holes, end_fails, rs, sync_no, past, half;    /* room inside; where what is used ends; free after the unmount */
+    int in_open, in_of, ro, checks;
+    uint64_t avail, all, grows_to, pieces, pieces_end; int looks_to_grow, no_holes;    /* room inside; how its file gets longer meanwhile */
+    const char *img;                    /* a real file system in a file: the tools are the real ones */
     char tool[64], tool_args[256];
 } K;
 static const uint8_t KEY[64] = "0123456789abcdef0123456789abcdef-the-volume-key-of-this-test-xx";
@@ -148,7 +149,7 @@ static int o_load_in(const char *name, uint64_t len, uint64_t max, unsigned a, u
     m->next = T_LINEAR; K.inner_max = max; K.inner_next = len;
     return 0;
 }
-static int o_half(int dev) { check(dev == F_DEV, "half"); return K.half; }
+static int o_given_up(int dev) { check(dev == F_DEV, "given up"); if (!K.img) return 0; int fd = open(K.img, O_RDONLY | O_CLOEXEC), r = safe_given_up(fd); close(fd); return r; }
 static int o_bytes(int dev, uint64_t *n) { check(dev == F_DEV, "bytes"); if (fail("bytes")) return -EIO; *n = K.fs; if (K.fs_after) { K.fs = K.fs_after; K.fs_after = 0; } return *n ? 0 : -ENOENT; }
 static void o_sweep_in(unsigned uid) { settle(); for (int i = 0; i < 32; i++) { unsigned u; if (map[i].used && sscanf(map[i].uuid, "LORDSAFEIN-%u-", &u) == 1 && u == uid && !map[i].opened) memset(&map[i], 0, sizeof map[i]); } settle(); }
 static int o_remove(const char *name, int deferred) {
@@ -184,15 +185,17 @@ static int o_tool(const char *prog, const char *const a[], const char *dev) {
     while (a[last]) last++;
     snprintf(K.tool, sizeof K.tool, "%s", strrchr(prog, '/') + 1); K.tool_args[0] = 0; for (int i = 0; i < last; i++) { strcat(K.tool_args, a[i]); strcat(K.tool_args, " "); }
     if (mk) { K.mk_args[0] = 0; for (int i = 0; i < last; i++) { strcat(K.mk_args, a[i]); strcat(K.mk_args, " "); } }
-    if (!strcmp(K.tool, "resize2fs")) {
-        check(last == 2 && !strcmp(a[0], FSTOOL_FD_PATH) && !of(mi)->mounted, "resize2fs is given a descriptor and a number, after the unmount: %s", K.tool_args);
-        if (fail("resize2fs")) return 1;
-        if (!K.rs) K.fs = strtoull(a[1], NULL, 10) * 4096;
-        return K.rs;
-    }
     check(!strcmp(a[last - (mk && want_max ? 2 : 1)], FSTOOL_FD_PATH), "the tool is given a descriptor");
     if (fail(mk ? "mkfs" : "e2fsck")) return mk ? 1 : -1;
     if (mk) { K.made_fs = 1; check(!K.mk, "made once"); K.mk = 1; return 0; }
+    for (int i = 0; i < last; i++) check(strcmp(a[i], "-y"), "never a check that answers yes to everything");
+    if (K.img) {
+        char c[600];
+        snprintf(c, sizeof c, "/usr/sbin/e2fsck %s %s %s >/dev/null 2>&1", a[0], a[1], K.img);
+        K.checks++;
+        int st = system(c);
+        return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+    }
     return K.e2;
 }
 static int o_mkpoint(const AdminReq *r, const char *leaf, char *dir, size_t n) { if (fail("mkpoint")) return -EPERM; snprintf(dir, n, "/media/%s/%s", r->user, leaf); snprintf(K.point, sizeof K.point, "%s", dir); return 0; }
@@ -241,7 +244,7 @@ static void o_let(int h, const char *name, int gone) { (void)name; check(h == F_
 static void o_close(int fd) { if (fd == F_SAFEFILE) K.file_open = 0; if (fd == F_SAFELOCK) K.lock = 0; if (fd == F_LOOP) K.loop_fd = 0; if (fd == F_DEV) K.dev_open = 0; if (fd == F_INNER) K.in_open = 0; if (fd >= F_TOP) top(fd)->tops--; settle(); }
 static void o_nap(int ms) { (void)ms; }
 static int o_orphan(void) { return K.orphan; }
-static const SafeSys fake = { o_open, o_stat, o_local, o_inside, o_loop, o_create, o_load_in, o_load, o_dopen, o_half, o_bytes, o_key, o_add, o_drop, o_tool, o_mkpoint, o_mount, o_own, o_close, o_orphan };
+static const SafeSys fake = { o_open, o_stat, o_local, o_inside, o_loop, o_create, o_load_in, o_load, o_dopen, o_given_up, o_bytes, o_key, o_add, o_drop, o_tool, o_mkpoint, o_mount, o_own, o_close, o_orphan };
 static const SafeEndSys fake_end = { o_lock, o_list, o_sweep_in, o_status, o_remove, o_error, o_resume, o_mounts, o_umount, o_detach, o_rm, o_top, o_trim, o_sync, o_hold, o_mark, o_freeze, o_let, o_close, o_nap };
 /* the disk below, for the keeper */
 static int r_below(unsigned mi, const SafeId *id) { check(of(mi) && id->ino == 4242, "below"); return fail("below") ? -ESTALE : F_BELOW; }
@@ -264,11 +267,8 @@ static int g_load(const char *name, uint64_t len, uint64_t max, unsigned a, unsi
 static int g_resize(int fd, uint64_t blocks) { check(top(fd) == &map[1] && !map[1].frozen, "the safe's own top folder, and not frozen: ext4 couldn't"); if (fail("resize")) return -ENOSPC; check(map[0].table == T_LINEAR && !map[0].next && blocks * 8 <= K.inner_len, "inside the mapping that is at work: %llu", (unsigned long long)blocks); check(blocks * 4096 >= K.fs, "never smaller"); K.fs = blocks * 4096; K.resized++; return 0; }
 static int g_inside(int fd, uint64_t *a, uint64_t *f) { top(fd); *a = K.avail; *f = K.all; return 0; }
 static int g_holes(unsigned mi, const SafeId *id) { (void)mi; (void)id; return K.no_holes ? SAFE_WRITTEN : SAFE_HOLES; }
-static int g_end(int fd, uint64_t *n) { top(fd); if (K.end_fails) return -ENOTTY; *n = K.end; return 0; }
-static int g_free(int dev, uint64_t *n) { check(dev == F_DEV && !map[1].mounted, "after the unmount"); *n = K.free_later ? K.free_later : K.all; return 0; }
-static int g_beyond(int dev, uint64_t n) { check(dev == F_DEV && !map[1].mounted && n == 314572800, "beyond"); if (fail("beyond")) return -EIO; return K.past; }
-static int g_sync(int dev) { check(dev == F_DEV, "sync"); note_("fsync"); return K.sync_no ? -EIO : 0; }
-static const SafeGrowSys fake_grow = { g_loop, g_file, g_cap, g_lsize, g_nums, g_inner, g_load, g_resize, g_inside, g_holes, g_end, g_beyond, g_free, g_sync };
+static int g_longer(const SafeId *id) { check(id->ino == 4242, "longer"); return K.pieces && (!K.pieces_end || K.size < K.pieces_end); }
+static const SafeGrowSys fake_grow = { g_loop, g_file, g_cap, g_lsize, g_nums, g_inner, g_load, g_resize, g_inside, g_holes, g_longer };
 
 static void reset(void) {
     want_max = 0;
@@ -479,7 +479,7 @@ int main(void) {
     TIGHT; K.no_holes = 1; K.pieces = 16 << 20;
     check(!strcmp(GROW_("8.1.4242"), "OK 1593835520") && K.looks == 32, "thirty-two pieces, 512 MB: %s, %d looks", said, K.looks);
     TIGHT; K.no_holes = 1; K.pieces = 16 << 20; K.pieces_end = (1ull << 30) + (48 << 20);
-    check(!strcmp(GROW_("8.1.4242"), "OK 1107296256") && K.looks > 70 && K.looks < 90, "whoever made it longer ended before: with what there is, a moment later: %s, %d", said, K.looks);
+    check(!strcmp(GROW_("8.1.4242"), "OK 1107296256") && K.looks < 10, "whoever made it longer has ended: with what there is, at once: %s, %d", said, K.looks);
     TIGHT; K.size = 3ull << 30; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !K.looks && !map[1].frozen, "the file is longer already: %s", said);
     GROW; ask(GOLD); K.size = 3ull << 30; K.log[0] = 0; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !strstr(K.log, "freeze"), "with room it never waits: %s", K.log);
     GROW; ask(GOLD); K.avail = 300ull << 20; K.no_holes = 1; K.size = 3ull << 30; K.log[0] = 0; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !strstr(K.log, "freeze"), "a stick: with less is enough: %s", K.log);
@@ -509,55 +509,6 @@ int main(void) {
     reset(); K.e2 = 1; check(!strcmp(ask(GRO), "ERR safe.check") && nothing_left(), "one that would have to be repaired isn't opened so: %s", said);
     GROW; check(!strcmp(ask("ro\n16777216\n" LEN "\n" MAXI "\n8.1.4242\n/home/ana/Papers.safe"), "OK /media/ana/Papers") && K.ro, "one that grows too: %s", said);
     reset(); check(!strcmp(ask("rw\n16777216\n" LEN "\n0\n8.1.4242\n/home/ana/Papers.safe"), "ERR safe.numbers"), "%s", said);
-
-    /* ---- the cut at closing (this test is built with SAFE_CUT_ON 1) ---- */
-#define CUTS GROW; ask(GOLD); K.end = 300ull << 20; K.log[0] = 0
-#define CUT_N "314572800"           /* 300 MiB */
-    CUTS;
-    check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed " CUT_N) && K.fs == 314572800 && nothing_left(), "%s: %s", said, K.log);
-    check(!strcmp(K.log, "lock hold trim asked dev bytes umount beyond e2fsck resize2fs bytes fsync "), "unmounted, checked, cut, and on the disk before it is said: %s", K.log);
-    CUTS; check(!strcmp(shut("8.1.4242"), "OK closed") && !strstr(K.log, "resize2fs"), "not asked for: %s", said);
-    CUTS; K.end++; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs") && nothing_left(), "below what it uses: closed, and not cut: %s", said);
-    CUTS; check(!strcmp(shut("8.1.4242\n1056968704"), "OK closed") && !strstr(K.log, "resize2fs"), "above what the file has: %s", said);
-    CUTS; check(!strcmp(shut("8.1.4242\n1048576000"), "OK closed") && !strstr(K.log, "resize2fs"), "not worth it: %s", said);
-    CUTS; K.end_fails = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs"), "where it ends can't be known: %s", said);
-    CUTS; K.free_later = K.all - 4096; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "e2fsck") && nothing_left(), "written to in between: %s", said);
-    CUTS; K.no_holes = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs") && nothing_left(), "on a stick without a journal: never: %s", said);
-    /* one whose cut was cut off: the full check, and only for that */
-    GROW; K.half = 1; check(!strcmp(ask(GOLD), "OK /media/ana/Papers") && !strcmp(K.tool_args, "-y -f " FSTOOL_FD_PATH " "), "%s: %s", said, K.tool_args);
-    GROW; check(!strcmp(ask(GOLD), "OK /media/ana/Papers") && !strcmp(K.tool_args, "-p -f " FSTOOL_FD_PATH " "), "%s", K.tool_args);
-    reset(); K.half = 1; check(!strcmp(ask(OLD), "OK /media/ana/Papers") && !strcmp(K.tool_args, "-p -f " FSTOOL_FD_PATH " "), "one of a fixed size is never cut: %s", K.tool_args);
-    CUTS; K.past = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs") && nothing_left(), "a file or a table it needs is past it: %s", said);
-    CUTS; K.e2 = 4; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs"), "its check found something: left alone: %s", said);
-    CUTS; K.rs = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && nothing_left(), "resize2fs said no: the file isn't touched: %s", said);
-    CUTS; K.sync_no = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed"), "not on the disk: not said: %s", said);
-    CUTS; K.busy = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "ERR safe.busy") && !strstr(K.log, "e2fsck") && map[1].mounted && !K.dev_open, "in use: %s", said);
-    CUTS; map[1].cover = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "ERR safe.busy") && !strstr(K.log, "resize2fs"), "covered: %s", said);
-    reset(); ask(OLD); check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs"), "one of today's is never cut: %s", said);
-    static const char *const badcut[] = { "8.1.4242\n", "8.1.4242\n0", "8.1.4242\n4095", "8.1.4242\n-4096", "8.1.4242\n" CUT_N "\n", "8.1.4242\n0x1000", "8.1.4242\n99999999999999999999", "8.1.4242\n70368744181760" };
-    for (size_t i = 0; i < sizeof badcut / sizeof *badcut; i++) { CUTS; check(!strcmp(shut(badcut[i]), "ERR safe.numbers") && map[1].mounted, "%zu: %s", i, said); }
-    /* a sign-out closes for certain, and that one never cuts */
-    CUTS; K.busy = 1; { uint64_t c = 314572800; check(!safe_end_to(1000, "ana", &ID, SAFE_CERTAIN, &c) && !c && !strstr(K.log, "resize2fs"), "%s", K.log); }
-    for (int i = 1; i < 12; i++) {
-        CUTS; K.fail_at = K.calls + i;
-        shut("8.1.4242\n" CUT_N);
-        if (K.calls < K.fail_at) { check(!strcmp(said, "OK closed " CUT_N) && i > 5, "%d: %s", i, said); break; }
-        check(strcmp(said, "OK closed " CUT_N), "%d (%s): it wasn't cut and it says so: %s", i, K.log, said);
-        K.fail_at = 0;
-        if (map[1].mounted) shut("8.1.4242");
-        check(nothing_left(), "%d: %s", i, said);
-    }
-    /* killed in the middle: the mapping, the key and the loop device go, and nothing has been said, so the file stays as long as it is */
-    safe_test_step = killer;
-    for (static int k = 50; k <= 53; k++) {
-        CUTS; said[0] = 0; kill_at = k;
-        if (!setjmp(dead)) { shut("8.1.4242\n" CUT_N); check(0, "%d was not reached", k); }
-        die(); kill_at = 0;
-        check(!map[0].used && !map[1].used && !K.loop && !said[0] && K.fs <= 1056964608, "%d: %s", k, said);
-        K.point[0] = 0;
-        check(!strcmp(ask(GOLD), "OK /media/ana/Papers"), "%d: it opens again: %s", k, said);
-    }
-    safe_test_step = NULL;
 
     /* a file that was cut: what is inside goes past its end, before or after its journal is read */
     GROW; K.fs += 4096; check(!strcmp(ask(GOLD), "ERR safe.check") && !strstr(K.log, "e2fsck") && nothing_left(), "%s: %s", said, K.log);
@@ -835,51 +786,36 @@ int main(void) {
         unlink(SAFE_LOCK_DIR "/safe-room-lordos-safe-test");
     }
 
-    /* what is past a cut, asked of real file systems: whatever resize2fs could cut to is accepted only if it has nothing to move, and one that isn't as mkfs makes a safe's is left alone */
-    if (!access("/usr/sbin/mkfs.ext4", X_OK) && !access("/usr/sbin/debugfs", X_OK)) {
-        char img[] = "/var/tmp/lordos-beyond-XXXXXX", cmd[1200];
+    /* a safe that is damaged: a check that can't lose anything, once; and when that can't repair it, it isn't opened, and not one byte of it is ever changed again */
+    if (!access("/usr/sbin/mkfs.ext4", X_OK) && !access("/usr/sbin/debugfs", X_OK) && !access("/usr/sbin/e2fsck", X_OK)) {
+        char img[] = "/var/tmp/lordos-damaged-XXXXXX", cmd[1200];
         int fd = mkstemp(img);
 #define RUN(...) (snprintf(cmd, sizeof cmd, __VA_ARGS__), system(cmd))
-#define AT(mb) safe_grow_kernel.beyond(fd, (uint64_t)(mb) << 20)
-        check(fd >= 0 && !ftruncate(fd, 4ll << 30) && !RUN("/usr/sbin/mkfs.ext4 -q -F -m 0 -b 4096 -i 16384 -J size=32 -E nodiscard,lazy_itable_init=0,resize=26214400 %s 1048576", img), "made");
+#define SUM(out) do { FILE *p_ = popen((snprintf(cmd, sizeof cmd, "sha256sum < %s", img), cmd), "r"); if (!p_ || !fgets(out, sizeof out, p_)) out[0] = 0; if (p_) pclose(p_); } while (0)
+        char was[100], now[100];
         uint64_t n = 0, fr = 0;
-        check(!safe_super(fd, &n, &fr) && n == 4ull << 30 && fr > 3ull << 30 && fr < n, "%llu, %llu free", (unsigned long long)n, (unsigned long long)fr);
-        check(AT(4096) == 0 && AT(1200) == 0 && AT(300) == 0, "an empty one: %d %d %d", AT(4096), AT(1200), AT(300));
-        check(AT(1) == 1 && AT(5) == 0, "its own tables of the groups that stay: %d %d", AT(1), AT(5));
-        /* the mark of a resize2fs that didn't end, and one of the kernel's */
-        {
-            uint8_t st[2], none[2], cnt[4] = { 1, 0, 0, 0 }, zero[4] = { 0 };
-            check(safe_half_cut(fd) == 0 && pread(fd, none, 2, 1024 + 0x3a) == 2, "a good one");
-            st[0] = (uint8_t)(none[0] | 2); st[1] = none[1];
-            check(pwrite(fd, st, 2, 1024 + 0x3a) == 2 && safe_half_cut(fd) == 1, "marked, and no error counted");
-            check(pwrite(fd, cnt, 4, 1024 + 0x194) == 4 && safe_half_cut(fd) == 0, "the kernel found one: that isn't a cut");
-            check(pwrite(fd, zero, 4, 1024 + 0x194) == 4 && pwrite(fd, none, 2, 1024 + 0x3a) == 2, "as it was");
+        check(fd >= 0 && !ftruncate(fd, 200 << 20) && !RUN("/usr/sbin/mkfs.ext4 -q -F -b 4096 -d ../sdk %s", img), "made, with files in it");
+        check(!safe_super(fd, &n, &fr) && n == 200u << 20 && fr && fr < n && !safe_given_up(fd), "%llu, %llu free", (unsigned long long)n, (unsigned long long)fr);
+        reset(); K.img = img;
+        check(!strcmp(ask(OLD), "OK /media/ana/Papers") && K.checks == 1, "a good one: %s", said);
+        /* its top folder is gone: what e2fsck -p stops at, and -y "repairs" by leaving every file without its name */
+        check(!RUN("/usr/sbin/debugfs -w -R 'clri <2>' %s >/dev/null 2>&1", img), "damaged");
+        reset(); K.img = img;
+        check(!strcmp(ask(OLD), "ERR safe.check") && K.checks == 1 && nothing_left(), "it isn't opened: %s, %d checks", said, K.checks);
+        check(safe_given_up(fd) == 1, "e2fsck says so in it");
+        SUM(was);
+        for (int i = 0; i < 3; i++) {
+            reset(); K.img = img; usleep(400000);
+            check(!strcmp(ask(OLD), "ERR safe.check") && !K.checks && nothing_left(), "again: %s, %d checks", said, K.checks);
+            SUM(now);
+            check(was[0] && !strcmp(was, now), "byte for byte the same: %s %s", was, now);
         }
-        /* a file without contents in the last group: no block of it anywhere, and still it is there */
-        check(!RUN("printf 'set_bg 31 flags 4\\nset_bg 31 free_inodes_count 8191\\nset_bg 31 itable_unused 0\\nset_bg 31 checksum calc\\n' | /usr/sbin/debugfs -w -f - %s >/dev/null 2>&1", img), "debugfs");
-        check(AT(4096) == 0 && AT(3000) == 1 && AT(300) == 1, "a file without contents past it: %d %d %d", AT(4096), AT(3000), AT(300));
-        static const char *const other[] = { "-b 1024", "-b 4096 -O ^resize_inode,meta_bg", "-b 4096 -g 16384" };
-        for (size_t i = 0; i < 3; i++) {
-            check(!RUN("/usr/sbin/mkfs.ext4 -q -F %s %s 256M >/dev/null 2>&1", other[i], img), "%s", other[i]);
-            check(AT(200) < 0, "%s: it isn't cut: %d", other[i], AT(200));
-        }
-        /* anything at all in there: an answer, and no reading outside */
-        unsigned seed = 3;
-        check(!RUN("/usr/sbin/mkfs.ext4 -q -F -b 4096 -i 16384 %s 512M >/dev/null 2>&1", img), "again");
-        uint8_t was[1024], b[1024];
-        if (pread(fd, was, sizeof was, 1024) != (ssize_t)sizeof was) return 1;
-        for (int i = 0; i < 20000; i++) {
-            memcpy(b, was, sizeof b);
-            static const int hot[] = { 4, 5, 6, 7, 0x14, 0x18, 0x20, 0x21, 0x22, 0x28, 0x29, 0x2a, 0x58, 0x59, 0x60, 0x61, 0xfe, 0xff, 0x150, 0x151, 0x152 };
-            for (int k = rand_r(&seed) % 4; k >= 0; k--) b[hot[(size_t)rand_r(&seed) % (sizeof hot / sizeof *hot)]] = (uint8_t)rand_r(&seed);
-            if (pwrite(fd, b, sizeof b, 1024) != (ssize_t)sizeof b) return 1;
-            int r = AT(rand_r(&seed) % 600);
-            if (r > 1) { check(0, "%d", r); break; }
-        }
-        total++;
+        /* one of the kernel's own, counted, is for e2fsck -p to look at, as always */
+        uint8_t one_[4] = { 1, 0, 0, 0 };
+        check(pwrite(fd, one_, 4, 1024 + 0x194) == 4 && safe_given_up(fd) == 0, "counted by the kernel");
         close(fd);
         unlink(img);
-    } else puts("safe-admin-test: skipped: what is past a cut needs mkfs.ext4 and debugfs");
+    } else puts("safe-admin-test: skipped: a damaged one needs mkfs.ext4, debugfs and e2fsck");
 
 #define A_FORK 1                       /* (admin.c's own) */
 #define A_ANYONE 2

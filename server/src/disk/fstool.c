@@ -36,7 +36,7 @@ int fstool_allowed(const char *prog) {
 }
 
 /* dm-N is taken only when it is the mapping of an open safe (safe_admin.c makes it, its uuid says so), and only to make its file
- * system, to check it or to cut its free end (safe_grow.c); making one is for nothing else */
+ * system or to check it; making one is for nothing else */
 static int safe_mapping(const char *part) {
     char p[64], u[160];
     snprintf(p, sizeof p, "/sys/block/%s/dm/uuid", part);
@@ -52,7 +52,7 @@ static int safe_mapping(const char *part) {
 }
 static int device_ok(const char *prog, const char *part) {
     int mk = !strcmp(prog, MKFS_EXT4);
-    if (part && safedm_devname(part)) return (mk || !strcmp(prog, "/usr/sbin/e2fsck") || !strcmp(prog, "/usr/sbin/resize2fs")) && safe_mapping(part);
+    if (part && safedm_devname(part)) return (mk || !strcmp(prog, "/usr/sbin/e2fsck")) && safe_mapping(part);
     return !mk && disk_valid_name(part);
 }
 

@@ -5,7 +5,6 @@
 #include "safegrow.h"
 #include "safewait.h"
 #include "../admin.h"
-#include "../disk/safemap.h"
 #include "../disk/saferoom.h"
 
 #include <errno.h>
@@ -24,18 +23,16 @@
 #define MB (1ull << 20)
 #define GB (1ull << 30)
 #define BUSY_MS 50                      /* between looks while something writes in it, and otherwise */
-#define QUIET_MS 250
+#define QUIET_MS 50                     /* (the first quarter of a second of a fast copy is three hundred megabytes) */
 #define FILES_LOW 4096                  /* thousands of small files fill its list of files before its space */
 #define ASK_MS 150000                   /* root waits two minutes at most for a longer file */
-#define CUT_FILES 200000                /* the check before a cut reads all of them: with more it isn't cut */
-#define FLEX (2 * GB)                   /* ext4 puts the tables of each 2 GB at their beginning: not a new one for a little */
 
 enum { A_NONE, A_WANTED, A_SENT, A_DONE };
 typedef struct {
     int used, gone, holding, longer;    /* holding: it is being closed; longer: its file is being made longer now */
     int ask, req, ok;                   /* what root was asked */
     int ready;                          /* looked at once, and with room ahead if there can be */
-    int exact, filling;                 /* filling: it was written to, a lot, in the last second or two */
+    int exact;
     int kind, full, tight;              /* full: the disk below had no room for more. kind: what a longer file costs there */
     SafeOpen s;
     uint64_t len, avail, want;
@@ -49,23 +46,20 @@ static void (*wake)(void);
 
 /* ---- how much ---- */
 
-uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rate, int kind, int exact) {
+uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t avail, uint64_t files, uint64_t want, uint64_t rate, int kind, int exact) {
     const int holes = kind == SAFE_HOLES;
-    /* room ahead: it takes nothing on a disk that keeps holes, and is cut off when it closes; on exFAT it takes the space at once, and stays; on FAT32 every byte of it is written */
-    uint64_t ahead = holes ? 2 * GB : kind == SAFE_TAKEN ? GB : 832 * MB, low = holes ? 1536 * MB : kind == SAFE_TAKEN ? 640 * MB : 352 * MB;
-    /* and on those only while it is being filled: opened to read one letter, it isn't made half a gigabyte longer, which stays */
-    if (!holes && !rate) ahead = 256 * MB, low = 96 * MB;
-    if (holes && SAFE_CUT_ON && used / 4 > ahead) ahead = used / 4 < 64 * GB ? used / 4 : 64 * GB, low = ahead / 2;
-    /* ext4 can take ten seconds to grow while somebody writes in it at full speed on a slow disk (measured). Not more than that, and not for a moment's writing: it
-     * puts new folders anywhere in the space it has, and where the last one is, the cut at closing ends. For a sudden one there is the pause (saferoom_grow_low) */
+    /* Room ahead. What is there when it closes stays in its file, so it is little while nothing much goes in; and more while it is being filled (rate), when it is used up in a moment.
+     * exFAT takes the space of a longer file at once, FAT32 writes every byte of it */
+    uint64_t ahead = 320 * MB, low = 128 * MB;
+    if (rate) ahead = kind == SAFE_WRITTEN ? 832 * MB : GB, low = kind == SAFE_WRITTEN ? 352 * MB : 640 * MB;
+    /* ext4 can take ten seconds to grow while somebody writes in it at full speed on a slow disk (measured): room for that. No more, because it puts new folders anywhere
+     * in the space it has. For a sudden one there is the pause (saferoom_grow_low) */
     if (holes && rate * 12 > ahead) ahead = rate * 12 < 8 * GB ? rate * 12 : 8 * GB, low = ahead * 3 / 4;
     if (exact) ahead = 64 * MB, low = 32 * MB;
     if (len >= max || (avail >= want + low && files >= FILES_LOW)) return len;
     uint64_t to = avail < want + low ? len + (want + ahead - avail) : len;
     if (files < FILES_LOW && to < len + 512 * MB) to = len + 512 * MB;
     to = (to + 16 * MB - 1) / (16 * MB) * (16 * MB);
-    uint64_t over = to % FLEX;
-    if (holes && !exact && files >= FILES_LOW && over && over <= 512 * MB && to - over > len && to - over - len + avail >= want + low) to -= over;
     return to < max ? to : max;
 }
 
@@ -116,6 +110,9 @@ static int lengthen(Grow *x, const SafeOpen *s, uint64_t to, int kind) {
     struct stat st;
     int fd = safegrow_open_file(s), e = 0;
     if (fd < 0) return -ESTALE;
+    /* root sees by this lock that there is more to come (disk/safe_grow.c g_longer). It goes with the descriptor */
+    struct flock l = { .l_type = F_WRLCK, .l_whence = SEEK_SET };
+    fcntl(fd, F_OFD_SETLK, &l);
     if (fstat(fd, &st)) e = -errno;
     for (uint64_t at = e ? 0 : (uint64_t)st.st_size; !e && at < s->off + to && !stopped(x, s, kind);) {
         at = kind == SAFE_HOLES || s->off + to - at < piece ? s->off + to : at + piece;
@@ -181,12 +178,11 @@ static void *follow(void *arg) {
                 last = r; at = t; before = used;
             }
         }
-        uint64_t to = known ? safegrow_target(len, s.max, used, avail, files, want, rate ? rate : clock_ms() - filled < 3000, x->kind, x->exact) : len, room = 0;
+        uint64_t to = known ? safegrow_target(len, s.max, avail, files, want, rate ? rate : clock_ms() - filled < 3000, x->kind, x->exact) : len, room = 0;
         if (to > len && x->kind != SAFE_HOLES && (room = below_room(s.file)) < to - len) to = len + room / (16 * MB) * (16 * MB);
         pthread_mutex_lock(&mu);
         if (known) {
             x->avail = avail;
-            x->filling = last > 20 * MB || rate > 0;
             x->tight = avail < saferoom_grow_low(x->kind) && len < s.max;
             x->full = x->kind != SAFE_HOLES && len < s.max && to == len && room < 16 * MB && avail < want + 96 * MB;
             pthread_cond_broadcast(&cv);
@@ -369,42 +365,4 @@ void safegrow_go(const SafeId *id) {
     if (x) x->holding = 0;
     pthread_cond_broadcast(&cv);
     pthread_mutex_unlock(&mu);
-}
-
-uint64_t safegrow_cut_at(const SafeOpen *s) {
-    struct stat st, f;
-    uint64_t used = 0, end = 0, cut = 0;
-    pthread_mutex_lock(&mu);
-    const Grow *x = of(&s->id);
-    const int filling = x && x->filling;                       /* somebody is still at it: writing what is pending would have no end, and it won't close */
-    pthread_mutex_unlock(&mu);
-    /* not on exFAT or FAT32: without a journal, a file that is being made shorter when the power goes can be lost whole. Make It Smaller is for those */
-    if (!SAFE_CUT_ON || filling || safegrow_holes(s->file) != SAFE_HOLES || !s->grows || s->readonly || !s->mount[0] || safewait_is(s->mount)) return 0;
-    int top = open(s->mount, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), fd = safegrow_open_file(s);
-    /* what is still in memory has no place yet */
-    if (top >= 0 && fd >= 0 && !fstat(top, &st) && major(st.st_dev) == s->maj && minor(st.st_dev) == s->min && !fstat(fd, &f) && (uint64_t)f.st_size > s->off &&
-        !syncfs(top) && !safemap_end(top, &used, &end)) {
-        /* (a little is left) */
-        cut = (end + 4 * MB + SAFE_SECTOR_SIZE - 1) / SAFE_SECTOR_SIZE * SAFE_SECTOR_SIZE;
-        uint64_t have = (uint64_t)f.st_size - s->off;
-        if (have > s->max) have = s->max;
-        /* and resize2fs goes no lower than what is used in all, the tables of the groups that would go too */
-        struct statvfs v;
-        if (fstatvfs(top, &v) || v.f_files - v.f_ffree > CUT_FILES) cut = have;
-        else {
-            uint64_t all = have - ((uint64_t)v.f_bfree * v.f_frsize < have ? (uint64_t)v.f_bfree * v.f_frsize : have), least = (all + all / 32 + 32 * MB) / SAFE_SECTOR_SIZE * SAFE_SECTOR_SIZE;
-            if (cut < least) cut = least;
-        }
-        if (cut + SAFE_CUT_LEAST > have) cut = 0;
-    }
-    if (fd >= 0) close(fd);
-    if (top >= 0) close(top);
-    return cut;
-}
-
-/* it is closed, and root said that its file system ends there and that this is on the disk */
-int safegrow_cut(const SafeOpen *s, int fd, uint64_t bytes) {
-    struct stat st;
-    if (fd < 0 || !bytes || safelist_find(&s->id, NULL) || fstat(fd, &st) || (uint64_t)st.st_size <= s->off + bytes) return -1;
-    return ftruncate(fd, (off_t)(s->off + bytes)) || fsync(fd) ? -1 : 0;
 }

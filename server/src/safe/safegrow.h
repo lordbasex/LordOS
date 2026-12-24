@@ -1,6 +1,5 @@
 /* safegrow.h — a safe whose file is only as long as it needs (docs/ENCRYPTED-DISKS.md section 18): lord-server's side. It looks at how much room is left
- * inside, makes the file longer as the person whose it is, and asks root to make the open safe as large as its file (disk/safe_grow.c safe-grow); and when
- * one closes it says where its free end can be cut, and makes the file shorter once root has said it was.
+ * inside, makes the file longer as the person whose it is, and asks root to make the open safe as large as its file (disk/safe_grow.c safe-grow).
  *
  * A thread for each safe, because on a stick without holes making a file longer writes all of it. Root is asked from the main loop only. */
 #ifndef LORD_SAFE_SAFEGROW_H
@@ -29,20 +28,17 @@ void   safegrow_exact(const SafeId *id);
 /* on a disk without holes (safedm.h), so its space below is really taken: 1; and *tight, whether little is left inside and it can still grow */
 int    safegrow_solid(const SafeId *id, int *tight);
 
-/* Closing, on the thread of the request. hold: nothing makes it longer from here on (go: it goes on, it didn't close). cut_at: where root can cut, or 0;
- * cut: the file is made that much shorter, once it is closed; it is given the descriptor of the file, opened while it was that safe's */
+/* Closing, on the thread of the request. hold: nothing makes it longer from here on (go: it goes on, it didn't close). Its file is never made shorter: Make It Smaller is for that */
 void   safegrow_hold(const SafeId *id);
 void   safegrow_go(const SafeId *id);
 int    safegrow_open_file(const SafeOpen *s);
-uint64_t safegrow_cut_at(const SafeOpen *s);
-int    safegrow_cut(const SafeOpen *s, int fd, uint64_t bytes);
 
 /* how long a new one begins, in bytes of its data */
 #define SAFEGROW_FIRST (128ull << 20)
 
 /* pure, for the tests: how long the data should be, or len when it is fine. avail and files: what is left inside; want: bytes about to be written; rate: how many
  * a second it has been filling by */
-uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rate, int kind, int exact);
+uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t avail, uint64_t files, uint64_t want, uint64_t rate, int kind, int exact);
 
 #ifdef SAFE_TEST
 extern int (*safegrow_inside)(const char *mount, uint64_t *used, uint64_t *avail, uint64_t *files);

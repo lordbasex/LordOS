@@ -392,31 +392,18 @@ static void progress(void *ud, uint64_t n) {
     post_text(M_SAY, p->o, "progress", j, -1);
 }
 
-static void close_arg(char *out, size_t n, const SafeOpen *s, uint64_t cut) {
-    int k = snprintf(out, n, "%u.%u.%llu", s->id.maj, s->id.min, (unsigned long long)s->id.ino);
-    if (cut) snprintf(out + k, n - (size_t)k, "\n%llu", (unsigned long long)cut);
-}
-/* "closed <bytes>": where root cut it, or 0 */
-static uint64_t cut_said(const char *text) {
-    uint64_t v = 0;
-    const char *e = !strncmp(text, "closed ", 7) ? safedm_num(text + 7, SAFE_GROW_MAX, &v) : NULL;
-    return e && !*e ? v : 0;
-}
+static void close_arg(char *out, size_t n, const SafeOpen *s) { snprintf(out, n, "%u.%u.%llu", s->id.maj, s->id.min, (unsigned long long)s->id.ino); }
 
 /* closed by root, with nothing of ours in it: a thumbnailer lets go in a moment */
-static const char *close_one(Op *o, const SafeId *id, int cut) {
-    if (halted(o)) cut = 0;
+static const char *close_one(Op *o, const SafeId *id) {
     SafeOpen *s = malloc(sizeof *s);
-    char arg[96], said[64] = "";
+    char arg[96];
     const char *why = NULL;
     if (s && safelist_find(id, s)) {
         safegrow_hold(id);
-        uint64_t at = cut ? safegrow_cut_at(s) : 0;
-        int fd = at ? safegrow_open_file(s) : -1;
-        close_arg(arg, sizeof arg, s, fd >= 0 ? at : 0);
-        for (int i = 0; i < (halted(o) ? 6 : 20) && ((why = ask_root(o, "safe-close", arg, -1, said, sizeof said)) && !strcmp(why, "busy")); i++) usleep(RETRY_MS * 1000);
-        if (!why) safegrow_cut(s, fd, cut_said(said)); else safegrow_go(id);
-        if (fd >= 0) close(fd);
+        close_arg(arg, sizeof arg, s);
+        for (int i = 0; i < (halted(o) ? 6 : 20) && ((why = ask_root(o, "safe-close", arg, -1, NULL, 0)) && !strcmp(why, "busy")); i++) usleep(RETRY_MS * 1000);
+        if (why) safegrow_go(id);
         if (why && !strcmp(why, "missing")) why = NULL;
     }
     free(s);
@@ -489,14 +476,14 @@ static void do_shrink(Op *o) {
         if (r != SAFECOPY_STOPPED) fprintf(stderr, "safes: a smaller copy wasn't finished: %s (%s)\n", why, strerror(c.err));
     }
 out:
-    /* Both close, the person's own first when it was stopped (a lock, a sleep: it can't wait). Then the new one, with its free end cut so that it is as short as it can be.
+    /* Both close, the person's own first when it was stopped (a lock, a sleep: it can't wait).
      * Asked also when root didn't say that it opened one: its answer may have been lost, and what is open is what the kernel says. One that can't be closed is
      * known, shown and closed later like any other (adopt) */
     const int old_first = why != NULL;
     for (int i = 0; i < 2; i++) {
         const int is_old = (i == 0) == old_first;
         /* only one that root was asked to open for this: the person may have it open themselves */
-        const char *w = !(is_old ? open1 : open2) ? NULL : is_old ? close_one(o, &o->sid, 0) : close_one(o, &id, !why);
+        const char *w = !(is_old ? open1 : open2) ? NULL : close_one(o, is_old ? &o->sid : &id);
         if (!why) why = w;
     }
     if (!why && (fstat(nf, &st) || fsync(nf) || renameat2(df, pbase, df, base, RENAME_NOREPLACE) || fsync(df))) why = errno == EEXIST ? "exists" : "failed";
@@ -566,16 +553,9 @@ static void do_close(Op *o) {
     if (!s || !(o->sid.ino ? safelist_find(&o->sid, s) : open_by_path(o->path, &o->whose, s))) why = "missing";
     else {
         o->sid = s->id;
-        char said[64] = "";
         safegrow_hold(&s->id);
-        /* its free end is cut off, which takes a check of it and a moment more, with the key still there. Not for a sleep, which waits 4 seconds and no more, nor for a
-         * lock, which a sleep often follows: it is cut the next time */
-        uint64_t cut = !o->why[0] || !strcmp(o->why, "idle") ? safegrow_cut_at(s) : 0;
-        int fd = cut ? safegrow_open_file(s) : -1;
-        close_arg(arg, sizeof arg, s, fd >= 0 ? cut : 0);
-        why = ask_root(o, "safe-close", arg, -1, said, sizeof said);
-        if (!why) safegrow_cut(s, fd, cut_said(said));
-        if (fd >= 0) close(fd);
+        close_arg(arg, sizeof arg, s);
+        why = ask_root(o, "safe-close", arg, -1, NULL, 0);
         if (why) safegrow_go(&s->id);
         if (why && !strcmp(why, "missing")) why = NULL;       /* closed meanwhile: what was asked for */
         safelist_refresh();
@@ -1235,15 +1215,9 @@ int safe_start(void (*fn)(int id, const char *what, const char *json)) {
 }
 
 static int stop_left, stop_id[SAFE_OPEN_MAX * 2], stop_ok;
-static struct { SafeOpen *s; int fd; } stop_cut[SAFE_OPEN_MAX * 2];        /* what root was asked to cut: its file */
 static void stop_reply(int id, const char *kind, const char *text) {
     if (safe_admin_reply(id, kind, text)) return;
-    for (int i = 0; i < SAFE_OPEN_MAX * 2; i++) {
-        if (id <= 0 || stop_id[i] != id || (strcmp(kind, "OK") && strcmp(kind, "ERR"))) continue;
-        stop_id[i] = 0; stop_left--; stop_ok += kind[0] == 'O';
-        if (stop_cut[i].s && kind[0] == 'O') safegrow_cut(stop_cut[i].s, stop_cut[i].fd, cut_said(text));
-        if (stop_cut[i].s) { close(stop_cut[i].fd); free(stop_cut[i].s); stop_cut[i].s = NULL; }
-    }
+    for (int i = 0; i < SAFE_OPEN_MAX * 2; i++) if (id > 0 && stop_id[i] == id && (!strcmp(kind, "OK") || !strcmp(kind, "ERR"))) { stop_id[i] = 0; stop_left--; stop_ok += kind[0] == 'O'; }
 }
 /* with root, or on the way there: from before its request is sent until its answer is in */
 static int rooted(void) {
@@ -1275,13 +1249,9 @@ void safe_stop(void) {
             for (int i = 0; i < n && asked < 2 && turn; i++) {
                 char arg[96];
                 safegrow_hold(&l[i].id);
-                uint64_t cut = safegrow_cut_at(&l[i]);
-                int fd = cut ? safegrow_open_file(&l[i]) : -1;
-                if (fd >= 0 && !(stop_cut[i].s = malloc(sizeof l[i]))) { close(fd); fd = -1; }
-                if (fd >= 0) { *stop_cut[i].s = l[i]; stop_cut[i].fd = fd; }
-                close_arg(arg, sizeof arg, &l[i], fd >= 0 ? cut : 0);
+                close_arg(arg, sizeof arg, &l[i]);
                 stop_id[i] = admin_send("safe-close", arg, strlen(arg));
-                if (stop_id[i] > 0) stop_left++; else { stop_id[i] = 0; if (stop_cut[i].s) { close(stop_cut[i].fd); free(stop_cut[i].s); stop_cut[i].s = NULL; } }
+                if (stop_id[i] > 0) stop_left++; else stop_id[i] = 0;
             }
             free(l);
             if (!n) break;                                      /* every one is closed: nothing is waited for */

@@ -59,7 +59,7 @@ is "both go when it is unmounted" "$(for x in "$D" "$I"; do dmsetup info "$x" | 
 e $U "wait|500" "close|$S" >/dev/null
 gone "closed"
 L=$(long "$S"); echo "      closed, empty: $L MB long, takes $(took "$S")"
-upto "closed, an empty one is short" "$L" $([ $HOLES = 1 ] && echo 260 || echo 420)
+upto "closed, an empty one is short" "$L" 420
 if command -v cryptsetup >/dev/null; then
     printf %s "$P" | cryptsetup open --key-file - "$S" other && mkdir -p /mnt/o && mount -o ro /dev/mapper/other /mnt/o && pass "cryptsetup, on any Linux, opens it" || fail "cryptsetup, on any Linux, opens it"
     umount /mnt/o 2>/dev/null; cryptsetup close other
@@ -115,14 +115,6 @@ for k in 40 41 42 43 44; do
     o=$(e $U "wait|800" "close|$S" die); has "root's step $k: it closes" "$o" done
     gone "root's step $k"
 done
-for k in 50 51 52 53; do
-    e $U "open|$S|password|$P" "wait|1500" die >/dev/null
-    SAFE_E2E_KILL=$k timeout 60 "$B/safe-e2e" $U "wait|800" "close|$S" die >/tmp/k.out 2>>$ERR
-    gone "killed at $k, cutting"
-    o=$(e $U "open|$S|password|$P" die); has "killed at $k: it opens" "$o" '"mount"'
-    is "killed at $k: whole" "$(sha256sum < $M/five)" "$(cat /tmp/five.sum)"
-    e $U "close|$S" >/dev/null; gone "closed after $k"
-done
 
 echo "== $KIND: closed, asleep and signed out while it grows"
 writer() { as "dd if=/dev/zero of=$M/w bs=1M count=$([ $KIND = vfat ] && echo 600 || echo 5000) 2>/dev/null; sleep 0.2" & DP=$!; }
@@ -143,7 +135,6 @@ echo "== $KIND: made smaller, beside it"
 e $U "open|$S|password|$P" "wait|300" die >/dev/null
 as "mkdir -p $M/docs/deep && cp -r /etc $M/docs/ 2>/dev/null; ln -s deep $M/docs/link; ln $M/five $M/docs/five2; [ -e $M/many ] && rm -r $M/many; [ -e $M/w ] && unlink $M/w; cd $M && find . -name lost+found -prune -o -type f -exec sha256sum {} + | sort > ~/all.sum; wc -l < ~/all.sum" >/tmp/files
 e $U "wait|300" "close|$S" >/dev/null; gone "closed"
-if [ -n "${SAFE_E2E_CUTOFF:-}" ]; then truncate -s $((MAXG * G)) "$S"; fi
 H=$(sha256sum < "$S") MT=$(stat -c '%Y %Z %s %b' "$S")
 SM="$W/Papers (smaller).safe"
 o=$(e $U "shrink|$S|$SM|password|wrong" "wait|100" list die); has "a wrong password" "$o" '"code":"wrong"'; is "and no file" "$(ls "$W" | grep -c smaller)" 0

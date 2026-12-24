@@ -1,9 +1,9 @@
 # Safes (docs/ENCRYPTED-DISKS.md part A): the two root actions, lord-vault's requests, lord-server's side.
 # safe-open and safe-close over a pretend kernel: the order, every step failing, killed at every step, refusals
 SAFE_ROOT_SRC := src/disk/safe_admin.c src/disk/safe_end.c src/disk/safe_room.c src/disk/safe_grow.c
-build/safe-admin-test: tests/safe_admin_test.c $(SAFE_ROOT_SRC) src/disk/safe_admin.h src/disk/safe_end.h src/disk/saferoom.h src/disk/safemap.h src/disk/safedm.h src/disk/fstool.h src/adminjs.h src/admin.h
+build/safe-admin-test: tests/safe_admin_test.c $(SAFE_ROOT_SRC) src/disk/safe_admin.h src/disk/safe_end.h src/disk/saferoom.h src/disk/safedm.h src/disk/fstool.h src/adminjs.h src/admin.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DSAFE_CUT_ON=1 -DSAFE_KEY_MS=300 -DSAFE_LOCK_MS=300 -DSAFE_LOCK_DIR='"/tmp"' -o $@ tests/safe_admin_test.c $(SAFE_ROOT_SRC)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DSAFE_KEY_MS=300 -DSAFE_LOCK_MS=300 -DSAFE_LOCK_DIR='"/tmp"' -o $@ tests/safe_admin_test.c $(SAFE_ROOT_SRC)
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-admin-test
 # a safe's requests against the real lord-vault, with the software security key at the other end of a socket
@@ -34,20 +34,15 @@ build/brokersafe-test: tests/brokersafe_test.c src/sec/brokersafe.c src/sec/brok
 test: build/brokersafe-test
 # the whole of it with a real kernel, as root in a throwaway virtual machine (tests/safe_e2e.sh): every object of lord-server,
 # its main renamed, and the root actions with their test hook. Never run by `make test`, never installed
-# (with the cut at closing, SAFE_CUT_ON, which nothing that is shipped has yet: disk/saferoom.h. E2E_CUT=0: as it is shipped)
-E2E_CUT ?= 1
-build/obj/safe-e2e/%.o: src/disk/%.c $(HDR) mk/safe.mk
+build/obj/safe-e2e/%.o: src/disk/%.c $(HDR)
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DSAFE_CUT_ON=$(E2E_CUT) -c -o $@ $<
-build/obj/safe-e2e/safegrow.o: src/safe/safegrow.c $(HDR) mk/safe.mk
-	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_CUT_ON=$(E2E_CUT) -c -o $@ $<
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -c -o $@ $<
 build/obj/safe-e2e/main.o: build/obj/main.o
 	@mkdir -p $(dir $@)
 	objcopy --redefine-sym main=lord_server_main $< $@
-build/safe-e2e: tests/safe_e2e.c build/lord-server build/lord-vault build/softfido build/luks2-test build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o build/obj/safe-e2e/safe_grow.o build/obj/safe-e2e/safegrow.o src/safe/safe.h
-	$(CC) $(CPPFLAGS) -DSAFE_TEST $(CFLAGS) $(WARN) -std=c11 $(LDFLAGS) -Wl,--wrap=pthread_create -o $@ tests/safe_e2e.c build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o build/obj/safe-e2e/safe_grow.o build/obj/safe-e2e/safegrow.o \
-	    $$(tr ' ' '\n' < build/lord-server.objs | grep -vx -e build/obj/main.o -e build/obj/disk/safe_admin.o -e build/obj/disk/safe_end.o -e build/obj/disk/safe_room.o -e build/obj/disk/safe_grow.o -e build/obj/safe/safegrow.o) $(LDLIBS)
+build/safe-e2e: tests/safe_e2e.c build/lord-server build/lord-vault build/softfido build/luks2-test build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o build/obj/safe-e2e/safe_grow.o src/safe/safe.h
+	$(CC) $(CPPFLAGS) -DSAFE_TEST $(CFLAGS) $(WARN) -std=c11 $(LDFLAGS) -Wl,--wrap=pthread_create -o $@ tests/safe_e2e.c build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o build/obj/safe-e2e/safe_grow.o \
+	    $$(tr ' ' '\n' < build/lord-server.objs | grep -vx -e build/obj/main.o -e build/obj/disk/safe_admin.o -e build/obj/disk/safe_end.o -e build/obj/disk/safe_room.o -e build/obj/disk/safe_grow.o) $(LDLIBS)
 # when lord-sessiond closes a person's safes, with a clock and sessions of the test's own
 build/safesup-test: tests/safesup_test.c src/remote/safesup.c src/remote/safesup.h src/remote/sessiond.h src/disk/safe_end.h src/disk/safedm.h
 	@mkdir -p build
@@ -55,9 +50,9 @@ build/safesup-test: tests/safesup_test.c src/remote/safesup.c src/remote/safesup
 	./$@ || { rm -f $@; exit 1; }
 test: build/safesup-test
 # lord-server's side of a safe whose file grows: how much, when, a full disk, impossible answers, closing in the middle
-build/safe-grow-test: tests/safe_grow_test.c src/safe/safegrow.c $(wildcard src/safe/*.h) src/disk/safedm.h src/disk/safemap.h src/disk/saferoom.h src/admin.h
+build/safe-grow-test: tests/safe_grow_test.c src/safe/safegrow.c $(wildcard src/safe/*.h) src/disk/safedm.h src/disk/saferoom.h src/admin.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DSAFE_CUT_ON=1 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/safe_grow_test.c src/safe/safegrow.c -lpthread
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/safe_grow_test.c src/safe/safegrow.c -lpthread
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-grow-test
 # "Make it smaller": what is copied, and every difference found

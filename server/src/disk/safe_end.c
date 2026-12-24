@@ -418,13 +418,7 @@ static const char *certain(unsigned uid, const SafeMap *m, const char *user, con
     return safe_live(uid, &m->id, &now) == -ENXIO ? NULL : "held";
 }
 
-const SafeCut *safe_cut;
-const char *safe_end(unsigned uid, const char *user, const SafeId *id, int how) { return safe_end_to(uid, user, id, how, NULL); }
-
-const char *safe_end_to(unsigned uid, const char *user, const SafeId *id, int how, uint64_t *cut) {
-    const uint64_t want = cut && safe_cut && how == SAFE_PLAIN ? *cut : 0;
-    int dev = -1;
-    if (cut) *cut = 0;
+const char *safe_end(unsigned uid, const char *user, const SafeId *id, int how) {
     const SafeEndSys *s = safe_end_sys;
     static char dirs[PATH_MAX * 2];
     SafeMap m;
@@ -456,7 +450,6 @@ const char *safe_end_to(unsigned uid, const char *user, const SafeId *id, int ho
             else if (frozen) s->mark(h, 0);
             /* on a full disk what waited is writing again: no longer than needed */
             if (!why && !frozen && (e = s->trim(top, SAFE_TRIM_MS)) && e != -EOPNOTSUPP && e != -EROFS) safe_failed("giving space back", e);
-            if (!why && !frozen && want && n == 1) dev = safe_cut->before(&m, top, want);
         }
         s->close(top);
         if (why) break;
@@ -466,8 +459,6 @@ const char *safe_end_to(unsigned uid, const char *user, const SafeId *id, int ho
         SAFE_STEP(19);
         s->rmpoint(d);
     }
-    /* it is this process that holds the mapping now, and the last thing that is done with it */
-    if (dev >= 0) { if (!why && safe_cut->after(&m, dev, want)) *cut = want; s->close(dev); }
     /* unmounted is not closed: a program with its own view of the disks may hold it, and then the key is still there (16.2) */
     if (!why && safe_wait_gone(m.name, 3000)) why = "held";
     /* and the one under it, with the loop device: the file is let go a moment later (a safe that doesn't grow has none) */
