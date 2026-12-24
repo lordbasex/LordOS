@@ -1332,3 +1332,18 @@ pattern of go-link-console), with live measurements around it:
 | 5 | smbd never runs as root: one capability, only the shared folders in view, port 445, private addresses only | Test on a machine (`tests/fileshare_vm.sh`, 2026-12-22 and 2026-12-24: two virtual machines on different hosts, Debian 13 amd64, Samba 4.22.11; clients `smbclient` and the kernel's `cifs`); the unit's limits fixed by `tests/migration_folder_sharing_test.sh` | Holds there; not tried with Windows, macOS, phones or arm64 |
 | 5 | Sharing works only on the networks where it was turned on; a copied Wi-Fi name is not one | Test (`build/sharenet-test`, fuzzed) and on the same machine with a second and a third cable and a simulated Wi-Fi (`mac80211_hwsim`, `hostapd`) | Holds there; not tried with a real access point |
 | 5 | A change that is interrupted leaves sharing off, and nobody is served with the old state after a change | Test (`build/fileshare-admin-test`: each step fails, and the helper is killed before each) and on the same machine, with the service starting, crashed and with a client connected | Holds |
+
+## In development, ships after 0.8.10.4: safes, the vault as a `.kdbx` file, copies in Files
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5 | A safe is a LUKS2 image that `cryptsetup` opens, and opens what `cryptsetup` made within the limits | Test on a machine (`tests/safe_e2e.sh`, 351 checks, 2026-12-23, Debian 13 amd64); the header library's own suite (`docs/ENCRYPTED-DISKS.md` 6.4) | Holds there |
+| 5 | Closed at sign-out with a file open, at sleep, and after `lord-server` dies; no key is left in memory | `tests/safe_e2e.sh`, and by hand on the machine's screen (17.8) | Holds there; sleep only through its signal (`build/sleeplock-test`, `build/safe-srv-test`), **a real sleep not tried** |
+| 5 | 40 power cuts, 10,422 flushed files, none lost | By hand on a virtual machine (`qm stop`), 20 on ext4 and 20 on btrfs, commit `0c2e30725` or before | Held once; not repeated on the released code |
+| 5 | When the disk below fills, the safe waits and nothing is lost | `docs/ENCRYPTED-DISKS.md` 17.8, on ext4 and btrfs | Holds there |
+| 5 | What is inside isn't written outside by LordOS | `tests/safe_outside_test.mjs`; `tests/safe_marker_e2e.sh`, 32 of 32 and its control | Holds there; Linux programs' own traces aren't LordOS's |
+| 5 | A removed password still opens an older copy; an open safe is readable by the person's programs | `tests/safe_e2e.sh` opens a header from before; by design (section 7) | Holds; said in the sheets |
+| 5, 6.10 | A security key opens a safe and a `.kdbx` vault | A software key only (`tests/fido-soft`) | **A real security key not tried** (`docs/SAFES-YUBIKEY-TEST.md`, `docs/PASSWORDS-YUBIKEY-TEST.md`) |
+| 6.10 | The vault's `.kdbx` is KDBX 4.1 with AES-256 and Argon2id, opened, changed and merged by `keepassxc-cli` 2.7.10 | Test (`tests/kdbxw_cli.sh`, 109 of 109; `build/kdbxw-test`, `build/vkdbx-test`) | Holds for the command line; its window, other programs and phone apps not tried |
+| 6.10 | Saving survives a power cut and another program saving at the same time | `docs/PASSWORDS-KDBX.md` 13: 800 copied disks, an hour of saving in turns | Holds on virtual disks |
+| 5 | A move to another disk deletes the original only when the copy is on that disk. **Wrong up to 0.8.10.4** | Test (`build/fsops-test`), and `tests/filecopy_loop.sh` on a slow removable disk in a virtual machine | Holds there; **no real USB stick tried** |

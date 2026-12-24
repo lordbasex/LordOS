@@ -20,6 +20,36 @@ Las copias y los movimientos entre paneles usan el mismo motor de copia que un a
 
 [[shot:1]]
 
+## Una caja fuerte para lo privado (en desarrollo, no está en 0.8.10.4-beta)
+
+Una caja fuerte es un solo archivo cifrado que se abre como un disco en Archivos. Hacé clic derecho en una carpeta y elegí **Nueva caja fuerte…**, o usá **Cajas fuertes** en Contraseñas.
+
+- **Se abre con** una contraseña, una llave de seguridad FIDO2 o las dos. También te da una clave de recuperación: LordOS no guarda ninguna copia, así que sin ninguna de las tres nadie puede abrirla.
+- **Se cierra** con ⏏, siempre que cerrás la sesión y cuando la computadora se suspende. Si lo elegís para esa caja, también al bloquear la pantalla o después de 5, 15 o 60 minutos sin uso. Si un programa tiene un archivo abierto, la caja queda abierta y te dice cuál es. Al cerrar la sesión se cierra igual.
+- **No depende de LordOS.** Es una imagen LUKS2 estándar (AES-256, con ext4 adentro), y cualquier Linux con `cryptsetup` la abre con tu contraseña.
+- **«Hasta» es lo máximo que puede guardar.** En los discos de la computadora y en pendrives ext4, Btrfs o XFS, el archivo ocupa solo lo que ponés. En FAT32 y exFAT, como vienen casi todos los pendrives, ocupa el tamaño completo desde el principio.
+- **Lo de adentro queda adentro:** afuera no se guardan miniaturas, Recientes ni historial del portapapeles, y los registros de LordOS no nombran sus archivos.
+- **Las copias de seguridad saltean una caja mientras está abierta** y te lo dicen, así que cerrala cada tanto.
+
+Lo que no hace:
+
+- **Mientras está abierta, no protege nada de los programas que corrés.** Pueden leerla como cualquier disco, y un administrador también. Abrila solo mientras la necesitás.
+- **Quitar una contraseña no es cambiar la cerradura.** Una copia anterior del archivo se sigue abriendo con la contraseña que quitaste. Si se perdió una contraseña o una llave, hacé una caja nueva y pasá todo ahí.
+- **Esconde lo que tiene adentro, pero no prueba que nadie haya modificado el archivo cerrado.**
+- No se puede abrir desde una carpeta de red o de la nube, ni desde adentro de otra caja.
+
+Se probó en máquinas virtuales, con 40 cortes de luz incluidos, y con una llave de seguridad hecha por software. **Todavía no se probó con una llave de seguridad real, con una suspensión real ni en arm64.**
+
+## Copias que dicen la verdad (en desarrollo, no está en 0.8.10.4-beta)
+
+- **Arrastrar a otro disco copia.** En el mismo disco mueve, como siempre. El **+** junto al puntero dice cuál de las dos va a ser; ⌥ siempre copia y Mayús siempre mueve.
+- **El progreso es real.** En un disco que enchufás, la barra sigue lo que ya está escrito, y cancelar tarda segundos en vez de minutos.
+- **Una copia que no puede funcionar se rechaza antes de empezar:** un archivo de 4 GB o más en un disco FAT32, o si no hay lugar, con los tamaños.
+- **Un error queda en pantalla** hasta que lo cerrás.
+- **Mover a otro disco borra el original solo cuando la copia ya está de verdad en ese disco.** A las carpetas de red y a la nube no se las espera.
+
+**En 0.8.10.4-beta y las anteriores, copiá al pendrive en vez de mover.** Esas versiones borran el original cuando parte de la copia todavía puede estar en la memoria, así que un pendrive sacado antes de tiempo puede perder los dos. Copiá, expulsá el pendrive y recién después borrá el original.
+
 ## Cómo se mantiene seguro
 
 Archivos nunca ejecuta un comando. Copiar, mover, renombrar y la Papelera son llamadas a `lord.fs` que comprueba `lord-server`, que rechaza las carpetas que el sistema lee para iniciar o instalar algo. La vista dividida no agrega ningún permiso nuevo: el segundo panel usa las mismas llamadas que el primero.

@@ -26,7 +26,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     it. "Closed" is said only when the kernel no longer has the key. **At sign-out it always closes**, also with a file open:
     what was written is kept, `lord-sessiond` replaces the disk under it by one that only gives errors, and the key is gone. If lord-server
     dies and nobody signs in again, `lord-sessiond` closes them too, with a plain unmount.
-    A safe that root opened and whose answer was lost is known too: until now it stayed open through locks, sleeps and unused time, until the sign-out.
+    A safe that root opened and whose answer was lost on the way is known too, and closes at the same moments.
   - **Space:** what is deleted inside goes back to the disk when the safe closes. When the disk that holds it is about to fill, LordOS
     says so; and before it is full the safe waits, so that nothing a program saves is lost, until there is room.
   - **How much is used:** Files no longer shows a safe of up to 100 GB as 100 GB. Its list, sorting and groups use what the file takes; Get Info, the preview and the
@@ -131,7 +131,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `build/apps-actions-test`). `lordos-bridge-android` 0.0.4 avoids it on 0.8.10.3 and 0.8.10.4.
 - **A recovery key's print dialog is the person's alone.** The window with Passwords' recovery key is closed to agents (Hands) and out of every
   capture; its Print button passed the key to the system's print dialog, which wasn't. Now that dialog is too, and it doesn't offer "Save as PDF", which left
-  the key in Documents. In the released versions Passwords runs in its own process, where that button isn't shown (`sdk/printdialog.jsx`).
+  the key in Documents. With no printer chosen it can't be sent. In the released versions Passwords runs in its own process, where that button isn't shown (`sdk/printdialog.jsx`).
 - **A user's program could stop everybody from signing in when `lord-sessiond` started, or pass for a session.** After a restart (an update
   of LordOS, for one) `lord-sessiond` looks for the sessions that are still open. It did so by connecting to each user's own session
   socket and waiting. A program of a user's listening there without accepting held it for good, before the login screen came up; and one that
@@ -152,6 +152,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Documentation
 
+- **The site and the paper tell what is coming, still marked "in development"** (en, es, pt): safes and copies in Files' page,
+  the FAQ ("Can I keep files in an encrypted safe?", "Should I copy or move files to a USB stick?") and the paper's §5; the
+  vault's `.kdbx` format and what opened it; what folder sharing hasn't been tried with. `docs/PAPER-VALIDATION.md` has a row
+  for each claim.
 - **Passwords in the browsers: the design, and an extension of our own against a stand-in (`docs/PASSWORDS-BROWSER.md`,
   `assets/browser/passwords/`). In development: not approved, not in the package, connected to nothing.** The design compares
   answering the published protocol of an existing open-source extension with an extension of LordOS's, and proposes one program for both; it
@@ -232,6 +236,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
   (`docs/PASSWORDS-KDBX.md`; `vault/{kdbxw,kdbxmap,kways,vkdbx,vplace}.c`, `apps/passwords/VaultFile.jsx`; a real security
   key hasn't been tried yet: `docs/PASSWORDS-YUBIKEY-TEST.md`)
+- **The vault's file is KDBX 4.1**, with AES-256 (with the processor's own instructions where it has them) and Argon2id for
+  the password. Tried with `keepassxc-cli` 2.7.10: it opened, changed and merged our files, for an hour in turns with Passwords
+  and nothing was lost. Not tried: its window, other programs, apps for phones (`docs/PASSWORDS-KDBX.md` section 13).
 
 ## [0.8.10.4-beta] - 2026-12-24
 
