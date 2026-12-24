@@ -10,6 +10,7 @@ const tree = {
 const entry = (e) => ({ size: 10, mtime: 1700000000, ...e });
 const api = {
   home: () => HOME,
+  statAsync: undefined,        // no workers here: sdk/fs.js asks stat instead
   list: (p) => (tree[p] || []).map(entry),
   stat: (p) => {
     if (p === HOME || tree[p]) return { name: p.split('/').pop(), path: p, dir: true, size: 0, mtime: 0 };
@@ -21,7 +22,7 @@ const api = {
   copy: (from, to, move) => { fsCalls.push(`${move ? 'move' : 'copy'} ${from} ${to}`); return fsCalls.length; },
   trash: (p) => { fsCalls.push(`trash ${p}`); return true; },
   isRemote: () => false,
-  volumes: () => [], mounts: () => [], recent: () => [], trashList: () => [], jobs: () => [],
+  volumes: () => [], mounts: () => [{ path: '/', remote: false }], recent: () => [], trashList: () => [], jobs: () => [],
   free: () => ({ free: 1e11, total: 2e11 }),
 };
 globalThis.lord.getLayout = () => [0, 0, 1100, 700];

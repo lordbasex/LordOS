@@ -120,9 +120,50 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
   button to cancel. If something fails, no half-made copies are left. lord-server runs at most 8 copy or
   move jobs at a time; since 0.8.8.8 the items past the free slots wait in Files and start in the order
   chosen as slots free up (`sdk/jobqueue.js`, shared with the desktop icons; GitHub #104). The status bar says how many are left,
-  and its ✕ stops the copy in progress and drops the waiting ones.
-- **Drag and drop:** moves to a folder, to the sidebar, to a tab or to the Trash; with ⌥ it
-  copies. While dragging you see the icon, the count and a «+» when copying. If a file with that
+  and its ✕ stops the copy in progress and drops the waiting ones. In development:
+  - the bar says how much is written of how much, and that the disk is still writing when nothing moved for 4 s; its ✕ says
+    "Cancelling…" at once, can't be pressed twice, and says that it waits for the disk when that takes over 3 s
+    (`sdk/jobbar.js`; a skin's bar gets the same texts, `docs/THEMES-GUIDE.md`);
+  - what failed stays above the bars until the person puts it away, also under another copy's bar (it was a line for 4 s);
+  - **files with holes** (a safe, a raw disk image) keep them on ext4, XFS, btrfs, F2FS, bcachefs, ZFS and tmpfs: only the data
+    is written, counted and shown. On FAT32, exFAT, NTFS and network places the zeros are written, as those have no holes or
+    can't tell;
+  - **told before anything is written:** a file FAT32 can't hold (4 GB or more), by its name, also inside a folder; and that
+    what will be written doesn't fit, with both sizes, less what the other copies to that disk still have to write. Not
+    checked on btrfs, bcachefs and ZFS, nor inside one XFS disk (compression and reflinks can make it fit), nor on network
+    shares;
+  - **Cloud accounts and Connect to Server:** everything goes first, whole, to a cache on the home folder's disk
+    (`docs/CLOUD.md` 7.2), so that disk's room is what is checked, and a copy over 256 MB must leave 10 GB of it free (a tenth on
+    a smaller disk). A `.safe` file with over 1 GB of nothing, more than half of it, isn't sent;
+  - **a disk that is plugged in** (USB, a card, a removable drive; also an open safe on one) is kept company: the copy is never
+    more than some 8 MB ahead of it (small files: 8 MB for each of the 4 threads), so the bar tells the truth and a cancel
+    takes seconds. The computer's own disks are written as before. The last few megabytes may still be in memory when a copy
+    ends: eject the disk before pulling it out, which waits for them;
+  - **a move to another disk deletes the original only once the copy is on that disk**, not only in memory: its data
+    (`sync_file_range`, in steps), then names, folders and dates (`syncfs`), then the drive's own cache (`fsync` of the folder).
+    Meanwhile the bar says that the disk is still writing, and ✕ works: the original stays and the copy goes, at the end of the
+    step the kernel is in. If the disk fails there, nothing is moved and it is said. Deleting the original once it is there
+    can't be cancelled, as before. **Not for network shares, Connect to Server and Cloud accounts**, which could make it wait
+    for ever: there the original is deleted once every file was written and closed without an error. A share has the data by
+    then, in its server's memory or disk; for a Cloud account and Connect to Server it is in the cache on this computer, waiting
+    to be uploaded;
+  - a half copy has its final name while it is being made, so the folder shows it and a paste finds the name taken. It goes away
+    when the copy fails or is cancelled, and if it can't be removed, that is said. A name taken by something else meanwhile is
+    never touched;
+  - checked by `build/fsops-test`, `tests/jobbar_test.mjs`, `tests/files_copyjobs_scene.mjs`, and on real FAT32 and ext4 disks and
+    a slow removable one by `tests/filecopy_loop.sh` (root, on a throwaway VM).
+  - *Follow-up, not done:* **Replace** sends the item that is there to the Trash before the copy starts, so when that copy is
+    then refused the old one has to be taken back from the Trash; and copying something large *from* a Cloud account fills the
+    cache on this computer's disk with it, which nothing checks before it starts (what is already uploaded is freed again when
+    the disk runs low, `docs/CLOUD.md` 7.2).
+- **Drag and drop:** onto a folder, the sidebar, a tab, the other pane or the desktop's icons, and from them. **On the same disk
+  a drag moves; onto another one it copies** (in development; up to 0.8.10.4 it moved): a USB stick, a network share, a Cloud
+  account or an open safe. ⌥ always copies and Shift always moves; with both it copies. The «+» by the pointer says that a release
+  there copies, and changes with the folder under it and with the keys. Of several items, if one is on another disk all are
+  copied, so that one + tells what happens to all. The same disk is the same mount, by the kernel's table; links on the way
+  are followed off the interface's thread, a remote place is never asked, and while it isn't known it copies, which never
+  loses the original (`sdk/dragmodel.js`, `tests/drag_model_test.mjs`). To the Trash it goes as always. Undo takes a copy to
+  the Trash and a move back. While dragging you see the icon and the count. If a file with that
   name already exists, Files asks (see above; nothing is overwritten). Since 0.8.8.8 a drag can also
   leave Files, and the dragged icon keeps following the pointer into the other app: Terminal (an ssh pane
   uploads what is dropped), Text Editor, Notes, Photos, Player, PDF Viewer, and Linux apps over Wayland drag
@@ -627,7 +668,7 @@ F3 or View → Split View shows two panes side by side in one window (`apps/file
 | | |
 |---|---|
 | `copy(from, to)`, `move(from, to)` | A job on a server thread; returns its id. Recursive, keeps permissions and dates, doesn't overwrite (O_EXCL) and copies links as links. Each file is a reflink (`FICLONE`) where the file system can (btrfs, XFS), else `copy_file_range`, else read/write, each falling to the next on EXDEV/EOPNOTSUPP/EINVAL; files of 1 MiB or less go to a pool of 4 threads inside the job (one at a time on a Cloud account or a network share); no fsync. Moving on the same disk is an instant `rename`; across disks, it copies and then deletes the original. |
-| `jobs()`, `cancelJob(id)`, `forgetJob(id)` | Progress: `[{ id, src, dst, move, done, failed, error, bytes, total, files }]`. The app polls it every 250 ms while there are jobs. |
+| `jobs()`, `cancelJob(id)`, `forgetJob(id)` | Progress: `[{ id, src, dst, move, done, failed, cancelling, flushing, error, bytes, total, files }]` (`cancelling`: a cancel was asked and the job hasn't ended; `flushing`: a move has copied everything and waits for the disk to have it; `bytes` and `total` are what is written, without the holes that stay holes). The app polls it every 250 ms while there are jobs. |
 | `trash(path)`, `trashList()`, `restore(id)`, `removeFromTrash(id)`, `emptyTrash()` | freedesktop Trash (`id` = path inside `…/Trash/files`). |
 | `stat(path)` | `{ name, path, dir, link, target, size, mode, user, group, mtime, atime, ctime, btime, writable }` (statx, without following the link) |
 | `du(path, ms)` | `{ size, files, dirs, complete }`; stops after `ms` (max. 3000) |

@@ -24,6 +24,8 @@ O gerenciador de arquivos.
 
 - **Copiar, recortar e colar** (❖C, ❖X, Ctrl+V) e **arrastar** para outra pasta, para a barra
   lateral ou para uma aba. As cópias grandes rodam em segundo plano, com o progresso embaixo.
+- **Arrastar** move no mesmo disco e copia para outro (um pendrive, uma pasta de rede, a nuvem): o + junto ao ponteiro
+  quer dizer que copia. Com ⌥ copia sempre e com Shift move.
 - **Renomear:** Enter. **Nova pasta:** ❖⇧N. **Duplicar:** ❖D.
 - **Lixeira:** ❖⌫ ou Delete. Na Lixeira você restaura ou apaga de vez.
 - **Arquivos compactados:** clique duplo em um `.zip`, `.tar.gz`, `.7z`… abre como uma pasta; no

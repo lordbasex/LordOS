@@ -3,7 +3,7 @@
 import { bundleFor, createStore, fs, wm, launchApp, archive, defaultOpenerId, nativeOf, appsOff, openersAvailable, offerActivate,
   openProvidersFor, suggestedProviderFor, defaultProviderFor, openHintsFor, openWithFlatpak, namesSafe, safeGate, onFileMoved,
   fsVersion, bumpFiles as bump, fileClipboard, copyFiles, cutFiles, canPasteFiles as canPaste, freeName, fileJobState as jobState,
-  fileJobsWaiting as jobsWaiting, fileJobErrors as jobErrors, cancelFileJob as cancelJob, transferFiles as transfer,
+  fileJobsWaiting as jobsWaiting, fileJobErrors as jobErrors, fileJobBar as jobBarOf, cancelFileJob as cancelJob, transferFiles as transfer,
   transferFilesAsking as transferAsking, pastePlan, pasteFiles as paste } from '@lordos/sdk';
 import { kindOf, mimesOf, appOpens, isTextual, isImage, isProgram, isForeignProgram } from './kinds.js';
 import { quarantineBlocks, androidBlocks } from './quarantine.js';
@@ -11,7 +11,7 @@ import { toggledTags, withComment, movedKey } from './tags.js';
 
 // The file clipboard, the copy and move jobs (asking on a taken name, #263), free names and the change counter are the
 // SDK's (sdk/fileops.js), shared with the desktop's icons: a cut on the desktop pasted here moves, and the other way round.
-export { fsVersion, bump, fileClipboard, copyFiles, cutFiles, canPaste, freeName, jobState, jobsWaiting, jobErrors, cancelJob, transfer, transferAsking, pastePlan, paste };
+export { fsVersion, bump, fileClipboard, copyFiles, cutFiles, canPaste, freeName, jobState, jobsWaiting, jobErrors, jobBarOf, cancelJob, transfer, transferAsking, pastePlan, paste };
 
 // ---- tags (~/.local/share/lordos/tags.json: path → [colors]) ----
 const TAGS_FILE = '.local/share/lordos/tags.json';

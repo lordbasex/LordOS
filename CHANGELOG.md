@@ -26,6 +26,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     it. "Closed" is said only when the kernel no longer has the key. **At sign-out it always closes**, also with a file open:
     what was written is kept, `lord-sessiond` replaces the disk under it by one that only gives errors, and the key is gone. If lord-server
     dies and nobody signs in again, `lord-sessiond` closes them too, with a plain unmount.
+    A safe that root opened and whose answer was lost is known too: until now it stayed open through locks, sleeps and unused time, until the sign-out.
   - **Space:** what is deleted inside goes back to the disk when the safe closes. When the disk that holds it is about to fill, LordOS
     says so; and before it is full the safe waits, so that nothing a program saves is lost, until there is room.
   - **How much is used:** Files no longer shows a safe of up to 100 GB as 100 GB. Its list, sorting and groups use what the file takes; Get Info, the preview and the
@@ -81,8 +82,32 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   licenses page, the paper (abstract, §5.1, §10.1, §10.2 and §10.3), `docs/PAPER-VALIDATION.md`, `docs/ROADMAP.md`,
   `docs/LORDBRIDGE.md` and `docs/ANDROID-IMAGE-PACKAGE.md`.
 
+### Changed
+
+- **Files: a drag onto another disk copies; it used to move.** On the same disk a drag still moves. Onto a USB stick, a network
+  share, a Cloud account or an open safe it copies, so the original stays. ⌥ always copies and Shift always moves. The + by the
+  pointer shows what a release there will do, and changes with the folder under it and with the keys. If one of several items is
+  on another disk, all are copied. The same everywhere a drag lands: folders, the sidebar, tabs, the other pane and the desktop's
+  icons, both ways. Undo works for both (docs/FILES.md, "Drag and drop").
+
 ### Fixed
 
+- **Files: copying to a slow USB stick.** The bar ran ahead of the disk and then stood still, and its ✕ seemed to do nothing for minutes.
+  - The bar says how much is written of how much, and that a slow disk is still writing. The ✕ says "Cancelling…" at once, and
+    what it waits for if that takes long. A style's own bar says the same.
+  - On a disk that is plugged in, a copy stays within a few megabytes of it, so a cancel takes seconds. The computer's own disks work as before.
+  - **Files with holes** (safes, raw disk images) keep them where the disk can: 100 GB that hold 7 are 7 to write, not 100.
+  - **A copy that can't work is refused before it starts**, saying why: a file of 4 GB or more on a FAT32 disk, by its name, or not
+    enough room, with the sizes. It used to fail in the middle, minutes later.
+  - **An error stays on screen until you put it away.** It was one line for 4 seconds, and none at all while another copy ran.
+  - **Moving to another disk deletes the original only when the copy is really on that disk.** It could still be in memory: a stick
+    pulled out then lost both. The bar says that the disk is still writing, ✕ still works, and if the disk fails the original
+    stays. Network and Cloud folders aren't waited for (docs/FILES.md).
+  - A copy that fails because something else took its name meanwhile no longer deletes what took it.
+- **Files: a copy to a Cloud account could fill this computer's disk.** What goes up waits, whole, in a cache on the home folder's
+  disk, and only what is already uploaded can be freed. Now that disk's room is looked at first: a copy over 256 MB that wouldn't
+  leave 10 GB free (a tenth on a smaller disk) is refused, with the sizes. A safe that is mostly empty isn't sent for now: all of
+  its size would be uploaded.
 - **The Passwords vaults' folder is protected also when it is reached through a link.** With `~/.local`, `~/.local/share` or
   the folder itself moved to another disk and a link left in its place, Files and the other apps could rename, move or
   delete the encrypted vault there, or write over it: the check compared the path with the link's name. They couldn't read

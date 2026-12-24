@@ -21,7 +21,7 @@ import { ContextMenu, QuickLook, InfoPanel, Confirm } from './panels.jsx';
 import { loadEntries, sortEntries, groupEntries, sameLoc, userDirs } from './locations.js';
 import { useLiveFolders, carryPartials } from './livewatch.js';
 import {
-  fsVersion, bump, fileClipboard, copyFiles, cutFiles, paste, pastePlan, canPaste, transfer, transferAsking, freeName, jobState, jobErrors, jobsWaiting, cancelJob, tagStore, toggleTag, moveTags,
+  fsVersion, bump, fileClipboard, copyFiles, cutFiles, paste, pastePlan, canPaste, transfer, transferAsking, freeName, jobState, jobErrors, jobBarOf, jobsWaiting, cancelJob, tagStore, toggleTag, moveTags,
   openersFor, openEntry,
 } from './ops.js';
 import { archiveVersion, archiveState, extractEntry, extractHere, compress, isArchiveFile } from './archive.js';
@@ -550,7 +550,6 @@ export default function Files() {
   }, []);
   useEffect(() => { const id = setTimeout(() => setDebounced(query.trim()), 280); return () => clearTimeout(id); }, [query]);
   useEffect(() => { if (!msg) return undefined; const id = setTimeout(() => setMsg(null), 4000); return () => clearTimeout(id); }, [msg]);
-  useEffect(() => { if (errs.length) { setMsg(errs[errs.length - 1]); jobErrors.set([]); } }, [errs]);
   useEffect(() => { wm.setTitle(wid, title); }, [title]);
 
   // what a folder in the column view or an unfolded one in the list shows: from rdirs, never on this thread
@@ -1075,7 +1074,8 @@ export default function Files() {
     try { if (fs.stat(f.path).dir) { navigate(dirLoc(f.path)); return; } } catch (e) { /* below */ }
     setMsg(tr('files.fav.gone', { name: f.name }));
   };
-  // ---- drag and drop (⌥ copies; otherwise it moves. Into a Linux app it copies, Shift moves: wl.c) ----
+  // ---- drag and drop (the same disk moves, another one copies; ⌥ copies, Shift moves: sdk/dragmodel.js. Into a Linux
+  // app it copies, Shift moves: wl.c) ----
   const dropOf = (inst) => { for (let n = inst; n; n = n.parent) { if (n.props?.dropPath) return n.props.dropPath; if (n.props?.dropTrash) return 'trash:'; } return null; };
   // a Favorites item under the pointer (#303: dragging one reorders the list), its key (sidebarmodel.js)
   const sideKeyOf = (inst) => { for (let n = inst; n; n = n.parent) if (n.props?.sideKey) return n.props.sideKey; return null; };
@@ -1091,6 +1091,28 @@ export default function Files() {
     if (fn) { try { fn(paths, how); } catch (e) { overNow.current = null; } }
   };
   useEffect(() => {
+    // the ghost and the place under it, from the pointer's last event: drawn again when ⌥ or Shift changes with the pointer
+    // still, and when it gets known which disk a folder is on
+    const showDrag = () => {
+      const p = press.current;
+      const e = p && p.last;
+      if (!e) return;
+      const target = dropOf(e.target);
+      const onto = target && !p.paths.includes(target) && (!p.favOnly || target === 'fav:') ? target : null;
+      // over another app's window that takes files, or a Linux window that agreed to: the ghost says so (a +)
+      const takes = !target && !p.favOnly && (!!filesDropOf(e.target) || (p.linux && !!wayland.dragTaken()));
+      const how = onto && onto !== 'trash:' && onto !== 'fav:' ? p.plan.plan(p.paths, onto, e) : null;
+      dnd.ghost.set({ paths: p.paths, x: e.x, y: e.y, copy: !!how && !how.move && how.paths.length > 0, favOnly: p.favOnly, takes, dir: p.dir });
+      tellOver(!target && !p.favOnly ? filesOverOf(e.target) : null, p.paths, { alt: e.alt });
+      dnd.target.set(onto);
+    };
+    const modKey = (e) => {
+      const l = press.current && press.current.last;
+      if (!l || (e.key !== 'Alt' && e.key !== 'Shift')) return;
+      l[e.key === 'Alt' ? 'alt' : 'shift'] = !!e.down;
+      showDrag();
+    };
+    const kd = addListener('keydown', modKey), ku = addListener('keyup', modKey);
     const mv = addListener('pointermove', (e) => {
       slow.current.move(e.x, e.y);
       const p = press.current;
@@ -1109,13 +1131,10 @@ export default function Files() {
       // the drag starts: a Linux window it goes over gets the paths too (lord-server offers them as text/uri-list)
       if (!p.moved && !p.favOnly) p.linux = wayland.dragFiles(p.paths);
       if (!p.moved) p.dir = !!byPathRef.current?.get(p.paths[0])?.dir;      // the ghost is a folder
+      if (!p.plan) { p.plan = fs.dragPlan(() => { if (press.current === p) showDrag(); }); if (!p.favOnly) p.plan.start(p.paths); }
       p.moved = true;
-      const target = dropOf(e.target);
-      // over another app's window that takes files, or a Linux window that agreed to: the ghost says so (a +)
-      const takes = !target && !p.favOnly && (!!filesDropOf(e.target) || (p.linux && !!wayland.dragTaken()));
-      dnd.ghost.set({ paths: p.paths, x: e.x, y: e.y, alt: e.alt, favOnly: p.favOnly, takes, dir: p.dir });
-      tellOver(!target && !p.favOnly ? filesOverOf(e.target) : null, p.paths, { alt: !!e.alt });
-      dnd.target.set(target && !p.paths.includes(target) && (!p.favOnly || target === 'fav:') ? target : null);
+      p.last = { target: e.target, x: e.x, y: e.y, alt: !!e.alt, shift: !!e.shift };
+      showDrag();
     });
     const up = addListener('pointerup', (e) => {
       if (e.button === 0 && slow.current.release({ t: lord.now(), x: e.x, y: e.y }) !== null) {
@@ -1159,11 +1178,12 @@ export default function Files() {
       if (other) { try { other(p.paths, { alt: !!e.alt, x: e.x, y: e.y }); } catch (err) { console.warn('files drop:', err); } return; }
       if (target === 'fav:') { p.paths.forEach(addFavorite); return; }
       if (p.favOnly || !target || p.paths.includes(target)) return;      // a mounted volume is never moved
-      if ((target === 'trash:' || !e.alt) && heldRef.current(p.paths)) return;    // nor an open safe's file
+      const how = target === 'trash:' ? null : p.plan.plan(p.paths, target, { alt: !!e.alt, shift: !!e.shift });
+      if ((!how || how.move) && heldRef.current(p.paths)) return;    // nor an open safe's file
       if (target === 'trash:') { trashRef.current(p.paths); return; }       // (cloud paths are asked about and deleted there)
-      send(p.paths, target, !e.alt, knownNames(target));
+      if (how.paths.length) send(how.paths, target, how.move, knownNames(target));
     });
-    return () => { mv(); up(); };
+    return () => { mv(); up(); kd(); ku(); };
   }, []);
 
   // ---- context menus ----
@@ -1505,6 +1525,7 @@ export default function Files() {
   const quickEntry = quick ? (first || flat[0]) : null;
   const infoEntry = info ? (first || (curDir ? { name: fs.basename(curDir), path: curDir, dir: true, size: 0 } : null)) : null;
   const job = jobs[0];
+  const bar = jobBarOf(job, tr);          // its texts and how far it is (sdk/jobbar.js)
   const crumbs = (() => {
     if (loc.type !== 'dir') return [{ label: title, loc }];
     return pathCrumbs(loc.path, fs.home()).map((c) => ({ label: c.home ? tr('files.place.home') : shareRootTitle(c.path, volumes) || c.label, loc: { type: 'dir', path: c.path } }));
@@ -1729,6 +1750,7 @@ export default function Files() {
     copy: () => { if (selPaths.length) copyFiles(selPaths); },
     cut: () => cutSel(),
     paste: () => doPaste(),
+    cancelJob: () => { if (job) cancelJob(job.id); },
     trash: () => toTrash(),
     duplicate: () => duplicate(),
     info: () => setInfo(true),
@@ -1755,7 +1777,7 @@ export default function Files() {
     loc: baseLoc, title, crumbs: crumbs.map((c) => ({ label: c.label, folder: c.loc.type === 'dir' })), readOnly, readOnlyText: roWhy && loc.type === 'dir' ? tr(`files.readOnly.${roWhy}`) : null,
     writable: !!wDir, canBack: !!tab.back.length, canForward: !!tab.fwd.length, canUp: (!!curDir && curDir !== '/' && curDir !== fs.home()) || baseLoc.type === 'archive',
     view: shownView, views: VIEWS, sort: sortBy, zoom, query, items: flat, selected, cut, renaming, shownName: viewCtx.shownName,
-    places: skinPlaces(), statusText, message: msg, job: job ? { label: tr(job.move ? 'files.job.moving' : 'files.job.copying', { name: fs.basename(job.src) }), fraction: job.total ? Math.min(1, job.bytes / job.total) : 0 } : null,
+    places: skinPlaces(), statusText, message: msg, job: bar ? { label: [bar.label, bar.detail].filter(Boolean).join(' '), fraction: bar.fraction, cancelling: bar.cancelling } : null,
     emptyText: viewCtx.emptyText, loading: !!entries.loading, canPaste: canPaste(clip), FileIcon: iconRef.current, folderKindOf: folderKindAt,
     split: split ? { side: split.side, title: placeTitle(split.other.loc), loc: split.other.loc, canTransfer: !!otherTarget } : null,
   }, skinActions.current.stable) : null;
@@ -1902,6 +1924,17 @@ export default function Files() {
             </View>
           );
         })()}
+        {/* the copies and moves that failed, until the person puts them away: a line that went after 4 s, or under another
+            copy's bar, wasn't seen (2026-12-24). Above the bars, so with a skin's too */}
+        {errs.length ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingHorizontal: spacing.m, paddingVertical: 6 }}>
+            <Hairline edge="top" />
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              {errs.map((e, i) => <Text key={i} style={{ fontSize: typeScale.caption, color: '#ff453a', textAlign: 'start' }}>{e}</Text>)}
+            </View>
+            <View onClick={() => jobErrors.set([])} style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 10, color: t.textDim }}>✕</Text></View>
+          </View>
+        ) : null}
         {/* path bar and status bar */}
         <SkinRegion app="files" region="statusBar" model={vm}>
         <View style={{ height: 26, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.m, overflow: 'hidden' }}>
@@ -1915,13 +1948,14 @@ export default function Files() {
             <ZoomControl t={t} zoom={zoom} slider={!narrow} onStep={zoomStep} onSet={setZoom} style={ZOOM_AT} />
           )}
           {job ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s }}>
-              <Text style={{ fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap' }}>{tr(job.move ? 'files.job.moving' : 'files.job.copying', { name: fs.basename(job.src) })}</Text>
+            <View style={{ flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.s }}>
+              <Text style={{ flexShrink: 1, minWidth: 40, fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{bar.label}</Text>
               <View style={{ width: 120, height: 5, borderRadius: 3, backgroundColor: t.control, direction: 'ltr' }}>
-                <View style={{ width: Math.round(120 * (job.total ? Math.min(1, job.bytes / job.total) : 0)), height: 5, borderRadius: 3, backgroundColor: t.accent }} />
+                <View style={{ width: Math.round(120 * bar.fraction), height: 5, borderRadius: 3, backgroundColor: bar.cancelling ? t.textDim : t.accent }} />
               </View>
+              {bar.detail ? <Text style={{ flexShrink: 1, minWidth: 40, fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{bar.detail}</Text> : null}
               {jobs.length + waiting > 1 && <Text style={{ fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap' }}>{tr('files.job.more', { count: jobs.length - 1 + waiting })}</Text>}
-              <View onClick={() => cancelJob(job.id)} style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 10, color: t.textDim }}>✕</Text></View>
+              {bar.cancelling ? null : <View onClick={() => cancelJob(job.id)} style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 10, color: t.textDim }}>✕</Text></View>}
             </View>
           ) : (
             <Text style={{ flexShrink: 1, minWidth: 0, fontSize: typeScale.caption, color: msg ? t.accent : t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
