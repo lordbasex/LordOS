@@ -16,6 +16,8 @@
  *     backup-to|folder                    starts Backups with that destination, by hand only      backup       a backup, to its end
  *     backup-begin                        without waiting         backup-wait     prints "backup <ok> <id> <bytes> <safesOpen>"
  *     restore|id|path|replace(0, 1)       into the home folder: prints "restored <files> <kept both> <replaced> <errors>"
+ *     free|path                           what lord.fs says is there and free: "free <total> <free>", in MB
+ *     copy|from|folder                    Files' own copy, to its end: "copied <ms> <errno>"
  *     die                                 as if lord-server were killed: nothing is closed
  *   At the end, safe_stop() as at sign-out. Prints each event: "<id> <what> <json>", and "<id> text" of what was asked.
  *   SAFE_E2E_KILL=n: the root action kills itself (SIGKILL) after its step n (safe_admin.c)
@@ -45,6 +47,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/prctl.h>
+#include <sys/statvfs.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -178,6 +181,20 @@ static int run(char *cmd) {
         for (double e = now_ms() + 15000; raw > 0 && now_ms() < e;) turn();
     }
     else if (!strcmp(a[0], "rootact")) { raw = admin_send(a[1], a[2], strlen(a[2])); for (double e = now_ms() + 15000; raw > 0 && now_ms() < e;) turn(); }
+    else if (!strcmp(a[0], "free")) {
+        struct statvfs v;
+        double more = fsops_more(a[1]);
+        if (statvfs(a[1], &v)) printf("free: %s\n", strerror(errno));
+        else printf("free %.0f %.0f\n", ((double)v.f_blocks * (double)v.f_frsize + more) / 1048576, ((double)v.f_bavail * (double)v.f_frsize + more) / 1048576);
+    }
+    else if (!strcmp(a[0], "copy")) {
+        double t = now_ms();
+        int id = fsjob_start(a[1], a[2], 0, err, sizeof err);
+        const FsJob *j = NULL;
+        for (int i = 0; id > 0 && i < FSJOB_MAX; i++) if (fsjob_get(i) && fsjob_get(i)->id == id) j = fsjob_get(i);
+        while (j && !j->done) turn();
+        printf("copied %.0f %s\n", now_ms() - t, j && !j->failed ? "0" : j ? j->error : err);
+    }
     else if (!strcmp(a[0], "waits")) printf("waits %d\n", safewait_is(a[1]));
     else if (!strcmp(a[0], "write")) {
         double t = now_ms();

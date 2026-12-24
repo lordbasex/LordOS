@@ -33,6 +33,7 @@ enum { A_NONE, A_WANTED, A_SENT, A_DONE };
 typedef struct {
     int used, gone, holding, longer;    /* holding: it is being closed; longer: its file is being made longer now */
     int ask, req, ok;                   /* what root was asked */
+    int ready;                          /* looked at once, and with room ahead if there can be */
     int holes, full, tight;             /* full: the disk below had no room for more */
     SafeOpen s;
     uint64_t len, avail, want;
@@ -46,16 +47,18 @@ static void (*wake)(void);
 
 /* ---- how much ---- */
 
-uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, int holes) {
+uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rate, int holes) {
     /* room ahead: it takes nothing on a disk that keeps holes, and is cut off when it closes; on a stick every byte of it is written */
-    uint64_t ahead = holes ? (SAFE_CUT_ON ? 2 * GB : GB) : 256 * MB, low = holes ? (SAFE_CUT_ON ? GB : 800 * MB) : 96 * MB;
+    uint64_t ahead = holes ? 2 * GB : 256 * MB, low = holes ? 1536 * MB : 96 * MB;
     if (holes && SAFE_CUT_ON && used / 4 > ahead) ahead = used / 4 < 64 * GB ? used / 4 : 64 * GB, low = ahead / 2;
+    /* ext4 can take ten seconds to grow while somebody writes in it at full speed on a slow disk (measured): room for twice that */
+    if (holes && rate * 20 > ahead) ahead = rate * 20 < 64 * GB ? rate * 20 : 64 * GB, low = ahead * 3 / 4;
     if (len >= max || (avail >= want + low && files >= FILES_LOW)) return len;
     uint64_t to = avail < want + low ? len + (want + ahead - avail) : len;
     if (files < FILES_LOW && to < len + 512 * MB) to = len + 512 * MB;
     to = (to + 16 * MB - 1) / (16 * MB) * (16 * MB);
     uint64_t over = to % FLEX;
-    if (holes && over && over <= 512 * MB && to - over > len && to - over - len + avail >= want + low) to -= over;
+    if (holes && files >= FILES_LOW && over && over <= 512 * MB && to - over > len && to - over - len + avail >= want + low) to -= over;
     return to < max ? to : max;
 }
 
@@ -131,7 +134,8 @@ static int answer(Grow *x) {
 static void *follow(void *arg) {
     Grow *x = arg;
     uint64_t io = 0, was = 0;
-    double again = 0, written = 0;
+    double again = 0, written = 0, at = 0;
+    uint64_t before = 0, rate = 0;
     pthread_mutex_lock(&mu);
     while (!x->gone) {
         const SafeOpen s = x->s;
@@ -141,7 +145,13 @@ static void *follow(void *arg) {
         pthread_mutex_unlock(&mu);
         int known = !stop && !safegrow_inside(s.mount, &used, &avail, &files);
         if (!safelist_io(&s, &io) && io != was) { was = io; written = clock_ms(); }
-        uint64_t to = known ? safegrow_target(len, s.max, used, avail, files, want, x->holes) : len, room = 0;
+        if (known) {
+            /* the fastest it has been in the last seconds, forgotten little by little */
+            const double t = clock_ms(), ms = t - at;
+            if (at > 0 && ms >= 1) { uint64_t r = used > before ? (uint64_t)((double)(used - before) * 1000 / ms) : 0; rate = r > rate ? r : (uint64_t)((double)rate * (ms < 10000 ? 1 - ms / 10000 : 0)); }
+            at = t; before = used;
+        }
+        uint64_t to = known ? safegrow_target(len, s.max, used, avail, files, want, rate, x->holes) : len, room = 0;
         if (to > len && !x->holes && (room = below_room(s.file)) < to - len) to = len + room / (16 * MB) * (16 * MB);
         pthread_mutex_lock(&mu);
         if (known) {
@@ -150,6 +160,7 @@ static void *follow(void *arg) {
             x->full = !x->holes && len < s.max && to == len && room < 16 * MB && avail < want + 96 * MB;
             pthread_cond_broadcast(&cv);
         }
+        if (known && to <= len && !x->ready) { x->ready = 1; pthread_cond_broadcast(&cv); }
         if (x->gone || x->holding || to <= len) { if (!x->gone) nap(clock_ms() - written < 2000 ? BUSY_MS : QUIET_MS); continue; }
         /* where every byte is written it takes a while: root is asked first, so that who writes waits if little is left, and again when it is done */
         const int early = !x->holes && avail < SAFE_GROW_LOW_FULL;
@@ -173,9 +184,17 @@ static void *follow(void *arg) {
     return NULL;
 }
 
-/* ---- the main thread ---- */
+/* ---- */
 
 void safegrow_start(void (*fn)(void)) { wake = fn; safegrow_look(); }
+
+void safegrow_opened(const SafeId *id) {
+    safegrow_look();
+    pthread_mutex_lock(&mu);
+    Grow *x = of(id);
+    for (double end = clock_ms() + 5000; x && x->used && !x->gone && !x->ready && clock_ms() < end;) nap(100);
+    pthread_mutex_unlock(&mu);
+}
 
 void safegrow_look(void) {
     if (!wake) return;
@@ -311,12 +330,12 @@ void safegrow_go(const SafeId *id) {
 
 uint64_t safegrow_cut_at(const SafeOpen *s) {
     struct stat st, f;
-    uint64_t end = 0, cut = 0;
+    uint64_t used = 0, end = 0, cut = 0;
     if (!SAFE_CUT_ON || !s->grows || s->readonly || !s->mount[0] || safewait_is(s->mount)) return 0;
     int top = open(s->mount, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), fd = safegrow_open_file(s);
     /* what is still in memory has no place yet */
     if (top >= 0 && fd >= 0 && !fstat(top, &st) && major(st.st_dev) == s->maj && minor(st.st_dev) == s->min && !fstat(fd, &f) && (uint64_t)f.st_size > s->off &&
-        !syncfs(top) && !safemap_end(top, &end)) {
+        !syncfs(top) && !safemap_end(top, &used, &end)) {
         /* a little is left: on a stick, what is enough to go on without writing more of it the next time */
         cut = (end + (safegrow_holes(s->file) ? 4 * MB : 128 * MB) + SAFE_SECTOR_SIZE - 1) / SAFE_SECTOR_SIZE * SAFE_SECTOR_SIZE;
         uint64_t have = (uint64_t)f.st_size - s->off;

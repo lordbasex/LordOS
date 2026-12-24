@@ -34,18 +34,29 @@ build/brokersafe-test: tests/brokersafe_test.c src/sec/brokersafe.c src/sec/brok
 test: build/brokersafe-test
 # the whole of it with a real kernel, as root in a throwaway virtual machine (tests/safe_e2e.sh): every object of lord-server,
 # its main renamed, and the root actions with their test hook. Never run by `make test`, never installed
-build/obj/safe-e2e/%.o: src/disk/%.c $(HDR)
+# (with the cut at closing, SAFE_CUT_ON, which nothing that is shipped has yet: disk/saferoom.h. E2E_CUT=0: as it is shipped)
+E2E_CUT ?= 1
+build/obj/safe-e2e/%.o: src/disk/%.c $(HDR) mk/safe.mk
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -c -o $@ $<
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DSAFE_CUT_ON=$(E2E_CUT) -c -o $@ $<
+build/obj/safe-e2e/safegrow.o: src/safe/safegrow.c $(HDR) mk/safe.mk
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_CUT_ON=$(E2E_CUT) -c -o $@ $<
 build/obj/safe-e2e/main.o: build/obj/main.o
 	@mkdir -p $(dir $@)
 	objcopy --redefine-sym main=lord_server_main $< $@
-build/safe-e2e: tests/safe_e2e.c build/lord-server build/lord-vault build/softfido build/luks2-test build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o build/obj/safe-e2e/safe_grow.o src/safe/safe.h
-	$(CC) $(CPPFLAGS) -DSAFE_TEST $(CFLAGS) $(WARN) -std=c11 $(LDFLAGS) -Wl,--wrap=pthread_create -o $@ tests/safe_e2e.c build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o build/obj/safe-e2e/safe_grow.o \
-	    $$(tr ' ' '\n' < build/lord-server.objs | grep -vx -e build/obj/main.o -e build/obj/disk/safe_admin.o -e build/obj/disk/safe_end.o -e build/obj/disk/safe_room.o -e build/obj/disk/safe_grow.o) $(LDLIBS)
+build/safe-e2e: tests/safe_e2e.c build/lord-server build/lord-vault build/softfido build/luks2-test build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o build/obj/safe-e2e/safe_grow.o build/obj/safe-e2e/safegrow.o src/safe/safe.h
+	$(CC) $(CPPFLAGS) -DSAFE_TEST $(CFLAGS) $(WARN) -std=c11 $(LDFLAGS) -Wl,--wrap=pthread_create -o $@ tests/safe_e2e.c build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o build/obj/safe-e2e/safe_grow.o build/obj/safe-e2e/safegrow.o \
+	    $$(tr ' ' '\n' < build/lord-server.objs | grep -vx -e build/obj/main.o -e build/obj/disk/safe_admin.o -e build/obj/disk/safe_end.o -e build/obj/disk/safe_room.o -e build/obj/disk/safe_grow.o -e build/obj/safe/safegrow.o) $(LDLIBS)
 # when lord-sessiond closes a person's safes, with a clock and sessions of the test's own
 build/safesup-test: tests/safesup_test.c src/remote/safesup.c src/remote/safesup.h src/remote/sessiond.h src/disk/safe_end.h src/disk/safedm.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSD_SAFES_DIR='"/tmp"' -o $@ tests/safesup_test.c src/remote/safesup.c
 	./$@ || { rm -f $@; exit 1; }
 test: build/safesup-test
+# lord-server's side of a safe whose file grows: how much, when, a full disk, impossible answers, closing in the middle
+build/safe-grow-test: tests/safe_grow_test.c src/safe/safegrow.c $(wildcard src/safe/*.h) src/disk/safedm.h src/disk/safemap.h src/disk/saferoom.h src/admin.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DSAFE_CUT_ON=1 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/safe_grow_test.c src/safe/safegrow.c -lpthread
+	./$@ || { rm -f $@; exit 1; }
+test: build/safe-grow-test

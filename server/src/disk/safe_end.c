@@ -470,6 +470,12 @@ const char *safe_end_to(unsigned uid, const char *user, const SafeId *id, int ho
     if (dev >= 0) { if (!why && safe_cut->after(&m, dev, want)) *cut = want; s->close(dev); }
     /* unmounted is not closed: a program with its own view of the disks may hold it, and then the key is still there (16.2) */
     if (!why && safe_wait_gone(m.name, 3000)) why = "held";
+    /* and the one under it, with the loop device: the file is let go a moment later (a safe that doesn't grow has none) */
+    if (!why) {
+        char in[96];
+        safedm_in_name(&m.id, m.gen, in, sizeof in);
+        if (safe_wait_gone(in, 3000)) safe_failed("letting go of its file", -EBUSY);
+    }
     if (why && how == SAFE_CERTAIN) why = certain(uid, &m, user, strcmp(why, "held") ? d : NULL);
     if (h >= 0) s->let_go(h, m.name, !why);
     return why;

@@ -59,7 +59,7 @@ static struct {
     uint64_t fs, fs_after, inner_len, inner_next, inner_max, loop_size, resized;   /* a safe that grows: its ext4; the inner table; the loop device */
     char mk_args[512];
     int in_open, in_of, ro;
-    uint64_t avail, all, end, free_later, grows_to; int looks_to_grow, no_holes, end_fails, rs, sync_no;    /* room inside; where what is used ends; free after the unmount */
+    uint64_t avail, all, end, free_later, grows_to; int looks_to_grow, no_holes, end_fails, rs, sync_no, past;    /* room inside; where what is used ends; free after the unmount */
     char tool[64], tool_args[256];
 } K;
 static const uint8_t KEY[64] = "0123456789abcdef0123456789abcdef-the-volume-key-of-this-test-xx";
@@ -265,8 +265,9 @@ static int g_inside(int fd, uint64_t *a, uint64_t *f) { top(fd); *a = K.avail; *
 static int g_holes(unsigned mi, const SafeId *id) { (void)mi; (void)id; return !K.no_holes; }
 static int g_end(int fd, uint64_t *n) { top(fd); if (K.end_fails) return -ENOTTY; *n = K.end; return 0; }
 static int g_free(int dev, uint64_t *n) { check(dev == F_DEV && !map[1].mounted, "after the unmount"); *n = K.free_later ? K.free_later : K.all; return 0; }
+static int g_beyond(int dev, uint64_t n) { check(dev == F_DEV && !map[1].mounted && n == 314572800, "beyond"); if (fail("beyond")) return -EIO; return K.past; }
 static int g_sync(int dev) { check(dev == F_DEV, "sync"); note_("fsync"); return K.sync_no ? -EIO : 0; }
-static const SafeGrowSys fake_grow = { g_loop, g_file, g_cap, g_lsize, g_nums, g_inner, g_load, g_resize, g_inside, g_holes, g_end, g_free, g_sync };
+static const SafeGrowSys fake_grow = { g_loop, g_file, g_cap, g_lsize, g_nums, g_inner, g_load, g_resize, g_inside, g_holes, g_end, g_beyond, g_free, g_sync };
 
 static void reset(void) {
     want_max = 0;
@@ -508,13 +509,14 @@ int main(void) {
 #define CUT_N "314572800"           /* 300 MiB */
     CUTS;
     check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed " CUT_N) && K.fs == 314572800 && nothing_left(), "%s: %s", said, K.log);
-    check(!strcmp(K.log, "lock hold trim asked dev bytes umount e2fsck resize2fs bytes fsync "), "unmounted, checked, cut, and on the disk before it is said: %s", K.log);
+    check(!strcmp(K.log, "lock hold trim asked dev bytes umount beyond e2fsck resize2fs bytes fsync "), "unmounted, checked, cut, and on the disk before it is said: %s", K.log);
     CUTS; check(!strcmp(shut("8.1.4242"), "OK closed") && !strstr(K.log, "resize2fs"), "not asked for: %s", said);
     CUTS; K.end++; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs") && nothing_left(), "below what it uses: closed, and not cut: %s", said);
     CUTS; check(!strcmp(shut("8.1.4242\n1056968704"), "OK closed") && !strstr(K.log, "resize2fs"), "above what the file has: %s", said);
     CUTS; check(!strcmp(shut("8.1.4242\n1048576000"), "OK closed") && !strstr(K.log, "resize2fs"), "not worth it: %s", said);
     CUTS; K.end_fails = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs"), "where it ends can't be known: %s", said);
     CUTS; K.free_later = K.all - 4096; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "e2fsck") && nothing_left(), "written to in between: %s", said);
+    CUTS; K.past = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs") && nothing_left(), "a file or a table it needs is past it: %s", said);
     CUTS; K.e2 = 4; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs"), "its check found something: left alone: %s", said);
     CUTS; K.rs = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && nothing_left(), "resize2fs said no: the file isn't touched: %s", said);
     CUTS; K.sync_no = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed"), "not on the disk: not said: %s", said);

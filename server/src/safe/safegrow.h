@@ -10,9 +10,13 @@
 
 /* main thread. wake: makes the main loop call tick (from any thread) */
 void   safegrow_start(void (*wake)(void));
-void   safegrow_look(void);                     /* one opened or closed */
+void   safegrow_look(void);                     /* one opened or closed (any thread) */
 void   safegrow_tick(void);                     /* what the threads ask of root */
 int    safegrow_reply(int id, const char *kind, const char *text);      /* 1: it was one of ours */
+
+/* any thread but the main one: one has just opened. It ends when there is room ahead in it (its file was as short as it could be), or in 5 seconds: before that it isn't
+ * said to be open, or a program that writes at once would find it full */
+void   safegrow_opened(const SafeId *id);
 
 /* any thread */
 double safegrow_more(const char *real);         /* what the safe that path is in can still grow by, in bytes for its files: added to what its disk says is there */
@@ -32,8 +36,9 @@ int    safegrow_cut(const SafeOpen *s, int fd, uint64_t bytes);
 /* how long a new one begins, in bytes of its data */
 #define SAFEGROW_FIRST (128ull << 20)
 
-/* pure, for the tests: how long the data should be, or len when it is fine. avail and files: what is left inside; want: bytes about to be written */
-uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, int holes);
+/* pure, for the tests: how long the data should be, or len when it is fine. avail and files: what is left inside; want: bytes about to be written; rate: how many
+ * a second it has been filling by */
+uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rate, int holes);
 
 #ifdef SAFE_TEST
 extern int (*safegrow_inside)(const char *mount, uint64_t *used, uint64_t *avail, uint64_t *files);

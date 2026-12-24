@@ -313,6 +313,7 @@ static void do_open(Op *o) {
     safelist_refresh();
     if (!why) {
         /* what was looked at inside an archive in it, the last time it was open (apps/files/archive.js) */
+        safegrow_opened(&o->sid);
         if (safelist_seen_clear(o->mount)) fprintf(stderr, "safes: what was looked at in an archive of one couldn't be deleted from it: %s\n", strerror(errno));
     }
     finish(o, why, NULL);
@@ -342,7 +343,7 @@ static void do_create(Op *o) {
     if (pipe2(p, O_CLOEXEC)) { why = "failed"; goto drop; }
     int fds[2] = { fcntl(fd, F_DUPFD_CLOEXEC, 3), p[1] };
     if ((why = ask_vault(o, fds, 2))) close(p[0]);
-    else if (!(why = root_open(o, "new", p[0]))) fsync(df);
+    else if (!(why = root_open(o, "new", p[0]))) { fsync(df); safegrow_opened(&o->sid); }
     safelist_refresh();
 drop:
     if (why) {                                               /* it was never one: not left half made. Only the file made here */

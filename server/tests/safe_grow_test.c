@@ -1,0 +1,230 @@
+/* safe_grow_test.c — a safe whose file grows, lord-server's side (src/safe/safegrow.c): how much, when, and what it does with a disk that is full, a
+ * file that isn't the safe's any more, an answer that can't be, and closing in the middle. Root, the kernel and what is inside are pretend; the file is real. */
+#include "admin.h"
+#include "disk/saferoom.h"
+#include "safe/safegrow.h"
+#include "safe/safewait.h"
+
+#include <errno.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/sysmacros.h>
+#include <time.h>
+#include <unistd.h>
+
+static int fails, total;
+#define check(ok, ...) do { total++; if (!(ok)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
+#define MB (1ull << 20)
+#define GB (1ull << 30)
+#define OFF (16 * MB)
+static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6; }
+
+static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+static SafeOpen one;
+static int is_open, holes = 1, woken, asked, last_id, refuse, waits;
+static uint64_t inside_len, used, files = 1000000, below_left = 500 * GB;     /* what its file system has; what is used in it */
+static char arg[128], action[32];
+
+int safelist(SafeOpen *o, int max) { pthread_mutex_lock(&mu); int n = is_open && max > 0; if (n) *o = one; pthread_mutex_unlock(&mu); return n; }
+int safelist_find(const SafeId *id, SafeOpen *o) { SafeOpen x; int n = safelist(&x, 1) && safedm_same(&x.id, id); if (n && o) *o = x; return n; }
+int safelist_io(const SafeOpen *o, uint64_t *n) { (void)o; static uint64_t v; *n = ++v; return 0; }
+int safewait_is(const char *real) { (void)real; return waits; }
+static int room(const char *f, uint64_t *l, uint64_t *m) { (void)f; pthread_mutex_lock(&mu); *l = below_left; *m = 512 * MB; pthread_mutex_unlock(&mu); return 0; }
+int (*safewait_room)(const char *, uint64_t *, uint64_t *) = room;
+static int inside(const char *m, uint64_t *u, uint64_t *a, uint64_t *f) { (void)m; pthread_mutex_lock(&mu); *u = used; *a = inside_len > used ? inside_len - used : 0; *f = files; pthread_mutex_unlock(&mu); return 0; }
+static int has_holes(const char *f) { (void)f; return holes; }
+int admin_send(const char *a, const char *x, size_t n) {
+    static int id;
+    asked++;
+    snprintf(action, sizeof action, "%s", a);
+    snprintf(arg, sizeof arg, "%.*s", (int)n, x);
+    return last_id = refuse == 2 ? -1 : ++id;
+}
+static void wake(void) { __atomic_store_n(&woken, 1, __ATOMIC_RELEASE); }
+
+/* the main loop: root makes it as large as its file is */
+static char file[300];
+static uint64_t file_len(void) { struct stat st; return stat(file, &st) ? 0 : (uint64_t)st.st_size; }
+static void turn(void) {
+    if (!__atomic_exchange_n(&woken, 0, __ATOMIC_ACQ_REL)) { usleep(1000); return; }
+    int was = asked;
+    safegrow_tick();
+    if (asked == was || last_id <= 0) return;
+    if (refuse == 1) { check(safegrow_reply(last_id, "ERR", "safe.in-use"), "ours"); return; }
+    if (refuse == 3) { check(safegrow_reply(last_id, "OK", "99999999999999999999"), "ours"); return; }
+    if (refuse == 4) { check(safegrow_reply(last_id, "OK", "4096"), "ours"); return; }
+    char t[32];
+    uint64_t n = file_len() - OFF;
+    if (n > one.max) n = one.max;
+    pthread_mutex_lock(&mu);
+    if (n > inside_len) inside_len = n;
+    snprintf(t, sizeof t, "%llu", (unsigned long long)inside_len);
+    pthread_mutex_unlock(&mu);
+    check(safegrow_reply(last_id, "LOG", "frozen") && safegrow_reply(last_id, "OK", t), "ours");
+}
+#define UNTIL(c) do { for (double e_ = now_ms() + 5000; !(c) && now_ms() < e_;) turn(); } while (0)
+static void pump(int ms) { for (double e = now_ms() + ms; now_ms() < e;) turn(); }
+static void opened(uint64_t len, uint64_t max) {
+    struct stat st;
+    is_open = 0; safegrow_look(); pump(320);
+    if (truncate(file, (off_t)(OFF + len)) || stat(file, &st)) abort();
+    memset(&one, 0, sizeof one);
+    one = (SafeOpen){ .id = { major(st.st_dev), minor(st.st_dev), st.st_ino }, .maj = 254, .min = 3, .grows = 1, .off = OFF, .max = max };
+    snprintf(one.file, sizeof one.file, "%s", file);
+    snprintf(one.mount, sizeof one.mount, "/media/ana/Papers");
+    inside_len = len; used = 36 * MB; files = 1000000; below_left = 500 * GB; refuse = asked = waits = 0; holes = 1;
+    is_open = 1;
+    safegrow_look();
+}
+static void *wants(void *n) { static double t; t = now_ms(); safegrow_room("/media/ana/Papers/film.mkv", *(uint64_t *)n); t = now_ms() - t; return &t; }
+
+static void *waits_open(void *n) { (void)n; static double t; t = now_ms(); safegrow_opened(&one.id); t = now_ms() - t; if (inside_len < GB) t = 1e9; return &t; }
+
+int main(void) {
+    /* ---- how much: whatever is asked, it is never shorter, never past the maximum, whole sectors, and enough ---- */
+    unsigned seed = 7;
+#define RND(n) ((((uint64_t)rand_r(&seed) << 31) ^ (uint64_t)rand_r(&seed)) % (n))
+    for (int i = 0; i < 400000; i++) {
+        uint64_t max = (RND(16384) + 1) * 64 * MB, len = (RND(max / 4096) + 1) * 4096, us = RND(len + 1), av = RND(len - us + 1), fi = RND(3) ? 1000000 : RND(9000), want = RND(3) ? 0 : RND(200 * GB);
+        int h = (int)RND(2);
+        uint64_t rate = RND(3) ? 0 : RND(4 * GB);
+        uint64_t to = safegrow_target(len, max, us, av, fi, want, rate, h);
+        if (to < len || to > max || to % 4096) { check(0, "len %llu max %llu -> %llu", (unsigned long long)len, (unsigned long long)max, (unsigned long long)to); break; }
+        if (to < max && av + (to - len) < want + (h ? GB : 96 * MB)) { check(0, "not enough: %llu + %llu, %llu wanted", (unsigned long long)av, (unsigned long long)(to - len), (unsigned long long)want); break; }
+        if (to < max && fi < 4096 && to < len + 256 * MB) { check(0, "no room for more files"); break; }
+    }
+    total++;
+    check(safegrow_target(128 * MB, 100 * GB, 36 * MB, 92 * MB, 30000, 0, 0, 1) == 2 * GB, "a new one: 2 GB and not a little more, which would leave ext4's tables of the next 2 at its end");
+    check(safegrow_target(128 * MB, 3 * GB, 36 * MB, 92 * MB, 30000, 0, 0, 0) == 304 * MB, "on a stick, 256 MB ahead: %llu", (unsigned long long)safegrow_target(128 * MB, 3 * GB, 36 * MB, 92 * MB, 30000, 0, 0, 0) / MB);
+    check(safegrow_target(256 * MB, 3 * GB, 36 * MB, 200 * MB, 30000, 0, 0, 0) == 256 * MB, "and nothing while there is some");
+
+    check(safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 450 * MB, 1) >= 23 * GB && safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 0, 1) == 20 * GB, "filled fast: twenty seconds of it ahead");
+
+    char dir[] = "/var/tmp/lordos-safegrow-XXXXXX";
+    if (!mkdtemp(dir)) return 1;
+    snprintf(file, sizeof file, "%s/Papers.safe", dir);
+    FILE *f = fopen(file, "w");
+    if (!f || fclose(f)) return 1;
+    safegrow_inside = inside; safegrow_holes = has_holes;
+    safegrow_start(wake);
+    check(safegrow_more("/media/ana/Papers") == 0, "none is open");
+
+    /* it is said to be open once there is room ahead, and at once when it has it */
+    opened(128 * MB, 100 * GB);
+    { pthread_t w; void *ms; pthread_create(&w, NULL, waits_open, NULL); UNTIL(inside_len > 128 * MB); pthread_join(w, &ms); check(inside_len == 2 * GB && *(double *)ms < 1500, "%.0f ms", *(double *)ms); }
+
+    /* it grows while it is filled, by itself, and says what is left up to its maximum */
+    opened(128 * MB, 100 * GB);
+    UNTIL(inside_len > 128 * MB);
+    check(file_len() == OFF + 2 * GB && inside_len == 2 * GB && !strcmp(action, "safe-grow"), "%llu", (unsigned long long)file_len());
+    char want[64]; snprintf(want, sizeof want, "%u.%u.%llu", one.id.maj, one.id.min, (unsigned long long)one.id.ino);
+    check(!strcmp(arg, want), "root is told which, and nothing else: %s", arg);
+    pump(100);
+    double more = safegrow_more("/media/ana/Papers/a/b");
+    check(more > 95.0 * (double)GB && more < 98.0 * (double)GB && !safegrow_more("/media/ana/Papers2") && !safegrow_more("/home/ana") && !safegrow_more(NULL), "%.0f", more);
+    int n = asked;
+    pump(400);
+    check(asked == n, "with room nothing is asked: %d", asked - n);
+    used = inside_len - 500 * MB;
+    UNTIL(inside_len >= 3 * GB);
+    check(inside_len >= 3 * GB && file_len() == OFF + inside_len, "again when little is left");
+    files = 100; uint64_t l = inside_len; used = 40 * MB;
+    UNTIL(inside_len > l);
+    check(inside_len > l, "and when it is the list of files that fills");
+    /* up to its maximum and no more */
+    opened(128 * MB, 3 * GB); used = 100 * MB;
+    UNTIL(inside_len > 2 * GB - 1); used = inside_len;
+    UNTIL(inside_len == 3 * GB);
+    used = inside_len; n = asked; pump(300);
+    check(inside_len == 3 * GB && file_len() == OFF + 3 * GB && asked == n && safegrow_more("/media/ana/Papers") == 0, "full is full");
+
+    /* room for a large file, before it is written */
+    opened(128 * MB, 100 * GB);
+    pump(200);
+    uint64_t big = 30 * GB;
+    pthread_t t; void *took;
+    pthread_create(&t, NULL, wants, &big);
+    UNTIL(inside_len > 30 * GB);
+    pthread_join(t, &took);
+    check(inside_len - used >= 30 * GB && *(double *)took < 2000, "it waited %.0f ms and there is %llu GB", *(double *)took, (unsigned long long)(inside_len / GB));
+    big = 200 * GB; pthread_create(&t, NULL, wants, &big); pump(50); pthread_join(t, &took);
+    check(*(double *)took < 100, "more than it can ever hold: writing it will say so (%.0f ms)", *(double *)took);
+
+    /* a stick: root is asked first when little is left, and again when the file is longer; its disk is full */
+    opened(400 * MB, 3 * GB); holes = 0; is_open = 0; safegrow_look(); pump(300); is_open = 1; safegrow_look();
+    used = 390 * MB; asked = 0;
+    UNTIL(inside_len > 400 * MB);
+    int tight = 0;
+    check(asked >= 1 && inside_len >= 640 * MB && safegrow_solid(&one.id, &tight), "%d asked, %llu", asked, (unsigned long long)inside_len / MB);
+    pump(400);
+    pthread_mutex_lock(&mu); below_left = 520 * MB; used = inside_len - 20 * MB; pthread_mutex_unlock(&mu);
+    l = file_len(); n = asked; pump(500);
+    check(file_len() == l && asked == n && safegrow_solid(&one.id, &tight) && tight, "no room below: its file stays, and it says that little is left");
+    big = 500 * MB; pthread_create(&t, NULL, wants, &big); pump(300); pthread_join(t, &took);
+    check(*(double *)took < 1000, "nobody waits for room that can't be: %.0f ms", *(double *)took);
+    pthread_mutex_lock(&mu); below_left = 20 * GB; pthread_mutex_unlock(&mu);
+    UNTIL(file_len() > l);
+    check(file_len() > l, "and it goes on when there is");
+
+    /* root can't, or says something that can't be */
+    static const char *const how[] = { "", "in use", "no helper", "a number that isn't one", "less than there was" };
+    for (int r = 1; r <= 4; r++) {
+        opened(128 * MB, 100 * GB); refuse = r;
+        UNTIL(asked >= 2);
+        check(asked >= 2 && inside_len == 128 * MB && safegrow_more("/media/ana/Papers") > 97.0 * (double)GB, "%s: it isn't taken for larger, and asked again", how[r]);
+        refuse = 0;
+        UNTIL(inside_len > 128 * MB);
+        check(inside_len == 2 * GB, "%s: and then it grows", how[r]);
+    }
+    check(!safegrow_reply(0, "OK", "1") && !safegrow_reply(987654, "OK", "1"), "somebody else's answer");
+
+    /* its file was moved and another one is at its path: that one is never touched */
+    char aside[320], other[320];
+    snprintf(aside, sizeof aside, "%s/aside", dir);
+    opened(128 * MB, 100 * GB); refuse = 1; pump(100);
+    if (rename(file, aside) || !(f = fopen(file, "w")) || fclose(f)) return 1;
+    used = inside_len; refuse = 0;
+    pump(700);
+    check(file_len() == 0, "the other file: %llu", (unsigned long long)file_len());
+    snprintf(other, sizeof other, "%s/x", dir);
+    if (unlink(file) || symlink(aside, file)) return 1;
+    struct stat a0, a1; stat(aside, &a0); pump(600); stat(aside, &a1);
+    check(a0.st_size == a1.st_size, "nor through a link");
+    if (unlink(file) || rename(aside, file)) return 1;
+
+    /* closing: from hold on its file stays as it is; if it didn't close it goes on */
+    opened(128 * MB, 100 * GB);
+    UNTIL(inside_len == 2 * GB);
+    safegrow_hold(&one.id);
+    l = file_len(); used = inside_len; pump(500);
+    check(file_len() == l, "held: %llu", (unsigned long long)file_len());
+    big = 5 * GB; pthread_create(&t, NULL, wants, &big); pump(50); pthread_join(t, &took);
+    check(*(double *)took < 200, "who asks for room isn't kept");
+    safegrow_go(&one.id);
+    UNTIL(file_len() > l);
+    check(file_len() > l, "it didn't close: it goes on");
+    /* and the cut: only of a safe that is closed, of that file, and only shorter */
+    safegrow_hold(&one.id);
+    int fd = safegrow_open_file(&one);
+    l = file_len();
+    check(fd >= 0 && safegrow_cut(&one, fd, 200 * MB) == -1 && file_len() == l, "open: never");
+    is_open = 0;
+    check(safegrow_cut(&one, fd, 0) == -1 && safegrow_cut(&one, fd, 900 * GB) == -1 && safegrow_cut(&one, -1, 200 * MB) == -1 && file_len() == l, "only shorter");
+    check(!safegrow_cut(&one, fd, 200 * MB) && file_len() == OFF + 200 * MB, "%llu", (unsigned long long)file_len());
+    close(fd);
+    check(safegrow_cut_at(&one) == 0, "its folder isn't that mapping's: nothing is cut");
+    /* one of the other kind, or opened only to be read, is never followed */
+    for (int k = 0; k < 3; k++) {
+        opened(128 * MB, 100 * GB); is_open = 0; safegrow_look(); pump(300);
+        if (truncate(file, (off_t)(OFF + 128 * MB))) return 1;
+        if (k == 0) one.grows = 0; else if (k == 1) one.readonly = 1; else one.max = 0;
+        used = inside_len = 128 * MB; is_open = 1; asked = 0; safegrow_look(); pump(400);
+        check(!asked && file_len() == OFF + 128 * MB && !safegrow_more("/media/ana/Papers"), "%d: left alone", k);
+    }
+    unlink(file); rmdir(dir);
+    printf("safe-grow-test: %d checks, %d failed\n", total, fails);
+    return fails != 0;
+}

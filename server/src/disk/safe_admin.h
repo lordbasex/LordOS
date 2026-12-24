@@ -63,6 +63,7 @@ typedef struct {
     int (*inside)(int top, uint64_t *avail, uint64_t *free_);                 /* bytes: what the person can still write; and all that is free */
     int (*holes)(unsigned minor, const SafeId *id);                           /* 1 the disk below keeps holes */
     int (*end)(int top, uint64_t *bytes);                                     /* where what it uses ends (safemap.h) */
+    int (*beyond)(int dev, uint64_t bytes);                                   /* after the unmount: 0 nothing it needs is past there, 1 something is */
     int (*fs_free)(int dev, uint64_t *bytes);                                 /* free, as its superblock says after the unmount */
     int (*sync)(int dev);
 } SafeGrowSys;

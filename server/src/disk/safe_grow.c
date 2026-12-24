@@ -163,7 +163,32 @@ static int g_holes(unsigned mi, const SafeId *id) {
     if (fd >= 0) close(fd);
     return r;
 }
-static int g_end(int top, uint64_t *n) { return safemap_end(top, n); }
+static int g_end(int top, uint64_t *n) { return safemap_end(top, n, NULL); }
+/* ext4's list of groups, right after its superblock: of each group that stays, its two bitmaps and its table of files are before the cut; and each one that goes
+ * has no file. Only numbers that are compared; a layout that isn't the one mkfs.ext4 gives a safe isn't cut */
+static int g_beyond(int dev, uint64_t bytes) {
+    uint8_t s[4096] __attribute__((aligned(4096))), d[4096] __attribute__((aligned(4096)));
+#define U32(b, o) ((uint64_t)(b)[o] | (uint64_t)(b)[(o) + 1] << 8 | (uint64_t)(b)[(o) + 2] << 16 | (uint64_t)(b)[(o) + 3] << 24)
+#define U16(b, o) ((uint64_t)(b)[o] | (uint64_t)(b)[(o) + 1] << 8)
+    if (pread(dev, s, sizeof s, 0) != (ssize_t)sizeof s) return -EIO;
+    const uint8_t *b = s + 1024;
+    const uint64_t incompat = U32(b, 0x60), per = U32(b, 0x20), files = U32(b, 0x28), isize = U16(b, 0x58), dsize = incompat & 0x80 ? U16(b, 0xfe) : 32;
+    const uint64_t blocks = U32(b, 4) | (incompat & 0x80 ? U32(b, 0x150) << 32 : 0), cut = bytes / 4096;
+    if (U16(b, 0x38) != 0xef53 || U32(b, 0x18) != 2 || U32(b, 0x14) || per != 32768 || !files || files > 32768 || (isize != 256 && isize != 128) || (dsize != 64 && dsize != 32) ||
+        (incompat & 0x10) || blocks / per > SAFE_GROW_MAX / 4096 / 32768) return -EUCLEAN;      /* (0x10: the list is in pieces, meta_bg) */
+    const uint64_t groups = (blocks + per - 1) / per, table = (files * isize + 4095) / 4096;
+    for (uint64_t g = 0; g < groups; g++) {
+        const size_t at = (size_t)(g * dsize % 4096);
+        if (!at && pread(dev, d, sizeof d, (off_t)(4096 + g * dsize)) != (ssize_t)sizeof d) return -EIO;
+        const uint8_t *x = d + at;
+        const uint64_t hi = dsize == 64, bb = U32(x, 0) | (hi ? U32(x, 0x20) << 32 : 0), ib = U32(x, 4) | (hi ? U32(x, 0x24) << 32 : 0), it = U32(x, 8) | (hi ? U32(x, 0x28) << 32 : 0);
+        const uint64_t none = U16(x, 0x0e) | (hi ? U16(x, 0x2e) << 16 : 0);
+        if (g * per < cut ? bb >= cut || ib >= cut || it >= cut || table > cut - it : !(U16(x, 0x12) & 1) && none != files) return 1;      /* 1: INODE_UNINIT */
+    }
+#undef U32
+#undef U16
+    return 0;
+}
 static int g_fs_free(int dev, uint64_t *n) { return safe_super(dev, NULL, n); }
 /* the mapping's own, which goes down to the file */
 static int g_sync(int dev) { return fsync(dev) ? -errno : 0; }
@@ -171,7 +196,7 @@ static int g_sync(int dev) { return fsync(dev) ? -errno : 0; }
 #ifndef SAFE_TEST
 static
 #endif
-const SafeGrowSys safe_grow_kernel = { g_loop, g_file, g_capacity, g_loop_size, g_numbers, g_inner, safe_load_inner, g_resize, g_inside, g_holes, g_end, g_fs_free, g_sync };
+const SafeGrowSys safe_grow_kernel = { g_loop, g_file, g_capacity, g_loop_size, g_numbers, g_inner, safe_load_inner, g_resize, g_inside, g_holes, g_end, g_beyond, g_fs_free, g_sync };
 const SafeGrowSys *safe_grow_sys = &safe_grow_kernel;
 
 /* ---- the action ---- */
@@ -258,7 +283,7 @@ out:
 
 /* ---- the cut at closing (safe_end.c safe_end_to; SAFE_CUT_ON) ---- */
 
-/* The number comes from lord-server, so it is anybody's. It is taken only if nothing that the file system uses is past it, by the kernel's own word; if it isn't more
+/* The number comes from lord-server, so it is anybody's. It is taken only if nothing that the file system uses is past it, by the kernel's own word while it is mounted and by its own list of groups after; if it isn't more
  * than the file has; and if what it gives back is worth it. After the unmount the free space has to be what it was here: if something was
  * written in between, it isn't cut this time. Nothing that is in use is ever moved */
 static uint64_t free_before;
@@ -282,6 +307,7 @@ static int cut_after(const SafeMap *m, int dev, uint64_t cut) {
     int e;
     SAFE_STEP(50);
     if (safe_grow_sys->fs_free(dev, &now) || now != free_before) return 0;
+    if ((e = safe_grow_sys->beyond(dev, cut))) { if (e < 0) safe_failed("looking past the cut", e); return 0; }
     snprintf(dm, sizeof dm, "dm-%u", m->minor);
     snprintf(blocks, sizeof blocks, "%llu", (unsigned long long)(cut / 4096));
     const char *const ck[] = { "-p", "-f", FSTOOL_FD_PATH, NULL }, *const rs[] = { FSTOOL_FD_PATH, blocks, NULL };

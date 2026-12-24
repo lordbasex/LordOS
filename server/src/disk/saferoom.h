@@ -20,7 +20,7 @@
 #define SAFE_CUT_ON 0
 #endif
 /* With less than this inside, who writes waits while it grows: on a disk that keeps holes, and on one where every byte ahead is really written (sticks) */
-#define SAFE_GROW_LOW (768ull << 20)
+#define SAFE_GROW_LOW (1024ull << 20)
 #define SAFE_GROW_LOW_FULL (192ull << 20)
 #define SAFE_CUT_LEAST (64ull << 20)        /* less than this isn't worth a check and a cut */
 
