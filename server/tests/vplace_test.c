@@ -85,6 +85,7 @@ static void placed(void) {
 
 static const char *why_of(const char *path, int existing) { char r[PATH_MAX]; unsigned w; const char *e = vplace_check(path, existing, r, sizeof r, &w); return e ? e : ""; }
 
+static int in_docs(const char *dir) { size_t n = strlen(P("Docs")); return !strncmp(dir, P("Docs"), n) && (!dir[n] || dir[n] == '/'); }
 static void test_places(void) {
     fresh();
     const char *w;
@@ -109,6 +110,17 @@ static void test_places(void) {
     char r[PATH_MAX];
     ok(!symlink(P("Docs/there.kdbx"), P("link.kdbx")) && !vplace_check(P("link.kdbx"), 1, r, sizeof r, NULL) && !strcmp(r, P("Docs/there.kdbx")), "a link is followed once, to the file");
     ok(!symlink("/etc", P("etc")) && !strcmp(why_of(P("etc/a.kdbx"), 0), "outside"), "a link out of the home");
+    /* a folder a virtual machine has: refused when it is chosen, and again when it is used */
+    vplace_set_shared(in_docs);
+    ok(!strcmp(why_of(P("Docs/a.kdbx"), 0), "shared") && !strcmp(why_of(P("Docs/there.kdbx"), 1), "shared") && !strcmp(why_of(P("a.kdbx"), 0), ""), "a folder a machine has");
+    vplace_set_shared(NULL);
+    unsigned c1 = vplace_candidate(P("Docs/there.kdbx"), 1, &w, j, sizeof j), c2 = vplace_candidate(P("Docs/new.kdbx"), 0, &w, j, sizeof j), c3 = vplace_candidate(P("Docs/new2.kdbx"), 0, &w, j, sizeof j);
+    ok(c1 && c2 && c3 && good(with("new", c2, body(1, "n"))) && good(check_new(c2)), "chosen, and one made");
+    vplace_set_shared(in_docs);
+    ok(err(use(c1, "kdbx", "leave"), "shared") && err(use(c2, "kdbx", "leave"), "shared") && err(with("new", c3, body(1, "n")), "shared") && !there(P("Docs/new2.kdbx")), "given to a machine since then: not used, and nothing made in it");
+    ok(strstr(ask("{\"op\":\"where\"}"), "\"state\":\"none\"") != NULL, "the vault is where it was");
+    vplace_set_shared(NULL);
+    unlink(P("Docs/new.kdbx"));
     unsigned t = vplace_suggested("Contraseñas", "Contraseñas.kdbx", &w, j, sizeof j);
     ok(t && strstr(j, "\"folder\":\"~/Contraseñas\"") && !there(P("Contraseñas")), "suggested; nothing made yet");
     ok(!vplace_suggested("../x", "a", &w, j, sizeof j) && !vplace_suggested("a/b", "a", &w, j, sizeof j) && !vplace_suggested(".x", "a", &w, j, sizeof j), "only plain names");

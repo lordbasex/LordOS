@@ -40,6 +40,9 @@ void vplace_handle(const char *json, size_t len, char *rep, size_t rcap, int *ou
 /* Why a place can't be used, as a code for the interface (place.<code> in the catalogs), or NULL when it can. existing:
  * the file must be there (a vault the person has) or must not (a new one). real: the path to use. */
 const char *vplace_check(const char *path, int existing, char *real, size_t n, unsigned *warn);
+/* Asked for every place (any thread): 1 when this folder, or one it is in, is given to a virtual machine (vm_dir_shared). Set
+ * by ui/js_vm.c */
+void vplace_set_shared(int (*fn)(const char *dir));
 /* The place the person just chose, checked: its number (> 0), or 0 with *why. It is good for 15 minutes and one use. */
 unsigned vplace_candidate(const char *path, int existing, const char **why, char *json, size_t jn);
 /* <home>/<folder>/<name>: the suggested place. Both are plain names; the folder is made when it is used. */

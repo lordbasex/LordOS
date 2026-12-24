@@ -107,6 +107,7 @@
 #include "../vm/vmiso.h"
 #include "../vm/vmkeysrv.h"
 #include "../vault/vclient.h"
+#include "../vault/vplace.h"
 #include "../vm/vmexport.h"
 #include "../keyboard.h"
 #include "../pkg/crypto.h"
@@ -1467,6 +1468,8 @@ static int share_writable_ok(const char *path) {
 }
 /* the Passwords vault's file isn't shared with a machine in any way, not to read either (AGENTS.md "Passwords on a .kdbx", K3) */
 static int share_vault(const char *path) { char real[PATH_MAX]; return realpath(path, real) && fsops_vault_file_in(real); }
+/* and the vault isn't put in a folder a machine has (vplace_check asks, from any thread) */
+static int vault_shared(const char *dir) { char lib[PATH_MAX]; return !library(lib, sizeof lib, 0) && vm_dir_shared(lib, dir); }
 static int machine_shares_ok(const char *dir) {
     VmMachine m;
     char err[256];
@@ -6884,6 +6887,7 @@ static const JSCFunctionListEntry funcs[] = {
 };
 
 void js_vm_register(JSContext *c, JSValue lord) {
+    vplace_set_shared(vault_shared);
     vst.force = 1;                      /* a new JS context: it gets the machines' state at the next turn */
     JSValue o = JS_NewObject(c);
     JS_SetPropertyFunctionList(c, o, funcs, sizeof funcs / sizeof funcs[0]);

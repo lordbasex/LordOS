@@ -242,6 +242,9 @@ static int fs_local(const char *fs) {
     return 0;
 }
 
+static int (*_Atomic shared_fn)(const char *dir);
+void vplace_set_shared(int (*fn)(const char *)) { shared_fn = fn; }
+
 const char *vplace_check(const char *path, int existing, char *real, size_t n, unsigned *warn) {
     char dir[PATH_MAX], rdir[PATH_MAX], point[PATH_MAX], fs[64], cloud[PATH_MAX + 16];
     const char *name = path ? base_of(path) : NULL;
@@ -274,7 +277,8 @@ const char *vplace_check(const char *path, int existing, char *real, size_t n, u
     if (fsops_protected(rdir)) return "protected";
     char and[PATH_MAX + 16];
     snprintf(and, sizeof and, "%s/Android", g_home);
-    if (under(rdir, and)) return "shared";
+    int (*sh)(const char *) = shared_fn;
+    if (under(rdir, and) || (sh && sh(rdir))) return "shared";
     if (stat(rdir, &st) || !S_ISDIR(st.st_mode)) return "nofolder";
     if (st.st_uid != geteuid() || (st.st_mode & S_IWOTH && strcmp(fs, "vfat") && strcmp(fs, "exfat") && strncmp(fs, "ntfs", 4) && strcmp(fs, "fuseblk"))) return "others";
     if (faccessat(AT_FDCWD, rdir, W_OK | X_OK, AT_EACCESS)) return "readonly";
@@ -972,10 +976,9 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
          * was copied here: a move) or "leave" */
         const char *kind = str(d, "kind"), *before = str(d, "before");
         if (!c || (!c->existing && !c->made)) { answer(rep, rn, "gone"); return; }
-        if (c->existing) {
-            char real[PATH_MAX];
-            if ((why = vplace_check(c->path, 1, real, sizeof real, NULL)) || strcmp(real, c->path)) { answer(rep, rn, why ? why : "gone"); return; }
-        }
+        /* again now, for one made here too: a folder may have been given to a machine since it was chosen */
+        char real[PATH_MAX];
+        if ((why = vplace_check(c->path, 1, real, sizeof real, NULL)) || strcmp(real, c->path)) { answer(rep, rn, why ? why : "gone"); return; }
         Where was = R.now, old = R.old;
         long long od = R.old_date;
         int had_default = !was.path[0];
