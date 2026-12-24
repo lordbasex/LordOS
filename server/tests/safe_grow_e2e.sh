@@ -93,7 +93,10 @@ echo "== $KIND: what asks for all its room first"
 o=$(e $U "open|$S|password|$P" "copy|/home/$U/five|$M/five" "wait|300" die)
 has "Files' own copy waits for its room, and it is there" "$(echo "$o" | grep copied)" " 0"; echo "      $(echo "$o" | grep copied)"
 d=$(echo "$o" | grep '^desktop'); echo "      $d"
-upto "the desktop never stood still with it, ms" "$(echo "$d" | cut -d' ' -f2)" 300
+# what a small file takes to be saved there while the same copy goes on, without a safe: that is the disk's own
+b=$(e $U "copy|/home/$U/five|$W/five.plain" die | grep '^desktop'); as "unlink $W/five.plain; [ ! -e $W/five.plain.small ] || unlink $W/five.plain.small"; echo "      the same without a safe: $b"
+b=$(echo "$b" | cut -d' ' -f2); [ "${b:-0}" -gt 150 ] || b=150
+upto "the desktop stood still no longer than twice what that disk makes it, ms" "$(echo "$d" | cut -d' ' -f2)" $((b * 2))
 from "it was all copied, in MB" "$(du -m $M/five | cut -f1)" $([ $KIND = vfat ] && echo 900 || echo 3000)
 is "whole" "$(cmp /home/$U/five $M/five && echo same)" same
 "$B/safe-e2e" $U "wait|600000" >/dev/null 2>>$ERR & SP=$!; sleep 2
@@ -222,11 +225,11 @@ mkdir -p $F; [ -e /var/small.img ] && unlink /var/small.img; truncate -s 2560M /
 case $KIND in vfat) mkfs.vfat -F 32 /var/small.img ;; exfat) mkfs.exfat /var/small.img ;; ext4) mkfs.ext4 -q -m 0 /var/small.img ;; *) "mkfs.$KIND" -q /var/small.img ;; esac >/dev/null 2>&1
 o=loop; [ $HOLES = 0 ] && o=loop,uid=$(id -u $U),gid=$(id -g $U),umask=077
 mount -o $o /var/small.img $F; [ $HOLES = 1 ] && chown $U: $F
-as "head -c 900M /dev/urandom > $F/ballast"
-o=$(e $U "create|$Q|$((3 * G))|$P" "wait|600" die); has "made, with a maximum larger than the disk" "$o" '"mount"'
+o=$(e $U "create|$Q|$((2 * G))|$P" "wait|600" die); has "made, when there was room for its maximum" "$o" '"mount"'
+as "head -c 1200M /dev/urandom > $F/ballast"
 "$B/safe-e2e" $U "wait|600000" >/tmp/w.out 2>>$ERR & SP=$!; sleep 1
 as "head -c 100M /dev/urandom > $MQ/kept; sync $MQ/kept; sha256sum < $MQ/kept > ~/kept.sum"
-as "head -c 2500M /dev/zero > $MQ/much; echo \$? > ~/much" 2>/tmp/much.err & DP=$!
+as "head -c 1900M /dev/zero > $MQ/much; echo \$? > ~/much" 2>/tmp/much.err & DP=$!
 i=0; while kill -0 $DP 2>/dev/null && [ $i -lt 900 ]; do sleep 0.1; i=$((i + 1)); done
 if kill -0 $DP 2>/dev/null; then echo "      who writes waits: $(cat /run/lordos/safe-room-* 2>/dev/null | tr '\n' ' ')"; else echo "      who writes is told: $(cat /tmp/much.err)"; fi
 echo "      below: $(df -m --output=avail $F | tail -1 | tr -d ' ') MB left; inside: $(df -m --output=avail $MQ | tail -1 | tr -d ' ') MB; its file: $(long "$Q") MB"

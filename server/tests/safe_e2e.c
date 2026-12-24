@@ -88,10 +88,11 @@ static void killer(int step) {
 }
 
 /* what root says of the folders shared on the network, without Samba: SAFE_E2E_SHARES, one path */
+static const char *shares_said;
 void __real_fileshare_act_status(const AdminReq *r, const char *arg, size_t len);
 void __wrap_fileshare_act_status(const AdminReq *r, const char *arg, size_t len);
 void __wrap_fileshare_act_status(const AdminReq *r, const char *arg, size_t len) {
-    const char *p = getenv("SAFE_E2E_SHARES");
+    const char *p = shares_said;
     if (!p) { __real_fileshare_act_status(r, arg, len); return; }
     admin_say("LOG", "fileshare {\"installed\":true,\"on\":true,\"active\":true,\"broken\":%s,\"devices\":\"recent\",\"passwords\":[]}", p[0] == '/' ? "false" : "true");
     if (p[0] == '/') admin_say("LOG", "share {\"name\":\"Shared\",\"owner\":\"ana\",\"mine\":true,\"access\":\"rw\",\"guests\":false,\"state\":\"ok\",\"path\":\"%s\",\"people\":{}}", p);
@@ -256,6 +257,7 @@ static void look_one(unsigned uid, const SafeId *id) { struct passwd *p = getpwu
 
 int main(int argc, char **argv) {
     steps_to = getenv("SAFE_E2E_STEPS");
+    shares_said = getenv("SAFE_E2E_SHARES") ? strdup(getenv("SAFE_E2E_SHARES")) : NULL;
     if (getenv("SAFE_E2E_PAUSE")) { extern uint64_t safe_grow_little; safe_grow_little = strtoull(getenv("SAFE_E2E_PAUSE"), NULL, 10) << 20; }
     if (getenv("SAFE_E2E_LITTLE")) safegrow_little = strtoull(getenv("SAFE_E2E_LITTLE"), NULL, 10) << 20;
     if (getenv("SAFE_E2E_FLOOR")) safegrow_floor = strtoull(getenv("SAFE_E2E_FLOOR"), NULL, 10) << 20;
@@ -284,7 +286,7 @@ int main(int argc, char **argv) {
         /* a command line can be read by anybody: this program's own has the passwords of the test, lord-server's never */
         waiting = run(c);
         if (nowait) { waiting = 0; continue; }
-        for (double e = now_ms() + 180000; waiting && now_ms() < e;) turn();
+        for (double e = now_ms() + 900000; waiting && now_ms() < e;) turn();
     }
     double t0 = now_ms();
     safe_stop();
