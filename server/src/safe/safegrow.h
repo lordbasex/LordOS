@@ -26,7 +26,7 @@ double safegrow_more(const char *real);         /* what the safe that path is in
 void   safegrow_room(const char *real, uint64_t n);
 /* what goes in it is known, and it is asked for with room: no space ahead, so it ends as long as what it holds (safe.c do_shrink) */
 void   safegrow_exact(const SafeId *id);
-/* on a disk without holes, so its space below is really taken: 1; and *tight, whether little is left inside and it can still grow */
+/* on a disk without holes (safedm.h), so its space below is really taken: 1; and *tight, whether little is left inside and it can still grow */
 int    safegrow_solid(const SafeId *id, int *tight);
 
 /* Closing, on the thread of the request. hold: nothing makes it longer from here on (go: it goes on, it didn't close). cut_at: where root can cut, or 0;
@@ -42,7 +42,7 @@ int    safegrow_cut(const SafeOpen *s, int fd, uint64_t bytes);
 
 /* pure, for the tests: how long the data should be, or len when it is fine. avail and files: what is left inside; want: bytes about to be written; rate: how many
  * a second it has been filling by */
-uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rate, int holes, int exact);
+uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rate, int kind, int exact);
 
 #ifdef SAFE_TEST
 extern int (*safegrow_inside)(const char *mount, uint64_t *used, uint64_t *avail, uint64_t *files);

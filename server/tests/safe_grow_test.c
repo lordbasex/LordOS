@@ -24,7 +24,7 @@ static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &
 
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static SafeOpen one;
-static int is_open, holes = 1, woken, asked, last_id, refuse, waits;
+static int is_open, holes = SAFE_HOLES, woken, asked, last_id, refuse, waits;
 static uint64_t inside_len, used, files = 1000000, below_left = 500 * GB;     /* what its file system has; what is used in it */
 static char arg[128], action[32];
 
@@ -76,7 +76,7 @@ static void opened(uint64_t len, uint64_t max) {
     one = (SafeOpen){ .id = { major(st.st_dev), minor(st.st_dev), st.st_ino }, .maj = 254, .min = 3, .grows = 1, .off = OFF, .max = max };
     snprintf(one.file, sizeof one.file, "%s", file);
     snprintf(one.mount, sizeof one.mount, "/media/ana/Papers");
-    inside_len = len; used = 36 * MB; files = 1000000; below_left = 500 * GB; refuse = asked = waits = 0; holes = 1;
+    inside_len = len; used = 36 * MB; files = 1000000; below_left = 500 * GB; refuse = asked = waits = 0; holes = SAFE_HOLES;
     is_open = 1;
     safegrow_look();
 }
@@ -91,19 +91,19 @@ int main(void) {
 #define RND(n) ((((uint64_t)rand_r(&seed) << 31) ^ (uint64_t)rand_r(&seed)) % (n))
     for (int i = 0; i < 400000; i++) {
         uint64_t max = (RND(16384) + 1) * 64 * MB, len = (RND(max / 4096) + 1) * 4096, us = RND(len + 1), av = RND(len - us + 1), fi = RND(3) ? 1000000 : RND(9000), want = RND(3) ? 0 : RND(200 * GB);
-        int h = (int)RND(2), ex = !RND(4);
+        int h = (int)RND(3), ex = !RND(4);
         uint64_t rate = RND(3) ? 0 : RND(4 * GB);
         uint64_t to = safegrow_target(len, max, us, av, fi, want, rate, h, ex);
         if (to < len || to > max || to % 4096) { check(0, "len %llu max %llu -> %llu", (unsigned long long)len, (unsigned long long)max, (unsigned long long)to); break; }
-        if (to < max && av + (to - len) < want + (ex ? 32 * MB : h ? GB : 96 * MB)) { check(0, "not enough: %llu + %llu, %llu wanted", (unsigned long long)av, (unsigned long long)(to - len), (unsigned long long)want); break; }
+        if (to < max && av + (to - len) < want + (ex ? 32 * MB : h == 2 ? GB : 96 * MB)) { check(0, "not enough: %llu + %llu, %llu wanted", (unsigned long long)av, (unsigned long long)(to - len), (unsigned long long)want); break; }
         if (to < max && fi < 4096 && to < len + 256 * MB) { check(0, "no room for more files"); break; }
     }
     total++;
-    check(safegrow_target(128 * MB, 100 * GB, 36 * MB, 92 * MB, 30000, 0, 0, 1, 0) == 2 * GB, "a new one: 2 GB and not a little more, which would leave ext4's tables of the next 2 at its end");
-    check(safegrow_target(128 * MB, 3 * GB, 36 * MB, 92 * MB, 30000, 0, 0, 0, 0) == 304 * MB, "on a stick, 256 MB ahead: %llu", (unsigned long long)safegrow_target(128 * MB, 3 * GB, 36 * MB, 92 * MB, 30000, 0, 0, 0, 0) / MB);
-    check(safegrow_target(256 * MB, 3 * GB, 36 * MB, 200 * MB, 30000, 0, 0, 0, 0) == 256 * MB, "and nothing while there is some");
+    check(safegrow_target(128 * MB, 100 * GB, 36 * MB, 92 * MB, 30000, 0, 0, SAFE_HOLES, 0) == 2 * GB, "a new one: 2 GB and not a little more, which would leave ext4's tables of the next 2 at its end");
+    check(safegrow_target(128 * MB, 3 * GB, 36 * MB, 92 * MB, 30000, 0, 0, SAFE_WRITTEN, 0) == 432 * MB, "on a FAT32 stick, 384 MB ahead: %llu", (unsigned long long)safegrow_target(128 * MB, 3 * GB, 36 * MB, 92 * MB, 30000, 0, 0, SAFE_WRITTEN, 0) / MB);
+    check(safegrow_target(256 * MB, 3 * GB, 36 * MB, 200 * MB, 30000, 0, 0, SAFE_WRITTEN, 0) == 256 * MB, "and nothing while there is some");
 
-    check(safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 600 * MB, 1, 0) >= 22 * GB && safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 0, 1, 0) == 20 * GB, "filled fast: twelve seconds of it ahead");
+    check(safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 600 * MB, SAFE_HOLES, 0) >= 22 * GB && safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 0, SAFE_HOLES, 0) == 20 * GB, "filled fast: twelve seconds of it ahead");
 
     char dir[] = "/var/tmp/lordos-safegrow-XXXXXX";
     if (!mkdtemp(dir)) return 1;
@@ -172,9 +172,9 @@ int main(void) {
     /* a stick: root is asked first when little is left, and again when the file is longer; its disk is full */
     opened(400 * MB, 3 * GB); holes = 0; is_open = 0; safegrow_look(); pump(300); is_open = 1; safegrow_look();
     used = 390 * MB; asked = 0;
-    UNTIL(inside_len >= 640 * MB);
+    UNTIL(inside_len >= 700 * MB);
     int tight = 0;
-    check(asked >= 1 && inside_len >= 640 * MB && safegrow_solid(&one.id, &tight), "%d asked, %llu", asked, (unsigned long long)inside_len / MB);
+    check(asked >= 1 && inside_len >= 700 * MB && safegrow_solid(&one.id, &tight), "%d asked, %llu", asked, (unsigned long long)inside_len / MB);
     pump(400);
     pthread_mutex_lock(&mu); below_left = 520 * MB; used = inside_len - 20 * MB; pthread_mutex_unlock(&mu);
     l = file_len(); n = asked; pump(500);

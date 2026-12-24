@@ -159,7 +159,7 @@ static int g_inside(int top, uint64_t *avail, uint64_t *free_) {
 }
 static int g_holes(unsigned mi, const SafeId *id) {
     struct statfs s;
-    int fd = safe_room_sys->below(mi, id), r = fd >= 0 && !fstatfs(fd, &s) && safedm_holes((unsigned long)s.f_type);
+    int fd = safe_room_sys->below(mi, id), r = fd >= 0 && !fstatfs(fd, &s) ? safedm_holes((unsigned long)s.f_type) : SAFE_HOLES;
     if (fd >= 0) close(fd);
     return r;
 }
@@ -202,6 +202,7 @@ const SafeGrowSys *safe_grow_sys = &safe_grow_kernel;
 /* ---- the action ---- */
 
 #define GROW_LOOK_MS 20
+#define GROW_STILL_MS 1500
 #define GROW_WAIT_MS 60000                  /* 256 MB on a slow FAT32 stick */
 static int thaw(int top, int h) {
     int e = 0;
@@ -220,7 +221,7 @@ void safe_act_grow(const AdminReq *r, const char *arg, size_t len) {
     uint64_t off = 0, size = 0, have = 0, was = 0, to = 0;
     unsigned lmaj = 0, lmin = 0;
     uint64_t avail = 0, all = 0;
-    int loop = -1, h = -1, top = -1, frozen = 0, e = 0, waits = 0, asked = 0;
+    int loop = -1, h = -1, top = -1, frozen = 0, e = 0, waits = 0, asked = 0, kind = SAFE_HOLES;
     const SafeRoomSys *k = safe_room_sys;
     const char *step = NULL;
     if (len > 80 || safedm_id(arg, &id)) { no("numbers"); return; }
@@ -238,16 +239,21 @@ void safe_act_grow(const AdminReq *r, const char *arg, size_t len) {
     DO("the loop device's size", g->loop_size(loop, &have));
     /* 0 little room is left inside: who writes waits until there is more (FIFREEZE, as in safe_room.c, with the same mark and the same lock). lord-server is
      * making the file longer at the same time, which on a stick without holes takes a while */
-    if (have / 512 < m.sectors && !g->inside(top, &avail, &all) && avail < (g->holes(m.minor, &id) ? SAFE_GROW_LOW : SAFE_GROW_LOW_FULL)) {
+    if (have / 512 < m.sectors && !g->inside(top, &avail, &all) && avail < saferoom_grow_low(kind = g->holes(m.minor, &id))) {
         k->signals();
         s->mark(h, r->uid);
         if ((e = s->freeze(top, 1))) { s->mark(h, 0); step = "freezing it"; goto out; }        /* (its keeper, if there was one, had this lock) */
         waits = 1;
         SAFE_STEP(44);
         admin_say("LOG", "frozen");                              /* i18n-ok */
-        for (int t = 0, stuck = 0; size <= off + have; t += GROW_LOOK_MS) {
+        /* until there is a good deal more, or as much as there can be, or it hasn't got longer for a while: whoever makes it longer has ended */
+        const uint64_t enough = have + saferoom_grow_step(kind) < m.sectors * 512 ? have + saferoom_grow_step(kind) : m.sectors * 512;
+        uint64_t last = size;
+        for (int t = 0, still = 0, stuck = 0; size < off + enough && (size <= off + have || still < GROW_STILL_MS); t += GROW_LOOK_MS) {
             if (t >= GROW_WAIT_MS || k->wait(GROW_LOOK_MS) || k->orphan() || (stuck = k->stuck() ? stuck + 1 : 0) * GROW_LOOK_MS >= 1000) { asked = 1; break; }
             if ((e = g->file(m.minor, &id, &size))) { step = "its file"; goto out; }
+            still = size == last ? still + GROW_LOOK_MS : 0;
+            last = size;
         }
     }
     /* 1 only ever longer: a file that somebody made shorter is not followed */

@@ -105,9 +105,10 @@ static inline int safedm_range_ok(uint64_t off, uint64_t len, uint64_t size) {
 static inline int safedm_max_ok(uint64_t max, uint64_t len) { return !max || (!(max % SAFE_SECTOR_SIZE) && max >= len && max <= SAFE_GROW_MAX); }
 
 /* a file on it can have holes, which take nothing: the others (FAT32, exFAT, NTFS as LordOS mounts it) write every byte it gets longer by */
+enum { SAFE_WRITTEN, SAFE_TAKEN, SAFE_HOLES };      /* what a longer file costs there: every byte written (FAT32); its space taken, at once (exFAT, NTFS); nothing */
 static inline int safedm_holes(unsigned long type) {
     type &= 0xffffffffUL;
-    return type == 0xEF53 || type == 0x9123683E || type == 0x58465342 || type == 0xF2F52010;
+    return type == 0xEF53 || type == 0x9123683E || type == 0x58465342 || type == 0xF2F52010 ? SAFE_HOLES : type == 0x2011BAB0 || type == 0x7366746e ? SAFE_TAKEN : SAFE_WRITTEN;
 }
 
 /* "dm-N": the only kind of name fstool.c takes besides a partition's, and only with a safe's uuid */

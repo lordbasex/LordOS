@@ -59,7 +59,7 @@ static struct {
     uint64_t fs, fs_after, inner_len, inner_next, inner_max, loop_size, resized;   /* a safe that grows: its ext4; the inner table; the loop device */
     char mk_args[512];
     int in_open, in_of, ro;
-    uint64_t avail, all, end, free_later, grows_to; int looks_to_grow, no_holes, end_fails, rs, sync_no, past;    /* room inside; where what is used ends; free after the unmount */
+    uint64_t avail, all, end, free_later, grows_to, pieces, pieces_end; int looks_to_grow, no_holes, end_fails, rs, sync_no, past;    /* room inside; where what is used ends; free after the unmount */
     char tool[64], tool_args[256];
 } K;
 static const uint8_t KEY[64] = "0123456789abcdef0123456789abcdef-the-volume-key-of-this-test-xx";
@@ -248,13 +248,13 @@ static int r_room(int fd, uint64_t *l, uint64_t *m) { check(fd == F_BELOW, "room
 static int r_stuck(void) { return K.stuck_from && K.looks >= K.stuck_from; }
 static int r_orphan(void) { return K.orphan_at && K.looks >= K.orphan_at; }
 static int cover_at;
-static int r_wait(int ms) { if (cover_at && K.looks == cover_at) map[0].cover = 1; check((map[0].frozen || map[1].frozen) && ms <= 1000, "looked at once a second at least"); K.looks++; return K.looks > 100 || (K.asked_at && K.looks >= K.asked_at); }
+static int r_wait(int ms) { if (cover_at && K.looks == cover_at) map[0].cover = 1; check((map[0].frozen || map[1].frozen) && ms <= 1000, "looked at once a second at least"); K.looks++; return K.looks > 200 || (K.asked_at && K.looks >= K.asked_at); }
 static void r_signals(void) { note_("signals"); }
 static const SafeRoomSys fake_room = { r_below, r_room, r_stuck, r_orphan, r_wait, r_signals };
 
 /* growing: the loop device, the file and the file system below an open one */
 static int g_loop(unsigned mi, const SafeId *id, uint64_t *off) { check(of(mi) && id->ino == 4242, "loop"); if (fail("loop")) return -EIO; if (!K.inner_max) return -EOPNOTSUPP; K.loop_fd = 1; *off = 16777216; return F_LOOP; }
-static int g_file(unsigned mi, const SafeId *id, uint64_t *n) { (void)mi; (void)id; if (fail("file")) return -ESTALE; if (K.grows_to && K.looks >= K.looks_to_grow) K.size = K.grows_to; *n = K.size; return 0; }
+static int g_file(unsigned mi, const SafeId *id, uint64_t *n) { (void)mi; (void)id; if (fail("file")) return -ESTALE; if (K.grows_to && K.looks >= K.looks_to_grow) K.size = K.grows_to; if (K.pieces && (!K.pieces_end || K.size < K.pieces_end) && K.looks) K.size += K.pieces; *n = K.size; return 0; }
 static int g_cap(int l) { check(l == F_LOOP, "cap"); if (fail("capacity")) return -EIO; check(K.size - 16777216 > K.loop_size, "never shorter"); K.loop_size = K.size - 16777216; return 0; }
 static int g_lsize(int l, uint64_t *n) { check(l == F_LOOP, "size"); if (fail("size")) return -EIO; *n = K.loop_size; return 0; }
 static int g_nums(int l, unsigned *a, unsigned *b) { check(l == F_LOOP, "nums"); if (fail("numbers")) return -EIO; *a = 7; *b = 3; return 0; }
@@ -262,7 +262,7 @@ static int g_inner(const char *name, uint64_t *n) { Map *m = find(name); if (fai
 static int g_load(const char *name, uint64_t len, uint64_t max, unsigned a, unsigned b, int ro) { uint64_t was = K.inner_len; int e = o_load_in(name, len, max, a, b, ro); if (!e) check(len > was, "only longer"); return e; }
 static int g_resize(int fd, uint64_t blocks) { check(top(fd) == &map[1] && !map[1].frozen, "the safe's own top folder, and not frozen: ext4 couldn't"); if (fail("resize")) return -ENOSPC; check(map[0].table == T_LINEAR && !map[0].next && blocks * 8 <= K.inner_len, "inside the mapping that is at work: %llu", (unsigned long long)blocks); check(blocks * 4096 >= K.fs, "never smaller"); K.fs = blocks * 4096; K.resized++; return 0; }
 static int g_inside(int fd, uint64_t *a, uint64_t *f) { top(fd); *a = K.avail; *f = K.all; return 0; }
-static int g_holes(unsigned mi, const SafeId *id) { (void)mi; (void)id; return !K.no_holes; }
+static int g_holes(unsigned mi, const SafeId *id) { (void)mi; (void)id; return K.no_holes ? SAFE_WRITTEN : SAFE_HOLES; }
 static int g_end(int fd, uint64_t *n) { top(fd); if (K.end_fails) return -ENOTTY; *n = K.end; return 0; }
 static int g_free(int dev, uint64_t *n) { check(dev == F_DEV && !map[1].mounted, "after the unmount"); *n = K.free_later ? K.free_later : K.all; return 0; }
 static int g_beyond(int dev, uint64_t n) { check(dev == F_DEV && !map[1].mounted && n == 314572800, "beyond"); if (fail("beyond")) return -EIO; return K.past; }
@@ -474,9 +474,14 @@ int main(void) {
     check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && strstr(all_said, "LOG frozen") && K.looks == 4 && !map[1].frozen && !K.mark && !K.hold, "%s: %s", said, K.log);
     { const char *f = strstr(K.log, "freeze "), *in = strstr(K.log, "inner "), *t = strstr(K.log, "thaw "), *z = strstr(K.log, "resize ");
       check(strstr(K.log, "signals ") < f && f < in && in < t && t < z, "frozen, longer, goes on, and then the file system: %s", K.log); }
+    /* a stick, where it gets longer a piece at a time: not at the first one */
+    TIGHT; K.no_holes = 1; K.pieces = 16 << 20;
+    check(!strcmp(GROW_("8.1.4242"), "OK 1191182336") && K.looks == 8, "eight pieces, 128 MB: %s, %d looks", said, K.looks);
+    TIGHT; K.no_holes = 1; K.pieces = 16 << 20; K.pieces_end = (1ull << 30) + (48 << 20);
+    check(!strcmp(GROW_("8.1.4242"), "OK 1107296256") && K.looks > 70 && K.looks < 90, "whoever made it longer ended before: with what there is, a moment later: %s, %d", said, K.looks);
     TIGHT; K.size = 3ull << 30; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !K.looks && !map[1].frozen, "the file is longer already: %s", said);
     GROW; ask(GOLD); K.size = 3ull << 30; K.log[0] = 0; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !strstr(K.log, "freeze"), "with room it never waits: %s", K.log);
-    GROW; ask(GOLD); K.avail = 300ull << 20; K.no_holes = 1; K.size = 3ull << 30; K.log[0] = 0; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !strstr(K.log, "freeze"), "a stick: with less is enough: %s", K.log);
+    GROW; ask(GOLD); K.avail = 150ull << 20; K.no_holes = 1; K.size = 3ull << 30; K.log[0] = 0; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !strstr(K.log, "freeze"), "a stick: with less is enough: %s", K.log);
     TIGHT; K.asked_at = 3; check(!strcmp(GROW_("8.1.4242"), "ERR safe.failed") && !map[1].frozen && !K.mark && !K.hold && !K.resized, "asked to let go (⏏, a sleep, a sign-out): %s", said);
     TIGHT; K.orphan_at = 3; check(!strcmp(GROW_("8.1.4242"), "ERR safe.failed") && !map[1].frozen && !K.mark, "who asked died: %s", said);
     TIGHT; K.stuck_from = 1; check(!strcmp(GROW_("8.1.4242"), "ERR safe.failed") && !map[1].frozen && K.looks <= 52, "the desktop itself waited for it: %d", K.looks);

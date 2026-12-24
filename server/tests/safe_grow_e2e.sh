@@ -30,6 +30,7 @@ as() { su $U -s /bin/sh -c "$1"; }
 until_() { i=0; while [ $i -lt "$1" ] && ! eval "$2"; do sleep 0.1; i=$((i + 1)); done; }
 id $U >/dev/null 2>&1 || useradd -m -s /bin/sh $U
 mkdir -p /run/lordos; : > $ERR
+su $U -s /bin/sh -c 'mkdir -p ~/.config/lordos'
 TMP=/home/$U W=/home/$U HOLES=1 MAXG=16
 case $KIND in ext4) ;; *)
     [ "$KIND" = exfat ] || [ "$KIND" = vfat ] && HOLES=0
@@ -93,7 +94,7 @@ o=$(e $U "open|$S|password|$P" "copy|/home/$U/five|$M/five" "wait|300" die)
 has "Files' own copy waits for its room, and it is there" "$(echo "$o" | grep copied)" " 0"; echo "      $(echo "$o" | grep copied)"
 from "it was all copied, in MB" "$(du -m $M/five | cut -f1)" $([ $KIND = vfat ] && echo 900 || echo 3000)
 is "whole" "$(cmp /home/$U/five $M/five && echo same)" same
-"$B/safe-e2e" $U "wait|60000" >/dev/null 2>>$ERR & SP=$!; sleep 2
+"$B/safe-e2e" $U "wait|600000" >/dev/null 2>>$ERR & SP=$!; sleep 2
 o=$(as "fallocate -l $([ $KIND = vfat ] && echo 700M || echo 9G) $M/reserved 2>&1; echo \$?")
 echo "      another program that reserves more than there is ahead: $(echo "$o" | tr '\n' ' ')"
 as "[ -e $M/reserved ] && unlink $M/reserved"; kill -9 $SP; wait $SP 2>/dev/null
@@ -103,10 +104,10 @@ echo "== $KIND: killed in the middle"
 as "sha256sum < \$HOME/five" > /tmp/five.sum
 for k in 40 41 42 43 44; do
     e $U "open|$S|password|$P" die >/dev/null
-    SAFE_E2E_KILL=$k "$B/safe-e2e" $U "wait|60000" >/dev/null 2>>$ERR & SP=$!
+    SAFE_E2E_KILL=$k "$B/safe-e2e" $U "wait|600000" >/dev/null 2>>$ERR & SP=$!
     as "dd if=/dev/zero of=$M/more bs=1M count=$([ $KIND = vfat ] && echo 500 || echo 2500) 2>/dev/null; sync $M/more" & DP=$!
     sleep 6; kill -9 $SP; wait $SP 2>/dev/null
-    "$B/safe-e2e" $U "wait|60000" >/dev/null 2>>$ERR & SP=$!
+    "$B/safe-e2e" $U "wait|600000" >/dev/null 2>>$ERR & SP=$!
     i=0; while kill -0 $DP 2>/dev/null && [ $i -lt 600 ]; do sleep 0.1; i=$((i + 1)); done
     kill -0 $DP 2>/dev/null && fail "root's step $k: who writes goes on" "$(cat /run/lordos/safe-room-* 2>/dev/null)" || pass "root's step $k: who writes goes on, with another session"
     as "unlink $M/more"; kill -9 $SP; wait $SP 2>/dev/null

@@ -36,7 +36,7 @@ typedef struct {
     int ask, req, ok;                   /* what root was asked */
     int ready;                          /* looked at once, and with room ahead if there can be */
     int exact, filling;                 /* filling: it was written to, a lot, in the last second or two */
-    int holes, full, tight;             /* full: the disk below had no room for more */
+    int kind, full, tight;              /* full: the disk below had no room for more. kind: what a longer file costs there */
     SafeOpen s;
     uint64_t len, avail, want;
     int waiting;                        /* threads in safegrow_room */
@@ -49,12 +49,13 @@ static void (*wake)(void);
 
 /* ---- how much ---- */
 
-uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rate, int holes, int exact) {
-    /* room ahead: it takes nothing on a disk that keeps holes, and is cut off when it closes; on a stick every byte of it is written */
-    uint64_t ahead = holes ? 2 * GB : 256 * MB, low = holes ? 1536 * MB : 96 * MB;
+uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rate, int kind, int exact) {
+    const int holes = kind == SAFE_HOLES;
+    /* room ahead: it takes nothing on a disk that keeps holes, and is cut off when it closes; on exFAT it takes the space at once; on FAT32 every byte of it is written */
+    uint64_t ahead = holes ? 2 * GB : kind == SAFE_TAKEN ? GB : 384 * MB, low = holes ? 1536 * MB : kind == SAFE_TAKEN ? 640 * MB : 160 * MB;
     if (holes && SAFE_CUT_ON && used / 4 > ahead) ahead = used / 4 < 64 * GB ? used / 4 : 64 * GB, low = ahead / 2;
     /* ext4 can take ten seconds to grow while somebody writes in it at full speed on a slow disk (measured). Not more than that, and not for a moment's writing: it
-     * puts new folders anywhere in the space it has, and where the last one is, the cut at closing ends. For a sudden one there is the pause (SAFE_GROW_LOW) */
+     * puts new folders anywhere in the space it has, and where the last one is, the cut at closing ends. For a sudden one there is the pause (saferoom_grow_low) */
     if (holes && rate * 12 > ahead) ahead = rate * 12 < 8 * GB ? rate * 12 : 8 * GB, low = ahead * 3 / 4;
     if (exact) ahead = 64 * MB, low = 32 * MB;
     if (len >= max || (avail >= want + low && files >= FILES_LOW)) return len;
@@ -74,7 +75,7 @@ static int inside_of(const char *mount, uint64_t *used, uint64_t *avail, uint64_
     *files = v.f_favail;
     return 0;
 }
-static int holes_of(const char *file) { struct statfs s; return !statfs(file, &s) && safedm_holes((unsigned long)s.f_type); }
+static int holes_of(const char *file) { struct statfs s; return !statfs(file, &s) ? safedm_holes((unsigned long)s.f_type) : SAFE_WRITTEN; }
 #ifndef SAFE_TEST
 static
 #endif
@@ -164,24 +165,24 @@ static void *follow(void *arg) {
                 last = r; at = t; before = used;
             }
         }
-        uint64_t to = known ? safegrow_target(len, s.max, used, avail, files, want, rate, x->holes, x->exact) : len, room = 0;
-        if (to > len && !x->holes && (room = below_room(s.file)) < to - len) to = len + room / (16 * MB) * (16 * MB);
+        uint64_t to = known ? safegrow_target(len, s.max, used, avail, files, want, rate, x->kind, x->exact) : len, room = 0;
+        if (to > len && x->kind != SAFE_HOLES && (room = below_room(s.file)) < to - len) to = len + room / (16 * MB) * (16 * MB);
         pthread_mutex_lock(&mu);
         if (known) {
             x->avail = avail;
             x->filling = last > 20 * MB || rate > 0;
-            x->tight = avail < SAFE_GROW_LOW_FULL && len < s.max;
-            x->full = !x->holes && len < s.max && to == len && room < 16 * MB && avail < want + 96 * MB;
+            x->tight = avail < saferoom_grow_low(x->kind) && len < s.max;
+            x->full = x->kind != SAFE_HOLES && len < s.max && to == len && room < 16 * MB && avail < want + 96 * MB;
             pthread_cond_broadcast(&cv);
         }
         if (known && to <= len && !x->ready) { x->ready = 1; pthread_cond_broadcast(&cv); }
         if (x->gone || x->holding || to <= len) { if (!x->gone) nap(clock_ms() - written < 2000 ? BUSY_MS : QUIET_MS); continue; }
         /* where every byte is written it takes a while: root is asked first, so that who writes waits if little is left, and again when it is done */
-        const int early = !x->holes && avail < SAFE_GROW_LOW_FULL;
+        const int early = x->kind != SAFE_HOLES && avail < saferoom_grow_low(x->kind);
         x->longer = 1;
         if (early) ask(x);
         pthread_mutex_unlock(&mu);
-        int e = lengthen(x, &s, to, x->holes);
+        int e = lengthen(x, &s, to, x->kind == SAFE_HOLES);
         pthread_mutex_lock(&mu);
         x->longer = 0;
         pthread_cond_broadcast(&cv);
@@ -237,7 +238,7 @@ void safegrow_look(void) {
         g[k] = (Grow){ .used = 1, .s = l[i], .fs = 0.98 };
         g[k].len = ((uint64_t)st.st_size - l[i].off) / SAFE_SECTOR_SIZE * SAFE_SECTOR_SIZE;
         if (g[k].len > l[i].max) g[k].len = l[i].max;
-        g[k].holes = safegrow_holes(l[i].file);
+        g[k].kind = safegrow_holes(l[i].file);
         pthread_t t;
         pthread_attr_t a;
         pthread_attr_init(&a);
@@ -330,7 +331,7 @@ void safegrow_exact(const SafeId *id) {
 int safegrow_solid(const SafeId *id, int *tight) {
     pthread_mutex_lock(&mu);
     const Grow *x = of(id);
-    int r = x && !x->holes;
+    int r = x && x->kind != SAFE_HOLES;
     if (tight) *tight = r && x->tight;
     pthread_mutex_unlock(&mu);
     return r;
@@ -369,7 +370,7 @@ uint64_t safegrow_cut_at(const SafeOpen *s) {
     if (top >= 0 && fd >= 0 && !fstat(top, &st) && major(st.st_dev) == s->maj && minor(st.st_dev) == s->min && !fstat(fd, &f) && (uint64_t)f.st_size > s->off &&
         !syncfs(top) && !safemap_end(top, &used, &end)) {
         /* a little is left: on a stick, what is enough to go on without writing more of it the next time */
-        cut = (end + (safegrow_holes(s->file) ? 4 * MB : 128 * MB) + SAFE_SECTOR_SIZE - 1) / SAFE_SECTOR_SIZE * SAFE_SECTOR_SIZE;
+        cut = (end + (safegrow_holes(s->file) == SAFE_HOLES ? 4 * MB : 192 * MB) + SAFE_SECTOR_SIZE - 1) / SAFE_SECTOR_SIZE * SAFE_SECTOR_SIZE;
         uint64_t have = (uint64_t)f.st_size - s->off;
         if (have > s->max) have = s->max;
         /* and resize2fs goes no lower than what is used in all, the tables of the groups that would go too */
