@@ -44,7 +44,7 @@
 //       other windows. In an isolated app's process it goes to the window's own overlay host
 //       (the app's surface is the window, so it is clipped to it). Clicking outside or Escape
 //       calls onClose.
-import { createElement as h, Fragment, useContext, useEffect, useRef, useState } from 'react';
+import { createElement as h, Fragment, createContext, useContext, useEffect, useRef, useState } from 'react';
 import { View, layerContainer, createPortal, addListener } from '@lordos/runtime';
 import { AppWindowContext } from './components.jsx';
 import { direction } from './i18n.js';
@@ -156,10 +156,16 @@ const insideOf = (inst, ref) => {
 };
 const boxOf = (inst) => { try { return inst ? lord.getLayout(inst.id) : null; } catch (e) { return null; } };
 
+// A dialog of the desktop's own (the modal layer) is above the pop-ups' layer: what its controls open goes to the
+// dialog's layer instead, over it (sdk/safesheets.jsx SafePrompt). null: the usual one
+export const OverlayLayer = createContext(null);
+
 // panel: the surface is LordOS's own and no menu (a status item's panel, a picker): it says so to lord-server
 // (handsPopup 'panel'), which then asks its marks as any surface's instead of refusing an AI agent's keys while a
 // surface nothing classified is open (docs/HANDS.md "Fail closed"). A theme's Overlay does not say it.
-export function Overlay({ anchor, children, onClose, layer = 'popover', panel = false }) {
+export function Overlay({ anchor, children, onClose, layer: asked = 'popover', panel = false }) {
+  const up = useContext(OverlayLayer);
+  const layer = up && LAYERS[up] > LAYERS[asked] ? up : asked;
   const win = useContext(AppWindowContext);
   const ctx = useHandsDenyScope();
   const box = useRef(null);

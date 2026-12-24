@@ -326,6 +326,7 @@ size_t sh_smbconf(const ShList *l, char *out, size_t cap) {
         "   disable spoolss = yes\n"
         "   multicast dns register = no\n"
         "   smb3 unix extensions = no\n"
+        "   veto files = /*.safe/\n"            /* a safe's file (safe/safe.c place_of: they all end so): written to from outside while it is open, its disk breaks */
         "   wide links = no\n"
         "   follow symlinks = no\n",
         l->older ? "SMB2_10" : "SMB3_00", guests ? "Bad User" : "Never");

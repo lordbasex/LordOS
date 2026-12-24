@@ -351,6 +351,7 @@ in `/etc/passwd`.
    disable spoolss = yes
    multicast dns register = no
    smb3 unix extensions = no
+   veto files = /*.safe/
    wide links = no
    follow symlinks = no
    log level = 1
@@ -432,6 +433,12 @@ under `/media/<user>`.
   checks the same list and not a copy of it;
 - any path with a hidden component (`.ssh`, `.config`, `.local`, `.mozilla`…);
 - the Machines library, wherever it was moved to;
+- **a folder that holds the Passwords vault**, wherever the person keeps it, or the one from before a conversion
+  ([PASSWORDS-KDBX.md](PASSWORDS-KDBX.md) 6.4), not to read either (`shf_vault_hit`, `fileshare.folderVault`). One
+  *inside* the vault's folder may be shared, as with machines: nothing above it can be seen. If the vault's record can't
+  be read, nothing is shared;
+- **an open safe** ([ENCRYPTED-DISKS.md](ENCRYPTED-DISKS.md)): what is in it would leave its encryption. Safes open under
+  `/media`, which is outside; one reached by another path is known by its disk's name in the kernel (`in_safe`);
 - another user's folder, even one that can be read;
 - a network, cloud or FUSE mount, an encrypted vault's mount, `/proc`-like file systems, or any file system on which
   the kernel refuses an id-mapped mount. Sharing someone else's server again under this computer's rules is a
@@ -443,10 +450,21 @@ under `/media/<user>`.
   tricked, the target isn't in the service's view.
 - **Disks mounted inside** appear as empty folders.
 - **Hidden files are shared.** The sheet says so. Hiding some would only look safe.
+- **A safe's file (`*.safe`) isn't**: nobody sees, reads, changes, makes or deletes one from another computer
+  (`veto files`). Written to from outside while it is open, its disk would break. A folder that has one can't be deleted
+  from another computer either.
 - **What arrives** can't run from the mount and never gets an executable bit.
 
 **The deny list runs again at every start**, so a list that grows in an update applies to folders already shared. A
 folder that was moved or replaced (another inode) stops being shared until the person shares it again.
+
+**The other way round, the vault isn't put in a shared folder** or in one inside it: Passwords refuses the place when it is
+chosen and again when it is used (`sh_dir_served`, asked by `vplace_check`). The list of shares is root's, so lord-server
+goes by what is being served: the mounts it can see in `/proc/self/mountinfo`. With sharing off or paused the vault may go
+there, and that folder is left out the next time sharing starts; Settings says why.
+
+**A safe always closes:** nothing of sharing is on it. The service's own view gets the unmount from the system's, also
+when the safe was open before the service started. Tried on a machine, the forced close of a sign-out too.
 
 Limit: a program running as the person can put files into a folder they already share. It could also just send them.
 

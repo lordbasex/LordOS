@@ -1975,7 +1975,10 @@ static void native_guard(void) {
                               /* (S7, 2026-12-07) files never go to an Android app on an agent's input */
                               "android.share", "android.shareTargets",
                               /* (2026-12-08) the Store's Android section: install, update, remove, a repository's switch */
-                              "android.store.install", "android.store.remove", "android.store.setRepo" };
+                              "android.store.install", "android.store.remove", "android.store.setRepo",
+                              /* (2026-12-23) safes */
+                              "safe.info", "safe.create", "safe.open", "safe.close", "safe.addWay", "safe.removeWay", "safe.newRecovery",
+                              "safe.setClosing", "safe.ask" };
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) CHECK(hands_native_guard(refused[i]) == HANDS_G_REFUSE, "lord.%s refused to an agent", refused[i]);
     CHECK(hands_native_guard("clipboard.get") == HANDS_G_CLIP, "lord.clipboard.get: empty while a secret");
     const char *free_[] = { "android.store.catalog", "android.store.refresh", "android.store.take", "android.store.installx", "fs.list", "term.write", "fw.status", "fw.rules", "perms.get", "vaultx.y", "vault.poll", "vault.available", "admin.available", "hands.status", "themes.list", "term.fillx",

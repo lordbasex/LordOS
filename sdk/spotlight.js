@@ -20,6 +20,7 @@ import { clipboard, clipboardHistory } from './clipboard.js';
 import { logOut } from './sessionrestore.jsx';
 import { dndActive, notifyPrefs } from './notify.js';
 import { TextInput, focusToken, restoreFocus } from './components.jsx';
+import { safeGate } from './insafe.js';
 import * as fs from './fs.js';
 import { appDenied, settingsPageDenied, appPersonOnlyWhy, settingsPageWhy } from './handsdeny.js';
 
@@ -42,11 +43,13 @@ function searchBox() {
 
 const USE_FILE = '.local/share/lordos/spotlight.json';
 let usage = null;
+let gate = safeGate({});         // no path inside a safe (insafe.js)
 let useDirMade = false;
 function loadUsage() {
   if (usage) return usage;
   usage = {};
   try { usage = JSON.parse(fs.read(USE_FILE)) || {}; } catch (e) { usage = {}; }
+  gate = safeGate(usage);
   return usage;
 }
 function ensureDir(rel) {
@@ -59,7 +62,7 @@ function noteUse(key) {
   const keys = Object.keys(u);
   if (keys.length > 300) for (const k of keys.sort((a, b) => u[a].at - u[b].at).slice(0, keys.length - 300)) delete u[k];
   // on a worker: the memory copy is the one read (loadUsage); a busy disk never holds the interface (QA ws174)
-  try { if (!useDirMade) { ensureDir('.local/share/lordos'); useDirMade = true; } fs.writeAsync(USE_FILE, JSON.stringify(u)).catch(() => { /* memory only */ }); } catch (e) { /* no disk: memory only */ }
+  try { if (!useDirMade) { ensureDir('.local/share/lordos'); useDirMade = true; } fs.writeAsync(USE_FILE, JSON.stringify(gate(u))).catch(() => { /* memory only */ }); } catch (e) { /* no disk: memory only */ }
 }
 function usageBoost(key) {
   const u = loadUsage()[key];

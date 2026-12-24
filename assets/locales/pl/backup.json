@@ -19,6 +19,8 @@
     "few": "{count} maszyny były uruchomione: ich dyski w tej kopii pochodzą z poprzedniej",
     "many": "{count} maszyn było uruchomionych: ich dyski w tej kopii pochodzą z poprzedniej"
   },
+  "safeOpen": "{name}: otwarty, nieskopiowany. Ostatnia kopia: {when}",
+  "safeOpenNever": "{name}: otwarty, jeszcze nigdy nieskopiowany. Zamknij go, aby znalazł się w następnej kopii.",
   "todayAt": "dziś o {time}",
   "now": "Utwórz kopię teraz",
   "pause": "Wstrzymaj",

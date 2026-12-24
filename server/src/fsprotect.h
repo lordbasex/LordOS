@@ -16,6 +16,8 @@ static inline int fsprotect_under(const char *p, const char *root) {
     return n > 1 && !strncmp(p, root, n) && (p[n] == 0 || p[n] == '/');
 }
 
+#define VAULT_DIR "/.local/share/lordos/vault"
+
 /* below the home; the last entry is NULL */
 static const char *const fsprotect_paths[] = { "/.local/share/applications", "/.config/autostart",
                                            "/.local/share/lordos/apps", "/.config/lordos/settings.json",
@@ -25,10 +27,12 @@ static const char *const fsprotect_paths[] = { "/.local/share/applications", "/.
                                            "/.config/lordos/fwlists.txt",   /* their compiled entries, read by lord-netperm */
                                            "/.cache/lordos/fwlists",        /* their downloads: only lord-server writes them */
                                            "/.cache/lordos/web",            /* Web apps' own icons, shown as that app in the Dock: only lord.webapps (docs/WEBAPPS.md) */
+                                           "/.config/lordos/safes.json",    /* when each safe closes by itself: only the person, through lord.safe.setClosing (src/safe/safeconf.h) */
+                                           "/.config/lordos/safes.json.tmp", /* and the file it is written to first */
                                            "/.config/lordos/backup.json",   /* Backups: decides where the data goes */
                                            "/.config/lordos/mail",          /* Mail accounts and trusted certificates: only lord.mail.saveConfig (docs/MAIL.md) */
                                            "/.local/share/lordos/mail",     /* Mail cache: only lord-maild writes it */
-                                           "/.local/share/lordos/vault",    /* Passwords vaults: only lord-vault writes them (docs/PASSWORDS.md) */
+                                           VAULT_DIR,    /* Passwords vaults: only lord-vault writes them (docs/PASSWORDS.md) */
                                            "/.config/lordos/databases",     /* Databases favorites (hosts, trusted certificates): only lord.sql.saveFavorites (docs/DATABASES.md) */
                                            "/.config/lordos/global-shortcuts.json",     /* the keys each Linux app may have: only the person, through the portal's sheet or Settings (docs/SHORTCUTS.md) */
                                            "/.config/lordos/global-shortcuts.json.tmp", /* and the file it is written to first */

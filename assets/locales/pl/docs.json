@@ -38,6 +38,7 @@
     "many": "Rozpakowano do „{name}” ({count} plików); pominięto ze względów bezpieczeństwa: {skipped}"
   },
   "extractError": "Nie można rozpakować „{name}” ({error})",
+  "extractFirst": "Nie można teraz otworzyć tego bezpośrednio z archiwum. Najpierw rozpakuj archiwum.",
   "opening": "Otwieranie „{name}”…",
   "loading": "Wczytywanie…",
   "locked": "chronione hasłem",

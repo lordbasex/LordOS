@@ -130,6 +130,7 @@ static void *run(void *arg) {
     if (!strcmp(k, "printers")) ok = !cups_printers(&out);
     else if (!strcmp(k, "jobs")) ok = !cups_jobs(&out);
     else if (!strcmp(k, "cancel")) ok = !cups_cancel((int)json_num(a, "job", 0), &out);
+    else if (!strcmp(k, "forget")) ok = !cups_forget((int)json_num(a, "job", 0), &out);
     else if (!strcmp(k, "submit")) ok = !cups_submit(json_str(a, "printer"), t->docfd, t->doclen, json_get(a, "options"), &out);
     else if (!strcmp(k, "add")) ok = !cups_add(json_str(a, "name"), json_str(a, "uri"), json_str(a, "info"), json_str(a, "location"), &out);
     else if (!strcmp(k, "remove")) ok = !cups_remove(json_str(a, "name"), &out);

@@ -14,21 +14,24 @@ static pthread_cond_t tcv = PTHREAD_COND_INITIALIZER;
 static int finger;                      /* it was touched */
 static uint8_t made[32];
 static void wait_finger(void) { pthread_mutex_lock(&tmu); while (!finger) pthread_cond_wait(&tcv, &tmu); pthread_mutex_unlock(&tmu); }
-int fido_hmac_secret(int fd, const char *pin, const uint8_t *cred, size_t cl, const uint8_t salt[32], uint8_t out[32], int ms, FidoStatusCb cb, void *ud) {
+int fido_hmac_secret(int fd, const char *rp, const char *pin, const uint8_t *cred, size_t cl, const uint8_t salt[32], uint8_t out[32], int ms, FidoStatusCb cb, void *ud) {
     (void)fd; (void)pin; (void)ms; (void)cb; (void)ud;
-    if (cl != sizeof made || memcmp(cred, made, cl)) return FIDO_ERR_NO_CREDENTIAL;
+    if (strcmp(rp, FIDO_RP_ID) || cl != sizeof made || memcmp(cred, made, cl)) return FIDO_ERR_NO_CREDENTIAL;      /* Passwords' own, never a safe's */
     wait_finger();
     crypto_blake2b_keyed(out, 32, made, 32, salt, 32);
     return FIDO_OK;
 }
-int fido_make_credential(int fd, const char *pin, uint8_t *cred, size_t *cl, int ms, FidoStatusCb cb, void *ud) {
+int fido_make_credential(int fd, const char *rp, const char *pin, uint8_t *cred, size_t *cl, int ms, FidoStatusCb cb, void *ud) {
     (void)fd; (void)pin; (void)ms; (void)cb; (void)ud;
+    if (strcmp(rp, FIDO_RP_ID)) return FIDO_ERR_IO;
     wait_finger();
     vc_random(made, sizeof made);
     memcpy(cred, made, sizeof made);
     *cl = sizeof made;
     return FIDO_OK;
 }
+int fido_get_info(int fd, FidoInfo *info) { (void)fd; (void)info; return FIDO_ERR_IO; }      /* (these two: only safevault.c) */
+void fido_cancel(int fd) { (void)fd; }
 const char *fido_strerror(int e) { return e == FIDO_ERR_NO_CREDENTIAL ? "no-credential" : "error"; }
 
 static int peer;
@@ -53,8 +56,8 @@ int main(void) {
     char d[] = "build/vault-fido-XXXXXX";
     int s[2];
     if (!mkdtemp(d) || socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, s) || pipe2(fpipe, O_CLOEXEC)) return 1;
-    vault_dirfd = open(d, O_RDONLY | O_DIRECTORY);
-    chans[0].fd = s[0]; chans[0].role = ROLE_APP; nchans = 1; peer = s[1]; fido_fd = 0;
+    vault_no_place = 1; vault_dirfd = open(d, O_RDONLY | O_DIRECTORY);
+    chans[0].fd = s[0]; chans[0].role = ROLE_APP; chans[0].serial = next_serial++; nchans = 1; peer = s[1]; fido_fd = 0;
     /* a vault with only a key */
     start("{\"op\":\"create\",\"method\":\"fido\"}");
     ok(good(touch()), "a vault made with a security key");
@@ -69,7 +72,7 @@ int main(void) {
     start("{\"op\":\"create\",\"method\":\"fido\"}");
     ok(good(ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"mine\",\"targetMs\":100}")), "made with a password meanwhile");
     ok(good(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine\",\"f\":[]}}")), "with an item");
-    ok(strstr(touch(), "\"exists\"") != NULL, "the late touch makes nothing");
+    ok(strstr(touch(), "\"error\"") != NULL, "the late touch makes nothing");
     vault_lock(&vaults[V_MAIN]);
     ok(good(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"mine\"}")) && vaults[V_MAIN].m.n == 1, "the vault is the one with the password, and its item");
     vault_lock(&vaults[V_MAIN]);

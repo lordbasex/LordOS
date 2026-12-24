@@ -32,6 +32,7 @@
     "other": "“{name}” qovluğuna çıxarıldı ({count} fayl); təhlükəsizlik üçün {skipped} buraxıldı"
   },
   "extractError": "“{name}” çıxarmaq mümkün olmadı ({error})",
+  "extractFirst": "Bunu indi arxivin içindən açmaq olmur. Əvvəlcə arxivi çıxarın.",
   "opening": "“{name}” açılır…",
   "loading": "Yüklənir…",
   "locked": "parolla qorunur",

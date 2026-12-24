@@ -160,8 +160,11 @@ HDR += $(wildcard src/backup/*.h)
 build/obj/backup/%.o: CPPFLAGS += -isystem ../third_party/monocypher
 # Disks (docs/SYSTEM.md): disks, partitions and mounts without root, our own SMART and the disk-* actions
 DISK_SRC := src/disk/disk.c src/disk/diskuse.c src/disk/smart.c src/disk/smartctl.c src/disk/disk_admin.c src/disk/smartctl_admin.c src/ui/js_disk.c \
-            src/disk/resize.c src/disk/fstool.c src/disk/resize_admin.c src/install/winprobe.c
+            src/disk/resize.c src/disk/fstool.c src/disk/resize_admin.c src/disk/safe_admin.c src/disk/safe_end.c src/disk/safe_room.c src/install/winprobe.c
 SRC += $(DISK_SRC)
+# Safes (docs/ENCRYPTED-DISKS.md part A): lord-server's side, its natives and the Passwords app's two calls
+SRC += src/safe/safe.c src/safe/safewait.c src/safe/safelist.c src/safe/safeconf.c src/ui/js_safe.c src/ui/js_brokersafe.c src/sec/brokersafe.c
+HDR += $(wildcard src/safe/*.h)
 HDR += $(wildcard src/disk/*.h)
 # LordOS Imager (docs/IMAGER.md): the imager-* actions (verified image → removable disk, downloads
 # as the user) and lordos-firstrun, the Raspberry Pi first-run file applier (src/firstrun)
@@ -898,7 +901,7 @@ test: build/fw-rules-test build/dnsmap-test build/broker-restrict-test
 # the firewall's non-network restrictions in the real broker code (docs/FIREWALL.md); open() is
 # wrapped so a fake /dev/video9 can be opened
 BROKER_RESTRICT_SRC := src/sec/brokersrv.c src/sec/capgate.c src/sec/brokerhands.c src/hands/handsapp.c src/hands/handsev.c src/sec/brokerclip.c src/sec/brokercam.c src/sec/restrict.c src/sec/perms.c src/sec/json.c \
-                       src/fw/rules.c src/fw/fwmap.c src/media/proto.c src/fsops.c
+                       src/fw/rules.c src/fw/fwmap.c src/media/proto.c src/fsops.c src/vault/vplace.c src/vault/vwire.c src/pkg/crypto.c
 build/broker-restrict-test: tests/broker_restrict_test.c $(BROKER_RESTRICT_SRC) $(wildcard src/sec/*.h src/fw/*.h src/media/*.h)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/broker_restrict_test.c $(BROKER_RESTRICT_SRC) -Wl,--wrap=open
@@ -1663,7 +1666,7 @@ SESSIOND_OBJ := build/obj/remote/sessiond.o build/obj/remote/sess.o build/obj/re
                 build/obj/remote/enc.o build/obj/remote/pages.o build/obj/sec/cgroup.o build/obj/sec/memguard.o build/obj/remote/netsup.o build/obj/remote/cgsup.o \
                 build/obj/remote/rsec.o build/obj/remote/ipnet.o build/obj/remote/lockout.o build/obj/remote/rtcwire.o build/obj/remote/rtc.o \
                 build/obj/bench/boottest.o build/obj/lordlog.o build/obj/users/admingroups.o \
-                build/obj/remote/greeterscale.o build/obj/outputs.o build/obj/sigwho.o build/obj/hw/resumewatch.o build/obj/remote/adopt.o
+                build/obj/remote/greeterscale.o build/obj/outputs.o build/obj/sigwho.o build/obj/hw/resumewatch.o build/obj/disk/safe_end.o build/obj/remote/safesup.o build/obj/remote/adopt.o
 # The remote desktop shows the screen only over WebRTC (docs/REMOTE.md, "Video (WebRTC)"): our own peer in
 # the bridge, on Debian's libsrtp2 and usrsctp (and OpenSSL's DTLS). lord-sessiond can't be built without
 # them (libsrtp2-dev, libusrsctp-dev).

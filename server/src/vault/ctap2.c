@@ -458,12 +458,12 @@ typedef struct {
     const uint8_t *ext; size_t ext_len;
 } AuthData;
 
-static int parse_authdata(const uint8_t *a, size_t n, AuthData *o) {
+static int parse_authdata(const char *rp, const uint8_t *a, size_t n, AuthData *o) {
     memset(o, 0, sizeof *o);
     if (n < 37) return FIDO_ERR_PROTOCOL;
     uint8_t rph[32];
-    sha256(FIDO_RP_ID, strlen(FIDO_RP_ID), rph);
-    if (memcmp(a, rph, 32)) return FIDO_ERR_PROTOCOL;   /* not from our rp.id */
+    sha256(rp, strlen(rp), rph);
+    if (memcmp(a, rph, 32)) return FIDO_ERR_PROTOCOL;   /* not from this rp.id */
     o->flags = a[32];
     size_t p = 37;
     if (o->flags & 0x40) {                               /* AT: credential data */
@@ -503,26 +503,28 @@ static int prepare(int fd, Dev *d, const char *pin, int need_pin_for_make) {
     return 0;
 }
 
-int fido_make_credential(int fd, const char *pin, uint8_t *cred, size_t *cred_len,
+int fido_make_credential(int fd, const char *rp, const char *pin, uint8_t *cred, size_t *cred_len,
                          int timeout_ms, FidoStatusCb cb, void *ud) {
+    if (!rp || !rp[0] || strlen(rp) > FIDO_RP_MAX) return FIDO_ERR_PROTOCOL;
+    int vault = !strcmp(rp, FIDO_RP_ID);
     Dev d;
     int rc = prepare(fd, &d, pin, 1);
     if (rc) return rc;
     uint8_t cdh[32], uid[16], auth[16];
     if (vc_random(cdh, 32) || vc_random(uid, 16)) return FIDO_ERR_IO;
     if (pin && (rc = pin_auth(&d, pin, cdh, auth))) return rc;
-    uint8_t req[512];
+    uint8_t req[768];
     CbW w;
     cbw_init(&w, req, sizeof req);
     cbw_map(&w, pin ? 7 : 5);
     cbw_uint(&w, 1); cbw_bytes(&w, cdh, 32);
     cbw_uint(&w, 2); cbw_map(&w, 2);
-    cbw_text(&w, "id"); cbw_text(&w, FIDO_RP_ID);
+    cbw_text(&w, "id"); cbw_text(&w, rp);
     cbw_text(&w, "name"); cbw_text(&w, "LordOS");
     cbw_uint(&w, 3); cbw_map(&w, 3);
     cbw_text(&w, "id"); cbw_bytes(&w, uid, 16);
-    cbw_text(&w, "name"); cbw_text(&w, "vault");
-    cbw_text(&w, "displayName"); cbw_text(&w, "Contrasenas");
+    cbw_text(&w, "name"); cbw_text(&w, vault ? "vault" : "safe");
+    cbw_text(&w, "displayName"); cbw_text(&w, vault ? "Contrasenas" : "LordOS");
     cbw_uint(&w, 4); cbw_array(&w, 1); cbw_map(&w, 2);
     cbw_text(&w, "alg"); cbw_int(&w, -7);
     cbw_text(&w, "type"); cbw_text(&w, "public-key");
@@ -543,7 +545,7 @@ int fido_make_credential(int fd, const char *pin, uint8_t *cred, size_t *cred_le
     int ad = cb_map_int(&c, 0, 2);
     if (cb_type(&c, ad) != CB_BYTES) return FIDO_ERR_PROTOCOL;
     AuthData a;
-    if ((rc = parse_authdata(c.it[ad].ptr, c.it[ad].len, &a))) return rc;
+    if ((rc = parse_authdata(rp, c.it[ad].ptr, c.it[ad].len, &a))) return rc;
     if (!a.cred) return FIDO_ERR_PROTOCOL;
     /* the key must confirm hmac-secret in the extensions */
     int ok = 0;
@@ -558,9 +560,9 @@ int fido_make_credential(int fd, const char *pin, uint8_t *cred, size_t *cred_le
     return 0;
 }
 
-int fido_hmac_secret(int fd, const char *pin, const uint8_t *cred, size_t cred_len,
+int fido_hmac_secret(int fd, const char *rp, const char *pin, const uint8_t *cred, size_t cred_len,
                      const uint8_t salt[32], uint8_t out[32], int timeout_ms, FidoStatusCb cb, void *ud) {
-    if (!cred_len || cred_len > FIDO_CRED_MAX) return FIDO_ERR_NO_CREDENTIAL;
+    if (!cred_len || cred_len > FIDO_CRED_MAX || !rp || !rp[0] || strlen(rp) > FIDO_RP_MAX) return FIDO_ERR_NO_CREDENTIAL;
     Dev d;
     int rc = prepare(fd, &d, pin, 0);
     if (rc) return rc;
@@ -570,11 +572,11 @@ int fido_hmac_secret(int fd, const char *pin, const uint8_t *cred, size_t cred_l
     hmac_sha256(shared, 32, senc, 32, mac);
     if (vc_random(cdh, 32)) { rc = FIDO_ERR_IO; goto out; }
     if (pin && (rc = pin_auth(&d, pin, cdh, auth))) goto out;
-    uint8_t req[1024];
+    uint8_t req[1280];
     CbW w;
     cbw_init(&w, req, sizeof req);
     cbw_map(&w, pin ? 6 : 4);
-    cbw_uint(&w, 1); cbw_text(&w, FIDO_RP_ID);
+    cbw_uint(&w, 1); cbw_text(&w, rp);
     cbw_uint(&w, 2); cbw_bytes(&w, cdh, 32);
     cbw_uint(&w, 3); cbw_array(&w, 1); cbw_map(&w, 2);
     cbw_text(&w, "id"); cbw_bytes(&w, cred, cred_len);
@@ -598,7 +600,7 @@ int fido_hmac_secret(int fd, const char *pin, const uint8_t *cred, size_t cred_l
     int ad;
     AuthData a;
     if (cb_parse(&c, resp, len, it, 64, 0) || cb_type(&c, (ad = cb_map_int(&c, 0, 2))) != CB_BYTES) { rc = FIDO_ERR_PROTOCOL; goto out; }
-    if ((rc = parse_authdata(c.it[ad].ptr, c.it[ad].len, &a))) goto out;
+    if ((rc = parse_authdata(rp, c.it[ad].ptr, c.it[ad].len, &a))) goto out;
     rc = FIDO_ERR_NO_HMAC;
     if (a.ext) {
         CbItem e[16];

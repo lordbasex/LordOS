@@ -1,6 +1,8 @@
 {
   "settings.sharing.fs.passwordHint": [["piden las otros", "piden los otros"]],
   "errors.fileshare.passwordFailed": [["ponela", "ponla"]],
+  "safes.left.sleep": [["está suspendida", "está suspendido"]],
+  "safes.place.network": [["conectado a ella", "conectado a él"]],
   "disks.apply.confirmDetail": [["el ordenador enchufada y no la apagues", "el ordenador enchufado y no lo apagues"]],
   "imager.tip.device.text": [["el ordenador para la que es", "el ordenador para el que es"]],
   "machines.cfg.keepAwake": [["despierta", "despierto"]],
@@ -57,5 +59,9 @@
   "passwords.mailkeys.lostFix": [["y mandá la clave", "y envía la clave"]],
   "passwords.mailkeys.lostFixSmime": [["importalo:", "impórtalo:"]],
   "passwords.mailkeys.lostShort": [["Perdió su", "Ha perdido su"]],
-  "passwords.mailkeys.lostRevoke": [["Avisá a quienes tienen tu clave pública que no la usen más", "Avisa a quienes tienen tu clave pública de que dejen de usarla"]]
+  "passwords.mailkeys.lostRevoke": [["Avisá a quienes tienen tu clave pública que no la usen más", "Avisa a quienes tienen tu clave pública de que dejen de usarla"]],
+  "passwords.file.addThem": [["Agregalas", "Añádelas"]],
+  "passwords.file.waysLost": [["Agregalas", "Añádelas"]],
+  "passwords.file.differs": [["no quedó de todos modos", "no ha quedado igual"]],
+  "passwords.file.err.different": [["no quedó de todos modos", "no ha quedado igual"]]
 }

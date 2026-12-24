@@ -230,6 +230,11 @@ static void wake_tests(void) {
     check(resumewatch_fd() < 0 && !resumewatch_check(&s), "stopped");
 }
 
+static int waits, wait_starts;
+static void wait_start(void) { wait_starts++; }
+static int wait_busy(void) { return waits; }
+static double clock_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
+
 int main(void) {
     signal(SIGPIPE, SIG_IGN);
     sleeplock_start();
@@ -306,6 +311,41 @@ int main(void) {
     prepare(":1.4", 0, "b");
     give_inhibitor(&wr);
 
+    /* safes being closed (safe/safe.c): the sleep waits for them, with no lock wanted and with one, and no longer than ever */
+    sleeplock_set_wait(wait_start, wait_busy);
+    theme_locks = 0;
+    waits = 2;
+    prepare(":1.4", 1, "b");
+    check(wait_starts == 1 && sleeplock_inhibitor() >= 0 && !closed(wr), "something is being closed: the sleep waits");
+    check(sleeplock_timeout(clock_now()) <= 50 && sleeplock_timeout(clock_now()) >= 0, "and is looked at again soon");
+    sleeplock_tick(clock_now());
+    check(sleeplock_inhibitor() >= 0, "still");
+    waits = 0;
+    sleeplock_tick(clock_now());
+    check(sleeplock_inhibitor() < 0 && closed(wr), "closed: the computer may sleep");
+    close(wr);
+    prepare(":1.4", 0, "b");
+    give_inhibitor(&wr);
+    waits = 1;
+    prepare(":1.4", 1, "b");
+    sleeplock_tick(clock_now() + 4100);
+    check(sleeplock_inhibitor() < 0 && closed(wr), "at the deadline it goes all the same");
+    close(wr);
+    prepare(":1.4", 0, "b");
+    give_inhibitor(&wr);
+    theme_locks = 1;
+    waits = 1;
+    prepare(":1.4", 1, "b");
+    sleeplock_monitor_taken();
+    check(sleeplock_inhibitor() >= 0 && !closed(wr), "the monitor taken, but a safe is still closing");
+    waits = 0;
+    sleeplock_tick(clock_now());
+    check(sleeplock_inhibitor() < 0 && closed(wr), "both done");
+    close(wr);
+    prepare(":1.4", 0, "b");
+    give_inhibitor(&wr);
+    sleeplock_set_wait(NULL, NULL);
+
     /* a session that is not on the screen is not told and does not delay the sleep */
     theme_locks = 1;
     on_monitor = 0;
@@ -315,8 +355,8 @@ int main(void) {
     close(wr);
     prepare(":1.4", 0, "b");
     check(idle_events == before, "not on the screen: no resume either");
-    check(activity_calls == 5, "not on the screen: its screen is not turned on (another session has the monitor)");
-    check(resumed_calls == 6, "every wake asks for the probe (without the card it waits for the next look at it)");
+    check(activity_calls == 8, "not on the screen: its screen is not turned on (another session has the monitor)");
+    check(resumed_calls == 9, "every wake asks for the probe (without the card it waits for the next look at it)");
 
     /* logind restarts: a new owner, a new inhibitor */
     int calls = inhibit_calls;

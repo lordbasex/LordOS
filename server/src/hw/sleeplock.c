@@ -30,13 +30,30 @@ static double clock_ms(clockid_t id) {
 
 int sleeplock_inhibitor(void) { return inhibit_fd; }
 
+static void (*wait_start)(void);
+static int (*wait_busy)(void);
+static int waiting;                     /* what release() was asked for waits for wait_busy() */
+static char wait_why[96];
+void sleeplock_set_wait(void (*start)(void), int (*busy)(void)) { wait_start = start; wait_busy = busy; }
+
 static void release(const char *why) {
     if (inhibit_fd >= 0) {
         close(inhibit_fd);
         if (why) fprintf(stderr, "sleep: %s\n", why);
     }
     inhibit_fd = -1;
-    holding = 0;
+    holding = waiting = 0;
+}
+
+/* before a sleep: what is being closed goes first, within the time logind gives */
+static void release_when_idle(const char *why) {
+    if (inhibit_fd >= 0 && wait_busy && wait_busy()) {
+        if (!holding) hold_until = clock_ms(CLOCK_MONOTONIC) + HOLD_MS;
+        holding = waiting = 1;
+        snprintf(wait_why, sizeof wait_why, "%s", why ? why : "");
+        return;
+    }
+    release(why);
 }
 
 static void got_inhibit(const DMsg *m, void *ctx) {
@@ -83,13 +100,14 @@ static void going_to_sleep(void) {
      * the monitor after the wake, dark, and stayed black until input (GitHub #534). */
     lock_sent = lock_sent_at > 0 && mono - lock_sent_at < HOLD_MS;
     lock_sent_at = 0;                   /* one sleep each */
-    if (!display_on_monitor()) { release(NULL); return; }  /* not on the screen: nothing to hide */
+    if (wait_start) wait_start();
+    if (!display_on_monitor()) { release_when_idle(NULL); return; }  /* not on the screen: nothing to hide */
     hw_emit("idle", "{\"stage\":\"suspend\"}");             /* the theme locks if the settings say so */
     if (lock_sent && display_on_monitor() && inhibit_fd >= 0) {
         holding = 1;
         hold_until = mono + HOLD_MS;
         fprintf(stderr, "sleep: locking the screen before the computer sleeps\n");
-    } else release(lock_sent ? NULL : "the computer sleeps (no lock asked for)");
+    } else release_when_idle(lock_sent ? NULL : "the computer sleeps (no lock asked for)");
 }
 
 static void woke(void) {
@@ -143,14 +161,16 @@ void sleeplock_lock_sent(void) { lock_sent = 1; lock_sent_at = clock_ms(CLOCK_MO
 
 void sleeplock_monitor_taken(void) {
     lock_sent_at = 0;                   /* that lock is done: it no longer holds a sleep that comes later */
-    if (holding) release("the screen is locked; the computer may sleep");
+    if (holding && !waiting) release_when_idle("the screen is locked; the computer may sleep");
 }
 
 double sleeplock_timeout(double now) {
     if (!holding) return -1;
+    if (waiting && hold_until > now) return hold_until - now < 50 ? hold_until - now : 50;
     return hold_until > now ? hold_until - now : 0;
 }
 
 void sleeplock_tick(double now) {
+    if (holding && waiting && !wait_busy()) { release(wait_why[0] ? wait_why : NULL); return; }
     if (holding && now >= hold_until) release("the monitor was not taken in time; letting the computer sleep");
 }

@@ -469,12 +469,22 @@ home folder needs no root, so no new action was added to `admin.c`.
 
 - **Hard-linked snapshots** (`server/src/backup/engine.c`): a file with the same size,
   modification time and mode as in the previous snapshot is hard-linked (`link`); otherwise it is
-  copied (`copy_file_range`, or `read`/`write` across filesystems). Every snapshot looks complete
-  (it can be opened in Files) but only takes the space of what changed. On FAT/exFAT (no hard
+  copied whole (`copy_file_range`, or `read`/`write` across filesystems). Every snapshot looks complete
+  (it can be opened in Files) but only takes the space of the files that changed. On FAT/exFAT (no hard
   links) every backup takes full space; the app warns about it next to the disk.
+- **Holes stay holes** (`sparse_copy`), in the copy and on restore: a file of 2 GB that holds 50 MB takes 50 MB. Not in an encrypted
+  destination, whose copy takes the whole size; restored from there, each 64 KiB of zeros is a hole again.
+- **Only the blocks that changed**, for a file of 1 MiB or more, when the destination shares blocks between files (Btrfs, XFS) and isn't
+  encrypted: the copy starts as a clone of the previous one (`FICLONE`), both are read and compared, and what differs is written
+  (`share_copy`). It is a plain file like any other. On ext4 a changed file is stored whole: [BACKUP-CHANGES.md](BACKUP-CHANGES.md) has a proposal.
+- **Open safes** ([ENCRYPTED-DISKS.md](ENCRYPTED-DISKS.md), section 9): never copied. Whether a file is one is asked by device and inode before
+  its copy, once a second during it and when it ends. A file with a LUKS header that changed during each of three tries is taken for an
+  open one too. Its last copy is linked into the new snapshot, and `last.safesOpen` says since when it is from: the oldest snapshot with that
+  copy, or the date the copy itself was made if that is earlier.
 - **Atomic:** a run writes to `.inprogress-<stamp>` and renames it at the end, after `syncfs`.
   Each file is first written to `<name>.bkpart~` and renamed, so a final name is always a complete
-  file.
+  file. A file with holes has its size before its data, so it is put on the disk (`fsync`) before its final name; without that, after a
+  power cut the next run would take one full of zeros for complete.
 - **Interrupted runs** (power off, unplugged disk, "Stop"): the next run uses the leftover
   `.inprogress` as another link source (what was already copied is not copied again) and then
   deletes it. A file that changes while being copied is copied again (up to 3 times).
@@ -496,7 +506,8 @@ home folder needs no root, so no new action was added to `admin.c`.
 - the newest snapshot always stays.
 
 When space runs low (less than 512 MiB free before starting, or `ENOSPC` while copying), the
-oldest snapshots are deleted, never the newest, and the copy is retried. Deleting a snapshot first
+oldest snapshots are deleted, never the newest, and the copy is retried; for a file with holes, only as many as what it holds needs.
+Deleting a snapshot first
 renames it to `.deleting-<id>` (it leaves the list at once) and then removes it; only inside the
 machine folder and with validated names (`YYYY-MM-DD-HHMMSS`).
 
@@ -509,6 +520,10 @@ In the **Backups** tab: snapshots by day, the tree of each one (with real sizes)
   next to it as "name (restored).ext" (then "… 2", "… 3"; the suffix is translated). With
   "Replace if it exists" it is replaced (written to a temporary file and renamed). If it is
   identical, nothing happens.
+- **An open safe is never replaced**, even with "Replace if it exists": the restored one goes next to it. Otherwise what is written to
+  the safe until it closes would go to a file without a name.
+- **After a power cut** no restored file has its name without its data: files of 1 MiB or more, and those with holes, are on the disk
+  before they get it, and everything is before the restore is said to be done.
 - **The same rules as `lord.fs`:** it only writes in the home folder and the user's disks
   (`fsops_allowed`, on the resolved folder), never in protected places (`fsops_protected`:
   `~/.local/share/applications`, `~/.config/autostart`, `~/.local/share/lordos/apps`,
@@ -646,7 +661,7 @@ An AI agent working in a Terminal can use the command: it reaches what the Backu
 
 ### Tests and measurements
 
-`make -C server test` → `build/backup-test` (`server/tests/backup_test.c`), **243 checks**:
+`make -C server test` → `build/backup-test` (`server/tests/backup_test.c`), **257 checks**:
 snapshot, exclusions, fifo, symlinks stored as links, the destination inside the home folder, hard
 links (same inode), a run interrupted in the middle of a 40 MB file and resumed (already copied
 files are linked, no leftovers), restore (keep both, numbering, replace, creating folders, a
@@ -655,6 +670,10 @@ planted `.desktop`, `settings.json`, escapes through a link in the backup and in
 backups, and encryption (sizes, round trips from 0 B to 1 MiB, a tampered byte, missing chunks,
 the wrong key, a wrong passphrase, an encrypted snapshot with hard links, and a restore that
 discards a tampered backup).
+
+`build/backup-safes-test` (`server/tests/backup_safes_test.c`, ASan and UBSan): holes, open safes, sharing blocks, a full disk, and a copy and a
+restore killed at each of their steps, with every `fsync` and `rename` of the engine watched. With a real kernel, in a throwaway virtual machine:
+`tests/backup_safes_e2e.sh` and `tests/backup_powercut.sh`.
 
 `build/bkcli-test` (`server/tests/bkcli_test.c`, ASan and UBSan): every verb of the command's channel and each field's
 limits, the formatter against the parser, answers, the id and path rules against the engine's own on 200,000 random

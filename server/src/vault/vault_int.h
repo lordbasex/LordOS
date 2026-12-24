@@ -28,10 +28,15 @@ typedef struct {
     PendAtt *pend; int npend;
     double last_use;
     int autolock_s;            /* 0 = never (the session keyring) */
+    int placed;                /* it is where the person chose, and lord-server keeps it (vkdbx.h) */
+    struct Kd *k;              /* it is a .kdbx, and this is what is open (vkdbx.c) */
+    unsigned gen;              /* another number each time it opens, closes or becomes another: a slow answer (a touched key)
+                                * is for the vault it was asked for, or for none */
 } Vault;
 
 /* tag: an app channel's name for lord-server's control channel (attach's "tag", > 0; 0: none): the channel an app-req is for */
-typedef struct { int fd, role; VwRx rx; unsigned tag; } Chan;
+/* serial: a number of its own, never used again: what an answer that takes its time remembers it by */
+typedef struct { int fd, role; VwRx rx; unsigned tag, serial; } Chan;
 
 extern Vault vaults[V_COUNT];
 extern int vault_dirfd;
@@ -46,9 +51,9 @@ void broadcast_event(const char *json);               /* to all channels */
 int  vault_save(Vault *v);                            /* VF_OK or error */
 void vault_lock(Vault *v);
 int  vault_unlock_with(Vault *v, int type, const VFactors *f, char *err, size_t errn);
+/* never over a vault that is there, whatever was true when it was asked for: nothing can ask for that */
 void vault_probe(Vault *v);                    /* looks again: exists, the ways to open */
-/* never over a vault that is there, whatever was true when it was asked for, unless replace says that the person asked for it */
-int  vault_create(Vault *v, int type, const VFactors *f, const VKdf *kdf, const char *label, const char *meta_json, char *recovery_out, int replace);
+int  vault_create(Vault *v, int type, const VFactors *f, const VKdf *kdf, const char *label, const char *meta_json, char *recovery_out);
 
 /* keyring (keyring.c) */
 /* 1 if it handled the op. own: lord-server's own C code (VW_SREQ on the system channel), the only one that may name a
@@ -66,7 +71,7 @@ void keyring_prompt_result(unsigned prompt, int ok);
 int  mailkeys_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, int own);   /* 1 if it handled op */
 void mailkeys_done(const Vj *j, VMsg *m);             /* lord-server's VW_CTL "mailpriv-done" */
 int  system_event_fds(const char *json, const int *fds, int nfds);
-Chan *vault_chan_by_fd(int fd);
+Chan *vault_chan_by_serial(unsigned serial);
 uint8_t *vault_read_fd(int fd, size_t max, size_t *len);   /* a regular file or memfd, into the secrets arena */
 
 #endif

@@ -165,6 +165,49 @@ F ana 'remove\nNames' >/dev/null; rm -f $P/in/n.txt
 for u in network lordos; do R ana fileshare-password "remove\n$u" >/dev/null; userdel $u; done
 rm -f /run/lordos/same-as-login.*
 
+part "the Passwords vault's folder"
+served() { U ana "$B/fileshare-cli served $1" 2>/dev/null; }      # what lord-server asks before the vault goes in a folder
+chmod 711 /root; chmod 755 "$B"
+yes "an open share, asked as ana" "$(served $P) $(served $P/in) $(served /home/ana/Free)" "yes yes no"
+yes "and from a program with mounts of its own" "$(unshare -m --propagation slave sh -c "setpriv --reuid ana --regid ana --init-groups $B/fileshare-cli served $P")" yes
+U ana 'mkdir -p Keys/deep Vaulted .local/share/lordos/vault; echo db > Keys/v.kdbx; printf "lordos-vault-place 1\nkind kdbx\npath /home/ana/Keys/v.kdbx\n" > .local/share/lordos/vault/place'
+yes "the vault's folder isn't shared" "$(F ana 'set\nK\n/home/ana/Keys\nro\n\n0')" "ERR fileshare.folderVault"
+yes "one inside it is: nothing above is seen" "$(F ana 'set\nK\n/home/ana/Keys/deep\nro\n\n0')" "OK fileshare.saved"
+F ana 'remove\nK' >/dev/null
+yes "a folder that will have it" "$(F ana 'set\nVaulted\n/home/ana/Vaulted\nrw\n\n0')" "OK fileshare.saved"
+U ana 'mv Keys/v.kdbx Vaulted/; sed -i s,Keys/v.kdbx,Vaulted/v.kdbx, .local/share/lordos/vault/place'
+again
+like "it has it: left out at the next start" "$(A ana fileshare-status | grep Vaulted)" '"state":"vault"'
+unlike "and it isn't served" "$(smb //$H/Vaulted -U "$AN" -c 'get v.kdbx -')" "db"
+like "the others are" "$(smb //$H/Photos -U "$AN" -c 'get bob644 -')" public
+F ana 'remove\nVaulted' >/dev/null; U ana 'rm -r .local/share/lordos/vault Vaulted Keys'
+
+part "safes"
+U ana 'truncate -s 32M Photos/s.safe; cp Photos/bob644 Photos/T.SAFE; mkdir -p Bound'
+unlike "a safe's file isn't seen from outside" "$(smb //$H/Photos -U "$AN" -c ls)" ".safe"
+unlike "in any case" "$(smb //$H/Photos -U "$AN" -c ls)" ".SAFE"
+like "nor read" "$(smb //$H/Photos -U "$AN" -c 'get s.safe -')" NT_STATUS_OBJECT_NAME
+like "nor written over" "$(smb //$H/Photos -U "$AN" -c 'put /tmp/new s.safe')" NT_STATUS
+like "nor deleted" "$(smb //$H/Photos -U "$AN" -c 'del s.safe')" NT_STATUS
+yes "it is whole" "$(stat -c %s $P/s.safe)" 33554432
+if command -v dmsetup >/dev/null; then
+    # an open safe as safe-open leaves it (disk/safedm.h): its name in the kernel, its mount, and closing it
+    L=$(losetup -f --show $P/s.safe); mkfs.ext4 -q "$L"; I=$(stat -c %i $P/s.safe)
+    opened() { echo "0 $(blockdev --getsz "$L") linear $L 0" | dmsetup create lordos-safe-t --uuid "LORDSAFE-$(id -u ana)-8.1.$I"; dmsetup mknodes; mkdir -p /media/ana/Secret; mount -o nosuid,nodev /dev/mapper/lordos-safe-t /media/ana/Secret; chown ana:ana /media/ana/Secret; }
+    opened
+    yes "an open safe isn't shared" "$(F ana 'set\nSafe\n/media/ana/Secret\nro\n\n0')" "ERR fileshare.folderHome"
+    mount --bind /media/ana/Secret /home/ana/Bound
+    yes "nor by another path" "$(F ana 'set\nSafe\n/home/ana/Bound\nro\n\n0')" "ERR fileshare.folderFs"
+    umount /home/ana/Bound
+    # sharing must never keep a safe from closing: opened before the services started, and while they run
+    again; systemctl restart lordos-fileshare-net; sleep 3; yes "sharing is on" "$(state)" active
+    umount /media/ana/Secret; yes "opened before sharing: it closes" "$(dmsetup remove --retry lordos-safe-t 2>&1)" ""
+    opened; sleep 1; umount /media/ana/Secret; yes "opened while sharing: it closes" "$(dmsetup remove --retry lordos-safe-t 2>&1)" ""
+    opened; umount -l /media/ana/Secret; yes "closed for certain, as at a sign-out" "$(dmsetup remove --retry lordos-safe-t 2>&1)" ""
+    losetup -d "$L"; rmdir /media/ana/Secret
+else echo "   (no dmsetup here: an open safe wasn't tried)"; fi
+rm -f $P/s.safe $P/T.SAFE; rmdir /home/ana/Bound
+
 part "what is mounted later, and links swapped"
 U ana 'mkdir -p Photos/usb'
 mount -t tmpfs x $P/usb; echo inside > $P/usb/f

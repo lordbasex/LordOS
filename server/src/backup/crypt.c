@@ -112,12 +112,14 @@ int bkc_encrypt_fd(int in, int out, const uint8_t key[BKC_KEY], int (*tick)(void
     return r;
 }
 
+static int all_zero(const uint8_t *p, size_t n) { return n && !p[0] && !memcmp(p, p + 1, n - 1); }
+
 int bkc_decrypt_fd(int in, int out, const uint8_t key[BKC_KEY], int (*tick)(void *ud, size_t n), void *ud) {
     uint8_t hdr[BKC_HDR];
     if (read_full(in, hdr, sizeof hdr) != (ssize_t)sizeof hdr || memcmp(hdr, magic, 4)) return -3;
     uint8_t *a = malloc(BKC_CHUNK + BKC_MAC), *b = malloc(BKC_CHUNK + BKC_MAC), *p = malloc(BKC_CHUNK);
     if (!a || !b || !p) { free(a); free(b); free(p); return -1; }
-    int r = 0;
+    int r = 0, hole = 0;
     ssize_t n = read_full(in, a, BKC_CHUNK + BKC_MAC);
     uint64_t i = 0;
     for (;;) {
@@ -130,13 +132,16 @@ int bkc_decrypt_fd(int in, int out, const uint8_t key[BKC_KEY], int (*tick)(void
         chunk_ad(i, last, ad);
         size_t len = (size_t)n - BKC_MAC;
         if (crypto_aead_unlock(p, a + len, key, nonce, ad, sizeof ad, a, len)) { r = -3; break; }
-        if ((r = write_full(out, p, len))) break;
+        /* a whole chunk of zeros is left as a hole; the size is set at the end if it finishes with one */
+        hole = len == BKC_CHUNK && all_zero(p, len) && lseek(out, (off_t)len, SEEK_CUR) >= 0;
+        if (!hole && (r = write_full(out, p, len))) break;
         if (tick && tick(ud, len)) { r = 1; break; }
         if (last) break;
         uint8_t *t = a; a = b; b = t;
         n = next;
         i++;
     }
+    if (!r && hole && ftruncate(out, lseek(out, 0, SEEK_CUR))) r = errno == ENOSPC || errno == EDQUOT ? -2 : -1;
     crypto_wipe(p, BKC_CHUNK);
     free(a); free(b); free(p);
     return r;

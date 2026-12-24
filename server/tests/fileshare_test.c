@@ -6,6 +6,7 @@
 #include "../src/share/shconf.h"
 #include "../src/share/shfile.h"
 #include "../src/share/shfolder.h"
+#include "../src/share/shserved.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -13,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <unistd.h>
 
 static int checks, bad;
@@ -169,7 +171,7 @@ static const char conf_head[] =
     "   passdb backend = tdbsam:/var/lib/lordos-fileshare/passdb.tdb\n   private dir = /var/lib/lordos-fileshare\n   state directory = /var/lib/lordos-fileshare\n"
     "   lock directory = /run/lordos-fileshare/lock\n   cache directory = /run/lordos-fileshare/lock\n   pid directory = /run/lordos-fileshare/lock\n   ncalrpc dir = /run/lordos-fileshare/lock/ncalrpc\n"
     "   log file = /run/lordos-fileshare/lock/log\n   max log size = 256\n   log level = 1\n   enable core files = no\n   usershare max shares = 0\n   load printers = no\n   printing = bsd\n"
-    "   printcap name = /dev/null\n   disable spoolss = yes\n   multicast dns register = no\n   smb3 unix extensions = no\n   wide links = no\n   follow symlinks = no\n";
+    "   printcap name = /dev/null\n   disable spoolss = yes\n   multicast dns register = no\n   smb3 unix extensions = no\n   veto files = /*.safe/\n   wide links = no\n   follow symlinks = no\n";
 #define SHARE(name, n, enc, rest) "\n[" name "]\n   path = /run/lordos-fileshare/s/" n "\n   read only = yes\n   force user = lordos-share\n   create mask = 0644\n   directory mask = 0755\n   smb encrypt = " enc "\n" rest
 
 static void conf_is(const char *proto, const char *guest, const char *rest) {
@@ -213,6 +215,83 @@ static void home_at(const char *h) {
     static const char *const d[] = { "", "/Photos", "/Photos/in", "/Docs", "/Docs/term", "/.ssh", NULL };
     char p[256];
     for (int i = 0; d[i]; i++) { snprintf(p, sizeof p, "%s%s", h, d[i]); dir(p); }
+}
+
+/* the vault as a .kdbx in a folder of the person's: vault/vplace.c's record says where */
+static void record(const char *h, const char *text) {
+    char p[256];
+    static const char *const d[] = { "/.local", "/.local/share", "/.local/share/lordos", "/.local/share/lordos/vault", NULL };
+    home_at(h);
+    for (int i = 0; d[i]; i++) { snprintf(p, sizeof p, "%s%s", h, d[i]); dir(p); }
+    snprintf(p, sizeof p, "%s/.local/share/lordos/vault/place", h);
+    put(p, text);
+}
+static void vaults(void) {
+    char s[3 * PATH_MAX];
+    snprintf(s, sizeof s, "lordos-vault-place 1\nkind kdbx\npath %s\nold-kind kdbx\nold-path %s\nold-date 1\n", at("/v1/Docs/term/my keys.kdbx"), at("/v1/Photos/in/o.kdbx"));
+    record("/v1", s);
+    dir("/v1/Docs/term/deep"); dir("/v1/Docs/other"); dir("/v1/Free");
+    CHECK(ask("/v1", "/Docs/term") == SHF_VAULT && ask("/v1", "/Docs") == SHF_VAULT);           /* it is there, or further in */
+    CHECK(ask("/v1", "/Photos/in") == SHF_VAULT && ask("/v1", "/Photos") == SHF_VAULT);         /* the one before a conversion */
+    CHECK(ask("/v1", "/Docs/term/deep") == SHF_OK && ask("/v1", "/Docs/other") == SHF_OK && ask("/v1", "/Free") == SHF_OK);    /* nothing of it is seen from there */
+    /* its file isn't there (a disk that was taken out, a save halfway): the folder is refused all the same */
+    snprintf(s, sizeof s, "lordos-vault-place 1\nkind kdbx\npath %s\n", at("/v2/Docs/gone/v.kdbx"));
+    record("/v2", s);
+    CHECK(ask("/v2", "/Docs") == SHF_VAULT && ask("/v2", "/Photos") == SHF_OK);
+    /* a path through a link: the real folder */
+    snprintf(s, sizeof s, "lordos-vault-place 1\nkind kdbx\npath %s\n", at("/v3/link/v.kdbx"));
+    record("/v3", s);
+    sym("Docs/term", "/v3/link");
+    CHECK(ask("/v3", "/Docs/term") == SHF_VAULT && ask("/v3", "/Docs") == SHF_VAULT && ask("/v3", "/Photos") == SHF_OK);
+    /* a record that isn't one: nobody knows where the vault is, so nothing is shared */
+    record("/v4", "something else\n");
+    CHECK(ask("/v4", "/Photos") == SHF_VAULT);
+    record("/v5", "");
+    CHECK(ask("/v5", "/Photos") == SHF_VAULT);
+    record("/v6", "lordos-vault-place 1\n");
+    CHECK(ask("/v6", "/Photos") == SHF_OK);
+    CHECK(!strcmp(shf_word(SHF_VAULT), "vault"));
+}
+
+/* an open safe: known by its disk's name in the kernel, whatever path leads to it */
+static void safes(void) {
+    struct stat st;
+    char p[256], real[PATH_MAX];
+    home_at("/s1");
+    dir("/sys"); dir("/sys/dev"); dir("/sys/dev/block");
+    CHECK(!stat(at("/s1/Photos"), &st));
+    snprintf(real, sizeof real, "%s", at("/sys"));
+    shf_sys = real;
+    snprintf(p, sizeof p, "/sys/dev/block/%u:%u", major(st.st_dev), minor(st.st_dev)); dir(p);
+    strcat(p, "/dm"); dir(p);
+    strcat(p, "/uuid");
+    put(p, "LORDSAFE-1000-8.1.77\n");
+    CHECK(ask("/s1", "/Photos") == SHF_FS);
+    put(p, "LORDSAFE-1000-8.1.77+2\n");
+    CHECK(ask("/s1", "/Photos") == SHF_FS);
+    put(p, "CRYPT-LUKS2-0123-home\n");                         /* a computer whose own disk is encrypted: like any other */
+    CHECK(ask("/s1", "/Photos") == SHF_OK);
+    shf_sys = "/sys";
+}
+
+/* which folder each mount of sharing's is, in the kernel's own words */
+static void served(void) {
+#define ROOTS "22 1 8:2 / / rw,relatime shared:1 - ext4 /dev/sda2 rw\n25 22 0:23 / /run rw shared:5 - tmpfs tmpfs rw\n"
+#define SHARED "90 25 8:2 /home/ana/My\\040Photos /run/lordos-fileshare/s/1 rw,nosuid,nodev,noexec,idmapped - ext4 /dev/sda2 rw\n"
+    CHECK(!sh_served_in(ROOTS, "/home/ana/My Photos"));
+    CHECK(sh_served_in(ROOTS SHARED, "/home/ana/My Photos") && sh_served_in(ROOTS SHARED, "/home/ana/My Photos/in/x"));
+    CHECK(!sh_served_in(ROOTS SHARED, "/home/ana") && !sh_served_in(ROOTS SHARED, "/home/ana/My Photos2") && !sh_served_in(ROOTS SHARED, "/home/ana/My"));
+    /* the home on a disk of its own, a btrfs subvolume, and bound somewhere else */
+#define HOME "30 22 0:40 /@home /home rw shared:9 - btrfs /dev/sdb1 rw\n"
+#define SUB "91 25 0:40 /@home/ana/Docs /run/lordos-fileshare/s/2 ro - btrfs /dev/sdb1 rw\n"
+    CHECK(sh_served_in(ROOTS HOME SUB, "/home/ana/Docs/v") && !sh_served_in(ROOTS HOME SUB, "/home/ana/Other"));
+    CHECK(sh_served_in(ROOTS HOME SUB "31 22 0:40 /@home/ana /srv/ana rw - btrfs /dev/sdb1 rw\n", "/srv/ana/Docs"));
+    CHECK(!sh_served_in(ROOTS HOME SHARED, "/home/ana/My Photos"));     /* the same path in another file system */
+    /* a whole file system shared (a disk's own top folder), and one mounted over a folder of a share: that one isn't in it */
+    CHECK(sh_served_in(ROOTS "40 22 8:17 / /home/ana/Disk rw - ext4 /dev/sdc1 rw\n92 25 8:17 / /run/lordos-fileshare/s/3 rw - ext4 /dev/sdc1 rw\n", "/home/ana/Disk/x"));
+    CHECK(!sh_served_in(ROOTS SHARED "41 22 8:17 / /home/ana/My\\040Photos/usb rw - ext4 /dev/sdc1 rw\n", "/home/ana/My Photos/usb/v"));
+    CHECK(!sh_served_in("", "/x") && !sh_served_in("nonsense\n", "/x") && sh_served_in("nonsense\n" SHARED, "/x"));
+    CHECK(!sh_dir_served("/usr"));
 }
 
 static void folders(void) {
@@ -267,7 +346,7 @@ static unsigned rnd(unsigned n) { seed ^= seed << 13; seed ^= seed >> 7; seed ^=
 static int conf_lines_ok(const char *t) {
     static const char *const keys[] = { "server role", "server string", "netbios name", "disable netbios", "smb ports", "server min protocol", "server signing", "ntlm auth", "map to guest", "guest account",
         "passdb backend", "private dir", "state directory", "lock directory", "cache directory", "pid directory", "ncalrpc dir", "log file", "max log size", "log level", "enable core files", "usershare max shares",
-        "load printers", "printing", "printcap name", "disable spoolss", "multicast dns register", "smb3 unix extensions", "wide links", "follow symlinks",
+        "load printers", "printing", "printcap name", "disable spoolss", "multicast dns register", "smb3 unix extensions", "veto files", "wide links", "follow symlinks",
         "path", "read only", "force user", "create mask", "directory mask", "smb encrypt", "guest ok", "valid users", "write list", NULL };
     for (const char *p = t; *p;) {
         const char *nl = strchr(p, '\n');
@@ -339,7 +418,7 @@ int main(int argc, char **argv) {
     args();
     conf();
     if (scratch()) { bad++; printf("FAIL no scratch folder of this user's in /tmp\n"); }
-    else { file(); folders(); }
+    else { file(); folders(); vaults(); safes(); served(); }
     fuzz(argc > 1 ? atol(argv[1]) : 40000);
     printf("fileshare: %d checks passed, %d failed\n", checks - bad, bad);
     return bad != 0;

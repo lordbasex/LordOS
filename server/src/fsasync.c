@@ -108,7 +108,7 @@ static char *errno_json(int e) { char l[128]; lerr_set(l, sizeof l, "sys.errno",
 /* the same answers lord.fs's synchronous calls throw (js_sys.c fs_path_error) */
 static char *path_error(int r, int down, const char *path) {
     if (r == -1 && !down && fsops_name_too_long(path)) return error_json("fs.nameTooLong max=255");
-    return error_json(r == -2 ? "fs.protected" : down ? "share.notResponding" : "fs.outsideHome");
+    return error_json(r == -3 ? "fs.waiting" : r == -2 ? "fs.protected" : down ? "share.notResponding" : "fs.outsideHome");
 }
 
 /* ---- the operations ---- */
@@ -385,7 +385,7 @@ int fsasync_submit_write(const char *path, const char *data, size_t len, char *e
     int down = 0, r = fsops_resolve_target(path, target, sizeof target, NULL, 0, &down);
     if (r) {
         if (r == -1 && !down && fsops_name_too_long(path)) lerr_set(err, errlen, "fs.nameTooLong", "max", "255", NULL);
-        else lerr_set(err, errlen, r == -2 ? "fs.protected" : down ? "share.notResponding" : "fs.outsideHome", NULL);
+        else lerr_set(err, errlen, r == -3 ? "fs.waiting" : r == -2 ? "fs.protected" : down ? "share.notResponding" : "fs.outsideHome", NULL);
         return -1;
     }
     char *copy = malloc(len ? len : 1);

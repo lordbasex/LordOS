@@ -10,6 +10,8 @@ import { useEffect, useState } from 'react';
 import { Section, SettingRow, Note, Message, tint } from './ui.jsx';
 
 const PACKAGE = 'samba';
+// why a folder that was shared is left out now, in the words of the refusal to share it; the rest: moved, replaced or gone
+const WHY = { protected: 'folderProtected', vault: 'folderVault', fs: 'folderFs', owner: 'folderOwner', home: 'folderHome' };
 
 function peopleHere() {
   try { return typeof lord.users === 'undefined' ? [] : lord.users.list().users || []; } catch (e) { return []; }
@@ -209,7 +211,7 @@ export function FolderSharingSection({ isAdmin, ips, user, hostname }) {
           {!st.shares.length ? <SettingRow label={tr('settings.sharing.listEmpty')} labelStyle={{ color: t.textDim }} /> : null}
           {st.shares.map((s) => (
             <SettingRow key={s.name} label={s.name}
-              hint={s.mine ? (s.state === 'ok' ? `${FS.tidyPath(s.path, fs.home())}\n${accessText(s)}` : `${FS.tidyPath(s.path, fs.home())}\n${tr('settings.sharing.fs.unavailable')}`)
+              hint={s.mine ? (s.state === 'ok' ? `${FS.tidyPath(s.path, fs.home())}\n${accessText(s)}` : `${FS.tidyPath(s.path, fs.home())}\n${tr(WHY[s.state] ? `errors.fileshare.${WHY[s.state]}` : 'settings.sharing.fs.unavailable')}`)
                 : tr('settings.sharing.fs.sharedBy', { name: s.owner })}>
               {s.mine ? <Button small label={tr('settings.sharing.fs.change')} disabled={!!busy} onClick={() => { cancel(); setDraft({ ...s, exists: true }); }} /> : null}
               {s.mine ? <Button small label={tr('settings.sharing.fs.stop')} disabled={!!busy} onClick={() => act(() => admin.run('fileshare-folder', `remove\n${s.name}`))} /> : null}

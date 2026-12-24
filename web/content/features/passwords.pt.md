@@ -46,6 +46,18 @@ Vários métodos podem conviver. Por padrão, o cofre se tranca sozinho depois d
 
 [[shot:2]]
 
+## Seu cofre em um arquivo seu (em desenvolvimento)
+
+A próxima versão pode guardar o cofre em um arquivo `.kdbx` padrão, na pasta que você escolher, em vez da pasta do LordOS. A última publicada, a 0.8.10.4, não tem isso.
+
+- **Outros gerenciadores de senhas o abrem** com a sua senha. Uma chave de segurança, um arquivo-chave e a chave de recuperação continuam abrindo no LordOS.
+- **As mudanças de outro programa aparecem na hora.** Itens diferentes são juntados; se os dois lados mudaram o mesmo, você escolhe, e o outro fica no histórico.
+- **O cofre de hoje continua igual até você convertê-lo.** O arquivo novo é comparado item por item antes de ser usado, e dá para voltar atrás.
+- **Se o disco não está conectado**, ele avisa, e as suas mudanças esperam aqui, cifradas.
+- **Nenhum outro app do LordOS pode tocar no arquivo,** e os apps Flatpak não podem abrir a pasta onde ele está, então um que a sincroniza o deixa de fora. O melhor é uma pasta só para o cofre. Os outros programas de Linux que você executa podem lê-lo ou apagá-lo, como qualquer arquivo seu; sem a sua senha, não conseguem abri-lo.
+
+As chaves privadas do E-mail ficam em um cofre pequeno próprio do LordOS, então não estão no `.kdbx`.
+
 ## O chaveiro do sistema
 
 - **Aberto no login.** O `lord-sessiond` confere sua senha de login, entrega-a uma única vez ao `lord-vault` para abrir o chaveiro da sessão e apaga a própria cópia.

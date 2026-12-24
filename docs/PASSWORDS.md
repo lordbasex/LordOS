@@ -167,6 +167,20 @@ trailer  "LVLTEND\0" | u64 total_len
   creation, can be printed (system print dialog) or saved as a text file, and can be regenerated.
   Typing is forgiving: case, dashes, O/0 and I/L/1 are normalised.
 
+## The vault as a `.kdbx` file
+
+The vault can instead be a standard `.kdbx` in a folder the person chooses. [PASSWORDS-KDBX.md](PASSWORDS-KDBX.md) has all of
+it: what goes where, how each way opens it, saving, what happens when another program changes it, converting and going back,
+and a table of every operation that removes or overwrites a file. In short:
+
+- lord-server (`src/vault/vplace.c`) knows where the file is, saves it and keeps the last versions. It is the only one that
+  has its path: lord-vault and the app get descriptors and numbers, and the app asks for a place with `lord.vault.place`,
+  answered through the system's own dialog.
+- lord-vault (`src/vault/vkdbx.c`) opens, merges and writes it, with `kdbx.c` and `kdbxw.c` (the format), `kdbxmap.c` (items and
+  merging) and `kways.c` (security keys, key files and the recovery key).
+- `fsops_vault` recognises the file by what it is, not only by its path, and every gate asks it.
+- The session keyring (`login.lvault`) and Mail's private keys stay in `.lvault` files in our folder.
+
 ## Unlocking
 
 1. **Master password** (Argon2id).
@@ -180,6 +194,8 @@ trailer  "LVLTEND\0" | u64 total_len
 4. **Password + key file** (two factors). Adding it removes the password-only slot (the UI warns).
 
 Several methods can coexist; at least one besides the recovery key must remain.
+
+The credential's relying party is a parameter of the client: Passwords uses its own, `contrasenas.lordos`; a safe's is in its header.
 
 **Device access.** `lord.vault.fidoAttach(app)` only works when the app holds the `usb` permission
 (system prompt, stored in `permisos.json`, checked in C). `lord-server` finds FIDO devices by the
@@ -201,6 +217,21 @@ LABEL="lordos_fido_end"
 when the screen is locked (❖L, ❖Ctrl+Q: `mirror_session("lock")` → `vc_lock_all`) and when
 switching users. The session keyring stays open until logout, like the login keyring of other desktop systems.
 Locking frees the model block by block; every arena block is wiped on free.
+
+## Safes (in development)
+
+`lord-vault` also opens safes (docs/ENCRYPTED-DISKS.md part A), because it already has the password derivation, the FIDO2 client
+and the sandbox. What touches Passwords:
+
+- **Only lord-server's own code asks** (`safe-*` requests, `VW_SREQ`): neither the app nor JavaScript can. A request runs on a thread
+  of its own, so Passwords and the keyring go on answering while a safe's password is tried.
+- **An item of the category `safe`** keeps a safe's password when the person asks for it while making one. `lord-vault` makes it
+  itself, with the safe's name, where it was, and `safe_id`, the id in its header, by which it is found again. From then on it is
+  an item like any other: seen, copied, exported and deleted here. "Open with Passwords" has `lord-vault` read it for itself,
+  only while the vault is unlocked, and it never opens a safe by itself.
+- **The app lists the safes and asks for a sheet** (`lord.safe.rows`, `lord.safe.ask`, broker operation `BOP_SAFE`): the desktop draws it. No
+  password, recovery key, security key or file of a safe goes through the app.
+- One security key at a time: unlocking the vault with one while a safe waits for it answers `busy`.
 
 ## Memory protection (`src/vault/smem.c`)
 
@@ -595,10 +626,12 @@ whose only verification is built in (fingerprint) are not implemented/tested.
 | `server/src/vault/vjson.c`, `vwire.c` | in-arena JSON, the message protocol |
 | `server/src/vault/vgen.c`, `totp.c`, `qr.c`, `vstb.c` | generator/strength/HIBP, TOTP, QR, stb with the arena |
 | `server/src/vault/vcrypto.c` | AES, SHA-1, HMAC, HKDF |
+| `server/src/vault/safevault.c`, `luks2.c` | safes: their requests and their LUKS2 headers (docs/ENCRYPTED-DISKS.md) |
 | `server/src/vault/ctap2.c`, `cbor.c`, `p256.c`, `fidodev.c` | FIDO2 client, CBOR, P-256, device discovery |
 | `server/src/vault/dbus.c`, `secretsvc.c` | own D-Bus and the Secret Service |
 | `server/src/vault/vimport.c`, `kdbx.c`, `csvp.c`, `xmlmini.c` | importers |
-| `server/src/vault/kdbxw.c` | KDBX 4.1 writer (its tests only; not in `lord-vault` yet, see [PASSWORDS-KDBX.md](PASSWORDS-KDBX.md)) |
+| `server/src/vault/kdbxw.c` | KDBX 4.1 writer |
+| `server/src/vault/kdbxmap.c`, `kways.c`, `vkdbx.c`, `vplace.c` | the vault as a `.kdbx`: items and merging, ways to open, the open vault, where it is and saving ([PASSWORDS-KDBX.md](PASSWORDS-KDBX.md)) |
 | `server/src/vault/vclient.c`, `server/src/ui/js_vault.c` | lord-server side, `lord.vault` (shell and app mode) |
 | `server/src/app/appspawn.c`, `appclient.c` | system package lookup, the vault channel for the app, window size from the manifest |
 | `server/src/sec/brokersrv.c`, `server/src/ui/js_broker.c` | `BOP_VAULT_FIDO`, `BOP_CLIP_SECRET` |

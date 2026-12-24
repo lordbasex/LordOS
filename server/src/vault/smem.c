@@ -92,9 +92,12 @@ static void *alloc_small(int cls) {
     return h + 1;
 }
 
+static _Thread_local unsigned failures;
+unsigned sm_failures(void) { return failures; }
+
 void *sm_alloc(size_t n) {
     if (n == 0) n = 1;
-    if (n > ((size_t)1 << 40)) return NULL;
+    if (n > ((size_t)1 << 40)) { failures++; return NULL; }
     pthread_mutex_lock(&mu);
     void *r;
     int cls = class_of(n);
@@ -124,6 +127,7 @@ void *sm_alloc(size_t n) {
         }
     }
     pthread_mutex_unlock(&mu);
+    if (!r) failures++;
     return r;
 }
 

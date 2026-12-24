@@ -32,6 +32,7 @@
     "other": "“{name}” konumuna çıkarıldı ({count} dosya); güvenlik nedeniyle {skipped} tanesi atlandı"
   },
   "extractError": "“{name}” çıkarılamadı ({error})",
+  "extractFirst": "Bu şu anda arşivin içinden açılamıyor. Önce arşivi çıkarın.",
   "opening": "“{name}” açılıyor…",
   "loading": "Yükleniyor…",
   "locked": "parola korumalı",

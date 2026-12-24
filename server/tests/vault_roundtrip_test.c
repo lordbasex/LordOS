@@ -11,8 +11,10 @@ static int fails, total;
 static void check_(int ok, const char *what, const char *where) { total++; if (!ok) { fails++; printf("FAIL: %s: %s\n", where, what); } }
 #define ok(c, w, at) check_(!!(c), w, at)
 
-int fido_hmac_secret(int fd, const char *pin, const uint8_t *cred, size_t cl, const uint8_t salt[32], uint8_t out[32], int ms, FidoStatusCb cb, void *ud) { (void)fd; (void)pin; (void)cred; (void)cl; (void)salt; (void)out; (void)ms; (void)cb; (void)ud; return FIDO_ERR_IO; }
-int fido_make_credential(int fd, const char *pin, uint8_t *cred, size_t *cl, int ms, FidoStatusCb cb, void *ud) { (void)fd; (void)pin; (void)cred; (void)cl; (void)ms; (void)cb; (void)ud; return FIDO_ERR_IO; }
+int fido_hmac_secret(int fd, const char *rp, const char *pin, const uint8_t *cred, size_t cl, const uint8_t salt[32], uint8_t out[32], int ms, FidoStatusCb cb, void *ud) { (void)fd; (void)rp; (void)pin; (void)cred; (void)cl; (void)salt; (void)out; (void)ms; (void)cb; (void)ud; return FIDO_ERR_IO; }
+int fido_make_credential(int fd, const char *rp, const char *pin, uint8_t *cred, size_t *cl, int ms, FidoStatusCb cb, void *ud) { (void)fd; (void)rp; (void)pin; (void)cred; (void)cl; (void)ms; (void)cb; (void)ud; return FIDO_ERR_IO; }
+int fido_get_info(int fd, FidoInfo *info) { (void)fd; (void)info; return FIDO_ERR_IO; }      /* (these two: only safevault.c) */
+void fido_cancel(int fd) { (void)fd; }
 const char *fido_strerror(int e) { (void)e; return "error"; }
 
 static int peer;
@@ -113,6 +115,7 @@ int main(void) {
     if (!mkdtemp(d) || socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, s) || pipe2(fpipe, O_CLOEXEC)) return 1;
     int big = 4 << 20;
     setsockopt(s[0], SOL_SOCKET, SO_SNDBUF, &big, sizeof big);
+    vault_no_place = 1;
     vault_dirfd = open(d, O_RDONLY | O_DIRECTORY);
     chans[0].fd = s[0]; chans[0].role = ROLE_APP; nchans = 1; peer = s[1];
     Vault *v = &vaults[V_MAIN];

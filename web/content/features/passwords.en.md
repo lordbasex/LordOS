@@ -46,6 +46,18 @@ Several methods can live side by side. The vault locks itself after 5 minutes of
 
 [[shot:2]]
 
+## Your vault as a file of yours (in development)
+
+The next version can keep the vault in a standard `.kdbx` file, in the folder you choose, instead of LordOS's own folder. The latest release, 0.8.10.4, doesn't have it.
+
+- **Other password managers open it** with your password. A security key, a key file and the recovery key go on opening it in LordOS.
+- **Changes from another program show up at once.** Different items are joined; if both sides changed the same one, you choose, and the other stays in its history.
+- **Today's vault stays as it is until you convert it.** The new file is compared item by item before it is used, and you can go back.
+- **A disk that isn't connected** is said, and your changes wait here, encrypted.
+- **No other LordOS app can touch the file,** and Flatpak apps can't open the folder it is in, so one that synchronises it leaves it out. A folder for the vault alone is best. Other Linux programs that you run can read or delete it, as any file of yours; without your password they can't open it.
+
+Mail's private keys stay in a small vault of LordOS's own, so they aren't in the `.kdbx`.
+
 ## The system keyring
 
 - **Opened at login.** `lord-sessiond` checks your login password, then hands it once to `lord-vault` to open the session keyring, and wipes its copy.

@@ -105,11 +105,12 @@ int vm_owner_sealed(const char *owner) {
     return owner && (!strcmp(owner, "mail-oauth") || !strcmp(owner, "mail-cache"));
 }
 
-/* x.kr.owner of an "x" object (JSON text) is a sealed owner */
+/* x.kr.owner of an "x" object (JSON text) is a sealed owner. Text that can't be read, for lack of memory, counts as one:
+ * an item is never shown because its mark couldn't be looked at */
 static int x_sealed(const char *x, size_t n) {
     if (!x || !n) return 0;
     Vj j;
-    if (vj_parse(&j, x, n)) return 0;
+    if (vj_parse(&j, x, n)) return 1;
     char owner[72] = "";
     int kr = vj_get(&j, 0, "kr");
     if (vj_type(&j, kr) == VJ_OBJ) vj_getsbuf(&j, kr, "owner", owner, sizeof owner);
@@ -121,7 +122,7 @@ static int x_sealed(const char *x, size_t n) {
 static int x_mailkey(const char *x, size_t n) {
     if (!x || !n) return 0;
     Vj j;
-    if (vj_parse(&j, x, n)) return 0;
+    if (vj_parse(&j, x, n)) return 1;
     int r = vj_type(&j, vj_get(&j, 0, "mk")) == VJ_OBJ;
     vj_free(&j);
     return r;
@@ -138,7 +139,7 @@ int vm_ui_sealed(const Vj *j, int tok) {
     int x = vj_type(j, tok) == VJ_OBJ ? vj_get(j, tok, "x") : -1;
     if (vj_type(j, x) != VJ_OBJ) return 0;
     char *raw = raw_of(j, x, "{}");
-    int r = raw && x_sealed(raw, strlen(raw));
+    int r = !raw || x_sealed(raw, strlen(raw));
     sm_free(raw);
     return r;
 }
@@ -172,6 +173,24 @@ static char *raw_of(const Vj *j, int tok, const char *def) {
                       j->t[tok].end - j->t[tok].start + (j->t[tok].type == VJ_STR ? 2 : 0));
 }
 
+/* a text member, or def when there is none; *bad when there was no memory for it: half an item is never kept */
+static char *text_of(const Vj *j, int o, const char *key, const char *def, int *bad) {
+    int k = vj_get(j, o, key), has = vj_type(j, k) == VJ_STR;
+    char *s = has ? vj_str(j, k) : sm_strdup(def);
+    if (!s && (has || def)) *bad = 1;
+    return s;
+}
+
+/* whether the marks are what "x" says, and the search text is there: vm_refresh had the memory it needed */
+static int marks_right(const VEntry *e) {
+    Vj j;
+    if (!e->fold) return 0;
+    if (!e->x) return !e->sealed && !e->mailkey;
+    if (vj_parse(&j, e->x, strlen(e->x))) return 0;
+    vj_free(&j);
+    return e->sealed == x_sealed(e->x, strlen(e->x)) && e->mailkey == x_mailkey(e->x, strlen(e->x));
+}
+
 static int hex16(const char *s, uint8_t *out, size_t n) {
     if (!s || strlen(s) != n * 2) return -1;
     for (size_t i = 0; i < n; i++) { unsigned v; if (sscanf(s + 2 * i, "%2x", &v) != 1) return -1; out[i] = (uint8_t)v; }
@@ -186,13 +205,12 @@ static int load_fields(VEntry *e, const Vj *j, int arr) {
     for (int i = 0, k = arr + 1; i < n; i++, k = j->t[k].next) {
         if (vj_type(j, k) != VJ_OBJ) continue;
         VField *f = &e->f[e->nf++];
-        f->k = vj_gets(j, k, "k");
-        f->t = vj_gets(j, k, "t");
-        f->l = vj_gets(j, k, "l");
-        f->v = vj_gets(j, k, "v");
-        if (!f->k) f->k = sm_strdup("");
-        if (!f->t) f->t = sm_strdup("text");
-        if (!f->v) f->v = sm_strdup("");
+        int bad = 0;
+        f->k = text_of(j, k, "k", "", &bad);
+        f->t = text_of(j, k, "t", "text", &bad);
+        f->l = text_of(j, k, "l", NULL, &bad);
+        f->v = text_of(j, k, "v", "", &bad);
+        if (bad) return -1;
     }
     return 0;
 }
@@ -206,6 +224,7 @@ static int load_tags(VEntry *e, const Vj *j, int arr) {
     for (int i = 0, k = arr + 1; i < j->t[arr].count; i++, k = j->t[k].next) {
         if (e->ntags >= n) break;
         char *s = vj_str(j, k);
+        if (!s && vj_type(j, k) == VJ_STR) return -1;
         if (s && s[0]) e->tags[e->ntags++] = s; else sm_free(s);
     }
     return 0;
@@ -226,12 +245,12 @@ static int load_atts(VEntry *e, const Vj *j, int arr) {
         if (hex16(buf, a->nonce, 24)) continue;
         vj_getsbuf(j, k, "mac", buf, sizeof buf);
         if (hex16(buf, a->mac, 16)) continue;
-        a->name = vj_gets(j, k, "name");
-        a->mime = vj_gets(j, k, "mime");
-        if (!a->name) a->name = sm_strdup("file");
-        if (!a->mime) a->mime = sm_strdup("application/octet-stream");
+        int bad = 0;
+        a->name = text_of(j, k, "name", "file", &bad);
+        a->mime = text_of(j, k, "mime", "application/octet-stream", &bad);
         a->size = (uint64_t)vj_getn(j, k, "size", 0);
         e->natt++;
+        if (bad) return -1;
     }
     return 0;
 }
@@ -241,11 +260,10 @@ static VEntry *load_entry(const Vj *j, int o) {
     if (!e) return NULL;
     vj_getsbuf(j, o, "id", e->id, sizeof e->id);
     if (!valid_id(e->id)) vm_new_id(e->id);
-    e->cat = vj_gets(j, o, "cat");
-    e->title = vj_gets(j, o, "title");
-    e->notes = vj_gets(j, o, "notes");
-    if (!e->cat) e->cat = sm_strdup("general");
-    if (!e->title) e->title = sm_strdup("");
+    int bad = 0;
+    e->cat = text_of(j, o, "cat", "general", &bad);
+    e->title = text_of(j, o, "title", "", &bad);
+    e->notes = text_of(j, o, "notes", NULL, &bad);
     e->fav = vj_getb(j, o, "fav", 0);
     e->arch = vj_getb(j, o, "arch", 0);
     e->rotate = (int)vj_getn(j, o, "rotate", 0);
@@ -254,7 +272,7 @@ static VEntry *load_entry(const Vj *j, int o) {
     e->modified = (int64_t)vj_getn(j, o, "modified", 0);
     e->pwch = (int64_t)vj_getn(j, o, "pwch", 0);
     int f = vj_get(j, o, "f");
-    if ((vj_type(j, f) == VJ_ARR && load_fields(e, j, f)) || load_tags(e, j, vj_get(j, o, "tags")) || load_atts(e, j, vj_get(j, o, "att"))) {
+    if (bad || (vj_type(j, f) == VJ_ARR && load_fields(e, j, f)) || load_tags(e, j, vj_get(j, o, "tags")) || load_atts(e, j, vj_get(j, o, "att"))) {
         vm_entry_free(e);
         return NULL;
     }
@@ -263,6 +281,7 @@ static VEntry *load_entry(const Vj *j, int o) {
     int x = vj_get(j, o, "x");
     e->x = vj_type(j, x) == VJ_OBJ ? raw_of(j, x, "{}") : NULL;
     vm_refresh(e);
+    if (!e->hist || (!e->x && vj_type(j, x) == VJ_OBJ) || !marks_right(e)) { vm_entry_free(e); return NULL; }     /* a mark lost would show what is sealed */
     return e;
 }
 
@@ -279,6 +298,7 @@ static int push(VModel *m, VEntry *e) {
 }
 
 int vm_load(VModel *m, const char *json, size_t len) {
+    unsigned failed = sm_failures();
     vm_init(m);
     Vj j;
     if (vj_parse(&j, json, len) || vj_type(&j, 0) != VJ_OBJ) { vj_free(&j); return -1; }
@@ -288,6 +308,7 @@ int vm_load(VModel *m, const char *json, size_t len) {
     m->meta = vj_type(&j, meta) == VJ_OBJ ? raw_of(&j, meta, "{}") : sm_strdup("{}");
     m->cats = vj_type(&j, cats) == VJ_ARR ? raw_of(&j, cats, "[]") : sm_strdup("[]");
     m->tags = vj_type(&j, tags) == VJ_ARR ? raw_of(&j, tags, "[]") : sm_strdup("[]");
+    if (!m->meta || !m->cats || !m->tags) { vj_free(&j); vm_free(m); return -1; }
     int es = vj_get(&j, 0, "entries");
     if (vj_type(&j, es) == VJ_ARR) {
         for (int i = 0, k = es + 1; i < j.t[es].count; i++, k = j.t[k].next) {
@@ -297,6 +318,7 @@ int vm_load(VModel *m, const char *json, size_t len) {
         }
     }
     vj_free(&j);
+    if (failed != sm_failures()) { vm_free(m); return -1; }     /* an id or a mark that couldn't be read */
     return 0;
 }
 
@@ -463,7 +485,8 @@ static const char *subtitle(const VEntry *e, char *tmp, size_t n) {
         u = vm_field(e, key);
         if (u && u[0]) return u;
     }
-    return "";
+    u = vm_field(e, "safe_file");                /* a safe's password (safevault.c): where the safe is */
+    return u ? u : "";
 }
 
 int vm_mailkey_lost(const VEntry *e) {
@@ -542,6 +565,45 @@ int vm_index(const VModel *m, const char *id) {
     return -1;
 }
 
+/* a copy of a text; no memory for one that was there is an error, never an item with less in it */
+static char *cp(const char *t, int *bad) { char *c = sm_strdup(t); if (t && !c) *bad = 1; return c; }
+
+VEntry *vm_copy(const VEntry *e) {
+    int bad = 0;
+    VEntry *c = sm_alloc(sizeof *c);
+    if (!c) return NULL;
+    *c = *e;
+    c->fold = NULL;
+    c->nf = c->ntags = c->natt = 0;
+    c->cat = cp(e->cat, &bad); c->title = cp(e->title, &bad); c->notes = cp(e->notes, &bad);
+    c->hist = cp(e->hist, &bad); c->x = cp(e->x, &bad);
+    c->f = sm_alloc(sizeof(VField) * (size_t)(e->nf + 1));
+    c->tags = sm_alloc(sizeof(char *) * (size_t)(e->ntags + 1));
+    c->att = sm_alloc(sizeof(VAtt) * (size_t)(e->natt + 1));
+    bad |= !c->f || !c->tags || !c->att;
+    for (int i = 0; !bad && i < e->nf; i++) {
+        VField *f = &c->f[c->nf++];
+        f->k = cp(e->f[i].k, &bad); f->t = cp(e->f[i].t, &bad); f->l = cp(e->f[i].l, &bad); f->v = cp(e->f[i].v, &bad);
+    }
+    for (int i = 0; !bad && i < e->ntags; i++) c->tags[c->ntags++] = cp(e->tags[i], &bad);
+    for (int i = 0; !bad && i < e->natt; i++) {
+        VAtt *a = &c->att[c->natt++];
+        *a = e->att[i];
+        a->name = cp(e->att[i].name, &bad); a->mime = cp(e->att[i].mime, &bad);
+    }
+    if (!bad) { vm_refresh(c); bad = !marks_right(c) || c->sealed != e->sealed || c->mailkey != e->mailkey; }
+    if (bad) { vm_entry_free(c); return NULL; }
+    return c;
+}
+
+int vm_put(VModel *m, VEntry *e) {
+    int i = vm_index(m, e->id);
+    if (i < 0) { if (push(m, e)) { vm_entry_free(e); return -1; } }
+    else { vm_entry_free(m->e[i]); m->e[i] = e; }
+    m->dirty = 1;
+    return 0;
+}
+
 int vm_remove(VModel *m, const char *id) {
     int i = vm_index(m, id);
     if (i < 0) return -1;
@@ -573,11 +635,12 @@ static int valid_ftype(const char *t) {
 static VEntry *entry_from_ui(const Vj *j, int o, const VEntry *old, char *err, size_t errn) {
     VEntry *e = sm_alloc(sizeof *e);
     if (!e) { snprintf(err, errn, "memory"); return NULL; }
-    e->cat = vj_gets(j, o, "cat");
-    e->title = vj_gets(j, o, "title");
-    e->notes = vj_gets(j, o, "notes");
-    if (!e->cat || !e->cat[0] || strlen(e->cat) > 64) { sm_free(e->cat); e->cat = sm_strdup(old ? old->cat : "general"); }
-    if (!e->title) e->title = sm_strdup("");
+    int bad = 0;
+    e->cat = text_of(j, o, "cat", "", &bad);
+    e->title = text_of(j, o, "title", "", &bad);
+    e->notes = text_of(j, o, "notes", NULL, &bad);
+    if (!bad && (!e->cat[0] || strlen(e->cat) > 64)) { sm_free(e->cat); e->cat = cp(old ? old->cat : "general", &bad); }
+    if (bad) { vm_entry_free(e); snprintf(err, errn, "memory"); return NULL; }
     if (strlen(e->title) > 1024 || (e->notes && strlen(e->notes) > (1u << 20))) { vm_entry_free(e); snprintf(err, errn, "too-big"); return NULL; }
     e->fav = vj_getb(j, o, "fav", old ? old->fav : 0);
     e->arch = vj_getb(j, o, "arch", old ? old->arch : 0);
@@ -591,31 +654,33 @@ static VEntry *entry_from_ui(const Vj *j, int o, const VEntry *old, char *err, s
     for (int i = 0, k = f + 1; i < nf; i++, k = j->t[k].next) {
         if (vj_type(j, k) != VJ_OBJ) continue;
         VField *d = &e->f[e->nf];
-        d->k = vj_gets(j, k, "k");
-        d->t = vj_gets(j, k, "t");
-        d->l = vj_gets(j, k, "l");
-        if (!d->k || !d->k[0] || strlen(d->k) > 64) { sm_free(d->k); d->k = sm_strdup("field"); }
-        if (!d->t || !valid_ftype(d->t)) { sm_free(d->t); d->t = sm_strdup("text"); }
+        e->nf++;
+        d->k = text_of(j, k, "k", "", &bad);
+        d->t = text_of(j, k, "t", "text", &bad);
+        d->l = text_of(j, k, "l", NULL, &bad);
+        if (!bad && (!d->k[0] || strlen(d->k) > 64)) { sm_free(d->k); d->k = cp("field", &bad); }
+        if (!bad && !valid_ftype(d->t)) { sm_free(d->t); d->t = cp("text", &bad); }
+        if (bad) { vm_entry_free(e); snprintf(err, errn, "memory"); return NULL; }
         if (vj_getb(j, k, "keep", 0) && old) {
             /* keep the previous value of the field with the same key (and the same position if it repeats) */
             const char *pv = NULL;
             int seen = 0;
             for (int q = 0; q < i; q++) if (e->f[q].k && !strcmp(e->f[q].k, d->k)) seen++;
             for (int q = 0; q < old->nf; q++) if (!strcmp(old->f[q].k, d->k) && seen-- == 0) { pv = old->f[q].v; break; }
-            d->v = sm_strdup(pv ? pv : "");
-        } else d->v = vj_gets(j, k, "v");
-        if (!d->v) d->v = sm_strdup("");
-        if (strlen(d->v) > (1u << 20)) { e->nf++; vm_entry_free(e); snprintf(err, errn, "too-big"); return NULL; }
-        e->nf++;
+            d->v = cp(pv ? pv : "", &bad);
+        } else d->v = text_of(j, k, "v", "", &bad);
+        if (bad || strlen(d->v) > (1u << 20)) { vm_entry_free(e); snprintf(err, errn, bad ? "memory" : "too-big"); return NULL; }
     }
     if (load_tags(e, j, vj_get(j, o, "tags"))) { vm_entry_free(e); snprintf(err, errn, "memory"); return NULL; }
     int x = vj_get(j, o, "x");
-    if (vj_type(j, x) == VJ_OBJ) e->x = raw_of(j, x, "{}");
-    else if (old && old->x) e->x = sm_strdup(old->x);
+    int own = vj_type(j, x) == VJ_OBJ;
+    e->x = own ? raw_of(j, x, "{}") : old ? cp(old->x, &bad) : NULL;
+    if (bad || (own && !e->x)) { vm_entry_free(e); snprintf(err, errn, "memory"); return NULL; }     /* its mark goes with it */
     return e;
 }
 
-static void add_history(VEntry *e, const VEntry *old, int64_t now) {
+static int add_history(VEntry *e, const VEntry *old, int64_t now) {
+    int lost = 0;
     VjB b;
     vb_init(&b);
     vb_open(&b, '[');
@@ -627,7 +692,8 @@ static void add_history(VEntry *e, const VEntry *old, int64_t now) {
     vb_close(&b, '}');
     /* the previous ones, up to HIST_MAX */
     Vj j;
-    if (old->hist && !vj_parse(&j, old->hist, strlen(old->hist)) && vj_type(&j, 0) == VJ_ARR) {
+    lost = old->hist && vj_parse(&j, old->hist, strlen(old->hist));
+    if (old->hist && !lost && vj_type(&j, 0) == VJ_ARR) {
         for (int i = 0, k = 1; i < j.t[0].count && i < HIST_MAX - 1; i++, k = j.t[k].next) {
             vb_sep(&b);
             vb_rawn(&b, j.s + j.t[k].start, j.t[k].end - j.t[k].start);
@@ -636,14 +702,18 @@ static void add_history(VEntry *e, const VEntry *old, int64_t now) {
     }
     vb_close(&b, ']');
     sm_free(e->hist);
-    e->hist = b.oom ? sm_strdup("[]") : b.p;
-    if (b.oom) vb_free(&b);
+    e->hist = NULL;
+    if (b.oom || lost) { vb_free(&b); return -1; }           /* its past isn't thrown away for lack of memory */
+    e->hist = b.p;
+    return 0;
 }
 
 int vm_upsert(VModel *m, const Vj *j, int tok, VEntry **out, char *err, size_t errn) {
     if (vj_type(j, tok) != VJ_OBJ) { snprintf(err, errn, "bad-entry"); return -1; }
     char id[40] = "";
+    unsigned failed = sm_failures();
     vj_getsbuf(j, tok, "id", id, sizeof id);
+    if (failed != sm_failures()) { snprintf(err, errn, "memory"); return -1; }
     int idx = id[0] ? vm_index(m, id) : -1;
     if (id[0] && idx < 0 && !valid_id(id)) { snprintf(err, errn, "bad-id"); return -1; }
     VEntry *old = idx >= 0 ? m->e[idx] : NULL;
@@ -655,15 +725,12 @@ int vm_upsert(VModel *m, const Vj *j, int tok, VEntry **out, char *err, size_t e
         e->created = old->created;
         e->trash = (int64_t)vj_getn(j, tok, "trash", (double)old->trash);
         e->pwch = old->pwch;
-        /* attachments: kept (they are added and removed with their own requests) */
-        e->att = old->att; e->natt = old->natt;
-        VEntry *o2 = old;
-        o2->att = NULL; o2->natt = 0;
+        int bad = 0;
         if (fields_differ(e, old)) {
-            add_history(e, old, now);
+            bad = add_history(e, old, now);
             e->modified = now;
         } else {
-            e->hist = sm_strdup(old->hist ? old->hist : "[]");
+            e->hist = cp(old->hist ? old->hist : "[]", &bad);
             int meta_change = e->fav != old->fav || e->arch != old->arch || e->trash != old->trash || !str_eq(e->cat, old->cat) || !str_eq(e->notes, old->notes) || e->ntags != old->ntags || e->rotate != old->rotate;
             for (int i = 0; !meta_change && i < e->ntags; i++) if (strcmp(e->tags[i], old->tags[i])) meta_change = 1;
             e->modified = meta_change ? now : old->modified;
@@ -671,6 +738,10 @@ int vm_upsert(VModel *m, const Vj *j, int tok, VEntry **out, char *err, size_t e
         }
         if (!str_eq(vm_field(e, "password"), vm_field(old, "password"))) e->pwch = now;
         vm_refresh(e);
+        if (bad || !marks_right(e) || failed != sm_failures()) { vm_entry_free(e); snprintf(err, errn, "memory"); return -1; }      /* the one there is untouched */
+        /* attachments: kept (they are added and removed with their own requests) */
+        e->att = old->att; e->natt = old->natt;
+        old->att = NULL; old->natt = 0;
         vm_entry_free(old);
         m->e[idx] = e;
     } else {
@@ -681,7 +752,7 @@ int vm_upsert(VModel *m, const Vj *j, int tok, VEntry **out, char *err, size_t e
         e->trash = 0;
         e->hist = sm_strdup("[]");
         vm_refresh(e);
-        if (push(m, e)) { vm_entry_free(e); snprintf(err, errn, "memory"); return -1; }
+        if (!e->hist || !marks_right(e) || failed != sm_failures() || push(m, e)) { vm_entry_free(e); snprintf(err, errn, "memory"); return -1; }
     }
     m->dirty = 1;
     if (out) *out = e;

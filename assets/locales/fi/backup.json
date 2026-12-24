@@ -18,6 +18,8 @@
     "one": "{count} kone oli käynnissä: sen levyt ovat tässä varmuuskopiossa edellisestä",
     "other": "{count} konetta oli käynnissä: niiden levyt ovat tässä varmuuskopiossa edellisestä"
   },
+  "safeOpen": "{name}: auki, ei kopioitu. Viimeisin kopio: {when}",
+  "safeOpenNever": "{name}: auki, ei koskaan kopioitu. Sulje se, niin se tulee seuraavaan varmuuskopioon.",
   "todayAt": "tänään klo {time}",
   "now": "Varmuuskopioi nyt",
   "pause": "Keskeytä",

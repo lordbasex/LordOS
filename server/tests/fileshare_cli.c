@@ -2,6 +2,7 @@
  * Samba, without a session. A tool, not part of make test (tests/fileshare_vm.sh uses it).
  *   fileshare-cli <user> <action> [argument]        \n in the argument is a line break; "-": from standard input
  *   fileshare-cli <user> user-gone <uid> <name>     what user-del and user-add call                                */
+#include "../src/share/shserved.h"
 #include "../src/share/fileshare_admin.h"
 
 #include <fcntl.h>
@@ -60,6 +61,7 @@ int main(int argc, char **argv) {
 #define A_FORK 1
         FILESHARE_ADMIN_ACTIONS
     };
+    if (argc == 3 && !strcmp(argv[1], "served")) { puts(sh_dir_served(argv[2]) ? "yes" : "no"); return 0; }     /* as anybody */
     if (argc == 5 && !strcmp(argv[2], "user-gone")) return fileshare_user_gone((uid_t)atoi(argv[3]), argv[4]) ? 1 : 0;
     struct passwd *pw = argc >= 3 ? getpwnam(argv[1]) : NULL;
     if (!pw) return 2;

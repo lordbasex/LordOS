@@ -80,5 +80,11 @@ const code = src('server/src/share/fileshare_admin.c');
 eq('the programs', [...new Set([...code.matchAll(/"(\/usr\/s?bin\/[a-z]+)"/g)].map((m) => m[1]))].sort(), ['/usr/bin/pdbedit', '/usr/bin/systemctl', '/usr/bin/testparm', '/usr/sbin/smbd']);
 eq('smbd is only looked for, never run', /\{ SMBD\b/.test(code), false);
 
+// ---- Passwords' vault and safes
+const page = src('apps/settings/FolderSharing.jsx');
+const errors = JSON.parse(src('assets/locales/en/errors.json'));
+for (const k of [...page.match(/const WHY = \{([^}]*)\}/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1])) yes(`there is a text for ${k}`, errors[`fileshare.${k}`]);
+yes('the vault is not put in a folder other computers have open', /static int vault_shared\(const char \*dir\) \{[^\n]*if \(sh_dir_served\(dir\)\) return 1;/.test(src('server/src/ui/js_vm.c')) && /vplace_set_shared\(vault_shared\)/.test(src('server/src/ui/js_vm.c')));
+
 console.log(`fileshare model: ${ok} checks passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

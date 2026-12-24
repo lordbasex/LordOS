@@ -27,6 +27,9 @@ const char *vf_strerror(int e) {
     case VF_ECORRUPT: return "corrupt";
     case VF_ENOMEM: return "memory";
     case VF_ENOSLOT: return "no-slot";
+    case VF_EREADONLY: return "read-only";
+    case VF_ECHANGED: return "changed-outside";
+    case VF_ENOTSAVED: return "not-saved";
     case VF_EEXIST: return "exists";
     }
     return "error";
@@ -109,6 +112,33 @@ static int recovery_bytes(const char *s, uint8_t out[25]) {
         if (bits >= 8) { bits -= 8; if (n >= 25) return -1; out[n++] = (uint8_t)(acc >> bits); }
     }
     return n == 25 ? 0 : -1;
+}
+
+int vf_recovery_secret(const char *typed, uint8_t out[32]) {
+    uint8_t r[25];
+    if (!typed || recovery_bytes(typed, r)) return -1;
+    blake_kdf(r, 25, "lordos-vault:recovery-kdbx", NULL, 0, out);
+    sm_wipe(r, sizeof r);
+    return 0;
+}
+
+int vf_recovery_print(const char *typed, char out[48]) {
+    uint8_t r[25];
+    int o = 0, n = 0;
+    if (!typed || recovery_bytes(typed, r)) return -1;
+    sm_wipe(r, sizeof r);
+    for (; *typed && o < 47; typed++) {
+        int c = (unsigned char)*typed;
+        if (c >= 'a' && c <= 'z') c -= 32;
+        if (c == 'O') c = '0';
+        if (c == 'I' || c == 'L') c = '1';
+        if (!strchr(CROCK, c)) continue;
+        if (n && n % 5 == 0) out[o++] = '-';
+        out[o++] = (char)c;
+        n++;
+    }
+    out[o] = 0;
+    return 0;
 }
 
 /* KEK of a slot from the factors; 0 ok, 1 if factors are missing for this type, -1 error */

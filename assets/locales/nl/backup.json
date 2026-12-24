@@ -18,6 +18,8 @@
     "one": "{count} machine was actief: de schijven ervan in deze reservekopie komen uit de vorige",
     "other": "{count} machines waren actief: hun schijven in deze reservekopie komen uit de vorige"
   },
+  "safeOpen": "{name}: open, niet gekopieerd. Laatste kopie: {when}",
+  "safeOpenNever": "{name}: open, nog nooit gekopieerd. Sluit hem zodat hij in de volgende reservekopie zit.",
   "todayAt": "vandaag om {time}",
   "now": "Maak nu een reservekopie",
   "pause": "Pauzeer",

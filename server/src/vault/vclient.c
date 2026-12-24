@@ -1,7 +1,9 @@
 /* vclient.c — lord-server talks to lord-vault (see vclient.h). */
 #include "vclient.h"
+#include "vplace.h"
 #include "vwire.h"
 #include "fidodev.h"
+#include "../fsops.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -121,6 +123,10 @@ void vc_set_event_hook(void (*fn)(const char *json, size_t len)) { event_hook = 
 static int (*job_hook)(const char *json, size_t len, int *fds, int nfds);
 void vc_set_job_hook(int (*fn)(const char *json, size_t len, int *fds, int nfds)) { job_hook = fn; }
 
+/* what a safe is waiting for (vault/safevault.c): only for safe/safe.c */
+static void (*safe_hook)(const char *json, size_t len);
+void vc_set_safe_hook(void (*fn)(const char *json, size_t len)) { safe_hook = fn; }
+
 static void *read_loop(void *arg) {
     int s = (int)(intptr_t)arg;
     for (;;) {
@@ -134,6 +140,11 @@ static void *read_loop(void *arg) {
             continue;
         }
         for (int i = 0; i < m.nfds; i++) close(m.fds[i]);
+        if (m.kind == VW_EVT && m.json && !strncmp(m.json, "{\"ev\":\"safe\",", 13)) {
+            if (safe_hook) safe_hook(m.json, m.len);
+            free(m.json);
+            continue;
+        }
         if (m.kind == VW_EVT && event_hook && m.json) event_hook(m.json, m.len);   /* events carry no secret */
         push(m.id, m.kind, m.json, m.len);
     }
@@ -204,6 +215,8 @@ static int is_greeter(void) {
 }
 
 static int ctl(const char *json, int *fds, int nfds);
+/* the vault's file changed, or its disk came or went (vplace.c's thread) */
+static void place_told(const char *json) { ctl(json, NULL, 0); }
 
 int vc_start(void) {
     pthread_mutex_lock(&mu);
@@ -223,8 +236,13 @@ int vc_start(void) {
     struct stat st;
     if (fstat(dfd, &st) || st.st_uid != getuid()) { close(dfd); return -1; }
     fchmod(dfd, 0700);
-    int sv[2];
+    fsops_vault_open(dfd);                      /* what lord-vault will write in: protected from lord.fs from before it starts */
+    int sv[2], ps[2];
     if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv)) { close(dfd); return -1; }
+    /* the socket on which it asks for the vault's own file, when the person keeps it in a folder of theirs (vplace.h). Without it
+     * lord-vault couldn't tell a vault that is elsewhere from none, so it isn't started: the next request tries again */
+    struct passwd *pw = getpwuid(getuid());
+    if (vplace_init(home, pw ? pw->pw_name : NULL, place_told) || socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, ps)) { close(sv[0]); close(sv[1]); close(dfd); return -1; }
     posix_spawn_file_actions_t fa;
     posix_spawn_file_actions_init(&fa);
     posix_spawn_file_actions_adddup2(&fa, sv[1], 3);
@@ -249,13 +267,20 @@ int vc_start(void) {
     posix_spawn_file_actions_destroy(&fa);
     posix_spawnattr_destroy(&at);
     close(sv[1]);
-    if (r) { close(sv[0]); close(dfd); return -1; }
+    if (r) { close(sv[0]); close(dfd); close(ps[0]); close(ps[1]); return -1; }
     pid = p;
-    int fds[2] = { dfd, connect_bus() };
-    int nf = fds[1] >= 0 ? 2 : 1;
-    if (vw_send(sv[0], VW_CTL, 0, "{\"op\":\"init\"}", 13, fds, nf)) { close(sv[0]); close(dfd); if (fds[1] >= 0) close(fds[1]); return -1; }
-    close(dfd);
-    if (fds[1] >= 0) close(fds[1]);
+    /* the folder; the session's bus, if there is one; and that socket. It is told how many, and ends if it gets fewer */
+    int fds[3] = { dfd, connect_bus(), -1 }, nf = fds[1] >= 0 ? 2 : 1;
+    fds[nf++] = ps[1];
+    /* and whether it is the first of this session: what the ones before knew (the keys added to the vault, vkdbx.c) died with them */
+    static int before;
+    char init[96];
+    snprintf(init, sizeof init, "{\"op\":\"init\",\"bus\":%s,\"place\":true,\"first\":%s}", nf == 3 ? "true" : "false", before ? "false" : "true");
+    before = 1;
+    int sr = vw_send(sv[0], VW_CTL, 0, init, strlen(init), fds, nf);
+    for (int i = 0; i < nf; i++) close(fds[i]);
+    if (sr) { close(sv[0]); close(ps[0]); return -1; }
+    if (vplace_serve(ps[0])) { close(sv[0]); return -1; }     /* its end closed: lord-vault ends too */
     /* the init reply also goes through the queue (id 0) */
     pthread_mutex_lock(&mu);
     sock = sv[0];

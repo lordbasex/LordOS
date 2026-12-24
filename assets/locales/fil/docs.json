@@ -32,6 +32,7 @@
     "other": "Na-extract sa “{name}” ({count} na file); {skipped} ang nilaktawan para sa kaligtasan"
   },
   "extractError": "Hindi ma-extract ang “{name}” ({error})",
+  "extractFirst": "Hindi ito mabubuksan mula sa loob ng archive sa ngayon. I-extract muna ang archive.",
   "opening": "Binubuksan ang “{name}”…",
   "loading": "Naglo-load…",
   "locked": "protektado ng password",

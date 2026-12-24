@@ -32,6 +32,7 @@
     "other": "Kibontva ide: „{name}” ({count} fájl); {skipped} biztonsági okból kihagyva"
   },
   "extractError": "Nem sikerült kibontani: „{name}” ({error})",
+  "extractFirst": "Ez most nem nyitható meg az archívumból. Előbb bontsd ki az archívumot.",
   "opening": "„{name}” megnyitása…",
   "loading": "Betöltés…",
   "locked": "jelszóval védett",

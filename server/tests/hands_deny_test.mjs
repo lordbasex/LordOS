@@ -352,7 +352,7 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
       /static JSValue f_install[^]*?if \(!js_androidstore_person_now\(\)\)/.test(as) && /static JSValue f_remove[^]*?if \(!js_androidstore_person_now\(\)\)/.test(as));
   }
   yes('JavaScript can\'t ask the root helper whether a password is right', /admin_known\(a\) && !admin_js_refused\(a\) \? admin_send/.test(readFileSync(`${root}server/src/ui/js_sys.c`, 'utf8')) &&
-    /static const char \*const no\[\] = \{ "user-verify", "android-app-install", "android-app-remove", NULL \};/.test(readFileSync(`${root}server/src/adminjs.h`, 'utf8')) &&
+    /static const char \*const no\[\] = \{ "user-verify", "android-app-install", "android-app-remove", "safe-open", "safe-close", "safe-freeze", "safe-thaw", NULL \};/.test(readFileSync(`${root}server/src/adminjs.h`, 'utf8')) &&
     !/user-verify/.test(readFileSync(`${root}sdk/hands.jsx`, 'utf8')) && !/user-verify/.test(readFileSync(`${root}apps/settings/AI.jsx`, 'utf8')));
   yes('the action log is out of lord.fs', /"\/\.local\/state\/lordos\/hands",/.test(readFileSync(`${root}server/src/fsprotect.h`, 'utf8')));
 }
@@ -664,11 +664,17 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('setAndroidMic refuses an agent\'s input before it asks root, and saves nothing itself', /export function setAndroidMic\(on\) \{\n  if \(agentInput\(\)\) return Promise\.reject\(codeError\(refuseAgentInput\('person-only'\)\)\);\n  return admin\.run\('android-mic', on \? 'on' : 'off'\)/.test(sys) && !/mic: !!on/.test(sys));
 }
 {
-  // a recovery key goes from its window, which is closed to agents, to the print dialog, which isn't: so it says that it is a secret
-  const src = (f) => readFileSync(`${root}${f}`, 'utf8'), pd = src('sdk/printdialog.jsx');
+  // safes (docs/ENCRYPTED-DISKS.md): every sheet, the closed rows, ⏏ and the menu's rows are the person's at every level
+  const src = (f) => readFileSync(`${root}${f}`, 'utf8');
+  const sheets = src('sdk/safesheets.jsx'), files = src('apps/files/index.jsx');
+  yes('safes: the one sheet every screen is drawn in is never an agent\'s', /<DenyView handsDeny="never" handsSurface="safes"/.test(sheets) && (sheets.match(/<WindowSheet>/g) || []).length === 1);
+  yes('safes: so are the menu\'s rows', /const own = \(label, onClick\) => \(\{ label, onClick, handsDeny: 'never' \}\)/.test(sheets) && (files.match(/label: tr\('safes\.menu\.new'\), handsDeny: 'never'/g) || []).length === 2);
+  // a recovery key goes from its sheet, which is closed to agents, to the print dialog, which isn't: so it says that it is a secret
+  const pd = src('sdk/printdialog.jsx');
   yes('a secret print is the person\'s alone, and out of every capture', /if \(src\.secret\) return <DenyView handsDeny="never" handsSurface="print"/.test(pd) && /<View protected=\{secret\}/.test(pd));
   yes('and it isn\'t offered as a PDF in a folder', /\.\.\.\(secret \? \[\] : \[\{ id: PDF_DEST/.test(pd) && /if \(dest === PDF_DEST && !secret\)/.test(pd));
-  yes('Passwords\' recovery key is printed as one', (() => { const l = src('apps/passwords/Lock.jsx').split('\n').filter((x) => /print\.open\(/.test(x)); return l.length === 1 && /secret: true/.test(l[0]); })());
+  yes('every recovery key is printed as one', ['sdk/safesheets.jsx', 'apps/passwords/Lock.jsx'].every((f) => { const l = src(f).split('\n').filter((x) => /print\.open\(/.test(x)); return l.length === 1 && /secret: true/.test(l[0]); }));
+  yes('safes: a closed row and ⏏ too', /<DenyView key=\{r\.path\} handsDeny=\{r\.open \? undefined : 'never'\}>/.test(files) && /onClick: \(\) => closeSafe\(r\.path\), handsDeny: 'never'/.test(files));
 }
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -3,6 +3,8 @@
 //   const st = useBackup()            live status: { state, progress, last, next, dest, … }
 //                                     last.machinesBusy / machinesBusyNames: machines that were running, whose disks in that
 //                                     backup are the previous one's; last.machinesLeftOut: machines with "backup": false
+//                                     last.safesOpen: [{ name, copied }] safes that were open, so not copied: when the copy that
+//                                     backup has of them was made (seconds), 0 when there is none
 //   backup.config() / backup.configure({ dest, interval, pauseOnBattery, exclude })
 //   backup.runNow() / pause(on) / cancel()
 //   backup.list() → [{ id, time }]    backup.ls(id, rel) → [{ name, dir, link, size, mtime }]

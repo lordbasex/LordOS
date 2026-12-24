@@ -3,6 +3,7 @@
 #include "shconf.h"
 #include "../fsprotect.h"
 #include "../sec/json.h"
+#include "../disk/safedm.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -16,12 +17,13 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+#include <sys/sysmacros.h>
 #include <sys/vfs.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 const char *shf_word(ShFolder r) {
-    static const char *const w[SHF_COUNT] = { "ok", "gone", "link", "home", "owner", "protected", "fs", "failed", "moved" };
+    static const char *const w[SHF_COUNT] = { "ok", "gone", "link", "home", "owner", "protected", "vault", "fs", "failed", "moved" };
     return r >= 0 && r < SHF_COUNT ? w[r] : "failed";
 }
 
@@ -34,6 +36,69 @@ static int fs_ok(int fd) {
     case 0xEF53: case 0x9123683EUL: case 0x58465342UL: case 0xF2F52010UL: case 0x01021994UL: return 1;   /* ext4, btrfs, xfs, f2fs, tmpfs */
     default: return 0;
     }
+}
+
+const char *shf_sys = "/sys";
+
+/* An open safe (docs/ENCRYPTED-DISKS.md) is ext4 like any disk. Shared, what is in it would leave its encryption, and the
+ * service would keep it from closing. Safes open under /media, which is refused already; this one is for a safe reached
+ * by another way, and for the day disks are accepted */
+static int in_safe(dev_t dev) {
+    char p[256], u[160];
+    unsigned uid;
+    SafeId id;
+    int n = snprintf(p, sizeof p, "%s/dev/block/%u:%u/dm/uuid", shf_sys, major(dev), minor(dev));
+    int fd = n > 0 && (size_t)n < sizeof p ? open(p, O_RDONLY | O_CLOEXEC) : -1;
+    ssize_t r = fd >= 0 ? read(fd, u, sizeof u - 1) : -1;
+    if (fd >= 0) close(fd);
+    if (r <= 0) return 0;
+    u[r] = 0;
+    u[strcspn(u, "\n")] = 0;
+    return !safedm_parse(u, &uid, &id, NULL);
+}
+
+/* file is the vault's: is it below real? Its folders are compared by what they are too: a bind mount gives one another path */
+static int holds_file(const char *real, const char *file) {
+    char q[PATH_MAX];
+    struct stat a, b;
+    if (fsprotect_under(file, real) || fsprotect_resolve(file, q, sizeof q) || fsprotect_under(q, real)) return 1;
+    if (stat(real, &a)) return 1;
+    for (char *s; (s = strrchr(q, '/'));) {
+        *s = 0;
+        if (!stat(*q ? q : "/", &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino) return 1;
+    }
+    return 0;
+}
+
+int shf_vault_hit(const char *home, const char *real) {
+    static const char head[] = "lordos-vault-place 1\n";
+    char p[PATH_MAX + 64];
+    int n = snprintf(p, sizeof p, "%s%s/place", home, VAULT_DIR);
+    if (n < 0 || (size_t)n >= sizeof p) return 1;
+    int fd = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK | O_NOCTTY);
+    if (fd < 0) return errno != ENOENT && errno != ENOTDIR;     /* no record: the vault is in our own folder (fsprotect_paths) */
+    size_t cap = 4 * PATH_MAX + 512, len = 0;
+    char *b = malloc(cap);
+    struct stat st;
+    int hit = 1;
+    if (b && !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size < (off_t)cap) {
+        for (ssize_t r; len < cap - 1 && (r = read(fd, b + len, cap - 1 - len)) != 0;) {
+            if (r < 0) { if (errno == EINTR) continue; len = 0; break; }
+            len += (size_t)r;
+        }
+        b[len] = 0;
+        if (!strncmp(b, head, sizeof head - 1)) {
+            hit = 0;
+            for (char *s = b, *e; !hit && (e = strchr(s, '\n')); s = e + 1) {
+                *e = 0;
+                const char *f = !strncmp(s, "path /", 6) ? s + 5 : !strncmp(s, "old-path /", 10) ? s + 9 : NULL;
+                hit = f && holds_file(real, f);
+            }
+        }
+    }
+    close(fd);
+    free(b);
+    return hit;
 }
 
 /* the Terminal's configuration may be anywhere the person chose (settings.json, "terminalConfigPath"; termconf.c): the
@@ -78,10 +143,11 @@ ShFolder shf_check(const char *path, const char *home, uid_t uid, int *out) {
     ssize_t n;
     snprintf(self, sizeof self, "/proc/self/fd/%d", fd);
     if (fstat(fd, &st) || !S_ISDIR(st.st_mode)) r = SHF_GONE;
-    else if (!fs_ok(fd)) r = SHF_FS;
+    else if (!fs_ok(fd) || in_safe(st.st_dev)) r = SHF_FS;
     else if (st.st_uid != uid) r = SHF_OWNER;
     else if (snprintf(lib, sizeof lib, "%s/Machines", h) >= (int)sizeof lib || fsprotect_home_hit(h, path) || fsprotect_hit(path, lib) ||
              terminal_hit(h, path)) r = SHF_PROTECTED;
+    else if (shf_vault_hit(h, path)) r = SHF_VAULT;
     /* the checks above read names; the descriptor must still be what those names mean */
     else if ((n = readlink(self, back, sizeof back - 1)) < 0 || (back[n] = 0, strcmp(back, path))) r = SHF_GONE;
     if (r != SHF_OK) { close(fd); return r; }

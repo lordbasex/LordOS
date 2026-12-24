@@ -422,6 +422,48 @@ static void test_tamper(void) {
     }
 }
 
+/* A derivation made before it is needed serves one write; and checking what was written runs no KDF */
+static void test_ready(void) {
+    KdbxDoc d;
+    KdbxReady *r = sm_alloc(sizeof *r);
+    uint8_t *a, *b;
+    size_t n, m;
+    char err[64] = "";
+    kdbxw_new(&d, "T", NOW);
+    fill(&d);
+    d.kdf = (KdbxKdf){ KDBX_KDF_ARGON2ID, 1, 64, 1 };
+    ok(!kdbxw_ready(r, &d.kdf, COMP) && r->ok, "ready");
+    d.ready = r;
+    ok(!kdbxw_write(&d, COMP, &a, &n, err, sizeof err) && !r->ok, "used once");
+    ok(memmem(a, 400, r->salt, 32) != NULL, "with its salt");
+    ok(!kdbxw_verify(&d, a, n, COMP, err, sizeof err), "what was written holds the same");
+    KdbxDoc e;
+    ok(!kdbxw_open(&e, a, n, COMP, err, sizeof err) && kdbxw_equal(&d, &e, NULL, 0), "and opens for anyone with the key");
+    kdbxw_free(&e);
+    ok(!kdbxw_write(&d, COMP, &b, &m, err, sizeof err) && !memmem(b, 400, r->salt, 32), "the next write takes another salt");
+    ok(kdbxw_verify(&d, a, n, COMP, err, sizeof err) == -1, "another file's derivation doesn't open it");
+    ok(!kdbxw_ready(r, &d.kdf, COMP), "ready again");
+    uint8_t other[32] = { 8 };
+    sm_free(b);
+    ok(!kdbxw_write(&d, other, &b, &m, err, sizeof err) && r->ok && !kdbxw_open(&e, b, m, other, err, sizeof err), "not for another key");
+    kdbxw_free(&e);
+    kdbxw_child_set(kdbxw_top(&d), "Name", "changed");
+    ok(kdbxw_verify(&d, b, m, other, err, sizeof err) == -1 && eq(err, "corrupt"), "a difference is seen");
+    sm_free(a); sm_free(b); sm_free(r);
+    d.ready = NULL;
+    /* copying between documents carries the attachments */
+    kdbxw_new(&e, "U", NOW);
+    e.kdf = FAST;
+    XNode *c = kdbxw_copy_into(&e, kdbxw_top(&e), &d, kdbxw_top(&d)->kids[kdbxw_top(&d)->nkids - 1]);
+    ok(c && round_trip(&e, COMP, NULL, "copied"), "copied");
+    c = kdbxw_copy_into(&e, kdbxw_top(&e), &d, xml_child(kdbxw_top(&d), "Group"));
+    XNode *en = xml_child(c, "Entry");
+    const KdbxBin *k = en ? kdbxw_attachment(&e, en, "a.txt") : NULL;
+    ok(k && k->len == 5 && !memcmp(k->data, "hello", 5), "with its attachments");
+    kdbxw_free(&e);
+    kdbxw_free(&d);
+}
+
 static void test_fresh(void) {
     KdbxDoc d;
     uint8_t *a, *b;
@@ -432,7 +474,7 @@ static void test_fresh(void) {
     d.kdf = FAST;
     ok(!kdbxw_write(&d, COMP, &a, &n, err, sizeof err) && !kdbxw_write(&d, COMP, &b, &m, err, sizeof err) && n == m, "twice");
     KdbxRaw x, y;
-    ok(!kdbx_read_raw(a, n, COMP, &x, err, sizeof err) && !kdbx_read_raw(b, m, COMP, &y, err, sizeof err), "read raw");
+    ok(!kdbx_read_raw(a, n, COMP, NULL, &x, err, sizeof err) && !kdbx_read_raw(b, m, COMP, NULL, &y, err, sizeof err), "read raw");
     ok(memcmp(x.kdf, y.kdf, x.kdflen), "a new KDF salt every time");
     ok(memcmp(a + 12 + 21 + 9 + 5, b + 12 + 21 + 9 + 5, 32) && memcmp(a + 12 + 21 + 9 + 37 + 5, b + 12 + 21 + 9 + 37 + 5, 12), "a new seed and nonce");
     Buf p1 = { 0 }, p2 = { 0 };
@@ -589,6 +631,7 @@ int main(void) {
     test_v3();
     test_floods();
     test_tamper();
+    test_ready();
     test_fresh();
     test_limits();
 #ifndef KDBXW_ARENA

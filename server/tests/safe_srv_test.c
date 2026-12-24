@@ -1,0 +1,553 @@
+/* safe_srv_test.c — lord-server's side of a safe (src/safe/safe.c) with a pretend lord-vault, root helper and kernel: answers
+ * that a hostile file could cause, and every change of the session (the lock, sleep, sign-out, another user) arriving in the
+ * middle of a request. */
+#include "safe/safewait.h"
+#include "admin.h"
+#include "bgsave.h"
+#include "fsops.h"
+#include "safe/safe.h"
+#include "safe/safeconf.h"
+#include "safe/safelist.h"
+#include "sec/json.h"
+#include "vault/fidodev.h"
+#include "vault/vclient.h"
+
+#include <sys/wait.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/sysmacros.h>
+#include <time.h>
+#include <unistd.h>
+
+static int fails, total;
+#define check(ok, ...) do { total++; if (!(ok)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
+static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
+
+/* ---- lord-vault ---- */
+#define UUID "0123abcd-0000-4000-8000-0123456789ab"
+#define OKREP(more) "{\"ok\":true,\"uuid\":\"" UUID "\",\"off\":16777216,\"len\":1056964608,\"kept\":-1" more ",\"slots\":[{\"slot\":0,\"kind\":\"password\"},{\"slot\":1,\"kind\":\"recovery\"}]}"
+static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+static char vault_rep[8192], vault_req[8192], ctl[1024];
+static volatile int gate, in_vault, cancels;       /* gate: lord-vault is at it until it is 0 */
+static void (*hook)(const char *, size_t);
+int vc_available(void) { return 1; }
+static pthread_t main_thread;
+static int started;
+int vc_start(void) { started++; check(pthread_equal(pthread_self(), main_thread), "lord-vault is started by the main thread"); return 0; }
+void vc_set_safe_hook(void (*fn)(const char *, size_t)) { hook = fn; }
+int vc_request_wait_fds(const char *j, size_t n, int *fds, int nfds, char **rep, size_t *rn, int ms) {
+    (void)ms;
+    pthread_mutex_lock(&mu);
+    snprintf(vault_req, sizeof vault_req, "%.*s", (int)n, j);
+    pthread_mutex_unlock(&mu);
+    in_vault = 1;
+    while (gate) usleep(1000);
+    for (int i = 0; i < nfds; i++) close(fds[i]);
+    in_vault = 0;
+    *rep = strdup(vault_rep);
+    *rn = strlen(*rep);
+    return 0;
+}
+int vc_ctl_fds(const char *j, int *fds, int nfds) { snprintf(ctl, sizeof ctl, "%s", j); if (strstr(j, "safe-cancel")) { cancels++; gate = 0; } for (int i = 0; i < nfds; i++) close(fds[i]); return 0; }
+int fidodev_list(FidoDev *d, int m) { (void)d; (void)m; return 0; }
+int fidodev_open(const char *p) { (void)p; return -1; }
+
+/* ---- root and the kernel ---- */
+static int apipe[2], next_admin = 1, last_admin, sent_open, sent_close, auto_reply;
+static char sent[4096], sent_arg[4096];
+static int freezes, thaws, freeze_id, thaw_id, gate_at_ask;
+static SafeOpen opened[4];
+static int nopen;
+static int busy;
+int admin_fd(void) { return apipe[0]; }
+int admin_send(const char *a, const char *arg, size_t n) {
+    snprintf(sent, sizeof sent, "%s", a);
+    snprintf(sent_arg, sizeof sent_arg, "%.*s", (int)n, arg);
+    if (!strcmp(a, "safe-freeze")) { freezes++; freeze_id = next_admin; gate_at_ask = safewait_is("/media/ana/50% @3@ off/x"); return next_admin++; }
+    if (!strcmp(a, "safe-thaw")) { thaws++; thaw_id = next_admin; return next_admin++; }
+    if (!strcmp(a, "safe-open")) sent_open++; else sent_close++;
+    if (auto_reply && write(apipe[1], "x", 1) < 0) abort();
+    return last_admin = next_admin++;
+}
+int admin_send_fd(const char *a, const char *arg, size_t n, int fd) { close(fd); return admin_send(a, arg, n); }
+static char file[256];
+static void now_open(void) {
+    struct stat st;
+    if (stat(file, &st)) abort();
+    SafeOpen *o = &opened[nopen++];
+    memset(o, 0, sizeof *o);
+    o->id = (SafeId){ major(st.st_dev), minor(st.st_dev), st.st_ino };
+    snprintf(o->file, sizeof o->file, "%s", file);
+    snprintf(o->mount, sizeof o->mount, "/media/ana/50%% @3@ off");
+}
+static void root_says(void) {                  /* the answer of the last thing asked */
+    if (!strcmp(sent, "safe-open")) { now_open(); safe_admin_reply(last_admin, "OK", opened[nopen - 1].mount); }
+    else if (busy) safe_admin_reply(last_admin, "ERR", "safe.busy");
+    else { nopen = 0; safe_admin_reply(last_admin, "OK", "closed"); }
+}
+void admin_dispatch(void (*fn)(int, const char *, const char *)) {
+    char b;
+    if (read(apipe[0], &b, 1) != 1) return;
+    if (!strcmp(sent, "safe-open")) { now_open(); fn(last_admin, "OK", opened[nopen - 1].mount); }
+    else if (busy) fn(last_admin, "ERR", "safe.busy");
+    else { nopen = 0; fn(last_admin, "OK", "closed"); }
+}
+int safelist(SafeOpen *o, int max) { int n = nopen < max ? nopen : max; memcpy(o, opened, sizeof *o * (size_t)n); return n; }
+int safelist_find(const SafeId *id, SafeOpen *o) { for (int i = 0; i < nopen; i++) if (opened[i].id.ino == id->ino) { if (o) *o = opened[i]; return 1; } return 0; }
+static uint64_t io = 100;
+static uint64_t room_left = 100ull << 30, room_limit = 512ull << 20;
+static int looks;
+static int room(const char *f, uint64_t *l, uint64_t *m) { (void)f; looks++; *l = room_left; *m = room_limit; return 0; }
+int safelist_io(const SafeOpen *o, uint64_t *n) { (void)o; *n = io; return 0; }
+void safelist_refresh(void) {}
+int safelist_holds(const char *p) { (void)p; return 0; }
+static int in_use_set;
+int (*safelist_remote)(const char *);
+int fsops_remote_path(const char *p) { (void)p; return 0; }
+void fsops_set_in_use(int (*fn)(const char *)) { in_use_set = fn == safelist_holds; }
+static int waiting_set;
+int safelist_seen_clear(const char *m) { (void)m; return 0; }
+void fsops_set_waiting(int (*fn)(const char *)) { waiting_set = fn == safewait_is; }
+static int will;
+void safelist_will_open(void) { will++; }
+int safelist_inside(const char *p) { (void)p; return 0; }
+static const char *user_app = "Wri\"ter", *user_file = "a@1@%.odt";
+int safelist_users(const SafeOpen *o, SafeUser *u, int max) { (void)o; (void)max; snprintf(u[0].app, 64, "%s", user_app); snprintf(u[0].file, 256, "%s", user_file); return 1; }
+static char home[128];
+const char *fsops_home(void) { return home; }
+int fsops_resolve_target(const char *p, char *out, size_t n, char *d, size_t dn, int *down) { (void)d; (void)dn; (void)down; snprintf(out, n, "%s", p); return 0; }
+int bgsave_put(const char *dst, const char *tmp, const char *data, size_t len, unsigned f) { (void)dst; (void)tmp; (void)data; (void)len; (void)f; return 0; }
+
+/* ---- the desktop ---- */
+static char log_[1 << 16], last_json[8192];
+static int bad_json;
+static void say(int id, const char *what, const char *json) {
+    char t[9000];
+    snprintf(t, sizeof t, "%d:%s ", id, what);
+    strncat(log_, t, sizeof log_ - strlen(log_) - 1);
+    if (!json) return;
+    snprintf(last_json, sizeof last_json, "%s", json);
+    JDoc d;
+    if (json_parse(json, strlen(json), &d, NULL, 0)) { bad_json++; printf("not JSON: %s\n", json); } else json_free(&d);
+}
+static int saw(const char *s) { return strstr(log_, s) != NULL; }
+static void pump(int ms) { for (double e = now_ms() + ms; now_ms() < e;) { safe_dispatch(); usleep(1000); } }
+#define UNTIL(c) do { for (double e_ = now_ms() + 5000; !(c) && now_ms() < e_;) { safe_dispatch(); usleep(1000); } } while (0)
+static void fresh(void) { log_[0] = last_json[0] = ctl[0] = sent[0] = 0; sent_open = sent_close = cancels = busy = 0; gate = in_vault = 0; snprintf(vault_rep, sizeof vault_rep, "%s", OKREP("")); }
+static int ask(int what) { SafeSecret s = { "password", "correct horse", 13 }; SafeReq r = { .what = what, .path = file, .way = what == SAFE_OPEN ? "password" : NULL, .secret = &s, .nsecret = 1 }; return safe_request(&r); }
+static int ended(int id) { char a[32], b[32]; snprintf(a, sizeof a, "%d:done ", id); snprintf(b, sizeof b, "%d:error ", id); return saw(a) || saw(b); }
+static void close_all(void) { if (nopen) { fresh(); int i = ask(SAFE_CLOSE); UNTIL(sent_close); root_says(); UNTIL(ended(i)); } pump(10); }
+
+static const char *ino_of(const char *p) { static char t[32]; struct stat st; snprintf(t, sizeof t, ".%llu", stat(p, &st) ? 0ull : (unsigned long long)st.st_ino); return t; }
+#define OTHER "{\"ok\":true,\"uuid\":\"99999999-0000-4000-8000-0123456789ab\",\"off\":16777216,\"len\":1056964608,\"kept\":-1,\"slots\":[{\"slot\":0,\"kind\":\"password\"},{\"slot\":1,\"kind\":\"recovery\"}]}"
+
+int main(void) {
+    main_thread = pthread_self();
+    safewait_room = room;
+    snprintf(home, sizeof home, "/tmp/lordos-safesrv-XXXXXX");
+    if (!mkdtemp(home) || pipe2(apipe, O_NONBLOCK)) return 1;
+    snprintf(file, sizeof file, "%s/Papers.safe", home);
+    int fd = open(file, O_RDWR | O_CREAT, 0600);
+    if (fd < 0 || ftruncate(fd, 1 << 30)) return 1;
+    close(fd);
+    /* one that an earlier session left open, and what it closes for: a choice of its own, which lord-vault has to say which safe
+     * it is to find. The screen locks before it has answered, and its answer is that it can't: it closes all the same */
+    char dir[2][200], conf[256];
+    snprintf(dir[0], sizeof dir[0], "%s/.config", home); snprintf(dir[1], sizeof dir[1], "%s/.config/lordos", home); snprintf(conf, sizeof conf, "%s/.config/lordos/safes.json", home);
+    FILE *cf = mkdir(dir[0], 0700) || mkdir(dir[1], 0700) ? NULL : fopen(conf, "w");
+    if (!cf) return 1;
+    fputs("{\"" UUID "\":{\"sleep\":false,\"lock\":true,\"idle\":0}}", cf);
+    fclose(cf);
+    fresh();
+    now_open();
+    snprintf(vault_rep, sizeof vault_rep, "{\"error\":\"failed\"}");
+    gate = 1;
+    check(!safe_start(say) && in_use_set, "start");
+    UNTIL(in_vault);
+    safe_moment("lock");
+    check(!sent_close && safe_closing() > 0, "its choices aren't known yet: it counts as closing");
+    gate = 0;
+    UNTIL(sent_close);
+    check(sent_close == 1, "they can't be known: closed");
+    busy = 1;                                   /* something uses it: it stays, still with no choices known */
+    if (sent_close) { root_says(); UNTIL(saw("0:left ")); }
+    static const char *const both[] = { "lock", "sleep" };
+    for (int m = 0; m < 2; m++) {
+        fresh();
+        busy = 1;
+        check(safe_moment(both[m]) == 1, "%s, later: it is closed too", both[m]);
+        UNTIL(sent_close);
+        if (sent_close) { root_says(); UNTIL(saw("0:left ")); }
+        check(saw("0:left ") && !safe_closing(), "%s: %s", both[m], last_json);
+    }
+    /* the file at its path is another one by now (it was moved, and one with an id of its own put there): what lord-vault says of
+     * that one is not what is open */
+    char aside[300];
+    snprintf(aside, sizeof aside, "%s/aside", home);
+    if (rename(file, aside)) return 1;
+    int nf = open(file, O_RDWR | O_CREAT | O_EXCL, 0600);
+    if (nf < 0 || ftruncate(nf, 1 << 30)) return 1;
+    close(nf);
+    fresh();
+    snprintf(vault_rep, sizeof vault_rep, "%s", OTHER);
+    vault_req[0] = 0;
+    double t1 = now_ms() + 20000;
+    safe_tick(t1);
+    pump(30);
+    check(!vault_req[0], "lord-vault isn't asked about another file");
+    int other = ask(SAFE_INFO);                 /* the person looks at the new one, and chooses for it */
+    UNTIL(ended(other));
+    check(saw("done"), "%s", log_);
+    check(safe_set_closing(file, 0, 0, 0) == 1, "the new one's choices");
+    fresh();
+    busy = 1;
+    check(safe_moment("sleep") == 1, "the one that is open closes all the same");
+    UNTIL(sent_close);
+    if (sent_close) { root_says(); UNTIL(saw("0:left ")); }
+    /* the new one opens too: two are open, and each closes for its own choices */
+    fresh();
+    snprintf(vault_rep, sizeof vault_rep, "%s", OTHER);
+    snprintf(opened[0].file, sizeof opened[0].file, "%s", aside);
+    other = ask(SAFE_OPEN);
+    UNTIL(sent_open);
+    root_says();
+    UNTIL(ended(other));
+    check(nopen == 2, "%d open", nopen);
+    char *two = safe_list_json(), aq[340];
+    snprintf(aq, sizeof aq, "\"%s\"", file);
+    char *first = two ? strstr(two, aq) : NULL;
+    check(first && !strstr(first + 1, aq) && strstr(two, aside), "each with the path it has: %s", two);
+    free(two);
+    fresh();
+    busy = 1;
+    check(safe_moment("lock") == 1, "one of them on lock");
+    UNTIL(sent_close);
+    check(strstr(sent_arg, ino_of(aside)) != NULL, "the first: %s", sent_arg);
+    if (sent_close) { root_says(); UNTIL(saw("0:left ")); }
+    /* eject on the path: the one that is there; and once it is closed, the one the desktop still shows there */
+    for (int e = 0; e < 2; e++) {
+        fresh();
+        busy = e;                               /* the second one stays, for what follows */
+        int c = ask(SAFE_CLOSE);
+        UNTIL(sent_close || ended(c));
+        check(sent_close && strstr(sent_arg, ino_of(e ? aside : file)), "eject %d: %s %s", e, sent_arg, last_json);
+        if (sent_close) root_says();
+        nopen = 1;                              /* (root_says closes all) */
+        UNTIL(ended(c));
+    }
+    if (rename(aside, file)) return 1;
+    snprintf(opened[0].file, sizeof opened[0].file, "%s", file);
+
+    /* it is asked again, not all the time, until it is known; and from then on the person's choices are the ones that count */
+    fresh();
+    snprintf(vault_rep, sizeof vault_rep, "{\"error\":\"failed\"}");
+    double t0 = now_ms() + 60000, w0 = safe_timeout(t0);
+    check(w0 >= 0 && w0 <= 300000, "the loop wakes up for it: %.0f ms", w0);
+    int asks = 0;
+    for (double x = 0; x < 600000; x += 1000) { vault_req[0] = 0; safe_tick(t0 + x); pump(3); asks += vault_req[0] != 0; }
+    check(asks >= 1 && asks < 60, "asked again %d times in 10 minutes", asks);
+    fresh();
+    vault_req[0] = 0;
+    for (double x = 600000; x < 1200000 && !vault_req[0]; x += 1000) { safe_tick(t0 + x); pump(3); }
+    pump(20);
+    check(vault_req[0] != 0, "and again");
+    check(!safe_moment("sleep") && !safe_closing(), "it doesn't close on sleep: that is what was chosen");
+    check(safe_moment("lock") == 1, "it closes on lock");
+    UNTIL(sent_close);
+    if (sent_close) { root_says(); UNTIL(saw("0:closed ")); }
+    check(saw("0:closed ") && strstr(last_json, "\"why\":\"lock\"") && !nopen && !safe_closing(), "%s", last_json);
+    fresh();
+    nopen = 0;
+    check(ask(SAFE_INFO) > 0, "info");
+    UNTIL(last_json[0]);
+    check(safe_set_closing(file, 1, 0, 0) == 1, "as they are at first");
+
+    /* what a file can make lord-vault say: its id, above all, which is text of the file's */
+    static const char *const ids[] = { "%", "%%", "%@9", "0123456789012345678901234567890123456%@", "012345678901234567890123456789012345%@9", "@999999999@", "\\\",\\\"x\\\":\\\"", "",
+        "0123abcd-0000-4000-8000-0123456789a%", "0123abcd-0000-4000-8000-0123456789abc", "0123abcd_0000-4000-8000-0123456789ab" };
+    for (size_t i = 0; i < sizeof ids / sizeof *ids; i++) for (int what = SAFE_INFO; what <= SAFE_OPEN; what += 2) {
+        fresh();
+        snprintf(vault_rep, sizeof vault_rep, "{\"ok\":true,\"uuid\":\"%s\",\"off\":16777216,\"len\":1056964608,\"kept\":1,\"slots\":[{\"slot\":0,\"kind\":\"password\"}]}", ids[i]);
+        int id = ask(what);
+        UNTIL(ended(id) || sent_open);
+        check(!sent_open && strstr(last_json, "\"not-safe\""), "id %zu, %d: %s", i, what, last_json);
+        if (sent_open) { root_says(); UNTIL(ended(id)); close_all(); }
+    }
+    /* and the rest of an answer: numbers and words that are not the ones there are */
+    static const char *const odd[] = {
+        "{\"ok\":true,\"uuid\":\"" UUID "\",\"off\":1e300,\"len\":-1e300,\"kept\":1e300,\"made\":1e300,\"slots\":[{\"slot\":1e300,\"kind\":\"password\"},{\"slot\":-1,\"kind\":\"key\"},{\"slot\":32,\"kind\":\"key\"},{\"slot\":2,\"kind\":\"x\\\"y\"},{\"kind\":3},7]}",
+        "{\"ok\":true,\"uuid\":\"" UUID "\"}", "[]", "7", "{\"ok\":true,\"uuid\":7,\"slots\":{}}", "{\"error\":\"\\\"},{\"}", "nothing", "" };
+    for (size_t i = 0; i < sizeof odd / sizeof *odd; i++) for (int what = SAFE_INFO; what <= SAFE_OPEN; what += 2) {
+        fresh();
+        snprintf(vault_rep, sizeof vault_rep, "%s", odd[i]);
+        int id = ask(what);
+        UNTIL(ended(id) || sent_open);
+        check(!sent_open, "answer %zu reached root: %s", i, sent_arg);
+        check(ended(id), "answer %zu, %d: no end", i, what);
+        if (sent_open) { root_says(); UNTIL(ended(id)); close_all(); }
+        check(!strstr(last_json, "x\\\"y") && !strstr(last_json, "\"32\"") && !strstr(last_json, "-1"), "%s", last_json);
+    }
+    {   /* a recovery key that isn't one goes nowhere */
+        fresh();
+        snprintf(vault_rep, sizeof vault_rep, "%s", OKREP(",\"recovery\":\"\\\"},{\\\"x\\\":\\\"\""));
+        SafeReq r = { .what = SAFE_NEWRECOVERY, .path = file, .proof = "password" };
+        int id = safe_request(&r);
+        UNTIL(ended(id));
+        check(strstr(last_json, "\"failed\""), "%s", last_json);
+    }
+
+    check(started > 0, "started before a request needs it");
+    /* the usual way, with a folder's name and a file's that have every sign in them */
+    fresh();
+    int id = ask(SAFE_OPEN);
+    UNTIL(sent_open);
+    check(will > 0, "the session is told before root is asked");
+    check(strstr(vault_req, "\"password\":\"correct horse\"") && !strstr(sent_arg, "correct"), "%s", sent_arg);
+    root_says();
+    UNTIL(ended(id));
+    check(strstr(last_json, "/media/ana/50% @3@ off"), "%s", last_json);
+    char *l = safe_list_json();
+    check(l && strstr(l, file) && strstr(l, "50% @3@ off"), "%s", l);
+    free(l);
+    fresh();
+    id = ask(SAFE_INFO);
+    UNTIL(ended(id));
+    check(strstr(last_json, "\"id\":\"0\"") && strstr(last_json, "\"kind\":\"recovery\"") && strstr(last_json, "\"closing\":{\"sleep\":true,\"lock\":false,\"idle\":0}") &&
+          strstr(last_json, "\"kept\":false") && strstr(last_json, "\"size\":1056964608"), "%s", last_json);
+    /* already open: said at once; there without a folder (a killed helper's, or held): root is asked, and tells */
+    fresh();
+    id = ask(SAFE_OPEN);
+    UNTIL(ended(id));
+    check(!sent_open && strstr(last_json, "\"mount\""), "%s", last_json);
+    opened[0].mount[0] = 0;
+    fresh();
+    id = ask(SAFE_OPEN);
+    UNTIL(sent_open);
+    check(sent_open == 1, "root decides");
+    nopen = 0;
+    root_says();
+    UNTIL(ended(id));
+    /* in use */
+    fresh();
+    busy = 1;
+    id = ask(SAFE_CLOSE);
+    UNTIL(sent_close);
+    root_says();
+    UNTIL(ended(id));
+    check(strstr(last_json, "\"busy\"") && strstr(last_json, "Wri\\\"ter") && strstr(last_json, "a@1@%.odt"), "%s", last_json);
+
+    /* the lock: off at first; then on */
+    fresh();
+    check(!safe_moment("lock") && !safe_closing(), "off at first");
+    check(safe_set_closing(file, 1, 1, 0) == 1 && !safe_set_closing(file, 1, 1, 7) && !safe_set_closing("/x.safe", 1, 1, 0), "setClosing");
+    check(safe_moment("lock") == 1 && safe_closing() == 1, "one is being closed");
+    UNTIL(sent_close);
+    root_says();
+    UNTIL(saw("0:closed "));
+    check(strstr(last_json, "\"why\":\"lock\"") && !nopen && !safe_closing(), "%s", last_json);
+
+    /* what uses it is called like the word for a safe that had closed already (the scan's F3): it is in use, it stays, and it is told */
+    for (int k = 0; k < 2; k++) {
+        fresh();
+        id = ask(SAFE_OPEN); UNTIL(sent_open); root_says(); UNTIL(ended(id));
+        safe_set_closing(file, 1, 1, 0);
+        user_app = k ? "missing" : "Wri\"ter"; user_file = k ? "x" : "missing";
+        fresh(); busy = 1;
+        safe_moment("lock"); UNTIL(sent_close); root_says(); pump(30);
+        check(saw("0:left ") && strstr(last_json, "\"missing\""), "%s called missing: told: %s", k ? "a program" : "a file", log_);
+        check(safe_moment("lock") == 1, "and the next lock tries again"); UNTIL(sent_close == 2); busy = 0; if (sent_close == 2) root_says(); else { nopen = 0; }
+        pump(30);
+        user_app = "Wri\"ter"; user_file = "a@1@%.odt";
+        close_all();
+    }
+
+    static const char *const moments[] = { "lock", "sleep" };
+    for (int m = 0; m < 2; m++) {
+        /* a password is being tried when it happens: it stops, and root is never asked */
+        fresh();
+        gate = 1;
+        id = ask(SAFE_OPEN);
+        UNTIL(in_vault);
+        safe_moment(moments[m]);
+        check(cancels == 1, "%s: lord-vault was told", moments[m]);
+        gate = 0;
+        UNTIL(ended(id));
+        pump(30);
+        check(!sent_open && strstr(last_json, "\"cancelled\"") && !nopen, "%s: %s", moments[m], last_json);
+        /* one that is being made too, and its file goes */
+        fresh();
+        gate = 1;
+        char keep[256], made[256];
+        snprintf(keep, sizeof keep, "%s", file);
+        snprintf(made, sizeof made, "%s/New.safe", home);
+        SafeReq r = { .what = SAFE_CREATE, .path = made, .password = 1, .size = 1024.0 * 1024 * 1024 };
+        id = safe_request(&r);
+        UNTIL(in_vault);
+        safe_moment(moments[m]);
+        gate = 0;
+        UNTIL(ended(id));
+        check(!sent_open && access(made, F_OK), "%s: %s", moments[m], last_json);
+        /* root is at it: it can't be stopped, so it is closed as soon as it is open, and the sleep waits for both */
+        fresh();
+        id = ask(SAFE_OPEN);
+        UNTIL(sent_open);
+        safe_moment(moments[m]);
+        check(safe_closing() > 0, "%s: an opening that must be closed counts", moments[m]);
+        root_says();
+        UNTIL(sent_close);
+        check(sent_close == 1 && safe_closing() > 0, "%s: closed as soon as it opened", moments[m]);
+        if (sent_close) { root_says(); UNTIL(saw("0:closed ")); }
+        check(saw("0:closed ") && strstr(last_json, moments[m]) && !nopen && !safe_closing(), "%s: %s", moments[m], last_json);
+        close_all();
+    }
+    /* what a safe's own choice says is respected when it was already with root */
+    check(safe_set_closing(file, 1, 0, 0) == 1, "lock off again");
+    fresh();
+    id = ask(SAFE_OPEN);
+    UNTIL(sent_open);
+    safe_moment("lock");
+    root_says();
+    UNTIL(ended(id));
+    pump(50);
+    check(!sent_close && nopen == 1 && !safe_closing(), "it stays open on lock: it says so");
+
+    /* not used for a while (the time is the test's) */
+    check(safe_set_closing(file, 1, 0, 5) == 1, "after 5 minutes");
+    double t = now_ms();
+    fresh();
+    safe_tick(t);
+    io++;
+    safe_tick(t + 200000);                      /* used here: the 5 minutes start again */
+    safe_tick(t + 400000);
+    pump(30);
+    check(!sent_close, "used meanwhile");
+    double w = safe_timeout(t + 400001);
+    check(w > 1000 && w <= 30000, "the loop isn't kept awake: %.0f ms", w);
+    safe_tick(t + 510000);
+    busy = 1;
+    UNTIL(sent_close);
+    root_says();
+    UNTIL(saw("0:left "));
+    check(strstr(last_json, "\"why\":\"idle\"") && strstr(last_json, "\"by\":[") && nopen == 1, "%s", last_json);
+    fresh();
+    busy = 1;
+    safe_tick(t + 900000);
+    UNTIL(sent_close);
+    root_says();
+    pump(50);
+    check(!saw("0:left "), "told once: %s", log_);
+    close_all();
+
+    /* ---- the disk below fills (safe/safewait.c) ---- */
+    fresh();
+    id = ask(SAFE_OPEN); UNTIL(sent_open); root_says(); UNTIL(ended(id));
+    const char *in = "/media/ana/50% @3@ off/letter", *near = "/media/ana/50% @3@ off2/letter";
+    double c = now_ms();
+#define ROOM(l, m) (room_left = (uint64_t)(l) << 20, room_limit = (uint64_t)(m) << 20)
+#define TICKS(ms) do { double e_ = c + (ms); while (c < e_) { double w_ = safe_timeout(c); check(w_ >= 0 && w_ <= 30000, "%.0f", w_); c += w_ > 20 ? w_ : 20; safe_tick(c); } pump(3); } while (0)
+    ROOM(100000, 512); safewait_look(); safe_tick(c); looks = 0; TICKS(60000);
+    check(looks >= 5 && looks <= 8 && !freezes && !saw("0:low"), "a lot of room: looked at every 10 s (%d)", looks);
+    ROOM(4000, 512); TICKS(10000); looks = 0; TICKS(10000);
+    check(looks >= 5 && looks <= 11 && !freezes, "less: every second or two (%d)", looks);
+    ROOM(1900, 512); TICKS(3000);
+    check(saw("0:low ") && strstr(last_json, "\"left\":1992294400") && !freezes, "%s", last_json);
+    log_[0] = 0; TICKS(5000);
+    check(!saw("0:low"), "told once");
+    ROOM(3500, 512); TICKS(3000); ROOM(1900, 512); TICKS(3000);
+    check(saw("0:low "), "and again after there was room");
+    check(!safewait_is(in), "nothing waits yet");
+    /* Dirty + Writeback count: 1.5 GB left and 1.2 to be written */
+    ROOM(1500, 1712); TICKS(1500);
+    check(freezes == 1 && gate_at_ask, "asked, and nothing of ours writes there from before that");
+    check(!strcmp(sent, "safe-freeze") && strstr(sent_arg, ino_of(file)), "%s %s", sent, sent_arg);
+    check(!saw("0:waiting"), "not said before it is so");
+    TICKS(5000); check(freezes == 1, "asked once");
+    safe_admin_reply(freeze_id, "LOG", "frozen");
+    check(saw("0:waiting ") && safewait_is(in) && safewait_is("/media/ana/50% @3@ off") && !safewait_is(near) && !safewait_is(home), "%s", log_);
+    ROOM(5000, 512); TICKS(3000);
+    check(safewait_is(in) && !saw("0:goes"), "root says when it goes on");
+    safe_admin_reply(freeze_id, "OK", "room");
+    check(saw("0:goes ") && !safewait_is(in), "%s", log_);
+    /* its keeper was killed: thawed at once, and until then nothing writes there */
+    ROOM(300, 512); TICKS(3000); safe_admin_reply(freeze_id, "LOG", "frozen"); check(safewait_is(in), "again"); thaws = 0;
+    safe_admin_reply(freeze_id, "ERR", "admin.actionFailed");
+    check(thaws == 1 && safewait_is(in), "asked to thaw it");
+    safe_admin_reply(thaw_id, "OK", "thawed");
+    check(!safewait_is(in), "it goes on");
+    freezes = 0; c = now_ms(); TICKS(4000); check(!freezes, "not again at once"); TICKS(3000); check(freezes == 1, "and again if it is still so");
+    /* the desktop itself was stuck: nothing is said, and it is asked for again */
+    safe_admin_reply(freeze_id, "LOG", "frozen"); log_[0] = 0; safe_admin_reply(freeze_id, "OK", "stuck");
+    check(!saw("0:goes") && !safewait_is(in), "%s", log_);
+    TICKS(1500); check(freezes == 2, "%d", freezes);
+    safe_admin_reply(freeze_id, "LOG", "frozen");
+    /* the computer is going to sleep: it goes on first, and the sleep waits for that; and it isn't stopped again on the way */
+    check(safe_set_closing(file, 0, 0, 0) == 1, "it stays open on sleep"); thaws = freezes = 0; c = now_ms();
+    safe_moment("sleep");
+    check(thaws == 1 && safe_closing() == 1, "the sleep waits: %d", safe_closing());
+    safe_admin_reply(thaw_id, "OK", "thawed"); safe_admin_reply(freeze_id, "OK", "asked");
+    check(!safe_closing(), "it can sleep");
+    TICKS(4500); check(!freezes, "not while it goes to sleep"); TICKS(3000); check(freezes == 1, "after it, yes");
+    /* one that was on its way when all were let go */
+    safe_admin_reply(freeze_id, "OK", "room"); TICKS(1500); thaws = 0; safe_moment("sleep"); check(thaws == 1, "asked"); safe_admin_reply(thaw_id, "OK", "thawed");
+    safe_admin_reply(freeze_id, "LOG", "frozen");
+    check(thaws == 2, "it was frozen after that: asked again");
+    safe_admin_reply(thaw_id, "OK", "thawed"); safe_admin_reply(freeze_id, "OK", "asked");
+    /* it is being closed: not frozen again meanwhile, which would keep the closing waiting; and if something uses it, afterwards yes */
+    freezes = 0; c = now_ms() + 7000; TICKS(1500); check(freezes == 1, "%d", freezes); safe_admin_reply(freeze_id, "LOG", "frozen");
+    sent_close = 0; busy = 1; log_[0] = 0; id = ask(SAFE_CLOSE); UNTIL(sent_close); safe_admin_reply(freeze_id, "OK", "asked"); freezes = 0;
+    TICKS(5000); check(!freezes, "while it is closed");
+    root_says(); UNTIL(ended(id)); busy = 0; TICKS(1500); check(freezes == 1, "in use: it waits again (%d)", freezes); safe_admin_reply(freeze_id, "OK", "room");
+    /* a lock leaves it waiting; the user switcher locks too: the session goes on behind, and so does its look at the disk */
+    freezes = 0; c = now_ms() + 7000; TICKS(1500); check(freezes == 1, "%d", freezes); safe_admin_reply(freeze_id, "LOG", "frozen"); thaws = 0; safe_moment("lock");
+    check(!thaws && safewait_is(in), "a lock leaves it waiting");
+    ROOM(100000, 512); safe_admin_reply(freeze_id, "OK", "room");
+    close_all();
+    safewait_look(); safe_tick(c + 60000);
+    check(safewait_timeout(c + 60001) < 0, "without an open one nobody looks");
+
+    /* sign-out with one that waits and is in use: let go before its programs are asked to end, asked for twice, and left to
+     * lord-sessiond. In a process of its own: safe_stop is for once */
+    fflush(NULL);
+    pid_t kid = fork();
+    if (!kid) {
+        fails = total = 0;
+        main_thread = pthread_self();
+        fresh();
+        now_open();
+        safewait_look(); ROOM(300, 512); c += 200000; safe_tick(c); safe_admin_reply(freeze_id, "LOG", "frozen");
+        check(safewait_is(in), "it waits"); thaws = 0;
+        safe_ending();
+        check(thaws == 1, "let go"); freezes = 0; safe_tick(c + 20000); check(!freezes, "and no more of it");
+        busy = auto_reply = 1; sent_close = 0;
+        double s0 = now_ms();
+        safe_stop();
+        check(sent_close == 2 && nopen == 1 && now_ms() - s0 < 3000, "asked %d times, %.0f ms", sent_close, now_ms() - s0);
+        fflush(NULL);
+        _exit(fails != 0);
+    }
+    int kst = 0;
+    waitpid(kid, &kst, 0);
+    check(WIFEXITED(kst) && !WEXITSTATUS(kst), "the sign-out with one that waits");
+
+    /* sign-out while root is opening one: waited for, and closed */
+    fresh();
+    id = ask(SAFE_OPEN);
+    UNTIL(sent_open);
+    auto_reply = 1;
+    if (write(apipe[1], "x", 1) < 0) abort();   /* its answer is on the way */
+    double stop0 = now_ms();
+    safe_stop();
+    check(now_ms() - stop0 < 1000, "a sign-out waits for nothing once they are closed: %.0f ms", now_ms() - stop0);
+    check(!nopen && sent_close == 1, "closed at the end (%d open, %d asked)", nopen, sent_close);
+
+    check(!bad_json, "%d answers were not JSON", bad_json);
+    unlink(file);
+    unlink(conf); rmdir(dir[1]); rmdir(dir[0]);
+    rmdir(home);
+    printf("safe-srv-test: %d checks, %d failed\n", total, fails);
+    return fails != 0;
+}

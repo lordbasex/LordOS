@@ -445,16 +445,30 @@ static int bin_add(KdbxDoc *d, uint8_t *data, size_t len, uint8_t flags) {
     return bin_push(d, data, len, flags);
 }
 
-int kdbxw_attach(KdbxDoc *d, XNode *e, const char *name, const uint8_t *data, size_t len, int prot) {
-    if (!named(e, "Entry") || !name || !*name || !text_ok(name, strlen(name)) || len > kdbxw_max_plain) return -1;
+int kdbxw_bin(KdbxDoc *d, const uint8_t *data, size_t len, int prot) {
+    if (len > kdbxw_max_plain) return -1;
     uint8_t *c = sm_alloc(len + 1);
     if (c && len) memcpy(c, data, len);
-    int i = bin_add(d, c, len, prot ? 1 : 0);
-    if (i < 0) return -1;
+    return bin_add(d, c, len, prot ? 1 : 0);
+}
+
+int kdbxw_attach_bin(KdbxDoc *d, XNode *e, const char *name, int i) {
+    if (!named(e, "Entry") || !name || !*name || !text_ok(name, strlen(name)) || i < 0 || i >= d->nbins) return -1;
     XNode *old = keyed(e, "Binary", name), *b = node_new("Binary"), *v;
     if (!b || !add(b, "Key", name) || !(v = add(b, "Value", NULL)) || set_ref(v, i) || insert(e, b)) { xml_free(b); return -1; }
     drop(old);
     return 0;
+}
+
+int kdbxw_attach(KdbxDoc *d, XNode *e, const char *name, const uint8_t *data, size_t len, int prot) {
+    if (!named(e, "Entry") || !name || !*name || !text_ok(name, strlen(name))) return -1;
+    return kdbxw_attach_bin(d, e, name, kdbxw_bin(d, data, len, prot));
+}
+
+int kdbxw_bin_of(const KdbxDoc *d, const XNode *b) {
+    XNode *v = xml_child(b, "Value");
+    int i = v ? bin_ref(v) : -1;
+    return i < d->nbins ? i : -1;
 }
 
 int kdbxw_detach(XNode *e, const char *name) { XNode *b = keyed(e, "Binary", name); drop(b); return b != NULL; }
@@ -477,6 +491,33 @@ int kdbxw_history_push(XNode *e, int max) {
         if (named(h->kids[i], "Entry")) { drop(h->kids[i]); n--; } else i++;
     return 0;
 }
+
+XNode *kdbxw_history_add(XNode *e, int64_t t) {
+    XNode *h = named(e, "Entry") ? child(e, "History") : NULL, *id = xml_child(e, "UUID");
+    XNode *v = h && id ? node_new("Entry") : NULL;
+    if (!v) return NULL;
+    if (!add(v, "UUID", xml_text(id)) || new_times(v, t) || insert_at(h, v, h->nkids)) { xml_free(v); return NULL; }
+    return v;
+}
+
+static int import_bins(KdbxDoc *d, const KdbxDoc *src, XNode *n) {
+    if (is_binval(n) && attr_find(n, "Ref")) {
+        int i = bin_ref(n);
+        const KdbxBin *b = i >= 0 && i < src->nbins ? &src->bins[i] : NULL;
+        if (d != src && (!b || (i = kdbxw_bin(d, b->data, b->len, b->flags & 1)) < 0 || set_ref(n, i))) return -1;
+    }
+    for (int i = 0; i < n->nkids; i++) if (import_bins(d, src, n->kids[i])) return -1;
+    return 0;
+}
+
+XNode *kdbxw_copy_into(KdbxDoc *d, XNode *parent, const KdbxDoc *src, const XNode *n) {
+    XNode *c = parent && depth(parent) + height(n) <= MAX_DEPTH ? copy(n, NULL) : NULL;
+    if (!c) return NULL;
+    if (import_bins(d, src, c) || insert(parent, c)) { xml_free(c); return NULL; }
+    return c;
+}
+
+void kdbxw_drop(XNode *n) { drop(n); }
 
 int kdbxw_move(XNode *n, XNode *g, int64_t now) {
     XNode *from = n ? n->parent : NULL;
@@ -587,6 +628,26 @@ const uint8_t *kdbxw_public(const KdbxDoc *d, const char *name, size_t *len) {
     while (f && (r = vd_next(f->v, f->len, &p, &it)) == 1)
         if (vd_is(&it, name) && it.type == 0x42) { v = it.v; *len = it.len; }
     return r < 0 ? NULL : v;
+}
+
+const uint8_t *kdbxw_public_of(const uint8_t *f, size_t n, const char *name, size_t *len) {
+    if (n < 12 || memcmp(f, SIG, 8) || f[10] != 4 || f[11]) return NULL;
+    for (size_t p = 12; n - p >= 5;) {
+        uint8_t id = f[p];
+        size_t sz = rd32(f + p + 1);
+        p += 5;
+        if (!id || sz > n - p) return NULL;
+        if (id == 12) {
+            KdbxFld one = { 12, (uint8_t *)f + p, sz };
+            KdbxDoc d;
+            memset(&d, 0, sizeof d);
+            d.outer = &one;
+            d.nouter = 1;
+            return kdbxw_public(&d, name, len);
+        }
+        p += sz;
+    }
+    return NULL;
 }
 
 int kdbxw_public_set(KdbxDoc *d, const char *name, const uint8_t *v, size_t len) {
@@ -721,10 +782,14 @@ static const char *check(const XNode *n, int depth, long *nodes) {
     return NULL;
 }
 
-int kdbxw_open(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[32], char *err, size_t errn) {
+static const char *header(const KdbxDoc *d, const uint8_t *salt, Buf *b, size_t *kdf, size_t *kdflen, const uint8_t **seed, const uint8_t **iv);
+
+static int open_known(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[32], const uint8_t *known, char *err, size_t errn) {
     KdbxRaw r;
     memset(d, 0, sizeof *d);
-    if (kdbx_read_raw(data, len, comp, &r, err, errn)) return -1;
+    if (kdbx_read_raw(data, len, comp, known, &r, err, errn)) return -1;
+    if ((d->tk = sm_alloc(32))) memcpy(d->tk, r.tk, 32);
+    sm_wipe(r.tk, sizeof r.tk);
     d->root = r.root;
     d->bins = r.bins; d->nbins = r.nbins;
     d->outer = r.outer; d->nouter = r.nouter;
@@ -746,11 +811,42 @@ int kdbxw_open(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[3
     sm_free(r.kdf);
     if (!bad) bad = fix_refs(d, d->root, ids, &room);
     sm_free(ids);
+    if (!d->tk) bad = 1;
     if (bad) { bad = room.big || d->nbins >= MAX_BINS; kdbxw_free(d); return fail(err, errn, bad ? "too-big" : "memory"); }
     if (!kdbxw_top(d)) { kdbxw_free(d); return fail(err, errn, "corrupt"); }
     long nodes = 0;
     if (check(d->root, 1, &nodes)) d->notes |= KDBXW_CANT_WRITE;
     return 0;
+}
+
+int kdbxw_open(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[32], char *err, size_t errn) {
+    return open_known(d, data, len, comp, NULL, err, errn);
+}
+
+int kdbxw_verify(const KdbxDoc *d, const uint8_t *file, size_t n, const uint8_t comp[32], char *err, size_t errn) {
+    KdbxDoc b;
+    char where[160] = "";
+    if (!d->tk || open_known(&b, file, n, comp, d->tk, err, errn)) return -1;
+    int same = kdbxw_equal(d, &b, where, sizeof where);
+    kdbxw_free(&b);
+    return same ? 0 : fail(err, errn, "corrupt");
+}
+
+int kdbxw_ready(KdbxReady *r, const KdbxKdf *kdf, const uint8_t comp[32]) {
+    KdbxDoc d;
+    Buf h = { .max = 1u << 20 };
+    size_t at = 0, len = 0;
+    const uint8_t *seed, *iv;
+    r->ok = 0;
+    memset(&d, 0, sizeof d);
+    d.kdf = *kdf;
+    if (vc_random(r->salt, 32) || kdf->alg < 0 || kdf->alg > 2) return -1;
+    memcpy(r->comp, comp, 32);
+    r->kdf = *kdf;
+    int bad = header(&d, r->salt, &h, &at, &len, &seed, &iv) != NULL || kdbx_transform(h.p + at, len, comp, r->tk, NULL, 0);
+    sm_free(h.p);
+    r->ok = !bad;
+    return bad ? -1 : 0;
 }
 
 void kdbxw_free(KdbxDoc *d) {
@@ -762,6 +858,7 @@ void kdbxw_free(KdbxDoc *d) {
     r.inner = d->inner; r.ninner = d->ninner;
     kdbx_raw_free(&r);
     sm_free(d->kdfx);
+    sm_free(d->tk);
     memset(d, 0, sizeof *d);
 }
 
@@ -769,12 +866,12 @@ int kdbxw_new(KdbxDoc *d, const char *name, int64_t now) {
     static const char *const prot[] = { "ProtectTitle", "False", "ProtectUserName", "False", "ProtectPassword", "True",
                                         "ProtectURL", "False", "ProtectNotes", "False", NULL };
     memset(d, 0, sizeof *d);
-    d->cipher = KDBX_CHACHA20;
+    d->cipher = KDBX_AES256;
     d->gzip = 1;
     d->minor = 1;
     d->kdf = (KdbxKdf){ KDBX_KDF_ARGON2ID, 3, 65536, 4 };
     XNode *m, *r, *p;
-    if (!(d->root = node_new("KeePassFile")) || !(m = add(d->root, "Meta", NULL)) || !(r = add(d->root, "Root", NULL))) goto bad;
+    if (!(d->tk = sm_alloc(32)) || !(d->root = node_new("KeePassFile")) || !(m = add(d->root, "Meta", NULL)) || !(r = add(d->root, "Root", NULL))) goto bad;
     if (!add(m, "Generator", "LordOS Passwords") || kdbxw_child_set(m, "DatabaseName", name) || !(p = add(m, "MemoryProtection", NULL))) goto bad;
     for (int i = 0; prot[i]; i += 2) if (!add(p, prot[i], prot[i + 1])) goto bad;
     if (!add(m, "RecycleBinEnabled", "True") || !add(m, "RecycleBinUUID", "AAAAAAAAAAAAAAAAAAAAAA==") ||
@@ -989,15 +1086,15 @@ out:
     return bad;
 }
 
-/* The header with fresh seeds. *kdf: where the KDF's dictionary is in it. */
-static const char *header(const KdbxDoc *d, Buf *b, size_t *kdf, size_t *kdflen, const uint8_t **seed, const uint8_t **iv) {
+/* The header with fresh seeds (and salt, unless one is given: kdbxw_ready's, used once). *kdf: where the KDF's dictionary is in it. */
+static const char *header(const KdbxDoc *d, const uint8_t *salt, Buf *b, size_t *kdf, size_t *kdflen, const uint8_t **seed, const uint8_t **iv) {
     struct { uint8_t seed[32], iv[16], salt[32]; } rnd;
     if (vc_random(&rnd, sizeof rnd)) return "random";
     uint8_t v[8];
     Buf k = { .max = 2u << 20 };
     put(&k, "\0\1", 2);
     put_item(&k, 0x42, "$UUID", U_KDF[d->kdf.alg], 16);
-    put_item(&k, 0x42, "S", rnd.salt, 32);
+    put_item(&k, 0x42, "S", salt ? salt : rnd.salt, 32);
     wr64(v, d->kdf.iter);
     put_item(&k, 0x05, d->kdf.alg == KDBX_KDF_AES ? "R" : "I", v, 8);
     if (d->kdf.alg != KDBX_KDF_AES) {
@@ -1036,16 +1133,21 @@ static const char *seal(const KdbxDoc *d, const uint8_t comp[32], Buf *plain, Bu
     Buf h = { .max = 64u << 20 };
     size_t kdf = 0, kdflen = 0;
     const uint8_t *seed = NULL, *iv = NULL;
-    struct { uint8_t tk[32], mk[32], hk[64], bk[64], mac[32], iv[16]; Sha512 s5; Sha256 s2; Aes a; } *k = sm_alloc(sizeof *k);
+    struct { uint8_t tk[32], mk[32], hk[64], bk[64], mac[32], iv[16]; Sha512 s5; Sha256 s2; } *k = sm_alloc(sizeof *k);
     char err[32] = "";
     static const char *const known[] = { "memory", "too-big", NULL };
-    const char *bad = k ? header(d, &h, &kdf, &kdflen, &seed, &iv) : "memory";
+    KdbxReady *rd = d->ready;
+    int use = rd && rd->ok && !d->kdfxlen && rd->kdf.alg == d->kdf.alg && rd->kdf.iter == d->kdf.iter && rd->kdf.mem_kib == d->kdf.mem_kib &&
+              rd->kdf.lanes == d->kdf.lanes && vc_equal(rd->comp, comp, 32);
+    const char *bad = k ? header(d, use ? rd->salt : NULL, &h, &kdf, &kdflen, &seed, &iv) : "memory";
     if (bad) goto out;
-    if (kdbx_transform(h.p + kdf, kdflen, comp, k->tk, err, sizeof err)) {
+    if (use) { memcpy(k->tk, rd->tk, 32); rd->ok = 0; }
+    else if (kdbx_transform(h.p + kdf, kdflen, comp, k->tk, err, sizeof err)) {
         bad = "bad-kdf";
         for (int i = 0; known[i]; i++) if (!strcmp(err, known[i])) bad = known[i];
         goto out;
     }
+    if (d->tk) memcpy(d->tk, k->tk, 32);
     uint8_t one = 1, idx[8];
     sha256_init(&k->s2); sha256_update(&k->s2, seed, 32); sha256_update(&k->s2, k->tk, 32); sha256_final(&k->s2, k->mk);
     sha512_init(&k->s5); sha512_update(&k->s5, seed, 32); sha512_update(&k->s5, k->tk, 32); sha512_update(&k->s5, &one, 1); sha512_final(&k->s5, k->hk);
@@ -1057,7 +1159,7 @@ static const char *seal(const KdbxDoc *d, const uint8_t comp[32], Buf *plain, Bu
         put(plain, pad, m);
         memcpy(k->iv, iv, 16);
         if (plain->bad) { bad = plain->bad; goto out; }
-        if (aes_init(&k->a, k->mk, 256) || aes_cbc_encrypt(&k->a, k->iv, plain->p, plain->p, plain->n)) { bad = "memory"; goto out; }
+        if (aes256_cbc(1, k->mk, k->iv, plain->p, plain->p, plain->n)) { bad = "memory"; goto out; }
     }
     out->max = h.n + 64 + plain->n + (plain->n / BLOCK + 2) * 36;
     put(out, h.p, h.n);

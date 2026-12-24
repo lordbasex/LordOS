@@ -42,6 +42,9 @@ export const SYSTEM_CATS = [
   // Mail's keys (docs/MAIL-SIGN-ENCRYPT.md): only lord-vault's mailkey verbs make them; never edited here
   { id: 'mailkeys', icon: 'mail', color: '#5e5ce6', fields: [F('account', 'email'), F('mk_kind'), F('mk_fingerprint'), F('mk_created', 'date'), F('mk_expires', 'date'),
     F('public_key', 'text', { multiline: true }), F('private_key', 'hidden')] },
+  // a safe's password (docs/ENCRYPTED-DISKS.md 4.4): only lord-vault makes one, when a safe is made with "Also keep the
+  // password in Passwords" (sdk/safe.js)
+  { id: 'safe', icon: 'lock', color: '#64748f', fields: [F('password', 'hidden'), F('safe_file')] },
 ];
 
 export const FIELD_TYPES = ['text', 'hidden', 'url', 'date', 'number', 'email', 'totp', 'file', 'pin', 'multiline'];
@@ -79,4 +82,12 @@ export function templateFields(cat, cats) {
   if (cat.fields && cat.fields.length) return cat.fields;
   const base = builtinById(cat.template || '') || (cat.parent && cats ? templateFields(cats.find((c) => c.id === cat.parent), cats) : null);
   return Array.isArray(base) ? base : base?.fields || BUILTIN[0].fields;
+}
+
+// The names a new .kdbx gives to its fields and folders, so that another program shows them in the person's language: kept in
+// the file from then on (vault/kdbxmap.h kmap_names)
+export function vaultNames() {
+  const f = {}, c = { trash: t('passwords.side.trash') };
+  for (const cat of [...BUILTIN, SYSTEM_CATS.find((x) => x.id === 'safe')]) { c[cat.id] = t(`passwords.cat.${cat.id}`); for (const x of cat.fields) f[x.k] = t(`passwords.field.${x.k}`); }
+  return JSON.stringify({ f, c });
 }

@@ -612,6 +612,7 @@ static const char *folder_error(ShFolder f) {
     case SHF_HOME: return "fileshare.folderHome";
     case SHF_OWNER: return "fileshare.folderOwner";
     case SHF_PROTECTED: return "fileshare.folderProtected";
+    case SHF_VAULT: return "fileshare.folderVault";
     case SHF_FS: return "fileshare.folderFs";
     default: return "fileshare.folderGone";
     }

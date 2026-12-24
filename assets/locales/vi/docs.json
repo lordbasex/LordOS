@@ -26,6 +26,7 @@
     "other": "Đã giải nén vào “{name}” ({count} tệp); bỏ qua {skipped} tệp vì lý do an toàn"
   },
   "extractError": "Không thể giải nén “{name}” ({error})",
+  "extractFirst": "Hiện không thể mở mục này từ bên trong tệp nén. Hãy giải nén trước.",
   "opening": "Đang mở “{name}”…",
   "loading": "Đang tải…",
   "locked": "được bảo vệ bằng mật khẩu",

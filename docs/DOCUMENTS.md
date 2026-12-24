@@ -309,7 +309,7 @@ The measurements show up in the user's log files (`/var/log/lordos/users/<user>/
 without lord-sessiond; SYSTEM.md, "Log files"): the `js:` lines in `shell.log`, the `lord-doc:` lines in
 `compositor.log`:
 - `js: pdf: … first page in N ms (N pages)`;
-- `js: quick-look: <kind> <name> in N ms` (Quick Preview, from Files);
+- `js: quick-look: <kind> in N ms` (Quick Preview, from Files);
 - with the file `~/.cache/lordos/doc-trace` (or `LORD_DOC_TRACE=1`), `lord-doc: request N: queue X
   ms, helper Y ms` for each request.
 
