@@ -299,7 +299,8 @@ int fstool_rescue(const char *part, int out, unsigned uid, uint64_t most, int (*
                 line[ll] = 0; ll = 0;
                 if (!strncmp(line, "debugfs 1", 9)) continue;            /* its version */
                 how->unread++;
-                if (strstr(line, strerror(ENOSPC)) || strstr(line, strerror(EDQUOT))) how->no_space = 1;
+                /* (it runs in the C locale, whatever this one's is) */
+                if (strstr(line, "No space left on device") || strstr(line, "Disk quota exceeded")) how->no_space = 1;
             }
         }
         static int64_t last;
