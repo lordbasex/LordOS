@@ -50,7 +50,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     and files with other settings (512-byte sectors, another cipher, over 512 MiB of Argon2 memory).
 
 - **Android on the graphics card** (docs/ANDROID-GPU.md). Android drew with the processor on every computer, because LordOS never
-  told it which card to use. Now it starts on the card the desktop itself renders on. *Not tried on a real card yet.*
+  told it which card to use. Now it starts on the card the desktop itself renders on. *Tried on one real card,
+  an AMD RX 580: a game that took about nine processor cores took under 5 % of one. Not on Intel yet.*
   - **Which cards:** AMD (`amdgpu`), Intel (`i915`, `xe`) and a virtio-gpu with 3D, the ones Android's image has a driver for. Not
     NVIDIA. With no such card, or a desktop drawn by the processor, Android uses the processor as before.
   - **If it doesn't work:** when Android doesn't finish starting with the card, or the desktop can't read its pictures, it is
