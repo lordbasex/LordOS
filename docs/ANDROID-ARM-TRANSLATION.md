@@ -7,12 +7,13 @@ Android 17 image? It is built on Google's open-source **Berberis**.
 
 **The answer: technically yes, but not yet for people.**
 
+- **First, a doubt the maintainer has to decide on:** the author looked at Google's closed translator (section 1).
 - LordOS's released Android 17 image (b26) boots with it, in the normal closed container and with no new permission on the PC.
 - Apps that have no version for our Android today opened, among them a 3D shooter we could play and a PDF reader. No app crashed.
 - **Firefox hangs** (its native version doesn't).
 - Processor work was mostly 2.5 to 5 times slower than native, and calls between Java and native code much slower than that.
 - It would add about 7.6 % of F-Droid's apps. 32-bit ARM stays out.
-- There is one origin doubt that the maintainer has to decide on (section 1), and two security points to fix (3.2).
+- There are two security points to fix (3.2).
 
 Each statement is one of three kinds: a **fact** was read in the source or measured, a **claim** is what the project
 says about itself and we did not check, and a **guess** is ours.
@@ -86,10 +87,11 @@ source. We have not rebuilt it. LordOS's own Android 17 tree already contains Go
    ARM code itself is never mapped as executable for the PC's processor.
 3. **The translator is not a wall.** ARM code shares the process with it and can reach the same system calls as any
    native app. Containment is Android's per-app user and our container, as today.
-4. **Any app can change the debug switches for all apps (measured).** The translator reads `berberis.tracing` and
-   `berberis.flags`, and the names without `ro.` win. Our container has no SELinux to refuse it: our test app set both.
-   An app could slow every translated app down, and by reading the code it could also send another app's trace to a port
-   on localhost (we did not try that part). A build of ours has to remove both switches.
+4. **Any app can turn on tracing of another translated app (measured in parts).** The translator reads `berberis.tracing`
+   when an app starts, and the name without `ro.` wins. Our container has no SELinux to refuse the change: our test app
+   could set it for another app's name. With it set (by root, in our test), a listener on Android's localhost received 66 KB of the
+   test app's trace, which is about the program's inner working. We did not do both steps from one hostile app.
+   `berberis.flags` can be set too, but it changed nothing in apps started afterwards. A build of ours has to remove both switches.
 5. **It unpacks libraries** from some APKs into the app's cache folder and loads them from there. That folder is
    writable by the app itself, not by others.
 6. **Network and telemetry.** The only network call we found is that localhost trace. We found no telemetry.
@@ -117,7 +119,10 @@ In a throw-away VM: Debian 13, kernel 6.12.122, LordOS's packages from the publi
 graphics card and no sound card. The system image was copied, enlarged by 300 MB, and given the project's prebuilt
 Android 17 bundle and five property lines. Apart from the property file, no file of ours was replaced. The project's binaries ran only in that VM.
 
-Facts so far:
+Also installed in that VM: Debian's `linux-image-amd64` (its cloud kernel has no binder module), `weston` as a test screen,
+`pipewire`, `wireplumber`, `passt`, `e2fsprogs` and `bc`.
+
+Facts:
 
 - b26 boots with Digitalis in LordOS's normal unprivileged container, with the released `lord-droid` unchanged.
   A first boot took 138.6 s with it and 136.4 s without (one boot each, on a busy host).
@@ -137,7 +142,8 @@ Facts so far:
 
 Two sets on 2026-12-24, in the order native, translated, translated, native. The memory guard cut the last native run of the first
 set, so there are 3 native runs and 4 translated ones. Each time is the best of three passes inside the app. The PC's
-processor was a Xeon Silver 4108. The host's load was about 3 to 6 in the first set (64 to 91 % idle) and about 2.5 to 4 in the second (idle time not recorded).
+processor was a Xeon Silver 4108. The host's load was about 3 to 6 in the first set (64 to 91 % idle) and about 2.5 to 4 in the second (idle time not recorded). The second set ran
+with binfmt_misc on and after our security test had changed the debug switches; a later check showed that this doesn't change the speed.
 Every whole-number result was identical on both sides.
 
 | Work | Native, range | Translated, range | Times slower (medians) |
@@ -151,7 +157,7 @@ Every whole-number result was identical on both sides.
 | Matrices (vector instructions) | 29-35 ms | 159-183 ms | 5.3 |
 | Native code calling Java, 300,000 times | 27-68 ms | 412-516 ms | 9 |
 | **Java calling native code, 5 million times** | 358-596 ms | 24.5-29.7 s | **58** |
-| App start (second and third) | 0.7-1.4 s | 1.1-1.5 s, once 4.8 s | about 1.4 |
+| App start (second and third) | 0.7-1.4 s | 1.1-1.5 s, once 4.8 s | about 1.2 |
 | Memory of the app (PSS) | 121-125 MB | 151-154 MB | about +29 MB |
 
 - **One Java-to-native call costs about 5 microseconds** instead of about 0.1. Apps that make many tiny calls will feel it.
@@ -179,11 +185,12 @@ Every whole-number result was identical on both sides.
 | FinalBenchmark 2 0.5.1 | opens; only its welcome seen, benchmark not run | 2.2, 2.2 s | 1.9, 1.9 s | 153 / 151 MB |
 | VLC 3.7.2 | opens; a video gave a black picture, **and natively too**: no conclusion | 1.2, 1.5 s | 0.9, 0.9 s | 197 / 159 MB |
 | Luanti 5.18.1 | empty screen, **and natively too**: no conclusion | 1.6, 1.6 s | 1.5, 1.4 s | 83 / 70 MB |
-| **Fennec (Firefox) 162** | **fails:** the welcome card appears, but the browser engine never starts | 3.0, 3.2 s (first starts) | 2.2, 1.7 s (first starts) | 309 / 281 MB |
+| **Fennec (Firefox) 162** | **fails:** the welcome card appears, but the browser engine never gets ready | 3.0, 3.2 s (first starts) | 2.2, 1.7 s (first starts) | 309 / 281 MB |
 
-No app crashed. **Firefox** was tried twice. In the second try its engine used one full core for five minutes without getting
-ready, while the native version was ready within the first minute. We did not find the cause. The project says Firefox
-works, on its own emulator image; we ran its bundle of 2026-11-23, and its source has changed since.
+No app crashed. **Firefox** was tried three times, the last one on a clean boot. Each time its engine began to start and then used one
+full core without getting ready (up to five minutes), while the native version was ready within the first minute. We never saw a web
+page on either side: we did not get past the welcome card. We did not find the cause. The project says Firefox works, on
+its own emulator image; we ran its bundle of 2026-11-23, and its source has changed since.
 
 **The project's own claims** (Android Emulator, not our container, not checked by us): translated code is 1.3 to 6.4
 times slower than native in its benchmarks, and Geekbench 6 gives 18 % of native on one core. It lists commercial
@@ -247,7 +254,7 @@ weakening it. Three things decide whether it goes on:
 If 1 fails, drop Digitalis and use Google's Berberis with a heart of our own. Contributing fixes to the project is worth
 doing later. It means public contact, so it is the maintainer's decision.
 
-**What the fork must change:** remove the debug switches or make them read-only, restore Google's notices, leave out the
+**What the fork must change:** remove the debug switches, restore Google's notices, leave out the
 48,032 encodings, tell the person when an app's own filter can't work, and pin every version.
 
 ### Work left, in agent hours
@@ -258,7 +265,7 @@ same plan's stage for downloaded translators was estimated at 25 h.
 | Work | Hours |
 |---|---|
 | Fork, notices, build inside our Android 17 tree | 8-14 |
-| Remove the switches, the filter notice, tests | 4-8 |
+| Remove the debug switches, the filter notice, tests | 4-8 |
 | Find Firefox's hang | 4-20, the least certain |
 | Security review of the fork | 6-10 |
 | 30 to 40 F-Droid apps, with and without a graphics card | 10-16 |
