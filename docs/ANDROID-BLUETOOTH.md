@@ -1,11 +1,11 @@
 # Bluetooth for Android apps
 
-**Design only, nothing here is built.** Two parts, for Android image b27 and after ([ANDROID-B27.md](ANDROID-B27.md)):
+Two parts, for Android image b27 and after ([ANDROID-B27.md](ANDROID-B27.md)):
 
 1. [The "Connected devices" entry opens LordOS's Bluetooth settings](#1-connected-devices-opens-lordoss-bluetooth-settings).
-   The idea is approved; the way described here isn't yet.
+   Approved by the maintainer on 2026-12-24 as described here (AGENTS.md). Written on both sides, in no release yet.
 2. [A virtual Bluetooth adapter](#2-a-virtual-bluetooth-adapter), for apps that talk to a device themselves: a watch, a
-   scale, a sensor. Not approved.
+   scale, a sensor. **Design only, not approved.**
 
 What the maintainer has to decide is at the end, [in plain words](#3-what-has-to-be-approved).
 
@@ -49,23 +49,22 @@ device); it needs a gamepad channel from LordOS to Android, which would also ser
    (`android.uid.system`); the clipboard service has the same check (hardware/waydroid 0030). It has to be checked there
    because the container has no SELinux: any Android process can reach that service.
 3. **Composer → lord-server.** An activation token request with the fixed app id `org.lordos.open.bluetooth`, the
-   Settings window as its surface, and the serial of the last button release, touch end or Enter. The composer keeps only
-   *enter* serials today, so it has to start keeping that one.
-4. **lord-server** opens Settings → Bluetooth when all of this holds, and otherwise does nothing except one line in
-   `compositor.log`:
+   Settings window as its surface, and the serial of the last click's or tap's end (hardware/waydroid 0032).
+4. **lord-server** (`server/src/droid/droidlink.h`) opens Settings → Bluetooth when all of this holds, and otherwise does
+   nothing except one line in `compositor.log`:
    - the client came through the security context whose engine is `lordos.android`, never recognised by an app id alone;
-   - the surface is a visible window whose app id is `waydroid.com.android.settings`, and it has the keyboard;
-   - the serial is one lord-server gave that client for a **release or Enter by the person**, on that window, in the last
-     3 s. Focus and pointer-enter serials don't count (`xact_serial_recent` accepts those today, for 10 s, so this needs
-     a stricter list of its own), and each serial works once;
-   - it wasn't an AI agent's input (`hands_injecting`): an agent that needs the page opens it in LordOS itself;
+   - the surface is in a mapped window whose app id is `waydroid.com.android.settings`, and it has the keyboard;
+   - the serial is one lord-server gave that window for the end of a **click or tap by the person** in the last 3 s. Focus and
+     pointer-enter serials don't count, nor does the keyboard's Enter, and each click works once;
+   - it wasn't an AI agent's click (`hands_injecting`): an agent that needs the page opens it in LordOS itself;
    - at most one opening every 3 s and five a minute, counted in lord-server.
 
    The page is compiled in: `wm.open('settings', { args: { section: 'bluetooth' } })`. Nothing Android sends is shown,
-   stored or used as a page name. The answer to Android is always the same token `none`, so Android can't learn whether
-   it worked.
-5. **Older LordOS.** lord-droid sets a read-only property when the LordOS it runs on knows the request. Without it,
-   Settings hides the row. Until this design is approved and built, b27's recipe hides it always.
+   stored or used as a page name. The answer to Android is always the same `none`, so Android can't learn whether it
+   worked.
+5. **Older LordOS** (0.8.10.4 and before). At each connection the composer asks once with no window and no click. A LordOS that
+   knows the request answers `none`; an older one gives an ordinary token, which is never used. The composer writes which in
+   `waydroid.lordos.bluetooth`, and Settings shows the row only when it is `1`.
 
 ### What an Android app could still do
 
@@ -78,18 +77,11 @@ device); it needs a gamepad channel from LordOS to Android, which would also ser
 - **Take over Android completely (its root):** it can forge everything except a real click in the Settings window. After a real click in
   Android's Settings, it could open that one page, at most five times a minute.
 
-### Size
+### Tests
 
-About 60 lines in lord-server with a unit test for the gate, about 120 in the image (Settings, the service, the
-composer), one line in lord-droid. About 6 agent-hours with its tests, not counting the image build.
-
-Text proposed for `AGENTS.md`, for the maintainer to approve:
-
-> **Android may ask for one LordOS page (Settings → Bluetooth).** An `xdg_activation_v1` token request with the app id
-> `org.lordos.open.bluetooth`, from the `lordos.android` security context only, naming the mapped, focused window of
-> `com.android.settings` and a serial lord-server sent it for a person's release or Enter at most 3 s before (once per
-> serial, never an agent's input), opens Settings → Bluetooth; one every 3 s, five a minute. No argument, no other page, no
-> answer. A second page is a new exception.
+`build/droidlink-test` refuses each limit on its own. `tests/droidlink_headless.sh` asks a real lord-server as Android's
+composer does (no click, another app's window, another window than the clicked one, an old click, a fresh one, the same
+one again) and as an ordinary program does.
 
 ## 2. A virtual Bluetooth adapter
 
@@ -183,22 +175,19 @@ firmware over Bluetooth.
 
 ## 3. What has to be approved
 
-For image b27:
-
-1. **Clicking "Connected devices" in Android's Settings opens LordOS's Bluetooth page.** Only after your own click there,
-   only that page, a few times a minute at most. Nothing from Android is shown or saved.
+Already approved, on 2026-12-24: clicking "Connected devices" in Android's Settings opens LordOS's Bluetooth page.
 
 For later, the virtual Bluetooth (B):
 
-2. **Android apps may use a Bluetooth device that you pick**, one app and one device at a time, from a LordOS window. Off
+1. **Android apps may use a Bluetooth device that you pick**, one app and one device at a time, from a LordOS window. Off
    until you pick. You can take it back at any moment.
-3. **Never offered:** keyboards, mice, controllers, headphones, speakers and security keys. There is no switch to change
+2. **Never offered:** keyboards, mice, controllers, headphones, speakers and security keys. There is no switch to change
    that.
-4. **An app sees only the devices you gave it**, so apps that need to see everything around won't work.
-5. **If Android itself were hacked**, it could reach the devices you gave to *any* Android app, and none of the others. This
+3. **An app sees only the devices you gave it**, so apps that need to see everything around won't work.
+4. **If Android itself were hacked**, it could reach the devices you gave to *any* Android app, and none of the others. This
    is the risk you'd accept.
-6. **A new small program** in LordOS that carries those messages, closed off from everything else, and **a new Bluetooth
+5. **A new small program** in LordOS that carries those messages, closed off from everything else, and **a new Bluetooth
    piece in the Android image** in place of Android's.
-7. **The time:** about 45–65 agent-hours, plus a round with real devices that you'd have to have at hand.
+6. **The time:** about 45–65 agent-hours, plus a round with real devices that you'd have to have at hand.
 
 Not part of this, to be decided apart: game controllers for Android apps and games.
