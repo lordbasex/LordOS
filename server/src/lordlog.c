@@ -468,8 +468,12 @@ static int start(Out *outs, int nout, int raw, const char *scan_dir, int also_st
     if (also_stdout) dup2(p[1], 1);
     dup2(p[1], 2);
     if (p[1] > 2) close(p[1]);
-    setvbuf(stderr, NULL, _IOLBF, 0);
-    if (also_stdout) setvbuf(stdout, NULL, _IOLBF, 0);
+    /* buffers of their own: with none given, glibc keeps the one-byte buffer of a stream already written to unbuffered
+     * and sends a line as its first letter and then the rest; a helper writing between the two (they share the pipe)
+     * made two wrong lines of it, filed as another subsystem's. A line up to PIPE_BUF goes out in one write. */
+    static char ebuf[PIPE_BUF], obuf[PIPE_BUF];
+    setvbuf(stderr, ebuf, _IOLBF, sizeof ebuf);
+    if (also_stdout) setvbuf(stdout, obuf, _IOLBF, sizeof obuf);
     return 0;
 }
 

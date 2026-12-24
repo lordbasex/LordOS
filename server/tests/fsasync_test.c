@@ -256,6 +256,9 @@ int main(void) {
     CHECK(has(j, "\"name\":\"b.txt\""));
     CHECK(has(wait_for(slow_trash, 5000), "\"ok\":true"));
     CHECK(!exists("slow2/c.txt") && exists("slow/b.txt"));
+    int late = 0;                                     /* all of them, or the next ones may still find it full */
+    for (int i = 0; i < n; i++) late += !wait_for(ids[i], 5000);
+    CHECK(!late);
 
     /* 2b. a big folder (0.8.10.x: Files showed 5000 entries in readdir's order, with no word, of a folder that had more):
      * listAsync(path) still lists FSA_LIST_MAX and says "truncated"; listAsync(path, { all: true }) lists it whole; a
