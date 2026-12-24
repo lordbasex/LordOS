@@ -33,6 +33,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **A user's program could stop everybody from signing in when `lord-sessiond` started, or pass for a session.** After a restart (an update
+  of LordOS, for one) `lord-sessiond` looks for the sessions that are still open. It did so by connecting to each user's own session
+  socket and waiting. A program of a user's listening there without accepting held it for good, before the login screen came up; and one that
+  answered was listed as that user's session. Now it asks the kernel: a session is the child of the process with which `lord-sessiond`
+  itself waits for it. Nothing that a user can answer or hold up is asked, sessions that were open are taken back as before, and the ones of
+  user ids past 1099, which it didn't look for, are too. Every version up to 0.8.10.3 has the bug (`server/src/remote/adopt.c`; `build/adopt-test`).
+- **Security: signing in could hand the typed password, the screen and the keyboard to another program of the same account.** It needed a program
+  already running in that account on this computer when its owner signed in on the monitor. It could then get that account's password as typed,
+  and the graphics card and input devices for as long as it had the screen. It didn't give one account another's password by itself, and it couldn't be
+  done from the network without an account. Now `lord-sessiond` only signs people in to the session it started itself, and never waits for a program of theirs.
+  Every version up to 0.8.10.3 has the bug (`server/src/remote/adopt.c`; `build/adopt-test`).
 - **Logs: a line written while a helper writes too stays whole and in its own file.** lord-server sent each line to its log
   as its first letter and then the rest, and a helper process writing between the two (they share the log's pipe) made
   two wrong lines: "jsandbox-helper..." and, in `compositor.log` instead of `shell.log`, "s: theme ... loaded". Nothing
