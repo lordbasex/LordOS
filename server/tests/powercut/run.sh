@@ -1,6 +1,6 @@
 #!/bin/sh
-# run.sh — real power cuts, for a person who isn't a programmer (docs/ENCRYPTED-DISKS.md 18.5): a safe grows, or is cut as it closes, the power goes, and every file
-# that had been saved is checked. Its words are in es.txt and en.txt. mkkit.sh puts it in one folder with the programs it needs.
+# run.sh — real power cuts, for a person who isn't a programmer (docs/ENCRYPTED-DISKS.md 18.10): a safe grows, or a smaller copy of one is made beside it, the power goes, and
+# everything that had been saved is checked. Its words are in es.txt and en.txt. mkkit.sh puts it in one folder with the programs it needs.
 #
 #   sudo ./run.sh                      asks what to do, and goes on by itself after each restart
 #   sudo ./run.sh usb DISK             a USB disk or stick, pulled out while it works. IT IS ERASED: three partitions, ext4, exFAT and FAT32
@@ -9,10 +9,11 @@
 #
 # What it never does: write to a disk that wasn't chosen by its name and size and typed again; take the system's disk, one that isn't USB, or one in use; touch the safes of the people of
 # this computer: it has a user of its own (lordos-cuts), and only that user's safe, in the chosen place, is opened. A round that finds a file missing stops everything and keeps it as it is.
-# For the tests: CUTS_AUTO=1 answers by itself, CUTS_ROUNDS=n, CUTS_HOME another folder.
+# Ctrl+C stops it at any time, and the same command goes on another day.
+# For the tests: CUTS_AUTO=1 answers by itself, CUTS_ROUNDS=n of each kind, CUTS_HOME another folder.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
-D=${CUTS_HOME:-/var/lib/lordos-cuts} U=lordos-cuts WANT=${CUTS_ROUNDS:-20}
+D=${CUTS_HOME:-/var/lib/lordos-cuts} U=lordos-cuts
 P='cuts and nothing else 1'
 case ${CUTS_LANG:-${LANG:-}} in es*) T=$HERE/es.txt ;; *) T=$HERE/en.txt ;; esac
 [ -r "$T" ] || T=$HERE/en.txt
@@ -100,96 +101,138 @@ mount_it() { # KIND: 0 it is there
 unmount_it() { [ "$(get way)" = computer ] || umount "/media/$U/stick" 2>/dev/null || umount -l "/media/$U/stick" 2>/dev/null; }
 
 # ---- the check ----
-# every file that was said to be saved is there, whole; and nothing of the safe is left open after
-check_() { # KIND
-    S=$W/Cuts.safe M=/media/$U/Cuts
-    o=$(e $U "open|$S|password|$P" die)
-    case $o in *'"mount"'*) ;; *) put why "it doesn't open: $(echo "$o" | tail -2 | head -1)"; return 1 ;; esac
+S= M=/media/$U/Cuts
+opens() { # FILE FOLDER: it opens and closes, and every file that was said to be saved is there, whole
+    o=$(e $U "open|$1|password|$P" die)
+    case $o in *'"mount"'*) ;; *)
+        # exFAT and FAT32 may not show a file until the stick is repaired, as Windows would ask to. Said, because it counts
+        [ "$KIND" = ext4 ] && { put why "it doesn't open: $(echo "$o" | tail -2 | head -1)"; return 1; }
+        umount "/media/$U/stick"; dev=$(blkid -c /dev/null -U "$(get "uuid.$KIND")")
+        case $KIND in exfat) fsck.exfat -y "$dev" ;; *) fsck.vfat -a "$dev" ;; esac >>"$D/log" 2>&1
+        put repaired $(($(get repaired 0) + 1)); mount_it "$KIND" || { put why "the stick doesn't mount any more"; return 1; }
+        o=$(e $U "open|$1|password|$P" die); case $o in *'"mount"'*) ;; *) put why "it doesn't open, and the stick was repaired: $(echo "$o" | tail -2 | head -1)"; return 1 ;; esac ;;
+    esac
     bad=0 n=0
     while read -r h f; do
         [ -n "$f" ] || continue                                       # the last line may have been cut in the middle
-        n=$((n + 1)); [ "$(sha256sum < "$M/$f" 2>/dev/null | cut -c1-64)" = "$h" ] || { bad=$((bad + 1)); echo "missing or damaged: $f" >> "$D/log"; }
-    done < "$D/saved.$1"
-    e $U "wait|200" "close|$S" >/dev/null
+        n=$((n + 1)); [ "$(sha256sum < "$2/$f" 2>/dev/null | cut -c1-64)" = "$h" ] || { bad=$((bad + 1)); echo "missing or damaged: $f" >> "$D/log"; }
+    done < "$D/saved.$KIND"
+    e $U "wait|200" "close|$1" >/dev/null
     put last "$n"
     [ $bad = 0 ] || { put why "$bad of $n files"; return 1; }
 }
+check_() { # WHAT
+    S=$W/Cuts.safe
+    if [ "$1" = smaller ]; then
+        # the person's own was only read: not one byte of it is another. What was being made is there whole, or it isn't there
+        [ -e "$S" ] || opens "$S" "$M" || return 1
+        [ "$(sha256sum < "$S")" = "$(get "sum.$KIND")" ] || { put why "the original isn't as it was"; return 1; }
+        rm -f "$W/Cuts (smaller).part.safe"
+        [ ! -e "$W/Cuts (smaller).safe" ] || { opens "$W/Cuts (smaller).safe" "/media/$U/Cuts (smaller)" || return 1; rm -f "$W/Cuts (smaller).safe"; }
+    fi
+    opens "$S" "$M"
+}
 
 # ---- the work, until the power goes ----
-save_one() { # KIND NAME KILOBYTES: written, on its disk, and only then in the list
-    head -c "$(($3 * 1024))" /dev/urandom > "$D/one" && h=$(sha256sum < "$D/one" | cut -c1-64) || return 1
-    su $U -s /bin/sh -c "cat > '$M/$2'" < "$D/one" 2>/dev/null && sync "$M/$2" 2>/dev/null && sync "$M" 2>/dev/null || return 1
-    echo "$h $2" >> "$D/saved.$1" && sync "$D/saved.$1"
+save_one() { # NAME KILOBYTES: written, on its disk, and only then in the list
+    head -c "$(($2 * 1024))" /dev/urandom > "$D/one" && h=$(sha256sum < "$D/one" | cut -c1-64) || return 1
+    su $U -s /bin/sh -c "cat > '$M/$1'" < "$D/one" 2>/dev/null && sync "$M/$1" 2>/dev/null && sync "$M" 2>/dev/null || return 1
+    echo "$h $1" >> "$D/saved.$KIND" && sync "$D/saved.$KIND"
 }
-work() { # KIND WHAT
-    S=$W/Cuts.safe M=/media/$U/Cuts r=$(get round 0)
-    top=$((9 * 1073741824)); [ "$1" = vfat ] && top=3221225472
-    [ "$1" = exfat ] && top=4294967296; [ "$(get way)" = usb ] && [ "$1" = ext4 ] && top=4294967296
-    if [ ! -e "$S" ] || [ ! -s "$D/saved.$1" ]; then
-        [ -e "$S" ] && unlink "$S"; : > "$D/saved.$1"
-        e $U "create|$S|$top|$P" "wait|300" "close|$S" | sed -n 's/.*"recovery":"\([^"]*\)".*/\1/p' > "$D/recovery.$1"; sync "$D/recovery.$1"
+work() { # WHAT
+    S=$W/Cuts.safe; r=$(get round 0); i=0
+    top=4294967296; [ "$KIND" = vfat ] && top=3221225472
+    # a new one when there is none, and when it has got nearly as long as it can: then it wouldn't grow any more
+    if [ ! -s "$S" ] || [ ! -s "$D/saved.$KIND" ] || { [ "$1" = grow ] && [ "$(stat -c %s "$S")" -gt $((top / 4 * 3)) ]; }; then
+        rm -f "$S" "$W/Cuts (smaller)"*.safe; : > "$D/saved.$KIND"
+        e $U "create|$S|$top|$P" "wait|300" "close|$S" >/dev/null
         # (the stick may have been pulled out already)
-        [ -s "$S" ] || { gone "$1" && return; stop_ cant_prepare; }
+        [ -s "$S" ] || { gone "$KIND" && return; stop_ cant_prepare; }
     fi
-    put phase starting; i=0
-    if [ "$2" = grow ]; then
-        "$D/bin/safe-e2e" $U "open|$S|password|$P" "wait|3600000" >/dev/null 2>>"$D/log" & SP=$!
-        t=0; while ! mountpoint -q "$M" && [ $t -lt 200 ]; do sleep 0.1; t=$((t + 1)); done; sleep 1
+    rm -f "$D/step"
+    if [ "$1" = grow ]; then
+        SAFE_E2E_STEPS=$D/step "$D/bin/safe-e2e" $U "open|$S|password|$P" "wait|3600000" >/dev/null 2>>"$D/log" & SP=$!
+        t=0; while ! mountpoint -q "$M" && [ $t -lt 300 ]; do sleep 0.1; t=$((t + 1)); done; sleep 1
         put phase grow
-        # small ones that are checked, and in between room taken and given back, so that it grows without stopping
-        while save_one "$1" "r$r-$i" $((40 + i % 7 * 90)); do
-            su $U -s /bin/sh -c "head -c 150000000 /dev/zero > '$M/fill$i'" 2>/dev/null || break
-            i=$((i + 1)); [ $((i % 6)) = 0 ] && su $U -s /bin/sh -c "rm -f '$M'/fill*" 2>/dev/null
-            [ -n "${CUTS_LIMIT:-}" ] && [ $i -ge "$CUTS_LIMIT" ] && break
+        # small ones that are checked, and large ones in between so that it has to get longer all the time
+        while save_one "r$r-$i" $((40 + i % 7 * 90)); do
+            su $U -s /bin/sh -c "head -c 60000000 /dev/zero > '$M/fill$r-$i'" 2>/dev/null || break
+            i=$((i + 1)); [ -z "${CUTS_LIMIT:-}" ] || [ $i -lt "$CUTS_LIMIT" ] || break
         done
         kill -9 $SP 2>/dev/null; wait $SP 2>/dev/null
     else
-        # (by its recovery key, which is quicker than a password: more of the time is the cut's)
-        # opened, a little saved, room taken and given back, and closed: the cut is at the closing. phase says when it is in it
+        # a few files at least, and what it was before
+        if [ "$(wc -l < "$D/saved.$KIND")" -lt 5 ]; then
+            e $U "open|$S|password|$P" "wait|600" die >/dev/null; for k in 1 2 3 4 5; do save_one "s$r-$k" $((300 * k)) || break; done
+            su $U -s /bin/sh -c "head -c 200000000 /dev/urandom > '$M/large'" 2>/dev/null; e $U "wait|200" "close|$S" >/dev/null
+        fi
+        sum=$(sha256sum < "$S") && [ -n "$sum" ] && put "sum.$KIND" "$sum" || return
+        put phase smaller
         while :; do
-            o=$(e $U "open|$S|recovery|$(cat "$D/recovery.$1")" "wait|150" die); case $o in *'"mount"'*) ;; *) break ;; esac
-            save_one "$1" "r$r-$i" 60 || break
-            put phase cut
-            o=$(e $U "wait|20" "close|$S" die); case $o in *done*) ;; *) break ;; esac
-            put phase between; i=$((i + 1))
-            [ -n "${CUTS_LIMIT:-}" ] && [ $i -ge "$CUTS_LIMIT" ] && break
+            rm -f "$W/Cuts (smaller).safe" 2>/dev/null; e $U "shrink|$S|$W/Cuts (smaller).safe|password|$P" > "$D/how"; grep -q ' done ' "$D/how" || break
+            i=$((i + 1)); [ -z "${CUTS_LIMIT:-}" ] || [ $i -lt "$CUTS_LIMIT" ] || break
         done
     fi
 }
 
 # ---- rounds ----
-kinds() { [ "$(get way)" = computer ] && echo ext4 || echo "ext4 exfat vfat"; }
+kinds() { [ "$(get way)" = computer ] && echo ext4 || echo "exfat vfat ext4"; }
 nice_kind() { case $1 in vfat) echo FAT32 ;; exfat) echo exFAT ;; *) echo ext4 ;; esac; }
-next() { for k in $(kinds); do for w in grow cut; do [ "$(get "ok.$k.$w" 0)" -lt "$WANT" ] && { echo "$k $w"; return; }; done; done; }
-status() { for k in $(kinds); do echo "   $(nice_kind "$k"): $(say count_grow "$(get "ok.$k.grow" 0)" "$WANT"), $(say count_cut "$(get "ok.$k.cut" 0)" "$WANT")"; done; }
+# how many of each: 20 and 20 with a stick, most on the two that have no journal; with a computer, on its own disk
+want() { [ -n "${CUTS_ROUNDS:-}" ] && { echo "$CUTS_ROUNDS"; return; }; [ "$(get way)" = computer ] && { echo 5; return; }; case $1 in ext4) echo 4 ;; *) echo 8 ;; esac; }
+next() { # the kind and the work with the most left to do, so that a day's work has some of each
+    best=0 what=
+    for k in $(kinds); do for w in grow smaller; do n=$(($(want "$k") - $(get "ok.$k.$w" 0))); [ $n -gt $best ] && { best=$n; what="$k $w"; }; done; done
+    # nobody can aim: until three of them have fallen while its file was being made longer, a few more
+    [ -z "$what" ] && [ -z "${CUTS_ROUNDS:-}" ] && [ "$(get hit.longer 0)" -lt 3 ] && [ "$(get extra 0)" -lt 10 ] && { put extra $(($(get extra 0) + 1)); what="$(kinds | cut -d' ' -f1) grow"; }
+    echo "$what"
+}
+status() {
+    for k in $(kinds); do echo "   $(nice_kind "$k"): $(say count_grow "$(get "ok.$k.grow" 0)" "$(want "$k")"), $(say count_smaller "$(get "ok.$k.smaller" 0)" "$(want "$k")")"; done
+    echo "   $(say count_where "$(get hit.writing 0)" "$(get hit.longer 0)" "$(get hit.copy 0)")"
+    [ "$(get repaired 0)" = 0 ] || echo "   $(say count_repaired "$(get repaired)")"
+}
+# where the cut fell: root's last step while it grew (disk/safe_grow.c: 40 to 42 and 44 are in the middle of it), or the copy
+where_() { [ "$1" = smaller ] && { echo copy; return; }; case $(cat "$D/step" 2>/dev/null) in 40 | 41 | 42 | 44) echo longer ;; *) echo writing ;; esac; }
 finish_round() { # after the power came back
     set -- $(get doing); [ $# = 2 ] || return 0
-    say checking
+    KIND=$1; say checking
     if [ "$(ours)" != 0 ]; then "$D/bin/safe-e2e" end $U certain >>"$D/log" 2>&1; fi
     mount_it "$1" || return 2
     ph=$(get phase)
-    if check_ "$1"; then
-        # one that didn't fall in the moment that is tried is whole too, and isn't counted
-        if [ "$ph" = "$2" ]; then put "ok.$1.$2" $(($(get "ok.$1.$2" 0) + 1)); big round_good "$(get last)"; else big round_early; fi
+    if [ "$ph" != "$2" ] && { [ ! -s "$W/Cuts.safe" ] || [ ! -s "$D/saved.$1" ]; }; then big round_early; rm -f "$W/Cuts.safe"; : > "$D/saved.$1"
+    elif check_ "$2"; then
+        # one that didn't fall in what is tried is whole too, and isn't counted
+        if [ "$ph" = "$2" ]; then put "ok.$1.$2" $(($(get "ok.$1.$2" 0) + 1)); w=$(where_ "$2"); put "hit.$w" $(($(get "hit.$w" 0) + 1)); big round_good "$(get last)"; else big round_early; fi
     else
         put broken "$1 $2: $(get why)"; cp "$D/saved.$1" "$D/keep/"
         big round_bad "$(get why)" "$D"; unmount_it; exit 1
     fi
-    unmount_it; put doing ""; rm -f "$D/doing"; put round $(($(get round 0) + 1)); status
+    unmount_it; rm -f "$D/doing"; put round $(($(get round 0) + 1)); status
 }
 gone() { # KIND: the disk isn't there any more
     [ "$(get way)" = usb ] && ! blkid -c /dev/null -U "$(get "uuid.$1")" >/dev/null 2>&1; }
+pause_() { # Ctrl+C: everything is closed as it should be, and it isn't a cut
+    trap - INT TERM; echo; say pausing
+    "$D/bin/safe-e2e" end $U certain >>"$D/log" 2>&1; sync; unmount_it; rm -f "$D/doing"
+    systemctl disable -q lordos-cuts.service 2>/dev/null
+    big paused; status; exit 0
+}
 loop() {
     [ -e "$D/broken" ] && { big round_bad "$(get broken)" "$D"; exit 1; }
+    trap pause_ INT TERM
+    [ "$(get way)" = computer ] && systemctl enable -q lordos-cuts.service 2>/dev/null
+    say can_stop
     while :; do
         while finish_round; [ $? = 2 ]; do say plug_back; sleep 3; done
-        set -- $(next); [ $# = 2 ] || { big all_done "$WANT"; status; touch "$D/finished"; systemctl disable lordos-cuts.service >/dev/null 2>&1; exit 0; }
+        set -- $(next); [ $# = 2 ] || { big all_done; status; touch "$D/finished"; systemctl disable -q lordos-cuts.service 2>/dev/null; exit 0; }
+        KIND=$1
         until mount_it "$1"; do say plug_back; sleep 3; done
         put phase starting; put doing "$1 $2"
         if [ "$(get way)" = usb ]; then big pull_usb "$(nice_kind "$1")"; else big pull_plug; fi
-        work "$1" "$2"
+        work "$2"
         # only here when the disk went (or, in a computer that is to be unplugged, when something is wrong)
-        if [ "$(get way)" = usb ] && gone "$1"; then
+        if gone "$1"; then
             "$D/bin/safe-e2e" end $U certain >>"$D/log" 2>&1; umount -l "/media/$U/stick" 2>/dev/null
             big pulled
             while gone "$1"; do sleep 1; done; sleep 2
@@ -207,7 +250,7 @@ service() {
 Description=LordOS: real power cuts of a safe (server/tests/powercut)
 After=multi-user.target
 [Service]
-Environment=CUTS_LANG=${CUTS_LANG:-${LANG:-}} CUTS_ROUNDS=$WANT CUTS_HOME=$D
+Environment=CUTS_LANG=${CUTS_LANG:-${LANG:-}} CUTS_ROUNDS=${CUTS_ROUNDS:-} CUTS_HOME=$D
 ExecStartPre=-/usr/bin/chvt 9
 ExecStart=/bin/sh $D/bin/run.sh go-on
 StandardInput=tty

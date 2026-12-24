@@ -21,7 +21,7 @@
  *     copy|from|folder                    Files' own copy, to its end: "copied <ms> <errno>"
  *     die                                 as if lord-server were killed: nothing is closed
  *   At the end, safe_stop() as at sign-out. Prints each event: "<id> <what> <json>", and "<id> text" of what was asked.
- *   SAFE_E2E_KILL=n: the root action kills itself (SIGKILL) after its step n (safe_admin.c)
+ *   SAFE_E2E_KILL=n: the root action kills itself (SIGKILL) after its step n (safe_admin.c). SAFE_E2E_STEPS=file: the last step it reached, on its disk
  *
  *   safe-e2e end <user> plain|certain     what lord-sessiond does once that session has ended (safe_end_all): "left <n>"
  *   safe-e2e look                         and to what a killed keeper left frozen
@@ -74,7 +74,15 @@ static void turn(void) {
 }
 
 static int kill_step;
-static void killer(int step) { if (step == kill_step) kill(getpid(), SIGKILL); }
+static const char *steps_to;
+static void killer(int step) {
+    if (steps_to) {
+        char t[16];
+        int n = snprintf(t, sizeof t, "%d\n", step), f = open(steps_to, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+        if (f >= 0) { if (write(f, t, (size_t)n) != n || fsync(f)) { /* only for whoever looks at where a cut fell */ } close(f); }
+    }
+    if (step == kill_step) kill(getpid(), SIGKILL);
+}
 
 static int count_key(const char *hex) {
     uint8_t want[64], *b = malloc((1 << 20) + 64);
@@ -218,7 +226,8 @@ static int run(char *cmd) {
 static void look_one(unsigned uid, const SafeId *id) { struct passwd *p = getpwuid(uid); printf("thaw %d\n", p ? safe_thaw(uid, p->pw_name, id, 0) : 1); }
 
 int main(int argc, char **argv) {
-    if (getenv("SAFE_E2E_KILL")) { kill_step = atoi(getenv("SAFE_E2E_KILL")); safe_test_step = killer; }
+    steps_to = getenv("SAFE_E2E_STEPS");
+    if (getenv("SAFE_E2E_KILL") || steps_to) { kill_step = getenv("SAFE_E2E_KILL") ? atoi(getenv("SAFE_E2E_KILL")) : -1; safe_test_step = killer; }
     if (argc == 4 && !strcmp(argv[1], "end")) { struct passwd *p = getpwnam(argv[2]); printf("left %d\n", p ? safe_end_all(p->pw_uid, argv[2], !strcmp(argv[3], "certain") ? SAFE_CERTAIN : SAFE_PLAIN) : -1); return 0; }
     if (argc == 2 && !strcmp(argv[1], "look")) { safe_frozen_left(look_one); return 0; }
     if (argc == 3 && !strcmp(argv[1], "count")) return count_key(argv[2]);
