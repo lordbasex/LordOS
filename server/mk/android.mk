@@ -49,3 +49,10 @@ build/pads-test: tests/pads_test.c src/droid/pads.c src/droid/pads.h src/droid/p
 	$(CC) $(CPPFLAGS) -DPADS_TEST $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/pads_test.c src/droid/pads.c
 	./$@ || { rm -f $@; exit 1; }
 build/obj/droid/pads.o build/obj/main.o build/obj/ui/js_android.o: src/droid/pads.h src/droid/padproto.h
+# both real ends of that line together: pads.c and the class the image's EventHub has (src/droid/android/LordPads.h)
+test: build/lordpads-test
+build/lordpads-test: tests/lordpads_test.cpp src/droid/android/LordPads.h src/droid/pads.c src/droid/pads.h src/droid/padproto.h src/inputkind.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -DPADS_TEST $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -c -o build/lordpads-test.o src/droid/pads.c
+	$(CXX) $(CPPFLAGS) -DPADS_TEST -Isrc/droid -O2 -g -Wall -Wextra -std=c++20 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/lordpads_test.cpp build/lordpads-test.o
+	./$@ 2>/dev/null || { rm -f $@; exit 1; }

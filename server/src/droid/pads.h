@@ -53,7 +53,6 @@ void   pads_stop(void);
 
 /* pure, for the tests too */
 int    pads_describe(const unsigned long *keys, const unsigned long *abs, const struct input_absinfo *ai, const struct input_id *id, int rumble, int slot, PadAdd *a);
-int    pads_neutral(const PadAdd *a, int axis);         /* where that axis rests */
 const char *pads_model(unsigned vendor, unsigned product);
 uid_t  pads_android_uid(uid_t person);                  /* Android's `system`, as this computer sees it; (uid_t)-1 none */
 

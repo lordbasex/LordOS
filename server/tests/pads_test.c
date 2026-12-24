@@ -24,7 +24,7 @@ static void android_read(void) {
     while ((n = recv(peer, b, sizeof b, MSG_DONTWAIT)) > 0) {
         PadAdd d; PadFrame f; int s = 0;
         if (pad_hello_ok(b, (size_t)n)) hello++;
-        else if (pad_add_ok(b, (size_t)n, &d)) { memset(&a[d.slot], 0, sizeof a[0]); a[d.slot].here = 1; a[d.slot].d = d; for (int i = 0; i < PAD_AXES; i++) a[d.slot].ax[i] = pads_neutral(&d, i); }
+        else if (pad_add_ok(b, (size_t)n, &d)) { memset(&a[d.slot], 0, sizeof a[0]); a[d.slot].here = 1; a[d.slot].d = d; for (int i = 0; i < PAD_AXES; i++) a[d.slot].ax[i] = pad_neutral(&d, i); }
         else if (pad_gone_ok(b, (size_t)n, &s)) { a[s].here = 0; gone++; }
         else if (n > 1 && b[1] < PAD_MAX && a[b[1]].here && pad_frame_ok(b, (size_t)n, &a[b[1]].d, &f)) {
             frames++;
@@ -41,7 +41,7 @@ static void android_read(void) {
 static int at_rest(int s) {
     android_read();
     for (int i = 0; i < PAD_KEYS; i++) if (a[s].key[i]) return 0;
-    for (int i = 0; i < PAD_AXES; i++) if (a[s].d.axes >> i & 1 && a[s].ax[i] != pads_neutral(&a[s].d, i)) return 0;
+    for (int i = 0; i < PAD_AXES; i++) if (a[s].d.axes >> i & 1 && a[s].ax[i] != pad_neutral(&a[s].d, i)) return 0;
     return 1;
 }
 static void ask_rumble(int slot, int strong, int weak, int ms) { PadRumble r = { PAD_RUMBLE, (uint8_t)slot, (uint16_t)strong, (uint16_t)weak, (uint16_t)ms }; CHECK(send(peer, &r, sizeof r, 0) == sizeof r); }
@@ -101,10 +101,10 @@ int main(void) {
     CHECK(!strcmp(pads_model(0x1234, 0x5678), "Game controller") && !strcmp(pads_model(0x057e, 0x2009), "Pro Controller"));
 
     /* where axes rest: sticks in the middle, triggers at their start */
-    CHECK(pads_neutral(&a[0].d, ABS_X) == 128 && pads_neutral(&a[0].d, ABS_Z) == 0 && pads_neutral(&a[0].d, ABS_RZ) == 0);
+    CHECK(pad_neutral(&a[0].d, ABS_X) == 128 && pad_neutral(&a[0].d, ABS_Z) == 0 && pad_neutral(&a[0].d, ABS_RZ) == 0);
     PadAdd g = a[0].d; g.axes &= ~(1u << ABS_RX | 1u << ABS_RY);
-    CHECK(pads_neutral(&g, ABS_Z) == 128);              /* an old joystick: Z and RZ are its right stick */
-    g.axis[ABS_X] = (PadAxis){ -32767, 32767, 0, 0, 0 }; CHECK(pads_neutral(&g, ABS_X) == 0);
+    CHECK(pad_neutral(&g, ABS_Z) == 128);              /* an old joystick: Z and RZ are its right stick */
+    g.axis[ABS_X] = (PadAxis){ -32767, 32767, 0, 0, 0 }; CHECK(pad_neutral(&g, ABS_X) == 0);
 
     /* gate closed (LordOS's window in front, a menu, a prompt, locked): nothing is said, and it is no activity */
     press(0, BTN_SOUTH, 1); press(0, BTN_SOUTH, 0); move(0, ABS_X, 255); move(0, ABS_X, 128); turn(1, 0);

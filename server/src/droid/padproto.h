@@ -63,6 +63,17 @@ static inline int pad_axis_index(int code) {
     return code >= ABS_HAT0X && code <= ABS_HAT3Y ? 11 + code - ABS_HAT0X : -1;
 }
 static inline int pad_bit(const uint8_t *b, int i) { return b[i / 8] >> (i % 8) & 1; }
+/* Where an axis rests, the value both ends start from. A stick rests in the middle and a trigger at its start. The kernel doesn't
+ * say which is which: with a right stick on RX and RY, Z and RZ are the triggers (Xbox, PlayStation); without one they are the
+ * right stick. */
+static inline int pad_neutral(const PadAdd *a, int i) {
+    if (i < 0 || i >= PAD_AXES) return 0;
+    int c = pad_axis_code(i), lo = a->axis[i].min, hi = a->axis[i].max;
+    int right = (a->axes >> ABS_RX & 1) && (a->axes >> ABS_RY & 1);
+    if (c == ABS_THROTTLE || c == ABS_GAS || c == ABS_BRAKE || (right && (c == ABS_Z || c == ABS_RZ))) return lo;
+    if (lo < 0 && hi > 0) return 0;
+    return (int)(((long long)lo + hi + 1) / 2);
+}
 
 static inline int pad_hello_ok(const void *p, size_t n) {
     PadHello h;

@@ -62,17 +62,6 @@ const char *pads_model(unsigned v, unsigned p) {
     return v == 0x045e ? "Xbox Controller" : "Game controller";
 }
 
-/* A stick rests in the middle and a trigger at its start. The kernel doesn't say which is which: with a right stick on
- * RX and RY, Z and RZ are the triggers (Xbox, PlayStation); without one they are the right stick. */
-int pads_neutral(const PadAdd *a, int i) {
-    if (i < 0 || i >= PAD_AXES) return 0;
-    int c = pad_axis_code(i), lo = a->axis[i].min, hi = a->axis[i].max;
-    int right = (a->axes >> ABS_RX & 1) && (a->axes >> ABS_RY & 1);
-    if (c == ABS_THROTTLE || c == ABS_GAS || c == ABS_BRAKE || (right && (c == ABS_Z || c == ABS_RZ))) return lo;
-    if (lo < 0 && hi > 0) return 0;
-    return (int)(((long long)lo + hi + 1) / 2);
-}
-
 int pads_describe(const unsigned long *keys, const unsigned long *abs, const struct input_absinfo *ai, const struct input_id *id, int rumble, int slot, PadAdd *a) {
     memset(a, 0, sizeof *a);
     a->type = PAD_ADD;
@@ -232,7 +221,7 @@ static int tell(int slot) {
         if (r <= 0) return r;
         p->told = 1;
         memset(p->sent, 0, sizeof p->sent);
-        for (int i = 0; i < PAD_AXES; i++) p->axsent[i] = p->axseen[i] = pads_neutral(&p->d, i);
+        for (int i = 0; i < PAD_AXES; i++) p->axsent[i] = p->axseen[i] = pad_neutral(&p->d, i);
     }
     PadFrame f;
     memset(&f, 0, sizeof f);
@@ -249,7 +238,7 @@ static int tell(int slot) {
     }
     for (int i = 0; i < PAD_AXES; i++) {
         if (!(p->d.axes >> i & 1)) continue;
-        int v = S.open ? p->ax[i] : pads_neutral(&p->d, i);
+        int v = S.open ? p->ax[i] : pad_neutral(&p->d, i);
         if (v < p->d.axis[i].min) v = p->d.axis[i].min;
         if (v > p->d.axis[i].max) v = p->d.axis[i].max;
         if (v == p->axsent[i]) continue;
@@ -522,7 +511,7 @@ int pads_test_add(const struct input_absinfo *ai, const unsigned long *keys, con
     p->fd = FAKE_FD;
     p->d = d;
     memset(&fake[slot], 0, sizeof fake[slot]);
-    for (int i = 0; i < PAD_AXES; i++) fake[slot].ax[i] = p->ax[i] = pads_neutral(&d, i);
+    for (int i = 0; i < PAD_AXES; i++) fake[slot].ax[i] = p->ax[i] = pad_neutral(&d, i);
     tell(slot);
     return slot;
 }
