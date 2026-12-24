@@ -576,6 +576,7 @@ typedef struct {
     const char *folders[FPAK_FOLDERS_MAX + 1];
     char buf[2 * SANDBOX_FILES_MAX][PATH_MAX];
     int nbuf, nrw, nro;
+    char hidden[SANDBOX_HIDE_MAX][4096];                      /* flatpak_hide */
 } FilesPlan;
 
 static const char *plan_str(FilesPlan *p, const char *fmt, const char *a, const char *b) {
@@ -1115,6 +1116,13 @@ static void flatpak_folders(FilesPlan *p, const char *id) {
     p->folders[k] = NULL;
 }
 
+/* A Flatpak app may have the whole home, or every disk, by its own manifest: the Passwords vault, where the person keeps it,
+ * isn't in its view. What the person opened with the app is never covered. */
+static void flatpak_hide(FilesPlan *p, const char *opened) {
+    int n = fsops_vault_cover(p->home, opened, p->hidden, SANDBOX_HIDE_MAX);
+    for (int i = 0; i < n; i++) p->cfg.hide[i] = p->hidden[i];
+}
+
 /* The view of a Flatpak app. Unrestricted: the home as it is (Flatpak exposes only what its arguments allow) and the
  * session bus, which the app reaches only through Flatpak's filtering proxy (--nosocket=session-bus). Device-restricted:
  * no bus, as for Linux apps. No access to files: an empty home with only its ~/.var/app/<id> (rw), the installation
@@ -1195,6 +1203,7 @@ static FilesPlan *flatpak_plan(const char *id, uint32_t restricted, const char *
         flatpak_writable(p, id, opened);
         flatpak_folders(p, id);
     }
+    flatpak_hide(p, opened);         /* without access to files too: a disk may still be seen, and a folder opened with it */
     if (restricted & FW_R_NO_FILES) {
         p->cfg.keep_home = 0;
         char path[PATH_MAX + 128];
@@ -1682,6 +1691,7 @@ static void apps_view_exec(const SandboxFilesCfg *cfg, int file_rules, const cha
     for (int i = 0; !bad && i < SANDBOX_FILES_MAX && cfg->rw[i]; i++) bad = lv_put(fd, "rw", cfg->rw[i]);
     for (int i = 0; !bad && i < SANDBOX_FILES_MAX && cfg->ro[i]; i++) bad = lv_put(fd, "ro", cfg->ro[i]);
     for (int i = 0; !bad && i < 8 && cfg->sockets[i]; i++) bad = lv_put(fd, "sock", cfg->sockets[i]);
+    for (int i = 0; !bad && i < SANDBOX_HIDE_MAX && cfg->hide[i]; i++) bad = lv_put(fd, "hide", cfg->hide[i]);
     snprintf(num, sizeof num, "%llu", cfg->opened_dev);
     bad = bad || lv_put(fd, "odev", num);
     snprintf(num, sizeof num, "%llu", cfg->opened_ino);
@@ -1731,7 +1741,7 @@ int apps_launch_view_main(void) {
     const char *prog = NULL, *rules = NULL;
     int spawner = 0, nss = 0, nsd = 0;
     char *args[MAX_ARGS + 1];
-    int na = 0, nrw = 0, nro = 0, ns = 0, bad = 0;
+    int na = 0, nrw = 0, nro = 0, ns = 0, nh = 0, bad = 0;
     for (char *p = buf; p < buf + got && !bad;) {
         char *k = p, *v = p + strlen(p) + 1;
         if (v >= buf + got) { bad = 1; break; }
@@ -1751,6 +1761,7 @@ int apps_launch_view_main(void) {
         else if (!strcmp(k, "rw")) { if (nrw < SANDBOX_FILES_MAX) cfg.rw[nrw++] = v; else bad = 1; }
         else if (!strcmp(k, "ro")) { if (nro < SANDBOX_FILES_MAX) cfg.ro[nro++] = v; else bad = 1; }
         else if (!strcmp(k, "sock")) { if (ns < 7) cfg.sockets[ns++] = v; else bad = 1; }
+        else if (!strcmp(k, "hide")) { if (nh < SANDBOX_HIDE_MAX) cfg.hide[nh++] = v; else bad = 1; }
         else if (!strcmp(k, "arg")) { if (na < MAX_ARGS) args[na++] = v; else bad = 1; }
         else if (!strcmp(k, "spawner")) spawner = !strcmp(v, "1");
         else if (!strcmp(k, "sharesrc")) { if (nss < 2) cfg.share_src[nss++] = v; else bad = 1; }

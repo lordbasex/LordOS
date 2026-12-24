@@ -692,6 +692,22 @@ int sandbox_files_isolate(const SandboxFilesCfg *cfg) {
             docfd = -1;
         }
     }
+    /* what the app doesn't see, over everything bound before */
+    static const char blank[] = "/tmp/.lordos-hidden";       /* in the view's own /tmp */
+    int made = 0;
+    for (int i = 0; !bad && i < SANDBOX_HIDE_MAX && cfg->hide[i]; i++) {
+        const char *h = cfg->hide[i];
+        struct stat hs;
+        if (h[0] != '/' || strstr(h, "/../") || !strcmp(h, cfg->home)) { bad = 1; break; }
+        if (lstat(h, &hs)) { if (errno == ENOENT) continue; bad = 1; break; }
+        const unsigned long fl = MS_RDONLY | MS_NOSUID | MS_NODEV | MS_NOEXEC;
+        if (S_ISDIR(hs.st_mode)) { bad = mount("tmpfs", h, "tmpfs", fl, "mode=0000,size=4k") != 0; continue; }
+        if (!S_ISREG(hs.st_mode)) continue;
+        if (!made) { int hf = open(blank, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0); if (hf < 0) { bad = 1; break; } close(hf); made = 1; }
+        if (mount(blank, h, NULL, MS_BIND, NULL)) { bad = errno != ENOENT; continue; }        /* a save's temporary, gone since */
+        bad = mount(NULL, h, NULL, MS_REMOUNT | MS_BIND | fl, NULL) != 0;
+    }
+    if (made) unlink(blank);
     /* the working directory again, inside the view: the one inherited still points into the real
      * folders under the tmpfs (relative connect() to the session bus, sockets in the home) */
     if (!bad && (!cfg->cwd || chdir(cfg->cwd)) && chdir(cfg->home)) bad = 1;

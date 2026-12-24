@@ -17,6 +17,10 @@ int fsops_share_down(const char *path);
 int  fsops_vault(const char *real);            /* is it the Passwords vault (its family, another name of it, or in the folder of the ones LordOS keeps)? */
 int  fsops_vault_holds(const char *real);      /* a folder that holds it, at any depth */
 int  fsops_vault_file_in(const char *real);    /* real is, or holds, the vault's own file where the person keeps it (or the one from before) */
+/* What an app that may read the whole home mustn't see (the launcher's view of a Flatpak app): for the vault's file and for the
+ * one from before, the folder it is in when there is nothing there but the vault and its keys (the one LordOS suggests), and
+ * otherwise that file and what goes with it. opened: a path left alone, or NULL. How many, at most max. */
+int  fsops_vault_cover(const char *home, const char *opened, char out[][4096], int max);
 void fsops_vault_open(int dirfd);              /* the folder lord-vault is about to get; -1: none */
 int  fsops_readable(const char *real);         /* (0.8.5) read-only: the whole tree but /proc, /sys, /dev, /run */
 int  fsops_protected(const char *real);        /* folders JS does not write to (launcher, apps, settings) */
