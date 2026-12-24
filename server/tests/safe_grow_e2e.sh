@@ -50,7 +50,7 @@ has "made and open" "$o" "\"mount\":\"$M\""
 REC=$(echo "$o" | sed -n 's/.*"recovery":"\([^"]*\)".*/\1/p')
 from "lord.fs says there is room for its maximum, in MB" "$(echo "$o" | sed -n 's/^free \([0-9]*\) .*/\1/p')" $((MAXG * 940))
 upto "its file is much shorter" "$(long "$S")" 2400
-upto "and takes little" "$(took "$S")" $([ $HOLES = 1 ] && echo 130 || echo 700)
+upto "and takes little" "$(took "$S")" $(case $KIND in exfat) echo 1300 ;; vfat) echo 700 ;; *) echo 130 ;; esac)
 D=$(dmsetup ls | awk '/^lordos-safe-/ {print $1}') I=$(dmsetup ls | awk '/^lordos-safein-/ {print $1}')
 is "the cipher's table is as long as the maximum" "$(dmsetup table "$D" | awk '{print $2 * 512}')" $((MAXG * G - 16777216))
 t=$(dmsetup table "$I"); has "under it the file's part" "$t" " linear "; has "and nothing from there" "$t" " error"

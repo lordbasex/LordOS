@@ -98,15 +98,26 @@ int safegrow_open_file(const SafeOpen *s) {
 
 /* 0, or -errno. On the disk before root is asked: what is inside must never be larger than the file that a power cut leaves. On a disk without holes a little at a
  * time: each piece is written, seconds of it on a slow stick, and one that is to be closed for a sleep can't wait for it */
-static int stopped(Grow *x) { pthread_mutex_lock(&mu); int r = x->holding || x->gone; pthread_mutex_unlock(&mu); return r; }
-static int lengthen(Grow *x, const SafeOpen *s, uint64_t to, int holes) {
+static void ask(Grow *x);
+/* between two pieces: 1 it isn't made longer any more. And if little has been left inside meanwhile, root is asked now, so that who writes waits for the rest */
+static int stopped(Grow *x, const SafeOpen *s, int kind) {
+    uint64_t used, avail = UINT64_MAX, files;
+    if (kind != SAFE_HOLES && safegrow_inside(s->mount, &used, &avail, &files)) avail = UINT64_MAX;
+    pthread_mutex_lock(&mu);
+    int r = x->holding || x->gone;
+    if (!r && kind != SAFE_HOLES && avail < saferoom_grow_low(kind)) ask(x);
+    pthread_mutex_unlock(&mu);
+    return r;
+}
+static int lengthen(Grow *x, const SafeOpen *s, uint64_t to, int kind) {
+    const uint64_t piece = (kind == SAFE_TAKEN ? 64 : 16) * MB;
     struct stat st;
     int fd = safegrow_open_file(s), e = 0;
     if (fd < 0) return -ESTALE;
     if (fstat(fd, &st)) e = -errno;
-    for (uint64_t at = e ? 0 : (uint64_t)st.st_size; !e && at < s->off + to && !stopped(x);) {
-        at = holes || s->off + to - at < 16 * MB ? s->off + to : at + 16 * MB;
-        if (ftruncate(fd, (off_t)at) || (!holes && fdatasync(fd))) e = -errno;
+    for (uint64_t at = e ? 0 : (uint64_t)st.st_size; !e && at < s->off + to && !stopped(x, s, kind);) {
+        at = kind == SAFE_HOLES || s->off + to - at < piece ? s->off + to : at + piece;
+        if (ftruncate(fd, (off_t)at) || (kind != SAFE_HOLES && fdatasync(fd))) e = -errno;
     }
     if (!e && fsync(fd)) e = -errno;
     close(fd);
@@ -132,7 +143,7 @@ static void nap(int ms) {
 }
 static double clock_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6; }
 
-/* with mu: root is asked and answers, or it takes too long. 1 it said how large it is now */
+/* with mu: root is asked (once at a time) and answers, or it takes too long. 1 it said how large it is now */
 static void ask(Grow *x) { if (x->ask == A_NONE || x->ask == A_DONE) { x->ask = A_WANTED; x->ok = 0; wake(); } }
 static int answer(Grow *x) {
     for (double end = clock_ms() + ASK_MS; x->ask != A_DONE && !x->gone && clock_ms() < end;) nap(1000);
@@ -177,16 +188,14 @@ static void *follow(void *arg) {
         }
         if (known && to <= len && !x->ready) { x->ready = 1; pthread_cond_broadcast(&cv); }
         if (x->gone || x->holding || to <= len) { if (!x->gone) nap(clock_ms() - written < 2000 ? BUSY_MS : QUIET_MS); continue; }
-        /* where every byte is written it takes a while: root is asked first, so that who writes waits if little is left, and again when it is done */
-        const int early = x->kind != SAFE_HOLES && avail < saferoom_grow_low(x->kind);
+        /* where it isn't at once, root is asked as soon as little is left (stopped), so that who writes waits; and again when it is done */
         x->longer = 1;
-        if (early) ask(x);
         pthread_mutex_unlock(&mu);
-        int e = lengthen(x, &s, to, x->kind == SAFE_HOLES);
+        int e = lengthen(x, &s, to, x->kind);
         pthread_mutex_lock(&mu);
         x->longer = 0;
         pthread_cond_broadcast(&cv);
-        if (early) answer(x);
+        if (x->ask != A_NONE) answer(x);
         int ok = 0;
         if (!e && !x->gone && !x->holding) { ask(x); ok = answer(x); }
         if (e) { fprintf(stderr, "safes: one couldn't be made longer: %s\n", strerror(-e)); if (e == -ENOSPC || e == -EFBIG) x->full = 1; }
