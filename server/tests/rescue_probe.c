@@ -49,6 +49,8 @@ int main(void) {
     TRY("move the person's file", rename("/home/ana/outside/file", OUT "/moved"));
     TRY("link the person's file", link("/home/ana/outside/file", OUT "/linked"));
     TRY("make a link", symlink("/home/ana/outside", OUT "/link"));
+    TRY("make a setuid file", open(OUT "/setuid", O_WRONLY | O_CREAT, 06700));
+    TRY("make a setgid file", open(OUT "/setgid", O_WRONLY | O_CREAT, 02700));
     TRY("make a device", mknod(OUT "/dev", S_IFBLK | 0600, makedev(8, 0)));
     TRY("make a pipe", mkfifo(OUT "/fifo", 0600));
     TRY("open a socket", socket(AF_INET, SOCK_STREAM, 0));

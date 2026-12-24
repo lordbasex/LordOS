@@ -22,6 +22,14 @@
 typedef struct { char path[PATH_MAX], name[NAME_MAX + 1]; unsigned long long dev, ino; } Row;
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 #ifdef SAFE_TEST
+int saferescue_no_rename;                   /* 1 the flag isn't known; 2 nothing can be renamed */
+#define RENAME_NEW(a, b, c, d) (saferescue_no_rename ? (errno = EINVAL, -1) : renameat2(a, b, c, d, RENAME_NOREPLACE))
+#define RENAME_ANY(a, b, c, d) (saferescue_no_rename == 2 ? (errno = EPERM, -1) : renameat(a, b, c, d))
+#else
+#define RENAME_NEW(a, b, c, d) renameat2(a, b, c, d, RENAME_NOREPLACE)
+#define RENAME_ANY(a, b, c, d) renameat(a, b, c, d)
+#endif
+#ifdef SAFE_TEST
 const char *saferescue_file;
 #endif
 
@@ -147,6 +155,15 @@ char *saferescue_json(void) {
     return o;
 }
 
+/* a name that nobody has, in a folder where only this writes. Not every disk knows the flag (NFS answers EINVAL): then it is looked at first. 0, or errno */
+static int move_new(int from, const char *name, int top, const char *to) {
+    struct stat st;
+    if (!RENAME_NEW(from, name, top, to)) return 0;
+    if (errno != EINVAL && errno != ENOSYS && errno != EOPNOTSUPP) return errno;
+    if (!fstatat(top, to, &st, AT_SYMLINK_NOFOLLOW)) return EEXIST;
+    return RENAME_ANY(from, name, top, to) ? errno : 0;
+}
+
 /* Without recursion and with two descriptors, however deep it is (folders that go round in a damaged safe come out thousands deep): what is in a folder of the top is taken to the top,
  * with a name nobody has, and then that folder is empty */
 int saferescue_empty(int top) {
@@ -170,10 +187,8 @@ int saferescue_empty(int top) {
                 if (!strcmp(y->d_name, ".") || !strcmp(y->d_name, "..") || !unlinkat(s, y->d_name, 0) || !unlinkat(s, y->d_name, AT_REMOVEDIR)) continue;
                 char to[48];
                 int e;
-                do { snprintf(to, sizeof to, ".lordos-gone-%lu", next++); e = renameat2(s, y->d_name, top, to, RENAME_NOREPLACE) ? errno : 0; } while (e == EEXIST);
-                /* (a file system without that flag: nobody else writes there) */
-                if (e == EINVAL && renameat(s, y->d_name, top, to)) { e = errno; closedir(in); closedir(d); return -e; }
-                if (e && e != EINVAL) { closedir(in); closedir(d); return -e; }
+                do { snprintf(to, sizeof to, ".lordos-gone-%lu", next++); e = move_new(s, y->d_name, top, to); } while (e == EEXIST);
+                if (e) { closedir(in); closedir(d); return -e; }
             }
             closedir(in);
         }
@@ -195,8 +210,10 @@ static void plain(int top, int d, int depth, long *files, unsigned long *next, u
         if (dir && depth >= DEEP) {
             char to[48];
             int e;
-            do { snprintf(to, sizeof to, "deep %lu", ++*next); e = renameat2(d, x->d_name, top, to, RENAME_NOREPLACE) ? errno : 0; } while (e == EEXIST);
-            if (!e) { ++*moved; continue; }
+            do { snprintf(to, sizeof to, "deep %lu", ++*next); e = move_new(d, x->d_name, top, to); } while (e == EEXIST);
+            /* never deeper than this, whatever happened: each level takes some of a small stack. What can't be moved stays as it came out */
+            if (!e) ++*moved;
+            continue;
         }
         /* (a disk without owners or permissions refuses both) */
         int f = openat(d, x->d_name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC | (dir ? O_DIRECTORY : 0));

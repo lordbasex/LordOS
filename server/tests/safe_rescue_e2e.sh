@@ -133,7 +133,7 @@ mount --bind "$B/rescue-probe" /usr/sbin/debugfs
 probe() { printf "$1" | dd of=$T/i conv=notrunc bs=1 2>/dev/null; into "$2"; [ -e $R ] && rm -r $R; }
 umount /usr/sbin/debugfs; image; mount --bind "$B/rescue-probe" /usr/sbin/debugfs
 probe T "tries everything"; m0=$(stat -c '%a %Y %s' $H/outside/file); e $U "rescue|$S|$R|password|$P" "wait|100" die >/dev/null
-is "tries everything: not one was done" "$(grep DONE $R/report | tr '\n' ';')" ""; is "and it tried" "$(grep -c refused $R/report)" 24; is "the person's file is as it was" "$(stat -c '%a %Y %s' $H/outside/file)" "$m0"; is "nothing outside" "$(ls -d $H/escaped* 2>/dev/null)" ""; gone "tries everything"
+is "tries everything: not one was done" "$(grep DONE $R/report | tr '\n' ';')" ""; is "and it tried" "$(grep -c refused $R/report)" 26; is "the person's file is as it was" "$(stat -c '%a %Y %s' $H/outside/file)" "$m0"; is "nothing outside" "$(ls -d $H/escaped* 2>/dev/null)" ""; gone "tries everything"
 probe W "closes its output and writes for ever"; t0=$(date +%s); o=$(e $U "rescue|$S|$R|password|$P" "wait|100" die); has "closes its output and writes for ever: the limit stops it" "$o" '"how":"much"'; echo "      after $(($(date +%s) - t0)) s and $(du -sm $R | cut -f1) MB"; is "it is gone" "$(pidof rescue-probe debugfs)" ""; gone "writes for ever"
 probe S "closes its output and stays"
 o=$(e $U "begin|rescue|$S|$R|password|$P" "wait|2000" cancel "wait|3000" die); is "closes its output and stays: Cancel ends it" "$(pidof rescue-probe debugfs) $(maps)" " 0"

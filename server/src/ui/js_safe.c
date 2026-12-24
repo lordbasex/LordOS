@@ -216,11 +216,19 @@ static JSValue f_seen(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     return JS_NewString(c, d);
 }
 
+/* the person pressed Cancel in the sheet of a rescue: what it had copied out goes with it. An agent's input can't say that; cancel only stops it, and what came out stays and is told */
+static JSValue f_cancel_rescue(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t id = 0;
+    if (agents()) return js_throw_code(c, "hands.refused", NULL);
+    if (argc > 0) JS_ToInt32(c, &id, argv[0]);
+    return JS_NewBool(c, id > 0 && safe_cancel_person(id));
+}
 static JSValue f_cancel(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     int32_t id = 0;
     if (argc > 0) JS_ToInt32(c, &id, argv[0]);
-    return JS_NewBool(c, id > 0 && safe_cancel_person(id));
+    return JS_NewBool(c, id > 0 && safe_cancel(id));
 }
 
 static JSValue f_set_closing(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -265,6 +273,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_MAGIC_DEF("shrink", 3, f_call, SAFE_SHRINK),
     JS_CFUNC_MAGIC_DEF("rescue", 3, f_call, SAFE_RESCUE),
     JS_CFUNC_MAGIC_DEF("dropRescued", 1, f_call, SAFE_DROP),
+    JS_CFUNC_DEF("cancelRescue", 1, f_cancel_rescue),
     JS_CFUNC_DEF("rescued", 0, f_rescued),
     JS_CFUNC_DEF("keepRescued", 1, f_keep_rescued),
     JS_CFUNC_DEF("setClosing", 2, f_set_closing),

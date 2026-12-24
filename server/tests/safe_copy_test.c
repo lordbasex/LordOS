@@ -5,6 +5,7 @@
 
 #include <errno.h>
 #include <limits.h>
+#include <stdint.h>
 #include <pthread.h>
 #include <fcntl.h>
 #include <stdarg.h>
@@ -22,6 +23,8 @@ static int fails, total;
 const char *fsops_home(void);
 const char *fsops_home(void) { return "/nowhere"; }
 static char dir[64];
+static void *plain_there(void *d) { return (void *)(intptr_t)saferescue_plain(*(int *)d); }
+static void *empty_there(void *d) { return (void *)(intptr_t)saferescue_empty(*(int *)d); }
 static const char *P(const char *f, ...) { static char b[4][1200]; static int k; char *o = b[k++ & 3]; int n = snprintf(o, 1200, "%s/", dir); va_list ap; va_start(ap, f); vsnprintf(o + n, 1200 - (size_t)n, f, ap); va_end(ap); return o; }
 static void put(const char *name, const char *text) { int fd = open(P("a/%s", name), O_WRONLY | O_CREAT | O_TRUNC, 0644); if (fd < 0 || write(fd, text, strlen(text)) != (ssize_t)strlen(text) || close(fd)) abort(); }
 static uint64_t steps;
@@ -135,6 +138,24 @@ int main(void) {
         check(!sh("rm -r 'out \"1\"' && ln -s keep 'out \"1\"'") && saferescue_delete(r1) < 0 && !sh("grep -q mine keep/file"), "nor a link");
         check(!sh("rm 'out \"1\"' && mv moved 'out \"1\"'") && !saferescue_delete(r1) && lstat(r1, &x) && !sh("grep -q mine keep/file"), "that one: all of it, and nothing that a link points to");
         check(saferescue_delete(r1) == -ENOENT && saferescue_delete(P("keep")) == -ENOENT && !sh("grep -q mine keep/file"), "one that was never made by this");
+        /* a disk that doesn't know that rename (NFS), and one that refuses every one: 2,000 levels, on a thread as small as a request's */
+        for (int k = 1; k <= 2; k++) {
+            if (sh("mkdir nfs") || (d = open(P("nfs"), O_RDONLY | O_DIRECTORY | O_CLOEXEC)) < 0) return 1;
+            at = dup(d);
+            for (int i = 0; i < 2000; i++) { if (mkdirat(at, "deeper", 0755)) return 1; int n = openat(at, "deeper", O_RDONLY | O_DIRECTORY | O_CLOEXEC); close(at); at = n; int f = openat(at, "f", O_WRONLY | O_CREAT | O_CLOEXEC, 0755); if (f >= 0) close(f); }
+            close(at);
+            saferescue_no_rename = k;
+            pthread_attr_t a; pthread_t t; void *n;
+            pthread_attr_init(&a); pthread_attr_setstacksize(&a, 512 * 1024);
+            check(!pthread_create(&t, &a, plain_there, &d) && !pthread_join(t, &n), "a thread");
+            check((long)(intptr_t)n == (k == 1 ? 2000 : 128), "%d: %ld files seen, and it ended", k, (long)(intptr_t)n);
+            /* and deleting: all of it, or it says that it couldn't and nothing goes round for ever */
+            check(!pthread_create(&t, &a, empty_there, &d) && !pthread_join(t, &n), "a thread");
+            check((intptr_t)n == (k == 1 ? 0 : -EPERM), "%d: %d", k, (int)(intptr_t)n);
+            saferescue_no_rename = 0;
+            check(!saferescue_empty(d) && !rmdir(P("nfs")), "%d: and it can be deleted after that", k);
+            close(d);
+        }
         if (sh("mkdir two") || stat(P("two"), &st) || saferescue_add(P("two"), "Two", &st)) return 1;
         saferescue_forget(P("two")); j = saferescue_json(); check(j && !strcmp(j, "[]") && !lstat(P("two"), &x), "kept: %s", j); free(j);
     }

@@ -22,6 +22,7 @@ int   saferescue_empty(int d);
 
 #ifdef SAFE_TEST
 extern const char *saferescue_file;         /* instead of the one of the home */
+extern int saferescue_no_rename;            /* a disk that doesn't know RENAME_NOREPLACE (1), or that refuses every rename (2) */
 #endif
 
 #endif

@@ -34,7 +34,7 @@ typedef struct {
 int    safe_start(void (*say)(int id, const char *what, const char *json));
 int    safe_request(const SafeReq *r);      /* its id, or 0 */
 int    safe_cancel(int id);
-int    safe_cancel_person(int id);          /* the person's own Cancel: a rescue then deletes what it had copied out */
+int    safe_cancel_person(int id);          /* the person pressed Cancel in the sheet: a rescue then deletes what it had copied out. safe_cancel only stops it */
 int    safe_set_closing(const char *path, int sleep, int lock, double idle);    /* 1 done: the safe has to be known (info, open) */
 char  *safe_list_json(void);                /* malloc: [{path, mount, readOnly}] */
 

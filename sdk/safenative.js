@@ -26,7 +26,8 @@
 //   open(path, json, fields)      → id; json { way: 'password' | 'key' | 'recovery' | 'passwords' }; fields password,
 //                                       recovery, pin; done: { mount, readOnly }
 //   close(path)                   → id; done: { spare }: how much free space stays in its file, for one that grows; error 'busy' carries by: [{ app, file }]. Never forced
-//   cancel(id)                    → bool; stops waiting for a security key, or for a password being tried
+//   cancel(id)                    → bool; stops waiting for a security key, or for a password being tried, or a rescue, which keeps what had come out
+//   cancelRescue(id)              → bool; the person pressed Cancel: it is stopped, and what had come out is deleted
 //   addWay(path, json, fields)    → id; json { kind: 'password' | 'key', label, proof }; fields password, repeat, pin
 //                                       and the proof's; done: { ways }
 //   removeWay(path, json, fields) → id; json { id, proof }; the proof's fields; done: { ways }
@@ -34,7 +35,7 @@
 //   rescue(path, json, fields)    → id; json { way, to, cloud, unknown }: the files of a closed safe that a check couldn't repair (`check` was open's answer), copied to `to`, a new folder. It is never
 //                                       opened. 'progress' { part: 'rescue', done }; done: { path, files, unread, bytes, how: 'all' | 'stopped' | 'space' | 'much' | 'died' }. error 'cloud': `to`
 //                                       isn't only on this computer, and cloud wasn't said; 'share-unknown': it can't be known whether it is shared on the network, and unknown wasn't said;
-//                                       'shared': it is; 'norescue': nothing could be read. cancel deletes what it had copied; any other end keeps it (how), and it is in rescued() until it is
+//                                       'shared': it is; 'norescue': nothing could be read. cancelRescue deletes what it had copied; any other end keeps it (how), and it is in rescued() until it is
 //                                       deleted or kept
 //   rescued()                     → [{ path, name }]: folders with what came out of damaged safes, not encrypted, that the person hasn't said what to do with
 //   dropRescued(path)             → id; deletes one of those, and only while it is still the folder that was made
@@ -62,7 +63,7 @@
 //   'growing' { path }     its file is being made longer: who writes in it waits, and lord.fs's synchronous calls answer `fs.growing`   'grown' { path }   they go on
 //   'goes' { path }        there is room again, and they went on
 //
-// Hands: create, open, close, addWay, removeWay, newRecovery, shrink, rescue, dropRescued, keepRescued and setClosing are the person's only: they belong on
+// Hands: create, open, close, addWay, removeWay, newRecovery, shrink, rescue, cancelRescue, dropRescued, keepRescued and setClosing are the person's only: they belong on
 // hands_native_guard's refused list and refuse again in the native while an agent's input is delivered (docs/HANDS.md).
 // This side refuses them too, before asking (mine). list and info say nothing a listing of the folder and of /media doesn't,
 // but info reads a header: refused as well.
@@ -101,6 +102,7 @@ export const CALLS = Object.freeze({
   open: { path: true, json: ['way'], fields: ['password', 'recovery', 'pin'], person: true },
   close: { path: true, person: true },
   cancel: { sync: true },
+  cancelRescue: { sync: true, person: true },
   addWay: { path: true, json: ['kind', 'label', 'proof'], fields: ['password', 'repeat', 'pin', ...PROOF], person: true },
   removeWay: { path: true, json: ['id', 'proof'], fields: PROOF, person: true },
   newRecovery: { path: true, json: ['proof'], fields: PROOF, person: true },

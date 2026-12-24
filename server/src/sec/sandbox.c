@@ -1413,6 +1413,19 @@ static int fstool_filter(struct sock_filter *f, int cap, int bin_fd, unsigned se
     RET_ERR(EPERM);
     RET_OK();
     LD_NR();
+    /* nothing with a setuid or setgid bit: umask has no say in those, and the ones that change permissions are below */
+    static const struct { int nr, arg; } modes[] = { { NR(SYS_openat), 3 },
+#ifdef SYS_open
+                                                     { NR(SYS_open), 2 },
+#endif
+    };
+    for (size_t i = 0; out && i < sizeof modes / sizeof modes[0]; i++) {
+        EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (unsigned)modes[i].nr, 0, 4));
+        LD_ARG(modes[i].arg);
+        EMIT(BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, S_ISUID | S_ISGID, 0, 1));
+        RET_ERR(EPERM);
+        LD_NR();
+    }
     for (size_t i = 0; out && i < sizeof fstool_makes / sizeof fstool_makes[0]; i++) {
         EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (unsigned)fstool_makes[i], 0, 1));
         RET_OK();

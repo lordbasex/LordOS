@@ -102,7 +102,8 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
       }, (c) => { const go = () => c.done({ mount: enter(path) }); if (way === 'key') key(c, go); else go(); });
     },
     close: (path) => run(null, () => { if (!open.has(path)) stop('missing'); }, (c) => { const by = k.busy[path]; if (by?.length) c.fail('busy', by); else { leave(path); c.done(k.spare ? { spare: k.spare } : {}); } }),
-    cancel: (id) => { const j = running.get(id); if (!j) return false; j.cancel(); return true; },
+    cancel: (id) => { const j = running.get(id); if (!j) return false; if (j.stop) j.stop(); else j.cancel(); return true; },
+    cancelRescue: (id) => { const j = running.get(id); if (!j) return false; j.cancel(); return true; },
     addWay: (path, json, fields) => {
       const a = JSON.parse(json);
       let len = 0;
@@ -169,6 +170,8 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
       }, (c) => {
         const r = { files: 1221, unread: 3, how: 'all', ...(k.rescue || {}) };
         const at = (n) => { if (c.job.over) return; if (n > 8) { rescued.push({ path: to, name: path.split('/').pop().slice(0, -5) }); c.done({ path: to, bytes: 5e9, ...r }); return; } send(c.id, 'progress', { part: 'rescue', done: 6e8 * n, total: 0 }); later(k.shrinkMs ?? 60, () => at(n + 1)); };
+        // stopped: what had come out stays
+        c.job.stop = () => { if (c.job.over) return; rescued.push({ path: to, name: path.split('/').pop().slice(0, -5) }); c.done({ path: to, bytes: 1, ...r, how: 'stopped' }); };
         at(0);
       });
     },

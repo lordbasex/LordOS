@@ -26,7 +26,7 @@ import { direction, formatNumber, t as tr } from './i18n.js';
 import { notify } from './notify.js';
 import * as fs from './fs.js';
 import { fileshare } from './fileshare.js';
-import { safes, safesAvailable, useSafes, safeAsked } from './safe.js';
+import { safes, safesAvailable, useSafes, safeAsked, tellRescued } from './safe.js';
 import * as M from './safemodel.js';
 import { LockGlyph, SafeIcon } from './fileglyphs.jsx';
 
@@ -217,6 +217,8 @@ function useWork() {
     clear: () => put({ error: '' }),
     fail: (error) => put({ error }),
     cancel: () => now.current?.cancel?.(),
+    discard: () => now.current?.discard?.(),
+    alive: () => alive.current,
     run: (fn, ok) => {
       if (now.current) return;
       put({ busy: true, step: '', error: '' });
@@ -650,13 +652,19 @@ function RescueFiles({ path, mounts, onClose, onMade }) {
   const said = { cloud: 'cloud', 'share-unknown': 'unknown' }[w.error];
   const why = said || (shared === undefined ? null : M.rescuePlace({ dir, mounts, remote: fs.isRemote(dir), shared }));
   const ready = shared !== undefined && (!why || ((why === 'cloud' || why === 'unknown') && yes));
+  // the window closes, or Escape: it stops, and what had come out stays and is told. The Cancel button takes that with it
   const close = () => { if (w.busy) w.cancel(); u.clear(); onClose(); };
+  const cancel = () => { if (w.busy) w.discard(); u.clear(); onClose(); };
   const go = (way = u.way) => {
     if (w.busy || !ready || (way !== 'passwords' && !u.ready)) return;
     const to = M.rescueFolder(dir, tr('safes.rescue.name', { name }), (f) => { try { fs.stat(f); return true; } catch (e) { return false; } });
     const fields = way === 'passwords' ? {} : u.fields(false);
     setDone(0);
-    w.run((step) => safes.rescue(path, { way, to, cloud: why === 'cloud' && yes, unknown: why === 'unknown' && yes }, fields, (what, data) => { if (what === 'progress') setDone(Number(data?.done) || 0); else step(what); }), (r) => { setOut(r); onMade?.(r.path); });
+    w.run((step) => {
+      const p = safes.rescue(path, { way, to, cloud: why === 'cloud' && yes, unknown: why === 'unknown' && yes }, fields, (what, data) => { if (what === 'progress') setDone(Number(data?.done) || 0); else step(what); });
+      p.then(() => { if (!w.alive()) tellRescued(); }, () => {});      // nobody is looking at this sheet any more
+      return p;
+    }, (r) => { setOut(r); onMade?.(r.path); });
   };
   const keep = () => { safes.keepRescued(out.path); onClose(); };
   const drop = () => { if (!dropping.busy) dropping.run(() => safes.dropRescued(out.path), onClose); };
@@ -682,7 +690,7 @@ function RescueFiles({ path, mounts, onClose, onMade }) {
         <>
           {info?.kept ? <Button label={tr('safes.open.withPasswords')} disabled={w.busy || !ready} onClick={() => go('passwords')} /> : null}
           {info?.kept ? <View style={{ flexGrow: 1 }} /> : null}
-          <Button label={tr('files.cancel')} onClick={close} />
+          <Button label={tr('files.cancel')} onClick={cancel} />
           <Button primary busy={w.busy} label={tr('safes.rescue.go')} disabled={!info || !u.ready || !ready} onClick={() => go()} />
         </>
       )}>

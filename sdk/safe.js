@@ -112,11 +112,13 @@ function tellGrowing(on, path) {
 }
 
 // Files that came out of a damaged safe and nobody was told about, because the session ended first: said at the next one, with where they are, and that they aren't encrypted
+const saidRescued = new Set();                       // paths, once each in a session
 export function tellRescued() {
   let list = [];
   try { list = safeApi()?.rescued?.() || []; } catch (e) { return; }
   for (const x of list) {
-    if (!x || typeof x.path !== 'string') continue;
+    if (!x || typeof x.path !== 'string' || saidRescued.has(x.path)) continue;
+    saidRescued.add(x.path);
     let id = 0;
     id = notify({ app: 'files', title: t('safes.rescue.found', { name: String(x.name || '') }), body: t('safes.rescue.plain', { folder: x.path }), sticky: true,
       actions: [{ id: 'delete', label: t('safes.rescue.delete'), run: () => { if (mine()) safes.dropRescued(x.path).then(() => dismissNotification(id), (e) => notify({ app: 'files', title: t(errorKey(e.code)) })); } },
@@ -151,11 +153,13 @@ function ask(name, path, { args, fields, step } = {}) {
     if (!(id > 0)) { reject(new SafeError('failed')); return; }
     waiting.set(id, { resolve, reject, step: (w, data) => { if (step) step(w, data); } });
   });
+  // only for a rescue, and only for the button: what had come out goes too. Closing the window, by whoever, is cancel
+  p.discard = () => { if (id > 0 && waiting.has(id)) { try { if (mine()) safeApi()?.cancelRescue(id); else safeApi()?.cancel(id); } catch (e) { /* over */ } } };
   p.cancel = () => { if (id > 0 && waiting.has(id)) { try { safeApi()?.cancel(id); } catch (e) { /* over */ } } };
   return p;
 }
 // keep .cancel() on what a then() makes
-const chain = (p, ok, bad) => { const q = p.then(ok, bad); q.cancel = p.cancel; return q; };
+const chain = (p, ok, bad) => { const q = p.then(ok, bad); q.cancel = p.cancel; q.discard = p.discard; return q; };
 
 export const safes = {
   available: safesAvailable,
@@ -211,7 +215,7 @@ export const safes = {
   rescue: (path, args, fields, step) => chain(ask('rescue', path, { args, fields, step }), (r) => ({ path: String(r.path || ''), files: Number(r.files) || 0, unread: Number(r.unread) || 0, how: String(r.how || 'all') })),
   // what came out of a damaged one stays, not encrypted, until the person says what to do with it: deleted, or theirs from now on
   dropRescued: (path) => ask('dropRescued', path),
-  keepRescued: (path) => { if (mine()) { try { safeApi()?.keepRescued(path); } catch (e) { /* it is told again */ } } },
+  keepRescued: (path) => { if (mine()) { saidRescued.delete(path); try { safeApi()?.keepRescued(path); } catch (e) { /* it is told again */ } } },
   setClosing: (path, options) => { if (!mine()) return false; try { return !!safeApi()?.setClosing(path, membersOf('setClosing', closingOf(options))); } catch (e) { return false; } },
 };
 export const useSafes = () => useStore(safesState);
