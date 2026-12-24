@@ -390,6 +390,8 @@ export function ConvertSheet({ onClose }) {
   const [res, setRes] = useState(null);
   const [told, setTold] = useState(false);
   const type = slots.some((s) => s.type === 'password') ? 'password' : slots.some((s) => s.type === 'passkey') ? 'passkey' : 'new';
+  // typed twice also for today's password: from a secret field the session takes vault.create only with its repeat (sec/brokersecret.c)
+  const twice = type === 'new' || pw.native;
   const keys = slots.filter((s) => s.type === 'fido' || s.type === 'keyfile');
   const close = () => { req('prepare', { what: '' }).catch(() => {}); onClose(); };
   const prepare = async () => {
@@ -399,17 +401,17 @@ export function ConvertSheet({ onClose }) {
   };
   const go = async () => {
     setErr('');
-    if (type === 'new' && (pw.chars < 8 || !samePasswords(pw, pw2))) { setErr(pw.chars < 8 ? t('passwords.create.short') : t('passwords.create.mismatch')); return; }
+    if (type === 'new' && pw.chars < 8) { setErr(t('passwords.create.short')); return; }
+    if (twice && !samePasswords(pw, pw2)) { setErr(t('passwords.create.mismatch')); return; }
     if (type === 'passkey' && !file) { setErr(t('passwords.unlock.needKeyfile')); return; }
     setBusy(true);
     try {
       const args = { method: type === 'passkey' ? 'passkey' : 'password' }, fields = {};
-      if (pw.native) { fields.password = pw.take(); if (type === 'new') fields.repeat = pw2.take(); else fields.repeat = fields.password; } else args.password = pw.text;
-      if (type !== 'new') delete fields.repeat;
+      if (pw.native) { fields.password = pw.take(); fields.repeat = pw2.take(); } else args.password = pw.text;
       const files = type === 'passkey' ? fileReq([file, 'r']) : undefined;
       setRes(pw.native ? await reqSecret('vault.create', fields, args, files) : await req('create', args, files));
       await refreshStatus();
-    } catch (e) { setErr(e.where ? t('passwords.file.differs', { title: e.where }) : errorText(e.code)); setFile(''); }
+    } catch (e) { setErr(e.where ? t('passwords.file.differs', { title: e.where }) : e.code === 'mismatch' ? t('passwords.create.mismatch') : errorText(e.code)); setFile(''); }
     pw.clear(); pw2.clear();
     setBusy(false);
   };
@@ -433,8 +435,8 @@ export function ConvertSheet({ onClose }) {
         {found.big ? <Warning>{t('passwords.file.tooBig')}</Warning> : null}
         <Warning tone="orange">{t(keys.length ? 'passwords.file.convertKeys' : 'passwords.file.convertRecovery')}</Warning>
         {keys.length ? <KeepKeys removing={false} keys={keys} kept={kept} onKept={(id) => setKept((k) => [...k, id])} onErr={setErr} /> : null}
-        <PasswordField field={pw} autoFocus placeholder={t(type === 'new' ? 'passwords.create.password' : 'passwords.unlock.password')} onSubmit={type === 'new' ? undefined : go} />
-        {type === 'new' ? <PasswordField field={pw2} placeholder={t('passwords.create.repeat')} onSubmit={go} /> : null}
+        <PasswordField field={pw} autoFocus placeholder={t(type === 'new' ? 'passwords.create.password' : 'passwords.unlock.password')} onSubmit={twice ? undefined : go} />
+        {twice ? <PasswordField field={pw2} placeholder={t('passwords.create.repeat')} onSubmit={go} /> : null}
         {type === 'passkey' ? (
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <Text style={{ flex: 1, minWidth: 0, fontSize: 12 }}>{fileName(file) || t('passwords.unlock.noKeyfile')}</Text>

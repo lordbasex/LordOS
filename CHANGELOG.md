@@ -46,6 +46,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     file's device and inode, never by its path. The page and `lordos-backup status` say which ones and since when ("Papers: open, not copied
     since Tuesday 10:00"), in all languages. Its last copy stays in every new backup, so deleting the old ones doesn't lose it. Restoring never
     replaces an open safe: the restored one goes next to it. A closed one is restored byte for byte, with its holes.
+  - **An open safe's file isn't copied, moved, renamed nor sent to the Trash:** close it first. A copy of a disk in use may be broken.
   - Refused: a network, cloud or FUSE mount, a file inside another safe, another person's file, a link, more than 8 open at once,
     and files with other settings (512-byte sectors, another cipher, over 512 MiB of Argon2 memory).
 
