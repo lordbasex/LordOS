@@ -2,7 +2,7 @@
 // Open, Close, Ways to open and When it closes. Shown only where LordOS has safes (sdk/safe.js safesListed). This app only
 // lists them and asks: the desktop draws each sheet and does the work (askSafe → SafePrompt), so no password, recovery key
 // or security key of a safe comes here. A password kept in Passwords is an item of the category `safe` that lord-vault made.
-import { View, Text, useTheme, useStore, Button, ScrollView, EmptyState, SafeIcon, useSafeRows, askSafe, safeModel, t } from '@lordos/sdk';
+import { View, Text, useTheme, useStore, Button, ScrollView, EmptyState, SafeIcon, useSafeRows, SafeMeter, askSafe, safeModel, t } from '@lordos/sdk';
 import { app } from './api.js';
 import { Group } from './ui.jsx';
 
@@ -28,6 +28,7 @@ function SafeRow({ r, kept, onOpenItem }) {
         {open ? <Button small label={t('safes.list.show')} onClick={() => askSafe('show', r.path)} /> : null}
         <Button small primary={!open} disabled={working} label={t(open ? 'files.close' : 'files.menu.open')} onClick={() => askSafe(open ? 'close' : 'open', r.path)} />
       </View>
+      {r.space ? <View style={{ paddingInlineStart: 50 }}><SafeMeter space={r.space} /></View> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingInlineStart: 40 }}>
         <Button small plain label={t('safes.menu.ways')} onClick={() => askSafe('ways', r.path)} />
         <Button small plain label={t('safes.menu.closing')} onClick={() => askSafe('closing', r.path)} />

@@ -28,6 +28,15 @@
   const type = (n) => { if (!keys) return false; for (let i = 0; i < n; i++) { fields.set(keys, fields.get(keys) + 1); tell(keys, 'change'); } return true; };
   const word = (what) => { const h = keys; if (h) tell(h, what); return !!h; };
 
+  // made-up sizes: Papers.safe takes 7.1 GB of up to 100, on a disk with room; Keys.safe, 1.9 of 20 on one with 6 GB left. Never this computer's
+  const GB = 1024 ** 3, SIZE = { 'Papers.safe': [100 * GB, 7.1 * GB], 'Keys.safe': [20 * GB, 1.9 * GB] };
+  const of = (name) => SIZE[String(name).split('/').pop()], big = (e) => (of(e.name) ? { ...e, size: of(e.name)[0], disk: of(e.name)[1] } : e);
+  globalThis.__sceneFree = (p) => (/\/Papers(\/|$)/.test(p) ? { total: 97.9 * GB, free: 91 * GB } : /\/Keys(\/|$)/.test(p) ? { total: 19.5 * GB, free: 1.2 * GB } : { total: 500 * GB, free: globalThis.__sceneLow ? 6 * GB : 212 * GB });
+  { const real = lord.fs.stat; lord.fs.stat = (p) => big(real(p)); }
+  { const real = lord.fs.list; lord.fs.list = (p) => real(p).map(big); }
+  lord.fs.free = (p) => globalThis.__sceneFree(p);
+  lord.fs.freeAsync = undefined; lord.fs.statAsync = undefined; lord.fs.listAsync = undefined;
+
   // no disk or name of the computer it runs on in the pictures
   lord.fs.volumes = () => [];
   lord.disks.list = () => [];

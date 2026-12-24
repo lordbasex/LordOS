@@ -867,3 +867,96 @@ The scripts and the suite are from the code as it is; the 40 power cuts, and wha
 
 **Not tried:** a real security key (`SAFES-YUBIKEY-TEST.md` has the procedure); a real sleep (only the signal's path, in `build/sleeplock-test` and `build/safe-srv-test`); a computer
 without AES instructions; arm64; a safe of hundreds of GB, whose check before opening (`e2fsck -f`) takes longer the more it holds.
+
+## 18. A file that is as small as what it holds (design, not built)
+
+**Status: a proposal of 2026-12-24. Nothing of it is in the code, and it needs the approvals of 18.8.**
+
+Asked by the maintainer after using a safe: its file must weigh what is in it and grow as things are put in, so that it can be copied anywhere a folder is
+mounted (a stick, another disk, a cloud's folder) by any program. Today's file is as long as its maximum, with holes. LordOS shows what it really takes, but
+a program that doesn't know about holes copies 100 GB, a stick with exFAT or FAT32 needs 100 GB for it, and a cloud's folder keeps and uploads 100 GB.
+
+A safe still opens only from a local disk or a stick. Opening one where it is, in a cloud's folder, stays refused.
+
+### 18.1 The options
+
+| | **a. Today: one file with holes** | **b. One file that grows** (recommended) | **c. Pieces of a fixed size in a folder** |
+|---|---|---|---|
+| What the person carries | one file | one file | a folder that has to stay complete |
+| Length of a new safe of up to 100 GB | 100 GB | **144 MB** (measured) | 1 or more pieces |
+| Copied by any program | 100 GB, unless it keeps holes | what it holds, and some free space (18.4) | what it holds, rounded up: 900 MB were in 55 of 100 pieces of 1 GB (measured) |
+| FAT32's 4 GB per file | no more than 4 GB | the same: up to 4 GB | any size |
+| A piece missing, old or in conflict | can't happen | can't happen | the disk inside is damaged. Each piece would need a number and a check, and a cloud that keeps an old one can still mix them |
+| What a cloud uploads after a small change | 100 GB | the whole file | the pieces that changed |
+| New work for root | none | small (18.8) | a loop device and an entry in a table for each piece. 1,600 pieces of 64 MB took 9.5 s to attach and 3.4 s to let go; 100 of 1 GB, 0.6 s (measured) |
+| Opens on another Linux with `cryptsetup` | yes | **yes, it is the same format** | no, only with a program of ours |
+
+c only wins in uploads, which isn't what was asked, and past 4 GB on FAT32. It loses what matters most here: one file.
+Other ways looked at: a format like a virtual machine's disk (qcow2) or the kernel's thin volumes also grow exactly, but no other Linux opens the file by itself.
+
+### 18.2 How it would work
+
+The file stays LUKS2 with ext4 inside, and its header already says "up to the end of the file". What changes is that the ext4 is only as large as it needs, and
+the file ends where it does. While the safe is open:
+
+1. Between the loop device and the cipher goes one more fixed mapping: the file's part, and nothing (`error`) up to the maximum. The cipher is set up once, for the maximum.
+2. When there is little room left inside, the file is made longer, the loop device and that mapping are told, and ext4 grows into it (`EXT4_IOC_RESIZE_FS`).
+3. **No key is needed to grow.** This decided it: changing the size of the cipher's own mapping needs the volume key again, and by then only the kernel has it. The mapping under it holds no key.
+
+Measured: from 128 MB to 100 GB in steps, 0.24 to 0.34 s each, with the safe in use and its contents unchanged.
+
+### 18.3 Something large arrives faster than it grows
+
+- **Without care it fails.** A program that wrote at full speed got "disk full" after 3 GB: 512 MB of room, looked at ten times a second, wasn't enough.
+- **With what safes already have it only waits.** Under 768 MB of room the safe is frozen, as it is today when the disk below fills (17.4), the file is made longer, and it goes on: 8 GB at
+  full speed, 7 growths, no error, the longest pause 1.1 s.
+- **A program that asks for all the space first** (some do before a large copy) sees only the room there is now, and may refuse. So there is always room ahead: 2 GB, or
+  a quarter of what it holds, on a disk that keeps holes, where it costs nothing. LordOS's Files knows the size of what it copies and asks for it before it starts.
+- **Room for files too, not only for bytes:** thousands of small ones filled the list of files of a small safe with space left. Growing adds to both, and both are watched.
+
+### 18.4 Giving space back: what is possible
+
+When the safe closes, the free space at its end is cut off: 0.2 to 0.3 s. **It isn't an exact fit:** 2.5 GB of real files left a file of 4.1 GB, because ext4 spreads
+them. And after deleting two fifths, the end didn't move. Two answers, together:
+
+- The holes left inside go on taking nothing on a disk that keeps them, as today.
+- **"Make it smaller"**, in the safe's menu and offered when the file is much longer than what it holds: it moves what is at the end into the gaps. 1.5 GB went from 4.1 to 2.1 GB in 7 s; a
+  safe with 7 GB may take about half a minute on a disk like that one, and minutes on a stick (estimated). Not by itself at every closing: signing out and sleep can't wait for it.
+
+### 18.5 Cut in the middle
+
+- Growing: a virtual machine was switched off at a random moment while its safe grew without stopping and small files were being saved. 4 times so far: every file already saved was whole, and the safe could go on growing. The machine was cut, not the disk under it, so a disk that loses its own cache is still to be tried.
+- Making it smaller: the program that does it killed at a random moment, 20 times for each kind (36 of the 40 were caught in the middle): all 40 opened with every file whole after a full check. **That is a killed program, not a power cut**, which
+  is still to be tried. Until it is, "Make it smaller" would work on a copy beside and change them at the end, which needs that much space free.
+
+### 18.6 Sticks
+
+| | Can a file have holes? | To grow 1 GB (measured in the VM) | So |
+|---|---|---|---|
+| ext4, btrfs, XFS | yes | nothing | 2 GB of room ahead |
+| exFAT, most sticks | no | 1 s | the room ahead is real space on the stick: 256 MB, and it is cut off when it closes |
+| FAT32 | no | **17 s**, it writes zeros | the same, and up to 4 GB in all |
+
+- **FAT32's 4 GB:** a safe that would pass it isn't put there. New Safe already offers no more than 4 GB, and copying a larger one says why and what to do: format the stick as exFAT
+  in Disks. A safe in pieces only for this isn't worth its risks.
+- **A stick with no room left:** the safe stops growing, who writes waits, and the person is told, with the words of today's notice ("“Papers” is waiting for space"). Nothing saved is lost.
+- **A slow stick:** growing there costs as much again as writing, on FAT32 only.
+
+### 18.7 The safes there are now
+
+They are the same format, so they go on opening. **Nothing is converted by itself.** "Make it smaller" on one of them makes the new file beside it: a copy, cut to what it holds; then both are
+opened for reading and every file is compared. Only then it says that the new one is ready, and which is which. The old one is never touched, and only the person deletes it. One of up to
+100 GB with 7 GB inside needs between 7 and 14 GB free for that. The password, the security keys and the recovery key are the same ones.
+
+Backups copy the closed file as today: smaller to look at, the same bytes stored. Who sees the file learns about how much it holds; today, from what it takes on the disk, they learn the same.
+
+### 18.8 What would need approval
+
+| | In plain words | Technically |
+|---|---|---|
+| G1 | The administrator's part of LordOS may make an open safe larger, only that person's own and only up to the maximum chosen when it was made | one more root action, `safe-grow`: the loop device's size, the mapping under the cipher, `EXT4_IOC_RESIZE_FS`. No key, no path: only the safe's own number |
+| G2 | One more layer when a safe opens, that holds no key and no data | `safe-open`'s fixed table under the cipher: `linear` and `error` |
+| G3 | One more system tool, to make the closed disk inside smaller | `resize2fs` in the closed list of S4, in the same sandbox, on the same device, before it is let go |
+| G4 | New safes are made this way, and the maximum is written in the safe | in LUKS2's own JSON, as a token that other programs ignore |
+
+Before it ships: 20 real power cuts while growing and 20 while making it smaller, on ext4, exFAT and FAT32; a real stick; and a security scan of G1.

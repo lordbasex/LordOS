@@ -1,7 +1,7 @@
 // views.jsx — the four Files views: icons (cards), list (with expandable folders),
 // columns (Miller, with a preview) and gallery. Their scroll views are no Tab stops (focusable={false}): the arrows
 // move the selection (index.jsx), not the view.
-import { View, Text, Image, TextInput, ScrollView, EmptyState, useTheme, addListener, direction, Disclosure, formatBytes, typeScale, t as tr, StatusGlyph, StatusBadge, bundleFor } from '@lordos/sdk';
+import { View, Text, Image, TextInput, ScrollView, EmptyState, useTheme, addListener, direction, Disclosure, formatBytes, fileSizeText, safeModel, typeScale, t as tr, StatusGlyph, StatusBadge, bundleFor } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { EntryIcon, TagDots, tagTint } from './glyphs.jsx';
 import { kindOf, isImage, isTextual, thumbSrc } from './kinds.js';
@@ -207,7 +207,7 @@ function cellText(k, e, ctx) {
     case 'created': return longDate(st, 'btime');
     case 'opened': return longDate(st, 'atime');
     case 'changed': return longDate(st, 'ctime');
-    case 'size': return e.netHost || e.netWay ? '—' : e.dir && !e.trash ? '—' : e.app ? '' : formatBytes(e.size);
+    case 'size': return e.netHost || e.netWay ? '—' : e.dir && !e.trash ? '—' : e.app ? '' : formatBytes(safeModel.shownSize(e));
     case 'kind': return ctx.showFolder ? where(e.path) : kindLabel(e);
     case 'comments': return commentOf(e.path);
     case 'perms': return st?.mode || '—';
@@ -422,7 +422,7 @@ export function Preview({ e, big = false, name, noRead = false }) {
           </View>
         ) : <EntryIcon e={e} size={big ? 160 : 96} dark={t.mode === 'dark'} thumb={!noRead} />}
       <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'center', marginTop: 6 }}>{name || e.name}</Text>
-      <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'center' }}>{`${kindLabel(e)}${e.dir || e.app ? '' : ` · ${formatBytes(e.size)}`}${e.mtime ? ` · ${when(e.mtime)}` : ''}`}</Text>
+      <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'center' }}>{`${kindLabel(e)}${e.dir || e.app ? '' : ` · ${fileSizeText(e)}`}${e.mtime ? ` · ${when(e.mtime)}` : ''}`}</Text>
     </View>
   );
 }

@@ -308,7 +308,8 @@ export { upscaleModels, upscaleSize, enhanceImage, UPSCALE_MODELS, UPSCALE_PACKA
 export { disks, useDisks, needsDiskFormats, openDiskFormats } from './disks.js';
 export { unmountedDisks, diskRelease, partMountable, partUnmountable } from './diskplaces.js';
 // safes (docs/ENCRYPTED-DISKS.md): in no release yet; without lord.safe, safesAvailable() is false and nothing shows
-export { safes, safesAvailable, safeRefusesAgent, useSafes, useKnownSafes, forgetSafe, forgetSafes, safeMoved, safesListed, useSafeRows, askSafe } from './safe.js';
+export { safes, safesAvailable, safeRefusesAgent, useSafes, useKnownSafes, forgetSafe, forgetSafes, safeMoved, safesListed, useSafeRows, useSafeSpace, askSafe } from './safe.js';
+export { SafeMeter, SafeSideMeter, spaceText, spaceWarning, fileSizeText } from './safespace.jsx';
 export { SafeSheets, SafePrompt, safeMenu } from './safesheets.jsx';
 export { SafeGlyph, SafeIcon, LockGlyph } from './fileglyphs.jsx';
 import { SafePrompt } from './safesheets.jsx';
