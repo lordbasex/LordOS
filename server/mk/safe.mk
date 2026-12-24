@@ -66,3 +66,9 @@ build/safe-copy-test: tests/safe_copy_test.c src/safe/safecopy.c src/safe/safeco
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/safe_copy_test.c src/safe/safecopy.c -lpthread
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-copy-test
+# every moment (a lock, a sleep, both, Cancel, eject, idle, a sign-out, lord-server killed) at every step of every request, with every ending
+build/safe-moments-test: tests/safe_moments_test.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/safeconf.c src/sec/json.c $(wildcard src/safe/*.h) src/disk/safedm.h src/vault/vclient.h src/admin.h src/disk/saferoom.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DRETRY_MS=8 -o $@ tests/safe_moments_test.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/safeconf.c src/sec/json.c -lpthread
+	./$@ || { rm -f $@; exit 1; }
+test: build/safe-moments-test
