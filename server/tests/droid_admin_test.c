@@ -343,6 +343,34 @@ int main(void) {
         sh("rm -f " D "/run/1000/state && ln -s /etc/passwd " D "/run/1000/state");
         CHECK(!droida_launchfail(1000, lp, sizeof lp, &lt), "launch_failed: a link is never followed");
     }
+    /* ---- net=on|starting|off: whether Android has its network; exactly those words ---- */
+    {
+        char nt[16];
+        CHECK(!strcmp(droida_net_parse("pid=9\nnet=on\nshared=on\n", 23, nt), "on"), "net on");
+        CHECK(!strcmp(droida_net_parse("net=starting\n", 13, nt), "starting"), "net starting");
+        CHECK(!strcmp(droida_net_parse("pid=9\nnet=off", 13, nt), "off"), "net off, no final newline");
+        static const char *const none[] = { "", "pid=9\n", "net=\n", "net=On\n", "net=offline\n", "net=o\n", "net=off \n", "net= off\n",
+            "net=off\r\n", "net =off\n", "xnet=off\n", "net=on off\n", "net=startingg\n", "net\n", "=off\n", "net=<b>off</b>\n",
+            "net=offoffoffoffoffoffoffoffoffoff\n", "net=junk\nnet=off\n", NULL };
+        for (int i = 0; none[i]; i++) {
+            strcpy(nt, "x");
+            CHECK(!droida_net_parse(none[i], strlen(none[i]), nt)[0], "net not taken: %s", none[i]);
+        }
+        CHECK(!droida_net_parse("net=of\0f\n", 10, nt)[0] && !droida_net_parse("net=off\0\n", 9, nt)[0], "net: a NUL inside");
+        CHECK(!droida_net_parse(NULL, 0, nt)[0], "net: no text");
+        unsigned char junk[4096];
+        unsigned x = 2463534242u;
+        for (int r = 0; r < 2000; r++) {                /* noise after a real key: a word or nothing, never anything else */
+            for (size_t i = 0; i < sizeof junk; i++) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; junk[i] = (unsigned char)x; }
+            memcpy(junk, "net=", 4);
+            droida_net_parse((char *)junk, sizeof junk, nt);
+            if (nt[0] && strcmp(nt, "on") && strcmp(nt, "off") && strcmp(nt, "starting")) { CHECK(0, "net: noise gave %s", nt); break; }
+        }
+        sh("rm -f " D "/run/1000/state && printf 'pid=9\\nnet=off\\n' > " D "/run/1000/state");
+        CHECK(!strcmp(droida_net(1000, nt), "off") && !droida_net(1001, nt)[0], "net from the state file");
+        sh("rm -f " D "/run/1000/state && ln -s /etc/passwd " D "/run/1000/state");
+        CHECK(!droida_net(1000, nt)[0], "net: a link is never followed");
+    }
     /* ---- render=renderD<n>: the card the running Android draws on; exactly that, else the processor ---- */
     {
         char rn[16];

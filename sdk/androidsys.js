@@ -4,7 +4,7 @@
 // droid_admin.h); the state is lord.android.state() (read-only). The rules of the lifecycle are in androidsysmodel.js.
 //
 //   androidSys                  store: { known (lord.android.state() was read), offered, installed, images, data (the
-//                               person's Android data is there: androidsysmodel.js androidEntriesShown), running, frozen, memoryMiB, tasks, shared, ready, androidBusy,
+//                               person's Android data is there: androidsysmodel.js androidEntriesShown), running, frozen, memoryMiB, tasks, shared, net, ready, androidBusy,
 //                               microg, mic (the microphone choice root saved, X28), version ({ android, lineage, build } of
 //                               the installed images, or null), busy, error }
 //   setAndroidJobsBusy(on)      the Store's Android install or removal jobs run: Android is not frozen or stopped meanwhile
@@ -12,6 +12,7 @@
 //   androidInfo(pkg)            Android's App info screen for an installed app (lord.android.info; person-only)
 //   androidSettingsNow()        what Android gets of LordOS's settings now
 //   refreshAndroidSys()         reads lord.android.state() again
+//   androidNetRow()             Settings' "Network" row: 'on', 'starting', 'off', 'blocked', 'offline' or '' (none)
 //   ensureAndroid()             starts (or thaws) it for an app being opened; resolves when the admin action answered
 //   noteAndroidLaunch(pkg) / endAndroidLaunch(pkg)   that app's launch is pending (Android isn't frozen under it) / ended
 //   holdAndroidAwake()          (SH-3) a share the person started: Android isn't frozen or stopped until the returned
@@ -47,7 +48,7 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings, saveSettingsNow, takeAndroidMicCarry } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer, androidRoom, androidSizeOf, androidRemoveNames, androidEntriesShown, ANDROID_IMAGE_PACKAGE, REMOVE_PKG_TRIES, REMOVE_PKG_WAIT_MS, pkgBusyCode, settingsPushAllowed, SETTINGS_SETTLE_MS } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidNetOf, computerOnline, netNotice, netRow, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer, androidRoom, androidSizeOf, androidRemoveNames, androidEntriesShown, ANDROID_IMAGE_PACKAGE, REMOVE_PKG_TRIES, REMOVE_PKG_WAIT_MS, pkgBusyCode, settingsPushAllowed, SETTINGS_SETTLE_MS } from './androidsysmodel.js';
 import { androidRenderOk, androidGpuChoice, gpuMark, gpuPlan, gpuTryNext, gpuWatch, gpuWatchStart, gpuRefused } from './androidgpumodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
 import { androidEntries } from './androidentries.js';
@@ -56,10 +57,11 @@ import { locale } from './i18n.js';
 import { notify } from './notify.js';
 import { t } from './i18n.js';
 import { codeError } from './errors.js';
+import { firewall } from './monitor.js';
 import { refuseAgentInput } from './handsdeny.js';
 
 export const ANDROID_PACKAGE = 'lordos-bridge-android';
-const EMPTY = { known: false, offered: false, installed: false, images: false, data: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', ready: false, androidBusy: '', microg: false, microgSupported: false, version: null, render: '', gpu: null, imageId: '', busy: null, error: null };
+const EMPTY = { known: false, offered: false, installed: false, images: false, data: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', net: '', ready: false, androidBusy: '', microg: false, microgSupported: false, version: null, render: '', gpu: null, imageId: '', busy: null, error: null };
 export const androidSys = createStore({ ...EMPTY });
 
 const native = () => (typeof lord !== 'undefined' && lord.android && typeof lord.android.state === 'function' ? lord.android : null);
@@ -68,6 +70,17 @@ const native = () => (typeof lord !== 'undefined' && lord.android && typeof lord
 // Without it Android is "in development" here: Settings and the Store say "Soon" and nothing is downloaded.
 const storeOffered = () => { try { return !!(lord.android.store && lord.android.store.available() === true); } catch (e) { return false; } };
 
+// Android's network (lord-droid's net=; androidsysmodel.js netNotice, netRow). Its firewall row is its own scope's,
+// lordos-net-android.scope: the person may have turned it off there on purpose
+const FW_ANDROID = 'lordos:android';
+let netTold = null;
+const online = () => { try { return computerOnline(lord.net.routes()); } catch (e) { return true; } };
+const androidNetBlocked = () => firewall.available() && (firewall.appRule(FW_ANDROID) === 'deny'
+  || firewall.blocks(FW_ANDROID, 'no-internet') || firewall.blocks(FW_ANDROID, 'no-network'));
+export function androidNetRow(st = androidSys.get()) {
+  return st.running && st.net ? netRow({ st, online: online(), blocked: androidNetBlocked() }) : '';
+}
+
 export function refreshAndroidSys() {
   const n = native();
   let st = {}, read = false;
@@ -75,7 +88,7 @@ export function refreshAndroidSys() {
   try { const o = n ? n.state() : null; if (o && typeof o === 'object') { st = o; read = true; } } catch (e) { st = {}; }
   const cur = androidSys.get();
   const next = { ...cur, known: read, offered: !!st.installed || storeOffered(), installed: !!st.installed, images: !!st.images, data: st.data === true, running: !!st.running, frozen: !!st.frozen,
-    memoryMiB: Number(st.memoryMiB) || 0, tasks: Number(st.tasks) || 0, shared: typeof st.shared === 'string' ? st.shared : '',
+    memoryMiB: Number(st.memoryMiB) || 0, tasks: Number(st.tasks) || 0, shared: typeof st.shared === 'string' ? st.shared : '', net: androidNetOf(st.net),
     // the launcher is up (never frozen before), and what Android itself says it is busy with (lord-droid's busy=)
     ready: st.ready === true, androidBusy: st.busy === 'install' ? 'install' : '',
     microg: st.microg === true, microgSupported: st.microgSupported === true, mic: st.mic === true,
@@ -90,6 +103,14 @@ export function refreshAndroidSys() {
   // ~/Android stopped being shared (lord-droid refused or undid the bind, its sweep failed closed): told once
   const sn = sharedNotice(cur.shared, next.shared);
   if (sn) notify({ app: 'settings', title: t(sn.title || 'android.shared.title'), body: t(sn.key), sticky: !sn.calm });
+  // Android has no network (its network process ended): told once per run, with what to do. The computer and the firewall
+  // are asked only then
+  const off = next.running && next.net === 'off';
+  if (read) {
+    const nn = netNotice({ told: netTold, st: next, online: off ? online() : true, blocked: off && androidNetBlocked() });
+    netTold = nn.told;
+    if (nn.say) notify({ app: 'settings', title: t('android.net.title'), body: t('android.net.off'), sticky: true });
+  }
   if (JSON.stringify(next) !== JSON.stringify(cur)) androidSys.set(next);
   // the launcher's Android entries (sdk/apps.js): out while this person's Android is removed or not started since
   const shown = androidEntriesShown(next);

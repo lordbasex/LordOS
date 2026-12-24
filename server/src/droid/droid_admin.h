@@ -143,6 +143,11 @@ int  droida_ready_parse(const char *state, size_t len);
 /* What Android is busy with, from the state file's busy= line: only "install" is taken; "" otherwise. While it is set
  * the lifecycle doesn't freeze or stop Android. */
 const char *droida_busy_parse(const char *state, size_t len, char *out, size_t n);
+/* Whether Android has its network, from the state file's net= line: "on", "starting" or "off" (its network process
+ * couldn't start or ended: none until Android's next start), exactly; "" otherwise (an older lord-droid, stopped). It
+ * says nothing of the internet: a computer that is offline, or the firewall, leave it "on". */
+const char *droida_net_parse(const char *state, size_t len, char out[16]);
+const char *droida_net(uid_t uid, char out[16]);
 /* shared, ready and busy from one read of the person's state file (all empty / 0 when there is none) */
 void droida_state(uid_t uid, char *shared, size_t sn, int *ready, char *busy, size_t bn);
 /* The render node the running Android draws on, from the state file's render= line: "renderD<n>" (droida_render_ok), or

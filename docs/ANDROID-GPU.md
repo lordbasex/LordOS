@@ -1,6 +1,6 @@
 # Android on the graphics card
 
-*In development, not in any release. Not tried on a real graphics card yet.* Android apps (LordOS-bridge) drew with the
+*In development, not in any release. Tried on one real graphics card, an AMD RX 580 ("Tests").* Android apps (LordOS-bridge) drew with the
 processor on every computer: `lord-droid` takes `--gpu`, the root action `android-start` takes `gpu=renderD<n>` (AGENTS.md,
 X3), and nothing sent it. Now the desktop does.
 
@@ -98,7 +98,14 @@ By hand, 2026-12-24, on virtual machines with a virtio-gpu without 3D that a tes
   a start that had settled, with a window open. Both times one start without the card within 5 s; three more refusals after
   that changed nothing.
 
-**Not tried:** any real card, and so everything the card is for.
+On a real card, 2026-12-24: an AMD Radeon RX 580 (`amdgpu`, `renderD129`), image b26, `lord-droid` 0.0.4:
+
+- 32 of Android's processes used Mesa and none the software renderer.
+- No buffer was refused.
+- A 2D game was drawn right, at about 6 % of one processor core.
+- A game that took about nine cores when Android drew with the processor took under 5 % of one.
+
+**Not tried:** an Intel card, two cards working at once, video layers, and long use.
 
 ## Known limits
 
