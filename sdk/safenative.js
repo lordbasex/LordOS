@@ -23,8 +23,9 @@
 //                                       size, used, kept (Passwords has its password), closing: { sleep, lock, idle } }
 //   create(path, json, fields)    → id; json { size, password, key, keep }; fields password, repeat, pin
 //                                       done: { recovery, mount }: made, and open
-//   open(path, json, fields)      → id; json { way: 'password' | 'key' | 'recovery' | 'passwords' }; fields password,
-//                                       recovery, pin; done: { mount, readOnly }
+//   open(path, json, fields)      → id; json { way: 'password' | 'key' | 'recovery' | 'passwords', rescue }; fields password,
+//                                       recovery, pin; done: { mount, readOnly }. rescue: only to be read, one that `check` was the answer of, to copy its files out;
+//                                       error 'norescue': it can't even be read
 //   close(path)                   → id; done: { spare }: how much free space stays in its file, for one that grows; error 'busy' carries by: [{ app, file }]. Never forced
 //   cancel(id)                    → bool; stops waiting for a security key, or for a password being tried
 //   addWay(path, json, fields)    → id; json { kind: 'password' | 'key', label, proof }; fields password, repeat, pin
@@ -90,7 +91,7 @@ export const CALLS = Object.freeze({
   seen: { sync: true },
   info: { path: true },
   create: { path: true, json: ['size', 'password', 'key', 'keep'], fields: ['password', 'repeat', 'pin'], person: true },
-  open: { path: true, json: ['way'], fields: ['password', 'recovery', 'pin'], person: true },
+  open: { path: true, json: ['way', 'rescue'], fields: ['password', 'recovery', 'pin'], person: true },
   close: { path: true, person: true },
   cancel: { sync: true },
   addWay: { path: true, json: ['kind', 'label', 'proof'], fields: ['password', 'repeat', 'pin', ...PROOF], person: true },

@@ -37,14 +37,15 @@ typedef struct {
     int (*dm_load_in)(const char *name, uint64_t len, uint64_t max, unsigned lmaj, unsigned lmin, int ro);      /* the inner one: linear, then error */
     int (*dm_load)(const char *name, uint64_t sectors, const char *params, int ro);   /* one crypt target; params say no key */
     int (*dm_open)(unsigned minor, int inner);                                /* fd of /dev/dm-<minor> */
-    int (*given_up)(int dev);                                                 /* 1 an earlier check couldn't repair it and said so in it */
+    int (*given_up)(int dev);                                                 /* 1 an earlier check couldn't repair it and said so in it; 2 the same mark, and the kernel counted errors too */
     int (*fs_bytes)(int dev, uint64_t *n);                                    /* what its ext4 says it takes; -ENOENT there is none */
     int (*read_key)(uint8_t key[64]);                                         /* from the pipe lord-server made: all or nothing */
     long (*key_add)(const char *desc, const uint8_t key[64]);
     void (*key_drop)(long id);
     int (*tool)(const char *prog, const char *const args[], const char *dev); /* fstool_run: the exit code, < 0 not run */
     int (*mkpoint)(const AdminReq *r, const char *leaf, char *dir, size_t n); /* /media/<user>/<leaf>, empty, root's */
-    int (*mount)(const char *dev, const char *dir, int ro);
+    int (*mount)(const char *dev, const char *dir, int ro);                   /* ro 2: its journal isn't replayed either */
+    int (*less_waiting)(unsigned maj, unsigned min);                          /* the kernel keeps little of what is written to that mapping waiting */
     int (*own)(const char *dir);                                              /* a new safe's top folder: only its owner enters */
     void (*close)(int fd);
     int (*orphan)(void);                                                      /* 1: who asked is gone */
@@ -68,6 +69,7 @@ typedef struct {
 extern const SafeGrowSys *safe_grow_sys;
 int safe_load_inner(const char *name, uint64_t len, uint64_t max, unsigned lmaj, unsigned lmin, int ro);
 int safe_given_up(int dev);
+#define SAFE_WAITING_MAX (16u << 20)       /* bytes: what the freeze of a safe that grows has to write down first */
 int safe_super(int dev, uint64_t *bytes, uint64_t *free_);     /* ext4's superblock: how large, how much is free; -ENOENT there is none */
 /* the loop device under a safe, straight or through its inner mapping (*in: that one's minor + 1, or 0) */
 int safe_loop_of(unsigned minor, char *loop, size_t n, unsigned *in);

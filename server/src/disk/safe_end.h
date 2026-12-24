@@ -10,7 +10,7 @@
 #include <stdint.h>
 
 enum { SAFE_EMPTY, SAFE_LIVE, SAFE_DEAD };      /* no table yet; the cipher's; only `error`: its key is gone, a program still has a file */
-typedef struct { SafeId id; int gen, state, opened; unsigned minor; uint64_t sectors; char name[96]; } SafeMap;
+typedef struct { SafeId id; int gen, state, opened, ro; unsigned minor; uint64_t sectors; char name[96]; } SafeMap;
 #define SAFE_MAPS_MAX (SAFE_OPEN_MAX * (SAFE_GEN_MAX + 1) * 2)
 
 /* What closing asks of the system, one call each (tests/safe_admin_test.c puts a pretend kernel behind it). 0 or -errno */

@@ -66,6 +66,7 @@ typedef struct {
     char path[PATH_MAX], real[PATH_MAX];    /* as it was asked for; where it really is */
     double size;
     int password, key, keep, slot;
+    int rescue;                             /* open: only to be read, one that a check couldn't repair */
     char way[12], label[64];
     char *req;                              /* the request for lord-vault: locked memory, wiped as soon as it is sent */
     size_t req_n;
@@ -312,13 +313,14 @@ static const char *root_open(Op *o, const char *mode, int pipe_fd) { return root
 static void do_open(Op *o) {
     struct stat st;
     const char *why = NULL;
-    int fd = open_file(o, O_RDWR, &o->sid, &st, &why), p[2];
+    int fd = open_file(o, o->rescue ? O_RDONLY : O_RDWR, &o->sid, &st, &why), p[2];
     if (fd < 0) { finish(o, why, NULL); return; }
     SafeOpen *is = malloc(sizeof *is);
     /* open already: another window did it, or an earlier session. One that is there without a folder is root's to tell: what a
      * killed helper left, which it removes, or one that something still holds, which it refuses */
     if (is && safelist_find(&o->sid, is) && is->mount[0]) {
         close(fd);
+        o->rescue = is->readonly;
         snprintf(o->mount, sizeof o->mount, "%s", is->mount);
         free(is);
         finish(o, why, NULL);
@@ -328,9 +330,10 @@ static void do_open(Op *o) {
     if (pipe2(p, O_CLOEXEC)) { close(fd); finish(o, "failed", NULL); return; }
     int fds[2] = { fd, p[1] };
     if ((why = ask_vault(o, fds, 2))) close(p[0]);
-    else why = root_open(o, "old", p[0]);
+    else why = root_open(o, o->rescue ? "rescue" : "old", p[0]);
+    if (o->rescue && why && !strcmp(why, "check")) why = "norescue";       /* too damaged for that as well */
     safelist_refresh();
-    if (!why) {
+    if (!why && !o->rescue) {
         /* what was looked at inside an archive in it, the last time it was open (apps/files/archive.js) */
         safegrow_opened(&o->sid, &o->hurry);
         if (safelist_seen_clear(o->mount)) fprintf(stderr, "safes: what was looked at in an archive of one couldn't be deleted from it: %s\n", strerror(errno));
@@ -510,6 +513,10 @@ static void do_change(Op *o) {
     struct stat st;
     const char *why = NULL;
     int fd = open_file(o, O_RDWR, &o->sid, &st, &why);
+    /* nothing is written in a damaged one that is open to be rescued, not in its header either */
+    SafeOpen *is = fd >= 0 ? malloc(sizeof *is) : NULL;
+    if (fd >= 0 && (!is || (safelist_find(&o->sid, is) && is->readonly))) { why = is ? "in-use" : "failed"; close(fd); fd = -1; }
+    free(is);
     if (fd >= 0) why = ask_vault(o, &fd, 1);
     finish(o, why, NULL);
 }
@@ -556,7 +563,7 @@ static void do_close(Op *o) {
         o->sid = s->id;
         safegrow_hold(&s->id);
         struct statvfs v;
-        o->spare = s->grows && s->mount[0] && !statvfs(s->mount, &v) ? (double)v.f_bfree * (double)v.f_frsize : 0;
+        o->spare = s->grows && !s->readonly && s->mount[0] && !statvfs(s->mount, &v) ? (double)v.f_bfree * (double)v.f_frsize : 0;
         close_arg(arg, sizeof arg, s);
         why = ask_root(o, "safe-close", arg, -1, NULL, 0);
         if (why) safegrow_go(&s->id);
@@ -705,7 +712,7 @@ static int begin(const SafeReq *r, const char *why, int silent, const SafeId *si
     if (next_id > 1 << 30) next_id = 1;
     o->what = r->what; o->size = r->size; o->password = r->password; o->keep = r->keep && r->password;
     o->key = r->what == SAFE_ADD ? r->way && !strcmp(r->way, "key") : r->key;
-    o->no = r->no; o->silent = silent;
+    o->no = r->no; o->silent = silent; o->rescue = r->what == SAFE_OPEN && r->rescue;
     if (sid && r->what == SAFE_INFO) o->whose = *sid;
     else if (sid) o->sid = *sid;
     else if (r->what == SAFE_CLOSE) { const Known *k = open_at(r->path); if (k) o->whose = k->id; }
@@ -859,7 +866,7 @@ static char *done_json(const Op *o) {
     if (o->what == SAFE_CREATE || o->what == SAFE_NEWRECOVERY) put(&b, ",\"recovery\":\"%s\"", a->recovery);
     if (o->what == SAFE_CREATE || o->what == SAFE_OPEN) {
         quoted(&m, o->mount);
-        put(&b, ",\"mount\":%s,\"readOnly\":false", m ? m : "\"\"");
+        put(&b, ",\"mount\":%s,\"readOnly\":%s", m ? m : "\"\"", o->rescue ? "true" : "false");
         free(m);
     }
     if (o->what == SAFE_CLOSE && o->spare > 0) put(&b, ",\"spare\":%.0f", o->spare);
@@ -1051,7 +1058,7 @@ char *safe_list_json(void) {
         json_quote(q, PATH_MAX * 6 + 8, path);
         put(&b, "%s{\"path\":%s", k++ ? "," : "", q);
         json_quote(q, PATH_MAX * 6 + 8, l[i].mount);
-        put(&b, ",\"mount\":%s,\"readOnly\":false}", q);
+        put(&b, ",\"mount\":%s,\"readOnly\":%s}", q, l[i].readonly ? "true" : "false");
     }
     put(&b, "]");
     free(q);

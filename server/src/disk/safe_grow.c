@@ -154,7 +154,8 @@ int safe_super(int dev, uint64_t *n, uint64_t *free_) {
 int safe_given_up(int dev) {
     uint8_t b[4096] __attribute__((aligned(4096)));
     if (pread(dev, b, sizeof b, 0) != (ssize_t)sizeof b || b[1024 + 0x38] != 0x53 || b[1024 + 0x39] != 0xef) return 0;
-    return (b[1024 + 0x3a] & 2) && !(b[1024 + 0x194] | b[1024 + 0x195] | b[1024 + 0x196] | b[1024 + 0x197]);
+    if (!(b[1024 + 0x3a] & 2)) return 0;
+    return b[1024 + 0x194] | b[1024 + 0x195] | b[1024 + 0x196] | b[1024 + 0x197] ? 2 : 1;
 }
 
 static int g_resize(int top, uint64_t blocks) { return ioctl(top, EXT4_IOC_RESIZE_FS, &blocks) ? -errno : 0; }
@@ -219,6 +220,7 @@ void safe_act_grow(const AdminReq *r, const char *arg, size_t len) {
     const char *step = NULL;
     if (len > 80 || safedm_id(arg, &id)) { no("numbers"); return; }
     if (safe_live((unsigned)r->uid, &id, &m) || s->mounts(m.minor, r->user, dir, sizeof dir) <= 0) { no("missing"); return; }
+    if (m.ro) { no("fixed"); return; }                         /* opened only to be read: a rescue, or to be compared */
     *strchr(dir, '\n') = 0;
     /* not while it is being closed, and not while it is frozen: the file system couldn't grow, and its keeper has this lock */
     if ((h = s->hold(m.name, 0, &frozen)) < 0 || frozen) { if (h >= 0) s->let_go(h, m.name, 0); no("in-use"); return; }

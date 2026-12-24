@@ -13,7 +13,7 @@
 typedef struct {
     SafeId id;
     unsigned maj, min;                  /* the mapping's: what stat gives for every file inside */
-    int grows, readonly;                /* its file is only as long as it needs (disk/safe_grow.c); opened only to be compared */
+    int grows, readonly;                /* its file is only as long as it needs (disk/safe_grow.c); opened only to be read: a rescue, or to be compared */
     uint64_t off, max;                  /* one that grows: where its data starts in the file, and how large it may get, in bytes */
     char file[PATH_MAX];                /* the safe's file, "" when the kernel doesn't say */
     char mount[PATH_MAX];               /* "" : unmounted, and something still holds it */

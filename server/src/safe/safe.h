@@ -18,6 +18,7 @@ typedef struct {
     const char *path;
     double size;                            /* create */
     int password, key, keep;                /* create: which ways; keep: its password in Passwords */
+    int rescue;                             /* open: read-only, one that a check couldn't repair, to copy its files out */
     const char *to;                         /* shrink: the new file, beside it */
     const char *way;                        /* open and shrink: password, key, recovery, passwords; add: password, key */
     const char *proof;                      /* add, remove, new recovery key: password, key, recovery */

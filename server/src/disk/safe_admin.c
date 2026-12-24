@@ -1,6 +1,6 @@
 /* safe_admin.c — safe-open and safe-close: a person's encrypted file opens as a disk, and closes (safe_admin.h).
  *
- *   safe-open   <new|old|ro> \n <offset> \n <length> \n <maximum, or 0> \n <major.minor.inode> \n <path>     + a pipe with the 64 bytes of the key
+ *   safe-open   <new|old|ro|rescue> \n <offset> \n <length> \n <maximum, or 0> \n <major.minor.inode> \n <path>     + a pipe with the 64 bytes of the key
  *               OK <the folder it is mounted on>
  *   safe-close  <major.minor.inode>
  *               OK closed
@@ -27,6 +27,13 @@
  *
  * ro: only to be read, for comparing it with a smaller copy: the file, the loop device, the mappings and the mount are all read-only, and it is checked with
  * e2fsck -n, which changes nothing. One that wasn't closed well isn't opened so.
+ *
+ * rescue: to copy the files out of one that a check couldn't repair, when the person asks. All that is read-only with ro is here too, and its journal isn't replayed (noload).
+ * Only one that says it was given up, and in which e2fsck -n finds errors: any other opens as always, or not at all. Nothing makes it writable afterwards: the file is open only
+ * to be read, the loop device and both mappings are read-only in the kernel, and safe-grow refuses it.
+ *
+ * One that grows has at most SAFE_WAITING_MAX waiting to be written (the bdi of the mapping made here, and only that): the freeze before each growth writes it down first, and
+ * without a limit that was 45 seconds on a slow stick. If the kernel doesn't take it, the safe opens all the same.
  *
  * Closing is safe_end.c, freezing when the disk below fills safe_room.c. A close with a file open is not for lord-server to ask
  * for: only lord-sessiond does it, once the session has ended. */
@@ -212,7 +219,21 @@ static int k_mkpoint(const AdminReq *r, const char *leaf, char *dir, size_t n) {
 }
 
 static int k_mount(const char *dev, const char *dir, int ro) {
-    return mount(dev, dir, "ext4", MS_NOSUID | MS_NODEV | (ro ? MS_RDONLY : 0), "errors=remount-ro") ? -errno : 0;
+    return mount(dev, dir, "ext4", MS_NOSUID | MS_NODEV | (ro ? MS_RDONLY : 0), ro == 2 ? "errors=remount-ro,noload" : "errors=remount-ro") ? -errno : 0;
+}
+
+/* /sys/class/bdi/<the mapping's own numbers>/: strict_limit, so that the limit counts always and not only when the whole computer has a lot waiting, and max_bytes */
+static int k_less_waiting(unsigned maj, unsigned min) {
+    char p[80], v[16];
+    const char *const f[] = { "strict_limit", "max_bytes" };
+    for (int i = 0; i < 2; i++) {
+        snprintf(p, sizeof p, "/sys/class/bdi/%u:%u/%s", maj, min, f[i]);
+        int n = snprintf(v, sizeof v, "%u", i ? SAFE_WAITING_MAX : 1u), fd = open(p, O_WRONLY | O_CLOEXEC), e = fd < 0 ? -errno : 0;
+        if (!e && write(fd, v, (size_t)n) != n) e = errno ? -errno : -EIO;
+        if (fd >= 0) close(fd);
+        if (e) return e;
+    }
+    return 0;
 }
 
 static int k_own(const char *dir) {
@@ -232,7 +253,7 @@ static
 #endif
 const SafeSys safe_kernel = {
     k_open_file, k_stat_file, k_local_fs, safe_in_safe, k_loop_attach, k_dm_create, safe_load_inner, k_dm_load, k_dm_open, safe_given_up, k_fs_bytes, k_read_key, k_key_add, k_key_drop, k_tool,
-    k_mkpoint, k_mount, k_own, k_close, k_orphan,
+    k_mkpoint, k_mount, k_less_waiting, k_own, k_close, k_orphan,
 };
 const SafeSys *safe_sys = &safe_kernel;
 
@@ -250,8 +271,8 @@ static int parse_open(char *a, OpenArg *o) {
         if (nl) { *nl = 0; a = nl + 1; }
     }
     const char *e;
-    if (!strcmp(f[0], "new")) o->fresh = 1; else if (!strcmp(f[0], "old") || !strcmp(f[0], "ro")) o->fresh = 0; else return -1;
-    o->ro = f[0][0] == 'r';
+    if (!strcmp(f[0], "new")) o->fresh = 1; else if (!strcmp(f[0], "old") || !strcmp(f[0], "ro") || !strcmp(f[0], "rescue")) o->fresh = 0; else return -1;
+    o->ro = !strcmp(f[0], "rescue") ? 2 : f[0][0] == 'r';
     if (!(e = safedm_num(f[1], INT64_MAX, &o->off)) || *e || !(e = safedm_num(f[2], INT64_MAX, &o->len)) || *e ||
         !(e = safedm_num(f[3], INT64_MAX, &o->max)) || *e || safedm_id(f[4], &o->id)) return -1;
     o->path = f[5];
@@ -361,6 +382,7 @@ static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_
     /* 7 */
     if ((e = k->dm_resume(name, 0))) { safe_failed("starting the mapping", e); why = "failed"; goto out; }
     STEP(7);
+    if (a->max && !a->ro && (e = s->less_waiting(dma, mi))) safe_failed("a limit on what waits to be written (it opens all the same)", e);
     /* 8 the file system, made and checked by its tools without root's powers (fstool.c) */
     snprintf(dm, sizeof dm, "dm-%u", mi);
     if (a->fresh) {
@@ -381,9 +403,10 @@ static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_
      * without contents. And nothing is guessed from the marks in the file system: they look the same whatever left them there */
     const char *const ck[] = { a->ro ? "-n" : "-p", "-f", FSTOOL_FD_PATH, NULL };
     /* and one that it couldn't repair before isn't tried again, not to write a byte more in it */
-    if (!a->ro && !a->fresh && s->given_up(dev)) { fprintf(stderr, "safe: a check gave it up before: not touched\n"); why = "check"; goto out; }
+    if (a->ro == 2 && !s->given_up(dev)) { fprintf(stderr, "safe: a rescue of one that no check gave up\n"); why = "failed"; goto out; }
+    if (!a->ro && !a->fresh && s->given_up(dev) == 1) { fprintf(stderr, "safe: a check gave it up before: not touched\n"); why = "check"; goto out; }
     e = s->tool("/usr/sbin/e2fsck", ck, dm);
-    if (e != 0 && (e != 1 || a->ro)) { fprintf(stderr, "safe: e2fsck: %d\n", e); why = e < 0 ? "failed" : "check"; goto out; }
+    if (a->ro == 2 ? e <= 0 : e != 0 && (e != 1 || a->ro)) { fprintf(stderr, "safe: e2fsck: %d\n", e); why = e <= 0 ? "failed" : "check"; goto out; }
     if (!whole(a, dev)) { why = "check"; goto out; }            /* its journal may have said more */
     STEP(8);
     if (s->orphan()) { why = "failed"; goto out; }

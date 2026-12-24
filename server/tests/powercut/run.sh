@@ -139,6 +139,8 @@ save_one() { # NAME KILOBYTES: written, on its disk, and only then in the list
     su $U -s /bin/sh -c "cat > '$M/$1'" < "$D/one" 2>/dev/null && sync "$M/$1" 2>/dev/null && sync "$M" 2>/dev/null || return 1
     echo "$h $1" >> "$D/saved.$KIND" && sync "$D/saved.$KIND"
 }
+# said only when what is tried has begun: a cut before it isn't counted, and is work for nothing
+now_pull() { if [ "$(get way)" = usb ]; then big pull_usb "$(nice_kind "$KIND")"; else big pull_plug; fi; }
 work() { # WHAT
     S=$W/Cuts.safe; r=$(get round 0); i=0
     top=4294967296; [ "$KIND" = vfat ] && top=3221225472
@@ -153,7 +155,7 @@ work() { # WHAT
     if [ "$1" = grow ]; then
         SAFE_E2E_STEPS=$D/step "$D/bin/safe-e2e" $U "open|$S|password|$P" "wait|3600000" >/dev/null 2>>"$D/log" & SP=$!
         t=0; while ! mountpoint -q "$M" && [ $t -lt 300 ]; do sleep 0.1; t=$((t + 1)); done; sleep 1
-        put phase grow
+        put phase grow; now_pull
         # small ones that are checked, and large ones in between so that it has to get longer all the time
         while save_one "r$r-$i" $((40 + i % 7 * 90)); do
             su $U -s /bin/sh -c "head -c 60000000 /dev/zero > '$M/fill$r-$i'" 2>/dev/null || break
@@ -167,7 +169,7 @@ work() { # WHAT
             su $U -s /bin/sh -c "head -c 200000000 /dev/urandom > '$M/large'" 2>/dev/null; e $U "wait|200" "close|$S" >/dev/null
         fi
         sum=$(sha256sum < "$S") && [ -n "$sum" ] && put "sum.$KIND" "$sum" || return
-        put phase smaller
+        put phase smaller; now_pull
         while :; do
             rm -f "$W/Cuts (smaller).safe" 2>/dev/null; e $U "shrink|$S|$W/Cuts (smaller).safe|password|$P" > "$D/how"; grep -q ' done ' "$D/how" || break
             i=$((i + 1)); [ -z "${CUTS_LIMIT:-}" ] || [ $i -lt "$CUTS_LIMIT" ] || break
@@ -229,7 +231,7 @@ loop() {
         KIND=$1
         until mount_it "$1"; do say plug_back; sleep 3; done
         put phase starting; put doing "$1 $2"
-        if [ "$(get way)" = usb ]; then big pull_usb "$(nice_kind "$1")"; else big pull_plug; fi
+        say preparing
         work "$2"
         # only here when the disk went (or, in a computer that is to be unplugged, when something is wrong)
         if gone "$1"; then

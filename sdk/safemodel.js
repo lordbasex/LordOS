@@ -153,7 +153,7 @@ export function safeNext(s, ev) {
     case 'touch': return at === 'opening' || at === 'touch' ? { state: 'touch' } : cur;
     case 'work': return at === 'touch' ? { state: 'opening' } : cur;           // touched: the rest goes on
     // (what lord-server says is open is open, whatever was thought here: another window opened it)
-    case 'opened': return { state: 'open', mount: ev.mount || cur.mount || '' };
+    case 'opened': return { state: 'open', mount: ev.mount || cur.mount || '', ...(ev.readOnly ? { readOnly: true } : {}) };
     case 'failed':
       if (at === 'closing') return { state: 'open', mount: cur.mount, error: errorCode(ev.code) };
       if (at !== 'opening' && at !== 'touch') return cur;
@@ -336,7 +336,7 @@ export const recoveryPlace = (file, { path, mount }) => (mount && within(String(
 // Every code safenative.js's calls may answer with, and only these; each has its text (errorKey). An unknown one is
 // 'failed'. SILENT: the person's own Cancel, and an agent's refused input (docs/HANDS.md): nothing to say.
 export const ERRORS = Object.freeze(['wrong', 'other-key', 'pin', 'pin-needed', 'pin-locked', 'no-key', 'no-touch', 'key-unsupported', 'vault-locked', 'not-kept', 'busy',
-  'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'last-way', 'mismatch', 'short', 'missing', 'unreadable', 'differs', 'failed']);
+  'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'norescue', 'last-way', 'mismatch', 'short', 'missing', 'unreadable', 'differs', 'failed']);
 export const SILENT = Object.freeze(['cancelled', 'refused']);
 export const errorCode = (code) => (ERRORS.includes(code) ? code : 'failed');
 export const errorKey = (code) => (!code || SILENT.includes(code) ? null : code === 'last-way' ? 'safes.ways.last' : `safes.err.${errorCode(code)}`);

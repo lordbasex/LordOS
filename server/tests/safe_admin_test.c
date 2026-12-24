@@ -58,7 +58,7 @@ static struct {
     int made_fs;
     uint64_t fs, fs_after, inner_len, inner_next, inner_max, loop_size, resized;   /* a safe that grows: its ext4; the inner table; the loop device */
     char mk_args[512];
-    int in_open, in_of, ro, checks;
+    int in_open, in_of, ro, checks, less, less_failed, given, noload;
     uint64_t avail, all, grows_to, pieces, pieces_end; int looks_to_grow, no_holes;    /* room inside; how its file gets longer meanwhile */
     const char *img;                    /* a real file system in a file: the tools are the real ones */
     char tool[64], tool_args[256];
@@ -99,7 +99,7 @@ static int o_list(unsigned uid, SafeMap *o, int max) {
     int n = 0;
     settle();
     for (int i = 0; i < 32; i++) {
-        SafeMap x = { .opened = map[i].opened, .minor = map[i].minor, .sectors = want_max ? want_max / 512 : 2064384, .state = map[i].table == T_CRYPT ? SAFE_LIVE : map[i].table == T_ERROR ? SAFE_DEAD : SAFE_EMPTY };
+        SafeMap x = { .opened = map[i].opened, .minor = map[i].minor, .ro = !!K.ro, .sectors = want_max ? want_max / 512 : 2064384, .state = map[i].table == T_CRYPT ? SAFE_LIVE : map[i].table == T_ERROR ? SAFE_DEAD : SAFE_EMPTY };
         unsigned u;
         if (!map[i].used || safedm_parse(map[i].uuid, &u, &x.id, &x.gen) || u != uid || n >= max) continue;
         snprintf(x.name, sizeof x.name, "%s", map[i].name);
@@ -149,7 +149,7 @@ static int o_load_in(const char *name, uint64_t len, uint64_t max, unsigned a, u
     m->next = T_LINEAR; K.inner_max = max; K.inner_next = len;
     return 0;
 }
-static int o_given_up(int dev) { check(dev == F_DEV, "given up"); if (!K.img) return 0; int fd = open(K.img, O_RDONLY | O_CLOEXEC), r = safe_given_up(fd); close(fd); return r; }
+static int o_given_up(int dev) { check(dev == F_DEV, "given up"); if (!K.img) return K.given; int fd = open(K.img, O_RDONLY | O_CLOEXEC), r = safe_given_up(fd); close(fd); return r; }
 static int o_bytes(int dev, uint64_t *n) { check(dev == F_DEV, "bytes"); if (fail("bytes")) return -EIO; *n = K.fs; if (K.fs_after) { K.fs = K.fs_after; K.fs_after = 0; } return *n ? 0 : -ENOENT; }
 static void o_sweep_in(unsigned uid) { settle(); for (int i = 0; i < 32; i++) { unsigned u; if (map[i].used && sscanf(map[i].uuid, "LORDSAFEIN-%u-", &u) == 1 && u == uid && !map[i].opened) memset(&map[i], 0, sizeof map[i]); } settle(); }
 static int o_remove(const char *name, int deferred) {
@@ -205,10 +205,11 @@ static int o_mount(const char *dev, const char *dir, int ro) {
     check(sscanf(dev, "/dev/dm-%u", &mi) == 1, "%s", dev);
     if (fail("mount")) return -EINVAL;
     Map *m = of(mi);
-    m->mounted = 1;
+    m->mounted = 1; K.noload = ro == 2;
     snprintf(m->at, sizeof m->at, "%s", dir);
     return 0;
 }
+static int o_less(unsigned a, unsigned b) { Map *m = of(b); check(a == 254 && m && m->table == T_CRYPT && !K.ro && K.inner_max, "the limit is for the cipher's mapping of one that grows: %u:%u", a, b); K.less++; return (K.less_failed = fail("less")) ? -EACCES : 0; }
 static int o_own(const char *d) { (void)d; return fail("own") ? -EIO : 0; }
 static int o_mounts(unsigned mi, const char *user, char *d, size_t n) { (void)user; d[0] = 0; Map *m = of(mi); if (!m || !m->mounted) return 0; snprintf(d, n, "%s\n", m->at); return 1; }
 static Map *at(const char *d) { for (int i = 0; i < 32; i++) if (map[i].used && map[i].mounted && !strcmp(map[i].at, d)) return &map[i]; check(0, "nothing is mounted on %s", d); return NULL; }
@@ -244,7 +245,7 @@ static void o_let(int h, const char *name, int gone) { (void)name; check(h == F_
 static void o_close(int fd) { if (fd == F_SAFEFILE) K.file_open = 0; if (fd == F_SAFELOCK) K.lock = 0; if (fd == F_LOOP) K.loop_fd = 0; if (fd == F_DEV) K.dev_open = 0; if (fd == F_INNER) K.in_open = 0; if (fd >= F_TOP) top(fd)->tops--; settle(); }
 static void o_nap(int ms) { (void)ms; }
 static int o_orphan(void) { return K.orphan; }
-static const SafeSys fake = { o_open, o_stat, o_local, o_inside, o_loop, o_create, o_load_in, o_load, o_dopen, o_given_up, o_bytes, o_key, o_add, o_drop, o_tool, o_mkpoint, o_mount, o_own, o_close, o_orphan };
+static const SafeSys fake = { o_open, o_stat, o_local, o_inside, o_loop, o_create, o_load_in, o_load, o_dopen, o_given_up, o_bytes, o_key, o_add, o_drop, o_tool, o_mkpoint, o_mount, o_less, o_own, o_close, o_orphan };
 static const SafeEndSys fake_end = { o_lock, o_list, o_sweep_in, o_status, o_remove, o_error, o_resume, o_mounts, o_umount, o_detach, o_rm, o_top, o_trim, o_sync, o_hold, o_mark, o_freeze, o_let, o_close, o_nap };
 /* the disk below, for the keeper */
 static int r_below(unsigned mi, const SafeId *id) { check(of(mi) && id->ino == 4242, "below"); return fail("below") ? -ESTALE : F_BELOW; }
@@ -401,7 +402,7 @@ int main(void) {
 #define GNEW "new\n16777216\n" LEN "\n" MAXI "\n8.1.4242\n/home/ana/Papers.safe"
     GROW;
     check(!strcmp(ask(GOLD), "OK /media/ana/Papers"), "%s", said);
-    check(!strcmp(K.log, "open stat key lock loop create error dev promise inner resume create error dev promise add load drop resume bytes e2fsck bytes mkpoint mount "), "%s", K.log);
+    check(!strcmp(K.log, "open stat key lock loop create error dev promise inner resume create error dev promise add load drop resume less bytes e2fsck bytes mkpoint mount "), "%s", K.log);
     check(!strcmp(map[0].name, "lordos-safein-8.1.4242") && !strcmp(map[0].uuid, "LORDSAFEIN-1000-8.1.4242") && !strcmp(map[1].uuid, "LORDSAFE-1000-8.1.4242"), "%s %s", map[0].name, map[1].uuid);
     check(!strcmp(K.params, "aes-xts-plain64 :64:logon:lordsafe:lordos-safe-8.1.4242 0 254:5 0 2 sector_size:4096 allow_discards"), "%s", K.params);
     check(K.loop_len == 0 && K.inner_len * 512 == 1056964608 && K.inner_max == want_max / 512 && map[0].deferred && !K.in_open, "the file's part, and nothing up to the maximum");
@@ -427,6 +428,8 @@ int main(void) {
         GROW; K.fail_at = i;
         const char *a = ask(fresh ? GNEW : GOLD);
         if (K.calls < i) { check(!strncmp(a, "OK", 2) && i > 20, "%d: %s", i, a); break; }
+        /* (only the limit on what waits to be written isn't needed) */
+        if (K.less && !strncmp(a, "OK", 2) && strstr(K.log, "less ") && K.less_failed) continue;
         if (!strncmp(a, "OK", 2)) { check(0, "call %d (%s) failed and it opened", i, K.log); continue; }
         check(!strncmp(a, "ERR safe.", 9) && nothing_left(), "call %d (%s): %s", i, K.log, a);
     }
@@ -509,6 +512,32 @@ int main(void) {
     reset(); K.e2 = 1; check(!strcmp(ask(GRO), "ERR safe.check") && nothing_left(), "one that would have to be repaired isn't opened so: %s", said);
     GROW; check(!strcmp(ask("ro\n16777216\n" LEN "\n" MAXI "\n8.1.4242\n/home/ana/Papers.safe"), "OK /media/ana/Papers") && K.ro, "one that grows too: %s", said);
     reset(); check(!strcmp(ask("rw\n16777216\n" LEN "\n0\n8.1.4242\n/home/ana/Papers.safe"), "ERR safe.numbers"), "%s", said);
+
+    /* a rescue: only of one that a check gave up and that has errors, and everything read-only, its journal left as it is */
+#define RES(m) "rescue\n16777216\n" LEN "\n" m "\n8.1.4242\n/home/ana/Papers.safe"
+    for (int k = 0; k < 2; k++) for (int mark = 1; mark <= 2; mark++) {
+        if (k) { GROW; } else reset();
+        K.given = mark; K.e2 = 4;
+        check(!strcmp(ask(k ? RES(MAXI) : RES("0")), "OK /media/ana/Papers") && K.ro == 2 && K.noload && !strcmp(K.tool_args, "-n -f " FSTOOL_FD_PATH " ") && !K.less, "%d %d: %s: %s", k, mark, said, K.tool_args);
+        check(strstr(K.params, " 1 sector_size:4096") && !strstr(K.params, "discards"), "%s", K.params);
+        K.log[0] = 0; K.size = 3ull << 30;
+        check(!strcmp(GROW_("8.1.4242"), "ERR safe.fixed") && !K.log[0] && !K.resized && !K.hold, "it is never made larger: %s: %s", said, K.log);
+        check(!strcmp(ask(k ? GOLD : OLD), "ERR safe.in-use"), "nor opened again to write in it while it is open: %s", said);
+        K.ro = 2; check(!strcmp(shut("8.1.4242"), "OK closed") && nothing_left(), "it closes like any other: %s", said);
+    }
+    reset(); K.e2 = 4; check(!strcmp(ask(RES("0")), "ERR safe.failed") && !strstr(K.log, "e2fsck") && nothing_left(), "one that no check gave up: %s", said);
+    reset(); K.given = 1; K.e2 = 0; check(!strcmp(ask(RES("0")), "ERR safe.failed") && nothing_left(), "one without errors: %s", said);
+    reset(); K.given = 1; K.e2 = 4; check(!strcmp(ask(OLD), "ERR safe.check") && !strstr(K.log, "e2fsck") && nothing_left(), "and to write in it, it isn't opened: %s", said);
+    for (int i = 1; i < 60; i++) {
+        GROW; K.given = 1; K.e2 = 4; K.fail_at = i;
+        const char *a = ask(RES(MAXI));
+        if (K.calls < i) { check(!strncmp(a, "OK", 2) && i > 15, "%d: %s", i, a); K.ro = 2; shut("8.1.4242"); break; }
+        check(!strncmp(a, "ERR safe.", 9) && nothing_left(), "rescue, %d (%s): %s", i, K.log, a);
+    }
+    /* what waits to be written: a limit for each one that grows, and it opens without it too */
+    GROW; check(!strcmp(ask(GOLD), "OK /media/ana/Papers") && K.less == 1, "%s: %d", said, K.less);
+    reset(); check(!strcmp(ask(OLD), "OK /media/ana/Papers") && !K.less, "not for the others: %d", K.less);
+    { GROW; int at_ = 0; for (int i = 1; i < 60 && !at_; i++) { GROW; K.fail_at = i; ask(GOLD); size_t l = strlen(K.log); (void)l; if (K.less) { at_ = i; check(!strcmp(said, "OK /media/ana/Papers"), "the kernel didn't take it: %s", said); } else check(!strncmp(said, "ERR", 3), "%d: %s", i, said); } check(at_, "never reached"); }
 
     /* a file that was cut: what is inside goes past its end, before or after its journal is read */
     GROW; K.fs += 4096; check(!strcmp(ask(GOLD), "ERR safe.check") && !strstr(K.log, "e2fsck") && nothing_left(), "%s: %s", said, K.log);
@@ -812,8 +841,19 @@ int main(void) {
         }
         /* one of the kernel's own, counted, is for e2fsck -p to look at, as always */
         uint8_t one_[4] = { 1, 0, 0, 0 };
-        check(pwrite(fd, one_, 4, 1024 + 0x194) == 4 && safe_given_up(fd) == 0, "counted by the kernel");
+        check(pwrite(fd, one_, 4, 1024 + 0x194) == 4 && safe_given_up(fd) == 2, "counted by the kernel");
         close(fd);
+        /* a rescue of another: a folder's contents are gone and e2fsck -p gives up, and the rest can still be read */
+        reset();
+        check(!RUN("/usr/sbin/mkfs.ext4 -q -F -b 4096 -d ../sdk %s", img) && !RUN("/usr/sbin/debugfs -w -R 'set_inode_field <2> block[0] 9' %s >/dev/null 2>&1", img), "damaged in another way");
+        K.img = img; check(!strcmp(ask(OLD), "ERR safe.check") && K.checks == 1, "%s", said);
+        SUM(was);
+        for (int i = 0; i < 3; i++) {
+            reset(); K.img = img; K.given = 1;
+            check(!strcmp(ask(RES("0")), "OK /media/ana/Papers") && K.checks == 1 && K.noload, "a rescue: %s", said);
+            K.ro = 2; shut("8.1.4242"); SUM(now);
+            check(was[0] && !strcmp(was, now), "not one byte: %s %s", was, now);
+        }
         unlink(img);
     } else puts("safe-admin-test: skipped: a damaged one needs mkfs.ext4, debugfs and e2fsck");
 

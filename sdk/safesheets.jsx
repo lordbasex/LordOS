@@ -390,27 +390,30 @@ function OpenSafe({ path, onClose, onOpened }) {
   const ways = info?.ways || [];
   const u = useUnlock(ways);
   const w = useWork();
+  const [rescue, setRescue] = useState(false);            // a check couldn't repair it, and the person asked for its files
   const close = () => { if (w.busy) w.cancel(); u.clear(); safes.settle(path); onClose(); };
   const go = (way = u.way) => {
     if (w.busy || (way !== 'passwords' && !u.ready)) return;
     const fields = way === 'passwords' ? {} : u.fields(false);
-    w.run((step) => safes.open(path, { way }, fields, step), (r) => onOpened(path, r.mount));
+    w.run((step) => safes.open(path, rescue ? { way, rescue: true } : { way }, fields, step), (r) => onOpened(path, r.mount));
   };
   const error = failed || w.error;
   return (
-    <Sheet title={tr('safes.open.title', { name })} sub={shortPath(fs.parent(path))} icon={<SafeIcon size={44} />} width={440} onClose={close}
+    <Sheet title={tr(rescue ? 'safes.rescue.title' : 'safes.open.title', { name })} sub={shortPath(fs.parent(path))} icon={<SafeIcon size={44} />} width={440} onClose={close}
       footer={failed ? <Button label={tr('files.close')} onClick={close} /> : (
         <>
           {info?.kept ? <Button label={tr('safes.open.withPasswords')} disabled={w.busy} onClick={() => go('passwords')} /> : null}
           {info?.kept ? <View style={{ flexGrow: 1 }} /> : null}
           <Button label={tr('files.cancel')} onClick={close} />
-          <Button primary busy={w.busy} label={tr(w.busy ? 'safes.open.opening' : 'files.menu.open')} disabled={!info || !u.ready} onClick={() => go()} />
+          <Button primary busy={w.busy} label={tr(w.busy ? 'safes.open.opening' : rescue ? 'safes.rescue.go' : 'files.menu.open')} disabled={!info || !u.ready} onClick={() => go()} />
         </>
       )}>
       {!info && !failed ? <Waiting /> : null}
+      {rescue ? <Note>{tr('safes.rescue.why')}</Note> : null}
       {info && !w.busy ? <Unlock ways={ways} u={u} autoFocus onSubmit={() => go()} onCancel={close} /> : null}
       {w.busy ? <Step step={w.step} idle={tr('safes.open.opening')} /> : null}
       <Problem>{errText(error)}</Problem>
+      {w.error === 'check' && !rescue ? <View style={{ alignItems: 'flex-start' }}><Button small label={tr('safes.rescue.ask')} onClick={() => { setRescue(true); w.clear(); }} /></View> : null}
       {error === 'vault-locked' ? <View style={{ alignItems: 'flex-start' }}><Button small label={tr('safes.open.unlockPasswords')} onClick={() => { wm.open('passwords'); if (desktop) close(); }} /></View> : null}
     </Sheet>
   );

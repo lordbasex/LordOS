@@ -130,7 +130,7 @@ static int k_list(unsigned uid, SafeMap *m, int max) {
         if (!x->dev) break;
         memset(&b, 0, sizeof b);
         if (!strncmp(x->name, "lordos-safe-", 12) && strlen(x->name) < sizeof m->name && !safe_dm_call(DM_DEV_STATUS, x->name, NULL, 0, &b, sizeof b)) {
-            SafeMap s = { .minor = minor(b.d.dev), .opened = b.d.open_count };
+            SafeMap s = { .minor = minor(b.d.dev), .opened = b.d.open_count, .ro = !!(b.d.flags & DM_READONLY_FLAG) };
             b.d.uuid[sizeof b.d.uuid - 1] = 0;
             if (!safedm_parse(b.d.uuid, &who, &s.id, &s.gen) && who == uid && n < max) {
                 snprintf(s.name, sizeof s.name, "%s", x->name);

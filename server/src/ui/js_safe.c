@@ -87,7 +87,7 @@ static const char *const KINDS[] = { "password", "key", NULL };
 static const struct { int what; const char *json[6], *fields[8]; int nargs; } CALL[] = {
     [SAFE_INFO] = { SAFE_INFO, { NULL }, { NULL }, 1 },
     [SAFE_CREATE] = { SAFE_CREATE, { "size", "password", "key", "keep", NULL }, { "password", "repeat", "pin", NULL }, 3 },
-    [SAFE_OPEN] = { SAFE_OPEN, { "way", NULL }, { "password", "recovery", "pin", NULL }, 3 },
+    [SAFE_OPEN] = { SAFE_OPEN, { "way", "rescue", NULL }, { "password", "recovery", "pin", NULL }, 3 },
     [SAFE_CLOSE] = { SAFE_CLOSE, { NULL }, { NULL }, 1 },
     [SAFE_ADD] = { SAFE_ADD, { "kind", "label", "proof", NULL }, { "password", "repeat", "pin", PROOFS, NULL }, 3 },
     [SAFE_REMOVE] = { SAFE_REMOVE, { "id", "proof", NULL }, { PROOFS, NULL }, 3 },
@@ -139,6 +139,7 @@ static JSValue f_call(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
         k.r.password = what == SAFE_ADD ? way && !strcmp(way, "password") : bool_of(c, a, "password");
         k.r.key = bool_of(c, a, "key");
         k.r.keep = bool_of(c, a, "keep");
+        k.r.rescue = bool_of(c, a, "rescue");
         if (what == SAFE_CREATE && !k.r.password && !k.r.key) bad = 1;
     }
     JS_FreeValue(c, a);
