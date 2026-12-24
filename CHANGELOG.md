@@ -33,6 +33,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **A recovery key's print dialog is the person's alone.** The window with Passwords' recovery key is closed to agents (Hands) and out of every
+  capture; its Print button passed the key to the system's print dialog, which wasn't. Now that dialog is too, and it doesn't offer "Save as PDF", which left
+  the key in Documents. In the released versions Passwords runs in its own process, where that button isn't shown (`sdk/printdialog.jsx`).
 - **A user's program could stop everybody from signing in when `lord-sessiond` started, or pass for a session.** After a restart (an update
   of LordOS, for one) `lord-sessiond` looks for the sessions that are still open. It did so by connecting to each user's own session
   socket and waiting. A program of a user's listening there without accepting held it for good, before the login screen came up; and one that
