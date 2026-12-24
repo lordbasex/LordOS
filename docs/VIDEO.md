@@ -152,6 +152,10 @@ the same extension (`manifest.firefox.json`, id `video@lordos.org`) forced throu
 `about:policies` shows "Not fully applied"; with `xpinstall.signatures.required` set to false it
 installs and runs. LordOS doesn't turn signature checking off for every extension to get this.
 
+(2026-12-23: that is so for a policy with a local file. The same Firefox takes an unsigned extension from the system
+folder `/usr/share/mozilla/extensions/`, as Debian's `webext-*` packages do; tried on Firefox ESR 153.9,
+[PASSWORDS-BROWSER.md](PASSWORDS-BROWSER.md), "Firefox, corrected". The video extension could be shipped that way.)
+
 So for now Firefox gets only what a preference can do: `media.av1.enabled = false` (a default
 pref in `/etc/firefox-esr/lordos-video.js`, which the user can still change in `about:config`).
 YouTube then sends VP9, which costs less than AV1. VP9 has no switch of its own in Firefox:
