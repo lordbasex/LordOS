@@ -283,6 +283,7 @@
   "fs.watchRemote": "Wijzigingen in cloud- en netwerkmappen kunnen niet worden gevolgd; de map wordt in plaats daarvan opnieuw weergegeven",
   "fs.waiting": "Er is geen ruimte op de schijf. Probeer het opnieuw als er ruimte is",
   "fs.growing": "De kluis maakt ruimte. Probeer het zo opnieuw",
+  "fs.safeDiskErrors": "De schijf met deze kluis heeft fouten, dus hij kan niet groter worden",
   "fs.fat32TooLarge": "‘{name}’ is {size}. Deze schijf gebruikt FAT32, dat alleen bestanden kleiner dan 4 GB aankan. Formatteer hem als exFAT of ext4 om er grotere bestanden op te zetten.",
   "fs.noRoom": "Niet genoeg ruimte op de schijf: {need} nodig, {free} vrij",
   "fs.halfCopyLeft": "{reason}. Er staat nog een onvolledige kopie: die kon niet worden verwijderd",

@@ -283,6 +283,7 @@
   "fs.watchRemote": "Perubahan di folder cloud dan jaringan tidak dapat diikuti; folder akan dicantumkan ulang sebagai gantinya",
   "fs.waiting": "Tidak ada ruang di disk. Coba lagi setelah ada",
   "fs.growing": "Brankas sedang menyiapkan ruang. Coba lagi sebentar lagi",
+  "fs.safeDiskErrors": "Disk tempat brankas ini berada mengalami kesalahan, jadi brankas tidak bisa bertambah besar",
   "fs.fat32TooLarge": "“{name}” berukuran {size}. Disk ini memakai FAT32, yang hanya memuat file lebih kecil dari 4 GB. Format sebagai exFAT atau ext4 untuk menyimpan file yang lebih besar.",
   "fs.noRoom": "Ruang disk tidak cukup: perlu {need}, tersedia {free}",
   "fs.halfCopyLeft": "{reason}. Salinan yang belum lengkap masih ada karena tidak dapat dihapus",

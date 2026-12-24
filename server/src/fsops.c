@@ -601,6 +601,8 @@ void fsops_set_waiting(int (*fn)(const char *real)) { waits = fn; }
 static double (*grows)(const char *real);
 static void (*make_room)(const char *real, uint64_t bytes);
 void fsops_set_growing(double (*more)(const char *real), void (*room)(const char *real, uint64_t bytes)) { grows = more; make_room = room; }
+static int (*broken)(const char *real);
+void fsops_set_broken(int (*fn)(const char *real)) { broken = fn; }
 double fsops_more(const char *real) { return grows ? grows(real) : 0; }
 /* while a safe grows only lord-server's own thread is refused: the desktop would stand still with it. A worker waits like any other program, and then goes on */
 int fsops_waiting(const char *real) { int w = waits ? waits(real) : 0; return w == 2 && gettid() != getpid() ? 0 : w; }
@@ -890,6 +892,7 @@ static int room_for(FsJob *j) {
     int ok = j->total <= left && left - j->total >= keep;
     j->counted = ok;
     pthread_mutex_unlock(&room_mu);
+    if (!ok && broken && broken(dir)) { seterr(j->error, sizeof j->error, "fs.safeDiskErrors"); return -1; }
     if (!ok && j->cloud) lerr_set(j->error, sizeof j->error, "fs.noRoomForCloud", "need", lerr_int((long long)j->total), "free", lerr_int((long long)left), "keep", lerr_int((long long)keep), NULL);
     else if (!ok) lerr_set(j->error, sizeof j->error, "fs.noRoom", "need", lerr_int((long long)j->total), "free", lerr_int((long long)left), NULL);
     return ok ? 0 : -1;

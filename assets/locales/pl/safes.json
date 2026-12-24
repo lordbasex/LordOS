@@ -63,6 +63,8 @@
   "room.wait.body": "Dysk jest pełny. To, co jest w nim zapisywane, czeka i nic nie przepada. Usuń lub przenieś pliki z dysku, a sejf sam ruszy dalej.",
   "room.grows.title": "Robienie miejsca w „{name}”…",
   "room.grows.body": "To, co jest zapisywane, chwilę czeka i samo rusza dalej. Na wolnym dysku trwa to dłużej.",
+  "room.broken.title": "„{name}” nie może się już powiększyć",
+  "room.broken.body": "Dysk, na którym się znajduje, ma błędy, jak po wyjęciu bez wysunięcia. Zawartość sejfu nadal można otworzyć. Skopiuj ważne rzeczy na inny dysk, zanim zaczniesz dalej używać tego.",
   "room.goes.title": "Sejf „{name}” działa dalej",
   "room.goes.body": "Na dysku znów jest miejsce.",
   "ways.title": "Sposoby otwierania „{name}”",

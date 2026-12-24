@@ -63,6 +63,8 @@
   "room.wait.body": "The disk is full. What is being saved in it waits, and nothing is lost. Delete or move files from the disk and it goes on by itself.",
   "room.grows.title": "Making room in “{name}”…",
   "room.grows.body": "What is being saved in it waits a moment and goes on by itself. On a slow disk it takes longer.",
+  "room.broken.title": "“{name}” can't get any larger",
+  "room.broken.body": "The disk that holds it has errors, as when it is pulled out without ejecting it. What is in the safe can still be opened. Copy what matters to another disk before going on with this one.",
   "room.goes.title": "“{name}” goes on",
   "room.goes.body": "There is space on the disk again.",
   "ways.title": "Ways to open “{name}”",

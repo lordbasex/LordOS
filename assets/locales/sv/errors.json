@@ -283,6 +283,7 @@
   "fs.watchRemote": "Ändringar i moln- och nätverksmappar kan inte följas; mappen listas om i stället",
   "fs.waiting": "Det finns inget utrymme på disken. Försök igen när det finns",
   "fs.growing": "Kassaskåpet gör plats. Försök igen om en stund",
+  "fs.safeDiskErrors": "Disken med det här kassaskåpet har fel, så det kan inte bli större",
   "fs.fat32TooLarge": "”{name}” är {size}. Disken använder FAT32, som bara rymmer filer mindre än 4 GB. Formatera den som exFAT eller ext4 för att lägga större filer på den.",
   "fs.noRoom": "Inte tillräckligt med utrymme på disken: {need} behövs, {free} ledigt",
   "fs.halfCopyLeft": "{reason}. En ofullständig kopia finns kvar: den kunde inte tas bort",

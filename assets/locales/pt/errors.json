@@ -283,6 +283,7 @@
   "fs.watchRemote": "Não é possível acompanhar as alterações em pastas da nuvem ou de rede; a pasta é listada de novo em vez disso",
   "fs.waiting": "Não há espaço no disco. Tente de novo quando houver",
   "fs.growing": "O cofre está abrindo espaço. Tente de novo em um momento",
+  "fs.safeDiskErrors": "O disco onde está este cofre tem erros, então ele não pode crescer mais",
   "fs.fat32TooLarge": "“{name}” tem {size}. Este disco usa FAT32, que só aceita arquivos com menos de 4 GB. Formate-o como exFAT ou ext4 para guardar arquivos maiores.",
   "fs.noRoom": "Não há espaço suficiente no disco: são necessários {need} e há {free} livres",
   "fs.halfCopyLeft": "{reason}. Ficou uma cópia incompleta que não pôde ser apagada",

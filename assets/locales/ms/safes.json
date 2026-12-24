@@ -63,6 +63,8 @@
   "room.wait.body": "Cakera penuh. Apa yang sedang disimpan di dalamnya menunggu, dan tiada apa-apa yang hilang. Padam atau alihkan fail daripada cakera dan ia akan bersambung sendiri.",
   "room.grows.title": "Menyediakan ruang dalam “{name}”…",
   "room.grows.body": "Yang sedang disimpan menunggu sebentar dan bersambung sendiri. Pada cakera yang perlahan ia lebih lama.",
+  "room.broken.title": "“{name}” tidak boleh membesar lagi",
+  "room.broken.body": "Cakera yang menyimpannya mempunyai ralat, seperti apabila dicabut tanpa dikeluarkan. Isi peti besi masih boleh dibuka. Salin yang penting ke cakera lain sebelum meneruskan dengan cakera ini.",
   "room.goes.title": "“{name}” bersambung",
   "room.goes.body": "Ada ruang semula pada cakera.",
   "ways.title": "Cara membuka “{name}”",

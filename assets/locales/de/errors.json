@@ -283,6 +283,7 @@
   "fs.watchRemote": "Änderungen in Cloud- und Netzwerkordnern können nicht verfolgt werden; der Ordner wird stattdessen neu aufgelistet",
   "fs.waiting": "Auf dem Laufwerk ist kein Platz. Versuche es erneut, sobald Platz ist",
   "fs.growing": "Im Tresor wird gerade Platz gemacht. Versuche es gleich noch einmal",
+  "fs.safeDiskErrors": "Der Datenträger mit diesem Tresor hat Fehler, deshalb kann er nicht weiter wachsen",
   "fs.fat32TooLarge": "„{name}“ ist {size} groß. Dieses Laufwerk nutzt FAT32, das nur Dateien unter 4 GB aufnimmt. Formatiere es als exFAT oder ext4, um größere Dateien darauf zu speichern.",
   "fs.noRoom": "Nicht genug Platz auf dem Laufwerk: {need} nötig, {free} frei",
   "fs.halfCopyLeft": "{reason}. Eine unvollständige Kopie ist noch da: Sie konnte nicht gelöscht werden",

@@ -283,6 +283,7 @@
   "fs.watchRemote": "Bulut ve ağ klasörlerindeki değişiklikler izlenemez; bunun yerine klasör yeniden listelenir",
   "fs.waiting": "Diskte yer yok. Yer olunca yeniden deneyin",
   "fs.growing": "Kasa yer açıyor. Birazdan yeniden deneyin",
+  "fs.safeDiskErrors": "Bu kasanın bulunduğu diskte hatalar var, bu yüzden kasa daha fazla büyüyemez",
   "fs.fat32TooLarge": "“{name}” {size} boyutunda. Bu disk, yalnızca 4 GB’tan küçük dosyaları alan FAT32 kullanıyor. Daha büyük dosyalar için exFAT veya ext4 olarak biçimlendirin.",
   "fs.noRoom": "Diskte yeterli yer yok: {need} gerekli, {free} boş",
   "fs.halfCopyLeft": "{reason}. Tamamlanmamış bir kopya kaldı: silinemedi",

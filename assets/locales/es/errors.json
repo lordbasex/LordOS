@@ -283,6 +283,7 @@
   "fs.watchRemote": "No se pueden seguir los cambios en carpetas de la nube o de red; la carpeta se vuelve a listar en su lugar",
   "fs.waiting": "No hay espacio en el disco. Probá de nuevo cuando haya",
   "fs.growing": "La caja fuerte está haciendo lugar. Probá de nuevo en un momento",
+  "fs.safeDiskErrors": "El disco donde está esta caja fuerte tiene errores, así que no puede crecer más",
   "fs.fat32TooLarge": "«{name}» pesa {size}. Este disco usa FAT32, que solo admite archivos de menos de 4 GB. Formatealo como exFAT o ext4 para guardar archivos más grandes.",
   "fs.noRoom": "No hay espacio suficiente en el disco: hacen falta {need} y hay {free} libres",
   "fs.halfCopyLeft": "{reason}. Quedó una copia incompleta que no se pudo borrar",

@@ -63,6 +63,8 @@
   "room.wait.body": "El disco está lleno. Lo que se está guardando en ella espera y no se pierde nada. Borrá o mové archivos del disco y sigue sola.",
   "room.grows.title": "Haciendo lugar en “{name}”…",
   "room.grows.body": "Lo que se está guardando espera un momento y sigue solo. En un disco lento tarda más.",
+  "room.broken.title": "“{name}” no puede crecer más",
+  "room.broken.body": "El disco donde está tiene errores, como cuando se saca sin expulsarlo. Lo que hay en la caja fuerte todavía se puede abrir. Copiá lo importante a otro disco antes de seguir con este.",
   "room.goes.title": "“{name}” sigue",
   "room.goes.body": "Ya hay espacio en el disco.",
   "ways.title": "Formas de abrir “{name}”",

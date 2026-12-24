@@ -63,6 +63,8 @@
   "room.wait.body": "Das Laufwerk ist voll. Was gerade darin gesichert wird, wartet, und nichts geht verloren. Lösche oder verschiebe Dateien vom Laufwerk, dann geht es von selbst weiter.",
   "room.grows.title": "In „{name}“ wird Platz gemacht …",
   "room.grows.body": "Was gerade gesichert wird, wartet kurz und geht von selbst weiter. Auf einem langsamen Datenträger dauert es länger.",
+  "room.broken.title": "„{name}“ kann nicht weiter wachsen",
+  "room.broken.body": "Der Datenträger, auf dem er liegt, hat Fehler, etwa weil er ohne Auswerfen abgezogen wurde. Der Inhalt des Tresors lässt sich noch öffnen. Kopiere Wichtiges auf einen anderen Datenträger, bevor du mit diesem weitermachst.",
   "room.goes.title": "„{name}“ läuft weiter",
   "room.goes.body": "Auf dem Laufwerk ist wieder Platz.",
   "ways.title": "Wege, „{name}“ zu öffnen",

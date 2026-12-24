@@ -63,6 +63,8 @@
   "room.wait.body": "Discul este plin. Ce se salvează în el așteaptă și nu se pierde nimic. Ștergeți sau mutați fișiere de pe disc și va continua singur.",
   "room.grows.title": "Se face loc în „{name}”…",
   "room.grows.body": "Ce se salvează așteaptă puțin și continuă singur. Pe un disc lent durează mai mult.",
+  "room.broken.title": "„{name}” nu mai poate crește",
+  "room.broken.body": "Discul pe care se află are erori, ca atunci când este scos fără ejectare. Ce este în seif se poate deschide în continuare. Copiați ce contează pe alt disc înainte de a continua cu acesta.",
   "room.goes.title": "„{name}” continuă",
   "room.goes.body": "Există din nou spațiu pe disc.",
   "ways.title": "Moduri de a deschide „{name}”",

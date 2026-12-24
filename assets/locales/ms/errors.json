@@ -283,6 +283,7 @@
   "fs.watchRemote": "Perubahan dalam folder awan dan rangkaian tidak dapat diikuti; folder akan disenaraikan semula sebagai gantinya",
   "fs.waiting": "Tiada ruang pada cakera. Cuba lagi apabila ada",
   "fs.growing": "Peti besi sedang menyediakan ruang. Cuba lagi sebentar lagi",
+  "fs.safeDiskErrors": "Cakera yang menyimpan peti besi ini mempunyai ralat, jadi ia tidak boleh membesar lagi",
   "fs.fat32TooLarge": "“{name}” bersaiz {size}. Cakera ini menggunakan FAT32, yang hanya memuatkan fail lebih kecil daripada 4 GB. Format sebagai exFAT atau ext4 untuk menyimpan fail yang lebih besar.",
   "fs.noRoom": "Ruang cakera tidak mencukupi: perlu {need}, kosong {free}",
   "fs.halfCopyLeft": "{reason}. Salinan yang tidak lengkap masih ada kerana tidak dapat dipadamkan",

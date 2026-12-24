@@ -360,6 +360,8 @@ room('waiting');
 check('waiting: it takes its place, and stays', JSON.stringify(notices()) === '[["safes.room.wait.title",true]]', JSON.stringify(notices()));
 room('goes');
 check('and it goes on', JSON.stringify(notices()) === '[["safes.room.goes.title",false]]', JSON.stringify(notices()));
+room('broken');
+check('its disk has errors: said, and it stays', JSON.stringify(notices()) === '[["safes.room.broken.title",true]]', JSON.stringify(notices()));
 room('waiting'); room('closed');
 check('closed: nothing left on the screen', !notices().length, JSON.stringify(notices()));
 // it grows and programs wait: said only when it is long enough to be noticed, once for several waits, and gone a while after the last

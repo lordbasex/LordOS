@@ -63,6 +63,8 @@
   "room.wait.body": "Il disco è pieno. Ciò che si sta salvando al suo interno aspetta e non si perde nulla. Elimina o sposta file dal disco e continuerà da sola.",
   "room.grows.title": "Si sta facendo spazio in “{name}”…",
   "room.grows.body": "Ciò che si sta salvando aspetta un momento e riprende da solo. Su un disco lento ci vuole di più.",
+  "room.broken.title": "“{name}” non può crescere di più",
+  "room.broken.body": "Il disco che la contiene ha errori, come quando viene tolto senza espellerlo. Il contenuto della cassaforte si può ancora aprire. Copia ciò che conta su un altro disco prima di continuare con questo.",
   "room.goes.title": "“{name}” continua",
   "room.goes.body": "C’è di nuovo spazio sul disco.",
   "ways.title": "Modi per aprire “{name}”",

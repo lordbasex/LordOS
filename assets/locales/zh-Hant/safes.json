@@ -63,6 +63,8 @@
   "room.wait.body": "磁碟已滿。正在存入其中的內容會等待，不會遺失。從磁碟刪除或移走一些檔案後，它會自動繼續。",
   "room.grows.title": "正在為「{name}」騰出空間…",
   "room.grows.body": "正在儲存的內容會稍候片刻，然後自動繼續。在較慢的磁碟上需要更久。",
+  "room.broken.title": "「{name}」無法再變大",
+  "room.broken.body": "存放它的磁碟有錯誤，例如未退出就拔出時會這樣。保險箱裡的內容仍可打開。繼續使用這個磁碟之前，請把重要內容複製到另一個磁碟。",
   "room.goes.title": "「{name}」已繼續",
   "room.goes.body": "磁碟又有空間了。",
   "ways.title": "「{name}」的開啟方式",

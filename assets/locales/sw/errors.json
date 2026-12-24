@@ -283,6 +283,7 @@
   "fs.watchRemote": "Mabadiliko katika folda za wingu na mtandao hayawezi kufuatiliwa; badala yake folda inaorodheshwa upya",
   "fs.waiting": "Hakuna nafasi kwenye diski. Jaribu tena ikipatikana",
   "fs.growing": "Sefu inatengeneza nafasi. Jaribu tena baada ya muda mfupi",
+  "fs.safeDiskErrors": "Diski yenye sefu hii ina hitilafu, kwa hiyo haiwezi kukua zaidi",
   "fs.fat32TooLarge": "“{name}” ina ukubwa wa {size}. Diski hii inatumia FAT32, ambayo huhifadhi faili ndogo kuliko GB 4 pekee. Iumbize kama exFAT au ext4 ili kuweka faili kubwa zaidi.",
   "fs.noRoom": "Hakuna nafasi ya kutosha kwenye diski: inahitajika {need}, iliyo wazi {free}",
   "fs.halfCopyLeft": "{reason}. Nakala isiyokamilika imebaki: haikuweza kufutwa",

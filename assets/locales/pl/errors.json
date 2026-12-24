@@ -283,6 +283,7 @@
   "fs.watchRemote": "Nie można śledzić zmian w folderach w chmurze i sieciowych; zamiast tego folder jest wyświetlany ponownie",
   "fs.waiting": "Na dysku nie ma miejsca. Spróbuj ponownie, gdy będzie",
   "fs.growing": "Sejf robi miejsce. Spróbuj ponownie za chwilę",
+  "fs.safeDiskErrors": "Dysk z tym sejfem ma błędy, więc sejf nie może się już powiększyć",
   "fs.fat32TooLarge": "„{name}” ma {size}. Ten dysk używa FAT32, który mieści tylko pliki mniejsze niż 4 GB. Sformatuj go jako exFAT lub ext4, aby zapisywać większe pliki.",
   "fs.noRoom": "Za mało miejsca na dysku: potrzeba {need}, wolne {free}",
   "fs.halfCopyLeft": "{reason}. Pozostała niepełna kopia, której nie udało się usunąć",

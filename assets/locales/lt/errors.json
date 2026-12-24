@@ -283,6 +283,7 @@
   "fs.watchRemote": "Debesies ir tinklo aplankų pakeitimų sekti negalima; vietoj to aplankas išvardijamas iš naujo",
   "fs.waiting": "Diske nėra vietos. Bandykite dar kartą, kai jos bus",
   "fs.growing": "Seifas ruošia vietą. Po akimirkos bandykite dar kartą",
+  "fs.safeDiskErrors": "Diske su šiuo seifu yra klaidų, todėl jis nebegali didėti",
   "fs.fat32TooLarge": "„{name}“ užima {size}. Šis diskas naudoja FAT32, kuriame telpa tik mažesni nei 4 GB failai. Suženklinkite jį kaip exFAT arba ext4, kad tilptų didesni failai.",
   "fs.noRoom": "Diske nepakanka vietos: reikia {need}, laisva {free}",
   "fs.halfCopyLeft": "{reason}. Liko nebaigta kopija: jos nepavyko ištrinti",

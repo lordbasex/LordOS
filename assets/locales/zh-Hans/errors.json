@@ -283,6 +283,7 @@
   "fs.watchRemote": "无法跟踪云端和网络文件夹中的更改;将改为重新列出该文件夹",
   "fs.waiting": "磁盘没有空间。有空间后请重试",
   "fs.growing": "保险箱正在腾出空间。请稍后再试",
+  "fs.safeDiskErrors": "存放这个保险箱的磁盘有错误，因此它无法再变大",
   "fs.fat32TooLarge": "“{name}”大小为 {size}。此磁盘使用 FAT32，只能存放小于 4 GB 的文件。请将其格式化为 exFAT 或 ext4 以存放更大的文件。",
   "fs.noRoom": "磁盘空间不足：需要 {need}，可用 {free}",
   "fs.halfCopyLeft": "{reason}。留下了一份不完整的副本，无法删除",

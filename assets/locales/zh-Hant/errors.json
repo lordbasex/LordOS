@@ -283,6 +283,7 @@
   "fs.watchRemote": "無法追蹤雲端和網路資料夾中的變更;將改為重新列出該資料夾",
   "fs.waiting": "磁碟沒有空間。有空間後請再試一次",
   "fs.growing": "保險箱正在騰出空間。請稍後再試",
+  "fs.safeDiskErrors": "存放這個保險箱的磁碟有錯誤，因此它無法再變大",
   "fs.fat32TooLarge": "「{name}」大小為 {size}。此磁碟使用 FAT32，只能存放小於 4 GB 的檔案。請將其格式化為 exFAT 或 ext4 以存放更大的檔案。",
   "fs.noRoom": "磁碟空間不足：需要 {need}，可用 {free}",
   "fs.halfCopyLeft": "{reason}。留下了一份不完整的副本，無法刪除",

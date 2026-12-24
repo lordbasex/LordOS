@@ -283,6 +283,7 @@
   "fs.watchRemote": "A felhő- és hálózati mappák változásai nem követhetők; helyette a mappa újra listázódik",
   "fs.waiting": "Nincs hely a lemezen. Próbáld újra, ha lesz",
   "fs.growing": "A széf helyet készít. Próbáld újra egy pillanat múlva",
+  "fs.safeDiskErrors": "A széfet tároló lemezen hibák vannak, ezért a széf nem tud tovább nőni",
   "fs.fat32TooLarge": "A(z) „{name}” mérete {size}. Ez a lemez FAT32 fájlrendszerű, amely csak 4 GB-nál kisebb fájlokat tárol. Nagyobb fájlokhoz formázza exFAT vagy ext4 fájlrendszerre.",
   "fs.noRoom": "Nincs elég hely a lemezen: {need} szükséges, {free} szabad",
   "fs.halfCopyLeft": "{reason}. Egy hiányos másolat ott maradt: nem sikerült törölni",

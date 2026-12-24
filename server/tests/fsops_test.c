@@ -529,6 +529,7 @@ static void test_copy_engine(void) {
 
 /* ---- 2026-12-24: files with holes, room, FAT32's limit, a plugged-in disk's pace, what a stopped move leaves ---- */
 extern int fsops_test_holes, fsops_test_fat32, fsops_test_slow, fsops_test_cloud;
+static int waits_for_any(const char *real) { return real[0] == '/'; }
 static double grows_by(const char *real) { (void)real; return 1ll << 30; }
 extern int64_t fsops_test_free;
 extern void (*fsops_test_begin)(void);
@@ -692,6 +693,10 @@ static void test_copy_sparse(void) {
     int w0[3]; memcpy(w0, fsops_test_ways, sizeof w0);
     CHECK(job_end_counts(fsjob_start(s, d, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 0);
     CHECK(!strncmp(err, "fs.noRoom ", 10) && lerr_param(err, "need", ne, sizeof ne) && atoll(ne) == L[1].size && lerr_param(err, "free", fr, sizeof fr) && atoll(fr) == 2 << 20);
+    /* in a safe whose disk has errors it isn't for want of space, and that is what is said */
+    fsops_set_broken(waits_for_any);
+    CHECK(job_end_counts(fsjob_start(s, d, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 0 && !strcmp(err, "fs.safeDiskErrors"));
+    fsops_set_broken(NULL);
     CHECK(by == 0 && full_calls == 0 && !memcmp(w0, fsops_test_ways, sizeof w0) && lstat(d, &b) && errno == ENOENT);
     fsops_test_write = write;
     /* and a safe that grows has room for what it can still get longer by, not only for what is free inside now */

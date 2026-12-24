@@ -63,6 +63,8 @@
   "room.wait.body": "A lemez megtelt. Amit éppen bele mentenek, várakozik, és semmi sem vész el. Törölj vagy helyezz át fájlokat a lemezről, és magától folytatja.",
   "room.grows.title": "Helykészítés itt: „{name}”…",
   "room.grows.body": "Amit éppen mentesz, vár egy kicsit, majd magától folytatódik. Lassú lemezen tovább tart.",
+  "room.broken.title": "A(z) „{name}” nem tud tovább nőni",
+  "room.broken.body": "A lemezen, amelyen van, hibák vannak, mint amikor kiadás nélkül húzzák ki. A széf tartalma még megnyitható. Másold a fontosat egy másik lemezre, mielőtt ezzel folytatod.",
   "room.goes.title": "A(z) „{name}” folytatja",
   "room.goes.body": "Újra van hely a lemezen.",
   "ways.title": "A(z) „{name}” megnyitási módjai",

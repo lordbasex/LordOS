@@ -214,6 +214,16 @@ int main(void) {
     UNTIL(file_len() > l);
     check(file_len() > l, "and it goes on when there is");
 
+    /* the disk below turned read-only (a stick that was pulled out, with errors): it can't be opened to write, it doesn't grow, and that is said once and is nobody's lack of space */
+    opened(400 * MB, 3 * GB); holes = 0; is_open = 0; safegrow_look(); pump(300); is_open = 1; safegrow_look(); pump(100);
+    check(!safegrow_broken("/media/ana/Papers") && safegrow_more("/media/ana/Papers") > 0, "it is fine");
+    safegrow_read_only = 1; told[0] = 0;
+    pthread_mutex_lock(&mu); used = inside_len - 20 * MB; pthread_mutex_unlock(&mu);
+    UNTIL(strstr(told, "broken"));
+    check(!strcmp(told, "broken ") && safegrow_broken("/media/ana/Papers/a") && !safegrow_broken("/media/ana") && safegrow_more("/media/ana/Papers") == 0, "%s", told);
+    pump(400); check(!strcmp(told, "broken "), "once: %s", told);
+    safegrow_read_only = 0;
+
     /* root can't, or says something that can't be */
     static const char *const how[] = { "", "in use", "no helper", "a number that isn't one", "less than there was" };
     for (int r = 1; r <= 4; r++) {

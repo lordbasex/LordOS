@@ -283,6 +283,7 @@
   "fs.watchRemote": "Modificările din dosarele din cloud și de rețea nu pot fi urmărite; în schimb, dosarul este listat din nou",
   "fs.waiting": "Nu există spațiu pe disc. Încercați din nou când va fi",
   "fs.growing": "Seiful face loc. Încercați din nou imediat",
+  "fs.safeDiskErrors": "Discul pe care se află acest seif are erori, așa că nu mai poate crește",
   "fs.fat32TooLarge": "„{name}” are {size}. Acest disc folosește FAT32, care acceptă doar fișiere mai mici de 4 GB. Formatați-l ca exFAT sau ext4 pentru fișiere mai mari.",
   "fs.noRoom": "Spațiu insuficient pe disc: sunt necesari {need}, liberi {free}",
   "fs.halfCopyLeft": "{reason}. A rămas o copie incompletă, care nu a putut fi ștearsă",

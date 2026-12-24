@@ -283,6 +283,7 @@
   "fs.watchRemote": "Pilvi- ja verkkokansioiden muutoksia ei voi seurata; kansio listataan sen sijaan uudelleen",
   "fs.waiting": "Levyllä ei ole tilaa. Yritä uudelleen, kun tilaa on",
   "fs.growing": "Kassakaappi tekee tilaa. Yritä hetken kuluttua uudelleen",
+  "fs.safeDiskErrors": "Tämän kassakaapin levyllä on virheitä, joten kassakaappi ei voi enää kasvaa",
   "fs.fat32TooLarge": "”{name}” on kooltaan {size}. Tällä levyllä on FAT32, johon mahtuu vain alle 4 Gt:n tiedostoja. Alusta se exFAT- tai ext4-muotoon, jos haluat tallentaa suurempia tiedostoja.",
   "fs.noRoom": "Levyllä ei ole tarpeeksi tilaa: tarvitaan {need}, vapaana {free}",
   "fs.halfCopyLeft": "{reason}. Keskeneräinen kopio jäi levylle: sitä ei voitu poistaa",

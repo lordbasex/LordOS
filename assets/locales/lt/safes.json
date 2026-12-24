@@ -63,6 +63,8 @@
   "room.wait.body": "Diskas pilnas. Tai, kas jame įrašoma, laukia, ir niekas neprarandama. Ištrinkite arba perkelkite failus iš disko ir jis tęs pats.",
   "room.grows.title": "„{name}“ ruošiama vieta…",
   "room.grows.body": "Tai, kas įrašoma, trumpai palaukia ir tęsiasi savaime. Lėtame diske trunka ilgiau.",
+  "room.broken.title": "„{name}“ nebegali didėti",
+  "room.broken.body": "Diske, kuriame jis yra, yra klaidų, kaip ištraukus jį neišstūmus. Seifo turinį dar galima atverti. Prieš tęsdami darbą su šiuo disku, svarbius failus nukopijuokite į kitą.",
   "room.goes.title": "„{name}“ tęsia",
   "room.goes.body": "Diske vėl yra vietos.",
   "ways.title": "„{name}“ atidarymo būdai",

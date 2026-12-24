@@ -63,6 +63,8 @@
   "room.wait.body": "El disc és ple. El que s’hi està desant espera i no es perd res. Suprimeix o mou fitxers del disc i continuarà sola.",
   "room.grows.title": "S’està fent lloc a «{name}»…",
   "room.grows.body": "El que s’hi està desant espera un moment i continua sol. En un disc lent triga més.",
+  "room.broken.title": "«{name}» no pot créixer més",
+  "room.broken.body": "El disc on és té errors, com quan es treu sense expulsar-lo. El que hi ha a la caixa forta encara es pot obrir. Copieu el que importi en un altre disc abans de continuar amb aquest.",
   "room.goes.title": "«{name}» continua",
   "room.goes.body": "Torna a haver-hi espai al disc.",
   "ways.title": "Maneres d’obrir «{name}»",

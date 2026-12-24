@@ -61,6 +61,7 @@
 //   'low' { path, left }   the disk that holds an open safe's file has under 2 GB left
 //   'waiting' { path }     that disk is about to fill: who writes in the safe waits. lord.fs answers `fs.waiting` there meanwhile
 //   'growing' { path }     its file is being made longer: who writes in it waits, and lord.fs's synchronous calls answer `fs.growing`   'grown' { path }   they go on
+//   'broken' { path }      the disk that holds it turned read-only (errors): it can't get any larger. Once
 //   'goes' { path }        there is room again, and they went on
 //
 // Hands: create, open, close, addWay, removeWay, newRecovery, shrink, rescue, cancelRescue, dropRescued, keepRescued and setClosing are the person's only: they belong on

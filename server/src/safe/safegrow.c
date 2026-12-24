@@ -35,7 +35,7 @@ typedef struct {
     int ready;                          /* looked at once, and with room ahead if there can be */
     int exact;
     int pauses; double paused, longest, flushed, since;     /* how often and how long who writes waited for it, in ms; since: it waits now */
-    int grown;
+    int grown, broken;                             /* broken: 1 the disk below turned read-only; 2 and it was said */
     int kind, full, tight;              /* full: the disk below had no room for more. kind: what a longer file costs there */
     SafeOpen s;
     uint64_t len, avail, want;
@@ -88,8 +88,14 @@ int (*safegrow_holes)(const char *file) = holes_of;
 /* ---- the file ---- */
 
 /* the safe's own, by the path the kernel has for it and checked by its number */
+#ifdef SAFE_TEST
+int safegrow_read_only;                     /* as if the kernel had found errors in the disk that holds it */
+#endif
 int safegrow_open_file(const SafeOpen *s) {
     struct stat st;
+#ifdef SAFE_TEST
+    if (safegrow_read_only) { errno = EROFS; return -1; }
+#endif
     int fd = s->file[0] ? open(s->file, O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC) : -1;
     if (fd < 0) return -1;
     errno = ESTALE;
@@ -243,7 +249,8 @@ static void *follow(void *arg) {
         int ok = x->ask != A_NONE && answer(x) && x->len >= to;
         if (!ok && !e && !x->gone && !x->holding) { ask(x); ok = answer(x); }
         if (ok) x->grown++;
-        if (e) { fprintf(stderr, "safes: one couldn't be made longer: %s\n", strerror(-e)); if (e == -ENOSPC || e == -EFBIG) x->full = 1; }
+        if (e) { fprintf(stderr, "safes: one couldn't be made longer: %s\n", strerror(-e)); if (e == -ENOSPC || e == -EFBIG) x->full = 1; if (e == -EROFS) { x->full = 1; if (!x->broken) { x->broken = 1; wake(); } } }
+        else if (ok) x->broken = 0;
         if (!ok && !x->gone) again = clock_ms() + (e ? 5000 : 300);
         pthread_cond_broadcast(&cv);
     }
@@ -310,7 +317,10 @@ void safegrow_look(void) {
 
 void safegrow_tick(void) {
     if (__atomic_exchange_n(&low_below, 0, __ATOMIC_ACQ_REL)) safewait_look();
+    static SafeOpen bad[SAFE_OPEN_MAX * 2];
+    int nbad = 0;
     pthread_mutex_lock(&mu);
+    for (int i = 0; i < SAFE_OPEN_MAX * 2; i++) if (g[i].used && !g[i].gone && g[i].broken == 1) { g[i].broken = 2; bad[nbad++] = g[i].s; }
     for (int i = 0; i < SAFE_OPEN_MAX * 2; i++) {
         Grow *x = &g[i];
         char a[80];
@@ -321,6 +331,7 @@ void safegrow_tick(void) {
     }
     pthread_cond_broadcast(&cv);
     pthread_mutex_unlock(&mu);
+    for (int i = 0; tell && i < nbad; i++) tell("broken", &bad[i], 0);
 }
 
 int safegrow_reply(int id, const char *kind, const char *text) {
@@ -365,6 +376,14 @@ static Grow *with(const char *real) {
     return NULL;
 }
 
+int safegrow_broken(const char *real) {
+    pthread_mutex_lock(&mu);
+    const Grow *x = with(real);
+    int r = x && x->broken;
+    pthread_mutex_unlock(&mu);
+    return r;
+}
+
 int safegrow_waits(const char *real) {
     pthread_mutex_lock(&mu);
     const Grow *x = with(real);
@@ -376,7 +395,7 @@ int safegrow_waits(const char *real) {
 double safegrow_more(const char *real) {
     pthread_mutex_lock(&mu);
     const Grow *x = with(real);
-    double r = x && x->s.max > x->len ? (double)(x->s.max - x->len) * x->fs : 0;
+    double r = x && !x->broken && x->s.max > x->len ? (double)(x->s.max - x->len) * x->fs : 0;
     pthread_mutex_unlock(&mu);
     return r;
 }

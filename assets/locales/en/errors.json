@@ -283,6 +283,7 @@
   "fs.watchRemote": "Changes in cloud and network folders can't be followed; the folder is listed again instead",
   "fs.waiting": "There is no space on the disk. Try again once there is",
   "fs.growing": "The safe is making room. Try again in a moment",
+  "fs.safeDiskErrors": "The disk that holds this safe has errors, so the safe can't get any larger",
   "fs.fat32TooLarge": "“{name}” is {size}. This disk uses FAT32, which only holds files smaller than 4 GB. Format it as exFAT or ext4 to put larger files on it.",
   "fs.noRoom": "Not enough space on the disk: {need} needed, {free} free",
   "fs.halfCopyLeft": "{reason}. An incomplete copy is still there: it could not be deleted",

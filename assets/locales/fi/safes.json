@@ -63,6 +63,8 @@
   "room.wait.body": "Levy on täynnä. Siihen tallennettava odottaa, eikä mitään katoa. Poista tai siirrä tiedostoja levyltä, niin se jatkaa itsestään.",
   "room.grows.title": "Tehdään tilaa: ”{name}”…",
   "room.grows.body": "Tallennettava odottaa hetken ja jatkuu itsestään. Hitaalla levyllä kestää kauemmin.",
+  "room.broken.title": "”{name}” ei voi enää kasvaa",
+  "room.broken.body": "Levyllä, jolla se on, on virheitä, kuten silloin kun se irrotetaan poistamatta sitä ensin. Kassakaapin sisällön voi vielä avata. Kopioi tärkeät toiselle levylle ennen kuin jatkat tämän käyttöä.",
   "room.goes.title": "”{name}” jatkaa",
   "room.goes.body": "Levyllä on taas tilaa.",
   "ways.title": "Tavat avata ”{name}”",

@@ -63,6 +63,8 @@
   "room.wait.body": "Diski imejaa. Kinachohifadhiwa ndani yake kinasubiri, na hakuna kinachopotea. Futa au hamisha faili kutoka kwenye diski na itaendelea yenyewe.",
   "room.grows.title": "Inatengeneza nafasi katika “{name}”…",
   "room.grows.body": "Kinachohifadhiwa kinasubiri kidogo na kuendelea chenyewe. Kwenye diski ya polepole huchukua muda zaidi.",
+  "room.broken.title": "“{name}” haiwezi kukua zaidi",
+  "room.broken.body": "Diski iliyo nayo ina hitilafu, kama inapochomolewa bila kuondolewa. Vilivyomo kwenye sefu bado vinaweza kufunguliwa. Nakili vilivyo muhimu kwenye diski nyingine kabla ya kuendelea na hii.",
   "room.goes.title": "“{name}” inaendelea",
   "room.goes.body": "Kuna nafasi tena kwenye diski.",
   "ways.title": "Njia za kufungua “{name}”",

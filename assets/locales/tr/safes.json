@@ -63,6 +63,8 @@
   "room.wait.body": "Disk dolu. İçine kaydedilenler bekliyor ve hiçbir şey kaybolmuyor. Diskten dosya silin veya taşıyın, kendiliğinden devam eder.",
   "room.grows.title": "“{name}” içinde yer açılıyor…",
   "room.grows.body": "Kaydedilenler biraz bekler ve kendiliğinden devam eder. Yavaş bir diskte daha uzun sürer.",
+  "room.broken.title": "“{name}” daha fazla büyüyemez",
+  "room.broken.body": "Bulunduğu diskte hatalar var; çıkarmadan çekildiğinde olduğu gibi. Kasadakiler hâlâ açılabilir. Bu diskle devam etmeden önce önemli olanları başka bir diske kopyalayın.",
   "room.goes.title": "“{name}” devam ediyor",
   "room.goes.body": "Diskte yeniden yer var.",
   "ways.title": "“{name}” için açma yolları",

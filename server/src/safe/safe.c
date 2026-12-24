@@ -1353,6 +1353,7 @@ int safe_start(void (*fn)(int id, const char *what, const char *json)) {
     safewait_start(wait_tell);
     safelist_remote = fsops_remote_path;
     fsops_set_growing(safegrow_more, safegrow_room);
+    fsops_set_broken(safegrow_broken);
     say = fn;
     safelist_refresh();
     safegrow_start(wake, wait_tell);

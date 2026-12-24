@@ -1049,6 +1049,8 @@ that was cut short isn't opened: ext4's own size is compared with the file's bef
 - A program that asks for all its space first, and for more than there is ahead, is told that there isn't (`fallocate`). LordOS's own copies ask for it before they start.
 - A program that writes several hundred MB in an instant could still find it full: every look is 50 ms from the last. On FAT32, exFAT and NTFS, where a longer file is written whole, who writes a lot waits for seconds at a time.
 - FAT32: 4 GB for each safe, as before.
+- A stick that was pulled out while something was written in it may have errors of its own. The kernel turns it read-only at the first one it reads: the safe opens, and what is in it can be read, but it can't grow, and the desktop says that and not that there is no space. On exFAT the safe may not show
+  at all until the stick is repaired (4 to 9 of 1,000 simulated cuts). LordOS doesn't repair sticks yet.
 - After deleting things the file stays as long as it was. Make It Smaller is for that.
 
 **A damaged safe.** When it opens, `e2fsck -p` repairs what can't lose anything. When it can't, the safe isn't opened and the person is told, and from then on it is left alone: a later opening doesn't run it again, and not a byte of the file

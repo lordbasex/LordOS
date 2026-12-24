@@ -63,6 +63,8 @@
   "room.wait.body": "Disk penuh. Yang sedang disimpan di dalamnya menunggu, dan tidak ada yang hilang. Hapus atau pindahkan file dari disk dan ia akan lanjut sendiri.",
   "room.grows.title": "Menyiapkan ruang di “{name}”…",
   "room.grows.body": "Yang sedang disimpan menunggu sebentar lalu lanjut sendiri. Di disk yang lambat butuh waktu lebih lama.",
+  "room.broken.title": "“{name}” tidak bisa bertambah besar lagi",
+  "room.broken.body": "Disk tempatnya berada mengalami kesalahan, seperti saat dicabut tanpa dikeluarkan. Isi brankas masih bisa dibuka. Salin yang penting ke disk lain sebelum melanjutkan dengan disk ini.",
   "room.goes.title": "“{name}” berlanjut",
   "room.goes.body": "Ada ruang lagi di disk.",
   "ways.title": "Cara membuka “{name}”",

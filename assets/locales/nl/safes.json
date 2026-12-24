@@ -63,6 +63,8 @@
   "room.wait.body": "De schijf is vol. Wat erin wordt opgeslagen wacht, en er gaat niets verloren. Verwijder of verplaats bestanden van de schijf en hij gaat vanzelf verder.",
   "room.grows.title": "Ruimte maken in “{name}”…",
   "room.grows.body": "Wat wordt opgeslagen wacht even en gaat vanzelf verder. Op een trage schijf duurt het langer.",
+  "room.broken.title": "“{name}” kan niet groter worden",
+  "room.broken.body": "De schijf waarop hij staat heeft fouten, zoals na lostrekken zonder uitwerpen. De inhoud van de kluis kan nog worden geopend. Kopieer wat belangrijk is naar een andere schijf voordat je met deze verdergaat.",
   "room.goes.title": "‘{name}’ gaat verder",
   "room.goes.body": "Er is weer ruimte op de schijf.",
   "ways.title": "Manieren om ‘{name}’ te openen",

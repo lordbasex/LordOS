@@ -283,6 +283,7 @@
   "fs.watchRemote": "Hindi masusundan ang mga pagbabago sa mga cloud at network folder; ililista na lang ulit ang folder",
   "fs.waiting": "Walang espasyo sa disk. Subukan ulit kapag mayroon na",
   "fs.growing": "Gumagawa ng espasyo ang kaha. Subukan ulit maya-maya",
+  "fs.safeDiskErrors": "May mga error ang disk na kinalalagyan ng kahang ito, kaya hindi na ito puwedeng lumaki",
   "fs.fat32TooLarge": "Ang “{name}” ay {size}. Gumagamit ang disk na ito ng FAT32, na para lang sa mga file na mas maliit sa 4 GB. I-format ito bilang exFAT o ext4 para makapaglagay ng mas malalaking file.",
   "fs.noRoom": "Kulang ang espasyo sa disk: {need} ang kailangan, {free} ang bakante",
   "fs.halfCopyLeft": "{reason}. May naiwang hindi kumpletong kopya na hindi mabura",

@@ -8,7 +8,7 @@
 #include "safelist.h"
 
 /* main thread. wake: makes the main loop call tick (from any thread) */
-void   safegrow_start(void (*wake)(void), void (*tell)(const char *what, const SafeOpen *s, double left));    /* tell: "growing" who writes in it waits, "grown" they go on */
+void   safegrow_start(void (*wake)(void), void (*tell)(const char *what, const SafeOpen *s, double left));    /* tell: "growing" who writes in it waits, "grown" they go on, "broken" as safegrow_broken, once */
 void   safegrow_look(void);                     /* one opened or closed (any thread) */
 void   safegrow_tick(void);                     /* what the threads ask of root */
 int    safegrow_reply(int id, const char *kind, const char *text);      /* 1: it was one of ours */
@@ -21,6 +21,7 @@ void   safegrow_hurry(int *hurry);              /* main thread: sets it, and wak
 
 /* any thread */
 int    safegrow_waits(const char *real);        /* who writes there may have to wait now, while it grows: 1. lord-server's own thread stays away meanwhile (fsops.h) */
+int    safegrow_broken(const char *real);       /* the disk that holds it turned read-only: the kernel found errors in it. It can't grow, and that isn't a lack of space */
 double safegrow_more(const char *real);         /* what the safe that path is in can still grow by, in bytes for its files: added to what its disk says is there */
 /* room for a file of n bytes is about to be needed there: waits until there is, or it can't be. Nothing outside a safe that grows */
 void   safegrow_room(const char *real, uint64_t n);
@@ -43,6 +44,7 @@ extern uint64_t safegrow_floor, safegrow_little;
 uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rush, int kind, int exact);
 
 #ifdef SAFE_TEST
+extern int safegrow_read_only;
 extern int (*safegrow_inside)(const char *mount, uint64_t *used, uint64_t *avail, uint64_t *files);
 extern int (*safegrow_holes)(const char *file);
 #endif

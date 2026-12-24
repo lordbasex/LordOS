@@ -283,6 +283,7 @@
   "fs.watchRemote": "No es poden seguir els canvis a les carpetes del núvol i de xarxa; en lloc d'això, la carpeta es torna a llistar",
   "fs.waiting": "No hi ha espai al disc. Torna-ho a provar quan n’hi hagi",
   "fs.growing": "La caixa forta està fent lloc. Torneu-ho a provar d’aquí a un moment",
+  "fs.safeDiskErrors": "El disc on és aquesta caixa forta té errors, i per això no pot créixer més",
   "fs.fat32TooLarge": "«{name}» ocupa {size}. Aquest disc fa servir FAT32, que només admet fitxers de menys de 4 GB. Formata’l com a exFAT o ext4 per desar-hi fitxers més grans.",
   "fs.noRoom": "No hi ha prou espai al disc: calen {need} i n’hi ha {free} lliures",
   "fs.halfCopyLeft": "{reason}. Ha quedat una còpia incompleta que no s’ha pogut suprimir",
