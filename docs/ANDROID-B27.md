@@ -43,25 +43,38 @@ Game controllers don't reach Android either, by USB or by Bluetooth. That is a s
 
 **What only a build can prove:**
 
-- Items 5 and 9 on screen. The Java patches apply on the pinned lineage-24.0 tree. Compiled alone against b26's classes, they
-  add no error to the ones the incomplete class list gives without them.
+- Items 5 and 9 on screen. All the patches apply on the pinned lineage-24.0 tree. They were compiled one file at a time
+  against b26's classes, with some classes missing. The frameworks/base ones add no error to those the unpatched files give.
+  The Settings ones add four "cannot find symbol", for three inherited members whose parent classes were missing
+  (`isAvailable`, `finish`, `mBluetoothAdapter`); those were checked only by reading the source, where they exist.
 - What comes after the three crashes. On b26 the page closes at the first one, so a second problem behind it can't be seen.
-- The hidden rows from the image itself, and that Settings' search no longer finds them. On b26 its search still lists
-  Bluetooth and Battery.
+- The hidden rows from the image itself. On b26 they were hidden in other ways: a runtime overlay instead of the recipe's,
+  and the `tether_supported` setting instead of `ro.tether.denied`. Android's power service also reads the screen saver's
+  switch, and that wasn't tried.
 - That an app opening `android.settings.BLUETOOTH_SETTINGS` gets a page and not a closed Settings.
-- Item 8 inside a whole image; so far only the rebuilt composer was put into b26's.
+- Item 8 inside a whole image; so far only the rebuilt composer was put into b26's. Also to try: an app closed from LordOS
+  and opened again at once, and a task Android brings back with the same number.
+
+**Still open, whatever the build shows:**
+
+- **Settings' search is a second door to the hidden pages.** With the rows hidden, it still listed Bluetooth and Battery.
+  The Bluetooth page opens on b26, with a "Use Bluetooth" switch that wasn't pressed. It needs its own patch.
+- Hiding System > Reset also hides "Reset app preferences", which has a use. The maintainer may prefer to keep the row.
 
 ## Settings, page by page
 
 Test machine on 2026-12-24: Debian 13, LordOS 0.8.10.4, `lordos-android-image` 17.0+b26 and `lordos-bridge-android` 0.0.4 from
-the public repository, no graphics card, Spanish (Argentina). Every entry of the first page was opened, and every row
-inside each one; rows that only switch something were not pressed. The pages behind Sound, Accessibility and About, which
-can't be reached or read the same way, were opened directly as root. A page that was late was opened again before it was
-listed here.
+the public repository, no graphics card, Spanish (Argentina). Every entry of the first page was opened, and the rows
+inside each one that lead to a page; rows that only switch something were not pressed. The pages behind Sound and Accessibility,
+which can't be reached by clicking, were opened directly as root. A page that was late was opened again before it was listed here.
+
+Not covered: About was only seen on a screenshot, because its running clock stops the tool that reads pages; of its rows,
+Legal, Model and Android version were opened. Developer options, hidden until someone turns them on, weren't opened. Of the pages behind
+Connected devices, only those in the table and Cast were tried.
 
 ### Closes Settings: fix
 
-| Page | Stack (from the dropbox and the crash log) | Patch |
+| Page | Stack (from Android's crash log; the first one is in the dropbox too) | Patch |
 |---|---|---|
 | Connected devices | `BluetoothUtils.isAudioSharingSupported` (739) ← `isAudioSharingUIAvailable` ← `ConnectedDeviceDashboardFragment.onAttach` (94): `BluetoothAdapter` is null | frameworks/base 0008 |
 | Sound & vibration; also the volume panel | `LocalMediaManager.registerCallback` (120) ← `MediaOutputPreferenceController.onStart` (130): without Bluetooth, `InfoMediaManager` was never made | frameworks/base 0010, Settings 0001 |
@@ -108,7 +121,7 @@ Accessibility, which open well on their own once the first one does.
 
 ## No network on Debian with AppArmor
 
-On the test machine Android had no `eth0`, on every start. Debian's AppArmor profile for `pasta` stops it from reading
+On the test machine, a Debian 13 cloud image with LordOS from `install.sh`, Android had no `eth0`, on every start. Debian's AppArmor profile for `pasta` stops it from reading
 `/run/lordos-android/<uid>/ns/{user,net}`, so it exits ("Couldn't open user namespace"). With that profile set only to
 report, Android had network at once. `/etc/apparmor.d/local/usr.bin.pasta` doesn't help: the profile doesn't include it. Not
 checked: a LordOS installed from its ISO, and the maintainer's computer. It isn't the image's, and it matters more than

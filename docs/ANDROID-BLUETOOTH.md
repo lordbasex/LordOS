@@ -70,11 +70,12 @@ device); it needs a gamepad channel from LordOS to Android, which would also ser
 ### What an Android app could still do
 
 - **Send the request itself:** refused by the composer, which only answers `system`.
-- **Press the row through Android's accessibility service, or `input tap`:** no release came from lord-server, so
-  there is no serial.
+- **Press the row through Android's accessibility service:** without a click by the person there is no serial. If the
+  person clicked anywhere in Android's Settings in the last 3 s, that click can be used, once: lord-server knows that there
+  was a real click in that window, not on which row. The result is still that one page.
 - **Trick the person into clicking the row** (a window drawn over Settings): LordOS's Bluetooth page opens. It changes
   nothing by itself; that is the most this channel can do.
-- **Take over Android completely (its root):** it can forge everything except the click. After a real click in
+- **Take over Android completely (its root):** it can forge everything except a real click in the Settings window. After a real click in
   Android's Settings, it could open that one page, at most five times a minute.
 
 ### Size
