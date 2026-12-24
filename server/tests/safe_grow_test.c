@@ -188,6 +188,13 @@ int main(void) {
     big = 200 * GB; pthread_create(&t, NULL, wants, &big); pump(50); pthread_join(t, &took);
     check(*(double *)took < 100, "more than it can ever hold: writing it will say so (%.0f ms)", *(double *)took);
 
+    /* a disk that keeps holes, and is about to fill: it isn't made longer, so that who writes can be made to wait for the disk (the same lock) */
+    opened(400 * MB, 100 * GB); UNTIL(asked == 0); pump(200);
+    pthread_mutex_lock(&mu); below_left = 500 * MB; used = inside_len - 20 * MB; pthread_mutex_unlock(&mu);
+    n = asked; l = file_len(); pump(500); check(asked == n && file_len() == l, "asked %d times with its disk about to fill", asked - n);
+    pthread_mutex_lock(&mu); below_left = 20 * GB; pthread_mutex_unlock(&mu);
+    UNTIL(file_len() > l); check(file_len() > l, "and when there is room, it is");
+
     /* a stick: root is asked first when little is left, and again when the file is longer; its disk is full */
     opened(400 * MB, 3 * GB); holes = 0; is_open = 0; safegrow_look(); pump(300); is_open = 1; safegrow_look();
     used = 390 * MB; asked = 0;

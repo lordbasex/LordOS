@@ -201,6 +201,9 @@ static void *follow(void *arg) {
         const uint64_t speed = rate > burst ? rate : burst, rush = speed && now - filled < 5000 ? speed * 3 / 10 : 0;
         uint64_t to = known ? safegrow_target(len, s.max, used, avail, files, want, rush, x->kind, x->exact) : len, room = 0;
         if (to > len && x->kind != SAFE_HOLES && (room = below_room(s.file)) < to - len) to = len + room / (16 * MB) * (16 * MB);
+        /* a file with holes takes nothing by being longer, but what is written in it does. With its disk about to fill who writes has to wait for that (safewait.c), and it isn't made
+         * longer meanwhile: both need the same lock */
+        if (to > len && x->kind == SAFE_HOLES && !below_room(s.file)) to = len;
         pthread_mutex_lock(&mu);
         if (known) {
             x->avail = avail;

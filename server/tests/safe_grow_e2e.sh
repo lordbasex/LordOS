@@ -44,6 +44,36 @@ case $KIND in ext4) ;; *)
 S="$W/Papers.safe" M=/media/$U/Papers
 G=1073741824
 
+full() {
+echo "== $KIND: the disk below fills up while it grows"
+F=/media/$U/small Q="/media/$U/small/Full.safe" MQ=/media/$U/Full
+mkdir -p $F; [ -e /var/small.img ] && unlink /var/small.img; truncate -s 2560M /var/small.img
+case $KIND in vfat) mkfs.vfat -F 32 /var/small.img ;; exfat) mkfs.exfat /var/small.img ;; ext4) mkfs.ext4 -q -m 0 /var/small.img ;; *) "mkfs.$KIND" -q /var/small.img ;; esac >/dev/null 2>&1
+o=loop; [ $HOLES = 0 ] && o=loop,uid=$(id -u $U),gid=$(id -g $U),umask=077
+mount -o $o /var/small.img $F; [ $HOLES = 1 ] && chown $U: $F
+o=$(e $U "create|$Q|$((2 * G))|$P" "wait|600" die); has "made, when there was room for its maximum" "$o" '"mount"'
+as "head -c 1200M /dev/urandom > $F/ballast"
+"$B/safe-e2e" $U "wait|600000" >/tmp/w.out 2>>$ERR & SP=$!; sleep 1
+as "head -c 100M /dev/urandom > $MQ/kept; sync $MQ/kept; sha256sum < $MQ/kept > ~/kept.sum"
+as "head -c 1900M /dev/zero > $MQ/much; echo \$? > ~/much" 2>/tmp/much.err & DP=$!
+i=0; while kill -0 $DP 2>/dev/null && [ $i -lt 900 ]; do sleep 0.1; i=$((i + 1)); done
+kill -0 $DP 2>/dev/null && pass "who writes waits for room, and isn't told of an error" || { [ $HOLES = 0 ] && grep -q "No space left" /tmp/much.err && pass "who writes is told that it is full" || fail "who writes waits for room" "$(cat /tmp/much.err)"; }
+if kill -0 $DP 2>/dev/null; then echo "      who writes waits: $(cat /run/lordos/safe-room-* 2>/dev/null | tr '\n' ' ')"; else echo "      who writes is told: $(cat /tmp/much.err)"; fi
+echo "      below: $(df -m --output=avail $F | tail -1 | tr -d ' ') MB left; inside: $(df -m --output=avail $MQ | tail -1 | tr -d ' ') MB; its file: $(long "$Q") MB"
+is "what was kept is whole while it is full" "$(sha256sum < $MQ/kept)" "$(cat /home/$U/kept.sum)"
+as "unlink $F/ballast"
+i=0; while kill -0 $DP 2>/dev/null && [ $i -lt 900 ]; do sleep 0.1; i=$((i + 1)); done
+kill -0 $DP 2>/dev/null && fail "with room again, who waited goes on or is told" "$(tail -3 $ERR)" || pass "with room again, who waited goes on or is told ($(cat /home/$U/much 2>/dev/null))"
+as "unlink $MQ/much; head -c 200M /dev/urandom > $MQ/after && sync $MQ/after" && pass "and it can be written to again" || fail "and it can be written to again" "$(df -m $F $MQ)"
+kill -9 $SP; wait $SP 2>/dev/null
+o=$(e $U "wait|800" "close|$Q" die); has "it closes" "$o" done; gone "closed"
+o=$(e $U "open|$Q|password|$P" die); has "it opens" "$o" '"mount"'; is "whole" "$(sha256sum < $MQ/kept)" "$(cat /home/$U/kept.sum)"
+e $U "wait|300" "close|$Q" >/dev/null; gone "closed"
+umount $F; unlink /var/small.img
+}
+# FULL=n: only that, n times
+if [ -n "${FULL:-}" ]; then for n in $(seq "$FULL"); do full; done; echo "safe-grow-e2e $KIND, full disk: $ok checks passed, $bad failed"; [ $bad = 0 ]; exit; fi
+
 echo "== $KIND: made, and as long as it needs"
 o=$(e $U "create|$S|$((MAXG * G))|$P" "wait|2500" "free|$M" list die)
 has "made and open" "$o" "\"mount\":\"$M\""
@@ -219,30 +249,7 @@ e $U "open|$S|password|$P" die >/dev/null
 o=$("$B/safe-e2e" daemon "rootact|safe-grow|$ID" die 2>>$ERR); has "nor another person's" "$o" "ERR safe.missing"
 e $U "wait|300" "close|$S" >/dev/null; gone "closed"
 
-echo "== $KIND: the disk below fills up while it grows"
-F=/media/$U/small Q="/media/$U/small/Full.safe" MQ=/media/$U/Full
-mkdir -p $F; [ -e /var/small.img ] && unlink /var/small.img; truncate -s 2560M /var/small.img
-case $KIND in vfat) mkfs.vfat -F 32 /var/small.img ;; exfat) mkfs.exfat /var/small.img ;; ext4) mkfs.ext4 -q -m 0 /var/small.img ;; *) "mkfs.$KIND" -q /var/small.img ;; esac >/dev/null 2>&1
-o=loop; [ $HOLES = 0 ] && o=loop,uid=$(id -u $U),gid=$(id -g $U),umask=077
-mount -o $o /var/small.img $F; [ $HOLES = 1 ] && chown $U: $F
-o=$(e $U "create|$Q|$((2 * G))|$P" "wait|600" die); has "made, when there was room for its maximum" "$o" '"mount"'
-as "head -c 1200M /dev/urandom > $F/ballast"
-"$B/safe-e2e" $U "wait|600000" >/tmp/w.out 2>>$ERR & SP=$!; sleep 1
-as "head -c 100M /dev/urandom > $MQ/kept; sync $MQ/kept; sha256sum < $MQ/kept > ~/kept.sum"
-as "head -c 1900M /dev/zero > $MQ/much; echo \$? > ~/much" 2>/tmp/much.err & DP=$!
-i=0; while kill -0 $DP 2>/dev/null && [ $i -lt 900 ]; do sleep 0.1; i=$((i + 1)); done
-if kill -0 $DP 2>/dev/null; then echo "      who writes waits: $(cat /run/lordos/safe-room-* 2>/dev/null | tr '\n' ' ')"; else echo "      who writes is told: $(cat /tmp/much.err)"; fi
-echo "      below: $(df -m --output=avail $F | tail -1 | tr -d ' ') MB left; inside: $(df -m --output=avail $MQ | tail -1 | tr -d ' ') MB; its file: $(long "$Q") MB"
-is "what was kept is whole while it is full" "$(sha256sum < $MQ/kept)" "$(cat /home/$U/kept.sum)"
-as "unlink $F/ballast"
-i=0; while kill -0 $DP 2>/dev/null && [ $i -lt 900 ]; do sleep 0.1; i=$((i + 1)); done
-kill -0 $DP 2>/dev/null && fail "with room again, who waited goes on or is told" "$(tail -3 $ERR)" || pass "with room again, who waited goes on or is told ($(cat /home/$U/much 2>/dev/null))"
-as "unlink $MQ/much; head -c 200M /dev/urandom > $MQ/after && sync $MQ/after" && pass "and it can be written to again" || fail "and it can be written to again" "$(df -m $F $MQ)"
-kill -9 $SP; wait $SP 2>/dev/null
-o=$(e $U "wait|800" "close|$Q" die); has "it closes" "$o" done; gone "closed"
-o=$(e $U "open|$Q|password|$P" die); has "it opens" "$o" '"mount"'; is "whole" "$(sha256sum < $MQ/kept)" "$(cat /home/$U/kept.sum)"
-e $U "wait|300" "close|$Q" >/dev/null; gone "closed"
-umount $F; unlink /var/small.img
+full
 
 if [ -n "${SAFE_E2E_OLD:-}" ] && [ $KIND = ext4 ]; then
     echo "== made by an earlier version"
@@ -251,7 +258,7 @@ if [ -n "${SAFE_E2E_OLD:-}" ] && [ $KIND = ext4 ]; then
     o=$(e $U "open|$W/Old.safe|password|$OP" "wait|800" "free|/media/$U/Old" die); has "it opens" "$o" '"mount"'; echo "      $(echo "$o" | grep '^free')"
     is "as it always did: one mapping" "$(maps)" 1
     is "what is in it is whole" "$(cd /media/$U/Old && sha256sum -c --quiet sums >/dev/null 2>&1 && echo yes)" yes
-    as "echo more > /media/$U/Old/more"
+    echo more > "/media/$U/Old/more" 2>/dev/null
     e $U "wait|300" "close|$W/Old.safe" >/dev/null; gone "closed"
     is "its file is as long as it was" "$(stat -c %s "$W/Old.safe")" "$L"
 fi
