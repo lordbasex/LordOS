@@ -42,6 +42,11 @@ Processor work was mostly 2.5 to 5 times slower than native. 64-bit ARM only.
 If B fails: Google's public Berberis with a heart of our own. That is several hundred hours (a weak guess), and it has to
 be written from ARM's public manual by somebody who hasn't read Digitalis's version.
 
+**Other candidates** (looked up on 2026-12-24, not tried): the other open Android translators we found, `teto`, `leptronator`
+and `android-oem-bridge` (all Apache-2.0), build on Digitalis or Berberis, so they share the origin doubt or its missing part;
+the last one calls itself a proof of concept. The independent one is **Dynarmic** (0BSD): only the processor, 32 and 64
+bits, with everything about Android still to be written. It is plan B for the heart, joined to Google's public Berberis.
+
 **Not promised:** banks, Google Wallet, protected video, and games with anti-cheat or that need Google Play services.
 Commercial games were not tried.
 
