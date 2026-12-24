@@ -1071,21 +1071,31 @@ A program killed or a virtual machine switched off proves less than any of these
 By hand there are 40: 20 while it grows and 20 while Make It Smaller works, most of them on exFAT and FAT32, which have no journal. Nobody can aim at a moment that lasts a fraction of a second, so the script writes down which step each pull hit,
 and says which ones are missing. It says when to pull and what to do next, checks every file, keeps the count, and can be left and taken up another day. `tests/powercut/mkkit.sh` makes the folder to give to whoever does it.
 
+**So far (2026-12-24), with the growth as it is now:**
+
+| | Points | While it was used and grew | While it closed | With unconfirmed writes lost | Opened only after the disk's own repair | Something lost |
+|---|---|---|---|---|---|---|
+| ext4 | 1,000 | 809 | 191 | 234 | 0 | 0 |
+| exFAT | 1,000 | 913 | 87 | 215 | 4 | 0 |
+| FAT32 | 1,000 | 911 | 89 | 241 | 0 | 0 |
+
+Those are simulated. **Of the 40 by hand, none has been done yet.** A USB stick taken away from a virtual machine by software is how the script is rehearsed, and isn't counted either.
+
 ### 18.11 What it costs who writes
 
 `tests/safe_grow_measure.sh`, in a virtual machine, on 2026-12-24. A program that saves one file as fast as it can and times each of its writes. The slow disk is limited to 10 MB/s of writing and 25 of reading; its file is 600 MB, and the fast disk's, 3 GB.
-One run for each line, so they aren't exact: the plain slow disk's longest wait was 0.6 s in one run and 1.9 in another.
+One run for each line but the last one, so they aren't exact: the plain slow disk's longest wait was 0.6 s in one run and 1.9 in another.
 
 | Disk | | Longest wait of one write | Longest pause for a growth | Until all of it is on the disk | Free at its end |
 |---|---|---|---|---|---|
 | Slow, exFAT | the disk alone | 0.6 s | - | 60 s | - |
 | | a safe, no limit on what waits | 45.1 s | 45.1 s | 141 s | 325 MB |
-| | **a safe, 16 MB** | **9.8 s** | 11.9 s | 134 s | 215 MB |
+| | **a safe, 16 MB** | **10.2 s** | 10.2 s | 134 s | 215 MB |
 | Slow, FAT32 | the disk alone | 4.5 s | - | 61 s | - |
 | | a safe, no limit on what waits | 23.3 s | 23.4 s | 130 s | 357 MB |
-| | **a safe, 16 MB** | **10.2 s** | 9.3 s | 135 s | 215 MB |
+| | **a safe, 16 MB** | **10.6 s** | 10.7 s | 134 s | 215 MB |
 | Fast, ext4 | the disk alone | under 0.1 s | - | 7 s | - |
 | | a safe, no limit on what waits | 0.7 s | 0.7 s | 10 s | 633 MB |
-| | **a safe, 16 MB** | **0.4 s** | 0.4 s | 14 s | 335 MB |
+| | **a safe, 16 MB** | **0.4 s** | 0.2 to 0.5 s | 14 s | 226 to 523 MB (10 runs) |
 
-On exFAT, FAT32 and NTFS every byte is written twice as a safe grows, which is why it takes about twice as long there. With the limit there are more waits of over a second (25 to 36 instead of 3 to 6): steady and slow, and not stopped for most of a minute.
+On exFAT, FAT32 and NTFS every byte is written twice as a safe grows, which is why it takes about twice as long there. With the limit there are more waits of over a second (23 to 36 instead of 3 to 6): steady and slow, and not stopped for most of a minute.
