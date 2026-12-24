@@ -101,11 +101,26 @@ component that opens untrusted code, so it needs the maintainer's review and an 
 
 ## 5. Trying it
 
-Not run yet.
+In a throw-away VM: Debian 13, kernel 6.12.122, LordOS's packages from the public APT (`lordos-android-image`
+17.0+b26, `lordos-bridge-android` 0.0.4), 4 virtual processors capped at 2 cores, 2.6 GB of memory plus swap, no
+graphics card and no sound card. The system image was copied, enlarged by 300 MB, and given the project's prebuilt
+Android 17 bundle and four properties. No file of ours was replaced. The project's binaries ran only in that VM.
+
+Facts so far:
+
+- b26 boots with Digitalis in LordOS's normal unprivileged container, with the released `lord-droid` unchanged.
+  First boot took 138.6 s with it and 136.4 s without (one boot each, busy host).
+- **binfmt_misc was not used.** The bridge loaded without it, and Android announces `x86_64,arm64-v8a`.
+- Our own ARM64 command-line program ran through Digitalis's program runner. It passed the checks of threads, locks, atomics,
+  thread variables, C++ exceptions, crashes caught by the program, an undefined instruction, code rewritten while
+  running, and the refusal to jump into data.
+- **The seccomp problem of 3.2 is real:** the ARM64 program was told its filter was set, and the filter did not apply. The
+  same program built for x86_64 was filtered correctly.
 
 ## 6. Measurements
 
-None yet. No speed is measured while the test host is busy: those numbers would be worthless.
+Not finished. The runs of apps, start times and speed wait for the test host to have memory free. The first timings
+of our program were taken on a busy host and are not reported.
 
 **The project's own claims** (Android Emulator, not our container, not checked by us): translated code is 1.3 to 6.4
 times slower than native in its benchmarks, and Geekbench 6 gives 18 % of native on one core. It lists commercial
