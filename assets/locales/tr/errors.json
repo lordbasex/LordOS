@@ -285,6 +285,7 @@
   "fs.fat32TooLarge": "“{name}” {size} boyutunda. Bu disk, yalnızca 4 GB’tan küçük dosyaları alan FAT32 kullanıyor. Daha büyük dosyalar için exFAT veya ext4 olarak biçimlendirin.",
   "fs.noRoom": "Diskte yeterli yer yok: {need} gerekli, {free} boş",
   "fs.halfCopyLeft": "{reason}. Tamamlanmamış bir kopya kaldı: silinemedi",
+  "fs.moveNotWritten": "Kopya yazılırken disk hata verdi ({errno}). Hiçbir şey taşınmadı: özgün öğe yerinde duruyor",
   "fs.noRoomForCloud": "Bu bilgisayarda yeterli yer yok: {need} yüklenecek ve dosyalar o zamana kadar burada bekler. {free} boş ve {keep} boş kalmalı.",
   "fs.safeTooEmptyForCloud": "“{name}” kasasında {data} var, ama {size} boyutunun tamamı bu bilgisayarın diskinden geçerek yüklenirdi. Şimdilik buluta kopyalanamaz.",
   "fw.bpfConfig": "BPF yapılandırılamadı: {errno}",

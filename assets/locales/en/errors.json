@@ -285,6 +285,7 @@
   "fs.fat32TooLarge": "“{name}” is {size}. This disk uses FAT32, which only holds files smaller than 4 GB. Format it as exFAT or ext4 to put larger files on it.",
   "fs.noRoom": "Not enough space on the disk: {need} needed, {free} free",
   "fs.halfCopyLeft": "{reason}. An incomplete copy is still there: it could not be deleted",
+  "fs.moveNotWritten": "The disk failed while the copy was being written to it ({errno}). Nothing was moved: the original is where it was",
   "fs.noRoomForCloud": "Not enough space on this computer: {need} would be uploaded, and files wait here until they are. {free} are free and {keep} must stay free.",
   "fs.safeTooEmptyForCloud": "The safe “{name}” holds {data}, but all of its {size} would be uploaded, after passing through this computer's disk. For now it can't be copied to the cloud.",
   "fw.bpfConfig": "could not configure BPF: {errno}",

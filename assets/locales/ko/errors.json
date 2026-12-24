@@ -285,6 +285,7 @@
   "fs.fat32TooLarge": "“{name}”의 크기는 {size}입니다. 이 디스크는 4 GB보다 작은 파일만 담을 수 있는 FAT32를 사용합니다. 더 큰 파일을 담으려면 exFAT 또는 ext4로 포맷하세요.",
   "fs.noRoom": "디스크 공간이 부족합니다: {need} 필요, {free} 남음",
   "fs.halfCopyLeft": "{reason}. 완료되지 않은 사본이 남아 있습니다: 삭제하지 못했습니다",
+  "fs.moveNotWritten": "사본을 쓰는 동안 디스크에 오류가 발생했습니다 ({errno}). 이동된 것은 없습니다: 원본은 그대로 있습니다",
   "fs.noRoomForCloud": "이 컴퓨터의 공간이 부족합니다: {need}를 업로드해야 하고 파일은 그때까지 여기에 보관됩니다. {free} 남아 있고 {keep}는 비워 두어야 합니다.",
   "fs.safeTooEmptyForCloud": "금고 “{name}”에는 {data}가 들어 있지만 {size} 전체가 이 컴퓨터의 디스크를 거쳐 업로드됩니다. 지금은 클라우드로 복사할 수 없습니다.",
   "fw.bpfConfig": "BPF를 구성할 수 없습니다: {errno}",

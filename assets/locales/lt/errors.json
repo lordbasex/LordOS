@@ -285,6 +285,7 @@
   "fs.fat32TooLarge": "„{name}“ užima {size}. Šis diskas naudoja FAT32, kuriame telpa tik mažesni nei 4 GB failai. Suženklinkite jį kaip exFAT arba ext4, kad tilptų didesni failai.",
   "fs.noRoom": "Diske nepakanka vietos: reikia {need}, laisva {free}",
   "fs.halfCopyLeft": "{reason}. Liko nebaigta kopija: jos nepavyko ištrinti",
+  "fs.moveNotWritten": "Įrašant kopiją įvyko disko klaida ({errno}). Niekas neperkelta: originalas liko savo vietoje",
   "fs.noRoomForCloud": "Šiame kompiuteryje nepakanka vietos: būtų įkelta {need}, o iki tol failai laukia čia. Laisva {free}, iš jų {keep} turi likti laisva.",
   "fs.safeTooEmptyForCloud": "Seife „{name}“ yra {data}, bet būtų įkelti visi {size}, per šio kompiuterio diską. Kol kas jo negalima kopijuoti į debesį.",
   "fw.bpfConfig": "nepavyko sukonfigūruoti BPF: {errno}",

@@ -692,6 +692,10 @@ static int cancelled(const FsJob *j) { return __atomic_load_n(&j->cancel, __ATOM
 int fsops_test_holes = -1, fsops_test_fat32 = -1, fsops_test_slow = -1, fsops_test_cloud = -1;   /* tests/fsops_test.c: -1 = what the disk says */
 int64_t fsops_test_free = -1;
 void (*fsops_test_begin)(void);                /* right before the first thing is written */
+int (*fsops_test_syncfs)(int) = syncfs;        /* a move's flush: a disk that fails there, a cancel meanwhile */
+#define SYNCFS(fd) fsops_test_syncfs(fd)
+#else
+#define SYNCFS(fd) syncfs(fd)
 #endif
 
 /* File systems where a part of a file nobody wrote takes no room and reads as zeros. On the others (FAT32, exFAT…) going
@@ -771,6 +775,7 @@ static void look_at_dest(FsJob *j) {
         j->dev = st.st_dev;
         j->holes = keeps_holes(sf.f_type);
         j->fat32 = sf.f_type == 0x4D44;
+        j->fuse = sf.f_type == 0x65735546;
         /* no room is told where a copy may take less than its size: file systems that compress, and a reflink */
         int fuzzy = sf.f_type == 0x9123683E || (unsigned long)sf.f_type == 0xCA451A4EUL || sf.f_type == 0x2FC12FC1;
         if (!lstat(j->src, &h) && h.st_dev == st.st_dev && sf.f_type == 0x58465342) fuzzy = 1;
@@ -1228,6 +1233,58 @@ static int copy_tree(const char *s, const char *d, FsJob *j, Pool *p, int depth)
     return r;
 }
 
+/* ---- a move's flush ----
+ * A move to another disk deletes the original, so first everything it copied must be on that disk and not only in memory: a
+ * stick pulled out, or a power cut, would lose both. The files' data goes out in steps, so that a cancel is heard between
+ * them; then syncfs writes the names, folders and dates, and says what went wrong on that file system since fd was opened
+ * (before the copy: nothing that failed meanwhile is missed); and fsync of the folder empties the drive's own cache (FAT's
+ * syncfs doesn't). Not to a network share or a Cloud account: their server may not answer for hours, and what they mean by
+ * it is their own (docs/FILES.md). */
+static int flush_tree(int at, const char *name, FsJob *j, int depth) {
+    struct stat st;
+    if (halted(j)) { errno = ECANCELED; return -1; }
+    if (depth > 64) return 0;                  /* deeper than copy_tree goes */
+    int fd = openat(at, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) return errno == ELOOP || errno == EACCES ? 0 : -1;      /* a link; a mode with no reading: syncfs has them */
+    int r = fstat(fd, &st);
+    if (!r && S_ISREG(st.st_mode)) {
+        int whole = st.st_size > POOL_SMALL;   /* a small one is only started: syncfs waits for them all */
+        for (off_t o = 0; !r && o < st.st_size; o += SLOW_AHEAD) {
+            if (halted(j)) { errno = ECANCELED; r = -1; break; }
+            if (sync_file_range(fd, o, SLOW_AHEAD, whole ? SYNC_FILE_RANGE_WAIT_BEFORE | SYNC_FILE_RANGE_WRITE | SYNC_FILE_RANGE_WAIT_AFTER : SYNC_FILE_RANGE_WRITE) &&
+                (errno == EIO || errno == ENOSPC || errno == EDQUOT)) r = -1;
+        }
+        if (!r && j->fuse && fsync(fd)) r = -1;        /* a FUSE file system on a disk (NTFS-3G) has no syncfs of its own */
+    } else if (!r && S_ISDIR(st.st_mode)) {
+        DIR *d = fdopendir(fd);
+        if (!d) r = -1;
+        else {
+            struct dirent *e;
+            while (!r && (e = readdir(d))) if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) r = flush_tree(fd, e->d_name, j, depth + 1);
+            int keep = errno;
+            closedir(d);
+            errno = keep;
+            return r;
+        }
+    }
+    int keep = errno;
+    close(fd);
+    errno = keep;
+    return r;
+}
+/* fd: the folder the copy is in. 0, or the errno (ECANCELED: stopped) */
+static int flush_move(int fd, FsJob *j) {
+    const char *b = strrchr(j->dst, '/');
+    __atomic_store_n(&j->flushing, 1, __ATOMIC_RELEASE);
+    int e = 0;
+    if (flush_tree(fd, b ? b + 1 : j->dst, j, 0)) e = errno ? errno : EIO;
+    if (!e && SYNCFS(fd)) e = errno ? errno : EIO;
+    if (!e && fsync(fd) && errno != EINVAL && errno != ENOSYS && errno != EOPNOTSUPP) e = errno;      /* (a folder some file systems can't fsync) */
+    if (!e && cancelled(j)) e = ECANCELED;
+    __atomic_store_n(&j->flushing, 0, __ATOMIC_RELEASE);
+    return e;
+}
+
 static void *job_main(void *arg) {
     FsJob *j = arg;
     if (j->check) {
@@ -1270,12 +1327,25 @@ static void *job_main(void *arg) {
     Pool pool;
     pool_init(&pool, j, j->check ? 1 : POOL_THREADS);   /* a Cloud account or a network share: one file at a time */
     pool_stop = &pool.err;
-    int r = fsops_vault(j->src) ? (errno = EPERM, -1) : copy_tree(j->src, j->dst, j, &pool, 0);
+    int into = -1, blind = 0;
+    if (j->move && !j->dst_remote) {
+        char dir[PATH_MAX];
+        pathf(dir, sizeof dir, "%s", j->dst);
+        char *cut = strrchr(dir, '/');
+        if (cut) cut[cut == dir] = 0;
+        into = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        if (into < 0) blind = errno ? errno : EIO;       /* the flush couldn't be asked for: nothing is moved */
+    }
+    int r = blind ? (errno = blind, -1) : fsops_vault(j->src) ? (errno = EPERM, -1) : copy_tree(j->src, j->dst, j, &pool, 0);
     pool_stop = NULL;
     int e = pool_finish(&pool, r ? (errno ? errno : EIO) : 0);   /* every worker joined before anything is removed */
+    int unflushed = 0;
+    if (!e && into >= 0 && !__atomic_load_n(&j->left_out, __ATOMIC_RELAXED)) unflushed = e = flush_move(into, j);
+    if (into >= 0) close(into);
     if (e) {
         struct stat st;
-        seterrno(j->error, sizeof j->error, e);
+        if (unflushed && e != ECANCELED) lerr_set(j->error, sizeof j->error, "fs.moveNotWritten", "errno", lerr_errno(e), NULL);
+        else seterrno(j->error, sizeof j->error, e);
         /* no half-done copies; what this job didn't make (a name taken after it was asked for) isn't touched */
         if (j->made && rm_tree(j->dst) && !lstat(j->dst, &st)) {
             char why[sizeof j->error];

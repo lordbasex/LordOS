@@ -39,7 +39,8 @@ export function jobBar(job, { t, formatBytes, basename, now = Date.now() }) {
   }
   const detail = [];
   if (job.total > 0) detail.push(t('files.job.progress', { done: formatBytes(Math.min(job.bytes, job.total)), total: formatBytes(job.total) }));
-  if (job.total > 0 && now - job.movedAt > STILL_MS) detail.push(t('files.job.stillWriting'));
+  // flushing: a move has copied everything and waits for the disk to have it, before the original is deleted
+  if (job.flushing || (job.total > 0 && now - job.movedAt > STILL_MS)) detail.push(t('files.job.stillWriting'));
   return { label: t(job.move ? 'files.job.moving' : 'files.job.copying', { name: basename(job.src) }), detail: detail.join(' · '), fraction, cancelling: false };
 }
 

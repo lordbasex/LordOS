@@ -22,6 +22,7 @@ now += STILL_MS + 1;
 eq('nothing more for a while: the disk is still writing', jobBar(tr.see([job({ bytes: 25, total: 100 })])[0], opts()).detail, 'files.job.progress(25B/100B) · files.job.stillWriting');
 eq('it goes on', jobBar(tr.see([job({ bytes: 30, total: 100 })])[0], opts()).detail, 'files.job.progress(30B/100B)');
 eq('more than was counted is all of it', jobBar(tr.see([job({ bytes: 130, total: 100 })])[0], opts()).fraction, 1);
+eq('a move waiting for the disk says so at once', jobBar(tr.see([job({ move: true, bytes: 100, total: 100, flushing: true })])[0], opts()).detail, 'files.job.progress(100B/100B) · files.job.stillWriting');
 eq('✕: heard', tr.cancel(1), true);
 eq('said at once, before lord-server answers', jobBar(tr.see([job({ bytes: 30, total: 100 })])[0], opts()), { label: 'files.job.cancelling', detail: '', fraction: 0.3, cancelling: true });
 eq('✕ again: nothing', tr.cancel(1), false);

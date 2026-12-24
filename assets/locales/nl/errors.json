@@ -285,6 +285,7 @@
   "fs.fat32TooLarge": "‘{name}’ is {size}. Deze schijf gebruikt FAT32, dat alleen bestanden kleiner dan 4 GB aankan. Formatteer hem als exFAT of ext4 om er grotere bestanden op te zetten.",
   "fs.noRoom": "Niet genoeg ruimte op de schijf: {need} nodig, {free} vrij",
   "fs.halfCopyLeft": "{reason}. Er staat nog een onvolledige kopie: die kon niet worden verwijderd",
+  "fs.moveNotWritten": "De schijf gaf een fout bij het schrijven van de kopie ({errno}). Er is niets verplaatst: het origineel staat waar het stond",
   "fs.noRoomForCloud": "Niet genoeg ruimte op deze computer: {need} zou worden geüpload en bestanden wachten hier tot dat klaar is. {free} is vrij en {keep} moet vrij blijven.",
   "fs.safeTooEmptyForCloud": "De kluis ‘{name}’ bevat {data}, maar alle {size} zou worden geüpload, via de schijf van deze computer. Voorlopig kan hij niet naar de cloud worden gekopieerd.",
   "fw.bpfConfig": "BPF kon niet worden geconfigureerd: {errno}",

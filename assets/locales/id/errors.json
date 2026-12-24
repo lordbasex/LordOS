@@ -285,6 +285,7 @@
   "fs.fat32TooLarge": "“{name}” berukuran {size}. Disk ini memakai FAT32, yang hanya memuat file lebih kecil dari 4 GB. Format sebagai exFAT atau ext4 untuk menyimpan file yang lebih besar.",
   "fs.noRoom": "Ruang disk tidak cukup: perlu {need}, tersedia {free}",
   "fs.halfCopyLeft": "{reason}. Salinan yang belum lengkap masih ada karena tidak dapat dihapus",
+  "fs.moveNotWritten": "Disk gagal saat salinan sedang ditulis ({errno}). Tidak ada yang dipindahkan: aslinya masih di tempatnya",
   "fs.noRoomForCloud": "Ruang di komputer ini tidak cukup: {need} akan diunggah, dan file menunggu di sini sampai selesai. Tersedia {free} dan {keep} harus tetap kosong.",
   "fs.safeTooEmptyForCloud": "Brankas “{name}” berisi {data}, tetapi seluruh {size} akan diunggah melalui disk komputer ini. Untuk saat ini brankas tidak dapat disalin ke cloud.",
   "fw.bpfConfig": "tidak dapat mengonfigurasi BPF: {errno}",

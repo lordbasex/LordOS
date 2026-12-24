@@ -6,14 +6,14 @@
 # FSJOB=<binary>: another build of tests/fsjob_cli.c, to run the same checks on older code.
 # Checks: a file with holes keeps them on ext4 and reads back the same on FAT32; FAT32's 4 GB limit and the lack of room are
 # told before anything is written; a move that runs out of disk, or is cancelled, leaves the original whole and nothing
-# behind; on the slow disk a cancel ends within seconds and little of the copy waits in memory.
+# behind; one whose disk fails to write what it took keeps the original; on the slow disk a cancel ends within seconds and little of the copy waits in memory.
 set -u
 W=${1:-/var/tmp/fc-loop}
 [ "$(id -u)" = 0 ] || { echo "run as root (on a throwaway VM)"; exit 2; }
 for t in mkfs.vfat mkfs.ext4 losetup gcc; do command -v $t >/dev/null || { echo "skipped: needs $t"; exit 0; }; done
 P=0 F=0
 check() { if eval "$2"; then P=$((P + 1)); echo "PASS $1"; else F=$((F + 1)); echo "FAIL $1"; echo "     $OUT"; fi; }
-cleanup() { umount -q "$W"/m/* 2>/dev/null; rmmod scsi_debug 2>/dev/null; rm -rf "$W"; }
+cleanup() { umount -q "$W"/m/* 2>/dev/null; dmsetup remove fc-bad 2>/dev/null; rmmod scsi_debug 2>/dev/null; rm -rf "$W"; }
 cleanup; trap cleanup EXIT
 mkdir -p "$W"/{m/fat,m/ext,m/slow,src}
 J=${FSJOB:-$W/fsjob}
@@ -39,9 +39,25 @@ job copy "$W/src/small" "$W/m/fat/small"
 check "300 MB with holes are written whole on FAT32 and read back the same" '[[ $OUT == "end done"* ]] && [ "$(num total)" = 314572800 ] && cmp -s "$W/src/small" "$W/m/fat/small"'
 rm -f "$W/m/fat/small"
 
+# a move to a disk that takes the copy in memory and then fails to write it: the original stays (dm-flakey, error_writes)
+if command -v dmsetup >/dev/null && modprobe dm-flakey 2>/dev/null; then
+    head -c 80M /dev/urandom >"$W/src/mv"; SUM=$(sha256sum <"$W/src/mv")
+    for fs in vfat ext4; do
+        truncate -s 300M "$W/bad.img"; L=$(losetup --show -f "$W/bad.img"); N=$(blockdev --getsz "$L"); mkdir -p "$W/m/bad"
+        dmsetup create fc-bad --table "0 $N linear $L 0"
+        mkfs.$fs $([ $fs = vfat ] && echo -F 32 || echo -q -F) /dev/mapper/fc-bad >/dev/null; mount /dev/mapper/fc-bad "$W/m/bad"; ls "$W/m/bad" >/dev/null; sync
+        dmsetup suspend --noflush --nolockfs fc-bad; dmsetup load fc-bad --table "0 $N flakey $L 0 0 3600 1 error_writes"; dmsetup resume fc-bad
+        job move "$W/src/mv" "$W/m/bad/mv"
+        echo "     $fs: $OUT"
+        check "$fs: a disk that fails while the move is written: said, and the original whole" '[[ $OUT == "end failed"*fs.moveNotWritten* ]] && [ "$(sha256sum <"$W/src/mv" 2>/dev/null)" = "$SUM" ]'
+        [ -e "$W/src/mv" ] || head -c 80M /dev/urandom >"$W/src/mv"; SUM=$(sha256sum <"$W/src/mv")
+        umount "$W/m/bad" 2>/dev/null || umount -l "$W/m/bad"; dmsetup remove --retry fc-bad 2>/dev/null; losetup -d "$L"; rm -f "$W/bad.img"
+    done
+else echo "skipped: a disk that fails needs dmsetup and dm-flakey"; fi
+
 # a move that finds room when it starts, and none in the middle: something else fills the disk
-modprobe scsi_debug removable=1 dev_size_mb=900 delay=30 max_queue=1 num_tgts=1 max_luns=1 opt_blks=1024 2>/dev/null; sleep 1
-D=$(ls /sys/bus/pseudo/drivers/scsi_debug/adapter*/host*/target*/*/block 2>/dev/null | tail -1)
+modprobe scsi_debug removable=1 dev_size_mb=900 delay=30 max_queue=1 num_tgts=1 max_luns=1 opt_blks=1024 2>/dev/null
+D=; for i in $(seq 20); do D=$(ls /sys/bus/pseudo/drivers/scsi_debug/adapter*/host*/target*/*/block 2>/dev/null | tail -1); [ -n "$D" ] && break; sleep 1; done; sleep 1
 if [ -n "$D" ]; then
     mkfs.ext4 -q -F -m 0 -E lazy_itable_init=0,lazy_journal_init=0 "/dev/$D"; mount "/dev/$D" "$W/m/slow"
     head -c 500M /dev/urandom >"$W/src/data"; SUM=$(sha256sum <"$W/src/data")

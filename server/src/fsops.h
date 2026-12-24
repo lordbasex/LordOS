@@ -69,6 +69,8 @@ typedef struct {
      * are kept close behind, fsops.c SLOW_AHEAD); its room can be checked; and that check was passed */
     int holes, fat32, slow, room, counted;
     int cloud;                      /* through rclone's cache, on the home folder's disk: that is the one filled and looked at */
+    int fuse;                       /* a FUSE file system on a local disk */
+    int flushing;                   /* a move: all is copied, and it waits for the disk to have it before it deletes the original */
     int made;                       /* it made something at dst: only then is a half copy removed */
     dev_t dev;
     uint64_t loose;

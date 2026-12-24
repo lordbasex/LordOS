@@ -285,6 +285,7 @@
   "fs.fat32TooLarge": "“{name}” ina ukubwa wa {size}. Diski hii inatumia FAT32, ambayo huhifadhi faili ndogo kuliko GB 4 pekee. Iumbize kama exFAT au ext4 ili kuweka faili kubwa zaidi.",
   "fs.noRoom": "Hakuna nafasi ya kutosha kwenye diski: inahitajika {need}, iliyo wazi {free}",
   "fs.halfCopyLeft": "{reason}. Nakala isiyokamilika imebaki: haikuweza kufutwa",
+  "fs.moveNotWritten": "Diski ilishindwa nakala ilipokuwa ikiandikwa ({errno}). Hakuna kilichohamishwa: ya asili iko pale ilipokuwa",
   "fs.noRoomForCloud": "Hakuna nafasi ya kutosha kwenye kompyuta hii: {need} ingepakiwa, na faili husubiri hapa hadi zipakiwe. Iliyo wazi ni {free} na {keep} lazima ibaki wazi.",
   "fs.safeTooEmptyForCloud": "Sefu “{name}” ina {data}, lakini {size} zote zingepakiwa, zikipitia diski ya kompyuta hii. Kwa sasa haiwezi kunakiliwa kwenye wingu.",
   "fw.bpfConfig": "haikuweza kusanidi BPF: {errno}",

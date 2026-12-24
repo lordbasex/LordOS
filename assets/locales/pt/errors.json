@@ -285,6 +285,7 @@
   "fs.fat32TooLarge": "“{name}” tem {size}. Este disco usa FAT32, que só aceita arquivos com menos de 4 GB. Formate-o como exFAT ou ext4 para guardar arquivos maiores.",
   "fs.noRoom": "Não há espaço suficiente no disco: são necessários {need} e há {free} livres",
   "fs.halfCopyLeft": "{reason}. Ficou uma cópia incompleta que não pôde ser apagada",
+  "fs.moveNotWritten": "O disco falhou enquanto a cópia era gravada ({errno}). Nada foi movido: o original continua onde estava",
   "fs.noRoomForCloud": "Não há espaço suficiente neste computador: seriam enviados {need}, e os arquivos esperam aqui até serem enviados. Há {free} livres e {keep} precisam continuar livres.",
   "fs.safeTooEmptyForCloud": "O cofre “{name}” contém {data}, mas todos os seus {size} seriam enviados, passando antes pelo disco deste computador. Por enquanto não pode ser copiado para a nuvem.",
   "fw.bpfConfig": "não foi possível configurar o BPF: {errno}",

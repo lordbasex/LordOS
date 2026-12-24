@@ -285,6 +285,7 @@
   "fs.fat32TooLarge": "「{name}」大小為 {size}。此磁碟使用 FAT32，只能存放小於 4 GB 的檔案。請將其格式化為 exFAT 或 ext4 以存放更大的檔案。",
   "fs.noRoom": "磁碟空間不足：需要 {need}，可用 {free}",
   "fs.halfCopyLeft": "{reason}。留下了一份不完整的副本，無法刪除",
+  "fs.moveNotWritten": "寫入副本時磁碟發生錯誤（{errno}）。未移動任何內容：原件仍在原處",
   "fs.noRoomForCloud": "這台電腦空間不足：將上傳 {need}，檔案在上傳完成前會留在這裡。可用 {free}，且必須保留 {keep} 可用空間。",
   "fs.safeTooEmptyForCloud": "保險箱「{name}」內有 {data}，但會經由這台電腦的磁碟上傳全部 {size}。目前無法將其複製到雲端。",
   "fw.bpfConfig": "無法設定 BPF：{errno}",

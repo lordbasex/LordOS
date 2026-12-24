@@ -88,6 +88,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **A copy that can't work is refused before it starts**, saying why: a file of 4 GB or more on a FAT32 disk, by its name, or not
     enough room, with the sizes. It used to fail in the middle, minutes later.
   - **An error stays on screen until you put it away.** It was one line for 4 seconds, and none at all while another copy ran.
+  - **Moving to another disk deletes the original only when the copy is really on that disk.** It could still be in memory: a stick
+    pulled out then lost both. The bar says that the disk is still writing, ✕ still works, and if the disk fails the original
+    stays. Network and Cloud folders aren't waited for (docs/FILES.md).
   - A copy that fails because something else took its name meanwhile no longer deletes what took it.
 - **Files: a copy to a Cloud account could fill this computer's disk.** What goes up waits, whole, in a cache on the home folder's
   disk, and only what is already uploaded can be freed. Now that disk's room is looked at first: a copy over 256 MB that wouldn't

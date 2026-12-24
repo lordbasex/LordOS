@@ -139,11 +139,23 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
     more than some 8 MB ahead of it (small files: 8 MB for each of the 4 threads), so the bar tells the truth and a cancel
     takes seconds. The computer's own disks are written as before. The last few megabytes may still be in memory when a copy
     ends: eject the disk before pulling it out, which waits for them;
+  - **a move to another disk deletes the original only once the copy is on that disk**, not only in memory: its data
+    (`sync_file_range`, in steps), then names, folders and dates (`syncfs`), then the drive's own cache (`fsync` of the folder).
+    Meanwhile the bar says that the disk is still writing, and ✕ works: the original stays and the copy goes, at the end of the
+    step the kernel is in. If the disk fails there, nothing is moved and it is said. Deleting the original once it is there
+    can't be cancelled, as before. **Not for network shares, Connect to Server and Cloud accounts**, which could make it wait
+    for ever: there the original is deleted once every file was written and closed without an error. A share has the data by
+    then, in its server's memory or disk; for a Cloud account and Connect to Server it is in the cache on this computer, waiting
+    to be uploaded;
   - a half copy has its final name while it is being made, so the folder shows it and a paste finds the name taken. It goes away
     when the copy fails or is cancelled, and if it can't be removed, that is said. A name taken by something else meanwhile is
     never touched;
   - checked by `build/fsops-test`, `tests/jobbar_test.mjs`, `tests/files_copyjobs_scene.mjs`, and on real FAT32 and ext4 disks and
     a slow removable one by `tests/filecopy_loop.sh` (root, on a throwaway VM).
+  - *Follow-up, not done:* **Replace** sends the item that is there to the Trash before the copy starts, so when that copy is
+    then refused the old one has to be taken back from the Trash; and copying something large *from* a Cloud account fills the
+    cache on this computer's disk with it, which nothing checks before it starts (what is already uploaded is freed again when
+    the disk runs low, `docs/CLOUD.md` 7.2).
 - **Drag and drop:** onto a folder, the sidebar, a tab, the other pane or the desktop's icons, and from them. **On the same disk
   a drag moves; onto another one it copies** (in development; up to 0.8.10.4 it moved): a USB stick, a network share, a Cloud
   account or an open safe. ⌥ always copies and Shift always moves; with both it copies. The «+» by the pointer says that a release
@@ -656,7 +668,7 @@ F3 or View → Split View shows two panes side by side in one window (`apps/file
 | | |
 |---|---|
 | `copy(from, to)`, `move(from, to)` | A job on a server thread; returns its id. Recursive, keeps permissions and dates, doesn't overwrite (O_EXCL) and copies links as links. Each file is a reflink (`FICLONE`) where the file system can (btrfs, XFS), else `copy_file_range`, else read/write, each falling to the next on EXDEV/EOPNOTSUPP/EINVAL; files of 1 MiB or less go to a pool of 4 threads inside the job (one at a time on a Cloud account or a network share); no fsync. Moving on the same disk is an instant `rename`; across disks, it copies and then deletes the original. |
-| `jobs()`, `cancelJob(id)`, `forgetJob(id)` | Progress: `[{ id, src, dst, move, done, failed, cancelling, error, bytes, total, files }]` (`cancelling`: a cancel was asked and the job hasn't ended; `bytes` and `total` are what is written, without the holes that stay holes). The app polls it every 250 ms while there are jobs. |
+| `jobs()`, `cancelJob(id)`, `forgetJob(id)` | Progress: `[{ id, src, dst, move, done, failed, cancelling, flushing, error, bytes, total, files }]` (`cancelling`: a cancel was asked and the job hasn't ended; `flushing`: a move has copied everything and waits for the disk to have it; `bytes` and `total` are what is written, without the holes that stay holes). The app polls it every 250 ms while there are jobs. |
 | `trash(path)`, `trashList()`, `restore(id)`, `removeFromTrash(id)`, `emptyTrash()` | freedesktop Trash (`id` = path inside `…/Trash/files`). |
 | `stat(path)` | `{ name, path, dir, link, target, size, mode, user, group, mtime, atime, ctime, btime, writable }` (statx, without following the link) |
 | `du(path, ms)` | `{ size, files, dirs, complete }`; stops after `ms` (max. 3000) |

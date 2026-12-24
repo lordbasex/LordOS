@@ -565,6 +565,19 @@ static ssize_t hook_cfr_hold(int in, int out, size_t n) {              /* a copy
     while (!__atomic_load_n(&cancel_id, __ATOMIC_ACQUIRE)) usleep(500);
     return copy_file_range(in, NULL, out, NULL, n, 0);
 }
+/* a move's flush: what is there when it is asked for, and how it ends */
+extern int (*fsops_test_syncfs)(int);
+static char flush_src[700], flush_dst[700];
+static int flush_mode, flush_calls, flush_whole, flush_said;            /* mode: 0 as it is, 1 the disk fails, 2 a cancel meanwhile */
+static int hook_syncfs(int fd) {
+    struct stat a, b;
+    flush_calls++;
+    flush_whole = !lstat(flush_src, &a) && !lstat(flush_dst, &b) && a.st_size == b.st_size;      /* both whole now */
+    for (int i = 0; i < FSJOB_MAX; i++) { const FsJob *j = fsjob_get(i); if (j && !j->done) flush_said = __atomic_load_n(&j->flushing, __ATOMIC_ACQUIRE); }
+    if (flush_mode == 1) { errno = EIO; return -1; }
+    if (flush_mode == 2) cancel_now();
+    return syncfs(fd);
+}
 static char begin_path[600];
 static void hook_begin_taken(void) { mkdir(begin_path, 0755); strcat(begin_path, "/theirs"); fill(begin_path, 10, 1, 0644); }
 
@@ -637,6 +650,36 @@ static void test_copy_sparse(void) {
         }
         fsops_test_write = write;
         fsops_test_cfr = orig_cfr;
+
+        /* what is copied is on the disk before the original goes: a disk that fails there, a cancel there, and a good one;
+         * a file, then a folder. A copy asks for no flush, nor a move to a share */
+        char fold[600], in1[700];
+        snprintf(fold, sizeof fold, "%s/flush-dir", H);
+        fsops_test_syncfs = hook_syncfs;
+        for (int isdir = 0; isdir < 2; isdir++) for (int mode = 1; mode >= 0; mode = mode == 1 ? 2 : mode == 2 ? 0 : -1) {
+            const char *from = isdir ? fold : s;
+            snprintf(in1, sizeof in1, "%s/in/deep.bin", fold);
+            if (isdir) { mkdir(fold, 0755); snprintf(flush_src, sizeof flush_src, "%s/in", fold); mkdir(flush_src, 0755); fill(in1, 3u << 20, 9, 0644); }
+            else fill(s, 3u << 20, 9, 0644);
+            snprintf(flush_src, sizeof flush_src, "%s", isdir ? in1 : s);
+            snprintf(flush_dst, sizeof flush_dst, "%s%s", mv, isdir ? "/in/deep.bin" : "");
+            flush_mode = mode; flush_calls = flush_whole = flush_said = 0;
+            __atomic_store_n(&cancel_id, 0, __ATOMIC_RELEASE);
+            int id = fsjob_start(from, mv, 1, err, sizeof err);
+            __atomic_store_n(&cancel_id, id, __ATOMIC_RELEASE);
+            int r = job_end_counts(id, 20000, err, sizeof err, &by, &to, &fi);
+            CHECK(flush_calls == 1 && flush_whole && flush_said);
+            if (mode) {
+                CHECK(r == 0 && (mode == 1 ? !strcmp(err, "fs.moveNotWritten errno=EIO") : !!strstr(err, "ECANCELED")));
+                CHECK(!lstat(flush_src, &a) && a.st_size == 3 << 20 && lstat(mv, &b) && errno == ENOENT);
+            } else CHECK(r == 1 && lstat(from, &a) && errno == ENOENT && !lstat(flush_dst, &b) && b.st_size == 3 << 20);
+            tree_rm(mv);
+        }
+        flush_calls = 0; flush_mode = 1;
+        fill(s, 3u << 20, 9, 0644);
+        CHECK(job_end_counts(fsjob_start(s, mv, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 1 && flush_calls == 0);
+        unlink(mv); unlink(s);
+        fsops_test_syncfs = syncfs;
     } else printf("fsops-test: sparse and stopped moves skipped: needs /dev/shm on its own file system\n");
     rmdir(shm);
 
