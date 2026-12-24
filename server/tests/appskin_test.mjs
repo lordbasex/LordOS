@@ -186,6 +186,8 @@ eq('notes: without a note only New', nm.bar.commands.map((c) => c.id), ['new']);
   const it = F.skinItem({ path: '/h/a', name: 'a', dir: true, mtime: ms }, { selected: new Set(), cut: new Set(), renaming: null });
   eq('files: an item keeps lord.fs\'s mtime in milliseconds', it.mtime, ms);
   eq('files: that is the day it was changed, with its year', new Date(it.mtime).getUTCFullYear(), 2026);
+  const sized = (name, size, disk) => F.skinItem({ path: `/h/${name}`, name, dir: false, mtime: ms, size, disk }, { selected: new Set(), cut: new Set(), renaming: null }).size;
+  eq('files: a safe is as large as what its file takes, any other file as it is', [sized('P.safe', 100e9, 7e9), sized('P.img', 100e9, 7e9), sized('P.safe', 5e9, undefined)], [7e9, 100e9, 5e9]);
   const themes = path.join(root, 'themes');
   for (const th of fs.readdirSync(themes)) {
     const dir = path.join(themes, th, 'skins');

@@ -10,7 +10,7 @@ import {
   wayland, linuxAppFor, shortAppName, unmountedDisks, diskRelease, statusText, useSidebar, SidebarToggle, SidebarOverlay,
   ConfirmDialog, Checkbox, Spinner, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned,
   keyFocused, FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, nameSortKey, canShareWithAndroid, AndroidShareSheet, trashMenuItems, countTrash, handsEvent, handsNews, handsForget,
-  DenyView, safes, safesAvailable, safeRefusesAgent, useSafes, useKnownSafes, forgetSafe, forgetSafes, safeMoved, safeModel, SafeSheets, safeMenu,
+  DenyView, safes, safesAvailable, safeRefusesAgent, useSafes, useKnownSafes, forgetSafe, forgetSafes, safeMoved, safeModel, useSafeSpace, SafeSheets, SafeSideMeter, fileSizeText, spaceText, safeMenu,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TAG_COLORS, TrashGlyph, DriveGlyph, LockGlyph, SafeGlyph, EntryIcon, NewFolderGlyph, PlaceIcon, folderKindAt } from './glyphs.jsx';
@@ -863,6 +863,7 @@ export default function Files() {
   };
   const newSafe = () => { if (!safeRefusesAgent()) setSafeAsk({ kind: 'new', dir: wDir || dirs.find((d) => d.label === 'documents')?.path || fs.home() }); };
   const safeActs = { close: closeSafe, ask: (a) => { if (!safeRefusesAgent()) setSafeAsk(a); } };
+  const inSafe = useSafeSpace(withSafes ? safeModel.safeAt(safeMap, loc.type === 'dir' ? loc.path : '') : null);     // looking inside one: the status bar says how much is used
   // a safe that closed, here, in another window or by itself: this window doesn't stay in a folder that is gone
   const openMounts = Object.values(safeMap).filter((s) => safeModel.isOpenState(s) && s.mount).map((s) => s.mount);
   const hadMounts = useRef([]);
@@ -1511,7 +1512,7 @@ export default function Files() {
     listOf: (dir) => listOf(dir),
     entriesOf: (dir) => entriesOf(dir),
     isDir: (p) => { const e = byPath.get(p); if (e) return e.dir; try { return lord.fs.stat(p).dir; } catch (err) { return false; } },
-    entryAt: (p) => byPath.get(p) || (() => { try { const s = lord.fs.stat(p); return { name: s.name, path: s.path, dir: s.dir, size: s.size, mtime: s.mtime }; } catch (err) { return null; } })(),
+    entryAt: (p) => byPath.get(p) || (() => { try { const s = lord.fs.stat(p); return { name: s.name, path: s.path, dir: s.dir, size: s.size, disk: s.disk, mtime: s.mtime }; } catch (err) { return null; } })(),
   };
   // columns only in folders; elsewhere, the list
   const view = shownView;
@@ -1645,6 +1646,7 @@ export default function Files() {
           {r.open ? <DropSideItem dnd={dnd} t={t} label={label} icon={<SafeGlyph color={t.accent} />} accessory={lock} selected={sideSel(dirLoc(r.mount))} onClick={() => openSafe(r.path)}
             drop={{ dropPath: r.mount }} trail={working ? null : { glyph: '⏏', onClick: () => closeSafe(r.path), handsDeny: 'never', label: tr('safes.menu.close') }} onContext={menu} />
             : <SideItem t={t} dim label={label} icon={<SafeGlyph color={t.textDim} />} accessory={lock} onClick={() => openSafe(r.path)} onContext={menu} />}
+          {r.open ? <SafeSideMeter path={r.path} /> : null}
         </DenyView>
       );
     }) : []),
@@ -1689,7 +1691,8 @@ export default function Files() {
   // slider mid-sentence, RC1-02)
   const statusText = msg || (loc.type === 'network' ? netStatus(netState, entries.foundCount || 0, entries.hiddenDevices || 0) : [sel.length ? tr('files.status.selected', { count: formatNumber(sel.length), total: formatNumber(flat.length), plural: sel.length }) : tr('files.items', { count: formatNumber(flat.length), plural: flat.length }),
     waitShown && loc.type !== 'search' ? tr('files.status.waiting') : '',
-    curAcc ? footerLine(curAcc) : freeSpace ? tr('files.status.free', { free: formatBytes(freeSpace.free) }) : ''].filter(Boolean).join(curAcc ? ' · ' : ', '));
+    sel.length === 1 && withSafes && safeModel.isSafeEntry(sel[0]) ? fileSizeText(sel[0]) : '',
+    curAcc ? footerLine(curAcc) : inSafe ? spaceText(inSafe) : freeSpace ? tr('files.status.free', { free: formatBytes(freeSpace.free) }) : ''].filter(Boolean).join(curAcc ? ' · ' : ', '));
   const skinned = useSkinned('files');
   const iconRef = useRef(null);
   if (!iconRef.current) {

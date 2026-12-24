@@ -126,6 +126,25 @@ for (const lang of readdirSync(`${root}assets/locales`)) {
   same('its texts', [...kept], ['/media/alex/Old disk/Photos', '/media/alex/Old disk/a']);
   same('kept, and a new one left out', K({ favoriteFolders: [...file.favoriteFolders, { path: '/media/alex/Papers/T', name: 'T' }], tags: file.tags }, kept), file);
 }
+// how much of it is used
+{
+  const G = 1024 ** 3, S = M.spaceOf, r = (x) => x && { ...x, used: x.used / G, max: x.max / G, free: x.free === null ? null : x.free / G, part: x.part === null ? null : Math.round(x.part * 100) };
+  same('closed: what its file takes', r(S({ size: 100 * G, disk: 7 * G, hostFree: 500 * G })), { open: false, used: 7, max: 100, free: 93, part: 7, nearly: false, below: false });
+  same('its disk has less room than it may take', r(S({ size: 100 * G, disk: 7 * G, hostFree: 20 * G })), { open: false, used: 7, max: 100, free: 20, part: 7, nearly: false, below: true });
+  same('closed, and all of its size from the start: nothing is said of the inside', r(S({ size: 4 * G, disk: 4 * G, hostFree: 1 * G })), { open: false, used: 4, max: 4, free: null, part: null, nearly: false, below: false });
+  same('a little more than its size, by the blocks', r(S({ size: 4 * G, disk: 4 * G + 8192, hostFree: G })).used, 4);
+  same('open: what is inside, not what the file takes', r(S({ open: true, size: 100 * G, disk: 30 * G, total: 98 * G, inside: 91 * G, hostFree: 500 * G })), { open: true, used: 7, max: 98, free: 91, part: 7, nearly: false, below: false });
+  same('open, its disk with 5 left: those, and what the file already has', r(S({ open: true, disk: 30 * G, total: 98 * G, inside: 91 * G, hostFree: 5 * G })).free, 28);
+  yes('nearly full', S({ open: true, total: 10 * G, inside: 0.9 * G }).nearly && !S({ open: true, total: 10 * G, inside: 1.1 * G }).nearly);
+  yes('nearly full by its disk too', S({ open: true, total: 100 * G, inside: 90 * G, disk: 10 * G, hostFree: 2 * G }).nearly);
+  yes('a closed one is never said to be nearly full', !S({ size: 10 * G, disk: 9.9 * G, hostFree: 50 * G }).nearly);
+  same('nothing known, nothing said', [S(), S({ size: 5 }), S({ open: true, total: 0, inside: 0 }), S({ open: true, total: 5, inside: 6 }), S({ size: NaN, disk: 1 }), M.spaceFrom({ used: 9, max: 5 }), M.spaceFrom({ used: 'x', max: 5 })], Array(7).fill(null));
+  same('the numbers alone give the same', M.spaceFrom({ open: true, used: 7 * G, max: 98 * G, free: 28 * G }), S({ open: true, disk: 30 * G, total: 98 * G, inside: 91 * G, hostFree: 5 * G }));
+  const t = (n) => (n / G).toFixed(1), a = M.spaceFrom({ open: true, used: 7 * G, max: 98 * G, free: 91 * G });
+  yes('told again only when its text changes', M.samePlaces(a, { ...a, used: 7.01 * G }, t) && !M.samePlaces(a, { ...a, used: 7.2 * G }, t) && !M.samePlaces(a, null, t) && M.samePlaces(null, null, t));
+  same('its row and its order in Files', [{ name: 'a.safe', size: 100, disk: 7 }, { name: 'a.safe', size: 100 }, { name: 'a.safe', size: 100, disk: 104 }, { name: 'disk.qcow2', size: 100, disk: 7 }].map(M.shownSize), [7, 100, 100, 100]);
+  same('a large one, for what is free', [[100 * G, 150 * G], [100 * G, 500 * G], [20 * G, 25 * G]].map(([s, f]) => M.isLarge(s, f)), [true, false, false]);
+}
 const en = JSON.parse(readFileSync(`${root}assets/locales/en/safes.json`, 'utf8'));
 same('every text has its code', Object.keys(en).filter((k) => k.startsWith('err.') && !M.ERRORS.includes(k.slice(4))), []);
 same('every place has its text', ['network', 'cloud', 'inside', 'readonly'].filter((w) => !en[`place.${w}`]), []);

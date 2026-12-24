@@ -49,3 +49,9 @@ build/safesup-test: tests/safesup_test.c src/remote/safesup.c src/remote/safesup
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSD_SAFES_DIR='"/tmp"' -o $@ tests/safesup_test.c src/remote/safesup.c
 	./$@ || { rm -f $@; exit 1; }
 test: build/safesup-test
+# every moment (a lock, a sleep, both, Cancel, eject, idle, a sign-out, lord-server killed) at every step of every request, with every ending
+build/safe-moments-test: tests/safe_moments_test.c src/safe/safe.c src/safe/safewait.c src/safe/safeconf.c src/sec/json.c $(wildcard src/safe/*.h) src/disk/safedm.h src/vault/vclient.h src/admin.h src/disk/saferoom.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -o $@ tests/safe_moments_test.c src/safe/safe.c src/safe/safewait.c src/safe/safeconf.c src/sec/json.c -lpthread
+	./$@ || { rm -f $@; exit 1; }
+test: build/safe-moments-test

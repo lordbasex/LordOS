@@ -156,6 +156,7 @@ typedef struct {
     const char *name;
     int link, dir, locked;
     double size, mtime, atime, ctime;
+    double disk;                    /* what it takes on its disk: less than its size when it has holes. The kernel's st_blocks */
     unsigned mode;
     uid_t uid;
     gid_t gid;
@@ -168,6 +169,7 @@ typedef struct {
     int dir, link, has_target, has_btime, writable;
     unsigned mode;
     double size, mtime, atime, ctime, btime;
+    double disk;                    /* as FsEntry's */
     /* a file a Machines guest sent (docs/VIRTUALIZATION.md 6.21): user.lordos.quarantine is set; from: the machine's name
      * (user.lordos.from, plain text only, "" when missing or not plain) */
     int quarantine;

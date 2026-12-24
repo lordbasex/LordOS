@@ -135,6 +135,7 @@ static void list_cb(void *ud, const FsEntry *e) {
     jw_s(w, e->dir ? ",\"dir\":true" : ",\"dir\":false");
     if (e->locked) jw_s(w, ",\"locked\":true");
     jw_s(w, ",\"size\":"); jw_num(w, e->size);
+    if (!e->dir) { jw_s(w, ",\"disk\":"); jw_num(w, e->disk); }
     jw_s(w, ",\"mtime\":"); jw_num(w, e->mtime);
     if (a->lean) { jw_s(w, "}"); return; }
     /* what the list view's extra columns ask lord.fs.stat for, so they don't ask the slow file system again */
@@ -183,6 +184,7 @@ static char *op_stat(const char *path) {
     if (s->has_target) { jw_s(&w, ",\"target\":"); jw_str(&w, s->target); }
     jw_s(&w, ",\"mode\":"); jw_str(&w, mode);
     jw_s(&w, ",\"size\":"); jw_num(&w, s->size);
+    if (!s->dir) { jw_s(&w, ",\"disk\":"); jw_num(&w, s->disk); }
     jw_s(&w, ",\"user\":"); jw_str(&w, s->user);
     jw_s(&w, ",\"group\":"); jw_str(&w, s->group);
     jw_s(&w, ",\"mtime\":"); jw_num(&w, s->mtime);

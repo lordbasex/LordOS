@@ -1,7 +1,7 @@
 // locations.js — what each sidebar place shows and how it is sorted and grouped.
 //   { type: 'dir', path } | { type: 'recent' } | { type: 'apps' } | { type: 'trash' }
 //   | { type: 'tag', color } | { type: 'search', root, query }
-import { fs, compareNames, nameParts, compareParts, nameSortKey } from '@lordos/sdk';
+import { fs, safeModel, compareNames, nameParts, compareParts, nameSortKey } from '@lordos/sdk';
 import { kindOf } from './kinds.js';
 import { tagStore, tagsOf, commentOf } from './ops.js';
 import { archiveEntries } from './archive.js';
@@ -36,7 +36,7 @@ export function loadEntries(loc, { hidden, launcherApps }) {
       const out = [];
       for (const [p, colors] of Object.entries(all)) {
         if (!colors.includes(loc.color)) continue;
-        try { const s = fs.stat(p); out.push({ name: s.name, path: s.path, dir: s.dir, size: s.size, mtime: s.mtime }); } catch (e) { /* no longer exists */ }
+        try { const s = fs.stat(p); out.push({ name: s.name, path: s.path, dir: s.dir, size: s.size, disk: s.disk, mtime: s.mtime }); } catch (e) { /* no longer exists */ }
       }
       return out;
     }
@@ -122,7 +122,7 @@ function sortNow(list, sort, { statOf, foldersFirst = true } = {}) {
     e,
     n: rank[i],
     k: key === 'kind' ? nameParts(kindOf(e)) : text ? nameParts(text(e)) : null,
-    v: key === 'date' ? (e.mtime || 0) : key === 'size' ? (e.dir ? -1 : e.size) : num ? (statOf?.(e)?.[num] || 0) : 0,
+    v: key === 'date' ? (e.mtime || 0) : key === 'size' ? (e.dir ? -1 : safeModel.shownSize(e)) : num ? (statOf?.(e)?.[num] || 0) : 0,
   }));
   const cmp = (a, b) => {
     if (foldersFirst && a.e.dir !== b.e.dir && key !== 'kind') return a.e.dir ? -1 : 1;
@@ -146,7 +146,8 @@ export function groupEntries(list, group, t) {
       const age = now - (e.mtime || 0);
       k = age < day ? 'today' : age < 7 * day ? 'week' : age < 30 * day ? 'month' : age < 365 * day ? 'year' : 'older';
     } else if (group === 'size') {
-      k = e.dir ? 'folders' : e.size < 1e5 ? 'small' : e.size < 1e7 ? 'medium' : e.size < 1e9 ? 'large' : 'huge';
+      const n = safeModel.shownSize(e);
+      k = e.dir ? 'folders' : n < 1e5 ? 'small' : n < 1e7 ? 'medium' : n < 1e9 ? 'large' : 'huge';
     }
     if (!buckets.has(k)) buckets.set(k, []);
     buckets.get(k).push(e);

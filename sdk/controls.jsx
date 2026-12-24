@@ -885,8 +885,8 @@ export function Tabs({ value, tabs, onChange, focusable = true, style }) {
 
 // A progress bar: value from 0 to 1, or null (left out) while how much is left is not known, when a band slides
 // across it (still, over the whole bar, with reduced motion). It fills from the start edge (the right in right to
-// left). width (a number or a percentage; the parent's by default), height (6).
-export function ProgressBar({ value, width, height = 6, style }) {
+// left). width (a number or a percentage; the parent's by default), height (6), color (the accent).
+export function ProgressBar({ value, width, height = 6, color, style }) {
   const t = useTheme();
   const known = value != null && Number.isFinite(value);
   const [ms, setMs] = useState(0);
@@ -901,7 +901,7 @@ export function ProgressBar({ value, width, height = 6, style }) {
   return (
     <View style={[{ width, height, borderRadius: height / 2, backgroundColor: t.control, overflow: 'hidden', flexDirection: 'row' }, style]}>
       <View style={part(span.from)} />
-      <View style={{ ...part(span.to - span.from), borderRadius: height / 2, backgroundColor: t.accent, opacity: span.still ? 0.45 : 1 }} />
+      <View style={{ ...part(span.to - span.from), borderRadius: height / 2, backgroundColor: color || t.accent, opacity: span.still ? 0.45 : 1 }} />
       <View style={part(1 - span.to)} />
     </View>
   );

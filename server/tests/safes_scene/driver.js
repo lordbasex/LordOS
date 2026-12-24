@@ -25,7 +25,7 @@
   const step = (what, ok, extra) => log(`${what} ${ok ? 'done' : 'missing'}${extra ? ` (${extra})` : ''}`);
   const center = (id) => { const b = box(id); return [b[0] + b[2] / 2, b[1] + b[3] / 2]; };
   const click = async (id, b = 0, wait = 500) => { if (!id) { log('nothing to press missing'); return; } const p = center(id); ev('move', id, ...p, b); ev('down', id, ...p, b); ev('up', id, ...p, b); await sleep(wait); };
-  const T = (k, v) => sdk.t(k, v);
+  const T = (k, v) => sdk.t(k, v).replace(/\u200f/g, '');         // as pre.js keeps the texts
   const H = lord.fs.home();
   let n = 0;
   const shot = async (name) => {
@@ -91,6 +91,23 @@
     // opening with a password
     const go = async (name) => { sdk.wm.open('files', { new: true, args: { path: `${H}/Documents`, safe: `${H}/Documents/${name}.safe`, nonce: Date.now() } }); await sleep(1800); place((sdk.windows.get() || []).filter((w) => w.app === 'files').pop()); await sleep(900); };
     for (const w of sdk.windows.get()) sdk.wm.close(w.id, true);
+    // what a safe takes: the list, the status bar and Get Info, never its maximum as its size
+    const said = (s) => [...P.texts.values()].some((x) => String(x).includes(s));
+    const GB = 1024 ** 3, gb = (n) => `${sdk.formatNumber(n)} GB`, closedText = T('safes.space.closed', { used: sdk.formatBytes(7.1 * GB), max: sdk.formatBytes(100 * GB) });
+    sdk.wm.open('files', { new: true, args: { path: `${H}/Documents`, view: 'list', nonce: Date.now() } });
+    await sleep(1800);
+    place((sdk.windows.get() || []).filter((w) => w.app === 'files').pop());
+    await sleep(900);
+    step('the list says what it takes', said(sdk.formatBytes(7.1 * GB)) && !shown(sdk.formatBytes(100 * GB)));
+    const item = last('Papers.safe') || last('Papers');
+    await click(item);
+    step('the status bar says both', said(closedText));
+    await shot('05b-list');
+    await click(item, 2, 700);
+    await click(last(T('files.menu.getInfo')), 0, 1500);
+    step('Get Info has the bar', shown(closedText));
+    await shot('05c-get-info');
+    for (const w of sdk.windows.get()) sdk.wm.close(w.id, true);
     await go('Papers');
     step('Open asks', shown(T('safes.open.title', { name: 'Papers' })));
     P.type(12);
@@ -104,6 +121,8 @@
     await sleep(1800);
     step('it opens as a folder', shown('Contract.odt') || shown('Contract'));
     await shot('09-open-in-files');
+
+    step('the status bar and the sidebar say how much is used', said(T('safes.space.open', { used: sdk.formatBytes(6.9 * GB), max: sdk.formatBytes(97.9 * GB) })));
 
     // something is using it
     S.set({ busy: { [`${H}/Documents/Papers.safe`]: [{ app: 'LibreOffice Writer', file: 'Contract.odt' }, { app: 'Terminal', file: '' }] } });
@@ -134,8 +153,15 @@
     place(sdk.windows.get().find((w) => w.app === 'passwords'), 1120, 760);
     await sleep(900);
     await click(last(T('safes.list.title')), 0, 900);
+    step('each safe has its space', [...P.texts.values()].some((s) => s === T('safes.space.closed', { used: sdk.formatBytes(1.9 * 1024 ** 3), max: sdk.formatBytes(20 * 1024 ** 3) })));
     step('Passwords lists the safes', shown(T('safes.list.show')) && shown(T('safes.list.kept')));
     await shot('15-passwords-safes');
+    // the disk below has less room than they may still take
+    globalThis.__sceneLow = true;
+    await sleep(12000);
+    step('it warns, with words', said(T('safes.space.below', { free: sdk.formatBytes(6.2 * GB) })));
+    await shot('15b-passwords-low');
+    globalThis.__sceneLow = false;
     sdk.askSafe('open', `${H}/Documents/Keys.safe`);
     await sleep(1500);
     step('the desktop asks, with Open with Passwords', shown(T('safes.open.withPasswords')));
@@ -149,11 +175,11 @@
     step('New Safe from Passwords', shown(T('safes.new.title')));
     await shot('18-passwords-new');
     // its list and its folder dialog are drawn over it
-    await click(last('20 GB') || last('10 GB'), 0, 700);
-    step('the sizes open over the sheet', shown('5 GB'));
+    await click([20, 10, 5, 2].map(gb).map((s) => last(T('safes.new.suggested', { size: s }))).find(Boolean), 0, 700);
+    step('the sizes open over the sheet', shown(gb(5)));
     await shot('19-passwords-new-sizes');
-    await click(last('5 GB'), 0, 600);
-    step('a size is chosen', shown('5 GB') && !shown('2 GB'));
+    await click(last(gb(5)), 0, 600);
+    step('a size is chosen', shown(gb(5)) && !shown(gb(2)));
     await click(last(T('safes.new.change')), 0, 1500);
     step('the folder dialog too', shown(T('safes.new.pick')));
     await shot('20-passwords-new-folder');

@@ -26,8 +26,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     it. "Closed" is said only when the kernel no longer has the key. **At sign-out it always closes**, also with a file open:
     what was written is kept, `lord-sessiond` replaces the disk under it by one that only gives errors, and the key is gone. If lord-server
     dies and nobody signs in again, `lord-sessiond` closes them too, with a plain unmount.
+    A safe that root opened and whose answer was lost is known too: until now it stayed open through locks, sleeps and unused time, until the sign-out.
   - **Space:** what is deleted inside goes back to the disk when the safe closes. When the disk that holds it is about to fill, LordOS
     says so; and before it is full the safe waits, so that nothing a program saves is lost, until there is room.
+  - **How much is used:** Files no longer shows a safe of up to 100 GB as 100 GB. Its list, sorting and groups use what the file takes; Get Info, the preview and the
+    status bar say "7.1 GB of up to 100 GB". Each safe has a bar with its percentage in Passwords → Safes and in Get Info, and an open one a thin bar in Files'
+    sidebar. It warns, with words, when a safe is nearly full or its disk has less room than it may still take. New Safe explains "Up to", marks a
+    suggested size and says when the one chosen is more than half of the free space. For this, `lord.fs.stat`, `statAsync`, `list` and `listAsync` also give `disk`,
+    what a file takes on its disk. A file that is itself small and grows is designed, not built (docs/ENCRYPTED-DISKS.md section 18).
   - **Removing a password or a key** says what it can't do: older copies of the file still open with it, and after a loss the safe
     thing is a new safe (docs/ENCRYPTED-DISKS.md section 7).
   - **What is inside stays inside:** no thumbnails, Recents, tags, favourites or saved windows of its files, and no names of them in

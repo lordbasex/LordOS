@@ -2249,6 +2249,7 @@ int fsops_list(const char *dir, int max, FsListFn fn, void *ud) {
         x.dir = S_ISDIR(st.st_mode);
         x.locked = x.dir && dir_locked(fp);      /* a folder this user can't open (shown with a lock in This computer) */
         x.size = (double)st.st_size;
+        x.disk = (double)st.st_blocks * 512;
         x.mtime = (double)st.st_mtime * 1000;
         x.atime = (double)st.st_atime * 1000;
         x.ctime = (double)st.st_ctime * 1000;
@@ -2356,6 +2357,7 @@ int fsops_stat(const char *target, int writable_root, FsStat *o) {
     }
     o->mode = sx.stx_mode & 07777;
     o->size = (double)sx.stx_size;
+    o->disk = (double)sx.stx_blocks * 512;
     if (!o->link && !o->dir) {
         char q[8];
         ssize_t qn = lgetxattr(target, "user.lordos.quarantine", q, sizeof q);

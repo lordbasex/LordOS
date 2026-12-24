@@ -1,6 +1,6 @@
 // panels.jsx — Quick Preview, Get Info and confirm (the context menu is the SDK's, sdk/contextmenu.jsx).
 // All are drawn inside the window, with coordinates relative to it.
-import { View, Text, TextInput, Button, ToolbarButton, Hairline, ScrollView, useTheme, formatBytes, formatDate, formatTime, direction, typeScale, spacing, t as tr, openMarkup, imageEdit, fs, safes, ConfirmDialog } from '@lordos/sdk';
+import { View, Text, TextInput, Button, ToolbarButton, Hairline, ScrollView, useTheme, formatBytes, formatDate, formatTime, direction, typeScale, spacing, t as tr, openMarkup, imageEdit, fs, safes, safesAvailable, safeModel, useSafeSpace, SafeMeter, fileSizeText, ConfirmDialog } from '@lordos/sdk';
 export { ContextMenu } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Preview, kindLabel } from './views.jsx';
@@ -75,9 +75,10 @@ export function InfoPanel({ e, onClose, openers, extra }) {
     fs.duAsync(e.path, 3000).then((r) => { if (live) setDu(r || { remote: true }); }, () => { if (live) setDu({ failed: true }); });
     return () => { live = false; };
   }, [e?.path]);
+  const space = useSafeSpace(e && safesAvailable() && safeModel.isSafeEntry(e) ? e.path : null);
   if (!e) return null;
   const size = e.dir ? (!du ? tr('files.info.calculating') : du.remote || du.failed || du.size == null ? (e.size > 0 ? formatBytes(e.size) : '—')
-    : `${formatBytes(du.size)}${du.complete ? '' : '+'} · ${tr('files.info.items', { count: du.files + du.dirs })}`) : formatBytes(st?.size ?? e.size);
+    : `${formatBytes(du.size)}${du.complete ? '' : '+'} · ${tr('files.info.items', { count: du.files + du.dirs })}`) : fileSizeText(st?.size === undefined ? e : { ...e, size: st.size, disk: st.disk });
   return (
     // a cloud item's card is taller (status, account, sizes, Keep): it takes the window's height and its body scrolls
     <View style={{ position: 'absolute', [direction() === 'rtl' ? 'left' : 'right']: 16, top: 56, ...(extra ? { bottom: 16 } : null), width: 360, borderRadius: 12,
@@ -92,6 +93,7 @@ export function InfoPanel({ e, onClose, openers, extra }) {
       </View>
       {(() => { const body = (<>
       <TagDots tags={tagsOf(e.path)} size={9} />
+      {space ? <SafeMeter space={space} /> : null}
       <View style={{ height: 1, backgroundColor: t.separator }} />
       {extra || null}
       {st?.error ? <Text style={{ fontSize: typeScale.callout, color: '#ff453a' }}>{st.error}</Text> : (
