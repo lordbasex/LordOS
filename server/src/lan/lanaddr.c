@@ -65,9 +65,20 @@ static int export_path_ok(const char *s) {
     return 1;
 }
 
-static int user_ok(const char *s) {
+/* a domain or workgroup: letters, digits, UTF-8, and "._- " */
+static int domain_ok(const char *s) {
     if (!field_ok(s, 60)) return 0;
     for (; *s; s++) if (!((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z') || (*s >= '0' && *s <= '9') || (unsigned char)*s >= 0x80 || strchr("._- ", *s))) return 0;
+    return 1;
+}
+
+/* a user name: the same set, plus "@", "+" and "'" so a Microsoft account (ana@outlook.com), a UPN or a name like
+ * O'Neil can sign in (GitHub #390). Listing the shares never checked the characters, so such a login listed the folders
+ * and then failed here. "," and "=" stay out: each option reaches the kernel through its own fsconfig(), but nothing
+ * that looks like "user,sec=none" should pass this far. */
+static int user_ok(const char *s) {
+    if (!field_ok(s, 60)) return 0;
+    for (; *s; s++) if (!((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z') || (*s >= '0' && *s <= '9') || (unsigned char)*s >= 0x80 || strchr("._- @+'", *s))) return 0;
     return 1;
 }
 
@@ -85,7 +96,7 @@ int share_req_parse(char *buf, ShareReq *r) {
     snprintf(r->addr, sizeof r->addr, "%s", f[1]);
     if (r->nfs ? !export_path_ok(f[2]) : !share_name_ok(f[2])) return -1;
     snprintf(r->share, sizeof r->share, "%s", f[2]);
-    if (!user_ok(f[3]) || !user_ok(f[4])) return -1;
+    if (!user_ok(f[3]) || !domain_ok(f[4])) return -1;
     if (r->nfs && (f[3][0] || f[4][0] || f[5][0])) return -1;       /* NFS takes no credentials */
     if (strlen(f[5]) > 256 || !field_ok(f[5], 256)) return -1;
     snprintf(r->user, sizeof r->user, "%s", f[3]);

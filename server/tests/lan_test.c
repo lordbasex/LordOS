@@ -181,6 +181,15 @@ static void t_share(void) {
     CHECK(req("smb\n192.168.1.5\na\\b\nana\n\nx", &r));
     CHECK(req("smb\n192.168.1.5\n\nana\n\nx", &r));
     CHECK(req("smb\n192.168.1.5\nPublic\na,sec=none\n\nx", &r));
+    /* GitHub #390: a Microsoft account signs in with its address; listing the shares never checked the name, so the
+     * folders showed and then share-mount refused it */
+    CHECK(!req("smb\n192.168.1.5\nPublic\nana@outlook.com\n\nx", &r) && !strcmp(r.user, "ana@outlook.com"));
+    CHECK(!req("smb\n192.168.1.5\nPublic\nana+nas@gmail.com\n\nx", &r) && !strcmp(r.user, "ana+nas@gmail.com"));
+    CHECK(!req("smb\n192.168.1.5\nPublic\no'neil\nWORKGROUP\nx", &r) && !strcmp(r.user, "o'neil") && !strcmp(r.domain, "WORKGROUP"));
+    CHECK(req("smb\n192.168.1.5\nPublic\nana@x,sec=none\n\nx", &r));            /* still no option injection */
+    CHECK(req("smb\n192.168.1.5\nPublic\nana@x=1\n\nx", &r));
+    CHECK(req("smb\n192.168.1.5\nPublic\nana\nwork@group\nx", &r));               /* a domain keeps the strict set */
+    CHECK(req("smb\n192.168.1.5\nPublic\nana\\x\n\nx", &r));                      /* the backslash is split off by Files */
     CHECK(req("smb\n192.168.1.5\nPublic\nana\n\nline\nbreak", &r));
     CHECK(req("ftp\n192.168.1.5\nPublic\nana\n\nx", &r));
     CHECK(req("smb\n192.168.1.5\nPublic", &r));
