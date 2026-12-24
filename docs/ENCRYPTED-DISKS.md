@@ -782,6 +782,9 @@ Found with a real kernel:
 - **Lock, and switching user:** for the safes that ask for it.
 - **While one is opening:** what root doesn't have yet is stopped, a new safe or a change of its ways too; what root is already doing
   can't be stopped, so the safe is closed as soon as it is open if its choices say so. The sleep waits for both.
+- **At any step, with any ending** (`adopt` and `settle` in `safe/safe.c`; every combination is tried by `build/safe-moments-test`). What is open is the kernel's own list, looked at when a
+  request ends and at each moment, so a safe that root opened and whose answer was lost is taken in, shown, and closes like the others. A moment that comes while a request is opening
+  one is owed to that safe, however the request ends; a lock and a sleep are each looked at by their own choice; and one that can't be asked to close yet is asked again.
 - **Not used:** no reads and no writes on its disk, looked at every 30 seconds. A file that is open but not touched doesn't count as
   use: then it can't close, and the person is told once.
 - **If lord-server dies**, that isn't a sign-out. `lord-sessiond` waits 15 seconds for the person to be in again: the new session finds
@@ -846,6 +849,7 @@ agent's input at every level, by name (`hands_native_guard`) and again in the na
 |---|---|
 | `build/safe-admin-test` | the root actions over a pretend kernel: the order, every call failing, killed at every step, the certain close, the keeper and its death, refusals |
 | `build/safe-srv-test` | lord-server's side: hostile answers; the lock, sleep and sign-out in the middle of a request; the disk below filling |
+| `build/safe-moments-test` | the whole table: opening, making, ⏏ or one an earlier session left open; at each of its steps; done, an error, an error with the safe open, or in use; and a lock, a sleep, both, Cancel, ⏏, a time without use, a sign-out or lord-server killed. 1,848 cases |
 | `build/safesup-test` | when `lord-sessiond` closes, with a clock and sessions of its own |
 | `build/safe-vault-e2e` | the real `lord-vault`, in its sandbox, with the software security key |
 | `build/safe-list-test`, `build/brokersafe-test`, `tests/safe_native_test.mjs` | what is open and what is hidden in logs; Passwords' calls; the contract of `sdk/safenative.js` |
