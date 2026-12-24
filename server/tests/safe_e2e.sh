@@ -164,6 +164,7 @@ su $W -c "echo hers > /media/carla/Alone/note; sync"
 sleep 30; is "after 30 seconds it is still open" "$(live)" 2
 for i in $(seq 80); do [ "$(findmnt -rno TARGET | grep -c '^/media/carla/')" = 0 ] && break; sleep 1; done; t=$(($(date +%s) - T0))
 [ "$t" -ge 55 ] && [ "$t" -le 75 ] && pass "lord-sessiond closed it, after $t seconds" || fail "closed after $t seconds, wanted about 60"
+for i in $(seq 50); do [ "$(live)" -le 1 ] && break; sleep 0.1; done            # (the folder goes first, and then the disk under it)
 is "and only that one: who has a session keeps theirs" "$(live) $(findmnt -no FSTYPE $M)" "1 ext4"
 none_left "none of its key" "$WK"
 has "it opens again" "$(e $W "open|$WS|password|$P" die)" done; is "whole" "$(cat /media/carla/Alone/note)" hers
