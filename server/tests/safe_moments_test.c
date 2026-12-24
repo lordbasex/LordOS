@@ -229,7 +229,8 @@ static int one(int req, int step, int end, int mom, int sl, int lk) {
     /* and what is open is known: with its choices, and the next sleep closes it. (A program has ended by now) */
     if (is_open()) {
         ending = E_OK;
-        for (int i = 0; i < K->n; i++) if (!safe_set_closing(K->open[i].file, 1, 1, 0)) BAD("open, and not known: %s", K->open[i].file);
+        /* (its choices are read on a thread of their own, which a computer that is busy may keep waiting) */
+        for (int i = 0; i < K->n; i++) { int known = 0; UNTIL((known = safe_set_closing(K->open[i].file, 1, 1, 0)), 1); if (!known) BAD("open, and not known: %s", K->open[i].file); }
         char *j = safe_list_json();
         if (!strstr(j, path) && !strstr(j, "part.safe")) BAD("open, and not listed: %s", j);
         free(j);
