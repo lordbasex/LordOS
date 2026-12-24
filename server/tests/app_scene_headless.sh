@@ -11,6 +11,7 @@
 # settings_ai_scene (Settings → Artificial intelligence, the store around Alma: home, Voice, Brain, Image, Sentinela; ar too),
 # alma_scene (the 3D Alma in the tour, an empty state and About; it also takes docs/brand/mascot/screens),
 # about_labels_scene (About's list: no label cut, at its own size and narrow; run it in es, de, ar and fi),
+# files_copyfail_scene (2026-12-24: a copy with no room, a drag and a cancel on a real slow disk; its driver.js says how to make one),
 # files_conflict_headless_scene (Files asks on a taken name: Merge, then Replace; the Trash holds the old ones, #263), and
 # theme_tour_scene (any theme in themes/<id>, a community one too, the way a reviewer looks at it: the desktop, two
 # windows, a sidebar app; lordos-theme-kit's tour; run it in ar too), and theme_shots_scene (0.8.9.6.3: a theme's README

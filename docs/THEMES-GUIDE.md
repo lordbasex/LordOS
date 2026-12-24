@@ -757,7 +757,8 @@ The view model (`apps/files/skinmodel.js`, `filesViewModel`):
   folder shown (`{ name, kind, dir, size, mtime, count }`), for a "Details" box;
 - `places`: `[{ id, label, kind, folder, selected }]` (`folder` as in `items`) for `home`, `desktop`, `documents`, `downloads`, `pictures`, `music`,
   `videos`, `computer`, `network`, `recent`, `trash` (those that exist here);
-- `status`: `{ text, message, job: { label, fraction } | null }`; `empty` (the text for an empty folder), `loading`,
+- `status`: `{ text, message, job: { label, detail, fraction, cancelling } | null }` (`detail`: how much is written, or what a cancel waits for;
+  `actions.cancelJob()` is its ✕, not to be offered while `cancelling`); `empty` (the text for an empty folder), `loading`,
   `canPaste`;
 - `FileIcon`: a component `({ item, size })` that draws the item's own icon (a thumbnail, the pack's, or ours);
 - `split` (since 0.8.10.3): `{ on, side, other: { type, path, title } | null, canTransfer }`, Files' split view
@@ -768,7 +769,7 @@ The view model (`apps/files/skinmodel.js`, `filesViewModel`):
   path or one under the folder shown; false and a status message when there is no folder there), `open(key)`,
   `openSelection()`, `select(key, { add, range })`, `selectAll()`, `clearSelection()`, `menu(key | null, event)` (Files'
   context menu at the event's place), `newFolder()`, `rename(key?)`, `renameChange(text)`, `renameCommit()`,
-  `renameCancel()`, `copy()`, `cut()`, `paste()`, `trash()`, `duplicate()`, `info()`, `quickLook()`, `terminal()`,
+  `renameCancel()`, `copy()`, `cut()`, `paste()`, `cancelJob()`, `trash()`, `duplicate()`, `info()`, `quickLook()`, `terminal()`,
   `emptyTrash()`, `setView(view)`, `sortBy(by)`, `zoom(±1)`, `search(text)`, `newWindow()`, and for the split view
   `toggleSplit()`, `switchPane()`, `copyToOther()`, `moveToOther()` (F3, Tab, F5, F6 in Files). The object stays the same
   across renders; each call runs what the current render offers, exactly as Files' own button would (a new folder in a

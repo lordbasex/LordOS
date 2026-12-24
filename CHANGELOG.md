@@ -64,8 +64,29 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   licenses page, the paper (abstract, §5.1, §10.1, §10.2 and §10.3), `docs/PAPER-VALIDATION.md`, `docs/ROADMAP.md`,
   `docs/LORDBRIDGE.md` and `docs/ANDROID-IMAGE-PACKAGE.md`.
 
+### Changed
+
+- **Files: a drag onto another disk copies; it used to move.** On the same disk a drag still moves. Onto a USB stick, a network
+  share, a Cloud account or an open safe it copies, so the original stays. ⌥ always copies and Shift always moves. The + by the
+  pointer shows what a release there will do, and changes with the folder under it and with the keys. If one of several items is
+  on another disk, all are copied. The same everywhere a drag lands: folders, the sidebar, tabs, the other pane and the desktop's
+  icons, both ways. Undo works for both (docs/FILES.md, "Drag and drop").
+
 ### Fixed
 
+- **Files: copying to a slow USB stick.** The bar ran ahead of the disk and then stood still, and its ✕ seemed to do nothing for minutes.
+  - The bar says how much is written of how much, and that a slow disk is still writing. The ✕ says "Cancelling…" at once, and
+    what it waits for if that takes long. Luna's bar has a ✕ too.
+  - On a disk that is plugged in, a copy stays within a few megabytes of it, so a cancel takes seconds. The computer's own disks work as before.
+  - **Files with holes** (safes, raw disk images) keep them where the disk can: 100 GB that hold 7 are 7 to write, not 100.
+  - **A copy that can't work is refused before it starts**, saying why: a file of 4 GB or more on a FAT32 disk, by its name, or not
+    enough room, with the sizes. It used to fail in the middle, minutes later.
+  - **An error stays on screen until you put it away.** It was one line for 4 seconds, and none at all while another copy ran.
+  - A copy that fails because something else took its name meanwhile no longer deletes what took it.
+- **Files: a copy to a Cloud account could fill this computer's disk.** What goes up waits, whole, in a cache on the home folder's
+  disk, and only what is already uploaded can be freed. Now that disk's room is looked at first: a copy over 256 MB that wouldn't
+  leave 10 GB free (a tenth on a smaller disk) is refused, with the sizes. A safe that is mostly empty isn't sent for now: all of
+  its size would be uploaded.
 - **The Passwords vaults' folder is protected also when it is reached through a link.** With `~/.local`, `~/.local/share` or
   the folder itself moved to another disk and a link left in its place, Files and the other apps could rename, move or
   delete the encrypted vault there, or write over it: the check compared the path with the link's name. They couldn't read

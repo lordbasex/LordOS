@@ -687,10 +687,157 @@ static int next_job = 1;
 /* Cancel is pressed on the interface's thread and read by the job's threads */
 static int cancelled(const FsJob *j) { return __atomic_load_n(&j->cancel, __ATOMIC_RELAXED); }
 
+/* What a job needs to know of the disk it writes to (2026-12-24), asked once, on the job's thread. */
+#ifdef FSOPS_TEST
+int fsops_test_holes = -1, fsops_test_fat32 = -1, fsops_test_slow = -1, fsops_test_cloud = -1;   /* tests/fsops_test.c: -1 = what the disk says */
+int64_t fsops_test_free = -1;
+void (*fsops_test_begin)(void);                /* right before the first thing is written */
+#endif
+
+/* File systems where a part of a file nobody wrote takes no room and reads as zeros. On the others (FAT32, exFAT…) going
+ * past the end makes the kernel write the zeros itself, in one call that no cancel stops: there they are written here. */
+static int keeps_holes(long type) {
+    switch ((unsigned long)type) {
+    case 0xEF53UL: case 0x58465342UL: case 0x9123683EUL: case 0x01021994UL:    /* ext2/3/4, XFS, btrfs, tmpfs */
+    case 0xF2F52010UL: case 0xCA451A4EUL: case 0x2FC12FC1UL: return 1;         /* F2FS, bcachefs, ZFS */
+    default: return 0;
+    }
+}
+
+/* A disk that is plugged in (USB, a card, a drive that says it is removable), also under an encrypted or a loop device.
+ * From sysfs, never from the disk. */
+static int pluggable(dev_t dev, int depth) {
+    char link[96], dir[PATH_MAX], f[PATH_MAX + 300], line[PATH_MAX];
+    snprintf(link, sizeof link, "/sys/dev/block/%u:%u", major(dev), minor(dev));
+    if (depth > 4 || !realpath(link, dir)) return 0;
+    if (strstr(dir, "/usb") || strstr(dir, "/mmc_host/")) return 1;
+    static const char *const at[] = { "removable", "../removable" };
+    for (int i = 0; i < 2; i++) {
+        snprintf(f, sizeof f, "%s/%s", dir, at[i]);
+        FILE *r = fopen(f, "re");
+        int c = r ? fgetc(r) : 0;
+        if (r) fclose(r);
+        if (c == '1') return 1;
+    }
+    snprintf(f, sizeof f, "%s/loop/backing_file", dir);
+    FILE *r = fopen(f, "re");
+    struct stat st;
+    int found = 0;
+    if (r) {
+        if (fgets(line, sizeof line, r)) { line[strcspn(line, "\n")] = 0; found = !stat(line, &st) && pluggable(st.st_dev, depth + 1); }
+        fclose(r);
+        return found;
+    }
+    snprintf(f, sizeof f, "%s/slaves", dir);
+    DIR *d = opendir(f);
+    struct dirent *e;
+    while (d && !found && (e = readdir(d))) {
+        unsigned ma, mi;
+        if (e->d_name[0] == '.') continue;
+        snprintf(f, sizeof f, "%s/slaves/%s/dev", dir, e->d_name);
+        if (!(r = fopen(f, "re"))) continue;
+        if (fscanf(r, "%u:%u", &ma, &mi) == 2) found = pluggable(makedev(ma, mi), depth + 1);
+        fclose(r);
+    }
+    if (d) closedir(d);
+    return found;
+}
+
+/* the folder whose disk a job fills. What goes to a Cloud account or a server rclone mounted is written first, whole, to
+ * rclone's cache in the home folder, and stays there until it is uploaded (docs/CLOUD.md 7.2): that disk, never the mount */
+static void fills(const FsJob *j, char *dir, size_t n) {
+    static const char *const cache[] = { "/.cache/lordos/cloud", "/.cache", "" };
+    struct stat st;
+    for (size_t i = 0; j->cloud && i < 3; i++) {
+        pathf(dir, n, "%s%s", home, cache[i]);
+        if (!stat(dir, &st)) return;
+    }
+    pathf(dir, n, "%s", j->dst);
+    char *cut = strrchr(dir, '/');
+    if (cut) cut[cut == dir] = 0;
+}
+
+static void look_at_dest(FsJob *j) {
+    char dir[PATH_MAX];
+    struct statfs sf;
+    struct stat st, h;
+    j->cloud = j->dst_remote && fsops_cloud_path(j->dst);
+#ifdef FSOPS_TEST
+    if (fsops_test_cloud >= 0) j->cloud = fsops_test_cloud;
+#endif
+    fills(j, dir, sizeof dir);
+    if (j->cloud) { j->room = !stat(dir, &st); if (j->room) j->dev = st.st_dev; }
+    if (!j->cloud && !j->dst_remote && !statfs(dir, &sf) && !stat(dir, &st)) {
+        j->dev = st.st_dev;
+        j->holes = keeps_holes(sf.f_type);
+        j->fat32 = sf.f_type == 0x4D44;
+        /* no room is told where a copy may take less than its size: file systems that compress, and a reflink */
+        int fuzzy = sf.f_type == 0x9123683E || (unsigned long)sf.f_type == 0xCA451A4EUL || sf.f_type == 0x2FC12FC1;
+        if (!lstat(j->src, &h) && h.st_dev == st.st_dev && sf.f_type == 0x58465342) fuzzy = 1;
+        j->room = !fuzzy && sf.f_blocks > 0;
+        j->slow = (stat(home, &h) || h.st_dev != st.st_dev) && pluggable(st.st_dev, 0);
+    }
+#ifdef FSOPS_TEST
+    if (fsops_test_holes >= 0) j->holes = fsops_test_holes;
+    if (fsops_test_fat32 >= 0) j->fat32 = fsops_test_fat32;
+    if (fsops_test_slow >= 0) j->slow = fsops_test_slow;
+    if (fsops_test_free >= 0) j->room = 1;
+#endif
+}
+
+/* the bytes of an open file that aren't in a hole */
+static uint64_t data_bytes(int fd, off_t size) {
+    uint64_t sum = 0;
+    for (off_t at = 0; at < size;) {
+        off_t d = lseek(fd, at, SEEK_DATA);
+        if (d < 0) return errno == ENXIO ? sum : sum + (uint64_t)(size - at);
+        off_t h = lseek(fd, d, SEEK_HOLE);
+        if (h <= d || h > size) h = size;
+        if (d < size) sum += (uint64_t)(h - d);
+        at = h;
+    }
+    return sum;
+}
+/* fewer blocks than bytes: it may have holes (or be compressed: data_bytes tells). A Cloud account's or a share's file
+ * is copied whole, as before */
+static int may_be_sparse(const FsJob *j, const struct stat *st) { return !j->src_remote && st->st_size > 0 && (uint64_t)st->st_blocks * 512 < (uint64_t)st->st_size; }
+
+static uint64_t file_data(const char *p, const struct stat *st) {
+    int fd = open(p, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) return (uint64_t)st->st_size;
+    uint64_t n = data_bytes(fd, st->st_size);
+    close(fd);
+    return n;
+}
+/* What will be written of a file: total, and what the room is checked against. */
+static uint64_t to_write(const char *p, const struct stat *st, const FsJob *j) { return j->holes && may_be_sparse(j, st) ? file_data(p, st) : (uint64_t)st->st_size; }
+
+#define SAFE_WASTE (1ull << 30)
+#define FAT32_MAX 0xFFFFFFFFull                /* FAT32's largest file: 4 GiB - 1 byte */
 static void walk_total(const char *p, FsJob *j, int depth) {
     struct stat st;
-    if (depth > 64 || lstat(p, &st) || cancelled(j)) return;
-    if (S_ISREG(st.st_mode)) { j->total += (uint64_t)st.st_size; return; }
+    if (depth > 64 || cancelled(j) || j->error[0] || lstat(p, &st)) return;
+    if (S_ISREG(st.st_mode)) {
+        if (fsops_vault(p)) return;                  /* not copied (copy_tree) */
+        if (j->fat32 && (uint64_t)st.st_size > FAT32_MAX) {
+            const char *b = strrchr(p, '/');
+            lerr_set(j->error, sizeof j->error, "fs.fat32TooLarge", "name", b ? b + 1 : p, "size", lerr_int((long long)st.st_size), NULL);
+            return;
+        }
+        /* a safe of today's kind is as big as what it can hold, not as what it holds: all of it would go up, through the
+         * cache on this disk (2026-12-24: 100 GB for 7). Not until safes grow with what is in them (docs/ENCRYPTED-DISKS.md) */
+        size_t l = strlen(p);
+        if (j->cloud && l > 5 && !strcasecmp(p + l - 5, ".safe") && may_be_sparse(j, &st)) {
+            uint64_t data = file_data(p, &st);
+            if (data < (uint64_t)st.st_size / 2 && (uint64_t)st.st_size - data > SAFE_WASTE) {
+                const char *b = strrchr(p, '/');
+                lerr_set(j->error, sizeof j->error, "fs.safeTooEmptyForCloud", "name", b ? b + 1 : p, "size", lerr_int((long long)st.st_size), "data", lerr_int((long long)data), NULL);
+                return;
+            }
+        }
+        j->total += to_write(p, &st, j);
+        return;
+    }
     if (!S_ISDIR(st.st_mode)) return;
     DIR *d = opendir(p);
     struct dirent *e;
@@ -700,6 +847,40 @@ static void walk_total(const char *p, FsJob *j, int depth) {
         if ((size_t)snprintf(c, sizeof c, "%s/%s", p, e->d_name) < sizeof c) walk_total(c, j, depth + 1);
     }
     if (d) closedir(d);
+}
+
+/* Whether what is to be written fits, less what the other copies to the same disk still have to write. 0, or -1 with the
+ * job's error set: nothing was written yet. Disk full in the middle can still happen (another program writes too). */
+#define CLOUD_KEEP (10ull << 30)
+#define CLOUD_SMALL (256ull << 20)
+static pthread_mutex_t room_mu = PTHREAD_MUTEX_INITIALIZER;
+static int room_for(FsJob *j) {
+    char dir[PATH_MAX];
+    struct statvfs vs;
+    if (!j->room || !j->total) return 0;
+    fills(j, dir, sizeof dir);
+    if (statvfs(dir, &vs)) return 0;
+    uint64_t left = (uint64_t)vs.f_bavail * vs.f_frsize, taken = 0, keep = 0;
+    /* the computer's own disk is never filled on the way to the cloud: 10 GB of it, or a tenth, stay free.
+     * A small copy only has to fit: with little room left Files still saves a document there */
+    if (j->cloud && j->total > CLOUD_SMALL) { keep = (uint64_t)vs.f_blocks * vs.f_frsize / 10; if (keep > CLOUD_KEEP) keep = CLOUD_KEEP; }
+#ifdef FSOPS_TEST
+    if (fsops_test_free >= 0) left = (uint64_t)fsops_test_free;
+#endif
+    pthread_mutex_lock(&room_mu);
+    for (int i = 0; i < FSJOB_MAX; i++) {
+        const FsJob *o = &jobs[i];
+        if (o == j || !o->used || !o->counted || o->dev != j->dev || __atomic_load_n(&o->done, __ATOMIC_ACQUIRE)) continue;
+        uint64_t b = o->bytes;
+        if (b < o->total) taken += o->total - b;
+    }
+    left = left > taken ? left - taken : 0;
+    int ok = j->total <= left && left - j->total >= keep;
+    j->counted = ok;
+    pthread_mutex_unlock(&room_mu);
+    if (!ok && j->cloud) lerr_set(j->error, sizeof j->error, "fs.noRoomForCloud", "need", lerr_int((long long)j->total), "free", lerr_int((long long)left), "keep", lerr_int((long long)keep), NULL);
+    else if (!ok) lerr_set(j->error, sizeof j->error, "fs.noRoom", "need", lerr_int((long long)j->total), "free", lerr_int((long long)left), NULL);
+    return ok ? 0 : -1;
 }
 
 /* How a file's bytes are moved, fastest first (2026-12-20): a reflink (FICLONE: btrfs, XFS, bcachefs; nothing is
@@ -716,13 +897,16 @@ static ssize_t sys_cfr(int in, int out, size_t n) { return copy_file_range(in, N
 #ifdef FSOPS_TEST
 int (*fsops_test_clone)(int, int) = sys_clone;            /* tests/fsops_test.c: each way's failure, and a cancel */
 ssize_t (*fsops_test_cfr)(int, int, size_t) = sys_cfr;
+ssize_t (*fsops_test_write)(int, const void *, size_t) = write;                   /* a disk that fills up in the middle */
 int fsops_test_ways[3];                                   /* files done by clone, by copy_file_range, by read/write */
 #define CLONE(o, i) fsops_test_clone(o, i)
 #define CFR(i, o, n) fsops_test_cfr(i, o, n)
+#define WRITE(o, b, n) fsops_test_write(o, b, n)
 #define WAY(k) __atomic_fetch_add(&fsops_test_ways[k], 1, __ATOMIC_RELAXED)
 #else
 #define CLONE(o, i) sys_clone(o, i)
 #define CFR(i, o, n) sys_cfr(i, o, n)
+#define WRITE(o, b, n) write(o, b, n)
 #define WAY(k) ((void)(k))
 #endif
 static void add_bytes(FsJob *j, uint64_t n) { __atomic_fetch_add(&j->bytes, n, __ATOMIC_RELAXED); }
@@ -732,39 +916,134 @@ static void add_bytes(FsJob *j, uint64_t n) { __atomic_fetch_add(&j->bytes, n, _
 static _Thread_local const int *pool_stop;
 static int halted(const FsJob *j) { return cancelled(j) || (pool_stop && __atomic_load_n(pool_stop, __ATOMIC_ACQUIRE)); }
 
+/* A disk that is plugged in may take 6 MB/s, and memory takes gigabytes of a copy at once: the bar jumped ahead, then
+ * stood still for minutes, and a cancel waited as long, since the kernel doesn't let go of a file while it is writing it
+ * out. So on such a disk (j->slow) a copy is never more than about SLOW_AHEAD ahead of it: the kernel is told to start
+ * writing each SLOW_STEP, and the one written SLOW_AHEAD before is waited for. What a file ends with, and small files,
+ * are counted together (j->loose) and written out with syncfs each SLOW_AHEAD. The computer's own disks are left alone. */
+#define SLOW_AHEAD (8 << 20)
+#define SLOW_STEP (2 << 20)
+typedef struct {
+    int in, out, cfr, moved, any;             /* cfr: copy_file_range is still worth asking; moved, any: bytes by each way */
+    FsJob *j;
+    char *buf;
+    off_t started, waited;                    /* slow: writing out was asked for up to started, and is over up to waited */
+} Flow;
+
+static int keep_pace(Flow *f) {
+    if (!f->j->slow) return 0;
+    off_t at = lseek(f->out, 0, SEEK_CUR);
+    if (at - f->started < SLOW_STEP) return 0;
+    if (sync_file_range(f->out, f->started, at - f->started, SYNC_FILE_RANGE_WRITE) && (errno == EIO || errno == ENOSPC)) return -1;
+    f->started = at;
+    while (at - f->waited > SLOW_AHEAD && !halted(f->j)) {
+        off_t n = at - SLOW_AHEAD - f->waited;
+        if (n > SLOW_STEP) n = SLOW_STEP;
+        if (sync_file_range(f->out, f->waited, n, SYNC_FILE_RANGE_WAIT_BEFORE | SYNC_FILE_RANGE_WRITE | SYNC_FILE_RANGE_WAIT_AFTER) &&
+            (errno == EIO || errno == ENOSPC)) return -1;
+        f->waited += n;
+    }
+    return 0;
+}
+static int end_pace(Flow *f) {
+    FsJob *j = f->j;
+    if (!j->slow) return 0;
+    off_t left = lseek(f->out, 0, SEEK_CUR) - f->waited;
+    if (left <= 0) return 0;
+    if (__atomic_add_fetch(&j->loose, (uint64_t)left, __ATOMIC_RELAXED) < SLOW_AHEAD) return 0;
+    __atomic_store_n(&j->loose, 0, __ATOMIC_RELAXED);
+    return syncfs(f->out) && (errno == EIO || errno == ENOSPC) ? -1 : 0;
+}
+
+static int write_all(Flow *f, const char *b, size_t n) {
+    for (size_t o = 0; o < n;) {
+        ssize_t w = WRITE(f->out, b + o, n - o);
+        if (w < 0 && errno == EINTR) continue;
+        if (w <= 0) { if (!w) errno = EIO; return -1; }
+        o += (size_t)w;
+    }
+    add_bytes(f->j, n);
+    return keep_pace(f);
+}
+
+/* up to max bytes from in to out, both from their offsets: how many (fewer: in ended, or the job was stopped), or -1 */
+static int64_t pump(Flow *f, uint64_t max) {
+    uint64_t did = 0;
+    size_t chunk = f->j->slow ? 1u << 20 : CFR_CHUNK;
+    while (f->cfr && did < max && !halted(f->j)) {
+        ssize_t r = CFR(f->in, f->out, max - did < chunk ? (size_t)(max - did) : chunk);
+        if (r < 0 && errno == EINTR) continue;
+        if (r <= 0) { if (r < 0) f->cfr = 0; break; }      /* 0: its end, or a file system that can't tell; < 0: the next way */
+        add_bytes(f->j, (uint64_t)r);
+        did += (uint64_t)r;
+        f->moved = 1;
+        if (keep_pace(f)) return -1;
+    }
+    while (did < max && !halted(f->j)) {
+        if (!f->buf && !(f->buf = malloc(1 << 20))) return -1;
+        ssize_t r = read(f->in, f->buf, max - did < (1 << 20) ? (size_t)(max - did) : 1 << 20);
+        if (r < 0 && errno == EINTR) continue;
+        if (r < 0) return -1;
+        if (r == 0) break;
+        if (write_all(f, f->buf, (size_t)r)) return -1;
+        did += (uint64_t)r;
+        f->any = 1;
+    }
+    return (int64_t)did;
+}
+
+/* A file with holes: only its data is copied, and the holes stay holes where the disk keeps them (else zeros are written).
+ * Leaves both offsets at the end of what it did, for the caller to go on to the file's end. 0, or -1 */
+static int copy_sparse(Flow *f, off_t size) {
+    static const char zero[1 << 18];
+    off_t at = 0;
+    int told = 1;                              /* the file system says where the holes are */
+    while (at < size && !halted(f->j)) {
+        off_t d = told ? lseek(f->in, at, SEEK_DATA) : at;
+        if (d < 0 && errno == ENXIO) {         /* nothing but a hole up to its end, wherever that is now */
+            struct stat now;
+            if (fstat(f->in, &now)) return -1;
+            if (now.st_size < size) size = now.st_size > at ? now.st_size : at;
+            d = size;
+        } else if (d < 0) { told = 0; d = at; }
+        if (d > size) d = size;
+        while (!f->j->holes && at < d && !halted(f->j)) {
+            size_t n = d - at < (off_t)sizeof zero ? (size_t)(d - at) : sizeof zero;
+            if (write_all(f, zero, n)) return -1;
+            at += (off_t)n;
+        }
+        if (halted(f->j)) return 0;
+        at = d;
+        if (at >= size) break;
+        off_t h = told ? lseek(f->in, at, SEEK_HOLE) : size;
+        if (h <= at || h > size) h = size;
+        if (lseek(f->in, at, SEEK_SET) < 0 || (f->j->holes && lseek(f->out, at, SEEK_SET) < 0)) return -1;
+        int64_t n = pump(f, (uint64_t)(h - at));
+        if (n < 0) return -1;
+        at += (off_t)n;
+        if (at < h) { size = at; break; }      /* it got shorter meanwhile, or the job was stopped */
+    }
+    if (halted(f->j)) return 0;
+    if (f->j->holes && (ftruncate(f->out, size) || lseek(f->out, size, SEEK_SET) < 0)) return -1;
+    return lseek(f->in, size, SEEK_SET) < 0 ? -1 : 0;
+}
+
 /* the bytes of in into out (both at offset 0): 0, or -1 with errno */
 static int copy_data(int in, int out, const struct stat *st, FsJob *j) {
-    if (st->st_size > 0 && !CLONE(out, in)) { add_bytes(j, (uint64_t)st->st_size); WAY(0); return 0; }
-    int moved = 0;
-    if (st->st_size > 0) {                    /* an empty size may still read something (a file a provider fills) */
-        while (!halted(j)) {
-            ssize_t r = CFR(in, out, CFR_CHUNK);
-            if (r < 0 && errno == EINTR) continue;
-            if (r <= 0) break;                /* 0: its end, or a file system that can't tell; < 0: the next way */
-            add_bytes(j, (uint64_t)r);
-            moved = 1;
-        }
-        if (halted(j)) { errno = ECANCELED; return -1; }
+    int sparse = may_be_sparse(j, st);
+    if (st->st_size > 0 && !CLONE(out, in)) {
+        add_bytes(j, sparse && j->holes ? data_bytes(in, st->st_size) : (uint64_t)st->st_size);
+        WAY(0);
+        return 0;
     }
-    char *buf = NULL;
-    int ok = 1, any = 0;
-    while (ok && !halted(j)) {
-        if (!buf && !(buf = malloc(1 << 20))) { ok = 0; break; }
-        ssize_t r = read(in, buf, 1 << 20);
-        if (r < 0 && errno == EINTR) continue;
-        if (r < 0) { ok = 0; break; }
-        if (r == 0) break;
-        for (ssize_t o = 0; o < r;) {
-            ssize_t w = write(out, buf + o, (size_t)(r - o));
-            if (w < 0 && errno == EINTR) continue;
-            if (w <= 0) { if (!w) errno = EIO; ok = 0; break; }
-            o += w;
-        }
-        if (ok) { add_bytes(j, (uint64_t)r); any = 1; }
-    }
-    free(buf);
+    /* an empty size may still read something (a file a provider fills) */
+    Flow f = { .in = in, .out = out, .cfr = st->st_size > 0, .j = j };
+    int ok = (!sparse || !copy_sparse(&f, st->st_size)) && (halted(j) || pump(&f, UINT64_MAX) >= 0) && (halted(j) || !end_pace(&f));
+    int e = errno;
+    free(f.buf);
+    errno = e;
     if (halted(j)) { errno = ECANCELED; return -1; }
-    if (ok) WAY(moved && !any ? 1 : 2);
+    if (ok) WAY(f.moved && !f.any ? 1 : 2);
     return ok ? 0 : -1;
 }
 
@@ -773,6 +1052,7 @@ static int copy_file(const char *s, const char *d, const struct stat *st, FsJob 
     if (in < 0) return -1;
     int out = open(d, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, st->st_mode & 07777);
     if (out < 0) { int e = errno; close(in); errno = e; return -1; }
+    __atomic_store_n(&j->made, 1, __ATOMIC_RELAXED);
     int ok = !copy_data(in, out, st, j);
     int e = ok ? 0 : errno;
     if (ok) {
@@ -921,6 +1201,7 @@ static int copy_tree(const char *s, const char *d, FsJob *j, Pool *p, int depth)
     }
     if (!S_ISDIR(st.st_mode)) return 0;                 /* fifos, devices: skipped */
     if (mkdir(d, 0700)) return -1;
+    __atomic_store_n(&j->made, 1, __ATOMIC_RELAXED);
     size_t dl = strlen(d);
     DirFix *fix = malloc(sizeof *fix + dl + 1);
     if (!fix) { errno = ENOMEM; return -1; }
@@ -974,7 +1255,18 @@ static void *job_main(void *arg) {
             return NULL;
         }
     }
+    look_at_dest(j);
     walk_total(j->src, j, 0);
+    /* told before anything is written: a file FAT32 can't hold, or not enough room (a cancel meanwhile is a cancel) */
+    if (!cancelled(j) && (j->error[0] || room_for(j))) {
+        j->failed = 1;
+        __atomic_store_n(&j->done, 1, __ATOMIC_RELEASE);
+        return NULL;
+    }
+    j->error[0] = 0;
+#ifdef FSOPS_TEST
+    if (fsops_test_begin) fsops_test_begin();
+#endif
     Pool pool;
     pool_init(&pool, j, j->check ? 1 : POOL_THREADS);   /* a Cloud account or a network share: one file at a time */
     pool_stop = &pool.err;
@@ -982,8 +1274,14 @@ static void *job_main(void *arg) {
     pool_stop = NULL;
     int e = pool_finish(&pool, r ? (errno ? errno : EIO) : 0);   /* every worker joined before anything is removed */
     if (e) {
+        struct stat st;
         seterrno(j->error, sizeof j->error, e);
-        rm_tree(j->dst);                                /* no half-done copies */
+        /* no half-done copies; what this job didn't make (a name taken after it was asked for) isn't touched */
+        if (j->made && rm_tree(j->dst) && !lstat(j->dst, &st)) {
+            char why[sizeof j->error];
+            pathf(why, sizeof why, "%s", j->error);
+            lerr_set(j->error, sizeof j->error, "fs.halfCopyLeft", "reason", why, NULL);
+        }
         j->failed = 1;
     } else if (__atomic_load_n(&j->left_out, __ATOMIC_RELAXED)) {
         /* everything else is there, and stays. A move (the vault was put there while it went on) removes nothing: the
@@ -1004,7 +1302,7 @@ int fsjob_start(const char *src, const char *dst, int move, char *err, size_t er
     if ((move && fsops_protected_below(src)) || fsops_protected_below(dst) || (move && fsops_vault(src)) || fsops_vault(dst)) { seterr(err, errlen, "fs.protected"); return -1; }
     /* a Cloud account or a network share (from the mount table, without touching the paths): the lstat calls go to
      * the job's thread (job_main), so a missing name's lookup never waits on the server here */
-    int remote = fsops_remote_path(src) || fsops_remote_path(dst);
+    int src_remote = fsops_remote_path(src), dst_remote = fsops_remote_path(dst), remote = src_remote || dst_remote;
     if (!remote && lstat(src, &st)) { seterrno(err, errlen, errno); return -1; }
     if (!remote && !lstat(dst, &st)) { seterr(err, errlen, "fs.exists"); return -1; }
     size_t n = strlen(src);
@@ -1012,8 +1310,10 @@ int fsjob_start(const char *src, const char *dst, int move, char *err, size_t er
     FsJob *j = NULL;
     for (int i = 0; i < FSJOB_MAX; i++) if (!jobs[i].used) { j = &jobs[i]; break; }
     if (!j) { seterr(err, errlen, "fs.tooManyCopies"); return -1; }
+    pthread_mutex_lock(&room_mu);
     memset(j, 0, sizeof *j);
     j->used = 1;
+    pthread_mutex_unlock(&room_mu);
     j->id = next_job++;
     j->move = move;
     pathf(j->src, sizeof j->src, "%s", src);
@@ -1022,6 +1322,8 @@ int fsjob_start(const char *src, const char *dst, int move, char *err, size_t er
      * rename goes to the job's thread, so the interface's never waits for it (0.8.8.7) */
     j->try_rename = move && remote;
     j->check = remote;
+    j->src_remote = src_remote;
+    j->dst_remote = dst_remote;
     if (move && !j->try_rename && rename(src, dst) == 0) { j->done = 1; return j->id; }   /* same disk: instant */
     if (move && !j->try_rename && errno != EXDEV) { int e = errno; j->used = 0; seterrno(err, errlen, e); return -1; }
     pthread_t t;

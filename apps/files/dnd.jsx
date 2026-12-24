@@ -8,7 +8,8 @@ import { View, Text, createStore, useStore, Layer, shellLayers } from '@lordos/s
 import { FolderGlyph, DocGlyph } from './glyphs.jsx';
 import { SideItem, SideTitle } from '../../sdk/fileparts.jsx';
 
-// ghost: what is dragged and where, { paths, x, y, alt, favOnly, takes, dir } (screen coordinates), or null.
+// ghost: what is dragged and where, { paths, x, y, copy, favOnly, takes, dir } (screen coordinates), or null.
+// copy: a release here copies (sdk/dragmodel.js), so a + is shown.
 // target: the drop place under the pointer ('trash:', 'fav:' or a folder's path), or null.
 // reorder: a Favorites item dragged to another place in the list (#303), { from, to, side } (sidebarmodel.js), or null.
 export const createDnd = () => ({ ghost: createStore(null), target: createStore(null), reorder: createStore(null) });
@@ -59,7 +60,7 @@ export function DragGhost({ dnd, root, t }) {
           <Text style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>{g.paths.length}</Text>
         </View>
       )}
-      {(g.alt || g.takes) && (
+      {(g.copy || g.takes) && (
         <View style={{ position: 'absolute', left: 28, top: 26, width: 18, height: 18, borderRadius: 9, backgroundColor: '#30d158', alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 13 }}>+</Text>
         </View>

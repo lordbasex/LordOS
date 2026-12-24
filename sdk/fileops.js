@@ -4,7 +4,9 @@
 // the other way round. Files' own ops.js re-exports all of it.
 import { createStore } from './store.js';
 import * as fs from './fs.js';
-import { errorText } from './errors.js';
+import { errorText, parseCode } from './errors.js';
+import { formatBytes } from './system.js';
+import { createJobTrack, jobBar, jobErrorText } from './jobbar.js';
 import { clipboard } from './clipboard.js';
 import { pasteFrom, offerable } from './clipfiles.js';
 import { createJobQueue } from './jobqueue.js';
@@ -44,7 +46,11 @@ export function freeName(dir, name, existing) {
 }
 
 // ---- copy / move jobs (server threads) ----
-export const jobState = createStore([]);                  // [{ id, src, dst, move, done, bytes, total, … }]
+export const jobState = createStore([]);                  // [{ id, src, dst, move, done, bytes, total, …, cancelling, cancelAt, movedAt }]
+const track = createJobTrack();
+// what the bar of a job of jobState says now (sdk/jobbar.js): { label, detail, fraction, cancelling }, or null
+export const jobBarOf = (job, t) => jobBar(job, { t, formatBytes, basename: fs.basename });
+const whyFailed = (line) => jobErrorText(line, { text: errorText, parse: parseCode, formatBytes });
 // lord-server runs a few at a time: the rest wait here and start as those finish (sdk/jobqueue.js, GitHub #104)
 // A caller that passes onDone (Files' Undo, apps/files/undo.js) hears once which of its items ended well, when the last
 // one ended (finished, failed, or dropped by a cancel): its items are found by their job id once started.
@@ -96,24 +102,28 @@ function poll() {
   for (const j of finished) { const r = jobBatch.get(j.id); if (r) { jobBatch.delete(j.id); itemEnded(r.b, r.it, !j.failed); } }
   for (const j of finished) if (j.move && !j.failed) for (const fn of movedHooks) { try { fn(j.src, j.dst); } catch (e) { console.log(`fileops: ${e?.message || e}`); } }
   startsFailed(failed);
-  const errs = [...finished.filter((j) => j.failed).map((j) => `${fs.basename(j.src)}: ${errorText(j.error)}`), ...failed.map(failText)];
+  const errs = [...finished.filter((j) => j.failed).map((j) => { const why = whyFailed(j.error); return why && `${fs.basename(j.src)}: ${why}`; }).filter(Boolean), ...failed.map(failText)];
   if (errs.length) jobErrors.set((e) => [...e, ...errs].slice(-5));
   if (finished.length) bump();
   // told to Hands' events bus (docs/HANDS.md "App events"): how many copies or moves ended, never their names
   if (finished.length) handsEvent('files', 'transfer-finished', { op: finished.some((j) => j.move) ? 'move' : 'copy', count: finished.length, failed: finished.filter((j) => j.failed).length, by: 'person' });
-  jobState.set(running);
+  jobState.set(track.see(running));
   jobsWaiting.set(queue.size());
   if (!running.length && !queue.size() && polling) { clearInterval(polling); polling = null; }
 }
+// what went wrong, the newest last (5 at most): every Files window shows it until the person puts it away
 export const jobErrors = createStore([]);
 function watchJobs() { if (!polling) polling = setInterval(poll, 250); poll(); }
-// the ✕ of the copy shown: it stops, and what waits behind it doesn't start
+// the ✕ of the copy shown: it stops, and what waits behind it doesn't start. Said at once (jobState's cancelling): the job
+// itself ends when the disk lets go of it. Pressed again it does nothing (what was asked for since isn't dropped).
 export function cancelJob(id) {
+  if (!track.cancel(id)) return;
   const dropped = queue.waiting();
   queue.clear();
   startsFailed(dropped);
   jobsWaiting.set(0);
   fs.cancelJob(id);
+  jobState.set((l) => track.see(l));
 }
 
 // Copy or move several paths to a folder. Copying to the same place = duplicate with a free name.

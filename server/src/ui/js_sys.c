@@ -1479,7 +1479,7 @@ static JSValue f_fs_copy(JSContext *c, JSValueConst this_val, int argc, JSValueC
     return JS_NewInt32(c, id);
 }
 
-/* lord.fs.jobs() → [{ id, src, dst, move, done, failed, error, bytes, total, files }] */
+/* lord.fs.jobs() → [{ id, src, dst, move, done, failed, cancelling, error, bytes, total, files }] */
 static JSValue f_fs_jobs(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
     JSValue arr = JS_NewArray(c);
@@ -1495,6 +1495,7 @@ static JSValue f_fs_jobs(JSContext *c, JSValueConst this_val, int argc, JSValueC
         JS_SetPropertyStr(c, o, "move", JS_NewBool(c, j->move));
         JS_SetPropertyStr(c, o, "done", JS_NewBool(c, done));
         JS_SetPropertyStr(c, o, "failed", JS_NewBool(c, done && j->failed));
+        JS_SetPropertyStr(c, o, "cancelling", JS_NewBool(c, !done && __atomic_load_n(&j->cancel, __ATOMIC_RELAXED)));
         JS_SetPropertyStr(c, o, "error", JS_NewString(c, done ? j->error : ""));
         JS_SetPropertyStr(c, o, "bytes", JS_NewFloat64(c, (double)j->bytes));
         JS_SetPropertyStr(c, o, "total", JS_NewFloat64(c, (double)j->total));
