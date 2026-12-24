@@ -36,3 +36,16 @@ build/droidbuf-test: tests/droidbuf_test.c src/wl/droidbuf.h src/gpu/gpu.h
 test: build/droidbuf-client build/lord-server-test
 build/droidbuf-client: tests/droidbuf_client.c $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/droidbuf_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
+
+# game controllers for Android games (docs/ANDROID-CONTROLLERS.md): the messages (every refusal and random bytes), and
+# lord-server's side against an imitation of Android's input reader
+test: build/padproto-test build/pads-test
+build/padproto-test: tests/padproto_test.c src/droid/padproto.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/padproto_test.c
+	./$@ || { rm -f $@; exit 1; }
+build/pads-test: tests/pads_test.c src/droid/pads.c src/droid/pads.h src/droid/padproto.h src/inputkind.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -DPADS_TEST $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/pads_test.c src/droid/pads.c
+	./$@ || { rm -f $@; exit 1; }
+build/obj/droid/pads.o build/obj/main.o build/obj/ui/js_android.o: src/droid/pads.h src/droid/padproto.h

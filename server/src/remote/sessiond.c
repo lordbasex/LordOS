@@ -1093,6 +1093,7 @@ static void from_shown(int type, const char *j) {
         char a[16] = "";
         jstr(j, "a", a, sizeof a);
         if (!strcmp(a, "power")) { session_power(j); return; }
+        if (!strcmp(a, "pads")) { sd_mon_pads(jint(j, "on", 1)); return; }     /* docs/ANDROID-CONTROLLERS.md */
         if (!strcmp(a, "display")) {
             if (strstr(j, "\"scaleOn\"")) { save_greeter_scale(j); return; }   /* #242: an administrator only */
             char m[40] = "";

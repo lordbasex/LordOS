@@ -6771,6 +6771,13 @@ static int droid_pkg_open(const char *pkg) {
         if (surfs[i] && surfs[i]->top && !droid_pkg(surfs[i], other, sizeof other) && !strcmp(other, pkg)) return 1;
     return 0;
 }
+/* game controllers (droid/pads.h): an Android window is open; the window with the keyboard is Android's. Known by the security
+ * context's engine only, never by an app id or a title */
+int wl_droid_window(void) {
+    for (int i = 0; dpy && i < MAX_SURF; i++) if (surfs[i] && surfs[i]->top && surfs[i]->mapped && droid_client(surfs[i]->client)) return 1;
+    return 0;
+}
+int wl_droid_keys(void) { return dpy && key_focus && key_focus->mapped && droid_client(key_focus->client); }
 static int droid_any_client(void) {
     struct wl_client *o;
     if (!dpy) return 0;

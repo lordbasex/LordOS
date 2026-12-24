@@ -15,6 +15,7 @@
  *   lord.android.applySettings({ locale, tz, dark, accent })
  *                                         → the same: LordOS's own settings into Android (`lord-droid-wm apply-settings
  *                                           k=v…`, the strict grammar of droidshare.h; person-only)
+ *   lord.android.gamepads(on)              → true: the person's switch "Game controllers" (person-only; docs/ANDROID-CONTROLLERS.md)
  *   lord.android.sync()                    → the same: `lord-droid-wm sync` (the launcher entries and icons from
  *                                           Android's list, through the control socket)
  * (decision B, approved 2026-12-08: lord-droid-wm talks to the person's control socket of the running Android.)
@@ -25,6 +26,7 @@
 #endif
 #include "js_android.h"
 #include "../droid/droidshare.h"
+#include "../droid/pads.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -143,12 +145,21 @@ static JSValue f_apply_settings(JSContext *c, JSValueConst t, int argc, JSValueC
     return verb_answer(c, words);
 }
 
+/* gamepads(on): the person's switch "Game controllers" (droid/pads.h). Nothing about a controller is ever answered. */
+static JSValue f_gamepads(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (argc < 1 || !JS_IsBool(argv[0])) return JS_ThrowTypeError(c, "gamepads: true or false");
+    pads_enable(JS_ToBool(c, argv[0]));
+    return JS_TRUE;
+}
+
 static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("share", 2, f_share),
     JS_CFUNC_DEF("shareTargets", 1, f_share_targets),
     JS_CFUNC_DEF("info", 1, f_info),
     JS_CFUNC_DEF("applySettings", 1, f_apply_settings),
     JS_CFUNC_DEF("sync", 0, f_sync),
+    JS_CFUNC_DEF("gamepads", 1, f_gamepads),
 };
 
 /* lord.android may already hold other members (js_droidsys.c): they are kept, whichever registers first */
