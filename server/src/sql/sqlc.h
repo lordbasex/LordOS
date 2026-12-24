@@ -27,7 +27,8 @@ const char *sql_favorites_path(void);           /* ~/.config/lordos/databases/fa
 char *sql_favorites_read(size_t *len);
 /* 1 if json is a favorites file we accept; why (optional) says what is wrong otherwise. */
 int  sql_favorites_valid(const char *json, size_t len, char *why, size_t wn);
-/* Validates and writes the file (0600, atomic). 0, 1 if refused, 2 if it could not be written. */
+/* Validates and writes the file (0600, atomic). 0, 1 if refused, 2 if it could not be written, 3 if a certificate authority is
+ * being put in a folder other computers have open. */
 int  sql_favorites_save(const char *json, size_t len);
 
 typedef struct {

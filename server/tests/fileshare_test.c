@@ -292,6 +292,28 @@ static void served(void) {
     CHECK(!sh_served_in(ROOTS SHARED "41 22 8:17 / /home/ana/My\\040Photos/usb rw - ext4 /dev/sdc1 rw\n", "/home/ana/My Photos/usb/v"));
     CHECK(!sh_served_in("", "/x") && !sh_served_in("nonsense\n", "/x") && sh_served_in("nonsense\n" SHARED, "/x"));
     CHECK(!sh_dir_served("/usr"));
+    /* what a folder holds: a share further in, also on a disk mounted there */
+    CHECK(sh_served_below(ROOTS SHARED, "/home/ana") && sh_served_below(ROOTS SHARED, "/home/ana/My Photos") && sh_served_below(ROOTS SHARED, "/home/ana/My Photos/in") && !sh_served_below(ROOTS SHARED, "/home/ana/Other"));
+#define USB "40 22 8:17 / /home/ana/Disk rw - ext4 /dev/sdc1 rw\n93 25 8:17 /Pub /run/lordos-fileshare/s/4 rw - ext4 /dev/sdc1 rw\n"
+    CHECK(sh_served_below(ROOTS USB, "/home/ana") && !sh_served_in(ROOTS USB, "/home/ana") && sh_served_below(ROOTS USB, "/home/ana/Disk") && !sh_served_below(ROOTS USB, "/home/ana/Disk/Beside") && !sh_served_below(ROOTS USB, "/home/bob"));
+    /* a path, link by link: a visitor who may write in a folder may make a link in it lead elsewhere */
+    home_at("/w1");
+    dir("/w1/Open"); dir("/w1/Mine");
+    sym("../Mine", "/w1/Open/out"); sym("Open/out", "/w1/twice"); sym("Mine", "/w1/fine"); sym("loop", "/w1/loop");
+    char m[2 * PATH_MAX], mi[PATH_MAX];
+    snprintf(m, sizeof m, "1 0 9:9 / / rw - ext4 x rw\n2 1 9:9 %s /run/lordos-fileshare/s/1 rw - ext4 x rw\n", at("/w1/Open"));
+    put("/w1/mountinfo", m);
+    snprintf(mi, sizeof mi, "%s", at("/w1/mountinfo"));
+    sh_mountinfo = mi;
+    CHECK(sh_file_served(at("/w1/Open/x")) && sh_file_served(at("/w1/Open/none/x")) && sh_file_served(at("/w1/Open/out/x")) && sh_file_served(at("/w1/twice/x")));
+    CHECK(!sh_file_served(at("/w1/Mine/x")) && !sh_file_served(at("/w1/fine/x")) && sh_file_served(at("/w1/loop/x")) && sh_file_served("relative") && !sh_file_served(at("/w1/Mine/../Mine/x")) && sh_file_served(at("/w1/Mine/../Open")));
+    CHECK(sh_tree_served(at("/w1")) && sh_tree_served(at("/w1/Open")) && !sh_tree_served(at("/w1/Mine")) && !sh_tree_served(at("/w1/fine")));
+    int fd = open(at("/w1/Open"), O_RDONLY | O_DIRECTORY | O_CLOEXEC), fd2 = open(at("/w1/Mine"), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    CHECK(fd >= 0 && fd2 >= 0 && sh_fd_served(fd) && !sh_fd_served(fd2) && sh_fd_served(-1));
+    close(fd); close(fd2);
+    sh_mountinfo = "/there/is/none";
+    CHECK(sh_dir_served("/usr") && sh_file_served("/usr/x") && sh_tree_served("/usr"));      /* it can't be told */
+    sh_mountinfo = "/proc/self/mountinfo";
 }
 
 static void folders(void) {
@@ -340,6 +362,18 @@ static void folders(void) {
     CHECK(ask("/h6", "/Docs/term/Beside") == SHF_OK);           /* the backups aren't seen from it */
     put("/h6/.config/lordos/backup.json", "{\"dest\":\"\"}");
     CHECK(ask("/h6", "/Docs") == SHF_OK);
+    /* a certificate authority of a favorite of Databases: absolute, from the home, and behind a link that is in the folder */
+    home_at("/h7");
+    dir("/h7/.config"); dir("/h7/.config/lordos"); dir("/h7/.config/lordos/databases"); dir("/h7/Docs/links"); dir("/h7/Certs"); dir("/h7/Certs2");
+    sym("../../Certs", "/h7/Docs/links/way");
+#define FAV(ca) "{\"id\":\"f\",\"tls\":{\"ca\":\"" ca "\"}}"
+    put("/h7/.config/lordos/databases/favorites.json", "{\"version\":1,\"favorites\":[{\"id\":\"a\"}," FAV("Docs/term/ca.pem") "," FAV("~/Certs2/ca.pem") "]}");
+    CHECK(ask("/h7", "/Docs/term") == SHF_PROTECTED && ask("/h7", "/Docs") == SHF_PROTECTED && ask("/h7", "/Certs2") == SHF_PROTECTED);
+    CHECK(ask("/h7", "/Docs/links") == SHF_OK && ask("/h7", "/Certs") == SHF_OK);
+    put("/h7/.config/lordos/databases/favorites.json", "{\"version\":1,\"favorites\":[" FAV("~/Docs/links/way/ca.pem") "]}");
+    CHECK(ask("/h7", "/Certs") == SHF_PROTECTED && ask("/h7", "/Docs/links") == SHF_PROTECTED && ask("/h7", "/Docs/term") == SHF_OK);
+    put("/h7/.config/lordos/databases/favorites.json", "{\"version\":1,\"favorites\":[]}");
+    CHECK(ask("/h7", "/Certs") == SHF_OK);
     home_at("/h5");
     dir("/h5/.config"); dir("/h5/.config/lordos");
     put("/h5/.config/lordos/settings.json", "{not json");

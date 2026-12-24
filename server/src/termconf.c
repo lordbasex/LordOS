@@ -34,9 +34,9 @@ const char *termconf_path(void) { return custom[0] ? custom : def; }
 const char *termconf_cache(void) { return def; }
 int termconf_is_custom(void) { return custom[0] != 0; }
 int termconf_served(void) { return custom[0] && sh_file_served(custom); }
-/* asked at every read and write too, not only when the place is chosen */
-static int refused(const char *path, char *err, size_t n) {
-    if (strcmp(path, custom) || !termconf_served()) return 0;
+/* Asked at every read and write too, not only when the place is chosen: of the path, link by link, and of what was opened */
+static int refused(const char *path, int fd, char *err, size_t n) {
+    if (strcmp(path, custom) || (!sh_file_served(path) && (fd < 0 || !sh_fd_served(fd)))) return 0;
     seterr(err, n, "termconf.shared");
     return 1;
 }
@@ -86,7 +86,7 @@ int termconf_set_custom(const char *path, char *err, size_t n) {
         return -1;
     }
     /* a folder other computers have open: whoever may write there would type commands in the person's Terminal */
-    if (sh_file_served(full)) {
+    if (sh_file_served(path) || sh_file_served(full)) {
         fsops_protect_file(FSOPS_PF_TERMINAL_CUSTOM, was);
         seterr(err, n, "fileshare.placeShared");
         return -1;
@@ -104,10 +104,10 @@ static int dir_of(const char *path, char *out, size_t n) {
 
 char *termconf_read(const char *path, size_t *len, double *mtime, char *err, size_t n) {
     if (!path || !path[0]) { seterr(err, n, "termconf.badPath"); return NULL; }
-    if (refused(path, err, n)) return NULL;
     int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
     if (fd < 0) {
         int e = errno;
+        if (refused(path, -1, err, n)) return NULL;
         char d[PATH_MAX];
         struct stat st;
         if (e == ENOENT) seterr(err, n, !dir_of(path, d, sizeof d) && !stat(d, &st) && S_ISDIR(st.st_mode) ? "termconf.missing" : "termconf.unavailable");
@@ -116,6 +116,7 @@ char *termconf_read(const char *path, size_t *len, double *mtime, char *err, siz
         else seterr(err, n, "termconf.unavailable");
         return NULL;
     }
+    if (refused(path, fd, err, n)) { close(fd); return NULL; }
     struct stat st;
     if (fstat(fd, &st) || !S_ISREG(st.st_mode)) { close(fd); seterr(err, n, "termconf.notRegular"); return NULL; }
     if (st.st_size > TERMCONF_MAX) { close(fd); seterr(err, n, "termconf.tooLarge"); return NULL; }
@@ -145,18 +146,13 @@ static int write_all(int fd, const char *p, size_t len) {
     return 0;
 }
 
-static void fsync_dir(const char *dir) {
-    int d = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-    if (d >= 0) { fsync(d); close(d); }
-}
-
 /* a copy of src at dst (0600), atomically; 0 or -1 */
 static int copy_file(const char *src, const char *dst) {
     size_t len;
     char e[64];
     char *txt = termconf_read(src, &len, NULL, e, sizeof e);
     if (!txt) return -1;
-    char tmp[PATH_MAX + 32];
+    char tmp[PATH_MAX + 96];
     snprintf(tmp, sizeof tmp, "%s.tmp-XXXXXX", dst);
     int fd = mkstemp(tmp);
     int ok = fd >= 0 && !fchmod(fd, 0600) && !write_all(fd, txt, len) && !fsync(fd);
@@ -172,7 +168,7 @@ static int copy_file(const char *src, const char *dst) {
 static void rotate(const char *path) {
     struct stat st;
     if (lstat(path, &st) || !S_ISREG(st.st_mode)) return;
-    char b[TERMCONF_BACKUPS + 1][PATH_MAX + 8];
+    char b[TERMCONF_BACKUPS + 1][PATH_MAX + 72];
     for (int i = 1; i <= TERMCONF_BACKUPS; i++) snprintf(b[i], sizeof b[i], "%s.%d", path, i);
     struct stat s1;
     if (!lstat(b[1], &s1)) {
@@ -185,10 +181,27 @@ static void rotate(const char *path) {
     copy_file(path, b[1]);
 }
 
+/* path: the file by its folder's descriptor d */
+static int write_in(int d, const char *path, const char *txt, size_t len, int backups, double *mtime, char *err, size_t n) {
+    struct stat st;
+    if (!lstat(path, &st) && !S_ISREG(st.st_mode)) { seterr(err, n, "termconf.notRegular"); return -1; }
+    if (backups) rotate(path);
+    char tmp[PATH_MAX + 96];
+    snprintf(tmp, sizeof tmp, "%s.tmp-XXXXXX", path);
+    int fd = mkstemp(tmp);
+    if (fd < 0) { seterr(err, n, errno == EACCES || errno == EPERM || errno == EROFS ? "termconf.denied" : "termconf.unavailable"); return -1; }
+    int ok = !fchmod(fd, 0600) && !write_all(fd, txt, len) && !fsync(fd);
+    ok = !close(fd) && ok;
+    if (ok) ok = !rename(tmp, path);
+    if (!ok) { unlink(tmp); seterr(err, n, "termconf.writeFailed"); return -1; }
+    fsync(d);
+    if (mtime && !stat(path, &st)) *mtime = st.st_mtim.tv_sec + st.st_mtim.tv_nsec / 1e9;
+    return 0;
+}
+
 static int do_write(const char *path, const char *txt, size_t len, int backups, double *mtime, char *err, size_t n) {
     if (!path || !path[0]) { seterr(err, n, "termconf.badPath"); return -1; }
     if (len > TERMCONF_MAX) { seterr(err, n, "termconf.tooLarge"); return -1; }
-    if (refused(path, err, n)) return -1;
     char dir[PATH_MAX];
     if (dir_of(path, dir, sizeof dir)) { seterr(err, n, "termconf.badPath"); return -1; }
     if (!strcmp(path, def)) {               /* the default file's folders are made; a chosen file's never are */
@@ -197,21 +210,16 @@ static int do_write(const char *path, const char *txt, size_t len, int backups, 
         mkdir(d, 0700);
         mkdir(dir, 0700);
     }
-    struct stat st;
-    if (stat(dir, &st) || !S_ISDIR(st.st_mode)) { seterr(err, n, "termconf.unavailable"); return -1; }
-    if (!lstat(path, &st) && !S_ISREG(st.st_mode)) { seterr(err, n, "termconf.notRegular"); return -1; }
-    if (backups) rotate(path);
-    char tmp[PATH_MAX + 32];
-    snprintf(tmp, sizeof tmp, "%s.tmp-XXXXXX", path);
-    int fd = mkstemp(tmp);
-    if (fd < 0) { seterr(err, n, errno == EACCES || errno == EPERM || errno == EROFS ? "termconf.denied" : "termconf.unavailable"); return -1; }
-    int ok = !fchmod(fd, 0600) && !write_all(fd, txt, len) && !fsync(fd);
-    ok = !close(fd) && ok;
-    if (ok) ok = !rename(tmp, path);
-    if (!ok) { unlink(tmp); seterr(err, n, "termconf.writeFailed"); return -1; }
-    fsync_dir(dir);
-    if (mtime && !stat(path, &st)) *mtime = st.st_mtim.tv_sec + st.st_mtim.tv_nsec / 1e9;
-    return 0;
+    /* the folder is opened once and everything is done in that one: what was asked about is what is written to */
+    char in[64], via[PATH_MAX + 64];
+    int d = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (d < 0) { seterr(err, n, "termconf.unavailable"); return -1; }
+    if (refused(path, d, err, n)) { close(d); return -1; }
+    snprintf(in, sizeof in, "/proc/self/fd/%d", d);
+    snprintf(via, sizeof via, "%s%s", in, strrchr(path, '/'));
+    int r = write_in(d, via, txt, len, backups, mtime, err, n);
+    close(d);
+    return r;
 }
 
 int termconf_write(const char *path, const char *txt, size_t len, double *mtime, char *err, size_t n) {

@@ -8,9 +8,13 @@
 #ifndef LORD_SHARE_SHSERVED_H
 #define LORD_SHARE_SHSERVED_H
 
-int sh_dir_served(const char *dir);                             /* dir, as realpath gives it, is one of them or is in one. 1 also when it can't be told */
-int sh_file_served(const char *file);                           /* the folder a file is in, or would be */
-int sh_served_in(const char *mountinfo, const char *dir);       /* the same, from that file's text */
+/* 1 also when it can't be told */
+int sh_dir_served(const char *dir);                             /* dir, as realpath gives it, is one of them or is in one */
+int sh_file_served(const char *path);                           /* any folder this path goes through is, its links followed one by one */
+int sh_fd_served(int fd);                                       /* what this descriptor is, or the folder it is in */
+int sh_tree_served(const char *dir);                            /* sh_file_served, or it holds one */
+int sh_served_in(const char *mountinfo, const char *dir);       /* sh_dir_served, from that file's text */
+int sh_served_below(const char *mountinfo, const char *dir);    /* one of them is dir or is in it, on any disk mounted there */
 extern const char *sh_mountinfo;                                /* "/proc/self/mountinfo"; the tests have their own */
 
 #endif

@@ -118,8 +118,8 @@ int  bk_rel_valid(const char *rel);
  * what is backed up, so the copy would sit on the disk it protects (backup.destInHome). A disk mounted inside the
  * home is another filesystem, which the walk never enters: 0. Paths that can't be checked count as inside. */
 int  bk_dest_in_source(const char *dest_real, const char *home_real);
-/* 1: other computers have the folder of the backups open, or what holds it (Settings → Sharing). Backups aren't encrypted
- * unless the person asks, and a restore trusts what is there */
+/* 1: other computers have the folder of the backups open, what holds it, or one inside it (Settings → Sharing). Backups
+ * aren't encrypted unless the person asks, and a restore trusts what is there: asked before every copy and every restore */
 int  bk_dest_shared(const char *dest_real);
 
 /* Several files and folders at once (GitHub #231): each item is restored by bk_restore, one after the other, with every

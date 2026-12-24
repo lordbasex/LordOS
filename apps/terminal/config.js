@@ -118,7 +118,7 @@ function watch() {
   timer = setInterval(() => {
     const st = termConfig.get();
     const a = api();
-    if (st.readOnly) { try { readActive(true); termConfig.set((x) => ({ ...x, reloaded: x.reloaded + 1 })); } catch (e) { /* still away */ } return; }
+    if (st.readOnly) { try { readActive(true); termConfig.set((x) => ({ ...x, reloaded: x.reloaded + 1 })); } catch (e) { if (SHARED.includes(e.code)) { fallBack(e); termConfig.set((x) => ({ ...x, reloaded: x.reloaded + 1 })); } /* else still away */ } return; }
     const m = a.mtime();
     if (m != null && m === mtime) return;
     if (m == null) {

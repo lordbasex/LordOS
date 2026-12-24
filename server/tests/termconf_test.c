@@ -135,6 +135,28 @@ int main(void) {
     t = termconf_read(termconf_cache(), &len, &mt, err, sizeof err);
     check(t != NULL, "the default one is there");
     free(t);
+    /* its folder replaced since by a link to one of those: the path is the same and the file isn't */
+    serve(NULL);
+    mk("/Conf");
+    snprintf(p, sizeof p, "%s/Conf/terminal.json", H);
+    check(!termconf_set_custom(p, err, sizeof err) && !termconf_write(p, "{\"mine\":2}", 10, &mt, err, sizeof err), "chosen in an ordinary folder");
+    snprintf(a, sizeof a, "%s/Conf", H); snprintf(b, sizeof b, "%s/Conf-old", H);
+    rename(a, b);
+    snprintf(b, sizeof b, "%s/Sync/in", H);
+    if (symlink(b, a)) perror("symlink");
+    snprintf(b, sizeof b, "%s/Sync", H);
+    serve(b);
+    check(termconf_served() && !termconf_read(termconf_path(), &len, &mt, err, sizeof err) && has_code(err, "termconf.shared"), "a link to a shared folder on its way: not read");
+    put("/Sync/in/terminal.json", "{\"theirs\":1}");
+    check(termconf_write(termconf_path(), "{\"mine\":3}", 10, &mt, err, sizeof err) && has_code(err, "termconf.shared") && !exists("/Sync/in/terminal.json.1"), "nor written, nothing left there");
+    termconf_set_custom("", err, sizeof err);
+    check(termconf_set_custom(p, err, sizeof err) && has_code(err, "fileshare.placeShared"), "nor chosen by that path");
+    /* and a link that is itself in a shared folder: a visitor can make it lead elsewhere */
+    mk("/Mine");
+    snprintf(a, sizeof a, "%s/Sync/way", H); snprintf(b, sizeof b, "%s/Mine", H);
+    if (symlink(b, a)) perror("symlink");
+    snprintf(p, sizeof p, "%s/Sync/way/terminal.json", H);
+    check(termconf_set_custom(p, err, sizeof err) && has_code(err, "fileshare.placeShared"), "through a link in a shared folder: refused");
     serve(NULL);
     termconf_set_custom("", err, sizeof err);
 

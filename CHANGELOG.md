@@ -165,7 +165,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **"Share here too" says yes to one network:** the one on the screen. An old notice doesn't approve the network you are on
     by then, the answer names the one that was approved, and a click on the notice only opens Settings.
   - **What LordOS trusts isn't kept where others write.** The Terminal's configuration file and the Backups folder can't be in
-    a shared folder, nor a folder that has one be shared, and Databases doesn't believe a certificate authority kept in one.
+    a shared folder, nor can a database's certificate authority, and a folder that has one of them can't be shared. It is
+    asked again at every use, a restore included, with the links on the way.
   - Not there yet: read-only access for guests, disks, and "Share" in Files' menu. Tried with Linux clients; not yet with
     other systems, phones or televisions.
   Tests: `build/fileshare-test` and `build/sharenet-test` (both fuzzed), `build/fileshare-admin-test` (every step failing

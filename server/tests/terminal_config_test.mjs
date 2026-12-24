@@ -133,6 +133,21 @@ const eq = (what, got, want) => {
   eq('shared since: the copy', [m2.terminalSettings().profiles.map((p) => p.id), m2.settings.get().terminalConfigPath], [['copy'], undefined]);
   let code = null;
   try { m2.chooseLocation(chosen, 'use'); } catch (e) { code = e.code; }
+  // away, then open to others, then nobody's again, with a visitor's file in it: it doesn't come back by itself
+  let tick = null;
+  const realInterval = globalThis.setInterval;
+  globalThis.setInterval = (f) => { tick = f; return 1; };
+  const away = ['/home/u/Sync'], s3 = [];
+  const m3 = load({ terminalConfigPath: chosen }, { [DEF]: JSON.stringify({ schema: 1, profiles: [{ id: 'copy' }] }) }, away, s3);
+  eq('away: the copy, read-only', [m3.terminalSettings().profiles.map((p) => p.id), m3.termConfig.get().readOnly], [['copy'], true]);
+  globalThis.setInterval = realInterval;
+  away.length = 0; s3.push('/home/u/Sync');
+  m3.fs[chosen] = files[chosen];
+  tick();
+  eq('back, and open to others: that place is left', [m3.settings.get().terminalConfigPath, m3.termConfig.get().problem.code, m3.termConfig.get().readOnly], [undefined, 'termconf.shared', false]);
+  s3.length = 0;
+  tick(); tick();
+  eq('nobody\'s again: the visitor\'s file isn\'t read', m3.terminalSettings().profiles.map((p) => p.id), ['copy']);
   eq('choosing it: refused', [code, m2.settings.get().terminalConfigPath], ['fileshare.placeShared', undefined]);
 }
 

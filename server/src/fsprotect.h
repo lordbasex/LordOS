@@ -9,6 +9,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 /* p is root or lies under it */
 static inline int fsprotect_under(const char *p, const char *root) {
@@ -72,6 +74,40 @@ static inline int fsprotect_resolve(const char *p, char *out, size_t n) {
     return w < 0 || (size_t)w >= n ? -1 : 0;
 }
 
+/* Everything a path goes through: at gets each folder, link and file on its way, by its real path, and the end. A link is
+ * whoever may write in its folder's to point elsewhere, so where a path ends isn't all there is to ask. What doesn't exist is
+ * taken as written. 1 as soon as at says so, or when it can't be told */
+static inline int fsprotect_walk(const char *path, int (*at)(const char *real, const void *u), const void *u) {
+    char todo[2 * PATH_MAX], done[PATH_MAX] = "", to[PATH_MAX], rest[2 * PATH_MAX];
+    int links = 0;
+    if (!path || path[0] != '/' || strlen(path) >= PATH_MAX) return 1;
+    snprintf(todo, sizeof todo, "%s", path);
+    for (char *p = todo;;) {
+        p += strspn(p, "/");
+        if (!*p) return 0;
+        size_t n = strcspn(p, "/"), dl = strlen(done);
+        if (n == 1 && p[0] == '.') { p += n; continue; }
+        if (n == 2 && p[0] == '.' && p[1] == '.') { char *s = strrchr(done, '/'); if (s) *s = 0; p += n; continue; }
+        if (dl + n + 2 > sizeof done) return 1;
+        done[dl] = '/';
+        memcpy(done + dl + 1, p, n);
+        done[dl + 1 + n] = 0;
+        p += n;
+        if (at(done, u)) return 1;
+        struct stat st;
+        if (lstat(done, &st) || !S_ISLNK(st.st_mode)) continue;
+        ssize_t r = readlink(done, to, sizeof to - 1);
+        if (r <= 0 || (size_t)r >= sizeof to - 1 || ++links > 40) return 1;
+        to[r] = 0;
+        if (snprintf(rest, sizeof rest, "%s%s", to, p) >= (int)sizeof rest) return 1;
+        snprintf(todo, sizeof todo, "%s", rest);
+        p = todo;
+        char *s = strrchr(done, '/');
+        if (to[0] == '/') done[0] = 0; else if (s) *s = 0;
+    }
+}
+static inline int fsprotect_in(const char *real, const void *folder) { return fsprotect_under(real, folder); }
+
 static inline int fsprotect_hit(const char *real, const char *p) {
     char q[PATH_MAX];
     if (fsprotect_resolve(p, q, sizeof q)) return 1;   /* can't tell where it is: treated as a hit */
@@ -84,7 +120,7 @@ static inline int fsprotect_home_hit(const char *home, const char *real) {
         char p[PATH_MAX + 128];
         int n = snprintf(p, sizeof p, "%s%s", home, fsprotect_paths[i]);
         if (n < 0 || (size_t)n >= sizeof p) return 1;
-        if (fsprotect_under(real, p) || fsprotect_under(p, real) || fsprotect_hit(real, p)) return 1;
+        if (fsprotect_under(real, p) || fsprotect_under(p, real) || fsprotect_hit(real, p) || fsprotect_walk(p, fsprotect_in, real)) return 1;
     }
     return 0;
 }

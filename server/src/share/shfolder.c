@@ -57,12 +57,12 @@ static int in_safe(dev_t dev) {
     return !safedm_parse(u, &uid, &id, NULL);
 }
 
-/* file is the vault's: is it below real? Its folders are compared by what they are too: a bind mount gives one another path */
+/* file is the vault's: is it below real, or does its path go through it? Its folders are compared by what they are too: a bind
+ * mount gives one another path */
 static int holds_file(const char *real, const char *file) {
     char q[PATH_MAX];
     struct stat a, b;
-    if (fsprotect_under(file, real) || fsprotect_resolve(file, q, sizeof q) || fsprotect_under(q, real)) return 1;
-    if (stat(real, &a)) return 1;
+    if (fsprotect_under(file, real) || fsprotect_walk(file, fsprotect_in, real) || fsprotect_resolve(file, q, sizeof q) || stat(real, &a)) return 1;
     for (char *s; (s = strrchr(q, '/'));) {
         *s = 0;
         if (!stat(*q ? q : "/", &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino) return 1;
@@ -101,15 +101,23 @@ int shf_vault_hit(const char *home, const char *real) {
     return hit;
 }
 
-/* What the person may keep anywhere and the session trusts: the Terminal's configuration (settings.json,
- * "terminalConfigPath"; termconf.c) and the folder of the backups (backup.json, "dest"; backup/engine.h BK_DIRNAME). Read from
- * their own files with their own rights. file, key: which; more: what goes after that path. 1: hit, or it can't be told */
-static int kept_hit(const char *home, const char *real, const char *file, const char *key, const char *more) {
-    char p[2 * PATH_MAX + 64];
+/* ---- what the person may keep anywhere and the session trusts ----
+ * The rule (docs/FOLDER-SHARING.md section 7): a folder that has one of these isn't shared, so none is ever changed from
+ * outside and believed afterwards. Where they are is in the person's own files, read with their own rights; a path "/…",
+ * "~/…" or below the home. */
+static int place_hit(const char *home, const char *real, const char *path, const char *more) {
+    char p[2 * PATH_MAX];
+    if (!path || !path[0]) return 0;
+    int n = path[0] == '/' ? snprintf(p, sizeof p, "%s%s", path, more) : snprintf(p, sizeof p, "%s/%s%s", home, path + (path[0] == '~' && path[1] == '/' ? 2 : 0), more);
+    return n < 0 || n >= PATH_MAX || fsprotect_hit(real, p) || fsprotect_walk(p, fsprotect_in, real);
+}
+/* one of those files: 0 and it is parsed, 1 it isn't there or isn't one (the session finds no place in it either), -1 it can't be told */
+static int own_json(const char *home, const char *file, JDoc *d) {
+    char p[PATH_MAX + 64];
     int n = snprintf(p, sizeof p, "%s/.config/lordos/%s", home, file);
-    if (n < 0 || (size_t)n >= sizeof p) return 1;
+    if (n < 0 || (size_t)n >= sizeof p) return -1;
     int fd = open(p, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOCTTY);
-    if (fd < 0) return errno != ENOENT && errno != ENOTDIR;
+    if (fd < 0) return errno == ENOENT || errno == ENOTDIR ? 1 : -1;
     struct stat st;
     char *buf = !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size < (16 << 20) ? malloc((size_t)st.st_size + 1) : NULL;
     size_t len = 0;
@@ -118,19 +126,26 @@ static int kept_hit(const char *home, const char *real, const char *file, const 
         len += (size_t)r;
     }
     close(fd);
-    if (!buf) return 1;
+    n = !buf ? -1 : json_parse(buf, len, d, NULL, 0) ? 1 : 0;
+    free(buf);
+    return n;
+}
+static int kept_hit(const char *home, const char *real) {
     JDoc d;
-    int hit = 0;
-    if (!json_parse(buf, len, &d, NULL, 0)) {
-        const char *c = json_str(d.root, key);
-        int tilde = c && c[0] == '~' && c[1] == '/';
-        if (tilde || (c && c[0] == '/')) {
-            n = snprintf(p, sizeof p, "%s%s%s", tilde ? home : "", tilde ? c + 1 : c, more);
-            hit = n < 0 || n >= PATH_MAX || fsprotect_hit(real, p);
-        }
+    int r, hit = 0;
+    /* the Terminal's configuration (termconf.c): it can type commands */
+    if ((r = own_json(home, "settings.json", &d)) < 0) return 1;
+    if (!r) { hit = place_hit(home, real, json_str(d.root, "terminalConfigPath"), ""); json_free(&d); }
+    /* the folder of the backups (backup/engine.h BK_DIRNAME): a copy of the home, which a restore believes */
+    if (!hit && (r = own_json(home, "backup.json", &d)) < 0) return 1;
+    if (!hit && !r) { hit = place_hit(home, real, json_str(d.root, "dest"), "/LordOS-Backups"); json_free(&d); }
+    /* the certificate authorities of Databases' favorites (sql/sqlc.c): they decide which server is believed */
+    if (!hit && (r = own_json(home, "databases/favorites.json", &d)) < 0) return 1;
+    if (!hit && !r) {
+        const JVal *fs = json_get(d.root, "favorites");
+        for (const JVal *f = fs && fs->type == J_ARR ? fs->kid : NULL; f && !hit; f = f->next) hit = place_hit(home, real, json_str(json_get(f, "tls"), "ca"), "");
         json_free(&d);
     }
-    free(buf);
     return hit;
 }
 
@@ -150,7 +165,7 @@ ShFolder shf_check(const char *path, const char *home, uid_t uid, int *out) {
     else if (!fs_ok(fd) || in_safe(st.st_dev)) r = SHF_FS;
     else if (st.st_uid != uid) r = SHF_OWNER;
     else if (snprintf(lib, sizeof lib, "%s/Machines", h) >= (int)sizeof lib || fsprotect_home_hit(h, path) || fsprotect_hit(path, lib) ||
-             kept_hit(h, path, "settings.json", "terminalConfigPath", "") || kept_hit(h, path, "backup.json", "dest", "/LordOS-Backups")) r = SHF_PROTECTED;
+             kept_hit(h, path)) r = SHF_PROTECTED;
     else if (shf_vault_hit(h, path)) r = SHF_VAULT;
     /* the checks above read names; the descriptor must still be what those names mean */
     else if ((n = readlink(self, back, sizeof back - 1)) < 0 || (back[n] = 0, strcmp(back, path))) r = SHF_GONE;

@@ -292,7 +292,25 @@ static void test_ca(void) {
     snprintf(p, sizeof p, "%s/link.pem", h);
     if (symlink("certs/ca.pem", p)) perror("symlink");
     CHECK(sql_open_ca("~/link.pem", &why) < 0 && !strcmp(why, "caserved"), "nor by a link to it");
+    /* nor kept in a favorite: what a visitor changed while it was open would be believed afterwards */
+    static const char fav[] = "{\"version\":1,\"groups\":[],\"favorites\":[{\"id\":\"f1\",\"name\":\"x\",\"type\":\"tcp\",\"host\":\"db\",\"port\":3306,\"tls\":{\"mode\":\"verify\",\"ca\":\"%s\"}}]}";
+    char j[2048], l1[2048];
+    snprintf(j, sizeof j, fav, "~/certs/ca.pem");
+    CHECK(sql_favorites_save(j, strlen(j)) == 3, "saved with an authority in a shared folder");
+    snprintf(l1, sizeof l1, fav, "link.pem");
+    CHECK(sql_favorites_save(l1, strlen(l1)) == 3, "or behind a link");
     serve(NULL);
+    CHECK(sql_favorites_save(j, strlen(j)) == 0, "nobody has it open");
+    snprintf(p, sizeof p, "%s/certs", h);
+    serve(p);
+    CHECK(sql_favorites_save(j, strlen(j)) == 0, "one that was there already doesn't stop the others from being saved");
+    CHECK(sql_open_ca("~/certs/ca.pem", &why) < 0 && !strcmp(why, "caserved"), "and is asked about at each connection");
+    serve(NULL);
+    unlink(sql_favorites_path());
+    snprintf(p, sizeof p, "%s/.config/lordos/databases", h); rmdir(p);
+    snprintf(p, sizeof p, "%s/.config/lordos", h); rmdir(p);
+    snprintf(p, sizeof p, "%s/.config", h); rmdir(p);
+    snprintf(p, sizeof p, "%s/link.pem", h);
     unlink(p);
     snprintf(p, sizeof p, "%s/certs/ca.pem", h); unlink(p);
     snprintf(p, sizeof p, "%s/certs", h); rmdir(p);

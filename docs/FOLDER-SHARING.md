@@ -441,8 +441,8 @@ under `/media/<user>`.
   ([PASSWORDS-KDBX.md](PASSWORDS-KDBX.md) 6.4), not to read either (`shf_vault_hit`, `fileshare.folderVault`). One
   *inside* the vault's folder may be shared, as with machines: nothing above it can be seen. If the vault's record can't
   be read, nothing is shared;
-- **a folder that has the Terminal's configuration or the Backups folder**, wherever the person keeps them (`kept_hit`): the
-  first can type commands, and the second is a copy of the home that a restore believes;
+- **a folder that has the Terminal's configuration, the Backups folder or a database favorite's certificate authority**,
+  wherever the person keeps them (`kept_hit`; section 7.1);
 - **an open safe** ([ENCRYPTED-DISKS.md](ENCRYPTED-DISKS.md)): what is in it would leave its encryption. Safes open under
   `/media`, which is outside; one reached by another path is known by its disk's name in the kernel (`in_safe`);
 - another user's folder, even one that can be read;
@@ -464,18 +464,37 @@ under `/media/<user>`.
 **The deny list runs again at every start**, so a list that grows in an update applies to folders already shared. A
 folder that was moved or replaced (another inode) stops being shared until the person shares it again.
 
-**The other way round, the vault isn't put in a shared folder** or in one inside it: Passwords refuses the place when it is
-chosen and again when it is used (`sh_dir_served`, asked by `vplace_check`). The list of shares is root's, so lord-server
-goes by what is being served: the mounts it can see in `/proc/self/mountinfo`. With sharing off or paused the vault may go
-there, and that folder is left out the next time sharing starts; Settings says why.
+### 7.1 What LordOS trusts is never where others write
 
-The same is asked of everything else LordOS trusts and the person may keep anywhere (`share/shserved.h`):
+The person may keep some files LordOS believes in any folder: the Passwords vault, the Terminal's configuration (a profile
+types commands), the Backups folder (a restore puts back what is there) and a database favorite's certificate authority (it
+says which server is the right one). A file changed while its folder was shared would be believed afterwards, when nothing
+shows it was ever open. So there is one rule for all of them, and it doesn't depend on what is shared at the moment one is
+used:
 
-| What | When | If the folder is open to others |
+1. **A folder that has one isn't shared.** Root reads where they are, in the person's own files and with their rights, when
+   a folder is shared and at every start (`shf_vault_hit`, `kept_hit`). This holds with sharing off or paused too: turned
+   on, that folder is left out and Settings says why.
+2. **None is put in a folder that is being shared.** Refused when it is chosen (`fileshare.placeShared`).
+3. **It is asked again at every use**, of the whole path, link by link, and of what was opened: whoever may write in a
+   folder may make a link in it lead elsewhere (`fsprotect_walk`).
+4. **One found in a shared folder all the same isn't used while it is.** The Terminal's file doesn't come back afterwards
+   either, because its commands run without asking anybody: the person has to choose it again.
+
+With 1 and 2 a trusted file and a visitor never have the same folder, so none is changed from outside and believed later;
+3 and 4 are for what gets past them. **What is left:** a place chosen in the very moment sharing starts (each side asks
+before the other has finished) is served until the service next starts, and a file edited by hand or moved from another
+program isn't seen until then.
+
+| What | Asked (`share/shserved.h`) | Then |
 |---|---|---|
-| The Terminal's configuration file | chosen, read, written | refused; one found there is left for good and the Terminal goes back to its own copy |
-| The Backups folder | chosen, before every copy | refused, and the app says why |
-| A database favorite's certificate authority | every connection | not believed: no connection |
+| The Passwords vault | chosen, used | another folder has to be chosen (`vplace_check`) |
+| The Terminal's configuration file | chosen, read, written | that place is forgotten and the Terminal goes back to its own copy, in the default one |
+| The Backups folder, what holds it, or one inside it | chosen, before every copy and every restore | nothing is copied or restored, and the app says why |
+| A certificate authority | saved in a favorite, every connection | not saved; no connection |
+
+The list of shares is root's, so lord-server goes by what is being served: the mounts it can see in
+`/proc/self/mountinfo`.
 
 **A safe always closes:** nothing of sharing is on it. The service's own view gets the unmount from the system's, also
 when the safe was open before the service started. Tried on a machine, the forced close of a sign-out too.
@@ -514,6 +533,10 @@ Tried on a machine:
 | `restrict anonymous = 1` | refused | **told** | **refused** | work, if their name is known |
 | `restrict anonymous = 2` | refused | refused | **refused** | work, if their name is known |
 | `rpcd_lsad` out of the service's view (chosen) | refused | refused | works | work |
+
+The list matters to LordOS too: when Files signs in to list a computer's shares it speaks up to SMB 2.1
+([FILES.md](FILES.md), "Network"), and "Recent" devices start at SMB 3.0. Files on another LordOS sees these shares
+because the list needs no password; with `restrict anonymous` it would see none.
 
 Samba answers SAMR, LSA and netlogon with a program of its own, `/usr/libexec/samba/rpcd_lsad`, and the unit makes it
 unreachable. It only tightens the sandbox. **What it costs:** nobody gets those answers, people with a password included.

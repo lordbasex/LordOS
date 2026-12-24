@@ -301,12 +301,44 @@ char *sql_favorites_read(size_t *len) {
     return b;
 }
 
+/* "/…", "~/…" or below the home, as a favorite's files are written */
+static int user_path(const char *path, char *full, size_t n) {
+    const char *h = getenv("HOME");
+    if (!path || !path[0] || (path[0] != '/' && !h)) return -1;
+    int r = path[0] == '/' ? snprintf(full, n, "%s", path) : snprintf(full, n, "%s/%s", h, path + (path[0] == '~' && path[1] == '/' ? 2 : 0));
+    return r < 0 || (size_t)r >= n ? -1 : 0;
+}
+
+static const char *ca_of(const JVal *fav) { const char *c = json_str(json_get(fav, "tls"), "ca"); return c && c[0] ? c : NULL; }
+/* a certificate authority that wasn't in the file yet and is in a folder other computers have open */
+static int new_ca_served(const char *j, size_t len) {
+    JDoc d, old;
+    size_t n = 0;
+    char *was = sql_favorites_read(&n);
+    int have = was && !json_parse(was, n, &old, NULL, 0), hit = 0;
+    if (!json_parse(j, len, &d, NULL, 0)) {
+        const JVal *fs = json_get(d.root, "favorites"), *os = have ? json_get(old.root, "favorites") : NULL;
+        for (const JVal *f = fs ? fs->kid : NULL; f && !hit; f = f->next) {
+            const char *c = ca_of(f);
+            char full[PATH_MAX * 2];
+            int known = !c;
+            for (const JVal *o = os ? os->kid : NULL; o && !known; o = o->next) known = ca_of(o) && !strcmp(ca_of(o), c);
+            hit = !known && !user_path(c, full, sizeof full) && sh_file_served(full);
+        }
+        json_free(&d);
+    }
+    if (have) json_free(&old);
+    free(was);
+    return hit;
+}
+
 int sql_favorites_save(const char *j, size_t len) {
     char why[96];
     if (!sql_favorites_valid(j, len, why, sizeof why)) {
         fprintf(stderr, "lord-server: favorites.json refused: %s\n", why);
         return 1;
     }
+    if (new_ca_served(j, len)) return 3;
     const char *path = sql_favorites_path();
     char dir[PATH_MAX], tmp[PATH_MAX + 16];
     snprintf(dir, sizeof dir, "%s", path);
@@ -433,13 +465,7 @@ static int connect_tcp(const char *host, int port, const char **why) {
  * mounted disk (fsops_allowed); a regular file of at most 4 MB. */
 static int open_user_file(const char *path) {
     char full[PATH_MAX * 2], real[PATH_MAX];
-    const char *h = getenv("HOME");
-    if (!path || !path[0]) return -1;
-    if (path[0] == '/') snprintf(full, sizeof full, "%s", path);
-    else if (path[0] == '~' && path[1] == '/' && h) snprintf(full, sizeof full, "%s/%s", h, path + 2);
-    else if (h) snprintf(full, sizeof full, "%s/%s", h, path);
-    else return -1;
-    if (!realpath(full, real) || !fsops_allowed(real)) return -1;
+    if (user_path(path, full, sizeof full) || !realpath(full, real) || !fsops_allowed(real)) return -1;
     int fd = open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
     if (fd < 0) return -1;
     struct stat st;
@@ -449,16 +475,13 @@ static int open_user_file(const char *path) {
 }
 
 /* The certificate authority's file: it decides which server is believed, so never one a visitor of a shared folder may write
- * over (Settings → Sharing, share/shserved.h) */
+ * over (Settings → Sharing; the rule is in docs/FOLDER-SHARING.md section 7). Its path and what was opened are both asked about */
 int sql_open_ca(const char *path, const char **why) {
-    char l[64], p[PATH_MAX];
+    char full[PATH_MAX * 2];
     int fd = open_user_file(path);
     *why = "tls";
-    if (fd < 0) return -1;
-    snprintf(l, sizeof l, "/proc/self/fd/%d", fd);
-    ssize_t n = readlink(l, p, sizeof p - 1);
-    p[n > 0 ? n : 0] = 0;
-    if (!sh_file_served(p)) return fd;
+    if (fd < 0 || user_path(path, full, sizeof full)) return -1;
+    if (!sh_file_served(full) && !sh_fd_served(fd)) return fd;
     close(fd);
     *why = "caserved";
     return -1;

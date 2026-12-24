@@ -74,7 +74,7 @@ int bk_dest_in_source(const char *dest_real, const char *home_real) {
 
 int bk_dest_shared(const char *dest_real) {
     char p[PATH_MAX];
-    return snprintf(p, sizeof p, "%s/" BK_DIRNAME, dest_real) >= (int)sizeof p || sh_dir_served(p);
+    return snprintf(p, sizeof p, "%s/" BK_DIRNAME, dest_real) >= (int)sizeof p || sh_tree_served(p);
 }
 
 static int mkdir_p(const char *path, mode_t mode) {

@@ -62,7 +62,8 @@ RUN = os.path.join(D, "run")
 FAKE = os.path.join(D, "fake")
 DISK = os.path.join(HOME, "BackupDisk")
 DISK2 = os.path.join(HOME, "SecretDisk")       # for the encrypted backups
-for d in (HOME, RUN, FAKE, DISK, DISK2, os.path.join(HOME, ".config/lordos"), os.path.join(HOME, "Documents"),
+DISK3 = os.path.join(HOME, "SharedDisk")       # one that other computers have open (docs/FOLDER-SHARING.md 7.1)
+for d in (HOME, RUN, FAKE, DISK, DISK2, DISK3, os.path.join(HOME, ".config/lordos"), os.path.join(HOME, "Documents"),
           os.path.join(HOME, "Pictures"), os.path.join(HOME, ".cache")):
     os.makedirs(d, exist_ok=True)
 os.chmod(RUN, 0o700)
@@ -100,9 +101,10 @@ ENV = {"PATH": "/usr/bin:/bin", "HOME": HOME, "XDG_RUNTIME_DIR": RUN, "LANG": "C
 
 # the namespace's holder: root of a user namespace only to mount, then this account again in a nested one; the paths
 # are sh's positional parameters, never part of the script's text
-inner = ('mount --bind "$1" "$2" && { [ -d "$3" ] && mount -t tmpfs -o mode=700 tmpfs "$3" || true; } && '
-         'mount -t tmpfs -o mode=700,size=256m tmpfs "$4" && mount -t tmpfs -o mode=700,size=256m tmpfs "$5" && shift 5 && exec unshare --user --map-user=%d --map-group=%d "$@"') % (UID, GID)
-holder = subprocess.Popen(["unshare", "-Urm", "sh", "-c", inner, "ns", FAKE, REALHOME, "/run/user/%d" % UID, DISK, DISK2, "sleep", "100000"],
+inner = ('mount --bind "$1" "$2" && mount -t tmpfs -o mode=755 tmpfs /run && mkdir -p "$3" /run/lordos-fileshare/s/1 && '
+         'mount -t tmpfs -o mode=700,size=256m tmpfs "$4" && mount -t tmpfs -o mode=700,size=256m tmpfs "$5" && '
+         'mount -t tmpfs -o mode=700,size=256m tmpfs "$6" && mkdir "$6/Pub" && mount --bind "$6/Pub" /run/lordos-fileshare/s/1 && shift 6 && exec unshare --user --map-user=%d --map-group=%d "$@"') % (UID, GID)
+holder = subprocess.Popen(["unshare", "-Urm", "sh", "-c", inner, "ns", FAKE, REALHOME, "/run/user/%d" % UID, DISK, DISK2, DISK3, "sleep", "100000"],
                           stdin=subprocess.DEVNULL, start_new_session=True)
 end = time.time() + 10
 while time.time() < end:
@@ -222,6 +224,8 @@ try:
     check(r.returncode == 1, "a destination outside home and the person's disks is refused")
     r = cli("dest", DISK)
     check(r.returncode == 0, "a disk mounted inside the home folder is taken")
+    r = cli("dest", os.path.join(DISK3, "Pub"))
+    check(r.returncode == 1 and "other computers" in r.stderr, "a folder other computers have open is refused (fileshare.placeShared)")
     r = cli("interval", "manual")
     check(r.returncode == 0, "interval manual")
     r = cli("battery", "off")
@@ -382,6 +386,38 @@ try:
     check(r.returncode == 5, "restore: no session (exit 5)")
     r = cli("delete", "latest", "--yes")
     check(r.returncode == 5, "delete: no session (exit 5)")
+
+    print("\n-- the folder of the backups is opened to other computers afterwards")
+    # as if sharing had started with the destination already there: the same backups, on the shared disk
+    subprocess.run(NS + ["cp", "-a", os.path.join(DISK, "LordOS-Backups"), os.path.join(DISK3, "Pub")], check=True)
+    cfgp = os.path.join(HOME, ".config/lordos/backup.json")
+    with open(cfgp) as fh:
+        cfg = json.load(fh)
+    print("    " + json.dumps(cfg))
+    # the first is the control: the same steps with a disk nobody else has open
+    for where, what in ((DISK, "a disk of one's own"), (os.path.join(DISK3, "Pub"), "a shared folder"), (DISK3, "a link to a shared one"),
+                        (os.path.join(DISK3, "In"), "what holds a shared one")):
+        if where == DISK3:          # LordOS-Backups beside Pub, and only this computer's folder in it is the shared one
+            subprocess.run(NS + ["sh", "-c", 'mkdir -p "$1/LordOS-Backups" && cd "$1/LordOS-Backups" && for i in "$1"/Pub/LordOS-Backups/*; do ln -s "$i" .; done', "sh", DISK3], check=True)
+        if where.endswith("/In"):   # the folder of the backups is a link to the disk, which has them and the shared folder
+            subprocess.run(NS + ["sh", "-c", 'mkdir "$1/In" && ln -s .. "$1/In/LordOS-Backups" && cp -a "$1"/Pub/LordOS-Backups/* "$1/"', "sh", DISK3], check=True)
+        cfg["dest"] = where
+        cfg["encrypt"] = False
+        for s in ("lordos-backup.sock", "wayland-0"):
+            if os.path.lexists(os.path.join(RUN, s)):
+                os.unlink(os.path.join(RUN, s))
+        with open(cfgp, "w") as fh:
+            json.dump(cfg, fh)
+        check(start_server(), "the session with that destination")
+        put("notes.txt", b"mine\n")
+        r = cli("restore", "latest", "notes.txt", "--replace", "--wait")
+        if where == DISK:
+            check(r.returncode == 0 and get("notes.txt") == N, "a restore from %s: works" % what)
+        else:
+            check(r.returncode != 0 and "other computers" in r.stdout + r.stderr and get("notes.txt") == b"mine\n", "a restore from %s: refused, nothing replaced" % what)
+        r = cli("now", "--wait")
+        check(r.returncode == 0 if where == DISK else r.returncode != 0 and "other computers" in r.stdout + r.stderr, "a backup to %s: %s" % (what, "works" if where == DISK else "refused"))
+        stop_server()
 finally:
     stop_server()
     try:

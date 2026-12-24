@@ -161,7 +161,6 @@ like "the list of shares, without a password" "$(smb -L $H -N)" "Photos         
 like "and as a person" "$(smb -L $H -U "$BO")" "Work            Disk"
 if [ -x "$B/build/lan-list" ]; then     # Files' own reader (lord-lan)
     like "Files lists them without a password" "$(cd "$B"; build/lan-list $H 445 --guest 2>&1)" Photos
-    like "and with one" "$(cd "$B"; LAN_PW='sharing % ana ñ' build/lan-list $H 445 ana 2>&1)" Work
 fi
 
 part "accounts named as something Samba knows"
@@ -251,6 +250,7 @@ like "back" "$(A ana fileshare-status | grep Handouts)" '"state":"ok"'
 part "older devices, restart, crash"
 yes "older" "$(R ana fileshare-devices older)" "OK fileshare.saved"
 unlike "SMB 2.1 now" "$(smb //$H/Photos -U "$AN" -m SMB2_10 -c 'get a.txt -')" NT_STATUS
+if [ -x "$B/build/lan-list" ]; then like "Files' reader, signed in (it speaks up to SMB 2.1)" "$(cd "$B"; LAN_PW='sharing % ana ñ' build/lan-list $H 445 ana 2>&1)" Work; fi
 like "SMB 1 never" "$(smb //$H/Photos -U "$AN" --option='client min protocol=NT1' -m NT1 -c ls)" NT_STATUS
 yes "recent" "$(R ana fileshare-devices recent)" "OK fileshare.saved"
 yes "anything else" "$(R ana fileshare-devices smb1)" "ERR admin.invalidArgument"

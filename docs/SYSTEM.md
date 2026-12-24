@@ -558,7 +558,7 @@ In the **Backups** tab: snapshots by day, the tree of each one (with real sizes)
   `hourly|daily|weekly|manual`, `pauseOnBattery`, `encrypt`, `exclude`). Only
   `lord.backup.configure` writes it, and it validates the destination (real path, inside the
   `lord.fs` roots, writable, not in a folder other computers have open: `bk_dest_shared`, asked again before every
-  copy). It is on the `fsops_protected` list: it decides where the data goes,
+  copy and every restore). It is on the `fsops_protected` list: it decides where the data goes,
   so an app cannot change it with `lord.fs.write`.
 - Errors that reach the UI as codes (`wrong-passphrase`, `not-encrypted`, `plain-backups-exist`,
   `setup-failed`, `no-destination`, `locked`, `interrupted`) are translated by the app

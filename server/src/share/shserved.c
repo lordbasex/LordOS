@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 const char *sh_mountinfo = "/proc/self/mountinfo";
 
@@ -39,50 +40,77 @@ static const char *line(const char *p, Mount *m, int *bad) {
     return *e ? e + 1 : e;
 }
 
-int sh_served_in(const char *t, const char *dir) {
-    Mount *m = malloc(sizeof *m), *on = malloc(sizeof *on);     /* on: the mount dir is in, the last one of those with the longest path */
+static int inside(const char *p, const char *root) { return !strcmp(root, "/") || fsprotect_under(p, root); }
+
+/* below: a share in dir counts too */
+static int look(const char *t, const char *dir, int below) {
+    Mount *m = malloc(sizeof *m), *on = malloc(sizeof *on), *o = malloc(sizeof *o);     /* on: the mount dir is in, the last one of those with the longest path */
     char *in = malloc(2 * PATH_MAX);
     size_t best = 0;
     int hit = 1, bad, found = 0, any = 0;
-    if (!m || !on || !in || !dir || dir[0] != '/') goto out;
+    if (!m || !on || !o || !in || !dir || dir[0] != '/') goto out;
     for (const char *p = t; *p;) {
         p = line(p, m, &bad);
         if (bad) continue;
         if (fsprotect_under(m->at, SH_MOUNTS)) { any = 1; continue; }
+        if (!inside(dir, m->at)) continue;
         size_t l = strlen(m->at);
-        if (strcmp(m->at, "/") && !fsprotect_under(dir, m->at)) continue;
         if (l >= best) { best = l; *on = *m; found = 1; }
     }
     if (!any) { hit = 0; goto out; }
     if (!found) goto out;
     /* where dir is in its own file system: the same folder has one such place, whatever paths lead to it */
     snprintf(in, 2 * PATH_MAX, "%s%s", strcmp(on->root, "/") ? on->root : "", strcmp(on->at, "/") ? dir + strlen(on->at) : dir);
+    if (!in[0]) strcpy(in, "/");
     hit = 0;
     for (const char *p = t; *p && !hit;) {
         p = line(p, m, &bad);
-        if (!bad && fsprotect_under(m->at, SH_MOUNTS)) hit = !strcmp(m->dev, on->dev) && (!strcmp(m->root, "/") || fsprotect_under(in, m->root));
+        if (bad || !fsprotect_under(m->at, SH_MOUNTS)) continue;
+        if (!strcmp(m->dev, on->dev)) hit = inside(in, m->root) || (below && inside(m->root, in));
+        for (const char *q = t; below && *q && !hit;) {         /* and the disks mounted somewhere in dir */
+            q = line(q, o, &bad);
+            if (!bad && !fsprotect_under(o->at, SH_MOUNTS) && fsprotect_under(o->at, dir) && !strcmp(o->dev, m->dev)) hit = inside(m->root, o->root) || inside(o->root, m->root);
+        }
     }
 out:
-    free(m); free(on); free(in);
+    free(m); free(on); free(o); free(in);
     return hit;
 }
+int sh_served_in(const char *t, const char *dir) { return look(t, dir, 0); }
+int sh_served_below(const char *t, const char *dir) { return look(t, dir, 1); }
 
-int sh_dir_served(const char *dir) {
+static char *mounts(void) {
     FILE *f = fopen(sh_mountinfo, "re");
     char *t = NULL;
     size_t n = 0;
-    int hit = 1;
-    if (f && getdelim(&t, &n, 0, f) > 0) hit = sh_served_in(t, dir);
-    free(t);
+    if (f && getdelim(&t, &n, 0, f) <= 0) { free(t); t = NULL; }
     if (f) fclose(f);
+    return t;
+}
+static int at_served(const char *real, const void *text) { return sh_served_in(text, real); }
+
+int sh_dir_served(const char *dir) {
+    char *t = mounts();
+    int hit = !t || sh_served_in(t, dir);
+    free(t);
     return hit;
 }
-
-int sh_file_served(const char *file) {
-    char d[PATH_MAX];
-    const char *s = file ? strrchr(file, '/') : NULL;
-    if (!s || (size_t)(s - file) >= sizeof d) return 1;
-    memcpy(d, file, (size_t)(s - file));
-    d[s - file] = 0;
-    return sh_dir_served(d[0] ? d : "/");
+int sh_file_served(const char *path) {
+    char *t = mounts();
+    int hit = !t || (strstr(t, SH_MOUNTS "/") && fsprotect_walk(path, at_served, t));   /* nothing is shared: nothing to follow */
+    free(t);
+    return hit;
+}
+int sh_tree_served(const char *dir) {
+    char q[PATH_MAX], *t = mounts();
+    int hit = !t || (strstr(t, SH_MOUNTS "/") && (fsprotect_walk(dir, at_served, t) || fsprotect_resolve(dir, q, sizeof q) || sh_served_below(t, q)));
+    free(t);
+    return hit;
+}
+int sh_fd_served(int fd) {
+    char l[64], p[PATH_MAX];
+    snprintf(l, sizeof l, "/proc/self/fd/%d", fd);
+    ssize_t n = readlink(l, p, sizeof p - 1);
+    p[n > 0 ? n : 0] = 0;
+    return p[0] != '/' || sh_file_served(p);
 }

@@ -295,6 +295,21 @@ static void test_dest_shared(void) {
     snprintf(in, sizeof in, "%s/Disk/" BK_DIRNAME, H);
     serve(in);
     CHECK(bk_dest_shared(d), "the folder of the backups itself");
+    snprintf(in, sizeof in, "%s/Disk/" BK_DIRNAME "/pc-ana", H);
+    serve(in);
+    CHECK(bk_dest_shared(d), "this computer's folder inside it");
+    /* the same through links: the folder of the backups is one to somewhere else */
+    char far[PATH_MAX], bk[PATH_MAX];
+    snprintf(far, sizeof far, "%s/Far", H); snprintf(bk, sizeof bk, "%s/Disk/" BK_DIRNAME, H);
+    mkdir(d, 0700); mkdir(far, 0700);
+    if (symlink(far, bk)) perror("symlink");
+    snprintf(in, sizeof in, "%s/Far/pc-ana", H);
+    serve(in);
+    CHECK(bk_dest_shared(d), "inside where the link leads");
+    snprintf(in, sizeof in, "%s/Far2", H);
+    serve(in);
+    CHECK(!bk_dest_shared(d), "beside it");
+    unlink(bk); rmdir(far); rmdir(d);
     serve(NULL);
 }
 /* the destination check (backup.c valid_dest, do_snapshot): the home itself or a folder of it on its disk is refused */
