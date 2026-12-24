@@ -10,6 +10,7 @@
   "restoring": "Atkuriama…",
   "deleting": "Ištrinama atsarginė kopija…",
   "destMissing": "Atsarginių kopijų diskas neprijungtas",
+  "checking": "Tikrinamas diskas…",
   "lastOk": "Paskutinė atsarginė kopija: {when}",
   "never": "Atsarginių kopijų dar nėra",
   "next": "Kita: {when}",

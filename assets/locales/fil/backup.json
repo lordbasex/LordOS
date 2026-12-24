@@ -10,6 +10,7 @@
   "restoring": "Nire-restore…",
   "deleting": "Binubura ang isang backup…",
   "destMissing": "Hindi nakakonekta ang backup disk",
+  "checking": "Sinusuri ang disk…",
   "lastOk": "Huling backup: {when}",
   "never": "Wala pang mga backup",
   "next": "Susunod: {when}",

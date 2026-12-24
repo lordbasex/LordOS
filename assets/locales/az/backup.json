@@ -10,6 +10,7 @@
   "restoring": "Bərpa edilir…",
   "deleting": "Ehtiyat nüsxə silinir…",
   "destMissing": "Ehtiyat nüsxə diski qoşulmayıb",
+  "checking": "Disk yoxlanılır…",
   "lastOk": "Son ehtiyat nüsxə: {when}",
   "never": "Hələ ehtiyat nüsxə yoxdur",
   "next": "Növbəti: {when}",

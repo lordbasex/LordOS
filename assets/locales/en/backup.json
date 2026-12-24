@@ -10,6 +10,7 @@
   "restoring": "Restoring…",
   "deleting": "Deleting a backup…",
   "destMissing": "The backup disk is not connected",
+  "checking": "Checking the disk…",
   "lastOk": "Last backup: {when}",
   "never": "No backups yet",
   "next": "Next: {when}",

@@ -137,6 +137,7 @@ function Header({ st }) {
   else if (st.state === 'deleting') line = tr('backup.deleting');
   else if (st.state === 'locked') line = tr('backup.lockedLine');
   else if (st.state === 'unlocking') line = tr('backup.encWorking');
+  else if (st.checking) line = tr('backup.checking');       // the disk hasn't answered yet: nothing is known about it
   else if (st.state === 'nodest' || !st.destAvailable) line = tr('backup.destMissing');
   else line = st.lastOk ? tr('backup.lastOk', { when: when(st.lastOk) }) : tr('backup.never');
   const next = st && st.next && !running && st.state !== 'restoring' ? tr('backup.next', { when: when(st.next) }) : '';
@@ -198,8 +199,16 @@ function Settings({ st }) {
     setErr(''); setDestErr('');
     try { backup.configure(c); setCfg(backup.config() || c); return true; } catch (e) { onErr(String(e.message || e)); return false; }
   };
-  // a new destination: its refusal shows in the Destination box, next to what was chosen
-  const setDest = (dest) => save({ ...cfg, dest }, setDestErr);
+  // a new destination: lord-server checks it without holding the desktop, and says how it went in st.choice. A refusal
+  // shows in the Destination box, next to what was chosen; the row to type a path closes when it is taken
+  const asked = useRef(false);
+  const setDest = (dest) => { asked.current = save({ ...cfg, dest }, setDestErr); return asked.current; };
+  const choice = st && st.choice;
+  useEffect(() => {
+    if (!asked.current || !choice || !choice.done) return;
+    asked.current = false;
+    if (choice.ok) { setFolder(''); setTyping(false); } else setDestErr(errText(choice.error));
+  }, [st]);
   const expand = (p) => (p.startsWith('~') ? home + p.slice(1) : p);
   const short = (p) => (home && p.startsWith(home) ? `~${p.slice(home.length)}` : p);
   useEffect(() => { const id = setInterval(() => { try { setVols(fs.volumes()); } catch (e) { /* no disks */ } }, 5000); return () => clearInterval(id); }, []);
@@ -210,6 +219,9 @@ function Settings({ st }) {
     if (c && JSON.stringify(c) !== JSON.stringify(cfg)) setCfg(c);
   }, [st]);
   // a Cloud account's mount is never offered: lord-server refuses it as a destination (#208, backup.destCloud)
+  // a disk plugged in or out: the destination is looked at again
+  const mounted = vols.map((v) => v.path).join('\n');
+  useEffect(() => { backup.status(); }, [mounted]);
   const removable = vols.filter((v) => v.path !== home && v.path !== '/' && !cloudModel.isCloudVolume(v, home));
   // an exclusion, typed or chosen: a folder inside the home folder, which is what Backups copies (apps/backup/model.js)
   const exclude = (input) => {
@@ -221,13 +233,13 @@ function Settings({ st }) {
     return true;
   };
   const addExclude = () => { if (exclude(ex)) setEx(''); };
-  const useFolder = () => { if (folder.trim() && setDest(expand(folder.trim()))) { setFolder(''); setTyping(false); } };
+  const useFolder = () => { if (folder.trim()) setDest(expand(folder.trim())); };
   const picked = (p) => {
     const path = Array.isArray(p) ? p[0] : p;
     const what = picking;
     setPicking(null);
     if (typeof path !== 'string' || !path) return;
-    if (what === 'dest') { if (setDest(path)) { setFolder(''); setTyping(false); } } else exclude(path);
+    if (what === 'dest') setDest(path); else exclude(path);
   };
   return (
     <View style={{ flex: 1 }}>
@@ -246,6 +258,7 @@ function Settings({ st }) {
                     {at && at.vol ? <DriveGlyph color={th.accent} /> : <FolderGlyph color={th.accent} />}
                     <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
                       <Label weight={500} style={{ whiteSpace: 'nowrap', overflow: 'hidden' }}>{line}</Label>
+                      {st && st.destAvailable === null ? <Label dim size={typeScale.caption}>{tr('backup.checking')}</Label> : null}
                       {st && st.destTotal > 0 ? <Label dim size={typeScale.caption}>{tr('backup.free', { free: formatBytes(st.destFree), total: formatBytes(st.destTotal) })}</Label> : null}
                     </View>
                     {/* Change… only opens the dialog; the pick in it is the final step */}
@@ -371,6 +384,10 @@ function Encryption({ st, cfg, save }) {
   };
   const unlock = () => run(() => { if (p1.native) backup.unlockSecret(p1.take(), 0, false); else backup.unlock(p1.text, false); });
   const setup = !destEnc && (wantOn || cfg.encrypt);
+  // whether the backups there are encrypted isn't known until the disk answers: neither "turn it on" nor "it is off"
+  if (st && st.checking && !destEnc && !busy && !wantOn) {
+    return <GroupBox title={tr('backup.encryption')}><Row style={{ minHeight: 48 }}><Label dim size={typeScale.callout}>{tr('backup.checking')}</Label></Row></GroupBox>;
+  }
   const msg = busy ? tr('backup.encWorking') : u && u.done && !u.ok ? errText(u.error) : err;
   return (
     <GroupBox title={tr('backup.encryption')}>
@@ -424,15 +441,33 @@ function Browser({ st }) {
   const [replace, setReplace] = useState(false);
   const [ask, setAsk] = useState(null);       // 'all' | 'delete'
   const [err, setErr] = useState('');
-  const lastWhen = st?.last?.when, stateNow = st?.state;
-  useEffect(() => { setSnaps(backup.list()); }, [lastWhen, stateNow]);
+  const lastWhen = st?.last?.when, stateNow = st?.state, reads = st?.reads;
+  useEffect(() => { setSnaps(backup.list()); }, [lastWhen, stateNow, reads]);
   const list = useMemo(() => [...snaps].reverse(), [snaps]);
   useEffect(() => { if (!sel && list.length) setSel(list[0].id); if (sel && !snaps.find((s) => s.id === sel)) setSel(list[0]?.id || null); }, [list]);
+  // the folder shown: lord-server reads it from the disk without holding the desktop (null until then; st.reads says when)
+  const [slow, setSlow] = useState(false);     // it takes a while: said, instead of an empty folder
+  const got = useRef(null);
   useEffect(() => {
     setPick(NO_SELECTION);
-    if (!sel) { setItems([]); return; }
-    try { setItems(backup.ls(sel, rel)); setErr(''); } catch (e) { setItems([]); setErr(String(e.message || e)); }
+    setItems([]);
+    setErr('');
+    setSlow(false);
+    got.current = null;
+    if (!sel) return undefined;
+    const id = setTimeout(() => { if (got.current === null) setSlow(true); }, 250);
+    return () => clearTimeout(id);
   }, [sel, rel]);
+  useEffect(() => {
+    if (!sel || got.current === `${sel}|${rel}`) return;
+    let l = [], bad = '';
+    try { l = backup.ls(sel, rel); } catch (e) { bad = String(e.message || e); }
+    if (l === null) return;
+    got.current = `${sel}|${rel}`;
+    setItems(l);
+    setErr(bad);
+    setSlow(false);
+  }, [sel, rel, reads]);
   const busy = st && st.state !== 'idle' && st.state !== 'nodest';
   const restore = (r) => { if (r == null) return; setErr(''); try { backup.restore(sel, r, { replace }); } catch (e) { setErr(String(e.message || e)); } };
   const picked = pick.selected;
@@ -453,6 +488,8 @@ function Browser({ st }) {
   // a small window: the list of backups hides behind a toolbar button and opens over the files
   const side = useSidebar(640, 'backup');
   if (!list.length) {
+    // "No backups" only when the disk is there and has said so
+    if (st?.dest && (st.checking || st.destAvailable === false)) return <EmptyState icon={<Icon size={56} />} title={tr(st.checking ? 'backup.checking' : 'backup.destMissing')} />;
     return <EmptyState icon={<Icon size={56} />} title={tr('backup.emptyTitle')} hint={st?.dest ? tr('backup.emptyBody') : tr('backup.emptyNoDest')} />;
   }
   const whenSel = () => when(snaps.find((s) => s.id === sel)?.time);
@@ -527,7 +564,7 @@ function Browser({ st }) {
                 </View>
               );
             })}
-            {!items.length ? <EmptyState title={null} hint={err || tr('backup.emptyFolder')} /> : null}
+            {!items.length ? <EmptyState title={null} hint={err || (got.current !== null ? tr('backup.emptyFolder') : slow ? tr('backup.checking') : '')} /> : null}
           </View>
         </ScrollView>
         <View style={{ paddingHorizontal: spacing.l, paddingVertical: spacing.m, gap: spacing.s }}>
@@ -583,6 +620,7 @@ function Browser({ st }) {
 
 export default function Backup() {
   const st = useBackup();
+  useEffect(() => { backup.status(); }, []);      // somebody looks: lord-server looks at the disk again, and says so if it changed
   const [tab, setTab] = useState(() => (st && st.dest ? 'snapshots' : 'settings'));
   // (0.8.9.6.2) app skins (docs/THEMES-GUIDE.md, "App skins → the shared shapes"): the two tabs as a command bar; the
   // backups, restoring and every setting stay Backup's

@@ -10,6 +10,7 @@
   "restoring": "Återställer…",
   "deleting": "Raderar en säkerhetskopia…",
   "destMissing": "Säkerhetskopieringsdisken är inte ansluten",
+  "checking": "Kontrollerar disken…",
   "lastOk": "Senaste säkerhetskopia: {when}",
   "never": "Inga säkerhetskopior än",
   "next": "Nästa: {when}",

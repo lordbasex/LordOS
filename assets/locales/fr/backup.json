@@ -10,6 +10,7 @@
   "restoring": "Restauration…",
   "deleting": "Suppression d’une sauvegarde…",
   "destMissing": "Le disque de sauvegarde n’est pas connecté",
+  "checking": "Vérification du disque…",
   "lastOk": "Dernière sauvegarde : {when}",
   "never": "Aucune sauvegarde pour l’instant",
   "next": "Prochaine : {when}",

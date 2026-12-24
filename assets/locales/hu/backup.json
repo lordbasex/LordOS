@@ -10,6 +10,7 @@
   "restoring": "Visszaállítás…",
   "deleting": "Mentés törlése…",
   "destMissing": "A mentési lemez nincs csatlakoztatva",
+  "checking": "A lemez ellenőrzése…",
   "lastOk": "Utolsó mentés: {when}",
   "never": "Még nincs mentés",
   "next": "Következő: {when}",

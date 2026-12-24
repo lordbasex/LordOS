@@ -10,6 +10,7 @@
   "restoring": "Geri yükleniyor…",
   "deleting": "Bir yedek siliniyor…",
   "destMissing": "Yedekleme diski bağlı değil",
+  "checking": "Disk denetleniyor…",
   "lastOk": "Son yedekleme: {when}",
   "never": "Henüz yedek yok",
   "next": "Sonraki: {when}",

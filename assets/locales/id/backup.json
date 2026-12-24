@@ -10,6 +10,7 @@
   "restoring": "Memulihkan…",
   "deleting": "Menghapus cadangan…",
   "destMissing": "Disk cadangan tidak terhubung",
+  "checking": "Memeriksa disk…",
   "lastOk": "Cadangan terakhir: {when}",
   "never": "Belum ada cadangan",
   "next": "Berikutnya: {when}",

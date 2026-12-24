@@ -561,7 +561,9 @@ static int cmd_status(void) {
     if (!dest || !dest[0]) puts(T("none"));
     else {
         tputs_clean(dest, stdout);
-        if (json_bool(s, "destAvailable", 0)) printf("  (%s)", say("free", "free", bytes_text(json_num(s, "destFree", -1), a, sizeof a),
+        const JVal *av = json_get(s, "destAvailable");
+        if (av && av->type == J_NULL) printf("  (%s)", TB("checking"));       /* the disk hasn't answered yet */
+        else if (json_bool(s, "destAvailable", 0)) printf("  (%s)", say("free", "free", bytes_text(json_num(s, "destFree", -1), a, sizeof a),
                                                                     "total", bytes_text(json_num(s, "destTotal", -1), b, sizeof b), NULL));
         else printf("  (%s)", TB("destMissing"));
         putchar('\n');
@@ -575,11 +577,12 @@ static int cmd_status(void) {
         printf("%s · %s\n", TB(iv ? iv : "hourly"), T(json_bool(cf.root, "pauseOnBattery", 1) ? "battery.on" : "battery.off"));
     }
     label("label.encryption", w);
-    puts(T(!json_bool(s, "encrypted", 0) ? "enc.off" : json_bool(s, "locked", 0) ? "enc.locked" : "enc.unlocked"));
+    if (!json_bool(s, "encrypted", 0) && json_bool(s, "checking", 0)) puts(TB("checking"));
+    else puts(T(!json_bool(s, "encrypted", 0) ? "enc.off" : json_bool(s, "locked", 0) ? "enc.locked" : "enc.unlocked"));
     const JVal *last = json_get(s, "last");
     double lastok = json_num(s, "lastOk", 0);
     label("label.last", w);
-    if (lastok <= 0) puts(TB("never"));
+    if (lastok <= 0) puts(TB(json_bool(s, "checking", 0) ? "checking" : "never"));
     else {
         printf("%s", time_text(lastok, a, sizeof a));
         if (last && json_num(last, "ok", 0) == 1 && json_num(last, "when", 0) > 0)

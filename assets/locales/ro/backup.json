@@ -10,6 +10,7 @@
   "restoring": "Se restaurează…",
   "deleting": "Se șterge o copie de rezervă…",
   "destMissing": "Discul pentru copii de rezervă nu este conectat",
+  "checking": "Se verifică discul…",
   "lastOk": "Ultima copie de rezervă: {when}",
   "never": "Încă nicio copie de rezervă",
   "next": "Următoarea: {when}",

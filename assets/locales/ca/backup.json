@@ -10,6 +10,7 @@
   "restoring": "S’està restaurant…",
   "deleting": "S’està eliminant una còpia…",
   "destMissing": "El disc de còpies no està connectat",
+  "checking": "S’està comprovant el disc…",
   "lastOk": "Última còpia: {when}",
   "never": "Encara no hi ha còpies",
   "next": "Següent: {when}",

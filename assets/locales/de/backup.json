@@ -10,6 +10,7 @@
   "restoring": "Wird wiederhergestellt …",
   "deleting": "Ein Backup wird gelöscht …",
   "destMissing": "Der Backup-Datenträger ist nicht angeschlossen",
+  "checking": "Datenträger wird geprüft …",
   "lastOk": "Letztes Backup: {when}",
   "never": "Noch keine Backups",
   "next": "Nächstes: {when}",

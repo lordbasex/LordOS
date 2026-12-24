@@ -10,6 +10,7 @@
   "restoring": "Palautetaan…",
   "deleting": "Poistetaan varmuuskopiota…",
   "destMissing": "Varmuuskopiolevyä ei ole liitetty",
+  "checking": "Tarkistetaan levyä…",
   "lastOk": "Viimeisin varmuuskopio: {when}",
   "never": "Ei vielä varmuuskopioita",
   "next": "Seuraava: {when}",

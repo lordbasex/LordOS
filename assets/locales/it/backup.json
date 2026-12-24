@@ -10,6 +10,7 @@
   "restoring": "Ripristino in corso…",
   "deleting": "Eliminazione di un backup…",
   "destMissing": "Il disco di backup non è collegato",
+  "checking": "Verifica del disco…",
   "lastOk": "Ultimo backup: {when}",
   "never": "Ancora nessun backup",
   "next": "Prossimo: {when}",

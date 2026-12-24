@@ -10,6 +10,7 @@
   "restoring": "Przywracanie…",
   "deleting": "Usuwanie kopii zapasowej…",
   "destMissing": "Dysk kopii zapasowych nie jest podłączony",
+  "checking": "Sprawdzanie dysku…",
   "lastOk": "Ostatnia kopia: {when}",
   "never": "Brak kopii zapasowych",
   "next": "Następna: {when}",

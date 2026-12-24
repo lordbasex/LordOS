@@ -10,6 +10,7 @@
   "restoring": "Herstellen…",
   "deleting": "Reservekopie verwijderen…",
   "destMissing": "De reservekopieschijf is niet aangesloten",
+  "checking": "Schijf controleren…",
   "lastOk": "Laatste reservekopie: {when}",
   "never": "Nog geen reservekopieën",
   "next": "Volgende: {when}",

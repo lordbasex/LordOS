@@ -10,6 +10,7 @@
   "restoring": "復元中…",
   "deleting": "バックアップを削除中…",
   "destMissing": "バックアップディスクが接続されていません",
+  "checking": "ディスクを確認中…",
   "lastOk": "前回のバックアップ：{when}",
   "never": "まだバックアップはありません",
   "next": "次回：{when}",

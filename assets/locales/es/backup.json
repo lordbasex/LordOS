@@ -10,6 +10,7 @@
   "restoring": "Restaurando…",
   "deleting": "Borrando una copia…",
   "destMissing": "El disco de las copias no está conectado",
+  "checking": "Comprobando el disco…",
   "lastOk": "Última copia: {when}",
   "never": "Todavía no se hizo ninguna copia",
   "next": "Próxima: {when}",

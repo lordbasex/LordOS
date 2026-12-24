@@ -10,6 +10,7 @@
   "restoring": "正在還原…",
   "deleting": "正在刪除備份…",
   "destMissing": "備份磁碟未連接",
+  "checking": "正在檢查磁碟…",
   "lastOk": "上次備份：{when}",
   "never": "尚無備份",
   "next": "下次：{when}",

@@ -10,6 +10,7 @@
   "restoring": "Đang khôi phục…",
   "deleting": "Đang xóa một bản sao lưu…",
   "destMissing": "Ổ đĩa sao lưu chưa được kết nối",
+  "checking": "Đang kiểm tra ổ đĩa…",
   "lastOk": "Lần sao lưu gần nhất: {when}",
   "never": "Chưa có bản sao lưu nào",
   "next": "Lần tới: {when}",

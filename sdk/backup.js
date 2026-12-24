@@ -5,9 +5,15 @@
 //                                     backup are the previous one's; last.machinesLeftOut: machines with "backup": false
 //                                     last.safesOpen: [{ name, copied }] safes that were open, so not copied: when the copy that
 //                                     backup has of them was made (seconds), 0 when there is none
+//                                     The status is answered from memory, at once. Until the disk has said something
+//                                     destAvailable is null and checking true (never "not connected" by then): a sleeping
+//                                     or busy disk can take many seconds. reads: goes up when list() or an ls() asked
+//                                     for has news
 //   backup.config() / backup.configure({ dest, interval, pauseOnBattery, exclude })
+//                                     a new dest is checked meanwhile: status.choice { pending, done, ok, error }
 //   backup.runNow() / pause(on) / cancel()
-//   backup.list() → [{ id, time }]    backup.ls(id, rel) → [{ name, dir, link, size, mtime }]
+//   backup.list() → [{ id, time }] ([] while status.checking)
+//   backup.ls(id, rel) → [{ name, dir, link, size, mtime }], or null while it is being read: again when status.reads changes
 //   backup.restore(id, rel, { replace, suffix })   ('' = everything; result in status.restore); rel may be a list of up
 //                                     to 64 files and folders (#231): status.restore.index/count/current while it runs,
 //                                     .failed [{ rel, error }] after
