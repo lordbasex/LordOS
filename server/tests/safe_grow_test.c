@@ -81,7 +81,8 @@ static void opened(uint64_t len, uint64_t max) {
 }
 static void *wants(void *n) { static double t; t = now_ms(); safegrow_room("/media/ana/Papers/film.mkv", *(uint64_t *)n); t = now_ms() - t; return &t; }
 
-static void *waits_open(void *n) { (void)n; static double t; t = now_ms(); safegrow_opened(&one.id); t = now_ms() - t; if (inside_len < GB) t = 1e9; return &t; }
+static int hurry;
+static void *waits_open(void *n) { (void)n; static double t; t = now_ms(); safegrow_opened(&one.id, &hurry); t = now_ms() - t; if (inside_len < GB && !hurry) t = 1e9; return &t; }
 
 int main(void) {
     /* ---- how much: whatever is asked, it is never shorter, never past the maximum, whole sectors, and enough ---- */
@@ -115,6 +116,20 @@ int main(void) {
     /* it is said to be open once there is room ahead, and at once when it has it */
     opened(128 * MB, 100 * GB);
     { pthread_t w; void *ms; pthread_create(&w, NULL, waits_open, NULL); UNTIL(inside_len > 128 * MB); pthread_join(w, &ms); check(inside_len == 2 * GB && *(double *)ms < 1500, "%.0f ms", *(double *)ms); }
+
+    /* a lock, a sleep or a sign-out: it isn't waited for one moment more, whether it came before or in the middle */
+    for (int k = 0; k < 2; k++) {
+        opened(128 * MB, 100 * GB); refuse = 1; hurry = 0;
+        if (!k) safegrow_hurry(&hurry);
+        pthread_t w; void *ms;
+        pthread_create(&w, NULL, waits_open, NULL);
+        pump(k ? 300 : 20);
+        double h0 = now_ms();
+        if (k) safegrow_hurry(&hurry);
+        pthread_join(w, &ms);
+        check(now_ms() - h0 < 60 && *(double *)ms < 400, "%d: %.0f ms", k, *(double *)ms);
+    }
+    hurry = 0;
 
     /* it grows while it is filled, by itself, and says what is left up to its maximum */
     opened(128 * MB, 100 * GB);
@@ -156,7 +171,7 @@ int main(void) {
     /* a stick: root is asked first when little is left, and again when the file is longer; its disk is full */
     opened(400 * MB, 3 * GB); holes = 0; is_open = 0; safegrow_look(); pump(300); is_open = 1; safegrow_look();
     used = 390 * MB; asked = 0;
-    UNTIL(inside_len > 400 * MB);
+    UNTIL(inside_len >= 640 * MB);
     int tight = 0;
     check(asked >= 1 && inside_len >= 640 * MB && safegrow_solid(&one.id, &tight), "%d asked, %llu", asked, (unsigned long long)inside_len / MB);
     pump(400);

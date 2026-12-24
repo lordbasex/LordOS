@@ -824,6 +824,43 @@ int main(void) {
         unlink(SAFE_LOCK_DIR "/safe-room-lordos-safe-test");
     }
 
+    /* what is past a cut, asked of real file systems: whatever resize2fs could cut to is accepted only if it has nothing to move, and one that isn't as mkfs makes a safe's is left alone */
+    if (!access("/usr/sbin/mkfs.ext4", X_OK) && !access("/usr/sbin/debugfs", X_OK)) {
+        char img[] = "/var/tmp/lordos-beyond-XXXXXX", cmd[1200];
+        int fd = mkstemp(img);
+#define RUN(...) (snprintf(cmd, sizeof cmd, __VA_ARGS__), system(cmd))
+#define AT(mb) safe_grow_kernel.beyond(fd, (uint64_t)(mb) << 20)
+        check(fd >= 0 && !ftruncate(fd, 4ll << 30) && !RUN("/usr/sbin/mkfs.ext4 -q -F -m 0 -b 4096 -i 16384 -J size=32 -E nodiscard,lazy_itable_init=0,resize=26214400 %s 1048576", img), "made");
+        uint64_t n = 0, fr = 0;
+        check(!safe_super(fd, &n, &fr) && n == 4ull << 30 && fr > 3ull << 30 && fr < n, "%llu, %llu free", (unsigned long long)n, (unsigned long long)fr);
+        check(AT(4096) == 0 && AT(1200) == 0 && AT(300) == 0, "an empty one: %d %d %d", AT(4096), AT(1200), AT(300));
+        check(AT(1) == 1 && AT(5) == 0, "its own tables of the groups that stay: %d %d", AT(1), AT(5));
+        /* a file without contents in the last group: no block of it anywhere, and still it is there */
+        check(!RUN("printf 'set_bg 31 flags 4\\nset_bg 31 free_inodes_count 8191\\nset_bg 31 itable_unused 0\\nset_bg 31 checksum calc\\n' | /usr/sbin/debugfs -w -f - %s >/dev/null 2>&1", img), "debugfs");
+        check(AT(4096) == 0 && AT(3000) == 1 && AT(300) == 1, "a file without contents past it: %d %d %d", AT(4096), AT(3000), AT(300));
+        static const char *const other[] = { "-b 1024", "-b 4096 -O ^resize_inode,meta_bg", "-b 4096 -g 16384" };
+        for (size_t i = 0; i < 3; i++) {
+            check(!RUN("/usr/sbin/mkfs.ext4 -q -F %s %s 256M >/dev/null 2>&1", other[i], img), "%s", other[i]);
+            check(AT(200) < 0, "%s: it isn't cut: %d", other[i], AT(200));
+        }
+        /* anything at all in there: an answer, and no reading outside */
+        unsigned seed = 3;
+        check(!RUN("/usr/sbin/mkfs.ext4 -q -F -b 4096 -i 16384 %s 512M >/dev/null 2>&1", img), "again");
+        uint8_t was[1024], b[1024];
+        if (pread(fd, was, sizeof was, 1024) != (ssize_t)sizeof was) return 1;
+        for (int i = 0; i < 20000; i++) {
+            memcpy(b, was, sizeof b);
+            static const int hot[] = { 4, 5, 6, 7, 0x14, 0x18, 0x20, 0x21, 0x22, 0x28, 0x29, 0x2a, 0x58, 0x59, 0x60, 0x61, 0xfe, 0xff, 0x150, 0x151, 0x152 };
+            for (int k = rand_r(&seed) % 4; k >= 0; k--) b[hot[(size_t)rand_r(&seed) % (sizeof hot / sizeof *hot)]] = (uint8_t)rand_r(&seed);
+            if (pwrite(fd, b, sizeof b, 1024) != (ssize_t)sizeof b) return 1;
+            int r = AT(rand_r(&seed) % 600);
+            if (r > 1) { check(0, "%d", r); break; }
+        }
+        total++;
+        close(fd);
+        unlink(img);
+    } else puts("safe-admin-test: skipped: what is past a cut needs mkfs.ext4 and debugfs");
+
 #define A_FORK 1                       /* (admin.c's own) */
 #define A_ANYONE 2
     /* JavaScript can ask for none of root's actions of a safe, whichever there are (lord.admin.request, adminjs.h) */

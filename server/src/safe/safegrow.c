@@ -27,6 +27,7 @@
 #define QUIET_MS 250
 #define FILES_LOW 4096                  /* thousands of small files fill its list of files before its space */
 #define ASK_MS 70000                    /* root waits a minute at most for a longer file */
+#define CUT_FILES 200000                /* the check before a cut reads all of them: with more it isn't cut */
 #define FLEX (2 * GB)                   /* ext4 puts the tables of each 2 GB at their beginning: not a new one for a little */
 
 enum { A_NONE, A_WANTED, A_SENT, A_DONE };
@@ -91,13 +92,18 @@ int safegrow_open_file(const SafeOpen *s) {
     return fd;
 }
 
-/* 0, or -errno. On the disk before root is asked: what is inside must never be larger than the file that a power cut leaves */
-static int lengthen(const SafeOpen *s, uint64_t to) {
+/* 0, or -errno. On the disk before root is asked: what is inside must never be larger than the file that a power cut leaves. On a disk without holes a little at a
+ * time: each piece is written, seconds of it on a slow stick, and one that is to be closed for a sleep can't wait for it */
+static int stopped(Grow *x) { pthread_mutex_lock(&mu); int r = x->holding || x->gone; pthread_mutex_unlock(&mu); return r; }
+static int lengthen(Grow *x, const SafeOpen *s, uint64_t to, int holes) {
     struct stat st;
     int fd = safegrow_open_file(s), e = 0;
     if (fd < 0) return -ESTALE;
     if (fstat(fd, &st)) e = -errno;
-    else if ((uint64_t)st.st_size < s->off + to && ftruncate(fd, (off_t)(s->off + to))) e = -errno;
+    for (uint64_t at = e ? 0 : (uint64_t)st.st_size; !e && at < s->off + to && !stopped(x);) {
+        at = holes || s->off + to - at < 16 * MB ? s->off + to : at + 16 * MB;
+        if (ftruncate(fd, (off_t)at) || (!holes && fdatasync(fd))) e = -errno;
+    }
     if (!e && fsync(fd)) e = -errno;
     close(fd);
     return e;
@@ -167,7 +173,7 @@ static void *follow(void *arg) {
         x->longer = 1;
         if (early) ask(x);
         pthread_mutex_unlock(&mu);
-        int e = lengthen(&s, to);
+        int e = lengthen(x, &s, to, x->holes);
         pthread_mutex_lock(&mu);
         x->longer = 0;
         pthread_cond_broadcast(&cv);
@@ -188,11 +194,18 @@ static void *follow(void *arg) {
 
 void safegrow_start(void (*fn)(void)) { wake = fn; safegrow_look(); }
 
-void safegrow_opened(const SafeId *id) {
+void safegrow_hurry(int *hurry) {
+    pthread_mutex_lock(&mu);
+    *hurry = 1;
+    pthread_cond_broadcast(&cv);
+    pthread_mutex_unlock(&mu);
+}
+
+void safegrow_opened(const SafeId *id, const int *hurry) {
     safegrow_look();
     pthread_mutex_lock(&mu);
     Grow *x = of(id);
-    for (double end = clock_ms() + 5000; x && x->used && !x->gone && !x->ready && clock_ms() < end;) nap(100);
+    for (double end = clock_ms() + 2000; x && x->used && !x->gone && !x->holding && !x->ready && !*hurry && clock_ms() < end;) nap(100);
     pthread_mutex_unlock(&mu);
 }
 
@@ -340,6 +353,13 @@ uint64_t safegrow_cut_at(const SafeOpen *s) {
         cut = (end + (safegrow_holes(s->file) ? 4 * MB : 128 * MB) + SAFE_SECTOR_SIZE - 1) / SAFE_SECTOR_SIZE * SAFE_SECTOR_SIZE;
         uint64_t have = (uint64_t)f.st_size - s->off;
         if (have > s->max) have = s->max;
+        /* and resize2fs goes no lower than what is used in all, the tables of the groups that would go too */
+        struct statvfs v;
+        if (fstatvfs(top, &v) || v.f_files - v.f_ffree > CUT_FILES) cut = have;
+        else {
+            uint64_t all = have - ((uint64_t)v.f_bfree * v.f_frsize < have ? (uint64_t)v.f_bfree * v.f_frsize : have), least = (all + all / 64 + 16 * MB) / SAFE_SECTOR_SIZE * SAFE_SECTOR_SIZE;
+            if (cut < least) cut = least;
+        }
         if (cut + SAFE_CUT_LEAST > have) cut = 0;
     }
     if (fd >= 0) close(fd);

@@ -137,6 +137,38 @@ is "whole" "$(sha256sum < $M/five)" "$(cat /tmp/five.sum)"
 as "[ -e $M/w ] && unlink $M/w"
 e $U "wait|500" "close|$S" >/dev/null; gone "closed"
 
+echo "== $KIND: a sleep, a lock and a sign-out at every moment of opening and of making one"
+KEY=$("$B/luks2-test" open "$S" password "$P" | sed 's/.* key //')
+is "the volume key, for the checks" "${#KEY}" 128
+copies() { "$B/safe-e2e" count "$1"; }
+none_left() { i=0; while c=$(copies "$2"); [ "$c" != "0 0" ] && [ $i -lt 6 ]; do i=$((i + 1)); dd if=/dev/zero of=/dev/shm/safe-e2e bs=1M count=$((150 * i)) 2>/dev/null; unlink /dev/shm/safe-e2e; done; is "$1" "$c" "0 0"; }
+e $U "open|$S|password|$P" "closing|$S|1|1|0" "close|$S" >/dev/null; gone "its choices"
+late=0 worst=0
+for w in 300 600 800 900 1000 1100 1200 1300 1400 1600 1900; do for m in sleep lock out; do
+    t0=$(date +%s%N)
+    case $m in out) e $U "begin|open|$S|password|$P" "wait|$w" >/tmp/m.out ;; *) e $U "begin|open|$S|password|$P" "wait|$w" "moment|$m" settle die >/tmp/m.out ;; esac
+    t=$((($(date +%s%N) - t0) / 1000000 - w)); [ $t -gt $worst ] && worst=$t
+    i=0; while [ "$(maps)" != 0 ] && [ $i -lt 20 ]; do sleep 0.05; i=$((i + 1)); done
+    [ "$(maps)" = 0 ] || { late=$((late + 1)); echo "      $m at $w ms: $(maps) mappings are left"; e $U "wait|300" "close|$S" die >/dev/null; }
+done; done
+is "opening: nothing of it is left open, 33 times" "$late" 0
+upto "and the longest took, in ms, its session's start too" "$worst" 3500
+none_left "0 copies of its key in memory" "$KEY"
+late=0
+for w in 700 1000 1300 1600 1900 2200; do for m in sleep lock out; do
+    [ -e "$W/New.safe" ] && unlink "$W/New.safe"
+    case $m in out) e $U "begin|create|$W/New.safe|$((2 * G))|$P" "wait|$w" >/tmp/m.out ;; *) e $U "begin|create|$W/New.safe|$((2 * G))|$P" "wait|$w" "moment|$m" settle "wait|100" list die >/tmp/m.out ;; esac
+    sleep 0.3
+    # (a new one stays open on a lock, which is what a safe does until it is told otherwise)
+    if [ "$(maps)" != 0 ]; then
+        [ $m = lock ] && grep -q '"mount"' /tmp/m.out || { late=$((late + 1)); echo "      $m at $w ms: $(maps) mappings are left"; }
+        e $U "wait|300" "close|$W/New.safe" die >/dev/null
+    fi
+done; done
+is "making one: nothing of it is left open, 18 times" "$late" 0
+[ -e "$W/New.safe" ] && unlink "$W/New.safe"
+gone "all of them"
+
 echo "== $KIND: hostile"
 cp --sparse=always "$S" "$W/Short.safe"; chown $U: "$W/Short.safe" 2>/dev/null
 truncate -s $(($(stat -c %s "$S") - 700 * 1048576)) "$W/Short.safe"

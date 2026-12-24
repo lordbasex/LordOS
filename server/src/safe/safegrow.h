@@ -14,9 +14,11 @@ void   safegrow_look(void);                     /* one opened or closed (any thr
 void   safegrow_tick(void);                     /* what the threads ask of root */
 int    safegrow_reply(int id, const char *kind, const char *text);      /* 1: it was one of ours */
 
-/* any thread but the main one: one has just opened. It ends when there is room ahead in it (its file was as short as it could be), or in 5 seconds: before that it isn't
- * said to be open, or a program that writes at once would find it full */
-void   safegrow_opened(const SafeId *id);
+/* any thread but the main one: one has just opened. It ends when there is room ahead in it (its file was as short as it could be), or in 2 seconds: before that it isn't
+ * said to be open, or a program that writes at once would find it full. And at once when *hurry is set (safegrow_hurry): the screen locks, the computer
+ * sleeps or the session ends, and then it has to be closed, not waited for */
+void   safegrow_opened(const SafeId *id, const int *hurry);
+void   safegrow_hurry(int *hurry);              /* main thread: sets it, and wakes who waits */
 
 /* any thread */
 double safegrow_more(const char *real);         /* what the safe that path is in can still grow by, in bytes for its files: added to what its disk says is there */

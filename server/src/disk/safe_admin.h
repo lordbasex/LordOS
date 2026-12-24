@@ -93,6 +93,7 @@ extern const SafeRoomSys *safe_room_sys;
 
 #ifdef SAFE_TEST
 extern const SafeSys safe_kernel;
+extern const SafeGrowSys safe_grow_kernel;
 #endif
 
 #endif

@@ -65,7 +65,9 @@ static SafeOpen opened[4];
 static int nopen;
 static int busy;
 int admin_fd(void) { return apipe[0]; }
+static int grows_asked, as_growing;
 int admin_send(const char *a, const char *arg, size_t n) {
+    if (!strcmp(a, "safe-grow")) { grows_asked++; return next_admin++; }           /* root doesn't answer it: there is never room ahead */
     snprintf(sent, sizeof sent, "%s", a);
     snprintf(sent_arg, sizeof sent_arg, "%.*s", (int)n, arg);
     if (!strcmp(a, "safe-freeze")) { freezes++; freeze_id = next_admin; gate_at_ask = safewait_is("/media/ana/50% @3@ off/x"); return next_admin++; }
@@ -83,6 +85,7 @@ static void now_open(void) {
     memset(o, 0, sizeof *o);
     o->id = (SafeId){ major(st.st_dev), minor(st.st_dev), st.st_ino };
     snprintf(o->file, sizeof o->file, "%s", file);
+    if (as_growing) { o->grows = 1; o->off = 16 << 20; o->max = 100ull << 30; }
     snprintf(o->mount, sizeof o->mount, "/media/ana/50%% @3@ off");
 }
 static void root_says(void) {                  /* the answer of the last thing asked */
@@ -406,6 +409,35 @@ int main(void) {
         if (sent_close) { root_says(); UNTIL(saw("0:closed ")); }
         check(saw("0:closed ") && strstr(last_json, moments[m]) && !nopen && !safe_closing(), "%s: %s", moments[m], last_json);
         close_all();
+        /* the same a moment later: root has opened one whose file grows, and it isn't said to be open yet because there is no room ahead in it (safegrow_opened). It
+         * isn't waited for any more: closed at once, with its key, well before a sleep stops waiting */
+        for (int make = 0; make < 2; make++) {
+            char grown[256], was[256];
+            snprintf(was, sizeof was, "%s", file);
+            snprintf(grown, sizeof grown, "%s/Grown%d%d.safe", home, m, make);
+            fresh();
+            as_growing = 1;
+            SafeSecret gs = { "password", "correct horse", 13 };
+            SafeReq gr = { .what = SAFE_CREATE, .path = grown, .password = 1, .size = 2048.0 * 1024 * 1024, .secret = &gs, .nsecret = 1 };
+            if (make) snprintf(vault_rep, sizeof vault_rep, "%s", OKREP(",\"recovery\":\"7KQ2M-XW4TB-9HRF3-C8VNZ-P5D1J-G6YSE-2TKMA-R4BXQ\",\"max\":2130706432"));
+            id = make ? safe_request(&gr) : ask(SAFE_OPEN);
+            UNTIL(sent_open);
+            if (make) snprintf(file, sizeof file, "%s", grown);
+            root_says();
+            pump(150);
+            check(!ended(id) && nopen == 1, "%s, %s: root opened it, and there is no room ahead yet", moments[m], make ? "made" : "opened");
+            double g0 = now_ms();
+            safe_moment(moments[m]);
+            check(safe_closing() > 0, "%s: it counts as closing", moments[m]);
+            UNTIL(sent_close);
+            check(sent_close == 1 && now_ms() - g0 < 300, "%s, %s: closed %.0f ms later", moments[m], make ? "made" : "opened", now_ms() - g0);
+            if (sent_close) { root_says(); UNTIL(!safe_closing()); }
+            check(!nopen && !safe_closing(), "%s: gone", moments[m]);
+            as_growing = 0;
+            close_all();
+            if (make) unlink(grown);
+            snprintf(file, sizeof file, "%s", was);
+        }
     }
     /* what a safe's own choice says is respected when it was already with root */
     check(safe_set_closing(file, 1, 0, 0) == 1, "lock off again");
@@ -535,6 +567,27 @@ int main(void) {
     int kst = 0;
     waitpid(kid, &kst, 0);
     check(WIFEXITED(kst) && !WEXITSTATUS(kst), "the sign-out with one that waits");
+
+    /* sign-out when root has opened one that has no room ahead yet: not waited for */
+    fflush(NULL);
+    if (!(kid = fork())) {
+        fails = 0;
+        fresh();
+        as_growing = 1;
+        id = ask(SAFE_OPEN);
+        UNTIL(sent_open);
+        root_says();
+        pump(100);
+        check(!ended(id) && nopen == 1, "opened");
+        auto_reply = 1;
+        double s0 = now_ms();
+        safe_stop();
+        check(!nopen && sent_close == 1 && now_ms() - s0 < 800, "%d open, asked %d times, %.0f ms", nopen, sent_close, now_ms() - s0);
+        fflush(NULL);
+        _exit(fails != 0);
+    }
+    waitpid(kid, &kst, 0);
+    check(WIFEXITED(kst) && !WEXITSTATUS(kst), "the sign-out with one that has no room ahead yet");
 
     /* sign-out while root is opening one: waited for, and closed */
     fresh();

@@ -78,6 +78,7 @@ typedef struct {
     double used_bytes;
     char mount[PATH_MAX];
     char code[16];                          /* why it ended badly, by itself: the text that goes to the desktop has names of the person's in it */
+    int hurry;                              /* (safegrow.h) one of those came, or the session ends: it isn't waited for any more */
     int must;                               /* (main thread) moments that came while root was opening it: closed once it is open */
 } Op;
 
@@ -313,7 +314,7 @@ static void do_open(Op *o) {
     safelist_refresh();
     if (!why) {
         /* what was looked at inside an archive in it, the last time it was open (apps/files/archive.js) */
-        safegrow_opened(&o->sid);
+        safegrow_opened(&o->sid, &o->hurry);
         if (safelist_seen_clear(o->mount)) fprintf(stderr, "safes: what was looked at in an archive of one couldn't be deleted from it: %s\n", strerror(errno));
     }
     finish(o, why, NULL);
@@ -343,7 +344,7 @@ static void do_create(Op *o) {
     if (pipe2(p, O_CLOEXEC)) { why = "failed"; goto drop; }
     int fds[2] = { fcntl(fd, F_DUPFD_CLOEXEC, 3), p[1] };
     if ((why = ask_vault(o, fds, 2))) close(p[0]);
-    else if (!(why = root_open(o, "new", p[0]))) { fsync(df); safegrow_opened(&o->sid); }
+    else if (!(why = root_open(o, "new", p[0]))) { fsync(df); safegrow_opened(&o->sid, &o->hurry); }
     safelist_refresh();
 drop:
     if (why) {                                               /* it was never one: not left half made. Only the file made here */
@@ -417,8 +418,9 @@ static void do_close(Op *o) {
         o->sid = s->id;
         char said[64] = "";
         safegrow_hold(&s->id);
-        /* its free end is cut off, but not before a sleep, which waits 4 seconds and no more */
-        uint64_t cut = strcmp(o->why, "sleep") ? safegrow_cut_at(s) : 0;
+        /* its free end is cut off, which takes a check of it and a moment more, with the key still there. Not for a sleep, which waits 4 seconds and no more, nor for a
+         * lock, which a sleep often follows: it is cut the next time */
+        uint64_t cut = !o->why[0] || !strcmp(o->why, "idle") ? safegrow_cut_at(s) : 0;
         int fd = cut ? safegrow_open_file(s) : -1;
         close_arg(arg, sizeof arg, s, fd >= 0 ? cut : 0);
         why = ask_root(o, "safe-close", arg, -1, said, sizeof said);
@@ -895,7 +897,7 @@ int safe_moment(const char *why) {
             continue;
         }
         if (!o->used || o->silent || o->what == SAFE_CLOSE) continue;
-        if (!safe_cancel(o->id) && (o->what == SAFE_OPEN || o->what == SAFE_CREATE)) o->must |= sleep ? MUST_SLEEP : MUST_LOCK;
+        if (!safe_cancel(o->id) && (o->what == SAFE_OPEN || o->what == SAFE_CREATE)) { o->must |= sleep ? MUST_SLEEP : MUST_LOCK; safegrow_hurry(&o->hurry); }
     }
     for (int i = 0; i < nknown; i++) {
         Known *k = &known[i];
@@ -966,7 +968,11 @@ static void wait_tell(const char *what, const SafeOpen *s, double left) {
     free(q);
 }
 /* the session is going to end: nothing waits any more, or its programs couldn't be ended */
-void safe_ending(void) { if (say) safewait_let_go(1); }
+void safe_ending(void) {
+    if (!say) return;
+    safewait_let_go(1);
+    for (int i = 0; i < OPS_MAX; i++) if (ops[i].used) safegrow_hurry(&ops[i].hurry);
+}
 
 /* ---- the session's start and end ---- */
 
