@@ -5,11 +5,15 @@
 #include "adopt.h"
 
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <sys/syscall.h>
+#include <sys/un.h>
 #include <unistd.h>
 
 #define REAPER "lord-sessreap"
@@ -49,6 +53,46 @@ static int runs(const char *proc, long pid, const char *exe) {
     return !strncmp(t, exe, n) && (!t[n] || !strcmp(t + n, " (deleted)"));
 }
 
+int adopt_is(const char *proc, const char *exe, pid_t pid, uid_t uid) {
+    Proc me, up;
+    return pid > 1 && !about(proc, pid, &me) && me.state != 'Z' && me.uid == uid && me.parent > 1 &&
+           !about(proc, me.parent, &up) && up.uid == 0 && !strcmp(up.name, REAPER) && runs(proc, me.parent, exe);
+}
+
+#ifndef SO_PEERPIDFD
+#define SO_PEERPIDFD 77                 /* Linux 6.5 */
+#endif
+
+/* The peer is who called listen. Its number alone could be another's by now: a program can listen, end, and leave the socket to one of its own until
+ * the session gets that number. The pidfd is of that very process, and it is still alive after looking at it */
+static int peer_ok(int fd, const char *proc, const char *exe, uid_t uid) {
+    struct ucred cr;
+    socklen_t n = sizeof cr;
+    if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &cr, &n) || cr.uid != uid) return 0;
+    int pf = -1, r;
+    n = sizeof pf;
+    if (getsockopt(fd, SOL_SOCKET, SO_PEERPIDFD, &pf, &n)) {
+        if (errno != ENOPROTOOPT) return 0;                 /* it ended */
+        pf = -1;
+    }
+    r = adopt_is(proc, exe, cr.pid, uid) && (pf < 0 || !syscall(SYS_pidfd_send_signal, pf, 0, NULL, 0) || errno == EPERM);
+    if (pf >= 0) close(pf);
+    return r;
+}
+
+int sess_connect(const char *path, const char *proc, const char *exe, uid_t uid) {
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    if (strlen(path) >= sizeof a.sun_path) return -ENAMETOOLONG;
+    memcpy(a.sun_path, path, strlen(path) + 1);
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    if (fd < 0) return -errno;
+    int e = connect(fd, (struct sockaddr *)&a, sizeof a) ? errno : peer_ok(fd, proc, exe, uid) ? 0 : EPERM;
+    if (!e && fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) & ~O_NONBLOCK)) e = errno;
+    if (!e) return fd;
+    close(fd);
+    return -e;
+}
+
 int adopt_sessions(const char *proc, const char *exe, void (*fn)(pid_t pid, uid_t uid)) {
     DIR *d = opendir(proc);
     struct dirent *e;
@@ -56,9 +100,8 @@ int adopt_sessions(const char *proc, const char *exe, void (*fn)(pid_t pid, uid_
     while (d && (e = readdir(d))) {
         char *end;
         long pid = strtol(e->d_name, &end, 10);
-        Proc me, up;
-        if (*end || pid <= 1 || about(proc, pid, &me) || me.state == 'Z' || me.uid < 1000 || me.uid > 59999 || me.parent <= 1) continue;
-        if (about(proc, me.parent, &up) || up.uid != 0 || strcmp(up.name, REAPER) || !runs(proc, me.parent, exe)) continue;
+        Proc me;
+        if (*end || pid <= 1 || about(proc, pid, &me) || me.uid < 1000 || me.uid > 59999 || !adopt_is(proc, exe, (pid_t)pid, (uid_t)me.uid)) continue;
         fn((pid_t)pid, (uid_t)me.uid);
         n++;
     }

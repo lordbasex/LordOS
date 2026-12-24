@@ -107,8 +107,7 @@ double sd_fail_wait(const char *key);               /* seconds to wait for that 
 void sd_fail_note(const char *key, int failed);
 int  sd_fail_count(const char *key);
 int  sd_run_wait(const char *const argv[]);
-/* Socket of that user's session if it's already running (lord-server --headless), or -1. */
-int  sd_session_connect(uid_t uid);
+const char *sd_exe(void);                           /* lord-sessiond's own file, also after an upgrade */
 /* Connects to the user's session or creates it (w×h); with a per-user lock so the monitor
  * and the network don't create two at once. Returns the fd (as root) or -1. */
 int  sd_session_get(const struct passwd *pw, int w, int h);
