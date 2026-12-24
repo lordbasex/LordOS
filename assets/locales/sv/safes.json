@@ -61,6 +61,8 @@
   "room.low.body": "”{name}” är öppet och det finns lite utrymme kvar på dess disk. Frigör utrymme så att det går att fortsätta spara i det.",
   "room.wait.title": "”{name}” väntar på utrymme",
   "room.wait.body": "Disken är full. Det som sparas i det väntar och inget går förlorat. Radera eller flytta filer från disken så fortsätter det av sig självt.",
+  "room.grows.title": "Gör plats i ”{name}”…",
+  "room.grows.body": "Det som sparas väntar en stund och fortsätter av sig självt. På en långsam disk tar det längre tid.",
   "room.goes.title": "”{name}” fortsätter",
   "room.goes.body": "Det finns utrymme på disken igen.",
   "ways.title": "Sätt att öppna ”{name}”",

@@ -61,6 +61,8 @@
   "room.low.body": "“{name}” terbuka dan ruang di disknya tinggal sedikit. Kosongkan ruang agar penyimpanan di dalamnya tetap bisa dilakukan.",
   "room.wait.title": "“{name}” menunggu ruang",
   "room.wait.body": "Disk penuh. Yang sedang disimpan di dalamnya menunggu, dan tidak ada yang hilang. Hapus atau pindahkan file dari disk dan ia akan lanjut sendiri.",
+  "room.grows.title": "Menyiapkan ruang di “{name}”…",
+  "room.grows.body": "Yang sedang disimpan menunggu sebentar lalu lanjut sendiri. Di disk yang lambat butuh waktu lebih lama.",
   "room.goes.title": "“{name}” berlanjut",
   "room.goes.body": "Ada ruang lagi di disk.",
   "ways.title": "Cara membuka “{name}”",

@@ -602,7 +602,9 @@ static double (*grows)(const char *real);
 static void (*room_for)(const char *real, uint64_t bytes);
 void fsops_set_growing(double (*more)(const char *real), void (*room)(const char *real, uint64_t bytes)) { grows = more; room_for = room; }
 double fsops_more(const char *real) { return grows ? grows(real) : 0; }
-int fsops_waiting(const char *real) { return waits && waits(real); }
+/* while a safe grows only lord-server's own thread is refused: the desktop would stand still with it. A worker waits like any other program, and then goes on */
+int fsops_waiting(const char *real) { int w = waits ? waits(real) : 0; return w == 2 && gettid() != getpid() ? 0 : w; }
+static const char *waiting_code(const char *real) { int w = fsops_waiting(real); return w == 2 ? "fs.growing" : w ? "fs.waiting" : NULL; }
 int fsops_in_use(const char *real) { return in_use && in_use(real); }
 static int held(const char *real, char *err, size_t errlen) { if (!in_use || !in_use(real)) return 0; seterrno(err, errlen, errno = EBUSY); return 1; }
 
@@ -1313,7 +1315,8 @@ int fstrash_restore(const char *id, char *err, size_t errlen) {
     if (fsops_protected(dest) || fsops_protected_below(dest)) { seterr(err, errlen, "fs.protected"); return -1; }
     struct stat st;
     if (!lstat(dest, &st)) { seterr(err, errlen, "fs.trashRestoreExists"); return -1; }
-    if (fsops_waiting(dest) || fsops_waiting(id)) { seterr(err, errlen, "fs.waiting"); return -1; }
+    const char *wait = waiting_code(dest);
+    if (wait || (wait = waiting_code(id))) { seterr(err, errlen, wait); return -1; }
     if (rename(id, dest)) { seterrno(err, errlen, errno); return -1; }
     char info[PATH_MAX * 2];
     pathf(info, sizeof info, "%s/info/%s.trashinfo", dir, name);
@@ -1324,7 +1327,8 @@ int fstrash_restore(const char *id, char *err, size_t errlen) {
 int fstrash_remove(const char *id, char *err, size_t errlen) {
     char dir[PATH_MAX], name[NAME_MAX + 16];
     if (trash_id(id, dir, sizeof dir, name, sizeof name)) { seterr(err, errlen, "fs.notInTrash"); return -1; }
-    if (fsops_waiting(id)) { seterr(err, errlen, "fs.waiting"); return -1; }
+    const char *wait = waiting_code(id);
+    if (wait) { seterr(err, errlen, wait); return -1; }
     if (rm_tree(id)) { seterrno(err, errlen, errno); return -1; }
     char info[PATH_MAX * 2];
     pathf(info, sizeof info, "%s/info/%s.trashinfo", dir, name);
@@ -1819,7 +1823,8 @@ int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_
         return -1;
     }
     if (vault || fsops_protected(out)) return -2;
-    return fsops_waiting(out) ? -3 : 0;
+    const int w = fsops_waiting(out);
+    return w == 2 ? -4 : w ? -3 : 0;
 }
 
 int fsops_name_too_long(const char *path) {

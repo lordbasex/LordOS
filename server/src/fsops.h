@@ -49,7 +49,7 @@ void fsops_protect_hands(const char *real);
 void fsops_set_in_use(int (*fn)(const char *real));
 /* a path nothing is written to for now (a safe whose disk is full, safe/safewait.h): fsops_resolve_target answers -3 */
 void fsops_set_waiting(int (*fn)(const char *real));
-int  fsops_waiting(const char *real);
+int  fsops_waiting(const char *real);                   /* 1 its disk is full; 2 it is a safe that grows, only for the main thread */
 /* a safe whose file grows as it is filled (safe/safegrow.h). more: what it can still grow by, added to what its disk says is free and in all (fsops_more);
  * room: before a large file is written there: waits until there is place for it, or there can't be */
 void   fsops_set_growing(double (*more)(const char *real), void (*room)(const char *real, uint64_t bytes));
@@ -134,7 +134,7 @@ void fs_volumes(FsVolFn fn, void *ud);
  * because the share it lies on doesn't answer (fsops_share_down). */
 int fsops_resolve_readable(const char *path, char *out, int *down);    /* 0; -1 refused or missing; -2 exists but not read */
 /* A destination inside the writable roots, even if it doesn't exist yet: the parent resolved, the last name kept.
- * 0; -1 outside the roots, out and dir empty; -2 protected (fsops_protected), both filled as with 0; -3 fsops_waiting, the
+ * 0; -1 outside the roots, out and dir empty; -2 protected (fsops_protected), both filled as with 0; -3 fsops_waiting (-4 because it grows, main thread only), the
  * same. dir (optional) gets the resolved parent. */
 int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_t dn, int *down);
 /* 1 when the last name of path is longer than a file system takes (255 bytes, NAME_MAX): fsops_resolve_target refuses it

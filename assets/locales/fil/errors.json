@@ -282,6 +282,7 @@
   "fs.trashRestoreExists": "May file nang may ganyang pangalan sa orihinal na lokasyon",
   "fs.watchRemote": "Hindi masusundan ang mga pagbabago sa mga cloud at network folder; ililista na lang ulit ang folder",
   "fs.waiting": "Walang espasyo sa disk. Subukan ulit kapag mayroon na",
+  "fs.growing": "Gumagawa ng espasyo ang kaha. Subukan ulit maya-maya",
   "fw.bpfConfig": "hindi ma-configure ang BPF: {errno}",
   "fw.bpfMaps": "hindi magawa ang mga BPF map: {errno}",
   "fw.bpfMissing": "nawawala ang program na {program}",

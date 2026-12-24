@@ -61,6 +61,8 @@
   "room.low.body": "“{name}” is open and there is little space left on its disk. Free some space so that saving in it goes on working.",
   "room.wait.title": "“{name}” is waiting for space",
   "room.wait.body": "The disk is full. What is being saved in it waits, and nothing is lost. Delete or move files from the disk and it goes on by itself.",
+  "room.grows.title": "Making room in “{name}”…",
+  "room.grows.body": "What is being saved in it waits a moment and goes on by itself. On a slow disk it takes longer.",
   "room.goes.title": "“{name}” goes on",
   "room.goes.body": "There is space on the disk again.",
   "ways.title": "Ways to open “{name}”",

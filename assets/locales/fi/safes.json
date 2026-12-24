@@ -61,6 +61,8 @@
   "room.low.body": "”{name}” on auki, ja sen levyllä on vähän tilaa. Vapauta tilaa, jotta siihen voi yhä tallentaa.",
   "room.wait.title": "”{name}” odottaa tilaa",
   "room.wait.body": "Levy on täynnä. Siihen tallennettava odottaa, eikä mitään katoa. Poista tai siirrä tiedostoja levyltä, niin se jatkaa itsestään.",
+  "room.grows.title": "Tehdään tilaa: ”{name}”…",
+  "room.grows.body": "Tallennettava odottaa hetken ja jatkuu itsestään. Hitaalla levyllä kestää kauemmin.",
   "room.goes.title": "”{name}” jatkaa",
   "room.goes.body": "Levyllä on taas tilaa.",
   "ways.title": "Tavat avata ”{name}”",

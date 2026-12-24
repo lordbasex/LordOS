@@ -61,6 +61,8 @@
   "room.low.body": "«{name}» és oberta i queda poc espai al seu disc. Allibera espai per poder continuar-hi desant.",
   "room.wait.title": "«{name}» espera espai",
   "room.wait.body": "El disc és ple. El que s’hi està desant espera i no es perd res. Suprimeix o mou fitxers del disc i continuarà sola.",
+  "room.grows.title": "S’està fent lloc a «{name}»…",
+  "room.grows.body": "El que s’hi està desant espera un moment i continua sol. En un disc lent triga més.",
   "room.goes.title": "«{name}» continua",
   "room.goes.body": "Torna a haver-hi espai al disc.",
   "ways.title": "Maneres d’obrir «{name}»",

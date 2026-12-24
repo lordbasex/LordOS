@@ -282,6 +282,7 @@
   "fs.trashRestoreExists": "Un fichier portant ce nom existe déjà à l’emplacement d’origine",
   "fs.watchRemote": "Les changements dans les dossiers cloud et réseau ne peuvent pas être suivis ; le dossier est listé à nouveau à la place",
   "fs.waiting": "Il n’y a pas d’espace sur le disque. Réessayez quand il y en aura",
+  "fs.growing": "Le coffre s’agrandit. Réessayez dans un instant",
   "fw.bpfConfig": "impossible de configurer BPF : {errno}",
   "fw.bpfMaps": "impossible de créer les tables BPF : {errno}",
   "fw.bpfMissing": "le programme {program} est manquant",

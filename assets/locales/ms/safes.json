@@ -61,6 +61,8 @@
   "room.low.body": "“{name}” terbuka dan ruang pada cakeranya tinggal sedikit. Kosongkan ruang supaya penyimpanan di dalamnya dapat diteruskan.",
   "room.wait.title": "“{name}” sedang menunggu ruang",
   "room.wait.body": "Cakera penuh. Apa yang sedang disimpan di dalamnya menunggu, dan tiada apa-apa yang hilang. Padam atau alihkan fail daripada cakera dan ia akan bersambung sendiri.",
+  "room.grows.title": "Menyediakan ruang dalam “{name}”…",
+  "room.grows.body": "Yang sedang disimpan menunggu sebentar dan bersambung sendiri. Pada cakera yang perlahan ia lebih lama.",
   "room.goes.title": "“{name}” bersambung",
   "room.goes.body": "Ada ruang semula pada cakera.",
   "ways.title": "Cara membuka “{name}”",

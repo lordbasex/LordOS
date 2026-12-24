@@ -229,6 +229,7 @@ static void look_one(unsigned uid, const SafeId *id) { struct passwd *p = getpwu
 
 int main(int argc, char **argv) {
     steps_to = getenv("SAFE_E2E_STEPS");
+    if (getenv("SAFE_E2E_LITTLE")) safegrow_little = strtoull(getenv("SAFE_E2E_LITTLE"), NULL, 10) << 20;
     if (getenv("SAFE_E2E_FLOOR")) safegrow_floor = strtoull(getenv("SAFE_E2E_FLOOR"), NULL, 10) << 20;
     if (getenv("SAFE_E2E_KILL") || steps_to) { kill_step = getenv("SAFE_E2E_KILL") ? atoi(getenv("SAFE_E2E_KILL")) : -1; safe_test_step = killer; }
     if (argc == 4 && !strcmp(argv[1], "end")) { struct passwd *p = getpwnam(argv[2]); printf("left %d\n", p ? safe_end_all(p->pw_uid, argv[2], !strcmp(argv[3], "certain") ? SAFE_CERTAIN : SAFE_PLAIN) : -1); return 0; }

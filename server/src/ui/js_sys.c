@@ -1350,7 +1350,7 @@ static JSValue fs_path_error(JSContext *c, int r) {
     int long_name = name_long;
     name_long = 0;                      /* told once: a later refusal by another check isn't taken for this one */
     if (r == -1 && long_name) return js_throw_code(c, "fs.nameTooLong", "max", "255", NULL);
-    return js_throw_code(c, r == -3 ? "fs.waiting" : r == -2 ? "fs.protected" : share_down ? "share.notResponding" : "fs.outsideHome", NULL);
+    return js_throw_code(c, r == -4 ? "fs.growing" : r == -3 ? "fs.waiting" : r == -2 ? "fs.protected" : share_down ? "share.notResponding" : "fs.outsideHome", NULL);
 }
 
 /* lord.fs.write(path, text | ArrayBuffer): creates or replaces the file atomically. */

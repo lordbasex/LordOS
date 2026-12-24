@@ -13,12 +13,19 @@ one() { # NAME COMMAND MB
     "$B/safe-e2e" $U "create|$S|$((${MAXG:-12} * 1073741824))|$P" "until|/tmp/m.stop" "close|$S" "settle" >/tmp/m.out 2>>$ERR & SP=$!
     i=0; while ! grep -q '1 done\|1 error' /tmp/m.out && [ $i -lt 1800 ]; do sleep 0.1; i=$((i + 1)); done
     grep -q '1 done' /tmp/m.out || { echo "$1: $(tail -1 /tmp/m.out)"; kill -9 $SP; return; }
+    [ -z "${CAP:-}" ] || { q=/sys/class/bdi/$(mountpoint -d $M); echo 1 > $q/strict_limit; echo "$CAP" > $q/max_bytes; }
     t0=$(date +%s%N); su $U -s /bin/sh -c "$2" 2>/tmp/m.err; r=$?; sync -f $M; ms=$((($(date +%s%N) - t0) / 1000000))
     sleep 1; used=$(df -m --output=used $M | tail -1 | tr -d ' ') left=$(df -m --output=avail $M | tail -1 | tr -d ' ')
     : > /tmp/m.stop; wait $SP 2>/dev/null
     [ $r = 0 ] || { echo "$1: FAILED with $left MB free: $(tail -1 /tmp/m.err)"; exit 1; }
     say "$1" "$3" $(($3 * 1000 / (ms + 1))) whole $(($(stat -c %s "$S") / 1048576)) "$used" "$left" "$(grep -o 'grew.*' $ERR | tail -1)"
 }
+# WRITER=1: only the one that says how long it waits. PLAIN=1: the same file straight on the disk, without a safe. CAP=bytes: the kernel lets only so much of the safe's wait to be written
+if [ -n "${WRITER:-}" ]; then
+    [ -z "${PLAIN:-}" ] || { python3 "$B/safe_grow_writer.py" "$W/plain" "$MB"; unlink "$W/plain"; exit 0; }
+    one "one large file" "python3 $B/safe_grow_writer.py $M/a $MB > /tmp/m.writer" "$MB"; cat /tmp/m.writer
+    unlink "$S"; exit 0
+fi
 one "one large file" "head -c $((MB * 1048576)) /dev/zero > $M/a" $MB
 one "the same, a copy (cp)" "head -c $((MB * 1048576)) /dev/zero | dd of=$M/a bs=128k 2>/dev/null" $MB
 one "in bursts, 100 MB a second" "i=0; while [ \$i -lt $((MB / 100)) ]; do head -c 104857600 /dev/zero > $M/a\$i || exit 1; sleep 1; i=\$((i + 1)); done" $MB

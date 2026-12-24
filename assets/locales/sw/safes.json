@@ -61,6 +61,8 @@
   "room.low.body": "“{name}” iko wazi na nafasi iliyobaki kwenye diski yake ni ndogo. Achilia nafasi ili kuhifadhi ndani yake kuendelee.",
   "room.wait.title": "“{name}” inasubiri nafasi",
   "room.wait.body": "Diski imejaa. Kinachohifadhiwa ndani yake kinasubiri, na hakuna kinachopotea. Futa au hamisha faili kutoka kwenye diski na itaendelea yenyewe.",
+  "room.grows.title": "Inatengeneza nafasi katika “{name}”…",
+  "room.grows.body": "Kinachohifadhiwa kinasubiri kidogo na kuendelea chenyewe. Kwenye diski ya polepole huchukua muda zaidi.",
   "room.goes.title": "“{name}” inaendelea",
   "room.goes.body": "Kuna nafasi tena kwenye diski.",
   "ways.title": "Njia za kufungua “{name}”",

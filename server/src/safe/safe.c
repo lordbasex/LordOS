@@ -1180,6 +1180,8 @@ static void wait_tell(const char *what, const SafeOpen *s, double left) {
     if (q && asprintf(&j, "{\"path\":%s,\"left\":%.0f}", q, left) >= 0) { say(0, what, j); free(j); }
     free(q);
 }
+/* fsops.h: 1 its disk is full, 2 it grows */
+static int waits(const char *real) { return safewait_is(real) ? 1 : safegrow_waits(real) ? 2 : 0; }
 /* the session is going to end: nothing waits any more, or its programs couldn't be ended */
 void safe_ending(void) {
     if (!say) return;
@@ -1197,13 +1199,13 @@ int safe_start(void (*fn)(int id, const char *what, const char *json)) {
     safeconf_load(fsops_home());
     vc_set_safe_hook(on_vault);
     fsops_set_in_use(safelist_holds);
-    fsops_set_waiting(safewait_is);
+    fsops_set_waiting(waits);
     safewait_start(wait_tell);
     safelist_remote = fsops_remote_path;
     fsops_set_growing(safegrow_more, safegrow_room);
     say = fn;
     safelist_refresh();
-    safegrow_start(wake);
+    safegrow_start(wake, wait_tell);
     /* the ones an earlier session left open: when they close is asked of their headers, for their id */
     SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
     int n = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0;

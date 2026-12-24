@@ -112,7 +112,7 @@ int main(void) {
     FILE *f = fopen(file, "w");
     if (!f || fclose(f)) return 1;
     safegrow_inside = inside; safegrow_holes = has_holes;
-    safegrow_start(wake);
+    safegrow_start(wake, NULL);
     check(safegrow_more("/media/ana/Papers") == 0, "none is open");
 
     /* it is said to be open once there is room ahead, and at once when it has it */

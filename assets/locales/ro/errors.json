@@ -282,6 +282,7 @@
   "fs.trashRestoreExists": "Există deja un fișier cu acest nume în locația originală",
   "fs.watchRemote": "Modificările din dosarele din cloud și de rețea nu pot fi urmărite; în schimb, dosarul este listat din nou",
   "fs.waiting": "Nu există spațiu pe disc. Încercați din nou când va fi",
+  "fs.growing": "Seiful face loc. Încercați din nou imediat",
   "fw.bpfConfig": "nu s-a putut configura BPF: {errno}",
   "fw.bpfMaps": "nu s-au putut crea hărțile BPF: {errno}",
   "fw.bpfMissing": "lipsește programul {program}",

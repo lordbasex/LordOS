@@ -61,6 +61,8 @@
   "room.low.body": "Sejf „{name}” jest otwarty, a na jego dysku zostało mało miejsca. Zwolnij miejsce, aby można było dalej w nim zapisywać.",
   "room.wait.title": "Sejf „{name}” czeka na miejsce",
   "room.wait.body": "Dysk jest pełny. To, co jest w nim zapisywane, czeka i nic nie przepada. Usuń lub przenieś pliki z dysku, a sejf sam ruszy dalej.",
+  "room.grows.title": "Robienie miejsca w „{name}”…",
+  "room.grows.body": "To, co jest zapisywane, chwilę czeka i samo rusza dalej. Na wolnym dysku trwa to dłużej.",
   "room.goes.title": "Sejf „{name}” działa dalej",
   "room.goes.body": "Na dysku znów jest miejsce.",
   "ways.title": "Sposoby otwierania „{name}”",

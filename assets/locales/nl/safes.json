@@ -61,6 +61,8 @@
   "room.low.body": "‘{name}’ is open en er is weinig ruimte over op de schijf. Maak ruimte vrij zodat erin opslaan blijft werken.",
   "room.wait.title": "‘{name}’ wacht op ruimte",
   "room.wait.body": "De schijf is vol. Wat erin wordt opgeslagen wacht, en er gaat niets verloren. Verwijder of verplaats bestanden van de schijf en hij gaat vanzelf verder.",
+  "room.grows.title": "Ruimte maken in “{name}”…",
+  "room.grows.body": "Wat wordt opgeslagen wacht even en gaat vanzelf verder. Op een trage schijf duurt het langer.",
   "room.goes.title": "‘{name}’ gaat verder",
   "room.goes.body": "Er is weer ruimte op de schijf.",
   "ways.title": "Manieren om ‘{name}’ te openen",

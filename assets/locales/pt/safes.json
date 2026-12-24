@@ -61,6 +61,8 @@
   "room.low.body": "“{name}” está aberto e resta pouco espaço no disco dele. Libere espaço para continuar salvando nele.",
   "room.wait.title": "“{name}” está esperando espaço",
   "room.wait.body": "O disco está cheio. O que está sendo salvo nele espera, e nada se perde. Apague ou mova arquivos do disco e ele continua sozinho.",
+  "room.grows.title": "Abrindo espaço em “{name}”…",
+  "room.grows.body": "O que está sendo salvo espera um momento e continua sozinho. Em um disco lento demora mais.",
   "room.goes.title": "“{name}” continua",
   "room.goes.body": "Há espaço no disco de novo.",
   "ways.title": "Formas de abrir “{name}”",

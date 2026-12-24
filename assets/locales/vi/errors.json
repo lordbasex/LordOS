@@ -282,6 +282,7 @@
   "fs.trashRestoreExists": "Vị trí gốc đã có một tệp trùng tên",
   "fs.watchRemote": "Không thể theo dõi thay đổi trong thư mục đám mây và mạng; thay vào đó thư mục sẽ được liệt kê lại",
   "fs.waiting": "Đĩa không còn dung lượng. Hãy thử lại khi có",
+  "fs.growing": "Két đang tạo thêm chỗ. Hãy thử lại sau giây lát",
   "fw.bpfConfig": "không thể cấu hình BPF: {errno}",
   "fw.bpfMaps": "không thể tạo các BPF map: {errno}",
   "fw.bpfMissing": "thiếu chương trình {program}",

@@ -282,6 +282,7 @@
   "fs.trashRestoreExists": "Am ursprünglichen Ort gibt es bereits eine Datei mit diesem Namen",
   "fs.watchRemote": "Änderungen in Cloud- und Netzwerkordnern können nicht verfolgt werden; der Ordner wird stattdessen neu aufgelistet",
   "fs.waiting": "Auf dem Laufwerk ist kein Platz. Versuche es erneut, sobald Platz ist",
+  "fs.growing": "Im Tresor wird gerade Platz gemacht. Versuche es gleich noch einmal",
   "fw.bpfConfig": "BPF konnte nicht konfiguriert werden: {errno}",
   "fw.bpfMaps": "Die BPF-Maps konnten nicht erstellt werden: {errno}",
   "fw.bpfMissing": "Das Programm {program} fehlt",

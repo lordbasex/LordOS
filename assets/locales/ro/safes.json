@@ -61,6 +61,8 @@
   "room.low.body": "„{name}” este deschis și a rămas puțin spațiu pe discul lui. Eliberați spațiu ca să puteți salva în continuare în el.",
   "room.wait.title": "„{name}” așteaptă spațiu",
   "room.wait.body": "Discul este plin. Ce se salvează în el așteaptă și nu se pierde nimic. Ștergeți sau mutați fișiere de pe disc și va continua singur.",
+  "room.grows.title": "Se face loc în „{name}”…",
+  "room.grows.body": "Ce se salvează așteaptă puțin și continuă singur. Pe un disc lent durează mai mult.",
   "room.goes.title": "„{name}” continuă",
   "room.goes.body": "Există din nou spațiu pe disc.",
   "ways.title": "Moduri de a deschide „{name}”",

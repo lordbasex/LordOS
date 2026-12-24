@@ -282,6 +282,7 @@
   "fs.trashRestoreExists": "Ya hay un archivo con ese nombre en el lugar original",
   "fs.watchRemote": "No se pueden seguir los cambios en carpetas de la nube o de red; la carpeta se vuelve a listar en su lugar",
   "fs.waiting": "No hay espacio en el disco. Prueba de nuevo cuando haya",
+  "fs.growing": "La caja fuerte está haciendo lugar. Prueba de nuevo en un momento",
   "fw.bpfConfig": "no se pudo configurar BPF: {errno}",
   "fw.bpfMaps": "no se pudieron crear los mapas BPF: {errno}",
   "fw.bpfMissing": "falta el programa {program}",

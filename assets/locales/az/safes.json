@@ -61,6 +61,8 @@
   "room.low.body": "“{name}” açıqdır və diskində az yer qalıb. Orada saxlamağa davam etmək üçün yer boşaldın.",
   "room.wait.title": "“{name}” yer gözləyir",
   "room.wait.body": "Disk doludur. Orada saxlanılanlar gözləyir və heç nə itmir. Diskdən faylları silin və ya köçürün, özü davam edəcək.",
+  "room.grows.title": "“{name}” içində yer açılır…",
+  "room.grows.body": "Saxlanılanlar bir az gözləyir və öz-özünə davam edir. Yavaş diskdə daha çox vaxt aparır.",
   "room.goes.title": "“{name}” davam edir",
   "room.goes.body": "Diskdə yenidən yer var.",
   "ways.title": "“{name}” üçün açma yolları",

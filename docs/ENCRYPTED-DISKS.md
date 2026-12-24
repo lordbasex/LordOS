@@ -1012,9 +1012,11 @@ that was cut short isn't opened: ext4's own size is compared with the file's bef
   answers yes to everything (`e2fsck -y`) goes on with, and nothing in it says that it was that and not real damage: `e2fsck -p`, when it gives up, leaves exactly the same marks, and there `-y` loses the names of the files. It can't be done
   again (it refuses without that check), and what would undo it is a file with the safe's contents outside it. On exFAT making the file shorter can also leave exFAT without the file. So **a closed safe keeps what it had ahead**, and Make It
   Smaller, which works beside it, gives it back.
-- **Room ahead is what one growth needs, because it stays in the file:** 320 MB while nothing much goes in. While it is being filled, twice what goes in it during one growth, and how long a growth takes is measured as it goes (0.3 s on a fast disk; 12 s
-  were seen once, with a program writing at full speed on a slow one). **Never more than an eighth of what is inside**, 768 MB while that is less, 2 GB at most. When it isn't enough, who writes waits: that is the pause, and it is there for what the
-  room isn't. The figures are in 18.11 (`tests/safe_grow_measure.sh`).
+- **Who writes waits for every growth, unless there are 2 GB free inside.** ext4 grows in milliseconds when nothing is left to be written, and took 1.2 s with a fast copy going on and up to 82 s on a slow stick: whatever the room ahead was, it got filled
+  meanwhile. Freezing it first puts what was written on its disk, so there is nothing left to wait for when it grows.
+- **So the room ahead is only what goes in before it is noticed, because it stays in the file:** 320 MB while nothing much goes in; while it is being filled, three tenths of a second of how fast that is, twice (on a disk without holes 192 MB more, a little at
+  a time, because each step is written there). Whoever looks at the room, 20 to 50 ms from one look to the next, never waits for a disk itself. **Never more than an eighth of what is inside**, or a fixed limit while that is less, and 2 GB at most. The figures
+  are in 18.11 (`tests/safe_grow_measure.sh`).
 - **A large free end is said, once for each safe,** when the person closes it: a gigabyte, and a fifth of its file. The notice says how much and opens Make It Smaller. Below that it is what every safe keeps.
 - **On exFAT and NTFS lord-server writes the new part before root uses it.** They take the space at once, but keep how far the file has been written, and when something is written farther on they fill what is before with zeros. ext4 puts its tables
   far on as it grows, so on a stick of 10 MB/s one growth took 82 s and the next 52 (measured), at the only moment when who writes can't be made to wait: the room was filled meanwhile, and a file of 900 MB failed at 344. Now it is written 16 MB

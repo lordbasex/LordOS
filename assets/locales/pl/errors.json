@@ -282,6 +282,7 @@
   "fs.trashRestoreExists": "W pierwotnym miejscu jest już plik o tej nazwie",
   "fs.watchRemote": "Nie można śledzić zmian w folderach w chmurze i sieciowych; zamiast tego folder jest wyświetlany ponownie",
   "fs.waiting": "Na dysku nie ma miejsca. Spróbuj ponownie, gdy będzie",
+  "fs.growing": "Sejf robi miejsce. Spróbuj ponownie za chwilę",
   "fw.bpfConfig": "nie udało się skonfigurować BPF: {errno}",
   "fw.bpfMaps": "nie udało się utworzyć map BPF: {errno}",
   "fw.bpfMissing": "brakuje programu {program}",

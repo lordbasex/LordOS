@@ -8,7 +8,7 @@
 #include "safelist.h"
 
 /* main thread. wake: makes the main loop call tick (from any thread) */
-void   safegrow_start(void (*wake)(void));
+void   safegrow_start(void (*wake)(void), void (*tell)(const char *what, const SafeOpen *s, double left));    /* tell: "growing" who writes in it waits, "grown" they go on */
 void   safegrow_look(void);                     /* one opened or closed (any thread) */
 void   safegrow_tick(void);                     /* what the threads ask of root */
 int    safegrow_reply(int id, const char *kind, const char *text);      /* 1: it was one of ours */
@@ -20,6 +20,7 @@ void   safegrow_opened(const SafeId *id, const int *hurry);
 void   safegrow_hurry(int *hurry);              /* main thread: sets it, and wakes who waits */
 
 /* any thread */
+int    safegrow_waits(const char *real);        /* who writes there may have to wait now, while it grows: 1. lord-server's own thread stays away meanwhile (fsops.h) */
 double safegrow_more(const char *real);         /* what the safe that path is in can still grow by, in bytes for its files: added to what its disk says is there */
 /* room for a file of n bytes is about to be needed there: waits until there is, or it can't be. Nothing outside a safe that grows */
 void   safegrow_room(const char *real, uint64_t n);
@@ -38,7 +39,7 @@ int    safegrow_open_file(const SafeOpen *s);
 
 /* pure, for the tests: how long the data should be, or len when it is fine. avail and files: what is left inside; want: bytes about to be written; rush: how much
  * goes in before it is noticed */
-extern uint64_t safegrow_floor;
+extern uint64_t safegrow_floor, safegrow_little;
 uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rush, int kind, int exact);
 
 #ifdef SAFE_TEST

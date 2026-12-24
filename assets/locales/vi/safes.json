@@ -61,6 +61,8 @@
   "room.low.body": "“{name}” đang mở và đĩa của két còn ít dung lượng. Hãy giải phóng dung lượng để có thể tiếp tục lưu vào két.",
   "room.wait.title": "“{name}” đang chờ dung lượng",
   "room.wait.body": "Đĩa đã đầy. Những gì đang lưu vào két sẽ chờ và không mất gì. Hãy xóa hoặc di chuyển tệp khỏi đĩa, két sẽ tự tiếp tục.",
+  "room.grows.title": "Đang tạo thêm chỗ trong “{name}”…",
+  "room.grows.body": "Những gì đang được lưu sẽ chờ một lát rồi tự tiếp tục. Trên ổ đĩa chậm sẽ lâu hơn.",
   "room.goes.title": "“{name}” đã tiếp tục",
   "room.goes.body": "Đĩa lại có dung lượng trống.",
   "ways.title": "Các cách mở “{name}”",

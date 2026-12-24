@@ -61,6 +61,8 @@
   "room.low.body": "A(z) „{name}” nyitva van, és kevés hely maradt a lemezén. Szabadíts fel helyet, hogy továbbra is menthess bele.",
   "room.wait.title": "A(z) „{name}” helyre vár",
   "room.wait.body": "A lemez megtelt. Amit éppen bele mentenek, várakozik, és semmi sem vész el. Törölj vagy helyezz át fájlokat a lemezről, és magától folytatja.",
+  "room.grows.title": "Helykészítés itt: „{name}”…",
+  "room.grows.body": "Amit éppen mentesz, vár egy kicsit, majd magától folytatódik. Lassú lemezen tovább tart.",
   "room.goes.title": "A(z) „{name}” folytatja",
   "room.goes.body": "Újra van hely a lemezen.",
   "ways.title": "A(z) „{name}” megnyitási módjai",

@@ -61,6 +61,8 @@
   "room.low.body": "Bukas ang “{name}” at kaunti na lang ang espasyo sa disk nito. Magbakante ng espasyo para makapag-save pa rito.",
   "room.wait.title": "Naghihintay ng espasyo ang “{name}”",
   "room.wait.body": "Puno na ang disk. Naghihintay ang sine-save dito, at walang nawawala. Magbura o maglipat ng mga file mula sa disk at kusa itong magpapatuloy.",
+  "room.grows.title": "Gumagawa ng espasyo sa “{name}”…",
+  "room.grows.body": "Sandaling maghihintay ang sine-save at kusang magpapatuloy. Mas matagal ito sa mabagal na disk.",
   "room.goes.title": "Nagpapatuloy ang “{name}”",
   "room.goes.body": "May espasyo na ulit sa disk.",
   "ways.title": "Mga paraan para buksan ang “{name}”",

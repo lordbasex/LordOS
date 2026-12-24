@@ -61,6 +61,8 @@
   "room.low.body": "“{name}” açık ve diskinde az yer kaldı. İçine kaydetmenin sürebilmesi için yer açın.",
   "room.wait.title": "“{name}” yer bekliyor",
   "room.wait.body": "Disk dolu. İçine kaydedilenler bekliyor ve hiçbir şey kaybolmuyor. Diskten dosya silin veya taşıyın, kendiliğinden devam eder.",
+  "room.grows.title": "“{name}” içinde yer açılıyor…",
+  "room.grows.body": "Kaydedilenler biraz bekler ve kendiliğinden devam eder. Yavaş bir diskte daha uzun sürer.",
   "room.goes.title": "“{name}” devam ediyor",
   "room.goes.body": "Diskte yeniden yer var.",
   "ways.title": "“{name}” için açma yolları",

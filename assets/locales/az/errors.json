@@ -282,6 +282,7 @@
   "fs.trashRestoreExists": "Orijinal yerdə bu adda fayl artıq var",
   "fs.watchRemote": "Bulud və şəbəkə qovluqlarındakı dəyişikliklər izlənilə bilməz; əvəzində qovluq yenidən siyahılanır",
   "fs.waiting": "Diskdə yer yoxdur. Yer olanda yenidən cəhd edin",
+  "fs.growing": "Seyf yer açır. Bir azdan yenidən cəhd edin",
   "fw.bpfConfig": "BPF tənzimlənmədi: {errno}",
   "fw.bpfMaps": "BPF xəritələri yaradılmadı: {errno}",
   "fw.bpfMissing": "{program} proqramı yoxdur",

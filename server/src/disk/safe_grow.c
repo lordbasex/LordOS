@@ -2,6 +2,7 @@
  * that is small and grows", G1 and G2).
  *
  *   safe-grow    <major.minor.inode>
+ *                LOG freezing       who writes waits, and what they had written goes to its disk
  *                LOG frozen         little room is left inside: who writes in it waits until its file is longer (LOG thawed)
  *                OK <bytes>         how much room its file system has below it now
  *                ERR safe.<word>
@@ -233,6 +234,7 @@ void safe_act_grow(const AdminReq *r, const char *arg, size_t len) {
     if (have / 512 < m.sectors && !g->inside(top, &avail, &all) && avail < saferoom_grow_pause()) {
         k->signals();
         s->mark(h, r->uid);
+        admin_say("LOG", "freezing");                            /* i18n-ok: from here on who writes waits; what they wrote goes to its disk */
         if ((e = s->freeze(top, 1))) { s->mark(h, 0); step = "freezing it"; goto out; }        /* (its keeper, if there was one, had this lock) */
         waits = 1;
         SAFE_STEP(44);

@@ -282,6 +282,7 @@
   "fs.trashRestoreExists": "Alkuperäisessä sijainnissa on jo samanniminen tiedosto",
   "fs.watchRemote": "Pilvi- ja verkkokansioiden muutoksia ei voi seurata; kansio listataan sen sijaan uudelleen",
   "fs.waiting": "Levyllä ei ole tilaa. Yritä uudelleen, kun tilaa on",
+  "fs.growing": "Kassakaappi tekee tilaa. Yritä hetken kuluttua uudelleen",
   "fw.bpfConfig": "BPF:ää ei voitu määrittää: {errno}",
   "fw.bpfMaps": "BPF-karttoja ei voitu luoda: {errno}",
   "fw.bpfMissing": "ohjelma {program} puuttuu",

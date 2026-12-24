@@ -61,6 +61,8 @@
   "room.low.body": "« {name} » est ouvert et il reste peu d’espace sur son disque. Libérez de l’espace pour pouvoir continuer à y enregistrer.",
   "room.wait.title": "« {name} » attend de l’espace",
   "room.wait.body": "Le disque est plein. Ce qui y est en cours d’enregistrement attend, et rien n’est perdu. Supprimez ou déplacez des fichiers du disque et il reprendra tout seul.",
+  "room.grows.title": "Agrandissement de « {name} »…",
+  "room.grows.body": "Ce qui est en cours d’enregistrement attend un instant et reprend tout seul. Sur un disque lent, c’est plus long.",
   "room.goes.title": "« {name} » reprend",
   "room.goes.body": "Il y a de nouveau de l’espace sur le disque.",
   "ways.title": "Façons d’ouvrir « {name} »",

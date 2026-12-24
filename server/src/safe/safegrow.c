@@ -34,7 +34,7 @@ typedef struct {
     int ask, req, ok;                   /* what root was asked */
     int ready;                          /* looked at once, and with room ahead if there can be */
     int exact;
-    int pauses; double paused, longest, since;     /* how often and how long who writes waited for it, in ms; since: it waits now */
+    int pauses; double paused, longest, flushed, since;     /* how often and how long who writes waited for it, in ms; since: it waits now */
     int grown;
     int kind, full, tight;              /* full: the disk below had no room for more. kind: what a longer file costs there */
     SafeOpen s;
@@ -50,7 +50,7 @@ static void (*wake)(void);
 /* ---- how much ---- */
 
 /* the most it keeps free while what is inside is little. Only the measurements change it (tests/safe_e2e.c) */
-uint64_t safegrow_floor = 768 * MB;
+uint64_t safegrow_floor = 768 * MB, safegrow_little = 256 * MB;
 uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rush, int kind, int exact) {
     /* Room ahead. What is there when it closes stays in its file, so it is what is needed and no more: a little, and while it is being filled what goes in before anybody notices (rush).
      * While it grows who writes waits, so nothing is needed for that. On a disk without holes a little at a time, because each step is written there. Never more than an eighth of what is
@@ -219,7 +219,7 @@ static void *follow(void *arg) {
                 nap(LOOK_MS);
                 if (l.done || x->gone || x->holding || x->ask == A_WANTED || x->ask == A_SENT) continue;
                 pthread_mutex_unlock(&mu);
-                const int little = !safegrow_inside(s.mount, &used, &avail, &files) && avail < saferoom_grow_low();
+                const int little = !safegrow_inside(s.mount, &used, &avail, &files) && avail < safegrow_little;
                 pthread_mutex_lock(&mu);
                 if (little && !l.done && !x->gone && !x->holding) ask(x);
             }
@@ -237,7 +237,7 @@ static void *follow(void *arg) {
         if (!ok && !x->gone) again = clock_ms() + (e ? 5000 : 300);
         pthread_cond_broadcast(&cv);
     }
-    if (x->grown) fprintf(stderr, "safes: it grew %d times, and who wrote waited %d times for it: %.0f ms, the longest %.0f. %.0f MB free at its end\n", x->grown, x->pauses, x->paused, x->longest, (double)x->avail / (double)MB);
+    if (x->grown) fprintf(stderr, "safes: it grew %d times, and who wrote waited %d times for it: %.0f ms, the longest %.0f (writing down what they had written, up to %.0f). %.0f MB free at its end\n", x->grown, x->pauses, x->paused, x->longest, x->flushed, (double)x->avail / (double)MB);
     x->used = 0;
     pthread_cond_broadcast(&cv);
     pthread_mutex_unlock(&mu);
@@ -246,7 +246,8 @@ static void *follow(void *arg) {
 
 /* ---- */
 
-void safegrow_start(void (*fn)(void)) { wake = fn; safegrow_look(); }
+static void (*tell)(const char *what, const SafeOpen *s, double left);
+void safegrow_start(void (*fn)(void), void (*say)(const char *, const SafeOpen *, double)) { wake = fn; tell = say; safegrow_look(); }
 
 void safegrow_hurry(int *hurry) {
     pthread_mutex_lock(&mu);
@@ -313,6 +314,8 @@ void safegrow_tick(void) {
 
 int safegrow_reply(int id, const char *kind, const char *text) {
     int mine = 0;
+    const char *what = NULL;
+    SafeOpen about;
     pthread_mutex_lock(&mu);
     for (int i = 0; id > 0 && i < SAFE_OPEN_MAX * 2 && !mine; i++) {
         Grow *x = &g[i];
@@ -321,13 +324,15 @@ int safegrow_reply(int id, const char *kind, const char *text) {
         const int ok = !strcmp(kind, "OK");
         if (!ok && strcmp(kind, "ERR")) {                         /* LOG: frozen, who writes waits; thawed */
             const double t = clock_ms();
-            if (!strcmp(text, "frozen")) x->since = t, x->pauses++;
-            else if (!strcmp(text, "thawed") && x->since > 0) { const double ms = t - x->since; x->paused += ms; if (ms > x->longest) x->longest = ms; x->since = 0; }
+            if (!strcmp(text, "freezing")) { x->since = t; x->pauses++; what = "growing"; about = x->s; }
+            else if (!strcmp(text, "frozen")) { if (x->since > 0 && t - x->since > x->flushed) x->flushed = t - x->since; }
+            else if (!strcmp(text, "thawed") && x->since > 0) { const double ms = t - x->since; x->paused += ms; if (ms > x->longest) x->longest = ms; x->since = 0; what = "grown"; about = x->s; }
             break;
         }
         uint64_t n;
         const char *e = ok ? safedm_num(text, SAFE_GROW_MAX, &n) : NULL;
         x->req = 0;
+        if (x->since > 0) { x->since = 0; what = "grown"; about = x->s; }        /* it ended without saying so */
         x->ask = A_DONE;
         x->ok = e && !*e && n >= x->len && n <= x->s.max;
         if (x->ok) x->len = n;
@@ -335,6 +340,7 @@ int safegrow_reply(int id, const char *kind, const char *text) {
         pthread_cond_broadcast(&cv);
     }
     pthread_mutex_unlock(&mu);
+    if (what && tell) tell(what, &about, 0);
     return mine;
 }
 
@@ -346,6 +352,14 @@ static Grow *with(const char *real) {
         if (l && !strncmp(real, g[i].s.mount, l) && (!real[l] || real[l] == '/')) return &g[i];
     }
     return NULL;
+}
+
+int safegrow_waits(const char *real) {
+    pthread_mutex_lock(&mu);
+    const Grow *x = with(real);
+    int r = x && (x->ask == A_WANTED || x->ask == A_SENT);     /* from before root is asked: it freezes on its own time */
+    pthread_mutex_unlock(&mu);
+    return r;
 }
 
 double safegrow_more(const char *real) {

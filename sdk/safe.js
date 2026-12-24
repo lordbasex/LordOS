@@ -11,7 +11,7 @@ import { refuseAgentInput } from './handsdeny.js';
 import { windows } from './windows.js';
 import * as fs from './fs.js';
 import { formatBytes } from './system.js';
-import { spaceOf, worthOffering, spaceFrom, samePlaces, safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, closingOf, leftOpenNotice, roomNotice, usersOf } from './safemodel.js';
+import { GROWING_MS, GROWN_MS, spaceOf, worthOffering, spaceFrom, samePlaces, safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, closingOf, leftOpenNotice, roomNotice, usersOf } from './safemodel.js';
 import { addKind } from './filekinds.js';
 import { userDirs } from './fileparts.jsx';
 import { namesSafe } from './insafe.js';
@@ -74,8 +74,9 @@ globalThis.__lordSafe = (id, what, json) => {
   }
   if (typeof data.path !== 'string') return;
   if (what === 'opened') move(data.path, { type: 'opened', mount: data.mount });
-  else if (what === 'closed') { tellRoom(what, data.path); move(data.path, { type: 'closed' }); }
+  else if (what === 'closed') { tellRoom(what, data.path); move(data.path, { type: 'closed' }); endGrowing(data.path); }
   else if (what === 'left') tellLeft(data);
+  else if (what === 'growing' || what === 'grown') tellGrowing(what === 'growing', data.path);
   else tellRoom(what, data.path);
 };
 
@@ -96,6 +97,18 @@ function tellRoom(what, path) {
   if (!n && what !== 'closed') return;
   if (roomTold.has(path)) { dismissNotification(roomTold.get(path)); roomTold.delete(path); }
   if (n) roomTold.set(path, notify({ app: 'files', title: t(`safes.room.${n.text}.title`, { name: safeName(path) }), body: t(`safes.room.${n.text}.body`, { name: safeName(path) }), sticky: n.stays }));
+}
+
+// Its file is being made longer and programs that write in it wait: said only when that takes long enough to be noticed, and until none has waited for a while
+// (a large copy to a slow stick waits several times, and that is one thing to tell, not many)
+const growing = new Map();                            // path → { note, timer }
+function endGrowing(path) { const g = growing.get(path); if (!g) return; clearTimeout(g.timer); if (g.note) dismissNotification(g.note); growing.delete(path); }
+function tellGrowing(on, path) {
+  const g = growing.get(path) || { note: 0, timer: null };
+  clearTimeout(g.timer);
+  growing.set(path, g);
+  if (!on) g.timer = setTimeout(() => endGrowing(path), g.note ? GROWN_MS : 0);
+  else if (!g.note) g.timer = setTimeout(() => { g.note = notify({ app: 'files', title: t('safes.room.grows.title', { name: safeName(path) }), body: t('safes.room.grows.body'), sound: false, sticky: true }); }, GROWING_MS);
 }
 
 // Closed by the person, and a lot of free space stays in its file: said once for each safe, with how much it is, and a way to give it back. Never again for that one, whatever they do

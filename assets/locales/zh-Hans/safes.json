@@ -61,6 +61,8 @@
   "room.low.body": "“{name}”已打开，但其所在磁盘的剩余空间不多。请释放一些空间，以便继续在其中存储。",
   "room.wait.title": "“{name}”正在等待空间",
   "room.wait.body": "磁盘已满。正在存入其中的内容会等待，不会丢失。从磁盘删除或移走一些文件后，它会自动继续。",
+  "room.grows.title": "正在为“{name}”腾出空间…",
+  "room.grows.body": "正在保存的内容会稍等片刻，然后自动继续。在较慢的磁盘上需要更久。",
   "room.goes.title": "“{name}”已继续",
   "room.goes.body": "磁盘又有空间了。",
   "ways.title": "“{name}”的打开方式",

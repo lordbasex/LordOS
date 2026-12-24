@@ -282,6 +282,7 @@
   "fs.trashRestoreExists": "原始位置已有同名文件",
   "fs.watchRemote": "无法跟踪云端和网络文件夹中的更改;将改为重新列出该文件夹",
   "fs.waiting": "磁盘没有空间。有空间后请重试",
+  "fs.growing": "保险箱正在腾出空间。请稍后再试",
   "fw.bpfConfig": "无法配置 BPF：{errno}",
   "fw.bpfMaps": "无法创建 BPF 映射：{errno}",
   "fw.bpfMissing": "缺少 {program} 程序",

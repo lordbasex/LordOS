@@ -282,6 +282,7 @@
   "fs.trashRestoreExists": "元の場所に同じ名前のファイルがすでにあります",
   "fs.watchRemote": "クラウドやネットワークのフォルダの変更は追跡できません。代わりにフォルダを再度一覧表示します",
   "fs.waiting": "ディスクに空きがありません。空きができてからもう一度お試しください",
+  "fs.growing": "金庫の空きを増やしています。少し待ってからもう一度お試しください",
   "fw.bpfConfig": "BPF を設定できませんでした：{errno}",
   "fw.bpfMaps": "BPF マップを作成できませんでした：{errno}",
   "fw.bpfMissing": "{program} プログラムがありません",

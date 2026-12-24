@@ -61,6 +61,8 @@
   "room.low.body": "„{name}“ ist geöffnet, und auf seinem Laufwerk ist nur noch wenig Platz. Gib Speicherplatz frei, damit weiter darin gesichert werden kann.",
   "room.wait.title": "„{name}“ wartet auf Speicherplatz",
   "room.wait.body": "Das Laufwerk ist voll. Was gerade darin gesichert wird, wartet, und nichts geht verloren. Lösche oder verschiebe Dateien vom Laufwerk, dann geht es von selbst weiter.",
+  "room.grows.title": "In „{name}“ wird Platz gemacht …",
+  "room.grows.body": "Was gerade gesichert wird, wartet kurz und geht von selbst weiter. Auf einem langsamen Datenträger dauert es länger.",
   "room.goes.title": "„{name}“ läuft weiter",
   "room.goes.body": "Auf dem Laufwerk ist wieder Platz.",
   "ways.title": "Wege, „{name}“ zu öffnen",

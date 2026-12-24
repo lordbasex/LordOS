@@ -61,6 +61,8 @@
   "room.low.body": "„{name}“ atidarytas, o jo diske liko mažai vietos. Atlaisvinkite vietos, kad būtų galima toliau jame įrašyti.",
   "room.wait.title": "„{name}“ laukia vietos",
   "room.wait.body": "Diskas pilnas. Tai, kas jame įrašoma, laukia, ir niekas neprarandama. Ištrinkite arba perkelkite failus iš disko ir jis tęs pats.",
+  "room.grows.title": "„{name}“ ruošiama vieta…",
+  "room.grows.body": "Tai, kas įrašoma, trumpai palaukia ir tęsiasi savaime. Lėtame diske trunka ilgiau.",
   "room.goes.title": "„{name}“ tęsia",
   "room.goes.body": "Diske vėl yra vietos.",
   "ways.title": "„{name}“ atidarymo būdai",

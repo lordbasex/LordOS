@@ -275,6 +275,8 @@ export function closesOn(options, event, minutes = 0) {
 // the key stays in memory meanwhile. null: nothing to tell (it closed, or it wasn't going to).
 export const leftOpenNotice = (event, by) => (!CLOSE_EVENTS.includes(event) || !usersOf(by).length ? null : event === 'sleep' ? 'sleep' : 'plain');
 
+// a safe that grows: after how long the person is told that who writes in it waits, and how long after the last wait that goes away
+export const GROWING_MS = 1500, GROWN_MS = 4000;
 // what is said of an open safe's disk, and whether it stays on the screen. null: nothing
 const ROOM = Object.freeze({ low: { text: 'low', stays: false }, waiting: { text: 'wait', stays: true }, goes: { text: 'goes', stays: false } });
 export const roomNotice = (what) => (Object.hasOwn(ROOM, what) ? ROOM[what] : null);
