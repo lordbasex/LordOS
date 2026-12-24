@@ -4,6 +4,7 @@ import { createStore, useStore } from './store.js';
 import { markExistingUser } from './firststartmodel.js';
 import { withWidgetCities } from './weathermodel.js';
 import { moveRetiredTheme } from './themesmovedmodel.js';
+import { safeGate } from './insafe.js';
 
 const DEFAULTS = {
   mode: 'dark',          // 'dark' | 'light'
@@ -220,10 +221,14 @@ export const settings = createStore(load());
 // first window took (sdk/components.jsx AppHost, sdk/packages.js isolatedApp, docs/PRIVACY.md).
 globalThis.__lordTiming = !!settings.get().debugTiming;
 
+// the file's text: everything but the paths that may be inside a safe, whoever put them in the settings (insafe.js)
+const gate = safeGate(settings.get());
+export const settingsText = () => JSON.stringify(gate(settings.get()), null, 2);
+
 let pending = 0;
 settings.subscribe(() => {
   clearTimeout(pending);
-  pending = setTimeout(() => lord.settings.save(JSON.stringify(settings.get(), null, 2)), 300);
+  pending = setTimeout(() => lord.settings.save(settingsText()), 300);
 });
 
 // Now, not in 300 ms. durable true: on the disk before this returns (session restore's last word must survive a power
@@ -232,7 +237,7 @@ settings.subscribe(() => {
 // never drops the sync.
 export function saveSettingsNow(durable = false) {
   clearTimeout(pending);
-  const text = JSON.stringify(settings.get(), null, 2);
+  const text = settingsText();
   return durable === 'queued' ? lord.settings.save(text, false, true) : lord.settings.save(text, durable);
 }
 

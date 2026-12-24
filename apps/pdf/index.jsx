@@ -294,7 +294,7 @@ export default function PdfViewer() {
   // first draw: it is measured (docs/DOCUMENTS.md asks for it)
   useEffect(() => {
     const c = cache.current;
-    if (c && c.firstAt && !c.reported) { c.reported = true; console.log(`pdf: ${fs.basename(path)} first page in ${c.firstAt - c.openedAt} ms (${n} pages)`); }
+    if (c && c.firstAt && !c.reported) { c.reported = true; console.log(`pdf: first page in ${c.firstAt - c.openedAt} ms (${n} pages)`); }
   }, [rev]);
 
   // ---- navigation ----

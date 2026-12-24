@@ -459,5 +459,7 @@
   "undo.why.noFolder": "“{name}” elementinin qovluğu artıq yoxdur.",
   "undo.why.notEmpty": "“{name}” qovluğu artıq boş deyil.",
   "undo.why.notInTrash": "“{name}” artıq Zibil qutusunda deyil.",
-  "undo.partial": "Onun bəzi addımları artıq yerinə yetirilmişdi; heç nə üzərinə yazılmadı."
+  "undo.partial": "Onun bəzi addımları artıq yerinə yetirilmişdi; heç nə üzərinə yazılmadı.",
+  "kind.safe": "Seyf",
+  "group.kind.safe": "Seyflər"
 }

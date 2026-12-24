@@ -19,6 +19,8 @@
     "few": "{count} mašinos veikė: jų diskai šioje kopijoje yra iš ankstesnės",
     "other": "{count} mašinų veikė: jų diskai šioje kopijoje yra iš ankstesnės"
   },
+  "safeOpen": "{name}: atidarytas, nenukopijuotas. Paskutinė kopija: {when}",
+  "safeOpenNever": "{name}: atidarytas, dar niekada nekopijuotas. Uždarykite jį, kad patektų į kitą atsarginę kopiją.",
   "todayAt": "šiandien {time}",
   "now": "Kurti kopiją dabar",
   "pause": "Pristabdyti",

@@ -32,6 +32,7 @@
     "other": "Uitgepakt naar “{name}” ({count} bestanden); {skipped} overgeslagen voor de veiligheid"
   },
   "extractError": "Kon “{name}” niet uitpakken ({error})",
+  "extractFirst": "Dit kan nu niet vanuit het archief worden geopend. Pak het archief eerst uit.",
   "opening": "“{name}” openen…",
   "loading": "Laden…",
   "locked": "met wachtwoord beveiligd",

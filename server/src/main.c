@@ -18,6 +18,9 @@
  * Con una señal o --timeout los shells de la Terminal quedan vivos (term/hold.c) y se
  * recuperan en el próximo arranque; las dos primeras formas los cierran.
  */
+#include "safe/safe.h"
+#include "sec/brokersafe.h"
+#include "ui/js_safe.h"
 #include "media/mstudio.h"
 #include "apps.h"
 #include "admin.h"
@@ -852,6 +855,7 @@ static const char *secfield_paste_text(void) {
     const char *t = term_clipboard();
     return t && t[0] ? t : NULL;
 }
+static void safe_sleep(void) { safe_moment("sleep"); }
 static const SecFieldHost secfield_host_impl = { secfield_event, secfield_now, secfield_paste_text, brokersecret_event };
 /* can a secret field be typed into now (lord.secret.usable)? Only this computer's keyboards type into one: not without
  * one, not while a remote-desktop viewer is connected, not while the screen-sharing API holds the session. The SDK's
@@ -4066,6 +4070,16 @@ static void bss_no_huge_pages(void) {
     fclose(f);
 }
 
+/* what was looked at inside archives in earlier sessions (apps/files/archive.js): nothing deleted it before this, so it can have what was in
+ * an archive of any time. On a thread: it can be a lot */
+static void *drop_archives(void *arg) { if (fsops_drop(arg)) fprintf(stderr, "lord-server: the archives' copies couldn't be deleted: %s\n", strerror(errno)); free(arg); return NULL; }
+static void drop_seen_archives(void) {
+    char *p;
+    pthread_t t;
+    if (!fsops_home()[0] || asprintf(&p, "%s/.cache/lordos/archives", fsops_home()) < 0) return;
+    if (pthread_create(&t, NULL, drop_archives, p)) free(p); else pthread_detach(t);
+}
+
 int main(int argc, char **argv) {
     bss_no_huge_pages();
     wdog_crash_hooks(LORD_VERSION " (" LORD_BUILD ")");     /* a crash leaves its C stack in the log (wdog.h) */
@@ -4295,12 +4309,15 @@ int main(int argc, char **argv) {
     if (ok && !s.greeter) portal_start();   /* dark mode, accent and buttons for GTK/GNOME/Qt (ui/portal.c) */
     if (ok && !s.greeter) sni_start();      /* the tray icons of Linux apps (ui/sni.c) */
     if (ok && !s.greeter) term_restore();   /* shells still alive from the previous start */
+    if (ok && !s.greeter && session_user) drop_seen_archives();
     netrec_init(ok && !s.greeter && session_user != NULL);   /* the Monitor's traffic history (monitor/netrec.c) */
     if (getenv("LORD_DAMAGE") && !strcmp(getenv("LORD_DAMAGE"), "one")) paint_multi_damage = 0;    /* one box per frame, as before 0.8.8.10 (paint.c) */
     remote_server = &s;
     secfield_init(&secfield_host_impl);     /* password fields typed outside JavaScript (secret/secfield.h) */
     seckeep_init(secfield_now);             /* passwords kept for more than one use (secret/seckeep.h) */
     js_secfield_set_usable(secfield_usable);
+    brokersafe_init(js_safe_ask);
+    sleeplock_set_wait(safe_sleep, safe_closing);
     brokersecret_set_usable(secfield_usable);   /* and an isolated system app's (sec/brokersecret.c) */
     cube_start();                           /* the cube (cube/, docs/CUBE.md): closed, inert without a theme that opens it */
     hands_init(&hands_host_impl);           /* Hands (hands/hands.h): off until the person turns it on, or --hands-qa */
@@ -4542,6 +4559,8 @@ int main(int argc, char **argv) {
         wlreclaim_tick(now_ms());           /* memory back from apps out of sight for long (wl/wlreclaim.h), once a minute */
         double hwd = display_timeout(now_ms());
         if (hwd >= 0 && (delay < 0 || hwd < delay)) delay = hwd;
+        double sfd_ = safe_timeout(now_ms());           /* a security key looked for, a safe that closes when it isn't used */
+        if (sfd_ >= 0 && (delay < 0 || sfd_ < delay)) delay = sfd_;
         double bwd = hw_timeout(now_ms());  /* the battery's percentage, read again every 30 s (src/hw) */
         if (bwd >= 0 && (delay < 0 || bwd < delay)) delay = bwd;
         /* Settings → Displays or a hotplug: displays, modes, scales, arrangement (between frames) */
@@ -4720,7 +4739,7 @@ int main(int argc, char **argv) {
         wl_flush();
         mirror_clipboard(term_clipboard(), term_clipboard_gen());
         share_clipboard(term_clipboard(), term_clipboard_gen(), term_clipboard_sensitive());
-        struct pollfd pfd[215 + BKCLISRV_FDS + INPUT_MAX_DEVICES + TERM_MAX];     /* +BKCLISRV_FDS the lordos-backup command, +32 brokers of isolated apps, +40 media, +26 machines (their pictures, the state's eventfd, the library's watch, 8 lord-vm pidfds), +40 Spawn helpers, +5 test hooks (lord-server-test), +1 the Store's Android jobs */
+        struct pollfd pfd[216 + BKCLISRV_FDS + INPUT_MAX_DEVICES + TERM_MAX];     /* +BKCLISRV_FDS the lordos-backup command, +32 brokers of isolated apps, +40 media, +26 machines (their pictures, the state's eventfd, the library's watch, 8 lord-vm pidfds), +40 Spawn helpers, +5 test hooks (lord-server-test), +1 the Store's Android jobs */
         int term_ids[TERM_MAX];
         int n = 0;
         pfd[n++] = (struct pollfd){ K0(&s)->fd, POLLIN, 0 };
@@ -4730,6 +4749,8 @@ int main(int argc, char **argv) {
         for (int i = 0; i < s.input.count; i++) pfd[n++] = (struct pollfd){ s.input.dev[i].fd, POLLIN, 0 };
         int tbase = n, nterm = term_pollfds(pfd + n, TERM_MAX, term_ids);
         n += nterm;
+        int sabase = safe_fd() >= 0 ? n : -1;                     /* safes: a request of theirs goes on (safe/safe.c) */
+        if (sabase >= 0) pfd[n++] = (struct pollfd){ safe_fd(), POLLIN, 0 };
         int abase = admin_fd() >= 0 ? n : -1;
         if (abase >= 0) pfd[n++] = (struct pollfd){ admin_fd(), POLLIN, 0 };
         int wbase = wl_fd() >= 0 ? n : -1;
@@ -4897,6 +4918,9 @@ int main(int argc, char **argv) {
         }
         for (int i = 0; i < nterm; i++)
             if (pfd[tbase + i].revents) term_dispatch(term_ids[i], pfd[tbase + i].revents);
+        if (sabase >= 0 && pfd[sabase].revents) safe_dispatch();
+        safe_tick(now_ms());
+        brokersafe_tick();
         if (abase >= 0 && pfd[abase].revents) { admin_dispatch(js_admin_event); js_admin_events_done(); }
         if (wbase >= 0 && pfd[wbase].revents) wl_dispatch();
         if (nbase >= 0 && pfd[nbase].revents) net_dispatch(js_net_event);
@@ -4989,6 +5013,7 @@ int main(int argc, char **argv) {
         if (!s.greeter && !ui.quit_by_theme && jst_is_user_bundle(current, cid, sizeof cid)) jst_session_ended(cid);
     }
     if (ui.quit_requested && !s.headless) mirror_session("{\"a\":\"logout\"}");
+    safe_ending();                        /* a program that waits for a full disk (safe/safewait.h) couldn't be closed */
     if (!s.greeter) login_end();          /* the next session starts its login apps again (loginonce.h) */
     js_before_exit();                     /* what is open goes to settings.json, marked clean */
     bgsave_flush(NULL);                   /* every save still on bgsave.c's worker is on the disk before the session ends */
@@ -5019,6 +5044,7 @@ int main(int argc, char **argv) {
     snd_stop();
     end_js = now_ms();
     js_exit();
+    safe_stop();                          /* the apps, the shells and JavaScript are gone: what used a safe has let go of it */
     bgsave_flush(NULL);
     /* a slow log out or shutdown says where the time went (#500) */
     fprintf(stderr, "lord-server: the session closed in %.0f ms (apps %.0f, cloud folders %.0f, JavaScript %.0f)\n",

@@ -5,6 +5,7 @@
  *   printers()                       CUPS printers and the default one
  *   jobs()                           unfinished jobs (from all users)
  *   cancel(job)
+ *   forget(job)                         { gone }: when it has ended, out of CUPS, its document and its name; false while it hasn't
  *   submit(printer, source, options)     source: a lord.doc blob (built PDF) or the path of a
  *                                    PDF; options { name, copies, pages, sides, color, media, orientation }
  *   add(name, uri, info, location)   driverless printing (IPP Everywhere) printer
@@ -46,14 +47,14 @@ static JSValue f_printers(JSContext *c, JSValueConst t, int argc, JSValueConst *
 static JSValue f_jobs(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; (void)argv; return task(c, "jobs", NULL, -1, 0); }
 static JSValue f_discover(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; (void)argv; return task(c, "discover", NULL, -1, 0); }
 
-static JSValue f_cancel(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+static JSValue f_job(JSContext *c, JSValueConst t, int argc, JSValueConst *argv, int forget) {
     (void)t;
     int32_t job = 0;
     if (argc < 1 || JS_ToInt32(c, &job, argv[0]) || job <= 0) return js_throw_code(c, "sys.badArgument", NULL);
     JBuf b;
     jb_init(&b);
     jb_printf(&b, "{\"job\":%d}", job);
-    return task(c, "cancel", &b, -1, 0);
+    return task(c, forget ? "forget" : "cancel", &b, -1, 0);
 }
 
 /* printer name + JSON text of the options (from JSON.stringify) */
@@ -197,7 +198,8 @@ static JSValue f_cups(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
 static const JSCFunctionListEntry print_funcs[] = {
     JS_CFUNC_DEF("printers", 0, f_printers),
     JS_CFUNC_DEF("jobs", 0, f_jobs),
-    JS_CFUNC_DEF("cancel", 1, f_cancel),
+    JS_CFUNC_MAGIC_DEF("cancel", 1, f_job, 0),
+    JS_CFUNC_MAGIC_DEF("forget", 1, f_job, 1),
     JS_CFUNC_DEF("submit", 3, f_submit),
     JS_CFUNC_DEF("add", 4, f_add),
     JS_CFUNC_DEF("remove", 1, f_remove),

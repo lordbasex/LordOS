@@ -79,6 +79,8 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [IMMUTABLE.md](IMMUTABLE.md) | Design study: an immutable edition with A/B system images (0.8.2, experimental prototype) |
 | [SECURITY-REVIEW-0.8.0.md](SECURITY-REVIEW-0.8.0.md) | Security review before 0.8.0-beta: every finding and its status |
 | [PASSWORDS.md](PASSWORDS.md) | Passwords and the system keyring |
+| [ENCRYPTED-DISKS.md](ENCRYPTED-DISKS.md) | Safes (an encrypted file that opens as a disk): how they are built, in development; and the design, not built, of encrypted drives in Disks and of encrypting the computer from the installer |
+| [SAFES-YUBIKEY-TEST.md](SAFES-YUBIKEY-TEST.md) | The procedure to try a real YubiKey on a safe, in a local virtual machine (not run yet) |
 | [PASSWORDS-KDBX.md](PASSWORDS-KDBX.md) | Design: the Passwords vault as a KeePass file (.kdbx) in a folder the person chooses (proposal; only the writer exists) |
 | [PASSWORDS-BROWSER.md](PASSWORDS-BROWSER.md) | Design, not approved: Passwords in the browsers, through KeePassXC's published protocol and an extension of our own |
 | [COMPLIANCE.md](COMPLIANCE.md) | Licence compliance, the SBOM, and the standards our processes align with |
@@ -113,6 +115,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [SENTINELA.md](SENTINELA.md) | Sentinela, the process guard: rules over the Monitor's process list, a local model (llama-server in its sandbox, no network) that explains alerts; since 0.8.9.6 |
 | [SPELLING.md](SPELLING.md) | Spell checking in LordOS's text fields: lord-spell (Hunspell in its sandbox), the frames, languages, the personal dictionary shared with lord-web; ✨ AI on selected text is in AI.md; since 0.8.9.6.2 |
 | [MONITOR.md](MONITOR.md) | Monitor: usage, processes, network map and connections, firewall, disk health, cooling |
+| [BACKUP-CHANGES.md](BACKUP-CHANGES.md) | Proposal, not built: Backups storing only what changed in a large file (safes, machines), with numbers |
 | [SYSTEM.md](SYSTEM.md) | Disks, Backups, Logs, Clock and Help |
 | [CLEANER.md](CLEANER.md) | Cleaner: storage and maintenance |
 | [CLEANER-ARCHITECTURE.md](CLEANER-ARCHITECTURE.md) | Cleaner's design |

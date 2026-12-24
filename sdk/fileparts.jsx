@@ -25,7 +25,7 @@ export function SideItem({ label, icon, selected, onClick, t, drop, hot, dim, tr
       <Text style={{ flex: 1, fontSize: typeScale.body, color: hot ? '#fff' : dim ? t.textDim : t.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{label}</Text>
       {accessory || null}
       {trail && (hover || selected) ? (
-        <View onClick={(e) => { e.stopPropagation?.(); trail.onClick(); }} style={{ width: 18, alignItems: 'center' }}>
+        <View onClick={(e) => { e.stopPropagation?.(); trail.onClick(); }} handsDeny={trail.handsDeny || undefined} accessibilityRole={trail.label ? 'button' : undefined} accessibilityLabel={trail.label} style={{ width: 18, alignItems: 'center' }}>
           <Text style={{ fontSize: 12, color: t.textDim }}>{trail.glyph}</Text>
         </View>
       ) : null}

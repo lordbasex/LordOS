@@ -17,6 +17,8 @@
   "machinesBusy": {
     "other": "{count} mesin sedang berjalan: cakeranya dalam sandaran ini adalah daripada sandaran sebelumnya"
   },
+  "safeOpen": "{name}: terbuka, tidak disalin. Salinan terakhir: {when}",
+  "safeOpenNever": "{name}: terbuka, belum pernah disalin. Tutup supaya ia masuk dalam sandaran seterusnya.",
   "todayAt": "hari ini pada {time}",
   "now": "Sandarkan Sekarang",
   "pause": "Jeda",

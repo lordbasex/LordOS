@@ -459,5 +459,7 @@
   "undo.why.noFolder": "Wala na ang folder ng “{name}”.",
   "undo.why.notEmpty": "Hindi na walang laman ang folder na “{name}”.",
   "undo.why.notInTrash": "Wala na ang “{name}” sa Basurahan.",
-  "undo.partial": "Nagawa na ang ilan sa mga hakbang nito; walang na-overwrite."
+  "undo.partial": "Nagawa na ang ilan sa mga hakbang nito; walang na-overwrite.",
+  "kind.safe": "Kaha",
+  "group.kind.safe": "Mga Kaha"
 }

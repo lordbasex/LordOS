@@ -491,5 +491,7 @@
   "undo.why.noFolder": "لم يعد مجلد «{name}» موجودًا.",
   "undo.why.notEmpty": "لم يعد المجلد «{name}» فارغًا.",
   "undo.why.notInTrash": "لم يعد «{name}» في سلة المهملات.",
-  "undo.partial": "كانت بعض خطواته قد نُفّذت بالفعل؛ لم يُستبدل أي شيء."
+  "undo.partial": "كانت بعض خطواته قد نُفّذت بالفعل؛ لم يُستبدل أي شيء.",
+  "kind.safe": "خزنة",
+  "group.kind.safe": "الخزنات"
 }

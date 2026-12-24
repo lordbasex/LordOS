@@ -459,5 +459,7 @@
   "undo.why.noFolder": "Mappen för ”{name}” finns inte längre.",
   "undo.why.notEmpty": "Mappen ”{name}” är inte längre tom.",
   "undo.why.notInTrash": "”{name}” finns inte längre i papperskorgen.",
-  "undo.partial": "Några av stegen var redan gjorda; inget skrevs över."
+  "undo.partial": "Några av stegen var redan gjorda; inget skrevs över.",
+  "kind.safe": "Kassaskåp",
+  "group.kind.safe": "Kassaskåp"
 }

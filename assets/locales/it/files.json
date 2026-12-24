@@ -459,5 +459,7 @@
   "undo.why.noFolder": "La cartella di «{name}» non esiste più.",
   "undo.why.notEmpty": "La cartella «{name}» non è più vuota.",
   "undo.why.notInTrash": "«{name}» non è più nel Cestino.",
-  "undo.partial": "Alcuni passaggi erano già stati eseguiti; non è stato sovrascritto nulla."
+  "undo.partial": "Alcuni passaggi erano già stati eseguiti; non è stato sovrascritto nulla.",
+  "kind.safe": "Cassaforte",
+  "group.kind.safe": "Casseforti"
 }

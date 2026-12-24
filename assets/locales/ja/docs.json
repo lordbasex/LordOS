@@ -26,6 +26,7 @@
     "other": "「{name}」に展開しました（{count} 個のファイル）。安全のため {skipped} 個をスキップしました"
   },
   "extractError": "「{name}」を展開できませんでした（{error}）",
+  "extractFirst": "現在、アーカイブの中から直接開くことはできません。先にアーカイブを展開してください。",
   "opening": "「{name}」を開いています…",
   "loading": "読み込み中…",
   "locked": "パスワードで保護",

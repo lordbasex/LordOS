@@ -19,6 +19,8 @@
     "few": "{count} mașini rulau: discurile lor din această copie sunt cele din copia anterioară",
     "other": "{count} de mașini rulau: discurile lor din această copie sunt cele din copia anterioară"
   },
+  "safeOpen": "{name}: deschis, nu a fost copiat. Ultima copie: {when}",
+  "safeOpenNever": "{name}: deschis, nu a fost copiat niciodată. Închideți-l ca să intre în următoarea copie de rezervă.",
   "todayAt": "azi la {time}",
   "now": "Fă copia acum",
   "pause": "Pauză",

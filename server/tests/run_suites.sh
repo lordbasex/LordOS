@@ -371,6 +371,11 @@ EOF
     if have node; then run "folder-kinds-test (sdk/folderkinds.js + folderglyphs.js, the special folders' glyphs, #303)" node tests/folder_kinds_test.mjs; fi
     if have node; then run "files-scrollmemo-test (apps/files/scrollmemo.js, each tab's scroll per place, #407)" node tests/files_scrollmemo_test.mjs; fi
     if have node; then run "files-sidebar-model-test (apps/files/sidebarmodel.js, Favorites order/hide/reorder, #303)" node tests/files_sidebar_model_test.mjs; fi
+    # every place that writes to the disk: none with what is inside a safe
+    if have node; then run "safe-outside-test (docs/ENCRYPTED-DISKS.md section 7: what is inside a safe isn't written outside)" node tests/safe_outside_test.mjs; fi
+    if have node; then run "safe-clipboard-test (sdk/clipboard.js: nothing copied since a safe was open is saved)" node tests/safe_clipboard_test.mjs; fi
+    if have node; then run "print-forget-test (sdk/printforget.js: what is printed from a safe leaves the printing system)" node tests/print_forget_test.mjs; fi
+    if have node; then run "safe-model-test (sdk/safemodel.js, safes: names, places, states, the sidebar, closing, ways, errors)" node tests/safe_model_test.mjs; fi
     if have node; then run "files-split-model-test (apps/files/splitmodel.js, the split view: two panes, swap, F3/Tab/F5/F6, copy/move to the other pane)" node tests/files_split_model_test.mjs; fi
     if have node; then run "trash-menu-model-test (sdk/trashmenumodel.js, the Trash's quick menu, #303)" node tests/trash_menu_model_test.mjs; fi
     if have node; then run "calculator-model-test (apps/calculator/model.js, % and ±, #271)" node tests/calculator_model_test.mjs; fi
@@ -1799,6 +1804,11 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-sidebar-scene (apps/files/index.jsx sidebar, sidebarmodel.js, sdk/trashmenumodel.js)" node tests/menubar_test.mjs files_sidebar_scene.mjs
     else skip "files-sidebar-scene" "node and the repository's node_modules (npm install)"; fi
+    # safes (docs/ENCRYPTED-DISKS.md): nothing of them without lord.safe; over the stand-in, the natives' contract, the
+    # sheets with secret fields only, Passwords' list, and an AI agent's input refused
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "safes-files-scene (sdk/safe.js, safesheets.jsx, apps/files, apps/passwords/Safes.jsx)" node tests/menubar_test.mjs safes_files_scene.mjs
+    else skip "safes-files-scene" "node and the repository's node_modules (npm install)"; fi
     # (#407 point 2) Files: each tab finds its list where it was left; another folder opens at the top
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-tabscroll-scene (apps/files/index.jsx, scrollmemo.js, sdk ScrollView resetTo)" node tests/menubar_test.mjs files_tabscroll_scene.mjs
@@ -2220,6 +2230,36 @@ else run "mail trash scenario (deleting for good is the person's)" python3 -I te
 if ! have python3; then skip "pim persist scenario" "python3"
 elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "pim persist scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
 else run "pim persist scenario (local calendars survive a late cache key)" python3 -I tests/mail_fixture/pim_persist_scenario.py; fi
+# safes: LordOS's LUKS2 headers against Debian's cryptsetup, both ways (files only, no root), and the same library under
+# lord-vault's sandbox (build/luks2-test and build/luks2-fuzz run inside their own rules)
+sh tests/luks2_cryptsetup.sh >"$T/out" 2>&1
+case $? in
+    0) ok "luks2-cryptsetup (tests/luks2_cryptsetup.sh)" ;;
+    77) skip "luks2-cryptsetup" "cryptsetup (cryptsetup-bin)" ;;
+    *) bad "luks2-cryptsetup (tests/luks2_cryptsetup.sh)" ;;
+esac
+# a safe's requests against the real lord-vault, with the software security key (the pretend root and kernel: build/safe-admin-test
+# and build/safe-srv-test, in their own rules; the real ones: tests/safe_e2e.sh, in a virtual machine)
+timeout -k 5 300 build/safe-vault-e2e >"$T/out" 2>&1
+case $? in
+    0) ok "safe-vault-e2e" ;;
+    77) skip "safe-vault-e2e" "build/lord-vault" ;;
+    *) bad "safe-vault-e2e"; tail -20 "$T/out" ;;
+esac
+if have node; then
+    node tests/safe_native_test.mjs >"$T/out" 2>&1
+    case $? in
+        0) ok "safe-native-test (sdk/safenative.js and lord-server's lord.safe)" ;;
+        77) skip "safe-native-test" "sdk/safenative.js (the screens of safes)" ;;
+        *) bad "safe-native-test (sdk/safenative.js and lord-server's lord.safe)"; tail -20 "$T/out" ;;
+    esac
+fi
+build/luks2-sandbox-test >"$T/out" 2>&1
+case $? in
+    0) ok "luks2-sandbox-test" ;;
+    77) skip "luks2-sandbox-test" "seccomp" ;;
+    *) bad "luks2-sandbox-test" ;;
+esac
 # the KDBX writer and KeePassXC on each other's files (src/vault/kdbxw.c; docs/PASSWORDS-KDBX.md)
 if ! have keepassxc-cli; then skip "kdbxw-cli" "keepassxc-cli"
 elif [ ! -x build/kdbxw-tool ]; then skip "kdbxw-cli" "build/kdbxw-tool"

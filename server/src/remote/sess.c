@@ -7,6 +7,7 @@
  * So that two places at once don't create two sessions of the same user, creation goes through a
  * per-user lock (/run/lordos/spawn-<uid>.lock). */
 #include "sessiond.h"
+#include "safesup.h"
 #include "adopt.h"
 #include "../sec/cgroup.h"
 #include "rsec.h"
@@ -295,11 +296,13 @@ static int binary_ok(void) {
 
 /* The parent of a session's lord-server, and only that (0.8.9.6.3): it waits for it and logs how it ended, its exit
  * status or the signal that killed it, which nobody could tell before (the session was reparented to PID 1). Nothing of
- * lord-sessiond's stays open in it but its log (stderr); it never talks to anyone and leaves with the session. It is not
- * a subreaper: lord-server's own children still go to PID 1 when it ends, so their "getppid() == 1" checks (admin.c,
+ * lord-sessiond's stays open in it but its log (stderr) and the record of that session; it leaves with the session, once the
+ * safes the session left open are closed (safesup.h). It is not a subreaper: lord-server's own children still go to PID 1 when it ends, so their "getppid() == 1" checks (admin.c,
  * doc/helper.c, monitor/nvgpu_main.c) keep working. */
-static void session_reaper(pid_t pid, const char *user, int greeter) {
-    syscall(SYS_close_range, 3, ~0u, 0);
+static void session_reaper(pid_t pid, uid_t uid, const char *user, int greeter, int record) {
+    /* (all but the record, which keeps its number: its lock goes with the first descriptor of it that is closed) */
+    if (record > 3) syscall(SYS_close_range, 3, (unsigned)record - 1, 0);
+    syscall(SYS_close_range, record >= 0 ? (unsigned)record + 1 : 3u, ~0u, 0);
     prctl(PR_SET_NAME, "lord-sessreap");
     signal(SIGHUP, SIG_IGN);                /* lord-sessiond's reload and stop are not for it */
     signal(SIGTERM, SIG_IGN);
@@ -307,6 +310,7 @@ static void session_reaper(pid_t pid, const char *user, int greeter) {
     int st = 0;
     pid_t r;
     while ((r = waitpid(pid, &st, 0)) < 0 && errno == EINTR) {}
+    sd_safes_session_over(record);          /* that session is over; another one of theirs has its own */
     if (greeter) {                          /* no longer the login screen's: the OOM sweep keeps nothing for it */
         rd_lock();
         if (rd_shared->greeter_pid == pid) rd_shared->greeter_pid = 0;
@@ -318,6 +322,8 @@ static void session_reaper(pid_t pid, const char *user, int greeter) {
         if (greeter) sd_log("the login screen (lord-server pid %d, as %s) ended: %s", (int)pid, user, how);
         else sd_log("%s's session (lord-server pid %d) ended: %s", user, (int)pid, how);
     }
+    /* the safes it left open (safesup.h): a clean end is a sign-out; anything else, a lord-server that died */
+    if (!greeter) sd_safes_ended(uid, user, r == pid && WIFEXITED(st) && !WEXITSTATUS(st));
     _exit(0);
 }
 
@@ -335,10 +341,13 @@ static void spawn(const struct passwd *pw, const char *rt, const char *lang, int
     if (pid == 0) {
         setsid();
         if (fork() != 0) _exit(0);         /* grandchild: not left as anyone's child here */
+        int record = greeter ? -1 : sd_safes_session(uid);      /* before it starts: that they have a session (safesup.h) */
+        if (!greeter && record < 0) sd_log("no record of %s's session: safes left open are closed under it", user);
         /* the reaper above the session: by it lord-sessiond knows its own (adopt.h), so with no memory for it there is no session */
         pid_t sp = fork();
         if (sp < 0) { sd_log("%s: %s", user, strerror(errno)); _exit(1); }
-        if (sp > 0) session_reaper(sp, user, greeter);
+        if (sp > 0) session_reaper(sp, uid, user, greeter, record);
+        if (record >= 0) close(record);     /* lord-server's copy: without the lock, which is the process's above */
         signal(SIGTERM, SIG_DFL);
         signal(SIGHUP, SIG_DFL);
         if (greeter) {                      /* the one login screen whose low OOM score the sweep keeps (cgsup.c) */

@@ -181,6 +181,8 @@ trailer  "LVLTEND\0" | u64 total_len
 
 Several methods can coexist; at least one besides the recovery key must remain.
 
+The credential's relying party is a parameter of the client: Passwords uses its own, `contrasenas.lordos`; a safe's is in its header.
+
 **Device access.** `lord.vault.fidoAttach(app)` only works when the app holds the `usb` permission
 (system prompt, stored in `permisos.json`, checked in C). `lord-server` finds FIDO devices by the
 HID report descriptor (usage page 0xF1D0, `src/vault/fidodev.c`), opens `/dev/hidrawN` and passes
@@ -201,6 +203,21 @@ LABEL="lordos_fido_end"
 when the screen is locked (❖L, ❖Ctrl+Q: `mirror_session("lock")` → `vc_lock_all`) and when
 switching users. The session keyring stays open until logout, like the login keyring of other desktop systems.
 Locking frees the model block by block; every arena block is wiped on free.
+
+## Safes (in development)
+
+`lord-vault` also opens safes (docs/ENCRYPTED-DISKS.md part A), because it already has the password derivation, the FIDO2 client
+and the sandbox. What touches Passwords:
+
+- **Only lord-server's own code asks** (`safe-*` requests, `VW_SREQ`): neither the app nor JavaScript can. A request runs on a thread
+  of its own, so Passwords and the keyring go on answering while a safe's password is tried.
+- **An item of the category `safe`** keeps a safe's password when the person asks for it while making one. `lord-vault` makes it
+  itself, with the safe's name, where it was, and `safe_id`, the id in its header, by which it is found again. From then on it is
+  an item like any other: seen, copied, exported and deleted here. "Open with Passwords" has `lord-vault` read it for itself,
+  only while the vault is unlocked, and it never opens a safe by itself.
+- **The app lists the safes and asks for a sheet** (`lord.safe.rows`, `lord.safe.ask`, broker operation `BOP_SAFE`): the desktop draws it. No
+  password, recovery key, security key or file of a safe goes through the app.
+- One security key at a time: unlocking the vault with one while a safe waits for it answers `busy`.
 
 ## Memory protection (`src/vault/smem.c`)
 
@@ -595,6 +612,7 @@ whose only verification is built in (fingerprint) are not implemented/tested.
 | `server/src/vault/vjson.c`, `vwire.c` | in-arena JSON, the message protocol |
 | `server/src/vault/vgen.c`, `totp.c`, `qr.c`, `vstb.c` | generator/strength/HIBP, TOTP, QR, stb with the arena |
 | `server/src/vault/vcrypto.c` | AES, SHA-1, HMAC, HKDF |
+| `server/src/vault/safevault.c`, `luks2.c` | safes: their requests and their LUKS2 headers (docs/ENCRYPTED-DISKS.md) |
 | `server/src/vault/ctap2.c`, `cbor.c`, `p256.c`, `fidodev.c` | FIDO2 client, CBOR, P-256, device discovery |
 | `server/src/vault/dbus.c`, `secretsvc.c` | own D-Bus and the Secret Service |
 | `server/src/vault/vimport.c`, `kdbx.c`, `csvp.c`, `xmlmini.c` | importers |

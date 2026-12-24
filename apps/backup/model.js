@@ -3,6 +3,21 @@
 // as lord-server's backup.json stores it (bk_rel_valid: no empty, "." or ".." element).
 // node server/tests/backup_model_test.mjs
 
+// The safes the last backup didn't copy because they were open (status.last.safesOpen, docs/ENCRYPTED-DISKS.md section 9)
+// → [{ key, name, copied }], key a backup.* text: safeOpen has {name} and {when} (copied, in seconds), safeOpenNever {name}
+export function openSafes(last) {
+  if (!last || last.ok === 0 || !Array.isArray(last.safesOpen)) return [];
+  return last.safesOpen.filter((s) => s && typeof s.name === 'string' && s.name)
+    .map((s) => ({ key: s.copied > 0 ? 'backup.safeOpen' : 'backup.safeOpenNever', name: s.name, copied: s.copied > 0 ? s.copied : 0 }));
+}
+
+// Is it one of the last six days, before today? Then its weekday says it best. (sec and now in seconds)
+export function lastDays(sec, now) {
+  const day = (s) => { const d = new Date(s * 1000); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+  const n = day(now) - day(sec);
+  return n >= 1 && n <= 6;
+}
+
 // input: an absolute path (the dialog's), "~/…" or a path relative to the home folder (typed).
 // → null (nothing typed) | { rel } | { error } with error a backup.* key:
 //   excludeOutside  not inside the home folder (or written with "." or ".."), so not something Backups copies

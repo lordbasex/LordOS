@@ -126,6 +126,11 @@
 # a minute; SCENE_TIMEOUT=200 SCENE_SIZE=1920x1080).
 # settings_session_scene (GitHub #500: Settings → Log Out & Session lists what starts at login: the Dock's Open at Login
 # apps with Remove, the machines that start with the session, and how long the session's desktop took to come).
+# safes_scene (docs/ENCRYPTED-DISKS.md part A, in development: New safe, its recovery key, opening with a password and a
+# security key, something using it, the ways to open, when it closes, Files' sidebar and Passwords' list, over a stand-in
+# that encrypts nothing (standin.js); run it with every
+# official theme, dark and light, es and ar; SCENE_SIZE=1920x1080 SCENE_TIMEOUT=240).
+# backup_safes_scene (docs/ENCRYPTED-DISKS.md section 9: Backups' page after a backup made with safes open; run it in es and ar too).
 # small_layouts_scene (QA 0.8.10.3: Machines' Logs header, a Configure section opening at its top, Files' "first 300
 # results" whole at the default width, a keyboard layout found by its Spanish name; run it in es, es-ES, de and ar).
 cd "$(dirname "$0")/.." || exit 1
@@ -157,7 +162,10 @@ cp -r "$ROOT/themes/$THEME" "$T"
 bundle() {
     { printf 'globalThis.SCENE_RESTART = %s;\n' "$1"
       for ns in notes files shell; do printf 'globalThis.L_%s = ' "$ns"; cat "$ROOT/assets/locales/$LANGID/$ns.json"; printf ';\n'; done
-      cat "tests/$SCENE/pre.js" "$ROOT/themes/$THEME/theme.bundle.js" "tests/$SCENE/driver.js"; } >"$T/theme.bundle.js"
+      cat "tests/$SCENE/pre.js"
+      # a native the scene plays itself, written as a module (safes_scene)
+      if [ -f "tests/$SCENE/standin.js" ]; then "$ROOT/node_modules/.bin/esbuild" "tests/$SCENE/standin.js" --bundle --format=iife --global-name=__sceneStandin --log-level=warning; echo "__sceneStandin.installSafeStandin();"; fi
+      cat "$ROOT/themes/$THEME/theme.bundle.js" "tests/$SCENE/driver.js"; } >"$T/theme.bundle.js"
     # a community theme runs in the theme host (a new realm, assets/theme-host.bundle.js): the driver goes after it too,
     # and the host's own copy comes back when the scene ends
     if [ -n "$SCENE_COMMUNITY" ]; then

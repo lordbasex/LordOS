@@ -1054,6 +1054,9 @@ while processes survived; see `SESSIONS.md`).
 
 `dosfstools` and `e2fsprogs` were already installed.
 
+Tests only: `cryptsetup-bin` (2.7.5) for `server/tests/luks2_cryptsetup.sh`, which crosses our LUKS2 headers with it on plain
+files (skipped without it). LordOS itself never uses it for safes.
+
 **Test-only setup (not part of LordOS):**
 
 | Item | For |

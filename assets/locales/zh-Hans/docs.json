@@ -26,6 +26,7 @@
     "other": "已解压到“{name}”（{count} 个文件）；出于安全考虑跳过了 {skipped} 个"
   },
   "extractError": "无法解压“{name}”（{error}）",
+  "extractFirst": "现在无法直接从压缩包中打开。请先解压缩。",
   "opening": "正在打开“{name}”…",
   "loading": "正在载入…",
   "locked": "受密码保护",

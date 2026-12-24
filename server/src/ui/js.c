@@ -25,6 +25,9 @@
 #include "js_hands.h"
 #include "js_secfield.h"
 #include "js_brokersecret.h"
+#include "js_brokersafe.h"
+#include "js_safe.h"
+#include "../safe/safe.h"
 #include "../secret/secfield.h"
 #include "../secret/seckeep.h"
 #include "../hands/hands.h"
@@ -1475,6 +1478,7 @@ static void app_context(const char *app_id) {
     JS_SetPropertyStr(ctx, lord, "version", JS_NewString(ctx, LORD_VERSION));
     js_broker_register(ctx, lord, app_id);         /* fs/clipboard/perms through the broker + appId */
     js_vault_register_app(ctx, lord);              /* Passwords only: its own channel to lord-vault */
+    js_brokersafe_register(ctx, lord, app_id);     /* lord.safe's two calls for Passwords, through the broker (no other app has them) */
     js_brokersecret_register(ctx, lord);           /* lord.secret through the broker (the session refuses all but the system apps) */
     js_sys_register_app(ctx, lord);                /* lord.text (language, direction) and lord.image */
     js_wasm_register(ctx, g);                      /* WebAssembly for the app's loadWasm */
@@ -1916,6 +1920,32 @@ void js_disk_event(const char *what) {
     drain_jobs();
 }
 
+/* safes (safe/safe.h): globalThis.__lordSafe(id, what, json), and what the Passwords app asked the desktop for */
+void js_safe_event(int id, const char *what, const char *json) {
+    if (!ctx) return;
+    JSValueConst args[3] = { JS_NewInt32(ctx, id), JS_NewString(ctx, what), json ? JS_NewString(ctx, json) : JS_UNDEFINED };
+    JS_FreeValue(ctx, call_global("__lordSafe", 3, args));
+    JS_FreeValue(ctx, args[1]);
+    JS_FreeValue(ctx, args[2]);
+    drain_jobs();
+}
+void js_safe_ask(const char *kind, const char *path) {
+    if (!ctx) return;
+    JSValueConst args[2] = { JS_NewString(ctx, kind), JS_NewString(ctx, path) };
+    JS_FreeValue(ctx, call_global("__lordSafeAsk", 2, args));
+    JS_FreeValue(ctx, args[0]);
+    JS_FreeValue(ctx, args[1]);
+    drain_jobs();
+}
+/* in the Passwords app: globalThis.__lordSafeRows(json) */
+void js_brokersafe_rows(const char *json, size_t n) {
+    if (!ctx) return;
+    JSValueConst arg = JS_NewStringLen(ctx, json, n);
+    JS_FreeValue(ctx, call_global("__lordSafeRows", 1, &arg));
+    JS_FreeValue(ctx, arg);
+    drain_jobs();
+}
+
 void js_net_event(const char *what) {
     if (!ctx) return;
     if (!ctx) return;
@@ -1970,6 +2000,7 @@ void js_hw_event(const char *kind, const char *json) {
 void js_admin_event(int id, const char *kind, const char *text) {
     if (js_vm_admin_reply(id, kind, text)) return;
     if (js_hands_admin_reply(id, kind, text)) return;   /* user-verify's answer: Hands' grant (js_hands.c), never JS's */      /* Machines' vm-usb-allow: its descriptor is lord-vm's, not JS's */
+    if (safe_admin_reply(id, kind, text)) return;       /* safe-open and safe-close: the safe's own request (safe/safe.c) */
     if (js_androidstore_admin_reply(id, kind, text)) return;   /* android-app-install/-remove: the Store's job finishes in C */
     if (!ctx) return;
     JSValueConst args[3] = { JS_NewInt32(ctx, id), JS_NewString(ctx, kind), JS_NewString(ctx, text) };

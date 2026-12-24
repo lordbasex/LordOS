@@ -12,7 +12,7 @@ Copias automáticas de tu carpeta personal.
 ## Empezar
 
 1. En **Ajustes** de la app elegí el **destino**: un disco externo (mejor en ext4) o una carpeta.
-   Las copias se guardan en `LordOS-Copias`.
+   Las copias se guardan en `LordOS-Backups`.
 2. Elegí la **frecuencia**: cada hora, cada día, cada semana o a mano.
 3. **Copiar ahora** hace la primera.
 
@@ -27,13 +27,16 @@ Copias automáticas de tu carpeta personal.
 - Si se corta en el medio (se desconecta el disco, se apaga el equipo), la próxima sigue desde
   donde quedó.
 - **Exclusiones:** carpetas que no querés copiar. La caché y la Papelera nunca se copian.
+- **Cajas fuertes:** la que está abierta no se copia, porque es un disco en uso. La app dice cuáles son y de cuándo es la
+  última copia de cada una. Cerrala antes de la próxima copia. Lo que hay dentro de una caja fuerte abierta tampoco se copia.
 - Corre con tu usuario: no hace falta contraseña de administrador.
 
 ## Restaurar
 
 En **Copias** elegí la fecha y navegá como en Archivos. Podés **restaurar** un archivo, una
 carpeta o **todo**. Si el archivo ya existe, se guardan los dos (con «(restaurado)» en el nombre),
-salvo que elijas reemplazar.
+salvo que elijas reemplazar. Una caja fuerte abierta nunca se reemplaza: la restaurada queda al lado.
 
-Al terminar, un [aviso](help:notifications) te cuenta cómo fue. El cifrado de las copias todavía no
-está disponible: si lo necesitás, usá un disco cifrado.
+Al terminar, un [aviso](help:notifications) te cuenta cómo fue.
+
+Las copias se pueden cifrar con una frase: **Ajustes → Cifrado**, antes de la primera copia en ese destino.

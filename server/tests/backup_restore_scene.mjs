@@ -49,6 +49,23 @@ const kids = (p) => [...parents].filter(([c, q]) => q === p && inTree(c)).map(([
 const chainOf = (n) => { while (n && !styles.get(n)?.color) n = parents.get(n); return n; };
 
 check('the backup lists its file', shown(LONG) && shown('Soft'));
+// safes that were open (docs/ENCRYPTED-DISKS.md section 9): said under the last backup, each with its last copy
+{
+  const before = status, lately = Math.floor(Date.now() / 1000) - 30 * 86400;
+  status = { ...before, last: { when: 2, ok: 1, safesOpen: [{ name: 'Papers', copied: lately }, { name: 'New', copied: 0 }] } };
+  backupStatus.set(status);
+  await flush();
+  const lines = [...texts].filter(([id]) => inTree(id)).map(([, x]) => String(x));
+  check('an open safe is named, and since when', lines.some((x) => x.startsWith('Papers: open, not copied since ') && /\d/.test(x.slice(30)) && !x.includes('{')), lines.filter((x) => x.includes('Papers')).join('|'));
+  check('one never copied says so', shown(backupEn.safeOpenNever.replace('{name}', 'New')));
+  status = { ...before, state: 'running', last: status.last };
+  backupStatus.set(status);
+  await flush();
+  check('nothing about it while a backup runs', ![...texts].some(([id, x]) => inTree(id) && String(x).startsWith('Papers')));
+  status = before;
+  backupStatus.set(status);
+  await flush();
+}
 // the row of the file: its name's Text → the row; the icon box is the row's first child
 const row = parents.get(chainOf(nodes(LONG)[0]));
 const iconBox = kids(row).sort((a, b) => a - b)[0];

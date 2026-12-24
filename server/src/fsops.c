@@ -108,6 +108,8 @@ static const char *const protect[] = { "/.local/share/applications", "/.config/a
                                            "/.config/lordos/fwlists.txt",   /* their compiled entries, read by lord-netperm */
                                            "/.cache/lordos/fwlists",        /* their downloads: only lord-server writes them */
                                            "/.cache/lordos/web",            /* Web apps' own icons, shown as that app in the Dock: only lord.webapps (docs/WEBAPPS.md) */
+                                           "/.config/lordos/safes.json",    /* when each safe closes by itself: only the person, through lord.safe.setClosing (src/safe/safeconf.h) */
+                                           "/.config/lordos/safes.json.tmp", /* and the file it is written to first */
                                            "/.config/lordos/backup.json",   /* Backups: decides where the data goes */
                                            "/.config/lordos/mail",          /* Mail accounts and trusted certificates: only lord.mail.saveConfig (docs/MAIL.md) */
                                            "/.local/share/lordos/mail",     /* Mail cache: only lord-maild writes it */
@@ -215,7 +217,16 @@ static void seterrno(char *e, size_t n, int no) { if (e && n) lerr_set(e, n, "sy
 /* Moving a parent of a protected path takes the protected path with it, and a folder arriving under such a
  * name brings its own: neither may happen through rename, move, Trash or restore. RENAME_NOREPLACE: the
  * kernel refuses an existing target, with no gap between a check and the rename. */
+static int (*in_use)(const char *real);
+void fsops_set_in_use(int (*fn)(const char *real)) { in_use = fn; }
+static int (*waits)(const char *real);
+void fsops_set_waiting(int (*fn)(const char *real)) { waits = fn; }
+int fsops_waiting(const char *real) { return waits && waits(real); }
+int fsops_in_use(const char *real) { return in_use && in_use(real); }
+static int held(const char *real, char *err, size_t errlen) { if (!in_use || !in_use(real)) return 0; seterrno(err, errlen, errno = EBUSY); return 1; }
+
 int fsops_rename(const char *from, const char *to, char *err, size_t errlen) {
+    if (held(from, err, errlen)) return -1;
     if (fsops_protected(from) || fsops_protected(to) || fsops_protected_below(from) || fsops_protected_below(to)) {
         seterr(err, errlen, "fs.protected");
         return -1;
@@ -281,6 +292,15 @@ static int rm_tree_patient(const char *p) {
     rm_wait_ms = 0;
     errno = e;
     return r;
+}
+
+int fsops_drop(const char *real) {
+    char r[PATH_MAX];
+    struct stat st;
+    /* the folder itself, not one a link leads to (a link on the way, ~/.cache on another disk, is the person's own) */
+    if (lstat(real, &st)) return errno == ENOENT ? 0 : -1;
+    if (!S_ISDIR(st.st_mode) || !realpath(real, r) || !fsops_allowed(r) || !strcmp(r, home) || !strcmp(r, media1) || !strcmp(r, media2) || fsops_protected(r) || fsops_protected_below(r)) { errno = EPERM; return -1; }
+    return rm_tree(r);
 }
 
 /* ---- copy / move ---- */
@@ -597,6 +617,7 @@ static void *job_main(void *arg) {
 
 int fsjob_start(const char *src, const char *dst, int move, char *err, size_t errlen) {
     struct stat st;
+    if (move && held(src, err, errlen)) return -1;
     if ((move && fsops_protected_below(src)) || fsops_protected_below(dst)) { seterr(err, errlen, "fs.protected"); return -1; }
     /* a Cloud account or a network share (from the mount table, without touching the paths): the lstat calls go to
      * the job's thread (job_main), so a missing name's lookup never waits on the server here */
@@ -749,12 +770,13 @@ static int trash_put(int dirfd, const char *from, const char *real, char *destou
     return 0;
 }
 
-int fstrash_put(const char *real, char *err, size_t errlen) { return trash_put(AT_FDCWD, real, real, NULL, 0, err, errlen); }
+int fstrash_put(const char *real, char *err, size_t errlen) { return held(real, err, errlen) ? -1 : trash_put(AT_FDCWD, real, real, NULL, 0, err, errlen); }
 
 /* (Cleaner) The same Trash, for a name in an already open folder: a folder swapped for a link after
  * the caller checked it can't redirect the move. */
 int fstrash_put_at(int dirfd, const char *name, const char *real, char *dest, size_t destn, char *err, size_t errlen) {
     if (strchr(name, '/')) { seterr(err, errlen, "sys.badArgument"); errno = EINVAL; return -1; }
+    if (held(real, err, errlen)) return -1;
     return trash_put(dirfd, name, real, dest, destn, err, errlen);
 }
 
@@ -903,6 +925,7 @@ int fstrash_restore(const char *id, char *err, size_t errlen) {
     if (fsops_protected(dest) || fsops_protected_below(dest)) { seterr(err, errlen, "fs.protected"); return -1; }
     struct stat st;
     if (!lstat(dest, &st)) { seterr(err, errlen, "fs.trashRestoreExists"); return -1; }
+    if (fsops_waiting(dest) || fsops_waiting(id)) { seterr(err, errlen, "fs.waiting"); return -1; }
     if (rename(id, dest)) { seterrno(err, errlen, errno); return -1; }
     char info[PATH_MAX * 2];
     pathf(info, sizeof info, "%s/info/%s.trashinfo", dir, name);
@@ -913,6 +936,7 @@ int fstrash_restore(const char *id, char *err, size_t errlen) {
 int fstrash_remove(const char *id, char *err, size_t errlen) {
     char dir[PATH_MAX], name[NAME_MAX + 16];
     if (trash_id(id, dir, sizeof dir, name, sizeof name)) { seterr(err, errlen, "fs.notInTrash"); return -1; }
+    if (fsops_waiting(id)) { seterr(err, errlen, "fs.waiting"); return -1; }
     if (rm_tree(id)) { seterrno(err, errlen, errno); return -1; }
     char info[PATH_MAX * 2];
     pathf(info, sizeof info, "%s/info/%s.trashinfo", dir, name);
@@ -924,6 +948,7 @@ int fstrash_empty(void) {
     TrashDirs *t = trash_dirs();
     int n = 0;
     for (int i = 0; i < t->n; i++) {
+        if (fsops_waiting(t->dirs[i])) continue;
         char files[PATH_MAX + 8], infos[PATH_MAX + 8];
         pathf(files, sizeof files, "%s/files", t->dirs[i]);
         pathf(infos, sizeof infos, "%s/info", t->dirs[i]);
@@ -1401,7 +1426,7 @@ int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_
     if ((size_t)snprintf(out, n, "%s/%s", rdir, base) >= n) return -1;
     if (dir && (size_t)snprintf(dir, dn, "%s", rdir) >= dn) return -1;
     if (fsops_protected(out)) return -2;
-    return 0;
+    return fsops_waiting(out) ? -3 : 0;
 }
 
 int fsops_name_too_long(const char *path) {
@@ -1558,33 +1583,59 @@ int fsops_copy_marks(int in, int out) {
     return 0;
 }
 
-static char mark_v[4][256];
-static ssize_t mark_n[4];
-static int mark_count;
-static int mark_one(const char *p, const struct stat *st, int flag, struct FTW *f) {
-    (void)f;
-    if (flag != FTW_F && flag != FTW_D && flag != FTW_DP) return 0;
-    if (!S_ISREG(st->st_mode) && !S_ISDIR(st->st_mode)) return 0;
-    int fd = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK | (S_ISDIR(st->st_mode) ? O_DIRECTORY : 0));
-    if (fd < 0) return 0;
-    int ok = 1;
-    for (int i = 0; i < 4; i++) if (mark_n[i] > 0 && fsetxattr(fd, MARKS[i], mark_v[i], (size_t)mark_n[i], 0)) ok = 0;
-    close(fd);
-    mark_count += ok;
+int fsops_marks_read(int fd, FsMarks *m) {
+    memset(m, 0, sizeof *m);
+    for (int i = 0; i < FS_MARKS; i++) {
+        m->n[i] = fgetxattr(fd, MARKS[i], m->v[i], sizeof m->v[i]);
+        if (m->n[i] >= 0) continue;
+        int none = errno == ENODATA || errno == ENOTSUP || errno == EPERM;      /* EPERM: not a file or a folder */
+        m->n[i] = 0;
+        if (i || none) continue;                                                /* the others only say where from; one that is too long is left */
+        if (errno != ERANGE) return -1;
+        m->v[0][0] = '1'; m->n[0] = 1;                                          /* it is there, with something else in it */
+    }
+    return m->n[0] > 0 ? (m->on = 1) : 0;
+}
+
+static int marks_fd(int fd, const FsMarks *m) {
+    for (int i = 0; i < FS_MARKS; i++) if (m->n[i] > 0 && fsetxattr(fd, MARKS[i], m->v[i], (size_t)m->n[i], 0)) return -1;
     return 0;
 }
-int fsops_inherit_marks(const char *src, const char *dest) {
-    int in = open(src, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
-    if (in < 0) return 0;
-    for (int i = 0; i < 4; i++) mark_n[i] = fgetxattr(in, MARKS[i], mark_v[i], sizeof mark_v[i]);
-    close(in);
-    if (mark_n[0] <= 0) return 0;
-    struct stat st;
-    if (lstat(dest, &st)) return -1;
-    mark_count = 0;
-    nftw(dest, mark_one, 16, FTW_PHYS | FTW_MOUNT);
-    return mark_count;
+
+static int marks_walk(int dir, dev_t dev, const FsMarks *m, int depth) {
+    if (depth > 80) { errno = ELOOP; return -1; }                               /* lord-doc makes 64 at most */
+    if (marks_fd(dir, m)) return -1;
+    int fd = openat(dir, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC), r = 0;
+    DIR *d = fd < 0 ? NULL : fdopendir(fd);
+    if (!d) { if (fd >= 0) close(fd); return -1; }
+    struct dirent *e;
+    for (errno = 0; !r && (e = readdir(d)); errno = 0) {
+        struct stat st;
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        if (fstatat(dir, e->d_name, &st, AT_SYMLINK_NOFOLLOW)) { r = -1; break; }
+        if (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode)) continue;             /* a link has no mark, and what it leads to isn't the archive's */
+        int f = openat(dir, e->d_name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+        if (f < 0 || fstat(f, &st)) r = -1;
+        else if (st.st_dev != dev) { }
+        else r = S_ISDIR(st.st_mode) ? marks_walk(f, dev, m, depth + 1) : marks_fd(f, m);
+        int er = errno;
+        if (f >= 0) close(f);
+        errno = er;
+        if (r) break;
+    }
+    int er = errno;
+    if (!r && er) r = -1;                                                       /* the folder couldn't be read to its end */
+    closedir(d);
+    errno = er;
+    return r;
 }
+
+int fsops_marks_set(int dir, const FsMarks *m) {
+    struct stat st;
+    if (!m->on) return 0;
+    return fstat(dir, &st) ? -1 : marks_walk(dir, st.st_dev, m, 0);
+}
+int fsops_marks_one(int fd, const FsMarks *m) { return m->on ? marks_fd(fd, m) : 0; }
 
 /* a mark's text shown as it is: printable, no control or bidi characters (anyone who can write the file can set it) */
 static int mark_plain(const char *s, size_t n) {

@@ -18,6 +18,8 @@
     "one": "{count} macchina era in esecuzione: i suoi dischi in questo backup sono quelli del precedente",
     "other": "{count} macchine erano in esecuzione: i loro dischi in questo backup sono quelli del precedente"
   },
+  "safeOpen": "{name}: aperta, non copiata. Ultima copia: {when}",
+  "safeOpenNever": "{name}: aperta, mai copiata. Chiudila perché entri nel prossimo backup.",
   "todayAt": "oggi alle {time}",
   "now": "Esegui backup ora",
   "pause": "Pausa",

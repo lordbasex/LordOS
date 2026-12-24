@@ -8,6 +8,8 @@ import { PackIcon } from './appskins.jsx';
 import { folderKindMap, folderKindOf } from './folderkinds.js';
 import { folderGlyphPixels } from './folderglyphs.js';
 import * as fs from './fs.js';
+import { isSafeEntry, isOpenState } from './safemodel.js';
+import { safesAvailable, useSafes } from './safe.js';
 
 // The special folders (GitHub #303, sdk/folderkinds.js): the home folder's user-dirs.dirs and folders, read again at
 // most every 5 s (a folder renamed in Settings or by xdg-user-dirs-update shows its glyph on the next look).
@@ -105,6 +107,7 @@ export function EntryIcon({ e, size, dark, thumb = true, tint }) {
   if (e.netWay?.mode === 'share') return <FolderGlyph size={size} />;
   if (e.netHost || e.netWay) return <ComputerGlyph size={size} way={!!e.netWay} />;
   if (e.Icon) return <e.Icon size={size} />;
+  if (isSafeEntry(e) && safesAvailable()) return <SafeFileIcon path={e.path} size={size} />;
   const kind = kindOf(e);
   const fk = kind === 'folder' ? (e.folderKind !== undefined ? e.folderKind : folderKindAt(e.path)) : null;
   if (kind === 'folder' && e.locked) {
@@ -186,4 +189,58 @@ export function DriveGlyph({ color, size = 14 }) {
       </View>
     </View>
   );
+}
+
+// ---- safes (docs/ENCRYPTED-DISKS.md; only where safesAvailable()) ----
+// A padlock of one color, closed or with its shackle swung open. Drawn left to right in every language.
+export function LockGlyph({ color, size = 12, open }) {
+  const s = size, line = Math.max(1, Math.round(s * 0.13));
+  return (
+    <View style={{ width: s, height: s, alignItems: 'center', justifyContent: 'flex-end', direction: 'ltr' }}>
+      <View style={{ position: 'absolute', top: 0, left: s * (open ? 0.42 : 0.24), width: s * 0.52, height: s * 0.62, borderRadius: s * 0.26, border: `${line}px solid ${color}` }} />
+      <View style={{ width: s * 0.78, height: s * 0.54, borderRadius: Math.max(1, s * 0.12), backgroundColor: color }} />
+    </View>
+  );
+}
+
+// a safe in one color, for the sidebar (as DriveGlyph): the box, its dial and its feet
+export function SafeGlyph({ color, size = 14 }) {
+  const s = size, dial = Math.max(4, Math.round(s * 0.36));
+  return (
+    <View style={{ width: s, height: s, alignItems: 'center' }}>
+      <View style={{ width: s, height: Math.round(s * 0.88), borderRadius: 3, border: `2px solid ${color}`, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: dial, height: dial, borderRadius: dial / 2, backgroundColor: color }} />
+      </View>
+      <View style={{ width: s * 0.7, height: 2, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <View style={{ width: 3, height: 2, backgroundColor: color }} />
+        <View style={{ width: 3, height: 2, backgroundColor: color }} />
+      </View>
+    </View>
+  );
+}
+
+// A .safe file: a steel safe with its dial, and the lock as a badge: closed, or open in green. Drawn left to right.
+export function SafeIcon({ size: s, open }) {
+  const w = s * 0.82, h = s * 0.74, b = Math.max(9, s * 0.38), spoke = Math.max(1, s * 0.03), dial = s * 0.34, rim = Math.max(1, s * 0.03);
+  return (
+    <View style={{ width: s, height: s, alignItems: 'center', justifyContent: 'center', direction: 'ltr' }}>
+      <View style={{ width: w, height: h, borderRadius: s * 0.1, background: 'linear-gradient(180deg, #a9b6c9, #64748f)', border: `${Math.max(1, s * 0.02)}px solid rgba(20,30,50,0.35)`, alignItems: 'center', justifyContent: 'center' }}>
+        {s >= 24 ? <View style={{ position: 'absolute', left: w * 0.09, top: h * 0.1, right: w * 0.09, bottom: h * 0.1, borderRadius: s * 0.06, border: `${Math.max(1, s * 0.018)}px solid rgba(255,255,255,0.45)` }} /> : null}
+        <View style={{ width: dial, height: dial, borderRadius: dial / 2, backgroundColor: '#e8edf5', border: `${rim}px solid #46546d`, alignItems: 'center', justifyContent: 'center' }}>
+          {s >= 24 ? <View style={{ position: 'absolute', left: dial / 2 - rim - s * 0.1, top: dial / 2 - rim - spoke / 2, width: s * 0.2, height: spoke, backgroundColor: '#46546d' }} /> : null}
+          {s >= 24 ? <View style={{ position: 'absolute', left: dial / 2 - rim - spoke / 2, top: dial / 2 - rim - s * 0.1, width: spoke, height: s * 0.2, backgroundColor: '#46546d' }} /> : null}
+        </View>
+      </View>
+      <View style={{ width: w * 0.74, height: s * 0.05, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <View style={{ width: s * 0.12, height: s * 0.05, backgroundColor: '#46546d' }} />
+        <View style={{ width: s * 0.12, height: s * 0.05, backgroundColor: '#46546d' }} />
+      </View>
+      <View style={{ position: 'absolute', right: s * 0.02, bottom: s * 0.02, width: b, height: b, borderRadius: b / 2, backgroundColor: open ? '#24a148' : '#2f3646', border: `${Math.max(1, s * 0.025)}px solid #ffffff`, alignItems: 'center', justifyContent: 'center' }}>
+        <LockGlyph color="#ffffff" size={b * 0.52} open={open} />
+      </View>
+    </View>
+  );
+}
+function SafeFileIcon({ path, size }) {
+  return <SafeIcon size={size} open={isOpenState(useSafes()[path])} />;
 }

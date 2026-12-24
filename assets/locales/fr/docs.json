@@ -32,6 +32,7 @@
     "other": "Extrait dans « {name} » ({count} fichiers) ; {skipped} ignorés par sécurité"
   },
   "extractError": "Impossible d’extraire « {name} » ({error})",
+  "extractFirst": "Impossible d’ouvrir ceci depuis l’archive pour le moment. Extrayez d’abord l’archive.",
   "opening": "Ouverture de « {name} »…",
   "loading": "Chargement…",
   "locked": "protégé par mot de passe",
