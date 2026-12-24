@@ -336,7 +336,21 @@ other programs were reading it. Two things together:
 since the first release (0.8.0). Now nothing of Backups reads a disk on the main thread and the mutex is never held across
 one (docs/SYSTEM.md, "Scheduling, priority and battery"); until the disk answers, Backups says "Checking the disk…".
 
-@@TABLE@@
+A whole headless session on a disk that takes 4 s for every read and write (dm-delay, nothing of it cached;
+`tests/backup_slowdisk_vm.sh` in a virtual machine), while a client keeps asking lord-server's main thread for something that
+needs no disk. The slowest answer is how long the desktop stood still:
+
+| | Before | After |
+|---|---|---|
+| Sign-in: the first answer after lord-server starts | 16.7 s | 1.0 s (the session starting) |
+| Sign-in, the seconds after it | 23 ms | 15 ms |
+| A backup | 1.4 s | 0.29 s |
+| A restore | 20.4 s | 0.12 s |
+| A disk that never answers | still stopped after 4 minutes | 85 ms |
+| The disk pulled out | not reached | 23 ms (an earlier run) |
+
+Each answer includes starting the client's process, on a computer that was busy with other work (load 22 to 26 on 20 threads); the
+stall detector logged nothing over 100 ms in the runs after the change.
 
 The rule it leaves: **a mutex the main thread takes guards memory, and nobody holds it while waiting** for a disk, a bus, the
 network or the log. A lowest-priority thread makes it worse: whoever it keeps waiting inherits its place in the queue.

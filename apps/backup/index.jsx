@@ -11,7 +11,7 @@ import {
   useSettings, menuBarPrefs, menuBarPatch,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { exclusionFor, addExclusion, restoreTarget, baseName, within, destPlace, openSafes, lastDays } from './model.js';
+import { exclusionFor, addExclusion, restoreTarget, baseName, within, destPlace, openSafes, lastDays, wrongFiles, wrongIn } from './model.js';
 
 // ---- icon: a clock with a returning arrow (drawn with View) ----
 export function Icon({ size }) {
@@ -41,6 +41,8 @@ const when = (sec) => {
   return same ? tr('backup.todayAt', { time: formatTime(d) }) : `${formatDate(d, 'short')} ${formatTime(d)}`;
 };
 const since = (sec) => (lastDays(sec, Date.now() / 1000) ? `${weekdayName(new Date(sec * 1000).getDay(), false)} ${formatTime(new Date(sec * 1000))}` : when(sec));
+// a backup's name is its local time: 2026-12-24-101500 → seconds
+const idTime = (id) => { const m = /^(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)(\d\d)$/.exec(id); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() / 1000 : 0; };
 // a name in another script at the start of a line would turn a right-to-left line around: kept apart (Unicode's isolate)
 const apart = (name) => (direction() === 'rtl' ? `\u2068${name}\u2069` : name);
 // code lines from C (backup.c, errcode.h) → translated text; anything else is shown as is
@@ -128,6 +130,7 @@ function Header({ st }) {
   const [err, setErr] = useState('');
   const running = st && (st.state === 'running' || st.state === 'paused');
   const p = st?.progress || {};
+  const bad = wrongFiles(st?.check);
   let line;
   if (!st) line = tr('backup.unavailable');
   else if (!st.dest) line = tr('backup.noDest');
@@ -156,6 +159,15 @@ function Header({ st }) {
           {/* safes that were open: a disk in use isn't copied (docs/ENCRYPTED-DISKS.md section 9) */}
           {!running ? openSafes(st?.last).map((s, i) => (
             <Label key={i} size={typeScale.callout} style={{ color: th.mode === 'dark' ? '#d29922' : '#8a5a00' }}>{tr(s.key, { name: apart(s.name), when: s.copied ? since(s.copied) : '' })}</Label>
+          )) : null}
+          {/* encrypted backups made wrong before 0.8.10.5 (docs/SYSTEM.md): said, never changed by themselves */}
+          {!running && bad ? (bad.running ? <Label dim size={typeScale.callout}>{tr('backup.check.running', { count: formatNumber(bad.count, 0) })}</Label> : (
+            <View style={{ gap: 2, paddingTop: spacing.xs }}>
+              <Label size={typeScale.callout} weight={600} style={{ color: '#e5534b' }}>{bad.exposed ? tr('backup.check.title') : errText('backup.verifyFailed')}</Label>
+              {bad.lines.map((l) => <Label key={l.key} size={typeScale.callout}>{tr(l.key, { count: formatNumber(l.count, 0) })}</Label>)}
+              <Label dim size={typeScale.callout} style={{ lineHeight: 1.35 }}>{tr('backup.check.where', { list: bad.ids.slice(0, 6).map((id) => when(idTime(id))).join(' · ') + (bad.ids.length > 6 || bad.more ? ' …' : '') })}</Label>
+              {bad.exposed ? <Label dim size={typeScale.callout} style={{ lineHeight: 1.35 }}>{tr('backup.check.what')}</Label> : null}
+            </View>
           )) : null}
           {err ? <Label size={typeScale.callout} style={{ color: '#e5534b' }}>{err}</Label> : null}
         </View>
@@ -573,6 +585,8 @@ function Browser({ st }) {
         </ScrollView>
         <View style={{ paddingHorizontal: spacing.l, paddingVertical: spacing.m, gap: spacing.s }}>
           <Hairline edge="top" />
+          {wrongIn(st?.check, sel).map((l) => <Label key={l.key} size={typeScale.callout} style={{ color: '#e5534b' }}>{tr(l.key, { count: formatNumber(l.count, 0) })}</Label>)}
+          {rr && rr.done && rr.id === sel && rr.emptyKey > 0 ? <Label size={typeScale.callout} dim>{tr('backup.check.empty', { count: formatNumber(rr.emptyKey, 0) })}</Label> : null}
           {restoring ? <Label size={typeScale.callout} dim style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {tr('backup.restoringItem', { index: rr.index, count: rr.count, name: baseName(rr.current) })}</Label> : null}
           {rr && rr.done && rr.id === sel ? (

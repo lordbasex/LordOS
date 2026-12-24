@@ -14,6 +14,7 @@
   "help.battery": "wstrzymuj kopie, gdy komputer działa na baterii",
   "help.unlock": "wpisz hasło zaszyfrowanych kopii na tę sesję; --create włącza szyfrowanie w miejscu docelowym bez kopii",
   "help.lock": "zapomnij hasło, dopóki nie zostanie wpisane ponownie",
+  "help.check": "czy zaszyfrowane kopie są zaszyfrowane jak należy? Czeka na sprawdzenie po odblokowaniu (kod wyjścia 1, gdy coś jest nie tak)",
   "help.backup": "BACKUP to nazwa kopii (2026-11-29-101500), „latest” lub początek nazwy, gdy pasuje tylko jedna.",
   "help.path": "PATH to plik lub folder twojego folderu domowego: względnie do niego, ~/… lub pełna ścieżka.",
   "help.session": "Wszystko robi twoja działająca sesja LordOS, tak jak aplikacja Kopie zapasowe. Bez sesji status, list, ls i exclude list odczytują miejsce docelowe bez zmieniania go.",

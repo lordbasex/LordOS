@@ -19,3 +19,11 @@ build/backup-enc-test: tests/backup_enc_test.c src/backup/backup.c $(BKDISK_SRC)
 	$(CC) $(CPPFLAGS) -isystem ../third_party/monocypher $(CFLAGS) $(WARN) -std=gnu11 $(patsubst %,-Wl$(bkdisk_comma)--wrap=%,open stat opendir fsops_allowed) \
 		-o $@ tests/backup_enc_test.c $(BKDISK_SRC) build/obj/vault/monocypher.o -lpthread
 	./$@ || { rm -f $@; exit 1; }
+
+# Encrypted backups made wrong before 0.8.10.5 (tests/backup_check_test.c): found, got back, and right in the next backup
+test: build/backup-check-test
+build/backup-check-test: tests/backup_check_test.c src/backup/backup.c $(BKDISK_SRC) src/backup/backup.h src/backup/engine.h src/backup/crypt.h src/fsops.h build/obj/vault/monocypher.o
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -isystem ../third_party/monocypher $(CFLAGS) $(WARN) -std=gnu11 -Wl,--wrap=fsops_allowed \
+		-o $@ tests/backup_check_test.c $(BKDISK_SRC) build/obj/vault/monocypher.o -lpthread
+	./$@ || { rm -f $@; exit 1; }

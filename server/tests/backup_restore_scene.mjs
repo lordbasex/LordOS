@@ -113,6 +113,26 @@ check('Restore restores that file', JSON.stringify(restored) === `[["s1","${LONG
   check('then the last backup again', shown(backupEn.never) && !shown(backupEn.checking));
 }
 
+// encrypted backups that an earlier version left wrong (docs/SYSTEM.md): what, how many, in which backups, what to do
+{
+  const before = status;
+  status = { ...before, check: { state: 'done', files: 40, clear: 13, empty: 1234, unknown: 0, errors: 0, count: 2,
+    backups: [{ id: 's1', clear: 0, empty: 5, unknown: 0 }, { id: '2026-11-20-101500', clear: 13, empty: 0, unknown: 0 }] } };
+  globalThis.__lordBackup(status);
+  await flush();
+  const lines = () => [...texts].filter(([id]) => inTree(id)).map(([, x]) => String(x));
+  const has = (key, n) => lines().some((x) => x.startsWith(backupEn[key].split('{count}')[0]) && x.replace(/\D/g, '') === String(n));
+  check('wrong files: how many of each', shown(backupEn['check.title']) && has('check.clear', 13) && has('check.empty', 1234), lines().slice(0, 12).join('/'));
+  check('…what to do', shown(backupEn['check.what']));
+  check('…and in the backup that is open, its own', has('check.empty', 5));
+  check('…none that no key opens', !lines().some((x) => x.startsWith(backupEn['check.broken'].split('{')[0])));
+  status = { ...before, check: { state: 'done', files: 40, clear: 0, empty: 0, unknown: 0, errors: 0, count: 0, backups: [] } };
+  globalThis.__lordBackup(status);
+  await flush();
+  check('all right: nothing said', !shown(backupEn['check.title']) && !shown(backupEn['check.what']));
+  status = before;
+}
+
 // ---- several rows (#231) ----
 const keyMod = async (flags) => { globalThis.__lordKey(flags ? 29 : 29, flags ? 1 : 0, flags & 1 ? 'Shift' : 'Control', '', '', flags); await flush(); };
 const rowOf = (name) => parents.get(chainOf(nodes(name)[0]));

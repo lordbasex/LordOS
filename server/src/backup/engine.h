@@ -66,6 +66,9 @@ struct BkRun {
     /* 32-byte key if the destination is encrypted (crypt.h), or NULL. bk_snapshot asks the destination itself before it
      * writes anything: without the key of its encryption.json, or when that can't be read, it doesn't run */
     const uint8_t *key;
+    /* 1: that file of a backup (device, inode) isn't encrypted as it should be (bk_check): never linked again, the home's is
+     * copied instead. NULL: none is known */
+    int (*wrong)(dev_t dev, ino_t ino);
     /* Reads a machine.json (text, len bytes): *backup = 0 for "backup": false, name (n bytes) its
      * "name". Returns 0, or -1 if it is not a valid machine.json (the machine is then backed up).
      * NULL: every machine is backed up and named after its folder (backup.c passes bk_vm_meta). */
@@ -106,12 +109,33 @@ int  bk_delete(const char *machine, const char *id);
  * where lord.fs refuses to (fsops_protected) nor outside its roots (fsops_allowed). */
 typedef struct {
     uint64_t files, bytes, kept_both, replaced, skipped, errors;
+    uint64_t empty;                     /* of files: the ones only the empty key opened (crypt.h bkc_rescue_fd); none replaced anything */
     volatile int *cancel;
     const uint8_t *key;                 /* to decrypt (encrypted destination), or NULL */
     char error[256];
 } BkRestore;
 int  bk_restore(const char *machine, const char *id, const char *rel, const char *base,
                 int replace, const char *suffix, BkRestore *out);
+
+/* Looks at every file of an encrypted destination's backups (crypt.h bkc_probe_fd), each inode once however many backups share
+ * it, and changes nothing. `after`: backups up to that name are known to be right ("" : none). Interrupted runs are looked at
+ * too, for the next one links from them. 0 done, 1 cancelled, -1 no memory. between: called for every file; != 0 stops */
+typedef struct { char id[BK_ID_LEN]; uint64_t clear, empty, unknown; } BkCheckOne;
+typedef struct {
+    const char *machine, *after;
+    const uint8_t *key;
+    int (*between)(void);
+    /* output */
+    uint64_t files, clear, empty, unknown, errors;      /* files, each counted once; errors: couldn't be read */
+    BkCheckOne *backups;                                /* the ones with something wrong, oldest first */
+    int nbackups;
+    struct { dev_t dev; ino_t ino; } *wrong;            /* sorted: bk_check_wrong */
+    size_t nwrong;
+    char through[BK_ID_LEN];                            /* the newest backup looked at */
+} BkCheck;
+int  bk_check(BkCheck *c);
+int  bk_check_wrong(const BkCheck *c, dev_t dev, ino_t ino);
+void bk_check_free(BkCheck *c);
 
 /* Safe rel: relative, no "..", ".", "//" or control characters. "" is valid. */
 int  bk_rel_valid(const char *rel);

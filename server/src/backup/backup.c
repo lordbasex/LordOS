@@ -61,6 +61,7 @@
 #define LOOK_RUNNING 10.0               /* s between looks while a backup copies (the free space goes down) */
 #define LOOK_QUIET_MS 300               /* a run waits this long for its look before the page says "checking the disk" */
 #define LOOKS_MAX 8                     /* threads looking at destinations or checking one, stuck ones included */
+#define CHECK_NAMED 32                  /* backups with wrong files named in the status */
 #define LS_SLOTS 6                      /* folders of backups being read or just read */
 #define LS_KEEP 30.0                    /* s a folder's listing is kept for whoever asked */
 
@@ -116,7 +117,7 @@ _Static_assert(BACKUP_RESTORE_MAX == BK_RESTORE_MAX, "backup.h and engine.h agre
 #define RRES_FAILED 8                       /* the items that failed, named in the status (the rest only counted) */
 static struct {
     int done, ok, count, index, nfailed;
-    uint64_t files, kept, replaced, skipped, errors;
+    uint64_t files, kept, replaced, skipped, errors, empty;
     char error[256], id[BK_ID_LEN], cur[PATH_MAX / 2];
     struct { char rel[PATH_MAX / 2], error[256]; } failed[RRES_FAILED];
 } rres;
@@ -142,6 +143,11 @@ static unsigned wakes, reads;               /* wake() calls; the list or a folde
 static struct { int pending, done, ok, run, seq; char dest[PATH_MAX], error[160]; } choice;
 static struct Ls { int st, gen, enc; char id[BK_ID_LEN], *rel, machine[PATH_MAX], *json, err[160]; double at; } lss[LS_SLOTS];
 enum { LS_FREE, LS_READING, LS_READY };
+/* Are the encrypted backups encrypted as they should be? (check_run: once per unlock, on its own lowest-priority thread;
+ * docs/SYSTEM.md, "Backups made wrong before 0.8.10.5") */
+static struct { int st, gen, stop; uint64_t files; BkCheck r; } chk;
+enum { CHK_NONE, CHK_RUNNING, CHK_DONE };
+static uint8_t chk_key[BKC_KEY];
 
 /* snprintf for paths: if it does not fit, leaves the string empty and returns -1 */
 __attribute__((format(printf, 3, 4)))
@@ -187,6 +193,8 @@ static void emit(void) { if (efd >= 0) { uint64_t one = 1; if (write(efd, &one, 
  * away from mu is seen before it sleeps (wait_for) */
 static void wake(void) { wakes++; pthread_cond_broadcast(&cv); }
 
+static void check_go(void);
+static void check_forget(void);
 static int disk_known(void) { return disk.gen == dest_gen ? disk.known : 0; }
 static long look(void);
 
@@ -450,7 +458,7 @@ static void *look_main(void *arg) {
         if (avail && !enc && have_key) {
             uint8_t mine[16];
             bkc_check(key, mine);
-            if (memcmp(mine, chk, sizeof mine)) { bkc_wipe(key, sizeof key); have_key = 0; }     /* another disk in its place */
+            if (memcmp(mine, chk, sizeof mine)) { bkc_wipe(key, sizeof key); have_key = 0; check_forget(); }     /* another disk in its place */
         }
         news = disk.known < 2 || dest_enc != was || disk.doubt != doubt || save;
         if (disk.known < 2) reads++;
@@ -461,6 +469,7 @@ static void *look_main(void *arg) {
         if (!last_ok && n) last_ok = bk_id_time(disk.ids[n - 1]);
         disk.seq = seq;
         disk.at = now_s();
+        check_go();
         if (look_tell && seq >= look_tell) { look_tell = 0; news = 1; }
         if (news) emit();
         wake();
@@ -504,6 +513,7 @@ static void set_dest(const char *dest) {
     bkc_wipe(key, sizeof key);           /* the key belonged to another destination */
     have_key = 0;
     dest_enc = 0;
+    check_forget();
     reads++;
     look();
 }
@@ -535,6 +545,92 @@ static void *check_main(void *arg) {
     if (mine && !r) save_config();
     if (mine) emit();
     return NULL;
+}
+
+/* ---- the check of the encrypted backups ---- */
+
+/* between two files, without mu: how far it got, whether to go on, and out of the way of a backup, a restore or the battery */
+static int check_between(void) {
+    static double said, asked;
+    for (int batt = 0;;) {
+        pthread_mutex_lock(&mu);
+        int stop = chk.stop, wait = batt || state == S_RUNNING || state == S_RESTORING || state == S_DELETING, ask = cfg.battery_pause;
+        if (!wait) chk.files++;
+        double t = now_s();
+        if (!stop && !wait && t - said > 2) { said = t; emit(); }
+        pthread_mutex_unlock(&mu);
+        if (stop) return 1;
+        if (ask && t - asked > (batt ? 30 : 5)) { asked = t; batt = on_battery(); if (batt) continue; }
+        else if (!ask) batt = 0;
+        if (!wait) return 0;
+        struct timespec ts = { 1, 0 };
+        nanosleep(&ts, NULL);
+    }
+}
+
+static void lowest(void) {
+    pid_t tid = (pid_t)syscall(SYS_gettid);
+    const char *np = getenv("LORD_BACKUP_NOPRIO");
+    if (np && !strcmp(np, "1")) return;
+    setpriority(PRIO_PROCESS, (id_t)tid, 19);
+    /* IOPRIO_WHO_PROCESS = 1, IOPRIO_CLASS_IDLE = 3 (<< 13) */
+    syscall(SYS_ioprio_set, 1, (int)tid, 3 << 13);
+}
+
+static void *check_run(void *arg) {
+    int gen = (int)(intptr_t)arg;
+    char machine[PATH_MAX], after[BK_ID_LEN] = "";
+    uint8_t k[BKC_KEY];
+    quiet_thread();
+    lowest();
+    pthread_mutex_lock(&mu);
+    int ok = gen == dest_gen && !chk.stop && !machine_dir(&cfg, machine, sizeof machine);
+    memcpy(k, chk_key, sizeof k);
+    pthread_mutex_unlock(&mu);
+    if (ok && (bkc_checked_read(machine, after, sizeof after, k) || !bk_id_valid(after))) after[0] = 0;
+    BkCheck c = { .machine = machine, .after = after, .key = k, .between = check_between };
+    int r = ok ? bk_check(&c) : 1;
+    /* all right: the next session only looks at what came after. (Found wrong, it is looked for again: they may be deleted) */
+    if (!r && !c.nwrong && !c.errors && c.through[0] && strcmp(c.through, after)) bkc_checked_write(machine, c.through, k);
+    bkc_wipe(k, sizeof k);
+    pthread_mutex_lock(&mu);
+    bkc_wipe(chk_key, sizeof chk_key);
+    bk_check_free(&chk.r);
+    if (r || chk.stop || gen != dest_gen) { bk_check_free(&c); chk.st = CHK_NONE; }
+    else { chk.r = c; chk.r.machine = chk.r.after = NULL; chk.r.key = NULL; chk.st = CHK_DONE; chk.gen = gen; chk.files = c.files; }
+    int again = r > 0 || chk.stop;          /* Lock and unlock again meanwhile */
+    chk.stop = 0;
+    if (again) check_go();
+    int told = chk.st == CHK_DONE && chk.r.nwrong;
+    unsigned long long n[4] = { c.files, c.clear, c.empty, c.unknown };
+    emit();
+    pthread_mutex_unlock(&mu);
+    if (told) fprintf(stderr, "backup: checked %llu files of the encrypted backups: %llu in the clear, %llu with an empty key, %llu that no key opens\n", n[0], n[1], n[2], n[3]);
+    return NULL;
+}
+
+/* starts it when there is something to look at and the key to look with (with mu held) */
+static void check_go(void) {
+    if (chk.st != CHK_NONE || !have_key || !dest_enc || disk_known() < 2 || disk.doubt || !disk.n) return;
+    memcpy(chk_key, key, sizeof chk_key);
+    chk.stop = 0;
+    chk.files = 0;
+    if (detached(check_run, (void *)(intptr_t)dest_gen)) bkc_wipe(chk_key, sizeof chk_key);
+    else chk.st = CHK_RUNNING;
+}
+
+/* locked, or another destination (with mu held). What was found stays while it is the same destination */
+static void check_forget(void) {
+    if (chk.st == CHK_RUNNING) chk.stop = 1;
+    else if (chk.st == CHK_DONE) { bk_check_free(&chk.r); chk.st = CHK_NONE; }
+}
+
+/* the engine asks about each file it would link (without mu) */
+static int known_wrong(dev_t dev, ino_t ino) {
+    pthread_mutex_lock(&mu);
+    int r = chk.st == CHK_DONE && bk_check_wrong(&chk.r, dev, ino);
+    pthread_mutex_unlock(&mu);
+    return r;
 }
 
 /* ---- the thread ---- */
@@ -636,7 +732,9 @@ static void do_snapshot(void) {
     for (int i = 0; i < c.nexcl && run.nexcl < BK_MAX_EXCL; i++) run.excl[run.nexcl++] = c.excl[i];
     run.cancel = &cancel_flag;
     run.key = how == RUN_ENCRYPTED ? take_key() : NULL;
+    int clean = run.key && chk.st == CHK_DONE && !chk.r.nwrong && !chk.r.errors;
     run.checkpoint = checkpoint;
+    run.wrong = known_wrong;
     run.hold = hold_running_machine;
     run.in_use = open_safe;
     run.progress = progress;
@@ -658,6 +756,7 @@ static void do_snapshot(void) {
         r = bk_snapshot(&run, time(NULL));
     }
     double secs = now_s() - t0;
+    if (!r && clean) bkc_checked_write(machine, run.id, run_key);       /* what came before it is right, and so is this one */
     char (*ids)[BK_ID_LEN] = list_of(machine, &n);
 
     pthread_mutex_lock(&mu);
@@ -769,6 +868,7 @@ static void do_restore(void) {
     rres.replaced = o.replaced;
     rres.skipped = o.skipped;
     rres.errors = o.errors;
+    rres.empty = o.empty;
     rres.cur[0] = 0;
     for (int i = 0; i < n && r >= 0; i++) {
         if (items[i].r != -1) continue;
@@ -849,7 +949,7 @@ static void do_unlock(void) {
     if (gen != dest_gen) r = -5;             /* the key of a destination that isn't it any more */
     ures.done = 1;
     ures.ok = r == 0;
-    if (r == 0) { memcpy(key, k, sizeof key); have_key = 1; dest_enc = 1; save = !cfg.encrypt; cfg.encrypt = 1; look_min = look(); }
+    if (r == 0) { memcpy(key, k, sizeof key); have_key = 1; dest_enc = 1; check_go(); save = !cfg.encrypt; cfg.encrypt = 1; look_min = look(); }
     else snprintf(ures.error, sizeof ures.error, "%s", r == -1 ? "backup.wrongPassphrase" : r == -2 ? "backup.notEncrypted" :
                   r == -3 ? "backup.plainBackupsExist" : r == -5 ? "backup.interrupted" : r == -6 ? "backup.encUnreadable" : "backup.setupFailed");   /* code lines: the UI translates them */
     bkc_wipe(k, sizeof k);
@@ -866,13 +966,7 @@ static void do_unlock(void) {
 static void *thread_main(void *arg) {
     (void)arg;
     quiet_thread();
-    pid_t tid = (pid_t)syscall(SYS_gettid);
-    const char *np = getenv("LORD_BACKUP_NOPRIO");
-    if (!np || strcmp(np, "1")) {
-        setpriority(PRIO_PROCESS, (id_t)tid, 19);
-        /* IOPRIO_WHO_PROCESS = 1, IOPRIO_CLASS_IDLE = 3 (<< 13) */
-        syscall(SYS_ioprio_set, 1, (int)tid, 3 << 13);
-    }
+    lowest();
     pthread_mutex_lock(&mu);
     for (;;) {
         unsigned seen = wakes;              /* read first: whatever changes from here on, away from mu too, is seen by wait_for */
@@ -970,6 +1064,7 @@ int backup_start(const char *h, const char *u) {
     efd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     mlock(key, sizeof key);              /* the key never goes to swap */
     mlock(run_key, sizeof run_key);
+    mlock(chk_key, sizeof chk_key);
     load_config();
     started_at = time(NULL);
     pthread_mutex_lock(&mu);
@@ -984,6 +1079,7 @@ int backup_start(const char *h, const char *u) {
 int backup_fd(void) { return efd; }
 
 static char *status_text(void);
+static int listed(const char *id);
 
 void backup_dispatch(void (*fn)(const char *json)) {
     uint64_t v;
@@ -1048,7 +1144,23 @@ static char *status_text(void) {
         qfail[o++] = ']';
         qfail[o] = 0;
     }
-    size_t cap = 2048 + strlen(qf) + strlen(qe) + strlen(qd) + strlen(qr) + strlen(qn) + strlen(qs) + strlen(qc) + strlen(qfail);
+    /* check: what was found, but for the backups deleted since; at most CHECK_NAMED of them named, the newest */
+    static char qk[CHECK_NAMED * 120 + 4];
+    int nbad = 0;
+    {
+        size_t o = 0;
+        qk[o++] = '[';
+        for (int i = chk.st == CHK_DONE ? chk.r.nbackups - 1 : -1; i >= 0; i--) {
+            const BkCheckOne *b = &chk.r.backups[i];
+            if (!listed(b->id) || nbad++ >= CHECK_NAMED) continue;
+            o += (size_t)snprintf(qk + o, sizeof qk - o, "%s{\"id\":\"%s\",\"clear\":%llu,\"empty\":%llu,\"unknown\":%llu}", nbad > 1 ? "," : "", b->id,
+                                  (unsigned long long)b->clear, (unsigned long long)b->empty, (unsigned long long)b->unknown);
+        }
+        qk[o++] = ']';
+        qk[o] = 0;
+    }
+    int found = chk.st == CHK_DONE && nbad;
+    size_t cap = 2048 + strlen(qk) + strlen(qf) + strlen(qe) + strlen(qd) + strlen(qr) + strlen(qn) + strlen(qs) + strlen(qc) + strlen(qfail);
     char *s = malloc(cap);
     if (!s) { pthread_mutex_unlock(&mu); return NULL; }
     /* what the disk last said: null and "checking" until it answers, never "it isn't there" */
@@ -1063,8 +1175,9 @@ static char *status_text(void) {
              "\"progress\":{\"files\":%llu,\"totalFiles\":%llu,\"bytes\":%llu,\"totalBytes\":%llu,\"copied\":%llu,\"linked\":%llu,\"file\":%s},"
              "\"last\":{\"when\":%lld,\"ok\":%d,\"id\":\"%s\",\"files\":%llu,\"copied\":%llu,\"linked\":%llu,\"bytes\":%llu,\"errors\":%llu,\"secs\":%.1f,\"error\":%s,"
              "\"machinesBusy\":%llu,\"machinesBusyNames\":%s,\"machinesLeftOut\":%llu,\"safesOpen\":%s},"
-             "\"restore\":{\"done\":%s,\"ok\":%s,\"id\":\"%s\",\"files\":%llu,\"keptBoth\":%llu,\"replaced\":%llu,\"skipped\":%llu,\"errors\":%llu,\"error\":%s,"
+             "\"restore\":{\"done\":%s,\"ok\":%s,\"id\":\"%s\",\"files\":%llu,\"keptBoth\":%llu,\"replaced\":%llu,\"skipped\":%llu,\"errors\":%llu,\"emptyKey\":%llu,\"error\":%s,"
              "\"count\":%d,\"index\":%d,\"current\":%s,\"failedCount\":%d,\"failed\":%s},"
+             "\"check\":{\"state\":\"%s\",\"files\":%llu,\"clear\":%llu,\"empty\":%llu,\"unknown\":%llu,\"errors\":%llu,\"count\":%d,\"backups\":%s},"
              "\"encryption\":true,\"encryptionUnreadable\":%s,\"destEncrypted\":%s,\"encrypted\":%s,\"locked\":%s,\"unlock\":{\"done\":%s,\"ok\":%s,\"error\":\"%s\"}}",
              state_names[state], on_batt_pause ? "true" : "false", user_pause ? "true" : "false", qd, avail, freeb, totalb,
              checking ? "true" : "false", reads, choice.pending ? "true" : "false", choice.done ? "true" : "false", choice.ok ? "true" : "false", choice.error,
@@ -1075,8 +1188,11 @@ static char *status_text(void) {
              (unsigned long long)last.linked, (unsigned long long)last.bytes, (unsigned long long)last.errors, last.secs, qe,
              (unsigned long long)last.vm_busy, qn, (unsigned long long)last.vm_left_out, qs,
              rres.done ? "true" : "false", rres.ok ? "true" : "false", rres.id, (unsigned long long)rres.files, (unsigned long long)rres.kept,
-             (unsigned long long)rres.replaced, (unsigned long long)rres.skipped, (unsigned long long)rres.errors, qr,
+             (unsigned long long)rres.replaced, (unsigned long long)rres.skipped, (unsigned long long)rres.errors, (unsigned long long)rres.empty, qr,
              rres.count, rres.index, qc, rres.nfailed, qfail,
+             chk.st == CHK_RUNNING ? "running" : chk.st == CHK_DONE ? "done" : "none", (unsigned long long)chk.files,
+             found ? (unsigned long long)chk.r.clear : 0, found ? (unsigned long long)chk.r.empty : 0, found ? (unsigned long long)chk.r.unknown : 0,
+             chk.st == CHK_DONE ? (unsigned long long)chk.r.errors : 0, nbad, qk,
              known == 2 && disk.doubt ? "true" : "false", dest_enc ? "true" : "false", dest_enc || cfg.encrypt ? "true" : "false", (dest_enc || cfg.encrypt) && !have_key ? "true" : "false",
              ures.done ? "true" : "false", ures.ok ? "true" : "false", ures.error);
     pthread_mutex_unlock(&mu);
@@ -1402,6 +1518,7 @@ void backup_lock(void) {
     pthread_mutex_lock(&mu);
     bkc_wipe(key, sizeof key);
     have_key = 0;
+    check_forget();
     wake();                                 /* a backup about to start asks again */
     emit();
     pthread_mutex_unlock(&mu);

@@ -14,6 +14,7 @@
   "help.battery": "jeda sandaran semasa komputer menggunakan bateri",
   "help.unlock": "masukkan frasa laluan sandaran yang disulitkan untuk sesi ini; --create menghidupkan penyulitan bagi destinasi tanpa sandaran",
   "help.lock": "lupakan frasa laluan sehingga dimasukkan semula",
+  "help.check": "adakah sandaran disulitkan seperti sepatutnya? Menunggu semakan selepas dibuka kunci (keluar 1 jika ada yang tidak betul)",
   "help.backup": "BACKUP ialah nama sandaran (2026-11-29-101500), “latest”, atau permulaan nama apabila hanya satu yang sepadan.",
   "help.path": "PATH ialah fail atau folder dalam folder rumah anda: relatif kepadanya, ~/… atau laluan penuhnya.",
   "help.session": "Semuanya dilakukan oleh sesi LordOS anda yang sedang berjalan, seperti yang dilakukan apl Sandaran. Tanpa sesi, status, list, ls dan exclude list membaca destinasi tanpa mengubahnya.",

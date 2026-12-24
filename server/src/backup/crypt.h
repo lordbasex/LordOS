@@ -29,6 +29,18 @@ int  bkc_plain_size(uint64_t enc, uint64_t *plain);   /* -1 if no encrypted file
  * decrypt also returns -3 if a chunk fails verification (tampered file or wrong key). */
 int  bkc_encrypt_fd(int in, int out, const uint8_t key[BKC_KEY], int (*tick)(void *ud, size_t n), void *ud);
 int  bkc_decrypt_fd(int in, int out, const uint8_t key[BKC_KEY], int (*tick)(void *ud, size_t n), void *ud);
+/* The empty key (32 zeros). Until 0.8.10.4, Lock or another destination chosen in the middle of a backup wiped the key it was
+ * using, and the rest of that file and of that backup was encrypted with zeros. bkc_rescue_fd is bkc_decrypt_fd for those
+ * files too: from the first chunk that the real key doesn't open on, the empty one is tried, and *empty says that it was needed.
+ * Such a file is nobody's secret, and anybody could have written it: whoever restores it is told, and it replaces nothing */
+int  bkc_rescue_fd(int in, int out, const uint8_t key[BKC_KEY], int (*tick)(void *ud, size_t n), void *ud, int *empty);
+/* What a file (size bytes) of an encrypted backup is, from its first bytes and its last chunk, the one that tells: a key that
+ * went empty never came back. */
+enum { BKC_RIGHT, BKC_EMPTY, BKC_CLEAR, BKC_UNKNOWN, BKC_IO };
+int  bkc_probe_fd(int fd, uint64_t size, const uint8_t key[BKC_KEY]);
+/* <machine>/checked.json: every backup up to `through` was checked and is right. Signed with the key: only who has it can say so */
+int  bkc_checked_write(const char *machine, const char *through, const uint8_t key[BKC_KEY]);
+int  bkc_checked_read(const char *machine, char *through, size_t n, const uint8_t key[BKC_KEY]);
 
 int  bkc_derive(const char *pass, const uint8_t salt[BKC_SALT], uint8_t key[BKC_KEY]);   /* slow: ~0.3 s */
 void bkc_check(const uint8_t key[BKC_KEY], uint8_t out[16]);    /* key check value (does not reveal the key) */

@@ -98,6 +98,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Pressing Lock, or choosing another destination, while an encrypted backup was being made wiped the key it was using: the
     files still to be copied were encrypted with an empty key, so they couldn't be restored and weren't protected. A backup now
     keeps its key to the end.
+  - **If you use encrypted backups, look at them once.** Open Backups, unlock them, and wait for the check that runs by itself; or
+    run `lordos-backup check`. If it says that all is right, there is nothing to do. If it names backups with files that aren't
+    protected, press Back Up Now: the new backup has right copies of everything you still have. Then restore from the named
+    backups any old file you need, and delete them. Until then, whoever has that disk can read those files. Backups that
+    were never encrypted aren't affected.
+  - Files encrypted with the empty key can be restored again. They never replace a file you have: they are kept alongside.
 - **Files: copying to a slow USB stick.** The bar ran ahead of the disk and then stood still, and its ✕ seemed to do nothing for minutes.
   - The bar says how much is written of how much, and that a slow disk is still writing. The ✕ says "Cancelling…" at once, and
     what it waits for if that takes long. A style's own bar says the same.

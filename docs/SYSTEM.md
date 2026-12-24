@@ -606,6 +606,31 @@ With Monocypher 4.0.2 (vendored in `third_party/monocypher`, the same copy Passw
 - **Pending:** storing the passphrase in the session keyring (Passwords) so scheduled backups do
   not wait for the user to type it.
 
+### Backups made wrong before 0.8.10.5
+
+Two errors of every version from 0.8.0 to 0.8.10.4, reproduced with 0.8.10.4's own sources (1,502 files):
+
+| | When | What is left |
+|---|---|---|
+| In the clear | A backup starts and `encryption.json` can't be read, is empty or is missing, with the backups unlocked, or locked and `encrypt` not saved in `backup.json` (a disk that was already encrypted when it was chosen). Locked with `encrypt` saved: no backup, as it should be | The **whole** backup unencrypted, said to be a good one. The next right backup copies everything again: it isn't carried on |
+| Empty key | **Lock** is pressed (or `lordos-backup lock`), or another destination is chosen, while an encrypted backup is copying. Always, not by chance | Every file not finished by then is encrypted with 32 zeros, and the one being copied has its beginning with the right key and the rest with the empty one. The backup is said to be good. Every later backup **hard-links** those files while they don't change. Restoring them failed ("failed verification") |
+
+The first needs a read error of one small file on a disk that otherwise works, so it is rare; the second happens every time.
+Whoever has the disk can read both kinds.
+
+- **The check** (`bk_check`, `check_run`): after each unlock, on its own thread at the lowest priority, stopped by Lock and out
+  of the way of a backup, a restore and the battery. It looks at the first bytes and the last chunk of each file, which are
+  enough (a key that went empty never came back), once per inode however many backups share it, and changes nothing.
+  `status().check` and `lordos-backup check` say how many files and in which backups. When all is right, `checked.json` on the
+  destination, signed with the key, says up to which backup, and the next session only looks at what came after.
+- **The next backup** never links a file known to be wrong (`BkRun.wrong`): it copies the home's again, with the right key.
+  The old backups aren't touched, so the last copy of a file is never at risk.
+- **Restoring** tries the empty key when the right one doesn't open a chunk (`bkc_rescue_fd`), and only then. The result says how
+  many (`restore.emptyKey`). Anybody could have written such a file, so it never replaces one that exists, not even with
+  Replace: it is kept alongside. A file in the clear isn't restored as if it were encrypted; Open in Files shows it as it is.
+- **What is left for the person:** the old backups keep the wrong files until they are deleted (Delete Backup) or retention
+  does. Deleting frees them only when no backup is left that links them. Encrypting them again in place is not done.
+
 ### The item in the menu bar (since 0.8.10)
 
 Backups → Settings → Schedule → **Show in the menu bar** (or Settings → Desktop & Dock → Menu Bar → Backups; the key is
@@ -637,7 +662,7 @@ above (`backupStatus`); nothing new is asked of lord-server.
 | `ls(id, rel)` | `[{ name, dir, link, size, mtime }]` (sizes already decrypted); `null` while it is being read: call it again when `status().reads` changes |
 | `restore(id, rel, { replace, suffix, to })` | empty `rel`: everything. `rel` may be a list of 1 to 64 files and folders (#231): checked whole first (`bk_restore_list_valid`: each a safe relative path, "everything" only alone), then each restored by `bk_restore` with all its checks, one after the other (`bk_restore_list`); an item inside another listed folder comes with it once. `status().restore` adds `count`, `index`, `current` while it runs and `failed: [{ rel, error }]` (at most 8; `failedCount` all) |
 | `remove(id)`, `path(id)` | delete a snapshot; its real path for Files |
-| `unlock(passphrase, create)`, `lock()` | encryption |
+| `unlock(passphrase, create)`, `lock()` | encryption. After an unlock `status().check` tells about the encrypted backups: `{ state: none\|running\|done, files, clear, empty, unknown, errors, count, backups: [{ id, clear, empty, unknown }] }` (at most 32 named) |
 
 ### Backups from the terminal (`lordos-backup`; since 0.8.9.6.3, approved by the maintainer 2026-11-29)
 
@@ -656,6 +681,7 @@ lordos-backup delete BACKUP [--yes]
 lordos-backup dest PATH | dest --clear            lordos-backup interval hourly|daily|weekly|manual
 lordos-backup exclude add|remove PATH | exclude list                     lordos-backup battery on|off
 lordos-backup unlock [--create] [--passphrase-stdin]
+lordos-backup check [--json]                      are the encrypted backups right? exit 1 when they aren't
 ```
 
 BACKUP is a backup's name (`2026-11-29-101500`), `latest`, or the unique start of a name. PATH is relative to the
@@ -703,6 +729,9 @@ start, while a backup starts and copies, during a restore, unplugged, and with a
 fails if an answer takes 50 ms, if the interface's thread makes any call that reads a disk, or if any thread makes one with
 the mutex held (every such call is wrapped). `tests/backup_slowdisk_vm.sh` does it with a whole session and a real slow
 device (dm-delay), in a virtual machine.
+
+`build/backup-check-test` (`server/tests/backup_check_test.c`): backups made wrong the way 0.8.10.4 made them, then found,
+restored, and right in the next backup, with the old ones untouched.
 
 `build/backup-enc-test` (`server/tests/backup_enc_test.c`): Lock, other settings, another destination, the disk unplugged, and
 `encryption.json` unreadable, empty, of another kind or gone, each put at every point where a thread of `backup.c` lets go of the

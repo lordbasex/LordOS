@@ -27,6 +27,8 @@ Cópias automáticas da sua pasta pessoal.
 - Se for interrompida (o disco é desconectado, o computador desliga), a próxima continua de onde
   parou.
 - **Exclusões:** pastas que você não quer copiar. O cache e a Lixeira nunca são copiados.
+- **As cópias criptografadas são verificadas** cada vez que você as desbloqueia. Se o app disser que algumas não têm proteção (as
+  versões até a 0.8.10.4 podiam deixá-las assim), faça uma cópia nova, restaure das que ele indica o que precisar e exclua-as.
 - **Cofres:** o que está aberto não é copiado, porque é um disco em uso. O app diz quais são e de quando é a última cópia
   de cada um. Feche-o antes da próxima cópia. O que está dentro de um cofre aberto também não é copiado.
 - Roda com o seu usuário: não precisa de senha de administrador.

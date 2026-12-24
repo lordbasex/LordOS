@@ -19,11 +19,11 @@ P= A=
 stop_server() { [ -n "$P" ] && { kill "$P" 2>/dev/null; for _ in $(seq 50); do kill -0 "$P" 2>/dev/null || break; sleep .1; done; kill -9 "$P" 2>/dev/null; }; P=; }
 cleanup() {
     [ -n "$A" ] && kill "$A" 2>/dev/null
-    sudo dmsetup resume "$DM" 2>/dev/null
+    sudo dmsetup --noudevsync resume "$DM" 2>/dev/null
     table error 2>/dev/null                 # whoever still waits for it is let go
     stop_server
     sudo umount -l "$MNT" 2>/dev/null; sleep 1
-    sudo dmsetup remove --force "$DM" 2>/dev/null
+    sudo dmsetup --noudevsync remove --force "$DM" 2>/dev/null
     [ -n "${LOOP:-}" ] && sudo losetup -d "$LOOP"
     sudo rmdir "$MNT" 2>/dev/null
     rm -rf "$W/disk.img" "$H" "$RT"
@@ -35,10 +35,10 @@ LOOP=$(sudo losetup -f --show "$W/disk.img") || exit 77
 N=$(sudo blockdev --getsz "$LOOP")
 table() {
     case $1 in fast) t="0 $N linear $LOOP 0" ;; slow) t="0 $N delay $LOOP 0 $DELAY" ;; error) t="0 $N error" ;; esac
-    sudo dmsetup suspend --nolockfs --noflush "$DM" 2>/dev/null
-    echo "$t" | sudo dmsetup load "$DM" && sudo dmsetup resume "$DM"
+    sudo dmsetup --noudevsync suspend --nolockfs --noflush "$DM" 2>/dev/null
+    echo "$t" | sudo dmsetup load "$DM" && sudo dmsetup --noudevsync resume "$DM"
 }
-echo "0 $N linear $LOOP 0" | sudo dmsetup create "$DM" || exit 77
+echo "0 $N linear $LOOP 0" | sudo dmsetup --noudevsync create "$DM" && sudo dmsetup mknodes "$DM" || exit 77
 sudo mkfs.ext4 -q "/dev/mapper/$DM" && sudo mkdir -p "$MNT" && sudo mount "/dev/mapper/$DM" "$MNT" && sudo chown "$U" "$MNT" || exit 77
 echo '{"schema": 9, "desktopChosen": true, "language": "en", "welcomeShown": true}' >"$H/.config/lordos/settings.json"
 printf '{"dest": "%s", "interval": "hourly", "pauseOnBattery": false, "encrypt": false, "exclude": []}\n' "$MNT" >"$H/.config/lordos/backup.json"
@@ -99,7 +99,7 @@ for _ in $(seq 100); do [ -f "$H/Documents/7.txt" ] && break; sleep 1; done
 [ -f "$H/Documents/7.txt" ] && echo "$LABEL     the file is back" || { echo "$LABEL     the file did not come back"; fail=1; }
 for _ in $(seq 100); do bk status --json | grep -q '"state":"idle"' && break; sleep 1; done
 echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null
-sudo dmsetup suspend --nolockfs --noflush "$DM"
+sudo dmsetup --noudevsync suspend --nolockfs --noflush "$DM"
 phase "a dead disk (it never answers)" 10 bk now
 table error
 phase "unplugged" 10
