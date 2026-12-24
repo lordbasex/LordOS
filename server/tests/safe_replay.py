@@ -34,6 +34,14 @@ os.makedirs(W, exist_ok=True); os.makedirs(DISK, exist_ok=True); os.makedirs('/r
 sh(f'chown root:{U} /media/ana; chmod 750 /media/ana; su {U} -c "mkdir -p ~/.config/lordos"')
 def as_user(c, data=None): return subprocess.run(['su', U, '-s', '/bin/sh', '-c', c], input=data, capture_output=True).returncode == 0
 
+# the disk, right after a safe in it closed: the kernel lets go of its file a moment later (the loop device frees itself). How long, when it isn't at once
+def leave():
+    t = time.time()
+    while sh(f'umount {DISK}', ok=True) is None:
+        if time.time() - t > 5: raise SystemExit(f'{DISK} is busy: ' + str(sh(f'losetup -a; dmsetup ls; fuser -vm {DISK} 2>&1', ok=True)))
+        time.sleep(.01)
+    if time.time() - t > .05: print(f'  the disk was free {1000 * (time.time() - t):.0f} ms after the safe closed', flush=True)
+
 # ---- what is recorded ----
 def record():
     for f, n in (('data', SIZE), ('log', 14 * GB)):
@@ -44,7 +52,7 @@ def record():
     if KIND == 'ext4': sh(f'chown {U}: {DISK}')
     o = e2e(f'create|{S}|{(3 if KIND == "ext4" else 2) * GB}|{P}', 'wait|300', f'close|{S}')
     rec = o.split('"recovery":"')[1].split('"')[0]
-    sh(f'umount {DISK}'); sh(f'cp --sparse=always {W}/data {W}/base')
+    leave(); sh(f'cp --sparse=always {W}/data {W}/base')
     d, l = sh(f'losetup -f --show {W}/data'), sh(f'losetup -f --show {W}/log')
     sh(f'echo "0 {SIZE // 512} log-writes {d} {l}" | dmsetup create lw')
     sh(f'mount -o {OPT} /dev/mapper/lw {DISK}')
@@ -70,7 +78,7 @@ def record():
         mark('close'); o = e2e('wait|100', f'close|{S}'); mark('closed')
         if ' done ' not in o: raise SystemExit(f'it didn\'t close: {o}')
         print(f'  turn {turn + 1}: {n} files saved, closed at {os.path.getsize(S) // MB} MB', flush=True)
-    sh(f'umount {DISK}'); sh('dmsetup remove --retry lw'); sh(f'losetup -d {d}; losetup -d {l}')
+    leave(); sh('dmsetup remove --retry lw'); sh(f'losetup -d {d}; losetup -d {l}')
     return rec, saved
 
 # ---- the log: include/uapi has no header for it; drivers/md/dm-log-writes.c ----
