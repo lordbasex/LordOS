@@ -10,6 +10,7 @@
 
 int   saferescue_add(const char *path, const char *name, const struct stat *st);    /* 0 it is written down */
 void  saferescue_forget(const char *path);
+void  saferescue_tidy(void);                /* once, as a session starts: what a session that was cut off left is made plain too (saferescue_plain). It may take a while */
 char *saferescue_json(void);                /* malloc: [{path, name}], those that are still there */
 /* deletes it with all that is in it, if it is one of those and still the same folder. 0, or -errno; it is forgotten only once it is gone */
 int   saferescue_delete(const char *path);

@@ -1,6 +1,8 @@
 /* rescue_probe.c — stands in for debugfs in tests/safe_rescue_e2e.sh, in a throwaway virtual machine: what a debugfs taken over by a damaged image could try from inside its
  * sandbox (disk/fstool.c fstool_rescue). Never installed. What it does is said by the first byte of the mapping it is given: its output is closed first, always. */
+#ifndef _GNU_SOURCE
 #define _GNU_SOURCE
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -11,6 +13,7 @@
 #include <sys/ptrace.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>

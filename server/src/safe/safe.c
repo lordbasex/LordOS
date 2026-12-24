@@ -1340,6 +1340,7 @@ void safe_ending(void) {
 
 /* ---- the session's start and end ---- */
 
+static void *tidy_thread(void *p) { (void)p; saferescue_tidy(); return NULL; }
 int safe_start(void (*fn)(int id, const char *what, const char *json)) {
     if (say) return 0;
     if (!vc_available() || admin_fd() < 0) return -1;
@@ -1355,6 +1356,8 @@ int safe_start(void (*fn)(int id, const char *what, const char *json)) {
     say = fn;
     safelist_refresh();
     safegrow_start(wake, wait_tell);
+    pthread_t tidy;
+    if (!pthread_create(&tidy, NULL, tidy_thread, NULL)) pthread_detach(tidy);
     /* the ones an earlier session left open: when they close is asked of their headers, for their id */
     SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
     int n = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0;

@@ -505,7 +505,7 @@ int hands_native_guard(const char *name) {
         /* (2026-12-23) safes: making one, opening and closing it, how it opens, its recovery key and when it closes by itself are
          * the person's alone, as Passwords is; info reads a safe's header. list and publish say nothing a listing of /media
          * doesn't, and cancel only stops waiting. ui/js_safe.c refuses them again */
-        "safe.info", "safe.create", "safe.open", "safe.close", "safe.addWay", "safe.removeWay", "safe.newRecovery", "safe.setClosing", "safe.shrink",
+        "safe.info", "safe.create", "safe.open", "safe.close", "safe.addWay", "safe.removeWay", "safe.newRecovery", "safe.setClosing", "safe.shrink", "safe.rescue", "safe.dropRescued", "safe.keepRescued",
         "safe.ask",
     };
     if (!name) return HANDS_G_NONE;

@@ -106,6 +106,20 @@ void saferescue_forget(const char *path) {
     pthread_mutex_unlock(&mu);
 }
 
+void saferescue_tidy(void) {
+    pthread_mutex_lock(&mu);
+    Row *r = calloc(MOST + 1, sizeof *r);
+    int n = r ? load(r) : 0;
+    pthread_mutex_unlock(&mu);
+    for (int i = 0; i < n; i++) {
+        struct stat st;
+        int d = open(r[i].path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        if (d >= 0 && !fstat(d, &st) && same(&r[i], &st)) saferescue_plain(d);
+        if (d >= 0) close(d);
+    }
+    free(r);
+}
+
 char *saferescue_json(void) {
     pthread_mutex_lock(&mu);
     Row *r = calloc(MOST + 1, sizeof *r);

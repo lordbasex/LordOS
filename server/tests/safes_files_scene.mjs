@@ -227,6 +227,57 @@ check('it closed by itself: the window leaves the folder that is gone', !shown()
   mount(h('view', { style: {} })); await flush();
 }
 
+// ---- 4d. a damaged one: its files copied out, and what stays is said until the person says what to do with it ----
+{
+  let ask = { kind: 'open', path: DOC }, set = null;
+  const Sheet = () => { const [a, onAsk] = React.useState(ask); set = onAsk; ask = a; return h(SafeSheets, { ask: a, onAsk, onMade: () => {}, onOpened: () => {}, onClosed: () => {} }); };
+  const has = (k) => shown().some((x) => String(x).startsWith(k));
+  const settle = async (k) => { for (let i = 0; i < 80 && !has(k); i++) await flush(); await flush(); };
+  const last = (name) => asked.filter((a) => a[0] === name).pop();
+  control.set({ damaged: [DOC], shrinkMs: 0 });
+  mount(h('view', { style: {} })); await flush(); mount(h(Sheet)); await flush(); await flush();
+  check('before trying, no word of a rescue', !has('safes.rescue.ask'));
+  await type(12); await click('files.menu.open'); await settle('safes.rescue.ask');
+  check('a check that gave it up: it offers its files', has('safes.err.check') && has('safes.rescue.ask'), JSON.stringify(shown()));
+  await click('safes.rescue.ask'); await flush(); await flush();
+  check('the sheet says that they won\'t be encrypted there', ask.kind === 'rescue' && has('safes.rescue.why'), JSON.stringify(shown()));
+  asked.length = 0; await type(12); await click('safes.rescue.go'); await settle('safes.rescue.done');
+  check('asked with a new folder and a handle, and nothing said yes to', last('rescue') && JSON.parse(last('rescue')[2]).to.startsWith(HOME) && JSON.parse(last('rescue')[2]).cloud === false && JSON.parse(last('rescue')[2]).unknown === false && Number.isInteger(last('rescue')[3].password), JSON.stringify(last('rescue')));
+  check('how many came out, how many not, that some may be damaged, and that they aren\'t encrypted', ['safes.rescue.files', 'safes.rescue.unread', 'safes.rescue.doubt', 'safes.rescue.plain', 'safes.rescue.delete'].every(has) && shown().some((x) => String(x).includes('1221') || String(x).includes('1,221')), JSON.stringify(shown()));
+  check('it isn\'t open', !S.safesState.get()[DOC] || S.safesState.get()[DOC].state === 'error');
+  asked.length = 0; await click('safes.rescue.delete'); await flush(); await flush(); await flush();
+  check('deleted when they ask for it', !!last('dropRescued') && !lord.safe.rescued().length && ask === null, JSON.stringify(asked));
+  // lord-server says where it can't go, whatever this side thought
+  for (const [o, code_] of [[{ remote: true }, 'cloud'], [{ shares: 'unknown' }, 'unknown']]) {
+    control.set({ remote: false, shares: [], ...o }); set({ kind: 'rescue', path: DOC }); await flush(); await flush(); await flush();
+    await type(12); await click('safes.rescue.go'); await settle(`safes.rescue.${code_}`);
+    check(`${code_}: it asks`, has(`safes.rescue.${code_}`) && !has('safes.rescue.done'), JSON.stringify(shown()));
+    await type(12); asked.length = 0; await click('safes.rescue.go'); await flush();
+    check(`${code_}: and nothing goes there without a yes`, !last('rescue'));
+    await click(`safes.rescue.${code_}`); await click('safes.rescue.go'); await settle('safes.rescue.done');
+    check(`${code_}: with it, it does`, last('rescue') && JSON.parse(last('rescue')[2])[code_] === true && has('safes.rescue.done'), JSON.stringify(last('rescue')));
+    await click('files.close'); await flush();
+    check(`${code_}: closed, they are the person's`, !!last('keepRescued') && !lord.safe.rescued().length);
+  }
+  control.set({ shares: [HOME], remote: false }); set({ kind: 'rescue', path: DOC }); await flush(); await flush(); await type(12); await click('safes.rescue.go'); await settle('safes.err.shared');
+  check('a shared folder: no, and no box to say yes', has('safes.err.shared') && !has('safes.rescue.unknown') && !has('safes.rescue.done'), JSON.stringify(shown()));
+  // it stopped before the end: kept, and said
+  control.set({ shares: [], rescue: { how: 'space', files: 7 } }); set(null); await flush(); set({ kind: 'rescue', path: DOC }); await flush(); await flush(); await type(12); await click('safes.rescue.go'); await settle('safes.rescue.done');
+  check('the disk filled up: said, with what there is', has('safes.rescue.space'), JSON.stringify(shown()));
+  // the session ends with that on the screen: told at the next one
+  set(null); await flush();
+  const told = () => notifications.get().filter((n) => n.title.startsWith('safes.rescue.found'));
+  S.tellRescued(); await flush();
+  check('the next session tells it, and it stays', told().length === 1 && told()[0].sticky && told()[0].actions.length === 2, JSON.stringify(notifications.get().map((n) => n.title)));
+  agent = true; told()[0].actions.forEach((a) => a.run()); await flush(); check('its buttons aren\'t for an agent', lord.safe.rescued().length === 1); agent = false;
+  told()[0].actions.find((a) => a.id === 'delete').run(); await flush(); await flush(); await flush();
+  check('deleted from there', !lord.safe.rescued().length);
+  agent = true;
+  check('nor can one ask for a rescue, or delete', await code(S.safes.rescue(DOC, { way: 'password', to: `${HOME}/x` }, {})) === 'refused' && await code(S.safes.dropRescued(`${HOME}/x`)) === 'refused');
+  agent = false; control.set({ damaged: [], rescue: null }); S.safes.settle(DOC);
+  mount(h('view', { style: {} })); await flush();
+}
+
 // ---- 5. a new safe, without this computer's keyboard and with it ----
 let ask = null, made = null, opened = null;
 const sheets = () => mount(h('view', null, h(SafeSheets, { ask, onAsk: (a) => { ask = a; sheets(); }, onOpened: (p, m) => { opened = m; }, onClosed: () => {}, onMade: (p) => { made = p; } })));

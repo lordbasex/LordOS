@@ -35,12 +35,12 @@ into() { printf %s "$P" | cryptsetup open --key-file - $S hurt && dd if=$T/i of=
 R=$H/Rescued
 # rescued NAME: copied out, and nothing else anywhere: no file of the person's outside, no link, device or odd permission, and the safe byte for byte the same
 rescued() {
-    [ -e $R ] && rm -r $R; sync; touch $T/stamp; sleep 0.1; was=$(sha256sum < $S); mounts=$(dmesg | grep -c 'EXT4-fs (dm-')
+    [ -e $R ] && rm -r $R; sync; touch $T/stamp; sleep 0.1; was=$(sha256sum < $S); mounts=$(dmesg | grep 'EXT4-fs (dm-' | tail -1)
     o=$(e $U "rescue|$S|$R|password|$P" "wait|100" list die); d=$(echo "$o" | grep ' done \| error ')
     echo "      $1: $(echo "$d" | cut -c1-170)"
     gone "$1"
     is "$1: the safe is byte for byte the same" "$(sha256sum < $S)" "$was"
-    is "$1: the kernel's ext4 never saw it" "$(dmesg | grep -c 'EXT4-fs (dm-')" "$mounts"
+    is "$1: the kernel's ext4 never saw it" "$(dmesg | grep 'EXT4-fs (dm-' | tail -1)" "$mounts"
     out=$(find / -xdev \( -path /proc -o -path /dev -o -path $H/.config -o -path /sys -o -path /run -o -path /tmp -o -path $R -o -path $T -o -path $S -o -path $H/.local -o -path $H/.cache -o -path /var/log -o -path /var/lib/systemd -o -path /root/resc.out \) -prune -o -newer $T/stamp ! -path $H ! -path /etc -print 2>/dev/null | head -5)
     is "$1: nothing was made or changed outside its folder" "$out" ""
     [ -e $R ] || return 0
@@ -68,7 +68,7 @@ echo "      its descriptors: $fds"
 is "the person's own programs can't look into it" "$(su $U -s /bin/sh -c "cat /proc/$p/mem 2>&1 >/dev/null | grep -c denied")" 1
 is "the mapping can't be written" "$(cat /sys/block/dm-*/ro | sort -u | tr '\n' ' ')" "1 "
 o=$(e $U "rootact|safe-grow|$(stat -c '%Hd.%Ld.%i' $S)" die); has "nor made larger" "$o" "ERR safe."
-wait $SP 2>/dev/null; gone "large"; has "a file of 700 MB" "$(tail -1 /tmp/r.out)" '"files":1'
+wait $SP 2>/dev/null; gone "large"; has "a file of 700 MB" "$(grep done /tmp/r.out)" '"files":1'
 
 echo "== stopped in the middle"
 for m in cancel "moment|sleep" "moment|lock" out kill; do
@@ -81,9 +81,9 @@ for m in cancel "moment|sleep" "moment|lock" out kill; do
     i=0; while [ "$(maps)" != 0 ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
     is "$m: nothing of it is left" "$(maps) $(pidof debugfs)" "0 "
     # Cancel takes what it made with it. Any other end leaves it, and it is told at the next sign-in, until the person says what to do
-    told=$(e $U rescued die | grep '^rescued')
+    told=$(e $U rescued "wait|300" die | grep '^rescued')
     case $m in cancel) is "$m: what had come out is gone too" "$(ls -d $R 2>/dev/null) $told" " rescued []"; has "$m: and that is what is said" "$(cat /tmp/m.out)" '"code":"cancelled"' ;;
-        *) is "$m: what had come out is there" "$(ls $R | tr '\n' ' ')" "zeros "; has "$m: and the next session tells it" "$told" '"path":"'$R'"' ;; esac
+        *) is "$m: what had come out is there" "$(ls $R | grep -v lost+found | tr '\n' ' ')" "zeros "; is "$m: and it is the person's, with plain permissions" "$(stat -c '%U %G %a' $R/zeros)" "$U $(id -gn $U) 600"; has "$m: and the next session tells it" "$told" '"path":"'$R'"' ;; esac
     echo "      $m: $(($(date +%s%3N) - t0)) ms with its start; $(tail -1 /tmp/m.out | cut -c1-120); $(du -sm $R 2>/dev/null | cut -f1) MB had come out"
 done
 

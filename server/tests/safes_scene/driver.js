@@ -178,6 +178,25 @@
       await sleep(900);
       step('a large free end is said, with how much', said(T('safes.smaller.offer', { name: 'Papers', size: sdk.formatBytes(60 * GB) })));
       await shot('14f-offer');
+      // a damaged one: its files copied out
+      S.set({ damaged: [`${H}/Documents/Papers.safe`], shrinkMs: 500 });
+      await go('Papers');
+      P.type(12); await sleep(400);
+      await click(last(T('files.menu.open')), 0, 1500);
+      step('it offers its files', shown(T('safes.rescue.ask')));
+      await shot('14h-damaged');
+      await click(last(T('safes.rescue.ask')), 0, 1200);
+      P.type(12); await sleep(400);
+      step('it says where, and that they will not be encrypted', shown(T('safes.rescue.why')) && shown(T('safes.rescue.where')));
+      await shot('14i-rescue');
+      await click(last(T('safes.rescue.go')), 0, 2000);
+      await shot('14j-rescuing');
+      S.set({ shrinkMs: 40 });
+      await sleep(4500);
+      step('what came out, and what did not', shown(T('safes.rescue.doubt')) && shown(T('safes.rescue.delete')));
+      await shot('14k-rescued');
+      await click(last(T('files.close')), 0, 700);
+      S.set({ damaged: [] });
       // programs wait while its file is made longer: said after a second and a half, and gone a while after
       globalThis.__lordSafe(0, 'growing', JSON.stringify({ path: `${H}/Documents/Papers.safe` }));
       await sleep(2200);
@@ -185,7 +204,7 @@
       await shot('14g-making-room');
       globalThis.__lordSafe(0, 'grown', JSON.stringify({ path: `${H}/Documents/Papers.safe` }));
       await sleep(6500);
-      step('and that goes away', !said(T('safes.room.grows.title', { name: 'Papers' })));
+      step('and that goes away', !sdk.notifications.get().some((x) => x.title === sdk.t('safes.room.grows.title', { name: 'Papers' })));
       S.set({ spare: 0 });
       // open again, for what follows
       await go('Papers');

@@ -112,7 +112,7 @@ function tellGrowing(on, path) {
 }
 
 // Files that came out of a damaged safe and nobody was told about, because the session ended first: said at the next one, with where they are, and that they aren't encrypted
-function tellRescued() {
+export function tellRescued() {
   let list = [];
   try { list = safeApi()?.rescued?.() || []; } catch (e) { return; }
   for (const x of list) {
