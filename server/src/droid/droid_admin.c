@@ -52,15 +52,6 @@ static int word_is(const char *arg, size_t len, const char *w) { return len == s
 const char *droida_slot_target(int slot) {
     return slot == DROIDA_SLOT_SYSTEM ? "system.img" : slot == DROIDA_SLOT_VENDOR ? "vendor.img" : NULL;
 }
-int droida_render_ok(const char *s) {
-    if (!s || strncmp(s, "renderD", 7) || strlen(s) != 10) return 0;
-    unsigned v = 0;
-    for (int i = 7; i < 10; i++) {
-        if (s[i] < '0' || s[i] > '9') return 0;
-        v = v * 10 + (unsigned)(s[i] - '0');
-    }
-    return v >= 128 && v <= 255;
-}
 
 /* the same grammar as lord-droid's own check of --locale and --tz (LordOS-bridge ctlproto.c ctl_locale_ok, ctl_tz_ok;
  * lord-server's dsh_locale_ok, dsh_tz_ok for the apply-settings verb): only what LordOS's settings can produce */
@@ -349,6 +340,22 @@ void droida_state(uid_t uid, char *shared, size_t sn, int *ready, char *busy, si
     droida_shared_parse(buf, (size_t)k, shared, sn);
     droida_busy_parse(buf, (size_t)k, busy, bn);
     *ready = droida_ready_parse(buf, (size_t)k);
+}
+
+const char *droida_render_parse(const char *state, size_t len, char out[16]) {
+    size_t vl = 0;
+    const char *v = state_value(state, len, "render", &vl);
+    out[0] = 0;
+    if (!v || vl != 10 || memchr(v, 0, vl)) return out;
+    memcpy(out, v, vl);
+    out[vl] = 0;
+    if (!droida_render_ok(out)) out[0] = 0;
+    return out;
+}
+const char *droida_render(uid_t uid, char out[16]) {
+    char buf[4096];
+    ssize_t k = state_read(uid, buf, sizeof buf);
+    return droida_render_parse(buf, k > 0 ? (size_t)k : 0, out);
 }
 
 int droida_launchfail(uid_t uid, char *pkg, size_t pn, long long *at) {
