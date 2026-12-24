@@ -32,7 +32,7 @@ Unplug the key and plug it in again after that. While the machine has the key, t
 
 ## The disk
 
-A Debian 13 with this branch's build (commit `b196ba359`; what came after changed only tests and docs) and the user `alex` (password `lordos`), made on 2026-12-23 from the machine the
+A Debian 13 with this branch's build (commit `b196ba359`; nothing of safes or security keys changed after it) and the user `alex` (password `lordos`), made on 2026-12-23 from the machine the
 end-to-end tests ran in: 1.4 GB, on the maintainer's Proxmox host. In an empty folder:
 
 ```sh
