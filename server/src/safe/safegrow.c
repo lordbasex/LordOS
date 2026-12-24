@@ -52,7 +52,9 @@ static void (*wake)(void);
 uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rate, int kind, int exact) {
     const int holes = kind == SAFE_HOLES;
     /* room ahead: it takes nothing on a disk that keeps holes, and is cut off when it closes; on exFAT it takes the space at once; on FAT32 every byte of it is written */
-    uint64_t ahead = holes ? 2 * GB : kind == SAFE_TAKEN ? GB : 384 * MB, low = holes ? 1536 * MB : kind == SAFE_TAKEN ? 640 * MB : 160 * MB;
+    uint64_t ahead = holes ? 2 * GB : kind == SAFE_TAKEN ? GB : 576 * MB, low = holes ? 1536 * MB : kind == SAFE_TAKEN ? 640 * MB : 352 * MB;
+    /* and there only while it is being filled: opened to read one letter, it isn't written half a gigabyte longer */
+    if (kind == SAFE_WRITTEN && !rate) ahead = 256 * MB, low = 96 * MB;
     if (holes && SAFE_CUT_ON && used / 4 > ahead) ahead = used / 4 < 64 * GB ? used / 4 : 64 * GB, low = ahead / 2;
     /* ext4 can take ten seconds to grow while somebody writes in it at full speed on a slow disk (measured). Not more than that, and not for a moment's writing: it
      * puts new folders anywhere in the space it has, and where the last one is, the cut at closing ends. For a sudden one there is the pause (saferoom_grow_low) */
@@ -156,7 +158,8 @@ static void *follow(void *arg) {
     Grow *x = arg;
     uint64_t io = 0, was = 0;
     double again = 0, written = 0, at = 0;
-    uint64_t before = 0, rate = 0, last = 0;
+    uint64_t before = 0, rate = 0, last = 0, most = UINT64_MAX - MB;
+    double filled = -1e9;                                      /* when it last had something more in it */
     pthread_mutex_lock(&mu);
     while (!x->gone) {
         const SafeOpen s = x->s;
@@ -169,6 +172,8 @@ static void *follow(void *arg) {
         if (known) {
             /* second by second; what it has kept up in the last two whole ones */
             const double t = clock_ms(), ms = t - at;
+            if (used > most + MB) filled = t;
+            most = used;
             if (!at) at = t, before = used;
             else if (ms >= 1000) {
                 uint64_t r = used > before ? (uint64_t)((double)(used - before) * 1000 / ms) : 0;
@@ -176,7 +181,7 @@ static void *follow(void *arg) {
                 last = r; at = t; before = used;
             }
         }
-        uint64_t to = known ? safegrow_target(len, s.max, used, avail, files, want, rate, x->kind, x->exact) : len, room = 0;
+        uint64_t to = known ? safegrow_target(len, s.max, used, avail, files, want, rate ? rate : clock_ms() - filled < 3000, x->kind, x->exact) : len, room = 0;
         if (to > len && x->kind != SAFE_HOLES && (room = below_room(s.file)) < to - len) to = len + room / (16 * MB) * (16 * MB);
         pthread_mutex_lock(&mu);
         if (known) {

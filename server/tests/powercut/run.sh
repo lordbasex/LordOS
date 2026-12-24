@@ -58,14 +58,16 @@ choose() {
     [ $n -gt 0 ] || stop_ no_disk
     say type_name; read -r DISK || exit 1
 }
-prepare_usb() {
+allowed() {
     w=$(refused "$DISK"); [ -z "$w" ] || stop_ "$w" "$DISK"
     big will_erase "$DISK" "$(describe "$DISK")"
     if [ -z "${CUTS_AUTO:-}" ]; then say type_erase "$DISK"; read -r a || exit 1; [ "$a" = "$DISK" ] || stop_ nothing_done; fi
+}
+prepare_usb() {
     # looked at again: what was typed is what is erased
     w=$(refused "$DISK"); [ -z "$w" ] || stop_ "$w" "$DISK"
     say preparing
-    printf 'label: gpt\n,4700MiB\n,4700MiB\n,4000MiB\n' | sfdisk -q --wipe always "/dev/$DISK" >/dev/null || stop_ cant_prepare
+    printf 'label: gpt\n,4700MiB\n,4700MiB\n,4000MiB\n' | sfdisk -q --wipe always --wipe-partitions always "/dev/$DISK" >/dev/null 2>&1 || stop_ cant_prepare
     udevadm settle; sleep 1
     p=$DISK; case $DISK in *[0-9]) p=${DISK}p ;; esac
     { mkfs.ext4 -q -F -L CUTEXT4 "/dev/${p}1" && mkfs.exfat -L CUTEXFAT "/dev/${p}2" && mkfs.vfat -F 32 -n CUTFAT32 "/dev/${p}3"; } >/dev/null 2>&1 || stop_ cant_prepare
@@ -85,8 +87,9 @@ setup() {
 KINDS=
 mount_it() { # KIND: 0 it is there
     [ "$(get way)" = computer ] && { W=$D/home; return 0; }
-    W=$D/disk; mkdir -p "$W"
-    dev=$(blkid -U "$(get "uuid.$1")" 2>/dev/null) || return 1
+    # where Files mounts that person's disks: a safe isn't made anywhere else
+    W=/media/$U/stick; mkdir -p "$W"; chown "root:$(id -gn $U)" "/media/$U"; chmod 750 "/media/$U"
+    dev=$(blkid -c /dev/null -U "$(get "uuid.$1")" 2>/dev/null) || return 1
     [ -n "$dev" ] || return 1
     o=nosuid,nodev; [ "$1" = ext4 ] || o=$o,uid=$(id -u $U),gid=$(id -g $U),umask=077
     # what was pulled out may need its own repair before it mounts, as it would in Files
@@ -94,7 +97,7 @@ mount_it() { # KIND: 0 it is there
     [ "$1" = ext4 ] && chown $U: "$W"
     return 0
 }
-unmount_it() { [ "$(get way)" = computer ] || umount "$D/disk" 2>/dev/null || umount -l "$D/disk" 2>/dev/null; }
+unmount_it() { [ "$(get way)" = computer ] || umount "/media/$U/stick" 2>/dev/null || umount -l "/media/$U/stick" 2>/dev/null; }
 
 # ---- the check ----
 # every file that was said to be saved is there, whole; and nothing of the safe is left open after
@@ -124,7 +127,9 @@ work() { # KIND WHAT
     [ "$1" = exfat ] && top=4294967296; [ "$(get way)" = usb ] && [ "$1" = ext4 ] && top=4294967296
     if [ ! -e "$S" ] || [ ! -s "$D/saved.$1" ]; then
         [ -e "$S" ] && unlink "$S"; : > "$D/saved.$1"
-        e $U "create|$S|$top|$P" "wait|300" "close|$S" >/dev/null
+        e $U "create|$S|$top|$P" "wait|300" "close|$S" | sed -n 's/.*"recovery":"\([^"]*\)".*/\1/p' > "$D/recovery.$1"; sync "$D/recovery.$1"
+        # (the stick may have been pulled out already)
+        [ -s "$S" ] || { gone "$1" && return; stop_ cant_prepare; }
     fi
     put phase starting; i=0
     if [ "$2" = grow ]; then
@@ -139,12 +144,13 @@ work() { # KIND WHAT
         done
         kill -9 $SP 2>/dev/null; wait $SP 2>/dev/null
     else
+        # (by its recovery key, which is quicker than a password: more of the time is the cut's)
         # opened, a little saved, room taken and given back, and closed: the cut is at the closing. phase says when it is in it
         while :; do
-            o=$(e $U "open|$S|password|$P" "wait|600" die); case $o in *'"mount"'*) ;; *) break ;; esac
+            o=$(e $U "open|$S|recovery|$(cat "$D/recovery.$1")" "wait|150" die); case $o in *'"mount"'*) ;; *) break ;; esac
             save_one "$1" "r$r-$i" 60 || break
             put phase cut
-            o=$(e $U "wait|100" "close|$S" die); case $o in *done*) ;; *) break ;; esac
+            o=$(e $U "wait|20" "close|$S" die); case $o in *done*) ;; *) break ;; esac
             put phase between; i=$((i + 1))
             [ -n "${CUTS_LIMIT:-}" ] && [ $i -ge "$CUTS_LIMIT" ] && break
         done
@@ -172,7 +178,7 @@ finish_round() { # after the power came back
     unmount_it; put doing ""; rm -f "$D/doing"; put round $(($(get round 0) + 1)); status
 }
 gone() { # KIND: the disk isn't there any more
-    ! blkid -U "$(get "uuid.$1")" >/dev/null 2>&1; }
+    [ "$(get way)" = usb ] && ! blkid -c /dev/null -U "$(get "uuid.$1")" >/dev/null 2>&1; }
 loop() {
     [ -e "$D/broken" ] && { big round_bad "$(get broken)" "$D"; exit 1; }
     while :; do
@@ -184,7 +190,7 @@ loop() {
         work "$1" "$2"
         # only here when the disk went (or, in a computer that is to be unplugged, when something is wrong)
         if [ "$(get way)" = usb ] && gone "$1"; then
-            "$D/bin/safe-e2e" end $U certain >>"$D/log" 2>&1; umount -l "$D/disk" 2>/dev/null
+            "$D/bin/safe-e2e" end $U certain >>"$D/log" 2>&1; umount -l "/media/$U/stick" 2>/dev/null
             big pulled
             while gone "$1"; do sleep 1; done; sleep 2
         else
@@ -215,8 +221,9 @@ X
 remove() {
     systemctl disable -q --now lordos-cuts.service 2>/dev/null; rm -f /etc/systemd/system/lordos-cuts.service; systemctl daemon-reload 2>/dev/null
     [ "$(ours 2>/dev/null)" = 0 ] || "$D/bin/safe-e2e" end $U certain >/dev/null 2>&1
-    umount "$D/disk" 2>/dev/null
-    mountpoint -q "$D/disk" && stop_ in_use "$D/disk"
+    umount "/media/$U/stick" 2>/dev/null
+    mountpoint -q "/media/$U/stick" && stop_ in_use "/media/$U/stick"
+    rmdir "/media/$U/stick" "/media/$U" 2>/dev/null
     userdel $U 2>/dev/null
     case $D in /var/lib/lordos-cuts | /var/tmp/*) [ -d "$D" ] && find "$D" -xdev -delete ;; esac
     say removed
@@ -229,12 +236,11 @@ go-on) mkdir -p /run/lordos; loop ;;
 esac
 if [ -e "$D/way" ] && [ ! -e "$D/finished" ]; then say goes_on; mkdir -p /run/lordos; loop; fi
 WAY=${1:-}; DISK=${2:-}
-if [ -z "$WAY" ]; then big hello; say choose_way; read -r a || exit 1; case $a in 1) WAY=usb ;; 2) WAY=computer ;; *) stop_ nothing_done ;; esac; fi
+if [ -z "$WAY" ]; then big hello; say choose_way; say choose_1; say choose_2; read -r a || exit 1; case $a in 1) WAY=usb ;; 2) WAY=computer ;; *) stop_ nothing_done ;; esac; fi
 [ -e "$D/finished" ] && remove >/dev/null
-setup
 case $WAY in
-usb) [ -n "$DISK" ] || choose; prepare_usb; put way usb ;;
-computer) big computer_first; if [ -z "${CUTS_AUTO:-}" ]; then say type_ready; read -r a || exit 1; [ "$a" = "$(say ready_word)" ] || { put way ""; rm -f "$D/way"; stop_ nothing_done; }; fi; put way computer; service ;;
+usb) [ -n "$DISK" ] || choose; allowed; setup; prepare_usb; put way usb ;;
+computer) big computer_first; if [ -z "${CUTS_AUTO:-}" ]; then say type_ready; read -r a || exit 1; [ "$a" = "$(say ready_word)" ] || stop_ nothing_done; fi; setup; put way computer; service ;;
 *) stop_ nothing_done ;;
 esac
 loop

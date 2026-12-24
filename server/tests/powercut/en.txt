@@ -1,6 +1,8 @@
 needs_root = Run it like this: sudo ./run.sh
 hello = Real power cuts of a safe.
-choose_way = How will you do it?  Type 1 or 2 and press Enter.   1) With a USB stick or disk, which you will pull out while it works (all of it is erased).   2) With this computer, which you will unplug while it works (one you use for nothing else).
+choose_way = How will you do it? Type 1 or 2 and press Enter.
+choose_1 =    1  With a USB stick or disk, which you will pull out while it works. All of it is erased.
+choose_2 =    2  With this computer, which you will unplug while it works. It has to be one you use for nothing else.
 disks_found = These are the USB disks that can be used:
 in_use_short = in use: eject it first
 no_disk = There is no USB disk that can be used. Plug in one of 16 GB or more and run this again.

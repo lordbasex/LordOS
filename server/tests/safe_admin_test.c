@@ -476,12 +476,12 @@ int main(void) {
       check(strstr(K.log, "signals ") < f && f < in && in < t && t < z, "frozen, longer, goes on, and then the file system: %s", K.log); }
     /* a stick, where it gets longer a piece at a time: not at the first one */
     TIGHT; K.no_holes = 1; K.pieces = 16 << 20;
-    check(!strcmp(GROW_("8.1.4242"), "OK 1191182336") && K.looks == 8, "eight pieces, 128 MB: %s, %d looks", said, K.looks);
+    check(!strcmp(GROW_("8.1.4242"), "OK 1258291200") && K.looks == 12, "twelve pieces, 192 MB: %s, %d looks", said, K.looks);
     TIGHT; K.no_holes = 1; K.pieces = 16 << 20; K.pieces_end = (1ull << 30) + (48 << 20);
     check(!strcmp(GROW_("8.1.4242"), "OK 1107296256") && K.looks > 70 && K.looks < 90, "whoever made it longer ended before: with what there is, a moment later: %s, %d", said, K.looks);
     TIGHT; K.size = 3ull << 30; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !K.looks && !map[1].frozen, "the file is longer already: %s", said);
     GROW; ask(GOLD); K.size = 3ull << 30; K.log[0] = 0; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !strstr(K.log, "freeze"), "with room it never waits: %s", K.log);
-    GROW; ask(GOLD); K.avail = 150ull << 20; K.no_holes = 1; K.size = 3ull << 30; K.log[0] = 0; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !strstr(K.log, "freeze"), "a stick: with less is enough: %s", K.log);
+    GROW; ask(GOLD); K.avail = 300ull << 20; K.no_holes = 1; K.size = 3ull << 30; K.log[0] = 0; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !strstr(K.log, "freeze"), "a stick: with less is enough: %s", K.log);
     TIGHT; K.asked_at = 3; check(!strcmp(GROW_("8.1.4242"), "ERR safe.failed") && !map[1].frozen && !K.mark && !K.hold && !K.resized, "asked to let go (⏏, a sleep, a sign-out): %s", said);
     TIGHT; K.orphan_at = 3; check(!strcmp(GROW_("8.1.4242"), "ERR safe.failed") && !map[1].frozen && !K.mark, "who asked died: %s", said);
     TIGHT; K.stuck_from = 1; check(!strcmp(GROW_("8.1.4242"), "ERR safe.failed") && !map[1].frozen && K.looks <= 52, "the desktop itself waited for it: %d", K.looks);

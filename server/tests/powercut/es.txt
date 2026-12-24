@@ -1,6 +1,8 @@
 needs_root = Hay que ejecutarlo así: sudo ./run.sh
 hello = Prueba de cortes de luz reales de la caja fuerte.
-choose_way = ¿Cómo lo vas a hacer?  Escribí 1 o 2 y apretá Enter.   1) Con un pendrive o disco USB, que vas a sacar mientras trabaja (se borra entero).   2) Con esta computadora, que vas a desenchufar mientras trabaja (tiene que ser una que no uses para otra cosa).
+choose_way = ¿Cómo lo vas a hacer? Escribí 1 o 2 y apretá Enter.
+choose_1 =    1  Con un pendrive o disco USB, que vas a sacar mientras trabaja. Se borra entero.
+choose_2 =    2  Con esta computadora, que vas a desenchufar mientras trabaja. Tiene que ser una que no uses para otra cosa.
 disks_found = Estos son los discos USB que se pueden usar:
 in_use_short = está en uso: expulsalo primero
 no_disk = No hay ningún disco USB que se pueda usar. Enchufá uno de 16 GB o más y volvé a ejecutarlo.
