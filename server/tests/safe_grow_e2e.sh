@@ -125,7 +125,7 @@ done
 
 echo "== $KIND: closed, asleep and signed out while it grows"
 writer() { as "dd if=/dev/zero of=$M/w bs=1M count=$([ $KIND = vfat ] && echo 600 || echo 5000) 2>/dev/null; sleep 0.2" & DP=$!; }
-o=$( (sleep 2; writer; wait) & e $U "open|$S|password|$P" "wait|3200" "close|$S" "wait|100" die); has "eject while a program writes in it: in use" "$o" '"code":"busy"'
+o=$( (until_ 100 "mountpoint -q $M"; sleep 1; writer; wait) & e $U "open|$S|password|$P" "wait|3200" "close|$S" "wait|100" die); has "eject while a program writes in it: in use" "$o" '"code":"busy"'
 wait; is "whole" "$(sha256sum < $M/five)" "$(cat /tmp/five.sum)"
 o=$( (sleep 1; writer; wait) & e $U "wait|2200" "moment|sleep" settle "wait|200" die); case $o in *"0 left"*) pass "a sleep while it is written to: it stays open, and that is said" ;; *"0 closed"*) pass "a sleep: closed, once who wrote had ended" ;; *) fail "a sleep while it is written to" "$o" ;; esac
 wait

@@ -35,7 +35,7 @@ typedef struct {
     int used, gone, holding, longer;    /* holding: it is being closed; longer: its file is being made longer now */
     int ask, req, ok;                   /* what root was asked */
     int ready;                          /* looked at once, and with room ahead if there can be */
-    int exact;
+    int exact, filling;                 /* filling: it was written to, a lot, in the last second or two */
     int holes, full, tight;             /* full: the disk below had no room for more */
     SafeOpen s;
     uint64_t len, avail, want;
@@ -169,6 +169,7 @@ static void *follow(void *arg) {
         pthread_mutex_lock(&mu);
         if (known) {
             x->avail = avail;
+            x->filling = last > 20 * MB || rate > 0;
             x->tight = avail < SAFE_GROW_LOW_FULL && len < s.max;
             x->full = !x->holes && len < s.max && to == len && room < 16 * MB && avail < want + 96 * MB;
             pthread_cond_broadcast(&cv);
@@ -358,7 +359,11 @@ void safegrow_go(const SafeId *id) {
 uint64_t safegrow_cut_at(const SafeOpen *s) {
     struct stat st, f;
     uint64_t used = 0, end = 0, cut = 0;
-    if (!SAFE_CUT_ON || !s->grows || s->readonly || !s->mount[0] || safewait_is(s->mount)) return 0;
+    pthread_mutex_lock(&mu);
+    const Grow *x = of(&s->id);
+    const int filling = x && x->filling;                       /* somebody is still at it: writing what is pending would have no end, and it won't close */
+    pthread_mutex_unlock(&mu);
+    if (!SAFE_CUT_ON || filling || !s->grows || s->readonly || !s->mount[0] || safewait_is(s->mount)) return 0;
     int top = open(s->mount, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), fd = safegrow_open_file(s);
     /* what is still in memory has no place yet */
     if (top >= 0 && fd >= 0 && !fstat(top, &st) && major(st.st_dev) == s->maj && minor(st.st_dev) == s->min && !fstat(fd, &f) && (uint64_t)f.st_size > s->off &&
