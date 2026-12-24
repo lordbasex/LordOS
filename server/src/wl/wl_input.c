@@ -200,7 +200,7 @@ static void bind_pg(struct wl_client *c, void *data, uint32_t ver, uint32_t id) 
 /* ---- wl_touch ---- */
 
 #define MAX_TOUCH 10
-static struct { int on; struct wl_client *client; double ox, oy; } tch[MAX_TOUCH];
+static struct { int on, surf; struct wl_client *client; double ox, oy; } tch[MAX_TOUCH];     /* surf: wl__surf_id */
 
 static const struct wl_touch_interface touch_impl = { .release = res_destroy };
 
@@ -242,6 +242,7 @@ int wl_input_touch(int phase, int id, double x, double y) {
         if (!client_has_touch(c)) return 0;
         tch[id].on = 1;
         tch[id].client = c;
+        tch[id].surf = wl__surf_id(s);
         tch[id].ox = x - lx;
         tch[id].oy = y - ly;
         float k = wl__client_scale(c);          /* an X11 app's surface is in X pixels */
@@ -257,7 +258,11 @@ int wl_input_touch(int phase, int id, double x, double y) {
     } else {
         FOR_CLIENT(&touches, c, r) {
             if (phase == TP_CANCEL) wl_touch_send_cancel(r);
-            else wl_touch_send_up(r, serial(), t, id);
+            else {
+                uint32_t up = serial();
+                wl_touch_send_up(r, up, t, id);
+                wl__touch_click(tch[id].surf, up);
+            }
         }
         tch[id].on = 0;
     }

@@ -234,6 +234,12 @@ protocol is in `wl.c`.
 - The decision on the theme side is `activationOutcome` in `sdk/desktopmodel.js`
   (`tests/desktop_model_test.mjs`).
 
+**One app id is special, for Android only.** A token request with the app id `org.lordos.open.bluetooth`, on a connection behind
+the security context `lordos.android`, isn't a request for a token: it asks lord-server to open Settings → Bluetooth, after a
+click on "Connected devices" in Android's Settings. `src/droid/droidlink.h` has the limits (a click of the person in that
+window at most 3 s before, once each; one opening every 3 s, five a minute; never an agent's). The answer is always `none`.
+Any other program gets an ordinary token for that id.
+
 ## Clipboard
 
 There's a single one for the whole session:

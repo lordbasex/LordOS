@@ -1170,6 +1170,12 @@ build/fsasync-test: tests/fsasync_test.c src/fsasync.c src/fsasync.h src/fsops.c
 # files from LordOS to Android apps (S1, S2, S4, S6): the drop gate, the checks, the name cleaner (fuzzed), the copy, the clean-up
 build/droidshare-test: tests/droidshare_test.c src/droid/droidshare.c src/droid/droidshare.h src/fsops.c src/fsops.h src/sec/json.c src/sec/json.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DDROIDSHARE_TEST -o $@ tests/droidshare_test.c src/droid/droidshare.c src/fsops.c src/sec/json.c -lpthread
+# Android's Settings → Connected devices opens LordOS's Bluetooth page: every limit refuses (src/droid/droidlink.h)
+test: build/droidlink-test
+build/droidlink-test: tests/droidlink_test.c src/droid/droidlink.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/droidlink_test.c
+	./$@ || { rm -f $@; exit 1; }
 # lord.fs.watch / unwatch (desktop icons, Files): coalesced, name-free folder changes, the limit and the refusals
 build/loginonce-test: tests/loginonce_test.c src/loginonce.c src/loginonce.h
 	@mkdir -p build

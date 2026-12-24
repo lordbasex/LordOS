@@ -82,6 +82,7 @@
 #include "urilist.h"
 #include "../droid/droidshare.h"
 #include "../droid/droid_admin.h"
+#include "../droid/droidlink.h"
 #include "tiutf8.h"
 #include "xdg-foreign-unstable-v2-protocol.h"
 #include "xdg-dialog-v1-protocol.h"
@@ -2986,12 +2987,19 @@ static int launch_was_for(const char *id, void *ctx) {
  * menus), or the serial it names is a click or key LordOS sent it a moment ago, or the person just launched it and
  * this copy took the launch over (launch_was_for); otherwise the token exists but only asks for attention. The grant
  * ends when the keyboard leaves that app (wl_set_focus) or after XACT_CLIENT_MS. */
+static int droid_client(struct wl_client *c);
+static void droid_link_ask(const ActReq *q, Surf *asker);
 static void tok_commit(struct wl_client *c, struct wl_resource *r) {
     ActReq *q = wl_resource_get_user_data(r);
     if (q->committed) { wl_resource_post_error(r, XDG_ACTIVATION_TOKEN_V1_ERROR_ALREADY_USED, "token already committed"); return; }
     q->committed = 1;
     double now = xact_now();
     Surf *asker = q->surf > 0 ? find(q->surf) : NULL;
+    if (!strcmp(q->app_id, DLNK_APP) && droid_client(c)) {     /* Android's Settings asks for LordOS's Bluetooth page: never a token */
+        droid_link_ask(q, asker && asker->client == c ? asker : NULL);
+        xdg_activation_token_v1_send_done(r, "none");
+        return;
+    }
     int focused = key_focus && key_focus->client == c && (!q->surf || (asker && toplevel_of(asker) == key_focus));
     int granted = focused || (q->has_serial && xact_serial_recent(q->serial, c, now));
     /* the person launched this app a moment ago and the copy already running took the launch over: Google Chrome's
@@ -6636,6 +6644,33 @@ static void droid_note_press(Surf *t, const char *how) {
     t->droid_pressed = 1;
     fprintf(stderr, "wayland: android %s: first press %s, %.0f ms after its window showed\n", pkg, how, droid_mono_ms() - t->droid_map_ms);
 }
+/* Android's Settings → "Connected devices" (droidlink.h). The clicks are the ones lord-server sent to that window itself. */
+static DroidLink droid_link;
+static Surf *droid_settings(Surf *s) {
+    char pkg[DSH_PKG_MAX + 1];
+    Surf *top = s ? toplevel_of(s) : NULL;
+    return top && top->role == R_TOPLEVEL && top->mapped && !droid_pkg(top, pkg, sizeof pkg) && !strcmp(pkg, DLNK_PKG) ? top : NULL;
+}
+static void droid_link_click(Surf *target, uint32_t serial) {
+    Surf *top = hands_injecting() ? NULL : droid_settings(target);
+    if (top) dlnk_click(&droid_link, serial, top->id, droid_mono_ms());
+}
+static void droid_link_ask(const ActReq *q, Surf *asker) {
+    Surf *top = droid_settings(asker);
+    DlnkAsk a = { .settings = top != NULL, .focused = top && key_focus == top, .agent = hands_injecting(),
+        .has_serial = q->has_serial, .serial = q->serial, .surf = top ? top->id : q->surf };
+    int r = dlnk_ask(&droid_link, &a, droid_mono_ms());
+    if (r != DLNK_E_PROBE) fprintf(stderr, "wayland: android: Bluetooth settings: %s\n", dlnk_word(r));
+    if (r == DLNK_OPEN) emit_id(0, "androidbt", "{}");
+}
+/* a finger let go of an app's surface (wl_input.c) */
+int wl__surf_id(struct wl_resource *surface) {
+    Surf *s = surface ? wl_resource_get_user_data(surface) : NULL;
+    return s ? s->id : 0;
+}
+void wl__touch_click(int surf, uint32_t serial) {
+    if (surf > 0) droid_link_click(find(surf), serial);
+}
 static void droid_resize_note(Surf *s) {
     char pkg[DSH_PKG_MAX + 1];
     if (!s || s->role != R_TOPLEVEL || !s->mapped || droid_pkg(s, pkg, sizeof pkg)) return;
@@ -7021,6 +7056,7 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
             uint32_t serial = input_serial(target->client);
             if (down[i] && npress < (int)(sizeof press_serials / sizeof *press_serials)) press_serials[npress++] = serial;
             wl_pointer_send_button(p, serial, t, b, down[i] ? WL_POINTER_BUTTON_STATE_PRESSED : WL_POINTER_BUTTON_STATE_RELEASED);
+            if (!down[i] && button[i] == 0) droid_link_click(target, serial);
         }
         if (wheel) wl_input_wheel(p, t, wheel);      /* axis + axis_source wheel + value120 (wl_input.c) */
         if (wl_resource_get_version(p) >= 5) wl_pointer_send_frame(p);

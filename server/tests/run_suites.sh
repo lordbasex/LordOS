@@ -518,6 +518,13 @@ EOF
         77) skip "focus-back" "build/lord-server and the default theme (make, npm run build)" ;;
         *) bad "focus-back (tests/focusback_client.c, headless lord-server: keyboard, menu, clipboard)" ;;
     esac
+    # Android's Settings → Connected devices opens LordOS's Bluetooth page, only after a click there (src/droid/droidlink.h)
+    sh tests/droidlink_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "droidlink (src/droid/droidlink.h, headless lord-server)" ;;
+        77) skip "droidlink" "build/lord-server-test and the default theme (make, npm run build)" ;;
+        *) bad "droidlink (src/droid/droidlink.h, headless lord-server)"; cat "$T/out" ;;
+    esac
     # files Android apps share with LordOS: told once by name with Show in Files, never the old ones or temporaries
     sh tests/android_received_headless.sh >"$T/out" 2>&1
     case $? in

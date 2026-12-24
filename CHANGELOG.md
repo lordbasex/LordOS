@@ -12,6 +12,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### In development, not in any release
 
+- **Android's "Connected devices" opens LordOS's Bluetooth settings** (approved by the maintainer on 2026-12-24;
+  docs/ANDROID-BLUETOOTH.md, part 1). A click on that row in Android's Settings opens Settings → Bluetooth. It needs an Android
+  image that asks for it, and none does yet (b27 or later).
+  - **How it travels:** Android's composer asks over the Wayland connection it already has, with an `xdg_activation_v1` token
+    whose app id is always `org.lordos.open.bluetooth`. There is no argument and no other page, and the answer is always
+    `none`: Android can't tell whether the page opened.
+  - **What it takes** (`server/src/droid/droidlink.h`, with lord-server's own facts): the Android connection, the window of
+    Android's Settings with the keyboard, and a click or a tap the person made in that window at most 3 s before, which
+    counts once. Never an AI agent's click. At most once every 3 s and five times a minute. Each refusal is one line in
+    `compositor.log`.
+  - **Tests:** `build/droidlink-test` (each limit refuses on its own) and `tests/droidlink_headless.sh` (a real lord-server,
+    asked as Android does and as an ordinary program does).
 - **Safes ("Caja fuerte", "Cofre").** An encrypted file that opens as a disk in Files (docs/ENCRYPTED-DISKS.md, part A), and
   that any Linux with `cryptsetup` opens too: a LUKS2 image with AES-256-XTS and ext4 inside.
   - **Opening one:** a password (Argon2id), a FIDO2 security key (systemd's `systemd-fido2` token, with its PIN if it has one),
