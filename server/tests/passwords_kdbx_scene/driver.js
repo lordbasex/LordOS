@@ -61,7 +61,7 @@
     await wait('locked: which file', () => has(t('passwords.unlock.title')) && [...ids(`Contraseñas.kdbx\n~/Contraseñas`)].length > 0);
     await shot('locked');
     await say({ ...kdbx({}, { state: 'no-disk', disk: 'PENDRIVE', removable: true, folder: 'PENDRIVE/claves' }), unlocked: false });
-    await wait('the disk is missing: no new vault is offered', () => has(F('onDisk', { disk: 'PENDRIVE' })) && has(F('openCopy')) && !has(t('passwords.create.button')));
+    await wait('its disk away: no new vault is offered', () => has(F('onDisk', { disk: 'PENDRIVE' })) && has(F('openCopy')) && !has(t('passwords.create.button')));
     await shot('no disk');
     await say(kdbx());
     const settings = async (tab) => { const s = ids('⚙').pop(); const b = box(s); for (const e of ['move', 'down', 'up']) globalThis.__lordEvent(e, s, b[0] + b[2] / 2, b[1] + b[3] / 2, 0); await sleep(700); if (tab) await press(tab); };
@@ -102,6 +102,46 @@
     await shot('a key off');
     await press(t('passwords.cancel'));
     step('giving it up is told', asked('prepare')?.what === '');
+    // a new password in the same step: the key goes with it (docs/PASSWORDS-KDBX.md 4.3)
+    const prove = async () => {
+      const f = ids(t('passwords.unlock.password')).pop();
+      if (f) { const b = box(f); for (const e of ['move', 'down', 'up']) globalThis.__lordEvent(e, f, b[0] + 20, b[1] + b[3] / 2, 0); }
+      await press(F('continue'), true);
+    };
+    await settings(t('passwords.set.tabUnlock'));
+    await press(t('passwords.set.remove'));
+    await wait('who is there, again', () => has(F('proveHint')));
+    await prove();
+    await press(F('changeToo'));
+    await wait('and the password in the same step', () => !has(F('oldCopiesKey')) && has(F('oldCopies')) && has(t('passwords.create.password')));
+    for (const label of ['create.password', 'create.repeat']) await type(t(`passwords.${label}`), 'demo-demo-2');
+    V.answers['slot-add'] = { ok: true, recovery: 'ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH' };
+    await press(t('passwords.set.remove'), true);
+    await wait('one request: the password, with that key taken off', () => asked('slot-add')?.method === 'password' && asked('prepare')?.slot === 'aa' && !asked('slot-del') && has(t('passwords.recovery.title')));
+    await press(t('passwords.recovery.confirm'));
+    await press(t('passwords.recovery.done'));
+    // the password changed in another program: nothing is renewed by itself
+    await say({ ...kdbx(), unlocked: false });
+    await say(kdbx({ waysStale: true, proved: true }));
+    await wait('the bar says the keys don’t open it', () => has(F('waysStale')));
+    await shot('changed outside');
+    await press(F('renew'));
+    await wait('straight to the keys: the password was just typed', () => has(F('renewTitle')) && has(F('keepHint')) && !has(F('proveHint')) && !has(F('changeToo')));
+    await shot('renew');
+    V.answers['recovery-new'] = { ok: true, recovery: 'ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH' };
+    await press(t('passwords.save'));
+    await wait('and a new recovery key', () => asked('recovery-new') && has(t('passwords.recovery.title')));
+    await press(t('passwords.recovery.confirm'));
+    await press(t('passwords.recovery.done'));
+    // a new recovery key alone says what the old one still opens
+    await say({ ...kdbx(), unlocked: false });
+    await say(kdbx({ recoveryNew: true }));
+    await press(t('passwords.set.newRecovery'));
+    await wait('who is there, for a recovery key', () => has(F('proveHint')));
+    await prove();
+    await wait('what the old recovery key still opens', () => has(F('oldRecovery')) && has(F('changeToo')));
+    await shot('a new recovery key');
+    await press(t('passwords.cancel'));
     V.offer = true;
     await say({ ...old, unlocked: false });
     await say(old);
@@ -121,7 +161,7 @@
     await wait('the new recovery key', () => has(t('passwords.recovery.title')));
     await press(t('passwords.recovery.confirm'));
     await press(t('passwords.recovery.done'));
-    await wait('what became of it, and the key that is missing', () => has(F('convertedHint', { items: 4, atts: 1 })) && has(F('addThem', { names: 'YubiKey de repuesto' })) && !has(F('recoveryNew')));
+    await wait('what became of it, and the key to add', () => has(F('convertedHint', { items: 4, atts: 1 })) && has(F('addThem', { names: 'YubiKey de repuesto' })) && !has(F('recoveryNew')));
     await shot('converted');
     V.offer = false;
     await say({ ...kdbx(), unlocked: false });

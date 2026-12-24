@@ -153,8 +153,8 @@ u8 count (at most 16), then for each way:
 - **The file's key** here is the 32 bytes KDBX calls the composite key: what comes out of the password and key file
   *before* Argon2. It doesn't change when another program saves the file.
 - **The ring key** is 32 random bytes. Each way opens the ring key; the ring key opens the file's key. A copy of it is
-  inside the encrypted part (custom data of the file). So a key can be added without touching the others, and when another
-  program changes the password, typing the new one once is enough for the other ways to work again.
+  inside the encrypted part (custom data of the file). So a key can be added without touching the others. A ring key wraps
+  **one** file key and never another (`kways.h` has no way to do it).
 - **Taking something away makes a new ring key.** Whoever has an old copy of the file and the old password, or the lost
   key, has the old ring key. If it stayed the same it would open everything saved later. See 4.3.
 - Wrapping is what `.lvault` does: XChaCha20-Poly1305, a key derived with BLAKE2b from the `hmac-secret` answer or from
@@ -167,10 +167,10 @@ u8 count (at most 16), then for each way:
 
 | Case | What happens |
 |---|---|
-| Password changed in KeePassXC | The security key gives the old key and the file refuses it. Passwords says "The password was changed in another program. Type the new one once", and the other ways work again. The ring key is the same: the keys aren't at hand to make another |
+| Password changed in KeePassXC | The security key gives the old key and the file refuses it. Passwords asks for the new password, and then for a touch of each security key to keep. There is a new ring key and a new recovery key, and the versions kept here are removed, as in 4.3. Until that is done the password works and the ways don't, and Passwords says so. **They aren't put back by themselves:** whoever has an earlier copy and the password from before has the old ring key, and changing the password there may be meant to keep them out |
 | KeePassXC changes how much work a password takes | Nothing: the ways lead to the key before that work |
 | Someone changes or removes the block in the file | The file doesn't open, with the password either: KDBX signs its header. It is the same as changing any other byte, and the last copy here opens. It can't make another password or key work |
-| A program that has the password drops the block | Our copy puts it back. It is used only when the file has no block: one that is there and lacks a key is right, that key was taken off on another computer |
+| A program that has the password drops the block, and the password is the same | Our copy puts it back. It is used only when the file has no block: one that is there and lacks a key is right, that key was taken off on another computer |
 | The file's block and our copy disagree | The file's is used, if the ring key inside the file opens it. If neither does, the ways are added again, and it is said |
 | A vault with no password, only a security key (possible today) | KDBX needs something: the recovery key is the file's password. In KeePassXC, that is what to type, as printed, with its dashes |
 | Password and key file together | KeePass's own way of adding them, so KeePassXC opens it with both |
@@ -199,6 +199,19 @@ the file, our copy and what is open as they were.
 
 **What no one can prevent:** a copy of the file made before still opens with the old password or the removed key. The
 sheet says it. The older copies LordOS kept are removed, except those of 6.5, which are told.
+
+**A recovery key replaced, or a key taken off, with the same password.** The file's key comes from the password alone, so it
+stays the same. Somebody with **the old key and an earlier copy** gets the file's key from that copy, and it opens the vault as
+it is now and as it will be, until the password changes. What the new ring key does guarantee: the old key opens nothing in
+the files saved from then on, for whoever doesn't have an earlier copy, and it isn't in the copies LordOS keeps here. So the
+sheet says it in those words, and has **Change the password too**, which does both things in one step. With a vault that has no
+password, the recovery key *is* the file's password, and a new one changes the file's key.
+
+**Mail's key.** The random key that opens `mail-<id>.lvault` (section 11, K7) is inside the encrypted part, so an earlier copy
+and the old password show it too, and it stays the same when the password changes. The file it opens never leaves LordOS's own
+folder: whoever can read that folder and has an earlier copy could read Mail's private keys. It isn't changed because an
+earlier copy of the vault, put back from a backup, would then find Mail's private keys closed for ever. A `.lvault` with a new
+password is in the same case.
 
 ## 5. The session keyring stays
 
@@ -246,10 +259,11 @@ less than half a second do wait: a change is never answered as saved before it i
 | A folder of its own in the home, `~/Passwords` | Suggested |
 | Any other folder of the person's, on this computer's disks | Yes |
 | A USB stick or another disk | Yes, with a note: Passwords only opens with the disk connected. On FAT and exFAT, whoever has the stick can copy the file |
-| A folder another program synchronises (Nextcloud, Dropbox, Syncthing) | Yes, with a note: changes made on two computers are merged, and the service sees the encrypted file |
+| A folder another program synchronises (Nextcloud, Dropbox, Syncthing) | Yes, with a note: changes made on two computers are merged, and the service sees the encrypted file. Not with that service's app from the Store: a Flatpak app doesn't see the vault (6.4) |
 | Inside a safe (`docs/ENCRYPTED-DISKS.md`) | Yes. Closing the safe locks Passwords first, and waits for the save. **Refused if that safe's password is kept in this vault**: neither would open |
 | LordOS's own cloud folders, network shares | Not in the first version. A save there is done later, by someone else, and can fail after it said yes. The sheet says why and suggests a synchronised folder |
-| `/tmp`, the Trash, folders of the system or of other people, folders shared with a machine, Android or the network, the Backups disk | Refused |
+| `/tmp`, the Trash, folders of the system or of other people, folders shared with Android or the network, the Backups disk | Refused |
+| A folder shared with a machine, running or not, to read only too; one inside it; a machine's or a group's Transfer folder | Refused, when it is chosen and again when it is used (`vm_dir_shared`). One that *holds* a shared folder is fine: a machine sees nothing above what it is given |
 
 ### 6.3 Missing
 
@@ -283,12 +297,18 @@ past it. Every way to a file asks it:
 | Copy | The file is refused. **A folder that holds it is copied without it, and Files says so.** Today a `.lvault` could be copied by hand; the way to have a copy is Passwords → Export |
 | The system's Open and Save dialog of another app, and a photo's or video's | Refused (`brokersrv_pick_path`) |
 | Folders lent to Flatpak apps | A folder that holds it isn't lent. One lent before stops being lent the next time the app starts |
+| A Flatpak app allowed to see the whole home folder, or other disks | The vault isn't in what it sees, nor is the one from before a conversion or a move, wherever they are (`fsops_vault_cover`, `sandbox.h`'s `hide`). A folder with nothing but the vault and its keys, as the suggested one, is closed whole. In a folder with other things only the vault's files are, and the rest is seen as always. What is closed gives "permission denied", so an app that synchronises doesn't take it for a file that was emptied or deleted |
 | Folders shared with a machine | A folder that holds it isn't shared, not to read either. Looked at when it is shared and at every start |
 | Folders shared on the network | Not in LordOS yet. The question to ask is the same |
 | An AI agent (Hands) | Passwords is the person's alone, and choosing where the vault goes is refused on its input |
 
-It doesn't stop a Linux program the person runs, which can delete anything of theirs, the vault included; it can't read
-it. The kept versions are for that day.
+Two limits with Flatpak apps. What an app sees is made when it starts: with the vault in a folder with other things, an app that
+was already open sees the new file after the next save, and so does one that was open when the vault was put there. And **an app
+from the Store that synchronises that folder can't read the vault, so it doesn't synchronise it**: the service's own package,
+outside Flatpak, does.
+
+It doesn't stop any other Linux program the person runs. It can read the file, which is encrypted, and delete it, as anything
+of theirs. The kept versions are for that day.
 
 ### 6.5 What is kept here, and what can be removed
 
@@ -457,7 +477,8 @@ the most.
 | Changes detected | the whole file | the whole file; tested: every byte and every cut | the same |
 | Password derivation | Argon2id, up to 256 MiB, tuned to 0.7 s | Argon2id 64 MiB by default, so that phones can | **weaker** by default; it can be raised. The security key waits for it too, about half a second more than today |
 | Work at each save | none | one derivation | slower, and hidden from view |
-| Changing the password | the key of the contents stays; an old copy and the old password give it | the file's key and the ring key change | **stronger**: an old copy and the old password open nothing saved later |
+| Changing the password | the key of the contents stays; an old copy and the old password give it | the file's key and the ring key change, also when another program changes it | **stronger**: an old copy and the old password open nothing saved later |
+| Replacing the recovery key, or taking a key off | the key of the contents stays; an old copy and the old key give it | the file's key stays until the password changes; the sheet says so and offers changing it (4.3) | the same, or **stronger** with the password changed |
 | What the file shows without the key | dates, how many times it was saved, the ways to open **with their names**, how many attachments and how big | the settings of the cipher, how many ways to open and the credential ids | **reveals less** |
 | Attachments in memory | one at a time, when opened | all of them while it is open | **weaker**: a large vault passes the limit of locked memory |
 | Size | not compressed | compressed, so the size says a little about what is inside | slightly weaker; a random filler of up to 512 bytes, as KeePassXC adds one |
@@ -536,7 +557,8 @@ The application, on 2026-12-23, in a throwaway Debian 13 machine with this branc
 | By hand: first run, moving to a stick, unplugged with changes, the same item changed on both sides, the password changed there with Passwords open and locked, a security key (software) added, used and taken off, converting a vault made by 0.8.10.3's own `lord-vault`, going back, opening another file, the last copy | as section 7 to 9 say |
 | `build/vkdbx-test`: a failure, a lost answer, no memory, the disk gone, another program writing and both processes killed at every step of each change; today's vault under random sequences | every part passes; today's vault never changed by itself |
 | Merging hostile files (`build/kdbxmap-fuzz`), 6 processes, 25 minutes each | 585,000 cases, no failure |
-
+| The password changed by another program and somebody with an earlier copy and the old password (`build/vkdbx-test`, `attack`), before and after renewing the keys, locked and open | they get nothing from the file; the same test fails with the code from before |
+| A Flatpak app's view (`build/sandbox-hide-test`): the vault's file and folder, in the home and in a folder it can write to, and inside a bubblewrap made there | not to be opened; the file beside it, yes |
 | AES-256-CBC (`build/aescbc-test`): the vectors of NIST SP 800-38A, and the instructions against the tables over 400 random lengths; the fuzzer writes each file one way and reads it the other | 7 of 7; the same on ARM under `qemu-aarch64`, not on a real one |
 
 **Observed in `keepassxc-cli` 2.7.10** (Debian 13): on a file whose cipher is ChaCha20, some of its own saves fail with "Cannot

@@ -385,9 +385,9 @@ export default function Passwords() {
       {sheet === 'mailkey-import' && <MailKeyImportSheet onClose={() => { setSheet(null); reload(); }} />}
       {sheet === 'convert' && <ConvertSheet onClose={() => setSheet(null)} />}
       {sheet === 'merge' && <MergeSheet onClose={() => setSheet(null)} />}
-      {sheet === 'ways' && <WaysSheet {...sheetArg} onClose={() => setSheet(null)} />}
+      {sheet === 'ways' && <WaysSheet key={sheetArg?.what} {...sheetArg} onClose={() => setSheet(null)} />}
       {sheet === 'open' && <OpenSheet kind={sheetArg} onClose={() => setSheet(null)} />}
-      {['rekey', 'later', 'back'].includes(sheet) && <OpenSheet kind={sheet} onClose={() => setSheet(null)} />}
+      {['rekey', 'later', 'back'].includes(sheet) && <OpenSheet kind={sheet} onSheet={openSheet} onClose={() => setSheet(null)} />}
       {sheet === 'cat' && <CategorySheet cat={sheetArg} onClose={() => setSheet(null)} />}
       {sheet === 'tag' && <TagSheet tag={sheetArg} onClose={() => setSheet(null)} />}
       <Overlays />

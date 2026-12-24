@@ -30,19 +30,19 @@ static size_t way_ad(const KWays *k, const KWay *w, uint8_t ad[16 + 3 + 32 + 255
     return n + w->ncred;
 }
 
-int kways_new(KWays *k, uint8_t ring[32], const uint8_t comp[32]) {
-    memset(k, 0, sizeof *k);
-    if (vc_random(k->id, 16) || vc_random(ring, 32)) return -1;
-    kways_wrap(k, ring, comp);
-    return 0;
-}
-
-void kways_wrap(KWays *k, const uint8_t ring[32], const uint8_t comp[32]) {
+static void kways_wrap(KWays *k, const uint8_t ring[32], const uint8_t comp[32]) {
     uint8_t ad[32];
     memcpy(ad, "LordOS file key1", 16);
     memcpy(ad + 16, k->id, 16);
     vc_random(k->nonce, 24);
     crypto_aead_lock(k->ct, k->mac, ring, k->nonce, ad, 32, comp, 32);
+}
+
+int kways_new(KWays *k, uint8_t ring[32], const uint8_t comp[32]) {
+    memset(k, 0, sizeof *k);
+    if (vc_random(k->id, 16) || vc_random(ring, 32)) return -1;
+    kways_wrap(k, ring, comp);
+    return 0;
 }
 
 int kways_file_key(const KWays *k, const uint8_t ring[32], uint8_t comp[32]) {

@@ -41,7 +41,7 @@ static void test_lost_key(void) {
     take_off(&k, ring, comp, yk2, rec2);
     ok(kways_file_key(&k, was, c), "but not what is saved after taking it off");
     for (int i = 0; i < k.n; i++) ok(kways_open(&k, i, lost, r), "nor does the key itself");
-    kways_wrap(&k, ring, newcomp);                           /* and the password is changed: the old copy's file key is no use either */
+    take_off(&k, ring, newcomp, yk2, rec2);                  /* and the password is changed: the old copy's file key is no use either */
     ok(kways_file_key(&k, was, c), "nor after the password is changed");
     int opens = 0;
     for (int i = 0; i < k.n; i++) opens += !kways_open(&k, i, yk2, r) && !kways_file_key(&k, r, c) && !memcmp(c, newcomp, 32);
@@ -90,10 +90,14 @@ int main(void) {
     ok(kways_open(&q, 0, rec, r2), "a way taken from another block opens nothing");
     memcpy(q.nonce, k.nonce, 24); memcpy(q.ct, k.ct, 32); memcpy(q.mac, k.mac, 16);
     ok(kways_file_key(&q, ring, c2), "nor does its file key");
-    /* the password changed: wrapped again, the ways are the same */
+    /* the password changed: another ring key, and the ways touched again */
     KWays was = k;
-    kways_wrap(&k, ring, other);
-    ok(!kways_open(&k, 0, yk, r2) && !kways_file_key(&k, r2, c2) && !memcmp(c2, other, 32) && !memcmp(was.w, k.w, sizeof k.w), "the file's key changed");
+    KWKeep keep[3] = { { .type = KW_FIDO2, .flags = 1, .ncred = 64 }, { .type = KW_RECOVERY }, { .type = KW_FIDO2, .ncred = 16 } };
+    memcpy(keep[0].secret, yk, 32); memcpy(keep[1].secret, rec, 32); memcpy(keep[2].secret, yk2, 32);
+    for (int i = 0; i < 3; i++) { memcpy(keep[i].salt, was.w[i].salt, 32); memcpy(keep[i].cred, cred, keep[i].ncred); }
+    uint8_t ring0[32];
+    memcpy(ring0, ring, 32);
+    ok(!kways_rotate(&k, ring, other, keep, 3) && !kways_open(&k, 0, yk, r2) && !kways_file_key(&k, r2, c2) && !memcmp(c2, other, 32) && kways_file_key(&k, ring0, c2), "the file's key changed: the ring key of before doesn't lead to it");
     kways_del(&k, 0);
     ok(k.n == 2 && !kways_open(&k, 0, rec, r2) && !kways_open(&k, 1, yk2, r2) && kways_open(&k, 0, yk, r2), "one taken away");
     /* sixteen, with the longest credentials, in a real file */
@@ -122,7 +126,7 @@ int main(void) {
         size_t l = (size_t)rand() % sizeof b;
         for (size_t j = 0; j < l && j < 400; j++) b[j] = (uint8_t)rand();
         if (i % 2) { size_t w = kways_write(&was, b); l = (size_t)rand() % (w + 4); for (int j = 0; j < 3; j++) b[(size_t)rand() % w] = (uint8_t)rand(); if (i % 4 == 1) l = w; }
-        if (!kways_parse(&p, b, l)) { taken++; for (int j = 0; j < p.n; j++) if (!kways_open(&p, j, yk, r2) && memcmp(r2, ring, 32)) wrong++; }
+        if (!kways_parse(&p, b, l)) { taken++; for (int j = 0; j < p.n; j++) if (!kways_open(&p, j, yk, r2) && memcmp(r2, ring0, 32)) wrong++; }
     }
     ok(!wrong, "garbage");
     printf("  300,000 changed blocks: %d still blocks, none opened wrong\n", taken);

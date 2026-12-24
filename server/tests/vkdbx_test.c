@@ -863,7 +863,108 @@ static void test_over(void) {
     ok(strstr(t, "mine0;") && strstr(t, "theirs;"), "nothing is lost there either");
 }
 
+/* What somebody has who kept an earlier copy of the file and a secret that opened it (type, f): the ring key and the file's key
+ * of that day, tried on the file of now, as they are and through its block of ways. 1: it opens */
+static int attack(const char *copy, int type, const VFactors *f) {
+    size_t cn = 0, nn = 0, bn = 0;
+    int a = open(copy, O_RDONLY), b = open(P(FILE_), O_RDONLY), main = -1, hit = 0;
+    uint8_t *then = read_all(a, &cn), *now = read_all(b, &nn), comp[32], ring[32], c[32];
+    close(a); close(b);
+    KWays wt, wn;
+    Tries t;
+    KdbxDoc d, e;
+    char err[64];
+    memset(&wt, 0, sizeof wt); memset(&wn, 0, sizeof wn);
+    const uint8_t *x = kdbxw_public_of(then, cn, KWAYS_ITEM, &bn);
+    if (x) kways_parse(&wt, x, bn);
+    x = kdbxw_public_of(now, nn, KWAYS_ITEM, &bn);
+    if (x) kways_parse(&wn, x, bn);
+    tries_of(&t, &wt, type, f, &main);
+    if (open_with(&d, then, cn, &t, comp, &main, err, sizeof err)) { ok(0, "the earlier copy opens with it"); free(then); free(now); return 0; }
+    if (!kdbxw_open(&e, now, nn, comp, err, sizeof err)) { hit = 1; kdbxw_free(&e); }       /* the file's key of that day */
+    const char *s = kdbxw_custom(kdbxw_meta(&d), M_WAYS);
+    Vj j;
+    if (s && !vj_parse(&j, s, strlen(s))) {
+        char *r = vj_gets(&j, 0, "ring");
+        size_t rn = 0;
+        uint8_t *rb = r ? b64_decode(r, strlen(r), &rn) : NULL;
+        ok(rb && rn == 32, "its ring key is in it");
+        if (rb && rn == 32) { memcpy(ring, rb, 32); if (!kways_file_key(&wn, ring, c) && !kdbxw_open(&e, now, nn, c, err, sizeof err)) { hit = 1; kdbxw_free(&e); } }
+        sm_free(rb); sm_free(r); vj_free(&j);
+    }
+    kdbxw_free(&d);
+    free(then); free(now);
+    return hit;
+}
+/* the copies kept in our folder: how many open with this */
+static int kept_open(int who) {
+    int hits = 0;
+    DIR *d = opendir(own("kept"));
+    for (struct dirent *e; d && (e = readdir(d));) if (e->d_name[0] != '.') { char p[PATH_MAX + 300]; snprintf(p, sizeof p, "%s/%s", own("kept"), e->d_name); hits += (who_file(p, NULL, 0, NULL, NULL) & who) != 0; }
+    if (d) closedir(d);
+    return hits;
+}
+/* The password leaked, and the person changes it in another program. Whoever has it and an earlier copy must not open what is
+ * saved later: neither before the keys are put right, nor after */
+static void test_attack(void) {
+    VFactors pw = { .password = "old" }, rf = { .recovery = rec_old };
+    static char copy[PATH_MAX + 64];
+    snprintf(copy, sizeof copy, "%s/earlier.kdbx", root);
+    for (int how = 0; how < 2; how++) {
+        snprintf(ctx, sizeof ctx, "the attack, %s", how ? "with Passwords open" : "locked");
+        vault_up();
+        sh("cp '%s' '%s'", P(FILE_), copy);
+        if (how) unlock_old();
+        outside_password();
+        ok(!attack(copy, VS_PASSWORD, &pw), "the file as the other program left it");
+        if (how) { kd_place_event("place-changed", ""); ask("{\"op\":\"prepare\",\"what\":\"rekey\"}"); }
+        ok(good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}")) && V->k->stale, "opened here with the new one");
+        ok(strstr(ask("{\"op\":\"status\"}"), "\"waysStale\":true") != NULL, "and it is said that the ways have to be put right");
+        ok(!attack(copy, VS_PASSWORD, &pw), "opening it gives nothing away");
+        ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"later\",\"f\":[]}}")) && !attack(copy, VS_PASSWORD, &pw) && !attack(copy, VS_RECOVERY, &rf), "nor saving");
+        plugged = 3;
+        ok(bad_(ask("{\"op\":\"slot-add\",\"method\":\"fido\",\"label\":\"Three\"}"), "ways-renew") && bad_(ask("{\"op\":\"vault-kdf\",\"level\":\"computers\"}"), "ways-renew"), "nothing is added under the ring key of before");
+        vault_lock(V);
+        ok(good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}")) && V->k->stale && !attack(copy, VS_PASSWORD, &pw), "nor opening it another day");
+        /* put right: one key touched, the other not */
+        ok(good_(ask("{\"op\":\"prepare\",\"what\":\"change\"}")) && touch(2), "the key that stays, touched");
+        const char *r = ask("{\"op\":\"recovery-new\"}");
+        ok(good_(r) && field(r, "recovery", rec_new, sizeof rec_new) && !V->k->stale, "put right, with a new recovery key");
+        ok(who_file(P(FILE_), NULL, 0, NULL, NULL) == (NEW_PW | KEY_B | REC_NEW), "what opens it: the new password, the key touched and the new recovery key");
+        ok(!attack(copy, VS_PASSWORD, &pw) && !attack(copy, VS_RECOVERY, &rf), "and not who has the earlier copy");
+        ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"last\",\"f\":[]}}")) && !attack(copy, VS_PASSWORD, &pw), "nor anything saved later");
+        ok(!kept_open(OLD_PW | KEY_A | REC_OLD), "the copies here that opened with what there was are gone");
+        plugged = 3;
+        ok(good_(ask("{\"op\":\"slot-add\",\"method\":\"fido\",\"label\":\"Three\"}")), "and a key can be added again");
+        rec_new[0] = 0;
+    }
+    /* What replacing a recovery key does, and doesn't: the one before opens nothing by itself; with an earlier copy it still
+     * leads to the file's key, which only a new password changes. The sheet says it and offers it in the same step */
+    snprintf(ctx, sizeof ctx, "a recovery key that leaked");
+    vault_up(); unlock_old();
+    sh("cp '%s' '%s'", P(FILE_), copy);
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); unlock_old();
+    ok(good_(ask("{\"op\":\"prepare\",\"what\":\"change\"}")) && touch(1) && touch(2) && good_(ask("{\"op\":\"recovery-new\"}")) && field(last, "recovery", rec_new, sizeof rec_new), "replaced");
+    ok(who_file(P(FILE_), NULL, 0, NULL, NULL) == (OLD_PW | KEY_A | KEY_B | REC_NEW), "the one before doesn't open the file");
+    ok(attack(copy, VS_RECOVERY, &rf), "with an earlier copy it does: what the sheet says");
+    ok(!kept_open(REC_OLD), "no copy of ours helps it");
+    ok(good_(ask("{\"op\":\"prepare\",\"what\":\"change\"}")) && touch(1) && good_(ask("{\"op\":\"slot-add\",\"method\":\"password\",\"password\":\"new\"}")) && field(last, "recovery", rec_new, sizeof rec_new), "with a new password in the same step");
+    ok(who_file(P(FILE_), NULL, 0, NULL, NULL) == (NEW_PW | KEY_A | REC_NEW) && !attack(copy, VS_RECOVERY, &rf) && !attack(copy, VS_PASSWORD, &pw), "nothing of before opens it");
+    /* a security key taken off, and the password changed with it: the one taken off never stays, touched or not */
+    snprintf(ctx, sizeof ctx, "a key taken off, with a new password");
+    vault_up(); unlock_old();
+    sh("cp '%s' '%s'", P(FILE_), copy);
+    uint8_t ks[32];
+    find_slot(1);
+    for (int i = 0; i < V->k->o->w.n; i++) if (V->k->o->w.w[i].cred[0] == 1) secret_of(1, V->k->o->w.w[i].salt, ks);
+    ok(good_(askf("{\"op\":\"prepare\",\"what\":\"change\",\"slot\":\"%s\"}", slotA)) && !touch(1) && bad_(last, "that-key") && touch(2), "the one that goes isn't kept");
+    ok(good_(ask("{\"op\":\"slot-add\",\"method\":\"password\",\"password\":\"new\"}")) && field(last, "recovery", rec_new, sizeof rec_new), "off, and the password changed");
+    ok(who_file(P(FILE_), NULL, 0, NULL, NULL) == (NEW_PW | KEY_B | REC_NEW) && !attack(copy, VS_FIDO2, &(VFactors){ .fido = ks }), "whoever has it and an earlier copy opens nothing");
+    rec_new[0] = 0;
+}
+
 static void test_outside(void) {
+    test_attack();
     test_over();
     vkdbx_step = NULL; vplace_step = NULL;
     snprintf(ctx, sizeof ctx, "another program changes the password");
@@ -885,14 +986,14 @@ static void test_outside(void) {
         snprintf(ctx, sizeof ctx, "another program's password; fails: %d %s", at, where);
         char t[600];
         int w = who_file(P(FILE_), t, sizeof t, NULL, NULL);
-        ok(w == NEW_PW || w == (NEW_PW | KEY_A | KEY_B | REC_OLD), "either only the password, or everything put right");
-        if (!at) ok(good_(r) && w != NEW_PW && strstr(t, "mine;") && strstr(t, "one;"), "typed once: merged, and every way opens it again");
+        ok(w == NEW_PW, "only the password: the ways of before are put right by the person, not here");
+        if (!at) ok(good_(r) && V->k->stale && strstr(t, "mine;") && strstr(t, "one;"), "typed once: merged");
         /* whatever failed, the next time it opens it is right */
         vault_lock(V);
         ok(good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}")), "it opens");
         w = who_file(P(FILE_), t, sizeof t, NULL, NULL);
-        ok(w == (NEW_PW | KEY_A | KEY_B | REC_OLD) && strstr(t, "mine;") && strstr(t, "one;"), "and everything is right by then");
-        if (w != (NEW_PW | KEY_A | KEY_B | REC_OLD) || !strstr(t, "mine;")) printf("    %s %s\n", who_s(w), t);
+        ok(w == NEW_PW && strstr(t, "mine;") && strstr(t, "one;"), "with everything by then");
+        if (w != NEW_PW || !strstr(t, "mine;")) printf("    %s %s\n", who_s(w), t);
     }
     printf("  another program's password: %d steps failed\n", at - 1);
     snprintf(ctx, sizeof ctx, "locked, and another program changes the password");

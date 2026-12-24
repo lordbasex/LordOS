@@ -54,7 +54,7 @@ La próxima versión puede guardar la bóveda en un archivo `.kdbx` estándar, e
 - **Los cambios de otro programa aparecen enseguida.** Los elementos distintos se juntan; si los dos lados cambiaron el mismo, elegís vos, y el otro queda en su historial.
 - **La bóveda de hoy sigue igual hasta que la conviertas.** El archivo nuevo se compara elemento por elemento antes de usarse, y podés volver atrás.
 - **Si el disco no está conectado**, te lo dice, y tus cambios esperan acá, cifrados.
-- **Ninguna otra app de LordOS puede tocar el archivo.** Las apps de Linux que corrés con acceso completo a tu carpeta personal pueden leerlo o borrarlo, como a cualquier archivo tuyo; sin tu contraseña no lo pueden abrir.
+- **Ninguna otra app de LordOS puede tocar el archivo,** y las apps Flatpak no lo ven, así que una que sincroniza esa carpeta no lo incluye. Los demás programas de Linux que corrés pueden leerlo o borrarlo, como a cualquier archivo tuyo; sin tu contraseña no lo pueden abrir.
 
 Las claves privadas de Correo quedan en una bóveda chica propia de LordOS, así que no están en el `.kdbx`.
 

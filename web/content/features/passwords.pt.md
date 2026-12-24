@@ -54,7 +54,7 @@ A próxima versão pode guardar o cofre em um arquivo `.kdbx` padrão, na pasta 
 - **As mudanças de outro programa aparecem na hora.** Itens diferentes são juntados; se os dois lados mudaram o mesmo, você escolhe, e o outro fica no histórico.
 - **O cofre de hoje continua igual até você convertê-lo.** O arquivo novo é comparado item por item antes de ser usado, e dá para voltar atrás.
 - **Se o disco não está conectado**, ele avisa, e as suas mudanças esperam aqui, cifradas.
-- **Nenhum outro app do LordOS pode tocar no arquivo.** Apps de Linux que você executa com acesso completo à sua pasta pessoal podem lê-lo ou apagá-lo, como qualquer arquivo seu; sem a sua senha, não conseguem abri-lo.
+- **Nenhum outro app do LordOS pode tocar no arquivo,** e os apps Flatpak não o veem, então um que sincroniza essa pasta o deixa de fora. Os outros programas de Linux que você executa podem lê-lo ou apagá-lo, como qualquer arquivo seu; sem a sua senha, não conseguem abri-lo.
 
 As chaves privadas do E-mail ficam em um cofre pequeno próprio do LordOS, então não estão no `.kdbx`.
 

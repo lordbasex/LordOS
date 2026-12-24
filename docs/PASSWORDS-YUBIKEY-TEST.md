@@ -24,7 +24,7 @@ comes from the factory, because it is also a keyboard that is in use (docs/VIRTU
 | 3. No touch, wrong PIN | Lock. Open and don't touch it for 30 seconds; then a wrong PIN, **once**; then the right one | say each; then open. Never more than two wrong in a row: at eight the key locks for good |
 | 4. A password beside it | Settings → Unlock → Add Password, proving it with the key | open with either from then on |
 | 5. Another program | `keepassxc-cli add -u x ~/Passwords/Passwords.kdbx /other` with that password, with Passwords open. Lock, open with **the key** | show the new item at once, and open with the key: the other program kept the ways to open |
-| 6. Another program changes the password | `keepassxc-cli db-edit --set-password` on the file. In Passwords, type the new one where it asks. Lock, open with **the key** | ask once for the new password, and the key works again |
+| 6. Another program changes the password | `keepassxc-cli db-edit --set-password` on the file. In Passwords, type the new one where it asks, then touch **the key** when *Renew your keys* asks for it, and Save. Lock, open with **the key** | say that the key doesn't open the file any more, ask for the touch, and give a new recovery key. Then the key opens it. Without the touch, it must not |
 | 7. Take it off | Settings → Unlock → Remove, on the key. Lock, try to open with it | give a new recovery key; say that this key doesn't open this vault. The old recovery key doesn't open it either |
 
 With a second key: add it in 4, and in 7 touch it when asked which ones stay. It has to go on opening.

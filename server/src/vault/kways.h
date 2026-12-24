@@ -38,11 +38,12 @@ int    kways_add(KWays *k, const uint8_t ring[32], int type, int flags, const ui
 void   kways_del(KWays *k, int i);
 /* A new ring key, the file's key wrapped again, and only these ways: what the person proved a moment ago (a touch of each
  * security key they keep, a key file) and a new recovery key. Nothing kept from before leads to what is saved from now on,
- * except the file's own key, which only changes with the password. ring: the new one. 0, or -1 with k as it was. */
+ * except the file's own key, which only changes with the password. ring: the new one. 0, or -1 with k as it was.
+ *   There is no way to wrap another file's key with the ring key there is: whoever has an earlier copy of the file and its
+ * password has that ring key, and would get the new one (review of 2026-12-24). A new password always means this. */
 typedef struct { int type, flags; uint8_t salt[32], cred[255], ncred, secret[32]; } KWKeep;
 int    kways_rotate(KWays *k, uint8_t ring[32], const uint8_t comp[32], const KWKeep *keep, int n);
 int    kways_open(const KWays *k, int i, const uint8_t secret[32], uint8_t ring[32]);      /* 0: the ring key */
 int    kways_file_key(const KWays *k, const uint8_t ring[32], uint8_t comp[32]);           /* 0: what opened the file when it was last wrapped */
-void   kways_wrap(KWays *k, const uint8_t ring[32], const uint8_t comp[32]);               /* the file's key changed */
 
 #endif

@@ -5,7 +5,7 @@ import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, sam
 import { useEffect, useState } from 'react';
 import { app, req, reqSecret, PLAIN, refreshStatus, errorText, toast, askPlace, attachKey, isKdbx, placesOk } from './api.js';
 import { vaultNames } from './templates.js';
-import { Sheet, Hint, Warning, FilePicker, Group, RED, ORANGE, GREEN, fileReq, fileName } from './ui.jsx';
+import { Sheet, Hint, Warning, FilePicker, Group, RED, ORANGE, GREEN, Check, fileReq, fileName } from './ui.jsx';
 import { Glyph } from './glyphs.jsx';
 import { RecoveryView, UnlockForm } from './Lock.jsx';
 
@@ -96,7 +96,8 @@ export function VaultBars({ onSheet }) {
   if (place.beside) out.push(<Bar key="bs" text={t('passwords.file.beside', { name: place.beside })}><Button small label={t('passwords.file.openDots')} onClick={() => { try { openAnother(isKdbx(st), onSheet); } catch (e) { toast(errorText(e.code), 'warn'); } }} /></Bar>);
   if (m.conflicts) out.push(<Bar key="cf" text={t('passwords.file.conflicts', { count: m.conflicts })}><Button small label={t('passwords.file.look')} onClick={() => onSheet('merge')} /></Bar>);
   if (m.older) out.push(<Bar key="od" text={t('passwords.file.older')}><Button small label={t('passwords.file.openLater')} onClick={() => onSheet('later')} /></Bar>);
-  if (m.recoveryNew) out.push(<Bar key="rn" text={t('passwords.file.recoveryNew')}><Button small label={t('passwords.set.newRecovery')} onClick={() => onSheet('ways', { what: 'recovery' })} /></Bar>);
+  if (m.waysStale) out.push(<Bar key="ws" text={t('passwords.file.waysStale')}><Button small label={t('passwords.file.renew')} onClick={() => onSheet('ways', { what: 'renew' })} /></Bar>);
+  else if (m.recoveryNew) out.push(<Bar key="rn" text={t('passwords.file.recoveryNew')}><Button small label={t('passwords.set.newRecovery')} onClick={() => onSheet('ways', { what: 'recovery' })} /></Bar>);
   if (m.waysLost) out.push(<Bar key="wl" text={t('passwords.file.waysLost')} />);
   if (m.unmerged || m.strays) out.push(<Bar key="um" text={m.strays ? t('passwords.file.strays', { name: m.strays[0].name, date: formatDate(new Date(m.strays[0].date * 1000)) }) : t('passwords.file.unmerged')} />);
   if (m.leftover) out.push(<Bar key="lf" text={m.leftover < 0 ? t('passwords.file.leftUnknown') : t('passwords.file.leftover', { count: m.leftover })} />);
@@ -154,7 +155,7 @@ export function MergeSheet({ onClose }) {
 }
 
 // opening again with something else in mind: a password another program put, the later copy, another vault
-export function OpenSheet({ kind, onClose }) {
+export function OpenSheet({ kind, onClose, onSheet }) {
   const prep = kind === 'later' ? { what: 'copy', later: true } : kind.prep || { what: kind };
   const lockFirst = kind === 'later';
   const [ready, setReady] = useState(!lockFirst);
@@ -163,7 +164,7 @@ export function OpenSheet({ kind, onClose }) {
   return (
     <Sheet title={kind.title || t(`passwords.file.sheet.${kind}`)} onClose={() => { req('prepare', { what: '' }).catch(() => {}); if (lockFirst) refreshStatus(); onClose(); }} width={440}>
       <Hint>{kind.hint || t(`passwords.file.sheetHint.${kind}`)}</Hint>
-      {ready ? <UnlockForm sheet prep={prep} methods={kind === 'rekey' ? all.slice(0, 3) : all} button={t('passwords.file.open')} onDone={onClose} /> : null}
+      {ready ? <UnlockForm sheet prep={prep} methods={kind === 'rekey' ? all.slice(0, 3) : all} button={t('passwords.file.open')} onDone={() => (kind === 'rekey' && app.get().status?.main?.waysStale ? onSheet('ways', { what: 'renew' }) : onClose())} /> : null}
     </Sheet>
   );
 }
@@ -299,13 +300,17 @@ function KeepKeys({ keys, kept, onKept, onErr, removing = true }) {      // remo
 }
 
 // ---- changing how a .kdbx opens ----
-// what: 'password' | 'passkey' | 'del' (slot) | 'recovery' | 'fido' | 'keyfile' (added)
+// what: 'password' | 'passkey' | 'del' (slot) | 'recovery' | 'renew' (the password changed in another program: another ring key,
+// the keys touched again, a new recovery key) | 'fido' | 'keyfile' (added)
 export function WaysSheet({ what, slot, onClose }) {
   const st = useStore(app);
   const m = st.status?.main || {};
   const adds = what === 'fido' || what === 'keyfile';
   const keys = adds ? [] : (m.slots || []).filter((s) => !s.main && s.type !== 'recovery' && s.id !== slot?.id);
-  const [proved, setProved] = useState(false);
+  // the vault's password changed in another program: they have just typed it (vkdbx.c), and nothing else is asked
+  const [proved, setProved] = useState(what === 'renew' && !!m.proved);
+  const [change, setChange] = useState(false);     // and a new password in the same step
+  const how = change ? (m.mainKey === 'passkey' ? 'passkey' : 'password') : what;
   const [kept, setKept] = useState([]);
   const pw = usePassword(PLAIN), pw2 = usePassword(PLAIN), pin = usePassword(PLAIN);
   const [path, setPath] = useState('');
@@ -314,8 +319,12 @@ export function WaysSheet({ what, slot, onClose }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const prepared = async () => { setProved(true); if (!adds) await req('prepare', { what: 'change', slot: slot?.id || '' }).catch((e) => setErr(errorText(e.code))); };
+  // The file's own key is made from the password: a key that is replaced or taken off still leads to it, with an earlier copy,
+  // until the password changes (docs/PASSWORDS-KDBX.md 4.3). Said here, and offered
+  const offers = (what === 'recovery' || what === 'del') && m.mainKey !== 'recovery', leaves = offers && !change;
   const close = () => { req('prepare', { what: '' }).catch(() => {}); onClose(); };
-  const typed = what === 'password' || what === 'passkey', makes = what === 'passkey' || what === 'keyfile';
+  const typed = how === 'password' || how === 'passkey', makes = how === 'passkey' || how === 'keyfile';
+  useEffect(() => { if (proved) prepared(); }, []);
   const go = async () => {
     setErr('');
     if (typed && (pw.chars < 8 || !samePasswords(pw, pw2))) { setErr(pw.chars < 8 ? t('passwords.create.short') : t('passwords.create.mismatch')); return; }
@@ -323,25 +332,25 @@ export function WaysSheet({ what, slot, onClose }) {
     setBusy(true);
     try {
       let r;
-      if (what === 'del') r = await req('slot-del', { slot: slot.id });
-      else if (what === 'recovery') r = await req('recovery-new');
+      if (how === 'del') r = await req('slot-del', { slot: slot.id });
+      else if (how === 'recovery' || how === 'renew') r = await req('recovery-new');
       else {
-        const args = { method: what, label: '' }, fields = {};
+        const args = { method: how, label: '' }, fields = {};
         if (makes) args.newkey = true;
         if (typed) { if (pw.native) { fields.password = pw.take(); fields.repeat = pw2.take(); } else args.password = pw.text; }
-        if (what === 'fido') { await attachKey(); if (pin.filled) { if (pin.native) fields.pin = pin.take(); else args.pin = pin.text; } }
+        if (how === 'fido') { await attachKey(); if (pin.filled) { if (pin.native) fields.pin = pin.take(); else args.pin = pin.text; } }
         const files = makes ? fileReq([path, 'w']) : undefined;
         r = Object.values(fields).some((h) => h > 0) ? await reqSecret('vault.slot-add', fields, args, files) : await req('slot-add', args, files);
       }
       await refreshStatus();
       if (r.recovery) setRec(r.recovery); else { toast(t('passwords.set.added')); onClose(); }
-    } catch (e) { setErr(e.code === 'mismatch' ? t('passwords.create.mismatch') : errorText(e.code)); pw.clear(); pw2.clear(); pin.clear(); setPath(''); }
+    } catch (e) { setErr(e.code === 'mismatch' ? t('passwords.create.mismatch') : errorText(e.code)); if (e.code === 'prove') setProved(false); pw.clear(); pw2.clear(); pin.clear(); setPath(''); }
     app.set((s) => ({ ...s, touch: false }));
     setBusy(false);
   };
   const seen = () => { req('recovery-seen').then(refreshStatus).catch(() => {}); onClose(); };
   if (rec) return <Sheet title={t('passwords.recovery.title')} onClose={seen} width={600}><RecoveryView code={rec} onDone={seen} /></Sheet>;
-  const title = what === 'del' ? t('passwords.file.takeOff') : what === 'recovery' ? t('passwords.set.newRecovery') : t(`passwords.set.adding.${what === 'password' ? 'change' : what}`);
+  const title = what === 'del' ? t('passwords.file.takeOff') : what === 'recovery' ? t('passwords.set.newRecovery') : what === 'renew' ? t('passwords.file.renewTitle') : t(`passwords.set.adding.${what === 'password' ? 'change' : what}`);
   return (
     <Sheet title={title} onClose={close} width={520} footer={proved ? [
       <Button key="c" label={t('passwords.cancel')} onClick={close} />,
@@ -356,7 +365,8 @@ export function WaysSheet({ what, slot, onClose }) {
         ) : null}
         {what === 'fido' ? <><Hint>{st.touch ? t('passwords.fido.touch') : t('passwords.fido.insertCreate')}</Hint><PasswordField field={pin} placeholder={t('passwords.fido.pinOptional')} /></> : null}
         {keys.length ? <KeepKeys keys={keys} kept={kept} onKept={(id) => setKept((k) => [...k, id])} onErr={setErr} /> : null}
-        {!adds ? <Warning tone="orange">{t(what === 'del' ? 'passwords.file.oldCopiesKey' : 'passwords.file.oldCopies')}</Warning> : null}
+        {!adds ? <Warning tone="orange">{t(!leaves ? 'passwords.file.oldCopies' : what === 'del' ? 'passwords.file.oldCopiesKey' : 'passwords.file.oldRecovery')}</Warning> : null}
+        {offers ? <Check on={change} onChange={setChange} label={t('passwords.file.changeToo')} /> : null}
         <Err>{err}</Err>
       </>}
       {picking && <FilePicker save suggest="passwords.key" title={t('passwords.create.chooseKeyPath')} onClose={() => setPicking(false)} onPick={(p) => { setPath(p); setPicking(false); }} />}

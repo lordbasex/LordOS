@@ -19,7 +19,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **Another program can change the file while Passwords is open.** The changes show up at once. If both sides changed
   different things, they are joined; if both changed the same item, Passwords shows the two and you choose, and the other
   stays in the item's history. What that program wrote over without having seen it comes back. If its password was changed
-  there, Passwords asks for it once and your keys work again.
+  there, Passwords asks for it, then for a touch of each security key you want to keep, and gives you a new recovery key: whoever
+  had the old password and an earlier copy can't open what you save from then on.
+- **Replacing the recovery key, or taking a security key off, says what it doesn't do:** whoever has the old one and an earlier
+  copy of the file can still open the vault until the password changes. The same sheet can change it in that step.
 - **A disk that isn't connected, a full one, a file cut short:** Passwords says so, keeps your changes here, encrypted, and
   saves them when it can. Nothing is written over a file that can't be read. The last copies of the vault are kept in
   LordOS's own folder.
@@ -28,7 +31,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   is touched then. The vault from before stays until you delete it, and you can go back to it, with or without what changed
   since. Today's vault can also be moved to another folder as it is.
 - **No other LordOS app can read, change, move, lend or share the vault's file**, whatever its name or the folder it is
-  reached through, and a machine isn't given a folder that has it, not even to read.
+  reached through, and a machine isn't given a folder that has it, not even to read. The vault can't be put in a folder
+  shared with a machine either.
+- **Flatpak apps don't see the vault's file**, those allowed to see your whole home folder or other disks included. An app from
+  the Store that synchronises that folder doesn't synchronise the vault.
 - Mail's private keys don't go in that file: they stay in a small vault of their own in LordOS's folder, opened by the
   first one. If you take only the `.kdbx` to another computer, export those keys apart.
 

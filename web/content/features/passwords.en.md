@@ -54,7 +54,7 @@ The next version can keep the vault in a standard `.kdbx` file, in the folder yo
 - **Changes from another program show up at once.** Different items are joined; if both sides changed the same one, you choose, and the other stays in its history.
 - **Today's vault stays as it is until you convert it.** The new file is compared item by item before it is used, and you can go back.
 - **A disk that isn't connected** is said, and your changes wait here, encrypted.
-- **No other LordOS app can touch the file.** Linux apps that you run with full access to your home folder can read or delete it, as any file of yours; without your password they can't open it.
+- **No other LordOS app can touch the file,** and Flatpak apps don't see it, so one that synchronises that folder leaves it out. Other Linux programs that you run can read or delete it, as any file of yours; without your password they can't open it.
 
 Mail's private keys stay in a small vault of LordOS's own, so they aren't in the `.kdbx`.
 

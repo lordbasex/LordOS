@@ -376,7 +376,7 @@ static void copy_write(const Kd *k) {
     b[8] = (uint8_t)k->o->main;
     b[9] = (uint8_t)k->id_in;
     root_of(&k->d, b + 10);
-    size_t n = WHEAD + (k->o->has_ring && !k->stale ? kways_write(&k->o->w, b + WHEAD) : 0), on = 0;
+    size_t n = WHEAD + (k->o->has_ring ? kways_write(&k->o->w, b + WHEAD) : 0), on = 0;
     uint8_t *o = own_read(own_path(k->id, "ways", p, sizeof p), &on);
     /* one that can't be written goes only if it is of another ring key: it has ways that were taken off */
     if ((!o || on != n || memcmp(o, b, n)) && own_write(p, b, n) && on >= WHEAD + 17 && memcmp(o + WHEAD + 1, k->o->w.id, 16)) unlinkat(vault_dirfd, p, 0);
@@ -1072,16 +1072,21 @@ out:
     return done ? 0 : -1;
 }
 
-/* another program changed the password, or dropped the ways: they lead to the key of now */
+/* Another program dropped the ways: a ring key of its own for the ones the person adds again.
+ *   When another program changed the password nothing is done by itself (k->stale). The new key wrapped by the ring key there
+ * would leave it to whoever has the old password and an earlier copy: the ring key is in that copy (review of 2026-12-24). The
+ * ways that are there lead to the key of before, so they open nothing; the person puts them right in one step, the same as
+ * taking something away (kd_slot, "recovery-new"): another ring key, each security key they keep touched again, a new recovery
+ * key, and our copies of before removed. */
 static int renew(Vault *v) {
     Kd *k = v->k;
     char err[64];
+    if (!k->lost_ways) return 0;
     Opens *o = opens_dup(k->o);
     if (!o) return -1;
-    if (k->lost_ways) { if (kways_new(&o->w, o->ring, o->comp)) { opens_free(o); return -1; } }
-    else kways_wrap(&o->w, o->ring, o->comp);
-    int lost = k->lost_ways, r = change_keys(v, o, 0, NULL, 0, err, sizeof err);
-    k->lost_ways = lost;                                 /* said until the person adds them again */
+    if (kways_new(&o->w, o->ring, o->comp)) { opens_free(o); return -1; }
+    int r = change_keys(v, o, 0, NULL, 0, err, sizeof err);
+    k->lost_ways = 1;                                    /* said until the person adds them again */
     return r;
 }
 
@@ -1216,7 +1221,8 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
             if (kd_save(v) == VF_OK && !k->waiting && in_the_file(v)) for (int i = 0; i < np; i++) if (pn[i][0]) unlinkat(vault_dirfd, pn[i], 0);
         }
         if (!k->ro) copy_write(k);
-        if ((fl & (OR_STALE | OR_LOST)) && !k->waiting) renew(v);      /* if not now, the next time it opens */
+        if (k->lost_ways && !k->waiting) renew(v);       /* if not now, the next time it opens */
+        if (k->stale) k->proved = mono();                /* they have just typed the file's new password */
         if (!k->th_on) ready_start(k);
     }
     if (armed == VA_OPEN || armed == VA_COPY) va_disarm();
@@ -1303,7 +1309,7 @@ void kd_place_event(const char *op, const char *state) {
     else {
         good(k);
         if (!k->ro) copy_write(k);
-        if (k->stale || k->lost_ways) renew(v);
+        renew(v);
         if (!k->th_on) ready_start(k);
     }
     vault_event("outside", V_MAIN);
@@ -1658,6 +1664,8 @@ void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFa
     Opens *o = opens_dup(k->o);
     if (!g || !o) goto no;
     if (!proved(k, !strcmp(op, "password-change") ? old : NULL, err, sizeof err)) goto no;
+    snprintf(err, sizeof err, "ways-renew");
+    if (add && k->stale) goto no;                        /* it would go under the ring key of before (renew) */
     snprintf(err, sizeof err, "memory");
     if (add) {
         if (!o->has_ring && kways_new(&o->w, o->ring, o->comp)) goto no;
@@ -1685,7 +1693,8 @@ void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFa
         if (del && at < 0) goto no;
         int armed = va_armed() == VA_CHANGE;
         snprintf(err, sizeof err, "prepare");
-        if (armed && strcmp(arm->slot, del ? slot_id : "")) goto no;      /* prepared for something else */
+        /* prepared for something else. A new password also takes off the way that was being taken off (kd_gather never keeps it) */
+        if (armed && strcmp(arm->slot, del ? slot_id : pw ? arm->slot : "")) goto no;
         if (!armed && others) goto no;
         if (!armed) va_disarm();                         /* nothing gathered for anything else goes in */
         kept = arm ? arm->ng : 0;
@@ -1901,7 +1910,8 @@ static void rekey(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
     k->maybe = NULL;
     va_disarm();
     if (k->dirty) kd_save(v); else { good(k); copy_write(k); ready_start(k); }
-    if ((k->stale || k->lost_ways) && !k->waiting) renew(v);
+    if (!k->waiting) renew(v);
+    k->proved = mono();                                  /* they have just typed it */
     reply_ok(c, id);                                     /* what is still waiting is in the status */
     vault_event("outside", V_MAIN);
 }
@@ -1965,7 +1975,7 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
     } else if (!strcmp(op, "vault-kdf")) {
         char l[16] = "";
         vj_getsbuf(j, 0, "level", l, sizeof l);
-        if (k->ro || k->waiting) { reply_err(c, id, k->ro ? "read-only" : "waiting"); return 1; }
+        if (k->ro || k->waiting || k->stale) { reply_err(c, id, k->ro ? "read-only" : k->waiting ? "waiting" : "ways-renew"); return 1; }
         KdbxKdf was = k->d.kdf;
         uint8_t *x = k->d.kdfx;
         size_t xn = k->d.kdfxlen;
@@ -2073,7 +2083,7 @@ void kd_status(VjB *b, Vault *v) {
     if (k->unmerged) vb_kb(b, "unmerged", 1);
     if (k->leftover) vb_ki(b, "leftover", k->leftover);
     if (k->lost_ways) vb_kb(b, "waysLost", 1);
-    if (k->stale) vb_kb(b, "waysStale", 1);
+    if (k->stale) { vb_kb(b, "waysStale", 1); vb_kb(b, "proved", kd_proved(v)); }
     if (k->o->rec_new) vb_kb(b, "recoveryNew", 1);
     if (k->mail_bad) vb_kb(b, "mailkeysBad", 1);
     if (k->d.notes & KDBXW_WAS_V3) vb_kb(b, "wasV3", 1);
