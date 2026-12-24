@@ -17,6 +17,7 @@ const moveTree = (from, to) => {
 export const addFile = (p) => disk.set(p, { dir: false, btime: btime++ });
 const api = {
   home: () => HOME,
+  statAsync: undefined,        // no workers here: sdk/fs.js asks stat instead
   list: (p) => [...disk].filter(([q]) => q !== p && parentOf(q) === p).map(([q, v]) => ({ name: nameOf(q), dir: v.dir, size: 10, mtime: 1700000000 })),
   stat: (p) => { const v = disk.get(p); if (!v) throw fail('fs.notFound'); return { name: nameOf(p), path: p, dir: v.dir, size: 10, mtime: 1700000000, btime: v.btime }; },
   rename: (a, b) => {
@@ -58,7 +59,7 @@ const api = {
     return true;
   },
   isRemote: () => false,
-  volumes: () => [], mounts: () => [], recent: () => [],
+  volumes: () => [], mounts: () => [{ path: '/', remote: false }], recent: () => [],
   free: () => ({ free: 1e11, total: 2e11 }),
 };
 globalThis.lord.getLayout = () => [0, 0, 1100, 700];

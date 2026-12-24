@@ -2,6 +2,7 @@
  * folders, copy (recursive, links, permissions), move, Trash (put, list, restore,
  * delete, empty), size, search and recents. */
 #include "fsops.h"
+#include "errcode.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -66,7 +67,7 @@ static int job_end(int id, int ms, char *err, size_t n) {
             const FsJob *j = fsjob_get(i);
             if (j && j->id == id && __atomic_load_n(&j->done, __ATOMIC_ACQUIRE)) {
                 int ok = !j->failed;
-                snprintf(err, n, "%s", j->error);
+                snprintf(err, n, "%.*s", (int)n - 1, j->error);
                 fsjob_forget(id);
                 return ok;
             }
@@ -285,7 +286,7 @@ static int job_end_counts(int id, int ms, char *err, size_t n, uint64_t *bytes, 
             const FsJob *j = fsjob_get(i);
             if (j && j->id == id && __atomic_load_n(&j->done, __ATOMIC_ACQUIRE)) {
                 int ok = !j->failed;
-                snprintf(err, n, "%s", j->error);
+                snprintf(err, n, "%.*s", (int)n - 1, j->error);
                 *bytes = j->bytes; *total = j->total; *files = j->files;
                 fsjob_forget(id);
                 return ok;
@@ -526,6 +527,253 @@ static void test_copy_engine(void) {
     fsops_test_cfr = orig_cfr;
 }
 
+/* ---- 2026-12-24: files with holes, room, FAT32's limit, a plugged-in disk's pace, what a stopped move leaves ---- */
+extern int fsops_test_holes, fsops_test_fat32, fsops_test_slow, fsops_test_cloud;
+extern int64_t fsops_test_free;
+extern void (*fsops_test_begin)(void);
+extern ssize_t (*fsops_test_write)(int, const void *, size_t);
+typedef struct { off_t at, len; } Piece;
+/* a file of `size` with data only at the pieces; the bytes of data the file system keeps for it */
+static uint64_t make_sparse(const char *p, off_t size, const Piece *pc, int n) {
+    unlink(p);
+    int fd = open(p, O_RDWR | O_CREAT | O_EXCL, 0640);
+    if (fd < 0) return 0;
+    char buf[4096];
+    for (int i = 0; i < n; i++) for (off_t o = 0; o < pc[i].len;) {
+        for (size_t k = 0; k < sizeof buf; k++) buf[k] = (char)(1 + (o + (off_t)k * 7 + i) % 251);
+        size_t w = pc[i].len - o < (off_t)sizeof buf ? (size_t)(pc[i].len - o) : sizeof buf;
+        if (pwrite(fd, buf, w, pc[i].at + o) != (ssize_t)w) break;
+        o += (off_t)w;
+    }
+    CHECK(!ftruncate(fd, size));
+    uint64_t sum = 0;
+    for (off_t at = 0, d; at < size && (d = lseek(fd, at, SEEK_DATA)) >= 0;) { off_t h = lseek(fd, d, SEEK_HOLE); sum += (uint64_t)(h - d); at = h; }
+    close(fd);
+    return sum;
+}
+static int full_after, full_calls;
+static ssize_t hook_write_full(int fd, const void *b, size_t n) {      /* the disk fills up after full_after writes */
+    if (full_calls++ < full_after) return write(fd, b, n);
+    errno = ENOSPC;
+    return -1;
+}
+static ssize_t hook_write_cancel(int fd, const void *b, size_t n) {    /* the person presses Cancel after some of it */
+    if (full_calls++ == full_after) cancel_now();
+    return write(fd, b, n);
+}
+static ssize_t hook_cfr_hold(int in, int out, size_t n) {              /* a copy that waits until it is let go */
+    while (!__atomic_load_n(&cancel_id, __ATOMIC_ACQUIRE)) usleep(500);
+    return copy_file_range(in, NULL, out, NULL, n, 0);
+}
+/* a move's flush: what is there when it is asked for, and how it ends */
+extern int (*fsops_test_syncfs)(int);
+static char flush_src[700], flush_dst[700];
+static int flush_mode, flush_calls, flush_whole, flush_said;            /* mode: 0 as it is, 1 the disk fails, 2 a cancel meanwhile */
+static int hook_syncfs(int fd) {
+    struct stat a, b;
+    flush_calls++;
+    flush_whole = !lstat(flush_src, &a) && !lstat(flush_dst, &b) && a.st_size == b.st_size;      /* both whole now */
+    for (int i = 0; i < FSJOB_MAX; i++) { const FsJob *j = fsjob_get(i); if (j && !j->done) flush_said = __atomic_load_n(&j->flushing, __ATOMIC_ACQUIRE); }
+    if (flush_mode == 1) { errno = EIO; return -1; }
+    if (flush_mode == 2) cancel_now();
+    return syncfs(fd);
+}
+static char begin_path[600];
+static void hook_begin_taken(void) { mkdir(begin_path, 0755); strcat(begin_path, "/theirs"); fill(begin_path, 10, 1, 0644); }
+
+static void test_copy_sparse(void) {
+    char s[600], d[600], err[1200];
+    uint64_t by, to, fi;
+    struct stat a, b;
+    int (*orig_clone)(int, int) = fsops_test_clone;
+    ssize_t (*orig_cfr)(int, int, size_t) = fsops_test_cfr;
+    snprintf(s, sizeof s, "%s/holes.img", H);
+    snprintf(d, sizeof d, "%s/holes.copy", H);
+    static const struct { const char *what; off_t size; int n; Piece p[4]; } L[] = {
+        { "hole first", 6 << 20, 1, { { 5 << 20, 1 << 20 } } },
+        { "hole last", 6 << 20, 1, { { 0, 1 << 20 } } },
+        { "nothing but a hole", 6 << 20, 0, { { 0, 0 } } },
+        { "holes between", 40 << 20, 4, { { 0, 4096 }, { 3 << 20, 9 << 20 }, { 20 << 20, 1 }, { 30 << 20, 70000 } } },
+        { "edges off the blocks", (9 << 20) + 13, 3, { { 1000003, 777 }, { 5000001, 1234567 }, { (9 << 20) + 5, 8 } } },
+    };
+    fsops_test_clone = hook_clone_fail; clone_err = EOPNOTSUPP;
+    for (size_t k = 0; k < sizeof L / sizeof *L; k++) for (int way = 0; way < 3; way++) for (int keep = 0; keep < 2; keep++) {
+        uint64_t data = make_sparse(s, L[k].size, L[k].p, L[k].n);
+        fsops_test_cfr = way == 0 ? orig_cfr : way == 1 ? hook_cfr_fail : hook_cfr_partial;
+        cfr_err = EXDEV; cfr_calls = 0;
+        fsops_test_holes = keep;
+        int r = job_end_counts(fsjob_start(s, d, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi);
+        uint64_t want = keep ? data : (uint64_t)L[k].size;
+        int ok = r == 1 && same_file(s, d) && by == want && to == want && !stat(s, &a) && !stat(d, &b);
+        /* the holes stayed holes, or everything was written */
+        if (ok) ok = keep ? (uint64_t)b.st_blocks * 512 <= data + (64 << 10) : (uint64_t)b.st_blocks * 512 >= (uint64_t)L[k].size;
+        if (!ok) fprintf(stderr, "sparse %s way %d keep %d: %d %s bytes %llu total %llu want %llu\n", L[k].what, way, keep, r, err, (unsigned long long)by, (unsigned long long)to, (unsigned long long)want);
+        CHECK(ok);
+        unlink(d);
+    }
+    fsops_test_cfr = orig_cfr;
+
+    /* moved to another disk: whole there, then gone here */
+    char shm[600], mv[700];
+    snprintf(shm, sizeof shm, "/dev/shm/fsops-sp-%d", (int)getpid());
+    mkdir(shm, 0700);
+    if (!stat(shm, &a) && !stat(H, &b) && a.st_dev != b.st_dev) {
+        make_sparse(d, L[4].size, L[4].p, L[4].n);
+        make_sparse(s, L[4].size, L[4].p, L[4].n);
+        stat(s, &a);
+        struct timespec ts[2] = { a.st_atim, a.st_mtim };
+        utimensat(AT_FDCWD, d, ts, 0);
+        snprintf(mv, sizeof mv, "%s/m.img", shm);
+        fsops_test_holes = -1;
+        CHECK(job_end_counts(fsjob_start(s, mv, 1, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 1);
+        CHECK(same_file(d, mv) && lstat(s, &a) && errno == ENOENT);
+        unlink(mv); unlink(d);
+
+        /* a move stopped in the middle, by a cancel and by a full disk: the original whole, nothing left there */
+        char keepf[600];
+        snprintf(keepf, sizeof keepf, "%s/keep.bin", H);
+        for (int full = 0; full < 2; full++) {
+            fill(s, 40u << 20, 5, 0644);
+            CHECK(!link(s, keepf) && !stat(s, &a));
+            full_after = 7; full_calls = 0;
+            fsops_test_cfr = hook_cfr_fail;
+            fsops_test_write = full ? hook_write_full : hook_write_cancel;
+            __atomic_store_n(&cancel_id, 0, __ATOMIC_RELEASE);
+            int id = fsjob_start(s, mv, 1, err, sizeof err);
+            __atomic_store_n(&cancel_id, id, __ATOMIC_RELEASE);
+            int r = job_end_counts(id, 20000, err, sizeof err, &by, &to, &fi);
+            CHECK(r == 0 && strstr(err, full ? "ENOSPC" : "ECANCELED"));
+            CHECK(by > 0 && by < (40u << 20));
+            CHECK(lstat(mv, &b) && errno == ENOENT);
+            CHECK(!stat(s, &b) && a.st_ino == b.st_ino && a.st_size == b.st_size && same_file(s, keepf));
+            unlink(s); unlink(keepf);
+        }
+        fsops_test_write = write;
+        fsops_test_cfr = orig_cfr;
+
+        /* what is copied is on the disk before the original goes: a disk that fails there, a cancel there, and a good one;
+         * a file, then a folder. A copy asks for no flush, nor a move to a share */
+        char fold[600], in1[700];
+        snprintf(fold, sizeof fold, "%s/flush-dir", H);
+        fsops_test_syncfs = hook_syncfs;
+        for (int isdir = 0; isdir < 2; isdir++) for (int mode = 1; mode >= 0; mode = mode == 1 ? 2 : mode == 2 ? 0 : -1) {
+            const char *from = isdir ? fold : s;
+            snprintf(in1, sizeof in1, "%s/in/deep.bin", fold);
+            if (isdir) { mkdir(fold, 0755); snprintf(flush_src, sizeof flush_src, "%s/in", fold); mkdir(flush_src, 0755); fill(in1, 3u << 20, 9, 0644); }
+            else fill(s, 3u << 20, 9, 0644);
+            snprintf(flush_src, sizeof flush_src, "%s", isdir ? in1 : s);
+            snprintf(flush_dst, sizeof flush_dst, "%s%s", mv, isdir ? "/in/deep.bin" : "");
+            flush_mode = mode; flush_calls = flush_whole = flush_said = 0;
+            __atomic_store_n(&cancel_id, 0, __ATOMIC_RELEASE);
+            int id = fsjob_start(from, mv, 1, err, sizeof err);
+            __atomic_store_n(&cancel_id, id, __ATOMIC_RELEASE);
+            int r = job_end_counts(id, 20000, err, sizeof err, &by, &to, &fi);
+            CHECK(flush_calls == 1 && flush_whole && flush_said);
+            if (mode) {
+                CHECK(r == 0 && (mode == 1 ? !strcmp(err, "fs.moveNotWritten errno=EIO") : !!strstr(err, "ECANCELED")));
+                CHECK(!lstat(flush_src, &a) && a.st_size == 3 << 20 && lstat(mv, &b) && errno == ENOENT);
+            } else CHECK(r == 1 && lstat(from, &a) && errno == ENOENT && !lstat(flush_dst, &b) && b.st_size == 3 << 20);
+            tree_rm(mv);
+        }
+        flush_calls = 0; flush_mode = 1;
+        fill(s, 3u << 20, 9, 0644);
+        CHECK(job_end_counts(fsjob_start(s, mv, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 1 && flush_calls == 0);
+        unlink(mv); unlink(s);
+        fsops_test_syncfs = syncfs;
+    } else printf("fsops-test: sparse and stopped moves skipped: needs /dev/shm on its own file system\n");
+    rmdir(shm);
+
+    /* room: what is written is what counts, and it is said before anything is written */
+    char ne[64], fr[64];
+    uint64_t data = make_sparse(s, L[1].size, L[1].p, L[1].n);
+    fsops_test_free = 2 << 20;
+    fsops_test_holes = 0; full_calls = 0; full_after = 1 << 30; fsops_test_write = hook_write_full;
+    int w0[3]; memcpy(w0, fsops_test_ways, sizeof w0);
+    CHECK(job_end_counts(fsjob_start(s, d, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 0);
+    CHECK(!strncmp(err, "fs.noRoom ", 10) && lerr_param(err, "need", ne, sizeof ne) && atoll(ne) == L[1].size && lerr_param(err, "free", fr, sizeof fr) && atoll(fr) == 2 << 20);
+    CHECK(by == 0 && full_calls == 0 && !memcmp(w0, fsops_test_ways, sizeof w0) && lstat(d, &b) && errno == ENOENT);
+    fsops_test_write = write;
+    fsops_test_holes = 1;
+    CHECK(data <= 2 << 20 && job_end_counts(fsjob_start(s, d, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 1);
+    unlink(d);
+    /* and what another copy to that disk still has to write is taken off it */
+    char d2[600];
+    snprintf(d2, sizeof d2, "%s/holes.two", H);
+    fsops_test_free = (int64_t)data + 4096;
+    fsops_test_cfr = hook_cfr_hold;
+    __atomic_store_n(&cancel_id, 0, __ATOMIC_RELEASE);
+    int one = fsjob_start(s, d, 0, err, sizeof err);
+    usleep(300000);
+    CHECK(job_end_counts(fsjob_start(s, d2, 0, err, sizeof err), 5000, err, sizeof err, &by, &to, &fi) == 0 && !strncmp(err, "fs.noRoom ", 10));
+    __atomic_store_n(&cancel_id, 1, __ATOMIC_RELEASE);
+    CHECK(job_end_counts(one, 20000, err, sizeof err, &by, &to, &fi) == 1);
+    CHECK(job_end_counts(fsjob_start(s, d2, 0, err, sizeof err), 5000, err, sizeof err, &by, &to, &fi) == 1);
+    fsops_test_cfr = orig_cfr;
+    fsops_test_free = -1;
+    unlink(d); unlink(d2);
+
+    /* FAT32: a file of 4 GiB is refused, by its name, also inside a folder; one byte less is not */
+    char dir[600], f[700];
+    snprintf(dir, sizeof dir, "%s/fat", H);
+    snprintf(f, sizeof f, "%s/Big one.img", dir);
+    mkdir(dir, 0755);
+    fsops_test_fat32 = 1; fsops_test_holes = 1;
+    static const Piece little = { 0, 4096 };
+    make_sparse(f, 0x100000000LL, &little, 1);
+    if (!stat(f, &a) && a.st_size == 0x100000000LL) {
+        char name[300];
+        CHECK(job_end_counts(fsjob_start(dir, d, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 0);
+        CHECK(!strncmp(err, "fs.fat32TooLarge ", 17) && lerr_param(err, "name", name, sizeof name) && !strcmp(name, "Big one.img"));
+        CHECK(lstat(d, &b) && errno == ENOENT && !stat(f, &a));
+        CHECK(!truncate(f, 0xFFFFFFFFLL) && job_end_counts(fsjob_start(dir, d, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 1);
+        tree_rm(d);
+    } else printf("fsops-test: FAT32's limit skipped: needs a file system with files of 4 GB\n");
+    fsops_test_fat32 = fsops_test_holes = -1;
+
+    /* to a Cloud account: all of it goes through the cache on the home folder's disk, which must keep some room; and a safe
+     * that is mostly empty isn't sent */
+    char safe[700], kp[64];
+    fsops_test_cloud = 1; fsops_test_holes = 0;
+    fsops_test_free = 610 << 20;
+    char up[600];
+    snprintf(up, sizeof up, "%s/up.img", H);
+    make_sparse(up, 600 << 20, &little, 1);
+    CHECK(job_end_counts(fsjob_start(up, d, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 0);
+    CHECK(!strncmp(err, "fs.noRoomForCloud ", 18) && lerr_param(err, "need", ne, sizeof ne) && atoll(ne) == 600 << 20 && lerr_param(err, "keep", kp, sizeof kp) && atoll(kp) > 10 << 20);
+    unlink(up);
+    CHECK(by == 0 && lstat(d, &b) && errno == ENOENT);
+    CHECK(job_end_counts(fsjob_start(s, d, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 1 && to == (uint64_t)L[1].size);
+    unlink(d);
+    fsops_test_free = 1ll << 40;
+    snprintf(safe, sizeof safe, "%s/Papers.safe", dir);
+    tree_rm(f);
+    make_sparse(safe, 3ll << 30, &little, 1);
+    CHECK(job_end_counts(fsjob_start(dir, d, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 0 && !strncmp(err, "fs.safeTooEmptyForCloud ", 24));
+    CHECK(lerr_param(err, "name", kp, sizeof kp) && !strcmp(kp, "Papers.safe") && lstat(d, &b) && errno == ENOENT);
+    fsops_test_cloud = 0; fsops_test_holes = 1;
+    CHECK(job_end_counts(fsjob_start(dir, d, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 1);      /* anywhere else it is copied */
+    tree_rm(d);
+    fsops_test_cloud = fsops_test_holes = -1; fsops_test_free = -1;
+
+    /* a name taken between the ask and the first write: the copy fails and what is there stays */
+    snprintf(begin_path, sizeof begin_path, "%s", d);
+    fsops_test_begin = hook_begin_taken;
+    CHECK(job_end_counts(fsjob_start(dir, d, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 0 && strstr(err, "EEXIST"));
+    fsops_test_begin = NULL;
+    CHECK(!lstat(begin_path, &b) && b.st_size == 10);
+    tree_rm(d); tree_rm(dir); unlink(s);
+
+    /* a plugged-in disk's pace: the same bytes, by each way, large and small */
+    fsops_test_slow = 1;
+    CHECK(copy_one_way("pace-cfr.bin", (30u << 20) + 7) == 1);
+    fsops_test_cfr = hook_cfr_fail; cfr_err = EXDEV;
+    CHECK(copy_one_way("pace-rw.bin", (30u << 20) + 7) == 2);
+    fsops_test_cfr = orig_cfr;
+    for (int i = 0; i < 12; i++) CHECK(copy_one_way("pace-small.bin", 1u << 20) == 1);
+    fsops_test_slow = -1;
+    fsops_test_clone = orig_clone;
+}
+
 /* The Passwords vaults' folder reached through links, one that changes, and a disk that isn't there yet. lord.fs works on
  * the real path, which the text of the protected one doesn't match. */
 static void *vault_asker(void *stop) {                      /* as fsasync.c's workers do */
@@ -603,7 +851,7 @@ static int job(const char *a, const char *b, char *err, size_t n) {
         if (!j || j->id != id) continue;
         if (!__atomic_load_n(&j->done, __ATOMIC_ACQUIRE)) { usleep(5000); continue; }
         r = j->failed;
-        snprintf(err, n, "%s", j->error);
+        snprintf(err, n, "%.*s", (int)n - 1, j->error);
         fsjob_forget(id);
         return r;
     }
@@ -1055,6 +1303,7 @@ int main(void) {
 
     test_move_busy_folder();
     test_copy_engine();
+    test_copy_sparse();
 
     /* Papelera */
     path(a, "movida");

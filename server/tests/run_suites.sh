@@ -1273,6 +1273,11 @@ EOF
     # a paste of many items: the copies past lord-server's job slots wait their turn (apps/files/jobqueue.js, GitHub #104)
     if have node; then run "files-jobqueue-test (apps/files/jobqueue.js)" node tests/files_jobqueue_test.mjs
     else skip "files-jobqueue-test" "node"; fi
+    # a drag on the same disk moves, onto another one copies (sdk/dragmodel.js); what a copy's bar and its errors say (sdk/jobbar.js)
+    if have node; then run "drag-model-test (sdk/dragmodel.js)" node tests/drag_model_test.mjs
+    else skip "drag-model-test" "node"; fi
+    if have node; then run "jobbar-test (sdk/jobbar.js)" node tests/jobbar_test.mjs
+    else skip "jobbar-test" "node"; fi
     # Files' search on this computer as the hits come, cancelled by a new text (sdk/fs.js searchStream, apps/files/localsearch.js)
     if have node; then run "files-search-test (sdk/fs.js searchStream, apps/files/localsearch.js)" node tests/files_search_test.mjs
     else skip "files-search-test" "node"; fi
@@ -1835,6 +1840,10 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-undo-scene (apps/files/undo.js, sdk/fileundomodel.js)" node tests/menubar_test.mjs files_undo_scene.mjs
     else skip "files-undo-scene" "node and the repository's node_modules (npm install)"; fi
+    # Files' drag onto another disk, the bar of a copy with its cancel, and what failed (2026-12-24)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-copyjobs-scene (apps/files/index.jsx, sdk/fileops.js)" node tests/menubar_test.mjs files_copyjobs_scene.mjs
+    else skip "files-copyjobs-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.8.6) Classic's taskbar on every display: three monitors, panels on the clicked bar's display, one timer
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "classic-taskbar-test (themes/classic on every display, sdk/dock.js drop targets)" node tests/classic_taskbar_test.mjs

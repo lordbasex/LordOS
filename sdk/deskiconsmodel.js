@@ -304,7 +304,6 @@ export function dropTargetOf(node, isDeskRoot = () => false) {
   return { kind: 'none' };
 }
 
-const DISK_PLACES = ['drive', 'network'];
 // Whether an icon takes files dropped on it, and where they go: a folder, Home, a disk or a network place (their path);
 // the Trash place takes them too, but to the Trash ('trash'); anything else (a file, a launcher) null.
 export function dropIntoOf(it) {
@@ -317,7 +316,8 @@ export function dropIntoOf(it) {
 
 // Icons dragged off their places and released. → one action:
 //   { do: 'trash', paths, launchers }   to the Trash (files) and off the desktop (launchers)
-//   { do: 'transfer', paths, dir, move } into a folder: moved (⌥ copies); onto a disk or network place copied
+//   { do: 'transfer', paths, dir, move } into a folder: `plan` says which and how (sdk/dragmodel.js: the same disk moves,
+//                                       another one copies; ⌥ copies, Shift moves)
 //   { do: 'cells' }                     onto a cell of the same desktop, arranged by hand: they stay there
 //   { do: 'cross', dk }                 onto another display's desktop, arranged by hand with icons on every display
 //   { do: 'app', paths, fn }            onto a LordOS app that takes files (its onFilesDrop)
@@ -327,11 +327,12 @@ export function dropIntoOf(it) {
 //   { do: 'none' }                      nothing happens (kept arranged, or onto itself): they spring back
 // items: the dragged items ({ key, path?, launcher? }); target: dropTargetOf's; hit: the desktop's item under the
 // point when the target is a desktop (not one of the dragged ones), dk / fromDk: the display key there and the one the
-// drag started on; arrange, displayMode: the prefs; taken: what a Linux window under the pointer agreed to ('' none).
-export function deskDropAction({ items = [], target, hit = null, dk = null, fromDk = null, arrange = 'keep', displayMode = 'main', alt = false, taken = '' } = {}) {
+// drag started on; arrange, displayMode: the prefs; plan(paths, dir) → { move, paths } (without it, a copy); taken: what a Linux window under the pointer agreed to ('' none).
+export function deskDropAction({ items = [], target, hit = null, dk = null, fromDk = null, arrange = 'keep', displayMode = 'main', plan = (p) => ({ move: false, paths: p }), taken = '' } = {}) {
   const paths = items.filter((it) => it && isFileKey(it.key) && typeof it.path === 'string' && it.path).map((it) => it.path);
   const launchers = items.filter((it) => it && typeof it.launcher === 'string').map((it) => it.launcher);
   const own = (dir) => paths.some((p) => dir === p || dir.startsWith(`${p}/`));
+  const send = (dir) => { const how = plan(paths, dir); return how.paths.length ? { do: 'transfer', paths: how.paths, dir, move: how.move } : { do: 'none' }; };
   const kind = target?.kind || 'none';
   if (kind === 'desk') {
     const into = hit && !items.some((it) => it && it.key === hit.key) ? dropIntoOf(hit) : null;
@@ -339,7 +340,7 @@ export function deskDropAction({ items = [], target, hit = null, dk = null, from
     if (into) {
       if (!paths.length) return launchers.length ? { do: 'appsOnly' } : { do: 'none' };
       if (own(into)) return { do: 'none' };
-      return { do: 'transfer', paths, dir: into, move: !alt && !DISK_PLACES.includes(hit.place) };
+      return send(into);
     }
     if (arrange !== 'manual') return { do: 'none' };
     if (dk === fromDk) return { do: 'cells' };
@@ -350,7 +351,7 @@ export function deskDropAction({ items = [], target, hit = null, dk = null, from
     if (target.dir === 'fav:') return { do: 'none' };                     // Files' "Add to Favorites": its own drags only
     if (!paths.length) return launchers.length ? { do: 'appsOnly' } : { do: 'none' };
     if (own(target.dir)) return { do: 'none' };
-    return { do: 'transfer', paths, dir: target.dir, move: !alt };
+    return send(target.dir);
   }
   if (kind === 'app') {
     if (!paths.length) return launchers.length ? { do: 'appsOnly' } : { do: 'none' };

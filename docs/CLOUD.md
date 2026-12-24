@@ -328,7 +328,9 @@ Context menu on files and folders of an account: **Keep on This Computer** / **F
 - rclone's VFS with `--vfs-cache-mode full` already fetches on open and keeps what was read; uploads changed files after
   `--vfs-write-back 5s`.
 - **LordOS decides what stays**, not rclone: the mount runs with `--vfs-cache-max-age 100y` and no `--vfs-cache-max-size`, so
-  rclone never evicts on its own. `lord-server`'s cloud manager evicts instead:
+  rclone never evicts on its own. `lord-server`'s cloud manager evicts instead (only what is uploaded: a file that waits for
+  its upload stays whole here, whatever room is left, so a copy to an account is refused before it starts when it wouldn't
+  leave 10 GB free, or a tenth of a smaller disk; `docs/FILES.md`, "Copy and move in the background"):
   - **Free Up Space** on a file or folder: for each clean file (not open, not in `vfs/queue`, not kept), the cached copy is
     dropped. How: rclone has no evict call (Reported); Phase 0 tests dropping the cache file and its metadata in
     `vfsMeta` while the mount runs and reading it again, against `vfs/forget`. If it isn't safe, eviction happens by restarting

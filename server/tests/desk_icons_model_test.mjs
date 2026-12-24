@@ -179,7 +179,9 @@ eq('into: nothing', dropIntoOf(null), null);
 // ---- drag and drop: the action ----
 const note = fItem('note.txt');
 const desk = { kind: 'desk', root: deskRoot };
-const act = (o) => deskDropAction({ dk: 'DP-1', fromDk: 'DP-1', ...o });
+// the disk rule itself is sdk/dragmodel.js's (drag_model_test.mjs): here, another disk is /media
+const planOf = (alt) => (paths, dir) => ({ move: !alt && !dir.startsWith('/media/'), paths });
+const act = ({ alt, ...o }) => deskDropAction({ dk: 'DP-1', fromDk: 'DP-1', plan: planOf(alt), ...o });
 eq('onto a folder icon moves', act({ items: [note], target: desk, hit: photos }), { do: 'transfer', paths: ['/h/Desktop/note.txt'], dir: '/h/Desktop/Photos', move: true });
 eq('onto a folder icon with alt copies', act({ items: [note], target: desk, hit: photos, alt: true }).move, false);
 eq('onto Home moves', act({ items: [note], target: desk, hit: homePlace }).move, true);
