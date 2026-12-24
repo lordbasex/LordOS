@@ -92,7 +92,9 @@ const queue = createJobQueue({ start: startJob, jobs: () => fs.jobs(), forget: (
 export const jobsWaiting = createStore(0);
 // the copies and moves running or waiting now ([{ src, dst }]): Files' Undo waits for them
 export const jobsNow = () => { let now = []; try { now = fs.jobs().filter((j) => !j.done); } catch (e) { now = jobState.get(); } return [...now, ...queue.waiting()]; };
-const failText = (f) => `${fs.basename(f.src)}: ${f.error?.message || f.error}`;
+// "name: why", the name isolated (FSI, PDI): a Latin name mustn't turn an Arabic or Hebrew line round
+const named = (path, why) => `\u2068${fs.basename(path)}\u2069: ${why}`;
+const failText = (f) => named(f.src, f.error?.message || f.error);
 // fn(src, dst) after every move that ended well, whoever asked for it (Files, a paste, a drag, the desktop's icons, Undo)
 const movedHooks = new Set();
 export const onFileMoved = (fn) => { movedHooks.add(fn); return () => movedHooks.delete(fn); };
@@ -102,7 +104,7 @@ function poll() {
   for (const j of finished) { const r = jobBatch.get(j.id); if (r) { jobBatch.delete(j.id); itemEnded(r.b, r.it, !j.failed); } }
   for (const j of finished) if (j.move && !j.failed) for (const fn of movedHooks) { try { fn(j.src, j.dst); } catch (e) { console.log(`fileops: ${e?.message || e}`); } }
   startsFailed(failed);
-  const errs = [...finished.filter((j) => j.failed).map((j) => { const why = whyFailed(j.error); return why && `${fs.basename(j.src)}: ${why}`; }).filter(Boolean), ...failed.map(failText)];
+  const errs = [...finished.filter((j) => j.failed).map((j) => { const why = whyFailed(j.error); return why && named(j.src, why); }).filter(Boolean), ...failed.map(failText)];
   if (errs.length) jobErrors.set((e) => [...e, ...errs].slice(-5));
   if (finished.length) bump();
   // told to Hands' events bus (docs/HANDS.md "App events"): how many copies or moves ended, never their names

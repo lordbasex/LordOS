@@ -51,5 +51,5 @@ export function jobErrorText(line, { text, parse, formatBytes }) {
   if (p.code === 'sys.errno' && p.params.errno === 'ECANCELED') return null;
   const params = { ...p.params };
   for (const k of ['need', 'free', 'keep', 'size', 'data']) if (/^\d+$/.test(params[k] || '')) params[k] = formatBytes(Number(params[k]));
-  return text({ code: p.code, params });
+  return text({ code: p.code, params, message: line });       // (message: shown when the code has no text)
 }

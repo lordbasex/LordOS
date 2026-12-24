@@ -86,16 +86,16 @@ ev('down', x, 5, 5, 0); ev('up', x, 5, 5, 0); await flush();
 check('a second press does nothing', did() === '');
 Object.assign(jobs[0], { done: true, failed: true, error: 'sys.errno errno=ECANCELED' });
 await tick();
-check('a cancel is no error', !shownWith('b.txt: ') && !shownWith('files.job.cancelling'));
+check('a cancel is no error', !shownWith('ECANCELED') && !shownWith('files.job.cancelling'));
 
 // a failure stays until it is put away
 await dragOver('b.txt', 'Stick');
 Object.assign(jobs[0], { done: true, failed: true, error: 'sys.errno errno=ENOSPC' });
 await tick();
-check('a failure is said', shownWith('b.txt: '));
+check('a failure is said', shownWith('ENOSPC'));
 await new Promise((res) => setTimeout(res, 4600)); await flush();
-check('and is still there after 4 seconds', shownWith('b.txt: '));
+check('and is still there after 4 seconds', shownWith('ENOSPC'));
 const y = cross();
 ev('down', y, 5, 5, 0); ev('up', y, 5, 5, 0); await settle();
-check('until its ✕', !shownWith('b.txt: '));
+check('until its ✕', !shownWith('ENOSPC'));
 process.exit(0);

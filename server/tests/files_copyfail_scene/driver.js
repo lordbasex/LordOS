@@ -47,22 +47,30 @@
     await open(D);
     await click(textId('keep.txt'));
     await ctrlKey('v');
-    const ms = await until(() => said('Disk.img: '), 5000);
-    step('no room: said at once', ms >= 0 && !names().includes('Disk.img'), `${ms} ms: ${vis().map(([s]) => s).find((s) => s.startsWith('Disk.img: '))}`);
+    const ms = await until(() => said('Disk.img\u2069: '), 5000);
+    step('no room: said at once', ms >= 0 && !names().includes('Disk.img'), `${ms} ms: ${vis().map(([s]) => s).find((s) => s.includes('Disk.img\u2069: '))}`);
     await sleep(5000);
-    step('and still there 5 s later', said('Disk.img: '));
+    step('and still there 5 s later', said('Disk.img\u2069: '));
     await shot('refused');
 
     await open(S);
-    const from = textId('Fits.bin'), side = vis().filter(([s]) => s === 'STICK').map(([, id]) => id).find((id) => box(id)[0] < mid(from)[0]);
-    const a = mid(from), b = side ? mid(side) : a;
-    ev('down', from, ...a); await sleep(50);
-    ev('move', from, a[0] + 20, a[1]); await sleep(50);
-    ev('move', side, ...b); await sleep(300);
-    step('a drag onto the disk shows a +', !!side && said('+'));
-    await shot('drag');
-    ev('up', side, ...b);
-    await until(() => said(' MB'), 5000);
+    const from = textId('Fits.bin'), side = textId('STICK');      // in the sidebar, or the disk's icon on the desktop
+    if (side) {
+      const a = mid(from), b = mid(side);
+      ev('down', from, ...a); await sleep(50);
+      ev('move', from, a[0] + 20, a[1]); await sleep(50);
+      ev('move', side, ...b); await sleep(300);
+      step('a drag onto the disk shows a +', said('+'));
+      await shot('drag');
+      ev('up', side, ...b);
+    } else {                                   // Luna's item view has no drag: pasted
+      await click(from);
+      await ctrlKey('c');
+      await open(D);
+      await click(textId('keep.txt'));
+      await ctrlKey('v');
+    }
+    await until(() => lord.fs.jobs().length, 5000);
     await sleep(3000);
     const j = lord.fs.jobs()[0];
     step('it copies, and the bar says how much', !!j && !j.move && said(T('files.job.copying', { name: 'Fits.bin' })) && said(sdk.formatBytes(j.total)), j ? `${j.bytes} of ${j.total}` : 'no job');

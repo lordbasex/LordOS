@@ -1927,7 +1927,7 @@ export default function Files() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingHorizontal: spacing.m, paddingVertical: 6 }}>
             <Hairline edge="top" />
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              {errs.map((e, i) => <Text key={i} style={{ fontSize: typeScale.caption, color: t.error, textAlign: 'start' }}>{e}</Text>)}
+              {errs.map((e, i) => <Text key={i} style={{ fontSize: typeScale.caption, color: '#ff453a', textAlign: 'start' }}>{e}</Text>)}
             </View>
             <View onClick={() => jobErrors.set([])} style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 10, color: t.textDim }}>✕</Text></View>
           </View>
