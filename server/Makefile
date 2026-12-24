@@ -160,7 +160,7 @@ HDR += $(wildcard src/backup/*.h)
 build/obj/backup/%.o: CPPFLAGS += -isystem ../third_party/monocypher
 # Disks (docs/SYSTEM.md): disks, partitions and mounts without root, our own SMART and the disk-* actions
 DISK_SRC := src/disk/disk.c src/disk/diskuse.c src/disk/smart.c src/disk/smartctl.c src/disk/disk_admin.c src/disk/smartctl_admin.c src/ui/js_disk.c \
-            src/disk/resize.c src/disk/fstool.c src/disk/resize_admin.c src/disk/safe_admin.c src/disk/safe_end.c src/disk/safe_room.c src/install/winprobe.c
+            src/disk/resize.c src/disk/fstool.c src/disk/resize_admin.c src/disk/safe_admin.c src/disk/safe_end.c src/disk/safe_room.c src/disk/safe_grow.c src/install/winprobe.c
 SRC += $(DISK_SRC)
 # Safes (docs/ENCRYPTED-DISKS.md part A): lord-server's side, its natives and the Passwords app's two calls
 SRC += src/safe/safe.c src/safe/safewait.c src/safe/safelist.c src/safe/safeconf.c src/ui/js_safe.c src/ui/js_brokersafe.c src/sec/brokersafe.c

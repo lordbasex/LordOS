@@ -144,6 +144,25 @@ static int k_list(unsigned uid, SafeMap *m, int max) {
     return n;
 }
 
+/* what a killed safe-open left of the mapping under a cipher: without a table or with only the placeholder, so it holds nothing */
+static void k_sweep_in(unsigned uid) {
+    static union { struct dm_ioctl d; char b[65536]; } l;
+    char want[40];
+    memset(&l, 0, sizeof l);
+    if (safe_dm_call(DM_LIST_DEVICES, "", NULL, 0, &l, sizeof l) || l.d.flags & DM_BUFFER_FULL_FLAG) return;
+    snprintf(want, sizeof want, SAFEDM_IN_UUID "%u-", uid);
+    for (size_t at = l.d.data_start; at + sizeof(struct dm_name_list) < sizeof l;) {
+        const struct dm_name_list *x = (const void *)(l.b + at);
+        DmSmall b;
+        if (!x->dev) break;
+        memset(&b, 0, sizeof b);
+        if (!strncmp(x->name, "lordos-safein-", 14) && strlen(x->name) < 96 && !safe_dm_call(DM_DEV_STATUS, x->name, NULL, 0, &b, sizeof b) &&
+            !strncmp(b.d.uuid, want, strlen(want)) && !b.d.open_count) { memset(&b, 0, sizeof b); safe_dm_call(DM_DEV_REMOVE, x->name, NULL, 0, &b, sizeof b); }
+        if (!x->next) break;
+        at += x->next;
+    }
+}
+
 static int k_dm_status(const char *name) { DmSmall b; memset(&b, 0, sizeof b); return safe_dm_call(DM_DEV_STATUS, name, NULL, 0, &b, sizeof b); }
 
 static int k_dm_remove(const char *name, int deferred) {
@@ -325,7 +344,7 @@ static void k_nap(int ms) { usleep((useconds_t)ms * 1000); }
 #ifndef SAFE_TEST
 static
 #endif
-const SafeEndSys safe_end_kernel = { k_lock, k_list, k_dm_status, k_dm_remove, k_dm_load_error, k_dm_resume, k_mounts, k_umount, k_detach, k_rmpoint,
+const SafeEndSys safe_end_kernel = { k_lock, k_list, k_sweep_in, k_dm_status, k_dm_remove, k_dm_load_error, k_dm_resume, k_mounts, k_umount, k_detach, k_rmpoint,
                                      k_top, k_trim, k_sync, k_hold, k_mark, k_freeze, k_let_go, k_close, k_nap };
 const SafeEndSys *safe_end_sys = &safe_end_kernel;
 
@@ -363,6 +382,7 @@ int safe_sweep(unsigned uid, const SafeId *id, int *is, int *gen) {
         used |= 1 << m[i].gen;
         if (is && m[i].state != SAFE_DEAD) *is = 1;
     }
+    safe_end_sys->sweep_in(uid);                               /* after: one that held it may just have gone */
     if (gen) { *gen = 0; while (*gen <= SAFE_GEN_MAX && used & 1 << *gen) ++*gen; if (*gen > SAFE_GEN_MAX) *gen = -1; }
     return n < 0 ? n : open;
 }

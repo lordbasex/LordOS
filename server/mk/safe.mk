@@ -1,6 +1,6 @@
 # Safes (docs/ENCRYPTED-DISKS.md part A): the two root actions, lord-vault's requests, lord-server's side.
 # safe-open and safe-close over a pretend kernel: the order, every step failing, killed at every step, refusals
-SAFE_ROOT_SRC := src/disk/safe_admin.c src/disk/safe_end.c src/disk/safe_room.c
+SAFE_ROOT_SRC := src/disk/safe_admin.c src/disk/safe_end.c src/disk/safe_room.c src/disk/safe_grow.c
 build/safe-admin-test: tests/safe_admin_test.c $(SAFE_ROOT_SRC) src/disk/safe_admin.h src/disk/safe_end.h src/disk/saferoom.h src/disk/safedm.h src/disk/fstool.h src/admin.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DSAFE_KEY_MS=300 -DSAFE_LOCK_MS=300 -DSAFE_LOCK_DIR='"/tmp"' -o $@ tests/safe_admin_test.c $(SAFE_ROOT_SRC)
@@ -40,9 +40,9 @@ build/obj/safe-e2e/%.o: src/disk/%.c $(HDR)
 build/obj/safe-e2e/main.o: build/obj/main.o
 	@mkdir -p $(dir $@)
 	objcopy --redefine-sym main=lord_server_main $< $@
-build/safe-e2e: tests/safe_e2e.c build/lord-server build/lord-vault build/softfido build/luks2-test build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o src/safe/safe.h
-	$(CC) $(CPPFLAGS) -DSAFE_TEST $(CFLAGS) $(WARN) -std=c11 $(LDFLAGS) -Wl,--wrap=pthread_create -o $@ tests/safe_e2e.c build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o \
-	    $$(tr ' ' '\n' < build/lord-server.objs | grep -vx -e build/obj/main.o -e build/obj/disk/safe_admin.o -e build/obj/disk/safe_end.o -e build/obj/disk/safe_room.o) $(LDLIBS)
+build/safe-e2e: tests/safe_e2e.c build/lord-server build/lord-vault build/softfido build/luks2-test build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o build/obj/safe-e2e/safe_grow.o src/safe/safe.h
+	$(CC) $(CPPFLAGS) -DSAFE_TEST $(CFLAGS) $(WARN) -std=c11 $(LDFLAGS) -Wl,--wrap=pthread_create -o $@ tests/safe_e2e.c build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o build/obj/safe-e2e/safe_grow.o \
+	    $$(tr ' ' '\n' < build/lord-server.objs | grep -vx -e build/obj/main.o -e build/obj/disk/safe_admin.o -e build/obj/disk/safe_end.o -e build/obj/disk/safe_room.o -e build/obj/disk/safe_grow.o) $(LDLIBS)
 # when lord-sessiond closes a person's safes, with a clock and sessions of the test's own
 build/safesup-test: tests/safesup_test.c src/remote/safesup.c src/remote/safesup.h src/remote/sessiond.h src/disk/safe_end.h src/disk/safedm.h
 	@mkdir -p build

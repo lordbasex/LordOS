@@ -1,13 +1,13 @@
 /* safe_admin.c — safe-open and safe-close: a person's encrypted file opens as a disk, and closes (safe_admin.h).
  *
- *   safe-open   <new|old> \n <offset> \n <length> \n <major.minor.inode> \n <path>     + a pipe with the 64 bytes of the key
+ *   safe-open   <new|old> \n <offset> \n <length> \n <maximum, or 0> \n <major.minor.inode> \n <path>     + a pipe with the 64 bytes of the key
  *               OK <the folder it is mounted on>
  *   safe-close  <major.minor.inode>
  *               OK closed
  *   ERR safe.<word>: only lord-server's own code reads them (safe/safe.c)
  *
- * Root is given two numbers and a key, and never the LUKS2 header, a password, a PIN or a recovery key. It opens the file as
- * the person does, checks the numbers against it, and makes ONE table. `major.minor.inode` is the file lord-vault read: if
+ * Root is given three numbers and a key, and never the LUKS2 header, a password, a PIN or a recovery key. It opens the file as
+ * the person does, checks the numbers against it, and makes ONE table with the key. `major.minor.inode` is the file lord-vault read: if
  * another file has that name by now, nothing is done.
  *
  * THE ORDER, and what a helper killed in the middle leaves behind:
@@ -21,6 +21,9 @@
  *   6 the table loaded       nothing. Only now is the key in the kernel
  *   7 resumed, 8 checked     nothing
  *   9 mounted                the safe is open; unmounting it is enough to clean everything
+ *
+ * With a maximum (a file that grows, safe_grow.c) there is one more mapping between 2 and 3, made in the same way: created, the placeholder, its
+ * removal promised, and only then the table that has the loop device in it. Killed in there it leaves at most an empty one, which goes with the next safe-open.
  *
  * Closing is safe_end.c, freezing when the disk below fills safe_room.c. A close with a file open is not for lord-server to ask
  * for: only lord-sessiond does it, once the session has ended. */
@@ -122,28 +125,50 @@ static int k_loop_attach(int fd, uint64_t off, uint64_t len, unsigned *maj, unsi
     return -err;
 }
 
-static int k_dm_create(const char *name, const char *uuid, unsigned *minor_) {
+static int k_dm_create(const char *name, const char *uuid, unsigned *major_, unsigned *minor_) {
     struct { struct dm_ioctl d; char x[64]; } b;
     memset(&b, 0, sizeof b);
     int r = safe_dm_call(DM_DEV_CREATE, name, uuid, 0, &b, sizeof b);
-    if (!r) *minor_ = minor(b.d.dev);
+    if (!r) { *major_ = major(b.d.dev); *minor_ = minor(b.d.dev); }
     return r;
 }
 
 static int k_dm_load(const char *name, uint64_t sectors, const char *params) { return safe_dm_load(name, sectors, "crypt", params, 1); }
 
-static int k_dm_open(unsigned mi) {
-    char p[32];
+static int k_dm_open(unsigned mi, int inner) {
+    char p[64];
     snprintf(p, sizeof p, "/dev/dm-%u", mi);
     int fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     struct stat st;
     if (fd < 0) return -errno;
-    if (fstat(fd, &st) || !S_ISBLK(st.st_mode) || minor(st.st_rdev) != mi || !safe_in_safe(major(st.st_rdev), mi)) { close(fd); return -ENODEV; }
+    if (fstat(fd, &st) || !S_ISBLK(st.st_mode) || minor(st.st_rdev) != mi) { close(fd); return -ENODEV; }
+    if (inner) {
+        char u[160];
+        snprintf(p, sizeof p, "/sys/block/dm-%u/dm/uuid", mi);
+        if (safe_sysline(p, u, sizeof u) || strncmp(u, SAFEDM_IN_UUID, sizeof SAFEDM_IN_UUID - 1)) { close(fd); return -ENODEV; }
+        return fd;                                             /* no tool runs on it */
+    }
+    if (!safe_in_safe(major(st.st_rdev), mi)) { close(fd); return -ENODEV; }
     /* root:disk 0660, what Debian's udev rules give every disk, but a moment later: the file-system tools run as nobody in that
      * group (fstool.c) and would find it closed */
     struct group *g = getgrnam("disk");
     if (!g || fchown(fd, 0, g->gr_gid) || fchmod(fd, 0660)) { int e = g ? errno : ENOENT; close(fd); return -e; }
     return fd;
+}
+
+/* The size in ext4's superblock (block count and block size, nothing else of it), against how much of the file there is. The mapping of a safe that grows
+ * is as long as its maximum, so neither the kernel nor e2fsck would notice a copy that was cut short */
+static int k_fs_bytes(int dev, uint64_t *n) {
+    uint8_t b[4096] __attribute__((aligned(4096)));
+#define LE32(o) ((uint32_t)b[1024 + (o)] | (uint32_t)b[1025 + (o)] << 8 | (uint32_t)b[1026 + (o)] << 16 | (uint32_t)b[1027 + (o)] << 24)
+    if (pread(dev, b, sizeof b, 0) != (ssize_t)sizeof b) return -EIO;
+    if (b[1024 + 0x38] != 0x53 || b[1024 + 0x39] != 0xef) return -ENOENT;
+    uint32_t log = LE32(0x18);
+    uint64_t blocks = LE32(4) | (LE32(0x60) & 0x80 ? (uint64_t)LE32(0x150) << 32 : 0);
+#undef LE32
+    if (log > 6 || blocks > UINT64_MAX >> (10 + log)) return -EUCLEAN;
+    *n = blocks << (10 + log);
+    return 0;
 }
 
 static int k_read_key(uint8_t key[SAFE_KEY_BYTES]) {
@@ -216,28 +241,29 @@ static int k_orphan(void) { return admin_parent_gone(); }
 static
 #endif
 const SafeSys safe_kernel = {
-    k_open_file, k_stat_file, k_local_fs, safe_in_safe, k_loop_attach, k_dm_create, k_dm_load, k_dm_open, k_read_key, k_key_add, k_key_drop, k_tool,
+    k_open_file, k_stat_file, k_local_fs, safe_in_safe, k_loop_attach, k_dm_create, safe_load_inner, k_dm_load, k_dm_open, k_fs_bytes, k_read_key, k_key_add, k_key_drop, k_tool,
     k_mkpoint, k_mount, k_own, k_close, k_orphan,
 };
 const SafeSys *safe_sys = &safe_kernel;
 
 /* ================= safe-open ================= */
 
-typedef struct { int fresh; uint64_t off, len; SafeId id; const char *path; } OpenArg;
+typedef struct { int fresh; uint64_t off, len, max; SafeId id; const char *path; } OpenArg;
 
 /* the argument, taken apart in place; 0 */
 static int parse_open(char *a, OpenArg *o) {
-    char *f[5];
-    for (int i = 0; i < 5; i++) {
+    char *f[6];
+    for (int i = 0; i < 6; i++) {
         f[i] = a;
         char *nl = strchr(a, '\n');
-        if (!nl != (i == 4)) return -1;
+        if (!nl != (i == 5)) return -1;
         if (nl) { *nl = 0; a = nl + 1; }
     }
     const char *e;
     if (!strcmp(f[0], "new")) o->fresh = 1; else if (!strcmp(f[0], "old")) o->fresh = 0; else return -1;
-    if (!(e = safedm_num(f[1], INT64_MAX, &o->off)) || *e || !(e = safedm_num(f[2], INT64_MAX, &o->len)) || *e || safedm_id(f[3], &o->id)) return -1;
-    o->path = f[4];
+    if (!(e = safedm_num(f[1], INT64_MAX, &o->off)) || *e || !(e = safedm_num(f[2], INT64_MAX, &o->len)) || *e ||
+        !(e = safedm_num(f[3], INT64_MAX, &o->max)) || *e || safedm_id(f[4], &o->id)) return -1;
+    o->path = f[5];
     return o->path[0] == '/' && strlen(o->path) < PATH_MAX ? 0 : -1;
 }
 
@@ -254,23 +280,33 @@ static void leaf_of(const char *path, char *out, size_t n) {
     if (!out[0]) snprintf(out, n, "Safe");
 }
 
+/* the ext4 inside doesn't go past the end of the file */
+static int whole(const OpenArg *a, int dev) {
+    uint64_t n = 0;
+    int e = a->max ? safe_sys->fs_bytes(dev, &n) : -ENOENT;
+    if (e == -ENOENT) return 1;                                /* e2fsck will say */
+    if (e || n > a->len) { fprintf(stderr, "safe: its file is shorter than what is in it\n"); return 0; }
+    return 1;
+}
+
 static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_t dn) {
     const SafeSys *s = safe_sys;
     const SafeEndSys *k = safe_end_sys;
-    int file = -1, lock = -1, loop = -1, dev = -1, made = 0;
+    int file = -1, lock = -1, loop = -1, dev = -1, in = -1, made = 0, made_in = 0;
     const char *why = NULL;
-    char name[96], uuid[128], dm[24], leaf[224];
+    char name[96], uuid[128], iname[96], dm[24], leaf[224];
     uint8_t key[SAFE_KEY_BYTES] = { 0 };
     /* 1 the file, as the person: a regular one of theirs, on a local disk and not inside a safe, and the one lord-vault read */
     if ((file = s->open_file(r, a->path)) < 0) return file == -ENOENT ? "missing" : "place";
     SafeId id = { 0 };
     uint64_t size = 0;
-    unsigned uid = 0, lmaj = 0, lmin = 0, mi = 0;
+    unsigned uid = 0, lmaj = 0, lmin = 0, bmaj = 0, bmin = 0, dma = 0, mi = 0;
+    const uint64_t sectors = (a->max ? a->max : a->len) / 512;
     int regular = 0;
     if (s->stat_file(file, &id.maj, &id.min, &id.ino, &size, &uid, &regular) || !regular || uid != (unsigned)r->uid ||
         !s->local_fs(file) || s->in_safe(id.maj, id.min)) why = "place";
     else if (id.maj != a->id.maj || id.min != a->id.min || id.ino != a->id.ino) why = "changed";
-    else if (!safedm_range_ok(a->off, a->len, size)) why = "numbers";
+    else if (!safedm_range_ok(a->off, a->len, size) || !safedm_max_ok(a->max, a->len)) why = "numbers";
     if (why) goto out;
     STEP(1);
     /* the key, whole, before anything is held or made: how long that takes is up to who asks */
@@ -285,18 +321,34 @@ static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_
     safedm_uuid(&id, gen, (unsigned)r->uid, uuid, sizeof uuid);
     if (others >= SAFE_OPEN_MAX) { why = "too-many"; goto out; }
     /* 2 the loop device, over the encrypted part only */
-    if ((loop = s->loop_attach(file, a->off, a->len, &lmaj, &lmin)) < 0) { safe_failed("the loop device", loop); why = "failed"; goto out; }
+    if ((loop = s->loop_attach(file, a->off, a->max ? 0 : a->len, &lmaj, &lmin)) < 0) { safe_failed("the loop device", loop); why = "failed"; goto out; }
     STEP(2);
+    bmaj = lmaj; bmin = lmin;
+    if (a->max) {
+        safedm_in_name(&id, gen, iname, sizeof iname);
+        safedm_in_uuid(&id, gen, (unsigned)r->uid, uuid, sizeof uuid);
+        if ((e = s->dm_create(iname, uuid, &bmaj, &bmin))) { safe_failed("making the inner mapping", e); why = e == -EBUSY ? "in-use" : "failed"; goto out; }
+        made_in = 1;
+        STEP(10);
+        if ((e = k->dm_load_error(iname, sectors))) { safe_failed("its placeholder", e); why = "failed"; goto out; }
+        if ((in = s->dm_open(bmin, 1)) < 0) { safe_failed("opening the inner mapping", in); why = "failed"; goto out; }
+        if ((e = k->dm_remove(iname, 1))) { safe_failed("promising its removal", e); why = "failed"; goto out; }
+        made_in = 0;
+        STEP(11);
+        if ((e = s->dm_load_in(iname, a->len / 512, sectors, lmaj, lmin)) || (e = k->dm_resume(iname, 0))) { safe_failed("the inner mapping's table", e); why = "failed"; goto out; }
+        STEP(12);
+        safedm_uuid(&id, gen, (unsigned)r->uid, uuid, sizeof uuid);
+    }
     /* 3 the mapping: the kernel refuses a second one of the same file */
-    e = s->dm_create(name, uuid, &mi);
+    e = s->dm_create(name, uuid, &dma, &mi);
     if (e) { safe_failed("making the mapping", e); why = e == -EBUSY ? "in-use" : "failed"; goto out; }
     made = 1;
     STEP(3);
     /* 4 and 5: from the promise on, whatever happens to this process, the kernel removes the mapping. A kill before it leaves one
      * without a key: there isn't any in the kernel yet */
-    if ((e = k->dm_load_error(name, a->len / 512))) { safe_failed("the placeholder", e); why = "failed"; goto out; }
+    if ((e = k->dm_load_error(name, sectors))) { safe_failed("the placeholder", e); why = "failed"; goto out; }
     STEP(4);
-    if ((dev = s->dm_open(mi)) < 0) { safe_failed("opening the mapping", dev); why = "failed"; goto out; }
+    if ((dev = s->dm_open(mi, 0)) < 0) { safe_failed("opening the mapping", dev); why = "failed"; goto out; }
     if ((e = k->dm_remove(name, 1))) { safe_failed("promising its removal", e); why = "failed"; goto out; }
     made = 0;
     STEP(5);
@@ -304,11 +356,11 @@ static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_
     {
         char desc[128], params[320];
         snprintf(desc, sizeof desc, "lordsafe:%s", name);
-        snprintf(params, sizeof params, "aes-xts-plain64 :%d:logon:%s 0 %u:%u 0 2 sector_size:%u allow_discards", SAFE_KEY_BYTES, desc, lmaj, lmin, SAFE_SECTOR_SIZE);
+        snprintf(params, sizeof params, "aes-xts-plain64 :%d:logon:%s 0 %u:%u 0 2 sector_size:%u allow_discards", SAFE_KEY_BYTES, desc, bmaj, bmin, SAFE_SECTOR_SIZE);
         long ring = s->key_add(desc, key);
         explicit_bzero(key, sizeof key);
         if (ring < 0) { safe_failed("the keyring", (int)ring); why = "failed"; goto out; }
-        e = s->dm_load(name, a->len / 512, params);
+        e = s->dm_load(name, sectors, params);
         STEP(6);
         s->key_drop(ring);
         if (e) { safe_failed("loading the table", e); why = "failed"; goto out; }
@@ -321,14 +373,23 @@ static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_
     /* 8 the file system, made and checked by its tools without root's powers (fstool.c) */
     snprintf(dm, sizeof dm, "dm-%u", mi);
     if (a->fresh) {
-        char ext[96];
-        snprintf(ext, sizeof ext, "root_owner=%u:%u,nodiscard", (unsigned)r->uid, (unsigned)r->gid);
+        char ext[160], blocks[24];
+        int n = snprintf(ext, sizeof ext, "root_owner=%u:%u,nodiscard", (unsigned)r->uid, (unsigned)r->gid);
         const char *const mk[] = { "-q", "-F", "-m", "0", "-i", "65536", "-J", "size=32", "-E", ext, FSTOOL_FD_PATH, NULL };
-        if ((e = s->tool("/usr/sbin/mkfs.ext4", mk, dm))) { fprintf(stderr, "safe: mkfs.ext4: %d\n", e); why = "failed"; goto out; }
+        /* one that grows: as large as its file and not as the device, with room kept for the group descriptors of its maximum; and more files for each byte,
+         * because each piece it grows by brings only its own */
+        const char *const mg[] = { "-q", "-F", "-m", "0", "-b", "4096", "-i", "16384", "-J", "size=32", "-E", ext, FSTOOL_FD_PATH, blocks, NULL };
+        uint64_t most = a->max / 4096 < UINT32_MAX ? a->max / 4096 : UINT32_MAX;
+        snprintf(blocks, sizeof blocks, "%llu", (unsigned long long)(a->len / 4096));
+        if (a->max) n += snprintf(ext + n, sizeof ext - (size_t)n, ",lazy_itable_init=0");
+        if (a->max && most > a->len / 4096) snprintf(ext + n, sizeof ext - (size_t)n, ",resize=%llu", (unsigned long long)most);
+        if ((e = s->tool("/usr/sbin/mkfs.ext4", a->max ? mg : mk, dm))) { fprintf(stderr, "safe: mkfs.ext4: %d\n", e); why = "failed"; goto out; }
     }
+    if (!whole(a, dev)) { why = "check"; goto out; }
     const char *const ck[] = { "-p", "-f", FSTOOL_FD_PATH, NULL };
     e = s->tool("/usr/sbin/e2fsck", ck, dm);
     if (e != 0 && e != 1) { fprintf(stderr, "safe: e2fsck: %d\n", e); why = e < 0 ? "failed" : "check"; goto out; }
+    if (!whole(a, dev)) { why = "check"; goto out; }            /* its journal may have said more */
     STEP(8);
     if (s->orphan()) { why = "failed"; goto out; }
     /* 9 */
@@ -343,11 +404,14 @@ out:
     explicit_bzero(key, sizeof key);
     if (dev >= 0) s->close(dev);
     if (made) k->dm_remove(name, 0);
+    if (in >= 0) s->close(in);                                 /* the cipher's table holds it, if there is one */
+    if (made_in) k->dm_remove(iname, 0);
     if (loop >= 0) s->close(loop);
     if (lock >= 0) s->close(lock);
     if (file >= 0) s->close(file);
     /* said only when it is so: after a failure the mapping, and the key with it, are gone */
     if (why && !made && dev >= 0) safe_wait_gone(name, 3000);
+    if (why && !made_in && in >= 0) safe_wait_gone(iname, 3000);
     return why;
 }
 

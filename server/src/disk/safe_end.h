@@ -17,6 +17,7 @@ typedef struct { SafeId id; int gen, state, opened; unsigned minor; uint64_t sec
 typedef struct {
     int (*lock)(unsigned uid);                                          /* one safe-open or safe-close of that person sets up at a time: fd */
     int (*list)(unsigned uid, SafeMap *m, int max);                     /* that user's mappings: how many, or -errno */
+    void (*sweep_in)(unsigned uid);                                     /* that user's inner mappings nobody holds go (safe_grow.c) */
     int (*dm_status)(const char *name);                                 /* 0 there, -ENXIO not */
     int (*dm_remove)(const char *name, int deferred);
     int (*dm_load_error)(const char *name, uint64_t sectors);           /* the `error` target alone: no key, no data */
