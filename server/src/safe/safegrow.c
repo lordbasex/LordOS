@@ -371,7 +371,7 @@ uint64_t safegrow_cut_at(const SafeOpen *s) {
         struct statvfs v;
         if (fstatvfs(top, &v) || v.f_files - v.f_ffree > CUT_FILES) cut = have;
         else {
-            uint64_t all = have - ((uint64_t)v.f_bfree * v.f_frsize < have ? (uint64_t)v.f_bfree * v.f_frsize : have), least = (all + all / 64 + 16 * MB) / SAFE_SECTOR_SIZE * SAFE_SECTOR_SIZE;
+            uint64_t all = have - ((uint64_t)v.f_bfree * v.f_frsize < have ? (uint64_t)v.f_bfree * v.f_frsize : have), least = (all + all / 32 + 32 * MB) / SAFE_SECTOR_SIZE * SAFE_SECTOR_SIZE;
             if (cut < least) cut = least;
         }
         if (cut + SAFE_CUT_LEAST > have) cut = 0;

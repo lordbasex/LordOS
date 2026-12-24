@@ -134,6 +134,28 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
       return run(fields, () => { const s = need(path); if (!s) stop('not-safe'); proof(s, a.proof, fields); },
         (c) => { const go = () => c.done({ recovery: recovery() }); if (a.proof === 'key') key(c, go); else go(); });
     },
+    // a smaller copy beside it: its own two parts, with how far they are, and it can be stopped in the middle
+    shrink: (path, json, fields) => {
+      const { way, to } = JSON.parse(json);
+      return run(fields, () => {
+        const s = need(path);
+        if (!s) stop('not-safe');
+        if (open.has(path)) stop('in-use');
+        if (files.exists(to)) stop('exists');
+        if (way === 'passwords') { if (k.vaultLocked) stop('vault-locked'); if (!s.kept) stop('not-kept'); return; }
+        if (way !== 'key' && !right(s, way, fields[way])) stop('wrong');
+      }, (c) => {
+        const s = need(path), total = s.used;
+        const at = (part, n) => {
+          if (c.job.over) return;
+          if (n > 10) { if (part === 'copy') at('compare', 0); else { files.write(to, `${STANDIN_MARK}\n`); made.set(to, { ...s, passwords: [...s.passwords], keys: [...s.keys] }); c.done({ path: to, size: Math.round(s.used * 1.03), was: s.size, files: 1221 }); } return; }
+          send(c.id, 'progress', { part, done: Math.round(total * n / 10), total });
+          later(k.shrinkMs ?? 60, () => at(part, n + 1));
+        };
+        const go = () => at('copy', 0);
+        if (way === 'key') key(c, go); else go();
+      });
+    },
     publish: (json) => { k.published = json; return true; },
     setClosing: (path, json) => { const s = need(path); if (!s) return false; s.closing = closingOf(JSON.parse(json)); return true; },
   };

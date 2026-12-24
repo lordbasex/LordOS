@@ -66,6 +66,8 @@ static int nopen;
 static int busy;
 int admin_fd(void) { return apipe[0]; }
 static int grows_asked, as_growing;
+static struct { int id; char act[16], arg[1024]; } q[16];     /* what root_does hasn't done yet */
+static int nq;
 int admin_send(const char *a, const char *arg, size_t n) {
     if (!strcmp(a, "safe-grow")) { grows_asked++; return next_admin++; }           /* root doesn't answer it: there is never room ahead */
     snprintf(sent, sizeof sent, "%s", a);
@@ -74,10 +76,11 @@ int admin_send(const char *a, const char *arg, size_t n) {
     if (!strcmp(a, "safe-thaw")) { thaws++; thaw_id = next_admin; return next_admin++; }
     if (!strcmp(a, "safe-open")) sent_open++; else sent_close++;
     if (auto_reply && write(apipe[1], "x", 1) < 0) abort();
+    if (nq < 16) { q[nq].id = next_admin; snprintf(q[nq].act, 16, "%s", a); snprintf(q[nq++].arg, sizeof q[0].arg, "%.*s", (int)n, arg); }
     return last_admin = next_admin++;
 }
 int admin_send_fd(const char *a, const char *arg, size_t n, int fd) { close(fd); return admin_send(a, arg, n); }
-static char file[256];
+static char file[256], home[128];
 static void now_open(void) {
     struct stat st;
     if (stat(file, &st)) abort();
@@ -92,6 +95,35 @@ static void root_says(void) {                  /* the answer of the last thing a
     if (!strcmp(sent, "safe-open")) { now_open(); safe_admin_reply(last_admin, "OK", opened[nopen - 1].mount); }
     else if (busy) safe_admin_reply(last_admin, "ERR", "safe.busy");
     else { nopen = 0; safe_admin_reply(last_admin, "OK", "closed"); }
+}
+/* the last thing asked, done as root does it: to the file its argument names. busy: nothing closes */
+static int pending(void) { return nq > 0; }
+static void root_does(void) {
+    char id[64], arg[1024], act[16];
+    if (!nq) return;
+    const int who = q[0].id;
+    snprintf(arg, sizeof arg, "%s", q[0].arg); snprintf(act, sizeof act, "%s", q[0].act);
+    memmove(q, q + 1, sizeof q[0] * (size_t)--nq);
+    char *nl = strrchr(arg, '\n');
+    if (!strcmp(act, "safe-open")) {
+        struct stat st;
+        SafeOpen *o = &opened[nopen];
+        if (!nl || stat(nl + 1, &st)) { safe_admin_reply(who, "ERR", "safe.missing"); return; }
+        memset(o, 0, sizeof *o);
+        o->id = (SafeId){ major(st.st_dev), minor(st.st_dev), st.st_ino };
+        o->readonly = !strncmp(arg, "ro", 2);
+        snprintf(o->file, sizeof o->file, "%s", nl + 1);
+        snprintf(o->mount, sizeof o->mount, "%s/mnt%d", home, o->readonly ? 0 : 1);
+        nopen++;
+        safe_admin_reply(who, "OK", o->mount);
+        return;
+    }
+    if (busy) { safe_admin_reply(who, "ERR", "safe.busy"); return; }
+    for (int i = 0; i < nopen; i++) {
+        snprintf(id, sizeof id, "%u.%u.%llu", opened[i].id.maj, opened[i].id.min, (unsigned long long)opened[i].id.ino);
+        if (!strncmp(arg, id, strlen(id))) { opened[i] = opened[--nopen]; safe_admin_reply(who, "OK", "closed"); return; }
+    }
+    safe_admin_reply(who, "ERR", "safe.missing");
 }
 void admin_dispatch(void (*fn)(int, const char *, const char *)) {
     char b;
@@ -123,7 +155,6 @@ void safelist_will_open(void) { will++; }
 int safelist_inside(const char *p) { (void)p; return 0; }
 static const char *user_app = "Wri\"ter", *user_file = "a@1@%.odt";
 int safelist_users(const SafeOpen *o, SafeUser *u, int max) { (void)o; (void)max; snprintf(u[0].app, 64, "%s", user_app); snprintf(u[0].file, 256, "%s", user_file); return 1; }
-static char home[128];
 const char *fsops_home(void) { return home; }
 int fsops_resolve_target(const char *p, char *out, size_t n, char *d, size_t dn, int *down) { (void)d; (void)dn; (void)down; snprintf(out, n, "%s", p); return 0; }
 int bgsave_put(const char *dst, const char *tmp, const char *data, size_t len, unsigned f) { (void)dst; (void)tmp; (void)data; (void)len; (void)f; return 0; }
@@ -143,7 +174,7 @@ static void say(int id, const char *what, const char *json) {
 static int saw(const char *s) { return strstr(log_, s) != NULL; }
 static void pump(int ms) { for (double e = now_ms() + ms; now_ms() < e;) { safe_dispatch(); usleep(1000); } }
 #define UNTIL(c) do { for (double e_ = now_ms() + 5000; !(c) && now_ms() < e_;) { safe_dispatch(); usleep(1000); } } while (0)
-static void fresh(void) { log_[0] = last_json[0] = ctl[0] = sent[0] = 0; sent_open = sent_close = cancels = busy = 0; gate = in_vault = 0; snprintf(vault_rep, sizeof vault_rep, "%s", OKREP("")); }
+static void fresh(void) { log_[0] = last_json[0] = ctl[0] = sent[0] = 0; sent_open = sent_close = cancels = busy = nq = 0; gate = in_vault = 0; snprintf(vault_rep, sizeof vault_rep, "%s", OKREP("")); }
 static int ask(int what) { SafeSecret s = { "password", "correct horse", 13 }; SafeReq r = { .what = what, .path = file, .way = what == SAFE_OPEN ? "password" : NULL, .secret = &s, .nsecret = 1 }; return safe_request(&r); }
 static int ended(int id) { char a[32], b[32]; snprintf(a, sizeof a, "%d:done ", id); snprintf(b, sizeof b, "%d:error ", id); return saw(a) || saw(b); }
 static void close_all(void) { if (nopen) { fresh(); int i = ask(SAFE_CLOSE); UNTIL(sent_close); root_says(); UNTIL(ended(i)); } pump(10); }
@@ -449,6 +480,106 @@ int main(void) {
     UNTIL(ended(id));
     pump(50);
     check(!sent_close && nopen == 1 && !safe_closing(), "it stays open on lock: it says so");
+
+    /* ---- Make it smaller: two safes are open for it, and at whatever step it is, a moment that closes them finds them ---- */
+    close_all();
+    {
+        char small[300], old[256], inside[400];
+        snprintf(old, sizeof old, "%s", file);
+        snprintf(small, sizeof small, "%s/Papers (smaller).safe", home);
+        for (int i = 0; i < 2; i++) { snprintf(inside, sizeof inside, "%s/mnt%d", home, i); mkdir(inside, 0700); }
+        snprintf(inside, sizeof inside, "%s/mnt0/letter", home);
+        FILE *lf = fopen(inside, "w");
+        if (!lf || fputs("the letter", lf) < 0 || fclose(lf)) return 1;
+        const SafeSecret ss = { "password", "correct horse", 13 };
+        const SafeReq sr = { .what = SAFE_SHRINK, .path = file, .to = small, .way = "password", .secret = &ss, .nsecret = 1 };
+#define TWIN snprintf(vault_rep, sizeof vault_rep, "%s", OKREP(",\"len2\":134217728,\"max2\":1056964608"))
+#define NOPART(...) do { char p_[320]; snprintf(p_, sizeof p_, "%s/Papers (smaller).part.safe", home); check(access(p_, F_OK) && access(small, F_OK), __VA_ARGS__); } while (0)
+        struct stat was_, now_;
+        stat(old, &was_);
+        /* the whole of it */
+        fresh(); TWIN;
+        id = safe_request(&sr);
+        UNTIL(sent_open == 1);
+        check(!strncmp(sent_arg, "ro\n", 3) && strstr(sent_arg, "Papers.safe") && strstr(vault_req, "safe-twin") && strstr(vault_req, "\"way\":\"password\""), "the old one, only to be read: %s", sent_arg);
+        root_does();
+        UNTIL(sent_open == 2);
+        check(!strncmp(sent_arg, "new\n16777216\n134217728\n1056964608\n", 34) && strstr(sent_arg, "(smaller).part.safe"), "%s", sent_arg);
+        char *lj = safe_list_json();
+        check(!strcmp(lj, "[]"), "neither is listed: %s", lj);
+        free(lj);
+        root_does();
+        UNTIL(sent_close == 1); root_does(); UNTIL(sent_close == 2); root_does();
+        UNTIL(ended(id));
+        check(strstr(last_json, "(smaller).safe") && !nopen && !access(small, F_OK), "%s", last_json);
+        stat(old, &now_);
+        check(now_.st_mtim.tv_sec == was_.st_mtim.tv_sec && now_.st_mtim.tv_nsec == was_.st_mtim.tv_nsec && now_.st_size == was_.st_size && now_.st_blocks == was_.st_blocks, "the old one is as it was");
+        unlink(small);
+        /* a lock, a sleep and Cancel, while: the password is being tried; root opens the first; root opens the second; both are open */
+        for (int m = 0; m < 3; m++) for (int at = 0; at < 4; at++) {
+            safe_set_closing(file, 1, 1, 0);
+            snprintf(inside, sizeof inside, "%s/mnt1", home);
+            fresh(); TWIN;
+            gate = at == 0;
+            id = safe_request(&sr);
+            if (at == 0) UNTIL(in_vault); else UNTIL(sent_open == 1);
+            if (at >= 2) { root_does(); UNTIL(sent_open == 2); }
+            if (at == 3) { chmod(inside, 0); root_does(); }     /* (what is copied can't be: it is closing when it comes) */
+            if (m < 2) safe_moment(moments[m]); else check(safe_cancel(id) == 1, "Cancel, at step %d", at);
+            if (m < 2) check(safe_closing() > 0, "%s at step %d: it counts as closing", moments[m], at);
+            gate = 0;
+            double t0 = now_ms();
+            const int opens = sent_open;
+            int closed_old = 0;
+            while (!ended(id) && now_ms() - t0 < 4000) {
+                UNTIL(ended(id) || pending());
+                if (ended(id)) break;
+                if (!strcmp(sent, "safe-close") && !closed_old) { closed_old = 1; if (at < 3) check(strstr(sent_arg, ino_of(old)) != NULL, "step %d: the person's own first: %s", at, sent_arg); check(!strchr(sent_arg, '\n'), "and nothing is cut"); }
+                root_does();
+            }
+            chmod(inside, 0700);
+            check(ended(id) && sent_open == opens, "%s at step %d: nothing more is opened (%d, %d)", m < 2 ? moments[m] : "Cancel", at, opens, sent_open);
+            check(!nopen && !safe_closing(), "and nothing is open: %d", nopen);
+            NOPART("step %d: nothing half made", at);
+            char rmf[420]; snprintf(rmf, sizeof rmf, "%s/letter", inside); unlink(rmf);
+        }
+        /* one that can't be closed is taken in: known, shown, and closed at the next moment */
+        fresh(); TWIN;
+        id = safe_request(&sr);
+        UNTIL(sent_open == 1); root_does(); UNTIL(sent_open == 2); root_does();
+        busy = 1;
+        for (double e = now_ms() + 20000; !ended(id) && now_ms() < e;) { UNTIL(ended(id) || pending()); if (!ended(id)) root_does(); }
+        check(strstr(log_, ":error ") && nopen == 2, "it says that it failed: %s, %d open", last_json, nopen);
+        UNTIL(saw("0:opened "));
+        lj = safe_list_json();
+        check(saw("0:opened ") && strstr(lj, "Papers.safe") && strstr(lj, "part.safe"), "both are shown: %s", lj);
+        free(lj);
+        busy = 0;
+        sent_close = 0;
+        check(safe_moment("sleep") >= 1, "and the next sleep closes both");
+        for (double e = now_ms() + 5000; nopen && now_ms() < e;) { UNTIL(pending() || !nopen); if (nopen) root_does(); }
+        UNTIL(!safe_closing());
+        check(!nopen && !safe_closing(), "closed: %d", nopen);
+        { char p_[320]; snprintf(p_, sizeof p_, "%s/Papers (smaller).part.safe", home); unlink(p_); }
+        /* the person has it open: it isn't made, and above all it isn't closed for them */
+        fresh();
+        id = ask(SAFE_OPEN); UNTIL(sent_open); root_says(); UNTIL(ended(id));
+        fresh(); TWIN;
+        id = safe_request(&sr); UNTIL(ended(id)); pump(50);
+        check(strstr(last_json, "\"in-use\"") && nopen == 1 && !sent_close && !sent_open, "%s", last_json);
+        close_all();
+        /* root opened one and its answer was lost: it is taken in when the request ends */
+        fresh();
+        id = ask(SAFE_OPEN); UNTIL(sent_open); now_open();
+        safe_admin_reply(last_admin, "ERR", "admin.actionFailed");
+        UNTIL(ended(id)); UNTIL(saw("0:opened "));
+        check(saw("0:opened ") && nopen == 1, "it is known: %s", last_json);
+        fresh(); safe_moment("sleep"); UNTIL(sent_close); check(sent_close == 1, "and closes at the next sleep"); if (sent_close) root_says(); UNTIL(!safe_closing());
+        close_all();
+        safe_set_closing(file, 1, 0, 0);
+        for (int i = 0; i < 2; i++) { char d_[420]; snprintf(d_, sizeof d_, "%s/mnt%d/letter", home, i); unlink(d_); snprintf(d_, sizeof d_, "%s/mnt%d", home, i); rmdir(d_); }
+        fresh(); id = ask(SAFE_OPEN); UNTIL(sent_open); root_says(); UNTIL(ended(id)); pump(30);
+    }
 
     /* not used for a while (the time is the test's) */
     check(safe_set_closing(file, 1, 0, 5) == 1, "after 5 minutes");

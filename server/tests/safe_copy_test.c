@@ -3,6 +3,7 @@
 #include "safe/safecopy.h"
 
 #include <errno.h>
+#include <pthread.h>
 #include <fcntl.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -24,11 +25,25 @@ static void on_step(void *ud, uint64_t n) { (void)ud; steps += n; }
 static int sh(const char *f, ...) { char c[4000], k[3000]; va_list ap; va_start(ap, f); vsnprintf(k, sizeof k, f, ap); va_end(ap); snprintf(c, sizeof c, "cd %s && %s", dir, k); return system(c); }
 static void again(void) { if (sh("chmod -R u+rwX b 2>/dev/null; find b -mindepth 1 -delete")) abort(); }
 
+static int deep_r;
+static void *deep(void *p) { SafeCopy *c = p; deep_r = safecopy_count(P("a"), c); if (!deep_r) deep_r = safecopy_all(P("a"), P("b"), c); if (!deep_r) deep_r = safecopy_same(P("a"), P("b"), c); return NULL; }
+/* on a thread like the one it runs on in lord-server (safe.c begin): 512 KB of stack */
+static int on_thread(SafeCopy *c) { pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, 512 * 1024); if (pthread_create(&t, &a, deep, c)) return 99; pthread_join(t, NULL); return deep_r; }
+
 int main(void) {
     snprintf(dir, sizeof dir, "/var/tmp/lordos-safecopy-XXXXXX");
     if (!mkdtemp(dir) || sh("mkdir a b")) return 1;
     SafeCopy c = { .step = on_step };
     check(!safecopy_all(P("a"), P("b"), &c) && !safecopy_same(P("a"), P("b"), &c) && !c.items, "an empty one");
+
+    /* folders inside folders, as deep as it goes and deeper */
+    if (sh("mkdir -p a/$(printf 'd/%%.0s' $(seq 199)) && echo bottom > a/$(printf 'd/%%.0s' $(seq 199))f && ln -s x a/$(printf 'd/%%.0s' $(seq 199))l")) return 1;
+    int dr = on_thread(&c);
+    check(!dr && c.items == 201, "199 folders deep, on 512 KB of stack: %d, %ld, %s", dr, c.items, c.where);
+    if (sh("mkdir -p a/$(printf 'd/%%.0s' $(seq 260))") ) return 1;
+    dr = on_thread(&c);
+    check(dr == SAFECOPY_KIND && c.err == ELOOP, "deeper than that is said, and nothing breaks: %d", dr);
+    if (sh("find a b -mindepth 1 -delete")) return 1;
 
     /* everything a person has in a folder */
     put("letter.txt", "the letter"); put("empty", ""); put(".hidden", "x"); put("Año nuevo \xf0\x9f\x8e\x89.txt", "y"); put("new\nline", "z"); put("-rf", "w");

@@ -11,7 +11,7 @@ import { kindOf } from '../../sdk/filekinds.js';
 import { extractEntry } from '../../apps/files/archive.js';
 import * as S from '../../sdk/safe.js';
 import { notifications } from '../../sdk/notify.js';
-import { SafeSheets, SafePrompt } from '../../sdk/safesheets.jsx';
+import { SafeSheets, SafePrompt, safeMenu } from '../../sdk/safesheets.jsx';
 import { createSafeStandin } from './safes_scene/standin.js';
 import { SafesView } from '../../apps/passwords/Safes.jsx';
 import Files from '../../apps/files/index.jsx';
@@ -175,9 +175,45 @@ check('it closed by itself: the window leaves the folder that is gone', !shown()
   slow = false; host = { total: 900 * GB, free: 400 * GB }; sizes = { size: 4 * GB, disk: 4 * GB };
   await S.safes.close(DOC); await flush(); await S.measureSafe(DOC); await flush(); await flush();
   check('closed on a disk that takes its whole size: no bar is made up', S.safeSpaces.get()[DOC]?.part === null && !has(/safes\.space\.percent/), JSON.stringify([S.safeSpaces.get()[DOC], shown().slice(-12)]));
+  // one that grows: its maximum is read from its header when somebody looks at it, once for that file
+  sizes = { size: 3 * GB, disk: 2 * GB };
+  asked.length = 0;
+  control.add(DOC, { length: 12, key: 'YubiKey 5C NFC', size: 100 * GB, used: 2 * GB });
+  await S.measureSafe(DOC); await flush();
+  check('not asked for a list nobody looks at', !asked.some((a) => a[0] === 'info') && S.safeSpaces.get()[DOC].max === 3 * GB);
+  await S.measureSafe(DOC, true); await flush(); await S.measureSafe(DOC, true); await flush();
+  const grown = S.safeSpaces.get()[DOC];
+  check('its maximum, from its header, asked once', grown.used === 2 * GB && grown.max === 100 * GB && asked.filter((a) => a[0] === 'info').length === 1, JSON.stringify([grown, asked]));
+  agent = true; sizes = { size: 4 * GB, disk: 2 * GB }; refused.length = 0;
+  await S.measureSafe(DOC, true); await flush();
+  check('while an agent is at work nothing is said to it', refused.length === 0);
+  agent = false;
   check('nothing of it is in the settings', !JSON.stringify(settings.get().safes).includes('used'));
   lord.fs = disk0;
   S.safesState.set({}); mount(h('view', { style: {} })); await flush();
+}
+
+// ---- 4c. made smaller: a new one beside it, and the old one as it was ----
+{
+  const row = { kind: 'smaller', path: DOC };
+  let made = '';
+  const Sheet = () => { const [ask, onAsk] = React.useState(row); return h(SafeSheets, { ask, onAsk, onMade: (p) => { made = p; }, onOpened: () => {}, onClosed: () => {} }); };
+  check('the menu has it only for one that is closed', safeMenu(DOC, false, {}).some((m) => m.label === 'safes.menu.smaller' && m.handsDeny === 'never') && !safeMenu(DOC, true, {}).some((m) => m.label === 'safes.menu.smaller'));
+  control.set({ shrinkMs: 0 });
+  mount(h('view', { style: {} })); await flush(); mount(h(Sheet)); await flush(); await flush();
+  check('it says what it does, and how it is now', shown().some((x) => String(x).startsWith('safes.smaller.how')) && shown().some((x) => String(x).startsWith('safes.smaller.now')), JSON.stringify(shown()));
+  await type(12); asked.length = 0;
+  await click('safes.smaller.go');
+  for (let i = 0; i < 60 && !made; i++) await flush();
+  await flush();
+  const call = asked.find((a) => a[0] === 'shrink');
+  check('asked with the new name and a handle', call && call[1] === DOC && JSON.parse(call[2]).to === `${HOME}/safes.smaller.name.safe` && Number.isInteger(call[3].password), JSON.stringify(call));
+  check('it is made, and says that the old one stays', made.endsWith('.safe') && shown().some((x) => String(x).startsWith('safes.smaller.done')) && shown().some((x) => String(x).startsWith('safes.smaller.keep')), JSON.stringify(shown().slice(-8)));
+  check('and is known, closed', S.knownSafes().includes(made) && !S.safesState.get()[made]);
+  agent = true; check('an agent can\'t ask for it', await code(S.safes.shrink(DOC, { way: 'password', to: `${HOME}/x.safe` }, {})) === 'refused'); agent = false;
+  check('nor with a password as a text', await code(S.safes.shrink(DOC, { way: 'password', to: `${HOME}/x.safe` }, { password: 'secreto 123' })) === 'TypeError');
+  settings.set({ safes: { known: [DOC] } }); files.delete(made);
+  mount(h('view', { style: {} })); await flush();
 }
 
 // ---- 5. a new safe, without this computer's keyboard and with it ----

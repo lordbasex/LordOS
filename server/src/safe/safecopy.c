@@ -27,6 +27,7 @@ typedef struct {
     Link *link[1024];
     uint8_t *a, *b;
     char path[PATH_MAX];                /* of what is being looked at, from the top */
+    char t[PATH_MAX], u[PATH_MAX];      /* what a link says. Here and not in item(): it calls itself for each folder, up to DEPTH times, on a thread with 512 KB of stack */
 } Walk;
 
 static int fails(Walk *w, int code, int e) {
@@ -181,12 +182,12 @@ static int item(Walk *w, int a, int b, const char *name, const struct stat *st, 
     if (what == 2 && (fstatat(b, name, &o, AT_SYMLINK_NOFOLLOW) || !same_stat(st, &o))) return fails(w, SAFECOPY_DIFFERS, 0);
     const struct timespec times[2] = { st->st_atim, st->st_mtim };
     if (S_ISLNK(st->st_mode)) {
-        char t[PATH_MAX], u[PATH_MAX];
-        ssize_t n = readlinkat(a, name, t, sizeof t - 1);
+        char *const t = w->t, *const u = w->u;
+        ssize_t n = readlinkat(a, name, t, PATH_MAX - 1);
         if (n < 0) return fails(w, SAFECOPY_READ, errno);
         t[n] = 0;
         if (what == 1) return symlinkat(t, b, name) || utimensat(b, name, times, AT_SYMLINK_NOFOLLOW) ? fails(w, SAFECOPY_WRITE, errno) : 0;
-        if (what == 2) { ssize_t k = readlinkat(b, name, u, sizeof u - 1); return k != n || memcmp(t, u, (size_t)n) ? fails(w, SAFECOPY_DIFFERS, 0) : 0; }
+        if (what == 2) { ssize_t k = readlinkat(b, name, u, PATH_MAX - 1); return k != n || memcmp(t, u, (size_t)n) ? fails(w, SAFECOPY_DIFFERS, 0) : 0; }
         return 0;
     }
     if (S_ISFIFO(st->st_mode)) return what != 1 ? 0 : mkfifoat(b, name, 0600) || fchmodat(b, name, st->st_mode & 07777, 0) || utimensat(b, name, times, AT_SYMLINK_NOFOLLOW) ? fails(w, SAFECOPY_WRITE, errno) : 0;

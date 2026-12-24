@@ -63,6 +63,6 @@ test: build/safe-grow-test
 # "Make it smaller": what is copied, and every difference found
 build/safe-copy-test: tests/safe_copy_test.c src/safe/safecopy.c src/safe/safecopy.h src/safe/safelist.h src/disk/safedm.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/safe_copy_test.c src/safe/safecopy.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/safe_copy_test.c src/safe/safecopy.c -lpthread
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-copy-test
