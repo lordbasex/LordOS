@@ -726,6 +726,17 @@ int main(void) {
         unlink(SAFE_LOCK_DIR "/safe-room-lordos-safe-test");
     }
 
+#define A_FORK 1                       /* (admin.c's own) */
+#define A_ANYONE 2
+    /* JavaScript can ask for none of root's actions of a safe, whichever there are (lord.admin.request, adminjs.h) */
+    {
+        static const struct { const char *name; void (*fn)(const AdminReq *, const char *, size_t); int flags; } acts[] = { SAFE_ADMIN_ACTIONS };
+        const int n = (int)(sizeof acts / sizeof *acts);
+        check(n >= 5, "%d", n);
+        for (int i = 0; i < n; i++) check(!strncmp(acts[i].name, "safe-", 5) && acts[i].fn && admin_js_refused(acts[i].name), "%s: JavaScript could ask for it", acts[i].name);
+        check(!admin_js_refused("safe") && !admin_js_refused("safer") && !admin_js_refused("disk-mount"), "and nothing else is refused by it");
+    }
+
     /* the closed list of tools */
     check(safedm_devname("dm-0") && safedm_devname("dm-12") && !safedm_devname("dm-") && !safedm_devname("dm-01") && !safedm_devname("dm-1p1") &&
           !safedm_devname("sda1") && !safedm_devname("dm-../sda") && !safedm_devname("dm--1"), "dm-N");

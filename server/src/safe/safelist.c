@@ -68,6 +68,19 @@ static void mounts_of(SafeOpen *o, int n) {
     if (f) fclose(f);
 }
 
+/* the one disk below dev, by its name; how many there are */
+static int below(const char *dev, char *name, size_t n) {
+    char p[256];
+    int k = 0;
+    name[0] = 0;
+    snprintf(p, sizeof p, "%s/block/%.32s/slaves", safelist_sys, dev);
+    DIR *s = opendir(p);
+    struct dirent *l;
+    while (s && (l = readdir(s))) if (l->d_name[0] != '.') { k++; snprintf(name, n, "%.32s", l->d_name); }
+    if (s) closedir(s);
+    return k;
+}
+
 int safelist(SafeOpen *o, int max) {
     char p[256];
     snprintf(p, sizeof p, "%s/block", safelist_sys);
@@ -82,13 +95,15 @@ int safelist(SafeOpen *o, int max) {
         memset(x, 0, sizeof *x);
         if (safedm_parse(u, &uid, &x->id, NULL) || uid != (unsigned)getuid()) continue;
         if (line_of(u, sizeof u, "%s/block/%.32s/dev", safelist_sys, e->d_name) || sscanf(u, "%u:%u", &x->maj, &x->min) != 2) continue;
-        snprintf(p, sizeof p, "%s/block/%.32s/slaves", safelist_sys, e->d_name);
-        DIR *s = opendir(p);
-        struct dirent *l;
-        int below = 0;
-        while (s && (l = readdir(s))) if (!strncmp(l->d_name, "loop", 4) && ++below) line_of(x->file, sizeof x->file, "%s/block/%.32s/loop/backing_file", safelist_sys, l->d_name);
-        if (s) closedir(s);
-        if (below) n++;                 /* no disk below: closed for certain at a sign-out while a program had a file open. No key, and not open */
+        char d1[40], d2[40];
+        /* no disk below: closed for certain at a sign-out while a program had a file open. No key, and not open. With one it is open, also when its file
+         * can't be told: it is known by its number */
+        if (!below(e->d_name, d1, sizeof d1)) continue;
+        n++;
+        /* a safe whose file grows has one more mapping between the cipher and the loop device (disk/safe_grow.c) */
+        if (safedm_devname(d1) && !line_of(u, sizeof u, "%s/block/%.32s/dm/uuid", safelist_sys, d1) && !strncmp(u, SAFEDM_IN_UUID, sizeof SAFEDM_IN_UUID - 1) &&
+            below(d1, d2, sizeof d2)) { x->grows = 1; memcpy(d1, d2, sizeof d1); }
+        if (!strncmp(d1, "loop", 4)) line_of(x->file, sizeof x->file, "%s/block/%.32s/loop/backing_file", safelist_sys, d1);
     }
     if (d) closedir(d);
     mounts_of(o, n);

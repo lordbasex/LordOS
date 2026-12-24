@@ -5,10 +5,12 @@
 
 /* The actions lord.admin.request never sends for JavaScript (1 = refused): user-verify (only lord.hands.confirmPassword,
  * js_hands.c) and the Store's android-app-install / android-app-remove (only the Store's own jobs, droidstore/asjobs.c
- * through js_androidstore.c, after the APK was checked against the signed index and a real person clicked); safe-open,
- * safe-close, safe-freeze and safe-thaw (only lord-server's own code, safe/safe.c: the key's pipe, and the file lord-vault read) */
+ * through js_androidstore.c, after the APK was checked against the signed index and a real person clicked); and every
+ * action of a safe, by how its name begins, so that a new one can't be forgotten here (only lord-server's own code, safe/: the key's pipe, and the
+ * file lord-vault read) */
 static inline int admin_js_refused(const char *action) {
-    static const char *const no[] = { "user-verify", "android-app-install", "android-app-remove", "safe-open", "safe-close", "safe-freeze", "safe-thaw", NULL };
+    static const char *const no[] = { "user-verify", "android-app-install", "android-app-remove", NULL };
+    if (action[0] == 's' && action[1] == 'a' && action[2] == 'f' && action[3] == 'e' && action[4] == '-') return 1;
     for (int i = 0; no[i]; i++) {
         const char *a = action, *b = no[i];
         while (*a && *a == *b) { a++; b++; }
