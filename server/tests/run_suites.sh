@@ -677,6 +677,13 @@ EOF
             *) bad "launch-placement-$lp (tests/launchplace_headless.sh)"; cat "$T/out" ;;
         esac
     done
+    # Android on the graphics card (src/wl/droidbuf.h, docs/ANDROID-GPU.md)
+    sh tests/droidbuf_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "droidbuf (tests/droidbuf_headless.sh: an Android layer that can't be shown never ends its composer's connection)" ;;
+        77) skip "droidbuf" "build/lord-server-test, build/droidbuf-client and the default theme (make, npm run build)" ;;
+        *) bad "droidbuf (tests/droidbuf_headless.sh)"; cat "$T/out" ;;
+    esac
     # a new window's place and size (an Android app's own size, unless the person placed it; ordinary Linux apps as
     # before) and its configure at once with nothing painted (sdk/windowmemory.js, wl.c wl_sync_sizes)
     sh tests/droidplace_headless.sh >"$T/out" 2>&1

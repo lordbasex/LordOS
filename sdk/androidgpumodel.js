@@ -18,7 +18,7 @@ export const GPU_DROPS = 2;
 export const GPU_UI_CHANGES = 3;
 export const GPU_TRIES = 2;
 
-const CARD_RE = /^[a-z0-9_]{1,24}:[0-9a-f]{1,8}:[0-9a-f]{1,8}$/;
+const CARD_RE = /^[a-z0-9_-]{1,24}:[0-9a-f]{1,8}:[0-9a-f]{1,8}$/;
 const IMAGE_RE = /^[0-9]{1,20}(-[0-9]{1,20}){3}$/;
 const RENDER_RE = /^renderD(12[89]|1[3-9][0-9]|2[0-4][0-9]|25[0-5])$/;
 export const androidRenderOk = (v) => typeof v === 'string' && RENDER_RE.test(v);

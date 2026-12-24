@@ -22,6 +22,7 @@ eq('an unknown reason', plan({ offer: { why: '<b>' } }), cpu('gpu'));
 for (const render of ['card0', 'renderD12', 'renderD127', 'renderD256', 'renderD0129', 'renderD129 mic=on', '/dev/dri/renderD129', null, 129])
   eq(`a node of another shape: ${render}`, plan({ offer: { ...offer, render } }).render, '');
 eq('no images', plan({ imageId: '' }), cpu('gpu'));
+eq('every driver droid_gpu.c offers', ['amdgpu:1002:67df', 'i915:8086:3e98', 'xe:8086:64a0', 'virtio_gpu:1af4:10', 'virtio-pci:1af4:1050'].map((card) => plan({ offer: { ...offer, card } }).why), ['', '', '', '', '']);
 // a card that failed: for that card and those images only
 eq('failed: the processor', plan({ failed: mark }), { render: '', ...mark, why: 'failed' });
 eq('failed on another card', plan({ failed: { ...mark, card: 'i915:8086:3e98' } }).render, 'renderD129');

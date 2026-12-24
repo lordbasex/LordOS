@@ -23,3 +23,16 @@ build/droid-gpu-test: tests/droid_gpu_test.c src/droid/droid_gpu.c src/droid/dro
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/droid_gpu_test.c src/droid/droid_gpu.c
 	./$@ || { rm -f $@; exit 1; }
+
+# the planes of the buffers Android's composer sends in one piece on the graphics card (src/wl/droidbuf.h)
+build/obj/wl/wl.o: src/wl/droidbuf.h
+test: build/droidbuf-test
+build/droidbuf-test: tests/droidbuf_test.c src/wl/droidbuf.h src/gpu/gpu.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/droidbuf_test.c
+	./$@ || { rm -f $@; exit 1; }
+
+# an Android layer that can't be shown never ends the composer's connection (tests/droidbuf_headless.sh)
+test: build/droidbuf-client build/lord-server-test
+build/droidbuf-client: tests/droidbuf_client.c $(CLIENT_GEN)
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/droidbuf_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
