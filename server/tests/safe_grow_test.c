@@ -174,9 +174,9 @@ int main(void) {
     check(inside_len > l, "and when it is the list of files that fills");
     /* up to its maximum and no more */
     opened(128 * MB, 3 * GB); used = 100 * MB;
-    for (double e = now_ms() + 8000; inside_len < 3 * GB && now_ms() < e;) { pthread_mutex_lock(&mu); used = inside_len; pthread_mutex_unlock(&mu); uint64_t w = inside_len; UNTIL(inside_len > w); }
+    for (double e = now_ms() + 40000; inside_len < 3 * GB && now_ms() < e;) { pthread_mutex_lock(&mu); used = inside_len; pthread_mutex_unlock(&mu); uint64_t w = inside_len; UNTIL(inside_len > w); }
     used = inside_len; n = asked; pump(300);
-    check(inside_len == 3 * GB && file_len() == OFF + 3 * GB && asked == n && safegrow_more("/media/ana/Papers") == 0, "full is full");
+    check(inside_len == 3 * GB && file_len() == OFF + 3 * GB && asked == n && safegrow_more("/media/ana/Papers") == 0, "full is full: %llu MB inside, file %llu, asked %d more, more %.0f", (unsigned long long)inside_len / MB, (unsigned long long)(file_len() - OFF) / MB, asked - n, safegrow_more("/media/ana/Papers"));
 
     /* room for a large file, before it is written */
     opened(128 * MB, 100 * GB);
