@@ -838,7 +838,7 @@ agent's input at every level, by name (`hands_native_guard`) and again in the na
 
 On 2026-12-23, in throwaway virtual machines (Debian 13, kernel `6.12.122+deb13-amd64`, 4 virtual CPUs, 3 GB), deleted afterwards:
 
-- `tests/safe_e2e.sh`: 323 checks, 0 failed, at commit 0c2e30725; not yet clean on what was merged and changed after it (its five-minute wait fails when `lord-sessiond` runs, which seems to be it closing a safe whose person has no session; not confirmed). Killed after each step, at closing and at each step of the certain close, the key counted in all the memory after
+- `tests/safe_e2e.sh`: 335 checks, 0 failed, with people who signed in and nobody else using safes there. Somebody with no session: `lord-sessiond` closed their safe 67 seconds after it was made (a minute after its first look), and left alone the one of a person with a session. Killed after each step, at closing and at each step of the certain close, the key counted in all the memory after
   each kind of close; all the refusals with root asked directly too (another person's file, a link, tmpfs, FUSE, NFS, a file inside another safe,
   wrong numbers, `/etc/passwd`, a block device), the ninth safe, `cryptsetup` both ways, safes on FAT32, exFAT, btrfs, xfs and NTFS, the ways to
   open, a removed password with a header from before, Passwords, the software security key with and without a PIN and plugged in late, closing by
@@ -853,9 +853,11 @@ On 2026-12-23, in throwaway virtual machines (Debian 13, kernel `6.12.122+deb13-
   person's session socket without answering: closed in 4 s, no copy of the key, the login screen as always. `lord-server` killed: closed 15 s
   later; and with the person back in 4 s, still open and theirs. The user switcher: another person in and out, nothing changed. `lord-sessiond`
   restarted with a safe open: untouched, and closed at the sign-out. The notices of a full disk, and the sheet that removes a password.
-- `tests/safe_marker_e2e.sh`: 26 of 26, and its control 24 of 24 on an ordinary disk: there the same steps leave the marks in the
-  settings, the tags, the comments, the clipboard's history and the log.
-- `tests/backup_safes_e2e.sh`: 34 of 34.
+- `tests/safe_marker_e2e.sh`: 32 of 32, archives and what comes from a machine too, and its control 31 of 31 on an ordinary disk: there the same steps leave the
+  marks in the settings, the tags, the comments, the clipboard's history, the log and the archives' cache.
+- `tests/backup_safes_e2e.sh`: 35 of 35.
+
+The scripts and the suite are from the code as it is; the 40 power cuts, and what was done by hand on the screen, are from commit `0c2e30725` or before, and weren't repeated.
 
 **Not tried:** a real security key (`SAFES-YUBIKEY-TEST.md` has the procedure); a real sleep (only the signal's path, in `build/sleeplock-test` and `build/safe-srv-test`); a computer
 without AES instructions; arm64; a safe of hundreds of GB, whose check before opening (`e2fsck -f`) takes longer the more it holds.

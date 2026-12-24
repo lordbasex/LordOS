@@ -32,12 +32,12 @@ Unplug the key and plug it in again after that. While the machine has the key, t
 
 ## The disk
 
-A Debian 13 with this branch's build (commit `0c2e30725`) and the user `alex` (password `lordos`), made on 2026-12-23 from the machine the
+A Debian 13 with this branch's build (commit `b196ba359`; what came after changed only tests and docs) and the user `alex` (password `lordos`), made on 2026-12-23 from the machine the
 end-to-end tests ran in: 1.4 GB, on the maintainer's Proxmox host. In an empty folder:
 
 ```sh
 scp PROXMOX2:/var/lib/vz/template/safes-key.qcow2 .
-echo "85da9740aed7eda1175f6349216053cfcf72e8f10efec20020a597899629ce16  safes-key.qcow2" | sha256sum -c
+echo "c43110e6777017a2f7c3c0602596d7bb50c183078ebe72ce172789ea6017ca61  safes-key.qcow2" | sha256sum -c
 ```
 
 To make another one instead: Debian's `genericcloud` image, `lordos.org/install.sh`, then `dpkg -i` of the package that
