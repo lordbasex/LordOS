@@ -7,6 +7,8 @@ import React from 'react';
 import * as rt from '@lordos/runtime';
 import { AppWindowContext } from '../../sdk/components.jsx';
 import Files from '../../apps/files/index.jsx';
+import { windows } from '../../sdk/windows.js';
+import { jobErrors } from '../../sdk/fileops.js';
 
 const { parents, texts, removed } = globalThis.__lordTest;
 const h = React.createElement;
@@ -88,7 +90,14 @@ Object.assign(jobs[0], { done: true, failed: true, error: 'sys.errno errno=ECANC
 await tick();
 check('a cancel is no error', !shownWith('ECANCELED') && !shownWith('files.job.cancelling'));
 
-// a failure stays until it is put away
+// with no Files window (this scene draws Files without one) a failure isn't kept for later: the desktop's notification says it
+await dragOver('b.txt', 'Stick');
+Object.assign(jobs[0], { done: true, failed: true, error: 'sys.errno errno=ENOSPC' });
+await tick();
+check('no Files window: not kept', jobErrors.get().length === 0);
+
+// with one, it stays until it is put away
+windows.set([{ id: 'files-1', app: 'files' }]);
 await dragOver('b.txt', 'Stick');
 Object.assign(jobs[0], { done: true, failed: true, error: 'sys.errno errno=ENOSPC' });
 await tick();
