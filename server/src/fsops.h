@@ -50,6 +50,10 @@ void fsops_set_in_use(int (*fn)(const char *real));
 /* a path nothing is written to for now (a safe whose disk is full, safe/safewait.h): fsops_resolve_target answers -3 */
 void fsops_set_waiting(int (*fn)(const char *real));
 int  fsops_waiting(const char *real);
+/* a safe whose file grows as it is filled (safe/safegrow.h). more: what it can still grow by, added to what its disk says is free and in all (fsops_more);
+ * room: before a large file is written there: waits until there is place for it, or there can't be */
+void   fsops_set_growing(double (*more)(const char *real), void (*room)(const char *real, uint64_t bytes));
+double fsops_more(const char *real);
 int  fsops_in_use(const char *real);
 
 /* rename for lord.fs: refuses a protected path, a parent of one (as source or destination) and an existing target */

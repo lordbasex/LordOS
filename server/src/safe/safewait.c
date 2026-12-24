@@ -4,6 +4,7 @@
 #define _GNU_SOURCE
 #endif
 #include "safewait.h"
+#include "safegrow.h"
 #include "../admin.h"
 #include "../disk/saferoom.h"
 
@@ -43,9 +44,6 @@ static int room_of(const char *file, uint64_t *left, uint64_t *limit) {
     *limit = saferoom_limit(mem);
     return 0;
 }
-#ifndef SAFE_TEST
-static
-#endif
 int (*safewait_room)(const char *file, uint64_t *left, uint64_t *limit) = room_of;
 
 static double clock_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6; }
@@ -95,14 +93,16 @@ void safewait_tick(double now, int closing) {
         double room = (double)left - (double)limit, d = room / FASTEST;
         if (d < next) next = d;
         if ((double)left >= LOW_AGAIN) x->low = 0;
-        if (room < 0) {
+        /* one that grows on a disk without holes has its space already: it waits only when it needs more, and there isn't */
+        int tight = 0;
+        if (room < 0 && !(safegrow_solid(&x->s.id, &tight) && !tight)) {
             if (x->state != FREE || now < x->again || now < not_before || closing) continue;
             /* nothing of ours writes there from before root is asked */
             state(x, ASKED);
             x->req = ask(x, "safe-freeze");
             if (x->req <= 0) { x->req = 0; x->again = now + 5000; state(x, FREE); }
             x->low = 1;                                         /* what follows says more */
-        } else if ((double)left < LOW_BYTES && !x->low) { x->low = 1; tell("low", &x->s, (double)left); }
+        } else if (room >= 0 && (double)left < LOW_BYTES && !x->low) { x->low = 1; tell("low", &x->s, (double)left); }
     }
     look_at = have ? now + (next < LOOK_MIN ? LOOK_MIN : next) : 1e300;
 }

@@ -214,7 +214,8 @@ static char *op_free(const char *path) {
     struct statvfs vs;
     if (statvfs(real, &vs)) return errno_json(errno);
     char b[128];
-    snprintf(b, sizeof b, "{\"total\":%.17g,\"free\":%.17g}", (double)vs.f_blocks * vs.f_frsize, (double)vs.f_bavail * vs.f_frsize);
+    double more = fsops_more(real);
+    snprintf(b, sizeof b, "{\"total\":%.17g,\"free\":%.17g}", (double)vs.f_blocks * vs.f_frsize + more, (double)vs.f_bavail * vs.f_frsize + more);
     return strdup(b);
 }
 

@@ -598,6 +598,10 @@ static int (*in_use)(const char *real);
 void fsops_set_in_use(int (*fn)(const char *real)) { in_use = fn; }
 static int (*waits)(const char *real);
 void fsops_set_waiting(int (*fn)(const char *real)) { waits = fn; }
+static double (*grows)(const char *real);
+static void (*room_for)(const char *real, uint64_t bytes);
+void fsops_set_growing(double (*more)(const char *real), void (*room)(const char *real, uint64_t bytes)) { grows = more; room_for = room; }
+double fsops_more(const char *real) { return grows ? grows(real) : 0; }
 int fsops_waiting(const char *real) { return waits && waits(real); }
 int fsops_in_use(const char *real) { return in_use && in_use(real); }
 static int held(const char *real, char *err, size_t errlen) { if (!in_use || !in_use(real)) return 0; seterrno(err, errlen, errno = EBUSY); return 1; }
@@ -771,6 +775,7 @@ static int copy_data(int in, int out, const struct stat *st, FsJob *j) {
 static int copy_file(const char *s, const char *d, const struct stat *st, FsJob *j) {
     int in = open(s, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
     if (in < 0) return -1;
+    if (room_for && st->st_size > 0) room_for(d, (uint64_t)st->st_size);
     int out = open(d, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, st->st_mode & 07777);
     if (out < 0) { int e = errno; close(in); errno = e; return -1; }
     int ok = !copy_data(in, out, st, j);

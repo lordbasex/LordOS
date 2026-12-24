@@ -2,6 +2,7 @@
  * that a hostile file could cause, and every change of the session (the lock, sleep, sign-out, another user) arriving in the
  * middle of a request. */
 #include "safe/safewait.h"
+#include "safe/safegrow.h"
 #include "admin.h"
 #include "bgsave.h"
 #include "fsops.h"
@@ -112,6 +113,8 @@ void fsops_set_in_use(int (*fn)(const char *)) { in_use_set = fn == safelist_hol
 static int waiting_set;
 int safelist_seen_clear(const char *m) { (void)m; return 0; }
 void fsops_set_waiting(int (*fn)(const char *)) { waiting_set = fn == safewait_is; }
+static int growing_set;
+void fsops_set_growing(double (*more)(const char *), void (*room_)(const char *, uint64_t)) { growing_set = more == safegrow_more && room_ == safegrow_room; }
 static int will;
 void safelist_will_open(void) { will++; }
 int safelist_inside(const char *p) { (void)p; return 0; }
@@ -166,7 +169,7 @@ int main(void) {
     now_open();
     snprintf(vault_rep, sizeof vault_rep, "{\"error\":\"failed\"}");
     gate = 1;
-    check(!safe_start(say) && in_use_set, "start");
+    check(!safe_start(say) && in_use_set && growing_set, "start");
     UNTIL(in_vault);
     safe_moment("lock");
     check(!sent_close && safe_closing() > 0, "its choices aren't known yet: it counts as closing");

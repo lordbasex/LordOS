@@ -4,6 +4,7 @@
 #endif
 #include "safe.h"
 #include "safeconf.h"
+#include "safegrow.h"
 #include "safelist.h"
 #include "safewait.h"
 #include "../admin.h"
@@ -36,6 +37,7 @@
 #define KEY_LOOK_MS 300.0
 #define VAULT_MS (10 * 60 * 1000)           /* the longest a request takes there: a key plugged in late, two touches, 32 slots */
 #define SIZE_MIN (1024.0 * 1024 * 1024)
+#define HEADER (16ull << 20)                /* vault/luks2.h L2_DATA_OFF */
 #define GONE_MS 1000.0
 #ifdef SAFE_TEST
 #define LOCAL(fs) ((void)(fs), 1)              /* the tests may run on a memory file system */
@@ -48,7 +50,7 @@ enum { W_NONE, W_PASSWORD, W_KEY, W_RECOVERY };
 typedef struct {
     int ok, kept, made;                     /* kept: 1, 0 or -1 not known; made: the slot just added, or -1 */
     char uuid[40], recovery[48];
-    uint64_t off, len;
+    uint64_t off, len, max;                 /* max: how large its data may get; 0 a file of its whole size */
     unsigned char way[SAFECONF_WAYS];       /* what each slot is */
 } Answer;
 
@@ -169,6 +171,8 @@ static const char *read_answer(const Op *o, const JVal *r, Answer *a) {
     snprintf(a->uuid, sizeof a->uuid, "%s", u);
     a->off = (uint64_t)num(r, "off", 1, 9e15, 0);
     a->len = (uint64_t)num(r, "len", 1, 9e15, 0);
+    a->max = (uint64_t)num(r, "max", 4096, (double)SAFE_GROW_MAX, 0);
+    if (json_get(r, "max") && (!a->max || !safedm_max_ok(a->max, a->len))) return "failed";
     a->kept = (int)num(r, "kept", -1, 1, -1);
     a->made = (int)num(r, "made", 0, SAFECONF_WAYS - 1, -1);
     int n = 0;
@@ -278,7 +282,7 @@ static void do_info(Op *o) {
 static const char *root_open(Op *o, const char *mode, int pipe_fd) {
     char *arg = malloc(PATH_MAX + 128);
     if (!arg) { close(pipe_fd); return "failed"; }
-    snprintf(arg, PATH_MAX + 128, "%s\n%llu\n%llu\n%u.%u.%llu\n%s", mode, (unsigned long long)o->ans.off, (unsigned long long)o->ans.len, o->sid.maj, o->sid.min,
+    snprintf(arg, PATH_MAX + 128, "%s\n%llu\n%llu\n%llu\n%u.%u.%llu\n%s", mode, (unsigned long long)o->ans.off, (unsigned long long)o->ans.len, (unsigned long long)o->ans.max, o->sid.maj, o->sid.min,
              (unsigned long long)o->sid.ino, o->real);
     safelist_will_open();
     const char *why = ask_root(o, "safe-open", arg, pipe_fd, o->mount, sizeof o->mount);
@@ -331,8 +335,9 @@ static void do_create(Op *o) {
     if ((double)fs.f_bavail * (double)fs.f_bsize < (double)size) { why = "space"; goto out; }
     fd = openat(df, base, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
     if (fd < 0) { why = errno == EEXIST ? "exists" : errno == ENOSPC ? "space" : "place"; goto out; }
-    /* the size it may grow to; a disk without sparse files (FAT32, exFAT) takes it all now */
-    if (ftruncate(fd, (off_t)size) || fstat(fd, &st) || (uint64_t)st.st_size != size) { why = errno == ENOSPC || errno == EFBIG ? "space" : "failed"; goto drop; }
+    /* a little of it now: it gets longer as it is filled (safegrow.h), up to the size that was chosen, which lord-vault writes in its header (begin) */
+    if ((unsigned long)fs.f_type == 0x4d44 && size > UINT32_MAX) { why = "space"; goto drop; }       /* FAT32: no file of 4 GB */
+    if (ftruncate(fd, (off_t)HEADER + (off_t)SAFEGROW_FIRST) || fstat(fd, &st) || (uint64_t)st.st_size != HEADER + SAFEGROW_FIRST) { why = errno == ENOSPC || errno == EFBIG ? "space" : "failed"; goto drop; }
     o->sid = (SafeId){ major(st.st_dev), minor(st.st_dev), st.st_ino };
     if (pipe2(p, O_CLOEXEC)) { why = "failed"; goto drop; }
     int fds[2] = { fcntl(fd, F_DUPFD_CLOEXEC, 3), p[1] };
@@ -390,16 +395,35 @@ static int open_by_path(const char *path, const SafeId *whose, SafeOpen *s) {
     return hit;
 }
 
+static void close_arg(char *out, size_t n, const SafeOpen *s, uint64_t cut) {
+    int k = snprintf(out, n, "%u.%u.%llu", s->id.maj, s->id.min, (unsigned long long)s->id.ino);
+    if (cut) snprintf(out + k, n - (size_t)k, "\n%llu", (unsigned long long)cut);
+}
+/* "closed <bytes>": where root cut it, or 0 */
+static uint64_t cut_said(const char *text) {
+    uint64_t v = 0;
+    const char *e = !strncmp(text, "closed ", 7) ? safedm_num(text + 7, SAFE_GROW_MAX, &v) : NULL;
+    return e && !*e ? v : 0;
+}
+
 static void do_close(Op *o) {
     SafeOpen *s = malloc(sizeof *s);
-    char arg[80];
+    char arg[96];
     const char *why = NULL;
     char *j = NULL;
     if (!s || !(o->sid.ino ? safelist_find(&o->sid, s) : open_by_path(o->path, &o->whose, s))) why = "missing";
     else {
         o->sid = s->id;
-        snprintf(arg, sizeof arg, "%u.%u.%llu", s->id.maj, s->id.min, (unsigned long long)s->id.ino);
-        why = ask_root(o, "safe-close", arg, -1, NULL, 0);
+        char said[64] = "";
+        safegrow_hold(&s->id);
+        /* its free end is cut off, but not before a sleep, which waits 4 seconds and no more */
+        uint64_t cut = strcmp(o->why, "sleep") ? safegrow_cut_at(s) : 0;
+        int fd = cut ? safegrow_open_file(s) : -1;
+        close_arg(arg, sizeof arg, s, fd >= 0 ? cut : 0);
+        why = ask_root(o, "safe-close", arg, -1, said, sizeof said);
+        if (!why) safegrow_cut(s, fd, cut_said(said));
+        if (fd >= 0) close(fd);
+        if (why) safegrow_go(&s->id);
         if (why && !strcmp(why, "missing")) why = NULL;       /* closed meanwhile: what was asked for */
         safelist_refresh();
         if (why && (!strcmp(why, "busy") || !strcmp(why, "held"))) {
@@ -518,6 +542,8 @@ static int build(Op *o, const SafeReq *r) {
     int bad = 0;
     if (r->way) bad |= add_text(o, r->what == SAFE_OPEN ? "way" : "kind", r->way);
     if (r->proof) bad |= add_text(o, "proof", r->proof);
+    if (r->what == SAFE_CREATE && r->size >= SIZE_MIN - SAFE_SECTOR_SIZE && r->size <= (double)SAFE_GROW_MAX)
+        o->req_n += (size_t)snprintf(o->req + o->req_n, REQ_CAP - o->req_n, ",\"max\":%llu", (unsigned long long)r->size / SAFE_SECTOR_SIZE * SAFE_SECTOR_SIZE - HEADER);
     if (r->what == SAFE_REMOVE) o->req_n += (size_t)snprintf(o->req + o->req_n, REQ_CAP - o->req_n, ",\"slot\":%d", o->slot);
     if (o->keep) {
         /* only the words of the item Passwords will show: lord-vault opens nothing by them */
@@ -685,7 +711,7 @@ static char *done_json(const Op *o) {
         }
         put(&b, "]");
         if (o->what == SAFE_INFO)
-            put(&b, ",\"size\":%llu,\"used\":%.0f,\"kept\":%s,\"closing\":{\"sleep\":%s,\"lock\":%s,\"idle\":%d}", (unsigned long long)a->len, o->used_bytes,
+            put(&b, ",\"size\":%llu,\"used\":%.0f,\"kept\":%s,\"closing\":{\"sleep\":%s,\"lock\":%s,\"idle\":%d}", (unsigned long long)(a->max ? a->max : a->len), o->used_bytes,
                 c->kept ? "true" : "false", c->sleep ? "true" : "false", c->lock ? "true" : "false", c->idle);
     }
     if (o->what == SAFE_CREATE || o->what == SAFE_NEWRECOVERY) put(&b, ",\"recovery\":\"%s\"", a->recovery);
@@ -715,6 +741,7 @@ static void ended(Op *o, const char *what, char *json) {
         if (k) { k->open = 1; k->told = k->held = 0; k->io_at = k->look_at = 0; }
         fprintf(stderr, "safes: one was opened\n");
         safewait_look();
+        safegrow_look();
     }
     if (o->what == SAFE_CLOSE) {
         int gone = o->why[0] && !strcmp(o->code, "missing");      /* it had closed already */
@@ -724,6 +751,7 @@ static void ended(Op *o, const char *what, char *json) {
             k->held = held;
         }
         safewait_look();
+        safegrow_look();
         if (ok) fprintf(stderr, "safes: one was closed%s%s\n", o->why[0] ? ": " : "", o->why);
         else if (held) fprintf(stderr, "safes: one was unmounted, but a program still holds it: its key stays until that program ends\n");
         if (o->why[0]) {
@@ -752,7 +780,7 @@ void safe_dispatch(void) {
         Msg *m = mhead;
         if (m) { mhead = m->next; if (!mhead) mtail = NULL; }
         pthread_mutex_unlock(&mu);
-        if (!m) return;
+        if (!m) { safegrow_tick(); return; }
         Op *o = &ops[m->op];
         switch (m->type) {
         case M_SAY: if (!o->silent && o->used && o->id == m->id) say(m->id, m->what, m->text); break;
@@ -773,7 +801,7 @@ void safe_dispatch(void) {
 
 int safe_admin_reply(int id, const char *kind, const char *text) {
     if (id <= 0) return 0;
-    if (safewait_reply(id, kind, text)) return 1;
+    if (safewait_reply(id, kind, text) || safegrow_reply(id, kind, text)) return 1;
     for (int i = 0; i < OPS_MAX; i++) {
         Op *o = &ops[i];
         if (!o->used || o->admin != id) continue;
@@ -952,8 +980,10 @@ int safe_start(void (*fn)(int id, const char *what, const char *json)) {
     fsops_set_waiting(safewait_is);
     safewait_start(wait_tell);
     safelist_remote = fsops_remote_path;
+    fsops_set_growing(safegrow_more, safegrow_room);
     say = fn;
     safelist_refresh();
+    safegrow_start(wake);
     /* the ones an earlier session left open: when they close is asked of their headers, for their id */
     SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
     int n = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0;
@@ -969,10 +999,15 @@ int safe_start(void (*fn)(int id, const char *what, const char *json)) {
 }
 
 static int stop_left, stop_id[SAFE_OPEN_MAX * 2], stop_ok;
+static struct { SafeOpen *s; int fd; } stop_cut[SAFE_OPEN_MAX * 2];        /* what root was asked to cut: its file */
 static void stop_reply(int id, const char *kind, const char *text) {
-    (void)text;
     if (safe_admin_reply(id, kind, text)) return;
-    for (int i = 0; i < SAFE_OPEN_MAX * 2; i++) if (id > 0 && stop_id[i] == id && (!strcmp(kind, "OK") || !strcmp(kind, "ERR"))) { stop_id[i] = 0; stop_left--; stop_ok += kind[0] == 'O'; }
+    for (int i = 0; i < SAFE_OPEN_MAX * 2; i++) {
+        if (id <= 0 || stop_id[i] != id || (strcmp(kind, "OK") && strcmp(kind, "ERR"))) continue;
+        stop_id[i] = 0; stop_left--; stop_ok += kind[0] == 'O';
+        if (stop_cut[i].s && kind[0] == 'O') safegrow_cut(stop_cut[i].s, stop_cut[i].fd, cut_said(text));
+        if (stop_cut[i].s) { close(stop_cut[i].fd); free(stop_cut[i].s); stop_cut[i].s = NULL; }
+    }
 }
 /* with root, or on the way there: from before its request is sent until its answer is in */
 static int rooted(void) {
@@ -1002,10 +1037,15 @@ void safe_stop(void) {
             int n = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0;
             int turn = now_ms() >= again;
             for (int i = 0; i < n && asked < 2 && turn; i++) {
-                char arg[80];
-                snprintf(arg, sizeof arg, "%u.%u.%llu", l[i].id.maj, l[i].id.min, (unsigned long long)l[i].id.ino);
+                char arg[96];
+                safegrow_hold(&l[i].id);
+                uint64_t cut = safegrow_cut_at(&l[i]);
+                int fd = cut ? safegrow_open_file(&l[i]) : -1;
+                if (fd >= 0 && !(stop_cut[i].s = malloc(sizeof l[i]))) { close(fd); fd = -1; }
+                if (fd >= 0) { *stop_cut[i].s = l[i]; stop_cut[i].fd = fd; }
+                close_arg(arg, sizeof arg, &l[i], fd >= 0 ? cut : 0);
                 stop_id[i] = admin_send("safe-close", arg, strlen(arg));
-                if (stop_id[i] > 0) stop_left++; else stop_id[i] = 0;
+                if (stop_id[i] > 0) stop_left++; else { stop_id[i] = 0; if (stop_cut[i].s) { close(stop_cut[i].fd); free(stop_cut[i].s); stop_cut[i].s = NULL; } }
             }
             free(l);
             if (!n) break;                                      /* every one is closed: nothing is waited for */

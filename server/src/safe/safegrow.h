@@ -1,0 +1,43 @@
+/* safegrow.h — a safe whose file is only as long as it needs (docs/ENCRYPTED-DISKS.md section 18): lord-server's side. It looks at how much room is left
+ * inside, makes the file longer as the person whose it is, and asks root to make the open safe as large as its file (disk/safe_grow.c safe-grow); and when
+ * one closes it says where its free end can be cut, and makes the file shorter once root has said it was.
+ *
+ * A thread for each safe, because on a stick without holes making a file longer writes all of it. Root is asked from the main loop only. */
+#ifndef LORD_SAFE_SAFEGROW_H
+#define LORD_SAFE_SAFEGROW_H
+
+#include "safelist.h"
+
+/* main thread. wake: makes the main loop call tick (from any thread) */
+void   safegrow_start(void (*wake)(void));
+void   safegrow_look(void);                     /* one opened or closed */
+void   safegrow_tick(void);                     /* what the threads ask of root */
+int    safegrow_reply(int id, const char *kind, const char *text);      /* 1: it was one of ours */
+
+/* any thread */
+double safegrow_more(const char *real);         /* what the safe that path is in can still grow by, in bytes for its files: added to what its disk says is there */
+/* room for a file of n bytes is about to be needed there: waits until there is, or it can't be. Nothing outside a safe that grows */
+void   safegrow_room(const char *real, uint64_t n);
+/* on a disk without holes, so its space below is really taken: 1; and *tight, whether little is left inside and it can still grow */
+int    safegrow_solid(const SafeId *id, int *tight);
+
+/* Closing, on the thread of the request. hold: nothing makes it longer from here on (go: it goes on, it didn't close). cut_at: where root can cut, or 0;
+ * cut: the file is made that much shorter, once it is closed; it is given the descriptor of the file, opened while it was that safe's */
+void   safegrow_hold(const SafeId *id);
+void   safegrow_go(const SafeId *id);
+int    safegrow_open_file(const SafeOpen *s);
+uint64_t safegrow_cut_at(const SafeOpen *s);
+int    safegrow_cut(const SafeOpen *s, int fd, uint64_t bytes);
+
+/* how long a new one begins, in bytes of its data */
+#define SAFEGROW_FIRST (128ull << 20)
+
+/* pure, for the tests: how long the data should be, or len when it is fine. avail and files: what is left inside; want: bytes about to be written */
+uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, int holes);
+
+#ifdef SAFE_TEST
+extern int (*safegrow_inside)(const char *mount, uint64_t *used, uint64_t *avail, uint64_t *files);
+extern int (*safegrow_holes)(const char *file);
+#endif
+
+#endif

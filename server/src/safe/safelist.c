@@ -103,6 +103,14 @@ int safelist(SafeOpen *o, int max) {
         /* a safe whose file grows has one more mapping between the cipher and the loop device (disk/safe_grow.c) */
         if (safedm_devname(d1) && !line_of(u, sizeof u, "%s/block/%.32s/dm/uuid", safelist_sys, d1) && !strncmp(u, SAFEDM_IN_UUID, sizeof SAFEDM_IN_UUID - 1) &&
             below(d1, d2, sizeof d2)) { x->grows = 1; memcpy(d1, d2, sizeof d1); }
+        if (x->grows) {
+            uint64_t v;
+            const char *q;
+            if (!line_of(u, sizeof u, "%s/block/%.32s/size", safelist_sys, e->d_name) && (q = safedm_num(u, UINT64_MAX / 512, &v)) && !*q) x->max = v * 512;
+            if (!line_of(u, sizeof u, "%s/block/%.32s/loop/offset", safelist_sys, d1) && (q = safedm_num(u, INT64_MAX, &v)) && !*q) x->off = v;
+            if (!x->off) x->max = 0;                                     /* not known: it isn't made larger */
+        }
+        x->readonly = !line_of(u, sizeof u, "%s/block/%.32s/ro", safelist_sys, e->d_name) && u[0] == '1';
         if (!strncmp(d1, "loop", 4)) line_of(x->file, sizeof x->file, "%s/block/%.32s/loop/backing_file", safelist_sys, d1);
     }
     if (d) closedir(d);

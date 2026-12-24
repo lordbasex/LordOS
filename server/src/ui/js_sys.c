@@ -1669,9 +1669,10 @@ static JSValue f_fs_free(JSContext *c, JSValueConst this_val, int argc, JSValueC
     if (bad) return fs_path_error(c, -1);
     struct statvfs vs;
     if (statvfs(path, &vs)) return js_throw_code(c, "sys.errno", "errno", lerr_errno(errno), NULL);
+    double more = fsops_more(path);
     JSValue o = JS_NewObject(c);
-    JS_SetPropertyStr(c, o, "total", JS_NewFloat64(c, (double)vs.f_blocks * vs.f_frsize));
-    JS_SetPropertyStr(c, o, "free", JS_NewFloat64(c, (double)vs.f_bavail * vs.f_frsize));
+    JS_SetPropertyStr(c, o, "total", JS_NewFloat64(c, (double)vs.f_blocks * vs.f_frsize + more));
+    JS_SetPropertyStr(c, o, "free", JS_NewFloat64(c, (double)vs.f_bavail * vs.f_frsize + more));
     return o;
 }
 
