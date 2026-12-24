@@ -31,6 +31,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   licenses page, the paper (abstract, §5.1, §10.1, §10.2 and §10.3), `docs/PAPER-VALIDATION.md`, `docs/ROADMAP.md`,
   `docs/LORDBRIDGE.md` and `docs/ANDROID-IMAGE-PACKAGE.md`.
 
+### Fixed
+
+- **Logs: a line written while a helper writes too stays whole and in its own file.** lord-server sent each line to its log
+  as its first letter and then the rest, and a helper process writing between the two (they share the log's pipe) made
+  two wrong lines: "jsandbox-helper..." and, in `compositor.log` instead of `shell.log`, "s: theme ... loaded". Nothing
+  else was affected. Lines now go out in one write (`server/src/lordlog.c`), and so does the helpers' line about their
+  sandbox (`server/src/sec/sandbox.c`), which was cut at 128 bytes. Test: `build/lordlog-test` with a helper writing
+  beside the shell; without the change about 250 of 700 lines went to the wrong file.
+
 ## [0.8.10.4-beta] - 2026-12-24
 
 An update of fixes for 0.8.10.3-beta, for 64-bit PCs. **Mail's private keys were not saved in Passwords**, and were lost: see
