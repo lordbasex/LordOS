@@ -12,7 +12,12 @@
  *
  * The helper is built with ASan and UBSan (any report aborts it). Checks, per run: it never dies, every call is
  * answered (an error for a bad signature, else a return; a held UpdateDMABUF within its hold), within QEMU's 1 s, it
- * exits 0 at VD_CLOSE, and its log has no sanitizer report. Deterministic for a seed; exits 1 on any failure. */
+ * exits 0 at VD_CLOSE, and its log has no sanitizer report. Deterministic for a seed; exits 1 on any failure.
+ *
+ * QEMU's 1 s is wall time, and a computer busy with other work (a build, other tests, a VM whose host is full) can keep
+ * the helper waiting for a CPU longer than that. So a run where a call took too long is made again, the same calls from
+ * the same seed, once the computer gives a busy loop its CPU (or after 20 s): only a helper that is too slow in every
+ * one of TRIES runs fails. Everything else a repeated run checks counts at once. */
 #include "../src/vm/vmproto.h"
 #include "../src/vm/vmpace.h"
 #include "../src/media/aring.h"
@@ -40,11 +45,26 @@
 #define AOUT "/org/qemu/Display1/AudioOutListener"
 #define AIN "/org/qemu/Display1/AudioInListener"
 #define QEMU_TIMEOUT_MS 1000
+#define TRIES 5                 /* runs with a call past QEMU_TIMEOUT_MS before that is the helper's fault */
 
 static long long now_ms(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+/* waits until this computer has a CPU to spare: 50 ms of work take less than 75 ms, three times in a row; at most 20 s */
+static void quiet_moment(void) {
+    int good = 0;
+    for (long long end = now_ms() + 20000; good < 3 && now_ms() < end;) {
+        long long t0 = now_ms();
+        struct timespec c0, c;
+        clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &c0);
+        do clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &c);
+        while ((c.tv_sec - c0.tv_sec) * 1000 + (c.tv_nsec - c0.tv_nsec) / 1000000 < 50);
+        good = now_ms() - t0 < 75 ? good + 1 : 0;
+        usleep(good ? 20000 : 500000);
+    }
 }
 
 static int fails;
@@ -482,8 +502,8 @@ static void one_call(void) {
     }
 }
 
-static int run(const char *helper, int idx, int ncall, int props) {
-    int f0 = fails;
+/* one run; last: a slow call is a failure now. Returns how many calls passed QEMU's timeout */
+static int run(const char *helper, int idx, int ncall, int props, int last) {
     printf("run %d: %s console, %d calls\n", idx, props ? "hostile" : "plain", ncall);
     hostile_props = props;
     q = L = AO = AI = NULL;
@@ -524,7 +544,7 @@ static int run(const char *helper, int idx, int ncall, int props) {
     for (long long t = now_ms() + 10000; !ready && !gone && now_ms() < t;) { pump(10); AO = audio_buses.out; AI = audio_buses.in; }
     AO = audio_buses.out; AI = audio_buses.in;
     check(ready && L && AO && (AI || props), "it registered its listener and the sound listeners QEMU took, and said it's ready");
-    if (!ready || !L) { kill(pid, SIGKILL); waitpid(pid, NULL, 0); return 1; }
+    if (!ready || !L) { kill(pid, SIGKILL); waitpid(pid, NULL, 0); return 0; }
 
     for (int i = 0; i < ncall && !gone; i++) {
         one_call();
@@ -562,7 +582,10 @@ static int run(const char *helper, int idx, int ncall, int props) {
         if (d >= QEMU_TIMEOUT_MS) slow++;
     }
     check(!un, "every call answered (%d unanswered)", un);
-    check(!slow, "one at a time, each answered within QEMU's %d ms (%d calls, worst %lld ms, %s)", QEMU_TIMEOUT_MS, ncalls - flood, worst, slow_what);
+    if (slow && !last)
+        printf("  slow   one at a time, %d of %d calls past QEMU's %d ms (worst %lld ms, %s): the same run again in a quiet moment\n",
+               slow, ncalls - flood, QEMU_TIMEOUT_MS, worst, slow_what);
+    else check(!slow, "one at a time, each answered within QEMU's %d ms (%d calls, worst %lld ms, %s)", QEMU_TIMEOUT_MS, ncalls - flood, worst, slow_what);
     tell(VD_CLOSE, 0, 0, 0, 0, 0, 0);
     long long t = now_ms() + 5000;
     pid_t w = 0;
@@ -587,7 +610,7 @@ static int run(const char *helper, int idx, int ncall, int props) {
     if (audio_buses.out) sd_bus_flush_close_unref(audio_buses.out);
     if (audio_buses.in) sd_bus_flush_close_unref(audio_buses.in);
     close(srv);
-    return fails > f0;
+    return slow;
 }
 
 int main(int argc, char **argv) {
@@ -600,7 +623,16 @@ int main(int argc, char **argv) {
     rs = seed ? seed : 1;
     for (size_t i = 0; i < BLOB; i += 8) { uint64_t v = rnd(); memcpy(blob + i, &v, 8); }
     printf("lord-vmdisplay against a hostile QEMU (seed 0x%" PRIx64 "):\n", seed);
-    for (int r = 0; r < 4; r++) run(argv[1], r, ncall, r == 1);
+    for (int r = 0; r < 4; r++) {
+        uint64_t from = rs;
+        int tries = fails ? 1 : TRIES;          /* it failed already: no more waiting for the other runs */
+        for (int k = 1; k <= tries; k++) {
+            if (k > 1) quiet_moment();
+            rs = from;
+            int f0 = fails;
+            if (!run(argv[1], r, ncall, r == 1, k == tries) || fails > f0) break;
+        }
+    }
     printf("%s\n", fails ? "vmdisplay-fuzz: FAILED" : "vmdisplay-fuzz: all passed");
     return fails ? 1 : 0;
 }

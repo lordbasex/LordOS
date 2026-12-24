@@ -37,6 +37,30 @@ static void check_(int ok, const char *what, int line) { total++; if (!ok) { fai
 static int plugged;
 static pthread_mutex_t tmu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t tcv = PTHREAD_COND_INITIALIZER;
+/* a fork copies the locks other threads hold (malloc's, under ASan), and nobody opens them in the child: it stops until its
+ * alarm, two minutes. So: once every other thread sleeps (lord-server's side, waiting for the next question), twice in a row */
+static pid_t fork_still(void) {
+    for (int look = 0, quiet = 0; look < 2000 && quiet < 2; look++) {
+        int busy = 0;
+        DIR *d = opendir("/proc/self/task");
+        for (struct dirent *e; d && (e = readdir(d));) {
+            if (e->d_name[0] == '.' || atoi(e->d_name) == getpid()) continue;
+            char p[80], t[256];
+            snprintf(p, sizeof p, "/proc/self/task/%.20s/stat", e->d_name);
+            int f = open(p, O_RDONLY | O_CLOEXEC);
+            ssize_t n = f >= 0 ? read(f, t, sizeof t - 1) : -1;
+            if (f >= 0) close(f);
+            t[n > 0 ? n : 0] = 0;
+            char *q = strrchr(t, ')');
+            if (q && q[1] == ' ' && q[2] != 'S') busy = 1;
+        }
+        if (d) closedir(d);
+        quiet = busy ? 0 : quiet + 1;
+        struct timespec ts = { 0, 1000000 };
+        nanosleep(&ts, NULL);
+    }
+    return fork();
+}
 static int held, released;                                 /* waiting for the finger */
 static void finger(void) { pthread_mutex_lock(&tmu); while (vault_test_async && !released) { held = 1; pthread_cond_wait(&tcv, &tmu); } held = 0; pthread_mutex_unlock(&tmu); }
 static void secret_of(int key, const uint8_t salt[32], uint8_t out[32]) { uint8_t k[32] = { (uint8_t)key, 77 }; crypto_blake2b_keyed(out, 32, k, 32, salt, 32); }
@@ -402,7 +426,7 @@ static int test_change(const Change *c) {
     for (pmode = 3, pat = 1; pat < 60; pat++) {
         vault_up();
         fflush(stdout);
-        pid_t p = fork();
+        pid_t p = fork_still();
         if (!p) { alarm(120); server_up(); const char *u = unlock_old(); if (!good_(u)) _exit(2);                    /* a process with threads doesn't always fork well: again, not the end */ c->prep(); pcount = 0; vplace_step = place_fail; const char *q = run(c); if (!good_(q)) printf("    in the one to kill: %s after %d steps\n", q, pcount); _exit(1); }
         int st = 0;
         waitpid(p, &st, 0);
@@ -738,7 +762,7 @@ static void test_copies(void) {
         copies_up();
         if (pmode == 3) {
             fflush(stdout);
-            pid_t p = fork();
+            pid_t p = fork_still();
             if (!p) { alarm(120); server_up(); pcount = 0; vplace_step = place_fail; unlock_old(); _exit(1); }
             int st = 0;
             waitpid(p, &st, 0);
@@ -1242,7 +1266,7 @@ static void test_convert(void) {
     for (pmode = 3, pat = 1; pat < 60; pat++) {
         lv_up();
         fflush(stdout);
-        pid_t p = fork();
+        pid_t p = fork_still();
         if (!p) { alarm(120); server_up(); conv_prep(); pcount = 0; vplace_step = place_fail; conv_run(); _exit(1); }
         int st = 0;
         waitpid(p, &st, 0);
