@@ -1,4 +1,4 @@
-// safespace.jsx — how much of a safe is used (docs/ENCRYPTED-DISKS.md section 9.1): one bar and its text, for Files (its sidebar, Get Info, the status
+// safespace.jsx — how much of a safe is used (docs/ENCRYPTED-DISKS.md section 4.4b): one bar and its text, for Files (its sidebar, Get Info, the status
 // bar) and Passwords. The rules are safemodel.js spaceOf's; the numbers safe.js's, or the row Passwords is given. In memory only.
 import { View, Text } from '@lordos/runtime';
 import { t as tr } from './i18n.js';
@@ -25,7 +25,7 @@ export function SafeMeter({ space: s, thin = false, style }) {
   const t = useTheme();
   if (!s) return null;
   const text = spaceText(s), warn = spaceWarning(s), said = [text, s.part === null ? '' : percent(s), warn].filter(Boolean).join(' · ');
-  const bar = s.part === null ? null : <ProgressBar value={s.part} height={thin ? 3 : 6} color={warn ? '#ff9f0a' : undefined} style={{ alignSelf: 'stretch' }} />;
+  const bar = s.part === null ? null : <ProgressBar value={s.part} height={thin ? 3 : 6} color={warn ? '#ff9f0a' : undefined} style={{ alignSelf: 'stretch', backgroundColor: t.mode === 'dark' ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.13)' }} />;    // its empty part is seen in every theme
   if (thin) return bar ? <Tooltip text={said}><View accessibilityRole="progressbar" accessibilityLabel={said} style={style}>{bar}</View></Tooltip> : null;
   return (
     <View accessibilityRole="progressbar" accessibilityLabel={said} style={[{ gap: 5, alignSelf: 'stretch' }, style]}>

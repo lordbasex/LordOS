@@ -1492,7 +1492,7 @@ export default function Files() {
     listOf: (dir) => listOf(dir),
     entriesOf: (dir) => entriesOf(dir),
     isDir: (p) => { const e = byPath.get(p); if (e) return e.dir; try { return lord.fs.stat(p).dir; } catch (err) { return false; } },
-    entryAt: (p) => byPath.get(p) || (() => { try { const s = lord.fs.stat(p); return { name: s.name, path: s.path, dir: s.dir, size: s.size, mtime: s.mtime }; } catch (err) { return null; } })(),
+    entryAt: (p) => byPath.get(p) || (() => { try { const s = lord.fs.stat(p); return { name: s.name, path: s.path, dir: s.dir, size: s.size, disk: s.disk, mtime: s.mtime }; } catch (err) { return null; } })(),
   };
   // columns only in folders; elsewhere, the list
   const view = shownView;

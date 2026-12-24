@@ -54,8 +54,9 @@ so **Safe** in English and **Cofre** in Portuguese.
 ┌ New safe ────────────────────────────────────────────────────────────┐
 │ Name            [ Papers                ]                            │
 │ Where           ~/Documents                          [ Change… ]     │
-│ Up to           [ 20 GB  ▾ ]   187 GB free here                      │
-│                 It starts small and grows as you fill it.            │
+│ Up to           [ 20 GB (suggested) ▾ ]   187 GB free here           │
+│                 The most it will ever hold. The file starts small    │
+│                 and takes only what you put in, up to 20 GB.         │
 │                                                                      │
 │ Open it with                                                         │
 │   [x] Password        [ ••••••••••••• ]  [ ••••••••••••• ]  Strong   │
@@ -104,6 +105,22 @@ and that program gets errors from then on.
 - With the vault as a `.kdbx` it is the same, and the item goes with it when it is converted, moved or taken back. The vault itself can't be
   put in an open safe (docs/PASSWORDS-KDBX.md 6.2).
 
+### 4.4b How much is used
+
+A safe says what it takes and its maximum apart, never its maximum as if it were its size (`sdk/safespace.jsx`, `spaceFrom` in `sdk/safemodel.js`):
+
+| Where | Closed | Open |
+|---|---|---|
+| Files' list, sorting and groups | what the file takes: "7.1 GB" | the same |
+| Get Info, Quick Look, the status bar with it selected | "7.1 GB of up to 100 GB" | the same |
+| Bar with its percentage: Passwords → Safes, Get Info | what the file takes, of its maximum | used, of what its own disk inside holds |
+| Files' sidebar, and the status bar while inside | - | a thin bar under its row; "6.9 GB used of 98 GB" |
+
+- **Closed, nothing about the inside is made up:** the number is the blocks the file takes (`disk` in `lord.fs`). On a disk that can't keep holes the file takes its whole maximum, so there is no bar.
+- **It warns** with ⚠ and words, not only a colour, when an open safe is nearly full, and when the disk below has less room than the safe may still take.
+- It is measured without holding the desktop, every 10 s while the safe is open. A disk that doesn't answer leaves the last number.
+- Passwords runs isolated: with each row it gets three numbers (used, maximum, free) and nothing else from inside.
+
 ### 4.5 The screens, as written (in development, shown by no release)
 
 They need `lord.safe` (section 17), which a session has when its lord-server has `lord-vault` and its root helper. Without it
@@ -128,7 +145,7 @@ What was decided while writing them:
   is that refusal; a file moved there later is not covered yet.
 - **Closing with something in use** names the program and the file on the sheet. The notice after a sleep or a lock names
   only the program, because it can be read on the lock screen.
-- **Two calls cross the broker**, for Passwords only: the list (name, folder, state) and "show this sheet". No password,
+- **Two calls cross the broker**, for Passwords only: the list (name, folder, state and the three numbers of 4.4b) and "show this sheet". No password,
   recovery key or security key goes through the app.
 - A theme that draws its own Files sidebar (Luna) shows no safes in it, as it shows no other disk; the file's menu has it all.
 
@@ -925,7 +942,7 @@ them. And after deleting two fifths, the end didn't move. Two answers, together:
 
 ### 18.5 Cut in the middle
 
-- Growing: a virtual machine was switched off at a random moment while its safe grew without stopping and small files were being saved. 4 times so far: every file already saved was whole, and the safe could go on growing. The machine was cut, not the disk under it, so a disk that loses its own cache is still to be tried.
+- Growing: a virtual machine was switched off at a random moment while its safe grew without stopping and small files were being saved. 12 times, on ext4: every file already saved was whole (1,874 in all), and the safe could go on growing. The machine was cut, not the disk under it, so a disk that loses its own cache is still to be tried.
 - Making it smaller: the program that does it killed at a random moment, 20 times for each kind (36 of the 40 were caught in the middle): all 40 opened with every file whole after a full check. **That is a killed program, not a power cut**, which
   is still to be tried. Until it is, "Make it smaller" would work on a copy beside and change them at the end, which needs that much space free.
 
