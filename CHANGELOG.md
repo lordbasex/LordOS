@@ -33,6 +33,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Files → Network: an account whose user name is an e-mail address signs in to a shared folder.** Listing the folders took the
+  address and mounting one refused it. The remote user name may have "@" and "+" now; the domain, and everything else on the
+  root side, keeps its strict set. Not tried against the real server it was reported on. By ffabiomc (#390, #397; `build/lan-test`).
+- **Japanese input: katakana comes before hiragana for a reading the dictionary doesn't have, or one with a long-vowel
+  mark**, which is most likely a loanword. By yokotato (#537, #586).
+- **Turkish: clearer texts for the browsers' tabs in the title bar.** By Alphan Özcan (#393).
 - **An app just installed always shows in the launcher.** The list of apps was read again only when its folder's time had
   changed, and that time advances in steps of up to 10 ms: an entry written as the list was being read stayed out of the
   launcher, the search and the Store until something else changed there ("android.noLauncherEntry" when opening an Android
@@ -58,6 +64,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   else was affected. Lines now go out in one write (`server/src/lordlog.c`), and so does the helpers' line about their
   sandbox (`server/src/sec/sandbox.c`), which was cut at 128 bytes. Test: `build/lordlog-test` with a helper writing
   beside the shell; without the change about 250 of 700 lines went to the wrong file.
+
+### Documentation
+
+- **Passwords in the browsers: the design, and an extension of our own against a stand-in (`docs/PASSWORDS-BROWSER.md`,
+  `assets/browser/passwords/`). In development: not approved, not in the package, connected to nothing.** The design compares
+  answering the published protocol of an existing open-source extension with an extension of LordOS's, and proposes one program for both; it
+  lists how each browser can get the extension on Linux, what the stores ask for and the approvals it needs. The
+  extension (Manifest V3, one source for Chromium and Firefox, no library, no network, en/es/pt) finds sign-in fields,
+  shows the menu, fills one login after a click (in Firefox confirmed in the toolbar's popup), offers to save and update, suggests passwords and writes 2FA codes, talking
+  only to a stand-in with invented logins. Tests: `pwext_match_test`, `pwext_detect_test`, `pwext_background_test` and `pwext_approval_test` in
+  `make test`, and `tests/pwext/browser.mjs` in a real Chromium and Firefox on a test VM.
+- `docs/VIDEO.md`: Debian's Firefox ESR does take an unsigned extension from its system folder; what refused ours was the
+  policy.
 
 ### Added
 
