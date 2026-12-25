@@ -112,6 +112,20 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   licenses page, the paper (abstract, §5.1, §10.1, §10.2 and §10.3), `docs/PAPER-VALIDATION.md`, `docs/ROADMAP.md`,
   `docs/LORDBRIDGE.md` and `docs/ANDROID-IMAGE-PACKAGE.md`.
 
+### Added
+
+- **Mail: Inbox Care by account, a sender's mail to the Trash, the servers and the disk space** (#449, docs/MAIL.md).
+  - **Settings → Inbox Care** has a box for each account. A newsletter two accounts got was one row, with the messages of both added up and
+    the name of neither; now it is a row in each account, with its own count.
+  - **Delete Mail…**, next to Unsubscribe, moves that sender's messages from that account's Inbox to its Trash. It counts them first and
+    says how many are read, flagged or pinned; the button that moves them is the person's alone for Hands. Nothing is deleted for
+    good, Undo puts them back while the page is open, and mail in other folders and accounts isn't touched. An account
+    with no Trash folder doesn't offer it.
+  - **Settings → Accounts** shows each account's servers, to read only: address, port, security and user name.
+  - **Settings → Disk Space**, new: what each account and each of its folders takes on this computer.
+  - In all 36 languages. Not in this change: a local archive, and choosing what to sync on the accounts that don't offer it yet.
+    There is no "unsubscribe from everything": each press contacts one server.
+
 ### Changed
 
 - **The Imager's GitHub workflow pins its actions by commit**, as the hardware report's already did (#635). No published download has

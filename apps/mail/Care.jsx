@@ -12,11 +12,13 @@
 // Whisper, is "coming soon" in Settings → AI), so there is no Dictate button: it comes with the engine.
 import {
   View, Text, useTheme, useStore, t, wm, Button, TextInput, TextArea, Toggle, Segmented, Checkbox, GroupBox, FormRow, Dropdown, Spinner,
-  mailConfig, mailStatus, mailRequest, accountNames, mailProfiles, formatDate, clipboard, speak, stopSpeaking, speakAvailable, speaking,
+  mailConfig, mailStatus, mailRequest, accountNames, mailProfiles, onMailEvent, formatDate, clipboard, speak, stopSpeaking, speakAvailable, speaking,
   mailFocusModeOf, cleanMailFocusMode, setMailFocusMode, weekdayName, DenyView } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Sheet } from './Setup.jsx';
 import { saveCfg } from './saving.js';
+import { careGroups, findSender, trashFound, untrash } from './caremodel.js';
+import { failure } from './actionmodel.js';
 import { FIELDS, OPS_OF, CONDS_MAX, rulesOf, newRule, saveRule, removeRule, moveRule, parseRuleWords, describeRule, cleanRule, ruleOk } from './rulesmodel.js';
 
 function useCfg() {
@@ -313,27 +315,114 @@ export function UnsubscribeLine({ msg }) {
 
 // ---------------------------------------------------------------- Inbox care: the lists the person never opens
 
+// One account at a time (#449): the same list in two accounts is two rows, and what is done to one is done in that account.
+// Delete Mail… moves that sender's messages of that account's Inbox to its Trash (caremodel.js): the person's own, as
+// Unsubscribe is, and undone from the line that says it.
 export function InboxCare() {
   const th = useTheme();
+  const cfg = useCfg();
+  const names = accountNames(cfg.accounts);
   const [list, setList] = useState(null);
+  const [trash, setTrash] = useState({});           // account → its Trash folder's name; without one there is no Delete
   const [open, setOpen] = useState(null);
-  useEffect(() => { mailRequest('unsub-suggest', {}).then((r) => setList(r.items || [])).catch(() => setList([])); }, []);
+  const [del, setDel] = useState(null);
+  const [notes, setNotes] = useState([]);           // what was deleted while this page is open: { id, entry, who, busy, back }
+  const load = () => mailRequest('unsub-suggest', {}).then((r) => setList(r.items || [])).catch(() => setList((l) => l || []));
+  useEffect(() => {
+    load();
+    mailRequest('folders', {}).then((r) => setTrash(Object.fromEntries((r.accounts || []).map((a) => [a.id, (a.folders || []).find((f) => f.special === 'trash')?.name || '']))))
+      .catch(() => {});
+    // the Inbox is read again after a move was answered (an Undo's messages come back a moment later): one reload for several events
+    let timer = null;
+    const off = onMailEvent((ev) => { if (ev.ev === 'changed' || ev.ev === 'new') { clearTimeout(timer); timer = setTimeout(load, 400); } });
+    return () => { off(); clearTimeout(timer); };
+  }, []);
+  const groups = careGroups(list, cfg.accounts);
+  const note = (id, patch) => setNotes((l) => l.map((n) => (n.id === id ? { ...n, ...patch } : n)));
+  const undo = async (n) => {
+    note(n.id, { busy: true });
+    let back;
+    try { back = await untrash(mailRequest, n.entry); } catch (e) { back = { back: 0, total: n.entry.moved.length, error: e }; }
+    note(n.id, { busy: false, back });
+    load();
+  };
   return (
     <View style={{ gap: 12 }}>
       <Text style={dim(th)}>{t('mail.care.intro')}</Text>
-      <GroupBox title={t('mail.care.neverOpened')}>
-        {!list ? <Spinner size={14} /> : !list.length ? <Text style={dim(th)}>{t('mail.care.none')}</Text> : list.map((it) => (
-          <View key={`${it.acct}|${it.email}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 13, color: th.text, textAlign: 'start' }}>{it.name || it.email}</Text>
-              <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'start' }}>{t('mail.care.unread', { count: it.count, email: it.email })}</Text>
+      {notes.map((n) => <CareNote key={n.id} n={n} onUndo={() => undo(n)} />)}
+      <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start' }}>{t('mail.care.neverOpened')}</Text>
+      {!list ? <Spinner size={14} /> : !groups.length ? <Text style={dim(th)}>{t('mail.care.none')}</Text> : groups.map((g) => (
+        <GroupBox key={g.acct} title={names.get(g.acct) || g.acct} footer={trash[g.acct] === '' ? t('mail.care.noTrash') : undefined}>
+          {g.items.map((it) => (
+            <View key={it.email} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} style={{ fontSize: 13, color: th.text, textAlign: 'start' }}>{it.name || it.email}</Text>
+                <Text numberOfLines={1} style={{ fontSize: 11, color: th.textDim, textAlign: 'start' }}>{t('mail.care.unread', { count: it.count, email: it.email })}</Text>
+              </View>
+              {trash[it.acct] ? <Button small handsDeny label={t('mail.care.delete')} onClick={() => setDel(it)} /> : null}
+              <Button small handsDeny label={t('mail.unsub.btn')} onClick={() => setOpen(it)} />
             </View>
-            <Button small handsDeny label={t('mail.unsub.btn')} onClick={() => setOpen(it)} />
-          </View>
-        ))}
-      </GroupBox>
+          ))}
+        </GroupBox>
+      ))}
       {open ? <UnsubscribeSheet target={{ acct: open.acct, folder: open.folder, uid: open.uid, name: open.name, email: open.email }} onClose={() => setOpen(null)} /> : null}
+      {del ? <DeleteSenderSheet it={del} account={names.get(del.acct) || del.acct} trash={trash[del.acct]} onClose={() => setDel(null)}
+        onDone={(entry) => { setDel(null); setNotes((l) => [{ id: `${Date.now()}|${l.length}`, entry, who: del.name || del.email }, ...l]); load(); }} /> : null}
     </View>
+  );
+}
+
+// a name inside a sentence keeps its own direction, and the sentence the language's
+const iso = (s) => `\u2068${s}\u2069`;
+const problem = (e) => { const f = failure(e); return t(f.key, f.args); };
+
+// what a deletion did, with Undo while this page is open (the messages stay in the Trash either way)
+function CareNote({ n, onUndo }) {
+  const th = useTheme();
+  const { entry, back } = n;
+  const error = back ? back.error : entry.error;
+  const line = back ? t('mail.care.undone', { who: iso(n.who), count: back.back, total: back.total })
+    : t('mail.care.deleted', { who: iso(n.who), count: entry.moved.length, total: entry.total });
+  return (
+    <View accessibilityRole="status" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 8, backgroundColor: th.control }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text style={{ fontSize: 13, color: th.text, textAlign: 'start' }}>{line}</Text>
+        {error ? <Text style={{ fontSize: 12, color: '#ff453a', textAlign: 'start' }}>{problem(error)}</Text> : null}
+        {back && !error && back.back < back.total ? <Text style={dim(th)}>{t('mail.care.undonePart')}</Text> : null}
+      </View>
+      {!back && entry.moved.length ? <Button small handsDeny busy={n.busy} disabled={n.busy} label={t('mail.alma.undo')} onClick={onUndo} /> : null}
+    </View>
+  );
+}
+
+// "Delete Mail…": what is there is counted first, and the person's press moves exactly that to the Trash
+function DeleteSenderSheet({ it, account, trash, onClose, onDone }) {
+  const th = useTheme();
+  const [found, setFound] = useState(null);         // null while counting | { items, count, read, flagged } | { error }
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { findSender(mailRequest, it).then(setFound).catch(() => setFound({ error: true })); }, []);
+  const who = it.name || it.email;
+  const go = async () => {
+    setBusy(true);
+    try { onDone(await trashFound(mailRequest, { acct: it.acct, folder: it.folder, trash, email: it.email, items: found.items })); }
+    catch (e) { setBusy(false); setFound({ error: true }); }        // the Trash couldn't be read: nothing was moved
+  };
+  return (
+    <Sheet width={500}>
+      <Text style={{ fontSize: 15, fontWeight: 700, color: th.text, textAlign: 'start' }}>{t('mail.care.delTitle', { who: iso(who) })}</Text>
+      <Text style={dim(th)}>{it.email}</Text>
+      {!found ? <Spinner size={14} /> : found.error ? <Text style={{ fontSize: 12, color: '#ff453a', textAlign: 'start' }}>{t('mail.storage.failed')}</Text> : (
+        <>
+          <Text style={{ fontSize: 13, color: th.text, textAlign: 'start' }}>{t('mail.care.delCount', { account: iso(account), count: found.count })}</Text>
+          {found.read || found.flagged ? <Text style={{ fontSize: 13, color: th.text, textAlign: 'start' }}>{t('mail.care.delAlso', { read: found.read, flagged: found.flagged })}</Text> : null}
+          <Text style={dim(th)}>{t('mail.care.delHint')}</Text>
+        </>
+      )}
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+        <Button label={t('mail.cancel')} disabled={busy} onClick={onClose} />
+        {found?.count ? <Button primary final handsDeny busy={busy} disabled={busy} label={t('mail.care.delOk')} onClick={go} /> : null}
+      </View>
+    </Sheet>
   );
 }
 

@@ -27,6 +27,8 @@ import { LabelsSettings } from './Labels.jsx';
 import { MsSettings } from './MsSettings.jsx';
 import { Rules, AutoReplies, InboxCare, FocusMode } from './Care.jsx';
 import { Sorting, Transfer, AccountExtras } from './Tools.jsx';
+import { accountServers } from './caremodel.js';
+import { DiskSpace } from './DiskSpace.jsx';
 import { saySettingsPage } from './handsevents.js';
 
 // the sections there are today, in the sidebar's groups (as LordOS's Settings draws its own): a stage that brings a
@@ -41,10 +43,11 @@ export const GROUPS = [
     { id: 'shortcuts', Comp: Shortcuts, icon: ['#8e8e93', '⌨'] },
   ],
   [
-    { id: 'accounts', Comp: Accounts, handsDeny: 'never', icon: ['#0a84ff', (c) => <RailGlyph kind="mail" size={13} color={c} />], words: ['mail.settings.sendingName'] },
+    { id: 'accounts', Comp: Accounts, handsDeny: 'never', icon: ['#0a84ff', (c) => <RailGlyph kind="mail" size={13} color={c} />], words: ['mail.settings.sendingName', 'mail.setup.incoming', 'mail.setup.outgoing', 'mail.setup.port'] },
     { id: 'microsoft', Comp: MsSettings, handsDeny: 'never', icon: ['#0a84ff', '◫'] },        // stage 5: Microsoft Graph (MsSettings.jsx)
     { id: 'identities', Comp: Identities, handsDeny: true, icon: ['#5e5ce6', (c) => <RailGlyph kind="contacts" size={13} color={c} />] },
     { id: 'transfer', Comp: Transfer, handsDeny: true, icon: ['#30b0c7', '⇄'] },
+    { id: 'storage', Comp: DiskSpace, icon: ['#8e8e93', '▤'] },        // (#449) what each account and folder takes here
   ],
   [
     { id: 'reading', Comp: Reading, icon: ['#30b0c7', (c) => <RibbonIcon kind="preview" size={13} color={c} />] },
@@ -274,6 +277,7 @@ function Accounts() {
                   <Toggled label={t('mail.settings.notifyAccount')} on={a.notify !== false} onChange={(v) => updateAccount(a.id, { notify: v })} />
                 ) : null}
               </GroupBox>
+              <Servers a={a} />
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {/* the password, the sign-in and removing stay in the accounts panel (Setup.jsx), here as a sheet */}
                 <Button label={t('mail.settings.manage')} onClick={() => setManage({ panel: a.id })} />
@@ -283,6 +287,29 @@ function Accounts() {
         </View>
       ) : <Text style={{ fontSize: 13, color: th.textDim, textAlign: 'start' }}>{t('mail.accounts.none')}</Text>}
       <Profiles cfg={cfg} names={names} />
+    </>
+  );
+}
+
+// (GitHub #449) where the account connects, to read only: changing a server is adding the account again (Setup.jsx), since
+// its password goes to it. No password and no certificate here.
+const SECURITY = { ssl: 'SSL/TLS', starttls: 'STARTTLS' };           // the protocols' own names, as in Add Account
+const SERVER_LABEL = { imap: 'mail.setup.incoming', smtp: 'mail.setup.outgoing' };
+function Servers({ a }) {
+  const th = useTheme();
+  const list = accountServers(a);
+  if (!list.length) return null;
+  const value = (text) => <Text selectable style={{ flexShrink: 1, fontSize: 13, color: th.textDim, textAlign: 'end' }}>{text}</Text>;
+  return (
+    <>
+      {list.map((s) => (
+        <GroupBox key={`${s.kind}|${s.host}|${s.port}`} title={SERVER_LABEL[s.kind] ? t(SERVER_LABEL[s.kind]) : t('mail.setup.kindDav')}>
+          <FormRow label={t('mail.setup.server')}>{value(s.host)}</FormRow>
+          <FormRow label={t('mail.setup.port')}>{value(String(s.port))}</FormRow>
+          <FormRow label={t('mail.setup.security')}>{value(SECURITY[s.security] || t('mail.accounts.noSecurity'))}</FormRow>
+          {s.kind !== 'smtp' && a.user ? <FormRow label={t('mail.setup.user')}>{value(a.user)}</FormRow> : null}
+        </GroupBox>
+      ))}
     </>
   );
 }

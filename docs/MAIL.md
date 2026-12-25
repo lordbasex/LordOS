@@ -222,13 +222,14 @@ most 2,000), and Mail's **appearance** (below). Isolated, Mail keeps it in its o
 ### Settings window
 
 ❖, or File → Settings opens a Mail window with one section per subject (`apps/mail/Settings.jsx`): General (Focused and
-Other, My Day), Accounts (label, sending name, color, the icon made of its initials, new-mail notifications; profiles;
+Other, My Day), Accounts (label, sending name, color, the icon made of its initials, new-mail notifications; its servers, to
+read only; profiles;
 the password, the sign-in and removing stay in the accounts panel, which *Password, Sign-in and Removal…* opens as a
 sheet of the Settings window since 0.8.10.3: before it asked Mail's main window for it, and, as read from the code, an
 isolated app cannot raise one of its own windows over another, so the panel opened behind Settings and the button
 seemed to do nothing, GitHub #449), Reading, Composing, Signatures, Notifications (Mail's,
-each account's, each profile's), Privacy & Security (the senders whose remote images load, each removable) and Keyboard
-Shortcuts. Only the sections with something to set today are listed; Rules, Automatic replies, Spelling & languages,
+each account's, each profile's), Privacy & Security (the senders whose remote images load, each removable), Disk Space
+(what each account takes) and Keyboard Shortcuts. Only the sections with something to set today are listed; Rules, Automatic replies, Spelling & languages,
 Alma and Calendar join with the stages that bring them. Accounts and Privacy & Security are the person's own
 (`handsDeny`, checked by `hands_deny_test.mjs`), like the accounts panel.
 
@@ -838,6 +839,15 @@ decoded first, then: last path component, no leading dots, no control, bidi-over
 FAT-reserved characters, at most 200 bytes); saving also checks the final path is inside
 Downloads.
 
+### An account's servers and its disk space (GitHub #449)
+
+- **Settings → Accounts** shows, to read only, the servers of the account chosen: address, port, security (SSL/TLS, STARTTLS or none)
+  and user name, with the values lord-maild takes when the file has none (`accountServers`). Of a CalDAV or CardDAV address only
+  the host and port are shown. To change a server, remove the account and add it again.
+- **Settings → Disk Space** shows what each mail account takes on this computer, then each folder with its number of messages, the biggest
+  first, and the attachments opened. It comes from lord-maild's `disk-use` (`server/src/mail/diskuse.c`), which adds up the
+  sizes of its cache's files on a thread of its own, follows no link and changes nothing. Calendars and contacts aren't counted.
+
 ### Accounts and settings by provider
 
 *Add Account* asks for a name, the address and the password, then fills the servers from our own
@@ -1303,7 +1313,22 @@ in 90 days: at least 4 messages, none read). Approved by the maintainer on 2026-
 - **By mail:** a `mailto:` URI opens the compose window to that address (one address; subject and body from the URI;
   other fields ignored). The person sends it.
 - **A web page** (https without the Post field): Mail shows the address to copy; it opens no browser.
+- **By account** (GitHub #449): Inbox Care has a box for each account, and a list two accounts get is a row in each, with that
+  account's count (`unsub-suggest`: at most 30 for each account). There is no "unsubscribe from everything": lord-server
+  gives one connection to one host for each press.
 - Alma's command panel: "unsubscribe from X" / "desuscribime de X" finds X's newest message and opens the same sheet.
+
+### Delete Mail… (GitHub #449)
+
+Next to Unsubscribe in Inbox Care: the mail of that sender in **that account's Inbox** goes to that account's Trash
+(`apps/mail/caremodel.js`). Not a new request of lord-maild: the messages are found with `list` (the same address, whatever its capitals),
+counted, and shown with how many are read, flagged or pinned. The person's **Move to Trash** (final, person-only) then sends exactly those,
+200 at a time, with `move` to the Trash folder. It never sends `delete`, which removes for good where there is no Trash: if the Trash
+isn't there, the server refuses the move and nothing changes. An account with no Trash folder has no Delete Mail…, and says why.
+
+**Undo** stays on the page until it is closed: it finds the moved messages in the Trash by date, sender and subject, leaves there the ones that
+were in it before, and moves them back. If the server refuses part of it, the line says how many went and Undo returns those.
+Mail of that sender in other folders stays; the sheet says so, and that it doesn't unsubscribe.
 
 ### Focus mode
 
@@ -1548,6 +1573,9 @@ Reminders `cal-*`, `todo-*`, `alarms`; Contacts `book-*`, `contact-*`, `autocomp
   override and on a vCard without UID), the XML reader
   (namespaces, CDATA, DOCTYPE refused, depth limit), hostile attachment names — and for each
   parser a deterministic mutation fuzzer (thousands of mutated inputs).
+- `tests/mail_care_model_test.mjs` (`apps/mail/caremodel.js`) and `tests/mail_fixture/care_scenario.py` (GitHub #449): Inbox Care by
+  account, Delete Mail… and its Undo, the servers and the disk space; the second with the real `lord-maild` and two made-up servers,
+  one of them without IMAP's MOVE.
 - `build/mailnet-test` (138 checks, needs the OpenSSL headers): HTTP chunk sizes and
   Content-Length (overflow, garbage, negative), header limits, IMAP literals near `SIZE_MAX`,
   every literal size around the buffer-growth boundaries, endless lines — over a socketpair.
