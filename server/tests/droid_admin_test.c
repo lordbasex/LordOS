@@ -365,6 +365,8 @@ int main(void) {
         CHECK(!droida_volume_path("/home/a", "/home/a/Android") && !droida_volume_path("/home/a", "/home/a/Android/Download/x") &&
               !droida_volume_path("/home/a", "/home/ab/Android/Download") && !droida_volume_path("/home/a", "/home/a/Android/Received") &&
               !droida_volume_path("", "/Android/Download") && !droida_volume_path(NULL, "/x"), "not one");
+        CHECK(droida_volume_held("on", 0) && droida_volume_held("moving 0", 0) && droida_volume_held("moving 99", 0) && droida_volume_held("", 1), "held while on, during the move and before the state says");
+        CHECK(!droida_volume_held("", 0) && !droida_volume_held("off choice", 1) && !droida_volume_held("off lost", 1), "not held when off");
         DroidaStart vs;
         /* the volume is root's saved choice (android-volume), never an argument, in any position */
         static const char *const vargs[] = { "volume=on", "volume=on gpu=renderD128 tz=UTC locale=es-AR", "tz=UTC volume=on", "volume=off", "volume", "volume=/etc", NULL };

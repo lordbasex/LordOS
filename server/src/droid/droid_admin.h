@@ -163,6 +163,10 @@ const char *droida_volume_parse(const char *state, size_t len, char out[24]);
 const char *droida_volume(uid_t uid, char out[24]);
 /* real is one of those folders (<home>/Android/<name>, exactly) */
 int droida_volume_path(const char *home, const char *real);
+/* droida_volume's word means that lord-droid holds the person's folders now: "on", or "moving <n>" (opened already, bound when
+ * the move ends). "" is a start whose state file doesn't say yet: held when the volume is due (the lord-droid can, the
+ * person wants it) */
+int droida_volume_held(const char *v, int due);
 /* the person's choice (android-volume): 1 on, the default; 0 when root keeps their "off", DROIDA_VAR/.<uid>.volume-off, or
  * when that record isn't as root writes it */
 int droida_volume_off_name(uid_t uid, char *out, size_t n);

@@ -113,12 +113,13 @@ static int volume_supported(void) {
     return known;
 }
 
-/* fsops_set_pinned: a folder Android apps are saving in now is not renamed, moved or deleted: Android's bind would follow it
- * into the Trash, and what is saved next with it */
+/* fsops_set_pinned: a folder Android apps are saving in now, or that is being filled before Android starts, is not renamed,
+ * moved or deleted: Android's bind would follow it into the Trash, and what is saved next with it */
 static int volume_pinned(const char *real) {
     char v[24];
     const char *h = getenv("HOME");
-    return droida_volume_path(h, real) && droida_running(getuid(), NULL) && !strcmp(droida_volume(getuid(), v), "on");
+    return droida_volume_path(h, real) && droida_running(getuid(), NULL) &&
+           droida_volume_held(droida_volume(getuid(), v), volume_supported() && droida_volume_wanted(getuid()));
 }
 
 static int regular(const char *p) { struct stat st; return !stat(p, &st) && S_ISREG(st.st_mode) && st.st_size > 0; }

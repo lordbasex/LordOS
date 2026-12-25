@@ -81,7 +81,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **When it can't be** (an encrypted or network home folder that Linux can't lend this way, no room for the move, one of the folders is a
     link…), apps save in Android as before, and a notice and Settings say why.
   - **Removing Android never deletes `~/Android`.** The question now adds that what is only in Android's own storage is deleted.
-  - While Android runs, Files doesn't rename, move or delete one of those seven folders (their contents, freely).
+  - While Android runs, and during the move, Files doesn't rename, move or delete one of those seven folders (their contents, freely).
   - **Limit:** Android's file picker shows a file added from LordOS at once; galleries and the photo picker, after Android's next start.
   - It needs a `lordos-bridge-android` that can (its `volume` word), not published yet; with an older one nothing changes. Tests:
     `build/droid-admin-test`, `build/fsops-test`, `tests/android_sys_model_test.mjs`, `tests/android_volume_hands_scene.mjs`,

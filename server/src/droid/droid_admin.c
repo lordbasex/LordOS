@@ -301,6 +301,7 @@ const char *droida_volume_parse(const char *state, size_t len, char out[24]) {
     return out;
 }
 
+int droida_volume_held(const char *v, int due) { return !*v ? due : !strcmp(v, "on") || !strncmp(v, "moving ", 7); }
 int droida_volume_path(const char *home, const char *real) {
     static const char *const names[] = { "Download", "Pictures", "DCIM", "Movies", "Music", "Documents", "Recordings" };
     size_t hl = home ? strlen(home) : 0;
