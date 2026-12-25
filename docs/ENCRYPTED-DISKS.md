@@ -1116,3 +1116,25 @@ One run for each line but the last one, so they aren't exact: the plain slow dis
 | | **a safe, 16 MB** | **0.4 s** | 0.2 to 0.5 s | 14 s | 226 to 523 MB (10 runs) |
 
 On exFAT, FAT32 and NTFS every byte is written twice as a safe grows, which is why it takes about twice as long there. With the limit there are more waits of over a second (23 to 36 instead of 3 to 6): steady and slow, and not stopped for most of a minute.
+
+**On a real USB stick (2026-12-25).** A Kingston DataTraveler 2.0 of 8 GB, handed whole to a virtual machine. It writes about 14 MB/s and reads 34 to 40, but unevenly: the same 300 MB took it 22 s in the morning and 47 s or more in the afternoon.
+One run for each line, except the copies into the safe, which are two one after the other.
+
+| | exFAT | FAT32 | ext4 |
+|---|---|---|---|
+| Making a new safe | 24 s | 24 s | 10 s |
+| 300 MB to the stick alone, until all of it is on it | 47 s | 57 s | 63 s |
+| 300 MB into the safe | 84 and 80 s | 151 and 113 s | 67 and 76 s |
+| 600 MB written in one go, the stick alone | 39 s | 40 s | 45 s |
+| 600 MB written in one go into the safe | 185 s | 188 s | 123 s |
+| Its longest wait of one write, the stick alone | 0.1 s | 0.5 s | 2.8 s |
+| **Its longest wait of one write, into the safe** | **11.4 s** | **10.0 s** | **2.0 s** |
+| Closing | 1.6 s | 0.5 s | 0.7 s |
+| Opening | 0.8 s | 5.5 s | 0.7 s |
+| Make It Smaller with 300 MB inside | 125 s | 217 s | 117 s |
+
+So on a slow stick a new safe costs more than the "twice" above: up to nearly five times for one large file on exFAT and FAT32, and nearly three on ext4. Copies into room it already has don't grow it, and don't pay for writing twice.
+With 64 MB of limit instead of 16, on exFAT, the longest wait was 22.4 s and it wasn't faster: 16 stays.
+
+**Known, and not solved here:** while a safe on that stick is being filled, a small save made by the desktop itself (`safe_grow_e2e.sh`, "the desktop stood still no longer than twice what that disk makes it") stopped it for 3.9 s, where the stick alone makes it 1.1.
+The save is made on the desktop's own thread; moving it off that thread is separate work, and the check keeps failing on that stick until then.
