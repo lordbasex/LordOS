@@ -561,7 +561,9 @@ static int cmd_status(void) {
     if (!dest || !dest[0]) puts(T("none"));
     else {
         tputs_clean(dest, stdout);
-        if (json_bool(s, "destAvailable", 0)) printf("  (%s)", say("free", "free", bytes_text(json_num(s, "destFree", -1), a, sizeof a),
+        const JVal *av = json_get(s, "destAvailable");
+        if (av && av->type == J_NULL) printf("  (%s)", TB("checking"));       /* the disk hasn't answered yet */
+        else if (json_bool(s, "destAvailable", 0)) printf("  (%s)", say("free", "free", bytes_text(json_num(s, "destFree", -1), a, sizeof a),
                                                                     "total", bytes_text(json_num(s, "destTotal", -1), b, sizeof b), NULL));
         else printf("  (%s)", TB("destMissing"));
         putchar('\n');
@@ -575,11 +577,12 @@ static int cmd_status(void) {
         printf("%s · %s\n", TB(iv ? iv : "hourly"), T(json_bool(cf.root, "pauseOnBattery", 1) ? "battery.on" : "battery.off"));
     }
     label("label.encryption", w);
-    puts(T(!json_bool(s, "encrypted", 0) ? "enc.off" : json_bool(s, "locked", 0) ? "enc.locked" : "enc.unlocked"));
+    if (!json_bool(s, "encrypted", 0) && json_bool(s, "checking", 0)) puts(TB("checking"));
+    else puts(T(!json_bool(s, "encrypted", 0) ? "enc.off" : json_bool(s, "locked", 0) ? "enc.locked" : "enc.unlocked"));
     const JVal *last = json_get(s, "last");
     double lastok = json_num(s, "lastOk", 0);
     label("label.last", w);
-    if (lastok <= 0) puts(TB("never"));
+    if (lastok <= 0) puts(TB(json_bool(s, "checking", 0) ? "checking" : "never"));
     else {
         printf("%s", time_text(lastok, a, sizeof a));
         if (last && json_num(last, "ok", 0) == 1 && json_num(last, "when", 0) > 0)
@@ -880,6 +883,21 @@ static int wait_restore(const char *id) {
             char a[32], b[32], c[32], x[32];
             puts(say("restored", "files", num_text(json_num(rs, "files", 0), a, sizeof a), "both", num_text(json_num(rs, "keptBoth", 0), b, sizeof b),
                      "replaced", num_text(json_num(rs, "replaced", 0), c, sizeof c), "errors", num_text(json_num(rs, "errors", 0), x, sizeof x), NULL));
+            const char *folder = json_str(rs, "folder");
+            if (json_bool(rs, "recover", 0) && folder && folder[0])
+                puts(say_app("recovered", "count", num_text(json_num(rs, "files", 0), a, sizeof a), "folder", folder, NULL));
+            double un = json_num(rs, "emptyKey", 0), ln = json_num(rs, "links", 0);
+            if (un > 0) {
+                fprintf(stderr, "lordos-backup: %s\n", say_app("unprotected", "count", num_text(un, a, sizeof a), NULL));
+                const JVal *ul = json_get(rs, "unprotected");
+                int shown = 0;
+                for (const JVal *u = ul && ul->type == J_ARR ? ul->kid : NULL; u; u = u->next)
+                    if (u->type == J_STR) { fputs("  ", stderr); tputs_clean(u->str, stderr); fputc('\n', stderr); shown++; }
+                if (un > shown) fputs("  …\n", stderr);
+                fprintf(stderr, "%s\n%s\n", TB("recoverBody"), T("recoverHint"));
+            }
+            const char *lf = json_str(rs, "linksFile");
+            if (ln > 0) fprintf(stderr, "lordos-backup: %s\n", say_app("linksLeft", "count", num_text(ln, a, sizeof a), "file", lf && lf[0] ? lf : "-", NULL));
             const JVal *fl = json_get(rs, "failed");
             for (const JVal *f = fl && fl->type == J_ARR ? fl->kid : NULL; f; f = f->next) {
                 fputs("lordos-backup: ", stderr);
@@ -909,11 +927,12 @@ static int wait_restore(const char *id) {
 static int cmd_restore(int argc, char **argv) {
     const char *snap = NULL, *to = NULL;
     const char *paths[BKCLI_RELS + 1];
-    int np = 0, replace = 0, wait = 0, dashdash = 0;
+    int np = 0, replace = 0, recover = 0, wait = 0, dashdash = 0;
     for (int i = 0; i < argc; i++) {
         const char *a = argv[i];
         if (!dashdash && !strcmp(a, "--")) { dashdash = 1; continue; }
         if (!dashdash && !strcmp(a, "--replace")) { replace = 1; continue; }
+        if (!dashdash && !strcmp(a, "--recover")) { recover = 1; continue; }
         if (!dashdash && !strcmp(a, "--wait")) { wait = 1; continue; }
         if (!dashdash && !strcmp(a, "--to")) { if (++i >= argc) return usage_err(say("missing", "what", "DIR", NULL)); to = argv[i]; continue; }
         if (!dashdash && a[0] == '-' && a[1]) return usage_err(say("unknown", "arg", a, NULL));
@@ -923,12 +942,13 @@ static int cmd_restore(int argc, char **argv) {
     }
     if (!snap) return usage_err(say("missing", "what", "BACKUP", NULL));
     if (!np) return usage_err(say("missing", "what", "PATH", NULL));
+    if (recover && (replace || to)) return usage_err(say("unknown", "arg", replace ? "--replace" : "--to", NULL));      /* it has its own folder */
     char id[BKCLI_ID_LEN];
     int session = 0;
     if (resolve(snap, id, &session)) return BKCLI_FAILED;
     if (!session) return no_session();
     static char rels[BKCLI_RELS][BKCLI_REL_MAX];
-    BkCliReq q = { .verb = BKCLI_RESTORE, .flag = replace, .nrels = np };
+    BkCliReq q = { .verb = BKCLI_RESTORE, .flag = recover ? 2 : replace, .nrels = np };
     memcpy(q.id, id, sizeof id);
     for (int i = 0; i < np; i++) {
         if (home_rel(paths[i], rels[i], sizeof rels[i])) return fail_msg(BKCLI_USAGE, say("outsideHome", "path", paths[i], NULL));
@@ -942,6 +962,11 @@ static int cmd_restore(int argc, char **argv) {
         char real[PATH_MAX];
         if (!realpath(to, real)) return fail_line("backup.destNotAllowed", BKCLI_FAILED);
         snprintf(q.path, sizeof q.path, "%s", real);
+    }
+    JDoc sd;
+    if (!json_out && !recover && !status_now(&sd)) {        /* said before, not only after */
+        if (json_bool(sd.root, "destEncrypted", 0)) fprintf(stderr, "%s\n", TB("linksNever"));
+        json_free(&sd);
     }
     const char *pl = NULL;
     int c = ask(&q, &pl);
@@ -1207,6 +1232,56 @@ out:
     return rc;
 }
 
+/* ---- check ---- */
+
+/* what lord-server's check of the encrypted backups found (the status's "check"): it runs by itself after an unlock */
+static int cmd_check(void) {
+    for (int told = 0;;) {
+        JDoc d;
+        if (status_now(&d)) { progress_end(); return no_session(); }
+        const JVal *k = json_get(d.root, "check");
+        const char *st = k ? json_str(k, "state") : NULL;
+        int enc = json_bool(d.root, "destEncrypted", 0), locked = json_bool(d.root, "locked", 0), wait = json_bool(d.root, "checking", 0);
+        if (!wait && !enc) { json_free(&d); return fail_line("backup.notEncrypted", BKCLI_FAILED); }
+        if (!wait && locked) { json_free(&d); return fail_line("backup.locked", BKCLI_LOCKED); }
+        char a[32];
+        if (st && !strcmp(st, "done")) {
+            progress_end();
+            int n = (int)json_num(k, "count", 0), errors = json_num(k, "errors", 0) > 0, exposed = json_num(k, "clear", 0) + json_num(k, "empty", 0) > 0;
+            if (json_out) {
+                printf("{\"ok\":%s", n || errors ? "false" : "true");
+                static const char *const N[] = { "files", "clear", "empty", "unknown", "errors", "count", NULL };
+                for (int i = 0; N[i]; i++) printf(",\"%s\":%.0f", N[i], json_num(k, N[i], 0));
+                fputs(",\"backups\":[", stdout);
+            } else if (!n && !errors) puts(say_app("check.ok", "count", num_text(json_num(k, "files", 0), a, sizeof a), NULL));
+            else if (!n) { json_free(&d); return fail_line("backup.readFailed", BKCLI_FAILED); }
+            else {
+                puts(exposed ? TB("check.title") : err_text("backup.verifyFailed"));
+                static const char *const N[][2] = { { "clear", "check.clear" }, { "empty", "check.empty" }, { "unknown", "check.broken" } };
+                for (int i = 0; i < 3; i++)
+                    if (json_num(k, N[i][0], 0) > 0) printf("  %s\n", say_app(N[i][1], "count", num_text(json_num(k, N[i][0], 0), a, sizeof a), NULL));
+            }
+            const JVal *l = json_get(k, "backups");
+            int i = 0;
+            for (const JVal *e = l && l->type == J_ARR ? l->kid : NULL; e; e = e->next, i++) {
+                const char *id = json_str(e, "id");
+                if (!id || !bkcli_id_valid(id)) continue;
+                if (json_out) printf("%s{\"id\":\"%s\",\"clear\":%.0f,\"empty\":%.0f,\"unknown\":%.0f}", i ? "," : "", id, json_num(e, "clear", 0), json_num(e, "empty", 0), json_num(e, "unknown", 0));
+                else printf("  %s  %.0f + %.0f + %.0f\n", id, json_num(e, "clear", 0), json_num(e, "empty", 0), json_num(e, "unknown", 0));
+            }
+            if (json_out) puts("]}");
+            else if (exposed) puts(TB("check.what"));
+            json_free(&d);
+            return n || errors ? BKCLI_FAILED : BKCLI_OK;
+        }
+        if (st && !strcmp(st, "running")) progress_line(say_app("check.running", "count", num_text(json_num(k, "files", 0), a, sizeof a), NULL));
+        /* unlocked and nothing to look at: no backup yet */
+        if (st && !strcmp(st, "none") && !wait && ++told > 10) { json_free(&d); return fail_msg(BKCLI_FAILED, T("noBackups")); }
+        json_free(&d);
+        nap(WAIT_POLL_MS);
+    }
+}
+
 /* ---- help ---- */
 
 static int cmd_help(void) {
@@ -1215,10 +1290,12 @@ static int cmd_help(void) {
     static const char *const C[][2] = {
         { "status [--json]", "help.status" }, { "list [--json]", "help.list" }, { "ls BACKUP [PATH] [--json]", "help.ls" },
         { "now [--wait]", "help.now" }, { "stop", "help.stop" }, { "pause | resume", "help.pause" },
-        { "restore BACKUP PATH... [--to DIR] [--replace] [--wait]", "help.restore" }, { "delete BACKUP [--yes]", "help.delete" },
+        { "restore BACKUP PATH... [--to DIR] [--replace] [--wait]", "help.restore" },
+        { "restore BACKUP PATH... --recover [--wait]", "help.recover" }, { "delete BACKUP [--yes]", "help.delete" },
         { "dest PATH | dest --clear", "help.dest" }, { "interval hourly|daily|weekly|manual", "help.interval" },
         { "exclude add|remove PATH | exclude list", "help.exclude" }, { "battery on|off", "help.battery" },
         { "unlock [--create] [--passphrase-stdin]", "help.unlock" }, { "lock", "help.lock" },
+        { "check [--json]", "help.check" },
     };
     for (size_t i = 0; i < sizeof C / sizeof C[0]; i++) printf("  lordos-backup %s\n      %s\n", C[i][0], T(C[i][1]));
     putchar('\n');
@@ -1260,6 +1337,7 @@ int main(int argc, char **argv) {
         for (int i = 0; i < na; i++) { if (!strcmp(args[i], "--wait")) wait = 1; else return usage_err(say("unknown", "arg", args[i], NULL)); }
         return cmd_now(wait);
     }
+    if (!strcmp(cmd, "check")) return na ? usage_err(say("unknown", "arg", args[0], NULL)) : cmd_check();
     if (!strcmp(cmd, "stop") || !strcmp(cmd, "pause") || !strcmp(cmd, "resume") || !strcmp(cmd, "lock")) {
         if (na) return usage_err(say("unknown", "arg", args[0], NULL));
         int v = !strcmp(cmd, "stop") ? BKCLI_STOP : !strcmp(cmd, "pause") ? BKCLI_PAUSE : !strcmp(cmd, "resume") ? BKCLI_RESUME : BKCLI_LOCK;

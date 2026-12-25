@@ -977,11 +977,12 @@ build/iconfind-test: tests/iconfind_test.c src/iconfind.c src/iconfind.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/iconfind_test.c src/iconfind.c
 	./$@ || { rm -f $@; exit 1; }
-# tests/apps_term_test.c: terminal apps (Terminal=true) in the launcher and their one-shot slots (term/termapp.c)
+# tests/apps_term_test.c: terminal apps (Terminal=true) in the launcher and their one-shot slots (term/termapp.c); under
+# AddressSanitizer: it once used the list of the launcher after it was freed, a crash only at some speeds
 test: build/apps-term-test
 build/apps-term-test: tests/apps_term_test.c $(LAUNCH_CLI_SRC) src/apps.h src/term/termapp.h $(wildcard src/sec/*.h src/fw/*.h src/hw/*.h)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/apps_term_test.c $(LAUNCH_CLI_SRC)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address -fno-omit-frame-pointer $(WARN) -std=c11 -o $@ tests/apps_term_test.c $(LAUNCH_CLI_SRC)
 	./$@ || { rm -f $@; exit 1; }
 # tests/defaults_test.c: the default app for a MIME type (user choice, system default, first
 # declaring app) and launchWith('') over a fake XDG tree

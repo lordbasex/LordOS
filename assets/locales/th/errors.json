@@ -51,6 +51,8 @@
   "backup.destUnwritable": "ไม่สามารถเขียนลงปลายทางได้",
   "backup.interrupted": "ถูกขัดจังหวะ",
   "backup.locked": "ข้อมูลสำรองถูกเข้ารหัส โปรดปลดล็อกก่อน",
+  "backup.unprotectedFile": "ไฟล์นี้ไม่ได้รับการปกป้องในข้อมูลสำรอง จึงไม่ได้กู้คืน",
+  "backup.encUnreadable": "อ่าน encryption.json ของข้อมูลสำรองไม่ได้ จึงไม่รู้ว่าเข้ารหัสไว้หรือไม่: จะไม่สำรองหรือกู้คืนข้อมูลใด ๆ",
   "backup.noDestination": "โปรดเลือกปลายทางก่อน",
   "backup.noSpace": "ปลายทางไม่มีพื้นที่เหลือ",
   "backup.noSuchBackup": "ไม่มีข้อมูลสำรองนั้น",

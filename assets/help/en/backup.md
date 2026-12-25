@@ -27,6 +27,10 @@ Automatic backups of your home folder.
 - If it is interrupted (the disk is unplugged, the computer shuts down), the next one continues
   where it left off.
 - **Exclusions:** folders you don't want backed up. Cache and Trash are never copied.
+- **Encrypted backups are checked** each time you unlock them. If the app says that some aren't protected (versions up to
+  0.8.10.4 could leave them so), make a new backup, restore from the ones it names what you need, and delete them.
+  A restore leaves out the files that weren't protected and offers to recover them into a separate folder: look at them before
+  you use them.
 - **Safes:** one that is open isn't copied, because it is a disk in use. The app says which ones, and when each was last
   copied. Close it before the next backup. What is inside an open safe isn't in the backup either.
 - It runs as your user: no administrator password needed.

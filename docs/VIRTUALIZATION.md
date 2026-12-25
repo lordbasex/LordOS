@@ -5289,7 +5289,8 @@ lord-vmdisplay's D-Bus side and the protocol fuzz from the guest's side (`vmdisp
 - **Fuzz:** `lordos-guest` parser and the D-Bus listener in `lord-vmdisplay`. Built (*in development*, 2026-11-24):
   `build/vmdisplay-fuzz` plays a hostile QEMU (the console with hostile properties in one run, the listener, Unix.Map and
   both sound listeners; about 12,000 seeded calls a run, four runs) and lord-server's side, against lord-vmdisplay built
-  with ASan and UBSan in its own sandbox; `build/guest-fuzz` plays the host, the guest's lord-server, an X display, the
+  with ASan and UBSan in its own sandbox (a run with a call past QEMU's 1 s is made again in a quiet moment, and five slow
+  runs fail: a busy computer isn't a slow helper); `build/guest-fuzz` plays the host, the guest's lord-server, an X display, the
   system and session buses and local programs against `lordos-guest` built the same way, as a user namespace's root (it
   refuses a shell there, so no random byte reaches one), and checks every frame it sends the host with the host's parsers;
   `build/agent-fuzz-test` mutates well-formed payloads of every agent frame kind. Each was checked by taking a bounds

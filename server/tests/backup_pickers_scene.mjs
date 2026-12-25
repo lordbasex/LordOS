@@ -11,6 +11,7 @@ import { enableShellLayers } from '../../sdk/layers.js';
 import { cloudState } from '../../sdk/cloud.js';
 import Backup from '../../apps/backup/index.jsx';
 import backupEn from '../../assets/locales/en/backup.json';
+import errorsEn from '../../assets/locales/en/errors.json';
 
 const { texts, parents, removed } = globalThis.__lordTest;
 const h = React.createElement;
@@ -38,8 +39,9 @@ lord.fs = { ...(lord.fs || {}),
 };
 let cfg = { dest: '', interval: 'hourly', pauseOnBattery: true, encrypt: false, exclude: [] };
 const configured = [];
+let choice = { pending: false, done: false, ok: false, error: '' };
 lord.backup = {
-  status: () => ({ state: 'nodest', dest: cfg.dest, destAvailable: false, last: {}, progress: {}, restore: {}, unlock: {} }),
+  status: () => ({ state: 'nodest', dest: cfg.dest, destAvailable: false, checking: false, choice, last: {}, progress: {}, restore: {}, unlock: {} }),
   config: () => ({ ...cfg, exclude: [...cfg.exclude] }),
   configure: (c) => { configured.push(c); cfg = { ...cfg, ...c }; },
   list: () => [],
@@ -135,4 +137,28 @@ check('…and makes it in the folder in view', JSON.stringify(made) === JSON.str
 check('…and opens it', !shown('Create') && shown('files.newFolder'));
 await clickText('Choose this folder', () => cfg.dest === NEW);
 check('the new folder can be chosen', cfg.dest === NEW, JSON.stringify(cfg));
+
+// ---- a typed destination, which lord-server checks without holding the desktop: the answer comes with the status ----
+const tell = async (c, more = {}) => { choice = c; globalThis.__lordBackup({ ...lord.backup.status(), ...more }); await flush(); };
+const BAD = '/etc';
+await clickText(backupEn.typePath, () => shown(backupEn.folderPlaceholder));
+await press(backupEn.folderPlaceholder);
+for (const ch of BAD) await key(ch, ch);
+await press(backupEn.useFolder);
+check('the typed folder is asked for', cfg.dest === BAD, JSON.stringify(cfg));
+await tell({ pending: true, done: false, ok: false, error: '' }, { destAvailable: null, checking: true });
+check('while it is checked: said, and never "not connected"', shown(backupEn.checking) && !shown(backupEn.destMissing));
+check('…and the typed path stays', shown(BAD));
+cfg = { ...cfg, dest: NEW };                    // refused: the one before is still the destination
+await tell({ pending: false, done: true, ok: false, error: 'backup.destOutside' });
+const outside = [...texts].filter(([id, x]) => inTree(id) && (String(x) === 'backup.destOutside' || String(x) === errorsEn['backup.destOutside'] || String(x) === errorsEn.backup?.destOutside)).length;
+check('refused: the reason, next to it', outside === 1, [...texts].filter(([id]) => inTree(id)).map(([, x]) => String(x)).join('/').slice(0, 600));
+check('…the typed path still there to correct, and the old destination back', shown(BAD) && shown(backupEn.goesTo.replace('{disk}', 'USB').replace('{path}', 'Saved/files.newFolder')));
+await press(backupEn.useFolder);
+await tell({ pending: false, done: true, ok: true, error: '' });
+check('taken: the row to type a path closes', !shown(backupEn.useFolder) && shown(backupEn.typePath));
+// encryption.json that can't be read: the reason, and no way to start encryption over it
+await tell({ pending: false, done: true, ok: true, error: '' }, { encryptionUnreadable: true });
+check('encryption.json unreadable: said, with no switch to turn encryption on', !shown(backupEn.encOffHelp) && !shown(backupEn.encTurnOn)
+  && [...texts].some(([id, x]) => inTree(id) && (String(x) === 'backup.encUnreadable' || String(x) === errorsEn['backup.encUnreadable'])));
 process.exit(0);

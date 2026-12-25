@@ -51,6 +51,8 @@
   "backup.destUnwritable": "Impossibile scrivere nella destinazione",
   "backup.interrupted": "È stato interrotto",
   "backup.locked": "I backup sono cifrati: sbloccali prima",
+  "backup.unprotectedFile": "Non era protetto nel backup, quindi non è stato ripristinato",
+  "backup.encUnreadable": "Impossibile leggere il file encryption.json dei backup, quindi non si sa se siano cifrati: non viene copiato né ripristinato nulla",
   "backup.noDestination": "Scegli prima una destinazione",
   "backup.noSpace": "Spazio esaurito nella destinazione",
   "backup.noSuchBackup": "Quel backup non esiste",

@@ -51,6 +51,8 @@
   "backup.destUnwritable": "Impossible d’écrire sur la destination",
   "backup.interrupted": "Elle a été interrompue",
   "backup.locked": "Les sauvegardes sont chiffrées : déverrouillez-les d’abord",
+  "backup.unprotectedFile": "Il n’était pas protégé dans la sauvegarde, donc il n’a pas été restauré",
+  "backup.encUnreadable": "Impossible de lire le fichier encryption.json des sauvegardes : on ne sait pas si elles sont chiffrées. Rien n’est sauvegardé ni restauré",
   "backup.noDestination": "Choisissez d’abord une destination",
   "backup.noSpace": "Plus d’espace libre sur la destination",
   "backup.noSuchBackup": "Cette sauvegarde n’existe pas",

@@ -51,6 +51,8 @@
   "backup.destUnwritable": "Tidak dapat menulis ke tujuan",
   "backup.interrupted": "Terputus",
   "backup.locked": "Cadangan dienkripsi: buka kuncinya dulu",
+  "backup.unprotectedFile": "File ini tidak terlindungi dalam cadangan, jadi tidak dipulihkan",
+  "backup.encUnreadable": "encryption.json milik cadangan tidak dapat dibaca, jadi tidak diketahui apakah cadangan dienkripsi: tidak ada yang dicadangkan atau dipulihkan",
   "backup.noDestination": "Pilih tujuan dulu",
   "backup.noSpace": "Tidak ada ruang tersisa di tujuan",
   "backup.noSuchBackup": "Cadangan itu tidak ada",

@@ -27,6 +27,7 @@
 #ifndef LORD_BACKUP_ENGINE_H
 #define LORD_BACKUP_ENGINE_H
 
+#include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <sys/types.h>
@@ -63,7 +64,12 @@ struct BkRun {
     void (*progress)(BkRun *r, const char *rel);   /* when moving to a new file (relative to home) */
     void *ud;
     uint64_t min_free;                  /* free bytes to keep on the destination (0: 512 MiB) */
-    const uint8_t *key;                 /* 32-byte key if the destination is encrypted (crypt.h), or NULL */
+    /* 32-byte key if the destination is encrypted (crypt.h), or NULL. bk_snapshot asks the destination itself before it
+     * writes anything: without the key of its encryption.json, or when that can't be read, it doesn't run */
+    const uint8_t *key;
+    /* 1: that file of a backup (device, inode) isn't encrypted as it should be (bk_check): never linked again, the home's is
+     * copied instead. NULL: none is known */
+    int (*wrong)(dev_t dev, ino_t ino);
     /* Reads a machine.json (text, len bytes): *backup = 0 for "backup": false, name (n bytes) its
      * "name". Returns 0, or -1 if it is not a valid machine.json (the machine is then backed up).
      * NULL: every machine is backed up and named after its folder (backup.c passes bk_vm_meta). */
@@ -98,18 +104,51 @@ void bk_retention(const time_t *t, int n, time_t now, long tz_off, int *keep);
 int  bk_prune(const char *machine, time_t now, uint64_t need);
 int  bk_delete(const char *machine, const char *id);
 
+#define BK_NAMED 16                     /* files named in a restore's answer */
 /* Restores rel ("" = everything) from a snapshot into base/rel (base: normally home).
  * replace = 0: if the target exists and differs, the restored copy goes next to it as
  * "name<suffix>" (suffix comes from the UI, no '/'); replace = 1: it is replaced. Never writes
  * where lord.fs refuses to (fsops_protected) nor outside its roots (fsops_allowed). */
 typedef struct {
     uint64_t files, bytes, kept_both, replaced, skipped, errors;
+    uint64_t empty;                     /* NOT restored (in errors too): only the empty key opens them (crypt.h), so anybody could
+                                         * have written them. bk_recover can put them apart, if the person asks */
+    uint64_t links;                     /* NOT restored: links of an encrypted backup. They aren't encrypted, so nothing says who made them */
+    char links_file[PATH_MAX];          /* the list of them all, a text file in the home; "" when there are none */
+    struct BkLinks *list;               /* bk_restore_list's: one list for all the items */
+    char names[BK_NAMED][256];          /* the first of the empty ones, relative to what was restored */
     volatile int *cancel;
     const uint8_t *key;                 /* to decrypt (encrypted destination), or NULL */
     char error[256];
 } BkRestore;
+/* The files that only the empty key opens, among rels, into a new folder of their own (folder: its path): <home>/LordOS-Recovered-<id>-<random>,
+ * 0700, made for this. Never at their places: files are 0600, links and everything else are left out, and the names say nothing to
+ * anybody: a leading dot becomes "_." and what LordOS opens or lists by itself (.desktop, .lordvm…) ends in ".recovered".
+ * Files that the real key opens aren't here: those are bk_restore's. */
+int  bk_recover(const char *machine, const char *id, const char *const *rels, int n, const char *home, BkRestore *out,
+                char *folder, size_t fn);
 int  bk_restore(const char *machine, const char *id, const char *rel, const char *base,
                 int replace, const char *suffix, BkRestore *out);
+
+/* Looks at every file of an encrypted destination's backups (crypt.h bkc_probe_fd), each inode once however many backups share
+ * it, and changes nothing. `after`: backups up to that name are known to be right ("" : none). Interrupted runs are looked at
+ * too, for the next one links from them. 0 done, 1 cancelled, -1 no memory. between: called for every file; != 0 stops */
+typedef struct { char id[BK_ID_LEN]; uint64_t clear, empty, unknown; } BkCheckOne;
+typedef struct {
+    const char *machine, *after;
+    const uint8_t *key;
+    int (*between)(void);
+    /* output */
+    uint64_t files, clear, empty, unknown, errors;      /* files, each counted once; errors: couldn't be read */
+    BkCheckOne *backups;                                /* the ones with something wrong, oldest first */
+    int nbackups;
+    struct { dev_t dev; ino_t ino; } *wrong;            /* sorted: bk_check_wrong */
+    size_t nwrong;
+    char through[BK_ID_LEN];                            /* the newest backup looked at */
+} BkCheck;
+int  bk_check(BkCheck *c);
+int  bk_check_wrong(const BkCheck *c, dev_t dev, ino_t ino);
+void bk_check_free(BkCheck *c);
 
 /* Safe rel: relative, no "..", ".", "//" or control characters. "" is valid. */
 int  bk_rel_valid(const char *rel);

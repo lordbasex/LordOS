@@ -51,6 +51,8 @@
   "backup.destUnwritable": "Auf das Ziel kann nicht geschrieben werden",
   "backup.interrupted": "Es wurde unterbrochen",
   "backup.locked": "Backups sind verschlüsselt: Entsperre sie zuerst",
+  "backup.unprotectedFile": "War im Backup nicht geschützt und wurde deshalb nicht wiederhergestellt",
+  "backup.encUnreadable": "Die encryption.json der Backups kann nicht gelesen werden. Ob sie verschlüsselt sind, ist unklar: Es wird nichts gesichert oder wiederhergestellt",
   "backup.noDestination": "Wähle zuerst ein Ziel",
   "backup.noSpace": "Kein Speicherplatz mehr auf dem Ziel",
   "backup.noSuchBackup": "Dieses Backup gibt es nicht",

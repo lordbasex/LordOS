@@ -51,6 +51,8 @@
   "backup.destUnwritable": "Không thể ghi vào đích đến",
   "backup.interrupted": "Đã bị gián đoạn",
   "backup.locked": "Bản sao lưu đã được mã hóa: hãy mở khóa trước",
+  "backup.unprotectedFile": "Tệp không được bảo vệ trong bản sao lưu nên không được khôi phục",
+  "backup.encUnreadable": "Không đọc được encryption.json của các bản sao lưu nên không biết chúng có được mã hóa hay không: không sao lưu hay khôi phục gì",
   "backup.noDestination": "Hãy chọn đích đến trước",
   "backup.noSpace": "Đích đến đã hết dung lượng",
   "backup.noSuchBackup": "Bản sao lưu đó không tồn tại",

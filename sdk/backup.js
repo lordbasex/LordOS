@@ -5,12 +5,25 @@
 //                                     backup are the previous one's; last.machinesLeftOut: machines with "backup": false
 //                                     last.safesOpen: [{ name, copied }] safes that were open, so not copied: when the copy that
 //                                     backup has of them was made (seconds), 0 when there is none
+//                                     The status is answered from memory, at once. Until the disk has said something
+//                                     destAvailable is null and checking true (never "not connected" by then): a sleeping
+//                                     or busy disk can take many seconds. reads: goes up when list() or an ls() asked
+//                                     for has news
+//                                     check { state: none|running|done, files, clear, empty, unknown, errors, count, backups:
+//                                     [{ id, clear, empty, unknown }] }: files of encrypted backups that aren't encrypted as they
+//                                     should be (docs/SYSTEM.md)
+//                                     restore.emptyKey: files NOT restored because they weren't protected in the encrypted backup
+//                                     (unprotected: the first 16), restore.links: links not restored, listed in the text file restore.linksFile
 //   backup.config() / backup.configure({ dest, interval, pauseOnBattery, exclude })
+//                                     a new dest is checked meanwhile: status.choice { pending, done, ok, error }
 //   backup.runNow() / pause(on) / cancel()
-//   backup.list() → [{ id, time }]    backup.ls(id, rel) → [{ name, dir, link, size, mtime }]
+//   backup.list() → [{ id, time }] ([] while status.checking)
+//   backup.ls(id, rel) → [{ name, dir, link, size, mtime }], or null while it is being read: again when status.reads changes
 //   backup.restore(id, rel, { replace, suffix })   ('' = everything; result in status.restore); rel may be a list of up
 //                                     to 64 files and folders (#231): status.restore.index/count/current while it runs,
 //                                     .failed [{ rel, error }] after
+//   backup.restore(id, rel, { recover: true })      only after the person says yes: those files, into a new folder of their own
+//                                     (restore.folder), never to their places
 //   backup.unlock(pass, create) / backup.lock()     encrypted backups (result in status.unlock)
 //   backup.unlockSecret(handle, repeat, create)     the same, the passphrase read natively from secret fields
 //
@@ -30,6 +43,7 @@ const read = () => { try { return has() ? lord.backup.status() : null; } catch (
 export const backupStatus = createStore(read());
 let asked = false;            // "Back Up Now": also notify on success
 let restoring = false;
+let wrongNoticed = false;
 let lockedNoticed = false;    // "unlock your backups": once per session
 
 function changed(prev, st) {
@@ -47,6 +61,11 @@ function changed(prev, st) {
   if (st.state === 'locked' && prev.state !== 'locked' && !lockedNoticed) {
     lockedNoticed = true;
     notify({ app: 'backup', title: t('backup.notify.lockedTitle'), body: t('backup.notify.lockedBody'), actions: open });
+  }
+  // encrypted backups that an earlier version left readable by others: once per session, when the check ends
+  if (st.check && st.check.state === 'done' && st.check.clear + st.check.empty > 0 && !(prev.check && prev.check.state === 'done') && !wrongNoticed) {
+    wrongNoticed = true;
+    notify({ app: 'backup', title: t('backup.check.title'), body: t('backup.check.what'), actions: open });
   }
   if (restoring && st.restore.done && !prev.restore.done) {
     restoring = false;

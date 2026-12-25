@@ -51,6 +51,8 @@
   "backup.destUnwritable": "Kan inte skriva till målet",
   "backup.interrupted": "Den avbröts",
   "backup.locked": "Säkerhetskopiorna är krypterade: lås upp dem först",
+  "backup.unprotectedFile": "Den var inte skyddad i säkerhetskopian och återställdes därför inte",
+  "backup.encUnreadable": "Säkerhetskopiornas encryption.json kan inte läsas, så det går inte att avgöra om de är krypterade: inget säkerhetskopieras eller återställs",
   "backup.noDestination": "Välj ett mål först",
   "backup.noSpace": "Inget utrymme kvar på målet",
   "backup.noSuchBackup": "Den säkerhetskopian finns inte",

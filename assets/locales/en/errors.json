@@ -51,6 +51,8 @@
   "backup.destUnwritable": "Cannot write to the destination",
   "backup.interrupted": "It was interrupted",
   "backup.locked": "Backups are encrypted: unlock them first",
+  "backup.unprotectedFile": "It wasn’t protected in the backup, so it wasn’t restored",
+  "backup.encUnreadable": "The backups’ encryption.json can’t be read, so there is no way to tell whether they are encrypted: nothing is backed up or restored",
   "backup.noDestination": "Choose a destination first",
   "backup.noSpace": "No space left on the destination",
   "backup.noSuchBackup": "That backup does not exist",

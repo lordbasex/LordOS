@@ -11,7 +11,7 @@ import {
   useSettings, menuBarPrefs, menuBarPatch,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { exclusionFor, addExclusion, restoreTarget, baseName, within, destPlace, openSafes, lastDays } from './model.js';
+import { exclusionFor, addExclusion, restoreTarget, baseName, within, destPlace, openSafes, lastDays, wrongFiles, wrongIn } from './model.js';
 
 // ---- icon: a clock with a returning arrow (drawn with View) ----
 export function Icon({ size }) {
@@ -41,6 +41,8 @@ const when = (sec) => {
   return same ? tr('backup.todayAt', { time: formatTime(d) }) : `${formatDate(d, 'short')} ${formatTime(d)}`;
 };
 const since = (sec) => (lastDays(sec, Date.now() / 1000) ? `${weekdayName(new Date(sec * 1000).getDay(), false)} ${formatTime(new Date(sec * 1000))}` : when(sec));
+// a backup's name is its local time: 2026-12-24-101500 → seconds
+const idTime = (id) => { const m = /^(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)(\d\d)$/.exec(id); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() / 1000 : 0; };
 // a name in another script at the start of a line would turn a right-to-left line around: kept apart (Unicode's isolate)
 const apart = (name) => (direction() === 'rtl' ? `\u2068${name}\u2069` : name);
 // code lines from C (backup.c, errcode.h) → translated text; anything else is shown as is
@@ -128,6 +130,7 @@ function Header({ st }) {
   const [err, setErr] = useState('');
   const running = st && (st.state === 'running' || st.state === 'paused');
   const p = st?.progress || {};
+  const bad = wrongFiles(st?.check);
   let line;
   if (!st) line = tr('backup.unavailable');
   else if (!st.dest) line = tr('backup.noDest');
@@ -137,6 +140,7 @@ function Header({ st }) {
   else if (st.state === 'deleting') line = tr('backup.deleting');
   else if (st.state === 'locked') line = tr('backup.lockedLine');
   else if (st.state === 'unlocking') line = tr('backup.encWorking');
+  else if (st.checking) line = tr('backup.checking');       // the disk hasn't answered yet: nothing is known about it
   else if (st.state === 'nodest' || !st.destAvailable) line = tr('backup.destMissing');
   else line = st.lastOk ? tr('backup.lastOk', { when: when(st.lastOk) }) : tr('backup.never');
   const next = st && st.next && !running && st.state !== 'restoring' ? tr('backup.next', { when: when(st.next) }) : '';
@@ -155,6 +159,15 @@ function Header({ st }) {
           {/* safes that were open: a disk in use isn't copied (docs/ENCRYPTED-DISKS.md section 9) */}
           {!running ? openSafes(st?.last).map((s, i) => (
             <Label key={i} size={typeScale.callout} style={{ color: th.mode === 'dark' ? '#d29922' : '#8a5a00' }}>{tr(s.key, { name: apart(s.name), when: s.copied ? since(s.copied) : '' })}</Label>
+          )) : null}
+          {/* encrypted backups made wrong before 0.8.10.5 (docs/SYSTEM.md): said, never changed by themselves */}
+          {!running && bad ? (bad.running ? <Label dim size={typeScale.callout}>{tr('backup.check.running', { count: formatNumber(bad.count, 0) })}</Label> : (
+            <View style={{ gap: 2, paddingTop: spacing.xs }}>
+              <Label size={typeScale.callout} weight={600} style={{ color: '#e5534b' }}>{bad.exposed ? tr('backup.check.title') : errText('backup.verifyFailed')}</Label>
+              {bad.lines.map((l) => <Label key={l.key} size={typeScale.callout}>{tr(l.key, { count: formatNumber(l.count, 0) })}</Label>)}
+              <Label dim size={typeScale.callout} style={{ lineHeight: 1.35 }}>{tr('backup.check.where', { list: bad.ids.slice(0, 6).map((id) => when(idTime(id))).join(' · ') + (bad.ids.length > 6 || bad.more ? ' …' : '') })}</Label>
+              {bad.exposed ? <Label dim size={typeScale.callout} style={{ lineHeight: 1.35 }}>{tr('backup.check.what')}</Label> : null}
+            </View>
           )) : null}
           {err ? <Label size={typeScale.callout} style={{ color: '#e5534b' }}>{err}</Label> : null}
         </View>
@@ -198,8 +211,16 @@ function Settings({ st }) {
     setErr(''); setDestErr('');
     try { backup.configure(c); setCfg(backup.config() || c); return true; } catch (e) { onErr(String(e.message || e)); return false; }
   };
-  // a new destination: its refusal shows in the Destination box, next to what was chosen
-  const setDest = (dest) => save({ ...cfg, dest }, setDestErr);
+  // a new destination: lord-server checks it without holding the desktop, and says how it went in st.choice. A refusal
+  // shows in the Destination box, next to what was chosen; the row to type a path closes when it is taken
+  const asked = useRef(false);
+  const setDest = (dest) => { asked.current = save({ ...cfg, dest }, setDestErr); return asked.current; };
+  const choice = st && st.choice;
+  useEffect(() => {
+    if (!asked.current || !choice || !choice.done) return;
+    asked.current = false;
+    if (choice.ok) { setFolder(''); setTyping(false); } else setDestErr(errText(choice.error));
+  }, [st]);
   const expand = (p) => (p.startsWith('~') ? home + p.slice(1) : p);
   const short = (p) => (home && p.startsWith(home) ? `~${p.slice(home.length)}` : p);
   useEffect(() => { const id = setInterval(() => { try { setVols(fs.volumes()); } catch (e) { /* no disks */ } }, 5000); return () => clearInterval(id); }, []);
@@ -210,6 +231,9 @@ function Settings({ st }) {
     if (c && JSON.stringify(c) !== JSON.stringify(cfg)) setCfg(c);
   }, [st]);
   // a Cloud account's mount is never offered: lord-server refuses it as a destination (#208, backup.destCloud)
+  // a disk plugged in or out: the destination is looked at again
+  const mounted = vols.map((v) => v.path).join('\n');
+  useEffect(() => { backup.status(); }, [mounted]);
   const removable = vols.filter((v) => v.path !== home && v.path !== '/' && !cloudModel.isCloudVolume(v, home));
   // an exclusion, typed or chosen: a folder inside the home folder, which is what Backups copies (apps/backup/model.js)
   const exclude = (input) => {
@@ -221,13 +245,13 @@ function Settings({ st }) {
     return true;
   };
   const addExclude = () => { if (exclude(ex)) setEx(''); };
-  const useFolder = () => { if (folder.trim() && setDest(expand(folder.trim()))) { setFolder(''); setTyping(false); } };
+  const useFolder = () => { if (folder.trim()) setDest(expand(folder.trim())); };
   const picked = (p) => {
     const path = Array.isArray(p) ? p[0] : p;
     const what = picking;
     setPicking(null);
     if (typeof path !== 'string' || !path) return;
-    if (what === 'dest') { if (setDest(path)) { setFolder(''); setTyping(false); } } else exclude(path);
+    if (what === 'dest') setDest(path); else exclude(path);
   };
   return (
     <View style={{ flex: 1 }}>
@@ -246,6 +270,7 @@ function Settings({ st }) {
                     {at && at.vol ? <DriveGlyph color={th.accent} /> : <FolderGlyph color={th.accent} />}
                     <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
                       <Label weight={500} style={{ whiteSpace: 'nowrap', overflow: 'hidden' }}>{line}</Label>
+                      {st && st.destAvailable === null ? <Label dim size={typeScale.caption}>{tr('backup.checking')}</Label> : null}
                       {st && st.destTotal > 0 ? <Label dim size={typeScale.caption}>{tr('backup.free', { free: formatBytes(st.destFree), total: formatBytes(st.destTotal) })}</Label> : null}
                     </View>
                     {/* Change… only opens the dialog; the pick in it is the final step */}
@@ -371,6 +396,14 @@ function Encryption({ st, cfg, save }) {
   };
   const unlock = () => run(() => { if (p1.native) backup.unlockSecret(p1.take(), 0, false); else backup.unlock(p1.text, false); });
   const setup = !destEnc && (wantOn || cfg.encrypt);
+  // encryption.json is there and can't be read: nothing is backed up in the clear, and the reason is said
+  if (st && st.encryptionUnreadable) {
+    return <GroupBox title={tr('backup.encryption')}><Row style={{ minHeight: 48 }}><Label size={typeScale.callout} style={{ flex: 1, lineHeight: 1.35, color: '#e5534b' }}>{errText('backup.encUnreadable')}</Label></Row></GroupBox>;
+  }
+  // whether the backups there are encrypted isn't known until the disk answers: neither "turn it on" nor "it is off"
+  if (st && st.checking && !destEnc && !busy && !wantOn) {
+    return <GroupBox title={tr('backup.encryption')}><Row style={{ minHeight: 48 }}><Label dim size={typeScale.callout}>{tr('backup.checking')}</Label></Row></GroupBox>;
+  }
   const msg = busy ? tr('backup.encWorking') : u && u.done && !u.ok ? errText(u.error) : err;
   return (
     <GroupBox title={tr('backup.encryption')}>
@@ -424,17 +457,41 @@ function Browser({ st }) {
   const [replace, setReplace] = useState(false);
   const [ask, setAsk] = useState(null);       // 'all' | 'delete'
   const [err, setErr] = useState('');
-  const lastWhen = st?.last?.when, stateNow = st?.state;
-  useEffect(() => { setSnaps(backup.list()); }, [lastWhen, stateNow]);
+  const lastWhen = st?.last?.when, stateNow = st?.state, reads = st?.reads;
+  useEffect(() => { setSnaps(backup.list()); }, [lastWhen, stateNow, reads]);
   const list = useMemo(() => [...snaps].reverse(), [snaps]);
   useEffect(() => { if (!sel && list.length) setSel(list[0].id); if (sel && !snaps.find((s) => s.id === sel)) setSel(list[0]?.id || null); }, [list]);
+  // the folder shown: lord-server reads it from the disk without holding the desktop (null until then; st.reads says when)
+  const [slow, setSlow] = useState(false);     // it takes a while: said, instead of an empty folder
+  const got = useRef(null);
   useEffect(() => {
     setPick(NO_SELECTION);
-    if (!sel) { setItems([]); return; }
-    try { setItems(backup.ls(sel, rel)); setErr(''); } catch (e) { setItems([]); setErr(String(e.message || e)); }
+    setItems([]);
+    setErr('');
+    setSlow(false);
+    got.current = null;
+    if (!sel) return undefined;
+    const id = setTimeout(() => { if (got.current === null) setSlow(true); }, 250);
+    return () => clearTimeout(id);
   }, [sel, rel]);
+  useEffect(() => {
+    if (!sel || got.current === `${sel}|${rel}`) return;
+    let l = [], bad = '';
+    try { l = backup.ls(sel, rel); } catch (e) { bad = String(e.message || e); }
+    if (l === null) return;
+    got.current = `${sel}|${rel}`;
+    setItems(l);
+    setErr(bad);
+    setSlow(false);
+  }, [sel, rel, reads]);
   const busy = st && st.state !== 'idle' && st.state !== 'nodest';
-  const restore = (r) => { if (r == null) return; setErr(''); try { backup.restore(sel, r, { replace }); } catch (e) { setErr(String(e.message || e)); } };
+  const lastRestored = useRef('');               // what was asked for: Recover looks in the same (after opening the window again, in everything)
+  const restore = (r, recover = false) => {
+    if (r == null) return;
+    setErr('');
+    lastRestored.current = r;
+    try { backup.restore(sel, r, recover ? { recover: true } : { replace }); } catch (e) { setErr(String(e.message || e)); }
+  };
   const picked = pick.selected;
   const target = restoreTarget(rel, picked);
   // grouped by day
@@ -453,6 +510,8 @@ function Browser({ st }) {
   // a small window: the list of backups hides behind a toolbar button and opens over the files
   const side = useSidebar(640, 'backup');
   if (!list.length) {
+    // "No backups" only when the disk is there and has said so
+    if (st?.dest && (st.checking || st.destAvailable === false)) return <EmptyState icon={<Icon size={56} />} title={tr(st.checking ? 'backup.checking' : 'backup.destMissing')} />;
     return <EmptyState icon={<Icon size={56} />} title={tr('backup.emptyTitle')} hint={st?.dest ? tr('backup.emptyBody') : tr('backup.emptyNoDest')} />;
   }
   const whenSel = () => when(snaps.find((s) => s.id === sel)?.time);
@@ -527,14 +586,39 @@ function Browser({ st }) {
                 </View>
               );
             })}
-            {!items.length ? <EmptyState title={null} hint={err || tr('backup.emptyFolder')} /> : null}
+            {!items.length ? <EmptyState title={null} hint={err || (got.current !== null ? tr('backup.emptyFolder') : slow ? tr('backup.checking') : '')} /> : null}
           </View>
         </ScrollView>
         <View style={{ paddingHorizontal: spacing.l, paddingVertical: spacing.m, gap: spacing.s }}>
           <Hairline edge="top" />
+          {wrongIn(st?.check, sel).map((l) => <Label key={l.key} size={typeScale.callout} style={{ color: '#e5534b' }}>{tr(l.key, { count: formatNumber(l.count, 0) })}</Label>)}
+          {/* files that weren't protected in the encrypted backup: never put back by themselves; the person may have them apart */}
+          {rr && rr.done && rr.id === sel && rr.emptyKey > 0 ? (
+            <Row style={{ gap: spacing.s }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Label size={typeScale.callout} style={{ color: '#e5534b' }}>{tr('backup.unprotected', { count: formatNumber(rr.emptyKey, 0) })}</Label>
+                <Label dim size={typeScale.caption} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(rr.unprotected || []).join(' · ')}</Label>
+              </View>
+              {/* only asks: the Confirm's button is the final one */}
+              <Button small final={false} label={tr('backup.recover')} disabled={busy} onClick={() => setAsk('recover')} />
+            </Row>
+          ) : null}
+          {/* links of an encrypted backup are never made: the person has the list (docs/SYSTEM.md, "Encryption") */}
+          {rr && rr.done && rr.id === sel && rr.links > 0 ? (
+            <Row style={{ gap: spacing.s }}>
+              <Label dim size={typeScale.callout} style={{ flex: 1, minWidth: 0 }}>{tr('backup.linksLeft', { count: formatNumber(rr.links, 0), file: baseName(rr.linksFile) })}</Label>
+              {rr.linksFile ? <Button small label={tr('backup.notify.open')} onClick={() => wm.open('editor', { new: true, args: { path: rr.linksFile } })} /> : null}
+            </Row>
+          ) : null}
+          {rr && rr.done && rr.id === sel && rr.recover && rr.folder ? (
+            <Row style={{ gap: spacing.s }}>
+              <Label size={typeScale.callout} style={{ flex: 1, minWidth: 0 }}>{tr('backup.recovered', { count: formatNumber(rr.files, 0), folder: baseName(rr.folder) })}</Label>
+              <Button small label={tr('backup.openFiles')} onClick={() => wm.open('files', { new: true, args: { path: rr.folder } })} />
+            </Row>
+          ) : null}
           {restoring ? <Label size={typeScale.callout} dim style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {tr('backup.restoringItem', { index: rr.index, count: rr.count, name: baseName(rr.current) })}</Label> : null}
-          {rr && rr.done && rr.id === sel ? (
+          {rr && rr.done && rr.id === sel && !(rr.recover && rr.folder) ? (
             <Label size={typeScale.callout} dim>{rr.ok ? tr('backup.restoredInfo', { count: rr.files, both: rr.keptBoth, replaced: rr.replaced })
               : (rr.failed || []).length ? tr('backup.restoredInfo', { count: rr.files, both: rr.keptBoth, replaced: rr.replaced })
                 : tr('backup.restoreFailed', { error: errText(rr.error) || tr('backup.restoreErrors', { count: rr.errors }) })}</Label>
@@ -547,6 +631,7 @@ function Browser({ st }) {
             <Label size={typeScale.callout} style={{ color: '#e5534b' }}>{tr('backup.restoreMoreFailed', { count: rr.failedCount - (rr.failed || []).length })}</Label>
           ) : null}
           {err && items.length ? <Label size={typeScale.callout} style={{ color: '#e5534b' }}>{err}</Label> : null}
+          {st?.destEncrypted ? <Label dim size={typeScale.caption}>{tr('backup.linksNever')}</Label> : null}
           <Row style={{ gap: spacing.s }}>
             <Toggle small final={false} on={replace} onChange={setReplace} />
             <Label size={typeScale.callout} style={{ whiteSpace: 'nowrap' }}>{tr('backup.replace')}</Label>
@@ -572,6 +657,10 @@ function Browser({ st }) {
           body={replace ? tr('backup.restoreAllReplace', { when: whenSel() }) : tr('backup.restoreAllKeep', { when: whenSel() })}
           onCancel={() => setAsk(null)} onOk={() => { setAsk(null); restore(''); }} />
       ) : null}
+      {ask === 'recover' ? (
+        <Confirm title={tr('backup.recoverTitle')} ok={tr('backup.recoverOk')} body={tr('backup.recoverBody')}
+          onCancel={() => setAsk(null)} onOk={() => { setAsk(null); restore(lastRestored.current, true); }} />
+      ) : null}
       {ask === 'delete' ? (
         <Confirm danger title={tr('backup.deleteTitle')} ok={tr('backup.delete')} body={tr('backup.deleteBody', { when: whenSel() })}
           onCancel={() => setAsk(null)} onOk={() => { setAsk(null); try { backup.remove(sel); } catch (e) { setErr(String(e.message || e)); } }} />
@@ -583,6 +672,7 @@ function Browser({ st }) {
 
 export default function Backup() {
   const st = useBackup();
+  useEffect(() => { backup.status(); }, []);      // somebody looks: lord-server looks at the disk again, and says so if it changed
   const [tab, setTab] = useState(() => (st && st.dest ? 'snapshots' : 'settings'));
   // (0.8.9.6.2) app skins (docs/THEMES-GUIDE.md, "App skins → the shared shapes"): the two tabs as a command bar; the
   // backups, restoring and every setting stay Backup's

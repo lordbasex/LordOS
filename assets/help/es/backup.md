@@ -27,6 +27,10 @@ Copias automáticas de tu carpeta personal.
 - Si se corta en el medio (se desconecta el disco, se apaga el equipo), la próxima sigue desde
   donde quedó.
 - **Exclusiones:** carpetas que no querés copiar. La caché y la Papelera nunca se copian.
+- **Las copias cifradas se revisan** cada vez que las desbloqueás. Si la app dice que algunas no tienen protección (las versiones
+  hasta la 0.8.10.4 podían dejarlas así), hay que hacer una copia nueva, restaurar de las que nombra lo necesario y eliminarlas.
+  Al restaurar quedan afuera los archivos que no estaban protegidos, y la app ofrece recuperarlos en una carpeta aparte: hay que
+  mirarlos antes de usarlos.
 - **Cajas fuertes:** la que está abierta no se copia, porque es un disco en uso. La app dice cuáles son y de cuándo es la
   última copia de cada una. Cerrala antes de la próxima copia. Lo que hay dentro de una caja fuerte abierta tampoco se copia.
 - Corre con tu usuario: no hace falta contraseña de administrador.

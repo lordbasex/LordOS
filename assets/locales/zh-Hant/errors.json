@@ -51,6 +51,8 @@
   "backup.destUnwritable": "無法寫入目的地",
   "backup.interrupted": "已中斷",
   "backup.locked": "備份已加密：請先解鎖",
+  "backup.unprotectedFile": "該檔案在備份中未受保護，因此未還原",
+  "backup.encUnreadable": "無法讀取備份的 encryption.json，不能確定備份是否已加密：不會備份或還原任何內容",
   "backup.noDestination": "請先選擇目的地",
   "backup.noSpace": "目的地沒有剩餘空間",
   "backup.noSuchBackup": "該備份不存在",

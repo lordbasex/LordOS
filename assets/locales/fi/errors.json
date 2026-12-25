@@ -51,6 +51,8 @@
   "backup.destUnwritable": "Kohteeseen ei voi kirjoittaa",
   "backup.interrupted": "Se keskeytyi",
   "backup.locked": "Varmuuskopiot on salattu: avaa ne ensin",
+  "backup.unprotectedFile": "Sitä ei ollut suojattu varmuuskopiossa, joten sitä ei palautettu",
+  "backup.encUnreadable": "Varmuuskopioiden encryption.json-tiedostoa ei voi lukea, joten ei tiedetä, onko ne salattu: mitään ei varmuuskopioida eikä palauteta",
   "backup.noDestination": "Valitse ensin kohde",
   "backup.noSpace": "Kohteessa ei ole tilaa jäljellä",
   "backup.noSuchBackup": "Varmuuskopiota ei ole olemassa",

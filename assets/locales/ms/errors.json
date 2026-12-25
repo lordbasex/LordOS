@@ -51,6 +51,8 @@
   "backup.destUnwritable": "Tidak dapat menulis ke destinasi",
   "backup.interrupted": "Ia telah terganggu",
   "backup.locked": "Sandaran disulitkan: buka kuncinya dahulu",
+  "backup.unprotectedFile": "Fail ini tidak dilindungi dalam sandaran, jadi tidak dipulihkan",
+  "backup.encUnreadable": "encryption.json sandaran tidak dapat dibaca, jadi tidak diketahui sama ada sandaran disulitkan: tiada apa-apa disandarkan atau dipulihkan",
   "backup.noDestination": "Pilih destinasi dahulu",
   "backup.noSpace": "Tiada ruang tinggal pada destinasi",
   "backup.noSuchBackup": "Sandaran itu tidak wujud",
