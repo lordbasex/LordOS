@@ -114,7 +114,8 @@ int kms_gamma_size(Kms *k) { (void)k; return 0; }
 int kms_set_gamma(Kms *k, int n, const uint16_t *r, const uint16_t *g, const uint16_t *b) { (void)k; (void)n; (void)r; (void)g; (void)b; return 0; }
 int kms_dpms(Kms *k, int on) { (void)k; (void)on; return 0; }
 
-static Kms *host_kms(void) { return &card; }
+static int no_card;                     /* another session has the screen */
+static Kms *host_kms(void) { return no_card ? NULL : &card; }
 static int lists;                       /* "display" events: the list sent to the theme again */
 static void host_event(const char *kind, const char *json) { (void)json; if (!strcmp(kind, "display")) lists++; }
 static const DisplayHost host = { .kms = host_kms, .event = host_event };
@@ -140,6 +141,140 @@ static int plan(DisplayPlan *p) {
     display_plan(outs, nouts, p);
     display_resync_done(1, p);
     return p->n;
+}
+
+/* ---- a display turned off in Settings (GitHub #406) ---- */
+static char conf[128];                  /* displays.json */
+static char *file_text(void) {
+    static char buf[8192];
+    FILE *f = fopen(conf, "re");
+    size_t n = f ? fread(buf, 1, sizeof buf - 1, f) : 0;
+    if (f) fclose(f);
+    buf[n] = 0;
+    return buf;
+}
+static void file_write(const char *text) { FILE *f = fopen(conf, "we"); if (f) { fputs(text, f); fclose(f); } }
+/* the entry of one connector in lord.display.list() says what */
+static int listed(const char *connector, const char *what) {
+    char *j = display_list_json(), key[64];
+    snprintf(key, sizeof key, "\"connector\":\"%s\"", connector);
+    char *at = j ? strstr(j, key) : NULL, *end = at ? strstr(at, "\"resolutions\"") : NULL;
+    if (end) *end = 0;
+    int yes = at && strstr(at, what);
+    free(j);
+    return yes;
+}
+
+static void test_off(const char *home) {
+    DisplayPlan p;
+    snprintf(conf, sizeof conf, "%s/.config/lordos/displays.json", home);
+    display_set_lid(0);
+    set_outputs(DRM_MODE_CONNECTOR_eDP, 1, 1, 1);
+    check(plan(&p) == 3 && p.o[p.main].conn == 40, "off: three displays, the panel is the main one");
+    display_take_resync();
+
+    /* turned off: out of the plan, not in the file until it is kept */
+    check(display_set_off(50, 1) == 0 && display_take_resync() == 1, "a display is turned off: a new plan");
+    check(plan(&p) == 2 && !in_plan(&p, 50) && in_plan(&p, 40) && in_plan(&p, 60), "it leaves the plan, the others stay");
+    check(listed("HDMI-A-1", "\"active\":false,\"lidClosed\":false,\"off\":true"), "the list says it is off by choice");
+    check(listed("DP-1", "\"active\":true,\"lidClosed\":false,\"off\":false"), "and only that one");
+    check(!strstr(file_text(), "HDMI-A-1"), "nothing saved before Keep");
+    check(display_set_off(50, 1) != 0, "one already off can't be turned off");
+
+    /* the countdown ran out */
+    check(display_set_off(50, 0) == 0 && display_take_resync() == 1 && plan(&p) == 3, "reverted: it is back");
+    check(display_set_off(50, 0) != 0, "one that is on can't be turned on");
+
+    /* kept, and what comes after: hot-plug, sleep, the lid, a restart */
+    display_set_off(50, 1);
+    display_take_resync();
+    plan(&p);
+    check(display_save(50) == 0 && strstr(file_text(), "\"off\": [\"HDMI-A-1\"]"), "Keep saves its connector");
+    set_outputs(DRM_MODE_CONNECTOR_eDP, 1, 0, 1);
+    display_hotplug();
+    check(plan(&p) == 2, "unplugged while off: the same");
+    set_outputs(DRM_MODE_CONNECTOR_eDP, 1, 1, 1);
+    display_hotplug();
+    check(plan(&p) == 2 && !in_plan(&p, 50), "plugged in again: still off");
+    display_resumed();
+    check(plan(&p) == 2 && !in_plan(&p, 50), "after a sleep: still off");
+    display_detached();
+    display_attached();
+    check(plan(&p) == 2 && !in_plan(&p, 50), "back from the lock screen: still off");
+    display_set_lid(1);
+    check(plan(&p) == 1 && p.o[0].conn == 60, "the lid closed: the external one that is on");
+    display_set_lid(0);
+    check(plan(&p) == 2 && !in_plan(&p, 50), "the lid open: still off");
+    display_init(&host);
+    check(plan(&p) == 2 && !in_plan(&p, 50), "a new session: still off");
+
+    /* never the last one */
+    set_outputs(DRM_MODE_CONNECTOR_eDP, 0, 1, 0);
+    check(plan(&p) == 1 && p.o[0].conn == 50, "the only one connected: the choice is ignored");
+    check(listed("HDMI-A-1", "\"active\":true,\"lidClosed\":false,\"off\":false"), "and it isn't listed as off");
+    check(display_set_off(50, 1) != 0, "and it can't be turned off");
+    set_outputs(DRM_MODE_CONNECTOR_eDP, 1, 1, 0);
+    check(plan(&p) == 1 && p.o[0].conn == 40, "the panel is back: the other one is off again");
+    check(display_set_off(40, 1) != 0, "the last one on can't be turned off");
+    display_set_lid(1);
+    check(plan(&p) == 1 && p.o[0].conn == 40, "the lid closed with the only other one off: the panel stays, as with nothing else connected");
+    check(listed("HDMI-A-1", "\"lidClosed\":false,\"off\":true"), "the other one is off by choice, not by the lid");
+    display_set_lid(0);
+
+    /* every one connected was turned off at some time: all of them show */
+    file_write("{ \"off\": [\"HDMI-A-1\", \"eDP-1\"], \"displays\": {} }");
+    display_init(&host);
+    check(plan(&p) == 2, "both turned off: both show");
+    display_set_lid(1);
+    check(plan(&p) == 1 && p.o[0].conn == 50, "and the lid counts as always");
+    display_set_lid(0);
+    set_outputs(DRM_MODE_CONNECTOR_eDP, 1, 1, 1);
+    check(plan(&p) == 1 && p.o[0].conn == 60, "a third one connected: it alone");
+
+    /* a file with other things in "off" */
+    file_write("{ \"off\": [1, null, \"\", {}, \"AN-UNREASONABLY-LONG-CONNECTOR-NAME-1\", \"DP-1\", \"DP-1\"], \"displays\": {} }");
+    display_init(&host);
+    check(plan(&p) == 2 && !in_plan(&p, 60), "what is no connector is skipped");
+    file_write("{ \"off\": \"DP-1\", \"displays\": {} }");
+    display_init(&host);
+    check(plan(&p) == 3, "an \"off\" that isn't a list is none");
+
+    /* the main display turned off and kept: another one stands in, and it is the main one again when it is on */
+    file_write("{}");
+    display_init(&host);
+    display_take_resync();
+    check(plan(&p) == 3 && p.o[p.main].conn == 40, "the panel is the main one, chosen by nobody");
+    check(display_set_off(40, 1) == 0 && display_take_resync(), "the main one is turned off");
+    check(plan(&p) == 2 && p.o[p.main].conn == 50, "another one stands in");
+    display_save(40);
+    display_init(&host);
+    display_take_resync();
+    check(plan(&p) == 2 && p.o[p.main].conn == 50 && !in_plan(&p, 40), "and in a new session");
+    check(display_set_off(40, 0) == 0 && display_take_resync() && plan(&p) == 3 && p.o[p.main].conn == 40, "on again: the main one again");
+    check(!strstr(file_text(), "\"off\""), "and the file has nothing off, without Keep");
+    display_init(&host);
+    check(plan(&p) == 3 && p.o[p.main].conn == 40, "also in a new session");
+
+    /* the countdown ends while another session has the screen */
+    display_take_resync();
+    check(display_set_off(60, 1) == 0, "off once more");
+    display_take_resync();
+    plan(&p);
+    no_card = 1;
+    check(display_set_off(60, 0) == 0, "turned back on with no card at hand");
+    check(display_set_off(50, 1) != 0, "but none is turned off then");
+    no_card = 0;
+    check(plan(&p) == 3, "it shows when the session is back");
+
+    /* the card refuses the new configuration: what worked before comes back */
+    display_take_resync();
+    display_set_off(50, 1);
+    display_take_resync();
+    display_plan(outs, nouts, &p);
+    display_resync_done(0, &p);
+    check(display_take_resync() == 1 && plan(&p) == 3, "a configuration that fails is undone");
+    check(display_set_off(99, 1) != 0 && display_set_off(99, 0) != 0, "a display that isn't there");
+    unlink(conf);
 }
 
 int main(void) {
@@ -344,6 +479,8 @@ int main(void) {
         display_set_idle(0, 0, 0, 0);
         display_activity(now + 21001);
     }
+
+    test_off(home);
 
     char dir[64];                       /* displays.json is only written on "Keep" */
     snprintf(dir, sizeof dir, "%s/.config/lordos", home);

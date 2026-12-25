@@ -112,8 +112,28 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   licenses page, the paper (abstract, §5.1, §10.1, §10.2 and §10.3), `docs/PAPER-VALIDATION.md`, `docs/ROADMAP.md`,
   `docs/LORDBRIDGE.md` and `docs/ANDROID-IMAGE-PACKAGE.md`.
 
+### Added
+
+- **Mail: Inbox Care by account, a sender's mail to the Trash, the servers and the disk space** (#449, docs/MAIL.md).
+  - **Settings → Inbox Care** has a box for each account. A newsletter two accounts got was one row, with the messages of both added up and
+    the name of neither; now it is a row in each account, with its own count.
+  - **Delete Mail…**, next to Unsubscribe, moves that sender's messages from that account's Inbox to its Trash. It counts them first and
+    says how many are read, flagged or pinned; the button that moves them is the person's alone for Hands. Nothing is deleted for
+    good, Undo puts them back while the page is open, and mail in other folders and accounts isn't touched. An account
+    with no Trash folder doesn't offer it.
+  - **Settings → Accounts** shows each account's servers, to read only: address, port, security and user name.
+  - **Settings → Disk Space**, new: what each account and each of its folders takes on this computer.
+  - In all 36 languages. Not in this change: a local archive, and choosing what to sync on the accounts that don't offer it yet.
+    There is no "unsubscribe from everything": each press contacts one server.
+
 ### Changed
 
+- **Japanese: the word you chose comes first the next time** (#537). The input method remembers the word last chosen for each
+  reading, also with other endings: after 描く, 描き comes first too. Particles and endings stay in hiragana, with the word chosen right
+  after. The list stays on this computer (a file only you can read, at most 4,096 words, not in Backups), and apps can't change it through
+  LordOS. Nothing is remembered from password fields, from a program asking for a password in the Terminal, from a Linux app's
+  private fields, or from an AI agent's typing. Once a safe has been open, new words last until you sign out. Settings → Keyboard has a
+  switch and Forget Learned Words.
 - **The Imager's GitHub workflow pins its actions by commit**, as the hardware report's already did (#635). No published download has
   come from that workflow: they are built in the container of docs/IMAGER.md.
 
@@ -125,6 +145,35 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **The desktop downloads of the LordOS Imager can be built from the repository again.** Its window lacked six names the Imager's
+  screens had come to use since 26 November 2026 (password fields, the app's name, a theme's header), so its build stopped; no published
+  download was affected. A test in `make test` now builds that window and fails when a name or a text is missing. It
+  also speaks Español (España), which it offered but showed in English, and the languages fit in its options.
+- **A new account's settings file is private from the start.** Settings → Users created `~/.config/lordos/settings.json` with mode
+  0644 until the first change of a setting; now 0600. The home folder, which only its owner can open, already kept others out (#638).
+- **Lord Flow: the magnifier of the menu bar is as big as the icons beside it (#589).** It was a letter of the font, about a third
+  smaller than the Wi-Fi, battery and Quick Settings icons, which are drawn. It is drawn now too, in their size and stroke, at
+  every scale. Cube's bar had the same letter and has the same icon now.
+- **The Screenshots toolbar no longer takes the keys of the window in use** (#554, since 0.8.9.5). With the toolbar open, ← and →
+  moved along its icons instead of the caret of the name being typed in Files, and Enter, instead of keeping that name, could take a
+  screenshot or start a recording. Its keys are now its own only while it has the keyboard: right after it opens, until you press
+  outside it, another window comes to the front or a text field takes the focus. A press on the toolbar gives them back
+  (`tests/screenshots_keys_scene.mjs`).
+- **Japanese: a large dictionary of your own no longer loses words** (#646). LordOS read only the first 262,144 entries of
+  `~/.local/share/lordos/ime/SKK-JISYO.L` and dropped the rest without saying so. The dictionaries SKK recommends, merged,
+  have 302,364: 横浜, 和歌山市 and 稚内 were among the ones lost. All of the file is read now, up to 64 MB. The same for a
+  Pinyin dictionary of over 131,072 entries. Settings → Keyboard now says when a dictionary isn't used (too large, not
+  readable, another format) or when some of its words can't be found (entries out of order or repeated). If yours can't be
+  used, the computer's is, instead of none. The dictionary LordOS installs was always read whole.
+- **Web apps: a page's password field is a password field for LordOS too.** `lord-web` presented it as ordinary text, so with the
+  Japanese, Chinese or Korean input method on, a password was composed and its candidates were shown in the clear. Now its keys go
+  straight to the page. LordOS's rule that an AI agent doesn't type in a field that says it is a password one applies there too.
+- **A text field that turns into a password one while it has the focus leaves the input method at once**, not the next time it is used.
+- **A password field that was already waiting for the password takes it from the remote desktop** (#364). With the caret in a
+  password field of LordOS (connecting to a shared folder in Files, Passwords, Settings) before someone connected, what they typed
+  was ignored until they clicked the field. Now the field notices within about half a second; what was typed at the computer until
+  then is emptied. The administrator prompt still takes only this computer's own keyboard, and the remote picture still covers
+  password fields with a dark box and a padlock, without dots: the password is being typed all the same.
 - **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
   sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
   Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty
@@ -294,6 +343,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Documentation
 
+- **Why Chromium and Brave froze with the remote desktop on** (#398, fixed in 0.8.10.3), now reproduced on 0.8.10.1: Settings → Sharing
+  left open was enough, because its relay password field moves the session to the CPU while someone watches (docs/REMOTE.md,
+  docs/GPU.md).
 - **The site and the paper tell what is coming, still marked "in development"** (en, es, pt): safes and copies in Files' page,
   the FAQ ("Can I keep files in an encrypted safe?", "Should I copy or move files to a USB stick?") and the paper's §5; the
   vault's `.kdbx` format and what opened it; what folder sharing hasn't been tried with. `docs/PAPER-VALIDATION.md` has a row
@@ -329,6 +381,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Settings → Displays: a switch to stop using one display (#406).** "Use this display", with two displays on or more. Turned
+  off, a display stays dark, its windows move to another one, and the desktop, the pointer and screenshots go on without it, as
+  if it were unplugged. LordOS asks whether to keep it and turns it on again after 15 seconds without an answer.
+  - It is remembered by the connector, so it stays off after unplugging it, a sleep, closing the lid, locking or signing in again.
+  - There is always a display on: the last one can't be turned off, and if the only one connected was, it is used.
+  - One that is off has its switch in the same page, just below, and comes back at once.
+  - The login and lock screens still show on every display.
 - **Folder sharing: other computers open folders of this one (GitHub #528, in development; ships after 0.8.10.4).**
   Settings → Sharing gains **Folder sharing**, under Remote login. An administrator turns it on, picks a folder of their
   home, says who may read or write it, and sets a sharing password; the page then shows the address other computers open.

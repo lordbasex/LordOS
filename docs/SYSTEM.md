@@ -492,7 +492,8 @@ home folder needs no root, so no new action was added to `admin.c`.
   and opens with `O_NOFOLLOW`; it does not cross into other filesystems (a disk mounted inside the
   home folder) and skips fifos, sockets and devices.
 - **Exclusions:** always `.cache`, `.local/share/Trash`, `.local/share/lordos/apps`,
-  `.local/share/lordos/trash` and `.thumbnails`; the `LordOS-Backups` folder itself when the
+  `.local/share/lordos/trash`, `.thumbnails` and `.local/share/lordos/ime/learned` (the words chosen in the Japanese input
+  method, which stay on this computer); the `LordOS-Backups` folder itself when the
   destination is inside the home folder (by device and inode); and the folders the user adds
   (validated relative paths: no `..`, leading `/` or control characters).
 

@@ -389,6 +389,8 @@ int  away_has(uint32_t uid, int how);
 int  msg_unsub_headers(uint32_t id, const JVal *args, char **lu, char **post);
 void unsub_request(uint32_t id, const JVal *args);           /* "unsubscribe" (on its own thread) */
 void unsub_suggest_request(uint32_t id, const JVal *args);   /* "unsub-suggest" */
+/* diskuse.c (#449): "disk-use", what each mail account and folder takes in the cache; G not held */
+void diskuse_request(uint32_t id);
 int  https_get_accept(const char *url, const char *accept, char **body, size_t *blen, size_t max, char *err, size_t ecap);
 /* domain age (rdap.h, rdapd.c): on when the accounts file says "rdapLookups": true */
 extern int rdap_on;

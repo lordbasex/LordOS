@@ -82,7 +82,8 @@ timer that sleeps until the next change (30 s steps only during the 30-minute fa
   pending): the GPU path stops, heads are modeset, opened or closed (`outputs_apply`, see
   `DISPLAYS.md`), the session takes the new logical space (work areas, windows and Wayland outputs
   follow) and the GPU starts again. If the driver refuses a mode, the previous configuration is
-  restored.
+  restored. A 7th argument turns the display off (`true`) or on again (`false`) instead, and the mode is ignored (#406,
+  `DISPLAYS.md`, "Displays come and go").
 - **"Keep these display settings?"** The system draws the dialog (`DisplayConfirm`, mounted by
   `startShell`, so it works even if Settings is closed) and goes back to the previous mode after
   15 seconds without an answer, as popular desktop systems do.
@@ -175,7 +176,8 @@ timer that sleeps until the next change (30 s steps only during the 30-minute fa
   frame, page flips and scale. Since 0.8.5 each display has a number (the main one is 1); a click on
   a display in the arrangement, or **Identify**, shows that number big on the monitor for a moment;
   a dragged display snaps edge to edge and aligns with the others, and a drop never leaves two
-  displays overlapping or apart (`DISPLAYS.md`, "Numbers, identify and snapping").
+  displays overlapping or apart (`DISPLAYS.md`, "Numbers, identify and snapping"). "Use this display" turns one off, kept by
+  connector; those off are listed below with their switch, and the last one on can't be turned off.
 
   ![Arrangement](displays-arrangement.png)
 

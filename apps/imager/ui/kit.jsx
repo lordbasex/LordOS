@@ -115,11 +115,11 @@ function ToggleLook({ on }) {
 }
 
 // A row of choices (a segmented control that takes part in the focus order)
-export function Choice({ id, options, value, onChange, label, small, fill }) {
+export function Choice({ id, options, value, onChange, label, small, fill, wrap }) {
   const t = useTheme();
   return (
     <View {...platform.a11y({ label, role: 'radiogroup' })}
-      style={{ flexDirection: 'row', backgroundColor: t.control, borderRadius: t.controlRadius + 1, padding: 2, alignSelf: fill ? 'stretch' : 'flex-start' }}>
+      style={{ flexDirection: 'row', ...(wrap ? { flexWrap: 'wrap' } : null), backgroundColor: t.control, borderRadius: t.controlRadius + 1, padding: 2, alignSelf: fill ? 'stretch' : 'flex-start' }}>
       {options.map(([v, text]) => {
         const on = value === v;
         return (

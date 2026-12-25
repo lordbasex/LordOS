@@ -276,7 +276,11 @@ Only this computer's keyboards type into a secret field. Where that would make a
 
 Which kind is asked again when a password field appears, when one is pressed or given the keys, and when the
 on-screen keyboard comes or goes; the login screen asks every second (a keyboard plugged in after it started, or
-someone arriving at the remote desktop, whose keys never reach a secret field). Every password field of the desktop is of the same kind at any moment, and a
+someone arriving at the remote desktop, whose keys never reach a secret field). A `PasswordField` with the keys asks
+with each blink of its caret (530 ms), so one that already had them when someone connected takes theirs without a
+press (GitHub #364); it asks, and isn't told, because an isolated app hears nothing of viewers. The other way round,
+a field that became ordinary stays so until it is pressed or given the keys again: nothing typed is lost when the
+person leaves. The administrator prompt is not a `PasswordField`: it takes only this computer's keyboard. Every password field of the desktop is of the same kind at any moment, and a
 change of kind empties them all.
 
 ## What it guarantees, and what it doesn't

@@ -1502,6 +1502,10 @@ static void outputs_apply(Server *s) {
     int n = kms_outputs(k0->fd, ko, KMS_MAX_OUTPUTS);
     DisplayPlan p;
     display_plan(ko, n, &p);
+    /* one turned off in Settings, or a panel under a closed lid, that the login screen or another session had lit */
+    uint32_t used[OUT_MAX];
+    for (int j = 0; j < p.n; j++) used[j] = p.o[j].conn;
+    if (p.n > 0) kms_off_unused(k0->fd, ko, n, used, p.n);
     kms_outputs_free(ko, n);
     /* nothing changed (a backlight uevent, the same choice again): keep everything as it is */
     const DisplayPlan *cur = display_current();

@@ -457,7 +457,7 @@ settings.subscribe(applyEffects);
 let imeWindow = null;
 const linuxCaret = () => { try { return lord.wayland.textCaret(); } catch (e) { return null; } };
 function linuxIme(id, on) {
-  if (on) { imeWindow = id; ime.attach('linux', linuxCaret, { inline: true }); return; }
+  if (on) { imeWindow = id; ime.attach('linux', linuxCaret, { inline: true, words: 'keep' }); return; }
   if (!imeWindow) return;
   imeWindow = null;
   ime.detach('linux');
