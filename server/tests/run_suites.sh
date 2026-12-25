@@ -273,6 +273,9 @@ EOF
     if have dbus-run-session; then run "webalive-test (a web app that hangs is started again, over a private bus)" dbus-run-session -- build/webalive-test
     else skip "webalive-test" "dbus-run-session"; fi
     run "fsasync-test" build/fsasync-test
+    run "fssave-test (a save on a slow disk, ASan)" build/fssave-test
+    if have setarch; then run "fssave-test (TSan)" setarch -R build/fssave-tsan; else skip "fssave-test (TSan)" "setarch"; fi
+    if have node; then run "saves-model-test (what waits for a file being written; the editor)" node tests/saves_model_test.mjs; fi
     run "fssearch-test" build/fssearch-test
     run "netcache-test" build/netcache-test
     run "droidshare-test" build/droidshare-test
@@ -2128,6 +2131,20 @@ EOF
             ln -sf "$(cd "$(dirname "$f")" && pwd)/$(basename "$f")" "$T/fonts/$(basename "$f")"; done
         run "hb_compare.py (HarfBuzz)" python3 tests/hb_compare.py "$T/fonts" build/shape-test
     else skip "hb_compare.py" "python3 with uharfbuzz (pip install uharfbuzz) and fonts-noto-core/fonts-noto-cjk"; fi
+    # a save on a disk that takes three seconds, and a log out with a file being written (about a minute)
+    SCENE_PRELOAD=build/slowdisk-preload.so SCENE_END=40 sh tests/app_scene_headless.sh fs_slowsave_scene "$T/scene" default en dark restart >"$T/out" 2>&1
+    case $? in
+        0) ok "fs-slowsave-scene (tests/fs_slowsave_scene, headless lord-server)" ;;
+        77) skip "fs-slowsave-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
+        *) bad "fs-slowsave-scene (tests/fs_slowsave_scene, headless lord-server)" ;;
+    esac
+    # a disk that never finishes: the log out ends all the same, and the next sign-in says that a file wasn't saved
+    SLOW_DISK_MS=300000 SCENE_PRELOAD=build/slowdisk-preload.so SCENE_END=75 sh tests/app_scene_headless.sh fs_unsaved_scene "$T/scene" default en dark restart >"$T/out" 2>&1
+    case $? in
+        0) ok "fs-unsaved-scene (tests/fs_unsaved_scene, headless lord-server)" ;;
+        77) skip "fs-unsaved-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
+        *) bad "fs-unsaved-scene (tests/fs_unsaved_scene, headless lord-server)" ;;
+    esac
     # Files' slow second click that renames in place (sdk/slowclick.js), driven as a mouse in a headless lord-server, in
     # every desktop: the icon, list and column views, and the clicks that must not rename (about a minute each)
     for th in default classic workspaces; do

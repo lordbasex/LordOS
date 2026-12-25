@@ -186,9 +186,7 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
     if (!validName(naming)) return;
     const target = `${dir === '/' ? '' : dir}/${naming.trim()}`;
     if (statOf(target)) { setFolderErr(t('shell.picker.folderExists')); return; }
-    try { fs.mkdir(target); } catch (e) { setFolderErr(e.message); return; }
-    endFolderName();
-    go(target);
+    fs.mkdirAsync(target).then(() => { endFolderName(); go(target); }, (e) => setFolderErr(e.message));
   };
   const act = (a) => {
     if (!a) return;

@@ -65,8 +65,9 @@ export function createUndo(onChange = () => {}) {
     },
     // the onDone of transfer / transferAsking / paste (sdk/fileops.js); into: New Folder With Selection's entry
     transfer: transferDone,
-    // way: 'undo' | 'redo' → { none } | { wait, entry } | { refused, path, entry } | { error, entry } | { ok, entry }
-    run(way) {
+    // way: 'undo' | 'redo' → { none } | { wait, entry } | { refused, path, entry } | { error, entry } | { ok, entry }, or
+    // { running } on a slow disk, whose steps run on lord-server's workers: late(answer) at the end, and Undo waits for it
+    run(way, late = () => {}) {
       let entry = way === 'undo' ? nextUndo(h) : nextRedo(h);
       if (!entry) return { none: true };
       if (pending) return { wait: true, entry };
@@ -111,6 +112,26 @@ export function createUndo(onChange = () => {}) {
       const runFrom = (i) => {
         for (; i < p.actions.length; i++) {
           const a = p.actions[i];
+          const step = a.op === 'rename' ? fs.isSlow(a.from) || fs.isSlow(a.to) : fs.isSlow(a.op === 'trash' ? a.path : a.id);
+          if (step) {
+            const done = waitFor();
+            const next = i + 1;
+            const went = () => { if (a.op === 'rename') moveTags(a.from, a.to); ran.push(a); done(); const r = runFrom(next); if (!r.running) late(r); };
+            (async () => {
+              if (a.op === 'rename') return fs.renameAsync(a.from, a.to);
+              if (a.op !== 'trash') return fs.restoreAsync(a.id);
+              if (a.empty) { const n = await fs.listAsync(a.path).then((l) => l.length, () => null); if (n !== 0) throw Object.assign(new Error('notEmpty'), { undoWhy: 'notEmpty' }); }
+              return fs.trashAsync(a.path);
+            })().then(went, (e) => {
+              if (a.op === 'rename' && crossDisk(e)) {
+                moveFileExact(a.from, a.to, ({ items = [] } = {}) => { if (items.length) went(); else { done(); late(finish(new Error('move'))); } });
+                return;
+              }
+              done();
+              late(finish(e));
+            });
+            return { running: true, entry };
+          }
           try {
             if (a.op === 'rename') {
               try { fs.rename(a.from, a.to); } catch (e) {
@@ -122,7 +143,8 @@ export function createUndo(onChange = () => {}) {
                   if (!items.length) { finish(new Error('move')); return; }
                   moveTags(a.from, a.to);
                   ran.push(a);
-                  runFrom(i + 1);
+                  const r = runFrom(i + 1);
+                  if (!r.running && !r.ok) late(r);
                 });
                 return { ok: true, entry, later: true };
               }

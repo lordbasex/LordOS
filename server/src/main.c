@@ -3838,6 +3838,49 @@ static void community_watch(const char *current, double now) {
 
 static unsigned renders_done;          /* frames drawn: a theme switch waits for two (its overlay on screen) */
 
+/* A log out or a change of desktop style waits while a file is being written to a slow disk (fsasync.c), with the desktop alive:
+ * the app that saves gets its answer. At most this long; then it goes on, and what a log out leaves is waited for once
+ * more, off the screen, and told at the next sign-in. */
+#define SAVES_LOGOUT_MS 30000
+#define SAVES_THEME_MS  10000
+#define SAVES_END_MS    20000
+static double saves_since;             /* since when one waits; 0: none does */
+static unsigned saves_bad;             /* the writes that had failed by then */
+static int saves_hold(int asked, double most) {
+    if (!asked) { saves_since = 0; return 0; }
+    if (!saves_since) { saves_since = now_ms(); fsasync_unsaved(&saves_bad); }
+    return fsasync_pending() && now_ms() - saves_since < most;
+}
+/* how many files weren't saved, for sdk/savenotes.js to tell at the next sign-in; 0 takes it away. A number and no name: one of them
+ * may be inside a safe */
+static void unsaved_note(int n) {
+    char path[PATH_MAX];
+    static const char *const up[] = { "/.local", "/.local/state", "/.local/state/lordos" };
+    for (int i = 0; n && i < 3; i++) { snprintf(path, sizeof path, "%s%s", fsops_home(), up[i]); mkdir(path, 0700); }
+    snprintf(path, sizeof path, "%s/.local/state/lordos/unsaved", fsops_home());
+    if (!n) { unlink(path); return; }
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0) return;
+    dprintf(fd, "%d\n", n);
+    fsync(fd);
+    close(fd);
+}
+/* the end of the session, once JavaScript asks for no more. Noted before the wait: a shutdown may end this process in it */
+static void saves_finish(void) {
+    unsigned bad;
+    if (!saves_since) fsasync_unsaved(&saves_bad);
+    double t0 = now_ms();
+    int busy = fsasync_pending(), files = fsasync_unsaved(&bad) + (int)(bad - saves_bad), n = files;
+    if (files) unsaved_note(files);
+    if (busy) {
+        fsasync_finish(SAVES_END_MS);
+        n = fsasync_unsaved(&bad) + (int)(bad - saves_bad);
+        fprintf(stderr, "lord-server: waited %.0f ms for %d change(s) to files still going\n", now_ms() - t0, busy);
+    }
+    if (n != files) unsaved_note(n);
+    if (n) fprintf(stderr, "lord-server: %d file(s) couldn't be saved before the session ended\n", n);
+}
+
 /* 0 if the requested theme is running; -1 if it failed and `current` (the last one that loaded) was put
  * back: the caller keeps `current` then, so a second failed switch never falls back to a refused theme */
 static int switch_theme(const char *current) {
@@ -4433,7 +4476,7 @@ int main(int argc, char **argv) {
     wdog_start();
     wdog_busy(mono_ns());
     community_watch_start(current, now_ms());
-    while (!s.quit && !ui.quit_requested) {
+    while (!s.quit && (!ui.quit_requested || saves_hold(1, SAVES_LOGOUT_MS))) {
         if (!s.greeter) community_watch(current, now_ms());
         if (ui.theme_request[0]) {
             /* two frames first (or 300 ms when none is drawn): the shell's "changing the desktop style" overlay (sdk
@@ -4441,8 +4484,9 @@ int main(int argc, char **argv) {
             static double asked;
             static unsigned asked_renders;
             if (!asked) { asked = now_ms(); asked_renders = renders_done; }
-            if (renders_done - asked_renders >= 2 || now_ms() - asked >= 300) {
+            if ((renders_done - asked_renders >= 2 || now_ms() - asked >= 300) && !saves_hold(1, SAVES_THEME_MS)) {
                 asked = 0;
+                if (!ui.quit_requested) saves_hold(0, 0);
                 char next[sizeof current];
                 snprintf(next, sizeof next, "%s", ui.theme_request);
                 wdog_expect(1);                 /* a theme loads for a second or more by design */
@@ -4714,7 +4758,9 @@ int main(int argc, char **argv) {
             if (twd >= 0 && (delay < 0 || twd < delay)) delay = twd;
         }
         int wait = delay < 0 ? -1 : (int)ceil(delay);
-        if ((wants && (!all_busy(&s) || ahead) && pace <= 0) || ui.quit_requested) wait = 0;
+        if ((wants && (!all_busy(&s) || ahead) && pace <= 0)) wait = 0;
+        /* after this pass the loop ends, or goes on for the files being written: their answer wakes it, and their time runs out */
+        if (ui.quit_requested) wait = !saves_hold(1, SAVES_LOGOUT_MS) ? 0 : wait < 0 || wait > 200 ? 200 : wait;
         if (ui.theme_request[0] && (wait < 0 || wait > 16)) wait = 16;     /* a theme switch waits for its overlay's frames */
         /* a modeset after a dropped flip, still on its thread (kms.h): its answer is looked for every 50 ms */
         for (int i = 0; i < OUT_MAX; i++) if (s.out[i].kms.recover && (wait < 0 || wait > 50)) wait = 50;
@@ -5016,6 +5062,7 @@ int main(int argc, char **argv) {
     safe_ending();                        /* a program that waits for a full disk (safe/safewait.h) couldn't be closed */
     if (!s.greeter) login_end();          /* the next session starts its login apps again (loginonce.h) */
     js_before_exit();                     /* what is open goes to settings.json, marked clean */
+    saves_finish();                       /* the files the apps were writing (lord.fs.writeAsync), before a safe or a disk is let go */
     bgsave_flush(NULL);                   /* every save still on bgsave.c's worker is on the disk before the session ends */
     end_apps = now_ms();
     wl_close_all(LOGOUT_CLOSE_MS);        /* the apps close as if the user did it, before wl_stop() */

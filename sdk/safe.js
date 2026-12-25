@@ -14,6 +14,7 @@ import { spaceOf, spaceFrom, samePlaces, safeNext, safeAt, sidebarSafes, isOpenS
 import { addKind } from './filekinds.js';
 import { userDirs } from './fileparts.jsx';
 import { namesSafe } from './insafe.js';
+import { under } from './savesmodel.js';
 import { CALLS, ASKS, safeApi, safeAppApi, safesAvailable } from './safenative.js';
 
 if (safesAvailable()) addKind('safe', 'safe');        // Files' Kind column and groups; without safes it is any file
@@ -143,8 +144,11 @@ export const safes = {
     }, (e) => { move(path, { type: 'failed', code: e.code }); throw e; });
   },
   close: (path) => {
+    const at = safesState.get()[path]?.mount || '';
     move(path, { type: 'close' });
-    return chain(ask('close', path), () => { move(path, { type: 'closed' }); }, (e) => {
+    // what an app is still writing in it goes first (never for an agent: its call is refused at once, as always)
+    const first = at && !safeRefusesAgent() && fs.savesPending(under(at)) ? fs.afterSaves(under(at), () => ask('close', path)) : ask('close', path);
+    return chain(first, () => { move(path, { type: 'closed' }); }, (e) => {
       move(path, e.code === 'busy' ? { type: 'busy', by: e.by } : { type: 'failed', code: e.code });
       throw e;
     });

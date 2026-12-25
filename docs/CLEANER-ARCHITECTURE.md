@@ -15,7 +15,7 @@ user in categories that hold personal data.
 | Walk a tree | `lord.fs.du`, `list`, `search` | Synchronous on the compositor's thread, no progress or cancel, `du` sums `st_size`, counts hard links twice and crosses mounts |
 | File identity | `lord.fs.stat` | No device, inode, link count or allocated blocks |
 | Volumes | `lord.fs.volumes`, `free` | Only the user's mounts, not `/` or the home folder |
-| Send to the Trash | `trash`, `trashList`, `restore`, `removeFromTrash`, `emptyTrash` | Good. Other disks refuse (`fs.trashOtherDisk`); `emptyTrash` is synchronous |
+| Send to the Trash | `trash`, `trashList`, `restore`, `removeFromTrash`, `emptyTrash` | Good. Other disks refuse (`fs.trashOtherDisk`); `emptyTrash` is synchronous (`emptyTrashAsync` isn't) |
 | Hashing | `pkg/crypto.h` streaming SHA-256, hardware accelerated | Good; no new dependency |
 | Helper lifecycle | `bench/lbrun.c` (one job, thread, poll, kill), `doc/doc.c` (JSON channel, sealed memfds) | Good |
 | Read-only folders in a sandbox | `SandboxHelperCfg.ro_dir_fds` | Covers a whole subtree, with no exclusions |

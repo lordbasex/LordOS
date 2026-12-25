@@ -7,6 +7,7 @@ import { codeError } from './errors.js';
 import { remoteOf } from './mountmodel.js';
 import { createDragPlan } from './dragmodel.js';
 import { compareNames } from './collate.js';
+import { createSaves, onDisk } from './savesmodel.js';
 
 export const home = () => lord.fs.home();
 
@@ -33,7 +34,9 @@ export function useDirectory(path, options) {
 // Contents of a file (max. 8 MB): UTF-8 text or, with { binary: true }, an ArrayBuffer.
 export const read = (path, { binary = false } = {}) => lord.fs.read(path, binary ? 'binary' : 'text');
 
-// Creates or replaces a file (text or ArrayBuffer, up to 32 MB). Keeps the permissions.
+// Creates or replaces a file (text or ArrayBuffer, up to 32 MB). Keeps the permissions. On the interface's thread: for
+// an app's own small files in the home folder. A file whose place the person chose may go to a slow stick, where this
+// held the whole desktop for seconds: writeAsync, or useWrite in a window.
 export const write = (path, data) => lord.fs.write(path, data);
 export const mkdir = (path) => lord.fs.mkdir(path);
 // Move or rename on the same disk (doesn't overwrite). Across disks, move() with a job.
@@ -99,10 +102,21 @@ export const volumes = () => lord.fs.volumes();                // [{ path, name,
 // with a Promise; an error is an Error with `code` and `params` (errors.js). isRemote(path) says which folders need
 // them (from the mount table, without touching the path). Isolated apps without them fall back to the calls above.
 const waiting = new Map();          // req → settle(answer)
+// told of a save that failed with nobody left to say it: (path | null, error). sdk/savenotes.js
+let lost = null;
+export const onSaveLost = (fn) => { lost = fn; };
+const saveLost = (path, e) => { try { if (lost) lost(path, e); } catch (x) { /* the notice only */ } };
 globalThis.__lordFsReply = (req, res) => {
   const done = waiting.get(req);
   if (done) { waiting.delete(req); done(res); }
+  else if (res && res.write && res.error) saveLost(null, codeError(res.error));     // asked before a theme switch
 };
+// What is being changed on a disk now (savesmodel.js): ejecting a disk, closing a safe and logging out wait for it.
+const saves = createSaves();
+const full = (p) => (String(p).startsWith('/') ? String(p) : `${home()}/${p}`);
+const track = (promise, ...paths) => saves.track(promise, ...paths.map(full));
+export const savesPending = (test) => saves.pending(test);
+export const afterSaves = (test, fn, ms) => saves.after(test, fn, ms);
 // Whether any trash holds something, on the workers (#291: the whole list measured every trashed folder on the
 // interface's thread). A Promise of true or false; without lord.fs.trashFullAsync, from trashList().
 export function trashFull() {
@@ -144,9 +158,15 @@ export function listAsync(path, opts) {
   });
 }
 export const statAsync = (path) => later('statAsync', (p) => ({ stat: lord.fs.stat(p) }), path).then((r) => r.stat);
-export const trashAsync = (path) => later('trashAsync', (p) => ({ ok: lord.fs.trash(p) }), path).then(() => true);
+export const trashAsync = (path) => track(later('trashAsync', (p) => ({ ok: lord.fs.trash(p) }), path).then(() => true), path);
+// restore, removeFromTrash and emptyTrash on a worker: a big folder or a slow disk takes its time. The last one's answer is
+// how many went. The last two are refused to an AI agent's input, as those are.
+export const restoreAsync = (id) => track(later('restoreAsync', (p) => ({ ok: lord.fs.restore(p) }), id).then(() => true), id);
+export const removeFromTrashAsync = (id) => track(later('removeFromTrashAsync', (p) => ({ ok: lord.fs.removeFromTrash(p) }), id).then(() => true), id);
+export const emptyTrashAsync = () => track(later('emptyTrashAsync', () => ({ count: lord.fs.emptyTrash() }))
+  .then((r) => { try { lord.sound?.play?.('emptyTrash'); } catch (e) { /* no sound */ } return r.count; }), '/media/');
 export const freeAsync = (path) => later('freeAsync', (p) => lord.fs.free(p), path).then((r) => ({ total: r.total, free: r.free }));
-export const mkdirAsync = (path) => later('mkdirAsync', (p) => ({ ok: lord.fs.mkdir(p) }), path).then(() => true);
+export const mkdirAsync = (path) => track(later('mkdirAsync', (p) => ({ ok: lord.fs.mkdir(p) }), path).then(() => true), path);
 // a folder's size, as du() but walked on a worker (for at most ms, 10 s at most): for a page that shows how much a big
 // folder holds (Settings → Flatpak, Web Apps), which du() would measure while the pointer waits
 export function duAsync(path, ms) {
@@ -200,14 +220,31 @@ export function writeAsync(path, data) {
   if (typeof lord.fs.writeAsync !== 'function') return Promise.resolve().then(() => { lord.fs.write(path, data); return true; });
   let req;
   try { req = lord.fs.writeAsync(path, data); } catch (e) { return Promise.reject(e); }
-  return new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(true))));
+  return track(new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(true)))), path);
+}
+// writeAsync for a window: const write = useWrite(); write(path, data).then(saved, failed). "Saved" is only said when it
+// resolves. A save that fails after the window closed is told in a notification, since the window can't.
+export function useWrite() {
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  return (path, data) => writeAsync(path, data).catch((e) => { if (!alive.current) saveLost(path, e); throw e; });
 }
 export function renameAsync(from, to) {
   if (typeof lord.fs.renameAsync !== 'function') return Promise.resolve().then(() => lord.fs.rename(from, to));
   let req;
   try { req = lord.fs.renameAsync(from, to); } catch (e) { return Promise.reject(e); }
-  return new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(true))));
+  return track(new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(true)))), from, to);
 }
+// one Async call for each of many paths, four at a time (lord-server takes 256 requests and refuses more): the answers in order
+export async function forEachPath(paths, call) {
+  const out = [];
+  let i = 0;
+  const next = async () => { while (i < paths.length) { const k = i++; out[k] = await call(paths[k]); } };
+  await Promise.all([next(), next(), next(), next()]);
+  return out;
+}
+// where a change may take its time: a network or cloud folder, or a disk that can be taken out
+export const isSlow = (path) => !!path && (onDisk(full(path)) || isRemote(path));
 // the mount table, read at most once a second (a string match per question after that: Files asks per row)
 let mounts = null, mountsAt = 0;
 export function isRemote(path) {
@@ -217,8 +254,7 @@ export function isRemote(path) {
     try { mounts = lord.fs.mounts(); } catch (e) { mounts = []; }
     mountsAt = now;
   }
-  const full = path.startsWith('/') ? path : `${home()}/${path}`;
-  return remoteOf(full, mounts);
+  return remoteOf(full(path), mounts);
 }
 
 // ---- folder changes (lord.fs.watch, server/src/fswatch.c; read-only) ----

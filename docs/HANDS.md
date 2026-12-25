@@ -312,7 +312,7 @@ such window to **one** agent; the agent fills it in, the person presses its fina
   a final item from an agent's ↓ and Space or Enter (`agentRefused`). `lord.webapps.setPermission` and
   `setUserAgent` are on `hands_native_guard`'s list too, as `perms.set` is.
 - **Final steps outside a lent window too**: emptying the Trash and deleting from it for good refuse an agent's input
-  natively (`fs.emptyTrash`, `fs.removeFromTrash`, `clean.emptyTrash` on `hands_native_guard`'s list: Files' Trash and
+  natively (`fs.emptyTrash`, `fs.removeFromTrash`, their Async forms, `clean.emptyTrash` on `hands_native_guard`'s list: Files' Trash and
   its skin's button, the Dock's Trash menu, the Cleaner), and Files ignores an agent's Delete in the Trash and Empty
   Trash; a `FilePicker` with `finalPick` (Backups' destination and exclusions, which save at once) has a final Choose
   and never picks on an agent's double click or Enter. Also final: Backups' Pause/Resume, the VPN sign-in's Cancel (it

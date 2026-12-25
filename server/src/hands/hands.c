@@ -465,7 +465,7 @@ int hands_native_guard(const char *name) {
         "hands.hideCursor",
         /* (security review of handoff v2) emptying the Trash and deleting from it for good: the person's own, whatever
          * path the agent's input took (Files' Trash and its skin, the Dock's Trash menu, the Cleaner) */
-        "fs.emptyTrash", "fs.removeFromTrash", "clean.emptyTrash",
+        "fs.emptyTrash", "fs.removeFromTrash", "fs.emptyTrashAsync", "fs.removeFromTrashAsync", "clean.emptyTrash",
         "session.power",
         /* (security scan 0.8.9.6.2, F1) a capture or a recording of the whole screen: Hands' own Screenshot is the agent's,
          * with the system band, handsDeny nodes and what is outside its allowlist painted black */
