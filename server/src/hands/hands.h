@@ -81,6 +81,7 @@
 #define HANDS_TURN_F_LEND     1u        /* Handoff2 flags: ask the person to lend the window ("Let Claude prepare this window") */
 #define HANDS_TURN_F_PICTURE  2u        /* show a picture of the window (as the agent may see it) with the marker drawn on it */
 #define HANDS_TURN_F_ALL      3u
+#define HANDS_DROID_SEEN      1280      /* an Android window as the person was asked about it (what is compared before the press) */
 #define HANDS_PIC_MAXDIM      360       /* the picture's longest side */
 #define HANDS_MARK_R          26.0      /* a marker on a bare point: its radius */
 /* A lent window (2026-11-28, approved by the maintainer; docs/HANDS.md "Preparing a window", AGENTS.md): the person's tap on

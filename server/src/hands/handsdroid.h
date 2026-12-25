@@ -14,6 +14,10 @@
 #include <stdint.h>
 
 #define HDR_PKG_MAX   200                   /* droid/droidshare.h DSH_PKG_MAX */
+#define HDR_TILE_ALL   32            /* hdr_same_picture: no tile may change by more than half (pixels a side), */
+#define HDR_TILE_POINT 16            /* the whole picture and the part around a point, */
+#define HDR_PART_ALL   200           /* and in all at most one pixel in so many */
+#define HDR_PART_POINT 50
 #define HDR_ALWAYS    24                    /* "Always for this app" kept at most (handsgrant.h) */
 #define HDR_OPEN      16                    /* windows allowed while they stay open, at most */
 #define HDR_REFUSED_MS 600000.0             /* "Not now" holds for that window and connection this long */

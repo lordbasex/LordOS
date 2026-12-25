@@ -249,6 +249,7 @@ static int pointer_at(double *x, double *y) { *x = 600; *y = 500; return 1; }
 static int node_flags(int node) { return node > 0 && node < 1200 ? flags_of[node] : 0; }
 static void grant_mark(const int *ids, int n) { marks_n = n; marks_first = n > 0 ? ids[0] : 0; }
 static int pics, pic_fail, pic_node, pic_sheet[4];
+static int pic_change_at, pic_change_to[4];     /* the window changes at the nth look from now: to that sheet */
 static uint8_t *pic(int node, double x, double y, double w, double h, int maxdim, const int *black, int nblack,
                     const int *also, int nalso, int *iw, int *ih, char *meta, size_t metan) {
     (void)node; (void)black; (void)nblack; (void)also; (void)nalso; (void)maxdim;
@@ -259,6 +260,7 @@ static uint8_t *pic(int node, double x, double y, double w, double h, int maxdim
     snprintf(meta, metan, "{\"x\":%.0f,\"y\":%.0f,\"w\":%.0f,\"h\":%.0f,\"width\":100,\"height\":50}", x, y, w, h);
     uint8_t *p = calloc(100 * 50, 3);
     /* what the window draws now: a sheet that covers part of it (pic_sheet: x0 y0 x1 y1 in the picture) */
+    if (pic_change_at && --pic_change_at == 0) memcpy(pic_sheet, pic_change_to, sizeof pic_sheet);
     for (int py = pic_sheet[1]; p && py < pic_sheet[3]; py++) memset(p + (py * 100 + pic_sheet[0]) * 3, 200, (size_t)(pic_sheet[2] - pic_sheet[0]) * 3);
     return p;
 }
@@ -5522,6 +5524,16 @@ static void droid(void) {
     {
         uint8_t a[30 * 20 * 3] = { 0 }, b[30 * 20 * 3] = { 0 };
         CHECK(hdr_same_picture(a, b, 30, 20, 15, 10, 5) && !hdr_same_picture(a, b, 30, 20, NAN, 0, 5) && !hdr_same_picture(a, b, 30, 20, 500, 0, 5) && !hdr_same_picture(NULL, b, 30, 20, 1, 1, 5), "the picture check: same, no place, no picture");
+        /* a caret passes; a small solid thing, a line of new words and a sheet don't */
+        static uint8_t p[400 * 300 * 3], q[400 * 300 * 3];
+        for (int y = 100; y < 124; y++) memset(q + (y * 400 + 200) * 3, 255, 2 * 3);
+        CHECK(hdr_same_picture(p, q, 400, 300, 200, 110, 40) && hdr_same_picture(p, q, 400, 300, 0, 0, 0), "a blinking caret passes, around it and in the whole window");
+        for (int y = 100; y < 112; y++) for (int x = 190; x < 230; x += 2) memset(q + (y * 400 + x) * 3, 255, 3);
+        CHECK(!hdr_same_picture(p, q, 400, 300, 200, 110, 40), "a label that became another under the click doesn't");
+        memset(q, 0, sizeof q);
+        for (int y = 64; y < 96; y++) memset(q + (y * 400 + 64) * 3, 200, 32 * 3);
+        CHECK(!hdr_same_picture(p, q, 400, 300, 0, 0, 0), "a small button that came up, less than a hundredth of the window, doesn't for keys");
+        CHECK(hdr_same_picture(p, q, 400, 300, 300, 250, 20), "and far from a click it does");
         for (int i = 0; i < 30 * 10 * 3; i++) b[i] = 90;
         CHECK(!hdr_same_picture(a, b, 30, 20, 15, 10, 5) && hdr_same_picture(a, b, 30, 20, 15, 18, 3) && !hdr_same_picture(a, b, 30, 20, 0, 0, 0), "changed under the click, not beside it");
     }
@@ -5708,9 +5720,101 @@ static void droid(void) {
     CHECK(waits_for(":a.4", &ml) && st_has("\"whole\":false") && !hands_approve_app(ap_id(), HANDS_DA_OPEN, 1), "long text first: the app is asked for, and the prompt says it isn't whole");
     run_yes();
     CHECK(typed == t0 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_POLICY, "a yes to the app types nothing the person didn't see");
+    /* (security review, 2026-12-25, 1) whatever the yes says of the next actions, the one that wasn't shown never runs */
+    static const int hows[] = { HANDS_DA_OPEN, HANDS_DA_ALWAYS };
+    for (int i = 0; i < 2; i++) {
+        droid_win_set(0, WA, 40 + i, 100, 100, 400, 200); droid_kb = 40 + i;
+        hands_droid_set(1, 1, NULL, 0);
+        t0 = typed; dn = done_n;
+        CHECK(waits_for(":a.4", &ml) && st_has("\"whole\":false") && !hands_approve_app(ap_id(), hows[i], 0), "long text first, the yes without asking each time (%d)", i);
+        run_yes();
+        CHECK(typed == t0 && done_n == dn + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_POLICY, "types nothing (typed %d)", typed - t0);
+        CHECK(goes(":a.4", &ml) && typed > t0, "sent again, under the yes the person gave the app, it goes");
+    }
+    hands_droid_set(1, 1, NULL, 0);
+    droid_win_set(0, WA, 42, 100, 100, 400, 200); droid_kb = 42;
     pic_fail = 1;
-    CHECK(refused_with(":a.4", &cl, HANDS_WHY_APPROVAL) && !ap_id(), "no picture: a click isn't asked about");
+    CHECK(refused_with(":a.4", &cl, HANDS_WHY_APPROVAL) && refused_with(":a.4", &ty, HANDS_WHY_APPROVAL) && refused_with(":a.4", &ky, HANDS_WHY_APPROVAL) && refused_with(":a.4", &sc, HANDS_WHY_APPROVAL) && !ap_id(),
+          "no picture: nothing is asked about, a click, a text, a key or a scroll");
     pic_fail = 0;
+    /* (3) the picture can't be made any more when the yes comes: no */
+    HandsReq *each[] = { &cl, &ty, &ky, &dr, &sc };
+    CHECK(waits_for(":a.4", &cl) && !hands_approve_app(ap_id(), HANDS_DA_OPEN, 1), "the app allowed, each action asked");
+    run_yes();
+    for (int i = 0; i < 4; i++) {
+        CHECK(waits_for(":a.4", each[i]) && !hands_approve_answer(ap_id(), 1), "asked");
+        pic_fail = 1;
+        b0 = buttons; t0 = typed; int k0 = keys;
+        run_yes();
+        CHECK(done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL && buttons == b0 && typed == t0 && keys == k0, "input %d without a picture to compare: refused", i);
+        pic_fail = 0;
+    }
+    /* keys and text: a small thing anywhere in the window is a change */
+    for (int i = 1; i < 3; i++) {
+        CHECK(waits_for(":a.4", each[i]) && !hands_approve_answer(ap_id(), 1), "asked");
+        pic_sheet[0] = 64; pic_sheet[1] = 0; pic_sheet[2] = 84; pic_sheet[3] = 10;       /* 4 % of it */
+        t0 = typed; int k0 = keys;
+        run_yes();
+        CHECK(done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL && typed == t0 && keys == k0, "a small sheet came up before the keys (%d): refused", i);
+        memset(pic_sheet, 0, sizeof pic_sheet);
+    }
+    /* (2) human mode: the picture changes between the yes and the press, at each look of the way */
+    hands_motion(HANDS_MODE_HUMAN, 0);
+    for (int i = 0; i < 4; i++) for (int at = 1; at <= 3; at++) {
+        CHECK(waits_for(":a.4", each[i]) && !hands_approve_answer(ap_id(), 1), "asked in human mode");
+        b0 = buttons; t0 = typed; dn = done_n;
+        run_yes();                                          /* the first look passes, the cursor sets off (keys: they go now) */
+        if (each[i]->call == HANDS_C_KEY) { CHECK(done_rc == HANDS_OK, "a key has no way to go"); break; }
+        static const int sheet[4] = { 5, 5, 95, 45 };
+        memcpy(pic_change_to, sheet, sizeof sheet);
+        pic_change_at = at;
+        run_ms(8000);
+        int looks = pic_change_at;                          /* 0: that look happened */
+        pic_change_at = 0;
+        memset(pic_sheet, 0, sizeof pic_sheet);
+        if (looks) CHECK(done_rc == HANDS_OK, "no such look: it went as shown (%d, %d)", i, at);
+        else CHECK(done_n == dn + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL && buttons == b0 && typed == t0, "input %d: the window changed at look %d on the way: nothing pressed (%s)", i, at, hands_why_word(done_why));
+        if (at == 1 && each[i]->call == HANDS_C_POINTER) CHECK(!looks, "at least one look comes after the cursor set off (%d)", i);
+    }
+    /* unchanged, the same go; what the action itself changes doesn't stop it */
+    for (int i = 0; i < 4; i++) {
+        if (each[i]->call == HANDS_C_KEY) continue;
+        CHECK(waits_for(":a.4", each[i]) && !hands_approve_answer(ap_id(), 1), "asked in human mode");
+        run_yes();
+        run_ms(8000);
+        CHECK(done_rc == HANDS_OK, "input %d goes when nothing changed (%s)", i, hands_why_word(done_why));
+    }
+    CHECK(waits_for(":a.4", &ty) && !hands_approve_answer(ap_id(), 1), "text once more");
+    t0 = typed;
+    run_yes();
+    for (int i = 0; i < 160 && typed == t0; i++) run_ms(50);
+    pic_sheet[0] = 5; pic_sheet[1] = 5; pic_sheet[2] = 95; pic_sheet[3] = 45;
+    run_ms(8000);
+    CHECK(typed == t0 + 4 && done_rc == HANDS_OK, "text in half: the app drew what it got, the rest goes");
+    memset(pic_sheet, 0, sizeof pic_sheet);
+    /* the window taken by another app between the press and the release of a drag: it isn't dropped there */
+    CHECK(waits_for(":a.4", &dr) && !hands_approve_answer(ap_id(), 1), "a drag");
+    b0 = buttons;
+    run_yes();
+    for (int i = 0; i < 160 && buttons == b0; i++) run_ms(20);
+    CHECK(buttons == b0 + 1, "pressed");
+    droids[1] = droids[0];
+    droid_win_set(0, "org.other.app", 60, 250, 200, 250, 100); droid_kb = 60;
+    run_ms(8000);
+    CHECK(done_rc == HANDS_E_REFUSED && buttons == b0 + 2, "another app came over the drop's place: refused, the button let go where the drag began (%s)", hands_why_word(done_why));
+    memset(&droids[1], 0, sizeof droids[1]);
+    /* a scroll that was the first action, in human mode: another app under it half-way */
+    droid_win_set(0, WA, 61, 100, 100, 400, 200); droid_kb = 61;
+    sc.amount = 8;
+    CHECK(waits_for(":a.4", &sc) && !hands_approve_app(ap_id(), HANDS_DA_OPEN, 1), "a scroll first");
+    run_yes();
+    run_ms(8000);
+    CHECK(done_rc == HANDS_OK, "scrolls (%s)", hands_why_word(done_why));
+    /* set_value has no ref in an Android window; a node of it is refused, never asked */
+    hands_motion(HANDS_MODE_MACHINE, 0);
+    HandsReq sv = { .call = HANDS_C_SETVALUE, .ref = "ref_1", .text = "x", .text_len = 1 };
+    { int w2 = 0; clock_ms += 5000; int src = call(":a.4", &sv, &w2); CHECK(src == HANDS_E_REFUSED && !ap_id(), "set_value: refused, never asked (%s)", hands_why_word(w2)); }
+    droid_win_set(0, WA, 33, 100, 100, 400, 200); droid_kb = 33;
     /* human mode: the same questions, and the window looked at again when the glide arrives */
     droid_win_set(0, WA, 33, 100, 100, 400, 200); droid_kb = 33;
     hands_motion(HANDS_MODE_HUMAN, 0);

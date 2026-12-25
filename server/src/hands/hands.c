@@ -1103,6 +1103,17 @@ static struct {
 /* the call a record is written for now: its request, its connection, when it came and the last event then */
 static struct { int have; const HandsReq *r; const char *bus; double t0; unsigned long long ev0; int approval; } RC;
 
+/* an Android window as the person was shown it: its picture (the same black areas as a screenshot), its scale, and where
+ * the action lands (px, py on the desktop; a drag's end x2, y2; keys: nowhere, the whole window) */
+typedef struct {
+    int on, begun, pointer, drag;
+    HandsDroid d;
+    uint8_t *snap;
+    int w, h;
+    double sx, sy;                      /* the picture's pixels for one of the desktop's */
+    double px, py, x2, y2;
+} DroidSeen;
+static void seen_drop(DroidSeen *v) { free(v->snap); memset(v, 0, sizeof *v); }
 /* An approval waiting for the person (level approve, a danger call; hands.h): one at a time. The call is kept whole
  * (its text owned) and runs, through every gate again, only on the person's yes (hands_approve_answer, their own
  * input); a no, HANDS_APPROVE_MS without an answer, Stop, the panic key, the lock, the switch or the agent leaving
@@ -1129,14 +1140,17 @@ static struct {
      * to the app isn't one to it */
     int what, how, keep_ask, unshown;
     HandsDroid d;
-    uint8_t *snap, *pic;
+    DroidSeen seen;
+    uint8_t *pic;
     int picw, pich;
     unsigned picseq;
-    double psx, psy;                    /* the picture's pixels for one of the desktop's */
-    double px, py;                      /* where the click, the drag's start or the wheel lands, on the desktop */
 } A;
+/* What the person saw when they allowed the action that runs now (S.approved == 1): droid_risk compares it with what is
+ * there at every gate until the action's first press, key or wheel step (begun: from then on the window changes because
+ * of the action itself, and only its number, its package and its being in front are checked) */
+static DroidSeen V;
 enum { HANDS_ASK_TEXT = 0, HANDS_ASK_APP, HANDS_ASK_ACT };
-static void approve_free(void) { free(A.snap); free(A.pic); A.snap = A.pic = NULL; }
+static void approve_free(void) { seen_drop(&A.seen); free(A.pic); A.pic = NULL; }
 static int approve_seq;
 static unsigned pic_seq;
 static void approve_end(int rc, int why, int reply);
@@ -1400,6 +1414,7 @@ static void target_clear(void) { S.tr = 0; S.dr.is = 0; S.ask_what = HANDS_ASK_T
 /* HANDS_E_APPROVE: never sent: the level asks the person before this call goes on (hands_call starts the wait) */
 #define HANDS_E_APPROVE (-14)
 static int droid_risk(int *why);
+static int droid_unchanged(const DroidSeen *v);
 static void droid_prune(void);
 /* after the gates let an input through: its risk with what it lands on against the connection's level */
 static int risk_gate(int *why) {
@@ -2616,6 +2631,8 @@ static int droid_risk(int *why) {
     int ask = 1, ok = droid_allowed(&ask);
     if (ok < 0) { *why = HANDS_WHY_DROID_APP; return HANDS_E_REFUSED; }
     if (!S.dr.front) { *why = HANDS_WHY_DROID_BEHIND; return HANDS_E_REFUSED; }
+    /* and for what the picture showed: looked at again at every gate, the last one right before the press or the first key */
+    if (S.approved == 1 && !V.begun && !droid_unchanged(&V)) { *why = HANDS_WHY_APPROVAL; return HANDS_E_REFUSED; }
     *why = 0;
     if (S.approved == 1) return HANDS_OK;
     /* a middle click pastes what the person can't be shown, and set_value has no control there: never asked */
@@ -2907,6 +2924,7 @@ static int do_key(const HandsReq *r, int *why) {
             pulse();
             if (hands_paste_chord(&c[i]) && S.h->clip_sensitive && S.h->clip_sensitive()) { *why = HANDS_WHY_SENSITIVE_CLIP; rc = HANDS_E_REFUSED; break; }
             inject_begin();
+            V.begun = 1;
             int kr = S.h->key(&c[i]);
             int dr = inject_end(why);
             if (kr == -2) { *why = HANDS_WHY_SENSITIVE_CLIP; rc = HANDS_E_REFUSED; }
@@ -2943,6 +2961,7 @@ static int do_type(const HandsReq *r, int *why) {
         size_t end = off;
         while (end < n && t[end] != '\n' && t[end] != '\t') end++;
         inject_begin();
+        V.begun = 1;
         int w = end > off ? S.h->type(t + off, end - off) : 0;
         int dw = 0;
         if (inject_end(&dw) && !w) w = dw;
@@ -3174,6 +3193,7 @@ static void plan_end(int rc, int why, const char *out, int reply) {
     double prt0 = S.P.rt0;
     unsigned long long prev0 = S.P.rev0;
     memset(&S.P, 0, sizeof S.P);
+    if (approved == 1) seen_drop(&V);
     Client *k = client_of(bus);
     if (!rc && k) { k->actions++; tell(); }
     /* asked for in the middle of an action already begun: there is no going back to ask, it stops here */
@@ -3266,6 +3286,7 @@ static void plan_act(double t) {
             S.P.dr0 = d0;
             S.P.tx = g.x;                       /* where it began: a drop refused goes back there */
             S.P.ty = g.y;
+            V.begun = 1;
             S.P.held = 1;                       /* first: a plan ended by the press itself still lets the button go */
             inject_begin();
             S.h->move(g.x, g.y);
@@ -3974,6 +3995,7 @@ static void plan_step(void) {
         wheel_of(S.P.r.dir, S.P.steps[S.P.step], &dx, &dy);
         inject_begin();
         S.h->move(g.x, g.y);
+        V.begun = 1;
         S.h->wheel(dx, dy);
         rc = inject_end(&why);
         S.last_agent = now();
@@ -4009,6 +4031,7 @@ static void plan_step(void) {
         int w = 0, dw = 0;
         unsigned char ch = (unsigned char)s[off];  /* the text is the plan's: freed if the delivery ends it */
         inject_begin();
+        V.begun = 1;
         if (s[off] == '\n' || s[off] == '\t') {
             HandsChord c = { 0 };
             c.code = s[off] == '\n' ? KEY_ENTER : KEY_TAB;
@@ -4379,13 +4402,13 @@ static int droid_askable(const HandsReq *r) {
     for (int i = 0; i < n; i++) if (!chord_listed(&c[i])) return 0;
     return 1;
 }
-/* the Android window as the agent's own screenshot shows it (the same black areas), small; sx, sy its scale. malloc'd */
-static uint8_t *droid_shot(const HandsDroid *d, int *iw, int *ih, double *sx, double *sy) {
+/* the Android window as the agent's own screenshot shows it (the same black areas), its longest side at most maxdim; sx, sy its scale. malloc'd */
+static uint8_t *droid_shot(const HandsDroid *d, int maxdim, int *iw, int *ih, double *sx, double *sy) {
     static int black[HANDS_BLACK_MAX];
     int nblack = 0, why = 0;
     char meta[256] = "";
     if (!S.h->pic || d->node <= 0 || d->w < 1 || d->h < 1 || blackout(black, HANDS_BLACK_MAX, &nblack, &why)) return NULL;
-    uint8_t *rgb = S.h->pic(d->node, d->x, d->y, d->w, d->h, HANDS_PIC_MAXDIM, black, nblack, NULL, 0, iw, ih, meta, sizeof meta);
+    uint8_t *rgb = S.h->pic(d->node, d->x, d->y, d->w, d->h, maxdim, black, nblack, NULL, 0, iw, ih, meta, sizeof meta);
     if (!rgb || *iw < 1 || *ih < 1 || *iw > 4096 || *ih > 4096) { free(rgb); return NULL; }
     double w = d->w, h = d->h;
     JDoc m;
@@ -4399,30 +4422,30 @@ static uint8_t *droid_shot(const HandsDroid *d, int *iw, int *ih, double *sx, do
     return rgb;
 }
 /* a desktop point in that picture (its left and top edge at the desktop's when the window starts outside it) */
-static void droid_pt(double x, double y, double *px, double *py) {
-    *px = (x - (A.d.x > 0 ? A.d.x : 0)) * A.psx;
-    *py = (y - (A.d.y > 0 ? A.d.y : 0)) * A.psy;
+static void droid_pt(const DroidSeen *v, double x, double y, double *px, double *py) {
+    *px = (x - (v->d.x > 0 ? v->d.x : 0)) * v->sx;
+    *py = (y - (v->d.y > 0 ? v->d.y : 0)) * v->sy;
 }
-#define DROID_LOOK_R 40.0               /* what is compared again around a click: desktop pixels each way */
-/* the window is as it was when the person was asked: there, the same app, the same place, and the same picture around
- * where the click lands (keys: all of it). A permission question that came up meanwhile is drawn in the same window */
-static int droid_unchanged(void) {
+#define DROID_LOOK_R 40.0               /* what is compared around a click: desktop pixels each way */
+/* the window is as the person saw it: there, the same app, the same place, and the same picture around where the click
+ * lands (both ends of a drag; keys and text: all of it). A permission question that came up meanwhile is drawn in the
+ * same window. No picture: no */
+static int droid_unchanged(const DroidSeen *v) {
     HandsDroid d;
     memset(&d, 0, sizeof d);
-    if (!S.h->droid_win || !S.h->droid_win(A.d.win, &d) || strcmp(d.pkg, A.d.pkg)) return 0;
-    if (d.x != A.d.x || d.y != A.d.y || d.w != A.d.w || d.h != A.d.h) return 0;
-    if (!A.snap) return A.r.call != HANDS_C_POINTER;
+    if (!v->on || !v->snap || !S.h->droid_win || !S.h->droid_win(v->d.win, &d) || strcmp(d.pkg, v->d.pkg)) return 0;
+    if (d.x != v->d.x || d.y != v->d.y || d.w != v->d.w || d.h != v->d.h) return 0;
     int w = 0, h = 0;
     double sx, sy, px, py;
-    uint8_t *now_ = droid_shot(&d, &w, &h, &sx, &sy);
-    int same = now_ && w == A.picw && h == A.pich;
-    if (same && A.r.call == HANDS_C_POINTER) {
-        double r = DROID_LOOK_R * (A.psx < A.psy ? A.psx : A.psy);
+    uint8_t *now_ = droid_shot(&d, HANDS_DROID_SEEN, &w, &h, &sx, &sy);
+    int same = now_ && w == v->w && h == v->h;
+    if (same && v->pointer) {
+        double r = DROID_LOOK_R * (v->sx < v->sy ? v->sx : v->sy);
         if (r < 6) r = 6;
-        droid_pt(A.px, A.py, &px, &py);
-        same = hdr_same_picture(A.snap, now_, w, h, px, py, r);
-        if (same && A.r.action == HANDS_P_DRAG) { droid_pt(A.r.x2, A.r.y2, &px, &py); same = hdr_same_picture(A.snap, now_, w, h, px, py, r); }
-    } else if (same) same = hdr_same_picture(A.snap, now_, w, h, 0, 0, 0);
+        droid_pt(v, v->px, v->py, &px, &py);
+        same = hdr_same_picture(v->snap, now_, w, h, px, py, r);
+        if (same && v->drag) { droid_pt(v, v->x2, v->y2, &px, &py); same = hdr_same_picture(v->snap, now_, w, h, px, py, r); }
+    } else if (same) same = hdr_same_picture(v->snap, now_, w, h, 0, 0, 0);
     free(now_);
     return same;
 }
@@ -4445,22 +4468,25 @@ static int approve_start(const char *bus, const HandsReq *r) {
     if (what) {
         A.unshown = !whole;
         A.d = S.dr;
-        A.px = S.dr_x;
-        A.py = S.dr_y;
-        double sx = 0, sy = 0, px, py;
-        A.snap = droid_shot(&A.d, &A.picw, &A.pich, &sx, &sy);
-        A.psx = sx;
-        A.psy = sy;
-        size_t pn = (size_t)A.picw * (size_t)A.pich * 3;
-        A.pic = A.snap ? malloc(pn) : NULL;
-        /* a click the person can't be shown is not asked about */
-        if (!A.pic && r->call == HANDS_C_POINTER) { approve_free(); return -1; }
-        if (A.pic) {
-            memcpy(A.pic, A.snap, pn);
-            if (r->call == HANDS_C_POINTER || r->call == HANDS_C_SCROLL) { droid_pt(A.px, A.py, &px, &py); hands_pic_ring(A.pic, A.picw, A.pich, px, py, 11); }
-            if (r->call == HANDS_C_POINTER && r->action == HANDS_P_DRAG) { droid_pt(r->x2, r->y2, &px, &py); hands_pic_ring(A.pic, A.picw, A.pich, px, py, 6); }
-            A.picseq = ++pic_seq;
-        }
+        DroidSeen *v = &A.seen;
+        v->d = S.dr;
+        v->pointer = r->call == HANDS_C_POINTER || r->call == HANDS_C_SCROLL;
+        v->drag = r->call == HANDS_C_POINTER && r->action == HANDS_P_DRAG;
+        v->px = S.dr_x; v->py = S.dr_y; v->x2 = r->x2; v->y2 = r->y2;
+        v->snap = droid_shot(&A.d, HANDS_DROID_SEEN, &v->w, &v->h, &v->sx, &v->sy);
+        size_t pn = (size_t)v->w * (size_t)v->h * 3;
+        A.pic = v->snap ? malloc(pn) : NULL;
+        /* what the person can't be shown is not asked about, a click or a key */
+        if (!A.pic) { approve_free(); return -1; }
+        v->on = 1;
+        A.picw = v->w;
+        A.pich = v->h;
+        memcpy(A.pic, v->snap, pn);
+        double k = v->w > v->h ? v->w : v->h, px, py;
+        k = k > HANDS_PIC_MAXDIM ? k / HANDS_PIC_MAXDIM : 1;        /* the rings are seen in the prompt's small picture too */
+        if (v->pointer) { droid_pt(v, v->px, v->py, &px, &py); hands_pic_ring(A.pic, A.picw, A.pich, px, py, 11 * k); }
+        if (v->drag) { droid_pt(v, v->x2, v->y2, &px, &py); hands_pic_ring(A.pic, A.picw, A.pich, px, py, 6 * k); }
+        A.picseq = ++pic_seq;
     }
     if (r->text) {
         A.text = malloc(r->text_len + 1);
@@ -4578,7 +4604,9 @@ static void approve_run(void) {
     Client *k = client_of(bus);
     int kind = k ? k->kind : HANDS_K_OTHER, level = level_of(k);
     /* what the person was shown is still what is there (the window, its place, the picture around the click) */
-    int moved = what && !unshown && !droid_unchanged();
+    seen_drop(&V);
+    if (what && !unshown) { V = A.seen; memset(&A.seen, 0, sizeof A.seen); }
+    int moved = what && !unshown && !droid_unchanged(&V);
     approve_free();
     memset(&A, 0, sizeof A);
     if (what == HANDS_ASK_APP && k && S.on && k->st == CS_GRANTED) {
@@ -4595,16 +4623,19 @@ static void approve_run(void) {
     else {
         target_clear();
         ctx_set(bus, r.call, r.action);
-        S.approved = !unshown;              /* an action the prompt couldn't show whole: the yes was to the app only */
+        S.approved = !unshown;
         memcpy(S.a_win, win, sizeof S.a_win);
         S.a_dr = ad;
-        if (moved) { S.tr = atr; snprintf(S.t_app, sizeof S.t_app, "%.*s", HANDS_ID_MAX, ad.pkg); }     /* for its record */
+        if (moved || unshown) { S.tr = atr; snprintf(S.t_app, sizeof S.t_app, "%.*s", HANDS_ID_MAX, ad.pkg); }     /* for its record */
         grant_apply(bus, 1);
         if (moved) { rc = HANDS_E_REFUSED; why = HANDS_WHY_APPROVAL; }
+        /* the prompt couldn't show the action whole: the yes was to the app only, whatever it says of the next ones */
+        else if (unshown) { rc = HANDS_E_REFUSED; why = HANDS_WHY_POLICY; }
         else rc = call_run(bus, &r, &out, NULL, NULL, &why);
-        if (rc == HANDS_E_APPROVE) { rc = HANDS_E_REFUSED; why = unshown ? HANDS_WHY_POLICY : HANDS_WHY_APPROVAL; }      /* never asks twice for one call */
+        if (rc == HANDS_E_APPROVE) { rc = HANDS_E_REFUSED; why = HANDS_WHY_APPROVAL; }      /* never asks twice for one call */
     }
     if (rc != HANDS_E_PENDING) {
+        seen_drop(&V);
         log_call(kind, r.call, r.action, rc, why);
         audit(kind, level, r.call, r.action, rc, why);
         done_send(bus, r.call, rc, why, out);
