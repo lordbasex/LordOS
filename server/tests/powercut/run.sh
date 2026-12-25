@@ -83,6 +83,8 @@ setup() {
     [ "$HERE" = "$D/bin" ] || cp "$HERE/run.sh" "$HERE/es.txt" "$HERE/en.txt" "$HERE/safe-e2e" "$HERE/lord-vault" "$D/bin/"
     chown root: "$D/bin/"*; chmod 755 "$D/bin/"*
     id $U >/dev/null 2>&1 || useradd --system --create-home --home-dir "$D/home" --shell /bin/sh $U || stop_ cant_prepare
+    # (an earlier one that couldn't be taken away, for something of it was still running, has lost its folder)
+    [ -d "$D/home" ] || { mkdir "$D/home" && chown $U: "$D/home" && chmod 700 "$D/home"; } || stop_ cant_prepare
     mkdir -p /run/lordos
 }
 
@@ -280,7 +282,7 @@ remove() {
     umount "/media/$U/stick" 2>/dev/null
     mountpoint -q "/media/$U/stick" && stop_ in_use "/media/$U/stick"
     rmdir "/media/$U/stick" "/media/$U" 2>/dev/null
-    userdel $U 2>/dev/null
+    for i in 1 2 3 4 5 6 7 8 9 10; do userdel $U 2>/dev/null; id $U >/dev/null 2>&1 || break; sleep 1; done
     case $D in /var/lib/lordos-cuts | /var/tmp/*) [ -d "$D" ] && find "$D" -xdev -delete ;; esac
     say removed
 }
