@@ -12,6 +12,8 @@
  *   restore(id, rel | [rel, …], { replace, suffix, to })   rel '' = everything (alone); a list: up to 64 files and
  *                                      folders, each checked as one (#231); runs in the thread, the
  *                                      result arrives in status().restore
+ *                                      recover: true instead of those: only the files that weren't protected in an encrypted
+ *                                      backup, into a new folder of their own (status().restore.folder)
  *   remove(id)                       delete a snapshot
  *   unlock(pass, create) / lock()    encryption: the key is derived from the passphrase (Argon2id, in
  *                                    the thread) and kept only in memory; result in status().unlock
@@ -114,6 +116,9 @@ static JSValue f_restore(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     if (argc > 2 && JS_IsObject(argv[2])) {
         JSValue v = JS_GetPropertyStr(c, argv[2], "replace");
         replace = JS_ToBool(c, v) > 0;
+        JS_FreeValue(c, v);
+        v = JS_GetPropertyStr(c, argv[2], "recover");
+        if (JS_ToBool(c, v) > 0) replace = BACKUP_RECOVER;
         JS_FreeValue(c, v);
         v = JS_GetPropertyStr(c, argv[2], "suffix");
         if (JS_IsString(v)) suffix = JS_ToCString(c, v);

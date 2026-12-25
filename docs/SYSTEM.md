@@ -601,6 +601,26 @@ With Monocypher 4.0.2 (vendored in `third_party/monocypher`, the same copy Passw
   the person says "Don't Encrypt". Whether a backup may start (`may_write`) and its copy of the key are decided with one
   hold of the mutex, and `bk_snapshot` asks the destination itself again before it writes: without the key that
   `encryption.json` names, it doesn't run.
+- **A restore from an encrypted backup writes only what the real key opens.** Whoever can write on that disk can put a file
+  there without the passphrase, in the clear or with the empty key (32 zeros, which everybody has); it is refused, whatever
+  the options, and counted. When the empty key opens it, it may be one of the person's own, left like that by an old fault
+  ("Backups made wrong before 0.8.10.5"): the answer says how many and which (`restore.emptyKey`, `unprotected`), and Backups offers to
+  recover them. LordOS can't tell the two apart, so only with that yes (`{ recover: true }`, `lordos-backup restore … --recover`), and only into
+  a new folder of their own, `~/LordOS-Recovered-<backup>-<random>` (0700, `bk_recover`): never at their places, files 0600, no links, names without control characters or direction marks, a leading
+  dot becomes `_.`, and `.desktop`, `.lordvm`, `.lordgroup`, `.lpk`, `.deb`, `.safe` and `.appimage` end in `.recovered`.
+- **No link is restored from an encrypted backup.** Links aren't encrypted, so nothing says who made them, and what one does depends on
+  everything around it: through another link, in a folder that is in `PATH`, at a program. Rules for the harmless ones can't be shown
+  to be complete, and in the one home counted (27,180 links) they kept none. They are counted (`restore.links`) and written,
+  one per line with where each led, in `~/LordOS-Links-<backup>-<random>.txt` (0600, clean names; `restore.linksFile`); one that the
+  person still has as it was isn't in it. Backups says it before the restore too, and so does `lordos-backup`. **From a backup
+  that isn't encrypted, links are restored as always.**
+- **What the format doesn't protect: names, permissions, and which file is where.** Each file is sealed by itself, and nothing ties it to
+  its path or its backup, so somebody with the disk can swap two of the person's own files (an old `.bashrc` in place of the new
+  one, a note in place of `.ssh/config`), or bring back one from an older backup. They can't write anything new that way. **This is the
+  reason for a next format**, where the path, the kind, the permissions and a link's target are sealed with the file, and
+  a sealed list of the whole backup says what must be there. Until then a restore with Replace doesn't ask about such places.
+- **`encryption.json` missing** where backups are encrypted (`encrypt`): nothing is restored, as if they weren't, until the person
+  says "Don't Encrypt".
 - It can only be turned on for a destination without backups (encrypted and unencrypted backups
   are never mixed). If the passphrase is lost, the backups cannot be recovered.
 - **Pending:** storing the passphrase in the session keyring (Passwords) so scheduled backups do
@@ -625,9 +645,8 @@ Whoever has the disk can read both kinds.
   destination, signed with the key, says up to which backup, and the next session only looks at what came after.
 - **The next backup** never links a file known to be wrong (`BkRun.wrong`): it copies the home's again, with the right key.
   The old backups aren't touched, so the last copy of a file is never at risk.
-- **Restoring** tries the empty key when the right one doesn't open a chunk (`bkc_rescue_fd`), and only then. The result says how
-  many (`restore.emptyKey`). Anybody could have written such a file, so it never replaces one that exists, not even with
-  Replace: it is kept alongside. A file in the clear isn't restored as if it were encrypted; Open in Files shows it as it is.
+- **Restoring** never uses the empty key by itself: those files are said, and recovered apart only when the person asks
+  ("Encryption" above). A file in the clear isn't restored as if it were encrypted; Open in Files shows it as it is.
 - **What is left for the person:** the old backups keep the wrong files until they are deleted (Delete Backup) or retention
   does. Deleting frees them only when no backup is left that links them. Encrypting them again in place is not done.
 
@@ -660,6 +679,7 @@ above (`backupStatus`); nothing new is asked of lord-server.
 | `runNow()`, `pause(on)`, `cancel()` | |
 | `list()` | `[{ id, time }]`; `null` before the first look has ended |
 | `ls(id, rel)` | `[{ name, dir, link, size, mtime }]` (sizes already decrypted); `null` while it is being read: call it again when `status().reads` changes |
+| `restore(id, rel, { recover: true })` | the files of an encrypted backup that only the empty key opens, into a new folder of their own (`status().restore.folder`); ask the person first |
 | `restore(id, rel, { replace, suffix, to })` | empty `rel`: everything. `rel` may be a list of 1 to 64 files and folders (#231): checked whole first (`bk_restore_list_valid`: each a safe relative path, "everything" only alone), then each restored by `bk_restore` with all its checks, one after the other (`bk_restore_list`); an item inside another listed folder comes with it once. `status().restore` adds `count`, `index`, `current` while it runs and `failed: [{ rel, error }]` (at most 8; `failedCount` all) |
 | `remove(id)`, `path(id)` | delete a snapshot; its real path for Files |
 | `unlock(passphrase, create)`, `lock()` | encryption. After an unlock `status().check` tells about the encrypted backups: `{ state: none\|running\|done, files, clear, empty, unknown, errors, count, backups: [{ id, clear, empty, unknown }] }` (at most 32 named) |
@@ -677,6 +697,7 @@ lordos-backup ls BACKUP [PATH] [--json]           what a backup holds in a folde
 lordos-backup now [--wait]                        back up now; --wait follows it to the end
 lordos-backup stop | pause | resume | lock
 lordos-backup restore BACKUP PATH... [--to DIR] [--replace] [--wait]     1 to 64 files and folders
+lordos-backup restore BACKUP PATH... --recover [--wait]     only what wasn't protected in an encrypted backup, apart
 lordos-backup delete BACKUP [--yes]
 lordos-backup dest PATH | dest --clear            lordos-backup interval hourly|daily|weekly|manual
 lordos-backup exclude add|remove PATH | exclude list                     lordos-backup battery on|off
@@ -729,6 +750,12 @@ start, while a backup starts and copies, during a restore, unplugged, and with a
 fails if an answer takes 50 ms, if the interface's thread makes any call that reads a disk, or if any thread makes one with
 the mutex held (every such call is wrapped). `tests/backup_slowdisk_vm.sh` does it with a whole session and a real slow
 device (dm-delay), in a virtual machine.
+
+`build/backup-forged-test` (`server/tests/backup_forged_test.c`): a `.bashrc`, an autostart entry, a program, launchers, links and paths
+with `..` put in an encrypted backup by somebody without the passphrase. None reaches the home; recovered, they are only in
+their folder. No link is made, and all of them are in the list: with `..`, in a chain of three, at a recovery folder, in `bin`, at a
+program; and all of them are made from a backup that isn't encrypted. Changes to the code that take each guard away are tried
+against it.
 
 `build/backup-check-test` (`server/tests/backup_check_test.c`): backups made wrong the way 0.8.10.4 made them, then found,
 restored, and right in the next backup, with the old ones untouched.

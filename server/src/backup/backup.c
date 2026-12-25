@@ -117,7 +117,9 @@ _Static_assert(BACKUP_RESTORE_MAX == BK_RESTORE_MAX, "backup.h and engine.h agre
 #define RRES_FAILED 8                       /* the items that failed, named in the status (the rest only counted) */
 static struct {
     int done, ok, count, index, nfailed;
-    uint64_t files, kept, replaced, skipped, errors, empty;
+    uint64_t files, kept, replaced, skipped, errors, empty, links;
+    int recover;                        /* BACKUP_RECOVER: into folder */
+    char folder[PATH_MAX], names[BK_NAMED][256], links_file[PATH_MAX];
     char error[256], id[BK_ID_LEN], cur[PATH_MAX / 2];
     struct { char rel[PATH_MAX / 2], error[256]; } failed[RRES_FAILED];
 } rres;
@@ -838,7 +840,8 @@ static void do_restore(void) {
     state = S_RESTORING;
     cancel_flag = 0;
     const uint8_t *k = take_key();
-    int was_enc = dest_enc;
+    int was_enc = dest_enc || cfg.encrypt;
+    rres.recover = replace == BACKUP_RECOVER;
     emit();
     pthread_mutex_unlock(&mu);
     /* everything that asks a disk is asked here, where nobody waits: backup_restore_list only checked the words */
@@ -851,12 +854,15 @@ static void do_restore(void) {
     if (!no) {
         int info = bkc_info_read(machine, salt, chk);
         enc = !info;
-        /* encrypted files are never put back as if they were the person's own */
+        /* encrypted files are never put back as if they were the person's own; and where backups are encrypted, one that says
+         * it isn't, with encryption.json gone, is anybody's (until the person says Don't Encrypt) */
         if (info < 0 || (info > 0 && was_enc)) no = "backup.encUnreadable";
         else if (enc && !k) no = "backup.locked";
     }
     BkRestore o = { .cancel = &cancel_flag, .key = enc ? k : NULL };
-    int r = no ? -1 : bk_restore_list(machine, id, (const char *const *)rels, n, to[0] ? real : home, replace, suffix, &o, items, restore_step, rels);
+    char folder[PATH_MAX] = "";
+    int r = no ? -1 : replace == BACKUP_RECOVER ? bk_recover(machine, id, (const char *const *)rels, n, home, &o, folder, sizeof folder) :
+            bk_restore_list(machine, id, (const char *const *)rels, n, to[0] ? real : home, replace, suffix, &o, items, restore_step, rels);
     if (no) snprintf(o.error, sizeof o.error, "%s", no);
     pthread_mutex_lock(&mu);
     bkc_wipe(run_key, sizeof run_key);
@@ -869,8 +875,12 @@ static void do_restore(void) {
     rres.skipped = o.skipped;
     rres.errors = o.errors;
     rres.empty = o.empty;
+    rres.links = o.links;
+    memcpy(rres.names, o.names, sizeof rres.names);
+    snprintf(rres.links_file, sizeof rres.links_file, "%s", o.links_file);
+    snprintf(rres.folder, sizeof rres.folder, "%s", folder);
     rres.cur[0] = 0;
-    for (int i = 0; i < n && r >= 0; i++) {
+    for (int i = 0; i < n && r >= 0 && !rres.recover; i++) {
         if (items[i].r != -1) continue;
         if (rres.nfailed < RRES_FAILED) {
             snprintf(rres.failed[rres.nfailed].rel, sizeof rres.failed[0].rel, "%s", rels[i]);
@@ -887,7 +897,10 @@ static void do_restore(void) {
     char rerrs[80] = "";
     if (o.errors || nfailed)
         snprintf(rerrs, sizeof rerrs, ", %llu errors, %d item(s) failed", (unsigned long long)o.errors, nfailed);
+    if (o.empty || o.links)
+        fprintf(stderr, "backup: not restored of %s: %llu files that aren't protected in it, %llu links\n", id, (unsigned long long)o.empty, (unsigned long long)o.links);
     if (no) fprintf(stderr, "backup: nothing restored of %s: %s\n", id, no);
+    else if (replace == BACKUP_RECOVER) fprintf(stderr, "backup: recovered %llu unprotected files of %s into a folder of their own\n", (unsigned long long)o.files, id);
     else fprintf(stderr, "backup: restored %d item(s) of %s: %llu files, %llu kept alongside, %llu replaced%s\n",
             n, id, (unsigned long long)o.files, (unsigned long long)o.kept_both, (unsigned long long)o.replaced, rerrs);
     free(items);
@@ -1160,7 +1173,21 @@ static char *status_text(void) {
         qk[o] = 0;
     }
     int found = chk.st == CHK_DONE && nbad;
-    size_t cap = 2048 + strlen(qk) + strlen(qf) + strlen(qe) + strlen(qd) + strlen(qr) + strlen(qn) + strlen(qs) + strlen(qc) + strlen(qfail);
+    static char qfo[PATH_MAX * 2], qun[BK_NAMED * 1600 + 4];
+    json_quote(qfo, sizeof qfo, rres.folder);
+    {
+        size_t o = 0;
+        qun[o++] = '[';
+        for (uint64_t i = 0; i < rres.empty && i < BK_NAMED; i++) {
+            if (i) qun[o++] = ',';
+            o += json_quote(qun + o, sizeof qun - o - 2, rres.names[i]);
+        }
+        qun[o++] = ']';
+        qun[o] = 0;
+    }
+    static char qll[PATH_MAX * 2];
+    json_quote(qll, sizeof qll, rres.links_file);
+    size_t cap = 2048 + strlen(qfo) + strlen(qll) + strlen(qun) + strlen(qk) + strlen(qf) + strlen(qe) + strlen(qd) + strlen(qr) + strlen(qn) + strlen(qs) + strlen(qc) + strlen(qfail);
     char *s = malloc(cap);
     if (!s) { pthread_mutex_unlock(&mu); return NULL; }
     /* what the disk last said: null and "checking" until it answers, never "it isn't there" */
@@ -1175,7 +1202,7 @@ static char *status_text(void) {
              "\"progress\":{\"files\":%llu,\"totalFiles\":%llu,\"bytes\":%llu,\"totalBytes\":%llu,\"copied\":%llu,\"linked\":%llu,\"file\":%s},"
              "\"last\":{\"when\":%lld,\"ok\":%d,\"id\":\"%s\",\"files\":%llu,\"copied\":%llu,\"linked\":%llu,\"bytes\":%llu,\"errors\":%llu,\"secs\":%.1f,\"error\":%s,"
              "\"machinesBusy\":%llu,\"machinesBusyNames\":%s,\"machinesLeftOut\":%llu,\"safesOpen\":%s},"
-             "\"restore\":{\"done\":%s,\"ok\":%s,\"id\":\"%s\",\"files\":%llu,\"keptBoth\":%llu,\"replaced\":%llu,\"skipped\":%llu,\"errors\":%llu,\"emptyKey\":%llu,\"error\":%s,"
+             "\"restore\":{\"done\":%s,\"ok\":%s,\"id\":\"%s\",\"files\":%llu,\"keptBoth\":%llu,\"replaced\":%llu,\"skipped\":%llu,\"errors\":%llu,\"emptyKey\":%llu,\"links\":%llu,\"recover\":%s,\"folder\":%s,\"unprotected\":%s,\"linksFile\":%s,\"error\":%s,"
              "\"count\":%d,\"index\":%d,\"current\":%s,\"failedCount\":%d,\"failed\":%s},"
              "\"check\":{\"state\":\"%s\",\"files\":%llu,\"clear\":%llu,\"empty\":%llu,\"unknown\":%llu,\"errors\":%llu,\"count\":%d,\"backups\":%s},"
              "\"encryption\":true,\"encryptionUnreadable\":%s,\"destEncrypted\":%s,\"encrypted\":%s,\"locked\":%s,\"unlock\":{\"done\":%s,\"ok\":%s,\"error\":\"%s\"}}",
@@ -1188,7 +1215,8 @@ static char *status_text(void) {
              (unsigned long long)last.linked, (unsigned long long)last.bytes, (unsigned long long)last.errors, last.secs, qe,
              (unsigned long long)last.vm_busy, qn, (unsigned long long)last.vm_left_out, qs,
              rres.done ? "true" : "false", rres.ok ? "true" : "false", rres.id, (unsigned long long)rres.files, (unsigned long long)rres.kept,
-             (unsigned long long)rres.replaced, (unsigned long long)rres.skipped, (unsigned long long)rres.errors, (unsigned long long)rres.empty, qr,
+             (unsigned long long)rres.replaced, (unsigned long long)rres.skipped, (unsigned long long)rres.errors, (unsigned long long)rres.empty,
+             (unsigned long long)rres.links, rres.recover ? "true" : "false", qfo, qun, qll, qr,
              rres.count, rres.index, qc, rres.nfailed, qfail,
              chk.st == CHK_RUNNING ? "running" : chk.st == CHK_DONE ? "done" : "none", (unsigned long long)chk.files,
              found ? (unsigned long long)chk.r.clear : 0, found ? (unsigned long long)chk.r.empty : 0, found ? (unsigned long long)chk.r.unknown : 0,
@@ -1452,6 +1480,7 @@ int backup_restore_list(const char *id, const char *const *rels, int nrels, int 
     size_t sl = strlen(suffix);
     if (!sl || sl >= sizeof rjob.suffix || strchr(suffix, '/')) { lerr_set(err, n, "backup.badSuffix", NULL); return -1; }
     /* where it goes, and whether other computers have the backups open, are asked when it begins (do_restore): both read a disk */
+    if (replace < 0 || replace > BACKUP_RECOVER || (replace == BACKUP_RECOVER && to && to[0])) { lerr_set(err, n, "backup.destNotAllowed", NULL); return -1; }
     if (to && to[0] && (to[0] != '/' || strlen(to) >= sizeof rjob.to)) { lerr_set(err, n, "backup.destNotAllowed", NULL); return -1; }
     char *copy[BK_RESTORE_MAX] = { 0 };
     for (int i = 0; i < nrels; i++)
@@ -1466,7 +1495,7 @@ int backup_restore_list(const char *id, const char *const *rels, int nrels, int 
         rjob.nrels = nrels;
         snprintf(rjob.suffix, sizeof rjob.suffix, "%s", suffix);
         snprintf(rjob.to, sizeof rjob.to, "%s", to ? to : "");
-        rjob.replace = replace != 0;
+        rjob.replace = replace;
         rjob.gen = dest_gen;
         rjob.pending = 1;
         rres.done = 0;

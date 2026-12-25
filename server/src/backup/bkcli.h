@@ -67,7 +67,7 @@ enum {
 typedef struct {
     int verb;
     char id[BKCLI_ID_LEN];
-    int flag;                       /* restore: replace; unlock: create; battery: on */
+    int flag;                       /* restore: 1 replace, 2 recover (backup.h BACKUP_RECOVER, then path is empty); unlock: create; battery: on */
     char suffix[BKCLI_SUFFIX_MAX + 1];
     char path[BKCLI_PATH_MAX];      /* restore: to; dest: path; interval: its word */
     int nrels;

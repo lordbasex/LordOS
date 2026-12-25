@@ -51,6 +51,7 @@
   "backup.destUnwritable": "A cél nem írható",
   "backup.interrupted": "Megszakadt",
   "backup.locked": "A biztonsági mentések titkosítottak: előbb oldja fel őket",
+  "backup.unprotectedFile": "Nem volt védve a mentésben, ezért nem lett visszaállítva",
   "backup.encUnreadable": "A mentések encryption.json fájlja nem olvasható, ezért nem tudni, titkosítottak-e: semmi sem kerül mentésre vagy visszaállításra",
   "backup.noDestination": "Előbb válasszon célt",
   "backup.noSpace": "Nincs több hely a célon",

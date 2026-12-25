@@ -7,6 +7,8 @@
   "help.stop": "simamisha hifadhi rudufu au urejeshaji unaoendelea (hifadhi rudufu inaendelea kutoka hapo wakati ujao)",
   "help.pause": "sitisha hifadhi rudufu inayoendelea, au iache iendelee",
   "help.restore": "rejesha faili na folda kama zilivyokuwa (hadi 64); faili iliyobadilika inahifadhiwa kando, isipokuwa kwa --replace",
+  "help.recover": "faili tu ambazo hazikulindwa kwenye nakala iliyosimbwa, kwenye folda yake mpya; kamwe si mahali pake",
+  "recoverHint": "Ili kuzipata kwenye folda yake, rudia amri kwa --recover.",
   "help.delete": "futa hifadhi rudufu (inauliza kwanza; --yes ili isiulize)",
   "help.dest": "mahali hifadhi rudufu zinapokwenda: diski au folda nje ya folda yako ya nyumbani; --clear ili kuacha kuhifadhi",
   "help.interval": "mara ngapi hifadhi rudufu inafanywa yenyewe",

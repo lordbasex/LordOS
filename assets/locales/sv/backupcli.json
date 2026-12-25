@@ -7,6 +7,8 @@
   "help.stop": "stoppa säkerhetskopieringen eller återställningen som pågår (en säkerhetskopiering fortsätter därifrån nästa gång)",
   "help.pause": "pausa säkerhetskopieringen som pågår, eller låt den fortsätta",
   "help.restore": "hämta tillbaka filer och mappar som de var (upp till 64); en fil som har ändrats behålls bredvid, utom med --replace",
+  "help.recover": "bara filerna som inte var skyddade i en krypterad säkerhetskopia, till en egen ny mapp; aldrig till sina platser",
+  "recoverHint": "Upprepa kommandot med --recover för att få dem i en egen mapp.",
   "help.delete": "radera en säkerhetskopia (frågar först; --yes för att inte fråga)",
   "help.dest": "vart säkerhetskopiorna går: en disk eller en mapp utanför din hemmapp; --clear för att sluta säkerhetskopiera",
   "help.interval": "hur ofta en säkerhetskopia görs av sig själv",

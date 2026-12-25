@@ -51,6 +51,7 @@
   "backup.destUnwritable": "保存先に書き込めません",
   "backup.interrupted": "中断されました",
   "backup.locked": "バックアップは暗号化されています：先にロックを解除してください",
+  "backup.unprotectedFile": "バックアップ内で保護されていなかったため、復元しませんでした",
   "backup.encUnreadable": "バックアップの encryption.json を読み取れず、暗号化されているかどうか分からないため、バックアップも復元も行いません",
   "backup.noDestination": "先に保存先を選んでください",
   "backup.noSpace": "保存先に空き容量がありません",

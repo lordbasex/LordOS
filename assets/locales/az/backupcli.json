@@ -7,6 +7,8 @@
   "help.stop": "gedən ehtiyat nüsxəni və ya bərpanı dayandır (ehtiyat nüsxə növbəti dəfə oradan davam edir)",
   "help.pause": "gedən ehtiyat nüsxəyə fasilə ver və ya davam etdir",
   "help.restore": "faylları və qovluqları əvvəlki kimi qaytar (64-ə qədər); dəyişmiş fayl yanında saxlanılır, --replace olmasa",
+  "help.recover": "yalnız şifrələnmiş nüsxədə qorunmayan fayllar, öz yeni qovluğuna; heç vaxt öz yerlərinə yox",
+  "recoverHint": "Onları ayrıca qovluqda almaq üçün əmri --recover ilə təkrarlayın.",
   "help.delete": "ehtiyat nüsxəni sil (əvvəlcə soruşur; soruşmaması üçün --yes)",
   "help.dest": "ehtiyat nüsxələrin getdiyi yer: disk və ya ev qovluğunuzdan kənarda bir qovluq; dayandırmaq üçün --clear",
   "help.interval": "ehtiyat nüsxənin özbaşına nə qədər tez-tez çıxarılması",

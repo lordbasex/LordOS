@@ -7,6 +7,8 @@
   "help.stop": "das laufende Backup oder die laufende Wiederherstellung stoppen (ein Backup macht beim nächsten Mal dort weiter)",
   "help.pause": "das laufende Backup pausieren oder weiterlaufen lassen",
   "help.restore": "Dateien und Ordner so zurückholen, wie sie waren (bis zu 64); eine geänderte Datei bleibt daneben erhalten, außer mit --replace",
+  "help.recover": "nur die Dateien, die in einem verschlüsselten Backup nicht geschützt waren, in einen eigenen neuen Ordner; nie an ihren Platz",
+  "recoverHint": "Um sie in einem eigenen Ordner zu bekommen, wiederhole den Befehl mit --recover.",
   "help.delete": "ein Backup löschen (fragt vorher; --yes, um nicht zu fragen)",
   "help.dest": "wohin die Backups gehen: ein Datenträger oder ein Ordner außerhalb deines Home-Ordners; --clear, um nicht mehr zu sichern",
   "help.interval": "wie oft von selbst ein Backup gemacht wird",

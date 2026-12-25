@@ -7,6 +7,8 @@
   "help.stop": "dừng việc sao lưu hoặc khôi phục đang chạy (lần sau việc sao lưu tiếp tục từ đó)",
   "help.pause": "tạm dừng việc sao lưu đang chạy, hoặc cho nó chạy tiếp",
   "help.restore": "đưa tệp và thư mục về như cũ (tối đa 64); tệp đã thay đổi được giữ song song, trừ khi có --replace",
+  "help.recover": "chỉ các tệp không được bảo vệ trong bản sao lưu đã mã hóa, vào thư mục mới riêng; không bao giờ về chỗ cũ",
+  "recoverHint": "Để có chúng trong thư mục riêng, hãy chạy lại lệnh với --recover.",
   "help.delete": "xóa một bản sao lưu (hỏi trước; --yes để không hỏi)",
   "help.dest": "nơi lưu bản sao lưu: một ổ đĩa hoặc thư mục bên ngoài thư mục cá nhân; --clear để ngừng sao lưu",
   "help.interval": "bao lâu thì tự động sao lưu một lần",
