@@ -5477,6 +5477,7 @@ static int waits_for(const char *bus, HandsReq *r) {
     int rc = hands_call(bus, r, &o, NULL, NULL, &why);
     free(o);
     if (rc != HANDS_E_PENDING) fprintf(stderr, "  (answered %d %s)\n", rc, hands_why_word(why));
+    if (rc == HANDS_E_PENDING && !ap_id()) for (int i = 0; i < 6; i++) { clock_ms += 120; hands_tick(); }      /* an Android window: once it has held still */
     return rc == HANDS_E_PENDING && ap_id() > 0;
 }
 static int refused_with(const char *bus, HandsReq *r, int want) {
@@ -5550,6 +5551,11 @@ static void droid(void) {
         for (int y = 64; y < 96; y++) memset(q + (y * 400 + 64) * 3, 200, 32 * 3);
         CHECK(!hdr_same_picture(p, q, 400, 300, 0, 0, 0, 0, 1) && !hdr_same_picture(p, q, 400, 300, 0, 0, 0, 0, .5), "a small button that came up doesn't for keys");
         CHECK(hdr_same_picture(p, q, 400, 300, 300, 250, 200, 40, 1), "and far from a click it does");
+        memset(q, 0, sizeof q);
+        for (int y = 20; y < 260; y++) memset(q + (y * 400 + 394) * 3, 200, 4 * 3);
+        CHECK(hdr_same_picture(p, q, 400, 300, 0, 0, 0, 0, 1) && hdr_same_picture(p, q, 400, 300, 200, 100, 400, 40, 1), "a scrollbar that fades at the edge is no change");
+        for (int y = 100; y < 112; y++) memset(q + (y * 400 + 340) * 3, 200, 50 * 3);
+        CHECK(!hdr_same_picture(p, q, 400, 300, 0, 0, 0, 0, 1) && !hdr_same_picture(p, q, 400, 300, 200, 100, 400, 40, 1), "something that comes in from the edge is");
         for (int i = 0; i < 30 * 10 * 3; i++) b[i] = 90;
         CHECK(!hdr_same_picture(a, b, 30, 20, 15, 10, 5, 5, 1) && hdr_same_picture(a, b, 30, 20, 15, 18, 3, 3, 1) && !hdr_same_picture(a, b, 30, 20, 0, 0, 0, 0, 1), "changed under the click, not beside it");
     }
@@ -5645,7 +5651,7 @@ static void droid(void) {
         if (a == 4) { pic_sheet[0] = 5; pic_sheet[1] = 5; pic_sheet[2] = 95; pic_sheet[3] = 45; }
         if (a == 5) droid_kb = 0;
         run_yes();
-        CHECK(buttons == b0 && done_n == dn + 1 && done_rc == HANDS_E_REFUSED && (done_why == HANDS_WHY_APPROVAL || (a == 5 && done_why == HANDS_WHY_DROID_BEHIND)), "%s: refused (%s)", what[a], hands_why_word(done_why));
+        CHECK(buttons == b0 && done_n == dn + 1 && done_rc == HANDS_E_REFUSED && (done_why == HANDS_WHY_DROID_CHANGED || (a == 5 && done_why == HANDS_WHY_DROID_BEHIND)), "%s: refused (%s)", what[a], hands_why_word(done_why));
         CHECK(strstr(rec_last, "\"app\":\"") && strstr(rec_last, "\"android\""), "and recorded with its app: %s", rec_last);
     }
     memset(pic_sheet, 0, sizeof pic_sheet);
@@ -5777,6 +5783,39 @@ static void droid(void) {
     }
     pic_big = 0;
     droid_win_set(0, WA, 42, 100, 100, 400, 200); droid_kb = 42;
+    /* the window is still being drawn when the call comes: nobody is asked until it holds still */
+    {
+        char *o = NULL;
+        for (int never = 0; never < 2; never++) {
+            hands_droid_set(0, 0, NULL, 0); hands_droid_set(1, 1, NULL, 0);
+            clock_ms += 5000;
+            CHECK(hands_call(":a.4", &cl, &o, NULL, NULL, &why) == HANDS_E_PENDING && !ap_id(), "not asked yet");
+            int asked_at = 0;
+            for (int i = 1; i <= 30 && !asked_at; i++) {
+                if (never || i <= 8) { pic_sheet[0] = 5; pic_sheet[1] = 5; pic_sheet[2] = 40 + i; pic_sheet[3] = 45; }     /* it slides in */
+                clock_ms += 120; hands_tick();
+                if (ap_id()) asked_at = i;
+                else CHECK(hands_approve_app(1, HANDS_DA_OPEN, 1) && hands_approve_answer(1, 1), "no answer before the question");
+            }
+            CHECK(never ? asked_at >= 20 && asked_at <= 22 : asked_at >= 11 && asked_at <= 13, "asked once it is still, or after the wait (%d: %d)", never, asked_at);
+            b0 = buttons;
+            CHECK(!hands_approve_app(ap_id(), HANDS_DA_OPEN, 1), "yes");
+            run_yes();
+            run_ms(3000);
+            CHECK(done_rc == HANDS_OK && buttons == b0 + 2, "and what they saw is what it still is: it goes (%s)", hands_why_word(done_why));
+            memset(pic_sheet, 0, sizeof pic_sheet);
+        }
+        hands_droid_set(0, 0, NULL, 0); hands_droid_set(1, 1, NULL, 0);
+        clock_ms += 5000;
+        dn = done_n; b0 = buttons;
+        CHECK(hands_call(":a.4", &cl, &o, NULL, NULL, &why) == HANDS_E_PENDING, "a call");
+        droid_win_set(0, NULL, 0, 0, 0, 0, 0); memset(&droids[0], 0, sizeof droids[0]);
+        clock_ms += 120; hands_tick();
+        CHECK(done_n == dn + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_DROID_CHANGED && !ap_id() && buttons == b0, "its window closed meanwhile: refused, nobody asked");
+        droid_win_set(0, WA, 42, 100, 100, 400, 200); droid_kb = 42;
+        char e[700];
+        CHECK(strstr(hands_error_text(HANDS_ERR_REFUSED, "android-changed", e, sizeof e), "no longer shows"), "its own words (%s)", e);
+    }
     /* (3) the picture can't be made any more when the yes comes: no */
     HandsReq *each[] = { &cl, &ty, &ky, &dr, &sc };
     CHECK(waits_for(":a.4", &cl) && !hands_approve_app(ap_id(), HANDS_DA_OPEN, 1), "the app allowed, each action asked");
@@ -5786,7 +5825,7 @@ static void droid(void) {
         pic_fail = 1;
         b0 = buttons; t0 = typed; int k0 = keys;
         run_yes();
-        CHECK(done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL && buttons == b0 && typed == t0 && keys == k0, "input %d without a picture to compare: refused", i);
+        CHECK(done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_DROID_CHANGED && buttons == b0 && typed == t0 && keys == k0, "input %d without a picture to compare: refused", i);
         pic_fail = 0;
     }
     /* keys and text: a small thing anywhere in the window is a change */
@@ -5795,7 +5834,7 @@ static void droid(void) {
         pic_sheet[0] = 64; pic_sheet[1] = 0; pic_sheet[2] = 84; pic_sheet[3] = 10;       /* 4 % of it */
         t0 = typed; int k0 = keys;
         run_yes();
-        CHECK(done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL && typed == t0 && keys == k0, "a small sheet came up before the keys (%d): refused", i);
+        CHECK(done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_DROID_CHANGED && typed == t0 && keys == k0, "a small sheet came up before the keys (%d): refused", i);
         memset(pic_sheet, 0, sizeof pic_sheet);
     }
     /* (2) human mode: the picture changes between the yes and the press, at each look of the way */
@@ -5813,7 +5852,7 @@ static void droid(void) {
         pic_change_at = 0;
         memset(pic_sheet, 0, sizeof pic_sheet);
         if (looks) CHECK(done_rc == HANDS_OK, "no such look: it went as shown (%d, %d)", i, at);
-        else CHECK(done_n == dn + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL && buttons == b0 && typed == t0, "input %d: the window changed at look %d on the way: nothing pressed (%s)", i, at, hands_why_word(done_why));
+        else CHECK(done_n == dn + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_DROID_CHANGED && buttons == b0 && typed == t0, "input %d: the window changed at look %d on the way: nothing pressed (%s)", i, at, hands_why_word(done_why));
         if (at == 1 && each[i]->call == HANDS_C_POINTER) CHECK(!looks, "at least one look comes after the cursor set off (%d)", i);
     }
     /* unchanged, the same go; what the action itself changes doesn't stop it */
@@ -5865,7 +5904,7 @@ static void droid(void) {
     droids[1] = droids[0];
     droid_win_set(0, "org.other.app", 34, 100, 100, 400, 200); droid_kb = 34;
     run_ms(4000);
-    CHECK(buttons == b0 && done_n == dn + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL, "another app came to the front during the glide: refused (%s)", hands_why_word(done_why));
+    CHECK(buttons == b0 && done_n == dn + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_DROID_CHANGED, "another app came to the front during the glide: refused (%s)", hands_why_word(done_why));
     droid_win_set(0, WA, 33, 100, 100, 400, 200); droid_kb = 33; memset(&droids[1], 0, sizeof droids[1]);
     char *o = NULL;
     CHECK(hands_call(":a.4", &dr, &o, NULL, NULL, &why) == HANDS_E_PENDING && !ap_id(), "a drag in human mode");

@@ -123,6 +123,11 @@ int hdr_same_picture(const uint8_t *a, const uint8_t *b, int w, int h, double cx
         if (y1 > h) y1 = h;
         if (x0 >= x1 || y0 >= y1) return 0;
     }
+    int edge = (int)(HDR_EDGE * scale + .5);
+    if (w >= 16 * edge) {
+        if (x0 < edge) x0 = edge;
+        if (x1 > w - edge) x1 = w - edge;
+    }
     int l = x1, r = -1, t = y1, d = -1;                                                 /* the box of what changed */
     for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++) {

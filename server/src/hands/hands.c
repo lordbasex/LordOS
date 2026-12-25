@@ -16,7 +16,7 @@ static const char *const WHY[HANDS_WHY_COUNT] = {
     "none", "system-layer", "protected", "password", "hidden-from-agent", "allowlist", "authentication-prompt", "locked",
     "pointer-lock", "outside", "obscured", "not-editable", "protected-dialog", "sensitive-clipboard", "final-action", "grant-key",
     "not-grantable", "outside-window", "app-settling", "grant-ended", "stale-ref", "policy", "approval", "person-only",
-    "android-off", "android-not-allowed", "android-behind",
+    "android-off", "android-not-allowed", "android-behind", "android-changed",
 };
 const char *hands_why_word(int why) { return why >= 0 && why < HANDS_WHY_COUNT ? WHY[why] : "none"; }
 int hands_why_of(const char *word) {
@@ -777,13 +777,15 @@ const char *hands_error_text(const char *error, const char *word, char *buf, siz
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "policy"))
         snprintf(buf, n, "Refused (policy): the level the person gave you doesn't allow this. Do not retry and do not look for another way to do it; tell the person what you needed (they set each agent's level in Settings > AI > Hands). One exception you may act on: at the level that asks the person, a terminal, a Linux app (except a web browser) or a virtual machine takes only typed text or keys that fit the prompt whole (one line of at most 160 bytes) - never a paste (keys, middle click, menu or a drag dropped there), a click on a terminal's menus, tabs or settings, or set_value there; type the text in short lines instead.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "approval"))
-        snprintf(buf, n, "Refused (approval): LordOS asked the person to approve this action and the answer was not yes (they said no, or didn't answer in time), or the Android window changed after they were asked. Nothing was done. Do not repeat it unless the person asks you to.");
+        snprintf(buf, n, "Refused (approval): LordOS asked the person to approve this action and the answer was not yes (they said no, or didn't answer in time). Nothing was done. Do not repeat it unless the person asks you to.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "person-only"))
         snprintf(buf, n, "Refused (person-only): this place is the person's own at every level (Passwords, Settings > AI > Hands, a permission or password prompt; in the Store, installing, updating and removing an app, Android apps included, is only the person's to press). Nothing was done. Call handoff and tell the person which app and which button (Install, Update or Remove) are theirs to press, or what to do there.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "android-off"))
         snprintf(buf, n, "Refused (android-off): Android is stopped or paused, and starting or waking it is the person's (LordOS never runs that for an agent). Nothing was opened. Call handoff and ask the person to open this app once from the launcher or the Dock; when its window is there, go on.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "android-not-allowed"))
         snprintf(buf, n, "Refused (android-not-allowed): the person hasn't let you use this Android app: \"Use Android apps\" is off for your kind of agent (Settings > AI > Hands, only they turn it on, with their password), or they answered \"Not now\" for this app. Nothing was done. Do not retry; tell them what you needed there, or call handoff.");
+    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "android-changed"))
+        snprintf(buf, n, "Refused (android-changed): the person said yes, but that Android window no longer shows what they were asked about, so nothing was done. Take a screenshot, and if the step is still right do it again: they are asked again.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "android-behind"))
         snprintf(buf, n, "Refused (android-behind): that Android window isn't the one in front, and Android could give the click to another app. Nothing was pressed. Bring it to the front first (open_app with its name), take a screenshot, then try again.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "outside-window"))
@@ -1139,6 +1141,8 @@ static struct {
      * ring where the click lands (pic), the person's answer; unshown: the prompt couldn't show the action whole, so a yes
      * to the app isn't one to it */
     int what, how, keep_ask, unshown;
+    int settle;                         /* not asked yet: the window is still being drawn (droid_settle) */
+    double quiet_at, look_at, settle_end;
     HandsDroid d;
     DroidSeen seen;
     uint8_t *pic;
@@ -1150,6 +1154,10 @@ static struct {
  * of the action itself, and only its number, its package and its being in front are checked) */
 static DroidSeen V;
 enum { HANDS_ASK_TEXT = 0, HANDS_ASK_APP, HANDS_ASK_ACT };
+/* droid_settle: a look each, still for so long, and at most this */
+#define DROID_LOOK_MS 120.0
+#define DROID_QUIET_MS 400.0
+#define DROID_SETTLE_MS 2500.0
 static void approve_free(void) { seen_drop(&A.seen); free(A.pic); A.pic = NULL; }
 static int approve_seq;
 static unsigned pic_seq;
@@ -1681,7 +1689,7 @@ char *hands_status_json(void) {
              hands_level_word(hands_level_ceiling(HANDS_K_OTHER)), hands_level_word(hands_level_ceiling(HANDS_K_CLAUDE)),
              hands_level_word(hands_level_ceiling(HANDS_K_ALMA)));
     jb_s(&b, lv);
-    const Client *ac = A.on && !A.go ? client_of(A.bus) : NULL;
+    const Client *ac = A.on && !A.go && !A.settle ? client_of(A.bus) : NULL;
     if (!ac) jb_s(&b, "null");
     else {
         char t[160], shown[HANDS_APPROVE_TEXT + 8] = "";
@@ -2625,14 +2633,14 @@ static int droid_risk(int *why) {
     if (S.ctx_kind < 0 || S.ctx_kind > HANDS_K_ALMA || (!S.dr_on[S.ctx_kind] && !S.qa)) return HANDS_E_REFUSED;
     if (S.approved == 1) {
         /* the yes was for that window of that app: another one is there now */
-        *why = HANDS_WHY_APPROVAL;
+        *why = HANDS_WHY_DROID_CHANGED;
         if (S.a_dr.is != 1 || S.a_dr.win != S.dr.win || strcmp(S.a_dr.pkg, S.dr.pkg)) return HANDS_E_REFUSED;
     }
     int ask = 1, ok = droid_allowed(&ask);
     if (ok < 0) { *why = HANDS_WHY_DROID_APP; return HANDS_E_REFUSED; }
     if (!S.dr.front) { *why = HANDS_WHY_DROID_BEHIND; return HANDS_E_REFUSED; }
     /* and for what the picture showed: looked at again at every gate, the last one right before the press or the first key */
-    if (S.approved == 1 && !V.begun && !droid_unchanged(&V)) { *why = HANDS_WHY_APPROVAL; return HANDS_E_REFUSED; }
+    if (S.approved == 1 && !V.begun && !droid_unchanged(&V)) { *why = HANDS_WHY_DROID_CHANGED; return HANDS_E_REFUSED; }
     *why = 0;
     if (S.approved == 1) return HANDS_OK;
     /* a middle click pastes what the person can't be shown, and set_value has no control there: never asked */
@@ -4066,7 +4074,7 @@ double hands_timeout(void) {
         if (tt < 0 || g < tt) tt = g;
     }
     if (A.on) {
-        double a = (A.go ? A.go_at : A.until) - now();
+        double a = (A.settle ? A.look_at + DROID_LOOK_MS : A.go ? A.go_at : A.until) - now();
         if (a < 0) a = 0;
         if (tt < 0 || a < tt) tt = a;
     }
@@ -4460,6 +4468,61 @@ const uint8_t *hands_approve_picture(int *w, int *h, unsigned *seq) {
     if (seq) *seq = A.picseq;
     return A.on ? A.pic : NULL;
 }
+static void approve_asked(void) {
+    Client *ak = client_of(A.bus);
+    ev_kind("approval-asked", "agent", hands_kind_word(ak ? ak->kind : HANDS_K_OTHER));
+    tell();
+}
+/* An app goes on drawing after the agent's last action (a tap's ripple, suggestions that load, a page that slides in):
+ * the person is asked once the window has held still, so what they see is what it stays. A window that never does (a
+ * video) is asked about as it is then */
+/* the prompt's picture, from the snapshot the yes will be compared with */
+static int droid_prompt_pic(void) {
+    DroidSeen *v = &A.seen;
+    size_t pn = (size_t)v->w * (size_t)v->h * 3;
+    A.pic = v->snap ? malloc(pn) : NULL;
+    if (!A.pic) return -1;
+    A.picw = v->w;
+    A.pich = v->h;
+    memcpy(A.pic, v->snap, pn);
+    double k = v->w > v->h ? v->w : v->h, px, py;
+    k = k > HANDS_PIC_MAXDIM ? k / HANDS_PIC_MAXDIM : 1;        /* the rings are seen in the prompt's small picture too */
+    if (v->pointer) { droid_pt(v, v->px, v->py, &px, &py); hands_pic_ring(A.pic, A.picw, A.pich, px, py, v->drag ? 11 * k : 14); }
+    if (v->drag) { droid_pt(v, v->x2, v->y2, &px, &py); hands_pic_ring(A.pic, A.picw, A.pich, px, py, 6 * k); }
+    /* one place: what is around it at its own size, so its words can be read (the window itself is behind the prompt) */
+    if (v->pointer && !v->drag && (A.picw > DROID_CROP_W || A.pich > DROID_CROP_H)) {
+        droid_pt(v, v->px, v->py, &px, &py);
+        int cw = A.picw < DROID_CROP_W ? A.picw : DROID_CROP_W, ch = A.pich < DROID_CROP_H ? A.pich : DROID_CROP_H;
+        int x0 = (int)px - cw / 2, y0 = (int)py - ch / 2;
+        x0 = x0 < 0 ? 0 : x0 > A.picw - cw ? A.picw - cw : x0;
+        y0 = y0 < 0 ? 0 : y0 > A.pich - ch ? A.pich - ch : y0;
+        for (int y = 0; y < ch; y++) memmove(A.pic + (size_t)y * (size_t)cw * 3, A.pic + ((size_t)(y0 + y) * (size_t)A.picw + (size_t)x0) * 3, (size_t)cw * 3);
+        A.picw = cw;
+        A.pich = ch;
+    }
+    A.picseq = ++pic_seq;
+    return 0;
+}
+static void droid_settle(void) {
+    DroidSeen *v = &A.seen;
+    HandsDroid d;
+    memset(&d, 0, sizeof d);
+    double t = now();
+    if (t < A.look_at + DROID_LOOK_MS) return;
+    A.look_at = t;
+    int w = 0, h = 0, ok = S.h->droid_win && S.h->droid_win(A.d.win, &d) && !strcmp(d.pkg, A.d.pkg) && d.x == A.d.x && d.y == A.d.y && d.w == A.d.w && d.h == A.d.h;
+    double sx, sy;
+    uint8_t *p = ok ? droid_shot(&d, HANDS_DROID_SEEN, &w, &h, &sx, &sy) : NULL;
+    if (!p) { approve_end(HANDS_E_REFUSED, HANDS_WHY_DROID_CHANGED, 1); return; }
+    if (w != v->w || h != v->h || !hdr_same_picture(v->snap, p, w, h, 0, 0, 0, 0, sx < sy ? sx : sy)) A.quiet_at = t;
+    free(v->snap);                      /* always the last look: the caret where it is now */
+    v->snap = p; v->w = w; v->h = h; v->sx = sx; v->sy = sy;
+    if (t < A.quiet_at + DROID_QUIET_MS && t < A.settle_end) return;
+    if (droid_prompt_pic()) { approve_end(HANDS_E_REFUSED, HANDS_WHY_DROID_CHANGED, 1); return; }
+    A.settle = 0;
+    A.until = t + (S.qa && S.qa_wait ? S.qa_wait : HANDS_APPROVE_MS);
+    approve_asked();
+}
 static int approve_start(const char *bus, const HandsReq *r) {
     if (A.on || (!S.done && !alma_is(bus))) return -1;
     /* Only what the prompt can show whole is asked for: text to type and keys to press (a list of chords that does not
@@ -4479,30 +4542,12 @@ static int approve_start(const char *bus, const HandsReq *r) {
         v->drag = r->call == HANDS_C_POINTER && r->action == HANDS_P_DRAG;
         v->px = S.dr_x; v->py = S.dr_y; v->x2 = r->x2; v->y2 = r->y2;
         v->snap = droid_shot(&A.d, HANDS_DROID_SEEN, &v->w, &v->h, &v->sx, &v->sy);
-        size_t pn = (size_t)v->w * (size_t)v->h * 3;
-        A.pic = v->snap ? malloc(pn) : NULL;
         /* what the person can't be shown is not asked about, a click or a key */
-        if (!A.pic) { approve_free(); return -1; }
+        if (!v->snap) { approve_free(); return -1; }
         v->on = 1;
-        A.picw = v->w;
-        A.pich = v->h;
-        memcpy(A.pic, v->snap, pn);
-        double k = v->w > v->h ? v->w : v->h, px, py;
-        k = k > HANDS_PIC_MAXDIM ? k / HANDS_PIC_MAXDIM : 1;        /* the rings are seen in the prompt's small picture too */
-        if (v->pointer) { droid_pt(v, v->px, v->py, &px, &py); hands_pic_ring(A.pic, A.picw, A.pich, px, py, v->drag ? 11 * k : 14); }
-        if (v->drag) { droid_pt(v, v->x2, v->y2, &px, &py); hands_pic_ring(A.pic, A.picw, A.pich, px, py, 6 * k); }
-        /* one place: what is around it at its own size, so its words can be read (the window itself is behind the prompt) */
-        if (v->pointer && !v->drag && (A.picw > DROID_CROP_W || A.pich > DROID_CROP_H)) {
-            droid_pt(v, v->px, v->py, &px, &py);
-            int cw = A.picw < DROID_CROP_W ? A.picw : DROID_CROP_W, ch = A.pich < DROID_CROP_H ? A.pich : DROID_CROP_H;
-            int x0 = (int)px - cw / 2, y0 = (int)py - ch / 2;
-            x0 = x0 < 0 ? 0 : x0 > A.picw - cw ? A.picw - cw : x0;
-            y0 = y0 < 0 ? 0 : y0 > A.pich - ch ? A.pich - ch : y0;
-            for (int y = 0; y < ch; y++) memmove(A.pic + (size_t)y * (size_t)cw * 3, A.pic + ((size_t)(y0 + y) * (size_t)A.picw + (size_t)x0) * 3, (size_t)cw * 3);
-            A.picw = cw;
-            A.pich = ch;
-        }
-        A.picseq = ++pic_seq;
+        A.settle = 1;
+        A.quiet_at = A.look_at = now();
+        A.settle_end = now() + DROID_SETTLE_MS;
     }
     if (r->text) {
         A.text = malloc(r->text_len + 1);
@@ -4519,8 +4564,7 @@ static int approve_start(const char *bus, const HandsReq *r) {
     A.id = ++approve_seq;
     A.until = now() + (S.qa && S.qa_wait ? S.qa_wait : HANDS_APPROVE_MS);
     A.on = 1;
-    { Client *ak = client_of(bus); ev_kind("approval-asked", "agent", hands_kind_word(ak ? ak->kind : HANDS_K_OTHER)); }
-    tell();
+    if (!A.settle) approve_asked();
     return 0;
 }
 /* the wait ends without the call: refused ("approval"), or stopped */
@@ -4567,11 +4611,12 @@ static void approve_end(int rc, int why, int reply) {
 #define HANDS_APPROVE_GO_MS 150      /* after the yes: the prompt (in the system band, which holds the keys) goes first */
 static void approve_run(void);
 static void approve_tick(void) {
+    if (A.on && A.settle) { droid_settle(); return; }
     if (A.on && A.go) { if (now() >= A.go_at) approve_run(); return; }
     if (A.on && now() >= A.until) { A.timed_out = 1; approve_end(HANDS_E_REFUSED, HANDS_WHY_APPROVAL, 1); }
 }
 int hands_approve_answer(int id, int allow) {
-    if (!A.on || A.go || A.id != id || (allow && A.what == HANDS_ASK_APP)) return -1;
+    if (!A.on || A.go || A.settle || A.id != id || (allow && A.what == HANDS_ASK_APP)) return -1;
     if (!allow) { approve_end(HANDS_E_REFUSED, HANDS_WHY_APPROVAL, 1); return 0; }
     A.go = 1;
     A.go_at = now() + HANDS_APPROVE_GO_MS;
@@ -4587,7 +4632,7 @@ static void droid_record(const char *what, const char *bus, const char *pkg) {
     audit_person(what, hands_kind_word(k ? k->kind : HANDS_K_OTHER), p);
 }
 int hands_approve_app(int id, int how, int ask) {
-    if (!A.on || A.go || A.id != id || A.what != HANDS_ASK_APP || how < HANDS_DA_NO || how > HANDS_DA_ALWAYS) return -1;
+    if (!A.on || A.go || A.settle || A.id != id || A.what != HANDS_ASK_APP || how < HANDS_DA_NO || how > HANDS_DA_ALWAYS) return -1;
     if (how == HANDS_DA_NO) {
         const Client *k = client_of(A.bus);
         if (k) hdr_put(&S.dr_open, k->conn, A.d.pkg, A.d.win, 0, 0, now());
@@ -4644,7 +4689,7 @@ static void approve_run(void) {
         S.a_dr = ad;
         if (moved || unshown) { S.tr = atr; snprintf(S.t_app, sizeof S.t_app, "%.*s", HANDS_ID_MAX, ad.pkg); }     /* for its record */
         grant_apply(bus, 1);
-        if (moved) { rc = HANDS_E_REFUSED; why = HANDS_WHY_APPROVAL; }
+        if (moved) { rc = HANDS_E_REFUSED; why = HANDS_WHY_DROID_CHANGED; }
         /* the prompt couldn't show the action whole: the yes was to the app only, whatever it says of the next ones */
         else if (unshown) { rc = HANDS_E_REFUSED; why = HANDS_WHY_POLICY; }
         else rc = call_run(bus, &r, &out, NULL, NULL, &why);

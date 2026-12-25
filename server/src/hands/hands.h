@@ -144,6 +144,7 @@ enum {
                                  * "Not now" for this one */
     HANDS_WHY_DROID_BEHIND,     /* "android-behind": the Android window under the pointer isn't the one in front: Android
                                  * delivers a click by its own stacking, so it could land in another app */
+    HANDS_WHY_DROID_CHANGED,    /* "android-changed": the person said yes, but the window no longer shows what they saw */
     HANDS_WHY_COUNT,
 };
 const char *hands_why_word(int why);       /* "system-layer", "protected", "password", "protected-dialog", … */

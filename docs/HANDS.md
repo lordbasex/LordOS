@@ -701,16 +701,18 @@ Linux app's window. LordOS has no tree of an Android app, so it can't know what 
 - **At `approve` also refused:** a window that is not in front (`android-behind`), a middle click, `set_value`, any key
   outside the approval's closed list (Alt, Super, function keys), and Ctrl+V while each action is asked about (the prompt can't
   show the clipboard). A clipboard that holds a secret is never pasted.
-- **A yes is for what was seen.** The picture the person was shown is kept, and compared with the window at every gate until
+- **A yes is for what was seen.** The person is asked once the window has held still for 0.4 s (2.5 s at most: a video never
+  does), so an app that is still drawing the last action doesn't spoil the yes. The picture the person was shown is kept, and compared with the window at every gate until
   the action's first press, key or wheel step, the last time right before it: the same window, of the same package, in
   front, at the same place, and the same picture. For a click, the window's whole width and 40 points up and down (both ends
   of a drag): only a blinking caret may differ. For keys and text, the whole window: only something as small as a clock's
   digit may (`hdr_same_picture`: the box around everything that changed is at most 4 x 48, or 24 x 48 pixels; on a real
   window a caret is 2 x 28). A chat list that sorts itself again between the question and the yes is therefore a refusal,
-  and so is something that moves (a video, a spinner) in what is compared: ask again when it is still. Otherwise it is
-  refused (`approval`), as it is when the picture can't be made: nothing is asked about without one. An action the prompt
+  and so is something that moves (a video, a spinner) in what is compared. The refusal is `android-changed`: the agent looks
+  again and may ask again, once it is still. It is refused as well when the picture can't be made: nothing is asked about without one. An action the prompt
   could not show whole never runs on that yes. *What gets past:* a change that small (one digit of a number, for a key or a
-  text; the caret alone, moved to another box), a colour that changes by less than a tenth, a change outside a click's band,
+  text; the caret alone, moved to another box), the 8 points at the left and right edges (a list's scrollbar fades by
+  itself), a colour that changes by less than a tenth, a change outside a click's band,
   a change after the action's first press or key (the text itself changes the window), and what Android already changed but
   has not drawn yet: its app and LordOS are two programs, and a press reaches the app some milliseconds after the picture.
   Under a yes that doesn't ask for each click there is no picture to compare.

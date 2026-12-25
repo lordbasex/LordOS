@@ -16,6 +16,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   another for other programs, "Use Android apps", off at first and changed with the password. With it on, the first time an agent
   acts in an Android app LordOS asks: "Let Claude Code use WhatsApp?", with a picture of the window and a ring where the click lands: Not now, While it's open, or Always for this app.
   - Each click, key and text then asks for itself, unless the person unticks that. Apps that run commands or install apps always ask.
+  - A yes is for what the person saw: if the window changed before the click (a chat list that sorted itself again), nothing is pressed and the agent has to ask again.
   - **Stricter than before:** at "Ask me", clicks, scrolls and hovers in an Android window used to go without a question; now they need the
     switch and the person's yes. At the level below they are refused. Full control goes without asking, as before.
   - At every level, also full control, an agent can no longer act in a window of Android's own Settings, permission, install or system screens, or

@@ -17,6 +17,7 @@
 #define HDR_CARET_W   4              /* hdr_same_picture: all that changed fits in this box: around a click, a caret; */
 #define HDR_CARET_H   48
 #define HDR_DIGIT_W   24             /* in the whole window, for keys and text, a clock's last digit too */
+#define HDR_EDGE      8              /* left out at the left and right edges: a list's scrollbar, that fades by itself */
 #define HDR_DIFF      24             /* a pixel changed: by more than this in a colour (a row under the pointer: less) */
 #define HDR_ALWAYS    24                    /* "Always for this app" kept at most (handsgrant.h) */
 #define HDR_OPEN      16                    /* windows allowed while they stay open, at most */
