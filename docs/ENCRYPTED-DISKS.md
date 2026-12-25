@@ -1096,7 +1096,7 @@ the 40. Every file that had been saved was whole in all of them.
 | **Together** (29 while it grew, 20 while Make It Smaller worked) | **49** | **22** | **2** |
 | Aimed: the machine restarted with no warning at a step of the growth, or up to half a second after its last swap, and what wasn't flushed lost by chance (5 on each file system) | 15 | 5 | 0 |
 
-None of the 49 fell in the growth's own steps, which last a fraction of a second: that is why 15 were aimed. Six more, where the script took the stick's first errors for an end of its own (since put right), were whole too and weren't counted.
+None of the 49 fell in the growth's own steps, which last a fraction of a second: that is why 15 were aimed. Six more, where the script took the stick's first errors for an end of its own (changed since, and not run again yet), were whole too and weren't counted.
 
 ### 18.11 What it costs who writes
 

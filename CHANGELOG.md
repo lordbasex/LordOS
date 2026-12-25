@@ -40,6 +40,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     ahead when it closes stays in it, a few hundred MB, and never more than an eighth of what it holds once that is more. The safes there are go on opening as they are.
     When closing leaves a large free end (a gigabyte, and a fifth of its file) that is said once for that safe, with how much it is and a button for Make It Smaller. When programs wait because its file is being
     made longer, which on a slow stick takes seconds, the desktop goes on and says so ("Making room in …"). On exFAT, FAT32 and NTFS every byte is written twice as it grows, so filling it takes about twice as long as filling the stick.
+    If the disk it is on has errors, or a stick is pulled out while it grows, that is said as errors of the disk and not as a lack of space, and a copy or Make It Smaller that was waiting for room ends
+    at once. A kernel too old to hold back who writes (before 6.2) may stop a large copy into a safe on a stick with "no space": that is said once, when the safe opens there.
+    For the power cuts by hand (`tests/powercut/`), a virtual stick that loses what it wasn't told to flush, and a script that starts again after a stop that was cut short.
   - **A damaged safe is left alone:** what a check can't repair without losing something isn't repaired, and later openings don't change a byte of it.
   - **Its files can be copied out** when a check can't repair it: after that answer, "Rescue Its Files…" asks where to and copies them to a new folder, without opening or mounting the safe, and without changing it. They aren't encrypted there, and
     the screen says so, with how many came out, how many things couldn't be read, and that some may be damaged without a sign. Cancel deletes what it had copied; whatever else ends it, what was saved stays and is told, at the next sign-in too, with
