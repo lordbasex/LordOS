@@ -807,7 +807,7 @@ static void x_limits_note(Surf *s) {
 static void send_toplevel_configure(Surf *s) {
     if (s->conf_w != s->ref_w || s->conf_h != s->ref_h) s->ref_n = 0;       /* another size is asked for: a new count */
     if (s->xw) { x_configure(s); return; }
-    if (!s->top || !s->xdg) return;
+    if (!s->top || !s->xdg || !wl__input(s->client, DROIDAGENT_STATE)) return;
     struct wl_array states;
     wl_array_init(&states);
     uint32_t *p;
@@ -3127,6 +3127,7 @@ static void send_keymap(struct wl_resource *kb) {
 }
 
 static void send_enter_keyboard(struct wl_resource *kb, Surf *s) {
+    if (!wl__input(s->client, DROIDAGENT_STATE)) return;
     struct wl_array keys;
     wl_array_init(&keys);
     wl_keyboard_send_enter(kb, input_serial(s->client), s->res, &keys);
@@ -3679,6 +3680,7 @@ static int dnd_relays_files(struct wl_client *c);
  * drag, DOffer.nofiles), so such a copy pastes there as text only. */
 static void offer_selection(struct wl_resource *dev) {
     struct wl_client *c = wl_resource_get_client(dev);
+    if (!wl__input(c, DROIDAGENT_PASS)) return;
     /* the focused client gets every new selection, its own included (the protocol says so; its receive is
      * forwarded to its own source) */
     const char *t = term_clipboard();
@@ -3979,6 +3981,7 @@ static void poffer_gone(struct wl_resource *r) { free(wl_resource_get_user_data(
 
 static void prim_offer_to(struct wl_resource *dev) {
     struct wl_client *c = wl_resource_get_client(dev);
+    if (!wl__input(c, DROIDAGENT_PASS)) return;
     if (!prim_text || !prim_len || !prim_paste) { zwp_primary_selection_device_v1_send_selection(dev, NULL); return; }
     struct wl_resource *o = wl_resource_create(c, &zwp_primary_selection_offer_v1_interface, wl_resource_get_version(dev), 0);
     if (!o) return;
@@ -5991,7 +5994,7 @@ static void pointer_enter(Surf *s, float lx, float ly) {
         }
     }
     pointer_focus = s;
-    if (s) {
+    if (s && wl__input(s->client, DROIDAGENT_PASS)) {
         if (xw_scaled(s->client)) { lx = (float)xws_to_xf(lx, xw_pct); ly = (float)xws_to_xf(ly, xw_pct); }
         enter_serial = wl_display_next_serial(dpy);     /* one for all of the client's pointers */
         FOR_CLIENT(&pointers, s->client, p) {
@@ -6381,7 +6384,7 @@ static void dnd_focus(Surf *t, float lx, float ly) {
     if (t != drag.focus && t && !dnd_takes(t) && !dnd_x_target(t)) t = NULL;
     if (t == drag.focus) {
         if (t && drag.xtarget) xwm_dnd_motion((int)lroundf(last_x), (int)lroundf(last_y), dnd_x_want());
-        else if (t && drag.dev) wl_data_device_send_motion(drag.dev, now_ms(), wl_fixed_from_double(lx), wl_fixed_from_double(ly));
+        else if (t && drag.dev && wl__input(t->client, DROIDAGENT_PASS)) wl_data_device_send_motion(drag.dev, now_ms(), wl_fixed_from_double(lx), wl_fixed_from_double(ly));
         if (!t) dnd_over_lord();
         return;
     }
@@ -6389,7 +6392,7 @@ static void dnd_focus(Surf *t, float lx, float ly) {
     if (!t) { dnd_over_lord(); return; }
     drag.focus = t;
     if (dnd_x_target(t)) { dnd_x_enter(t); return; }
-    if (!(drag.dev = dnd_device(t->client))) return;
+    if (!(drag.dev = dnd_device(t->client)) || !wl__input(t->client, DROIDAGENT_PASS)) return;
     struct wl_resource *ores = NULL;
     if (drag.src || drag.lord || drag.xsrc) {
         DOffer *o = calloc(1, sizeof *o);
@@ -6641,9 +6644,7 @@ static double droid_mono_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOT
  * after a click on the window: the press never reached it (outside the input region the composer set, say). */
 /* a press, a wheel step or a key goes to Android's windows: whose it is (droid/droidagent.h). A paste LordOS types and a
  * touch count too; the pointer's motion doesn't */
-static void droid_touched(struct wl_client *c) { if (c && droid_client(c)) droidagent_input(hands_injecting() || hands_agent_owns_input()); }
-void wl__touched(struct wl_client *c) { droid_touched(c); }
-int wl__text_refused(struct wl_client *c) { return droid_client(c) && droidagent_refused(DROIDAGENT_KEY); }
+int wl__input(struct wl_client *c, int what) { return !c || !droid_client(c) || droidagent_gate(what); }
 static void droid_note_press(Surf *t, const char *how) {
     while (t && t->role == R_SUB) t = t->parent;
     if (!t || t->role != R_TOPLEVEL || t->droid_pressed || !t->droid_map_ms) return;
@@ -6704,6 +6705,7 @@ static void droid_share(const char *pkg, const char *paths, int n, int why) {
     char json[DSH_PKG_MAX + 96];
     int req = -1;
     if (!why && (n <= 0 || !paths)) why = DSH_E_NONE;
+    if (!why) droidagent_input(droidagent_asks());
     if (!why) req = droidshare_start(pkg, paths, n, &why);
     if (req > 0) snprintf(json, sizeof json, "{\"req\":%d,\"pkg\":\"%s\"}", req, pkg);
     else snprintf(json, sizeof json, "{\"why\":\"%s\",\"pkg\":\"%s\"}", dsh_why_word(why), dsh_pkg_ok(pkg) ? pkg : "");
@@ -6820,7 +6822,7 @@ static void dnd_drop(void) {
         return;
     }
     DOffer *o = drag.offer;
-    int ok = drag.focus && drag.dev && (o ? o->accepted && (wl_resource_get_version(o->res) < 3 || o->action) : !drag.src && !drag.lord);
+    int ok = drag.focus && drag.dev && (o ? o->accepted && (wl_resource_get_version(o->res) < 3 || o->action) : !drag.src && !drag.lord) && wl__input(drag.focus->client, DROIDAGENT_PRESS);
     if (!ok && drag.over_lord && drag.src) {   /* files on LordOS itself */
         dnd_take_files();
         drag.over_lord = 0;
@@ -7020,12 +7022,10 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
     Surf *owner = target;
     while (owner && owner->role == R_SUB) owner = owner->parent;
     int held = owner && owner->role == R_TOPLEVEL && modal_over(owner);
-    if (!held && droid_client(target->client)) {    /* an agent's press while Android has the camera or the microphone */
-        int press = 0;
-        for (int i = 0; i < nbuttons; i++) press |= down[i];
-        held = (press && droidagent_refused(DROIDAGENT_KEY)) || (wheel && droidagent_refused(DROIDAGENT_WHEEL));
-    }
-    if (held) wheel = 0;
+    int press = 0;                              /* (droid/droidagent.h) to Android, an agent's press or wheel may not go */
+    for (int i = 0; i < nbuttons; i++) press |= down[i];
+    if (press && !held) held = !wl__input(target->client, DROIDAGENT_PRESS);
+    if (held || (wheel && !wl__input(target->client, DROIDAGENT_WHEEL))) wheel = 0;
     for (int i = 0; i < nbuttons; i++)          /* a new press: the one a start_drag may name */
         if (down[i] && !held) { npress = 0; press_surf = target; }
     for (int i = 0; i < nbuttons; i++)          /* a click on the fullscreen window gives it the keys back (fsfocus.h) */
@@ -7046,8 +7046,6 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
         if (wheel) wl_input_wheel(p, t, wheel);      /* axis + axis_source wheel + value120 (wl_input.c) */
         if (wl_resource_get_version(p) >= 5) wl_pointer_send_frame(p);
     }
-    if (wheel && (hands_injecting() || hands_agent_owns_input())) droid_touched(target->client);   /* the person's wheel says nothing */
-    for (int i = 0; i < nbuttons; i++) if (down[i] && !held) { droid_touched(target->client); break; }
     for (int i = 0; i < nbuttons; i++)
         if (down[i]) { droid_note_press(target, held ? "held back by a modal dialog" : "sent to Android's composer"); break; }
     for (int i = 0; i < nbuttons; i++) {
@@ -7262,14 +7260,13 @@ static void note_paste(int code, uint32_t mods) {
  * while one is, the client already has Ctrl down and no other synthetic press or release is sent. */
 static int synth_ctrl;
 static void paste_keys(void) {
-    if (droid_client(key_focus->client) && droidagent_refused(DROIDAGENT_KEY)) return;
+    if (!wl__input(key_focus->client, DROIDAGENT_PRESS)) return;
     unsigned t = now_ms();
     uint32_t d, l, lk, g;
     kb_mods(&d, &l, &lk, &g);
     int ctrl = !(d & (1u << 2)) && !synth_ctrl;    /* 1: Ctrl's key is ours to press and release */
     struct wl_resource *kb;
     note_paste(KEY_V, d | (1u << 2));
-    droid_touched(key_focus->client);
     FOR_CLIENT(&keyboards, key_focus->client, kb) {
         if (ctrl) wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t, KEY_LEFTCTRL, WL_KEYBOARD_KEY_STATE_PRESSED);
         wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), d | (1u << 2), l, lk, g);
@@ -7302,11 +7299,10 @@ static void paste_clear(void) {
 }
 static void paste_fire(void) {
     struct wl_client *c = pp.c;
-    int agent = pp.agent;
+    int was = droidagent_late(pp.agent);   /* whose it is was decided when it was asked for */
     paste_clear();
-    droidagent_late(agent);                 /* whose it is was decided when it was asked for */
     if (c && key_focus && key_focus->client == c) paste_keys();     /* sent at this turn's wl_flush */
-    droidagent_late(0);
+    droidagent_back(was);
 }
 /* it never asked for the new offer: it does not keep a copy after all (its fetch was for a paste of its own menu, say),
  * and the next paste is not held for it */
@@ -7324,7 +7320,7 @@ static void paste_client_gone(struct wl_client *c) { if (pp.c == c) paste_clear(
 
 int wl_send_paste(void) {
     if (!dpy || !key_focus) return 0;
-    if (droid_client(key_focus->client) && droidagent_refused(DROIDAGENT_KEY)) return 0;
+    if (!wl__input(key_focus->client, DROIDAGENT_PRESS)) return 0;
     clip_sync();                            /* the new selection reaches the window before the keys */
     ClientInfo *ci = cinfo(key_focus->client);
     paste_clear();
@@ -7395,12 +7391,12 @@ static int keylag_traceable(void) {
 }
 
 static void send_key_to_focus(int code, int value) {
-    if (value && droid_client(key_focus->client) && droidagent_refused(DROIDAGENT_KEY)) return;
+    if (!wl__input(key_focus->client, value ? DROIDAGENT_PRESS : DROIDAGENT_PASS)) return;
     unsigned t = now_ms();
     if (keylag_enabled) keylag_sent_wl(keylag_traceable());
     uint32_t d, l, lk, g;
     kb_mods(&d, &l, &lk, &g);
-    if (value == 1) { note_paste(code, d); droid_touched(key_focus->client); }
+    if (value == 1) note_paste(code, d);
     struct wl_resource *kb;
     FOR_CLIENT(&keyboards, key_focus->client, kb) {
         wl_keyboard_send_key(kb, input_serial(key_focus->client), t, (uint32_t)code,
@@ -7464,7 +7460,7 @@ static int remap_ctrl_up(int code) {         /* the remapped key code is release
     return synth_ctrl > 0 && --synth_ctrl == 0;
 }
 static void send_remapped(int code, int press) {
-    if (press && droid_client(key_focus->client) && droidagent_refused(DROIDAGENT_KEY)) return;
+    if (!wl__input(key_focus->client, press ? DROIDAGENT_PRESS : DROIDAGENT_PASS)) return;
     unsigned t = now_ms();
     uint32_t d, l, lk, g;
     kb_mods(&d, &l, &lk, &g);
@@ -7476,7 +7472,7 @@ static void send_remapped(int code, int press) {
         ctrl_down = synth_ctrl++ == 0;
     } else if (!press) ctrl_up = remap_ctrl_up(code);
     uint32_t after = synth_ctrl ? held : d;  /* another remapped key still down: Ctrl stays */
-    if (press) { note_paste(code, held); droid_touched(key_focus->client); }
+    if (press) note_paste(code, held);
     struct wl_resource *kb;
     FOR_CLIENT(&keyboards, key_focus->client, kb) {
         if (ctrl_down) wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t, KEY_LEFTCTRL, WL_KEYBOARD_KEY_STATE_PRESSED);
@@ -8443,7 +8439,7 @@ static void bind_relm(struct wl_client *c, void *data, uint32_t ver, uint32_t id
 
 /* Relative motion (no acceleration or edges): main.c sends it with every motion. */
 void wl_pointer_relative(double dx, double dy) {
-    if (!dpy || !pointer_focus || (dx == 0 && dy == 0)) return;
+    if (!dpy || !pointer_focus || (dx == 0 && dy == 0) || !wl__input(pointer_focus->client, DROIDAGENT_PASS)) return;
     if (xw_scaled(pointer_focus->client)) { dx = xws_to_xf(dx, xw_pct); dy = xws_to_xf(dy, xw_pct); }   /* X pixels, like its motion */
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -8723,7 +8719,7 @@ void wl_close(int id) {
     /* an Android app's window LordOS closes (the person's close, a key, Hands): its app may be stopped once its last
      * window is gone (droid_window_gone) */
     if (s && s->top && !droid_pkg(s, pkg, sizeof pkg)) s->droid_close_ms = droid_mono_ms();
-    if (s && s->top) xdg_toplevel_send_close(s->top);
+    if (s && s->top && wl__input(s->client, DROIDAGENT_STATE)) xdg_toplevel_send_close(s->top);
     else if (s && s->xw) xwm_close(s->xw);
     if (dpy) wl_display_flush_clients(dpy);
 }
@@ -8739,8 +8735,8 @@ void wl_close_all(int ms) {
     for (int i = 0; i < MAX_SURF; i++) {
         Surf *s = surfs[i];
         if (!s || !(s->xw || (s->top && s->mapped))) continue;
-        if (s->top) xdg_toplevel_send_close(s->top);
-        else xwm_close(s->xw);
+        if (s->top && wl__input(s->client, DROIDAGENT_STATE)) xdg_toplevel_send_close(s->top);
+        else if (s->xw) xwm_close(s->xw);
         if (s->client != xwl_client) {
             int seen = 0;
             for (int k = 0; k < napps && !seen; k++) seen = apps[k] == s->client;
@@ -9540,7 +9536,7 @@ int wlx_xdrag_drop(void) {
     if (!dpy) return 0;
     if (!drag.on || !drag.xsrc) return in_drop.x ? 2 : 0;
     DOffer *o = drag.offer;
-    int ok = drag.focus && drag.dev && o && o->accepted && (wl_resource_get_version(o->res) < 3 || o->action);
+    int ok = drag.focus && drag.dev && o && o->accepted && (wl_resource_get_version(o->res) < 3 || o->action) && wl__input(drag.focus->client, DROIDAGENT_PRESS);
     if (ok) {
         wl_data_device_send_drop(drag.dev);
         o->dropped = 1;

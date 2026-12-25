@@ -2511,7 +2511,7 @@ static JSValue f_apps_launch(JSContext *c, JSValueConst this_val, int argc, JSVa
      * longer than the stop's delay) */
     if (!strncmp(id, DSH_APP_PREFIX, sizeof DSH_APP_PREFIX - 1)) {
         dsh_stop_cancel(id + sizeof DSH_APP_PREFIX - 1);
-        droidagent_input(hands_delivering() || js_run_origin() >= HANDS_ORIGIN_AGENT || hands_agent_owns_input());   /* whose launch it is */
+        droidagent_input(droidagent_asks());   /* whose launch it is */
     }
     int ok = apps_launch(id) == 0;
     JS_FreeCString(c, id);

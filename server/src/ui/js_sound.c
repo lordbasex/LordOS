@@ -4,6 +4,7 @@
  * __lordSound (see docs/SOUND.md). */
 #include "js_sound.h"
 #include "js.h"
+#include "../droid/droidagent.h"
 #include "../hands/hands.h"
 #include "../sound/snd.h"
 
@@ -93,7 +94,7 @@ static JSValue f_set_mute(JSContext *c, JSValueConst this_val, int argc, JSValue
      * AI agent's input; muting is never refused, nor anything of an output */
     if (hands_capture_on_refused(0, (kind == SND_SOURCE || kind == SND_OUTPUT) && !JS_ToBool(c, argv[2]), js_run_origin())) return JS_FALSE;
     /* the person's word on an Android recording an agent set off; an agent's mute isn't, or it could be undone elsewhere */
-    if (kind == SND_OUTPUT && js_run_origin() < HANDS_ORIGIN_AGENT && !hands_delivering() && !hands_agent_owns_input()) snd_android_person(idx);
+    if (kind == SND_OUTPUT && !droidagent_asks()) snd_android_person(idx);
     return JS_NewBool(c, snd_set_mute(kind, idx, JS_ToBool(c, argv[2])) == 0);
 }
 

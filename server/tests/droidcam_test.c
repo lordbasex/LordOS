@@ -88,43 +88,67 @@ int mdroidcam_open(void) { return W.camera; }
 int snd_android_records(void) { return W.records; }
 static void person_presses(void) { W.injecting = W.delivering = W.owns = 0; }
 
+#define GO(what) droidagent_gate(DROIDAGENT_##what)
+
 /* what goes to an Android window while it has the camera: none of an agent's, however late it goes */
 static void input(void) {
     memset(&W, 0, sizeof W);
     W.age = 60;
-    CHECK(!droidagent_refused(DROIDAGENT_KEY), "nothing is on, no agent");
+    CHECK(GO(PRESS) && !droidagent_now(), "nothing is on, no agent");
     W.camera = 1;
-    CHECK(!droidagent_refused(DROIDAGENT_KEY) && !droidagent_refused(DROIDAGENT_WHEEL), "the person's own input always goes");
+    CHECK(GO(PRESS) && GO(WHEEL) && GO(STATE) && GO(PASS), "the person's own input always goes");
     W.injecting = W.owns = 1;
-    CHECK(droidagent_refused(DROIDAGENT_KEY) && droidagent_refused(DROIDAGENT_WHEEL) && W.told, "an agent's press and wheel don't, and it is told");
+    CHECK(!GO(PRESS) && !GO(WHEEL) && W.told, "an agent's press and wheel don't, and it is told");
+    CHECK(GO(PASS), "a release and a move do: nothing stays pressed");
     W.injecting = 0;
-    CHECK(droidagent_refused(DROIDAGENT_KEY), "nor what the shell sends for it a moment later (the on-screen keyboard's taps, a panel's paste, composed text)");
-    CHECK(!droidagent_refused(DROIDAGENT_WHEEL), "the person's wheel, which doesn't make the input theirs, does");
+    CHECK(!GO(PRESS), "nor what the shell sends for it a moment later (the on-screen keyboard's taps, a panel's paste, composed text)");
+    CHECK(GO(WHEEL), "the person's wheel, which doesn't make the input theirs, does");
     W.camera = 0; W.records = 1;
-    CHECK(droidagent_refused(DROIDAGENT_KEY), "a recording counts as the camera does");
+    CHECK(!GO(PRESS), "a recording counts as the camera does");
+
+    /* whose Android's last input is */
+    W.records = 0;
+    person_presses();
+    CHECK(GO(PRESS) && !droidagent_now(), "the person's press makes Android theirs");
+    W.injecting = 1;
+    CHECK(GO(WHEEL), "nothing is on: an agent may scroll");
+    person_presses();
+    CHECK(droidagent_now(), "and Android's last input is the agent's then");
+    CHECK(GO(WHEEL) && GO(STATE) && GO(PASS) && droidagent_now(), "the person's wheel, focus and moves say nothing");
+    CHECK(GO(PRESS) && !droidagent_now(), "their press does");
+    W.owns = 1;
+    CHECK(GO(STATE), "an agent brings the app to the front");
+    person_presses();
+    CHECK(droidagent_now(), "what the app opens for that is the agent's");
+    GO(PRESS);
 
     /* a paste an agent asks for while nothing is on waits; the person opens the camera; the paste's time comes */
-    W.records = 0;
-    CHECK(!droidagent_refused(DROIDAGENT_KEY), "nothing is on: it may paste");
+    W.injecting = W.owns = 1;
     int asked = droidagent_asks();
-    CHECK(asked, "an agent asked for it");
+    CHECK(GO(PRESS) && asked, "an agent asks for a paste, nothing is on");
     person_presses();
-    droidagent_input(0);
-    CHECK(!droidagent_asks() && !droidagent_now(), "the person pressed since");
+    CHECK(GO(PRESS) && !droidagent_asks() && !droidagent_now(), "the person pressed since");
     W.camera = 1;
-    droidagent_late(asked);
-    CHECK(droidagent_refused(DROIDAGENT_KEY), "the camera is open when it goes: dropped");
+    int was = droidagent_late(asked);
+    CHECK(!GO(PRESS) && !GO(WHEEL), "the camera is open when it goes: dropped");
     W.camera = 0;
-    CHECK(!droidagent_refused(DROIDAGENT_KEY) && droidagent_asks(), "not open: it goes, still as the agent's");
-    droidagent_input(0);
-    droidagent_late(0);
+    CHECK(GO(PRESS) && droidagent_asks(), "not open: it goes, still as the agent's");
+    droidagent_back(was);
     CHECK(droidagent_now(), "what Android opens after it is the agent's");
-    droidagent_input(0);
+    CHECK(GO(PRESS) && !droidagent_now(), "and nothing of that stays for the person's next press");
     W.camera = 1;
-    CHECK(!droidagent_refused(DROIDAGENT_KEY) && !droidagent_now(), "and nothing of that stays for the person's next press");
-    droidagent_late(droidagent_asks());
-    CHECK(!droidagent_refused(DROIDAGENT_KEY), "a paste the person asked for goes, camera or not");
-    droidagent_late(0);
+    was = droidagent_late(droidagent_asks());
+    CHECK(GO(PRESS), "a paste the person asked for goes, camera or not");
+    droidagent_back(was);
+
+    /* a timer an agent's run set, after the person pressed: js.c marks every native call of such a run; one inside another */
+    was = droidagent_late(1);
+    int in = droidagent_late(0);
+    CHECK(!GO(PRESS) && droidagent_asks(), "a call inside it doesn't make it the person's, and what it queues keeps that");
+    droidagent_back(in);
+    CHECK(!GO(PRESS), "nor does its end");
+    droidagent_back(was);
+    CHECK(GO(PRESS), "until the run's own ends");
 }
 
 static int asks_agent, told_known;

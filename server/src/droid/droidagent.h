@@ -11,23 +11,31 @@
 
 #define DROIDAGENT_WAIT_S 10.0
 
-/* wl.c, js_sys.c: an input goes to an Android window now, or an Android app is launched; agent: it is an agent's (or late) */
+/* The one gate of everything that goes to an Android window (wl.c wl__input, which every sender in src/wl passes before its
+ * first event; tests/wl_input_gate_test.mjs fails for one that doesn't). 1: send it, 0: don't.
+ *   PRESS: a button, a key, a touch, a pen or text goes down there, or files are dropped. While Android has the camera
+ *     open or records, an agent's would be able to take the photo or start the video: LordOS can't tell which of the app's
+ *     buttons it is, nor which app captures, so none goes, and the agent's call is answered "person-only". What goes is
+ *     Android's last input, whoever's it is.
+ *   WHEEL: a wheel step, a scroll or a gesture. Refused only while it is the agent's own: a person's wheel doesn't make the
+ *     input theirs (hands.h), so while the last input is the agent's theirs still goes. It says nothing about the person.
+ *   STATE: the window gets the keyboard, another size or state, or is asked to close. Always goes; an agent's is noted, as
+ *     an app may open the camera when it comes to the front.
+ *   PASS: a move, a release, an end, an offer of the clipboard. Always goes: nothing begins with it. */
+enum { DROIDAGENT_PRESS, DROIDAGENT_WHEEL, DROIDAGENT_STATE, DROIDAGENT_PASS };
+int  droidagent_gate(int what);
+/* Whose a request is now: the agent's while its event is delivered, while the last input is its own, or inside
+ * droidagent_late. What is sent later than it was asked for (a paste that waits, queued taps) keeps the answer it had when
+ * it was asked for, and is sent between droidagent_late(that) and droidagent_back(what it returned): the agent's then,
+ * whatever the person pressed meanwhile. js.c does so for every call of JavaScript whose run an agent set off, a timer
+ * included. */
+int  droidagent_asks(void);
+int  droidagent_late(int agent);
+void droidagent_back(int was);
+/* an Android app is launched, or gets files from the person: whose it is counts as Android's last input */
 void droidagent_input(int agent);
 /* a camera or a recording Android begins now is an agent's */
 int  droidagent_now(void);
-/* wl.c, wl_textinput.c, before a press, a key or text (DROIDAGENT_KEY) or a wheel step (DROIDAGENT_WHEEL) goes to an
- * Android window: 1 when it is an agent's and Android has the camera open or records now, so it would be able to take the
- * photo or start the video. LordOS can't tell which of the app's buttons it is, nor which app captures: none goes, and
- * the agent's call is answered "person-only". A key is also the agent's while the last input is its own, not only while
- * its event is delivered: what the shell sends a moment later for it (the on-screen keyboard's taps, a panel's paste, an
- * input method's text). A person's press or key makes the input theirs before it gets here; their wheel doesn't. */
-enum { DROIDAGENT_KEY, DROIDAGENT_WHEEL };
-int  droidagent_refused(int what);
-/* Something that goes to Android later than it was asked for (a paste that waits, queued taps). Whose it is, is decided
- * when it is asked for, with droidagent_asks(); what is sent between droidagent_late(that) and droidagent_late(0) is then
- * the agent's, whatever the person pressed meanwhile. */
-int  droidagent_asks(void);
-void droidagent_late(int agent);
 /* the rule alone (build/droidcam-test). age_s: seconds since the agent's last input, < 0 never; droid_agent: Android's
  * last input was the agent's */
 int  droidagent_rule(int owns, double age_s, int droid_agent);

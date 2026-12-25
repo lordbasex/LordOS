@@ -73,7 +73,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     picture, one notification says why, and it comes back by itself.
   - **AI agents:** the switch is closed to them, and a camera or a recording that an Android app starts because of an agent's click
     stays closed, or muted, with a notification. This also applies to Android's microphone, which didn't have it. While either is on,
-    agents can't press anything in an Android app, so they can't take a photo with a camera the person opened.
+    agents can't press, type, paste or scroll anything in an Android app, so they can't take a photo with a camera the person opened;
+    what LordOS sends a moment later for an agent counts as the agent's. The mute goes away by itself on the person's next recording, and
+    a mute or unmute of the person's own is never changed.
   - **How:** Android never gets the real camera. Root's new action `android-camera` lends it a v4l2loopback device that belongs to that
     person, and `lord-media`, in its sandbox, writes the picture there. `lordos-studio-camera` now sets up four of those devices besides LordOS
     Studio's and OBS's, which keep their numbers; if the module is in use they appear after a restart. The kernel module is Debian's, unchanged.

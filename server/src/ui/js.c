@@ -30,6 +30,7 @@
 #include "../safe/safe.h"
 #include "../secret/secfield.h"
 #include "../secret/seckeep.h"
+#include "../droid/droidagent.h"
 #include "../hands/hands.h"
 #include "../term/term.h"
 #include "js_err.h"
@@ -382,7 +383,9 @@ static JSValue prof_call(JSContext *c, JSValueConst this_val, int argc, JSValueC
         }
     }
     double t0 = now_ms();
+    int was = droidagent_late(js_run_origin() >= HANDS_ORIGIN_AGENT);   /* what it sends to Android is as this run is */
     JSValue r = JS_Call(c, data[0], this_val, argc, argv);
+    droidagent_back(was);
     double ms = now_ms() - t0;
     if (ms > SLOW_CALL_MS) {
         stall.slow_calls++;

@@ -14,6 +14,7 @@
  * character boundaries, its rectangle to sane coordinates. */
 #include "wl.h"
 #include "wl_input.h"
+#include "../droid/droidagent.h"
 #include "tiutf8.h"
 #include "ime.h"
 #include "text-input-unstable-v3-protocol.h"
@@ -177,12 +178,13 @@ int wl_textinput_secret(void) {
 
 void wl_textinput_send(const char *preedit, int fb, int fe, const char *commit) {
     TextInput *ti = target();
-    if (!ti || ((commit || (preedit && *preedit)) && wl__text_refused(wl_resource_get_client(ti->res)))) return;
+    if (!ti) return;
     size_t clen = commit ? tiu_valid_prefix(commit, TEXT_MAX) : 0;
     size_t plen;
     int b, e;
     tiu_preedit(preedit ? preedit : "", TEXT_MAX, fb, fe, &plen, &b, &e);
     if (!clen && !plen && !ti->composed) return;           /* nothing shown, nothing to clear */
+    if (!wl__input(wl_resource_get_client(ti->res), clen || plen ? DROIDAGENT_PRESS : DROIDAGENT_PASS)) return;
     if (clen) {
         char text[TEXT_MAX + 1];
         memcpy(text, commit, clen);
@@ -202,10 +204,10 @@ void wl_textinput_send(const char *preedit, int fb, int fe, const char *commit) 
 
 void wl_textinput_delete(uint32_t before, uint32_t after) {
     TextInput *ti = target();
-    if (!ti || !ti->known || wl__text_refused(wl_resource_get_client(ti->res))) return;                          /* without its text there is nothing to clamp to */
+    if (!ti || !ti->known) return;                          /* without its text there is nothing to clamp to */
     uint32_t b, a;
     tiu_delete(ti->sur, strlen(ti->sur), ti->cur, before, after, &b, &a);
-    if (!b && !a) return;
+    if ((!b && !a) || !wl__input(wl_resource_get_client(ti->res), DROIDAGENT_PRESS)) return;
     zwp_text_input_v3_send_delete_surrounding_text(ti->res, b, a);
     zwp_text_input_v3_send_done(ti->res, ti->commits);
 }

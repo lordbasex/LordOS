@@ -217,7 +217,7 @@ static JSValue f_tap(JSContext *c, JSValueConst this, int argc, JSValueConst *ar
 void js_input_flush(void) {
     OskTap t;
     if (cube_core_is_open()) { js_input_drop(); return; }  /* the cube holds the keyboard: queued taps never reach an app */
-    droidagent_late(taps_agent);
+    int was = droidagent_late(taps_agent);
     taps_agent = 0;
     while (osk_pop(&t)) {
         if (pkagent_blocks_injected(1)) continue;   /* the authentication prompt takes only physical keys */
@@ -228,7 +228,7 @@ void js_input_flush(void) {
         if (t.level & OSK_LEVEL_SHIFT) js_key(KEY_LEFTSHIFT, 0);
         if (t.level & OSK_LEVEL_ALTGR) js_key(KEY_RIGHTALT, 0);
     }
-    droidagent_late(0);
+    droidagent_back(was);
 }
 
 void js_input_drop(void) { osk_clear(); taps_agent = 0; }

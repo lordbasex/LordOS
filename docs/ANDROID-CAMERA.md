@@ -71,8 +71,16 @@ the connection to it starts again, an agent's recording stays muted (`sound/sndr
 **A camera or a recording that is on already** can't tell the agent's shutter from the person's, so no press, wheel step or key
 of an agent goes to any Android window while the camera is open for Android or an Android app records with sound; the call is
 answered "person-only". That includes what LordOS sends for the agent a moment later: a panel's paste, the on-screen keyboard's
-taps, an input method's text. Whose it is, is decided when it is asked for, and it is looked at again when it goes
-(`droid/droidagent.h`). A drop on an Android window was refused to agents already.
+taps, an input method's text, or what a timer of the desktop does for it. Whose it is, is decided when it is asked for, and it is
+looked at again when it goes. The other way round, while the last input on the computer is the agent's, text that comes without a
+press of the person's (dictation, a phone that shares its keyboard) doesn't go to Android either until they press something.
+
+Everything LordOS sends to a client as input goes through one function, `wl__input` (`wl/wl.c`), and the rule is
+`droidagent_gate` (`droid/droidagent.h`): keys, buttons, both wheels, gestures, touch, pen and pad, text, a drop, the keyboard's
+focus, sizes and the close button. Moves, releases, the clipboard's offers and window states always go; an agent's focus is noted, as
+an app may open the camera when it comes to the front. `server/tests/wl_input_gate_test.mjs` reads `server/src/wl`, lists every
+event sent there and fails for a new one that isn't gated or named as not being input. A route to Android that isn't Wayland (LordBridge's
+control socket sends launches, shared files, sizes and stops, never input) has to call `droidagent_gate` itself if it ever does.
 
 What LordOS can't tell apart:
 
@@ -108,12 +116,14 @@ camera**, though Settings says it is ready: the patched image has to be publishe
   camera to both.
 - One app tried, Fossify Camera 1.5 (CameraX), lists the camera and doesn't open it, whichever way the camera faces; the reason isn't
   known. Open Camera works, for photos, the live picture and video with sound. No messenger or video call app has been tried.
+- An Android camera app whose window stays open keeps the camera while another Android app is in front: Android keeps both running.
+  Close the first one's window.
 - When Android's camera service itself ends, the camera closes and the app keeps its last picture until it is opened again.
 - Where Android draws with the processor, some apps' live picture is black (those that use a `SurfaceView`), and photos are right.
 - Sensors and location (X25, X26) aren't built.
 
 ## Tests
 
-`server/build/droidcam-test` (when to open, agents, the module's options, a fuzz of the option parser and the events),
-`tests/droid_admin_test.c` (root's side), `tests/android_camera_model_test.mjs`, `tests/android_camera_scene.mjs`,
+`server/build/droidcam-test` (when to open, agents, what an agent's input may do, whose mute a recording has, the module's options, a fuzz of the option parser and the events),
+`tests/wl_input_gate_test.mjs`, `tests/droid_admin_test.c` (root's side), `tests/android_camera_model_test.mjs`, `tests/android_camera_scene.mjs`,
 `tests/studio_package_test.sh`; in LordBridge, `prototype/android/camera-test.sh <uid>` attacks lend and return on a test VM.
