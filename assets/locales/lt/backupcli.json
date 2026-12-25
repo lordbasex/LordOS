@@ -7,6 +7,8 @@
   "help.stop": "sustabdyti vykstantį kopijavimą ar atkūrimą (kopijavimas kitą kartą tęsiamas nuo ten)",
   "help.pause": "pristabdyti vykstantį kopijavimą arba leisti jam tęstis",
   "help.restore": "grąžinti failus ir aplankus tokius, kokie buvo (iki 64); pakitęs failas išsaugomas šalia, nebent nurodyta --replace",
+  "help.recover": "tik failai, kurie nebuvo apsaugoti užšifruotoje kopijoje, į atskirą naują aplanką; niekada į savo vietas",
+  "recoverHint": "Kad gautumėte juos atskirame aplanke, pakartokite komandą su --recover.",
   "help.delete": "ištrinti atsarginę kopiją (pirma klausia; --yes, kad neklaustų)",
   "help.dest": "kur keliauja kopijos: diskas arba aplankas už jūsų namų aplanko ribų; --clear, kad kopijos nebūtų daromos",
   "help.interval": "kaip dažnai kopija daroma savaime",

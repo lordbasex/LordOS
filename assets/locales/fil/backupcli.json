@@ -7,6 +7,8 @@
   "help.stop": "ihinto ang tumatakbong backup o restore (itutuloy ang backup mula roon sa susunod)",
   "help.pause": "i-pause ang tumatakbong backup, o hayaan itong magpatuloy",
   "help.restore": "ibalik ang mga file at folder gaya ng dati (hanggang 64); ang file na nagbago ay itinatabi sa tabi, maliban kung --replace",
+  "help.recover": "ang mga file lang na hindi protektado sa isang naka-encrypt na backup, sa sarili nilang bagong folder; hindi kailanman sa dating lugar",
+  "recoverHint": "Para makuha ang mga ito sa sariling folder, ulitin ang command na may --recover.",
   "help.delete": "burahin ang isang backup (nagtatanong muna; --yes para hindi magtanong)",
   "help.dest": "kung saan napupunta ang mga backup: isang disk o folder sa labas ng iyong home folder; --clear para tumigil sa pag-backup",
   "help.interval": "gaano kadalas kusang gumagawa ng backup",

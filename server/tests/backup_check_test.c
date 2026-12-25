@@ -158,7 +158,7 @@ int main(void) {
     for (int i = 0; i <= N; i++) CHECK(probe(s5, i == N ? "big" : name(i), &st) == BKC_RIGHT, "%s is right in the new one", i == N ? "big" : name(i));
     CHECK(probe(s3, name(w), &st) == BKC_EMPTY && st.st_ino == was.st_ino && st.st_mtime == was.st_mtime && st.st_size == was.st_size, "the old one isn't touched");
 
-    /* restoring wrong ones: they come back, are told, and replace nothing */
+    /* restoring wrong ones: never by themselves; apart when the person says so */
     int k = 0;
     while (k < N && probe(s2, name(k), &st) != BKC_EMPTY) k++;
     int k2 = k + 1;
@@ -170,9 +170,14 @@ int main(void) {
     snprintf(c, sizeof c, "cp -p '%s' '%s' && rm '%s' && echo mine > '%s/%s'", p, q, p, H, name(k2));
     if (system(c)) return 2;
     const char *two[2] = { name(k), name(k2) };
-    CHECK(!backup_restore_list(s2, two, 2, 1, " (r)", NULL, err, sizeof err) && until("\"restore\":{\"done\":true,\"ok\":true", 10000), "restore: %.600s", strstr(want, "\"restore\""));
-    CHECK(strstr(want, "\"emptyKey\":2") && strstr(want, "\"keptBoth\":1,\"replaced\":0"), "told, and kept alongside even with Replace: %.300s", strstr(want, "\"restore\""));
-    CHECK(same(p, q), "the lost one is back, the same bytes");
+    CHECK(!backup_restore_list(s2, two, 2, 1, " (r)", NULL, err, sizeof err) && until("\"restore\":{\"done\":true,\"ok\":false", 10000), "a restore is strict: %.600s", strstr(want, "\"restore\""));
+    CHECK(strstr(want, "\"emptyKey\":2") && strstr(want, "\"files\":0,\"keptBoth\":0,\"replaced\":0") && strstr(want, "backup.unprotectedFile") && access(p, F_OK), "none restored, and told: %.500s", strstr(want, "\"restore\""));
+    /* with the person's yes: apart */
+    CHECK(!backup_restore_list(s2, two, 2, BACKUP_RECOVER, " (r)", NULL, err, sizeof err) && until("\"restore\":{\"done\":true,\"ok\":true", 10000), "recover: %.600s", strstr(want, "\"restore\""));
+    char got[1500];
+    const char *box = strstr(want, "/LordOS-Recovered-");
+    snprintf(got, sizeof got, "%s%.*s/%s", H, box ? (int)strcspn(box, "\"") : 0, box ? box : "", name(k));
+    CHECK(strstr(want, "\"files\":2") && strstr(want, "LordOS-Recovered-") && same(got, q) && access(p, F_OK), "the lost one is there, the same bytes, and not in its place");
     snprintf(p, sizeof p, "%s/%s", H, name(k2));
     f = fopen(p, "r");
     CHECK(f && fgets(c, sizeof c, f) && !strcmp(c, "mine\n"), "the one that was there stays");

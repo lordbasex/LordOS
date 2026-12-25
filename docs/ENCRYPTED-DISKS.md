@@ -230,7 +230,7 @@ Part C uses Debian's `cryptsetup` at start, because that is what Debian's boot k
 The person who knows the password can put any bytes they like inside, and the kernel's ext4 code will read them. A USB
 stick has the same risk today: any signed-in user can mount one. `e2fsck` first, `nosuid,nodev`, and ext4 only make it
 smaller, not zero. The owner can also write to the file while it is open; Files doesn't move, rename or
-trash an open safe's file (`fsops_set_in_use`), but nothing stops another program from writing to it.
+trash an open safe's file, nor copy it (`fsops_set_in_use`), but nothing stops another program from writing to it.
 
 ### 6.4 The format library
 

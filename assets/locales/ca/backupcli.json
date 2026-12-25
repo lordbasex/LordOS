@@ -7,6 +7,8 @@
   "help.stop": "atura la còpia o la restauració en curs (una còpia continua des d’allà la propera vegada)",
   "help.pause": "posa en pausa la còpia en curs, o la deixa continuar",
   "help.restore": "torna fitxers i carpetes tal com eren (fins a 64); un fitxer que ha canviat es conserva al costat, tret de --replace",
+  "help.recover": "només els fitxers que no estaven protegits en una còpia xifrada, en una carpeta nova pròpia; mai al seu lloc",
+  "recoverHint": "Per tenir-los en una carpeta a part, repeteix l’ordre amb --recover.",
   "help.delete": "elimina una còpia (pregunta abans; --yes per no preguntar)",
   "help.dest": "on van les còpies: un disc o una carpeta fora de la teva carpeta personal; --clear per deixar de fer còpies",
   "help.interval": "cada quant es fa una còpia tota sola",

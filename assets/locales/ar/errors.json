@@ -51,6 +51,7 @@
   "backup.destUnwritable": "لا يمكن الكتابة في الوجهة",
   "backup.interrupted": "تمت مقاطعته",
   "backup.locked": "النسخ الاحتياطية مشفّرة: افتح قفلها أولًا",
+  "backup.unprotectedFile": "لم يكن محميًا في النسخة، لذلك لم يُستعد",
   "backup.encUnreadable": "تتعذّر قراءة encryption.json الخاص بالنسخ الاحتياطية، فلا يمكن معرفة ما إذا كانت مشفّرة: لن يُنسخ أو يُستعاد أي شيء",
   "backup.noDestination": "اختر وجهة أولًا",
   "backup.noSpace": "لا توجد مساحة كافية في الوجهة",

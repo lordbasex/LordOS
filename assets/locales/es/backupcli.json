@@ -7,6 +7,8 @@
   "help.stop": "detiene la copia o la restauración en curso (la copia sigue desde ahí la próxima vez)",
   "help.pause": "pausa la copia en curso, o la deja seguir",
   "help.restore": "trae archivos y carpetas como estaban (hasta 64); un archivo que cambió se guarda al lado, salvo con --replace",
+  "help.recover": "solo los archivos que no estaban protegidos en una copia cifrada, en una carpeta nueva propia; nunca en su lugar",
+  "recoverHint": "Para tenerlos en una carpeta aparte, hay que repetir el comando con --recover.",
   "help.delete": "borra una copia (pregunta antes; --yes para no preguntar)",
   "help.dest": "adónde van las copias: un disco o una carpeta fuera de tu carpeta personal; --clear para dejar de copiar",
   "help.interval": "cada cuánto se hace una copia sola",

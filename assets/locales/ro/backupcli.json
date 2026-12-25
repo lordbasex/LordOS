@@ -7,6 +7,8 @@
   "help.stop": "oprește copia sau restaurarea în curs (o copie continuă de acolo data viitoare)",
   "help.pause": "pune pe pauză copia în curs sau o lasă să continue",
   "help.restore": "aduce fișiere și dosare înapoi cum erau (până la 64); un fișier modificat e păstrat alături, în afară de --replace",
+  "help.recover": "numai fișierele care nu erau protejate într-o copie criptată, într-un dosar nou al lor; niciodată la locul lor",
+  "recoverHint": "Pentru a le avea într-un dosar separat, repetați comanda cu --recover.",
   "help.delete": "șterge o copie (întreabă întâi; --yes ca să nu întrebe)",
   "help.dest": "unde merg copiile: un disc sau un dosar în afara dosarului dvs. personal; --clear ca să nu se mai facă copii",
   "help.interval": "cât de des se face singură o copie",
