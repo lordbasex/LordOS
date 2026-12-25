@@ -620,6 +620,20 @@ A file downloaded, or made by the Terminal or another app, appears in the folder
   `fs.listAsync` every 3 s (5 s on a share) and redrawn only when names, sizes or dates changed; each tick tries to
   watch it again. A Cloud account's folder is not polled here (its once-a-minute listing from rclone stays). Deeper
   columns and unfolded folders that don't fit are listed again only with the shown folder.
+### Refresh (in development, GitHub #602)
+
+The ↻ next to New Folder, Refresh in the View menu and in the menu of the empty space, ❖R or Ctrl+R, and F5 (with the split view on,
+F5 copies to the other pane, as before) list the shown folder again now, with the list's unfolded folders and the column view's
+(at most 16). The last listing stays until the new one is in, so the selection and the scroll stay. For a Cloud account the
+provider is asked first (`cloud.browse(path, true)`, `docs/CLOUD.md` 7.3); a network share is listed again as every 5 seconds.
+**What it can't reach.** Network shares (SMB): what another computer writes through the share shows at once, but a file made on the
+server itself, not through SMB, took 30 to 60 s against Samba, with Refresh or without: the kernel answers from its own copy of the
+folder (`dir_cache_timeout`, 30 s). Servers opened with sftp, ftp or WebDAV: their `rclone mount` keeps a folder's listing for 5 minutes
+(its default) and nothing in LordOS asks it to forget it yet.
+While one runs, another press does nothing, and past 0.2 s the button shows a spinner. A narrow window has it only in the menus;
+the Network page's ↻ looks for computers again. The rules are in `apps/files/refresh.js` (`server/tests/files_refresh_test.mjs`,
+`files_refresh_scene.mjs`).
+
 ## Split view (since 0.8.10.3)
 
 F3 or View → Split View shows two panes side by side in one window (`apps/files/splitmodel.js`, `splitpane.jsx`).
@@ -659,6 +673,7 @@ F3 or View → Split View shows two panes side by side in one window (`apps/file
 | ❖N / ❖T / ❖W | New window / new tab / close tab |
 | Ctrl+Tab, ⇧Ctrl+Tab | Next / previous tab |
 | ❖1 ❖2 ❖3 ❖4 | Icons / list / columns / gallery |
+| ❖R, Ctrl+R, F5 | Refresh (F5 with the split view on: copy to the other pane) |
 | Ctrl + / Ctrl − / Ctrl 0, Ctrl + wheel | Zoom in / out / actual size (icons and list) |
 | ❖[ / ❖] / ❖↑ | Back / forward / enclosing folder |
 | ❖↓ or double click | Open |

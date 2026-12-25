@@ -386,6 +386,10 @@ What changed:
   the state goes up and Files lists it again from rclone's listing. Then the subfolders never listed in this mount, at most
   24, are listed ahead, one at a time, stopping when Files opens another folder. The folders listed in a mount are kept in
   a table of 2048 (`CloudSeen`, the oldest goes).
+- **`cloud.browse(path, true)`, Files' Refresh** (GitHub #602): the person asked, so the folder is listed from the provider now
+  (`vfs/refresh`, that folder only), whatever the provider sends and also when it is kept. The same thread does it, before
+  anything else, at most 16 folders waiting and each folder at most once every 5 seconds (`cloud_ask_due`), so pressing it
+  over and over doesn't ask the provider over and over. `listed` goes up in any case, also with no network, as Files waits for it.
 - **Files** doesn't list a cloud folder on the 4-second volumes tick that local folders get (each listing is a call to
   rclone per file, and one on an expired folder waited for the provider), and doesn't ask the free space there (statfs makes
   rclone ask the provider's `about`).
@@ -604,7 +608,7 @@ cloud.rename(id, name)       → { ok } | { error }
 cloud.refreshAbout(id)
 cloud.websiteUrl(id)         → string | null
 cloud.status(paths)          → { [path]: { st: 'cloud'|'down'|'here'|'kept'|'up'|'error', pct?, error? } }  (paths under ~/Cloud)
-cloud.browse(path)           (a folder Files shows: listed again in the background when old, subfolders ahead; 7.3)
+cloud.browse(path, force?)   (a folder Files shows: listed again in the background when old, subfolders ahead; force: now, 7.3)
 cloud.keep(paths) / cloud.unkeep(paths)
 cloud.free(paths)            → { freed, skipped: [{ path, reason: 'open'|'pending'|'kept' }] }
 cloud.link(path, expire)     → { url } | { error: 'unsupported'|… }   (expire: '1d'|'7d'|'30d'|'never')

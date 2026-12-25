@@ -114,6 +114,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Changed
 
+- **Files: Refresh (#602).** A ↻ next to New Folder, Refresh in the View menu and in the menu of the empty space, ❖R, Ctrl+R and F5 list
+  the folder again now, with the unfolded ones; the selection and the scroll stay. For what another computer has just put in a network
+  or cloud folder, which showed by itself after 5 seconds on a network share and up to 5 minutes later with some cloud
+  providers. A cloud provider is asked at most once every 5 seconds per folder. Two cases still take longer: a file made on a
+  network share (SMB) server itself, not through the share, up to a minute, and servers opened with sftp, ftp or WebDAV, up to 5 minutes.
+  With the split view on, F5 still copies to the other pane.
+
 - **The Imager's GitHub workflow pins its actions by commit**, as the hardware report's already did (#635). No published download has
   come from that workflow: they are built in the container of docs/IMAGER.md.
 

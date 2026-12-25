@@ -1302,6 +1302,9 @@ EOF
     # what the arrows, Shift, Home, End and Shift + click select over the rows shown, an unfolded folder's too (apps/files/selmodel.js, GitHub #600)
     if have node; then run "files-selection-test (apps/files/selmodel.js)" node tests/files_selection_test.mjs
     else skip "files-selection-test" "node"; fi
+    # Files' Refresh: what it asks for, a Cloud account's folders of the provider first, and when it is done (apps/files/refresh.js, GitHub #602)
+    if have node; then run "files-refresh-test (apps/files/refresh.js)" node tests/files_refresh_test.mjs
+    else skip "files-refresh-test" "node"; fi
     # the rubber band: the rectangle, which cards and rows it touches, Shift and Ctrl, autoscroll, right to left, one update per frame (apps/files/marquee.js, GitHub #233)
     if have node; then run "files-marquee-test (apps/files/marquee.js)" node tests/files_marquee_test.mjs
     else skip "files-marquee-test" "node"; fi
@@ -1853,6 +1856,10 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-selection-scene (apps/files/selmodel.js, #600)" node tests/menubar_test.mjs files_selection_scene.mjs
     else skip "files-selection-scene" "node and the repository's node_modules (npm install)"; fi
+    # Files' Refresh in Files itself: the button, Ctrl+R and F5, the selection kept, a Cloud account asked once (GitHub #602)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-refresh-scene (apps/files/refresh.js, #602)" node tests/menubar_test.mjs files_refresh_scene.mjs
+    else skip "files-refresh-scene" "node and the repository's node_modules (npm install)"; fi
     # Files' split view: F3, Tab between the panes, a folder opened in one pane only, F5/F6 into the other pane's folder
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-split-scene (apps/files/splitmodel.js, splitpane.jsx)" node tests/menubar_test.mjs files_split_scene.mjs

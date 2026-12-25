@@ -36,6 +36,7 @@ import { ZOOM_MIN, ZOOM_MAX, ZOOM_VIEWS, zoomOf, zoomWith, iconColumns } from '.
 import { ALL_COLUMNS, toggleColumn } from './columns.js';
 import { columnEntries, columnAll, byFolder, folderReadOnly, colWidthsWith, chainStep, historyStep, newFolderDir, listEntries, readOnlyWhy } from './colview.js';
 import { indexRows, endsOf, selectTo, clickRange, stepIndex, heldSteps, columnRows, columnOf, typedIndex, topmost } from './selmodel.js';
+import { askRefresh, cloudAnswered, REFRESH_WAIT_MS } from './refresh.js';
 import { SideItem, SideTitle, PlaceGlyph, PathCrumbs, useWidth, ZoomControl } from '../../sdk/fileparts.jsx';
 import { pathCrumbs } from '../../sdk/filepickermodel.js';
 import { pasteAsk } from './clipfiles.js';
@@ -594,6 +595,34 @@ export default function Files() {
     if (carried) setSelected(carried);
     if (renaming && !paths.includes(renaming.path)) setRenaming(null);
   }, [liveVer]);
+  // Refresh (GitHub #602, refresh.js): the button, the menus, Ctrl/❖R and F5
+  const [asked, setAsked] = useState(null);               // { ...askRefresh, dir, cloud: [] once its accounts answered }
+  const [askSlow, setAskSlow] = useState(false);          // it shows as busy only when it takes a moment
+  const cloudAccs = cloudModel.liveAccounts(cloudSt && cloudSt.accounts);
+  const refresh = () => {
+    if (loc.type === 'network') { if (!netState.running) searchLan(); return; }
+    if (loc.type !== 'dir' || asked) return;
+    const more = [...(colView ? tab.chain || [] : []), ...(shownView === 'list' ? expanded : [])].filter((d) => rdirs.has(d));
+    const ask = askRefresh([loc.path, ...more], (d) => cloudModel.accountOf(d, cloudAccs), Date.now());
+    for (const d of ask.local) rdirs.refresh(d);
+    for (const d of ask.cloud) cloud.browse(d, true);
+    setAsked({ ...ask, dir: loc.path });
+  };
+  useEffect(() => {
+    if (!asked) return undefined;
+    const slow = setTimeout(() => setAskSlow(true), 200), late = setTimeout(() => setAsked(null), REFRESH_WAIT_MS + 1000);
+    return () => { clearTimeout(slow); clearTimeout(late); setAskSlow(false); };
+  }, [asked && asked.at]);
+  useEffect(() => {
+    if (!asked) return;
+    if (asked.dir !== loc.path) setAsked(null);
+    else if (asked.cloud.length) {
+      if (!cloudAnswered(asked, cloudAccs, Date.now())) return;
+      for (const d of asked.cloud) rdirs.refresh(d);
+      setAsked({ ...asked, local: [...asked.local, ...asked.cloud], cloud: [] });
+    } else if (!asked.local.some((d) => rdirs.busy(d))) setAsked(null);
+  });
+  const canRefresh = loc.type === 'dir' || (loc.type === 'network' && !netState.running);
   // the selected items in the list's order: looked up by path (a walk of the whole list on every draw was ~100 ms with
   // 100 000 entries; a few selected items are then a few lookups)
   const shownItems = colItems || listItems || flat;
@@ -1301,6 +1330,7 @@ export default function Files() {
     return [
       // on the empty space: the folder shown (the selection the click cleared doesn't count); the last column's in columns
       ...(wDir || roWhy ? [{ label: tr('files.menu.newFolder'), hint: '❖⇧N', onClick: () => newFolder(null, shownView === 'columns' ? undefined : curDir) }, ...(withSafes && wDir ? [{ label: tr('safes.menu.new'), handsDeny: 'never', onClick: newSafe }] : []), { label: tr('files.menu.paste'), hint: 'Ctrl+V', onClick: doPaste, disabled: !canPaste(clip) }, '-'] : []),
+      ...(loc.type === 'dir' ? [{ label: tr('files.menu.refresh'), hint: '❖R', onClick: refresh, disabled: !!asked }] : []),
       { label: tr('files.menu.view'), submenu: viewItems },
       { label: tr('files.menu.sortBy'), submenu: sortItems },
       { label: tr('files.menu.groupBy'), submenu: groupItems },
@@ -1415,6 +1445,7 @@ export default function Files() {
     if (sk === 'toggle') { toggleSplit(); return; }
     if (sk === 'switch') { e.preventDefault?.(); activatePane(); return; }
     if (sk === 'copy' || sk === 'move') { toOther(sk === 'move'); return; }
+    if ((e.key === 'F5' && !mod && !e.alt && !e.shift) || (mod && !e.shift && !e.alt && b === 'r')) { refresh(); return; }   // (F5 in the split view copies)
     if (mod && e.shift && GO_KEYS[b]) { GO_KEYS[b](); return; }
     if (mod && e.alt && b === 'l') { goDir('downloads'); return; }
     if (mod && !e.shift && b === 'k') { setSheet('connect'); return; }
@@ -1491,6 +1522,7 @@ export default function Files() {
       ] },
       { label: tr('files.menu.view'), items: [
         ...VIEWS.map((v, i) => ({ label: tr(`files.view.${v}`), hint: `❖${i + 1}`, checked: tab.view === v, onClick: () => setView(v) })), '-',
+        { label: tr('files.menu.refresh'), hint: '❖R', onClick: refresh, disabled: !canRefresh || !!asked }, '-',
         { label: tr('files.zoom.in'), hint: 'Ctrl++', onClick: () => zoomStep(1), disabled: !zoomable || zoom >= ZOOM_MAX },
         { label: tr('files.zoom.out'), hint: 'Ctrl+-', onClick: () => zoomStep(-1), disabled: !zoomable || zoom <= ZOOM_MIN },
         { label: tr('files.zoom.reset'), hint: 'Ctrl+0', onClick: () => setZoom(0), disabled: !zoomable || zoom === 0 }, '-',
@@ -1802,6 +1834,7 @@ export default function Files() {
       if (key == null) onBgContext(at); else { const e = byPath.get(key); if (e) onContext(e, at); }
     },
     newFolder: () => newFolder(null),
+    refresh: () => refresh(),
     rename: (key) => { const e = key ? byPath.get(key) : first; if (e) startRename(e); },
     renameChange: (v) => setRenaming((r) => (r ? { ...r, value: String(v) } : r)),
     renameCommit: () => commitRename(),
@@ -1860,6 +1893,8 @@ export default function Files() {
             <ToolbarButton icon={direction() === 'rtl' ? '‹' : '›'} iconName="forward" iconSize={20} small title={tr('files.menu.forward')} onClick={goForward} disabled={!tab.fwd.length} />
           </ToolbarGroup>
           <ToolbarButton icon={<NewFolderGlyph />} iconName="newFolder" title={tr('files.menu.newFolder')} onClick={() => newFolder(null)} disabled={!wDir && !roWhy} />
+          {/* a narrow window has it in its menus; the Network page has its own, which looks for computers again */}
+          {loc.type === 'dir' && !tight ? <ToolbarButton icon={askSlow ? <Spinner size={14} /> : '↻'} iconName={askSlow ? undefined : 'refresh'} title={tr('files.menu.refresh')} onClick={refresh} disabled={askSlow} /> : null}
           {/* the folder's name is in the window's title bar, every theme draws it there */}
           <View style={{ flex: 1, minWidth: 0 }} />
           {curAcc && !tight ? <TransfersPill t={t} accounts={cf.accounts} acc={curAcc} /> : null}

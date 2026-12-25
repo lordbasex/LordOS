@@ -760,6 +760,8 @@ int cloud_browse_due(long long seen, long long now, int polls, int kept) {
     return now - seen >= CLOUD_STALE_S * 1000LL;
 }
 
+int cloud_ask_due(long long asked, long long now) { return asked < 0 || now - asked >= CLOUD_ASK_S * 1000LL; }
+
 /* ---- options ---- */
 
 int cloud_bw_rate(long up, long down, char *out, size_t n) {

@@ -31,6 +31,9 @@ El explorador de archivos.
 - **Comprimidos:** doble clic en un `.zip`, `.tar.gz`, `.7z`… lo abre como una carpeta; con el
   clic derecho están «Extraer aquí» y «Comprimir».
 - **Etiquetas de colores:** clic derecho → una etiqueta. Después aparecen en la barra lateral.
+- **Actualizar** (❖R, F5 o la ↻ al lado de Carpeta nueva): vuelve a listar la carpeta en el momento, para ver lo que
+  otro ordenador acaba de poner en una carpeta de red o de la nube. En un servidor abierto con sftp, ftp o WebDAV
+  puede tardar aun así hasta 5 minutos.
 - **Ocultos:** ❖⇧. los muestra.
 
 ## Atajos

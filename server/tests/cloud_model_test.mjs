@@ -770,7 +770,7 @@ eq('labels', M.statusGlyph({ st: 'kept' }).key, 'cloud.status.kept');
   eq('Files: cloud.browse on opening a cloud folder and every minute', /cloud\.browse\(loc\.path\);[\s\S]{0,80}setInterval\(\(\) => \{ cloud\.browse\(loc\.path\)/.test(files), true);
   eq('Files: no statfs in a cloud folder (rclone asks the provider)', /curDir && !curAcc && [^\n]*fs\.free\(curDir\)/.test(files), true);
   const sdkCloud = fs.readFileSync(path.join(root, 'sdk/cloud.js'), 'utf8');
-  eq('sdk: cloud.browse goes to lord.cloud.browse', /browse: \(path\) => \{ if \(has\(\) && typeof lord\.cloud\.browse === 'function'\) lord\.cloud\.browse\(String\(path\)\)/.test(sdkCloud), true);
+  eq('sdk: cloud.browse goes to lord.cloud.browse', /browse: \(path, force = false\) => \{ if \(has\(\) && typeof lord\.cloud\.browse === 'function'\) lord\.cloud\.browse\(String\(path\), !!force\)/.test(sdkCloud), true);
 }
 
 // Sign In Again: a secret left empty keeps the keyring's (an iCloud account asked for its Apple ID and password again)
