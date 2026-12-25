@@ -224,7 +224,7 @@ static int run(char *cmd) {
         const FsJob *j = NULL;
         for (int i = 0; id > 0 && i < FSJOB_MAX; i++) if (fsjob_get(i) && fsjob_get(i)->id == id) j = fsjob_get(i);
         /* meanwhile the desktop's own thread goes on, and saves a small file beside it, as an app would: how long it stood still, and how often it was refused */
-        double worst = 0; int saved = 0, refused = 0;
+        double worst = 0; int saved = 0, refused = 0, slow = 0;
         char small[PATH_MAX + 16], real[PATH_MAX * 2];
         snprintf(small, sizeof small, "%s.small", a[2]);
         while (j && !j->done) {
@@ -234,9 +234,10 @@ static int run(char *cmd) {
             if (r == -4) refused++;
             else if (f >= 0) { if (write(f, "x", 1) == 1) saved++; close(f); }
             if (now_ms() - b > worst) worst = now_ms() - b;
+            slow += now_ms() - b > 200;
         }
         printf("copied %.0f %s\n", now_ms() - t, j && !j->failed ? "0" : j ? j->error : err);
-        printf("desktop %.0f ms still at most, %d saved, %d refused\n", worst, saved, refused);
+        printf("desktop %.0f ms still at most, %d saved, %d refused, %d over 200 ms\n", worst, saved, refused, slow);
     }
     else if (!strcmp(a[0], "waits")) printf("waits %d\n", safewait_is(a[1]));
     else if (!strcmp(a[0], "write")) {
