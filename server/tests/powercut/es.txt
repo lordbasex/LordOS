@@ -41,4 +41,4 @@ count_where = los cortes cayeron: %1 mientras se guardaba, %2 mientras el archiv
 count_repaired = veces que hubo que reparar el pendrive antes de poder abrirla: %1
 can_stop = (Para dejarlo por hoy apretá Ctrl+C. Otro día lo seguís con el mismo comando.)
 pausing = Cerrando todo…
-paused = Quedó guardado por dónde ibas. Ya podés sacar todo. Para seguir otro día: sudo ./run.sh
+paused = Quedó guardado por dónde ibas. Ya podés sacar todo. Para seguir otro día: %1

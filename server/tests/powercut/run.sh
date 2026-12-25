@@ -10,7 +10,7 @@
 # What it never does: write to a disk that wasn't chosen by its name and size and typed again; take the system's disk, one that isn't USB, or one in use; touch the safes of the people of
 # this computer: it has a user of its own (lordos-cuts), and only that user's safe, in the chosen place, is opened. A round that finds a file missing stops everything and keeps it as it is.
 # Ctrl+C stops it at any time, and the same command goes on another day.
-# For the tests: CUTS_AUTO=1 answers by itself, CUTS_ROUNDS=n of each kind, CUTS_HOME another folder.
+# CUTS_CMD: what it says to type to go on, when something else starts it. For the tests: CUTS_AUTO=1 answers by itself, CUTS_ROUNDS=n of each kind, CUTS_HOME another folder.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 D=${CUTS_HOME:-/var/lib/lordos-cuts} U=lordos-cuts
@@ -231,7 +231,7 @@ pause_() { # Ctrl+C: everything is closed as it should be, and it isn't a cut
     trap - INT TERM; echo; say pausing
     "$D/bin/safe-e2e" end $U certain >>"$D/log" 2>&1; sync; unmount_it; rm -f "$D/doing"
     systemctl disable -q lordos-cuts.service 2>/dev/null
-    big paused; status; exit 0
+    big paused "${CUTS_CMD:-sudo ./run.sh}"; status; exit 0
 }
 loop() {
     [ -e "$D/broken" ] && { big round_bad "$(get broken)" "$D"; exit 1; }

@@ -41,4 +41,4 @@ count_where = the cuts fell: %1 while something was being saved, %2 while the fi
 count_repaired = times the stick had to be repaired before it opened: %1
 can_stop = (To leave it for today press Ctrl+C. Another day the same command goes on.)
 pausing = Closing everything…
-paused = Where you were is kept. You can take everything out. To go on another day: sudo ./run.sh
+paused = Where you were is kept. You can take everything out. To go on another day: %1
