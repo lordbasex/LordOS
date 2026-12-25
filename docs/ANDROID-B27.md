@@ -3,8 +3,9 @@
 Android 17 b26 shipped on 2026-12-23. A new image has to be built, tested and signed, so changes are collected here and go
 in one build. The graphics card comes first: it is a fix in LordOS, and what a real card shows may add to this list.
 
-Order decided by the maintainer on 2026-12-24. **No image has been built with any of this.** The patches are on a local
-branch of LordOS-bridge, `fix/b27-image`, not published.
+Order decided by the maintainer on 2026-12-24, who approved a test build the same day. **Build 27 exists as a test image and
+27b follows it; neither is signed with the real keys nor published.** The patches are on a local branch of LordOS-bridge,
+`fix/b27-image`, not published. What the test machine showed is in [Build 27, tested](#build-27-tested).
 
 ## 1. First, without a new image
 
@@ -19,11 +20,11 @@ branch of LordOS-bridge, `fix/b27-image`, not published.
 
 | # | What | Evidence | State |
 |---|---|---|---|
-| 5 | Settings closes on Connected devices, **Sound & vibration** and **Accessibility**, because there is no Bluetooth adapter. Any app can also close it by opening the volume panel or the pairing page | stacks below, b26 | patches written |
-| 6 | "Connected devices" opens LordOS's own Bluetooth settings | the maintainer's idea; the way is in [ANDROID-BLUETOOTH.md](ANDROID-BLUETOOTH.md) | idea approved, way to be approved; hidden until then |
-| 7 | Rows that do nothing in LordOS are hidden | [the sweep](#settings-page-by-page) | first group written and tried live on b26; second group to do |
-| 8 | An app that crashes three times brings another app to the front | [cause](#an-app-that-crashes-raises-another), b26's only boot-check failure | patch written, tried on a test machine |
-| 9 | A game whose drawing surface was made with the application's context never reaches its window (Tux Rider) | [below](#a-game-with-sound-and-a-black-window) | patch written |
+| 5 | Settings closes on Connected devices, **Sound & vibration** and **Accessibility**, because there is no Bluetooth adapter. Any app can also close it by opening the volume panel or the pairing page | stacks below, b26 | in 27: the pages open. An app could still close Settings with a Bluetooth intent: fixed in 27b |
+| 6 | "Connected devices" opens LordOS's own Bluetooth settings | the maintainer's idea; the way is in [ANDROID-BLUETOOTH.md](ANDROID-BLUETOOTH.md) | approved; hidden in 27, in 27b with LordOS's side (`feat/android-bluetooth-link`) |
+| 7 | Rows that do nothing in LordOS are hidden | [the sweep](#settings-page-by-page) | in 27, except LiveDisplay, whose row came back at every start: 27b |
+| 8 | An app that crashes three times brings another app to the front | [cause](#an-app-that-crashes-raises-another), b26's only boot-check failure | in 27 |
+| 9 | A game whose drawing surface was made with the application's context never reaches its window (Tux Rider) | [below](#a-game-with-sound-and-a-black-window) | in 27: Tux Rider is seen and played in its window |
 | 10 | Android's sound service got stuck and kept most of a processor busy for over an hour | [below](#the-sound-service-got-stuck) | seen once, cause not known |
 | 11 | Whatever the graphics card needs from the image | from 1 and 2 | open |
 
@@ -33,7 +34,7 @@ branch of LordOS-bridge, `fix/b27-image`, not published.
 |---|---|---|
 | 12 | A virtual Bluetooth adapter, for apps that talk to a device themselves (a watch, a scale, a sensor), with a permission for each app | designed in [ANDROID-BLUETOOTH.md](ANDROID-BLUETOOTH.md); to be approved before any code |
 
-Game controllers don't reach Android either, by USB or by Bluetooth. That is a separate job, in no list yet.
+Game controllers don't reach Android either, by USB or by Bluetooth. That is a separate job (#645), for the image after 27b.
 
 ## 4. Before it ships
 
@@ -41,25 +42,47 @@ Game controllers don't reach Android either, by USB or by Bluetooth. That is a s
 - Upgraded from b26 with apps installed; the boot check; every Settings page; one round by hand on a real card.
 - Publishing needs the maintainer's yes.
 
-**What only a build can prove:**
+## Build 27, tested
 
-- Items 5 and 9 on screen. All the patches apply on the pinned lineage-24.0 tree. They were compiled one file at a time
-  against b26's classes, with some classes missing. The frameworks/base ones add no error to those the unpatched files give.
-  The Settings ones add four "cannot find symbol", for three inherited members whose parent classes were missing
-  (`isAvailable`, `finish`, `mBluetoothAdapter`); those were checked only by reading the source, where they exist.
-- What comes after the three crashes. On b26 the page closes at the first one, so a second problem behind it can't be seen.
-- The hidden rows from the image itself. On b26 they were hidden in other ways: a runtime overlay instead of the recipe's,
-  and the `tether_supported` setting instead of `ro.tether.denied`. Android's power service also reads the screen saver's
-  switch, and that wasn't tried.
-- That an app opening `android.settings.BLUETOOTH_SETTINGS` gets a page and not a closed Settings.
-- Item 8 inside a whole image; so far only the rebuilt composer was put into b26's. Also to try: an app closed from LordOS
-  and opened again at once, and a task Android brings back with the same number.
+A virtual machine with Debian 13, LordOS 0.8.10.4 and no graphics card, on a busy host, on 2026-12-24. b26 and 27 were signed
+with the same throwaway keys.
 
-**Still open, whatever the build shows:**
+| Test | Result |
+|---|---|
+| Upgrade from b26 with Tux Rider, Signal, Signal Generator and Bubble installed from LordOS's Store | apps, a file in Documents and Android's settings kept; no crash |
+| Tux Rider from F-Droid | an empty window on b26; on 27 its menu and races are seen, clicked, resized and maximized |
+| Settings by clicks: every row of the first page and the pages inside; the third level of Keyboard, Modes, Security, app details and special access | one page closed it: physical keyboards |
+| Settings by intent: its activities opened by name (302, less a few that erase, reset or call for help), and the usual ones with their action | three more of ours: Connected devices, Previously connected, the Bluetooth device picker. The others that failed need a package or an action that a name alone doesn't give, or a sensor or a phone line that isn't there |
+| Boot check | sound, microphone, media, network, windows, three crashes, an app that hangs, 50 closed windows, five minutes of Bubble: pass. Two microphone cases gave clips a little short of their limit, and so did b26 on this machine. The three drag cases can't run on this theme, so they were measured by hand |
+| Resize by dragging a corner | -200×-120 and then +168×+104 asked, the same given; still 20 s later |
+| Pause and wake | paused 9 s after the last window closed; the next opening woke it at once |
 
-- **Settings' search is a second door to the hidden pages.** With the rows hidden, it still listed Bluetooth and Battery.
-  The Bluetooth page opens on b26, with a "Use Bluetooth" switch that wasn't pressed. It needs its own patch.
-- Hiding System > Reset also hides "Reset app preferences", which has a use. The maintainer may prefer to keep the row.
+**27b** takes in what those tests found: Settings no longer stops on the Bluetooth pages and the picker (they close) nor on
+physical keyboards, and LiveDisplay's row is gone. It also brings the "Connected devices" link and the controller layouts.
+
+27b was tried on the same machine after an upgrade from 27, with the apps still there:
+
+- The Bluetooth pages, the pairing page and the device picker close without stopping Settings; physical keyboards opens and
+  lists the keyboard; Display has no LiveDisplay row, and Settings' search finds nothing for "bluetooth".
+- On LordOS 0.8.10.4 the "Connected devices" row stays hidden. With `feat/android-bluetooth-link` it appears, a real click opens
+  LordOS's Bluetooth page, and a tap injected inside Android on the same row opens nothing.
+- Boot check: all pass, three crashes included, except the two microphone cases again and the drag cases. Those could run here
+  because this theme has the buttons the tool looks for. The size was exact after the short drags; in the long one of 150 steps LordOS asked for up
+  to 28 pixels less than the pointer's way and Android was still catching up at the end. b26 did the same (up to 33), so it
+  isn't the image; drag it again on a faster machine. App by app, five minutes of Bubble and the freezer were run on 27, not here.
+
+Not tried on a real controller: the two DualSense layouts.
+
+**Not solved, small:** Android's Internet panel (opened by an app) and "See keyboard shortcuts" (in physical keyboards) belong to
+its system interface, which LordOS doesn't show: nothing appears, and the next click only closes that unseen panel. An app that
+opens Settings' Bluetooth page by its old name (`.bluetooth.BluetoothSettings`) still stops Settings, in AOSP's own code.
+`MobileNetworkActivity` and the fingerprint and face pages stop Settings when an app opens them by name, as on any
+Android without that hardware.
+
+**What only a real graphics card can prove:** that Android draws on it, its speed, and Tux Rider and other OpenGL ES 1 games
+there. Everything above was drawn by the processor.
+
+**Not covered:** About, whose running clock stops the tool that reads pages, was only seen on a screenshot; Developer options.
 
 ## Settings, page by page
 
@@ -84,7 +107,7 @@ Connected devices, only those in the table and Cast were tried.
 
 ### Empty, untrue or useless: hide
 
-First group, in the recipe. Each was switched off on the running b26 and the row went away:
+First group: rows with a switch of their own in AOSP.
 
 | Row | Why |
 |---|---|
@@ -92,12 +115,12 @@ First group, in the recipe. Each was switched off on the running b26 and the row
 | Battery | a stand-in: "42 %" and "there was a problem reading the battery meter" |
 | Internet, Airplane mode, Hotspot & tethering | the network is LordOS's; there is no radio and no USB |
 | System > System update | pressing it does nothing: LordOS updates the image |
-| System > Reset | erasing Android is LordOS's job (Settings > Android). What the row does wasn't tried |
+| System > Reset, all but "Reset app preferences" | erasing Android is LordOS's job (Settings > Android). The row stays for the app preferences |
 | System > Users | each person in LordOS has an Android of their own |
 | Display > Screen saver | no screen savers in the image |
-| Connected devices | until item 6 |
+| Connected devices | no adapter; from 27b it is shown only where it opens LordOS's page (item 6) |
 
-Second group, to do. They have no switch of their own, so each needs a small patch:
+Second group: no switch of their own, so a small patch reads their names from the recipe's overlay.
 
 | Row | Why |
 |---|---|
@@ -106,10 +129,10 @@ Second group, to do. They have no switch of their own, so each needs a small pat
 | Display > LiveDisplay, Night Light | screen colour is LordOS's. Whether they change anything wasn't tried |
 | System > Buttons, Status bar, System profiles | LineageOS pages for a phone's buttons and bar; neither is ever seen |
 | System > Gestures | a power button Android doesn't have |
-| System > Backup | the page itself says no account is being backed up, and offers only to change the provider |
+| System > Backup (**still shown**) | the page itself says no account is being backed up, and offers only to change the provider |
 | Notifications > Summaries, Organizer | they promise an AI on the device. Whether the image has a model wasn't checked |
 | Notifications > Lock screen | as Lock screen |
-| Security & privacy > Device unlock, Private space | ask for a lock screen nobody sees. Setting one wasn't tried: first check that it can't lock the person out |
+| Security & privacy > Device unlock, Private space (**still shown**) | ask for a lock screen nobody sees. Setting one wasn't tried: first check that it can't lock the person out |
 | Location services: Wi-Fi and Bluetooth scanning | no radio |
 
 ### Keep
@@ -149,7 +172,7 @@ A `SurfaceView` made with the application's context, as Tux Rider does (`new Mai
 without its `TID:<task>`, and the composer drops layers it can't put in a window. Android draws the game correctly, on the
 processor too; only its window stays empty. Seen on b26 in a test machine by the graphics card work. **Fix**
 (frameworks/base 0009): the task is taken from the window the view is in; a view in a popup still asks its own context.
-Tux Rider hasn't been run with it.
+Tux Rider from F-Droid was an empty window on b26 and is seen on 27.
 
 ## The sound service got stuck
 

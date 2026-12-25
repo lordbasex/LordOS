@@ -42,8 +42,8 @@ device); it needs a gamepad channel from LordOS to Android, which would also ser
 ### The design
 
 1. **Settings (image).** Only the click on the home page's row makes the request. The row no longer opens Android's page,
-   and nothing else asks: not the page itself, not `ACTION_BLUETOOTH_SETTINGS`, not Settings' search. So an app that
-   opens Android's Settings by an intent gets Android's page and nothing in LordOS moves.
+   and nothing else asks: not the page itself, not `ACTION_BLUETOOTH_SETTINGS`, not Settings' search. So
+   when an app opens those pages by an intent they close, because there is no adapter, and nothing in LordOS moves.
 2. **Settings → composer (image).** One new method with no arguments, `openHostBluetooth()`, in a new version of the
    window service the composer already offers. It answers only Android's `system` user, which Settings runs as
    (`android.uid.system`); the clipboard service has the same check (hardware/waydroid 0030). It has to be checked there
@@ -81,7 +81,8 @@ device); it needs a gamepad channel from LordOS to Android, which would also ser
 
 `build/droidlink-test` refuses each limit on its own. `tests/droidlink_headless.sh` asks a real lord-server as Android's
 composer does (no click, another app's window, another window than the clicked one, an old click, a fresh one, the same
-one again) and as an ordinary program does.
+one again) and as an ordinary program does. On a virtual machine with test image 27b, a real click on the row opened the
+page and a tap injected inside Android didn't. An agent's click end to end, and an adapter with devices, weren't tried.
 
 ## 2. A virtual Bluetooth adapter
 
