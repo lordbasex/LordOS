@@ -2,10 +2,12 @@
 // window). The shared UI (apps/imager) is built against this module instead of LordOS's engine:
 // View, Text, Image, ScrollView, TextInput, Button, Toggle, Segmented, SearchField, Alma,
 // LordOSLogo, useTheme, useLocale, t, tOptional, formatDate, formatNumber, createStore, useStore,
-// useKeyboard, typeScale, spacing. Styles are LordOS's (React Native-like objects, arrays of them)
+// useKeyboard, typeScale, spacing, PasswordField, usePassword, samePasswords, SkinHeader, getApp, appName. A name
+// apps/imager imports and this file lacks breaks the desktop builds: server/tests/imager_desktop_test.mjs. Styles are LordOS's (React Native-like objects, arrays of them)
 // turned into CSS; colors and sizes are Flow's (themes/default/tokens.js). docs/IMAGER.md.
 import { createElement as h, useEffect, useMemo, useState, useSyncExternalStore, useRef } from 'react';
 import { catalogs } from './catalogs.js';
+import manifest from '../../../apps/imager/manifest.json';
 
 // ---- stores ----
 
@@ -65,9 +67,9 @@ export function t(key, vars = {}) {
 }
 export function tOptional(key, vars) { const r = t(key, vars); return r === key ? '' : r; }
 export function useLocale() { const l = useStore(locale); return { t, lang: l.lang }; }
-export const setLanguage = (lang) => { locale.set({ lang: ['en', 'es', 'pt', 'fr', 'it'].includes(lang) ? lang : 'en' }); document.documentElement.lang = locale.get().lang; };
+export const setLanguage = (lang) => { locale.set({ lang: Object.keys(catalogs).includes(lang) ? lang : 'en' }); document.documentElement.lang = locale.get().lang; };
 export const direction = () => 'ltr';
-const intlLang = () => ({ en: 'en-US', es: 'es-AR', pt: 'pt-BR', fr: 'fr-FR', it: 'it-IT' }[locale.get().lang] || 'en-US');
+const intlLang = () => ({ en: 'en-US', es: 'es-AR', pt: 'pt-BR', fr: 'fr-FR', it: 'it-IT', 'es-ES': 'es-ES' }[locale.get().lang] || 'en-US');
 export function formatNumber(n, digits = null) {
   return new Intl.NumberFormat(intlLang(), digits == null ? {} : { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
 }
@@ -162,6 +164,33 @@ export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, au
   });
 }
 
+// Passwords (sdk/passwordfield.jsx). LordOS's secret fields are typed into lord-server; a browser view has none, so the
+// holder is an ordinary field's (native: false), as on LordOS where there is no lord.secret: the text is here, in memory only.
+const byteLength = (s) => new TextEncoder().encode(s).length;
+function holder(redraw) {
+  const f = {
+    native: false, handle: 0, chars: 0, text: '',
+    get filled() { return f.chars > 0; },
+    setText(v) { f.text = String(v == null ? '' : v); f.chars = [...f.text].length; redraw(); },
+    clear() { f.text = ''; f.chars = 0; redraw(); },
+    bytes: () => byteLength(f.text),
+    // what only a secret field answers, as sdk/passwordfield.jsx does for an ordinary one: no handle to spend, no check
+    take() { f.clear(); return 0; }, check: () => false, strength: () => null, wifi: () => 'bad',
+  };
+  return f;
+}
+export function usePassword() {
+  const [, bump] = useState(0);
+  const ref = useRef(null);
+  if (!ref.current) ref.current = holder(() => bump((n) => n + 1));
+  useEffect(() => () => { ref.current.text = ''; ref.current.chars = 0; }, []);
+  return ref.current;
+}
+export const samePasswords = (a, b) => !!a && !!b && a.text === b.text;
+export function PasswordField({ field, ...props }) {
+  return h(TextInput, { ...props, secure: true, value: field.text, onChange: (v) => field.setText(v) });
+}
+
 export function Button({ label, onClick, primary, style, small, plain, disabled, destructive, icon }) {
   const th = useTheme();
   const fg = primary ? '#fff' : destructive ? '#ff453a' : th.text;
@@ -204,6 +233,14 @@ export function Alma({ pose = 'confused', size = 96, alt, style }) {
 export function LordOSLogo({ size = 64 }) {
   return h(Image, { src: 'asset:icons/lordos-icon-128.png', alt: 'LordOS', style: { width: size, height: size, borderRadius: size * 0.22, boxShadow: '0 2px 6px rgba(0,0,0,0.3)' } });
 }
+
+// ---- the app itself ----
+
+// The only app here, by LordOS's manifest and in the interface's language (sdk/windows.js, sdk/i18n.js)
+export const getApp = (id) => (id === manifest.id ? manifest : null);
+export const appName = (app) => (app ? tOptional(`apps.${app.id}`) || app.name : '');
+// A theme of LordOS may add a header above the app; the desktop app has no themes, and draws the app as it is
+export const SkinHeader = ({ children }) => children;
 
 // ---- keyboard ----
 

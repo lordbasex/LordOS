@@ -58,11 +58,14 @@ desktop/imager/
   src-tauri/               the Tauri shell and its commands
 ```
 
-The interface imports only View, Text, Image, ScrollView, TextInput, Button, Alma, useTheme,
-useKeyboard, t, typeScale, spacing and a store from `@lordos/sdk`; in the desktop build those come
-from `web/sdk.jsx`, which draws them with HTML and Flow's colors (light, dark or automatic).
+The interface imports only a few things from `@lordos/sdk` (View, Text, ScrollView, TextInput, PasswordField, Button, Alma,
+useTheme, useKeyboard, t, SkinHeader, a store…); in the desktop build those come
+from `web/sdk.jsx`, which draws them with HTML and Flow's colors (light, dark or automatic). A name the interface takes from
+`@lordos/sdk` must be added there too: `server/tests/imager_desktop_test.mjs` (in `make test`) builds the window with esbuild and
+fails without it, and also when `web/platform.js` lacks a function or `web/catalogs.js` a text in a language it offers. Password fields are ordinary there
+(the text stays in the window's memory until it becomes a hash or a key): LordOS's secret fields need lord-server.
 The texts are the same catalogs (`assets/locales/<lang>/imager.json`, plus errors, status, mascot
-and countries), so the desktop app speaks English, Spanish, Portuguese, French and Italian exactly as LordOS's Imager does (which, inside LordOS, also has every other interface language: 35 since 0.8.8.9). The desktop app's language is the globe at the bottom of its sidebar (English, Español (Argentina) and Português first, then the others, then the computer's language).
+and countries), so the desktop app speaks English, Spanish (of Argentina and of Spain), Portuguese, French and Italian exactly as LordOS's Imager does (which, inside LordOS, also has every other interface language: 35 since 0.8.8.9). The desktop app's language is the globe at the bottom of its sidebar (English, Español (Argentina) and Português first, then the others, then the computer's language).
 
 The writing rules exist twice, in C for LordOS (`server/src/imager/`) and in Rust for the desktop
 (`desktop/imager/core/`), and are tested against the same fixtures (a real signed `SHA256SUMS`, the
@@ -348,6 +351,7 @@ The containers keep their own `node_modules` and cargo target folders in named v
 | `build/firstrun-test` (`make -C server test`) | validators, a full file, 55 broken files, cross-key rules, 16/17 keys, a 64 KiB+1 file, 30 000 mutations | 166 checks |
 | `build/firstrun-fuzz` | the same with 300 000 mutations under ASan and UBSan | 0 errors |
 | `build/imager-test` (ASan/UBSan) | the real 0.8.1 `SHA256SUMS` signature: good, without the newline, tampered list, truncated list, tampered signature, missing, short, not base64, other key; the key's fingerprint; `SHA256SUMS` lookups; names and tags; the `.xz` index on one stream, many blocks, two streams and stream padding, every byte of the last 64 flipped, 40 truncations, 8 000 random edits | 461 checks |
+| `tests/imager_desktop_test.mjs` | the desktop app's window builds from the shared interface: every name of `@lordos/sdk`, every platform function and every text, in each language it offers, is there; without one, it fails | 63 checks |
 | `tests/imager_core_test.mjs` | the shared JS: validators, the first-run writer (and every file it writes parsed by the C parser), profiles without secrets, the release list (with hostile names and tags) | 79 checks |
 | `desktop/imager/core` (`cargo test`) | the Rust core: the same signature fixtures and the 0.8.0 signature over the 0.8.1 list, the key fingerprint, the `.xz` index, the IEEE 802.11i PSK vector, glibc's SHA-512 crypt vectors, write + verify of raw and two-stream `.xz` images to a file standing in for a device, refusals (too large, a changed file wipes the device), cancel in the middle wipes the device; in `drives.rs`, the Mac SD slot rule and the drive poll (2 s … 60 s backoff after failures, a new listing only when the disk fingerprint changes or after 30 s) | 7 tests, on the development machine and on Linux; the 3 drive-poll unit tests (issue #73) not run yet |
 | `server/tests/imager_write_test.sh` (root, VM 116) | `imager-write` against a virtual USB stick (the kernel's USB gadget over a file): 17 refusals (internal disk even for an administrator, system disk, partition, wrong size/model/serial, tampered list, another release's signature, missing signature, unlisted image, too large, broken `.xz`, a link to `/etc/shadow`, a file outside the home, not an image, missing signature lines, a control character), a custom image and the official 0.8.1 image written and read back independently, cancel in the middle (first MiB wiped), another user can't cancel | 24/24 |
