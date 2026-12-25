@@ -158,7 +158,8 @@ for k in 40 41 42 43 44; do
 done
 
 echo "== $KIND: closed, asleep and signed out while it grows"
-writer() { as "dd if=/dev/zero of=$M/w bs=1M count=$([ $LESS = 1 ] && echo 600 || echo 5000) 2>/dev/null; sleep 0.2" & DP=$!; }
+# (its file open for four seconds at least: where there is room already, writing it takes less than what is tried)
+writer() { as "exec 9> $M/w; sleep 4 & dd if=/dev/zero bs=1M count=$([ $LESS = 1 ] && echo 600 || echo 5000) >&9 2>/dev/null; wait" & DP=$!; }
 o=$( (until_ 100 "mountpoint -q $M"; sleep 1; writer; wait) & e $U "open|$S|password|$P" "wait|3200" "close|$S" "wait|100" die); has "eject while a program writes in it: in use" "$o" '"code":"busy"'
 wait; is "whole" "$(sha256sum < $M/five)" "$(cat /tmp/five.sum)"
 o=$( (sleep 1; writer; wait) & e $U "wait|2200" "moment|sleep" settle "wait|200" die); case $o in *"0 left"*) pass "a sleep while it is written to: it stays open, and that is said" ;; *"0 closed"*) pass "a sleep: closed, once who wrote had ended" ;; *) fail "a sleep while it is written to" "$o" ;; esac
