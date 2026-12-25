@@ -13,7 +13,7 @@
  * Nothing new is reachable: the operations are a closed list (list, stat, free, du, and four writes lord.fs already had:
  * move to the Trash, new folder, rename, and (0.8.9.6.2, writeAsync) writing a file), each the synchronous call's own
  * checks and code on another thread. In 0.8.10.5 what those four already had below them, off this thread too: reading a file
- * (readAsync), putting back from the Trash, deleting from it and emptying it.
+ * (readAsync), making the file a helper fills (makeAsync), putting back from the Trash, deleting from it and emptying it.
  *
  * Writing a file (writeAsync), so that nothing lord.fs.write gives is lost by doing it later:
  *   - where: the folder is opened when it is asked (O_PATH) and all goes through that descriptor. A disk or a safe that is closed
@@ -32,6 +32,7 @@
 #include "errcode.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <pthread.h>
 #include <signal.h>
@@ -57,6 +58,11 @@ typedef struct Req {
     size_t len;
     uint64_t dev, mount;                    /* the mount it changes something on (0: nothing), and the one a write has to be on (0: dirfd says) */
     FsaFn fn;
+    int how, origin, cancel, ok;            /* FSA_MAKE, FSA_KEEP, FSA_READ (how: FSR_*) */
+    int src;                                /* FSA_MAKE filled from here, with len bytes; 0 none */
+    FsaMade out;
+    FsaEnd end;
+    void *ud;
     struct Req *next, *wnext;
 } Req;
 
@@ -65,9 +71,10 @@ static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
 static Req *todo, *todo_tail, *done, *done_tail;
 static int nthreads, nidle, ntodo, inflight, next_req = 1, efd = -1;
 static pthread_cond_t wcv = PTHREAD_COND_INITIALIZER;
-static Req *writes;                 /* FSA_WRITE requests queued or running, oldest first (path2: the resolved file) */
+static Req *writes;                 /* what makes or replaces a file (ordered()): queued or running, oldest first (path2: the resolved file) */
 static Req *active[FSA_THREADS];    /* what the workers are at */
 static size_t wbytes;               /* what they hold */
+static size_t rbytes;               /* read and not delivered yet */
 static unsigned nbad;               /* writes that ended badly, since the start */
 static int nchange;                 /* requests that change something, writes too, queued or running */
 
@@ -297,21 +304,27 @@ static char *op_du(const char *path, double ms) {
     return strdup(b);
 }
 
+/* the name of a request's file in the folder that was opened when it was asked (r->dirfd), its path now in real; NULL and the answer in *json */
+static const char *in_folder(Req *r, char *real, size_t n, char **json) {
+    const char *name;
+    if (r->dirfd < 0) {             /* a cloud or network folder */
+        if (open_at(r->path, real, n, &name, &r->dirfd, json)) return NULL;
+        if (r->mount && fsops_mount_id_at(r->dirfd) != r->mount) { *json = errno_json(ENODEV); return NULL; }
+        return name;
+    }
+    int t = fsops_target_at(r->dirfd, strrchr(r->path2, '/') + 1, real, n);
+    if (t) { *json = t == -4 ? errno_json(ENODEV) : path_error(t, 0, r->path); return NULL; }
+    return strrchr(real, '/') + 1;
+}
+
 /* as lord.fs.write (js_sys.c f_fs_write), in the folder opened when it was asked */
 static char *op_write(Req *r) {
 #ifdef FSASYNC_TEST
     if (fsasync_test_hook) fsasync_test_hook(FSA_WRITE, r->path);
 #endif
     char real[PATH_MAX + 300], err[256] = "", *json = NULL;
-    const char *name;
-    if (r->dirfd < 0) {             /* a cloud or network folder */
-        if (open_at(r->path, real, sizeof real, &name, &r->dirfd, &json)) return json;
-        if (r->mount && fsops_mount_id_at(r->dirfd) != r->mount) return errno_json(ENODEV);
-    } else {
-        int t = fsops_target_at(r->dirfd, strrchr(r->path2, '/') + 1, real, sizeof real);
-        if (t) return t == -4 ? errno_json(ENODEV) : path_error(t, 0, r->path);
-        name = strrchr(real, '/') + 1;
-    }
+    const char *name = in_folder(r, real, sizeof real, &json);
+    if (!name) return json;
     return fsops_write_at(r->dirfd, name, r->data, r->len, 1, err, sizeof err) ? error_json(err) : strdup("{\"ok\":true}");
 }
 
@@ -323,12 +336,176 @@ static char *write_told(char *json) {
     return b;
 }
 
-static int changes(int op) { return op == FSA_WRITE || op == FSA_MKDIR || op == FSA_RENAME || op == FSA_TRASH || op == FSA_RESTORE; }
+static int cancelled(const Req *r) { return __atomic_load_n(&r->cancel, __ATOMIC_ACQUIRE); }
+
+static int regular(int fd) { struct stat st; return !fstat(fd, &st) && S_ISREG(st.st_mode); }
+
+/* what is there opened to be written over, emptied: a regular file, never through a link */
+static int open_over(Req *r, const char *name) {
+    int fd = openat(r->dirfd, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd >= 0) { r->out.made = 1; return fd; }
+    if (errno != EEXIST || (fd = openat(r->dirfd, name, O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC)) < 0) return -1;
+    if (!regular(fd)) { close(fd); errno = EINVAL; return -1; }
+    if (cancelled(r) || ftruncate(fd, 0) || fcntl(fd, F_SETFL, 0)) { int e = cancelled(r) ? ECANCELED : errno; close(fd); errno = e; return -1; }
+    return fd;
+}
+
+static int fill(int fd, int src, size_t size) {
+    char b[1 << 16];
+    for (size_t at = 0; at < size; ) {
+        ssize_t n = pread(src, b, size - at < sizeof b ? size - at : sizeof b, (off_t)at);
+        if (n <= 0) return n ? errno : EIO;
+        for (ssize_t w = 0; w < n; ) {
+            ssize_t k = write(fd, b + w, (size_t)(n - w));
+            if (k < 0 && errno == EINTR) continue;
+            if (k <= 0) return k ? errno : EIO;
+            w += k;
+        }
+        at += (size_t)n;
+    }
+    return 0;
+}
+
+/* a folder's own changes on the disk (dirfd is O_PATH) */
+static void fsync_dir(int dirfd) {
+    int d = openat(dirfd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (d >= 0) { (void)!fsync(d); close(d); }
+}
+
+static char *op_make(Req *r) {
+#ifdef FSASYNC_TEST
+    if (fsasync_test_hook) fsasync_test_hook(FSA_MAKE, r->path);
+#endif
+    static _Atomic unsigned seq;
+    char real[PATH_MAX + 300] = "", *json = NULL;
+    int fd = -1, e_fill, kit = r->how == FSO_KIT;
+    if (cancelled(r)) return errno_json(ECANCELED);
+    const char *name = in_folder(r, real, sizeof real, &json);
+    if (!name) {
+        if (!kit) return json;
+        int prot = json && strstr(json, "fs.protected") != NULL;
+        free(json);
+        return error_json(prot ? "cloud.kitProtected" : "cloud.kitFailed");
+    }
+    if (kit) {
+        char dir[PATH_MAX + 300], clouds[PATH_MAX];
+        snprintf(dir, sizeof dir, "%.*s", (int)(name - 1 - real), real);
+        snprintf(clouds, sizeof clouds, "%s/Cloud", fsops_home());
+        size_t n = strlen(clouds);
+        if ((!strncmp(dir, clouds, n) && (!dir[n] || dir[n] == '/')) || fsops_remote_path(dir) || fsops_cloud_path(dir)) return error_json("cloud.kitInCloud");
+    }
+    if (r->how == FSO_PART || r->how == FSO_PART_OVER) {
+        struct stat st;
+        char tmp[80];
+        if (r->how == FSO_PART && !fstatat(r->dirfd, name, &st, AT_SYMLINK_NOFOLLOW)) return error_json("fs.exists");
+        for (int i = 0; i < 20 && fd < 0; i++) {
+            snprintf(tmp, sizeof tmp, ".lordos-make-%d-%u.part", (int)getpid(), ++seq);
+            fd = openat(r->dirfd, tmp, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0644);
+            if (fd < 0 && errno != EEXIST) break;
+        }
+        if (fd >= 0) {
+            r->out.made = 1;
+            if (asprintf(&r->out.tmp, "%.*s%s", (int)(name - real), real, tmp) < 0) { r->out.tmp = NULL; unlinkat(r->dirfd, tmp, 0); close(fd); return error_json("sys.outOfMemory"); }
+        }
+    } else if (r->how == FSO_NEW || r->how == FSO_PRIVATE) {
+        fd = openat(r->dirfd, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, r->how == FSO_NEW ? 0644 : 0600);
+        r->out.made = fd >= 0;
+    } else fd = open_over(r, name);
+    if (fd < 0) return errno == EEXIST ? error_json("fs.exists") : kit && errno != ECANCELED ? error_json("cloud.kitFailed") : errno_json(errno);
+    r->out.fd = fd;
+    if (r->src && ((e_fill = fill(fd, r->src, r->len)) || fsync(fd))) { if (!e_fill) e_fill = errno; r->out.dirfd = r->dirfd; r->dirfd = -1; r->out.real = strdup(real); return errno_json(e_fill); }
+    if (r->src) { fsync_dir(r->dirfd); close(fd); r->out.fd = -1; return strdup("{\"ok\":true}"); }
+    r->out.dirfd = r->dirfd;
+    r->dirfd = -1;
+    r->out.real = strdup(real);
+    if (!r->out.real) return error_json("sys.outOfMemory");         /* what was made is dropped (fsasync_dispatch) */
+    return strdup("{\"ok\":true}");
+}
+
+static char *op_keep(Req *r) {
+#ifdef FSASYNC_TEST
+    if (fsasync_test_hook) fsasync_test_hook(FSA_KEEP, r->path);
+#endif
+    char real[PATH_MAX + 300] = "", realtmp[PATH_MAX + 600], err[256] = "", *json = NULL;
+    const char *tmp = r->data, *name = in_folder(r, real, sizeof real, &json);
+    if (!name && r->dirfd < 0) return json;                 /* its folder is gone, and the temporary file with it */
+    int bad = !name || !r->ok;
+    if (!bad) {
+        snprintf(realtmp, sizeof realtmp, "%.*s%s", (int)(name - real), real, tmp);
+        if (!r->how) bad = fsops_rename_at(r->dirfd, tmp, realtmp, r->dirfd, name, real, err, sizeof err);
+        else if ((bad = renameat(r->dirfd, tmp, r->dirfd, name))) lerr_set(err, sizeof err, "sys.errno", "errno", lerr_errno(errno), NULL);
+    }
+    if (bad) unlinkat(r->dirfd, tmp, 0);
+    if (json) return json;
+    return bad && r->ok ? error_json(err[0] ? err : "sys.unknown") : strdup("{\"ok\":true}");
+}
+
+/* what was made and nobody took: deleted if that name is still the same file */
+static void op_drop(Req *r) {
+    FsaMade *m = &r->out;
+#ifdef FSASYNC_TEST
+    if (fsasync_test_hook) fsasync_test_hook(FSA_DROP, r->path);
+#endif
+    const char *p = m->tmp ? m->tmp : m->real, *name = p ? strrchr(p, '/') + 1 : NULL;
+    struct stat a, b;
+    if (m->made && name && m->dirfd >= 0 && m->fd >= 0 && !fstat(m->fd, &a) && !fstatat(m->dirfd, name, &b, AT_SYMLINK_NOFOLLOW) &&
+        a.st_dev == b.st_dev && a.st_ino == b.st_ino) unlinkat(m->dirfd, name, 0);
+    if (m->fd >= 0) close(m->fd);
+    m->fd = -1;
+}
+
+/* as lord.fs.read */
+static char *op_read(Req *r) {
+    char real[PATH_MAX], line[160];
+    int down = 0;
+    struct stat st;
+    if (fsops_resolve_readable(r->path, real, &down)) return error_json(down ? "share.notResponding" : "fs.outsideHome");
+    int fd = open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK | O_NOFOLLOW);
+    if (fd < 0) return errno == ENXIO ? error_json("fs.notFile") : errno_json(errno);
+    char *json = NULL, *b = NULL;
+    size_t n = 0;
+    if (fstat(fd, &st) || !S_ISREG(st.st_mode)) json = error_json("fs.notFile");
+    else if (r->how == FSR_FILE) {
+        if (fcntl(fd, F_SETFL, 0)) json = errno_json(errno);
+        else { r->out.fd = fd; r->out.real = strdup(real); return strdup("{\"ok\":true}"); }
+    }
+    else if (st.st_size > FSA_READ_MAX) { lerr_set(line, sizeof line, "fs.tooLarge", "max", "8 MB", NULL); json = error_json(line); }
+    else {
+        /* one more than its size: a file of /etc or a FUSE mount may say less than it has */
+        size_t cap = st.st_size > 0 ? (size_t)st.st_size + 1 : 65536;
+        b = malloc(cap);
+        while (b && n < FSA_READ_MAX) {
+            if (n == cap) {
+                size_t more = cap * 2 > FSA_READ_MAX ? FSA_READ_MAX : cap * 2;
+                char *q = realloc(b, more);
+                if (!q) { free(b); b = NULL; break; }
+                b = q;
+                cap = more;
+            }
+            ssize_t k = read(fd, b + n, cap - n);
+            if (k < 0 && errno == EINTR) continue;
+            if (k < 0) { json = errno_json(errno); break; }
+            if (!k) break;
+            n += (size_t)k;
+        }
+        if (!b && !json) json = error_json("sys.outOfMemory");
+    }
+    close(fd);
+    if (json) { free(b); return json; }
+    r->data = b;
+    r->len = n;
+    return strdup("{\"ok\":true}");
+}
+
+/* what makes, replaces or takes away one file: one at a time for the same file, as asked */
+static int ordered(int op) { return op == FSA_WRITE || op == FSA_MAKE || op == FSA_KEEP || op == FSA_DROP; }
+static int changes(int op) { return ordered(op) || op == FSA_MKDIR || op == FSA_RENAME || op == FSA_TRASH || op == FSA_RESTORE; }
 
 /* (with mu held) may this start. What changes a disk: a worker left for it. A write: no older one to the same file too, whatever
  * the case of its letters (a FAT or exFAT disk opens A.TXT for a.txt) */
 static int may_run(const Req *r) {
-    if (r->op == FSA_WRITE) for (const Req *w = writes; w && w != r; w = w->wnext) if (!strcasecmp(w->path2, r->path2)) return 0;
+    if (r->op == FSA_READ && rbytes >= FSA_READ_BYTES) return 0;
+    if (ordered(r->op)) for (const Req *w = writes; w && w != r; w = w->wnext) if (!strcasecmp(w->path2, r->path2)) return 0;
     if (!r->dev) return 1;
     int on = 0;
     for (int i = 0; i < FSA_THREADS; i++) on += active[i] && active[i]->dev == r->dev;
@@ -350,11 +527,20 @@ static Req *take(void) {
 }
 static void writes_remove(Req *r) {
     for (Req **p = &writes; *p; p = &(*p)->wnext) if (*p == r) { *p = r->wnext; break; }
-    wbytes -= r->len;
+    if (r->op == FSA_WRITE) wbytes -= r->len;
+    if (r->src) close(r->src);
+    r->src = 0;
     if (r->dirfd >= 0) close(r->dirfd);
     r->dirfd = -1;
     free(r->data);
     r->data = NULL;
+}
+static void made_free(FsaMade *m) {
+    if (m->fd >= 0) close(m->fd);
+    if (m->dirfd >= 0) close(m->dirfd);
+    free(m->real);
+    free(m->tmp);
+    *m = (FsaMade){ .fd = -1, .dirfd = -1 };
 }
 
 void fsasync_wait_write(const char *target) {
@@ -379,7 +565,7 @@ int fsasync_pending(void) {
 int fsasync_unsaved(unsigned *bad) {
     pthread_mutex_lock(&mu);
     int n = 0;
-    for (const Req *w = writes; w; w = w->wnext) n++;
+    for (const Req *w = writes; w; w = w->wnext) n += w->op != FSA_DROP;
     *bad = nbad;
     pthread_mutex_unlock(&mu);
     return n;
@@ -396,7 +582,7 @@ static struct timespec in_ms(double ms) {
 
 static int below(const char *p, const char *dir, size_t n) { return p && !strncmp(p, dir, n) && (!p[n] || p[n] == '/'); }
 static int changing(const Req *r, const char *dir, size_t n) {
-    return r && (r->op == FSA_WRITE || r->dev) && (below(r->path, dir, n) || below(r->path2, dir, n));
+    return r && (ordered(r->op) || r->dev) && (below(r->path, dir, n) || below(r->path2, dir, n));
 }
 int fsasync_wait_below(const char *dir, double ms) {
     struct timespec t = in_ms(ms);
@@ -414,8 +600,15 @@ int fsasync_wait_below(const char *dir, double ms) {
 int fsasync_finish(double ms) {
     struct timespec t = in_ms(ms);
     pthread_mutex_lock(&mu);
+    /* no helper is left to fill a file made now (one that is written whole here goes on), nor to take one that was: it goes */
+    for (Req *w = writes; w; w = w->wnext) if (w->op == FSA_MAKE && !w->src) __atomic_store_n(&w->cancel, 1, __ATOMIC_RELEASE);
     while (nchange && pthread_cond_clockwait(&wcv, &mu, CLOCK_MONOTONIC, &t) != ETIMEDOUT) { }
     int n = nchange;
+    for (Req *r = done; r; r = r->next) if (r->op == FSA_MAKE && r->out.fd >= 0) {
+        op_drop(r);
+        free(r->json);
+        r->json = errno_json(ECANCELED);
+    }
     pthread_mutex_unlock(&mu);
     return n;
 }
@@ -460,11 +653,24 @@ static void *worker(void *arg) {
         Req *r;
         while (!(r = take())) { nidle++; pthread_cond_wait(&cv, &mu); nidle--; }
         pthread_mutex_unlock(&mu);
-        r->json = r->op == FSA_WRITE ? write_told(op_write(r)) : run(r->op, r->path, r->path2, r->ms, r->fn);
+        switch (r->op) {
+        case FSA_WRITE: r->json = write_told(op_write(r)); break;
+        case FSA_MAKE: r->json = op_make(r); break;
+        case FSA_KEEP: r->json = op_keep(r); break;
+        case FSA_DROP: op_drop(r); break;
+        case FSA_READ:
+#ifdef FSASYNC_TEST
+            if (fsasync_test_hook) fsasync_test_hook(FSA_READ, r->path);
+#endif
+            r->json = op_read(r);
+            break;
+        default: r->json = run(r->op, r->path, r->path2, r->ms, r->fn);
+        }
         pthread_mutex_lock(&mu);
-        if (r->op == FSA_WRITE) writes_remove(r);
+        if (r->op == FSA_READ) rbytes += r->len;
+        if (ordered(r->op)) writes_remove(r);
         for (int i = 0; i < FSA_THREADS; i++) if (active[i] == r) active[i] = NULL;
-        if (r->dev || r->op == FSA_WRITE) pthread_cond_broadcast(&cv);        /* one that waited for it may start */
+        if (r->dev || ordered(r->op)) pthread_cond_broadcast(&cv);        /* one that waited for it may start */
         if (r->op == FSA_WRITE && (!r->json || !strncmp(r->json, "{\"write\"", 8))) nbad++;
         if (changes(r->op)) nchange--;
         pthread_cond_broadcast(&wcv);
@@ -505,7 +711,7 @@ int fsasync_submit2(int op, const char *path, const char *path2, char *err, size
 }
 
 /* path as given, from the home folder when it is relative, without "//", "/./" and "/../": nothing is looked at */
-static void lexical(const char *path, char *out, size_t n) {
+void fsasync_lexical(const char *path, char *out, size_t n) {
     char full[PATH_MAX * 2];
     snprintf(full, sizeof full, "%s%s%s", path[0] == '/' ? "" : fsops_home(), path[0] == '/' ? "" : "/", path);
     size_t o = 0;
@@ -522,26 +728,31 @@ static void lexical(const char *path, char *out, size_t n) {
     if (!o) snprintf(out, n, "/");
 }
 
-int fsasync_submit_write(const char *path, const char *data, size_t len, char *err, size_t errlen) {
-    if (!path || !path[0] || strlen(path) >= PATH_MAX || (!data && len)) { lerr_set(err, errlen, "sys.badArgument", NULL); return -1; }
-    if (len > FSA_WRITE_MAX) { lerr_set(err, errlen, "fs.tooLarge", "max", "32 MB", NULL); return -1; }
-    /* the file, which orders the writes to it, and its folder, open from now on. A cloud or network one isn't touched here: the
-     * path as given, tidied, and the mount it is on */
-    char target[PATH_MAX * 2], dir[PATH_MAX];
-    Req w = { .dirfd = -1, .len = len };
-    lexical(path, target, sizeof target);
+/* the file a request is for, which orders those to it, and its folder, open from now on. A cloud or network one isn't touched here: the
+ * path as given, tidied, and the mount it is on */
+static int bind_to(const char *path, char *target, size_t n, Req *w, char *err, size_t errlen) {
+    char dir[PATH_MAX];
     int down = 0, r = 0;
+    if (!path || !path[0] || strlen(path) >= PATH_MAX) { lerr_set(err, errlen, "sys.badArgument", NULL); return -1; }
+    fsasync_lexical(path, target, n);
     if (!strcmp(target, "/")) r = -1;
-    else if (fsops_remote_path(target)) w.mount = fsops_mount_id(target);
-    else if (!(r = fsops_resolve_target(path, target, sizeof target, dir, sizeof dir, &down))) {
-        w.dirfd = fsops_open_dir(dir);
-        if (w.dirfd < 0) { lerr_set(err, errlen, "sys.errno", "errno", lerr_errno(errno), NULL); return -1; }
+    else if (fsops_remote_path(target)) w->mount = fsops_mount_id(target);
+    else if (!(r = fsops_resolve_target(path, target, n, dir, sizeof dir, &down))) {
+        w->dirfd = fsops_open_dir(dir);
+        if (w->dirfd < 0) { lerr_set(err, errlen, "sys.errno", "errno", lerr_errno(errno), NULL); return -1; }
     }
-    if (r) {
-        if (r == -1 && !down && fsops_name_too_long(path)) lerr_set(err, errlen, "fs.nameTooLong", "max", "255", NULL);
-        else lerr_set(err, errlen, r == -3 ? "fs.waiting" : r == -2 ? "fs.protected" : down ? "share.notResponding" : "fs.outsideHome", NULL);
-        return -1;
-    }
+    if (!r) return 0;
+    if (r == -1 && !down && fsops_name_too_long(path)) lerr_set(err, errlen, "fs.nameTooLong", "max", "255", NULL);
+    else lerr_set(err, errlen, r == -3 ? "fs.waiting" : r == -2 ? "fs.protected" : down ? "share.notResponding" : "fs.outsideHome", NULL);
+    return -1;
+}
+
+int fsasync_submit_write(const char *path, const char *data, size_t len, char *err, size_t errlen) {
+    if (!data && len) { lerr_set(err, errlen, "sys.badArgument", NULL); return -1; }
+    if (len > FSA_WRITE_MAX) { lerr_set(err, errlen, "fs.tooLarge", "max", "32 MB", NULL); return -1; }
+    char target[PATH_MAX * 2];
+    Req w = { .dirfd = -1, .len = len };
+    if (bind_to(path, target, sizeof target, &w, err, errlen)) return -1;
     int id = -1;
     if (!(w.data = malloc(len ? len : 1))) lerr_set(err, errlen, "sys.outOfMemory", NULL);
     else {
@@ -550,6 +761,65 @@ int fsasync_submit_write(const char *path, const char *data, size_t len, char *e
     }
     if (id < 0) { free(w.data); if (w.dirfd >= 0) close(w.dirfd); }
     return id;
+}
+
+static int submit_make(const char *path, int how, int src, size_t size, int origin, FsaEnd end, void *ud, char *err, size_t errlen) {
+    char target[PATH_MAX * 2];
+    Req w = { .dirfd = -1, .how = how, .src = src, .len = size, .origin = origin, .end = end, .ud = ud };
+    if (how < FSO_NEW || how > FSO_PART_OVER || !end) { lerr_set(err, errlen, "sys.badArgument", NULL); return -1; }
+    if (bind_to(path, target, sizeof target, &w, err, errlen)) {
+        if (how == FSO_KIT) lerr_set(err, errlen, strncmp(err, "fs.protected", 12) ? "cloud.kitFailed" : "cloud.kitProtected", NULL);
+        return -1;
+    }
+    int id = enqueue(FSA_MAKE, path, target, 0, NULL, &w, err, errlen);
+    if (id < 0 && w.dirfd >= 0) close(w.dirfd);
+    return id;
+}
+
+int fsasync_submit_make(const char *path, int how, int origin, FsaEnd end, void *ud, char *err, size_t errlen) {
+    return submit_make(path, how, 0, 0, origin, end, ud, err, errlen);
+}
+
+int fsasync_submit_fill(const char *path, int src, size_t size, int origin, FsaEnd end, void *ud, char *err, size_t errlen) {
+    int id = -1;
+    if (src > 0) id = submit_make(path, FSO_NEW, src, size, origin, end, ud, err, errlen);
+    else lerr_set(err, errlen, "sys.badArgument", NULL);
+    if (id < 0 && src >= 0) close(src);
+    return id;
+}
+
+void fsasync_cancel(int req) {
+    pthread_mutex_lock(&mu);
+    for (Req *w = writes; w; w = w->wnext) if (w->op == FSA_MAKE && w->req == req) __atomic_store_n(&w->cancel, 1, __ATOMIC_RELEASE);
+    pthread_mutex_unlock(&mu);
+}
+
+int fsasync_submit_keep(const char *tmp, const char *dst, int ok, int over, FsaEnd end, void *ud, char *err, size_t errlen) {
+    char target[PATH_MAX * 2];
+    const char *name = tmp ? strrchr(tmp, '/') : NULL, *base = dst ? strrchr(dst, '/') : NULL;
+    Req w = { .dirfd = -1, .ok = ok, .how = over, .end = end, .ud = ud };
+    /* beside each other: the folder is asked about once */
+    if (!name || !base || name - tmp != base - dst || strncmp(tmp, dst, (size_t)(name - tmp))) { lerr_set(err, errlen, "sys.badArgument", NULL); return -1; }
+    if (bind_to(dst, target, sizeof target, &w, err, errlen)) return -1;
+    int id = -1;
+    if (!(w.data = strdup(name + 1))) lerr_set(err, errlen, "sys.outOfMemory", NULL);
+    else id = enqueue(FSA_KEEP, dst, target, 0, NULL, &w, err, errlen);
+    if (id < 0) { free(w.data); if (w.dirfd >= 0) close(w.dirfd); }
+    return id;
+}
+
+void fsasync_drop(FsaMade *m) {
+    char err[160];
+    if (m->fd < 0 || !m->made || !m->real || m->dirfd < 0) { made_free(m); return; }
+    Req w = { .dirfd = -1, .out = *m };
+    if (enqueue(FSA_DROP, m->real, m->real, 0, NULL, &w, err, sizeof err) < 0) { Req r = { .out = *m, .path = m->real }; op_drop(&r); *m = r.out; made_free(m); }
+    else *m = (FsaMade){ .fd = -1, .dirfd = -1 };
+}
+
+int fsasync_submit_read(const char *path, int as, int origin, FsaEnd end, void *ud, char *err, size_t errlen) {
+    Req w = { .dirfd = -1, .how = as, .origin = origin, .end = end, .ud = ud };
+    if (!path || !path[0] || strlen(path) >= PATH_MAX || !end) { lerr_set(err, errlen, "sys.badArgument", NULL); return -1; }
+    return enqueue(FSA_READ, path, NULL, 0, NULL, &w, err, errlen);
 }
 
 int fsasync_submit_list(const char *path, int all, int lean, char *err, size_t errlen) {
@@ -577,11 +847,11 @@ static int submit(int op, const char *path, const char *path2, double ms, char *
 }
 
 static int enqueue(int op, const char *path, const char *path2, double ms, FsaFn fn, const Req *w, char *err, size_t errlen) {
-    uint64_t dev = changes(op) || op == FSA_REMOVE ? fsops_mount_id(op == FSA_WRITE ? path2 : path) : 0;
+    uint64_t dev = changes(op) || op == FSA_REMOVE ? fsops_mount_id(ordered(op) ? path2 : path) : 0;
     pthread_mutex_lock(&mu);
     if (efd < 0) efd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     if (efd < 0) { pthread_mutex_unlock(&mu); lerr_set(err, errlen, "sys.errno", "errno", lerr_errno(errno), NULL); return -1; }
-    if (inflight >= FSA_QUEUE || (w && wbytes && wbytes + w->len > FSA_WRITE_BYTES)) { pthread_mutex_unlock(&mu); lerr_set(err, errlen, "fs.busy", NULL); return -1; }
+    if (inflight >= FSA_QUEUE || (op == FSA_WRITE && wbytes && wbytes + w->len > FSA_WRITE_BYTES)) { pthread_mutex_unlock(&mu); lerr_set(err, errlen, "fs.busy", NULL); return -1; }
     Req *r = calloc(1, sizeof *r);
     if (!r || !(r->path = strdup(path)) || (path2 && !(r->path2 = strdup(path2)))) {
         if (r) free(r->path);
@@ -597,7 +867,7 @@ static int enqueue(int op, const char *path, const char *path2, double ms, FsaFn
     r->op = op;
     r->ms = ms;
     r->fn = fn;
-    r->dirfd = -1;
+    r->dirfd = r->out.fd = r->out.dirfd = -1;
     if (changes(op)) nchange++;
     r->dev = dev;
     if (w) {                        /* the copy of the text and the folder are the request's from here */
@@ -605,7 +875,16 @@ static int enqueue(int op, const char *path, const char *path2, double ms, FsaFn
         r->len = w->len;
         r->dirfd = w->dirfd;
         r->mount = w->mount;
-        wbytes += w->len;
+        r->how = w->how;
+        r->origin = w->origin;
+        r->ok = w->ok;
+        r->src = w->src;
+        r->end = w->end;
+        r->ud = w->ud;
+        if (op == FSA_DROP) r->out = w->out;
+    }
+    if (ordered(op)) {
+        if (op == FSA_WRITE) wbytes += w->len;
         Req **p = &writes;
         while (*p) p = &(*p)->wnext;
         *p = r;
@@ -641,15 +920,25 @@ int fsasync_dispatch(FsaReplyFn fn, void *ud) {
     while (list) {
         Req *r = list;
         list = r->next;
-        fn(ud, r->req, r->json ? r->json : "{\"error\":\"sys.outOfMemory\"}");
+        const char *json = r->json ? r->json : "{\"error\":\"sys.outOfMemory\"}";
+        int ok = !strncmp(json, "{\"ok\"", 5);
+        if (r->end) {
+            FsaResult res = { .req = r->req, .json = json, .origin = r->origin, .made = r->out.fd >= 0 && ok ? &r->out : NULL,
+                              .data = r->op == FSA_READ && ok ? r->data : NULL, .len = r->len, .as = r->how };
+            r->end(r->ud, &res);
+        } else if (r->op != FSA_DROP && r->op != FSA_KEEP) fn(ud, r->req, json);
+        if (r->op == FSA_MAKE && r->out.fd >= 0) fsasync_drop(&r->out);         /* nobody took it: closed, and deleted if it was made */
+        made_free(&r->out);
+        free(r->data);
         free(r->json);
         free(r->path);
         free(r->path2);
-        free(r);
         n++;
         pthread_mutex_lock(&mu);
         inflight--;
+        if (r->op == FSA_READ) { rbytes -= r->len; pthread_cond_broadcast(&cv); }
         pthread_mutex_unlock(&mu);
+        free(r);
     }
     return n;
 }

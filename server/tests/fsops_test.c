@@ -1093,6 +1093,18 @@ int main(void) {
     CHECK(!fsops_readable("/sys/class"));
     CHECK(!fsops_readable("/dev/sda"));
     CHECK(!fsops_readable("/run/user/1000/bus"));
+    /* the words chosen in the Japanese input method: never read by lord.fs.read; a dictionary next to them is */
+    {
+        char l[PATH_MAX + 64];
+        path(l, ".local/share/lordos/ime/learned");
+        CHECK(!fsops_readable(l));
+        path(l, ".local/share/lordos/ime/learned.tmp");
+        CHECK(!fsops_readable(l));
+        path(l, ".local/share/lordos/ime/SKK-JISYO.L");
+        CHECK(fsops_readable(l));
+        path(l, ".local/share/lordos/ime/learned-notes");
+        CHECK(fsops_readable(l));
+    }
     CHECK(!fsops_readable("/run/media/otro/USB"));
     CHECK(!fsops_readable("relative/path"));
     /* the X cookie (wl/xauth.h): never read or written by lord.fs, even with the runtime folder in the home */

@@ -19,7 +19,9 @@
 #include "js_brokersecret.h"
 #include "../sec/broker.h"
 #include "js_sys.h"
+#include "js.h"
 #include "js_err.h"
+#include "ticket.h"
 #include "../fsops.h"
 #include "../sec/perms.h"
 #include "../vault/vclient.h"
@@ -70,6 +72,7 @@ static JSValue f_available(JSContext *c, JSValueConst t, int argc, JSValueConst 
 
 static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     HANDS_GUARD(c);                         /* never on an AI agent's input (Hands) */
+    if (js_run_origin() >= HANDS_ORIGIN_AGENT) return js_throw_code(c, "hands.refused", NULL);     /* nor on the answer to one (a file it had made) */
     (void)t;
     if (argc < 1 || !JS_IsString(argv[0])) return js_throw_code(c, "sys.badArgument", NULL);
     size_t len;
@@ -89,7 +92,9 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
                 JSValue pv = JS_GetPropertyStr(c, f, "path"), mv = JS_GetPropertyStr(c, f, "mode");
                 const char *p = JS_IsString(pv) ? JS_ToCString(c, pv) : NULL;
                 const char *m = JS_IsString(mv) ? JS_ToCString(c, mv) : NULL;
-                int fd = !p ? -1 : (m && !strcmp(m, "w")) ? open_write(p) : open_read(p);
+                int out = m && !strcmp(m, "w");
+                errno = 0;
+                int fd = out && JS_IsNumber(pv) ? ticket_take_fd(c, pv, TK_VAULT) : !p ? -1 : out ? open_write(p) : open_read(p);     /* a number: made on a worker (ticket.h) */
                 int err = errno;
                 if (p) JS_FreeCString(c, p);
                 if (m) JS_FreeCString(c, m);

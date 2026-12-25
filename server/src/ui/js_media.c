@@ -35,6 +35,8 @@
 #include "../hands/hands.h"
 #include "ui.h"
 #include "js_err.h"
+#include "ticket.h"
+#include "../fsops.h"
 
 #include <ctype.h>
 #include <fcntl.h>
@@ -133,7 +135,44 @@ static int permitted(JSContext *c, const char *app, Perm p) {
 }
 
 static JSValue path_error(JSContext *c, int r) {
+    if (r == -3) return js_throw_code(c, "media.invalidArguments", NULL);
     return r == -2 ? js_throw_code(c, "media.fileExists", NULL) : js_throw_code(c, "media.outsideHome", NULL);
+}
+
+/* the output of a call: a file made on a worker (ticket.h), or a path, made here (media_open_output). -3: neither */
+static int output(JSContext *c, JSValueConst v, char *tmp, size_t tn, char *dst, size_t dn) {
+    if (!JS_IsNumber(v)) {
+        const char *p = arg_path(c, v);
+        if (!p) return -3;
+        int fd = media_open_output(p, tmp, tn, dst, dn);
+        JS_FreeCString(c, p);
+        return fd;
+    }
+    FsaMade m;
+    if (ticket_take(c, v, TK_MEDIA, &m)) return -3;
+    if (snprintf(tmp, tn, "%s", m.tmp) >= (int)tn || snprintf(dst, dn, "%s", m.real) >= (int)dn) { tmp[0] = 0; fsasync_drop(&m); return -1; }
+    int fd = m.fd;
+    if (m.dirfd >= 0) close(m.dirfd);
+    free(m.tmp);
+    free(m.real);
+    return fd;
+}
+
+/* a file to read: opened on a worker (lord.fs.readAsync's 'file'), or a path, opened here */
+static int input(JSContext *c, JSValueConst v, char *real, size_t n) {
+    if (!JS_IsNumber(v)) {
+        const char *p = arg_path(c, v);
+        int fd = p ? media_open_input(p, real, n) : -1;
+        if (p) JS_FreeCString(c, p);
+        return fd;
+    }
+    FsaMade m;
+    if (ticket_take(c, v, TK_INPUT, &m)) return -1;
+    int ok = m.real && fsops_allowed(m.real);       /* media_open_input's places, not all that lord.fs reads */
+    if (ok && real) snprintf(real, n, "%s", m.real);
+    free(m.real);
+    if (!ok) { close(m.fd); return -1; }
+    return m.fd;
 }
 
 static const char *basename_of(const char *p) { const char *s = strrchr(p, '/'); return s ? s + 1 : p; }
@@ -144,12 +183,12 @@ static const char *basename_of(const char *p) { const char *s = strrchr(p, '/');
 static JSValue f_play(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     if (argc < 2) return JS_EXCEPTION;
-    const char *app = arg_app(c, argv[0]), *path = arg_path(c, argv[1]);
+    const char *app = arg_app(c, argv[0]);
     JSValueConst o = argc > 2 ? argv[2] : JS_UNDEFINED;
     JSValue ret = JS_NULL;
-    if (!app || !path) { ret = js_throw_code(c, "media.invalidArguments", NULL); goto out; }
+    if (!app) { ret = js_throw_code(c, "media.invalidArguments", NULL); goto out; }
     char real[PATH_MAX];
-    int in = media_open_input(path, real, sizeof real);
+    int in = input(c, argv[1], real, sizeof real);
     if (in < 0) { ret = path_error(c, -1); goto out; }
     MediaSrc *s = media_src_new(SK_PLAYER, app);
     if (!s) { close(in); ret = js_throw_code(c, "media.tooMany", NULL); goto out; }
@@ -183,7 +222,6 @@ static JSValue f_play(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     ret = JS_NewInt32(c, s->id);
 out:
     if (app) JS_FreeCString(c, app);
-    if (path) JS_FreeCString(c, path);
     return ret;
 }
 
@@ -371,9 +409,9 @@ static JSValue f_info(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
 static JSValue f_image(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     if (argc < 2) return JS_EXCEPTION;
-    const char *app = arg_app(c, argv[0]), *path = arg_path(c, argv[1]);
+    const char *app = arg_app(c, argv[0]);
     JSValue ret = JS_NULL;
-    int in = app && path ? media_open_input(path, NULL, 0) : -1;
+    int in = app ? input(c, argv[1], NULL, 0) : -1;
     if (in < 0) ret = path_error(c, -1);
     else {
         MediaSrc *s = media_src_new(SK_IMAGE, app);
@@ -384,7 +422,6 @@ static JSValue f_image(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
         }
     }
     if (app) JS_FreeCString(c, app);
-    if (path) JS_FreeCString(c, path);
     return ret;
 }
 
@@ -432,21 +469,20 @@ static JSValue f_take(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
 
 /* Job with an output file (edit, export audio). */
 static JSValue file_job(JSContext *c, int argc, JSValueConst *argv, int kind, const char *params) {
-    const char *app = argc > 0 ? arg_app(c, argv[0]) : NULL, *path = argc > 1 ? arg_path(c, argv[1]) : NULL, *out = argc > 2 ? arg_path(c, argv[2]) : NULL;
+    const char *app = argc > 0 ? arg_app(c, argv[0]) : NULL, *path = argc > 1 ? arg_path(c, argv[1]) : NULL;
     JSValue ret;
     char tmp[PATH_MAX + 64], dst[PATH_MAX];
-    int in = app && path && out ? media_open_input(path, NULL, 0) : -1;
-    int o = in >= 0 ? media_open_output(out, tmp, sizeof tmp, dst, sizeof dst) : -1;
+    int in = app && path && argc > 2 ? media_open_input(path, NULL, 0) : -1;
+    int o = in >= 0 ? output(c, argv[2], tmp, sizeof tmp, dst, sizeof dst) : -1;
     if (in < 0 || o < 0) { if (in >= 0) close(in); ret = path_error(c, in < 0 ? -1 : o); }
     else {
         int fds[2] = { in, o };
         int id = media_job(0, kind, JP_FILE, fds, 2, 0, 0, params, tmp, dst, 0);
         ret = id > 0 ? JS_NewInt32(c, id) : js_throw_code(c, "media.queueFull", NULL);
-        if (id <= 0) unlink(tmp);
+        if (id <= 0) media_put_away(tmp, dst);
     }
     if (app) JS_FreeCString(c, app);
     if (path) JS_FreeCString(c, path);
-    if (out) JS_FreeCString(c, out);
     return ret;
 }
 
@@ -899,19 +935,18 @@ static JSValue f_save_image(JSContext *c, JSValueConst t, int argc, JSValueConst
     MediaSrc *s = argc >= 2 ? media_src_get(arg_id(c, argv[0])) : NULL;
     if (s && !media_src_exportable(s)) return js_throw_code(c, "media.protectedWindow", NULL);   /* a protected window's picture */
     if (agent_capture(c, s)) return JS_EXCEPTION;
-    const char *out = argc >= 2 ? arg_path(c, argv[1]) : NULL;
-    if (!s || !s->px || !out) { if (out) JS_FreeCString(c, out); return js_throw_code(c, "media.invalidArguments", NULL); }
+    if (!s || !s->px) return js_throw_code(c, "media.invalidArguments", NULL);
     char tmp[PATH_MAX + 64], dst[PATH_MAX], fmt[8], params[64];
     opt_str(c, argc > 2 ? argv[2] : JS_UNDEFINED, "format", fmt, sizeof fmt);
     if (strcmp(fmt, "jpeg")) snprintf(fmt, sizeof fmt, "png");
     snprintf(params, sizeof params, "format=%s\nquality=%d\n", fmt, opt_int(c, argc > 2 ? argv[2] : JS_UNDEFINED, "quality", 92, 1, 100));
-    int o = media_open_output(out, tmp, sizeof tmp, dst, sizeof dst);
-    JS_FreeCString(c, out);
+    int o = output(c, argv[1], tmp, sizeof tmp, dst, sizeof dst);
     if (o < 0) return path_error(c, o);
     int mfd = media_memfd_from_pixels(s->px, s->w, s->h);
-    if (mfd < 0) { close(o); unlink(tmp); return js_throw_code(c, "sys.outOfMemory", NULL); }
+    if (mfd < 0) { close(o); media_put_away(tmp, dst); return js_throw_code(c, "sys.outOfMemory", NULL); }
     int fds[2] = { mfd, o };
     int id = media_job(0, MW_ENCODE, JP_FILE, fds, 2, s->w, s->h, params, tmp, dst, 0);
+    if (id <= 0) media_put_away(tmp, dst);
     return id > 0 ? JS_NewInt32(c, id) : js_throw_code(c, "media.queueFull", NULL);
 }
 
@@ -946,10 +981,10 @@ static JSValue f_copy_image(JSContext *c, JSValueConst t, int argc, JSValueConst
  * pointer out */
 static JSValue f_screen_record(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
-    const char *app = argc > 0 ? arg_app(c, argv[0]) : NULL, *out = argc > 1 ? arg_path(c, argv[1]) : NULL;
+    const char *app = argc > 1 ? arg_app(c, argv[0]) : NULL;
     JSValueConst o = argc > 2 ? argv[2] : JS_UNDEFINED;
     JSValue ret = JS_EXCEPTION;
-    if (!app || !out) { ret = js_throw_code(c, "media.invalidArguments", NULL); goto out; }
+    if (!app) { ret = js_throw_code(c, "media.invalidArguments", NULL); goto out; }
     int mic = opt_int(c, o, "mic", 0, 0, 1);
     if (!permitted(c, app, PERM_SCREEN) || (mic && !permitted(c, app, PERM_MICROPHONE))) goto out;
     int cw, chh, reg[4], has_reg = 0;
@@ -965,7 +1000,7 @@ static JSValue f_screen_record(JSContext *c, JSValueConst t, int argc, JSValueCo
     if (has_reg < 0) { ret = js_throw_code(c, "media.invalidArguments", NULL); goto out; }
     MediaSrc *s = media_src_new(SK_SCREENREC, app);
     if (!s) { ret = js_throw_code(c, "media.tooMany", NULL); goto out; }
-    int fd = media_open_output(out, s->tmp, sizeof s->tmp, s->dst, sizeof s->dst);
+    int fd = output(c, argv[1], s->tmp, sizeof s->tmp, s->dst, sizeof s->dst);
     if (fd < 0) { media_src_close(s); ret = path_error(c, fd); goto out; }
     int ring = -1;
     char src[256], appname[64];
@@ -990,21 +1025,20 @@ static JSValue f_screen_record(JSContext *c, JSValueConst t, int argc, JSValueCo
     ret = JS_NewInt32(c, s->id);
 out:
     if (app) JS_FreeCString(c, app);
-    if (out) JS_FreeCString(c, out);
     return ret;
 }
 
 /* audioRecord(app, salida.wav, { source }) → id */
 static JSValue f_audio_record(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
-    const char *app = argc > 0 ? arg_app(c, argv[0]) : NULL, *out = argc > 1 ? arg_path(c, argv[1]) : NULL;
+    const char *app = argc > 1 ? arg_app(c, argv[0]) : NULL;
     JSValueConst o = argc > 2 ? argv[2] : JS_UNDEFINED;
     JSValue ret = JS_EXCEPTION;
-    if (!app || !out) { ret = js_throw_code(c, "media.invalidArguments", NULL); goto out; }
+    if (!app) { ret = js_throw_code(c, "media.invalidArguments", NULL); goto out; }
     if (!permitted(c, app, PERM_MICROPHONE)) goto out;
     MediaSrc *s = media_src_new(SK_AUDIOREC, app);
     if (!s) { ret = js_throw_code(c, "media.tooMany", NULL); goto out; }
-    int fd = media_open_output(out, s->tmp, sizeof s->tmp, s->dst, sizeof s->dst);
+    int fd = output(c, argv[1], s->tmp, sizeof s->tmp, s->dst, sizeof s->dst);
     if (fd < 0) { media_src_close(s); ret = path_error(c, fd); goto out; }
     char src[256], appname[64];
     opt_str(c, o, "source", src, sizeof src);
@@ -1019,7 +1053,6 @@ static JSValue f_audio_record(JSContext *c, JSValueConst t, int argc, JSValueCon
     ret = JS_NewInt32(c, s->id);
 out:
     if (app) JS_FreeCString(c, app);
-    if (out) JS_FreeCString(c, out);
     return ret;
 }
 
@@ -1103,17 +1136,15 @@ out:
 static JSValue f_photo(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     MediaSrc *s = argc >= 2 ? media_src_get(arg_id(c, argv[0])) : NULL;
-    const char *out = s && s->kind == SK_CAMERA && s->sock >= 0 ? arg_path(c, argv[1]) : NULL;
-    if (!out) return JS_FALSE;
+    if (!s || s->kind != SK_CAMERA || s->sock < 0) return JS_FALSE;
     char *tmp = s->tmp, *dst = s->dst;
-    if (tmp[0]) { JS_FreeCString(c, out); return JS_FALSE; }        /* a photo is already in progress */
-    int fd = media_open_output(out, tmp, 2048, dst, 2048);
-    JS_FreeCString(c, out);
+    if (tmp[0]) return JS_FALSE;                                    /* a photo is already in progress */
+    int fd = output(c, argv[1], tmp, 2048, dst, 2048);
     if (fd < 0) { tmp[0] = 0; return path_error(c, fd); }
     int64_t v[6] = { argc > 2 && JS_ToBool(c, argv[2]), 0, 0, 0, 0, 0 };
     int r = mp_send(s->sock, MM_PHOTO, 1, v, NULL, 0, &fd, 1);
     close(fd);
-    if (r) { media_finish_output(tmp, dst, 0); tmp[0] = 0; }
+    if (r) { media_put_away(tmp, dst); tmp[0] = 0; }
     return JS_NewBool(c, r == 0);
 }
 
@@ -1134,10 +1165,7 @@ static JSValue f_camera_record(JSContext *c, JSValueConst t, int argc, JSValueCo
     JSValueConst o = argc > 2 ? argv[2] : JS_UNDEFINED;
     int mic = opt_int(c, o, "mic", 1, 0, 1);
     if (mic && (perm_get(s->app, PERM_MICROPHONE) != PERM_ALLOW || restrict_blocks(BUILTIN_FWID, FW_R_NO_MIC))) mic = 0;    /* no permission: video without sound */
-    const char *out = arg_path(c, argv[1]);
-    if (!out) return JS_FALSE;
-    int fd = media_open_output(out, tmp, 2048, dst, 2048);
-    JS_FreeCString(c, out);
+    int fd = output(c, argv[1], tmp, 2048, dst, 2048);
     if (fd < 0) { tmp[0] = 0; return path_error(c, fd); }
     int ring = -1;
     if (mic) {
@@ -1150,7 +1178,7 @@ static JSValue f_camera_record(JSContext *c, JSValueConst t, int argc, JSValueCo
     int fds[2] = { fd, ring };
     int r = mp_send(s->sock, MM_RECORD, 2, v, NULL, 0, fds, ring >= 0 ? 2 : 1);
     close(fd);
-    if (r) { media_finish_output(tmp, dst, 0); tmp[0] = 0; }
+    if (r) { media_put_away(tmp, dst); tmp[0] = 0; }
     return JS_NewBool(c, r == 0);
 }
 

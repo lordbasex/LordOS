@@ -8,6 +8,7 @@
 #include "../wl/wl_input.h"
 #include "../keyboard.h"
 #include "js_sys.h"
+#include "ticket.h"
 #include "js_term.h"
 #include "js_pkg.h"
 #include "../apps.h"
@@ -1867,6 +1868,24 @@ static void fs_reply(void *ud, int req, const char *json) {
     }
     JS_FreeValue(ctx, call_global("__lordFsReply", 2, args));
     JS_FreeValue(ctx, args[1]);
+}
+
+/* the answer that carries a file (ticket.h) or what was read, which goes in it as it is and not as JSON. ud: the ticket's kind. It is
+ * the agent's run when the agent asked, whatever the person did since: said here, never the other way round (a request of the person's
+ * answers as any callback does). Its promise jobs run now, so no other answer's origin becomes theirs. */
+void js_fs_end(void *ud, FsaResult *r) {
+    if (!ctx) return;
+    JSValue a = JS_ParseJSON(ctx, r->json, strlen(r->json), "<fs>");
+    if (JS_IsException(a)) { JS_FreeValue(ctx, JS_GetException(ctx)); a = JS_NewObject(ctx); JS_SetPropertyStr(ctx, a, "error", JS_NewString(ctx, "sys.badArgument")); }
+    if (r->data) JS_SetPropertyStr(ctx, a, "data", r->as == FSR_BINARY ? JS_NewArrayBufferCopy(ctx, (const uint8_t *)r->data, r->len) : JS_NewStringLen(ctx, r->data, r->len));
+    if (r->made && (intptr_t)ud) JS_SetPropertyStr(ctx, a, "file", JS_NewInt32(ctx, ticket_open(r->made, (int)(intptr_t)ud)));
+    JSValueConst args[2] = { JS_NewInt32(ctx, r->req), a };
+    next_origin = r->origin >= HANDS_ORIGIN_AGENT ? HANDS_ORIGIN_AGENT : -1;
+    JS_FreeValue(ctx, call_global("__lordFsReply", 2, args));
+    next_origin = -1;
+    ticket_close();
+    JS_FreeValue(ctx, a);
+    drain_jobs();
 }
 
 void js_fs_dispatch(void) {

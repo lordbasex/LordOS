@@ -29,6 +29,7 @@
 #include <stdlib.h>
 #include "js_sys.h"
 #include "js_err.h"
+#include "ticket.h"
 #include "ui.h"
 #include "../mail/graphgate.h"
 #include "../mail/mailc.h"
@@ -142,8 +143,9 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
         for (int i = 0; i < n; i++) {
             JSValue pv = JS_GetPropertyUint32(c, argv[1], (uint32_t)i);
             const char *p = JS_IsString(pv) ? JS_ToCString(c, pv) : NULL;
+            /* a number: the file to export to, made on a worker (ticket.h) */
+            int fd = exp && JS_IsNumber(pv) ? ticket_take_fd(c, pv, TK_MAIL) : imp ? open_import_file(p) : exp ? open_export_file(p) : open_user_file(p);
             JS_FreeValue(c, pv);
-            int fd = imp ? open_import_file(p) : exp ? open_export_file(p) : open_user_file(p);
             if (p) JS_FreeCString(c, p);
             if (fd < 0) {
                 for (int k = 0; k < nfds; k++) close(fds[k]);

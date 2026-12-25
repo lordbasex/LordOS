@@ -41,6 +41,7 @@ typedef struct {
     int sock;
     pid_t pid;
     int state;                  /* MS_* */
+    int keeping, ended;         /* a recording: its file is being put in its place; its helper ended meanwhile (1, 2 badly) */
     int closing;                /* closing was requested: wait for the end (recordings) */
     /* pixels: helper slots, image (memfd) or capture (own) */
     uint8_t *map;
@@ -238,6 +239,7 @@ int  media_take_pixels(int job, uint8_t **out, int *w, int *h);
 
 /* Paths: input in the home folder or mounts (realpath) and temporary + final output. */
 int  media_open_input(const char *path, char *real, size_t n);
+void media_put_away(const char *tmp, const char *dst);     /* a half-made file deleted, off this thread */
 int  media_open_output(const char *path, char *tmp, size_t tn, char *dst, size_t dn);
 int  media_finish_output(const char *tmp, const char *dst, int ok);
 /* Thumbnail: the path in ~/.cache/lordos/thumbs if it's already there; otherwise it requests it and returns NULL. */

@@ -13,7 +13,8 @@
 
 #include <stddef.h>
 
-enum { FSA_LIST = 1, FSA_STAT, FSA_TRASH, FSA_FREE, FSA_MKDIR, FSA_RENAME, FSA_DU, FSA_FN, FSA_WRITE, FSA_RESTORE, FSA_REMOVE, FSA_EMPTY };
+enum { FSA_LIST = 1, FSA_STAT, FSA_TRASH, FSA_FREE, FSA_MKDIR, FSA_RENAME, FSA_DU, FSA_FN, FSA_WRITE, FSA_RESTORE, FSA_REMOVE, FSA_EMPTY,
+       FSA_MAKE, FSA_KEEP, FSA_DROP, FSA_READ };
 
 #define FSA_THREADS 6            /* at most this many requests wait on file systems at once */
 #define FSA_QUEUE 256            /* queued plus running; more is refused at once with fs.busy */
@@ -59,6 +60,47 @@ int  fsasync_unsaved(unsigned *bad);
  * (media.c: lord.media.camerasAsync, which opens every /dev/video*). arg is copied; it may be "". */
 typedef char *(*FsaFn)(const char *arg);
 int  fsasync_submit_fn(FsaFn fn, const char *arg, char *err, size_t errlen);
+/* The file that a helper fills (an exported picture, a PDF, a recording): made on a worker, because on a disk that is being filled making it waits
+ * as long as writing does, and handed over open. The folder, the rules, the mount and the order with the other saves to that name are
+ * fsasync_submit_write's. how:
+ *   FSO_NEW      a new file, 0644, never over another (fs.exists)
+ *   FSO_PRIVATE  the same, 0600
+ *   FSO_OVER     0600; what is there is emptied, if it is a regular file
+ *   FSO_KIT      the same, but never in a cloud or network folder (Cloud's recovery kit, with Cloud's own codes)
+ *   FSO_PART     a temporary file beside it, which fsasync_submit_keep renames to the name when it is whole; fs.exists as FSO_NEW
+ *   FSO_PART_OVER the same, for a name that may be taken */
+enum { FSO_NEW = 1, FSO_PRIVATE, FSO_OVER, FSO_KIT, FSO_PART, FSO_PART_OVER };
+typedef struct {
+    int fd, dirfd;                  /* -1: none. Whoever takes one leaves -1; what is left is closed after end */
+    int how, made;                  /* made: it wasn't there before */
+    char *real, *tmp;               /* the file's path, and the temporary one's (NULL but with FSO_PART…) */
+} FsaMade;
+typedef struct FsaResult {
+    int req;
+    const char *json;               /* {"ok":true} or {"error":…}, as the others */
+    int origin;                     /* what the request was given: whose it is */
+    FsaMade *made;                  /* FSA_MAKE that went well, or FSR_FILE */
+    const char *data; size_t len;   /* FSA_READ that went well */
+    int as;                         /* FSR_* */
+} FsaResult;
+/* on lord-server's thread, from fsasync_dispatch, instead of its fn */
+typedef void (*FsaEnd)(void *ud, FsaResult *r);
+int  fsasync_submit_make(const char *path, int how, int origin, FsaEnd end, void *ud, char *err, size_t errlen);
+/* the same as FSO_NEW, written whole with the size bytes of src (its own from here on, whatever this returns), and on the disk */
+int  fsasync_submit_fill(const char *path, int src, size_t size, int origin, FsaEnd end, void *ud, char *err, size_t errlen);
+/* before its turn: nothing is made or emptied, and the answer is errno ECANCELED. Later: no effect, and end gets the file */
+void fsasync_cancel(int req);
+/* the temporary file of an FSO_PART becomes dst (never over another file unless over), or with ok 0 is deleted. end may be NULL */
+int  fsasync_submit_keep(const char *tmp, const char *dst, int ok, int over, FsaEnd end, void *ud, char *err, size_t errlen);
+/* a file made and not used: closed, and deleted if it is still the one that was made. Takes what is in m */
+void fsasync_drop(FsaMade *m);
+/* lord.fs.read's text or bytes, at most FSA_READ_MAX; FSR_FILE: the file open, in made */
+enum { FSR_TEXT, FSR_BINARY, FSR_FILE };
+#define FSA_READ_MAX (8 << 20)
+#define FSA_READ_BYTES (64 << 20)   /* read and not delivered yet: past that the next one waits */
+int  fsasync_submit_read(const char *path, int as, int origin, FsaEnd end, void *ud, char *err, size_t errlen);
+/* path as given, from the home folder when it is relative, tidied and without looking at anything */
+void fsasync_lexical(const char *path, char *out, size_t n);
 int  fsasync_fd(void);           /* -1 until the first request */
 typedef void (*FsaReplyFn)(void *ud, int req, const char *json);
 int  fsasync_dispatch(FsaReplyFn fn, void *ud);   /* answers delivered */

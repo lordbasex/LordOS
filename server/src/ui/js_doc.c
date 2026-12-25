@@ -22,7 +22,9 @@
  */
 #include "js_doc.h"
 #include "js_sys.h"
+#include "js.h"
 #include "js_err.h"
+#include "ticket.h"
 #include "ui.h"
 #include "../doc/doc.h"
 #include "../doc/proto.h"
@@ -97,6 +99,17 @@ static int open_new(const char *path) {
     char target[PATH_MAX + 300];
     if (!path || js_sys_resolve_target(path, target, sizeof target)) return -1;
     return open(target, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
+}
+
+/* the output of a call: a file made on a worker (ticket.h), or a path, made here */
+static int output(JSContext *c, JSValueConst v) {
+    if (JS_IsNumber(v)) { errno = EINVAL; return ticket_take_fd(c, v, TK_DOC); }
+    const char *p = JS_IsString(v) ? JS_ToCString(c, v) : NULL;
+    errno = EINVAL;
+    int fd = open_new(p), e = errno;
+    if (p) JS_FreeCString(c, p);
+    errno = e;
+    return fd;
 }
 
 static JSValue throw_path(JSContext *c) { return js_throw_code(c, "fs.outsideHome", NULL); }
@@ -245,9 +258,7 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
 static JSValue f_save_pdf(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     int sid = arg_int(c, argc, argv, 0, 0);
-    const char *p = arg_str(c, argc, argv, 1);
-    int fd = open_new(p);
-    if (p) JS_FreeCString(c, p);
+    int fd = output(c, argc > 1 ? argv[1] : JS_UNDEFINED);
     if (fd < 0) return errno == EEXIST ? js_throw_code(c, "fs.exists", NULL) : throw_path(c);
     int id = doc_request(sid, DQ_PDF_SAVE, "{}", 2, &fd, 1, 5, 120000);
     return JS_NewInt32(c, id);
@@ -454,10 +465,8 @@ static JSValue f_arc_create(JSContext *c, JSValueConst t, int argc, JSValueConst
         jb_raw(&items, "}");
         k++;
     }
-    const char *out = arg_str(c, argc, argv, 1);
-    int ofd = bad ? -1 : open_new(out);
+    int ofd = bad ? -1 : output(c, argv[1]);
     int eexist = errno == EEXIST;
-    if (out) JS_FreeCString(c, out);
     if (bad || ofd < 0) {
         for (int i = 0; i < k; i++) close(init[i].fd);
         free(init);
@@ -501,9 +510,7 @@ static JSValue f_util(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
         fds[nfds++] = fd;
     }
     if (util_ops[k].out) {
-        const char *o = arg_str(c, argc, argv, 3);
-        int ofd = open_new(o);
-        if (o) JS_FreeCString(c, o);
+        int ofd = output(c, argc > 3 ? argv[3] : JS_UNDEFINED);
         if (ofd < 0) { for (int i = 0; i < nfds; i++) close(fds[i]); return errno == EEXIST ? js_throw_code(c, "fs.exists", NULL) : throw_path(c); }
         fds[nfds++] = ofd;
     }
@@ -585,13 +592,24 @@ static JSValue f_blob_release(JSContext *c, JSValueConst t, int argc, JSValueCon
 
 static JSValue f_blob_save(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
-    const char *p = arg_str(c, argc, argv, 1);
-    int fd = open_new(p);
-    if (p) JS_FreeCString(c, p);
+    int fd = output(c, argc > 1 ? argv[1] : JS_UNDEFINED);
     if (fd < 0) return errno == EEXIST ? js_throw_code(c, "fs.exists", NULL) : throw_path(c);
     int r = doc_blob_copy(arg_int(c, argc, argv, 0, 0), fd);
     close(fd);
     return JS_NewBool(c, r == 0);
+}
+
+/* lord.doc.blobSaveAsync(blob, path) → req: blobSave on an fsasync.c worker, answered as lord.fs.writeAsync */
+static JSValue f_blob_save_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    size_t size = 0;
+    char err[256] = "sys.badArgument";
+    const char *p = arg_str(c, argc, argv, 1);
+    int src = p ? doc_blob_dup(arg_int(c, argc, argv, 0, 0), &size) : -1, req = -1;
+    int who = hands_origin_refused(js_run_origin()) ? HANDS_ORIGIN_AGENT : js_run_origin();
+    if (src >= 0) req = fsasync_submit_fill(p, src, size, who, js_fs_end, NULL, err, sizeof err);
+    if (p) JS_FreeCString(c, p);
+    return req < 0 ? js_throw_line(c, err) : JS_NewInt32(c, req);
 }
 
 static JSValue f_stats(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -622,6 +640,7 @@ static const JSCFunctionListEntry doc_funcs[] = {
     JS_CFUNC_DEF("release", 1, f_release),
     JS_CFUNC_DEF("blobRelease", 1, f_blob_release),
     JS_CFUNC_DEF("blobSave", 2, f_blob_save),
+    JS_CFUNC_DEF("blobSaveAsync", 2, f_blob_save_async),
     JS_CFUNC_DEF("stats", 0, f_stats),
 };
 

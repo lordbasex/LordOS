@@ -523,6 +523,8 @@ int fsops_readable(const char *real) {
     /* Hands' action log (hands/handslog.h): the person reads it in Settings → AI → Hands, a page no agent reaches; never
      * through lord.fs (Files, the editor), where an agent's hands could */
     { char hl[PATH_MAX + 64]; pathf(hl, sizeof hl, "%s%s", home, "/.local/state/lordos/hands"); if (home[0] && fsprotect_under(real, hl)) return 0; }
+    /* the words chosen in the Japanese input method (imelearn.h) are lord-server's alone too */
+    for (int i = 0; i < 2 && home[0]; i++) { char l[PATH_MAX + 64], at[PATH_MAX]; pathf(l, sizeof l, "%s/.local/share/lordos/ime/learned%s", home, i ? ".tmp" : ""); if (fsprotect_resolve(l, at, sizeof at) || fsprotect_under(real, at)) return 0; }
     if (fsops_allowed(real)) return 1;
     if (real[0] != '/') return 0;
     static const char *const pseudo[] = { "/proc", "/sys", "/dev", "/run", NULL };

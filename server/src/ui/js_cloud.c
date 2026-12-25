@@ -23,6 +23,7 @@
  *   Phase 2: kitRead(path) → { ok, accounts, folder, names, encoding, kind, name } | { error }; importCrypt(parentId, name)
  *   → { req } → { id } | { error: 'cloud.kitWrongKey' … }; deleteKit() → { ok } (only the kit kitRead read) */
 #include "js_cloud.h"
+#include "ticket.h"
 #include "js.h"
 #include "js_sys.h"
 #include "../apps.h"
@@ -507,15 +508,18 @@ static int kit_open(const char *path, const char **why) {
 static JSValue f_export_kit(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     /* the person's own, checked here too while Hands injects an agent's input (security review of #265) */
-    const char *gate = cloud_person_gate(hands_injecting());
+    const char *gate = cloud_person_gate(hands_injecting() || js_run_origin() >= HANDS_ORIGIN_AGENT);
     if (gate) return err(c, gate);
-    const char *target = arg(c, argc, argv, 0), *path = arg(c, argc, argv, 1), *labels = NULL;
+    /* path: also a file made on a worker (ticket.h), which asked the same of the folder (fsasync.c FSO_KIT) */
+    int made = argc > 1 && JS_IsNumber(argv[1]);
+    const char *target = arg(c, argc, argv, 0), *path = made ? NULL : arg(c, argc, argv, 1), *labels = NULL;
     JSValue s = json_arg(c, argc, argv, 2, &labels);
     JSValue r;
-    if (!target || !path) r = err(c, "cloud.badArgument");
+    if (!target || (!path && !made)) r = err(c, "cloud.badArgument");
     else {
         const char *why = NULL;
-        int fd = kit_open(path, &why);
+        int fd = made ? ticket_take_fd(c, argv[1], TK_KIT) : kit_open(path, &why);
+        if (fd < 0 && !why) why = "cloud.kitFailed";
         if (fd < 0) r = err(c, why);
         else {
             int req = 0;
