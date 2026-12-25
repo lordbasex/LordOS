@@ -50,6 +50,8 @@ static const char *const fsprotect_paths[] = { "/.local/share/applications", "/.
                                            "/.config/lordos/flatpak-folders.json.tmp", /* and the file it is written to first */
                                            "/.config/lordos/machines-transfer.json",     /* (0.8.10, #292) which machines may write into their transfer folder: only the person, through lord.vm.setTransferWrite (src/vm/xferwrite.h) */
                                            "/.config/lordos/machines-transfer.json.tmp", /* and the file it is written to first */
+                                           "/.local/share/lordos/ime/learned",     /* (#537) the words chosen in the Japanese input method: only lord-server writes them (src/imelearn.h); the person's dictionaries beside it stay theirs */
+                                           "/.local/share/lordos/ime/learned.tmp", /* and the file it is written to first */
                                            "/.local/state/lordos/hands",    /* (step 2 of the Hands plan) the action log of what AI agents did: only lord-server writes it (hands/handslog.h) */
                                            "/Android/From LordOS",          /* (S2, 2026-12-07) the copies of files shared with Android apps: only lord-server writes them (droid/droidshare.h) */
                                            "/.local/share/lordos/android",  /* (X12, 2026-12-07) Android: the Store's pinned repository keys and verified caches, the app icons LordOS shows: only lord-server and LordOS's Android helpers (AGENTS.md "Android") */

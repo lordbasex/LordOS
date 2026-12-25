@@ -337,7 +337,7 @@ export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, e
   };
   useEffect(() => {
     if (!focus) return undefined;
-    ime.attach(token, () => st.current.caret(), { inline: true });
+    ime.attach(token, () => st.current.caret(), { inline: true, words: 'keep' });
     const id = setInterval(() => setBlink((v) => !v), 530);
     return () => { clearInterval(id); ime.detach(token); };
   }, [focus]);

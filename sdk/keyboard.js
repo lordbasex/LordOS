@@ -66,6 +66,13 @@ export const keyboard = {
   engines: IME_ENGINES,
   // Is the active input method's dictionary missing? (install the language pack)
   missingDictionary: () => imeStatus === 1,
+  // What was wrong with a dictionary file of the active input method (the person's own, in ~/.local/share/lordos/ime):
+  // null, or { problem: 'big' | 'bad' (not used) | 'order' (some words can't be found), file } (#646)
+  dictionaryProblem() {
+    let i = null;
+    try { i = lord.ime.info(); } catch (e) { /* server without lord.ime */ }
+    return i && ['big', 'bad', 'order'].includes(i.problem) ? { problem: i.problem, file: String(i.file || '') } : null;
+  },
 };
 
 apply();

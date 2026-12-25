@@ -49,6 +49,10 @@
 #include "../sec/codesig.h"
 #include "../app/app.h"
 #include "../ime.h"
+#include "../imelearn.h"
+#include "../safe/safelist.h"
+#include "../term/term.h"
+#include "js_broker.h"
 #include "../meminfo.h"
 #include "../wl/wl.h"
 #include "../wl/dndgate.h"
@@ -1030,10 +1034,38 @@ static JSValue f_ime_set(JSContext *c, JSValueConst this_val, int argc, JSValueC
     return JS_NewInt32(c, r);
 }
 
+/* Only the session has the words chosen before: not the login screen, nor an isolated app's process. */
+static int ime_words_here(void) { return !js_sys_greeter() && js_broker_fd() < 0; }
+
+/* Asked at each word committed (ime.h): none of a Linux or web app's field that says it is a password or private, nor in a
+ * Terminal whose program asks for a password; and once a safe has been open in the session none is written. */
+static int ime_words_limit(void) {
+    if (!ime_words_here() || (wl_has_key_focus() && wl_textinput_secret())) return IME_LEARN_OFF;
+    if (term_typing_secret()) return IME_LEARN_USE;
+    return safelist_was_open() ? IME_LEARN_SESSION : IME_LEARN_KEEP;
+}
+
+/* lord.ime.setContext(on, words): a field has the focus; words is what it lets the words chosen before do (ime.h
+ * IME_LEARN_*): 'use' or 'keep', anything else nothing. */
 static JSValue f_ime_context(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
-    (void)this_val; (void)argc;
-    ime_context(JS_ToBool(c, argv[0]));
+    (void)this_val;
+    int on = JS_ToBool(c, argv[0]), mode = IME_LEARN_OFF;
+    const char *w = argc > 1 && JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
+    if (w && ime_words_here()) mode = !strcmp(w, "use") ? IME_LEARN_USE : !strcmp(w, "keep") ? IME_LEARN_KEEP : IME_LEARN_OFF;
+    if (w) JS_FreeCString(c, w);
+    ime_learn_limit(ime_words_limit);
+    ime_context(on);
+    ime_learn(on ? mode : IME_LEARN_OFF);
     return JS_UNDEFINED;
+}
+
+/* lord.ime.forgetWords(): every word remembered, in memory and on the disk. Not for an AI agent. */
+static JSValue f_ime_forget(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)c; (void)this_val; (void)argc; (void)argv;
+    if (!ime_words_here() || hands_injecting()) return JS_FALSE;
+    ime_reset();                        /* a composition showing one of them: confirming it would bring it back */
+    imelearn_forget();
+    return JS_TRUE;
 }
 
 static JSValue f_ime_reset(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
@@ -1042,11 +1074,19 @@ static JSValue f_ime_reset(JSContext *c, JSValueConst this_val, int argc, JSValu
     return JS_UNDEFINED;
 }
 
+/* lord.ime.info() → { engine, dictionary, problem, file, words }: words, how many are remembered; problem is '' or what was wrong with a dictionary file of this
+ * method, 'big' | 'bad' (not used) | 'order' (used in part), and file its path */
 static JSValue f_ime_info(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
     JSValue o = JS_NewObject(c);
     JS_SetPropertyStr(c, o, "engine", JS_NewString(c, ime_current()));
     JS_SetPropertyStr(c, o, "dictionary", JS_NewString(c, ime_dict_path()));
+    static const char *const problems[] = { "", "big", "bad", "order" };
+    const char *file;
+    int p = ime_dict_problem(&file);
+    JS_SetPropertyStr(c, o, "problem", JS_NewString(c, problems[p]));
+    JS_SetPropertyStr(c, o, "file", JS_NewString(c, file));
+    JS_SetPropertyStr(c, o, "words", JS_NewInt32(c, ime_words_here() ? imelearn_count() : 0));
     return o;
 }
 
@@ -3489,7 +3529,8 @@ static const JSCFunctionListEntry apps_funcs[] = {
 
 static const JSCFunctionListEntry ime_funcs[] = {
     JS_CFUNC_DEF("set", 1, f_ime_set),
-    JS_CFUNC_DEF("setContext", 1, f_ime_context),
+    JS_CFUNC_DEF("setContext", 2, f_ime_context),
+    JS_CFUNC_DEF("forgetWords", 0, f_ime_forget),
     JS_CFUNC_DEF("reset", 0, f_ime_reset),
     JS_CFUNC_DEF("info", 0, f_ime_info),
 };
