@@ -51,7 +51,7 @@
   "backup.destUnwritable": "منزل پر لکھا نہیں جا سکتا",
   "backup.interrupted": "یہ رک گیا",
   "backup.locked": "بیک اپس انکرپٹڈ ہیں: پہلے انہیں ان لاک کریں",
-  "backup.unprotectedFile": "یہ بیک اپ میں محفوظ نہیں تھی، اس لیے بحال نہیں کی گئی",
+  "backup.unprotectedFile": "جو بیک اپ میں محفوظ نہیں تھا وہ بحال نہیں کیا گیا",
   "backup.encUnreadable": "بیک اپس کی encryption.json پڑھی نہیں جا سکتی، اس لیے معلوم نہیں کہ وہ انکرپٹڈ ہیں یا نہیں: نہ کچھ بیک اپ ہوگا نہ بحال",
   "backup.noDestination": "پہلے ایک منزل چنیں",
   "backup.noSpace": "منزل پر جگہ باقی نہیں",

@@ -51,7 +51,7 @@
   "backup.destUnwritable": "No es pot escriure a la destinació",
   "backup.interrupted": "S’ha interromput",
   "backup.locked": "Les còpies de seguretat estan xifrades: primer desbloqueja-les",
-  "backup.unprotectedFile": "No estava protegit a la còpia, així que no s’ha restaurat",
+  "backup.unprotectedFile": "El que no estava protegit a la còpia no s’ha restaurat",
   "backup.encUnreadable": "No es pot llegir l’encryption.json de les còpies, així que no se sap si estan xifrades: no es copia ni es restaura res",
   "backup.noDestination": "Primer tria una destinació",
   "backup.noSpace": "No queda espai a la destinació",

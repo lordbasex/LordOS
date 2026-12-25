@@ -51,7 +51,7 @@
   "backup.destUnwritable": "Nie można zapisywać w miejscu docelowym",
   "backup.interrupted": "Przerwano",
   "backup.locked": "Kopie zapasowe są zaszyfrowane: najpierw je odblokuj",
-  "backup.unprotectedFile": "Nie był chroniony w kopii, więc go nie przywrócono",
+  "backup.unprotectedFile": "Tego, co nie było chronione w kopii, nie przywrócono",
   "backup.encUnreadable": "Nie można odczytać pliku encryption.json kopii zapasowych, więc nie wiadomo, czy są zaszyfrowane: nic nie zostanie skopiowane ani przywrócone",
   "backup.noDestination": "Najpierw wybierz miejsce docelowe",
   "backup.noSpace": "Brak miejsca w miejscu docelowym",
