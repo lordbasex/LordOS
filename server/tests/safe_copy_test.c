@@ -56,7 +56,7 @@ int main(void) {
     put("letter.txt", "the letter"); put("empty", ""); put(".hidden", "x"); put("Año nuevo \xf0\x9f\x8e\x89.txt", "y"); put("new\nline", "z"); put("-rf", "w");
     if (sh("mkdir -p a/deep/$(printf 'd/%%.0s' $(seq 60)) a/closed a/lost+found && echo in > a/deep/d/d/in.txt && ln -s letter.txt a/link && ln -s /nowhere/at/all a/broken && ln -s ../../etc a/out"
            " && ln a/letter.txt a/deep/again.txt && ln a/letter.txt a/third && mkfifo a/pipe && chmod 4751 a/empty && chmod 0400 a/.hidden && echo k > a/closed/k && chmod 0500 a/closed && chmod 1777 a/deep"
-           " && dd if=/dev/urandom of=a/big bs=1M count=5 2>/dev/null && dd if=/dev/urandom of=a/holes bs=64k count=1 seek=800 2>/dev/null && truncate -s 90M a/holes && truncate -s 3M a/allhole"
+           " && dd if=/dev/urandom of=a/big bs=1M count=5 2>/dev/null && printf A | dd of=a/big bs=1 seek=4000000 conv=notrunc 2>/dev/null && dd if=/dev/urandom of=a/holes bs=64k count=1 seek=800 2>/dev/null && truncate -s 90M a/holes && truncate -s 3M a/allhole"
            " && touch -d '1999-12-31 23:59:58.123456789' a/letter.txt && touch -h -d '2001-02-03' a/link && touch -d '1980-01-01 00:00:01.5' a/deep")) return 1;
     int marks = !setxattr(P("a/big"), "user.lordos.origin", "http://x", 8, 0);
     char large[3000];
