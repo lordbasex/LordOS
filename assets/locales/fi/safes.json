@@ -65,6 +65,8 @@
   "room.grows.body": "Tallennettava odottaa hetken ja jatkuu itsestään. Hitaalla levyllä kestää kauemmin.",
   "room.broken.title": "”{name}” ei voi enää kasvaa",
   "room.broken.body": "Levyllä, jolla se on, on virheitä, kuten silloin kun se irrotetaan poistamatta sitä ensin. Kassakaapin sisällön voi vielä avata. Kopioi tärkeät toiselle levylle ennen kuin jatkat tämän käyttöä.",
+  "room.nolimit.title": "Suuret kopiot voivat keskeytyä: ”{name}”",
+  "room.nolimit.body": "Tällä tietokoneella suuri kopio muistitikulla olevaan kassakaappiin voi pysähtyä ilmoittaen, ettei tilaa ole, vaikka sitä olisi. Jo kopioitu on kunnossa. Odota hetki ja kopioi loput.",
   "room.goes.title": "”{name}” jatkaa",
   "room.goes.body": "Levyllä on taas tilaa.",
   "ways.title": "Tavat avata ”{name}”",

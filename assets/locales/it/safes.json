@@ -65,6 +65,8 @@
   "room.grows.body": "Ciò che si sta salvando aspetta un momento e riprende da solo. Su un disco lento ci vuole di più.",
   "room.broken.title": "“{name}” non può crescere di più",
   "room.broken.body": "Il disco che la contiene ha errori, come quando viene tolto senza espellerlo. Il contenuto della cassaforte si può ancora aprire. Copia ciò che conta su un altro disco prima di continuare con questo.",
+  "room.nolimit.title": "Le copie grandi in “{name}” possono interrompersi",
+  "room.nolimit.body": "Su questo computer una copia grande in una cassaforte su una chiavetta può fermarsi dicendo che non c’è spazio, anche se c’è. Ciò che è già stato copiato va bene. Aspetta un momento e copia il resto.",
   "room.goes.title": "“{name}” continua",
   "room.goes.body": "C’è di nuovo spazio sul disco.",
   "ways.title": "Modi per aprire “{name}”",

@@ -65,6 +65,8 @@
   "room.grows.body": "Det som sparas väntar en stund och fortsätter av sig självt. På en långsam disk tar det längre tid.",
   "room.broken.title": "”{name}” kan inte bli större",
   "room.broken.body": "Disken som det ligger på har fel, som när den dras ut utan att matas ut. Det som finns i kassaskåpet kan fortfarande öppnas. Kopiera det viktiga till en annan disk innan du fortsätter med den här.",
+  "room.nolimit.title": "Stora kopior till ”{name}” kan avbrytas",
+  "room.nolimit.body": "På den här datorn kan en stor kopia till ett kassaskåp på ett USB-minne stanna med beskedet att det inte finns plats, även om det gör det. Det som redan kopierats är i ordning. Vänta en stund och kopiera resten.",
   "room.goes.title": "”{name}” fortsätter",
   "room.goes.body": "Det finns utrymme på disken igen.",
   "ways.title": "Sätt att öppna ”{name}”",

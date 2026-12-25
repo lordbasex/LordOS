@@ -65,6 +65,8 @@
   "room.grows.body": "Yang sedang disimpan menunggu sebentar lalu lanjut sendiri. Di disk yang lambat butuh waktu lebih lama.",
   "room.broken.title": "“{name}” tidak bisa bertambah besar lagi",
   "room.broken.body": "Disk tempatnya berada mengalami kesalahan, seperti saat dicabut tanpa dikeluarkan. Isi brankas masih bisa dibuka. Salin yang penting ke disk lain sebelum melanjutkan dengan disk ini.",
+  "room.nolimit.title": "Salinan besar ke “{name}” bisa berhenti di tengah jalan",
+  "room.nolimit.body": "Di komputer ini, salinan besar ke brankas di flashdisk bisa berhenti dengan pesan tidak ada ruang, padahal ada. Yang sudah disalin tidak apa-apa. Tunggu sebentar lalu salin sisanya.",
   "room.goes.title": "“{name}” berlanjut",
   "room.goes.body": "Ada ruang lagi di disk.",
   "ways.title": "Cara membuka “{name}”",

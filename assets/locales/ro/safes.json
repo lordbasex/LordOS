@@ -65,6 +65,8 @@
   "room.grows.body": "Ce se salvează așteaptă puțin și continuă singur. Pe un disc lent durează mai mult.",
   "room.broken.title": "„{name}” nu mai poate crește",
   "room.broken.body": "Discul pe care se află are erori, ca atunci când este scos fără ejectare. Ce este în seif se poate deschide în continuare. Copiați ce contează pe alt disc înainte de a continua cu acesta.",
+  "room.nolimit.title": "Copiile mari în „{name}” se pot opri la jumătate",
+  "room.nolimit.body": "Pe acest computer, o copie mare într-un seif de pe un stick se poate opri spunând că nu este spațiu, chiar dacă este. Ce s-a copiat deja este în regulă. Așteptați puțin și copiați restul.",
   "room.goes.title": "„{name}” continuă",
   "room.goes.body": "Există din nou spațiu pe disc.",
   "ways.title": "Moduri de a deschide „{name}”",

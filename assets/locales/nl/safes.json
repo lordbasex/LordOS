@@ -65,6 +65,8 @@
   "room.grows.body": "Wat wordt opgeslagen wacht even en gaat vanzelf verder. Op een trage schijf duurt het langer.",
   "room.broken.title": "“{name}” kan niet groter worden",
   "room.broken.body": "De schijf waarop hij staat heeft fouten, zoals na lostrekken zonder uitwerpen. De inhoud van de kluis kan nog worden geopend. Kopieer wat belangrijk is naar een andere schijf voordat je met deze verdergaat.",
+  "room.nolimit.title": "Grote kopieën naar “{name}” kunnen halverwege stoppen",
+  "room.nolimit.body": "Op deze computer kan een grote kopie naar een kluis op een USB-stick stoppen met de melding dat er geen ruimte is, ook al is die er. Wat al gekopieerd is, is in orde. Wacht even en kopieer de rest.",
   "room.goes.title": "‘{name}’ gaat verder",
   "room.goes.body": "Er is weer ruimte op de schijf.",
   "ways.title": "Manieren om ‘{name}’ te openen",

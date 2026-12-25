@@ -65,6 +65,8 @@
   "room.grows.body": "Những gì đang được lưu sẽ chờ một lát rồi tự tiếp tục. Trên ổ đĩa chậm sẽ lâu hơn.",
   "room.broken.title": "“{name}” không thể lớn thêm",
   "room.broken.body": "Ổ đĩa chứa két có lỗi, như khi bị rút ra mà không đẩy ra trước. Những gì trong két vẫn mở được. Hãy sao chép những thứ quan trọng sang ổ đĩa khác trước khi tiếp tục dùng ổ đĩa này.",
+  "room.nolimit.title": "Bản sao lớn vào “{name}” có thể dừng giữa chừng",
+  "room.nolimit.body": "Trên máy tính này, một bản sao lớn vào két nằm trên USB có thể dừng và báo hết chỗ dù vẫn còn. Những gì đã sao chép vẫn ổn. Hãy chờ một lát rồi sao chép phần còn lại.",
   "room.goes.title": "“{name}” đã tiếp tục",
   "room.goes.body": "Đĩa lại có dung lượng trống.",
   "ways.title": "Các cách mở “{name}”",

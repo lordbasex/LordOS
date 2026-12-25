@@ -65,6 +65,8 @@
   "room.grows.body": "Ce qui est en cours d’enregistrement attend un instant et reprend tout seul. Sur un disque lent, c’est plus long.",
   "room.broken.title": "« {name} » ne peut plus s’agrandir",
   "room.broken.body": "Le disque qui le contient a des erreurs, comme quand on le retire sans l’éjecter. Le contenu du coffre peut encore être ouvert. Copiez ce qui compte sur un autre disque avant de continuer avec celui-ci.",
+  "room.nolimit.title": "Les grosses copies vers « {name} » peuvent s’interrompre",
+  "room.nolimit.body": "Sur cet ordinateur, une grosse copie vers un coffre placé sur une clé USB peut s’arrêter en disant qu’il n’y a plus de place, même s’il y en a. Ce qui a déjà été copié est intact. Attendez un instant et copiez le reste.",
   "room.goes.title": "« {name} » reprend",
   "room.goes.body": "Il y a de nouveau de l’espace sur le disque.",
   "ways.title": "Façons d’ouvrir « {name} »",

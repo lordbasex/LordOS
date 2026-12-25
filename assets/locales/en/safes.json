@@ -65,6 +65,8 @@
   "room.grows.body": "What is being saved in it waits a moment and goes on by itself. On a slow disk it takes longer.",
   "room.broken.title": "“{name}” can't get any larger",
   "room.broken.body": "The disk that holds it has errors, as when it is pulled out without ejecting it. What is in the safe can still be opened. Copy what matters to another disk before going on with this one.",
+  "room.nolimit.title": "Large copies into “{name}” may stop halfway",
+  "room.nolimit.body": "On this computer, a large copy into a safe on a stick can stop saying that there is no space, even when there is. What was already copied is fine. Wait a moment and copy the rest.",
   "room.goes.title": "“{name}” goes on",
   "room.goes.body": "There is space on the disk again.",
   "ways.title": "Ways to open “{name}”",

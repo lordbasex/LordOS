@@ -65,6 +65,8 @@
   "room.grows.body": "O que está sendo salvo espera um momento e continua sozinho. Em um disco lento demora mais.",
   "room.broken.title": "“{name}” não pode crescer mais",
   "room.broken.body": "O disco onde ele está tem erros, como quando é retirado sem ejetar. O que há no cofre ainda pode ser aberto. Copie o importante para outro disco antes de continuar com este.",
+  "room.nolimit.title": "Cópias grandes para “{name}” podem parar no meio",
+  "room.nolimit.body": "Neste computador, uma cópia grande para um cofre em um pendrive pode parar dizendo que não há espaço, mesmo havendo. O que já foi copiado está bem. Espere um momento e copie o resto.",
   "room.goes.title": "“{name}” continua",
   "room.goes.body": "Há espaço no disco de novo.",
   "ways.title": "Formas de abrir “{name}”",

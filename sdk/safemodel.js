@@ -278,7 +278,7 @@ export const leftOpenNotice = (event, by) => (!CLOSE_EVENTS.includes(event) || !
 // a safe that grows: after how long the person is told that who writes in it waits, and how long after the last wait that goes away
 export const GROWING_MS = 1500, GROWN_MS = 4000;
 // what is said of an open safe's disk, and whether it stays on the screen. null: nothing
-const ROOM = Object.freeze({ low: { text: 'low', stays: false }, waiting: { text: 'wait', stays: true }, goes: { text: 'goes', stays: false }, broken: { text: 'broken', stays: true } });
+const ROOM = Object.freeze({ low: { text: 'low', stays: false }, waiting: { text: 'wait', stays: true }, goes: { text: 'goes', stays: false }, broken: { text: 'broken', stays: true }, nolimit: { text: 'nolimit', stays: true } });
 export const roomNotice = (what) => (Object.hasOwn(ROOM, what) ? ROOM[what] : null);
 
 // ---- ways to open ----

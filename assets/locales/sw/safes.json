@@ -65,6 +65,8 @@
   "room.grows.body": "Kinachohifadhiwa kinasubiri kidogo na kuendelea chenyewe. Kwenye diski ya polepole huchukua muda zaidi.",
   "room.broken.title": "“{name}” haiwezi kukua zaidi",
   "room.broken.body": "Diski iliyo nayo ina hitilafu, kama inapochomolewa bila kuondolewa. Vilivyomo kwenye sefu bado vinaweza kufunguliwa. Nakili vilivyo muhimu kwenye diski nyingine kabla ya kuendelea na hii.",
+  "room.nolimit.title": "Nakala kubwa kwenda “{name}” zinaweza kukatika",
+  "room.nolimit.body": "Kwenye kompyuta hii, nakala kubwa kwenda sefu iliyo kwenye flashi inaweza kusimama ikisema hakuna nafasi, hata kama ipo. Vilivyokwisha nakiliwa viko sawa. Subiri kidogo na unakili vilivyobaki.",
   "room.goes.title": "“{name}” inaendelea",
   "room.goes.body": "Kuna nafasi tena kwenye diski.",
   "ways.title": "Njia za kufungua “{name}”",

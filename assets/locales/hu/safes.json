@@ -65,6 +65,8 @@
   "room.grows.body": "Amit éppen mentesz, vár egy kicsit, majd magától folytatódik. Lassú lemezen tovább tart.",
   "room.broken.title": "A(z) „{name}” nem tud tovább nőni",
   "room.broken.body": "A lemezen, amelyen van, hibák vannak, mint amikor kiadás nélkül húzzák ki. A széf tartalma még megnyitható. Másold a fontosat egy másik lemezre, mielőtt ezzel folytatod.",
+  "room.nolimit.title": "A nagy másolások ide félbeszakadhatnak: „{name}”",
+  "room.nolimit.body": "Ezen a számítógépen egy pendrive-on lévő széfbe történő nagy másolás leállhat azzal, hogy nincs hely, akkor is, ha van. Ami már átmásolódott, rendben van. Várj egy kicsit, és másold át a többit.",
   "room.goes.title": "A(z) „{name}” folytatja",
   "room.goes.body": "Újra van hely a lemezen.",
   "ways.title": "A(z) „{name}” megnyitási módjai",

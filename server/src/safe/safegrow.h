@@ -8,7 +8,8 @@
 #include "safelist.h"
 
 /* main thread. wake: makes the main loop call tick (from any thread) */
-void   safegrow_start(void (*wake)(void), void (*tell)(const char *what, const SafeOpen *s, double left));    /* tell: "growing" who writes in it waits, "grown" they go on, "broken" as safegrow_broken, once */
+void   safegrow_start(void (*wake)(void), void (*tell)(const char *what, const SafeOpen *s, double left));    /* tell: "growing" who writes in it waits, "grown" they go on, "broken" as safegrow_broken, once; "nolimit" as it opens on a stick,
+                                                                                                     * when the kernel didn't take the limit on what waits to be written: a large copy may get ahead of it */
 void   safegrow_look(void);                     /* one opened or closed (any thread) */
 void   safegrow_tick(void);                     /* what the threads ask of root */
 int    safegrow_reply(int id, const char *kind, const char *text);      /* 1: it was one of ours */
@@ -47,6 +48,7 @@ uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t ava
 extern int safegrow_read_only;
 extern int (*safegrow_inside)(const char *mount, uint64_t *used, uint64_t *avail, uint64_t *files);
 extern int (*safegrow_holes)(const char *file);
+extern int (*safegrow_limited)(unsigned maj, unsigned min);
 #endif
 
 #endif

@@ -65,6 +65,8 @@
   "room.grows.body": "Yang sedang disimpan menunggu sebentar dan bersambung sendiri. Pada cakera yang perlahan ia lebih lama.",
   "room.broken.title": "“{name}” tidak boleh membesar lagi",
   "room.broken.body": "Cakera yang menyimpannya mempunyai ralat, seperti apabila dicabut tanpa dikeluarkan. Isi peti besi masih boleh dibuka. Salin yang penting ke cakera lain sebelum meneruskan dengan cakera ini.",
+  "room.nolimit.title": "Salinan besar ke “{name}” mungkin terhenti separuh jalan",
+  "room.nolimit.body": "Pada komputer ini, salinan besar ke peti besi pada pemacu USB boleh terhenti dengan mengatakan tiada ruang, walaupun ada. Yang sudah disalin adalah baik. Tunggu sebentar dan salin selebihnya.",
   "room.goes.title": "“{name}” bersambung",
   "room.goes.body": "Ada ruang semula pada cakera.",
   "ways.title": "Cara membuka “{name}”",

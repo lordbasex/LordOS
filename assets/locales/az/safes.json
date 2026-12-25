@@ -65,6 +65,8 @@
   "room.grows.body": "Saxlanılanlar bir az gözləyir və öz-özünə davam edir. Yavaş diskdə daha çox vaxt aparır.",
   "room.broken.title": "“{name}” daha böyüyə bilmir",
   "room.broken.body": "Olduğu diskdə xətalar var, çıxarılmadan çəkildikdə olduğu kimi. Seyfin içindəkilər hələ açıla bilər. Bu disklə davam etməzdən əvvəl vacib olanları başqa diskə köçürün.",
+  "room.nolimit.title": "“{name}” içinə böyük köçürmələr yarımçıq qala bilər",
+  "room.nolimit.body": "Bu kompüterdə USB yaddaşdakı seyfə böyük köçürmə, yer olsa da, yer yoxdur deyib dayana bilər. Artıq köçürülənlər qaydasındadır. Bir az gözləyin və qalanını köçürün.",
   "room.goes.title": "“{name}” davam edir",
   "room.goes.body": "Diskdə yenidən yer var.",
   "ways.title": "“{name}” üçün açma yolları",

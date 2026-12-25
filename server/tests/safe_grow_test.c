@@ -37,6 +37,8 @@ int safewait_is(const char *real) { (void)real; return waits; }
 static int room(const char *f, uint64_t *l, uint64_t *m) { (void)f; pthread_mutex_lock(&mu); *l = below_left; *m = 512 * MB; pthread_mutex_unlock(&mu); return 0; }
 int (*safewait_room)(const char *, uint64_t *, uint64_t *) = room;
 static int inside(const char *m, uint64_t *u, uint64_t *a, uint64_t *f) { (void)m; pthread_mutex_lock(&mu); *u = used; *a = inside_len > used ? inside_len - used : 0; *f = files; pthread_mutex_unlock(&mu); return 0; }
+static int limited = 1;
+static int is_limited(unsigned a, unsigned b) { (void)a; (void)b; return limited; }
 static int has_holes(const char *f) { (void)f; return holes; }
 int admin_send(const char *a, const char *x, size_t n) {
     static int id;
@@ -117,7 +119,7 @@ int main(void) {
     snprintf(file, sizeof file, "%s/Papers.safe", dir);
     FILE *f = fopen(file, "w");
     if (!f || fclose(f)) return 1;
-    safegrow_inside = inside; safegrow_holes = has_holes;
+    safegrow_inside = inside; safegrow_holes = has_holes; safegrow_limited = is_limited;
     safegrow_start(wake, tells);
     check(safegrow_more("/media/ana/Papers") == 0, "none is open");
 
@@ -220,6 +222,13 @@ int main(void) {
     pthread_mutex_lock(&mu); below_left = 20 * GB; pthread_mutex_unlock(&mu);
     UNTIL(file_len() > l);
     check(file_len() > l, "and it goes on when there is");
+
+    /* on a stick with a kernel that doesn't take the limit on what waits to be written: said once as it opens; on a disk with holes it isn't needed */
+    for (int k = 0; k < 4; k++) {
+        limited = k & 1; opened(400 * MB, 3 * GB); holes = k & 2 ? SAFE_HOLES : 0; is_open = 0; safegrow_look(); pump(200); told[0] = 0; is_open = 1; safegrow_look(); pump(300); safegrow_look(); pump(100);
+        check(!!strstr(told, "nolimit ") == (k == 0) && (k || !strstr(strstr(told, "nolimit ") + 1, "nolimit ")), "%d: %s", k, told);
+    }
+    limited = 1;
 
     /* the disk below turned read-only (a stick that was pulled out, with errors): it can't be opened to write, it doesn't grow, and that is said once and is nobody's lack of space */
     opened(400 * MB, 3 * GB); holes = 0; is_open = 0; safegrow_look(); pump(300); is_open = 1; safegrow_look(); pump(100);

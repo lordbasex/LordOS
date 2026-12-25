@@ -65,6 +65,8 @@
   "room.grows.body": "Sandaling maghihintay ang sine-save at kusang magpapatuloy. Mas matagal ito sa mabagal na disk.",
   "room.broken.title": "Hindi na puwedeng lumaki ang “{name}”",
   "room.broken.body": "May mga error ang disk na kinalalagyan nito, tulad kapag hinugot nang hindi ine-eject. Mabubuksan pa rin ang laman ng kaha. Kopyahin ang mahahalaga sa ibang disk bago magpatuloy sa disk na ito.",
+  "room.nolimit.title": "Puwedeng huminto sa gitna ang malalaking kopya sa “{name}”",
+  "room.nolimit.body": "Sa computer na ito, puwedeng huminto ang malaking kopya sa kahang nasa USB stick at sabihing walang espasyo kahit mayroon. Ayos ang mga nakopya na. Maghintay sandali at kopyahin ang natitira.",
   "room.goes.title": "Nagpapatuloy ang “{name}”",
   "room.goes.body": "May espasyo na ulit sa disk.",
   "ways.title": "Mga paraan para buksan ang “{name}”",

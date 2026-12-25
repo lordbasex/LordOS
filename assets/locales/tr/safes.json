@@ -65,6 +65,8 @@
   "room.grows.body": "Kaydedilenler biraz bekler ve kendiliğinden devam eder. Yavaş bir diskte daha uzun sürer.",
   "room.broken.title": "“{name}” daha fazla büyüyemez",
   "room.broken.body": "Bulunduğu diskte hatalar var; çıkarmadan çekildiğinde olduğu gibi. Kasadakiler hâlâ açılabilir. Bu diskle devam etmeden önce önemli olanları başka bir diske kopyalayın.",
+  "room.nolimit.title": "“{name}” içine büyük kopyalamalar yarıda kalabilir",
+  "room.nolimit.body": "Bu bilgisayarda, USB bellekteki bir kasaya yapılan büyük bir kopyalama, yer olsa bile yer yok diyerek durabilir. Kopyalanmış olanlar sağlamdır. Biraz bekleyip kalanı kopyalayın.",
   "room.goes.title": "“{name}” devam ediyor",
   "room.goes.body": "Diskte yeniden yer var.",
   "ways.title": "“{name}” için açma yolları",

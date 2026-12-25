@@ -1325,6 +1325,8 @@ void safe_tick(double now) {
 
 static void wait_tell(const char *what, const SafeOpen *s, double left) {
     char *q = NULL, *j;
+    /* the new file of a smaller copy isn't anybody's yet: its sheet says how it goes */
+    if ((!strcmp(what, "growing") || !strcmp(what, "nolimit")) && for_shrink(&s->id)) return;
     const Known *k = known_of(&s->id);
     quoted(&q, k && k->open ? k->path : s->file);
     if (q && asprintf(&j, "{\"path\":%s,\"left\":%.0f}", q, left) >= 0) { say(0, what, j); free(j); }

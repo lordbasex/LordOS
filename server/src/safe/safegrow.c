@@ -36,6 +36,7 @@ typedef struct {
     int ready;                          /* looked at once, and with room ahead if there can be */
     int exact;
     int pauses; double paused, longest, flushed, since;     /* how often and how long who writes waited for it, in ms; since: it waits now */
+    int unlimited;                                 /* on a stick, and the kernel didn't take the limit on what waits to be written: to be said */
     int grown, broken;                             /* broken: 1 the disk below turned read-only; 2 and it was said */
     int kind, full, tight;              /* full: the disk below had no room for more. kind: what a longer file costs there */
     SafeOpen s;
@@ -85,6 +86,18 @@ int (*safegrow_inside)(const char *mount, uint64_t *used, uint64_t *avail, uint6
 static
 #endif
 int (*safegrow_holes)(const char *file) = holes_of;
+/* did the kernel take root's limit (disk/safe_admin.c less_waiting)? Older than 6.2 it doesn't have it, and then who writes gets ahead of a stick */
+static int limited_of(unsigned maj, unsigned min) {
+    char p[64], c = 0;
+    snprintf(p, sizeof p, "/sys/class/bdi/%u:%u/strict_limit", maj, min);
+    int fd = open(p, O_RDONLY | O_CLOEXEC);
+    if (fd >= 0) { if (read(fd, &c, 1) != 1) c = 0; close(fd); }
+    return c == '1';
+}
+#ifndef SAFE_TEST
+static
+#endif
+int (*safegrow_limited)(unsigned maj, unsigned min) = limited_of;
 
 /* ---- the file ---- */
 
@@ -286,6 +299,7 @@ void safegrow_look(void) {
     if (!wake) return;
     SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
     int n = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0;
+    int said = 0;
     pthread_mutex_lock(&mu);
     for (int i = 0; l && i < SAFE_OPEN_MAX * 2; i++) {
         int k = 0;
@@ -303,6 +317,8 @@ void safegrow_look(void) {
         g[k].len = ((uint64_t)st.st_size - l[i].off) / SAFE_SECTOR_SIZE * SAFE_SECTOR_SIZE;
         if (g[k].len > l[i].max) g[k].len = l[i].max;
         g[k].kind = safegrow_holes(l[i].file);
+        g[k].unlimited = g[k].kind != SAFE_HOLES && !safegrow_limited(l[i].maj, l[i].min);
+        said |= g[k].unlimited;
         pthread_t t;
         pthread_attr_t a;
         pthread_attr_init(&a);
@@ -314,14 +330,17 @@ void safegrow_look(void) {
     pthread_cond_broadcast(&cv);
     pthread_mutex_unlock(&mu);
     free(l);
+    if (said) wake();
 }
 
 void safegrow_tick(void) {
     if (__atomic_exchange_n(&low_below, 0, __ATOMIC_ACQ_REL)) safewait_look();
-    static SafeOpen bad[SAFE_OPEN_MAX * 2];
+    static SafeOpen bad[SAFE_OPEN_MAX * 4];
+    static const char *what[SAFE_OPEN_MAX * 4];
     int nbad = 0;
     pthread_mutex_lock(&mu);
-    for (int i = 0; i < SAFE_OPEN_MAX * 2; i++) if (g[i].used && !g[i].gone && g[i].broken == 1) { g[i].broken = 2; bad[nbad++] = g[i].s; }
+    for (int i = 0; i < SAFE_OPEN_MAX * 2; i++) if (g[i].used && !g[i].gone && g[i].broken == 1) { g[i].broken = 2; what[nbad] = "broken"; bad[nbad++] = g[i].s; }
+    for (int i = 0; i < SAFE_OPEN_MAX * 2; i++) if (g[i].used && !g[i].gone && g[i].unlimited) { g[i].unlimited = 0; what[nbad] = "nolimit"; bad[nbad++] = g[i].s; }
     for (int i = 0; i < SAFE_OPEN_MAX * 2; i++) {
         Grow *x = &g[i];
         char a[80];
@@ -332,7 +351,7 @@ void safegrow_tick(void) {
     }
     pthread_cond_broadcast(&cv);
     pthread_mutex_unlock(&mu);
-    for (int i = 0; tell && i < nbad; i++) tell("broken", &bad[i], 0);
+    for (int i = 0; tell && i < nbad; i++) tell(what[i], &bad[i], 0);
 }
 
 int safegrow_reply(int id, const char *kind, const char *text) {
