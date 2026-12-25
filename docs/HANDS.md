@@ -701,8 +701,16 @@ Linux app's window. LordOS has no tree of an Android app, so it can't know what 
 - **At `approve` also refused:** a window that is not in front (`android-behind`), a middle click, `set_value`, any key
   outside the approval's closed list (Alt, Super, function keys), and Ctrl+V while each action is asked about (the prompt can't
   show the clipboard). A clipboard that holds a secret is never pasted.
-- **A yes is for what was seen.** When the action runs, the window must be the same one, of the same package, in front, at
-  the same place, and the picture around the click unchanged (at most a fifth of it); otherwise it is refused (`approval`).
+- **A yes is for what was seen.** The picture the person was shown is kept, and compared with the window at every gate until
+  the action's first press, key or wheel step, the last time right before it: the same window, of the same package, in
+  front, at the same place, and the same picture around the click (40 points each way; both ends of a drag), or of the whole window for keys
+  and text (`hdr_same_picture`: at most one pixel in 50, in 200 for the whole window, and no 16- or 32-pixel tile changed
+  by half; a blinking caret passes). Otherwise it is refused (`approval`), as it is when the picture can't be made: nothing is asked about
+  without one. An action the prompt could not show whole never runs on that yes. *What gets past:* a change smaller than
+  that (the keys moved to another field: only the caret and a thin line tell), a change after the action's first press or
+  key (the text itself changes the window), and what Android already changed but has not drawn yet: its app and LordOS are
+  two programs, and a press reaches the app some milliseconds after the picture. Under a yes that doesn't ask for each
+  click there is no picture to compare.
 - **It ends** when the window closes, the agent leaves, Stop, the panic key, a lock, Hands off, sign-out, or the switch changes.
   Only "Always" survives, and only while the switch is on.
 - **The trail** names the package, carries the flag `android`, `approval: "app"` where an earlier yes was enough, and has a
