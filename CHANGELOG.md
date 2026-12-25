@@ -249,7 +249,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     GPU, a 2880×1800 panel at 200 %; everything present works, toolkits at 100 %.
   - **#559, FUTOPIA NU14U8** (0.8.10.1-beta; its graphics card report is #560): Ryzen 5 5500U, Lucienne (`1002:164c`) composing on the
     GPU; everything present works. Toolkits 95.5 %: window size and fullscreen checks failed under Xwayland. With #658, the first AMD
-    integrated graphics reported.
+    integrated graphics in the catalog.
   - **#406, ASUS ZenBook UX434FAC** (0.8.10.1-beta, installed on a USB drive): i5-10210U, Comet Lake UHD (`8086:9b41`), the first
     ScreenPad. Composed on the CPU because a display was rotated (GPU *limits*). Open: Chromium with the ScreenPad rotated, and
     turning the ScreenPad off.
