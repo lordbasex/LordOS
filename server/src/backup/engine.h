@@ -27,6 +27,7 @@
 #ifndef LORD_BACKUP_ENGINE_H
 #define LORD_BACKUP_ENGINE_H
 
+#include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <sys/types.h>
@@ -112,10 +113,9 @@ typedef struct {
     uint64_t files, bytes, kept_both, replaced, skipped, errors;
     uint64_t empty;                     /* NOT restored (in errors too): only the empty key opens them (crypt.h), so anybody could
                                          * have written them. bk_recover can put them apart, if the person asks */
-    uint64_t links;                     /* NOT restored: links of an encrypted backup. They aren't encrypted, so nothing says who made
-                                         * them: only a link that is plainly among the person's files is made (engine.c link_put) */
-    struct { char name[256], to[256]; } left[BK_NAMED];     /* the first of those */
-    struct BkLink **later;              /* bk_restore_list's: the links wait for the files of every item */
+    uint64_t links;                     /* NOT restored: links of an encrypted backup. They aren't encrypted, so nothing says who made them */
+    char links_file[PATH_MAX];          /* the list of them all, a text file in the home; "" when there are none */
+    struct BkLinks *list;               /* bk_restore_list's: one list for all the items */
     char names[BK_NAMED][256];          /* the first of the empty ones, relative to what was restored */
     volatile int *cancel;
     const uint8_t *key;                 /* to decrypt (encrypted destination), or NULL */

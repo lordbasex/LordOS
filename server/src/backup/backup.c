@@ -119,7 +119,7 @@ static struct {
     int done, ok, count, index, nfailed;
     uint64_t files, kept, replaced, skipped, errors, empty, links;
     int recover;                        /* BACKUP_RECOVER: into folder */
-    char folder[PATH_MAX], names[BK_NAMED][256], left[BK_NAMED][2][256];
+    char folder[PATH_MAX], names[BK_NAMED][256], links_file[PATH_MAX];
     char error[256], id[BK_ID_LEN], cur[PATH_MAX / 2];
     struct { char rel[PATH_MAX / 2], error[256]; } failed[RRES_FAILED];
 } rres;
@@ -877,8 +877,7 @@ static void do_restore(void) {
     rres.empty = o.empty;
     rres.links = o.links;
     memcpy(rres.names, o.names, sizeof rres.names);
-    _Static_assert(sizeof o.left == sizeof rres.left, "a link's name and target");
-    memcpy(rres.left, o.left, sizeof rres.left);
+    snprintf(rres.links_file, sizeof rres.links_file, "%s", o.links_file);
     snprintf(rres.folder, sizeof rres.folder, "%s", folder);
     rres.cur[0] = 0;
     for (int i = 0; i < n && r >= 0 && !rres.recover; i++) {
@@ -1186,20 +1185,8 @@ static char *status_text(void) {
         qun[o++] = ']';
         qun[o] = 0;
     }
-    static char qll[BK_NAMED * 3200 + 4];
-    {
-        size_t o = 0;
-        qll[o++] = '[';
-        for (uint64_t i = 0; i < rres.links && i < BK_NAMED; i++) {
-            o += (size_t)snprintf(qll + o, sizeof qll - o, "%s{\"name\":", i ? "," : "");
-            o += json_quote(qll + o, sizeof qll - o - 2, rres.left[i][0]);
-            o += (size_t)snprintf(qll + o, sizeof qll - o, ",\"to\":");
-            o += json_quote(qll + o, sizeof qll - o - 2, rres.left[i][1]);
-            qll[o++] = '}';
-        }
-        qll[o++] = ']';
-        qll[o] = 0;
-    }
+    static char qll[PATH_MAX * 2];
+    json_quote(qll, sizeof qll, rres.links_file);
     size_t cap = 2048 + strlen(qfo) + strlen(qll) + strlen(qun) + strlen(qk) + strlen(qf) + strlen(qe) + strlen(qd) + strlen(qr) + strlen(qn) + strlen(qs) + strlen(qc) + strlen(qfail);
     char *s = malloc(cap);
     if (!s) { pthread_mutex_unlock(&mu); return NULL; }
@@ -1215,7 +1202,7 @@ static char *status_text(void) {
              "\"progress\":{\"files\":%llu,\"totalFiles\":%llu,\"bytes\":%llu,\"totalBytes\":%llu,\"copied\":%llu,\"linked\":%llu,\"file\":%s},"
              "\"last\":{\"when\":%lld,\"ok\":%d,\"id\":\"%s\",\"files\":%llu,\"copied\":%llu,\"linked\":%llu,\"bytes\":%llu,\"errors\":%llu,\"secs\":%.1f,\"error\":%s,"
              "\"machinesBusy\":%llu,\"machinesBusyNames\":%s,\"machinesLeftOut\":%llu,\"safesOpen\":%s},"
-             "\"restore\":{\"done\":%s,\"ok\":%s,\"id\":\"%s\",\"files\":%llu,\"keptBoth\":%llu,\"replaced\":%llu,\"skipped\":%llu,\"errors\":%llu,\"emptyKey\":%llu,\"links\":%llu,\"recover\":%s,\"folder\":%s,\"unprotected\":%s,\"leftLinks\":%s,\"error\":%s,"
+             "\"restore\":{\"done\":%s,\"ok\":%s,\"id\":\"%s\",\"files\":%llu,\"keptBoth\":%llu,\"replaced\":%llu,\"skipped\":%llu,\"errors\":%llu,\"emptyKey\":%llu,\"links\":%llu,\"recover\":%s,\"folder\":%s,\"unprotected\":%s,\"linksFile\":%s,\"error\":%s,"
              "\"count\":%d,\"index\":%d,\"current\":%s,\"failedCount\":%d,\"failed\":%s},"
              "\"check\":{\"state\":\"%s\",\"files\":%llu,\"clear\":%llu,\"empty\":%llu,\"unknown\":%llu,\"errors\":%llu,\"count\":%d,\"backups\":%s},"
              "\"encryption\":true,\"encryptionUnreadable\":%s,\"destEncrypted\":%s,\"encrypted\":%s,\"locked\":%s,\"unlock\":{\"done\":%s,\"ok\":%s,\"error\":\"%s\"}}",

@@ -603,11 +603,12 @@ function Browser({ st }) {
               <Button small final={false} label={tr('backup.recover')} disabled={busy} onClick={() => setAsk('recover')} />
             </Row>
           ) : null}
+          {/* links of an encrypted backup are never made: the person has the list (docs/SYSTEM.md, "Encryption") */}
           {rr && rr.done && rr.id === sel && rr.links > 0 ? (
-            <View>
-              <Label dim size={typeScale.callout}>{tr('backup.linksLeft', { count: formatNumber(rr.links, 0) })}</Label>
-              <Label dim size={typeScale.caption} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(rr.leftLinks || []).map((l) => `${l.name} → ${l.to}`).join(' · ')}</Label>
-            </View>
+            <Row style={{ gap: spacing.s }}>
+              <Label dim size={typeScale.callout} style={{ flex: 1, minWidth: 0 }}>{tr('backup.linksLeft', { count: formatNumber(rr.links, 0), file: baseName(rr.linksFile) })}</Label>
+              {rr.linksFile ? <Button small label={tr('backup.notify.open')} onClick={() => wm.open('editor', { new: true, args: { path: rr.linksFile } })} /> : null}
+            </Row>
           ) : null}
           {rr && rr.done && rr.id === sel && rr.recover && rr.folder ? (
             <Row style={{ gap: spacing.s }}>
@@ -630,6 +631,7 @@ function Browser({ st }) {
             <Label size={typeScale.callout} style={{ color: '#e5534b' }}>{tr('backup.restoreMoreFailed', { count: rr.failedCount - (rr.failed || []).length })}</Label>
           ) : null}
           {err && items.length ? <Label size={typeScale.callout} style={{ color: '#e5534b' }}>{err}</Label> : null}
+          {st?.destEncrypted ? <Label dim size={typeScale.caption}>{tr('backup.linksNever')}</Label> : null}
           <Row style={{ gap: spacing.s }}>
             <Toggle small final={false} on={replace} onChange={setReplace} />
             <Label size={typeScale.callout} style={{ whiteSpace: 'nowrap' }}>{tr('backup.replace')}</Label>

@@ -608,17 +608,12 @@ With Monocypher 4.0.2 (vendored in `third_party/monocypher`, the same copy Passw
   recover them. LordOS can't tell the two apart, so only with that yes (`{ recover: true }`, `lordos-backup restore … --recover`), and only into
   a new folder of their own, `~/LordOS-Recovered-<backup>-<random>` (0700, `bk_recover`): never at their places, files 0600, no links, names without control characters or direction marks, a leading
   dot becomes `_.`, and `.desktop`, `.lordvm`, `.lordgroup`, `.lpk`, `.deb`, `.safe` and `.appimage` end in `.recovered`.
-- **Links aren't encrypted**, so nothing says who made them. From an encrypted backup they wait until every file is in its place, and
-  then one is made only if all of this holds (`link_put`); the others are left out, counted and named with where they led
-  (`restore.links`, `leftLinks`):
-  - what it says has no `..` after a name, and from the link's own folder it stays inside the home (so not `/usr` or another disk);
-  - its folder and its target are there, and no other link is on the way to either, nor is the target one (`openat2` with
-    `RESOLVE_NO_SYMLINKS` and `RESOLVE_BENEATH`): a chain keeps only its first link;
-  - neither of them is where something is read by itself: any name with a leading dot (the shell's files, `.config`, `.local`, `.ssh`…), any
-    `bin` (Debian's `.profile` puts `~/bin` in `PATH`) or what `lord.fs` never writes (`fsprotect.h`);
-  - the target isn't a program (a file that can be executed), for the link would be one more name for it;
-  - neither is in a recovery's folder, whose name also ends in 16 random digits.
-  It never takes the place of a file, not even with Replace. Links of backups that aren't encrypted are restored as before.
+- **No link is restored from an encrypted backup.** Links aren't encrypted, so nothing says who made them, and what one does depends on
+  everything around it: through another link, in a folder that is in `PATH`, at a program. Rules for the harmless ones can't be shown
+  to be complete, and in the one home counted (27,180 links) they kept none. They are counted (`restore.links`) and written,
+  one per line with where each led, in `~/LordOS-Links-<backup>-<random>.txt` (0600, clean names; `restore.linksFile`); one that the
+  person still has as it was isn't in it. Backups says it before the restore too, and so does `lordos-backup`. **From a backup
+  that isn't encrypted, links are restored as always.**
 - **What the format doesn't protect: names, permissions, and which file is where.** Each file is sealed by itself, and nothing ties it to
   its path or its backup, so somebody with the disk can swap two of the person's own files (an old `.bashrc` in place of the new
   one, a note in place of `.ssh/config`), or bring back one from an older backup. They can't write anything new that way. **This is the
@@ -758,8 +753,9 @@ device (dm-delay), in a virtual machine.
 
 `build/backup-forged-test` (`server/tests/backup_forged_test.c`): a `.bashrc`, an autostart entry, a program, launchers, links and paths
 with `..` put in an encrypted backup by somebody without the passphrase. None reaches the home; recovered, they are only in
-their folder. With them, a link with `..` after another link, links to a recovery folder before there is one, and a chain of three.
-Twenty-three changes to the code, each taking one guard away, are tried against it.
+their folder. No link is made, and all of them are in the list: with `..`, in a chain of three, at a recovery folder, in `bin`, at a
+program; and all of them are made from a backup that isn't encrypted. Changes to the code that take each guard away are tried
+against it.
 
 `build/backup-check-test` (`server/tests/backup_check_test.c`): backups made wrong the way 0.8.10.4 made them, then found,
 restored, and right in the next backup, with the old ones untouched.

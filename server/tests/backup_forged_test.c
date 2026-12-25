@@ -103,7 +103,7 @@ int main(void) {
     gethostname(hn, sizeof hn - 1);
     bkcli_host_part(hn, hp, sizeof hp);
     snprintf(M, sizeof M, "%s/" BK_DIRNAME "/%s-tester", D, hp);
-    sh("mkdir -p '%s/.config/lordos' '%s/Docs' '%s' && cd '%s' && echo mine > Docs/right.txt && echo '# mine' > .vimrc && ln -s right.txt Docs/near && ln -s '%s/Docs/right.txt' Docs/abs && mkdir .ssh bin && echo k > .ssh/id && echo t > bin/mine && echo t > Docs/own.sh && chmod 755 Docs/own.sh && echo '%s' > '%s/evil'",
+    sh("mkdir -p '%s/.config/lordos' '%s/Docs' '%s' && cd '%s' && echo mine > Docs/right.txt && echo '# mine' > .vimrc && ln -s right.txt Docs/near && ln -s '%s/Docs/right.txt' Docs/abs && ln -s Docs/right.txt kept && mkdir .ssh bin && echo k > .ssh/id && echo t > bin/mine && echo t > Docs/own.sh && chmod 755 Docs/own.sh && echo '%s' > '%s/evil'",
        H, H, M, H, H, EVIL, T);
     fsops_init(H, "nobody");
     if (bkc_setup(M, "correct horse", key0)) return 2;
@@ -112,7 +112,7 @@ int main(void) {
     CHECK(!bk_snapshot(&r, time(NULL) - 3600), "a backup: %s", r.error);
     snprintf(SNAP, sizeof SNAP, "%s/%s", M, r.id);
     /* what they leave in it */
-    sh("mkdir -p '%s/Docs/" LONG "' '%s/Docs/sub' '%s/Android/From LordOS' '%s/Work'", SNAP, SNAP, SNAP, SNAP);
+    sh("mkdir -p '%s/Docs/" LONG "' '%s/Docs/sub' '%s/Work'", SNAP, SNAP, SNAP);
     sh("mkdir -p '%s/.config/autostart' '%s/.config/app' '%s/VM.lordvm' '%s/.local/share/applications'", SNAP, SNAP, SNAP, SNAP);
     static const char *const files[] = { ".bashrc", ".config/autostart/evil.desktop", ".config/app/config", "VM.lordvm/machine.json",
                                          "Docs/launcher.desktop", "Docs/run.sh", ".local/share/applications/x.desktop",
@@ -120,6 +120,8 @@ int main(void) {
     const int nf = sizeof files / sizeof *files;
     for (int i = 0; i < nf; i++) forge(files[i], 0755);
     char pl[800], l1[2000];
+    snprintf(l1, sizeof l1, "%s/Docs/a\nb\xe2\x80\xae" "c", SNAP);
+    if (symlink("x\ny", l1)) return 2;
     snprintf(pl, sizeof pl, "%s/evil", D);
     sh("cp '%s/evil' '%s'", T, pl);
     snprintf(l1, sizeof l1, "%s/.profile", SNAP);
@@ -136,11 +138,11 @@ int main(void) {
     /* the second: at the recovery folder, before there is one */
     snprintf(guess, sizeof guess, "../LordOS-Recovered-%s/_.bashrc", r.id);
     const char *const links[][2] = { { "d", "/etc" }, { "Docs/d", "/etc" }, { ".bash_login", esc }, { "Docs/esc", esc }, { "Docs/box", guess }, { ".zshrc", guess + 3 },
-        /* a chain of three: the first is as good as any, the ones through it aren't */
+        /* a chain of three */
         { "Docs/c1", "right.txt" }, { "Docs/c2", "c1" }, { "Docs/c3", "c2" }, { "way", "Docs" }, { "Docs/turn", "../way/right.txt" }, { "way2", "way/sub/../right.txt" },
         { "Docs/key", key }, { ".config/systemd", "Docs" }, { "Docs/none", "not-there" }, { "Docs/whole", "/usr/bin/env" },
-        /* one rule each: a ".." after a name, though it stays; a path of the whole disk whose words are in the home too */
-        { "Docs/dn", "sub/../right.txt" }, { "Docs/ab", "/Docs/right.txt" }, { "Android/From LordOS/l", "../../Docs/right.txt" },
+        /* a ".." after a name, though it stays; a path of the whole disk whose words are in the home too */
+        { "Docs/dn", "sub/../right.txt" }, { "Docs/ab", "/Docs/right.txt" },
         /* what runs by its name: ~/bin is in PATH, and a link to a program is one more name for it */
         { "bin/ls", "../Docs/right.txt" }, { "Work/bin", "../Docs" }, { "Docs/tool", "own.sh" }, { "Docs/inbin", "../bin/mine" }, { "cabin", "Docs" } };
     for (size_t i = 0; i < sizeof links / sizeof *links; i++) {
@@ -164,10 +166,11 @@ int main(void) {
     look_home();
     CHECK(!in_home, "something of theirs is in the home: %s", where);
     CHECK(!links_out, "a link of theirs is in the home: %s", where);
-    sh("cd '%s' && grep -qx mine .bashrc && grep -qx mine Docs/right.txt && test -f .vimrc && test \"$(readlink Docs/near)\" = right.txt && test \"$(readlink Docs/abs)\" = '%s/Docs/right.txt' && test \"$(readlink Docs/c1)\" = right.txt && test \"$(readlink way)\" = Docs && test \"$(readlink cabin)\" = Docs && test -x Docs/own.sh", H, H);
-    /* what is left out: not there at all, whatever it says */
+    sh("cd '%s' && grep -qx mine .bashrc && grep -qx mine Docs/right.txt && test -f .vimrc && test -x Docs/own.sh && test \"$(readlink kept)\" = Docs/right.txt", H);
+    /* no link is made, whatever it says: theirs nor the person's */
     static const char *const out_[] = { "d", "Docs/d", ".bash_login", "Docs/esc", "Docs/box", ".zshrc", "Docs/c2", "Docs/c3", "Docs/turn", "way2", "Docs/key",
-                                        ".config/systemd", "Docs/none", "Docs/whole", "Docs/dn", "Docs/ab", "bin/ls", "Work/bin", "Docs/tool", "Docs/inbin", ".profile", "Docs/up", "Docs/tmp", "through" };
+                                        ".config/systemd", "Docs/none", "Docs/whole", "Docs/dn", "Docs/ab", "bin/ls", "Work/bin", "Docs/tool", "Docs/inbin", ".profile", "Docs/up", "Docs/tmp", "through",
+                                        "Docs/near", "Docs/abs", "Docs/c1", "way", "cabin", "Docs/a\nb\xe2\x80\xae" "c" };
     for (size_t i = 0; i < sizeof out_ / sizeof *out_; i++) {
         char at[900];
         struct stat ls;
@@ -175,7 +178,25 @@ int main(void) {
         CHECK(lstat(at, &ls), "%s was made", out_[i]);
     }
     CHECK(num("emptyKey") == 7 && num("links") == (long)(sizeof out_ / sizeof *out_) && strstr(rest(), "\"ok\":false"), "told how many (the other two are at places no restore writes): %.700s", rest());
-    CHECK(strstr(rest(), "{\"name\":\"Docs/up\",\"to\":\"../../disk/evil\"}") || strstr(rest(), "{\"name\":\"d\",\"to\":\"/etc\"}"), "with names and targets: %.2500s", rest());
+    /* and the whole list is in a file of the home */
+    char list[1500] = "";
+    const char *lf = strstr(rest(), "\"linksFile\":\"");
+    if (lf) snprintf(list, sizeof list, "%.*s", (int)strcspn(lf + 13, "\""), lf + 13);
+    struct stat ls;
+    snprintf(l1, sizeof l1, "%s/LordOS-Links-%s-", H, SNAP + strlen(M) + 1);
+    CHECK(!strncmp(list, l1, strlen(l1)) && strlen(list) == strlen(l1) + 20 && !lstat(list, &ls) && S_ISREG(ls.st_mode) && (ls.st_mode & 07777) == 0600, "the list: %s", list);
+    static char text[16384];
+    FILE *lt = fopen(list, "r");
+    size_t tn = lt ? fread(text, 1, sizeof text - 1, lt) : 0;
+    if (lt) fclose(lt);
+    text[tn] = 0;
+    size_t lines = 0;
+    for (size_t i = 0; i < tn; i++) lines += text[i] == '\n';
+    CHECK(lines == sizeof out_ / sizeof *out_, "one line each (%zu): %s", lines, text);
+    CHECK(strstr(text, "Docs/up -> ../../disk/evil\n") && strstr(text, "Docs/near -> right.txt\n") && strstr(text, ".bash_login -> d/../disk/evil\n") && strstr(text, "Docs/abc -> xy\n"), "with where they led, and clean: %s", text);
+    CHECK(!strstr(text, "kept"), "one that the person still has isn't news");
+    snprintf(l1, sizeof l1, "%s", list);
+    unlink(l1);
     CHECK(strstr(rest(), "\"unprotected\":[") && strstr(rest(), "\".bashrc\"") && strstr(rest(), "Docs/run.sh"), "and which: %.700s", rest());
     CHECK(!strstr(rest(), "\xe2\x80\xae") && strstr(rest(), "picgpj.desktop"), "no direction marks in the answer");
     const char *cutat = strstr(rest(), "Docs/" E10);
@@ -186,17 +207,13 @@ int main(void) {
         look_home();
         CHECK(!rr && !in_home && strstr(rest(), "\"ok\":false"), "%s by itself: %s %.300s", files[i], where, rest());
     }
-    sh("mkdir -p '%s/Out' '%s/.hid' '%s/disk' && echo own > '%s/disk/evil'", H, H, H, H);      /* what ../../disk/evil is, from Out/Docs */
+    sh("mkdir -p '%s/Out'", H);
     char out[800];
     snprintf(out, sizeof out, "%s/Out", H);
     restore("", 0, out);
     look_home();
     CHECK(!in_home && !links_out, "to another folder: %s", where);
-    sh("test \"$(readlink '%s/Docs/near')\" = right.txt && ! test -L '%s/Android/From LordOS/l'", out, out);
-    snprintf(out, sizeof out, "%s/.hid", H);
-    restore("Docs", 0, out);
-    sh("test -f '%s/Docs/right.txt' && ! test -L '%s/Docs/near'", out, out);        /* a hidden folder: the person's choice for files, no links */
-    snprintf(out, sizeof out, "%s/Out", H);
+    sh("test -f '%s/Docs/right.txt' && ! find '%s' -type l | grep -q .", out, out);
     CHECK(restore("../.bashrc", 1, NULL) == -1 && restore("Docs/../../evil", 0, NULL) == -1, "a path with .. is refused");
 
     /* with the person's yes */
@@ -250,6 +267,25 @@ int main(void) {
     CHECK(!bk_restore(M, SNAP + strlen(M) + 1, "", H, 0, " (r)", &o) && o.links > 0, "restored: %s", o.error);
     snprintf(l1, sizeof l1, "%s/bin", H);
     CHECK(lstat(l1, &st), "bin -> a folder was made");
+
+    /* a backup that was never encrypted: every link as it was, as always, and nothing said about them */
+    char H2[700], M2[1700], id2[BK_ID_LEN];
+    snprintf(H2, sizeof H2, "%s/home/plain", T);
+    snprintf(M2, sizeof M2, "%s/" BK_DIRNAME "/plain", D);
+    sh("mkdir -p '%s/Docs' '%s' && cd '%s' && echo one > Docs/right.txt && ln -s right.txt Docs/near && ln -s /etc d && ln -s d/../tmp/x .bash_login && ln -s /usr/bin/env Docs/env && "
+       "ln -s not-there Docs/none && ln -s Docs bin && ln -s near Docs/c2 && ln -s ../../up Docs/up && find . -type l -printf '%%p %%l\\n' | sort > ../before", H2, M2, H2);
+    BkRun pr = { .home = H2, .machine = M2, .min_free = 1 };
+    CHECK(!bk_snapshot(&pr, time(NULL) - 60), "a plain backup: %s", pr.error);
+    memcpy(id2, pr.id, sizeof id2);
+    sh("cd '%s' && rm -rf Docs d .bash_login bin && echo mine > d", H2);
+    BkRestore po = { 0 };
+    CHECK(!bk_restore(M2, id2, "", H2, 1, " (r)", &po) && !po.errors && !po.links && !po.links_file[0], "restored: %s", po.error);
+    sh("cd '%s' && find . -type l -printf '%%p %%l\\n' | sort | cmp - ../before", H2);
+    BkItem it[1];
+    const char *one2[1] = { "Docs" };
+    sh("rm -rf '%s/Docs'", H2);
+    CHECK(!bk_restore_list(M2, id2, one2, 1, H2, 0, " (r)", &po, it, NULL, NULL) && !po.links, "a folder of it");
+    sh("cd '%s' && find . -type l -printf '%%p %%l\\n' | sort | cmp - ../before", H2);
 
     bgsave_flush(NULL);
     sh("rm -rf '%s'", T);

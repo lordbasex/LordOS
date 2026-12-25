@@ -123,9 +123,9 @@ static const char *of(const char *id, const char *rel) { static char p[4][PATH_M
 static struct stat at(const char *p) { struct stat st; if (lstat(p, &st)) memset(&st, 0, sizeof st); return st; }
 static long disk_mb(const char *p) { return (long)(at(p).st_blocks * 512 / MB); }
 
+static struct timespec last;             /* when a file was last written to or cut */
 static void data(const char *p, off_t where, size_t n, unsigned seed) {
     /* the kernel dates files by its ticks, and in a busy virtual machine one can last more than any fixed wait: two writes in one have the same date */
-    static struct timespec last;
     struct timespec t;
     while (!clock_gettime(CLOCK_REALTIME_COARSE, &t) && t.tv_sec == last.tv_sec && t.tv_nsec == last.tv_nsec) usleep(500);
     int fd = open(p, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
@@ -137,7 +137,7 @@ static void data(const char *p, off_t where, size_t n, unsigned seed) {
     close(fd);
     clock_gettime(CLOCK_REALTIME_COARSE, &last);
 }
-static void size_to(const char *p, off_t n) { int fd = open(p, O_RDWR | O_CREAT | O_CLOEXEC, 0600); if (fd < 0 || ftruncate(fd, n)) { perror(p); exit(2); } close(fd); }
+static void size_to(const char *p, off_t n) { int fd = open(p, O_RDWR | O_CREAT | O_CLOEXEC, 0600); if (fd < 0 || ftruncate(fd, n)) { perror(p); exit(2); } close(fd); clock_gettime(CLOCK_REALTIME_COARSE, &last); }
 
 /* like a safe: its header, and 20 MB of data spread over 256 MB */
 static void make_safe(const char *p, unsigned seed) {
