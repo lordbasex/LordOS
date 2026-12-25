@@ -108,32 +108,34 @@ int hdr_find(const HdrTable *t, unsigned conn, const char *pkg, int win, int *as
     return 0;
 }
 
-/* The bounds were measured on real Android windows (docs/HANDS.md "Android apps"): a blinking caret and a changed digit
- * of a clock pass; a label that became another, a dialog, a sheet or a button that came up do not */
-int hdr_same_picture(const uint8_t *a, const uint8_t *b, int w, int h, double cx, double cy, double r) {
-    if (!a || !b || w < 1 || h < 1) return 0;
-    int x0 = 0, y0 = 0, x1 = w, y1 = h, tile = HDR_TILE_ALL;
-    if (r > 0) {
-        if (!(cx > -1e6 && cx < 1e6 && cy > -1e6 && cy < 1e6)) return 0;
-        x0 = (int)(cx - r); x1 = (int)(cx + r) + 1; y0 = (int)(cy - r); y1 = (int)(cy + r) + 1;
+/* Measured on a real Android window (docs/HANDS.md "Android apps"): a blinking caret changes 2 x 28 pixels, and a row of
+ * a list that became another one only 200 to 300 of a whole window's, so no share of the pixels can tell them apart: it
+ * is the box around everything that changed that does */
+int hdr_same_picture(const uint8_t *a, const uint8_t *b, int w, int h, double cx, double cy, double rx, double ry, double scale) {
+    if (!a || !b || w < 1 || h < 1 || !(scale > 0 && scale <= 64)) return 0;
+    int x0 = 0, y0 = 0, x1 = w, y1 = h, point = rx > 0 && ry > 0;
+    if (point) {
+        if (!(cx > -1e6 && cx < 1e6 && cy > -1e6 && cy < 1e6 && rx < 1e6 && ry < 1e6)) return 0;
+        x0 = (int)(cx - rx); x1 = (int)(cx + rx) + 1; y0 = (int)(cy - ry); y1 = (int)(cy + ry) + 1;
         if (x0 < 0) x0 = 0;
         if (y0 < 0) y0 = 0;
         if (x1 > w) x1 = w;
         if (y1 > h) y1 = h;
         if (x0 >= x1 || y0 >= y1) return 0;
-        tile = HDR_TILE_POINT;
     }
-    long n = (long)(x1 - x0) * (y1 - y0), diff = 0;
-    for (int ty = y0; ty < y1; ty += tile)
-        for (int tx = x0; tx < x1; tx += tile) {
-            int in = 0, ch = 0;
-            for (int y = ty; y < y1 && y < ty + tile; y++)
-                for (int x = tx; x < x1 && x < tx + tile; x++, in++) {
-                    const uint8_t *p = a + ((size_t)y * (size_t)w + (size_t)x) * 3, *q = b + ((size_t)y * (size_t)w + (size_t)x) * 3;
-                    for (int c = 0; c < 3; c++) if (p[c] > q[c] + 24 || q[c] > p[c] + 24) { ch++; break; }
+    int l = x1, r = -1, t = y1, d = -1;                                                 /* the box of what changed */
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++) {
+            const uint8_t *p = a + ((size_t)y * (size_t)w + (size_t)x) * 3, *q = b + ((size_t)y * (size_t)w + (size_t)x) * 3;
+            for (int c = 0; c < 3; c++)
+                if (p[c] > q[c] + HDR_DIFF || q[c] > p[c] + HDR_DIFF) {
+                    if (x < l) l = x;
+                    if (x > r) r = x;
+                    if (y < t) t = y;
+                    d = y;
+                    break;
                 }
-            if (ch * 2 > in && in * 4 >= tile * tile) return 0;                          /* a small solid thing that came or went */
-            diff += ch;
         }
-    return diff * (r > 0 ? HDR_PART_POINT : HDR_PART_ALL) <= n;
+    if (r < 0) return 1;
+    return r - l + 1 <= (point ? HDR_CARET_W : HDR_DIGIT_W) * scale + 1 && d - t + 1 <= HDR_CARET_H * scale + 1;
 }

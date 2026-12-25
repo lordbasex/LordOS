@@ -5528,19 +5528,30 @@ static void droid(void) {
     for (int i = 0; person[i]; i++) CHECK(hdr_class(person[i]) == HDR_PERSON, "the person's own: [%s]", person[i]);
     {
         uint8_t a[30 * 20 * 3] = { 0 }, b[30 * 20 * 3] = { 0 };
-        CHECK(hdr_same_picture(a, b, 30, 20, 15, 10, 5) && !hdr_same_picture(a, b, 30, 20, NAN, 0, 5) && !hdr_same_picture(a, b, 30, 20, 500, 0, 5) && !hdr_same_picture(NULL, b, 30, 20, 1, 1, 5), "the picture check: same, no place, no picture");
-        /* a caret passes; a small solid thing, a line of new words and a sheet don't */
+        CHECK(hdr_same_picture(a, b, 30, 20, 15, 10, 5, 5, 1) && !hdr_same_picture(a, b, 30, 20, NAN, 0, 5, 5, 1) && !hdr_same_picture(a, b, 30, 20, 500, 0, 5, 5, 1) &&
+              !hdr_same_picture(NULL, b, 30, 20, 1, 1, 5, 5, 1) && !hdr_same_picture(a, b, 30, 20, 15, 10, 5, 5, NAN), "the picture check: same, no place, no picture, no scale");
+        /* a caret passes, and for keys a clock's digit; a row that says something else, a small thing and a sheet don't */
         static uint8_t p[400 * 300 * 3], q[400 * 300 * 3];
-        for (int y = 100; y < 124; y++) memset(q + (y * 400 + 200) * 3, 255, 2 * 3);
-        CHECK(hdr_same_picture(p, q, 400, 300, 200, 110, 40) && hdr_same_picture(p, q, 400, 300, 0, 0, 0), "a blinking caret passes, around it and in the whole window");
-        for (int y = 100; y < 112; y++) for (int x = 190; x < 230; x += 2) memset(q + (y * 400 + x) * 3, 255, 3);
-        CHECK(!hdr_same_picture(p, q, 400, 300, 200, 110, 40), "a label that became another under the click doesn't");
+        for (int y = 100; y < 128; y++) memset(q + (y * 400 + 200) * 3, 255, 2 * 3);
+        CHECK(hdr_same_picture(p, q, 400, 300, 200, 110, 200, 40, 1) && hdr_same_picture(p, q, 400, 300, 0, 0, 0, 0, 1), "a blinking caret passes, around it and in the whole window");
+        /* real text is thin: some 200 pixels of a row change, far under any share of the window */
+        memset(q, 0, sizeof q);
+        for (int i = 0; i < 200; i++) memset(q + ((104 + i * 7 % 12) * 400 + 60 + i * 13 % 70) * 3, 255, 3);
+        CHECK(!hdr_same_picture(p, q, 400, 300, 90, 110, 200, 40, 1), "a row that became another under the click doesn't");
+        CHECK(!hdr_same_picture(p, q, 400, 300, 260, 110, 200, 40, 1), "nor clicked where it has no words");
+        CHECK(!hdr_same_picture(p, q, 400, 300, 0, 0, 0, 0, 1), "nor for keys: another chat's name");
+        CHECK(hdr_same_picture(p, q, 400, 300, 90, 200, 200, 40, 1), "two rows further down it does");
+        memset(q, 0, sizeof q);
+        for (int y = 10; y < 26; y++) memset(q + (y * 400 + 380) * 3, 255, 10 * 3);
+        CHECK(hdr_same_picture(p, q, 400, 300, 0, 0, 0, 0, 1) && !hdr_same_picture(p, q, 400, 300, 380, 18, 200, 40, 1), "a clock's digit passes for keys, not beside a click");
+        for (int y = 200; y < 228; y++) memset(q + (y * 400 + 40) * 3, 255, 2 * 3);
+        CHECK(!hdr_same_picture(p, q, 400, 300, 0, 0, 0, 0, 1), "two small changes far apart don't");
         memset(q, 0, sizeof q);
         for (int y = 64; y < 96; y++) memset(q + (y * 400 + 64) * 3, 200, 32 * 3);
-        CHECK(!hdr_same_picture(p, q, 400, 300, 0, 0, 0), "a small button that came up, less than a hundredth of the window, doesn't for keys");
-        CHECK(hdr_same_picture(p, q, 400, 300, 300, 250, 20), "and far from a click it does");
+        CHECK(!hdr_same_picture(p, q, 400, 300, 0, 0, 0, 0, 1) && !hdr_same_picture(p, q, 400, 300, 0, 0, 0, 0, .5), "a small button that came up doesn't for keys");
+        CHECK(hdr_same_picture(p, q, 400, 300, 300, 250, 200, 40, 1), "and far from a click it does");
         for (int i = 0; i < 30 * 10 * 3; i++) b[i] = 90;
-        CHECK(!hdr_same_picture(a, b, 30, 20, 15, 10, 5) && hdr_same_picture(a, b, 30, 20, 15, 18, 3) && !hdr_same_picture(a, b, 30, 20, 0, 0, 0), "changed under the click, not beside it");
+        CHECK(!hdr_same_picture(a, b, 30, 20, 15, 10, 5, 5, 1) && hdr_same_picture(a, b, 30, 20, 15, 18, 3, 3, 1) && !hdr_same_picture(a, b, 30, 20, 0, 0, 0, 0, 1), "changed under the click, not beside it");
     }
     HandsReq cl = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .x = 200, .y = 200, .x2 = -1, .y2 = -1 };
     HandsReq hv = cl; hv.action = HANDS_P_HOVER;

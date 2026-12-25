@@ -703,14 +703,17 @@ Linux app's window. LordOS has no tree of an Android app, so it can't know what 
   show the clipboard). A clipboard that holds a secret is never pasted.
 - **A yes is for what was seen.** The picture the person was shown is kept, and compared with the window at every gate until
   the action's first press, key or wheel step, the last time right before it: the same window, of the same package, in
-  front, at the same place, and the same picture around the click (40 points each way; both ends of a drag), or of the whole window for keys
-  and text (`hdr_same_picture`: at most one pixel in 50, in 200 for the whole window, and no 16- or 32-pixel tile changed
-  by half; a blinking caret passes). Otherwise it is refused (`approval`), as it is when the picture can't be made: nothing is asked about
-  without one. An action the prompt could not show whole never runs on that yes. *What gets past:* a change smaller than
-  that (the keys moved to another field: only the caret and a thin line tell), a change after the action's first press or
-  key (the text itself changes the window), and what Android already changed but has not drawn yet: its app and LordOS are
-  two programs, and a press reaches the app some milliseconds after the picture. Under a yes that doesn't ask for each
-  click there is no picture to compare.
+  front, at the same place, and the same picture. For a click, the window's whole width and 40 points up and down (both ends
+  of a drag): only a blinking caret may differ. For keys and text, the whole window: only something as small as a clock's
+  digit may (`hdr_same_picture`: the box around everything that changed is at most 4 x 48, or 24 x 48 pixels; on a real
+  window a caret is 2 x 28). A chat list that sorts itself again between the question and the yes is therefore a refusal,
+  and so is something that moves (a video, a spinner) in what is compared: ask again when it is still. Otherwise it is
+  refused (`approval`), as it is when the picture can't be made: nothing is asked about without one. An action the prompt
+  could not show whole never runs on that yes. *What gets past:* a change that small (one digit of a number, for a key or a
+  text; the caret alone, moved to another box), a colour that changes by less than a tenth, a change outside a click's band,
+  a change after the action's first press or key (the text itself changes the window), and what Android already changed but
+  has not drawn yet: its app and LordOS are two programs, and a press reaches the app some milliseconds after the picture.
+  Under a yes that doesn't ask for each click there is no picture to compare.
 - **It ends** when the window closes, the agent leaves, Stop, the panic key, a lock, Hands off, sign-out, or the switch changes.
   Only "Always" survives, and only while the switch is on.
 - **The trail** names the package, carries the flag `android`, `approval: "app"` where an earlier yes was enough, and has a

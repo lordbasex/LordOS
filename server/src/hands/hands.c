@@ -777,7 +777,7 @@ const char *hands_error_text(const char *error, const char *word, char *buf, siz
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "policy"))
         snprintf(buf, n, "Refused (policy): the level the person gave you doesn't allow this. Do not retry and do not look for another way to do it; tell the person what you needed (they set each agent's level in Settings > AI > Hands). One exception you may act on: at the level that asks the person, a terminal, a Linux app (except a web browser) or a virtual machine takes only typed text or keys that fit the prompt whole (one line of at most 160 bytes) - never a paste (keys, middle click, menu or a drag dropped there), a click on a terminal's menus, tabs or settings, or set_value there; type the text in short lines instead.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "approval"))
-        snprintf(buf, n, "Refused (approval): LordOS asked the person to approve this action and the answer was not yes (they said no, or didn't answer in time). Nothing was done. Do not repeat it unless the person asks you to.");
+        snprintf(buf, n, "Refused (approval): LordOS asked the person to approve this action and the answer was not yes (they said no, or didn't answer in time), or the Android window changed after they were asked. Nothing was done. Do not repeat it unless the person asks you to.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "person-only"))
         snprintf(buf, n, "Refused (person-only): this place is the person's own at every level (Passwords, Settings > AI > Hands, a permission or password prompt; in the Store, installing, updating and removing an app, Android apps included, is only the person's to press). Nothing was done. Call handoff and tell the person which app and which button (Install, Update or Remove) are theirs to press, or what to do there.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "android-off"))
@@ -4428,7 +4428,9 @@ static void droid_pt(const DroidSeen *v, double x, double y, double *px, double 
 }
 #define DROID_CROP_W 420                /* the prompt's picture of one place (sdk/hands.jsx AndroidApprove) */
 #define DROID_CROP_H 260
-#define DROID_LOOK_R 40.0               /* what is compared around a click: desktop pixels each way */
+/* what is compared around a click: the window's whole width (a list's row says far from the click whose it is), so many
+ * desktop pixels up and down */
+#define DROID_LOOK_H 40.0
 /* the window is as the person saw it: there, the same app, the same place, and the same picture around where the click
  * lands (both ends of a drag; keys and text: all of it). A permission question that came up meanwhile is drawn in the
  * same window. No picture: no */
@@ -4441,13 +4443,14 @@ static int droid_unchanged(const DroidSeen *v) {
     double sx, sy, px, py;
     uint8_t *now_ = droid_shot(&d, HANDS_DROID_SEEN, &w, &h, &sx, &sy);
     int same = now_ && w == v->w && h == v->h;
+    double k = v->sx < v->sy ? v->sx : v->sy;
     if (same && v->pointer) {
-        double r = DROID_LOOK_R * (v->sx < v->sy ? v->sx : v->sy);
-        if (r < 6) r = 6;
+        double rx = w, ry = DROID_LOOK_H * v->sy;
+        if (ry < 6) ry = 6;
         droid_pt(v, v->px, v->py, &px, &py);
-        same = hdr_same_picture(v->snap, now_, w, h, px, py, r);
-        if (same && v->drag) { droid_pt(v, v->x2, v->y2, &px, &py); same = hdr_same_picture(v->snap, now_, w, h, px, py, r); }
-    } else if (same) same = hdr_same_picture(v->snap, now_, w, h, 0, 0, 0);
+        same = hdr_same_picture(v->snap, now_, w, h, px, py, rx, ry, k);
+        if (same && v->drag) { droid_pt(v, v->x2, v->y2, &px, &py); same = hdr_same_picture(v->snap, now_, w, h, px, py, rx, ry, k); }
+    } else if (same) same = hdr_same_picture(v->snap, now_, w, h, 0, 0, 0, 0, k);
     free(now_);
     return same;
 }

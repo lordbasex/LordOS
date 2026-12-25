@@ -14,10 +14,10 @@
 #include <stdint.h>
 
 #define HDR_PKG_MAX   200                   /* droid/droidshare.h DSH_PKG_MAX */
-#define HDR_TILE_ALL   32            /* hdr_same_picture: no tile may change by more than half (pixels a side), */
-#define HDR_TILE_POINT 16            /* the whole picture and the part around a point, */
-#define HDR_PART_ALL   200           /* and in all at most one pixel in so many */
-#define HDR_PART_POINT 50
+#define HDR_CARET_W   4              /* hdr_same_picture: all that changed fits in this box: around a click, a caret; */
+#define HDR_CARET_H   48
+#define HDR_DIGIT_W   24             /* in the whole window, for keys and text, a clock's last digit too */
+#define HDR_DIFF      24             /* a pixel changed: by more than this in a colour (a row under the pointer: less) */
 #define HDR_ALWAYS    24                    /* "Always for this app" kept at most (handsgrant.h) */
 #define HDR_OPEN      16                    /* windows allowed while they stay open, at most */
 #define HDR_REFUSED_MS 600000.0             /* "Not now" holds for that window and connection this long */
@@ -50,6 +50,7 @@ int  hdr_put(HdrTable *t, unsigned conn, const char *pkg, int win, int yes, int 
 /* 1 allowed (*ask filled), 0 nothing said yet, -1 "Not now" */
 int  hdr_find(const HdrTable *t, unsigned conn, const char *pkg, int win, int *ask, double now);
 
-/* the window's picture when the person was asked against the one now, both w x h RGB: 1 the same around (cx, cy) (a
- * square of 2 r pixels; r <= 0 the whole picture), 0 changed: a sheet or a dialog came up under the click */
-int  hdr_same_picture(const uint8_t *a, const uint8_t *b, int w, int h, double cx, double cy, double r);
+/* the window's picture when the person was asked against the one now, both w x h RGB: 1 the same around (cx, cy) (rx
+ * and ry pixels each way; 0 the whole picture), 0 changed: a sheet, a dialog or another row came up under the click.
+ * scale: the picture's pixels for one of the desktop's */
+int  hdr_same_picture(const uint8_t *a, const uint8_t *b, int w, int h, double cx, double cy, double rx, double ry, double scale);
