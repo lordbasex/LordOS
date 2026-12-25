@@ -255,7 +255,7 @@ e $U "open|$S|password|$P" die >/dev/null
 o=$("$B/safe-e2e" daemon "rootact|safe-grow|$ID" die 2>>$ERR); has "nor another person's" "$o" "ERR safe.missing"
 e $U "wait|300" "close|$S" >/dev/null; gone "closed"
 
-[ -n "$DEVICE" ] || full        # (a real one: FULL=n, by itself)
+[ "$KIND$DEVICE" != ext4 ] || full        # (the others, and a real disk: FULL=n, by itself; there isn't room for both in a small machine)
 
 if [ -n "${SAFE_E2E_OLD:-}" ] && [ $KIND = ext4 ]; then
     echo "== made by an earlier version"
