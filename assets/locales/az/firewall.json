@@ -3,6 +3,8 @@
   "status.on": "Aktivdir: lord-netperm qaydaları nüvədə tətbiq edir. Domen adları: {dns}.",
   "status.noDaemon": "lord-netperm xidməti işləmir: qaydalar saxlanılır, amma tətbiq edilmir.",
   "status.noBpf": "lord-netperm bu kompüterdə BPF-dən istifadə edə bilmədi ({error}): qaydalar saxlanılır, amma tətbiq edilmir.",
+  "notice.title": "Firewall qaydalarınız tətbiq olunmur",
+  "notice.body": "LordOS onları tətbiq edə bilmədi, ona görə blokladığınız tətbiq şəbəkədən istifadə edə bilər. Səbəbi Parametrlərdə yazılıb.",
   "dns.resolved": "systemd-resolved-dən",
   "dns.packet": "sistem DNS serverlərinin cavablarından",
   "dns.none": "mənbə yoxdur (domen qaydaları tətbiq edilmir)",

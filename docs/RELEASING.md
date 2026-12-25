@@ -91,7 +91,8 @@ The releases page is the project's public changelog: every release is documented
      signed tree, because it compiles `server/build` for aarch64),
      (the first release that ships it also adds arm64 to the ISO card in `web/src/home.html` and the file name in
      `web/lib/imager-guide.mjs`, and to README's downloads; they stay amd64 until the file exists)
-     the Raspberry Pi 5 image (`sudo RELEASE=1 REQUIRE_SIGNED_CODE=1 tools/rpi/build-img.sh`,
+     the Raspberry Pi 5 image (`sudo RELEASE=1 REQUIRE_SIGNED_CODE=1 tools/rpi/build-img.sh`, which stops without LordOS's
+     kernel for the Pi 5 in `KERNEL_DEBS`,
      [RASPBERRY.md](RASPBERRY.md)) and the `.deb` for amd64 and arm64
      (`REQUIRE_SIGNED_CODE=1 tools/iso/mkdeb.sh`), plus (0.8.7) `lordos-disk-formats_<version>_<arch>.deb` on each architecture (`tools/iso/mkdeb-diskformats.sh <folder>`, the Store's Disk Formats item, published with `lordos` and never inside the images), plus `lordos-studio-camera_<version>_<arch>.deb` on each architecture (`tools/iso/mkdeb-studiocamera.sh <folder> <arch>`, the Store's LordOS Studio Camera card, [CAMERA-STUDIO-PLAN.md](CAMERA-STUDIO-PLAN.md) 11.2; never inside the images),
      plus (0.8.9.6.3) `lordos-machines_<version>_<arch>.deb` and `lordos-databases_<version>_<arch>.deb` on each architecture (`tools/iso/mkdeb-machines.sh <folder>`, `tools/iso/mkdeb-databases.sh <folder>`: the optional apps' programs, which `lordos` recommends; never inside the images; below, "Optional LordOS apps"),

@@ -3,6 +3,8 @@
   "status.on": "Käytössä: lord-netperm valvoo sääntöjä ytimessä. Verkkotunnusten nimet: {dns}.",
   "status.noDaemon": "lord-netperm-palvelu ei ole käynnissä: säännöt tallennetaan, mutta niitä ei valvota.",
   "status.noBpf": "lord-netperm ei voinut käyttää BPF:ää tässä tietokoneessa ({error}): säännöt tallennetaan, mutta niitä ei valvota.",
+  "notice.title": "Palomuurisääntösi eivät ole voimassa",
+  "notice.body": "LordOS ei voinut ottaa niitä käyttöön, joten estämäsi sovellus voi käyttää verkkoa. Syy näkyy Asetuksissa.",
   "dns.resolved": "systemd-resolvedista",
   "dns.packet": "järjestelmän DNS-palvelimien vastauksista",
   "dns.none": "ei lähdettä (verkkotunnussäännöt eivät ole voimassa)",

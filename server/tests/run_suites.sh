@@ -1062,6 +1062,10 @@ EOF
     # where the reading-aloud player goes and how its wave moves (docs/VOICE.md)
     if have node; then run "voiceplayer-model-test (sdk/voiceplayermodel.js)" node tests/voiceplayer_model_test.mjs; fi
     if have node; then run "voicecatalog-test (sdk/voicecatalog.js)" node tests/voicecatalog_test.mjs; fi
+    if have node; then
+        run "firewallnotice-test (firewall rules saved and not in force; #636)" node tests/firewallnotice_test.mjs
+    fi
+    run "rpi-kernel-check-test (a release image for the Raspberry Pi 5 needs LordOS's kernel; #636)" sh tests/rpi_kernel_check_test.sh
     if have node; then run "voicerec-model-test (sdk/voicerecmodel.js)" node tests/voicerec_model_test.mjs; fi
     if have node; then run "vm-catalog-test (apps/machines/catalog.js)" node tests/vm_catalog_test.mjs; fi
     if have node; then run "vm-windows-test (apps/machines/windows.js)" node tests/vm_windows_test.mjs; fi

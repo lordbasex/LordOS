@@ -112,8 +112,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   licenses page, the paper (abstract, §5.1, §10.1, §10.2 and §10.3), `docs/PAPER-VALIDATION.md`, `docs/ROADMAP.md`,
   `docs/LORDBRIDGE.md` and `docs/ANDROID-IMAGE-PACKAGE.md`.
 
-### Privacy and safety (#635)
+### Privacy and safety (#635, #636)
 
+- **You are told when your firewall rules aren't in force (#636).** With saved rules and a kernel or service that can't apply them, one
+  notification per session says so and opens Settings → Privacy, which says why.
+- **Release images for the Raspberry Pi 5 need LordOS's kernel (#636).** The build stops when it is missing or lacks Landlock, BPF, the BPF LSM or
+  BTF. It only warned before. The Raspberry Pi 4 keeps the warning.
 - **Fixed versions for what is downloaded to build LordOS (#635).** The voices have their SHA-256 and their revision in
   `sdk/voicecatalog.js`, checked on download and again when the packages are made; before, the sums came from the same site as the
   files. The Imager's build uses a fixed Debian image, `rustup`, Rust and `cargo-xwin`.
