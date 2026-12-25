@@ -125,6 +125,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **The Screenshots toolbar no longer takes the keys of the window in use** (#554, since 0.8.9.5). With the toolbar open, ← and →
+  moved along its icons instead of the caret of the name being typed in Files, and Enter, instead of keeping that name, could take a
+  screenshot or start a recording. Its keys are now its own only while it has the keyboard: right after it opens, until you press
+  outside it, another window comes to the front or a text field takes the focus. A press on the toolbar gives them back
+  (`tests/screenshots_keys_scene.mjs`).
 - **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
   sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
   Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty

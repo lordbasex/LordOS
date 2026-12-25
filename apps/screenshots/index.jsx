@@ -16,6 +16,7 @@ import {
   useAppWindow, useStore, useWindows, wm, windows, getApp,
   t as tr, media, userDirs, fs, addListener, addShortcuts, createStore, windowTitle, settings, notify, microphones, soundState, toast, errorText, dndActive, appNotifyPrefs, direction,
   workAreaOf, screenDisplays, SkinRegion, useSkinned, commandBar, pickCommand, useSettings,
+  onTextField, textFieldActive, shellHasKeyboard,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import {
@@ -26,7 +27,7 @@ import { ocrLangs, cleanText } from './ocr.js';
 import { Editor } from './editor.jsx';
 import { APP, recording, recent, bar, options, setOptions, addRecent } from './state.js';
 import { isRecordMode } from './toolbarmodel.js';
-import { saveDirFor, barStops, stepStop, keepRect, restoreRect, hitHandle, adjustRect, handlePoints, printKeyLabel, refusal } from './toolbarmodel.js';
+import { saveDirFor, barStops, stepStop, keepRect, restoreRect, hitHandle, adjustRect, handlePoints, printKeyLabel, refusal, barKeysAfter } from './toolbarmodel.js';
 import { Toolbar, barFrame, menuRows, selectable } from './toolbar.jsx';
 
 export function Icon({ size: s }) {
@@ -346,9 +347,32 @@ export function openToolbar() {
   bar.set({ ring: null, menu: false, page: 'main', lit: -1 });
   const frame = barFrame(opts().barPos);
   if (wm.get(APP)) wm.setPip(APP, frame); else wm.open(APP, { pip: frame });
+  if (keysOf.shown) barKeysEvent({ type: 'shown' });      // asked for again while it shows: the keys are its again
 }
 const closeToolbar = () => { bar.set({ menu: false, page: 'main', lit: -1 }); wm.close(APP, true); };
 const barShown = () => !!wm.get(APP)?.pip && !area.get();
+// whose keys (GitHub #554, toolbarmodel.js barKeysAfter): followed here, asked at each key by the shortcuts below
+const keysOf = { shown: false, has: false, front: null, at: 0 };
+function barKeysEvent(ev) {
+  const had = keysOf.has;
+  keysOf.has = keysOf.shown && barKeysAfter(had, ev);
+  if (keysOf.has) keysOf.front = wm.focused();
+  else if (had) bar.set({ ring: null, menu: false, page: 'main', lit: -1 });    // no ring on a bar that has no keys
+}
+function followBar() {
+  const shown = barShown();
+  if (shown !== keysOf.shown) {
+    Object.assign(keysOf, { shown, has: false, at: Date.now() });
+    if (shown) barKeysEvent({ type: 'shown' });
+  } else if (keysOf.has && wm.focused() !== keysOf.front) barKeysEvent({ type: 'front' });
+}
+windows.subscribe(followBar);
+area.subscribe(followBar);
+onTextField(() => { if (keysOf.has && textFieldActive()) barKeysEvent({ type: 'field', since: Date.now() - keysOf.at }); });
+const inBar = (n) => { for (let p = n, i = 0; p && i < 256; p = p.parent, i++) if (p.props?.captureBar) return true; return false; };
+addListener('pointerdown', (e) => { if (keysOf.shown) barKeysEvent({ type: 'press', inBar: inBar(e.target) }); });
+// a menu or a sheet of the shell that is open has the keys first; the bar's own Options menu is the bar's
+const barKeys = () => { followBar(); return keysOf.has && (bar.get().menu || !shellHasKeyboard()); };
 const front = () => windows.get().filter((w) => w.app !== APP && !w.minimized && !w.pip && w.desktop === wm.desktop()).pop() || null;
 
 const barActions = {
@@ -412,7 +436,7 @@ function barKey(name) {
   if (name === 'ArrowDown' && b.ring === 'options') { pressStop('options'); return; }
   if (name === 'Enter' || name === 'Space') { if (b.ring) pressStop(b.ring); else if (name === 'Enter') barActions.primary(); }
 }
-const ringOrMenu = () => barShown() && (!!bar.get().ring || bar.get().menu);
+const ringOrMenu = () => barKeys() && (!!bar.get().ring || bar.get().menu);
 
 // While a selection waits with its handles (Remember Last Selection, an area to record), Enter takes it
 const adjusting = () => !!area.get()?.adjust && !!area.get()?.rect;
@@ -430,11 +454,11 @@ addShortcuts([
   { id: 'capture.area', keys: ['Meta+Shift+4'], when: hasMedia, run: captureArea, label: 'shell.shortcuts.captureArea', group: 'system' },
   { id: 'capture.panel', keys: ['Meta+Shift+5'], when: hasMedia, run: () => { if (barShown()) closeToolbar(); else openToolbar(); }, label: 'shell.shortcuts.capturePanel', group: 'system' },
   { id: 'capture.confirm', keys: ['Enter'], when: adjusting, run: confirmArea, listed: () => false },
-  { id: 'capture.bar.escape', keys: ['Escape'], when: barShown, run: () => barKey('Escape'), listed: () => false },
-  { id: 'capture.bar.enter', keys: ['Enter'], when: barShown, run: () => barKey('Enter'), listed: () => false },
+  { id: 'capture.bar.escape', keys: ['Escape'], when: barKeys, run: () => barKey('Escape'), listed: () => false },
+  { id: 'capture.bar.enter', keys: ['Enter'], when: barKeys, run: () => barKey('Enter'), listed: () => false },
   { id: 'capture.bar.space', keys: ['Space'], when: ringOrMenu, run: () => barKey('Space'), listed: () => false },
-  { id: 'capture.bar.left', keys: ['ArrowLeft'], when: barShown, run: () => barKey('ArrowLeft'), listed: () => false },
-  { id: 'capture.bar.right', keys: ['ArrowRight'], when: barShown, run: () => barKey('ArrowRight'), listed: () => false },
+  { id: 'capture.bar.left', keys: ['ArrowLeft'], when: barKeys, run: () => barKey('ArrowLeft'), listed: () => false },
+  { id: 'capture.bar.right', keys: ['ArrowRight'], when: barKeys, run: () => barKey('ArrowRight'), listed: () => false },
   { id: 'capture.bar.down', keys: ['ArrowDown'], when: ringOrMenu, run: () => barKey('ArrowDown'), listed: () => false },
   { id: 'capture.bar.up', keys: ['ArrowUp'], when: ringOrMenu, run: () => barKey('ArrowUp'), listed: () => false },
   { id: 'capture.cancel', keys: ['Escape'], when: selecting, run: () => endArea(), listed: () => false },
@@ -688,5 +712,6 @@ function SkinnedBar() {
   ] }) : null;
   const run = (c) => { if (MODE_TIP[c]) setOptions({ mode: c }); else barActions[c](); };
   const vm = bar ? { app: APP, ...bar, actions: { command: (id) => { const c = pickCommand(bar, id); if (c) run(c); } } } : null;
-  return <SkinRegion app={APP} region="toolbar" model={vm}><Toolbar actions={barActions} /></SkinRegion>;
+  // captureBar: a press anywhere in it is a press on the bar (inBar above; its Options menu says it too, toolbar.jsx)
+  return <View captureBar style={{ flex: 1 }}><SkinRegion app={APP} region="toolbar" model={vm}><Toolbar actions={barActions} /></SkinRegion></View>;
 }
