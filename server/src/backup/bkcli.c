@@ -126,10 +126,10 @@ int bkcli_req_parse(char *buf, size_t n, BkCliReq *r) {
         break;
     case BKCLI_RESTORE: {
         int nr = args - 4;
-        if (nr < 1 || nr > BKCLI_RELS || !bkcli_id_valid(a[0]) || (strcmp(a[1], "0") && strcmp(a[1], "1")) ||
+        if (nr < 1 || nr > BKCLI_RELS || !bkcli_id_valid(a[0]) || a[1][0] < '0' || a[1][0] > '2' || a[1][1] || (a[1][0] == '2' && a[3][0]) ||
             !bkcli_suffix_valid(a[2]) || (a[3][0] && !bkcli_abs_valid(a[3]))) return -1;
         memcpy(r->id, a[0], BKCLI_ID_LEN);
-        r->flag = a[1][0] == '1';
+        r->flag = a[1][0] - '0';
         if (copy(r->suffix, sizeof r->suffix, a[2]) || copy(r->path, sizeof r->path, a[3])) return -1;
         for (int i = 0; i < nr; i++) {
             if (!bkcli_rel_valid(a[4 + i]) || (!a[4 + i][0] && nr > 1)) return -1;
@@ -186,7 +186,7 @@ size_t bkcli_req_format(const BkCliReq *r, char *out, size_t n) {
         bad = put(out, n, &o, r->id, 1);
         break;
     case BKCLI_RESTORE:
-        bad = r->nrels < 1 || r->nrels > BKCLI_RELS || put(out, n, &o, r->id, 1) || put(out, n, &o, r->flag ? "1" : "0", 1) ||
+        bad = r->nrels < 1 || r->nrels > BKCLI_RELS || put(out, n, &o, r->id, 1) || put(out, n, &o, r->flag == 2 ? "2" : r->flag ? "1" : "0", 1) ||
               put(out, n, &o, r->suffix, 1) || put(out, n, &o, r->path, 1);
         for (int i = 0; !bad && i < r->nrels; i++) bad = !r->rels[i] || put(out, n, &o, r->rels[i], 1);
         break;

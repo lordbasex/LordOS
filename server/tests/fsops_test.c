@@ -567,6 +567,24 @@ static ssize_t hook_cfr_hold(int in, int out, size_t n) {              /* a copy
     while (!__atomic_load_n(&cancel_id, __ATOMIC_ACQUIRE)) usleep(500);
     return copy_file_range(in, NULL, out, NULL, n, 0);
 }
+/* an open safe's file (fsops_set_in_use): neither moved nor copied, a copy of a disk in use may be broken */
+static char used_file[760];
+static int file_in_use(const char *real) { return !strcmp(real, used_file); }
+static void t_in_use(void) {
+    char dst[760], err[300] = "";
+    struct stat st;
+    snprintf(used_file, sizeof used_file, "%s/in-use.safe", H);
+    snprintf(dst, sizeof dst, "%s/in-use-copy.safe", H);
+    FILE *o = fopen(used_file, "w");
+    if (o) { fputs("disk", o); fclose(o); }
+    fsops_set_in_use(file_in_use);
+    for (int move = 0; move < 2; move++) CHECK(fsjob_start(used_file, dst, move, err, sizeof err) == -1 && strstr(err, "EBUSY") && lstat(dst, &st));
+    fsops_set_in_use(NULL);
+    int id = fsjob_start(used_file, dst, 0, err, sizeof err);
+    CHECK(id > 0 && job_end(id, 6000, err, sizeof err) == 1 && !lstat(dst, &st));        /* closed: copied as any file */
+    unlink(used_file); unlink(dst);
+}
+
 /* a move's flush: what is there when it is asked for, and how it ends */
 extern int (*fsops_test_syncfs)(int);
 static char flush_src[700], flush_dst[700];
@@ -1319,6 +1337,7 @@ int main(void) {
     test_move_busy_folder();
     test_copy_engine();
     test_copy_sparse();
+    t_in_use();
 
     /* Papelera */
     path(a, "movida");

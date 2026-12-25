@@ -1380,7 +1380,7 @@ static void *job_main(void *arg) {
 
 int fsjob_start(const char *src, const char *dst, int move, char *err, size_t errlen) {
     struct stat st;
-    if (move && held(src, err, errlen)) return -1;
+    if (held(src, err, errlen)) return -1;         /* a copy too: of a disk in use it may be broken */
     if ((move && fsops_protected_below(src)) || fsops_protected_below(dst) || (move && fsops_vault(src)) || fsops_vault(dst)) { seterr(err, errlen, "fs.protected"); return -1; }
     /* a Cloud account or a network share (from the mount table, without touching the paths): the lstat calls go to
      * the job's thread (job_main), so a missing name's lookup never waits on the server here */

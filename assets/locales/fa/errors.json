@@ -51,6 +51,7 @@
   "backup.destUnwritable": "نوشتن در مقصد ممکن نیست",
   "backup.interrupted": "قطع شد",
   "backup.locked": "پشتیبان‌ها رمزگذاری شده‌اند: ابتدا قفلشان را باز کنید",
+  "backup.unprotectedFile": "در پشتیبان محافظت‌شده نبود، پس بازیابی نشد",
   "backup.encUnreadable": "فایل encryption.json پشتیبان‌ها خوانده نمی‌شود و معلوم نیست رمزگذاری شده‌اند یا نه: چیزی پشتیبان‌گیری یا بازیابی نمی‌شود",
   "backup.noDestination": "ابتدا یک مقصد انتخاب کنید",
   "backup.noSpace": "در مقصد فضای خالی نمانده است",

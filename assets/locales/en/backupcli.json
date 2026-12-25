@@ -7,6 +7,8 @@
   "help.stop": "stop the backup or restore that is running (a backup goes on from there next time)",
   "help.pause": "pause the running backup, or let it go on",
   "help.restore": "bring files and folders back as they were (up to 64); a file that changed is kept alongside, unless --replace",
+  "help.recover": "only the files that weren’t protected in an encrypted backup, into a new folder of their own; never to their places",
+  "recoverHint": "To have them in a folder of their own, repeat the command with --recover.",
   "help.delete": "delete a backup (asks first; --yes to not ask)",
   "help.dest": "where backups go: a disk or a folder outside your home folder; --clear to stop backing up",
   "help.interval": "how often a backup is made by itself",

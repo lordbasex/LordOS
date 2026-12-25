@@ -7,6 +7,8 @@
   "help.stop": "süren yedeklemeyi ya da geri yüklemeyi durdur (yedekleme bir dahaki sefere oradan devam eder)",
   "help.pause": "süren yedeklemeyi duraklat ya da devam ettir",
   "help.restore": "dosya ve klasörleri eski hâline getir (en çok 64); değişmiş bir dosya yanında tutulur, --replace verilmedikçe",
+  "help.recover": "yalnızca şifreli bir yedekte korunmayan dosyalar, kendi yeni klasörlerine; asla yerlerine değil",
+  "recoverHint": "Ayrı bir klasörde almak için komutu --recover ile yineleyin.",
   "help.delete": "bir yedeği sil (önce sorar; sormaması için --yes)",
   "help.dest": "yedeklerin gittiği yer: bir disk ya da ana klasörünüzün dışındaki bir klasör; yedeklemeyi bırakmak için --clear",
   "help.interval": "kendiliğinden ne sıklıkla yedek alınacağı",
