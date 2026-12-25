@@ -201,7 +201,7 @@ static int run(char *cmd) {
     else if (!strcmp(a[0], "moment")) printf("moment %s %d\n", a[1], safe_moment(a[1]));
     else if (!strcmp(a[0], "wait")) for (double e = now_ms() + atof(a[1]); now_ms() < e;) turn();
     else if (!strcmp(a[0], "until")) while (access(a[1], F_OK)) turn();
-    else if (!strcmp(a[0], "settle")) { for (double e = now_ms() + 60000; safe_closing() && now_ms() < e;) turn(); }
+    else if (!strcmp(a[0], "settle")) { double b = now_ms(); while (safe_closing() && now_ms() - b < 240000) turn(); if (now_ms() - b > 5000) printf("settled in %.0f ms%s\n", now_ms() - b, safe_closing() ? ", NOT" : ""); }
     else if (!strcmp(a[0], "vault")) { char *rep = NULL; size_t l; printf("vault %s\n", vc_request_wait(a[1], strlen(a[1]), &rep, &l, 60000) ? "-" : rep); free(rep); }
     else if (!strcmp(a[0], "root") || !strcmp(a[0], "rootclose")) {     /* root by itself: its raw argument, "~" for a line end, with a key that is noise */
         for (char *c = a[1]; *c; c++) if (*c == '~') *c = '\n';
