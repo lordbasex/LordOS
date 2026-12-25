@@ -50,6 +50,8 @@ case $KIND$DEVICE in ext4) ;; *)
 S="$W/Papers.safe" M=/media/$U/Papers
 G=1073741824
 
+# until who writes ($DP) has ended, or nothing more has gone in for so many seconds: a real stick takes its time
+ends_or_waits() { i=0 was=; while kill -0 $DP 2>/dev/null && [ $i -lt "$1" ]; do sleep 1; now=$(df -k --output=used $MQ | tail -1); [ "$now" = "$was" ] && i=$((i + 1)) || i=0; was=$now; done; }
 full() {
 echo "== $KIND: the disk below fills up while it grows"
 F=/media/$U/small Q="/media/$U/small/Full.safe" MQ=/media/$U/Full
@@ -59,16 +61,16 @@ L=loop; [ -z "$DEVICE" ] || L=rw; o=$L; [ $HOLES = 0 ] && o=$L,uid=$(id -u $U),g
 mount -o $o $I $F; [ $HOLES = 1 ] && chown $U: $F
 o=$(e $U "create|$Q|$((2 * G))|$P" "wait|600" die); has "made, when there was room for its maximum" "$o" '"mount"'
 as "head -c 2700M /dev/urandom > $F/ballast"
-"$B/safe-e2e" $U "wait|600000" >/tmp/w.out 2>>$ERR & SP=$!; sleep 1
+"$B/safe-e2e" $U "wait|3600000" >/tmp/w.out 2>>$ERR & SP=$!; sleep 1
 as "head -c 100M /dev/urandom > $MQ/kept; sync $MQ/kept; sha256sum < $MQ/kept > ~/kept.sum"
 as "head -c 1700M /dev/zero > $MQ/much; echo \$? > ~/much" 2>/tmp/much.err & DP=$!
-i=0; while kill -0 $DP 2>/dev/null && [ $i -lt 900 ]; do sleep 0.1; i=$((i + 1)); done
+ends_or_waits 40
 kill -0 $DP 2>/dev/null && pass "who writes waits for room, and isn't told of an error" || { [ $HOLES = 0 ] && grep -q "No space left" /tmp/much.err && pass "who writes is told that it is full" || fail "who writes waits for room" "$(cat /tmp/much.err)"; }
 if kill -0 $DP 2>/dev/null; then echo "      who writes waits: $(cat /run/lordos/safe-room-* 2>/dev/null | tr '\n' ' ')"; else echo "      who writes is told: $(cat /tmp/much.err)"; fi
 echo "      below: $(df -m --output=avail $F | tail -1 | tr -d ' ') MB left; inside: $(df -m --output=avail $MQ | tail -1 | tr -d ' ') MB; its file: $(long "$Q") MB"
 is "what was kept is whole while it is full" "$(sha256sum < $MQ/kept)" "$(cat /home/$U/kept.sum)"
 as "unlink $F/ballast"
-i=0; while kill -0 $DP 2>/dev/null && [ $i -lt 900 ]; do sleep 0.1; i=$((i + 1)); done
+ends_or_waits 90
 kill -0 $DP 2>/dev/null && fail "with room again, who waited goes on or is told" "$(tail -3 $ERR)" || is "with room again, who waited goes on" "$(cat /home/$U/much 2>/dev/null)" "$([ $HOLES = 1 ] && echo 0 || cat /home/$U/much)"
 as "unlink $MQ/much; head -c 200M /dev/urandom > $MQ/after && sync $MQ/after" && pass "and it can be written to again" || fail "and it can be written to again" "$(df -m $F $MQ)"
 kill -9 $SP; wait $SP 2>/dev/null
@@ -103,7 +105,7 @@ fi
 
 echo "== $KIND: filled at full speed"
 BIG=$([ $LESS = 1 ] && echo 2200 || echo 6000)
-"$B/safe-e2e" $U "open|$S|password|$P" "wait|600000" >/tmp/w.out 2>>$ERR & SP=$!
+"$B/safe-e2e" $U "open|$S|password|$P" "wait|3600000" >/tmp/w.out 2>>$ERR & SP=$!
 until_ 100 "grep -q '1 done' /tmp/w.out"
 as "dd if=/dev/zero of=$M/fast bs=4M count=$((BIG / 4)) 2>&1 | tail -1; echo; stat -c %s $M/fast" > /tmp/dd.out
 cat /tmp/dd.out | sed 's/^/      /'
@@ -135,7 +137,7 @@ b=$(echo "$b" | cut -d' ' -f2); [ "${b:-0}" -gt 150 ] || b=150
 upto "the desktop stood still no longer than twice what that disk makes it, ms" "$(echo "$d" | cut -d' ' -f2)" $((b * 2))
 from "it was all copied, in MB" "$(du -m $M/five | cut -f1)" $([ $LESS = 1 ] && echo 900 || echo 3000)
 is "whole" "$(cmp /home/$U/five $M/five && echo same)" same
-"$B/safe-e2e" $U "wait|600000" >/dev/null 2>>$ERR & SP=$!; sleep 2
+"$B/safe-e2e" $U "wait|3600000" >/dev/null 2>>$ERR & SP=$!; sleep 2
 o=$(as "fallocate -l $([ $LESS = 1 ] && echo 700M || echo 9G) $M/reserved 2>&1; echo \$?")
 echo "      another program that reserves more than there is ahead: $(echo "$o" | tr '\n' ' ')"
 as "[ -e $M/reserved ] && unlink $M/reserved"; kill -9 $SP; wait $SP 2>/dev/null
@@ -145,11 +147,11 @@ echo "== $KIND: killed in the middle"
 as "sha256sum < \$HOME/five" > /tmp/five.sum
 for k in 40 41 42 43 44; do
     e $U "open|$S|password|$P" die >/dev/null
-    SAFE_E2E_KILL=$k "$B/safe-e2e" $U "wait|600000" >/dev/null 2>>$ERR & SP=$!
+    SAFE_E2E_KILL=$k "$B/safe-e2e" $U "wait|3600000" >/dev/null 2>>$ERR & SP=$!
     as "dd if=/dev/zero of=$M/more bs=1M count=$([ $LESS = 1 ] && echo 500 || echo 2500) 2>/dev/null; sync $M/more" & DP=$!
     sleep 6; kill -9 $SP; wait $SP 2>/dev/null
-    "$B/safe-e2e" $U "wait|600000" >/dev/null 2>>$ERR & SP=$!
-    i=0; while kill -0 $DP 2>/dev/null && [ $i -lt 600 ]; do sleep 0.1; i=$((i + 1)); done
+    "$B/safe-e2e" $U "wait|3600000" >/dev/null 2>>$ERR & SP=$!
+    i=0; while kill -0 $DP 2>/dev/null && [ $i -lt $([ -n "$DEVICE" ] && echo 6000 || echo 600) ]; do sleep 0.1; i=$((i + 1)); done
     kill -0 $DP 2>/dev/null && fail "root's step $k: who writes goes on" "$(cat /run/lordos/safe-room-* 2>/dev/null)" || pass "root's step $k: who writes goes on, with another session"
     as "unlink $M/more"; kill -9 $SP; wait $SP 2>/dev/null
     is "root's step $k: whole" "$(sha256sum < $M/five)" "$(cat /tmp/five.sum)"
