@@ -563,7 +563,7 @@ mocks (Files, FilesMenu, ShareLink, GetInfo, States); the code is `apps/files/cl
 - **Status**: asked with `cloud.status(paths)` for the rows of the folder shown (at most 400), again on every pushed
   state (at most twice a second). The list view adds a **Status** column at the end in an account's folders; the icon
   and gallery views put a badge at the icon's corner: in the cloud (cloud outline), coming down (ring with the part
-  that arrived), on this computer (check in a circle), kept (filled check), going up (ring), needs attention ("!").
+  that arrived), on this computer (a grey check in a circle), kept (a filled green check; #598), going up (ring), needs attention ("!").
   An answer with the same statuses keeps the one Files has, so the list isn't drawn again twice a second while anything
   moves.
 - **Browsing** (issue #71, docs/CLOUD.md 7.3): a folder of an account is listed from rclone's listing, which the cloud

@@ -4,6 +4,9 @@
 import { createElement as h } from 'react';
 import { View, Text, Image } from '@lordos/runtime';
 import { useTheme } from './theme.js';
+import { Button } from './components.jsx';
+import { cloud } from './cloud.js';
+import { formatBytes } from './system.js';
 import { glyphPixels, ringPixels } from './cloudglyphs.js';
 import { statusGlyph, STATUS_COLOR } from './cloudmodel.js';
 import { t } from './i18n.js';
@@ -19,10 +22,11 @@ export function CloudGlyph({ kind, size = 18, color, pct = null, arrow = null, i
 }
 
 // One file's status (cloud.status() entry), with its label for screen readers and tooltips.
-export function StatusGlyph({ s, size = 18 }) {
+// onAccent: on a selected row, where the grey ones would be lost in the accent color
+export function StatusGlyph({ s, size = 18, onAccent = false }) {
   const g = statusGlyph(s);
   if (!g) return null;
-  return h(View, { title: t(g.key), style: { width: size, height: size } }, h(CloudGlyph, { kind: g.kind, size, pct: g.pct }));
+  return h(View, { title: t(g.key), style: { width: size, height: size } }, h(CloudGlyph, { kind: g.kind, size, pct: g.pct, color: onAccent && STATUS_COLOR[g.kind] === 'dim' ? '#ffffff' : undefined }));
 }
 
 // The badge on an icon in the icon and gallery views: the glyph on a disc of the window's color.
@@ -52,4 +56,29 @@ export function SpaceBar({ parts, height = 6, gap = 0 }) {
   const th = useTheme();
   return h(View, { style: { height, borderRadius: height / 2, overflow: 'hidden', flexDirection: 'row', gap, backgroundColor: th.mode === 'dark' ? '#3a3a42' : '#e2e2e7', direction: 'ltr' } },
     ...(parts || []).filter((p) => p.frac > 0).map((p, i) => h(View, { key: i, style: { width: `${Math.max(0.4, Math.min(100, p.frac * 100))}%`, height, backgroundColor: p.color } })));
+}
+
+// ---- no longer kept: its copies are still here (GitHub #598) ----
+// Stop keeping only takes the pin off: the copies stay until LordOS needs the room. The person is told, and offered to free
+// it now; cloud.free leaves what is open, waiting to go up or kept through another folder, and the answer says so.
+
+// what the offer says under its title: how much is here (when it is known) and what Free Up Space does
+export const unkeptText = (off) => [off.bytes != null ? t('cloud.unkept.still', { size: formatBytes(off.bytes) }) : '', t('cloud.freeUpHint')].filter(Boolean).join(' ');
+// frees and says how it went
+export function freeUp(paths) {
+  const r = cloud.free(paths) || {};
+  const skipped = r.skipped || [], size = formatBytes(r.freed || 0);
+  return skipped.length ? t('cloud.freedSkipped', { size, count: skipped.length }) : t('cloud.freed', { size });
+}
+
+// The offer in a page or a panel, in place of a dialog. off: cloudmodel.js unkept(); onDone(what it freed, in words | null)
+export function UnkeptOffer({ off, onDone, style }) {
+  const th = useTheme();
+  const text = (s, o) => h(Text, { style: { textAlign: 'start', color: th.text, ...o } }, s);
+  return h(View, { accessibilityRole: 'group', accessibilityLabel: t('cloud.unkept.title'), style: { gap: 6, ...style } },
+    text(t('cloud.unkept.title'), { fontSize: 13, fontWeight: 600 }),
+    text(unkeptText(off), { fontSize: 12, color: th.textDim, lineHeight: 1.4 }),
+    h(View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } },
+      h(Button, { small: true, label: t('cloud.unkept.notNow'), onClick: () => onDone(null) }),
+      h(Button, { small: true, primary: true, final: true, label: t('cloud.freeUp'), onClick: () => onDone(freeUp(off.paths)) })));
 }

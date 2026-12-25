@@ -69,17 +69,21 @@ static void snap_free(Snap *s) {
 
 static int queued(const Snap *s, const char *rel) { for (int i = 0; i < s->nq; i++) if (s->q[i] && !strcmp(s->q[i], rel)) return 1; return 0; }
 
+/* rclone's own word on a cached file: 0; -1 it has none; META_UNREAD there is one that doesn't read. rclone empties the
+ * file and writes it again, so that is also what a file being changed right now looks like: whatever may drop a copy takes
+ * it for a change not uploaded */
+#define META_UNREAD (-2)
 static int read_meta(const char *id, const char *rel, CloudMeta *m) {
     char p[PATH_MAX * 2];
     cl_pf(p, sizeof p, "%s/vfsMeta/%s/%s", cl_cache, id, rel);
     int fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
-    if (fd < 0) return -1;
+    if (fd < 0) return errno == ENOENT ? -1 : META_UNREAD;
     char b[65536];
     ssize_t n = read(fd, b, sizeof b - 1);
     close(fd);
-    if (n <= 0) return -1;
+    if (n <= 0) return META_UNREAD;
     b[n] = 0;
-    return cloud_meta_parse(b, (size_t)n, m);
+    return cloud_meta_parse(b, (size_t)n, m) ? META_UNREAD : 0;
 }
 
 /* ---- the files this user's programs have open under ~/Cloud ---- */
@@ -149,7 +153,7 @@ int cf_open_count(const char *name) {
 /* the candidate for eviction that rel is */
 static void judge(const Snap *s, const OpenSet *o, const char *rel, CloudCand *c, CloudMeta *m) {
     memset(c, 0, sizeof *c);
-    int have = !read_meta(s->id, rel, m);
+    int r = read_meta(s->id, rel, m), have = !r;
     if (!have) memset(m, 0, sizeof *m);
     char full[PATH_MAX * 2], data[PATH_MAX * 2];
     cl_pf(full, sizeof full, "%s/%s/%s", cl_root, s->name, rel);
@@ -158,7 +162,7 @@ static void judge(const Snap *s, const OpenSet *o, const char *rel, CloudCand *c
     c->bytes = !lstat(data, &st) && S_ISREG(st.st_mode) ? (long long)st.st_blocks * 512 : 0;
     c->atime = have ? m->atime : 0;
     c->kept = cloud_kept((const char *const *)s->keep, s->nkeep, rel);
-    c->dirty = have && m->dirty;
+    c->dirty = r == META_UNREAD || (have && m->dirty);
     c->queued = queued(s, rel);
     c->open = open_has(o, full) || (s->mounted && have && m->atime >= 0 && time(NULL) - m->atime < HANDLE_HOLD_S);
 }
@@ -168,7 +172,8 @@ static long long evict(const Snap *s, const char *rel) {
     CloudMeta m;
     char meta[PATH_MAX * 2], data[PATH_MAX * 2];
     /* again, right before: a write may have started since the choice */
-    if (!read_meta(s->id, rel, &m) && m.dirty) return -1;
+    int r = read_meta(s->id, rel, &m);
+    if (r == META_UNREAD || (!r && m.dirty)) return -1;
     cl_pf(meta, sizeof meta, "%s/vfsMeta/%s/%s", cl_cache, s->id, rel);
     cl_pf(data, sizeof data, "%s/vfs/%s/%s", cl_cache, s->id, rel);
     struct stat st;

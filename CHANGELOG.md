@@ -114,6 +114,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Changed
 
+- **Cloud: a copy that is just here is no longer marked in green (#598).** A folder no longer kept on this computer went on with green checks on its files,
+  as if they were still in sync. Green is now only for what is kept; a copy that can be freed at any time has a grey check.
+  - When you stop keeping a file or a folder, LordOS says that its copies are still here, with their size, and offers Free Up Space
+    or Not Now: in Files' menu, in Get Info and in Settings → Cloud. Nothing is freed unless you say so.
+
 - **Files: Refresh (#602).** A ↻ next to New Folder, Refresh in the View menu and in the menu of the empty space, ❖R, Ctrl+R and F5 list
   the folder again now, with the unfolded ones; the selection and the scroll stay. For what another computer has just put in a network
   or cloud folder, which showed by itself after 5 seconds on a network share and up to 5 minutes later with some cloud
@@ -132,6 +137,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Cloud: Free Up Space leaves a copy whose record it can't read.** rclone writes that record again each time a file changes; read at that
+  moment it looked empty, and the copy could be taken for one with nothing left to upload. Found while working on #598.
 - **Files: inside an unfolded folder, Shift and the arrows selected something else, and Delete took it (#600).** In the list view, with a
   folder unfolded and a file of it selected, Shift+↓ added the first folder of the list, one more with each press; Shift + click on
   another file of it selected nothing. Whatever was selected there is what Delete, Cut or Copy then took, though nobody had chosen it. The

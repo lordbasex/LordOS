@@ -34,6 +34,9 @@ El explorador de archivos.
 - **Actualizar** (❖R, F5 o la ↻ al lado de Carpeta nueva): vuelve a listar la carpeta en el momento, para ver lo que
   otra computadora acaba de poner en una carpeta de red o de la nube. En un servidor abierto con sftp, ftp o WebDAV
   puede tardar igual hasta 5 minutos.
+- **Carpetas de la nube:** la marca verde es lo que se conserva en esta computadora; la gris, una copia que LordOS puede
+  quitar cuando necesita lugar. Al dejar de conservar algo, LordOS ofrece **Liberar espacio** con las copias que siguen
+  en el equipo; lo que todavía no subió se queda.
 - **Ocultos:** ❖⇧. los muestra.
 
 ## Atajos

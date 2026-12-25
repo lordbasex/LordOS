@@ -33,6 +33,9 @@ O gerenciador de arquivos.
 - **Etiquetas coloridas:** botão direito → uma etiqueta. Depois elas aparecem na barra lateral.
 - **Atualizar** (❖R, F5 ou o ↻ ao lado de Nova pasta): lista a pasta de novo na hora, para ver o que outro computador acabou
   de colocar numa pasta de rede ou da nuvem. Num servidor aberto com sftp, ftp ou WebDAV ainda pode levar até 5 minutos.
+- **Pastas da nuvem:** a marca verde é o que fica neste computador; a cinza, uma cópia que o LordOS pode remover quando
+  precisa de espaço. Ao deixar de manter algo, o LordOS oferece **Liberar espaço** para as cópias que continuam aqui; o que
+  ainda não subiu fica.
 - **Ocultos:** ❖⇧. mostra.
 
 ## Atalhos

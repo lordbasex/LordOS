@@ -1860,6 +1860,10 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-refresh-scene (apps/files/refresh.js, #602)" node tests/menubar_test.mjs files_refresh_scene.mjs
     else skip "files-refresh-scene" "node and the repository's node_modules (npm install)"; fi
+    # a Cloud folder no longer kept: its copies are offered to be freed, never freed by themselves (GitHub #598)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-unkeep-scene (apps/files/cloud.jsx, #598)" node tests/menubar_test.mjs files_unkeep_scene.mjs
+    else skip "files-unkeep-scene" "node and the repository's node_modules (npm install)"; fi
     # Files' split view: F3, Tab between the panes, a folder opened in one pane only, F5/F6 into the other pane's folder
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-split-scene (apps/files/splitmodel.js, splitpane.jsx)" node tests/menubar_test.mjs files_split_scene.mjs

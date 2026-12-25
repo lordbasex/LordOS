@@ -33,6 +33,8 @@ The file manager.
 - **Color tags:** right-click → a tag. They then show in the sidebar.
 - **Refresh** (❖R, F5 or the ↻ next to New Folder): lists the folder again now, for what another computer has just put in a
   network or cloud folder. On a server opened with sftp, ftp or WebDAV it can still take up to 5 minutes.
+- **Cloud folders:** a green check marks what is kept on this computer; a grey one, a copy that LordOS can remove when it needs
+  room. When you stop keeping something, LordOS offers **Free Up Space** for the copies still here; what hasn't gone up yet stays.
 - **Hidden files:** ❖⇧. shows them.
 
 ## Shortcuts

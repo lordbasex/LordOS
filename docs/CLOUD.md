@@ -301,10 +301,18 @@ In Files every file of a cloud account has a status, as a small glyph in the ico
 |---|---|---|
 | In the cloud | cloud outline | listed, nothing on this computer |
 | Downloading | cloud with arrow down and a progress ring | coming down because it was opened or kept |
-| On this computer | check in a circle outline | in the cache, can be freed |
-| Kept on this computer | check in a filled circle | pinned: never freed automatically, synced |
+| On this computer | check in a circle outline, grey (green until 0.8.10.6, #598) | in the cache, can be freed |
+| Kept on this computer | check in a filled circle, the only green one | pinned: never freed automatically, synced |
 | Uploading | arrow up with progress | changed here, going up |
 | Error | exclamation | the last upload or download failed; Get Info says why |
+
+**No longer kept** (GitHub #598): Stop Keeping only takes the pin off; the copies stay until LordOS needs the room. LordOS says so,
+with how much is still here (`keptSizes`), and offers **Free Up Space** or **Not Now**: a dialog from Files' menu, where Enter is Not Now,
+and a line in Get Info and in the account's page (its list of kept folders and "How to use it"). Nothing is freed unless the
+person says so, and nothing is offered when nothing stops being kept (a folder kept through one above it) or nothing is
+here (`unkept` in `sdk/cloudmodel.js`). Free Up Space leaves what is open, waiting to go up or kept, and says how many. It
+also leaves a copy whose record (`vfsMeta`) doesn't read: rclone empties that file and writes it again, so it may be a file
+being changed at that moment (`META_UNREAD` in `cloud_files.c`); before, it was taken for one with nothing to upload.
 
 A folder's glyph says what happens inside it: going up, coming down, kept, or in the cloud. A kept folder whose files are
 still coming down keeps the "coming down" glyph until all of them are here (0.8.8.7, #71): before, it showed kept each
