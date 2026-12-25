@@ -18,3 +18,13 @@ export function revealOffset(box, viewH, offset) {
   if (box.y >= at && box.y + box.h <= at + viewH) return null;
   return Math.max(0, Math.round(box.y - (viewH - box.h) / 2));
 }
+
+// Where the view scrolls so the item the keys moved to (its box as above) is in sight: just enough, so the list goes on
+// line by line under a held arrow; null when it already is. first: nothing is above it, so the very top.
+export function followOffset(box, viewH, offset, { first = false, margin = 4 } = {}) {
+  if (!box || !(viewH > 0) || !(box.h >= 0)) return null;
+  const at = offset > 0 ? offset : 0;
+  const top = first ? 0 : Math.max(0, Math.round(box.y - margin)), end = Math.round(box.y + box.h + margin);
+  if (top < at || end - top > viewH) return top === at ? null : top;
+  return end > at + viewH ? end - viewH : null;
+}

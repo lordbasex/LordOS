@@ -3696,7 +3696,7 @@ char *cloud_website(const char *id) {
 }
 
 char *cloud_status(const char *const *paths, int n) { return cf_status(paths, n); }
-void  cloud_browse(const char *path) { if (started) cf_browse(path); }
+void  cloud_browse(const char *path, int force) { if (started) cf_browse(path, force); }
 char *cloud_free(const char *const *paths, int n) { return cf_free(paths, n); }
 
 void cloud_keep(const char *const *paths, int n, int keep) {

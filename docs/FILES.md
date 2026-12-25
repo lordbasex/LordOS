@@ -82,7 +82,20 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
 - **Group** by kind (folders first), date (today, 7 days, 30 days, this year, older) or size, and
   **sort** by name (natural: «2» before «10»), kind, date or size. Folders go first. Recents and
   the Trash go by date.
-- **Selection:** click, ❖/Ctrl+click, ⇧+click (range), ❖A, and typing the start of a name.
+- **Selection:** click, ❖/Ctrl+click, ⇧+click (range), ❖A, and typing the start of a name. The arrows, Home, End, typing
+  and every range go over the rows on the screen: in the list, those of an unfolded folder too; in the column view, one
+  column's. ⇧ selects exactly what is between where the range started and the item the keys are on, so the opposite arrow
+  takes items back. Before 0.8.10.6 they looked only at the folder's own items, so inside an unfolded folder ⇧↓ selected
+  folders nobody had chosen (GitHub #600). A click on one of several selected items leaves only that one, on release, since
+  they may be dragged. A folder selected together with items inside it is copied, moved or deleted once. The rules are in
+  `apps/files/selmodel.js` (pure; `server/tests/files_selection_test.mjs`, `files_selection_scene.mjs`).
+- **The keys keep their item in sight** (GitHub #484): the list, the icons or the column scrolls just enough when an arrow, Home,
+  End or typing moves to an item out of sight, at every repeat of a held key and in a folder of any size (`followOffset` in
+  `apps/files/reveal.js`, `useFollow` in `marqueeview.jsx`). Before 0.8.10.6 only the selection moved, so past the last visible
+  row ↓ seemed to do nothing. Headless scene: `tests/app_scene_headless.sh files_keyscroll_scene`.
+  An arrow held down is applied once a frame, all its repeats together (`heldSteps` in `selmodel.js`): drawing the list for each one starved
+  the screen where that takes longer than the repeat. Another key, a click or a menu before that frame drops what is pending, so Delete and
+  Enter act on the item that is shown as selected.
 - **Rename in place** (Enter or F2): the name is selected and what you type replaces it
   (`TextInput selectAll`, new in the SDK). Tags follow the file. A **slow second click** on the name of the selected
   item starts it too (in the icon, list and column views): the item is already the only one selected, the second click
@@ -550,7 +563,7 @@ mocks (Files, FilesMenu, ShareLink, GetInfo, States); the code is `apps/files/cl
 - **Status**: asked with `cloud.status(paths)` for the rows of the folder shown (at most 400), again on every pushed
   state (at most twice a second). The list view adds a **Status** column at the end in an account's folders; the icon
   and gallery views put a badge at the icon's corner: in the cloud (cloud outline), coming down (ring with the part
-  that arrived), on this computer (check in a circle), kept (filled check), going up (ring), needs attention ("!").
+  that arrived), on this computer (a grey check in a circle), kept (a filled green check; #598), going up (ring), needs attention ("!").
   An answer with the same statuses keeps the one Files has, so the list isn't drawn again twice a second while anything
   moves.
 - **Browsing** (issue #71, docs/CLOUD.md 7.3): a folder of an account is listed from rclone's listing, which the cloud
@@ -607,6 +620,20 @@ A file downloaded, or made by the Terminal or another app, appears in the folder
   `fs.listAsync` every 3 s (5 s on a share) and redrawn only when names, sizes or dates changed; each tick tries to
   watch it again. A Cloud account's folder is not polled here (its once-a-minute listing from rclone stays). Deeper
   columns and unfolded folders that don't fit are listed again only with the shown folder.
+### Refresh (in development, GitHub #602)
+
+The ↻ next to New Folder, Refresh in the View menu and in the menu of the empty space, ❖R or Ctrl+R, and F5 (with the split view on,
+F5 copies to the other pane, as before) list the shown folder again now, with the list's unfolded folders and the column view's
+(at most 16). The last listing stays until the new one is in, so the selection and the scroll stay. For a Cloud account the
+provider is asked first (`cloud.browse(path, true)`, `docs/CLOUD.md` 7.3); a network share is listed again as every 5 seconds.
+**What it can't reach.** Network shares (SMB): what another computer writes through the share shows at once, but a file made on the
+server itself, not through SMB, took 30 to 60 s against Samba, with Refresh or without: the kernel answers from its own copy of the
+folder (`dir_cache_timeout`, 30 s). Servers opened with sftp, ftp or WebDAV: their `rclone mount` keeps a folder's listing for 5 minutes
+(its default) and nothing in LordOS asks it to forget it yet.
+While one runs, another press does nothing, and past 0.2 s the button shows a spinner. A narrow window has it only in the menus;
+the Network page's ↻ looks for computers again. The rules are in `apps/files/refresh.js` (`server/tests/files_refresh_test.mjs`,
+`files_refresh_scene.mjs`).
+
 ## Split view (since 0.8.10.3)
 
 F3 or View → Split View shows two panes side by side in one window (`apps/files/splitmodel.js`, `splitpane.jsx`).
@@ -646,6 +673,7 @@ F3 or View → Split View shows two panes side by side in one window (`apps/file
 | ❖N / ❖T / ❖W | New window / new tab / close tab |
 | Ctrl+Tab, ⇧Ctrl+Tab | Next / previous tab |
 | ❖1 ❖2 ❖3 ❖4 | Icons / list / columns / gallery |
+| ❖R, Ctrl+R, F5 | Refresh (F5 with the split view on: copy to the other pane) |
 | Ctrl + / Ctrl − / Ctrl 0, Ctrl + wheel | Zoom in / out / actual size (icons and list) |
 | ❖[ / ❖] / ❖↑ | Back / forward / enclosing folder |
 | ❖↓ or double click | Open |

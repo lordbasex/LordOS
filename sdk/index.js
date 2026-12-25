@@ -325,7 +325,7 @@ export { backup, useBackup, backupStatus } from './backup.js';   // Backups (doc
 export { backupItemState, backupMenu } from './backupstatusmodel.js';   // Backups' item in the bar (backupstatus.jsx)
 export { cloud, useCloud, cloudState } from './cloud.js';        // Cloud (docs/CLOUD.md)
 export * as cloudModel from './cloudmodel.js';
-export { CloudGlyph, StatusGlyph, StatusBadge, UsageRing, AccountBadge, SpaceBar } from './cloudui.jsx';
+export { CloudGlyph, StatusGlyph, StatusBadge, UsageRing, AccountBadge, SpaceBar, UnkeptOffer, unkeptText, freeUp } from './cloudui.jsx';
 export { cleaner } from './cleaner.js';   // Cleaner (docs/CLEANER-ARCHITECTURE.md)
 export { statusWord } from './cleanerstatus.jsx';
 export { androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, androidTurnOnSize, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, setAndroidGamepads, setAndroidGamepadSwap, androidGamepadsPresent, androidPrefs, setAndroidPrefs, ANDROID_PACKAGE, restartAndroid, androidNetRow, androidGpuPlan, setAndroidGpu, retryAndroidGpu } from './androidsys.js';
@@ -814,7 +814,7 @@ export { DesktopStyleThumb, SketchThumb, knownStyleTheme } from './stylethumb.js
 // A theme's own pointer (0.8.9, Workspaces): the default arrow as a rounded tip in its accent colour ('#RRGGBB'),
 // or null for LordOS's black arrow. Only the default pointer changes. startShell puts the black one back for every theme.
 // Style packs and app skins (part 4 of the community-themes plan, docs/THEMES-GUIDE.md "Style packs" and "App skins")
-export { registerStylePack, registerAppSkins, useStylePack, useStyleParts, stylePack, PackIcon, usePackHas, useSkin, useSkinned, SkinRegion, SkinHeader, useThemeFont, applyPack } from './appskins.jsx';
+export { registerStylePack, registerAppSkins, useStylePack, useStyleParts, stylePack, PackIcon, usePackHas, useSkin, useSkinned, useSkinDraws, SkinRegion, SkinHeader, useThemeFont, applyPack } from './appskins.jsx';
 export { APP_REGIONS, STYLE_PARTS, SOUND_EVENTS, TOOLBAR_ICONS, partOn, partPatch, packParts, commandBar, pickCommand, listPane, pickItem } from './appskinmodel.js';
 export const setPointerAccent = (color) => { try { return !!lord.input?.pointerAccent?.(color || null); } catch (e) { return false; } };
 export { HandsDenyScope, HandsDenyContext, useHandsDenyScope, scopeOf, strongerDeny, scopeProps, DenyView } from './handsscope.js';

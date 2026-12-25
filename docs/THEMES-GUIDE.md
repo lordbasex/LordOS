@@ -768,7 +768,7 @@ The view model (`apps/files/skinmodel.js`, `filesViewModel`):
 - `actions`: `back()`, `forward()`, `up()`, `goPlace(id)`, `goCrumb(index)`, `goAddress(text)` (`~`, `~/…`, an absolute
   path or one under the folder shown; false and a status message when there is no folder there), `open(key)`,
   `openSelection()`, `select(key, { add, range })`, `selectAll()`, `clearSelection()`, `menu(key | null, event)` (Files'
-  context menu at the event's place), `newFolder()`, `rename(key?)`, `renameChange(text)`, `renameCommit()`,
+  context menu at the event's place), `newFolder()`, `refresh()` (since 0.8.10.6: Files' ↻), `rename(key?)`, `renameChange(text)`, `renameCommit()`,
   `renameCancel()`, `copy()`, `cut()`, `paste()`, `cancelJob()`, `trash()`, `duplicate()`, `info()`, `quickLook()`, `terminal()`,
   `emptyTrash()`, `setView(view)`, `sortBy(by)`, `zoom(±1)`, `search(text)`, `newWindow()`, and for the split view
   `toggleSplit()`, `switchPane()`, `copyToOther()`, `moveToOther()` (F3, Tab, F5, F6 in Files). The object stays the same

@@ -946,6 +946,8 @@ static void t_browse(void) {
     CHECK(cloud_browse_due(now - 300 * 1000, now, 0, 0));
     CHECK(!cloud_browse_due(now - 3000 * 1000, now, 1, 0));
     CHECK(!cloud_browse_due(now - 3000 * 1000, now, 0, 1));
+    /* Refresh (GitHub #602): at once, then not again for 5 seconds */
+    CHECK(cloud_ask_due(-1, now) && !cloud_ask_due(now, now) && !cloud_ask_due(now - 4999, now) && cloud_ask_due(now - 5000, now));
     /* keys: account, mount and folder all count, and their bounds */
     unsigned long long k = cloud_seen_key("c1", 1, "a/b");
     CHECK(k == cloud_seen_key("c1", 1, "a/b"));

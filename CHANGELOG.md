@@ -114,6 +114,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Changed
 
+- **Cloud: a copy that is just here is no longer marked in green (#598).** A folder no longer kept on this computer went on with green checks on its files,
+  as if they were still in sync. Green is now only for what is kept; a copy that can be freed at any time has a grey check.
+  - When you stop keeping a file or a folder, LordOS says that its copies are still here, with their size, and offers Free Up Space
+    or Not Now: in Files' menu, in Get Info and in Settings → Cloud. Nothing is freed unless you say so.
+
+- **Files: Refresh (#602).** A ↻ next to New Folder, Refresh in the View menu and in the menu of the empty space, ❖R, Ctrl+R and F5 list
+  the folder again now, with the unfolded ones; the selection and the scroll stay. For what another computer has just put in a network
+  or cloud folder, which showed by itself after 5 seconds on a network share and up to 5 minutes later with some cloud
+  providers. A cloud provider is asked at most once every 5 seconds per folder. Two cases still take longer: a file made on a
+  network share (SMB) server itself, not through the share, up to a minute, and servers opened with sftp, ftp or WebDAV, up to 5 minutes.
+  With the split view on, F5 still copies to the other pane.
+
 - **The Imager's GitHub workflow pins its actions by commit**, as the hardware report's already did (#635). No published download has
   come from that workflow: they are built in the container of docs/IMAGER.md.
 
@@ -125,6 +137,25 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Cloud: Free Up Space leaves a copy whose record it can't read.** rclone writes that record again each time a file changes; read at that
+  moment it looked empty, and the copy could be taken for one with nothing left to upload. Found while working on #598.
+- **Files: inside an unfolded folder, Shift and the arrows selected something else, and Delete took it (#600).** In the list view, with a
+  folder unfolded and a file of it selected, Shift+↓ added the first folder of the list, one more with each press; Shift + click on
+  another file of it selected nothing. Whatever was selected there is what Delete, Cut or Copy then took, though nobody had chosen it. The
+  arrows, Shift, Home, End, typing a name and Shift + click now go over the rows on the screen, in every view:
+  - In the list, an unfolded folder's items count like any other row. In the column view the keys stay in the column of the
+    selected item, and what they land on opens beside it.
+  - Shift selects exactly what is between where it started and where you are, so the opposite arrow takes items back. Before, it only added.
+  - A click on one of several selected items leaves only that one. Before, all stayed selected.
+  - A folder selected together with items inside it is copied, moved, duplicated, compressed or sent to the Trash once.
+  - In the icon view ↑ and ↓ follow the real lines, with groups and a shorter last line too. In the gallery every selected item is marked.
+- **Files: ↓ seemed to stop working at the last visible row (the Files part of #484).** The selection went on, but the list didn't scroll
+  with it. The arrows, Home, End and typing a name now keep the item in sight in the list, icon and column views, with a key held
+  down and in folders of any size too. The rest of #484, ↓ in web browsers, isn't part of this.
+  - A held arrow also no longer blocks a slow computer. Files drew the whole list for each repeat of the key; where that takes longer than
+    the repeat (33 ms), nothing was drawn while the key was down, and after 10 s LordOS stopped Files' work and drew the desktop again. The
+    repeats are now counted and applied once a frame: 100 waiting repeats held the screen for 5.9 s, now for 6 ms. If another key comes before
+    they are drawn they are dropped, so Delete takes what you see selected.
 - **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
   sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
   Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty
