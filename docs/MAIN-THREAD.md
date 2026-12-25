@@ -342,10 +342,47 @@ catalog), or, when the main thread must keep deciding it itself, read once first
 the main thread finds the kernel's caches full. Never an `fsync` on the main thread for something the end of the
 session already waits for.
 
+## Backups and a slow disk (in development, after 0.8.10.4)
+
+The maintainer's desktop stood still for 15.8 s and 27.7 s right after signing in: `stall: 27660.2 ms call backup.status`,
+the first call of the session. Backups go to a mechanical disk with 39 snapshots of about 587,000 hard-linked files, and
+other programs were reading it. Two things together:
+
+- the backup thread held its mutex while it read that disk (`encryption.json`, then the list of snapshots, one `lstat`
+  each), at nice 19 and with idle I/O, so everybody else's reads went first; `backup_status_json`, on the main thread,
+  waited for the mutex: a priority inversion on the thread that draws the desktop;
+- `backup_status_json` itself called `stat` and `statvfs` on the destination, and so did the list, a folder's listing, a
+  new destination and a restore's target: a sleeping disk or a dead mount holds those as long as it likes.
+
+`sdk/backup.js` asks for the status while the theme loads, so with a destination chosen it could happen at any sign-in
+since the first release (0.8.0). Now nothing of Backups reads a disk on the main thread and the mutex is never held across
+one (docs/SYSTEM.md, "Scheduling, priority and battery"); until the disk answers, Backups says "Checking the disk…".
+
+A whole headless session on a disk that takes 4 s for every read and write (dm-delay, nothing of it cached;
+`tests/backup_slowdisk_vm.sh` in a virtual machine), while a client keeps asking lord-server's main thread for something that
+needs no disk. The slowest answer is how long the desktop stood still:
+
+| | Before | After |
+|---|---|---|
+| Sign-in: the first answer after lord-server starts | 16.7 s | 1.0 s (the session starting) |
+| Sign-in, the seconds after it | 23 ms | 15 ms |
+| A backup | 1.4 s | 0.29 s |
+| A restore | 20.4 s | 0.12 s |
+| A disk that never answers | still stopped after 4 minutes | 85 ms |
+| The disk pulled out | not reached | 17 ms |
+
+Each answer includes starting the client's process, on a computer that was busy with other work (load 22 to 26 on 20 threads); the
+stall detector logged nothing over 100 ms in the runs after the change.
+
+The rule it leaves: **a mutex the main thread takes guards memory, and nobody holds it while waiting** for a disk, a bus, the
+network or the log. A lowest-priority thread makes it worse: whoever it keeps waiting inherits its place in the queue.
+`tests/backup_disk_test.c` checks that rule on every call instead of measuring time, and can be copied for another module.
+
 ## What remains
 
 - Opening the Store builds its first page (about 1000 nodes) in one run of about 200 ms.
-- The first `media.hwDecode` of a boot (~65 ms, once, at the session's start; "Other apps" above).
+- The first `media.hwDecode` of a boot (~65 ms, once, at the session's start; "Other apps" above; 305 ms on the
+  maintainer's PC, in three sign-ins of December 2026).
 - (0.8.10.5) QuickJS's garbage collection of the whole heap stops the main thread: in a session with a heap of 117 MB it is the
   likely cause of the lines with no JavaScript stack (994 of the 6,394 JavaScript lines of eight hours, 116 ms each in the median); not measured apart yet.
 - (0.8.10.5) The Store reads the Android apps' catalog in one run once per session: 110 to 280 ms in `lord.android.store.catalog`

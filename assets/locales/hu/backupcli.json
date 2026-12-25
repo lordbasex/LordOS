@@ -14,6 +14,7 @@
   "help.battery": "a mentések szüneteltetése, amíg a számítógép akkumulátorról üzemel",
   "help.unlock": "a titkosított mentések jelmondatának megadása erre a munkamenetre; --create bekapcsolja a titkosítást egy mentések nélküli célon",
   "help.lock": "a jelmondat elfelejtése, amíg újra meg nem adják",
+  "help.check": "megfelelően titkosítottak-e a titkosított mentések? Megvárja a feloldás utáni ellenőrzést (1-es kilépési kód, ha valami hibás)",
   "help.backup": "BACKUP egy mentés neve (2026-11-29-101500), „latest”, vagy egy név eleje, ha csak egy egyezik.",
   "help.path": "PATH a saját mappája egy fájlja vagy mappája: ahhoz viszonyítva, ~/… vagy a teljes útvonal.",
   "help.session": "Mindent a futó LordOS-munkamenete végez, ahogy a Biztonsági mentések alkalmazás is. Munkamenet nélkül a status, list, ls és exclude list módosítás nélkül olvassa a célt.",

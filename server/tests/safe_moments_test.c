@@ -150,6 +150,8 @@ static void loop(int root) { safe_dispatch(); if (root && nq) root_does(reply); 
 /* everything there is to do is done; the time is the real one, so whatever is asked again later is waited for */
 static void quiet(void) { int still = 0; for (double e = now_ms() + 4000; still < 12 && now_ms() < e;) { safe_tick(now_ms()); loop(1); still = nq || safe_closing() ? 0 : still + 1; } }
 static int is_open(void) { return K->n; }
+/* its choices can be set: it is known. The thread that reads them (an earlier session's safe) may not have had a CPU yet, and quiet() doesn't see it: waited for */
+static int known(const char *path, int sl, int lk, int idle) { int k = 0; for (double e = now_ms() + 4000; !(k = safe_set_closing(path, sl, lk, idle)) && now_ms() < e;) { safe_tick(now_ms()); loop(1); } return k; }
 static int ask(int what, const char *path) { SafeSecret s = { "password", "correct horse", 13 }; SafeReq r = { .what = what, .path = path, .password = what == SAFE_CREATE, .size = 1024.0 * 1024 * 1024, .way = what == SAFE_OPEN ? "password" : NULL, .secret = &s, .nsecret = what != SAFE_CLOSE }; return safe_request(&r); }
 
 #define BAD(...) do { printf("FAIL %s, step %s, %s, %s, choices %s%s%s: ", RN[req], SN[step], EN[end], MN[mom], sl ? "sleep " : "", lk ? "lock" : "", sl || lk ? "" : "none"); printf(__VA_ARGS__); puts(""); printf("%s", log_); return 1; } while (0)
@@ -162,7 +164,7 @@ static int one(int req, int step, int end, int mom, int sl, int lk) {
     if (req == R_EARLIER) { ending = E_OK; if (open_it(file)) return 2; ending = end; if (step == S_V) gate = 1; }
     if (safe_start(say)) return 2;
     /* where the request is */
-    if (req == R_EARLIER) { if (step == S_V) UNTIL(in_vault, 0); else quiet(); }
+    if (req == R_EARLIER) { if (step == S_V) UNTIL(in_vault, 0); else { quiet(); known(file, sl, lk, mom == M_IDLE ? 5 : 0); } }
     else {
         if (req == R_EJECT) { const int e = ending; ending = E_OK; const int o = ask(SAFE_OPEN, file); UNTIL(ended(o), 1); ending = e; spoiled = 0; }
         else gate = step == S_V;
@@ -196,7 +198,7 @@ static int one(int req, int step, int end, int mom, int sl, int lk) {
     UNTIL(ended(id), 1);
     if (!ended(id)) BAD("it never ended");
     quiet();
-    if (mom == M_IDLE) { for (double t = now_ms(), x = 0; x <= 420000; x += 60000) { safe_tick(t + x); for (int i = 0; i < 8; i++) loop(1); } quiet(); closes = 1; }
+    if (mom == M_IDLE) { if (req == R_EARLIER) known(file, sl, lk, 5); for (double t = now_ms(), x = 0; x <= 420000; x += 60000) { safe_tick(t + x); for (int i = 0; i < 8; i++) loop(1); } quiet(); closes = 1; }
     if (safe_closing()) BAD("something waits for ever: %d", safe_closing());
     /* in use when it was asked to close: it stays, and that is said */
     const int busy = end == E_BUSY && spoiled;
@@ -205,7 +207,7 @@ static int one(int req, int step, int end, int mom, int sl, int lk) {
     /* and what is open is known: with its choices, and the next sleep closes it. (A program has ended by now) */
     if (is_open()) {
         ending = E_OK;
-        if (!safe_set_closing(path, 1, 1, 0)) BAD("open, and not known");
+        if (!known(path, 1, 1, 0)) BAD("open, and not known");
         char *j = safe_list_json();
         if (!strstr(j, path)) BAD("open, and not listed: %s", j);
         free(j);
@@ -226,7 +228,7 @@ static int next_session(int mom, int sl, int lk) {
     quiet();
     const int closes = mom == M_KILLED_LOCK ? lk : sl;
     if (had && closes && is_open()) { printf("FAIL the next session: still open\n%s", log_); return 1; }
-    if (is_open()) { char at[PATH_MAX]; snprintf(at, sizeof at, "%s", K->open[0].file); safe_set_closing(at, 1, 1, 0); safe_moment("sleep"); quiet(); if (is_open()) { printf("FAIL the next session: not known\n%s", log_); return 1; } }
+    if (is_open()) { char at[PATH_MAX]; snprintf(at, sizeof at, "%s", K->open[0].file); known(at, 1, 1, 0); safe_moment("sleep"); quiet(); if (is_open()) { printf("FAIL the next session: not known\n%s", log_); return 1; } }
     return 0;
 }
 

@@ -336,6 +336,9 @@ try:
     r = cli("unlock", "--passphrase-stdin", stdin="whatever\n")
     check(r.returncode == 1, "unlock of an unencrypted destination fails (from stdin)")
 
+    r = cli("check")
+    check(r.returncode == 1 and "not encrypted" in r.stderr, "check of an unencrypted destination says so")
+
     print("\n-- encrypted backups")
     r = cli("dest", DISK2)
     check(r.returncode == 0, "another disk")
@@ -352,8 +355,12 @@ try:
     check(len(enc) >= 1 and plain == 1, "on the disk, a.txt is there and its bytes are not readable (%s)" % enc)
     rc, docs = cj("ls", "latest", "Documents")
     check(rc == 0 and any(e["name"] == "a.txt" and e["size"] == len(A) for e in docs or []), "ls gives the real sizes")
+    r = cli("check")
+    check(r.returncode == 0 and "are right" in r.stdout, "check: the encrypted backups are right, exit 0")
     r = cli("lock")
     check(r.returncode == 0, "lock")
+    r = cli("check")
+    check(r.returncode == 4, "check while locked: exit 4")
     rc, s = cj("status")
     check(rc == 0 and s["locked"] is True, "status: locked")
     r = cli("now", "--wait")

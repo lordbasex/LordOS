@@ -110,6 +110,49 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **The desktop no longer freezes after signing in while the backup disk is busy.** It stood still for 16 to 28 seconds with
+  Backups on a mechanical disk that something else was reading. It could happen since 0.8.0 to anybody with a backup disk.
+  - Everything the desktop asks Backups is answered at once from what is already known; the disk is read apart, and the
+    page changes when it answers. This covers the state, the list of backups, their folders, choosing a destination and
+    starting a restore, also from `lordos-backup`. A disk that never answers no longer holds anything else, and another one can be
+    chosen meanwhile.
+  - Until the disk answers, Backups, its item in the bar and `lordos-backup status` say "Checking the disk…", not "not
+    connected" nor "No backups yet".
+  - Changing the schedule or an exclusion works with the backup disk unplugged; it was refused.
+  - Choosing another destination, or Stop Using, while a backup copies stops that backup. It went on, and the new destination
+    was then said to have it, which put off its first backup.
+- **Encrypted backups are never written unencrypted.** Since 0.8.0, when `encryption.json` on the backup disk couldn't be read, was
+  empty or was missing, a backup could be copied in the clear next to the encrypted ones, even with them unlocked.
+  - In any doubt no backup is made and nothing is restored, and Backups says why. A disk whose backups are encrypted is remembered
+    as such.
+  - Pressing Lock, or choosing another destination, while an encrypted backup was being made wiped the key it was using: the
+    files still to be copied were encrypted with an empty key, so they couldn't be restored and weren't protected. A backup now
+    keeps its key to the end.
+  - **If you use encrypted backups, look at them once.** Open Backups, unlock them, and wait for the check that runs by itself; or
+    run `lordos-backup check`. If it says that all is right, there is nothing to do. If it names backups with files that aren't
+    protected, press Back Up Now: the new backup has right copies of everything you still have. Then restore from the named
+    backups any old file you need, and delete them. Until then, whoever has that disk can read those files. Backups that
+    were never encrypted aren't affected.
+  - Files encrypted with the empty key can be restored again. They never replace a file you have: they are kept alongside.
+- **A machine whose `lord-vm` ended abruptly could stay "running" in the list and in the Dock.** lord-server is told once
+  that the process ended, and looked at that moment whether it was still there by its name alone: a process that ended but
+  that its parent had not collected yet (a zombie, more likely on a busy computer) still has its name, so the machine was
+  taken for active until its next change. Its state is read now too. `vm-list-cache` failed now and then for this ("no state
+  event for the lord-vm's end"); it now ends that process with a parent that never collects it, and fails without the fix.
+- **Tests: `vmdisplay-fuzz` and `vm-list-cache` no longer fail because the computer is busy, and still fail when what they
+  measure is slow.** A `vmdisplay-fuzz` run with a call past QEMU's 1000 ms is made again, the same calls from the same seed,
+  in a quiet moment, up to five times; `vm-list-cache` times 200 more cached lists, up to ten times, a second apart. Slow
+  every time is a failure: checked with a deliberate delay of 1.2 s in one `UpdateMap` of 20 and of 2 ms in `lord.vm.list()`.
+- **Tests: five more that a busy computer made fail, each for a reason of its own.** `apps-term-test` ended in a segmentation
+  fault: it kept an entry of the launcher's list after asking for the list again, which frees the old one when the folder
+  changed less than 50 ms ago; it keeps copies now and runs under AddressSanitizer. `llm-engine-test` asked things of a
+  restarted engine that had already been stopped for idling 1.5 s, and gave the blocklist 5 s for work that reads the disk; it
+  waits for what must happen, not for how fast. `vkdbx-test` could stop for two minutes at a time in a child forked while
+  another thread held a lock of AddressSanitizer's; it forks when the other threads sleep. `idle-rerender` compared a
+  quiet phase in which the desktop was still starting; one that draws too much is counted again, up to five times. `safe-moments-test`
+  asked for a safe's choices before the thread that reads them had a CPU (56 of its 1848 cases fail when that takes 30 ms; now none).
+- **Local AI: the engine's process number was written without its lock** when the engine was stopped, or died while starting, and
+  read at the same moment by the state that Settings shows (found with ThreadSanitizer).
 - **Monitor takes a fraction of the processor.** With 20 threads and Monitor on its CPU tab, `lord-server` drew the whole tab again four times a second.
   - **A number is drawn again only when it changes, and a chart adds the new sample to the picture it has**, instead of being
     drawn from nothing. A refresh of the CPU tab takes 7 ms of the main thread instead of 23 (measured headless on a 10-core PC; maximized, 11 instead of 43). The look is the same, pixel by pixel, in the five styles and in Arabic; only a moving curve may be up to a pixel away.

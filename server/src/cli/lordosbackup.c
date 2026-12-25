@@ -561,7 +561,9 @@ static int cmd_status(void) {
     if (!dest || !dest[0]) puts(T("none"));
     else {
         tputs_clean(dest, stdout);
-        if (json_bool(s, "destAvailable", 0)) printf("  (%s)", say("free", "free", bytes_text(json_num(s, "destFree", -1), a, sizeof a),
+        const JVal *av = json_get(s, "destAvailable");
+        if (av && av->type == J_NULL) printf("  (%s)", TB("checking"));       /* the disk hasn't answered yet */
+        else if (json_bool(s, "destAvailable", 0)) printf("  (%s)", say("free", "free", bytes_text(json_num(s, "destFree", -1), a, sizeof a),
                                                                     "total", bytes_text(json_num(s, "destTotal", -1), b, sizeof b), NULL));
         else printf("  (%s)", TB("destMissing"));
         putchar('\n');
@@ -575,11 +577,12 @@ static int cmd_status(void) {
         printf("%s · %s\n", TB(iv ? iv : "hourly"), T(json_bool(cf.root, "pauseOnBattery", 1) ? "battery.on" : "battery.off"));
     }
     label("label.encryption", w);
-    puts(T(!json_bool(s, "encrypted", 0) ? "enc.off" : json_bool(s, "locked", 0) ? "enc.locked" : "enc.unlocked"));
+    if (!json_bool(s, "encrypted", 0) && json_bool(s, "checking", 0)) puts(TB("checking"));
+    else puts(T(!json_bool(s, "encrypted", 0) ? "enc.off" : json_bool(s, "locked", 0) ? "enc.locked" : "enc.unlocked"));
     const JVal *last = json_get(s, "last");
     double lastok = json_num(s, "lastOk", 0);
     label("label.last", w);
-    if (lastok <= 0) puts(TB("never"));
+    if (lastok <= 0) puts(TB(json_bool(s, "checking", 0) ? "checking" : "never"));
     else {
         printf("%s", time_text(lastok, a, sizeof a));
         if (last && json_num(last, "ok", 0) == 1 && json_num(last, "when", 0) > 0)
@@ -1207,6 +1210,56 @@ out:
     return rc;
 }
 
+/* ---- check ---- */
+
+/* what lord-server's check of the encrypted backups found (the status's "check"): it runs by itself after an unlock */
+static int cmd_check(void) {
+    for (int told = 0;;) {
+        JDoc d;
+        if (status_now(&d)) { progress_end(); return no_session(); }
+        const JVal *k = json_get(d.root, "check");
+        const char *st = k ? json_str(k, "state") : NULL;
+        int enc = json_bool(d.root, "destEncrypted", 0), locked = json_bool(d.root, "locked", 0), wait = json_bool(d.root, "checking", 0);
+        if (!wait && !enc) { json_free(&d); return fail_line("backup.notEncrypted", BKCLI_FAILED); }
+        if (!wait && locked) { json_free(&d); return fail_line("backup.locked", BKCLI_LOCKED); }
+        char a[32];
+        if (st && !strcmp(st, "done")) {
+            progress_end();
+            int n = (int)json_num(k, "count", 0), errors = json_num(k, "errors", 0) > 0, exposed = json_num(k, "clear", 0) + json_num(k, "empty", 0) > 0;
+            if (json_out) {
+                printf("{\"ok\":%s", n || errors ? "false" : "true");
+                static const char *const N[] = { "files", "clear", "empty", "unknown", "errors", "count", NULL };
+                for (int i = 0; N[i]; i++) printf(",\"%s\":%.0f", N[i], json_num(k, N[i], 0));
+                fputs(",\"backups\":[", stdout);
+            } else if (!n && !errors) puts(say_app("check.ok", "count", num_text(json_num(k, "files", 0), a, sizeof a), NULL));
+            else if (!n) { json_free(&d); return fail_line("backup.readFailed", BKCLI_FAILED); }
+            else {
+                puts(exposed ? TB("check.title") : err_text("backup.verifyFailed"));
+                static const char *const N[][2] = { { "clear", "check.clear" }, { "empty", "check.empty" }, { "unknown", "check.broken" } };
+                for (int i = 0; i < 3; i++)
+                    if (json_num(k, N[i][0], 0) > 0) printf("  %s\n", say_app(N[i][1], "count", num_text(json_num(k, N[i][0], 0), a, sizeof a), NULL));
+            }
+            const JVal *l = json_get(k, "backups");
+            int i = 0;
+            for (const JVal *e = l && l->type == J_ARR ? l->kid : NULL; e; e = e->next, i++) {
+                const char *id = json_str(e, "id");
+                if (!id || !bkcli_id_valid(id)) continue;
+                if (json_out) printf("%s{\"id\":\"%s\",\"clear\":%.0f,\"empty\":%.0f,\"unknown\":%.0f}", i ? "," : "", id, json_num(e, "clear", 0), json_num(e, "empty", 0), json_num(e, "unknown", 0));
+                else printf("  %s  %.0f + %.0f + %.0f\n", id, json_num(e, "clear", 0), json_num(e, "empty", 0), json_num(e, "unknown", 0));
+            }
+            if (json_out) puts("]}");
+            else if (exposed) puts(TB("check.what"));
+            json_free(&d);
+            return n || errors ? BKCLI_FAILED : BKCLI_OK;
+        }
+        if (st && !strcmp(st, "running")) progress_line(say_app("check.running", "count", num_text(json_num(k, "files", 0), a, sizeof a), NULL));
+        /* unlocked and nothing to look at: no backup yet */
+        if (st && !strcmp(st, "none") && !wait && ++told > 10) { json_free(&d); return fail_msg(BKCLI_FAILED, T("noBackups")); }
+        json_free(&d);
+        nap(WAIT_POLL_MS);
+    }
+}
+
 /* ---- help ---- */
 
 static int cmd_help(void) {
@@ -1219,6 +1272,7 @@ static int cmd_help(void) {
         { "dest PATH | dest --clear", "help.dest" }, { "interval hourly|daily|weekly|manual", "help.interval" },
         { "exclude add|remove PATH | exclude list", "help.exclude" }, { "battery on|off", "help.battery" },
         { "unlock [--create] [--passphrase-stdin]", "help.unlock" }, { "lock", "help.lock" },
+        { "check [--json]", "help.check" },
     };
     for (size_t i = 0; i < sizeof C / sizeof C[0]; i++) printf("  lordos-backup %s\n      %s\n", C[i][0], T(C[i][1]));
     putchar('\n');
@@ -1260,6 +1314,7 @@ int main(int argc, char **argv) {
         for (int i = 0; i < na; i++) { if (!strcmp(args[i], "--wait")) wait = 1; else return usage_err(say("unknown", "arg", args[i], NULL)); }
         return cmd_now(wait);
     }
+    if (!strcmp(cmd, "check")) return na ? usage_err(say("unknown", "arg", args[0], NULL)) : cmd_check();
     if (!strcmp(cmd, "stop") || !strcmp(cmd, "pause") || !strcmp(cmd, "resume") || !strcmp(cmd, "lock")) {
         if (na) return usage_err(say("unknown", "arg", args[0], NULL));
         int v = !strcmp(cmd, "stop") ? BKCLI_STOP : !strcmp(cmd, "pause") ? BKCLI_PAUSE : !strcmp(cmd, "resume") ? BKCLI_RESUME : BKCLI_LOCK;

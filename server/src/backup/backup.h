@@ -2,7 +2,13 @@
  *
  * A lord-server thread, running as the user at the lowest priority (nice 19, "idle" I/O), takes
  * the scheduled snapshots and does restores. It notifies JS through an eventfd watched by the main
- * loop (backup_fd → backup_dispatch → __lordBackup(status)). */
+ * loop (backup_fd → backup_dispatch → __lordBackup(status)).
+ *
+ * Every call here is for lord-server's own thread and answers from memory, at once: none waits for a disk. What only the
+ * disk knows is read by other threads and arrives with the event:
+ *   status      destAvailable is null and "checking" true until the disk has answered
+ *   list, ls    NULL (ls: with err empty) while they are being read; ask again when status "reads" changes
+ *   configure   a new destination is taken as "choice".pending and checked meanwhile; then choice.ok, or choice.error */
 #ifndef LORD_BACKUP_H
 #define LORD_BACKUP_H
 
@@ -19,6 +25,12 @@ int   backup_configure(const char *json, char *err, size_t n);
 int   backup_run_now(char *err, size_t n);
 void  backup_pause(int on);
 void  backup_cancel(void);
+/* The destination of the last backup_configure: 1 being checked, 0 taken, -1 refused (err: why) */
+int   backup_choice(char *err, size_t n);
+void  backup_choice_drop(void);                           /* stops waiting for it: the destination stays as it was */
+/* A new look at the destination, whose number backup_looked asks for (0: whether there has been any) */
+long  backup_look(void);
+int   backup_looked(long look);
 char *backup_list_json(void);
 char *backup_ls_json(const char *id, const char *rel, char *err, size_t n);
 int   backup_restore(const char *id, const char *rel, int replace, const char *suffix, const char *to, char *err, size_t n);
