@@ -126,6 +126,24 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - In all 36 languages. Not in this change: a local archive, and choosing what to sync on the accounts that don't offer it yet.
     There is no "unsubscribe from everything": each press contacts one server.
 
+### Privacy and safety (#635, #636, #638)
+
+- **History you can clear and turn off (#638).** Settings → Privacy → History:
+  - What you open from Search, which puts it higher next time, can be cleared or turned off. Turned off, the saved list is emptied.
+  - One switch for recent apps, in the Dock and in Classic's Start menu. Off, they are no longer written down and the saved list is
+    emptied. Until now they were written down even when the Dock didn't show them. Until you choose, it is on in Classic and off
+    in the other styles.
+  - Settings → Battery can delete the battery's history, with LordOS's own count of cycles.
+- **The settings file is private from the start (#638).** The installer, the live session, the Raspberry Pi's first start and the virtual machine
+  image created it readable by the computer's other accounts, until the first change of a setting.
+- **You are told when your firewall rules aren't in force (#636).** With saved rules and a kernel or service that can't apply them, one
+  notification per session says so and opens Settings → Privacy, which says why.
+- **Release images for the Raspberry Pi 5 need LordOS's kernel (#636).** The build stops when it is missing or lacks Landlock, BPF, the BPF LSM or
+  BTF. It only warned before. The Raspberry Pi 4 keeps the warning.
+- **Fixed versions for what is downloaded to build LordOS (#635).** The voices have their SHA-256 and their revision in
+  `sdk/voicecatalog.js`, checked on download and again when the packages are made; before, the sums came from the same site as the
+  files. The Imager's build uses a fixed Debian image, `rustup`, Rust and `cargo-xwin`.
+
 ### Changed
 
 - **Japanese: the word you chose comes first the next time** (#537). The input method remembers the word last chosen for each

@@ -3,6 +3,7 @@
 // through registerPrivacySection (see sdk/privacy.js); this page does not know about the Monitor.
 import { View, Text, useTheme, useLocale, Segmented, useStore, perms, permsRev, privacySections, useIndicators, share, shareRev, packages, appName, getApp, listApps, spacing, typeScale, shortcutsWho, shortcutsWhoText } from '@lordos/sdk';
 import { Stack, Section, SettingRow, Badge, Note, StatusDot, tint } from './ui.jsx';
+import { HistorySection } from './History.jsx';
 import { privacyApps, permChoices } from './privacymodel.js';
 
 // Small monochrome pictures for the permissions whose usual symbols are color emoji.
@@ -135,6 +136,7 @@ export function PrivacySettings() {
       <InUse />
       {/* slots registered by other parts (e.g. the Monitor: its on/off switch and the apps' network) */}
       {sections.map((s) => <s.Component key={s.id} />)}
+      <HistorySection />
       {SHOWN.map(([perm, glyph, color]) => <PermSection key={perm} perm={perm} glyph={glyph} color={color} />)}
       <ShareSection perm="screen-share" />
       <ShareSection perm="remote-input" />

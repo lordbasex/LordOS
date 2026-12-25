@@ -3,6 +3,8 @@
   "status.on": "Aktiv: lord-netperm tillämpar reglerna i kärnan. Domännamn: {dns}.",
   "status.noDaemon": "Tjänsten lord-netperm körs inte: reglerna sparas men tillämpas inte.",
   "status.noBpf": "lord-netperm kunde inte använda BPF på den här datorn ({error}): reglerna sparas men tillämpas inte.",
+  "notice.title": "Dina brandväggsregler tillämpas inte",
+  "notice.body": "LordOS kunde inte tillämpa dem, så en app du har blockerat kan använda nätverket. Inställningar visar varför.",
   "dns.resolved": "från systemd-resolved",
   "dns.packet": "från svaren från systemets DNS-servrar",
   "dns.none": "ingen källa (domänregler gäller inte)",

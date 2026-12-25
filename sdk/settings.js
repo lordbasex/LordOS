@@ -7,6 +7,7 @@ import { moveRetiredTheme } from './themesmovedmodel.js';
 import { safeGate } from './insafe.js';
 
 const DEFAULTS = {
+  searchHistory: true,   // #638, Settings → Privacy → History: Search remembers what was opened from it (sdk/spotlight.js); new key, no migration
   mode: 'dark',          // 'dark' | 'light'
   modeAuto: false,       // 0.8.9.6.3, Settings → Appearance → Mode → Automatic: dark from sunset to sunrise (sdk/automode.js); new key, no migration
   themeModes: {},        // 0.8.9.6.3, the mode last used in each theme, by id: themes.use brings it back, else the theme's theme.json "mode" (sdk/thememeta.js themeModePatch); new key, no migration

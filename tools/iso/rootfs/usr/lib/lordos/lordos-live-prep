@@ -53,6 +53,7 @@ if [ ! -f "$CFG/settings.json" ]; then
     printf '{\n  "language": "%s",\n  "keyboards": [{ "layout": "%s", "variant": "" }]\n}\n' "$LANG_UI" "$KB" > "$CFG/settings.json"
     printf 'LANG=%s\n' "$LOC" > "$HOME_DIR/.config/locale.conf"
     chown "$USER_NAME:$USER_NAME" "$CFG/settings.json" "$HOME_DIR/.config/locale.conf"
+    chmod 600 "$CFG/settings.json"      # as lord-server saves it
 fi
 if [ ! -e "$CFG/.dirs" ]; then
     for d in $DIRS; do install -d -o "$USER_NAME" -g "$USER_NAME" "$HOME_DIR/$(echo "$d" | tr _ ' ')"; done

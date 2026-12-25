@@ -26,14 +26,15 @@
 # used only to check the signed system code; docs/SIGNING.md).
 #
 # Kernel: the LordOS build of the Raspberry Pi kernel (with Landlock, the BPF LSM and BTF) when its
-# .debs are in $KERNEL_DEBS; otherwise Raspberry Pi's archive kernel, which has none of them (a loud
-# warning).
+# .debs are in $KERNEL_DEBS; otherwise Raspberry Pi's archive kernel, which has none of them: a loud warning, and in a
+# release (RELEASE=1 or REQUIRE_SIGNED_CODE=1) the Raspberry Pi 5's stops the build (tools/rpi/kernel-check.sh, #636).
 set -eu
 
 [ "$(id -u)" = 0 ] || { echo "build-img.sh: run as root (sudo)" >&2; exit 1; }
 ROOT=$(pwd)
 [ -f "$ROOT/package.json" ] && [ -d "$ROOT/server" ] && [ -f "$ROOT/tools/iso/mkdeb.sh" ] || {
     echo "build-img.sh: run from the repository root" >&2; exit 1; }
+. "$ROOT/tools/rpi/kernel-check.sh"
 VERSION=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' package.json | head -1)
 WORK=${1:-/var/tmp/lordos-rpi}
 MIRROR=${MIRROR:-http://deb.debian.org/debian}
@@ -142,7 +143,8 @@ kernel_warning() {
 }
 for fl in 2712 v8; do
     case " $OWN_FLAVOURS " in *" $fl "*) echo "   kernel rpi-$fl: LordOS build ($(basename "$(ls "$KERNEL_DEBS"/linux-image-*-lordos*-rpi-${fl}_*_arm64.deb | sort -V | tail -1)"))" ;;
-        *) kernel_warning "$fl" ;; esac
+        *) kernel_warning "$fl"
+           if kc_must "$fl"; then echo "build-img.sh: a release image for the Raspberry Pi 5 isn't built without it" >&2; exit 1; fi ;; esac
 done
 umount_tree() {
     for d in "$CH" "$BR"; do
@@ -394,11 +396,8 @@ KV2712=$(ls "$CH/boot" | sed -n 's/^vmlinuz-\(.*-rpi-2712\)$/\1/p' | sort -V | t
 KV8=$(ls "$CH/boot" | sed -n 's/^vmlinuz-\(.*-rpi-v8\)$/\1/p' | sort -V | tail -1)
 [ -n "$KV2712" ] || { echo "build-img.sh: the rpi-2712 kernel was not installed" >&2; exit 1; }
 for kv in $KV2712 $KV8; do
-    if grep -q '^CONFIG_SECURITY_LANDLOCK=y' "$CH/boot/config-$kv" 2>/dev/null; then echo "   kernel $kv: Landlock built in"
-    else echo "   WARNING: kernel $kv has NO Landlock (seccomp-only isolation on that board)" >&2; fi
-    if grep -q '^CONFIG_BPF_LSM=y' "$CH/boot/config-$kv" 2>/dev/null && grep -q '^CONFIG_DEBUG_INFO_BTF=y' "$CH/boot/config-$kv"; then
-        echo "   kernel $kv: BPF LSM and BTF built in"
-    else echo "   WARNING: kernel $kv has no BPF LSM/BTF (\"No Bluetooth\" for Linux apps not enforced on that board)" >&2; fi
+    case $kv in *-rpi-2712) fl=2712 ;; *) fl=v8 ;; esac
+    kc_check "$fl" "$CH/boot/config-$kv" || exit 1
     # sock_diag SOCK_DESTROY (6.18.57-3+lordos, 0.8.4): the firewall closes the connections a new rule denies
     if grep -q '^CONFIG_INET_DIAG_DESTROY=y' "$CH/boot/config-$kv" 2>/dev/null &&
        [ "$(grep -Ec '^CONFIG_INET_(TCP|UDP)_DIAG=[ym]' "$CH/boot/config-$kv")" = 2 ]; then

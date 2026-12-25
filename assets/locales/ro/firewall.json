@@ -3,6 +3,8 @@
   "status.on": "Activ: lord-netperm aplică regulile în nucleu. Nume de domenii: {dns}.",
   "status.noDaemon": "Serviciul lord-netperm nu rulează: regulile sunt salvate, dar nu se aplică.",
   "status.noBpf": "lord-netperm nu a putut folosi BPF pe acest computer ({error}): regulile sunt salvate, dar nu se aplică.",
+  "notice.title": "Regulile firewallului nu se aplică",
+  "notice.body": "LordOS nu le-a putut aplica, așa că o aplicație blocată de tine poate folosi rețeaua. Motivul este în Setări.",
   "dns.resolved": "de la systemd-resolved",
   "dns.packet": "din răspunsurile serverelor DNS ale sistemului",
   "dns.none": "nicio sursă (regulile pentru domenii nu se aplică)",

@@ -3,6 +3,8 @@
   "status.on": "Etkin: lord-netperm kuralları çekirdekte uyguluyor. Alan adları: {dns}.",
   "status.noDaemon": "lord-netperm hizmeti çalışmıyor: kurallar kaydedildi ancak uygulanmıyor.",
   "status.noBpf": "lord-netperm bu bilgisayarda BPF’i kullanamadı ({error}): kurallar kaydedildi ancak uygulanmıyor.",
+  "notice.title": "Güvenlik duvarı kurallarınız uygulanmıyor",
+  "notice.body": "LordOS bunları uygulayamadı, bu yüzden engellediğiniz bir uygulama ağı kullanabilir. Nedeni Ayarlar’da yazıyor.",
   "dns.resolved": "systemd-resolved’dan",
   "dns.packet": "sistem DNS sunucularının yanıtlarından",
   "dns.none": "kaynak yok (alan adı kuralları uygulanmaz)",

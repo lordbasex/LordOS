@@ -3,6 +3,8 @@
   "status.on": "Aktif: lord-netperm menerapkan aturan di kernel. Nama domain: {dns}.",
   "status.noDaemon": "Layanan lord-netperm tidak berjalan: aturan disimpan tetapi tidak diterapkan.",
   "status.noBpf": "lord-netperm tidak dapat menggunakan BPF di komputer ini ({error}): aturan disimpan tetapi tidak diterapkan.",
+  "notice.title": "Aturan firewall Anda tidak berlaku",
+  "notice.body": "LordOS tidak dapat menerapkannya, jadi aplikasi yang Anda blokir dapat memakai jaringan. Alasannya ada di Pengaturan.",
   "dns.resolved": "dari systemd-resolved",
   "dns.packet": "dari jawaban server DNS sistem",
   "dns.none": "tidak ada sumber (aturan domain tidak berlaku)",

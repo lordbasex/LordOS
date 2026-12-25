@@ -181,6 +181,11 @@ BPF LSM and no BTF (`/sys/kernel/btf/vmlinux`), which `lord-netperm` needs for "
 Linux apps (its per-cgroup LSM program on `socket_create`, `FIREWALL.md`); without them
 `npverify-test` fails 35/36. The tests stay as they are: the fix is the kernel.
 
+A release image (`RELEASE=1` or `REQUIRE_SIGNED_CODE=1`) for the Raspberry Pi 5 is not built without it: `build-img.sh` stops
+before it does any work when the package is missing, and again when the kernel it installed lacks Landlock, BPF, the BPF LSM or
+BTF (`tools/rpi/kernel-check.sh`, `server/tests/rpi_kernel_check_test.sh`; GitHub #636). A build that isn't a release goes on
+with a warning, and so does the Raspberry Pi 4's kernel, which is Raspberry Pi's own.
+
 **Revision 4 (its build script shipped in 0.8.9.5; built on 2026-12-07, `6.18.57-lordos.4-rpi-2712`, the kernel of the
 0.8.10 image):** the same kernel plus the `v4l2loopback` module for LordOS Studio's
 camera (E-S3 in AGENTS.md, `CAMERA-STUDIO-PLAN.md` 11.2). `build-kernel.sh` builds `umlaeute/v4l2loopback` v0.15.4
