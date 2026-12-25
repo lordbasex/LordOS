@@ -515,6 +515,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   the password. Tried with another password manager's command-line tool: it opened, changed and merged our files, for an hour in turns with Passwords
   and nothing was lost. Not tried: that program's window, other programs, apps for phones (`docs/PASSWORDS-KDBX.md` section 13).
 
+### lordos.org (not tied to a version of LordOS)
+
+- **The site's access logs, prepared to be kept for less time (#639).** Nothing has changed in the logs yet: the maintainer chooses
+  the days and runs the tool.
+  - `tools/web/totals.mjs` first saves totals per day, week and month without IP addresses (visits, visitors, countries, systems,
+    computers asking for updates and their LordOS versions), then checks the file, and only then would shorten the retention.
+    Without `--apply` it only says what it would do. `tools/web/totals_test.mjs` runs it against an imitation of the `aws` program.
+  - The days are one constant, `RETENTION_DAYS` in `tools/web/statsqueries.mjs` (60 for now, 365 before: the least that still counts a month's different visitors). `stats.mjs setup` no
+    longer lowers the retention of logs that exist.
+  - The pages "Privacy" and "Cookies and statistics" (en, es, pt) say so, and that the number of different visitors in a year is lost:
+    it can't be worked out from totals. They also said that no statistics are published, while the languages page shows the visitors
+    per country: now they say so. They must not be published before the retention is changed.
+
 ## [0.8.10.4-beta] - 2026-12-24
 
 An update of fixes for 0.8.10.3-beta, for 64-bit PCs. **Mail's private keys were not saved in Passwords**, and were lost: see
