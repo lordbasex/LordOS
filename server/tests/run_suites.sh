@@ -1308,6 +1308,12 @@ EOF
     # the column view: what is picked in a deeper column is selected, Select All takes its column (apps/files/colview.js, GitHub #100, #170)
     if have node; then run "files-colview-test (apps/files/colview.js)" node tests/files_colview_test.mjs
     else skip "files-colview-test" "node"; fi
+    # what the arrows, Shift, Home, End and Shift + click select over the rows shown, an unfolded folder's too (apps/files/selmodel.js, GitHub #600)
+    if have node; then run "files-selection-test (apps/files/selmodel.js)" node tests/files_selection_test.mjs
+    else skip "files-selection-test" "node"; fi
+    # Files' Refresh: what it asks for, a Cloud account's folders of the provider first, and when it is done (apps/files/refresh.js, GitHub #602)
+    if have node; then run "files-refresh-test (apps/files/refresh.js)" node tests/files_refresh_test.mjs
+    else skip "files-refresh-test" "node"; fi
     # the rubber band: the rectangle, which cards and rows it touches, Shift and Ctrl, autoscroll, right to left, one update per frame (apps/files/marquee.js, GitHub #233)
     if have node; then run "files-marquee-test (apps/files/marquee.js)" node tests/files_marquee_test.mjs
     else skip "files-marquee-test" "node"; fi
@@ -1858,6 +1864,18 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-conflict-scene (apps/files/conflicts.js, dialogs.jsx)" node tests/menubar_test.mjs files_conflict_scene.mjs
     else skip "files-conflict-scene" "node and the repository's node_modules (npm install)"; fi
+    # the same in Files itself, told by what Delete sends to the Trash, in the four views, by keyboard and mouse (GitHub #600)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-selection-scene (apps/files/selmodel.js, #600)" node tests/menubar_test.mjs files_selection_scene.mjs
+    else skip "files-selection-scene" "node and the repository's node_modules (npm install)"; fi
+    # Files' Refresh in Files itself: the button, Ctrl+R and F5, the selection kept, a Cloud account asked once (GitHub #602)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-refresh-scene (apps/files/refresh.js, #602)" node tests/menubar_test.mjs files_refresh_scene.mjs
+    else skip "files-refresh-scene" "node and the repository's node_modules (npm install)"; fi
+    # a Cloud folder no longer kept: its copies are offered to be freed, never freed by themselves (GitHub #598)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-unkeep-scene (apps/files/cloud.jsx, #598)" node tests/menubar_test.mjs files_unkeep_scene.mjs
+    else skip "files-unkeep-scene" "node and the repository's node_modules (npm install)"; fi
     # Files' split view: F3, Tab between the panes, a folder opened in one pane only, F5/F6 into the other pane's folder
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-split-scene (apps/files/splitmodel.js, splitpane.jsx)" node tests/menubar_test.mjs files_split_scene.mjs
@@ -2203,6 +2221,13 @@ EOF
             *) bad "files-renamelayout-scene $th (tests/files_renamelayout_scene, headless lord-server)" ;;
         esac
     done
+    # (#484, #600) the arrows, Home, End and typing keep their item in sight in Files' list, icons and columns
+    SCENE_TIMEOUT=160 sh tests/app_scene_headless.sh files_keyscroll_scene "$T/scene" default >"$T/out" 2>&1
+    case $? in
+        0) ok "files-keyscroll-scene (tests/files_keyscroll_scene, headless lord-server)" ;;
+        77) skip "files-keyscroll-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
+        *) bad "files-keyscroll-scene (tests/files_keyscroll_scene, headless lord-server)" ;;
+    esac
     # (0.8.9.6.2) About's list of facts: no label cut at its start ("Pausas de más de 50 ms"), in the long languages and
     # right to left, at About's own size and in a narrow window
     for lg in es de ar fi; do

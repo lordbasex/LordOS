@@ -8,8 +8,9 @@ import { compareNames } from './collate.js';
 // ---- status per file (section 7.1) ----
 
 export const STATUSES = ['cloud', 'down', 'here', 'kept', 'up', 'error'];
-// the glyph's color: the mock's, one per status; 'dim' is the theme's secondary text
-export const STATUS_COLOR = { cloud: 'dim', down: '#0a84ff', here: '#30d158', kept: '#30d158', up: '#bf5af2', error: '#ff9f0a' };
+// the glyph's color: the mock's, one per status; 'dim' is the theme's secondary text. Green is only what is kept: a copy
+// that is merely here can go at any time, and in green it read as kept (GitHub #598)
+export const STATUS_COLOR = { cloud: 'dim', down: '#0a84ff', here: 'dim', kept: '#30d158', up: '#bf5af2', error: '#ff9f0a' };
 
 // One entry of cloud.status() → what to draw: { kind, pct (0..1, only while moving), key (its label) }; null for nothing.
 export function statusGlyph(s) {
@@ -178,6 +179,21 @@ export function keptRows(acc) {
     const b = sizes[i];
     return { path, bytes: typeof b === 'number' && Number.isFinite(b) && b >= 0 ? b : null };
   });
+}
+
+// What stops being kept when `paths` are no longer kept, for the offer to free its space (GitHub #598): { paths, bytes },
+// or null when nothing does (a path kept through a folder above it, or not kept) or nothing of it is here. bytes: what the
+// copies take, less what stays kept inside; null when lord-server hasn't measured it. sizes: { path: bytes } of files whose
+// size is known and whose copy is whole.
+export function unkept(acc, paths, sizes = {}) {
+  const rows = keptRows(acc);
+  const left = rows.filter((r) => !paths.includes(r.path));
+  const gone = rows.filter((r) => paths.includes(r.path) && !left.some((k) => inside(r.path, k.path)));
+  const top = gone.filter((r) => !gone.some((k) => k !== r && inside(r.path, k.path)));
+  if (!top.length) return null;
+  const all = [...top.map((r) => r.bytes ?? sizes[r.path] ?? null), ...left.filter((k) => top.some((r) => inside(k.path, r.path))).map((k) => (k.bytes == null ? null : -k.bytes))];
+  const bytes = all.some((b) => b == null) ? null : Math.max(0, all.reduce((s, b) => s + b, 0));
+  return bytes === 0 ? null : { paths: top.map((r) => r.path), bytes };
 }
 
 // ---- on and off ----

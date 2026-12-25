@@ -109,7 +109,7 @@ int main(void) {
         } else if (!strcmp(cmd, "remove") && a1) { char *d = strtok(NULL, " "); out(cloud_remove(a1, d && !strcmp(d, "discard"))); }
         else if (!strcmp(cmd, "rename") && a1 && rest) out(cloud_rename(a1, rest));
         else if (!strcmp(cmd, "status") && a1) { const char *p[] = { a1 }; out(cloud_status(p, 1)); }
-        else if (!strcmp(cmd, "browse") && a1) { cloud_browse(a1); out(strdup("{\"ok\":true}")); }
+        else if ((!strcmp(cmd, "browse") || !strcmp(cmd, "refresh")) && a1) { cloud_browse(a1, *cmd == 'r'); out(strdup("{\"ok\":true}")); }
         else if (!strcmp(cmd, "free") && a1) { const char *p[] = { a1 }; out(cloud_free(p, 1)); }
         else if (!strcmp(cmd, "keep") && a1) { const char *p[] = { a1 }; cloud_keep(p, 1, 1); out(strdup("{\"ok\":true}")); }
         else if (!strcmp(cmd, "unkeep") && a1) { const char *p[] = { a1 }; cloud_keep(p, 1, 0); out(strdup("{\"ok\":true}")); }
