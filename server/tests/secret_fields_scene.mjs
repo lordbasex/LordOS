@@ -266,12 +266,31 @@ await clickText(backupEn.encUnlock, () => calls.unlockSecret.length > 1);
   check('lord.backup.unlock was never given a string', calls.unlock.length === 0 && !leaked());
 }
 
+// ======== someone connects to the remote desktop with the caret in a password field (#364) ========
+// a viewer's keys never reach a secret field: the field they find with the caret must take them without a press
+await clickText('Ana', () => shown(S('current')), 0);
+await clickText(S('current'), () => sec.keys > 0, -1);
+await type('vieja');
+check('typed here before anybody connects: a secret field with the keys', sec.keys > 0 && shown(dots(5)));
+sec.usable = false;
+await wait(1200);
+await flush();
+check('a viewer connects: the secret field is wiped and closed', sec.fields.size === 0 && sec.keys === 0 && !shown(dots(5)));
+for (const ch of 'nueva') await key(ch, ch);
+check('…and the viewer\'s keys go into the field that had the caret, with no press', sec.keys === 0 && shown(dots(5)));
+sec.usable = true;
+await wait(1200);
+await flush();
+check('they disconnect: what was typed stays', shown(dots(5)));
+await key('Escape');
+for (let i = 0; i < 5; i++) await key('Backspace');
+
 // ======== when a secret field can't be typed into: ordinary password fields, as before ========
 sec.usable = false;
 refreshPasswordKind();
 await flush();
 check('nobody at this computer\'s keyboard: every secret field is closed', sec.fields.size === 0 && sec.keys === 0);
-await clickText('Ana', () => shown(S('current')), 0);
+if (!shown(S('current'))) await clickText('Ana', () => shown(S('current')), 0);
 await pressField(S('current'));
 for (const ch of 'vieja') await key(ch, ch);
 check('the field is an ordinary password field: lord-server types nothing, the shell draws its dots', sec.keys === 0 && sec.fields.size === 0 && shown(dots(5)));

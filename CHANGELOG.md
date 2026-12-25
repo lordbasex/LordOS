@@ -125,6 +125,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **A password field that was already waiting for the password takes it from the remote desktop** (#364). With the caret in a
+  password field of LordOS (connecting to a shared folder in Files, Passwords, Settings) before someone connected, what they typed
+  was ignored until they clicked the field. Now the field notices within about half a second; what was typed at the computer until
+  then is emptied. The administrator prompt still takes only this computer's own keyboard, and the remote picture still covers
+  password fields with a dark box and a padlock, without dots: the password is being typed all the same.
 - **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
   sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
   Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty
