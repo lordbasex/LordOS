@@ -4,13 +4,14 @@
 // Searches apps, files in the home folder, Settings sections, notes, the clipboard
 // history and the Store; it also calculates (2*(3+4), 15% of 2400, sqrt(2)) and converts units
 // (10 km to mi, 72 f to c, 1,5 gb to mb). ↑↓ choose, Enter opens, ❖Enter shows in Files, Esc closes.
-// What is opened often rises in the results (~/.local/share/lordos/spotlight.json).
+// What is opened often rises in the results (~/.local/share/lordos/spotlight.json; Settings → Privacy clears it or turns it off).
 import { createElement as h, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Image, addListener, screen, mainBox, displays } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { useTheme } from './theme.js';
 import { t, tOptional, formatNumber, formatDate, locale, appName } from './i18n.js';
 import { settings } from './settings.js';
+import { useHistory } from './usehistorymodel.js';
 import { wm, getApp, windows } from './windows.js';
 import { useLauncherApps, launchApp, appSearchFields } from './apps.js';
 import { foldText, scoreText, bestScore, appSearchScore } from './appsearchmodel.js';
@@ -42,33 +43,28 @@ function searchBox() {
 // ---- recent use (for ranking) ----
 
 const USE_FILE = '.local/share/lordos/spotlight.json';
-let usage = null;
 let gate = safeGate({});         // no path inside a safe (insafe.js)
 let useDirMade = false;
-function loadUsage() {
-  if (usage) return usage;
-  usage = {};
-  try { usage = JSON.parse(fs.read(USE_FILE)) || {}; } catch (e) { usage = {}; }
-  gate = safeGate(usage);
-  return usage;
-}
 function ensureDir(rel) {
   let cur = '';
   for (const part of rel.split('/')) { cur = cur ? `${cur}/${part}` : part; try { fs.mkdir(cur); } catch (e) { /* already exists */ } }
 }
+const history = useHistory({
+  read: () => fs.read(USE_FILE),
+  loaded: (u) => { gate = safeGate(u); },
+  on: () => settings.get().searchHistory !== false,
+  // on a worker: the memory copy is the one read; a busy disk never holds the interface (QA ws174)
+  write: (u) => { if (!useDirMade) { ensureDir('.local/share/lordos'); useDirMade = true; } return fs.writeAsync(USE_FILE, JSON.stringify(gate(u))); },
+});
 function noteUse(key) {
-  const u = loadUsage();
-  u[key] = { n: (u[key]?.n || 0) + 1, at: Date.now() };
-  const keys = Object.keys(u);
-  if (keys.length > 300) for (const k of keys.sort((a, b) => u[a].at - u[b].at).slice(0, keys.length - 300)) delete u[k];
-  // on a worker: the memory copy is the one read (loadUsage); a busy disk never holds the interface (QA ws174)
-  try { if (!useDirMade) { ensureDir('.local/share/lordos'); useDirMade = true; } fs.writeAsync(USE_FILE, JSON.stringify(gate(u))).catch(() => { /* memory only */ }); } catch (e) { /* no disk: memory only */ }
+  try { history.note(key)?.catch(() => { /* memory only */ }); } catch (e) { /* no disk: memory only */ }
 }
-function usageBoost(key) {
-  const u = loadUsage()[key];
-  if (!u) return 0;
-  const days = (Date.now() - u.at) / 86400000;
-  return Math.min(30, u.n * 4) * Math.max(0.2, 1 - days / 30);
+const usageBoost = (key) => history.boost(key);
+// Settings → Privacy (#638): empties the saved list; turning "Remember what I open" off empties it too
+export const clearSearchHistory = () => { try { return history.clear(); } catch (e) { return Promise.reject(e); } };
+export function setSearchHistory(on) {
+  settings.set({ searchHistory: !!on });
+  return on ? Promise.resolve(true) : clearSearchHistory();
 }
 
 // ---- matching: prefix > word > substring > fuzzy ----

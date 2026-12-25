@@ -1063,6 +1063,7 @@ EOF
     if have node; then run "voiceplayer-model-test (sdk/voiceplayermodel.js)" node tests/voiceplayer_model_test.mjs; fi
     if have node; then run "voicecatalog-test (sdk/voicecatalog.js)" node tests/voicecatalog_test.mjs; fi
     if have node; then
+        run "usehistory-test (what Search remembers, the switch for recent apps; #638)" node tests/usehistory_test.mjs
         run "firewallnotice-test (firewall rules saved and not in force; #636)" node tests/firewallnotice_test.mjs
     fi
     run "rpi-kernel-check-test (a release image for the Raspberry Pi 5 needs LordOS's kernel; #636)" sh tests/rpi_kernel_check_test.sh

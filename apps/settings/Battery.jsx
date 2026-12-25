@@ -9,6 +9,7 @@ import {
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { GroupBox, SettingRow, PageHeader, Note, Stack, Badge, tint } from './ui.jsx';
+import { BatteryHistory } from './History.jsx';
 
 const BEH_INHIBIT = 2, BEH_DISCHARGE = 4;
 const systemBat = (b) => (b?.hasBattery ? (b.supplies || []).find((x) => x.battery && !x.device && x.present !== false) || null : null);
@@ -210,11 +211,11 @@ export function BatterySettings() {
   const prefs = batteryPrefs(s.power?.battery);
   const patch = (x) => set({ power: { ...(s.power || {}), battery: { ...(s.power?.battery || {}), ...x } } });
   const [hist, setHist] = useState(null);
+  const readHist = () => { try { setHist(lord.power.history()); } catch (e) { setHist(null); } };
   useEffect(() => {
     if (!bat) return undefined;
-    const read = () => { try { setHist(lord.power.history()); } catch (e) { setHist(null); } };
-    read();
-    const id = setInterval(read, 60000);
+    readHist();
+    const id = setInterval(readHist, 60000);
     return () => clearInterval(id);
   }, [!!bat]);
   const charging = bat?.status === 'Charging';
@@ -232,6 +233,7 @@ export function BatterySettings() {
       {bat ? <Usage t={t} tr={tr} hist={hist} /> : null}
       {bat ? <Apps t={t} tr={tr} hist={hist} /> : null}
       {bat ? <Condition tr={tr} bat={bat} hist={hist} /> : null}
+      {bat ? <BatteryHistory onCleared={readHist} /> : null}
       {bat ? <Charging tr={tr} bat={bat} prefs={prefs} patch={patch} /> : null}
       <Devices t={t} tr={tr} prefs={prefs} patch={patch} />
       {bat ? (

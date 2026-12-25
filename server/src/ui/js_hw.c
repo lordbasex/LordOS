@@ -73,6 +73,8 @@
  */
 #include "../hw/hidppsvc.h"
 #include "../hw/batthist.h"
+#include <errno.h>
+#include "js_hands.h"
 #include "js_hw.h"
 #include "js_fan.h"
 #include "../hw/brframe.h"
@@ -378,6 +380,16 @@ static JSValue f_power_history(JSContext *c, JSValueConst this_val, int argc, JS
     return v;
 }
 
+/* lord.power.clearHistory(): deletes that history and its file (batthist_clear), nothing else; no argument. The person's own
+ * press in Settings → Battery: never on an AI agent's input, no broker verb (an isolated app has no lord.power) and none
+ * for a community theme (js_theme.c). Throws when the file couldn't be deleted. */
+static JSValue f_power_clear_history(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    HANDS_GUARD(c);
+    (void)this_val; (void)argc; (void)argv;
+    if (batthist_clear()) return js_throw_code(c, "sys.errno", "errno", lerr_errno(errno), NULL);
+    return JS_UNDEFINED;
+}
+
 static const JSCFunctionListEntry hidpp_funcs[] = {
     JS_CFUNC_DEF("batteries", 0, f_hidpp_batteries),
 };
@@ -394,6 +406,7 @@ static const JSCFunctionListEntry power_funcs[] = {
     JS_CFUNC_DEF("state", 0, f_power_state),
     JS_CFUNC_DEF("live", 0, f_power_live),
     JS_CFUNC_DEF("history", 0, f_power_history),
+    JS_CFUNC_DEF("clearHistory", 0, f_power_clear_history),
     JS_CFUNC_DEF("profiles", 0, f_power_profiles),
     JS_CFUNC_DEF("setProfile", 1, f_power_set_profile),
     JS_CFUNC_DEF("buttons", 0, f_power_buttons),
