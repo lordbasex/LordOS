@@ -207,6 +207,7 @@ if [ -e "$STATE/firstboot-pending" ]; then
         fi
         printf 'LANG=%s\n' "$LOC" > "$H/.config/locale.conf"
         chown "$U:$U" "$H/.config/lordos/settings.json" "$H/.config/locale.conf"
+        chmod 600 "$H/.config/lordos/settings.json"      # as lord-server saves it
         if [ -n "$TZ_" ] && valid_tz "$TZ_"; then ln -sf "/usr/share/zoneinfo/$TZ_" /etc/localtime; echo "$TZ_" > /etc/timezone; fi
         if [ -n "$HOST" ] && valid_host "$HOST"; then
             echo "$HOST" > /etc/hostname; hostname "$HOST" 2>/dev/null || true

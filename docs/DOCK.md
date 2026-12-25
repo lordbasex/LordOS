@@ -37,15 +37,17 @@ Everything is applied live, without restarting, and is saved in
 | `dockMagnifySize` | from the size up to 128 (px of the largest icon) | 86 |
 | `dockAutohide` | `true`/`false`: the Dock hides | `false` |
 | `dockIntellihide` | `true`/`false`: with `dockAutohide`, it hides only while a window covers it (0.8.8.6) | `false` |
-| `dockRecents` | `true`/`false`: the last 3 used apps that are not pinned, after a separator line | `false` |
+| `dockRecents` | `true`/`false`: remembers the last apps used and shows them: the last 3 that are not pinned, after a separator line, and in Classic's Start menu | not chosen: `true` in Classic, `false` elsewhere |
 | `dockClickMinimize` | `true`/`false`: a click on the app in front minimizes its windows, another brings them back (since 0.8.10.3, #427) | `false` |
 | `taskbarPosition` | `bottom`, `top`, `left`, `right` (Classic theme) | `bottom` |
 | `taskbarAlign` | `center`, `start`: where the taskbar's buttons go when it is at the bottom or top (Classic theme, 0.8.3) | `center` |
 | `loginApps` | Dock item ids opened when the session starts (Options › Open at Login, 0.8.5) | `[]` |
 | `appDisplays` | app → display connector (`HDMI-A-1`, `DP-2`…) its new windows open on (Options › Assign To, 0.8.5) | `{}` |
 
-The SDK records recent apps in `dockRecentApps` every time an app opens a window
-(`useDockEntries(defaults, { recents: 3 })`).
+While `dockRecents` is on, the SDK records the last eight apps in `dockRecentApps` when one opens a window. Off, nothing is
+recorded and the saved list is emptied, also the one earlier versions kept while the Dock didn't show it (GitHub #638;
+`sdk/dockmodel.js` `recentsOn`, `nextRecents`). The switch is in Desktop & Dock and in Privacy → History; until the
+person touches it, going from Classic to a style that has it off empties the list.
 
 ## Customizing the Dock (0.8.1)
 

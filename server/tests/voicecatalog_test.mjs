@@ -49,5 +49,15 @@ ok('every package name is a valid Debian name', all.every((p) => /^[a-z0-9][a-z0
 eq('no two packages share a name', new Set(all).size, all.length);
 eq('label', voiceLabel('peter_yearsley'), 'Peter Yearsley');
 
+// what the packages are built from (GitHub #635): every file pinned by revision and SHA-256, none left over
+const files = C.voiceFiles();
+eq('files: 7 HD folders of 25, 5 standard languages of 23, French\'s 24 and Dutch\'s 25', files.length, 7 * 25 + 5 * 23 + 24 + 25);
+ok('every file has a SHA-256', files.every((f) => /^[0-9a-f]{64}$/.test(f.sha256 || '')));
+ok('every file is taken at a fixed revision', files.every((f) => /^[0-9a-f]{40}$/.test(f.revision)));
+eq('no hash without a file', Object.values(C.VOICE_SHA256).reduce((k, d) => k + Object.keys(d).length, 0), files.length);
+eq('no file twice', new Set(files.map((f) => f.file)).size, files.length);
+eq('Spanish\'s standard model', files.find((f) => f.file === 'es/standard.gguf')?.path, 'PocketTTS-GGUF/spanish/pocket-tts-spanish-q8_0.gguf');
+eq('Dutch\'s is Kyutai\'s folder', files.find((f) => f.file === 'nl/standard/embeddings/daan.safetensors')?.path, 'languages/dutch/embeddings/daan.safetensors');
+
 console.log(`voicecatalog_test: ${n - bad}/${n}`);
 process.exit(bad ? 1 : 0);

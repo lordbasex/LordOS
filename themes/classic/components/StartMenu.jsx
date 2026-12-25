@@ -8,7 +8,7 @@
 // the list, and in Categories → opens a group and ← closes it (mirrored right to left). Search stays global.
 import {
   View, Text, Image, ScrollView, SearchField, addListener, t as tr, tOptional, useSettings, settings, useStore,
-  useLauncherApps, launchApp, dockIdOf, dock, beginDockDrag, dockDragJustEnded, session, wm, useSystemInfo, useSelfAccount, searchEverything,
+  useLauncherApps, launchApp, dockIdOf, dock, dockPrefs, beginDockDrag, dockDragJustEnded, session, wm, useSystemInfo, useSelfAccount, searchEverything,
   mainDisplay, direction, compareNames, formatNumber, Segmented, groupApps, startView, groupRows, groupKey, keepSelection,
   focusToken, restoreFocus,
 } from '@lordos/sdk';
@@ -150,7 +150,7 @@ export function StartMenu({ t, box, onClose, isOnBar }) {
 
   const byId = new Map(list.map((a) => [a.id, a]));
   const pins = startPins(s, list).map((id) => byId.get(id)).filter(Boolean);
-  const recent = (s.dockRecentApps || []).map((x) => list.find((a) => dockIdOf(a) === dockIdOf(x))).filter(Boolean)
+  const recent = (dockPrefs(s).dockRecents ? s.dockRecentApps || [] : []).map((x) => list.find((a) => dockIdOf(a) === dockIdOf(x))).filter(Boolean)
     .filter((a, i, arr) => arr.indexOf(a) === i).slice(0, 6);
   const sorted = useMemo(() => [...gridList].sort((a, b) => compareNames(a.name, b.name)), [gridList]);
   const allView = startView(s.startMenuView);

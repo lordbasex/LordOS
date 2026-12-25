@@ -147,6 +147,7 @@ export { videoPrefs, setVideoPrefs, videoHardware, videoError, videoOptimizing, 
 import { startVideo } from './video.js';
 export { browserFrameResult, browserFrameNotes, browserFrameState, browserTabsInTitlebar, setBrowserTabsInTitlebar } from './browserframe.js';   // docs/WAYLAND.md
 import { startBrowserFrame } from './browserframe.js';
+import { startFirewallNotice } from './firewallnotice.js';
 import { startNetStatus } from './netstatus.jsx';
 import { startCleanerStatus } from './cleanerstatus.jsx';
 import { startClipboardStatus } from './clipstatus.jsx';
@@ -219,7 +220,7 @@ export { term } from './terminal.js';
 export { clipboard, clipboardHistory, clipboardPanel, openClipboardPanel, clipboardKind, toast } from './clipboard.js';
 export { restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers } from './sessionrestore.jsx';
 export { spotlight, spotlightOpen, calc as spotlightCalc, convert as spotlightConvert } from './spotlight.js';
-export { registerSpotlightSource, searchEverything } from './spotlight.js';
+export { registerSpotlightSource, searchEverything, clearSearchHistory, setSearchHistory } from './spotlight.js';
 // (Hands) an app only the person opens (sdk/handsdeny.js): official themes mark its launcher tile final
 export { appDenied as appPersonOnly, appPersonOnlyWhy, agentInputBelowFull, refuseAgentInput } from './handsdeny.js';
 // session notifications, menu bar status items, Clock (alarms) and Help (docs/SYSTEM.md)
@@ -687,6 +688,7 @@ export function startShell(element) {
   startHardware();                      // Night Light, idle timers, battery in the menu bar (hardware.jsx)
   startAutoMode();                      // (0.8.9.6.3) Appearance → Mode → Automatic: dark from sunset to sunrise (automode.js)
   startTray();                          // the tray icons of Linux apps next to the status items (trayitems.jsx)
+  startFirewallNotice();                // once per session: saved firewall rules that aren't in force (firewallnotice.js, #636)
   startFileshareNotice();               // folder sharing paused on another network (fileshare.js, docs/FOLDER-SHARING.md)
   startDiskWatch();                     // notices when a disk gets too hot or its health gets worse
   startSoundCards();                    // (#332) a sound card found on "pro-audio" or "off", a default output with nothing connected

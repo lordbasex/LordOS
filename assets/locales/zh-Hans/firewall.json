@@ -3,6 +3,8 @@
   "status.on": "已启用：lord-netperm 在内核中执行规则。域名来源：{dns}。",
   "status.noDaemon": "lord-netperm 服务未运行：规则已保存，但不会执行。",
   "status.noBpf": "lord-netperm 无法在此电脑上使用 BPF（{error}）：规则已保存，但不会执行。",
+  "notice.title": "防火墙规则未生效",
+  "notice.body": "LordOS 无法应用这些规则，因此你阻止的应用仍可使用网络。原因见“设置”。",
   "dns.resolved": "来自 systemd-resolved",
   "dns.packet": "来自系统 DNS 服务器的应答",
   "dns.none": "无来源（域名规则不适用）",

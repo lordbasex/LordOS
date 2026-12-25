@@ -112,6 +112,7 @@ H="$T/home/lordos"
 install -d -o 1000 -g 1000 "$H/.config" "$H/.config/lordos"
 printf '{\n  "language": "en",\n  "keyboards": [{ "layout": "us", "variant": "" }]\n}\n' > "$H/.config/lordos/settings.json"
 chown 1000:1000 "$H/.config/lordos/settings.json"
+chmod 600 "$H/.config/lordos/settings.json"      # as lord-server saves it
 
 # what makes each machine its own: created on its first boot
 : > "$T/etc/machine-id"

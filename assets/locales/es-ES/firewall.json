@@ -3,6 +3,8 @@
   "status.on": "Activo: lord-netperm aplica las reglas en el kernel. Nombres de dominio: {dns}.",
   "status.noDaemon": "El servicio lord-netperm no está corriendo: las reglas se guardan pero no se aplican.",
   "status.noBpf": "lord-netperm no pudo usar BPF en este equipo ({error}): las reglas se guardan pero no se aplican.",
+  "notice.title": "Tus reglas del cortafuegos no se están aplicando",
+  "notice.body": "LordOS no pudo aplicarlas, así que una app que bloqueaste puede usar la red. En Ajustes dice por qué.",
   "dns.resolved": "de systemd-resolved",
   "dns.packet": "de las respuestas de los servidores DNS del sistema",
   "dns.none": "sin fuente (las reglas de dominio no aplican)",

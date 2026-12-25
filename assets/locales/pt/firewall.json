@@ -3,6 +3,8 @@
   "status.on": "Ativo: o lord-netperm aplica as regras no kernel. Nomes de domínio: {dns}.",
   "status.noDaemon": "O serviço lord-netperm não está rodando: as regras são salvas, mas não são aplicadas.",
   "status.noBpf": "O lord-netperm não conseguiu usar BPF neste computador ({error}): as regras são salvas, mas não são aplicadas.",
+  "notice.title": "Suas regras do firewall não estão sendo aplicadas",
+  "notice.body": "O LordOS não conseguiu aplicá-las, então um app que você bloqueou pode usar a rede. Os Ajustes dizem por quê.",
   "dns.resolved": "do systemd-resolved",
   "dns.packet": "das respostas dos servidores DNS do sistema",
   "dns.none": "sem fonte (as regras de domínio não valem)",

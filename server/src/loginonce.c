@@ -24,8 +24,8 @@
 #define FILE_TMP  ".login-started.new"
 #define HEADER    "lordos-login 1\n"
 
-enum { KINDS = 3 };
-static const char *const kind_name[KINDS] = { "apps", "machines", "kvm" };
+enum { KINDS = 4 };
+static const char *const kind_name[KINDS] = { "apps", "machines", "kvm", "firewall" };
 static struct { int begun, n; char id[LOGIN_ITEMS_MAX][LOGIN_ID_MAX]; } list[KINDS];
 static int loaded;
 /* the whole file at its largest: the header, and per kind its line and its ids ("<kind>\t<id>\n") */

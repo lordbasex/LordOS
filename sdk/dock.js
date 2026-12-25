@@ -51,7 +51,7 @@ import { defaultOpenerId } from './defaults.js';
 import {
   parseDockId, toTypedId, normalizePinned, ensureItems, moveItem, pinItem, unpinItem, isLocked, isMovable, cleanActions,
   LAUNCHER, LOCKED, FIRST, withDefaultBrowser, dockClickAction, dockHideMode, dockHideSettings, dockCovered, DOCK_HIDE_MODES, dockSizes, dockBadgeMetrics,
-  DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, withoutLoginApp,
+  DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, withoutLoginApp, recentsOn, nextRecents,
 } from './dockmodel.js';
 
 export { LAUNCHER as DOCK_LAUNCHER, dockHideSettings, DOCK_HIDE_MODES, DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, dockBadgeMetrics };
@@ -138,7 +138,7 @@ export const DOCK_DEFAULTS = {
   dockMagnifySize: 86,        // px of the largest icon when magnified (more than dockSize)
   dockAutohide: false,        // hides and comes back when the edge is touched
   dockIntellihide: false,     // with dockAutohide: hides only while a window covers it (dockmodel.js, #46)
-  dockRecents: false,        // shows the most recently used apps that aren't pinned
+  dockRecents: false,        // remembers and shows the last apps used, here and in Classic's Start menu (dockmodel.js recentsOn: the default follows the theme)
   dockMinimized: false,      // (GitHub #314, 0.8.10) minimized windows get their own section next to the Trash; off:
                              // a window minimizes into its app's icon, as always
   dockClickMinimize: false,  // (GitHub #427, 0.8.10.3) a click on the item of the app in front minimizes its windows and
@@ -151,6 +151,7 @@ export function dockPrefs(s = settings.get()) {
   if (!['bottom', 'left', 'right'].includes(p.dockPosition)) p.dockPosition = 'bottom';
   if (!['bottom', 'top', 'left', 'right'].includes(p.taskbarPosition)) p.taskbarPosition = 'bottom';
   Object.assign(p, dockSizes(p.dockSize, p.dockMagnifySize));
+  p.dockRecents = recentsOn(s, runningTheme().id) === true;
   p.dockAutohide = p.dockAutohide === true;
   p.dockIntellihide = p.dockIntellihide === true;
   p.dockMinimized = p.dockMinimized === true;
@@ -167,7 +168,17 @@ export function useDockCovered(rect, on = true) {
   return on && dockCovered(list, active, rect, { frameOf: wm.frame, displayOf: (w) => displayFor(w) });
 }
 
-// Recently used apps (for «Show recent apps»): each app that opens a window moves to the front.
+// Recently used apps (the Dock's and Classic's Start menu's): each app that opens a window moves to the front. Only while
+// the switch is on (dockmodel.js recentsOn); off, the saved list is emptied, whoever wrote it.
+const isShell = () => typeof lord !== 'undefined' && typeof lord.appId !== 'string' && typeof lord.greeter === 'undefined';
+function saveRecents(fresh) {
+  if (!isShell()) return;
+  const cur = settings.get().dockRecentApps || [];
+  const next = nextRecents(cur, fresh, recentsOn(settings.get(), runningTheme().id));
+  if (next.join('\n') !== cur.join('\n')) settings.set({ dockRecentApps: next });
+}
+settings.subscribe(() => { if ((settings.get().dockRecentApps || []).length) saveRecents([]); });
+if (isShell()) setTimeout(() => saveRecents([]), 0);
 let openIds = new Set();
 windows.subscribe(() => {
   const now = new Set();
@@ -175,9 +186,7 @@ windows.subscribe(() => {
   const fresh = [...now].filter((id) => !openIds.has(id) && !id.startsWith('linux:') && !id.startsWith('vm:'));
   openIds = now;
   if (!fresh.length) return;
-  const cur = settings.get().dockRecentApps || [];
-  const next = [...fresh, ...cur.filter((x) => !fresh.includes(x))].slice(0, 8);
-  if (next.join('\n') !== cur.join('\n')) settings.set({ dockRecentApps: next });
+  saveRecents(fresh);
 });
 
 // Which launcher app a window belongs to: its LordOS app, or the Linux app from its .desktop.

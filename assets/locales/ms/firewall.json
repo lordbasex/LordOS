@@ -3,6 +3,8 @@
   "status.on": "Aktif: lord-netperm menguatkuasakan peraturan dalam kernel. Nama domain: {dns}.",
   "status.noDaemon": "Perkhidmatan lord-netperm tidak berjalan: peraturan disimpan tetapi tidak dikuatkuasakan.",
   "status.noBpf": "lord-netperm tidak dapat menggunakan BPF pada komputer ini ({error}): peraturan disimpan tetapi tidak dikuatkuasakan.",
+  "notice.title": "Peraturan tembok api anda tidak berkuat kuasa",
+  "notice.body": "LordOS tidak dapat menguatkuasakannya, jadi apl yang anda sekat boleh menggunakan rangkaian. Sebabnya ada dalam Tetapan.",
   "dns.resolved": "daripada systemd-resolved",
   "dns.packet": "daripada jawapan pelayan DNS sistem",
   "dns.none": "tiada sumber (peraturan domain tidak terpakai)",

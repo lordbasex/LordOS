@@ -3,6 +3,8 @@
   "status.on": "Inatumika: lord-netperm hutekeleza kanuni kwenye kiini. Majina ya vikoa: {dns}.",
   "status.noDaemon": "Huduma ya lord-netperm haifanyi kazi: kanuni zinahifadhiwa lakini hazitekelezwi.",
   "status.noBpf": "lord-netperm imeshindwa kutumia BPF kwenye kompyuta hii ({error}): kanuni zinahifadhiwa lakini hazitekelezwi.",
+  "notice.title": "Kanuni zako za ngome hazitekelezwi",
+  "notice.body": "LordOS haikuweza kuzitekeleza, kwa hiyo programu uliyoizuia inaweza kutumia mtandao. Sababu iko kwenye Mipangilio.",
   "dns.resolved": "kutoka systemd-resolved",
   "dns.packet": "kutoka kwenye majibu ya seva za DNS za mfumo",
   "dns.none": "hakuna chanzo (kanuni za vikoa hazitumiki)",
