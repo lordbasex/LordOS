@@ -78,15 +78,26 @@ watching, it goes back to the GPU on its own. It was like that in M7 too.
 - **Language:** it comes from `/etc/default/locale`. If the user has `~/.config/locale.conf`,
   that one is used, as before.
 
-**Known fault: the runtime folder can go away under a session** (reproduced on 2026-12-24 with 0.8.10.5, Debian 13, systemd 257).
-`lord-sessiond` starts `user@<uid>`, but the session isn't one of logind's: logind only sees that manager, which doesn't keep
-the account there. So 10 s after the account's last sign-in elsewhere ends (SSH, a text console, `su`, `sudo -iu` or `runuser -l`
-to it; not cron), logind stops `user@<uid>` and removes `/run/user/<uid>`, with the session still on. An account with linger is
-safe (the installer's, the Raspberry Pi's first one, and the one `install.sh` was run for); one made in Settings → Users isn't.
-What is lost: the session bus and the keyring's service for apps, PipeWire, the Wayland socket (no app of its own process opens:
-Passwords, Linux apps), `lordos-backup`'s channel, and `remote.sock`, by which `lord-sessiond` finds the session: **after a lock,
-signing in starts a second one, and the first goes on with its windows where nobody can reach it.** Apps say it when they
-can't open (`apps_session_gone`, `apps.sessionFolder`). Until it is fixed: `sudo loginctl enable-linger <account>`.
+**The runtime folder is held** (after 0.8.10.5; approved by the maintainer on 2026-12-25). `lord-sessiond` starts `user@<uid>`, but
+the session isn't one of logind's: logind only sees that manager, which doesn't keep the account there. So 10 s after the
+account's last sign-in elsewhere ended (SSH, a text console, `su`, `sudo -iu` or `runuser -l` to it; not cron), logind stopped
+`user@<uid>` and removed `/run/user/<uid>` with the session still on, unless the account had linger (the installer's, the
+Raspberry Pi's first one, and the one `install.sh` was run for). Lost with it: the session bus, the keyring's service, PipeWire, the
+Wayland socket (Passwords, Linux apps), `lordos-backup`'s channel, and `remote.sock`, by which `lord-sessiond` finds the session:
+after a lock, signing in started a second one and nobody could reach the first.
+
+- `sd_session_get` starts `lordos-keep@<uid>.service` each time a person's session is opened or returned to: `sleep infinity` as that
+  user, with `/etc/pam.d/lordos-keep` (no `auth` line of its own; `pam_systemd` with `class=background`), so logind has a session of
+  that account. The uid is the account's own number. lord-server stays in `lordos.service`'s cgroup.
+- It is never stopped, and nothing starts it at boot: it ends with the restart. After signing out, `user@<uid>` and its services
+  already stayed until then.
+- `Restart=always` with `RestartSec=4`: whoever kills it, it is back before logind's 10 s, and later than `user-del` needs
+  (it kills the account's processes, waits 0.3 s and runs `userdel`, which refuses while there are any). For an account removed
+  that way it tries once and stays `activating`, with no process, until the restart; a new account with that uid gets it.
+- A session from before the upgrade gets it the next time it is returned to, once the new `lord-sessiond` runs (after the restart).
+  Going back to an older version: a running one stays until the restart, and only `/etc/pam.d/lordos-keep` is left, unused.
+- Without the unit the session starts all the same and the log says it. Apps still tell the person when the folder is gone
+  (`apps_session_gone`, `apps.sessionFolder`), e.g. if root stops `user@<uid>`.
 
 ### The monitor: the card is lent (like logind's "session devices")
 
