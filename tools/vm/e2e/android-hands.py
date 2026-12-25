@@ -4,7 +4,7 @@
 Run inside the VM's own session, as the person, with Android turned on, at least one Android app installed and
 Settings > AI > Hands on (the person's own switch and password; a test VM only):
 
-    python3 -I android-hands.py <package> [--share]
+    python3 -I android-hands.py <package> [--share] [--input off|ask]
 
 Cases (QA of 2026-12-13, docs/HANDS.md "Android apps"):
   open      open_app by the package opens the app's own window (never the loading window as its answer)
@@ -12,6 +12,10 @@ Cases (QA of 2026-12-13, docs/HANDS.md "Android apps"):
   close     close_window closes it; Android's composer logs "compositor closed toplevel" and no Wayland send
             error (B9: on the image's side a full socket made the composer deaf to close; this case tells it apart)
   off       with Android paused (after the close) or stopped, open_app answers the refusal android-off (B5)
+  --input   (2026-12-25) what an agent's click, scroll, text and key in the app's window get at the level "Ask me":
+            off: "Use Android apps" is off, each one answers android-not-allowed;
+            ask: it is on, the person at the VM answers "Not now" to the first question, so that one is refused as
+            [approval] and the next one as android-not-allowed
   --share   needs sudo: after Android's system services restart (its surfaceflinger is killed), lord-droid's state says
             shared=off lost within 90 s when the folder was shared (B3)
 
@@ -23,6 +27,7 @@ PKG = next((a for a in sys.argv[1:] if not a.startswith('--')), '')
 if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+', PKG):
     sys.exit(__doc__)
 SHARE = '--share' in sys.argv
+INPUT = sys.argv[sys.argv.index('--input') + 1] if '--input' in sys.argv[:-1] else ''
 UID = os.getuid()
 STATE = '/run/lordos-android/%d/state' % UID
 UNIT_CG = '/sys/fs/cgroup/system.slice/lordos-android-%d.service' % UID
@@ -152,6 +157,15 @@ if err2 or not win:
 # the first answer names the app's own window, or none yet (never the loading window, never another app's)
 say('ok' if ans.get('window') in (win['id'], None) else 'FAIL', 'open', 'window %s, answered %s' % (win['id'], ans.get('window')))
 say('ok' if dt < 5 else 'FAIL', 'raise', 'answered %s in %.1f s' % (again, dt))
+
+if INPUT in ('off', 'ask'):
+    b = win.get('bounds') or [win.get('x', 0), win.get('y', 0), win.get('w', 0), win.get('h', 0)]
+    at = [int(b[0] + b[2] / 2), int(b[1] + b[3] / 2)]
+    tries = [('left_click', {'coordinate': at}), ('scroll', {'coordinate': at, 'scroll_direction': 'down', 'scroll_amount': 2}), ('type', {'text': 'a'}), ('key', {'text': 'Return'})]
+    for i, (action, args) in enumerate(tries):
+        text, err = h.call('computer', action=action, why='e2e: input in an Android app', **args)
+        want = '[approval]' if INPUT == 'ask' and i == 0 else '(android-not-allowed)'
+        say('ok' if err and want in text else 'FAIL', 'input %s' % action, text[:160])
 
 time.sleep(6)
 text, err = h.call('close_window', window_id=win['id'], why='e2e: close the Android window')
