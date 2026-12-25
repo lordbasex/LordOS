@@ -293,7 +293,6 @@
   "volume.title": "Android zapisuje we własnej pamięci",
   "volume.moving": "Przenoszenie plików Androida do ~/Android: {percent}%",
   "volume.off.mapfail": "Ten dysk nie może udostępnić swoich folderów Androidowi (zaszyfrowane i sieciowe foldery domowe nie mogą), więc aplikacje zapisują we własnej pamięci Androida.",
-  "volume.off.group": "Grupa Twojego konta jest wspólna z innymi kontami na tym komputerze, więc aplikacje zapisują we własnej pamięci Androida.",
   "volume.off.space": "Za mało wolnego miejsca, aby przenieść pliki Androida do ~/Android. Zwolnij miejsce i uruchom Androida ponownie.",
   "volume.off.move": "Niektórych plików Androida nie udało się przenieść do ~/Android; nadal są w Androidzie. Uruchom Androida ponownie, aby spróbować jeszcze raz.",
   "volume.off.limit": "Jest zbyt wiele plików lub folderów do sprawdzenia, więc aplikacje zapisują we własnej pamięci Androida. Przenieś część z ~/Android w inne miejsce i uruchom Androida ponownie.",

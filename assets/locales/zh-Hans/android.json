@@ -291,7 +291,6 @@
   "volume.title": "Android 正保存到自己的存储空间",
   "volume.moving": "正在将 Android 的文件移到 ~/Android：{percent}%",
   "volume.off.mapfail": "此磁盘无法将文件夹借给 Android（加密或网络上的个人文件夹不支持），因此应用会保存到 Android 自己的存储空间。",
-  "volume.off.group": "你的账户所在的组与这台电脑上的其他账户共用，因此应用会保存到 Android 自己的存储空间。",
   "volume.off.space": "可用空间不足，无法将 Android 的文件移到 ~/Android。请腾出一些空间，然后重新启动 Android。",
   "volume.off.move": "Android 的部分文件无法移到 ~/Android，它们仍在 Android 中。请重新启动 Android 以再试一次。",
   "volume.off.limit": "需要检查的文件或文件夹过多，因此应用会保存到 Android 自己的存储空间。请将一部分移出 ~/Android，然后重新启动 Android。",

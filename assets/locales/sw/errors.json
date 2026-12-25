@@ -259,6 +259,7 @@
   "fan.noGpuFan": "Kadi hii ya michoro haina feni ambayo LordOS inaweza kudhibiti",
   "fan.gpuRefused": "Feni ya kadi ya michoro haikuweza kuwekwa kwa mkono (huenda ina joto jingi sasa hivi)",
   "fs.alreadyInTrash": "Tayari iko kwenye Tupio",
+  "fs.androidUses": "Android inatumia folda hii. Simamisha Android ili kuibadilisha jina, kuihamisha au kuifuta",
   "fs.copyIntoItself": "Folda haiwezi kunakiliwa ndani yake yenyewe",
   "fs.busy": "Maombi mengi mno ya faili yanasubiri kwenye folda za polepole; jaribu tena baada ya muda mfupi",
   "fs.copyStartFailed": "Haikuweza kuanza kunakili",

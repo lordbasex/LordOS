@@ -259,6 +259,7 @@
   "fan.noGpuFan": "Esta tarjeta gráfica no tiene un ventilador que LordOS pueda controlar",
   "fan.gpuRefused": "No se pudo poner a mano el ventilador de la tarjeta gráfica (quizás está demasiado caliente ahora)",
   "fs.alreadyInTrash": "Ya está en la Papelera",
+  "fs.androidUses": "Android está usando esta carpeta. Detené Android para cambiarle el nombre, moverla o eliminarla",
   "fs.copyIntoItself": "No se puede copiar una carpeta dentro de sí misma",
   "fs.busy": "Hay demasiadas consultas esperando a carpetas lentas; inténtalo de nuevo en un momento",
   "fs.copyStartFailed": "No se pudo empezar la copia",

@@ -292,7 +292,6 @@
   "volume.title": "Android kendi depolama alanına kaydediyor",
   "volume.moving": "Android dosyaları ~/Android klasörüne taşınıyor: %{percent}",
   "volume.off.mapfail": "Bu disk klasörlerini Android'e ödünç veremiyor (şifreli ve ağdaki ev klasörleri veremez), bu yüzden uygulamalar Android'in kendi depolama alanına kaydediyor.",
-  "volume.off.group": "Hesabınızın grubu bu bilgisayardaki başka hesaplarla ortak, bu yüzden uygulamalar Android'in kendi depolama alanına kaydediyor.",
   "volume.off.space": "Android dosyalarını ~/Android klasörüne taşımak için yeterli boş alan yok. Yer açın, sonra Android'i yeniden başlatın.",
   "volume.off.move": "Bazı Android dosyaları ~/Android klasörüne taşınamadı; hâlâ Android'deler. Bir kez daha denemek için Android'i yeniden başlatın.",
   "volume.off.limit": "Denetlenecek çok fazla dosya veya klasör var, bu yüzden uygulamalar Android'in kendi depolama alanına kaydediyor. Bir kısmını ~/Android klasöründen çıkarın, sonra Android'i yeniden başlatın.",

@@ -292,7 +292,6 @@
   "volume.title": "O Android salva no próprio armazenamento",
   "volume.moving": "Movendo os arquivos do Android para ~/Android: {percent}%",
   "volume.off.mapfail": "Este disco não pode emprestar suas pastas ao Android (pastas pessoais criptografadas ou de rede não podem), então os apps salvam no armazenamento do próprio Android.",
-  "volume.off.group": "O grupo da sua conta é compartilhado com outras contas deste computador, então os apps salvam no armazenamento do próprio Android.",
   "volume.off.space": "Não há espaço livre suficiente para mover os arquivos do Android para ~/Android. Libere espaço e inicie o Android de novo.",
   "volume.off.move": "Alguns arquivos do Android não puderam ser movidos para ~/Android; eles continuam no Android. Inicie o Android de novo para tentar outra vez.",
   "volume.off.limit": "Há arquivos ou pastas demais para verificar, então os apps salvam no armazenamento do próprio Android. Tire alguns de ~/Android e inicie o Android de novo.",

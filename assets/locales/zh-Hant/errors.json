@@ -259,6 +259,7 @@
   "fan.noGpuFan": "此顯示卡沒有 LordOS 可以控制的風扇",
   "fan.gpuRefused": "無法手動設定顯示卡的風扇（它目前可能過熱）",
   "fs.alreadyInTrash": "它已在垃圾桶中",
+  "fs.androidUses": "Android 正在使用此資料夾。請先停止 Android，再重新命名、移動或刪除它",
   "fs.copyIntoItself": "資料夾無法拷貝到其自身之中",
   "fs.busy": "有太多檔案請求在等待緩慢的資料夾；請稍後再試",
   "fs.copyStartFailed": "無法開始拷貝",

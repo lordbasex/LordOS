@@ -259,6 +259,7 @@
   "fan.noGpuFan": "Esta placa de vídeo não tem uma ventoinha que o LordOS possa controlar",
   "fan.gpuRefused": "Não foi possível ajustar à mão a ventoinha da placa de vídeo (talvez esteja quente demais agora)",
   "fs.alreadyInTrash": "Já está na Lixeira",
+  "fs.androidUses": "O Android está usando esta pasta. Pare o Android para renomeá-la, movê-la ou apagá-la",
   "fs.copyIntoItself": "Não é possível copiar uma pasta para dentro dela mesma",
   "fs.busy": "Há pedidos demais esperando por pastas lentas; tente de novo em um momento",
   "fs.copyStartFailed": "Não foi possível iniciar a cópia",

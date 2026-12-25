@@ -292,7 +292,6 @@
   "volume.title": "Android bewaart in de eigen opslag",
   "volume.moving": "Android-bestanden worden verplaatst naar ~/Android: {percent}%",
   "volume.off.mapfail": "Deze schijf kan zijn mappen niet uitlenen aan Android (versleutelde thuismappen en die op het netwerk kunnen dat niet), dus apps bewaren in de eigen opslag van Android.",
-  "volume.off.group": "De groep van je account wordt gedeeld met andere accounts op deze computer, dus apps bewaren in de eigen opslag van Android.",
   "volume.off.space": "Er is niet genoeg vrije ruimte om de Android-bestanden naar ~/Android te verplaatsen. Maak ruimte vrij en start Android opnieuw.",
   "volume.off.move": "Sommige Android-bestanden konden niet naar ~/Android worden verplaatst; ze staan nog in Android. Start Android opnieuw om het nog eens te proberen.",
   "volume.off.limit": "Er zijn te veel bestanden of mappen om te controleren, dus apps bewaren in de eigen opslag van Android. Haal er een paar uit ~/Android en start Android opnieuw.",

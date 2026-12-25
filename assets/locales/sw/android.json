@@ -292,7 +292,6 @@
   "volume.title": "Android huhifadhi katika hifadhi yake yenyewe",
   "volume.moving": "Inahamisha faili za Android hadi ~/Android: {percent}%",
   "volume.off.mapfail": "Diski hii haiwezi kuiazima Android folda zake (folda za nyumbani zilizosimbwa au za mtandao haziwezi), kwa hiyo programu huhifadhi katika hifadhi ya Android yenyewe.",
-  "volume.off.group": "Kikundi cha akaunti yako kinatumiwa pia na akaunti nyingine kwenye kompyuta hii, kwa hiyo programu huhifadhi katika hifadhi ya Android yenyewe.",
   "volume.off.space": "Hakuna nafasi ya kutosha kuhamisha faili za Android hadi ~/Android. Ongeza nafasi, kisha uanzishe Android tena.",
   "volume.off.move": "Baadhi ya faili za Android hazikuweza kuhamishwa hadi ~/Android; bado ziko kwenye Android. Anzisha Android tena ili kujaribu mara nyingine.",
   "volume.off.limit": "Kuna faili au folda nyingi mno za kukagua, kwa hiyo programu huhifadhi katika hifadhi ya Android yenyewe. Ondoa baadhi kutoka ~/Android, kisha uanzishe Android tena.",

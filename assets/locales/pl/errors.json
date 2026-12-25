@@ -259,6 +259,7 @@
   "fan.noGpuFan": "Ta karta graficzna nie ma wentylatora, którym LordOS może sterować",
   "fan.gpuRefused": "Nie udało się ręcznie ustawić wentylatora karty graficznej (może być teraz zbyt gorąca)",
   "fs.alreadyInTrash": "To już jest w Koszu",
+  "fs.androidUses": "Android używa tego folderu. Zatrzymaj Androida, aby zmienić jego nazwę, przenieść go lub usunąć",
   "fs.copyIntoItself": "Folderu nie można skopiować do niego samego",
   "fs.busy": "Zbyt wiele żądań plików czeka na wolne foldery; spróbuj ponownie za chwilę",
   "fs.copyStartFailed": "Nie udało się rozpocząć kopiowania",

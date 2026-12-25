@@ -76,12 +76,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     what is in `~/Android` stays, Android shows it in its LordOS folder, and new files stay in Android's own storage. Settings says so.
     The choice is the person's, never an AI agent's, and root keeps it: `android-volume on|off` writes or removes
     `/var/lib/lordos/android/.<uid>.volume-off`, `android-start` reads it itself and takes no word for it, and a record that isn't as
-    root writes it counts as off. Removing Android's data, and removing the account, clear it once the data is gone. What an earlier account
-    with the same uid left is swept before the choice is saved, never with it.
+    root writes it counts as off. Removing Android, or its data, keeps the person's "off": it says where their files go, and isn't
+    Android's data. Removing the account clears it. What an earlier account with the same uid left is swept before the choice is
+    saved, never with it; the microphone's switch now does the same when it is turned on.
   - **When it can't be** (an encrypted or network home folder that Linux can't lend this way, no room for the move, one of the folders is a
     link…), apps save in Android as before, and a notice and Settings say why.
   - **Removing Android never deletes `~/Android`.** The question now adds that what is only in Android's own storage is deleted.
-  - While Android runs, and during the move, Files doesn't rename, move or delete one of those seven folders (their contents, freely).
+  - While Android runs, and during the move, Files doesn't rename, move or delete one of those seven folders (their contents, freely),
+    and says why: "Android is using this folder. Stop Android to rename, move or delete it".
+  - **An account whose main group other accounts have too** has `~/Android` as well, which until now it didn't, with a reason that
+    wasn't the real one. Android never gives that group to a file.
+  - **If Android restarts its own services** while it runs, the folders are bound again by themselves, without stopping it.
   - **Limit:** Android's file picker shows a file added from LordOS at once; galleries and the photo picker, after Android's next start.
   - It needs a `lordos-bridge-android` that can (its `volume` word), not published yet; with an older one nothing changes. Tests:
     `build/droid-admin-test`, `build/fsops-test`, `tests/android_sys_model_test.mjs`, `tests/android_volume_hands_scene.mjs`,

@@ -259,6 +259,7 @@
   "fan.noGpuFan": "Walang fan ang graphics card na ito na makokontrol ng LordOS",
   "fan.gpuRefused": "Hindi maitakda nang mano-mano ang fan ng graphics card (maaaring masyado itong mainit ngayon)",
   "fs.alreadyInTrash": "Nasa Basurahan na ito",
+  "fs.androidUses": "Ginagamit ng Android ang folder na ito. Ihinto ang Android para palitan ang pangalan nito, ilipat o burahin ito",
   "fs.copyIntoItself": "Hindi makokopya ang isang folder sa loob ng sarili nito",
   "fs.busy": "Masyadong maraming kahilingan sa file ang naghihintay sa mabagal na mga folder; subukan ulit maya-maya",
   "fs.copyStartFailed": "Hindi masimulan ang pagkopya",

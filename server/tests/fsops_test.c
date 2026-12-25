@@ -578,9 +578,9 @@ static void t_pinned(void) {
     if (o) { fputs("a", o); fclose(o); }
     fsops_set_pinned(dir_pinned);
     snprintf(to, sizeof to, "%s/Elsewhere", H);
-    CHECK(fsops_rename(pin_dir, to, err, sizeof err) == -1 && strstr(err, "EBUSY"));
-    CHECK(fsjob_start(pin_dir, to, 1, err, sizeof err) == -1 && strstr(err, "EBUSY"));
-    CHECK(fstrash_put(pin_dir, err, sizeof err) == -1 && strstr(err, "EBUSY") && !lstat(pin_dir, &st));
+    CHECK(fsops_rename(pin_dir, to, err, sizeof err) == -1 && strstr(err, "fs.androidUses"));
+    CHECK(fsjob_start(pin_dir, to, 1, err, sizeof err) == -1 && strstr(err, "fs.androidUses"));
+    CHECK(fstrash_put(pin_dir, err, sizeof err) == -1 && strstr(err, "fs.androidUses") && !lstat(pin_dir, &st));
     CHECK(fsops_drop(pin_dir) == -1 && errno == EBUSY && !lstat(f, &st));
     int id = fsjob_start(pin_dir, to, 0, err, sizeof err);                              /* copied, though */
     CHECK(id > 0 && job_end(id, 6000, err, sizeof err) == 1 && !lstat(to, &st));

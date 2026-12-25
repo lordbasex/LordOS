@@ -259,6 +259,7 @@
   "fan.noGpuFan": "Kartu grafis ini tidak memiliki kipas yang dapat dikendalikan LordOS",
   "fan.gpuRefused": "Kipas kartu grafis tidak dapat diatur secara manual (mungkin sedang terlalu panas)",
   "fs.alreadyInTrash": "Sudah ada di Sampah",
+  "fs.androidUses": "Android sedang menggunakan folder ini. Hentikan Android untuk mengganti nama, memindahkan, atau menghapusnya",
   "fs.copyIntoItself": "Folder tidak dapat disalin ke dalam dirinya sendiri",
   "fs.busy": "Terlalu banyak permintaan berkas yang menunggu folder yang lambat; coba lagi sebentar lagi",
   "fs.copyStartFailed": "Tidak dapat memulai penyalinan",

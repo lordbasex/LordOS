@@ -291,7 +291,6 @@
   "volume.title": "Android menyimpan dalam storannya sendiri",
   "volume.moving": "Memindahkan fail Android ke ~/Android: {percent}%",
   "volume.off.mapfail": "Cakera ini tidak boleh meminjamkan foldernya kepada Android (folder rumah yang disulitkan dan dalam rangkaian tidak boleh), jadi app menyimpan dalam storan Android sendiri.",
-  "volume.off.group": "Kumpulan akaun anda dikongsi dengan akaun lain pada komputer ini, jadi app menyimpan dalam storan Android sendiri.",
   "volume.off.space": "Ruang kosong tidak mencukupi untuk memindahkan fail Android ke ~/Android. Kosongkan sedikit ruang, kemudian mulakan Android semula.",
   "volume.off.move": "Sesetengah fail Android tidak dapat dipindahkan ke ~/Android; fail itu masih dalam Android. Mulakan Android semula untuk mencuba sekali lagi.",
   "volume.off.limit": "Terlalu banyak fail atau folder untuk diperiksa, jadi app menyimpan dalam storan Android sendiri. Keluarkan sebahagian daripada ~/Android, kemudian mulakan Android semula.",

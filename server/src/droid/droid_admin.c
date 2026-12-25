@@ -288,7 +288,7 @@ const char *droida_net_parse(const char *state, size_t len, char out[16]) {
 }
 
 const char *droida_volume_parse(const char *state, size_t len, char out[24]) {
-    static const char *const ok[] = { "on", "off choice", "off firstboot", "off limit", "off refused", "off mapfail", "off group",
+    static const char *const ok[] = { "on", "off choice", "off firstboot", "off limit", "off refused", "off mapfail",
                                       "off space", "off move", "off lost", "off gone" };
     size_t vl = 0;
     const char *v = state_value(state, len, "volume", &vl);
@@ -786,10 +786,13 @@ void droid_act_freeze(const AdminReq *r, const char *arg, size_t len) {
 /* ---- X28: the microphone ---- */
 
 static int choice_write(const AdminReq *r, const char *word, int on);
+static int leftover_clear_locked(uid_t uid);      /* below, with the account sweep */
 /* X28 (2026-12-21, Claude Security F1): the person's microphone choice is root's, as microG's: saved first, whether
  * Android runs or not (DROIDA_VAR/.<uid>.mic, read by android-start itself), then applied to a running Android */
 static void mic_locked(const AdminReq *r, int on) {
     if (!person_ok(r)) return;
+    /* an earlier account's Android is swept before "on", as microG's and the volume's; "off" never waits for it */
+    if (on && leftover_clear_locked(r->uid)) { admin_err("android.leftovers", NULL); return; }
     if (choice_write(r, "mic", on)) { admin_err("android.micFailed", NULL); return; }
     /* a running Android whose launcher can't be run (gone, or not root's) is never told "done": the choice is saved,
      * but its microphone may still be attached */
@@ -962,8 +965,8 @@ static void remove_locked(const AdminReq *r, const char *arg, size_t len) {
     snprintf(u, sizeof u, "%u", (unsigned)r->uid);
     uint64_t mnt = bad ? 0 : droida_mnt_of(vfd, "");
     if (!bad && droida_rm_tree(vfd, u, st.st_dev, mnt, 0)) bad = 1;
-    /* the volume's "off" goes last, only once the data is gone: a removal that failed must not turn it back on */
-    if (!bad && droida_volume_off_name(r->uid, mg, sizeof mg) == 0 && ((unlinkat(vfd, mg, 0) && errno != ENOENT) || fsync(vfd))) bad = 1;
+    /* the volume's "off" stays: it is where the person wants their files, not Android's data; only an account that goes
+     * takes it along (sweep_locked) */
     /* "all" no longer deletes images/: system.img and vendor.img are the lordos-android-image package's files, which
      * Settings then removes with pkg-remove (docs/ANDROID-IMAGE-PACKAGE.md); deleting them here would go behind dpkg */
     close(vfd);

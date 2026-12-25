@@ -292,7 +292,6 @@
   "volume.title": "Android saves in its own storage",
   "volume.moving": "Moving Android's files to ~/Android: {percent}%",
   "volume.off.mapfail": "This disk can't lend its folders to Android (encrypted and network home folders can't), so apps save in Android's own storage.",
-  "volume.off.group": "Your account's group is shared with other accounts on this computer, so apps save in Android's own storage.",
   "volume.off.space": "There isn't enough free space to move Android's files to ~/Android. Free up some space, then start Android again.",
   "volume.off.move": "Some of Android's files couldn't be moved to ~/Android; they are still in Android. Start Android again to try once more.",
   "volume.off.limit": "There are too many files or folders to check, so apps save in Android's own storage. Move some out of ~/Android, then start Android again.",

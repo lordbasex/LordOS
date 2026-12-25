@@ -259,6 +259,7 @@
   "fan.noGpuFan": "Card đồ họa này không có quạt nào mà LordOS có thể điều khiển",
   "fan.gpuRefused": "Không thể đặt thủ công quạt của card đồ họa (có thể hiện card đang quá nóng)",
   "fs.alreadyInTrash": "Mục này đã ở trong Thùng rác",
+  "fs.androidUses": "Android đang dùng thư mục này. Hãy dừng Android để đổi tên, di chuyển hoặc xóa thư mục",
   "fs.copyIntoItself": "Không thể sao chép một thư mục vào chính nó",
   "fs.busy": "Có quá nhiều yêu cầu tệp đang chờ các thư mục chậm; hãy thử lại sau giây lát",
   "fs.copyStartFailed": "Không thể bắt đầu sao chép",

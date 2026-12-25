@@ -259,6 +259,7 @@
   "fan.noGpuFan": "이 그래픽 카드에는 LordOS가 제어할 수 있는 팬이 없습니다",
   "fan.gpuRefused": "그래픽 카드 팬을 수동으로 설정할 수 없습니다(지금 너무 뜨거울 수 있음)",
   "fs.alreadyInTrash": "이미 휴지통에 있습니다",
+  "fs.androidUses": "Android가 이 폴더를 사용 중입니다. 이름을 바꾸거나 이동하거나 삭제하려면 Android를 중지하세요",
   "fs.copyIntoItself": "폴더를 자기 자신 안으로 복사할 수 없습니다",
   "fs.busy": "느린 폴더를 기다리는 파일 요청이 너무 많습니다. 잠시 후 다시 시도하세요",
   "fs.copyStartFailed": "복사를 시작할 수 없습니다",

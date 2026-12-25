@@ -293,7 +293,6 @@
   "volume.title": "„Android“ įrašo į savo saugyklą",
   "volume.moving": "„Android“ failai perkeliami į ~/Android: {percent} %",
   "volume.off.mapfail": "Šis diskas negali paskolinti savo aplankų sistemai „Android“ (užšifruoti ir tinklo namų aplankai negali), todėl programos įrašo į pačios „Android“ saugyklą.",
-  "volume.off.group": "Jūsų paskyros grupė bendra su kitomis šio kompiuterio paskyromis, todėl programos įrašo į pačios „Android“ saugyklą.",
   "volume.off.space": "Nepakanka laisvos vietos „Android“ failams perkelti į ~/Android. Atlaisvinkite vietos ir vėl paleiskite „Android“.",
   "volume.off.move": "Kai kurių „Android“ failų nepavyko perkelti į ~/Android; jie vis dar yra „Android“. Vėl paleiskite „Android“, kad pabandytumėte dar kartą.",
   "volume.off.limit": "Per daug failų ar aplankų patikrai, todėl programos įrašo į pačios „Android“ saugyklą. Dalį iškelkite iš ~/Android ir vėl paleiskite „Android“.",

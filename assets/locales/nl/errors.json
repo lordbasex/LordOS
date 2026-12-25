@@ -259,6 +259,7 @@
   "fan.noGpuFan": "Deze videokaart heeft geen ventilator die LordOS kan bedienen",
   "fan.gpuRefused": "De ventilator van de videokaart kon niet handmatig worden ingesteld (misschien is hij nu te heet)",
   "fs.alreadyInTrash": "Het staat al in de prullenmand",
+  "fs.androidUses": "Android gebruikt deze map. Stop Android om de map te hernoemen, te verplaatsen of te verwijderen",
   "fs.copyIntoItself": "Een map kan niet in zichzelf worden gekopieerd",
   "fs.busy": "Te veel bestandsverzoeken wachten op trage mappen; probeer het zo opnieuw",
   "fs.copyStartFailed": "Het kopiëren kon niet worden gestart",

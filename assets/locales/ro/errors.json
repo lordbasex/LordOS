@@ -259,6 +259,7 @@
   "fan.noGpuFan": "Această placă grafică nu are niciun ventilator pe care LordOS să-l poată controla",
   "fan.gpuRefused": "Ventilatorul plăcii grafice nu a putut fi setat manual (poate fi prea fierbinte acum)",
   "fs.alreadyInTrash": "Este deja în Coșul de gunoi",
+  "fs.androidUses": "Android folosește acest dosar. Oprește Android pentru a-l redenumi, muta sau șterge",
   "fs.copyIntoItself": "Un dosar nu poate fi copiat în el însuși",
   "fs.busy": "Prea multe cereri de fișiere așteaptă după dosare lente; încercați din nou peste câteva momente",
   "fs.copyStartFailed": "Copierea nu a putut fi pornită",

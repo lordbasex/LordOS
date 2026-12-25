@@ -292,7 +292,6 @@
   "volume.title": "Android desa al seu propi emmagatzematge",
   "volume.moving": "S'estan movent els fitxers d'Android a ~/Android: {percent} %",
   "volume.off.mapfail": "Aquest disc no pot deixar les seves carpetes a Android (les carpetes personals xifrades o de xarxa no poden), així que les aplicacions desen a l'emmagatzematge propi d'Android.",
-  "volume.off.group": "El grup del teu compte es comparteix amb altres comptes d'aquest ordinador, així que les aplicacions desen a l'emmagatzematge propi d'Android.",
   "volume.off.space": "No hi ha prou espai lliure per moure els fitxers d'Android a ~/Android. Allibera espai i torna a iniciar Android.",
   "volume.off.move": "Alguns fitxers d'Android no s'han pogut moure a ~/Android; continuen a Android. Torna a iniciar Android per provar-ho de nou.",
   "volume.off.limit": "Hi ha massa fitxers o carpetes per revisar, així que les aplicacions desen a l'emmagatzematge propi d'Android. Treu-ne alguns de ~/Android i torna a iniciar Android.",

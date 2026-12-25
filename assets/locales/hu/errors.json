@@ -259,6 +259,7 @@
   "fan.noGpuFan": "Ennek a grafikus kártyának nincs a LordOS által vezérelhető ventilátora",
   "fan.gpuRefused": "A grafikus kártya ventilátorát nem sikerült kézzel beállítani (lehet, hogy most túl meleg)",
   "fs.alreadyInTrash": "Már a Kukában van",
+  "fs.androidUses": "Az Android használja ezt a mappát. Az átnevezéséhez, áthelyezéséhez vagy törléséhez állítsd le az Androidot",
   "fs.copyIntoItself": "Egy mappa nem másolható önmagába",
   "fs.busy": "Túl sok fájlkérés vár lassú mappákra; próbálja újra egy pillanat múlva",
   "fs.copyStartFailed": "Nem sikerült elindítani a másolást",

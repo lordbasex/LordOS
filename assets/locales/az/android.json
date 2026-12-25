@@ -292,7 +292,6 @@
   "volume.title": "Android öz yaddaşında saxlayır",
   "volume.moving": "Android faylları ~/Android qovluğuna köçürülür: {percent}%",
   "volume.off.mapfail": "Bu disk qovluqlarını Android-ə verə bilmir (şifrələnmiş və şəbəkədəki ev qovluqları bunu edə bilmir), ona görə tətbiqlər Android-in öz yaddaşında saxlayır.",
-  "volume.off.group": "Hesabınızın qrupu bu kompüterdəki digər hesablarla ortaqdır, ona görə tətbiqlər Android-in öz yaddaşında saxlayır.",
   "volume.off.space": "Android fayllarını ~/Android qovluğuna köçürmək üçün kifayət qədər boş yer yoxdur. Yer boşaldın, sonra Android-i yenidən başladın.",
   "volume.off.move": "Bəzi Android faylları ~/Android qovluğuna köçürülə bilmədi; onlar hələ də Android-dədir. Bir daha cəhd etmək üçün Android-i yenidən başladın.",
   "volume.off.limit": "Yoxlanacaq fayl və ya qovluq həddən artıq çoxdur, ona görə tətbiqlər Android-in öz yaddaşında saxlayır. Bir qismini ~/Android qovluğundan çıxarın, sonra Android-i yenidən başladın.",

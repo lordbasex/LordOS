@@ -259,6 +259,7 @@
   "fan.noGpuFan": "Det här grafikkortet har ingen fläkt som LordOS kan styra",
   "fan.gpuRefused": "Grafikkortets fläkt kunde inte ställas in manuellt (den kan vara för varm just nu)",
   "fs.alreadyInTrash": "Det ligger redan i papperskorgen",
+  "fs.androidUses": "Android använder den här mappen. Stoppa Android för att byta namn på den, flytta den eller radera den",
   "fs.copyIntoItself": "En mapp kan inte kopieras in i sig själv",
   "fs.busy": "För många filförfrågningar väntar på långsamma mappar; försök igen om en stund",
   "fs.copyStartFailed": "Kunde inte starta kopieringen",

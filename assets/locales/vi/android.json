@@ -291,7 +291,6 @@
   "volume.title": "Android đang lưu vào bộ nhớ riêng",
   "volume.moving": "Đang chuyển tệp của Android vào ~/Android: {percent}%",
   "volume.off.mapfail": "Ổ đĩa này không thể cho Android mượn thư mục (thư mục nhà được mã hóa hoặc nằm trên mạng thì không thể), nên các ứng dụng lưu vào bộ nhớ riêng của Android.",
-  "volume.off.group": "Nhóm của tài khoản bạn được dùng chung với các tài khoản khác trên máy tính này, nên các ứng dụng lưu vào bộ nhớ riêng của Android.",
   "volume.off.space": "Không đủ dung lượng trống để chuyển tệp của Android vào ~/Android. Hãy giải phóng dung lượng rồi khởi động lại Android.",
   "volume.off.move": "Một số tệp của Android không chuyển được vào ~/Android; chúng vẫn còn trong Android. Hãy khởi động lại Android để thử lần nữa.",
   "volume.off.limit": "Có quá nhiều tệp hoặc thư mục cần kiểm tra, nên các ứng dụng lưu vào bộ nhớ riêng của Android. Hãy chuyển bớt ra khỏi ~/Android rồi khởi động lại Android.",

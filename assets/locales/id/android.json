@@ -291,7 +291,6 @@
   "volume.title": "Android menyimpan di penyimpanannya sendiri",
   "volume.moving": "Memindahkan file Android ke ~/Android: {percent}%",
   "volume.off.mapfail": "Disk ini tidak dapat meminjamkan foldernya ke Android (folder home terenkripsi dan di jaringan tidak bisa), jadi app menyimpan di penyimpanan Android sendiri.",
-  "volume.off.group": "Grup akun Anda dipakai bersama akun lain di komputer ini, jadi app menyimpan di penyimpanan Android sendiri.",
   "volume.off.space": "Ruang kosong tidak cukup untuk memindahkan file Android ke ~/Android. Kosongkan sebagian ruang, lalu mulai Android lagi.",
   "volume.off.move": "Beberapa file Android tidak dapat dipindahkan ke ~/Android; file itu masih ada di Android. Mulai Android lagi untuk mencoba sekali lagi.",
   "volume.off.limit": "Terlalu banyak file atau folder untuk diperiksa, jadi app menyimpan di penyimpanan Android sendiri. Keluarkan sebagian dari ~/Android, lalu mulai Android lagi.",

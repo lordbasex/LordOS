@@ -602,10 +602,11 @@ int fsops_waiting(const char *real) { return waits && waits(real); }
 int fsops_in_use(const char *real) { return in_use && in_use(real); }
 static int held(const char *real, char *err, size_t errlen) { if (!in_use || !in_use(real)) return 0; seterrno(err, errlen, errno = EBUSY); return 1; }
 
-/* a folder that has to stay where it is for now (its content may change and be copied): Android's save folders while it runs */
+/* a folder that has to stay where it is for now (its content may change and be copied): Android's save folders while it
+ * runs, the only ones; the person reads why, and what to do */
 static int (*pinned)(const char *real);
 void fsops_set_pinned(int (*fn)(const char *real)) { pinned = fn; }
-static int stays(const char *real, char *err, size_t errlen) { if (!pinned || !pinned(real)) return 0; seterrno(err, errlen, errno = EBUSY); return 1; }
+static int stays(const char *real, char *err, size_t errlen) { if (!pinned || !pinned(real)) return 0; seterr(err, errlen, "fs.androidUses"); errno = EBUSY; return 1; }
 
 int fsops_rename(const char *from, const char *to, char *err, size_t errlen) {
     if (held(from, err, errlen) || stays(from, err, errlen)) return -1;

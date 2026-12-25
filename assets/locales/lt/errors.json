@@ -259,6 +259,7 @@
   "fan.noGpuFan": "Ši vaizdo plokštė neturi ventiliatoriaus, kurį LordOS galėtų valdyti",
   "fan.gpuRefused": "Vaizdo plokštės ventiliatoriaus nepavyko nustatyti rankiniu būdu (gali būti, kad ji šiuo metu per karšta)",
   "fs.alreadyInTrash": "Tai jau yra šiukšlinėje",
+  "fs.androidUses": "„Android“ naudoja šį aplanką. Norėdami jį pervadinti, perkelti ar ištrinti, sustabdykite „Android“",
   "fs.copyIntoItself": "Aplanko negalima kopijuoti į jį patį",
   "fs.busy": "Per daug failų užklausų laukia lėtų aplankų; netrukus bandykite dar kartą",
   "fs.copyStartFailed": "Nepavyko pradėti kopijavimo",

@@ -259,6 +259,7 @@
   "fan.noGpuFan": "Bu videokartda LordOS-un idarə edə biləcəyi ventilyator yoxdur",
   "fan.gpuRefused": "Videokartın ventilyatorunu əl ilə tənzimləmək mümkün olmadı (hazırda çox isti ola bilər)",
   "fs.alreadyInTrash": "Artıq Zibil qutusundadır",
+  "fs.androidUses": "Android bu qovluqdan istifadə edir. Adını dəyişmək, köçürmək və ya silmək üçün Android-i dayandırın",
   "fs.copyIntoItself": "Qovluğu öz içinə kopyalamaq olmaz",
   "fs.busy": "Yavaş qovluqlarda həddindən çox fayl sorğusu gözləyir; bir azdan yenidən cəhd edin",
   "fs.copyStartFailed": "Kopyalamağa başlamaq mümkün olmadı",

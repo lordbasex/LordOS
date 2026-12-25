@@ -378,7 +378,7 @@ export function sharedNotice(prev, cur) {
 // choice: the person's switch. firstboot: Android's first start. mapfail: that disk (an encrypted or network home).
 // group: the person's group is shared with other accounts. space, move: the move didn't finish. limit, refused: as the
 // ~/Android bind's. lost, gone: it went away while Android runs (its services restarted; the folder was deleted).
-export const VOLUME_OFF = ['choice', 'firstboot', 'mapfail', 'group', 'space', 'move', 'limit', 'refused', 'lost', 'gone'];
+export const VOLUME_OFF = ['choice', 'firstboot', 'mapfail', 'space', 'move', 'limit', 'refused', 'lost', 'gone'];
 export const volumeOffWhy = (v) => { const m = /^off ([a-z]+)$/.exec(typeof v === 'string' ? v : ''); return m && VOLUME_OFF.includes(m[1]) ? m[1] : ''; };
 export const volumeMoving = (v) => { const m = /^moving (\d|[1-9]\d)$/.exec(typeof v === 'string' ? v : ''); return m ? Number(m[1]) : null; };
 export const androidVolumeOf = (v) => (v === 'on' || volumeOffWhy(v) || volumeMoving(v) !== null ? v : '');

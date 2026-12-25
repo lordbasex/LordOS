@@ -292,7 +292,6 @@
   "volume.title": "Android tallentaa omaan tallennustilaansa",
   "volume.moving": "Siirretään Androidin tiedostoja kansioon ~/Android: {percent} %",
   "volume.off.mapfail": "Tämä levy ei voi lainata kansioitaan Androidille (salatut ja verkossa olevat kotikansiot eivät voi), joten apit tallentavat Androidin omaan tallennustilaan.",
-  "volume.off.group": "Tilisi ryhmä on yhteinen muiden tämän tietokoneen tilien kanssa, joten apit tallentavat Androidin omaan tallennustilaan.",
   "volume.off.space": "Vapaata tilaa ei ole tarpeeksi Androidin tiedostojen siirtämiseen kansioon ~/Android. Vapauta tilaa ja käynnistä sitten Android uudelleen.",
   "volume.off.move": "Joitakin Androidin tiedostoja ei voitu siirtää kansioon ~/Android; ne ovat yhä Androidissa. Yritä uudelleen käynnistämällä Android uudelleen.",
   "volume.off.limit": "Tarkistettavia tiedostoja tai kansioita on liikaa, joten apit tallentavat Androidin omaan tallennustilaan. Siirrä osa pois kansiosta ~/Android ja käynnistä sitten Android uudelleen.",

@@ -259,6 +259,7 @@
   "fan.noGpuFan": "Diese Grafikkarte hat keinen Lüfter, den LordOS steuern kann",
   "fan.gpuRefused": "Der Lüfter der Grafikkarte konnte nicht manuell eingestellt werden (sie ist eventuell gerade zu heiß)",
   "fs.alreadyInTrash": "Es liegt bereits im Papierkorb",
+  "fs.androidUses": "Android verwendet diesen Ordner. Stoppe Android, um ihn umzubenennen, zu bewegen oder zu löschen",
   "fs.copyIntoItself": "Ein Ordner kann nicht in sich selbst kopiert werden",
   "fs.busy": "Zu viele Dateianfragen warten auf langsame Ordner; versuche es gleich noch einmal",
   "fs.copyStartFailed": "Das Kopieren konnte nicht gestartet werden",

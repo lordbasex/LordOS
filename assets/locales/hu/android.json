@@ -292,7 +292,6 @@
   "volume.title": "Az Android a saját tárhelyére ment",
   "volume.moving": "Az Android fájljainak áthelyezése ide: ~/Android, {percent}%",
   "volume.off.mapfail": "Ez a lemez nem tudja kölcsönadni a mappáit az Androidnak (a titkosított és a hálózati saját mappák nem tudják), ezért az alkalmazások az Android saját tárhelyére mentenek.",
-  "volume.off.group": "A fiókod csoportján más fiókok is osztoznak ezen a számítógépen, ezért az alkalmazások az Android saját tárhelyére mentenek.",
   "volume.off.space": "Nincs elég szabad hely az Android fájljainak áthelyezéséhez a ~/Android mappába. Szabadíts fel helyet, majd indítsd el újra az Androidot.",
   "volume.off.move": "Az Android néhány fájlját nem sikerült áthelyezni a ~/Android mappába; ezek továbbra is az Androidban vannak. Az újabb próbához indítsd el újra az Androidot.",
   "volume.off.limit": "Túl sok fájlt vagy mappát kellene ellenőrizni, ezért az alkalmazások az Android saját tárhelyére mentenek. Vegyél ki néhányat a ~/Android mappából, majd indítsd el újra az Androidot.",

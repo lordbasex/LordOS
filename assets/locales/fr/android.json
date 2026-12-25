@@ -292,7 +292,6 @@
   "volume.title": "Android enregistre dans son propre stockage",
   "volume.moving": "Déplacement des fichiers d'Android vers ~/Android : {percent} %",
   "volume.off.mapfail": "Ce disque ne peut pas prêter ses dossiers à Android (les dossiers personnels chiffrés ou en réseau ne le peuvent pas) : les applications enregistrent dans le stockage propre d'Android.",
-  "volume.off.group": "Le groupe de votre compte est partagé avec d'autres comptes de cet ordinateur : les applications enregistrent dans le stockage propre d'Android.",
   "volume.off.space": "Il n'y a pas assez d'espace libre pour déplacer les fichiers d'Android vers ~/Android. Libérez de l'espace, puis redémarrez Android.",
   "volume.off.move": "Certains fichiers d'Android n'ont pas pu être déplacés vers ~/Android ; ils sont toujours dans Android. Redémarrez Android pour réessayer.",
   "volume.off.limit": "Il y a trop de fichiers ou de dossiers à vérifier : les applications enregistrent dans le stockage propre d'Android. Sortez-en quelques-uns de ~/Android, puis redémarrez Android.",

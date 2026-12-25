@@ -292,7 +292,6 @@
   "volume.title": "Android sichert im eigenen Speicher",
   "volume.moving": "Android-Dateien werden nach ~/Android bewegt: {percent} %",
   "volume.off.mapfail": "Dieses Laufwerk kann seine Ordner nicht an Android verleihen (verschlüsselte Benutzerordner und solche im Netzwerk können das nicht), daher sichern Apps im eigenen Speicher von Android.",
-  "volume.off.group": "Die Gruppe deines Accounts wird mit anderen Accounts auf diesem Computer geteilt, daher sichern Apps im eigenen Speicher von Android.",
   "volume.off.space": "Es ist nicht genug Speicherplatz frei, um die Android-Dateien nach ~/Android zu bewegen. Schaffe Platz und starte Android dann erneut.",
   "volume.off.move": "Einige Android-Dateien konnten nicht nach ~/Android bewegt werden; sie sind weiterhin in Android. Starte Android erneut, um es noch einmal zu versuchen.",
   "volume.off.limit": "Es sind zu viele Dateien oder Ordner zu prüfen, daher sichern Apps im eigenen Speicher von Android. Nimm einige aus ~/Android heraus und starte Android dann erneut.",

@@ -348,7 +348,7 @@ int main(void) {
         char nt[16];
         char vt[24];
         static const char *const vok[] = { "on", "moving 0", "moving 7", "moving 42", "off choice", "off firstboot", "off limit", "off refused", "off mapfail",
-                                           "off group", "off space", "off move", "off lost", "off gone", NULL };
+                                           "off space", "off move", "off lost", "off gone", NULL };
         static const char *const vno[] = { "", "ON", "on ", "off", "moving ", "moving 07", "moving 100", "moving 4x", "off  lost", "off lost forever and ever and ever", NULL };
         for (int i = 0; vok[i]; i++) {
             char b[96];
@@ -965,7 +965,7 @@ int main(void) {
     sh("rm -rf " D "/cgroup/lordos-android-1000.service");
     clear();
     droid_act_remove(&me, "data", 4);
-    CHECK(said_is("OK android.removed") && droida_volume_wanted(1000), "a removal that finished clears the volume's off: %s", said);
+    CHECK(said_is("OK android.removed") && !droida_volume_wanted(1000), "a removal that finished keeps the person's off too: %s", said);
     droid_act_volume(&me, "off", 3);
 
     /* an account removed, or its uid used again: the microG choice, Android and its data go (droid_user_gone) */
@@ -1028,6 +1028,24 @@ int main(void) {
           "start sweeps first, then starts: %s / %s", said, ran);
     droid_act_stop(&me, "", 0);
     sh("rm -rf " D "/cgroup/lordos-android-1000.service");
+    /* the microphone with a marker pending: the sweep first, then the choice; "off" never waits for it */
+    put(D "/var/android/.1000.leftover", "", 0, 0600);
+    sh("mkdir -p " D "/var/android/1000/data/app");
+    clear();
+    droid_act_mic(&me, "on", 2);
+    CHECK(said_is("OK android.micOn") && droida_leftover(1000) == 0 && !exists(D "/var/android/1000") && droida_mic(1000) == 1, "mic on sweeps first, then saves: %s", said);
+    droid_act_mic(&me, "off", 3);
+    sh("mkdir -p " D "/var/android/1000/data/app " D "/cgroup/lordos-android-1000.service");
+    put(D "/var/android/.1000.leftover", "", 0, 0600);
+    clear();
+    fail_prog = 1;
+    droid_act_mic(&me, "on", 2);
+    CHECK(said_is("ERR android.leftovers") && droida_mic(1000) == 0 && !strstr(ran, "mic-on"), "mic on refused while the sweep fails, nothing applied: %s / %s", said, ran);
+    fail_prog = 0;
+    clear();
+    droid_act_mic(&me, "off", 3);
+    CHECK(said_is("OK android.micOff") && strstr(ran, "mic-off") && droida_leftover(1000) == 1, "mic off works with the marker there: %s / %s", said, ran);
+    sh("rm -rf " D "/cgroup/lordos-android-1000.service " D "/var/android/.1000.leftover " D "/var/android/1000");
     /* the volume's switch with a marker pending: the sweep first, or the next start's would take the new person's "off" with it */
     put(DROIDA_PROG, "#!/bin/sh\nlord-droid-caps: volume\n", 34, 0755);
     put(D "/var/android/.1000.leftover", "", 0, 0600);

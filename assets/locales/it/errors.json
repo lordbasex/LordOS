@@ -259,6 +259,7 @@
   "fan.noGpuFan": "Questa scheda grafica non ha una ventola che LordOS possa controllare",
   "fan.gpuRefused": "Impossibile impostare a mano la ventola della scheda grafica (forse è troppo calda in questo momento)",
   "fs.alreadyInTrash": "È già nel Cestino",
+  "fs.androidUses": "Android sta usando questa cartella. Arresta Android per rinominarla, spostarla o eliminarla",
   "fs.copyIntoItself": "Una cartella non può essere copiata dentro sé stessa",
   "fs.busy": "Troppe richieste sono in attesa di cartelle lente; riprova tra un momento",
   "fs.copyStartFailed": "Impossibile avviare la copia",

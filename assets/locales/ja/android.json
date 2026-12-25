@@ -291,7 +291,6 @@
   "volume.title": "Androidは自身のストレージに保存しています",
   "volume.moving": "Androidのファイルを~/Androidに移動中: {percent}%",
   "volume.off.mapfail": "このディスクはフォルダをAndroidに貸せないため（暗号化されたホームフォルダやネットワーク上のホームフォルダではできません）、アプリはAndroid自身のストレージに保存します。",
-  "volume.off.group": "お使いのアカウントのグループがこのコンピュータのほかのアカウントと共有されているため、アプリはAndroid自身のストレージに保存します。",
   "volume.off.space": "Androidのファイルを~/Androidに移動するための空き容量が足りません。空き容量を増やしてから、Androidをもう一度起動してください。",
   "volume.off.move": "Androidの一部のファイルを~/Androidに移動できませんでした。ファイルはAndroidに残っています。もう一度試すには、Androidを起動し直してください。",
   "volume.off.limit": "確認するファイルやフォルダが多すぎるため、アプリはAndroid自身のストレージに保存します。一部を~/Androidの外に移してから、Androidをもう一度起動してください。",

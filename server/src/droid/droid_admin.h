@@ -24,8 +24,8 @@
  *   android-volume on|off        the person's choice that the folders Android apps save in are ~/Android's (lord-droid
  *                                     --volume; on by default): off writes root's DROIDA_VAR/.<uid>.volume-off ("1\n",
  *                                     0640, the person's group), on removes it; android-start reads it itself, for the
- *                                     next start. Moves and deletes no file. android-remove and the account sweep clear it
- *                                     once the data is gone. Never an argument of android-start (person-only)  anyone, fork
+ *                                     next start. Moves and deletes no file. android-remove keeps it (it isn't Android's
+ *                                     data); the account sweep clears it once the data is gone. Never an argument of android-start (person-only)  anyone, fork
  *   android-stop                 X3   thaws, then lord-droid stop <uid>                                   anyone, fork
  *   android-freeze on|off        lifecycle: <unit>/android/cgroup.freeze 1|0 (Android's own cgroup; off  anyone, fork
  *                                     also thaws a unit an earlier LordOS froze whole)

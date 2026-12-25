@@ -292,7 +292,6 @@
   "volume.title": "Nagse-save ang Android sa sarili nitong storage",
   "volume.moving": "Inililipat ang mga file ng Android sa ~/Android: {percent}%",
   "volume.off.mapfail": "Hindi maipahihiram ng disk na ito ang mga folder nito sa Android (hindi ito kaya ng mga home folder na naka-encrypt o nasa network), kaya nagse-save ang mga app sa sariling storage ng Android.",
-  "volume.off.group": "Kabahagi ng iba pang account sa computer na ito ang grupo ng iyong account, kaya nagse-save ang mga app sa sariling storage ng Android.",
   "volume.off.space": "Kulang ang libreng espasyo para mailipat ang mga file ng Android sa ~/Android. Magbakante ng espasyo, pagkatapos ay simulan muli ang Android.",
   "volume.off.move": "May ilang file ng Android na hindi nailipat sa ~/Android; nasa Android pa rin ang mga ito. Simulan muli ang Android para subukan ulit.",
   "volume.off.limit": "Masyadong maraming file o folder na susuriin, kaya nagse-save ang mga app sa sariling storage ng Android. Maglabas ng ilan mula sa ~/Android, pagkatapos ay simulan muli ang Android.",
