@@ -132,7 +132,7 @@ const opensTheMic = (a) => {
 };
 t('nothing that plays reaches the filter, so it never opens the microphone', () => {
   assert.deepEqual(opensTheMic(args), []);
-  // the file as it was up to 0.8.10.4, and each half of the fix alone, are refused
+  // refused: the file as it was up to 0.8.10.4, and with either stream left as it was
   const was = { ...args, 'sink.props': { ...args['sink.props'] }, 'playback.props': { ...args['playback.props'] } };
   delete was['sink.props']['media.class'];
   delete was['sink.props']['node.autoconnect'];

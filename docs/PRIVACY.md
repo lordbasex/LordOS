@@ -603,9 +603,7 @@ restore token) still names it from what the kernel says (`sec/appid.h`, "only to
 - **Anything else:** "An unknown program (<executable>)", from `/proc/<pid>/exe`, or "an unknown program" when not
   even that is known; shown and never hidden, with nothing to turn off from the panel.
 
-Not covered: a program that records through PipeWire with a stream of another class than `Stream/Input/Audio` or
-`Stream/Input/Video` (it is the program that says its class; "no microphone" and "no camera" still hide the devices from
-it). A program that opens an ALSA capture device itself, without PipeWire, isn't seen by the indicator either (one that
+Not covered: a program that opens an ALSA capture device itself, without PipeWire, isn't seen by the indicator (one that
 opens `/dev/video*` itself is, as "A camera opened directly" above, since 0.8.9.6.2); "no camera" still blocks it through the device rules
 (docs/FIREWALL.md). A capture stream that is linked but paused counts as in use. The remote desktop's viewers keep their
 own notice (`RemoteBadge`, docs/REMOTE.md).
