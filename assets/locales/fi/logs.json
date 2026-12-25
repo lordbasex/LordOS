@@ -90,6 +90,7 @@
   "hands.res.error": "Virhe",
   "hands.ap.asked": "Vaati hyväksynnän",
   "hands.ap.yes": "Sinä hyväksyit",
+  "hands.ap.app": "Sallimasi sovellus",
   "hands.ap.no": "Ei hyväksytty",
   "hands.ap.timeout": "Ei vastausta ajoissa",
   "hands.ap.stopped": "Pysäytetty odotuksen aikana",

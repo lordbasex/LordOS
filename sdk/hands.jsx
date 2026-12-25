@@ -44,7 +44,7 @@
 // the switch, the levels and the token's digest in a file out of lord.fs's reach; the shell only starts serving when it
 // sees the grant on (it holds the allowlist the person chose, settings.hands.allow). Where no login screen can confirm
 // (a session lord-sessiond doesn't drive), Hands is on for the session only, as before.
-import { createElement as h, Fragment, useEffect, useRef, useState } from 'react';
+import { createElement as h, Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Image, screen, hostRoots, instanceOf, overlayTree, addListener } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { t, appName } from './i18n.js';
@@ -57,7 +57,7 @@ import { launchApp, launcherAppsNow, windowLinuxApp } from './apps.js';
 import * as fs from './fs.js';
 import {
   serializeTree, findNodes, readParts, displayBoxOf, layerParts, hasDialog, handDialogs, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
-  reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines,
+  reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines, androidAsk,
   codeWindowKind, typedIntoWord, pausedNotice, bannerSize, androidOpenStep, launchedWindow,
   setterError, shownApp, windowKind, runningIsolated, unframedWindow,
 } from './handsmodel.js';
@@ -138,7 +138,7 @@ export function confirmHands(want) {
   if (!a || typeof a.confirm !== 'function') return -2;
   const w = grantView(want);
   let r = -4;
-  try { r = a.confirm(w.on, w.levels.other, w.levels.claude, w.levels.alma, w.almaUse); } catch (e) { r = -4; }
+  try { r = a.confirm(w.on, w.levels.other, w.levels.claude, w.levels.alma, w.almaUse, w.android.other, w.android.claude); } catch (e) { r = -4; }
   if (r === 0) handsConfirmResult.set(null);
   refreshHands();
   return r;
@@ -172,6 +172,17 @@ export function resumeHandsGrant() {
 export function cancelHandsConfirm() { const a = api(); if (a && typeof a.confirmCancel === 'function') { try { a.confirmCancel(); } catch (e) { /* gone */ } } handsConfirmResult.set(null); refreshHands(); }
 // the person's answer to an approval (lord.hands.approve: refused to an agent's input)
 export function approveHands(id, yes) { const a = api(); if (a && typeof a.approve === 'function') { try { a.approve(id, !!yes); } catch (e) { /* refused or gone */ } } refreshHands(); }
+// the answer to "Let <agent> use <Android app>?": 'no' (not now), 'open' (while that window is open) or 'always' (the app,
+// for that kind of agent, in the grant); ask: before each click, key and text (lord.hands.approveApp: refused to an agent)
+export function approveHandsApp(id, how, ask) { const a = api(); if (a && typeof a.approveApp === 'function') { try { a.approveApp(id, how, ask !== false); } catch (e) { /* refused or gone */ } } refreshHands(); }
+// Settings: an "Always for this app" taken back. agent: 'claude' | 'other'
+export function forgetHandsAndroid(agent, pkg) { const a = api(); if (a && typeof a.androidForget === 'function') { try { a.androidForget(agent, pkg); } catch (e) { /* refused */ } } refreshHands(); }
+// the name the launcher shows for an Android package ('' none): the app's own words, so it never goes without the package
+export function androidLabel(pkg) {
+  let a = null;
+  try { a = launcherAppsNow().find((x) => x.id === `desktop:waydroid.${pkg}`); } catch (e) { a = null; }
+  return cut(String((a && a.name) || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').trim(), 40);
+}
 // the action log's last lines, oldest first (lord.hands.log: the person's only), or []
 export function handsLog() {
   const a = api();
@@ -933,6 +944,7 @@ export function HandsConfirm() {
   const m = screen.displays.find((d) => d.main) || screen.displays[0] || { x: 0, y: 0, w: screen.width, h: screen.height };
   const lines = confirmLines(p, q).map((l) => (l.kind === 'on' ? `${t('hands.settings.toggle')}: ${t('cleaner.prefs.on')}`
     : l.kind === 'off' ? `${t('hands.settings.toggle')}: ${t('cleaner.prefs.off')}`
+      : l.kind === 'android' ? `${t(l.agent === 'claude' ? 'hands.settings.agentClaude' : 'hands.settings.agentOther')} · ${t('hands.settings.android')}: ${t(l.on ? 'cleaner.prefs.on' : 'cleaner.prefs.off')}`
       : l.kind === 'alma' ? `${t('hands.settings.almaUse')}: ${t(l.on ? 'cleaner.prefs.on' : 'cleaner.prefs.off')}`
       : `${t(l.agent === 'claude' ? 'hands.settings.agentClaude' : l.agent === 'alma' ? 'hands.settings.agentAlma' : 'hands.settings.agentOther')}: ${t(`hands.level.${l.level}`)}`));
   const err = res && typeof res === 'object' ? (res.result === 'wrong' ? t('errors.users.wrongPassword')
@@ -960,10 +972,58 @@ export function HandsConfirm() {
         h(PromptBtn, { primary: true, label: t('contacts.ok'), onClick: () => submit() }))));
 }
 
+// Level `approve` and an Android app (docs/HANDS.md "Android apps"): the first time, the app ("Let <agent> use <app>?");
+// then each click, key and text, unless the person turned that off. What a button there does LordOS can't know, and says
+// so. The picture is lord-server's own of that window, with a ring where the click lands; the package is the verified one.
+const PIC_W = 420, PIC_H = 300;
+function AndroidApprove({ q, a, who }) {
+  const [ask, setAsk] = useState(true);
+  const [pic, setPic] = useState(null);
+  useEffect(() => {
+    const n = api();
+    if (!a.picture || !n || typeof n.approvePicture !== 'function') { setPic(null); return; }
+    try { setPic(n.approvePicture()); } catch (e) { setPic(null); }
+  }, [a.picture]);
+  const label = useMemo(() => androidLabel(a.pkg), [a.pkg]);
+  const app = label || a.pkg;
+  const m = screen.displays.find((d) => d.main) || screen.displays[0] || { x: 0, y: 0, w: screen.width, h: screen.height };
+  // never taller than the display: its answers must be on it
+  const room = Math.max(80, Math.min(PIC_H, m.h - 480));
+  const k = pic ? Math.min(1, PIC_W / Math.max(1, pic.width), room / Math.max(1, pic.height)) : 0;
+  const first = a.ask === 'app';
+  const times = typeof q.repeat === 'number' && q.repeat > 1 ? ` ×${Math.floor(q.repeat)}` : '';
+  const line = { fontSize: 12, color: 'rgba(235,235,245,0.8)', textAlign: 'start', lineHeight: 1.4 };
+  const each = ask || a.code;
+  return h(View, { handsDeny: 'never', style: { position: 'absolute', left: m.x, top: m.y, width: m.w, height: m.h, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.35)' } },
+    h(View, { style: { marginTop: 40, width: 460, borderRadius: 14, padding: 20, gap: 9, backgroundColor: '#2b2b30', border: '1px solid rgba(255,159,10,0.6)', boxShadow: '0 20px 60px rgba(0,0,0,0.5)' } },
+      h(Text, { style: { fontSize: 15, fontWeight: 700, color: '#f5f5f7', textAlign: 'start', lineHeight: 1.35 } }, t(first ? 'hands.approve.appTitle' : 'hands.approve.actTitle', { client: who, app })),
+      h(Text, { style: { fontSize: 11, fontFamily: 'monospace', color: 'rgba(235,235,245,0.7)', textAlign: 'start', direction: 'ltr' } }, `▸ ${a.pkg}`),
+      first ? h(Text, { style: line }, t('hands.approve.appWhat')) : null,
+      first && a.code ? h(Text, { style: { ...line, color: '#ff9f0a' } }, t('hands.approve.appCode')) : null,
+      first && !a.whole ? h(Text, { style: line }, t('hands.approve.appPart'))
+        : a.what ? h(Text, { style: { ...line, color: '#f5f5f7' } }, t({ click: 'hands.approve.actClick', right: 'hands.approve.actRight', drag: 'hands.approve.actDrag', type: 'hands.approve.actType' }[a.what])) : null,
+      a.whole && q.text ? h(View, { style: { borderRadius: 8, padding: 10, backgroundColor: 'rgba(0,0,0,0.35)' } },
+        h(Text, { style: { fontSize: 12, fontFamily: 'monospace', color: '#f5f5f7', textAlign: 'start', direction: 'ltr', lineHeight: 1.4 } }, `${String(q.text).slice(0, 200)}${q.enter ? ' ⏎' : ''}${times}`)) : null,
+      pic && k ? h(Image, { pixels: pic, accessibilityLabel: app, style: { width: Math.round(pic.width * k), height: Math.round(pic.height * k), alignSelf: 'center', borderRadius: 6 } }) : null,
+      first && !a.code ? h(View, { onClick: () => setAsk((v) => !v), accessibilityRole: 'checkbox', accessibilityLabel: t('hands.approve.appAsk'), accessibilityState: { checked: ask },
+        style: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 } },
+        h(View, { style: { width: 16, height: 16, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: ask ? '#0a84ff' : 'transparent', border: `1.5px solid ${ask ? '#0a84ff' : 'rgba(255,255,255,0.45)'}`, pointerEvents: 'none' } },
+          ask ? h(View, { style: { width: 9, height: 5, marginTop: -2, borderLeft: '2px solid #ffffff', borderBottom: '2px solid #ffffff', transform: 'rotate(-45deg)' } }) : null),
+        h(Text, { style: { fontSize: 12, color: '#f5f5f7', textAlign: 'start', flex: 1, pointerEvents: 'none' } }, t('hands.approve.appAsk'))) : null,
+      h(Text, { style: { fontSize: 11, color: 'rgba(235,235,245,0.55)', textAlign: 'start' } }, t('hands.approve.note')),
+      h(View, { style: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, marginTop: 4 } },
+        first ? h(PromptBtn, { label: t('hands.approve.appNo'), onClick: () => approveHandsApp(q.id, 'no', true) }) : h(PromptBtn, { label: t('hands.prompt.deny'), onClick: () => approveHands(q.id, false) }),
+        first && a.always ? h(PromptBtn, { label: t('hands.approve.appAlways'), onClick: () => approveHandsApp(q.id, 'always', each) }) : null,
+        first ? h(PromptBtn, { primary: true, label: t('hands.approve.appOpen'), onClick: () => approveHandsApp(q.id, 'open', each) })
+          : h(PromptBtn, { primary: true, label: t('hands.approve.allow'), onClick: () => approveHands(q.id, true) }))));
+}
+
 export function HandsApprove() {
   const st = useStore(handsStatus);
   const q = st.approve;
   if (!q || typeof q.id !== 'number') return null;
+  const droid = androidAsk(q);
+  if (droid) return h(AndroidApprove, { key: q.id, q, a: droid, who: cut(clientName((st.clients || []).find((x) => x.bus === q.bus)), 40) });
   const who = clientName((st.clients || []).find((x) => x.bus === q.bus));
   const m = screen.displays.find((d) => d.main) || screen.displays[0] || { x: 0, y: 0, w: screen.width, h: screen.height };
   const times = typeof q.repeat === 'number' && q.repeat > 1 ? ` ×${Math.floor(q.repeat)}` : '';

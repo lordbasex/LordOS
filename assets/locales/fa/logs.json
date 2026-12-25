@@ -90,6 +90,7 @@
   "hands.res.error": "خطا",
   "hands.ap.asked": "نیاز به تأیید داشت",
   "hands.ap.yes": "شما تأیید کردید",
+  "hands.ap.app": "برنامه‌ای که شما اجازه دادید",
   "hands.ap.no": "تأیید نشد",
   "hands.ap.timeout": "پاسخی به‌موقع نرسید",
   "hands.ap.stopped": "هنگام انتظار متوقف شد",

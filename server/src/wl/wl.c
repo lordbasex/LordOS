@@ -7153,6 +7153,37 @@ int wl_hands_app_window(float x, float y, struct Node *hit, int keys) {
     Surf *t = hit ? surface_under(x, y, hit, &lx, &ly) : NULL;
     return t ? hands_app_top(t) : 0;
 }
+/* Hands (2026-12-25, hands/handsdroid.h): the Android window an agent's press lands on, or that has the keyboard (keys).
+ * Android's only by the security context its client came in through (droid_client: lord-droid's own socket), never by an
+ * app id: 0 not Android's. A menu or subsurface of it is its window's; anything of Android's that is no app's toplevel
+ * (its whole UI, the keyboard's layer, a system dialog on its own) answers is -1. */
+static int hands_droid_fill(Surf *t, HandsDroid *o) {
+    Surf *top = t ? toplevel_of(t) : NULL;
+    memset(o, 0, sizeof *o);
+    if (!t || !droid_client(t->client)) return 0;
+    o->is = -1;
+    float ox = 0, oy = 0;
+    if (!top || top->role != R_TOPLEVEL || !top->mapped || droid_pkg(top, o->pkg, sizeof o->pkg) || !origin(top, &ox, &oy)) { o->pkg[0] = 0; return 1; }
+    o->is = 1;
+    o->win = top->id;
+    o->front = key_focus && toplevel_of(key_focus) == top;
+    const Node *n = top->node > 0 ? node_get(top->node) : NULL;
+    if (n) { o->node = n->id; o->x = ox; o->y = oy; o->w = n->w; o->h = n->h; }
+    return 1;
+}
+int wl_hands_droid(float x, float y, struct Node *hit, int keys, HandsDroid *out) {
+    if (!dpy) return 0;
+    if (keys) return hands_droid_fill(key_focus, out);
+    float lx = 0, ly = 0;
+    return hands_droid_fill(hit ? surface_under(x, y, hit, &lx, &ly) : NULL, out);
+}
+int wl_hands_droid_win(int win, HandsDroid *out) {
+    for (int i = 0; dpy && i < MAX_SURF; i++) {
+        Surf *s = surfs[i];
+        if (s && s->id == win && s->role == R_TOPLEVEL && s->mapped) return hands_droid_fill(s, out) && out->is == 1;
+    }
+    return 0;
+}
 int wl_hands_isolated_point(float x, float y, struct Node *hit) {
     if (!dpy) return 0;
     float lx = 0, ly = 0, ox, oy;

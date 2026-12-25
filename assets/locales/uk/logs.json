@@ -93,6 +93,7 @@
   "hands.res.error": "Помилка",
   "hands.ap.asked": "Потрібне було схвалення",
   "hands.ap.yes": "Схвалено вами",
+  "hands.ap.app": "Застосунок дозволено вами",
   "hands.ap.no": "Не схвалено",
   "hands.ap.timeout": "Немає відповіді вчасно",
   "hands.ap.stopped": "Зупинено під час очікування",

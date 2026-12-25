@@ -466,6 +466,8 @@ the key would land, so that is where it is decided (`risk_gate`, after every oth
     command, a machine's shell pane would run without ever being typed).
   A plain click on LordOS's terminal view, and a plain click inside a Linux app that is not a terminal emulator, are
   `write`.
+- **an Android app's window** (`HANDS_TR_ANDROID`, 2026-12-25): every input, a click, a scroll and a hover too, is
+  `danger`, with rules of its own at `approve` ("Android apps").
 - **a final control** (`handsFinal`: Restore, Delete, Send…) and **a person-only surface** (`handsDeny`): reached at all
   only at `full`, and counted as `danger` there, so the log says so.
   Mail's Send is refused below the controls too: every request that makes a message leave (`send`,
@@ -665,7 +667,64 @@ session". Every sentence a refusal tells the agent fits `HANDS_ERROR_TEXT_MAX` (
 `lordos-mcp` kept them in 256 and the `policy` and `hidden-from-agent` ones arrived cut mid-sentence
 (`build/hands-test`, scenario 24 of `tests/hands_e2e.py`).
 
-### Typed refusals
+### Android apps
+
+(Asked for by the maintainer on 2026-12-25. `server/src/hands/handsdroid.c`, `hands.c` `droid_gate` and `droid_risk`,
+`wl/wl.c` `wl_hands_droid`, `sdk/hands.jsx` `AndroidApprove`.)
+
+An Android window is one whose client came in through lord-droid's own socket (the security context's engine
+`lordos.android`), with the package that context names. A client that only calls itself `waydroid.…` is an ordinary
+Linux app's window. LordOS has no tree of an Android app, so it can't know what a button does.
+
+| Level | An input (click, scroll, hover, drag, keys, text) in an Android app |
+|---|---|
+| `readonly`, `safe` | refused, `policy` |
+| `approve`, "Use Android apps" off (as it starts) | refused, `android-not-allowed` (kind `policy`) |
+| `approve`, on | the first one asks for the app; then the person's answer decides, below |
+| `full` | goes, without asking |
+
+- **The switch**, "Use Android apps", is per kind of agent (Claude Code, other programs; Alma has none), off at first, on
+  their page in Settings → Artificial intelligence → Hands. It is part of the grant: changed with the person's password,
+  out of every agent's reach.
+- **"Let Claude Code use WhatsApp?"**, LordOS's own prompt, with the verified package, a picture of the window with a
+  ring where the click would land, and what LordOS can't know in plain words. *Not now*: refused, and not asked again for
+  that window and connection for ten minutes. *While it's open*: that window, that package, that connection. *Always for
+  this app*: that package for that kind of agent, kept in the grant file (24 at most), listed in Settings with Remove. The
+  answer also lets the action shown go, once, unless it could not be shown whole.
+- **"Ask before each click, key and text"** is ticked at first: then each click, drag, key or text asks for itself, with the
+  picture or the text. A scroll and a hover don't. Unticked, they go without a question.
+- **Apps that run commands** (Termux and others) **or install apps** (stores, file managers) ask for each action whatever was
+  answered (`hdr_class`, a closed list of packages: one that is not on it counts as any app).
+- **Refused at every level, `full` too** (`person-only`): Android's own Settings, its permission, install, share, credential
+  and lock screens, its phone and system UI, Google's and microG's services, when the **window's own package** is one of
+  them; any Android window with no package; and a drag that starts or ends outside the app's window.
+- **At `approve` also refused:** a window that is not in front (`android-behind`), a middle click, `set_value`, any key
+  outside the approval's closed list (Alt, Super, function keys), and Ctrl+V while each action is asked about (the prompt can't
+  show the clipboard). A clipboard that holds a secret is never pasted.
+- **A yes is for what was seen.** The picture the person was shown is kept, and compared with the window at every gate until
+  the action's first press, key or wheel step, the last time right before it: the same window, of the same package, in
+  front, at the same place, and the same picture. For a click, the window's whole width and 40 points up and down (both ends
+  of a drag): only a blinking caret may differ. For keys and text, the whole window: only something as small as a clock's
+  digit may (`hdr_same_picture`: the box around everything that changed is at most 4 x 48, or 24 x 48 pixels; on a real
+  window a caret is 2 x 28). A chat list that sorts itself again between the question and the yes is therefore a refusal,
+  and so is something that moves (a video, a spinner) in what is compared: ask again when it is still. Otherwise it is
+  refused (`approval`), as it is when the picture can't be made: nothing is asked about without one. An action the prompt
+  could not show whole never runs on that yes. *What gets past:* a change that small (one digit of a number, for a key or a
+  text; the caret alone, moved to another box), a colour that changes by less than a tenth, a change outside a click's band,
+  a change after the action's first press or key (the text itself changes the window), and what Android already changed but
+  has not drawn yet: its app and LordOS are two programs, and a press reaches the app some milliseconds after the picture.
+  Under a yes that doesn't ask for each click there is no picture to compare.
+- **It ends** when the window closes, the agent leaves, Stop, the panic key, a lock, Hands off, sign-out, or the switch changes.
+  Only "Always" survives, and only while the switch is on.
+- **The trail** names the package, carries the flag `android`, `approval: "app"` where an earlier yes was enough, and has a
+  record for each answer (`android-open`, `android-always`, `android-no`). Typed text follows the trail's own setting.
+
+**What LordOS can't tell.** Android draws many of its own screens inside the app's window, and nothing tells lord-server:
+a permission question, the share sheet, the install question, a sign-in or credential sheet, and the on-screen keyboard.
+Neither is it told which field is a password, nor that a screen is marked secure. So those are **not** refused: with "Ask
+before each click" on, the person sees each one before the click; with it off, the agent can press them. A password field in an
+Android app is not protected from an agent the person allowed there, and its window is in screenshots as before.
+
 
 Every refusal has a machine-readable kind (`hands_refusal_kind`), passed through by `lordos-mcp` as the first word of
 the error text in brackets and in the result's `_meta` (`org.lordos/kind`):
@@ -1520,7 +1579,7 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   composer shows Dictate). Limit: a
   subtree that is `display: none` says nothing; the app's engine doesn't tell the session where its focus is. The boxes are geometry, so something of the agent's that lies under a
   person-only list is refused while the list is open (`build/hands-test`, `boxes`).
-- **Android apps** (2026-12-13): `open_app` brings an Android app's open window forward instead of launching it again;
+- **Android apps** (2026-12-13; what an agent may do in their windows: "Android apps" under "Levels"): `open_app` brings an Android app's open window forward instead of launching it again;
   with Android stopped or paused it answers the refusal `android-off`, of kind `person-only` (starting or waking Android
   is an administrator action, never run for an agent): hand that step to the person. Android pauses a few seconds
   after its last window closes, so this is the usual first answer when no Android app is open. The loading window LordOS shows while Android starts
@@ -2638,7 +2697,7 @@ to the tool and its arguments, to the control the card showed, to its time and t
 (the card, then Hands' own prompt); the step bound; `readonly`; person-only places; the order's end; Stop, a lock, the
 switch and the panic key; held after Stop; no connection is `alma`; the order opened by the loop's first look
 (`hands_alma_begin`: the person's fresh press, no question counted). `grant_format_step()`: a version 1 grant file
-still works and reads as off for Alma, its stored ceiling kept; the switch confirmed and written as version 2.
+still works and reads as off for Alma, its stored ceiling kept; the switch confirmed and written as version 3.
 `build/llm-engine-test` `agent_pure()` (the fixed text, the context and what it may not be, the schema per job, the
 tail after a look, an act, a refusal and a dropped step) and one job through the fake engine.
 `tests/alma_hands_model_test.mjs`: the reader, the loop, the native path's pure parts and `askEnd` (each refusal and

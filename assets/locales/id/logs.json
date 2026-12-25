@@ -87,6 +87,7 @@
   "hands.res.error": "Galat",
   "hands.ap.asked": "Perlu persetujuan",
   "hands.ap.yes": "Disetujui oleh Anda",
+  "hands.ap.app": "Aplikasi diizinkan oleh Anda",
   "hands.ap.no": "Tidak disetujui",
   "hands.ap.timeout": "Tidak dijawab tepat waktu",
   "hands.ap.stopped": "Dihentikan saat menunggu",

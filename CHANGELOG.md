@@ -12,6 +12,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### In development, not in any release
 
+- **Hands: Android apps, one by one, at the level "Ask me".** Settings → Artificial intelligence → Hands has a new switch for Claude Code and
+  another for other programs, "Use Android apps", off at first and changed with the password. With it on, the first time an agent
+  acts in an Android app LordOS asks: "Let Claude Code use WhatsApp?", with a picture of the window and a ring where the click lands: Not now, While it's open, or Always for this app.
+  - Each click, key and text then asks for itself, unless the person unticks that. Apps that run commands or install apps always ask.
+  - **Stricter than before:** at "Ask me", clicks, scrolls and hovers in an Android window used to go without a question; now they need the
+    switch and the person's yes. At the level below they are refused. Full control goes without asking, as before.
+  - At every level, also full control, an agent can no longer act in a window of Android's own Settings, permission, install or system screens, or
+    drag into or out of an Android window.
+  - LordOS can't see inside an Android app: a permission question or a share sheet that Android draws in the app's own window, and password
+    fields, are not told apart (docs/HANDS.md "Android apps").
 - **Safes ("Caja fuerte", "Cofre").** An encrypted file that opens as a disk in Files (docs/ENCRYPTED-DISKS.md, part A), and
   that any Linux with `cryptsetup` opens too: a LUKS2 image with AES-256-XTS and ext4 inside.
   - **Opening one:** a password (Argon2id), a FIDO2 security key (systemd's `systemd-fido2` token, with its PIN if it has one),

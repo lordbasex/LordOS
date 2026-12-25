@@ -248,23 +248,64 @@ static void cursor(int what, double x, double y, double w, double h) {
 static int pointer_at(double *x, double *y) { *x = 600; *y = 500; return 1; }
 static int node_flags(int node) { return node > 0 && node < 1200 ? flags_of[node] : 0; }
 static void grant_mark(const int *ids, int n) { marks_n = n; marks_first = n > 0 ? ids[0] : 0; }
-static int pics;
+static int pics, pic_big, pic_fail, pic_node, pic_sheet[4];
+static int pic_change_at, pic_change_to[4];     /* the window changes at the nth look from now: to that sheet */
 static uint8_t *pic(int node, double x, double y, double w, double h, int maxdim, const int *black, int nblack,
                     const int *also, int nalso, int *iw, int *ih, char *meta, size_t metan) {
     (void)node; (void)black; (void)nblack; (void)also; (void)nalso; (void)maxdim;
     pics++;
+    pic_node = node;
+    if (pic_fail) return NULL;
+    if (pic_big) {                      /* a window at its own size */
+        *iw = (int)w; *ih = (int)h;
+        snprintf(meta, metan, "{\"x\":%.0f,\"y\":%.0f,\"w\":%.0f,\"h\":%.0f}", x, y, w, h);
+        return calloc((size_t)*iw * (size_t)*ih, 3);
+    }
     *iw = 100; *ih = 50;
     snprintf(meta, metan, "{\"x\":%.0f,\"y\":%.0f,\"w\":%.0f,\"h\":%.0f,\"width\":100,\"height\":50}", x, y, w, h);
-    return calloc(100 * 50, 3);
+    uint8_t *p = calloc(100 * 50, 3);
+    /* what the window draws now: a sheet that covers part of it (pic_sheet: x0 y0 x1 y1 in the picture) */
+    if (pic_change_at && --pic_change_at == 0) memcpy(pic_sheet, pic_change_to, sizeof pic_sheet);
+    for (int py = pic_sheet[1]; p && py < pic_sheet[3]; py++) memset(p + (py * 100 + pic_sheet[0]) * 3, 200, (size_t)(pic_sheet[2] - pic_sheet[0]) * 3);
+    return p;
 }
 /* (HI-1) the isolated system app's window under a press or with the keys (HandsHost.app_window): 0 none, -1 can't be asked */
 static int app_win, app_win_asks, app_win_keys;
 static int app_window_cb(double x, double y, int k) { (void)x; (void)y; app_win_asks++; app_win_keys = k; return app_win; }
+/* Android (HandsHost.droid_at, droid_win): the windows of the fake desktop, the one on top first; droid_kb: which has the
+ * keyboard (0 none). A window another client makes, whatever app id it claims, is none of these */
+static HandsDroid droids[3];
+static int droid_kb;
+static int droid_win_cb(int win, HandsDroid *o) {
+    for (int i = 0; i < 3; i++) if (droids[i].is && droids[i].win == win) { *o = droids[i]; o->front = droid_kb == win; return o->is == 1; }
+    return 0;
+}
+static int droid_at_cb(double x, double y, int k, HandsDroid *o) {
+    for (int i = 0; i < 3; i++) {
+        const HandsDroid *d = &droids[i];
+        if (!d->is || (k ? d->win != droid_kb : !(x >= d->x && y >= d->y && x < d->x + d->w && y < d->y + d->h))) continue;
+        *o = *d;
+        o->front = droid_kb == d->win;
+        return 1;
+    }
+    return 0;
+}
+static int always_n, always_kind, always_ask, always_fail;
+static char always_pkg[HDR_PKG_MAX + 1];
+static int droid_always_cb(int kind, const char *pkg, int ask) {
+    always_n++; always_kind = kind; always_ask = ask;
+    snprintf(always_pkg, sizeof always_pkg, "%s", pkg);
+    if (always_fail) return -1;
+    HandsDroidAlways a = { kind, ask, "" };
+    snprintf(a.pkg, sizeof a.pkg, "%s", pkg);
+    hands_droid_set(1, 1, &a, 1);
+    return 0;
+}
 static int alma_busy;                            /* Alma's model job is queued or running (HandsHost.alma_busy) */
 static int alma_busy_cb(void) { return alma_busy; }
 static const HandsHost host = { shell, event, size, plocked, place, same_target, node_place, keys_place, move, button, wheel, key, type, shot, now, clip_sensitive,
                                 cursor, pointer_at, node_flags, grant_mark, pic, app_ask, audit_cb, record_cb, alma_busy_cb, enter_place,
-                                app_window_cb };
+                                app_window_cb, droid_at_cb, droid_win_cb, droid_always_cb };
 
 static int call(const char *bus, HandsReq *r, int *why) {
     char *out = NULL;
@@ -4000,12 +4041,12 @@ static void persistent_grant(void) {
     CHECK(!g->on && g->level[0] == HANDS_L_APPROVE && g->level[1] == HANDS_L_APPROVE && g->level[HANDS_K_ALMA] == HANDS_L_READONLY && !g->alma,
           "no file: off, every level approve but Alma's, which is readonly, and Alma not let in");
     CHECK(grant_applies == 1 && !grant_changed, "the first load tells the host once");
-    HandsGrant want = { 1, { HANDS_L_APPROVE, HANDS_L_FULL, HANDS_L_APPROVE }, 0 };
+    HandsGrant want = { 1, { HANDS_L_APPROVE, HANDS_L_FULL, HANDS_L_APPROVE }, 0, { 0, 0 }, 0, { { 0, 0, "" } } };
     CHECK(handsgrant_ask(&want) == -2, "no login screen: nothing to confirm on");
     grant_can_lock = 1;
-    HandsGrant bad = { 1, { 0, HANDS_L_FULL, 9 }, 0 };
+    HandsGrant bad = { 1, { 0, HANDS_L_FULL, 9 }, 0, { 0, 0 }, 0, { { 0, 0, "" } } };
     CHECK(handsgrant_ask(&bad) == -1, "a level that isn't one");
-    HandsGrant same = { 0, { HANDS_L_APPROVE, HANDS_L_APPROVE, HANDS_L_READONLY }, 0 };
+    HandsGrant same = { 0, { HANDS_L_APPROVE, HANDS_L_APPROVE, HANDS_L_READONLY }, 0, { 0, 0 }, 0, { { 0, 0, "" } } };
     CHECK(handsgrant_ask(&same) == -3, "nothing would change");
     CHECK(handsgrant_verified(handsgrant_gen()) == 0 && !handsgrant_get()->on, "a verified password with nothing waiting changes nothing");
     CHECK(handsgrant_ask(&want) == 0, "the change waits");
@@ -4054,7 +4095,7 @@ static void persistent_grant(void) {
     CHECK(handsgrant_get()->on && handsgrant_get()->level[HANDS_K_CLAUDE] == HANDS_L_FULL && handsgrant_token_ok(token), "the grant outlives the session");
     CHECK(!handsgrant_token_ok(wrong), "and still only its own token");
     /* a level changes: the token stays */
-    HandsGrant lower = { 1, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE }, 0 };
+    HandsGrant lower = { 1, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE }, 0, { 0, 0 }, 0, { { 0, 0, "" } } };
     CHECK(handsgrant_ask(&lower) == 0 && handsgrant_get()->level[HANDS_K_CLAUDE] == HANDS_L_FULL, "a level change waits too (lowering as well)");
     CHECK(handsgrant_verified(handsgrant_gen()) == 1 && handsgrant_get()->level[HANDS_K_CLAUDE] == HANDS_L_SAFE && handsgrant_get()->level[HANDS_K_OTHER] == HANDS_L_READONLY && handsgrant_token_ok(token),
           "levels changed, the token kept");
@@ -4086,7 +4127,8 @@ static void persistent_grant(void) {
     };
     /* strictly: the right values with a space, a sign, a blank line or a missing last line break are not the file */
     {
-        static const char *const loose[][2] = { { "on=1\n", "on= 1\n" }, { "on=1\n", "on=+1\n" }, { "on=1\n", "on=1\n\n" }, { "other=", " other=" }, { "lordos-hands-grant 2\n", "lordos-hands-grant  2\n" }, { "alma-use=0\n", "alma-use= 0\n" }, { "alma-use=0\n", "alma-use=2\n" } };
+        static const char *const loose[][2] = { { "on=1\n", "on= 1\n" }, { "on=1\n", "on=+1\n" }, { "on=1\n", "on=1\n\n" }, { "other=", " other=" }, { "lordos-hands-grant 3\n", "lordos-hands-grant  3\n" }, { "alma-use=0\n", "alma-use= 0\n" }, { "alma-use=0\n", "alma-use=2\n" },
+            { "android-other=0\n", "android-other=01\n" }, { "android-claude=0\n", "" } };
         for (size_t i = 0; i < sizeof loose / sizeof loose[0]; i++) {
             char t3[500];
             const char *at = strstr(good, loose[i][0]);
@@ -4120,7 +4162,7 @@ static void persistent_grant(void) {
     CHECK(handsgrant_get()->on && handsgrant_token_ok(token), "the real file again: on");
     /* a yes applies only the change it was given for */
     {
-        HandsGrant c1 = { 1, { HANDS_L_READONLY, HANDS_L_READONLY, HANDS_L_APPROVE }, 0 }, c2 = { 1, { HANDS_L_FULL, HANDS_L_FULL, HANDS_L_FULL }, 0 };
+        HandsGrant c1 = { 1, { HANDS_L_READONLY, HANDS_L_READONLY, HANDS_L_APPROVE }, 0, { 0, 0 }, 0, { { 0, 0, "" } } }, c2 = { 1, { HANDS_L_FULL, HANDS_L_FULL, HANDS_L_FULL }, 0, { 0, 0 }, 0, { { 0, 0, "" } } };
         CHECK(handsgrant_gen() == 0, "nothing waiting: no number");
         CHECK(handsgrant_ask(&c1) == 0, "a change the person was shown");
         unsigned shown = handsgrant_gen();
@@ -4131,25 +4173,25 @@ static void persistent_grant(void) {
     }
     /* an account with no password: the kept grant may be lowered or turned off at once, never raised or turned on */
     {
-        HandsGrant up = { 1, { HANDS_L_READONLY, HANDS_L_FULL, HANDS_L_APPROVE }, 0 }, down = { 1, { HANDS_L_READONLY, HANDS_L_READONLY, HANDS_L_APPROVE }, 0 };
-        HandsGrant bad2 = { 1, { 0, HANDS_L_SAFE, HANDS_L_APPROVE }, 0 }, same2 = { 1, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE }, 0 };
+        HandsGrant up = { 1, { HANDS_L_READONLY, HANDS_L_FULL, HANDS_L_APPROVE }, 0, { 0, 0 }, 0, { { 0, 0, "" } } }, down = { 1, { HANDS_L_READONLY, HANDS_L_READONLY, HANDS_L_APPROVE }, 0, { 0, 0 }, 0, { { 0, 0, "" } } };
+        HandsGrant bad2 = { 1, { 0, HANDS_L_SAFE, HANDS_L_APPROVE }, 0, { 0, 0 }, 0, { { 0, 0, "" } } }, same2 = { 1, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE }, 0, { 0, 0 }, 0, { { 0, 0, "" } } };
         CHECK(handsgrant_lower(&up) == -1 && handsgrant_lower(&bad2) == -1 && handsgrant_get()->level[HANDS_K_CLAUDE] == HANDS_L_SAFE, "a raise is refused");
         CHECK(handsgrant_lower(&same2) == 0, "nothing to lower");
         CHECK(handsgrant_lower(&down) == 1 && handsgrant_get()->level[HANDS_K_CLAUDE] == HANDS_L_READONLY && handsgrant_get()->on && handsgrant_token_ok(token), "lowered at once, the token kept");
         handsgrant_init(&grant_host);
         CHECK(handsgrant_get()->level[HANDS_K_CLAUDE] == HANDS_L_READONLY && handsgrant_token_ok(token), "and it is what the file holds");
-        HandsGrant lower_back = { 1, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE }, 0 };
+        HandsGrant lower_back = { 1, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE }, 0, { 0, 0 }, 0, { { 0, 0, "" } } };
         CHECK(handsgrant_ask(&lower_back) == 0 && handsgrant_verified(handsgrant_gen()) == 1, "(back to where the tests after expect it, with the password)");
     }
     /* off: the token is deleted and no longer the one */
-    HandsGrant off = { 0, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE }, 0 };
+    HandsGrant off = { 0, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE }, 0, { 0, 0 }, 0, { { 0, 0, "" } } };
     CHECK(handsgrant_ask(&off) == 0 && handsgrant_get()->on, "turning it off waits for the password too");
     CHECK(handsgrant_verified(handsgrant_gen()) == 1 && !handsgrant_get()->on && grant_changed && !grant_seen.on, "off");
     CHECK(access(p, F_OK) != 0 && !handsgrant_token_ok(token) && mcp_token_read(grant_home, t2, sizeof t2) == -1, "the token is gone and no longer valid");
     handsgrant_init(&grant_host);
     CHECK(!handsgrant_get()->on && !handsgrant_token_ok(token), "off outlives the session as well");
     {
-        HandsGrant on2 = { 1, { HANDS_L_READONLY, HANDS_L_READONLY, HANDS_L_READONLY }, 0 };
+        HandsGrant on2 = { 1, { HANDS_L_READONLY, HANDS_L_READONLY, HANDS_L_READONLY }, 0, { 0, 0 }, 0, { { 0, 0, "" } } };
         CHECK(handsgrant_lower(&on2) == -1 && !handsgrant_get()->on, "without a password nothing turns it on");
     }
     /* on again: a new token, never the old one */
@@ -4422,7 +4464,7 @@ static void grant_format_step(void) {
     unsigned gen0 = handsgrant_applied();
     handsgrant_reload();
     CHECK(handsgrant_get()->on && handsgrant_applied() != gen0, "the old file again: on; the grant's generation moved");
-    /* the person turns the switch on: confirmed like a ceiling, written as version 2 */
+    /* the person turns the switch on: confirmed like a ceiling, written as version 3 */
     HandsGrant same = *handsgrant_get();
     CHECK(handsgrant_ask(&same) == -3, "the same grant: nothing would change");
     HandsGrant want = same;
@@ -4436,7 +4478,7 @@ static void grant_format_step(void) {
     snprintf(gp, sizeof gp, "%s" HANDSGRANT_DIR "/grant", grant_home);
     int fd = open(gp, O_RDONLY);
     if (fd >= 0) { ssize_t r = read(fd, buf, sizeof buf - 1); if (r > 0) buf[r] = 0; close(fd); }
-    CHECK(!strncmp(buf, "lordos-hands-grant 2\non=1\nother=safe\nclaude=full\nalma=approve\nalma-use=1\ntoken=aaaa", 80), "written again as version 2: %s", buf);
+    CHECK(!strncmp(buf, "lordos-hands-grant 3\non=1\nother=safe\nclaude=full\nalma=approve\nalma-use=1\nandroid-other=0\nandroid-claude=0\ntoken=aaaa", 113), "written again as version 3: %s", buf);
     handsgrant_init(&grant_host);
     CHECK(handsgrant_get()->on && handsgrant_get()->alma, "and read back in a new session");
     /* an account without a password: the switch may only go off */
@@ -5418,6 +5460,491 @@ static void audit_trail(void) {
     snprintf(tgt_app, sizeof tgt_app, "%s", ""); tgt_role[0] = tgt_name[0] = tgt_label[0] = tgt_title[0] = 0;
 }
 
+/* ---- Android apps (hands.h, handsdroid.h; 2026-12-25) ---- */
+static int ap_id(void) {
+    char *st = hands_status_json();
+    const char *q = st ? strstr(st, "\"approve\":{\"id\":") : NULL;
+    int id = q ? atoi(q + 16) : 0;
+    free(st);
+    return id;
+}
+static int st_has(const char *what) { char *st = hands_status_json(); int r = st && strstr(st, what); free(st); return r; }
+/* a call that must wait for the person: 1 when it does */
+static int waits_for(const char *bus, HandsReq *r) {
+    char *o = NULL;
+    int why = 0;
+    clock_ms += 5000;
+    int rc = hands_call(bus, r, &o, NULL, NULL, &why);
+    free(o);
+    if (rc != HANDS_E_PENDING) fprintf(stderr, "  (answered %d %s)\n", rc, hands_why_word(why));
+    return rc == HANDS_E_PENDING && ap_id() > 0;
+}
+static int refused_with(const char *bus, HandsReq *r, int want) {
+    int why = 0;
+    clock_ms += 5000;
+    int rc = call(bus, r, &why);
+    if (rc != HANDS_E_REFUSED || why != want) fprintf(stderr, "  (answered %d %s)\n", rc, hands_why_word(why));
+    return rc == HANDS_E_REFUSED && why == want;
+}
+static int goes(const char *bus, HandsReq *r) { int why = 0; clock_ms += 5000; int rc = call(bus, r, &why); if (rc) fprintf(stderr, "  (answered %d %s)\n", rc, hands_why_word(why)); return !rc; }
+static void run_yes(void) { clock_ms += 200; hands_tick(); }
+static void droid_win_set(int i, const char *pkg, int win, double x, double y, double w, double h) {
+    memset(&droids[i], 0, sizeof droids[i]);
+    droids[i].is = pkg ? 1 : -1;
+    snprintf(droids[i].pkg, sizeof droids[i].pkg, "%s", pkg ? pkg : "");
+    droids[i].win = win; droids[i].node = 700 + i;
+    droids[i].x = x; droids[i].y = y; droids[i].w = w; droids[i].h = h;
+}
+#define WA "com.whatsapp"
+static void droid_fresh(int level) {
+    hands_stop("stop");
+    hands_unhold();
+    hands_init(&host);
+    hands_motion(HANDS_MODE_MACHINE, 0);
+    hands_on_done(on_done);
+    hands_serve(0, NULL, 0);
+    hands_unhold();
+    hands_serve(1, NULL, 0);
+    hands_levels(level, level, 0);
+    hands_droid_set(0, 0, NULL, 0);
+    place_why = node_why = keys_why = focus_secure = dialog_open = focus_terminal = tgt_terminal = tgt_termact = pic_fail = always_fail = 0;
+    memset(pic_sheet, 0, sizeof pic_sheet);
+    memset(droids, 0, sizeof droids);
+    memset(flags_of, 0, sizeof flags_of);
+    same = 1;
+    /* what the shell says of an Android app's window: a Linux app's that LordOS can't see into */
+    tgt_code = focus_terminal = 1;
+    snprintf(focus_win, sizeof focus_win, "linux#5");
+    droid_win_set(0, WA, 5, 100, 100, 400, 200);
+    droid_kb = 5;
+    clock_ms += 20000;
+}
+static void droid(void) {
+    CHECK(hdr_class(WA) == HDR_APP && hdr_class("com.termux") == HDR_CODE && hdr_class("com.termux.window") == HDR_CODE && hdr_class("com.termuxish") == HDR_APP &&
+          hdr_class("org.fdroid.fdroid") == HDR_INSTALL && hdr_class("com.android.vending") == HDR_INSTALL && hdr_class("com.ghisler.android.TotalCommander") == HDR_INSTALL, "packages: apps, command lines, stores");
+    static const char *const person[] = { "com.android.settings", "com.android.permissioncontroller", "com.google.android.permissioncontroller", "com.android.packageinstaller",
+        "com.android.intentresolver", "com.android.credentialmanager", "com.google.android.gms", "org.microg.gms.ui", "com.android.systemui", "com.android.phone",
+        "com.android.settings.intelligence", "COM.Android.Settings", "android", "", "com..x", "com.x;y", NULL };
+    for (int i = 0; person[i]; i++) CHECK(hdr_class(person[i]) == HDR_PERSON, "the person's own: [%s]", person[i]);
+    {
+        uint8_t a[30 * 20 * 3] = { 0 }, b[30 * 20 * 3] = { 0 };
+        CHECK(hdr_same_picture(a, b, 30, 20, 15, 10, 5, 5, 1) && !hdr_same_picture(a, b, 30, 20, NAN, 0, 5, 5, 1) && !hdr_same_picture(a, b, 30, 20, 500, 0, 5, 5, 1) &&
+              !hdr_same_picture(NULL, b, 30, 20, 1, 1, 5, 5, 1) && !hdr_same_picture(a, b, 30, 20, 15, 10, 5, 5, NAN), "the picture check: same, no place, no picture, no scale");
+        /* a caret passes, and for keys a clock's digit; a row that says something else, a small thing and a sheet don't */
+        static uint8_t p[400 * 300 * 3], q[400 * 300 * 3];
+        for (int y = 100; y < 128; y++) memset(q + (y * 400 + 200) * 3, 255, 2 * 3);
+        CHECK(hdr_same_picture(p, q, 400, 300, 200, 110, 200, 40, 1) && hdr_same_picture(p, q, 400, 300, 0, 0, 0, 0, 1), "a blinking caret passes, around it and in the whole window");
+        /* real text is thin: some 200 pixels of a row change, far under any share of the window */
+        memset(q, 0, sizeof q);
+        for (int i = 0; i < 200; i++) memset(q + ((104 + i * 7 % 12) * 400 + 60 + i * 13 % 70) * 3, 255, 3);
+        CHECK(!hdr_same_picture(p, q, 400, 300, 90, 110, 200, 40, 1), "a row that became another under the click doesn't");
+        CHECK(!hdr_same_picture(p, q, 400, 300, 260, 110, 200, 40, 1), "nor clicked where it has no words");
+        CHECK(!hdr_same_picture(p, q, 400, 300, 0, 0, 0, 0, 1), "nor for keys: another chat's name");
+        CHECK(hdr_same_picture(p, q, 400, 300, 90, 200, 200, 40, 1), "two rows further down it does");
+        memset(q, 0, sizeof q);
+        for (int y = 10; y < 26; y++) memset(q + (y * 400 + 380) * 3, 255, 10 * 3);
+        CHECK(hdr_same_picture(p, q, 400, 300, 0, 0, 0, 0, 1) && !hdr_same_picture(p, q, 400, 300, 380, 18, 200, 40, 1), "a clock's digit passes for keys, not beside a click");
+        for (int y = 200; y < 228; y++) memset(q + (y * 400 + 40) * 3, 255, 2 * 3);
+        CHECK(!hdr_same_picture(p, q, 400, 300, 0, 0, 0, 0, 1), "two small changes far apart don't");
+        memset(q, 0, sizeof q);
+        for (int y = 64; y < 96; y++) memset(q + (y * 400 + 64) * 3, 200, 32 * 3);
+        CHECK(!hdr_same_picture(p, q, 400, 300, 0, 0, 0, 0, 1) && !hdr_same_picture(p, q, 400, 300, 0, 0, 0, 0, .5), "a small button that came up doesn't for keys");
+        CHECK(hdr_same_picture(p, q, 400, 300, 300, 250, 200, 40, 1), "and far from a click it does");
+        for (int i = 0; i < 30 * 10 * 3; i++) b[i] = 90;
+        CHECK(!hdr_same_picture(a, b, 30, 20, 15, 10, 5, 5, 1) && hdr_same_picture(a, b, 30, 20, 15, 18, 3, 3, 1) && !hdr_same_picture(a, b, 30, 20, 0, 0, 0, 0, 1), "changed under the click, not beside it");
+    }
+    HandsReq cl = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .x = 200, .y = 200, .x2 = -1, .y2 = -1 };
+    HandsReq hv = cl; hv.action = HANDS_P_HOVER;
+    HandsReq md = cl; md.action = HANDS_P_MIDDLE;
+    HandsReq sc = { .call = HANDS_C_SCROLL, .x = 200, .y = 200, .dir = HANDS_DIR_DOWN, .amount = 2 };
+    HandsReq dr = cl; dr.action = HANDS_P_DRAG; dr.x2 = 300; dr.y2 = 250;
+    HandsReq dout = dr; dout.x2 = 700; dout.y2 = 600;
+    HandsReq din = dr; din.x = 700; din.y = 600; din.x2 = 200; din.y2 = 200;
+    HandsReq ty = { .call = HANDS_C_TYPE, .text = "hola", .text_len = 4 };
+    HandsReq ky = { .call = HANDS_C_KEY, .text = "Return", .text_len = 6 };
+    HandsReq sup = { .call = HANDS_C_KEY, .text = "super+h", .text_len = 7 };
+    HandsReq pv = { .call = HANDS_C_KEY, .text = "ctrl+v", .text_len = 6 };
+    HandsReq *all[] = { &cl, &hv, &sc, &dr, &ty, &ky };
+    int why = 0;
+
+    /* each level, with nothing allowed */
+    static const int lv[] = { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE, HANDS_L_FULL };
+    for (int l = 0; l < 4; l++) {
+        droid_fresh(lv[l]);
+        hello_kind(":a.1", "Claude Code", "/usr/bin/lordos-mcp");
+        hands_answer(":a.1", 1);
+        int b0 = buttons, t0 = typed, k0 = keys;
+        for (size_t i = 0; i < sizeof all / sizeof all[0]; i++) {
+            if (lv[l] == HANDS_L_FULL) CHECK(goes(":a.1", all[i]), "full: input %zu goes, as before", i);
+            else CHECK(refused_with(":a.1", all[i], lv[l] == HANDS_L_APPROVE ? HANDS_WHY_DROID_APP : HANDS_WHY_POLICY), "%s, the switch off: input %zu refused", hands_level_word(lv[l]), i);
+        }
+        if (lv[l] != HANDS_L_FULL) CHECK(buttons == b0 && typed == t0 && keys == k0 && !ap_id(), "and nothing was delivered or asked");
+        else CHECK(strstr(rec_last, "\"flags\":[\"android\"]") && strstr(rec_last, "\"app\":\"" WA "\""), "its record names the app: %s", rec_last);
+        /* Android's own screens: at every level */
+        droid_win_set(0, "com.android.settings", 6, 100, 100, 400, 200); droid_kb = 6;
+        CHECK(refused_with(":a.1", &cl, lv[l] <= HANDS_L_READONLY ? HANDS_WHY_POLICY : HANDS_WHY_NEVER) && refused_with(":a.1", &ty, lv[l] <= HANDS_L_READONLY ? HANDS_WHY_POLICY : HANDS_WHY_NEVER), "%s: Android's Settings are the person's", hands_level_word(lv[l]));
+        droid_win_set(0, NULL, 7, 100, 100, 400, 200); droid_kb = 7;
+        CHECK(refused_with(":a.1", &cl, lv[l] <= HANDS_L_READONLY ? HANDS_WHY_POLICY : HANDS_WHY_NEVER), "%s: Android's own UI, no app's, is the person's", hands_level_word(lv[l]));
+    }
+
+    /* the switch on: the first action asks for the app */
+    droid_fresh(HANDS_L_APPROVE);
+    hands_droid_set(1, 1, NULL, 0);
+    hello_kind(":a.2", "Claude Code", "/usr/bin/lordos-mcp");
+    hands_answer(":a.2", 1);
+    int b0 = buttons, dn = done_n;
+    CHECK(waits_for(":a.2", &cl) && buttons == b0, "the first click waits for the person");
+    CHECK(st_has("\"what\":\"app\",\"pkg\":\"" WA "\"") && st_has("\"class\":\"app\"") && st_has("\"terminal\":false") && !st_has("\"picture\":0"), "the prompt has the verified package and a picture");
+    { int w = 0, h = 0; const uint8_t *p = hands_approve_picture(&w, &h, NULL); int lit = 0; for (int i = 0; p && i < w * h * 3; i++) lit += p[i] == 0xff;
+      CHECK(p && w == 100 && lit > 20 && pic_node == 700, "the picture is that window's, with a ring where the click lands (%d)", lit); }
+    int id = ap_id();
+    CHECK(hands_approve_answer(id, 1) == -1 && ap_id() == id, "Allow once is no answer to it");
+    CHECK(hands_approve_app(id + 9, HANDS_DA_OPEN, 0) == -1 && hands_approve_app(id, 7, 0) == -1, "nor another prompt's number, nor an unknown answer");
+    CHECK(!hands_approve_app(id, HANDS_DA_NO, 1) && done_n == dn + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL && buttons == b0, "Not now: refused");
+    CHECK(refused_with(":a.2", &cl, HANDS_WHY_DROID_APP) && !ap_id(), "and it isn't asked again at once");
+    clock_ms += HDR_REFUSED_MS;
+    CHECK(waits_for(":a.2", &cl), "ten minutes later it may ask again");
+    dn = done_n;
+    CHECK(!hands_approve_app(ap_id(), HANDS_DA_OPEN, 1) && buttons == b0, "While it's open, before each click");
+    run_yes();
+    CHECK(done_n == dn + 1 && done_rc == HANDS_OK && buttons == b0 + 2, "the click they were shown goes, once");
+    CHECK(strstr(rec_last, "\"approval\":\"yes\"") && strstr(rec_last, "\"app\":\"" WA "\"") && strstr(rec_all, "\"what\":\"android-open\",\"detail\":\"claude " WA "\""), "and both are in the trail: %s", rec_last);
+    CHECK(st_has("\"androidOpen\":[{") && st_has("\"pkg\":\"" WA "\",\"ask\":true"), "Settings can show it");
+    CHECK(goes(":a.2", &sc) && goes(":a.2", &hv), "scrolling and hovering don't ask again");
+    CHECK(strstr(rec_last, "\"approval\":\"app\""), "their record says the app was allowed: %s", rec_last);
+    b0 = buttons;
+    CHECK(waits_for(":a.2", &cl) && st_has("\"what\":\"act\""), "the next click asks for itself");
+    CHECK(hands_approve_app(ap_id(), HANDS_DA_ALWAYS, 0) == -1, "that prompt gives no more than the click");
+    CHECK(!hands_approve_answer(ap_id(), 1), "yes");
+    run_yes();
+    CHECK(buttons == b0 + 2, "one click");
+    b0 = buttons;
+    int m0 = moves;
+    CHECK(waits_for(":a.2", &dr) && !hands_approve_answer(ap_id(), 1), "a drag inside asks once");
+    run_yes();
+    CHECK(buttons == b0 + 2 && moves > m0 + 4 && done_rc == HANDS_OK, "and goes");
+    int t0 = typed;
+    CHECK(waits_for(":a.2", &ty) && st_has("\"text\":\"hola\"") && !hands_approve_answer(ap_id(), 1), "text asks, shown whole");
+    run_yes();
+    CHECK(typed == t0 + 4, "and is typed");
+    CHECK(refused_with(":a.2", &pv, HANDS_WHY_POLICY) && refused_with(":a.2", &md, HANDS_WHY_POLICY) && refused_with(":a.2", &sup, HANDS_WHY_POLICY), "a paste can't be shown: refused; a middle click and Android's own shortcuts too");
+    CHECK(refused_with(":a.2", &dout, HANDS_WHY_MARK_WINDOW) && refused_with(":a.2", &din, HANDS_WHY_MARK_WINDOW) && !ap_id(), "a drag out of the app or into it: refused, never asked");
+
+    /* attacks between the question and the answer */
+    static const char *const what[] = { "another app's window under the point", "the window closed", "its package changed", "it moved", "a sheet came up under the click", "it went behind" };
+    for (int a = 0; a < 6; a++) {
+        droid_win_set(0, WA, 5, 100, 100, 400, 200); droid_kb = 5; memset(&droids[1], 0, sizeof droids[1]);
+        memset(pic_sheet, 0, sizeof pic_sheet);
+        /* a window that closed or changed hands took its yes with it: the app is asked for again */
+        CHECK(waits_for(":a.2", &cl) && !(st_has("\"what\":\"app\"") ? hands_approve_app(ap_id(), HANDS_DA_OPEN, 1) : hands_approve_answer(ap_id(), 1)), "asked and allowed");
+        b0 = buttons; dn = done_n;
+        if (a == 0) { droids[1] = droids[0]; droid_win_set(0, "org.other.app", 9, 150, 150, 200, 100); }
+        if (a == 1) memset(&droids[0], 0, sizeof droids[0]);
+        if (a == 2) snprintf(droids[0].pkg, sizeof droids[0].pkg, "org.other.app");
+        if (a == 3) droids[0].x += 40;
+        if (a == 4) { pic_sheet[0] = 5; pic_sheet[1] = 5; pic_sheet[2] = 95; pic_sheet[3] = 45; }
+        if (a == 5) droid_kb = 0;
+        run_yes();
+        CHECK(buttons == b0 && done_n == dn + 1 && done_rc == HANDS_E_REFUSED && (done_why == HANDS_WHY_APPROVAL || (a == 5 && done_why == HANDS_WHY_DROID_BEHIND)), "%s: refused (%s)", what[a], hands_why_word(done_why));
+        CHECK(strstr(rec_last, "\"app\":\"") && strstr(rec_last, "\"android\""), "and recorded with its app: %s", rec_last);
+    }
+    memset(pic_sheet, 0, sizeof pic_sheet);
+
+    /* a second window of the app, or another app on top, is another question */
+    droid_win_set(0, WA, 5, 100, 100, 400, 200); droid_kb = 5;
+    droid_win_set(1, WA, 11, 600, 100, 300, 200);
+    HandsReq c2 = cl; c2.x = 650;
+    CHECK(refused_with(":a.2", &c2, HANDS_WHY_DROID_BEHIND), "a window behind is refused, never asked about");
+    droid_kb = 11;
+    CHECK(waits_for(":a.2", &c2) && st_has("\"what\":\"app\"") && !hands_approve_answer(ap_id(), 0), "While it's open was for one window");
+    droid_kb = 5;
+    /* stale numbers: the window closed; another one with its package has another number */
+    droid_win_set(0, WA, 12, 100, 100, 400, 200); droid_kb = 12; memset(&droids[1], 0, sizeof droids[1]);
+    CHECK(!st_has("\"pkg\":\"" WA "\",\"ask\""), "a window that closed leaves the list");
+    CHECK(waits_for(":a.2", &cl) && st_has("\"what\":\"app\"") && !hands_approve_answer(ap_id(), 0), "and its successor asks");
+
+    /* without asking for each click */
+    CHECK(waits_for(":a.2", &cl) && !hands_approve_app(ap_id(), HANDS_DA_OPEN, 0), "allowed without asking each time");
+    run_yes();
+    b0 = buttons; t0 = typed;
+    CHECK(goes(":a.2", &cl) && goes(":a.2", &dr) && goes(":a.2", &ty) && goes(":a.2", &ky) && goes(":a.2", &pv) && buttons > b0 && typed > t0, "clicks, drags, text, keys and a paste go");
+    clip_secret = 1;
+    CHECK(refused_with(":a.2", &pv, HANDS_WHY_SENSITIVE_CLIP), "never a paste of a secret");
+    clip_secret = 0;
+    CHECK(refused_with(":a.2", &sup, HANDS_WHY_POLICY) && refused_with(":a.2", &md, HANDS_WHY_POLICY) && refused_with(":a.2", &dout, HANDS_WHY_MARK_WINDOW), "what is refused stays refused");
+    /* another client that only calls itself waydroid.…: a Linux app's window, whatever was allowed to the real one */
+    memset(droids, 0, sizeof droids); droid_kb = 0;
+    CHECK(waits_for(":a.2", &ty) && st_has("\"what\":\"\"") && !hands_approve_answer(ap_id(), 0) && refused_with(":a.2", &md, HANDS_WHY_POLICY), "a false waydroid window has a Linux app's rules, not the app's");
+    /* an isolated app's own no, a prompt or the person's place win over any yes */
+    droid_win_set(0, WA, 12, 100, 100, 400, 200); droid_kb = 12;
+    place_why = HANDS_WHY_SYSTEM;
+    CHECK(refused_with(":a.2", &cl, HANDS_WHY_SYSTEM), "a system prompt over the app: refused");
+    place_why = 0;
+    /* another connection, of the same kind, has none of it */
+    hello_kind(":a.3", "Claude Code", "/usr/bin/lordos-mcp");
+    hands_answer(":a.3", 1);
+    CHECK(waits_for(":a.3", &cl) && st_has("\"what\":\"app\"") && !hands_approve_answer(ap_id(), 0), "the yes is that connection's");
+    /* Android's own screen in the allowed one's place */
+    droid_win_set(0, "com.android.permissioncontroller", 13, 100, 100, 400, 200); droid_kb = 13;
+    CHECK(refused_with(":a.2", &cl, HANDS_WHY_NEVER) && refused_with(":a.2", &sc, HANDS_WHY_NEVER) && refused_with(":a.2", &ky, HANDS_WHY_NEVER), "a permission question of its own: never");
+    droid_win_set(0, WA, 12, 100, 100, 400, 200); droid_kb = 12;
+    /* the switch turned off, and on again: nothing is left */
+    CHECK(waits_for(":a.2", &cl) && !hands_approve_app(ap_id(), HANDS_DA_OPEN, 0), "its window was gone for a while: asked for again");
+    run_yes();
+    CHECK(goes(":a.2", &cl), "allowed");
+    hands_droid_set(1, 0, NULL, 0);
+    CHECK(refused_with(":a.2", &cl, HANDS_WHY_DROID_APP), "the switch off: refused at once");
+    hands_droid_set(1, 1, NULL, 0);
+    CHECK(waits_for(":a.2", &cl) && st_has("\"what\":\"app\""), "on again: asked again");
+    CHECK(!hands_approve_app(ap_id(), HANDS_DA_OPEN, 0), "yes");
+    dn = done_n; b0 = buttons;
+    hands_stop("stop");
+    run_yes();
+    CHECK(buttons == b0 && done_n == dn + 1 && done_rc == HANDS_E_STOPPED && !st_has("\"pkg\":\"" WA "\",\"ask\""), "Stop between the yes and the click: nothing goes, nothing is left");
+
+    /* always, by kind */
+    droid_fresh(HANDS_L_APPROVE);
+    hands_droid_set(1, 1, NULL, 0);
+    hello_kind(":a.4", "Someone", "/usr/bin/lordos-mcp");
+    hands_answer(":a.4", 1);
+    CHECK(waits_for(":a.4", &cl) && !hands_approve_app(ap_id(), HANDS_DA_ALWAYS, 0), "Always for this app");
+    b0 = buttons;
+    run_yes();
+    CHECK(always_n == 1 && always_kind == HANDS_K_OTHER && !always_ask && !strcmp(always_pkg, WA) && buttons == b0 + 2, "kept in the grant for that kind");
+    droid_win_set(0, WA, 21, 100, 100, 400, 200); droid_kb = 21;
+    CHECK(goes(":a.4", &cl), "another window of it later: goes");
+    HandsDroidAlways claude_only = { HANDS_K_CLAUDE, 0, WA };
+    hands_droid_set(1, 1, &claude_only, 1);
+    CHECK(waits_for(":a.4", &cl), "Claude's always is not another program's");
+    always_fail = 1;
+    CHECK(!hands_approve_app(ap_id(), HANDS_DA_ALWAYS, 0), "always, but it can't be kept");
+    run_yes();
+    CHECK(goes(":a.4", &cl) && st_has("\"pkg\":\"" WA "\",\"ask\":false"), "then it is while it's open");
+    always_fail = 0;
+
+    /* a command line in Android: each action asks whatever was answered, and a click too (its keyboard is drawn there) */
+    droid_win_set(0, "com.termux", 31, 100, 100, 400, 200); droid_kb = 31;
+    HandsDroidAlways tx = { HANDS_K_OTHER, 0, "com.termux" };
+    hands_droid_set(1, 1, &tx, 1);
+    CHECK(waits_for(":a.4", &ty) && st_has("\"what\":\"act\"") && st_has("\"class\":\"code\"") && st_has("\"terminal\":true") && !hands_approve_answer(ap_id(), 0), "Termux: text asks each time");
+    CHECK(waits_for(":a.4", &cl) && !hands_approve_answer(ap_id(), 0) && goes(":a.4", &sc), "and a click; scrolling doesn't");
+    HandsReq ml = { .call = HANDS_C_TYPE, .text = "a\nb\n", .text_len = 4 };
+    CHECK(refused_with(":a.4", &ml, HANDS_WHY_POLICY), "what the prompt can't show whole is refused");
+    /* the first action can't be shown whole: the app is asked for, the action isn't approved by it */
+    droid_win_set(0, WA, 32, 100, 100, 400, 200); droid_kb = 32;
+    t0 = typed;
+    CHECK(waits_for(":a.4", &ml) && st_has("\"whole\":false") && !hands_approve_app(ap_id(), HANDS_DA_OPEN, 1), "long text first: the app is asked for, and the prompt says it isn't whole");
+    run_yes();
+    CHECK(typed == t0 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_POLICY, "a yes to the app types nothing the person didn't see");
+    /* (security review, 2026-12-25, 1) whatever the yes says of the next actions, the one that wasn't shown never runs */
+    static const int hows[] = { HANDS_DA_OPEN, HANDS_DA_ALWAYS };
+    for (int i = 0; i < 2; i++) {
+        droid_win_set(0, WA, 40 + i, 100, 100, 400, 200); droid_kb = 40 + i;
+        hands_droid_set(1, 1, NULL, 0);
+        t0 = typed; dn = done_n;
+        CHECK(waits_for(":a.4", &ml) && st_has("\"whole\":false") && !hands_approve_app(ap_id(), hows[i], 0), "long text first, the yes without asking each time (%d)", i);
+        run_yes();
+        CHECK(typed == t0 && done_n == dn + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_POLICY, "types nothing (typed %d)", typed - t0);
+        CHECK(goes(":a.4", &ml) && typed > t0, "sent again, under the yes the person gave the app, it goes");
+    }
+    hands_droid_set(1, 1, NULL, 0);
+    droid_win_set(0, WA, 42, 100, 100, 400, 200); droid_kb = 42;
+    pic_fail = 1;
+    CHECK(refused_with(":a.4", &cl, HANDS_WHY_APPROVAL) && refused_with(":a.4", &ty, HANDS_WHY_APPROVAL) && refused_with(":a.4", &ky, HANDS_WHY_APPROVAL) && refused_with(":a.4", &sc, HANDS_WHY_APPROVAL) && !ap_id(),
+          "no picture: nothing is asked about, a click, a text, a key or a scroll");
+    pic_fail = 0;
+    /* a big window: the prompt gets what is around the click at its own size, the ring where it lands, and a drag gets it all */
+    droid_win_set(0, WA, 43, 100, 100, 900, 600); droid_kb = 43;
+    pic_big = 1;
+    {
+        HandsReq big = cl;
+        static const double at[3][4] = { { 550, 400, 210, 130 }, { 110, 110, 10, 10 }, { 995, 695, 415, 255 } };
+        for (int i = 0; i < 3; i++) {
+            big.x = at[i][0]; big.y = at[i][1];
+            CHECK(waits_for(":a.4", &big), "a click in a big window");
+            int w = 0, h = 0;
+            const uint8_t *p = hands_approve_picture(&w, &h, NULL);
+            double sx = 0, sy = 0, n = 0;
+            for (int j = 0; p && j < w * h; j++) if (p[j * 3] == 0xff) { sx += j % w; sy += j / w; n++; }
+            CHECK(w == 420 && h == 260 && n > 0 && (i || (fabs(sx / n - at[0][2]) < 2 && fabs(sy / n - at[0][3]) < 2)), "its picture is what is around it (%dx%d, %.0f)", w, h, n);
+            hands_approve_app(ap_id(), HANDS_DA_NO, 1);
+            hands_droid_set(0, 0, NULL, 0); hands_droid_set(1, 1, NULL, 0);
+        }
+        big = dr; big.x2 = 800; big.y2 = 600;
+        int w = 0, h = 0;
+        CHECK(waits_for(":a.4", &big) && hands_approve_picture(&w, &h, NULL) && w == 900 && h == 600 && !hands_approve_app(ap_id(), HANDS_DA_NO, 1), "a drag's shows both ends");
+        hands_droid_set(0, 0, NULL, 0); hands_droid_set(1, 1, NULL, 0);
+    }
+    pic_big = 0;
+    droid_win_set(0, WA, 42, 100, 100, 400, 200); droid_kb = 42;
+    /* (3) the picture can't be made any more when the yes comes: no */
+    HandsReq *each[] = { &cl, &ty, &ky, &dr, &sc };
+    CHECK(waits_for(":a.4", &cl) && !hands_approve_app(ap_id(), HANDS_DA_OPEN, 1), "the app allowed, each action asked");
+    run_yes();
+    for (int i = 0; i < 4; i++) {
+        CHECK(waits_for(":a.4", each[i]) && !hands_approve_answer(ap_id(), 1), "asked");
+        pic_fail = 1;
+        b0 = buttons; t0 = typed; int k0 = keys;
+        run_yes();
+        CHECK(done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL && buttons == b0 && typed == t0 && keys == k0, "input %d without a picture to compare: refused", i);
+        pic_fail = 0;
+    }
+    /* keys and text: a small thing anywhere in the window is a change */
+    for (int i = 1; i < 3; i++) {
+        CHECK(waits_for(":a.4", each[i]) && !hands_approve_answer(ap_id(), 1), "asked");
+        pic_sheet[0] = 64; pic_sheet[1] = 0; pic_sheet[2] = 84; pic_sheet[3] = 10;       /* 4 % of it */
+        t0 = typed; int k0 = keys;
+        run_yes();
+        CHECK(done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL && typed == t0 && keys == k0, "a small sheet came up before the keys (%d): refused", i);
+        memset(pic_sheet, 0, sizeof pic_sheet);
+    }
+    /* (2) human mode: the picture changes between the yes and the press, at each look of the way */
+    hands_motion(HANDS_MODE_HUMAN, 0);
+    for (int i = 0; i < 4; i++) for (int at = 1; at <= 3; at++) {
+        CHECK(waits_for(":a.4", each[i]) && !hands_approve_answer(ap_id(), 1), "asked in human mode");
+        b0 = buttons; t0 = typed; dn = done_n;
+        run_yes();                                          /* the first look passes, the cursor sets off (keys: they go now) */
+        if (each[i]->call == HANDS_C_KEY) { CHECK(done_rc == HANDS_OK, "a key has no way to go"); break; }
+        static const int sheet[4] = { 5, 5, 95, 45 };
+        memcpy(pic_change_to, sheet, sizeof sheet);
+        pic_change_at = at;
+        run_ms(8000);
+        int looks = pic_change_at;                          /* 0: that look happened */
+        pic_change_at = 0;
+        memset(pic_sheet, 0, sizeof pic_sheet);
+        if (looks) CHECK(done_rc == HANDS_OK, "no such look: it went as shown (%d, %d)", i, at);
+        else CHECK(done_n == dn + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL && buttons == b0 && typed == t0, "input %d: the window changed at look %d on the way: nothing pressed (%s)", i, at, hands_why_word(done_why));
+        if (at == 1 && each[i]->call == HANDS_C_POINTER) CHECK(!looks, "at least one look comes after the cursor set off (%d)", i);
+    }
+    /* unchanged, the same go; what the action itself changes doesn't stop it */
+    for (int i = 0; i < 4; i++) {
+        if (each[i]->call == HANDS_C_KEY) continue;
+        CHECK(waits_for(":a.4", each[i]) && !hands_approve_answer(ap_id(), 1), "asked in human mode");
+        run_yes();
+        run_ms(8000);
+        CHECK(done_rc == HANDS_OK, "input %d goes when nothing changed (%s)", i, hands_why_word(done_why));
+    }
+    CHECK(waits_for(":a.4", &ty) && !hands_approve_answer(ap_id(), 1), "text once more");
+    t0 = typed;
+    run_yes();
+    for (int i = 0; i < 160 && typed == t0; i++) run_ms(50);
+    pic_sheet[0] = 5; pic_sheet[1] = 5; pic_sheet[2] = 95; pic_sheet[3] = 45;
+    run_ms(8000);
+    CHECK(typed == t0 + 4 && done_rc == HANDS_OK, "text in half: the app drew what it got, the rest goes");
+    memset(pic_sheet, 0, sizeof pic_sheet);
+    /* the window taken by another app between the press and the release of a drag: it isn't dropped there */
+    CHECK(waits_for(":a.4", &dr) && !hands_approve_answer(ap_id(), 1), "a drag");
+    b0 = buttons;
+    run_yes();
+    for (int i = 0; i < 160 && buttons == b0; i++) run_ms(20);
+    CHECK(buttons == b0 + 1, "pressed");
+    droids[1] = droids[0];
+    droid_win_set(0, "org.other.app", 60, 250, 200, 250, 100); droid_kb = 60;
+    run_ms(8000);
+    CHECK(done_rc == HANDS_E_REFUSED && buttons == b0 + 2, "another app came over the drop's place: refused, the button let go where the drag began (%s)", hands_why_word(done_why));
+    memset(&droids[1], 0, sizeof droids[1]);
+    /* a scroll that was the first action, in human mode: another app under it half-way */
+    droid_win_set(0, WA, 61, 100, 100, 400, 200); droid_kb = 61;
+    sc.amount = 8;
+    CHECK(waits_for(":a.4", &sc) && !hands_approve_app(ap_id(), HANDS_DA_OPEN, 1), "a scroll first");
+    run_yes();
+    run_ms(8000);
+    CHECK(done_rc == HANDS_OK, "scrolls (%s)", hands_why_word(done_why));
+    /* set_value has no ref in an Android window; a node of it is refused, never asked */
+    hands_motion(HANDS_MODE_MACHINE, 0);
+    HandsReq sv = { .call = HANDS_C_SETVALUE, .ref = "ref_1", .text = "x", .text_len = 1 };
+    { int w2 = 0; clock_ms += 5000; int src = call(":a.4", &sv, &w2); CHECK(src == HANDS_E_REFUSED && !ap_id(), "set_value: refused, never asked (%s)", hands_why_word(w2)); }
+    droid_win_set(0, WA, 33, 100, 100, 400, 200); droid_kb = 33;
+    /* human mode: the same questions, and the window looked at again when the glide arrives */
+    droid_win_set(0, WA, 33, 100, 100, 400, 200); droid_kb = 33;
+    hands_motion(HANDS_MODE_HUMAN, 0);
+    CHECK(waits_for(":a.4", &cl) && !hands_approve_app(ap_id(), HANDS_DA_OPEN, 0), "human mode asks too");
+    b0 = buttons; dn = done_n;
+    run_yes();
+    CHECK(buttons == b0 && done_n == dn, "the cursor is on its way");
+    droids[1] = droids[0];
+    droid_win_set(0, "org.other.app", 34, 100, 100, 400, 200); droid_kb = 34;
+    run_ms(4000);
+    CHECK(buttons == b0 && done_n == dn + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL, "another app came to the front during the glide: refused (%s)", hands_why_word(done_why));
+    droid_win_set(0, WA, 33, 100, 100, 400, 200); droid_kb = 33; memset(&droids[1], 0, sizeof droids[1]);
+    char *o = NULL;
+    CHECK(hands_call(":a.4", &dr, &o, NULL, NULL, &why) == HANDS_E_PENDING && !ap_id(), "a drag in human mode");
+    free(o);
+    dn = done_n;
+    run_ms(6000);
+    CHECK(done_n == dn + 1 && done_rc == HANDS_OK && buttons == b0 + 2, "goes and lets go (%s)", hands_why_word(done_why));
+    /* the person's own input stops it */
+    CHECK(hands_call(":a.4", &cl, &o, NULL, NULL, &why) == HANDS_E_PENDING, "a click under way");
+    b0 = buttons;
+    hands_person_input();
+    CHECK(done_rc == HANDS_E_ACTIVE && buttons == b0, "the person moved: it stops");
+    /* never from an agent's own input */
+    CHECK(hands_native_guard("hands.approveApp") == HANDS_G_REFUSE && hands_native_guard("hands.androidForget") == HANDS_G_REFUSE && hands_native_guard("hands.confirm") == HANDS_G_REFUSE, "no agent answers for the person");
+    hands_droid_set(0, 0, NULL, 0);
+    memset(droids, 0, sizeof droids);
+    tgt_code = focus_terminal = 0;
+    focus_win[0] = 0;
+    droid_kb = 0;
+    hands_motion(HANDS_MODE_MACHINE, 0);
+    hands_stop("stop");
+    hands_unhold();
+    hands_levels(0, 0, 0);
+}
+
+/* the grant's Android part: the switches and "Always for this app" (handsgrant.h) */
+static void droid_grant(void) {
+    snprintf(grant_home, sizeof grant_home, "/tmp/hands-grant-XXXXXX");
+    CHECK(mkdtemp(grant_home) != NULL, "a home for the grant");
+    char dir[200];
+    static const char *const parts[] = { "/.local", "/.local/state", "/.local/state/lordos", HANDSGRANT_DIR };
+    for (int i = 0; i < 4; i++) { snprintf(dir, sizeof dir, "%s%s", grant_home, parts[i]); mkdir(dir, 0700); }
+#define TK "token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+#define V2 "\non=1\nother=safe\nclaude=approve\nalma=readonly\nalma-use=0\n"
+    grant_can_lock = 1;
+    grant_file("grant", "lordos-hands-grant 2" V2 TK);
+    handsgrant_init(&grant_host);
+    const HandsGrant *g = handsgrant_get();
+    CHECK(g->on && !g->android[0] && !g->android[1] && !g->napps, "a version 2 grant: on, Android off for everyone");
+    CHECK(handsgrant_app_add(HANDS_K_CLAUDE, WA, 1) == -1, "no app is kept with the switch off");
+    HandsGrant w = *g;
+    w.android[HANDS_K_CLAUDE] = 1;
+    w.napps = 1; w.app[0].kind = HANDS_K_CLAUDE; snprintf(w.app[0].pkg, sizeof w.app[0].pkg, "org.smuggled");
+    CHECK(handsgrant_lower(&w) == -1 && !handsgrant_get()->android[HANDS_K_CLAUDE], "turning it on is never a lowering");
+    CHECK(!handsgrant_ask(&w) && !handsgrant_get()->android[HANDS_K_CLAUDE] && handsgrant_verified(handsgrant_gen()) == 1, "it waits for the password");
+    CHECK(handsgrant_get()->android[HANDS_K_CLAUDE] && !handsgrant_get()->android[HANDS_K_OTHER] && !handsgrant_get()->napps, "on for Claude Code only, and a change asked for brings no app with it");
+    unsigned gen = handsgrant_applied();
+    CHECK(!handsgrant_app_add(HANDS_K_CLAUDE, WA, 1) && !handsgrant_app_add(HANDS_K_CLAUDE, "org.telegram.messenger", 0) && !handsgrant_app_add(HANDS_K_CLAUDE, WA, 0), "two apps, one answered twice");
+    CHECK(handsgrant_app_add(HANDS_K_OTHER, WA, 0) == -1 && handsgrant_app_add(HANDS_K_ALMA, WA, 0) == -1 && handsgrant_app_add(HANDS_K_CLAUDE, "com.android.settings", 0) == -1 &&
+          handsgrant_app_add(HANDS_K_CLAUDE, "a\nb.c", 0) == -1, "never another kind's, Alma's, Android's Settings or a broken name");
+    CHECK(grant_seen.napps == 2 && !grant_seen.app[0].ask && handsgrant_applied() == gen, "the host hears of them; nothing Alma was doing ends");
+    handsgrant_init(&grant_host);
+    CHECK(handsgrant_get()->on && handsgrant_get()->napps == 2 && !strcmp(handsgrant_get()->app[1].pkg, "org.telegram.messenger"), "they outlive the session");
+    CHECK(!handsgrant_app_drop(HANDS_K_CLAUDE, WA) && handsgrant_app_drop(HANDS_K_CLAUDE, WA) == -1 && handsgrant_get()->napps == 1, "one taken back, once");
+    for (int i = 0; i < HDR_ALWAYS + 3; i++) { char p[40]; snprintf(p, sizeof p, "org.many.app%d", i); handsgrant_app_add(HANDS_K_CLAUDE, p, 1); }
+    handsgrant_init(&grant_host);
+    CHECK(handsgrant_get()->on && handsgrant_get()->napps == HDR_ALWAYS, "the list has an end, and a full one is read back (%d)", handsgrant_get()->napps);
+    HandsGrant off = *handsgrant_get();
+    off.android[HANDS_K_CLAUDE] = 0;
+    CHECK(handsgrant_lower(&off) == 1 && !handsgrant_get()->napps, "the switch off forgets its apps");
+    static const char *const bad[] = {
+        "lordos-hands-grant 3" V2 "android-other=0\nandroid-claude=0\n" TK "app=claude ask com.whatsapp\n",       /* its switch is off */
+        "lordos-hands-grant 3" V2 "android-other=0\nandroid-claude=1\n" TK "app=alma ask com.whatsapp\n",
+        "lordos-hands-grant 3" V2 "android-other=0\nandroid-claude=1\n" TK "app=claude ask com.whatsapp",
+        "lordos-hands-grant 3" V2 "android-other=0\nandroid-claude=1\n" TK "app=claude  ask com.whatsapp\n",
+        "lordos-hands-grant 3" V2 "android-other=0\nandroid-claude=1\n" TK "app=claude maybe com.whatsapp\n",
+        "lordos-hands-grant 3" V2 "android-other=0\nandroid-claude=1\n" TK "app=claude ask what\n",
+        "lordos-hands-grant 3" V2 "android-other=0\nandroid-claude=2\n" TK, "lordos-hands-grant 2" V2 "android-other=0\nandroid-claude=1\n" TK, "lordos-hands-grant 3" V2 TK };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        grant_file("grant", bad[i]);
+        handsgrant_reload();
+        CHECK(!handsgrant_get()->on && !handsgrant_get()->android[1] && !handsgrant_get()->napps, "a grant file nobody of ours wrote (%zu): off", i);
+    }
+    grant_file("grant", "lordos-hands-grant 3" V2 "android-other=0\nandroid-claude=1\n" TK "app=claude ask com.whatsapp\n");
+    handsgrant_reload();
+    CHECK(handsgrant_get()->on && handsgrant_get()->napps == 1, "and one of ours: on");
+    grant_can_lock = 0;
+}
+
 int main(void) {
     pure();
     motion();
@@ -5442,6 +5969,8 @@ int main(void) {
     audit_trail();
     grant_format_step();
     alma_client();
+    droid();
+    droid_grant();
     /* what runs inside the agent's delivered input and inside a shell call made for it is the agent's whatever its origin */
     CHECK(move_delivering, "an agent's move is delivered as the agent's (hands_delivering)");
     CHECK(shell_delivering, "a shell call made for the agent (resolve, set_value…) runs as the agent's, even a shell timer's origin refused");
