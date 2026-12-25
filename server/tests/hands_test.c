@@ -248,7 +248,7 @@ static void cursor(int what, double x, double y, double w, double h) {
 static int pointer_at(double *x, double *y) { *x = 600; *y = 500; return 1; }
 static int node_flags(int node) { return node > 0 && node < 1200 ? flags_of[node] : 0; }
 static void grant_mark(const int *ids, int n) { marks_n = n; marks_first = n > 0 ? ids[0] : 0; }
-static int pics, pic_fail, pic_node, pic_sheet[4];
+static int pics, pic_big, pic_fail, pic_node, pic_sheet[4];
 static int pic_change_at, pic_change_to[4];     /* the window changes at the nth look from now: to that sheet */
 static uint8_t *pic(int node, double x, double y, double w, double h, int maxdim, const int *black, int nblack,
                     const int *also, int nalso, int *iw, int *ih, char *meta, size_t metan) {
@@ -256,6 +256,11 @@ static uint8_t *pic(int node, double x, double y, double w, double h, int maxdim
     pics++;
     pic_node = node;
     if (pic_fail) return NULL;
+    if (pic_big) {                      /* a window at its own size */
+        *iw = (int)w; *ih = (int)h;
+        snprintf(meta, metan, "{\"x\":%.0f,\"y\":%.0f,\"w\":%.0f,\"h\":%.0f}", x, y, w, h);
+        return calloc((size_t)*iw * (size_t)*ih, 3);
+    }
     *iw = 100; *ih = 50;
     snprintf(meta, metan, "{\"x\":%.0f,\"y\":%.0f,\"w\":%.0f,\"h\":%.0f,\"width\":100,\"height\":50}", x, y, w, h);
     uint8_t *p = calloc(100 * 50, 3);
@@ -5737,6 +5742,30 @@ static void droid(void) {
     CHECK(refused_with(":a.4", &cl, HANDS_WHY_APPROVAL) && refused_with(":a.4", &ty, HANDS_WHY_APPROVAL) && refused_with(":a.4", &ky, HANDS_WHY_APPROVAL) && refused_with(":a.4", &sc, HANDS_WHY_APPROVAL) && !ap_id(),
           "no picture: nothing is asked about, a click, a text, a key or a scroll");
     pic_fail = 0;
+    /* a big window: the prompt gets what is around the click at its own size, the ring where it lands, and a drag gets it all */
+    droid_win_set(0, WA, 43, 100, 100, 900, 600); droid_kb = 43;
+    pic_big = 1;
+    {
+        HandsReq big = cl;
+        static const double at[3][4] = { { 550, 400, 210, 130 }, { 110, 110, 10, 10 }, { 995, 695, 415, 255 } };
+        for (int i = 0; i < 3; i++) {
+            big.x = at[i][0]; big.y = at[i][1];
+            CHECK(waits_for(":a.4", &big), "a click in a big window");
+            int w = 0, h = 0;
+            const uint8_t *p = hands_approve_picture(&w, &h, NULL);
+            double sx = 0, sy = 0, n = 0;
+            for (int j = 0; p && j < w * h; j++) if (p[j * 3] == 0xff) { sx += j % w; sy += j / w; n++; }
+            CHECK(w == 420 && h == 260 && n > 0 && (i || (fabs(sx / n - at[0][2]) < 2 && fabs(sy / n - at[0][3]) < 2)), "its picture is what is around it (%dx%d, %.0f)", w, h, n);
+            hands_approve_app(ap_id(), HANDS_DA_NO, 1);
+            hands_droid_set(0, 0, NULL, 0); hands_droid_set(1, 1, NULL, 0);
+        }
+        big = dr; big.x2 = 800; big.y2 = 600;
+        int w = 0, h = 0;
+        CHECK(waits_for(":a.4", &big) && hands_approve_picture(&w, &h, NULL) && w == 900 && h == 600 && !hands_approve_app(ap_id(), HANDS_DA_NO, 1), "a drag's shows both ends");
+        hands_droid_set(0, 0, NULL, 0); hands_droid_set(1, 1, NULL, 0);
+    }
+    pic_big = 0;
+    droid_win_set(0, WA, 42, 100, 100, 400, 200); droid_kb = 42;
     /* (3) the picture can't be made any more when the yes comes: no */
     HandsReq *each[] = { &cl, &ty, &ky, &dr, &sc };
     CHECK(waits_for(":a.4", &cl) && !hands_approve_app(ap_id(), HANDS_DA_OPEN, 1), "the app allowed, each action asked");

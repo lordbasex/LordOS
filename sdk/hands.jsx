@@ -975,7 +975,7 @@ export function HandsConfirm() {
 // Level `approve` and an Android app (docs/HANDS.md "Android apps"): the first time, the app ("Let <agent> use <app>?");
 // then each click, key and text, unless the person turned that off. What a button there does LordOS can't know, and says
 // so. The picture is lord-server's own of that window, with a ring where the click lands; the package is the verified one.
-const PIC_W = 400, PIC_H = 300;
+const PIC_W = 420, PIC_H = 300;
 function AndroidApprove({ q, a, who }) {
   const [ask, setAsk] = useState(true);
   const [pic, setPic] = useState(null);

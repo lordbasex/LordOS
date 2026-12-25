@@ -4426,6 +4426,8 @@ static void droid_pt(const DroidSeen *v, double x, double y, double *px, double 
     *px = (x - (v->d.x > 0 ? v->d.x : 0)) * v->sx;
     *py = (y - (v->d.y > 0 ? v->d.y : 0)) * v->sy;
 }
+#define DROID_CROP_W 420                /* the prompt's picture of one place (sdk/hands.jsx AndroidApprove) */
+#define DROID_CROP_H 260
 #define DROID_LOOK_R 40.0               /* what is compared around a click: desktop pixels each way */
 /* the window is as the person saw it: there, the same app, the same place, and the same picture around where the click
  * lands (both ends of a drag; keys and text: all of it). A permission question that came up meanwhile is drawn in the
@@ -4484,8 +4486,19 @@ static int approve_start(const char *bus, const HandsReq *r) {
         memcpy(A.pic, v->snap, pn);
         double k = v->w > v->h ? v->w : v->h, px, py;
         k = k > HANDS_PIC_MAXDIM ? k / HANDS_PIC_MAXDIM : 1;        /* the rings are seen in the prompt's small picture too */
-        if (v->pointer) { droid_pt(v, v->px, v->py, &px, &py); hands_pic_ring(A.pic, A.picw, A.pich, px, py, 11 * k); }
+        if (v->pointer) { droid_pt(v, v->px, v->py, &px, &py); hands_pic_ring(A.pic, A.picw, A.pich, px, py, v->drag ? 11 * k : 14); }
         if (v->drag) { droid_pt(v, v->x2, v->y2, &px, &py); hands_pic_ring(A.pic, A.picw, A.pich, px, py, 6 * k); }
+        /* one place: what is around it at its own size, so its words can be read (the window itself is behind the prompt) */
+        if (v->pointer && !v->drag && (A.picw > DROID_CROP_W || A.pich > DROID_CROP_H)) {
+            droid_pt(v, v->px, v->py, &px, &py);
+            int cw = A.picw < DROID_CROP_W ? A.picw : DROID_CROP_W, ch = A.pich < DROID_CROP_H ? A.pich : DROID_CROP_H;
+            int x0 = (int)px - cw / 2, y0 = (int)py - ch / 2;
+            x0 = x0 < 0 ? 0 : x0 > A.picw - cw ? A.picw - cw : x0;
+            y0 = y0 < 0 ? 0 : y0 > A.pich - ch ? A.pich - ch : y0;
+            for (int y = 0; y < ch; y++) memmove(A.pic + (size_t)y * (size_t)cw * 3, A.pic + ((size_t)(y0 + y) * (size_t)A.picw + (size_t)x0) * 3, (size_t)cw * 3);
+            A.picw = cw;
+            A.pich = ch;
+        }
         A.picseq = ++pic_seq;
     }
     if (r->text) {
