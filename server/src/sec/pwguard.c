@@ -3,9 +3,10 @@
  * A minimal client of PipeWire's native protocol (version 3): each message is a 16-byte header
  * (object id; opcode << 24 | payload size; sequence; number of fds) and a SPA POD Struct.
  * We only use: core.hello, client.update_properties, core.get_registry, core.pong,
- * registry.bind (clients only), registry.destroy (a restricted app's capture streams) and
- * client.update_permissions; and we read core.ping/error/remove_id, registry.global /
- * global_remove and client.info. Everything is non-blocking: lord-server never waits for it. */
+ * registry.bind (clients, and Noise Reduction's own capture stream), registry.destroy (a
+ * restricted app's capture streams) and client.update_permissions; and we read
+ * core.ping/error/remove_id, registry.global / global_remove, client.info and that one stream's
+ * node.info (is it running?). Everything is non-blocking: lord-server never waits for it. */
 #include "pwguard.h"
 #include "appid.h"
 #include "restrict.h"
@@ -32,6 +33,7 @@
 #define MAX_NODES   1024
 #define MAX_PORTS   4096
 #define MAX_PWLINKS   1024
+#define MAX_VOICE   2            /* Noise Reduction's own capture streams followed (there is one) */
 #define MAX_PROXY   (MAX_CLIENTS + 8)
 #define IN_MAX      (1u << 20)
 #define OUT_MAX     (1u << 20)
@@ -44,6 +46,7 @@
 #define PW_M 0010
 #define PW_ALL (PW_R | PW_W | PW_X | PW_L | PW_M)
 
+#define SPA_ID     3
 #define SPA_INT    4
 #define SPA_LONG   5
 #define SPA_STRING 8
@@ -67,7 +70,10 @@ typedef struct {
     int live;
 } PgClient;
 
-typedef struct { uint32_t id, client, flag, stream; int live, voice; } PgNode;   /* flag: capture node; stream: capture stream; voice: Noise Reduction's own capture */
+/* flag: capture node; stream: capture stream; voice, filtered: named as Noise Reduction's own capture, as the microphone
+ * it makes. Only for the first, once its owner is known to be the session's pipewire: proxy, bound to be told its state;
+ * running; since: since when it runs with nobody shown reading the filter (0: it doesn't) */
+typedef struct { uint32_t id, client, flag, stream, proxy; int live, voice, filtered, running; double since; } PgNode;
 typedef struct { uint32_t id, node; int live; } PgPort;
 /* a link from a capture node (a microphone, a camera, a shared screen) into an app's capture stream: what the capture
  * indicator says is in use (pwguard_on_use) */
@@ -262,6 +268,10 @@ int pwguard_voice_capture(const char *mc, const char *name) {
     return mc && name && !strcmp(mc, "Stream/Input/Audio") && !strcmp(name, "lordos_voice_capture");
 }
 
+int pwguard_voice_source(const char *mc, const char *name) {
+    return mc && name && !strcmp(mc, "Audio/Source") && !strcmp(name, "lordos_voice_isolation");
+}
+
 uint32_t pwguard_stream_flag(const char *mc) {
     if (!mc) return 0;
     if (!strcmp(mc, "Stream/Input/Audio")) return FW_R_NO_MIC;
@@ -272,6 +282,12 @@ uint32_t pwguard_stream_flag(const char *mc) {
 static PgClient *client_by_id(uint32_t id) {
     for (int i = 0; i < MAX_CLIENTS; i++) if (P.cl[i].live && P.cl[i].id == id) return &P.cl[i];
     return NULL;
+}
+
+/* a node of the session's pipewire itself (one of its modules'), not of an app */
+static int daemon_node(const PgNode *nd) {
+    PgClient *c = nd->client ? client_by_id(nd->client) : NULL;
+    return !nd->client || (c && c->main_daemon);
 }
 
 static PgNode *node_by_id(uint32_t id) {
@@ -627,6 +643,7 @@ static void arm(void) { guard_armed = appid_running(guarded, NULL); }
 static void (*use_emit)(const char *kind, const char *json);
 static char use_last[4096] = "[]";
 static int use_dirty;
+static double voice_due = -1;           /* when to look again whether the filter's own capture must be shown; -1 no need */
 
 void pwguard_on_use(void (*emit)(const char *kind, const char *json)) { use_emit = emit; }
 
@@ -750,23 +767,84 @@ static int capture_owner(PgClient *c, PwUse *w) {
     return 0;
 }
 
+int pwpod_id(PwPod p, uint32_t *v) {
+    if (p.n < 12 || rd32(p.p + 4) != SPA_ID || rd32(p.p) != 4) return -1;
+    memcpy(v, p.p + 8, 4);
+    return 0;
+}
+
+int pwguard_node_running(PwPod info, int *running) {
+    PwPod f;
+    uint32_t state;
+    if (pwpod_struct_field(info, 6, &f) || pwpod_id(f, &state)) return -1;
+    *running = state == 3;                                      /* PW_NODE_STATE_RUNNING */
+    return 0;
+}
+
+int pwguard_voice_shown(int running, int read, double now, double *since) {
+    if (!running || read) { *since = 0; return 0; }
+    if (*since <= 0) *since = now;
+    return now - *since >= VOICE_GRACE_MS;
+}
+
+/* Follows Noise Reduction's own capture (its node.info says when it runs): only the daemon's own node, so that an app's
+ * node of that name never takes a proxy. */
+static void voice_watch(void) {
+    int n = 0;
+    for (int i = 0; i < MAX_NODES; i++) if (P.node[i].live && P.node[i].proxy) n++;
+    for (int i = 0; i < MAX_NODES && n < MAX_VOICE; i++) {
+        PgNode *nd = &P.node[i];
+        if (!nd->live || !nd->voice || nd->proxy || !daemon_node(nd)) continue;
+        uint32_t px = proxy_new();
+        if (!px) return;
+        Pb b = { .n = 0 };
+        size_t s = pb_begin(&b); pb_int(&b, (int32_t)nd->id); pb_str(&b, "PipeWire:Interface:Node"); pb_int(&b, 3); pb_int(&b, (int32_t)px); pb_end(&b, s);
+        send_msg(2, 1, &b);                                     /* registry.bind → node.info follows, and at each change */
+        nd->proxy = px;
+        n++;
+    }
+}
+
+/* Is a microphone linked into that stream? (a stream with nothing linked can run too) */
+static int voice_linked(uint32_t id) {
+    for (int i = 0; i < MAX_PWLINKS; i++) if (P.link[i].live && P.link[i].in == id) return 1;
+    return 0;
+}
+
 static void use_report(void) {
     if (!use_emit) return;
     static PwUse u[MAX_PWLINKS];
-    int n = 0;
+    int n = 0, read = 0;                                        /* read: somebody shown reads Noise Reduction's source */
     for (int i = 0; i < MAX_PWLINKS; i++) {
         PgLink *l = &P.link[i];
         if (!l->live) continue;
         PgNode *src = node_by_id(l->out), *dst = node_by_id(l->in);
         if (!src || !dst || !src->flag || !dst->stream) continue;
         PgClient *owner = client_by_id(dst->client);
-        /* Noise Reduction's own capture (lordos-voice.conf, a module of the session's pipewire itself): the microphone
-         * goes into the filter, not to an app; the app that reads the "LordOS Noise Reduction" source is the use, and its
-         * own link (that source is an Audio/Source) is counted. Only when the node really is the daemon's. */
-        if (dst->voice && (!dst->client || (owner && owner->main_daemon))) continue;
+        /* Noise Reduction's own capture (lordos-voice.conf, a module of the session's pipewire itself): that link is
+         * there all the time, idle, so it says nothing by itself; below, whether it runs. Only when the node really is
+         * the daemon's: an app's node of that name is an app's capture. */
+        if (dst->voice && daemon_node(dst)) continue;
+        if (src->filtered && daemon_node(src)) read = 1;                /* also lord-server's own reading: the shell shows it */
         if (capture_owner(owner, &u[n])) continue;
         u[n].flags = src->flag;
         n++;
+    }
+    /* the microphone goes into the filter, not to an app, and whoever reads the filter is the use, counted above. Running
+     * with nobody shown reading it (a playback that opened it, a program that isn't a capture stream), the microphone is
+     * open all the same: the sound system's */
+    double now = now_ms();
+    voice_due = -1;
+    for (int i = 0; i < MAX_NODES && n < MAX_PWLINKS; i++) {
+        PgNode *nd = &P.node[i];
+        if (!nd->live || !nd->proxy) continue;
+        if (!pwguard_voice_shown(nd->running && voice_linked(nd->id), read, now, &nd->since)) {
+            if (nd->since > 0) voice_due = nd->since + VOICE_GRACE_MS;
+            continue;
+        }
+        memset(&u[n], 0, sizeof u[n]);
+        snprintf(u[n].sys, sizeof u[n].sys, "sound");
+        u[n++].flags = FW_R_NO_MIC;
     }
     char json[sizeof use_last];
     if (pwguard_use_format(u, n, json, sizeof json)) snprintf(json, sizeof json, "[{\"app\":\"\",\"mic\":1,\"camera\":1,\"screen\":0}]");
@@ -822,15 +900,18 @@ static void on_global(PwPod body) {
             }
             return;
         }
+        memset(nd, 0, sizeof *nd);
         nd->live = 1;
         nd->id = (uint32_t)id;
         nd->flag = flag;
         nd->stream = stream;
         nd->client = cid ? (uint32_t)strtoul(cid, NULL, 10) : 0;
         nd->voice = pwguard_voice_capture(mc, dict_get(props, "node.name"));
+        nd->filtered = pwguard_voice_source(mc, dict_get(props, "node.name"));
         if (flag)                                               /* a new microphone or camera: hidden from the restricted at once */
             for (int i = 0; i < MAX_CLIENTS; i++) if (P.cl[i].live && (P.cl[i].applied & flag)) apply_permissions(&P.cl[i], P.cl[i].applied);
         if (stream) kill_streams();
+        if (nd->voice) voice_watch();
     } else if (!strcmp(type, "PipeWire:Interface:Link") && has_props) {
         const char *o = dict_get(props, "link.output.node"), *in = dict_get(props, "link.input.node");
         if (!o || !in) return;
@@ -890,6 +971,19 @@ static void on_client_info(uint32_t proxy, PwPod body) {
     resolve(c);
     evaluate(c);
     kill_streams();
+    if (c->main_daemon) voice_watch();
+}
+
+/* node.info(id, max ports in, out, change_mask, ports in, out, state, …) of the one we follow */
+static int on_node_info(uint32_t proxy, PwPod body) {
+    for (int i = 0; i < MAX_NODES; i++) {
+        PgNode *nd = &P.node[i];
+        if (!nd->live || nd->proxy != proxy) continue;
+        int run;
+        if (!pwguard_node_running(body, &run) && run != nd->running) { nd->running = run; use_dirty = 1; }
+        return 1;
+    }
+    return 0;
 }
 
 static void on_message(uint32_t id, uint32_t opcode, PwPod body) {
@@ -909,7 +1003,7 @@ static void on_message(uint32_t id, uint32_t opcode, PwPod body) {
     } else if (id == 2 && opcode == 0) on_global(body);
     else if (id == 2 && opcode == 1) {
         if (!pwpod_struct_field(body, 0, &f) && !pwpod_int(f, &a)) on_global_remove((uint32_t)a);
-    } else if (id > 2 && opcode == 0) on_client_info(id, body); /* our bound clients: info */
+    } else if (id > 2 && opcode == 0) { if (!on_node_info(id, body)) on_client_info(id, body); }   /* what we bound: info */
 }
 
 void pwguard_dispatch(void) {
@@ -949,6 +1043,9 @@ void pwguard_dispatch(void) {
     flush_out();
 }
 
+/* The loop sleeps while nothing happens: it is woken once the filter's grace is over (pwguard_voice_shown). */
+double pwguard_timeout(double now) { return P.fd < 0 || voice_due < 0 ? -1 : voice_due > now ? voice_due - now : 0; }
+
 void pwguard_tick(void) {
     double t = now_ms();
     if (P.fd < 0) {
@@ -956,7 +1053,7 @@ void pwguard_tick(void) {
         if (t >= P.next_try) pwguard_start();
         return;
     }
-    if (use_dirty) { use_dirty = 0; use_report(); }
+    if (use_dirty || (voice_due >= 0 && t >= voice_due)) { use_dirty = 0; use_report(); }
     if (t < P.next_tick) return;
     P.next_tick = t + 1000;
     /* the rules or the running apps may have changed: apply or lift; who the pulse clients are is

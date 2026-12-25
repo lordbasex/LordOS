@@ -143,7 +143,21 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **`settings.json` is readable by its owner only (0600).** It names the apps, files and servers used lately and was written with the
   usual mode, 0644: with Debian's private home folder (0700) nobody else could reach it, but in a home opened to others they could.
   The first change of a setting after the update puts it right. Reported in #638 (`build/bgsave-test`, `tests/exit_speed.sh`).
-
+- **Privacy: playing any sound opened the microphone, with nobody using Noise Reduction (since 0.8.9.5-beta).** LordOS Studio's
+  Noise Reduction is a filter that waits inside PipeWire. It was also linked to the speaker, so each sound that played woke the
+  whole filter, and with it the microphone; so did the desktop's sound wave widget. With no speaker or headphones at all, the filter's
+  internal output was the default one, with the same result. **What the microphone heard went only into that filter, in this
+  computer: it wasn't recorded, saved or sent.** But the microphone was open, and the capture indicator didn't say so.
+  - **Now it opens only while something records "LordOS Noise Reduction"**, and closes a few seconds after, as any
+    microphone. Choosing Noise Reduction works as before for LordOS's and Linux apps, with the same sound, and recording with it no longer
+    opens the speaker.
+  - **The indicator checks it:** if that filter ever runs with no app shown reading it, the microphone is shown in use by "The
+    sound system (PipeWire)".
+  - **After updating, sign out and in again** (or restart): PipeWire reads the file when it starts. A copy of the old file made by
+    hand in `~/.config/pipewire` or `/etc/pipewire` isn't changed.
+  - **Sound cards that can't play and record at the same time** gave no sound at all because of this, on a card made to behave so
+    in a virtual machine. It may be what happened on the Cherry Trail tablets of GitHub #403, where taking the file away
+    brought the sound back; *not tried on one yet.*
 - **The desktop no longer freezes after signing in while the backup disk is busy.** It stood still for 16 to 28 seconds with
   Backups on a mechanical disk that something else was reading. It could happen since 0.8.0 to anybody with a backup disk.
   - Everything the desktop asks Backups is answered at once from what is already known; the disk is read apart, and the
