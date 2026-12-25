@@ -16,6 +16,11 @@
  *                                     Android runs or not; then lord-droid mic-on|mic-off <uid> on a running Android.
  *                                     android-remove and the account sweep clear it (person-only: lord.admin.request
  *                                     is refused to an AI agent's input)                                 anyone, fork
+ *   android-adb off | on\n<password>   Debugging (adb), approved 2026-12-25 (docs/ANDROID-ADB.md): lord-droid adb-on|adb-off
+ *                                     <uid> on this person's running Android. on: only with the login password of the
+ *                                     person who asks, checked here (users_verify_requester); an account without one can't.
+ *                                     Never saved: every start and stop of Android turns it off (lord-droid). Sent for
+ *                                     JavaScript only by lord.android.adbOn/adbOff (adminjs.h)           anyone, fork
  *   android-microg on|off        M7   the person's microG choice (LordOS-bridge docs/proto/microg-eval.md): on writes
  *                                     root's DROIDA_VAR/.<uid>.microg ("1\n", 0640, the person's group), off removes it; android-start
  *                                     reads it itself and passes --microg (lord-droid then writes ro.lordos.microg=1,
@@ -148,6 +153,13 @@ const char *droida_busy_parse(const char *state, size_t len, char *out, size_t n
  * says nothing of the internet: a computer that is offline, or the firewall, leave it "on". */
 const char *droida_net_parse(const char *state, size_t len, char out[16]);
 const char *droida_net(uid_t uid, char out[16]);
+/* the state file's adb=on: debugging is on, exactly; 0 otherwise */
+int  droida_adb_parse(const char *state, size_t len);
+int  droida_adb(uid_t uid);
+/* android-adb's argument: "off" → 0; "on\n<password>" → 1, *pass inside arg, *n its bytes (1..256, no NUL or line end);
+ * else -1 */
+int  droida_adb_arg(const char *arg, size_t len, const char **pass, size_t *n);
+#define DROIDA_ADB_WORD "adb"    /* the capability word of a lord-droid that has adb-on and adb-off */
 /* shared, ready and busy from one read of the person's state file (all empty / 0 when there is none) */
 void droida_state(uid_t uid, char *shared, size_t sn, int *ready, char *busy, size_t bn);
 /* The render node the running Android draws on, from the state file's render= line: "renderD<n>" (droida_render_ok), or
@@ -205,6 +217,7 @@ void droid_act_stop(const AdminReq *r, const char *arg, size_t len);
 void droid_act_freeze(const AdminReq *r, const char *arg, size_t len);
 void droid_act_remove(const AdminReq *r, const char *arg, size_t len);
 void droid_act_mic(const AdminReq *r, const char *arg, size_t len);
+void droid_act_adb(const AdminReq *r, const char *arg, size_t len);
 /* The Store's Android apps (2026-12-08; LordOS-bridge docs/proto/store-install-design.md option A, hardening (i)):
  * android-app-install <pkg> <versionCode> <size> <sha256>: ~/.local/share/lordos/android/store/apk/<pkg>_<versionCode>.apk
  *   opened as the person (no link, no FUSE, regular, theirs, one link, exactly size bytes) → read exactly once into a
@@ -256,6 +269,7 @@ int  droida_leftover_name(uid_t uid, char *out, size_t n);
     { "android-freeze", droid_act_freeze, A_FORK | A_ANYONE }, \
     { "android-remove", droid_act_remove, A_FORK | A_ANYONE }, \
     { "android-mic", droid_act_mic, A_FORK | A_ANYONE }, \
+    { "android-adb", droid_act_adb, A_FORK | A_ANYONE }, \
     { "android-app-install", droid_act_app_install, A_FORK | A_ANYONE }, \
     { "android-app-remove", droid_act_app_remove, A_FORK | A_ANYONE }, \
     { "android-microg", droid_act_microg, A_FORK | A_ANYONE },

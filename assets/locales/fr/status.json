@@ -205,6 +205,8 @@
   "android.thawed": "Android a repris",
   "android.micOn": "Android peut utiliser le micro",
   "android.micOff": "Android ne peut pas utiliser le micro",
+  "android.adbOn": "Le débogage (adb) est activé",
+  "android.adbOff": "Le débogage (adb) est désactivé",
   "android.removed": "Android a été supprimé",
   "android.microgOn": "microG est activé ; cela s’applique au démarrage d’Android",
   "android.microgOff": "microG est désactivé ; cela s’applique au démarrage d’Android",

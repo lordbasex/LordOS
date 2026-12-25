@@ -63,6 +63,21 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     empty instead of closing every Android window.
   - Nothing new for root: `android-start` already took the card's name, and `lord-droid` checks it as before.
 
+- **Debugging Android with adb** (docs/ANDROID-ADB.md; needs a newer lordos-bridge-android). Settings → Android → Debugging (adb)
+  lets the person use Debian's `adb` with LordOS's Android from a terminal: `adb install app.apk`, `logcat`, `shell`, `push`, `pull`.
+  - **Off by default.** It asks for the login password, which root checks with the usual limit on wrong attempts, and isn't
+    remembered: it is off again when Android stops and at sign-out. It stays on while the screen is locked. The `adb` package is
+    installed the first time. The menu bar's Android item says it is on and turns it off.
+  - **Only inside this computer:** no TCP port, no vsock, nothing for the network or the firewall. adb goes through a unix
+    socket that lord-droid opens only while it is on, for this person's own programs: other accounts, Flatpak and isolated apps
+    are refused, and so is an ordinary adb server on port 5037, which other accounts could use. `adb forward`, and
+    `adb reverse` of a TCP port, are refused: they would open ports.
+  - **Android still asks for a key** (`ro.adb.secure=1`): the person's public key is authorised while it is on and deleted
+    afterwards. Never adb root.
+  - **Not for Hands or Alma,** at any level. But while it is on, any program running with the person's account can use it, an AI agent
+    with a terminal included, and Hands doesn't ask, stop or log that. The switch says so.
+  - **Turning it off** ends the connections and every program adb left running in Android, then checks. If something couldn't be ended, it
+    says so. What was installed or changed stays.
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
   Android has a "Network" row with the same advice.

@@ -22,6 +22,9 @@
 //   whenAndroidReady()          resolves 'ready', 'stopped' or 'timeout' (androidsysmodel.js launchWait): when an app may
 //                               be launched
 //   stopAndroid() / setAndroidMic(on) / restartAndroid()
+//   androidAdbReady(onStep) / setAndroidAdb(handle)   Debugging (adb) (docs/ANDROID-ADB.md): Debian's adb package installed
+//                               when it is missing and Android started or thawed ('install' | 'start' to onStep), then
+//                               on with the password in a secret field, or off with handle 0. The person's only
 //   syncAndroidNow() / androidSyncs()   lord.android.sync now / when the asks that reached lord-droid-wm were made
 //   setAndroidBeforeStop(fn)    fn() → a promise Android's stop waits for, at most STOP_HOLD_MS (the Store's new entries)
 //   setAndroidMicrog(on)        android-microg on|off: the person's microG choice, saved root-side (M7; microg.js runs
@@ -61,7 +64,7 @@ import { firewall } from './monitor.js';
 import { refuseAgentInput } from './handsdeny.js';
 
 export const ANDROID_PACKAGE = 'lordos-bridge-android';
-const EMPTY = { known: false, offered: false, installed: false, images: false, data: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', net: '', ready: false, androidBusy: '', microg: false, microgSupported: false, version: null, render: '', gpu: null, imageId: '', busy: null, error: null };
+const EMPTY = { known: false, offered: false, installed: false, images: false, data: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', net: '', ready: false, androidBusy: '', microg: false, microgSupported: false, adb: false, adbSupported: false, version: null, render: '', gpu: null, imageId: '', busy: null, error: null };
 export const androidSys = createStore({ ...EMPTY });
 
 const native = () => (typeof lord !== 'undefined' && lord.android && typeof lord.android.state === 'function' ? lord.android : null);
@@ -92,6 +95,8 @@ export function refreshAndroidSys() {
     // the launcher is up (never frozen before), and what Android itself says it is busy with (lord-droid's busy=)
     ready: st.ready === true, androidBusy: st.busy === 'install' ? 'install' : '',
     microg: st.microg === true, microgSupported: st.microgSupported === true, mic: st.mic === true,
+    // debugging with adb is on now (never saved), and this lord-droid has it
+    adb: st.adb === true, adbSupported: st.adbSupported === true,
     // the card it draws on ('' the processor), the one a start could be given, the installed images' stamp (js_droidsys.c)
     render: androidRenderOk(st.render) ? st.render : '', systemUi: Number(st.systemUi) || 0, refused: Number(st.refused) || 0, gpu: st.gpu && typeof st.gpu === 'object' ? st.gpu : null, imageId: typeof st.imageId === 'string' ? st.imageId : '',
     // the last launched app closed as it opened (lord-droid-wm's launch_failed=, C-1): { pkg, at } (at: unix seconds)
@@ -446,6 +451,22 @@ export function setAndroidMic(on) {
   return admin.run('android-mic', on ? 'on' : 'off').finally(refreshAndroidSys);
 }
 
+// Debugging with adb (docs/ANDROID-ADB.md): never an AI agent's, at any Hands level. Everything that can take a while or
+// fail comes before the password is asked for. While it is on Android isn't paused or stopped for being idle (the tick).
+export async function androidAdbReady(onStep = () => {}) {
+  if (agentInput()) throw codeError(refuseAgentInput('person-only'));
+  if (!lord.pkg.info('adb')?.installed) { onStep('install'); await admin.run('pkg-install', 'adb'); }
+  onStep('start');
+  await ensureAndroid();
+  if (await whenAndroidReady() !== 'ready') throw codeError('android.notRunning');
+}
+export function setAndroidAdb(handle) {
+  if (agentInput()) return Promise.reject(codeError(refuseAgentInput('person-only')));
+  let id = 0;
+  try { id = handle ? lord.android.adbOn(handle) : lord.android.adbOff(); } catch (e) { return Promise.reject(e); }
+  return admin.sent(id, 'android-adb').finally(refreshAndroidSys);
+}
+
 // X28 (2026-12-21): a microphone choice an older version saved in settings.android.mic is handed to root once, at the
 // desktop's start: android-mic on. settings.js migration 12 removed it from the settings and remembers it only for this
 // session (takeAndroidMicCarry, taken here once), so nothing in the settings can turn the microphone on later; if the ask
@@ -567,7 +588,7 @@ export function startAndroidSys(registerItem) {
     if (s.running || life.phase !== 'stopped') {
       life = step(life, { type: 'sync', running: s.running, frozen: s.frozen, ready: s.ready, now }).state;
       const p = androidPrefs();
-      apply({ type: 'tick', now, idleMinutes: p.idleMinutes, background: keepsAndroidRunning(p, s.microg), busy: !!s.androidBusy || jobsBusyNow() });
+      apply({ type: 'tick', now, idleMinutes: p.idleMinutes, background: keepsAndroidRunning(p, s.microg) || s.adb, busy: !!s.androidBusy || jobsBusyNow() });
     }
     follow(s);
     gpuLate(s);

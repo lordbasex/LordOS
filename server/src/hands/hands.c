@@ -449,6 +449,9 @@ int hands_native_guard(const char *name) {
         /* (decision B, 2026-12-08) Android's App info and LordOS's settings into Android change Android's settings: the
          * person's own ('never' for agents and Alma); launching an app stays the launcher's (Hands rules) */
         "android.info", "android.applySettings",
+        /* (2026-12-25, docs/ANDROID-ADB.md) debugging Android with adb: a way around Hands' question for each app, its
+         * Stop and its log, so never an agent's to turn on; the password is the person's too */
+        "android.adbOn", "android.adbOff",
         /* (2026-12-08) the Store's Android section: installing, updating or removing an app and turning a repository
          * on or off are the person's own press (install and remove also need a real key or click, js_androidstore.c) */
         "android.store.install", "android.store.remove", "android.store.setRepo", "android.store.microg",

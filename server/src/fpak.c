@@ -335,6 +335,8 @@ static int build_argv(const FpakRun *r, const FpakSpawn *sp, char **argv, int ma
     }
     for (int i = 0; talk_only[i]; i++) ARG("--talk-name=%s", talk_only[i]);
     for (int i = 0; hidden[i]; i++) ARG("--nofilesystem=~/%s", hidden[i]);
+    /* the person's adb server (docs/ANDROID-ADB.md): connected to it, a program is as good as they are to Android */
+    ARG("--nofilesystem=xdg-run/lordos-adb");
     /* LordOS's restrictions, also in Flatpak's own terms (the kernel paths stay the boundary) */
     uint32_t x = r->restricted;
     if (x & FW_R_NO_NETWORK) ARG("--unshare=network");

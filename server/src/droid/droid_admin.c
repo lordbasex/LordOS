@@ -6,6 +6,7 @@
 #include "droid_admin.h"
 #include "../media/droidiconchk.h"
 #include "../pkg/crypto.h"
+#include "../users/users_admin.h"
 
 #ifdef DROIDA_TEST                                         /* the tests run as a person: their own files stand in */
 #define DROIDA_ROOT_OK(st) ((st).st_uid == getuid() && !((st).st_mode & 022))
@@ -40,6 +41,7 @@
 #include <sys/statfs.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
+#include <syslog.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -287,6 +289,12 @@ const char *droida_net_parse(const char *state, size_t len, char out[16]) {
     return out;
 }
 
+int droida_adb_parse(const char *state, size_t len) {
+    size_t vl = 0;
+    const char *v = state_value(state, len, "adb", &vl);
+    return v && vl == 2 && !memcmp(v, "on", 2);
+}
+
 int droida_launchfail_parse(const char *state, size_t len, char *pkg, size_t pn, long long *at) {
     if (pkg && pn) pkg[0] = 0;
     if (at) *at = 0;
@@ -372,6 +380,12 @@ const char *droida_net(uid_t uid, char out[16]) {
     char buf[4096];
     ssize_t k = state_read(uid, buf, sizeof buf);
     return droida_net_parse(buf, k > 0 ? (size_t)k : 0, out);
+}
+
+int droida_adb(uid_t uid) {
+    char buf[4096];
+    ssize_t k = state_read(uid, buf, sizeof buf);
+    return k > 0 && droida_adb_parse(buf, (size_t)k);
 }
 
 int droida_launchfail(uid_t uid, char *pkg, size_t pn, long long *at) {
@@ -775,6 +789,65 @@ void droid_act_mic(const AdminReq *r, const char *arg, size_t len) {
     int lk = uid_lock(r->uid);
     if (lk < 0) { admin_err("android.micFailed", NULL); return; }
     mic_locked(r, on);
+    close(lk);
+}
+
+/* ---- debugging with adb (2026-12-25, docs/ANDROID-ADB.md) ---- */
+
+int droida_adb_arg(const char *arg, size_t len, const char **pass, size_t *n) {
+    *pass = NULL;
+    *n = 0;
+    if (!arg) return -1;
+    if (word_is(arg, len, "off")) return 0;
+    if (len < 4 || len > 3 + 256 || memcmp(arg, "on\n", 3)) return -1;
+    for (size_t i = 3; i < len; i++) if (!arg[i] || arg[i] == '\n' || arg[i] == '\r') return -1;
+    *pass = arg + 3;
+    *n = len - 3;
+    return 1;
+}
+
+/* only a running Android has it: nothing is saved, so there is nothing to turn on for later */
+static int adb_can(const AdminReq *r, int on) {
+    int frozen = 0, ready = 0;
+    char shared[16], busy[16];
+    if (!prog_ok()) { admin_err("android.notInstalled", NULL); return 0; }
+    if (!droida_prog_cap(DROIDA_PROG, DROIDA_ADB_WORD)) { admin_err("android.adbFailed", NULL); return 0; }
+    int running = droida_running(r->uid, &frozen);
+    if (!on) {
+        if (!running) admin_ok("android.adbOff", NULL);         /* nothing to end: lord-droid ended it with Android */
+        return running;
+    }
+    if (running) droida_state(r->uid, shared, sizeof shared, &ready, busy, sizeof busy);
+    if (!running || frozen || !ready) { admin_err("android.notRunning", NULL); return 0; }
+    return 1;
+}
+void droid_act_adb(const AdminReq *r, const char *arg, size_t len) {
+    const char *pw;
+    size_t pn;
+    int on = droida_adb_arg(arg, len, &pw, &pn);
+    if (on < 0) { admin_err("admin.invalidArgument", NULL); return; }
+    if (!person_ok(r)) return;
+    /* what can't work is said before an attempt is counted; the password is checked without the person's lock (a wrong
+     * one waits), and the state is looked at again under it */
+    if (!adb_can(r, on)) return;
+    if (on) {
+        char pass[257];
+        memcpy(pass, pw, pn);
+        pass[pn] = 0;
+        int right = users_verify_requester(r, pass, "android-adb");
+        explicit_bzero(pass, sizeof pass);
+        if (!right) return;
+    }
+    int lk = uid_lock(r->uid);
+    if (lk < 0) { admin_err(on ? "android.adbFailed" : "android.adbOffFailed", NULL); return; }
+    if (adb_can(r, on)) {
+        int rc = lord_droid(on ? "adb-on" : "adb-off", r->uid, NULL, 0);
+        if (!rc) admin_ok(on ? "android.adbOn" : "android.adbOff", NULL);
+        else admin_err(rc == 3 ? "android.adbRefused" : rc == 5 ? "android.notRunning" : on ? "android.adbFailed" : "android.adbOffFailed", NULL);
+#ifndef DROIDA_TEST
+        syslog(LOG_AUTHPRIV | LOG_NOTICE, "lord-admin: android-adb %s by %s: %s", on ? "on" : "off", r->user, rc ? "failed" : "done");
+#endif
+    }
     close(lk);
 }
 

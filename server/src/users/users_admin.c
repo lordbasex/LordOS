@@ -398,6 +398,14 @@ static void verify_refuse(int res, long long secs) {
     else admin_err("admin.invalidArgument", NULL);
 }
 
+int users_verify_requester(const AdminReq *r, const char *pass, const char *what) {
+    long long secs = 0;
+    int res = verify_own(r, pass, what, &secs);
+    if (res == VERIFY_RIGHT) return 1;
+    verify_refuse(res, secs);
+    return 0;
+}
+
 void users_act_passwd(const AdminReq *r, const char *arg, size_t len) {
     char *buf = strndup(arg, len), *f[3];
     if (!buf || !split(buf, f, 3)) { admin_err("admin.invalidArgument", NULL); free(buf); return; }

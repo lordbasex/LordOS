@@ -312,6 +312,7 @@ EOF
     run "guest-tools install.sh (--plan)" sh tests/guest_tools_install_test.sh
     # fastfetch / neofetch fall back to lordos-fetch; the real package wins (packaging/fallback-bin)
     run "fetch-fallback (fastfetch, neofetch)" sh tests/fetch_fallback_test.sh
+    run "adb-wrapper (packaging/android-bin/adb)" sh tests/adb_wrapper_test.sh
     run "mmdb-test" build/mmdb-test
     run "canvas-test" build/canvas-test
     run "imgops-test" build/imgops-test
@@ -1685,6 +1686,7 @@ EOF
     # (Claude Security F1, 2026-12-21) Settings → Android's microphone is the person's at every Hands level, full included
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "android-mic-hands-scene (apps/settings/Android.jsx, sdk/androidsys.js setAndroidMic: never an agent's, nothing saved)" node tests/menubar_test.mjs android_mic_hands_scene.mjs
+        run "android-adb-hands-scene (Settings > Android > Debugging (adb): the person's only, with the password)" node tests/menubar_test.mjs android_adb_hands_scene.mjs
         # (0.8.10.3) removing Android leaves ~/Android (it holds the protected From LordOS): never moved, and the question says so
         run "android-remove-scene (apps/settings/Android.jsx: ~/Android stays, nothing shown or logged as an error)" node tests/menubar_test.mjs android_remove_scene.mjs
         # Android on the graphics card, and once without it when it doesn't finish starting (docs/ANDROID-GPU.md)

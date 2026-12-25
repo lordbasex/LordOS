@@ -205,6 +205,8 @@
   "android.thawed": "Android davam edir",
   "android.micOn": "Android mikrofondan istifadə edə bilər",
   "android.micOff": "Android mikrofondan istifadə edə bilməz",
+  "android.adbOn": "Sazlama (adb) yandırılıb",
+  "android.adbOff": "Sazlama (adb) söndürülüb",
   "android.removed": "Android silindi",
   "android.microgOn": "microG yandırılıb; Android başlayanda tətbiq olunur",
   "android.microgOff": "microG söndürülüb; Android başlayanda tətbiq olunur",
