@@ -145,6 +145,19 @@ export function DisclosureGlyph({ open, color, size = DISCLOSURE_SIZE, width = D
   );
 }
 
+// A magnifier drawn with views (GitHub #589: the letter ⌕ comes from whatever font has it, at half the size of the bar's
+// drawn glyphs). Its ink fills size × size, as the bell's and the Control Center's in the menu bars do.
+export function SearchGlyph({ color, size = 14 }) {
+  const t = useTheme();
+  const k = size / 14, c = color || t.textDim;
+  return (
+    <View style={{ width: size, height: size, direction: 'ltr' }}>
+      <View style={{ position: 'absolute', left: 0.5 * k, top: 0.5 * k, width: 9.5 * k, height: 9.5 * k, borderRadius: 4.75 * k, border: `${1.5 * k}px solid ${c}` }} />
+      <View style={{ position: 'absolute', left: 7.6 * k, top: 9.95 * k, width: 6.4 * k, height: 1.7 * k, borderRadius: 0.85 * k, backgroundColor: c, transform: 'rotate(45deg)' }} />
+    </View>
+  );
+}
+
 // The triangle with its own hit box (16 px wide), for a row whose click does something else (opens the folder).
 // state: 'open', 'closed' or 'none' (an empty box of the same size, so rows with and without one line up).
 // onToggle: the click on the triangle; it does not reach the row. onDown: toggle on the press instead, for a row whose

@@ -8,7 +8,7 @@
   wrap('setText', (id, s) => texts.set(id, String(s)));
   wrap('appendChild', (p, c) => parent.set(c, p));
   wrap('insertBefore', (p, c) => parent.set(c, p));
-  wrap('setStyle', (id, k, v) => { if (k === 'display') { const s = styles.get(id) || {}; s[k] = v; styles.set(id, s); } });
+  wrap('setStyle', (id, k, v) => { if (k === 'display' || k === 'width' || k === 'height') { const s = styles.get(id) || {}; s[k] = v; styles.set(id, s); } });
   wrap('destroy', (id) => { texts.delete(id); parent.delete(id); styles.delete(id); });
   const scene = { texts, parent, styles, fake: null };
   globalThis.__appScene = scene;

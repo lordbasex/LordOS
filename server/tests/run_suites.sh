@@ -1620,6 +1620,7 @@ EOF
     # (0.8.8.6, #58) what the bar shows: Flow's Control Center tiles, the output list, the clock's calendar
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "menubar-test (themes/default ControlCenter, NotificationCenter, MenuBars on every display, sdk/soundoutputs.js)" node tests/menubar_test.mjs
+        run "menubar-displays-scene (themes/default MenuBar on every display, its drawn magnifier, #589)" node tests/menubar_test.mjs menubar_displays_scene.mjs
     else skip "menubar-test" "node and the repository's node_modules (npm install)"; fi
     # (0.8.10) full screen in its own desktop over the real SDK stores: the strip, the count, names, restore positions,
     # the Overview, the Window menu, ❖⌃F, Esc, every way out, the setting off

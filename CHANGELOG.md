@@ -125,6 +125,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Lord Flow: the magnifier of the menu bar is as big as the icons beside it (#589).** It was a letter of the font, about a third
+  smaller than the Wi-Fi, battery and Quick Settings icons, which are drawn. It is drawn now too, in their size and stroke, at
+  every scale. Cube's bar had the same letter and has the same icon now.
 - **The Screenshots toolbar no longer takes the keys of the window in use** (#554, since 0.8.9.5). With the toolbar open, ← and →
   moved along its icons instead of the caret of the name being typed in Files, and Enter, instead of keeping that name, could take a
   screenshot or start a recording. Its keys are now its own only while it has the keyboard: right after it opens, until you press
