@@ -355,6 +355,7 @@ Screen, microphone and camera go through the system permissions (`sec/perms.c`, 
 | ❖⇧3 or Print Screen | Capture the whole screen |
 | ❖⇧4 | Capture an area (Space: a window; Esc cancels) |
 | ❖⇧5 | Screenshots toolbar (`apps/screenshots/toolbar.jsx`); if recording, stops the recording |
+| ← → ↑ ↓, Enter, Space, Esc | The toolbar's, only while it has the keyboard: from when it opens until a press outside it, another window in front or a text field with the focus; a press on it gives them back (GitHub #554) |
 | Media keys (play/pause, next, previous, stop) | LordOS's Player while it plays; otherwise the Linux player that plays, or the one active last (see "Linux players") |
 | Player: Space, ← →, ⇧← ⇧→, ↑ ↓, F | Pause, ±5 s, ±30 s, volume, full screen |
 | Photos: ← →, + −, 0, 1, R, F, Space, ❖P | Previous/next, zoom, fit, 100 %, rotate, full screen, slideshow, print |

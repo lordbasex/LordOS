@@ -139,6 +139,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Lord Flow: the magnifier of the menu bar is as big as the icons beside it (#589).** It was a letter of the font, about a third
+  smaller than the Wi-Fi, battery and Quick Settings icons, which are drawn. It is drawn now too, in their size and stroke, at
+  every scale. Cube's bar had the same letter and has the same icon now.
+- **The Screenshots toolbar no longer takes the keys of the window in use** (#554, since 0.8.9.5). With the toolbar open, ← and →
+  moved along its icons instead of the caret of the name being typed in Files, and Enter, instead of keeping that name, could take a
+  screenshot or start a recording. Its keys are now its own only while it has the keyboard: right after it opens, until you press
+  outside it, another window comes to the front or a text field takes the focus. A press on the toolbar gives them back
+  (`tests/screenshots_keys_scene.mjs`).
 - **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
   sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
   Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty
@@ -343,6 +351,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Settings → Displays: a switch to stop using one display (#406).** "Use this display", with two displays on or more. Turned
+  off, a display stays dark, its windows move to another one, and the desktop, the pointer and screenshots go on without it, as
+  if it were unplugged. LordOS asks whether to keep it and turns it on again after 15 seconds without an answer.
+  - It is remembered by the connector, so it stays off after unplugging it, a sleep, closing the lid, locking or signing in again.
+  - There is always a display on: the last one can't be turned off, and if the only one connected was, it is used.
+  - One that is off has its switch in the same page, just below, and comes back at once.
+  - The login and lock screens still show on every display.
 - **Folder sharing: other computers open folders of this one (GitHub #528, in development; ships after 0.8.10.4).**
   Settings → Sharing gains **Folder sharing**, under Remote login. An administrator turns it on, picks a folder of their
   home, says who may read or write it, and sets a sharing password; the page then shows the address other computers open.

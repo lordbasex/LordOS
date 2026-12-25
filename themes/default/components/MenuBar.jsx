@@ -13,7 +13,7 @@
 // maximized", settings.menuBar.hide, 'never' unless chosen): the SDK says which displays' bars are hidden
 // (sdk/windows.js useHiddenBars) and gives the maximized window the bar's strip; the bar stays mounted, out of view,
 // and comes back over the window at the top edge (sdk/barreveal.js useEdgeReveal).
-import { View, Text, useStore, sharedTicker, barDisplays, activeBarId, pinBar, wm, getApp, session, useMenusWithSpeech, t as tr, appName, formatDate, formatTime, keyboard, useSettings, direction, screen, windowAppName, ANDROID_LOADING_APP, LordOSGlyph, spotlight, PrivacyIndicators, StatusItems, help, menuClock, appMenuItems, recentItems, storeUpdates, windowMenuItems, menuBarPrefs, addMenuBarKeys, barIndex, barHover, webHelpItems, systemMenuItems, useLinuxMenuRow, ownMenusWindow,
+import { View, Text, SearchGlyph, useStore, sharedTicker, barDisplays, activeBarId, pinBar, wm, getApp, session, useMenusWithSpeech, t as tr, appName, formatDate, formatTime, keyboard, useSettings, direction, screen, windowAppName, ANDROID_LOADING_APP, LordOSGlyph, spotlight, PrivacyIndicators, StatusItems, help, menuClock, appMenuItems, recentItems, storeUpdates, windowMenuItems, menuBarPrefs, addMenuBarKeys, barIndex, barHover, webHelpItems, systemMenuItems, useLinuxMenuRow, ownMenusWindow,
   statusItems, shownStatusIds, savedBarOrder, barOrder, barLookPrefs, barSurface, barStrip, useDockCovered, moveGrab, setBarInView, useBarInView, useCapturePanelOpen, useEdgeReveal, useBarsHeld, barHideMode, BAR_DWELL_MS, clipboardPanel, useFullscreenBars } from '@lordos/sdk';
 import { memo, useState, useRef, useEffect } from 'react';
 import { Menu } from './Menu.jsx';
@@ -244,7 +244,7 @@ export function MenuBar({ t: t0, height, focused, onLaunchpad, onControlCenter, 
             <Label t={t}>{keyboard.label(keyboard.active())}</Label>
           </BarItem>
         ) : null;
-        const search = bar.search ? <BarItem key="search" t={t} label={tr('shell.shortcuts.search')} onClick={() => spotlight.toggle(area)}><Label t={t}>⌕</Label></BarItem> : null;
+        const search = bar.search ? <BarItem key="search" t={t} label={tr('shell.shortcuts.search')} onClick={() => spotlight.toggle(area)}><SearchGlyph color={t.menuText} /></BarItem> : null;
         const bell = bar.bell ? <BarItem key="bell" t={t} label={tr('shell.shortcuts.notifications')} active={clockPanel} anchorRef={refs.bell} onClick={() => onClock(itemAt(refs.bell))}><BellGlyph color={t.menuText} dot={unread ? t.accent : null} /></BarItem> : null;
         const cc = <BarItem key="cc" t={t} label={tr('shell.shortcuts.quickSettings')} active={controlCenter} anchorRef={refs.cc} onClick={() => onControlCenter(itemAt(refs.cc))}><ControlGlyph t={t} /></BarItem>;
         // the bar's own order: the layout, the status items, the privacy indicators, search, Control Center, the bell

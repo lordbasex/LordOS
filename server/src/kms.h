@@ -159,6 +159,12 @@ int  kms_outputs(int fd, KmsOutput *out, int max);
  * their current state without probing (no EDID read over DDC). */
 void kms_request_probe(void);
 void kms_outputs_free(KmsOutput *o, int n);
+/* The CRTC to turn off for o[i], connected and not one of keep[] (connector ids), or 0: it has none, or a display kept has
+ * the same one (cloned: that display's modeset takes this one off it). */
+uint32_t kms_unused_crtc(const KmsOutput *o, int n, int i, const uint32_t *keep, int nkeep);
+/* Turns off the connected displays that whoever had the card before left lit (lord-sessiond keeps every one lit with a black
+ * frame when the monitor changes hands) and nobody uses now: not in keep[], no head of ours on their CRTC, not leased. */
+void kms_off_unused(int fd, const KmsOutput *o, int n, const uint32_t *keep, int nkeep);
 const char *kms_connector_type_name(uint32_t type);        /* "HDMI-A", "eDP", "Virtual"... */
 /* Optional choice for kms_open/kms_attach: which connected output (index in o) and mode. Returns
  * 0 if it chose; otherwise the first connected output with its preferred mode is used. */
