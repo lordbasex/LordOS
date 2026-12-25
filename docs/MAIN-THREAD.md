@@ -374,7 +374,8 @@ call made for 12 s, and a 20 ms timer that says how long the main thread was awa
 
 The copy there is another program's (`OUTSIDE=1`). "Before" is the worst of a run with the disk's data in memory and one that drops
 it every 0.2 s (`COLD=1`); "after" is the same on ext4, and one run with it in memory on exFAT. LordOS's own copy keeps close behind a disk that can be taken out, and
-with it a save held the desktop 3 ms; on a disk that doesn't say it is removable, 7226 ms. Emptying a 900 MB file from the Trash held it
+with it a save held the desktop 3 ms; on a disk that doesn't say it is removable, 7226 ms. (The new build on such a disk, another program copying, 40 s each: `write` 4186 ms,
+`writeAsync` 20 ms.) Emptying a 900 MB file from the Trash held it
 4372 ms, a small file read with nothing in memory 3079 ms once.
 
 These run on `fsasync.c`'s workers now, with what `lord.fs.write` gave kept (docs/FILES.md, "Saving"). The disk isn't faster: the save itself
@@ -383,7 +384,8 @@ took up to 18 s on exFAT and 23 s on ext4, and "saved" is said then.
 What stays on the main thread, on purpose: an app's own small files in the home folder; an isolated app's `lord.fs` (its private folder in the
 home folder, 1 MB at most, through the broker, which answers in order); small text files read when the person opens them (`lord.fs.read`,
 above); `lord.fs.write` itself, for themes and code that needs the answer at once; and opening the empty file that a helper then
-fills (a picture, a recording, a mail's attachment, an archive's folder): not measured, and on ext4 it may wait as a new folder did.
+fills (an edited picture, a recording, a mail exported, a PDF, a Passwords export). That last one can still stop the desktop on a slow
+disk with ext4: creating an empty file while another program copied took up to 6584 ms (132 on average, 222 files); on exFAT, 1 ms.
 
 ## What remains
 

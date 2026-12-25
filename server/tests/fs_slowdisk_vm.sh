@@ -1,6 +1,6 @@
 #!/bin/sh
 # fs_slowdisk_vm.sh DISK [OUT_DIR] — how long the desktop stands still while lord.fs works on a slow stick a big file is being
-# copied to (tests/fs_slowdisk_scene, docs/MAIN-THREAD.md "Saves on a slow disk"). ONLY IN A THROWAWAY VIRTUAL MACHINE: DISK is
+# copied to (tests/fs_slowdisk_scene, docs/MAIN-THREAD.md "Saving on a slow disk"). ONLY IN A THROWAWAY VIRTUAL MACHINE: DISK is
 # ERASED (exFAT, mounted as a stick is). Needs sudo there, build/lord-server and the theme's bundle. The slow disk is QEMU's:
 #   -drive if=none,id=slow,file=slow.img,format=raw,cache=none,throttling.bps-write=14000000,throttling.bps-read=35000000
 #   -device virtio-scsi-pci -device scsi-hd,drive=slow,removable=on

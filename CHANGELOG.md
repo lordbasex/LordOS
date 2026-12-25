@@ -177,9 +177,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     pulled out then lost both. The bar says that the disk is still writing, ✕ still works, and if the disk fails the original
     stays. Network and Cloud folders aren't waited for (docs/FILES.md).
   - A copy that fails because something else took its name meanwhile no longer deletes what took it.
-- **Saving to a slow disk no longer stops the desktop.** While another program filled a USB stick, saving a small file there held the whole desktop,
-  pointer included, for up to 7.2 s; renaming, making a folder or sending to the Trash on an ext4 one, up to 5.9 s; emptying a big file
-  from the Trash, 4.4 s. All of that is done apart from the drawing now (docs/MAIN-THREAD.md, "Saving on a slow disk").
+- **Saving to a slow disk no longer stops the desktop.** While a big copy filled a slow disk (a virtual machine's, held to 14 MB/s), saving a
+  small file there held the whole desktop, pointer included, for up to 7.2 s; renaming, making a folder or sending to the Trash on an
+  ext4 one, up to 5.9 s; emptying a big file from the Trash, 4.4 s. These are done apart from the drawing now (docs/MAIN-THREAD.md,
+  "Saving on a slow disk"). Still to do: exporting a picture, a recording, a PDF or a mail to an ext4 disk that is being filled can
+  stop the desktop for a moment, when the file is created.
   - The Text Editor and everything that saves where you choose (reports, exports, recovery keys, Databases' console) say "saved" once the
     file is on the disk, not before. What you type meanwhile stays unsaved, and closing the tab asks.
   - Ejecting a disk, closing a safe, changing the desktop style and logging out wait for files being written, for a limited time. Logging out
