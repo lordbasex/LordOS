@@ -247,6 +247,8 @@ loop() {
         say preparing
         work "$2"
         # only here when the disk went (or, in a computer that is to be unplugged, when something is wrong)
+        # (the first errors come a moment before the system says that it isn't there)
+        [ "$(get way)" = usb ] && sleep 2
         if gone "$1"; then
             "$D/bin/safe-e2e" end $U certain >>"$D/log" 2>&1; umount -l "/media/$U/stick" 2>/dev/null
             big pulled
