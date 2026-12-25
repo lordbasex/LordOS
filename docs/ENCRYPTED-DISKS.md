@@ -879,6 +879,7 @@ agent's input at every level, by name (`hands_native_guard`) and again in the na
 | `tests/safe_grow_e2e.sh` | section 18 with a real kernel, on ext4, exFAT, FAT32, btrfs and XFS: as root, only in a throwaway virtual machine |
 | `tests/safe_replay.py` | a power cut at every write (18.10): as root, only in a throwaway virtual machine |
 | `tests/powercut/run.sh` | real power cuts (18.10) |
+| `tests/powercut/lossy_stick.py` | a virtual stick that loses what it was not told to flush, to rehearse them |
 | `build/safesup-test` | when `lord-sessiond` closes, with a clock and sessions of its own |
 | `build/safe-vault-e2e` | the real `lord-vault`, in its sandbox, with the software security key |
 | `build/safe-list-test`, `build/brokersafe-test`, `tests/safe_native_test.mjs` | what is open and what is hidden in logs; Passwords' calls; the contract of `sdk/safenative.js` |
@@ -1068,7 +1069,7 @@ Before any of section 18 is shipped, a power cut has to lose nothing that had be
 | **A stick pulled out** (`tests/powercut/run.sh`) | a person, with a USB stick or disk, while it works | that drive, with whatever was in its own memory. For exFAT and FAT32, which are for sticks | what a disk inside a computer does with its memory |
 | **A computer unplugged** (the same script) | a person, with a computer that doesn't matter (a laptop without its battery) | everything at once, on that computer's own disk | other disks |
 
-A program killed or a virtual machine switched off proves less than any of these, and isn't counted.
+A program killed or a virtual machine switched off proves less than any of these, and isn't counted among them.
 
 By hand there are 40: 20 while it grows and 20 while Make It Smaller works, most of them on exFAT and FAT32, which have no journal. Nobody can aim at a moment that lasts a fraction of a second, so the script writes down which step each pull hit,
 and says which ones are missing. It says when to pull and what to do next, checks every file, keeps the count, and can be left and taken up another day. `tests/powercut/mkkit.sh` makes the folder to give to whoever does it.
@@ -1081,7 +1082,21 @@ and says which ones are missing. It says when to pull and what to do next, check
 | exFAT | 1,000 | 913 | 87 | 215 | 4 | 0 |
 | FAT32 | 1,000 | 911 | 89 | 241 | 0 | 0 |
 
-Those are simulated. **Of the 40 by hand, none has been done yet.** A USB stick taken away from a virtual machine by software is how the script is rehearsed, and isn't counted either.
+Those are simulated. **Of the 40 by hand, none has been done yet.**
+
+**Virtual cuts (2026-12-24 and 25).** The same script in a virtual machine, with a virtual USB stick of 16 GB (`tests/powercut/lossy_stick.py`) that keeps what is written in its memory until it is told to flush. They are a rehearsal, and count for none of
+the 40. Every file that had been saved was whole in all of them.
+
+| | Cuts | With unflushed writes lost | The stick had to be repaired before the safe opened |
+|---|---|---|---|
+| The stick removed, what it had received kept | 15 | | |
+| The stick removed, what it hadn't been told to flush lost by chance | 10 | 10 | |
+| The machine's process killed, what the stick had received kept | 12 | | |
+| The machine's process killed, what it hadn't been told to flush lost by chance | 12 | 12 | |
+| **Together** (29 while it grew, 20 while Make It Smaller worked) | **49** | **22** | **2** |
+| Aimed: the machine restarted with no warning at a step of the growth, or up to half a second after its last swap, and what wasn't flushed lost by chance (5 on each file system) | 15 | 5 | 0 |
+
+None of the 49 fell in the growth's own steps, which last a fraction of a second: that is why 15 were aimed. Six more, where the script took the stick's first errors for an end of its own (since put right), were whole too and weren't counted.
 
 ### 18.11 What it costs who writes
 
