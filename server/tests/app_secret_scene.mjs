@@ -61,7 +61,9 @@ lord.vault = {
   request: (json) => { const r = JSON.parse(json); calls.request.push(r); const id = ++nextId; answer(id, r.op === 'status' ? status : r.op === 'list' ? { entries: [], meta: {}, cats: [], tags: [] } : r.op === 'strength' ? { score: 1, bits: 9 } : {}); return id; },
   requestSecret: (verb, spec, json, opts) => {
     const args = JSON.parse(json), want = fieldsOf(spec);
-    if (want.repeat && !lord.secret.same(want.password || want.pass, want.repeat)) { spend(spec); calls.requestSecret.push({ verb, args, mismatch: true }); return -2; }
+    // as brokersecret.c: a password that has a repeat goes with it, and both hold the same
+    const twice = ['vault.create', 'vault.slot-add', 'vault.password-change', 'vault.mailkey-backup'].includes(verb) && (want.password || want.pass);
+    if ((twice || want.repeat) && !(want.repeat && lord.secret.same(want.password || want.pass, want.repeat))) { spend(spec); calls.requestSecret.push({ verb, args, mismatch: true }); return -2; }
     const got = spend(spec);
     calls.requestSecret.push({ verb, args, got, fds: opts && opts.fds, specType: typeof spec });
     const id = ++nextId;
@@ -83,6 +85,7 @@ lord.keyring = { request: (op, service, account) => { calls.keyring.push({ op, s
 
 const { UnlockView, CreateView } = await import('../../apps/passwords/Lock.jsx');
 const { SettingsSheet, ImportSheet } = await import('../../apps/passwords/Settings.jsx');
+const { ConvertSheet } = await import('../../apps/passwords/VaultFile.jsx');
 const { app: pwApp } = await import('../../apps/passwords/api.js');
 const { Overlays } = await import('../../apps/passwords/ui.jsx');
 const { PasswordPrompt } = await import('../../apps/mail/Setup.jsx');
@@ -96,7 +99,7 @@ function Stage() {
   const v = stage.view;
   return h(rt.View, { lordWin: 'demo', style: { width: 900, height: 800 } },
     v === 'unlock' ? h(UnlockView) : v === 'create' ? h(CreateView) : v === 'settings' ? h(SettingsSheet, { onClose: () => {} })
-      : v === 'import' ? h(ImportSheet, { onClose: () => {} }) : v === 'mailpw' ? h(PasswordPrompt, { acct: 'ana-example', onClose: () => { stage.closed = true; } }) : null,
+      : v === 'convert' ? h(ConvertSheet, { onClose: () => {} }) : v === 'import' ? h(ImportSheet, { onClose: () => {} }) : v === 'mailpw' ? h(PasswordPrompt, { acct: 'ana-example', onClose: () => { stage.closed = true; } }) : null,
     h(Overlays));
 }
 const show = async (v) => { stage.view = v; rerender(); await flush(); await wait(30); await flush(); };
@@ -175,6 +178,32 @@ await type('corta');
 const nCreate = calls.requestSecret.length;
 await clickText(P('create.button'), () => shown(P('create.short')), -1);
 check('under eight characters: said, nothing used', shown(P('create.short')) && calls.requestSecret.length === nCreate && sec.fields.size === 2);
+
+// ======== Passwords: today's vault into a .kdbx ========
+// The session takes vault.create only with the repeat: without it every conversion ended in "Error: mismatch"
+lord.vault.place = () => ({ token: 41, name: 'Passwords.kdbx', folder: '~/Passwords' });
+status = { ...status, main: { ...status.main, unlocked: true, places: true, slots: [{ type: 'password' }, { type: 'recovery' }] } };
+pwApp.set((x) => ({ ...x, status, phase: 'unlocked' }));
+await show(null); await show('convert');
+await clickText(P('file.continue'), () => plainOps('prepare').some((r) => r.what === 'convert'), -1);
+await settle();
+{
+  const n = calls.requestSecret.length, made = () => calls.requestSecret.slice(n).find((x) => x.verb === 'vault.create');
+  await type('maestra 123');                 // the field has the keys
+  await press(P('create.repeat'));
+  const again = sec.keys;
+  await type('maestra 124');
+  await clickText(P('file.convertButton'), () => shown(P('create.mismatch')), -1);
+  check('converting: a repeat that differs is said, and nothing is sent', shown(P('create.mismatch')) && calls.requestSecret.length === n);
+  sec.fields.set(again, 'maestra 123'); tell(again, 'change'); await flush();
+  await clickText(P('file.convertButton'), () => !!made(), -1);
+  await settle();
+  const c = made();
+  check('converting: the password goes with its repeat, as the session asks', !!c && !c.mismatch && c.got.password === 'maestra 123' && c.got.repeat === 'maestra 123', JSON.stringify(c));
+  check('…and the new recovery key is shown', shown('RRRRR-SSSSS') && plainOps('create').length === 0 && !leaked());
+  await show(null);
+  sec.fields.clear(); sec.keys = 0;
+}
 
 // ======== Passwords: changing the password ========
 status = { main: { exists: true, unlocked: true, slots: [{ type: 'password', id: 1 }] }, login: { unlocked: true } };

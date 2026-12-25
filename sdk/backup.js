@@ -11,7 +11,9 @@
 //                                     for has news
 //                                     check { state: none|running|done, files, clear, empty, unknown, errors, count, backups:
 //                                     [{ id, clear, empty, unknown }] }: files of encrypted backups that aren't encrypted as they
-//                                     should be (docs/SYSTEM.md); restore.emptyKey: restored ones that only the empty key opened
+//                                     should be (docs/SYSTEM.md)
+//                                     restore.emptyKey: files NOT restored because they weren't protected in the encrypted backup
+//                                     (unprotected: the first 16), restore.links: links not restored, listed in the text file restore.linksFile
 //   backup.config() / backup.configure({ dest, interval, pauseOnBattery, exclude })
 //                                     a new dest is checked meanwhile: status.choice { pending, done, ok, error }
 //   backup.runNow() / pause(on) / cancel()
@@ -20,6 +22,8 @@
 //   backup.restore(id, rel, { replace, suffix })   ('' = everything; result in status.restore); rel may be a list of up
 //                                     to 64 files and folders (#231): status.restore.index/count/current while it runs,
 //                                     .failed [{ rel, error }] after
+//   backup.restore(id, rel, { recover: true })      only after the person says yes: those files, into a new folder of their own
+//                                     (restore.folder), never to their places
 //   backup.unlock(pass, create) / backup.lock()     encrypted backups (result in status.unlock)
 //   backup.unlockSecret(handle, repeat, create)     the same, the passphrase read natively from secret fields
 //

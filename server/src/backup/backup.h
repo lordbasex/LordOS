@@ -39,6 +39,10 @@ int   backup_restore(const char *id, const char *rel, int replace, const char *s
 #define BACKUP_RESTORE_MAX 64                             /* items in one restore (engine.h BK_RESTORE_MAX) */
 int   backup_restore_list(const char *id, const char *const *rels, int nrels, int replace, const char *suffix, const char *to,
                           char *err, size_t n);
+/* replace: 0 keeps both, 1 replaces, BACKUP_RECOVER: only the files of an encrypted backup that the real key doesn't open and the
+ * empty one does, into a new folder of their own (engine.h bk_recover; status restore.folder); `to` must be empty. A restore
+ * without it never writes them: status restore.emptyKey says how many there were */
+#define BACKUP_RECOVER 2
 int   backup_delete(const char *id, char *err, size_t n);
 /* Encryption: unlock (or, with create, set up on a destination without backups) with the
  * passphrase; the result arrives in the status (unlock). The key stays only in memory; lock()

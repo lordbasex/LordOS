@@ -27,3 +27,11 @@ build/backup-check-test: tests/backup_check_test.c src/backup/backup.c $(BKDISK_
 	$(CC) $(CPPFLAGS) -isystem ../third_party/monocypher $(CFLAGS) $(WARN) -std=gnu11 -Wl,--wrap=fsops_allowed \
 		-o $@ tests/backup_check_test.c $(BKDISK_SRC) build/obj/vault/monocypher.o -lpthread
 	./$@ || { rm -f $@; exit 1; }
+
+# Files that somebody else put in an encrypted backup (tests/backup_forged_test.c): a restore refuses them, a recovery puts them apart
+test: build/backup-forged-test
+build/backup-forged-test: tests/backup_forged_test.c src/backup/backup.c $(BKDISK_SRC) src/backup/backup.h src/backup/engine.h src/backup/crypt.h src/fsops.h build/obj/vault/monocypher.o
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -isystem ../third_party/monocypher $(CFLAGS) $(WARN) -std=gnu11 -Wl,--wrap=fsops_allowed \
+		-o $@ tests/backup_forged_test.c $(BKDISK_SRC) build/obj/vault/monocypher.o -lpthread
+	./$@ || { rm -f $@; exit 1; }

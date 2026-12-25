@@ -51,6 +51,7 @@
   "backup.destUnwritable": "Er kan niet naar de bestemming worden geschreven",
   "backup.interrupted": "Het is onderbroken",
   "backup.locked": "Reservekopieën zijn versleuteld: ontgrendel ze eerst",
+  "backup.unprotectedFile": "Het was in de reservekopie niet beschermd en is daarom niet teruggezet",
   "backup.encUnreadable": "De encryption.json van de reservekopieën kan niet worden gelezen, dus is niet bekend of ze versleuteld zijn: er wordt niets gekopieerd of teruggezet",
   "backup.noDestination": "Kies eerst een bestemming",
   "backup.noSpace": "Geen ruimte meer op de bestemming",

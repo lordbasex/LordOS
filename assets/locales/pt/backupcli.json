@@ -7,6 +7,8 @@
   "help.stop": "para a cópia ou a restauração em andamento (a cópia continua dali na próxima vez)",
   "help.pause": "pausa a cópia em andamento, ou a deixa continuar",
   "help.restore": "traz arquivos e pastas de volta como estavam (até 64); um arquivo que mudou é mantido ao lado, a menos que use --replace",
+  "help.recover": "só os arquivos que não estavam protegidos em uma cópia criptografada, em uma pasta nova própria; nunca no lugar deles",
+  "recoverHint": "Para tê-los em uma pasta separada, repita o comando com --recover.",
   "help.delete": "apaga uma cópia (pergunta antes; --yes para não perguntar)",
   "help.dest": "para onde vão as cópias: um disco ou uma pasta fora da sua pasta pessoal; --clear para parar de copiar",
   "help.interval": "de quanto em quanto tempo uma cópia é feita sozinha",
