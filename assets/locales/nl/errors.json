@@ -1088,6 +1088,7 @@
   "android.stopFailed": "Android kon niet worden gestopt",
   "android.freezeFailed": "Android kon niet worden gepauzeerd of hervat",
   "android.micFailed": "De microfooninstelling van Android kon niet worden gewijzigd",
+  "android.volumeFailed": "Waar Android-apps bewaren kon niet worden gewijzigd",
   "android.othersRunning": "Iemand anders op deze computer gebruikt Android",
   "android.removeFailed": "De gegevens van Android konden niet worden verwijderd",
   "android.pkgBusy": "Een ander programma installeert of verwijdert software. Er is niets verwijderd: probeer het opnieuw als het klaar is.",

@@ -21,6 +21,11 @@
  *                                     reads it itself and passes --microg (lord-droid then writes ro.lordos.microg=1,
  *                                     the image's spoofing gate, M1); takes effect at the next start; android-remove
  *                                     clears it first. Never an argument of android-start  (person-only)    anyone, fork
+ *   android-volume on|off        the person's choice that the folders Android apps save in are ~/Android's (lord-droid
+ *                                     --volume; on by default): off writes root's DROIDA_VAR/.<uid>.volume-off ("1\n",
+ *                                     0640, the person's group), on removes it; android-start reads it itself, for the
+ *                                     next start. Moves and deletes no file. android-remove and the account sweep clear it
+ *                                     once the data is gone. Never an argument of android-start (person-only)  anyone, fork
  *   android-stop                 X3   thaws, then lord-droid stop <uid>                                   anyone, fork
  *   android-freeze on|off        lifecycle: <unit>/android/cgroup.freeze 1|0 (Android's own cgroup; off  anyone, fork
  *                                     also thaws a unit an earlier LordOS froze whole)
@@ -99,9 +104,8 @@ int  droida_start_arg(const char *arg, size_t len, char render[16], int *mic);
  * ll-419, ll-Scri-RR) and "tz=<Area/City>" (1 to 3 segments of letters, digits, _ + -, each starting with a letter or
  * digit, 64 bytes at most: never a dot or a leading slash), each at most once, any order: the same grammar as the
  * control socket's apply-settings verb, checked again by lord-droid. 0, or -1 (refused, nothing taken). */
-/* and "volume=on" (2026-12-25), once: the person's switch in Settings → Android, the folders Android apps save in are the
- * ones of that name in ~/Android. Without the word they stay Android's own; passed only to a lord-droid that has it
- * (DROIDA_VOLUME_WORD in its caps line). */
+/* volume: never from the argument (0 after the parse): android-start sets it from root's record (droida_volume_wanted), and
+ * --volume is passed only to a lord-droid that has the word (DROIDA_VOLUME_WORD in its caps line) */
 #define DROIDA_VOLUME_WORD "volume"
 typedef struct { char render[16]; int mic; char locale[16]; char tz[68]; int volume; } DroidaStart;
 int  droida_start_parse(const char *arg, size_t len, DroidaStart *st);
@@ -159,6 +163,10 @@ const char *droida_volume_parse(const char *state, size_t len, char out[24]);
 const char *droida_volume(uid_t uid, char out[24]);
 /* real is one of those folders (<home>/Android/<name>, exactly) */
 int droida_volume_path(const char *home, const char *real);
+/* the person's choice (android-volume): 1 on, the default; 0 when root keeps their "off", DROIDA_VAR/.<uid>.volume-off, or
+ * when that record isn't as root writes it */
+int droida_volume_off_name(uid_t uid, char *out, size_t n);
+int droida_volume_wanted(uid_t uid);
 /* shared, ready and busy from one read of the person's state file (all empty / 0 when there is none) */
 void droida_state(uid_t uid, char *shared, size_t sn, int *ready, char *busy, size_t bn);
 /* The render node the running Android draws on, from the state file's render= line: "renderD<n>" (droida_render_ok), or
@@ -250,6 +258,7 @@ const char *droida_app_answer(int status, int install, int *ok);
 void droid_act_app_install(const AdminReq *r, const char *arg, size_t len);
 void droid_act_app_remove(const AdminReq *r, const char *arg, size_t len);
 void droid_act_microg(const AdminReq *r, const char *arg, size_t len);
+void droid_act_volume(const AdminReq *r, const char *arg, size_t len);
 /* the session's helper ends, or starts after a crashed one: the person's Android, if it runs, is thawed and stopped by
  * a detached child (the helper doesn't wait for Android's shutdown) */
 void droid_session_sweep(uid_t uid);
@@ -269,6 +278,7 @@ int  droida_leftover_name(uid_t uid, char *out, size_t n);
     { "android-mic", droid_act_mic, A_FORK | A_ANYONE }, \
     { "android-app-install", droid_act_app_install, A_FORK | A_ANYONE }, \
     { "android-app-remove", droid_act_app_remove, A_FORK | A_ANYONE }, \
-    { "android-microg", droid_act_microg, A_FORK | A_ANYONE },
+    { "android-microg", droid_act_microg, A_FORK | A_ANYONE }, \
+    { "android-volume", droid_act_volume, A_FORK | A_ANYONE },
 
 #endif

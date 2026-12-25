@@ -288,6 +288,7 @@
   "phase.check": "Nieuwste versie zoeken…",
   "volume.use": "Bewaren in ~/Android",
   "volume.hint": "Downloads, foto's, video's, muziek en documenten die Android-apps bewaren, gaan rechtstreeks naar ~/Android, zonder kopieën. Android-apps die bestanden mogen zien, kunnen lezen wat je daar neerzet.",
+  "volume.stays": "Wat al in ~/Android staat, blijft daar: Android toont het in zijn map LordOS. Nieuwe bestanden blijven in de eigen opslag van Android.",
   "volume.title": "Android bewaart in de eigen opslag",
   "volume.moving": "Android-bestanden worden verplaatst naar ~/Android: {percent}%",
   "volume.off.mapfail": "Deze schijf kan zijn mappen niet uitlenen aan Android (versleutelde thuismappen en die op het netwerk kunnen dat niet), dus apps bewaren in de eigen opslag van Android.",

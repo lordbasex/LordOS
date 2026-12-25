@@ -1088,6 +1088,7 @@
   "android.stopFailed": "Android متوقف نشد",
   "android.freezeFailed": "مکث یا ادامهٔ Android ممکن نشد",
   "android.micFailed": "تنظیم میکروفون Android تغییر نکرد",
+  "android.volumeFailed": "محل ذخیرهٔ برنامه‌های Android تغییر نکرد",
   "android.othersRunning": "شخص دیگری در این رایانه از Android استفاده می‌کند",
   "android.removeFailed": "داده‌های Android حذف نشدند",
   "android.pkgBusy": "برنامهٔ دیگری در حال نصب یا حذف نرم‌افزار است. چیزی حذف نشد: وقتی تمام شد دوباره امتحان کنید.",

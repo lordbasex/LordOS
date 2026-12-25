@@ -366,10 +366,9 @@ int main(void) {
               !droida_volume_path("/home/a", "/home/ab/Android/Download") && !droida_volume_path("/home/a", "/home/a/Android/Received") &&
               !droida_volume_path("", "/Android/Download") && !droida_volume_path(NULL, "/x"), "not one");
         DroidaStart vs;
-        CHECK(!droida_start_parse("volume=on gpu=renderD128 tz=UTC locale=es-AR", 44, &vs) && vs.volume && !strcmp(vs.render, "renderD128"), "volume=on, any order");
-        CHECK(!droida_start_parse("tz=UTC", 6, &vs) && !vs.volume, "no word: off");
-        CHECK(droida_start_parse("volume=off", 10, &vs) && droida_start_parse("volume=on volume=on", 19, &vs) && !vs.volume &&
-              droida_start_parse("volume", 6, &vs) && droida_start_parse("volume=/etc", 11, &vs), "nothing else is taken");
+        /* the volume is root's saved choice (android-volume), never an argument, in any position */
+        static const char *const vargs[] = { "volume=on", "volume=on gpu=renderD128 tz=UTC locale=es-AR", "tz=UTC volume=on", "volume=off", "volume", "volume=/etc", NULL };
+        for (int i = 0; vargs[i]; i++) CHECK(droida_start_parse(vargs[i], strlen(vargs[i]), &vs) < 0 && !vs.volume && !vs.render[0] && !vs.tz[0], "'%s' refused", vargs[i]);
         CHECK(!strcmp(droida_net_parse("pid=9\nnet=on\nshared=on\n", 23, nt), "on"), "net on");
         CHECK(!strcmp(droida_net_parse("net=starting\n", 13, nt), "starting"), "net starting");
         CHECK(!strcmp(droida_net_parse("pid=9\nnet=off", 13, nt), "off"), "net off, no final newline");
@@ -746,6 +745,58 @@ int main(void) {
     droid_act_mic(&me, "off", 3);
     CHECK(said_is("OK android.micOff") && droida_mic(1000) == 0, "mic off");
 
+    /* ---- the volume (2026-12-25): on by default, the person's "off" kept root-side and read by android-start itself ---- */
+    char vn[32];
+    CHECK(droida_volume_off_name(1000, vn, sizeof vn) == 0 && !strcmp(vn, ".1000.volume-off") && droida_volume_off_name(999, vn, sizeof vn) < 0, "volume name and uid range");
+    CHECK(droida_volume_wanted(1000) == 1, "the volume is on by default");
+    clear();
+    droid_act_start(&me, "", 0);
+    CHECK(said_is("OK android.started") && !strstr(ran, "--volume"), "a lord-droid without the word never gets --volume: %s", ran);
+    droid_act_stop(&me, "", 0);
+    put(DROIDA_PROG, "#!/bin/sh\nlord-droid-caps: volume\n", 34, 0755);
+    clear();
+    droid_act_start(&me, "", 0);
+    CHECK(said_is("OK android.started") && strstr(ran, DROIDA_PROG " start --multiwin --volume 1000\n"), "by default: --volume: %s", ran);
+    clear();
+    droid_act_volume(&me, "off", 3);
+    CHECK(said_is("OK android.volumeOff") && !ran[0] && !droida_volume_wanted(1000), "off while it runs: saved, nothing run (the next start's): %s", said);
+    droid_act_stop(&me, "", 0);
+    {
+        struct stat vst;
+        CHECK(!lstat(D "/var/android/.1000.volume-off", &vst) && S_ISREG(vst.st_mode) && (vst.st_mode & 07777) == 0640 &&
+              vst.st_uid == getuid() && vst.st_gid == me.gid, "the record is root's 0640, the person's group");
+    }
+    CHECK(droida_volume_wanted(1001) == 1, "one person's off is not another's");
+    clear();
+    droid_act_start(&me, "volume=on", 9);
+    CHECK(said_is("ERR admin.invalidArgument") && !ran[0], "an argument can't turn it back on: %s", said);
+    clear();
+    droid_act_start(&me, "", 0);
+    CHECK(said_is("OK android.started") && !strstr(ran, "--volume"), "off: no --volume: %s", ran);
+    droid_act_stop(&me, "", 0);
+    static const char *const no_vol[] = { "", "1", "On", "on 1000", "off ", "volume=on", NULL };
+    for (int i = 0; no_vol[i]; i++) {
+        clear();
+        droid_act_volume(&me, no_vol[i], strlen(no_vol[i]));
+        CHECK(said_is("ERR admin.invalidArgument") && !ran[0] && !droida_volume_wanted(1000), "volume '%s' refused, still off", no_vol[i]);
+    }
+    clear();
+    droid_act_volume(&nobody, "off", 3);
+    CHECK(said_is("ERR android.badPerson") && !exists(D "/var/android/.0.volume-off"), "volume uid range");
+    /* fail closed: a record that isn't as root writes it is an "off"; a link is never followed */
+    put(D "/var/android/.1000.volume-off", "0\n", 2, 0640);
+    CHECK(!droida_volume_wanted(1000), "other content: off");
+    put(D "/var/android/.1000.volume-off", "1\n", 2, 0666);
+    CHECK(!droida_volume_wanted(1000), "writable by others: off");
+    unlink(D "/var/android/.1000.volume-off");
+    snprintf(p, sizeof p, "%s/" D "/outside/none", cwd);
+    symlink(p, D "/var/android/.1000.volume-off");
+    CHECK(!droida_volume_wanted(1000), "a link: off");
+    clear();
+    droid_act_volume(&me, "on", 2);
+    CHECK(said_is("OK android.volumeOn") && droida_volume_wanted(1000) && !exists(D "/var/android/.1000.volume-off"), "on: the record goes: %s", said);
+    put(DROIDA_PROG, "#!/bin/sh\n", 10, 0755);
+
     /* ---- M7: microG, the choice saved root-side and read by android-start itself ---- */
     char mgn[32];
     CHECK(droida_microg_name(1000, mgn, sizeof mgn) == 0 && !strcmp(mgn, ".1000.microg"), "microg name");
@@ -901,13 +952,19 @@ int main(void) {
     /* M7: the choice is cleared even when the stop fails (it goes first) */
     sh("mkdir -p " D "/var/android/1000/data");
     droid_act_microg(&me, "on", 2);
+    droid_act_volume(&me, "off", 3);
     mkdir(D "/cgroup/lordos-android-1000.service", 0755);
     clear();
     fail_prog = 1;
     droid_act_remove(&me, "data", 4);
     fail_prog = 0;
+    CHECK(!droida_volume_wanted(1000), "a failed removal never turns the volume back on");
     CHECK(said_is("ERR android.stopFailed") && droida_microg(1000) == 0 && droida_mic(1000) == 0, "a failed stop still clears microG and the microphone: %s", said);
     sh("rm -rf " D "/cgroup/lordos-android-1000.service");
+    clear();
+    droid_act_remove(&me, "data", 4);
+    CHECK(said_is("OK android.removed") && droida_volume_wanted(1000), "a removal that finished clears the volume's off: %s", said);
+    droid_act_volume(&me, "off", 3);
 
     /* an account removed, or its uid used again: the microG choice, Android and its data go (droid_user_gone) */
     sh("mkdir -p " D "/var/android/1000/data/app " D "/var/android/1001/data");
@@ -919,7 +976,7 @@ int main(void) {
     symlink(p, D "/var/android/1000/data/link");
     clear();
     CHECK(droid_user_gone(1000) == 0, "user gone");
-    CHECK(droida_microg(1000) == 0 && droida_mic(1000) == 0 && !exists(D "/var/android/1000"), "choices and data gone (the lock file is kept)");
+    CHECK(droida_microg(1000) == 0 && droida_mic(1000) == 0 && droida_volume_wanted(1000) && !exists(D "/var/android/1000"), "choices and data gone (the lock file is kept)");
     CHECK(strstr(ran, DROIDA_PROG " stop 1000\n") != NULL, "Android stopped first: %s", ran);
     CHECK(exists(D "/outside/keep2") && exists(D "/var/android/1001/data"), "a link not followed, another person's data kept");
     CHECK(droid_user_gone(999) == 0 && droid_user_gone(0) == 0, "not a person's uid: nothing");

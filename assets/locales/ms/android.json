@@ -287,6 +287,7 @@
   "phase.check": "Mencari versi terkini…",
   "volume.use": "Simpan dalam ~/Android",
   "volume.hint": "Muat turun, foto, video, muzik dan dokumen yang disimpan oleh app Android terus masuk ke ~/Android, tanpa salinan. App Android yang dibenarkan melihat fail boleh membaca apa yang anda letakkan di situ.",
+  "volume.stays": "Apa yang sudah ada dalam ~/Android kekal di situ: Android memaparkannya dalam folder LordOS. Fail baharu kekal dalam storan Android sendiri.",
   "volume.title": "Android menyimpan dalam storannya sendiri",
   "volume.moving": "Memindahkan fail Android ke ~/Android: {percent}%",
   "volume.off.mapfail": "Cakera ini tidak boleh meminjamkan foldernya kepada Android (folder rumah yang disulitkan dan dalam rangkaian tidak boleh), jadi app menyimpan dalam storan Android sendiri.",

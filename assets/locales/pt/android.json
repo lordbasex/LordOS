@@ -288,6 +288,7 @@
   "phase.check": "Procurando a versão mais recente…",
   "volume.use": "Salvar em ~/Android",
   "volume.hint": "Downloads, fotos, vídeos, músicas e documentos que os apps Android salvam vão direto para ~/Android, sem cópias. Os apps Android com permissão para ver arquivos podem ler o que você colocar lá.",
+  "volume.stays": "O que já está em ~/Android continua lá: o Android mostra na pasta LordOS. Os arquivos novos ficam no armazenamento do próprio Android.",
   "volume.title": "O Android salva no próprio armazenamento",
   "volume.moving": "Movendo os arquivos do Android para ~/Android: {percent}%",
   "volume.off.mapfail": "Este disco não pode emprestar suas pastas ao Android (pastas pessoais criptografadas ou de rede não podem), então os apps salvam no armazenamento do próprio Android.",

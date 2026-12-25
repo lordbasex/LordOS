@@ -205,6 +205,8 @@
   "android.thawed": "Android s'ha reprès",
   "android.micOn": "Android pot fer servir el micròfon",
   "android.micOff": "Android no pot fer servir el micròfon",
+  "android.volumeOn": "Les aplicacions d'Android desaran a ~/Android a partir del pròxim inici d'Android",
+  "android.volumeOff": "Les aplicacions d'Android desaran a l'emmagatzematge propi d'Android a partir del pròxim inici",
   "android.removed": "S'ha tret Android",
   "android.microgOn": "microG està activat; s'aplica quan Android s'inicia",
   "android.microgOff": "microG està desactivat; s'aplica quan Android s'inicia",

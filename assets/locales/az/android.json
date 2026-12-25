@@ -288,6 +288,7 @@
   "phase.check": "Ən yeni versiya axtarılır…",
   "volume.use": "~/Android qovluğunda saxla",
   "volume.hint": "Android tətbiqlərinin saxladığı endirmələr, şəkillər, videolar, musiqi və sənədlər nüsxəsiz birbaşa ~/Android qovluğuna düşür. Faylları görməyə icazəsi olan Android tətbiqləri ora qoyduqlarınızı oxuya bilər.",
+  "volume.stays": "~/Android qovluğunda olanlar orada qalır: Android onları LordOS qovluğunda göstərir. Yeni fayllar Android-in öz yaddaşında saxlanır.",
   "volume.title": "Android öz yaddaşında saxlayır",
   "volume.moving": "Android faylları ~/Android qovluğuna köçürülür: {percent}%",
   "volume.off.mapfail": "Bu disk qovluqlarını Android-ə verə bilmir (şifrələnmiş və şəbəkədəki ev qovluqları bunu edə bilmir), ona görə tətbiqlər Android-in öz yaddaşında saxlayır.",

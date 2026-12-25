@@ -1089,6 +1089,7 @@
   "android.stopFailed": "Не удалось остановить Android",
   "android.freezeFailed": "Не удалось приостановить или возобновить Android",
   "android.micFailed": "Не удалось изменить настройку микрофона Android",
+  "android.volumeFailed": "Не удалось изменить, куда сохраняют приложения Android",
   "android.othersRunning": "Android использует другой человек на этом компьютере",
   "android.removeFailed": "Не удалось удалить данные Android",
   "android.pkgBusy": "Другая программа устанавливает или удаляет программы. Ничего не удалено: попробуйте снова, когда она закончит.",

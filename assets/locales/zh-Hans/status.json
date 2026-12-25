@@ -196,6 +196,8 @@
   "android.thawed": "Android 已恢复",
   "android.micOn": "Android 可以使用麦克风",
   "android.micOff": "Android 不能使用麦克风",
+  "android.volumeOn": "从 Android 下次启动起，应用会保存到 ~/Android",
+  "android.volumeOff": "从下次启动起，应用会保存到 Android 自己的存储空间",
   "android.removed": "已移除 Android",
   "android.microgOn": "microG 已开启；将在 Android 启动时生效",
   "android.microgOff": "microG 已关闭；将在 Android 启动时生效",

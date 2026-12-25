@@ -288,6 +288,7 @@
   "phase.check": "Inatafuta toleo la karibuni…",
   "volume.use": "Hifadhi katika ~/Android",
   "volume.hint": "Vipakuliwa, picha, video, muziki na hati ambazo programu za Android huhifadhi huenda moja kwa moja kwenye ~/Android, bila nakala. Programu za Android zinazoruhusiwa kuona faili zinaweza kusoma unachoweka hapo.",
+  "volume.stays": "Kilichopo tayari katika ~/Android kinabaki hapo: Android hukionyesha katika folda yake ya LordOS. Faili mpya hubaki katika hifadhi ya Android yenyewe.",
   "volume.title": "Android huhifadhi katika hifadhi yake yenyewe",
   "volume.moving": "Inahamisha faili za Android hadi ~/Android: {percent}%",
   "volume.off.mapfail": "Diski hii haiwezi kuiazima Android folda zake (folda za nyumbani zilizosimbwa au za mtandao haziwezi), kwa hiyo programu huhifadhi katika hifadhi ya Android yenyewe.",

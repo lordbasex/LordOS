@@ -289,6 +289,7 @@
   "phase.check": "Se caută cea mai nouă versiune…",
   "volume.use": "Salvează în ~/Android",
   "volume.hint": "Descărcările, fotografiile, videoclipurile, muzica și documentele salvate de aplicațiile Android ajung direct în ~/Android, fără copii. Aplicațiile Android care au voie să vadă fișierele pot citi ce pui acolo.",
+  "volume.stays": "Ce este deja în ~/Android rămâne acolo: Android îl arată în dosarul LordOS. Fișierele noi rămân în spațiul propriu al Android.",
   "volume.title": "Android salvează în propriul spațiu de stocare",
   "volume.moving": "Se mută fișierele Android în ~/Android: {percent}%",
   "volume.off.mapfail": "Acest disc nu își poate împrumuta dosarele către Android (dosarele personale criptate sau din rețea nu pot), așa că aplicațiile salvează în spațiul de stocare propriu al Android.",

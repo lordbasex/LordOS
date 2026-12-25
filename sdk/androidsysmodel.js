@@ -389,10 +389,12 @@ export function volumeNotice(prev, cur, shared) {
   if (!why || volumeOffWhy(prev) === why || why === 'choice' || why === 'firstboot' || sharedOffWhy(shared)) return null;
   return { key: `android.volume.off.${why}`, title: 'android.volume.title' };
 }
-// What Settings says under the switch: { moving: % } | { key } | null. on: the person's switch
+// What Settings says under the switch: { moving: % } | { key } | null. on: the person's switch; off says where what is
+// already in ~/Android is, and where new files go
 export function volumeNote({ st, on } = {}) {
   const a = st || {}, moving = a.running ? volumeMoving(a.volume) : null, why = a.running ? volumeOffWhy(a.volume) : '';
   if (moving !== null) return { moving };
+  if (on === false) return { key: 'android.volume.stays' };
   return on && why && why !== 'choice' ? { key: `android.volume.off.${why}` } : null;
 }
 // The switch says something else than the Android that runs: it applies at the next start
@@ -449,13 +451,12 @@ export const freezeOrdered = (since, now) => Number(since) > 0 && Number(now) - 
 // the time zone, once. A root helper older than this bundle (the session's lord-server started before an update, a
 // bundle loaded after it) knows only "" and "mic=on" and would refuse every start until the next login; Android then
 // starts in the language it had (lord.android.applySettings sets them once it is up). null: no
-// second try (another error, or nothing to leave out). "volume=on" the same (2026-12-25): that helper starts Android with
-// its own folders.
+// second try (another error, or nothing to leave out).
 export function startRetryArg(arg, err) {
   const code = err && typeof err === 'object' ? String(err.code || err.message || '') : String(err || '');
   if (code !== 'admin.invalidArgument') return null;
   const words = String(arg || '').split(' ').filter(Boolean);
-  const kept = words.filter((w) => !w.startsWith('locale=') && !w.startsWith('tz=') && !w.startsWith('volume='));
+  const kept = words.filter((w) => !w.startsWith('locale=') && !w.startsWith('tz='));
   return kept.length === words.length ? null : kept.join(' ');
 }
 
@@ -466,15 +467,14 @@ export function startRetryArg(arg, err) {
 // grammar takes (androidSettingsOf left the others out); the root side checks them again and passes them only to a
 // lord-droid that knows the options. The microphone is never in it (2026-12-21, Claude Security F1): root reads the
 // person's saved choice (android-mic) itself and refuses "mic=on". gpu: the render node Android draws on ("renderD129",
-// androidgpumodel.js gpuPlan), as "gpu=renderD129"; none: the processor. volume: the folders apps save in are
-// ~/Android's (the person's switch), as "volume=on"; passed only to a lord-droid that can.
-export function startArgOf({ set, gpu, volume } = {}) {
+// androidgpumodel.js gpuPlan), as "gpu=renderD129"; none: the processor. Nor is whether apps save in ~/Android
+// (android-volume): root reads that choice itself too.
+export function startArgOf({ set, gpu } = {}) {
   const words = [];
   if (androidRenderOk(gpu)) words.push(`gpu=${gpu}`);
   const s = set && typeof set === 'object' ? set : {};
   if (typeof s.locale === 'string' && s.locale && androidLocaleTagOk(s.locale)) words.push(`locale=${s.locale}`);
   if (typeof s.tz === 'string' && TZ_RE.test(s.tz) && s.tz.length <= 64) words.push(`tz=${s.tz}`);
-  if (volume === true) words.push('volume=on');
   return words.join(' ');
 }
 

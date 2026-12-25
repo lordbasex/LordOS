@@ -288,6 +288,7 @@
   "phase.check": "Hinahanap ang pinakabagong bersyon…",
   "volume.use": "I-save sa ~/Android",
   "volume.hint": "Ang mga download, larawan, video, musika at dokumentong sine-save ng mga Android app ay diretsong napupunta sa ~/Android, walang kopya. Mababasa ng mga Android app na pinapayagang makakita ng mga file ang ilalagay mo roon.",
+  "volume.stays": "Mananatili sa ~/Android ang naroon na: ipinapakita ito ng Android sa folder na LordOS. Mananatili ang mga bagong file sa sariling storage ng Android.",
   "volume.title": "Nagse-save ang Android sa sarili nitong storage",
   "volume.moving": "Inililipat ang mga file ng Android sa ~/Android: {percent}%",
   "volume.off.mapfail": "Hindi maipahihiram ng disk na ito ang mga folder nito sa Android (hindi ito kaya ng mga home folder na naka-encrypt o nasa network), kaya nagse-save ang mga app sa sariling storage ng Android.",

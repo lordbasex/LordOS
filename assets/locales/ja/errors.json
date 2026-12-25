@@ -1087,6 +1087,7 @@
   "android.stopFailed": "Android を停止できませんでした",
   "android.freezeFailed": "Android を一時停止または再開できませんでした",
   "android.micFailed": "Android のマイク設定を変更できませんでした",
+  "android.volumeFailed": "Android アプリの保存先を変更できませんでした",
   "android.othersRunning": "このコンピュータの別のユーザーが Android を使用中です",
   "android.removeFailed": "Android のデータを削除できませんでした",
   "android.pkgBusy": "別のプログラムがソフトウェアをインストールまたは削除しています。何も削除されていません。終わってからもう一度お試しください。",

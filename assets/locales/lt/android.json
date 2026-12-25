@@ -289,6 +289,7 @@
   "phase.check": "Ieškoma naujausios versijos…",
   "volume.use": "Įrašyti į ~/Android",
   "volume.hint": "Atsisiuntimai, nuotraukos, vaizdo įrašai, muzika ir dokumentai, kuriuos įrašo „Android“ programos, patenka tiesiai į ~/Android, be kopijų. „Android“ programos, kurioms leista matyti failus, gali skaityti tai, ką ten padedate.",
+  "volume.stays": "Kas jau yra ~/Android, ten ir lieka: „Android“ tai rodo savo aplanke LordOS. Nauji failai lieka pačios „Android“ saugykloje.",
   "volume.title": "„Android“ įrašo į savo saugyklą",
   "volume.moving": "„Android“ failai perkeliami į ~/Android: {percent} %",
   "volume.off.mapfail": "Šis diskas negali paskolinti savo aplankų sistemai „Android“ (užšifruoti ir tinklo namų aplankai negali), todėl programos įrašo į pačios „Android“ saugyklą.",

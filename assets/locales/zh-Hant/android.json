@@ -287,6 +287,7 @@
   "phase.check": "正在尋找最新版本…",
   "volume.use": "儲存到 ~/Android",
   "volume.hint": "Android App 儲存的下載項目、照片、影片、音樂和文件會直接進入 ~/Android，不會產生副本。獲准查看檔案的 Android App 可以讀取你放在那裡的內容。",
+  "volume.stays": "已在 ~/Android 中的內容會留在那裡，Android 會在其 LordOS 檔案夾中顯示。新檔案會留在 Android 自己的儲存空間。",
   "volume.title": "Android 正儲存到自己的儲存空間",
   "volume.moving": "正在將 Android 的檔案移到 ~/Android：{percent}%",
   "volume.off.mapfail": "此磁碟無法將檔案夾借給 Android（加密或網路上的個人檔案夾不支援），因此 App 會儲存到 Android 自己的儲存空間。",

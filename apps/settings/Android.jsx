@@ -125,9 +125,9 @@ export function AndroidSettings() {
   const net = androidNetRow(st);
   const netText = net === 'on' ? tr('network.status.connected') : net === 'starting' ? tr('android.settings.starting') : net === 'offline' ? tr('cloud.state.offline')
     : net === 'blocked' ? tr('android.net.state.blocked') : tr('android.net.state.off');
-  const volNote = androidVolumeNote({ st, on: prefs.volume });
+  const volNote = androidVolumeNote({ st, on: st.volumeWanted });
   const volText = !volNote ? '' : volNote.key ? tr(volNote.key) : tr('android.volume.moving', { percent: String(volNote.moving) });
-  const volRestart = androidVolumeRestart({ st, on: prefs.volume });
+  const volRestart = androidVolumeRestart({ st, on: st.volumeWanted });
   const ver = androidVersionLabel(st.version);
   const versionText = ver ? tr(ver.key, ver.vars) : '—';
   // An answer is drawn beside what was pressed: at the page's end, "Nothing was removed" was below the fold (QA 0.8.10.3
@@ -282,10 +282,10 @@ export function AndroidSettings() {
           <ValueRow label={tr('android.settings.sharedFolder')}>
             <Text style={{ fontSize: typeScale.body, color: th.textDim, ...pathStyle() }}>{shared ? '~/Android' : '—'}</Text>
           </ValueRow>
-          {/* the person's at every Hands level, as the microphone: it widens what Android apps read */}
+          {/* the person's at every Hands level and root's record, as the microphone (android-volume) */}
           {st.volumeSupported ? (
             <SettingRow label={tr('android.volume.use')} hint={tr('android.volume.hint')} handsFinal>
-              <Toggle small handsDeny="never" on={prefs.volume} onChange={(v) => setAndroidVolume(v).catch((e) => setMsg({ ok: false, text: errorText(e), at: 'shared' }))} />
+              <Toggle small handsDeny="never" on={st.volumeWanted} onChange={(v) => setAndroidVolume(v).catch((e) => setMsg({ ok: false, text: errorText(e), at: 'shared' }))} />
             </SettingRow>
           ) : null}
           {st.volumeSupported && volText ? <Note>{volText}</Note> : null}

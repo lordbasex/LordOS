@@ -1088,6 +1088,7 @@
   "android.stopFailed": "Android не можа да бъде спрян",
   "android.freezeFailed": "Android не можа да бъде поставен на пауза или продължен",
   "android.micFailed": "Настройката на микрофона на Android не можа да се промени",
+  "android.volumeFailed": "Мястото, където записват приложенията на Android, не можа да се промени",
   "android.othersRunning": "Друг човек на този компютър използва Android",
   "android.removeFailed": "Данните на Android не можаха да се премахнат",
   "android.pkgBusy": "Друга програма инсталира или премахва софтуер. Нищо не е премахнато: опитайте отново, когато приключи.",

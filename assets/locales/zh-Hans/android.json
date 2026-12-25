@@ -287,6 +287,7 @@
   "phase.check": "正在查找最新版本…",
   "volume.use": "保存到 ~/Android",
   "volume.hint": "Android 应用保存的下载、照片、视频、音乐和文稿会直接进入 ~/Android，不产生副本。获准查看文件的 Android 应用可以读取你放在那里的内容。",
+  "volume.stays": "已在 ~/Android 中的内容会留在那里，Android 会在其 LordOS 文件夹中显示。新文件会留在 Android 自己的存储空间。",
   "volume.title": "Android 正保存到自己的存储空间",
   "volume.moving": "正在将 Android 的文件移到 ~/Android：{percent}%",
   "volume.off.mapfail": "此磁盘无法将文件夹借给 Android（加密或网络上的个人文件夹不支持），因此应用会保存到 Android 自己的存储空间。",

@@ -221,12 +221,10 @@ eq('volume: the switch, the first start and what ~/Android\'s own notice tells: 
   M.volumeNotice('on', 'off lost', 'off lost'), M.volumeNotice('', 'off mapfail', 'off mapfail'), M.volumeNotice('moving 3', 'on', 'on')], [null, null, null, null, null]);
 eq('volume: Settings\' note', [M.volumeNote({ st: { running: true, volume: 'moving 9' }, on: true }), M.volumeNote({ st: { running: true, volume: 'off move' }, on: true }),
   M.volumeNote({ st: { running: true, volume: 'off move' }, on: false }), M.volumeNote({ st: { running: true, volume: 'off choice' }, on: true }),
-  M.volumeNote({ st: { running: false, volume: 'off move' }, on: true }), M.volumeNote()], [{ moving: 9 }, { key: 'android.volume.off.move' }, null, null, null, null]);
+  M.volumeNote({ st: { running: false, volume: 'off move' }, on: true }), M.volumeNote()], [{ moving: 9 }, { key: 'android.volume.off.move' }, { key: 'android.volume.stays' }, null, null, null]);
 eq('volume: the restart is offered when the switch says something else', [['on', true], ['on', false], ['off choice', true], ['off choice', false], ['off space', true], ['moving 3', false], ['', false]]
   .map(([volume, on]) => M.volumeRestartNeeded({ st: { running: true, volume }, on })), [false, true, true, false, false, false, false]);
-eq('volume: the start word', [M.startArgOf({ volume: true }), M.startArgOf({ gpu: 'renderD129', volume: true, set: { tz: 'UTC' } }), M.startArgOf({ volume: false }), M.startArgOf({ volume: 'on' })],
-  ['volume=on', 'gpu=renderD129 tz=UTC volume=on', '', '']);
-eq('volume: left out for an older root helper', M.startRetryArg('gpu=renderD129 volume=on', { code: 'admin.invalidArgument' }), 'gpu=renderD129');
+eq('volume: never in the start argument (root\'s record, android-volume)', [M.startArgOf({ volume: true }), M.startArgOf({ gpu: 'renderD129', volume: true, set: { tz: 'UTC' } })], ['', 'gpu=renderD129 tz=UTC']);
 {
   // an app opened while the files are being moved: the wait goes on however long that takes, then counts from there
   let w = M.launchWaitStart(0), r = null;

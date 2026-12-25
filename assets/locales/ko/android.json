@@ -287,6 +287,7 @@
   "phase.check": "최신 버전을 찾는 중…",
   "volume.use": "~/Android에 저장",
   "volume.hint": "Android 앱이 저장하는 다운로드, 사진, 비디오, 음악, 문서는 복사본 없이 바로 ~/Android로 들어갑니다. 파일을 볼 수 있도록 허용된 Android 앱은 그곳에 둔 파일을 읽을 수 있습니다.",
+  "volume.stays": "이미 ~/Android에 있는 파일은 그대로 있으며 Android의 LordOS 폴더에 표시됩니다. 새 파일은 Android 자체 저장 공간에 저장됩니다.",
   "volume.title": "Android가 자체 저장 공간에 저장함",
   "volume.moving": "Android 파일을 ~/Android로 이동하는 중: {percent}%",
   "volume.off.mapfail": "이 디스크는 폴더를 Android에 빌려줄 수 없어(암호화되었거나 네트워크에 있는 홈 폴더는 불가능) 앱이 Android 자체 저장 공간에 저장합니다.",

@@ -287,6 +287,7 @@
   "phase.check": "Đang tìm phiên bản mới nhất…",
   "volume.use": "Lưu vào ~/Android",
   "volume.hint": "Tệp tải về, ảnh, video, nhạc và tài liệu mà ứng dụng Android lưu sẽ vào thẳng ~/Android, không tạo bản sao. Các ứng dụng Android được phép xem tệp có thể đọc những gì bạn đặt ở đó.",
+  "volume.stays": "Những gì đã có trong ~/Android vẫn ở đó: Android hiển thị chúng trong thư mục LordOS. Tệp mới nằm trong bộ nhớ riêng của Android.",
   "volume.title": "Android đang lưu vào bộ nhớ riêng",
   "volume.moving": "Đang chuyển tệp của Android vào ~/Android: {percent}%",
   "volume.off.mapfail": "Ổ đĩa này không thể cho Android mượn thư mục (thư mục nhà được mã hóa hoặc nằm trên mạng thì không thể), nên các ứng dụng lưu vào bộ nhớ riêng của Android.",

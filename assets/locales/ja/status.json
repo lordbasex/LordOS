@@ -196,6 +196,8 @@
   "android.thawed": "Android を再開しました",
   "android.micOn": "Android はマイクを使えます",
   "android.micOff": "Android はマイクを使えません",
+  "android.volumeOn": "Android の次回起動時から、アプリは ~/Android に保存します",
+  "android.volumeOff": "次回起動時から、アプリは Android 自体のストレージに保存します",
   "android.removed": "Android を削除しました",
   "android.microgOn": "microG はオンです。Android の起動時に適用されます",
   "android.microgOff": "microG はオフです。Android の起動時に適用されます",

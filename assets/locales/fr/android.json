@@ -288,6 +288,7 @@
   "phase.check": "Recherche de la dernière version…",
   "volume.use": "Enregistrer dans ~/Android",
   "volume.hint": "Les téléchargements, photos, vidéos, musiques et documents enregistrés par les applications Android vont directement dans ~/Android, sans copie. Les applications Android autorisées à voir les fichiers peuvent lire ce que vous y mettez.",
+  "volume.stays": "Ce qui est déjà dans ~/Android y reste : Android le montre dans son dossier LordOS. Les nouveaux fichiers restent dans le stockage propre d'Android.",
   "volume.title": "Android enregistre dans son propre stockage",
   "volume.moving": "Déplacement des fichiers d'Android vers ~/Android : {percent} %",
   "volume.off.mapfail": "Ce disque ne peut pas prêter ses dossiers à Android (les dossiers personnels chiffrés ou en réseau ne le peuvent pas) : les applications enregistrent dans le stockage propre d'Android.",

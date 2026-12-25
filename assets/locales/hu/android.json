@@ -288,6 +288,7 @@
   "phase.check": "A legújabb verzió keresése…",
   "volume.use": "Mentés ide: ~/Android",
   "volume.hint": "Az Android-alkalmazások által mentett letöltések, fotók, videók, zenék és dokumentumok másolatok nélkül, egyenesen a ~/Android mappába kerülnek. A fájlok megtekintésére jogosult Android-alkalmazások el tudják olvasni, amit oda teszel.",
+  "volume.stays": "Ami már a ~/Android mappában van, ott marad: az Android a LordOS mappájában mutatja. Az új fájlok az Android saját tárhelyén maradnak.",
   "volume.title": "Az Android a saját tárhelyére ment",
   "volume.moving": "Az Android fájljainak áthelyezése ide: ~/Android, {percent}%",
   "volume.off.mapfail": "Ez a lemez nem tudja kölcsönadni a mappáit az Androidnak (a titkosított és a hálózati saját mappák nem tudják), ezért az alkalmazások az Android saját tárhelyére mentenek.",

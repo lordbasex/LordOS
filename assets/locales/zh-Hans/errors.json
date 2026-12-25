@@ -1087,6 +1087,7 @@
   "android.stopFailed": "无法停止 Android",
   "android.freezeFailed": "无法暂停或恢复 Android",
   "android.micFailed": "无法更改 Android 的麦克风设置",
+  "android.volumeFailed": "无法更改 Android 应用的保存位置",
   "android.othersRunning": "这台电脑上的其他人正在使用 Android",
   "android.removeFailed": "无法移除 Android 的数据",
   "android.pkgBusy": "另一个程序正在安装或移除软件。没有移除任何内容：请在它完成后重试。",

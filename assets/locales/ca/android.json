@@ -288,6 +288,7 @@
   "phase.check": "S'està cercant la darrera versió…",
   "volume.use": "Desa a ~/Android",
   "volume.hint": "Les baixades, fotos, vídeos, música i documents que desen les aplicacions d'Android van directament a ~/Android, sense còpies. Les aplicacions d'Android amb permís per veure fitxers poden llegir el que hi posis.",
+  "volume.stays": "El que ja és a ~/Android s'hi queda: Android ho mostra a la carpeta LordOS. Els fitxers nous queden a l'emmagatzematge propi d'Android.",
   "volume.title": "Android desa al seu propi emmagatzematge",
   "volume.moving": "S'estan movent els fitxers d'Android a ~/Android: {percent} %",
   "volume.off.mapfail": "Aquest disc no pot deixar les seves carpetes a Android (les carpetes personals xifrades o de xarxa no poden), així que les aplicacions desen a l'emmagatzematge propi d'Android.",

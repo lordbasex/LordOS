@@ -205,6 +205,8 @@
   "android.thawed": "Το Android συνεχίζει",
   "android.micOn": "Το Android μπορεί να χρησιμοποιεί το μικρόφωνο",
   "android.micOff": "Το Android δεν μπορεί να χρησιμοποιεί το μικρόφωνο",
+  "android.volumeOn": "Οι εφαρμογές Android θα αποθηκεύουν στο ~/Android από την επόμενη εκκίνηση του Android",
+  "android.volumeOff": "Οι εφαρμογές Android θα αποθηκεύουν στον δικό του χώρο του Android από την επόμενη εκκίνηση",
   "android.removed": "Το Android αφαιρέθηκε",
   "android.microgOn": "Το microG είναι ενεργοποιημένο· ισχύει όταν ξεκινά το Android",
   "android.microgOff": "Το microG είναι απενεργοποιημένο· ισχύει όταν ξεκινά το Android",

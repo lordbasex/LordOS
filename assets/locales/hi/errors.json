@@ -1088,6 +1088,7 @@
   "android.stopFailed": "Android बंद नहीं हो सका",
   "android.freezeFailed": "Android रोका या फिर से शुरू नहीं किया जा सका",
   "android.micFailed": "Android की माइक्रोफ़ोन सेटिंग बदली नहीं जा सकी",
+  "android.volumeFailed": "Android ऐप कहाँ सहेजते हैं, यह बदला नहीं जा सका",
   "android.othersRunning": "इस कंप्यूटर पर कोई और Android इस्तेमाल कर रहा है",
   "android.removeFailed": "Android का डेटा हटाया नहीं जा सका",
   "android.pkgBusy": "कोई दूसरा प्रोग्राम सॉफ़्टवेयर इंस्टॉल कर रहा है या हटा रहा है। कुछ नहीं हटाया गया: उसके पूरा होने पर फिर से कोशिश करें।",

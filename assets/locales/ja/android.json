@@ -287,6 +287,7 @@
   "phase.check": "最新バージョンを確認中…",
   "volume.use": "~/Androidに保存",
   "volume.hint": "Androidアプリが保存するダウンロード、写真、ビデオ、音楽、書類は、コピーを作らずそのまま~/Androidに入ります。ファイルを見ることを許可されたAndroidアプリは、そこに置いたものを読み取れます。",
+  "volume.stays": "すでに~/Androidにあるものはそのまま残り、AndroidではLordOSフォルダに表示されます。新しいファイルはAndroid自体のストレージに保存されます。",
   "volume.title": "Androidは自身のストレージに保存しています",
   "volume.moving": "Androidのファイルを~/Androidに移動中: {percent}%",
   "volume.off.mapfail": "このディスクはフォルダをAndroidに貸せないため（暗号化されたホームフォルダやネットワーク上のホームフォルダではできません）、アプリはAndroid自身のストレージに保存します。",

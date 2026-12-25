@@ -17,6 +17,8 @@
  *                 launch_failed=<package> <unix seconds>, droida_launchfail_parse), else null; only while running
  *     volume      whether the folders Android apps save in are the ones of ~/Android (droida_volume): "on", "moving <percent>",
  *                 "off <why>", or "" (stopped, an older lord-droid); volumeSupported: the installed lord-droid can do it
+ *     volumeWanted  the person's choice, on unless root keeps their "off" (/var/lib/lordos/android/.<uid>.volume-off,
+ *                 written only by the admin helper's android-volume; read here, never written)
  *     net         whether Android has its network: "on", "starting", "off" (its network process ended: none until the
  *                 next start), or "" (stopped, or an older lord-droid)
  *     microgSupported  the installed lord-droid can run microG's switch (its "lord-droid-caps:" line)
@@ -190,6 +192,7 @@ static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     char volume[24] = "";
     if (running) droida_volume(uid, volume);
     JS_SetPropertyStr(c, o, "volume", JS_NewString(c, volume));
+    JS_SetPropertyStr(c, o, "volumeWanted", JS_NewBool(c, droida_volume_wanted(uid)));
     JS_SetPropertyStr(c, o, "volumeSupported", JS_NewBool(c, volume_supported()));
     char render[16] = "", id[128] = "";
     if (running) droida_render(uid, render);

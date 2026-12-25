@@ -1089,6 +1089,7 @@
   "android.stopFailed": "Android nu a putut fi oprit",
   "android.freezeFailed": "Android nu a putut fi pus în pauză sau reluat",
   "android.micFailed": "Setarea microfonului Android nu a putut fi schimbată",
+  "android.volumeFailed": "Locul în care salvează aplicațiile Android nu a putut fi schimbat",
   "android.othersRunning": "O altă persoană de pe acest computer folosește Android",
   "android.removeFailed": "Datele Android nu au putut fi eliminate",
   "android.pkgBusy": "Alt program instalează sau elimină software. Nu s-a eliminat nimic: încearcă din nou când termină.",

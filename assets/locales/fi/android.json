@@ -288,6 +288,7 @@
   "phase.check": "Etsitään uusinta versiota…",
   "volume.use": "Tallenna kansioon ~/Android",
   "volume.hint": "Android-appien tallentamat lataukset, kuvat, videot, musiikki ja dokumentit menevät suoraan kansioon ~/Android ilman kopioita. Android-apit, jotka saavat nähdä tiedostoja, voivat lukea sinne laittamasi tiedostot.",
+  "volume.stays": "Se, mikä on jo kansiossa ~/Android, pysyy siellä: Android näyttää sen LordOS-kansiossaan. Uudet tiedostot jäävät Androidin omaan tallennustilaan.",
   "volume.title": "Android tallentaa omaan tallennustilaansa",
   "volume.moving": "Siirretään Androidin tiedostoja kansioon ~/Android: {percent} %",
   "volume.off.mapfail": "Tämä levy ei voi lainata kansioitaan Androidille (salatut ja verkossa olevat kotikansiot eivät voi), joten apit tallentavat Androidin omaan tallennustilaan.",

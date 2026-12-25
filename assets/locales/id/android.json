@@ -287,6 +287,7 @@
   "phase.check": "Mencari versi terbaru…",
   "volume.use": "Simpan di ~/Android",
   "volume.hint": "Unduhan, foto, video, musik, dan dokumen yang disimpan app Android langsung masuk ke ~/Android, tanpa salinan. App Android yang diizinkan melihat file dapat membaca apa yang Anda taruh di sana.",
+  "volume.stays": "Yang sudah ada di ~/Android tetap di sana: Android menampilkannya di folder LordOS. File baru tetap di penyimpanan Android sendiri.",
   "volume.title": "Android menyimpan di penyimpanannya sendiri",
   "volume.moving": "Memindahkan file Android ke ~/Android: {percent}%",
   "volume.off.mapfail": "Disk ini tidak dapat meminjamkan foldernya ke Android (folder home terenkripsi dan di jaringan tidak bisa), jadi app menyimpan di penyimpanan Android sendiri.",

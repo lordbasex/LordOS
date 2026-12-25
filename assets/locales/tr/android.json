@@ -288,6 +288,7 @@
   "phase.check": "En yeni sürüm aranıyor…",
   "volume.use": "~/Android klasörüne kaydet",
   "volume.hint": "Android uygulamalarının kaydettiği indirmeler, fotoğraflar, videolar, müzikler ve belgeler kopya olmadan doğrudan ~/Android klasörüne gider. Dosyaları görmesine izin verilen Android uygulamaları oraya koyduklarınızı okuyabilir.",
+  "volume.stays": "~/Android klasöründe olanlar orada kalır: Android bunları LordOS klasöründe gösterir. Yeni dosyalar Android'in kendi depolama alanında kalır.",
   "volume.title": "Android kendi depolama alanına kaydediyor",
   "volume.moving": "Android dosyaları ~/Android klasörüne taşınıyor: %{percent}",
   "volume.off.mapfail": "Bu disk klasörlerini Android'e ödünç veremiyor (şifreli ve ağdaki ev klasörleri veremez), bu yüzden uygulamalar Android'in kendi depolama alanına kaydediyor.",

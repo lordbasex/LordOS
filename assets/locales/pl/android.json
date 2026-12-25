@@ -289,6 +289,7 @@
   "phase.check": "Szukanie najnowszej wersji…",
   "volume.use": "Zapisuj w ~/Android",
   "volume.hint": "Pobrane pliki, zdjęcia, filmy, muzyka i dokumenty zapisywane przez aplikacje Androida trafiają prosto do ~/Android, bez kopii. Aplikacje Androida, które mogą widzieć pliki, mogą odczytać to, co tam umieścisz.",
+  "volume.stays": "To, co już jest w ~/Android, zostaje tam: Android pokazuje to w folderze LordOS. Nowe pliki zostają w pamięci samego Androida.",
   "volume.title": "Android zapisuje we własnej pamięci",
   "volume.moving": "Przenoszenie plików Androida do ~/Android: {percent}%",
   "volume.off.mapfail": "Ten dysk nie może udostępnić swoich folderów Androidowi (zaszyfrowane i sieciowe foldery domowe nie mogą), więc aplikacje zapisują we własnej pamięci Androida.",

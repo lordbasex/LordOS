@@ -70,17 +70,21 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     "name (2)"), the dates stay, and each original is deleted only once the new one is on the disk. A stop or a power cut in the middle
     loses nothing: the next start goes on. An app opened meanwhile waits, and Settings says how far it is.
   - **Never shared:** Android's `Android` folder, with each app's own data (WhatsApp's chats and backups), nor anything else of the home folder.
-  - **What it opens:** an Android app allowed to see files reads what the person puts in those seven folders, as on a phone. A switch in
-    Settings → Android → Shared folder turns it off for the next start (on by default; the person's only, never an AI agent's): files
-    stay where they are.
+  - **What Android apps can read** doesn't grow: one allowed to see files already read the whole of `~/Android`. What is new is that apps
+    save there, and find it at the usual paths.
+  - **A switch** in Settings → Android → Shared folder, on by default, for the next start. Off, nothing is moved back, deleted or copied:
+    what is in `~/Android` stays, Android shows it in its LordOS folder, and new files stay in Android's own storage. Settings says so.
+    The choice is the person's, never an AI agent's, and root keeps it: `android-volume on|off` writes or removes
+    `/var/lib/lordos/android/.<uid>.volume-off`, `android-start` reads it itself and takes no word for it, and a record that isn't as
+    root writes it counts as off. Removing Android's data, and removing the account, clear it once the data is gone.
   - **When it can't be** (an encrypted or network home folder that Linux can't lend this way, no room for the move, one of the folders is a
     link…), apps save in Android as before, and a notice and Settings say why.
   - **Removing Android never deletes `~/Android`.** The question now adds that what is only in Android's own storage is deleted.
   - While Android runs, Files doesn't rename, move or delete one of those seven folders (their contents, freely).
   - **Limit:** Android's file picker shows a file added from LordOS at once; galleries and the photo picker, after Android's next start.
-  - It needs a `lordos-bridge-android` that can (its `volume` word), not published yet; with an older one nothing changes. Nothing new for
-    root on LordOS's side but one word of `android-start`, `volume=on`. Tests: `build/droid-admin-test`, `build/fsops-test`,
-    `tests/android_sys_model_test.mjs`, `tests/android_remove_scene.mjs`.
+  - It needs a `lordos-bridge-android` that can (its `volume` word), not published yet; with an older one nothing changes. Tests:
+    `build/droid-admin-test`, `build/fsops-test`, `tests/android_sys_model_test.mjs`, `tests/android_volume_hands_scene.mjs`,
+    `tests/android_remove_scene.mjs`.
 
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →

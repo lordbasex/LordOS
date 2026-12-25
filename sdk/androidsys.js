@@ -38,7 +38,7 @@
 //   androidGpuPlan() / setAndroidGpu(choice) / retryAndroidGpu()   the graphics card Android draws on: what the next start
 //                               gives it, the person's choice ('card' | 'cpu'), and a card that failed tried again
 //                               (androidgpumodel.js, docs/ANDROID-GPU.md)
-//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], microgPush, gpu, gpuFailed, gpuTry, volume }
+//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], microgPush, gpu, gpuFailed, gpuTry }
 //   carryMicChoice()            hands an older version's saved microphone choice (settings migration 12) to root once
 //                               (android-mic on), at the desktop's start
 //   startAndroidSys()           the lifecycle (windows → freeze → stop) and the menu bar item (androidstatus.jsx)
@@ -61,7 +61,7 @@ import { firewall } from './monitor.js';
 import { refuseAgentInput } from './handsdeny.js';
 
 export const ANDROID_PACKAGE = 'lordos-bridge-android';
-const EMPTY = { known: false, offered: false, installed: false, images: false, data: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', volume: '', volumeSupported: false, net: '', ready: false, androidBusy: '', microg: false, microgSupported: false, version: null, render: '', gpu: null, imageId: '', busy: null, error: null };
+const EMPTY = { known: false, offered: false, installed: false, images: false, data: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', volume: '', volumeSupported: false, volumeWanted: false, net: '', ready: false, androidBusy: '', microg: false, microgSupported: false, version: null, render: '', gpu: null, imageId: '', busy: null, error: null };
 export const androidSys = createStore({ ...EMPTY });
 
 const native = () => (typeof lord !== 'undefined' && lord.android && typeof lord.android.state === 'function' ? lord.android : null);
@@ -89,7 +89,7 @@ export function refreshAndroidSys() {
   const cur = androidSys.get();
   const next = { ...cur, known: read, offered: !!st.installed || storeOffered(), installed: !!st.installed, images: !!st.images, data: st.data === true, running: !!st.running, frozen: !!st.frozen,
     memoryMiB: Number(st.memoryMiB) || 0, tasks: Number(st.tasks) || 0, shared: typeof st.shared === 'string' ? st.shared : '', net: androidNetOf(st.net),
-    volume: st.running ? androidVolumeOf(st.volume) : '', volumeSupported: st.volumeSupported === true,
+    volume: st.running ? androidVolumeOf(st.volume) : '', volumeSupported: st.volumeSupported === true, volumeWanted: st.volumeWanted === true,
     // the launcher is up (never frozen before), and what Android itself says it is busy with (lord-droid's busy=)
     ready: st.ready === true, androidBusy: st.busy === 'install' ? 'install' : '',
     microg: st.microg === true, microgSupported: st.microgSupported === true, mic: st.mic === true,
@@ -124,11 +124,10 @@ export function refreshAndroidSys() {
 
 export function androidPrefs(s = settings.get()) {
   const a = (s && s.android) || {};
-  // the microphone choice is root's (android-mic, X28; lord.android.state().mic), never a setting
+  // the microphone choice is root's (android-mic, X28; lord.android.state().mic), never a setting; so is whether apps
+  // save in ~/Android (android-volume; volumeWanted)
   return { idleMinutes: idleMinutesOf(a.idleMinutes), background: backgroundList(a.background), stopOnClose: backgroundList(a.stopOnClose),
-    microgPush: a.microgPush === true, gpu: androidGpuChoice(a.gpu), gpuFailed: gpuMark(a.gpuFailed), gpuTry: gpuMark(a.gpuTry),
-    // the folders Android apps save in are ~/Android's: on unless the person turned it off (setAndroidVolume)
-    volume: a.volume !== false };
+    microgPush: a.microgPush === true, gpu: androidGpuChoice(a.gpu), gpuFailed: gpuMark(a.gpuFailed), gpuTry: gpuMark(a.gpuTry) };
 }
 export function setAndroidPrefs(patch) {
   settings.set((s) => ({ ...s, android: { ...androidPrefs(s), ...patch } }));
@@ -243,7 +242,7 @@ function apply(ev) {
 function startArg(gpu) {
   let set = {};
   try { set = androidSettingsNow(); } catch (e) { set = {}; }
-  return startArgOf({ set, gpu, volume: androidPrefs().volume });
+  return startArgOf({ set, gpu });
 }
 const askStart = (arg) => admin.run('android-start', arg, null, { quiet: true })
   // refused as an invalid argument with the language or time zone in it: a root helper older than this bundle; once
@@ -454,12 +453,13 @@ export function setAndroidMic(on) {
   return admin.run('android-mic', on ? 'on' : 'off').finally(refreshAndroidSys);
 }
 
-// the person's "Save in ~/Android" switch (Settings → Android, handsDeny 'never'): what they keep in those folders is
-// readable by every Android app allowed to see files, so never an AI agent's input. For the next start.
+// the person's "Save in ~/Android" switch (Settings → Android, handsDeny 'never'): what apps save there is
+// readable by every Android app allowed to see files, so never an AI agent's input. The choice is root's
+// (android-volume saves it and android-start reads it itself), so no setting and no start argument turns it back on. For
+// the next start; no file is moved or deleted by the switch.
 export function setAndroidVolume(on) {
   if (agentInput()) return Promise.reject(codeError(refuseAgentInput('person-only')));
-  setAndroidPrefs({ volume: on !== false });
-  return Promise.resolve();
+  return admin.run('android-volume', on ? 'on' : 'off').finally(refreshAndroidSys);
 }
 
 // X28 (2026-12-21): a microphone choice an older version saved in settings.android.mic is handed to root once, at the

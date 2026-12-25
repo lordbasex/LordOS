@@ -288,6 +288,7 @@
   "phase.check": "Neueste Version wird gesucht…",
   "volume.use": "In ~/Android sichern",
   "volume.hint": "Downloads, Fotos, Videos, Musik und Dokumente, die Android-Apps sichern, landen direkt in ~/Android, ohne Kopien. Android-Apps, die Dateien sehen dürfen, können lesen, was du dort ablegst.",
+  "volume.stays": "Was schon in ~/Android liegt, bleibt dort: Android zeigt es im Ordner LordOS. Neue Dateien bleiben im eigenen Speicher von Android.",
   "volume.title": "Android sichert im eigenen Speicher",
   "volume.moving": "Android-Dateien werden nach ~/Android bewegt: {percent} %",
   "volume.off.mapfail": "Dieses Laufwerk kann seine Ordner nicht an Android verleihen (verschlüsselte Benutzerordner und solche im Netzwerk können das nicht), daher sichern Apps im eigenen Speicher von Android.",

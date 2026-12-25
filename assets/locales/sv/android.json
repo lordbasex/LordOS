@@ -288,6 +288,7 @@
   "phase.check": "Letar efter den senaste versionen…",
   "volume.use": "Spara i ~/Android",
   "volume.hint": "Hämtningar, bilder, videor, musik och dokument som Android-appar sparar hamnar direkt i ~/Android, utan kopior. Android-appar som får se filer kan läsa det du lägger där.",
+  "volume.stays": "Det som redan finns i ~/Android stannar där: Android visar det i sin mapp LordOS. Nya filer stannar i Androids eget lagringsutrymme.",
   "volume.title": "Android sparar i sitt eget lagringsutrymme",
   "volume.moving": "Flyttar Androids filer till ~/Android: {percent} %",
   "volume.off.mapfail": "Den här disken kan inte låna ut sina mappar till Android (krypterade hemmappar och hemmappar på nätverket kan inte det), så appar sparar i Androids eget lagringsutrymme.",

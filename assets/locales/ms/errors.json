@@ -1087,6 +1087,7 @@
   "android.stopFailed": "Android tidak dapat dihentikan",
   "android.freezeFailed": "Android tidak dapat dijeda atau disambung semula",
   "android.micFailed": "Tetapan mikrofon Android tidak dapat diubah",
+  "android.volumeFailed": "Tempat aplikasi Android menyimpan tidak dapat diubah",
   "android.othersRunning": "Orang lain di komputer ini sedang menggunakan Android",
   "android.removeFailed": "Data Android tidak dapat dibuang",
   "android.pkgBusy": "Program lain sedang memasang atau membuang perisian. Tiada apa-apa dibuang: cuba lagi apabila ia selesai.",
