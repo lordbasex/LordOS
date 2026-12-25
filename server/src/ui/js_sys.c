@@ -1042,11 +1042,18 @@ static JSValue f_ime_reset(JSContext *c, JSValueConst this_val, int argc, JSValu
     return JS_UNDEFINED;
 }
 
+/* lord.ime.info() → { engine, dictionary, problem, file }: problem is '' or what was wrong with a dictionary file of this
+ * method, 'big' | 'bad' (not used) | 'order' (used in part), and file its path */
 static JSValue f_ime_info(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
     JSValue o = JS_NewObject(c);
     JS_SetPropertyStr(c, o, "engine", JS_NewString(c, ime_current()));
     JS_SetPropertyStr(c, o, "dictionary", JS_NewString(c, ime_dict_path()));
+    static const char *const problems[] = { "", "big", "bad", "order" };
+    const char *file;
+    int p = ime_dict_problem(&file);
+    JS_SetPropertyStr(c, o, "problem", JS_NewString(c, problems[p]));
+    JS_SetPropertyStr(c, o, "file", JS_NewString(c, file));
     return o;
 }
 

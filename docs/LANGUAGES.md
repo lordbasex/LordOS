@@ -568,7 +568,22 @@ sources in **Settings → Keyboard → Input Methods**; the bar button (한, あ
 | Simplified Chinese (pinyin) | letters → candidates by frequency: the whole phrase, **initial-letter abbreviations** (`zg` → 这个/中国, `bjdx` → 北京大学, also `zhg`), phrases that start with what was typed (`zhongg` → 中国, 中国人) and those covering the beginning (the rest stays in composition); 1–9 or Space pick; − = turn the page; Enter leaves the letters | `rime-data-pinyin-simp` (65,000 characters and phrases) |
 
 The Debian language pack for Japanese or Chinese also installs its dictionary (and the CJK
-fonts). A custom dictionary can be put in `~/.local/share/lordos/ime/`.
+fonts).
+
+**Your own dictionary** goes in `~/.local/share/lordos/ime/`, with the name of the one it replaces: `SKK-JISYO.L`
+(SKK format, EUC-JP) or `pinyin_simp.dict.yaml` (Rime). It is read when the method is first used in the session, whole, however
+many entries it has, up to 64 MB (4 bytes of memory per SKK entry, besides the file). Only one file is read, so it should hold the standard
+one too. To add names, places and stations to Japanese, with Debian's `skkdic-extra` and `skktools`:
+
+```sh
+cd /usr/share/skk
+skkdic-expr2 SKK-JISYO.L + SKK-JISYO.jinmei + SKK-JISYO.geo + SKK-JISYO.station + SKK-JISYO.propernoun \
+  > ~/.local/share/lordos/ime/SKK-JISYO.L        # 302,364 entries, 8 MB
+```
+
+Settings → Keyboard says when a dictionary isn't used (over 64 MB, not readable, not in the format; the computer's one is
+used instead) or is used only in part (entries out of order or repeated, as when files are put together with `cat`): `lord.ime.info()`,
+`problem` and `file`. Checked by `build/ime-dict-test`.
 
 Composition only happens when a text field or a terminal has focus: otherwise keys pass through
 as-is and app shortcuts keep working. With Ctrl/Alt/❖ whatever is pending is committed and the

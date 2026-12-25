@@ -30,4 +30,12 @@ const ImeState *ime_state(void);
 int  ime_changed(void);                     /* the state changed since the last query */
 const char *ime_dict_path(void);            /* loaded dictionary ("" if none) */
 
+/* What was wrong with a dictionary file of the engine in use (GitHub #646): the first one that wasn't used, or not
+ * whole. The next file (the computer's) takes the place of one that is too big or bad. */
+enum { IME_DICT_OK,
+       IME_DICT_BIG,        /* over 64 MB: not used */
+       IME_DICT_BAD,        /* can't be read, isn't an SKK dictionary in EUC-JP or a Rime one, or no memory: not used */
+       IME_DICT_ORDER };    /* SKK entries out of order or repeated: used, but the search misses some */
+int  ime_dict_problem(const char **file);   /* one of the above; file: its path, "" if none */
+
 #endif

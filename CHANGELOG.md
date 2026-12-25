@@ -125,6 +125,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Japanese: a large dictionary of your own no longer loses words** (#646). LordOS read only the first 262,144 entries of
+  `~/.local/share/lordos/ime/SKK-JISYO.L` and dropped the rest without saying so. The dictionaries SKK recommends, merged,
+  have 302,364: 横浜, 和歌山市 and 稚内 were among the ones lost. All of the file is read now, up to 64 MB. The same for a
+  Pinyin dictionary of over 131,072 entries. Settings → Keyboard now says when a dictionary isn't used (too large, not
+  readable, another format) or when some of its words can't be found (entries out of order or repeated). If yours can't be
+  used, the computer's is, instead of none. The dictionary LordOS installs was always read whole.
 - **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
   sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
   Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty

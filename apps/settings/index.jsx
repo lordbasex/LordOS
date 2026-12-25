@@ -429,6 +429,8 @@ function Keyboard() {
   // layouts' footer says them too, not only the input methods'
   const [keyA, keyB] = shortcutWords('nextKeyboard');
   const switchKeys = { a: keyA, b: keyB };
+  const dict = keyboard.active()?.ime ? keyboard.dictionaryProblem() : null;
+  const dictText = { big: 'settings.ime.dictBig', bad: 'settings.ime.dictBad', order: 'settings.ime.dictOrder' };
   return (
     <Stack>
       <Section title={tr('settings.kb.layouts')} footer={mine.length > 1 ? tr('settings.kb.hintSeveral', switchKeys) : tr('settings.kb.hint')}>
@@ -452,6 +454,7 @@ function Keyboard() {
         ))}
       </Section>
       {keyboard.active()?.ime && keyboard.missingDictionary() && <Note tone="warn">{tr('settings.ime.noDict')}</Note>}
+      {dict && <Note tone="warn">{tr(dictText[dict.problem], { file: dict.file })}</Note>}
       <Section title={tr('settings.osk.title')} footer={tr('settings.osk.hint')}>
         <Actions style={{ paddingVertical: spacing.s }}>
           <Button small label={tr('settings.osk.show')} onClick={() => osk.show()} />
