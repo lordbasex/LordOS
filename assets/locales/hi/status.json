@@ -205,6 +205,8 @@
   "android.thawed": "Android फिर से चालू हुआ",
   "android.micOn": "Android माइक्रोफ़ोन इस्तेमाल कर सकता है",
   "android.micOff": "Android माइक्रोफ़ोन इस्तेमाल नहीं कर सकता",
+  "android.cameraLent": "Android को कैमरा दिखता है",
+  "android.cameraReturned": "Android को अब कैमरा नहीं दिखता",
   "android.removed": "Android हटा दिया गया",
   "android.microgOn": "microG चालू है; यह Android शुरू होने पर लागू होता है",
   "android.microgOff": "microG बंद है; यह Android शुरू होने पर लागू होता है",

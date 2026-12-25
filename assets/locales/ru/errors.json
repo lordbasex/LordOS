@@ -1089,6 +1089,7 @@
   "android.stopFailed": "Не удалось остановить Android",
   "android.freezeFailed": "Не удалось приостановить или возобновить Android",
   "android.micFailed": "Не удалось изменить настройку микрофона Android",
+  "android.cameraFailed": "Не удалось передать камеру Android. Выключите и снова включите этот параметр.",
   "android.othersRunning": "Android использует другой человек на этом компьютере",
   "android.removeFailed": "Не удалось удалить данные Android",
   "android.pkgBusy": "Другая программа устанавливает или удаляет программы. Ничего не удалено: попробуйте снова, когда она закончит.",

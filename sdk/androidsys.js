@@ -38,7 +38,7 @@
 //   androidGpuPlan() / setAndroidGpu(choice) / retryAndroidGpu()   the graphics card Android draws on: what the next start
 //                               gives it, the person's choice ('card' | 'cpu'), and a card that failed tried again
 //                               (androidgpumodel.js, docs/ANDROID-GPU.md)
-//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], microgPush, gpu, gpuFailed, gpuTry }
+//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], microgPush, gpu, gpuFailed, gpuTry, camera }
 //   carryMicChoice()            hands an older version's saved microphone choice (settings migration 12) to root once
 //                               (android-mic on), at the desktop's start
 //   startAndroidSys()           the lifecycle (windows → freeze → stop) and the menu bar item (androidstatus.jsx)
@@ -59,6 +59,7 @@ import { t } from './i18n.js';
 import { codeError } from './errors.js';
 import { firewall } from './monitor.js';
 import { refuseAgentInput } from './handsdeny.js';
+import { cameraName } from './androidcammodel.js';
 
 export const ANDROID_PACKAGE = 'lordos-bridge-android';
 const EMPTY = { known: false, offered: false, installed: false, images: false, data: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', net: '', ready: false, androidBusy: '', microg: false, microgSupported: false, version: null, render: '', gpu: null, imageId: '', busy: null, error: null };
@@ -122,7 +123,8 @@ export function androidPrefs(s = settings.get()) {
   const a = (s && s.android) || {};
   // the microphone choice is root's (android-mic, X28; lord.android.state().mic), never a setting
   return { idleMinutes: idleMinutesOf(a.idleMinutes), background: backgroundList(a.background), stopOnClose: backgroundList(a.stopOnClose),
-    microgPush: a.microgPush === true, gpu: androidGpuChoice(a.gpu), gpuFailed: gpuMark(a.gpuFailed), gpuTry: gpuMark(a.gpuTry) };
+    microgPush: a.microgPush === true, gpu: androidGpuChoice(a.gpu), gpuFailed: gpuMark(a.gpuFailed), gpuTry: gpuMark(a.gpuTry),
+    camera: cameraName(a.camera) };                 // which of the computer's cameras Android gets, '' the first (androidcam.js)
 }
 export function setAndroidPrefs(patch) {
   settings.set((s) => ({ ...s, android: { ...androidPrefs(s), ...patch } }));
@@ -349,7 +351,7 @@ async function gpuBack(g) {
 // or the shell is answering a call made for one (Hands' open_app and open_path run their launch inside agentTurn)
 let agentTurns = 0;
 export function agentTurn(fn) { agentTurns++; try { return fn(); } finally { agentTurns--; } }
-const agentInput = () => { if (agentTurns > 0) return true; try { return typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && lord.hands.injecting() === true; } catch (e) { return false; } };
+export const agentInput = () => { if (agentTurns > 0) return true; try { return typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && lord.hands.injecting() === true; } catch (e) { return false; } };
 // whether the input being handled now is an AI agent's (a launch's watcher remembers it: a pause met later is woken
 // only for the person's own launch, since waking Android is an administrator action refused to an agent)
 export const androidLaunchByAgent = () => agentInput();
@@ -525,6 +527,8 @@ export async function removeAndroid(all, { wait: pause = wait } = {}) {
       const names = androidRemoveNames((n) => planOf({ remove: n }).ok === true, ANDROID_PACKAGE);
       if (names.length) await removePackages(names, pause);
     }
+    // the next Android starts without the camera, as without the microphone (root's choice, cleared by android-remove)
+    try { lord.perms.set('android', 'camera', 'ask'); } catch (e) { /* no Android, no camera */ }
     life = initial();
     busy(null);
   } catch (e) { busy(null, e); throw e; } finally { refreshAndroidSys(); }

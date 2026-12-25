@@ -18,6 +18,8 @@ HDR=server/src/media/mstudiohub.h
 NR=$(sed -n 's/^#define STUDIO_LOOPBACK_DEV "\/dev\/video\([0-9]*\)".*/\1/p' "$HDR")
 CARD=$(sed -n 's/^#define STUDIO_LOOPBACK_CARD "\(.*\)".*/\1/p' "$HDR")
 OBSNR=$(sed -n 's/^#define STUDIO_OBS_DEV "\/dev\/video\([0-9]*\)".*/\1/p' "$HDR")
+ANDCARD=$(sed -n 's/^#define DROIDCAM_CARD "\(.*\)".*/\1/p' server/src/media/droidcamhub.h)      # "<card> <uid>", docs/ANDROID-CAMERA.md
+ANDCONF=$(sed -n 's/^#define DROIDCAM_CONF "\(.*\)".*/\1/p' server/src/media/droidcamhub.h)
 OBSCARD=$(sed -n 's/^#define STUDIO_OBS_CARD "\(.*\)".*/\1/p' "$HDR")
 
 # a copy of a postinst run against a fake /sys and /etc, with a modprobe that only records its arguments:
@@ -33,7 +35,7 @@ run_postinst() {
     PATH="$C/bin:$PATH" sh "$C/postinst" "$@" 2>/dev/null
 }
 # fake state: <case folder> <loaded 0|1> <our device there 0|1, or 2 with 0.8.9.5's quoted labels> <OBS's device there
-# 0|1> <refcnt>, and the conffile
+# 0|1, or 2 with Android's devices too> <refcnt>, and the conffile
 fake_sys() {
     C=$1
     rm -rf "$C/sys" "$C/etc"
@@ -42,7 +44,8 @@ fake_sys() {
     if [ "$2" = 1 ]; then mkdir -p "$C/sys/module/v4l2loopback"; echo "$5" > "$C/sys/module/v4l2loopback/refcnt"; fi
     if [ "$3" = 1 ]; then mkdir -p "$C/sys/class/video4linux/video$NR"; echo "$CARD" > "$C/sys/class/video4linux/video$NR/name"; fi
     if [ "$3" = 2 ]; then mkdir -p "$C/sys/class/video4linux/video$NR"; echo "$CARD\"" > "$C/sys/class/video4linux/video$NR/name"; fi
-    if [ "$4" = 1 ]; then
+    if [ "$4" = 2 ]; then mkdir -p "$C/sys/class/video4linux/video54"; echo "$ANDCARD 1003" > "$C/sys/class/video4linux/video54/name"; fi
+    if [ "$4" -ge 1 ]; then
         mkdir -p "$C/sys/class/video4linux/video$OBSNR"
         if [ "$3" = 2 ]; then echo "\"$OBSCARD" > "$C/sys/class/video4linux/video$OBSNR/name"; else echo "$OBSCARD" > "$C/sys/class/video4linux/video$OBSNR/name"; fi
     fi
@@ -64,12 +67,15 @@ for A in amd64 arm64; do
     check "only the two configuration files and the copyright ($FILES)" \
         '[ "$FILES" = "./etc/modprobe.d/lordos-studio.conf ./etc/modules-load.d/lordos-studio.conf ./usr/share/doc/lordos-studio-camera/copyright " ]'
     OPT=$(grep '^options' "$X/etc/modprobe.d/lordos-studio.conf")
-    check "two devices, video_nr=$NR,$OBSNR: ours as lord-server expects, then OBS's" 'echo "$OPT" | grep -q "devices=2 video_nr=$NR,$OBSNR "'
+    check "six devices, video_nr=$NR,$OBSNR first: ours as lord-server expects, then OBS's, then Android's four" 'echo "$OPT" | grep -q "devices=6 video_nr=$NR,$OBSNR,51,52,53,54 "'
     # the kernel (lib/cmdline.c next_arg) strips only the quotes around a whole value, then module_param_array splits it
     # at the commas: card_label="A","B" gives «A"» and «"B» (0.8.9.5's bug); one quoted value gives A and B
-    check "card_label \"$CARD,$OBSCARD\": one quoted value (ours as lord-server checks)" 'echo "$OPT" | grep -q "card_label=\"$CARD,$OBSCARD\" "'
+    check "card_label: one quoted value (ours and Android's as lord-server checks them)" \
+        'echo "$OPT" | grep -q "card_label=\"$CARD,$OBSCARD,$ANDCARD 1000,$ANDCARD 1001,$ANDCARD 1002,$ANDCARD 1003\" "'
+    check "lord-server reads this file when an Android device is missing" '[ "$ANDCONF" = /etc/modprobe.d/lordos-studio.conf ]'
+    check "no more devices than the module takes (8)" '[ "$(echo "$OPT" | sed "s/.*devices=\([0-9]*\) .*/\1/")" -le 8 ]'
     check "no quote inside a value (\",\" would end up in the labels)" '! echo "$OPT" | grep -q "\",\""'
-    check "exclusive_caps=1,1 (browsers list each only while something writes it)" 'echo "$OPT" | grep -q " exclusive_caps=1,1 "'
+    check "exclusive_caps for all six (browsers list each only while something writes it)" 'echo "$OPT" | grep -q " exclusive_caps=1,1,1,1,1,1 "'
     check "OBS's device sorts before ours (OBS takes the first idle loopback in version order)" '[ "$OBSNR" -lt "$NR" ]'
     check "nothing else in modprobe.d (no install or remove commands)" '[ "$(grep -v "^#" "$X/etc/modprobe.d/lordos-studio.conf" | grep -c .)" = 1 ]'
     check "modules-load.d loads v4l2loopback only" '[ "$(grep -v "^#" "$X/etc/modules-load.d/lordos-studio.conf")" = v4l2loopback ]'
@@ -85,8 +91,12 @@ for A in amd64 arm64; do
     check "update from one device, unused: reloads it" '[ "$(tr "\n" "|" < "$C/calls")" = "-r v4l2loopback|v4l2loopback|" ]'
     fake_sys "$C" 1 1 0 1; run_postinst "$X/DEBIAN/postinst" "$C" configure 0.8.9.4
     check "update from one device, in use: leaves it (next restart)" '[ ! -s "$C/calls" ]'
-    fake_sys "$C" 1 1 1 0; run_postinst "$X/DEBIAN/postinst" "$C" configure 0.8.9.4
-    check "update with both devices already there: nothing" '[ ! -s "$C/calls" ]'
+    fake_sys "$C" 1 1 1 0; run_postinst "$X/DEBIAN/postinst" "$C" configure 0.8.10.4
+    check "update from two devices, unused: reloads it (Android's appear)" '[ "$(tr "\n" "|" < "$C/calls")" = "-r v4l2loopback|v4l2loopback|" ]'
+    fake_sys "$C" 1 1 1 1; run_postinst "$X/DEBIAN/postinst" "$C" configure 0.8.10.4
+    check "update from two devices, in use: leaves it (next restart)" '[ ! -s "$C/calls" ]'
+    fake_sys "$C" 1 1 2 0; run_postinst "$X/DEBIAN/postinst" "$C" configure 0.8.10.5
+    check "update with all six already there: nothing" '[ ! -s "$C/calls" ]'
     fake_sys "$C" 1 2 1 0; run_postinst "$X/DEBIAN/postinst" "$C" configure 0.8.9.5
     check "update from 0.8.9.5's quoted labels, unused: reloads it" '[ "$(tr "\n" "|" < "$C/calls")" = "-r v4l2loopback|v4l2loopback|" ]'
     fake_sys "$C" 1 2 1 1; run_postinst "$X/DEBIAN/postinst" "$C" configure 0.8.9.5
@@ -98,7 +108,7 @@ for A in amd64 arm64; do
     check "a v4l2loopback someone else loaded (no LordOS Studio device): left alone" '[ ! -s "$C/calls" ]'
     fake_sys "$C" 1 1 0 0; run_postinst "$X/DEBIAN/postinst" "$C" configure
     check "loaded, first install (no old version): left alone" '[ ! -s "$C/calls" ]'
-    fake_sys "$C" 1 1 0 0; sed -i "s/devices=2/devices=1/" "$C/etc/modprobe.d/lordos-studio.conf"; run_postinst "$X/DEBIAN/postinst" "$C" configure 0.8.9.4
+    fake_sys "$C" 1 1 0 0; sed -i "s/devices=6/devices=1/" "$C/etc/modprobe.d/lordos-studio.conf"; run_postinst "$X/DEBIAN/postinst" "$C" configure 0.8.9.4
     check "update, the person kept an edited one-device file: left alone" '[ ! -s "$C/calls" ]'
     fake_sys "$C" 1 1 0 0; run_postinst "$X/DEBIAN/postinst" "$C" abort-upgrade 0.8.9.4
     check "anything but configure: nothing" '[ ! -s "$C/calls" ]'

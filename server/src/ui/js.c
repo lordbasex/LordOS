@@ -70,6 +70,7 @@
 #include "js_android.h"
 #include "js_androidstore.h"
 #include "js_droidsys.h"
+#include "js_droidcam.h"
 #include "js_help.h"
 #include "js_voice.h"
 #include "js_spell.h"
@@ -1164,6 +1165,7 @@ static void session_context(void) {
     js_android_register(ctx, lord);    /* lord.android: Files' "Share with an Android app" (droid/droidshare.h, S4/S6) */
     js_androidstore_register(ctx, lord);   /* lord.android.store.*: the Store's Android section (js_androidstore.c) */
     js_droidsys_register(ctx, lord);   /* lord.android.state(): the person's Android (droid/droid_admin.h, AGENTS.md "Android") */
+    js_droidcam_register(ctx, lord);     /* lord.android.camera: the camera for Android apps (media/mdroidcam.c) */
     js_help_register(ctx, lord);       /* lord.help (Help) and lord.time.zoneOffset (Clock, tzif.c) */
     js_hw_register(ctx, lord);         /* lord.display/power/bt/mime/timedate (Settings, src/hw) */
     js_voice_register(ctx, lord);      /* lord.voice: reading text aloud through lord-say (tts/speak.c, docs/VOICE.md) */

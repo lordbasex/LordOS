@@ -20,6 +20,7 @@
 #include "../secret/secuse.h"
 #include "../media/media_int.h"
 #include "../media/mstudio.h"
+#include "../media/mdroidcam.h"
 #include "ui.h"
 #include "../media/proto.h"
 #include "../gpu/gpu.h"
@@ -311,7 +312,7 @@ static JSValue f_close(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     MediaSrc *s = argc ? media_src_get(arg_id(c, argv[0])) : NULL;
     /* LordOS Studio's loopback writer belongs to the session (media/mstudio.c): the popover lets go of its preview
      * with lord.studio.endPreview() instead */
-    if (s && !mstudio_is_hub(s->id)) media_src_close(s);
+    if (s && !mstudio_is_hub(s->id) && !mdroidcam_is_writer(s->id)) media_src_close(s);
     return JS_UNDEFINED;
 }
 

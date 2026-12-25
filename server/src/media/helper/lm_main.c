@@ -114,6 +114,7 @@ int main(int argc, char **argv) {
         while (want-- > 0 && st_k < MP_MAX_FDS && fds[st_k] >= 0) st_render[st_nrender++] = fds[st_k++];
         if (st_nrender) ioctls |= SANDBOX_IOCTL_DRM | SANDBOX_IOCTL_DMABUF;
     }
+    if (m.v[0] == MK_DROIDCAM) ioctls |= SANDBOX_IOCTL_V4L2;    /* the loopback, and the camera lord-server sends later */
     if (m.v[0] == MK_CAMERA) ioctls |= (fds[0] >= 0 ? SANDBOX_IOCTL_V4L2 : 0) | (fds[1] >= 0 ? SANDBOX_IOCTL_DRM | SANDBOX_IOCTL_DMABUF : 0);
     /* The Pi 5's HEVC decoder: the Raspberry Pi FFmpeg opens these by path, so only here is /dev reachable, and only
      * the two exact files of that decoder, found from sysfs before the sandbox. */
@@ -169,6 +170,9 @@ int main(int argc, char **argv) {
     case MK_STREAM: lm_stream(payload, st_ring, st_render, st_nrender); break;
     case MK_VBENCH: lm_vbench(payload); break;
     case MK_LIVE: lm_live(payload, fds[0], fds[1]); break;
+#ifdef LM_DROIDCAM
+    case MK_DROIDCAM: lm_droidcam(payload, fds[0]); break;
+#endif
 #ifdef LM_NET
     case MK_M3U: ls_m3u(payload); break;
 #endif

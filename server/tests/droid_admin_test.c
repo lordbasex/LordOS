@@ -722,6 +722,47 @@ int main(void) {
     droid_act_mic(&me, "off", 3);
     CHECK(said_is("OK android.micOff") && droida_mic(1000) == 0, "mic off");
 
+    /* ---- X19: the camera (android-camera lend|return): only the running Android's own launcher, only two words ---- */
+    CHECK(droida_camera_arg("lend", 4) == 1 && droida_camera_arg("return", 6) == 0, "camera words");
+    static const char *const no_cam[] = { "", "on", "off", "Lend", "lend ", " lend", "lend\n", "lend 1000", "lend /dev/video0", "return /dev/video0",
+        "1000 lend", "--uid 0 lend", "/dev/video0", "lendreturn", "return\tx", NULL };
+    for (int i = 0; no_cam[i]; i++) {
+        clear();
+        droid_act_camera(&me, no_cam[i], strlen(no_cam[i]));
+        CHECK(droida_camera_arg(no_cam[i], strlen(no_cam[i])) < 0 && said_is("ERR admin.invalidArgument") && !ran[0], "camera '%s' runs nothing", no_cam[i]);
+    }
+    CHECK(droida_camera_arg("lend\0x", 6) < 0 && droida_camera_arg(NULL, 0) < 0, "camera: a NUL inside, no argument: refused");
+    clear();
+    droid_act_camera(&me, "lend", 4);
+    CHECK(said_is("ERR android.notRunning") && !ran[0], "camera lend while stopped: %s", said);
+    droid_act_start(&me, "", 0);
+    clear();
+    droid_act_camera(&me, "lend", 4);
+    CHECK(said_is("OK android.cameraLent") && !strcmp(ran, DROIDA_PROG " camera 1000 lend\n"), "lend: this person's Android, and nothing else on the command line: %s", ran);
+    clear();
+    droid_act_camera(&me, "return", 6);
+    CHECK(said_is("OK android.cameraReturned") && !strcmp(ran, DROIDA_PROG " camera 1000 return\n"), "return: %s", ran);
+    clear();
+    droid_act_camera(&nobody, "lend", 4);
+    CHECK(said_is("ERR android.badPerson") && !ran[0], "camera uid range");
+    chmod(DROIDA_PROG, 0775);
+    clear();
+    droid_act_camera(&me, "lend", 4);
+    CHECK(said_is("ERR android.cameraFailed") && !ran[0], "a launcher that isn't root's alone is never run: %s", said);
+    chmod(DROIDA_PROG, 0755);
+    droid_act_freeze(&me, "on", 2);
+    clear();
+    droid_act_camera(&me, "lend", 4);
+    CHECK(said_is("ERR android.cameraFailed") && !ran[0], "nothing is lent to a paused Android: %s", said);
+    clear();
+    droid_act_camera(&me, "return", 6);
+    CHECK(said_is("OK android.cameraReturned"), "but it is taken back from one: %s", said);
+    droid_act_freeze(&me, "off", 3);
+    droid_act_stop(&me, "", 0);
+    sh("mkdir -p " D "/cap && printf 'usage\nlord-droid-caps: microg camera app-stop\n' > " D "/cap/cam && printf 'lord-droid: lend camera failed\n' > " D "/cap/cam6 && "
+       "printf 'lord-droid-caps: microg cameras xcamera\n' > " D "/cap/camno");
+    CHECK(droida_prog_camera(D "/cap/cam") && droida_prog_camera(D "/cap/cam6") && !droida_prog_camera(D "/cap/camno") && !droida_prog_camera(D "/cap/nothere"), "which lord-droid has the command");
+
     /* ---- M7: microG, the choice saved root-side and read by android-start itself ---- */
     char mgn[32];
     CHECK(droida_microg_name(1000, mgn, sizeof mgn) == 0 && !strcmp(mgn, ".1000.microg"), "microg name");

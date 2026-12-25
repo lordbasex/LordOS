@@ -205,6 +205,8 @@
   "android.thawed": "Android se reanudó",
   "android.micOn": "Android puede usar el micrófono",
   "android.micOff": "Android no puede usar el micrófono",
+  "android.cameraLent": "Android ve la cámara",
+  "android.cameraReturned": "Android ya no ve la cámara",
   "android.removed": "Android se quitó",
   "android.microgOn": "microG está activado; se aplica cuando Android arranca",
   "android.microgOff": "microG está desactivado; se aplica cuando Android arranca",

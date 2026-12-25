@@ -17,6 +17,7 @@ import {
   admin, useSettings, fs, useLauncherApps, launchApp, direction, formatBytes, useSystemInfo,
   androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, androidTurnOnSize, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
   ANDROID_IDLE_CHOICES, androidVersionLabel, microgAvailable, setMicrog, microgLeftoversNow, restartAndroid,
+  androidCamera, refreshAndroidCamera, setAndroidCamera, chooseAndroidCamera, androidCameraNote, androidCameraChoices, useCameras,
   androidNetRow, androidGpuPlan, setAndroidGpu, retryAndroidGpu, gpuInUse, gpuNote, gpuRestartNeeded,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
@@ -26,6 +27,46 @@ const homeDir = () => { try { return lord.fs.home(); } catch (e) { return ''; } 
 // a path reads left to right in every language, at the row's start
 const exists = (p) => { try { return !!fs.stat(p); } catch (e) { return false; } };
 const pathStyle = () => ({ direction: 'ltr', textAlign: direction() === 'rtl' ? 'right' : 'left' });
+
+// The camera for Android apps (sdk/androidcam.js, docs/ANDROID-CAMERA.md): the switch (the camera permission of
+// "android", off until the person turns it on, 'never' for Hands), what is going on under it, and which camera
+function AndroidCameraRows({ running }) {
+  const { t: tr } = useLocale();
+  const cam = useStore(androidCamera);
+  const [err, setErr] = useState(null);
+  useEffect(() => { refreshAndroidCamera(); }, [running]);
+  const on = cam.why !== 'off';
+  const set = (p) => { setErr(null); p.catch((e) => setErr({ ok: false, text: errorText(e) })); };
+  const note = androidCameraNote(cam, { lendFailed: cam.lendFailed });
+  return (
+    <>
+      <SettingRow label={tr('android.camera.label')} hint={tr('android.camera.hint')} handsFinal>
+        <Toggle small handsDeny="never" on={on} onChange={(v) => set(setAndroidCamera(v))} />
+      </SettingRow>
+      {on ? <AndroidCameraPick chosen={cam.chosen} set={set} /> : null}
+      {note ? <Note>{tr(note.key, note.params)}</Note> : null}
+      {note && note.get ? (
+        <Actions style={{ paddingVertical: spacing.s }}>
+          <Button small label={tr('android.camera.get')} onClick={() => wm.open('store', { args: { page: 'lordos', native: 'studioCamera', nonce: Date.now() } })} />
+        </Actions>
+      ) : null}
+      {err ? <Message msg={err} /> : null}
+    </>
+  );
+}
+
+// its own component: listing the cameras wakes them, so only while the switch is on; nothing to choose with only one
+function AndroidCameraPick({ chosen, set }) {
+  const { t: tr } = useLocale();
+  const choices = androidCameraChoices(useCameras(), chosen);
+  if (choices.length < 3 && !chosen) return null;
+  return (
+    <SettingRow label={tr('android.camera.which')}>
+      <PopUp final value={chosen} onChange={(v) => set(chooseAndroidCamera(v))}
+        options={choices.map((c) => [c.value, c.label || tr('android.camera.first')])} />
+    </SettingRow>
+  );
+}
 
 export function AndroidSettings() {
   const { t: tr } = useLocale();
@@ -237,6 +278,7 @@ export function AndroidSettings() {
             <Toggle small handsDeny="never" on={st.mic} onChange={(v) => setAndroidMic(v).catch((e) => setMsg({ ok: false, text: errorText(e), at: 'mic' }))} />
           </SettingRow>
           {answer('mic')}
+          <AndroidCameraRows running={st.running} />
         </Section>
       ) : null}
       {on && (st.microg || microgAvailable()) ? (

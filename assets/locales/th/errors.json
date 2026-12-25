@@ -1087,6 +1087,7 @@
   "android.stopFailed": "หยุด Android ไม่ได้",
   "android.freezeFailed": "หยุด Android ชั่วคราวหรือทำต่อไม่ได้",
   "android.micFailed": "เปลี่ยนการตั้งค่าไมโครโฟนของ Android ไม่ได้",
+  "android.cameraFailed": "ให้กล้องกับ Android ไม่สำเร็จ ปิดแล้วเปิดตัวเลือกนี้ใหม่",
   "android.othersRunning": "มีคนอื่นในคอมพิวเตอร์นี้กำลังใช้ Android",
   "android.removeFailed": "เอาข้อมูลของ Android ออกไม่ได้",
   "android.pkgBusy": "มีโปรแกรมอื่นกำลังติดตั้งหรือเอาซอฟต์แวร์ออก ยังไม่ได้เอาอะไรออก: ลองอีกครั้งเมื่อโปรแกรมนั้นเสร็จ",

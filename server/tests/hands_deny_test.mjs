@@ -663,6 +663,13 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('Settings → Android: the microphone switch is never an agent\'s', /<Toggle small handsDeny="never" on=\{st\.mic\} onChange=\{\(v\) => setAndroidMic\(v\)/.test(page));
   yes('setAndroidMic refuses an agent\'s input before it asks root, and saves nothing itself', /export function setAndroidMic\(on\) \{\n  if \(agentInput\(\)\) return Promise\.reject\(codeError\(refuseAgentInput\('person-only'\)\)\);\n  return admin\.run\('android-mic', on \? 'on' : 'off'\)/.test(sys) && !/mic: !!on/.test(sys));
 }
+// (X23) so is the camera for Android apps, and lord-server refuses the permission itself (js_sec.c f_perm_set)
+{
+  const page = readFileSync(`${root}apps/settings/Android.jsx`, 'utf8'), cam = readFileSync(`${root}sdk/androidcam.js`, 'utf8'), sec = readFileSync(`${root}server/src/ui/js_sec.c`, 'utf8');
+  yes('Settings → Android: the camera switch is never an agent\'s', /<Toggle small handsDeny="never" on=\{on\} onChange=\{\(v\) => set\(setAndroidCamera\(v\)\)\}/.test(page));
+  yes('setAndroidCamera refuses an agent\'s input before the permission changes', /export function setAndroidCamera\(on\) \{\n  if \(on && agentInput\(\)\) return Promise\.reject\(codeError\(refuseAgentInput\('person-only'\)\)\);/.test(cam));
+  yes('lord.perms.set of Android\'s camera is refused natively for an agent\'s input', /int droidcam = named && p == PERM_CAMERA && !strcmp\(app, DROIDCAM_APP\);\s+if \(droidcam && hands_capture_on_refused\(perm_get\(app, PERM_CAMERA\) == PERM_ALLOW, ns == PERM_ALLOW, js_run_origin\(\)\)\)/.test(sec));
+}
 {
   // safes (docs/ENCRYPTED-DISKS.md): every sheet, the closed rows, ⏏ and the menu's rows are the person's at every level
   const src = (f) => readFileSync(`${root}${f}`, 'utf8');
