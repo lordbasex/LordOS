@@ -19,6 +19,8 @@ Para escribir en idiomas con muchos caracteres, LordOS trae métodos de entrada 
 
 - **Coreano** (한): las letras se arman en sílabas mientras escribís.
 - **Japonés** (あ, SKK): escribís en romaji; Espacio convierte a kanji y Enter confirma.
+  Recuerda la última palabra que elegiste para una lectura y la ofrece primera. La lista queda en esta computadora; podés
+  desactivarlo, u olvidar las palabras, en [Ajustes › Teclado](settings:keyboard).
 - **Chino** (拼, pinyin): escribís el pinyin y elegís el carácter con los números.
 
 Se agregan igual que una distribución, en Ajustes → Teclado. Funcionan en todas las apps de

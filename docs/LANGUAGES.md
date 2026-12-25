@@ -585,6 +585,26 @@ Settings → Keyboard says when a dictionary isn't used (over 64 MB, not readabl
 used instead) or is used only in part (entries out of order or repeated, as when files are put together with `cat`): `lord.ime.info()`,
 `problem` and `file`. Checked by `build/ime-dict-test`.
 
+**Words you chose (Japanese).** The word chosen last for a reading is offered first the next time (`server/src/imelearn.c`). A word
+with okurigana goes by its stem: after choosing 描く, 描き comes first too. Endings and particles (です, は) stay first in hiragana, and
+the word chosen goes right after. Choosing the dictionary's own first word again ends it. Shift+arrows (where words split) aren't
+remembered.
+
+- **What is kept:** only choices that differ from the dictionary's first one, as lines `reading<TAB>word`, in
+  `~/.local/share/lordos/ime/learned` (0600), at most 4,096, the least recently used leaving first, readings of up to 23 kana.
+  Text typed and not converted is never kept. The file only changes the order of what the dictionary offers: a word that isn't in the
+  dictionary is ignored.
+- **Where it stays:** `lord.fs` can't write it (`fsprotect.h`), and Backups leaves it out.
+- **What is never remembered:** password fields don't compose at all; a password being shown, or a program asking for one in the
+  Terminal, uses the words and adds none; a Linux app's field marked as password, PIN, hidden or sensitive (what GTK sends
+  for a private one, and `lord-web` for a page's password field) doesn't compose; keys typed by an AI agent; the login screen and isolated apps. Once a safe has been open in the
+  session, new words are kept in memory until it ends and never written, as with the clipboard's history. lord-server decides it when each word is confirmed (`ime_words_limit`), so what changed while the
+  field kept the focus counts. One case can't be seen: a web page whose script turns the field being typed in into a password one,
+  which WebKit doesn't say until the field takes the focus again.
+- **Settings → Keyboard** has the switch (`settings.imeWords`, on; off, the words are neither used nor added) and Forget Learned Words.
+
+Checked by `build/ime-learn-test` and `server/tests/ime_model_test.mjs`.
+
 Composition only happens when a text field or a terminal has focus: otherwise keys pass through
 as-is and app shortcuts keep working. With Ctrl/Alt/❖ whatever is pending is committed and the
 key passes through. Committed text arrives as a key that types that text, so any app receives it
@@ -596,8 +616,9 @@ GTK 4 field) the composition goes to the app
 instead, which draws it in place, and the finished text arrives as text, not as keys; the candidate
 window opens at the app's caret. Password fields never compose. See `WAYLAND.md`, "Input methods".
 
-For a custom text field: `ime.attach(token, () => ({ x, y, h }), { inline })` when taking focus
-and `ime.detach(token)` when losing it; `useIme()` gives `{ preedit, candidates, selected }`.
+For a custom text field: `ime.attach(token, () => ({ x, y, h }), { inline, words })` when taking focus
+and `ime.detach(token)` when losing it (`words: 'keep'` for an ordinary field, `'use'` for one that holds something private; without it
+the words chosen are neither used nor remembered); `useIme()` gives `{ preedit, candidates, selected }`.
 
 Japanese segmentation uses the dictionary and rules, not a statistical model like Mozc: on the
 phrase bank in `server/tests/ime-ja.txt` it gets 16 of 18 right (the two errors need to know

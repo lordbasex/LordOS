@@ -730,6 +730,10 @@ export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, on
   const [, redraw] = useState(0);
   const secureRef = useRef(secure);
   secureRef.current = secure;
+  // a password shown in the clear (secure off for now, or secret): the input method remembers no word of it
+  const privateRef = useRef(false);
+  privateRef.current = privateRef.current || !!secure || !!secret;
+  const imeSync = useRef(null);
   const [revealed, setRevealed] = useState(false);     // the eye: the password shown for now
   const shownRef = useRef(false);
   shownRef.current = !!secure && revealed;
@@ -777,9 +781,10 @@ export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, on
       hadFocus.current = focused === token;
       if (left) { try { latest.current?.onBlur?.(); } catch (e) { /* the field's owner */ } }
       if (focused !== token) setRevealed((r) => revealAfter(r, 'blur'));    // the eye closes with the focus
-      if (focused === token && !secureRef.current) ime.attach(token, caretRect, { inline: true }); else ime.detach(token);
+      if (focused === token && !secureRef.current) ime.attach(token, caretRect, { inline: true, words: privateRef.current ? 'use' : 'keep' }); else ime.detach(token);
     };
     focusSubs.add(sync);
+    imeSync.current = sync;
     carets.set(token, caretRect);
     handlers.set(token, (e) => {
       const p = latest.current;
@@ -825,6 +830,8 @@ export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, on
     const offUp = addListener('pointerup', () => { if (pressing.current) { pressing.current = false; publish(); } });
     return () => { offMove(); offUp(); if (order) order.splice(order.indexOf(token), 1); focusSubs.delete(sync); handlers.delete(token); carets.delete(token); boxes.delete(token); ime.detach(token); if (focused === token) setFocus(null); };
   }, []);
+  // a field that turns into a password one, or stops being it, while it has the focus: the input method goes or comes then
+  useEffect(() => { if (focused === token) imeSync.current?.(); }, [!!secure, !!secret]);
   // Caps Lock comes with every key (runtime/keymap.js); a password field with focus follows it for its hint
   useEffect(() => {
     if (!secure || !isFocused) return undefined;
@@ -1140,7 +1147,7 @@ export function TextArea({ value, onChange, placeholder, onCancel, style, size =
     const caretRect = () => { if (!caret.current) return null; const [x, y, , h] = lord.getLayout(caret.current.id); return { x, y, h }; };
     const sync = () => {
       setIsFocused(focused === token);
-      if (focused === token) ime.attach(token, caretRect, { inline: true }); else ime.detach(token);
+      if (focused === token) ime.attach(token, caretRect, { inline: true, words: 'keep' }); else ime.detach(token);
     };
     focusSubs.add(sync);
     carets.set(token, caretRect);

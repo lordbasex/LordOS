@@ -114,6 +114,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Changed
 
+- **Japanese: the word you chose comes first the next time** (#537). The input method remembers the word last chosen for each
+  reading, also with other endings: after 描く, 描き comes first too. Particles and endings stay in hiragana, with the word chosen right
+  after. The list stays on this computer (a file only you can read, at most 4,096 words, not in Backups), and apps can't change it through
+  LordOS. Nothing is remembered from password fields, from a program asking for a password in the Terminal, from a Linux app's
+  private fields, or from an AI agent's typing. Once a safe has been open, new words last until you sign out. Settings → Keyboard has a
+  switch and Forget Learned Words.
 - **The Imager's GitHub workflow pins its actions by commit**, as the hardware report's already did (#635). No published download has
   come from that workflow: they are built in the container of docs/IMAGER.md.
 
@@ -131,6 +137,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   Pinyin dictionary of over 131,072 entries. Settings → Keyboard now says when a dictionary isn't used (too large, not
   readable, another format) or when some of its words can't be found (entries out of order or repeated). If yours can't be
   used, the computer's is, instead of none. The dictionary LordOS installs was always read whole.
+- **Web apps: a page's password field is a password field for LordOS too.** `lord-web` presented it as ordinary text, so with the
+  Japanese, Chinese or Korean input method on, a password was composed and its candidates were shown in the clear. Now its keys go
+  straight to the page. LordOS's rule that an AI agent doesn't type in a field that says it is a password one applies there too.
+- **A text field that turns into a password one while it has the focus leaves the input method at once**, not the next time it is used.
 - **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
   sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
   Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty

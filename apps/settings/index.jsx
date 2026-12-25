@@ -10,7 +10,7 @@ import {
   spacing, typeScale, registerDockActions, hasTouchpad, errorText, wm, Segmented, osk, handsEvent,
   restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers, preferredLanguages, setPreferredLanguages, LANGUAGE_NAMES, LanguagePicker, Overlay, regionOf, localeOf, regionLabel, uiLanguageName, compareNames,
   useSidebar, SidebarToggle, SidebarOverlay, battery, deviceList, SkinRegion, useSkin, useSkinned, openUrl, direction,
-  DenyView, settings, useLauncherApps, shortAppName, loginAppItems, withoutLoginApp } from '@lordos/sdk';
+  DenyView, ConfirmDialog, WindowSheet, formatNumber, ime, settings, useLauncherApps, shortAppName, loginAppItems, withoutLoginApp } from '@lordos/sdk';
 import { settingsViewModel } from './skinmodel.js';
 import { LANGUAGE_REQUEST_URL, followRegion, shippedCount, positionOf, canRemove, canPromote, canMove, promoted, moved, removed, added } from './langmodel.js';
 import { pageEvent, searchEvent } from './handseventsmodel.js';
@@ -394,10 +394,12 @@ function ShortcutsList() {
 }
 
 function Keyboard() {
+  const t = useTheme();
   const { t: tr, lang } = useLocale();
   const [s, set] = useSettings();
   const [sample, setSample] = useState('');
   const [adding, setAdding] = useState(false);
+  const [forgetting, setForgetting] = useState(false);
   const all = keyboard.list();
   const mine = keyboard.configured();
   const nameOf = (k) => {
@@ -453,6 +455,23 @@ function Keyboard() {
           </SettingRow>
         ))}
       </Section>
+      {mine.some((x) => x.ime === 'kana') && (
+        <Section title={tr('settings.ime.kana')} footer={tr('settings.ime.learnHint')}>
+          <SettingRow label={tr('settings.ime.learn')}>
+            <Toggle small on={s.imeWords !== false} onChange={(v) => set({ imeWords: v })} />
+          </SettingRow>
+          <SettingRow label={tr('settings.ime.learned')}>
+            <Text style={{ fontSize: typeScale.body, color: t.textDim }}>{formatNumber(ime.words())}</Text>
+            <Button small label={tr('settings.ime.forget')} disabled={!ime.words()} onClick={() => setForgetting(true)} />
+          </SettingRow>
+        </Section>
+      )}
+      {forgetting ? (
+        <WindowSheet>{(area) => (
+          <ConfirmDialog area={area} destructive title={tr('settings.ime.forget')} detail={tr('settings.ime.forgetAsk')} okLabel={tr('settings.ime.forget')}
+            onOk={() => { ime.forgetWords(); setForgetting(false); }} onCancel={() => setForgetting(false)} />
+        )}</WindowSheet>
+      ) : null}
       {keyboard.active()?.ime && keyboard.missingDictionary() && <Note tone="warn">{tr('settings.ime.noDict')}</Note>}
       {dict && <Note tone="warn">{tr(dictText[dict.problem], { file: dict.file })}</Note>}
       <Section title={tr('settings.osk.title')} footer={tr('settings.osk.hint')}>

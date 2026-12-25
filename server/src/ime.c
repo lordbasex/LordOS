@@ -14,8 +14,12 @@
  *
  * Dictionaries are only loaded when the method is activated. The person's own, in ~/.local/share/lordos/ime/, comes
  * before the computer's; its index is as long as the file needs (GitHub #646), and one that can't be used, or only in
- * part, is said (ime_dict_problem). */
+ * part, is said (ime_dict_problem).
+ *
+ * The word chosen last for a reading is offered first the next time (GitHub #537; imelearn.c), where the field with focus
+ * lets it: ime_learn. */
 #include "ime.h"
+#include "imelearn.h"
 
 #include <ctype.h>
 #include <fcntl.h>
@@ -484,7 +488,8 @@ static int skk_cands(const uint8_t *l, size_t kl, const char *suffix, char (*lis
 
 #define MAX_SEG 24
 #define SEG_CAND 24
-typedef struct { int start, len, okuri, sel, ncand; char cand[SEG_CAND][96]; } Seg;
+/* dict_first: where the dictionary's first candidate is (1 behind a word chosen before); -1 for an ending or a particle */
+typedef struct { int start, len, okuri, sel, ncand, dict_first; char cand[SEG_CAND][96]; } Seg;
 static Seg segs[MAX_SEG];
 static int nseg, fseg;
 static uint32_t kcp[160];
@@ -635,8 +640,66 @@ static void segment_from(int from) {
     if (nseg == MAX_SEG && segs[nseg - 1].start + segs[nseg - 1].len < nk) segs[nseg - 1].len = nk - segs[nseg - 1].start;
 }
 
+/* --- the words chosen before (imelearn.h) --- */
+static int (*learn_limit)(void);
+static int learn_mode, agent_key, agent_text;       /* agent_text: an agent's key is part of the text being composed */
+
+/* What a segment is remembered by. A word with okurigana goes by its stem, as SKK writes it ("かk" → 書), so choosing 書く
+ * also puts 書き first; stem is then its reading and suf its ending (else "" and suf ""). whole: the segment as it is read,
+ * for a word with okurigana chosen in another form (カク). */
+static void learn_keys(const Seg *s, char key[400], char suf[8], char whole[400]) {
+    suf[0] = whole[0] = 0;
+    kana_sub(s->start, s->len, key, 384);
+    if (s->okuri == 1) {
+        snprintf(whole, 400, "=%s", key);
+        kana_sub(s->start, s->len - 1, key, 384);
+        kana_sub(s->start + s->len - 1, 1, suf, 8);
+    }
+    char l[2] = { s->okuri == 1 ? okuri_letter(kcp[s->start + s->len - 1]) : s->okuri == 3 ? 'r' : 0, 0 };
+    append(key, 400, l);
+}
+
+/* The candidate chosen last goes first, or right after the hiragana of an ending or a particle: は is hardly ever 葉. Only
+ * one the dictionary offers now: nothing is added. */
+static void learned_first(Seg *s, int plain_first) {
+    s->dict_first = plain_first ? -1 : 0;
+    if (learn_mode == IME_LEARN_OFF) return;
+    char key[400], suf[8], whole[400], want[IMEL_WORD + 8];
+    learn_keys(s, key, suf, whole);
+    const char *w = whole[0] ? imelearn_get(whole) : NULL;
+    if (w) snprintf(want, sizeof want, "%s", w);
+    else if ((w = imelearn_get(key))) snprintf(want, sizeof want, "%s%s", w, suf);
+    else return;
+    int to = plain_first, i = to;
+    while (i < s->ncand && strcmp(s->cand[i], want)) i++;
+    if (i >= s->ncand || i == to) return;
+    char c[96];
+    memcpy(c, s->cand[i], sizeof c);
+    memmove(s->cand[to + 1], s->cand[to], sizeof c * (size_t)(i - to));
+    memcpy(s->cand[to], c, sizeof c);
+    if (!plain_first) s->dict_first = 1;
+}
+
+/* A segment's choice, when it is committed. The dictionary's own first one isn't written down: it only ends what was
+ * remembered for that reading. */
+static void learn_choice(const Seg *s, int mode) {
+    if (mode < IME_LEARN_SESSION || agent_text) return;
+    if (s->sel == 0 && s->dict_first <= 0) return;
+    int keep = mode == IME_LEARN_KEEP;
+    char key[400], suf[8], whole[400], word[96];
+    learn_keys(s, key, suf, whole);
+    snprintf(word, sizeof word, "%s", s->cand[s->sel]);
+    size_t wl = strlen(word), sl = strlen(suf);
+    int stem = whole[0] && wl > sl && !strcmp(word + wl - sl, suf);
+    if (s->sel == s->dict_first && keep) { imelearn_drop(key); if (whole[0]) imelearn_drop(whole); return; }
+    if (whole[0] && !stem) { imelearn_put(whole, word, keep); return; }
+    if (whole[0] && imelearn_get(whole)) { if (keep) imelearn_drop(whole); else { imelearn_put(whole, word, 0); return; } }
+    word[wl - (stem ? sl : 0)] = 0;
+    imelearn_put(key, word, keep);
+}
+
 /* Candidates: endings and particles stay first in hiragana; the rest, with the
- * dictionary's first candidate. */
+ * dictionary's first candidate, or the one chosen the last time. */
 static void seg_cands(Seg *s) {
     char r[384], kata[768];
     size_t kl;
@@ -669,6 +732,7 @@ static void seg_cands(Seg *s) {
     if (!plain_first && (s->ncand == 0 || strstr(r, "ー"))) add_to(s->cand, &s->ncand, SEG_CAND, kata);
     add_to(s->cand, &s->ncand, SEG_CAND, r);
     add_to(s->cand, &s->ncand, SEG_CAND, kata);
+    learned_first(s, plain_first);
 }
 
 static void conv_show(void) {
@@ -730,7 +794,9 @@ static void conv_resize(int delta) {
 }
 
 static void kana_commit(char *out, size_t size) {
-    if (st.converting && nseg) for (int i = 0; i < nseg; i++) append(out, size, segs[i].cand[segs[i].sel]);
+    int mode = learn_mode, most = learn_limit ? learn_limit() : IME_LEARN_KEEP;
+    if (mode > most) mode = most;
+    if (st.converting && nseg) for (int i = 0; i < nseg; i++) { append(out, size, segs[i].cand[segs[i].sel]); learn_choice(&segs[i], mode); }
     else { kana_flush(1); append(out, size, kana); }
     nseg = 0;
     st.focus_begin = st.focus_end = 0;
@@ -1074,11 +1140,20 @@ const char *ime_current(void) {
 void ime_context(int on) {
     if (context && !on) ime_reset();
     context = on;
+    if (!on) learn_mode = IME_LEARN_OFF;
 }
+
+void ime_learn(int mode) { learn_mode = mode >= IME_LEARN_OFF && mode <= IME_LEARN_KEEP ? mode : IME_LEARN_OFF; }
+void ime_learn_limit(int (*now)(void)) { learn_limit = now; }
+void ime_agent_key(void) { agent_key = 1; }
 
 int ime_key(const KeyInfo *k, char *out, size_t size) {
     out[0] = 0;
+    int by_agent = agent_key;
+    agent_key = 0;
     if (!engine || !context) return 0;
+    if (!kana[0] && !pend[0]) agent_text = 0;
+    agent_text |= by_agent;
     /* A key that types nothing and has no name (Shift, Caps Lock, AltGr or Ctrl pressed alone, a dead key
      * waiting for the next one) is not part of the text: it passes through and the composition stays. Shift
      * used to end the syllable, so the 2-set keyboard's Shift jamo never joined it (이 + Shift+T gave 이ㅆ,
