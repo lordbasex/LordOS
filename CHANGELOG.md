@@ -111,6 +111,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **`settings.json` is readable by its owner only (0600).** It names the apps, files and servers used lately and was written with the
+  usual mode, 0644: with Debian's private home folder (0700) nobody else could reach it, but in a home opened to others they could.
+  The first change of a setting after the update puts it right. Reported in #638 (`build/bgsave-test`, `tests/exit_speed.sh`).
+
 - **The desktop no longer freezes after signing in while the backup disk is busy.** It stood still for 16 to 28 seconds with
   Backups on a mechanical disk that something else was reading. It could happen since 0.8.0 to anybody with a backup disk.
   - Everything the desktop asks Backups is answered at once from what is already known; the disk is read apart, and the

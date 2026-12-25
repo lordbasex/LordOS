@@ -464,7 +464,8 @@ static JSValue f_settings_load(JSContext *c, JSValueConst this_val, int argc, JS
 
 /* lord.settings.save(text, durable, queuedDurable): the file is written on bgsave.c's worker (GitHub #250: on a spinning disk the
  * rename over settings.json waited up to 650 ms for ext4's journal, the desktop frozen meanwhile); true once queued.
- * durable (session restore's marker): on the disk, synced, before this returns, after any save still queued. */
+ * durable (session restore's marker): on the disk, synced, before this returns, after any save still queued.
+ * 0600 always (#638): it names the apps, files and servers used lately. */
 static JSValue f_settings_save(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
     size_t len;
@@ -484,16 +485,16 @@ static JSValue f_settings_save(JSContext *c, JSValueConst this_val, int argc, JS
     int queued_durable = !durable && argc > 2 && JS_ToBool(c, argv[2]) == 1;
     int ok;
     if (queued_durable) {
-        ok = bgsave_put(path, tmp, txt, len, BGS_FSYNC | BGS_SYNCDIR) == 0;
+        ok = bgsave_put(path, tmp, txt, len, BGS_PRIVATE | BGS_FSYNC | BGS_SYNCDIR) == 0;
     } else if (durable) {
         bgsave_flush(path);             /* an older save still queued must not land after this one */
-        ok = bgsave_write_now(path, tmp, txt, len, BGS_FSYNC) == 0;
+        ok = bgsave_write_now(path, tmp, txt, len, BGS_PRIVATE | BGS_FSYNC) == 0;
         if (ok) {
             int d = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
             if (d >= 0) { fsync(d); close(d); }
         }
     } else {
-        ok = bgsave_put(path, tmp, txt, len, 0) == 0;
+        ok = bgsave_put(path, tmp, txt, len, BGS_PRIVATE) == 0;
     }
     JS_FreeCString(c, txt);
     return JS_NewBool(c, ok);
