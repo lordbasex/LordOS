@@ -119,6 +119,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     chosen meanwhile.
   - Until the disk answers, Backups, its item in the bar and `lordos-backup status` say "Checking the disk…", not "not
     connected" nor "No backups yet".
+  - A backup asked for with Back Up Now that hasn't begun is dropped when another disk is chosen. It ran on the new one.
   - A backup disk that is plugged in and wasn't opened since the computer started is said to be not connected. Backups said
     "No backups yet" and offered to make the first one. Nothing was written anywhere: open the disk in Files and they are there.
   - Changing the schedule or an exclusion works with the backup disk unplugged; it was refused.

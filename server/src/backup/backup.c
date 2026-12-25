@@ -512,6 +512,7 @@ static void set_dest(const char *dest) {
     snprintf(cfg.dest, sizeof cfg.dest, "%s", dest);
     dest_gen++;
     last_ok = 0; last.ok = 1; last_try = 0; run_look = 0;
+    want_run = 0;                       /* asked for the other one, and not begun: this disk's is choice.run, or its interval's */
     if (state == S_NODEST || state == S_LOCKED) state = S_IDLE;
     if (state == S_RUNNING || state == S_PAUSED) { cancel_flag = 1; user_pause = 0; }     /* that backup was for the other */
     bkc_wipe(key, sizeof key);           /* the key belonged to another destination */
