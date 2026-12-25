@@ -608,6 +608,13 @@ build/softpace-test: tests/softpace_test.c src/softpace.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -Isrc -o $@ tests/softpace_test.c
 	./$@ || { rm -f $@; exit 1; }
+# the log's line when the main thread stays busy (src/busywatch.h)
+test: build/busywatch-test
+build/busywatch-test: tests/busywatch_test.c src/busywatch.h
+	mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -Isrc -o $@ tests/busywatch_test.c
+	./$@ || { rm -f $@; exit 1; }
+
 # the frame callbacks of minimized windows and windows on a hidden desktop: once a second (src/wl/framegate.h)
 test: build/framegate-test
 build/framegate-test: tests/framegate_test.c src/wl/framegate.h

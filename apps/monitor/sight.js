@@ -39,14 +39,26 @@ export function SightScroll(props) {
   return h(Sight.Provider, { value: st.current }, h(ScrollView, { ...props, scrollRef: scroll, onScroll }));
 }
 
+function nearView(s, box, view) {
+  if (!s || !view || view.key !== s.key || !box.current) return true;
+  try {
+    const b = lord.getLayout(box.current.id), c = lord.getLayout(s.scroll.current.inner.current.id);
+    return inSight(b[1] - c[1], b[3], view);
+  } catch (e) { return true; }
+}
+
 // Whether the box (a ref to a View) is near the part of its SightScroll in sight; outside one: always.
 export function useInSight(box) {
   const s = useContext(Sight);
-  return useStore(s ? s.at : NOWHERE, (view) => {
-    if (!s || !view || view.key !== s.key || !box.current) return true;
-    try {
-      const b = lord.getLayout(box.current.id), c = lord.getLayout(s.scroll.current.inner.current.id);
-      return inSight(b[1] - c[1], b[3], view);
-    } catch (e) { return true; }
-  });
+  return useStore(s ? s.at : NOWHERE, (view) => nearView(s, box, view));
+}
+
+// The same for what isn't drawn again by React as it scrolls or as the page around it changes: { near(), subscribe(fn) },
+// asked each time and told of each scroll.
+export function useSight(box) {
+  const s = useContext(Sight);
+  const me = useRef(null);
+  if (!me.current) me.current = { near: () => nearView(me.current.s, box, (me.current.s ? me.current.s.at : NOWHERE).get()), subscribe: (fn) => (me.current.s ? me.current.s.at : NOWHERE).subscribe(fn) };
+  me.current.s = s;
+  return me.current;
 }

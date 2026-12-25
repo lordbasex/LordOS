@@ -169,6 +169,9 @@ int  wl_wants_frame(void);                  /* an app changed its content, or fr
 /* the displays (WlOutput.key bits, OUTPICK_ALL for every one) where an app's new content must be presented, 0 if none;
  * taken once (the next call says only what is newer) */
 unsigned wl_new_content(void);
+/* The apps' changes that repainted the desktop under or around them since the last call (busywatch.h): how many, and the
+ * three apps with most of them in out, each with why ("" for none). On the GPU path an app's new frame alone doesn't. */
+long wl_repaints_take(char *out, size_t n);
 /* display `key`'s flip finished (wp_presentation): the feedback of the windows on it (-1: every window, no monitor);
  * main_key: the main display, whose flips answer the windows on no known display */
 void wl_presented(int key, int main_key, uint64_t ns, unsigned seq, unsigned refresh_ns);

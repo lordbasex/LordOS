@@ -1636,6 +1636,11 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "monitor-freeze-scene (sdk/lists.jsx Table sight, apps/monitor/Processes.jsx)" node tests/menubar_test.mjs monitor_freeze_scene.mjs
     else skip "monitor-freeze-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.10.5) what one refresh of Monitor changes, tab by tab: only the texts whose number changed and the charts'
+    # pictures (the whole tab was drawn again four times a second), and nothing while it is minimized
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "monitor-refresh-scene (apps/monitor/live.js, Chart.jsx, sdk/lists.jsx cells)" node tests/menubar_test.mjs monitor_refresh_scene.mjs
+    else skip "monitor-refresh-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6) Get Info's Description and Investigate with Alma: only on the click, the closed actions, Blocklist asks first
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "monitor-describe-scene (apps/monitor/Describe.jsx)" node tests/menubar_test.mjs monitor_describe_scene.mjs

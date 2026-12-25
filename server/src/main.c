@@ -46,6 +46,7 @@
 #include "loginonce.h"
 #include "sound/snd.h"
 #include "ui/wave.h"
+#include "busywatch.h"
 #include "sec/json.h"
 #include "sec/capgate.h"
 #include "keyboard.h"
@@ -2310,9 +2311,10 @@ static void remote_pinch(int phase, double scale, double rotation) {
  * one paints it when its flip is not pending (paint_out), at its own scale. */
 /* render_frame: paint_ui skips the JS frame callbacks (hold); they ran in this render (ran) */
 static int ui_js_hold, ui_js_ran;
+static BusyTotals busy;                 /* what the main thread did since the start (busywatch.h; busy_watch below) */
 static Box paint_ui(Server *s) {
     Box d = { 0, 0, 0, 0 };
-    if (!ui_js_hold && js_wants_frame()) { js_frame(now_ms()); ui_js_ran = 1; }
+    if (!ui_js_hold && js_wants_frame()) { js_frame(now_ms()); ui_js_ran = 1; busy.rafs++; }
     if (!ui.dirty) return d;
     ui.dirty = 0;
     double t0 = now_ms();
@@ -2334,6 +2336,8 @@ static Box paint_ui(Server *s) {
     if (!box_empty(d)) {
         Box rs[DAMAGE_MAX];
         int nr = paint_damage_rects(rs, DAMAGE_MAX);
+        busy.painted++;
+        for (int k = 0; k < nr; k++) busy.mpx += (rs[k].x1 - rs[k].x0) * (rs[k].y1 - rs[k].y0) / 1e6;
 #ifdef LORD_TEST_HOOKS
         for (int k = 0; k < nr; k++) test_painted_px += (long long)((rs[k].x1 - rs[k].x0) * (rs[k].y1 - rs[k].y0));
 #endif
@@ -2351,6 +2355,28 @@ static Box paint_ui(Server *s) {
     s->layout_total += ui.layout_ms;
     s->renders++;
     return d;
+}
+
+/* The log's line when this thread stays busy (busywatch.h): looked at after a frame, never with nothing to draw. */
+static void busy_watch(void) {
+    static BusyWatch w;
+    static double next;
+    double now = now_ms(), ms;
+    busy.frames++;
+    if (now < next) return;
+    next = now + 500;
+    struct timespec ts;
+    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts)) return;
+    busy.cpu = (double)ts.tv_sec * 1e3 + (double)ts.tv_nsec / 1e6;
+    js_busy_totals(&busy.js, &busy.layout, &busy.paint);
+    BusyTotals d;
+    char who[320], line[768];
+    int due = busy_due(&w, now, &busy, &d, &ms);
+    if (w.at != now) return;                    /* the window goes on */
+    d.apps = wl_repaints_take(who, sizeof who);
+    if (!due) return;
+    busy_line(line, sizeof line, &d, ms, who);
+    fprintf(stderr, "%s\n", line);
 }
 
 /* Nothing is drawn (headless with nobody watching, the displays off): a window the theme placed or resized still gets
@@ -4517,7 +4543,7 @@ int main(int argc, char **argv) {
         /* Terminales: parpadeo del cursor y región que cambió con la salida de los shells. */
         double now = now_ms();
         term_tick(now);
-        if (term_damage()) ui.dirty = 1;
+        if (term_damage()) { ui.dirty = 1; busy.terms++; }
         double td = term_timeout(now);
         if (td >= 0 && (delay < 0 || td < delay)) delay = td;
         tp_tick(now);                       /* touchpad: tocar, arrastrar, inercia (tp/tp.c) */
@@ -4691,6 +4717,7 @@ int main(int argc, char **argv) {
         if (s.headless || soft) pace = softpace_wait(&pace_sw, tnow, period);
         if (wants && (!all_busy(&s) || ahead) && pace <= 0) {
             render(&s);
+            busy_watch();
             renders_done++;
             js_vm_painted();                /* the machines' frames it showed: lord-vmdisplay may send the next ones */
             wants = 0;

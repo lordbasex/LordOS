@@ -10,9 +10,10 @@ import {
 } from '@lordos/sdk';
 import { registerDockActions } from '@lordos/sdk';
 import * as sdk from '@lordos/sdk';
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Chart } from './Chart.jsx';
 import { useOutOfSight, SightScroll } from './sight.js';
+import { LiveSamples, LiveText, Same, useLive } from './live.js';
 import { memTop } from './memtop.js';
 import { Glyph, MonitorIcon } from './icons.jsx';
 import { NetworkTab } from './Network.jsx';
@@ -77,12 +78,18 @@ export function Card({ icon, title, right, children, style }) {
   );
 }
 
+// A value shown as a text: the text itself, or a function of the latest sample that gives it, followed by its own
+// (live.js): only that text is drawn again, and only when it changes.
+export function Value({ of, style }) {
+  return typeof of === 'function' ? <LiveText of={of} style={style} /> : <Text style={style}>{of}</Text>;
+}
+
 export function Big({ value, small }) {
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
-      <Text style={{ fontSize: 24, fontWeight: 600, color: t.text, lineHeight: 1.05 }}>{value}</Text>
-      {small ? <Text style={{ fontSize: 13, fontWeight: 500, color: t.textDim, marginBottom: 2 }}>{small}</Text> : null}
+      <Value of={value} style={{ fontSize: 24, fontWeight: 600, color: t.text, lineHeight: 1.05 }} />
+      {small ? <Value of={small} style={{ fontSize: 13, fontWeight: 500, color: t.textDim, marginBottom: 2 }} /> : null}
     </View>
   );
 }
@@ -98,7 +105,7 @@ export function Pair({ items }) {
             {i.color && <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: i.color }} />}
             <Text style={{ fontSize: 11, color: t.textDim }}>{i.label}</Text>
           </View>
-          <Text style={{ fontSize: typeScale.title, fontWeight: 600, color: t.text }}>{i.value}</Text>
+          <Value of={i.value} style={{ fontSize: typeScale.title, fontWeight: 600, color: t.text }} />
         </View>
       ))}
     </View>
@@ -117,8 +124,8 @@ export function Stat({ label, value, unit, icon, children }) {
         <Text style={{ fontSize: 11, color: t.textDim, whiteSpace: 'nowrap' }}>{label}</Text>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4 }}>
-        <Text style={{ fontSize: typeScale.title, fontWeight: 600, color: t.text, whiteSpace: 'nowrap' }}>{value}</Text>
-        {unit ? <Text style={{ fontSize: 11, color: t.textDim, marginBottom: 2 }}>{unit}</Text> : null}
+        <Value of={value} style={{ fontSize: typeScale.title, fontWeight: 600, color: t.text, whiteSpace: 'nowrap' }} />
+        {unit ? <Value of={unit} style={{ fontSize: 11, color: t.textDim, marginBottom: 2 }} /> : null}
       </View>
       {children}
     </View>
@@ -131,7 +138,6 @@ export function StatRow({ gap = 10, style, children }) {
   return <View style={{ flexDirection: 'row', gap, flexWrap: narrow ? 'wrap' : 'nowrap', ...style }}>{children}</View>;
 }
 
-// Series derived from the sample history
 // The Dock's quick actions: the network map and Cooling (sdk/dock.js).
 registerDockActions('monitor', () => [
   { id: 'network', label: 'monitor.network', args: { tab: 'network' } },
@@ -140,48 +146,40 @@ registerDockActions('monitor', () => [
   { id: 'gpu', label: 'monitor.gpu.title', args: { tab: 'gpu' } },
 ]);
 
-function useSeries(samples) {
-  return useMemo(() => {
-    const pick = (f) => samples.map(f);
-    const ncores = samples.length ? samples[samples.length - 1].cores.length : 0;
-    return {
-      times: pick((m) => m.t),
-      cpu: pick((m) => m.cpu),
-      mem: pick((m) => m.mem.used),
-      cache: pick((m) => m.mem.used + m.mem.cache),
-      rx: pick((m) => m.net.rx),
-      tx: pick((m) => m.net.tx),
-      read: pick((m) => m.disk.read),
-      write: pick((m) => m.disk.write),
-      cores: Array.from({ length: ncores }, (_, i) => samples.map((m) => m.cores[i] || 0)),
-    };
-  }, [samples]);
-}
+// what a chart takes of a sample (Chart.jsx, pick)
+export const PICK = {
+  cpu: (m) => m.cpu, mem: (m) => m.mem.used, cache: (m) => m.mem.used + m.mem.cache,
+  rx: (m) => m.net.rx, tx: (m) => m.net.tx, read: (m) => m.disk.read, write: (m) => m.disk.write,
+};
+const corePick = [];
+const pickCore = (i) => (corePick[i] ||= (m) => m.cores[i] || 0);
 
 // ---- Overview ----
 
-function TempStat({ last }) {
+function TempStat() {
   const t = useTheme();
   const { t: tr } = useLocale();
-  const temp = last.temp;
-  const tone = temp > 80 ? '#ff453a' : temp > 68 ? '#ff9f0a' : '#30d158';
+  const temp = useLive((m) => (m.temp != null ? Math.round(m.temp) : null));
+  const level = useLive((m) => (m.temp > 80 ? 'High' : m.temp > 68 ? 'Raised' : 'Normal'));
+  const tone = level === 'High' ? '#ff453a' : level === 'Raised' ? '#ff9f0a' : '#30d158';
   return (
-    <Stat icon="temp" label={tr('monitor.cpuTemp')} value={temp != null ? formatNumber(Math.round(temp), 0) : '—'} unit={temp != null ? '°C' : null}>
+    <Stat icon="temp" label={tr('monitor.cpuTemp')} value={temp != null ? formatNumber(temp, 0) : '—'} unit={temp != null ? '°C' : null}>
       {temp != null && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tone }} />
-          <Text style={{ fontSize: 11, color: t.textDim }}>{tr(temp > 80 ? 'monitor.tempHigh' : temp > 68 ? 'monitor.tempRaised' : 'monitor.tempNormal')}</Text>
+          <Text style={{ fontSize: 11, color: t.textDim }}>{tr(`monitor.temp${level}`)}</Text>
         </View>
       )}
     </Stat>
   );
 }
 
-function Overview({ s, last, onTab }) {
+const Overview = memo(function Overview({ onTab }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const info = monitor.info();
   const card = useCardStyle();
+  const total = useLive((m) => m.mem.total), hasFan = useLive((m) => m.fan != null);
   // a narrow window (a Workspaces tile): the paired cards go one under the other
   const pairRow = { flexDirection: useNarrow(640) ? 'column' : 'row', gap: 12 };
   return (
@@ -189,24 +187,24 @@ function Overview({ s, last, onTab }) {
       <View style={pairRow}>
         <Card icon="cpu" title={tr('monitor.cpu')} style={{ flex: 1 }}
           right={<Text style={{ fontSize: 11, color: t.textDim, whiteSpace: 'nowrap' }}>{info ? tr('monitor.cpuModel', { model: info.cpuModel || tr('monitor.cpu'), count: info.cores }) : ''}</Text>}>
-          <Big value={fmt.pct(tr, last.cpu)} />
-          <Chart series={[{ label: tr('monitor.cpu'), values: s.cpu, color: t.accent }]} max={1} format={(v) => fmt.pct(tr, v)} times={s.times} height={86} bg={card.bg} />
+          <Big value={(m) => fmt.pct(tr, m.cpu)} />
+          <Chart series={[{ label: tr('monitor.cpu'), pick: PICK.cpu, color: t.accent }]} max={1} format={(v) => fmt.pct(tr, v)} height={86} bg={card.bg} />
         </Card>
         <Card icon="memory" title={tr('monitor.memory')} style={{ flex: 1 }}>
-          <Big value={fmt.mem(last.mem.used)} small={tr('monitor.ofTotal', { total: fmt.mem(last.mem.total) })} />
-          <Chart series={[{ label: tr('monitor.used'), values: s.mem, color: C.mem }]} max={last.mem.total} format={fmt.mem} times={s.times} height={86} bg={card.bg} />
+          <Big value={(m) => fmt.mem(m.mem.used)} small={tr('monitor.ofTotal', { total: fmt.mem(total) })} />
+          <Chart series={[{ label: tr('monitor.used'), pick: PICK.mem, color: C.mem }]} max={total} format={fmt.mem} height={86} bg={card.bg} />
         </Card>
       </View>
       <View style={pairRow}>
         <Card icon="network" title={tr('monitor.network')} style={{ flex: 1 }}>
-          <Pair items={[{ label: tr('monitor.received'), value: fmt.rate(tr, last.net.rx), color: C.rx }, { label: tr('monitor.sent'), value: fmt.rate(tr, last.net.tx), color: C.tx }]} />
-          <Chart series={[{ label: tr('monitor.received'), values: s.rx, color: C.rx }, { label: tr('monitor.sent'), values: s.tx, color: C.tx }]}
-            format={(v) => fmt.rate(tr, v)} times={s.times} height={86} bg={card.bg} />
+          <Pair items={[{ label: tr('monitor.received'), value: (m) => fmt.rate(tr, m.net.rx), color: C.rx }, { label: tr('monitor.sent'), value: (m) => fmt.rate(tr, m.net.tx), color: C.tx }]} />
+          <Chart series={[{ label: tr('monitor.received'), pick: PICK.rx, color: C.rx }, { label: tr('monitor.sent'), pick: PICK.tx, color: C.tx }]}
+            format={(v) => fmt.rate(tr, v)} height={86} bg={card.bg} />
         </Card>
         <Card icon="disk" title={tr('monitor.disk')} style={{ flex: 1 }}>
-          <Pair items={[{ label: tr('monitor.read'), value: fmt.rate(tr, last.disk.read), color: C.read }, { label: tr('monitor.write'), value: fmt.rate(tr, last.disk.write), color: C.write }]} />
-          <Chart series={[{ label: tr('monitor.read'), values: s.read, color: C.read }, { label: tr('monitor.write'), values: s.write, color: C.write }]}
-            format={(v) => fmt.rate(tr, v)} times={s.times} height={86} bg={card.bg} />
+          <Pair items={[{ label: tr('monitor.read'), value: (m) => fmt.rate(tr, m.disk.read), color: C.read }, { label: tr('monitor.write'), value: (m) => fmt.rate(tr, m.disk.write), color: C.write }]} />
+          <Chart series={[{ label: tr('monitor.read'), pick: PICK.read, color: C.read }, { label: tr('monitor.write'), pick: PICK.write, color: C.write }]}
+            format={(v) => fmt.rate(tr, v)} height={86} bg={card.bg} />
         </Card>
       </View>
       {/* (0.8.8.6) the GPU, LordOS's AI and the virtual machines: read once per second while the Overview is on screen */}
@@ -215,30 +213,31 @@ function Overview({ s, last, onTab }) {
         <OverviewAiVms style={{ flex: 1, flexDirection: 'column' }} />
       </View>
       <StatRow>
-        <TempStat last={last} />
-        <Stat icon="fan" label={tr('monitor.fan')} value={last.fan != null ? formatNumber(last.fan, 0) : '—'} unit={last.fan != null ? tr('monitor.rpm') : null} />
-        <Stat label={tr('monitor.load1')} value={fmt.load(last.load[0])} />
-        <Stat label={tr('monitor.load515')} value={`${fmt.load(last.load[1])} · ${fmt.load(last.load[2])}`} />
-        <Stat label={tr('monitor.cached')} value={fmt.mem(last.mem.cache)} />
+        <TempStat />
+        <Stat icon="fan" label={tr('monitor.fan')} value={(m) => (m.fan != null ? formatNumber(m.fan, 0) : '—')} unit={hasFan ? tr('monitor.rpm') : null} />
+        <Stat label={tr('monitor.load1')} value={(m) => fmt.load(m.load[0])} />
+        <Stat label={tr('monitor.load515')} value={(m) => `${fmt.load(m.load[1])} · ${fmt.load(m.load[2])}`} />
+        <Stat label={tr('monitor.cached')} value={(m) => fmt.mem(m.mem.cache)} />
       </StatRow>
     </>
   );
-}
+});
 
 // ---- CPU ----
 
-function CpuTab({ s, last }) {
+const CpuTab = memo(function CpuTab() {
   const t = useTheme();
   const { t: tr } = useLocale();
   const info = monitor.info();
   const card = useCardStyle();
   const cols = useNarrow(640) ? 2 : 4;      // a small window: two cores a row
+  const count = useLive((m) => m.cores.length) || 0, hasTemp = useLive((m) => m.temp != null);
   const rows = [];
-  for (let i = 0; i < s.cores.length; i += cols) rows.push(s.cores.slice(i, i + cols).map((v, k) => [i + k, v]));
+  for (let i = 0; i < count; i += cols) rows.push(Array.from({ length: Math.min(cols, count - i) }, (_, k) => i + k));
   return (
     <>
-      <Card icon="cpu" title={tr('monitor.totalUse')} right={<Text style={{ fontSize: 20, fontWeight: 600, color: t.text }}>{fmt.pct(tr, last.cpu)}</Text>}>
-        <Chart series={[{ label: tr('monitor.cpu'), values: s.cpu, color: t.accent }]} max={1} format={(v) => fmt.pct(tr, v)} times={s.times} height={160} bg={card.bg} />
+      <Card icon="cpu" title={tr('monitor.totalUse')} right={<LiveText of={(m) => fmt.pct(tr, m.cpu)} style={{ fontSize: 20, fontWeight: 600, color: t.text }} />}>
+        <Chart series={[{ label: tr('monitor.cpu'), pick: PICK.cpu, color: t.accent }]} max={1} format={(v) => fmt.pct(tr, v)} height={160} bg={card.bg} />
       </Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.text }}>{tr('monitor.perCore')}</Text>
@@ -246,64 +245,69 @@ function CpuTab({ s, last }) {
       </View>
       {rows.map((row, r) => (
         <View key={r} style={{ flexDirection: 'row', gap: 10 }}>
-          {row.map(([i, vals]) => (
+          {row.map((i) => (
             <View key={i} style={{ flex: 1, minWidth: 0, borderRadius: 10, backgroundColor: card.bg, border: `1px solid ${t.separator}`, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 8, gap: 6 }}>
               <View style={{ flexDirection: 'row' }}>
                 <Text style={{ flex: 1, fontSize: 11, color: t.textDim }}>{tr('monitor.core', { n: i })}</Text>
-                <Text style={{ fontSize: 11, fontWeight: 600, color: t.text }}>{fmt.pct(tr, last.cores[i])}</Text>
+                <LiveText of={(m) => fmt.pct(tr, m.cores[i])} style={{ fontSize: 11, fontWeight: 600, color: t.text }} />
               </View>
-              <Chart series={[{ label: tr('monitor.core', { n: i }), values: vals, color: t.accent }]} max={1} format={(v) => fmt.pct(tr, v)} times={s.times} height={54} compact bg={card.bg} />
+              <Chart series={[{ label: tr('monitor.core', { n: i }), pick: pickCore(i), color: t.accent }]} max={1} format={(v) => fmt.pct(tr, v)} height={54} compact bg={card.bg} />
             </View>
           ))}
           {row.length < cols && Array.from({ length: cols - row.length }, (_, k) => <View key={`e${k}`} style={{ flex: 1 }} />)}
         </View>
       ))}
       <StatRow>
-        <Stat label={tr('monitor.load1m')} value={fmt.load(last.load[0])} />
-        <Stat label={tr('monitor.load5m')} value={fmt.load(last.load[1])} />
-        <Stat label={tr('monitor.load15m')} value={fmt.load(last.load[2])} />
-        <Stat label={tr('monitor.temperature')} value={last.temp != null ? formatNumber(Math.round(last.temp), 0) : '—'} unit={last.temp != null ? '°C' : null} />
-        <Stat label={tr('monitor.tasks')} value={formatNumber(last.tasks.total, 0)} unit={tr('monitor.running', { n: last.tasks.running })} />
+        <Stat label={tr('monitor.load1m')} value={(m) => fmt.load(m.load[0])} />
+        <Stat label={tr('monitor.load5m')} value={(m) => fmt.load(m.load[1])} />
+        <Stat label={tr('monitor.load15m')} value={(m) => fmt.load(m.load[2])} />
+        <Stat label={tr('monitor.temperature')} value={(m) => (m.temp != null ? formatNumber(Math.round(m.temp), 0) : '—')} unit={hasTemp ? '°C' : null} />
+        <Stat label={tr('monitor.tasks')} value={(m) => formatNumber(m.tasks.total, 0)} unit={(m) => tr('monitor.running', { n: m.tasks.running })} />
       </StatRow>
     </>
   );
-}
+});
 
 // ---- Memory ----
 
-function MemTab({ s, last }) {
+// one part of the memory bar
+function MemPart({ of, color }) {
+  const share = useLive((m) => (of(m.mem) / Math.max(1, m.mem.total)) * 100);
+  return <View style={{ width: `${share}%`, height: 22, backgroundColor: color }} />;
+}
+
+const MemTab = memo(function MemTab() {
   const t = useTheme();
   const { t: tr } = useLocale();
   const card = useCardStyle();
-  const m = last.mem;
-  const free = Math.max(0, m.total - m.used - m.cache);
+  const total = useLive((m) => m.mem.total) || 0, swap = useLive((m) => m.mem.swapTotal > 0);
   // in use, split into what apps hold and what the system keeps (a sample without the split: all in use)
-  const split = m.apps != null && m.system != null;
+  const split = useLive((m) => m.mem.apps != null && m.mem.system != null);
   const parts = [
     ...(split
-      ? [{ key: 'apps', label: tr('monitor.memApps'), v: m.apps, color: C.mem }, { key: 'system', label: tr('monitor.memSystem'), v: m.system, color: C.system }]
-      : [{ key: 'used', label: tr('monitor.memUsed'), v: m.used, color: C.mem }]),
-    { key: 'cache', label: tr('monitor.memCache'), v: m.cache, color: C.cache },
-    { key: 'free', label: tr('monitor.memFree'), v: free, color: null },
+      ? [{ key: 'apps', label: tr('monitor.memApps'), of: (x) => x.apps, color: C.mem }, { key: 'system', label: tr('monitor.memSystem'), of: (x) => x.system, color: C.system }]
+      : [{ key: 'used', label: tr('monitor.memUsed'), of: (x) => x.used, color: C.mem }]),
+    { key: 'cache', label: tr('monitor.memCache'), of: (x) => x.cache, color: C.cache },
+    { key: 'free', label: tr('monitor.memFree'), of: (x) => Math.max(0, x.total - x.used - x.cache), color: null },
   ];
   return (
     <>
-      <Card icon="memory" title={tr('monitor.memUse')} right={<Text style={{ fontSize: 12, color: t.textDim }}>{tr('monitor.inTotal', { total: fmt.mem(m.total) })}</Text>}>
+      <Card icon="memory" title={tr('monitor.memUse')} right={<Text style={{ fontSize: 12, color: t.textDim }}>{tr('monitor.inTotal', { total: fmt.mem(total) })}</Text>}>
         <View style={{ flexDirection: 'row', height: 22, borderRadius: 6, overflow: 'hidden', backgroundColor: t.control }}>
-          {parts.filter((p) => p.color).map((p) => <View key={p.key} style={{ width: `${(p.v / Math.max(1, m.total)) * 100}%`, height: 22, backgroundColor: p.color }} />)}
+          {parts.filter((p) => p.color).map((p) => <MemPart key={p.key} of={p.of} color={p.color} />)}
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 18 }}>
           {parts.map((p) => (
             <View key={p.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: p.color || t.control }} />
               <Text style={{ fontSize: 12, color: t.textDim }}>{p.label}</Text>
-              <Text style={{ fontSize: 12, fontWeight: 600, color: t.text }}>{fmt.mem(p.v)}</Text>
+              <LiveText of={(m) => fmt.mem(p.of(m.mem))} style={{ fontSize: 12, fontWeight: 600, color: t.text }} />
             </View>
           ))}
-          {m.swapTotal > 0 && (
+          {swap && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={{ fontSize: 12, color: t.textDim }}>{tr('monitor.swap')}</Text>
-              <Text style={{ fontSize: 12, fontWeight: 600, color: t.text }}>{tr('monitor.swapValue', { used: fmt.mem(m.swapUsed), total: fmt.mem(m.swapTotal) })}</Text>
+              <LiveText of={(m) => tr('monitor.swapValue', { used: fmt.mem(m.mem.swapUsed), total: fmt.mem(m.mem.swapTotal) })} style={{ fontSize: 12, fontWeight: 600, color: t.text }} />
             </View>
           )}
         </View>
@@ -311,13 +315,13 @@ function MemTab({ s, last }) {
       {split && <Text style={{ fontSize: 12, color: t.textDim, lineHeight: 1.5, maxWidth: 620 }}>{tr('monitor.memSplitHint')}</Text>}
       <MemTop />
       <Card icon="activity" title={tr('monitor.last60')}>
-        <Chart series={[{ label: tr('monitor.usedCache'), values: s.cache, color: C.cache }, { label: tr('monitor.used'), values: s.mem, color: C.mem }]}
-          max={m.total} format={fmt.mem} times={s.times} height={170} bg={card.bg} />
+        <Chart series={[{ label: tr('monitor.usedCache'), pick: PICK.cache, color: C.cache }, { label: tr('monitor.used'), pick: PICK.mem, color: C.mem }]}
+          max={total} format={fmt.mem} height={170} bg={card.bg} />
       </Card>
       <Text style={{ fontSize: 12, color: t.textDim, lineHeight: 1.5, maxWidth: 620 }}>{tr('monitor.cacheHint')}</Text>
     </>
   );
-}
+});
 
 // The apps using the most memory: their processes added up (memtop.js), from the process list the
 // Memory tab asks for once per second.
@@ -331,7 +335,8 @@ function MemTop() {
   return (
     <Card icon="memory" title={tr('monitor.memTop')}>
       {top.map((g) => (
-        <View key={g.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Same key={g.key} deps={[t, label(g.item), g.item.name, g.item.app, g.item.appIcon, g.count, fmt.mem(g.mem), Math.round((g.mem / top[0].mem) * 1000)]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <AppGlyph item={g.item} size={18} />
           <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -344,6 +349,7 @@ function MemTop() {
             </View>
           </View>
         </View>
+        </Same>
       ))}
       <Text style={{ fontSize: 12, color: t.textDim, lineHeight: 1.5 }}>{tr('monitor.memTopHint')}</Text>
     </Card>
@@ -372,13 +378,13 @@ export function Table({ cols, rows, onSort, sort }) {
   );
 }
 
-export function Cell({ col, children, color, bold }) {
+// of: a function of the latest sample instead of the text (Value)
+export function Cell({ col, children, of, color, bold }) {
   const t = useTheme();
+  const text = { fontSize: 12, color: color || t.text, fontWeight: bold ? 600 : 400, whiteSpace: 'nowrap', textAlign: col.num ? 'end' : 'start' };
   return (
     <View style={{ ...colBox(col), flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: col.num ? 'flex-end' : 'flex-start', paddingHorizontal: 6, overflow: 'hidden' }}>
-      {typeof children === 'string' || typeof children === 'number'
-        ? <Text style={{ fontSize: 12, color: color || t.text, fontWeight: bold ? 600 : 400, whiteSpace: 'nowrap', textAlign: col.num ? 'end' : 'start' }}>{children}</Text>
-        : children}
+      {of ? <Value of={of} style={text} /> : typeof children === 'string' || typeof children === 'number' ? <Text style={text}>{children}</Text> : children}
     </View>
   );
 }
@@ -433,44 +439,40 @@ const TABS_AT = 900;
 const GPU_FIT_W = 1100, GPU_FIT_H = 600;
 
 // Each tab subscribes to what it shows, at the rate it needs: the chart tabs on every sample (4 per
-// second in front, 1 in the background); Processes and Network, once per second. The window itself
-// doesn't redraw on every sample.
+// second in front, 1 in the background); Processes and Network, once per second. Neither the window nor
+// a chart tab redraws on every sample: each number and each chart follows them by itself (live.js).
 function Charts({ tab, rate, onTab }) {
   const narrow = useNarrow(TABS_AT);
-  const samples = useMonitor({ everyMs: rate, paused: useOutOfSight() });
-  const s = useSeries(samples);
-  const last = samples[samples.length - 1];
-  if (!last) return null;
   return (
-    <SightScroll resetKey={tab} style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: narrow ? 12 : 20, paddingTop: narrow ? 12 : 20, paddingBottom: 24, gap: 16 }}>
-        {tab === 'overview' && <Overview s={s} last={last} onTab={onTab} />}
-        {tab === 'cpu' && <CpuTab s={s} last={last} />}
-        {tab === 'memory' && <MemTab s={s} last={last} />}
-        {tab === 'disks' && <DisksTab s={s} last={last} />}
-      </View>
-    </SightScroll>
+    <LiveSamples everyMs={rate} paused={useOutOfSight()}>
+      <SightScroll resetKey={tab} style={{ flex: 1 }}>
+        <View style={{ paddingHorizontal: narrow ? 12 : 20, paddingTop: narrow ? 12 : 20, paddingBottom: 24, gap: 16 }}>
+          {tab === 'overview' && <Overview onTab={onTab} />}
+          {tab === 'cpu' && <CpuTab />}
+          {tab === 'memory' && <MemTab />}
+          {tab === 'disks' && <DisksTab />}
+        </View>
+      </SightScroll>
+    </LiveSamples>
   );
 }
 
 function Network({ prefs }) {
-  const samples = useMonitor({ everyMs: 1000, paused: useOutOfSight() });
-  const last = samples[samples.length - 1];
-  return last ? <NetworkTab last={last} prefs={prefs} /> : null;
+  return <LiveSamples everyMs={1000} paused={useOutOfSight()}><NetworkTab prefs={prefs} /></LiveSamples>;
 }
 
 function Footer() {
   const t = useTheme();
   const { t: tr } = useLocale();
   const card = useCardStyle();
-  const samples = useMonitor({ everyMs: 1000, paused: useOutOfSight() });
-  const last = samples[samples.length - 1];
   return (
     <View style={{ height: 28, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, backgroundColor: card.bg }}>
       <Glyph name="activity" color={t.textDim} size={11} />
       <Text style={{ fontSize: 11, color: t.textDim, whiteSpace: 'nowrap' }}>{tr('monitor.footer')}</Text>
       <View style={{ flex: 1 }} />
-      {last && <Text style={{ fontSize: 11, color: t.textDim, whiteSpace: 'nowrap' }}>{tr('monitor.loadFooter', { load: last.load.map(fmt.load).join(' · ') })}</Text>}
+      <LiveSamples everyMs={1000} paused={useOutOfSight()}>
+        <LiveText of={(m) => tr('monitor.loadFooter', { load: m.load.map(fmt.load).join(' · ') })} style={{ fontSize: 11, color: t.textDim, whiteSpace: 'nowrap' }} />
+      </LiveSamples>
     </View>
   );
 }
@@ -485,7 +487,7 @@ export default function Monitor() {
   const winW = useWindowWidth(), winH = useWindowHeight();
   const gpuFit = winW >= GPU_FIT_W && winH >= GPU_FIT_H;
   const [tab, setTabState] = useState(lastTab);
-  const setTab = (v) => { lastTab = v; setTabState(v); };
+  const setTab = useCallback((v) => { lastTab = v; setTabState(v); }, []);
   useEffect(() => { if (args?.tab) setTab(args.tab); }, [args?.tab, args?.nonce]);
   const showConns = tab === 'network' && prefs.connections !== false;
   // which lists lord-server builds (without redrawing this window on every sample). (0.8.10) Not the process list

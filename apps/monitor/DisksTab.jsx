@@ -8,7 +8,8 @@ import {
   diskTempHistory, DISK_TEMP_HISTORY, smart, useSmartSummaries, diskTempLimit, diskAlertPrefs, setDiskAlerts, typeScale,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useState } from 'react';
-import { Card, Big, Pair, Stat, StatRow, Table, Cell, C, fmt, useCardStyle } from './index.jsx';
+import { Card, Big, Pair, Stat, StatRow, Table, Cell, C, fmt, useCardStyle, PICK } from './index.jsx';
+import { useLive } from './live.js';
 import { Chart } from './Chart.jsx';
 
 export const HEALTH_COLOR = { ok: '#30d158', warning: '#ff9f0a', failing: '#ff453a', unknown: '#8e8e93' };
@@ -44,13 +45,22 @@ function useHealthRefresh(disks) {
   }, [names]);
 }
 
-export function DisksTab({ s, last }) {
+// What the tab says of the disks but their rates, which each cell follows (live.js): the same list while none of it
+// changes (every sample has other totals).
+const SHOWN = ['name', 'model', 'size', 'rota', 'sensor', 'temp', 'tempMax', 'tempCrit', 'tempIdle', 'awake'];
+function useDisks() {
+  const text = useLive((m) => JSON.stringify(m.disk.disks, SHOWN));
+  return useMemo(() => JSON.parse(text || '[]'), [text]);
+}
+const rateOf = (tr, name, way) => (m) => fmt.rate(tr, m.disk.disks.find((d) => d.name === name)?.[way]);
+
+export function DisksTab() {
   const t = useTheme();
   const { t: tr } = useLocale();
   const card = useCardStyle();
   const { args } = useAppWindow() || {};
   useSettings();                                       // redraw when the alert switch changes
-  const list = last.disk.disks;
+  const list = useDisks();
   const sums = useSmartSummaries();
   const hist = useStore(diskTempHistory);
   useHealthRefresh(list);
@@ -76,9 +86,9 @@ export function DisksTab({ s, last }) {
   return (
     <>
       <Card icon="disk" title={tr('monitor.allDisks')}>
-        <Pair items={[{ label: tr('monitor.read'), value: fmt.rate(tr, last.disk.read), color: C.read }, { label: tr('monitor.write'), value: fmt.rate(tr, last.disk.write), color: C.write }]} />
-        <Chart series={[{ label: tr('monitor.read'), values: s.read, color: C.read }, { label: tr('monitor.write'), values: s.write, color: C.write }]}
-          format={(v) => fmt.rate(tr, v)} times={s.times} height={150} bg={card.bg} />
+        <Pair items={[{ label: tr('monitor.read'), value: (m) => fmt.rate(tr, m.disk.read), color: C.read }, { label: tr('monitor.write'), value: (m) => fmt.rate(tr, m.disk.write), color: C.write }]} />
+        <Chart series={[{ label: tr('monitor.read'), pick: PICK.read, color: C.read }, { label: tr('monitor.write'), pick: PICK.write, color: C.write }]}
+          format={(v) => fmt.rate(tr, v)} height={150} bg={card.bg} />
       </Card>
       <Table cols={cols} rows={list.map((d, i) => (
         <View key={d.name} onClick={() => setPick(d.name)}
@@ -92,8 +102,8 @@ export function DisksTab({ s, last }) {
             {smart.smartable(d.name) && sums[d.name] && !sums[d.name].idle ? <HealthDot health={healthOf(d)} /> : null}
             <Text style={{ fontSize: 12, color: sums[d.name] ? t.text : t.textDim, whiteSpace: 'nowrap', textAlign: 'start' }}>{healthText(d)}</Text>
           </Cell>
-          <Cell col={cols[5]}>{fmt.rate(tr, d.read)}</Cell>
-          <Cell col={cols[6]}>{fmt.rate(tr, d.write)}</Cell>
+          <Cell col={cols[5]} of={rateOf(tr, d.name, 'read')} />
+          <Cell col={cols[6]} of={rateOf(tr, d.name, 'write')} />
         </View>
       ))} />
       {!list.length && <Text style={{ fontSize: 12, color: t.textDim }}>{tr('monitor.noDisks')}</Text>}
