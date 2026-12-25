@@ -27,7 +27,7 @@ A safe is one encrypted file that opens as a disk in Files. Right-click in a fol
 - **Opens with** a password, a FIDO2 security key, or both. You also get a recovery key: LordOS keeps no copy of it, so without any of the three nobody can open the safe.
 - **Closes** with ⏏, always when you sign out, and when the computer sleeps. If you choose it for that safe, also when the screen locks or after 5, 15 or 60 minutes without use. If a program has a file open, the safe stays open and says which program it is. Signing out closes it anyway.
 - **It isn't tied to LordOS.** It is a standard LUKS2 image (AES-256, with ext4 inside), and any Linux with `cryptsetup` opens it with your password.
-- **"Up to" is the most it can hold.** On the computer's own disks and on ext4, Btrfs or XFS sticks, the file takes only what you put in. On FAT32 and exFAT, as most USB sticks come, it takes the whole size from the start.
+- **"Up to" is the most it can hold.** The file is only as long as what it holds, a few hundred MB for a new one, and grows as you fill it, on any disk, also on FAT32 and exFAT, as most USB sticks come. Copying it to another disk or to a cloud takes what is in it, not its maximum. After you delete a lot, **Make It Smaller…** makes a shorter copy beside it and compares every file. On a slow stick, a large copy pauses for some seconds now and then while the file grows, and LordOS says so.
 - **What is inside stays inside:** no thumbnails, Recents or clipboard history of it are kept outside, and LordOS's own logs don't name its files.
 - **Backups skip a safe while it is open** and say so, so close it from time to time.
 
