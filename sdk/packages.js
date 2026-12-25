@@ -19,6 +19,7 @@ import { iconFromFile } from './apps.js';
 import { forgetShareGrants } from './share.js';
 import { settings } from './settings.js';
 import { perms } from './privacy.js';
+import { launchIsolated } from './isolatedlaunch.js';
 
 const h = React.createElement;
 const shared = {
@@ -57,7 +58,7 @@ function Redirect({ id }) {
     const running = windows.get().filter((w) => w.args?.pkg && w.args?.appId === id);
     const wantsNew = win && win.id && String(win.id).includes('#');
     if (running.length && !wantsNew) wm.focus(running[running.length - 1].id);
-    else lord.apps.launchPackage(id);
+    else launchIsolated(id);
     if (win && win.id) wm.close(win.id, true);
   }, []);
   return null;
@@ -88,8 +89,12 @@ export function isolatedApp(id, Fallback) {
         forward();
         if (!wantsNew) wm.focus(running[running.length - 1].id);
         if (win && win.id) wm.close(win.id, true);
-      } else if (isolated() && lord.apps.launchPackage(id)) { forward(); if (win && win.id) wm.close(win.id, true); }
-      else setInproc(true);
+      } else {
+        const r = isolated() ? launchIsolated(id) : 'no';
+        if (r === 'started') forward();
+        if (r === 'no') setInproc(true);                // no app mode here
+        else if (win && win.id) wm.close(win.id, true);
+      }
     }, []);
     React.useEffect(() => {               // developer timing of the in-process fallback
       const t0 = inproc && globalThis.__lordTiming ? sdk.openedAt?.get(win?.id) : null;

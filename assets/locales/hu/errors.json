@@ -20,6 +20,7 @@
   "app.readFailed": "Nem sikerült beolvasni a fájlt",
   "app.writeFailed": "Nem sikerült írni a fájlt",
   "apps.restrictKernel": "Az alkalmazás korlátozásaihoz újabb kernel kell: nem lett elindítva",
+  "apps.sessionFolder": "Nem nyitható meg: a rendszer eltávolította ennek a munkamenetnek a mappáját, amikor a fiókjába való másik bejelentkezés (SSH, su vagy szöveges konzol) véget ért. Mentse a munkáját, jelentkezzen ki, majd újra be. Előtte ne zárolja a képernyőt: nem jutna vissza ahhoz, ami nyitva van.",
   "apps.restrictTerminal": "A terminálalkalmazás a Terminál részeként fut, ezért nem tarthatja meg a korlátozásait: a megnyitásához távolítsa el őket (Adatvédelem → Alkalmazások hálózati hozzáférése)",
   "cloud.unavailable": "A Felhőhöz a lordos-rclone csomag szükséges",
   "cloud.badId": "Ez a felhőfiók nem létezik",

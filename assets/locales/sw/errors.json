@@ -20,6 +20,7 @@
   "app.readFailed": "Haikuweza kusoma faili",
   "app.writeFailed": "Haikuweza kuandika faili",
   "apps.restrictKernel": "Vizuizi vya programu hii vinahitaji kerneli mpya zaidi: haikuanzishwa",
+  "apps.sessionFolder": "Haiwezi kufunguka: mfumo uliondoa folda ya kipindi hiki wakati kuingia kwingine kwenye akaunti yako (SSH, su au konsoli ya maandishi) kulipoisha. Hifadhi kazi yako, toka kisha uingie tena. Usifunge skrini kabla ya hapo: hutaweza kurudi kwenye vilivyo wazi.",
   "apps.restrictTerminal": "Programu ya terminal huendeshwa kama sehemu ya Terminal, kwa hivyo haiwezi kudumisha vizuizi vyake: viondoe (Faragha → Ufikiaji wa mtandao wa programu) ili kuifungua",
   "cloud.unavailable": "Wingu inahitaji kifurushi cha lordos-rclone",
   "cloud.badId": "Akaunti hiyo ya wingu haipo",

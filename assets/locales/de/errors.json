@@ -20,6 +20,7 @@
   "app.readFailed": "Die Datei konnte nicht gelesen werden",
   "app.writeFailed": "Die Datei konnte nicht geschrieben werden",
   "apps.restrictKernel": "Die Einschränkungen dieser App erfordern einen neueren Kernel: Sie wurde nicht gestartet",
+  "apps.sessionFolder": "Kann nicht geöffnet werden: Das System hat den Ordner dieser Sitzung entfernt, als eine andere Anmeldung an deinem Konto (SSH, su oder eine Textkonsole) endete. Sichere deine Arbeit, melde dich ab und wieder an. Sperre vorher nicht den Bildschirm: Du kämst nicht mehr zu dem zurück, was offen ist.",
   "apps.restrictTerminal": "Eine Terminal-App läuft als Teil des Terminals und kann ihre Einschränkungen daher nicht behalten: Entferne sie (Datenschutz → Netzwerkzugriff der Apps), um sie zu öffnen",
   "cloud.unavailable": "Cloud benötigt das Paket lordos-rclone",
   "cloud.badId": "Dieses Cloud-Konto gibt es nicht",

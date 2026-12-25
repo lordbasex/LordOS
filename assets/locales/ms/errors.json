@@ -20,6 +20,7 @@
   "app.readFailed": "Tidak dapat membaca fail",
   "app.writeFailed": "Tidak dapat menulis fail",
   "apps.restrictKernel": "Sekatan apl ini memerlukan kernel yang lebih baharu: ia tidak dimulakan",
+  "apps.sessionFolder": "Tidak dapat dibuka: sistem membuang folder sesi ini apabila daftar masuk lain ke akaun anda (SSH, su atau konsol teks) tamat. Simpan kerja anda, log keluar dan daftar masuk semula. Jangan kunci skrin sebelum itu: anda tidak akan dapat kembali kepada apa yang terbuka.",
   "apps.restrictTerminal": "Apl terminal berjalan sebagai sebahagian daripada Terminal, jadi ia tidak boleh mengekalkan sekatannya: alih keluarnya (Privasi → Akses rangkaian apl) untuk membukanya",
   "cloud.unavailable": "Awan memerlukan pakej lordos-rclone",
   "cloud.badId": "Akaun awan itu tidak wujud",

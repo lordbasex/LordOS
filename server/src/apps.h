@@ -141,5 +141,8 @@ int apps_launch_profile(const char *id, const char *profile);
 int apps_profile_name_ok(const char *profile);
 /* Why the last apps_launch/apps_launch_with refused, as an error code ("" = no specific reason). */
 const char *apps_last_error(void);
+/* 1, and apps_last_error says so, when nothing can open a window here any more: the compositor's socket is gone with the
+ * runtime folder, which systemd-logind removes when the account's last sign-in elsewhere (SSH, su, a text console) ends */
+int apps_session_gone(void);
 
 #endif

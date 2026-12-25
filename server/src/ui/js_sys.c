@@ -3455,7 +3455,7 @@ static const JSCFunctionListEntry greeter_funcs[] = {
 static JSValue f_apps_launch_package(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc;
     const char *id = JS_ToCString(c, argv[0]);
-    int ok = id && app_spawn(id) == 0;
+    int ok = id && !apps_session_gone() && app_spawn(id) == 0;      /* false: lastError() says why when it can */
     if (id) JS_FreeCString(c, id);
     return JS_NewBool(c, ok);
 }
