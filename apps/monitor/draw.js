@@ -191,6 +191,78 @@ export function drawArea(cv, series, top, capacity) {
   return cv;
 }
 
+// The columns [xa, w) of the same chart, with its newest sample `phase` pixels (0 ≤ phase < 1) past the last column:
+// what a new sample brings (AreaPlot). A column is drawn whole (what was there goes) and needs only the curve at the
+// column before it, for the line.
+export function drawColumns(cv, series, top, capacity, phase, xa) {
+  const { width: w, height: h, px } = cv;
+  const step = (w - 1) / (capacity - 1), base = h - 1, k = (h - 3) / top;
+  for (let x = xa; x < w; x++) for (let j = x, e = h * w; j < e; j += w) px[j] = 0;
+  const drawn = series.filter((s) => s.values.length >= 2);
+  // the row of the curve at column x (float32, as drawArea keeps it), -1 before the first sample
+  const at = (vs, x) => {
+    const fi = (x - phase) / step - (capacity - vs.length);
+    if (fi < 0) return -1;
+    const i = Math.floor(fi), f = fi - i;
+    let v = i + 1 < vs.length ? vs[i] * (1 - f) + vs[i + 1] * f : vs[vs.length - 1];
+    v = v < top ? (v > 0 ? v : 0) : top;
+    return Math.fround(base - v * k);
+  };
+  const cols = drawn.map((s) => {
+    const { grad } = tones(s.color, h), ys = [at(s.values, xa - 1)];
+    for (let x = xa; x < w; x++) {
+      const y = at(s.values, x);
+      ys.push(y);
+      if (y >= 0) for (let r = Math.ceil(y), j = r * w + x; r < h; r++, j += w) px[j] = grad[r];
+    }
+    return ys;
+  });
+  drawn.forEach((s, si) => {
+    const { solid } = tones(s.color, h), [r, g, b] = parseColor(s.color), ys = cols[si];
+    for (let x = xa; x < w; x++) {
+      const y = ys[x - xa + 1], p = ys[x - xa];
+      if (y < 0) continue;
+      const a = p < 0 || x === 0 ? y : p;
+      const lo = Math.max(0, Math.floor(a < y ? a : y)), hi = Math.min(base, Math.ceil(a > y ? a : y));
+      for (let j = lo * w + x, e = hi * w + x; j <= e; j += w) px[j] = solid;
+      if (lo > 0) blend(cv, (lo - 1) * w + x, r, g, b, 0.45);
+      if (hi < base) blend(cv, (hi + 1) * w + x, r, g, b, 0.3);
+    }
+  });
+  return cv;
+}
+
+// (0.8.10.5) A chart that keeps its pixels between samples: a new one moves the picture left (one native copy) and draws
+// only the columns it brings, two or three instead of a thousand. The curve advances by whole pixels: the rest of a step
+// is kept (phase), so the newest sample is at the right edge or up to a pixel past it, never short of it. It is drawn
+// whole (drawArea) at first and when its size, its scale, its colours or most of its samples change.
+export class AreaPlot {
+  constructor(capacity) { this.capacity = capacity; this.cv = null; this.key = ''; this.phase = 0; }
+
+  // series: [{ values, color }] (values: every sample, the newest last); added: how many of them are new since the last
+  // call (-1: not known). Returns whether a pixel may have changed; cv has the picture.
+  draw(series, w, h, top, added) {
+    const cap = this.capacity, key = `${w}|${h}|${top}|${series.map((s) => s.color).join('|')}`;
+    const step = (w - 1) / (cap - 1), n = series[0] ? series[0].values.length : 0;
+    const go = this.phase + added * step, shift = Math.floor(go);
+    if (key !== this.key || added < 0 || n - added < 2 || shift * 2 > w || h < 3) {
+      if (!this.cv || this.cv.width !== w || this.cv.height !== h) this.cv = canvas(w, h);
+      this.key = key;
+      this.phase = 0;
+      drawArea(this.cv, series, top, cap);
+      return true;
+    }
+    this.phase = go - shift;
+    if (!shift) return false;
+    const { px } = this.cv;
+    px.copyWithin(0, shift);
+    // the oldest sample has left: its last piece, before the one that is now first
+    if (n >= cap && this.phase > 0) for (let j = 0; j < px.length; j += w) px[j] = 0;
+    drawColumns(this.cv, series, top, cap, this.phase, w - shift);
+    return true;
+  }
+}
+
 // The per-pixel version drawArea replaced (0.8.10): the reference the model test compares it with.
 export function drawAreaRef(cv, series, top, capacity) {
   const { width: w, height: h, px } = cv;
@@ -261,7 +333,44 @@ export function drawBars(cv, pairs, colors) {
 // shift (0..1): how far the newest bucket has filled (it grows in from the right edge while the
 // others slide left), so the strip scrolls smoothly instead of jumping one bar at a time. top: the
 // value that fills half the height.
+// (0.8.10.5) The track is one row of pixels copied down (native), and only the bars that rise over it are drawn, by rows:
+// the strip slides four times a second and nearly all of it is the track. drawMirrorRef, below, is the per-pixel version
+// it replaced, for the test that checks both draw the same.
 export function drawMirror(cv, pairs, { top, rx, tx, track, shift = 0, gap = 1 }) {
+  const { width: w, height: h, px } = cv;
+  px.fill(0);
+  const n = pairs.length;
+  if (!n) return cv;
+  const half = Math.floor((h - 1) / 2), mid = half;            // row `mid` is the baseline
+  const bw = w / (n - 1);                                      // one bucket hangs off the left edge while scrolling
+  const [rr, rg, rb] = parseColor(rx), [tr, tg, tb] = parseColor(tx), [kr, kg, kb, ka] = parseColor(track);
+  const trackPx = pack(kr, kg, kb, ka), down = pack(rr, rg, rb, 0.95), up = pack(tr, tg, tb, 0.95);
+  const downTop = pack(rr, rg, rb, 1), upTop = pack(tr, tg, tb, 1);
+  const base = pack(kr, kg, kb, Math.min(1, ka * 3));
+  const scale = (v) => (v > 0 ? Math.max(1, Math.round((Math.min(v, top) / top) * half)) : 0);   // anything moving shows at least 1 px
+  const row = new Uint32Array(w), mids = new Uint32Array(w), bars = [];
+  for (let i = 0; i < n; i++) {
+    // the newest bucket (still filling) grows in from the right edge; the others slide left with it
+    const right = i === n - 1 ? w : w - shift * bw - (n - 2 - i) * bw;
+    const left = i === n - 1 ? w - shift * bw : right - bw;
+    const x0 = Math.max(0, Math.round(left)), x1 = Math.min(w, Math.round(right) - gap);
+    if (x1 <= x0) continue;
+    row.fill(trackPx, x0, x1);
+    mids.fill(base, x0, x1);
+    const hu = scale(pairs[i][1]), hd = scale(pairs[i][0]);
+    if (hu || hd) bars.push(x0, x1, hu, hd);
+  }
+  for (let j = 0; j < px.length; j += w) px.set(row, j);
+  px.set(mids, mid * w);
+  for (let i = 0; i < bars.length; i += 4) {
+    const x0 = bars[i], x1 = bars[i + 1], hu = bars[i + 2], hd = bars[i + 3];
+    for (let y = mid - hu; y < mid; y++) px.fill(y === mid - hu ? upTop : up, y * w + x0, y * w + x1);
+    for (let y = mid + 1; y <= mid + hd && y < h; y++) px.fill(y === mid + hd ? downTop : down, y * w + x0, y * w + x1);
+  }
+  return cv;
+}
+
+export function drawMirrorRef(cv, pairs, { top, rx, tx, track, shift = 0, gap = 1 }) {
   const { width: w, height: h, px } = cv;
   px.fill(0);
   const n = pairs.length;

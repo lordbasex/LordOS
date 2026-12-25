@@ -81,14 +81,14 @@ function poll() {
     noteDiskTemps(s);
   }
   const lang = locale.get().lang;
-  if (w.procs) { const p = lord.monitor.processes(lang); if (p) monitorProcesses.set(() => p); }
+  // (0.8.10.5) the lists are shown in a run of their own: making their objects takes a few ms already
+  if (w.procs) { const p = lord.monitor.processes(lang); if (p) setTimeout(() => { if (timer && wanted().procs) monitorProcesses.set(() => p); }, 0); }
   if (watched && !watched.viaAdmin) { const d = lord.monitor.detailInfo(); if (d) monitorDetail.set(() => d); }
   if (w.conns) {
     const c = lord.monitor.connections(lang);
     if (c) {
       for (const x of c.list) x.verdict = 'allow';           // a socket that exists already passed the firewall
-      monitorConnections.set(() => c);
-      fwPoll();
+      setTimeout(() => { if (timer && wanted().conns) { monitorConnections.set(() => c); fwPoll(); } }, 0);
     }
   }
 }
@@ -115,6 +115,20 @@ function unsubscribe(token) {
   monitorConnections.set(() => null);
 }
 
+// fn(list) now and then on new samples, at most every everyMs; returns stop(). For what follows the samples without
+// redrawing a component on each one (apps/monitor/live.js); a mounted useMonitor keeps the sampling on.
+export function followSamples(everyMs, fn) {
+  let last = 0, wait = null;
+  const push = () => { wait = null; last = Date.now(); fn(monitorSamples.get()); };
+  push();
+  const off = monitorSamples.subscribe(() => {
+    if (wait) return;
+    const left = everyMs - (Date.now() - last);
+    if (left <= 20) push(); else wait = setTimeout(push, left);
+  });
+  return () => { off(); if (wait) clearTimeout(wait); };
+}
+
 // geo: look up each connection's country in the local database (assets/monitor, no network).
 // everyMs: how often the caller is redrawn (sampling stays every 250 ms; with
 // the window in the background 1000 is better: the history loses no points and draws less).
@@ -127,18 +141,7 @@ export function useMonitor({ procs = false, conns = false, geo = true, everyMs =
   useEffect(() => () => unsubscribe(token.current), []);
   useEffect(() => { subscribe(token.current, { procs, conns, geo }); }, [procs, conns, geo]);
   const [list, setList] = useState(() => monitorSamples.get());
-  useEffect(() => {
-    if (!everyMs || paused) return undefined;
-    let last = 0, timer = null;
-    const push = () => { timer = null; last = Date.now(); setList(monitorSamples.get()); };
-    push();
-    const off = monitorSamples.subscribe(() => {
-      if (timer) return;
-      const wait = everyMs - (Date.now() - last);
-      if (wait <= 20) push(); else timer = setTimeout(push, wait);
-    });
-    return () => { off(); if (timer) clearTimeout(timer); };
-  }, [everyMs, paused]);
+  useEffect(() => (!everyMs || paused ? undefined : followSamples(everyMs, setList)), [everyMs, paused]);
   return everyMs ? list : null;
 }
 

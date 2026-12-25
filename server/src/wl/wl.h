@@ -67,6 +67,8 @@ int  wl_send_shortcut(int id, unsigned mods, int code);
  * (no such mapped toplevel; Xwayland, sandboxed, an isolated LordOS app, protected, or its process gone) */
 int  wl_gtkmenu_window(int id, char *app, size_t n);
 int  wl_has_key_focus(void);            /* does a Linux app have the keyboard? */
+int  wl_droid_window(void);             /* a mapped window of Android's (its security context, never an app id): droid/pads.h */
+int  wl_droid_keys(void);               /* the window with the keyboard is Android's */
 #ifdef LORD_TEST_HOOKS
 int  wl_test_xwl(void);                /* build/lord-server-test only: a connection taken as Xwayland's (testhooks.h) */
 #endif
@@ -169,6 +171,9 @@ int  wl_wants_frame(void);                  /* an app changed its content, or fr
 /* the displays (WlOutput.key bits, OUTPICK_ALL for every one) where an app's new content must be presented, 0 if none;
  * taken once (the next call says only what is newer) */
 unsigned wl_new_content(void);
+/* The apps' changes that repainted the desktop under or around them since the last call (busywatch.h): how many, and the
+ * three apps with most of them in out, each with why ("" for none). On the GPU path an app's new frame alone doesn't. */
+long wl_repaints_take(char *out, size_t n);
 /* display `key`'s flip finished (wp_presentation): the feedback of the windows on it (-1: every window, no monitor);
  * main_key: the main display, whose flips answer the windows on no known display */
 void wl_presented(int key, int main_key, uint64_t ns, unsigned seq, unsigned refresh_ns);

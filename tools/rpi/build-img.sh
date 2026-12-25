@@ -19,8 +19,8 @@
 #
 # Variables: MIRROR (Debian), RPI_MIRROR (Raspberry Pi archive), IMG_EXTRA_MB (free space in the
 # image before it grows on boot, 512), RPI_SSH=1 (SSH server on from the start, for development;
-# otherwise it ships off and the `ssh` switch file turns it on), RPI_KEY_NOCHECK=1 (do not verify
-# the Raspberry Pi archive key fingerprint; not recommended), KERNEL_DEBS (folder with the LordOS
+# otherwise it ships off and the `ssh` switch file turns it on), RPI_KEY_FILE and RPI_KEY_FPR (another
+# Raspberry Pi archive key and its fingerprint; docs/RASPBERRY.md), KERNEL_DEBS (folder with the LordOS
 # kernel packages from tools/rpi/build-kernel.sh, default /var/tmp/lordos-kernel/out), CODE_CHECK_SERVER
 # (an x86-64 host with an aarch64 server/build: a lord-server built for the host from the same tree,
 # used only to check the signed system code; docs/SIGNING.md).
@@ -38,12 +38,10 @@ VERSION=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' package.json | head -1)
 WORK=${1:-/var/tmp/lordos-rpi}
 MIRROR=${MIRROR:-http://deb.debian.org/debian}
 RPI_MIRROR=${RPI_MIRROR:-http://archive.raspberrypi.com/debian}
-# Raspberry Pi archive key. It is taken from the raspberrypi-archive-keyring package of the archive
-# (found through the Packages index; trust comes only from the fingerprint check below): the loose
-# raspberrypi.gpg.key at the archive root still carries its 2012 SHA-1 binding signatures, which apt's
-# sqv rejects since 2026-02-01 ("SHA1 is not considered secure"), while the package's copy is re-signed
-# with SHA-512. RPI_KEY_URL=<url> (an armored or binary key) skips the package. See docs/RASPBERRY.md.
-RPI_KEY_URL=${RPI_KEY_URL:-}
+# Raspberry Pi archive key: the repository's own copy (the raspberrypi-archive-keyring package's, re-signed with SHA-512;
+# the loose raspberrypi.gpg.key at the archive root carries 2012 SHA-1 signatures, which apt's sqv rejects since
+# 2026-02-01). Nothing is downloaded for it, and it must hold exactly that one key. See docs/RASPBERRY.md.
+RPI_KEY_FILE=${RPI_KEY_FILE:-$ROOT/tools/release/raspberrypi-archive-keyring.pgp}
 RPI_KEY_FPR=${RPI_KEY_FPR:-CF8A1AF502A2AA2D763BAE7E82B129927FA3303E}
 IMG_EXTRA_MB=${IMG_EXTRA_MB:-512}
 SUITE=trixie
@@ -283,29 +281,9 @@ bootstrap "$CH" "$WORK/debootstrap.log"
 
 # Raspberry Pi archive: only kernel, firmware and utilities (preferences.d/raspberrypi)
 echo "== Raspberry Pi archive key"
-KEY="$WORK/raspberrypi.pgp"
-rm -f "$KEY"
-if [ -n "$RPI_KEY_URL" ]; then
-    KEY_SRC=$RPI_KEY_URL
-    curl -fsSL "$RPI_KEY_URL" -o "$WORK/raspberrypi.key"
-else
-    KR=$(curl -fsSL "$RPI_MIRROR/dists/$SUITE/main/binary-$ARCH/Packages.gz" | gzip -dc |
-        awk '/^Package: raspberrypi-archive-keyring$/ { f = 1 } f && /^Filename:/ { print $2; exit }')
-    [ -n "$KR" ] || { echo "build-img.sh: raspberrypi-archive-keyring not found in $RPI_MIRROR ($SUITE)" >&2; exit 1; }
-    KEY_SRC="$RPI_MIRROR/$KR"
-    rm -rf "$WORK/rpi-keyring"; mkdir -p "$WORK/rpi-keyring"
-    curl -fsSL "$KEY_SRC" -o "$WORK/rpi-keyring.deb"
-    dpkg-deb -x "$WORK/rpi-keyring.deb" "$WORK/rpi-keyring"
-    cp "$WORK/rpi-keyring/usr/share/keyrings/raspberrypi-archive-keyring.pgp" "$WORK/raspberrypi.key"
-fi
-# always stored binary (dearmored): apt's sqv decides the format by the extension
-gpg --dearmor < "$WORK/raspberrypi.key" > "$KEY" 2>/dev/null && [ -s "$KEY" ] || cp "$WORK/raspberrypi.key" "$KEY"
-FPR=$(gpg --show-keys --with-colons "$KEY" 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }')
-if [ "$FPR" != "$RPI_KEY_FPR" ] && [ "${RPI_KEY_NOCHECK:-0}" != 1 ]; then
-    echo "build-img.sh: the key from $KEY_SRC has fingerprint $FPR (expected $RPI_KEY_FPR)" >&2
-    echo "  verify it and pass RPI_KEY_FPR=<fingerprint> (see docs/RASPBERRY.md)" >&2
-    exit 1
-fi
+KEY="$WORK/raspberrypi.pgp"     # always binary: apt's sqv decides the format by the extension
+sh "$ROOT/tools/release/pgp-one-key.sh" "$RPI_KEY_FILE" "$RPI_KEY_FPR" "$KEY" || {
+    echo "build-img.sh: the Raspberry Pi archive key isn't the expected one (docs/RASPBERRY.md)" >&2; exit 1; }
 install -d "$CH/etc/apt/keyrings"
 install -m 644 "$KEY" "$CH/etc/apt/keyrings/raspberrypi.pgp"
 echo "deb [signed-by=/etc/apt/keyrings/raspberrypi.pgp] $RPI_MIRROR $SUITE main" > "$CH/etc/apt/sources.list.d/raspberrypi.list"

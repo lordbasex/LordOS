@@ -76,6 +76,13 @@ char *mon_gpu_json(uint64_t *seq);
 #define MON_SCOPE_MAX 160
 char mon_scope_parse(const char *cgroup, char *id, size_t n);
 char mon_scope_of(int pid, char *id, size_t n);
+
+/* A process's proportional memory between two reads of it (mon.c, PSS_COST): what was read (pss, and the resident memory
+ * then), when (mon_now_ms, 0: never) and how long it took. mon_pss_due: whether it is to be read again; mon_pss_now:
+ * what to show meanwhile, with rss bytes resident now. */
+typedef struct { unsigned long long pss, rss; double at, ms; } PssKept;
+int mon_pss_due(const PssKept *k, double now);
+unsigned long long mon_pss_now(const PssKept *k, unsigned long long rss);
 /* Fixed data: CPU model, cores, location from the time zone, country database. */
 char *mon_info_json(void);
 

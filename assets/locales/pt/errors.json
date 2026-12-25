@@ -20,6 +20,7 @@
   "app.readFailed": "Não foi possível ler o arquivo",
   "app.writeFailed": "Não foi possível gravar o arquivo",
   "apps.restrictKernel": "As restrições deste app precisam de um kernel mais novo: ele não foi aberto",
+  "apps.sessionFolder": "Não é possível abrir: o sistema removeu a pasta desta sessão quando outro acesso à sua conta (SSH, su ou um console de texto) terminou. Salve o trabalho, encerre a sessão e entre de novo. Não bloqueie a tela antes disso: não seria possível voltar ao que está aberto.",
   "apps.restrictTerminal": "Um app de terminal roda como parte do Terminal e não pode manter suas restrições: remova-as (Privacidade → Rede dos apps) para abri-lo",
   "cloud.unavailable": "Nuvem precisa do pacote lordos-rclone",
   "cloud.badId": "Essa conta na nuvem não existe",

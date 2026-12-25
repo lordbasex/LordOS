@@ -20,6 +20,7 @@
   "app.readFailed": "Kunde inte läsa filen",
   "app.writeFailed": "Kunde inte skriva filen",
   "apps.restrictKernel": "Appens begränsningar kräver en nyare kärna: den startades inte",
+  "apps.sessionFolder": "Det går inte att öppna: systemet tog bort den här sessionens mapp när en annan inloggning på ditt konto (SSH, su eller en textkonsol) avslutades. Spara ditt arbete, logga ut och logga in igen. Lås inte skärmen innan dess: du skulle inte komma tillbaka till det som är öppet.",
   "apps.restrictTerminal": "En terminalapp körs som en del av Terminal, så den kan inte behålla sina begränsningar: ta bort dem (Integritet → Appars nätverksåtkomst) för att öppna den",
   "cloud.unavailable": "Moln kräver paketet lordos-rclone",
   "cloud.badId": "Det molnkontot finns inte",

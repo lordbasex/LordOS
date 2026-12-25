@@ -1,0 +1,21 @@
+# Holds one login session of logind's (class background) for the person whose desktop is on, so that their runtime
+# folder (/run/user/<uid>) and their services aren't taken away when another sign-in of theirs ends (docs/SESSIONS.md,
+# "The runtime folder is held"). lord-sessiond starts it at every sign-in; it ends with the restart. Never enabled.
+[Unit]
+Description=LordOS holds the runtime folder of user %i while their desktop is on
+Documentation=file:///usr/share/doc/lordos/README.md
+Requires=user@%i.service
+After=user@%i.service
+# an account it can't be started for doesn't make it try for ever
+StartLimitIntervalSec=120
+StartLimitBurst=10
+
+[Service]
+Type=exec
+User=%i
+PAMName=lordos-keep
+ExecStart=/usr/bin/sleep infinity
+# whoever ends it, the person included, doesn't take the folder away: logind waits 10 s before it does (UserStopDelaySec)
+Restart=always
+# later than a removed account's processes are killed and userdel runs (users_admin.c), sooner than those 10 s
+RestartSec=4

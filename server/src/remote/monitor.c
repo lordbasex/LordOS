@@ -31,12 +31,14 @@
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <unistd.h>
 
 /* the card with a display (on the Pi 5 it's usually card1: card0 is v3d, without connectors; drmcard.h) */
 static char card[64] = "/dev/dri/card0";
 #define CARD card
 #define MAX_IN 32
+#define PADS_MAX 4                     /* as PAD_MAX, droid/padproto.h */
 
 static int vt = -1, conn = -1, drm = -1;
 /* Text consoles (Ctrl+Alt+F1…F12, docs/SESSIONS.md "Text consoles"): our VT (tty1, lordos.service's TTYPath) in
@@ -46,6 +48,8 @@ static int vt = -1, conn = -1, drm = -1;
 static int tty = -1, away;
 static int ins[MAX_IN], nin;
 static char inname[MAX_IN][16];        /* "eventN" of each one (to know which one was unplugged) */
+static int pads_on, pads[PADS_MAX], npads;  /* game controllers, lent only while the session asks (docs/ANDROID-CONTROLLERS.md) */
+static char padname[PADS_MAX][16];
 static int hp = -1;                    /* inotify on /dev/input (hotplug) */
 static unsigned char *rb;
 static size_t rlen, rcap, skip;        /* skip: bytes of a large message being discarded */
@@ -65,6 +69,15 @@ static int useful(int fd) {
     ioctl(fd, EVIOCGPROP(sizeof props), props);
     return (HAS(ev, EV_KEY) && HAS(keys, KEY_A) && HAS(keys, KEY_ENTER)) || (HAS(ev, EV_REL) && HAS(keys, BTN_LEFT)) ||
            input_is_abs_pointer(ev, abs, keys, props) || input_is_system_keys(ev, keys);
+}
+
+/* a real game controller: never one a program made with uinput */
+static int gamepad(int fd) {
+    struct stat st;
+    unsigned long ev[NLONGS(EV_MAX + 1)] = {0}, keys[NLONGS(KEY_MAX + 1)] = {0}, abs[NLONGS(ABS_MAX + 1)] = {0}, props[NLONGS(INPUT_PROP_MAX + 1)] = {0};
+    if (fstat(fd, &st) || ioctl(fd, EVIOCGBIT(0, sizeof ev), ev) < 0 || ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) < 0 ||
+        ioctl(fd, EVIOCGBIT(EV_ABS, sizeof abs), abs) < 0 || ioctl(fd, EVIOCGPROP(sizeof props), props) < 0) return 0;
+    return input_is_gamepad(ev, abs, keys, props) && !input_is_made_up("/sys", major(st.st_rdev), minor(st.st_rdev));
 }
 
 /* Nothing can be shown. The caller reports it on tty1 (sessiond.c tell_no_display); the file makes the
@@ -276,6 +289,14 @@ static void close_later(const int *fds, int n) {
     for (int i = 0; i < n; i++) close(fds[i]);         /* no thread: closed here, as before */
 }
 
+/* the controllers back from the session: its fds stop working, whatever it does with them */
+static void pads_back(void) {
+    for (int i = 0; i < npads; i++) ioctl(pads[i], EVIOCREVOKE, NULL);
+    close_later(pads, npads);
+    npads = 0;
+    pads_on = 0;
+}
+
 /* Takes the monitor away from the session that has it. */
 static void take_back(void) {
     double t0 = rd_now();
@@ -299,6 +320,7 @@ static void take_back(void) {
     }
     close_later(ins, nin);
     nin = 0;
+    pads_back();
     double t1 = rd_now(), t2 = t1;
     int fbs = 0, had = drm >= 0;
     if (drm >= 0) {
@@ -433,6 +455,36 @@ static int is_event(const char *n) {
     return strlen(n) < 16;
 }
 
+/* One controller, if it is one, there is room and it isn't lent already. */
+static void pad_plug(const char *name) {
+    if (!pads_on || conn < 0 || drm < 0 || npads >= PADS_MAX) return;
+    for (int i = 0; i < npads; i++) if (!strcmp(padname[i], name)) return;
+    char p[40];
+    snprintf(p, sizeof p, "/dev/input/%s", name);
+    int f = open(p, O_RDWR | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW);      /* writable: the rumble */
+    if (f < 0) return;
+    unsigned char count = 1;
+    if (!gamepad(f) || send_msg(RP_PAD_ADD, &count, 1, &f, 1)) { close(f); return; }
+    snprintf(padname[npads], sizeof padname[npads], "%s", name);
+    pads[npads++] = f;
+    sd_log("game controller lent: %s", name);
+}
+
+static void pads_look(void) {
+    for (int i = 0; i < 64 && npads < PADS_MAX; i++) {
+        char n[16];
+        snprintf(n, sizeof n, "event%d", i);
+        pad_plug(n);
+    }
+}
+
+void sd_mon_pads(int on) {
+    if (!on) { if (pads_on) pads_back(); return; }
+    if (pads_on || conn < 0 || drm < 0) return;
+    pads_on = 1;
+    pads_look();
+}
+
 static void plug(const char *name) {
     for (int i = 0; i < nin; i++) if (!strcmp(inname[i], name)) return;     /* already there */
     if (conn < 0 || drm < 0 || nin >= MAX_IN) return;                         /* nobody on the monitor */
@@ -440,7 +492,7 @@ static void plug(const char *name) {
     snprintf(p, sizeof p, "/dev/input/%s", name);
     int f = open(p, O_RDWR | O_NONBLOCK | O_CLOEXEC);
     if (f < 0) return;
-    if (!useful(f)) { close(f); return; }
+    if (!useful(f)) { close(f); pad_plug(name); return; }
     unsigned char count = 1;
     if (send_msg(RP_INPUT_ADD, &count, 1, &f, 1)) { close(f); return; }
     snprintf(inname[nin], sizeof inname[nin], "%s", name);
@@ -451,6 +503,15 @@ static void plug(const char *name) {
 }
 
 static void unplug(const char *name) {
+    for (int i = 0; i < npads; i++) {
+        if (strcmp(padname[i], name)) continue;
+        close(pads[i]);
+        pads[i] = pads[npads - 1];
+        memmove(padname[i], padname[npads - 1], sizeof padname[i]);
+        npads--;
+        pads_look();                                /* one that waited for a place */
+        return;
+    }
     for (int i = 0; i < nin; i++) {
         if (strcmp(inname[i], name)) continue;
         close(ins[i]);
@@ -483,6 +544,8 @@ void sd_mon_hotplug(void) {
 void sd_mon_child(void) {
     for (int i = 0; i < nin; i++) close(ins[i]);
     nin = 0;
+    for (int i = 0; i < npads; i++) close(pads[i]);
+    npads = pads_on = 0;
     if (drm >= 0) close(drm);
     if (conn >= 0) close(conn);
     if (vt >= 0) close(vt);

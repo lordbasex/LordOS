@@ -139,6 +139,25 @@ int main(void) {
     unlink(link);
     CHECK("no Local State", !*run("google-chrome", "Default", got, sizeof got));
 
+    /* the runtime folder goes away under the session (systemd-logind, when a sign-in elsewhere ends): nothing is started, and
+     * the reason is there; with it, or without knowing where it would be, everything as before */
+    local_state("{\"profile\":{\"info_cache\":{\"Profile 2\":{}}}}");
+    char rt[128], sock[160];
+    snprintf(rt, sizeof rt, "%s/run", home);
+    mkdir(rt, 0700);
+    snprintf(sock, sizeof sock, "%s/wayland-7", rt);
+    write_file(sock, "");
+    setenv("XDG_RUNTIME_DIR", rt, 1);
+    setenv("WAYLAND_DISPLAY", "wayland-7", 1);
+    CHECK("the compositor's socket is there", !apps_session_gone() && !apps_last_error()[0] && *run("google-chrome", "Profile 2", got, sizeof got));
+    unlink(sock);
+    rmdir(rt);
+    CHECK("its folder is gone: said", apps_session_gone() && !strcmp(apps_last_error(), "apps.sessionFolder"));
+    CHECK("and nothing is started", !*run("google-chrome", "Profile 2", got, sizeof got) && !strcmp(apps_last_error(), "apps.sessionFolder"));
+    CHECK("another app, the same", apps_launch("gedit") == -1 && !strcmp(apps_last_error(), "apps.sessionFolder"));
+    unsetenv("WAYLAND_DISPLAY");
+    CHECK("no display to look for: as before", !apps_session_gone() && !apps_last_error()[0]);
+
     snprintf(p, sizeof p, "rm -rf '%s' '%s'", home, root);
     if (system(p)) {}
     printf("apps-profile-test: %s (%d checks)\n", bad ? "FAILED" : "ok", n);
