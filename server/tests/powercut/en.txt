@@ -39,6 +39,7 @@ removed = Done: nothing of the test is left on this computer. (The stick still h
 count_smaller = made smaller %1 of %2
 count_where = the cuts fell: %1 while something was being saved, %2 while the file was getting longer, %3 while the smaller copy was being made
 count_repaired = times the stick had to be repaired before it opened: %1
+count_stuck = times a program that was writing stayed waiting without the stick, and had to be ended: %1
 can_stop = (To leave it for today press Ctrl+C. Another day the same command goes on.)
 pausing = Closing everything…
 paused = Where you were is kept. You can take everything out. To go on another day: %1

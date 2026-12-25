@@ -96,7 +96,7 @@ mount_it() { # KIND: 0 it is there
     W=/media/$U/stick; mkdir -p "$W"; chown "root:$(id -gn $U)" "/media/$U"; chmod 750 "/media/$U"
     dev=$(blkid -c /dev/null -U "$(get "uuid.$1")" 2>/dev/null) || return 1
     [ -n "$dev" ] || return 1
-    o=nosuid,nodev; [ "$1" = ext4 ] || o=$o,uid=$(id -u $U),gid=$(id -g $U),umask=077
+    DEV=$dev o=nosuid,nodev; [ "$1" = ext4 ] || o=$o,uid=$(id -u $U),gid=$(id -g $U),umask=077
     # what was pulled out may need its own repair before it mounts, as it would in Files
     mount -o "$o" "$dev" "$W" 2>/dev/null || { case $1 in exfat) fsck.exfat -y "$dev" ;; vfat) fsck.vfat -a "$dev" ;; *) e2fsck -p "$dev" ;; esac >>"$D/log" 2>&1; mount -o "$o" "$dev" "$W" || return 1; }
     [ "$1" = ext4 ] && chown $U: "$W"
@@ -139,9 +139,21 @@ check_() { # WHAT
 }
 
 # ---- the work, until the power goes ----
+# as_user COMMAND: by that user, its number kept in "writer" for watch_
+WP=
+as_user() { su $U -s /bin/sh -c "echo \$\$ >&3; exec $1" 3> "$D/writer"; }
+end_writer() { p=$(get writer); case $p in '' | *[!0-9]*) return 1 ;; esac; case $(cat "/proc/$p/comm" 2>/dev/null) in head | cat | safe-e2e) kill -9 "$p" 2>/dev/null ;; *) return 1 ;; esac; }
+# A program that was writing in the safe when the stick went may wait for ever for what can't be written down any more (18.11). It is ended after 10 s, and counted: a round isn't to stay there
+watch_() {
+    [ "$(get way)" = usb ] || return 0
+    b=/sys/class/block/${DEV##*/} t=0
+    while sleep 1; do [ -e "$b" ] && continue; t=$((t + 1)); [ $t -ge 10 ] || continue
+        echo "after 10 s without the stick, who wrote was in: $(for x in "/proc/$(get writer)/task/"*/wchan; do cat "$x" 2>/dev/null; echo; done | sort -u | tr '\n' ' ')" >> "$D/log"
+        end_writer && put stuck $(($(get stuck 0) + 1)); return 0; done
+}
 save_one() { # NAME KILOBYTES: written, on its disk, and only then in the list
     head -c "$(($2 * 1024))" /dev/urandom > "$D/one" && h=$(sha256sum < "$D/one" | cut -c1-64) || return 1
-    su $U -s /bin/sh -c "cat > '$M/$1'" < "$D/one" 2>/dev/null && sync "$M/$1" 2>/dev/null && sync "$M" 2>/dev/null || return 1
+    as_user "cat > '$M/$1'" < "$D/one" 2>/dev/null && sync "$M/$1" 2>/dev/null && sync "$M" 2>/dev/null || return 1
     echo "$h $1" >> "$D/saved.$KIND" && sync "$D/saved.$KIND"
 }
 # said only when what is tried has begun: a cut before it isn't counted, and is work for nothing
@@ -161,13 +173,13 @@ work() { # WHAT
     if [ "$1" = grow ]; then
         SAFE_E2E_STEPS=$D/step "$D/bin/safe-e2e" $U "open|$S|password|$P" "wait|3600000" >/dev/null 2>>"$D/log" & SP=$!
         t=0; while ! mountpoint -q "$M" && [ $t -lt 300 ]; do sleep 0.1; t=$((t + 1)); done; sleep 1
-        put phase grow; now_pull
+        put phase grow; rm -f "$D/writer"; watch_ & WP=$!; now_pull
         # small ones that are checked, and large ones in between so that it has to get longer all the time
         while save_one "r$r-$i" $((40 + i % 7 * 90)); do
-            su $U -s /bin/sh -c "head -c 60000000 /dev/zero > '$M/fill$r-$i'" 2>/dev/null || break
+            as_user "head -c 60000000 /dev/zero > '$M/fill$r-$i'" 2>/dev/null || break
             i=$((i + 1)); [ -z "${CUTS_LIMIT:-}" ] || [ $i -lt "$CUTS_LIMIT" ] || break
         done
-        kill -9 $SP 2>/dev/null; wait $SP 2>/dev/null
+        kill -9 $SP $WP 2>/dev/null; wait $SP $WP 2>/dev/null
     else
         # a few files at least, and what it was before
         if [ "$(wc -l < "$D/saved.$KIND")" -lt 5 ]; then
@@ -175,12 +187,14 @@ work() { # WHAT
             su $U -s /bin/sh -c "head -c 200000000 /dev/urandom > '$M/large'" 2>/dev/null; e $U "wait|200" "close|$S" >/dev/null
         fi
         sum=$(sha256sum < "$S") && [ -n "$sum" ] && put "sum.$KIND" "$sum" || return
-        put phase smaller; now_pull
+        put phase smaller; rm -f "$D/writer"; watch_ & WP=$!; now_pull
         while :; do
-            rm -f "$W/Cuts (smaller).safe" 2>/dev/null; e $U "shrink|$S|$W/Cuts (smaller).safe|password|$P" > "$D/how"; grep -q ' done ' "$D/how" || break
+            rm -f "$W/Cuts (smaller).safe" 2>/dev/null; "$D/bin/safe-e2e" $U "shrink|$S|$W/Cuts (smaller).safe|password|$P" > "$D/how" 2>>"$D/log" & echo $! > "$D/writer"; wait $!; grep -q ' done ' "$D/how" || break
             i=$((i + 1)); [ -z "${CUTS_LIMIT:-}" ] || [ $i -lt "$CUTS_LIMIT" ] || break
         done
+        kill -9 $WP 2>/dev/null; wait $WP 2>/dev/null
     fi
+    WP=
 }
 
 # ---- rounds ----
@@ -199,6 +213,7 @@ status() {
     for k in $(kinds); do echo "   $(nice_kind "$k"): $(say count_grow "$(get "ok.$k.grow" 0)" "$(want "$k")"), $(say count_smaller "$(get "ok.$k.smaller" 0)" "$(want "$k")")"; done
     echo "   $(say count_where "$(get hit.writing 0)" "$(get hit.longer 0)" "$(get hit.copy 0)")"
     [ "$(get repaired 0)" = 0 ] || echo "   $(say count_repaired "$(get repaired)")"
+    [ "$(get stuck 0)" = 0 ] || echo "   $(say count_stuck "$(get stuck)")"
 }
 # where the cut fell: root's last step while it grew (disk/safe_grow.c: 40 to 42 and 44 are in the middle of it), or the copy
 where_() { [ "$1" = smaller ] && { echo copy; return; }; case $(cat "$D/step" 2>/dev/null) in 40 | 41 | 42 | 44) echo longer ;; *) echo writing ;; esac; }
@@ -228,7 +243,7 @@ finish_round() { # after the power came back
 gone() { # KIND: the disk isn't there any more
     [ "$(get way)" = usb ] && ! blkid -c /dev/null -U "$(get "uuid.$1")" >/dev/null 2>&1; }
 pause_() { # Ctrl+C: everything is closed as it should be, and it isn't a cut
-    trap - INT TERM; echo; say pausing
+    trap - INT TERM; echo; say pausing; end_writer; [ -z "$WP" ] || kill -9 "$WP" 2>/dev/null
     "$D/bin/safe-e2e" end $U certain >>"$D/log" 2>&1; sync; unmount_it; rm -f "$D/doing"
     systemctl disable -q lordos-cuts.service 2>/dev/null
     big paused "${CUTS_CMD:-sudo ./run.sh}"; status; exit 0

@@ -39,6 +39,7 @@ removed = Listo: no queda nada de la prueba en esta computadora. (El pendrive qu
 count_smaller = achicando %1 de %2
 count_where = los cortes cayeron: %1 mientras se guardaba, %2 mientras el archivo se agrandaba, %3 mientras se hacía la copia más chica
 count_repaired = veces que hubo que reparar el pendrive antes de poder abrirla: %1
+count_stuck = veces que un programa que guardaba se quedó esperando sin el pendrive y hubo que cerrarlo: %1
 can_stop = (Para dejarlo por hoy apretá Ctrl+C. Otro día lo seguís con el mismo comando.)
 pausing = Cerrando todo…
 paused = Quedó guardado por dónde ibas. Ya podés sacar todo. Para seguir otro día: %1
