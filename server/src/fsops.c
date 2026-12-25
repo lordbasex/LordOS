@@ -598,7 +598,15 @@ static int (*in_use)(const char *real);
 void fsops_set_in_use(int (*fn)(const char *real)) { in_use = fn; }
 static int (*waits)(const char *real);
 void fsops_set_waiting(int (*fn)(const char *real)) { waits = fn; }
-int fsops_waiting(const char *real) { return waits && waits(real); }
+static double (*grows)(const char *real);
+static void (*make_room)(const char *real, uint64_t bytes, int (*stop)(const void *), const void *ud);
+void fsops_set_growing(double (*more)(const char *real), void (*room)(const char *real, uint64_t bytes, int (*stop)(const void *), const void *ud)) { grows = more; make_room = room; }
+static int (*broken)(const char *real);
+void fsops_set_broken(int (*fn)(const char *real)) { broken = fn; }
+double fsops_more(const char *real) { return grows ? grows(real) : 0; }
+/* while a safe grows only lord-server's own thread is refused: the desktop would stand still with it. A worker waits like any other program, and then goes on */
+int fsops_waiting(const char *real) { int w = waits ? waits(real) : 0; return w == 2 && gettid() != getpid() ? 0 : w; }
+static const char *waiting_code(const char *real) { int w = fsops_waiting(real); return w == 2 ? "fs.growing" : w ? "fs.waiting" : NULL; }
 int fsops_in_use(const char *real) { return in_use && in_use(real); }
 static int held(const char *real, char *err, size_t errlen) { if (!in_use || !in_use(real)) return 0; seterrno(err, errlen, errno = EBUSY); return 1; }
 
@@ -872,6 +880,7 @@ static int room_for(FsJob *j) {
 #ifdef FSOPS_TEST
     if (fsops_test_free >= 0) left = (uint64_t)fsops_test_free;
 #endif
+    left += (uint64_t)fsops_more(dir);                         /* a safe that grows has little free inside, and gets longer as it is needed */
     pthread_mutex_lock(&room_mu);
     for (int i = 0; i < FSJOB_MAX; i++) {
         const FsJob *o = &jobs[i];
@@ -883,6 +892,7 @@ static int room_for(FsJob *j) {
     int ok = j->total <= left && left - j->total >= keep;
     j->counted = ok;
     pthread_mutex_unlock(&room_mu);
+    if (!ok && broken && broken(dir)) { seterr(j->error, sizeof j->error, "fs.safeDiskErrors"); return -1; }
     if (!ok && j->cloud) lerr_set(j->error, sizeof j->error, "fs.noRoomForCloud", "need", lerr_int((long long)j->total), "free", lerr_int((long long)left), "keep", lerr_int((long long)keep), NULL);
     else if (!ok) lerr_set(j->error, sizeof j->error, "fs.noRoom", "need", lerr_int((long long)j->total), "free", lerr_int((long long)left), NULL);
     return ok ? 0 : -1;
@@ -1052,9 +1062,11 @@ static int copy_data(int in, int out, const struct stat *st, FsJob *j) {
     return ok ? 0 : -1;
 }
 
+static int job_cancelled(const void *j) { return cancelled(j); }
 static int copy_file(const char *s, const char *d, const struct stat *st, FsJob *j) {
     int in = open(s, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
     if (in < 0) return -1;
+    if (make_room && st->st_size > 0) make_room(d, (uint64_t)st->st_size, job_cancelled, j);
     int out = open(d, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, st->st_mode & 07777);
     if (out < 0) { int e = errno; close(in); errno = e; return -1; }
     __atomic_store_n(&j->made, 1, __ATOMIC_RELAXED);
@@ -1680,7 +1692,8 @@ int fstrash_restore(const char *id, char *err, size_t errlen) {
     if (fsops_protected(dest) || fsops_protected_below(dest)) { seterr(err, errlen, "fs.protected"); return -1; }
     struct stat st;
     if (!lstat(dest, &st)) { seterr(err, errlen, "fs.trashRestoreExists"); return -1; }
-    if (fsops_waiting(dest) || fsops_waiting(id)) { seterr(err, errlen, "fs.waiting"); return -1; }
+    const char *wait = waiting_code(dest);
+    if (wait || (wait = waiting_code(id))) { seterr(err, errlen, wait); return -1; }
     if (rename(id, dest)) { seterrno(err, errlen, errno); return -1; }
     char info[PATH_MAX * 2];
     pathf(info, sizeof info, "%s/info/%s.trashinfo", dir, name);
@@ -1691,7 +1704,8 @@ int fstrash_restore(const char *id, char *err, size_t errlen) {
 int fstrash_remove(const char *id, char *err, size_t errlen) {
     char dir[PATH_MAX], name[NAME_MAX + 16];
     if (trash_id(id, dir, sizeof dir, name, sizeof name)) { seterr(err, errlen, "fs.notInTrash"); return -1; }
-    if (fsops_waiting(id)) { seterr(err, errlen, "fs.waiting"); return -1; }
+    const char *wait = waiting_code(id);
+    if (wait) { seterr(err, errlen, wait); return -1; }
     if (rm_tree(id)) { seterrno(err, errlen, errno); return -1; }
     char info[PATH_MAX * 2];
     pathf(info, sizeof info, "%s/info/%s.trashinfo", dir, name);
@@ -2186,7 +2200,8 @@ int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_
         return -1;
     }
     if (vault || fsops_protected(out)) return -2;
-    return fsops_waiting(out) ? -3 : 0;
+    const int w = fsops_waiting(out);
+    return w == 2 ? -4 : w ? -3 : 0;
 }
 
 int fsops_name_too_long(const char *path) {

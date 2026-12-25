@@ -98,6 +98,28 @@ int main(void) {
     check(a >= 0 && !safelist_io(&o[a], &io) && io == 2000, "%llu", (unsigned long long)io);
 
     check(!safelist_inside("/media/ana/My papers/x"), "before a refresh");
+    /* a safe whose file grows: one more mapping between the cipher and the loop device. It is as open as the others, for everybody who asks */
+    snprintf(u, sizeof u, "LORDSAFE-%u-8.1.4246\n", getuid());
+    put(u, "/sys/block/dm-6/dm/uuid"); put("254:6\n", "/sys/block/dm-6/dev"); put(NULL, "/sys/block/dm-6/slaves/dm-5");
+    snprintf(u, sizeof u, "LORDSAFEIN-%u-8.1.4246\n", getuid());
+    put(u, "/sys/block/dm-5/dm/uuid"); put("254:5\n", "/sys/block/dm-5/dev"); put(NULL, "/sys/block/dm-5/slaves/loop9");
+    put("/home/ana/more/Grows.safe\n", "/sys/block/loop9/loop/backing_file");
+    id.ino = 4246;
+    SafeOpen g;
+    check(safelist(o, 16) == 3 && safelist_find(&id, &g) == 1 && !strcmp(g.file, "/home/ana/more/Grows.safe") && g.maj == 254 && g.min == 6 && g.grows, "%s %u", g.file, g.min);
+    safelist_refresh();
+    check(safelist_holds("/home/ana/more/Grows.safe") && safelist_holds("/home/ana/more"), "Files doesn't move or delete it, nor its folder");
+    id.ino = 4242; check(safelist_find(&id, &g) == 1 && !g.grows, "the other kind");
+    /* its file can't be told, or what is below isn't known: open all the same, by its number */
+    snprintf(real, sizeof real, "%s/sys/block/loop9/loop/backing_file", root); unlink(real);
+    id.ino = 4246; check(safelist_find(&id, &g) == 1 && !g.file[0] && g.grows, "without its file");
+    put("something else\n", "/sys/block/dm-5/dm/uuid");
+    check(safelist_find(&id, &g) == 1 && !g.file[0], "with something else below");
+    /* the inner mapping alone is nobody's open safe; and one whose key is gone has nothing below */
+    snprintf(real, sizeof real, "%s/sys/block/dm-6/slaves/dm-5", root); rmdir(real);
+    snprintf(u, sizeof u, "LORDSAFEIN-%u-8.1.4246\n", getuid()); put(u, "/sys/block/dm-5/dm/uuid");
+    check(safelist_find(&id, NULL) == 0 && safelist(o, 16) == 2, "not open");
+
     safelist_refresh();
     check(safelist_inside("/media/ana/My papers/x/y") && safelist_inside("/media/ana/My papers") && !safelist_inside("/media/ana/My papers 2/x") &&
           !safelist_inside("/media/ana/USB/x") && !safelist_inside(NULL), "inside");

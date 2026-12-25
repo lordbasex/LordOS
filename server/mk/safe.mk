@@ -1,7 +1,7 @@
 # Safes (docs/ENCRYPTED-DISKS.md part A): the two root actions, lord-vault's requests, lord-server's side.
 # safe-open and safe-close over a pretend kernel: the order, every step failing, killed at every step, refusals
-SAFE_ROOT_SRC := src/disk/safe_admin.c src/disk/safe_end.c src/disk/safe_room.c
-build/safe-admin-test: tests/safe_admin_test.c $(SAFE_ROOT_SRC) src/disk/safe_admin.h src/disk/safe_end.h src/disk/saferoom.h src/disk/safedm.h src/disk/fstool.h src/admin.h
+SAFE_ROOT_SRC := src/disk/safe_admin.c src/disk/safe_end.c src/disk/safe_room.c src/disk/safe_grow.c
+build/safe-admin-test: tests/safe_admin_test.c $(SAFE_ROOT_SRC) src/disk/safe_admin.h src/disk/safe_end.h src/disk/saferoom.h src/disk/safedm.h src/disk/fstool.h src/adminjs.h src/admin.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DSAFE_KEY_MS=300 -DSAFE_LOCK_MS=300 -DSAFE_LOCK_DIR='"/tmp"' -o $@ tests/safe_admin_test.c $(SAFE_ROOT_SRC)
 	./$@ || { rm -f $@; exit 1; }
@@ -20,7 +20,7 @@ build/safe-list-test: tests/safe_list_test.c src/safe/safelist.c src/safe/safeco
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-list-test
 # lord-server's side with a pretend lord-vault and root: hostile answers, and the lock, sleep and sign-out in the middle
-SAFE_SRV_SRC := tests/safe_srv_test.c src/safe/safe.c src/safe/safewait.c src/safe/safeconf.c src/sec/json.c
+SAFE_SRV_SRC := tests/safe_srv_test.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safeconf.c src/sec/json.c
 build/safe-srv-test: $(SAFE_SRV_SRC) $(wildcard src/safe/*.h) src/disk/safedm.h src/vault/vclient.h src/admin.h src/disk/saferoom.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ $(SAFE_SRV_SRC) -lpthread
@@ -40,18 +40,34 @@ build/obj/safe-e2e/%.o: src/disk/%.c $(HDR)
 build/obj/safe-e2e/main.o: build/obj/main.o
 	@mkdir -p $(dir $@)
 	objcopy --redefine-sym main=lord_server_main $< $@
-build/safe-e2e: tests/safe_e2e.c build/lord-server build/lord-vault build/softfido build/luks2-test build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o src/safe/safe.h
-	$(CC) $(CPPFLAGS) -DSAFE_TEST $(CFLAGS) $(WARN) -std=c11 $(LDFLAGS) -Wl,--wrap=pthread_create -o $@ tests/safe_e2e.c build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o \
-	    $$(tr ' ' '\n' < build/lord-server.objs | grep -vx -e build/obj/main.o -e build/obj/disk/safe_admin.o -e build/obj/disk/safe_end.o -e build/obj/disk/safe_room.o) $(LDLIBS)
+build/safe-e2e: tests/safe_e2e.c build/lord-server build/lord-vault build/softfido build/luks2-test build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o build/obj/safe-e2e/safe_grow.o src/safe/safe.h
+	$(CC) $(CPPFLAGS) -DSAFE_TEST $(CFLAGS) $(WARN) -std=c11 $(LDFLAGS) -Wl,--wrap=pthread_create -Wl,--wrap=fileshare_act_status -o $@ tests/safe_e2e.c build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o build/obj/safe-e2e/safe_grow.o \
+	    $$(tr ' ' '\n' < build/lord-server.objs | grep -vx -e build/obj/main.o -e build/obj/disk/safe_admin.o -e build/obj/disk/safe_end.o -e build/obj/disk/safe_room.o -e build/obj/disk/safe_grow.o) $(LDLIBS)
+# stands in for debugfs in tests/safe_rescue_e2e.sh: what one that was taken over could do (never installed)
+build/rescue-probe: tests/rescue_probe.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/rescue_probe.c
 # when lord-sessiond closes a person's safes, with a clock and sessions of the test's own
 build/safesup-test: tests/safesup_test.c src/remote/safesup.c src/remote/safesup.h src/remote/sessiond.h src/disk/safe_end.h src/disk/safedm.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSD_SAFES_DIR='"/tmp"' -o $@ tests/safesup_test.c src/remote/safesup.c
 	./$@ || { rm -f $@; exit 1; }
 test: build/safesup-test
-# every moment (a lock, a sleep, both, Cancel, eject, idle, a sign-out, lord-server killed) at every step of every request, with every ending
-build/safe-moments-test: tests/safe_moments_test.c src/safe/safe.c src/safe/safewait.c src/safe/safeconf.c src/sec/json.c $(wildcard src/safe/*.h) src/disk/safedm.h src/vault/vclient.h src/admin.h src/disk/saferoom.h
+# lord-server's side of a safe whose file grows: how much, when, a full disk, impossible answers, closing in the middle
+build/safe-grow-test: tests/safe_grow_test.c src/safe/safegrow.c $(wildcard src/safe/*.h) src/disk/safedm.h src/disk/saferoom.h src/admin.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -o $@ tests/safe_moments_test.c src/safe/safe.c src/safe/safewait.c src/safe/safeconf.c src/sec/json.c -lpthread
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/safe_grow_test.c src/safe/safegrow.c -lpthread
+	./$@ || { rm -f $@; exit 1; }
+test: build/safe-grow-test
+# "Make it smaller": what is copied, and every difference found
+build/safe-copy-test: tests/safe_copy_test.c src/safe/safecopy.c src/safe/saferescue.c src/sec/json.c src/safe/safecopy.h src/safe/safelist.h src/disk/safedm.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/safe_copy_test.c src/safe/safecopy.c src/safe/saferescue.c src/sec/json.c -lpthread
+	./$@ || { rm -f $@; exit 1; }
+test: build/safe-copy-test
+# every moment (a lock, a sleep, both, Cancel, eject, idle, a sign-out, lord-server killed) at every step of every request, with every ending
+build/safe-moments-test: tests/safe_moments_test.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safeconf.c src/sec/json.c $(wildcard src/safe/*.h) src/disk/safedm.h src/vault/vclient.h src/admin.h src/disk/saferoom.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DRETRY_MS=8 -o $@ tests/safe_moments_test.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safeconf.c src/sec/json.c -lpthread
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-moments-test

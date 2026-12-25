@@ -92,7 +92,8 @@ export function usualSize(free, place = {}) {
 // part: 0 to 1 for the bar, or null when it would be invented: a closed one whose file takes its whole size from the start (FAT32, exFAT) says nothing of the inside.
 // nearly: open, and under a tenth of it is left. below: that disk is what stops it.
 const num = (v) => (Number.isFinite(v) && v >= 0 ? v : null);
-export function spaceOf({ open = false, size, disk, total, inside, hostFree } = {}) {
+// grows: how large its header lets it get, when it is known: one whose file is only as long as it needs. Without it a file with holes is one of a fixed size
+export function spaceOf({ open = false, size, disk, total, inside, hostFree, grows } = {}) {
   const file = num(size), takes = num(disk), host = num(hostFree);
   if (open) {
     const max = num(total), left = num(inside);
@@ -103,8 +104,8 @@ export function spaceOf({ open = false, size, disk, total, inside, hostFree } = 
     return spaceFrom({ open: true, used, max, free: room });
   }
   if (!file || takes === null) return null;
-  const used = Math.min(file, takes);
-  return spaceFrom({ open: false, used, max: file, free: host === null ? null : Math.min(file - used, host) });
+  const used = Math.min(file, takes), max = Math.max(num(grows) || 0, file);
+  return spaceFrom({ open: false, used, max, free: host === null ? null : Math.min(max - used, host) });
 }
 // the same from the numbers alone, as Passwords gets them (a list of rows)
 export function spaceFrom({ open = false, used, max, free } = {}) {
@@ -117,6 +118,19 @@ export function spaceFrom({ open = false, used, max, free } = {}) {
 export const samePlaces = (a, b, text) => (!a || !b ? a === b : a.open === b.open && a.nearly === b.nearly && a.below === b.below && ['used', 'max', 'free'].every((k) => (a[k] === null || b[k] === null ? a[k] === b[k] : text(a[k]) === text(b[k]))));
 // what a file's row and its order by size go by: for a safe, what it takes
 export const shownSize = (e) => (isSafeEntry(e) && num(e.disk) !== null && e.disk < e.size ? e.disk : e?.size);
+
+// Is a smaller copy worth offering? Its file is much longer than what it takes, or, on a disk that can't tell, than half of what it could be
+export const worthSmaller = (size, disk) => num(size) !== null && num(disk) !== null && size - disk > 2 * GB && size > disk * 1.5;
+// And when one closes, is what stays free in its file worth telling? A gigabyte, and a fifth of what it takes with it: less is what every safe keeps ahead
+export const worthOffering = (spare, size) => num(spare) !== null && num(size) !== null && spare >= GB && spare >= size / 5;
+// the name of the smaller copy: like the safe's, said to be smaller, and with a number while somebody has it
+export function smallerFile(path, named, taken) {
+  for (let n = 1; n < 100; n++) {
+    const file = safeFile(folder(path), `${named}${n > 1 ? ` ${n}` : ''}`);
+    if (!taken(file)) return file;
+  }
+  return '';
+}
 
 // ---- a safe's states ----
 //
@@ -261,8 +275,10 @@ export function closesOn(options, event, minutes = 0) {
 // the key stays in memory meanwhile. null: nothing to tell (it closed, or it wasn't going to).
 export const leftOpenNotice = (event, by) => (!CLOSE_EVENTS.includes(event) || !usersOf(by).length ? null : event === 'sleep' ? 'sleep' : 'plain');
 
+// a safe that grows: after how long the person is told that who writes in it waits, and how long after the last wait that goes away
+export const GROWING_MS = 1500, GROWN_MS = 4000;
 // what is said of an open safe's disk, and whether it stays on the screen. null: nothing
-const ROOM = Object.freeze({ low: { text: 'low', stays: false }, waiting: { text: 'wait', stays: true }, goes: { text: 'goes', stays: false } });
+const ROOM = Object.freeze({ low: { text: 'low', stays: false }, waiting: { text: 'wait', stays: true }, goes: { text: 'goes', stays: false }, broken: { text: 'broken', stays: true }, nolimit: { text: 'nolimit', stays: true } });
 export const roomNotice = (what) => (Object.hasOwn(ROOM, what) ? ROOM[what] : null);
 
 // ---- ways to open ----
@@ -316,11 +332,20 @@ export const groupMatches = (code, index, typed) => { const g = recoveryGroups(c
 // said). null: a good place.
 export const recoveryPlace = (file, { path, mount }) => (mount && within(String(file), mount) ? 'inside' : folder(file) === folder(path) ? 'beside' : null);
 
+// Where the files of a damaged safe go: a new folder in dir. null: a good place; else why not; or 'cloud' (they aren't encrypted there) and
+// 'unknown' (whether it is shared can't be known): only when the person says yes. shared: the folders shared on the network, or null when that can't be known, as for who isn't an administrator
+export function rescuePlace({ dir, mounts = [], remote = false, shared = [] }) {
+  if (mounts.some((m) => m && within(dir, m))) return 'inside';
+  if ((shared || []).some((p) => p && within(dir, p))) return 'shared';
+  return remote ? 'cloud' : shared ? null : 'unknown';
+}
+export const rescueFolder = (dir, words, taken) => { for (let i = 1; ; i++) { const f = `${dir === '/' ? '' : dir}/${words}${i > 1 ? ` ${i}` : ''}`; if (!taken(f)) return f; } };
+
 // ---- errors: a closed list ----
 // Every code safenative.js's calls may answer with, and only these; each has its text (errorKey). An unknown one is
 // 'failed'. SILENT: the person's own Cancel, and an agent's refused input (docs/HANDS.md): nothing to say.
 export const ERRORS = Object.freeze(['wrong', 'other-key', 'pin', 'pin-needed', 'pin-locked', 'no-key', 'no-touch', 'key-unsupported', 'vault-locked', 'not-kept', 'busy',
-  'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'last-way', 'mismatch', 'short', 'missing', 'failed']);
+  'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'norescue', 'cloud', 'shared', 'share-unknown', 'last-way', 'mismatch', 'short', 'missing', 'unreadable', 'differs', 'failed']);
 export const SILENT = Object.freeze(['cancelled', 'refused']);
 export const errorCode = (code) => (ERRORS.includes(code) ? code : 'failed');
 export const errorKey = (code) => (!code || SILENT.includes(code) ? null : code === 'last-way' ? 'safes.ways.last' : `safes.err.${errorCode(code)}`);

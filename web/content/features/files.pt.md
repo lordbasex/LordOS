@@ -20,6 +20,36 @@ As cópias e movimentações entre painéis usam o mesmo motor de cópia que um 
 
 [[shot:1]]
 
+## Um cofre para o que é privado (em desenvolvimento, não está na 0.8.10.4-beta)
+
+Um cofre é um único arquivo criptografado que abre como um disco no Arquivos. Clique com o botão direito em uma pasta e escolha **Novo cofre…**, ou use **Cofres** no Senhas.
+
+- **Abre com** uma senha, uma chave de segurança FIDO2 ou as duas. Você também recebe uma chave de recuperação: o LordOS não guarda nenhuma cópia, então sem nenhuma das três ninguém consegue abri-lo.
+- **Fecha** com ⏏, sempre que você encerra a sessão e quando o computador suspende. Se você escolher para esse cofre, também quando a tela é bloqueada ou depois de 5, 15 ou 60 minutos sem uso. Se um programa está com um arquivo aberto, o cofre continua aberto e diz qual é. Ao encerrar a sessão, ele fecha mesmo assim.
+- **Não depende do LordOS.** É uma imagem LUKS2 padrão (AES-256, com ext4 dentro), e qualquer Linux com `cryptsetup` o abre com a sua senha.
+- **"Até" é o máximo que ele pode guardar.** O arquivo tem só o tamanho do que está dentro, algumas centenas de MB quando é novo, e cresce conforme você o enche, em qualquer disco, também em FAT32 e exFAT, como vem a maioria dos pendrives. Copiá-lo para outro disco ou para uma nuvem leva o que está dentro, não o máximo. Se você apagar muita coisa, **Diminuir…** faz ao lado uma cópia mais curta e compara cada arquivo. Em um pendrive lento, uma cópia grande para por alguns segundos de vez em quando enquanto o arquivo cresce, e o LordOS avisa.
+- **O que está dentro fica dentro:** fora dele não ficam miniaturas, Recentes nem histórico da área de transferência, e os registros do LordOS não citam os arquivos dele.
+- **Os backups pulam um cofre enquanto ele está aberto** e avisam, então feche-o de vez em quando.
+
+O que ele não faz:
+
+- **Enquanto está aberto, não protege nada dos programas que você executa.** Eles podem lê-lo como qualquer disco, e um administrador também. Abra-o só pelo tempo necessário.
+- **Remover uma senha não é trocar a fechadura.** Uma cópia anterior do arquivo continua abrindo com a senha removida. Se uma senha ou uma chave foi perdida, crie um cofre novo e passe tudo para ele.
+- **Ele esconde o que tem dentro, mas não prova que ninguém alterou o arquivo fechado.**
+- Não pode ser aberto de uma pasta de rede ou da nuvem, nem de dentro de outro cofre.
+
+Foi testado em máquinas virtuais, com 40 quedas de energia incluídas, e com uma chave de segurança feita por software. **Ainda não foi testado com uma chave de segurança real, com uma suspensão real nem em arm64.**
+
+## Cópias que dizem a verdade (em desenvolvimento, não está na 0.8.10.4-beta)
+
+- **Arrastar para outro disco copia.** No mesmo disco move, como sempre. O **+** junto ao ponteiro diz qual das duas será; ⌥ sempre copia e Shift sempre move.
+- **O progresso é real.** Em um disco conectado, a barra acompanha o que já foi gravado, e cancelar leva segundos em vez de minutos.
+- **Uma cópia que não pode funcionar é recusada antes de começar:** um arquivo de 4 GB ou mais em um disco FAT32, ou sem espaço suficiente, com os tamanhos.
+- **Um erro fica na tela** até você fechá-lo.
+- **Mover para outro disco apaga o original só quando a cópia já está mesmo nesse disco.** Pastas de rede e a nuvem não são esperadas.
+
+**Na 0.8.10.4-beta e nas anteriores, copie para o pendrive em vez de mover.** Essas versões apagam o original quando parte da cópia ainda pode estar na memória, então um pendrive retirado cedo demais pode perder os dois. Copie, ejete o pendrive e só depois apague o original.
+
 ## Como continua seguro
 
 O Arquivos nunca executa um comando. Copiar, mover, renomear e a Lixeira são chamadas a `lord.fs` verificadas pelo `lord-server`, que recusa as pastas que o sistema lê para iniciar ou instalar algo. A visualização dividida não acrescenta nenhuma permissão nova: o segundo painel usa as mesmas chamadas que o primeiro.

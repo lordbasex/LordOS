@@ -26,14 +26,29 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     it. "Closed" is said only when the kernel no longer has the key. **At sign-out it always closes**, also with a file open:
     what was written is kept, `lord-sessiond` replaces the disk under it by one that only gives errors, and the key is gone. If lord-server
     dies and nobody signs in again, `lord-sessiond` closes them too, with a plain unmount.
-    A safe that root opened and whose answer was lost is known too: until now it stayed open through locks, sleeps and unused time, until the sign-out.
+    A safe that root opened and whose answer was lost on the way is known too, and closes at the same moments.
   - **Space:** what is deleted inside goes back to the disk when the safe closes. When the disk that holds it is about to fill, LordOS
     says so; and before it is full the safe waits, so that nothing a program saves is lost, until there is room.
   - **How much is used:** Files no longer shows a safe of up to 100 GB as 100 GB. Its list, sorting and groups use what the file takes; Get Info, the preview and the
     status bar say "7.1 GB of up to 100 GB". Each safe has a bar with its percentage in Passwords → Safes and in Get Info, and an open one a thin bar in Files'
     sidebar. It warns, with words, when a safe is nearly full or its disk has less room than it may still take. New Safe explains "Up to", marks a
     suggested size and says when the one chosen is more than half of the free space. For this, `lord.fs.stat`, `statAsync`, `list` and `listAsync` also give `disk`,
-    what a file takes on its disk. A file that is itself small and grows is designed, not built (docs/ENCRYPTED-DISKS.md section 18).
+    what a file takes on its disk.
+  - **The file is as small as what it holds, and grows.** Until now a safe of up to 100 GB was a file 100 GB long with holes, and any program that doesn't know about them
+    copied, or uploaded, all of it. A new one is a few hundred MB long and gets longer while it is filled, up to the maximum chosen, on any disk, also on exFAT and FAT32. Nothing asks for the password
+    again, and it is still LUKS2 with ext4, which any Linux opens. A program that writes faster than it grows waits a moment and gets no error; Files asks for the room before it copies (on a stick, for a first piece of it). What it had
+    ahead when it closes stays in it, a few hundred MB, and never more than an eighth of what it holds once that is more. The safes there are go on opening as they are.
+    When closing leaves a large free end (a gigabyte, and a fifth of its file) that is said once for that safe, with how much it is and a button for Make It Smaller. When programs wait because its file is being
+    made longer, which on a slow stick takes seconds, the desktop goes on and says so ("Making room in …"). On exFAT, FAT32 and NTFS every byte is written twice as it grows, so filling it takes about twice as long as filling the stick.
+    If the disk it is on has errors, or a stick is pulled out while it grows, that is said as errors of the disk and not as a lack of space, and a copy or Make It Smaller that was waiting for room ends
+    at once. A kernel too old to hold back who writes (before 6.2) may stop a large copy into a safe on a stick with "no space": that is said once, when the safe opens there.
+    For the power cuts by hand (`tests/powercut/`), a virtual stick that loses what it wasn't told to flush, and a script that starts again after a stop that was cut short.
+  - **A damaged safe is left alone:** what a check can't repair without losing something isn't repaired, and later openings don't change a byte of it.
+  - **Its files can be copied out** when a check can't repair it: after that answer, "Rescue Its Files…" asks where to and copies them to a new folder, without opening or mounting the safe, and without changing it. They aren't encrypted there, and
+    the screen says so, with how many came out, how many things couldn't be read, and that some may be damaged without a sign. Cancel deletes what it had copied; whatever else ends it, what was saved stays and is told, at the next sign-in too, with
+    a button to delete it. Never into a safe or a folder shared on the network; into a Cloud folder only after a yes. A program with none of root's powers does the reading (docs/ENCRYPTED-DISKS.md 6.3).
+  - **Make It Smaller,** in the menu of a closed safe: a new one beside it with the same password and keys, as long as what it holds, and every file compared. The old one is only read, and
+    only the person deletes it. Cancel, a sleep or a sign-out stops it at any moment, and nothing half made is left.
   - **Removing a password or a key** says what it can't do: older copies of the file still open with it, and after a loss the safe
     thing is a new safe (docs/ENCRYPTED-DISKS.md section 7).
   - **What is inside stays inside:** no thumbnails, Recents, tags, favourites or saved windows of its files, and no names of them in
@@ -119,6 +134,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     chosen meanwhile.
   - Until the disk answers, Backups, its item in the bar and `lordos-backup status` say "Checking the disk…", not "not
     connected" nor "No backups yet".
+  - A backup asked for with Back Up Now that hasn't begun is dropped when another disk is chosen. It ran on the new one.
+  - A backup disk that is plugged in and wasn't opened since the computer started is said to be not connected. Backups said
+    "No backups yet" and offered to make the first one. Nothing was written anywhere: open the disk in Files and they are there.
   - Changing the schedule or an exclusion works with the backup disk unplugged; it was refused.
   - Choosing another destination, or Stop Using, while a backup copies stops that backup. It went on, and the new destination
     was then said to have it, which put off its first backup.
@@ -131,13 +149,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     keeps its key to the end.
   - **If you use encrypted backups, look at them once.** Open Backups, unlock them, and wait for the check that runs by itself; or
     run `lordos-backup check`. If it says that all is right, there is nothing to do. If it names backups with files that aren't
-    protected, press Back Up Now: the new backup has right copies of everything you still have. Then restore from the named
+    protected, press Back Up Now: the new backup has right copies of everything you still have. Then recover from the named
     backups any old file you need, and delete them. Until then, whoever has that disk can read those files. Backups that
     were never encrypted aren't affected.
   - **Files encrypted with the empty key can be recovered**, but not by a normal restore: that key is no secret, so LordOS can't tell
     whether somebody with the disk changed them. A restore leaves them out, says how many and which, and offers Recover…
     (`lordos-backup restore … --recover`), which puts them in a new folder of their own in your home folder
     (`LordOS-Recovered-…`), never at their places and with nothing there that opens by itself. Look at them before you use them.
+    Files that weren't encrypted at all aren't restored either: Open in Files shows them as they are.
   - Links aren't encrypted, so a restore from an encrypted backup makes none of them: it says so before, and leaves the whole list, with
     where each one led, in a text file in your home folder (`LordOS-Links-….txt`). Backups that aren't encrypted restore their links
     as always. Nothing is restored when the `encryption.json` of the disk is missing.
@@ -212,7 +231,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `build/apps-actions-test`). `lordos-bridge-android` 0.0.4 avoids it on 0.8.10.3 and 0.8.10.4.
 - **A recovery key's print dialog is the person's alone.** The window with Passwords' recovery key is closed to agents (Hands) and out of every
   capture; its Print button passed the key to the system's print dialog, which wasn't. Now that dialog is too, and it doesn't offer "Save as PDF", which left
-  the key in Documents. In the released versions Passwords runs in its own process, where that button isn't shown (`sdk/printdialog.jsx`).
+  the key in Documents. With no printer chosen it can't be sent. In the released versions Passwords runs in its own process, where that button isn't shown (`sdk/printdialog.jsx`).
 - **A user's program could stop everybody from signing in when `lord-sessiond` started, or pass for a session.** After a restart (an update
   of LordOS, for one) `lord-sessiond` looks for the sessions that are still open. It did so by connecting to each user's own session
   socket and waiting. A program of a user's listening there without accepting held it for good, before the login screen came up; and one that
@@ -233,6 +252,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Documentation
 
+- **The site and the paper tell what is coming, still marked "in development"** (en, es, pt): safes and copies in Files' page,
+  the FAQ ("Can I keep files in an encrypted safe?", "Should I copy or move files to a USB stick?") and the paper's §5; the
+  vault's `.kdbx` format and what opened it; what folder sharing hasn't been tried with. `docs/PAPER-VALIDATION.md` has a row
+  for each claim.
 - **Passwords in the browsers: the design, and an extension of our own against a stand-in (`docs/PASSWORDS-BROWSER.md`,
   `assets/browser/passwords/`). In development: not approved, not in the package, connected to nothing.** The design compares
   answering the published protocol of an existing open-source extension with an extension of LordOS's, and proposes one program for both; it
@@ -241,6 +264,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   shows the menu, fills one login after a click (in Firefox confirmed in the toolbar's popup), offers to save and update, suggests passwords and writes 2FA codes, talking
   only to a stand-in with invented logins. Tests: `pwext_match_test`, `pwext_detect_test`, `pwext_background_test` and `pwext_approval_test` in
   `make test`, and `tests/pwext/browser.mjs` in a real Chromium and Firefox on a test VM.
+- **Designs and a study for Android, nothing of them in the package:** running apps built only for ARM on a PC, LordOS Bridge's roadmap, and
+  game controllers for Android games (`docs/README.md` lists them).
 - `docs/VIDEO.md`: Debian's Firefox ESR does take an unsigned extension from its system folder; what refused ours was the
   policy.
 - **Hardware catalog: eight community reports (#317, #400, #406, #559, #566, #607, #616, #658; `docs/HARDWARE-REPORT.md`, updated
@@ -329,6 +354,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
   (`docs/PASSWORDS-KDBX.md`; `vault/{kdbxw,kdbxmap,kways,vkdbx,vplace}.c`, `apps/passwords/VaultFile.jsx`; a real security
   key hasn't been tried yet: `docs/PASSWORDS-YUBIKEY-TEST.md`)
+- **The vault's file is KDBX 4.1**, with AES-256 (with the processor's own instructions where it has them) and Argon2id for
+  the password. Tried with another password manager's command-line tool: it opened, changed and merged our files, for an hour in turns with Passwords
+  and nothing was lost. Not tried: that program's window, other programs, apps for phones (`docs/PASSWORDS-KDBX.md` section 13).
 
 ## [0.8.10.4-beta] - 2026-12-24
 

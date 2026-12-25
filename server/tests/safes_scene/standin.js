@@ -52,6 +52,7 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
     touched = { id: ctx.id, go };
     if (k.touchMs != null) later(k.touchMs, go);
   }
+  const rescued = [], dropped = [];
   const need = (path) => made.get(path) || (files.isSafe(path) ? (made.set(path, { passwords: [12], keys: [], kept: false, size: 20 * 1024 ** 3, used: 3 * 1024 ** 3, at: 0, closing: closingOf() }), made.get(path)) : null);
   // the way that proves it: a password of the right length, the recovery key (47 or 40 characters), the key
   const right = (s, way, h) => (way === 'password' ? s.passwords.includes(chars(h)) : way === 'recovery' ? [47, 40].includes(chars(h)) : way === 'key' ? s.keys.length > 0 : false);
@@ -97,10 +98,12 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
         if (way === 'passwords') { if (k.vaultLocked) stop('vault-locked'); if (!s.kept) stop('not-kept'); return; }
         if (way !== 'key' && !right(s, way, fields[way])) stop('wrong');
         if (way === 'key' && !s.keys.length) stop('other-key');
+        if ((k.damaged || []).includes(path)) stop('check');
       }, (c) => { const go = () => c.done({ mount: enter(path) }); if (way === 'key') key(c, go); else go(); });
     },
-    close: (path) => run(null, () => { if (!open.has(path)) stop('missing'); }, (c) => { const by = k.busy[path]; if (by?.length) c.fail('busy', by); else { leave(path); c.done({}); } }),
-    cancel: (id) => { const j = running.get(id); if (!j) return false; j.cancel(); return true; },
+    close: (path) => run(null, () => { if (!open.has(path)) stop('missing'); }, (c) => { const by = k.busy[path]; if (by?.length) c.fail('busy', by); else { leave(path); c.done(k.spare ? { spare: k.spare } : {}); } }),
+    cancel: (id) => { const j = running.get(id); if (!j) return false; if (j.stop) j.stop(); else j.cancel(); return true; },
+    cancelRescue: (id) => { const j = running.get(id); if (!j) return false; j.cancel(); return true; },
     addWay: (path, json, fields) => {
       const a = JSON.parse(json);
       let len = 0;
@@ -134,6 +137,47 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
       return run(fields, () => { const s = need(path); if (!s) stop('not-safe'); proof(s, a.proof, fields); },
         (c) => { const go = () => c.done({ recovery: recovery() }); if (a.proof === 'key') key(c, go); else go(); });
     },
+    // a smaller copy beside it: its own two parts, with how far they are, and it can be stopped in the middle
+    shrink: (path, json, fields) => {
+      const { way, to } = JSON.parse(json);
+      return run(fields, () => {
+        const s = need(path);
+        if (!s) stop('not-safe');
+        if (open.has(path)) stop('in-use');
+        if (files.exists(to)) stop('exists');
+        if (way === 'passwords') { if (k.vaultLocked) stop('vault-locked'); if (!s.kept) stop('not-kept'); return; }
+        if (way !== 'key' && !right(s, way, fields[way])) stop('wrong');
+      }, (c) => {
+        const s = need(path), total = s.used;
+        const at = (part, n) => {
+          if (c.job.over) return;
+          if (n > 10) { if (part === 'copy') at('compare', 0); else { files.write(to, `${STANDIN_MARK}\n`); made.set(to, { ...s, passwords: [...s.passwords], keys: [...s.keys] }); c.done({ path: to, size: Math.round(s.used * 1.03), was: s.size, files: 1221 }); } return; }
+          send(c.id, 'progress', { part, done: Math.round(total * n / 10), total });
+          later(k.shrinkMs ?? 60, () => at(part, n + 1));
+        };
+        const go = () => at('copy', 0);
+        if (way === 'key') key(c, go); else go();
+      });
+    },
+    // the files of a damaged one: k.rescue { files, unread, how }, k.shares the folders shared, or 'unknown'
+    rescue: (path, json, fields) => {
+      const { way, to, cloud, unknown } = JSON.parse(json);
+      return run(fields, () => {
+        if (!need(path) || open.has(path)) stop('in-use');
+        if (k.remote && !cloud) stop('cloud');
+        if (k.shares === 'unknown' ? !unknown : (k.shares || []).some((p) => to.startsWith(`${p}/`))) stop(k.shares === 'unknown' ? 'share-unknown' : 'shared');
+        if (way !== 'passwords' && way !== 'key' && !right(need(path), way, fields[way])) stop('wrong');
+      }, (c) => {
+        const r = { files: 1221, unread: 3, how: 'all', ...(k.rescue || {}) };
+        const at = (n) => { if (c.job.over) return; if (n > 8) { rescued.push({ path: to, name: path.split('/').pop().slice(0, -5) }); c.done({ path: to, bytes: 5e9, ...r }); return; } send(c.id, 'progress', { part: 'rescue', done: 6e8 * n, total: 0 }); later(k.shrinkMs ?? 60, () => at(n + 1)); };
+        // stopped: what had come out stays
+        c.job.stop = () => { if (c.job.over) return; rescued.push({ path: to, name: path.split('/').pop().slice(0, -5) }); c.done({ path: to, bytes: 1, ...r, how: 'stopped' }); };
+        at(0);
+      });
+    },
+    rescued: () => rescued.map((x) => ({ ...x })),
+    keepRescued: (path) => { const i = rescued.findIndex((x) => x.path === path); if (i >= 0) rescued.splice(i, 1); },
+    dropRescued: (path) => run(null, () => { if (!rescued.some((x) => x.path === path)) stop('missing'); }, (c) => { rescued.splice(rescued.findIndex((x) => x.path === path), 1); dropped.push(path); c.done({}); }),
     publish: (json) => { k.published = json; return true; },
     setClosing: (path, json) => { const s = need(path); if (!s) return false; s.closing = closingOf(JSON.parse(json)); return true; },
   };

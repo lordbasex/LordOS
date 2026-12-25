@@ -18,7 +18,7 @@
 #define TOUCH_MS 30000
 #define MAX_JOBS 8
 
-enum { SJ_CREATE = 1, SJ_OPEN, SJ_INFO, SJ_ADD, SJ_REMOVE, SJ_RECOVERY };
+enum { SJ_CREATE = 1, SJ_OPEN, SJ_INFO, SJ_ADD, SJ_REMOVE, SJ_RECOVERY, SJ_TWIN };
 enum { SW_NONE, SW_PASSWORD, SW_KEY, SW_RECOVERY, SW_PASSWORDS };
 
 typedef struct SJob {
@@ -27,16 +27,18 @@ typedef struct SJob {
     uint32_t id;
     unsigned rid;
     int op, way, file, out;
+    int file2, out2;                   /* twin: the new file, and the pipe for its key */
     char *text, *pin;                  /* the way's password or recovery key (the proof's, when one changes); its key's PIN */
     char *npass, *npin;                /* the new way's */
     int with_key, keep, slot;
+    uint64_t max;                      /* create: how large it may get, from lord-server; 0: a file of its whole size */
     char *title, *where;
     /* with mu */
     int want, dev, dev_answer, cancelled, waits_item;
     /* the answer */
     const char *err;
     char rec[48];
-    L2Info info;
+    L2Info info, info2;
     L2SlotInfo sl[L2_MAX_SLOTS];
     int nsl, made;
 } SJob;
@@ -58,6 +60,8 @@ static void job_free(SJob *j) {
     free(j->title); free(j->where);
     if (j->file >= 0) close(j->file);
     if (j->out >= 0) close(j->out);
+    if (j->file2 >= 0) close(j->file2);
+    if (j->out2 >= 0) close(j->out2);
     if (j->dev >= 0) close(j->dev);
     sm_wipe(j->rec, sizeof j->rec);
     free(j);
@@ -227,12 +231,12 @@ static int add_recovery(SJob *j, L2 *l, const uint8_t *vk, int *slot) {
 }
 
 /* the one place the volume key leaves this process */
-static int give_key(SJob *j, const uint8_t *vk) {
+static int give_key(SJob *j, int *out, const uint8_t *vk) {
     ssize_t w;
     if (cancelled(j)) return -1;
-    do w = write(j->out, vk, L2_VK_LEN); while (w < 0 && errno == EINTR);
-    close(j->out);
-    j->out = -1;
+    do w = write(*out, vk, L2_VK_LEN); while (w < 0 && errno == EINTR);
+    close(*out);
+    *out = -1;
     if (w != L2_VK_LEN) { j->err = "failed"; return -1; }
     return 0;
 }
@@ -247,8 +251,8 @@ static L2 *do_create(SJob *j, const L2Io *io, uint8_t *vk, uint8_t *secret) {
     L2Key kk = { .kind = L2K_FIDO2, .data = secret, .len = 32, .fido = &f };
     if (pass) password_cost(&kdf);
     L2Key kp = { .kind = L2K_PASSWORD, .data = j->text, .len = pass ? strlen(j->text) : 0 };
-    if (cancelled(j) || bad(j, luks2_create(io, SAFE_SECTOR, pass ? &kp : &kk, pass ? &kdf : NULL, vk, &l))) return NULL;
-    if ((pass && j->with_key && bad(j, luks2_add(l, vk, &kk, NULL, NULL))) || add_recovery(j, l, vk, NULL) || give_key(j, vk)) { luks2_free(l); return NULL; }
+    if (cancelled(j) || bad(j, luks2_create_growing(io, SAFE_SECTOR, j->max, pass ? &kp : &kk, pass ? &kdf : NULL, vk, &l))) return NULL;
+    if ((pass && j->with_key && bad(j, luks2_add(l, vk, &kk, NULL, NULL))) || add_recovery(j, l, vk, NULL) || give_key(j, &j->out, vk)) { luks2_free(l); return NULL; }
     return l;
 }
 
@@ -299,20 +303,31 @@ static void work(SJob *j, uint8_t *vk, uint8_t *secret) {
         if (bad(j, luks2_load(&io, SAFE_ARGON_KIB, &l, NULL))) return;
         luks2_info(l, &j->info);
         if (j->info.sector_size != SAFE_SECTOR || j->info.data_off % SAFE_SECTOR || !j->info.data_len) { j->err = "settings"; luks2_free(l); return; }
+        if (j->way == SW_PASSWORDS) {      /* the item is Passwords': the main loop reads it, by the safe's own id */
+            pthread_mutex_lock(&mu);
+            j->waits_item = 1;
+            pthread_mutex_unlock(&mu);
+            tell('p');
+            pthread_mutex_lock(&mu);
+            while (j->waits_item) pthread_cond_wait(&cv, &mu);
+            pthread_mutex_unlock(&mu);
+        }
         if (j->op == SJ_OPEN) {
-            if (j->way == SW_PASSWORDS) {      /* the item is Passwords': the main loop reads it, by the safe's own id */
-                pthread_mutex_lock(&mu);
-                j->waits_item = 1;
-                pthread_mutex_unlock(&mu);
-                tell('p');
-                pthread_mutex_lock(&mu);
-                while (j->waits_item) pthread_cond_wait(&cv, &mu);
-                pthread_mutex_unlock(&mu);
-            }
             if (!j->err && !cancelled(j) && !open_way(j, l, -1, vk)) {
                 if (j->info.one_copy) luks2_repair(l);      /* what a cut left; a failure changes nothing here */
-                give_key(j, vk);
+                give_key(j, &j->out, vk);
             }
+        } else if (j->op == SJ_TWIN) {
+            /* a new file beside it with the same ways (luks2_twin), for a copy that is as small as what it holds. The first file is never written: its descriptor can't */
+            L2Io to;
+            L2 *n = NULL;
+            uint64_t max = j->info.max > j->info.data_len ? j->info.max : j->info.data_len;
+            if (luks2_io_fd(&to, j->file2)) j->err = "failed";
+            else if (!j->err && !open_way(j, l, -1, vk) && !cancelled(j) && !bad(j, luks2_twin(l, &to, max, &n)) && !bad(j, luks2_check_vk(n, vk)) && !give_key(j, &j->out, vk)) {
+                give_key(j, &j->out2, vk);
+                luks2_info(n, &j->info2);
+            }
+            luks2_free(n);
         } else if (j->op != SJ_INFO) do_change(j, l, vk, secret);
     }
     if (l) { luks2_info(l, &j->info); j->nsl = luks2_slots(l, j->sl); luks2_free(l); }
@@ -409,6 +424,8 @@ static void finish(SJob *j) {
         vb_ks(&b, "uuid", j->info.uuid);
         vb_kn(&b, "off", (double)j->info.data_off);
         vb_kn(&b, "len", (double)j->info.data_len);
+        if (j->info.max > j->info.data_len) vb_kn(&b, "max", (double)j->info.max); else if (j->info.max) vb_kn(&b, "max", (double)j->info.data_len);
+        if (j->op == SJ_TWIN) { vb_kn(&b, "len2", (double)j->info2.data_len); vb_kn(&b, "max2", (double)j->info2.max); }
         vb_ki(&b, "kept", kept);
         if (j->rec[0]) vb_ks(&b, "recovery", j->rec);
         if (j->op == SJ_ADD) vb_ki(&b, "made", j->made);
@@ -477,7 +494,7 @@ static void cancel(unsigned rid) {
 int safevault_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, int own) {
     if (strncmp(op, "safe-", 5)) return 0;
     static const struct { const char *n; int op; } ops[] = { { "safe-create", SJ_CREATE }, { "safe-open", SJ_OPEN }, { "safe-info", SJ_INFO },
-                                                             { "safe-add", SJ_ADD }, { "safe-remove", SJ_REMOVE }, { "safe-recovery", SJ_RECOVERY } };
+                                                             { "safe-add", SJ_ADD }, { "safe-remove", SJ_REMOVE }, { "safe-recovery", SJ_RECOVERY }, { "safe-twin", SJ_TWIN } };
     if (!own) { reply_err(c, id, "unknown-op"); return 1; }
     unsigned rid = (unsigned)vj_getn(j, 0, "rid", 0);
     int what = 0, waiting = 0;
@@ -488,12 +505,14 @@ int safevault_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m,
     if (!s) { reply_err(c, id, "failed"); return 1; }
     s->c = c; s->id = id; s->rid = rid; s->op = what; s->dev = -1; s->made = -1;
     s->file = take_fd(m, 0);
-    s->out = what == SJ_CREATE || what == SJ_OPEN ? take_fd(m, 1) : -1;
+    s->out = what == SJ_CREATE || what == SJ_OPEN || what == SJ_TWIN ? take_fd(m, 1) : -1;
+    s->file2 = what == SJ_TWIN ? take_fd(m, 2) : -1;
+    s->out2 = what == SJ_TWIN ? take_fd(m, 3) : -1;
     char w[16] = "";
     int change = what == SJ_ADD || what == SJ_REMOVE || what == SJ_RECOVERY;
     vj_getsbuf(j, 0, change ? "proof" : "way", w, sizeof w);
     s->way = way_of(w);
-    if (what == SJ_OPEN && !strcmp(w, "passwords")) s->way = SW_PASSWORDS;
+    if ((what == SJ_OPEN || what == SJ_TWIN) && !strcmp(w, "passwords")) s->way = SW_PASSWORDS;
     if (what == SJ_CREATE) s->way = SW_NONE;
     s->text = vj_gets(j, 0, change ? s->way == SW_RECOVERY ? "proofRecovery" : "proofPassword" : s->way == SW_RECOVERY ? "recovery" : "password");
     s->pin = vj_gets(j, 0, change ? "proofPin" : "pin");
@@ -501,9 +520,11 @@ int safevault_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m,
     s->with_key = vj_getb(j, 0, "key", 0);
     s->keep = vj_getb(j, 0, "keep", 0) && s->text && s->text[0];
     s->slot = (int)vj_getn(j, 0, "slot", -1);
+    double max = vj_getn(j, 0, "max", 0);
+    s->max = max > 0 && max <= (double)L2_GROW_MAX ? (uint64_t)max : 0;
     s->title = plain(j, "title");
     s->where = plain(j, "where");
-    const char *no = s->file < 0 || (what <= SJ_OPEN && s->out < 0) || ((change || what == SJ_OPEN) && !s->way) ? "failed"
+    const char *no = s->file < 0 || (what <= SJ_OPEN && s->out < 0) || ((change || what == SJ_OPEN || what == SJ_TWIN) && !s->way) || (what == SJ_TWIN && (s->out < 0 || s->file2 < 0 || s->out2 < 0)) ? "failed"
                    : (s->keep || s->way == SW_PASSWORDS) && !vaults[V_MAIN].unlocked ? "vault-locked" : NULL;
     if (no) { reply_err(c, id, no); job_free(s); return 1; }
     SJob **q = &queue;

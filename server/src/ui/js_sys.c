@@ -1350,7 +1350,7 @@ static JSValue fs_path_error(JSContext *c, int r) {
     int long_name = name_long;
     name_long = 0;                      /* told once: a later refusal by another check isn't taken for this one */
     if (r == -1 && long_name) return js_throw_code(c, "fs.nameTooLong", "max", "255", NULL);
-    return js_throw_code(c, r == -3 ? "fs.waiting" : r == -2 ? "fs.protected" : share_down ? "share.notResponding" : "fs.outsideHome", NULL);
+    return js_throw_code(c, r == -4 ? "fs.growing" : r == -3 ? "fs.waiting" : r == -2 ? "fs.protected" : share_down ? "share.notResponding" : "fs.outsideHome", NULL);
 }
 
 /* lord.fs.write(path, text | ArrayBuffer): creates or replaces the file atomically. */
@@ -1671,9 +1671,10 @@ static JSValue f_fs_free(JSContext *c, JSValueConst this_val, int argc, JSValueC
     if (bad) return fs_path_error(c, -1);
     struct statvfs vs;
     if (statvfs(path, &vs)) return js_throw_code(c, "sys.errno", "errno", lerr_errno(errno), NULL);
+    double more = fsops_more(path);
     JSValue o = JS_NewObject(c);
-    JS_SetPropertyStr(c, o, "total", JS_NewFloat64(c, (double)vs.f_blocks * vs.f_frsize));
-    JS_SetPropertyStr(c, o, "free", JS_NewFloat64(c, (double)vs.f_bavail * vs.f_frsize));
+    JS_SetPropertyStr(c, o, "total", JS_NewFloat64(c, (double)vs.f_blocks * vs.f_frsize + more));
+    JS_SetPropertyStr(c, o, "free", JS_NewFloat64(c, (double)vs.f_bavail * vs.f_frsize + more));
     return o;
 }
 

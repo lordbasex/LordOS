@@ -119,7 +119,42 @@ static int own_json(const char *home, const char *file, JDoc *d) {
     free(buf);
     return n;
 }
-static int kept_hit(const char *home, const char *shared) {
+/* a folder of root's where nobody else may write; its data */
+static int roots_dir(int fd, struct statx *st) {
+    return fd >= 0 && !statx(fd, "", AT_EMPTY_PATH, STATX_BASIC_STATS | STATX_MNT_ID, st) && (st->stx_mask & STATX_MNT_ID) &&
+           S_ISDIR(st->stx_mode) && !st->stx_uid && !(st->stx_mode & 022);
+}
+/* The folder that a disk leaves behind: udisks makes /media/<user>/<disk>, root's and 0700, and after a restart with the
+ * disk mounted it is still there, empty, until the disk is opened again. The person can't look in it, but the disk isn't
+ * there, as when the folder isn't either. 1 only when all of this is certain, following no link: each folder on dest's way
+ * is root's and nobody else may write in it, so nobody else put the next one there; the last one is closed to everybody
+ * else, has no folder in it, and isn't a mount, by the kernel's word and by its parent's; and it isn't the shared folder
+ * (path), nor above or below it. Any other folder that can't be read is not this, and stays "it can't be told" */
+static int leftover(const char *dest, const char *path, const char *shared) {
+    char p[PATH_MAX], *next = p;
+    struct statx up = { 0 }, st = { 0 };
+    struct stat q;
+    if (!sh_path_ok(dest) || !sh_path_ok(path)) return 0;
+    snprintf(p, sizeof p, "%s", dest + 1);
+    int fd = open("/", O_PATH | O_DIRECTORY | O_CLOEXEC), ok = roots_dir(fd, &st);
+    for (char *c; ok && (c = strsep(&next, "/"));) {
+        int in = openat(fd, c, O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        close(fd);
+        fd = in;
+        up = st;
+        ok = roots_dir(fd, &st);
+    }
+    if (fd >= 0) close(fd);
+    if (!ok || (st.stx_mode & 07777) != 0700) return 0;
+    if (st.stx_nlink != 2 && (st.stx_nlink != 1 || st.stx_size)) return 0;         /* btrfs always says 1 */
+    if (!(st.stx_attributes_mask & STATX_ATTR_MOUNT_ROOT) || (st.stx_attributes & STATX_ATTR_MOUNT_ROOT)) return 0;
+    if (st.stx_mnt_id != up.stx_mnt_id || st.stx_dev_major != up.stx_dev_major || st.stx_dev_minor != up.stx_dev_minor) return 0;
+    snprintf(p, sizeof p, "%s", path);
+    for (char *e; (e = strrchr(p, '/')); *e = 0)                /* the shared folder and each one above it */
+        if (stat(p, &q) || (q.st_ino == st.stx_ino && major(q.st_dev) == st.stx_dev_major && minor(q.st_dev) == st.stx_dev_minor)) return 0;
+    return !sh_served_below(shared, dest);                      /* in it, or it in this one, by any other name */
+}
+static int kept_hit(const char *home, const char *path, const char *shared) {
     JDoc d;
     int r, hit = 0;
     /* the Terminal's configuration (termconf.c): it can type commands */
@@ -127,7 +162,11 @@ static int kept_hit(const char *home, const char *shared) {
     if (!r) { hit = place_hit(home, shared, json_str(d.root, "terminalConfigPath"), NULL); json_free(&d); }
     /* the folder of the backups (backup/engine.h BK_DIRNAME): a copy of the home, which a restore believes */
     if (!hit && (r = own_json(home, "backup.json", &d)) < 0) return 1;
-    if (!hit && !r) { hit = place_hit(home, shared, json_str(d.root, "dest"), "/LordOS-Backups"); json_free(&d); }
+    if (!hit && !r) {
+        const char *dest = json_str(d.root, "dest");
+        hit = !(dest && leftover(dest, path, shared)) && place_hit(home, shared, dest, "/LordOS-Backups");
+        json_free(&d);
+    }
     /* the certificate authorities of Databases' favorites (sql/sqlc.c): they decide which server is believed */
     if (!hit && (r = own_json(home, "databases/favorites.json", &d)) < 0) return 1;
     if (!hit && !r) {
@@ -161,7 +200,7 @@ ShFolder shf_check(const char *path, const char *home, uid_t uid, int *out) {
     else if (!fs_ok(fd) || in_safe(st.st_dev)) r = SHF_FS;
     else if (st.st_uid != uid) r = SHF_OWNER;
     else if (!(shared = sh_if_shared(path))) r = SHF_FAILED;
-    else if (own_hit(h, shared) || kept_hit(h, shared)) r = SHF_PROTECTED;
+    else if (own_hit(h, shared) || kept_hit(h, path, shared)) r = SHF_PROTECTED;
     else if (shf_vault_hit(h, shared)) r = SHF_VAULT;
     /* the checks above read names; the descriptor must still be what those names mean */
     else if ((n = readlink(self, back, sizeof back - 1)) < 0 || (back[n] = 0, strcmp(back, path))) r = SHF_GONE;

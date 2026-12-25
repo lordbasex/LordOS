@@ -20,6 +20,36 @@ Copies and moves between the panes use the same copy engine as a drag, so they c
 
 [[shot:1]]
 
+## A safe for private files (in development, not in 0.8.10.4-beta)
+
+A safe is one encrypted file that opens as a disk in Files. Right-click in a folder and choose **New Safe…**, or use **Safes** in Passwords.
+
+- **Opens with** a password, a FIDO2 security key, or both. You also get a recovery key: LordOS keeps no copy of it, so without any of the three nobody can open the safe.
+- **Closes** with ⏏, always when you sign out, and when the computer sleeps. If you choose it for that safe, also when the screen locks or after 5, 15 or 60 minutes without use. If a program has a file open, the safe stays open and says which program it is. Signing out closes it anyway.
+- **It isn't tied to LordOS.** It is a standard LUKS2 image (AES-256, with ext4 inside), and any Linux with `cryptsetup` opens it with your password.
+- **"Up to" is the most it can hold.** The file is only as long as what it holds, a few hundred MB for a new one, and grows as you fill it, on any disk, also on FAT32 and exFAT, as most USB sticks come. Copying it to another disk or to a cloud takes what is in it, not its maximum. After you delete a lot, **Make It Smaller…** makes a shorter copy beside it and compares every file. On a slow stick, a large copy pauses for some seconds now and then while the file grows, and LordOS says so.
+- **What is inside stays inside:** no thumbnails, Recents or clipboard history of it are kept outside, and LordOS's own logs don't name its files.
+- **Backups skip a safe while it is open** and say so, so close it from time to time.
+
+What it doesn't do:
+
+- **While it is open, it protects nothing from the programs you run.** They can read it like any other disk, and so can an administrator. Open it only for as long as you need it.
+- **Removing a password isn't a new lock.** An older copy of the file still opens with the password you removed. If a password or a key was lost, make a new safe and move everything to it.
+- **It hides what is in it, but doesn't prove that nobody changed the closed file.**
+- It can't be opened from a network or cloud folder, or from inside another safe.
+
+It was tried in virtual machines, 40 power cuts included, with a security key made in software. **A real security key, a real sleep and arm64 haven't been tried yet.**
+
+## Copies that tell the truth (in development, not in 0.8.10.4-beta)
+
+- **Dragging to another disk copies.** On the same disk it moves, as always. The **+** by the pointer says which one it will be; ⌥ always copies and Shift always moves.
+- **The progress is real.** On a disk you plug in, the bar follows what is written, and cancelling takes seconds instead of minutes.
+- **A copy that can't work is refused before it starts:** a file of 4 GB or more on a FAT32 disk, or not enough room, with the sizes.
+- **An error stays on screen** until you put it away.
+- **A move to another disk deletes the original only when the copy is really on that disk.** Network folders and the cloud aren't waited for.
+
+**In 0.8.10.4-beta and earlier, copy to a USB stick instead of moving.** Those versions delete the original while part of the copy can still be in memory, so a stick pulled out too soon can lose both. Copy, eject the stick, and only then delete the original.
+
 ## How it stays safe
 
 Files never runs a command. Copies, moves, renames and the Trash are `lord.fs` calls checked in `lord-server`, which refuses the folders the system reads to launch or install something. The split view adds no new permission: the second pane uses the same calls as the first.

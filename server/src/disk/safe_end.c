@@ -90,7 +90,7 @@ int safe_dm_call(unsigned long req, const char *name, const char *uuid, uint32_t
     return r;
 }
 
-int safe_dm_load(const char *name, uint64_t sectors, const char *type, const char *params, int secret) {
+int safe_dm_load(const char *name, uint64_t sectors, const char *type, const char *params, uint32_t flags) {
     struct { struct dm_ioctl d; struct dm_target_spec t; char p[512]; } b;
     memset(&b, 0, sizeof b);
     size_t n = strlen(params);
@@ -100,7 +100,7 @@ int safe_dm_load(const char *name, uint64_t sectors, const char *type, const cha
     snprintf(b.t.target_type, sizeof b.t.target_type, "%s", type);
     memcpy(b.p, params, n + 1);
     b.t.next = (uint32_t)((sizeof b.t + n + 1 + 7) & ~(size_t)7);
-    return safe_dm_call(DM_TABLE_LOAD, name, NULL, secret ? DM_SECURE_DATA_FLAG : 0, &b, sizeof b);
+    return safe_dm_call(DM_TABLE_LOAD, name, NULL, flags, &b, sizeof b);
 }
 
 typedef struct { struct dm_ioctl d; char x[512]; } DmSmall;
@@ -130,7 +130,7 @@ static int k_list(unsigned uid, SafeMap *m, int max) {
         if (!x->dev) break;
         memset(&b, 0, sizeof b);
         if (!strncmp(x->name, "lordos-safe-", 12) && strlen(x->name) < sizeof m->name && !safe_dm_call(DM_DEV_STATUS, x->name, NULL, 0, &b, sizeof b)) {
-            SafeMap s = { .minor = minor(b.d.dev), .opened = b.d.open_count };
+            SafeMap s = { .minor = minor(b.d.dev), .opened = b.d.open_count, .ro = !!(b.d.flags & DM_READONLY_FLAG) };
             b.d.uuid[sizeof b.d.uuid - 1] = 0;
             if (!safedm_parse(b.d.uuid, &who, &s.id, &s.gen) && who == uid && n < max) {
                 snprintf(s.name, sizeof s.name, "%s", x->name);
@@ -142,6 +142,25 @@ static int k_list(unsigned uid, SafeMap *m, int max) {
         at += x->next;
     }
     return n;
+}
+
+/* what a killed safe-open left of the mapping under a cipher: without a table or with only the placeholder, so it holds nothing */
+static void k_sweep_in(unsigned uid) {
+    static union { struct dm_ioctl d; char b[65536]; } l;
+    char want[40];
+    memset(&l, 0, sizeof l);
+    if (safe_dm_call(DM_LIST_DEVICES, "", NULL, 0, &l, sizeof l) || l.d.flags & DM_BUFFER_FULL_FLAG) return;
+    snprintf(want, sizeof want, SAFEDM_IN_UUID "%u-", uid);
+    for (size_t at = l.d.data_start; at + sizeof(struct dm_name_list) < sizeof l;) {
+        const struct dm_name_list *x = (const void *)(l.b + at);
+        DmSmall b;
+        if (!x->dev) break;
+        memset(&b, 0, sizeof b);
+        if (!strncmp(x->name, "lordos-safein-", 14) && strlen(x->name) < 96 && !safe_dm_call(DM_DEV_STATUS, x->name, NULL, 0, &b, sizeof b) &&
+            !strncmp(b.d.uuid, want, strlen(want)) && !b.d.open_count) { memset(&b, 0, sizeof b); safe_dm_call(DM_DEV_REMOVE, x->name, NULL, 0, &b, sizeof b); }
+        if (!x->next) break;
+        at += x->next;
+    }
 }
 
 static int k_dm_status(const char *name) { DmSmall b; memset(&b, 0, sizeof b); return safe_dm_call(DM_DEV_STATUS, name, NULL, 0, &b, sizeof b); }
@@ -325,7 +344,7 @@ static void k_nap(int ms) { usleep((useconds_t)ms * 1000); }
 #ifndef SAFE_TEST
 static
 #endif
-const SafeEndSys safe_end_kernel = { k_lock, k_list, k_dm_status, k_dm_remove, k_dm_load_error, k_dm_resume, k_mounts, k_umount, k_detach, k_rmpoint,
+const SafeEndSys safe_end_kernel = { k_lock, k_list, k_sweep_in, k_dm_status, k_dm_remove, k_dm_load_error, k_dm_resume, k_mounts, k_umount, k_detach, k_rmpoint,
                                      k_top, k_trim, k_sync, k_hold, k_mark, k_freeze, k_let_go, k_close, k_nap };
 const SafeEndSys *safe_end_sys = &safe_end_kernel;
 
@@ -363,6 +382,7 @@ int safe_sweep(unsigned uid, const SafeId *id, int *is, int *gen) {
         used |= 1 << m[i].gen;
         if (is && m[i].state != SAFE_DEAD) *is = 1;
     }
+    safe_end_sys->sweep_in(uid);                               /* after: one that held it may just have gone */
     if (gen) { *gen = 0; while (*gen <= SAFE_GEN_MAX && used & 1 << *gen) ++*gen; if (*gen > SAFE_GEN_MAX) *gen = -1; }
     return n < 0 ? n : open;
 }
@@ -407,6 +427,14 @@ const char *safe_end(unsigned uid, const char *user, const SafeId *id, int how) 
     int e = safe_live(uid, id, &m);
     if (e) { s->close(lock); return e == -ENXIO ? "missing" : "failed"; }
     int n = s->mounts(m.minor, user, dirs, sizeof dirs);
+    if (n <= 0 && m.ro) {
+        /* its files are being copied out (safe_admin.c rescue): whoever does it is asked to end, and then everything of it goes */
+        s->close(lock);
+        int r = s->hold(m.name, SAFE_HOLD_MS, &frozen);
+        if (r >= 0) s->let_go(r, m.name, 1);
+        if (!safe_wait_gone(m.name, 3000)) return NULL;
+        return how == SAFE_CERTAIN ? certain(uid, &m, user, NULL) : "held";
+    }
     if (n <= 0) {
         /* no folder: either a leftover nobody holds, or something still holds what was unmounted */
         e = m.opened ? -EBUSY : s->dm_remove(m.name, 0);
@@ -429,7 +457,7 @@ const char *safe_end(unsigned uid, const char *user, const SafeId *id, int how) 
             if ((frozen || h < 0) && (e = s->freeze(top, 0))) { safe_failed("thawing it", e); if (how == SAFE_PLAIN) why = "failed"; }
             else if (frozen) s->mark(h, 0);
             /* on a full disk what waited is writing again: no longer than needed */
-            if (!why && !frozen && (e = s->trim(top, SAFE_TRIM_MS)) && e != -EOPNOTSUPP) safe_failed("giving space back", e);
+            if (!why && !frozen && (e = s->trim(top, SAFE_TRIM_MS)) && e != -EOPNOTSUPP && e != -EROFS) safe_failed("giving space back", e);
         }
         s->close(top);
         if (why) break;
@@ -441,6 +469,12 @@ const char *safe_end(unsigned uid, const char *user, const SafeId *id, int how) 
     }
     /* unmounted is not closed: a program with its own view of the disks may hold it, and then the key is still there (16.2) */
     if (!why && safe_wait_gone(m.name, 3000)) why = "held";
+    /* and the one under it, with the loop device: the file is let go a moment later (a safe that doesn't grow has none) */
+    if (!why) {
+        char in[96];
+        safedm_in_name(&m.id, m.gen, in, sizeof in);
+        if (safe_wait_gone(in, 3000)) safe_failed("letting go of its file", -EBUSY);
+    }
     if (why && how == SAFE_CERTAIN) why = certain(uid, &m, user, strcmp(why, "held") ? d : NULL);
     if (h >= 0) s->let_go(h, m.name, !why);
     return why;

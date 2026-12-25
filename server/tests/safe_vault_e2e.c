@@ -385,6 +385,52 @@ int main(void) {
         IS("settings", 1, "\"op\":\"safe-open\",\"way\":\"password\",\"password\":\"" PW "\"");
         check(!got_vk, "nothing");
     }
+    /* one whose file grows says its maximum, in every answer; a longer file, all of it; never less than there is; and one without it says nothing */
+    new_file(SIZE);
+    IS("ok", 1, "\"op\":\"safe-create\",\"password\":\"" PW "\",\"max\":107374182400");
+    check(json_num(doc.root, "max", 0) == 107374182400.0, "%s", ans);
+    { double was = json_num(doc.root, "len", 0); check(!truncate(file, (off_t)SIZE + (8 << 20)), "longer");
+      IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"password\",\"password\":\"" PW "\"");
+      check(json_num(doc.root, "len", 0) == was + (8 << 20) && json_num(doc.root, "max", 0) == 107374182400.0, "%s", ans); }
+    new_file(SIZE);
+    IS("failed", 1, "\"op\":\"safe-create\",\"password\":\"" PW "\",\"max\":4096");
+    IS("failed", 1, "\"op\":\"safe-create\",\"password\":\"" PW "\",\"max\":107374182401");
+    new_file(SIZE);
+    IS("ok", 1, "\"op\":\"safe-create\",\"password\":\"" PW "\"");
+    check(json_num(doc.root, "max", -1) == -1, "%s", ans);
+    /* a second file with the same ways (Make it smaller): one key for both, each to its own pipe, and the first isn't written */
+    {
+        char other[sizeof file + 8];
+        struct stat a0, a1;
+        int f[4], p1[2], p2[2];
+        uint8_t k1[65], k2[65];
+        new_file(SIZE);
+        IS("ok", 1, "\"op\":\"safe-create\",\"password\":\"" PW "\"");
+        snprintf(other, sizeof other, "%s.two", file);
+        for (int bad = 2; bad >= 0; bad--) {
+            f[0] = open(file, O_RDONLY | O_CLOEXEC); f[2] = open(other, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+            check(f[0] >= 0 && f[2] >= 0 && !ftruncate(f[2], (16 << 20) + (1 << 20)) && !pipe2(p1, O_CLOEXEC | O_NONBLOCK) && !pipe2(p2, O_CLOEXEC | O_NONBLOCK) && !fstat(f[0], &a0), "files");
+            f[1] = p1[1]; f[3] = p2[1];
+            if (bad == 2) { close(f[3]); }
+            char j[300], *rep = NULL;
+            size_t n = 0;
+            snprintf(j, sizeof j, "{\"op\":\"safe-twin\",\"rid\":7,\"way\":\"password\",\"password\":\"%s\"}", bad == 1 ? "not this one" : PW);
+            check(!vc_request_wait_fds(j, strlen(j), f, bad == 2 ? 3 : 4, &rep, &n, 60000) && rep, "asked");
+            ssize_t n1 = read(p1[0], k1, 65), n2 = read(p2[0], k2, 65);
+            if (bad) check(rep && strstr(rep, bad == 1 ? "\"wrong\"" : "\"failed\"") && n1 <= 0 && n2 <= 0, "%d: %s, no key", bad, rep ? rep : "-");
+            else check(rep && strstr(rep, "\"len2\":1048576") && n1 == 64 && n2 == 64 && !memcmp(k1, k2, 64), "%s: %zd %zd", rep ? rep : "-", n1, n2);
+            free(rep);
+            close(p1[0]); close(p2[0]);
+            check(!stat(file, &a1) && a0.st_mtim.tv_sec == a1.st_mtim.tv_sec && a0.st_mtim.tv_nsec == a1.st_mtim.tv_nsec && a0.st_size == a1.st_size, "the first isn't written");
+        }
+        char keep[sizeof file];
+        snprintf(keep, sizeof keep, "%s", file);
+        snprintf(file, sizeof file, "%.*s", (int)sizeof file - 1, other);
+        IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"password\",\"password\":\"" PW "\"");
+        check(fits() && json_num(doc.root, "max", 0) == (double)(SIZE - (16 << 20)), "the new one opens with the same password, and may get as large as the first: %s", ans);
+        unlink(file);
+        snprintf(file, sizeof file, "%s", keep);
+    }
     /* a cut left one copy of the header: opening puts it back */
     new_file(SIZE);
     IS("ok", 1, "\"op\":\"safe-create\",\"password\":\"" PW "\"");

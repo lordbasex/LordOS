@@ -8,9 +8,10 @@ import { settings, useSettings } from './settings.js';
 import { notify, dismissNotification } from './notify.js';
 import { t } from './i18n.js';
 import { refuseAgentInput } from './handsdeny.js';
+import { windows, wm } from './windows.js';
 import * as fs from './fs.js';
 import { formatBytes } from './system.js';
-import { spaceOf, spaceFrom, samePlaces, safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, closingOf, leftOpenNotice, roomNotice, usersOf } from './safemodel.js';
+import { errorKey, GROWING_MS, GROWN_MS, spaceOf, worthOffering, spaceFrom, samePlaces, safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, closingOf, leftOpenNotice, roomNotice, usersOf } from './safemodel.js';
 import { addKind } from './filekinds.js';
 import { userDirs } from './fileparts.jsx';
 import { namesSafe } from './insafe.js';
@@ -68,13 +69,14 @@ globalThis.__lordSafe = (id, what, json) => {
     if (!w) return;
     if (what === 'done') { waiting.delete(id); w.resolve(data); }
     else if (what === 'error') { waiting.delete(id); w.reject(new SafeError(data.code, data.by)); }
-    else if (['insert', 'touch', 'work'].includes(what)) w.step(what);
+    else if (['insert', 'touch', 'work', 'progress'].includes(what)) w.step(what, data);
     return;
   }
   if (typeof data.path !== 'string') return;
   if (what === 'opened') move(data.path, { type: 'opened', mount: data.mount });
-  else if (what === 'closed') { tellRoom(what, data.path); move(data.path, { type: 'closed' }); }
+  else if (what === 'closed') { tellRoom(what, data.path); move(data.path, { type: 'closed' }); endGrowing(data.path); }
   else if (what === 'left') tellLeft(data);
+  else if (what === 'growing' || what === 'grown') tellGrowing(what === 'growing', data.path);
   else tellRoom(what, data.path);
 };
 
@@ -97,6 +99,45 @@ function tellRoom(what, path) {
   if (n) roomTold.set(path, notify({ app: 'files', title: t(`safes.room.${n.text}.title`, { name: safeName(path) }), body: t(`safes.room.${n.text}.body`, { name: safeName(path) }), sticky: n.stays }));
 }
 
+// Its file is being made longer and programs that write in it wait: said only when that takes long enough to be noticed, and until none has waited for a while
+// (a large copy to a slow stick waits several times, and that is one thing to tell, not many)
+const growing = new Map();                            // path → { note, timer }
+function endGrowing(path) { const g = growing.get(path); if (!g) return; clearTimeout(g.timer); if (g.note) dismissNotification(g.note); growing.delete(path); }
+function tellGrowing(on, path) {
+  const g = growing.get(path) || { note: 0, timer: null };
+  clearTimeout(g.timer);
+  growing.set(path, g);
+  if (!on) g.timer = setTimeout(() => endGrowing(path), g.note ? GROWN_MS : 0);
+  else if (!g.note) g.timer = setTimeout(() => { g.note = notify({ app: 'files', title: t('safes.room.grows.title', { name: safeName(path) }), body: t('safes.room.grows.body'), sound: false, sticky: true }); }, GROWING_MS);
+}
+
+// Files that came out of a damaged safe and nobody was told about, because the session ended first: said at the next one, with where they are, and that they aren't encrypted
+const saidRescued = new Set();                       // paths, once each in a session
+export function tellRescued() {
+  let list = [];
+  try { list = safeApi()?.rescued?.() || []; } catch (e) { return; }
+  for (const x of list) {
+    if (!x || typeof x.path !== 'string' || saidRescued.has(x.path)) continue;
+    saidRescued.add(x.path);
+    let id = 0;
+    id = notify({ app: 'files', title: t('safes.rescue.found', { name: String(x.name || '') }), body: t('safes.rescue.plain', { folder: x.path }), sticky: true,
+      actions: [{ id: 'delete', label: t('safes.rescue.delete'), run: () => { if (mine()) safes.dropRescued(x.path).then(() => dismissNotification(id), (e) => notify({ app: 'files', title: t(errorKey(e.code)) })); } },
+        { id: 'show', label: t('safes.rescue.show'), primary: true, run: () => { if (!mine()) return; safes.keepRescued(x.path); wm.open('files', { new: true, args: { path: x.path, nonce: Date.now() } }); } }] });
+  }
+}
+
+// Closed by the person, and a lot of free space stays in its file: said once for each safe, with how much it is, and a way to give it back. Never again for that one, whatever they do
+export const offered = () => cleanKnown(settings.get().safes?.offered);
+function offerSmaller(path, spare) {
+  if (!spare || offered().includes(path)) return;
+  fs.statAsync(path).then((st) => {
+    if (!worthOffering(spare, st?.size) || offered().includes(path)) return;
+    settings.set({ safes: { ...(settings.get().safes || {}), offered: knownWith(offered(), path) } });
+    notify({ app: 'files', title: t('safes.smaller.offer', { name: safeName(path), size: formatBytes(spare) }), body: t('safes.smaller.offerWhy'), timeout: 15000,
+      actions: [{ id: 'smaller', label: t('safes.menu.smaller'), primary: true, run: () => { if (mine() && !safeAsked.get() && !isOpenState(safesState.get()[path])) safeAsked.set({ kind: 'smaller', path }); } }] });
+  }, () => { /* it isn't there any more */ });
+}
+
 // the native's answer as a promise with .cancel(); step(what) as it goes
 function ask(name, path, { args, fields, step } = {}) {
   let id = 0;
@@ -110,13 +151,15 @@ function ask(name, path, { args, fields, step } = {}) {
       id = Number(a[name](...list)) || 0;
     } catch (e) { reject(e instanceof TypeError ? e : new SafeError('failed')); return; }
     if (!(id > 0)) { reject(new SafeError('failed')); return; }
-    waiting.set(id, { resolve, reject, step: (w) => { if (step) step(w); } });
+    waiting.set(id, { resolve, reject, step: (w, data) => { if (step) step(w, data); } });
   });
+  // only for a rescue, and only for the button: what had come out goes too. Closing the window, by whoever, is cancel
+  p.discard = () => { if (id > 0 && waiting.has(id)) { try { if (mine()) safeApi()?.cancelRescue(id); else safeApi()?.cancel(id); } catch (e) { /* over */ } } };
   p.cancel = () => { if (id > 0 && waiting.has(id)) { try { safeApi()?.cancel(id); } catch (e) { /* over */ } } };
   return p;
 }
 // keep .cancel() on what a then() makes
-const chain = (p, ok, bad) => { const q = p.then(ok, bad); q.cancel = p.cancel; return q; };
+const chain = (p, ok, bad) => { const q = p.then(ok, bad); q.cancel = p.cancel; q.discard = p.discard; return q; };
 
 export const safes = {
   available: safesAvailable,
@@ -144,7 +187,7 @@ export const safes = {
   },
   close: (path) => {
     move(path, { type: 'close' });
-    return chain(ask('close', path), () => { move(path, { type: 'closed' }); }, (e) => {
+    return chain(ask('close', path), (r) => { move(path, { type: 'closed' }); offerSmaller(path, Number(r.spare) || 0); }, (e) => {
       move(path, e.code === 'busy' ? { type: 'busy', by: e.by } : { type: 'failed', code: e.code });
       throw e;
     });
@@ -163,6 +206,16 @@ export const safes = {
   addWay: (path, args, fields, step) => chain(ask('addWay', path, { args, fields, step }), (r) => waysOf(r.ways)),
   removeWay: (path, args, fields, step) => chain(ask('removeWay', path, { args, fields, step }), (r) => waysOf(r.ways)),
   newRecovery: (path, args, fields, step) => chain(ask('newRecovery', path, { args, fields, step }), (r) => String(r.recovery || '')),
+  // a smaller copy beside it, compared; this one stays closed and as it is. to: the new file. step(what, data): also 'progress'
+  shrink: (path, args, fields, step) => chain(ask('shrink', path, { args, fields, step }), (r) => {
+    rememberSafe(String(r.path || ''));
+    return { path: String(r.path || ''), size: Number(r.size) || 0, was: Number(r.was) || 0, files: Number(r.files) || 0 };
+  }),
+  // the files of a damaged one, into the new folder args.to. It stays closed and as it is
+  rescue: (path, args, fields, step) => chain(ask('rescue', path, { args, fields, step }), (r) => ({ path: String(r.path || ''), files: Number(r.files) || 0, unread: Number(r.unread) || 0, how: String(r.how || 'all') })),
+  // what came out of a damaged one stays, not encrypted, until the person says what to do with it: deleted, or theirs from now on
+  dropRescued: (path) => ask('dropRescued', path),
+  keepRescued: (path) => { if (mine()) { saidRescued.delete(path); try { safeApi()?.keepRescued(path); } catch (e) { /* it is told again */ } } },
   setClosing: (path, options) => { if (!mine()) return false; try { return !!safeApi()?.setClosing(path, membersOf('setClosing', closingOf(options))); } catch (e) { return false; } },
 };
 export const useSafes = () => useStore(safesState);
@@ -177,27 +230,41 @@ const keepSpace = (path, s) => safeSpaces.set((m) => {
   return out;
 });
 // off the interface's thread. A disk that doesn't answer now (a stick that is going, a safe that waits for room) leaves what was known
-export function measureSafe(path) {
+// look: somebody is looking at it, so its header may be read
+export function measureSafe(path, look = false) {
   if (!safesAvailable() || Date.now() - (asking.get(path) || 0) < 30000) return Promise.resolve();
   const at = Date.now();
   asking.set(path, at);
   const state = safesState.get()[path], mount = isOpenState(state) ? state.mount : '';
   const none = () => null;
-  return Promise.all([fs.statAsync(path).catch(none), mount ? fs.freeAsync(mount).catch(none) : null, fs.freeAsync(fs.parent(path)).catch(none)]).then(([st, inside, host]) => {
+  return Promise.all([fs.statAsync(path).catch(none), mount ? fs.freeAsync(mount).catch(none) : null, fs.freeAsync(fs.parent(path)).catch(none)]).then(async (all) => { if (look && !mount && all[0]) await readMax(path, all[0].size); return all; }).then(([st, inside, host]) => {
     if (asking.get(path) !== at) return;                // too late: it was asked again
     asking.delete(path);
-    if ((safesState.get()[path]?.mount || '') !== (state?.mount || '')) { measureSafe(path); return; }       // it opened or closed meanwhile
+    if ((safesState.get()[path]?.mount || '') !== (state?.mount || '')) { measureSafe(path, look); return; }       // it opened or closed meanwhile
     if (!st || (mount && !inside)) return;
-    keepSpace(path, spaceOf({ open: !!mount, size: st.size, disk: st.disk, total: inside?.total, inside: inside?.free, hostFree: host?.free }));
+    keepSpace(path, spaceOf({ open: !!mount, size: st.size, disk: st.disk, total: inside?.total, inside: inside?.free, hostFree: host?.free, grows: safeMaxOf({ path, size: st.size }) }));
   });
 }
 const EVERY = 10000;
+// How large each may get is in its header, which lord-vault reads: asked when somebody looks at one (Get Info, Passwords), and kept while its file is that one
+const maxes = new Map();                              // path → { size, max }
+export const safeMaxOf = (e) => { const m = maxes.get(e?.path); return m && m.size === e.size ? m.max : 0; };
+function readMax(path, size) {
+  if (!safesAvailable() || (maxes.get(path)?.size === size)) return Promise.resolve();
+  let id = 0;
+  return new Promise((resolve) => {
+    // not the person's own asking, so an agent at work isn't told off for it: refused, it stays unknown
+    try { id = Number(safeApi().info(path)) || 0; } catch (e) { id = 0; }
+    if (!(id > 0)) { resolve(); return; }
+    waiting.set(id, { step: () => {}, reject: () => resolve(), resolve: (r) => { maxes.set(path, { size, max: Number(r.size) || 0 }); resolve(); } });
+  });
+}
 // path: a safe on screen, looked at when it is shown, when it opens or closes and, open, every ten seconds
 export function useSafeSpace(path) {
   const mount = useStore(safesState, (m) => (path && isOpenState(m[path]) ? m[path].mount || '' : ''));
   useEffect(() => {
     if (!path) return undefined;
-    measureSafe(path);
+    measureSafe(path, true);
     if (!mount) return undefined;
     const id = setInterval(() => measureSafe(path), EVERY);
     return () => clearInterval(id);
@@ -243,11 +310,15 @@ export function startSafes() {                        // startShell, once
   if (watching || !safesAvailable()) return;
   watching = true;
   safes.refresh();
+  tellRescued();
   publish();
   safesState.subscribe(publish);
   safeSpaces.subscribe(publish);
   // the numbers Passwords shows: at the start, when a safe opens or closes, and every ten seconds while one is open
-  const measureAll = () => { for (const p of new Set([...knownSafes(), ...Object.keys(safesState.get())])) measureSafe(p); };
+  const passwords = () => (windows.get() || []).some((w) => w.app === 'passwords');
+  const measureAll = () => { const look = passwords(); for (const p of new Set([...knownSafes(), ...Object.keys(safesState.get())])) measureSafe(p, look); };
+  let shown_ = passwords();
+  windows.subscribe(() => { const now = passwords(); if (now !== shown_) { shown_ = now; if (now) measureAll(); } });
   let ticking = null;
   const follow = () => {
     measureAll();

@@ -130,8 +130,11 @@ static const char *status(void) {
     return st;
 }
 static int has(const char *part) { return strstr(status(), part) != NULL; }
-static int events;
-static void on_event(const char *j) { (void)j; events++; }
+static int events, told_there;          /* told_there: an event said that the disk is there, with its room */
+static void on_event(const char *j) {
+    events++;
+    if (strstr(j, "\"destAvailable\":true") && !strstr(j, "\"destTotal\":-1")) told_there = 1;
+}
 static void turn(int ms) {
     struct pollfd p = { backup_fd(), POLLIN, 0 };
     if (poll(&p, 1, ms) > 0) TIMED("dispatch", (backup_dispatch(on_event), 0));
@@ -228,7 +231,10 @@ int main(void) {
     ask_all(NULL, "at the start");
     disk_silent(0);
     CHECK(until("\"checking\":false", 10), "then the disk answers");
-    CHECK(events > 0 && has("\"destAvailable\":true") && !has("\"destTotal\":-1"), "and an event says that it is there, with its room");
+    CHECK(has("\"destAvailable\":true") && !has("\"destTotal\":-1"), "it is there, with its room");
+    /* the status is asked, the event comes by its fd: this thread may see the status first, and the event still waits there */
+    for (double e = now_s() + 5; !told_there && now_s() < e;) turn(10);
+    CHECK(told_there, "and an event says so");
     last_id(id);
     CHECK(id[0], "its backup is listed");
     CHECK(has(id) || !has("\"lastOk\":0,"), "and is the last one");
@@ -288,11 +294,26 @@ int main(void) {
     CHECK(cj && strstr(cj, D2), "the settings show it at once");
     free(cj);
     CHECK(!backup_run_now(err, sizeof err), "Back Up Now, before it is checked: %s", err);
-    CHECK(until("\"ok\":1,\"id\":\"2", 20) && has(D2), "backed up there, with the first disk still silent: %.900s", st);
+    /* (status().last still tells of the first disk's until this one ends: lastOk and the list are this disk's) */
+    CHECK(until("\"choice\":{\"pending\":false,\"done\":true,\"ok\":true", 10), "taken: %.900s", st);
+    for (double e = now_s() + 20; now_s() < e && (has("\"lastOk\":0,") || !has("\"state\":\"idle\"")); turn(10)) { }
+    last_id(id2);
+    CHECK(has(D2) && !has("\"lastOk\":0,") && id2[0], "backed up there, with the first disk still silent: %.900s", st);
     CHECK(disk_waiting() > 0, "which still holds its look");
     disk_silent(0);
     CHECK(!configure(D, "", err, sizeof err) && until("\"checking\":false", 10) && has(D), "back to the first one");
     CHECK(until("\"destAvailable\":true", 5) && !has("\"lastOk\":0,"), "with its own last backup");
+    /* a backup asked for one disk, not begun yet, never runs on the one chosen next */
+    disk_silent(1);
+    CHECK(!backup_run_now(err, sizeof err), "Back Up Now: %s", err);
+    CHECK(!configure(D2, "", err, sizeof err) && until("\"choice\":{\"pending\":false,\"done\":true,\"ok\":true", 10), "and the other disk instead");
+    int began = 0;
+    for (double e = now_s() + 1.5; now_s() < e; turn(5)) began |= has("\"state\":\"running\"");
+    char other[BK_ID_LEN];
+    last_id(other);
+    CHECK(!began && !strcmp(other, id2), "nothing is copied to it (%s, %s)", id2, other);
+    disk_silent(0);
+    CHECK(!configure(D, "", err, sizeof err) && until("\"choice\":{\"pending\":false", 10) && until("\"checking\":false", 10) && has(D), "the first one again");
 
     /* 5. a destination changed in the middle of a backup: the new one isn't said to have it */
     turn(1100);                                  /* (names have one-second resolution) */
@@ -327,6 +348,16 @@ int main(void) {
     turn(100);
     for (double e = now_s() + 15; has("\"destAvailable\":false") && now_s() < e;) turn(100);
     CHECK(has("\"destAvailable\":true") && has("\"state\":\"idle\""), "plugged in again: seen the next time somebody looks: %.300s", st);
+
+    /* the folder a disk leaves behind until it is opened: there, and nobody but root may enter it */
+    if (getuid()) {
+        CHECK(!chmod(D, 0), "a closed folder");
+        for (double e = now_s() + 15; !has("\"destAvailable\":false") && now_s() < e;) turn(100);
+        CHECK(has("\"destAvailable\":false") && has("\"destTotal\":-1"), "closed: it says that the disk isn't there: %.300s", st);
+        CHECK(!chmod(D, 0755), "opened");
+        for (double e = now_s() + 15; !has("\"destAvailable\":true") && now_s() < e;) turn(100);
+        CHECK(has("\"destAvailable\":true"), "opened: it is there: %.300s", st);
+    } else fprintf(stderr, "backup-disk: a closed folder: skipped: needs a user that isn't root\n");
 
     /* 8. nothing new: nothing is said again (an answer that asks for a look that makes an answer…) */
     until("\"checking\":false", 5);

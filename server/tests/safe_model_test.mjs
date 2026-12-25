@@ -76,7 +76,7 @@ same('sleep and lock', [M.closesOn({}, 'sleep'), M.closesOn({ sleep: false }, 's
 same('not used', [M.closesOn({ idle: 15 }, 'idle', 14), M.closesOn({ idle: 15 }, 'idle', 15), M.closesOn({ idle: 0 }, 'idle', 999), M.closesOn({}, 'other')], [false, true, false, false]);
 same('left open: told, and sleep says the key stays in memory', [M.leftOpenNotice('sleep', by), M.leftOpenNotice('lock', by), M.leftOpenNotice('sleep', []), M.leftOpenNotice('x', by)], ['sleep', 'plain', null, null]);
 
-same('its disk: the one that waits stays on the screen', ['low', 'waiting', 'goes', 'closed', 'toString'].map((w) => { const n = M.roomNotice(w); return n && [n.text, n.stays]; }), [['low', false], ['wait', true], ['goes', false], null, null]);
+same('its disk: the one that waits stays on the screen', ['low', 'waiting', 'goes', 'broken', 'nolimit', 'closed', 'toString'].map((w) => { const n = M.roomNotice(w); return n && [n.text, n.stays]; }), [['low', false], ['wait', true], ['goes', false], ['broken', true], ['nolimit', true], null, null]);
 
 // ways to open
 const ways = M.waysOf([{ id: 'r', kind: 'recovery' }, { id: 1, kind: 'key', label: 'YubiKey' }, { id: 'p', kind: 'password' }, { id: 'z', kind: 'tpm' }, null]);
@@ -142,6 +142,15 @@ for (const lang of readdirSync(`${root}assets/locales`)) {
   same('the numbers alone give the same', M.spaceFrom({ open: true, used: 7 * G, max: 98 * G, free: 28 * G }), S({ open: true, disk: 30 * G, total: 98 * G, inside: 91 * G, hostFree: 5 * G }));
   const t = (n) => (n / G).toFixed(1), a = M.spaceFrom({ open: true, used: 7 * G, max: 98 * G, free: 91 * G });
   yes('told again only when its text changes', M.samePlaces(a, { ...a, used: 7.01 * G }, t) && !M.samePlaces(a, { ...a, used: 7.2 * G }, t) && !M.samePlaces(a, null, t) && M.samePlaces(null, null, t));
+  // one whose file is only as long as it needs: its maximum is in its header
+  const g = r(S({ size: 3 * G, disk: 2 * G, hostFree: 400 * G, grows: 100 * G }));
+  same('closed, one that grows: what it takes, of its maximum', [g.used, g.max, g.free, g.part, g.below], [2, 100, 98, 2, false]);
+  same('and on a disk with less room', r(S({ size: 3 * G, disk: 2 * G, hostFree: 20 * G, grows: 100 * G })).below, true);
+  same('on a stick its file takes all its length, and that isn\'t full', r(S({ size: 3 * G, disk: 3 * G, hostFree: 9 * G, grows: 8 * G })).part, 38);
+  same('worth a smaller copy', [M.worthSmaller(100 * G, 7 * G), M.worthSmaller(8 * G, 7 * G), M.worthSmaller(3 * G, 2.5 * G), M.worthSmaller(4 * G, 4 * G), M.worthSmaller(undefined, 1)], [true, false, false, false, false]);
+  same('worth telling when it closes', [M.worthOffering(5 * G, 9 * G), M.worthOffering(0.6 * G, 6 * G), M.worthOffering(1.2 * G, 30 * G), M.worthOffering(0.9 * G, G), M.worthOffering(undefined, G)], [true, false, false, false, false]);
+  const names = new Set(['/h/P (smaller).safe', '/h/P (smaller) 2.safe']);
+  same('the smaller copy\'s name', [M.smallerFile('/h/P.safe', 'P (smaller)', () => false), M.smallerFile('/h/P.safe', 'P (smaller)', (f) => names.has(f)), M.smallerFile('/h/P.safe', 'P', () => true)], ['/h/P (smaller).safe', '/h/P (smaller) 3.safe', '']);
   same('its row and its order in Files', [{ name: 'a.safe', size: 100, disk: 7 }, { name: 'a.safe', size: 100 }, { name: 'a.safe', size: 100, disk: 104 }, { name: 'disk.qcow2', size: 100, disk: 7 }].map(M.shownSize), [7, 100, 100, 100]);
   same('a large one, for what is free', [[100 * G, 150 * G], [100 * G, 500 * G], [20 * G, 25 * G]].map(([s, f]) => M.isLarge(s, f)), [true, false, false]);
 }

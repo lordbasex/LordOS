@@ -7,7 +7,8 @@
  *     open|path|way[|text]                close|path        info|path        list
  *     add|path|new password|proof way|text     add-key|path|new pin|proof way|text     remove|path|id|proof way|text
  *     recovery|path|proof way|text        closing|path|sleep|lock|idle
- *     moment|lock|sleep                   begin|<any of the above>  without waiting      wait|ms        settle  until none is running
+ *     shrink|path|new file|way[|text]     cancel  the last one asked
+ *     moment|lock|sleep                   begin|<any of the above>  without waiting      wait|ms        until|file  it is there        settle  until none is running
  *     vault|JSON                          a request to lord-vault as lord-server's own code (Passwords' vault)
  *     root|<safe-open's argument>         rootclose|<safe-close's>      straight to the root helper
  *     rootact|<action>|<argument>         any other of its actions: safe-freeze, safe-thaw
@@ -16,9 +17,12 @@
  *     backup-to|folder                    starts Backups with that destination, by hand only      backup       a backup, to its end
  *     backup-begin                        without waiting         backup-wait     prints "backup <ok> <id> <bytes> <safesOpen>"
  *     restore|id|path|replace(0, 1)       into the home folder: prints "restored <files> <kept both> <replaced> <errors>"
+ *     free|path                           what lord.fs says is there and free: "free <total> <free>", in MB
+ *     copy|from|folder                    Files' own copy, to its end: "copied <ms> <errno>"
  *     die                                 as if lord-server were killed: nothing is closed
  *   At the end, safe_stop() as at sign-out. Prints each event: "<id> <what> <json>", and "<id> text" of what was asked.
- *   SAFE_E2E_KILL=n: the root action kills itself (SIGKILL) after its step n (safe_admin.c)
+ *   SAFE_E2E_FLOOR=MB: the most a safe with little inside keeps free (safe/safegrow.c), to measure others
+ *   SAFE_E2E_KILL=n: the root action kills itself (SIGKILL) after its step n (safe_admin.c). SAFE_E2E_STEPS=file: the last step it reached, on its disk
  *
  *   safe-e2e end <user> plain|certain     what lord-sessiond does once that session has ended (safe_end_all): "left <n>"
  *   safe-e2e look                         and to what a killed keeper left frozen
@@ -29,7 +33,9 @@
 #include "disk/safe_end.h"
 #include "fsops.h"
 #include "safe/safe.h"
+#include "safe/safegrow.h"
 #include "safe/safelist.h"
+#include "safe/saferescue.h"
 #include "safe/safewait.h"
 #include "sec/json.h"
 #include "vault/vclient.h"
@@ -45,6 +51,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/prctl.h>
+#include <sys/statvfs.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -70,7 +77,27 @@ static void turn(void) {
 }
 
 static int kill_step;
-static void killer(int step) { if (step == kill_step) kill(getpid(), SIGKILL); }
+static const char *steps_to;
+static void killer(int step) {
+    if (steps_to) {
+        char t[16];
+        int n = snprintf(t, sizeof t, "%d\n", step), f = open(steps_to, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+        if (f >= 0) { if (write(f, t, (size_t)n) != n || fsync(f)) { /* only for whoever looks at where a cut fell */ } close(f); }
+    }
+    if (step == kill_step) kill(getpid(), SIGKILL);
+}
+
+/* what root says of the folders shared on the network, without Samba: SAFE_E2E_SHARES, one path */
+static const char *shares_said;
+void __real_fileshare_act_status(const AdminReq *r, const char *arg, size_t len);
+void __wrap_fileshare_act_status(const AdminReq *r, const char *arg, size_t len);
+void __wrap_fileshare_act_status(const AdminReq *r, const char *arg, size_t len) {
+    const char *p = shares_said;
+    if (!p) { __real_fileshare_act_status(r, arg, len); return; }
+    admin_say("LOG", "fileshare {\"installed\":true,\"on\":true,\"active\":true,\"broken\":%s,\"devices\":\"recent\",\"passwords\":[]}", p[0] == '/' ? "false" : "true");
+    if (p[0] == '/') admin_say("LOG", "share {\"name\":\"Shared\",\"owner\":\"ana\",\"mine\":true,\"access\":\"rw\",\"guests\":false,\"state\":\"ok\",\"path\":\"%s\",\"people\":{}}", p);
+    admin_say("OK", "fileshare.saved");
+}
 
 static int count_key(const char *hex) {
     uint8_t want[64], *b = malloc((1 << 20) + 64);
@@ -125,6 +152,7 @@ static void backup_done(int restore) {
     printf("backup: no end\n");
 }
 
+static int last_id;
 static int run(char *cmd) {
     char *a[8] = { 0 };
     int n = 0;
@@ -136,13 +164,16 @@ static int run(char *cmd) {
     else if (!strcmp(a[0], "create-key")) { r.what = SAFE_CREATE; r.size = atof(a[2]); r.key = 1; k = secret(s, k, "pin", a[3]); r.password = a[4] != NULL; k = secret(s, k, "password", a[4]); }
     else if (!strcmp(a[0], "open")) { r.what = SAFE_OPEN; r.way = a[2]; k = secret(s, k, !strcmp(a[2], "key") ? "pin" : a[2], a[3]); }
     else if (!strcmp(a[0], "close")) r.what = SAFE_CLOSE;
+    else if (!strcmp(a[0], "shrink")) { r.what = SAFE_SHRINK; r.to = a[2]; r.way = a[3]; k = secret(s, k, !strcmp(a[3], "key") ? "pin" : a[3], a[4]); }
+    else if (!strcmp(a[0], "rescue") || !strcmp(a[0], "rescue-cloud") || !strcmp(a[0], "rescue-unknown")) { r.what = SAFE_RESCUE; r.cloud = !strcmp(a[0], "rescue-cloud"); r.unknown = !strcmp(a[0], "rescue-unknown"); r.to = a[2]; r.way = a[3]; k = secret(s, k, !strcmp(a[3], "key") ? "pin" : a[3], a[4]); }
+    else if (!strcmp(a[0], "drop")) r.what = SAFE_DROP;
     else if (!strcmp(a[0], "info")) r.what = SAFE_INFO;
 #define PROOF(w, t) do { r.proof = w; k = secret(s, k, !strcmp(w, "key") ? "proofPin" : !strcmp(w, "recovery") ? "proofRecovery" : "proofPassword", t); } while (0)
     else if (!strcmp(a[0], "add")) { r.what = SAFE_ADD; r.way = "password"; k = secret(s, k, "password", a[2]); PROOF(a[3], a[4]); }
     else if (!strcmp(a[0], "add-key")) { r.what = SAFE_ADD; r.way = "key"; r.label = "The blue one"; k = secret(s, k, "pin", a[2]); PROOF(a[3], a[4]); }
     else if (!strcmp(a[0], "remove")) { r.what = SAFE_REMOVE; r.id = a[2]; PROOF(a[3], a[4]); }
     else if (!strcmp(a[0], "recovery")) { r.what = SAFE_NEWRECOVERY; PROOF(a[2], a[3]); }
-    if (r.what) { r.nsecret = k; int id = safe_request(&r); printf("%d %s %s\n", id, a[0], a[1]); return id; }
+    if (r.what) { r.nsecret = k; int id = last_id = safe_request(&r); printf("%d %s %s\n", id, a[0], a[1]); return id; }
     char err[512] = "";
     if (!strcmp(a[0], "backup-to")) {
         char j[5000], user[64], home[4096];
@@ -163,11 +194,14 @@ static int run(char *cmd) {
         if (backup_restore(a[1], a[2], atoi(a[3]), " (restored)", NULL, err, sizeof err)) printf("restore: %s\n", err); else backup_done(1);
         return 0;
     }
+    if (!strcmp(a[0], "cancel")) { printf("cancel %d\n", safe_cancel_person(last_id)); return 0; }
     if (!strcmp(a[0], "list")) { char *j = safe_list_json(); printf("list %s\n", j); free(j); }
+    else if (!strcmp(a[0], "rescued")) { char *j = saferescue_json(); printf("rescued %s\n", j); free(j); }
     else if (!strcmp(a[0], "closing")) printf("closing %d\n", safe_set_closing(a[1], atoi(a[2]), atoi(a[3]), atof(a[4])));
     else if (!strcmp(a[0], "moment")) printf("moment %s %d\n", a[1], safe_moment(a[1]));
     else if (!strcmp(a[0], "wait")) for (double e = now_ms() + atof(a[1]); now_ms() < e;) turn();
-    else if (!strcmp(a[0], "settle")) { for (double e = now_ms() + 60000; safe_closing() && now_ms() < e;) turn(); }
+    else if (!strcmp(a[0], "until")) while (access(a[1], F_OK)) turn();
+    else if (!strcmp(a[0], "settle")) { double b = now_ms(); while (safe_closing() && now_ms() - b < 240000) turn(); if (now_ms() - b > 5000) printf("settled in %.0f ms%s\n", now_ms() - b, safe_closing() ? ", NOT" : ""); }
     else if (!strcmp(a[0], "vault")) { char *rep = NULL; size_t l; printf("vault %s\n", vc_request_wait(a[1], strlen(a[1]), &rep, &l, 60000) ? "-" : rep); free(rep); }
     else if (!strcmp(a[0], "root") || !strcmp(a[0], "rootclose")) {     /* root by itself: its raw argument, "~" for a line end, with a key that is noise */
         for (char *c = a[1]; *c; c++) if (*c == '~') *c = '\n';
@@ -178,6 +212,33 @@ static int run(char *cmd) {
         for (double e = now_ms() + 15000; raw > 0 && now_ms() < e;) turn();
     }
     else if (!strcmp(a[0], "rootact")) { raw = admin_send(a[1], a[2], strlen(a[2])); for (double e = now_ms() + 15000; raw > 0 && now_ms() < e;) turn(); }
+    else if (!strcmp(a[0], "free")) {
+        struct statvfs v;
+        double more = fsops_more(a[1]);
+        if (statvfs(a[1], &v)) printf("free: %s\n", strerror(errno));
+        else printf("free %.0f %.0f\n", ((double)v.f_blocks * (double)v.f_frsize + more) / 1048576, ((double)v.f_bavail * (double)v.f_frsize + more) / 1048576);
+    }
+    else if (!strcmp(a[0], "copy")) {
+        double t = now_ms();
+        int id = fsjob_start(a[1], a[2], 0, err, sizeof err);
+        const FsJob *j = NULL;
+        for (int i = 0; id > 0 && i < FSJOB_MAX; i++) if (fsjob_get(i) && fsjob_get(i)->id == id) j = fsjob_get(i);
+        /* meanwhile the desktop's own thread goes on, and saves a small file beside it, as an app would: how long it stood still, and how often it was refused */
+        double worst = 0; int saved = 0, refused = 0, slow = 0;
+        char small[PATH_MAX + 16], real[PATH_MAX * 2];
+        snprintf(small, sizeof small, "%s.small", a[2]);
+        while (j && !j->done) {
+            turn();
+            double b = now_ms();
+            int r = fsops_resolve_target(small, real, sizeof real, NULL, 0, NULL), f = r ? -1 : open(real, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+            if (r == -4) refused++;
+            else if (f >= 0) { if (write(f, "x", 1) == 1) saved++; close(f); }
+            if (now_ms() - b > worst) worst = now_ms() - b;
+            slow += now_ms() - b > 200;
+        }
+        printf("copied %.0f %s\n", now_ms() - t, j && !j->failed ? "0" : j ? j->error : err);
+        printf("desktop %.0f ms still at most, %d saved, %d refused, %d over 200 ms\n", worst, saved, refused, slow);
+    }
     else if (!strcmp(a[0], "waits")) printf("waits %d\n", safewait_is(a[1]));
     else if (!strcmp(a[0], "write")) {
         double t = now_ms();
@@ -196,7 +257,12 @@ static int run(char *cmd) {
 static void look_one(unsigned uid, const SafeId *id) { struct passwd *p = getpwuid(uid); printf("thaw %d\n", p ? safe_thaw(uid, p->pw_name, id, 0) : 1); }
 
 int main(int argc, char **argv) {
-    if (getenv("SAFE_E2E_KILL")) { kill_step = atoi(getenv("SAFE_E2E_KILL")); safe_test_step = killer; }
+    steps_to = getenv("SAFE_E2E_STEPS");
+    shares_said = getenv("SAFE_E2E_SHARES") ? strdup(getenv("SAFE_E2E_SHARES")) : NULL;
+    if (getenv("SAFE_E2E_PAUSE")) { extern uint64_t safe_grow_little; safe_grow_little = strtoull(getenv("SAFE_E2E_PAUSE"), NULL, 10) << 20; }
+    if (getenv("SAFE_E2E_LITTLE")) safegrow_little = strtoull(getenv("SAFE_E2E_LITTLE"), NULL, 10) << 20;
+    if (getenv("SAFE_E2E_FLOOR")) safegrow_floor = strtoull(getenv("SAFE_E2E_FLOOR"), NULL, 10) << 20;
+    if (getenv("SAFE_E2E_KILL") || steps_to) { kill_step = getenv("SAFE_E2E_KILL") ? atoi(getenv("SAFE_E2E_KILL")) : -1; safe_test_step = killer; }
     if (argc == 4 && !strcmp(argv[1], "end")) { struct passwd *p = getpwnam(argv[2]); printf("left %d\n", p ? safe_end_all(p->pw_uid, argv[2], !strcmp(argv[3], "certain") ? SAFE_CERTAIN : SAFE_PLAIN) : -1); return 0; }
     if (argc == 2 && !strcmp(argv[1], "look")) { safe_frozen_left(look_one); return 0; }
     if (argc == 3 && !strcmp(argv[1], "count")) return count_key(argv[2]);
@@ -221,7 +287,7 @@ int main(int argc, char **argv) {
         /* a command line can be read by anybody: this program's own has the passwords of the test, lord-server's never */
         waiting = run(c);
         if (nowait) { waiting = 0; continue; }
-        for (double e = now_ms() + 180000; waiting && now_ms() < e;) turn();
+        for (double e = now_ms() + 900000; waiting && now_ms() < e;) turn();
     }
     double t0 = now_ms();
     safe_stop();

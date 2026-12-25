@@ -663,6 +663,95 @@ static void cuts(void) {
     disk_free(&d); disk_free(&c);
 }
 
+/* ================= a safe whose file grows ================= */
+
+/* the header again with its maximum written as `max` (the same length: the copies' checksums are made again by a change of ours) */
+static uint64_t edited(Disk *d, const char *from, const char *to) {
+    L2Io io = disk_io(d);
+    L2 *l = NULL;
+    L2Info i = { 0 };
+    for (int c = 0; c < 2; c++) {
+        uint8_t *b = d->b + c * 16384, sum[32], zero[64] = { 0 };
+        char *at = memmem(b + 4096, 12288, from, strlen(from));
+        CHECK(at && strlen(from) == strlen(to));
+        if (!at) return 1;
+        memcpy(at, to, strlen(to));
+        Sha256 h;
+        memcpy(b + 0x1c0, zero, 64);
+        sha256_init(&h); sha256_update(&h, b, 16384); sha256_final(&h, sum);
+        memcpy(b + 0x1c0, sum, 32);
+    }
+    int r = luks2_load(&io, 0, &l, NULL);
+    CHECK(r == LUKS2_OK);
+    if (l) luks2_info(l, &i);
+    luks2_free(l);
+    return i.max;
+}
+
+static void growing(void) {
+    Disk d;
+    disk_new(&d);
+    L2Io io = disk_io(&d);
+    L2 *l;
+    L2Info i;
+    uint8_t vk[64], got[64];
+    int s;
+    L2Key a = pw("one"), b = pw("two");
+    const uint64_t max = 100ull << 30;
+    CHECK(luks2_create_growing(&io, 4096, 4096, &a, &KDF, vk, &l) == LUKS2_EINVAL);             /* less than what there is */
+    CHECK(luks2_create_growing(&io, 4096, max + 512, &a, &KDF, vk, &l) == LUKS2_EINVAL);
+    CHECK(luks2_create_growing(&io, 4096, L2_GROW_MAX + 4096, &a, &KDF, vk, &l) == LUKS2_EINVAL);
+    CHECK(luks2_create_growing(&io, 4096, max, &a, &KDF, vk, &l) == LUKS2_OK);
+    luks2_info(l, &i);
+    CHECK(i.max == max && i.data_len == 65536);
+    /* every change keeps it, and the last slot's going too */
+    CHECK(luks2_add(l, vk, &b, &KDF, &s) == LUKS2_OK && luks2_remove(l, 0) == LUKS2_OK);
+    luks2_free(l);
+    CHECK(luks2_load(&io, 0, &l, NULL) == LUKS2_OK && luks2_open(l, &b, -1, got, NULL) == LUKS2_OK && !memcmp(got, vk, 64));
+    luks2_info(l, &i);
+    CHECK(i.max == max);
+    luks2_free(l);
+    /* the same ways for another new file, larger or smaller: every one opens both with one key; the first isn't written, not a byte, and each goes on by itself */
+    {
+        Disk t;
+        disk_new(&t);
+        memset(t.b, 0xaa, 60000);
+        L2Io tio = disk_io(&t);
+        L2 *n = NULL;
+        uint8_t *was = malloc(DISK);
+        char rk[48];
+        L2Fido f = fido();
+        static const uint8_t hm[32] = { 1, 2, 3 };
+        CHECK(!luks2_recovery_new(rk));
+        L2Key r = rec(rk), fk = { L2K_FIDO2, hm, 32, &f };
+        CHECK(luks2_load(&io, 0, &l, NULL) == LUKS2_OK && luks2_add(l, vk, &r, NULL, NULL) == LUKS2_OK && luks2_add(l, vk, &fk, NULL, NULL) == LUKS2_OK);
+        memcpy(was, d.b, DISK);
+        d.record = 1; d.nops = 0;
+        CHECK(luks2_twin(l, &tio, 65536 - 4096, &n) == LUKS2_EINVAL && luks2_twin(l, &tio, 0, &n) == LUKS2_EINVAL);
+        CHECK(luks2_twin(l, &tio, 50ull << 30, &n) == LUKS2_OK && n);
+        CHECK(!memcmp(was, d.b, DISK) && d.nops == 0);
+        luks2_info(n, &i);
+        L2Info o;
+        luks2_info(l, &o);
+        CHECK(i.max == 50ull << 30 && o.max == max && !strcmp(i.uuid, o.uuid) && i.nslots == 3 && i.nslots == o.nslots && !i.one_copy);
+        const L2Key *each[] = { &b, &r, &fk };
+        for (int k = 0; k < 3; k++) CHECK(luks2_open(n, each[k], -1, got, NULL) == LUKS2_OK && !memcmp(got, vk, 64));
+        CHECK(luks2_remove(n, 1) == LUKS2_OK && luks2_open(l, &b, -1, got, NULL) == LUKS2_OK);         /* a way taken from one stays in the other */
+        luks2_free(n); luks2_free(l);
+        free(was);
+        disk_free(&t);
+    }
+    /* what somebody writes there never keeps it from being read, and is never taken for a maximum when it can't be one */
+    CHECK(edited(&d, "\"max\":\"107374182400\"", "\"max\":\"107374182401\"") == 0);
+    CHECK(edited(&d, "\"max\":\"107374182401\"", "\"max\":\"-07374182400\"") == 0);
+    CHECK(edited(&d, "\"max\":\"-07374182400\"", "\"max\":\"999999999999\"") == 0);
+    CHECK(edited(&d, "\"max\":\"999999999999\"", "\"max\":10737418240000") == 0);             /* a number, not a text */
+    CHECK(edited(&d, "\"max\":10737418240000", "\"max\":\"000000004096\"") <= 4096);
+    CHECK(edited(&d, "\"max\":\"000000004096\"", "\"mxx\":\"107374182400\"") == 0);
+    CHECK(edited(&d, "\"mxx\":\"107374182400\"", "\"max\":\"107374182400\"") == max);
+    disk_free(&d);
+}
+
 /* ================= a real file ================= */
 
 static void real_file(void) {
@@ -741,6 +830,9 @@ static int tool(int argc, char **argv) {
         if (parse_key(&k, argv[4], argv[5], b1)) return 2;
         k.fido = &f;
         r = luks2_create(&io, (uint32_t)atoi(argv[3]), &k, &kdf, vk, &l);
+    } else if (!strcmp(cmd, "create-growing") && argc == 6) {
+        k = pw(argv[4]);
+        r = luks2_create_growing(&io, (uint32_t)atoi(argv[3]), strtoull(argv[5], NULL, 10), &k, &KDF, vk, &l);
     } else if (!(r = luks2_load(&io, 0, &l, &why))) {
         if (!strcmp(cmd, "open") && argc >= 5) {
             if (parse_key(&k, argv[3], argv[4], b1)) return 2;
@@ -757,6 +849,16 @@ static int tool(int argc, char **argv) {
             int s = -1;
             if (!(r = luks2_open(l, &k, -1, vk, NULL))) r = luks2_add(l, vk, &n, &kdf, &s);
             if (!r) printf("slot %d\n", s);
+        } else if (!strcmp(cmd, "twin") && argc == 5) {
+            L2Io to;
+            L2 *t = NULL;
+            int f2 = open(argv[3], O_RDWR);
+            if (f2 < 0 || luks2_io_fd(&to, f2)) { perror(argv[3]); return 2; }
+            r = luks2_twin(l, &to, strtoull(argv[4], NULL, 10), &t);
+            luks2_free(t);
+        } else if (!strcmp(cmd, "max")) {
+            luks2_info(l, &inf);
+            printf("max %llu length %llu\n", (unsigned long long)inf.max, (unsigned long long)inf.data_len);
         } else if (!strcmp(cmd, "remove") && argc == 4) r = luks2_remove(l, atoi(argv[3]));
         else if (!strcmp(cmd, "repair")) r = luks2_repair(l);
         else if (!strcmp(cmd, "list")) {
@@ -785,6 +887,7 @@ int main(int argc, char **argv) {
     life();
     strange();
     cuts();
+    growing();
     real_file();
     fixture();
     SmStats st;

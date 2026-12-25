@@ -146,6 +146,73 @@
     await shot('14-when-it-closes');
     await click(last(T('files.close')), 0, 600);
 
+    // made smaller: from the menu of the file of a closed one
+    if (!OWN_SIDE) {
+      S.set({ busy: {} });
+      await sdk.safes.close(`${H}/Documents/Papers.safe`).catch(() => {});
+      await sleep(600);
+      S.set({ shrinkMs: 500 });
+      await click(row('Papers'), 2);
+      step('the menu of a closed one has it', shown(T('safes.menu.smaller')));
+      await shot('14b-menu-smaller');
+      await click(last(T('safes.menu.smaller')), 0, 1200);
+      step('Make It Smaller says what it does', said(T('safes.smaller.how', { name: 'Papers' })));
+      P.type(12);
+      await shot('14c-smaller');
+      await click(last(T('safes.smaller.go')), 0, 1600);
+      step('it says how far it is', [...P.texts.values()].some((s) => String(s).startsWith(T('safes.smaller.copying', { done: '#', total: '#' }).split('#')[0].slice(0, 6))));
+      await shot('14d-smaller-copying');
+      S.set({ shrinkMs: 40 });
+      await sleep(3500);
+      step('it is ready, and the old one stays', said(T('safes.smaller.keep', { name: 'Papers' })));
+      await shot('14e-smaller-done');
+      await click(last(T('files.close')), 0, 600);
+      // open again, for what follows
+      await go('Papers');
+      P.type(12);
+      await sleep(400);                                            // the button wakes up with what is typed
+      await click(last(T('files.menu.open')), 0, 3000);
+      // closed with a lot of free space in its file: said once
+      S.set({ spare: 60 * 1024 ** 3 });
+      await sdk.safes.close(`${H}/Documents/Papers.safe`);
+      await sleep(900);
+      step('a large free end is said, with how much', said(T('safes.smaller.offer', { name: 'Papers', size: sdk.formatBytes(60 * GB) })));
+      await shot('14f-offer');
+      // a damaged one: its files copied out
+      S.set({ damaged: [`${H}/Documents/Papers.safe`], shrinkMs: 500 });
+      await go('Papers');
+      P.type(12); await sleep(400);
+      await click(last(T('files.menu.open')), 0, 1500);
+      step('it offers its files', shown(T('safes.rescue.ask')));
+      await shot('14h-damaged');
+      await click(last(T('safes.rescue.ask')), 0, 1200);
+      P.type(12); await sleep(400);
+      step('it says where, and that they will not be encrypted', shown(T('safes.rescue.why')) && shown(T('safes.rescue.where')));
+      await shot('14i-rescue');
+      await click(last(T('safes.rescue.go')), 0, 2000);
+      await shot('14j-rescuing');
+      S.set({ shrinkMs: 40 });
+      await sleep(4500);
+      step('what came out, and what did not', shown(T('safes.rescue.doubt')) && shown(T('safes.rescue.delete')));
+      await shot('14k-rescued');
+      await click(last(T('files.close')), 0, 700);
+      S.set({ damaged: [] });
+      // programs wait while its file is made longer: said after a second and a half, and gone a while after
+      globalThis.__lordSafe(0, 'growing', JSON.stringify({ path: `${H}/Documents/Papers.safe` }));
+      await sleep(2200);
+      step('it says why it is slow', said(T('safes.room.grows.title', { name: 'Papers' })));
+      await shot('14g-making-room');
+      globalThis.__lordSafe(0, 'grown', JSON.stringify({ path: `${H}/Documents/Papers.safe` }));
+      await sleep(6500);
+      step('and that goes away', !sdk.notifications.get().some((x) => x.title === sdk.t('safes.room.grows.title', { name: 'Papers' })));
+      S.set({ spare: 0 });
+      // open again, for what follows
+      await go('Papers');
+      P.type(12);
+      await sleep(400);                                            // the button wakes up with what is typed
+      await click(last(T('files.menu.open')), 0, 3000);
+    }
+
     // Passwords → Safes, and the desktop's prompt over it
     for (const w of sdk.windows.get()) sdk.wm.close(w.id, true);
     sdk.wm.open('passwords');

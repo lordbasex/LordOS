@@ -9,6 +9,9 @@
  * and after either, "+<1-9>" when an earlier mapping of that file is still there without its key: a safe closed at sign-out while a
  * program had a file open (safe_end.c). The same file is never open twice: the lock of its owner and that list see to it.
  *
+ * A safe whose file grows has one more mapping under that one, with no key and no data (safe_grow.c): lordos-safein-<…> and LORDSAFEIN-<uid>-<…>. It
+ * is never taken for a safe: neither begins like a safe's.
+ *
  * Neither says what the safe is called: every user of the computer can read them. */
 #ifndef LORD_DISK_SAFEDM_H
 #define LORD_DISK_SAFEDM_H
@@ -21,6 +24,8 @@
 #define SAFE_OPEN_MAX 8                 /* open at once, for one user */
 #define SAFE_SECTOR_SIZE 4096u
 #define SAFE_KEY_BYTES 64
+#define SAFEDM_IN_UUID "LORDSAFEIN-"
+#define SAFE_GROW_MAX (1ull << 46)      /* 64 TiB: vault/luks2.h L2_GROW_MAX */
 
 typedef struct { unsigned maj, min; uint64_t ino; } SafeId;
 
@@ -35,6 +40,16 @@ static inline void safedm_uuid(const SafeId *s, int gen, unsigned uid, char *out
     char g[4];
     safedm_gen(gen, g);
     snprintf(out, n, SAFEDM_UUID "%u-%u.%u.%llu%s", uid, s->maj, s->min, (unsigned long long)s->ino, g);
+}
+static inline void safedm_in_name(const SafeId *s, int gen, char *out, size_t n) {
+    char g[4];
+    safedm_gen(gen, g);
+    snprintf(out, n, "lordos-safein-%u.%u.%llu%s", s->maj, s->min, (unsigned long long)s->ino, g);
+}
+static inline void safedm_in_uuid(const SafeId *s, int gen, unsigned uid, char *out, size_t n) {
+    char g[4];
+    safedm_gen(gen, g);
+    snprintf(out, n, SAFEDM_IN_UUID "%u-%u.%u.%llu%s", uid, s->maj, s->min, (unsigned long long)s->ino, g);
 }
 static inline int safedm_same(const SafeId *a, const SafeId *b) { return a->maj == b->maj && a->min == b->min && a->ino == b->ino; }
 
@@ -83,6 +98,17 @@ static inline int safedm_parse(const char *uuid, unsigned *uid, SafeId *o, int *
  * smallest: 2 x 16 KiB), room for a file system, and inside the file */
 static inline int safedm_range_ok(uint64_t off, uint64_t len, uint64_t size) {
     return !(off % SAFE_SECTOR_SIZE) && !(len % SAFE_SECTOR_SIZE) && off >= 32768 && len >= (1u << 20) && off < size && len <= size - off;
+}
+
+/* how large it may get, which is written in a file anybody can edit: 0 it doesn't grow; else whole sectors, no less than there is, and no
+ * more than any safe gets */
+static inline int safedm_max_ok(uint64_t max, uint64_t len) { return !max || (!(max % SAFE_SECTOR_SIZE) && max >= len && max <= SAFE_GROW_MAX); }
+
+/* a file on it can have holes, which take nothing: the others (FAT32, exFAT, NTFS as LordOS mounts it) write every byte it gets longer by */
+enum { SAFE_WRITTEN, SAFE_TAKEN, SAFE_HOLES };      /* what a longer file costs there: every byte written (FAT32); its space taken, at once (exFAT, NTFS); nothing */
+static inline int safedm_holes(unsigned long type) {
+    type &= 0xffffffffUL;
+    return type == 0xEF53 || type == 0x9123683E || type == 0x58465342 || type == 0xF2F52010 ? SAFE_HOLES : type == 0x2011BAB0 || type == 0x7366746e ? SAFE_TAKEN : SAFE_WRITTEN;
 }
 
 /* "dm-N": the only kind of name fstool.c takes besides a partition's, and only with a safe's uuid */
