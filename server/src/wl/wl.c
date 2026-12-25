@@ -7308,7 +7308,7 @@ static void paste_keys(void) {
  * fetches eagerly. Only to the window that had the keyboard when the paste was asked for, and only while it still has
  * it. */
 #define PASTE_WAIT_MS 1000
-static struct { struct wl_client *c; unsigned gen; struct wl_event_source *timer; } pp;
+static struct { struct wl_client *c; unsigned gen; struct wl_event_source *timer; int win; } pp;  /* win: its Surf id. The client isn't enough: every Android app's window is of one */
 static void clip_sync(void);
 static void paste_clear(void) {
     if (pp.timer) wl_event_source_remove(pp.timer);
@@ -7317,8 +7317,9 @@ static void paste_clear(void) {
 }
 static void paste_fire(void) {
     struct wl_client *c = pp.c;
+    int win = pp.win;
     paste_clear();
-    if (c && key_focus && key_focus->client == c) paste_keys();     /* sent at this turn's wl_flush */
+    if (c && key_focus && key_focus->client == c && key_focus->id == win) paste_keys();     /* sent at this turn's wl_flush */
 }
 /* it never asked for the new offer: it does not keep a copy after all (its fetch was for a paste of its own menu, say),
  * and the next paste is not held for it */
@@ -7343,6 +7344,7 @@ int wl_send_paste(void) {
      * keys looks like one the paste asked for, and every pick would paste the one before */
     if (ci && (ci->eager || droid_client(key_focus->client)) && ci->fetched != clip_offer_gen) {
         pp.c = key_focus->client;
+        pp.win = key_focus->id;
         pp.gen = clip_offer_gen;
         pp.timer = wl_event_loop_add_timer(loop, paste_timeout, NULL);
         if (pp.timer) { wl_event_source_timer_update(pp.timer, PASTE_WAIT_MS); return 1; }
