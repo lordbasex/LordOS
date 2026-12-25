@@ -197,7 +197,9 @@ o=$(e $U "shrink|$S|$SM|password|$P" die); has "never over a file that is there"
 unlink "$SM"
 for w in 300 700 1200 2000 4000 7000 12000; do for m in cancel "moment|sleep" out; do
     case $m in out) e $U "begin|shrink|$S|$SM|password|$P" "wait|$w" >/tmp/m.out ;; *) e $U "begin|shrink|$S|$SM|password|$P" "wait|$w" "$m" settle "wait|1500" die >/tmp/m.out ;; esac
-    i=0; while [ "$(maps)" != 0 ] && [ $i -lt 30 ]; do sleep 0.1; i=$((i + 1)); done
+    # (on a real stick it may not have closed in time: lord-sessiond does it, when that session has ended)
+    [ $m = out ] && [ -n "$DEVICE" ] && [ "$(maps)" != 0 ] && { "$B/safe-e2e" end $U certain >/dev/null; echo "      signed out at $w ms: closed by lord-sessiond"; }
+    i=0; while [ "$(maps)" != 0 ] && [ $i -lt $([ -n "$DEVICE" ] && echo 300 || echo 30) ]; do sleep 0.1; i=$((i + 1)); done
     n=$(ls "$W" | grep -c 'part'); d=$(ls "$W" | grep -c '(smaller).safe')
     [ "$(maps) $n" = "0 0" ] && { [ $d = 0 ] || grep -q ' done ' /tmp/m.out; } || fail "stopped by $m at $w ms: $(maps) open, $n half made, $d made" "$(tail -4 /tmp/m.out)"
     [ -e "$SM" ] && unlink "$SM"

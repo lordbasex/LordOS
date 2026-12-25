@@ -725,6 +725,30 @@ int main(void) {
     waitpid(kid, &kst, 0);
     check(WIFEXITED(kst) && !WEXITSTATUS(kst), "the sign-out with one that has no room ahead yet");
 
+    /* sign-out in the middle of a smaller copy on a stick so slow that nothing closes in time: lord-sessiond closes both, and the half made file has no name any more. The person's own has it */
+    fflush(NULL);
+    if (!(kid = fork())) {
+        fails = 0;
+        char small[300], half[320];
+        snprintf(small, sizeof small, "%s/Papers (smaller).safe", home);
+        snprintf(half, sizeof half, "%s/Papers (smaller).part.safe", home);
+        const SafeSecret ss = { "password", "correct horse", 13 };
+        const SafeReq sr = { .what = SAFE_SHRINK, .path = file, .to = small, .way = "password", .secret = &ss, .nsecret = 1 };
+        fresh();
+        snprintf(vault_rep, sizeof vault_rep, "%s", OKREP(",\"len2\":134217728,\"max2\":1056964608"));
+        id = safe_request(&sr);
+        UNTIL(sent_open == 1); root_does(); UNTIL(sent_open == 2);
+        check(!access(half, F_OK), "it is being made");
+        double s0 = now_ms();
+        safe_stop();                                /* root never answers */
+        check(now_ms() - s0 > 10000 && now_ms() - s0 < 17000, "%.0f ms", now_ms() - s0);
+        check(access(half, F_OK) && access(small, F_OK) && !access(file, F_OK), "nothing half made is left, and the person's own is there");
+        fflush(NULL);
+        _exit(fails != 0);
+    }
+    waitpid(kid, &kst, 0);
+    check(WIFEXITED(kst) && !WEXITSTATUS(kst), "the sign-out in the middle of a smaller copy");
+
     /* sign-out while root is opening one: waited for, and closed */
     fresh();
     id = ask(SAFE_OPEN);

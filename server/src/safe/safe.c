@@ -92,6 +92,7 @@ typedef struct {
     char code[16];                          /* why it ended badly, by itself: the text that goes to the desktop has names of the person's in it */
     char to[PATH_MAX];                      /* shrink: the new file, as it was asked for */
     SafeId pair[2];                         /* both, while they are open for it: not listed */
+    char part[PATH_MAX];                    /* and the file of the second, until it has its name (safe_stop) */
     SafeId was[2];                          /* and which they were, once it has ended */
     int halt;                               /* it stops: Cancel, a sleep, the end of the session (any thread) */
     int hurry;                              /* (safegrow.h) one of those came, or the session ends: it isn't waited for any more */
@@ -463,6 +464,7 @@ static void do_shrink(Op *o) {
     if (pipe2(p1, O_CLOEXEC) || pipe2(p2, O_CLOEXEC)) { why = "failed"; goto out; }
     pthread_mutex_lock(&mu);
     o->pair[0] = o->sid; o->pair[1] = id;
+    snprintf(o->part, sizeof o->part, "%s", part);
     pthread_mutex_unlock(&mu);
     int fds[4] = { fd, p1[1], fcntl(nf, F_DUPFD_CLOEXEC, 3), p2[1] };
     fd = p1[1] = p2[1] = -1;                                    /* closed by whoever they are given to */
@@ -518,6 +520,7 @@ out:
     free(is);
     pthread_mutex_lock(&mu);
     memcpy(o->was, o->pair, sizeof o->was);
+    o->part[0] = 0;
     memset(o->pair, 0, sizeof o->pair);
     pthread_mutex_unlock(&mu);
     finish(o, why, json);
@@ -1423,6 +1426,14 @@ void safe_stop(void) {
         poll(p, 2, 200);
         if (p[0].revents) admin_dispatch(stop_reply);
     }
+    /* a smaller copy that couldn't be closed in time (a slow stick): its file loses its name now, for nobody is here when lord-sessiond closes it. Only the file made here */
+    pthread_mutex_lock(&mu);
+    for (int i = 0; i < OPS_MAX; i++) {
+        struct stat st;
+        if (!ops[i].used || !ops[i].part[0] || lstat(ops[i].part, &st) || !S_ISREG(st.st_mode)) continue;
+        if (same(&ops[i].pair[1], &(SafeId){ major(st.st_dev), minor(st.st_dev), st.st_ino })) unlink(ops[i].part);
+    }
+    pthread_mutex_unlock(&mu);
     safelist_refresh();
     SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
     int left = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0;
