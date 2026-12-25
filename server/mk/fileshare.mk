@@ -41,11 +41,11 @@ test: build/fileshare-test
 FILESHARE_TEST_SRC := tests/fileshare_test.c $(SHARE_PURE) src/sec/json.c
 build/fileshare-test: $(FILESHARE_TEST_SRC) $(SHARE_HDR)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ $(FILESHARE_TEST_SRC)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -Wl,--wrap=statx -o $@ $(FILESHARE_TEST_SRC)
 	./$@ || { rm -f $@; exit 1; }
 build/fileshare-test-asan: $(FILESHARE_TEST_SRC) $(SHARE_HDR)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=c11 -o $@ $(FILESHARE_TEST_SRC)
+	$(CC) $(CPPFLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=c11 -Wl,--wrap=statx -o $@ $(FILESHARE_TEST_SRC)
 	./$@ 200000
 
 # the actions on a test machine (tests/fileshare_vm.sh): as root, with a real systemd and a real Samba. Not in make test

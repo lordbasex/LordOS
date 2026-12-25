@@ -328,6 +328,16 @@ int main(void) {
     for (double e = now_s() + 15; has("\"destAvailable\":false") && now_s() < e;) turn(100);
     CHECK(has("\"destAvailable\":true") && has("\"state\":\"idle\""), "plugged in again: seen the next time somebody looks: %.300s", st);
 
+    /* the folder a disk leaves behind until it is opened: there, and nobody but root may enter it */
+    if (getuid()) {
+        CHECK(!chmod(D, 0), "a closed folder");
+        for (double e = now_s() + 15; !has("\"destAvailable\":false") && now_s() < e;) turn(100);
+        CHECK(has("\"destAvailable\":false") && has("\"destTotal\":-1"), "closed: it says that the disk isn't there: %.300s", st);
+        CHECK(!chmod(D, 0755), "opened");
+        for (double e = now_s() + 15; !has("\"destAvailable\":true") && now_s() < e;) turn(100);
+        CHECK(has("\"destAvailable\":true"), "opened: it is there: %.300s", st);
+    } else fprintf(stderr, "backup-disk: a closed folder: skipped: needs a user that isn't root\n");
+
     /* 8. nothing new: nothing is said again (an answer that asks for a look that makes an answer…) */
     until("\"checking\":false", 5);
     for (int i = 0; i < 20; i++) turn(50);
