@@ -1120,11 +1120,12 @@ static void link_later(Rest *x, const char *src, const char *dst, const char *to
 #define RECOVERED "LordOS-Recovered-"
 
 /* a path relative to the home: is anything on it read by something on its own, or a recovery's? Every name with a leading dot (the
- * shell's files, .config/autostart, .config/systemd, .local/bin, .ssh…) and what lord.fs never writes (fsprotect.h) */
+ * shell's files, .config/autostart, .config/systemd, .local/bin, .ssh…), every one that is `bin` (Debian's .profile puts ~/bin in PATH)
+ * and what lord.fs never writes (fsprotect.h) */
 static int read_by_itself(const char *rel) {
     char p[PATH_MAX];
     for (const char *s = rel; s && *s; s = strchr(s, '/'), s = s ? s + 1 : NULL)
-        if (*s == '.' || !strncmp(s, RECOVERED, sizeof RECOVERED - 1)) return 1;
+        if (*s == '.' || !strncmp(s, RECOVERED, sizeof RECOVERED - 1) || (!strncmp(s, "bin", 3) && (!s[3] || s[3] == '/'))) return 1;
     return pathf(p, sizeof p, "%s/%s", fsops_home(), rel) || fsops_protected(p);
 }
 
@@ -1178,8 +1179,10 @@ static int link_put(Rest *x, const char *root, int rootfd, const struct BkLink *
     if (link_leads(fsops_home(), l->rel, l->to, want, sizeof want) || read_by_itself(l->rel) || read_by_itself(want)) return 1;
     if (link_leads(root, at, l->to, want, sizeof want) || (homely && (read_by_itself(at) || read_by_itself(want)))) return 1;
     int t = open_plain(rootfd, want, 0);                /* there, and reached without a link; it isn't one either */
-    if (t < 0) return 1;
-    close(t);
+    struct stat st;
+    int runs = t >= 0 && (fstat(t, &st) || (S_ISREG(st.st_mode) && (st.st_mode & 0111)));      /* a program under another name */
+    if (t >= 0) close(t);
+    if (t < 0 || runs) return 1;
     snprintf(place, sizeof place, "%s", at);
     char *slash = strrchr(place, '/');
     if (slash) *slash = 0;

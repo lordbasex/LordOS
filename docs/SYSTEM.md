@@ -614,8 +614,9 @@ With Monocypher 4.0.2 (vendored in `third_party/monocypher`, the same copy Passw
   - what it says has no `..` after a name, and from the link's own folder it stays inside the home (so not `/usr` or another disk);
   - its folder and its target are there, and no other link is on the way to either, nor is the target one (`openat2` with
     `RESOLVE_NO_SYMLINKS` and `RESOLVE_BENEATH`): a chain keeps only its first link;
-  - neither of them is where something is read by itself: any name with a leading dot (the shell's files, `.config`, `.local`, `.ssh`…) or
-    what `lord.fs` never writes (`fsprotect.h`);
+  - neither of them is where something is read by itself: any name with a leading dot (the shell's files, `.config`, `.local`, `.ssh`…), any
+    `bin` (Debian's `.profile` puts `~/bin` in `PATH`) or what `lord.fs` never writes (`fsprotect.h`);
+  - the target isn't a program (a file that can be executed), for the link would be one more name for it;
   - neither is in a recovery's folder, whose name also ends in 16 random digits.
   It never takes the place of a file, not even with Replace. Links of backups that aren't encrypted are restored as before.
 - **What the format doesn't protect: names, permissions, and which file is where.** Each file is sealed by itself, and nothing ties it to
@@ -758,7 +759,7 @@ device (dm-delay), in a virtual machine.
 `build/backup-forged-test` (`server/tests/backup_forged_test.c`): a `.bashrc`, an autostart entry, a program, launchers, links and paths
 with `..` put in an encrypted backup by somebody without the passphrase. None reaches the home; recovered, they are only in
 their folder. With them, a link with `..` after another link, links to a recovery folder before there is one, and a chain of three.
-Twenty-one changes to the code, each taking one guard away, are tried against it.
+Twenty-three changes to the code, each taking one guard away, are tried against it.
 
 `build/backup-check-test` (`server/tests/backup_check_test.c`): backups made wrong the way 0.8.10.4 made them, then found,
 restored, and right in the next backup, with the old ones untouched.

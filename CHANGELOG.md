@@ -138,7 +138,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     (`lordos-backup restore … --recover`), which puts them in a new folder of their own in your home folder
     (`LordOS-Recovered-…`), never at their places and with nothing there that opens by itself. Look at them before you use them.
   - Links aren't encrypted, so a restore from an encrypted backup makes only the plain ones between your own files. It leaves out, and names,
-    the ones to other places, through other links, or among hidden files and settings. It restores nothing when the disk's
+    the ones to other places, to programs, through other links, or among hidden files, settings and `bin` folders. It restores nothing when the disk's
     `encryption.json` is missing.
 - **A machine whose `lord-vm` ended abruptly could stay "running" in the list and in the Dock.** lord-server is told once
   that the process ended, and looked at that moment whether it was still there by its name alone: a process that ended but

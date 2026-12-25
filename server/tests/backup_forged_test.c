@@ -82,6 +82,15 @@ static int restore(const char *rel, int how, const char *to) {
     return until("\"restore\":{\"done\":true", 10000) ? 0 : -2;
 }
 
+static void write_back(const char *info) {
+    char p[1700];
+    snprintf(p, sizeof p, "%s/" BKC_FILE, M);
+    FILE *f = fopen(p, "w");
+    if (!f) exit(2);
+    fputs(info, f);
+    fclose(f);
+}
+
 int main(void) {
     alarm(120);
     const char *b = getenv("TMPDIR");
@@ -94,7 +103,7 @@ int main(void) {
     gethostname(hn, sizeof hn - 1);
     bkcli_host_part(hn, hp, sizeof hp);
     snprintf(M, sizeof M, "%s/" BK_DIRNAME "/%s-tester", D, hp);
-    sh("mkdir -p '%s/.config/lordos' '%s/Docs' '%s' && cd '%s' && echo mine > Docs/right.txt && echo '# mine' > .vimrc && ln -s right.txt Docs/near && ln -s '%s/Docs/right.txt' Docs/abs && mkdir .ssh && echo k > .ssh/id && echo '%s' > '%s/evil'",
+    sh("mkdir -p '%s/.config/lordos' '%s/Docs' '%s' && cd '%s' && echo mine > Docs/right.txt && echo '# mine' > .vimrc && ln -s right.txt Docs/near && ln -s '%s/Docs/right.txt' Docs/abs && mkdir .ssh bin && echo k > .ssh/id && echo t > bin/mine && echo t > Docs/own.sh && chmod 755 Docs/own.sh && echo '%s' > '%s/evil'",
        H, H, M, H, H, EVIL, T);
     fsops_init(H, "nobody");
     if (bkc_setup(M, "correct horse", key0)) return 2;
@@ -103,7 +112,7 @@ int main(void) {
     CHECK(!bk_snapshot(&r, time(NULL) - 3600), "a backup: %s", r.error);
     snprintf(SNAP, sizeof SNAP, "%s/%s", M, r.id);
     /* what they leave in it */
-    sh("mkdir -p '%s/Docs/" LONG "' '%s/Docs/sub' '%s/Android/From LordOS'", SNAP, SNAP, SNAP);
+    sh("mkdir -p '%s/Docs/" LONG "' '%s/Docs/sub' '%s/Android/From LordOS' '%s/Work'", SNAP, SNAP, SNAP, SNAP);
     sh("mkdir -p '%s/.config/autostart' '%s/.config/app' '%s/VM.lordvm' '%s/.local/share/applications'", SNAP, SNAP, SNAP, SNAP);
     static const char *const files[] = { ".bashrc", ".config/autostart/evil.desktop", ".config/app/config", "VM.lordvm/machine.json",
                                          "Docs/launcher.desktop", "Docs/run.sh", ".local/share/applications/x.desktop",
@@ -131,7 +140,9 @@ int main(void) {
         { "Docs/c1", "right.txt" }, { "Docs/c2", "c1" }, { "Docs/c3", "c2" }, { "way", "Docs" }, { "Docs/turn", "../way/right.txt" }, { "way2", "way/sub/../right.txt" },
         { "Docs/key", key }, { ".config/systemd", "Docs" }, { "Docs/none", "not-there" }, { "Docs/whole", "/usr/bin/env" },
         /* one rule each: a ".." after a name, though it stays; a path of the whole disk whose words are in the home too */
-        { "Docs/dn", "sub/../right.txt" }, { "Docs/ab", "/Docs/right.txt" }, { "Android/From LordOS/l", "../../Docs/right.txt" } };
+        { "Docs/dn", "sub/../right.txt" }, { "Docs/ab", "/Docs/right.txt" }, { "Android/From LordOS/l", "../../Docs/right.txt" },
+        /* what runs by its name: ~/bin is in PATH, and a link to a program is one more name for it */
+        { "bin/ls", "../Docs/right.txt" }, { "Work/bin", "../Docs" }, { "Docs/tool", "own.sh" }, { "Docs/inbin", "../bin/mine" }, { "cabin", "Docs" } };
     for (size_t i = 0; i < sizeof links / sizeof *links; i++) {
         snprintf(l1, sizeof l1, "%s/%s", SNAP, links[i][0]);
         if (symlink(links[i][1], l1)) { perror(l1); return 2; }
@@ -153,10 +164,10 @@ int main(void) {
     look_home();
     CHECK(!in_home, "something of theirs is in the home: %s", where);
     CHECK(!links_out, "a link of theirs is in the home: %s", where);
-    sh("cd '%s' && grep -qx mine .bashrc && grep -qx mine Docs/right.txt && test -f .vimrc && test \"$(readlink Docs/near)\" = right.txt && test \"$(readlink Docs/abs)\" = '%s/Docs/right.txt' && test \"$(readlink Docs/c1)\" = right.txt && test \"$(readlink way)\" = Docs", H, H);
+    sh("cd '%s' && grep -qx mine .bashrc && grep -qx mine Docs/right.txt && test -f .vimrc && test \"$(readlink Docs/near)\" = right.txt && test \"$(readlink Docs/abs)\" = '%s/Docs/right.txt' && test \"$(readlink Docs/c1)\" = right.txt && test \"$(readlink way)\" = Docs && test \"$(readlink cabin)\" = Docs && test -x Docs/own.sh", H, H);
     /* what is left out: not there at all, whatever it says */
     static const char *const out_[] = { "d", "Docs/d", ".bash_login", "Docs/esc", "Docs/box", ".zshrc", "Docs/c2", "Docs/c3", "Docs/turn", "way2", "Docs/key",
-                                        ".config/systemd", "Docs/none", "Docs/whole", "Docs/dn", "Docs/ab", ".profile", "Docs/up", "Docs/tmp", "through" };
+                                        ".config/systemd", "Docs/none", "Docs/whole", "Docs/dn", "Docs/ab", "bin/ls", "Work/bin", "Docs/tool", "Docs/inbin", ".profile", "Docs/up", "Docs/tmp", "through" };
     for (size_t i = 0; i < sizeof out_ / sizeof *out_; i++) {
         char at[900];
         struct stat ls;
@@ -218,6 +229,11 @@ int main(void) {
     sh("cd '%s' && grep -qx mine .bashrc", H);
 
     /* encryption.json taken away, so that the backup passes for one that isn't encrypted, in a session that never saw it */
+    char info[600] = "";
+    snprintf(l1, sizeof l1, "%s/" BKC_FILE, M);
+    int ifd = open(l1, O_RDONLY);
+    if (ifd < 0 || read(ifd, info, sizeof info - 1) < 1) return 2;
+    close(ifd);
     sh("cd '%s' && rm -rf LordOS-Recovered-* Out && rm '%s/" BKC_FILE "'", H, M);
     BOX[0] = 0;
     backup_lock();
@@ -225,6 +241,15 @@ int main(void) {
     CHECK(restore("clear.txt", 1, NULL) == 0 && strstr(rest(), "backup.encUnreadable"), "refused: %.300s", rest());
     look_home();
     CHECK(!in_home, "without encryption.json: %s", where);
+    /* a link that is `bin` itself, where the home has none */
+    write_back(info);
+    sh("rm -rf '%s/bin' '%s/bin'", H, SNAP);
+    snprintf(l1, sizeof l1, "%s/bin", SNAP);
+    if (symlink("Docs", l1)) return 2;
+    BkRestore o = { .key = key0 };
+    CHECK(!bk_restore(M, SNAP + strlen(M) + 1, "", H, 0, " (r)", &o) && o.links > 0, "restored: %s", o.error);
+    snprintf(l1, sizeof l1, "%s/bin", H);
+    CHECK(lstat(l1, &st), "bin -> a folder was made");
 
     bgsave_flush(NULL);
     sh("rm -rf '%s'", T);
