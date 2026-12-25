@@ -568,7 +568,42 @@ sources in **Settings → Keyboard → Input Methods**; the bar button (한, あ
 | Simplified Chinese (pinyin) | letters → candidates by frequency: the whole phrase, **initial-letter abbreviations** (`zg` → 这个/中国, `bjdx` → 北京大学, also `zhg`), phrases that start with what was typed (`zhongg` → 中国, 中国人) and those covering the beginning (the rest stays in composition); 1–9 or Space pick; − = turn the page; Enter leaves the letters | `rime-data-pinyin-simp` (65,000 characters and phrases) |
 
 The Debian language pack for Japanese or Chinese also installs its dictionary (and the CJK
-fonts). A custom dictionary can be put in `~/.local/share/lordos/ime/`.
+fonts).
+
+**Your own dictionary** goes in `~/.local/share/lordos/ime/`, with the name of the one it replaces: `SKK-JISYO.L`
+(SKK format, EUC-JP) or `pinyin_simp.dict.yaml` (Rime). It is read when the method is first used in the session, whole, however
+many entries it has, up to 64 MB (4 bytes of memory per SKK entry, besides the file). Only one file is read, so it should hold the standard
+one too. To add names, places and stations to Japanese, with Debian's `skkdic-extra` and `skktools`:
+
+```sh
+cd /usr/share/skk
+skkdic-expr2 SKK-JISYO.L + SKK-JISYO.jinmei + SKK-JISYO.geo + SKK-JISYO.station + SKK-JISYO.propernoun \
+  > ~/.local/share/lordos/ime/SKK-JISYO.L        # 302,364 entries, 8 MB
+```
+
+Settings → Keyboard says when a dictionary isn't used (over 64 MB, not readable, not in the format; the computer's one is
+used instead) or is used only in part (entries out of order or repeated, as when files are put together with `cat`): `lord.ime.info()`,
+`problem` and `file`. Checked by `build/ime-dict-test`.
+
+**Words you chose (Japanese).** The word chosen last for a reading is offered first the next time (`server/src/imelearn.c`). A word
+with okurigana goes by its stem: after choosing 描く, 描き comes first too. Endings and particles (です, は) stay first in hiragana, and
+the word chosen goes right after. Choosing the dictionary's own first word again ends it. Shift+arrows (where words split) aren't
+remembered.
+
+- **What is kept:** only choices that differ from the dictionary's first one, as lines `reading<TAB>word`, in
+  `~/.local/share/lordos/ime/learned` (0600), at most 4,096, the least recently used leaving first, readings of up to 23 kana.
+  Text typed and not converted is never kept. The file only changes the order of what the dictionary offers: a word that isn't in the
+  dictionary is ignored.
+- **Where it stays:** `lord.fs` can't write it (`fsprotect.h`), and Backups leaves it out.
+- **What is never remembered:** password fields don't compose at all; a password being shown, or a program asking for one in the
+  Terminal, uses the words and adds none; a Linux app's field marked as password, PIN, hidden or sensitive (what GTK sends
+  for a private one, and `lord-web` for a page's password field) doesn't compose; keys typed by an AI agent; the login screen and isolated apps. Once a safe has been open in the
+  session, new words are kept in memory until it ends and never written, as with the clipboard's history. lord-server decides it when each word is confirmed (`ime_words_limit`), so what changed while the
+  field kept the focus counts. One case can't be seen: a web page whose script turns the field being typed in into a password one,
+  which WebKit doesn't say until the field takes the focus again.
+- **Settings → Keyboard** has the switch (`settings.imeWords`, on; off, the words are neither used nor added) and Forget Learned Words.
+
+Checked by `build/ime-learn-test` and `server/tests/ime_model_test.mjs`.
 
 Composition only happens when a text field or a terminal has focus: otherwise keys pass through
 as-is and app shortcuts keep working. With Ctrl/Alt/❖ whatever is pending is committed and the
@@ -581,8 +616,9 @@ GTK 4 field) the composition goes to the app
 instead, which draws it in place, and the finished text arrives as text, not as keys; the candidate
 window opens at the app's caret. Password fields never compose. See `WAYLAND.md`, "Input methods".
 
-For a custom text field: `ime.attach(token, () => ({ x, y, h }), { inline })` when taking focus
-and `ime.detach(token)` when losing it; `useIme()` gives `{ preedit, candidates, selected }`.
+For a custom text field: `ime.attach(token, () => ({ x, y, h }), { inline, words })` when taking focus
+and `ime.detach(token)` when losing it (`words: 'keep'` for an ordinary field, `'use'` for one that holds something private; without it
+the words chosen are neither used nor remembered); `useIme()` gives `{ preedit, candidates, selected }`.
 
 Japanese segmentation uses the dictionary and rules, not a statistical model like Mozc: on the
 phrase bank in `server/tests/ime-ja.txt` it gets 16 of 18 right (the two errors need to know

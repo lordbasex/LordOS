@@ -58,6 +58,7 @@ export function TermPane({ wid, sid, active, windowFocused, multi, onContextMenu
 
   // Método de entrada (coreano, japonés, chino): la composición y los candidatos se muestran
   // sobre el cursor de la terminal; el texto confirmado llega como cualquier tecla.
+  const asking = !!m.secret;                // a program asks for a password: no word typed there is remembered
   useEffect(() => {
     if (!active || !windowFocused) return undefined;
     const token = {};
@@ -67,9 +68,9 @@ export function TermPane({ wid, sid, active, windowFocused, multi, onContextMenu
       if (!info) return null;
       const [x, y] = lord.getLayout(ref.current.id);
       return { x: x + info.padding + info.cursorX * info.cellWidth, y: y + info.padding + info.cursorY * info.cellHeight, h: info.cellHeight };
-    });
+    }, { words: asking ? 'use' : 'keep' });
     return () => ime.detach(token);
-  }, [sid, active, windowFocused]);
+  }, [sid, active, windowFocused, asking]);
 
   useEffect(() => {
     if (!m.flash) return undefined;
