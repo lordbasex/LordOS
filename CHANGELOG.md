@@ -145,6 +145,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **The desktop downloads of the LordOS Imager can be built from the repository again.** Its window lacked six names the Imager's
+  screens had come to use since 26 November 2026 (password fields, the app's name, a theme's header), so its build stopped; no published
+  download was affected. A test in `make test` now builds that window and fails when a name or a text is missing. It
+  also speaks Español (España), which it offered but showed in English, and the languages fit in its options.
 - **Lord Flow: the magnifier of the menu bar is as big as the icons beside it (#589).** It was a letter of the font, about a third
   smaller than the Wi-Fi, battery and Quick Settings icons, which are drawn. It is drawn now too, in their size and stroke, at
   every scale. Cube's bar had the same letter and has the same icon now.

@@ -1240,6 +1240,9 @@ EOF
     # the LordOS Imager's shared logic (apps/imager/core) and its first-run files checked by the C parser
     if have node; then run "imager-core-test (apps/imager/core)" node tests/imager_core_test.mjs
     else skip "imager-core-test" "node"; fi
+    # the desktop Imager's window: apps/imager against desktop/imager/web/sdk.jsx, as build-web.mjs builds it
+    if have node && [ -d ../node_modules/esbuild ]; then run "imager-desktop-test (apps/imager over desktop/imager/web)" node tests/imager_desktop_test.mjs
+    else skip "imager-desktop-test" "node and the repository's node_modules (npm install)"; fi
     # the overlay scroll bar's model (sdk/scrollbar.js): geometry, thumb hit-test and drag, fade timing
     if have node; then run "scrollbar-model-test (sdk/scrollbar.js)" node tests/scrollbar_model_test.mjs
     else skip "scrollbar-model-test" "node"; fi
