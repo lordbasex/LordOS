@@ -927,6 +927,10 @@ static const JSCFunctionListEntry lord_funcs[] = {
     JS_CFUNC_DEF("stats", 0, f_stats),
     JS_CFUNC_DEF("__origin", 0, f_origin),
     JS_CFUNC_DEF("__originSet", 1, f_origin_set),
+#ifdef LORD_TEST_HOOKS
+    JS_CFUNC_DEF("__testOrigin", 0, f_origin),              /* tests/fs_export_scene: only in build/lord-server-test */
+    JS_CFUNC_DEF("__testOriginSet", 1, f_origin_set),
+#endif
 };
 
 /* Runs JS code. Only used with the internal prelude and with the theme bundle that

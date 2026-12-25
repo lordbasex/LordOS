@@ -30,6 +30,7 @@ import { createStore, useStore } from './store.js';
 import { settings } from './settings.js';
 import { setChosenColors } from './cloudmodel.js';
 import { wm } from './windows.js';
+import { intoNewFile } from './fs.js';
 import { defaultOpenerId } from './defaults.js';
 
 const has = () => typeof lord !== 'undefined' && !!lord.cloud;
@@ -107,7 +108,12 @@ export const cloud = {
     // secrets: { passphrase, again, salt }: secret fields' handles; the repeat is compared in lord-server
   }, ...(opts.secrets ? [opts.secrets] : [])),
   // labels: the kit's texts in the person's language (no secret); name: the folder's name in Files
-  exportKit: (target, path, labels = {}) => maybe('exportKit', String(target), String(path), { ...labels }),
+  // the file is made on a worker, and the call refuses the same places again (cloud.kitInCloud, cloud.kitProtected)
+  exportKit: (target, path, labels = {}) => {
+    if (!has() || typeof lord.cloud.exportKit !== 'function') return Promise.resolve({ error: 'cloud.unavailable' });
+    const l = { ...labels };
+    return intoNewFile(String(path), 'kit', (file) => maybe('exportKit', String(target), file, l)).catch((e) => ({ error: e.code || 'cloud.kitFailed' }));
+  },
   addCrypt: (name, { confirmed = false } = {}) => maybe('addCrypt', String(name), { confirmed: !!confirmed }),
   cryptDrop: () => { if (has() && typeof lord.cloud.cryptDrop === 'function') lord.cloud.cryptDrop(); },
   // phase 2 (Import Encrypted Folder…): the kit file read by lord-server (never its key back), the folder opened after its

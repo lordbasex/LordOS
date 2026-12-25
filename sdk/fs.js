@@ -229,6 +229,60 @@ export function useWrite() {
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   return (path, data) => writeAsync(path, data).catch((e) => { if (!alive.current) saveLost(path, e); throw e; });
 }
+// The file that a helper then fills (a picture exported, a PDF, a recording), made on a worker: on a disk that another program is
+// filling, making it waits for seconds, as writing does. call(out) starts the helper when the file is there; out goes in the native
+// call in the path's place, in that call and no later. What the call needs is taken before, not when the file comes. Resolves as what
+// call gives (the disk isn't ejected meanwhile). kind: 'media' | 'doc' | 'vault' | 'mail' | 'kit' | 'speech' (server/src/ui/ticket.h).
+// started.cancel(), while it waits: it isn't made, or is gone again, started.off is true and the promise fails.
+// Without createAsync (an isolated app), call gets the path at once.
+export function intoNewFile(path, kind, call, started = {}) {
+  started.cancel = () => {};
+  if (typeof lord.fs.createAsync !== 'function') {
+    try { return Promise.resolve(call(path)); } catch (e) { return Promise.reject(e); }
+  }
+  let req, off = false;
+  try { req = lord.fs.createAsync(path, kind); } catch (e) { return Promise.reject(e); }
+  return track(new Promise((resolve, reject) => {
+    waiting.set(req, (r) => {
+      started.cancel = () => {};
+      if (off) return;                      // a file that comes and isn't used is gone again
+      if (!r || r.error) { reject(codeError((r && r.error) || 'sys.badArgument')); return; }
+      try { resolve(call(r.file)); } catch (e) { reject(e); }
+    });
+    started.cancel = () => {
+      off = started.off = true;
+      started.cancel = () => {};
+      try { lord.fs.createCancel(req); } catch (e) { /* it comes, and isn't used */ }
+      reject(codeError('sys.errno errno=ECANCELED'));
+    };
+  }), path);
+}
+// lord.doc.blobSave on a worker: a PDF kept in lord-server, written whole
+export function saveBlobAsync(blob, path) {
+  if (typeof lord.doc.blobSaveAsync !== 'function') {
+    return Promise.resolve().then(() => { if (!lord.doc.blobSave(blob, path)) throw codeError('sys.errno errno=EIO'); return true; });
+  }
+  let req;
+  try { req = lord.doc.blobSaveAsync(blob, path); } catch (e) { return Promise.reject(e); }
+  return track(new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(true)))), path);
+}
+// read() on a worker, for a file whose place the person chose: a stick that sleeps or a server that takes its time holds nothing up
+export function readAsync(path, { binary = false } = {}) {
+  if (typeof lord.fs.readAsync !== 'function') return Promise.resolve().then(() => read(path, { binary }));
+  let req;
+  try { req = lord.fs.readAsync(path, binary ? 'binary' : 'text'); } catch (e) { return Promise.reject(e); }
+  return new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(r.data))));
+}
+// The file opened on a worker, and call(file) with it in the path's place (lord.media.image and play)
+export function withOpenFile(path, call) {
+  if (typeof lord.fs.readAsync !== 'function') { try { return Promise.resolve(call(path)); } catch (e) { return Promise.reject(e); } }
+  let req;
+  try { req = lord.fs.readAsync(path, 'file'); } catch (e) { return Promise.reject(e); }
+  return new Promise((resolve, reject) => waiting.set(req, (r) => {
+    if (r && r.error) { reject(codeError(r.error)); return; }
+    try { resolve(call(r.file)); } catch (e) { reject(e); }
+  }));
+}
 export function renameAsync(from, to) {
   if (typeof lord.fs.renameAsync !== 'function') return Promise.resolve().then(() => lord.fs.rename(from, to));
   let req;

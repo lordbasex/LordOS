@@ -11,6 +11,8 @@
 //   doc.save(path) (new copy), doc.blob() → { blob }, doc.sizes(), doc.close()
 //   pdf.thumb(path, { width, height }) → thumbnail of page 1 without opening a session
 import { request, waitFor, onSessionCrash, pdfThumb, cancelRequest } from './doc.js';
+import { intoNewFile } from './fs.js';
+import { codeError } from './errors.js';
 
 class PdfDoc {
   constructor(sid, info) { this.sid = sid; this.info = info; this.closed = false; }
@@ -29,10 +31,9 @@ class PdfDoc {
   undo(page) { return request(this.sid, 'undo', { page }, { prio: 6 }); }
   sizes() { return request(this.sid, 'sizes', null, { prio: 0 }); }
   blob() { return request(this.sid, 'blob', null, { prio: 6 }); }
-  save(path) {
-    let req;
-    try { req = lord.doc.savePdf(this.sid, path); } catch (e) { return Promise.reject(e); }
-    return waitFor(this.sid, req);
+  // started: intoNewFile's (started.cancel())
+  save(path, started) {
+    return intoNewFile(path, 'doc', (file) => (this.closed ? Promise.reject(codeError('sys.errno errno=ECANCELED')) : waitFor(this.sid, lord.doc.savePdf(this.sid, file))), started);
   }
   cancel(p) { if (p?.req) cancelRequest(this.sid, p.req); }
   onCrash(fn) { return onSessionCrash(this.sid, fn); }

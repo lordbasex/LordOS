@@ -24,6 +24,7 @@ import { PasswordField, usePassword } from './passwordfield.jsx';
 import { saveKept } from './secretfield.jsx';
 import { Overlay } from './layers.js';
 import { launchApp } from './apps.js';
+import { intoNewFile } from './fs.js';
 import { exactMatches, alreadySaved, loginEntry, loginHosts } from './loginmodel.js';
 
 const has = () => typeof lord !== 'undefined' && typeof lord.vault !== 'undefined';
@@ -85,6 +86,16 @@ export function vaultRequestSecret(verb, fields, args = {}, { fds } = {}) {
 export function vaultRequest(op, args = {}, { files, fds } = {}) {
   if (!has()) return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
   let id;
+  // the file it writes is made on a worker first (one per request)
+  const w = files ? files.findIndex((f) => f.mode === 'w' && typeof f.path === 'string') : -1;
+  if (w >= 0 && typeof lord.fs?.createAsync === 'function') {
+    const all = files.map((f) => ({ ...f })), given = { ...args };
+    // what the request itself answers keeps its own code; a file that can't be made is 'file', as one that can't be opened
+    return intoNewFile(all[w].path, 'vault', (file) => {
+      all[w].path = file;
+      return vaultRequest(op, given, { files: all }).then((ok) => ({ ok }), (failed) => ({ failed }));
+    }).then((r) => { if (r.failed) throw r.failed; return r.ok; }, (e) => { throw Object.assign(new Error(e.message), { code: 'file' }); });
+  }
   // files: paths opened by lord-server (shell); fds: files picked in the system dialog (app process)
   try { id = lord.vault.request(JSON.stringify({ op, ...args }), files || fds ? { files, fds } : undefined); }
   // lord.vault.request throws translated errors with a code (server/src/ui/js_err.h)

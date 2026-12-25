@@ -140,6 +140,8 @@
 # fs_slowsave_scene (saving on a disk that takes seconds: the Text Editor, and a log out with a file being written; its driver.js says how).
 # fs_unsaved_scene (a log out while a disk never finishes; with SLOW_DISK_MS=300000 SCENE_END=75, otherwise as fs_slowsave_scene).
 # fs_slowdisk_scene (how long the desktop stands still on a slow stick; tests/fs_slowdisk_vm.sh runs it, in a virtual machine).
+# fs_export_scene (what apps export and record to a disk that takes its time to make a file, too; its driver.js says how).
+#   SCENE_SERVER (default build/lord-server): build/lord-server-test has the hooks some scenes ask for.
 #   SCENE_PRELOAD (a library): LD_PRELOAD for the server. SCENE_END (seconds): the first session ends by itself, waited for so long.
 cd "$(dirname "$0")/.." || exit 1
 SCENE=${1:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}
@@ -200,7 +202,7 @@ run() {
     env -u WAYLAND_DISPLAY -u DISPLAY -u LORD_SESSIOND -u LORDOS_SESSIOND -u DBUS_SESSION_BUS_ADDRESS \
         XDG_RUNTIME_DIR="$D" HOME="$D/home" LORD_GPU="${SCENE_GPU:-0}" LANG=en_US.UTF-8 LORD_HEADLESS_DRAW=1 \
         ${SCENE_PRELOAD:+LD_PRELOAD="$(realpath "$SCENE_PRELOAD")"} \
-        ./build/lord-server --headless "${SCENE_SIZE:-1280x800}" --theme "$T/theme.bundle.js" --timeout "${SCENE_TIMEOUT:-170}" ${SCENE_ARGS:-} >"$D/server.log" 2>&1 &
+        "${SCENE_SERVER:-./build/lord-server}" --headless "${SCENE_SIZE:-1280x800}" --theme "$T/theme.bundle.js" --timeout "${SCENE_TIMEOUT:-170}" ${SCENE_ARGS:-} >"$D/server.log" 2>&1 &
     P=$!
     # the scene's client.sh, when there is one, starts its own Wayland clients once the socket is there (`client.sh RUNTIME`)
     C=

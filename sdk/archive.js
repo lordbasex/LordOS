@@ -11,6 +11,7 @@
 //   archive.volumes(path) → [paths] of a split archive in order (GitHub #103), or [path]; throws
 //       { code: 'missing-volume', volume } when one is missing
 import { waitFor } from './doc.js';
+import { intoNewFile } from './fs.js';
 import { tOptional } from './i18n.js';
 import { codeError } from './errors.js';
 import { splitVolume, volumeSet, setName } from './archivevol.js';
@@ -61,12 +62,12 @@ function extract(path, dest, { only, existing = false, onProgress } = {}) {
   return p;
 }
 
-function create(paths, out, { onProgress } = {}) {
-  let r;
-  try { r = lord.doc.arcCreate(paths, out); } catch (e) { return Promise.reject(e); }
-  const p = waitFor(r.sid, r.req, { onProgress }).finally(() => lord.doc.close(r.sid));
-  p.sid = r.sid;
-  return p;
+function create(paths, out, { onProgress, started } = {}) {
+  const list = [...paths];
+  return intoNewFile(out, 'doc', (file) => {
+    const r = lord.doc.arcCreate(list, file);
+    return waitFor(r.sid, r.req, { onProgress }).finally(() => lord.doc.close(r.sid));
+  }, started);
 }
 
 // Folder tree from the flat list (folders without their own entry are

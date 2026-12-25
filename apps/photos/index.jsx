@@ -151,11 +151,18 @@ function Viewer({ list, index, setIndex, onClose, winId, mode, onTrash, restore 
       pendingCrop.current = c.crop;
     }
     // animated GIF: with the player (at its original size, looping, muted)
-    const nid = /\.gif$/i.test(path) ? media.play(APP, path, { native: true, loop: true, audio: false }) : media.image(APP, path);
+    // (opened on a worker: on a stick that sleeps or a server's folder, the window goes on)
+    let nid = null, off = null, gone = false;
+    setId(0);
+    idRef.current = 0;
+    wm.setTitle(winId, baseName(path));
+    const asked = /\.gif$/i.test(path) ? media.playAsync(APP, path, { native: true, loop: true, audio: false }) : media.imageAsync(APP, path);
+    asked.then((got) => {
+    if (gone) { if (got) media.close(got); return; }
+    nid = got;
     setId(nid || 0);
     idRef.current = nid;
-    wm.setTitle(winId, baseName(path));
-    const off = nid ? media.on(nid, (type, d) => {
+    off = nid ? media.on(nid, (type, d) => {
       if (type === 'ready') setInfo(d);
       else if (type === 'info') {
         const v = d.streams?.find((x) => x.type === 'video') || {};
@@ -163,7 +170,8 @@ function Viewer({ list, index, setIndex, onClose, winId, mode, onTrash, restore 
       }
       else if (type === 'error') setError(d.message);
     }) : null;
-    return () => { off?.(); media.close(nid); };
+    });
+    return () => { gone = true; off?.(); media.close(nid); };
   }, [path]);
 
   const orient = info?.orientation || 0;

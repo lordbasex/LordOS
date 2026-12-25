@@ -14,6 +14,7 @@ import { Image } from '@lordos/runtime';
 import { settings } from './settings.js';
 import { tOptional } from './i18n.js';
 import { errorText } from './errors.js';
+import { intoNewFile, saveBlobAsync } from './fs.js';
 
 // lord-doc reports short codes ('corrupt', 'password'…): the message is their translation (docs.err.*).
 const docError = (code, extra = {}) => Object.assign(new Error(code ? tOptional(`docs.err.${code}`) ?? errorText(code) : errorText('sys.unknown')), { code, ...extra });
@@ -92,8 +93,9 @@ export function request(sid, op, args, { prio = 0, timeout, onPart, onProgress, 
 // Request to the utilities session (fonts, images, PDF for printing, thumbnails).
 function util(op, args, path, out) {
   let r;
-  const t0 = Date.now();
-  try { r = lord.doc.util(op, args ? JSON.stringify(args) : '{}', path || undefined, out || undefined); } catch (e) { return Promise.reject(e); }
+  const t0 = Date.now(), json = args ? JSON.stringify(args) : '{}';
+  if (out) return intoNewFile(out, 'doc', (file) => { const q = lord.doc.util(op, json, path || undefined, file); return waitFor(q.sid, q.req); });
+  try { r = lord.doc.util(op, json, path || undefined); } catch (e) { return Promise.reject(e); }
   const p = waitFor(r.sid, r.req);
   if (settings.get().docTrace) p.then(() => console.log(`doc: ${op} ${Date.now() - t0} ms`), () => {});
   return p;
@@ -101,7 +103,7 @@ function util(op, args, path, out) {
 
 export const releaseImage = (id) => { if (id && has()) lord.doc.release(id); };
 export const releaseBlob = (id) => { if (id && has()) lord.doc.blobRelease(id); };
-export const saveBlob = (blob, path) => lord.doc.blobSave(blob, path);
+export const saveBlob = (blob, path) => saveBlobAsync(blob, path);       // a promise; the blob can be released once it is asked
 
 export const fontInfo = (path, index = 0) => util('fontinfo', { index }, path);
 export const fontSample = (path, { lines, width = 600, fg = '#000000', bg = '#00000000', index = 0 }) => util('fontrender', { lines, width: Math.round(width), fg, bg, index }, path);

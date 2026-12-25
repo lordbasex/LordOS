@@ -30,6 +30,7 @@ import { createStore } from './store.js';
 import { keyring, askKeyringUnlock, onVaultEvent } from './vault.js';
 import { keyringTrouble, askUnlock, authAfterStatus } from './mailauthmodel.js';
 import { notify } from './notify.js';
+import { intoNewFile } from './fs.js';
 import { secretAnswer } from './secretasync.js';
 import { t } from './i18n.js';
 import { wm, getApp } from './windows.js';
@@ -102,6 +103,12 @@ export function mailRequest(op, args = {}, { files, by } = {}) {
   let id;
   // a file is a path (in the session) or { fd } (the isolated apps: an fd from the system file dialog)
   const list = files && files.length ? files.map((f) => (f && typeof f === 'object' ? f.fd : f)) : undefined;
+  // the file to export to is made on a worker first (list then has it, a number, in the path's place)
+  if (op === 'export' && list && typeof list[0] === 'string' && typeof lord.fs?.createAsync === 'function') {
+    const given = { ...args };
+    return intoNewFile(list[0], 'mail', (file) => mailRequest(op, given, { files: [file], by }).then((ok) => ({ ok }), (failed) => ({ failed })))
+      .then((r) => { if (r.failed) throw r.failed; return r.ok; }, (e) => { throw Object.assign(new Error(e.message), { code: 'file' }); });
+  }
   try { id = lord.mail.request(JSON.stringify({ op, ...args }), list); }
   catch (e) { return Promise.reject(Object.assign(new Error(e.message), { code: 'file' })); }
   if (id < 0) return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));

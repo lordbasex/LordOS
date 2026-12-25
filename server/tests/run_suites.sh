@@ -278,6 +278,7 @@ EOF
     else skip "webalive-test" "dbus-run-session"; fi
     run "fsasync-test" build/fsasync-test
     run "fssave-test (a save on a slow disk, ASan)" build/fssave-test
+    run "speaksave-test (speech saved as a sound file)" build/speaksave-test
     if have setarch; then run "fssave-test (TSan)" setarch -R build/fssave-tsan; else skip "fssave-test (TSan)" "setarch"; fi
     if have node; then run "saves-model-test (what waits for a file being written; the editor)" node tests/saves_model_test.mjs; fi
     run "fssearch-test" build/fssearch-test
@@ -2164,6 +2165,13 @@ EOF
         0) ok "fs-unsaved-scene (tests/fs_unsaved_scene, headless lord-server)" ;;
         77) skip "fs-unsaved-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
         *) bad "fs-unsaved-scene (tests/fs_unsaved_scene, headless lord-server)" ;;
+    esac
+    # what apps export and record to a disk that takes its time to make a file too (about two minutes)
+    SCENE_SERVER=build/lord-server-test SLOW_DISK_MAKE=1 SCENE_PRELOAD=build/slowdisk-preload.so SCENE_END=135 sh tests/app_scene_headless.sh fs_export_scene "$T/scene" default en dark restart >"$T/out" 2>&1
+    case $? in
+        0) ok "fs-export-scene (tests/fs_export_scene, headless lord-server)" ;;
+        77) skip "fs-export-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
+        *) bad "fs-export-scene (tests/fs_export_scene, headless lord-server)" ;;
     esac
     # Files' slow second click that renames in place (sdk/slowclick.js), driven as a mouse in a headless lord-server, in
     # every desktop: the icon, list and column views, and the clicks that must not rename (about a minute each)

@@ -1,7 +1,7 @@
 // views.jsx — the four Files views: icons (cards), list (with expandable folders),
 // columns (Miller, with a preview) and gallery. Their scroll views are no Tab stops (focusable={false}): the arrows
 // move the selection (index.jsx), not the view.
-import { View, Text, Image, TextInput, ScrollView, EmptyState, useTheme, addListener, direction, Disclosure, formatBytes, fileSizeText, safeModel, typeScale, t as tr, StatusGlyph, StatusBadge, bundleFor } from '@lordos/sdk';
+import { fs, View, Text, Image, TextInput, ScrollView, EmptyState, useTheme, addListener, direction, Disclosure, formatBytes, fileSizeText, safeModel, typeScale, t as tr, StatusGlyph, StatusBadge, bundleFor } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { EntryIcon, TagDots, tagTint } from './glyphs.jsx';
 import { kindOf, isImage, isTextual, thumbSrc } from './kinds.js';
@@ -409,8 +409,10 @@ export function Preview({ e, big = false, name, noRead = false }) {
   const [text, setText] = useState(null);
   useEffect(() => {
     setText(null);
-    if (!e || e.dir || e.app || noRead || !isTextual(e) || e.size > 8 * 1024 * 1024) return;
-    try { setText(lord.fs.read(e.path, 'text').slice(0, 65536)); } catch (err) { setText(null); }
+    if (!e || e.dir || e.app || noRead || !isTextual(e) || e.size > 8 * 1024 * 1024) return undefined;
+    let alive = true;                    // it comes later, and another may be chosen by then
+    fs.readAsync(e.path).then((s) => { if (alive) setText(s.slice(0, 65536)); }, () => {});
+    return () => { alive = false; };
   }, [e?.path, noRead]);
   if (!e) return null;
   return (

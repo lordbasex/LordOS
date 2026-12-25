@@ -497,7 +497,7 @@ all: $(ALL)
 # every prerequisite of `test` is done, tests/run_suites.sh runs them (a few seconds) and fails if any
 # fails; a suite whose tool or data isn't installed says "skipped: needs X". `make test-full` adds the
 # helpers (lord-media, lord-doc), the sandbox (Landlock kernel) and the HarfBuzz comparison.
-test: build/lord-claude-status build/popup-client build/focusback-client build/wlperf-client build/syncobj-client build/wltiming-client build/syncobj-kernel-test build/guestwin-client build/lordos-guest build/vt-dump build/vt-ring-test build/vt-keys-test build/shake-test build/term-secret-test build/term-guest-test build/term-capture-test build/shape-test build/bidi-test build/ime-test build/thbrk-test build/sound-test build/wasm-test build/net-test build/wasm-js-test build/pkg-test build/pkg-asan-test build/browserprefs-test build/lord-browser-prefs build/fsops-test build/droidshare-test build/portal-check-test build/fsasync-test build/fssave-test build/fssave-tsan build/slowdisk-preload.so build/fssearch-test build/netcache-test build/bgsave-test build/fswatch-test build/loginonce-test build/sign-test build/mmdb-test build/canvas-test build/arcpath-test build/ipp-test build/tp-test build/media-test build/imgops-test
+test: build/lord-claude-status build/popup-client build/focusback-client build/wlperf-client build/syncobj-client build/wltiming-client build/syncobj-kernel-test build/guestwin-client build/lordos-guest build/vt-dump build/vt-ring-test build/vt-keys-test build/shake-test build/term-secret-test build/term-guest-test build/term-capture-test build/shape-test build/bidi-test build/ime-test build/thbrk-test build/sound-test build/wasm-test build/net-test build/wasm-js-test build/pkg-test build/pkg-asan-test build/browserprefs-test build/lord-browser-prefs build/fsops-test build/droidshare-test build/portal-check-test build/fsasync-test build/fssave-test build/fssave-tsan build/speaksave-test build/slowdisk-preload.so build/fssearch-test build/netcache-test build/bgsave-test build/fswatch-test build/loginonce-test build/sign-test build/mmdb-test build/canvas-test build/arcpath-test build/ipp-test build/tp-test build/media-test build/imgops-test
 	@sh tests/run_suites.sh
 test-full: test build/sandbox-test build/doc-test $(filter build/lord-media build/lord-doc build/lord-ocr build/lord-tts,$(ALL))
 	@sh tests/run_suites.sh full
@@ -1184,6 +1184,10 @@ build/fssave-test: $(FSSAVE_SRC) src/fsasync.h src/fsops.h
 build/fssave-tsan: $(FSSAVE_SRC) src/fsasync.h src/fsops.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=c11 -DFSASYNC_TEST -DFSOPS_TEST_WRITE -fsanitize=thread -o $@ $(FSSAVE_SRC) -lpthread
+# saving speech as a sound file: its name, over another, a failure, stopped halfway
+build/speaksave-test: tests/speaksave_test.c src/tts/speak.c src/tts/speak.h src/fsasync.c src/fsasync.h src/fsops.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/speaksave_test.c src/tts/speak.c src/fsasync.c src/fsops.c -lpthread
 build/slowdisk-preload.so: tests/slowdisk_preload.c
 	@mkdir -p build
 	$(CC) -O1 $(WARN) -std=c11 -shared -fPIC -o $@ $< -ldl
@@ -1667,13 +1671,13 @@ build/lord-server: $(OBJ) build/obj/ui/stb.o $(QJS_OBJ) $(WL_OBJ)
 	chmod g-w $@
 
 # The conformance tool's server (tools/wl-conformance.mjs, tools/wl-proof.mjs; docs/WAYLAND.md "Conformance"): the same
-# objects as lord-server, but main.c, wl/wl.c, wl/drmlease.c and llm/engine.c built again with -DLORD_TEST_HOOKS, plus testhooks.c
+# objects as lord-server, but main.c, ui/js.c, wl/wl.c, wl/drmlease.c and llm/engine.c built again with -DLORD_TEST_HOOKS, plus testhooks.c
 # (src/testhooks.h: --test-hooks, a socket for a synthetic pointer, a fake tablet, a fake VR headset and an Xwayland-like
 # connection). A test tool only: never installed (tools/iso/mkdeb.sh packs build/lord-server, and refuses one that
 # holds the hooks). The installed lord-server has no --test-hooks flag, no socket and none of that code.
 # (llm/engine.c: the made-up model of tests/hands_e2e.py 19, LORD_TEST_AGENT_MODEL: only in this binary.)
-TESTHOOK_SWAP := build/obj/main.o build/obj/wl/wl.o build/obj/wl/drmlease.o build/obj/llm/engine.o
-TESTHOOK_OBJ := build/obj-testhooks/main.o build/obj-testhooks/wl/wl.o build/obj-testhooks/wl/drmlease.o build/obj-testhooks/llm/engine.o build/obj-testhooks/testhooks.o
+TESTHOOK_SWAP := build/obj/main.o build/obj/ui/js.o build/obj/wl/wl.o build/obj/wl/drmlease.o build/obj/llm/engine.o
+TESTHOOK_OBJ := build/obj-testhooks/main.o build/obj-testhooks/ui/js.o build/obj-testhooks/wl/wl.o build/obj-testhooks/wl/drmlease.o build/obj-testhooks/llm/engine.o build/obj-testhooks/testhooks.o
 build/obj-testhooks/%.o: src/%.c $(HDR)
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) -DLORD_TEST_HOOKS $(CFLAGS) $(WARN) -std=c11 -c -o $@ $<

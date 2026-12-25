@@ -21,6 +21,7 @@ import { t } from './i18n.js';
 import { useTheme } from './theme.js';
 import * as fs from './fs.js';
 import { wm, pointerWorkArea } from './windows.js';
+import { codeError } from './errors.js';
 import { canMarkup } from './imageeditmodel.js';
 import { androidIconArrived } from './androidicon.js';
 import { waitFor } from './doc.js';
@@ -69,6 +70,13 @@ const call = (name, ...a) => {
   if (!m) return null;
   try { return m[name](...a); } catch (e) { console.error(`media: ${name}: ${e?.message || e}`); return null; }
 };
+// The file a call writes, made off the interface's thread (fs.js intoNewFile), and call(file) with it. opts.started: to call it off
+// while it waits, started.cancel().
+const into = (path, opts, call) => {
+  const { started, ...o } = opts || {};
+  return fs.intoNewFile(path, 'media', (file) => call(file, o), started).catch((e) => { throw e.code === 'fs.exists' ? codeError('media.fileExists') : e; });
+};
+const intoJob = (path, opts, call) => into(path, opts, (file, o) => job(() => call(file, o))).catch((e) => ({ ok: false, error: e?.message || String(e) }));
 // A capture of the screen keeps lord-server's reason (GitHub #219): a permission denied or restricted, a capture that
 // failed, a protected window, … thrown with its code, so the app says what happened instead of "no permission".
 const callOrThrow = (name, ...a) => {
@@ -76,6 +84,9 @@ const callOrThrow = (name, ...a) => {
   if (!m) return null;
   return m[name](...a);
 };
+
+const opened = (name, app, path, ...rest) => fs.withOpenFile(path, (file) => { const id = call(name, app, file, ...rest); if (id) track(id); return id || null; })
+  .catch((e) => { console.error(`media: ${name}: ${e?.message || e}`); return null; });
 
 export const media = {
   available: () => !!api(),
@@ -114,14 +125,17 @@ export const media = {
   info: (id) => call('info', id),
   // photos: id of a decoded image ("ready" event with { width, height, orientation, animated })
   image(app, path) { const id = call('image', app, path); if (id) track(id); return id; },
+  // image() and play() of a file whose place the person chose, opened off the interface's thread: a promise of the id (null: it can't be)
+  imageAsync: (app, path) => opened('image', app, path),
+  playAsync: (app, path, opts = {}) => opened('play', app, path, { ...opts }),
   // thumbnail in ~/.cache/lordos/thumbs (path) or null while it's being made (thumbRev arrives)
   thumb: (path, size = 256) => { try { return call('thumb', path, size); } catch (e) { return null; } },
   probe: (path) => job(() => call('probe', path)).then((r) => (r.ok ? r.result : null)),
   waveform: (path, bars = 200) => job(() => call('waveform', path, bars)).then((r) => (r.ok ? r.result : null)),
   // a video frame or the audio cover art, in RGBA pixels for <Image pixels> (Quick Preview)
   poster: (path, maxSize = 512) => job(() => call('poster', path, maxSize)).then((r) => (r.ok ? call('take', r.id) : null)),
-  edit: (app, path, out, opts) => job(() => call('edit', app, path, out, opts)),
-  transcode: (app, path, out, opts) => job(() => call('transcode', app, path, out, opts)),
+  edit: (app, path, out, opts) => intoJob(out, opts, (file, o) => call('edit', app, path, file, o)),
+  transcode: (app, path, out, opts) => intoJob(out, opts, (file, o) => call('transcode', app, path, file, o)),
   // screenshots (with protected windows as the protected fill). rect: { x, y, width, height } (logical), display (its id),
   // until (wm.frameNode(id): the screen up to that window and nothing above it, the window alone) and also (with
   // until: wm.sheetNodes(id), that window's sheets painted over it). null: the permission prompt was answered no (or
@@ -147,19 +161,19 @@ export const media = {
   resize: (id, w, hh) => call('resize', id, Math.round(w), Math.round(hh)),
   rotate: (id, quarterTurns) => call('rotate', id, Math.round(quarterTurns)),
   annotate: (base, ops, into) => call('annotate', base, ops, into || 0),
-  saveImage: (id, path, opts = {}) => job(() => call('saveImage', id, path, opts)),
+  saveImage: (id, path, opts = {}) => intoJob(path, opts, (file, o) => call('saveImage', id, file, o)),
   copyImage: (id) => job(() => call('copyImage', id)),
   async screenRecord(app, path, opts = {}) {
     if (!(await requestPermission(app, 'screen'))) return null;
     if (opts.mic && !(await requestPermission(app, 'microphone'))) opts = { ...opts, mic: false };
-    const id = callOrThrow('screenRecord', app, path, opts);
+    const id = api() ? await into(path, opts, (file, o) => callOrThrow('screenRecord', app, file, o)) : null;
     if (id) track(id);
     if (id && opts.mic) trackDevice(id, app, 'microphone');
     return id;
   },
   async audioRecord(app, path, opts = {}) {
     if (!(await requestPermission(app, 'microphone'))) return null;
-    const id = call('audioRecord', app, path, opts);
+    const id = api() ? await into(path, opts, (file, o) => callOrThrow('audioRecord', app, file, o)) : null;
     if (id) track(id);
     if (id) trackDevice(id, app, 'microphone');
     return id;
@@ -180,10 +194,12 @@ export const media = {
     if (id) trackDevice(id, app, 'camera');
     return id;
   },
-  photo: (id, path, mirror) => !!call('photo', id, path, !!mirror),
+  // true once the photo is asked for: its file is made first (what comes then is the "photo" event)
+  photo: (id, path, mirror) => into(path, null, (file) => !!call('photo', id, file, !!mirror)).catch((e) => { console.error(`media: photo: ${e?.message || e}`); return false; }),
   async cameraRecord(id, app, path, opts = {}) {
     if (path && opts.mic !== false && !(await requestPermission(app, 'microphone'))) opts = { ...opts, mic: false };
-    const ok = !!call('cameraRecord', id, path || null, opts);
+    const ok = path ? await into(path, opts, (file, o) => !!call('cameraRecord', id, file, o)).catch((e) => { console.error(`media: cameraRecord: ${e?.message || e}`); return false; })
+      : !!call('cameraRecord', id, null, opts);
     if (path && ok && opts.mic !== false) markDeviceUse(app, 'microphone', true);
     if (!path) markDeviceUse(app, 'microphone', false);
     return ok;
