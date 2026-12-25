@@ -299,6 +299,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Documentation
 
+- **Why Chromium and Brave froze with the remote desktop on** (#398, fixed in 0.8.10.3), now reproduced on 0.8.10.1: Settings → Sharing
+  left open was enough, because its relay password field moves the session to the CPU while someone watches (docs/REMOTE.md,
+  docs/GPU.md).
 - **The site and the paper tell what is coming, still marked "in development"** (en, es, pt): safes and copies in Files' page,
   the FAQ ("Can I keep files in an encrypted safe?", "Should I copy or move files to a USB stick?") and the paper's §5; the
   vault's `.kdbx` format and what opened it; what folder sharing hasn't been tried with. `docs/PAPER-VALIDATION.md` has a row
