@@ -125,6 +125,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **A password field that was already waiting for the password takes it from the remote desktop** (#364). With the caret in a
+  password field of LordOS (connecting to a shared folder in Files, Passwords, Settings) before someone connected, what they typed
+  was ignored until they clicked the field. Now the field notices within about half a second; what was typed at the computer until
+  then is emptied. The administrator prompt still takes only this computer's own keyboard, and the remote picture still covers
+  password fields with a dark box and a padlock, without dots: the password is being typed all the same.
 - **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
   sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
   Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty
@@ -294,6 +299,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Documentation
 
+- **Why Chromium and Brave froze with the remote desktop on** (#398, fixed in 0.8.10.3), now reproduced on 0.8.10.1: Settings → Sharing
+  left open was enough, because its relay password field moves the session to the CPU while someone watches (docs/REMOTE.md,
+  docs/GPU.md).
 - **The site and the paper tell what is coming, still marked "in development"** (en, es, pt): safes and copies in Files' page,
   the FAQ ("Can I keep files in an encrypted safe?", "Should I copy or move files to a USB stick?") and the paper's §5; the
   vault's `.kdbx` format and what opened it; what folder sharing hasn't been tried with. `docs/PAPER-VALIDATION.md` has a row
