@@ -742,6 +742,14 @@ static void *bg_unsub(void *arg) {
     return NULL;
 }
 
+static void *bg_diskuse(void *arg) {
+    Bg *b = arg;
+    diskuse_request(b->id);
+    __atomic_sub_fetch(b->running, 1, __ATOMIC_ACQ_REL);
+    free(b);
+    return NULL;
+}
+
 static void handle_request(uint32_t id, const char *json, size_t len, int *fds, int nfds) {
     JDoc d;
     char perr[96];
@@ -832,6 +840,19 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
         } else { free(bg); reply_err(id, "busy", ""); }
     }
     else if (!strcmp(op, "unsub-suggest")) unsub_suggest_request(id, args);
+    else if (!strcmp(op, "disk-use")) {
+        /* (#449) diskuse.c: looks at every file of the cache, so on its own thread, one at a time */
+        static int running;
+        Bg *bg = __atomic_load_n(&running, __ATOMIC_ACQUIRE) < 1 ? calloc(1, sizeof *bg) : NULL;
+        pthread_t th;
+        if (bg) {
+            bg->id = id;
+            bg->running = &running;
+            __atomic_add_fetch(&running, 1, __ATOMIC_ACQ_REL);
+            if (!pthread_create(&th, NULL, bg_diskuse, bg)) pthread_detach(th);
+            else { __atomic_sub_fetch(&running, 1, __ATOMIC_ACQ_REL); free(bg); reply_err(id, "busy", ""); }
+        } else reply_err(id, "busy", "");
+    }
     else if (!strcmp(op, "rules-test")) rules_test_request(id, args);
     else if (!strcmp(op, "rules-run")) rules_run_request(id, args);
     else if (!strcmp(op, "key-import")) key_import(id, args, fds, nfds);
