@@ -6,6 +6,14 @@
 // the date sections' counts), a message to open, and today's and tomorrow's events and to-dos. Nothing is sent anywhere
 // and no real mail is read. globalThis.MAIL_FAKE_COUNT (before this file) asks for that many messages (10,000: the long
 // list). The requests are kept in globalThis.__mailFake.reqs.
+// Its newest message is a minute old and an event of today is still to come: near midnight neither is of today (the suite failed so in the first minute after 00:00).
+// A run that begins then has its clock at noon
+(function () {
+  const Real = Date, d = new Real(), minute = d.getHours() * 60 + d.getMinutes();
+  if (minute >= 15 && minute < 1425) return;
+  const by = (12 * 60 - minute) * 60000;
+  globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + by); } static now() { return Real.now() + by; } };
+}());
 (function () {
   const texts = new Map(), parent = new Map(), opened = [];
   const wrap = (name, fn) => { const real = lord[name]; if (typeof real !== 'function') return; lord[name] = (...a) => { fn(...a); return real(...a); }; };
