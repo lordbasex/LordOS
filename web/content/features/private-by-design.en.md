@@ -126,7 +126,7 @@ It is checked by `build/hands-test` (608 checks), `hands_model_test.mjs` (95) an
 ## Honest limits
 
 - **Linux apps are not sandboxed by default.** Network rules, attribution and the restrictions you set apply to them; the restrictions don't cover the clipboard, Bluetooth through BlueZ on the system bus, the system bus in general, or programs started outside the app launcher.
-- **Camera and microphone use by Linux apps is shown only through PipeWire.** Since 0.8.9.5 the green pill shows what they capture through PipeWire (before, nothing was shown); a program that opens the camera or the sound card itself, without PipeWire, still isn't shown.
+- **Camera and microphone use by Linux apps is shown only through PipeWire.** Since 0.8.9.5 the green pill shows what they capture through PipeWire (before, nothing was shown); a program that opens the camera or the sound card itself, without PipeWire, still isn't shown. Up to 0.8.10.4, any sound played also opened the microphone, and the pill didn't show it: its sound went only into LordOS Studio's noise filter, on this computer. Fixed for the next version (in development): it opens only while something records.
 - **The broker doesn't cover everything yet.** Permissions like Bluetooth or launching other apps can be declared, but there is no broker call for them, so an isolated app simply can't do those things.
 - **A missing kernel feature weakens the app sandbox quietly.** If Landlock or a cgroup controller is missing, apps still start, with a warning in the log. Helpers, by contrast, refuse to run without seccomp.
 

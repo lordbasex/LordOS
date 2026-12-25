@@ -33,6 +33,7 @@ int  pwguard_fd(void);          /* -1 if not connected */
 int  pwguard_wants_write(void);
 void pwguard_dispatch(void);
 void pwguard_tick(void);        /* every pass of the main loop; does work once a second */
+double pwguard_timeout(double now_ms);  /* ms until the loop must wake for the capture indicator, -1 for nothing */
 /* The capture indicator (sdk/capturestatus.jsx): emit("capture-use", json) whenever what Linux apps capture through
  * PipeWire changes. A capture stream counts once a microphone, a camera or a shared screen is linked into it; its owner
  * is worked out as for the restrictions, a pulse client's own word always checked; "" an unknown program. lord-server's
@@ -48,6 +49,7 @@ typedef struct { const uint8_t *p; size_t n; } PwPod;
 int  pwpod_struct_field(PwPod s, int index, PwPod *out);     /* 0 ok */
 int  pwpod_int(PwPod p, int32_t *v);
 int  pwpod_string(PwPod p, const char **s);
+int  pwpod_id(PwPod p, uint32_t *v);
 /* Which restriction makes a node a capture node to hide ("Audio/Source" → FW_R_NO_MIC...), 0 none. */
 uint32_t pwguard_capture_flag(const char *media_class);
 /* The same for a stream an app creates to capture ("Stream/Input/Audio" → FW_R_NO_MIC). */
@@ -58,8 +60,18 @@ uint32_t pwguard_stream_flag(const char *media_class);
 uint32_t pwguard_node_flag(const char *media_class, const char *media_role, const char *node_name);
 /* 1 for the capture stream of LordOS Studio's Noise Reduction filter (lordos-voice.conf: an audio capture stream named
  * "lordos_voice_capture"). Its link from the microphone isn't an app's use (the app reading the filter's source is);
- * pwguard.c only skips it when the node is the session's pipewire daemon's own, never an app's. */
+ * pwguard.c only skips it when the node is the session's pipewire daemon's own, never an app's, and only while it is idle
+ * or somebody shown reads the filter (pwguard_voice_shown). */
 int pwguard_voice_capture(const char *media_class, const char *node_name);
+/* 1 for the microphone that filter makes ("LordOS Noise Reduction"): whoever reads it is its use. */
+int pwguard_voice_source(const char *media_class, const char *node_name);
+/* A PipeWire node.info event (Struct: id, …, state): is it running? 0, or -1 when it isn't one. */
+int pwguard_node_running(PwPod info, int *running);
+/* Must the filter's own capture be shown as the sound system's use of the microphone? 1 once it has run for
+ * VOICE_GRACE_MS with nobody shown reading the filter (read 0): when a reading app starts or stops, its link and the
+ * filter's state change apart. *since: kept by the caller, 0 at first. */
+#define VOICE_GRACE_MS 1000
+int pwguard_voice_shown(int running, int read, double now_ms, double *since);
 /* The capture indicator's JSON from (app, flags) pairs, one entry per app; with no app, one per "sys" (the sound
  * system's own processes: "sound") or "exe" (the executable of a program LordOS can't name): 0, or -1 when it doesn't
  * fit or a field isn't plain. */

@@ -571,6 +571,13 @@ a Flatpak app by its sandbox, and a PulseAudio client's own word (`application.p
 connections it really holds. lord-server's own streams are left out: they are the recordings and calls it makes for an
 app, already shown under that app.
 
+LordOS Studio's Noise Reduction is a filter inside PipeWire with a capture stream of its own, linked to the microphone
+all the time but idle: the microphone opens only while something records "LordOS Noise Reduction", and that app is the one
+shown. Up to 0.8.10.4 any sound played opened the microphone too (GitHub #403), and the indicator left that link out
+always, so nothing said so; the sound reached only the local filter. The filter's file is fixed
+(`server/tests/studio_voice_test.mjs` refuses the old one), and the guard now asks PipeWire whether that stream runs: if it
+does for a second with nobody shown reading the filter, the microphone is shown in use by "The sound system (PipeWire)".
+
 A camera opened directly (since 0.8.9.6.2): WebKit's web process opens the camera
 itself (docs/WEBAPPS.md, "Cameras"), and so does a Linux app using V4L2, so neither passes the PipeWire guard. lord-server
 watches every `/dev/video*` node with inotify (`IN_OPEN`, `IN_CLOSE`: a watch is on the inode, so an open inside WebKit's
@@ -596,7 +603,9 @@ restore token) still names it from what the kernel says (`sec/appid.h`, "only to
 - **Anything else:** "An unknown program (<executable>)", from `/proc/<pid>/exe`, or "an unknown program" when not
   even that is known; shown and never hidden, with nothing to turn off from the panel.
 
-Not covered: a program that opens an ALSA capture device itself, without PipeWire, isn't seen by the indicator (one that
+Not covered: a program that records through PipeWire with a stream of another class than `Stream/Input/Audio` or
+`Stream/Input/Video` (it is the program that says its class; "no microphone" and "no camera" still hide the devices from
+it). A program that opens an ALSA capture device itself, without PipeWire, isn't seen by the indicator either (one that
 opens `/dev/video*` itself is, as "A camera opened directly" above, since 0.8.9.6.2); "no camera" still blocks it through the device rules
 (docs/FIREWALL.md). A capture stream that is linked but paused counts as in use. The remote desktop's viewers keep their
 own notice (`RemoteBadge`, docs/REMOTE.md).
