@@ -87,6 +87,7 @@
   "hands.res.error": "오류",
   "hands.ap.asked": "승인 필요",
   "hands.ap.yes": "내가 승인함",
+  "hands.ap.app": "사용자가 허용한 앱",
   "hands.ap.no": "승인 안 됨",
   "hands.ap.timeout": "시간 내 응답 없음",
   "hands.ap.stopped": "대기 중 중지됨",

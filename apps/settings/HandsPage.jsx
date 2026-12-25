@@ -22,7 +22,7 @@ import {
   View, Text, Button, Toggle, Segmented, Checkbox, CommandBlock, ConfirmDialog, ScrollView, SidebarItem, SectionTitle, Hairline, useTheme, useLocale, useStore, useNarrow,
   direction, settings, formatBytes, formatNumber, spacing, typeScale, wm, listApps, appName,
   handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, openAlmaPanel, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS,
-  handsPersist, confirmHands, handsConfirmResult, handsStopped, handsGrantChange, handsGrantPaused, handsPausedNotice, HandsPausedBox, handsPeerOf, handsAuditInfo, setHandsAudit, clearHandsAudit,
+  handsPersist, confirmHands, forgetHandsAndroid, androidLabel, handsConfirmResult, handsStopped, handsGrantChange, handsGrantPaused, handsPausedNotice, HandsPausedBox, handsPeerOf, handsAuditInfo, setHandsAudit, clearHandsAudit,
   LLM_MODELS, llmHandsModel,
   DenyView,
 } from '@lordos/sdk';
@@ -137,16 +137,17 @@ function useHandsGrant() {
   const persist = handsPersist(st);
   const stopped = useStore(handsStopped);
   const [draft, setDraft] = useState(null);
-  const shown = draft || { on: persist.on, levels: persist.levels, almaUse: persist.almaUse };
+  const shown = draft || { on: persist.on, levels: persist.levels, almaUse: persist.almaUse, android: persist.android };
   const change = persist.lockable ? handsGrantChange(persist, shown) : null;
   const [refusal, setRefusal] = useState(0);
-  useEffect(() => { setDraft(null); }, [persist.on, persist.levels.other, persist.levels.claude, persist.levels.alma, persist.almaUse]);
+  useEffect(() => { setDraft(null); }, [persist.on, persist.levels.other, persist.levels.claude, persist.levels.alma, persist.almaUse, persist.android.claude, persist.android.other]);
   return {
     st, persist, shown, change, refusal,
     levels: shown.levels,
     setOn: (v) => { if (persist.lockable) setDraft({ ...shown, on: !!v }); else setHandsOn(v); },
     setLevel: (a, v) => setDraft({ ...shown, levels: { ...shown.levels, [a]: v } }),
     setAlmaUse: (v) => setDraft({ ...shown, almaUse: !!v }),
+    setAndroid: (a, v) => setDraft({ ...shown, android: { ...shown.android, [a]: !!v } }),
     ask: () => setRefusal(confirmHands(shown)),
     cancel: () => { setDraft(null); setRefusal(0); if (closedByItself(handsConfirmResult.get())) handsConfirmResult.set(null); },
     // paused: the person's Stop or the panic key holds Hands (or it was paused for this session)
@@ -194,6 +195,32 @@ function HandsLevel({ g, agent, children }) {
   );
 }
 
+// "Use Android apps" (docs/HANDS.md "Android apps"): part of the grant, changed with the password like a level; the apps
+// answered "Always for this app", taken back here without it. The package is shown with the name the app gives itself.
+function HandsAndroid({ g, agent }) {
+  const t = useTheme();
+  const { t: tr } = useLocale();
+  const { persist, shown } = g;
+  if (!persist.lockable) return null;
+  const apps = persist.androidApps.filter((a) => a.agent === agent);
+  return (
+    <Section title={tr('hands.settings.androidTitle')}>
+      <SettingRow label={tr('hands.settings.android')} hint={tr('hands.settings.androidHint', { level: tr('hands.level.approve') })}>
+        <Toggle on={shown.android[agent]} onChange={(v) => g.setAndroid(agent, v)} />
+      </SettingRow>
+      {apps.length ? <Text style={{ paddingTop: 10, fontSize: typeScale.caption, fontWeight: 600, color: t.textDim, textAlign: 'start' }}>{tr('hands.settings.androidApps')}</Text> : null}
+      {apps.map((a) => {
+        const name = androidLabel(a.pkg);
+        return (
+          <SettingRow key={a.pkg} label={name ? `${name} · ${a.pkg}` : a.pkg} hint={tr(a.ask ? 'hands.settings.androidAsks' : 'hands.settings.androidFree')}>
+            <Button small label={tr('settings.ai.remove')} onClick={() => forgetHandsAndroid(agent, a.pkg)} />
+          </SettingRow>
+        );
+      })}
+    </Section>
+  );
+}
+
 // "Connected now": the connections of one kind of agent, with the one Stop (it stops every agent and pauses Hands)
 function HandsClients({ st, kind }) {
   const t = useTheme();
@@ -222,6 +249,7 @@ function HandsClaude({ g }) {
   return (
     <>
       <HandsLevel g={g} agent="claude" />
+      <HandsAndroid g={g} agent="claude" />
       <Note>{tr('hands.settings.fullWarn')}</Note>
       <Note>{tr('hands.settings.fullWarnCapture', captureNames(tr))}</Note>
       <HandsClients st={g.st} kind="claude" />
@@ -280,6 +308,7 @@ function HandsOther({ g }) {
   return (
     <>
       <HandsLevel g={g} agent="other" />
+      <HandsAndroid g={g} agent="other" />
       <Note>{tr('hands.settings.fullWarn')}</Note>
       <Note>{tr('hands.settings.fullWarnCapture', captureNames(tr))}</Note>
       <HandsClients st={g.st} kind="other" />

@@ -182,11 +182,8 @@ static JSValue f_revoke(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     return JS_UNDEFINED;
 }
 
-static JSValue f_turn_picture(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
-    (void)t; (void)argc; (void)argv;
-    int w = 0, h = 0;
-    unsigned seq = 0;
-    const uint8_t *rgb = hands_turn_picture(&w, &h, &seq);
+/* a small RGB picture of lord-server's own as { width, height, seq, data: RGBA }, or null */
+static JSValue picture_obj(JSContext *c, const uint8_t *rgb, int w, int h, unsigned seq) {
     if (!rgb || w < 1 || h < 1 || w > 4096 || h > 4096) return JS_NULL;
     size_t n = (size_t)w * (size_t)h;
     uint8_t *rgba = malloc(n * 4);
@@ -201,12 +198,28 @@ static JSValue f_turn_picture(JSContext *c, JSValueConst t, int argc, JSValueCon
     return o;
 }
 
+static JSValue f_turn_picture(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    int w = 0, h = 0;
+    unsigned seq = 0;
+    const uint8_t *rgb = hands_turn_picture(&w, &h, &seq);
+    return picture_obj(c, rgb, w, h, seq);
+}
+
 static JSValue levels_obj(JSContext *c, const HandsGrant *g) {
     JSValue l = JS_NewObject(c);
     JS_SetPropertyStr(c, l, "other", JS_NewString(c, hands_level_word(g->level[HANDS_K_OTHER])));
     JS_SetPropertyStr(c, l, "claude", JS_NewString(c, hands_level_word(g->level[HANDS_K_CLAUDE])));
     JS_SetPropertyStr(c, l, "alma", JS_NewString(c, hands_level_word(g->level[HANDS_K_ALMA])));
     return l;
+}
+
+/* "Use Android apps" of a grant: { other, claude } */
+static JSValue android_obj(JSContext *c, const HandsGrant *g) {
+    JSValue a = JS_NewObject(c);
+    JS_SetPropertyStr(c, a, "other", JS_NewBool(c, g->android[HANDS_K_OTHER]));
+    JS_SetPropertyStr(c, a, "claude", JS_NewBool(c, g->android[HANDS_K_CLAUDE]));
+    return a;
 }
 
 /* status().alma.result.out: the answer text of Alma's last step (hands_alma_out), kept out of the events' status */
@@ -245,6 +258,16 @@ static JSValue f_status(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
         JS_SetPropertyStr(c, p, "lockable", JS_NewBool(c, handsgrant_lockable()));
         JS_SetPropertyStr(c, p, "levels", levels_obj(c, g));
         JS_SetPropertyStr(c, p, "almaUse", JS_NewBool(c, g->alma));
+        JS_SetPropertyStr(c, p, "android", android_obj(c, g));
+        JSValue l = JS_NewArray(c);
+        for (int i = 0; i < g->napps; i++) {
+            JSValue a = JS_NewObject(c);
+            JS_SetPropertyStr(c, a, "agent", JS_NewString(c, hands_kind_word(g->app[i].kind)));
+            JS_SetPropertyStr(c, a, "pkg", JS_NewString(c, g->app[i].pkg));
+            JS_SetPropertyStr(c, a, "ask", JS_NewBool(c, g->app[i].ask));
+            JS_SetPropertyUint32(c, l, (uint32_t)i, a);
+        }
+        JS_SetPropertyStr(c, p, "androidApps", l);
         HandsGrant w;
         int left = 0;
         if (handsgrant_pending(&w, &left)) {
@@ -252,6 +275,7 @@ static JSValue f_status(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
             JS_SetPropertyStr(c, q, "on", JS_NewBool(c, w.on));
             JS_SetPropertyStr(c, q, "levels", levels_obj(c, &w));
             JS_SetPropertyStr(c, q, "almaUse", JS_NewBool(c, w.alma));
+            JS_SetPropertyStr(c, q, "android", android_obj(c, &w));
             JS_SetPropertyStr(c, q, "left", JS_NewInt32(c, left));
             JS_SetPropertyStr(c, p, "pending", q);
         } else JS_SetPropertyStr(c, p, "pending", JS_NULL);
@@ -337,7 +361,13 @@ static JSValue f_confirm(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     if (hands_qa_mode() || argc < 4) return JS_NewInt32(c, -2);
     if (verify_id > 0) return JS_NewInt32(c, -5);       /* a password is being checked for the change shown: not now */
     /* (2026-12-03) the fifth argument is "Let Alma use this computer"; without it the switch stays as it is */
-    HandsGrant w = { JS_ToBool(c, argv[0]) > 0, { 0, 0, 0 }, argc > 4 ? JS_ToBool(c, argv[4]) > 0 : handsgrant_get()->alma };
+    HandsGrant w;
+    memset(&w, 0, sizeof w);
+    w.on = JS_ToBool(c, argv[0]) > 0;
+    w.alma = argc > 4 ? JS_ToBool(c, argv[4]) > 0 : handsgrant_get()->alma;
+    /* (2026-12-25) the sixth and the seventh: "Use Android apps" for other programs and for Claude Code */
+    w.android[HANDS_K_OTHER] = argc > 6 ? JS_ToBool(c, argv[5]) > 0 : handsgrant_get()->android[HANDS_K_OTHER];
+    w.android[HANDS_K_CLAUDE] = argc > 6 ? JS_ToBool(c, argv[6]) > 0 : handsgrant_get()->android[HANDS_K_CLAUDE];
     static const int at[3] = { HANDS_K_OTHER, HANDS_K_CLAUDE, HANDS_K_ALMA };
     for (int i = 0; i < 3; i++) {
         const char *s = JS_IsString(argv[1 + i]) ? JS_ToCString(c, argv[1 + i]) : NULL;
@@ -432,6 +462,38 @@ static JSValue f_approve(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
     if (argc < 2 || JS_ToInt32(c, &id, argv[0])) return JS_FALSE;
     return JS_NewBool(c, hands_approve_answer(id, JS_ToBool(c, argv[1]) > 0) == 0);
+}
+
+/* lord.hands.approveApp(id, 'no' | 'open' | 'always', ask): the person's answer to "Let <agent> use <app>?" */
+static JSValue f_approve_app(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t id = 0;
+    if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
+    if (argc < 3 || JS_ToInt32(c, &id, argv[0]) || !JS_IsString(argv[1])) return JS_FALSE;
+    const char *h = JS_ToCString(c, argv[1]);
+    int how = !h ? -1 : !strcmp(h, "no") ? HANDS_DA_NO : !strcmp(h, "open") ? HANDS_DA_OPEN : !strcmp(h, "always") ? HANDS_DA_ALWAYS : -1;
+    if (h) JS_FreeCString(c, h);
+    /* anything but an exact false asks before each click */
+    return JS_NewBool(c, how >= 0 && hands_approve_app(id, how, !(JS_IsBool(argv[2]) && JS_ToBool(c, argv[2]) == 0)) == 0);
+}
+/* lord.hands.androidForget('claude' | 'other', package): an "Always for this app" taken back */
+static JSValue f_android_forget(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
+    if (argc < 2 || !JS_IsString(argv[0]) || !JS_IsString(argv[1])) return JS_FALSE;
+    const char *k = JS_ToCString(c, argv[0]), *p = JS_ToCString(c, argv[1]);
+    int kind = !k ? -1 : !strcmp(k, "claude") ? HANDS_K_CLAUDE : !strcmp(k, "other") ? HANDS_K_OTHER : -1;
+    int r = kind >= 0 && p ? handsgrant_app_drop(kind, p) : -1;
+    if (k) JS_FreeCString(c, k);
+    if (p) JS_FreeCString(c, p);
+    return JS_NewBool(c, r == 0);
+}
+static JSValue f_approve_picture(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    int w = 0, h = 0;
+    unsigned seq = 0;
+    const uint8_t *rgb = hands_approve_picture(&w, &h, &seq);
+    return picture_obj(c, rgb, w, h, seq);
 }
 
 /* ---- Alma as a Hands client (hands/hands.h "Alma") ---- */
@@ -814,6 +876,9 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("confirmPassword", 1, f_confirm_password),
     JS_CFUNC_DEF("unhold", 0, f_unhold),
     JS_CFUNC_DEF("approve", 2, f_approve),
+    JS_CFUNC_DEF("approveApp", 3, f_approve_app),
+    JS_CFUNC_DEF("approvePicture", 0, f_approve_picture),
+    JS_CFUNC_DEF("androidForget", 2, f_android_forget),
     JS_CFUNC_DEF("almaAsk", 4, f_alma_ask),
     JS_CFUNC_DEF("almaStep", 4, f_alma_step),
     JS_CFUNC_DEF("almaApprove", 2, f_alma_approve),

@@ -87,6 +87,7 @@
   "hands.res.error": "ข้อผิดพลาด",
   "hands.ap.asked": "ต้องขออนุมัติ",
   "hands.ap.yes": "คุณอนุมัติ",
+  "hands.ap.app": "แอปที่คุณอนุญาต",
   "hands.ap.no": "ไม่ได้รับอนุมัติ",
   "hands.ap.timeout": "ไม่มีคำตอบทันเวลา",
   "hands.ap.stopped": "ถูกหยุดระหว่างรอ",

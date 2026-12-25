@@ -21,7 +21,7 @@ export const AUDIT_FORMAT = 'lordos-hands-audit';
 export const MAX_ROWS = 200000;            // rows the viewer holds at once (the newest of the range)
 const TYPES = new Set(['call', 'connect', 'person', 'admin', 'trail']);
 const WORD = /^[A-Za-z0-9._:#@+-]{1,128}$/;
-const FLAGS = new Set(['terminal', 'final', 'person-only', 'admin', 'lent']);
+const FLAGS = new Set(['terminal', 'final', 'person-only', 'admin', 'lent', 'android']);
 const INPUT_KINDS = new Set(['text', 'keys', 'value', 'path', 'query', 'pattern', 'message']);
 
 // control characters (but a line break and a tab where kept), and the characters that turn a line's direction around or
@@ -49,7 +49,7 @@ export function cleanRecord(o, stream = 'actions') {
   w('win'); s('app', 128); w('win_kind', 16); s('title', 160); w('role', 24); s('name', 120); w('ref', 16);
   if (Array.isArray(o.box) && o.box.length === 4 && o.box.every((v) => num(v, -1e6, 1e6) !== null)) r.box = o.box.slice(0, 4);
   for (const k of ['x', 'y', 'x2', 'y2']) { const v = num(o[k], -1e6, 1e6); if (v !== null) r[k] = v; }
-  if (Array.isArray(o.flags)) { const fl = o.flags.filter((x) => FLAGS.has(x)).slice(0, 5); if (fl.length) r.flags = fl; }
+  if (Array.isArray(o.flags)) { const fl = o.flags.filter((x) => FLAGS.has(x)).slice(0, 6); if (fl.length) r.flags = fl; }
   w('approval', 12); w('result', 24); w('refusal', 32); w('refusal_kind', 32);
   const ms = num(o.ms, 0, 9e9);
   if (ms !== null) r.ms = ms;
@@ -217,7 +217,7 @@ export function filterRows(rows, f = {}) {
       if (f.result.includes(':') ? resultKey(r) !== f.result : c !== f.result) continue;
     }
     if (f.approval) {
-      if (f.approval === 'asked' ? !r.approval || r.approval === 'qa' : r.approval !== f.approval) continue;
+      if (f.approval === 'asked' ? !r.approval || r.approval === 'qa' || r.approval === 'app' : r.approval !== f.approval) continue;
     }
     if (f.session && r.session !== f.session) continue;
     if (qs.length && !qs.every((q) => matches(r, q))) continue;
@@ -348,7 +348,7 @@ export const FIELD_NOTES = {
   win: 'window id', app: 'app id', win_kind: 'native | isolated | package | linux | web | machine', title: 'window title (never of a person-only window)',
   role: 'the control\'s role', name: 'its accessible name, cut', ref: 'the ref the agent used', box: 'the control\'s box [x, y, w, h] in desktop points',
   x: 'the point given, desktop points', flags: 'terminal | final | person-only | admin | lent',
-  approval: 'the person was asked: yes | no | timeout | stopped (qa: the private QA desktop approved it)',
+  approval: 'the person was asked: yes | no | timeout | stopped; app: an Android app they had allowed (qa: the private QA desktop approved it)',
   result: 'ok, or why not', refusal: 'the refusal\'s word', refusal_kind: 'its kind for a program', refusal_text: 'what the agent was told (this LordOS version\'s sentence)',
   ms: 'how long the call took', ev: 'the desktop events it produced, first and last sequence number',
   why: 'the reason the AGENT stated for the call; not verified, used for nothing else',

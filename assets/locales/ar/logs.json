@@ -102,6 +102,7 @@
   "hands.res.error": "خطأ",
   "hands.ap.asked": "احتاج إلى موافقة",
   "hands.ap.yes": "وافقتَ عليه",
+  "hands.ap.app": "تطبيق سمحت به",
   "hands.ap.no": "لم يُوافَق عليه",
   "hands.ap.timeout": "لا إجابة في الوقت المحدد",
   "hands.ap.stopped": "أُوقف أثناء الانتظار",

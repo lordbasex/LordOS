@@ -90,6 +90,7 @@
   "hands.res.error": "Xəta",
   "hands.ap.asked": "Təsdiq tələb olundu",
   "hands.ap.yes": "Siz təsdiqlədiniz",
+  "hands.ap.app": "Tətbiqə siz icazə vermisiniz",
   "hands.ap.no": "Təsdiqlənmədi",
   "hands.ap.timeout": "Vaxtında cavab gəlmədi",
   "hands.ap.stopped": "Gözləyərkən dayandırıldı",

@@ -1352,6 +1352,13 @@ static int hands_app_window(double x, double y, int keys) {
     Node *t = ui.root ? hit_test(ui.root, (float)x, (float)y) : NULL;
     return t ? wl_hands_app_window((float)x, (float)y, t, 0) : 0;
 }
+/* the Android app's window an agent's input lands on, verified by its security context (hands/handsdroid.h) */
+static int hands_droid_at(double x, double y, int keys, HandsDroid *out) {
+    if (keys) return wl_has_key_focus() ? wl_hands_droid(0, 0, NULL, 1, out) : 0;
+    Node *t = ui.root ? hit_test(ui.root, (float)x, (float)y) : NULL;
+    return t ? wl_hands_droid((float)x, (float)y, t, 0, out) : 0;
+}
+static int hands_droid_always(int kind, const char *pkg, int ask) { return handsgrant_app_add(kind, pkg, ask); }
 /* the person's action log (hands/handslog.h); its place is known once the session's home is (js_sys_init) */
 /* (2026-12-03) the audit trail (hands/handsaudit.h) took the place of actions.log's lines: one record per call, in the
  * same folder. The old file is no longer written; what it holds stays readable (lord.hands.log, "older entries") */
@@ -1364,6 +1371,7 @@ static const HandsHost hands_host_impl = {
     hands_move, hands_button, hands_wheel, hands_key, hands_type, hands_shot, hands_now, hands_clip_sensitive,
     hands_cursor_ev, hands_pointer_at, hands_node_flags, hands_grant_mark, hands_pic, hands_app_ask,
     NULL, hands_record, js_hands_alma_busy, hands_enter_place, hands_app_window,
+    hands_droid_at, wl_hands_droid_win, hands_droid_always,
 };
 
 /* ---- Hands' persistent grant (hands/handsgrant.h; step 3 of the Hands plan, approved 2026-12-01) ---- */
@@ -1385,6 +1393,9 @@ static void grant_apply(const HandsGrant *g, int changed) {
     hands_alma_use(in_force && g->on && g->alma, handsgrant_applied());
     hands_levels(in_force ? g->level[HANDS_K_OTHER] : HANDS_L_APPROVE, in_force ? g->level[HANDS_K_CLAUDE] : HANDS_L_APPROVE,
                  in_force ? g->level[HANDS_K_ALMA] : HANDS_L_APPROVE);
+    /* "Use Android apps" and its apps: only of a grant in force and on */
+    int droid = in_force && g->on;
+    hands_droid_set(droid && g->android[HANDS_K_OTHER], droid && g->android[HANDS_K_CLAUDE], g->app, droid ? g->napps : 0);
     static int was_on = -1;                 /* the grant's switch as last applied (-1: not yet) */
     if (changed && !g->on && in_force && hands_on()) hands_serve(0, NULL, 0);
     /* turned on with the password (off → on): whatever was stopped before is over. A level changed while it was on

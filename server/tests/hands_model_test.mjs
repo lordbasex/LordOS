@@ -349,10 +349,10 @@ yes('the prompt says a program of the account asked', /program running on your a
 {
   const { grantView, grantChange, shouldServe, peerOf } = await import('../../sdk/handsmodel.js');
   const off = grantView(undefined);
-  eq('grant: nothing known is off, approve (Alma readonly and not let in), nowhere to confirm', off, { on: false, lockable: false, nopassword: false, stored: false, levels: { other: 'approve', claude: 'approve', alma: 'readonly' }, almaUse: false, pending: null });
+  eq('grant: nothing known is off, approve (Alma readonly and not let in), nowhere to confirm', off, { on: false, lockable: false, nopassword: false, stored: false, levels: { other: 'approve', claude: 'approve', alma: 'readonly' }, almaUse: false, android: { other: false, claude: false }, androidApps: [], pending: null });
   const p = grantView({ on: true, lockable: true, levels: { other: 'safe', claude: 'full', alma: 'root' }, pending: { on: false, levels: { claude: 'x' }, left: 123.7 } });
   eq('grant: a level that is not one reads as approve, Alma\'s as readonly', p.levels, { other: 'safe', claude: 'full', alma: 'readonly' });
-  eq('grant: the change that waits', p.pending, { on: false, levels: { other: 'approve', claude: 'approve', alma: 'readonly' }, almaUse: false, left: 123 });
+  eq('grant: the change that waits', p.pending, { on: false, levels: { other: 'approve', claude: 'approve', alma: 'readonly' }, almaUse: false, android: { other: false, claude: false }, left: 123 });
   yes('grant: Let Alma use this computer only when exactly true', grantView({ almaUse: true }).almaUse === true && grantView({ almaUse: 1 }).almaUse === false && grantView({ pending: { almaUse: true } }).pending.almaUse === true);
   {
     const g = { on: true, lockable: true, levels: p.levels, almaUse: false };
@@ -360,6 +360,27 @@ yes('the prompt says a program of the account asked', /program running on your a
     yes('grant: turning the Alma switch on is a change, and a raise', c && c.almaUse === true && c.raises && !c.turnsOn);
     const c2 = grantChange({ ...g, almaUse: true }, g);
     yes('grant: turning it off is a change, not a raise', c2 && c2.almaUse === false && !c2.raises);
+  }
+  {
+    // "Use Android apps" (2026-12-25)
+    const { androidAsk, confirmLines } = await import('../../sdk/handsmodel.js');
+    const g = { on: true, lockable: true, levels: p.levels, android: { claude: true, other: 1 },
+      androidApps: [{ agent: 'claude', pkg: 'com.whatsapp', ask: false }, { agent: 'alma', pkg: 'com.x.y', ask: true }, { agent: 'other', pkg: 'a\nb.c' }, { agent: 'other', pkg: 'org.x.y' }, null] };
+    const v = grantView(g);
+    eq('grant: Android only when exactly true', v.android, { other: false, claude: true });
+    eq('grant: its apps, only a known agent and a package, asking unless exactly false', v.androidApps, [{ agent: 'claude', pkg: 'com.whatsapp', ask: false }, { agent: 'other', pkg: 'org.x.y', ask: true }]);
+    const c = grantChange(g, { ...v, android: { claude: true, other: true } });
+    yes('grant: the Android switch on is a change, and a raise', c && c.raises && c.android.other && c.android.claude);
+    const d = grantChange(g, { ...v, android: { claude: false, other: false } });
+    yes('grant: off is a change, not a raise', d && !d.raises && !d.android.claude);
+    eq('grant: the apps alone are no change', grantChange(g, { ...v, androidApps: [] }), null);
+    eq('prompt: the Android switch says whose', confirmLines(g, { ...v, android: { claude: false, other: true } }), [{ kind: 'android', agent: 'claude', on: false }, { kind: 'android', agent: 'other', on: true }]);
+    eq('prompt: turned on together with Hands, it is said too', confirmLines({ on: false }, v).slice(-1), [{ kind: 'android', agent: 'claude', on: true }]);
+    const q = { id: 3, what: 'app', pkg: 'com.whatsapp', always: true, class: 'app', whole: true, call: 'pointer', action: 'left_click', picture: 4 };
+    eq('android prompt: the app', androidAsk(q), { ask: 'app', pkg: 'com.whatsapp', always: true, code: false, whole: true, what: 'click', picture: 4 });
+    eq('android prompt: each kind of action', ['right_click', 'left_click_drag', 'hover', 'double_click'].map((action) => androidAsk({ ...q, action }).what), ['right', 'drag', '', 'click']);
+    yes('android prompt: text, a scroll, a command line', androidAsk({ ...q, call: 'type' }).what === 'type' && androidAsk({ ...q, call: 'scroll' }).what === '' && androidAsk({ ...q, class: 'code' }).code && androidAsk({ ...q, class: 'install' }).code);
+    yes('android prompt: not one of these', androidAsk(null) === null && androidAsk({ ...q, what: '' }) === null && androidAsk({ ...q, pkg: '' }) === null && androidAsk({ ...q, pkg: 'x y.z' }) === null && androidAsk({ id: 1, text: 'ls' }) === null);
   }
   yes('grant: on only when exactly true', grantView({ on: 1 }).on === false && grantView({ on: 'true' }).on === false);
   eq('grant: the same draft changes nothing', grantChange(p, { on: true, levels: p.levels }), null);

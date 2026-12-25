@@ -87,6 +87,7 @@
   "hands.res.error": "Ralat",
   "hands.ap.asked": "Memerlukan kelulusan",
   "hands.ap.yes": "Diluluskan oleh anda",
+  "hands.ap.app": "Aplikasi dibenarkan oleh anda",
   "hands.ap.no": "Tidak diluluskan",
   "hands.ap.timeout": "Tiada jawapan dalam masa",
   "hands.ap.stopped": "Dihentikan semasa menunggu",

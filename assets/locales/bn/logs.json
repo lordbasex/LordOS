@@ -90,6 +90,7 @@
   "hands.res.error": "ত্রুটি",
   "hands.ap.asked": "অনুমোদন দরকার ছিল",
   "hands.ap.yes": "আপনি অনুমোদন করেছেন",
+  "hands.ap.app": "আপনার অনুমোদিত অ্যাপ",
   "hands.ap.no": "অনুমোদিত নয়",
   "hands.ap.timeout": "সময়মতো উত্তর মেলেনি",
   "hands.ap.stopped": "অপেক্ষার সময় থামানো হয়েছে",

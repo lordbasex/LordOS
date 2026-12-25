@@ -39,6 +39,7 @@
 #ifndef LORD_HANDS_HANDS_H
 #define LORD_HANDS_HANDS_H
 
+#include "handsdroid.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -137,6 +138,11 @@ enum {
     HANDS_WHY_NEVER,            /* "person-only": one of the places no level opens (Passwords, Hands' own page, a prompt) */
     HANDS_WHY_ANDROID_OFF,      /* "android-off": open_app of an Android app while Android is stopped or paused: starting or
                                  * waking it is an administrator action, never run for an agent (QA 2026-12-13, B5) */
+    /* (2026-12-25, handsdroid.h: an agent in an Android app at `approve`) */
+    HANDS_WHY_DROID_APP,        /* "android-not-allowed": the person hasn't let this kind of agent use Android apps, or said
+                                 * "Not now" for this one */
+    HANDS_WHY_DROID_BEHIND,     /* "android-behind": the Android window under the pointer isn't the one in front: Android
+                                 * delivers a click by its own stacking, so it could land in another app */
     HANDS_WHY_COUNT,
 };
 const char *hands_why_word(int why);       /* "system-layer", "protected", "password", "protected-dialog", … */
@@ -170,7 +176,8 @@ const char *hands_call_word(int call);
  *   the Passwords app, the permission sheets), the clipboard while it holds a secret. */
 enum { HANDS_R_NONE = 0, HANDS_R_READ, HANDS_R_WRITE, HANDS_R_DANGER };
 enum { HANDS_L_NONE = 0, HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE, HANDS_L_FULL };
-enum { HANDS_TR_TERMINAL = 1, HANDS_TR_FINAL = 2, HANDS_TR_PERSON = 4, HANDS_TR_ADMIN = 8 };
+enum { HANDS_TR_TERMINAL = 1, HANDS_TR_FINAL = 2, HANDS_TR_PERSON = 4, HANDS_TR_ADMIN = 8,
+       HANDS_TR_ANDROID = 16 /* an Android app's window (handsdroid.h): LordOS can't see what a button there does */ };
 enum { HANDS_D_ALLOW = 0, HANDS_D_ASK, HANDS_D_POLICY };
 int  hands_call_risk(int call);                  /* HANDS_R_*; HANDS_R_NONE only for a call that isn't one */
 int  hands_risk_selfcheck(void);                 /* 0 every call has a risk and a word; -1 otherwise (hands_init refuses) */
@@ -205,6 +212,22 @@ void hands_qa_level(int level, int ask, int wait_ms);
 /* the person's answer to an approval prompt (lord.hands.approve, refused natively to an agent's input like resume): 0, or
  * -1 no such approval waiting */
 int  hands_approve_answer(int id, int allow);
+/* ---- an agent in an Android app at `approve` (handsdroid.h; docs/HANDS.md "Android apps") ----
+ * Any input to an Android window is danger. `readonly` and `safe` refuse it, `full` allows it; at `approve` it needs, in
+ * this order: the person's switch for that kind of agent (part of the grant, confirmed with their password), their yes to
+ * that app (LordOS's own prompt, once per window or "always"), and, while "Ask before each click" is on or the app runs
+ * commands or installs apps, their yes to each click, drag, key and text (scrolling and hovering don't ask). Android's own
+ * screens (hdr_class HDR_PERSON) are the person's at every level. Alma keeps her own rule: a card for each action. */
+typedef struct { int kind, ask; char pkg[HDR_PKG_MAX + 1]; } HandsDroidAlways;
+/* the switches by kind (other, claude) and "Always for this app", as the grant in force holds them. A switch that
+ * changes forgets the windows allowed while open */
+void hands_droid_set(int other, int claude, const HandsDroidAlways *a, int n);
+enum { HANDS_DA_NO = 0, HANDS_DA_OPEN, HANDS_DA_ALWAYS };
+/* the person's answer to "Let <agent> use <app>?" (lord.hands.approveApp, refused natively to an agent's input): 0, or -1
+ * no such prompt waiting (hands_approve_answer's yes is never taken for it) */
+int  hands_approve_app(int id, int how, int ask);
+/* the picture of the window in that prompt, with a ring where the click would land: RGB, borrowed; NULL none */
+const uint8_t *hands_approve_picture(int *w, int *h, unsigned *seq);
 /* a text for a terminal the approval prompt can show whole (one line of at most HANDS_APPROVE_TEXT bytes, a line break
  * only at its end): 1. Anything else is never asked about: refused (policy), the agent sends it in pieces */
 int  hands_approve_showable(const char *t, size_t n);
@@ -256,7 +279,8 @@ size_t hands_act_line(char *out, size_t n, const HandsAct *a);
  * A text refused because it was aimed at a password or protected place is never kept, switch or not. `why` is the
  * agent's own stated reason (Why, below): data for the reader, never read by any gate. */
 enum { HANDS_RC_ACT = 0, HANDS_RC_READ, HANDS_RC_CONTROL };
-enum { HANDS_AP_NONE = 0, HANDS_AP_YES, HANDS_AP_NO, HANDS_AP_TIMEOUT, HANDS_AP_STOPPED, HANDS_AP_QA };
+enum { HANDS_AP_NONE = 0, HANDS_AP_YES, HANDS_AP_NO, HANDS_AP_TIMEOUT, HANDS_AP_STOPPED, HANDS_AP_QA,
+       HANDS_AP_APP /* "app": the person let this agent use that Android app, without asking for each action */ };
 enum { HANDS_IN_NONE = 0, HANDS_IN_TEXT, HANDS_IN_KEYS, HANDS_IN_VALUE, HANDS_IN_PATH, HANDS_IN_QUERY, HANDS_IN_PATTERN, HANDS_IN_MESSAGE };
 #define HANDS_REC_NAME_MAX   80
 #define HANDS_REC_TITLE_MAX  120
@@ -406,6 +430,9 @@ typedef struct {
     int code;                   /* an evdev code of a named key, or 0 */
     char ch[8];                 /* else one character (UTF-8) to find on the active layout */
 } HandsChord;
+/* the keys an agent may press in an Android app: a character, Enter, Tab, Escape and the editing and arrow keys, with
+ * Ctrl or Shift at most. Alt, Super, function and menu keys are Android's own shortcuts */
+int  hands_droid_chord_ok(const HandsChord *c);
 int  hands_chord(const char *s, HandsChord *c);  /* 0, or -1 not a chord the agent may press */
 /* chords separated by spaces ("ctrl+a Delete"): at most 8; 0 each into c[], their count in *n */
 int  hands_chords(const char *s, HandsChord *c, int max, int *n);
@@ -509,6 +536,13 @@ typedef struct {
      * keyboard: its surface's node for app_ask; 0 none (no app to ask: the rules stay lord-server's own); -1 a system
      * app's surface that can't be asked (refused: fail closed). May be NULL. */
     int  (*app_window)(double x, double y, int keys);
+    /* (2026-12-25) the Android window at (x, y), or (keys 1) with the keyboard: 0 none, else out filled and its `is`
+     * (handsdroid.h: verified by the security context, never by an app id alone). May be NULL (no Android). */
+    int  (*droid_at)(double x, double y, int keys, HandsDroid *out);
+    /* that window by its number, as it is now: 1, or 0 closed. May be NULL. */
+    int  (*droid_win)(int win, HandsDroid *out);
+    /* the person chose "Always for this app": kept in the grant (handsgrant_app_add). 0, -1 not kept. May be NULL. */
+    int  (*droid_always)(int kind, const char *pkg, int ask);
 } HandsHost;
 
 void hands_init(const HandsHost *h);

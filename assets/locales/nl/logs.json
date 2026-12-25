@@ -90,6 +90,7 @@
   "hands.res.error": "Fout",
   "hands.ap.asked": "Goedkeuring nodig",
   "hands.ap.yes": "Goedgekeurd door jou",
+  "hands.ap.app": "App door jou toegestaan",
   "hands.ap.no": "Niet goedgekeurd",
   "hands.ap.timeout": "Geen antwoord op tijd",
   "hands.ap.stopped": "Gestopt tijdens het wachten",

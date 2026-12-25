@@ -90,6 +90,7 @@
   "hands.res.error": "خرابی",
   "hands.ap.asked": "منظوری درکار تھی",
   "hands.ap.yes": "آپ نے منظور کیا",
+  "hands.ap.app": "آپ کی اجازت یافتہ ایپ",
   "hands.ap.no": "منظور نہیں ہوا",
   "hands.ap.timeout": "وقت پر جواب نہیں ملا",
   "hands.ap.stopped": "انتظار کے دوران روک دیا گیا",

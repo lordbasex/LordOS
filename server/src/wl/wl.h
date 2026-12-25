@@ -4,6 +4,7 @@
 
 #include "../canvas.h"
 #include "../keyboard.h"
+#include "../hands/handsdroid.h"
 #include <stdint.h>
 #include <sys/types.h>
 
@@ -78,6 +79,8 @@ int  wl_hands_isolated_point(float x, float y, struct Node *hit);   /* Hands: an
 void wl_hands_capture_prepare(void); /* Hands: before an agent's capture: every isolated app with a window says its boxes again (one that doesn't: its windows black) */
 char *wl_hands_app_ask(int node, const char *ask, double *ox, double *oy);   /* Hands: an isolated system app's answer about the window that node shows (malloc'd JSON), NULL none */
 int  wl_hands_app_window(float x, float y, struct Node *hit, int keys);   /* Hands: the isolated system app's window under the point (keys: with the keyboard), its node; 0 none; -1 can't be asked */
+int  wl_hands_droid(float x, float y, struct Node *hit, int keys, HandsDroid *out);   /* Hands: the Android window under the point (keys: with the keyboard), verified by its security context: 0 none */
+int  wl_hands_droid_win(int win, HandsDroid *out);   /* Hands: that Android app's window by its number, as it is now: 1, or 0 closed */
 int  wl_hands_isolated_keys(void);    /* Hands: the isolated app with the keyboard shows a handsDeny (1) or protected (2) node, -1 not settled */          /* is that app's window a protected one? */
 int  wl_textinput_secret(void);         /* its focused field said it is a password, a PIN or hidden text (text-input-v3) */
 const char *wl_focus_app(void);         /* the isolated app with the keyboard, or NULL */

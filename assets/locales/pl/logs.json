@@ -93,6 +93,7 @@
   "hands.res.error": "Błąd",
   "hands.ap.asked": "Wymagało zatwierdzenia",
   "hands.ap.yes": "Zatwierdzone przez Ciebie",
+  "hands.ap.app": "Aplikacja dozwolona przez Ciebie",
   "hands.ap.no": "Nie zatwierdzono",
   "hands.ap.timeout": "Brak odpowiedzi na czas",
   "hands.ap.stopped": "Zatrzymano podczas oczekiwania",
