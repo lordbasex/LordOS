@@ -701,6 +701,9 @@ Linux app's window. LordOS has no tree of an Android app, so it can't know what 
 - **At `approve` also refused:** a window that is not in front (`android-behind`), a middle click, `set_value`, any key
   outside the approval's closed list (Alt, Super, function keys), and Ctrl+V while each action is asked about (the prompt can't
   show the clipboard). A clipboard that holds a secret is never pasted.
+- **Nothing reaches the app by a side way.** An agent's click in LordOS's own panels (the emoji picker, the clipboard's
+  history) doesn't paste into an Android window, at any level: the text stays copied. What the agent does there is its own
+  click or key, with these rules.
 - **A yes is for what was seen.** The person is asked once the window has held still for 0.4 s (2.5 s at most: a video never
   does), so an app that is still drawing the last action doesn't spoil the yes. The picture the person was shown is kept, and compared with the window at every gate until
   the action's first press, key or wheel step, the last time right before it: the same window, of the same package, in

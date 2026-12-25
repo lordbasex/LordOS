@@ -2190,9 +2190,13 @@ static JSValue f_wl_x11_self_scale(JSContext *c, JSValueConst this_val, int argc
     return JS_TRUE;
 }
 
-/* lord.wayland.paste(): synthetic Ctrl+V to the Linux app with keyboard focus (only to that app). */
+/* lord.wayland.paste(): synthetic Ctrl+V to the Linux app with keyboard focus (only to that app). An AI agent's click in
+ * LordOS's own panels (the emoji picker, the clipboard's history) sets it off only where its own keys could go, and never
+ * into an Android app: what an agent does there is asked for as its own click or key (hands.h, handsdroid.h). */
 static JSValue f_wl_paste(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
+    HandsDroid d;
+    if (hands_origin_refused(js_run_origin()) && (hands_keys_refused() || wl_hands_droid(0, 0, NULL, 1, &d))) return JS_FALSE;
     return JS_NewBool(c, wl_send_paste());
 }
 /* (hw/gtkmenu.h, AGENTS.md "GTK apps' menus in the menu bar"; sdk/gtkmenus.js uses them while settings.gtkAppMenus is on)
