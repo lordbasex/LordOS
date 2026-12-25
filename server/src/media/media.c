@@ -696,7 +696,7 @@ static void on_src_msg(MediaSrc *s, const MediaMsg *m, int *fds) {
         break;
     case MM_STUDIO_READERS:
         if (s->studio == STUDIO_SRC_HUB) mstudio_readers(s->id, m->v[0], m->v[1], m->v[2]);
-        else if (s->studio == DROIDCAM_SRC) mdroidcam_readers(s->id, m->v[0], m->v[1], m->v[2], m->v[3]);
+        else if (s->studio == DROIDCAM_SRC) mdroidcam_readers(s->id, m->v);
         break;
     case MM_STATS:
         memcpy(s->stats, m->v, sizeof s->stats);

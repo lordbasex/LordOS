@@ -57,6 +57,9 @@ export function refreshAndroidCamera() {
 
 export function androidCameraEvent(data) { take(data, androidCamera.get().supported || !!native()?.camera()?.supported); }
 
+// Android's microphone (mdroidcam.c android_records): said, or a voice message would go out silent with nobody knowing
+export function androidMicAgent() { notify({ app: 'settings', title: t('android.settings.title'), body: t('android.mic.agent') }); }
+
 function follow() {
   const act = asking ? '' : lendAct(androidCamera.get(), androidSys.get(), wait, Date.now());
   if (!act) return;

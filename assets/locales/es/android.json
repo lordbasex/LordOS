@@ -52,6 +52,7 @@
   "camera.agent": "La cámara queda cerrada porque la abrió un agente de IA.",
   "camera.on": "En uso ahora: {camera}",
   "camera.ready": "Lista. Ninguna app de Android la está usando.",
+  "mic.agent": "Una app de Android está grabando sin sonido porque la inició un agente de IA. Volvé a iniciar la grabación vos.",
   "settings.sharedTitle": "Carpeta compartida",
   "settings.sharedFooter": "Las apps de Android ven esta carpeta como «LordOS» en su almacenamiento. No se comparte nada más de tu carpeta personal.",
   "settings.sharedFolder": "Carpeta",

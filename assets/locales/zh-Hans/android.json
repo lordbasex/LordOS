@@ -51,6 +51,7 @@
   "camera.agent": "摄像头保持关闭，因为它是由 AI 代理打开的。",
   "camera.on": "正在使用：{camera}",
   "camera.ready": "已就绪。没有 Android 应用在使用。",
+  "mic.agent": "Android 应用正在无声录制，因为录制是由 AI 代理开始的。请您自己重新开始录制。",
   "settings.sharedTitle": "共享文件夹",
   "settings.sharedFooter": "Android 应用在其存储中将此文件夹视为“LordOS”。你的个人文件夹中的其他内容都不会共享。",
   "settings.sharedFolder": "文件夹",

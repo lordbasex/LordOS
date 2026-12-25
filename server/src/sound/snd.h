@@ -36,6 +36,11 @@ int snd_device_present(int kind, const char *name);
 /* 1 when the source NAME exists and is an input (a microphone), not the monitor of an output; 0 otherwise */
 int snd_source_is_input(const char *name);
 int snd_set_port(int kind, uint32_t index, const char *port);           /* SND_SINK or SND_SOURCE */
+/* Android's recordings (application.id "org.lordos.android", which lord-droid's sound relay sets itself): fn is asked when
+ * one begins or goes on again; 1 mutes it until it ends or stops (the person's own unmute wins) */
+void snd_on_android_recording(int (*fn)(void));
+/* 1 while an Android app records with sound (not one that is muted as an agent's) */
+int snd_android_records(void);
 int snd_move(int kind, uint32_t index, uint32_t device);                /* SND_INPUT → output, SND_OUTPUT → input */
 int snd_set_profile(uint32_t card, const char *profile);
 /* (Hands) what js_sound.c asks before a change an agent's input must not make: the profile brings up inputs the card's

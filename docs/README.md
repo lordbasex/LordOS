@@ -177,5 +177,6 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 - [ANDROID-CONTROLLERS.md](ANDROID-CONTROLLERS.md) — design only: how game controllers (DualSense, Switch Pro, Xbox and others) would reach Android games; four ways compared, a recommendation, a test plan and what has to be approved.
 - [LORDBRIDGE-ROADMAP.md](LORDBRIDGE-ROADMAP.md) — what comes next for Android in LordOS, in order: the graphics card, image b27, game controllers, ARM apps, virtual Bluetooth, Google Play.
 - [ANDROID-GPU.md](ANDROID-GPU.md) — Android on the graphics card: which card, the way back to the processor, the choice in Settings.
+- [ANDROID-CAMERA.md](ANDROID-CAMERA.md) — the computer's camera for Android apps: the path of a picture, when the camera is open, AI agents, the package, limits.
 - [ANDROID-IMAGE-PACKAGE.md](ANDROID-IMAGE-PACKAGE.md) — the Android image as the APT package `lordos-android-image`: where it lives, install, upgrade, removal, disk space, what replaced the old download.
 - [ANDROID-ARM-TRANSLATION.md](ANDROID-ARM-TRANSLATION.md) — a lab: can Digitalis, an open ARM64 to x86_64 translator, run ARM apps in LordOS's Android; origin, security, fit, measurements, recommendation. Nothing ships.

@@ -608,6 +608,13 @@ the other:
   longer an argument), so no saved setting turns it on later (an older version's choice is carried to root once, at
   the first start after the update, from memory: settings migration 12); `android-mic` is an administrator request,
   refused to an agent by `hands_native_guard`.
+- **Android's camera** (Settings → Android → Privacy, in development; docs/ANDROID-CAMERA.md): the switch and the choice of
+  camera are `'never'` like the microphone's, and `lord.perms.set` refuses an agent the permission itself. **What an app
+  opens after an agent's click** is the agent's too, for the camera and for the microphone (`droid/droidagent.h`): when the
+  last input is the agent's, when it acted less than 10 s ago whatever the person pressed since, or when the last input
+  that reached Android was its. The camera then stays closed and the recording muted until that stream ends. **While the camera is
+  open for Android, or an Android app records with sound**, no press, wheel step or key of an agent goes to any Android
+  window (`person-only`): it could be the shutter, and LordOS can't tell which app captures. What this can't catch is in that document.
 - **Another device is another capture** (`hands_capture_same`: "on before" means on, and on that very device). While
   a machine's microphone is on, or as it is turned on, an agent's input can't choose another **input device** for it
   (`lord.vm.sound`'s `input`; what is on now is the running session's word, not only `machine.json`'s); the output

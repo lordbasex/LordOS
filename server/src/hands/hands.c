@@ -1249,6 +1249,7 @@ int hands_agent_owns_input(void) {
     return S.agent_seq && S.press_seq < S.agent_seq;
 }
 int hands_agent_recent(void) { return hands_agent_owns_input(); }
+double hands_agent_age(void) { return S.last_agent > 0 ? (now() - S.last_agent) / 1000.0 : -1; }
 int hands_capture_same(int was_on, const char *was_dev, const char *now_dev) {
     return was_on && !strcmp(was_dev ? was_dev : "", now_dev ? now_dev : "");
 }

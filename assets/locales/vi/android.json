@@ -51,6 +51,7 @@
   "camera.agent": "Camera vẫn tắt vì một tác nhân AI đã mở nó.",
   "camera.on": "Đang dùng: {camera}",
   "camera.ready": "Sẵn sàng. Không có ứng dụng Android nào đang dùng.",
+  "mic.agent": "Một ứng dụng Android đang ghi mà không có tiếng vì một tác nhân AI đã bắt đầu. Hãy tự bắt đầu ghi lại.",
   "settings.sharedTitle": "Thư mục chia sẻ",
   "settings.sharedFooter": "Ứng dụng Android thấy thư mục này là “LordOS” trong bộ nhớ của chúng. Không có gì khác trong thư mục nhà của bạn được chia sẻ.",
   "settings.sharedFolder": "Thư mục",

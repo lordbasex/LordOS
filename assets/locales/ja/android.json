@@ -51,6 +51,7 @@
   "camera.agent": "AI エージェントが開いたため、カメラはオフのままです。",
   "camera.on": "使用中: {camera}",
   "camera.ready": "準備完了。使用中の Android アプリはありません。",
+  "mic.agent": "AI エージェントが始めたため、Android アプリは音声なしで録音しています。ご自分で録音をやり直してください。",
   "settings.sharedTitle": "共有フォルダ",
   "settings.sharedFooter": "Android アプリにはこのフォルダがストレージ内の「LordOS」として見えます。ホームフォルダのそれ以外は共有されません。",
   "settings.sharedFolder": "フォルダ",

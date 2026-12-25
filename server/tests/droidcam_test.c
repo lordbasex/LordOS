@@ -1,7 +1,9 @@
 /* droidcam_test.c — the computer's camera for Android apps, the logic (src/media/droidcamhub.c; docs/ANDROID-CAMERA.md):
  * whose a loopback is, when the writer runs, when the real camera may be open, the package's file, and the two parsers
  * of what a camera or a file says, fuzzed. Built with the sanitizers; needs no device. */
+#include "../src/droid/droidagent.h"
 #include "../src/media/droidcamhub.h"
+#include "../src/sound/sndroid.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,6 +44,54 @@ static void states(void) {
     CHECK(n == 1, "one combination opens the camera (%d)", n);
     DroidCamIn off = { .device = 1, .running = 1, .lent = 1, .readers = 1 };
     CHECK(droidcam_writer(&off) && droidcam_show(&off) == DROIDCAM_SHOW_OFF && !strcmp(droidcam_why(&off), "off"), "just switched off: the card until the return, no camera");
+}
+
+/* X23, the camera and the microphone are the person's at every level: an opening an AI agent set off is never missed */
+static void agents(void) {
+    /* who set it off: the agent's last input anywhere, recent, or the last one Android got */
+    CHECK(!droidagent_rule(0, -1, 0) && !droidagent_rule(0, 60, 0), "no agent, or long ago and the person used Android since");
+    CHECK(droidagent_rule(1, 60, 0), "nobody pressed since the agent");
+    CHECK(droidagent_rule(0, 3, 0), "the app opens the camera 3 s after the agent's click, the person pressed something between");
+    CHECK(droidagent_rule(0, 600, 1), "the person pressed since, but nothing of Android's");
+    /* the helper: v4l2loopback's queue holds one event, and its count is 0 or 1 */
+    DroidCamUse u = { 0 };
+    CHECK(!droidcam_use_event(&u, 0, 1) && !u.arrived, "nobody yet");
+    CHECK(droidcam_use_event(&u, 1, 2) && u.arrived && u.readers == 1, "the first reader");
+    u.arrived = 0;
+    CHECK(!droidcam_use_event(&u, 1, 3) && !u.arrived, "the same said again");
+    /* closed (4) and opened (5) before the helper looked: one event is left, count 1 as before */
+    CHECK(droidcam_use_event(&u, 1, 5) && u.arrived, "a quick close and open is an opening");
+    u.arrived = 0;
+    CHECK(droidcam_use_event(&u, 0, 6) && !u.arrived && droidcam_use_event(&u, 1, 7) && u.arrived && u.readers == 1, "both seen in one go: still an opening");
+    u.arrived = 0;
+    CHECK(droidcam_use_event(&u, 2, 8) && u.arrived, "a second reader");
+    u = (DroidCamUse){ .have = 1, .readers = 1, .seq = 0xffffffffu };
+    CHECK(!droidcam_use_event(&u, 1, 0) && !u.arrived, "the sequence number wraps");
+    u = (DroidCamUse){ 0 };
+    CHECK(droidcam_use_event(&u, 1, 9) && u.arrived, "a new writer finds a reader: decided again");
+    /* lord-server: the person had the camera on, the agent's click closes and opens it (the count never moves) */
+    CHECK(droidcam_agent(0, 1, 1, 1, 1), "1, 0, 1 in one message: the agent's");
+    CHECK(droidcam_agent(0, 1, 2, 0, 1), "a second reader: the agent's");
+    CHECK(droidcam_agent(0, 0, 1, 1, 1) && !droidcam_agent(0, 0, 1, 1, 0), "a first reader: whose it is");
+    CHECK(droidcam_agent(1, 1, 1, 0, 0) && droidcam_agent(1, 1, 1, 1, 0) && droidcam_agent(1, 0, 1, 1, 0), "once the agent's, until nobody reads: the person's press or a new writer doesn't change it");
+    CHECK(!droidcam_agent(1, 1, 0, 0, 1) && !droidcam_agent(0, 1, 1, 0, 1), "nobody reads: over; a stream the person opened isn't the agent's later");
+}
+
+static int says_agent(void) { return 1; }
+static int says_person(void) { return 0; }
+/* Android's microphone, the same rule */
+static void recordings(void) {
+    int g = 0;
+    CHECK(sndroid_step(0, 0, 0, 0, &g, 0, says_agent) == SNDROID_MUTE && g, "a recording the agent set off is muted");
+    CHECK(sndroid_step(1, 0, 0, 1, &g, 1, says_person) == SNDROID_NOTHING && g, "and stays so while it lasts, whoever presses");
+    CHECK(sndroid_step(1, 0, 0, 0, &g, 1, says_person) == SNDROID_MUTE && g, "unmuted by something else: muted again");
+    CHECK(sndroid_step(1, 0, 1, 1, &g, 1, says_agent) == SNDROID_NOTHING && sndroid_step(1, 1, 0, 1, &g, 1, says_person) == SNDROID_UNMUTE && !g, "paused, then the person goes on: heard");
+    CHECK(sndroid_step(0, 0, 0, 1, &g, 1, says_person) == SNDROID_UNMUTE && !g, "the next one is the person's: our mute doesn't stay");
+    CHECK(sndroid_step(0, 0, 0, 0, &g, 1, says_person) == SNDROID_NOTHING && sndroid_step(1, 0, 0, 1, &g, 1, says_person) == SNDROID_UNMUTE && !g,
+          "the sound server puts our mute back a moment after the recording began: undone then");
+    CHECK(sndroid_step(1, 0, 1, 1, &g, 1, says_person) == SNDROID_NOTHING, "not while it is paused: who goes on with it isn't known yet");
+    CHECK(sndroid_step(0, 0, 0, 1, &g, 0, says_person) == SNDROID_NOTHING && !g, "a mute of the person's own is never undone");
+    CHECK(sndroid_step(0, 0, 1, 0, &g, 0, says_agent) == SNDROID_NOTHING && sndroid_step(1, 1, 0, 0, &g, 0, says_agent) == SNDROID_MUTE, "opened paused: asked when it begins");
 }
 
 static void conf(void) {
@@ -116,6 +166,8 @@ static void fuzz(void) {
 int main(void) {
     cards();
     states();
+    agents();
+    recordings();
     conf();
     names();
     fit();

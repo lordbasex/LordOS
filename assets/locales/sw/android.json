@@ -52,6 +52,7 @@
   "camera.agent": "Kamera inabaki imefungwa kwa sababu wakala wa AI ndiye aliyeifungua.",
   "camera.on": "Inatumika sasa: {camera}",
   "camera.ready": "Tayari. Hakuna programu ya Android inayoitumia.",
+  "mic.agent": "Programu ya Android inarekodi bila sauti kwa sababu wakala wa AI ndiye aliyeianzisha. Anzisha kurekodi tena wewe mwenyewe.",
   "settings.sharedTitle": "Folda inayoshirikiwa",
   "settings.sharedFooter": "Programu za Android huiona folda hii kama “LordOS” katika hifadhi yao. Hakuna kingine cha folda yako ya nyumbani kinachoshirikiwa.",
   "settings.sharedFolder": "Folda",

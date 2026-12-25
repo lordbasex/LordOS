@@ -53,6 +53,7 @@
   "camera.agent": "Kamera pozostaje wyłączona, bo otworzył ją agent AI.",
   "camera.on": "Teraz w użyciu: {camera}",
   "camera.ready": "Gotowa. Żadna aplikacja Android jej nie używa.",
+  "mic.agent": "Aplikacja Android nagrywa bez dźwięku, bo uruchomił ją agent AI. Rozpocznij nagrywanie ponownie samodzielnie.",
   "settings.sharedTitle": "Folder udostępniony",
   "settings.sharedFooter": "Aplikacje Android widzą ten folder jako „LordOS” w swojej pamięci. Nic innego z folderu domowego nie jest udostępniane.",
   "settings.sharedFolder": "Folder",

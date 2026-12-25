@@ -53,6 +53,7 @@
   "camera.agent": "Camera rămâne închisă pentru că a deschis-o un agent IA.",
   "camera.on": "Folosită acum: {camera}",
   "camera.ready": "Gata. Nicio aplicație Android nu o folosește.",
+  "mic.agent": "O aplicație Android înregistrează fără sunet pentru că a pornit-o un agent IA. Pornește din nou înregistrarea chiar tu.",
   "settings.sharedTitle": "Dosar partajat",
   "settings.sharedFooter": "Aplicațiile Android văd acest dosar ca „LordOS” în spațiul lor. Nimic altceva din dosarul tău personal nu este partajat.",
   "settings.sharedFolder": "Dosar",

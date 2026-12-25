@@ -52,6 +52,7 @@
   "camera.agent": "The camera stays closed because an AI agent opened it.",
   "camera.on": "In use now: {camera}",
   "camera.ready": "Ready. No Android app is using it.",
+  "mic.agent": "An Android app is recording without sound because an AI agent started it. Start the recording again yourself.",
   "settings.sharedTitle": "Shared folder",
   "settings.sharedFooter": "Android apps see this folder as “LordOS” in their storage. Nothing else of your home folder is shared.",
   "settings.sharedFolder": "Folder",

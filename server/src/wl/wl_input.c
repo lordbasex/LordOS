@@ -245,6 +245,7 @@ int wl_input_touch(int phase, int id, double x, double y) {
         tch[id].ox = x - lx;
         tch[id].oy = y - ly;
         float k = wl__client_scale(c);          /* an X11 app's surface is in X pixels */
+        wl__touched(c);
         FOR_CLIENT(&touches, c, r) wl_touch_send_down(r, serial(), t, s, id, wl_fixed_from_double(lx * k), wl_fixed_from_double(ly * k));
         mark_frame(c);
         return 1;

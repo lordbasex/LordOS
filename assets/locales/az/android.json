@@ -52,6 +52,7 @@
   "camera.agent": "Kamera bağlı qalır, çünki onu süni intellekt agenti açıb.",
   "camera.on": "İndi istifadədədir: {camera}",
   "camera.ready": "Hazırdır. Heç bir Android tətbiqi ondan istifadə etmir.",
+  "mic.agent": "Android tətbiqi səssiz yazır, çünki onu süni intellekt agenti başladıb. Yazını özün yenidən başlat.",
   "settings.sharedTitle": "Paylaşılan qovluq",
   "settings.sharedFooter": "Android tətbiqləri bu qovluğu yaddaşlarında “LordOS” kimi görür. Ev qovluğunuzdan başqa heç nə paylaşılmır.",
   "settings.sharedFolder": "Qovluq",

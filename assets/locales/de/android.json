@@ -52,6 +52,7 @@
   "camera.agent": "Die Kamera bleibt aus, weil ein KI-Agent sie geöffnet hat.",
   "camera.on": "Gerade in Benutzung: {camera}",
   "camera.ready": "Bereit. Keine Android-App benutzt sie.",
+  "mic.agent": "Eine Android-App nimmt ohne Ton auf, weil ein KI-Agent sie gestartet hat. Starte die Aufnahme selbst noch einmal.",
   "settings.sharedTitle": "Geteilter Ordner",
   "settings.sharedFooter": "Android-Apps sehen diesen Ordner als „LordOS“ in ihrem Speicher. Sonst wird nichts aus deinem Benutzerordner geteilt.",
   "settings.sharedFolder": "Ordner",

@@ -52,6 +52,7 @@
   "camera.agent": "De camera blijft uit omdat een AI-agent hem heeft geopend.",
   "camera.on": "Nu in gebruik: {camera}",
   "camera.ready": "Klaar. Geen Android-app gebruikt hem.",
+  "mic.agent": "Een Android-app neemt op zonder geluid omdat een AI-agent de opname startte. Start de opname zelf opnieuw.",
   "settings.sharedTitle": "Gedeelde map",
   "settings.sharedFooter": "Android-apps zien deze map als ‘LordOS’ in hun opslag. Verder wordt niets van je persoonlijke map gedeeld.",
   "settings.sharedFolder": "Map",

@@ -51,6 +51,7 @@
   "camera.agent": "AI 에이전트가 열었기 때문에 카메라가 꺼진 상태로 유지됩니다.",
   "camera.on": "지금 사용 중: {camera}",
   "camera.ready": "준비되었습니다. 사용 중인 Android 앱이 없습니다.",
+  "mic.agent": "AI 에이전트가 시작했기 때문에 Android 앱이 소리 없이 녹음하고 있습니다. 직접 녹음을 다시 시작하세요.",
   "settings.sharedTitle": "공유 폴더",
   "settings.sharedFooter": "Android 앱은 이 폴더를 저장소의 “LordOS”로 봅니다. 홈 폴더의 다른 것은 공유되지 않습니다.",
   "settings.sharedFolder": "폴더",

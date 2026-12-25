@@ -163,6 +163,24 @@ static int set_format(int loop) {
     return 0;
 }
 
+/* every waiting client-usage event; 1 when there is something to tell */
+static int usage(int loop, DroidCamUse *use) {
+    int changed = 0;
+    struct v4l2_event ev;
+    for (int k = 0; k < 16; k++) {
+        memset(&ev, 0, sizeof ev);
+        if (ioctl(loop, VIDIOC_DQEVENT, &ev)) break;
+        int n = st_client_usage(ev.type, ev.u.data, sizeof ev.u.data);
+        if (n >= 0) changed |= droidcam_use_event(use, n, ev.sequence);
+    }
+    return changed;
+}
+
+static void tell(DroidCamUse *use, int cam_open, int show, int why) {
+    int64_t v[6] = { use->readers, cam_open, show, why, use->arrived, 0 };
+    if (!mp_send(LM_SOCK, MM_STUDIO_READERS, 0, v, NULL, 0, NULL, 0)) use->arrived = 0;
+}
+
 void lm_droidcam(const char *params, int loop) {
     uid_t uid = (uid_t)mp_param_int(params, "uid", -1);
     struct v4l2_capability cap;
@@ -180,18 +198,20 @@ void lm_droidcam(const char *params, int loop) {
     size_t card_len[2] = { 0, 0 };
     AVFrame *frame = av_frame_alloc();
     LmCam *cam = NULL;
-    int cam_fd = -1, passthrough = 0, readers = 0, show = 0, quiet = 0, why = DCW_NONE, stop = 0;
+    int cam_fd = -1, passthrough = 0, show = 0, quiet = 0, why = DCW_NONE, stop = 0;
+    DroidCamUse use = { 0 };
     long shown = 0;
     if (!frame || mj_init() || make_cards(card, card_len)) { failed("no JPEG encoder"); goto done; }
     /* one picture before the lend: from now on the device announces a camera that captures */
     if (put(loop, card[0], card_len[0])) { failed("the first picture wasn't written"); goto done; }
     mp_sendv(LM_SOCK, MM_STATE, 0, MS_PLAYING, 0, 0, 0);
-    mp_sendv(LM_SOCK, MM_STUDIO_READERS, 0, 0, 0, 0, 0);
+    usage(loop, &use);                                      /* somebody may read already: Android outlived the last writer */
+    tell(&use, 0, 0, DCW_NONE);
     static char payload[MP_PAYLOAD_MAX + 1];
     double next_card = 0;
     while (!stop) {
         /* a reader waits for a picture: the card, until the camera's first one (cam opens in a moment, or not at all) */
-        int cards = readers > 0 && !quiet && (!cam || !shown);
+        int cards = use.readers > 0 && !quiet && (!cam || !shown);
         double now = lm_now_ms();
         int timeout = cards ? (int)(next_card > now ? next_card - now : 0) : -1;
         struct pollfd pf[3] = { { LM_SOCK, POLLIN, 0 }, { loop, POLLPRI, 0 }, { cam ? cam_fd : -1, POLLIN, 0 } };
@@ -243,12 +263,10 @@ void lm_droidcam(const char *params, int loop) {
         }
         if (pf[1].revents & (POLLERR | POLLHUP) && !(pf[1].revents & POLLPRI)) break;       /* the module goes away */
         if (pf[1].revents & POLLPRI) {
-            struct v4l2_event ev;
-            for (int k = 0; k < 16; k++) {
-                memset(&ev, 0, sizeof ev);
-                if (ioctl(loop, VIDIOC_DQEVENT, &ev)) break;
-                int n = st_client_usage(ev.type, ev.u.data, sizeof ev.u.data);
-                if (n >= 0 && n != readers) { if (!readers) next_card = 0; readers = n; changed = 1; }
+            int was = use.readers;
+            if (usage(loop, &use)) {
+                if (!was || use.arrived) next_card = 0;
+                changed = 1;
             }
         }
         if (cam && (pf[2].revents & (POLLIN | POLLERR | POLLHUP))) {
@@ -270,8 +288,8 @@ void lm_droidcam(const char *params, int loop) {
                 av_packet_unref(mj.pkt);
             }
         }
-        if (changed) mp_sendv(LM_SOCK, MM_STUDIO_READERS, 0, readers, cam != NULL, show, why);
-        if (readers > 0 && !quiet && (!cam || !shown) && lm_now_ms() >= next_card) {
+        if (changed) tell(&use, cam != NULL, show, why);
+        if (use.readers > 0 && !quiet && (!cam || !shown) && lm_now_ms() >= next_card) {
             int k = show == DROIDCAM_SHOW_OFF;
             put(loop, card[k], card_len[k]);
             next_card = lm_now_ms() + CARD_MS;

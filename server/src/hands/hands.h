@@ -587,6 +587,8 @@ int  hands_keys_refused(void);           /* an agent's keys would be refused whe
  * agent's doing and is refused (js.c prof_call, the broker, term.fill). hands_agent_recent is the same. */
 int  hands_agent_owns_input(void);
 int  hands_agent_recent(void);
+/* seconds since an agent last acted (a click, keys, a value set, a window opened; never a read), < 0 never (droid/droidagent.h) */
+double hands_agent_age(void);
 /* (maintainer, 2026-12-04) The camera and the microphone are the person's at every level. For a setting that is one
  * call for on and for off (a machine's microphone, a USB camera or sound device given to a machine, a rule that gives
  * one by itself): 1 when the change turns capture on and an agent's input set it off (delivered now, or the last

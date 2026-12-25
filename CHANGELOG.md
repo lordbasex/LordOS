@@ -63,6 +63,22 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     empty instead of closing every Android window.
   - Nothing new for root: `android-start` already took the card's name, and `lord-droid` checks it as before.
 
+- **Android apps can use the computer's camera, when the person turns it on** (docs/ANDROID-CAMERA.md). Until now Android had no
+  camera at all. *Checked on a virtual machine with a virtual camera; no real camera has been tried yet.*
+  - **The switch:** Settings → Android → Privacy → Camera, off at first. With two or more cameras it also
+    says which one, and changing it works during a call. "Remove Android Completely" turns it off again.
+  - **The camera is open only while an Android app is using it,** and closes one or two seconds after. The green indicator by the
+    clock is on exactly while it is open, and "Turn off" there turns the switch off.
+  - **When it can't be used** (another app has it, it was unplugged, no camera, a restriction) the app shows a card that says so instead of a black
+    picture, one notification says why, and it comes back by itself.
+  - **AI agents:** the switch is closed to them, and a camera or a recording that an Android app starts because of an agent's click
+    stays closed, or muted, with a notification. This also applies to Android's microphone, which didn't have it. While either is on,
+    agents can't press anything in an Android app, so they can't take a photo with a camera the person opened.
+  - **How:** Android never gets the real camera. Root's new action `android-camera` lends it a v4l2loopback device that belongs to that
+    person, and `lord-media`, in its sandbox, writes the picture there. `lordos-studio-camera` now sets up four of those devices besides LordOS
+    Studio's and OBS's, which keep their numbers; if the module is in use they appear after a restart. The kernel module is Debian's, unchanged.
+  - It needs an Android image and a `lordos-bridge-android` with camera support, in no release yet.
+
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
   Android has a "Network" row with the same advice.

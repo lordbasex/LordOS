@@ -51,6 +51,16 @@ int droidcam_writer(const DroidCamIn *in);
 int droidcam_lend(const DroidCamIn *in);
 /* DROIDCAM_SHOW_*: the real camera is open only for DROIDCAM_SHOW_CAMERA */
 int droidcam_show(const DroidCamIn *in);
+/* The readers as v4l2loopback's client-usage events tell them. Its queue holds one event, so a stream closed and opened
+ * again before the helper looks is one event with the same count; the kernel's sequence number still counts both. */
+typedef struct { int readers, have; unsigned seq; int arrived; } DroidCamUse;
+/* one event: count, its sequence number. 1 when there is something to tell lord-server; arrived is set (until the caller
+ * clears it) when somebody may have begun to read since the last time, seen or missed */
+int droidcam_use_event(DroidCamUse *u, int count, unsigned seq);
+/* Whether the stream is an agent's doing (DroidCamIn.agent), kept from message to message: decided whenever somebody may
+ * have begun to read (was: the count before; arrived: the helper's), and once it is the agent's it stays so until nobody
+ * reads, whoever the last input was by then. agent_now: droid/droidagent.h */
+int droidcam_agent(int agent, int was, int readers, int arrived, int agent_now);
 /* one word for Settings (sdk/androidcammodel.js words it): "gate", "off", "restricted", "device", "stopped", "failed",
  * "waiting" (nothing lent yet), "ready" (lent, nobody reads), "paused" (Android is frozen), "shared" (another program
  * reads Android's device), "agent", or "reading" (the camera should be on) */

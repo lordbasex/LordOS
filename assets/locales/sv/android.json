@@ -52,6 +52,7 @@
   "camera.agent": "Kameran förblir stängd eftersom en AI-agent öppnade den.",
   "camera.on": "Används nu: {camera}",
   "camera.ready": "Klar. Ingen Android-app använder den.",
+  "mic.agent": "En Android-app spelar in utan ljud eftersom en AI-agent startade inspelningen. Starta inspelningen igen själv.",
   "settings.sharedTitle": "Delad mapp",
   "settings.sharedFooter": "Android-appar ser den här mappen som ”LordOS” i sin lagring. Inget annat i din hemmapp delas.",
   "settings.sharedFolder": "Mapp",

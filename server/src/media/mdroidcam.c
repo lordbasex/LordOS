@@ -5,11 +5,12 @@
 #include "mstudio.h"
 #include "mstudiohub.h"
 #include "../droid/droid_admin.h"
+#include "../droid/droidagent.h"
 #include "../fw/rules.h"
-#include "../hands/hands.h"
 #include "../sec/capgate.h"
 #include "../sec/perms.h"
 #include "../sec/restrict.h"
+#include "../sound/snd.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -139,7 +140,7 @@ static MediaSrc *writer(void) {
 }
 
 static void reset(void) {
-    dc.id = dc.ready = dc.readers = dc.cam_open = dc.trouble = dc.no_camera = dc.agent = dc.others = 0;
+    dc.id = dc.ready = dc.readers = dc.cam_open = dc.trouble = dc.no_camera = dc.others = 0;        /* not dc.agent: Android may still read when the next writer starts */
     dc.sent_show = -1;
     dc.sent_quiet = 0;
     dc.camera[0] = 0;
@@ -281,13 +282,13 @@ void mdroidcam_changed(void) {
     memset(dc.spawns, 0, sizeof dc.spawns);
 }
 
-void mdroidcam_readers(int src_id, long long readers, long long cam_open, long long what, long long why) {
+void mdroidcam_readers(int src_id, const int64_t v[6]) {
+    int64_t readers = v[0], cam_open = v[1], what = v[2], why = v[3];
     MediaSrc *s = writer();
     if (!s || s->id != src_id) return;
     if (readers < 0 || readers > 1024 || (cam_open != 0 && cam_open != 1) || what < 0 || what > DROIDCAM_SHOW_OFF || why < 0 || why >= DCW_COUNT) return;
     /* an agent's tap that opens a camera app doesn't open the camera, not even once the agent has let go of the input */
-    if (!dc.readers && readers > 0) dc.agent = hands_agent_owns_input();
-    if (!readers) dc.agent = 0;
+    dc.agent = droidcam_agent(dc.agent, dc.readers, (int)readers, v[4] != 0, droidagent_now());
     dc.ready = 1;
     dc.readers = (int)readers;
     dc.cam_open = (int)cam_open;
@@ -332,4 +333,13 @@ int mdroidcam_status(char *json, size_t n) {
     return r < 0 || (size_t)r >= n ? -1 : 0;
 }
 
-void mdroidcam_on_change(void (*fn)(const char *kind, const char *json)) { emit = fn; }
+int mdroidcam_open(void) { return dc.id && (dc.cam_open || dc.sent_show == DROIDCAM_SHOW_CAMERA); }
+
+/* Android's microphone, the same rule (sound/snd.h): a recording an agent set off is muted, and the person told */
+static int android_records(void) {
+    if (!droidagent_now()) return 0;
+    fprintf(stderr, "android: a recording an AI agent set off stays muted\n");
+    if (emit) emit("android-mic-agent", "{}");
+    return 1;
+}
+void mdroidcam_on_change(void (*fn)(const char *kind, const char *json)) { emit = fn; snd_on_android_recording(android_records); }

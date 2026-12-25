@@ -52,6 +52,7 @@
   "camera.agent": "Kamera kapalı kalıyor çünkü onu bir yapay zekâ aracısı açtı.",
   "camera.on": "Şu anda kullanımda: {camera}",
   "camera.ready": "Hazır. Hiçbir Android uygulaması kullanmıyor.",
+  "mic.agent": "Bir Android uygulaması sessiz kaydediyor çünkü kaydı bir yapay zekâ aracısı başlattı. Kaydı kendin yeniden başlat.",
   "settings.sharedTitle": "Paylaşılan klasör",
   "settings.sharedFooter": "Android uygulamaları bu klasörü depolamalarında “LordOS” olarak görür. Ev klasörünüzden başka hiçbir şey paylaşılmaz.",
   "settings.sharedFolder": "Klasör",

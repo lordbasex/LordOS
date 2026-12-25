@@ -51,6 +51,7 @@
   "camera.agent": "Kamera tetap tertutup karena dibuka oleh agen AI.",
   "camera.on": "Sedang dipakai: {camera}",
   "camera.ready": "Siap. Tidak ada aplikasi Android yang memakainya.",
+  "mic.agent": "Aplikasi Android merekam tanpa suara karena dimulai oleh agen AI. Mulai lagi rekamannya sendiri.",
   "settings.sharedTitle": "Folder bersama",
   "settings.sharedFooter": "Aplikasi Android melihat folder ini sebagai “LordOS” di penyimpanannya. Tidak ada bagian lain folder rumah Anda yang dibagikan.",
   "settings.sharedFolder": "Folder",

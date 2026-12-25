@@ -14,6 +14,7 @@
  * lord.themes only accepts simple names. */
 #include "../droid/droidshare.h"
 #include "../droid/droid_admin.h"
+#include "../droid/droidagent.h"
 #include "../bgsave.h"
 #include "../hw/display.h"
 #include "../hw/hw_admin.h"
@@ -2508,7 +2509,10 @@ static JSValue f_apps_launch(JSContext *c, JSValueConst this_val, int argc, JSVa
     }
     /* an Android app opened again: a stop still pending from closing its last window is dropped (a cold launch can take
      * longer than the stop's delay) */
-    if (!strncmp(id, DSH_APP_PREFIX, sizeof DSH_APP_PREFIX - 1)) dsh_stop_cancel(id + sizeof DSH_APP_PREFIX - 1);
+    if (!strncmp(id, DSH_APP_PREFIX, sizeof DSH_APP_PREFIX - 1)) {
+        dsh_stop_cancel(id + sizeof DSH_APP_PREFIX - 1);
+        droidagent_input(hands_delivering() || js_run_origin() >= HANDS_ORIGIN_AGENT || hands_agent_owns_input());   /* whose launch it is */
+    }
     int ok = apps_launch(id) == 0;
     JS_FreeCString(c, id);
     return JS_NewBool(c, ok);

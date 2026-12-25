@@ -53,6 +53,7 @@
   "camera.agent": "Kamera lieka išjungta, nes ją atidarė DI agentas.",
   "camera.on": "Dabar naudojama: {camera}",
   "camera.ready": "Paruošta. Jokia Android programa jos nenaudoja.",
+  "mic.agent": "Android programa įrašo be garso, nes įrašymą pradėjo DI agentas. Pradėkite įrašymą iš naujo patys.",
   "settings.sharedTitle": "Bendrinamas aplankas",
   "settings.sharedFooter": "Android programos šį aplanką mato kaip „LordOS“ savo saugykloje. Nieko kito iš jūsų namų aplanko nebendrinama.",
   "settings.sharedFolder": "Aplankas",

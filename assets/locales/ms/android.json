@@ -51,6 +51,7 @@
   "camera.agent": "Kamera kekal tertutup kerana ejen AI yang membukanya.",
   "camera.on": "Sedang digunakan: {camera}",
   "camera.ready": "Sedia. Tiada apl Android yang menggunakannya.",
+  "mic.agent": "Apl Android sedang merakam tanpa bunyi kerana ejen AI yang memulakannya. Mulakan semula rakaman itu sendiri.",
   "settings.sharedTitle": "Folder kongsi",
   "settings.sharedFooter": "Apl Android melihat folder ini sebagai “LordOS” dalam storan mereka. Tiada bahagian lain folder rumah anda dikongsi.",
   "settings.sharedFolder": "Folder",

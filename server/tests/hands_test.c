@@ -534,7 +534,13 @@ static void policy(void) {
     CHECK(!hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-a"), 1, HANDS_ORIGIN_OTHER), "capture: the same device again (the output or the volume changed) goes");
     CHECK(!hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b"), 0, HANDS_ORIGIN_OTHER), "capture: off with another device named is still off");
     CHECK(hands_capture_on_refused(hands_capture_same(0, "alsa_input.usb-a", "alsa_input.usb-a"), 1, HANDS_ORIGIN_OTHER), "capture: a live session that has it off decides, whatever the file says");
+    /* since the agent's last act, for what an Android app opens some seconds after its click (droid/droidagent.h) */
+    CHECK(hands_agent_age() >= 0 && hands_agent_age() < 5, "the agent acted just now");
     clock_ms += 600000;
+    {
+        HandsReq look = { .call = HANDS_C_WINDOWS };
+        CHECK(call(":1.1", &look, &why) == HANDS_OK && hands_agent_age() >= 600, "a read is not an act: an agent that only looks never closes the person's camera");
+    }
     CHECK(hands_agent_owns_input(), "time passing never gives it back");
     /* by origin (BUG-10 of the 0.8.9.6.2 QA): under the agent's sticky input the shell's own runs (its timers set by
      * the person or at the desktop's start, a theme's start) are not refused; the agent's runs and the unknown ones are */

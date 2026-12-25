@@ -52,6 +52,7 @@
   "camera.agent": "A kamera zárva marad, mert egy MI-ügynök nyitotta meg.",
   "camera.on": "Most használja: {camera}",
   "camera.ready": "Kész. Egy Android-alkalmazás sem használja.",
+  "mic.agent": "Egy Android-alkalmazás hang nélkül rögzít, mert egy MI-ügynök indította el. Indítsd el újra te a felvételt.",
   "settings.sharedTitle": "Megosztott mappa",
   "settings.sharedFooter": "Az Android-alkalmazások ezt a mappát „LordOS” néven látják a tárhelyükön. A saját mappájából semmi más nincs megosztva.",
   "settings.sharedFolder": "Mappa",

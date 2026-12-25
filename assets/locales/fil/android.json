@@ -52,6 +52,7 @@
   "camera.agent": "Nananatiling sarado ang camera dahil AI agent ang nagbukas nito.",
   "camera.on": "Ginagamit ngayon: {camera}",
   "camera.ready": "Handa na. Walang app ng Android na gumagamit nito.",
+  "mic.agent": "Nagre-record nang walang tunog ang isang app ng Android dahil AI agent ang nagsimula nito. Ikaw mismo ang magsimula ulit ng recording.",
   "settings.sharedTitle": "Shared na folder",
   "settings.sharedFooter": "Nakikita ng mga app ng Android ang folder na ito bilang “LordOS” sa kanilang storage. Walang iba sa iyong home folder ang naibabahagi.",
   "settings.sharedFolder": "Folder",

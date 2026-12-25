@@ -82,6 +82,7 @@
 #include "urilist.h"
 #include "../droid/droidshare.h"
 #include "../droid/droid_admin.h"
+#include "../droid/droidagent.h"
 #include "tiutf8.h"
 #include "xdg-foreign-unstable-v2-protocol.h"
 #include "xdg-dialog-v1-protocol.h"
@@ -6638,6 +6639,10 @@ static double droid_mono_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOT
  * 10 s while keys worked) An Android window's first press, said once in compositor.log: sent to Android's composer (what
  * happens to it then is Android's) or held back by a modal dialog, with the time since the window first showed. No line
  * after a click on the window: the press never reached it (outside the input region the composer set, say). */
+/* a press, a wheel step or a key goes to Android's windows: whose it is (droid/droidagent.h). A paste LordOS types and a
+ * touch count too; the pointer's motion doesn't */
+static void droid_touched(struct wl_client *c) { if (c && droid_client(c)) droidagent_input(hands_injecting() || hands_agent_owns_input()); }
+void wl__touched(struct wl_client *c) { droid_touched(c); }
 static void droid_note_press(Surf *t, const char *how) {
     while (t && t->role == R_SUB) t = t->parent;
     if (!t || t->role != R_TOPLEVEL || t->droid_pressed || !t->droid_map_ms) return;
@@ -7014,6 +7019,11 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
     Surf *owner = target;
     while (owner && owner->role == R_SUB) owner = owner->parent;
     int held = owner && owner->role == R_TOPLEVEL && modal_over(owner);
+    if (!held && droid_client(target->client)) {    /* an agent's press while Android has the camera or the microphone */
+        int press = wheel != 0;
+        for (int i = 0; i < nbuttons; i++) press |= down[i];
+        held = press && droidagent_refused();
+    }
     if (held) wheel = 0;
     for (int i = 0; i < nbuttons; i++)          /* a new press: the one a start_drag may name */
         if (down[i] && !held) { npress = 0; press_surf = target; }
@@ -7035,6 +7045,8 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
         if (wheel) wl_input_wheel(p, t, wheel);      /* axis + axis_source wheel + value120 (wl_input.c) */
         if (wl_resource_get_version(p) >= 5) wl_pointer_send_frame(p);
     }
+    if (wheel && (hands_injecting() || hands_agent_owns_input())) droid_touched(target->client);   /* the person's wheel says nothing */
+    for (int i = 0; i < nbuttons; i++) if (down[i] && !held) { droid_touched(target->client); break; }
     for (int i = 0; i < nbuttons; i++)
         if (down[i]) { droid_note_press(target, held ? "held back by a modal dialog" : "sent to Android's composer"); break; }
     for (int i = 0; i < nbuttons; i++) {
@@ -7249,12 +7261,14 @@ static void note_paste(int code, uint32_t mods) {
  * while one is, the client already has Ctrl down and no other synthetic press or release is sent. */
 static int synth_ctrl;
 static void paste_keys(void) {
+    if (droid_client(key_focus->client) && droidagent_refused()) return;
     unsigned t = now_ms();
     uint32_t d, l, lk, g;
     kb_mods(&d, &l, &lk, &g);
     int ctrl = !(d & (1u << 2)) && !synth_ctrl;    /* 1: Ctrl's key is ours to press and release */
     struct wl_resource *kb;
     note_paste(KEY_V, d | (1u << 2));
+    droid_touched(key_focus->client);
     FOR_CLIENT(&keyboards, key_focus->client, kb) {
         if (ctrl) wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t, KEY_LEFTCTRL, WL_KEYBOARD_KEY_STATE_PRESSED);
         wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), d | (1u << 2), l, lk, g);
@@ -7374,11 +7388,12 @@ static int keylag_traceable(void) {
 }
 
 static void send_key_to_focus(int code, int value) {
+    if (value && droid_client(key_focus->client) && droidagent_refused()) return;
     unsigned t = now_ms();
     if (keylag_enabled) keylag_sent_wl(keylag_traceable());
     uint32_t d, l, lk, g;
     kb_mods(&d, &l, &lk, &g);
-    if (value == 1) note_paste(code, d);
+    if (value == 1) { note_paste(code, d); droid_touched(key_focus->client); }
     struct wl_resource *kb;
     FOR_CLIENT(&keyboards, key_focus->client, kb) {
         wl_keyboard_send_key(kb, input_serial(key_focus->client), t, (uint32_t)code,
@@ -7442,6 +7457,7 @@ static int remap_ctrl_up(int code) {         /* the remapped key code is release
     return synth_ctrl > 0 && --synth_ctrl == 0;
 }
 static void send_remapped(int code, int press) {
+    if (press && droid_client(key_focus->client) && droidagent_refused()) return;
     unsigned t = now_ms();
     uint32_t d, l, lk, g;
     kb_mods(&d, &l, &lk, &g);
@@ -7453,7 +7469,7 @@ static void send_remapped(int code, int press) {
         ctrl_down = synth_ctrl++ == 0;
     } else if (!press) ctrl_up = remap_ctrl_up(code);
     uint32_t after = synth_ctrl ? held : d;  /* another remapped key still down: Ctrl stays */
-    if (press) note_paste(code, held);
+    if (press) { note_paste(code, held); droid_touched(key_focus->client); }
     struct wl_resource *kb;
     FOR_CLIENT(&keyboards, key_focus->client, kb) {
         if (ctrl_down) wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t, KEY_LEFTCTRL, WL_KEYBOARD_KEY_STATE_PRESSED);

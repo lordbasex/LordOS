@@ -25,7 +25,9 @@ double mdroidcam_timeout(void);
 /* look now: the permission, a restriction or the camera chosen changed */
 void   mdroidcam_changed(void);
 /* the writer's MM_STUDIO_READERS (values checked) */
-void   mdroidcam_readers(int src_id, long long readers, long long cam_open, long long what, long long why);
+void   mdroidcam_readers(int src_id, const int64_t v[6]);
+/* the real camera is open for Android, or about to be (droid/droidagent.h) */
+int    mdroidcam_open(void);
 /* it can't be closed or driven from JS (lord.media.close) */
 int    mdroidcam_is_writer(int src_id);
 /* sdk/androidcam.js after root's android-camera answered: lent to the Android that runs now, or returned */

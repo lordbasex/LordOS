@@ -1,5 +1,6 @@
 /* droidcamhub.c — the computer's camera for Android apps: plain logic (droidcamhub.h). */
 #include "droidcamhub.h"
+#include "../droid/droidagent.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -59,6 +60,26 @@ int droidcam_show(const DroidCamIn *in) {
     /* without the module's own count nobody can say when to close the camera: it stays closed */
     if (!in->lent || in->frozen || in->readers <= 0) return DROIDCAM_SHOW_IDLE;
     return DROIDCAM_SHOW_CAMERA;
+}
+
+int droidcam_use_event(DroidCamUse *u, int count, unsigned seq) {
+    int missed = u->have && seq != u->seq + 1;
+    int came = count > 0 && (count > u->readers || missed || !u->have);
+    int changed = count != u->readers || came;
+    u->have = 1;
+    u->seq = seq;
+    u->readers = count;
+    if (came) u->arrived = 1;
+    return changed;
+}
+
+int droidcam_agent(int agent, int was, int readers, int arrived, int agent_now) {
+    if (readers <= 0) return 0;
+    return agent || ((readers > was || arrived) && agent_now);
+}
+
+int droidagent_rule(int owns, double age_s, int droid_agent) {
+    return owns || (age_s >= 0 && age_s < DROIDAGENT_WAIT_S) || droid_agent;
 }
 
 const char *droidcam_why(const DroidCamIn *in) {

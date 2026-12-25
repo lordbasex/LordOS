@@ -52,6 +52,7 @@
   "camera.agent": "La càmera es queda tancada perquè l'ha oberta un agent d'IA.",
   "camera.on": "En ús ara: {camera}",
   "camera.ready": "A punt. Cap app d'Android l'està fent servir.",
+  "mic.agent": "Una app d'Android està gravant sense so perquè l'ha iniciada un agent d'IA. Torna a iniciar la gravació tu mateix.",
   "settings.sharedTitle": "Carpeta compartida",
   "settings.sharedFooter": "Les apps d'Android veuen aquesta carpeta com a «LordOS» al seu emmagatzematge. No es comparteix res més de la teva carpeta personal.",
   "settings.sharedFolder": "Carpeta",

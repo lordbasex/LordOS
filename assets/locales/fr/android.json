@@ -52,6 +52,7 @@
   "camera.agent": "La caméra reste fermée parce qu'un agent d'IA l'a ouverte.",
   "camera.on": "Utilisée en ce moment : {camera}",
   "camera.ready": "Prête. Aucune app Android ne l'utilise.",
+  "mic.agent": "Une app Android enregistre sans son parce qu'un agent d'IA l'a lancée. Relancez l'enregistrement vous-même.",
   "settings.sharedTitle": "Dossier partagé",
   "settings.sharedFooter": "Les apps Android voient ce dossier comme « LordOS » dans leur stockage. Rien d’autre de votre dossier personnel n’est partagé.",
   "settings.sharedFolder": "Dossier",

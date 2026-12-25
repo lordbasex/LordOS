@@ -15,6 +15,7 @@
  * recording stream, of the desktop, one app or a microphone; only band levels leave here) and system
  * sounds synthesized here (uploaded once to the server's sample cache and then played with PLAY_SAMPLE). */
 #include "snd.h"
+#include "sndroid.h"
 #include "../sec/capgate.h"
 #include "pulse.h"
 #include "sndcard.h"
@@ -57,6 +58,7 @@ typedef struct {
     uint8_t ch;
     uint32_t vol[PA_CHANNELS_MAX];
     int mute, corked, has_volume, writable;
+    int gated;                          /* Android's recording an AI agent set off: muted (droid_recording) */
 } Stream;
 
 typedef struct { Dev d[MAX_DEV]; int n; } DevList;
@@ -276,6 +278,42 @@ static void upsert_dev(DevList *l, const Dev *d) {
     if (l->n < MAX_DEV) l->d[l->n++] = *d;
 }
 
+/* Android's recordings: asked about when they begin. The sound server remembers an app's mute for its next recording, so
+ * one this file muted is unmuted when the next one is the person's (droid_left: ours, never a mute of theirs). It
+ * remembers it after a restart too, so droid_left is also an empty file, in the folder of the agents' records, which nothing in JavaScript writes: without it the person's
+ * recordings would stay silent for good after a session that ended meanwhile. */
+static int (*droid_rec)(void);
+static int droid_left;
+static int send_mute(int kind, uint32_t index, int mute);
+static void droid_left_set(int on) {
+    char p[4096];
+    const char *home = getenv("HOME");
+    droid_left = on;
+    if (!home || home[0] != '/' || (size_t)snprintf(p, sizeof p, "%s/.local/state/lordos/hands/android-mic-muted", home) >= sizeof p) return;
+    if (!on) { unlink(p); return; }
+    int fd = open(p, O_WRONLY | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (fd < 0) fprintf(stderr, "sound: %s: %s\n", p, strerror(errno));
+    else close(fd);
+}
+void snd_on_android_recording(int (*fn)(void)) {
+    char p[4096];
+    const char *home = getenv("HOME");
+    droid_rec = fn;
+    if (home && home[0] == '/' && (size_t)snprintf(p, sizeof p, "%s/.local/state/lordos/hands/android-mic-muted", home) < sizeof p) droid_left = access(p, F_OK) == 0;
+}
+static void droid_recording(Stream *s, const Stream *old) {
+    if (!droid_rec || strcmp(s->appid, "org.lordos.android")) return;
+    s->gated = old ? old->gated : 0;
+    int act = sndroid_step(old != NULL, old && old->corked, s->corked, s->mute, &s->gated, droid_left, droid_rec);
+    if (act != SNDROID_NOTHING && !send_mute(SND_OUTPUT, s->index, act == SNDROID_MUTE)) droid_left_set(act == SNDROID_MUTE);
+}
+
+int snd_android_records(void) {
+    for (int i = 0; i < S.outputs.n; i++)
+        if (!S.outputs.s[i].corked && !S.outputs.s[i].gated && !strcmp(S.outputs.s[i].appid, "org.lordos.android")) return 1;
+    return 0;
+}
+
 static void upsert_stream(StreamList *l, const Stream *s) {
     for (int i = 0; i < l->n; i++) if (l->s[i].index == s->index) { l->s[i] = *s; return; }
     if (l->n < MAX_STREAMS) l->s[l->n++] = *s;
@@ -305,9 +343,16 @@ static void on_info(int what, TsIn *t) {
     } else {
         StreamList *l = stream_list(what);
         int output = l == &S.outputs;
+        static StreamList was;                      /* a list replaces what was known; Android's recordings are not begun again by it */
+        was = *l;
         if (list) l->n = 0;
         Stream s;
-        while (!ts_eof(t) && !t->err && parse_stream(t, &s, output) == 0) upsert_stream(l, &s);
+        while (!ts_eof(t) && !t->err && parse_stream(t, &s, output) == 0) {
+            const Stream *old = NULL;
+            for (int i = 0; i < was.n; i++) if (was.s[i].index == s.index) old = &was.s[i];
+            if (output) droid_recording(&s, old);
+            upsert_stream(l, &s);
+        }
     }
     if (t->err) fprintf(stderr, "sound: reply %d with unexpected format\n", what);
     S.dirty = 1;
@@ -887,6 +932,11 @@ int snd_set_level(int kind, uint32_t index, double level) {
 }
 
 int snd_set_mute(int kind, uint32_t index, int mute) {
+    /* the person's own word on Android's recording (js_sound.c refuses an agent's unmute) */
+    if (kind == SND_OUTPUT) for (int i = 0; i < S.outputs.n; i++) if (S.outputs.s[i].index == index && S.outputs.s[i].gated) { S.outputs.s[i].gated = 0; droid_left_set(0); }
+    return send_mute(kind, index, mute);
+}
+static int send_mute(int kind, uint32_t index, int mute) {
     if (!S.connected || kind < SND_SINK || kind > SND_OUTPUT) return -1;
     static const uint32_t cmd[] = { PA_CMD_SET_SINK_MUTE, PA_CMD_SET_SOURCE_MUTE, PA_CMD_SET_SINK_INPUT_MUTE, PA_CMD_SET_SOURCE_OUTPUT_MUTE };
     TsOut t;

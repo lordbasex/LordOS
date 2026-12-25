@@ -1501,7 +1501,8 @@ int main(void) {
         {   /* (2026-12-03) the audit trail's files (hands/handsaudit.h): every stream, every rotated segment, its settings and
              * the file they are written to first, by the path as written and by the real one */
             static const char *const names[] = { "audit.jsonl", "audit.1.jsonl", "audit.31.jsonl", "audit-reads.jsonl", "audit-reads.3.jsonl",
-                                                 "audit-control.jsonl", "audit-control.1.jsonl", "audit.conf", "audit.conf.tmp" };
+                                                 "audit-control.jsonl", "audit-control.1.jsonl", "audit.conf", "audit.conf.tmp",
+                                                 "android-mic-muted" };   /* sound/snd.c: whose the mute of Android's recordings is */
             for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
                 char g[PATH_MAX + 64];
                 snprintf(g, sizeof g, "%s/.local/state/lordos/hands/%s", H, names[i]);

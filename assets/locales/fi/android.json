@@ -52,6 +52,7 @@
   "camera.agent": "Kamera pysyy kiinni, koska tekoälyagentti avasi sen.",
   "camera.on": "Käytössä nyt: {camera}",
   "camera.ready": "Valmis. Mikään Android-sovellus ei käytä sitä.",
+  "mic.agent": "Android-sovellus tallentaa ilman ääntä, koska tekoälyagentti aloitti sen. Aloita tallennus itse uudelleen.",
   "settings.sharedTitle": "Jaettu kansio",
   "settings.sharedFooter": "Android-sovellukset näkevät tämän kansion nimellä ”LordOS” tallennustilassaan. Kotikansiostasi ei jaeta mitään muuta.",
   "settings.sharedFolder": "Kansio",
