@@ -217,6 +217,9 @@ int main(void) {
     check(req(1, "{\"op\":\"image-file\"}", &f, 1) == BST_DENIED, "Calendar cannot send image-file");
     check(req(1, "{\"op\":\"outbox\"}", NULL, 0) == BST_DENIED && req(3, "{\"op\":\"replied\"}", NULL, 0) == BST_DENIED &&
           req(2, "{\"op\":\"tz\"}", NULL, 0) == BST_DENIED, "the outbox, replied and tz are Mail's only");
+    /* (#449) Settings → Disk Space is Mail's */
+    check(req(0, "{\"op\":\"disk-use\"}", NULL, 0) == BST_OK && req(1, "{\"op\":\"disk-use\"}", NULL, 0) == BST_DENIED && req(2, "{\"op\":\"disk-use\"}", NULL, 0) == BST_DENIED &&
+          req(3, "{\"op\":\"disk-use\"}", NULL, 0) == BST_DENIED, "disk-use: Mail's only, never Calendar's, Reminders' or Contacts'");
     check(req(0, "{\"op\":\"outbox-open\",\"id\":0}", NULL, 0) == BST_OK && req(0, "{\"op\":\"followups\"}", NULL, 0) == BST_OK, "Mail: outbox-open, followups");
 
     /* a large request in a memfd ("reqm") */

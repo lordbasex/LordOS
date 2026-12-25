@@ -1017,6 +1017,7 @@ EOF
     if have node; then run "mail-guide-model-test (sdk/mailguidemodel.js)" node tests/mail_guide_model_test.mjs; fi
     if have node; then run "mail-name-model-test (sdk/mailnamemodel.js)" node tests/mail_name_model_test.mjs; fi
     if have node; then run "mail-services-model-test (sdk/mailservicesmodel.js, #241)" node tests/mail_services_model_test.mjs; fi
+    if have node; then run "mail-care-model-test (apps/mail/caremodel.js, #449)" node tests/mail_care_model_test.mjs; fi
     if have node; then run "mail-rich-model-test (apps/mail/richmodel.js)" node tests/mail_rich_model_test.mjs; fi
     if have node; then run "mail-ribbon-options-test (apps/mail/ribbon/optionsmodel.js, the compose ribbon's options)" node tests/mail_ribbon_options_test.mjs; fi
     if have node; then run "mail-richdoc-test (apps/mail/richdoc.js)" node tests/mail_richdoc_test.mjs; fi
@@ -2258,6 +2259,11 @@ else run "mail kinds scenario (each request reaches its own kind of collection)"
 if ! have python3; then skip "mail trash scenario" "python3"
 elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "mail trash scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
 else run "mail trash scenario (deleting for good is the person's)" python3 -I tests/mail_fixture/trash_scenario.py; fi
+# (GitHub #449) Inbox Care by account, a sender's mail to that account's Trash and back, and what each account takes on the
+# disk (the real lord-maild against two fake_mail_servers.py on 127.0.0.1)
+if ! have python3; then skip "mail care scenario" "python3"
+elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "mail care scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
+else run "mail care scenario (one account's newsletter, to the Trash and back)" python3 -I tests/mail_fixture/care_scenario.py; fi
 # (issue #503) local calendars and reminders survive a restart when the cache key comes after lord-maild started (pim.c
 # pim_cache_unlocked; the real lord-maild, maild-cli playing a keyring that opens late, a temporary home, no network)
 if ! have python3; then skip "pim persist scenario" "python3"
