@@ -422,12 +422,25 @@ static int wait_socket(const char *path, uid_t uid) {
     return -1;
 }
 
+/* logind must have a session of that account for as long as this one lasts, or /run/user/<uid> goes 10 s after any other of
+ * theirs ends (SSH, su, a text console), and what is open here is lost at the next lock. lordos-keep@.service is that session: a
+ * process that sleeps. It is started here and never stopped: it ends with the restart (docs/SESSIONS.md, "The runtime
+ * folder is held"). Without it (a system without the unit) the session starts all the same. */
+static void keep_runtime(uid_t uid) {
+    char unit[64];
+    snprintf(unit, sizeof unit, "lordos-keep@%u.service", (unsigned)uid);
+    const char *const a[] = { "/usr/bin/systemctl", "start", unit, NULL };
+    int r = sd_run_wait(a);
+    if (r) sd_log("%s did not start (systemctl: %d): another sign-in of uid %u that ends can take its session's folder away", unit, r, (unsigned)uid);
+}
+
 int sd_session_get(const struct passwd *pw, int w, int h) {
     mkdir(SD_RUN_DIR, 0755);
     char lockp[96];
     snprintf(lockp, sizeof lockp, SD_RUN_DIR "/spawn-%u.lock", (unsigned)pw->pw_uid);
     int lk = open(lockp, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
     if (lk >= 0) flock(lk, LOCK_EX);
+    keep_runtime(pw->pw_uid);               /* also on the way back: a session from before this existed, or one whose unit was ended */
     char sock[64];
     sess_path(pw->pw_uid, sock, sizeof sock);
     int fd = connect_path(sock, pw->pw_uid, 1);

@@ -125,9 +125,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
-- **Passwords, and any app that can't open its window, say why.** When the system has removed the session's folder, because another
-  sign-in to the same account ended (SSH, `su` or a text console), Passwords and Linux apps didn't open and nothing was said. Now a
-  notice explains it, and to save, log out and sign in again before the screen is locked.
+- **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
+  sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
+  Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty
+  desktop: what was open couldn't be reached. Now LordOS keeps a login session of its own for each person whose desktop is on
+  (`lordos-keep@<uid>.service`, a process that sleeps), until the computer restarts. It takes effect after restarting.
+- **Passwords, and any app that can't open its window, say why.** If that folder is gone all the same, a notice explains it, and to
+  save, log out and sign in again before the screen is locked. Before, nothing was said.
 - **Raspberry Pi image build: the archive key is checked whole.** `tools/rpi/build-img.sh` uses the copy of Raspberry Pi's key in the
   repository instead of downloading it, and it and `tools/release/apt-repo.sh` stop unless that file holds exactly that one key
   (`tools/release/pgp-one-key.sh`). `RPI_KEY_URL` and `RPI_KEY_NOCHECK` are gone; `RPI_KEY_FILE` with `RPI_KEY_FPR` uses another key.

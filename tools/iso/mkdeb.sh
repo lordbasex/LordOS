@@ -59,6 +59,8 @@
 #   /usr/lib/lordos/code-manifest.sig     its Ed25519 signature (release key; docs/SIGNING.md)
 #   /usr/lib/lordos/lordos-live-prep      live preparation (grub language, folders)
 #   /usr/lib/systemd/system/lordos.service  lord-sessiond on tty1
+#   /usr/lib/systemd/system/lordos-keep@.service, /etc/pam.d/lordos-keep
+#                                         holds a signed-in person's /run/user/<uid> (docs/SESSIONS.md)
 #   /usr/lib/systemd/system/system.slice.d/lordos-memory.conf  MemoryLow= for system.slice (docs/SESSIONS.md, "Memory")
 #   /usr/lib/systemd/zram-generator.conf.d/50-lordos.conf  zram swap by default (systemd-zram-generator, a Depends;
 #                                         docs/SESSIONS.md, "Memory")
@@ -519,6 +521,10 @@ install -d "$PKG/usr/lib/sysctl.d"
 printf '%s\n' '# LordOS: ptrace only of descendants (docs/FIREWALL.md, "Linux apps")' 'kernel.yama.ptrace_scope = 1' > "$PKG/usr/lib/sysctl.d/50-lordos-ptrace.conf"
 chmod 644 "$PKG/usr/lib/sysctl.d/50-lordos-ptrace.conf"
 install -m 644 tools/iso/rootfs/etc/systemd/system/lordos.service "$PKG/usr/lib/systemd/system/lordos.service"
+# the login session that holds a person's /run/user/<uid> while their desktop is on (docs/SESSIONS.md, "The runtime folder
+# is held"): lord-sessiond starts it, nothing enables it
+install -m 644 "packaging/systemd/lordos-keep@.service" "$PKG/usr/lib/systemd/system/lordos-keep@.service"
+install -D -m 644 packaging/pam.d/lordos-keep "$PKG/etc/pam.d/lordos-keep"
 # the desktop's memory protection: system.slice carries the same memory.low as lordos.service (docs/SESSIONS.md, "Memory")
 install -D -m 644 packaging/systemd/system-slice-lordos-memory.conf "$PKG/usr/lib/systemd/system/system.slice.d/lordos-memory.conf"
 # compressed swap in RAM by default (0.8.10.1, docs/SESSIONS.md "Memory"): Debian's systemd-zram-generator (a Depends,
