@@ -14,6 +14,7 @@
   "help.battery": "keskeytä varmuuskopiot, kun tietokone on akkukäytössä",
   "help.unlock": "anna salattujen varmuuskopioiden tunnuslause tälle istunnolle; --create ottaa salauksen käyttöön kohteessa, jossa ei ole varmuuskopioita",
   "help.lock": "unohda tunnuslause, kunnes se annetaan uudelleen",
+  "help.check": "onko salatut varmuuskopiot salattu kuten pitää? Odottaa avaamisen jälkeistä tarkistusta (paluuarvo 1, jos jokin on vialla)",
   "help.backup": "BACKUP on varmuuskopion nimi (2026-11-29-101500), ”latest” tai nimen alku, kun vain yksi täsmää.",
   "help.path": "PATH on kotikansiosi tiedosto tai kansio: suhteessa siihen, ~/… tai koko polku.",
   "help.session": "Kaiken tekee käynnissä oleva LordOS-istuntosi, kuten Varmuuskopiot-sovellus. Ilman istuntoa status, list, ls ja exclude list lukevat kohdetta muuttamatta sitä.",

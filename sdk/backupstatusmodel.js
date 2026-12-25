@@ -12,6 +12,10 @@
 // The item is OFF until the person turns it on (Backups → Settings → Show in the menu bar, or Settings → Desktop & Dock →
 // Menu Bar): settings.menuBar.backup, false when missing, so a settings.json written before it needs no migration.
 
+// The disk that was chosen is not there. Not while it is being asked (status.checking, destAvailable null): a slow disk may
+// take many seconds to answer, and "not connected" would be false.
+const isMissing = (st) => !!st.dest && !st.checking && (st.state === 'nodest' || st.destAvailable === false);
+
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
 // What the glyph shows. mode:
@@ -38,7 +42,7 @@ export function backupItemState(s, st, appThere = true) {
   if (state === 'paused') { out.mode = 'paused'; return out; }
   if (state === 'restoring' || state === 'deleting' || state === 'unlocking') { out.mode = 'busy'; return out; }
   const failed = !!(st.last && st.last.ok === 0);
-  const missing = !!st.dest && (state === 'nodest' || st.destAvailable === false);
+  const missing = isMissing(st);
   if (failed || missing || state === 'locked') { out.mode = 'error'; out.badge = true; }
   return out;
 }
@@ -62,16 +66,18 @@ export function backupMenu(st) {
     } else lines.push({ key: st.battery ? 'backup.pausedBattery' : 'backup.paused' });
     return { lines, action: { kind: 'stop', disabled: false } };
   }
-  const missing = !!st.dest && (state === 'nodest' || st.destAvailable === false);
+  const missing = isMissing(st);
   if (state === 'restoring') lines.push({ key: 'backup.restoring' });
   else if (state === 'deleting') lines.push({ key: 'backup.deleting' });
   else if (state === 'unlocking') lines.push({ key: 'backup.encWorking' });
   else if (state === 'locked') lines.push({ key: 'backup.item.locked' });
   else if (!st.dest) lines.push({ key: 'backup.item.noDest' });
+  else if (st.checking) lines.push({ key: 'backup.checking' });
   else if (missing) lines.push({ key: 'backup.destMissing' });
   if (st.last && st.last.ok === 0) lines.push({ key: 'backup.item.failed' });
   const lastOk = num(st.lastOk);
-  if (st.dest) lines.push(lastOk > 0 ? { key: 'backup.lastOk', when: lastOk } : { key: 'backup.never' });
+  // no backups yet: only once the disk has said so
+  if (st.dest && (lastOk > 0 || !st.checking)) lines.push(lastOk > 0 ? { key: 'backup.lastOk', when: lastOk } : { key: 'backup.never' });
   const next = num(st.next);
   if (st.dest && next > 0 && state === 'idle' && !missing) lines.push({ key: 'backup.next', when: next });
   const canStart = state === 'idle' && !!st.dest && !missing;

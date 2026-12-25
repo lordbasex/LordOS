@@ -1713,8 +1713,9 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
   (`docs/ANDROID-IMAGE-PACKAGE.md`); the Store installs from F-Droid, IzzyOnDroid and vendors' own servers; microG is
   opt-in. Google Play only on the person's decision, never hosted by us. Left:
   - [x] publish the two packages (the signed image first);
-  - [ ] a run on real hardware (every check so far was on virtual machines without a graphics card);
-  - [ ] the graphics card for Android (`android-start` takes `gpu=`, nothing passes it yet);
+  - [ ] a whole round on real hardware (so far only the graphics card's run on an RX 580, 2026-12-24; the rest on virtual machines);
+  - [ ] the graphics card for Android (in development, `docs/ANDROID-GPU.md`: the desktop passes `gpu=` and falls back to the
+        processor; it ran on an RX 580 on 2026-12-24; left: Intel, two cards, video layers, long use);
   - [ ] the composer sometimes raises another Android app's window after repeated crashes of the one in front;
   - [ ] the camera and the location through LordOS's permissions (A3), apps built only for ARM (A2), arm64 (A4), the
         Monitor row.

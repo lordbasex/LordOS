@@ -13,7 +13,11 @@
  * parse, a longer one, or anything after it is answered BKCLI_USAGE and closed. The request is done here, on the main
  * thread, by the same backup_* calls lord.backup makes (js_backup.c), with their checks; the answer is written as the
  * peer reads it (within BC_WRITE_MS) and the connection closed. The request's buffer is wiped (it may hold a
- * passphrase). It runs no command and reads no file for the peer but the snapshot listings backup_ls_json makes. */
+ * passphrase). It runs no command and reads no file for the peer but the snapshot listings backup_ls_json makes.
+ *
+ * This is the thread that draws the desktop, so it never waits for the destination's disk: a request that only the disk
+ * can answer (list, ls, a new destination, the first status) leaves its peer waiting (state 3) and is answered when
+ * Backups has it (settle), or fails after BC_DISK_MS. */
 #include "bkclisrv.h"
 #include "bkcli.h"
 #include "backup.h"
@@ -33,14 +37,19 @@
 
 #define BC_READ_MS  5000            /* to send the request line */
 #define BC_WRITE_MS 30000           /* to take the whole answer */
+#define BC_DISK_MS  50000           /* what only the disk knows (list, ls, a new destination): then it failed */
+#define BC_FIRST_MS 2000            /* status: for the destination's first look; then it is said as it is, "checking" */
 
 typedef struct {
-    int fd, state;                  /* 0 free, 1 reading its line, 2 writing the answer */
+    int fd, state;                  /* 0 free, 1 reading its line, 2 writing the answer, 3 waiting for the disk */
     long long deadline;
     char *buf;                      /* the request (BKCLI_LINE_MAX bytes) */
     size_t n;
     char *out;                      /* the answer */
     size_t on, off;
+    int verb;                       /* waiting: what for (never a passphrase) */
+    long look;
+    char id[BKCLI_ID_LEN], *rel;
 } BcPeer;
 
 static int lfd = -1;
@@ -56,6 +65,7 @@ static void drop(BcPeer *p) {
     if (p->fd >= 0) close(p->fd);
     if (p->buf) { explicit_bzero(p->buf, BKCLI_LINE_MAX); free(p->buf); }
     free(p->out);
+    free(p->rel);
     memset(p, 0, sizeof *p);
     p->fd = -1;
 }
@@ -183,15 +193,57 @@ static int reconfigure(const BkCliReq *q, char *err, size_t en) {
     return r;
 }
 
+static void said(const BcPeer *p, const char *err) {
+    fprintf(stderr, "backup: lordos-backup %s%s%s\n", bkcli_verb_name(p->verb), err ? ": " : "", err ? err : "");
+}
+
+/* answers a peer waiting for the disk if Backups has what it asked for (late: its time is over). 0: still waiting */
+static int settle(BcPeer *p, int late) {
+    char err[256] = "";
+    char *j = NULL;
+    if (p->verb == BKCLI_DEST) {
+        int r = backup_choice(err, sizeof err);
+        if (r > 0 && !late) return 0;
+        if (r > 0) { backup_choice_drop(); r = backup_choice(err, sizeof err); }
+        said(p, r ? err : NULL);
+        answer_owned(p, r ? BKCLI_FAILED : BKCLI_OK, r ? (err[0] ? err : "sys.unknown") : "");
+        return 1;
+    }
+    if (p->verb == BKCLI_LS) {
+        if (!(j = backup_ls_json(p->id, p->rel, err, sizeof err)) && !err[0] && !late) return 0;
+    } else if (!backup_looked(p->look) && !late) return 0;
+    else j = p->verb == BKCLI_LIST ? backup_looked(p->look) ? backup_list_json() : NULL : backup_status_json();
+    if (!j && !err[0]) snprintf(err, sizeof err, "backup.readFailed");
+    said(p, j ? NULL : err);
+    answer_owned(p, j ? BKCLI_OK : BKCLI_FAILED, j ? j : err);
+    free(j);
+    return 1;
+}
+
+static void await_disk(BcPeer *p, const BkCliReq *q, int ms) {
+    p->verb = q->verb;
+    memcpy(p->id, q->id, sizeof p->id);
+    p->rel = strdup(q->verb == BKCLI_LS ? q->rels[0] : "");
+    p->look = q->verb == BKCLI_LIST ? backup_look() : 0;
+    if (!p->rel) { answer_owned(p, BKCLI_FAILED, "backup.readFailed"); return; }
+    explicit_bzero(p->buf, BKCLI_LINE_MAX);
+    free(p->buf);
+    p->buf = NULL;
+    p->state = 3;
+    p->deadline = now_ms() + ms;
+    settle(p, 0);
+}
+
 static void handle(BcPeer *p, BkCliReq *q) {
     char err[256] = "";
     char *j = NULL;
     int r = 0, json = 0;
     switch (q->verb) {
-    case BKCLI_STATUS: j = backup_status_json(); json = 1; break;
+    case BKCLI_STATUS:
+        if (!backup_looked(0)) { await_disk(p, q, BC_FIRST_MS); return; }
+        j = backup_status_json(); json = 1; break;
     case BKCLI_CONFIG: j = backup_config_json(); json = 1; break;
-    case BKCLI_LIST:   j = backup_list_json(); json = 1; break;
-    case BKCLI_LS:     j = backup_ls_json(q->id, q->rels[0], err, sizeof err); json = 1; break;
+    case BKCLI_LIST: case BKCLI_LS: await_disk(p, q, BC_DISK_MS); return;
     case BKCLI_NOW:    r = backup_run_now(err, sizeof err); break;
     case BKCLI_STOP:   backup_cancel(); break;
     case BKCLI_PAUSE:  backup_pause(1); break;
@@ -201,7 +253,11 @@ static void handle(BcPeer *p, BkCliReq *q) {
     case BKCLI_RESTORE:
         r = backup_restore_list(q->id, q->rels, q->nrels, q->flag, q->suffix, q->path[0] ? q->path : NULL, err, sizeof err);
         break;
-    case BKCLI_DEST: case BKCLI_INTERVAL: case BKCLI_EXCL_ADD: case BKCLI_EXCL_REMOVE: case BKCLI_BATTERY:
+    case BKCLI_DEST:
+        r = reconfigure(q, err, sizeof err);
+        if (!r) { await_disk(p, q, BC_DISK_MS); return; }
+        break;
+    case BKCLI_INTERVAL: case BKCLI_EXCL_ADD: case BKCLI_EXCL_REMOVE: case BKCLI_BATTERY:
         r = reconfigure(q, err, sizeof err);
         break;
     case BKCLI_UNLOCK:
@@ -255,7 +311,7 @@ int bkclisrv_pollfds(struct pollfd *pf, int max) {
     if (lfd < 0 || max < 1) return 0;
     pf[n++] = (struct pollfd){ lfd, POLLIN, 0 };
     for (int i = 0; i < BKCLISRV_PEERS && n < max; i++)
-        if (peers[i].state) pf[n++] = (struct pollfd){ peers[i].fd, (short)(peers[i].state == 1 ? POLLIN : POLLOUT), 0 };
+        if (peers[i].state) pf[n++] = (struct pollfd){ peers[i].fd, (short)(peers[i].state == 1 ? POLLIN : peers[i].state == 3 ? 0 : POLLOUT), 0 };
     return n;
 }
 
@@ -269,12 +325,17 @@ void bkclisrv_dispatch(const struct pollfd *pf, int n) {
             if (!p->state || p->fd != pf[k].fd) continue;
             if (p->state == 1) read_peer(p);
             else if (pf[k].revents & (POLLERR | POLLHUP | POLLNVAL)) drop(p);
-            else write_peer(p);
+            else if (p->state == 2) write_peer(p);
             break;
         }
     }
     long long now = now_ms();
-    for (int i = 0; i < BKCLISRV_PEERS; i++) if (peers[i].state && now > peers[i].deadline) drop(&peers[i]);
+    for (int i = 0; i < BKCLISRV_PEERS; i++) {
+        BcPeer *p = &peers[i];
+        /* backup_dispatch runs before this one, for the event that says the disk has answered */
+        if (p->state == 3 && settle(p, now > p->deadline) && p->state == 2) write_peer(p);
+        else if (p->state && now > p->deadline) drop(p);
+    }
 }
 
 int bkclisrv_timeout_ms(void) {

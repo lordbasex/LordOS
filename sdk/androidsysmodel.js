@@ -45,6 +45,8 @@
 //                                                          while an AI agent's input was the last: QA Round 7, R-1):
 //                                                          the phase and idle clock before it come back, so the next
 //                                                          tick asks again instead of waiting the idle minutes anew
+import { androidRenderOk } from './androidgpumodel.js';
+
 export const FREEZE_GRACE_MS = 5000;
 export const START_GRACE_MS = 30000;     // after the launcher is up, before Android may be frozen
 export const BOOT_LIMIT_MS = 600000;  
@@ -241,7 +243,8 @@ export function launchWait(w, st, now, limitMs = LAUNCH_READY_MS) {
   const t = Number(now) || 0;
   const a = st || {};
   if (a.running && !a.frozen && a.ready) return { w: s, verdict: 'ready' };
-  if (a.running) { s.seen = true; s.goneAt = 0; }
+  // the start with the graphics card is being judged, or made again without it (androidsys.js): stopped now, not for good
+  if (a.running || a.switching) { s.seen = true; s.goneAt = 0; }
   else if (s.seen) {
     if (!s.goneAt) s.goneAt = t;
     else if (t - s.goneAt >= LAUNCH_GONE_MS) return { w: s, verdict: 'stopped' };
@@ -367,6 +370,30 @@ export function sharedNotice(prev, cur) {
   return { key: `android.shared.off.${why}` };
 }
 
+// ---- whether Android has a network (lord.android.state().net, lord-droid's state file) ----
+// 'on', 'starting', 'off' (its network process ended: none until Android's next start), '' for anything else (stopped, or
+// an older lord-droid). Android's own piece only: a computer that is offline or the firewall leave it 'on'.
+export const androidNetOf = (v) => (v === 'on' || v === 'starting' || v === 'off' ? v : '');
+// The computer has a way out: a default route in lord.net.routes(). Unknown (no list) counts as yes.
+export const computerOnline = (routes) => !Array.isArray(routes) || routes.some((r) => !!r && r.dst === 'default');
+// "Android has no network", once per Android run. st: the state just read; told: what the last call gave (null: the first
+// look of this desktop). Said only once Android is up and awake, the computer is online and the firewall doesn't block
+// Android; until then it waits. A desktop that finds it already off (a theme switch) doesn't say it again.
+// → { told, say }
+export function netNotice({ told, st, online, blocked } = {}) {
+  const a = st || {}, off = !!a.running && androidNetOf(a.net) === 'off';
+  if (!a.running) return { told: false, say: false };
+  if (told === null) return { told: off, say: false };
+  if (told || !off || !a.ready || a.frozen || online === false || blocked) return { told: !!told, say: false };
+  return { told: true, say: true };
+}
+// Settings → Android's "Network" row while it runs: 'on' | 'starting' | 'off' | 'blocked' (the firewall) | 'offline' (the
+// computer), or '' (no row: stopped, or an older lord-droid)
+export function netRow({ st, online, blocked } = {}) {
+  const net = st && st.running ? androidNetOf(st.net) : '';
+  return !net ? '' : blocked ? 'blocked' : online === false ? 'offline' : net;
+}
+
 // ---- an AI agent's launch (Hands' open_app, open_path, a click on a launcher entry) ----
 // Starting or thawing Android is an administrator action, refused to an agent's input (hands.c hands_admin_allowed): a
 // launch that needs one would only leave the loading window ending in "couldn't start". So an agent's launch runs only
@@ -405,9 +432,11 @@ export function startRetryArg(arg, err) {
 // 2026-12-13, B12: the first session was in English until Android was started again). Only values the root side's
 // grammar takes (androidSettingsOf left the others out); the root side checks them again and passes them only to a
 // lord-droid that knows the options. The microphone is never in it (2026-12-21, Claude Security F1): root reads the
-// person's saved choice (android-mic) itself and refuses "mic=on".
-export function startArgOf({ set } = {}) {
+// person's saved choice (android-mic) itself and refuses "mic=on". gpu: the render node Android draws on ("renderD129",
+// androidgpumodel.js gpuPlan), as "gpu=renderD129"; none: the processor.
+export function startArgOf({ set, gpu } = {}) {
   const words = [];
+  if (androidRenderOk(gpu)) words.push(`gpu=${gpu}`);
   const s = set && typeof set === 'object' ? set : {};
   if (typeof s.locale === 'string' && s.locale && androidLocaleTagOk(s.locale)) words.push(`locale=${s.locale}`);
   if (typeof s.tz === 'string' && TZ_RE.test(s.tz) && s.tz.length <= 64) words.push(`tz=${s.tz}`);

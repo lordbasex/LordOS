@@ -14,6 +14,7 @@
   "help.battery": "Backups pausieren, solange der Computer im Akkubetrieb läuft",
   "help.unlock": "die Passphrase verschlüsselter Backups für diese Sitzung eingeben; --create schaltet die Verschlüsselung für ein Ziel ohne Backups ein",
   "help.lock": "die Passphrase vergessen, bis sie wieder eingegeben wird",
+  "help.check": "sind die verschlüsselten Backups richtig verschlüsselt? Wartet auf die Prüfung nach dem Entsperren (Exit 1, wenn etwas nicht stimmt)",
   "help.backup": "BACKUP ist der Name eines Backups (2026-11-29-101500), „latest“ oder der Anfang eines Namens, wenn nur einer passt.",
   "help.path": "PATH ist eine Datei oder ein Ordner deines Home-Ordners: relativ dazu, ~/… oder der vollständige Pfad.",
   "help.session": "Alles erledigt deine laufende LordOS-Sitzung, so wie es die App Backups tut. Ohne Sitzung lesen status, list, ls und exclude list das Ziel, ohne es zu ändern.",

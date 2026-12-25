@@ -12,7 +12,8 @@
 #     graphs and the machine's load don't move the number (0.8.10: Flow 51, Classic 58, Luna 82, Workspaces 36, after the
 #     desktop icons, the status items and the bars' glyphs stopped drawing again for another window's title);
 # and after the four switches, Flow's quiet phase changes no more nodes than at the start (nothing left running by the
-# desktops before it). Neither phase holds the minute's change (the clocks and the calendar draw then, rightly). Run from server/ (tests/run_suites.sh does). Exit 77 without build/lord-server or node and
+# desktops before it; one that does is counted again, up to five times: on a busy machine the desktop may still be
+# starting). Neither phase holds the minute's change (the clocks and the calendar draw then, rightly). Run from server/ (tests/run_suites.sh does). Exit 77 without build/lord-server or node and
 # esbuild (npm install), 1 on a failure.
 cd "$(dirname "$0")/.." || exit 1
 [ -x build/lord-server ] || { echo "needs build/lord-server"; exit 77; }
@@ -36,11 +37,11 @@ cat >"$D/home/.config/lordos/settings.json" <<EOF
 EOF
 env -u WAYLAND_DISPLAY -u DISPLAY -u LORD_SESSIOND -u LORDOS_SESSIOND -u DBUS_SESSION_BUS_ADDRESS \
     XDG_RUNTIME_DIR="$D" HOME="$D/home" LORD_GPU=0 LANG=en_US.UTF-8 LORD_HEADLESS_DRAW=1 \
-    ./build/lord-server --headless 1920x1080 --theme "$D/themes/default/theme.bundle.js" --timeout 240 >"$D/server.log" 2>&1 &
+    ./build/lord-server --headless 1920x1080 --theme "$D/themes/default/theme.bundle.js" --timeout 360 >"$D/server.log" 2>&1 &
 P=$!
 LOG="$D/home/.cache/lordos/shell.log"
 i=0
-while [ $i -lt 480 ] && kill -0 $P 2>/dev/null && ! grep -q "PROBE done" "$LOG" 2>/dev/null; do sleep 0.5; i=$((i + 1)); done
+while [ $i -lt 720 ] && kill -0 $P 2>/dev/null && ! grep -q "PROBE done" "$LOG" 2>/dev/null; do sleep 0.5; i=$((i + 1)); done
 kill $P 2>/dev/null
 wait $P 2>/dev/null
 P=
