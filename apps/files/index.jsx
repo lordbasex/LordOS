@@ -35,7 +35,7 @@ import { FAV_BUILTIN, favoritesOrder, visibleFavorites, moveFavorite, dropSide, 
 import { ZOOM_MIN, ZOOM_MAX, ZOOM_VIEWS, zoomOf, zoomWith, iconColumns } from './viewprefs.js';
 import { ALL_COLUMNS, toggleColumn } from './columns.js';
 import { columnEntries, columnAll, byFolder, folderReadOnly, colWidthsWith, chainStep, historyStep, newFolderDir, listEntries, readOnlyWhy } from './colview.js';
-import { indexRows, endsOf, selectTo, clickRange, stepIndex, columnRows, columnOf, typedIndex, topmost } from './selmodel.js';
+import { indexRows, endsOf, selectTo, clickRange, stepIndex, heldSteps, columnRows, columnOf, typedIndex, topmost } from './selmodel.js';
 import { SideItem, SideTitle, PlaceGlyph, PathCrumbs, useWidth, ZoomControl } from '../../sdk/fileparts.jsx';
 import { pathCrumbs } from '../../sdk/filepickermodel.js';
 import { pasteAsk } from './clipfiles.js';
@@ -230,6 +230,7 @@ export default function Files() {
   const [selected, setSelected] = useState(() => new Set());
   const anchor = useRef(null);                            // where Shift's range starts
   const lead = useRef(null);                              // the item the keys are on (selmodel.js)
+  const [follow, setFollow] = useState(null);             // { path, index, dir }: where the keys just went, kept in sight (views.jsx)
   const [renaming, setRenaming] = useState(null);         // { path, value }
   const [menu, setMenu] = useState(null);                 // { x, y, items }
   const [quick, setQuick] = useState(false);
@@ -1355,6 +1356,7 @@ export default function Files() {
     const s = selectTo(rows, at, ends(), to, extend);
     if (!s) return;
     select(s);
+    setFollow({ path: s.lead, index: to, dir: colItems ? fs.parent(s.lead) : null });
     if (!colItems) return;
     clearTimeout(columnTimer.current);
     const level = tab.chain.findIndex((p) => fs.parent(p) === fs.parent(s.lead));
@@ -1364,24 +1366,46 @@ export default function Files() {
     columnTimer.current = setTimeout(() => patchTab((x) => (x.chain === chain ? { chain: [...chain, s.lead] } : {})), 150);
   };
   const keyRows = () => { const rows = colItems ? columnRows(colItems, shownAt, ends(), tab.chain) : shownItems; return [rows, colItems ? indexRows(rows) : shownAt]; };
-  const moveSel = (step, ev, from) => {
+  const moveSel = (step, ev, from, times = 1) => {
     const [rows, at] = keyRows();
-    const i = from !== undefined ? at.get(from) ?? -1 : endsOf(at, ends()).lead;
-    goTo(rows, at, stepIndex(i, rows.length, step), !!ev?.shift);
+    let i = from !== undefined ? at.get(from) ?? -1 : endsOf(at, ends()).lead;
+    for (let k = 0; k < times; k++) i = stepIndex(i, rows.length, step);
+    goTo(rows, at, i, !!ev?.shift);
   };
+  // an arrow, `times` at once when it is held down (selmodel.js heldSteps)
+  const arrow = (key, shift, times = 1) => {
+    const ev = { shift };
+    if (quick) { moveSel(key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1, null, first?.path, times); return; }
+    const line = (d) => (tab.view === 'icons' ? { rows: d, cols: cols(), groups: groups.map((g) => g.items.length) } : d);
+    // (a folder with a disclosure in the list: not the Trash's, an app or an archive's)
+    const folds = (e) => !!e && e.dir && !e.trash && !e.app && !e.arc;
+    if (key === 'ArrowRight') { if (tab.view === 'list') { if (folds(first)) setExpanded((x) => new Set([...x, first.path])); } else moveSel(1, ev, undefined, times); return; }
+    if (key === 'ArrowLeft') { if (tab.view === 'list') { if (first?.dir) setExpanded((x) => { const n = new Set(x); n.delete(first.path); return n; }); } else moveSel(-1, ev, undefined, times); return; }
+    moveSel(line(key === 'ArrowDown' ? 1 : -1), ev, undefined, times);
+  };
+  // a rename, a menu, a sheet or a question has the keyboard: the view takes none, and nothing a held arrow had pending
+  // moves the selection under it
+  const keysOff = !!(renaming || confirm || menu || sheet || connAsk || remoteAsk || sharing || offlineAsk || droidShare);
+  const arrowNow = useRef(null);
+  arrowNow.current = keysOff ? null : arrow;
+  // (a click in between moved the lead: what the key had pending was for the item before it)
+  const held = useMemo(() => heldSteps((p) => { if (lead.current === p.lead) arrowNow.current?.(p.key, p.shift, p.n); }, (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(fn, 16))), []);
+  useEffect(() => () => held.drop(), []);
   const goDir = (label) => { const d = dirs.find((x) => x.label === label); if (d) navigate({ type: 'dir', path: d.path }); };
   const GO_KEYS = { h: () => navigate(homeLoc()), d: () => goDir('desktop'), o: () => goDir('documents'), c: () => navigate(computerLoc()), a: () => navigate({ type: 'apps' }),
     f: () => navigate({ type: 'recent' }), k: () => { if (lan.available()) navigate({ type: 'network' }); }, g: () => setSheet('goto') };
   useKeyboard((e) => {
     cancelSlow();                 // a key while a slow click waits: no rename by itself (Enter still renames)
-    if (renaming || confirm || menu || sheet || connAsk || remoteAsk || sharing || offlineAsk || droidShare) return;
+    if (keysOff) return;
     const mod = e.meta || e.ctrl;
     const b = (e.base || e.char || '').toLowerCase();
     const space = e.char === ' ' || e.key === ' ' || b === ' ';
+    const isArrow = ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key);
+    if (isArrow && e.repeat && !mod && !e.alt) { held.add(e.key, !!e.shift, lead.current); return; }
+    held.drop();
     if (quick) {
       if (e.key === 'Escape' || space) { setQuick(false); return; }
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { moveSel(1, null, first?.path); return; }
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { moveSel(-1, null, first?.path); return; }
+      if (isArrow) arrow(e.key, false);
       return;
     }
     if (e.meta && e.ctrl) return;                 // ❖⌃K and the like belong to the shell
@@ -1425,13 +1449,7 @@ export default function Files() {
     if (e.key === 'F2' && !mod && !e.alt && !e.shift) { if (!first?.netHost && !first?.netWay && !first?.netPlace) startRename(); return; }
     if (e.key === 'Escape') { setSelected(new Set()); setInfo(false); return; }
     if (space) { if (sel.length && !first?.netHost && !first?.netWay && !first?.netPlace) setQuick(true); return; }
-    const line = (d) => (tab.view === 'icons' ? { rows: d, cols: cols(), groups: groups.map((g) => g.items.length) } : d);
-    // (a folder with a disclosure in the list: not the Trash's, an app or an archive's)
-    const folds = (e) => !!e && e.dir && !e.trash && !e.app && !e.arc;
-    if (e.key === 'ArrowRight') { if (tab.view === 'list') { if (folds(first)) setExpanded((x) => new Set([...x, first.path])); } else moveSel(1, e); return; }
-    if (e.key === 'ArrowLeft') { if (tab.view === 'list') { if (first?.dir) setExpanded((x) => { const n = new Set(x); n.delete(first.path); return n; }); } else moveSel(-1, e); return; }
-    if (e.key === 'ArrowDown') { moveSel(line(1), e); return; }
-    if (e.key === 'ArrowUp') { moveSel(line(-1), e); return; }
+    if (isArrow) { arrow(e.key, !!e.shift); return; }
     if (e.key === 'Home') { moveSel('home', e); return; }
     if (e.key === 'End') { moveSel('end', e); return; }
     // typing the start of a name selects it
@@ -1527,7 +1545,7 @@ export default function Files() {
     // a new place opens at the top; the split view's side is in it, so a swap of two panes at one place still takes each
     // pane's own offset (the views move with their side, scrollmemo.js swapScroll)
     scrollKey: `${tab.id}|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}|${loc.root || ''}|${loc.query || ''}|${split ? split.side : ''}`,
-    reveal: revealed, gridNode,
+    reveal: revealed, follow, gridNode,
     selected, lead: lead.current, cut, renaming, dnd, hidden, expanded, showFolder: loc.type === 'search' || loc.type === 'recent' || loc.type === 'tag',
     emptyText: waitAcc ? tr('cloud.files.signin', { name: waitAcc.name }) : (error === 'archive-invalid' ? tr('docs.err.invalid') : error) || (entries.loading ? (loc.type === 'search' ? tr('files.searching') : waitShown ? tr('files.loading') : ' ') : null) || (loc.type === 'archive' && archiveState(loc.path)?.state === 'loading' ? tr('docs.loading') : null) || (loc.type === 'network' && netState.running ? lanStatus(netState, 0) : null) || (loc.type === 'trash' ? tr('files.trashEmpty') : loc.type === 'search' ? tr('files.noResults') : tr('files.empty')),
     emptyHint: known ? tr(known.key) : null,

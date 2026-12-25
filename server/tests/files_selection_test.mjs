@@ -1,6 +1,6 @@
 // files_selection_test.mjs — apps/files/selmodel.js: what the arrows, Shift, Home, End and Shift + click select over the
 // rows shown (GitHub #600). Run by tests/run_suites.sh.
-import { indexRows, endsOf, selectTo, clickRange, stepIndex, columnRows, columnOf, typedIndex, topmost } from '../../apps/files/selmodel.js';
+import { indexRows, endsOf, selectTo, clickRange, stepIndex, columnRows, columnOf, typedIndex, heldSteps, topmost } from '../../apps/files/selmodel.js';
 import { listEntries, columnEntries } from '../../apps/files/colview.js';
 
 let bad = 0, n = 0;
@@ -77,6 +77,23 @@ eq('typing something that isn\'t there', typedIndex(rows, 'q'), -1);
 eq('a folder and what is in it is one item', topmost(['/h/Soft', '/h/Soft/a', '/h/Soft/b', '/h/z']), ['/h/Soft', '/h/z']);
 eq('a name that only starts the same isn\'t inside', topmost(['/h/So', '/h/Soft/a']), ['/h/So', '/h/Soft/a']);
 eq('a grandchild goes with the folder', topmost(['/h/Soft/x/y', '/h/Soft']), ['/h/Soft']);
+
+// ---- an arrow held down (GitHub #484): its repeats go once a frame, together ----
+{
+  const frames = [], done = [];
+  const held = heldSteps((p) => done.push([p.key, p.shift, p.lead, p.n]), (fn) => frames.push(fn));
+  const frame = () => { for (const fn of frames.splice(0)) fn(); };
+  for (let i = 0; i < 30; i++) held.add('ArrowDown', false, 'a');
+  eq('30 repeats before a frame: nothing applied, one frame asked for', [done.length, frames.length], [0, 1]);
+  frame();
+  eq('at the frame: once, the 30 of them', done.splice(0), [['ArrowDown', false, 'a', 30]]);
+  held.add('ArrowDown', false, 'b'); held.add('ArrowDown', false, 'b'); held.drop(); frame();
+  eq('another key first: what was not drawn is not applied', done.splice(0), []);
+  held.add('ArrowDown', false, 'b'); held.drop(); held.add('ArrowDown', false, 'b'); frame();
+  eq('and the next hold starts again from one', done.splice(0), [['ArrowDown', false, 'b', 1]]);
+  held.add('ArrowDown', false, 'b'); held.add('ArrowDown', true, 'b'); frame();
+  eq('Shift pressed meanwhile: the last way counts', done.splice(0), [['ArrowDown', true, 'b', 1]]);
+}
 
 console.log(`files-selection: ${n} checks, ${bad} failures`);
 process.exit(bad ? 1 : 0);

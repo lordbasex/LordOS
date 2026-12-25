@@ -122,6 +122,24 @@ for (const view of ['icons', 'gallery']) {
   await key('End'); await key('Home', SHIFT); await key('ArrowRight', SHIFT);
   await is(`${view}: End, Shift + Home, Shift + →`, 'Soft Videos zeta.txt');
 }
+// ---- an arrow held down: its repeats arrive faster than the list is drawn (GitHub #484) ----
+const hold = (n, flags = 0) => { for (let i = 0; i < n; i++) globalThis.__lordKey(0, 2, 'ArrowDown', '', 'arrowdown', flags); };
+await unfoldSoft();
+await click('1one.txt'); hold(2, SHIFT); await wait(60); await flush();
+await is('↓ held with Shift: two repeats in one frame take two more', S('1one.txt', '2two.txt', '3three.txt'));
+await unfoldSoft();
+await click('1one.txt'); hold(3);
+await is('Delete before the repeats are drawn takes what is seen selected', S('1one.txt'));
+await unfoldSoft();
+await click('1one.txt'); hold(3); await click('Docs'); await wait(60); await flush();
+await is('a click before they are drawn: the item clicked', 'Docs');
+await unfoldSoft();
+await click('1one.txt'); hold(3);
+{ const n = nodeOf('1one.txt'); ev('down', n, 300, 200, 2); ev('up', n, 300, 200, 2); }
+await wait(60); await flush();
+check('a right click before they are drawn: the menu is open', [...texts].some(([id, s]) => s === 'files.menu.rename' && inTree(id)));
+await key('Escape'); await wait(60); await flush();
+await is('and the selection doesn\'t move under it', S('1one.txt'));
 await open('icons');
 await click('Docs'); await click('Videos', SHIFT);
 await is('icons: Shift + click', 'Docs Soft Videos');

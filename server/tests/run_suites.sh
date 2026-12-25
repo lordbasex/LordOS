@@ -2184,6 +2184,13 @@ EOF
             *) bad "files-renamelayout-scene $th (tests/files_renamelayout_scene, headless lord-server)" ;;
         esac
     done
+    # (#484, #600) the arrows, Home, End and typing keep their item in sight in Files' list, icons and columns
+    SCENE_TIMEOUT=160 sh tests/app_scene_headless.sh files_keyscroll_scene "$T/scene" default >"$T/out" 2>&1
+    case $? in
+        0) ok "files-keyscroll-scene (tests/files_keyscroll_scene, headless lord-server)" ;;
+        77) skip "files-keyscroll-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
+        *) bad "files-keyscroll-scene (tests/files_keyscroll_scene, headless lord-server)" ;;
+    esac
     # (0.8.9.6.2) About's list of facts: no label cut at its start ("Pausas de más de 50 ms"), in the long languages and
     # right to left, at About's own size and in a narrow window
     for lg in es de ar fi; do

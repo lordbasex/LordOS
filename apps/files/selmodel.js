@@ -45,6 +45,22 @@ export function clickRange(rows, at, sel, path) {
   return to === undefined ? { selected: new Set([path]), anchor: path, lead: path } : selectTo(rows, at, sel, to, true);
 }
 
+// An arrow held down: its repeats are counted and applied once a frame, together. Drawing the list can take longer than the
+// keyboard's repeat (33 ms), and then one move for each repeat never let a frame out: nothing seemed to answer, and after 10 s
+// the watchdog stopped the app (GitHub #484). apply({ key, shift, lead, n }), lead the item they start from. drop(): another
+// key came first, so what wasn't drawn yet isn't applied: Delete takes what the person sees selected, never an item further on.
+export function heldSteps(apply, frame) {
+  let p = null;
+  return {
+    add(key, shift, lead) {
+      if (p && p.key === key && p.shift === shift && p.lead === lead) { p.n++; return; }
+      const mine = p = { key, shift, lead, n: 1 };
+      frame(() => { if (p === mine) { p = null; apply(mine); } });
+    },
+    drop() { p = null; },
+  };
+}
+
 // Where a key takes the lead from row i of n (-1: nothing selected, the first row; End the last). step: 1 or -1 along
 // the rows, or { rows: 1 | -1, cols, groups } a line of cards up or down (groups: how many items each group has, as each
 // one starts a line of its own). At an end it stays where it is.

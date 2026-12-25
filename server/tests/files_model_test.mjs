@@ -4,7 +4,7 @@ import { parseAddress, sshLine, remoteUri, hostAddress, looksDav, davOf } from '
 import { offersWay, foundHosts, connectedEntries, shareKind, netGroups, withHostName, shareParts } from '../../apps/files/netplaces.js';
 import { compareNames } from '../../sdk/collate.js';
 import { shareFolderParts, withShareNames } from '../../sdk/sharename.js';
-import { revealedPath, revealOffset } from '../../apps/files/reveal.js';
+import { revealedPath, revealOffset, followOffset } from '../../apps/files/reveal.js';
 import { normalColumns, visible, toggleColumn, moveColumn, resize, dropBefore, totalWidth, MIN_W, MAX_W } from '../../apps/files/columns.js';
 
 let ok = 0;
@@ -160,4 +160,13 @@ eq('below: centred', revealOffset({ y: 1000, h: 30 }, 400, 0), 815);
 eq('above: centred, not below 0', revealOffset({ y: 50, h: 30 }, 400, 600), 0);
 eq('cut at the bottom', revealOffset({ y: 390, h: 30 }, 400, 0), 205);
 eq('no view yet', revealOffset({ y: 10, h: 30 }, 0, 0), null);
+// the item the keys moved to (GitHub #484): just enough to have it whole, line by line
+eq('keys: in sight', followOffset({ y: 100, h: 30 }, 400, 0), null);
+eq('keys: the next row below comes in at the bottom', followOffset({ y: 390, h: 30 }, 400, 0), 24);
+eq('keys: the next one, a row more', followOffset({ y: 420, h: 30 }, 400, 24), 54);
+eq('keys: above, at the top', followOffset({ y: 300, h: 30 }, 400, 600), 296);
+eq('keys: the first item shows what is over it too', followOffset({ y: 50, h: 30 }, 400, 600, { first: true }), 0);
+eq('keys: taller than the view: its start', followOffset({ y: 1000, h: 900 }, 400, 0), 996);
+eq('keys: and it stays there', followOffset({ y: 1000, h: 900 }, 400, 996), null);
+eq('keys: no view yet', followOffset({ y: 10, h: 30 }, 0, 0), null);
 console.log(`files-model-test: ${ok} ok`);

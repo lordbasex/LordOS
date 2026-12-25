@@ -135,6 +135,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - A click on one of several selected items leaves only that one. Before, all stayed selected.
   - A folder selected together with items inside it is copied, moved, duplicated, compressed or sent to the Trash once.
   - In the icon view ↑ and ↓ follow the real lines, with groups and a shorter last line too. In the gallery every selected item is marked.
+- **Files: ↓ seemed to stop working at the last visible row (the Files part of #484).** The selection went on, but the list didn't scroll
+  with it. The arrows, Home, End and typing a name now keep the item in sight in the list, icon and column views, with a key held
+  down and in folders of any size too. The rest of #484, ↓ in web browsers, isn't part of this.
+  - A held arrow also no longer blocks a slow computer. Files drew the whole list for each repeat of the key; where that takes longer than
+    the repeat (33 ms), nothing was drawn while the key was down, and after 10 s LordOS stopped Files' work and drew the desktop again. The
+    repeats are now counted and applied once a frame: 100 waiting repeats held the screen for 5.9 s, now for 6 ms. If another key comes before
+    they are drawn they are dropped, so Delete takes what you see selected.
 - **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
   sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
   Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty

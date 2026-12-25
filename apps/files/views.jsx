@@ -13,7 +13,7 @@ import { colWidth, clampCol, fitCol, colStrip, chainFolder } from './colview.js'
 import { iconMetrics, listMetrics, iconColumns } from './viewprefs.js';
 import { when, listRowStyle, listHeaderCell, listCell } from '../../sdk/fileparts.jsx';
 import { DropHot } from './dnd.jsx';
-import { useMarquee, MarqueeBand } from './marqueeview.jsx';
+import { useMarquee, useFollow, MarqueeBand } from './marqueeview.jsx';
 import { revealOffset } from './reveal.js';
 
 // folder of a search or Recents result (the last segment of the path)
@@ -141,6 +141,12 @@ export function IconView({ groups, ctx }) {
     }, 30);
     return () => clearTimeout(id);
   }, [ctx.reveal?.at]);
+  const spans = [];                              // each group's first item, where its lines start
+  useFollow(ctx.follow, mq.scrollRef, ({ index }) => {
+    const s = spans.reduce((a, x) => (x.first <= index ? x : a), null);
+    return s ? { y: s.y + Math.floor((index - s.first) / cols) * rowH, h: cardH } : null;
+  }, mq.nodeOf);
+  let count = 0;
   return (
     <View style={{ flex: 1 }} onMouseDown={mq.onDown}>
     <ScrollView scrollRef={mq.scrollRef} resetKey={ctx.scrollKey} resetTo={ctx.scrollAt} onWheel={ctx.onZoomWheel} onScroll={(y, h, wanted) => { ctx.onScrollAt?.(wanted); if (windowed) onScroll(y, h); }} focusable={false} style={{ flex: 1 }}>
@@ -150,6 +156,8 @@ export function IconView({ groups, ctx }) {
           const at = top;
           const rows = Math.ceil(g.items.length / cols);
           top += rows * rowH;
+          spans.push({ first: count, y: at });
+          count += g.items.length;
           // the rows in sight (two screens around it), worked out first: the rows above and below are one empty box
           // each, of their height (a box per card made 100 000 nodes in a folder of 100 000 files)
           let r0 = 0, r1 = rows;
@@ -345,6 +353,11 @@ export function ListView({ groups, ctx, sort, onSort }) {
   const rowH = listMetrics(ctx.zoom).row;
   const windowed = groups.reduce((n, g) => n + g.items.length, 0) > LIVE_ALL;
   let top = 4;
+  const spans = [];                              // each group's first row, where it is
+  useFollow(ctx.follow, mq.scrollRef, ({ index }) => {
+    const s = spans.reduce((a, x) => (x.first <= index ? x : a), null);
+    return s ? { y: s.y + (index - s.first) * rowH, h: rowH } : null;
+  }, mq.nodeOf);
   // a group's rows (its expanded folders' too), with the ones out of sight as one empty box above and one below; the
   // range in sight is worked out first, and only its rows are made
   const rowsOf = (g) => {
@@ -363,6 +376,7 @@ export function ListView({ groups, ctx, sort, onSort }) {
     }
     const base = alt.n;
     alt.n += n;
+    spans.push({ first: base, y: at });
     const rows = [];
     for (let i = from; i < to; i++) { const [e, depth] = rowAt(i); rows.push(listRow(e, depth, (base + i) % 2 === 1, inner, t)); }
     if (!windowed) return rows;
@@ -438,8 +452,10 @@ export function Preview({ e, big = false, name, noRead = false }) {
 // One column's items: past LIVE_ALL, only those within two screens of the visible part are made, the rest one empty box
 // above and one below (every row of a folder of 100 000 files made the desktop run out of memory)
 const COL_ROW = 24;
-function ColumnItems({ items, level, chain, setChain, ctx, t }) {
+function ColumnItems({ dir, items, level, chain, setChain, ctx, t }) {
   const [sight, onScroll] = useSight();
+  const scroll = useRef(null);
+  useFollow(ctx.follow?.dir === dir ? ctx.follow : null, scroll, ({ index }) => ({ y: 6 + index * COL_ROW, h: COL_ROW }));
   const windowed = items.length > LIVE_ALL;
   let from = 0, to = items.length;
   if (windowed) {
@@ -448,7 +464,7 @@ function ColumnItems({ items, level, chain, setChain, ctx, t }) {
   }
   const shown = from === 0 && to === items.length ? items : items.slice(from, to);
   return (
-    <ScrollView focusable={false} onScroll={windowed ? onScroll : undefined} style={{ flex: 1 }}>
+    <ScrollView scrollRef={scroll} focusable={false} onScroll={windowed ? onScroll : undefined} style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 6, paddingVertical: 6 }}>
         {from ? <View style={{ height: from * COL_ROW }} /> : null}
         {shown.map((e) => {
@@ -534,7 +550,7 @@ export function ColumnView({ root, chain, setChain, entriesOf, ctx, sort, widths
         return (
           <View key={dir} dropPath={dir} style={{ width: widthOf(dir), flexDirection: 'row' }}>
             <View style={{ flex: 1, minWidth: 0 }}>
-            <ColumnItems items={items} level={level} chain={chain} setChain={setChain} ctx={ctx} t={t} />
+            <ColumnItems dir={dir} items={items} level={level} chain={chain} setChain={setChain} ctx={ctx} t={t} />
             </View>
             {/* the divider: drag to widen, double click to fit the longest name */}
             <View onMouseDown={(ev) => startDrag(ev, dir)} onDoubleClick={(ev) => fit(ev, dir, items)} accessibilityLabel={tr('files.col.resize', { name: dir.split('/').pop() || '/' })}

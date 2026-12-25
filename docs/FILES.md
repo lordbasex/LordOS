@@ -89,6 +89,13 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
   folders nobody had chosen (GitHub #600). A click on one of several selected items leaves only that one, on release, since
   they may be dragged. A folder selected together with items inside it is copied, moved or deleted once. The rules are in
   `apps/files/selmodel.js` (pure; `server/tests/files_selection_test.mjs`, `files_selection_scene.mjs`).
+- **The keys keep their item in sight** (GitHub #484): the list, the icons or the column scrolls just enough when an arrow, Home,
+  End or typing moves to an item out of sight, at every repeat of a held key and in a folder of any size (`followOffset` in
+  `apps/files/reveal.js`, `useFollow` in `marqueeview.jsx`). Before 0.8.10.6 only the selection moved, so past the last visible
+  row ↓ seemed to do nothing. Headless scene: `tests/app_scene_headless.sh files_keyscroll_scene`.
+  An arrow held down is applied once a frame, all its repeats together (`heldSteps` in `selmodel.js`): drawing the list for each one starved
+  the screen where that takes longer than the repeat. Another key, a click or a menu before that frame drops what is pending, so Delete and
+  Enter act on the item that is shown as selected.
 - **Rename in place** (Enter or F2): the name is selected and what you type replaces it
   (`TextInput selectAll`, new in the SDK). Tags follow the file. A **slow second click** on the name of the selected
   item starts it too (in the icon, list and column views): the item is already the only one selected, the second click
