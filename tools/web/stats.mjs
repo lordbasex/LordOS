@@ -5,7 +5,9 @@
 // and CloudWatch dashboards read them with Logs Insights (LordOS-Usuarios: LordOS's requests to lordos.org/apt, counted
 // since 2026-11-12). Only the team sees them.
 //
-//   node tools/web/stats.mjs setup      log group (400 days), delivery source, destination, delivery
+//   node tools/web/stats.mjs setup      log group, delivery source, destination, delivery
+//                                       (never shortens the retention of a group that exists: tools/web/totals.mjs
+//                                       does, once the totals are saved and checked)
 //   node tools/web/stats.mjs dashboards create or replace the Logs Insights dashboards
 //   node tools/web/stats.mjs test [hours] [prefix]
 //                                       run every dashboard query (or those whose name starts with prefix) over the
@@ -26,6 +28,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { RETENTION_DAYS, UA, BOTS, PAGE, HUMAN_PAGES, OS, SINCE, CLIENT, OK, CHECK, REPO, DEB } from './statsqueries.mjs';
 
 const REGION = 'us-east-1';
 // KEY=value lines from the private settings file; the environment wins over the file.
@@ -45,7 +48,6 @@ function deployEnv(...keys) {
   });
 }
 const [PROFILE, DISTRIBUTION, LOG_GROUP] = deployEnv('LORDOS_AWS_PROFILE', 'LORDOS_CF_DISTRIBUTION', 'LORDOS_STATS_LOG_GROUP');
-const RETENTION_DAYS = 400; // 13 months, as the privacy policy says
 const SOURCE = 'lordos-org-access';
 const DESTINATION = 'lordos-org-cwl';
 // Only the fields the privacy policy lists, plus technical data about the response.
@@ -65,17 +67,6 @@ function aws(args, { json = true, quiet = false } = {}) {
 
 // ---- queries --------------------------------------------------------------------------------
 
-const UA = '`cs(User-Agent)`';
-const BOTS = '/(?i)bot|crawl|spider|slurp|curl|wget|python|go-http|headless|lighthouse|preview|monitor|externalhit|ahrefs|semrush|scan|httpclient|java\\/|okhttp|axios|node-fetch|lordos-stats-test/';
-// A page view: a successful GET of an HTML page, not the APT repository, not a bot.
-const PAGE = '`cs-method` = "GET" and `sc-status` in ["200", "304"] and `cs-uri-stem` like /\\/$|\\.html$/'
-  + ' and `cs-uri-stem` not like /^\\/(apt|apt-staging|keys)\\//';
-const HUMAN_PAGES = `filter ${PAGE} and ${UA} not like ${BOTS}`;
-// Operating system and kind of device from the user agent (Android and iOS before Linux and macOS,
-// whose names also appear in their user agents).
-const OS = `parse ${UA} /(?<os_raw>Android|iPhone|iPad|CrOS|Windows|Macintosh|Linux)(?!.*(Android|iPhone|iPad))/`
-  + ' | fields coalesce(os_raw, "Otro") as os_name'
-  + ' | fields if(os_name = "Macintosh", "macOS", if(os_name = "iPhone" or os_name = "iPad", "iOS", if(os_name = "CrOS", "ChromeOS", os_name))) as sistema';
 const DEVICE = `parse ${UA} /(?<dev_raw>iPad|Tablet|Mobi)/`
   + ' | fields coalesce(dev_raw, "none") as dev_name'
   + ' | fields if(dev_name = "Mobi", "Celular", if(dev_name = "iPad" or dev_name = "Tablet", "Tableta", "Computadora")) as dispositivo';
@@ -131,16 +122,6 @@ const Q = {
 // before the policy changed is counted. The IP address only keeps a computer from being counted twice
 // in the same total; it is never followed across days on its own (no "new or returning" view).
 function APT_QUERIES() {
-  const SINCE = `toMillis(@timestamp) >= ${Date.UTC(2026, 10, 12)}`;
-  // the clients that check for updates: LordOS's own package engine and apt (the user agent is URL-encoded)
-  const CLIENT = `${UA} like /LordOS-pkg|APT-HTTP/`;
-  const OK = '`sc-status` in ["200", "304"]';
-  // the daily check: every check starts with the signed index of the live repository
-  const CHECK = `filter ${SINCE} and \`cs-method\` = "GET" and \`cs-uri-stem\` = "/apt/dists/stable/InRelease" and ${OK} and ${CLIENT}`;
-  const REPO = `${SINCE} and \`cs-uri-stem\` like /^\\/apt\\//`;
-  // a package downloaded whole: pool/<component>/<letter>/<source>/<name>_<version>_<arch>.deb
-  const DEB = `filter ${REPO} and \`cs-method\` = "GET" and \`sc-status\` = "200" and \`cs-uri-stem\` like /\\.deb$/ and ${CLIENT}`
-    + ' | parse `cs-uri-stem` /^\\/apt\\/pool\\/(?<componente>[^\\/]+)\\/.*\\/(?<paquete>[^\\/_]+)_(?<version>[^_\\/]+)_(?<arq>[a-z0-9]+)\\.deb$/';
   const T = 'fields toMillis(@timestamp) / 1000 as t';
   const CLIENT_NAME = `parse ${UA} /LordOS-pkg\\/(?<motor>[0-9.]+)/ | parse ${UA} /APT-HTTP\\/[0-9.]+%20\\((?<apt>[^)]+)\\)/`
     + ' | fields if(ispresent(motor), concat("Motor de paquetes de LordOS ", motor), if(ispresent(apt), concat("apt ", apt), "Otro")) as cliente';
@@ -269,7 +250,8 @@ const DASHBOARDS = {
     log('Pruebas (apt-staging)', Q.usStaging, 'table', 0, 66, 24, 6),
   ] },
   'LordOS-Historico': { start: '-P365D', widgets: [
-    text('## LordOS: histórico\nAbrilo solo cuando lo necesites: con el rango de un año cada gráfico lee todos los logs guardados (hasta 13 meses).', 0, 0, 24, 2),
+    text(`## LordOS: histórico\nAbrilo solo cuando lo necesites: cada gráfico lee todos los logs guardados (${RETENTION_DAYS} días). Los totales de antes `
+      + 'están en el archivo que guarda `tools/web/totals.mjs`.', 0, 0, 24, 2),
     log('Por mes', Q.porMes, 'bar', 0, 2, 12, 7),
     log('Por semana', Q.porSemana, 'timeSeries', 12, 2, 12, 7),
     log('Por día', Q.porDia, 'timeSeries', 0, 9, 24, 6),
@@ -341,8 +323,12 @@ function setup() {
   // The account id is read from the credentials, never written in the repository.
   const ACCOUNT = aws(['sts', 'get-caller-identity']).Account;
   const groups = aws(['logs', 'describe-log-groups', '--log-group-name-prefix', LOG_GROUP]).logGroups;
-  if (!groups.some(g => g.logGroupName === LOG_GROUP)) aws(['logs', 'create-log-group', '--log-group-name', LOG_GROUP], { json: false });
-  aws(['logs', 'put-retention-policy', '--log-group-name', LOG_GROUP, '--retention-in-days', String(RETENTION_DAYS)], { json: false });
+  const group = groups.find(g => g.logGroupName === LOG_GROUP);
+  if (!group) aws(['logs', 'create-log-group', '--log-group-name', LOG_GROUP], { json: false });
+  // CloudWatch deletes what is older than the retention for good, so an existing group is never shortened here
+  const kept = group && (group.retentionInDays || Infinity) > RETENTION_DAYS ? group.retentionInDays || 'unlimited' : null;
+  if (!kept) aws(['logs', 'put-retention-policy', '--log-group-name', LOG_GROUP, '--retention-in-days', String(RETENTION_DAYS)], { json: false });
+  else console.log(`retention left at ${kept} days: to shorten it to ${RETENTION_DAYS}, save the totals first (tools/web/totals.mjs)`);
   aws(['logs', 'put-delivery-source', '--name', SOURCE, '--log-type', 'ACCESS_LOGS',
     '--resource-arn', `arn:aws:cloudfront::${ACCOUNT}:distribution/${DISTRIBUTION}`]);
   const dest = aws(['logs', 'put-delivery-destination', '--name', DESTINATION, '--output-format', 'json',
@@ -350,7 +336,7 @@ function setup() {
   const existing = aws(['logs', 'describe-deliveries']).deliveries.find(d => d.deliverySourceName === SOURCE && d.deliveryDestinationArn === dest);
   if (existing) aws(['logs', 'update-delivery-configuration', '--id', existing.id, '--record-fields', ...FIELDS], { json: false });
   else aws(['logs', 'create-delivery', '--delivery-source-name', SOURCE, '--delivery-destination-arn', dest, '--record-fields', ...FIELDS]);
-  console.log(`logs: ${LOG_GROUP}, ${RETENTION_DAYS} days, ${FIELDS.length} fields`);
+  console.log(`logs: ${LOG_GROUP}, ${kept || RETENTION_DAYS} days, ${FIELDS.length} fields`);
 }
 
 function dashboards() {
