@@ -47,6 +47,7 @@
   "settings.removeDataDetail": "Android si ferma e le sue app con i loro dati vengono cancellate per sempre: non possono andare nel Cestino. La tua cartella Android (~/Android) resta: puoi eliminare i tuoi file che contiene.",
   "settings.removeAllTitle": "Rimuovere Android completamente?",
   "settings.removeAllDetail": "Android si ferma, le sue app e i loro dati vengono cancellati per sempre (non possono andare nel Cestino) e il sistema Android viene rimosso da questo computer. La tua cartella Android (~/Android) resta: puoi eliminare i tuoi file che contiene.",
+  "settings.removeOwn": "Viene eliminato anche ciò che le app hanno salvato solo nella memoria di Android, fuori da ~/Android.",
   "settings.cancel": "Annulla",
   "settings.removed": "Android è stato rimosso.",
   "settings.removing": "Rimozione di Android…",
@@ -284,5 +285,19 @@
   "err.tooOld": "Il file offerto è più vecchio di quello consentito o installato, quindi non verrà installato.",
   "err.otherOrigin": "Questa app è stata installata da un'altra origine e si aggiorna solo da lì. Rimuovila prima per installarla da qui.",
   "phase.fetch": "Download in corso…",
-  "phase.check": "Ricerca dell'ultima versione…"
+  "phase.check": "Ricerca dell'ultima versione…",
+  "volume.use": "Salva in ~/Android",
+  "volume.hint": "Download, foto, video, musica e documenti salvati dalle app Android vanno direttamente in ~/Android, senza copie. Le app Android autorizzate a vedere i file possono leggere ciò che metti lì.",
+  "volume.stays": "Quello che è già in ~/Android resta lì: Android lo mostra nella sua cartella LordOS. I nuovi file restano nell'archivio proprio di Android.",
+  "volume.title": "Android salva nella propria memoria",
+  "volume.moving": "Spostamento dei file di Android in ~/Android: {percent}%",
+  "volume.off.mapfail": "Questo disco non può prestare le sue cartelle ad Android (le cartelle Home cifrate o di rete non possono), quindi le app salvano nella memoria di Android.",
+  "volume.off.group": "Il gruppo del tuo account è condiviso con altri account di questo computer, quindi le app salvano nella memoria di Android.",
+  "volume.off.space": "Non c'è abbastanza spazio libero per spostare i file di Android in ~/Android. Libera spazio, poi avvia di nuovo Android.",
+  "volume.off.move": "Alcuni file di Android non sono stati spostati in ~/Android; sono ancora in Android. Avvia di nuovo Android per riprovare.",
+  "volume.off.limit": "Ci sono troppi file o cartelle da controllare, quindi le app salvano nella memoria di Android. Togline alcuni da ~/Android, poi avvia di nuovo Android.",
+  "volume.off.refused": "Una delle cartelle in ~/Android, come Download, non è una tua normale cartella, quindi le app salvano nella memoria di Android.",
+  "volume.off.firstboot": "Questo è stato il primo avvio di Android. Le app salvano in ~/Android dal prossimo.",
+  "volume.off.lost": "Android si è riavviato da solo e per ora le app salvano nella memoria di Android. Arresta Android e avvialo di nuovo: i file passano in ~/Android.",
+  "volume.off.gone": "Una delle cartelle in cui salvano le app Android è stata eliminata o spostata. Arresta Android e avvialo di nuovo per ripristinarla."
 }

@@ -1088,6 +1088,7 @@
   "android.stopFailed": "Androidia ei voitu pysäyttää",
   "android.freezeFailed": "Androidia ei voitu laittaa tauolle tai jatkaa",
   "android.micFailed": "Androidin mikrofoniasetusta ei voitu muuttaa",
+  "android.volumeFailed": "Android-appien tallennuspaikkaa ei voitu muuttaa",
   "android.othersRunning": "Toinen tämän tietokoneen käyttäjä käyttää Androidia",
   "android.removeFailed": "Androidin tietoja ei voitu poistaa",
   "android.pkgBusy": "Toinen ohjelma asentaa tai poistaa ohjelmistoja. Mitään ei poistettu: yritä uudelleen, kun se on valmis.",

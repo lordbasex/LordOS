@@ -48,6 +48,7 @@
   "settings.removeDataDetail": "Android sustabdomas, o jo programos ir jų duomenys ištrinami visam laikui: jie negali patekti į Šiukšlinę. Jūsų Android aplankas (~/Android) lieka: galite ištrinti jame esančius savo failus.",
   "settings.removeAllTitle": "Visiškai pašalinti Android?",
   "settings.removeAllDetail": "Android sustabdomas, jo programos ir jų duomenys ištrinami visam laikui (negali patekti į Šiukšlinę), o Android sistema pašalinama iš šio kompiuterio. Jūsų Android aplankas (~/Android) lieka: galite ištrinti jame esančius savo failus.",
+  "settings.removeOwn": "Ištrinama ir tai, ką programos įrašė tik į pačios „Android“ saugyklą, ne į ~/Android.",
   "settings.cancel": "Atšaukti",
   "settings.removed": "Android pašalintas.",
   "settings.removing": "Šalinamas Android…",
@@ -285,5 +286,19 @@
   "err.tooOld": "Siūlomas failas senesnis nei leidžiamas ar įdiegtas, todėl jis nebus įdiegtas.",
   "err.otherOrigin": "Ši programa įdiegta iš kito šaltinio ir atnaujinama tik iš jo. Pirmiausia ją pašalinkite, kad įdiegtumėte iš čia.",
   "phase.fetch": "Atsisiunčiama…",
-  "phase.check": "Ieškoma naujausios versijos…"
+  "phase.check": "Ieškoma naujausios versijos…",
+  "volume.use": "Įrašyti į ~/Android",
+  "volume.hint": "Atsisiuntimai, nuotraukos, vaizdo įrašai, muzika ir dokumentai, kuriuos įrašo „Android“ programos, patenka tiesiai į ~/Android, be kopijų. „Android“ programos, kurioms leista matyti failus, gali skaityti tai, ką ten padedate.",
+  "volume.stays": "Kas jau yra ~/Android, ten ir lieka: „Android“ tai rodo savo aplanke LordOS. Nauji failai lieka pačios „Android“ saugykloje.",
+  "volume.title": "„Android“ įrašo į savo saugyklą",
+  "volume.moving": "„Android“ failai perkeliami į ~/Android: {percent} %",
+  "volume.off.mapfail": "Šis diskas negali paskolinti savo aplankų sistemai „Android“ (užšifruoti ir tinklo namų aplankai negali), todėl programos įrašo į pačios „Android“ saugyklą.",
+  "volume.off.group": "Jūsų paskyros grupė bendra su kitomis šio kompiuterio paskyromis, todėl programos įrašo į pačios „Android“ saugyklą.",
+  "volume.off.space": "Nepakanka laisvos vietos „Android“ failams perkelti į ~/Android. Atlaisvinkite vietos ir vėl paleiskite „Android“.",
+  "volume.off.move": "Kai kurių „Android“ failų nepavyko perkelti į ~/Android; jie vis dar yra „Android“. Vėl paleiskite „Android“, kad pabandytumėte dar kartą.",
+  "volume.off.limit": "Per daug failų ar aplankų patikrai, todėl programos įrašo į pačios „Android“ saugyklą. Dalį iškelkite iš ~/Android ir vėl paleiskite „Android“.",
+  "volume.off.refused": "Vienas iš ~/Android aplankų, pavyzdžiui, Download, nėra įprastas jūsų aplankas, todėl programos įrašo į pačios „Android“ saugyklą.",
+  "volume.off.firstboot": "Tai buvo pirmasis „Android“ paleidimas. Nuo kito programos įrašo į ~/Android.",
+  "volume.off.lost": "„Android“ pati pasileido iš naujo ir kol kas programos įrašo į pačios „Android“ saugyklą. Sustabdykite „Android“ ir vėl paleiskite: failai bus perkelti į ~/Android.",
+  "volume.off.gone": "Vienas iš aplankų, į kuriuos įrašo „Android“ programos, buvo ištrintas arba perkeltas. Sustabdykite „Android“ ir vėl paleiskite, kad jį sugrąžintumėte."
 }

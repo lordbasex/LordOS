@@ -565,6 +565,31 @@ static ssize_t hook_cfr_hold(int in, int out, size_t n) {              /* a copy
     while (!__atomic_load_n(&cancel_id, __ATOMIC_ACQUIRE)) usleep(500);
     return copy_file_range(in, NULL, out, NULL, n, 0);
 }
+/* a folder Android's apps save in while it runs (fsops_set_pinned): it stays, what is in it doesn't have to */
+static char pin_dir[760];
+static int dir_pinned(const char *real) { return !strcmp(real, pin_dir); }
+static void t_pinned(void) {
+    char f[800], to[800], err[300] = "";
+    struct stat st;
+    snprintf(pin_dir, sizeof pin_dir, "%s/Pinned", H);
+    snprintf(f, sizeof f, "%s/a.txt", pin_dir);
+    CHECK(!mkdir(pin_dir, 0700));
+    FILE *o = fopen(f, "w");
+    if (o) { fputs("a", o); fclose(o); }
+    fsops_set_pinned(dir_pinned);
+    snprintf(to, sizeof to, "%s/Elsewhere", H);
+    CHECK(fsops_rename(pin_dir, to, err, sizeof err) == -1 && strstr(err, "EBUSY"));
+    CHECK(fsjob_start(pin_dir, to, 1, err, sizeof err) == -1 && strstr(err, "EBUSY"));
+    CHECK(fstrash_put(pin_dir, err, sizeof err) == -1 && strstr(err, "EBUSY") && !lstat(pin_dir, &st));
+    CHECK(fsops_drop(pin_dir) == -1 && errno == EBUSY && !lstat(f, &st));
+    int id = fsjob_start(pin_dir, to, 0, err, sizeof err);                              /* copied, though */
+    CHECK(id > 0 && job_end(id, 6000, err, sizeof err) == 1 && !lstat(to, &st));
+    snprintf(to, sizeof to, "%s/b.txt", pin_dir);
+    CHECK(!fsops_rename(f, to, err, sizeof err) && !unlink(to));                        /* and its files renamed */
+    fsops_set_pinned(NULL);
+    snprintf(to, sizeof to, "%s/Elsewhere", H);
+    CHECK(!fsops_drop(to) && !fsops_rename(pin_dir, to, err, sizeof err) && !rmdir(to));
+}
 /* an open safe's file (fsops_set_in_use): neither moved nor copied, a copy of a disk in use may be broken */
 static char used_file[760];
 static int file_in_use(const char *real) { return !strcmp(real, used_file); }
@@ -1323,6 +1348,7 @@ int main(void) {
     test_copy_engine();
     test_copy_sparse();
     t_in_use();
+    t_pinned();
 
     /* Papelera */
     path(a, "movida");

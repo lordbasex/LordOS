@@ -46,6 +46,7 @@
   "settings.removeDataDetail": "Android가 중지되고 앱과 그 데이터가 영구히 지워집니다. 휴지통으로 갈 수 없습니다. Android 폴더(~/Android)는 그대로 남으며, 그 안의 내 파일은 삭제할 수 있습니다.",
   "settings.removeAllTitle": "Android를 완전히 제거할까요?",
   "settings.removeAllDetail": "Android가 중지되고, 앱과 그 데이터가 영구히 지워지며(휴지통으로 갈 수 없음) Android 시스템이 이 컴퓨터에서 제거됩니다. Android 폴더(~/Android)는 그대로 남으며, 그 안의 내 파일은 삭제할 수 있습니다.",
+  "settings.removeOwn": "앱이 ~/Android 밖, Android 자체 저장 공간에만 저장한 것도 삭제됩니다.",
   "settings.cancel": "취소",
   "settings.removed": "Android를 제거했습니다.",
   "settings.removing": "Android 제거 중…",
@@ -283,5 +284,19 @@
   "err.tooOld": "제공된 파일이 허용된 버전이나 설치된 버전보다 오래되어 설치되지 않습니다.",
   "err.otherOrigin": "이 앱은 다른 출처에서 설치되었으며 그곳에서만 업데이트됩니다. 여기서 설치하려면 먼저 제거하세요.",
   "phase.fetch": "다운로드 중…",
-  "phase.check": "최신 버전을 찾는 중…"
+  "phase.check": "최신 버전을 찾는 중…",
+  "volume.use": "~/Android에 저장",
+  "volume.hint": "Android 앱이 저장하는 다운로드, 사진, 비디오, 음악, 문서는 복사본 없이 바로 ~/Android로 들어갑니다. 파일을 볼 수 있도록 허용된 Android 앱은 그곳에 둔 파일을 읽을 수 있습니다.",
+  "volume.stays": "이미 ~/Android에 있는 파일은 그대로 있으며 Android의 LordOS 폴더에 표시됩니다. 새 파일은 Android 자체 저장 공간에 저장됩니다.",
+  "volume.title": "Android가 자체 저장 공간에 저장함",
+  "volume.moving": "Android 파일을 ~/Android로 이동하는 중: {percent}%",
+  "volume.off.mapfail": "이 디스크는 폴더를 Android에 빌려줄 수 없어(암호화되었거나 네트워크에 있는 홈 폴더는 불가능) 앱이 Android 자체 저장 공간에 저장합니다.",
+  "volume.off.group": "사용자 계정의 그룹이 이 컴퓨터의 다른 계정과 공유되어 앱이 Android 자체 저장 공간에 저장합니다.",
+  "volume.off.space": "Android 파일을 ~/Android로 이동할 여유 공간이 부족합니다. 공간을 확보한 다음 Android를 다시 시작하십시오.",
+  "volume.off.move": "일부 Android 파일을 ~/Android로 이동할 수 없었으며, 파일은 아직 Android에 있습니다. 다시 시도하려면 Android를 다시 시작하십시오.",
+  "volume.off.limit": "확인할 파일이나 폴더가 너무 많아 앱이 Android 자체 저장 공간에 저장합니다. 일부를 ~/Android 밖으로 옮긴 다음 Android를 다시 시작하십시오.",
+  "volume.off.refused": "~/Android에 있는 폴더 중 하나(예: Download)가 사용자의 일반 폴더가 아니어서 앱이 Android 자체 저장 공간에 저장합니다.",
+  "volume.off.firstboot": "Android의 첫 시작이었습니다. 다음 시작부터 앱이 ~/Android에 저장합니다.",
+  "volume.off.lost": "Android가 저절로 재시작되어 지금은 앱이 Android 자체 저장 공간에 저장합니다. Android를 중단했다가 다시 시작하면 파일이 ~/Android로 이동합니다.",
+  "volume.off.gone": "Android 앱이 저장하는 폴더 중 하나가 삭제되거나 이동되었습니다. 되돌리려면 Android를 중단했다가 다시 시작하십시오."
 }

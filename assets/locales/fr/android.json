@@ -47,6 +47,7 @@
   "settings.removeDataDetail": "Android s’arrête, ses apps et leurs données sont effacées définitivement : elles ne peuvent pas aller à la Corbeille. Votre dossier Android (~/Android) reste : vous pouvez supprimer vos fichiers qui s’y trouvent.",
   "settings.removeAllTitle": "Supprimer complètement Android ?",
   "settings.removeAllDetail": "Android s’arrête, ses apps et leurs données sont effacées définitivement (elles ne peuvent pas aller à la Corbeille) et le système Android est retiré de cet ordinateur. Votre dossier Android (~/Android) reste : vous pouvez supprimer vos fichiers qui s’y trouvent.",
+  "settings.removeOwn": "Ce que les applications ont enregistré uniquement dans le stockage propre d'Android, hors de ~/Android, est aussi supprimé.",
   "settings.cancel": "Annuler",
   "settings.removed": "Android a été supprimé.",
   "settings.removing": "Suppression d’Android…",
@@ -284,5 +285,19 @@
   "err.tooOld": "Le fichier proposé est plus ancien que celui autorisé ou installé : il ne sera pas installé.",
   "err.otherOrigin": "Cette app a été installée depuis une autre origine et ne se met à jour que depuis celle-ci. Supprimez-la d'abord pour l'installer d'ici.",
   "phase.fetch": "Téléchargement…",
-  "phase.check": "Recherche de la dernière version…"
+  "phase.check": "Recherche de la dernière version…",
+  "volume.use": "Enregistrer dans ~/Android",
+  "volume.hint": "Les téléchargements, photos, vidéos, musiques et documents enregistrés par les applications Android vont directement dans ~/Android, sans copie. Les applications Android autorisées à voir les fichiers peuvent lire ce que vous y mettez.",
+  "volume.stays": "Ce qui est déjà dans ~/Android y reste : Android le montre dans son dossier LordOS. Les nouveaux fichiers restent dans le stockage propre d'Android.",
+  "volume.title": "Android enregistre dans son propre stockage",
+  "volume.moving": "Déplacement des fichiers d'Android vers ~/Android : {percent} %",
+  "volume.off.mapfail": "Ce disque ne peut pas prêter ses dossiers à Android (les dossiers personnels chiffrés ou en réseau ne le peuvent pas) : les applications enregistrent dans le stockage propre d'Android.",
+  "volume.off.group": "Le groupe de votre compte est partagé avec d'autres comptes de cet ordinateur : les applications enregistrent dans le stockage propre d'Android.",
+  "volume.off.space": "Il n'y a pas assez d'espace libre pour déplacer les fichiers d'Android vers ~/Android. Libérez de l'espace, puis redémarrez Android.",
+  "volume.off.move": "Certains fichiers d'Android n'ont pas pu être déplacés vers ~/Android ; ils sont toujours dans Android. Redémarrez Android pour réessayer.",
+  "volume.off.limit": "Il y a trop de fichiers ou de dossiers à vérifier : les applications enregistrent dans le stockage propre d'Android. Sortez-en quelques-uns de ~/Android, puis redémarrez Android.",
+  "volume.off.refused": "L'un des dossiers de ~/Android, comme Download, n'est pas un dossier ordinaire à vous : les applications enregistrent dans le stockage propre d'Android.",
+  "volume.off.firstboot": "C'était le premier démarrage d'Android. Les applications enregistreront dans ~/Android dès le prochain.",
+  "volume.off.lost": "Android a redémarré tout seul et, pour l'instant, les applications enregistrent dans le stockage propre d'Android. Arrêtez Android et redémarrez-le : leurs fichiers iront dans ~/Android.",
+  "volume.off.gone": "L'un des dossiers où les applications Android enregistrent a été supprimé ou déplacé. Arrêtez Android et redémarrez-le pour le retrouver."
 }

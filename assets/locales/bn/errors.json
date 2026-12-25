@@ -1088,6 +1088,7 @@
   "android.stopFailed": "Android বন্ধ করা যায়নি",
   "android.freezeFailed": "Android বিরতি বা পুনরায় শুরু করা যায়নি",
   "android.micFailed": "Android-এর মাইক্রোফোন সেটিং বদলানো যায়নি",
+  "android.volumeFailed": "Android অ্যাপ কোথায় সংরক্ষণ করে তা বদলানো যায়নি",
   "android.othersRunning": "এই কম্পিউটারে অন্য কেউ Android ব্যবহার করছেন",
   "android.removeFailed": "Android-এর ডেটা সরানো যায়নি",
   "android.pkgBusy": "অন্য একটি প্রোগ্রাম সফটওয়্যার ইনস্টল বা সরাচ্ছে। কিছুই সরানো হয়নি: এটি শেষ হলে আবার চেষ্টা করুন।",

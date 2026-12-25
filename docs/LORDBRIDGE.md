@@ -35,6 +35,12 @@ Direction approved on 2026-12-06, replacing the 2026-11-22/24 decision that left
   through `~/Android`, drops and Share, microG as an option that is off by default, and the lifecycle (started on demand,
   frozen when idle, stopped after 10 minutes, a per-app background exception, shown in the menu bar, stopped at logout).
   Each hook is recorded in `AGENTS.md`.
+- **In development, not in a release: the folders apps save in are the person's.** Android's Download, Pictures, DCIM, Movies,
+  Music, Documents and Recordings are the folders of those names in `~/Android`, one set of files (LordBridge's docs/ANDROID.md
+  §7.1). The person's switch, on by default, is root's record (`android-volume on|off`, `.<uid>.volume-off`; `android-start` reads it
+  and never takes it as an argument), and only a `lord-droid` with `volume` in its `lord-droid-caps:` line gets `--volume`; `lord.android.state().volume` says `on`, `moving <percent>` or `off <why>`, `volumeSupported` whether it
+  can, `volumeWanted` the switch. Files keeps those seven folders in place while Android runs (`fsops_set_pinned`). Files added from LordOS show in Android's
+  galleries only after its next start.
 - **Prototype, not in a release:** the camera lent through a proxy that LordOS's permissions control; sensors.
 - **Google Play** is installed only on the person's decision, from its publisher; LordOS never hosts or ships it.
 

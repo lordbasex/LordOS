@@ -47,6 +47,7 @@
   "settings.removeDataDetail": "Android wird beendet, seine Apps und ihre Daten werden endgültig gelöscht: Sie können nicht in den Papierkorb. Dein Android-Ordner (~/Android) bleibt: Du kannst deine Dateien darin löschen.",
   "settings.removeAllTitle": "Android vollständig entfernen?",
   "settings.removeAllDetail": "Android wird beendet, seine Apps und ihre Daten werden endgültig gelöscht (sie können nicht in den Papierkorb) und das Android-System wird von diesem Computer entfernt. Dein Android-Ordner (~/Android) bleibt: Du kannst deine Dateien darin löschen.",
+  "settings.removeOwn": "Was Apps nur im eigenen Speicher von Android gesichert haben, außerhalb von ~/Android, wird ebenfalls gelöscht.",
   "settings.cancel": "Abbrechen",
   "settings.removed": "Android wurde entfernt.",
   "settings.removing": "Android wird entfernt …",
@@ -284,5 +285,19 @@
   "err.tooOld": "Die angebotene Datei ist älter als die erlaubte oder installierte, daher wird sie nicht installiert.",
   "err.otherOrigin": "Diese App wurde aus einer anderen Quelle installiert und wird nur von dort aktualisiert. Entferne sie zuerst, um sie von hier zu installieren.",
   "phase.fetch": "Wird heruntergeladen…",
-  "phase.check": "Neueste Version wird gesucht…"
+  "phase.check": "Neueste Version wird gesucht…",
+  "volume.use": "In ~/Android sichern",
+  "volume.hint": "Downloads, Fotos, Videos, Musik und Dokumente, die Android-Apps sichern, landen direkt in ~/Android, ohne Kopien. Android-Apps, die Dateien sehen dürfen, können lesen, was du dort ablegst.",
+  "volume.stays": "Was schon in ~/Android liegt, bleibt dort: Android zeigt es im Ordner LordOS. Neue Dateien bleiben im eigenen Speicher von Android.",
+  "volume.title": "Android sichert im eigenen Speicher",
+  "volume.moving": "Android-Dateien werden nach ~/Android bewegt: {percent} %",
+  "volume.off.mapfail": "Dieses Laufwerk kann seine Ordner nicht an Android verleihen (verschlüsselte Benutzerordner und solche im Netzwerk können das nicht), daher sichern Apps im eigenen Speicher von Android.",
+  "volume.off.group": "Die Gruppe deines Accounts wird mit anderen Accounts auf diesem Computer geteilt, daher sichern Apps im eigenen Speicher von Android.",
+  "volume.off.space": "Es ist nicht genug Speicherplatz frei, um die Android-Dateien nach ~/Android zu bewegen. Schaffe Platz und starte Android dann erneut.",
+  "volume.off.move": "Einige Android-Dateien konnten nicht nach ~/Android bewegt werden; sie sind weiterhin in Android. Starte Android erneut, um es noch einmal zu versuchen.",
+  "volume.off.limit": "Es sind zu viele Dateien oder Ordner zu prüfen, daher sichern Apps im eigenen Speicher von Android. Nimm einige aus ~/Android heraus und starte Android dann erneut.",
+  "volume.off.refused": "Einer der Ordner in ~/Android, etwa Download, ist kein gewöhnlicher Ordner von dir, daher sichern Apps im eigenen Speicher von Android.",
+  "volume.off.firstboot": "Das war der erste Start von Android. Ab dem nächsten sichern Apps in ~/Android.",
+  "volume.off.lost": "Android wurde von selbst neu gestartet, und vorerst sichern Apps im eigenen Speicher von Android. Stoppe Android und starte es erneut: Die Dateien kommen dann nach ~/Android.",
+  "volume.off.gone": "Einer der Ordner, in denen Android-Apps sichern, wurde gelöscht oder bewegt. Stoppe Android und starte es erneut, um ihn wiederherzustellen."
 }

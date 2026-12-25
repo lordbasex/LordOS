@@ -1088,6 +1088,7 @@
   "android.stopFailed": "Android بند نہیں ہو سکا",
   "android.freezeFailed": "Android کو روکا یا دوبارہ شروع نہیں کیا جا سکا",
   "android.micFailed": "Android کی مائیکروفون ترتیب بدلی نہیں جا سکی",
+  "android.volumeFailed": "Android ایپس کہاں محفوظ کرتی ہیں، یہ بدلا نہیں جا سکا",
   "android.othersRunning": "اس کمپیوٹر پر کوئی اور Android استعمال کر رہا ہے",
   "android.removeFailed": "Android کا ڈیٹا ہٹایا نہیں جا سکا",
   "android.pkgBusy": "کوئی اور پروگرام سافٹ ویئر انسٹال کر رہا ہے یا ہٹا رہا ہے۔ کچھ نہیں ہٹایا گیا: اس کے ختم ہونے پر دوبارہ کوشش کریں۔",

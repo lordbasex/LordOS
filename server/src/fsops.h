@@ -47,6 +47,9 @@ void fsops_protect_hands(const char *real);
 /* Files in use that lord.fs doesn't move, rename or put in the Trash, nor a folder with one of them: 1 for such a real path
  * (an open safe's file, safe/safelist.h; NULL: none) */
 void fsops_set_in_use(int (*fn)(const char *real));
+/* Folders that stay where they are for now: not renamed, moved, put in the Trash or deleted (EBUSY), what is in them is as
+ * free as ever (the folders a running Android's apps save in, ui/js_droidsys.c; NULL: none) */
+void fsops_set_pinned(int (*fn)(const char *real));
 /* a path nothing is written to for now (a safe whose disk is full, safe/safewait.h): fsops_resolve_target answers -3 */
 void fsops_set_waiting(int (*fn)(const char *real));
 int  fsops_waiting(const char *real);

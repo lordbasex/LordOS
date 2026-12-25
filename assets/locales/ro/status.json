@@ -214,6 +214,8 @@
   "android.thawed": "Android și-a reluat activitatea",
   "android.micOn": "Android poate folosi microfonul",
   "android.micOff": "Android nu poate folosi microfonul",
+  "android.volumeOn": "Aplicațiile Android salvează în ~/Android de la următoarea pornire a Android",
+  "android.volumeOff": "Aplicațiile Android salvează în spațiul propriu al Android de la următoarea pornire",
   "android.removed": "Android a fost eliminat",
   "android.microgOn": "microG este activat; se aplică la pornirea Android",
   "android.microgOff": "microG este dezactivat; se aplică la pornirea Android",

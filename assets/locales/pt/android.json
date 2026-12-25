@@ -47,6 +47,7 @@
   "settings.removeDataDetail": "O Android para, e os apps e seus dados são apagados de vez: não podem ir para a Lixeira. A sua pasta Android (~/Android) fica: você pode apagar os seus arquivos que estão nela.",
   "settings.removeAllTitle": "Remover o Android por completo?",
   "settings.removeAllDetail": "O Android para, os apps e seus dados são apagados de vez (não podem ir para a Lixeira) e o sistema Android é removido deste computador. A sua pasta Android (~/Android) fica: você pode apagar os seus arquivos que estão nela.",
+  "settings.removeOwn": "O que os apps salvaram só no armazenamento do próprio Android, fora de ~/Android, também é apagado.",
   "settings.cancel": "Cancelar",
   "settings.removed": "O Android foi removido.",
   "settings.removing": "Removendo o Android…",
@@ -284,5 +285,19 @@
   "err.tooOld": "O arquivo oferecido é mais antigo que o permitido ou que o instalado, então não será instalado.",
   "err.otherOrigin": "Este app foi instalado de outra origem e só se atualiza por ela. Remova-o primeiro para instalá-lo daqui.",
   "phase.fetch": "Baixando…",
-  "phase.check": "Procurando a versão mais recente…"
+  "phase.check": "Procurando a versão mais recente…",
+  "volume.use": "Salvar em ~/Android",
+  "volume.hint": "Downloads, fotos, vídeos, músicas e documentos que os apps Android salvam vão direto para ~/Android, sem cópias. Os apps Android com permissão para ver arquivos podem ler o que você colocar lá.",
+  "volume.stays": "O que já está em ~/Android continua lá: o Android mostra na pasta LordOS. Os arquivos novos ficam no armazenamento do próprio Android.",
+  "volume.title": "O Android salva no próprio armazenamento",
+  "volume.moving": "Movendo os arquivos do Android para ~/Android: {percent}%",
+  "volume.off.mapfail": "Este disco não pode emprestar suas pastas ao Android (pastas pessoais criptografadas ou de rede não podem), então os apps salvam no armazenamento do próprio Android.",
+  "volume.off.group": "O grupo da sua conta é compartilhado com outras contas deste computador, então os apps salvam no armazenamento do próprio Android.",
+  "volume.off.space": "Não há espaço livre suficiente para mover os arquivos do Android para ~/Android. Libere espaço e inicie o Android de novo.",
+  "volume.off.move": "Alguns arquivos do Android não puderam ser movidos para ~/Android; eles continuam no Android. Inicie o Android de novo para tentar outra vez.",
+  "volume.off.limit": "Há arquivos ou pastas demais para verificar, então os apps salvam no armazenamento do próprio Android. Tire alguns de ~/Android e inicie o Android de novo.",
+  "volume.off.refused": "Uma das pastas de ~/Android, como Download, não é uma pasta comum sua, então os apps salvam no armazenamento do próprio Android.",
+  "volume.off.firstboot": "Este foi o primeiro início do Android. Os apps salvam em ~/Android a partir do próximo.",
+  "volume.off.lost": "O Android reiniciou sozinho e, por enquanto, os apps salvam no armazenamento do próprio Android. Pare o Android e inicie-o de novo: os arquivos vão para ~/Android.",
+  "volume.off.gone": "Uma das pastas onde os apps Android salvam foi apagada ou movida. Pare o Android e inicie-o de novo para recuperá-la."
 }

@@ -48,6 +48,7 @@
   "settings.removeDataDetail": "Android se oprește, iar aplicațiile și datele lor se șterg definitiv: nu pot merge la Coș. Dosarul tău Android (~/Android) rămâne: poți șterge fișierele tale din el.",
   "settings.removeAllTitle": "Elimini complet Android?",
   "settings.removeAllDetail": "Android se oprește, aplicațiile și datele lor se șterg definitiv (nu pot merge la Coș) și sistemul Android este eliminat de pe acest computer. Dosarul tău Android (~/Android) rămâne: poți șterge fișierele tale din el.",
+  "settings.removeOwn": "Se șterge și ce au salvat aplicațiile doar în spațiul de stocare propriu al Android, în afara ~/Android.",
   "settings.cancel": "Anulează",
   "settings.removed": "Android a fost eliminat.",
   "settings.removing": "Se elimină Android…",
@@ -285,5 +286,19 @@
   "err.tooOld": "Fișierul oferit este mai vechi decât cel permis sau instalat, așa că nu va fi instalat.",
   "err.otherOrigin": "Această aplicație a fost instalată din altă sursă și se actualizează doar de acolo. Elimin-o mai întâi ca s-o instalezi de aici.",
   "phase.fetch": "Se descarcă…",
-  "phase.check": "Se caută cea mai nouă versiune…"
+  "phase.check": "Se caută cea mai nouă versiune…",
+  "volume.use": "Salvează în ~/Android",
+  "volume.hint": "Descărcările, fotografiile, videoclipurile, muzica și documentele salvate de aplicațiile Android ajung direct în ~/Android, fără copii. Aplicațiile Android care au voie să vadă fișierele pot citi ce pui acolo.",
+  "volume.stays": "Ce este deja în ~/Android rămâne acolo: Android îl arată în dosarul LordOS. Fișierele noi rămân în spațiul propriu al Android.",
+  "volume.title": "Android salvează în propriul spațiu de stocare",
+  "volume.moving": "Se mută fișierele Android în ~/Android: {percent}%",
+  "volume.off.mapfail": "Acest disc nu își poate împrumuta dosarele către Android (dosarele personale criptate sau din rețea nu pot), așa că aplicațiile salvează în spațiul de stocare propriu al Android.",
+  "volume.off.group": "Grupul contului tău este folosit și de alte conturi de pe acest computer, așa că aplicațiile salvează în spațiul de stocare propriu al Android.",
+  "volume.off.space": "Nu este destul spațiu liber pentru a muta fișierele Android în ~/Android. Eliberează spațiu, apoi pornește din nou Android.",
+  "volume.off.move": "Unele fișiere Android nu au putut fi mutate în ~/Android; ele sunt încă în Android. Pornește din nou Android pentru a reîncerca.",
+  "volume.off.limit": "Sunt prea multe fișiere sau dosare de verificat, așa că aplicațiile salvează în spațiul de stocare propriu al Android. Scoate câteva din ~/Android, apoi pornește din nou Android.",
+  "volume.off.refused": "Unul dintre dosarele din ~/Android, de exemplu Download, nu este un dosar obișnuit al tău, așa că aplicațiile salvează în spațiul de stocare propriu al Android.",
+  "volume.off.firstboot": "Aceasta a fost prima pornire a Android. Aplicațiile salvează în ~/Android de la următoarea.",
+  "volume.off.lost": "Android a repornit singur și deocamdată aplicațiile salvează în spațiul de stocare propriu al Android. Oprește Android și pornește-l din nou: fișierele ajung în ~/Android.",
+  "volume.off.gone": "Unul dintre dosarele în care salvează aplicațiile Android a fost șters sau mutat. Oprește Android și pornește-l din nou pentru a-l readuce."
 }

@@ -1088,6 +1088,7 @@
   "android.stopFailed": "Android durdurulamadı",
   "android.freezeFailed": "Android duraklatılamadı veya sürdürülemedi",
   "android.micFailed": "Android'in mikrofon ayarı değiştirilemedi",
+  "android.volumeFailed": "Android uygulamalarının nereye kaydettiği değiştirilemedi",
   "android.othersRunning": "Bu bilgisayardaki başka biri Android'i kullanıyor",
   "android.removeFailed": "Android'in verileri kaldırılamadı",
   "android.pkgBusy": "Başka bir program yazılım kuruyor veya kaldırıyor. Hiçbir şey kaldırılmadı: bittiğinde yeniden deneyin.",

@@ -1088,6 +1088,7 @@
   "android.stopFailed": "Android n’a pas pu être arrêté",
   "android.freezeFailed": "Android n’a pas pu être mis en pause ni repris",
   "android.micFailed": "Le réglage du micro d’Android n’a pas pu être changé",
+  "android.volumeFailed": "L’emplacement où les apps Android enregistrent n’a pas pu être changé",
   "android.othersRunning": "Une autre personne de cet ordinateur utilise Android",
   "android.removeFailed": "Les données d’Android n’ont pas pu être supprimées",
   "android.pkgBusy": "Un autre programme installe ou supprime des logiciels. Rien n’a été supprimé : réessayez quand il aura fini.",

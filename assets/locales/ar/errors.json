@@ -1092,6 +1092,7 @@
   "android.stopFailed": "تعذّر إيقاف Android",
   "android.freezeFailed": "تعذّر إيقاف Android مؤقتًا أو استئنافه",
   "android.micFailed": "تعذّر تغيير إعداد ميكروفون Android",
+  "android.volumeFailed": "تعذّر تغيير مكان حفظ تطبيقات Android",
   "android.othersRunning": "شخص آخر على هذا الحاسوب يستخدم Android",
   "android.removeFailed": "تعذّرت إزالة بيانات Android",
   "android.pkgBusy": "برنامج آخر يثبّت برامج أو يزيلها. لم يُزل أي شيء: حاول مجددًا عندما ينتهي.",

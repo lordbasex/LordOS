@@ -47,6 +47,7 @@
   "settings.removeDataDetail": "Android dayanır, tətbiqləri və məlumatları həmişəlik silinir: Zibil qutusuna gedə bilməzlər. Android qovluğunuz (~/Android) yerində qalır: içindəki fayllarınızı silə bilərsiniz.",
   "settings.removeAllTitle": "Android tamamilə silinsin?",
   "settings.removeAllDetail": "Android dayanır, tətbiqləri və məlumatları həmişəlik silinir (Zibil qutusuna gedə bilməzlər) və Android sistemi bu kompüterdən silinir. Android qovluğunuz (~/Android) yerində qalır: içindəki fayllarınızı silə bilərsiniz.",
+  "settings.removeOwn": "Tətbiqlərin yalnız Android-in öz yaddaşında, ~/Android qovluğundan kənarda saxladıqları da silinir.",
   "settings.cancel": "İmtina",
   "settings.removed": "Android silindi.",
   "settings.removing": "Android silinir…",
@@ -284,5 +285,19 @@
   "err.tooOld": "Təklif olunan fayl icazə veriləndən və ya quraşdırılandan köhnədir, ona görə quraşdırılmayacaq.",
   "err.otherOrigin": "Bu tətbiq başqa mənbədən quraşdırılıb və yalnız oradan yenilənir. Buradan quraşdırmaq üçün əvvəlcə onu silin.",
   "phase.fetch": "Endirilir…",
-  "phase.check": "Ən yeni versiya axtarılır…"
+  "phase.check": "Ən yeni versiya axtarılır…",
+  "volume.use": "~/Android qovluğunda saxla",
+  "volume.hint": "Android tətbiqlərinin saxladığı endirmələr, şəkillər, videolar, musiqi və sənədlər nüsxəsiz birbaşa ~/Android qovluğuna düşür. Faylları görməyə icazəsi olan Android tətbiqləri ora qoyduqlarınızı oxuya bilər.",
+  "volume.stays": "~/Android qovluğunda olanlar orada qalır: Android onları LordOS qovluğunda göstərir. Yeni fayllar Android-in öz yaddaşında saxlanır.",
+  "volume.title": "Android öz yaddaşında saxlayır",
+  "volume.moving": "Android faylları ~/Android qovluğuna köçürülür: {percent}%",
+  "volume.off.mapfail": "Bu disk qovluqlarını Android-ə verə bilmir (şifrələnmiş və şəbəkədəki ev qovluqları bunu edə bilmir), ona görə tətbiqlər Android-in öz yaddaşında saxlayır.",
+  "volume.off.group": "Hesabınızın qrupu bu kompüterdəki digər hesablarla ortaqdır, ona görə tətbiqlər Android-in öz yaddaşında saxlayır.",
+  "volume.off.space": "Android fayllarını ~/Android qovluğuna köçürmək üçün kifayət qədər boş yer yoxdur. Yer boşaldın, sonra Android-i yenidən başladın.",
+  "volume.off.move": "Bəzi Android faylları ~/Android qovluğuna köçürülə bilmədi; onlar hələ də Android-dədir. Bir daha cəhd etmək üçün Android-i yenidən başladın.",
+  "volume.off.limit": "Yoxlanacaq fayl və ya qovluq həddən artıq çoxdur, ona görə tətbiqlər Android-in öz yaddaşında saxlayır. Bir qismini ~/Android qovluğundan çıxarın, sonra Android-i yenidən başladın.",
+  "volume.off.refused": "~/Android içindəki qovluqlardan biri, məsələn Download, sizin adi qovluğunuz deyil, ona görə tətbiqlər Android-in öz yaddaşında saxlayır.",
+  "volume.off.firstboot": "Bu, Android-in ilk başlaması idi. Növbətidən etibarən tətbiqlər ~/Android qovluğunda saxlayır.",
+  "volume.off.lost": "Android özü yenidən başladı və hələlik tətbiqlər Android-in öz yaddaşında saxlayır. Android-i dayandırıb yenidən başladın: faylları ~/Android qovluğuna keçəcək.",
+  "volume.off.gone": "Android tətbiqlərinin saxladığı qovluqlardan biri silinib və ya köçürülüb. Onu geri qaytarmaq üçün Android-i dayandırıb yenidən başladın."
 }

@@ -1087,6 +1087,7 @@
   "android.stopFailed": "Android를 중지할 수 없습니다",
   "android.freezeFailed": "Android를 일시 정지하거나 다시 시작할 수 없습니다",
   "android.micFailed": "Android의 마이크 설정을 바꿀 수 없습니다",
+  "android.volumeFailed": "Android 앱의 저장 위치를 바꿀 수 없습니다",
   "android.othersRunning": "이 컴퓨터의 다른 사람이 Android를 사용 중입니다",
   "android.removeFailed": "Android의 데이터를 제거할 수 없습니다",
   "android.pkgBusy": "다른 프로그램이 소프트웨어를 설치하거나 제거하는 중입니다. 아무것도 제거되지 않았습니다. 끝나면 다시 시도하세요.",

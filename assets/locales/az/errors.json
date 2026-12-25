@@ -1088,6 +1088,7 @@
   "android.stopFailed": "Android dayandırıla bilmədi",
   "android.freezeFailed": "Android fasiləyə verilə və ya davam etdirilə bilmədi",
   "android.micFailed": "Android-in mikrofon ayarı dəyişdirilə bilmədi",
+  "android.volumeFailed": "Android tətbiqlərinin saxlama yeri dəyişdirilə bilmədi",
   "android.othersRunning": "Bu kompüterdə başqa bir şəxs Android-dən istifadə edir",
   "android.removeFailed": "Android-in məlumatları silinə bilmədi",
   "android.pkgBusy": "Başqa bir proqram proqram təminatı quraşdırır və ya silir. Heç nə silinmədi: o bitəndə yenidən cəhd edin.",

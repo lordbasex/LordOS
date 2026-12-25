@@ -1087,6 +1087,7 @@
   "android.stopFailed": "Không thể dừng Android",
   "android.freezeFailed": "Không thể tạm dừng hay tiếp tục Android",
   "android.micFailed": "Không thể đổi cài đặt micrô của Android",
+  "android.volumeFailed": "Không thể đổi nơi ứng dụng Android lưu tệp",
   "android.othersRunning": "Một người khác trên máy tính này đang dùng Android",
   "android.removeFailed": "Không thể gỡ dữ liệu Android",
   "android.pkgBusy": "Một chương trình khác đang cài hoặc gỡ phần mềm. Chưa gỡ gì cả: hãy thử lại khi nó xong.",

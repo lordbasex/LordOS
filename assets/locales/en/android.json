@@ -47,6 +47,7 @@
   "settings.removeDataDetail": "Android stops, and its apps and their data are deleted for good: they can't go to the Trash. Your Android folder (~/Android) stays: you can delete your files in it.",
   "settings.removeAllTitle": "Remove Android completely?",
   "settings.removeAllDetail": "Android stops, its apps and their data are deleted for good (they can't go to the Trash) and the Android system is removed from this computer. Your Android folder (~/Android) stays: you can delete your files in it.",
+  "settings.removeOwn": "What apps saved only in Android's own storage, outside ~/Android, is deleted too.",
   "settings.cancel": "Cancel",
   "settings.removed": "Android was removed.",
   "settings.removing": "Removing Android…",
@@ -284,5 +285,19 @@
   "err.tooOld": "The file offered is older than the one allowed or installed, so it won't be installed.",
   "err.otherOrigin": "This app was installed from another origin and updates only from there. Remove it first to install it from here.",
   "phase.fetch": "Downloading…",
-  "phase.check": "Looking for the latest version…"
+  "phase.check": "Looking for the latest version…",
+  "volume.use": "Save in ~/Android",
+  "volume.hint": "Downloads, photos, videos, music and documents that Android apps save go straight to ~/Android, without copies. Android apps allowed to see files can read what you put there.",
+  "volume.stays": "What is already in ~/Android stays there: Android shows it in its LordOS folder. New files stay in Android's own storage.",
+  "volume.title": "Android saves in its own storage",
+  "volume.moving": "Moving Android's files to ~/Android: {percent}%",
+  "volume.off.mapfail": "This disk can't lend its folders to Android (encrypted and network home folders can't), so apps save in Android's own storage.",
+  "volume.off.group": "Your account's group is shared with other accounts on this computer, so apps save in Android's own storage.",
+  "volume.off.space": "There isn't enough free space to move Android's files to ~/Android. Free up some space, then start Android again.",
+  "volume.off.move": "Some of Android's files couldn't be moved to ~/Android; they are still in Android. Start Android again to try once more.",
+  "volume.off.limit": "There are too many files or folders to check, so apps save in Android's own storage. Move some out of ~/Android, then start Android again.",
+  "volume.off.refused": "One of the folders in ~/Android, such as Download, isn't a plain folder of yours, so apps save in Android's own storage.",
+  "volume.off.firstboot": "This was Android's first start. Apps save in ~/Android from the next one.",
+  "volume.off.lost": "Android restarted by itself, and for now apps save in Android's own storage. Stop Android and start it again: their files move to ~/Android.",
+  "volume.off.gone": "One of the folders where Android apps save was deleted or moved. Stop Android and start it again to bring it back."
 }

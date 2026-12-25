@@ -46,6 +46,7 @@
   "settings.removeDataDetail": "Android berhenti, lalu aplikasinya dan datanya dihapus permanen: tidak bisa masuk Tempat Sampah. Folder Android Anda (~/Android) tetap ada: Anda bisa menghapus file Anda di dalamnya.",
   "settings.removeAllTitle": "Hapus Android sepenuhnya?",
   "settings.removeAllDetail": "Android berhenti, aplikasinya dan datanya dihapus permanen (tidak bisa masuk Tempat Sampah) dan sistem Android dihapus dari komputer ini. Folder Android Anda (~/Android) tetap ada: Anda bisa menghapus file Anda di dalamnya.",
+  "settings.removeOwn": "Yang disimpan app hanya di penyimpanan Android sendiri, di luar ~/Android, juga dihapus.",
   "settings.cancel": "Batal",
   "settings.removed": "Android sudah dihapus.",
   "settings.removing": "Menghapus Android…",
@@ -283,5 +284,19 @@
   "err.tooOld": "Berkas yang ditawarkan lebih lama dari yang diizinkan atau yang terpasang, jadi tidak akan dipasang.",
   "err.otherOrigin": "Aplikasi ini dipasang dari sumber lain dan hanya diperbarui dari sana. Hapus dulu untuk memasangnya dari sini.",
   "phase.fetch": "Mengunduh…",
-  "phase.check": "Mencari versi terbaru…"
+  "phase.check": "Mencari versi terbaru…",
+  "volume.use": "Simpan di ~/Android",
+  "volume.hint": "Unduhan, foto, video, musik, dan dokumen yang disimpan app Android langsung masuk ke ~/Android, tanpa salinan. App Android yang diizinkan melihat file dapat membaca apa yang Anda taruh di sana.",
+  "volume.stays": "Yang sudah ada di ~/Android tetap di sana: Android menampilkannya di folder LordOS. File baru tetap di penyimpanan Android sendiri.",
+  "volume.title": "Android menyimpan di penyimpanannya sendiri",
+  "volume.moving": "Memindahkan file Android ke ~/Android: {percent}%",
+  "volume.off.mapfail": "Disk ini tidak dapat meminjamkan foldernya ke Android (folder home terenkripsi dan di jaringan tidak bisa), jadi app menyimpan di penyimpanan Android sendiri.",
+  "volume.off.group": "Grup akun Anda dipakai bersama akun lain di komputer ini, jadi app menyimpan di penyimpanan Android sendiri.",
+  "volume.off.space": "Ruang kosong tidak cukup untuk memindahkan file Android ke ~/Android. Kosongkan sebagian ruang, lalu mulai Android lagi.",
+  "volume.off.move": "Beberapa file Android tidak dapat dipindahkan ke ~/Android; file itu masih ada di Android. Mulai Android lagi untuk mencoba sekali lagi.",
+  "volume.off.limit": "Terlalu banyak file atau folder untuk diperiksa, jadi app menyimpan di penyimpanan Android sendiri. Keluarkan sebagian dari ~/Android, lalu mulai Android lagi.",
+  "volume.off.refused": "Salah satu folder di ~/Android, misalnya Download, bukan folder biasa milik Anda, jadi app menyimpan di penyimpanan Android sendiri.",
+  "volume.off.firstboot": "Ini kali pertama Android dimulai. Mulai kali berikutnya, app menyimpan di ~/Android.",
+  "volume.off.lost": "Android memulai ulang sendiri, dan untuk sementara app menyimpan di penyimpanan Android sendiri. Hentikan Android lalu mulai lagi: filenya pindah ke ~/Android.",
+  "volume.off.gone": "Salah satu folder tempat app Android menyimpan telah dihapus atau dipindahkan. Hentikan Android lalu mulai lagi untuk mengembalikannya."
 }

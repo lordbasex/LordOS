@@ -1088,6 +1088,7 @@
   "android.stopFailed": "Android konnte nicht beendet werden",
   "android.freezeFailed": "Android konnte nicht pausiert oder fortgesetzt werden",
   "android.micFailed": "Androids Mikrofon-Einstellung konnte nicht geändert werden",
+  "android.volumeFailed": "Der Speicherort der Android-Apps konnte nicht geändert werden",
   "android.othersRunning": "Eine andere Person an diesem Computer benutzt Android",
   "android.removeFailed": "Androids Daten konnten nicht entfernt werden",
   "android.pkgBusy": "Ein anderes Programm installiert oder entfernt gerade Software. Es wurde nichts entfernt: Versuche es erneut, wenn es fertig ist.",

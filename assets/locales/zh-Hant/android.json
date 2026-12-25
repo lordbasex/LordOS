@@ -46,6 +46,7 @@
   "settings.removeDataDetail": "Android 將停止，其 App 及資料將被永久刪除：無法移到垃圾桶。你的 Android 資料夾（~/Android）會保留：你可以刪除其中你自己的檔案。",
   "settings.removeAllTitle": "要完全移除 Android 嗎？",
   "settings.removeAllDetail": "Android 將停止，其 App 及資料將被永久刪除（無法移到垃圾桶），並從這部電腦移除 Android 系統。你的 Android 資料夾（~/Android）會保留：你可以刪除其中你自己的檔案。",
+  "settings.removeOwn": "App 只儲存在 Android 自己的儲存空間、不在 ~/Android 裡的內容也會被刪除。",
   "settings.cancel": "取消",
   "settings.removed": "已移除 Android。",
   "settings.removing": "正在移除 Android…",
@@ -283,5 +284,19 @@
   "err.tooOld": "提供的檔案比允許的或已安裝的版本舊，因此不會安裝。",
   "err.otherOrigin": "此 App 是從其他來源安裝的，只能從那裡更新。要從這裡安裝，請先將它移除。",
   "phase.fetch": "正在下載…",
-  "phase.check": "正在尋找最新版本…"
+  "phase.check": "正在尋找最新版本…",
+  "volume.use": "儲存到 ~/Android",
+  "volume.hint": "Android App 儲存的下載項目、照片、影片、音樂和文件會直接進入 ~/Android，不會產生副本。獲准查看檔案的 Android App 可以讀取你放在那裡的內容。",
+  "volume.stays": "已在 ~/Android 中的內容會留在那裡，Android 會在其 LordOS 檔案夾中顯示。新檔案會留在 Android 自己的儲存空間。",
+  "volume.title": "Android 正儲存到自己的儲存空間",
+  "volume.moving": "正在將 Android 的檔案移到 ~/Android：{percent}%",
+  "volume.off.mapfail": "此磁碟無法將檔案夾借給 Android（加密或網路上的個人檔案夾不支援），因此 App 會儲存到 Android 自己的儲存空間。",
+  "volume.off.group": "你的帳號所屬群組與這部電腦上的其他帳號共用，因此 App 會儲存到 Android 自己的儲存空間。",
+  "volume.off.space": "可用空間不足，無法將 Android 的檔案移到 ~/Android。請騰出一些空間，然後重新啟動 Android。",
+  "volume.off.move": "Android 的部分檔案無法移到 ~/Android，它們仍在 Android 中。請重新啟動 Android 再試一次。",
+  "volume.off.limit": "需要檢查的檔案或檔案夾過多，因此 App 會儲存到 Android 自己的儲存空間。請將一部分移出 ~/Android，然後重新啟動 Android。",
+  "volume.off.refused": "~/Android 中的某個檔案夾（例如 Download）不是屬於你的一般檔案夾，因此 App 會儲存到 Android 自己的儲存空間。",
+  "volume.off.firstboot": "這是 Android 首次啟動。從下次啟動起，App 會儲存到 ~/Android。",
+  "volume.off.lost": "Android 自行重新啟動了，目前 App 儲存到 Android 自己的儲存空間。請停止 Android 再重新啟動：這些檔案會移到 ~/Android。",
+  "volume.off.gone": "Android App 用來儲存的某個檔案夾已被刪除或移走。請停止 Android 再重新啟動以恢復它。"
 }

@@ -205,6 +205,8 @@
   "android.thawed": "Android imeendelea",
   "android.micOn": "Android inaweza kutumia maikrofoni",
   "android.micOff": "Android haiwezi kutumia maikrofoni",
+  "android.volumeOn": "Programu za Android zitahifadhi katika ~/Android kuanzia Android itakapoanza tena",
+  "android.volumeOff": "Programu za Android zitahifadhi katika hifadhi ya Android yenyewe kuanzia itakapoanza tena",
   "android.removed": "Android imeondolewa",
   "android.microgOn": "microG imewashwa; inatumika Android inapoanza",
   "android.microgOff": "microG imezimwa; inatumika Android inapoanza",

@@ -1088,6 +1088,7 @@
   "android.stopFailed": "No s'ha pogut aturar Android",
   "android.freezeFailed": "No s'ha pogut posar en pausa ni reprendre Android",
   "android.micFailed": "No s'ha pogut canviar el micròfon d'Android",
+  "android.volumeFailed": "No s'ha pogut canviar on desen les aplicacions d'Android",
   "android.othersRunning": "Una altra persona d'aquest ordinador fa servir Android",
   "android.removeFailed": "No s'han pogut treure les dades d'Android",
   "android.pkgBusy": "Un altre programa està instal·lant o traient programari. No s'ha tret res: torna-ho a provar quan acabi.",

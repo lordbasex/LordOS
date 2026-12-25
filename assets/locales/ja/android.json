@@ -46,6 +46,7 @@
   "settings.removeDataDetail": "Android が停止し、アプリとそのデータは完全に消去されます（ゴミ箱には入りません）。Android フォルダ（~/Android）は残ります。中にある自分のファイルは削除できます。",
   "settings.removeAllTitle": "Android を完全に削除しますか？",
   "settings.removeAllDetail": "Android が停止し、アプリとそのデータは完全に消去され（ゴミ箱には入りません）、Android システムはこのコンピュータから削除されます。Android フォルダ（~/Android）は残ります。中にある自分のファイルは削除できます。",
+  "settings.removeOwn": "アプリがAndroid自身のストレージだけに保存し、~/Androidにないものも削除されます。",
   "settings.cancel": "キャンセル",
   "settings.removed": "Android を削除しました。",
   "settings.removing": "Android を削除中…",
@@ -283,5 +284,19 @@
   "err.tooOld": "提供されたファイルは許可されたもの、またはインストール済みのものより古いため、インストールされません。",
   "err.otherOrigin": "このアプリは別の入手元からインストールされ、そこからのみ更新されます。ここからインストールするには、先に削除してください。",
   "phase.fetch": "ダウンロード中…",
-  "phase.check": "最新バージョンを確認中…"
+  "phase.check": "最新バージョンを確認中…",
+  "volume.use": "~/Androidに保存",
+  "volume.hint": "Androidアプリが保存するダウンロード、写真、ビデオ、音楽、書類は、コピーを作らずそのまま~/Androidに入ります。ファイルを見ることを許可されたAndroidアプリは、そこに置いたものを読み取れます。",
+  "volume.stays": "すでに~/Androidにあるものはそのまま残り、AndroidではLordOSフォルダに表示されます。新しいファイルはAndroid自体のストレージに保存されます。",
+  "volume.title": "Androidは自身のストレージに保存しています",
+  "volume.moving": "Androidのファイルを~/Androidに移動中: {percent}%",
+  "volume.off.mapfail": "このディスクはフォルダをAndroidに貸せないため（暗号化されたホームフォルダやネットワーク上のホームフォルダではできません）、アプリはAndroid自身のストレージに保存します。",
+  "volume.off.group": "お使いのアカウントのグループがこのコンピュータのほかのアカウントと共有されているため、アプリはAndroid自身のストレージに保存します。",
+  "volume.off.space": "Androidのファイルを~/Androidに移動するための空き容量が足りません。空き容量を増やしてから、Androidをもう一度起動してください。",
+  "volume.off.move": "Androidの一部のファイルを~/Androidに移動できませんでした。ファイルはAndroidに残っています。もう一度試すには、Androidを起動し直してください。",
+  "volume.off.limit": "確認するファイルやフォルダが多すぎるため、アプリはAndroid自身のストレージに保存します。一部を~/Androidの外に移してから、Androidをもう一度起動してください。",
+  "volume.off.refused": "~/Android内のフォルダの1つ（Downloadなど）があなたの通常のフォルダではないため、アプリはAndroid自身のストレージに保存します。",
+  "volume.off.firstboot": "今回はAndroidの初回起動でした。次回の起動から、アプリは~/Androidに保存します。",
+  "volume.off.lost": "Androidが自動的に再起動したため、今のところアプリはAndroid自身のストレージに保存しています。Androidを停止してもう一度起動すると、ファイルは~/Androidに移動します。",
+  "volume.off.gone": "Androidアプリの保存先フォルダの1つが削除または移動されました。元に戻すには、Androidを停止してもう一度起動してください。"
 }

@@ -211,6 +211,28 @@ eq('notice from nothing', M.sharedNotice('', 'off limit'), { key: 'android.share
 eq('once per reason', M.sharedNotice('off limit', 'off limit'), null);
 eq('a new reason', M.sharedNotice('off limit', 'off mapfail'), { key: 'android.shared.off.mapfail' });
 eq('on: nothing', M.sharedNotice('off limit', 'on'), null);
+
+// ---- the folders Android apps save in (volume=, 2026-12-25) ----
+eq('volume: only its words', ['on', 'moving 0', 'moving 42', 'off choice', 'off gone', 'moving 07', 'moving 100', 'off', 'off x', 'ON', null, 3].map(M.androidVolumeOf),
+  ['on', 'moving 0', 'moving 42', 'off choice', 'off gone', '', '', '', '', '', '', '']);
+eq('volume: told once per reason', [M.volumeNotice('', 'off space', 'on'), M.volumeNotice('off space', 'off space', 'on'), M.volumeNotice('on', 'off gone', 'on')],
+  [{ key: 'android.volume.off.space', title: 'android.volume.title' }, null, { key: 'android.volume.off.gone', title: 'android.volume.title' }]);
+eq('volume: the switch, the first start and what ~/Android\'s own notice tells: not told', [M.volumeNotice('', 'off choice', 'on'), M.volumeNotice('', 'off firstboot', 'off firstboot'),
+  M.volumeNotice('on', 'off lost', 'off lost'), M.volumeNotice('', 'off mapfail', 'off mapfail'), M.volumeNotice('moving 3', 'on', 'on')], [null, null, null, null, null]);
+eq('volume: Settings\' note', [M.volumeNote({ st: { running: true, volume: 'moving 9' }, on: true }), M.volumeNote({ st: { running: true, volume: 'off move' }, on: true }),
+  M.volumeNote({ st: { running: true, volume: 'off move' }, on: false }), M.volumeNote({ st: { running: true, volume: 'off choice' }, on: true }),
+  M.volumeNote({ st: { running: false, volume: 'off move' }, on: true }), M.volumeNote()], [{ moving: 9 }, { key: 'android.volume.off.move' }, { key: 'android.volume.stays' }, null, null, null]);
+eq('volume: the restart is offered when the switch says something else', [['on', true], ['on', false], ['off choice', true], ['off choice', false], ['off space', true], ['moving 3', false], ['', false]]
+  .map(([volume, on]) => M.volumeRestartNeeded({ st: { running: true, volume }, on })), [false, true, true, false, false, false, false]);
+eq('volume: never in the start argument (root\'s record, android-volume)', [M.startArgOf({ volume: true }), M.startArgOf({ gpu: 'renderD129', volume: true, set: { tz: 'UTC' } })], ['', 'gpu=renderD129 tz=UTC']);
+{
+  // an app opened while the files are being moved: the wait goes on however long that takes, then counts from there
+  let w = M.launchWaitStart(0), r = null;
+  for (let t = 0; t <= 3600000; t += 60000) { r = M.launchWait(w, { running: true, ready: false, volume: 'moving 5' }, t, 90000); w = r.w; }
+  eq('volume: a launch waits for the move', r.verdict, 'wait');
+  eq('volume: and is given up as ever after it', [M.launchWait(w, { running: true, ready: false, volume: 'on' }, 3600000 + 60000, 90000).verdict,
+    M.launchWait(w, { running: true, ready: false, volume: 'on' }, 3600000 + 90000, 90000).verdict], ['wait', 'timeout']);
+}
 eq('readonly told', M.sharedNotice('on', 'on readonly'), { key: 'android.shared.readonly', title: 'android.shared.readonlyTitle' });
 eq('readonly once', M.sharedNotice('on readonly', 'on readonly'), null);
 // QA 2026-12-13 B4: Android's first start has no bind by design: its own calm notice, never the disk's
@@ -442,6 +464,7 @@ eq('busy: garbage', [M.storeJobsRunning(null), M.storeJobsRunning({ busy: 'yes' 
     }
     // (0.8.10.3) removing Android leaves ~/Android where it is (it holds the protected From LordOS), and the texts say so
     eq(`${lang}: the removal's texts name the folder that stays`, ['removeDataDetail', 'removeAllDetail', 'storageFooter'].filter((k) => !(cat[`settings.${k}`] || '').includes('~/Android')), []);
+    eq(`${lang}: and what doesn't stay`, (cat['settings.removeOwn'] || '').includes('~/Android') && !!cat['volume.use'] && M.VOLUME_OFF.every((k) => k === 'choice' || !!cat[`volume.off.${k}`]), true);
     eq(`${lang}: no old version keys`, ['full', 'lineage', 'build', 'android'].filter((k) => `version.${k}` in cat), []);
   }
 }

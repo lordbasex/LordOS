@@ -205,6 +205,8 @@
   "android.thawed": "Android se reanudó",
   "android.micOn": "Android puede usar el micrófono",
   "android.micOff": "Android no puede usar el micrófono",
+  "android.volumeOn": "Las apps de Android guardan en ~/Android a partir del próximo inicio de Android",
+  "android.volumeOff": "Las apps de Android guardan en el almacenamiento propio de Android a partir del próximo inicio",
   "android.removed": "Android se quitó",
   "android.microgOn": "microG está activado; se aplica cuando Android arranca",
   "android.microgOff": "microG está desactivado; se aplica cuando Android arranca",

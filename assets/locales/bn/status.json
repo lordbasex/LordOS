@@ -205,6 +205,8 @@
   "android.thawed": "Android আবার চালু হয়েছে",
   "android.micOn": "Android মাইক্রোফোন ব্যবহার করতে পারে",
   "android.micOff": "Android মাইক্রোফোন ব্যবহার করতে পারে না",
+  "android.volumeOn": "Android-এর পরের চালু হওয়া থেকে অ্যাপগুলো ~/Android-এ সংরক্ষণ করবে",
+  "android.volumeOff": "পরের চালু হওয়া থেকে অ্যাপগুলো Android-এর নিজস্ব স্টোরেজে সংরক্ষণ করবে",
   "android.removed": "Android সরানো হয়েছে",
   "android.microgOn": "microG চালু আছে; Android শুরু হলে এটি প্রযোজ্য হয়",
   "android.microgOff": "microG বন্ধ আছে; Android শুরু হলে এটি প্রযোজ্য হয়",

@@ -1088,6 +1088,7 @@
   "android.stopFailed": "Android kunde inte stoppas",
   "android.freezeFailed": "Android kunde inte pausas eller återupptas",
   "android.micFailed": "Androids mikrofoninställning kunde inte ändras",
+  "android.volumeFailed": "Det gick inte att ändra var Android-appar sparar",
   "android.othersRunning": "En annan person på datorn använder Android",
   "android.removeFailed": "Androids data kunde inte tas bort",
   "android.pkgBusy": "Ett annat program installerar eller tar bort programvara. Inget togs bort: försök igen när det är klart.",

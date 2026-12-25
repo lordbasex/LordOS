@@ -602,8 +602,13 @@ int fsops_waiting(const char *real) { return waits && waits(real); }
 int fsops_in_use(const char *real) { return in_use && in_use(real); }
 static int held(const char *real, char *err, size_t errlen) { if (!in_use || !in_use(real)) return 0; seterrno(err, errlen, errno = EBUSY); return 1; }
 
+/* a folder that has to stay where it is for now (its content may change and be copied): Android's save folders while it runs */
+static int (*pinned)(const char *real);
+void fsops_set_pinned(int (*fn)(const char *real)) { pinned = fn; }
+static int stays(const char *real, char *err, size_t errlen) { if (!pinned || !pinned(real)) return 0; seterrno(err, errlen, errno = EBUSY); return 1; }
+
 int fsops_rename(const char *from, const char *to, char *err, size_t errlen) {
-    if (held(from, err, errlen)) return -1;
+    if (held(from, err, errlen) || stays(from, err, errlen)) return -1;
     if (fsops_protected(from) || fsops_protected(to) || fsops_protected_below(from) || fsops_protected_below(to)) {
         seterr(err, errlen, "fs.protected");
         return -1;
@@ -677,6 +682,7 @@ int fsops_drop(const char *real) {
     /* the folder itself, not one a link leads to (a link on the way, ~/.cache on another disk, is the person's own) */
     if (lstat(real, &st)) return errno == ENOENT ? 0 : -1;
     if (!S_ISDIR(st.st_mode) || !realpath(real, r) || !fsops_allowed(r) || !strcmp(r, home) || !strcmp(r, media1) || !strcmp(r, media2) || fsops_protected(r) || fsops_protected_below(r)) { errno = EPERM; return -1; }
+    if (pinned && pinned(r)) { errno = EBUSY; return -1; }
     return rm_tree(r);
 }
 
@@ -1368,7 +1374,7 @@ static void *job_main(void *arg) {
 
 int fsjob_start(const char *src, const char *dst, int move, char *err, size_t errlen) {
     struct stat st;
-    if (held(src, err, errlen)) return -1;         /* a copy too: of a disk in use it may be broken */
+    if (held(src, err, errlen) || (move && stays(src, err, errlen))) return -1;         /* a copy too: of a disk in use it may be broken */
     if ((move && fsops_protected_below(src)) || fsops_protected_below(dst) || (move && fsops_vault(src)) || fsops_vault(dst)) { seterr(err, errlen, "fs.protected"); return -1; }
     /* a Cloud account or a network share (from the mount table, without touching the paths): the lstat calls go to
      * the job's thread (job_main), so a missing name's lookup never waits on the server here */
@@ -1485,6 +1491,7 @@ static void url_decode(const char *s, char *out, size_t n) {
  * failure errno says why. */
 static int trash_put(int dirfd, const char *from, const char *real, char *destout, size_t destn, char *err, size_t errlen) {
     if (fsops_protected_below(real) || fsops_vault(real)) { seterr(err, errlen, "fs.protected"); errno = EPERM; return -1; }
+    if (stays(real, err, errlen)) return -1;
     char dir[PATH_MAX], top[PATH_MAX];
     int rel;
     if (trash_dir_for(real, dir, sizeof dir, top, sizeof top, &rel) || mkdirs_trash(dir)) { seterr(err, errlen, "fs.noTrash"); errno = EIO; return -1; }

@@ -47,6 +47,7 @@
   "settings.removeDataDetail": "Android durur, uygulamaları ve verileri kalıcı olarak silinir: Çöp Kutusu'na gidemezler. Android klasörünüz (~/Android) kalır: içindeki dosyalarınızı silebilirsiniz.",
   "settings.removeAllTitle": "Android tamamen kaldırılsın mı?",
   "settings.removeAllDetail": "Android durur, uygulamaları ve verileri kalıcı olarak silinir (Çöp Kutusu'na gidemezler) ve Android sistemi bu bilgisayardan kaldırılır. Android klasörünüz (~/Android) kalır: içindeki dosyalarınızı silebilirsiniz.",
+  "settings.removeOwn": "Uygulamaların yalnızca Android'in kendi depolama alanına, ~/Android dışına kaydettikleri de silinir.",
   "settings.cancel": "İptal",
   "settings.removed": "Android kaldırıldı.",
   "settings.removing": "Android kaldırılıyor…",
@@ -284,5 +285,19 @@
   "err.tooOld": "Sunulan dosya izin verilenden veya kurulu olandan eski, bu yüzden kurulmayacak.",
   "err.otherOrigin": "Bu uygulama başka bir kaynaktan yüklendi ve yalnızca oradan güncellenir. Buradan yüklemek için önce kaldırın.",
   "phase.fetch": "İndiriliyor…",
-  "phase.check": "En yeni sürüm aranıyor…"
+  "phase.check": "En yeni sürüm aranıyor…",
+  "volume.use": "~/Android klasörüne kaydet",
+  "volume.hint": "Android uygulamalarının kaydettiği indirmeler, fotoğraflar, videolar, müzikler ve belgeler kopya olmadan doğrudan ~/Android klasörüne gider. Dosyaları görmesine izin verilen Android uygulamaları oraya koyduklarınızı okuyabilir.",
+  "volume.stays": "~/Android klasöründe olanlar orada kalır: Android bunları LordOS klasöründe gösterir. Yeni dosyalar Android'in kendi depolama alanında kalır.",
+  "volume.title": "Android kendi depolama alanına kaydediyor",
+  "volume.moving": "Android dosyaları ~/Android klasörüne taşınıyor: %{percent}",
+  "volume.off.mapfail": "Bu disk klasörlerini Android'e ödünç veremiyor (şifreli ve ağdaki ev klasörleri veremez), bu yüzden uygulamalar Android'in kendi depolama alanına kaydediyor.",
+  "volume.off.group": "Hesabınızın grubu bu bilgisayardaki başka hesaplarla ortak, bu yüzden uygulamalar Android'in kendi depolama alanına kaydediyor.",
+  "volume.off.space": "Android dosyalarını ~/Android klasörüne taşımak için yeterli boş alan yok. Yer açın, sonra Android'i yeniden başlatın.",
+  "volume.off.move": "Bazı Android dosyaları ~/Android klasörüne taşınamadı; hâlâ Android'deler. Bir kez daha denemek için Android'i yeniden başlatın.",
+  "volume.off.limit": "Denetlenecek çok fazla dosya veya klasör var, bu yüzden uygulamalar Android'in kendi depolama alanına kaydediyor. Bir kısmını ~/Android klasöründen çıkarın, sonra Android'i yeniden başlatın.",
+  "volume.off.refused": "~/Android içindeki klasörlerden biri, örneğin Download, size ait sıradan bir klasör değil, bu yüzden uygulamalar Android'in kendi depolama alanına kaydediyor.",
+  "volume.off.firstboot": "Bu, Android'in ilk başlatılışıydı. Uygulamalar bir sonrakinden itibaren ~/Android klasörüne kaydeder.",
+  "volume.off.lost": "Android kendiliğinden yeniden başladı ve şimdilik uygulamalar Android'in kendi depolama alanına kaydediyor. Android'i durdurup yeniden başlatın: dosyaları ~/Android klasörüne taşınır.",
+  "volume.off.gone": "Android uygulamalarının kaydettiği klasörlerden biri silindi veya taşındı. Geri getirmek için Android'i durdurup yeniden başlatın."
 }

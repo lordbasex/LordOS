@@ -205,6 +205,8 @@
   "android.thawed": "Android دوبارہ چل پڑا",
   "android.micOn": "Android مائیکروفون استعمال کر سکتا ہے",
   "android.micOff": "Android مائیکروفون استعمال نہیں کر سکتا",
+  "android.volumeOn": "Android کے اگلے آغاز سے ایپس ~/Android میں محفوظ کریں گی",
+  "android.volumeOff": "اگلے آغاز سے ایپس Android کی اپنی اسٹوریج میں محفوظ کریں گی",
   "android.removed": "Android ہٹا دیا گیا",
   "android.microgOn": "microG آن ہے؛ یہ Android شروع ہونے پر لاگو ہوتا ہے",
   "android.microgOff": "microG آف ہے؛ یہ Android شروع ہونے پر لاگو ہوتا ہے",
