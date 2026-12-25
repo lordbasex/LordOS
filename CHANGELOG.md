@@ -157,6 +157,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   as if they were still in sync. Green is now only for what is kept; a copy that can be freed at any time has a grey check.
   - When you stop keeping a file or a folder, LordOS says that its copies are still here, with their size, and offers Free Up Space
     or Not Now: in Files' menu, in Get Info and in Settings → Cloud. Nothing is freed unless you say so.
+  - "Keep on This Computer" stays checked while something in a kept folder goes up or comes down. It looked unchecked, and a click
+    kept the folder again instead of letting it go.
+  - Stop keeping something that is inside a kept folder did nothing and said nothing. LordOS now says that the folder keeps it, and
+    offers to stop keeping the folder.
+  - A file whose local record can't be read isn't freed by LordOS, and it says so: "Needs attention" instead of "In the cloud", and Get Info
+    says why and what to do: save a copy elsewhere if you changed it, since this one can be lost when the computer restarts.
 
 - **Files: Refresh (#602).** A ↻ next to New Folder, Refresh in the View menu and in the menu of the empty space, ❖R, Ctrl+R and F5 list
   the folder again now, with the unfolded ones; the selection and the scroll stay. For what another computer has just put in a network
@@ -329,7 +335,6 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     what it waits for if that takes long. A style's own bar says the same.
   - On a disk that is plugged in, a copy stays within a few megabytes of it, so a cancel takes seconds. The computer's own disks work as before.
   - **Files with holes** (safes, raw disk images) keep them where the disk can: 100 GB that hold 7 are 7 to write, not 100.
-  For styles that draw Files' items themselves: the view model's `follow` says where the keys went (docs/THEMES-GUIDE.md).
   - **A copy that can't work is refused before it starts**, saying why: a file of 4 GB or more on a FAT32 disk, by its name, or not
     enough room, with the sizes. It used to fail in the middle, minutes later.
   - **An error stays on screen until you put it away.** It was one line for 4 seconds, and none at all while another copy ran.

@@ -106,6 +106,7 @@
   "cloud.startFailed": "De clouddienst kon niet starten",
   "cloud.tooMany": "Er zijn al 32 cloudaccounts",
   "cloud.transferFailed": "De laatste upload of download van dit bestand is mislukt",
+  "cloud.recordUnread": "LordOS kan de registratie van dit bestand niet lezen en weet niet of je wijzigingen zijn geüpload. Deze kopie kan verloren gaan als de computer opnieuw opstart. Heb je het bestand gewijzigd, bewaar dan een kopie in een andere map",
   "cloud.unsupported": "Deze aanbieder heeft geen links: gebruik Open op website",
   "cloud.cancelled": "Geannuleerd",
   "cloud.deleteFailed": "Het kon niet in de cloud worden verwijderd",

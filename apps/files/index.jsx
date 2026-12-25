@@ -10,7 +10,7 @@ import {
   wayland, linuxAppFor, shortAppName, unmountedDisks, diskRelease, statusText, useSidebar, SidebarToggle, SidebarOverlay,
   ConfirmDialog, Checkbox, Spinner, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned, useSkinDraws,
   keyFocused, FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, nameSortKey, canShareWithAndroid, AndroidShareSheet, trashMenuItems, countTrash, handsEvent, handsNews, handsForget,
-  DenyView, unkeptText, freeUp, safes, safesAvailable, safeRefusesAgent, useSafes, useKnownSafes, forgetSafe, forgetSafes, safeMoved, safeModel, useSafeSpace, SafeSheets, SafeSideMeter, fileSizeText, spaceText, safeMenu,
+  DenyView, unkeptText, keptWithText, freeUp, safes, safesAvailable, safeRefusesAgent, useSafes, useKnownSafes, forgetSafe, forgetSafes, safeMoved, safeModel, useSafeSpace, SafeSheets, SafeSideMeter, fileSizeText, spaceText, safeMenu,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TAG_COLORS, TrashGlyph, DriveGlyph, LockGlyph, SafeGlyph, EntryIcon, NewFolderGlyph, PlaceIcon, folderKindAt } from './glyphs.jsx';
@@ -870,6 +870,9 @@ export default function Files() {
   // no longer kept, its copies still here: freed now if the person says so; Enter leaves them (#598)
   const askFreeUp = (off) => setConfirm({ text: tr('cloud.unkept.title'), detail: unkeptText(off), ok: tr('cloud.freeUp'), cancel: tr('cloud.unkept.notNow'), cautious: true,
     run: () => setMsg(freeUp(off.paths)) });
+  // still kept, through a folder above: said, and that folder is no longer kept if the person says so
+  const askKeptWith = (acc, above) => { const said = keptWithText(acc, above); setConfirm({ text: said.title, detail: said.body, ok: tr('cloud.stopKeeping'), cautious: true,
+    run: () => { const off = cloudModel.unkept(acc, above); cloud.unkeep(above); if (off) askFreeUp(off); } }); };
   const askRestoreAll = () => setConfirm({ text: tr('files.confirm.restoreAll'), detail: tr('files.confirm.restoreAllDetail'), ok: tr('files.menu.restore'),
     run: () => { let ids = []; try { ids = fs.trashList().map((x) => x.id); } catch (e) { report(e); } restore(ids); } });
   const restore = async (paths = selPaths) => {
@@ -1301,7 +1304,7 @@ export default function Files() {
       ...(!e.dir && (openers.length || hints.length) ? [{ label: tr('files.menu.openWith'), submenu: openWithItems(e, openers) }] : []),
       // pictures: ✨ Alma (Enhance image ×4) and Quick actions (wallpaper, rotate); apps/files/imageactions.js
       ...(() => { const ir = !e.arc && !e.trash ? imageMenuItems(list, { writable: !!wDir, say: setMsg, changed: bump }) : []; return ir.length ? ['-', ...ir] : []; })(),
-      ...(() => { const ci = cloudMenuItems(list, cf, { onShare: setSharing, onMsg: setMsg, onUnkept: askFreeUp }); return ci.length ? ['-', ...ci] : []; })(),
+      ...(() => { const ci = cloudMenuItems(list, cf, { onShare: setSharing, onMsg: setMsg, onUnkept: askFreeUp, onKeptWith: askKeptWith }); return ci.length ? ['-', ...ci] : []; })(),
       // files to an Android app's own share screen (copies made by lord-server; sdk/androidsharepick.jsx); the person's only
       ...(canShareWithAndroid(list, launcherApps) ? [{ label: tr('files.androidShare.menu'), handsDeny: 'never', onClick: () => setDroidShare(paths) }] : []),
       '-',

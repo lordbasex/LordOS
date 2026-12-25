@@ -106,6 +106,7 @@
   "cloud.startFailed": "Layanan cloud tidak dapat dimulai",
   "cloud.tooMany": "Sudah ada 32 akun cloud",
   "cloud.transferFailed": "Unggahan atau unduhan terakhir berkas ini gagal",
+  "cloud.recordUnread": "LordOS tidak dapat membaca catatan berkas ini, jadi tidak tahu apakah perubahan Anda sudah diunggah. Salinan ini bisa hilang saat komputer dimulai ulang. Jika Anda mengubah berkas ini, simpan salinannya di folder lain",
   "cloud.unsupported": "Penyedia ini tidak memiliki tautan: gunakan Buka di Situs Web",
   "cloud.cancelled": "Dibatalkan",
   "cloud.deleteFailed": "Tidak dapat dihapus di cloud",

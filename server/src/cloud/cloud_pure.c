@@ -838,11 +838,14 @@ int cloud_meta_parse(const char *json, size_t len, CloudMeta *m) {
     return r;
 }
 
+int cloud_unread(long long mtime, long long now) { return now >= mtime && now - mtime < 10 ? CLOUD_UNREAD_NOW : CLOUD_UNREAD_STUCK; }
+
 const char *cloud_file_status(const CloudMeta *m, const CloudLive *l, double *pct) {
     *pct = -1;
     if (l->error) return "error";
     if (l->uploading) { *pct = l->up_pct; return "up"; }
-    if (l->queued || (m && m->dirty)) { *pct = 0; return "up"; }
+    if (l->queued || (m && m->dirty) || l->unread == CLOUD_UNREAD_NOW) { *pct = 0; return "up"; }
+    if (l->unread) return "error";
     if (l->downloading) { *pct = l->down_pct; return "down"; }
     int whole = m && m->cached >= m->size;
     if (whole) return l->kept ? "kept" : "here";
@@ -855,12 +858,13 @@ const char *cloud_file_status(const CloudMeta *m, const CloudLive *l, double *pc
 
 int cloud_evict_why(const CloudCand *c) {
     if (c->kept) return CE_KEPT;
-    if (c->dirty || c->queued) return CE_PENDING;
+    if (c->unread == CLOUD_UNREAD_STUCK && !c->queued) return CE_UNREAD;
+    if (c->dirty || c->queued || c->unread) return CE_PENDING;
     if (c->open) return CE_OPEN;
     return CE_OK;
 }
 
-const char *cloud_skip_name(int why) { return why == CE_OPEN ? "open" : why == CE_PENDING ? "pending" : why == CE_KEPT ? "kept" : ""; }
+const char *cloud_skip_name(int why) { return why == CE_OPEN ? "open" : why == CE_PENDING ? "pending" : why == CE_KEPT ? "kept" : why == CE_UNREAD ? "unread" : ""; }
 
 int cloud_evict_lru(const CloudCand *c, int n, long long need, int *pick) {
     int k = 0;

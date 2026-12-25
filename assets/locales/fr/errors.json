@@ -106,6 +106,7 @@
   "cloud.startFailed": "Impossible de démarrer le service de nuage",
   "cloud.tooMany": "Il y a déjà 32 comptes en nuage",
   "cloud.transferFailed": "Le dernier envoi ou téléchargement de ce fichier a échoué",
+  "cloud.recordUnread": "LordOS ne peut pas lire son enregistrement de ce fichier et ne sait pas si vos modifications ont été envoyées. Cette copie peut être perdue au redémarrage de l’ordinateur. Si vous avez modifié le fichier, enregistrez-en une copie dans un autre dossier",
   "cloud.unsupported": "Ce fournisseur n’a pas de liens : utilisez Ouvrir sur le site web",
   "cloud.cancelled": "Annulé",
   "cloud.deleteFailed": "Impossible de le supprimer dans le nuage",

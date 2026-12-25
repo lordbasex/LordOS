@@ -106,6 +106,7 @@
   "cloud.startFailed": "Nie udało się uruchomić usługi chmury",
   "cloud.tooMany": "Istnieją już 32 konta w chmurze",
   "cloud.transferFailed": "Ostatnie wysyłanie lub pobieranie tego pliku nie powiodło się",
+  "cloud.recordUnread": "LordOS nie może odczytać zapisu tego pliku i nie wie, czy zmiany zostały wysłane. Ta kopia może przepaść po ponownym uruchomieniu komputera. Jeśli plik był zmieniany, zapisz jego kopię w innym folderze",
   "cloud.unsupported": "Ten dostawca nie obsługuje linków: użyj Otwórz w witrynie",
   "cloud.cancelled": "Anulowano",
   "cloud.deleteFailed": "Nie udało się usunąć tego w chmurze",

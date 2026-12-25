@@ -106,6 +106,7 @@
   "cloud.startFailed": "Der Cloud-Dienst konnte nicht starten",
   "cloud.tooMany": "Es gibt bereits 32 Cloud-Konten",
   "cloud.transferFailed": "Das letzte Hoch- oder Herunterladen dieser Datei ist fehlgeschlagen",
+  "cloud.recordUnread": "LordOS kann seinen Eintrag zu dieser Datei nicht lesen und weiß nicht, ob deine Änderungen hochgeladen wurden. Diese Kopie kann beim Neustart des Computers verloren gehen. Wenn du die Datei geändert hast, sichere eine Kopie in einem anderen Ordner",
   "cloud.unsupported": "Dieser Anbieter hat keine Links: Verwende „Auf Website öffnen“",
   "cloud.cancelled": "Abgebrochen",
   "cloud.deleteFailed": "Es konnte in der Cloud nicht gelöscht werden",

@@ -144,6 +144,13 @@ eq('labels', M.statusGlyph({ st: 'kept' }).key, 'cloud.status.kept');
   eq('many: no link items', ids(M.cloudMenu([{ st: 'here' }, { st: 'cloud' }], { single: false, linksSupported: true, website: true })), 'keep free');
   eq('unknown status counts as not kept', ids(M.cloudMenu([{}], {})), 'keep free');
   eq('nothing selected', M.cloudMenu([], {}), []);
+  // kept is the account's own list, not the status: something in a kept folder going up or down leaves it checked
+  eq('kept while it goes up or comes down: still checked', [ids(M.cloudMenu([{ st: 'up', dir: true, kept: true }], {})), ids(M.cloudMenu([{ st: 'down', kept: true }], {})), ids(M.cloudMenu([{ st: 'error', kept: true }], {}))], ['keep+ free', 'keep+ free', 'keep+ free']);
+  eq('not kept, whatever moves', ids(M.cloudMenu([{ st: 'up', kept: false }, { st: 'up', kept: true }], {})), 'keep free');
+  const k = acc('1', 'Drive', { kept: [`${H}/Cloud/Drive/Work`, `${H}/Cloud/Drive/Work/2026`] }), W = `${H}/Cloud/Drive/Work`;
+  eq('isKept: itself, through a folder above, and not by a name that starts the same', [W, `${W}/a.txt`, `${W}/2026/x`, `${W}er/a`, `${H}/Cloud/Drive`].map((p) => M.isKept(k, p)), [true, true, true, false, false]);
+  eq('keptAbove: the folders that go on keeping it, outermost first', [M.keptAbove(k, [`${W}/2026/x`]), M.keptAbove(k, [`${W}/2026`]), M.keptAbove(k, [W]), M.keptAbove(k, [`${H}/Cloud/Drive/other`]), M.keptAbove(null, [W])],
+    [[W, `${W}/2026`], [W], [], [], []]);
 }
 
 // ---- Files' sidebar ----
