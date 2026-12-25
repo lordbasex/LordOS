@@ -1,0 +1,1153 @@
+{
+  "format": "lordos-hwreport",
+  "version": 1,
+  "createdAt": "2026-12-25",
+  "source": "community",
+  "lordos": "0.8.10.4-beta",
+  "live": false,
+  "system": {
+    "machine": {
+      "vendor": "TUXEDO",
+      "product": "TUXEDO InfinityBook Pro AMD Gen10",
+      "version": "Standard",
+      "boardVendor": "NB02",
+      "boardName": "XxKK4NAx_XxSP4NAx",
+      "chassis": "laptop",
+      "model": "",
+      "biosVendor": "American Megatrends International, LLC.",
+      "biosVersion": "N.1.22A22",
+      "biosDate": "06/18/2026",
+      "firmware": "uefi",
+      "secureBoot": false,
+      "virtualization": ""
+    },
+    "cpu": {
+      "model": "AMD Ryzen AI 9 HX 370 w/ Radeon 890M",
+      "vendor": "AuthenticAMD",
+      "arch": "x86_64",
+      "sockets": 1,
+      "cores": 12,
+      "threads": 24,
+      "minMHz": 599,
+      "maxMHz": 4367,
+      "governor": "powersave",
+      "l1dKB": 48,
+      "l1iKB": 32,
+      "l2KB": 1024,
+      "l3KB": 16384
+    },
+    "memory": {
+      "totalKB": 64935144,
+      "swapKB": 16777208,
+      "zram": [
+        {
+          "sizeKB": 8388608,
+          "algorithm": "zstd"
+        }
+      ]
+    },
+    "gpus": [
+      {
+        "bus": "pci",
+        "vendorId": "1002",
+        "deviceId": "150e",
+        "vendor": "Advanced Micro Devices, Inc. [AMD/ATI]",
+        "device": "Strix [Radeon 880M / 890M]",
+        "driver": "amdgpu",
+        "bootVga": false,
+        "renderNode": true,
+        "connectors": 9,
+        "connected": 1
+      }
+    ],
+    "displays": [
+      {
+        "connector": "eDP-1",
+        "enabled": true,
+        "name": "MNE007ZA3-2",
+        "manufacturer": "CSW",
+        "product": "1431",
+        "year": 2023,
+        "widthCm": 30,
+        "heightCm": 19,
+        "diagonalTenths": 140,
+        "nativeWidth": 2880,
+        "nativeHeight": 1800,
+        "mode": "2880x1800"
+      }
+    ],
+    "storage": [
+      {
+        "model": "CT2000P3PSSD8",
+        "vendor": "",
+        "bytes": 2000398934016,
+        "rotational": false,
+        "removable": false,
+        "transport": "nvme",
+        "link": "16.0 GT/s PCIe x4"
+      },
+      {
+        "model": "CT1000P1SSD8",
+        "vendor": "",
+        "bytes": 1000204886016,
+        "rotational": false,
+        "removable": false,
+        "transport": "nvme",
+        "link": "8.0 GT/s PCIe x4"
+      }
+    ],
+    "pci": [
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "1507",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Strix Halo Root Complex",
+        "driver": ""
+      },
+      {
+        "class": "080600",
+        "className": "IOMMU",
+        "vendorId": "1022",
+        "deviceId": "1508",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Strix Halo IOMMU",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "1509",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Strix Halo Dummy Host Bridge",
+        "driver": ""
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "1022",
+        "deviceId": "150a",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Strix Halo PCIe USB4 Bridge",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "1509",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Strix Halo Dummy Host Bridge",
+        "driver": ""
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "1022",
+        "deviceId": "150b",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Strix Halo GPP Bridge",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "1022",
+        "deviceId": "150b",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Strix Halo GPP Bridge",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "1022",
+        "deviceId": "150b",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Strix Halo GPP Bridge",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "1022",
+        "deviceId": "150b",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Strix Halo GPP Bridge",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "1509",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Strix Halo Dummy Host Bridge",
+        "driver": ""
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "1022",
+        "deviceId": "150b",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Strix Halo GPP Bridge",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "1509",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Strix Halo Dummy Host Bridge",
+        "driver": ""
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "1022",
+        "deviceId": "150c",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Strix Halo Internal GPP Bridge to Bus [C:A]",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "1022",
+        "deviceId": "150c",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Strix Halo Internal GPP Bridge to Bus [C:A]",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "1022",
+        "deviceId": "150c",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Strix Halo Internal GPP Bridge to Bus [C:A]",
+        "driver": "pcieport"
+      },
+      {
+        "class": "0c0500",
+        "className": "SMBus",
+        "vendorId": "1022",
+        "deviceId": "790b",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "FCH SMBus Controller",
+        "driver": "piix4_smbus"
+      },
+      {
+        "class": "060100",
+        "className": "ISA bridge",
+        "vendorId": "1022",
+        "deviceId": "790e",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "FCH LPC Bridge",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "16f8",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix Data Fabric; Function 0",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "16f9",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix Data Fabric; Function 1",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "16fa",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix Data Fabric; Function 2",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "16fb",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix Data Fabric; Function 3",
+        "driver": "k10temp"
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "16fc",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix Data Fabric; Function 4",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "16fd",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix Data Fabric; Function 5",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "16fe",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix Data Fabric; Function 6",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "16ff",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix Data Fabric; Function 7",
+        "driver": ""
+      },
+      {
+        "class": "010802",
+        "className": "Non-Volatile memory controller",
+        "vendorId": "c0a9",
+        "deviceId": "5421",
+        "vendor": "Micron/Crucial Technology",
+        "device": "P3 Plus NVMe PCIe SSD (DRAM-less)",
+        "driver": "nvme"
+      },
+      {
+        "class": "080501",
+        "className": "SD Host controller",
+        "vendorId": "17a0",
+        "deviceId": "9767",
+        "vendor": "Genesys Logic, Inc",
+        "device": "GL9767 SD Host Controller",
+        "driver": "sdhci-pci"
+      },
+      {
+        "class": "028000",
+        "className": "Network controller",
+        "vendorId": "8086",
+        "deviceId": "2725",
+        "vendor": "Intel Corporation",
+        "device": "Wi-Fi 6E(802.11ax) AX210/AX1675* 2x2 [Typhoon Peak]",
+        "driver": "iwlwifi"
+      },
+      {
+        "class": "020000",
+        "className": "Ethernet controller",
+        "vendorId": "1f0a",
+        "deviceId": "6801",
+        "vendor": "Motorcomm Microelectronics.",
+        "device": "YT6801 Gigabit Ethernet Controller",
+        "driver": ""
+      },
+      {
+        "class": "010802",
+        "className": "Non-Volatile memory controller",
+        "vendorId": "c0a9",
+        "deviceId": "2263",
+        "vendor": "Micron/Crucial Technology",
+        "device": "P1 NVMe PCIe SSD[Frampton]",
+        "driver": "nvme"
+      },
+      {
+        "class": "038000",
+        "className": "Display controller",
+        "vendorId": "1002",
+        "deviceId": "150e",
+        "vendor": "Advanced Micro Devices, Inc. [AMD/ATI]",
+        "device": "Strix [Radeon 880M / 890M]",
+        "driver": "amdgpu"
+      },
+      {
+        "class": "040300",
+        "className": "Audio device",
+        "vendorId": "1002",
+        "deviceId": "1640",
+        "vendor": "Advanced Micro Devices, Inc. [AMD/ATI]",
+        "device": "Radeon High Definition Audio Controller [Rembrandt/Strix]",
+        "driver": "snd_hda_intel"
+      },
+      {
+        "class": "108000",
+        "className": "Encryption controller",
+        "vendorId": "1022",
+        "deviceId": "17e0",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Krackan/Strix Halo CCP/ASP",
+        "driver": "ccp"
+      },
+      {
+        "class": "0c0330",
+        "className": "USB controller",
+        "vendorId": "1022",
+        "deviceId": "151e",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "",
+        "driver": "xhci_hcd"
+      },
+      {
+        "class": "048000",
+        "className": "Multimedia controller",
+        "vendorId": "1022",
+        "deviceId": "15e2",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Audio Coprocessor",
+        "driver": "snd_acp_pci"
+      },
+      {
+        "class": "040300",
+        "className": "Audio device",
+        "vendorId": "1022",
+        "deviceId": "15e3",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Family 17h/19h/1ah HD Audio Controller",
+        "driver": "snd_hda_intel"
+      },
+      {
+        "class": "130000",
+        "className": "Non-Essential Instrumentation",
+        "vendorId": "1022",
+        "deviceId": "150d",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Strix Halo PCIe Dummy Function",
+        "driver": ""
+      },
+      {
+        "class": "118000",
+        "className": "Signal processing controller",
+        "vendorId": "1022",
+        "deviceId": "17f0",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Strix/Krackan/Strix Halo Neural Processing Unit",
+        "driver": ""
+      },
+      {
+        "class": "0c0330",
+        "className": "USB controller",
+        "vendorId": "1022",
+        "deviceId": "151f",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "",
+        "driver": "xhci_hcd"
+      },
+      {
+        "class": "0c0330",
+        "className": "USB controller",
+        "vendorId": "1022",
+        "deviceId": "151a",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "",
+        "driver": "xhci_hcd"
+      },
+      {
+        "class": "0c0330",
+        "className": "USB controller",
+        "vendorId": "1022",
+        "deviceId": "151b",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "",
+        "driver": "xhci_hcd"
+      },
+      {
+        "class": "0c0340",
+        "className": "USB controller",
+        "vendorId": "1022",
+        "deviceId": "151d",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "USB4 Router 1",
+        "driver": "thunderbolt"
+      }
+    ],
+    "usb": [
+      {
+        "vendorId": "2b7e",
+        "productId": "c906",
+        "vendor": "",
+        "product": "",
+        "class": "ef",
+        "speedMbps": 480,
+        "driver": "uvcvideo"
+      },
+      {
+        "vendorId": "05e3",
+        "productId": "0610",
+        "vendor": "",
+        "product": "",
+        "class": "09",
+        "speedMbps": 480,
+        "driver": "hub"
+      },
+      {
+        "vendorId": "8087",
+        "productId": "0032",
+        "vendor": "",
+        "product": "",
+        "class": "e0",
+        "speedMbps": 12,
+        "driver": "btusb"
+      },
+      {
+        "vendorId": "05e3",
+        "productId": "0620",
+        "vendor": "",
+        "product": "",
+        "class": "09",
+        "speedMbps": 5000,
+        "driver": "hub"
+      }
+    ],
+    "network": [
+      {
+        "kind": "wifi",
+        "driver": "iwlwifi",
+        "up": true,
+        "speedMbps": null
+      }
+    ],
+    "audio": [
+      "HD-Audio Generic",
+      "HD-Audio Generic",
+      "acp-pdm-mach"
+    ],
+    "bluetooth": [
+      {
+        "driver": "btusb"
+      }
+    ],
+    "power": [
+      {
+        "kind": "ac",
+        "vendor": "",
+        "model": "",
+        "technology": "",
+        "status": "",
+        "capacity": null,
+        "health": null,
+        "online": 1
+      },
+      {
+        "kind": "battery",
+        "vendor": "OEM",
+        "model": "standard",
+        "technology": "Li-ion",
+        "status": "Full",
+        "capacity": 100,
+        "health": 94,
+        "online": null
+      },
+      {
+        "kind": "usb",
+        "vendor": "",
+        "model": "",
+        "technology": "",
+        "status": "",
+        "capacity": null,
+        "health": null,
+        "online": 1
+      },
+      {
+        "kind": "usb",
+        "vendor": "",
+        "model": "",
+        "technology": "",
+        "status": "",
+        "capacity": null,
+        "health": null,
+        "online": 0
+      }
+    ],
+    "thermal": [
+      {
+        "sensor": "acpitz",
+        "milliC": 46000,
+        "fans": 0
+      },
+      {
+        "sensor": "acpitz",
+        "milliC": 46000,
+        "fans": 0
+      },
+      {
+        "sensor": "iwlwifi_1",
+        "milliC": 28000,
+        "fans": 0
+      },
+      {
+        "sensor": "acpitz",
+        "milliC": 46000,
+        "fans": 0
+      },
+      {
+        "sensor": "BAT0",
+        "milliC": null,
+        "fans": 0
+      },
+      {
+        "sensor": "nvme",
+        "milliC": 32850,
+        "fans": 0
+      },
+      {
+        "sensor": "nvme",
+        "milliC": 31850,
+        "fans": 0
+      },
+      {
+        "sensor": "ucsi_source_psy_USBC000:001",
+        "milliC": null,
+        "fans": 0
+      },
+      {
+        "sensor": "amdgpu",
+        "milliC": 43000,
+        "fans": 0
+      },
+      {
+        "sensor": "AC0",
+        "milliC": null,
+        "fans": 0
+      },
+      {
+        "sensor": "k10temp",
+        "milliC": 45250,
+        "fans": 0
+      },
+      {
+        "sensor": "spd5118",
+        "milliC": 47750,
+        "fans": 0
+      },
+      {
+        "sensor": "spd5118",
+        "milliC": 48750,
+        "fans": 0
+      },
+      {
+        "sensor": "iwlwifi_1",
+        "milliC": 28000,
+        "fans": 0
+      },
+      {
+        "sensor": "ucsi_source_psy_USBC000:002",
+        "milliC": null,
+        "fans": 0
+      }
+    ],
+    "software": {
+      "os": "Debian GNU/Linux 13 (trixie)",
+      "osId": "debian",
+      "osVersion": "13",
+      "kernel": "6.12.122+deb13-amd64",
+      "lordos": "0.8.10.4-beta",
+      "lsm": "lockdown,capability,landlock,yama,apparmor,tomoyo,bpf,ipe,ima,evm",
+      "landlockAbi": 6,
+      "bpfLsm": true,
+      "cgroup2": true,
+      "live": false,
+      "bootMedium": "internal",
+      "bootLinkMbps": null,
+      "bootToRam": false,
+      "kernelConfig": {
+        "CONFIG_SECURITY_LANDLOCK": "y",
+        "CONFIG_SECCOMP_FILTER": "y",
+        "CONFIG_USER_NS": "y",
+        "CONFIG_BPF_SYSCALL": "y",
+        "CONFIG_BPF_JIT": "y",
+        "CONFIG_CGROUP_BPF": "y",
+        "CONFIG_BPF_LSM": "y",
+        "CONFIG_INET_DIAG_DESTROY": "y",
+        "CONFIG_INET_UDP_DIAG": "m",
+        "CONFIG_MEMCG": "y",
+        "CONFIG_PSI": "y",
+        "CONFIG_ZRAM": "m",
+        "CONFIG_DRM": "m",
+        "CONFIG_UHID": "m"
+      },
+      "services": {
+        "lord-sessiond": true,
+        "lord-netd": true,
+        "lord-netperm": true,
+        "lord-fand": true
+      }
+    },
+    "session": {
+      "composition": "gpu",
+      "gpuInit": "on",
+      "renderer": "AMD Radeon Graphics (radeonsi, gfx1150, LLVM 19.1.7, DRM 3.61, 6.12.122+deb13-amd64)",
+      "dmabuf": true,
+      "scanouts": 0
+    }
+  },
+  "compatibility": [
+    {
+      "id": "gpu",
+      "state": "works",
+      "note": "gpuComposes"
+    },
+    {
+      "id": "display",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "storage",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "network",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "wifi",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "bluetooth",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "audio",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "power",
+      "state": "works",
+      "note": "batteryHealth"
+    },
+    {
+      "id": "isolation",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "suspend",
+      "state": "unchecked",
+      "note": null
+    }
+  ],
+  "bench": {
+    "lordbench": 1,
+    "mode": "quick",
+    "seconds": 43,
+    "status": "done",
+    "stopReason": "",
+    "lordos": "0.8.10.4-beta",
+    "kernel": "6.12.122+deb13-amd64",
+    "arch": "x86_64",
+    "live": false,
+    "threads": 24,
+    "cpus": 24,
+    "quiet": {
+      "quiet": true,
+      "busyPct": 1.6,
+      "waitedS": 10
+    },
+    "before": {
+      "tempC": 46,
+      "zone": "acpitz",
+      "criticalC": 110,
+      "freqMHz": 1065,
+      "freqMaxMHz": 4367,
+      "governor": "powersave",
+      "platformProfile": "balanced",
+      "power": "mains",
+      "batteryPct": 100
+    },
+    "after": {
+      "tempC": 59,
+      "zone": "acpitz",
+      "criticalC": 110,
+      "freqMHz": 1395,
+      "freqMaxMHz": 4367,
+      "governor": "powersave",
+      "platformProfile": "balanced",
+      "power": "mains",
+      "batteryPct": 100
+    },
+    "storage": {
+      "kind": "none",
+      "mb": 0
+    },
+    "gpuKind": "hardware",
+    "sandbox": 63,
+    "sandboxTries": [
+      {
+        "id": "helperSocket",
+        "denied": true,
+        "errno": 1
+      },
+      {
+        "id": "helperInet",
+        "denied": true,
+        "errno": 1
+      },
+      {
+        "id": "helperExec",
+        "denied": true,
+        "errno": 1
+      },
+      {
+        "id": "helperFork",
+        "denied": true,
+        "errno": 1
+      },
+      {
+        "id": "helperNewFile",
+        "denied": true,
+        "errno": 13
+      },
+      {
+        "id": "helperRead",
+        "denied": true,
+        "errno": 13
+      }
+    ],
+    "session": {
+      "composition": "gpu",
+      "gpuInit": "on",
+      "renderer": "AMD Radeon Graphics (radeonsi, gfx1150, LLVM 19.1.7, DRM 3.61, 6.12.122+deb13-amd64)",
+      "displays": [
+        {
+          "connector": "eDP-1",
+          "builtin": true,
+          "mode": {
+            "w": 2880,
+            "h": 1800
+          },
+          "scale": 200,
+          "rotation": 0
+        }
+      ]
+    },
+    "results": {
+      "cpu.sha256.1": {
+        "value": 371.69,
+        "spread": 41.88,
+        "unit": "MB/s"
+      },
+      "cpu.sha256.n": {
+        "value": 4290.81,
+        "spread": 430.2,
+        "unit": "MB/s"
+      },
+      "cpu.matmul.1": {
+        "value": 7.40178,
+        "spread": 0.819,
+        "unit": "GFLOP/s"
+      },
+      "cpu.matmul.n": {
+        "value": 76.8373,
+        "spread": 0.4364,
+        "unit": "GFLOP/s"
+      },
+      "cpu.xz.1": {
+        "value": 108.582,
+        "spread": 1.893,
+        "unit": "MB/s"
+      },
+      "cpu.xz.n": {
+        "value": 1871.94,
+        "spread": 99.33,
+        "unit": "MB/s"
+      },
+      "cpu.js.1": {
+        "value": 145.244,
+        "spread": 9.282,
+        "unit": "runs/s"
+      },
+      "cpu.js.n": {
+        "value": 1725.57,
+        "spread": 60.02,
+        "unit": "runs/s"
+      },
+      "cpu.ui.1": {
+        "value": 88.1285,
+        "spread": 4.175,
+        "unit": "fps"
+      },
+      "cpu.ui.n": {
+        "value": 89.9481,
+        "spread": 9.46,
+        "unit": "fps"
+      },
+      "cpu.shape.1": {
+        "value": 1655.63,
+        "spread": 35.77,
+        "unit": "runs/s"
+      },
+      "cpu.shape.n": {
+        "value": 20777.7,
+        "spread": 2797,
+        "unit": "runs/s"
+      },
+      "mem.copy": {
+        "value": 130.589,
+        "spread": 6.909,
+        "unit": "GB/s"
+      },
+      "mem.triad": {
+        "value": 68.2822,
+        "spread": 1.247,
+        "unit": "GB/s"
+      },
+      "mem.latency": {
+        "value": 101.594,
+        "spread": 13.2,
+        "unit": "ns",
+        "lowerBetter": true
+      },
+      "gpu.scene": {
+        "value": 9040.32,
+        "spread": 1531,
+        "unit": "fps"
+      },
+      "gpu.fill": {
+        "value": 13039.2,
+        "spread": 814.7,
+        "unit": "Mpx/s"
+      },
+      "gpu.upload": {
+        "value": 46412.7,
+        "spread": 2503,
+        "unit": "MB/s"
+      },
+      "gpu.layers": {
+        "value": 771.967,
+        "spread": 21.94,
+        "unit": "fps"
+      },
+      "video.h264.1080": {
+        "value": 1021.77,
+        "spread": 49.3,
+        "unit": "fps"
+      },
+      "video.enc.h264": {
+        "value": 214.652,
+        "spread": 20.2,
+        "unit": "fps"
+      }
+    },
+    "skipped": {
+      "disk.seqwrite": "mode",
+      "disk.seqread": "mode",
+      "disk.random4k": "mode",
+      "sustained.start": "mode",
+      "sustained.end": "mode",
+      "video.hevc.1080": "mode",
+      "video.vp9.1080": "mode",
+      "video.av1.1080": "mode",
+      "video.h264.2160": "mode",
+      "video.hevc.2160": "mode",
+      "video.enc.vp8": "mode"
+    }
+  },
+  "desktop": null,
+  "toolkits": {
+    "v": 1,
+    "at": "2026-12-25",
+    "score": 100,
+    "ran": 9,
+    "combos": [
+      {
+        "id": "gtk3-wayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "3.24.49",
+        "backendSeen": "wayland",
+        "score": 100,
+        "points": 42,
+        "total": 42,
+        "skipped": 1,
+        "ms": 10703,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "protocol": {
+          "bound": 18,
+          "failed": 0,
+          "extra": 0,
+          "errors": 0,
+          "unattributed": 0
+        },
+        "recommend": null
+      },
+      {
+        "id": "gtk3-x11",
+        "status": "ran",
+        "fatal": null,
+        "version": "3.24.49",
+        "backendSeen": "x11",
+        "score": 100,
+        "points": 24,
+        "total": 24,
+        "skipped": 1,
+        "ms": 10757,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "recommend": null
+      },
+      {
+        "id": "gtk4-wayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "4.18.6",
+        "backendSeen": "wayland",
+        "score": 100,
+        "points": 50,
+        "total": 50,
+        "skipped": 1,
+        "ms": 10725,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "protocol": {
+          "bound": 26,
+          "failed": 0,
+          "extra": 0,
+          "errors": 0,
+          "unattributed": 0
+        },
+        "recommend": null
+      },
+      {
+        "id": "gtk4-x11",
+        "status": "ran",
+        "fatal": null,
+        "version": "4.18.6",
+        "backendSeen": "x11",
+        "score": 100,
+        "points": 24,
+        "total": 24,
+        "skipped": 1,
+        "ms": 10246,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "recommend": null
+      },
+      {
+        "id": "qt5-wayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "5.15.15",
+        "backendSeen": "wayland",
+        "score": 100,
+        "points": 43,
+        "total": 43,
+        "skipped": 1,
+        "ms": 11106,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "protocol": {
+          "bound": 19,
+          "failed": 0,
+          "extra": 0,
+          "errors": 0,
+          "unattributed": 0
+        },
+        "recommend": null
+      },
+      {
+        "id": "qt5-xcb",
+        "status": "ran",
+        "fatal": null,
+        "version": "5.15.15",
+        "backendSeen": "x11",
+        "score": 100,
+        "points": 24,
+        "total": 24,
+        "skipped": 1,
+        "ms": 11680,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "recommend": null
+      },
+      {
+        "id": "qt6-wayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "6.8.2",
+        "backendSeen": "wayland",
+        "score": 100,
+        "points": 47,
+        "total": 47,
+        "skipped": 1,
+        "ms": 9501,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "protocol": {
+          "bound": 23,
+          "failed": 0,
+          "extra": 0,
+          "errors": 0,
+          "unattributed": 0
+        },
+        "recommend": null
+      },
+      {
+        "id": "qt6-xcb",
+        "status": "ran",
+        "fatal": null,
+        "version": "6.8.2",
+        "backendSeen": "",
+        "score": 100,
+        "points": 27,
+        "total": 27,
+        "skipped": 0,
+        "ms": 9905,
+        "failed": [],
+        "skippedChecks": [],
+        "recommend": null
+      },
+      {
+        "id": "x11-xwayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "24.1.6",
+        "backendSeen": "x11",
+        "score": 100,
+        "points": 27,
+        "total": 27,
+        "skipped": 0,
+        "ms": 8602,
+        "failed": [],
+        "skippedChecks": [],
+        "recommend": null
+      }
+    ]
+  }
+}

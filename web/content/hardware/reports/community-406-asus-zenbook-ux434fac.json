@@ -1,0 +1,710 @@
+{
+  "format": "lordos-hwreport",
+  "version": 1,
+  "createdAt": "2026-12-11",
+  "source": "community",
+  "lordos": "0.8.10.1-beta",
+  "live": false,
+  "system": {
+    "machine": {
+      "vendor": "ASUSTeK COMPUTER INC.",
+      "product": "ZenBook UX434FAC_UX434FA",
+      "version": "1.0",
+      "boardVendor": "ASUSTeK COMPUTER INC.",
+      "boardName": "UX434FAC",
+      "chassis": "laptop",
+      "model": "",
+      "biosVendor": "American Megatrends Inc.",
+      "biosVersion": "UX434FAC.306",
+      "biosDate": "05/15/2020",
+      "firmware": "uefi",
+      "secureBoot": false,
+      "virtualization": ""
+    },
+    "cpu": {
+      "model": "Intel(R) Core(TM) i5-10210U CPU @ 1.60GHz",
+      "vendor": "GenuineIntel",
+      "arch": "x86_64",
+      "sockets": 1,
+      "cores": 4,
+      "threads": 8,
+      "minMHz": 400,
+      "maxMHz": 4200,
+      "governor": "powersave",
+      "l1dKB": 32,
+      "l1iKB": 32,
+      "l2KB": 256,
+      "l3KB": 6144
+    },
+    "memory": {
+      "totalKB": 7930864,
+      "swapKB": 12353528,
+      "zram": [
+        {
+          "sizeKB": 3964928,
+          "algorithm": "zstd"
+        }
+      ]
+    },
+    "gpus": [
+      {
+        "bus": "pci",
+        "vendorId": "8086",
+        "deviceId": "9b41",
+        "vendor": "Intel Corporation",
+        "device": "CometLake-U GT2 [UHD Graphics]",
+        "driver": "i915",
+        "bootVga": true,
+        "renderNode": true,
+        "connectors": 3,
+        "connected": 2
+      }
+    ],
+    "displays": [
+      {
+        "connector": "HDMI-A-1",
+        "enabled": true,
+        "name": "ScreenXpert-",
+        "manufacturer": "TSB",
+        "product": "8888",
+        "year": 2011,
+        "widthCm": 6,
+        "heightCm": 13,
+        "diagonalTenths": 56,
+        "nativeWidth": 1080,
+        "nativeHeight": 2160,
+        "mode": "1080x2160"
+      },
+      {
+        "connector": "eDP-1",
+        "enabled": true,
+        "name": "",
+        "manufacturer": "BOE",
+        "product": "07e9",
+        "year": 2018,
+        "widthCm": 31,
+        "heightCm": 17,
+        "diagonalTenths": 139,
+        "nativeWidth": 1920,
+        "nativeHeight": 1080,
+        "mode": "1920x1080"
+      }
+    ],
+    "storage": [
+      {
+        "model": "INTEL SSDPEKNW512G8L",
+        "vendor": "",
+        "bytes": 512110190592,
+        "rotational": false,
+        "removable": false,
+        "transport": "nvme",
+        "link": "8.0 GT/s PCIe x4"
+      },
+      {
+        "model": "Super Speed",
+        "vendor": "USB3.0",
+        "bytes": 256060514304,
+        "rotational": true,
+        "removable": false,
+        "transport": "usb",
+        "link": ""
+      }
+    ],
+    "pci": [
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "8086",
+        "deviceId": "9b61",
+        "vendor": "Intel Corporation",
+        "device": "Comet Lake-U v1 4c Host Bridge/DRAM Controller",
+        "driver": "skl_uncore"
+      },
+      {
+        "class": "030000",
+        "className": "VGA compatible controller",
+        "vendorId": "8086",
+        "deviceId": "9b41",
+        "vendor": "Intel Corporation",
+        "device": "CometLake-U GT2 [UHD Graphics]",
+        "driver": "i915"
+      },
+      {
+        "class": "118000",
+        "className": "Signal processing controller",
+        "vendorId": "8086",
+        "deviceId": "1903",
+        "vendor": "Intel Corporation",
+        "device": "Xeon E3-1200 v5/E3-1500 v5/6th Gen Core Processor Thermal Subsystem",
+        "driver": "proc_thermal"
+      },
+      {
+        "class": "088000",
+        "className": "System peripheral",
+        "vendorId": "8086",
+        "deviceId": "1911",
+        "vendor": "Intel Corporation",
+        "device": "Xeon E3-1200 v5/v6 / E3-1500 v5 / 6th/7th/8th Gen Core Processor Gaussian Mixture Model",
+        "driver": ""
+      },
+      {
+        "class": "118000",
+        "className": "Signal processing controller",
+        "vendorId": "8086",
+        "deviceId": "02f9",
+        "vendor": "Intel Corporation",
+        "device": "Comet Lake Thermal Subsytem",
+        "driver": "intel_pch_thermal"
+      },
+      {
+        "class": "0c0330",
+        "className": "USB controller",
+        "vendorId": "8086",
+        "deviceId": "02ed",
+        "vendor": "Intel Corporation",
+        "device": "Comet Lake PCH-LP USB 3.1 xHCI Host Controller",
+        "driver": "xhci_hcd"
+      },
+      {
+        "class": "050000",
+        "className": "RAM memory",
+        "vendorId": "8086",
+        "deviceId": "02ef",
+        "vendor": "Intel Corporation",
+        "device": "Comet Lake PCH-LP Shared SRAM",
+        "driver": ""
+      },
+      {
+        "class": "028000",
+        "className": "Network controller",
+        "vendorId": "8086",
+        "deviceId": "02f0",
+        "vendor": "Intel Corporation",
+        "device": "Comet Lake PCH-LP CNVi WiFi",
+        "driver": "iwlwifi"
+      },
+      {
+        "class": "0c8000",
+        "className": "Serial bus controller",
+        "vendorId": "8086",
+        "deviceId": "02e8",
+        "vendor": "Intel Corporation",
+        "device": "Serial IO I2C Host Controller",
+        "driver": "intel-lpss"
+      },
+      {
+        "class": "0c8000",
+        "className": "Serial bus controller",
+        "vendorId": "8086",
+        "deviceId": "02e9",
+        "vendor": "Intel Corporation",
+        "device": "Comet Lake Serial IO I2C Host Controller",
+        "driver": "intel-lpss"
+      },
+      {
+        "class": "078000",
+        "className": "Communication controller",
+        "vendorId": "8086",
+        "deviceId": "02e0",
+        "vendor": "Intel Corporation",
+        "device": "Comet Lake Management Engine Interface",
+        "driver": "mei_me"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "8086",
+        "deviceId": "02b4",
+        "vendor": "Intel Corporation",
+        "device": "Comet Lake PCI Express Root Port #13",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060100",
+        "className": "ISA bridge",
+        "vendorId": "8086",
+        "deviceId": "0284",
+        "vendor": "Intel Corporation",
+        "device": "Comet Lake PCH-LP LPC Premium Controller/eSPI Controller",
+        "driver": ""
+      },
+      {
+        "class": "040380",
+        "className": "Audio device",
+        "vendorId": "8086",
+        "deviceId": "02c8",
+        "vendor": "Intel Corporation",
+        "device": "Comet Lake PCH-LP cAVS",
+        "driver": "snd_hda_intel"
+      },
+      {
+        "class": "0c0500",
+        "className": "SMBus",
+        "vendorId": "8086",
+        "deviceId": "02a3",
+        "vendor": "Intel Corporation",
+        "device": "Comet Lake PCH-LP SMBus Host Controller",
+        "driver": "i801_smbus"
+      },
+      {
+        "class": "0c8000",
+        "className": "Serial bus controller",
+        "vendorId": "8086",
+        "deviceId": "02a4",
+        "vendor": "Intel Corporation",
+        "device": "Comet Lake SPI (flash) Controller",
+        "driver": ""
+      },
+      {
+        "class": "010802",
+        "className": "Non-Volatile memory controller",
+        "vendorId": "8086",
+        "deviceId": "f1a8",
+        "vendor": "Intel Corporation",
+        "device": "SSD 660P Series",
+        "driver": "nvme"
+      }
+    ],
+    "usb": [
+      {
+        "vendorId": "8087",
+        "productId": "0026",
+        "vendor": "",
+        "product": "",
+        "class": "e0",
+        "speedMbps": 12,
+        "driver": "btusb"
+      },
+      {
+        "vendorId": "152d",
+        "productId": "0562",
+        "vendor": "",
+        "product": "",
+        "class": "00",
+        "speedMbps": 480,
+        "driver": "uas"
+      },
+      {
+        "vendorId": "0bda",
+        "productId": "0129",
+        "vendor": "",
+        "product": "",
+        "class": "ff",
+        "speedMbps": 480,
+        "driver": "rtsx_usb"
+      },
+      {
+        "vendorId": "13d3",
+        "productId": "56cb",
+        "vendor": "",
+        "product": "",
+        "class": "ef",
+        "speedMbps": 480,
+        "driver": "uvcvideo"
+      }
+    ],
+    "network": [
+      {
+        "kind": "wifi",
+        "driver": "iwlwifi",
+        "up": true,
+        "speedMbps": null
+      }
+    ],
+    "audio": [
+      "HDA Intel PCH"
+    ],
+    "bluetooth": [
+      {
+        "driver": "btusb"
+      }
+    ],
+    "power": [
+      {
+        "kind": "ac",
+        "vendor": "",
+        "model": "",
+        "technology": "",
+        "status": "",
+        "capacity": null,
+        "health": null,
+        "online": 1
+      },
+      {
+        "kind": "battery",
+        "vendor": "ASUSTeK",
+        "model": "ASUS Battery",
+        "technology": "Li-ion",
+        "status": "Not charging",
+        "capacity": 81,
+        "health": 61,
+        "online": null
+      }
+    ],
+    "thermal": [
+      {
+        "sensor": "acpitz",
+        "milliC": 39000,
+        "fans": 0
+      },
+      {
+        "sensor": "pch_cannonlake",
+        "milliC": 34000,
+        "fans": 0
+      },
+      {
+        "sensor": "SEN1",
+        "milliC": 50,
+        "fans": 0
+      },
+      {
+        "sensor": "SEN2",
+        "milliC": 50,
+        "fans": 0
+      },
+      {
+        "sensor": "SEN3",
+        "milliC": 50,
+        "fans": 0
+      },
+      {
+        "sensor": "SEN4",
+        "milliC": 50,
+        "fans": 0
+      },
+      {
+        "sensor": "INT3400 Thermal",
+        "milliC": 20000,
+        "fans": 0
+      },
+      {
+        "sensor": "B0D4",
+        "milliC": 45000,
+        "fans": 0
+      },
+      {
+        "sensor": "iwlwifi_1",
+        "milliC": 30000,
+        "fans": 0
+      },
+      {
+        "sensor": "x86_pkg_temp",
+        "milliC": 44000,
+        "fans": 0
+      },
+      {
+        "sensor": "acpitz",
+        "milliC": 39000,
+        "fans": 0
+      },
+      {
+        "sensor": "BAT0",
+        "milliC": null,
+        "fans": 0
+      },
+      {
+        "sensor": "nvme",
+        "milliC": 26850,
+        "fans": 0
+      },
+      {
+        "sensor": "AC0",
+        "milliC": null,
+        "fans": 0
+      },
+      {
+        "sensor": "pch_cannonlake",
+        "milliC": 34000,
+        "fans": 0
+      },
+      {
+        "sensor": "asus",
+        "milliC": null,
+        "fans": 1
+      }
+    ],
+    "software": {
+      "os": "Debian GNU/Linux 13 (trixie)",
+      "osId": "debian",
+      "osVersion": "13",
+      "kernel": "6.12.121+deb13-amd64",
+      "lordos": "0.8.10.1-beta",
+      "lsm": "lockdown,capability,landlock,yama,apparmor,tomoyo,bpf,ipe,ima,evm",
+      "landlockAbi": 6,
+      "bpfLsm": true,
+      "cgroup2": true,
+      "live": false,
+      "bootMedium": "usb",
+      "bootLinkMbps": 480,
+      "bootToRam": false,
+      "kernelConfig": {
+        "CONFIG_SECURITY_LANDLOCK": "y",
+        "CONFIG_SECCOMP_FILTER": "y",
+        "CONFIG_USER_NS": "y",
+        "CONFIG_BPF_SYSCALL": "y",
+        "CONFIG_BPF_JIT": "y",
+        "CONFIG_CGROUP_BPF": "y",
+        "CONFIG_BPF_LSM": "y",
+        "CONFIG_INET_DIAG_DESTROY": "y",
+        "CONFIG_INET_UDP_DIAG": "m",
+        "CONFIG_MEMCG": "y",
+        "CONFIG_PSI": "y",
+        "CONFIG_ZRAM": "m",
+        "CONFIG_DRM": "m",
+        "CONFIG_UHID": "m"
+      },
+      "services": {
+        "lord-sessiond": true,
+        "lord-netd": true,
+        "lord-netperm": true,
+        "lord-fand": true
+      }
+    },
+    "session": {
+      "composition": "rotated",
+      "gpuInit": "",
+      "renderer": "",
+      "dmabuf": false,
+      "scanouts": 0
+    }
+  },
+  "compatibility": [
+    {
+      "id": "gpu",
+      "state": "limits",
+      "note": "cpu.rotated"
+    },
+    {
+      "id": "display",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "storage",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "network",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "wifi",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "bluetooth",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "audio",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "power",
+      "state": "limits",
+      "note": "batteryWorn"
+    },
+    {
+      "id": "isolation",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "suspend",
+      "state": "unchecked",
+      "note": null
+    }
+  ],
+  "bench": null,
+  "desktop": null,
+  "toolkits": {
+    "v": 1,
+    "at": "2026-12-11",
+    "score": 100,
+    "ran": 9,
+    "combos": [
+      {
+        "id": "gtk3-wayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "3.24.49",
+        "backendSeen": "wayland",
+        "score": 100,
+        "points": 42,
+        "total": 42,
+        "skipped": 1,
+        "ms": 2093,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "protocol": {
+          "bound": 18,
+          "failed": 0,
+          "extra": 0,
+          "errors": 0,
+          "unattributed": 0
+        },
+        "recommend": null
+      },
+      {
+        "id": "gtk3-x11",
+        "status": "ran",
+        "fatal": null,
+        "version": "3.24.49",
+        "backendSeen": "x11",
+        "score": 100,
+        "points": 24,
+        "total": 24,
+        "skipped": 1,
+        "ms": 1279,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "recommend": null
+      },
+      {
+        "id": "gtk4-wayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "4.18.6",
+        "backendSeen": "wayland",
+        "score": 100,
+        "points": 50,
+        "total": 50,
+        "skipped": 1,
+        "ms": 4316,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "protocol": {
+          "bound": 26,
+          "failed": 0,
+          "extra": 0,
+          "errors": 0,
+          "unattributed": 0
+        },
+        "recommend": null
+      },
+      {
+        "id": "gtk4-x11",
+        "status": "ran",
+        "fatal": null,
+        "version": "4.18.6",
+        "backendSeen": "x11",
+        "score": 100,
+        "points": 24,
+        "total": 24,
+        "skipped": 1,
+        "ms": 2145,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "recommend": null
+      },
+      {
+        "id": "qt5-wayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "5.15.15",
+        "backendSeen": "wayland",
+        "score": 100,
+        "points": 43,
+        "total": 43,
+        "skipped": 1,
+        "ms": 4589,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "protocol": {
+          "bound": 19,
+          "failed": 0,
+          "extra": 0,
+          "errors": 0,
+          "unattributed": 0
+        },
+        "recommend": null
+      },
+      {
+        "id": "qt5-xcb",
+        "status": "ran",
+        "fatal": null,
+        "version": "5.15.15",
+        "backendSeen": "x11",
+        "score": 100,
+        "points": 24,
+        "total": 24,
+        "skipped": 1,
+        "ms": 1727,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "recommend": null
+      },
+      {
+        "id": "qt6-wayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "6.8.2",
+        "backendSeen": "wayland",
+        "score": 100,
+        "points": 47,
+        "total": 47,
+        "skipped": 1,
+        "ms": 4639,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "protocol": {
+          "bound": 23,
+          "failed": 0,
+          "extra": 0,
+          "errors": 0,
+          "unattributed": 0
+        },
+        "recommend": null
+      },
+      {
+        "id": "qt6-xcb",
+        "status": "ran",
+        "fatal": null,
+        "version": "6.8.2",
+        "backendSeen": "",
+        "score": 100,
+        "points": 27,
+        "total": 27,
+        "skipped": 0,
+        "ms": 1245,
+        "failed": [],
+        "skippedChecks": [],
+        "recommend": null
+      },
+      {
+        "id": "x11-xwayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "24.1.6",
+        "backendSeen": "x11",
+        "score": 100,
+        "points": 27,
+        "total": 27,
+        "skipped": 0,
+        "ms": 178,
+        "failed": [],
+        "skippedChecks": [],
+        "recommend": null
+      }
+    ]
+  }
+}
