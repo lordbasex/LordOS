@@ -51,6 +51,7 @@
   "backup.destUnwritable": "Į paskirties vietą rašyti negalima",
   "backup.interrupted": "Darbas buvo nutrauktas",
   "backup.locked": "Atsarginės kopijos užšifruotos: pirmiausia jas atrakinkite",
+  "backup.encUnreadable": "Nepavyksta perskaityti atsarginių kopijų encryption.json, todėl neaišku, ar jos užšifruotos: niekas nekopijuojama ir neatkuriama",
   "backup.noDestination": "Pirmiausia pasirinkite paskirties vietą",
   "backup.noSpace": "Paskirties vietoje nebeliko vietos",
   "backup.noSuchBackup": "Tokios atsarginės kopijos nėra",

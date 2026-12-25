@@ -51,6 +51,7 @@
   "backup.destUnwritable": "গন্তব্যে লেখা যাচ্ছে না",
   "backup.interrupted": "এটি বাধাগ্রস্ত হয়েছে",
   "backup.locked": "ব্যাকআপগুলো এনক্রিপ্ট করা: আগে আনলক করুন",
+  "backup.encUnreadable": "ব্যাকআপের encryption.json পড়া যাচ্ছে না, তাই সেগুলো এনক্রিপ্ট করা কি না জানা যাচ্ছে না: কিছুই ব্যাকআপ বা পুনরুদ্ধার করা হবে না",
   "backup.noDestination": "আগে একটি গন্তব্য বেছে নিন",
   "backup.noSpace": "গন্তব্যে আর জায়গা নেই",
   "backup.noSuchBackup": "এই ব্যাকআপটি নেই",

@@ -14,6 +14,7 @@
   "help.battery": "pristabdyti kopijas, kol kompiuteris veikia iš akumuliatoriaus",
   "help.unlock": "įvesti šifruotų kopijų slaptafrazę šiam seansui; --create įjungia šifravimą paskirties vietai be kopijų",
   "help.lock": "pamiršti slaptafrazę, kol ji bus įvesta vėl",
+  "help.check": "ar užšifruotos kopijos užšifruotos kaip priklauso? Laukia tikrinimo po atrakinimo (išėjimo kodas 1, jei kas nors negerai)",
   "help.backup": "BACKUP yra kopijos pavadinimas (2026-11-29-101500), „latest“ arba pavadinimo pradžia, kai tinka tik vienas.",
   "help.path": "PATH yra jūsų namų aplanko failas ar aplankas: jo atžvilgiu, ~/… arba visas kelias.",
   "help.session": "Viską atlieka jūsų veikiantis LordOS seansas, kaip tai daro programa Atsarginės kopijos. Be seanso status, list, ls ir exclude list skaito paskirties vietą jos nekeisdami.",

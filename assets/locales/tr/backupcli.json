@@ -14,6 +14,7 @@
   "help.battery": "bilgisayar pil gücüyle çalışırken yedeklemeyi duraklat",
   "help.unlock": "şifreli yedeklerin parola ifadesini bu oturum için girin; --create, yedeği olmayan bir hedefte şifrelemeyi açar",
   "help.lock": "parola ifadesini yeniden girilene kadar unut",
+  "help.check": "şifreli yedekler gerektiği gibi şifrelenmiş mi? Kilit açıldıktan sonraki denetimi bekler (bir sorun varsa çıkış 1)",
   "help.backup": "BACKUP bir yedeğin adıdır (2026-11-29-101500), “latest” ya da yalnızca biri eşleştiğinde bir adın başı.",
   "help.path": "PATH ana klasörünüzdeki bir dosya ya da klasördür: ona göre göreli, ~/… ya da tam yolu.",
   "help.session": "Her şeyi, Yedekler uygulamasının yaptığı gibi, çalışan LordOS oturumunuz yapar. Oturum yokken status, list, ls ve exclude list hedefi değiştirmeden okur.",

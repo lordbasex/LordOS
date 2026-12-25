@@ -51,6 +51,7 @@
   "backup.destUnwritable": "Hindi makasulat sa destinasyon",
   "backup.interrupted": "Naantala ito",
   "backup.locked": "Naka-encrypt ang mga backup: i-unlock muna ang mga ito",
+  "backup.encUnreadable": "Hindi mabasa ang encryption.json ng mga backup, kaya hindi matukoy kung naka-encrypt ang mga ito: walang iba-back up o ire-restore",
   "backup.noDestination": "Pumili muna ng destinasyon",
   "backup.noSpace": "Wala nang espasyo sa destinasyon",
   "backup.noSuchBackup": "Hindi umiiral ang backup na iyan",

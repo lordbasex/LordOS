@@ -51,6 +51,7 @@
   "backup.destUnwritable": "Hedefe yazılamıyor",
   "backup.interrupted": "Yarıda kesildi",
   "backup.locked": "Yedekler şifreli: önce kilidini açın",
+  "backup.encUnreadable": "Yedeklerin encryption.json dosyası okunamıyor, şifreli olup olmadıkları bilinmiyor: hiçbir şey yedeklenmez veya geri yüklenmez",
   "backup.noDestination": "Önce bir hedef seçin",
   "backup.noSpace": "Hedefte yer kalmadı",
   "backup.noSuchBackup": "Bu yedek yok",

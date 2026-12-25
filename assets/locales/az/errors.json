@@ -51,6 +51,7 @@
   "backup.destUnwritable": "Təyinat yerinə yazmaq mümkün deyil",
   "backup.interrupted": "Kəsildi",
   "backup.locked": "Ehtiyat nüsxələr şifrələnib: əvvəlcə onların kilidini açın",
+  "backup.encUnreadable": "Ehtiyat nüsxələrin encryption.json faylı oxunmur, ona görə onların şifrələndiyini bilmək olmur: heç nə nüsxələnmir və bərpa edilmir",
   "backup.noDestination": "Əvvəlcə təyinat yerini seçin",
   "backup.noSpace": "Təyinat yerində boş yer qalmayıb",
   "backup.noSuchBackup": "Belə ehtiyat nüsxə yoxdur",

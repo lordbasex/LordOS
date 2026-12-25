@@ -14,6 +14,7 @@
   "help.battery": "pausa säkerhetskopiering medan datorn körs på batteri",
   "help.unlock": "ange lösenfrasen för krypterade säkerhetskopior för den här sessionen; --create slår på kryptering för ett mål utan säkerhetskopior",
   "help.lock": "glöm lösenfrasen tills den anges igen",
+  "help.check": "är de krypterade säkerhetskopiorna krypterade som de ska? Väntar på kontrollen efter upplåsning (avslutar med 1 om något är fel)",
   "help.backup": "BACKUP är namnet på en säkerhetskopia (2026-11-29-101500), ”latest” eller början av ett namn när bara ett matchar.",
   "help.path": "PATH är en fil eller mapp i din hemmapp: relativt till den, ~/… eller hela sökvägen.",
   "help.session": "Allt görs av din pågående LordOS-session, så som appen Säkerhetskopior gör det. Utan session läser status, list, ls och exclude list målet utan att ändra det.",

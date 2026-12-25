@@ -51,6 +51,7 @@
   "backup.destUnwritable": "गंतव्य पर लिखा नहीं जा सकता",
   "backup.interrupted": "यह बाधित हो गया",
   "backup.locked": "बैकअप एन्क्रिप्टेड हैं: पहले उन्हें अनलॉक करें",
+  "backup.encUnreadable": "बैकअप की encryption.json पढ़ी नहीं जा सकती, इसलिए पता नहीं कि वे एन्क्रिप्टेड हैं या नहीं: कुछ भी बैकअप या पुनर्स्थापित नहीं होगा",
   "backup.noDestination": "पहले एक गंतव्य चुनें",
   "backup.noSpace": "गंतव्य पर कोई जगह नहीं बची",
   "backup.noSuchBackup": "वह बैकअप मौजूद नहीं है",

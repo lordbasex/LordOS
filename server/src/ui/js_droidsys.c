@@ -3,7 +3,7 @@
  * (LordOS-bridge docs/ANDROID.md §2, §7; hook X7, approved 2026-12-07; AGENTS.md "Android (stage A1)"):
  *
  *   lord.android.state() → { installed, images, data, running, frozen, memoryMiB, tasks, shared, ready, busy, launchFailed, microg,
- *                            version }
+ *                            version, render, systemUi, refused, gpu, imageId }
  *     installed   /usr/lib/lordos/bin/lord-droid is there (the lordos-bridge-android package)
  *     images      /var/lib/lordos/android/images/{system,vendor}.img are both there
  *     data        the person's /var/lib/lordos/android/<uid> is there (made at Android's first start, deleted by
@@ -15,6 +15,8 @@
  *                 while Android runs), or "" (stopped, or not told)
  *     launchFailed  { pkg, at } when lord-droid-wm saw the last launched app close as it opened (its state file's
  *                 launch_failed=<package> <unix seconds>, droida_launchfail_parse), else null; only while running
+ *     net         whether Android has its network: "on", "starting", "off" (its network process ended: none until the
+ *                 next start), or "" (stopped, or an older lord-droid)
  *     microgSupported  the installed lord-droid can run microG's switch (its "lord-droid-caps:" line)
  *     version     { android, build } of the installed images: Android's version and LordOS's own build number of
  *                 the image (lord-droid's image=, "" in an image built before it; the base's version stays out), read whether
@@ -24,6 +26,16 @@
  *                 by the admin helper's android-microg, M7; read here, never written)
  *     mic         the person's saved microphone choice is on (root's /var/lib/lordos/android/.<uid>.mic, written
  *                 only by the admin helper's android-mic, X28, 2026-12-21; read here, never written)
+ *     render      the render node the running Android draws on ("renderD129", lord-droid's state file render=), "" when it
+ *                 draws with the processor or is stopped
+ *     systemUi    the process id of Android's System UI while it draws on a card (0 otherwise, or none): one that keeps
+ *                 changing is Android failing to draw (droidgpu_systemui)
+ *     refused     how many buffers of Android's composer lord-server refused since it started (wl.h wl_droid_refused)
+ *     gpu         { render, card, name, why }: the card a start could be given now (droid/droid_gpu.h): the one this
+ *                 desktop renders on; render and card "" and why it isn't offered otherwise ("gpu", "software", "node",
+ *                 "driver"); name: the desktop's renderer as people read it
+ *     imageId     the installed images' stamp (sizes and dates of system.img and vendor.img), "" without images: what a
+ *                 card that didn't work is remembered with (sdk/androidgpumodel.js)
  *
  * Starting, stopping, freezing and the removal are the admin helper's closed android-* actions
  * (droid/droid_admin.h), asked through lord.admin.request like every other one; the images are the lordos-android-image
@@ -34,6 +46,9 @@
 #endif
 #include "js_droidsys.h"
 #include "../droid/droid_admin.h"
+#include "../droid/droid_gpu.h"
+#include "../gpu/gpu.h"
+#include "../wl/wl.h"
 
 #include <fcntl.h>
 #include <stdio.h>
@@ -79,6 +94,20 @@ static int microg_supported(void) {
 }
 
 static int regular(const char *p) { struct stat st; return !stat(p, &st) && S_ISREG(st.st_mode) && st.st_size > 0; }
+
+static JSValue gpu_offer(JSContext *c) {
+    GpuInfo gi;
+    gpu_info(&gi);
+    DroidGpuFacts f = { .active = gpu_active(), .dmabuf = gi.dmabuf, .renderer = gi.renderer, .render_node = gi.render_node };
+    DroidGpu g;
+    droidgpu_offer(&f, "/sys", "/dev", &g);
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "render", JS_NewString(c, g.render));
+    JS_SetPropertyStr(c, o, "card", JS_NewString(c, g.card));
+    JS_SetPropertyStr(c, o, "name", JS_NewString(c, g.name));
+    JS_SetPropertyStr(c, o, "why", JS_NewString(c, g.why));
+    return o;
+}
 
 static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
@@ -129,6 +158,25 @@ static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     JS_SetPropertyStr(c, o, "microg", JS_NewBool(c, droida_microg(uid) == 1));
     /* X28 (2026-12-21): the microphone choice root saved (android-mic); Settings → Android's switch shows it */
     JS_SetPropertyStr(c, o, "mic", JS_NewBool(c, droida_mic(uid) == 1));
+    char net[16] = "";
+    if (running) droida_net(uid, net);
+    JS_SetPropertyStr(c, o, "net", JS_NewString(c, net));
+    char render[16] = "", id[128] = "";
+    if (running) droida_render(uid, render);
+    JS_SetPropertyStr(c, o, "render", JS_NewString(c, render));
+    /* only on the card: one read of the cgroup's list and of each process's name */
+    int sysui = 0;
+    if (render[0] && !frozen && !droida_unit(uid, unit, sizeof unit)) {
+        snprintf(dir, sizeof dir, "%s/%s/android", DROIDA_CGROUP, unit);
+        sysui = droidgpu_systemui(dir, "/proc");
+    }
+    JS_SetPropertyStr(c, o, "systemUi", JS_NewInt32(c, sysui));
+    JS_SetPropertyStr(c, o, "refused", JS_NewUint32(c, wl_droid_refused()));
+    JS_SetPropertyStr(c, o, "gpu", gpu_offer(c));
+    struct stat is, iv;
+    if (images && !stat(DROIDA_VAR "/images/system.img", &is) && !stat(DROIDA_VAR "/images/vendor.img", &iv))
+        snprintf(id, sizeof id, "%lld-%lld-%lld-%lld", (long long)is.st_size, (long long)is.st_mtim.tv_sec, (long long)iv.st_size, (long long)iv.st_mtim.tv_sec);
+    JS_SetPropertyStr(c, o, "imageId", JS_NewString(c, id));
     JS_SetPropertyStr(c, o, "microgSupported", JS_NewBool(c, microg_supported()));
     return o;
 }
