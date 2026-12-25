@@ -10,7 +10,7 @@ const tree = {
 const entry = (e) => ({ size: 10, mtime: 1700000000, ...e });
 const api = {
   home: () => HOME,
-  statAsync: undefined,        // no workers here: sdk/fs.js asks stat instead
+  statAsync: undefined, trashAsync: undefined, mkdirAsync: undefined, renameAsync: undefined, restoreAsync: undefined,        // no workers here: sdk/fs.js asks stat instead
   list: (p) => (tree[p] || []).map(entry),
   stat: (p) => {
     if (p === HOME || tree[p]) return { name: p.split('/').pop(), path: p, dir: true, size: 0, mtime: 0 };

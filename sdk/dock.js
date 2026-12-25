@@ -488,7 +488,7 @@ export function useTrash() {
 }
 export const refreshTrash = () => trashCheck(true);
 export const openTrash = () => wm.open('files', { args: { place: 'trash' } });
-export function emptyTrash() { try { fs.emptyTrash(); } finally { trashCheck(true); trashCounted = 0; } }
+export function emptyTrash() { return fs.emptyTrashAsync().catch(() => 0).finally(() => { trashCheck(true); trashCounted = 0; }); }
 // How much the home folder's Trash holds, for the Trash's menu (#303): { count, size }, counted on lord-server's
 // workers (a listing and a du of ~/.local/share/Trash/files, never trashList(), which measured every folder on the
 // interface's thread, #291). The disks' trashes aren't in it; trashFull() still says whether they hold something.

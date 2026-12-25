@@ -295,6 +295,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     pulled out then lost both. The bar says that the disk is still writing, ✕ still works, and if the disk fails the original
     stays. Network and Cloud folders aren't waited for (docs/FILES.md).
   - A copy that fails because something else took its name meanwhile no longer deletes what took it.
+- **Saving to a slow disk no longer stops the desktop.** While a big copy filled a slow disk (a virtual machine's, held to 14 MB/s), saving a
+  small file there held the whole desktop, pointer included, for up to 7.2 s; renaming, making a folder or sending to the Trash on an
+  ext4 one, up to 5.9 s; emptying a big file from the Trash, 4.4 s. These are done apart from the drawing now (docs/MAIN-THREAD.md,
+  "Saving on a slow disk"). Still to do: exporting a picture, a recording, a PDF or a mail to an ext4 disk that is being filled can
+  stop the desktop for a moment, when the file is created.
+  - The Text Editor and everything that saves where you choose (reports, exports, recovery keys, Databases' console) say "saved" once the
+    file is on the disk, not before. What you type meanwhile stays unsaved, and closing the tab asks.
+  - Ejecting a disk, closing a safe, changing the desktop style and logging out wait for files being written, for a limited time. Logging out
+    says so. If a disk doesn't finish, you are told at the next sign-in that some files weren't saved.
+  - One slow disk no longer keeps the other folders waiting: at most two changes run at once on each disk.
+  - A theme that calls `lord.fs.write` still works as before; docs/FILES.md, "Saving", says what to use instead.
 - **Files: a copy to a Cloud account could fill this computer's disk.** What goes up waits, whole, in a cache on the home folder's
   disk, and only what is already uploaded can be freed. Now that disk's room is looked at first: a copy over 256 MB that wouldn't
   leave 10 GB free (a tenth on a smaller disk) is refused, with the sizes. A safe that is mostly empty isn't sent for now: all of

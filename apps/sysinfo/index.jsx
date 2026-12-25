@@ -739,7 +739,8 @@ function Share({ r, onClose }) {
   const json = useMemo(() => shareJson(rep), [rep]);
   const rows = useMemo(() => shareRows(tr, rep), [rep, tr]);
   const narrow = useNarrow(NARROW_AT);
-  const save = () => {
+  const write = fs.useWrite();
+  const save = async () => {
     const docs = userDirs().documents;
     try { fs.mkdir(docs); } catch (e) { /* already there */ }
     const names = shareFileNames(rep.createdAt, (n) => { try { return !!fs.stat(`${docs}/${n}`); } catch (e) { return false; } });
@@ -747,8 +748,8 @@ function Share({ r, onClose }) {
     const text = Object.fromEntries(PAGE_KEYS.map((k) => [k, tr(`sysinfo.share.page.${k}`)]));
     const html = sharePage({ text, rows, url: issueUrl(rep), jsonName: names.json, lang: lang || 'en', rtl: dir === 'rtl', json });
     try {
-      fs.write(`${docs}/${names.json}`, json);
-      fs.write(`${docs}/${names.html}`, html);
+      await write(`${docs}/${names.json}`, json);
+      await write(`${docs}/${names.html}`, html);
     } catch (e) { setMsg({ ok: false, text: tr('sysinfo.share.failed') }); return; }
     let opened = false;
     try { opened = !!lord.apps.launchWith('', `${docs}/${names.html}`); } catch (e) { opened = false; }
@@ -805,13 +806,14 @@ function ReportText({ r, onShare }) {
   const [msg, setMsg] = useState(null);
   const md = useMemo(() => { try { return lord.sysinfo.markdown() || ''; } catch (e) { return ''; } }, [r]);
   const text = fmt === 'json' ? reportJson(r) : md;
-  const save = () => {
+  const write = fs.useWrite();
+  const save = async () => {
     const dir = userDirs().documents;
     try { fs.mkdir(dir); } catch (e) { /* already there */ }
     const name = reportFileName(r.date, fmt === 'json' ? 'json' : 'md', (n) => { try { return !!fs.stat(`${dir}/${n}`); } catch (e) { return false; } });
     if (!name) { setMsg({ ok: false, text: tr('sysinfo.report.saveFailed') }); return; }
     try {
-      fs.write(`${dir}/${name}`, text);
+      await write(`${dir}/${name}`, text);
       setMsg({ ok: true, text: tr('sysinfo.report.saved', { name }), dir });
     } catch (e) { setMsg({ ok: false, text: tr('sysinfo.report.saveFailed') }); }
   };

@@ -41,6 +41,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/ioctl.h>
+#include <sys/random.h>
 #include <sys/syscall.h>
 #include <sys/sysmacros.h>
 #include <sys/statvfs.h>
@@ -602,21 +603,23 @@ int fsops_waiting(const char *real) { return waits && waits(real); }
 int fsops_in_use(const char *real) { return in_use && in_use(real); }
 static int held(const char *real, char *err, size_t errlen) { if (!in_use || !in_use(real)) return 0; seterrno(err, errlen, errno = EBUSY); return 1; }
 
-int fsops_rename(const char *from, const char *to, char *err, size_t errlen) {
-    if (held(from, err, errlen)) return -1;
-    if (fsops_protected(from) || fsops_protected(to) || fsops_protected_below(from) || fsops_protected_below(to)) {
+int fsops_rename(const char *from, const char *to, char *err, size_t errlen) { return fsops_rename_at(AT_FDCWD, from, from, AT_FDCWD, to, to, err, errlen); }
+
+int fsops_rename_at(int fromfd, const char *from, const char *real_from, int tofd, const char *to, const char *real_to, char *err, size_t errlen) {
+    if (held(real_from, err, errlen)) return -1;
+    if (fsops_protected(real_from) || fsops_protected(real_to) || fsops_protected_below(real_from) || fsops_protected_below(real_to)) {
         seterr(err, errlen, "fs.protected");
         return -1;
     }
-    if (!renameat2(AT_FDCWD, from, AT_FDCWD, to, RENAME_NOREPLACE)) return 0;
+    if (!renameat2(fromfd, from, tofd, to, RENAME_NOREPLACE)) return 0;
     if (errno == EINVAL || errno == ENOSYS) {
         /* FUSE filesystems (rclone's cloud and Connect to Server mounts) don't take RENAME_NOREPLACE: check that nothing
          * is at the target, then a plain rename. Between the check and the rename another program could create the
          * target, which would then be replaced: a gap of microseconds, only on those filesystems. */
         struct stat st;
-        if (!lstat(to, &st)) { seterr(err, errlen, "fs.exists"); return -1; }
+        if (!fstatat(tofd, to, &st, AT_SYMLINK_NOFOLLOW)) { seterr(err, errlen, "fs.exists"); return -1; }
         if (errno != ENOENT) { seterrno(err, errlen, errno); return -1; }
-        if (!renameat(AT_FDCWD, from, AT_FDCWD, to)) return 0;
+        if (!renameat(fromfd, from, tofd, to)) return 0;
     }
     if (errno == EEXIST) seterr(err, errlen, "fs.exists");
     else seterrno(err, errlen, errno);
@@ -1544,12 +1547,14 @@ static void vol_dir_cb(void *ud, const char *path, const char *fs, double total,
     if (fsops_share_fs(fs) && fsops_share_down(path)) return;
     if (t->n < 17) pathf(t->dirs[t->n++], PATH_MAX, "%s/.Trash-%u", path, (unsigned)getuid());
 }
+/* the caller's, to free: the Trash is asked for on the interface's thread, fsasync.c's workers and the Cleaner's at once. NULL: no memory */
 static TrashDirs *trash_dirs(void) {
-    static TrashDirs t;
-    t.n = 0;
-    pathf(t.dirs[t.n++], PATH_MAX, "%s/.local/share/Trash", home);
-    fs_volumes(vol_dir_cb, &t);
-    return &t;
+    TrashDirs *t = malloc(sizeof *t);
+    if (!t) return NULL;
+    t->n = 0;
+    pathf(t->dirs[t->n++], PATH_MAX, "%s/.local/share/Trash", home);
+    fs_volumes(vol_dir_cb, t);
+    return t;
 }
 
 static double tree_size(const char *p, int depth) {
@@ -1602,7 +1607,7 @@ static int read_info(const char *dir, const char *name, char *orig, size_t on, c
 int fstrash_list(FsTrashFn fn, void *ud) {
     TrashDirs *t = trash_dirs();
     int truncated = 0;
-    for (int i = 0; i < t->n; i++) {
+    for (int i = 0; t && i < t->n; i++) {
         char files[PATH_MAX + 8];
         pathf(files, sizeof files, "%s/files", t->dirs[i]);
         DIR *d = opendir(files);
@@ -1621,6 +1626,7 @@ int fstrash_list(FsTrashFn fn, void *ud) {
         }
         if (d) closedir(d);
     }
+    free(t);
     return truncated;
 }
 
@@ -1628,11 +1634,8 @@ int fstrash_list(FsTrashFn fn, void *ud) {
  * or empty icon, issue #291: fstrash_list's sizes walked every trashed folder whole, 13.7 s on the interface's thread on
  * one computer). Thread-safe (its own list of trashes), so it runs on an fsasync.c worker. */
 int fstrash_any(void) {
-    TrashDirs *t = malloc(sizeof *t);
+    TrashDirs *t = trash_dirs();
     if (!t) return 0;
-    t->n = 0;
-    pathf(t->dirs[t->n++], PATH_MAX, "%s/.local/share/Trash", home);
-    fs_volumes(vol_dir_cb, t);
     int any = 0;
     for (int i = 0; i < t->n && !any; i++) {
         char files[PATH_MAX + 8];
@@ -1649,17 +1652,19 @@ int fstrash_any(void) {
 /* valid id: a direct child of <trash>/files. Returns the trash and the name. */
 static int trash_id(const char *id, char *dir, size_t dn, char *name, size_t nn) {
     TrashDirs *t = trash_dirs();
-    for (int i = 0; i < t->n; i++) {
+    int r = -1;
+    for (int i = 0; t && r && i < t->n; i++) {
         char files[PATH_MAX + 8];
         pathf(files, sizeof files, "%s/files/", t->dirs[i]);
         size_t fl = strlen(files);
         if (!strncmp(id, files, fl) && id[fl] && !strchr(id + fl, '/') && strcmp(id + fl, ".") && strcmp(id + fl, "..")) {
             pathf(dir, dn, "%s", t->dirs[i]);
             pathf(name, nn, "%s", id + fl);
-            return 0;
+            r = 0;
         }
     }
-    return -1;
+    free(t);
+    return r;
 }
 
 int fstrash_restore(const char *id, char *err, size_t errlen) {
@@ -1702,7 +1707,7 @@ int fstrash_remove(const char *id, char *err, size_t errlen) {
 int fstrash_empty(void) {
     TrashDirs *t = trash_dirs();
     int n = 0;
-    for (int i = 0; i < t->n; i++) {
+    for (int i = 0; t && i < t->n; i++) {
         if (fsops_waiting(t->dirs[i])) continue;
         char files[PATH_MAX + 8], infos[PATH_MAX + 8];
         pathf(files, sizeof files, "%s/files", t->dirs[i]);
@@ -1725,6 +1730,7 @@ int fstrash_empty(void) {
         }
         if (d) closedir(d);
     }
+    free(t);
     return n;
 }
 
@@ -2161,6 +2167,16 @@ int fsops_resolve_readable(const char *path, char *out, int *down) {
     return fsops_readable(out) ? 0 : -2;      /* -2: exists, but one of the folders not read */
 }
 
+/* what may be written: base in the resolved folder rdir. out is filled, but with -1 */
+static int judge_target(const char *rdir, const char *base, char *out, size_t n) {
+    if (n) out[0] = 0;
+    int vault = fsops_vault(rdir);                           /* a folder inside a root that isn't one for anybody: protected, not outside */
+    if (!vault && !fsops_allowed(rdir)) return -1;
+    if ((size_t)snprintf(out, n, "%s/%s", rdir, base) >= n) { if (n) out[0] = 0; return -1; }
+    if (vault || fsops_protected(out)) return -2;
+    return fsops_waiting(out) ? -3 : 0;
+}
+
 int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_t dn, int *down) {
     char full[PATH_MAX * 2];
     if (down) *down = 0;
@@ -2178,15 +2194,103 @@ int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_
     int d = fsops_share_down(full);
     if (down) *down = d;
     if (d || !realpath(full[0] ? full : "/", rdir)) return -1;
-    int vault = fsops_vault(rdir);                           /* a folder inside a root that isn't one for anybody: protected, not outside */
-    if (!vault && !fsops_allowed(rdir)) return -1;
-    if ((size_t)snprintf(out, n, "%s/%s", rdir, base) >= n || (dir && (size_t)snprintf(dir, dn, "%s", rdir) >= dn)) {
+    int r = judge_target(rdir, base, out, n);
+    if (r != -1 && dir && (size_t)snprintf(dir, dn, "%s", rdir) >= dn) {
         if (n) out[0] = 0;
-        if (dir && dn) dir[0] = 0;
-        return -1;
+        r = -1;
     }
-    if (vault || fsops_protected(out)) return -2;
-    return fsops_waiting(out) ? -3 : 0;
+    if (r == -1 && dir && dn) dir[0] = 0;
+    return r;
+}
+
+int fsops_open_dir(const char *dir) { return open(dir, O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); }
+
+int fsops_target_at(int dirfd, const char *name, char *out, size_t n) {
+    char l[64], real[PATH_MAX];
+    struct stat st, there;
+    if (n) out[0] = 0;
+    if (!name[0] || strchr(name, '/') || !strcmp(name, ".") || !strcmp(name, "..") || strlen(name) > 255) return -1;
+    snprintf(l, sizeof l, "/proc/self/fd/%d", dirfd);
+    ssize_t k = readlink(l, real, sizeof real - 1);
+    if (k <= 0 || fstat(dirfd, &st)) return -4;
+    real[k] = 0;
+    /* a folder that was deleted, or whose disk was taken away, has no path, or one that is something else's */
+    if (lstat(real, &there) || there.st_dev != st.st_dev || there.st_ino != st.st_ino) return -4;
+    return judge_target(real, name, out, n);
+}
+
+#ifdef FSOPS_TEST_WRITE
+void (*fsops_test_write)(const char *step);
+#define WRITE_STEP(s) do { if (fsops_test_write) fsops_test_write(s); } while (0)
+#else
+#define WRITE_STEP(s) ((void)0)
+#endif
+
+int fsops_write_at(int dirfd, const char *name, const void *data, size_t len, int sync, char *err, size_t errlen) {
+    struct stat st;
+    mode_t mode = 0644;
+    if (!fstatat(dirfd, name, &st, AT_SYMLINK_NOFOLLOW)) {
+        if (!S_ISREG(st.st_mode)) { seterr(err, errlen, "fs.notRegular"); return -1; }
+        mode = st.st_mode & 0777;      /* never carry set-id or sticky bits over */
+    } else if (errno != ENOENT) { seterrno(err, errlen, errno); return -1; }
+    static const char set[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    char tmp[] = ".lordos-write-XXXXXX";
+    int fd = -1;
+    WRITE_STEP("open");
+    for (int i = 0; i < 100 && fd < 0; i++) {
+        unsigned char r[6];
+        if (getrandom(r, sizeof r, 0) != (ssize_t)sizeof r) break;
+        for (int k = 0; k < 6; k++) tmp[14 + k] = set[r[k] % (sizeof set - 1)];
+        fd = openat(dirfd, tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+        if (fd < 0 && errno != EEXIST) break;
+    }
+    if (fd < 0) { seterrno(err, errlen, errno ? errno : EIO); return -1; }
+    fchmod(fd, mode);                  /* a disk without permissions keeps its own */
+    int e = 0;
+    WRITE_STEP("write");
+    for (size_t off = 0; !e && off < len;) {
+        ssize_t w = write(fd, (const char *)data + off, len - off);
+        if (w < 0 && errno == EINTR) continue;
+        if (w <= 0) e = w ? errno : EIO; else off += (size_t)w;
+    }
+    if (sync) WRITE_STEP("sync");
+    if (!e && sync && fsync(fd)) e = errno;
+    if (close(fd) && !e) e = errno;
+    WRITE_STEP("rename");
+    if (!e && renameat(dirfd, tmp, dirfd, name)) e = errno;
+    if (e) { unlinkat(dirfd, tmp, 0); seterrno(err, errlen, e); return -1; }
+    /* the name too: a rename that isn't on the disk yet is the old file after a power cut. Some file systems don't sync a
+     * folder (EINVAL); a disk that failed is told */
+    int d = sync ? openat(dirfd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC) : -1;
+    if (d >= 0) {
+        if (fsync(d) && (errno == EIO || errno == ENOSPC || errno == EDQUOT)) e = errno;
+        close(d);
+    }
+    if (e) { seterrno(err, errlen, e); return -1; }
+    return 0;
+}
+
+uint64_t fsops_mount_id_at(int dirfd) {
+    struct statx x;
+    return statx(dirfd, "", AT_EMPTY_PATH, STATX_MNT_ID, &x) || !(x.stx_mask & STATX_MNT_ID) ? 0 : x.stx_mnt_id;
+}
+
+uint64_t fsops_mount_id(const char *path) {
+    char full[PATH_MAX * 2], line[4096 + 1024], mnt[4096];
+    full_of(path, full, sizeof full);
+    FILE *f = fopen("/proc/self/mountinfo", "re");
+    if (!f) return 0;
+    uint64_t best = 0;
+    size_t len = 0;
+    while (fgets(line, sizeof line, f)) {
+        unsigned long long id;
+        if (sscanf(line, "%llu %*s %*s %*s %4095s", &id, mnt) != 2) continue;
+        unescape_mount(mnt);
+        size_t l = strlen(mnt);
+        if (l >= len && (l == 1 || fsprotect_under(full, mnt))) { best = id; len = l; }      /* the last one there is on top */
+    }
+    fclose(f);
+    return best;
 }
 
 int fsops_name_too_long(const char *path) {

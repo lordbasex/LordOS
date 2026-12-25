@@ -138,6 +138,7 @@ export { print, queueName } from './print.js';
 import { startPrintForget } from './print.js';
 export { emoji, Grid as EmojiGrid, ToneBar as EmojiToneBar } from './emoji.jsx';
 import { PrintDialog } from './printdialog.jsx';
+import { tellUnsaved } from './savenotes.js';
 import { RestorePrompt, startSessionRestore, markThemeSwitch, unmarkThemeSwitch, logOut, themeFellBack } from './sessionrestore.jsx';
 import { ThemeSwitchOverlay, showThemeSwitch, hideThemeSwitch, notifyThemeNotApplied, noticeMovedTheme } from './themeswitch.jsx';
 import { askPower, canPower } from './power.jsx';
@@ -711,6 +712,7 @@ export function startShell(element) {
   watchPackaged();                      // an app dpkg installed or removed shows without a new session
   startWindowMemory();                  // each app reopens where it was (windowmemory.js, docs/WINDOWS.md)
   startSessionRestore();                // the apps that were open come back (sessionrestore.jsx, docs/SESSIONS.md)
+  setTimeout(tellUnsaved, 1200);        // files a slow disk didn't get before the last log out (savenotes.js)
   setTimeout(reportRefusedCode, 800);   // "This LordOS component was modified and was not loaded" (docs/SIGNING.md)
   setTimeout(noticeMovedTheme, 1500);   // (0.8.9.6.3) "Celeste is now a community style…", once (themesmovedmodel.js)
 }
