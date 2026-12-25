@@ -194,7 +194,7 @@ export async function transferAsking(paths, destDir, move, known, ask, { canRepl
   if (typeof onDone === 'function' && plan.items.some((it) => it.replace)) { try { before = new Set(fs.trashList().map((x) => x.id)); } catch (e) { before = null; } }
   for (const it of plan.items) {
     if (it.replace) {
-      try { if (local(it.dst)) fs.trash(it.dst); else await fs.trashAsync(it.dst); } catch (e) {
+      try { await fs.trashAsync(it.dst); } catch (e) {
         errors.push(t ? t('files.conflict.trashFailed', { name: fs.basename(it.dst) }) : fs.basename(it.dst));
         continue;
       }

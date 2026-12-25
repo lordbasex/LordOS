@@ -1,0 +1,115 @@
+// saves_model_test.mjs — what waits for a file being written (sdk/savesmodel.js, sdk/fs.js, sdk/admin.js) over a made-up lord.fs whose
+// answers come when the test says, and the Text Editor's buffer when more is typed meanwhile.
+import assert from 'node:assert/strict';
+import { createSaves, onDisk, under } from '../../sdk/savesmodel.js';
+
+const turn = () => new Promise((r) => setTimeout(r, 5));
+let req = 0, agent = false;
+const asked = [], sync = [];
+globalThis.lord = {
+  fs: {
+    home: () => '/home/ana', mounts: () => [], write: (p) => { sync.push(p); return true; },
+    writeAsync: (p) => { asked.push(p); return ++req; }, trashAsync: () => ++req, renameAsync: () => ++req, emptyTrashAsync: () => ++req,
+  },
+  admin: { available: () => true, request: (a) => { asked.push(a); return 100 + asked.length; } },
+  hands: { injecting: () => agent },
+  locale: { get: () => 'en', catalog: () => null },
+  settings: { load: () => '{}', save() {} },
+};
+const answer = (id, r) => globalThis.__lordFsReply(id, r);
+const fs = await import('../../sdk/fs.js');
+const { admin } = await import('../../sdk/admin.js');
+
+// the model: only what the question is about, what failed too, and no more than its time
+{
+  const s = createSaves();
+  let end, fail;
+  s.track(new Promise((r) => { end = r; }), '/media/ana/stick/a');
+  s.track(new Promise((r, no) => { fail = no; }), '/home/ana/b').catch(() => {});
+  assert.equal(s.pending(), 2);
+  assert.equal(s.pending(onDisk), 1);
+  assert.equal(s.pending(under('/media/ana/other')), 0);
+  assert.equal(await s.settled(under('/media/ana/sti')), true);        // a name that only starts the same
+  assert.equal(await s.settled(onDisk, 20), false);
+  let said = null;
+  s.settled().then((v) => { said = v; });
+  end(); await turn();
+  assert.equal(said, null);
+  fail(new Error('x')); await turn();
+  assert.equal(said, true);
+  assert.equal(s.pending(), 0);
+}
+
+// nothing is saved before its answer; a refusal is an error with its code
+{
+  let done = null;
+  const p = fs.writeAsync('/media/ana/stick/a.txt', 'x').then((v) => { done = v; });
+  await turn();
+  assert.equal(done, null);
+  answer(req, { ok: true }); await p;
+  assert.equal(done, true);
+  const bad = fs.writeAsync('b.txt', 'x');
+  answer(req, { write: true, error: 'fs.waiting' });
+  await assert.rejects(bad, (e) => e.code === 'fs.waiting');
+}
+
+// ejecting waits for the files being written to a disk, and not for one at home; an agent's request goes at once, to be refused
+{
+  fs.writeAsync('notes.txt', 'x');
+  const home = req;
+  asked.length = 0;
+  admin.run('disk-eject', 'sdb');
+  assert.deepEqual(asked, ['disk-eject']);
+  fs.writeAsync('/media/ana/stick/c.txt', 'x');
+  const disk = req;
+  asked.length = 0;
+  admin.run('disk-unmount', 'sdb1');
+  await turn();
+  assert.deepEqual(asked, []);
+  admin.run('disk-mount', 'sdc1');
+  agent = true;
+  admin.run('disk-eject', 'sdb');
+  agent = false;
+  assert.deepEqual(asked, ['disk-mount', 'disk-eject']);
+  answer(disk, { ok: true }); await turn();
+  assert.deepEqual(asked, ['disk-mount', 'disk-eject', 'disk-unmount']);
+  answer(home, { ok: true }); await turn();
+  assert.equal(fs.savesPending(), 0);
+}
+
+// a save asked before a change of desktop style that fails is told; a list that fails isn't
+{
+  const lost = [];
+  fs.onSaveLost((path, e) => lost.push([path, e.code]));
+  answer(9001, { write: true, error: 'fs.waiting' });
+  answer(9002, { error: 'fs.waiting' });
+  answer(9003, { ok: true });
+  assert.deepEqual(lost, [[null, 'fs.waiting']]);
+}
+
+// many paths: four at a time, every answer in its place
+{
+  let now = 0, most = 0;
+  const got = await fs.forEachPath([...Array(20).keys()], async (n) => { most = Math.max(most, ++now); await turn(); now--; return n * 2; });
+  assert.equal(most, 4);
+  assert.deepEqual(got, [...Array(20).keys()].map((n) => n * 2));
+}
+
+assert.equal(fs.isSlow('/media/ana/stick/x'), true);
+assert.equal(fs.isSlow('/run/media/ana/stick/x'), true);
+assert.equal(fs.isSlow('Documents/x'), false);
+assert.deepEqual(sync, []);
+
+// the editor: what is typed while the file is being written stays unsaved, and undoing it is what the file holds
+{
+  const { Doc } = await import('../../apps/editor/buffer.js');
+  const b = new Doc('one');
+  b.touch();
+  const state = b.serial;
+  b.touch();
+  b.markSaved(state);
+  assert.equal(b.dirty, true);
+  b.serial = state;
+  assert.equal(b.dirty, false);
+}
+console.log('saves-model-test: ok');

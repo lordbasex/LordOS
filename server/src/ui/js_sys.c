@@ -1373,34 +1373,21 @@ static JSValue f_fs_write(JSContext *c, JSValueConst this_val, int argc, JSValue
     const uint8_t *data = bin ? bin : (const uint8_t *)text;
     if (len > FS_WRITE_MAX) { if (text) JS_FreeCString(c, text); return js_throw_code(c, "fs.tooLarge", "max", "32 MB", NULL); }
     fsasync_wait_write(target);         /* an older writeAsync of this file still on a worker lands first (fsasync.c) */
-    struct stat st;
-    mode_t mode = 0644;
-    if (!lstat(target, &st)) {
-        if (!S_ISREG(st.st_mode)) { if (text) JS_FreeCString(c, text); return js_throw_code(c, "fs.notRegular", NULL); }
-        mode = st.st_mode & 07777;
-    }
-    char tmp[PATH_MAX + 64];
-    snprintf(tmp, sizeof tmp, "%s/.lordos-write-XXXXXX", dir);
-    int fd = mkstemp(tmp);
-    int ok = fd >= 0;
-    if (ok) {
-        fchmod(fd, mode);
-        for (size_t off = 0; ok && off < len;) {
-            ssize_t w = write(fd, data + off, len - off);
-            if (w < 0 && errno == EINTR) continue;
-            if (w <= 0) ok = 0; else off += (size_t)w;
-        }
-        /* no fsync here (QA 0.8.9.6.2: under a 1.4 GB copy to a Raspberry Pi's SD card it held the desktop 5 to 23 s):
-         * the new file is renamed over the old one now, as before (ext4's auto_da_alloc writes a file renamed over
-         * another before the rename commits), and synced with its folder on bgsave's worker right after */
-        if (close(fd)) ok = 0;
-        if (ok && rename(tmp, target)) ok = 0;
-        if (!ok) unlink(tmp);
-        else bgsave_sync_later(target);
-    }
-    int err = errno;
+    /* the folder opened, the rules asked again about where it is, and the rest through that descriptor (fsops.h), as on a worker */
+    char err[256] = "", real[PATH_MAX + 300];
+    int dfd = fsops_open_dir(dir), bad = 0;
+    if (dfd < 0) lerr_set(err, sizeof err, "sys.errno", "errno", lerr_errno(errno), NULL);
+    else if ((r = fsops_target_at(dfd, strrchr(target, '/') + 1, real, sizeof real))) bad = r;
+    /* no fsync here (QA 0.8.9.6.2: under a 1.4 GB copy to a Raspberry Pi's SD card it held the desktop 5 to 23 s): the new file is
+     * renamed over the old one now, as before (ext4's auto_da_alloc writes a file renamed over another before the rename commits),
+     * and synced with its folder on bgsave's worker right after. It still waits for the disk's room in memory: on a stick that
+     * another program is filling it held the desktop for seconds, so what may go to one is saved with writeAsync */
+    else if (!fsops_write_at(dfd, strrchr(real, '/') + 1, data, len, 0, err, sizeof err)) bgsave_sync_later(real);
+    if (dfd >= 0) close(dfd);
     if (text) JS_FreeCString(c, text);
-    if (!ok) return js_throw_code(c, "sys.errno", "errno", lerr_errno(err), NULL);
+    if (bad == -4) return js_throw_code(c, "sys.errno", "errno", lerr_errno(ENOENT), NULL);
+    if (bad) return fs_path_error(c, bad);
+    if (err[0]) return js_throw_line(c, err);
     return JS_TRUE;
 }
 
@@ -1865,6 +1852,16 @@ static JSValue f_fs_list_async(JSContext *c, JSValueConst t, int argc, JSValueCo
 static JSValue f_fs_stat_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async(c, argv[0], FSA_STAT); }
 static JSValue f_fs_trash_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async(c, argv[0], FSA_TRASH); }
 static JSValue f_fs_free_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async(c, argv[0], FSA_FREE); }
+/* restoreAsync(id) / removeFromTrashAsync(id) / emptyTrashAsync() → req; { ok }, and { ok, count } for the last one: restore,
+ * removeFromTrash and emptyTrash on a worker. The last two are refused on an agent's input as those are (hands.c) */
+static JSValue f_fs_restore_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async(c, argv[0], FSA_RESTORE); }
+static JSValue f_fs_trash_remove_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async(c, argv[0], FSA_REMOVE); }
+static JSValue f_fs_trash_empty_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    char err[256] = "";
+    int req = fsasync_submit(FSA_EMPTY, ".", err, sizeof err);
+    return req < 0 ? js_throw_line(c, err) : JS_NewInt32(c, req);
+}
 static JSValue f_fs_mkdir_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async(c, argv[0], FSA_MKDIR); }
 /* duAsync(path, ms) → req; { size, files, dirs, complete, remote } as lord.fs.du, walked on a worker for at most ms
  * (FSA_DU_MAX_MS) */
@@ -1973,6 +1970,9 @@ static const JSCFunctionListEntry fs_funcs[] = {
     JS_CFUNC_DEF("mkdirAsync", 1, f_fs_mkdir_async),
     JS_CFUNC_DEF("renameAsync", 2, f_fs_rename_async),
     JS_CFUNC_DEF("writeAsync", 2, f_fs_write_async),
+    JS_CFUNC_DEF("restoreAsync", 1, f_fs_restore_async),
+    JS_CFUNC_DEF("removeFromTrashAsync", 1, f_fs_trash_remove_async),
+    JS_CFUNC_DEF("emptyTrashAsync", 0, f_fs_trash_empty_async),
     JS_CFUNC_DEF("mounts", 0, f_fs_mounts),
     JS_CFUNC_DEF("home", 0, f_fs_home),
     JS_CFUNC_DEF("list", 1, f_fs_list),

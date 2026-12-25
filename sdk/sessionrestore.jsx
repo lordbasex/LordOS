@@ -31,6 +31,7 @@ import { admin } from './admin.js';
 import { syncStep, syncDone, SYNC_START, agentInput } from './adminsyncmodel.js';
 import { clipboard } from './clipboard.js';
 import { safes } from './safe.js';
+import { tellSavesWait, tellUnsaved } from './savenotes.js';
 import { RESTORE_MODES, RESTORE_DEFAULT, MAX_WINDOWS, NEVER, cleanArgs, cleanFrame, cleanList, restoreDecision, sameSession, markerSave, restoreSplit, openedAtLogin, planRestore, fitFrame, launchesOnce } from './sessionmodel.js';
 
 const AUTOSAVE_MS = 2000;     // a dragged window or a new one reaches the disk this long after
@@ -128,6 +129,7 @@ export function logOut() {
   try { lord.quit(); } catch (e) { console.log('hands: log out refused'); return; }
   flushSession(true);
   clipboard.beforeLogout();
+  tellSavesWait();
 }
 // lord-sessiond refused the Restart or Shut Down: the session goes on.
 export function resumeSession() {

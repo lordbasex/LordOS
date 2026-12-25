@@ -620,12 +620,16 @@ export default function Files() {
     if (ro) { blocked(readOnlyWhy(at, true, fs.home(), userName()), at); return; }
     // in the list a folder made inside a folded one is shown: the folder is unfolded, so its name can be typed
     if (shownView === 'list' && at !== curDir) setExpanded((x) => (x.has(at) ? x : new Set([...x, at])));
-    if (fs.isRemote(at)) {
-      // a slow folder: the names it shows, and the folder made off the thread (the field opens when it exists)
+    if (fs.isSlow(at)) {
+      // a slow folder (a disk that can be taken out too): the names it shows, and the folder made off the thread (the field opens when it exists)
       const dir = at;
       const name = freeName(dir, tr('files.newFolder'), new Set((rdirs.get(dir).entries || []).map((e) => e.name)));
       fs.mkdirAsync(`${dir}/${name}`).then(() => {
-        if (withPaths && withPaths.length) transfer(withPaths, `${dir}/${name}`, true, new Set());
+        const id = undo.newFolder(`${dir}/${name}`);           // null on a network folder: not undone
+        if (withPaths && withPaths.length) {
+          if (id === null) transfer(withPaths, `${dir}/${name}`, true, new Set());
+          else undoDone((onDone) => transfer(withPaths, `${dir}/${name}`, true, undefined, onDone), id);
+        }
         rdirs.refresh(dir);
         bump();
         setSelected(new Set([`${dir}/${name}`]));
@@ -679,9 +683,9 @@ export default function Files() {
     if (!name || name === fs.basename(r.path) || name.includes('/')) return;
     const to = `${fs.parent(r.path)}/${name}`;
     const go = () => {
-      if (fs.isRemote(r.path)) {
-        // on a slow folder the server renames it (rclone moves it at the provider): off the thread, shown when done
-        fs.renameAsync(r.path, to).then(() => { moveTags(r.path, to); safeMoved(r.path, to); rdirs.settle([r.path]); bump(); setSelected(new Set([to])); }, report);
+      if (fs.isSlow(r.path)) {
+        // on a slow folder (rclone moves it at the provider; a stick being written to): off the thread, shown when done
+        fs.renameAsync(r.path, to).then(() => { undo.rename(r.path, to); moveTags(r.path, to); safeMoved(r.path, to); rdirs.settle([r.path]); bump(); setSelected(new Set([to])); }, report);
         return;
       }
       try { fs.rename(r.path, to); undo.rename(r.path, to); moveTags(r.path, to); safeMoved(r.path, to); bump(); setSelected(new Set([to])); } catch (e) { report(e); }
@@ -697,7 +701,7 @@ export default function Files() {
   // actions receive the paths to use (the context menu fixes them when it opens: the selection
   // at that moment, or the right-clicked item if it was not selected)
   const askDelete = (paths = selPaths) => setConfirm({ text: tr('files.confirm.delete', { count: paths.length }), detail: tr('files.confirm.cantUndo'), ok: tr('files.menu.deleteNow'), destructive: true,
-    run: () => { for (const p of paths) { try { fs.removeFromTrash(p); } catch (err) { report(err); } } bump(); } });
+    run: async () => { for (const p of paths) await fs.removeFromTrashAsync(p).catch(report); bump(); } });
   // an AI agent's input (Hands): dropped, and its call told why (lord.hands.refuseInput, person-only) instead of
   // "done"; a LordOS without the native drops it all the same
   const agentRefused = () => {
@@ -710,7 +714,7 @@ export default function Files() {
     // emptying the Trash is the person's own (Hands: the skin's button and the menu included; fs.emptyTrash is refused
     // natively to an agent's input too)
     if (agentRefused()) return;
-    const run = () => { fs.emptyTrash(); bump(); };
+    const run = () => { fs.emptyTrashAsync().catch(report).finally(bump); };
     if (!prefs.warnEmptyTrash) { run(); return; }
     setConfirm({ text: tr('files.confirm.empty'), detail: tr('files.confirm.cantUndo'), ok: tr('files.menu.emptyTrash'), destructive: true, run });
   };
@@ -718,9 +722,8 @@ export default function Files() {
   useEffect(() => {
     if (!prefs.trash30) return;
     const limit = Date.now() - 30 * 86400000;
-    let n = 0;
-    for (const x of fs.trashList()) { const at = Date.parse(x.deleted); if (at && at < limit) { try { fs.removeFromTrash(x.id); n++; } catch (e) { /* stays */ } } }
-    if (n) bump();
+    const old = fs.trashList().filter((x) => { const at = Date.parse(x.deleted); return at && at < limit; });
+    if (old.length) (async () => { for (const x of old) await fs.removeFromTrashAsync(x.id).catch(() => { /* stays */ }); bump(); })();
   }, []);
   // Open in Terminal: the Terminal app in a window of its own, at this folder
   const openTerminal = (path = curDir) => { if (path) wm.open('terminal', { new: true, args: { cwd: path } }); };
@@ -772,11 +775,11 @@ export default function Files() {
     // .Trash folder inside the cloud; it goes to the provider's own trash where it has one, so Restore isn't offered
     const split = cloudModel.splitTrash(paths, cf.accounts);
     let n = 0;
-    // on a slow folder (a network share, Connect to Server) the move to its Trash runs off the thread: the items leave the
+    // on a slow folder (a disk that can be taken out, a network share, Connect to Server) the move to its Trash runs off the thread: the items leave the
     // view at once and come back only if the move failed
-    const slow = split.local.filter((p) => fs.isRemote(p));
+    const slow = split.local.filter((p) => fs.isSlow(p));
     const quick = split.local.length - slow.length;
-    const noteTrash = undo.trashing();
+    const noteTrash = undo.trashing(), noteSlow = undo.trashing();
     const gone = [];
     for (const p of split.local) { if (slow.includes(p)) continue; try { fs.trash(p); n++; gone.push(p); } catch (e) { report(e); } }
     // a local folder is listed off the thread too: what went leaves the view now, not when the new listing comes (a
@@ -790,8 +793,9 @@ export default function Files() {
     if (slow.length) {
       rdirs.hide(slow);
       setSelected(new Set());
-      Promise.all(slow.map((p) => fs.trashAsync(p).then(() => 1, (e) => { report(e); return 0; }))).then((done) => {
+      fs.forEachPath(slow, (p) => fs.trashAsync(p).then(() => 1, (e) => { report(e); return 0; })).then((done) => {
         rdirs.settle(slow);
+        noteSlow(slow.filter((p, i) => done[i] && !fs.isRemote(p)));
         const k = done.reduce((a, b) => a + b, 0);
         handsEvent('files', 'trash-finished', { op: 'trash', count: slow.length, failed: slow.length - k, by: 'person' });
         if (k) { setMsg(tr('files.trashed', { count: k })); bump(); }
@@ -824,9 +828,9 @@ export default function Files() {
   // Put Back All (the Trash's menu, #303): everything goes back where it was, after asking
   const askRestoreAll = () => setConfirm({ text: tr('files.confirm.restoreAll'), detail: tr('files.confirm.restoreAllDetail'), ok: tr('files.menu.restore'),
     run: () => { let ids = []; try { ids = fs.trashList().map((x) => x.id); } catch (e) { report(e); } restore(ids); } });
-  const restore = (paths = selPaths) => {
+  const restore = async (paths = selPaths) => {
     let n = 0;
-    for (const p of paths) { try { fs.restore(p); n++; } catch (err) { report(err); } }
+    for (const p of paths) await fs.restoreAsync(p).then(() => { n++; }, report);
     if (n) { setMsg(tr('files.restored', { count: n })); bump(); }
     if (paths.length) handsEvent('files', 'trash-finished', { op: 'restore', count: paths.length, failed: paths.length - n, by: 'person' });
   };
@@ -886,16 +890,19 @@ export default function Files() {
   // changed since (undo.js); deleting for good is never in the history
   const undoLabel = (way) => { const e = undo.next(way); return e ? tr(way === 'undo' ? 'files.menu.undoOp' : 'files.menu.redoOp', { action: tr(opKey(e)) }) : tr(way === 'undo' ? 'files.menu.undo' : 'files.menu.redo'); };
   const undoRun = (way) => {
-    const r = undo.run(way);
-    if (r.none) { setMsg(tr(way === 'undo' ? 'files.undo.nothing' : 'files.undo.nothingRedo')); return; }
-    const action = tr(opKey(r.entry));
-    if (r.wait) { setMsg(tr('files.undo.wait')); return; }
-    if (r.refused) setMsg(`${tr(way === 'undo' ? 'files.undo.cantUndo' : 'files.undo.cantRedo', { action })} ${tr(`files.undo.why.${r.refused}`, { name: fs.basename(r.path || '') })}`);
-    else if (r.error) report(r.error);
-    else setMsg(tr(way === 'undo' ? 'files.undo.undone' : 'files.undo.redone', { action }));
-    // stopped halfway: what already ran is said too
-    if ((r.refused || r.error) && r.partial) setMsg((m) => `${m || ''} ${tr('files.undo.partial')}`.trim());
-    bump();
+    const tell = (r) => {
+      if (r.none) { setMsg(tr(way === 'undo' ? 'files.undo.nothing' : 'files.undo.nothingRedo')); return; }
+      const action = tr(opKey(r.entry));
+      if (r.wait) { setMsg(tr('files.undo.wait')); return; }
+      if (r.refused) setMsg(`${tr(way === 'undo' ? 'files.undo.cantUndo' : 'files.undo.cantRedo', { action })} ${tr(`files.undo.why.${r.refused}`, { name: fs.basename(r.path || '') })}`);
+      else if (r.error) report(r.error);
+      else setMsg(tr(way === 'undo' ? 'files.undo.undone' : 'files.undo.redone', { action }));
+      // stopped halfway: what already ran is said too
+      if ((r.refused || r.error) && r.partial) setMsg((m) => `${m || ''} ${tr('files.undo.partial')}`.trim());
+      bump();
+    };
+    const r = undo.run(way, tell);
+    if (!r.running) tell(r);
   };
   // Files another app copied are copied for real: a sheet first says how many, from which app and which ones
   // (Enter cancels), so a list put on the clipboard behind the person's back is never pasted unseen.

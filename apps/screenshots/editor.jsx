@@ -220,13 +220,13 @@ export function Editor({ handle, path: firstPath, app, newCapturePath, onSaved, 
     if (!path || !pl.replace) { await saveCopy(); return; }
     const r = await media.saveImage(current(), pl.temp, { format: pl.format });
     if (!r.ok) { saveFailed(r.error); return; }
-    try { fs.trash(path); } catch (e) {
+    try { await fs.trashAsync(path); } catch (e) {
       // the original can't go to the Trash: the edit stays, as a copy
       const out = M.freeCopy(pl, exists);
-      try { fs.rename(r.path, out); saved(out, true); } catch (x) { flash(tr('screenshots.saveError')); }
+      try { await fs.renameAsync(r.path, out); saved(out, true); } catch (x) { flash(tr('screenshots.saveError')); }
       return;
     }
-    try { fs.rename(r.path, path); saved(path, false); } catch (e) { flash(tr('screenshots.saveError')); }
+    try { await fs.renameAsync(r.path, path); saved(path, false); } catch (e) { flash(tr('screenshots.saveError')); }
   };
   // Transcribe: the text of an area of the picture (its pixels, not the annotations) to the clipboard
   const transcribe = async (o) => {

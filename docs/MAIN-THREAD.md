@@ -123,7 +123,8 @@ in.
    own that waits on the disk or a device and touches no shared state can run on the same workers with
    `fsasync_submit_fn` (`server/src/fsasync.h`). Anything in
    a cloud or network folder (`fs.isRemote`) goes through the Async calls or a copy job (`lord.fs.copy`), reads and
-   writes included.
+   writes included. A file whose place the person chose is saved with `fs.useWrite()` or `fs.writeAsync`, and other changes on a
+   disk that can be taken out (`fs.isSlow`) with their Async calls.
 7. **Code that runs on every settings change does nothing costly** unless its own settings changed: a subscriber to
    `settings` runs on every write anywhere (each switch, a window moved), so it compares its own part first.
 
@@ -355,6 +356,33 @@ stall detector logged nothing over 100 ms in the runs after the change.
 The rule it leaves: **a mutex the main thread takes guards memory, and nobody holds it while waiting** for a disk, a bus, the
 network or the log. A lowest-priority thread makes it worse: whoever it keeps waiting inherits its place in the queue.
 `tests/backup_disk_test.c` checks that rule on every call instead of measuring time, and can be copied for another module.
+
+## Saving on a slow disk (in development, after 0.8.10.4)
+
+`lord.fs.write` and the other changes an app asks for (a new folder, a rename, the Trash) ran on the main thread. On a stick that a big copy
+is filling, the kernel makes whoever writes wait for the disk's turn, so the desktop waited too. Measured in a virtual machine
+with `tests/fs_slowdisk_vm.sh`: a removable disk held to 14 MB/s for writing and 35 MB/s for reading, a 900 MB file being copied to it, each
+call made for 12 s, and a 20 ms timer that says how long the main thread was away. Longest pause:
+
+| | exFAT, before | exFAT, after | ext4, before | ext4, after |
+|---|---|---|---|---|
+| Saving a small file | 3578 ms | 19 ms | 3904 ms | 2 ms |
+| A new folder | 2 ms | 17 ms | 1183 ms | 2 ms |
+| A rename | 4 ms | 2 ms | 3557 ms | 2 ms |
+| To the Trash | 2 ms | 2 ms | 5851 ms | 4 ms |
+| `stat`, a listing of a small folder | 4, 39 ms | (their Async forms) 4, 3 ms | 6, 14 ms | 2, 2 ms |
+
+The copy there is another program's (`OUTSIDE=1`). "Before" is the worst of a run with the disk's data in memory and one that drops
+it every 0.2 s (`COLD=1`), "after" one run with it in memory. LordOS's own copy keeps close behind a disk that can be taken out, and
+with it a save held the desktop 3 ms; on a disk that doesn't say it is removable, 7226 ms. Emptying a 900 MB file from the Trash held it
+4372 ms, a small file read with nothing in memory 3079 ms once.
+
+These run on `fsasync.c`'s workers now, with what `lord.fs.write` gave kept (docs/FILES.md, "Saving"). The disk isn't faster: the save itself
+took up to 18 s on exFAT and 23 s on ext4, and "saved" is said then.
+
+What stays on the main thread, on purpose: an app's own small files in the home folder; an isolated app's `lord.fs` (its private folder in the
+home folder, 1 MB at most, through the broker, which answers in order); small text files read when the person opens them (`lord.fs.read`,
+above); `lord.fs.write` itself, for themes and code that needs the answer at once.
 
 ## What remains
 

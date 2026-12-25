@@ -118,7 +118,7 @@ export const platform = {
         if (!/disk\.alreadyMounted/.test(e.code || '') && i < 19) await new Promise((r) => setTimeout(r, 300)); else throw e;
       }
     }
-    try { fs.write(`${dir}/${name}`, text); } finally { await admin.run('disk-unmount', part, null, { quiet: true }).catch(() => {}); }
+    try { await fs.writeAsync(`${dir}/${name}`, text); } finally { await admin.run('disk-unmount', part, null, { quiet: true }).catch(() => {}); }
   },
   eject(drive) { return admin.run('disk-eject', drive.name, null, { quiet: true }); },
 

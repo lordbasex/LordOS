@@ -13,10 +13,11 @@ const WHERE = {
   },
   asked: ['sdk/safesheets.jsx', 'apps/logs/index.jsx', 'apps/logs/hands.jsx', 'apps/databases/console.jsx', 'apps/editor/index.jsx', 'apps/sysinfo/index.jsx', 'apps/sysinfo/performance.jsx', 'apps/passwords/Lock.jsx', 'apps/machines/logs.jsx', 'apps/machines/settingswin.jsx',
     'apps/disks/resize.jsx', 'apps/files/index.jsx', 'apps/notes/store.js', 'apps/settings/HandsSkills.jsx', 'apps/settings/PersonalVoice.jsx', 'apps/imager/platform.js', 'apps/terminal/ClaudeBar.jsx'],
-  none: ['sdk/fs.js', 'sdk/cloudcheck.js', 'sdk/cloudmock.js', 'sdk/describe.js', 'sdk/voicemanager.js', 'sdk/sentinela.js', 'apps/settings/Cloud.jsx', 'apps/machines/store.js', 'apps/machines/meta.js', 'apps/machines/logos.js', 'apps/mail/store.js', 'apps/mail/prefs.js'],
+  none: ['sdk/fs.js', 'sdk/cloudcheck.js', 'sdk/cloudmock.js', 'sdk/describe.js', 'sdk/voicemanager.js', 'sdk/sentinela.js', 'apps/settings/Cloud.jsx', 'apps/machines/store.js', 'apps/machines/meta.js', 'apps/machines/logos.js', 'apps/mail/store.js', 'apps/mail/prefs.js',
+    'sdk/savenotes.js'],
 };
-// a call that writes: lord.fs.write(Async), the clipboard's store, the settings
-const WRITES = /\b(?:fs\.write(?:Async)?|saveStore|writeStore|settings\.save)\s*\(/;
+// a call that writes: lord.fs.write(Async) and the window's fs.useWrite, the clipboard's store, the settings
+const WRITES = /\b(?:fs\.write(?:Async)?|fs\.useWrite|saveStore|writeStore|settings\.save)\s*\(/;
 const files = [];
 const walk = (d) => { for (const n of readdirSync(root + d)) { const p = `${d}/${n}`; if (statSync(root + p).isDirectory()) walk(p); else if (/\.jsx?$/.test(n)) files.push(p); } };
 walk('sdk'); walk('apps');

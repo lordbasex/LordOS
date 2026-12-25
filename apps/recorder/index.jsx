@@ -164,8 +164,7 @@ function RecorderMain() {
     if (name && sel) {
       const ext = baseName(sel).split('.').pop();
       const to = `${dir()}/${name.replace(/\//g, '-')}.${ext}`;
-      try { fs.rename(sel, to); setSel(to); } catch (e) { setMsg(tr('recorder.renameError')); setTimeout(() => setMsg(null), 3000); }
-      reload();
+      fs.renameAsync(sel, to).then(() => setSel(to), () => { setMsg(tr('recorder.renameError')); setTimeout(() => setMsg(null), 3000); }).then(reload);
     }
     setRenaming(null);
   };

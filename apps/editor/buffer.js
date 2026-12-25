@@ -34,7 +34,8 @@ export class Doc {
   }
 
   get dirty() { return this.serial !== this.savedSerial; }
-  markSaved() { this.savedSerial = this.serial; }
+  // at: the state that went to the disk, when more was typed while it was being written
+  markSaved(at = this.serial) { this.savedSerial = at; }
   // the text isn't what the file holds (it came back unsaved from before a theme switch: carrymodel.js)
   markUnsaved() { this.savedSerial = -1; }
   touch() { this.serial = this.nextSerial++; this.version++; }   // change without history (line ending)

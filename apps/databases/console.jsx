@@ -47,11 +47,12 @@ export function ConsoleWindow({ sessionKey }) {
     ) },
     { key: 'ms', label: tr('databases.console.ms'), width: 80, align: 'end', render: (v, l) => <Text style={{ fontSize: 12, fontFamily: MONO, color: p.dim }}>{l.ms === null ? '…' : fmtMs(l.ms)}</Text> },
   ];
+  const write = fs.useWrite();
   const save = (path) => {
     setSaving(false);
     if (typeof path !== 'string') return;
     const text = s.log.map((l) => `${stamp(l.at)}\t${l.src}\t${l.ms === null ? '' : fmtMs(l.ms)}\t${l.sql.replace(/\s+/g, ' ')}${l.error ? `\t-- ${l.error}` : ''}`).join('\n');
-    try { fs.write(path, `${text}\n`); setMsg({ kind: 'ok', text: tr('databases.console.saved', { name: fs.basename(path) }) }); } catch (e) { setMsg({ kind: 'bad', text: tr('databases.console.notSaved') }); }
+    write(path, `${text}\n`).then(() => setMsg({ kind: 'ok', text: tr('databases.console.saved', { name: fs.basename(path) }) }), () => setMsg({ kind: 'bad', text: tr('databases.console.notSaved') }));
   };
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>

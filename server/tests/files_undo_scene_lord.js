@@ -17,7 +17,7 @@ const moveTree = (from, to) => {
 export const addFile = (p) => disk.set(p, { dir: false, btime: btime++ });
 const api = {
   home: () => HOME,
-  statAsync: undefined,        // no workers here: sdk/fs.js asks stat instead
+  statAsync: undefined, trashAsync: undefined, mkdirAsync: undefined, renameAsync: undefined, restoreAsync: undefined,        // no workers here: sdk/fs.js asks stat instead
   list: (p) => [...disk].filter(([q]) => q !== p && parentOf(q) === p).map(([q, v]) => ({ name: nameOf(q), dir: v.dir, size: 10, mtime: 1700000000 })),
   stat: (p) => { const v = disk.get(p); if (!v) throw fail('fs.notFound'); return { name: nameOf(p), path: p, dir: v.dir, size: 10, mtime: 1700000000, btime: v.btime }; },
   rename: (a, b) => {

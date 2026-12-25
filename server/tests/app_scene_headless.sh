@@ -137,6 +137,9 @@
 # backup_safes_scene (docs/ENCRYPTED-DISKS.md section 9: Backups' page after a backup made with safes open; run it in es and ar too).
 # small_layouts_scene (QA 0.8.10.3: Machines' Logs header, a Configure section opening at its top, Files' "first 300
 # results" whole at the default width, a keyboard layout found by its Spanish name; run it in es, es-ES, de and ar).
+# fs_slowsave_scene (saving on a disk that takes seconds: the Text Editor, and a log out with a file being written; its driver.js says how).
+# fs_slowdisk_scene (how long the desktop stands still on a slow stick; tests/fs_slowdisk_vm.sh runs it, in a virtual machine).
+#   SCENE_PRELOAD (a library): LD_PRELOAD for the server. SCENE_END (seconds): the first session ends by itself, waited for so long.
 cd "$(dirname "$0")/.." || exit 1
 SCENE=${1:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}
 OUT=${2:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}
@@ -195,6 +198,7 @@ run() {
     rm -f "$D/home/.cache/lordos/shell.log"
     env -u WAYLAND_DISPLAY -u DISPLAY -u LORD_SESSIOND -u LORDOS_SESSIOND -u DBUS_SESSION_BUS_ADDRESS \
         XDG_RUNTIME_DIR="$D" HOME="$D/home" LORD_GPU="${SCENE_GPU:-0}" LANG=en_US.UTF-8 LORD_HEADLESS_DRAW=1 \
+        ${SCENE_PRELOAD:+LD_PRELOAD="$(realpath "$SCENE_PRELOAD")"} \
         ./build/lord-server --headless "${SCENE_SIZE:-1280x800}" --theme "$T/theme.bundle.js" --timeout "${SCENE_TIMEOUT:-170}" ${SCENE_ARGS:-} >"$D/server.log" 2>&1 &
     P=$!
     # the scene's client.sh, when there is one, starts its own Wayland clients once the socket is there (`client.sh RUNTIME`)
@@ -204,7 +208,9 @@ run() {
         XDG_RUNTIME_DIR="$D" WAYLAND_DISPLAY=wayland-0 "tests/$SCENE/client.sh" "$D" >"$D/client.log" 2>&1 &
         C=$!
     fi
-    for i in $(seq 1 320); do grep -aq 'APP-SCENE done' "$D/home/.cache/lordos/shell.log" 2>/dev/null && break; sleep 0.5; done
+    for i in $(seq 1 $((${SCENE_WAIT:-160} * 2))); do grep -aq 'APP-SCENE done' "$D/home/.cache/lordos/shell.log" 2>/dev/null && break; sleep 0.5; done
+    # SCENE_END: the scene ends the session itself, in so many seconds at most
+    for i in $(seq 1 "${SCENE_END:-0}"); do { [ "$2" ] || ! kill -0 "$P" 2>/dev/null; } && break; sleep 1; done
     sleep 2
     grep -ah 'APP-SCENE' "$D/home/.cache/lordos/shell.log" 2>/dev/null | sed 's/.*APP-SCENE/ /'
     grep -ai 'TypeError\|ReferenceError\|exception' "$D/home/.cache/lordos/shell.log" "$D/server.log" 2>/dev/null | tail -8
