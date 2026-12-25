@@ -643,7 +643,7 @@ export default function Files() {
       setRenaming({ path: `${at}/${name}`, value: name });
     } catch (e) { report(e); }
   };
-  // an open safe's file stays where it is and as it is called: Close first. true when it was said
+  // an open safe's file stays where it is and as it is called, and isn't copied: Close first. true when it was said
   const heldOpen = (paths) => {
     const held = withSafes ? safeModel.openAmong(safeMap, paths) : [];
     if (held.length) setMsg(tr('safes.closeFirst', { name: safeModel.safeName(held[0]) }));
@@ -880,7 +880,8 @@ export default function Files() {
   }, [args?.nonce]);
   const safeRows = useMemo(() => (withSafes ? safeModel.sidebarSafes(safesKnown, safeMap, (p) => { try { return !fs.stat(p).dir; } catch (e) { return false; } }) : []), [safesKnown.join('\n'), safeMap, volumes, version]);
   // next to each item: in the column view one picked in a deeper column stays in its own folder
-  const duplicate = (paths = selPaths) => { if (paths.length && blocked()) return; if (wDir && paths.length) for (const g of byFolder(paths)) undoDone((onDone) => transfer(g.paths, g.dir, false, knownNames(g.dir), onDone)); };
+  const copySel = (paths) => { if (paths.length && !heldOpen(paths)) copyFiles(paths); };
+  const duplicate = (paths = selPaths) => { if (paths.length && (blocked() || heldOpen(paths))) return; if (wDir && paths.length) for (const g of byFolder(paths)) undoDone((onDone) => transfer(g.paths, g.dir, false, knownNames(g.dir), onDone)); };
   // Undo / Redo (Ctrl+Z, Ctrl+Shift+Z, Edit menu): what this window did last, refused with the reason when the disk
   // changed since (undo.js); deleting for good is never in the history
   const undoLabel = (way) => { const e = undo.next(way); return e ? tr(way === 'undo' ? 'files.menu.undoOp' : 'files.menu.redoOp', { action: tr(opKey(e)) }) : tr(way === 'undo' ? 'files.menu.undo' : 'files.menu.redo'); };
@@ -1179,7 +1180,7 @@ export default function Files() {
       if (target === 'fav:') { p.paths.forEach(addFavorite); return; }
       if (p.favOnly || !target || p.paths.includes(target)) return;      // a mounted volume is never moved
       const how = target === 'trash:' ? null : p.plan.plan(p.paths, target, { alt: !!e.alt, shift: !!e.shift });
-      if ((!how || how.move) && heldRef.current(p.paths)) return;    // nor an open safe's file
+      if (heldRef.current(p.paths)) return;    // nor an open safe's file, not copied either: a disk in use, whose copy may be broken
       if (target === 'trash:') { trashRef.current(p.paths); return; }       // (cloud paths are asked about and deleted there)
       if (how.paths.length) send(how.paths, target, how.move, knownNames(target));
     });
@@ -1256,7 +1257,7 @@ export default function Files() {
       { label: tr('files.menu.duplicate'), hint: '❖D', onClick: () => duplicate(paths), disabled: !wDir && !roWhy },
       { label: tr('files.menu.quickLook'), hint: '␣', onClick: () => setQuick(true) },
       '-',
-      { label: tr('files.menu.copy'), hint: '❖C', onClick: () => copyFiles(paths) },
+      { label: tr('files.menu.copy'), hint: '❖C', onClick: () => copySel(paths) },
       { label: tr('files.menu.cut'), hint: '❖X', onClick: () => cutSel(paths), disabled: readOnly && !roWhy },
       { label: tr('files.menu.copyPath'), onClick: () => clipboard.set(paths.join('\n')) },
       // the split view: the other pane's folder (splitmodel.js transferPlan leaves out an item already there)
@@ -1370,7 +1371,7 @@ export default function Files() {
     if (mod && b === '0') { setZoom(0); return; }
     if (mod && b === 'i') { setInfo((v) => !v); return; }
     if (mod && b === 'd') { duplicate(); return; }
-    if (mod && b === 'c') { if (selPaths.length) copyFiles(selPaths); return; }
+    if (mod && b === 'c') { copySel(selPaths); return; }
     if (mod && b === 'x') { cutSel(); return; }
     if (e.ctrl && b === 'v') { doPaste(); return; }
     if (e.ctrl && !e.alt && b === 'z') { undoRun(e.shift ? 'redo' : 'undo'); return; }
@@ -1422,7 +1423,7 @@ export default function Files() {
       { label: tr('files.menu.edit'), items: [
         { label: undoLabel('undo'), hint: 'Ctrl+Z', onClick: () => undoRun('undo'), disabled: !undo.next('undo') },
         { label: undoLabel('redo'), hint: 'Ctrl+⇧Z', onClick: () => undoRun('redo'), disabled: !undo.next('redo') }, '-',
-        { label: tr('files.menu.copy'), hint: '❖C', onClick: () => copyFiles(selPaths), disabled: !sel.length },
+        { label: tr('files.menu.copy'), hint: '❖C', onClick: () => copySel(selPaths), disabled: !sel.length },
         { label: tr('files.menu.cut'), hint: '❖X', onClick: () => cutSel(), disabled: !sel.length || (readOnly && !roWhy) },
         { label: tr('files.menu.paste'), hint: 'Ctrl+V', onClick: doPaste, disabled: !canPaste(clip) || (!wDir && !roWhy) },
         { label: tr('files.menu.selectAll'), hint: '❖A', onClick: () => selectAll() },
@@ -1747,7 +1748,7 @@ export default function Files() {
     renameChange: (v) => setRenaming((r) => (r ? { ...r, value: String(v) } : r)),
     renameCommit: () => commitRename(),
     renameCancel: () => setRenaming(null),
-    copy: () => { if (selPaths.length) copyFiles(selPaths); },
+    copy: () => copySel(selPaths),
     cut: () => cutSel(),
     paste: () => doPaste(),
     cancelJob: () => { if (job) cancelJob(job.id); },
