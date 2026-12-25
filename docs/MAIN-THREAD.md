@@ -368,12 +368,12 @@ call made for 12 s, and a 20 ms timer that says how long the main thread was awa
 |---|---|---|---|---|
 | Saving a small file | 3578 ms | 19 ms | 3904 ms | 2 ms |
 | A new folder | 2 ms | 17 ms | 1183 ms | 2 ms |
-| A rename | 4 ms | 2 ms | 3557 ms | 2 ms |
+| A rename | 4 ms | 2 ms | 3557 ms | 3 ms |
 | To the Trash | 2 ms | 2 ms | 5851 ms | 4 ms |
 | `stat`, a listing of a small folder | 4, 39 ms | (their Async forms) 4, 3 ms | 6, 14 ms | 2, 2 ms |
 
 The copy there is another program's (`OUTSIDE=1`). "Before" is the worst of a run with the disk's data in memory and one that drops
-it every 0.2 s (`COLD=1`), "after" one run with it in memory. LordOS's own copy keeps close behind a disk that can be taken out, and
+it every 0.2 s (`COLD=1`); "after" is the same on ext4, and one run with it in memory on exFAT. LordOS's own copy keeps close behind a disk that can be taken out, and
 with it a save held the desktop 3 ms; on a disk that doesn't say it is removable, 7226 ms. Emptying a 900 MB file from the Trash held it
 4372 ms, a small file read with nothing in memory 3079 ms once.
 
@@ -382,7 +382,8 @@ took up to 18 s on exFAT and 23 s on ext4, and "saved" is said then.
 
 What stays on the main thread, on purpose: an app's own small files in the home folder; an isolated app's `lord.fs` (its private folder in the
 home folder, 1 MB at most, through the broker, which answers in order); small text files read when the person opens them (`lord.fs.read`,
-above); `lord.fs.write` itself, for themes and code that needs the answer at once.
+above); `lord.fs.write` itself, for themes and code that needs the answer at once; and opening the empty file that a helper then
+fills (a picture, a recording, a mail's attachment, an archive's folder): not measured, and on ext4 it may wait as a new folder did.
 
 ## What remains
 

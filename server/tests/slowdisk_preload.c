@@ -1,9 +1,11 @@
-/* slowdisk_preload.c — a test tool, never installed: a disk that takes 1.5 s for each write and each fsync of a file below a folder
+/* slowdisk_preload.c — a test tool, never installed: a disk that takes 1.5 s (SLOW_DISK_MS) for each write and each fsync of a file below a folder
  * called "slow" (LD_PRELOAD in tests/app_scene_headless.sh fs_slowsave_scene). */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
+#include <poll.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -12,7 +14,7 @@ static void slow(int fd) {
     int e = errno;
     snprintf(l, sizeof l, "/proc/self/fd/%d", fd);
     ssize_t n = readlink(l, p, sizeof p - 1);
-    if (n > 0) { p[n] = 0; if (strstr(p, "/slow/")) usleep(1500 * 1000); }
+    if (n > 0) { p[n] = 0; if (strstr(p, "/slow/")) { const char *ms = getenv("SLOW_DISK_MS"); poll(NULL, 0, ms ? atoi(ms) : 1500); } }
     errno = e;
 }
 ssize_t write(int fd, const void *b, size_t n) {

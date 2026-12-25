@@ -50,6 +50,8 @@ void fsasync_wait_write(const char *target);
  * at most ms: how many were left. main.c, before the session ends. Their answers come with the next fsasync_dispatch. */
 int  fsasync_pending(void);
 int  fsasync_finish(double ms);
+/* The same for what is below a folder (a safe that is about to close), on any thread: how many were left. */
+int  fsasync_wait_below(const char *dir, double ms);
 /* How many files are still being written, and how many ended badly since the start. */
 int  fsasync_unsaved(unsigned *bad);
 /* FSA_FN: one of lord-server's own functions (never anything JS names) run on a worker: fn(arg) returns the answer as

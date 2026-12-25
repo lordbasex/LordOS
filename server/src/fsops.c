@@ -2287,7 +2287,7 @@ uint64_t fsops_mount_id(const char *path) {
         if (sscanf(line, "%llu %*s %*s %*s %4095s", &id, mnt) != 2) continue;
         unescape_mount(mnt);
         size_t l = strlen(mnt);
-        if (l >= len && fsprotect_under(full, mnt)) { best = id; len = l; }      /* the last one there is on top */
+        if (l >= len && (l == 1 || fsprotect_under(full, mnt))) { best = id; len = l; }      /* the last one there is on top */
     }
     fclose(f);
     return best;

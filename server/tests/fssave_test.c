@@ -178,6 +178,21 @@ int main(void) {
     CHECK(!stat(at("fast/m.txt"), &st) && (st.st_mode & 07777) == 0640 && holds("fast/m.txt", "2"));
 
 #ifndef OLD_API
+    /* which mount a path is on, the root's too: the home folder may be there */
+    CHECK(fsops_mount_id("/") && fsops_mount_id("/no-such-folder/x") == fsops_mount_id("/"));
+    CHECK(fsops_mount_id("/proc/self/x") && fsops_mount_id("/proc/self/x") != fsops_mount_id("/"));
+
+    /* what is being written below a folder (a safe about to close) and nothing else */
+    gate(0);
+    int z = save("slow/z.txt", "z");
+    until_held(1);
+    double z0 = now_ms();
+    CHECK(fsasync_wait_below(at("fast"), 2000) == 0 && fsasync_wait_below(at("slo"), 2000) == 0 && now_ms() - z0 < 1000 * test_time_scale());
+    CHECK(fsasync_wait_below(at("slow"), 100) == 1);
+    gate(1);
+    CHECK(fsasync_wait_below(at("slow"), 9000) == 0 && holds("slow/z.txt", "z"));
+    wait_for(z, 3000);
+
     /* a failed write says it is one, for the notice */
     CHECK(has(wait_for(save("fast", "x"), 3000), "\"write\":true"));
 

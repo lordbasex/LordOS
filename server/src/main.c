@@ -3851,26 +3851,34 @@ static int saves_hold(int asked, double most) {
     if (!saves_since) { saves_since = now_ms(); fsasync_unsaved(&saves_bad); }
     return fsasync_pending() && now_ms() - saves_since < most;
 }
-/* the end of the session, once JavaScript asks for no more */
+/* how many files weren't saved, for sdk/savenotes.js to tell at the next sign-in; 0 takes it away. A number and no name: one of them
+ * may be inside a safe */
+static void unsaved_note(int n) {
+    char path[PATH_MAX];
+    static const char *const up[] = { "/.local", "/.local/state", "/.local/state/lordos" };
+    for (int i = 0; n && i < 3; i++) { snprintf(path, sizeof path, "%s%s", fsops_home(), up[i]); mkdir(path, 0700); }
+    snprintf(path, sizeof path, "%s/.local/state/lordos/unsaved", fsops_home());
+    if (!n) { unlink(path); return; }
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0) return;
+    dprintf(fd, "%d\n", n);
+    fsync(fd);
+    close(fd);
+}
+/* the end of the session, once JavaScript asks for no more. Noted before the wait: a shutdown may end this process in it */
 static void saves_finish(void) {
     unsigned bad;
     if (!saves_since) fsasync_unsaved(&saves_bad);
     double t0 = now_ms();
-    int busy = fsasync_pending();
-    if (busy) fsasync_finish(SAVES_END_MS);
-    int n = fsasync_unsaved(&bad) + (int)(bad - saves_bad);
-    if (busy) fprintf(stderr, "lord-server: waited %.0f ms for %d change(s) to files still going\n", now_ms() - t0, busy);
-    if (!n) return;
-    fprintf(stderr, "lord-server: %d file(s) couldn't be saved before the session ended\n", n);
-    /* a number and no name: one of them may be inside a safe. sdk/fs.js tells it at the next sign-in and empties it */
-    char path[PATH_MAX];
-    static const char *const up[] = { "/.local", "/.local/state", "/.local/state/lordos" };
-    for (int i = 0; i < 3; i++) { snprintf(path, sizeof path, "%s%s", fsops_home(), up[i]); mkdir(path, 0700); }
-    snprintf(path, sizeof path, "%s/.local/state/lordos/unsaved", fsops_home());
-    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
-    if (fd < 0) return;
-    dprintf(fd, "%d\n", n);
-    close(fd);
+    int busy = fsasync_pending(), files = fsasync_unsaved(&bad) + (int)(bad - saves_bad), n = files;
+    if (files) unsaved_note(files);
+    if (busy) {
+        fsasync_finish(SAVES_END_MS);
+        n = fsasync_unsaved(&bad) + (int)(bad - saves_bad);
+        fprintf(stderr, "lord-server: waited %.0f ms for %d change(s) to files still going\n", now_ms() - t0, busy);
+    }
+    if (n != files) unsaved_note(n);
+    if (n) fprintf(stderr, "lord-server: %d file(s) couldn't be saved before the session ended\n", n);
 }
 
 /* 0 if the requested theme is running; -1 if it failed and `current` (the last one that loaded) was put

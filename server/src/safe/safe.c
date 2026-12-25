@@ -391,6 +391,9 @@ static int open_by_path(const char *path, const SafeId *whose, SafeOpen *s) {
     return hit;
 }
 
+#define CLOSE_WAIT_MS 3000             /* a sleep doesn't wait much longer */
+static int (*before_close)(const char *mount, double ms);
+void safe_set_before_close(int (*fn)(const char *mount, double ms)) { before_close = fn; }
 static void do_close(Op *o) {
     SafeOpen *s = malloc(sizeof *s);
     char arg[80];
@@ -400,6 +403,8 @@ static void do_close(Op *o) {
     else {
         o->sid = s->id;
         snprintf(arg, sizeof arg, "%u.%u.%llu", s->id.maj, s->id.min, (unsigned long long)s->id.ino);
+        /* what the apps are still writing in it (fsasync.c), or the save in progress itself keeps it from closing */
+        if (before_close && s->mount[0]) before_close(s->mount, CLOSE_WAIT_MS);
         why = ask_root(o, "safe-close", arg, -1, NULL, 0);
         if (why && !strcmp(why, "missing")) why = NULL;       /* closed meanwhile: what was asked for */
         safelist_refresh();

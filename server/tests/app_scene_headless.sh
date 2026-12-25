@@ -138,6 +138,7 @@
 # small_layouts_scene (QA 0.8.10.3: Machines' Logs header, a Configure section opening at its top, Files' "first 300
 # results" whole at the default width, a keyboard layout found by its Spanish name; run it in es, es-ES, de and ar).
 # fs_slowsave_scene (saving on a disk that takes seconds: the Text Editor, and a log out with a file being written; its driver.js says how).
+# fs_unsaved_scene (a log out while a disk never finishes; with SLOW_DISK_MS=300000 SCENE_END=75, otherwise as fs_slowsave_scene).
 # fs_slowdisk_scene (how long the desktop stands still on a slow stick; tests/fs_slowdisk_vm.sh runs it, in a virtual machine).
 #   SCENE_PRELOAD (a library): LD_PRELOAD for the server. SCENE_END (seconds): the first session ends by itself, waited for so long.
 cd "$(dirname "$0")/.." || exit 1

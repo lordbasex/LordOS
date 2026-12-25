@@ -328,13 +328,11 @@ static int changes(int op) { return op == FSA_WRITE || op == FSA_MKDIR || op == 
 /* (with mu held) may this start. What changes a disk: a worker left for it. A write: no older one to the same file too, whatever
  * the case of its letters (a FAT or exFAT disk opens A.TXT for a.txt) */
 static int may_run(const Req *r) {
+    if (r->op == FSA_WRITE) for (const Req *w = writes; w && w != r; w = w->wnext) if (!strcasecmp(w->path2, r->path2)) return 0;
     if (!r->dev) return 1;
     int on = 0;
     for (int i = 0; i < FSA_THREADS; i++) on += active[i] && active[i]->dev == r->dev;
-    if (on >= FSA_DEV_WRITERS) return 0;
-    if (r->op != FSA_WRITE) return 1;
-    for (const Req *w = writes; w && w != r; w = w->wnext) if (!strcasecmp(w->path2, r->path2)) return 0;
-    return 1;
+    return on < FSA_DEV_WRITERS;
 }
 /* (with mu held) the first request that can run now, out of the queue; NULL: none */
 static Req *take(void) {
@@ -387,12 +385,34 @@ int fsasync_unsaved(unsigned *bad) {
     return n;
 }
 
-int fsasync_finish(double ms) {
+static struct timespec in_ms(double ms) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     long long ns = t.tv_nsec + (long long)(ms * 1e6);
     t.tv_sec += (time_t)(ns / 1000000000);
     t.tv_nsec = (long)(ns % 1000000000);
+    return t;
+}
+
+static int below(const char *p, const char *dir, size_t n) { return p && !strncmp(p, dir, n) && (!p[n] || p[n] == '/'); }
+static int changing(const Req *r, const char *dir, size_t n) {
+    return r && (r->op == FSA_WRITE || r->dev) && (below(r->path, dir, n) || below(r->path2, dir, n));
+}
+int fsasync_wait_below(const char *dir, double ms) {
+    struct timespec t = in_ms(ms);
+    size_t n = strlen(dir);
+    if (!n) return 0;
+    pthread_mutex_lock(&mu);
+    for (int late = 0;; late = pthread_cond_clockwait(&wcv, &mu, CLOCK_MONOTONIC, &t) == ETIMEDOUT) {
+        int left = 0;
+        for (const Req *r = todo; r; r = r->next) left += changing(r, dir, n);
+        for (int i = 0; i < FSA_THREADS; i++) left += changing(active[i], dir, n);
+        if (!left || late) { pthread_mutex_unlock(&mu); return left; }
+    }
+}
+
+int fsasync_finish(double ms) {
+    struct timespec t = in_ms(ms);
     pthread_mutex_lock(&mu);
     while (nchange && pthread_cond_clockwait(&wcv, &mu, CLOCK_MONOTONIC, &t) != ETIMEDOUT) { }
     int n = nchange;
@@ -444,9 +464,10 @@ static void *worker(void *arg) {
         pthread_mutex_lock(&mu);
         if (r->op == FSA_WRITE) writes_remove(r);
         for (int i = 0; i < FSA_THREADS; i++) if (active[i] == r) active[i] = NULL;
-        if (r->dev) pthread_cond_broadcast(&cv);        /* one that waited for it may start */
+        if (r->dev || r->op == FSA_WRITE) pthread_cond_broadcast(&cv);        /* one that waited for it may start */
         if (r->op == FSA_WRITE && (!r->json || !strncmp(r->json, "{\"write\"", 8))) nbad++;
-        if (changes(r->op)) { nchange--; pthread_cond_broadcast(&wcv); }
+        if (changes(r->op)) nchange--;
+        pthread_cond_broadcast(&wcv);
         if (done_tail) done_tail->next = r; else done = r;
         done_tail = r;
         pthread_mutex_unlock(&mu);
@@ -556,6 +577,7 @@ static int submit(int op, const char *path, const char *path2, double ms, char *
 }
 
 static int enqueue(int op, const char *path, const char *path2, double ms, FsaFn fn, const Req *w, char *err, size_t errlen) {
+    uint64_t dev = changes(op) || op == FSA_REMOVE ? fsops_mount_id(op == FSA_WRITE ? path2 : path) : 0;
     pthread_mutex_lock(&mu);
     if (efd < 0) efd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     if (efd < 0) { pthread_mutex_unlock(&mu); lerr_set(err, errlen, "sys.errno", "errno", lerr_errno(errno), NULL); return -1; }
@@ -577,7 +599,7 @@ static int enqueue(int op, const char *path, const char *path2, double ms, FsaFn
     r->fn = fn;
     r->dirfd = -1;
     if (changes(op)) nchange++;
-    if (changes(op) || op == FSA_REMOVE) r->dev = fsops_mount_id(op == FSA_WRITE ? path2 : path);
+    r->dev = dev;
     if (w) {                        /* the copy of the text and the folder are the request's from here */
         r->data = w->data;
         r->len = w->len;
