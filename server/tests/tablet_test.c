@@ -3,6 +3,7 @@
  * from pen to eraser, a pen with no BTN_TOOL_*, SYN_DROPPED; a pad's buttons, ring, strip and dial. The sequences are
  * the ones a Wacom Intuos (wacom.ko) and a hid-generic pen send. */
 #include "../src/tablet.h"
+#include "../src/inputkind.h"
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
@@ -53,6 +54,21 @@ static void kinds(void) {
     set(props, INPUT_PROP_ACCELEROMETER); CHECK(KIND() == TAB_KIND_NONE);
     reset(); set(ev, EV_ABS); set(ab, ABS_X); set(ab, ABS_Y); CHECK(KIND() == TAB_KIND_NONE);   /* applesmc */
     reset(); set(ev, EV_KEY); set(ev, EV_ABS); set(ab, ABS_X); set(ab, ABS_Y); set(keys, BTN_TRIGGER); CHECK(KIND() == TAB_KIND_NONE);
+    /* a "Consumer Control" with BTN_0 (GitHub #640) isn't a pad: its volume and player keys are the desktop's */
+#define SK() input_is_system_keys(ev, keys)
+    reset(); set(ev, EV_KEY); set(ev, EV_REL); set(ev, EV_ABS); set(ab, ABS_VOLUME); set(keys, BTN_0);   /* a keyboard's, as reported */
+    set(keys, KEY_VOLUMEUP); set(keys, KEY_VOLUMEDOWN); set(keys, KEY_MUTE); set(keys, KEY_PLAYPAUSE); set(keys, KEY_NEXTSONG);
+    CHECK(KIND() == TAB_KIND_NONE && SK());
+    set(keys, BTN_1); CHECK(KIND() == TAB_KIND_NONE && SK());             /* and one that has BTN_1 too */
+    /* a USB sound card's, word by word from /proc/bus/input/devices (C-Media 0d8c:016c): BTN_0 and no ABS_VOLUME */
+    reset(); set(ev, EV_KEY); set(ev, EV_ABS); set(ab, ABS_MISC);
+    for (int c = KEY_MUTE; c <= KEY_VOLUMEUP; c++) set(keys, c);
+    for (int c = KEY_NEXTSONG; c <= KEY_STOPCD; c++) set(keys, c);
+    set(keys, BTN_0);
+    CHECK(KIND() == TAB_KIND_NONE && SK());
+    /* pads stay pads: one button alone, and a pad with a mute key of its own */
+    reset(); set(ev, EV_KEY); set(keys, BTN_0); CHECK(KIND() == TAB_KIND_PAD);
+    set(keys, BTN_1); set(keys, KEY_MUTE); CHECK(KIND() == TAB_KIND_PAD);
 }
 
 static TabCaps intuos(void) {

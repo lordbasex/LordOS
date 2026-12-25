@@ -667,7 +667,9 @@ lord-server: `zwp_tablet_manager_v2.get_tablet_seat` in its `WAYLAND_DEBUG`).
   airbrush's slider); its tools from `BTN_TOOL_PEN`, `_RUBBER`, `_BRUSH`, `_PENCIL`, `_AIRBRUSH`, `_MOUSE`, `_LENS`;
   its buttons `BTN_STYLUS`, `BTN_STYLUS2`, `BTN_STYLUS3`; a tool's serial from `MSC_SERIAL` and Wacom's tool id from
   `ABS_MISC`. `INPUT_PROP_DIRECT` marks a pen display.
-- a **pad**: numbered buttons (`BTN_0`…) with no pen tool and no `BTN_TOUCH`. Its buttons are numbered in the kernel's
+- a **pad**: numbered buttons (`BTN_0`…) with no pen tool and no `BTN_TOUCH`. A keyboard's or a USB sound card's "Consumer
+  Control" can have `BTN_0` too (the kernel gives it to the HID usage "Function Buttons"): with `ABS_VOLUME`, or with volume or
+  player keys and no `BTN_1`, it is a device of system keys, not a pad (`inputkind.h`, GitHub #640). A pad's buttons are numbered in the kernel's
   order (`BTN_0`…`BTN_9`, `BTN_A`…`BTN_Z`, `BTN_BASE`…, `BTN_LEFT`…); its rings are `ABS_WHEEL` and `ABS_THROTTLE`, its
   strips `ABS_RX` and `ABS_RY`, its dials `REL_WHEEL` and `REL_HWHEEL` (`REL_WHEEL_HI_RES` when it has it). An old Wacom
   pad also says `BTN_STYLUS` with X and Y: it is a pad, never a pointer (before this, it counted as an absolute pointer).

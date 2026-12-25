@@ -129,6 +129,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   repository instead of downloading it, and it and `tools/release/apt-repo.sh` stop unless that file holds exactly that one key
   (`tools/release/pgp-one-key.sh`). `RPI_KEY_URL` and `RPI_KEY_NOCHECK` are gone; `RPI_KEY_FILE` with `RPI_KEY_FPR` uses another key.
   Nothing changes in an installed system. Reported in #634 (`tests/pgp_one_key_test.sh`).
+- **The volume and player keys of some keyboards and USB sound cards did nothing** (#640, a Redragon Dyaus 2 K509RGB). Their
+  "Consumer Control" device also declares one numbered button, so since 0.8.9.5 LordOS took it for a graphics tablet's button pad.
+  It now tells them apart by their volume and player keys. A tablet's own buttons work as before (`server/src/tablet.c`;
+  `build/tablet-test`, with a real sound card's device as the kernel describes it).
 
 - **The desktop no longer freezes after signing in while the backup disk is busy.** It stood still for 16 to 28 seconds with
   Backups on a mechanical disk that something else was reading. It could happen since 0.8.0 to anybody with a backup disk.
