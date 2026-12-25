@@ -37,7 +37,7 @@ typedef struct {
     int exact;
     int pauses; double paused, longest, flushed, since;     /* how often and how long who writes waited for it, in ms; since: it waits now */
     int unlimited;                                 /* on a stick, and the kernel didn't take the limit on what waits to be written: to be said */
-    int grown, broken;                             /* broken: 1 the disk below turned read-only; 2 and it was said */
+    int grown, broken;                             /* broken: 1 the disk below has errors, or isn't there any more; 2 and it was said */
     int kind, full, tight;              /* full: the disk below had no room for more. kind: what a longer file costs there */
     SafeOpen s;
     uint64_t len, avail, want;
@@ -103,12 +103,12 @@ int (*safegrow_limited)(unsigned maj, unsigned min) = limited_of;
 
 /* the safe's own, by the path the kernel has for it and checked by its number */
 #ifdef SAFE_TEST
-int safegrow_read_only;                     /* as if the kernel had found errors in the disk that holds it */
+int safegrow_fails, safegrow_fails_late;     /* as if the disk that holds it had errors: opening its file, or making it longer, ends with this errno */
 #endif
 int safegrow_open_file(const SafeOpen *s) {
     struct stat st;
 #ifdef SAFE_TEST
-    if (safegrow_read_only) { errno = EROFS; return -1; }
+    if (safegrow_fails) { errno = safegrow_fails; return -1; }
 #endif
     int fd = s->file[0] ? open(s->file, O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC) : -1;
     if (fd < 0) return -1;
@@ -116,6 +116,9 @@ int safegrow_open_file(const SafeOpen *s) {
     if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_uid != getuid() || major(st.st_dev) != s->id.maj || minor(st.st_dev) != s->id.min || st.st_ino != s->id.ino) { close(fd); return -1; }
     return fd;
 }
+
+/* the disk that holds it has errors: the kernel made it read-only, or it isn't there any more (a stick that was pulled out) */
+static int disk_errors(int e) { return e == EROFS || e == EIO || e == ENODEV || e == ENXIO; }
 
 /* 0, or -errno. On the disk before root is asked: what is inside must never be larger than the file that a power cut leaves. On a disk without holes a little at a
  * time: each piece is written, seconds of it on a slow stick, and one that is to be closed for a sleep can't wait for it */
@@ -130,11 +133,14 @@ static int lengthen(Grow *x, const SafeOpen *s, uint64_t to, int kind) {
     const uint64_t piece = 16 * MB;
     struct stat st;
     int fd = safegrow_open_file(s), e = 0;
-    if (fd < 0) return errno == EROFS ? -EROFS : -ESTALE;       /* read-only: the kernel found errors in the disk that holds it (a stick that was pulled out) */
+    if (fd < 0) return disk_errors(errno) ? -errno : -ESTALE;
     /* root sees by this lock that there is more to come (disk/safe_grow.c g_longer). It goes with the descriptor */
     struct flock l = { .l_type = F_WRLCK, .l_whence = SEEK_SET };
     fcntl(fd, F_OFD_SETLK, &l);
     if (fstat(fd, &st)) e = -errno;
+#ifdef SAFE_TEST
+    if (safegrow_fails_late) e = -safegrow_fails_late;
+#endif
     for (uint64_t at = e ? 0 : (uint64_t)st.st_size; !e && at < s->off + to && !stopped(x);) {
         at = kind == SAFE_HOLES || s->off + to - at < piece ? s->off + to : at + piece;
         if (ftruncate(fd, (off_t)at)) e = -errno;
@@ -263,7 +269,11 @@ static void *follow(void *arg) {
         int ok = x->ask != A_NONE && answer(x) && x->len >= to;
         if (!ok && !e && !x->gone && !x->holding) { ask(x); ok = answer(x); }
         if (ok) x->grown++;
-        if (e) { fprintf(stderr, "safes: one couldn't be made longer: %s\n", strerror(-e)); if (e == -ENOSPC || e == -EFBIG) x->full = 1; if (e == -EROFS) { x->full = 1; if (!x->broken) { x->broken = 1; wake(); } } }
+        if (e) {
+            fprintf(stderr, "safes: one couldn't be made longer: %s\n", strerror(-e));
+            if (e == -ENOSPC || e == -EFBIG || disk_errors(-e)) x->full = 1;       /* nobody waits for room that can't be */
+            if (disk_errors(-e) && !x->broken) { x->broken = 1; wake(); }
+        }
         else if (ok) x->broken = 0;
         if (!ok && !x->gone) again = clock_ms() + (e ? 5000 : 300);
         pthread_cond_broadcast(&cv);

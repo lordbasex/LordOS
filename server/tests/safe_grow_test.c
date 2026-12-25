@@ -88,7 +88,8 @@ static void opened(uint64_t len, uint64_t max) {
 }
 static int stop_;
 static int stop_now(const void *p) { (void)p; return __atomic_load_n(&stop_, __ATOMIC_ACQUIRE); }
-static void *wants(void *n) { static double t; t = now_ms(); safegrow_room("/media/ana/Papers/film.mkv", *(uint64_t *)n, stop_now, NULL); t = now_ms() - t; return &t; }
+static volatile int went;                     /* it isn't waiting any more */
+static void *wants(void *n) { static double t; t = now_ms(); safegrow_room("/media/ana/Papers/film.mkv", *(uint64_t *)n, stop_now, NULL); t = now_ms() - t; went = 1; return &t; }
 
 static int hurry;
 static void *waits_open(void *n) { (void)n; static double t; t = now_ms(); safegrow_opened(&one.id, &hurry); t = now_ms() - t; if (inside_len < 300 * MB && !hurry) t = 1e9; return &t; }
@@ -230,15 +231,22 @@ int main(void) {
     }
     limited = 1;
 
-    /* the disk below turned read-only (a stick that was pulled out, with errors): it can't be opened to write, it doesn't grow, and that is said once and is nobody's lack of space */
-    opened(400 * MB, 3 * GB); holes = 0; is_open = 0; safegrow_look(); pump(300); is_open = 1; safegrow_look(); pump(100);
-    check(!safegrow_broken("/media/ana/Papers") && safegrow_more("/media/ana/Papers") > 0, "it is fine");
-    safegrow_read_only = 1; told[0] = 0;
-    pthread_mutex_lock(&mu); used = inside_len - 20 * MB; pthread_mutex_unlock(&mu);
-    UNTIL(strstr(told, "broken"));
-    check(!strcmp(told, "broken ") && safegrow_broken("/media/ana/Papers/a") && !safegrow_broken("/media/ana") && safegrow_more("/media/ana/Papers") == 0, "%s", told);
-    pump(400); check(!strcmp(told, "broken "), "once: %s", told);
-    safegrow_read_only = 0;
+    /* the disk below has errors (a stick that was pulled out): its file can't be opened to write, or can't be made longer. It doesn't grow, that is said once and is nobody's lack of space, and
+     * who waits for room there (Files, Make It Smaller) goes on at once and is told: not after five minutes */
+    static const int errs[] = { EROFS, EIO, ENODEV };
+    for (int k = 0; k < 6; k++) {
+        int *const how_ = k < 3 ? &safegrow_fails : &safegrow_fails_late;
+        opened(400 * MB, 3 * GB); holes = 0; is_open = 0; safegrow_look(); pump(300); is_open = 1; safegrow_look(); pump(100);
+        check(!safegrow_broken("/media/ana/Papers") && safegrow_more("/media/ana/Papers") > 0, "it is fine");
+        *how_ = errs[k % 3]; told[0] = 0;
+        pthread_mutex_lock(&mu); used = inside_len - 20 * MB; pthread_mutex_unlock(&mu);
+        UNTIL(strstr(told, "broken"));
+        check(!strcmp(told, "broken ") && safegrow_broken("/media/ana/Papers/a") && !safegrow_broken("/media/ana") && safegrow_more("/media/ana/Papers") == 0, "%s: %s", strerror(errs[k % 3]), told);
+        pump(400); check(!strcmp(told, "broken "), "once: %s", told);
+        went = 0; big = 500 * MB; pthread_create(&t, NULL, wants, &big); pump(1500);
+        check(went, "%s: who waits for room there goes on", strerror(errs[k % 3]));
+        *how_ = 0; UNTIL(went); pthread_join(t, &took);
+    }
 
     /* root can't, or says something that can't be */
     static const char *const how[] = { "", "in use", "no helper", "a number that isn't one", "less than there was" };

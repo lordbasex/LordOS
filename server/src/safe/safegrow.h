@@ -45,7 +45,7 @@ extern uint64_t safegrow_floor, safegrow_little;
 uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rush, int kind, int exact);
 
 #ifdef SAFE_TEST
-extern int safegrow_read_only;
+extern int safegrow_fails, safegrow_fails_late;
 extern int (*safegrow_inside)(const char *mount, uint64_t *used, uint64_t *avail, uint64_t *files);
 extern int (*safegrow_holes)(const char *file);
 extern int (*safegrow_limited)(unsigned maj, unsigned min);
