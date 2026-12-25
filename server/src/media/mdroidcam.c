@@ -336,8 +336,8 @@ int mdroidcam_status(char *json, size_t n) {
 int mdroidcam_open(void) { return dc.id && (dc.cam_open || dc.sent_show == DROIDCAM_SHOW_CAMERA); }
 
 /* Android's microphone, the same rule (sound/snd.h): a recording an agent set off is muted, and the person told */
-static int android_records(void) {
-    if (!droidagent_now()) return 0;
+static int android_records(int known) {
+    if (!known && !droidagent_now()) return 0;
     fprintf(stderr, "android: a recording an AI agent set off stays muted\n");
     if (emit) emit("android-mic-agent", "{}");
     return 1;

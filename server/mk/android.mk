@@ -19,9 +19,9 @@ build/droid-admin-test: tests/droid_admin_test.c src/droid/droid_admin.c src/dro
 # the computer's camera for Android apps (src/media/droidcamhub.c, docs/ANDROID-CAMERA.md): whose a loopback is, the one
 # combination of facts that opens the camera, the package's file, and its parsers fuzzed
 test: build/droidcam-test
-build/droidcam-test: tests/droidcam_test.c src/media/droidcamhub.c src/media/droidcamhub.h src/droid/droidagent.h src/sound/sndroid.h
+build/droidcam-test: tests/droidcam_test.c src/media/droidcamhub.c src/media/droidcamhub.h src/droid/droidagent.c src/droid/droidagent.h src/sound/sndroid.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/droidcam_test.c src/media/droidcamhub.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/droidcam_test.c src/media/droidcamhub.c src/droid/droidagent.c
 	./$@ || { rm -f $@; exit 1; }
 
 # which graphics card Android is offered (src/droid/droid_gpu.c, docs/ANDROID-GPU.md): two cards, no GPU path, software

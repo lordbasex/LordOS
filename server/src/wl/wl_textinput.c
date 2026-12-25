@@ -177,7 +177,7 @@ int wl_textinput_secret(void) {
 
 void wl_textinput_send(const char *preedit, int fb, int fe, const char *commit) {
     TextInput *ti = target();
-    if (!ti) return;
+    if (!ti || ((commit || (preedit && *preedit)) && wl__text_refused(wl_resource_get_client(ti->res)))) return;
     size_t clen = commit ? tiu_valid_prefix(commit, TEXT_MAX) : 0;
     size_t plen;
     int b, e;
@@ -202,7 +202,7 @@ void wl_textinput_send(const char *preedit, int fb, int fe, const char *commit) 
 
 void wl_textinput_delete(uint32_t before, uint32_t after) {
     TextInput *ti = target();
-    if (!ti || !ti->known) return;                          /* without its text there is nothing to clamp to */
+    if (!ti || !ti->known || wl__text_refused(wl_resource_get_client(ti->res))) return;                          /* without its text there is nothing to clamp to */
     uint32_t b, a;
     tiu_delete(ti->sur, strlen(ti->sur), ti->cur, before, after, &b, &a);
     if (!b && !a) return;

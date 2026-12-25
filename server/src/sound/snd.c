@@ -32,6 +32,7 @@
 #include <sys/stat.h>
 #include <sys/timerfd.h>
 #include <sys/un.h>
+#include <time.h>
 #include <unistd.h>
 
 #define PROTOCOL_VERSION 32             /* ports with "available", no availability groups (v34) */
@@ -58,7 +59,7 @@ typedef struct {
     uint8_t ch;
     uint32_t vol[PA_CHANNELS_MAX];
     int mute, corked, has_volume, writable;
-    int gated;                          /* Android's recording an AI agent set off: muted (droid_recording) */
+    SnDroidRec droid;                   /* Android's recording: an AI agent set it off, muted (sndroid.h) */
 } Stream;
 
 typedef struct { Dev d[MAX_DEV]; int n; } DevList;
@@ -278,39 +279,59 @@ static void upsert_dev(DevList *l, const Dev *d) {
     if (l->n < MAX_DEV) l->d[l->n++] = *d;
 }
 
-/* Android's recordings: asked about when they begin. The sound server remembers an app's mute for its next recording, so
- * one this file muted is unmuted when the next one is the person's (droid_left: ours, never a mute of theirs). It
- * remembers it after a restart too, so droid_left is also an empty file, in the folder of the agents' records, which nothing in JavaScript writes: without it the person's
+/* Android's recordings (sndroid.h has the rule). The sound server remembers a mute after a restart too, so droid.left is
+ * also an empty file, in the folder of the agents' records, which nothing in JavaScript writes: without it the person's
  * recordings would stay silent for good after a session that ended meanwhile. */
-static int (*droid_rec)(void);
-static int droid_left;
+static int (*droid_rec)(int known);
+static SnDroid droid;
+static int droid_listed;                /* the first list of recordings of this connection has come */
 static int send_mute(int kind, uint32_t index, int mute);
+static int is_droid(const Stream *s) { return !strcmp(s->appid, "org.lordos.android"); }
+static double secs(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
+}
+static int droid_file(char *p, size_t n) {
+    const char *home = getenv("HOME");
+    return home && home[0] == '/' && (size_t)snprintf(p, n, "%s/.local/state/lordos/hands/android-mic-muted", home) < n ? 0 : -1;
+}
 static void droid_left_set(int on) {
     char p[4096];
-    const char *home = getenv("HOME");
-    droid_left = on;
-    if (!home || home[0] != '/' || (size_t)snprintf(p, sizeof p, "%s/.local/state/lordos/hands/android-mic-muted", home) >= sizeof p) return;
+    droid.left = on;
+    if (droid_file(p, sizeof p)) return;
     if (!on) { unlink(p); return; }
     int fd = open(p, O_WRONLY | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
     if (fd < 0) fprintf(stderr, "sound: %s: %s\n", p, strerror(errno));
     else close(fd);
 }
-void snd_on_android_recording(int (*fn)(void)) {
+void snd_on_android_recording(int (*fn)(int known)) {
     char p[4096];
-    const char *home = getenv("HOME");
     droid_rec = fn;
-    if (home && home[0] == '/' && (size_t)snprintf(p, sizeof p, "%s/.local/state/lordos/hands/android-mic-muted", home) < sizeof p) droid_left = access(p, F_OK) == 0;
+    if (!droid_file(p, sizeof p)) droid.left = access(p, F_OK) == 0;
+}
+static int droid_gated(uint32_t but) {  /* a recording an agent set off, other than that one */
+    for (int i = 0; i < S.outputs.n; i++) if (S.outputs.s[i].droid.gated && S.outputs.s[i].index != but) return 1;
+    return 0;
 }
 static void droid_recording(Stream *s, const Stream *old) {
-    if (!droid_rec || strcmp(s->appid, "org.lordos.android")) return;
-    s->gated = old ? old->gated : 0;
-    int act = sndroid_step(old != NULL, old && old->corked, s->corked, s->mute, &s->gated, droid_left, droid_rec);
-    if (act != SNDROID_NOTHING && !send_mute(SND_OUTPUT, s->index, act == SNDROID_MUTE)) droid_left_set(act == SNDROID_MUTE);
+    if (!droid_rec || !is_droid(s)) return;
+    if (old) s->droid = old->droid;
+    int act = sndroid_step(&droid, &s->droid, old != NULL, !droid_listed, old && old->corked, s->corked, s->mute, secs(), droid_rec);
+    if (act == SNDROID_FORGET) { if (!droid_gated(s->index)) droid_left_set(0); }
+    else if (act != SNDROID_NOTHING && !send_mute(SND_OUTPUT, s->index, act == SNDROID_MUTE)) {
+        fprintf(stderr, "sound: Android's recording %u %s\n", s->index, act == SNDROID_MUTE ? "muted, an agent's" : "unmuted, the person's");
+        if (act == SNDROID_MUTE) droid_left_set(1);
+    }
+}
+void snd_android_person(uint32_t index) {
+    for (int i = 0; i < S.outputs.n; i++)
+        if (S.outputs.s[i].index == index && is_droid(&S.outputs.s[i])) { sndroid_person(&droid, &S.outputs.s[i].droid); droid_left_set(0); }
 }
 
 int snd_android_records(void) {
     for (int i = 0; i < S.outputs.n; i++)
-        if (!S.outputs.s[i].corked && !S.outputs.s[i].gated && !strcmp(S.outputs.s[i].appid, "org.lordos.android")) return 1;
+        if (!S.outputs.s[i].corked && !S.outputs.s[i].droid.gated && is_droid(&S.outputs.s[i])) return 1;
     return 0;
 }
 
@@ -353,6 +374,7 @@ static void on_info(int what, TsIn *t) {
             if (output) droid_recording(&s, old);
             upsert_stream(l, &s);
         }
+        if (list && output) droid_listed = 1;
     }
     if (t->err) fprintf(stderr, "sound: reply %d with unexpected format\n", what);
     S.dirty = 1;
@@ -492,6 +514,12 @@ static void disconnect(const char *why) {
         S.fd = -1;
         if (S.connected) fprintf(stderr, "sound: disconnected from PipeWire (%s); retrying\n", why);
     }
+    if (S.connected) {                      /* not for a retry that found no server */
+        int any = droid_gated(PA_INVALID_INDEX);
+        sndroid_disconnected(&droid, any, secs());
+        if (any) droid_left_set(1);
+    }
+    droid_listed = 0;
     S.connected = 0;
     S.sinks.n = S.sources.n = S.inputs.n = S.outputs.n = S.cards.n = 0;
     S.server_name[0] = S.default_sink[0] = S.default_source[0] = 0;
@@ -529,6 +557,7 @@ static void on_reply(Pending p, TsIn *t) {
     }
     case R_NAME:
         S.connected = 1;
+        droid.connected = secs();
         S.dirty = 1;
         fprintf(stderr, "sound: connected to PipeWire (protocol %u)\n", S.version);
         after_connected();
@@ -932,8 +961,6 @@ int snd_set_level(int kind, uint32_t index, double level) {
 }
 
 int snd_set_mute(int kind, uint32_t index, int mute) {
-    /* the person's own word on Android's recording (js_sound.c refuses an agent's unmute) */
-    if (kind == SND_OUTPUT) for (int i = 0; i < S.outputs.n; i++) if (S.outputs.s[i].index == index && S.outputs.s[i].gated) { S.outputs.s[i].gated = 0; droid_left_set(0); }
     return send_mute(kind, index, mute);
 }
 static int send_mute(int kind, uint32_t index, int mute) {

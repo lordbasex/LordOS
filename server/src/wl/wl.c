@@ -6643,6 +6643,7 @@ static double droid_mono_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOT
  * touch count too; the pointer's motion doesn't */
 static void droid_touched(struct wl_client *c) { if (c && droid_client(c)) droidagent_input(hands_injecting() || hands_agent_owns_input()); }
 void wl__touched(struct wl_client *c) { droid_touched(c); }
+int wl__text_refused(struct wl_client *c) { return droid_client(c) && droidagent_refused(DROIDAGENT_KEY); }
 static void droid_note_press(Surf *t, const char *how) {
     while (t && t->role == R_SUB) t = t->parent;
     if (!t || t->role != R_TOPLEVEL || t->droid_pressed || !t->droid_map_ms) return;
@@ -7020,9 +7021,9 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
     while (owner && owner->role == R_SUB) owner = owner->parent;
     int held = owner && owner->role == R_TOPLEVEL && modal_over(owner);
     if (!held && droid_client(target->client)) {    /* an agent's press while Android has the camera or the microphone */
-        int press = wheel != 0;
+        int press = 0;
         for (int i = 0; i < nbuttons; i++) press |= down[i];
-        held = press && droidagent_refused();
+        held = (press && droidagent_refused(DROIDAGENT_KEY)) || (wheel && droidagent_refused(DROIDAGENT_WHEEL));
     }
     if (held) wheel = 0;
     for (int i = 0; i < nbuttons; i++)          /* a new press: the one a start_drag may name */
@@ -7261,7 +7262,7 @@ static void note_paste(int code, uint32_t mods) {
  * while one is, the client already has Ctrl down and no other synthetic press or release is sent. */
 static int synth_ctrl;
 static void paste_keys(void) {
-    if (droid_client(key_focus->client) && droidagent_refused()) return;
+    if (droid_client(key_focus->client) && droidagent_refused(DROIDAGENT_KEY)) return;
     unsigned t = now_ms();
     uint32_t d, l, lk, g;
     kb_mods(&d, &l, &lk, &g);
@@ -7291,17 +7292,21 @@ static void paste_keys(void) {
  * fetches eagerly. Only to the window that had the keyboard when the paste was asked for, and only while it still has
  * it. */
 #define PASTE_WAIT_MS 1000
-static struct { struct wl_client *c; unsigned gen; struct wl_event_source *timer; } pp;
+static struct { struct wl_client *c; unsigned gen; struct wl_event_source *timer; int agent; } pp;   /* agent: an AI agent asked for it (droidagent.h) */
 static void clip_sync(void);
 static void paste_clear(void) {
     if (pp.timer) wl_event_source_remove(pp.timer);
     pp.timer = NULL;
     pp.c = NULL;
+    pp.agent = 0;
 }
 static void paste_fire(void) {
     struct wl_client *c = pp.c;
+    int agent = pp.agent;
     paste_clear();
+    droidagent_late(agent);                 /* whose it is was decided when it was asked for */
     if (c && key_focus && key_focus->client == c) paste_keys();     /* sent at this turn's wl_flush */
+    droidagent_late(0);
 }
 /* it never asked for the new offer: it does not keep a copy after all (its fetch was for a paste of its own menu, say),
  * and the next paste is not held for it */
@@ -7319,6 +7324,7 @@ static void paste_client_gone(struct wl_client *c) { if (pp.c == c) paste_clear(
 
 int wl_send_paste(void) {
     if (!dpy || !key_focus) return 0;
+    if (droid_client(key_focus->client) && droidagent_refused(DROIDAGENT_KEY)) return 0;
     clip_sync();                            /* the new selection reaches the window before the keys */
     ClientInfo *ci = cinfo(key_focus->client);
     paste_clear();
@@ -7327,6 +7333,7 @@ int wl_send_paste(void) {
     if (ci && (ci->eager || droid_client(key_focus->client)) && ci->fetched != clip_offer_gen) {
         pp.c = key_focus->client;
         pp.gen = clip_offer_gen;
+        pp.agent = droidagent_asks();
         pp.timer = wl_event_loop_add_timer(loop, paste_timeout, NULL);
         if (pp.timer) { wl_event_source_timer_update(pp.timer, PASTE_WAIT_MS); return 1; }
         pp.c = NULL;
@@ -7388,7 +7395,7 @@ static int keylag_traceable(void) {
 }
 
 static void send_key_to_focus(int code, int value) {
-    if (value && droid_client(key_focus->client) && droidagent_refused()) return;
+    if (value && droid_client(key_focus->client) && droidagent_refused(DROIDAGENT_KEY)) return;
     unsigned t = now_ms();
     if (keylag_enabled) keylag_sent_wl(keylag_traceable());
     uint32_t d, l, lk, g;
@@ -7457,7 +7464,7 @@ static int remap_ctrl_up(int code) {         /* the remapped key code is release
     return synth_ctrl > 0 && --synth_ctrl == 0;
 }
 static void send_remapped(int code, int press) {
-    if (press && droid_client(key_focus->client) && droidagent_refused()) return;
+    if (press && droid_client(key_focus->client) && droidagent_refused(DROIDAGENT_KEY)) return;
     unsigned t = now_ms();
     uint32_t d, l, lk, g;
     kb_mods(&d, &l, &lk, &g);

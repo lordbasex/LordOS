@@ -77,21 +77,143 @@ static void agents(void) {
     CHECK(!droidcam_agent(1, 1, 0, 0, 1) && !droidcam_agent(0, 1, 1, 0, 1), "nobody reads: over; a stream the person opened isn't the agent's later");
 }
 
-static int says_agent(void) { return 1; }
-static int says_person(void) { return 0; }
-/* Android's microphone, the same rule */
+/* the desktop, for the real droidagent.c: whose the last input is, and whether Android has the camera or records */
+static struct { int injecting, delivering, owns, camera, records, told; double age; } W;
+int hands_injecting(void) { return W.injecting; }
+int hands_delivering(void) { return W.injecting || W.delivering; }
+int hands_agent_owns_input(void) { return W.injecting || W.owns; }
+double hands_agent_age(void) { return W.age; }
+void hands_refuse_delivery(int why) { (void)why; if (W.injecting) W.told = 1; }
+int mdroidcam_open(void) { return W.camera; }
+int snd_android_records(void) { return W.records; }
+static void person_presses(void) { W.injecting = W.delivering = W.owns = 0; }
+
+/* what goes to an Android window while it has the camera: none of an agent's, however late it goes */
+static void input(void) {
+    memset(&W, 0, sizeof W);
+    W.age = 60;
+    CHECK(!droidagent_refused(DROIDAGENT_KEY), "nothing is on, no agent");
+    W.camera = 1;
+    CHECK(!droidagent_refused(DROIDAGENT_KEY) && !droidagent_refused(DROIDAGENT_WHEEL), "the person's own input always goes");
+    W.injecting = W.owns = 1;
+    CHECK(droidagent_refused(DROIDAGENT_KEY) && droidagent_refused(DROIDAGENT_WHEEL) && W.told, "an agent's press and wheel don't, and it is told");
+    W.injecting = 0;
+    CHECK(droidagent_refused(DROIDAGENT_KEY), "nor what the shell sends for it a moment later (the on-screen keyboard's taps, a panel's paste, composed text)");
+    CHECK(!droidagent_refused(DROIDAGENT_WHEEL), "the person's wheel, which doesn't make the input theirs, does");
+    W.camera = 0; W.records = 1;
+    CHECK(droidagent_refused(DROIDAGENT_KEY), "a recording counts as the camera does");
+
+    /* a paste an agent asks for while nothing is on waits; the person opens the camera; the paste's time comes */
+    W.records = 0;
+    CHECK(!droidagent_refused(DROIDAGENT_KEY), "nothing is on: it may paste");
+    int asked = droidagent_asks();
+    CHECK(asked, "an agent asked for it");
+    person_presses();
+    droidagent_input(0);
+    CHECK(!droidagent_asks() && !droidagent_now(), "the person pressed since");
+    W.camera = 1;
+    droidagent_late(asked);
+    CHECK(droidagent_refused(DROIDAGENT_KEY), "the camera is open when it goes: dropped");
+    W.camera = 0;
+    CHECK(!droidagent_refused(DROIDAGENT_KEY) && droidagent_asks(), "not open: it goes, still as the agent's");
+    droidagent_input(0);
+    droidagent_late(0);
+    CHECK(droidagent_now(), "what Android opens after it is the agent's");
+    droidagent_input(0);
+    W.camera = 1;
+    CHECK(!droidagent_refused(DROIDAGENT_KEY) && !droidagent_now(), "and nothing of that stays for the person's next press");
+    droidagent_late(droidagent_asks());
+    CHECK(!droidagent_refused(DROIDAGENT_KEY), "a paste the person asked for goes, camera or not");
+    droidagent_late(0);
+}
+
+static int asks_agent, told_known;
+static int who(int known) { told_known += known; return known || asks_agent; }
+/* one Android recording as the sound server reports it */
+static int seen(const SnDroid *d, SnDroidRec *r, int *known, int *corked, int first, int now_corked, int muted, double t) {
+    int act = sndroid_step(d, r, *known, first, *corked, now_corked, muted, t, who);
+    *known = 1; *corked = now_corked;
+    return act;
+}
+#define NEW int known = 0, was = 0; SnDroidRec r = { 1, 5 }
 static void recordings(void) {
-    int g = 0;
-    CHECK(sndroid_step(0, 0, 0, 0, &g, 0, says_agent) == SNDROID_MUTE && g, "a recording the agent set off is muted");
-    CHECK(sndroid_step(1, 0, 0, 1, &g, 1, says_person) == SNDROID_NOTHING && g, "and stays so while it lasts, whoever presses");
-    CHECK(sndroid_step(1, 0, 0, 0, &g, 1, says_person) == SNDROID_MUTE && g, "unmuted by something else: muted again");
-    CHECK(sndroid_step(1, 0, 1, 1, &g, 1, says_agent) == SNDROID_NOTHING && sndroid_step(1, 1, 0, 1, &g, 1, says_person) == SNDROID_UNMUTE && !g, "paused, then the person goes on: heard");
-    CHECK(sndroid_step(0, 0, 0, 1, &g, 1, says_person) == SNDROID_UNMUTE && !g, "the next one is the person's: our mute doesn't stay");
-    CHECK(sndroid_step(0, 0, 0, 0, &g, 1, says_person) == SNDROID_NOTHING && sndroid_step(1, 0, 0, 1, &g, 1, says_person) == SNDROID_UNMUTE && !g,
-          "the sound server puts our mute back a moment after the recording began: undone then");
-    CHECK(sndroid_step(1, 0, 1, 1, &g, 1, says_person) == SNDROID_NOTHING, "not while it is paused: who goes on with it isn't known yet");
-    CHECK(sndroid_step(0, 0, 0, 1, &g, 0, says_person) == SNDROID_NOTHING && !g, "a mute of the person's own is never undone");
-    CHECK(sndroid_step(0, 0, 1, 0, &g, 0, says_agent) == SNDROID_NOTHING && sndroid_step(1, 1, 0, 0, &g, 0, says_agent) == SNDROID_MUTE, "opened paused: asked when it begins");
+    {
+        SnDroid d = { 0 }; NEW;
+        asks_agent = 1;
+        CHECK(seen(&d, &r, &known, &was, 0, 0, 0, 100) == SNDROID_MUTE && r.gated, "a recording the agent set off is muted");
+        d.left = 1; asks_agent = 0;
+        CHECK(seen(&d, &r, &known, &was, 0, 0, 1, 101) == SNDROID_NOTHING && r.gated, "and stays so while it lasts, whoever presses");
+        CHECK(seen(&d, &r, &known, &was, 0, 0, 0, 102) == SNDROID_MUTE && r.gated, "unmuted by something else: muted again");
+        asks_agent = 1;
+        CHECK(seen(&d, &r, &known, &was, 0, 1, 1, 103) == SNDROID_NOTHING, "paused");
+        asks_agent = 0;
+        CHECK(seen(&d, &r, &known, &was, 0, 0, 1, 104) == SNDROID_UNMUTE && !r.gated, "then the person goes on: heard");
+    }
+    {
+        SnDroid d = { .left = 1 }; NEW;
+        CHECK(seen(&d, &r, &known, &was, 0, 0, 1, 100) == SNDROID_UNMUTE && !r.gated, "the next one is the person's: our mute doesn't stay");
+    }
+    {
+        SnDroid d = { .left = 1 }; NEW;
+        CHECK(seen(&d, &r, &known, &was, 0, 0, 0, 100) == SNDROID_NOTHING && seen(&d, &r, &known, &was, 0, 0, 1, 100.05) == SNDROID_UNMUTE,
+              "the sound server puts our mute back a moment after the recording began: undone then");
+        CHECK(seen(&d, &r, &known, &was, 0, 0, 1, 100.08) == SNDROID_UNMUTE, "again after our unmute: undone again");
+        CHECK(seen(&d, &r, &known, &was, 0, 1, 1, 100.1) == SNDROID_NOTHING, "not while it is paused: who goes on with it isn't known yet");
+    }
+    {
+        SnDroid d = { 0 }; NEW;
+        CHECK(seen(&d, &r, &known, &was, 0, 0, 1, 100) == SNDROID_NOTHING && !r.gated, "a mute of the person's own is never undone");
+    }
+    {
+        SnDroid d = { 0 }; NEW;
+        asks_agent = 1;
+        CHECK(seen(&d, &r, &known, &was, 0, 1, 0, 100) == SNDROID_NOTHING && seen(&d, &r, &known, &was, 0, 0, 0, 101) == SNDROID_MUTE, "opened paused: asked when it begins");
+        asks_agent = 0;
+    }
+    /* the person's own mute, while the one remembered was ours */
+    {
+        SnDroid d = { .left = 1 }; NEW;
+        CHECK(seen(&d, &r, &known, &was, 0, 0, 0, 100) == SNDROID_NOTHING && !r.gated, "the person's recording, heard");
+        sndroid_person(&d, &r);
+        CHECK(seen(&d, &r, &known, &was, 0, 0, 1, 100.5) == SNDROID_NOTHING, "they mute it in LordOS: it stays muted");
+    }
+    {
+        SnDroid d = { .left = 1 }; NEW;
+        seen(&d, &r, &known, &was, 0, 0, 0, 100);
+        CHECK(seen(&d, &r, &known, &was, 0, 0, 1, 120) == SNDROID_FORGET, "muted by another program well after it began: theirs, never undone");
+    }
+    {
+        SnDroid d = { .left = 1 }; NEW;
+        asks_agent = 1;
+        seen(&d, &r, &known, &was, 0, 0, 1, 100);
+        asks_agent = 0;
+        sndroid_person(&d, &r);
+        CHECK(seen(&d, &r, &known, &was, 0, 0, 0, 101) == SNDROID_NOTHING && !r.gated, "they unmute an agent's: heard");
+    }
+    /* the connection is lost, or the sound server starts again */
+    {
+        SnDroid d = { .left = 1, .connected = 10 }; NEW;
+        told_known = 0;
+        CHECK(seen(&d, &r, &known, &was, 1, 0, 1, 100) == SNDROID_NOTHING && r.gated && told_known == 1, "there already and muted by us: still an agent's");
+        CHECK(seen(&d, &r, &known, &was, 0, 0, 0, 101) == SNDROID_MUTE, "and muted again if something unmutes it");
+    }
+    {
+        SnDroid d = { .left = 0, .connected = 10 };
+        sndroid_disconnected(&d, 1, 50);
+        d.connected = 52;
+        NEW;
+        CHECK(d.left && seen(&d, &r, &known, &was, 0, 0, 0, 55) == SNDROID_MUTE && r.gated, "Android records again after the sound server came back: muted");
+        known = 0; was = 0;
+        CHECK(seen(&d, &r, &known, &was, 0, 0, 1, 70) == SNDROID_UNMUTE && !r.gated, "one begun later is asked about as any other");
+        sndroid_disconnected(&d, 0, 58);
+        CHECK(d.lost, "lost twice in a row: still so");
+        sndroid_disconnected(&d, 0, 90);
+        CHECK(!d.lost, "a connection lost with nothing gated leaves nothing");
+    }
+    {
+        SnDroid d = { .left = 0, .connected = 10 }; NEW;
+        CHECK(seen(&d, &r, &known, &was, 1, 0, 1, 100) == SNDROID_NOTHING && !r.gated, "there already, muted by the person: left alone");
+    }
 }
 
 static void conf(void) {
@@ -167,6 +289,7 @@ int main(void) {
     cards();
     states();
     agents();
+    input();
     recordings();
     conf();
     names();

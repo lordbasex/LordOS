@@ -11,14 +11,23 @@
 
 #define DROIDAGENT_WAIT_S 10.0
 
-/* wl.c, js_sys.c: an input goes to an Android window now, or an Android app is launched; agent: it is an agent's */
+/* wl.c, js_sys.c: an input goes to an Android window now, or an Android app is launched; agent: it is an agent's (or late) */
 void droidagent_input(int agent);
 /* a camera or a recording Android begins now is an agent's */
 int  droidagent_now(void);
-/* wl.c, before a press, a wheel step or a key goes to an Android window: 1 when it is an agent's and Android has the camera
- * open or records now, so it would be able to take the photo or start the video. LordOS can't tell which of the app's
- * buttons it is, nor which app captures: none goes, and the agent's call is answered "person-only" */
-int  droidagent_refused(void);
+/* wl.c, wl_textinput.c, before a press, a key or text (DROIDAGENT_KEY) or a wheel step (DROIDAGENT_WHEEL) goes to an
+ * Android window: 1 when it is an agent's and Android has the camera open or records now, so it would be able to take the
+ * photo or start the video. LordOS can't tell which of the app's buttons it is, nor which app captures: none goes, and
+ * the agent's call is answered "person-only". A key is also the agent's while the last input is its own, not only while
+ * its event is delivered: what the shell sends a moment later for it (the on-screen keyboard's taps, a panel's paste, an
+ * input method's text). A person's press or key makes the input theirs before it gets here; their wheel doesn't. */
+enum { DROIDAGENT_KEY, DROIDAGENT_WHEEL };
+int  droidagent_refused(int what);
+/* Something that goes to Android later than it was asked for (a paste that waits, queued taps). Whose it is, is decided
+ * when it is asked for, with droidagent_asks(); what is sent between droidagent_late(that) and droidagent_late(0) is then
+ * the agent's, whatever the person pressed meanwhile. */
+int  droidagent_asks(void);
+void droidagent_late(int agent);
 /* the rule alone (build/droidcam-test). age_s: seconds since the agent's last input, < 0 never; droid_agent: Android's
  * last input was the agent's */
 int  droidagent_rule(int owns, double age_s, int droid_agent);

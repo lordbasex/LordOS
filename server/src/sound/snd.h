@@ -38,7 +38,9 @@ int snd_source_is_input(const char *name);
 int snd_set_port(int kind, uint32_t index, const char *port);           /* SND_SINK or SND_SOURCE */
 /* Android's recordings (application.id "org.lordos.android", which lord-droid's sound relay sets itself): fn is asked when
  * one begins or goes on again; 1 mutes it until it ends or stops (the person's own unmute wins) */
-void snd_on_android_recording(int (*fn)(void));
+void snd_on_android_recording(int (*fn)(int known));
+/* the person mutes or unmutes that recording in LordOS: from here on it is as they say (never for an agent's input) */
+void snd_android_person(uint32_t index);
 /* 1 while an Android app records with sound (not one that is muted as an agent's) */
 int snd_android_records(void);
 int snd_move(int kind, uint32_t index, uint32_t device);                /* SND_INPUT → output, SND_OUTPUT → input */

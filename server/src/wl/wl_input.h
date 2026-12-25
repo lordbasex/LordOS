@@ -53,6 +53,7 @@ void wl_input_wheel120(int v120, int h120);
 struct wl_display  *wl__display(void);
 struct wl_resource *wl__pointer_focus(void);          /* wl_surface under the pointer, or NULL */
 struct wl_list     *wl__pointers(void);
+int  wl__text_refused(struct wl_client *c);         /* text for that client is not sent: an AI agent's, to Android (droid/droidagent.h) */
 void wl__touched(struct wl_client *c);             /* a touch goes to that client: whose it is, for Android (droid/droidagent.h) */
 struct wl_resource *wl__surface_at(float x, float y, float *lx, float *ly);
 float               wl__client_scale(struct wl_client *c);   /* Xwayland's X pixels per logical one, 1 for others */

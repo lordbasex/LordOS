@@ -64,11 +64,15 @@ which click made an app open the camera, so an opening counts as the agent's whe
 It is decided when a stream begins, also when it was closed and opened faster than LordOS could look (v4l2loopback numbers its
 events, so a missed one shows), and holds until nobody streams. The card and a notification say to open the camera again
 oneself. For Android's microphone the same rule mutes the recording for as long as it lasts, with a notification; the person's
-own unmute in Settings → Sound wins.
+own mute or unmute in LordOS wins, from then on. The sound server remembers our mute and puts it back on the next recording: if
+that one is the person's, it is undone in its first 3 seconds; a mute seen later is their choice. When the sound server or
+the connection to it starts again, an agent's recording stays muted (`sound/sndroid.h`).
 
 **A camera or a recording that is on already** can't tell the agent's shutter from the person's, so no press, wheel step or key
 of an agent goes to any Android window while the camera is open for Android or an Android app records with sound; the call is
-answered "person-only".
+answered "person-only". That includes what LordOS sends for the agent a moment later: a panel's paste, the on-screen keyboard's
+taps, an input method's text. Whose it is, is decided when it is asked for, and it is looked at again when it goes
+(`droid/droidagent.h`). A drop on an Android window was refused to agents already.
 
 What LordOS can't tell apart:
 
@@ -76,6 +80,8 @@ What LordOS can't tell apart:
   used some Android app, the opening looks like the person's.
 - **One Android app from another.** If the person's app is streaming and Android hands the camera to an app an agent opened,
   that is a new stream and is refused; but which app it is LordOS never knows.
+- **A recording begun in the 10 seconds after the sound server came back**, when an agent's was muted before: it is muted too,
+  and the person unmutes it or records again.
 - **The start of a recording.** The microphone is muted when the sound server says that a recording began. On the test machine
   nothing was heard before that, but nothing guarantees it.
 
