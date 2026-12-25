@@ -114,6 +114,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Changed
 
+- **The Imager's GitHub workflow pins its actions by commit**, as the hardware report's already did (#635). No published download has
+  come from that workflow: they are built in the container of docs/IMAGER.md.
+
 - **Files: a drag onto another disk copies; it used to move.** On the same disk a drag still moves. Onto a USB stick, a network
   share, a Cloud account or an open safe it copies, so the original stays. ⌥ always copies and Shift always moves. The + by the
   pointer shows what a release there will do, and changes with the folder under it and with the keys. If one of several items is
