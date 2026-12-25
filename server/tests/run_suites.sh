@@ -1491,6 +1491,8 @@ EOF
         run "mail-merge-scene (apps/mail/MailMerge.jsx, ribbon/merge.jsx: the mail merge sheet)" node tests/textfield_menu_test.mjs mail_merge_scene.mjs
         # (#231) Backups' restore browser: a file's icon isn't an empty check box, a long name ends with … on Restore
         run "backup-restore-scene (apps/backup/index.jsx, sdk Button)" node tests/textfield_menu_test.mjs backup_restore_scene.mjs
+        # an app of its own process that can't open (the session's runtime folder is gone) says why, and never runs in the desktop instead
+        run "isolated-launch-scene (sdk/isolatedlaunch.js)" node tests/textfield_menu_test.mjs isolated_launch_scene.mjs
     else skip "notes-editor-scene" "node and the repository's node_modules (npm install)"; fi
     # a password TextInput: the eye shows it and keeps the focus, copies nothing, hides on blur; ⇪ follows Caps Lock
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then

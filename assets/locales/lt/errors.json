@@ -20,6 +20,7 @@
   "app.readFailed": "Nepavyko perskaityti failo",
   "app.writeFailed": "Nepavyko įrašyti failo",
   "apps.restrictKernel": "Šios programos apribojimams reikia naujesnio branduolio: ji nepaleista",
+  "apps.sessionFolder": "Nepavyksta atverti: sistema pašalino šio seanso aplanką, kai baigėsi kitas prisijungimas prie jūsų paskyros (SSH, su arba tekstinė konsolė). Įrašykite darbą, atsijunkite ir vėl prisijunkite. Prieš tai neužrakinkite ekrano: nebegalėtumėte grįžti prie to, kas atverta.",
   "apps.restrictTerminal": "Terminalo programa veikia kaip Terminalo dalis ir negali išlaikyti savo apribojimų: pašalinkite juos (Privatumas → Programų tinklo prieiga), kad ją atidarytumėte",
   "cloud.unavailable": "Debesiui reikia paketo lordos-rclone",
   "cloud.badId": "Tokios debesies paskyros nėra",

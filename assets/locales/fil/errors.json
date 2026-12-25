@@ -20,6 +20,7 @@
   "app.readFailed": "Hindi mabasa ang file",
   "app.writeFailed": "Hindi maisulat ang file",
   "apps.restrictKernel": "Kailangan ng mas bagong kernel para sa mga paghihigpit ng app na ito: hindi ito sinimulan",
+  "apps.sessionFolder": "Hindi mabuksan: inalis ng system ang folder ng session na ito nang matapos ang isa pang pag-sign in sa account mo (SSH, su o text console). I-save ang gawa mo, mag-log out at mag-sign in ulit. Huwag munang i-lock ang screen: hindi ka na makakabalik sa mga nakabukas.",
   "apps.restrictTerminal": "Tumatakbo ang terminal app bilang bahagi ng Terminal, kaya hindi nito mapapanatili ang mga paghihigpit nito: alisin ang mga ito (Privacy → Access ng mga app sa network) para mabuksan ito",
   "cloud.unavailable": "Kailangan ng Cloud ang package na lordos-rclone",
   "cloud.badId": "Hindi umiiral ang cloud account na iyan",

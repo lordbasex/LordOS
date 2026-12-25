@@ -20,6 +20,7 @@
   "app.readFailed": "Fișierul nu a putut fi citit",
   "app.writeFailed": "Fișierul nu a putut fi scris",
   "apps.restrictKernel": "Restricțiile acestei aplicații necesită un kernel mai nou: nu a fost pornită",
+  "apps.sessionFolder": "Nu se poate deschide: sistemul a eliminat dosarul acestei sesiuni când s-a încheiat o altă autentificare în contul dvs. (SSH, su sau o consolă text). Salvați-vă munca, deconectați-vă și autentificați-vă din nou. Nu blocați ecranul înainte: nu ați mai putea reveni la ce este deschis.",
   "apps.restrictTerminal": "O aplicație de terminal rulează ca parte a Terminalului, deci nu își poate păstra restricțiile: eliminați-le (Confidențialitate → Acces la rețea al aplicațiilor) pentru a o deschide",
   "cloud.unavailable": "Cloud necesită pachetul lordos-rclone",
   "cloud.badId": "Contul cloud respectiv nu există",

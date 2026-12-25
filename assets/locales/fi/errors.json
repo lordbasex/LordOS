@@ -20,6 +20,7 @@
   "app.readFailed": "Tiedostoa ei voitu lukea",
   "app.writeFailed": "Tiedostoa ei voitu kirjoittaa",
   "apps.restrictKernel": "Tämän sovelluksen rajoitukset vaativat uudemman ytimen: sitä ei käynnistetty",
+  "apps.sessionFolder": "Ei voi avata: järjestelmä poisti tämän istunnon kansion, kun toinen kirjautuminen tilillesi (SSH, su tai tekstikonsoli) päättyi. Tallenna työsi, kirjaudu ulos ja sisään uudelleen. Älä lukitse näyttöä ennen sitä: et pääsisi takaisin avoimiin ikkunoihin.",
   "apps.restrictTerminal": "Pääte-sovellus toimii osana Päätettä, joten se ei voi säilyttää rajoituksiaan: poista ne (Tietosuoja → Sovellusten verkkoyhteydet) avataksesi sen",
   "cloud.unavailable": "Pilvi tarvitsee lordos-rclone-paketin",
   "cloud.badId": "Pilvitiliä ei ole olemassa",

@@ -20,6 +20,7 @@
   "app.readFailed": "无法读取文件",
   "app.writeFailed": "无法写入文件",
   "apps.restrictKernel": "此应用的限制需要较新的内核：它未被启动",
+  "apps.sessionFolder": "无法打开：你的帐户在别处的登录（SSH、su 或文本控制台）结束时，系统移除了此会话的文件夹。请保存工作，注销后重新登录。在此之前不要锁定屏幕，否则将无法回到已打开的内容。",
   "apps.restrictTerminal": "终端应用作为“终端”的一部分运行，因此无法保留其限制：请移除这些限制（隐私 → 应用网络访问）后再打开它",
   "cloud.unavailable": "“云端”需要 lordos-rclone 软件包",
   "cloud.badId": "该云账户不存在",

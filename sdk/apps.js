@@ -23,6 +23,7 @@ import { locale, appName, t, tOptional, tEnglish, direction } from './i18n.js';
 import { appSearchScore, foldText, launcherKeywords } from './appsearchmodel.js';
 import { errorText } from './errors.js';
 import { notify } from './notify.js';
+import { launchIsolated, tellNoLaunch } from './isolatedlaunch.js';
 import { sortByName } from './collate.js';
 import { iconSrc } from './iconsrc.js';
 import { listApps, wm, windows, appRegistry, getApp as registryApp, openAllowed, setTransientNamer, agentLaunchRefused } from './windows.js';
@@ -306,7 +307,7 @@ export function launchApp(id) {
   if (isFlatpakApp(id)) {
     const ok = typeof lord.apps.launchFlatpak === 'function' && lord.apps.launchFlatpak(String(id).slice(FLATPAK.length));
     const code = !ok && typeof lord.apps.lastError === 'function' ? lord.apps.lastError() : '';
-    if (code) notify({ app: 'settings', title: errorText(code) });
+    if (code) tellRefused(code, flatpakAppFor(String(id).slice(FLATPAK.length))?.name);
     return ok === true;
   }
   if (isLinuxApp(id)) {
@@ -336,15 +337,22 @@ export function launchApp(id) {
   if (!openAllowed(id)) return false;
   const app = registryApp(id);
   if (app && app.package && typeof lord.apps !== 'undefined' && typeof lord.apps.launchPackage === 'function')
-    return lord.apps.launchPackage(id);
+    return launchIsolated(id) === 'started';
   // a built-in app that runs as its own sandboxed process (manifest "process": "isolated")
   if (app && app.isolated && typeof lord.apps !== 'undefined' && typeof lord.apps.launchPackage === 'function') {
     const running = windows.get().filter((w) => w.args?.pkg && w.args?.appId === id);
     if (running.length) { wm.focus(running[running.length - 1].id); return true; }
     if (globalThis.__lordTiming && lord.now) console.log(`timing: ${id} isolated launch at ${lord.now().toFixed(1)} ms (monotonic)`);
-    if (lord.apps.launchPackage(id)) return true;
+    const r = launchIsolated(id);
+    if (r !== 'no') return r === 'started';
   }
   return wm.open(id) != null;
+}
+
+// Why a Linux app didn't open. The session's folder is gone: a long text with what to do, under the app's name.
+function tellRefused(code, name) {
+  if (code === 'apps.sessionFolder' && name) tellNoLaunch(name, code);
+  else notify({ app: 'settings', title: errorText(code) });
 }
 
 function launchLinux(desktopId) {
@@ -356,7 +364,7 @@ function launchLinux(desktopId) {
   }
   // refused for a reason the user can act on (e.g. its restrictions need a newer kernel)
   const code = !ok && typeof lord.apps.lastError === 'function' ? lord.apps.lastError() : '';
-  if (code) notify({ app: 'settings', title: errorText(code) });
+  if (code) tellRefused(code, linux.get().find((a) => a.desktopId === desktopId)?.name || desktopId);
   return ok === true;
 }
 

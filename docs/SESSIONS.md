@@ -78,6 +78,16 @@ watching, it goes back to the GPU on its own. It was like that in M7 too.
 - **Language:** it comes from `/etc/default/locale`. If the user has `~/.config/locale.conf`,
   that one is used, as before.
 
+**Known fault: the runtime folder can go away under a session** (reproduced on 2026-12-24 with 0.8.10.5, Debian 13, systemd 257).
+`lord-sessiond` starts `user@<uid>`, but the session isn't one of logind's: logind only sees that manager, which doesn't keep
+the account there. So 10 s after the account's last sign-in elsewhere ends (SSH, a text console, `su`, `sudo -iu` or `runuser -l`
+to it; not cron), logind stops `user@<uid>` and removes `/run/user/<uid>`, with the session still on. An account with linger is
+safe (the installer's, the Raspberry Pi's first one, and the one `install.sh` was run for); one made in Settings → Users isn't.
+What is lost: the session bus and the keyring's service for apps, PipeWire, the Wayland socket (no app of its own process opens:
+Passwords, Linux apps), `lordos-backup`'s channel, and `remote.sock`, by which `lord-sessiond` finds the session: **after a lock,
+signing in starts a second one, and the first goes on with its windows where nobody can reach it.** Apps say it when they
+can't open (`apps_session_gone`, `apps.sessionFolder`). Until it is fixed: `sudo loginctl enable-linger <account>`.
+
 ### The monitor: the card is lent (like logind's "session devices")
 
 `server/src/remote/monitor.c`, in the main process (root):

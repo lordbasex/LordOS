@@ -111,6 +111,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Passwords, and any app that can't open its window, say why.** When the system has removed the session's folder, because another
+  sign-in to the same account ended (SSH, `su` or a text console), Passwords and Linux apps didn't open and nothing was said. Now a
+  notice explains it, and to save, log out and sign in again before the screen is locked.
 - **The desktop no longer freezes after signing in while the backup disk is busy.** It stood still for 16 to 28 seconds with
   Backups on a mechanical disk that something else was reading. It could happen since 0.8.0 to anybody with a backup disk.
   - Everything the desktop asks Backups is answered at once from what is already known; the disk is read apart, and the
