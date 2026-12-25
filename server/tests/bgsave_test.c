@@ -139,6 +139,19 @@ int main(void) {
     bgsave_flush(NULL);
     CHECK(same(dst, "next"));
 
+    /* 2d. (#638) settings.json: a file an earlier version left readable by others, and a leftover .tmp too, end up 0600,
+     * by the worker and by a save on this thread */
+    struct stat pst;
+    for (int now = 0; now < 2; now++) {
+        FILE *lf = fopen(tmp, "w");
+        CHECK(lf != NULL);
+        if (lf) fclose(lf);
+        CHECK(!chmod(dst, 0644) && !chmod(tmp, 0644));
+        CHECK((now ? bgsave_write_now(dst, tmp, "private", 7, BGS_PRIVATE | BGS_FSYNC) : bgsave_put(dst, tmp, "private", 7, BGS_PRIVATE)) == 0);
+        bgsave_flush(dst);
+        CHECK(same(dst, "private") && !stat(dst, &pst) && (pst.st_mode & 0777) == 0600);
+    }
+
     /* 3. a private store: 0600 from a mkstemp name next to it, nothing else left in the folder */
     char sub[300];
     snprintf(sub, sizeof sub, "%s/clip", D);

@@ -798,6 +798,16 @@ static FilesPlan *view_plan(const char *cwd) {
 
 static char last_error[64];
 const char *apps_last_error(void) { return last_error; }
+int apps_session_gone(void) {
+    const char *rt = getenv("XDG_RUNTIME_DIR"), *wd = getenv("WAYLAND_DISPLAY");
+    char p[PATH_MAX];
+    last_error[0] = 0;
+    if (!rt || rt[0] != '/' || !wd || !wd[0] || wd[0] == '/' || (size_t)snprintf(p, sizeof p, "%s/%s", rt, wd) >= sizeof p) return 0;
+    if (!access(p, F_OK) || errno != ENOENT) return 0;
+    fprintf(stderr, "apps: %s isn't there any more: no app can open a window in this session\n", p);
+    snprintf(last_error, sizeof last_error, "apps.sessionFolder");
+    return 1;
+}
 
 static int launch(const char *id, const char *file, const char *action, const char *extra);
 int apps_launch(const char *id) { return launch(id, NULL, NULL, NULL); }
@@ -1278,7 +1288,7 @@ static uint32_t flatpak_restrictions(const char *id) {
 
 /* lent: the copy's path ("Open with" through a lent copy, fplent.h; opened is NULL then) and lh its handle, or NULL/-1 */
 static int launch_flatpak(const char *id, const char *opened, const char *lent, int lh) {
-    last_error[0] = 0;
+    if (apps_session_gone()) { if (lh >= 0) lent_hooks->abort(lh); return -1; }         /* (clears the last error) */
 #if !defined(__x86_64__)
     (void)id; (void)opened; (void)lent; (void)lh;
     return -1;                                  /* phase 1: x86-64 PCs only (apps_flatpak_list lists none elsewhere) */
@@ -1824,7 +1834,7 @@ int apps_launch_view_main(void) {
 
 /* extra: one more argv element after the Exec line's (apps_launch_profile's --profile-directory=, built here), or NULL */
 static int launch(const char *id, const char *file, const char *action, const char *extra) {
-    last_error[0] = 0;
+    if (apps_session_gone()) return -1;         /* (clears the last error) */
     if (file && action) return -1;
     if (extra && (file || action)) return -1;
     const DesktopApp *a = find_app(id);

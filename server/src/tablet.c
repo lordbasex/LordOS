@@ -1,5 +1,6 @@
 /* tablet.c — graphics tablets from evdev: see tablet.h. */
 #include "tablet.h"
+#include "inputkind.h"
 
 #include <fcntl.h>
 #include <limits.h>
@@ -77,6 +78,11 @@ int tablet_kind(const unsigned long *ev, const unsigned long *abs, const unsigne
     int pen_tool = HAS(keys, BTN_TOOL_PEN) || HAS(keys, BTN_TOOL_RUBBER) || HAS(keys, BTN_TOOL_BRUSH) ||
                    HAS(keys, BTN_TOOL_PENCIL) || HAS(keys, BTN_TOOL_AIRBRUSH);
     int numbered = HAS(keys, BTN_0) || HAS(keys, BTN_1);
+    /* a keyboard's or a sound card's "Consumer Control" (GitHub #640): the kernel gives BTN_0 to the HID usage "Function
+     * Buttons", so one that declares every consumer usage has it next to its volume and player keys. Those go to
+     * input_is_system_keys (inputkind.h). A pad's sliders are never ABS_VOLUME, and one with buttons has BTN_1 too */
+    if (HAS(ev, EV_ABS) && HAS(abs, ABS_VOLUME)) numbered = 0;
+    if (!HAS(keys, BTN_1) && input_is_system_keys(ev, keys)) numbered = 0;
     if (numbered && !pen_tool && !HAS(keys, BTN_TOUCH) && pad_codes(b, 1, keys)) return TAB_KIND_PAD;
     int xy = HAS(ev, EV_ABS) && HAS(abs, ABS_X) && HAS(abs, ABS_Y);
     if (xy && (pen_tool || HAS(keys, BTN_STYLUS))) return TAB_KIND_PEN;

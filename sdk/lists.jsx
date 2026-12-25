@@ -161,10 +161,14 @@ const colBox = (c) => (c.flex ? { flex: c.flex, minWidth: 0 } : { width: c.width
 // each side, are drawn, with empty space of the others' height around them (opening a group of 300 processes in
 // Monitor drew all of them at once and froze the desktop for a second). onRevealRow(i): the keys moved the selection
 // to row i, which isn't drawn: scroll it into sight. rowSig(row): a text that changes whenever the row's drawing
-// changes; with it a row whose text, selection and stripe are the same isn't drawn again.
+// changes; with it a row whose text, selection and stripe are the same isn't drawn again. (0.8.10.5) And of a row that is
+// drawn again, only the cells that changed: a string or a number compares by itself, an element by cellSig(row, column,
+// { selected }), a text as rowSig's for that cell (without one, or null, the element is always drawn again). With a sight a
+// row's component goes on to another row when its own leaves, so cellSig names everything the element's handlers use too.
 export const TABLE_HEAD = 28;
 export const OVERSCAN = 6;
 export const ROW_BUDGET = 4;
+const ROW_CHURN = 10;
 // The rows to draw for a sight: [from, to), all of them without one.
 export function tableWindow(n, sight, rowHeight, overscan = OVERSCAN) {
   if (!sight || !(sight.height > 0)) return [0, n];
@@ -173,38 +177,51 @@ export function tableWindow(n, sight, rowHeight, overscan = OVERSCAN) {
   return from >= to ? [Math.min(from, n), Math.min(from, n)] : [from, to];
 }
 
-// One row, drawn again only when its signature, selection, stripe or the columns change (with a rowSig).
-const rowSame = (a, b) => a.sig != null && a.sig === b.sig && a.on === b.on && a.lead === b.lead && a.odd === b.odd && a.cols === b.cols && a.t === b.t;
+// One row (id: its key, which a reused row's place changes: its handlers are the row's own), drawn again only when its id, signature, selection, stripe or the columns change (with a rowSig).
+const rowSame = (a, b) => a.sig != null && a.sig === b.sig && a.id === b.id && a.on === b.on && a.lead === b.lead && a.odd === b.odd && a.cols === b.cols && a.t === b.t;
 const TableRow = memo(function TableRow({ live, r, i, on, lead, t, columns }) {
   const L = live.current;
   const col = rowColors(t, on, i, L.striped);
   const rp = L.s.rowProps(r, i);
+  // the cells drawn last time, by column: the same element again is a cell React leaves alone
+  const cells = useRef(null);
+  if (!cells.current) cells.current = new Map();
+  const cellOf = (c) => {
+    const box = `${c.width || ''}:${c.flex || ''}:${c.num ? 1 : 0}${c.dim ? 'd' : ''}`;
+    const esig = L.cellSig ? L.cellSig(r, c, { selected: on }) : null;
+    const old = cells.current.get(c.key);
+    const same = old && old.t === t && old.on === on && old.box === box;
+    if (same && esig != null && old.esig === esig) return old.el;
+    const v = L.renderCell(r, c, { selected: on, color: col.fg, dim: col.dim });
+    const plain = shown(v) ? String(v) : null;
+    if (same && plain != null && old.plain === plain) return old.el;
+    const el = (
+      <View key={c.key} style={{ ...colBox(c), flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: c.num ? 'flex-end' : 'flex-start',
+        paddingHorizontal: 6, overflow: 'hidden' }}>
+        {plain != null ? <Text style={{ fontSize: 12, color: c.dim ? col.dim : col.fg, whiteSpace: 'nowrap', textAlign: c.num ? 'end' : 'start' }}>{plain}</Text> : v}
+      </View>
+    );
+    cells.current.set(c.key, { el, t, on, box, plain, esig });
+    return el;
+  };
   return (
     <View {...rp} onContextMenu={L.onContextMenu ? (e) => { if (!on) rp.onMouseDown({ button: 0 }); live.current.onContextMenu(r, e); } : undefined}
       onMouseEnter={L.onRowEnter ? (e) => live.current.onRowEnter(r, e) : undefined} onMouseLeave={L.onRowLeave ? () => live.current.onRowLeave(r) : undefined}
       style={{ flexDirection: 'row', height: L.rowHeight, alignItems: 'center', paddingHorizontal: 10, backgroundColor: col.bg, ...leadEdge(t, lead), ...L.rowStyle?.(r) }}>
-      {columns.map((c) => {
-        const v = L.renderCell(r, c, { selected: on, color: col.fg, dim: col.dim });
-        return (
-          <View key={c.key} style={{ ...colBox(c), flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: c.num ? 'flex-end' : 'flex-start',
-            paddingHorizontal: 6, overflow: 'hidden' }}>
-            {shown(v) ? <Text style={{ fontSize: 12, color: c.dim ? col.dim : col.fg, whiteSpace: 'nowrap', textAlign: c.num ? 'end' : 'start' }}>{String(v)}</Text> : v}
-          </View>
-        );
-      })}
+      {columns.map(cellOf)}
     </View>
   );
 }, (a, b) => rowSame(a, b));
 
 export function Table({ columns, rows, rowKey = (r, i) => i, renderCell, textOf, sort, onSort, selection, onSelectionChange, multiple = false,
-  onActivate, onContextMenu, onRowEnter, onRowLeave, rowStyle, rowHeight = 26, striped = true, focusable = true, style, sight, onRevealRow, rowSig }) {
+  onActivate, onContextMenu, onRowEnter, onRowLeave, rowStyle, rowHeight = 26, striped = true, focusable = true, style, sight, onRevealRow, rowSig, cellSig }) {
   const t = useTheme();
   const box = useRef(null);
   const first = columns[0];
   const text = textOf || ((r) => { const v = first ? renderCell(r, first, {}) : ''; return shown(v) ? String(v) : ''; });
   const s = useSelection({ rows, keyOf: rowKey, textOf: text, selection, onSelectionChange, multiple, onActivate, rowHeight, box, onRevealRow });
   const live = useRef(null);
-  live.current = { s, renderCell, onContextMenu, onRowEnter, onRowLeave, rowStyle, rowHeight, striped };
+  live.current = { s, renderCell, cellSig, onContextMenu, onRowEnter, onRowLeave, rowStyle, rowHeight, striped };
   // the columns as one value: a row is drawn again when they change
   const cols = columns.map((c) => `${c.key}:${c.width || ''}:${c.flex || ''}`).join('|');
   const [from, to] = tableWindow(rows.length, sight, rowHeight);
@@ -217,7 +234,13 @@ export function Table({ columns, rows, rowKey = (r, i) => i, renderCell, textOf,
   let waiting = false;
   if (sight) {
     const inSight = (i) => i * rowHeight + TABLE_HEAD >= sight.top - rowHeight && i * rowHeight + TABLE_HEAD <= sight.top + sight.height;
-    let budget = ROW_BUDGET;
+    // a few rows that come as others leave (a list that refreshes itself) take the leaving ones' place at once (slots, below)
+    const keys = new Set();
+    for (let i = from; i < to; i++) keys.add(String(rowKey(rows[i], i)));
+    let come = 0, left = 0;
+    for (const k of keys) if (!drawn.current.has(k)) come++;
+    for (const k of drawn.current) if (!keys.has(k)) left++;
+    let budget = ROW_BUDGET + (come <= ROW_CHURN ? Math.min(come, left) : 0);
     for (const pass of [true, false]) {
       for (let i = from; i < to; i++) {
         const k = String(rowKey(rows[i], i));
@@ -226,8 +249,19 @@ export function Table({ columns, rows, rowKey = (r, i) => i, renderCell, textOf,
       }
     }
   }
+  // (0.8.10.5) With a sight, the row of a process that left is the next one's that comes, with only what differs drawn
+  // again: sorted by CPU a list has some coming and going every second, and making a row from nothing (35 nodes) was half
+  // of what a refresh of Monitor's cost. slots: row key → the React key of its row.
+  const slots = useRef({ of: new Map(), made: 0 });
+  const slotOf = new Map();
+  if (sight) {
+    const spare = [];
+    for (const [k, id] of slots.current.of) if (allow.has(k)) slotOf.set(k, id); else spare.push(id);
+    for (const k of allow) if (!slotOf.has(k)) slotOf.set(k, spare.length ? spare.shift() : `row ${slots.current.made++}`);
+  }
   useEffect(() => {
     drawn.current = allow;
+    slots.current.of = slotOf;
     if (!waiting) return undefined;
     const id = setTimeout(() => nextPass((n) => n + 1), 0);
     return () => clearTimeout(id);
@@ -251,7 +285,7 @@ export function Table({ columns, rows, rowKey = (r, i) => i, renderCell, textOf,
         const key = String(rowKey(r, i));
         if (sight && !allow.has(key)) return <View key={key} style={{ height: rowHeight, flexShrink: 0 }} />;
         return (
-          <TableRow key={key} live={live} r={r} i={i} odd={striped ? i % 2 : 0} on={s.isSelected(i)} lead={s.isLead(i)} t={t}
+          <TableRow key={sight ? slotOf.get(key) : key} id={key} live={live} r={r} i={i} odd={striped ? i % 2 : 0} on={s.isSelected(i)} lead={s.isLead(i)} t={t}
             columns={columns} cols={cols} sig={rowSig ? rowSig(r) : null} />
         );
       })}

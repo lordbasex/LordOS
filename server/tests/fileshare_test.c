@@ -358,6 +358,85 @@ static void bound(void) {
     sh_mountinfo = "/proc/self/mountinfo";
 }
 
+/* The folder a disk of the backups leaves behind, root's and closed. These tests aren't root: the kernel's answers for the
+ * folders of /l1/media, and for the ones above, are changed to what they would be. fileshare_vm.sh has the real ones */
+static int forge, forge_uid, forge_mount, forge_nomask;
+static mode_t forge_mode;
+int __real_statx(int fd, const char *restrict p, int flags, unsigned mask, struct statx *restrict st);
+int __wrap_statx(int fd, const char *restrict p, int flags, unsigned mask, struct statx *restrict st);
+int __wrap_statx(int fd, const char *restrict p, int flags, unsigned mask, struct statx *restrict st) {
+    char l[64], now[PATH_MAX];
+    int r = __real_statx(fd, p, flags, mask, st);
+    snprintf(l, sizeof l, "/proc/self/fd/%d", fd);
+    ssize_t n = readlink(l, now, sizeof now - 1);
+    if (r || !forge || n < 0) return r;
+    now[n] = 0;
+    st->stx_uid = 0;
+    st->stx_mode &= (uint16_t)~01022;
+    if (strcmp(now, at("/l1/media/BK"))) return 0;
+    st->stx_uid = (uint32_t)forge_uid;
+    st->stx_mode = (uint16_t)(S_IFDIR | forge_mode);
+    if (forge_mount) st->stx_attributes |= STATX_ATTR_MOUNT_ROOT;
+    if (forge_nomask) st->stx_attributes_mask &= ~(uint64_t)STATX_ATTR_MOUNT_ROOT;
+    return 0;
+}
+static void dest_is(const char *to) {
+    char s[PATH_MAX + 64];
+    snprintf(s, sizeof s, "{\"dest\":\"%s\"}", to);
+    put("/l1/.config/lordos/backup.json", s);
+}
+static void leftovers(void) {
+    char m[3 * PATH_MAX], mi[PATH_MAX];
+    if (!getuid()) { printf("fileshare: the leftover folder of a disk: skipped: needs a user that isn't root\n"); return; }
+    home_at("/l1");
+    dir("/l1/.config"); dir("/l1/.config/lordos"); dir("/l1/media"); dir("/l1/media/BK"); dir("/l1/Bound");
+    sym("media/BK", "/l1/way"); sym("media", "/l1/way2");
+    CHECK(!chmod(at("/l1/media/BK"), 0));
+    dest_is(at("/l1/media/BK"));
+    forge_mode = 0700;
+    CHECK(ask("/l1", "/Photos") == SHF_PROTECTED);              /* somebody's folder that can't be read: it can't be told */
+    forge = 1;
+    CHECK(ask("/l1", "/Photos") == SHF_OK && ask("/l1", "/Photos/in") == SHF_OK && ask("/l1", "/Docs") == SHF_OK);
+    CHECK(ask("/l1", "/media") == SHF_PROTECTED);               /* the leftover folder is in it */
+    /* each thing that must be so, one at a time */
+    forge_uid = (int)getuid(); CHECK(ask("/l1", "/Photos") == SHF_PROTECTED); forge_uid = 0;
+    forge_mount = 1; CHECK(ask("/l1", "/Photos") == SHF_PROTECTED); forge_mount = 0;
+    forge_nomask = 1; CHECK(ask("/l1", "/Photos") == SHF_PROTECTED); forge_nomask = 0;
+    static const mode_t modes[] = { 0750, 0710, 0701, 0707, 0000, 01700, 02700 };
+    for (size_t i = 0; i < sizeof modes / sizeof *modes; i++) { forge_mode = modes[i]; CHECK(ask("/l1", "/Photos") == SHF_PROTECTED); }
+    forge_mode = 0700;
+    /* by a link, or a path that isn't plain */
+    dest_is(at("/l1/way")); CHECK(ask("/l1", "/Photos") == SHF_PROTECTED);
+    dest_is(at("/l1/way2/BK")); CHECK(ask("/l1", "/Photos") == SHF_PROTECTED);
+    dest_is(at("/l1/media/../media/BK")); CHECK(ask("/l1", "/Photos") == SHF_PROTECTED);
+    dest_is("~/media/BK"); CHECK(ask("/l1", "/Photos") == SHF_PROTECTED);
+    /* below it nothing can be told either */
+    dest_is(at("/l1/media/BK/deep")); CHECK(ask("/l1", "/Photos") == SHF_PROTECTED);
+    dest_is(at("/l1/media/BK"));
+    /* it has a folder in it: it isn't empty */
+    CHECK(!chmod(at("/l1/media/BK"), 0700));
+    dir("/l1/media/BK/x");
+    CHECK(!chmod(at("/l1/media/BK"), 0) && ask("/l1", "/Photos") == SHF_PROTECTED);
+    CHECK(!chmod(at("/l1/media/BK"), 0700) && !rmdir(at("/l1/media/BK/x")) && !chmod(at("/l1/media/BK"), 0) && ask("/l1", "/Photos") == SHF_OK);
+    /* the same folder by another name: Bound is a bind mount of what has it */
+    snprintf(m, sizeof m, "1 0 9:9 / / rw - ext4 x rw\n2 1 9:9 %s ", at("/l1/media"));
+    snprintf(m + strlen(m), sizeof m - strlen(m), "%s rw - ext4 x rw\n", at("/l1/Bound"));
+    put("/l1/mountinfo", m);
+    snprintf(mi, sizeof mi, "%s", at("/l1/mountinfo"));
+    sh_mountinfo = mi;
+    CHECK(ask("/l1", "/Bound") == SHF_PROTECTED && ask("/l1", "/Photos") == SHF_OK);
+    sh_mountinfo = "/proc/self/mountinfo";
+    /* the disk is opened: the folder can be read, and what is on it decides as always. Known limit (docs/SYSTEM.md): with a
+     * link there to a folder already shared, that one is left out at the next start and not before */
+    forge = 0;
+    CHECK(!chmod(at("/l1/media/BK"), 0700));
+    dir("/l1/media/BK/LordOS-Backups");
+    CHECK(ask("/l1", "/Photos") == SHF_OK && ask("/l1", "/media") == SHF_PROTECTED && ask("/l1", "/media/BK") == SHF_PROTECTED);
+    sym("../../../Photos/in", "/l1/media/BK/LordOS-Backups/pc-ana");
+    CHECK(ask("/l1", "/Photos") == SHF_PROTECTED && ask("/l1", "/Photos/in") == SHF_PROTECTED && ask("/l1", "/Docs") == SHF_OK);
+    CHECK(!unlink(at("/l1/media/BK/LordOS-Backups/pc-ana")) && !rmdir(at("/l1/media/BK/LordOS-Backups")));
+}
+
 static void folders(void) {
     int fd;
     /* an ordinary home */
@@ -510,7 +589,7 @@ int main(int argc, char **argv) {
     args();
     conf();
     if (scratch()) { bad++; printf("FAIL no scratch folder of this user's in /tmp\n"); }
-    else { file(); folders(); vaults(); safes(); served(); bound(); }
+    else { file(); folders(); vaults(); safes(); served(); bound(); leftovers(); }
     fuzz(argc > 1 ? atol(argv[1]) : 40000);
     printf("fileshare: %d checks passed, %d failed\n", checks - bad, bad);
     return bad != 0;

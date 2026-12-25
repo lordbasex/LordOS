@@ -235,6 +235,7 @@ EOF
     run "sound-test" build/sound-test
     # lordos-issue's parsers of untrusted text (packaging/bin/lordos-issue): the WAYLAND_DEBUG scrubbing, the programs on the
     # Wayland and X11 sockets, lordos-testbench --globals' summary, --app with a fake program (tests/data/lordos-issue)
+    run "session-keep-test (lordos-keep@.service and its PAM file, as approved)" bash tests/session_keep_test.sh
     run "lordos-issue-test (WAYLAND_DEBUG scrubbing, connected programs, --app)" sh tests/lordos_issue_test.sh
     # WebAssembly modules: built by tests/wasm/build.sh (*.wasm is not committed)
     if [ -f tests/wasm/demo.wasm ] && [ -f tests/wasm/api.wasm ] || { have clang && have wasm-ld && have wat2wasm && sh tests/wasm/build.sh >"$T/out" 2>&1; }; then
@@ -260,6 +261,9 @@ EOF
     # (0.8.8.9) lordos + lordos-web updated together: the engine's dpkg order against a real dpkg in a throwaway root
     if have dpkg && have dpkg-deb; then run "pkg-breaks-dpkg-test (lordos + lordos-web, dpkg --root)" sh tests/pkg_breaks_dpkg_test.sh
     else skip "pkg-breaks-dpkg-test" "dpkg and dpkg-deb"; fi
+    # the key a Raspberry Pi image trusts for apt is exactly the expected one (tools/release/pgp-one-key.sh)
+    if have gpg; then run "pgp-one-key (tests/pgp_one_key_test.sh)" sh tests/pgp_one_key_test.sh
+    else skip "pgp-one-key" "gpg"; fi
     run "fsops-test" build/fsops-test
     # Mail's Microsoft sign-in: lord-oauthcb's request parser (cases + fuzz) and the binary over loopback
     run "oauthcb-test (lord-oauthcb parser, fuzz, loopback end to end)" build/oauthcb-test
@@ -1491,6 +1495,8 @@ EOF
         run "mail-merge-scene (apps/mail/MailMerge.jsx, ribbon/merge.jsx: the mail merge sheet)" node tests/textfield_menu_test.mjs mail_merge_scene.mjs
         # (#231) Backups' restore browser: a file's icon isn't an empty check box, a long name ends with … on Restore
         run "backup-restore-scene (apps/backup/index.jsx, sdk Button)" node tests/textfield_menu_test.mjs backup_restore_scene.mjs
+        # an app of its own process that can't open (the session's runtime folder is gone) says why, and never runs in the desktop instead
+        run "isolated-launch-scene (sdk/isolatedlaunch.js)" node tests/textfield_menu_test.mjs isolated_launch_scene.mjs
     else skip "notes-editor-scene" "node and the repository's node_modules (npm install)"; fi
     # a password TextInput: the eye shows it and keeps the focus, copies nothing, hides on blur; ⇪ follows Caps Lock
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
@@ -1636,6 +1642,11 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "monitor-freeze-scene (sdk/lists.jsx Table sight, apps/monitor/Processes.jsx)" node tests/menubar_test.mjs monitor_freeze_scene.mjs
     else skip "monitor-freeze-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.10.5) what one refresh of Monitor changes, tab by tab: only the texts whose number changed and the charts'
+    # pictures (the whole tab was drawn again four times a second), and nothing while it is minimized
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "monitor-refresh-scene (apps/monitor/live.js, Chart.jsx, sdk/lists.jsx cells)" node tests/menubar_test.mjs monitor_refresh_scene.mjs
+    else skip "monitor-refresh-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6) Get Info's Description and Investigate with Alma: only on the click, the closed actions, Blocklist asks first
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "monitor-describe-scene (apps/monitor/Describe.jsx)" node tests/menubar_test.mjs monitor_describe_scene.mjs

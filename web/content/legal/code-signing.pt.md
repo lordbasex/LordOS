@@ -76,7 +76,7 @@ O desktop, a tela de login e cada app nativo são pacotes de JavaScript. Os tama
 
 No Raspberry Pi 5, o kernel e o firmware vêm do arquivo do Raspberry Pi (`archive.raspberrypi.com`), e todo o resto do Debian:
 
-- Ao montar a imagem, a chave é tirada do pacote `raspberrypi-archive-keyring` do arquivo e a sua **impressão digital** é comparada com a que verificamos (`CF8A1AF502A2AA2D763BAE7E82B129927FA3303E`); se não coincidirem, a montagem para.
+- A chave é uma cópia no repositório do LordOS, tirada do pacote `raspberrypi-archive-keyring` do arquivo; a sua **impressão digital** é a que verificamos (`CF8A1AF502A2AA2D763BAE7E82B129927FA3303E`). A montagem da imagem para se esse arquivo não contiver exatamente essa chave e nenhuma outra.
 - A chave é instalada só para essa fonte (`signed-by=/etc/apt/keyrings/raspberrypi.pgp`), então ela não pode garantir pacotes de nenhum outro lugar.
 - Um **pin** do apt dá ao arquivo uma prioridade baixa, exceto para o kernel, o firmware e seus utilitários: nenhum outro pacote pode ser substituído a partir dele.
 

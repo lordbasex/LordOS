@@ -1505,6 +1505,12 @@ static void popups_review(void) {
     Node *ov = &pnodes[8], *loose = &pnodes[11], *in = &pnodes[12], *field = &pnodes[18];
     add(ov, loose); box(loose, 900, 570, 190, 24);
     CHECK(hands_popup_why(root) == 0, "per subtree: a plain box beside the classified menu (a backdrop, a frame) is nothing");
+    /* a game controller's presses stop while a menu, a dialog or the launcher shows, whoever's it is (droid/pads.h) */
+    CHECK(ui_popup_shows(root) == 1 && !ui_popup_shows(NULL), "a menu shows: the controller isn't the window's");
+    { float z = ov->parent->s.z_index;
+      static const struct { float z; int want; } b[] = { { 0, 0 }, { 10, 0 }, { 30, 0 }, { 40, 1 }, { 50, 1 }, { 60, 1 }, { 80, 0 }, { 95, 0 } };
+      for (size_t i = 0; i < sizeof b / sizeof b[0]; i++) { ov->parent->s.z_index = b[i].z; CHECK(ui_popup_shows(root) == b[i].want, "layer %g: %s", (double)b[i].z, b[i].want ? "stops it" : "doesn't"); }
+      ov->parent->s.z_index = z; }
     loose->type = NODE_TEXT;
     CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "per subtree: a text outside the classified box is unclassified: refused");
     loose->type = NODE_IMAGE;
@@ -1974,6 +1980,8 @@ static void native_guard(void) {
                               "media.camera", "media.photo", "media.audioRecord", "studio.preview", "webapps.answer",
                               /* (S7, 2026-12-07) files never go to an Android app on an agent's input */
                               "android.share", "android.shareTargets",
+                              /* (2026-12-24) the "Game controllers" switch; there is no other native about a controller */
+                              "android.gamepads",
                               /* (2026-12-08) the Store's Android section: install, update, remove, a repository's switch */
                               "android.store.install", "android.store.remove", "android.store.setRepo",
                               /* (2026-12-23) safes */

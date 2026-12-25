@@ -12,6 +12,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### In development, not in any release
 
+- **Game controllers for Android games** (docs/ANDROID-CONTROLLERS.md). LordOS's side is built; it does nothing until an Android
+  image with its half of it, after build 27.
+  - LordOS reads the controllers and tells Android's input reader what they do, only while an Android window is in front, the screen is
+    unlocked and no menu or prompt of LordOS's is up. Android gets no input device. When any of that ends, every button goes up,
+    every stick to its centre and the rumble stops; a button already held when a game comes to the front doesn't count until it is
+    pressed again.
+  - Up to four at once, plugged in and out at any moment. Android can only ask one to rumble, 5 seconds at most.
+  - `lord-sessiond` lends them to the session on the monitor while it has an Android window open, and takes them back after. It never
+    lends one that a program made with `uinput`. Linux games and Steam go on reading them.
+  - Settings → Android → Game controllers: a switch, on by default, and "Swap A/B and X/Y" for each model connected. The
+    section shows only with a `lord-droid` that knows them.
 - **Safes ("Caja fuerte", "Cofre").** An encrypted file that opens as a disk in Files (docs/ENCRYPTED-DISKS.md, part A), and
   that any Linux with `cryptsetup` opens too: a LUKS2 image with AES-256-XTS and ext4 inside.
   - **Opening one:** a password (Argon2id), a FIDO2 security key (systemd's `systemd-fido2` token, with its PIN if it has one),
@@ -26,14 +37,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     it. "Closed" is said only when the kernel no longer has the key. **At sign-out it always closes**, also with a file open:
     what was written is kept, `lord-sessiond` replaces the disk under it by one that only gives errors, and the key is gone. If lord-server
     dies and nobody signs in again, `lord-sessiond` closes them too, with a plain unmount.
-    A safe that root opened and whose answer was lost is known too: until now it stayed open through locks, sleeps and unused time, until the sign-out.
+    A safe that root opened and whose answer was lost on the way is known too, and closes at the same moments.
   - **Space:** what is deleted inside goes back to the disk when the safe closes. When the disk that holds it is about to fill, LordOS
     says so; and before it is full the safe waits, so that nothing a program saves is lost, until there is room.
   - **How much is used:** Files no longer shows a safe of up to 100 GB as 100 GB. Its list, sorting and groups use what the file takes; Get Info, the preview and the
     status bar say "7.1 GB of up to 100 GB". Each safe has a bar with its percentage in Passwords → Safes and in Get Info, and an open one a thin bar in Files'
     sidebar. It warns, with words, when a safe is nearly full or its disk has less room than it may still take. New Safe explains "Up to", marks a
     suggested size and says when the one chosen is more than half of the free space. For this, `lord.fs.stat`, `statAsync`, `list` and `listAsync` also give `disk`,
-    what a file takes on its disk. A file that is itself small and grows is designed, not built (docs/ENCRYPTED-DISKS.md section 18).
+    what a file takes on its disk. On FAT32 and exFAT, as most USB sticks come, the file takes its whole maximum from the start.
   - **Removing a password or a key** says what it can't do: older copies of the file still open with it, and after a loss the safe
     thing is a new safe (docs/ENCRYPTED-DISKS.md section 7).
   - **What is inside stays inside:** no thumbnails, Recents, tags, favourites or saved windows of its files, and no names of them in
@@ -103,6 +114,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Changed
 
+- **The Imager's GitHub workflow pins its actions by commit**, as the hardware report's already did (#635). No published download has
+  come from that workflow: they are built in the container of docs/IMAGER.md.
+
 - **Files: a drag onto another disk copies; it used to move.** On the same disk a drag still moves. Onto a USB stick, a network
   share, a Cloud account or an open safe it copies, so the original stays. ⌥ always copies and Shift always moves. The + by the
   pointer shows what a release there will do, and changes with the folder under it and with the keys. If one of several items is
@@ -111,6 +125,39 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
+  sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
+  Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty
+  desktop: what was open couldn't be reached. Now LordOS keeps a login session of its own for each person whose desktop is on
+  (`lordos-keep@<uid>.service`, a process that sleeps), until the computer restarts. It takes effect after restarting.
+- **Passwords, and any app that can't open its window, say why.** If that folder is gone all the same, a notice explains it, and to
+  save, log out and sign in again before the screen is locked. Before, nothing was said.
+- **Raspberry Pi image build: the archive key is checked whole.** `tools/rpi/build-img.sh` uses the copy of Raspberry Pi's key in the
+  repository instead of downloading it, and it and `tools/release/apt-repo.sh` stop unless that file holds exactly that one key
+  (`tools/release/pgp-one-key.sh`). `RPI_KEY_URL` and `RPI_KEY_NOCHECK` are gone; `RPI_KEY_FILE` with `RPI_KEY_FPR` uses another key.
+  Nothing changes in an installed system. Reported in #634 (`tests/pgp_one_key_test.sh`).
+- **The volume and player keys of some keyboards and USB sound cards did nothing** (#640, a Redragon Dyaus 2 K509RGB). Their
+  "Consumer Control" device also declares one numbered button, so since 0.8.9.5 LordOS took it for a graphics tablet's button pad.
+  It now tells them apart by their volume and player keys. A tablet's own buttons work as before (`server/src/tablet.c`;
+  `build/tablet-test`, with a real sound card's device as the kernel describes it).
+- **`settings.json` is readable by its owner only (0600).** It names the apps, files and servers used lately and was written with the
+  usual mode, 0644: with Debian's private home folder (0700) nobody else could reach it, but in a home opened to others they could.
+  The first change of a setting after the update puts it right. Reported in #638 (`build/bgsave-test`, `tests/exit_speed.sh`).
+- **Privacy: playing any sound opened the microphone, with nobody using Noise Reduction (since 0.8.9.5-beta).** LordOS Studio's
+  Noise Reduction is a filter that waits inside PipeWire. It was also linked to the speaker, so each sound that played woke the
+  whole filter, and with it the microphone; so did the desktop's sound wave widget. With no speaker or headphones at all, the filter's
+  internal output was the default one, with the same result. **What the microphone heard went only into that filter, in this
+  computer: it wasn't recorded, saved or sent.** But the microphone was open, and the capture indicator didn't say so.
+  - **Now it opens only while something records "LordOS Noise Reduction"**, and closes a few seconds after, as any
+    microphone. Choosing Noise Reduction works as before for LordOS's and Linux apps, with the same sound, and recording with it no longer
+    opens the speaker.
+  - **The indicator checks it:** if that filter ever runs with no app shown reading it, the microphone is shown in use by "The
+    sound system (PipeWire)".
+  - **After updating, sign out and in again** (or restart): PipeWire reads the file when it starts. A copy of the old file made by
+    hand in `~/.config/pipewire` or `/etc/pipewire` isn't changed.
+  - **Sound cards that can't play and record at the same time** gave no sound at all because of this, on a card made to behave so
+    in a virtual machine. It may be what happened on the Cherry Trail tablets of GitHub #403, where taking the file away
+    brought the sound back; *not tried on one yet.*
 - **The desktop no longer freezes after signing in while the backup disk is busy.** It stood still for 16 to 28 seconds with
   Backups on a mechanical disk that something else was reading. It could happen since 0.8.0 to anybody with a backup disk.
   - Everything the desktop asks Backups is answered at once from what is already known; the disk is read apart, and the
@@ -119,6 +166,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     chosen meanwhile.
   - Until the disk answers, Backups, its item in the bar and `lordos-backup status` say "Checking the disk…", not "not
     connected" nor "No backups yet".
+  - A backup asked for with Back Up Now that hasn't begun is dropped when another disk is chosen. It ran on the new one.
+  - A backup disk that is plugged in and wasn't opened since the computer started is said to be not connected. Backups said
+    "No backups yet" and offered to make the first one. Nothing was written anywhere: open the disk in Files and they are there.
   - Changing the schedule or an exclusion works with the backup disk unplugged; it was refused.
   - Choosing another destination, or Stop Using, while a backup copies stops that backup. It went on, and the new destination
     was then said to have it, which put off its first backup.
@@ -131,13 +181,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     keeps its key to the end.
   - **If you use encrypted backups, look at them once.** Open Backups, unlock them, and wait for the check that runs by itself; or
     run `lordos-backup check`. If it says that all is right, there is nothing to do. If it names backups with files that aren't
-    protected, press Back Up Now: the new backup has right copies of everything you still have. Then restore from the named
+    protected, press Back Up Now: the new backup has right copies of everything you still have. Then recover from the named
     backups any old file you need, and delete them. Until then, whoever has that disk can read those files. Backups that
     were never encrypted aren't affected.
   - **Files encrypted with the empty key can be recovered**, but not by a normal restore: that key is no secret, so LordOS can't tell
     whether somebody with the disk changed them. A restore leaves them out, says how many and which, and offers Recover…
     (`lordos-backup restore … --recover`), which puts them in a new folder of their own in your home folder
     (`LordOS-Recovered-…`), never at their places and with nothing there that opens by itself. Look at them before you use them.
+    Files that weren't encrypted at all aren't restored either: Open in Files shows them as they are.
   - Links aren't encrypted, so a restore from an encrypted backup makes none of them: it says so before, and leaves the whole list, with
     where each one led, in a text file in your home folder (`LordOS-Links-….txt`). Backups that aren't encrypted restore their links
     as always. Nothing is restored when the `encryption.json` of the disk is missing.
@@ -160,6 +211,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   asked for a safe's choices before the thread that reads them had a CPU (56 of its 1848 cases fail when that takes 30 ms; now none).
 - **Local AI: the engine's process number was written without its lock** when the engine was stopped, or died while starting, and
   read at the same moment by the state that Settings shows (found with ThreadSanitizer).
+- **Monitor takes a fraction of the processor.** With 20 threads and Monitor on its CPU tab, `lord-server` drew the whole tab again four times a second.
+  - **A number is drawn again only when it changes, and a chart adds the new sample to the picture it has**, instead of being
+    drawn from nothing. A refresh of the CPU tab takes 7 ms of the main thread instead of 23 (measured headless on a 10-core PC; maximized, 11 instead of 43). The look is the same, pixel by pixel, in the five styles and in Arabic; only a moving curve may be up to a pixel away.
+  - **Processes, Memory and Network** draw again only the cells, rows and sections that changed. The row of a process that ended is used for the next one.
+  - **Out of sight** (minimized, on another desktop or covered) Network is still too, as the charts already were. Its history of the last minute goes on.
+  - **A process's proportional memory** is read less often when reading it is slow (a build's 2 GB interpreters took 18 ms each, every second), at most every 10 s;
+    in between it follows the resident memory.
+- **Sentinela no longer stops the desktop for a moment every ten seconds.** With a few hundred processes its rules often took more than 50 ms of the main thread. The rules are the same.
+- **The session's log says when the main thread stays busy, and with what:** one line at most every five minutes when it takes over 40 % of a core for ten seconds
+  (docs/MAIN-THREAD.md, "Busy for long"). Many short repaints left no trace before.
 
 - **Files: copying to a slow USB stick.** The bar ran ahead of the disk and then stood still, and its ✕ seemed to do nothing for minutes.
   - The bar says how much is written of how much, and that a slow disk is still writing. The ✕ says "Cancelling…" at once, and
@@ -212,7 +273,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `build/apps-actions-test`). `lordos-bridge-android` 0.0.4 avoids it on 0.8.10.3 and 0.8.10.4.
 - **A recovery key's print dialog is the person's alone.** The window with Passwords' recovery key is closed to agents (Hands) and out of every
   capture; its Print button passed the key to the system's print dialog, which wasn't. Now that dialog is too, and it doesn't offer "Save as PDF", which left
-  the key in Documents. In the released versions Passwords runs in its own process, where that button isn't shown (`sdk/printdialog.jsx`).
+  the key in Documents. With no printer chosen it can't be sent. In the released versions Passwords runs in its own process, where that button isn't shown (`sdk/printdialog.jsx`).
 - **A user's program could stop everybody from signing in when `lord-sessiond` started, or pass for a session.** After a restart (an update
   of LordOS, for one) `lord-sessiond` looks for the sessions that are still open. It did so by connecting to each user's own session
   socket and waiting. A program of a user's listening there without accepting held it for good, before the login screen came up; and one that
@@ -233,6 +294,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Documentation
 
+- **The site and the paper tell what is coming, still marked "in development"** (en, es, pt): safes and copies in Files' page,
+  the FAQ ("Can I keep files in an encrypted safe?", "Should I copy or move files to a USB stick?") and the paper's §5; the
+  vault's `.kdbx` format and what opened it; what folder sharing hasn't been tried with. `docs/PAPER-VALIDATION.md` has a row
+  for each claim.
 - **Passwords in the browsers: the design, and an extension of our own against a stand-in (`docs/PASSWORDS-BROWSER.md`,
   `assets/browser/passwords/`). In development: not approved, not in the package, connected to nothing.** The design compares
   answering the published protocol of an existing open-source extension with an extension of LordOS's, and proposes one program for both; it
@@ -241,6 +306,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   shows the menu, fills one login after a click (in Firefox confirmed in the toolbar's popup), offers to save and update, suggests passwords and writes 2FA codes, talking
   only to a stand-in with invented logins. Tests: `pwext_match_test`, `pwext_detect_test`, `pwext_background_test` and `pwext_approval_test` in
   `make test`, and `tests/pwext/browser.mjs` in a real Chromium and Firefox on a test VM.
+- **Designs and a study for Android, nothing of them in the package:** running apps built only for ARM on a PC, LordOS Bridge's roadmap, and
+  game controllers for Android games (`docs/README.md` lists them).
 - `docs/VIDEO.md`: Debian's Firefox ESR does take an unsigned extension from its system folder; what refused ours was the
   policy.
 - **Hardware catalog: eight community reports (#317, #400, #406, #559, #566, #607, #616, #658; `docs/HARDWARE-REPORT.md`, updated
@@ -329,6 +396,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
   (`docs/PASSWORDS-KDBX.md`; `vault/{kdbxw,kdbxmap,kways,vkdbx,vplace}.c`, `apps/passwords/VaultFile.jsx`; a real security
   key hasn't been tried yet: `docs/PASSWORDS-YUBIKEY-TEST.md`)
+- **The vault's file is KDBX 4.1**, with AES-256 (with the processor's own instructions where it has them) and Argon2id for
+  the password. Tried with another password manager's command-line tool: it opened, changed and merged our files, for an hour in turns with Passwords
+  and nothing was lost. Not tried: that program's window, other programs, apps for phones (`docs/PASSWORDS-KDBX.md` section 13).
 
 ## [0.8.10.4-beta] - 2026-12-24
 

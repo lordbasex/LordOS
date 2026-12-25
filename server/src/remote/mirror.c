@@ -330,6 +330,12 @@ static void handle(Client *c, int type, const unsigned char *d, uint32_t n) {
             c->nfds = 0;
         }
         break;
+    case RP_PAD_ADD:
+        if (c->seat && c->uid == 0 && c->nfds > 0 && cb.pad_add) {
+            cb.pad_add(c->fds, c->nfds);            /* the fds now belong to the session */
+            c->nfds = 0;
+        }
+        break;
     case RP_UNDISPLAY:
         if (c->seat) { share_session(SHARE_S_LEFT); portal_cast_away(1); cast_end_all(); hands_away(); secfield_wipe_all(); seckeep_wipe_all(); cube_guard_session(NULL); }   /* before anything else is composed */
         if (c->seat && cb.undisplay) cb.undisplay();

@@ -449,7 +449,7 @@ other bundle; settings persist on disk.
   of folders the system reads to launch or install something or that store a security decision;
   since 0.8.5 its reading calls reach the whole tree as the user, except `/proc`, `/sys`, `/dev` and
   `/run` (`FILES.md`).
-- `lord.settings` only writes `~/.config/lordos/settings.json` (max. 64 KB, atomic write).
+- `lord.settings` only writes `~/.config/lordos/settings.json` (max. 64 KB, atomic write, 0600).
 - `lord.themes.use` only accepts plain folder names in `themes/`; a theme that fails
   to load is banned to avoid loops.
 - LordOS's own JavaScript (themes, login screen, app host, system apps) only runs if it matches

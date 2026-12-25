@@ -98,15 +98,18 @@ export function createTracker({ uid = null, home = '' } = {}) {
     // a machine's QEMU (its scope's processes): its CPU and memory are the machine's rules', against its own usual
     const vmProc = /^desktop:lordos-vm-/.test(String(p.app || ''));
     // CPU: every sample of the last 5 minutes above the limit, and 5 minutes of samples
-    const cw = win(CPU_WINDOW_MS + SAMPLE_MS / 2);
-    if (!vmProc && cw.length >= 3 && now - cw[0].t >= CPU_WINDOW_MS - SAMPLE_MS / 2 && cw.every((x) => x.cpu >= CPU_LIMIT)) {
+    // (0.8.10.5) Each window ends in the sample just taken, so a process that is under a limit now can't fire that rule:
+    // its samples are only walked when it is over it. They were filtered twice for every process every 10 s, often over
+    // 50 ms of the main thread with a few hundred processes, nearly all idle.
+    const cw = !vmProc && (Number(p.cpu) || 0) >= CPU_LIMIT ? win(CPU_WINDOW_MS + SAMPLE_MS / 2) : [];
+    if (cw.length >= 3 && now - cw[0].t >= CPU_WINDOW_MS - SAMPLE_MS / 2 && cw.every((x) => x.cpu >= CPU_LIMIT)) {
       const avg = cw.reduce((a, x) => a + x.cpu, 0) / cw.length;
       fire('cpu', { cpuAvg: avg, cpuPeak: Math.max(...cw.map((x) => x.cpu)), minutes: Math.round((now - cw[0].t) / 60000), rss: p.rss });
     }
     // memory: grown steadily for 10 minutes (most steps up, none of them half the growth: not one spike), by half
     // again and 256 MB, now at least 512 MB
-    const mw = win(MEM_WINDOW_MS + SAMPLE_MS / 2);
-    if (!vmProc && mw.length >= 6 && now - mw[0].t >= MEM_WINDOW_MS - SAMPLE_MS / 2) {
+    const mw = !vmProc && (Number(p.rss) || 0) >= MEM_MIN_RSS ? win(MEM_WINDOW_MS + SAMPLE_MS / 2) : [];
+    if (mw.length >= 6 && now - mw[0].t >= MEM_WINDOW_MS - SAMPLE_MS / 2) {
       const first = mw[0].rss, last = mw[mw.length - 1].rss;
       let up = 0, down = 0, step = 0;
       for (let i = 1; i < mw.length; i++) {
@@ -119,10 +122,16 @@ export function createTracker({ uid = null, home = '' } = {}) {
         fire('memory', { rssStart: first, rss: last, minutes: Math.round((now - mw[0].t) / 60000) });
       }
     }
-    if (imitates(p, home)) fire('imitation', { rss: p.rss, cpuAvg: p.cpu });
+    // its name and its program's file, looked at once while they stay the same
+    if (s.name !== p.name || s.exe !== p.exe) {
+      s.name = p.name; s.exe = p.exe;
+      s.imitates = imitates(p, home);
+      s.replaced = exeDeleted(p.exe) && placeOf(p.exe, home) !== 'system';
+    }
+    if (s.imitates) fire('imitation', { rss: p.rss, cpuAvg: p.cpu });
     // its program was deleted or replaced after it started, outside the system's folders (a package update replaces
     // the system's programs every day: not news)
-    if (exeDeleted(p.exe) && placeOf(p.exe, home) !== 'system') fire('replaced', { rss: p.rss, cpuAvg: p.cpu });
+    if (s.replaced) fire('replaced', { rss: p.rss, cpuAvg: p.cpu });
   }
   return {
     feed(list, now = Date.now()) {
@@ -133,7 +142,7 @@ export function createTracker({ uid = null, home = '' } = {}) {
         const k = keyOf(p);
         seen.add(k);
         let s = procs.get(k);
-        if (!s) { s = { samples: [], fired: {} }; procs.set(k, s); }
+        if (!s) { s = { samples: [], fired: {}, name: null, exe: null, imitates: false, replaced: false }; procs.set(k, s); }
         s.samples.push({ t: now, cpu: Number(p.cpu) || 0, rss: Number(p.rss) || 0 });
         while (s.samples.length && s.samples[0].t < now - KEEP_MS) s.samples.shift();
         evalOne(p, s, now, out);
