@@ -86,6 +86,8 @@
 #include "wl/wl_tablet.h"
 #include "wl/wl_warp.h"
 #include "tablet.h"
+#include "droid/pads.h"
+#include "droid/droid_admin.h"
 #include "wl/xwayland.h"
 #include "wl/drmlease.h"
 #include "vault/dbus.h"
@@ -1628,6 +1630,22 @@ static void remote_input_add(const int *fds, int n) {
     keyboards_check(s);
 }
 
+/* Game controllers for Android games (droid/pads.h, docs/ANDROID-CONTROLLERS.md): lord-sessiond lends them while an Android
+ * window is open. A standalone lord-server (startlordos, a developer's) has nobody to ask and opens none. */
+static void remote_pad_add(const int *fds, int n) {
+    if (remote_server->headless) { for (int i = 0; i < n; i++) close(fds[i]); return; }
+    pads_add_fds(fds, n);
+}
+static void pads_ask(int on) { if (mirror_has_seat()) mirror_session(on ? "{\"a\":\"pads\",\"on\":1}" : "{\"a\":\"pads\",\"on\":0}"); }
+/* activity, as any input: the screen stays on and an agent waits. Never hands_person_press or cube_guard_person_press: a
+ * controller's press is no proof that a person is there */
+static void pads_used(void) { display_input(now_ms()); hands_person_input(); }
+static int pads_supported(void) { return droida_prog_cap(DROIDA_PROG, "pads"); }
+/* may what a controller does go to Android now? */
+static int pads_gate(const Server *s) {
+    return !s->headless && wl_droid_keys() && !cube_core_is_open() && !hands_prompt_up() && !prompt_blocks_injected(1) && !ui_popup_shows(ui.root);
+}
+
 /* A lent card with no monitor connected (a Raspberry Pi booted headless, a laptop lid closed on a
  * dock): the fds are kept and display_attach is tried again on the next DRM uevent, so plugging in the
  * monitor later shows the session without restarting anything. RP_UNDISPLAY drops them. */
@@ -1732,6 +1750,7 @@ static void display_detach(void) {
     splash_wait = 0;
     sleeplock_monitor_taken();          /* a lock before sleep: the computer may sleep now (hw/sleeplock.c) */
     display_left();
+    pads_gone();                                /* released and centred before anything else: locked, away, another session */
     if (s->headless) return;
     prep_undo_all(s);                           /* a prepared frame is dropped with its display */
     gpu_tex_free(s->cursor_tex);
@@ -4363,7 +4382,9 @@ int main(int argc, char **argv) {
     wl_warp_set_host(warp_move);                /* pointer-warp-v1 (wl/wl_warp.c) */
     static const MirrorInput mirror_in = { remote_pointer, remote_button, remote_wheel, remote_key, remote_clip, remote_clients,
                                            remote_refresh, remote_resize, remote_greeter, display_attach, display_detach,
-                                           remote_scroll, remote_pinch, remote_input_add, remote_notice, remote_verified };
+                                           remote_scroll, remote_pinch, remote_input_add, remote_pad_add, remote_notice, remote_verified };
+    static const PadsHost pads_host = { pads_ask, pads_used, pads_supported };
+    pads_init(&pads_host);
     if (ok && mirror_start(s.W, s.H, &mirror_in)) fprintf(stderr, "lord-server: no remote desktop (socket)\n");
     /* never for the login screen: that session has no share socket at all */
     static const ShareHost share_host = { remote_pointer, remote_button, remote_wheel, remote_scroll, remote_key, remote_clip, remote_resize, share_activity,
@@ -4766,8 +4787,10 @@ int main(int argc, char **argv) {
         wl_flush();
         mirror_clipboard(term_clipboard(), term_clipboard_gen());
         share_clipboard(term_clipboard(), term_clipboard_gen(), term_clipboard_sensitive());
-        struct pollfd pfd[216 + BKCLISRV_FDS + INPUT_MAX_DEVICES + TERM_MAX];     /* +BKCLISRV_FDS the lordos-backup command, +32 brokers of isolated apps, +40 media, +26 machines (their pictures, the state's eventfd, the library's watch, 8 lord-vm pidfds), +40 Spawn helpers, +5 test hooks (lord-server-test), +1 the Store's Android jobs */
+        struct pollfd pfd[216 + PADS_POLL + BKCLISRV_FDS + INPUT_MAX_DEVICES + TERM_MAX];     /* +BKCLISRV_FDS the lordos-backup command, +32 brokers of isolated apps, +40 media, +26 machines (their pictures, the state's eventfd, the library's watch, 8 lord-vm pidfds), +40 Spawn helpers, +5 test hooks (lord-server-test), +1 the Store's Android jobs */
         int term_ids[TERM_MAX];
+        double padw = pads_tick(now_ms(), !s.headless && wl_droid_window(), pads_gate(&s));
+        if (padw >= 0 && (wait < 0 || padw < wait)) wait = (int)padw + 1;
         int n = 0;
         pfd[n++] = (struct pollfd){ K0(&s)->fd, POLLIN, 0 };
         pfd[n++] = (struct pollfd){ sfd, POLLIN, 0 };
@@ -4832,6 +4855,8 @@ int main(int argc, char **argv) {
         if (asfd >= 0) pfd[n++] = (struct pollfd){ asfd, POLLIN, 0 };
         int vmbase = n, nvm = js_vm_pollfds(pfd + n, 26);        /* Machines: each picture's lord-vmdisplay, the state for the shell (ui/js_vm.c) */
         n += nvm;
+        int padbase = n, npad = pads_pollfds(pfd + n, PADS_POLL);
+        n += npad;
         wdog_idle();
         int ready = poll(pfd, n, wait);
         if (ready < 0 && errno != EINTR) { perror("poll"); end_why = "poll() failed"; break; }
@@ -4937,6 +4962,8 @@ int main(int argc, char **argv) {
         for (int k = nlost - 1; k >= 0; k--) { tablet_gone(&s, &s.input.dev[lost[k]]); input_remove(&s.input, lost[k]); }
         if (nlost) wl_input_devices_changed();
         if (s.input.count || nlost) keyboards_check(&s);
+        /* the gate as it is now, not as it was before the wait: a lock or a click just handled closes it first */
+        if (npad) { pads_tick(now_ms(), !s.headless && wl_droid_window(), pads_gate(&s)); if (!vt_moved) pads_dispatch(pfd + padbase, npad, now_ms()); }
         input_set_leds(&s.input, kb_leds());   /* Caps Lock and Num Lock lights follow the keyboard state */
         /* la GPU vuelve cuando ya nadie mira desde la red */
         if (s.gpu_paused && !s.headless && !any_flip_pending(&s) && gpu_allowed(&s)) {

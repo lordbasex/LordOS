@@ -66,7 +66,11 @@ int  hands_node_why(const Node *n, const Node *root, int open);
  * holder. */
 #define HANDS_POPUP_Z0 40
 #define HANDS_POPUP_Z1 60
+#define UI_MODAL_Z1 80          /* the modal layer (60) ends below the tooltips' (sdk/layers.js LAYERS) */
 int  hands_popup_why(const Node *root);
+/* a menu, a dialog, the launcher or Search shows (the overlay, popover and modal layers), whoever's: the keys are LordOS's, not
+ * the window's in front (a game controller's presses stop there, droid/pads.h). Tooltips and notifications don't count. */
+int  ui_popup_shows(const Node *root);
 /* An agent's Enter (Return, KP_Enter, a newline in typed text) where the field excuses a surface: a launcher's or
  * Search's Enter runs the lit result, which is no node the key gate could ask. The surface says which row that is
  * (handsSelected, ui.h hands_selected). → 0, or: the HANDS_WHY_* of a lit row that is the person's (never,

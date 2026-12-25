@@ -67,6 +67,8 @@ int  wl_send_shortcut(int id, unsigned mods, int code);
  * (no such mapped toplevel; Xwayland, sandboxed, an isolated LordOS app, protected, or its process gone) */
 int  wl_gtkmenu_window(int id, char *app, size_t n);
 int  wl_has_key_focus(void);            /* does a Linux app have the keyboard? */
+int  wl_droid_window(void);             /* a mapped window of Android's (its security context, never an app id): droid/pads.h */
+int  wl_droid_keys(void);               /* the window with the keyboard is Android's */
 #ifdef LORD_TEST_HOOKS
 int  wl_test_xwl(void);                /* build/lord-server-test only: a connection taken as Xwayland's (testhooks.h) */
 #endif

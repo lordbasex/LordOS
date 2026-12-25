@@ -15,6 +15,10 @@
  *   lord.android.applySettings({ locale, tz, dark, accent })
  *                                         → the same: LordOS's own settings into Android (`lord-droid-wm apply-settings
  *                                           k=v…`, the strict grammar of droidshare.h; person-only)
+ *   lord.android.gamepads(on, ["057e:2009", …]) → true: the person's switch "Game controllers" and the models whose A/B and X/Y
+ *                                           are swapped (person-only; docs/ANDROID-CONTROLLERS.md)
+ *   lord.android.gamepadsPresent()         → [{ id, name }]: the models plugged in, from sysfs, by LordOS's own names; null when
+ *                                           the installed lord-droid has no controllers
  *   lord.android.sync()                    → the same: `lord-droid-wm sync` (the launcher entries and icons from
  *                                           Android's list, through the control socket)
  * (decision B, approved 2026-12-08: lord-droid-wm talks to the person's control socket of the running Android.)
@@ -25,6 +29,8 @@
 #endif
 #include "js_android.h"
 #include "../droid/droidshare.h"
+#include "../droid/pads.h"
+#include "../droid/droid_admin.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -143,12 +149,52 @@ static JSValue f_apply_settings(JSContext *c, JSValueConst t, int argc, JSValueC
     return verb_answer(c, words);
 }
 
+/* the person's switch "Game controllers" and the models with A/B and X/Y swapped; the models plugged in (droid/pads.h). What a
+ * controller does never comes here. */
+static JSValue f_gamepads(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (argc < 1 || !JS_IsBool(argv[0])) return JS_FALSE;
+    uint32_t ids[PADS_SWAPS];
+    int n = 0;
+    if (argc > 1 && JS_IsArray(c, argv[1])) {
+        for (uint32_t i = 0; i < PADS_SWAPS; i++) {
+            JSValue v = JS_GetPropertyUint32(c, argv[1], i);
+            const char *s = JS_IsString(v) ? JS_ToCString(c, v) : NULL;
+            unsigned a, b;
+            if (s && strlen(s) == 9 && strspn(s, "0123456789abcdef:") == 9 && sscanf(s, "%4x:%4x", &a, &b) == 2) ids[n++] = a << 16 | b;
+            if (s) JS_FreeCString(c, s);
+            JS_FreeValue(c, v);
+        }
+    }
+    pads_swap(ids, n);
+    pads_enable(JS_ToBool(c, argv[0]));
+    return JS_TRUE;
+}
+static JSValue f_gamepads_present(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    if (!droida_prog_cap(DROIDA_PROG, "pads")) return JS_NULL;
+    PadSeen p[8];
+    int n = pads_present("/sys", p, 8);
+    JSValue a = JS_NewArray(c);
+    for (int i = 0; i < n; i++) {
+        char id[12];
+        snprintf(id, sizeof id, "%04x:%04x", p[i].vendor, p[i].product);
+        JSValue o = JS_NewObject(c);
+        JS_SetPropertyStr(c, o, "id", JS_NewString(c, id));
+        JS_SetPropertyStr(c, o, "name", JS_NewString(c, p[i].name));
+        JS_SetPropertyUint32(c, a, (uint32_t)i, o);
+    }
+    return a;
+}
+
 static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("share", 2, f_share),
     JS_CFUNC_DEF("shareTargets", 1, f_share_targets),
     JS_CFUNC_DEF("info", 1, f_info),
     JS_CFUNC_DEF("applySettings", 1, f_apply_settings),
     JS_CFUNC_DEF("sync", 0, f_sync),
+    JS_CFUNC_DEF("gamepads", 1, f_gamepads),
+    JS_CFUNC_DEF("gamepadsPresent", 0, f_gamepads_present),
 };
 
 /* lord.android may already hold other members (js_droidsys.c): they are kept, whichever registers first */

@@ -250,6 +250,14 @@ static int popup_loose(const Node *n, int depth, int laid) {
 static int popup_unclassified(const Node *c, int laid) {
     return popup_has(c, 0, 0) ? popup_loose(c, 0, laid) : popup_shows(c, 0, laid);
 }
+int ui_popup_shows(const Node *root) {
+    for (const Node *l = root ? root->first : NULL; l; l = l->next) {
+        float z = l->s.z_index;
+        if (!(z >= (float)HANDS_POPUP_Z0 && z < (float)UI_MODAL_Z1)) continue;
+        for (const Node *c = l->first; c; c = c->next) if (popup_shows(c, 0, l->layout_ok)) return 1;
+    }
+    return 0;
+}
 int hands_popup_why(const Node *root) {
     for (const Node *l = root ? root->first : NULL; l; l = l->next) {
         int band = z_band(l->s.z_index);

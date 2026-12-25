@@ -12,6 +12,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### In development, not in any release
 
+- **Game controllers for Android games** (docs/ANDROID-CONTROLLERS.md). LordOS's side is built; it does nothing until an Android
+  image with its half of it, after build 27.
+  - LordOS reads the controllers and tells Android's input reader what they do, only while an Android window is in front, the screen is
+    unlocked and no menu or prompt of LordOS's is up. Android gets no input device. When any of that ends, every button goes up,
+    every stick to its centre and the rumble stops; a button already held when a game comes to the front doesn't count until it is
+    pressed again.
+  - Up to four at once, plugged in and out at any moment. Android can only ask one to rumble, 5 seconds at most.
+  - `lord-sessiond` lends them to the session on the monitor while it has an Android window open, and takes them back after. It never
+    lends one that a program made with `uinput`. Linux games and Steam go on reading them.
+  - Settings → Android → Game controllers: a switch, on by default, and "Swap A/B and X/Y" for each model connected. The
+    section shows only with a `lord-droid` that knows them.
 - **Safes ("Caja fuerte", "Cofre").** An encrypted file that opens as a disk in Files (docs/ENCRYPTED-DISKS.md, part A), and
   that any Linux with `cryptsetup` opens too: a LUKS2 image with AES-256-XTS and ext4 inside.
   - **Opening one:** a password (Argon2id), a FIDO2 security key (systemd's `systemd-fido2` token, with its PIN if it has one),
