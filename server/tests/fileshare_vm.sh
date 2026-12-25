@@ -204,6 +204,32 @@ U ana 'echo "{}" > .config/lordos/settings.json; echo "{\"dest\":\"/home/ana/Des
 yes "the folder of the backups" "$(try Dest)" "ERR fileshare.folderProtected"
 yes "where a link in it leads, above and below" "$(try Far) $(try Far/bk/deep)" "ERR fileshare.folderProtected ERR fileshare.folderProtected"
 U ana 'rm .config/lordos/backup.json'
+# the folder a disk of the backups leaves in /media until it is opened: root's, closed and empty
+mkdir -p /media/ana/BK; chown root:ana /media/ana; chmod 750 /media/ana; chmod 700 /media/ana/BK
+U ana 'mkdir -p Plain; echo pub > Plain/p.txt; echo "{\"dest\":\"/media/ana/BK\"}" > .config/lordos/backup.json'
+yes "the disk isn't open: a plain folder is shared" "$(try Plain)" "OK fileshare.saved"
+again; like "and served after a start" "$(smb //$H/Try -U "$AN" -c 'get p.txt -')" pub
+mkdir /media/ana/BK/LordOS-Backups; yes "a folder in it: it can't be told" "$(try Plain)" "ERR fileshare.folderProtected"; rmdir /media/ana/BK/LordOS-Backups
+chmod 710 /media/ana/BK; chgrp bob /media/ana/BK; yes "closed in another way" "$(try Plain)" "ERR fileshare.folderProtected"; chgrp root /media/ana/BK; chmod 700 /media/ana/BK
+mount --bind /media/ana/BK /media/ana/BK; yes "a mount, not a leftover" "$(try Plain)" "ERR fileshare.folderProtected"; umount /media/ana/BK
+mv /media/ana/BK /media/ana/Real; ln -s Real /media/ana/BK; yes "a link to it" "$(try Plain)" "ERR fileshare.folderProtected"; rm /media/ana/BK; mv /media/ana/Real /media/ana/BK
+mkdir -m 0 /home/ana/Shut; chown ana:ana /home/ana/Shut; U ana 'echo "{\"dest\":\"/home/ana/Shut\"}" > .config/lordos/backup.json'
+yes "the person's own closed folder" "$(try Plain)" "ERR fileshare.folderProtected"; rmdir /home/ana/Shut
+U ana 'echo "{\"dest\":\"/media/ana/BK\"}" > .config/lordos/backup.json'
+yes "as before" "$(try Plain)" "OK fileshare.saved"
+# the disk is opened with sharing on: the backups outside the share, and then a link in them that leads into it
+again; truncate -s 64M /tmp/bk.img; mkfs.ext4 -q -F /tmp/bk.img; mount -o loop /tmp/bk.img /media/ana/BK; chown ana:ana /media/ana/BK
+U ana 'mkdir -p /media/ana/BK/LordOS-Backups/pc'
+like "opened, its backups elsewhere: still served" "$(smb //$H/Try -U "$AN" -c 'get p.txt -')" pub
+again; like "and after a start" "$(smb //$H/Try -U "$AN" -c 'get p.txt -')" pub
+yes "and Backups may use the disk" "$(U ana "$B/fileshare-cli holds /media/ana/BK/LordOS-Backups")" no
+U ana 'ln -s /home/ana/Plain /media/ana/BK/LordOS-Backups/way'
+like "a link to the shared folder: known limit, served until the next start" "$(smb //$H/Try -U "$AN" -c 'get p.txt -')" pub
+yes "Backups knows at once, and doesn't use it" "$(U ana "$B/fileshare-cli holds /media/ana/BK/LordOS-Backups")" yes
+again; like "left out at the next start" "$(A ana fileshare-status | grep Try)" '"state":"protected"'
+unlike "and not served" "$(smb //$H/Try -U "$AN" -c 'get p.txt -')" pub
+yes "nor shared again" "$(try Plain)" "ERR fileshare.folderProtected"
+F ana 'remove\nTry' >/dev/null; umount /media/ana/BK; rmdir /media/ana/BK; rm -f /tmp/bk.img; U ana 'rm -r .config/lordos/backup.json Plain'
 mount --bind /home/ana/Kept /home/ana/Twin
 U ana 'echo "{\"version\":1,\"favorites\":[{\"tls\":{\"ca\":\"~/Twin/in/ca.pem\"}}]}" > .config/lordos/databases/favorites.json'
 yes "a certificate authority, by the other name of its folder" "$(try Kept) $(try Twin/in)" "ERR fileshare.folderProtected ERR fileshare.folderProtected"

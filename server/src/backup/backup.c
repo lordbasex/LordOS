@@ -425,7 +425,9 @@ static void *look_main(void *arg) {
         struct statvfs v;
         double freeb = -1, totalb = -1;
         const char *why = NULL;
-        int avail = !stat(dest, &st) && S_ISDIR(st.st_mode);
+        /* one that can't be entered is what a disk leaves in /media, root's and closed, until it is opened again: the room and
+         * the backups would be told of the system's own disk */
+        int avail = !stat(dest, &st) && S_ISDIR(st.st_mode) && !access(dest, X_OK);
         if (avail && !statvfs(dest, &v)) { freeb = (double)v.f_bavail * v.f_frsize; totalb = (double)v.f_blocks * v.f_frsize; }
         int usable = avail && named && !access(dest, W_OK) && realpath(dest, dreal) && fsops_allowed(dreal) && !fsops_protected(dreal);
         /* destinations saved before these were refused (#208 since 0.8.9.5, the home folder itself since 0.8.9.6.3), or
