@@ -1026,6 +1026,30 @@ int main(void) {
           "start sweeps first, then starts: %s / %s", said, ran);
     droid_act_stop(&me, "", 0);
     sh("rm -rf " D "/cgroup/lordos-android-1000.service");
+    /* the volume's switch with a marker pending: the sweep first, or the next start's would take the new person's "off" with it */
+    put(DROIDA_PROG, "#!/bin/sh\nlord-droid-caps: volume\n", 34, 0755);
+    put(D "/var/android/.1000.leftover", "", 0, 0600);
+    sh("mkdir -p " D "/var/android/1000/data/app");
+    clear();
+    droid_act_volume(&me, "off", 3);
+    CHECK(said_is("OK android.volumeOff") && droida_leftover(1000) == 0 && !exists(D "/var/android/1000") && !droida_volume_wanted(1000), "volume off sweeps first, then saves: %s", said);
+    clear();
+    droid_act_start(&me, "", 0);
+    CHECK(said_is("OK android.started") && !strstr(ran, "--volume") && !droida_volume_wanted(1000), "the off survives the next start: %s", ran);
+    droid_act_stop(&me, "", 0);
+    droid_act_volume(&me, "on", 2);
+    sh("rm -rf " D "/cgroup/lordos-android-1000.service && mkdir -p " D "/var/android/1000/data/app " D "/cgroup/lordos-android-1000.service");
+    put(D "/var/android/.1000.leftover", "", 0, 0600);
+    clear();
+    fail_prog = 1;                                  /* the old Android won't stop: nothing is saved, and it isn't said to be */
+    droid_act_volume(&me, "off", 3);
+    CHECK(said_is("ERR android.leftovers") && droida_leftover(1000) == 1 && !exists(D "/var/android/.1000.volume-off"), "volume off refused while the sweep fails: %s", said);
+    droid_act_start(&me, "", 0);
+    fail_prog = 0;
+    CHECK(said_is("ERR android.leftovers") && !strstr(ran, "--volume"), "and nothing starts with it: %s", said);
+    sh("rm -rf " D "/cgroup/lordos-android-1000.service " D "/var/android/.1000.leftover " D "/var/android/1000");
+    put(DROIDA_PROG, "#!/bin/sh\n", 10, 0755);
+
     put(D "/var/android/.1001.leftover", "", 0, 0600);
     CHECK(droida_leftover(1001) == 1 && droida_leftover(1000) == 0, "one uid's marker isn't another's");
     unlink(D "/var/android/.1001.leftover");

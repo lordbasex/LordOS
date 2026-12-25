@@ -903,7 +903,9 @@ void droid_act_volume(const AdminReq *r, const char *arg, size_t len) {
     int lk = uid_lock(r->uid);
     if (lk < 0) { admin_err("android.volumeFailed", NULL); return; }
     if (person_ok(r)) {
-        if (choice_write(r, "volume-off", !on)) admin_err("android.volumeFailed", NULL);
+        /* an earlier account's leftovers first (as microG's): the sweep the next start would run takes this record too */
+        if (leftover_clear_locked(r->uid)) admin_err("android.leftovers", NULL);
+        else if (choice_write(r, "volume-off", !on)) admin_err("android.volumeFailed", NULL);
         else admin_ok(on ? "android.volumeOn" : "android.volumeOff", NULL);
     }
     close(lk);

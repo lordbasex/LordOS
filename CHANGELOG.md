@@ -76,7 +76,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     what is in `~/Android` stays, Android shows it in its LordOS folder, and new files stay in Android's own storage. Settings says so.
     The choice is the person's, never an AI agent's, and root keeps it: `android-volume on|off` writes or removes
     `/var/lib/lordos/android/.<uid>.volume-off`, `android-start` reads it itself and takes no word for it, and a record that isn't as
-    root writes it counts as off. Removing Android's data, and removing the account, clear it once the data is gone.
+    root writes it counts as off. Removing Android's data, and removing the account, clear it once the data is gone. What an earlier account
+    with the same uid left is swept before the choice is saved, never with it.
   - **When it can't be** (an encrypted or network home folder that Linux can't lend this way, no room for the move, one of the folders is a
     link…), apps save in Android as before, and a notice and Settings say why.
   - **Removing Android never deletes `~/Android`.** The question now adds that what is only in Android's own storage is deleted.
