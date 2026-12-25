@@ -260,6 +260,9 @@ EOF
     # (0.8.8.9) lordos + lordos-web updated together: the engine's dpkg order against a real dpkg in a throwaway root
     if have dpkg && have dpkg-deb; then run "pkg-breaks-dpkg-test (lordos + lordos-web, dpkg --root)" sh tests/pkg_breaks_dpkg_test.sh
     else skip "pkg-breaks-dpkg-test" "dpkg and dpkg-deb"; fi
+    # the key a Raspberry Pi image trusts for apt is exactly the expected one (tools/release/pgp-one-key.sh)
+    if have gpg; then run "pgp-one-key (tests/pgp_one_key_test.sh)" sh tests/pgp_one_key_test.sh
+    else skip "pgp-one-key" "gpg"; fi
     run "fsops-test" build/fsops-test
     # Mail's Microsoft sign-in: lord-oauthcb's request parser (cases + fuzz) and the binary over loopback
     run "oauthcb-test (lord-oauthcb parser, fuzz, loopback end to end)" build/oauthcb-test

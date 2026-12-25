@@ -111,6 +111,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Raspberry Pi image build: the archive key is checked whole.** `tools/rpi/build-img.sh` uses the copy of Raspberry Pi's key in the
+  repository instead of downloading it, and it and `tools/release/apt-repo.sh` stop unless that file holds exactly that one key
+  (`tools/release/pgp-one-key.sh`). `RPI_KEY_URL` and `RPI_KEY_NOCHECK` are gone; `RPI_KEY_FILE` with `RPI_KEY_FPR` uses another key.
+  Nothing changes in an installed system. Reported in #634 (`tests/pgp_one_key_test.sh`).
+
 - **The desktop no longer freezes after signing in while the backup disk is busy.** It stood still for 16 to 28 seconds with
   Backups on a mechanical disk that something else was reading. It could happen since 0.8.0 to anybody with a backup disk.
   - Everything the desktop asks Backups is answered at once from what is already known; the disk is read apart, and the

@@ -330,8 +330,8 @@ system by LordOS's packages.
 - **Pinned and verified.** `tools/release/rpi-mirror.list` names each package, version, architecture
   and SHA-256 (with its licence). `apt-repo.sh build <target> --rpi …` fetches Raspberry Pi's
   `InRelease`, verifies it with `gpgv` against `tools/release/raspberrypi-archive-keyring.pgp` (the
-  key from Raspberry Pi's `raspberrypi-archive-keyring` package; the script checks its fingerprint,
-  `CF8A 1AF5 02A2 AA2D 763B  AE7E 82B1 2992 7FA3 303E`), checks `main/binary-arm64/Packages.gz`
+  key from Raspberry Pi's `raspberrypi-archive-keyring` package; the script checks that it holds that
+  key alone, `CF8A 1AF5 02A2 AA2D 763B  AE7E 82B1 2992 7FA3 303E`), checks `main/binary-arm64/Packages.gz`
   against it, and takes a file only when its SHA-256 matches both the index and the pinned line.
   Verified files are kept in `~/.local/share/lordos-apt/rpi-cache`, so a pinned version can still be
   published after Raspberry Pi's archive keeps only a newer one (it keeps one version per package).
