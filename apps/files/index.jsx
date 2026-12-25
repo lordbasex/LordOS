@@ -231,6 +231,7 @@ export default function Files() {
   const [selected, setSelected] = useState(() => new Set());
   const anchor = useRef(null);                            // where Shift's range starts
   const lead = useRef(null);                              // the item the keys are on (selmodel.js)
+  const followed = useRef(0);
   const [follow, setFollow] = useState(null);             // { path, index, dir }: where the keys just went, kept in sight (views.jsx)
   const [renaming, setRenaming] = useState(null);         // { path, value }
   const [menu, setMenu] = useState(null);                 // { x, y, items }
@@ -1396,7 +1397,7 @@ export default function Files() {
     const s = selectTo(rows, at, ends(), to, extend);
     if (!s) return;
     select(s);
-    setFollow({ path: s.lead, index: to, dir: colItems ? fs.parent(s.lead) : null });
+    setFollow({ path: s.lead, index: to, move: ++followed.current, dir: colItems ? fs.parent(s.lead) : null });
     if (!colItems) return;
     clearTimeout(columnTimer.current);
     const level = tab.chain.findIndex((p) => fs.parent(p) === fs.parent(s.lead));
@@ -1878,7 +1879,7 @@ export default function Files() {
   const vm = skinned ? filesViewModel({
     loc: baseLoc, title, crumbs: crumbs.map((c) => ({ label: c.label, folder: c.loc.type === 'dir' })), readOnly, readOnlyText: roWhy && loc.type === 'dir' ? tr(`files.readOnly.${roWhy}`) : null,
     writable: !!wDir, canBack: !!tab.back.length, canForward: !!tab.fwd.length, canUp: (!!curDir && curDir !== '/' && curDir !== fs.home()) || baseLoc.type === 'archive',
-    view: shownView, views: VIEWS, sort: sortBy, zoom, query, items: flat, selected, cut, renaming, shownName: viewCtx.shownName,
+    view: shownView, views: VIEWS, sort: sortBy, zoom, query, items: flat, selected, cut, renaming, shownName: viewCtx.shownName, follow,
     places: skinPlaces(), statusText, message: msg, job: bar ? { label: [bar.label, bar.detail].filter(Boolean).join(' '), fraction: bar.fraction, cancelling: bar.cancelling } : null,
     emptyText: viewCtx.emptyText, loading: !!entries.loading, canPaste: canPaste(clip), FileIcon: iconRef.current, folderKindOf: folderKindAt,
     split: split ? { side: split.side, title: placeTitle(split.other.loc), loc: split.other.loc, canTransfer: !!otherTarget } : null,

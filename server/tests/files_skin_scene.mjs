@@ -31,7 +31,7 @@ const regions = APP_REGIONS.files;
 registerAppSkins({ files: Object.fromEntries(regions.map((r) => [r, stub(r)])), nosuchapp: { toolbar: stub('x') } });
 
 rt.render(h(rt.View, { style: { width: 1100, height: 700 } },
-  h(AppWindowContext.Provider, { value: { id: 'files-1', args: { path: '/home/test' } } }, h(Files))));
+  h(AppWindowContext.Provider, { value: { id: 'files-1', args: { path: '/home/test' }, focused: true } }, h(Files))));
 await flush();
 
 for (const r of regions.filter((x) => x !== 'contextMenu')) check(`the ${r} stub is drawn`, shown(`stub-${r}`));
@@ -59,6 +59,19 @@ check('select: one item', m().selection.count === 1 && m().selection.first.name 
 m().actions.select(key('photo.png'), { add: true });
 await flush();
 check('select with add: two items', m().selection.count === 2);
+
+// the keys: the skin is told where they went, a new `move` each time
+{
+  const arrow = async (name) => { globalThis.__lordKey(0, 1, name, '', '', 0); globalThis.__lordKey(0, 0, name, '', '', 0); await flush(); };
+  const kept = m().selection.keys.slice();
+  await arrow('Home');
+  const f1 = m().follow;
+  await arrow('Home');
+  const f2 = m().follow;
+  check('follow: the item the keys went to', !!f1 && f1.key === key('Desktop') && f1.index === 0, JSON.stringify(f1));
+  check('follow: the same item again is another move', !!f2 && f2.key === f1.key && f2.move !== f1.move, JSON.stringify(f2));
+  for (const [i, k] of kept.entries()) { m().actions.select(k, { add: i > 0 }); await flush(); }
+}
 
 // Move to Trash: Files' own path (lord.fs.trash), never the skin's
 m().actions.trash();

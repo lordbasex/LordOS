@@ -226,6 +226,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     the repeat (33 ms), nothing was drawn while the key was down, and after 10 s LordOS stopped Files' work and drew the desktop again. The
     repeats are now counted and applied once a frame: 100 waiting repeats held the screen for 5.9 s, now for 6 ms. If another key comes before
     they are drawn they are dropped, so Delete takes what you see selected.
+  - For styles that draw Files' items themselves: the view model's `follow` says where the keys went (`docs/THEMES-GUIDE.md`).
 - **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
   sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
   Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty
@@ -328,6 +329,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     what it waits for if that takes long. A style's own bar says the same.
   - On a disk that is plugged in, a copy stays within a few megabytes of it, so a cancel takes seconds. The computer's own disks work as before.
   - **Files with holes** (safes, raw disk images) keep them where the disk can: 100 GB that hold 7 are 7 to write, not 100.
+  For styles that draw Files' items themselves: the view model's `follow` says where the keys went (docs/THEMES-GUIDE.md).
   - **A copy that can't work is refused before it starts**, saying why: a file of 4 GB or more on a FAT32 disk, by its name, or not
     enough room, with the sizes. It used to fail in the middle, minutes later.
   - **An error stays on screen until you put it away.** It was one line for 4 seconds, and none at all while another copy ran.
