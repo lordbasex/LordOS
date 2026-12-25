@@ -16,6 +16,11 @@
  *     "button <n> <ms after the first buffer> pressed|released" for each button that reaches it and
  *     "clicked <n> <ms>" when each click was sent. Ends 1.5 s after the last click.
  *
+ *   droidact-client link [plain]
+ *     Android's Settings asks for LordOS's Bluetooth page (src/droid/droidlink.h), over a security context with lord-droid's
+ *     engine (plain: as an ordinary program). A window waydroid.com.android.settings, a click in it (the test hooks), and
+ *     the request in its variants. Prints "ask <what> none|token" for each answer. tests/droidlink_headless.sh.
+ *
  * Exit 2 when there is no Wayland display or a global it needs, 77 without the hooks (click). */
 #include <poll.h>
 #include <stdio.h>
@@ -30,6 +35,7 @@
 #include "client/xdg-shell-client-protocol.h"
 #include "client/xdg-activation-v1-client-protocol.h"
 #include "client/xdg-decoration-unstable-v1-client-protocol.h"
+#include "client/security-context-v1-client-protocol.h"
 
 #define MAXW 8
 
@@ -40,6 +46,8 @@ static struct wl_seat *seat;
 static struct xdg_wm_base *wmbase;
 static struct xdg_activation_v1 *act;
 static struct zxdg_decoration_manager_v1 *decm;
+static struct wp_security_context_manager_v1 *secman;
+static uint32_t up_serial;             /* the last release's */
 static double t0;
 static uint32_t kb_serial;              /* the newest serial wl_keyboard gave (enter or key) */
 static int have_serial;
@@ -148,7 +156,8 @@ static void p_enter(void *d, struct wl_pointer *p, uint32_t s, struct wl_surface
 static void p_leave(void *d, struct wl_pointer *p, uint32_t s, struct wl_surface *sf) { (void)d; (void)p; (void)s; (void)sf; }
 static void p_motion(void *d, struct wl_pointer *p, uint32_t t, wl_fixed_t x, wl_fixed_t y) { (void)d; (void)p; (void)t; (void)x; (void)y; }
 static void p_button(void *d, struct wl_pointer *p, uint32_t s, uint32_t t, uint32_t b, uint32_t st) {
-    (void)d; (void)p; (void)s; (void)t; (void)b;
+    (void)d; (void)p; (void)t; (void)b;
+    if (st == WL_POINTER_BUTTON_STATE_RELEASED) up_serial = s;
     printf("button %d %.0f %s\n", ++nbuttons, since(), st == WL_POINTER_BUTTON_STATE_PRESSED ? "pressed" : "released");
     fflush(stdout);
 }
@@ -160,9 +169,9 @@ static void p_discrete(void *d, struct wl_pointer *p, uint32_t a, int32_t v) { (
 static const struct wl_pointer_listener ptr_l = { p_enter, p_leave, p_motion, p_button, p_axis, p_frame, p_source, p_stop, p_discrete, NULL, NULL };
 
 static int want_pointer;
+static int kb, ptr;                      /* the seat's keyboard and pointer were taken */
 static void seat_caps(void *d, struct wl_seat *s, uint32_t caps) {
     (void)d;
-    static int kb, ptr;
     if ((caps & WL_SEAT_CAPABILITY_KEYBOARD) && !kb) { kb = 1; wl_keyboard_add_listener(wl_seat_get_keyboard(s), &kb_l, NULL); }
     if (want_pointer && (caps & WL_SEAT_CAPABILITY_POINTER) && !ptr) { ptr = 1; wl_pointer_add_listener(wl_seat_get_pointer(s), &ptr_l, NULL); }
 }
@@ -175,6 +184,7 @@ static void reg_global(void *d, struct wl_registry *r, uint32_t name, const char
     else if (!strcmp(iface, wl_shm_interface.name)) shm = wl_registry_bind(r, name, &wl_shm_interface, 1);
     else if (!strcmp(iface, xdg_wm_base_interface.name)) wmbase = wl_registry_bind(r, name, &xdg_wm_base_interface, 1);
     else if (!strcmp(iface, xdg_activation_v1_interface.name)) act = wl_registry_bind(r, name, &xdg_activation_v1_interface, 1);
+    else if (!strcmp(iface, wp_security_context_manager_v1_interface.name)) secman = wl_registry_bind(r, name, &wp_security_context_manager_v1_interface, 1);
     else if (!strcmp(iface, zxdg_decoration_manager_v1_interface.name)) decm = wl_registry_bind(r, name, &zxdg_decoration_manager_v1_interface, 1);
     else if (!strcmp(iface, wl_seat_interface.name) && !seat) { seat = wl_registry_bind(r, name, &wl_seat_interface, ver < 5 ? ver : 5); wl_seat_add_listener(seat, &seat_l, NULL); }
 }
@@ -263,21 +273,89 @@ static int th(const char *cmd) {
     return strncmp(buf, "ok", 2) ? -1 : 0;
 }
 
+/* ---- link mode ---- */
+static void link_done(void *d, struct xdg_activation_token_v1 *t, const char *token) {
+    printf("ask %s %s\n", (const char *)d, strcmp(token, "none") ? "token" : "none");
+    fflush(stdout);
+    xdg_activation_token_v1_destroy(t);
+}
+static const struct xdg_activation_token_v1_listener link_l = { link_done };
+static void link_ask(const char *what, Win *w, int with_serial, uint32_t serial) {
+    struct xdg_activation_token_v1 *t = xdg_activation_v1_get_activation_token(act);
+    xdg_activation_token_v1_add_listener(t, &link_l, (void *)(uintptr_t)what);
+    xdg_activation_token_v1_set_app_id(t, "org.lordos.open.bluetooth");
+    if (with_serial) xdg_activation_token_v1_set_serial(t, serial, seat);
+    if (w) xdg_activation_token_v1_set_surface(t, w->surf);
+    xdg_activation_token_v1_commit(t);
+    wl_display_roundtrip(dpy);
+}
+/* the same connection as lord-droid makes for Android: 0, or -1 */
+static int as_android(void) {
+    if (!secman) return -1;
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    snprintf(a.sun_path, sizeof a.sun_path, "%.80s/droidact-%d", getenv("XDG_RUNTIME_DIR"), (int)getpid());
+    int l = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0), p[2];
+    if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) || listen(l, 4) || pipe(p)) return -1;
+    struct wp_security_context_v1 *sc = wp_security_context_manager_v1_create_listener(secman, l, p[0]);
+    wp_security_context_v1_set_sandbox_engine(sc, "lordos.android");
+    wp_security_context_v1_set_app_id(sc, "android");
+    wp_security_context_v1_set_instance_id(sc, "0");
+    wp_security_context_v1_commit(sc);
+    wl_display_roundtrip(dpy);
+    int c = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (c < 0 || connect(c, (struct sockaddr *)&a, sizeof a) || !(dpy = wl_display_connect_to_fd(c))) return -1;
+    unlink(a.sun_path);
+    kb = ptr = 0;
+    comp = NULL; shm = NULL; wmbase = NULL; seat = NULL; act = NULL; decm = NULL;
+    return 0;
+}
+static int link_click(void) { return th("btn 0 1") || pump(60) < 0 || th("btn 0 0") || pump(200) < 0 ? -1 : 0; }
+static int run_link(void) {
+    link_ask("probe", NULL, 0, 0);
+    open_window(0, "waydroid.org.example.other", 1200, 700);
+    while (!wins[0].mapped) if (pump(20) < 0) return 1;
+    if (pump(1000) < 0 || link_click()) return 1;
+    link_ask("other-app", &wins[0], 1, up_serial);
+    open_window(1, "waydroid.com.android.settings", 1200, 700);
+    while (!wins[1].mapped) if (pump(20) < 0) return 1;
+    if (pump(1500) < 0) return 1;
+    link_ask("focus-serial", &wins[1], have_serial, kb_serial);     /* it has the keyboard, nobody clicked */
+    if (link_click()) return 1;
+    uint32_t s = up_serial;
+    link_ask("other-window", &wins[0], 1, s);                       /* the click was in Settings' window */
+    if (link_click()) return 1;
+    s = up_serial;
+    if (pump(3300) < 0) return 1;
+    link_ask("old-click", &wins[1], 1, s);
+    if (link_click()) return 1;
+    s = up_serial;
+    link_ask("click", &wins[1], 1, s);
+    link_ask("again", &wins[1], 1, s);
+    return pump(3000) < 0;
+}
+
 int main(int argc, char **argv) {
     if (argc < 2) { fprintf(stderr, "usage: droidact-client stack N SECONDS | click\n"); return 1; }
-    int click = !strcmp(argv[1], "click");
-    if (!click && (strcmp(argv[1], "stack") || argc < 4)) { fprintf(stderr, "usage: droidact-client stack N SECONDS | click\n"); return 1; }
-    want_pointer = click;
-    if (click && th("ptr 640 400")) { printf("skipped: needs lord-server-test --test-hooks\n"); return 77; }
+    int click = !strcmp(argv[1], "click"), link = !strcmp(argv[1], "link");
+    if (!click && !link && (strcmp(argv[1], "stack") || argc < 4)) { fprintf(stderr, "usage: droidact-client stack N SECONDS | click\n"); return 1; }
+    want_pointer = click || link;
+    if (want_pointer && th("ptr 640 400")) { printf("skipped: needs lord-server-test --test-hooks\n"); return 77; }
     dpy = wl_display_connect(NULL);
     if (!dpy) { fprintf(stderr, "droidact-client: no Wayland display\n"); return 2; }
     struct wl_registry *reg = wl_display_get_registry(dpy);
     wl_registry_add_listener(reg, &reg_l, NULL);
     wl_display_roundtrip(dpy);
     wl_display_roundtrip(dpy);
+    if (link && argc < 3) {
+        if (as_android()) { fprintf(stderr, "droidact-client: no security context\n"); return 2; }
+        wl_registry_add_listener(wl_display_get_registry(dpy), &reg_l, NULL);
+        wl_display_roundtrip(dpy);
+        wl_display_roundtrip(dpy);
+    }
     if (!comp || !shm || !wmbase || !seat || !act || !decm) { fprintf(stderr, "droidact-client: a global is missing\n"); return 2; }
     xdg_wm_base_add_listener(wmbase, &wm_l, NULL);
     t0 = now_ms();
+    if (link) return run_link();
     if (click) {
         open_window(0, "waydroid.org.example.click", 1200, 700);
         while (!wins[0].mapped) if (pump(20) < 0) return 1;

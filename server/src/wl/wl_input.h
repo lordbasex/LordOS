@@ -54,6 +54,8 @@ struct wl_display  *wl__display(void);
 struct wl_resource *wl__pointer_focus(void);          /* wl_surface under the pointer, or NULL */
 struct wl_list     *wl__pointers(void);
 struct wl_resource *wl__surface_at(float x, float y, float *lx, float *ly);
+int                 wl__surf_id(struct wl_resource *surface);   /* the surface's id, 0 none */
+void                wl__touch_click(int surf, uint32_t serial);  /* a finger let go of that surface (droidlink.h) */
 float               wl__client_scale(struct wl_client *c);   /* Xwayland's X pixels per logical one, 1 for others */
 
 #endif
