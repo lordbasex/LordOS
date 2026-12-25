@@ -22,6 +22,9 @@
     "community-351-hampoo-d2d3-vi8a1.json": { "issue": 351, "fixedIn": { "display": "0.8.10" } },
     "community-366-innotek-virtualbox.json": { "issue": 366, "fixedIn": {} },
     "community-415-asus-m3n78-em.json": { "issue": 415, "fixedIn": {} },
-    "community-487-asus-k53sv.json": { "issue": 487, "fixedIn": {} }
+    "community-487-asus-k53sv.json": { "issue": 487, "fixedIn": {} },
+    "community-406-asus-zenbook-ux434fac.json": { "issue": 406, "fixedIn": {} },
+    "community-559-futopia-nu14u8.json": { "issue": 559, "fixedIn": {} },
+    "community-658-tuxedo-infinitybook-pro-gen10.json": { "issue": 658, "fixedIn": {} }
   }
 }

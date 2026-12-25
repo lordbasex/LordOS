@@ -243,6 +243,22 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `make test`, and `tests/pwext/browser.mjs` in a real Chromium and Firefox on a test VM.
 - `docs/VIDEO.md`: Debian's Firefox ESR does take an unsigned extension from its system folder; what refused ours was the
   policy.
+- **Hardware catalog: eight community reports (#317, #400, #406, #559, #566, #607, #616, #658; `docs/HARDWARE-REPORT.md`, updated
+  2026-12-25).** Three report files join `web/content/hardware/reports` byte for byte (`index.json`):
+  - **#658, TUXEDO InfinityBook Pro AMD Gen10** (0.8.10.4-beta): Ryzen AI 9 HX 370, Radeon 890M (Strix, `1002:150e`) composing on the
+    GPU, a 2880×1800 panel at 200 %; everything present works, toolkits at 100 %.
+  - **#559, FUTOPIA NU14U8** (0.8.10.1-beta; its graphics card report is #560): Ryzen 5 5500U, Lucienne (`1002:164c`) composing on the
+    GPU; everything present works. Toolkits 95.5 %: window size and fullscreen checks failed under Xwayland. With #658, the first AMD
+    integrated graphics in the catalog.
+  - **#406, ASUS ZenBook UX434FAC** (0.8.10.1-beta, installed on a USB drive): i5-10210U, Comet Lake UHD (`8086:9b41`), the first
+    ScreenPad. Composed on the CPU because a display was rotated (GPU *limits*). Open: Chromium with the ScreenPad rotated, and
+    turning the ScreenPad off.
+  Without a report file: **#616**, a Radeon HD 4200 (RS880) on `radeon`, composed on the GPU and smooth; **#566**, a third Gemini Lake
+  UHD 600, whose text is less clear at 75 and 80 %; **#317**, a hybrid laptop's RTX 3060 Mobile with no driver bound; and **#400**, a
+  hybrid laptop with an AMD Radeon R5 (followed in #652). **#607** is #366's virtual machine again and its report file didn't come, so only its
+  row says so. `assets/hwreport/snapshot.json` is rebuilt (25 reports, 153 device entries; not signed here) and
+  `tests/hwreport_test.mjs` expects it. Counts: 47 physical machines, 5 virtual machines, 47 people; 27 Intel, 8 AMD and 7 NVIDIA GPUs;
+  26 Intel and 6 AMD CPUs; 22 laptops and 7 desktops. The paper (en, es, pt, `docs/PAPER.md`), own-desktop, the FAQ and `docs/GPU.md` follow.
 
 ### Added
 

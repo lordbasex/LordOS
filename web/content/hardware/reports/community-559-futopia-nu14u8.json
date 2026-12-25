@@ -1,0 +1,1169 @@
+{
+  "format": "lordos-hwreport",
+  "version": 1,
+  "createdAt": "2026-12-22",
+  "source": "community",
+  "lordos": "0.8.10.1-beta",
+  "live": false,
+  "system": {
+    "machine": {
+      "vendor": "FUTOPIA GLOBAL Private Limited",
+      "product": "NU14U8",
+      "version": "",
+      "boardVendor": "Futopia Global Private Limited",
+      "boardName": "ULTIMUS",
+      "chassis": "laptop",
+      "model": "",
+      "biosVendor": "American Megatrends International, LLC.",
+      "biosVersion": "AB525_V00.01_0003_FU05-MB",
+      "biosDate": "07/11/2025",
+      "firmware": "uefi",
+      "secureBoot": false,
+      "virtualization": ""
+    },
+    "cpu": {
+      "model": "AMD Ryzen 5 5500U with Radeon Graphics",
+      "vendor": "AuthenticAMD",
+      "arch": "x86_64",
+      "sockets": 1,
+      "cores": 6,
+      "threads": 12,
+      "minMHz": 400,
+      "maxMHz": 2100,
+      "governor": "powersave",
+      "l1dKB": 32,
+      "l1iKB": 32,
+      "l2KB": 512,
+      "l3KB": 4096
+    },
+    "memory": {
+      "totalKB": 7494252,
+      "swapKB": 7941112,
+      "zram": [
+        {
+          "sizeKB": 3746816,
+          "algorithm": "zstd"
+        }
+      ]
+    },
+    "gpus": [
+      {
+        "bus": "pci",
+        "vendorId": "1002",
+        "deviceId": "164c",
+        "vendor": "Advanced Micro Devices, Inc. [AMD/ATI]",
+        "device": "Lucienne",
+        "driver": "amdgpu",
+        "bootVga": true,
+        "renderNode": true,
+        "connectors": 4,
+        "connected": 1
+      }
+    ],
+    "displays": [
+      {
+        "connector": "eDP-1",
+        "enabled": true,
+        "name": "",
+        "manufacturer": "BOE",
+        "product": "09d0",
+        "year": 2020,
+        "widthCm": 31,
+        "heightCm": 17,
+        "diagonalTenths": 139,
+        "nativeWidth": 1920,
+        "nativeHeight": 1080,
+        "mode": "1920x1080"
+      }
+    ],
+    "storage": [
+      {
+        "model": "CF400 512GB",
+        "vendor": "ATA",
+        "bytes": 512110190592,
+        "rotational": false,
+        "removable": false,
+        "transport": "sata",
+        "link": ""
+      }
+    ],
+    "pci": [
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "1630",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir/Cezanne Root Complex",
+        "driver": ""
+      },
+      {
+        "class": "080600",
+        "className": "IOMMU",
+        "vendorId": "1022",
+        "deviceId": "1631",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir/Cezanne IOMMU",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "1632",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir PCIe Dummy Host Bridge",
+        "driver": ""
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "1022",
+        "deviceId": "1634",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir/Cezanne PCIe GPP Bridge",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "1632",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir PCIe Dummy Host Bridge",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "1632",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir PCIe Dummy Host Bridge",
+        "driver": ""
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "1022",
+        "deviceId": "1635",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir Internal PCIe GPP Bridge to Bus",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "1022",
+        "deviceId": "1635",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir Internal PCIe GPP Bridge to Bus",
+        "driver": "pcieport"
+      },
+      {
+        "class": "0c0500",
+        "className": "SMBus",
+        "vendorId": "1022",
+        "deviceId": "790b",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "FCH SMBus Controller",
+        "driver": "piix4_smbus"
+      },
+      {
+        "class": "060100",
+        "className": "ISA bridge",
+        "vendorId": "1022",
+        "deviceId": "790e",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "FCH LPC Bridge",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "1448",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir Device 24: Function 0",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "1449",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir Device 24: Function 1",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "144a",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir Device 24: Function 2",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "144b",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir Device 24: Function 3",
+        "driver": "k10temp"
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "144c",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir Device 24: Function 4",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "144d",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir Device 24: Function 5",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "144e",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir Device 24: Function 6",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "144f",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir Device 24: Function 7",
+        "driver": ""
+      },
+      {
+        "class": "028000",
+        "className": "Network controller",
+        "vendorId": "168c",
+        "deviceId": "0042",
+        "vendor": "Qualcomm Atheros",
+        "device": "QCA9377 802.11ac Wireless Network Adapter",
+        "driver": "ath10k_pci"
+      },
+      {
+        "class": "030000",
+        "className": "VGA compatible controller",
+        "vendorId": "1002",
+        "deviceId": "164c",
+        "vendor": "Advanced Micro Devices, Inc. [AMD/ATI]",
+        "device": "Lucienne",
+        "driver": "amdgpu"
+      },
+      {
+        "class": "040300",
+        "className": "Audio device",
+        "vendorId": "1002",
+        "deviceId": "1637",
+        "vendor": "Advanced Micro Devices, Inc. [AMD/ATI]",
+        "device": "Renoir Radeon High Definition Audio Controller",
+        "driver": "snd_hda_intel"
+      },
+      {
+        "class": "108000",
+        "className": "Encryption controller",
+        "vendorId": "1022",
+        "deviceId": "15df",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Family 17h (Models 10h-1fh) Platform Security Processor",
+        "driver": "ccp"
+      },
+      {
+        "class": "0c0330",
+        "className": "USB controller",
+        "vendorId": "1022",
+        "deviceId": "1639",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir/Cezanne USB 3.1",
+        "driver": "xhci_hcd"
+      },
+      {
+        "class": "0c0330",
+        "className": "USB controller",
+        "vendorId": "1022",
+        "deviceId": "1639",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Renoir/Cezanne USB 3.1",
+        "driver": "xhci_hcd"
+      },
+      {
+        "class": "048000",
+        "className": "Multimedia controller",
+        "vendorId": "1022",
+        "deviceId": "15e2",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Audio Coprocessor",
+        "driver": ""
+      },
+      {
+        "class": "040300",
+        "className": "Audio device",
+        "vendorId": "1022",
+        "deviceId": "15e3",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Family 17h/19h/1ah HD Audio Controller",
+        "driver": "snd_hda_intel"
+      },
+      {
+        "class": "118000",
+        "className": "Signal processing controller",
+        "vendorId": "1022",
+        "deviceId": "15e4",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "Sensor Fusion Hub",
+        "driver": "pcie_mp2_amd"
+      },
+      {
+        "class": "010601",
+        "className": "SATA controller",
+        "vendorId": "1022",
+        "deviceId": "7901",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "FCH SATA Controller [AHCI mode]",
+        "driver": "ahci"
+      }
+    ],
+    "usb": [
+      {
+        "vendorId": "0bda",
+        "productId": "0129",
+        "vendor": "",
+        "product": "",
+        "class": "ff",
+        "speedMbps": 480,
+        "driver": "rtsx_usb"
+      },
+      {
+        "vendorId": "0c45",
+        "productId": "6321",
+        "vendor": "",
+        "product": "",
+        "class": "ef",
+        "speedMbps": 480,
+        "driver": "uvcvideo"
+      },
+      {
+        "vendorId": "05e3",
+        "productId": "0608",
+        "vendor": "",
+        "product": "",
+        "class": "09",
+        "speedMbps": 480,
+        "driver": "hub"
+      },
+      {
+        "vendorId": "13d3",
+        "productId": "3503",
+        "vendor": "",
+        "product": "",
+        "class": "e0",
+        "speedMbps": 12,
+        "driver": "btusb"
+      }
+    ],
+    "network": [
+      {
+        "kind": "wifi",
+        "driver": "ath10k_pci",
+        "up": true,
+        "speedMbps": null
+      }
+    ],
+    "audio": [
+      "HD-Audio Generic",
+      "HD-Audio Generic"
+    ],
+    "bluetooth": [
+      {
+        "driver": "btusb"
+      }
+    ],
+    "power": [
+      {
+        "kind": "ac",
+        "vendor": "",
+        "model": "",
+        "technology": "",
+        "status": "",
+        "capacity": null,
+        "health": null,
+        "online": 0
+      },
+      {
+        "kind": "battery",
+        "vendor": "AMD Battery",
+        "model": "Li-ion Real Battery",
+        "technology": "Li-ion",
+        "status": "Discharging",
+        "capacity": 66,
+        "health": 100,
+        "online": null
+      }
+    ],
+    "thermal": [
+      {
+        "sensor": "BAT0",
+        "milliC": null,
+        "fans": 0
+      },
+      {
+        "sensor": "amdgpu",
+        "milliC": 36000,
+        "fans": 0
+      },
+      {
+        "sensor": "drivetemp",
+        "milliC": 40000,
+        "fans": 0
+      },
+      {
+        "sensor": "k10temp",
+        "milliC": 36625,
+        "fans": 0
+      },
+      {
+        "sensor": "ADP1",
+        "milliC": null,
+        "fans": 0
+      }
+    ],
+    "software": {
+      "os": "Debian GNU/Linux 13 (trixie)",
+      "osId": "debian",
+      "osVersion": "13",
+      "kernel": "6.12.121+deb13-amd64",
+      "lordos": "0.8.10.1-beta",
+      "lsm": "lockdown,capability,landlock,yama,apparmor,tomoyo,bpf,ipe,ima,evm",
+      "landlockAbi": 6,
+      "bpfLsm": true,
+      "cgroup2": true,
+      "live": false,
+      "bootMedium": "internal",
+      "bootLinkMbps": null,
+      "bootToRam": false,
+      "kernelConfig": {
+        "CONFIG_SECURITY_LANDLOCK": "y",
+        "CONFIG_SECCOMP_FILTER": "y",
+        "CONFIG_USER_NS": "y",
+        "CONFIG_BPF_SYSCALL": "y",
+        "CONFIG_BPF_JIT": "y",
+        "CONFIG_CGROUP_BPF": "y",
+        "CONFIG_BPF_LSM": "y",
+        "CONFIG_INET_DIAG_DESTROY": "y",
+        "CONFIG_INET_UDP_DIAG": "m",
+        "CONFIG_MEMCG": "y",
+        "CONFIG_PSI": "y",
+        "CONFIG_ZRAM": "m",
+        "CONFIG_DRM": "m",
+        "CONFIG_UHID": "m"
+      },
+      "services": {
+        "lord-sessiond": true,
+        "lord-netd": true,
+        "lord-netperm": true,
+        "lord-fand": true
+      }
+    },
+    "session": {
+      "composition": "gpu",
+      "gpuInit": "on",
+      "renderer": "AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.61, 6.12.121+deb13-amd64)",
+      "dmabuf": true,
+      "scanouts": 0
+    }
+  },
+  "compatibility": [
+    {
+      "id": "gpu",
+      "state": "works",
+      "note": "gpuComposes"
+    },
+    {
+      "id": "display",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "storage",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "network",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "wifi",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "bluetooth",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "audio",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "power",
+      "state": "works",
+      "note": "batteryHealth"
+    },
+    {
+      "id": "isolation",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "suspend",
+      "state": "unchecked",
+      "note": null
+    }
+  ],
+  "bench": {
+    "lordbench": 1,
+    "mode": "full",
+    "seconds": 334,
+    "status": "done",
+    "stopReason": "",
+    "lordos": "0.8.10.1-beta",
+    "kernel": "6.12.121+deb13-amd64",
+    "arch": "x86_64",
+    "live": false,
+    "threads": 12,
+    "cpus": 12,
+    "quiet": {
+      "quiet": true,
+      "busyPct": 0.2,
+      "waitedS": 10
+    },
+    "before": {
+      "tempC": 37.4,
+      "zone": "k10temp",
+      "freqMHz": 1137,
+      "freqMaxMHz": 4056,
+      "governor": "powersave",
+      "power": "mains",
+      "batteryPct": 86
+    },
+    "after": {
+      "tempC": 80.1,
+      "zone": "k10temp",
+      "freqMHz": 1601,
+      "freqMaxMHz": 4056,
+      "governor": "powersave",
+      "power": "mains",
+      "batteryPct": 94
+    },
+    "storage": {
+      "kind": "ssd",
+      "mb": 1024
+    },
+    "gpuKind": "hardware",
+    "sandbox": 63,
+    "sandboxTries": [
+      {
+        "id": "helperSocket",
+        "denied": true,
+        "errno": 1
+      },
+      {
+        "id": "helperInet",
+        "denied": true,
+        "errno": 1
+      },
+      {
+        "id": "helperExec",
+        "denied": true,
+        "errno": 1
+      },
+      {
+        "id": "helperFork",
+        "denied": true,
+        "errno": 1
+      },
+      {
+        "id": "helperNewFile",
+        "denied": true,
+        "errno": 13
+      },
+      {
+        "id": "helperRead",
+        "denied": true,
+        "errno": 13
+      }
+    ],
+    "session": {
+      "composition": "gpu",
+      "gpuInit": "on",
+      "renderer": "AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.61, 6.12.121+deb13-amd64)",
+      "displays": [
+        {
+          "connector": "eDP-1",
+          "builtin": true,
+          "mode": {
+            "w": 1920,
+            "h": 1080,
+            "refresh": 60003
+          },
+          "scale": 150,
+          "rotation": 0
+        }
+      ]
+    },
+    "results": {
+      "cpu.sha256.1": {
+        "value": 282.886,
+        "spread": 1.285,
+        "unit": "MB/s"
+      },
+      "cpu.sha256.n": {
+        "value": 1648.49,
+        "spread": 16.05,
+        "unit": "MB/s"
+      },
+      "cpu.matmul.1": {
+        "value": 5.26839,
+        "spread": 0.05905,
+        "unit": "GFLOP/s"
+      },
+      "cpu.matmul.n": {
+        "value": 25.0572,
+        "spread": 0.1821,
+        "unit": "GFLOP/s"
+      },
+      "cpu.xz.1": {
+        "value": 97.011,
+        "spread": 0.2815,
+        "unit": "MB/s"
+      },
+      "cpu.xz.n": {
+        "value": 804.413,
+        "spread": 3.448,
+        "unit": "MB/s"
+      },
+      "cpu.js.1": {
+        "value": 84.4033,
+        "spread": 0.5741,
+        "unit": "runs/s"
+      },
+      "cpu.js.n": {
+        "value": 478.231,
+        "spread": 2.647,
+        "unit": "runs/s"
+      },
+      "cpu.ui.1": {
+        "value": 57.1052,
+        "spread": 0.209,
+        "unit": "fps"
+      },
+      "cpu.ui.n": {
+        "value": 65.8534,
+        "spread": 0.2425,
+        "unit": "fps"
+      },
+      "cpu.shape.1": {
+        "value": 1053.45,
+        "spread": 0.1827,
+        "unit": "runs/s"
+      },
+      "cpu.shape.n": {
+        "value": 7367.69,
+        "spread": 41.25,
+        "unit": "runs/s"
+      },
+      "mem.copy": {
+        "value": 8.09216,
+        "spread": 0.03205,
+        "unit": "GB/s"
+      },
+      "mem.triad": {
+        "value": 9.42314,
+        "spread": 0.02524,
+        "unit": "GB/s"
+      },
+      "mem.latency": {
+        "value": 84.3881,
+        "spread": 0.1568,
+        "unit": "ns",
+        "lowerBetter": true
+      },
+      "gpu.scene": {
+        "value": 5652.57,
+        "spread": 15.61,
+        "unit": "fps"
+      },
+      "gpu.fill": {
+        "value": 6848.86,
+        "spread": 307.1,
+        "unit": "Mpx/s"
+      },
+      "gpu.upload": {
+        "value": 7842.34,
+        "spread": 46.72,
+        "unit": "MB/s"
+      },
+      "gpu.layers": {
+        "value": 356.257,
+        "spread": 4.261,
+        "unit": "fps"
+      },
+      "disk.seqwrite": {
+        "value": 427.134,
+        "spread": 0,
+        "unit": "MB/s"
+      },
+      "disk.seqread": {
+        "value": 508.821,
+        "spread": 0,
+        "unit": "MB/s"
+      },
+      "disk.random4k": {
+        "value": 7938.58,
+        "spread": 0,
+        "unit": "IOPS"
+      },
+      "sustained.start": {
+        "value": 24.701,
+        "spread": 0,
+        "unit": "GFLOP/s"
+      },
+      "sustained.end": {
+        "value": 20.8711,
+        "spread": 0,
+        "unit": "GFLOP/s"
+      },
+      "video.h264.1080": {
+        "value": 552.854,
+        "spread": 8.41,
+        "unit": "fps"
+      },
+      "video.hevc.1080": {
+        "value": 574.516,
+        "spread": 8.91,
+        "unit": "fps"
+      },
+      "video.vp9.1080": {
+        "value": 400.976,
+        "spread": 3.142,
+        "unit": "fps"
+      },
+      "video.av1.1080": {
+        "value": 327.029,
+        "spread": 37,
+        "unit": "fps"
+      },
+      "video.h264.2160": {
+        "value": 106.527,
+        "spread": 23.03,
+        "unit": "fps"
+      },
+      "video.hevc.2160": {
+        "value": 68.67,
+        "spread": 119.1,
+        "unit": "fps"
+      },
+      "video.enc.h264": {
+        "value": 143.049,
+        "spread": 28.7,
+        "unit": "fps"
+      },
+      "video.enc.vp8": {
+        "value": 59.328,
+        "spread": 5.526,
+        "unit": "fps"
+      }
+    },
+    "skipped": {},
+    "sustained": {}
+  },
+  "desktop": {
+    "lordbench": 1,
+    "mode": "desktop",
+    "seconds": 37,
+    "status": "done",
+    "stopReason": "",
+    "lordos": "0.8.10.1-beta",
+    "kernel": "6.12.121+deb13-amd64",
+    "arch": "x86_64",
+    "live": false,
+    "threads": 12,
+    "cpus": 12,
+    "quiet": {
+      "quiet": true,
+      "busyPct": 0.1,
+      "waitedS": 10
+    },
+    "before": {
+      "tempC": 37.8,
+      "zone": "k10temp",
+      "freqMHz": 1199,
+      "freqMaxMHz": 4056,
+      "governor": "powersave",
+      "power": "mains",
+      "batteryPct": 82
+    },
+    "after": {
+      "tempC": 69.4,
+      "zone": "k10temp",
+      "freqMHz": 2700,
+      "freqMaxMHz": 4056,
+      "governor": "powersave",
+      "power": "mains",
+      "batteryPct": 83
+    },
+    "storage": {
+      "kind": "none",
+      "mb": 0
+    },
+    "gpuKind": "",
+    "sandbox": 63,
+    "sandboxTries": [
+      {
+        "id": "helperSocket",
+        "denied": true,
+        "errno": 1
+      },
+      {
+        "id": "helperInet",
+        "denied": true,
+        "errno": 1
+      },
+      {
+        "id": "helperExec",
+        "denied": true,
+        "errno": 1
+      },
+      {
+        "id": "helperFork",
+        "denied": true,
+        "errno": 1
+      },
+      {
+        "id": "helperNewFile",
+        "denied": true,
+        "errno": 13
+      },
+      {
+        "id": "helperRead",
+        "denied": true,
+        "errno": 13
+      }
+    ],
+    "session": {
+      "composition": "gpu",
+      "gpuInit": "on",
+      "renderer": "AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.61, 6.12.121+deb13-amd64)",
+      "displays": [
+        {
+          "connector": "eDP-1",
+          "builtin": true,
+          "mode": {
+            "w": 1920,
+            "h": 1080,
+            "refresh": 60003
+          },
+          "scale": 150,
+          "rotation": 0
+        }
+      ]
+    },
+    "results": {
+      "comp.fps": {
+        "value": 59.913,
+        "spread": 0,
+        "unit": "fps"
+      },
+      "comp.p50": {
+        "value": 9.61474,
+        "spread": 0,
+        "unit": "ms",
+        "lowerBetter": true
+      },
+      "comp.p99": {
+        "value": 10.7389,
+        "spread": 0,
+        "unit": "ms",
+        "lowerBetter": true
+      },
+      "comp.missed": {
+        "value": 0.165017,
+        "spread": 0,
+        "lowerBetter": true
+      },
+      "comp.in50": {
+        "value": 24.7573,
+        "spread": 0,
+        "unit": "ms",
+        "lowerBetter": true
+      },
+      "comp.in99": {
+        "value": 33.037,
+        "spread": 0,
+        "unit": "ms",
+        "lowerBetter": true
+      },
+      "desk.fps": {
+        "value": 36.3911,
+        "spread": 0,
+        "unit": "fps"
+      },
+      "desk.p50": {
+        "value": 13.9846,
+        "spread": 0,
+        "unit": "ms",
+        "lowerBetter": true
+      },
+      "desk.p99": {
+        "value": 20.9736,
+        "spread": 0,
+        "unit": "ms",
+        "lowerBetter": true
+      },
+      "desk.missed": {
+        "value": 64.9083,
+        "spread": 0,
+        "lowerBetter": true
+      },
+      "desk.in50": {
+        "value": 43.933,
+        "spread": 0,
+        "unit": "ms",
+        "lowerBetter": true
+      },
+      "desk.in99": {
+        "value": 66.0256,
+        "spread": 0,
+        "unit": "ms",
+        "lowerBetter": true
+      },
+      "desk.work": {
+        "value": 22.1783,
+        "spread": 0,
+        "unit": "GFLOP/s"
+      }
+    },
+    "skipped": {},
+    "frames": {
+      "budgetMs": 16.667,
+      "gapMaxMs": 33.3
+    }
+  },
+  "toolkits": {
+    "v": 1,
+    "at": "2026-12-22",
+    "score": 95.5,
+    "ran": 9,
+    "combos": [
+      {
+        "id": "gtk3-wayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "3.24.49",
+        "backendSeen": "wayland",
+        "score": 100,
+        "points": 42,
+        "total": 42,
+        "skipped": 1,
+        "ms": 9506,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "protocol": {
+          "bound": 18,
+          "failed": 0,
+          "extra": 0,
+          "errors": 0,
+          "unattributed": 0
+        },
+        "recommend": null
+      },
+      {
+        "id": "gtk3-x11",
+        "status": "ran",
+        "fatal": null,
+        "version": "3.24.49",
+        "backendSeen": "x11",
+        "score": 91.6,
+        "points": 22,
+        "total": 24,
+        "skipped": 1,
+        "ms": 11764,
+        "failed": [
+          "size"
+        ],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "recommend": null
+      },
+      {
+        "id": "gtk4-wayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "4.18.6",
+        "backendSeen": "wayland",
+        "score": 100,
+        "points": 50,
+        "total": 50,
+        "skipped": 1,
+        "ms": 10939,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "protocol": {
+          "bound": 26,
+          "failed": 0,
+          "extra": 0,
+          "errors": 0,
+          "unattributed": 0
+        },
+        "recommend": null
+      },
+      {
+        "id": "gtk4-x11",
+        "status": "ran",
+        "fatal": null,
+        "version": "4.18.6",
+        "backendSeen": "x11",
+        "score": 87.5,
+        "points": 21,
+        "total": 24,
+        "skipped": 1,
+        "ms": 12153,
+        "failed": [
+          "size",
+          "fullscreen"
+        ],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "recommend": null
+      },
+      {
+        "id": "qt5-wayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "5.15.15",
+        "backendSeen": "wayland",
+        "score": 100,
+        "points": 43,
+        "total": 43,
+        "skipped": 1,
+        "ms": 11592,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "protocol": {
+          "bound": 19,
+          "failed": 0,
+          "extra": 0,
+          "errors": 0,
+          "unattributed": 0
+        },
+        "recommend": null
+      },
+      {
+        "id": "qt5-xcb",
+        "status": "ran",
+        "fatal": null,
+        "version": "5.15.15",
+        "backendSeen": "x11",
+        "score": 91.6,
+        "points": 22,
+        "total": 24,
+        "skipped": 1,
+        "ms": 12221,
+        "failed": [
+          "size"
+        ],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "recommend": null
+      },
+      {
+        "id": "qt6-wayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "6.8.2",
+        "backendSeen": "wayland",
+        "score": 100,
+        "points": 47,
+        "total": 47,
+        "skipped": 1,
+        "ms": 10163,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "protocol": {
+          "bound": 23,
+          "failed": 0,
+          "extra": 0,
+          "errors": 0,
+          "unattributed": 0
+        },
+        "recommend": null
+      },
+      {
+        "id": "qt6-xcb",
+        "status": "ran",
+        "fatal": null,
+        "version": "6.8.2",
+        "backendSeen": "",
+        "score": 100,
+        "points": 27,
+        "total": 27,
+        "skipped": 0,
+        "ms": 10572,
+        "failed": [],
+        "skippedChecks": [],
+        "recommend": null
+      },
+      {
+        "id": "x11-xwayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "24.1.6",
+        "backendSeen": "x11",
+        "score": 88.8,
+        "points": 24,
+        "total": 27,
+        "skipped": 0,
+        "ms": 9715,
+        "failed": [
+          "size",
+          "fullscreen"
+        ],
+        "skippedChecks": [],
+        "recommend": null
+      }
+    ]
+  }
+}
