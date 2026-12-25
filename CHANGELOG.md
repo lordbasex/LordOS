@@ -111,6 +111,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **The volume and player keys of some keyboards and USB sound cards did nothing** (#640, a Redragon Dyaus 2 K509RGB). Their
+  "Consumer Control" device also declares one numbered button, so since 0.8.9.5 LordOS took it for a graphics tablet's button pad.
+  It now tells them apart by their volume and player keys. A tablet's own buttons work as before (`server/src/tablet.c`;
+  `build/tablet-test`, with a real sound card's device as the kernel describes it).
+
 - **The desktop no longer freezes after signing in while the backup disk is busy.** It stood still for 16 to 28 seconds with
   Backups on a mechanical disk that something else was reading. It could happen since 0.8.0 to anybody with a backup disk.
   - Everything the desktop asks Backups is answered at once from what is already known; the disk is read apart, and the

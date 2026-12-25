@@ -578,7 +578,7 @@ build/startlogin-test: tests/startlogin_test.c src/remote/startlogin.h
 
 # Graphics tablets from evdev: which devices are pens and pads, and the frames of synthetic event sequences (src/tablet.c)
 test: build/tablet-test
-build/tablet-test: tests/tablet_test.c src/tablet.c src/tablet.h
+build/tablet-test: tests/tablet_test.c src/tablet.c src/tablet.h src/inputkind.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
 	    -o $@ tests/tablet_test.c src/tablet.c -lm
@@ -589,7 +589,7 @@ test: build/wltablet-test
 WLTAB_GEN := build/gen/tablet-v2-protocol.h build/gen/tablet-v2-protocol.c build/gen/pointer-warp-v1-protocol.h \
              build/gen/pointer-warp-v1-protocol.c build/gen/client/tablet-v2-client-protocol.h \
              build/gen/client/pointer-warp-v1-client-protocol.h
-build/wltablet-test: tests/wltablet_test.c tests/wltablet_srv.c tests/wltablet_srv.h src/tablet.c src/tablet.h src/wl/wl_tablet.c \
+build/wltablet-test: tests/wltablet_test.c tests/wltablet_srv.c tests/wltablet_srv.h src/tablet.c src/tablet.h src/inputkind.h src/wl/wl_tablet.c \
                      src/wl/wl_tablet.h src/wl/wl_warp.c src/wl/wl_warp.h src/wl/pwarp.h $(WLTAB_GEN)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -Ibuild/gen/client -O1 -g $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all \
