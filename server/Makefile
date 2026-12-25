@@ -1936,6 +1936,14 @@ build/admin-groups-test: tests/admin_groups_test.c src/users/admingroups.c src/u
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/admin_groups_test.c src/users/admingroups.c
 	./$@ || { rm -f $@; exit 1; }
+# what Settings → Users writes in a new account's home folder, and who can read it (users/users_admin.c, #638)
+test: build/users-home-test
+USERS_HOME_SRC := tests/users_home_test.c src/users/verify_limit.c src/users/admin_rescue.c src/users/admingroups.c src/users/homedirs.c
+build/users-home-test: $(USERS_HOME_SRC) src/users/users_admin.c src/users/users_admin.h src/users/homedirs.h src/conffile.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ $(USERS_HOME_SRC) -lcrypt
+	./$@ || { rm -f $@; exit 1; }
+
 # one value of session.conf, default/locale, default/keyboard (src/conffile.h): comments, duplicates, quotes, links
 test: build/conffile-test
 build/conffile-test: tests/conffile_test.c src/conffile.h
