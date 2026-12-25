@@ -26,6 +26,7 @@ globalThis.lord.fs = new Proxy({ home: () => '/home/test', list: () => [] }, { g
 const opened = [];
 let nextId = 10;
 media.image = (app, path) => { opened.push(path); return nextId++; };
+media.imageAsync = async (app, path) => media.image(app, path);
 media.on = (id, fn) => { setTimeout(() => fn('ready', { width: 4000, height: 3000, orientation: 0 }), 0); return () => {}; };
 media.close = () => {};
 media.view = () => {};
