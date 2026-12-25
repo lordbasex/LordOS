@@ -1472,6 +1472,7 @@ EOF
         run "screenshots-overlay-close-scene (apps/screenshots/index.jsx)" node tests/textfield_menu_test.mjs screenshots_overlay_close_scene.mjs
         # the Screenshots toolbar: modes, the primary button, the Options menu and its choices saved in settings
         run "screenshots-toolbar-scene (apps/screenshots/toolbar.jsx)" node tests/textfield_menu_test.mjs screenshots_toolbar_scene.mjs
+        run "display-off-scene (apps/settings/Displays.jsx, sdk/hardware.jsx setDisplayOn: one display off, 15 s to keep it, #406)" node tests/textfield_menu_test.mjs display_off_scene.mjs
         run "screenshots-keys-scene (apps/screenshots/index.jsx: whose keys while the toolbar shows, #554)" node tests/textfield_menu_test.mjs screenshots_keys_scene.mjs
         # (#200) Backups: Choose… for the destination (no Cloud folder) and the exclusions (inside home), typing still works
         run "backup-pickers-scene (apps/backup/index.jsx, FilePicker cloud={false})" node tests/textfield_menu_test.mjs backup_pickers_scene.mjs

@@ -321,6 +321,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Settings → Displays: a switch to stop using one display (#406).** "Use this display", with two displays on or more. Turned
+  off, a display stays dark, its windows move to another one, and the desktop, the pointer and screenshots go on without it, as
+  if it were unplugged. LordOS asks whether to keep it and turns it on again after 15 seconds without an answer.
+  - It is remembered by the connector, so it stays off after unplugging it, a sleep, closing the lid, locking or signing in again.
+  - There is always a display on: the last one can't be turned off, and if the only one connected was, it is used.
+  - One that is off has its switch in the same page, just below, and comes back at once.
+  - The login and lock screens still show on every display.
 - **Folder sharing: other computers open folders of this one (GitHub #528, in development; ships after 0.8.10.4).**
   Settings → Sharing gains **Folder sharing**, under Remote login. An administrator turns it on, picks a folder of their
   home, says who may read or write it, and sets a sharing password; the page then shows the address other computers open.
