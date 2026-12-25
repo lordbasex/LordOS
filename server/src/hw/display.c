@@ -26,10 +26,19 @@
  * (logical px), valid when placed. scale in percent. */
 typedef struct { char id[ID_MAX]; int w, h, refresh, rot, scale, x, y, placed; } Cfg;
 
+/* A display the person turned off (Settings → Displays, GitHub #406), by its connector ("HDMI-A-1"): two monitors of
+ * one model can have the same identity. conn: its id when it was turned off, to find it with no card at hand (0 from
+ * the file). */
+#define MAX_OFF 8
+#define CONN_MAX 32
+typedef struct { char connector[CONN_MAX]; uint32_t conn; } Off;
+
 typedef struct {
     Cfg c[MAX_SAVED];
     int n, mirror;
     char main_id[ID_MAX];
+    Off off[MAX_OFF];
+    int noff;
 } Conf;
 
 static struct {
@@ -137,6 +146,30 @@ static Cfg *cfg_make(Conf *c, const char *id) {
     return f;
 }
 
+static int off_find(const Conf *c, const char *connector) {
+    for (int i = 0; i < c->noff; i++) if (!strcmp(c->off[i].connector, connector)) return i;
+    return -1;
+}
+
+/* 1 if the list changed (0 also when it is full) */
+static int off_add(Conf *c, const char *connector, uint32_t conn) {
+    size_t l = strlen(connector);
+    if (!l || l >= CONN_MAX || off_find(c, connector) >= 0 || c->noff >= MAX_OFF) return 0;
+    Off *o = &c->off[c->noff++];
+    memset(o, 0, sizeof *o);
+    memcpy(o->connector, connector, l);
+    o->conn = conn;
+    return 1;
+}
+
+static int off_del(Conf *c, const char *connector) {
+    int i = off_find(c, connector);
+    if (i < 0) return 0;
+    memmove(&c->off[i], &c->off[i + 1], sizeof c->off[0] * (size_t)(c->noff - i - 1));
+    c->noff--;
+    return 1;
+}
+
 /* ---- displays.json ---- */
 
 static void load(void) {
@@ -160,6 +193,9 @@ static void load(void) {
     D.capture_all = ca && ca->type == J_BOOL && ca->num != 0;
     const JVal *ar = json_get(doc.root, "autoRotate");
     D.auto_pref = ar && ar->type == J_BOOL ? ar->num != 0 : -1;
+    const JVal *of = json_get(doc.root, "off");
+    for (const JVal *v = of && of->type == J_ARR ? of->kid : NULL; v; v = v->next)
+        if (v->type == J_STR && v->str) off_add(&D.saved, v->str, 0);
     const JVal *ds = json_get(doc.root, "displays");
     for (const JVal *v = ds && ds->type == J_OBJ ? ds->kid : NULL; v && D.saved.n < MAX_SAVED; v = v->next) {
         if (v->type != J_OBJ || !v->key || strlen(v->key) >= ID_MAX) continue;
@@ -197,6 +233,11 @@ static int store(void) {
     hb_str(&b, D.saved.main_id);
     hb_printf(&b, ",\n  \"mirror\": %s,\n  \"captureAll\": %s,", D.saved.mirror ? "true" : "false", D.capture_all ? "true" : "false");
     if (D.auto_pref >= 0) hb_printf(&b, "\n  \"autoRotate\": %s,", D.auto_pref ? "true" : "false");
+    if (D.saved.noff) {
+        hb_printf(&b, "\n  \"off\": [");
+        for (int i = 0; i < D.saved.noff; i++) { if (i) hb_printf(&b, ", "); hb_str(&b, D.saved.off[i].connector); }
+        hb_printf(&b, "],");
+    }
     hb_printf(&b, "\n  \"displays\": {");
     for (int i = 0; i < D.saved.n; i++) {
         const Cfg *s = &D.saved.c[i];
@@ -261,17 +302,38 @@ static int is_builtin(const KmsOutput *k) {
     return k->type == DRM_MODE_CONNECTOR_eDP || k->type == DRM_MODE_CONNECTOR_LVDS || k->type == DRM_MODE_CONNECTOR_DSI;
 }
 
+static void connector_name(const KmsOutput *k, char *out, size_t n) {
+    snprintf(out, n, "%s-%u", kms_connector_type_name(k->type), k->type_id);
+}
+
+static int marked_off(const KmsOutput *k) {
+    char c[48];
+    connector_name(k, c, sizeof c);
+    return off_find(&D.live, c) >= 0;
+}
+
+/* The person turned outs[i] off (#406): it counts as unplugged, for the lid too. Not when that would leave nothing on:
+ * with no other display connected, or every one turned off, the choice is ignored (never forgotten). */
+static int off_hides(const KmsOutput *o, int n, int i) {
+    if (!D.live.noff || !marked_off(&o[i])) return 0;
+    for (int j = 0; j < n && j < KMS_MAX_OUTPUTS; j++)
+        if (o[j].connected && o[j].nmodes && !marked_off(&o[j])) return 1;
+    return 0;
+}
+
 /* The lid is closed and another display is connected: the built-in panel stays dark (issue #97). With
  * only the panel connected it is kept: the only display is never turned off. */
 static int lid_hides(const KmsOutput *o, int n, int i) {
     if (!D.lid || !is_builtin(&o[i])) return 0;
     for (int j = 0; j < n && j < KMS_MAX_OUTPUTS; j++)
-        if (o[j].connected && o[j].nmodes && !is_builtin(&o[j])) return 1;
+        if (o[j].connected && o[j].nmodes && !is_builtin(&o[j]) && !off_hides(o, n, j)) return 1;
     return 0;
 }
 
 /* Does outs[i] go into the plan? */
-static int usable(const KmsOutput *o, int n, int i) { return o[i].connected && o[i].nmodes && !lid_hides(o, n, i); }
+static int usable(const KmsOutput *o, int n, int i) {
+    return o[i].connected && o[i].nmodes && !off_hides(o, n, i) && !lid_hides(o, n, i);
+}
 
 int display_plan(const KmsOutput *o, int n, DisplayPlan *p) {
     memset(p, 0, sizeof *p);
@@ -287,8 +349,8 @@ int display_plan(const KmsOutput *o, int n, DisplayPlan *p) {
      * session (LORD_MAIN_DISPLAY, a connector), else the first connected one */
     const char *want = c->main_id[0] ? NULL : getenv("LORD_MAIN_DISPLAY");
     for (int i = 0; i < n && i < KMS_MAX_OUTPUTS && main_i < 0 && want && want[0]; i++) {
-        char conn[32];
-        snprintf(conn, sizeof conn, "%s-%u", kms_connector_type_name(o[i].type), o[i].type_id);
+        char conn[48];
+        connector_name(&o[i], conn, sizeof conn);
         if (usable(o, n, i) && !strcmp(conn, want)) main_i = i;
     }
     for (int i = 0; i < n && i < KMS_MAX_OUTPUTS && main_i < 0; i++) if (usable(o, n, i)) main_i = i;
@@ -556,11 +618,13 @@ static void out_json(HBuf *b, const KmsOutput *all, int n, int i) {
     hb_str(b, id);
     hb_printf(b, ",\"name\":");
     hb_str(b, name);
-    /* lidClosed: off because the lid is closed (and another display is on), not for want of a CRTC */
-    hb_printf(b, ",\"builtin\":%s,\"connected\":%s,\"current\":%s,\"main\":%s,\"active\":%s,\"lidClosed\":%s,\"mmWidth\":%u,\"mmHeight\":%u,\"diagonal\":%d,\"vendor\":",
+    /* off: the person turned it off (#406), and it is off. lidClosed: off because the lid is closed (and another display is on), not for want of a CRTC */
+    int off = off_hides(all, n, i);
+    hb_printf(b, ",\"builtin\":%s,\"connected\":%s,\"current\":%s,\"main\":%s,\"active\":%s,\"lidClosed\":%s,\"off\":%s,\"mmWidth\":%u,\"mmHeight\":%u,\"diagonal\":%d,\"vendor\":",
               is_builtin(o) ? "true" : "false",
               o->connected ? "true" : "false", pi == D.cur.main ? "true" : "false", pi == D.cur.main ? "true" : "false", d ? "true" : "false",
-              !d && o->connected && lid_hides(all, n, i) ? "true" : "false", o->mm_w, o->mm_h, has_edid ? edid_diagonal_tenths(&e) : 0);
+              !d && o->connected && !off && lid_hides(all, n, i) ? "true" : "false", !d && o->connected && off ? "true" : "false",
+              o->mm_w, o->mm_h, has_edid ? edid_diagonal_tenths(&e) : 0);
     hb_str(b, has_edid ? e.vendor : "");
     int pref = mode_native(o->modes, o->nmodes, (int)o->mm_w, (int)o->mm_h);     /* "native" in Settings (#173) */
     hb_printf(b, ",\"preferred\":{\"w\":%d,\"h\":%d}", pref >= 0 ? o->modes[pref].hdisplay : 0, pref >= 0 ? o->modes[pref].vdisplay : 0);
@@ -699,6 +763,42 @@ int display_request(uint32_t conn, int w, int h, int refresh_mhz, int rotation, 
     return ret;
 }
 
+/* Off: live until display_save (Settings asks "Keep these display settings?"), and only while another display is on. On:
+ * at once and in the file too, also with no card at hand (the countdown can end with another session on the screen). */
+int display_set_off(uint32_t conn, int off) {
+    char name[48] = "";
+    Kms *k = kms();
+    if (k) {
+        KmsOutput outs[KMS_MAX_OUTPUTS];
+        int n = kms_outputs(k->fd, outs, KMS_MAX_OUTPUTS);
+        for (int i = 0; i < n; i++) if (outs[i].id == conn) connector_name(&outs[i], name, sizeof name);
+        kms_outputs_free(outs, n);
+    }
+    if (off) {
+        int at = -1, others = 0;
+        const DisplayOut *d = plan_out(conn, &at);
+        for (int i = 0; i < D.cur.n; i++) others += i != at;
+        if (!name[0] || !d || !others) return -1;
+        Conf was = D.live;
+        if (!off_add(&D.live, name, conn)) return -1;
+        /* the main one with nobody having chosen it: it is the main one again when it is back */
+        if (at == D.cur.main && !D.live.main_id[0]) snprintf(D.live.main_id, sizeof D.live.main_id, "%s", d->id);
+        D.undo = was;
+        D.dirty = 1;
+        fprintf(stderr, "displays: %s turned off\n", name);
+        return 0;
+    }
+    for (int i = 0; i < D.live.noff && !name[0]; i++)
+        if (D.live.off[i].conn == conn) snprintf(name, sizeof name, "%s", D.live.off[i].connector);
+    if (!name[0] || off_find(&D.live, name) < 0) return -1;
+    D.undo = D.live;
+    off_del(&D.live, name);
+    D.dirty = 1;
+    fprintf(stderr, "displays: %s turned on\n", name);
+    if (off_del(&D.saved, name)) store();
+    return 0;
+}
+
 int display_set_main(uint32_t conn) {
     KmsOutput outs[KMS_MAX_OUTPUTS];
     int n = 0, i = -1;
@@ -774,6 +874,21 @@ int display_save(uint32_t conn) {
     return save_now();
 }
 
+/* The main display chosen is turned off, and another one stands in for it? */
+static int main_is_off(void) {
+    if (!D.live.noff || !D.live.main_id[0] || !kms()) return 0;
+    KmsOutput outs[KMS_MAX_OUTPUTS];
+    int n = kms_outputs(kms()->fd, outs, KMS_MAX_OUTPUTS), yes = 0;
+    for (int i = 0; i < n && !yes; i++) {
+        char id[ID_MAX];
+        if (!outs[i].connected || !outs[i].nmodes || !off_hides(outs, n, i)) continue;
+        unique_identity(outs, i, id, sizeof id, NULL, 0);
+        yes = !strcmp(id, D.live.main_id);
+    }
+    kms_outputs_free(outs, n);
+    return yes;
+}
+
 static int save_now(void) {
     for (int j = 0; j < D.cur.n; j++) {
         const Cfg *f = cfg_for(&D.live, D.cur.o[j].id);
@@ -786,8 +901,12 @@ static int save_now(void) {
         s->scale = f && f->scale ? d->scale : 0;     /* never chosen: keeps following the recommendation */
         if (f && f->placed) { s->x = f->x; s->y = f->y; s->placed = 1; }
     }
-    if (D.cur.n) snprintf(D.saved.main_id, sizeof D.saved.main_id, "%s", D.cur.o[D.cur.main].id);
+    /* the stand-in is not kept as the main display: the one chosen is, for when it is on again */
+    if (main_is_off()) snprintf(D.saved.main_id, sizeof D.saved.main_id, "%s", D.live.main_id);
+    else if (D.cur.n) snprintf(D.saved.main_id, sizeof D.saved.main_id, "%s", D.cur.o[D.cur.main].id);
     D.saved.mirror = D.live.mirror;
+    memcpy(D.saved.off, D.live.off, sizeof D.saved.off);
+    D.saved.noff = D.live.noff;
     /* what is shown is now what is kept */
     for (int i = 0; i < D.saved.n; i++) {
         Cfg *l = cfg_make(&D.live, D.saved.c[i].id);

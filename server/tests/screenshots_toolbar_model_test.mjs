@@ -109,5 +109,15 @@ eq('resize from the top stops at the display', M.adjustRect(r, 'n', 0, -500, b),
 eq('an edge never passes the other one', M.adjustRect(r, 'e', -500, 0, b), { x: 100, y: 100, w: 8, h: 100 });
 eq('an unknown grab changes nothing', M.adjustRect(r, 'zz', 5, 5, b), r);
 
+// ---- whose keys (GitHub #554) ----
+const K = M.barKeysAfter;
+eq('the bar shows: its keys', K(false, { type: 'shown' }), true);
+eq('a press outside: the window\'s', K(true, { type: 'press', inBar: false }), false);
+eq('a press on the bar gives them back', K(false, { type: 'press', inBar: true }), true);
+eq('another window in front: the window\'s', K(true, { type: 'front' }), false);
+eq('a text field takes the focus: the field\'s', K(true, { type: 'field', since: 5000 }), false);
+eq('a field focused as the bar opens (what was under Search) doesn\'t count', K(true, { type: 'field', since: 50 }), true);
+eq('and never gives the keys to a bar without them', K(false, { type: 'field', since: 50 }), false);
+
 console.log(bad ? `screenshots-toolbar-model: ${bad} of ${n} failed` : `screenshots-toolbar-model: ${n} checks passed`);
 process.exit(bad ? 1 : 0);

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { displayNumbers, snapDisplay, resolveDrop, placementOk, touches, scaleChoices, scaleTiles, scaleValid, loginScaleState } = await import(path.join(here, '../../sdk/displaylayout.js'));
+const { displayNumbers, snapDisplay, resolveDrop, placementOk, touches, scaleChoices, scaleTiles, scaleValid, loginScaleState, displayCanTurnOff, confirmWith, confirmWithout } = await import(path.join(here, '../../sdk/displaylayout.js'));
 
 let n = 0, bad = 0;
 const eq = (name, got, want) => {
@@ -111,6 +111,21 @@ eq('#242 not an administrator: can\'t', loginScaleState({ connector: 'eDP-1', sc
 eq('#242 a value that isn\'t valid is ignored', [loginScaleState({ connector: 'eDP-1', scale: 126 }, cur, true).other, loginScaleState({ connector: 'e"DP', scale: 125 }, cur, true).other,
   loginScaleState({ connector: 7, scale: 125 }, cur, true).other], [null, null, null]);
 eq('#242 no display or a scale that isn\'t valid: can\'t', [loginScaleState(null, null, true).can, loginScaleState(null, { connector: 'DP-1', scale: 101 }, true).can], [false, false]);
+
+// #406: turning a display off, and what the 15 seconds ask about
+const outsOn = [{ id: 1, active: true }, { id: 2, active: true }, { id: 3, active: false, off: true }];
+eq('#406 one of two on can be turned off', [displayCanTurnOff(outsOn, 1), displayCanTurnOff(outsOn, 2)], [true, true]);
+eq('#406 one already off, or not there, can\'t', [displayCanTurnOff(outsOn, 3), displayCanTurnOff(outsOn, 9), displayCanTurnOff(null, 1)], [false, false, false]);
+eq('#406 the only one on can\'t', displayCanTurnOff([{ id: 1, active: true }, { id: 3, active: false }], 1), false);
+const mode1 = { conn: 1, w: 1920 }, mode2 = { conn: 1, w: 1280 };
+let ask = confirmWith(null, { conn: 2, off: 2 });
+eq('#406 turned off: it alone comes back', ask, { conn: 2, old: null, off: [2] });
+ask = confirmWith({ ...ask, left: 9 }, { conn: 1, old: mode1 });
+eq('#406 a mode changed meanwhile: both come back', ask, { conn: 1, old: mode1, off: [2] });
+eq('#406 a second mode: the first is the one to go back to', confirmWith(ask, { conn: 1, old: mode2 }), { conn: 1, old: mode1, off: [2] });
+eq('#406 the same display twice is once', confirmWith(ask, { conn: 2, off: 2 }).off, [2]);
+eq('#406 turned on by hand: the mode is still asked about', confirmWithout(ask, 2), { conn: 1, old: mode1, off: [] });
+eq('#406 and nothing is asked when nothing is left', [confirmWithout({ conn: 2, old: null, off: [2] }, 2), confirmWithout(null, 2)], [null, null]);
 
 console.log(`display-layout: ${n - bad}/${n} checks passed`);
 process.exit(bad ? 1 : 0);

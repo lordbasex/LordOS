@@ -49,8 +49,8 @@
     const fill = usual.bg;
     const clear = () => { const b = bars()[0]; return !!b && alpha(b.bg) === 0; };
     step('by default the bar has its fill', alpha(fill) > 0, String(alpha(fill)));
-    // the bar's own search button (Settings has a magnifier of its own in its search field)
-    const search = () => { for (const [raw, t] of P.texts) if (t === '⌕') { const id = P.parent.get(raw); const b = id && box(id); if (b && live(id) && b[1] < 28) return id; } return null; };
+    // the bar's own search button (Settings has a magnifier of its own in its search field), drawn: sdk/controls.jsx SearchGlyph's handle
+    const search = () => { for (const [handle, s] of P.styles) if (s.width === 6.4 && s.height === 1.7) { const id = P.parent.get(handle); const b = id && box(id); if (b && live(id) && b[1] < 28) return id; } return null; };
     const sx0 = search() ? box(search())[0] : -1;
     step('by default the search button shows', sx0 > 0);
     const m0 = marks().length;       // other thin lines the Dock draws, if any: the section's marks are counted over them

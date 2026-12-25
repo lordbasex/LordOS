@@ -69,8 +69,11 @@ await flush();
 // a bar is in view when its search glyph hangs from no node that is not laid out (display: none) and its strip isn't
 // slid out of its box
 const inView = (id) => { for (let n = id; n; n = parents.get(n)) { const st = styles.get(n) || {}; if (st.display === 'none' || (typeof st.top === 'number' && st.top <= -MENU_H)) return false; } return true; };
-const mounted = () => textNodes('⌕').length;
-const bars = () => textNodes('⌕').filter(inView).length;
+// the bar's magnifiers, drawn (sdk/controls.jsx SearchGlyph, #589): the box that holds the handle, 6.4 × 1.7
+const handles = () => [...styles].filter(([id, s]) => s.width === 6.4 && s.height === 1.7 && attached(id)).map(([id]) => id).sort((a, b) => a - b);
+const searchGlyphs = () => handles().map((id) => parents.get(id));
+const mounted = () => searchGlyphs().length;
+const bars = () => searchGlyphs().filter(inView).length;
 const down = async (x, y) => { globalThis.__lordEvent('down', 0, x, y, 0); await flush(); };
 const up = async (x, y) => { globalThis.__lordEvent('up', 0, x, y, 0); await flush(); };
 const DWELL = BAR_DWELL_MS;

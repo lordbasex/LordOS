@@ -193,6 +193,26 @@ function pickTiles(choices, value, rec, count) {
   return picks.sort((a, b) => a - b);
 }
 
+// #406: can this display be turned off (Settings → Displays, "Use this display")? Only while another one is on; lord-server
+// refuses it too (display_set_off), and lights it again by itself when nothing else is left.
+export function displayCanTurnOff(outputs, id) {
+  const on = (outputs || []).filter((o) => o && o.active);
+  return on.length > 1 && on.some((o) => o.id === id);
+}
+
+// What "Keep these display settings?" is about, with its 15 seconds: { conn, old, off }. old: the mode that comes back
+// (null: no mode changed); off: the displays just turned off, which come back on. A change made while it asks adds to it:
+// the first mode is the one to go back to, and every display turned off meanwhile is undone with it.
+export function confirmWith(prev, { conn, old = null, off = null }) {
+  return { conn, old: prev?.old || old, off: off == null ? prev?.off || [] : [...(prev?.off || []).filter((c) => c !== off), off] };
+}
+// one of them turned on again by hand: null when nothing is left to ask about
+export function confirmWithout(prev, on) {
+  if (!prev) return null;
+  const off = (prev.off || []).filter((c) => c !== on);
+  return prev.old || off.length ? { ...prev, off } : null;
+}
+
 // #242: Settings → Displays' "Use this scale on the login screen" for the display shown (cur: its connector and scale),
 // from lord.display.loginScale() (login: { connector, scale } | null). on: the login screen already uses exactly this
 // display's scale; other: the login screen's choice when it is another display or another scale (said in the hint);

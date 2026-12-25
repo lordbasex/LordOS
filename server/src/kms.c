@@ -158,6 +158,32 @@ void kms_outputs_free(KmsOutput *o, int n) {
     for (int i = 0; i < n; i++) { free(o[i].modes); free(o[i].edid); o[i].modes = NULL; o[i].edid = NULL; }
 }
 
+uint32_t kms_unused_crtc(const KmsOutput *o, int n, int i, const uint32_t *keep, int nkeep) {
+    if (!o[i].connected || !o[i].current_crtc) return 0;
+    for (int j = 0; j < nkeep; j++) {
+        if (keep[j] == o[i].id) return 0;
+        for (int k = 0; k < n; k++) if (o[k].id == keep[j] && o[k].current_crtc == o[i].current_crtc) return 0;
+    }
+    return o[i].current_crtc;
+}
+
+void kms_off_unused(int fd, const KmsOutput *o, int n, const uint32_t *keep, int nkeep) {
+    uint32_t crtcs[32];
+    struct drm_mode_card_res res = { .crtc_id_ptr = (uintptr_t)crtcs, .count_crtcs = 32 };
+    int read = 0;
+    for (int i = 0; i < n; i++) {
+        uint32_t crtc = kms_unused_crtc(o, n, i, keep, nkeep);
+        if (!crtc) continue;
+        if (!read++ && (xioctl(fd, DRM_IOCTL_MODE_GETRESOURCES, &res) || res.count_crtcs > 32)) return;
+        for (uint32_t j = 0; j < res.count_crtcs; j++) {
+            if (crtcs[j] != crtc || ((busy_crtcs | leased_crtcs) >> j & 1)) continue;
+            struct drm_mode_crtc off = { .crtc_id = crtc };
+            int r = xioctl(fd, DRM_IOCTL_MODE_SETCRTC, &off);
+            fprintf(stderr, "kms: connector %u was left lit and isn't used: %s\n", o[i].id, r ? strerror(errno) : "off");
+        }
+    }
+}
+
 /* CRTC id (and index) able to drive `conn`: the one it already has, else `prefer` if possible,
  * else the first free in possible_crtcs. CRTCs of other heads (busy_crtcs, except `mine`) are
  * skipped. 0 if none. */
