@@ -47,6 +47,7 @@
   "settings.removeDataDetail": "Android husimama, na programu zake na data yao hufutwa kabisa: haziwezi kwenda kwenye Tupio. Folda yako ya Android (~/Android) hubaki: unaweza kufuta faili zako zilizomo.",
   "settings.removeAllTitle": "Ondoa Android kabisa?",
   "settings.removeAllDetail": "Android husimama, programu zake na data yao hufutwa kabisa (haziwezi kwenda kwenye Tupio) na mfumo wa Android huondolewa kwenye kompyuta hii. Folda yako ya Android (~/Android) hubaki: unaweza kufuta faili zako zilizomo.",
+  "settings.removeOwn": "Kile ambacho programu zilihifadhi katika hifadhi ya Android pekee, nje ya ~/Android, kinafutwa pia.",
   "settings.cancel": "Ghairi",
   "settings.removed": "Android imeondolewa.",
   "settings.removing": "Inaondoa Android…",
@@ -284,5 +285,18 @@
   "err.tooOld": "Faili inayotolewa ni ya zamani kuliko inayoruhusiwa au iliyosakinishwa, kwa hiyo haitasakinishwa.",
   "err.otherOrigin": "Programu hii ilisakinishwa kutoka chanzo kingine na husasishwa kutoka huko tu. Iondoe kwanza ili uisakinishe kutoka hapa.",
   "phase.fetch": "Inapakua…",
-  "phase.check": "Inatafuta toleo la karibuni…"
+  "phase.check": "Inatafuta toleo la karibuni…",
+  "volume.use": "Hifadhi katika ~/Android",
+  "volume.hint": "Vipakuliwa, picha, video, muziki na hati ambazo programu za Android huhifadhi huenda moja kwa moja kwenye ~/Android, bila nakala. Programu za Android zinazoruhusiwa kuona faili zinaweza kusoma unachoweka hapo.",
+  "volume.title": "Android huhifadhi katika hifadhi yake yenyewe",
+  "volume.moving": "Inahamisha faili za Android hadi ~/Android: {percent}%",
+  "volume.off.mapfail": "Diski hii haiwezi kuiazima Android folda zake (folda za nyumbani zilizosimbwa au za mtandao haziwezi), kwa hiyo programu huhifadhi katika hifadhi ya Android yenyewe.",
+  "volume.off.group": "Kikundi cha akaunti yako kinatumiwa pia na akaunti nyingine kwenye kompyuta hii, kwa hiyo programu huhifadhi katika hifadhi ya Android yenyewe.",
+  "volume.off.space": "Hakuna nafasi ya kutosha kuhamisha faili za Android hadi ~/Android. Ongeza nafasi, kisha uanzishe Android tena.",
+  "volume.off.move": "Baadhi ya faili za Android hazikuweza kuhamishwa hadi ~/Android; bado ziko kwenye Android. Anzisha Android tena ili kujaribu mara nyingine.",
+  "volume.off.limit": "Kuna faili au folda nyingi mno za kukagua, kwa hiyo programu huhifadhi katika hifadhi ya Android yenyewe. Ondoa baadhi kutoka ~/Android, kisha uanzishe Android tena.",
+  "volume.off.refused": "Mojawapo ya folda katika ~/Android, kama vile Download, si folda yako ya kawaida, kwa hiyo programu huhifadhi katika hifadhi ya Android yenyewe.",
+  "volume.off.firstboot": "Hii ilikuwa mara ya kwanza Android kuanza. Kuanzia mara ijayo, programu huhifadhi katika ~/Android.",
+  "volume.off.lost": "Android ilijiwasha upya yenyewe, na kwa sasa programu huhifadhi katika hifadhi ya Android yenyewe. Simamisha Android na uianzishe tena: faili zake zitahamia ~/Android.",
+  "volume.off.gone": "Mojawapo ya folda ambamo programu za Android huhifadhi ilifutwa au kuhamishwa. Simamisha Android na uianzishe tena ili kuirudisha."
 }

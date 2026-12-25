@@ -46,6 +46,7 @@
   "settings.removeDataDetail": "Android dừng, các ứng dụng và dữ liệu của chúng bị xóa vĩnh viễn: không thể vào Thùng rác. Thư mục Android của bạn (~/Android) vẫn còn: bạn có thể xóa các tệp của mình trong đó.",
   "settings.removeAllTitle": "Gỡ Android hoàn toàn?",
   "settings.removeAllDetail": "Android dừng, các ứng dụng và dữ liệu của chúng bị xóa vĩnh viễn (không thể vào Thùng rác) và hệ thống Android bị gỡ khỏi máy tính này. Thư mục Android của bạn (~/Android) vẫn còn: bạn có thể xóa các tệp của mình trong đó.",
+  "settings.removeOwn": "Những gì ứng dụng chỉ lưu trong bộ nhớ riêng của Android, ngoài ~/Android, cũng bị xóa.",
   "settings.cancel": "Hủy",
   "settings.removed": "Đã gỡ Android.",
   "settings.removing": "Đang gỡ Android…",
@@ -283,5 +284,18 @@
   "err.tooOld": "Tệp được cung cấp cũ hơn tệp được phép hoặc đã cài, nên nó sẽ không được cài.",
   "err.otherOrigin": "Ứng dụng này được cài từ nguồn khác và chỉ cập nhật từ đó. Hãy gỡ nó trước để cài từ đây.",
   "phase.fetch": "Đang tải về…",
-  "phase.check": "Đang tìm phiên bản mới nhất…"
+  "phase.check": "Đang tìm phiên bản mới nhất…",
+  "volume.use": "Lưu vào ~/Android",
+  "volume.hint": "Tệp tải về, ảnh, video, nhạc và tài liệu mà ứng dụng Android lưu sẽ vào thẳng ~/Android, không tạo bản sao. Các ứng dụng Android được phép xem tệp có thể đọc những gì bạn đặt ở đó.",
+  "volume.title": "Android đang lưu vào bộ nhớ riêng",
+  "volume.moving": "Đang chuyển tệp của Android vào ~/Android: {percent}%",
+  "volume.off.mapfail": "Ổ đĩa này không thể cho Android mượn thư mục (thư mục nhà được mã hóa hoặc nằm trên mạng thì không thể), nên các ứng dụng lưu vào bộ nhớ riêng của Android.",
+  "volume.off.group": "Nhóm của tài khoản bạn được dùng chung với các tài khoản khác trên máy tính này, nên các ứng dụng lưu vào bộ nhớ riêng của Android.",
+  "volume.off.space": "Không đủ dung lượng trống để chuyển tệp của Android vào ~/Android. Hãy giải phóng dung lượng rồi khởi động lại Android.",
+  "volume.off.move": "Một số tệp của Android không chuyển được vào ~/Android; chúng vẫn còn trong Android. Hãy khởi động lại Android để thử lần nữa.",
+  "volume.off.limit": "Có quá nhiều tệp hoặc thư mục cần kiểm tra, nên các ứng dụng lưu vào bộ nhớ riêng của Android. Hãy chuyển bớt ra khỏi ~/Android rồi khởi động lại Android.",
+  "volume.off.refused": "Một trong các thư mục trong ~/Android, chẳng hạn Download, không phải là thư mục thông thường của bạn, nên các ứng dụng lưu vào bộ nhớ riêng của Android.",
+  "volume.off.firstboot": "Đây là lần đầu Android khởi động. Từ lần sau, các ứng dụng sẽ lưu vào ~/Android.",
+  "volume.off.lost": "Android đã tự khởi động lại và tạm thời các ứng dụng lưu vào bộ nhớ riêng của Android. Hãy dừng Android rồi khởi động lại: tệp của chúng sẽ chuyển vào ~/Android.",
+  "volume.off.gone": "Một trong các thư mục nơi ứng dụng Android lưu đã bị xóa hoặc di chuyển. Hãy dừng Android rồi khởi động lại để khôi phục."
 }

@@ -48,6 +48,7 @@
   "settings.removeDataDetail": "Android się zatrzyma, a jego aplikacje i ich dane zostaną skasowane na zawsze: nie mogą trafić do Kosza. Twój folder Android (~/Android) zostaje: możesz usunąć znajdujące się w nim swoje pliki.",
   "settings.removeAllTitle": "Usunąć Androida całkowicie?",
   "settings.removeAllDetail": "Android się zatrzyma, jego aplikacje i ich dane zostaną skasowane na zawsze (nie mogą trafić do Kosza), a system Android zostanie usunięty z tego komputera. Twój folder Android (~/Android) zostaje: możesz usunąć znajdujące się w nim swoje pliki.",
+  "settings.removeOwn": "Usuwane jest też to, co aplikacje zapisały tylko we własnej pamięci Androida, poza ~/Android.",
   "settings.cancel": "Anuluj",
   "settings.removed": "Android został usunięty.",
   "settings.removing": "Usuwanie Androida…",
@@ -285,5 +286,18 @@
   "err.tooOld": "Oferowany plik jest starszy niż dozwolony lub zainstalowany, więc nie zostanie zainstalowany.",
   "err.otherOrigin": "Ta aplikacja została zainstalowana z innego źródła i aktualizuje się tylko stamtąd. Najpierw ją usuń, aby zainstalować ją stąd.",
   "phase.fetch": "Pobieranie…",
-  "phase.check": "Szukanie najnowszej wersji…"
+  "phase.check": "Szukanie najnowszej wersji…",
+  "volume.use": "Zapisuj w ~/Android",
+  "volume.hint": "Pobrane pliki, zdjęcia, filmy, muzyka i dokumenty zapisywane przez aplikacje Androida trafiają prosto do ~/Android, bez kopii. Aplikacje Androida, które mogą widzieć pliki, mogą odczytać to, co tam umieścisz.",
+  "volume.title": "Android zapisuje we własnej pamięci",
+  "volume.moving": "Przenoszenie plików Androida do ~/Android: {percent}%",
+  "volume.off.mapfail": "Ten dysk nie może udostępnić swoich folderów Androidowi (zaszyfrowane i sieciowe foldery domowe nie mogą), więc aplikacje zapisują we własnej pamięci Androida.",
+  "volume.off.group": "Grupa Twojego konta jest wspólna z innymi kontami na tym komputerze, więc aplikacje zapisują we własnej pamięci Androida.",
+  "volume.off.space": "Za mało wolnego miejsca, aby przenieść pliki Androida do ~/Android. Zwolnij miejsce i uruchom Androida ponownie.",
+  "volume.off.move": "Niektórych plików Androida nie udało się przenieść do ~/Android; nadal są w Androidzie. Uruchom Androida ponownie, aby spróbować jeszcze raz.",
+  "volume.off.limit": "Jest zbyt wiele plików lub folderów do sprawdzenia, więc aplikacje zapisują we własnej pamięci Androida. Przenieś część z ~/Android w inne miejsce i uruchom Androida ponownie.",
+  "volume.off.refused": "Jeden z folderów w ~/Android, na przykład Download, nie jest Twoim zwykłym folderem, więc aplikacje zapisują we własnej pamięci Androida.",
+  "volume.off.firstboot": "To było pierwsze uruchomienie Androida. Od następnego aplikacje zapisują w ~/Android.",
+  "volume.off.lost": "Android sam się uruchomił ponownie i na razie aplikacje zapisują we własnej pamięci Androida. Zatrzymaj Androida i uruchom go ponownie: pliki trafią do ~/Android.",
+  "volume.off.gone": "Jeden z folderów, w których zapisują aplikacje Androida, został usunięty lub przeniesiony. Zatrzymaj Androida i uruchom go ponownie, aby go przywrócić."
 }

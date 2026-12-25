@@ -47,6 +47,7 @@
   "settings.removeDataDetail": "Az Android leáll, az alkalmazásai és azok adatai végleg törlődnek: nem kerülhetnek a Kukába. Az Android mappája (~/Android) megmarad: a benne lévő fájljait törölheti.",
   "settings.removeAllTitle": "Eltávolítja teljesen az Androidot?",
   "settings.removeAllDetail": "Az Android leáll, az alkalmazásai és azok adatai végleg törlődnek (nem kerülhetnek a Kukába), az Android rendszer pedig lekerül erről a számítógépről. Az Android mappája (~/Android) megmarad: a benne lévő fájljait törölheti.",
+  "settings.removeOwn": "Az is törlődik, amit az alkalmazások csak az Android saját tárhelyére, a ~/Android mappán kívülre mentettek.",
   "settings.cancel": "Mégse",
   "settings.removed": "Az Android eltávolítva.",
   "settings.removing": "Az Android eltávolítása…",
@@ -284,5 +285,18 @@
   "err.tooOld": "A felkínált fájl régebbi a megengedettnél vagy a telepítettnél, ezért nem lesz telepítve.",
   "err.otherOrigin": "Ez az alkalmazás egy másik forrásból lett telepítve, és csak onnan frissül. Ahhoz, hogy innen telepítsd, előbb távolítsd el.",
   "phase.fetch": "Letöltés…",
-  "phase.check": "A legújabb verzió keresése…"
+  "phase.check": "A legújabb verzió keresése…",
+  "volume.use": "Mentés ide: ~/Android",
+  "volume.hint": "Az Android-alkalmazások által mentett letöltések, fotók, videók, zenék és dokumentumok másolatok nélkül, egyenesen a ~/Android mappába kerülnek. A fájlok megtekintésére jogosult Android-alkalmazások el tudják olvasni, amit oda teszel.",
+  "volume.title": "Az Android a saját tárhelyére ment",
+  "volume.moving": "Az Android fájljainak áthelyezése ide: ~/Android, {percent}%",
+  "volume.off.mapfail": "Ez a lemez nem tudja kölcsönadni a mappáit az Androidnak (a titkosított és a hálózati saját mappák nem tudják), ezért az alkalmazások az Android saját tárhelyére mentenek.",
+  "volume.off.group": "A fiókod csoportján más fiókok is osztoznak ezen a számítógépen, ezért az alkalmazások az Android saját tárhelyére mentenek.",
+  "volume.off.space": "Nincs elég szabad hely az Android fájljainak áthelyezéséhez a ~/Android mappába. Szabadíts fel helyet, majd indítsd el újra az Androidot.",
+  "volume.off.move": "Az Android néhány fájlját nem sikerült áthelyezni a ~/Android mappába; ezek továbbra is az Androidban vannak. Az újabb próbához indítsd el újra az Androidot.",
+  "volume.off.limit": "Túl sok fájlt vagy mappát kellene ellenőrizni, ezért az alkalmazások az Android saját tárhelyére mentenek. Vegyél ki néhányat a ~/Android mappából, majd indítsd el újra az Androidot.",
+  "volume.off.refused": "A ~/Android egyik mappája, például a Download, nem a te szokásos mappád, ezért az alkalmazások az Android saját tárhelyére mentenek.",
+  "volume.off.firstboot": "Ez volt az Android első indítása. A következőtől az alkalmazások a ~/Android mappába mentenek.",
+  "volume.off.lost": "Az Android magától újraindult, és az alkalmazások egyelőre az Android saját tárhelyére mentenek. Állítsd le, majd indítsd el újra az Androidot: a fájljaik átkerülnek a ~/Android mappába.",
+  "volume.off.gone": "Az egyik mappát, ahová az Android-alkalmazások mentenek, törölték vagy áthelyezték. A visszaállításához állítsd le, majd indítsd el újra az Androidot."
 }

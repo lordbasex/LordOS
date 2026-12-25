@@ -47,6 +47,7 @@
   "settings.removeDataDetail": "Android s'atura i les seves apps i dades s'esborren per sempre: no poden anar a la Paperera. La teva carpeta Android (~/Android) es queda: pots esborrar els fitxers teus que hi hagi.",
   "settings.removeAllTitle": "Vols treure Android completament?",
   "settings.removeAllDetail": "Android s'atura, les seves apps i dades s'esborren per sempre (no poden anar a la Paperera) i el sistema Android es treu d'aquest ordinador. La teva carpeta Android (~/Android) es queda: pots esborrar els fitxers teus que hi hagi.",
+  "settings.removeOwn": "El que les aplicacions han desat només a l'emmagatzematge propi d'Android, fora de ~/Android, també se suprimeix.",
   "settings.cancel": "Cancel·la",
   "settings.removed": "S'ha tret Android.",
   "settings.removing": "S'està traient Android…",
@@ -284,5 +285,18 @@
   "err.tooOld": "El fitxer ofert és més antic que el permès o l'instal·lat, així que no s'instal·larà.",
   "err.otherOrigin": "Aquesta app es va instal·lar des d'un altre origen i només s'actualitza des d'allà. Elimina-la primer per instal·lar-la des d'aquí.",
   "phase.fetch": "S'està baixant…",
-  "phase.check": "S'està cercant la darrera versió…"
+  "phase.check": "S'està cercant la darrera versió…",
+  "volume.use": "Desa a ~/Android",
+  "volume.hint": "Les baixades, fotos, vídeos, música i documents que desen les aplicacions d'Android van directament a ~/Android, sense còpies. Les aplicacions d'Android amb permís per veure fitxers poden llegir el que hi posis.",
+  "volume.title": "Android desa al seu propi emmagatzematge",
+  "volume.moving": "S'estan movent els fitxers d'Android a ~/Android: {percent} %",
+  "volume.off.mapfail": "Aquest disc no pot deixar les seves carpetes a Android (les carpetes personals xifrades o de xarxa no poden), així que les aplicacions desen a l'emmagatzematge propi d'Android.",
+  "volume.off.group": "El grup del teu compte es comparteix amb altres comptes d'aquest ordinador, així que les aplicacions desen a l'emmagatzematge propi d'Android.",
+  "volume.off.space": "No hi ha prou espai lliure per moure els fitxers d'Android a ~/Android. Allibera espai i torna a iniciar Android.",
+  "volume.off.move": "Alguns fitxers d'Android no s'han pogut moure a ~/Android; continuen a Android. Torna a iniciar Android per provar-ho de nou.",
+  "volume.off.limit": "Hi ha massa fitxers o carpetes per revisar, així que les aplicacions desen a l'emmagatzematge propi d'Android. Treu-ne alguns de ~/Android i torna a iniciar Android.",
+  "volume.off.refused": "Una de les carpetes de ~/Android, com ara Download, no és una carpeta normal teva, així que les aplicacions desen a l'emmagatzematge propi d'Android.",
+  "volume.off.firstboot": "Aquest ha estat el primer inici d'Android. Les aplicacions desen a ~/Android a partir del proper.",
+  "volume.off.lost": "Android s'ha reiniciat sol i de moment les aplicacions desen a l'emmagatzematge propi d'Android. Atura Android i torna'l a iniciar: els fitxers passen a ~/Android.",
+  "volume.off.gone": "Una de les carpetes on desen les aplicacions d'Android s'ha suprimit o mogut. Atura Android i torna'l a iniciar per recuperar-la."
 }

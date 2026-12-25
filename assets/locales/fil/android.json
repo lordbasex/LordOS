@@ -47,6 +47,7 @@
   "settings.removeDataDetail": "Hihinto ang Android, at permanenteng buburahin ang mga app nito at ang data ng mga ito: hindi sila mapupunta sa Trash. Mananatili ang iyong Android folder (~/Android): puwede mong burahin ang mga file mo rito.",
   "settings.removeAllTitle": "Alisin nang buo ang Android?",
   "settings.removeAllDetail": "Hihinto ang Android, permanenteng buburahin ang mga app nito at ang data ng mga ito (hindi sila mapupunta sa Trash) at aalisin ang Android system sa computer na ito. Mananatili ang iyong Android folder (~/Android): puwede mong burahin ang mga file mo rito.",
+  "settings.removeOwn": "Made-delete din ang na-save ng mga app sa sariling storage lang ng Android, sa labas ng ~/Android.",
   "settings.cancel": "Kanselahin",
   "settings.removed": "Naalis na ang Android.",
   "settings.removing": "Inaalis ang Android…",
@@ -284,5 +285,18 @@
   "err.tooOld": "Mas luma ang inaalok na file kaysa sa pinapayagan o naka-install, kaya hindi ito i-install.",
   "err.otherOrigin": "Na-install ang app na ito mula sa ibang pinagmulan at doon lang ito nag-a-update. Alisin muna ito para i-install mula rito.",
   "phase.fetch": "Nagda-download…",
-  "phase.check": "Hinahanap ang pinakabagong bersyon…"
+  "phase.check": "Hinahanap ang pinakabagong bersyon…",
+  "volume.use": "I-save sa ~/Android",
+  "volume.hint": "Ang mga download, larawan, video, musika at dokumentong sine-save ng mga Android app ay diretsong napupunta sa ~/Android, walang kopya. Mababasa ng mga Android app na pinapayagang makakita ng mga file ang ilalagay mo roon.",
+  "volume.title": "Nagse-save ang Android sa sarili nitong storage",
+  "volume.moving": "Inililipat ang mga file ng Android sa ~/Android: {percent}%",
+  "volume.off.mapfail": "Hindi maipahihiram ng disk na ito ang mga folder nito sa Android (hindi ito kaya ng mga home folder na naka-encrypt o nasa network), kaya nagse-save ang mga app sa sariling storage ng Android.",
+  "volume.off.group": "Kabahagi ng iba pang account sa computer na ito ang grupo ng iyong account, kaya nagse-save ang mga app sa sariling storage ng Android.",
+  "volume.off.space": "Kulang ang libreng espasyo para mailipat ang mga file ng Android sa ~/Android. Magbakante ng espasyo, pagkatapos ay simulan muli ang Android.",
+  "volume.off.move": "May ilang file ng Android na hindi nailipat sa ~/Android; nasa Android pa rin ang mga ito. Simulan muli ang Android para subukan ulit.",
+  "volume.off.limit": "Masyadong maraming file o folder na susuriin, kaya nagse-save ang mga app sa sariling storage ng Android. Maglabas ng ilan mula sa ~/Android, pagkatapos ay simulan muli ang Android.",
+  "volume.off.refused": "Ang isa sa mga folder sa ~/Android, gaya ng Download, ay hindi karaniwang folder mo, kaya nagse-save ang mga app sa sariling storage ng Android.",
+  "volume.off.firstboot": "Ito ang unang pagsisimula ng Android. Mula sa susunod, magse-save ang mga app sa ~/Android.",
+  "volume.off.lost": "Kusang nag-restart ang Android, at sa ngayon ay nagse-save ang mga app sa sariling storage ng Android. Ihinto ang Android at simulan itong muli: lilipat ang mga file nila sa ~/Android.",
+  "volume.off.gone": "Na-delete o nailipat ang isa sa mga folder kung saan nagse-save ang mga Android app. Ihinto ang Android at simulan itong muli para maibalik ito."
 }

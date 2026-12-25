@@ -243,6 +243,8 @@ export function launchWait(w, st, now, limitMs = LAUNCH_READY_MS) {
   const t = Number(now) || 0;
   const a = st || {};
   if (a.running && !a.frozen && a.ready) return { w: s, verdict: 'ready' };
+  // its files are being moved to ~/Android before it starts: as long as that takes
+  if (a.running && volumeMoving(a.volume) !== null) { s.seen = true; s.goneAt = 0; s.since = t; return { w: s, verdict: 'wait' }; }
   // the start with the graphics card is being judged, or made again without it (androidsys.js): stopped now, not for good
   if (a.running || a.switching) { s.seen = true; s.goneAt = 0; }
   else if (s.seen) {
@@ -370,6 +372,36 @@ export function sharedNotice(prev, cur) {
   return { key: `android.shared.off.${why}` };
 }
 
+// ---- the folders Android apps save in are ~/Android's (lord.android.state().volume, lord-droid's state file) ----
+// 'on'; 'moving 0'…'moving 99' (what Android had in its own folders goes to ~/Android before it starts, in per cent);
+// 'off <why>': Android's own folders, as before, and why; '' for anything else (stopped, an older lord-droid).
+// choice: the person's switch. firstboot: Android's first start. mapfail: that disk (an encrypted or network home).
+// group: the person's group is shared with other accounts. space, move: the move didn't finish. limit, refused: as the
+// ~/Android bind's. lost, gone: it went away while Android runs (its services restarted; the folder was deleted).
+export const VOLUME_OFF = ['choice', 'firstboot', 'mapfail', 'group', 'space', 'move', 'limit', 'refused', 'lost', 'gone'];
+export const volumeOffWhy = (v) => { const m = /^off ([a-z]+)$/.exec(typeof v === 'string' ? v : ''); return m && VOLUME_OFF.includes(m[1]) ? m[1] : ''; };
+export const volumeMoving = (v) => { const m = /^moving (\d|[1-9]\d)$/.exec(typeof v === 'string' ? v : ''); return m ? Number(m[1]) : null; };
+export const androidVolumeOf = (v) => (v === 'on' || volumeOffWhy(v) || volumeMoving(v) !== null ? v : '');
+// The notice when it goes from prev to cur, once per reason. None when the whole ~/Android isn't shared (sharedNotice
+// tells that one: a bind lost or refused takes both), nor for what is so by design (the switch, the first start).
+export function volumeNotice(prev, cur, shared) {
+  const why = volumeOffWhy(cur);
+  if (!why || volumeOffWhy(prev) === why || why === 'choice' || why === 'firstboot' || sharedOffWhy(shared)) return null;
+  return { key: `android.volume.off.${why}`, title: 'android.volume.title' };
+}
+// What Settings says under the switch: { moving: % } | { key } | null. on: the person's switch
+export function volumeNote({ st, on } = {}) {
+  const a = st || {}, moving = a.running ? volumeMoving(a.volume) : null, why = a.running ? volumeOffWhy(a.volume) : '';
+  if (moving !== null) return { moving };
+  return on && why && why !== 'choice' ? { key: `android.volume.off.${why}` } : null;
+}
+// The switch says something else than the Android that runs: it applies at the next start
+export function volumeRestartNeeded({ st, on } = {}) {
+  const a = st || {}, why = volumeOffWhy(a.volume);
+  if (!a.running || !a.volume || volumeMoving(a.volume) !== null) return false;
+  return on ? why === 'choice' : a.volume === 'on';
+}
+
 // ---- whether Android has a network (lord.android.state().net, lord-droid's state file) ----
 // 'on', 'starting', 'off' (its network process ended: none until Android's next start), '' for anything else (stopped, or
 // an older lord-droid). Android's own piece only: a computer that is offline or the firewall leave it 'on'.
@@ -417,12 +449,13 @@ export const freezeOrdered = (since, now) => Number(since) > 0 && Number(now) - 
 // the time zone, once. A root helper older than this bundle (the session's lord-server started before an update, a
 // bundle loaded after it) knows only "" and "mic=on" and would refuse every start until the next login; Android then
 // starts in the language it had (lord.android.applySettings sets them once it is up). null: no
-// second try (another error, or nothing to leave out).
+// second try (another error, or nothing to leave out). "volume=on" the same (2026-12-25): that helper starts Android with
+// its own folders.
 export function startRetryArg(arg, err) {
   const code = err && typeof err === 'object' ? String(err.code || err.message || '') : String(err || '');
   if (code !== 'admin.invalidArgument') return null;
   const words = String(arg || '').split(' ').filter(Boolean);
-  const kept = words.filter((w) => !w.startsWith('locale=') && !w.startsWith('tz='));
+  const kept = words.filter((w) => !w.startsWith('locale=') && !w.startsWith('tz=') && !w.startsWith('volume='));
   return kept.length === words.length ? null : kept.join(' ');
 }
 
@@ -433,13 +466,15 @@ export function startRetryArg(arg, err) {
 // grammar takes (androidSettingsOf left the others out); the root side checks them again and passes them only to a
 // lord-droid that knows the options. The microphone is never in it (2026-12-21, Claude Security F1): root reads the
 // person's saved choice (android-mic) itself and refuses "mic=on". gpu: the render node Android draws on ("renderD129",
-// androidgpumodel.js gpuPlan), as "gpu=renderD129"; none: the processor.
-export function startArgOf({ set, gpu } = {}) {
+// androidgpumodel.js gpuPlan), as "gpu=renderD129"; none: the processor. volume: the folders apps save in are
+// ~/Android's (the person's switch), as "volume=on"; passed only to a lord-droid that can.
+export function startArgOf({ set, gpu, volume } = {}) {
   const words = [];
   if (androidRenderOk(gpu)) words.push(`gpu=${gpu}`);
   const s = set && typeof set === 'object' ? set : {};
   if (typeof s.locale === 'string' && s.locale && androidLocaleTagOk(s.locale)) words.push(`locale=${s.locale}`);
   if (typeof s.tz === 'string' && TZ_RE.test(s.tz) && s.tz.length <= 64) words.push(`tz=${s.tz}`);
+  if (volume === true) words.push('volume=on');
   return words.join(' ');
 }
 

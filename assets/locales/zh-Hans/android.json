@@ -46,6 +46,7 @@
   "settings.removeDataDetail": "Android 将停止，其应用及数据将被永久删除：无法移到废纸篓。你的 Android 文件夹（~/Android）会保留：你可以删除其中你自己的文件。",
   "settings.removeAllTitle": "完全移除 Android？",
   "settings.removeAllDetail": "Android 将停止，其应用及数据将被永久删除（无法移到废纸篓），并从这台电脑上移除 Android 系统。你的 Android 文件夹（~/Android）会保留：你可以删除其中你自己的文件。",
+  "settings.removeOwn": "应用仅保存在 Android 自己的存储空间中、不在 ~/Android 里的内容也会被删除。",
   "settings.cancel": "取消",
   "settings.removed": "已移除 Android。",
   "settings.removing": "正在移除 Android…",
@@ -283,5 +284,18 @@
   "err.tooOld": "提供的文件比允许的或已安装的版本旧，因此不会安装。",
   "err.otherOrigin": "此应用是从其他来源安装的，只能从那里更新。要从这里安装，请先将其移除。",
   "phase.fetch": "正在下载…",
-  "phase.check": "正在查找最新版本…"
+  "phase.check": "正在查找最新版本…",
+  "volume.use": "保存到 ~/Android",
+  "volume.hint": "Android 应用保存的下载、照片、视频、音乐和文稿会直接进入 ~/Android，不产生副本。获准查看文件的 Android 应用可以读取你放在那里的内容。",
+  "volume.title": "Android 正保存到自己的存储空间",
+  "volume.moving": "正在将 Android 的文件移到 ~/Android：{percent}%",
+  "volume.off.mapfail": "此磁盘无法将文件夹借给 Android（加密或网络上的个人文件夹不支持），因此应用会保存到 Android 自己的存储空间。",
+  "volume.off.group": "你的账户所在的组与这台电脑上的其他账户共用，因此应用会保存到 Android 自己的存储空间。",
+  "volume.off.space": "可用空间不足，无法将 Android 的文件移到 ~/Android。请腾出一些空间，然后重新启动 Android。",
+  "volume.off.move": "Android 的部分文件无法移到 ~/Android，它们仍在 Android 中。请重新启动 Android 以再试一次。",
+  "volume.off.limit": "需要检查的文件或文件夹过多，因此应用会保存到 Android 自己的存储空间。请将一部分移出 ~/Android，然后重新启动 Android。",
+  "volume.off.refused": "~/Android 中的某个文件夹（例如 Download）不是属于你的普通文件夹，因此应用会保存到 Android 自己的存储空间。",
+  "volume.off.firstboot": "这是 Android 首次启动。从下次启动起，应用会保存到 ~/Android。",
+  "volume.off.lost": "Android 自行重新启动了，目前应用保存到 Android 自己的存储空间。请停止 Android 再重新启动：这些文件会移到 ~/Android。",
+  "volume.off.gone": "Android 应用用来保存的某个文件夹已被删除或移走。请停止 Android 再重新启动以恢复它。"
 }

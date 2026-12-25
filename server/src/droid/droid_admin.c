@@ -87,7 +87,7 @@ int droida_tz_ok(const char *s) {
 
 static int start_parse(const char *arg, size_t len, DroidaStart *st) {
     if (!arg || memchr(arg, 0, len)) return -1;
-    /* at most three words, one space between them, each once: gpu=renderD<n>, locale=<tag>, tz=<Area/City>. The
+    /* at most four words, one space between them, each once: gpu=renderD<n>, locale=<tag>, tz=<Area/City>, volume=on. The
      * microphone is never an argument (2026-12-21, Claude Security F1): android-start reads root's saved choice
      * (android-mic, DROIDA_VAR/.<uid>.mic) itself, as microG's */
     int seen_gpu = 0, seen_loc = 0, seen_tz = 0;
@@ -113,7 +113,8 @@ static int start_parse(const char *arg, size_t len, DroidaStart *st) {
             st->tz[n - 3] = 0;
             if (!droida_tz_ok(st->tz)) return -1;
             seen_tz = 1;
-        } else return -1;
+        } else if (n == 9 && !memcmp(arg + i, "volume=on", 9) && !st->volume) st->volume = 1;
+        else return -1;
         if (e < len && e + 1 == len) return -1;
         i = e < len ? e + 1 : e;
     }
@@ -287,6 +288,28 @@ const char *droida_net_parse(const char *state, size_t len, char out[16]) {
     return out;
 }
 
+const char *droida_volume_parse(const char *state, size_t len, char out[24]) {
+    static const char *const ok[] = { "on", "off choice", "off firstboot", "off limit", "off refused", "off mapfail", "off group",
+                                      "off space", "off move", "off lost", "off gone" };
+    size_t vl = 0;
+    const char *v = state_value(state, len, "volume", &vl);
+    out[0] = 0;
+    if (!v || vl >= 24) return out;
+    int take = vl > 7 && vl <= 9 && !memcmp(v, "moving ", 7) && (vl == 8 || v[7] != '0');
+    for (size_t k = 7; take && k < vl; k++) if (v[k] < '0' || v[k] > '9') take = 0;
+    for (size_t k = 0; !take && k < sizeof ok / sizeof ok[0]; k++) take = strlen(ok[k]) == vl && !memcmp(v, ok[k], vl);
+    if (take) { memcpy(out, v, vl); out[vl] = 0; }
+    return out;
+}
+
+int droida_volume_path(const char *home, const char *real) {
+    static const char *const names[] = { "Download", "Pictures", "DCIM", "Movies", "Music", "Documents", "Recordings" };
+    size_t hl = home ? strlen(home) : 0;
+    if (!hl || !real || strncmp(real, home, hl) || strncmp(real + hl, "/Android/", 9)) return 0;
+    for (size_t k = 0; k < sizeof names / sizeof names[0]; k++) if (!strcmp(real + hl + 9, names[k])) return 1;
+    return 0;
+}
+
 int droida_launchfail_parse(const char *state, size_t len, char *pkg, size_t pn, long long *at) {
     if (pkg && pn) pkg[0] = 0;
     if (at) *at = 0;
@@ -372,6 +395,12 @@ const char *droida_net(uid_t uid, char out[16]) {
     char buf[4096];
     ssize_t k = state_read(uid, buf, sizeof buf);
     return droida_net_parse(buf, k > 0 ? (size_t)k : 0, out);
+}
+
+const char *droida_volume(uid_t uid, char out[24]) {
+    char buf[4096];
+    int k = state_read(uid, buf, sizeof buf);
+    return droida_volume_parse(buf, k > 0 ? (size_t)k : 0, out);
 }
 
 int droida_launchfail(uid_t uid, char *pkg, size_t pn, long long *at) {
@@ -524,6 +553,7 @@ static int lord_droid(const char *verb, uid_t uid, const DroidaStart *st, int mi
             if (st->locale[0]) { argv[k++] = "--locale"; argv[k++] = st->locale; }
             if (st->tz[0]) { argv[k++] = "--tz"; argv[k++] = st->tz; }
         }
+        if (st && st->volume && droida_prog_cap(DROIDA_PROG, DROIDA_VOLUME_WORD)) argv[k++] = "--volume";
     }
     argv[k++] = u;
     argv[k] = NULL;

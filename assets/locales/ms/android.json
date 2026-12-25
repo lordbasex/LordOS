@@ -46,6 +46,7 @@
   "settings.removeDataDetail": "Android berhenti, dan aplnya serta datanya dipadam terus: tidak boleh masuk ke Tong Sampah. Folder Android anda (~/Android) kekal: anda boleh memadam fail anda di dalamnya.",
   "settings.removeAllTitle": "Buang Android sepenuhnya?",
   "settings.removeAllDetail": "Android berhenti, aplnya dan datanya dipadam terus (tidak boleh masuk ke Tong Sampah) dan sistem Android dibuang dari komputer ini. Folder Android anda (~/Android) kekal: anda boleh memadam fail anda di dalamnya.",
+  "settings.removeOwn": "Apa yang disimpan oleh app hanya dalam storan Android sendiri, di luar ~/Android, juga dipadam.",
   "settings.cancel": "Batal",
   "settings.removed": "Android telah dibuang.",
   "settings.removing": "Membuang Android…",
@@ -283,5 +284,18 @@
   "err.tooOld": "Fail yang ditawarkan lebih lama daripada yang dibenarkan atau yang dipasang, jadi ia tidak akan dipasang.",
   "err.otherOrigin": "Apl ini dipasang daripada sumber lain dan hanya dikemas kini dari sana. Buang dahulu untuk memasangnya dari sini.",
   "phase.fetch": "Memuat turun…",
-  "phase.check": "Mencari versi terkini…"
+  "phase.check": "Mencari versi terkini…",
+  "volume.use": "Simpan dalam ~/Android",
+  "volume.hint": "Muat turun, foto, video, muzik dan dokumen yang disimpan oleh app Android terus masuk ke ~/Android, tanpa salinan. App Android yang dibenarkan melihat fail boleh membaca apa yang anda letakkan di situ.",
+  "volume.title": "Android menyimpan dalam storannya sendiri",
+  "volume.moving": "Memindahkan fail Android ke ~/Android: {percent}%",
+  "volume.off.mapfail": "Cakera ini tidak boleh meminjamkan foldernya kepada Android (folder rumah yang disulitkan dan dalam rangkaian tidak boleh), jadi app menyimpan dalam storan Android sendiri.",
+  "volume.off.group": "Kumpulan akaun anda dikongsi dengan akaun lain pada komputer ini, jadi app menyimpan dalam storan Android sendiri.",
+  "volume.off.space": "Ruang kosong tidak mencukupi untuk memindahkan fail Android ke ~/Android. Kosongkan sedikit ruang, kemudian mulakan Android semula.",
+  "volume.off.move": "Sesetengah fail Android tidak dapat dipindahkan ke ~/Android; fail itu masih dalam Android. Mulakan Android semula untuk mencuba sekali lagi.",
+  "volume.off.limit": "Terlalu banyak fail atau folder untuk diperiksa, jadi app menyimpan dalam storan Android sendiri. Keluarkan sebahagian daripada ~/Android, kemudian mulakan Android semula.",
+  "volume.off.refused": "Salah satu folder dalam ~/Android, seperti Download, bukan folder biasa anda, jadi app menyimpan dalam storan Android sendiri.",
+  "volume.off.firstboot": "Ini kali pertama Android dimulakan. Mulai kali seterusnya, app menyimpan dalam ~/Android.",
+  "volume.off.lost": "Android bermula semula sendiri, dan buat masa ini app menyimpan dalam storan Android sendiri. Hentikan Android dan mulakannya semula: fail itu berpindah ke ~/Android.",
+  "volume.off.gone": "Salah satu folder tempat app Android menyimpan telah dipadam atau dipindahkan. Hentikan Android dan mulakannya semula untuk mengembalikannya."
 }

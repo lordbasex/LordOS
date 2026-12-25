@@ -47,6 +47,7 @@
   "settings.removeDataDetail": "Android pysäytetään ja sen sovellukset tietoineen poistetaan pysyvästi: ne eivät voi mennä roskakoriin. Android-kansiosi (~/Android) säilyy: voit poistaa siinä olevat omat tiedostosi.",
   "settings.removeAllTitle": "Poistetaanko Android kokonaan?",
   "settings.removeAllDetail": "Android pysäytetään, sen sovellukset tietoineen poistetaan pysyvästi (ne eivät voi mennä roskakoriin) ja Android-järjestelmä poistetaan tältä tietokoneelta. Android-kansiosi (~/Android) säilyy: voit poistaa siinä olevat omat tiedostosi.",
+  "settings.removeOwn": "Myös se, minkä apit ovat tallentaneet vain Androidin omaan tallennustilaan, kansion ~/Android ulkopuolelle, poistetaan.",
   "settings.cancel": "Peruuta",
   "settings.removed": "Android poistettiin.",
   "settings.removing": "Poistetaan Androidia…",
@@ -284,5 +285,18 @@
   "err.tooOld": "Tarjottu tiedosto on vanhempi kuin sallittu tai asennettu, joten sitä ei asenneta.",
   "err.otherOrigin": "Tämä sovellus asennettiin toisesta lähteestä, ja se päivittyy vain sieltä. Poista se ensin, jos haluat asentaa sen täältä.",
   "phase.fetch": "Ladataan…",
-  "phase.check": "Etsitään uusinta versiota…"
+  "phase.check": "Etsitään uusinta versiota…",
+  "volume.use": "Tallenna kansioon ~/Android",
+  "volume.hint": "Android-appien tallentamat lataukset, kuvat, videot, musiikki ja dokumentit menevät suoraan kansioon ~/Android ilman kopioita. Android-apit, jotka saavat nähdä tiedostoja, voivat lukea sinne laittamasi tiedostot.",
+  "volume.title": "Android tallentaa omaan tallennustilaansa",
+  "volume.moving": "Siirretään Androidin tiedostoja kansioon ~/Android: {percent} %",
+  "volume.off.mapfail": "Tämä levy ei voi lainata kansioitaan Androidille (salatut ja verkossa olevat kotikansiot eivät voi), joten apit tallentavat Androidin omaan tallennustilaan.",
+  "volume.off.group": "Tilisi ryhmä on yhteinen muiden tämän tietokoneen tilien kanssa, joten apit tallentavat Androidin omaan tallennustilaan.",
+  "volume.off.space": "Vapaata tilaa ei ole tarpeeksi Androidin tiedostojen siirtämiseen kansioon ~/Android. Vapauta tilaa ja käynnistä sitten Android uudelleen.",
+  "volume.off.move": "Joitakin Androidin tiedostoja ei voitu siirtää kansioon ~/Android; ne ovat yhä Androidissa. Yritä uudelleen käynnistämällä Android uudelleen.",
+  "volume.off.limit": "Tarkistettavia tiedostoja tai kansioita on liikaa, joten apit tallentavat Androidin omaan tallennustilaan. Siirrä osa pois kansiosta ~/Android ja käynnistä sitten Android uudelleen.",
+  "volume.off.refused": "Yksi kansion ~/Android kansioista, kuten Download, ei ole tavallinen oma kansiosi, joten apit tallentavat Androidin omaan tallennustilaan.",
+  "volume.off.firstboot": "Tämä oli Androidin ensimmäinen käynnistys. Seuraavasta alkaen apit tallentavat kansioon ~/Android.",
+  "volume.off.lost": "Android käynnistyi itsestään uudelleen, ja toistaiseksi apit tallentavat Androidin omaan tallennustilaan. Pysäytä Android ja käynnistä se uudelleen: tiedostot siirtyvät kansioon ~/Android.",
+  "volume.off.gone": "Yksi kansioista, joihin Android-apit tallentavat, on poistettu tai siirretty. Palauta se pysäyttämällä Android ja käynnistämällä se uudelleen."
 }

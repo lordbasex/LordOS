@@ -6,6 +6,8 @@
 // shared folder ~/Android, the space it takes and "Remove Android": its data deleted (it can't go to the Trash: it
 // belongs to Android's own users), and for an administrator the images too. The person's ~/Android folder stays, and
 // the dialog says so: it holds the protected ~/Android/From LordOS (fsops_protected), so it can't be moved.
+// "Save in ~/Android" (2026-12-25, docs/ANDROID.md): the folders apps save in (Download, Pictures…) are the ones of
+// ~/Android; person-only like the microphone, for the next start, with why when it couldn't be.
 // Every switch here is the person's: lord.admin.request is refused to an AI agent's input, and the page is person-only.
 // Graphics (docs/ANDROID-GPU.md): the graphics card (the default) or the processor, which one Android draws with now, why
 // the card isn't used when it isn't, and trying again a card that didn't work.
@@ -15,7 +17,7 @@
 import {
   View, Text, useLocale, useTheme, useStore, Button, Toggle, ConfirmDialog, WindowSheet, errorText, wm, spacing, typeScale,
   admin, useSettings, fs, useLauncherApps, launchApp, direction, formatBytes, useSystemInfo,
-  androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, androidTurnOnSize, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
+  androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, androidTurnOnSize, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, setAndroidVolume, androidVolumeNote, androidVolumeRestart, androidPrefs, setAndroidPrefs,
   ANDROID_IDLE_CHOICES, androidVersionLabel, microgAvailable, setMicrog, microgLeftoversNow, restartAndroid,
   androidNetRow, androidGpuPlan, setAndroidGpu, retryAndroidGpu, gpuInUse, gpuNote, gpuRestartNeeded,
 } from '@lordos/sdk';
@@ -36,7 +38,7 @@ export function AndroidSettings() {
   const st = useStore(androidSys);
   const prefs = androidPrefs(s);
   const [step, setStep] = useState(null);
-  const [msg, setMsg] = useState(null);          // { ok, text, at }: said by the control it answers ('top' | 'apps' | 'mic' | 'gpu' | 'storage')
+  const [msg, setMsg] = useState(null);          // { ok, text, at }: said by the control it answers ('top' | 'apps' | 'mic' | 'gpu' | 'shared' | 'storage')
   const [ask, setAsk] = useState(null);          // 'data' | 'all' | 'microgOn' | 'microgOff' while the confirmation shows
   const [mgStep, setMgStep] = useState(null);
   const [mgMsg, setMgMsg] = useState(null);      // the switch's outcome, said in its own card (QA: failures were silent)
@@ -123,11 +125,14 @@ export function AndroidSettings() {
   const net = androidNetRow(st);
   const netText = net === 'on' ? tr('network.status.connected') : net === 'starting' ? tr('android.settings.starting') : net === 'offline' ? tr('cloud.state.offline')
     : net === 'blocked' ? tr('android.net.state.blocked') : tr('android.net.state.off');
+  const volNote = androidVolumeNote({ st, on: prefs.volume });
+  const volText = !volNote ? '' : volNote.key ? tr(volNote.key) : tr('android.volume.moving', { percent: String(volNote.moving) });
+  const volRestart = androidVolumeRestart({ st, on: prefs.volume });
   const ver = androidVersionLabel(st.version);
   const versionText = ver ? tr(ver.key, ver.vars) : '—';
   // An answer is drawn beside what was pressed: at the page's end, "Nothing was removed" was below the fold (QA 0.8.10.3
   // R10). A place that is gone (Android removed) says it at the top.
-  const places = { apps: on, mic: on, gpu: on, storage: st.installed || st.images };
+  const places = { apps: on, mic: on, gpu: on, shared: on, storage: st.installed || st.images };
   const msgAt = msg ? (places[msg.at] ? msg.at : 'top') : '';
   const answer = (at) => (msgAt === at ? <View key={`msg-${at}`} style={{ paddingVertical: at === 'top' ? 0 : spacing.s }}><Message msg={msg} /></View> : null);
 
@@ -277,8 +282,19 @@ export function AndroidSettings() {
           <ValueRow label={tr('android.settings.sharedFolder')}>
             <Text style={{ fontSize: typeScale.body, color: th.textDim, ...pathStyle() }}>{shared ? '~/Android' : '—'}</Text>
           </ValueRow>
+          {/* the person's at every Hands level, as the microphone: it widens what Android apps read */}
+          {st.volumeSupported ? (
+            <SettingRow label={tr('android.volume.use')} hint={tr('android.volume.hint')} handsFinal>
+              <Toggle small handsDeny="never" on={prefs.volume} onChange={(v) => setAndroidVolume(v).catch((e) => setMsg({ ok: false, text: errorText(e), at: 'shared' }))} />
+            </SettingRow>
+          ) : null}
+          {st.volumeSupported && volText ? <Note>{volText}</Note> : null}
+          {st.volumeSupported && volRestart ? <Note>{tr('android.gpu.next')}</Note> : null}
+          {answer('shared')}
           <Actions style={{ paddingVertical: spacing.s }}>
             <Button small label={tr('android.settings.openShared')} disabled={!shared} onClick={openShared} />
+            {st.volumeSupported && volRestart ? <Button small label={tr('android.microg.restart')} disabled={busy}
+              onClick={() => { setMsg(null); restartAndroid().catch((e) => setMsg({ ok: false, text: errorText(e), at: 'shared' })); }} /> : null}
           </Actions>
         </Section>
       ) : null}
@@ -304,7 +320,7 @@ export function AndroidSettings() {
       {ask === 'data' || ask === 'all' ? (
         <WindowSheet>{(area) => (
           <ConfirmDialog area={area} destructive title={tr(ask === 'all' ? 'android.settings.removeAllTitle' : 'android.settings.removeDataTitle')}
-            detail={tr(ask === 'all' ? 'android.settings.removeAllDetail' : 'android.settings.removeDataDetail')}
+            detail={`${tr(ask === 'all' ? 'android.settings.removeAllDetail' : 'android.settings.removeDataDetail')}\n\n${tr('android.settings.removeOwn')}`}
             okLabel={tr(ask === 'all' ? 'android.settings.removeAll' : 'android.settings.removeData')} cancelLabel={tr('android.settings.cancel')}
             onOk={remove} onCancel={() => setAsk(null)} />
         )}</WindowSheet>

@@ -47,6 +47,7 @@
   "settings.removeDataDetail": "Android stoppas och dess appar och data raderas för gott: de kan inte hamna i papperskorgen. Din Android-mapp (~/Android) blir kvar: du kan radera dina filer i den.",
   "settings.removeAllTitle": "Ta bort Android helt?",
   "settings.removeAllDetail": "Android stoppas, dess appar och data raderas för gott (de kan inte hamna i papperskorgen) och Android-systemet tas bort från datorn. Din Android-mapp (~/Android) blir kvar: du kan radera dina filer i den.",
+  "settings.removeOwn": "Det som appar har sparat enbart i Androids eget lagringsutrymme, utanför ~/Android, raderas också.",
   "settings.cancel": "Avbryt",
   "settings.removed": "Android togs bort.",
   "settings.removing": "Tar bort Android…",
@@ -284,5 +285,18 @@
   "err.tooOld": "Den erbjudna filen är äldre än den tillåtna eller installerade, så den installeras inte.",
   "err.otherOrigin": "Den här appen installerades från en annan källa och uppdateras bara därifrån. Ta bort den först för att installera den härifrån.",
   "phase.fetch": "Hämtar…",
-  "phase.check": "Letar efter den senaste versionen…"
+  "phase.check": "Letar efter den senaste versionen…",
+  "volume.use": "Spara i ~/Android",
+  "volume.hint": "Hämtningar, bilder, videor, musik och dokument som Android-appar sparar hamnar direkt i ~/Android, utan kopior. Android-appar som får se filer kan läsa det du lägger där.",
+  "volume.title": "Android sparar i sitt eget lagringsutrymme",
+  "volume.moving": "Flyttar Androids filer till ~/Android: {percent} %",
+  "volume.off.mapfail": "Den här disken kan inte låna ut sina mappar till Android (krypterade hemmappar och hemmappar på nätverket kan inte det), så appar sparar i Androids eget lagringsutrymme.",
+  "volume.off.group": "Ditt kontos grupp delas med andra konton på den här datorn, så appar sparar i Androids eget lagringsutrymme.",
+  "volume.off.space": "Det finns inte tillräckligt med ledigt utrymme för att flytta Androids filer till ~/Android. Frigör utrymme och starta sedan Android igen.",
+  "volume.off.move": "Några av Androids filer kunde inte flyttas till ~/Android; de finns kvar i Android. Starta Android igen för att försöka på nytt.",
+  "volume.off.limit": "Det finns för många filer eller mappar att kontrollera, så appar sparar i Androids eget lagringsutrymme. Flytta ut några från ~/Android och starta sedan Android igen.",
+  "volume.off.refused": "En av mapparna i ~/Android, till exempel Download, är inte en vanlig mapp som är din, så appar sparar i Androids eget lagringsutrymme.",
+  "volume.off.firstboot": "Det här var Androids första start. Från och med nästa sparar appar i ~/Android.",
+  "volume.off.lost": "Android startade om av sig självt och tills vidare sparar appar i Androids eget lagringsutrymme. Stoppa Android och starta det igen: filerna flyttas till ~/Android.",
+  "volume.off.gone": "En av mapparna där Android-appar sparar har raderats eller flyttats. Stoppa Android och starta det igen för att få tillbaka den."
 }

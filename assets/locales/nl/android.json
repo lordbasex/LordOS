@@ -47,6 +47,7 @@
   "settings.removeDataDetail": "Android stopt en de apps en hun gegevens worden definitief gewist: ze kunnen niet naar de prullenbak. Je Android-map (~/Android) blijft staan: je kunt je bestanden erin verwijderen.",
   "settings.removeAllTitle": "Android volledig verwijderen?",
   "settings.removeAllDetail": "Android stopt, de apps en hun gegevens worden definitief gewist (ze kunnen niet naar de prullenbak) en het Android-systeem wordt van deze computer verwijderd. Je Android-map (~/Android) blijft staan: je kunt je bestanden erin verwijderen.",
+  "settings.removeOwn": "Wat apps alleen in de eigen opslag van Android hebben bewaard, buiten ~/Android, wordt ook verwijderd.",
   "settings.cancel": "Annuleren",
   "settings.removed": "Android is verwijderd.",
   "settings.removing": "Android verwijderen…",
@@ -284,5 +285,18 @@
   "err.tooOld": "Het aangeboden bestand is ouder dan het toegestane of geïnstalleerde, dus het wordt niet geïnstalleerd.",
   "err.otherOrigin": "Deze app is vanuit een andere bron geïnstalleerd en wordt alleen daarvandaan bijgewerkt. Verwijder hem eerst om hem hiervandaan te installeren.",
   "phase.fetch": "Downloaden…",
-  "phase.check": "Nieuwste versie zoeken…"
+  "phase.check": "Nieuwste versie zoeken…",
+  "volume.use": "Bewaren in ~/Android",
+  "volume.hint": "Downloads, foto's, video's, muziek en documenten die Android-apps bewaren, gaan rechtstreeks naar ~/Android, zonder kopieën. Android-apps die bestanden mogen zien, kunnen lezen wat je daar neerzet.",
+  "volume.title": "Android bewaart in de eigen opslag",
+  "volume.moving": "Android-bestanden worden verplaatst naar ~/Android: {percent}%",
+  "volume.off.mapfail": "Deze schijf kan zijn mappen niet uitlenen aan Android (versleutelde thuismappen en die op het netwerk kunnen dat niet), dus apps bewaren in de eigen opslag van Android.",
+  "volume.off.group": "De groep van je account wordt gedeeld met andere accounts op deze computer, dus apps bewaren in de eigen opslag van Android.",
+  "volume.off.space": "Er is niet genoeg vrije ruimte om de Android-bestanden naar ~/Android te verplaatsen. Maak ruimte vrij en start Android opnieuw.",
+  "volume.off.move": "Sommige Android-bestanden konden niet naar ~/Android worden verplaatst; ze staan nog in Android. Start Android opnieuw om het nog eens te proberen.",
+  "volume.off.limit": "Er zijn te veel bestanden of mappen om te controleren, dus apps bewaren in de eigen opslag van Android. Haal er een paar uit ~/Android en start Android opnieuw.",
+  "volume.off.refused": "Een van de mappen in ~/Android, zoals Download, is geen gewone map van jou, dus apps bewaren in de eigen opslag van Android.",
+  "volume.off.firstboot": "Dit was de eerste start van Android. Vanaf de volgende bewaren apps in ~/Android.",
+  "volume.off.lost": "Android is vanzelf opnieuw gestart en voorlopig bewaren apps in de eigen opslag van Android. Stop Android en start het opnieuw: de bestanden gaan dan naar ~/Android.",
+  "volume.off.gone": "Een van de mappen waarin Android-apps bewaren, is verwijderd of verplaatst. Stop Android en start het opnieuw om de map terug te krijgen."
 }

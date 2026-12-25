@@ -346,6 +346,30 @@ int main(void) {
     /* ---- net=on|starting|off: whether Android has its network; exactly those words ---- */
     {
         char nt[16];
+        char vt[24];
+        static const char *const vok[] = { "on", "moving 0", "moving 7", "moving 42", "off choice", "off firstboot", "off limit", "off refused", "off mapfail",
+                                           "off group", "off space", "off move", "off lost", "off gone", NULL };
+        static const char *const vno[] = { "", "ON", "on ", "off", "moving ", "moving 07", "moving 100", "moving 4x", "off  lost", "off lost forever and ever and ever", NULL };
+        for (int i = 0; vok[i]; i++) {
+            char b[96];
+            int bn = snprintf(b, sizeof b, "pid=9\nvolume=%s\nnet=on\n", vok[i]);
+            CHECK(!strcmp(droida_volume_parse(b, (size_t)bn, vt), vok[i]), vok[i]);
+        }
+        for (int i = 0; vno[i]; i++) {
+            char b[96];
+            int bn = snprintf(b, sizeof b, "volume=%s\n", vno[i]);
+            CHECK(!droida_volume_parse(b, (size_t)bn, vt)[0], vno[i]);
+        }
+        CHECK(!droida_volume_parse("shared=on\n", 10, vt)[0] && !droida_volume_parse(NULL, 0, vt)[0], "no volume line");
+        CHECK(droida_volume_path("/home/a", "/home/a/Android/Download") && droida_volume_path("/home/a", "/home/a/Android/DCIM"), "a save folder");
+        CHECK(!droida_volume_path("/home/a", "/home/a/Android") && !droida_volume_path("/home/a", "/home/a/Android/Download/x") &&
+              !droida_volume_path("/home/a", "/home/ab/Android/Download") && !droida_volume_path("/home/a", "/home/a/Android/Received") &&
+              !droida_volume_path("", "/Android/Download") && !droida_volume_path(NULL, "/x"), "not one");
+        DroidaStart vs;
+        CHECK(!droida_start_parse("volume=on gpu=renderD128 tz=UTC locale=es-AR", 44, &vs) && vs.volume && !strcmp(vs.render, "renderD128"), "volume=on, any order");
+        CHECK(!droida_start_parse("tz=UTC", 6, &vs) && !vs.volume, "no word: off");
+        CHECK(droida_start_parse("volume=off", 10, &vs) && droida_start_parse("volume=on volume=on", 19, &vs) && !vs.volume &&
+              droida_start_parse("volume", 6, &vs) && droida_start_parse("volume=/etc", 11, &vs), "nothing else is taken");
         CHECK(!strcmp(droida_net_parse("pid=9\nnet=on\nshared=on\n", 23, nt), "on"), "net on");
         CHECK(!strcmp(droida_net_parse("net=starting\n", 13, nt), "starting"), "net starting");
         CHECK(!strcmp(droida_net_parse("pid=9\nnet=off", 13, nt), "off"), "net off, no final newline");

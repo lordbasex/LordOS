@@ -99,7 +99,11 @@ int  droida_start_arg(const char *arg, size_t len, char render[16], int *mic);
  * ll-419, ll-Scri-RR) and "tz=<Area/City>" (1 to 3 segments of letters, digits, _ + -, each starting with a letter or
  * digit, 64 bytes at most: never a dot or a leading slash), each at most once, any order: the same grammar as the
  * control socket's apply-settings verb, checked again by lord-droid. 0, or -1 (refused, nothing taken). */
-typedef struct { char render[16]; int mic; char locale[16]; char tz[68]; } DroidaStart;
+/* and "volume=on" (2026-12-25), once: the person's switch in Settings → Android, the folders Android apps save in are the
+ * ones of that name in ~/Android. Without the word they stay Android's own; passed only to a lord-droid that has it
+ * (DROIDA_VOLUME_WORD in its caps line). */
+#define DROIDA_VOLUME_WORD "volume"
+typedef struct { char render[16]; int mic; char locale[16]; char tz[68]; int volume; } DroidaStart;
 int  droida_start_parse(const char *arg, size_t len, DroidaStart *st);
 int  droida_locale_ok(const char *s);
 int  droida_tz_ok(const char *s);
@@ -148,6 +152,13 @@ const char *droida_busy_parse(const char *state, size_t len, char *out, size_t n
  * says nothing of the internet: a computer that is offline, or the firewall, leave it "on". */
 const char *droida_net_parse(const char *state, size_t len, char out[16]);
 const char *droida_net(uid_t uid, char out[16]);
+/* Whether the folders Android apps save in are ~/Android's, from the state file's volume= line (LordOS-bridge
+ * android/launcher/volume.c): "on", "moving <0-99>" (what Android had in its own is being moved, before it starts) or
+ * "off <why>"; "" for anything else (an older lord-droid, stopped). */
+const char *droida_volume_parse(const char *state, size_t len, char out[24]);
+const char *droida_volume(uid_t uid, char out[24]);
+/* real is one of those folders (<home>/Android/<name>, exactly) */
+int droida_volume_path(const char *home, const char *real);
 /* shared, ready and busy from one read of the person's state file (all empty / 0 when there is none) */
 void droida_state(uid_t uid, char *shared, size_t sn, int *ready, char *busy, size_t bn);
 /* The render node the running Android draws on, from the state file's render= line: "renderD<n>" (droida_render_ok), or

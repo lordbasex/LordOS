@@ -47,6 +47,7 @@
   "settings.removeDataDetail": "Android se detiene y sus apps y sus datos se borran para siempre: no pueden ir a la Papelera. Tu carpeta Android (~/Android) se queda: puedes borrar los archivos tuyos que tenga.",
   "settings.removeAllTitle": "¿Quitar Android por completo?",
   "settings.removeAllDetail": "Android se detiene, sus apps y sus datos se borran para siempre (no pueden ir a la Papelera) y el sistema Android se quita de este ordenador. Tu carpeta Android (~/Android) se queda: puedes borrar los archivos tuyos que tenga.",
+  "settings.removeOwn": "Lo que las apps guardaron solo en el almacenamiento propio de Android, fuera de ~/Android, también se borra.",
   "settings.cancel": "Cancelar",
   "settings.removed": "Android se quitó.",
   "settings.removing": "Quitando Android…",
@@ -284,5 +285,18 @@
   "err.tooOld": "El archivo ofrecido es más viejo que el permitido o que el instalado, así que no se va a instalar.",
   "err.otherOrigin": "Esta app se instaló desde otro origen y solo se actualiza desde ahí. Quítala primero para instalarla desde aquí.",
   "phase.fetch": "Descargando…",
-  "phase.check": "Buscando la última versión…"
+  "phase.check": "Buscando la última versión…",
+  "volume.use": "Guardar en ~/Android",
+  "volume.hint": "Las descargas, fotos, vídeos, música y documentos que guardan las apps de Android van directo a ~/Android, sin copias. Las apps de Android con permiso para ver archivos pueden leer lo que pongas ahí.",
+  "volume.title": "Android guarda en su propio almacenamiento",
+  "volume.moving": "Moviendo los archivos de Android a ~/Android: {percent} %",
+  "volume.off.mapfail": "Este disco no puede prestarle sus carpetas a Android (las carpetas personales cifradas o de red no pueden), así que las apps guardan en el almacenamiento propio de Android.",
+  "volume.off.group": "El grupo de tu cuenta se comparte con otras cuentas de este ordenador, así que las apps guardan en el almacenamiento propio de Android.",
+  "volume.off.space": "No hay espacio libre suficiente para mover los archivos de Android a ~/Android. Libera espacio y vuelve a iniciar Android.",
+  "volume.off.move": "Algunos archivos de Android no se pudieron mover a ~/Android; siguen en Android. Vuelve a iniciar Android para intentarlo otra vez.",
+  "volume.off.limit": "Hay demasiados archivos o carpetas para revisar, así que las apps guardan en el almacenamiento propio de Android. Saca algunos de ~/Android y vuelve a iniciar Android.",
+  "volume.off.refused": "Una de las carpetas de ~/Android, como Download, no es una carpeta común tuya, así que las apps guardan en el almacenamiento propio de Android.",
+  "volume.off.firstboot": "Este fue el primer inicio de Android. Las apps guardan en ~/Android a partir del próximo.",
+  "volume.off.lost": "Android se reinició solo y por ahora las apps guardan en el almacenamiento propio de Android. Detén Android y vuelve a iniciarlo: sus archivos pasan a ~/Android.",
+  "volume.off.gone": "Una de las carpetas donde guardan las apps de Android se borró o se movió. Detén Android y vuelve a iniciarlo para recuperarla."
 }
