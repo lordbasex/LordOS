@@ -56,7 +56,9 @@ A próxima versão pode guardar o cofre em um arquivo `.kdbx` padrão, na pasta 
 - **Se o disco não está conectado**, ele avisa, e as suas mudanças esperam aqui, cifradas.
 - **Nenhum outro app do LordOS pode tocar no arquivo,** e os apps Flatpak não podem abrir a pasta onde ele está, então um que a sincroniza o deixa de fora. O melhor é uma pasta só para o cofre. Os outros programas de Linux que você executa podem lê-lo ou apagá-lo, como qualquer arquivo seu; sem a sua senha, não conseguem abri-lo.
 
-As chaves privadas do E-mail ficam em um cofre pequeno próprio do LordOS, então não estão no `.kdbx`.
+Os arquivos novos são KDBX 4.1 com AES-256 e Argon2id. Nos nossos testes a ferramenta de linha de comando de outro gerenciador de senhas os abriu, alterou e salvou; ainda não foi testada a janela de nenhum programa, nenhum app de celular nem uma chave de segurança real.
+
+As chaves privadas do E-mail ficam em um cofre pequeno próprio do LordOS, então não estão no `.kdbx`: se você levar só esse arquivo para outro computador, exporte essas chaves à parte.
 
 ## O chaveiro do sistema
 

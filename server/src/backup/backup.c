@@ -425,7 +425,9 @@ static void *look_main(void *arg) {
         struct statvfs v;
         double freeb = -1, totalb = -1;
         const char *why = NULL;
-        int avail = !stat(dest, &st) && S_ISDIR(st.st_mode);
+        /* one that can't be entered is what a disk leaves in /media, root's and closed, until it is opened again: the room and
+         * the backups would be told of the system's own disk */
+        int avail = !stat(dest, &st) && S_ISDIR(st.st_mode) && !access(dest, X_OK);
         if (avail && !statvfs(dest, &v)) { freeb = (double)v.f_bavail * v.f_frsize; totalb = (double)v.f_blocks * v.f_frsize; }
         int usable = avail && named && !access(dest, W_OK) && realpath(dest, dreal) && fsops_allowed(dreal) && !fsops_protected(dreal);
         /* destinations saved before these were refused (#208 since 0.8.9.5, the home folder itself since 0.8.9.6.3), or
@@ -510,6 +512,7 @@ static void set_dest(const char *dest) {
     snprintf(cfg.dest, sizeof cfg.dest, "%s", dest);
     dest_gen++;
     last_ok = 0; last.ok = 1; last_try = 0; run_look = 0;
+    want_run = 0;                       /* asked for the other one, and not begun: this disk's is choice.run, or its interval's */
     if (state == S_NODEST || state == S_LOCKED) state = S_IDLE;
     if (state == S_RUNNING || state == S_PAUSED) { cancel_flag = 1; user_pause = 0; }     /* that backup was for the other */
     bkc_wipe(key, sizeof key);           /* the key belonged to another destination */

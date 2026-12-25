@@ -62,6 +62,7 @@ int main(int argc, char **argv) {
         FILESHARE_ADMIN_ACTIONS
     };
     if (argc == 3 && !strcmp(argv[1], "served")) { puts(sh_dir_served(argv[2]) ? "yes" : "no"); return 0; }     /* as anybody */
+    if (argc == 3 && !strcmp(argv[1], "holds")) { puts(sh_tree_served(argv[2], 1) ? "yes" : "no"); return 0; }     /* what Backups asks of its folder (bk_dest_shared) */
     if (argc == 5 && !strcmp(argv[2], "user-gone")) return fileshare_user_gone((uid_t)atoi(argv[3]), argv[4]) ? 1 : 0;
     struct passwd *pw = argc >= 3 ? getpwnam(argv[1]) : NULL;
     if (!pw) return 2;

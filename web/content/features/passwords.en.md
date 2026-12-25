@@ -56,7 +56,9 @@ The next version can keep the vault in a standard `.kdbx` file, in the folder yo
 - **A disk that isn't connected** is said, and your changes wait here, encrypted.
 - **No other LordOS app can touch the file,** and Flatpak apps can't open the folder it is in, so one that synchronises it leaves it out. A folder for the vault alone is best. Other Linux programs that you run can read or delete it, as any file of yours; without your password they can't open it.
 
-Mail's private keys stay in a small vault of LordOS's own, so they aren't in the `.kdbx`.
+New files are KDBX 4.1 with AES-256 and Argon2id. In our tests another password manager's command-line tool opened them, changed them and saved them; no program's window, no phone app and no real security key has been tried yet.
+
+Mail's private keys stay in a small vault of LordOS's own, so they aren't in the `.kdbx`: if you take only that file to another computer, export those keys apart.
 
 ## The system keyring
 

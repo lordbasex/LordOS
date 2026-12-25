@@ -51,7 +51,7 @@
   "backup.destUnwritable": "Não é possível gravar no destino",
   "backup.interrupted": "Foi interrompida",
   "backup.locked": "As cópias estão criptografadas: desbloqueie-as primeiro",
-  "backup.unprotectedFile": "Não estava protegido na cópia, então não foi restaurado",
+  "backup.unprotectedFile": "O que não estava protegido na cópia não foi restaurado",
   "backup.encUnreadable": "Não é possível ler o encryption.json das cópias, então não se sabe se estão criptografadas: nada é copiado nem restaurado",
   "backup.noDestination": "Escolha um destino primeiro",
   "backup.noSpace": "Não há espaço no destino",

@@ -500,6 +500,17 @@ there. Root asks the same functions of the same text as it would be with the fol
 followed one by one, and so are the ones directly in the folder of the backups, where this computer's own folder may be one.
 Links further in aren't: somebody would have to put them by hand inside a backup.
 
+**A backup disk that isn't open.** Where nothing can be read, the answer is "it can't be told" and nothing is shared, with one
+exception: the folder that udisks leaves in `/media/<user>` when the computer restarts with the disk mounted. It counts as a
+disk that isn't there, or a restart with that disk plugged in would leave every shared folder out. `leftover` (`shfolder.c`)
+accepts it only when all of this is certain, following no link: every folder on its path is root's and nobody else may write
+in it; it is 0700 and has no folder inside; the kernel says that it isn't a mount, and its mount and its disk are its parent's;
+and it isn't the shared folder, nor above or below it, by any name. If the kernel doesn't say, it isn't one.
+**Known limit:** the check runs when a folder is shared and at every start, not when a disk is opened. If the backups on a disk
+opened later have a link, put there by hand, that leads into a folder already shared, that folder is served until the next
+start and left out from then on. It was so already for a disk without a leftover folder. Until then Backups neither copies to
+that disk nor restores from it (`bk_dest_shared`). A disk opened inside a shared folder is an empty folder for the others.
+
 **A safe always closes:** nothing of sharing is on it. The service's own view gets the unmount from the system's, also
 when the safe was open before the service started. Tried on a machine, the forced close of a sign-out too.
 

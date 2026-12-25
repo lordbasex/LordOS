@@ -51,7 +51,7 @@
   "backup.destUnwritable": "Nu se poate scrie în destinație",
   "backup.interrupted": "A fost întreruptă",
   "backup.locked": "Copiile de rezervă sunt criptate: deblocați-le mai întâi",
-  "backup.unprotectedFile": "Nu era protejat în copie, deci nu a fost restaurat",
+  "backup.unprotectedFile": "Ce nu era protejat în copie nu a fost restaurat",
   "backup.encUnreadable": "Fișierul encryption.json al copiilor de rezervă nu poate fi citit, deci nu se știe dacă sunt criptate: nu se copiază și nu se restaurează nimic",
   "backup.noDestination": "Alegeți mai întâi o destinație",
   "backup.noSpace": "Nu mai este spațiu în destinație",

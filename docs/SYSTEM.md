@@ -572,6 +572,13 @@ In the **Backups** tab: snapshots by day, the tree of each one (with real sizes)
   copy and every restore) on a thread of its own before it is taken: `status().choice` says how it went. The other
   settings take effect at once. It is on the `fsops_protected` list: it decides where the data goes,
   so an app cannot change it with `lord.fs.write`.
+- **A disk that is plugged in and not open** may leave its folder in `/media/<user>`: root's, 0700 and empty, after a restart
+  with the disk mounted. A destination that can't be entered is a disk that isn't there (`destAvailable` false), not one
+  without backups. Folder sharing sees it the same way (`leftover` in `share/shfolder.c`,
+  [FOLDER-SHARING.md](FOLDER-SHARING.md) 7.1).
+  **Known limit:** nothing asks again when a disk is opened. If `LordOS-Backups` on it has a link, put there by hand, that leads
+  into a folder already shared, that folder stays shared until sharing starts again; until then Backups refuses to copy to
+  that disk or restore from it.
 - Errors that reach the UI as codes (`wrong-passphrase`, `not-encrypted`, `plain-backups-exist`,
   `setup-failed`, `no-destination`, `locked`, `interrupted`) are translated by the app
   (`backup.err.*`); other engine messages are in English.

@@ -51,7 +51,7 @@
   "backup.destUnwritable": "Haiwezi kuandika mahali pa kuhifadhi",
   "backup.interrupted": "Ilikatizwa",
   "backup.locked": "Nakala rudufu zimesimbwa kwa njia fiche: zifungue kwanza",
-  "backup.unprotectedFile": "Haikulindwa kwenye nakala, kwa hivyo haikurejeshwa",
+  "backup.unprotectedFile": "Ambacho hakikulindwa kwenye nakala hakikurejeshwa",
   "backup.encUnreadable": "encryption.json ya nakala rudufu haisomeki, kwa hivyo haijulikani kama zimesimbwa kwa njia fiche: hakuna kinachonakiliwa wala kurejeshwa",
   "backup.noDestination": "Chagua mahali pa kuhifadhi kwanza",
   "backup.noSpace": "Hakuna nafasi iliyobaki mahali pa kuhifadhi",
