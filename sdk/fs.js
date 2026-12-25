@@ -116,7 +116,7 @@ const saves = createSaves();
 const full = (p) => (String(p).startsWith('/') ? String(p) : `${home()}/${p}`);
 const track = (promise, ...paths) => saves.track(promise, ...paths.map(full));
 export const savesPending = (test) => saves.pending(test);
-export const savesSettled = (test, ms) => saves.settled(test, ms);
+export const afterSaves = (test, fn, ms) => saves.after(test, fn, ms);
 // Whether any trash holds something, on the workers (#291: the whole list measured every trashed folder on the
 // interface's thread). A Promise of true or false; without lord.fs.trashFullAsync, from trashList().
 export function trashFull() {

@@ -383,12 +383,14 @@ took up to 18 s on exFAT and 23 s on ext4, and "saved" is said then.
 
 What stays on the main thread, on purpose: an app's own small files in the home folder; an isolated app's `lord.fs` (its private folder in the
 home folder, 1 MB at most, through the broker, which answers in order); small text files read when the person opens them (`lord.fs.read`,
-above); `lord.fs.write` itself, for themes and code that needs the answer at once; and opening the empty file that a helper then
-fills (an edited picture, a recording, a mail exported, a PDF, a Passwords export). That last one can still stop the desktop on a slow
-disk with ext4: creating an empty file while another program copied took up to 6584 ms (132 on average, 222 files); on exFAT, 1 ms.
+above); `lord.fs.write` itself, for themes and code that needs the answer at once.
 
 ## What remains
 
+- **Creating the file that a helper then fills** (an edited picture, a recording, a mail exported, a PDF, a Passwords export) can still
+  stop the desktop on a slow disk with ext4: creating an empty file while another program copied took up to 6584 ms (132 on average, 222
+  files); on exFAT, 1 ms. About 15 places in `js_media.c`, `js_doc.c`, `js_mail.c`, `js_vault.c`, `js_cloud.c` and `js_voice.c` open it and start their
+  helper with it.
 - Opening the Store builds its first page (about 1000 nodes) in one run of about 200 ms.
 - The first `media.hwDecode` of a boot (~65 ms, once, at the session's start; "Other apps" above; 305 ms on the
   maintainer's PC, in three sign-ins of December 2026).

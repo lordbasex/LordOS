@@ -506,6 +506,7 @@ held the desktop for seconds (docs/MAIN-THREAD.md, "Saving on a slow disk", with
 - At most two workers change things on one disk at once, and 64 MB of text wait in all; more is refused with `fs.busy`.
 - Ejecting or unmounting a disk and closing a safe wait for what is being changed there, a minute at most. A change of desktop
   style waits up to 10 s, and a log out up to 30 s with the desktop alive and a notice, then up to 20 s more off the screen.
+  A restart or a shutdown may cut that short; the note is written before the last wait.
   What still isn't written by then is told at the next sign-in: how many files, no names. A safe that closes by itself (the lock
   screen, sleep, idle) gives them 3 s; after that it is in use, and stays open and says so as with any program. A save that fails after its window
   closed is told in a notification.

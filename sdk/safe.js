@@ -147,7 +147,7 @@ export const safes = {
     const at = safesState.get()[path]?.mount || '';
     move(path, { type: 'close' });
     // what an app is still writing in it goes first (never for an agent: its call is refused at once, as always)
-    const first = at && !safeRefusesAgent() && fs.savesPending(under(at)) ? fs.savesSettled(under(at)).then(() => ask('close', path)) : ask('close', path);
+    const first = at && !safeRefusesAgent() && fs.savesPending(under(at)) ? fs.afterSaves(under(at), () => ask('close', path)) : ask('close', path);
     return chain(first, () => { move(path, { type: 'closed' }); }, (e) => {
       move(path, e.code === 'busy' ? { type: 'busy', by: e.by } : { type: 'failed', code: e.code });
       throw e;

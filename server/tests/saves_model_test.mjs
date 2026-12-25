@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createSaves, onDisk, under } from '../../sdk/savesmodel.js';
 
 const turn = () => new Promise((r) => setTimeout(r, 5));
+const look = () => new Promise((r) => setTimeout(r, 160));
 let req = 0, agent = false;
 const asked = [], sync = [];
 globalThis.lord = {
@@ -29,13 +30,16 @@ const { admin } = await import('../../sdk/admin.js');
   assert.equal(s.pending(), 2);
   assert.equal(s.pending(onDisk), 1);
   assert.equal(s.pending(under('/media/ana/other')), 0);
-  assert.equal(await s.settled(under('/media/ana/sti')), true);        // a name that only starts the same
-  assert.equal(await s.settled(onDisk, 20), false);
+  assert.equal(await s.after(under('/media/ana/sti'), () => s.pending(under('/media/ana/stick'))), 1);        // a name that only starts the same
+  const t0 = Date.now();
+  assert.equal(await s.after(onDisk, () => 'late', 60), 'late');
+  assert.ok(Date.now() - t0 >= 55);
+  await assert.rejects(s.after(null, () => { throw new Error('no'); }, 0), /no/);
   let said = null;
-  s.settled().then((v) => { said = v; });
-  end(); await turn();
+  s.after(null, () => { said = true; });
+  end(); await look();
   assert.equal(said, null);
-  fail(new Error('x')); await turn();
+  fail(new Error('x')); await look();
   assert.equal(said, true);
   assert.equal(s.pending(), 0);
 }
@@ -71,10 +75,29 @@ const { admin } = await import('../../sdk/admin.js');
   admin.run('disk-eject', 'sdb');
   agent = false;
   assert.deepEqual(asked, ['disk-mount', 'disk-eject']);
-  answer(disk, { ok: true }); await turn();
+  answer(disk, { ok: true }); await look();
   assert.deepEqual(asked, ['disk-mount', 'disk-eject', 'disk-unmount']);
   answer(home, { ok: true }); await turn();
   assert.equal(fs.savesPending(), 0);
+}
+
+// whose request it is: asked in a timer that an AI agent's click set, where injecting() is already false, an eject that waits is
+// still sent as the agent's (js_prelude.h: a timer runs as the run that set it; anything else is a run of its own)
+{
+  const real = globalThis.setTimeout, request = lord.admin.request, as = [];
+  let origin = 'other';
+  const run = (o, fn) => { const was = origin; origin = o; try { fn(); } finally { origin = was; } };
+  globalThis.setTimeout = (fn, ms) => { const o = origin; return real(() => run(o, fn), ms); };
+  lord.admin.request = (a) => { as.push(origin); return request(a); };
+  for (const who of ['agent', 'other']) {
+    fs.writeAsync('/media/ana/stick/d.txt', 'x');
+    run(who, () => setTimeout(() => { admin.run('disk-eject', 'sdb'); }, 1));
+    await new Promise((r) => real(r, 20));
+    answer(req, { ok: true });
+    await new Promise((r) => real(r, 160));
+  }
+  assert.deepEqual(as, ['agent', 'other']);
+  globalThis.setTimeout = real; lord.admin.request = request;
 }
 
 // a save asked before a change of desktop style that fails is told; a list that fails isn't

@@ -4,24 +4,32 @@
 //   const s = createSaves()
 //   s.track(promise, path…)            it counts until the promise ends, well or not; gives the promise back
 //   s.pending(test)                    how many have a path the test takes (all without one)
-//   s.settled(test, ms)                a promise of true when none is left of those there are now, of false when ms went by first
-export function createSaves({ setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+//   s.after(test, fn, ms)              fn() once none is left of those there are now, or ms went by: a promise of what it gives
+//
+// after() waits with timers only, and calls fn in the last one, not from the promise of a save: a timer runs as the run that set
+// it (server/src/ui/js_prelude.h), so what an AI agent's click asked for is still the agent's when it is sent, and refused, even
+// if the person pressed something meanwhile.
+const LOOK_MS = 50;
+export function createSaves({ setTimer = (fn, ms) => setTimeout(fn, ms), now = Date.now } = {}) {
   const live = new Set();
   const those = (test) => [...live].filter((x) => !test || x.paths.some(test));
   return {
     track(promise, ...paths) {
       const x = { paths };
-      x.end = promise.then(() => { live.delete(x); }, () => { live.delete(x); });
+      promise.then(() => { live.delete(x); }, () => { live.delete(x); });
       live.add(x);
       return promise;
     },
     pending: (test) => those(test).length,
-    settled(test, ms = 60000) {
-      const all = those(test);
-      if (!all.length) return Promise.resolve(true);
-      let timer = null;
-      return Promise.race([Promise.all(all.map((x) => x.end)).then(() => true), new Promise((done) => { timer = setTimer(() => done(false), ms); })])
-        .finally(() => clearTimer(timer));
+    after(test, fn, ms = 60000) {
+      const all = those(test), t0 = now();
+      return new Promise((done, failed) => {
+        const look = () => {
+          if (all.some((x) => live.has(x)) && now() - t0 < ms) { setTimer(look, LOOK_MS); return; }
+          try { done(fn()); } catch (e) { failed(e); }
+        };
+        look();
+      });
     },
   };
 }

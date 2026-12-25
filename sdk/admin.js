@@ -12,7 +12,7 @@
 // LOG texts arrive as sent; show a status code line with statusText() (sdk/errors.js).
 import { createStore } from './store.js';
 import { codeError } from './errors.js';
-import { savesPending, savesSettled } from './fs.js';
+import { savesPending, afterSaves } from './fs.js';
 import { onDisk } from './savesmodel.js';
 
 const pending = new Map();              // id → { action, arg, onLog, resolve, reject }
@@ -52,10 +52,10 @@ export const admin = {
   available: () => lord.admin.available(),
   // quiet: not shown as "in progress" (quick queries, such as the network state).
   // Ejecting or unmounting waits for the files being written to a disk (a minute at most: then the disk is said to be in use).
-  // Never for an AI agent's input: its request goes at once, to be refused while lord-server knows whose it is.
+  // An AI agent's input: its request goes at once and is refused; one from a timer its click set stays the agent's (savesmodel.js).
   run(action, arg = '', onLog, opts = {}) {
     if ((action === 'disk-eject' || action === 'disk-unmount') && savesPending(onDisk) && !agentInput()) {
-      return savesSettled(onDisk).then(() => admin.request(action, arg, onLog, opts));
+      return afterSaves(onDisk, () => admin.request(action, arg, onLog, opts));
     }
     return admin.request(action, arg, onLog, opts);
   },
