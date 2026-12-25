@@ -114,6 +114,12 @@ class SkinBoundary extends Component {
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
+// Does the theme draw this region now (a skin that failed doesn't: SkinRegion draws the app's own)?
+export function useSkinDraws(app, region) {
+  const C = useSkin(app, region);
+  return !!C && !broken.has(`${app}.${region}`);
+}
+
 // The app's region, or the theme's component for it with the view model. `children` is the app's own drawing.
 // a skin says it marks its menu's rows itself only by an own, plain true (a getter that throws, or anything else: no)
 const ownMarks = (C) => { try { return Object.getOwnPropertyDescriptor(C, 'handsMarks')?.value === true; } catch (e) { return false; } };

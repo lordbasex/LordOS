@@ -82,7 +82,13 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
 - **Group** by kind (folders first), date (today, 7 days, 30 days, this year, older) or size, and
   **sort** by name (natural: «2» before «10»), kind, date or size. Folders go first. Recents and
   the Trash go by date.
-- **Selection:** click, ❖/Ctrl+click, ⇧+click (range), ❖A, and typing the start of a name.
+- **Selection:** click, ❖/Ctrl+click, ⇧+click (range), ❖A, and typing the start of a name. The arrows, Home, End, typing
+  and every range go over the rows on the screen: in the list, those of an unfolded folder too; in the column view, one
+  column's. ⇧ selects exactly what is between where the range started and the item the keys are on, so the opposite arrow
+  takes items back. Before 0.8.10.6 they looked only at the folder's own items, so inside an unfolded folder ⇧↓ selected
+  folders nobody had chosen (GitHub #600). A click on one of several selected items leaves only that one, on release, since
+  they may be dragged. A folder selected together with items inside it is copied, moved or deleted once. The rules are in
+  `apps/files/selmodel.js` (pure; `server/tests/files_selection_test.mjs`, `files_selection_scene.mjs`).
 - **Rename in place** (Enter or F2): the name is selected and what you type replaces it
   (`TextInput selectAll`, new in the SDK). Tags follow the file. A **slow second click** on the name of the selected
   item starts it too (in the icon, list and column views): the item is already the only one selected, the second click

@@ -8,7 +8,7 @@ import {
   formatBytes, t as tr, ScrollView, Toolbar, ToolbarButton, ToolbarGroup, SearchField, Hairline, direction, spacing, typeScale, registerDockActions,
   useDisks, admin, systemInfo, lan, shortcutTaken, useSettings, cloudModel, cloud, errorText, useCloud, formatNumber, Button, openUrl,
   wayland, linuxAppFor, shortAppName, unmountedDisks, diskRelease, statusText, useSidebar, SidebarToggle, SidebarOverlay,
-  ConfirmDialog, Checkbox, Spinner, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned,
+  ConfirmDialog, Checkbox, Spinner, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned, useSkinDraws,
   keyFocused, FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, nameSortKey, canShareWithAndroid, AndroidShareSheet, trashMenuItems, countTrash, handsEvent, handsNews, handsForget,
   DenyView, safes, safesAvailable, safeRefusesAgent, useSafes, useKnownSafes, forgetSafe, forgetSafes, safeMoved, safeModel, useSafeSpace, SafeSheets, SafeSideMeter, fileSizeText, spaceText, safeMenu,
 } from '@lordos/sdk';
@@ -34,7 +34,8 @@ import { placeKey, scrollFor, noteScroll, forgetScroll, swapScroll, copyScroll, 
 import { FAV_BUILTIN, favoritesOrder, visibleFavorites, moveFavorite, dropSide, favPath, sidebarShown, shownSections, sameVolumes } from './sidebarmodel.js';
 import { ZOOM_MIN, ZOOM_MAX, ZOOM_VIEWS, zoomOf, zoomWith, iconColumns } from './viewprefs.js';
 import { ALL_COLUMNS, toggleColumn } from './columns.js';
-import { columnEntries, columnRange, columnAll, byFolder, folderReadOnly, colWidthsWith, chainStep, historyStep, newFolderDir, listEntries, readOnlyWhy } from './colview.js';
+import { columnEntries, columnAll, byFolder, folderReadOnly, colWidthsWith, chainStep, historyStep, newFolderDir, listEntries, readOnlyWhy } from './colview.js';
+import { indexRows, endsOf, selectTo, clickRange, stepIndex, columnRows, columnOf, typedIndex, topmost } from './selmodel.js';
 import { SideItem, SideTitle, PlaceGlyph, PathCrumbs, useWidth, ZoomControl } from '../../sdk/fileparts.jsx';
 import { pathCrumbs } from '../../sdk/filepickermodel.js';
 import { pasteAsk } from './clipfiles.js';
@@ -154,6 +155,9 @@ function locTitle(loc, dirs, volumes) {
   }
 }
 
+// what an unfolded computer of the Network page shows: its folders and the other ways in
+const netKids = (e) => e.ways.map((w) => ({ name: w.label, path: `${e.path}/${w.id}`, dir: false, size: 0, mtime: 0, netWay: w, netParent: e.netHost, sub: w.sub || w.label }));
+
 // ---- window pieces ----
 
 const Dot = ({ color }) => <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />;
@@ -224,7 +228,8 @@ export default function Files() {
   const patchTab = (p) => setTabs((ts) => ts.map((x, i) => (i === active ? { ...x, ...(typeof p === 'function' ? p(x) : p) } : x)));
 
   const [selected, setSelected] = useState(() => new Set());
-  const anchor = useRef(null);
+  const anchor = useRef(null);                            // where Shift's range starts
+  const lead = useRef(null);                              // the item the keys are on (selmodel.js)
   const [renaming, setRenaming] = useState(null);         // { path, value }
   const [menu, setMenu] = useState(null);                 // { x, y, items }
   const [quick, setQuick] = useState(false);
@@ -521,7 +526,7 @@ export default function Files() {
     if (!want || loc.type !== 'dir' || curDir !== want.dir || !flat.some((x) => x.path === want.path)) return;
     revealAsk.current = null;
     setSelected(new Set([want.path]));
-    anchor.current = want.path;
+    anchor.current = lead.current = want.path;
     setRevealed({ path: want.path, at: Date.now() });
   }, [flat, curDir, loc.type]);
   // the Dock's Trash menu (sdk/dock.js trashMenu, #303): Put Back All asks here, Trash Settings opens Files' settings
@@ -565,14 +570,17 @@ export default function Files() {
   };
   // the column view shows the folders down its chain too: what is picked in a deeper column is part of the selection
   // (GitHub #100: it was looked up only among the first column's items, so Copy, Move to Trash… had nothing to act on)
-  const colView = tab.view === 'columns' && loc.type === 'dir';
+  // (a theme that draws the items itself shows the folder's own ones only: nothing unfolded, no columns)
+  const ownItems = !useSkinDraws('files', 'itemView');
+  const colView = ownItems && tab.view === 'columns' && loc.type === 'dir';
   const shownView = tab.view === 'columns' && loc.type !== 'dir' ? 'list' : tab.view;
   const colItems = useMemo(() => (colView ? columnEntries(curDir || fs.home(), tab.chain, (d) => sortEntries(entriesOf(d), tab.sort, sortOpts)) : null),
     [colView, curDir, tab.chain, tab.sort.by, tab.sort.desc, prefs.foldersFirst, hidden, version, remoteVer]);
   // the list shows the unfolded folders' items too: what is selected in one is part of the selection (GitHub #134)
-  const listItems = useMemo(() => (shownView === 'list' && expanded.size && loc.type !== 'network'
-    ? listEntries(flat, expanded, (e) => (e.trash || e.app || e.arc || e.netHost ? null : sortEntries(entriesOf(e.path), sortBy, sortOpts))) : null),
-  [shownView, flat, expanded, loc.type, hidden, version, remoteVer, sortBy.by, sortBy.desc, prefs.foldersFirst]);
+  // (and, on the Network page, an unfolded computer's folders)
+  const listItems = useMemo(() => (ownItems && shownView === 'list' && expanded.size
+    ? listEntries(flat, expanded, (e) => (e.netHost ? netKids(e) : e.trash || e.app || e.arc ? null : sortEntries(entriesOf(e.path), sortBy, sortOpts))) : null),
+  [ownItems, shownView, flat, expanded, loc.type, hidden, version, remoteVer, sortBy.by, sortBy.desc, prefs.foldersFirst]);
   // changed outside Files (a download, the Terminal, another app): the folders on screen are watched, the shown one listed
   // on a timer when it can't be (livewatch.js); a rename in progress ends only if its file went away
   const liveDirs = loc.type === 'dir' ? [remoteDir ? null : loc.path, ...[...(colView ? tab.chain || [] : []), ...(shownView === 'list' ? expanded : [])].filter((d) => !fs.isRemote(d))] : [];
@@ -588,7 +596,7 @@ export default function Files() {
   // the selected items in the list's order: looked up by path (a walk of the whole list on every draw was ~100 ms with
   // 100 000 entries; a few selected items are then a few lookups)
   const shownItems = colItems || listItems || flat;
-  const shownAt = useMemo(() => { const m = new Map(); shownItems.forEach((e, i) => { if (!m.has(e.path)) m.set(e.path, i); }); return m; }, [shownItems]);
+  const shownAt = useMemo(() => indexRows(shownItems), [shownItems]);
   const sel = useMemo(() => {
     if (!selected.size) return [];
     if (selected.size * 8 > shownItems.length) return shownItems.filter((e) => selected.has(e.path));
@@ -614,6 +622,7 @@ export default function Files() {
   // at: the folder it goes in; left out, where New Folder puts it (GitHub #134: in the column view the last column's
   // folder, in the list the selected folder or the selected items' folder, else the folder shown; colview.js)
   const newFolder = (withPaths, at) => {
+    if (withPaths) withPaths = topmost(withPaths);
     if (at === undefined) at = curDir ? newFolderDir({ view: shownView, dir: curDir, chain: tab.chain, selected: selPaths, isDir: (p) => viewCtx.isDir(p) }) : null;
     if (!at) return;
     const ro = at === curDir ? readOnly : !fs.isRemote(at) && folderReadOnly(at, fs.home(), fs.stat);
@@ -762,7 +771,8 @@ export default function Files() {
     setSheet(null);
     return null;
   };
-  const toTrash = (paths = selPaths) => {
+  const toTrash = (from = selPaths) => {
+    const paths = topmost(from);         // what is inside a folder that goes too goes with it (selmodel.js)
     if (paths.length && blocked()) return;
     if (!paths.length || readOnly || loc.type === 'network' || heldOpen(paths)) return;
     // deleting from the Trash for good is the person's own: never an AI agent's key or click (Hands; lord-server also
@@ -820,7 +830,7 @@ export default function Files() {
   };
   const trashRef = useRef(toTrash);
   trashRef.current = toTrash;
-  const cutSel = (paths = selPaths) => { if (!paths.length || blocked() || heldOpen(paths)) return; if (!readOnly) cutFiles(paths); };
+  const cutSel = (paths = selPaths) => { if (!paths.length || blocked() || heldOpen(paths)) return; if (!readOnly) cutFiles(topmost(paths)); };
   // Put Back All (the Trash's menu, #303): everything goes back where it was, after asking
   const askRestoreAll = () => setConfirm({ text: tr('files.confirm.restoreAll'), detail: tr('files.confirm.restoreAllDetail'), ok: tr('files.menu.restore'),
     run: () => { let ids = []; try { ids = fs.trashList().map((x) => x.id); } catch (e) { report(e); } restore(ids); } });
@@ -880,8 +890,8 @@ export default function Files() {
   }, [args?.nonce]);
   const safeRows = useMemo(() => (withSafes ? safeModel.sidebarSafes(safesKnown, safeMap, (p) => { try { return !fs.stat(p).dir; } catch (e) { return false; } }) : []), [safesKnown.join('\n'), safeMap, volumes, version]);
   // next to each item: in the column view one picked in a deeper column stays in its own folder
-  const copySel = (paths) => { if (paths.length && !heldOpen(paths)) copyFiles(paths); };
-  const duplicate = (paths = selPaths) => { if (paths.length && (blocked() || heldOpen(paths))) return; if (wDir && paths.length) for (const g of byFolder(paths)) undoDone((onDone) => transfer(g.paths, g.dir, false, knownNames(g.dir), onDone)); };
+  const copySel = (paths) => { if (paths.length && !heldOpen(paths)) copyFiles(topmost(paths)); };
+  const duplicate = (paths = selPaths) => { if (paths.length && (blocked() || heldOpen(paths))) return; if (wDir && paths.length) for (const g of byFolder(topmost(paths))) undoDone((onDone) => transfer(g.paths, g.dir, false, knownNames(g.dir), onDone)); };
   // Undo / Redo (Ctrl+Z, Ctrl+Shift+Z, Edit menu): what this window did last, refused with the reason when the disk
   // changed since (undo.js); deleting for good is never in the history
   const undoLabel = (way) => { const e = undo.next(way); return e ? tr(way === 'undo' ? 'files.menu.undoOp' : 'files.menu.redoOp', { action: tr(opKey(e)) }) : tr(way === 'undo' ? 'files.menu.undo' : 'files.menu.redo'); };
@@ -974,7 +984,7 @@ export default function Files() {
     setTabs((ts) => ts.map((x, i) => (i === active ? r.tab : x)));
     setSplit(r.split);
     setSelected(new Set(picked));
-    anchor.current = how.select || null;
+    anchor.current = lead.current = how.select || null;
     setQuery(''); setDebounced('');
     // what was unfolded on the Network page comes back with it, as navigate() does
     if (tab.loc.type === 'network') netExpanded.current = expanded;
@@ -1002,7 +1012,7 @@ export default function Files() {
   // says why instead, and so does a folder there that takes no changes
   const toOther = (move, paths = selPaths) => {
     if (!split || !paths.length) return;
-    const plan = transferCheck(split, paths);
+    const plan = transferCheck(split, topmost(paths));
     if (plan.reason === 'noFolder') { setMsg(tr('files.split.noFolder')); return; }
     if (plan.reason) { if (plan.reason === 'same') setMsg(tr('files.split.sameFolder')); return; }
     if (move && blocked()) return;
@@ -1043,21 +1053,29 @@ export default function Files() {
     keepView(tab.view, sort);
   };
 
-  // ---- selection ----
+  // ---- selection (selmodel.js: over the rows shown) ----
+  const ends = () => ({ selected, anchor: anchor.current, lead: lead.current });
+  const select = (s) => { anchor.current = s.anchor; lead.current = s.lead; setSelected(s.selected); return s.selected; };
   const onItemDown = (e, ev) => {
     if (renaming && renaming.path !== e.path) commitRename();
     slow.current.press({ key: e.path, t: lord.now(), x: ev.x, y: ev.y, button: ev.button, mods: !!(ev.shift || ev.alt || ev.ctrl || ev.meta), onName: !!ev.onName,
       focused: focusedRef.current, sole: selected.size === 1 && selected.has(e.path), canRename: canSlowRename(e) });
     if (ev.button === 2) return;
     let next;
-    if (ev.meta || ev.ctrl) { next = new Set(selected); if (next.has(e.path)) next.delete(e.path); else next.add(e.path); anchor.current = e.path; }
-    else if (ev.shift && anchor.current && colItems) next = new Set(columnRange(colItems, anchor.current, e.path));
-    else if (ev.shift && anchor.current) {
-      const a = flat.findIndex((x) => x.path === anchor.current), b = flat.findIndex((x) => x.path === e.path);
-      next = new Set(flat.slice(Math.min(a, b), Math.max(a, b) + 1).map((x) => x.path));
-    } else { next = selected.has(e.path) ? selected : new Set([e.path]); anchor.current = e.path; }
+    let single = null;                    // one of several, pressed with no modifier: they may be dragged; let go without that, it alone stays
+    if (ev.meta || ev.ctrl) { next = new Set(selected); if (next.has(e.path)) next.delete(e.path); else next.add(e.path); anchor.current = lead.current = e.path; }
+    else if (ev.shift) {
+      // over the rows shown: an unfolded folder's too, and in the column view this column's (#600)
+      const rows = colItems ? columnOf(colItems, e.path) : shownItems;
+      next = select(clickRange(rows, colItems ? indexRows(rows) : shownAt, ends(), e.path));
+    } else {
+      const drags = !e.app && !e.netHost && !e.netWay && !e.netPlace && loc.type !== 'trash' && !ev.noDrag;
+      if (selected.has(e.path) && selected.size > 1 && drags) { next = selected; single = e.path; } else next = new Set([e.path]);
+      anchor.current = lead.current = e.path;
+    }
     setSelected(next);
-    if (!e.app && !e.netHost && !e.netWay && !e.netPlace && loc.type !== 'trash') press.current = { paths: next.has(e.path) ? [...next] : [e.path], x: ev.x, y: ev.y };
+    // (dragged: what is selected and shown, not what was selected in a folder folded since)
+    if (!e.app && !e.netHost && !e.netWay && !e.netPlace && loc.type !== 'trash') press.current = { paths: next.has(e.path) ? topmost([...next].filter((p) => shownAt.has(p))) : [e.path], single, x: ev.x, y: ev.y };
   };
 
   // a shortcut, not a copy: a folder on a server remembers how to get back to it
@@ -1170,7 +1188,7 @@ export default function Files() {
         }
         return;
       }
-      if (!p.moved) return;
+      if (!p.moved) { if (p.single) setSelected(new Set([p.single])); return; }
       if (p.linux) wayland.endDrag();       // released over a Linux window, lord-server already dropped it there
       const target = dropOf(e.target);
       dnd.ghost.set(null); dnd.target.set(null);
@@ -1250,7 +1268,7 @@ export default function Files() {
       '-',
       // compress and extract (M9, lord-doc)
       ...(wDir && list.length === 1 && isArchiveFile(e) ? [{ label: tr('docs.extractHere'), onClick: () => extractHere(e, arcReport, tr) }] : []),
-      ...(wDir ? [{ label: list.length === 1 ? tr('docs.compressOne', { name: e.name }) : tr('docs.compressMany', { count: list.length }), onClick: () => compress(paths, here, arcReport, tr) }] : []),
+      ...(wDir ? [{ label: list.length === 1 ? tr('docs.compressOne', { name: e.name }) : tr('docs.compressMany', { count: list.length }), onClick: () => compress(topmost(paths), here, arcReport, tr) }] : []),
       '-',
       { label: tr('files.menu.getInfo'), hint: '❖I', onClick: () => setInfo(true) },
       { label: tr('files.menu.rename'), hint: '↵', onClick: () => startRename(e), disabled: paths.length > 1 || (!wDir && !roWhy) },
@@ -1320,17 +1338,36 @@ export default function Files() {
   const onBgContext = (ev) => { setSelected(new Set()); const p = local(ev); setMenu({ x: p.x, y: p.y, items: bgMenu() }); };
 
   // ---- keyboard ----
-  const cols = () => iconColumns(paneWidth(root.current ? lord.getLayout(root.current.id)[2] - sideInW : 600), zoom);
+  // the cards per line: the grid's own width as laid out (a scroll bar's room changes it), else the window's
+  const gridNode = useRef(null);
+  const cols = () => {
+    const w = gridNode.current ? lord.getLayout(gridNode.current.id)[2] : 0;
+    return iconColumns(w > 0 ? w + 24 : paneWidth(root.current ? lord.getLayout(root.current.id)[2] - sideInW : 600), zoom);
+  };
   // Select All: the column the selection is in (not the first one, GitHub #170), every row the list shows (an unfolded
   // folder's items too), else the folder's items
   const selectAll = () => setSelected(new Set((colItems ? columnAll(colItems, anchor.current, selected) : listItems || flat).map((x) => x.path)));
-  const moveSel = (d, ev) => {
-    if (!flat.length) return;
-    const i = first ? flat.findIndex((x) => x.path === (anchor.current && selected.has(anchor.current) ? anchor.current : first.path)) : -1;
-    const j = Math.max(0, Math.min(flat.length - 1, i < 0 ? 0 : i + d));
-    const p = flat[j].path;
-    if (ev?.shift && first) setSelected(new Set([...selected, p])); else setSelected(new Set([p]));
-    anchor.current = p;
+  // The keys: step is what selmodel.js stepIndex takes; from: the item to start at (else the lead's). In the column view
+  // they stay in the column they are in, and what they land on is picked there, as a click does (without a step in Back).
+  const columnTimer = useRef(0);
+  useEffect(() => () => clearTimeout(columnTimer.current), []);
+  const goTo = (rows, at, to, extend) => {
+    const s = selectTo(rows, at, ends(), to, extend);
+    if (!s) return;
+    select(s);
+    if (!colItems) return;
+    clearTimeout(columnTimer.current);
+    const level = tab.chain.findIndex((p) => fs.parent(p) === fs.parent(s.lead));
+    const chain = tab.chain.slice(0, level < 0 ? tab.chain.length : level);
+    patchTab({ chain });
+    // the folder landed on opens beside once the key rests on it: a held arrow doesn't list every folder on its way
+    columnTimer.current = setTimeout(() => patchTab((x) => (x.chain === chain ? { chain: [...chain, s.lead] } : {})), 150);
+  };
+  const keyRows = () => { const rows = colItems ? columnRows(colItems, shownAt, ends(), tab.chain) : shownItems; return [rows, colItems ? indexRows(rows) : shownAt]; };
+  const moveSel = (step, ev, from) => {
+    const [rows, at] = keyRows();
+    const i = from !== undefined ? at.get(from) ?? -1 : endsOf(at, ends()).lead;
+    goTo(rows, at, stepIndex(i, rows.length, step), !!ev?.shift);
   };
   const goDir = (label) => { const d = dirs.find((x) => x.label === label); if (d) navigate({ type: 'dir', path: d.path }); };
   const GO_KEYS = { h: () => navigate(homeLoc()), d: () => goDir('desktop'), o: () => goDir('documents'), c: () => navigate(computerLoc()), a: () => navigate({ type: 'apps' }),
@@ -1343,8 +1380,8 @@ export default function Files() {
     const space = e.char === ' ' || e.key === ' ' || b === ' ';
     if (quick) {
       if (e.key === 'Escape' || space) { setQuick(false); return; }
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { moveSel(1); return; }
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { moveSel(-1); return; }
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { moveSel(1, null, first?.path); return; }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { moveSel(-1, null, first?.path); return; }
       return;
     }
     if (e.meta && e.ctrl) return;                 // ❖⌃K and the like belong to the shell
@@ -1388,20 +1425,23 @@ export default function Files() {
     if (e.key === 'F2' && !mod && !e.alt && !e.shift) { if (!first?.netHost && !first?.netWay && !first?.netPlace) startRename(); return; }
     if (e.key === 'Escape') { setSelected(new Set()); setInfo(false); return; }
     if (space) { if (sel.length && !first?.netHost && !first?.netWay && !first?.netPlace) setQuick(true); return; }
-    const grid = tab.view === 'icons' ? cols() : 1;
-    if (e.key === 'ArrowRight') { if (tab.view === 'list') { if (first?.dir) setExpanded((x) => new Set([...x, first.path])); } else moveSel(1, e); return; }
+    const line = (d) => (tab.view === 'icons' ? { rows: d, cols: cols(), groups: groups.map((g) => g.items.length) } : d);
+    // (a folder with a disclosure in the list: not the Trash's, an app or an archive's)
+    const folds = (e) => !!e && e.dir && !e.trash && !e.app && !e.arc;
+    if (e.key === 'ArrowRight') { if (tab.view === 'list') { if (folds(first)) setExpanded((x) => new Set([...x, first.path])); } else moveSel(1, e); return; }
     if (e.key === 'ArrowLeft') { if (tab.view === 'list') { if (first?.dir) setExpanded((x) => { const n = new Set(x); n.delete(first.path); return n; }); } else moveSel(-1, e); return; }
-    if (e.key === 'ArrowDown') { moveSel(grid, e); return; }
-    if (e.key === 'ArrowUp') { moveSel(-grid, e); return; }
-    if (e.key === 'Home') { if (flat[0]) setSelected(new Set([flat[0].path])); return; }
-    if (e.key === 'End') { if (flat.length) setSelected(new Set([flat[flat.length - 1].path])); return; }
+    if (e.key === 'ArrowDown') { moveSel(line(1), e); return; }
+    if (e.key === 'ArrowUp') { moveSel(line(-1), e); return; }
+    if (e.key === 'Home') { moveSel('home', e); return; }
+    if (e.key === 'End') { moveSel('end', e); return; }
     // typing the start of a name selects it
     if (e.char && !mod && e.char.trim()) {
       const now = Date.now();
       const txt = (now - typed.current.at < 900 ? typed.current.text : '') + e.char.toLowerCase();
       typed.current = { text: txt, at: now };
-      const hit = flat.find((x) => x.name.toLowerCase().startsWith(txt));
-      if (hit) { setSelected(new Set([hit.path])); anchor.current = hit.path; }
+      const [rows, at] = keyRows();
+      const hit = typedIndex(rows, txt);
+      if (hit >= 0) goTo(rows, at, hit, false);
     }
   });
 
@@ -1487,8 +1527,8 @@ export default function Files() {
     // a new place opens at the top; the split view's side is in it, so a swap of two panes at one place still takes each
     // pane's own offset (the views move with their side, scrollmemo.js swapScroll)
     scrollKey: `${tab.id}|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}|${loc.root || ''}|${loc.query || ''}|${split ? split.side : ''}`,
-    reveal: revealed,
-    selected, cut, renaming, dnd, hidden, expanded, showFolder: loc.type === 'search' || loc.type === 'recent' || loc.type === 'tag',
+    reveal: revealed, gridNode,
+    selected, lead: lead.current, cut, renaming, dnd, hidden, expanded, showFolder: loc.type === 'search' || loc.type === 'recent' || loc.type === 'tag',
     emptyText: waitAcc ? tr('cloud.files.signin', { name: waitAcc.name }) : (error === 'archive-invalid' ? tr('docs.err.invalid') : error) || (entries.loading ? (loc.type === 'search' ? tr('files.searching') : waitShown ? tr('files.loading') : ' ') : null) || (loc.type === 'archive' && archiveState(loc.path)?.state === 'loading' ? tr('docs.loading') : null) || (loc.type === 'network' && netState.running ? lanStatus(netState, 0) : null) || (loc.type === 'trash' ? tr('files.trashEmpty') : loc.type === 'search' ? tr('files.noResults') : tr('files.empty')),
     emptyHint: known ? tr(known.key) : null,
     emptyAction: waitAcc ? (
@@ -1498,9 +1538,9 @@ export default function Files() {
       </View>
     ) : null,
     onItemDown, onOpen: (e) => { cancelSlow(); open(e); }, onContext, statOf, zoom, onZoomWheel,
-    onMarquee: (next) => { setSelected(next); if (next.size) anchor.current = [...next][next.size - 1]; },     // the rubber band (views.jsx, #233)
+    onMarquee: (next) => { setSelected(next); if (next.size) anchor.current = lead.current = [...next][next.size - 1]; },     // the rubber band (views.jsx, #233)
     cloud: { on: !!curAcc && loc.type === 'dir', status: cf.status }, cloudOnly: cf.cloudOnly,
-    kidsOf: (e) => (e.netHost ? e.ways.map((w) => ({ name: w.label, path: `${e.path}/${w.id}`, dir: false, size: 0, mtime: 0, netWay: w, netParent: e.netHost, sub: w.sub || w.label })) : null), sortOpts, columns, contentW: paneW,
+    kidsOf: (e) => (e.netHost ? netKids(e) : null), sortOpts, columns, contentW: paneW,
     onColumns: (c) => setPrefs({ columns: c }), onHeaderMenu,
     shownName: (e) => shownFileName(e, prefs.showExtensions),     // never the raw name: bidi controls reorder it (names.js)
     onRenameChange: (v) => setRenaming((r) => (r ? { ...r, value: v } : r)), onRenameCommit: commitRename, onRenameCancel: () => setRenaming(null),
@@ -1690,7 +1730,7 @@ export default function Files() {
   const cappedText = cappedNotice(entries, loc.type, tr, formatNumber);
   // (the cap notice has its own bar over the items, outside every skin region: in the status bar it ran into the zoom
   // slider mid-sentence, RC1-02)
-  const statusText = msg || (loc.type === 'network' ? netStatus(netState, entries.foundCount || 0, entries.hiddenDevices || 0) : [sel.length ? tr('files.status.selected', { count: formatNumber(sel.length), total: formatNumber(flat.length), plural: sel.length }) : tr('files.items', { count: formatNumber(flat.length), plural: flat.length }),
+  const statusText = msg || (loc.type === 'network' ? netStatus(netState, entries.foundCount || 0, entries.hiddenDevices || 0) : [sel.length ? tr('files.status.selected', { count: formatNumber(sel.length), total: formatNumber(shownItems.length), plural: sel.length }) : tr('files.items', { count: formatNumber(flat.length), plural: flat.length }),
     waitShown && loc.type !== 'search' ? tr('files.status.waiting') : '',
     sel.length === 1 && withSafes && safeModel.isSafeEntry(sel[0]) ? fileSizeText(sel[0]) : '',
     curAcc ? footerLine(curAcc) : inSafe ? spaceText(inSafe) : freeSpace ? tr('files.status.free', { free: formatBytes(freeSpace.free) }) : ''].filter(Boolean).join(curAcc ? ' · ' : ', '));
@@ -1735,7 +1775,7 @@ export default function Files() {
     },
     open: (key) => { const e = byPath.get(key); if (e) { cancelSlow(); open(e); } },
     openSelection: () => openSel(),
-    select: (key, how = {}) => { const e = byPath.get(key); if (e) onItemDown(e, { button: 0, shift: !!how.range, ctrl: !!how.add, x: 0, y: 0 }); press.current = null; },
+    select: (key, how = {}) => { const e = byPath.get(key); if (e) onItemDown(e, { button: 0, shift: !!how.range, ctrl: !!how.add, x: 0, y: 0, noDrag: true }); press.current = null; },
     selectAll: () => selectAll(),
     clearSelection: () => { if (renaming) commitRename(); setSelected(new Set()); },
     // the context menu at the event's place (a skin's own row or background was right-clicked); Files builds the items
@@ -1972,7 +2012,7 @@ export default function Files() {
       {sb.narrow && sb.shown && sideOn ? <SidebarOverlay width={sideW} onClose={sb.close}>{sideScroll}</SidebarOverlay> : null}
       {/* what is being dragged (dnd.jsx): above every window, following the pointer into another app */}
       <DragGhost dnd={dnd} root={root} t={t} />
-      {quickEntry && <QuickLook e={quickEntry} index={flat.indexOf(quickEntry)} count={flat.length} onClose={() => setQuick(false)} />}
+      {quickEntry && <QuickLook e={quickEntry} index={shownItems.indexOf(quickEntry)} count={shownItems.length} onClose={() => setQuick(false)} />}
       {infoEntry && <InfoPanel e={infoEntry} onClose={() => setInfo(false)} openers={infoEntry.dir || infoEntry.app ? [] : openersFor(infoEntry, launcherApps, tr)}
         extra={cf.accountOf(infoEntry.path) ? <CloudInfo e={infoEntry} cf={cf} onShare={(x) => { setInfo(false); setSharing(x); }} /> : null} />}
       {sharing && cf.accountOf(sharing.path) && <ShareSheet e={sharing} cf={cf} onClose={() => setSharing(null)} />}

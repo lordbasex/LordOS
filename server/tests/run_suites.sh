@@ -1299,6 +1299,9 @@ EOF
     # the column view: what is picked in a deeper column is selected, Select All takes its column (apps/files/colview.js, GitHub #100, #170)
     if have node; then run "files-colview-test (apps/files/colview.js)" node tests/files_colview_test.mjs
     else skip "files-colview-test" "node"; fi
+    # what the arrows, Shift, Home, End and Shift + click select over the rows shown, an unfolded folder's too (apps/files/selmodel.js, GitHub #600)
+    if have node; then run "files-selection-test (apps/files/selmodel.js)" node tests/files_selection_test.mjs
+    else skip "files-selection-test" "node"; fi
     # the rubber band: the rectangle, which cards and rows it touches, Shift and Ctrl, autoscroll, right to left, one update per frame (apps/files/marquee.js, GitHub #233)
     if have node; then run "files-marquee-test (apps/files/marquee.js)" node tests/files_marquee_test.mjs
     else skip "files-marquee-test" "node"; fi
@@ -1846,6 +1849,10 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-conflict-scene (apps/files/conflicts.js, dialogs.jsx)" node tests/menubar_test.mjs files_conflict_scene.mjs
     else skip "files-conflict-scene" "node and the repository's node_modules (npm install)"; fi
+    # the same in Files itself, told by what Delete sends to the Trash, in the four views, by keyboard and mouse (GitHub #600)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-selection-scene (apps/files/selmodel.js, #600)" node tests/menubar_test.mjs files_selection_scene.mjs
+    else skip "files-selection-scene" "node and the repository's node_modules (npm install)"; fi
     # Files' split view: F3, Tab between the panes, a folder opened in one pane only, F5/F6 into the other pane's folder
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-split-scene (apps/files/splitmodel.js, splitpane.jsx)" node tests/menubar_test.mjs files_split_scene.mjs

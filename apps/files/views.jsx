@@ -104,7 +104,8 @@ export function IconView({ groups, ctx }) {
   const total = groups.reduce((n, g) => n + g.items.length, 0);
   const windowed = total > LIVE_ALL;
   // the cards per row: from the grid's own width once it is laid out (a scroll bar's gutter changes it), the window's before
-  const grid = useRef(null);
+  const ownGrid = useRef(null);
+  const grid = ctx.gridNode || ownGrid;       // Files' ↑ and ↓ go by the same lines
   const [gridW, setGridW] = useState(0);
   useEffect(() => {
     if (!windowed) return undefined;
@@ -559,7 +560,8 @@ export function ColumnView({ root, chain, setChain, entriesOf, ctx, sort, widths
 
 export function GalleryView({ entries, ctx }) {
   const t = useTheme();
-  const cur = entries.find((e) => ctx.selected.has(e.path)) || entries[0];
+  // the item the keys are on, among several selected (Shift); all of them are marked in the strip
+  const cur = (ctx.selected.has(ctx.lead) && entries.find((e) => e.path === ctx.lead)) || entries.find((e) => ctx.selected.has(e.path)) || entries[0];
   const idx = Math.max(0, entries.indexOf(cur));
   const from = Math.max(0, idx - 4);
   return (
@@ -572,7 +574,7 @@ export function GalleryView({ entries, ctx }) {
           return (
             <View key={e.path} {...itemHandlers(e, ctx)}
               style={{ width: 72, height: 72, alignItems: 'center', justifyContent: 'center', borderRadius: 8,
-                border: `2px solid ${sel ? t.accent : 'transparent'}`, backgroundColor: sel ? t.hover : 'transparent' }}>
+                border: `2px solid ${sel ? t.accent : 'transparent'}`, backgroundColor: sel || ctx.selected.has(e.path) ? t.hover : 'transparent' }}>
               <EntryIcon e={e} size={56} dark={t.mode === 'dark'} thumb={!ctx.cloudOnly?.(e)} tint={tagTint(tagsOf(e.path))} />
               {ctx.cloud?.status[e.path] ? <View style={{ position: 'absolute', insetInlineEnd: 2, bottom: 2 }}><StatusBadge s={ctx.cloud.status[e.path]} size={18} /></View> : null}
             </View>

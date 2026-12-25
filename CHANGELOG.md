@@ -125,6 +125,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Files: inside an unfolded folder, Shift and the arrows selected something else, and Delete took it (#600).** In the list view, with a
+  folder unfolded and a file of it selected, Shift+↓ added the first folder of the list, one more with each press; Shift + click on
+  another file of it selected nothing. Whatever was selected there is what Delete, Cut or Copy then took, though nobody had chosen it. The
+  arrows, Shift, Home, End, typing a name and Shift + click now go over the rows on the screen, in every view:
+  - In the list, an unfolded folder's items count like any other row. In the column view the keys stay in the column of the
+    selected item, and what they land on opens beside it.
+  - Shift selects exactly what is between where it started and where you are, so the opposite arrow takes items back. Before, it only added.
+  - A click on one of several selected items leaves only that one. Before, all stayed selected.
+  - A folder selected together with items inside it is copied, moved, duplicated, compressed or sent to the Trash once.
+  - In the icon view ↑ and ↓ follow the real lines, with groups and a shorter last line too. In the gallery every selected item is marked.
 - **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
   sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
   Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty
