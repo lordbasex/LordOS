@@ -333,6 +333,11 @@ The installer is unsigned (Tauri signs only when it builds on that platform itse
 cancelled both times: no published download comes from it. Its actions are pinned by commit, as in `hardware-report.yml`; to
 update one, take the commit of its new version's tag and change the comment with it.
 
+**What the build container is made of** (`desktop/imager/scripts/Dockerfile.build`, GitHub #635). Debian's image by its digest,
+`rustup-init` by version and SHA-256, and Rust and `cargo-xwin` by version. Not pinned: the Debian packages (signed by
+Debian, the archive's current ones) and the Windows runtime headers `cargo-xwin` downloads from Microsoft. The file's first
+lines say how to move each pin.
+
 The containers keep their own `node_modules` and cargo target folders in named volumes
 (`lordos-imager-*`), so the host's are never mixed in; `docker volume rm` them to start clean.
 

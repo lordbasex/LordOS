@@ -327,7 +327,7 @@ with a fake fetch), never on a real issue, because workflows for `issues` events
 packages, `Architecture: all`, published only when they change (a new Kyutai model or voice), not with every release:
 
 ```sh
-tools/voice/fetch-voices.sh <dir>             # Kyutai's files, SHA-256 checked (needs a Hugging Face read token)
+tools/voice/fetch-voices.sh <dir>             # Kyutai's files, each the one sdk/voicecatalog.js pins (needs a Hugging Face read token)
 tools/voice/make-previews.sh <dir>            # the recorded samples, with server/build/lord-say and lord-tts
 node tools/voice/mkdeb-voice.mjs <dir> <out> <YYYY.MM.DD>
 tools/release/apt-repo.sh build staging <out>/*.deb      # then live, as for any package
