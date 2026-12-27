@@ -492,9 +492,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   managers open it with your password. The first time, Passwords says where it goes and lets you choose another folder or
   open a file you already have. A security key, a key file and the recovery key still open it here; other programs keep
   what they need and don't use it.
-- **Another program can change the file while Passwords is open.** The changes show up at once. If both sides changed
-  different things, they are joined; if both changed the same item, Passwords shows the two and you choose, and the other
-  stays in the item's history. What that program wrote over without having seen it comes back. If its password was changed
+- **Another program, or another computer, can change the file, with Passwords open or locked.** The changes show up at once, or
+  when you unlock. If the two sides changed different things, they are joined; if both changed the same item, Passwords shows the two and you choose, and the other
+  stays in the item's history. What was written over by a program or a service that hadn't seen it comes back. No clock decides: a computer
+  with the wrong date doesn't undo anything. An earlier version put back whole may be what you wanted, so Passwords says so, keeps the later
+  one and joins it with one press. What couldn't be compared, because the password changed elsewhere, is kept and told. If its password was changed
   there, Passwords asks for it, then for a touch of each security key you want to keep, and gives you a new recovery key: whoever
   had the old password and an earlier copy can't open what you save from then on.
 - **Replacing the recovery key, or taking a security key off, says what it doesn't do:** whoever has the old one and an earlier
@@ -512,10 +514,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **Flatpak apps can't open the folder the vault is in**, those allowed to see your whole home folder or other disks included. A
   folder for the vault alone is best, and Passwords says so when you choose another one. An app from the Store that synchronises
   that folder doesn't synchronise the vault. The vault can't be loose in your home folder.
+- **Join another copy.** A service that synchronises may leave a second version of the vault beside it. Settings → File → Join Another Copy… puts in
+  the vault what that copy has. The copy isn't changed or deleted.
+- **What other programs keep in an item stays**, also when two versions are joined, and so do the limits the file sets for its history.
 - Mail's private keys don't go in that file: they stay in a small vault of their own in LordOS's folder, opened by the
-  first one. If you take only the `.kdbx` to another computer, export those keys apart.
+  first one. If you take only the `.kdbx` to another computer, export those keys apart. A vault shared by two computers keeps the
+  key of each one's, and Passwords says when there is one it can't open.
 
-  (`docs/PASSWORDS-KDBX.md`; `vault/{kdbxw,kdbxmap,kways,vkdbx,vplace}.c`, `apps/passwords/VaultFile.jsx`; a real security
+  (`docs/PASSWORDS-KDBX.md`, section 7 for how versions are joined; `build/kdbxmerge-test`, `tests/kdbxmerge_cli.sh`; `vault/{kdbxw,kdbxmap,kways,vkdbx,vplace}.c`, `apps/passwords/VaultFile.jsx`; a real security
   key hasn't been tried yet: `docs/PASSWORDS-YUBIKEY-TEST.md`)
 - **The vault's file is KDBX 4.1**, with AES-256 (with the processor's own instructions where it has them) and Argon2id for
   the password. Tried with another password manager's command-line tool: it opened, changed and merged our files, for an hour in turns with Passwords

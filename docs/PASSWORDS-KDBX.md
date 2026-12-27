@@ -17,7 +17,7 @@ any folder later; and today's vault can be turned into a `.kdbx` and moved.
 | Security key and recovery key | They stay. They are kept **in the file's own public part**, where KeePassXC ignores them and keeps them (section 4) |
 | Our item types | An entry KeePassXC can read, plus a small note of ours in its custom data (section 3) |
 | Who touches the folder | `lord-server`, with bytes that are already encrypted. **`lord-vault` gets no new folder and no new power** (section 6) |
-| Changed by another program | Noticed before every save, merged entry by entry, never overwritten (section 7) |
+| Changed by another program, open or locked | Noticed before every save and at each unlock, merged entry by entry against the last version both have, never overwritten (section 7) |
 | Today's vault | Converted beside it, compared item by item, and kept until the person deletes it (section 9) |
 | Session keyring (`login.lvault`) | Stays as it is (section 5) |
 
@@ -59,6 +59,8 @@ An entry it doesn't fully understand is still shown, and its unknown parts are n
 | Trash | The recycle bin group, which KeePassXC and KeePass also use. The group it came from: `PreviousParentGroup` |
 | Deleted for good | Removed, with its record in `DeletedObjects`, so that a merge doesn't bring it back |
 | Colours of tags; auto-lock and clipboard times | Custom data of the file, `LordOS_Tags` and `LordOS_Settings` |
+| Which saves of LordOS a file comes from | Custom data of the file, `LordOS_Revs`: a random mark for each of the last 64 saves, the newest first, and a hash that says whether another program changed the file after the first one. Nothing in it says who, where or when |
+| What the person still has to decide (section 7) | Custom data of the file, `LordOS_Conflicts`: items' ids and hashes, so another computer asks the same |
 
 ### 3.2 An item
 
@@ -71,7 +73,7 @@ An entry it doesn't fully understand is still shown, and its unknown parts are n
 | Tags | `Tags` |
 | Favourite | The tag `Favorite`, KeePass's own example for this [3] |
 | Attachments | Binaries, same name |
-| History | The entry's history, with the date of each version. The file is set to keep 20 versions, as today |
+| History | The entry's history, with the date of each version. A file made here is set to keep 20 versions, as today. The file's own limits are respected: `HistoryMaxItems` (-1, no limit; 0, no history; absent, 20) and `HistoryMaxSize`. A version the person is being asked about is never cut. One that differs from the next only in what Passwords doesn't show isn't listed, and stays |
 | Created and changed | `Times` |
 | "Change every 90 days" | `Expires` with the date it falls due. KeePassXC shows entries about to expire [4] |
 | Which field is which (key, type, label, order), the category, archived, the days of the reminder, when the password was changed, attachment types | One custom data item, `LordOS_Item`, in JSON. **Never a value of the person's**: custom data isn't protected in other programs' memory [2] |
@@ -100,7 +102,10 @@ What each kind of item looks like in KeePassXC:
   (`…CREDENTIAL_ID`, `…PRIVATE_KEY_PEM`, `…RELYING_PARTY`, `…USERNAME`, `…USER_HANDLE`; seen in the program, its guide
   doesn't list them). LordOS has no passkeys. An item with them shows one line, "Passkey, made by another program";
   they aren't edited, revealed, exported to CSV or searched, and they are always written back.
-- Auto-Type, custom icons, colours, `QualityCheck`, group tags: not shown, kept.
+- Auto-Type, custom icons, colours, `QualityCheck`, group tags, and any other element of any program: not shown, kept, also
+  when two versions are merged. A change to one of them counts as a change to the item, and an item that comes from the other version brings its icon.
+- An item with more attributes than Passwords shows (512) opens with the first ones, and keeps the rest. A name of an attribute too long for our list of
+  fields (200 bytes) is kept as it is.
 
 ### 3.4 What doesn't survive a round trip
 
@@ -223,6 +228,11 @@ folder: whoever can read that folder and has an earlier copy could read Mail's p
 earlier copy of the vault, put back from a backup, would then find Mail's private keys closed for ever. A `.lvault` with a new
 password is in the same case.
 
+A vault can have **more than one** of these files: two computers that each made theirs before they shared the vault, or a vault put
+back from before the first one. So `mails`, in the encrypted part, is a list, with one id and one key for each file, up to a limit. A merge joins
+the lists, and no key is ever replaced by another. A `mail-<id>.lvault` in LordOS's folder that this vault has no key for, and that no other
+vault here is known to have made, isn't touched: Passwords says that it is there and that the version of the vault that opens it may be among the kept ones.
+
 ## 5. The session keyring stays
 
 `login.lvault` is not part of this. It opens with the login password without anyone asking, holds other apps' tokens
@@ -342,14 +352,15 @@ of theirs. The kept versions are for that day.
 
 Each vault has an **identity**: 16 random bytes inside its encrypted part (`LordOS_Vault`). What LordOS keeps of it is in
 `~/.local/share/lordos/vault/v-<identity>/`: the last versions (`kept`), changes that couldn't be saved yet
-(`pending….kdbx`, encrypted with the vault's key), and a copy of the wrapped keys (`ways`). Nothing outside that folder
-is read, joined or removed for it.
+(`pending….kdbx`, encrypted with the vault's key), a copy of the wrapped keys (`ways`), the hash and the mark of the last version
+that was here (`last`), and which of Mail's files are its own (`mail`). Nothing outside that folder
+is read, joined or removed for it, except a copy that the person picks to join (section 7), which is only read.
 
 | | |
 |---|---|
 | A file another program made | It is given an identity here when first opened, and has it inside from its first save. If another file is put in its place before that, it isn't the same one |
 | The same vault in two places | It is one vault. LordOS keeps the one it was last told to; the other file is a copy, left alone. Changes that waited go to the one it keeps |
-| An old copy put back, from a backup | What waited is joined. The later version LordOS had is set apart (`later-…`), isn't counted among the last ones, and can be opened |
+| An old copy put back, from a backup or by a service | What waited is joined. The later version LordOS had is set apart (`later-…`), isn't counted among the last ones, and can be opened or joined |
 | Changes of another vault that were never saved | Never joined or removed. The person is told, with the file's name |
 | A file that asks for something to be removed | Nothing in a file can. The note that a cleaning is due is in our folder |
 
@@ -365,13 +376,14 @@ secret that is only there.
 | A new file that didn't pass its check (`undo`) | It has exactly what we wrote, and isn't the vault yet | The vault is still the one of before |
 | The vault's old place, after moving (`use`, "drop") | Its bytes are the ones read back from the new place | They are also in `kept`, with the `.bak` |
 | The vault from before a conversion (`old-delete`) | The person asks and confirms, and the one of now is there | It is what they asked |
-| The oldest of `kept`, over four | A newer version was just kept | Each was the base of the next. A later version than one put back is set apart and not counted |
+| The oldest of `kept`, over four | A newer version was just kept | Each was the base of the next. A later version than one put back is set apart and not counted. At an unlock that has to put back what was written over, the file found counts as a version only **after** our last one is in it again: a power cut in between used to be able to push our last one out |
 | `kept`, after taking away a password or a key (`forget`; what is due is in the list `v-<id>/forget`, one line per removal, and each one leaves it only when the cleaning is confirmed) | Only this vault's, and only when the version of now is among them | It is what they asked. One set apart as later stays, and is told |
 | `pending….kdbx` overwritten | By the open vault that wrote it | All of it is in the new one |
 | `pending….kdbx` removed | The vault's file, read again, holds the same as what is open, which has it joined | It is in the file |
 | Our copy of the ways, removed | It can't be rewritten and is of another ring key | It isn't a secret of the person's, and it is wrong |
 | The note of a cleaning; the note of a swap; the note of the place | When done; the place, by writing another first | They hold no secret |
 | `mail-….lvault`, after a conversion that failed | Made by that same conversion | The keys are in today's vault |
+| Any other `mail-….lvault` | Never, not even one that no vault here has the key of | It is told |
 | `.lvault` and its `.bak` (`vf_save`), as always | | The version before stays as `.bak` |
 
 Creating a vault never writes over one: a request could ask for it (`replace`), nothing used it, and it is gone.
@@ -392,30 +404,73 @@ watch, check before saving, and check again at the swap.
 
 | Passwords is | The file changed | What happens |
 |---|---|---|
-| Locked | | Nothing: the next unlock reads it |
+| Locked | It comes from our last version | Nothing: the next unlock reads it |
+| Locked | It doesn't: it was written over ours by a program or a service that hadn't seen it | At the unlock, our last kept version is merged with it, and the result is saved. With nothing in conflict, nobody is asked |
+| Locked | The same, and our last version can't be opened with what opens the file (its password was changed elsewhere, and the ring key isn't in it) | It is set apart (6.5), and Passwords says so |
 | Open, nothing unsaved | Same key | It is read again, with a line: "Updated from the file" |
 | Open, with changes | Same key | Merged, then saved |
 | Open | The key is another | "The password was changed in another program": asks for the new one, then merges |
 | Open or locked | Cut short or damaged | A service may be halfway: waits and tries again. **Nothing is written over it.** Then offers the last copy, or saving under another name |
-| Open or locked | It is an older version than the last one seen here | Says so. The later one is kept apart and can be opened (6.5) |
+| Open or locked | It is, untouched, an earlier save than the last one seen here | Says so, and doesn't undo it: it may be a backup put back on purpose. The later one is kept apart (6.5), and can be opened, or joined with one press |
 
-**Merging** follows what KeePassXC and KeePass say they do [4][10], so the three agree: by UUID; the newest version of
-an entry wins whole and the other goes to its history, with the past of both; new ones are added; deletions follow `DeletedObjects`. LordOS
-**asks** in two cases: both sides changed the same entry since they were last equal (it shows both, and suggests the
-newest), and the other side deleted something changed here. Before a merge, the file as it was goes to the kept
-versions.
+### 7.1 Merging
 
-**Written over without having been seen.** Another program may have read the file before our last save and write it after:
-its version has none of what was just saved, and nobody decided that. Two things tell it from a change made on purpose: an
-entry that is gone without being in `DeletedObjects`, and one that is older than the version both had. Those are ours again:
-they are put back and saved, theirs stays in the entry's past, and nobody is asked (`kmap_stale`). The random key that opens
-Mail's keys is looked at the same way. A program that deletes for good without writing it down in `DeletedObjects` will see
-what it deleted come back; KeePassXC and KeePass write it down. Found on 2026-12-23 with `keepassxc-cli` adding at the same
-time: 1 of 40 saves was lost, and only the kept versions had it. With Passwords **locked** there is nothing to compare with:
-what was written over then is only in the kept versions (6.5).
+**The rule: nothing a person typed disappears without being in the result, or in the item's history and told.**
+
+A merge has three versions: the file's, ours, and the **base**, the last one both come from. LordOS keeps a summary of each version it read or
+wrote (a hash of each item and group, with its place and its past; no secret), and a file says in `LordOS_Revs` which saves it comes from. So the
+base isn't guessed: it is the newest version of ours that the file has seen. One that another program changed after a save counts only
+if what it changed is seen in the file.
+
+By item, which is always one version whole, never the user name of one and the password of the other:
+
+| | Result |
+|---|---|
+| Only one side changed it since the base | That side's |
+| Both did, or there is no base, and one version is in the other's history | The one that has the other in its history is the later |
+| Both did, and neither has the other | **Asked.** The one with the later date stays as current meanwhile, the other goes to its history, with the past of both |
+| The two differ only in what Passwords doesn't show | The one that has it. If each has something of its own there, it is asked |
+| Gone there, with its record in `DeletedObjects` or with a base that says so, and not changed here | Deleted |
+| Gone there and changed here, or the other way round | It stays, and it is **asked** |
+| Gone there, and nobody knows whether whoever deleted it had seen what it has now | In the Trash, and told |
+| Its place (category, Trash) | Apart from what it holds: the side that moved it. If nobody knows, out of the Trash |
+| Its category went to the Trash while the item was being changed | Back where it was, or in the general category, and told |
+| Settings, tags, names | By value, with the same base. The tags of both |
+
+**Clocks decide only which of two versions stays as current while the person is asked**, and what the date of a past version says. A computer
+whose clock is years off loses nothing and reverts nothing. The same item can be asked about more than once, against different versions, and
+each question names its own.
+
+KeePassXC and KeePass merge two versions, by dates [4][10]; what they write is understood here, and they read what we write. LordOS doesn't do as they do
+because dates alone aren't enough: with a service that copies files, the one that arrives last is often the older one.
+
+It could have been by field. In the stories of `build/kdbxmerge-test`, about 5 of each 100 questions are about two versions that changed different fields.
+Those are asked too: a new password with the user name of before is an account that doesn't open, and nobody would be told.
+
+### 7.2 Written over without having been seen
+
+Another program may have read the file before our last save and write it after; a service that synchronises does it whenever it is late. The file
+then doesn't have our last mark, and what is missing from it is ours: put back and saved, with nobody asked unless both changed the same. It is the
+same with Passwords open and **locked**, which is the usual: then what is compared is the last version kept here.
+
+**Except when the file is an earlier save exactly as it was,** with nothing of anybody's in it. A service that is late does that, and so does a person who puts a
+backup back, to have again something they deleted; joining would delete it again. The two can't be told apart, so nothing is undone and nothing is lost: Passwords
+says that the file is older, keeps the later one apart, and its **Join** puts in what that one has. An earlier save is known by its bytes, if it is among
+the last ones kept, or by its mark, if it is one of the last 64. An older one is joined as any other version. A file put back brings the password and the keys it had, also ones taken away since: it opened with them before it was put back.
+
+A program that deletes for good without writing it down in `DeletedObjects`, from a version older than our last, sees what it deleted come back.
+KeePassXC and KeePass write it down.
+
+### 7.3 A service's conflict copies
+
+When two computers change the file at once, a service may leave the second version beside it, under another name. Settings → File → **Join Another Copy…**
+opens the system's dialog; the file chosen is merged into the vault if it is the same vault (`LordOS_Vault`) and opens with its key. It is only
+read: LordOS never deletes it, and never joins one by itself. The base is the last version of ours that the copy had seen.
+
+LordOS doesn't look for those copies: that would be `lord-server` reading other files of the folder than the vault, which K1 doesn't allow.
 
 KDBX doesn't detect an old version put in the place of a new one, and neither does `.lvault`. LordOS recognises one it
-had kept, says so, and keeps the later one apart (6.5).
+had saved, says so, and keeps the later one apart (7.2).
 
 ## 8. First run and moving
 
@@ -585,6 +640,20 @@ The application, on 2026-12-23, in a throwaway Debian 13 machine with this branc
 | By hand: first run, moving to a stick, unplugged with changes, the same item changed on both sides, the password changed there with Passwords open and locked, a security key (software) added, used and taken off, converting a vault made by 0.8.10.3's own `lord-vault`, going back, opening another file, the last copy | as section 7 to 9 say |
 | `build/vkdbx-test`: a failure, a lost answer, no memory, the disk gone, another program writing and both processes killed at every step of each change; today's vault under random sequences | every part passes; today's vault never changed by itself |
 | Merging hostile files (`build/kdbxmap-fuzz`), 6 processes, 25 minutes each | 585,000 cases, no failure |
+
+Merging was rewritten on 2026-12-26, after a review that found eight ways to lose or revert something in the version before (none was in a release):
+
+| Test | Result |
+|---|---|
+| `build/kdbxmerge-test`: the cases of the review, and stories at random, always the same, with two computers with LordOS, another program, a service that arrives late, clocks up to years apart and limits of history. Every value typed is looked for at the end. 250 stories in `make test`, 6,000 in `test-full` | 171 checks of the cases; 40,000 stories by hand, nothing lost or changed without being told |
+| The power gone at each write of a save, of an unlock that puts back what was written over, and of a join (`build/vkdbx-test cut`): the disk as it can be left at each one, with what wasn't synced lost, and with it written in another order. Without the sync of the new file, 840 of its checks fail | 5,071 of 5,071, over some 400 disks |
+| `build/vkdbx-test mail`, `locked`, `join`: Mail's keys of two computers; written over while locked, with the same password and with another; a copy joined | every part passes |
+| `keepassxc-cli` 2.7.10 and `pykeepass` in a Debian 13 container (`tests/kdbxmerge_cli.sh`): our file saved there with nothing changed gives no question; changed on both sides, in different items and in the same one; deleted there; the result opened and saved there, with the groups a merge has to make | 43 of 43 |
+
+The power cut found one more: at an unlock, the file that had been written over ours was counted as the last version before ours was back in it (6.5).
+Known and left: an item somebody took out of the Trash can be in it again, when a file from when it was there comes late and no version left says
+which was first (15 of the 40,000 stories). Nothing of it is lost.
+
 | The password changed by another program and somebody with an earlier copy and the old password (`build/vkdbx-test`, `attack`), before and after renewing the keys, locked and open | they get nothing from the file; the same test fails with the code from before |
 | A Flatpak app's view (`build/sandbox-hide-test`): the vault's folder, in the home and in a folder the app can write to, and inside a bubblewrap made there; before and after a save | not to be opened; the file beside that folder, yes |
 | The same with Flatpak 1.16.6 and an app allowed the home and every disk, through LordOS's launcher, in a Debian 13 VM: the vault in a folder of its own, in Documents and on another disk (ext4) | the folder closed when the app starts and after a save; with no vault recorded the same app reads all of them |
