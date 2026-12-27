@@ -770,7 +770,23 @@ eq('labels', M.statusGlyph({ st: 'kept' }).key, 'cloud.status.kept');
   eq('Files: cloud.browse on opening a cloud folder and every minute', /cloud\.browse\(loc\.path\);[\s\S]{0,80}setInterval\(\(\) => \{ cloud\.browse\(loc\.path\)/.test(files), true);
   eq('Files: no statfs in a cloud folder (rclone asks the provider)', /curDir && !curAcc && [^\n]*fs\.free\(curDir\)/.test(files), true);
   const sdkCloud = fs.readFileSync(path.join(root, 'sdk/cloud.js'), 'utf8');
-  eq('sdk: cloud.browse goes to lord.cloud.browse', /browse: \(path\) => \{ if \(has\(\) && typeof lord\.cloud\.browse === 'function'\) lord\.cloud\.browse\(String\(path\)\)/.test(sdkCloud), true);
+  eq('sdk: cloud.browse goes to lord.cloud.browse', /browse: \(path, force = false\) => \{ if \(has\(\) && typeof lord\.cloud\.browse === 'function'\) lord\.cloud\.browse\(String\(path\), !!force\)/.test(sdkCloud), true);
+}
+
+// ---- no longer kept (#598): the mark isn't green, and what the offer to free covers ----
+{
+  eq('green is only what is kept', [M.STATUS_COLOR.here, M.STATUS_COLOR.kept, M.STATUSES.filter((s) => M.STATUS_COLOR[s] === '#30d158')], ['dim', '#30d158', ['kept']]);
+  const acc = (kept, keptSizes) => ({ id: 'c', mount: '/h/Cloud/W', kept, keptSizes });
+  const W = '/h/Cloud/W';
+  eq('a kept folder, with its size', M.unkept(acc([`${W}/a`, `${W}/b`], [100, 7]), [`${W}/a`]), { paths: [`${W}/a`], bytes: 100 });
+  eq('not measured yet: offered without a size', M.unkept(acc([`${W}/a`], [null]), [`${W}/a`]), { paths: [`${W}/a`], bytes: null });
+  eq('a file not measured yet: its own size', M.unkept(acc([`${W}/f`], [null]), [`${W}/f`], { [`${W}/f`]: 5 }), { paths: [`${W}/f`], bytes: 5 });
+  eq('nothing of it here: nothing to offer', M.unkept(acc([`${W}/a`], [0]), [`${W}/a`]), null);
+  eq('kept through a folder above it: it stays kept, nothing to offer', [M.unkept(acc([W], [50]), [`${W}/a`]), M.unkept(acc([W, `${W}/a`], [50, 20]), [`${W}/a`])], [null, null]);
+  eq('a folder inside that stays kept isn\'t counted', M.unkept(acc([W, `${W}/a`], [50, 20]), [W]), { paths: [W], bytes: 30 });
+  eq('both at once: counted once', M.unkept(acc([W, `${W}/a`], [50, 20]), [`${W}/a`, W]), { paths: [W], bytes: 50 });
+  eq('a name that only starts the same', M.unkept(acc([`${W}/a`, `${W}/ab`], [50, 20]), [`${W}/ab`]), { paths: [`${W}/ab`], bytes: 20 });
+  eq('not kept, or no account', [M.unkept(acc([], []), [`${W}/a`]), M.unkept(null, ['/x'])], [null, null]);
 }
 
 // Sign In Again: a secret left empty keeps the keyring's (an iCloud account asked for its Apple ID and password again)

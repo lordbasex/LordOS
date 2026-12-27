@@ -218,6 +218,11 @@ void cloud_seen_put(CloudSeen *s, unsigned long long key, long long now); /* ful
 /* a folder Files shows: 1 list it again in the background now. seen: when it was last listed (ms, -1 never: it was just
  * listed by Files itself), polls: the provider sends changes, kept: the keeper lists it */
 int  cloud_browse_due(long long seen, long long now, int polls, int kept);
+/* the same folder asked for by the person (Files' Refresh, GitHub #602): 1 list it now, whatever the provider or the
+ * keeper do; at most once every CLOUD_ASK_S. asked: when it was last listed that way (ms, -1 never) */
+#define CLOUD_ASK_S 5
+#define CLOUD_ASK_MAX 16              /* folders waiting for it at once */
+int  cloud_ask_due(long long asked, long long now);
 
 /* ---- files on demand (7.2) ---- */
 typedef struct {

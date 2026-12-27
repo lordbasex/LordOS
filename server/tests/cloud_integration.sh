@@ -395,6 +395,26 @@ for i in $(seq 60); do [ "$(cat "$S/Projects/kept-new.txt" 2>/dev/null)" = "made
 sleep 8
 check "#408: what goes up into a kept folder stays on this computer" test -e "$H/.cache/lordos/cloud/vfs/$ID/Projects/kept-new.txt"
 r=$(cmd unkeep "$M/Projects")
+# #598: no longer kept, its copies stay until freed; a copy whose record doesn't read (rclone is writing it) isn't freed
+VM=$H/.cache/lordos/cloud/vfsMeta/$ID/Projects; VD=$H/.cache/lordos/cloud/vfs/$ID/Projects
+check "#598: Stop Keeping alone drops nothing" test -s "$VD/big.bin"
+sleep 11                                    # nothing open any more (HANDLE_HOLD_S)
+cp "$VM/kept-new.txt" "$T/meta.keep"; : >"$VM/kept-new.txt"
+r=$(cmd free "$M/Projects")
+check "#598: a copy whose record is being written stays, and is said" sh -c '[ -s "$2" ] && case "$1" in *kept-new.txt*"\"reason\":\"pending\""*) exit 0;; esac; exit 1' x "$r" "$VD/kept-new.txt"
+check "#598: the rest is freed" sh -c '[ ! -e "$1" ] && case "$2" in *"\"freed\":0"*) exit 1;; esac; exit 0' x "$VD/big.bin" "$r"
+cat "$T/meta.keep" >"$VM/kept-new.txt"
+# #602: Refresh. A file put on the server by somebody else shows in the folder at once, not after rclone's hour
+ls "$M/Projects" >/dev/null; echo "from outside" >"$S/Projects/from-outside.txt"
+check "#602: something new on the server isn't in the listing yet" sh -c "! ls '$M/Projects' | grep -q from-outside"
+L1=$(cmd state | sed -n 's/.*"listed":\([0-9]*\).*/\1/p')
+r=$(cmd refresh "$M/Projects")
+for i in $(seq 20); do L2=$(cmd state | sed -n 's/.*"listed":\([0-9]*\).*/\1/p'); [ "$L2" != "$L1" ] && break; sleep 0.3; done
+check "#602: Refresh: Files is told ($L1 → $L2) and it is there" sh -c "[ '$L2' -gt '$L1' ] && ls '$M/Projects' | grep -q from-outside"
+echo again >"$S/Projects/from-outside-2.txt"
+r=$(cmd refresh "$M/Projects"); sleep 1.5
+L3=$(cmd state | sed -n 's/.*"listed":\([0-9]*\).*/\1/p')
+check "#602: again within 5 seconds: Files is told, the server isn't asked" sh -c "[ '$L3' -gt '$L2' ] && ! ls '$M/Projects' | grep -q from-outside-2"
 
 P1=$(rcd_pid)
 exec 6<"$M/notes.txt"                       # a file open in the mount: the folder is busy when it is unmounted

@@ -3,7 +3,7 @@
 // Share Link sheet, Get Info's cloud part, the header's transfers pill and the offline dialog. Built from the
 // approved mocks (Files, FilesMenu, ShareLink, GetInfo, States).
 import { View, Text, Button, Segmented, useTheme, useCloud, cloud, cloudModel as M, clipboard, toast, openUrl, formatBytes, formatDate, formatTime, spacing, typeScale, t as tr,
-  CloudGlyph, StatusGlyph, UsageRing, addListener, Toggle, errorText, tOptional, cloudState } from '@lordos/sdk';
+  CloudGlyph, StatusGlyph, UsageRing, UnkeptOffer, freeUp, addListener, Toggle, errorText, tOptional, cloudState } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SideTitle } from '../../sdk/fileparts.jsx';
 import { EntryIcon } from './glyphs.jsx';
@@ -87,7 +87,8 @@ export function footerLine(acc) {
 // ---- the context menu's cloud items (mock FilesMenu) ----
 
 // list: the entries the menu acts on; returns the items to put after Open… (and a separator), or []
-export function cloudMenuItems(list, cf, { onShare, onMsg }) {
+// onUnkept({ paths, bytes }): they are no longer kept and their copies are still here (#598)
+export function cloudMenuItems(list, cf, { onShare, onMsg, onUnkept }) {
   if (!list.length) return [];
   const acc = cf.accountOf(list[0].path);
   if (!acc || list.some((e) => cf.accountOf(e.path) !== acc) || list.some((e) => e.path === acc.mount)) return [];
@@ -105,12 +106,13 @@ export function cloudMenuItems(list, cf, { onShare, onMsg }) {
     if (it === 'sep') { items.push('-'); continue; }
     switch (it.id) {
       case 'keep': items.push({ label: tr('cloud.keep'), checked: it.checked, hint: !it.checked && keepSize ? formatBytes(keepSize) : undefined,
-        onClick: () => (it.checked ? cloud.unkeep(paths) : cloud.keep(paths)) }); break;
-      case 'free': items.push({ label: tr('cloud.freeUp'), disabled: it.disabled, hint: freeSize ? formatBytes(freeSize) : undefined, onClick: () => {
-        const r = cloud.free(paths);
-        const skipped = (r && r.skipped) || [];
-        onMsg(skipped.length ? tr('cloud.freedSkipped', { size: formatBytes((r && r.freed) || 0), count: skipped.length }) : tr('cloud.freed', { size: formatBytes((r && r.freed) || 0) }));
-      } }); break;
+        onClick: () => {
+          if (!it.checked) { cloud.keep(paths); return; }
+          const off = M.unkept(acc, paths, Object.fromEntries(files.map((e) => [e.path, e.size || 0])));
+          cloud.unkeep(paths);
+          if (off) onUnkept?.(off);
+        } }); break;
+      case 'free': items.push({ label: tr('cloud.freeUp'), disabled: it.disabled, hint: freeSize ? formatBytes(freeSize) : undefined, onClick: () => onMsg(freeUp(paths)) }); break;
       case 'copyLink': items.push({ label: tr('cloud.copyLink'), onClick: () => {
         const l = M.linkOf(links, paths[0]);
         Promise.resolve(l ? { url: l.url } : cloud.link(paths[0], M.DEFAULT_EXPIRY)).then((r) => {
@@ -199,6 +201,7 @@ export function CloudInfo({ e, cf, onShare }) {
   const acc = cf.accountOf(e.path);
   const s = cf.status[e.path] || (e.path === acc?.mount ? null : cloud.status([e.path])[e.path]) || null;
   const samples = useRef([]);
+  const [off, setOff] = useState(null);         // no longer kept: { path, paths, bytes } offered to free, or { path, said } (#598)
   const size = e.size || 0;
   const done = s && s.st === 'down' && s.pct != null ? Math.round(size * (s.pct > 1 ? s.pct / 100 : s.pct)) : null;
   useEffect(() => {
@@ -252,9 +255,16 @@ export function CloudInfo({ e, cf, onShare }) {
       </View>
       <View style={{ height: 1, backgroundColor: t.separator }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Toggle small on={kept} onChange={(v) => (v ? cloud.keep([e.path]) : cloud.unkeep([e.path]))} />
+        <Toggle small on={kept} onChange={(v) => {
+          if (v) { cloud.keep([e.path]); setOff(null); return; }
+          const o = M.unkept(acc, [e.path], e.dir ? {} : { [e.path]: size });
+          cloud.unkeep([e.path]);
+          setOff(o && { ...o, path: e.path });
+        }} />
         <Text style={{ fontSize: typeScale.body, color: t.text }}>{tr('cloud.keepToggle')}</Text>
       </View>
+      {off && off.path === e.path ? (off.said ? <Text style={{ fontSize: typeScale.callout, color: t.textDim, textAlign: 'start' }}>{off.said}</Text>
+        : <UnkeptOffer off={off} onDone={(said) => setOff(said ? { path: e.path, said } : null)} />) : null}
       {acc.linksSupported || website ? (
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {acc.linksSupported ? <Button small label={tr('cloud.shareLink')} style={{ flex: 1 }} onClick={() => onShare(e)} /> : null}

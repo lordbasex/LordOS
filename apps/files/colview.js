@@ -18,15 +18,6 @@ export function columnEntries(root, chain, itemsOf) {
 
 const parentOf = (p) => p.slice(0, p.lastIndexOf('/'));
 
-// Shift + click: the items between the anchor and the clicked one, in the clicked one's column only; an anchor in
-// another column (or gone) selects just the clicked item.
-export function columnRange(pool, anchor, path) {
-  const col = pool.filter((e) => parentOf(e.path) === parentOf(path));
-  const a = col.findIndex((e) => e.path === anchor), b = col.findIndex((e) => e.path === path);
-  if (a < 0 || b < 0) return [path];
-  return col.slice(Math.min(a, b), Math.max(a, b) + 1).map((e) => e.path);
-}
-
 // Select All in the column view: every item of the column the selection is in, as Finder does. That column is the
 // anchor's (the item last clicked or moved to) while it is selected, else the deepest column with a selected item,
 // else the first one. pool: columnEntries' items, column by column (it was the first column's always, GitHub #170).

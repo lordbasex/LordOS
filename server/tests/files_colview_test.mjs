@@ -1,7 +1,7 @@
 // files_colview_test.mjs — the column view's items as data: what is picked in a deeper column is part of the selection
 // (apps/files/colview.js, GitHub #100); every column scrolls instead of being dropped, and Back steps through the
 // columns (#133); Select All takes the selection's column (#170); where New Folder puts the folder (#134); why a folder is only browsed (#139).
-import { columnEntries, columnRange, columnAll, byFolder, folderReadOnly, COL_W, COL_MIN, COL_MAX, COL_EXTRA, MAX_COL_WIDTHS, clampCol, colWidth, colWidthsWith, fitCol,
+import { columnEntries, columnAll, byFolder, folderReadOnly, COL_W, COL_MIN, COL_MAX, COL_EXTRA, MAX_COL_WIDTHS, clampCol, colWidth, colWidthsWith, fitCol,
   PREVIEW_MIN, colStrip, chainFolder, chainStep, historyStep, newFolderDir, listEntries, readOnlyWhy } from '../../apps/files/colview.js';
 
 let ok = 0, bad = 0;
@@ -28,14 +28,6 @@ eq('deep pick: selected', paths(pool.filter((e) => selected.has(e.path))), ['/ho
 eq('a file in the chain ends it', paths(columnEntries('/home/u', ['/home/u/notes.txt', '/home/u/x'], itemsOf)), ['/home/u/Pictures', '/home/u/notes.txt']);
 eq('a chain item that is gone ends it', paths(columnEntries('/home/u', ['/home/u/Gone'], itemsOf)), ['/home/u/Pictures', '/home/u/notes.txt']);
 eq('an unreadable folder', paths(columnEntries('/nope', [], () => null)), []);
-
-// Shift: a range inside the clicked one's column
-eq('range in a deep column', columnRange(pool, '/home/u/Pictures/Screenshots/s1.png', '/home/u/Pictures/Screenshots/s3.png'),
-  ['/home/u/Pictures/Screenshots/s1.png', '/home/u/Pictures/Screenshots/s2.png', '/home/u/Pictures/Screenshots/s3.png']);
-eq('range backwards', columnRange(pool, '/home/u/Pictures/Screenshots/s3.png', '/home/u/Pictures/Screenshots/s2.png'),
-  ['/home/u/Pictures/Screenshots/s2.png', '/home/u/Pictures/Screenshots/s3.png']);
-eq('anchor in another column: just the clicked one', columnRange(pool, '/home/u/notes.txt', '/home/u/Pictures/Screenshots/s3.png'), ['/home/u/Pictures/Screenshots/s3.png']);
-eq('anchor gone', columnRange(pool, '/home/u/zzz', '/home/u/Pictures/a.png'), ['/home/u/Pictures/a.png']);
 
 // Select All (GitHub #170): the column the selection is in, not the first one
 const shots = ['/home/u/Pictures/Screenshots/s1.png', '/home/u/Pictures/Screenshots/s2.png', '/home/u/Pictures/Screenshots/s3.png'];

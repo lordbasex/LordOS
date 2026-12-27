@@ -18,6 +18,8 @@
 # pictures, dark or light: its own wallpaper, Settings → Appearance and the Calculator; SCENE_SIZE=1920x1080).
 # settings_flatpak_folders_scene (0.8.9.6.3: the folders a Flatpak app may change: Files' Open with sheet, the app picker,
 # Settings → Flatpak's apps and an app's list; two fake installed apps, nothing run; run it in es and ar too).
+# files_keyscroll_scene (#484, #600: the arrows, Home, End and typing keep their item in sight in Files' list, icons and
+# columns, with a key held down and past 300 files too, and Shift inside an unfolded folder; run it in ar too).
 # mail_setup_scene (0.8.9.6.3: Mail's Add Account shows the app-password steps for a Gmail address and the calendars preset).
 # mail_icloud_scene (#241: an iCloud-style account syncs Mail, Calendars and Contacts apart and only the calendars checked;
 # the sidebars read "iCloud – Calendar" / "iCloud – Contacts"; SCENE_SIZE=1440x900, run it in ar too).
