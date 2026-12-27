@@ -188,8 +188,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     The Store says which ones wait, and why.
 - **✨ AI Writing answers in the language of your text (#677).** An English text could come back in Spanish, most of all with "Make it more
   formal". The model now gets the text's language by name and examples only in that language. On Qwen3 1.7B, 20 texts in six
-  languages by seven actions: answers in another language went from 36 of 140 to none. If an answer still comes in another
-  language, it isn't shown and Alma says so. `alma` in a terminal and Mail use the same.
+  languages by seven actions: answers in another language went from 36 of 140 to none. When the text's language
+  can be told and an answer still comes in another, it isn't shown and Alma says so. `alma` in a terminal and Mail use the same.
 - **"Talk to Alma" can't be pressed until it does something (#677).** With all of Alma's pieces installed it looked ready and did nothing.
 - **The Ear says "Coming soon" while its Whisper models aren't published (#677)**, instead of an Install that failed. The site said dictation
   could be used: it can't until the models are published, and it now says so.

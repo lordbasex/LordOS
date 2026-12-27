@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 
 #define T_KEEP (-2)
 #define T_NONE (-1)
@@ -85,7 +86,13 @@ static char *stack_floor(void) {
         pthread_attr_getguardsize(&a, &guard);
         pthread_attr_destroy(&a);
     }
-    if (!lo || (char *)lo > here) return here - STACK_SPARE;      /* not known: what any thread has */
+    if (!lo || (char *)lo > here) {
+        /* only for a program's first thread, with no /proc to read (a chroot): most of its limit, little used so far */
+        struct rlimit l;
+        size_t max = 8 * 1024 * 1024;
+        if (!getrlimit(RLIMIT_STACK, &l) && l.rlim_cur < max) max = (size_t)l.rlim_cur;
+        return here - max / 4 * 3;
+    }
     /* a stack with no limit (ulimit -s unlimited): 8 MB of it */
     if (here - (char *)lo > 8 * 1024 * 1024) return here - 8 * 1024 * 1024 + STACK_SPARE;
     return (char *)lo + guard + STACK_SPARE;
