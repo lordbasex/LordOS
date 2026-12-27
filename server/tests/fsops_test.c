@@ -959,6 +959,48 @@ static void vault_placed(void) {
     CHECK(fsops_allowed(v) && !fsops_vault(v));
 }
 
+/* The two other secrets lord-server keeps out of lord.fs the way the vault is (fsops_secret): Hands' action log at
+ * ~/.local/state/lordos/hands and the Japanese input method's learned words. Reading already refused them; a copy must
+ * too, with the vault's semantics -- the one secret entry is left out and the rest of the tree is still copied, a copy
+ * whose whole source is a secret is EPERM, and fsops_resolve_copy_source returns -3 for it. */
+static void secret_copy(void) {
+    char a[600], b[600], t[1024], err[256];
+    int down;
+    static const char *const dirs[] = { ".local", ".local/state", ".local/state/lordos", ".local/state/lordos/hands",
+                                         ".local/share", ".local/share/lordos", ".local/share/lordos/ime", NULL };
+    for (int i = 0; dirs[i]; i++) { path(a, dirs[i]); mkdir(a, 0700); }
+    put(".local/state/ordinary.txt", "o");
+    put(".local/state/lordos/hands/actions.log", "secret");
+    put(".local/share/lordos/ime/learned", "secret");
+    put(".local/share/lordos/ime/learned.tmp", "secret");
+    put(".local/share/lordos/ime/SKK-JISYO.L", "dict");         /* a dictionary next to them is ordinary */
+    put(".local/share/lordos/ime/learned-notes", "notes");      /* same prefix, not the file itself */
+    /* the helper itself, and that reading agrees with it */
+    path(a, ".local/state/lordos/hands/actions.log"); CHECK(fsops_secret(a) && !fsops_readable(a));
+    path(a, ".local/share/lordos/ime/learned"); CHECK(fsops_secret(a) && !fsops_readable(a));
+    path(a, ".local/share/lordos/ime/learned.tmp"); CHECK(fsops_secret(a) && !fsops_readable(a));
+    path(a, ".local/state/ordinary.txt"); CHECK(!fsops_secret(a) && fsops_readable(a));
+    path(a, ".local/share/lordos/ime/SKK-JISYO.L"); CHECK(!fsops_secret(a) && fsops_readable(a));
+    path(a, ".local/share/lordos/ime/learned-notes"); CHECK(!fsops_secret(a) && fsops_readable(a));
+    /* a copy of a tree holding a secret: the rest is copied, the secret is left out, and it is said */
+    path(a, ".local/state"); path(b, "sc-state");
+    CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.vaultLeftOut", 15) && exists("sc-state/ordinary.txt") && !exists("sc-state/lordos/hands"));
+    path(a, ".local/share/lordos/ime"); path(b, "sc-ime");
+    CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.vaultLeftOut", 15) &&
+          exists("sc-ime/SKK-JISYO.L") && exists("sc-ime/learned-notes") && !exists("sc-ime/learned") && !exists("sc-ime/learned.tmp"));
+    /* a copy whose whole source is a secret: nothing is made */
+    path(a, ".local/state/lordos/hands"); path(b, "sc-hands"); CHECK(job(a, b, err, sizeof err) == 1 && !exists("sc-hands"));
+    path(a, ".local/share/lordos/ime/learned"); path(b, "sc-learned"); CHECK(job(a, b, err, sizeof err) == 1 && !exists("sc-learned"));
+    /* the resolver refuses a secret source (-3, buffer cleared) and lets its ordinary folder through (0) */
+#define POISON() (memset(t, 'P', sizeof t), t[sizeof t - 1] = 0)
+    path(a, ".local/state/lordos/hands"); POISON(); CHECK(fsops_resolve_copy_source(a, t, sizeof t, &down) == -3 && !t[0]);
+    path(a, ".local/state/lordos/hands/actions.log"); POISON(); CHECK(fsops_resolve_copy_source(a, t, sizeof t, &down) == -3 && !t[0]);
+    path(a, ".local/share/lordos/ime/learned"); POISON(); CHECK(fsops_resolve_copy_source(a, t, sizeof t, &down) == -3 && !t[0]);
+    path(a, ".local/share/lordos/ime/learned.tmp"); POISON(); CHECK(fsops_resolve_copy_source(a, t, sizeof t, &down) == -3 && !t[0]);
+    path(a, ".local/share/lordos/ime"); POISON(); CHECK(fsops_resolve_copy_source(a, t, sizeof t, &down) == 0 && !strcmp(t, a));
+#undef POISON
+}
+
 /* The quick answer (same mount, no link on the way: the text is enough) against looking at every folder above, over random
  * paths: links, the vault's folder and the file's bound to other places, both moved while open. In a namespace of its own;
  * where one can't be made, without the bound ones. */
@@ -1197,6 +1239,7 @@ int main(void) {
 
     vault_links();
     vault_placed();
+    secret_copy();
     /* a parent of a protected path can't be trashed, renamed, moved or restored over: that would take
      * the protected path with it, or bring a crafted one in */
     static const char *const dirs[] = { ".config", ".config/lordos", ".config/plain", ".local", ".local/share", ".local/share/lordos",

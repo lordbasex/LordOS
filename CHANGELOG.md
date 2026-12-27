@@ -183,6 +183,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Copying files never carries out lord-server's own secrets.** `lord.fs` already refused to *read* the Passwords vault, Hands'
+  activity log and grant (`~/.local/state/lordos/hands`), and the Japanese input method's learned words
+  (`~/.local/share/lordos/ime/learned`); a `lord.fs` *copy*, though, only left the vault out, and would have copied Hands' state
+  and the learned words in the clear when they fell inside a copied tree. (A *move* of a folder holding one was already refused
+  outright.) The three places the vault was already refused — the per-entry skip that still copies the rest of the folder, the
+  refusal of a whole secret source, and the check that stops a secret being picked as a source — now share one gate that covers
+  all of them, and the size estimate no longer counts bytes that are never copied. A `lord.fs` copy can no longer carry them out.
+  Found by an automated security review.
 - **The desktop downloads of the LordOS Imager can be built from the repository again.** Its window lacked six names the Imager's
   screens had come to use since 26 November 2026 (password fields, the app's name, a theme's header), so its build stopped; no published
   download was affected. A test in `make test` now builds that window and fails when a name or a text is missing. It

@@ -23,6 +23,7 @@ int  fsops_vault_file_in(const char *real);    /* real is, or holds, the vault's
  * -1: one of them can't be closed, and the app isn't started. */
 int  fsops_vault_cover(const char *home, char out[2][4096]);
 void fsops_vault_open(int dirfd);              /* the folder lord-vault is about to get; -1: none */
+int  fsops_secret(const char *real);           /* lord-server's own secrets, refused for both read and copy: vault, Hands' state, the IME's learned words */
 int  fsops_readable(const char *real);         /* (0.8.5) read-only: the whole tree but /proc, /sys, /dev, /run */
 int  fsops_protected(const char *real);        /* folders JS does not write to (launcher, apps, settings) */
 int  fsops_protected_below(const char *real);  /* a protected path lies strictly below real (rule tables) */
@@ -61,7 +62,7 @@ int  fsops_rename_at(int fromfd, const char *from, const char *real_from, int to
 #define FSJOB_MAX 8
 typedef struct {
     int id, used, move, done, failed, cancel;
-    int left_out;                     /* the Passwords vault was in what was copied, and wasn't copied (error fs.vaultLeftOut) */
+    int left_out;                     /* a secret (fsops_secret: vault, Hands' state, IME words) was in what was copied, and wasn't (fs.vaultLeftOut) */
     int try_rename;                 /* a move on a slow mount: the rename is tried on the job's thread, not the caller's */
     int check;                      /* on a slow mount: the source's and the destination's lstat on the job's thread too */
     char src[4096], dst[4096];
