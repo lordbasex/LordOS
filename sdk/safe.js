@@ -75,7 +75,7 @@ globalThis.__lordSafe = (id, what, json) => {
   }
   if (typeof data.path !== 'string') return;
   if (what === 'opened') move(data.path, { type: 'opened', mount: data.mount });
-  else if (what === 'closed') { tellRoom(what, data.path); move(data.path, { type: 'closed' }); endGrowing(data.path); }
+  else if (what === 'closed') { tellRoom(what, data.path); move(data.path, { type: 'closed' }); endGrowing(data.path); if (data.why === 'gone') tellGone(data.path); }
   else if (what === 'left') tellLeft(data);
   else if (what === 'growing' || what === 'grown') tellGrowing(what === 'growing', data.path);
   else tellRoom(what, data.path);
@@ -87,7 +87,12 @@ function tellLeft({ path, why, by }) {
   const kind = leftOpenNotice(why, by);
   if (!kind) return;
   const app = usersOf(by).find((u) => u.app)?.app || t('safes.busy.someApp');
-  notify({ app: 'files', title: t('safes.left.title', { name: safeName(path) }), body: [t('safes.left.body', { app }), kind === 'sleep' ? t('safes.left.sleep') : ''].filter(Boolean).join(' ') });
+  notify({ app: 'files', title: t('safes.left.title', { name: safeName(path) }), body: [t('safes.left.body', { app }), kind === 'sleep' ? t('safes.left.sleep') : kind === 'gone' ? t('safes.left.gone') : ''].filter(Boolean).join(' ') });
+}
+
+// It closed by itself because its disk was pulled out: said, or a file may be thought to be in an open safe. lord-server closes it once, so once
+function tellGone(path) {
+  notify({ app: 'files', title: t('safes.gone.title', { name: safeName(path) }), body: t('safes.gone.body'), sticky: true });
 }
 
 // The disk that holds an open safe's file is almost full, or full: programs that write in it wait until there is room. That notice stays

@@ -366,6 +366,20 @@ room('nolimit');
 check('a kernel that can\'t hold back who writes: said as it opens', JSON.stringify(notices()) === '[["safes.room.nolimit.title",true]]', JSON.stringify(notices()));
 room('waiting'); room('closed');
 check('closed: nothing left on the screen', !notices().length, JSON.stringify(notices()));
+// its disk was pulled out: it closes by itself, and that is said by its name, once; with a program in it, that nothing more is saved there
+{
+  const about = (k) => notifications.get().filter((n) => String(n.title).startsWith(k));
+  const by = [{ app: 'Writer', file: 'secret.odt' }];
+  const was = about('safes.left.title').length;
+  globalThis.__lordSafe(0, 'left', JSON.stringify({ path: DOC, why: 'gone', by }));
+  const left = about('safes.left.title');
+  check('in use when its disk goes: said, without the file', left.length === was + 1 && left.some((n) => String(n.body).includes('safes.left.gone')) && !JSON.stringify(left).includes('secret.odt'), JSON.stringify(left));
+  room('broken'); room('closed');
+  check('closed for another reason: not said', !about('safes.gone.title').length);
+  room('broken'); globalThis.__lordSafe(0, 'closed', JSON.stringify({ path: DOC, why: 'gone' }));
+  const told = about('safes.gone.title');
+  check('closed because its disk is gone: said once, and it stays', told.length === 1 && told[0].sticky && told[0].body === 'safes.gone.body' && !notices().length, JSON.stringify(told));
+}
 // it grows and programs wait: said only when it is long enough to be noticed, once for several waits, and gone a while after the last
 {
   const later = (ms) => new Promise((r) => setTimeout(r, ms)), GROWS = '[["safes.room.grows.title",true]]', now = () => JSON.stringify(notices());

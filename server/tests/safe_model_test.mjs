@@ -74,7 +74,7 @@ same('only its choices', M.closingOf({ sleep: 'no', lock: true, idle: 7 }), { sl
 same('signing out and turning off, always', ['signout', 'poweroff'].map((e) => M.closesOn({ sleep: false, lock: false, idle: 0 }, e)), [true, true]);
 same('sleep and lock', [M.closesOn({}, 'sleep'), M.closesOn({ sleep: false }, 'sleep'), M.closesOn({}, 'lock'), M.closesOn({ lock: true }, 'lock')], [true, false, false, true]);
 same('not used', [M.closesOn({ idle: 15 }, 'idle', 14), M.closesOn({ idle: 15 }, 'idle', 15), M.closesOn({ idle: 0 }, 'idle', 999), M.closesOn({}, 'other')], [false, true, false, false]);
-same('left open: told, and sleep says the key stays in memory', [M.leftOpenNotice('sleep', by), M.leftOpenNotice('lock', by), M.leftOpenNotice('sleep', []), M.leftOpenNotice('x', by), M.leftOpenNotice('gone', by)], ['sleep', 'plain', null, null, 'plain']);
+same('left open: told, and sleep says the key stays in memory', [M.leftOpenNotice('sleep', by), M.leftOpenNotice('lock', by), M.leftOpenNotice('sleep', []), M.leftOpenNotice('x', by), M.leftOpenNotice('gone', by)], ['sleep', 'plain', null, null, 'gone']);
 
 same('its disk: the one that waits stays on the screen', ['low', 'waiting', 'goes', 'broken', 'nolimit', 'closed', 'toString'].map((w) => { const n = M.roomNotice(w); return n && [n.text, n.stays]; }), [['low', false], ['wait', true], ['goes', false], ['broken', true], ['nolimit', true], null, null]);
 

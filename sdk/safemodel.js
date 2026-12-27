@@ -272,8 +272,8 @@ export function closesOn(options, event, minutes = 0) {
   return false;
 }
 // A file open at that moment: the safe stays open and the person is told, once per reason. Which notice: 'sleep' says
-// the key stays in memory meanwhile. null: nothing to tell (it closed, or it wasn't going to).
-export const leftOpenNotice = (event, by) => (!CLOSE_EVENTS.includes(event) || !usersOf(by).length ? null : event === 'sleep' ? 'sleep' : 'plain');
+// the key stays in memory meanwhile, 'gone' that nothing more is saved in it. null: nothing to tell (it closed, or it wasn't going to).
+export const leftOpenNotice = (event, by) => (!CLOSE_EVENTS.includes(event) || !usersOf(by).length ? null : event === 'sleep' || event === 'gone' ? event : 'plain');
 
 // a safe that grows: after how long the person is told that who writes in it waits, and how long after the last wait that goes away
 export const GROWING_MS = 1500, GROWN_MS = 4000;

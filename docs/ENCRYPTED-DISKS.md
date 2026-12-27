@@ -1147,7 +1147,7 @@ That was before saves left the desktop's own thread (`lord.fs.writeAsync`). The 
 What had been saved was whole. The likely cause is the 16 MB limit on what waits: Linux gives each disk a part of it by how fast it has been finishing writes, and for one that is gone that part can fall to nothing with data still pending. Lifting the limit by hand freed that program within a second.
 So since 2026-12-27:
 
-- **LordOS closes a safe by itself when its disk is gone,** whatever its choices for closing are: lord-server looks every 3 s, while one is open. With a file open in it, it stays open, that is said once, and it is tried again after 5 s, then twice as long each time, up to 5 minutes.
+- **LordOS closes a safe by itself when its disk is gone,** whatever its choices for closing are: lord-server looks every 3 s, while one is open. A notice says which one, and that nothing more can be saved in it. With a file open in it, it stays open, that is said once, and it is tried again after 5 s, then twice as long each time, up to 5 minutes.
 - **Closing lifts the limit first,** and only then: root itself has to see that no block device has the number of the disk the file is on (`/sys/dev/block`). It drops no data: it only changes how who writes waits.
 
 It hasn't been proven that this ends that wait, because it couldn't be made to happen again. If a program still waits, force-quit it and then close the safe. Not covered: a disk that fails and is still there, a safe on btrfs (its files have no disk's number), and a disk under another layer that stays (LVM).
