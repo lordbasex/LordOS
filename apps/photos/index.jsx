@@ -522,13 +522,13 @@ export default function Photos() {
   const toTrash = (paths) => {
     if (!paths.length) return;
     setMenu(null);
-    const plan = trashPlan(paths, cloudSt.accounts, (p) => fs.isRemote(p));
+    const plan = trashPlan(paths, cloudSt.accounts, (p) => fs.isSlow(p));
     const done = [];
     for (const p of plan.local) { try { fs.trash(p); done.push(p); } catch (e) { setMsg(errorText(e)); } }
     if (done.length) { gone(done); setMsg(tr('photos.trashed', { count: done.length })); }
     if (plan.slow.length) {
       gone(plan.slow);
-      Promise.all(plan.slow.map((p) => fs.trashAsync(p).then(() => 1, (e) => { setMsg(errorText(e)); return 0; }))).then((r) => {
+      fs.forEachPath(plan.slow, (p) => fs.trashAsync(p).then(() => 1, (e) => { setMsg(errorText(e)); return 0; })).then((r) => {
         const k = r.reduce((a, b) => a + b, 0);
         if (k) setMsg(tr('photos.trashed', { count: k }));
         if (k < r.length) setRev((n) => n + 1);

@@ -299,6 +299,10 @@ export default function Editor() {
   const recentList = prefs.editor?.recent;
   const wrapOn = prefs.editor?.wrap === true;          // View → Wrap Long Lines (GitHub #264); off unless turned on
   const api = useRef(null);
+  const overlayRef = useRef(null);       // as they are when a save ends
+  overlayRef.current = overlay;
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
   const tab = tabs.find((x) => x.id === activeId) || tabs[0];
   const doc = tab.doc;
   const lang = languageById(tab.langId);
@@ -339,10 +343,14 @@ export default function Editor() {
     else { setRecent((l) => removeRecent(l, abs)); setMsg({ ok: false, text: tr('editor.recent.gone', { name: baseName(abs) }) }); }
   };
 
-  const saveTo = (tb, abs) => {
+  // Resolves true once the file is on the disk: until then the tab stays modified, and closing it asks. What is typed
+  // meanwhile isn't in it
+  const write = fs.useWrite();
+  const saveTo = async (tb, abs) => {
+    const state = tb.doc.serial;
     try {
-      fs.write(relOf(abs), tb.doc.text());
-      tb.doc.markSaved();
+      await write(relOf(abs), tb.doc.text());
+      tb.doc.markSaved(state);
       if (tb.path !== abs) {
         tb.path = abs;
         tb.langId = languageFor(abs).id;
@@ -649,7 +657,7 @@ export default function Editor() {
           onCancel={() => setOverlay(null)}
           onPick={(p) => {
             if (overlay === 'folder') { setRoot(p); setExpanded(new Set()); setOverlay(null); return; }
-            if (overlay === 'saveAs') { if (saveTo(tab, p)) setOverlay(null); return; }
+            if (overlay === 'saveAs') { saveTo(tab, p).then((ok) => { if (ok) setOverlay((o) => (o === 'saveAs' ? null : o)); }); return; }
             openPath(p);
           }} />
       )}
@@ -706,10 +714,14 @@ export default function Editor() {
               <Button primary label={tr('editor.save')} onClick={() => {
                 const win = overlay.window;
                 if (!confirmTab.path) { setOverlay('saveAs'); return; }
-                if (saveTo(confirmTab, confirmTab.path)) {
+                const asked = overlay;
+                saveTo(confirmTab, confirmTab.path).then((ok) => {
+                  // Cancel meanwhile, or more typed: the tab stays
+                  if (!ok || overlayRef.current !== asked) return;
                   setOverlay(null);
-                  if (win) { if (!tabs.some((x) => x.doc.dirty && x !== confirmTab)) wm.close(wid, true); } else closeTab(confirmTab, true);
-                }
+                  if (confirmTab.doc.dirty) return;
+                  if (win) { if (!tabsRef.current.some((x) => x.doc.dirty && x !== confirmTab)) wm.close(wid, true); } else closeTab(confirmTab, true);
+                });
               }} />
             </View>
           </View>

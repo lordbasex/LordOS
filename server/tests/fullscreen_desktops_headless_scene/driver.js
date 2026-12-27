@@ -35,7 +35,9 @@
   // something of the theme's bar laid out inside a band of the screen: Flow's menu bar search glyph at the top, its Dock's
   // or a taskbar's at the bottom (any laid-out node whose box sits in that band, from the bar's layer)
   const clockShown = () => textIds(sdk.menuClock ? sdk.menuClock(new Date()) : '').length > 0;
-  const barTop = () => textIds('⌕').some((id) => { const b = box(id); return b && b[1] >= 0 && b[1] < 30; });
+  // the bar's magnifiers, drawn (sdk/controls.jsx SearchGlyph, #589): the box that holds the handle, 6.4 × 1.7
+  const searchGlyphs = () => [...P.styles].filter(([id, s]) => s.width === 6.4 && s.height === 1.7 && box(id)).map(([id]) => P.parent.get(id));
+  const barTop = () => searchGlyphs().some((id) => { const b = box(id); return b && b[1] >= 0 && b[1] < 30; });
   (async () => {
     try {
       await sleep(3500);

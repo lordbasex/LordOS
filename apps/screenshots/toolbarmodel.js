@@ -163,3 +163,21 @@ export function adjustRect(r, grab, dx, dy, bounds) {
   if (grab.includes('s')) y1 = clamp(y1 + dy, y0 + MIN, by1);
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
+
+// ---- the toolbar's keys (GitHub #554) ----
+
+// Does the toolbar have the keyboard? It takes its keys (Esc, Enter, the arrows) only while it does: right after it
+// shows, until a press outside it, another window coming to the front or a text field taking the focus; a press on it
+// gives them back. Otherwise they are the window's: an arrow moves the caret of the name being typed, and Enter keeps
+// that name instead of taking a capture.
+//   ev: { type: 'shown' } | { type: 'press', inBar } | { type: 'front' } | { type: 'field', since } (ms since it showed)
+// A field that takes the focus as the toolbar opens is what was under the launcher or Search that opened it: not a move
+// away from the toolbar.
+export const BAR_SETTLE_MS = 400;
+export function barKeysAfter(has, ev) {
+  if (ev.type === 'shown') return true;
+  if (ev.type === 'press') return !!ev.inBar;
+  if (ev.type === 'front') return false;
+  if (ev.type === 'field') return has && ev.since < BAR_SETTLE_MS;
+  return has;
+}

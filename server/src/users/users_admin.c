@@ -230,7 +230,8 @@ static void prepare_home(const struct passwd *pw) {
     /* UI language: the system's when LordOS has it (es_ES is es-ES, any other Spanish country es); otherwise English */
     const char *ui = homedirs_ui_lang(lang);
     snprintf(text, sizeof text, "{\n  \"language\": \"%s\"\n}\n", ui);
-    if (!write_file(path, text, strlen(text), 0644) && chown(path, pw->pw_uid, pw->pw_gid)) { /* carry on */ }
+    /* the person's alone to read, as lord-server saves it (GitHub #638); the other files here say only the language */
+    if (!write_file(path, text, strlen(text), 0600) && chown(path, pw->pw_uid, pw->pw_gid)) { /* carry on */ }
     snprintf(path, sizeof path, "%s/.config/lordos/.dirs", pw->pw_dir);
     if (!write_file(path, "", 0, 0644) && chown(path, pw->pw_uid, pw->pw_gid)) { /* carry on */ }
 }

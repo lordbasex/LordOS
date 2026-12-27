@@ -329,6 +329,7 @@ void     term_input(Session *s, const char *data, size_t n);
  * getpass and its kin set: sudo, ssh, git, gpg) and a prompt on the cursor's line that names one. The
  * prompt goes to prompt (may be NULL). Sessions without a pty (a serial console) never ask. */
 int      term_asks_secret(Session *s, char *prompt, size_t n);
+int      term_typing_secret(void);                 /* the session with the keyboard, now */
 int      term_prompt_names_secret(const char *line);      /* the prompt names a password (tsecret.c) */
 struct TcapTarget;
 /* The program asking for a password on the session (its executable and arguments, from /proc) (tsecret.c). */

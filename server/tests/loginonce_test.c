@@ -48,6 +48,7 @@ int main(void) {
     CHECK("a kind with no ids", login_begin("kvm", NULL, 0) == 1 && login_begin("kvm", NULL, 0) == 0);
     CHECK("an unknown kind is refused", login_begin("evil", other, 1) == 0 && next_is("evil", NULL) && login_begin(NULL, NULL, 0) == 0);
     login_forget();
+    CHECK("the firewall's notice, once", login_begin("firewall", NULL, 0) == 1 && login_begin("firewall", NULL, 0) == 0);
     CHECK("an empty list started is remembered too", login_begin("kvm", NULL, 0) == 0 && login_begin("machines", other, 1) == 0);
 
     login_end();                                        /* a log out */

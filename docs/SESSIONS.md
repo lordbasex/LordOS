@@ -537,8 +537,9 @@ theme switch therefore opened the login apps again, and started a machine the pe
 - **Who remembers.** lord-server (`server/src/loginonce.c`, `lord.login`): per kind, the ids still to start.
   `lord.login.begin(kind, ids)` takes the list only the first time in the session, `lord.login.next(kind)` gives the next
   id and takes it off before it starts. `sdk/loginonce.js` is the SDK's side. An empty list counts as begun, so an app or a
-  machine turned on in the middle of a session waits for the next login. The third kind, `kvm`, has no ids: Machines'
-  quiet request for `/dev/kvm` (`apps/machines/kvmready.js`), also once per session.
+  machine turned on in the middle of a session waits for the next login. Two kinds have no ids and are only
+  "already done in this session": `kvm`, Machines' quiet request for `/dev/kvm` (`apps/machines/kvmready.js`), and
+  `firewall`, the notification about saved rules that aren't in force (`sdk/firewallnotice.js`, FIREWALL.md).
 - **What it survives.** A theme switch, a language change and a restart of the interface in the same process: the list is
   in lord-server's memory. lord-server dying: it is also in `$XDG_RUNTIME_DIR/lordos/login-started` (0600, replaced by a
   rename, never through a link), so the session signed in after a crash doesn't start them again; what was open is

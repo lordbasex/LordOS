@@ -3,6 +3,8 @@
   "status.on": "啟用中：lord-netperm 在核心中執行規則。網域名稱：{dns}。",
   "status.noDaemon": "lord-netperm 服務未執行：規則已儲存，但不會生效。",
   "status.noBpf": "lord-netperm 無法在這台電腦上使用 BPF（{error}）：規則已儲存，但不會生效。",
+  "notice.title": "防火牆規則未生效",
+  "notice.body": "LordOS 無法套用這些規則，因此你封鎖的 App 仍可使用網路。原因請見「設定」。",
   "dns.resolved": "來自 systemd-resolved",
   "dns.packet": "來自系統 DNS 伺服器的回應",
   "dns.none": "沒有來源（網域規則不適用）",

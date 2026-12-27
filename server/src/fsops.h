@@ -54,6 +54,8 @@ int  fsops_in_use(const char *real);
 
 /* rename for lord.fs: refuses a protected path, a parent of one (as source or destination) and an existing target */
 int  fsops_rename(const char *from, const char *to, char *err, size_t errlen);
+/* the same for names in open folders; real_*: where they are, as fsops_target_at says */
+int  fsops_rename_at(int fromfd, const char *from, const char *real_from, int tofd, const char *to, const char *real_to, char *err, size_t errlen);
 
 /* ---- copy / move in a thread ---- */
 #define FSJOB_MAX 8
@@ -143,6 +145,22 @@ int fsops_resolve_readable(const char *path, char *out, int *down);    /* 0; -1 
  * 0; -1 outside the roots, out and dir empty; -2 protected (fsops_protected), both filled as with 0; -3 fsops_waiting, the
  * same. dir (optional) gets the resolved parent. */
 int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_t dn, int *down);
+/* The same checks on an open folder, so that nothing comes between them and the use: what follows goes through the descriptor.
+ * fsops_open_dir: a folder as fsops_resolve_target gave it, only to work below it (O_PATH): the mount it is on can't go away
+ * unnoticed meanwhile. -1 (errno). fsops_target_at: the rules on where that folder is now; out: the file in it. As
+ * fsops_resolve_target's answers (0, -1, -2, -3), and -4 when the folder is gone. */
+int fsops_open_dir(const char *dir);
+int fsops_target_at(int dirfd, const char *name, char *out, size_t n);
+/* A file written whole next to it and renamed over it: a regular file or a new one, its permissions kept. sync: with the name
+ * itself, on the disk before this returns. 0, or -1 with a code line. */
+int fsops_write_at(int dirfd, const char *name, const void *data, size_t len, int sync, char *err, size_t errlen);
+#ifdef FSOPS_TEST_WRITE
+extern void (*fsops_test_write)(const char *step);     /* tests: "open", "write", "sync", "rename", on the thread that writes */
+#endif
+/* The number of the mount a path as given lies on, from the mount table and without touching the path; 0 not known. And the one
+ * an open folder is on. */
+uint64_t fsops_mount_id(const char *path);
+uint64_t fsops_mount_id_at(int dirfd);
 /* 1 when the last name of path is longer than a file system takes (255 bytes, NAME_MAX): fsops_resolve_target refuses it
  * with -1, and lord.fs says the name is too long instead of "outside your home folder" (GitHub #102) */
 int fsops_name_too_long(const char *path);

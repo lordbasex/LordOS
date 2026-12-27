@@ -59,7 +59,8 @@ char *cloud_website(const char *id);                            /* the address, 
 char *cloud_status(const char *const *paths, int n);
 /* a folder of an account that Files shows (docs/CLOUD.md 7.3): listed again in the background when it is old, then its
  * subfolders listed ahead; the account's "listed" in the state goes up when the folder itself was listed again */
-void  cloud_browse(const char *path);
+/* force: the person asked (Files' Refresh): listed from the provider now, at most every CLOUD_ASK_S per folder, and "listed" goes up in any case */
+void  cloud_browse(const char *path, int force);
 /* B10: path is a cloud file not on this computer whose account can't be reached now (offline, locked, not running,
  * not mounted): 1, and lord.fs.read fails at once instead of waiting for rclone */
 int   cloud_read_would_block(const char *path);

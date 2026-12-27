@@ -44,3 +44,8 @@ the level every 10 minutes for 30 days; the discharge per day and in total; scre
 session cgroup scope's CPU time on battery per day (the estimate per app: today's discharge split by CPU share); the last
 time charging ended; the first day seen. When the battery reports no `cycle_count` (many don't), LordOS counts cycles: each
 100 % discharged is one. `lord.power.history()`; `tests/batthist_test.c`.
+
+Settings → Battery → Battery history → Clear all, after a confirmation, calls `lord.power.clearHistory()` (GitHub #638): it
+deletes that file and nothing else, takes no argument, and forgets what is in memory. LordOS's count of cycles and the date of first
+use start again with the next reading; what the battery itself reports doesn't change. Never on an AI agent's input, and neither isolated apps nor
+community themes have it.

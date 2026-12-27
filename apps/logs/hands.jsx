@@ -259,7 +259,8 @@ export function HandsAudit({ toggle }) {
   const sortBy = (key) => setSort((s) => (s.key === key ? { key, dir: -s.dir } : { key, dir: key === 'time' ? -1 : 1 }));
 
   // ---- export: what is filtered now, to the file the person chooses ----
-  const doExport = (path) => {
+  const write = fs.useWrite();
+  const doExport = async (path) => {
     const { format, system } = exp;
     setExp(null);
     try {
@@ -273,9 +274,9 @@ export function HandsAudit({ toggle }) {
       const ordered = items.slice().sort((a, b) => a.t - b.t || (a.seq || 0) - (b.seq || 0));
       const out = path.replace(/\.(jsonl|csv)$/i, '') + (format === 'csv' ? '.csv' : '.jsonl');
       if (format === 'csv') {
-        fs.write(out, M.toCsv(ordered, header, sentence));
-        if (sys) fs.write(M.systemCsvPath(out), M.sysToCsv(sys, header));
-      } else fs.write(out, M.toJsonl(ordered, header, sys, sentence));
+        await write(out, M.toCsv(ordered, header, sentence));
+        if (sys) await write(M.systemCsvPath(out), M.sysToCsv(sys, header));
+      } else await write(out, M.toJsonl(ordered, header, sys, sentence));
       handsAuditExported(items.length, format, system);
       setNotice(tr('logs.exported', { path: out.replace(fs.home(), '~') }));
     } catch (e) { setNotice(tr('logs.exportFailed', { error: String(e.message || e) })); }

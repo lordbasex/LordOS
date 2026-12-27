@@ -607,6 +607,11 @@ tests/netperm_bench.c, netperm_measure.sh   measurements
   everything the loader can't resolve: non-inlined functions, global data and relocations that
   aren't maps. No ELF file is read at run time. Neither libbpf nor bcc is used. Without clang
   (`BPF=0`) it still builds, and the service reports "BPF not available" and does nothing.
+- **When the rules can't be applied, the person is told** (GitHub #636, `sdk/firewallnotice.js`): with a saved rule, a blocked
+  permission, a blocklist on or the mode "Deny", and BPF off or nobody answering at the socket, the desktop shows one
+  notification per session. Its button opens Settings → Privacy, which says why. The rules stay saved. It looks 12 seconds after the
+  session starts and when a rule changes; "nobody answers" has to be seen twice, 20 seconds apart, because the service may
+  still be starting. Not with the firewall turned off, and not when a kernel only lacks the program for "No Bluetooth".
 - **Where it attaches.** To the cgroup of `lordos.service`, with `bpf_link`, which contains the
   subtree of every session. A single attachment covers all users: each scope has its own id.
   - systemd deletes and recreates that cgroup every time `lordos.service` restarts. That's why the

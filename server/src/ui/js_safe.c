@@ -10,6 +10,7 @@
 #include "js_safe.h"
 #include "js_err.h"
 #include "../hands/hands.h"
+#include "../fsasync.h"
 #include "../safe/safe.h"
 #include "../safe/safelist.h"
 #include "../safe/safewait.h"
@@ -245,6 +246,7 @@ static const JSCFunctionListEntry funcs[] = {
 };
 
 void js_safe_register(JSContext *c, JSValue lord) {
+    safe_set_before_close(fsasync_wait_below);
     if (safe_start(js_safe_event)) return;                    /* sdk/safenative.js: without lord.safe nothing of safes shows */
     JSValue o = JS_NewObject(c);
     JS_SetPropertyFunctionList(c, o, funcs, sizeof funcs / sizeof funcs[0]);

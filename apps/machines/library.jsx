@@ -885,8 +885,7 @@ export function Library() {
     setDel(null);
     // its transfer folder stays, moved aside ("<name> (old date)"), so a new machine of that name starts with its own (6.7.1)
     if (m.transfer && has()) lord.vm.transferAside(m.dir);
-    try { fs.trash(m.dir); setError(''); } catch (e) { setError(tr('machines.deleteFailed', { name: m.name })); }
-    refresh();
+    fs.trashAsync(m.dir).then(() => setError(''), () => setError(tr('machines.deleteFailed', { name: m.name }))).then(refresh);
   };
   const menuFor = (m) => {
     const a = actionsOf(m);

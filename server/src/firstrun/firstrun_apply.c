@@ -366,7 +366,7 @@ static void user_settings(const FirstRun *fr, const char *home, uid_t uid, gid_t
 #undef FIELD
     o += (size_t)snprintf(j + o, sizeof j - o, "\n}\n");
     pathf(p, sizeof p, "%s/settings.json", d2);
-    if (write_file(p, j, o, 0644, uid, gid)) say("could not write the user's settings");
+    if (write_file(p, j, o, 0600, uid, gid)) say("could not write the user's settings");
     char lc[64];
     pathf(lc, sizeof lc, "LANG=%s\n", locale_of(fr->has_lang ? fr->lang : "en"));
     pathf(p, sizeof p, "%s/locale.conf", d1);

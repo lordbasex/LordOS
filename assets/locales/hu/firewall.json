@@ -3,6 +3,8 @@
   "status.on": "Aktív: a lord-netperm a kernelben érvényesíti a szabályokat. Tartománynevek: {dns}.",
   "status.noDaemon": "A lord-netperm szolgáltatás nem fut: a szabályok mentve vannak, de nem érvényesülnek.",
   "status.noBpf": "A lord-netperm nem tudta használni a BPF-et ezen a számítógépen ({error}): a szabályok mentve vannak, de nem érvényesülnek.",
+  "notice.title": "A tűzfalszabályaid nincsenek érvényben",
+  "notice.body": "A LordOS nem tudta alkalmazni őket, így egy általad letiltott alkalmazás használhatja a hálózatot. Az okát a Beállítások mutatja.",
   "dns.resolved": "a systemd-resolved szolgáltatásból",
   "dns.packet": "a rendszer DNS-kiszolgálóinak válaszaiból",
   "dns.none": "nincs forrás (a tartományszabályok nem érvényesek)",

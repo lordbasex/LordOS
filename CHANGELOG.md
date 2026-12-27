@@ -112,7 +112,58 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   licenses page, the paper (abstract, §5.1, §10.1, §10.2 and §10.3), `docs/PAPER-VALIDATION.md`, `docs/ROADMAP.md`,
   `docs/LORDBRIDGE.md` and `docs/ANDROID-IMAGE-PACKAGE.md`.
 
+### Added
+
+- **Mail: Inbox Care by account, a sender's mail to the Trash, the servers and the disk space** (#449, docs/MAIL.md).
+  - **Settings → Inbox Care** has a box for each account. A newsletter two accounts got was one row, with the messages of both added up and
+    the name of neither; now it is a row in each account, with its own count.
+  - **Delete Mail…**, next to Unsubscribe, moves that sender's messages from that account's Inbox to its Trash. It counts them first and
+    says how many are read, flagged or pinned; the button that moves them is the person's alone for Hands. Nothing is deleted for
+    good, Undo puts them back while the page is open, and mail in other folders and accounts isn't touched. An account
+    with no Trash folder doesn't offer it.
+  - **Settings → Accounts** shows each account's servers, to read only: address, port, security and user name.
+  - **Settings → Disk Space**, new: what each account and each of its folders takes on this computer.
+  - In all 36 languages. Not in this change: a local archive, and choosing what to sync on the accounts that don't offer it yet.
+    There is no "unsubscribe from everything": each press contacts one server.
+
+### Privacy and safety (#635, #636, #638)
+
+- **History you can clear and turn off (#638).** Settings → Privacy → History:
+  - What you open from Search, which puts it higher next time, can be cleared or turned off. Turned off, the saved list is emptied.
+  - One switch for recent apps, in the Dock and in Classic's Start menu. Off, they are no longer written down and the saved list is
+    emptied. Until now they were written down even when the Dock didn't show them. Until you choose, it is on in Classic and off
+    in the other styles.
+  - Settings → Battery can delete the battery's history, with LordOS's own count of cycles.
+- **The settings file is private from the start (#638).** The installer, the live session, the Raspberry Pi's first start and the virtual machine
+  image created it readable by the computer's other accounts, until the first change of a setting.
+- **You are told when your firewall rules aren't in force (#636).** With saved rules and a kernel or service that can't apply them, one
+  notification per session says so and opens Settings → Privacy, which says why.
+- **Release images for the Raspberry Pi 5 need LordOS's kernel (#636).** The build stops when it is missing or lacks Landlock, BPF, the BPF LSM or
+  BTF. It only warned before. The Raspberry Pi 4 keeps the warning.
+- **Fixed versions for what is downloaded to build LordOS (#635).** The voices have their SHA-256 and their revision in
+  `sdk/voicecatalog.js`, checked on download and again when the packages are made; before, the sums came from the same site as the
+  files. The Imager's build uses a fixed Debian image, `rustup`, Rust and `cargo-xwin`.
+
 ### Changed
+
+- **Japanese: the word you chose comes first the next time** (#537). The input method remembers the word last chosen for each
+  reading, also with other endings: after 描く, 描き comes first too. Particles and endings stay in hiragana, with the word chosen right
+  after. The list stays on this computer (a file only you can read, at most 4,096 words, not in Backups), and apps can't change it through
+  LordOS. Nothing is remembered from password fields, from a program asking for a password in the Terminal, from a Linux app's
+  private fields, or from an AI agent's typing. Once a safe has been open, new words last until you sign out. Settings → Keyboard has a
+  switch and Forget Learned Words.
+
+- **Cloud: a copy that is just here is no longer marked in green (#598).** A folder no longer kept on this computer went on with green checks on its files,
+  as if they were still in sync. Green is now only for what is kept; a copy that can be freed at any time has a grey check.
+  - When you stop keeping a file or a folder, LordOS says that its copies are still here, with their size, and offers Free Up Space
+    or Not Now: in Files' menu, in Get Info and in Settings → Cloud. Nothing is freed unless you say so.
+
+- **Files: Refresh (#602).** A ↻ next to New Folder, Refresh in the View menu and in the menu of the empty space, ❖R, Ctrl+R and F5 list
+  the folder again now, with the unfolded ones; the selection and the scroll stay. For what another computer has just put in a network
+  or cloud folder, which showed by itself after 5 seconds on a network share and up to 5 minutes later with some cloud
+  providers. A cloud provider is asked at most once every 5 seconds per folder. Two cases still take longer: a file made on a
+  network share (SMB) server itself, not through the share, up to a minute, and servers opened with sftp, ftp or WebDAV, up to 5 minutes.
+  With the split view on, F5 still copies to the other pane.
 
 - **The Imager's GitHub workflow pins its actions by commit**, as the hardware report's already did (#635). No published download has
   come from that workflow: they are built in the container of docs/IMAGER.md.
@@ -125,6 +176,55 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **The desktop downloads of the LordOS Imager can be built from the repository again.** Its window lacked six names the Imager's
+  screens had come to use since 26 November 2026 (password fields, the app's name, a theme's header), so its build stopped; no published
+  download was affected. A test in `make test` now builds that window and fails when a name or a text is missing. It
+  also speaks Español (España), which it offered but showed in English, and the languages fit in its options.
+- **A new account's settings file is private from the start.** Settings → Users created `~/.config/lordos/settings.json` with mode
+  0644 until the first change of a setting; now 0600. The home folder, which only its owner can open, already kept others out (#638).
+- **Lord Flow: the magnifier of the menu bar is as big as the icons beside it (#589).** It was a letter of the font, about a third
+  smaller than the Wi-Fi, battery and Quick Settings icons, which are drawn. It is drawn now too, in their size and stroke, at
+  every scale. Cube's bar had the same letter and has the same icon now.
+- **The Screenshots toolbar no longer takes the keys of the window in use** (#554, since 0.8.9.5). With the toolbar open, ← and →
+  moved along its icons instead of the caret of the name being typed in Files, and Enter, instead of keeping that name, could take a
+  screenshot or start a recording. Its keys are now its own only while it has the keyboard: right after it opens, until you press
+  outside it, another window comes to the front or a text field takes the focus. A press on the toolbar gives them back
+  (`tests/screenshots_keys_scene.mjs`).
+- **Japanese: a large dictionary of your own no longer loses words** (#646). LordOS read only the first 262,144 entries of
+  `~/.local/share/lordos/ime/SKK-JISYO.L` and dropped the rest without saying so. The dictionaries SKK recommends, merged,
+  have 302,364: 横浜, 和歌山市 and 稚内 were among the ones lost. All of the file is read now, up to 64 MB. The same for a
+  Pinyin dictionary of over 131,072 entries. Settings → Keyboard now says when a dictionary isn't used (too large, not
+  readable, another format) or when some of its words can't be found (entries out of order or repeated). If yours can't be
+  used, the computer's is, instead of none. The dictionary LordOS installs was always read whole.
+- **Web apps: a page's password field is a password field for LordOS too.** `lord-web` presented it as ordinary text, so with the
+  Japanese, Chinese or Korean input method on, a password was composed and its candidates were shown in the clear. Now its keys go
+  straight to the page. LordOS's rule that an AI agent doesn't type in a field that says it is a password one applies there too.
+- **A text field that turns into a password one while it has the focus leaves the input method at once**, not the next time it is used.
+- **A password field that was already waiting for the password takes it from the remote desktop** (#364). With the caret in a
+  password field of LordOS (connecting to a shared folder in Files, Passwords, Settings) before someone connected, what they typed
+  was ignored until they clicked the field. Now the field notices within about half a second; what was typed at the computer until
+  then is emptied. The administrator prompt still takes only this computer's own keyboard, and the remote picture still covers
+  password fields with a dark box and a padlock, without dots: the password is being typed all the same.
+
+- **Cloud: Free Up Space leaves a copy whose record it can't read.** rclone writes that record again each time a file changes; read at that
+  moment it looked empty, and the copy could be taken for one with nothing left to upload. Found while working on #598.
+- **Files: inside an unfolded folder, Shift and the arrows selected something else, and Delete took it (#600).** In the list view, with a
+  folder unfolded and a file of it selected, Shift+↓ added the first folder of the list, one more with each press; Shift + click on
+  another file of it selected nothing. Whatever was selected there is what Delete, Cut or Copy then took, though nobody had chosen it. The
+  arrows, Shift, Home, End, typing a name and Shift + click now go over the rows on the screen, in every view:
+  - In the list, an unfolded folder's items count like any other row. In the column view the keys stay in the column of the
+    selected item, and what they land on opens beside it.
+  - Shift selects exactly what is between where it started and where you are, so the opposite arrow takes items back. Before, it only added.
+  - A click on one of several selected items leaves only that one. Before, all stayed selected.
+  - A folder selected together with items inside it is copied, moved, duplicated, compressed or sent to the Trash once.
+  - In the icon view ↑ and ↓ follow the real lines, with groups and a shorter last line too. In the gallery every selected item is marked.
+- **Files: ↓ seemed to stop working at the last visible row (the Files part of #484).** The selection went on, but the list didn't scroll
+  with it. The arrows, Home, End and typing a name now keep the item in sight in the list, icon and column views, with a key held
+  down and in folders of any size too. The rest of #484, ↓ in web browsers, isn't part of this.
+  - A held arrow also no longer blocks a slow computer. Files drew the whole list for each repeat of the key; where that takes longer than
+    the repeat (33 ms), nothing was drawn while the key was down, and after 10 s LordOS stopped Files' work and drew the desktop again. The
+    repeats are now counted and applied once a frame: 100 waiting repeats held the screen for 5.9 s, now for 6 ms. If another key comes before
+    they are drawn they are dropped, so Delete takes what you see selected.
 - **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
   sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
   Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty
@@ -234,6 +334,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     pulled out then lost both. The bar says that the disk is still writing, ✕ still works, and if the disk fails the original
     stays. Network and Cloud folders aren't waited for (docs/FILES.md).
   - A copy that fails because something else took its name meanwhile no longer deletes what took it.
+- **Saving to a slow disk no longer stops the desktop.** While a big copy filled a slow disk (a virtual machine's, held to 14 MB/s), saving a
+  small file there held the whole desktop, pointer included, for up to 7.2 s; renaming, making a folder or sending to the Trash on an
+  ext4 one, up to 5.9 s; emptying a big file from the Trash, 4.4 s. These are done apart from the drawing now (docs/MAIN-THREAD.md,
+  "Saving on a slow disk"). Still to do: exporting a picture, a recording, a PDF or a mail to an ext4 disk that is being filled can
+  stop the desktop for a moment, when the file is created.
+  - The Text Editor and everything that saves where you choose (reports, exports, recovery keys, Databases' console) say "saved" once the
+    file is on the disk, not before. What you type meanwhile stays unsaved, and closing the tab asks.
+  - Ejecting a disk, closing a safe, changing the desktop style and logging out wait for files being written, for a limited time. Logging out
+    says so. If a disk doesn't finish, you are told at the next sign-in that some files weren't saved.
+  - One slow disk no longer keeps the other folders waiting: at most two changes run at once on each disk.
+  - A theme that calls `lord.fs.write` still works as before; docs/FILES.md, "Saving", says what to use instead.
 - **Files: a copy to a Cloud account could fill this computer's disk.** What goes up waits, whole, in a cache on the home folder's
   disk, and only what is already uploaded can be freed. Now that disk's room is looked at first: a copy over 256 MB that wouldn't
   leave 10 GB free (a tenth on a smaller disk) is refused, with the sizes. A safe that is mostly empty isn't sent for now: all of
@@ -294,6 +405,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Documentation
 
+- **Why Chromium and Brave froze with the remote desktop on** (#398, fixed in 0.8.10.3), now reproduced on 0.8.10.1: Settings → Sharing
+  left open was enough, because its relay password field moves the session to the CPU while someone watches (docs/REMOTE.md,
+  docs/GPU.md).
 - **The site and the paper tell what is coming, still marked "in development"** (en, es, pt): safes and copies in Files' page,
   the FAQ ("Can I keep files in an encrypted safe?", "Should I copy or move files to a USB stick?") and the paper's §5; the
   vault's `.kdbx` format and what opened it; what folder sharing hasn't been tried with. `docs/PAPER-VALIDATION.md` has a row
@@ -329,6 +443,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Settings → Displays: a switch to stop using one display (#406).** "Use this display", with two displays on or more. Turned
+  off, a display stays dark, its windows move to another one, and the desktop, the pointer and screenshots go on without it, as
+  if it were unplugged. LordOS asks whether to keep it and turns it on again after 15 seconds without an answer.
+  - It is remembered by the connector, so it stays off after unplugging it, a sleep, closing the lid, locking or signing in again.
+  - There is always a display on: the last one can't be turned off, and if the only one connected was, it is used.
+  - One that is off has its switch in the same page, just below, and comes back at once.
+  - The login and lock screens still show on every display.
 - **Folder sharing: other computers open folders of this one (GitHub #528, in development; ships after 0.8.10.4).**
   Settings → Sharing gains **Folder sharing**, under Remote login. An administrator turns it on, picks a folder of their
   home, says who may read or write it, and sets a sharing password; the page then shows the address other computers open.

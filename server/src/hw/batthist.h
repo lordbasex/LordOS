@@ -54,5 +54,8 @@ int bh_scope_ok(const char *s);
 /* lord-server's side: called from hw.c with the reading it just made */
 void batthist_tick(const PowerState *ps, int seen);
 size_t batthist_json(char *out, size_t n);
+/* Settings → Battery's Delete (GitHub #638): forgets the history and deletes its file, that one and nothing else. The count
+ * starts again at the next reading. 0, or -1 when the file is still there (errno). */
+int batthist_clear(void);
 
 #endif

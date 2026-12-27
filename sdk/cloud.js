@@ -124,8 +124,9 @@ export const cloud = {
   websiteUrl: (id) => (has() ? lord.cloud.websiteUrl(String(id)) : null),
   status: (p) => (has() ? lord.cloud.status(paths(p)) || {} : {}),
   // a folder of an account that Files shows (docs/CLOUD.md 7.3): listed again in the background when it is old, its
-  // subfolders listed ahead; the account's `listed` goes up when the folder itself was listed again
-  browse: (path) => { if (has() && typeof lord.cloud.browse === 'function') lord.cloud.browse(String(path)); },
+  // subfolders listed ahead; the account's `listed` goes up when the folder itself was listed again. force: the person
+  // asked (Refresh): from the provider now, at most every 5 seconds per folder, and `listed` goes up in any case
+  browse: (path, force = false) => { if (has() && typeof lord.cloud.browse === 'function') lord.cloud.browse(String(path), !!force); },
   keep: (p) => has() && lord.cloud.keep(paths(p)),
   unkeep: (p) => has() && lord.cloud.unkeep(paths(p)),
   free: (p) => (has() ? lord.cloud.free(paths(p)) : { freed: 0, skipped: [] }),

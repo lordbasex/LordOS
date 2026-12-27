@@ -533,7 +533,7 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
   useEffect(() => { onSel?.(lo, hi); }, [lo, hi, doc, paintRev]);
   useEffect(() => {
     if (!focus) return undefined;
-    ime.attach(token, () => st.current.caret(), { inline: true });
+    ime.attach(token, () => st.current.caret(), { inline: true, words: 'keep' });
     const id = setInterval(() => setBlink((v) => !v), 530);
     return () => { clearInterval(id); ime.detach(token); };
   }, [focus]);

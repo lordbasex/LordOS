@@ -69,17 +69,21 @@ static void snap_free(Snap *s) {
 
 static int queued(const Snap *s, const char *rel) { for (int i = 0; i < s->nq; i++) if (s->q[i] && !strcmp(s->q[i], rel)) return 1; return 0; }
 
+/* rclone's own word on a cached file: 0; -1 it has none; META_UNREAD there is one that doesn't read. rclone empties the
+ * file and writes it again, so that is also what a file being changed right now looks like: whatever may drop a copy takes
+ * it for a change not uploaded */
+#define META_UNREAD (-2)
 static int read_meta(const char *id, const char *rel, CloudMeta *m) {
     char p[PATH_MAX * 2];
     cl_pf(p, sizeof p, "%s/vfsMeta/%s/%s", cl_cache, id, rel);
     int fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
-    if (fd < 0) return -1;
+    if (fd < 0) return errno == ENOENT ? -1 : META_UNREAD;
     char b[65536];
     ssize_t n = read(fd, b, sizeof b - 1);
     close(fd);
-    if (n <= 0) return -1;
+    if (n <= 0) return META_UNREAD;
     b[n] = 0;
-    return cloud_meta_parse(b, (size_t)n, m);
+    return cloud_meta_parse(b, (size_t)n, m) ? META_UNREAD : 0;
 }
 
 /* ---- the files this user's programs have open under ~/Cloud ---- */
@@ -149,7 +153,7 @@ int cf_open_count(const char *name) {
 /* the candidate for eviction that rel is */
 static void judge(const Snap *s, const OpenSet *o, const char *rel, CloudCand *c, CloudMeta *m) {
     memset(c, 0, sizeof *c);
-    int have = !read_meta(s->id, rel, m);
+    int r = read_meta(s->id, rel, m), have = !r;
     if (!have) memset(m, 0, sizeof *m);
     char full[PATH_MAX * 2], data[PATH_MAX * 2];
     cl_pf(full, sizeof full, "%s/%s/%s", cl_root, s->name, rel);
@@ -158,7 +162,7 @@ static void judge(const Snap *s, const OpenSet *o, const char *rel, CloudCand *c
     c->bytes = !lstat(data, &st) && S_ISREG(st.st_mode) ? (long long)st.st_blocks * 512 : 0;
     c->atime = have ? m->atime : 0;
     c->kept = cloud_kept((const char *const *)s->keep, s->nkeep, rel);
-    c->dirty = have && m->dirty;
+    c->dirty = r == META_UNREAD || (have && m->dirty);
     c->queued = queued(s, rel);
     c->open = open_has(o, full) || (s->mounted && have && m->atime >= 0 && time(NULL) - m->atime < HANDLE_HOLD_S);
 }
@@ -168,7 +172,8 @@ static long long evict(const Snap *s, const char *rel) {
     CloudMeta m;
     char meta[PATH_MAX * 2], data[PATH_MAX * 2];
     /* again, right before: a write may have started since the choice */
-    if (!read_meta(s->id, rel, &m) && m.dirty) return -1;
+    int r = read_meta(s->id, rel, &m);
+    if (r == META_UNREAD || (!r && m.dirty)) return -1;
     cl_pf(meta, sizeof meta, "%s/vfsMeta/%s/%s", cl_cache, s->id, rel);
     cl_pf(data, sizeof data, "%s/vfs/%s/%s", cl_cache, s->id, rel);
     struct stat st;
@@ -741,28 +746,37 @@ static void *keeper(void *arg) {
  * Files asks here instead (cloud.browse, on opening a folder of an account and every minute while it shows it): this
  * thread lists the folder again when it is old (cloud_browse_due), then the subfolders never listed in this mount, so the
  * next click doesn't wait. While rclone lists one folder again it holds that folder (measured), so a folder is never
- * listed again just because it is shown: only once it is CLOUD_STALE_S old, on a provider that sends no changes. */
+ * listed again just because it is shown: only once it is CLOUD_STALE_S old, on a provider that sends no changes. Files'
+ * Refresh (force) is the exception: the folder is listed from the provider now (cloud_ask_due), before anything else. */
 
 static pthread_mutex_t bmu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t bcv = PTHREAD_COND_INITIALIZER;
 static char bwant[PATH_MAX];
 static unsigned bgen;
-static CloudSeen seen;              /* the browser thread's only */
+static char bask[CLOUD_ASK_MAX][PATH_MAX];      /* the folders the person asked for, oldest first */
+static int nask;
+static CloudSeen seen, asked;       /* the browser thread's only */
 
 static long long ms_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000; }
 
-void cf_browse(const char *path) {
+void cf_browse(const char *path, int force) {
     if (!path || strlen(path) >= sizeof bwant) return;
     pthread_mutex_lock(&bmu);
-    memcpy(bwant, path, strlen(path) + 1);
-    bgen++;
+    if (force) {
+        int i = 0;
+        while (i < nask && strcmp(bask[i], path)) i++;
+        if (i == nask && nask < CLOUD_ASK_MAX) memcpy(bask[nask++], path, strlen(path) + 1);
+    } else {
+        memcpy(bwant, path, strlen(path) + 1);
+        bgen++;
+    }
     pthread_cond_signal(&bcv);
     pthread_mutex_unlock(&bmu);
 }
 
 static int browse_moved(unsigned gen) {
     pthread_mutex_lock(&bmu);
-    int r = bgen != gen;
+    int r = bgen != gen || nask;
     pthread_mutex_unlock(&bmu);
     return r;
 }
@@ -793,6 +807,33 @@ static int refresh_dir(const char *id, const char *rel) {
     return st;
 }
 
+/* Files lists its folders of this account again (the account's "listed"). gen 0: whatever its mount */
+static void listed_again(const char *id, const char *name, unsigned gen) {
+    pthread_mutex_lock(&cl_mu);
+    Acc *a = id ? cl_find(id) : cl_find_name(name);
+    if (a && (!gen || a->mount_gen == gen)) a->listed++;
+    pthread_mutex_unlock(&cl_mu);
+    cl_changed();
+}
+
+/* Refresh: listed now, and Files told in every case, as it waits for the answer (not mounted, no network, asked again
+ * at once: what rclone has is what there is) */
+static void browse_asked(const char *path) {
+    char name[CLOUD_NAME_MAX + 1], rel[CLOUD_REL_MAX + 1], id[16];
+    unsigned gen;
+    int polls, kept;
+    if (cloud_split(cl_root, path, name, sizeof name, rel, sizeof rel)) return;
+    if (!browse_acc(name, rel, id, &gen, &polls, &kept)) {
+        unsigned long long key = cloud_seen_key(id, gen, rel);
+        if (cloud_ask_due(cloud_seen_at(&asked, key), ms_now())) {
+            refresh_dir(id, rel);
+            cloud_seen_put(&asked, key, ms_now());
+            cloud_seen_put(&seen, key, ms_now());
+        }
+    }
+    listed_again(NULL, name, 0);
+}
+
 static void *browser(void *arg) {
     (void)arg;
     setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 10);
@@ -800,7 +841,14 @@ static void *browser(void *arg) {
     for (;;) {
         char path[PATH_MAX], name[CLOUD_NAME_MAX + 1], rel[CLOUD_REL_MAX + 1], id[16];
         pthread_mutex_lock(&bmu);
-        while (bgen == done) pthread_cond_wait(&bcv, &bmu);
+        while (bgen == done && !nask) pthread_cond_wait(&bcv, &bmu);
+        if (nask) {
+            memcpy(path, bask[0], sizeof path);
+            memmove(bask[0], bask[1], (size_t)--nask * sizeof bask[0]);
+            pthread_mutex_unlock(&bmu);
+            browse_asked(path);
+            continue;
+        }
         done = bgen;
         memcpy(path, bwant, sizeof path);
         pthread_mutex_unlock(&bmu);
@@ -810,13 +858,7 @@ static void *browser(void *arg) {
         unsigned long long key = cloud_seen_key(id, gen, rel);
         long long at = cloud_seen_at(&seen, key);
         if (cloud_browse_due(at, ms_now(), polls, kept)) {
-            if (refresh_dir(id, rel) == 200) {
-                pthread_mutex_lock(&cl_mu);
-                Acc *a = cl_find(id);
-                if (a && a->mount_gen == gen) a->listed++;      /* Files lists the folder again */
-                pthread_mutex_unlock(&cl_mu);
-                cl_changed();
-            }
+            if (refresh_dir(id, rel) == 200) listed_again(id, NULL, gen);
             cloud_seen_put(&seen, key, ms_now());
         } else if (at < 0) cloud_seen_put(&seen, key, ms_now());   /* Files has just listed it */
         if (kept) continue;                                         /* the keeper lists kept folders whole */

@@ -3,6 +3,8 @@
   "status.on": "有効：lord-netperm がカーネルでルールを適用しています。ドメイン名：{dns}。",
   "status.noDaemon": "lord-netperm サービスが動作していません。ルールは保存されますが適用されません。",
   "status.noBpf": "lord-netperm はこのコンピュータで BPF を使用できませんでした（{error}）。ルールは保存されますが適用されません。",
+  "notice.title": "ファイアウォールのルールが適用されていません",
+  "notice.body": "LordOS がルールを適用できなかったため、ブロックしたアプリもネットワークを使えます。理由は「設定」に表示されます。",
   "dns.resolved": "systemd-resolved から",
   "dns.packet": "システムの DNS サーバーの応答から",
   "dns.none": "取得元なし（ドメインのルールは適用されません）",

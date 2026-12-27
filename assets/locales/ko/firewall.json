@@ -3,6 +3,8 @@
   "status.on": "활성: lord-netperm이 커널에서 규칙을 적용합니다. 도메인 이름: {dns}.",
   "status.noDaemon": "lord-netperm 서비스가 실행 중이 아닙니다. 규칙은 저장되지만 적용되지 않습니다.",
   "status.noBpf": "lord-netperm이 이 컴퓨터에서 BPF를 사용할 수 없습니다({error}). 규칙은 저장되지만 적용되지 않습니다.",
+  "notice.title": "방화벽 규칙이 적용되지 않고 있습니다",
+  "notice.body": "LordOS가 규칙을 적용하지 못해 차단한 앱이 네트워크를 사용할 수 있습니다. 이유는 설정에 있습니다.",
   "dns.resolved": "systemd-resolved에서 가져옴",
   "dns.packet": "시스템 DNS 서버의 응답에서 가져옴",
   "dns.none": "출처 없음(도메인 규칙이 적용되지 않음)",

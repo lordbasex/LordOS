@@ -8,7 +8,8 @@ import { cleanThemeMeta, themeNamespace, themeText, themeNeedsNewer, themeModePa
 import { lordosVersion as lordosVersionOf } from './system.js';
 
 export { View, Text, Image, Terminal, Surface, MediaView, screen, addListener, useClock, system, layouts, getLayout, modifiers } from '@lordos/runtime';
-export { displays as screenDisplays, mainDisplay, displayAt, displayFor, mainBox, holdKeyboard } from '@lordos/runtime';
+export { displays as screenDisplays, mainDisplay, displayAt, displayFor, mainBox, holdKeyboard, shellHasKeyboard } from '@lordos/runtime';
+export { onTextField, textFieldActive } from './textfocus.js';   // a text field of this process takes or leaves the focus
 export { createStore, useStore } from './store.js';
 export { cleanThemeMeta, themeOptions, themeOptionValue, themeOptionPatch, themeAuthor } from './thememeta.js';   // theme.json's sketch and options (0.8.9)
 export { themeSupports, themeHides, SUPPORTS, UNIVERSAL_SETTINGS } from './thememeta.js';   // (0.8.9.6.3) theme.json "supports"
@@ -137,6 +138,7 @@ export { print, queueName } from './print.js';
 import { startPrintForget } from './print.js';
 export { emoji, Grid as EmojiGrid, ToneBar as EmojiToneBar } from './emoji.jsx';
 import { PrintDialog } from './printdialog.jsx';
+import { tellUnsaved } from './savenotes.js';
 import { RestorePrompt, startSessionRestore, markThemeSwitch, unmarkThemeSwitch, logOut, themeFellBack } from './sessionrestore.jsx';
 import { ThemeSwitchOverlay, showThemeSwitch, hideThemeSwitch, notifyThemeNotApplied, noticeMovedTheme } from './themeswitch.jsx';
 import { askPower, canPower } from './power.jsx';
@@ -147,6 +149,7 @@ export { videoPrefs, setVideoPrefs, videoHardware, videoError, videoOptimizing, 
 import { startVideo } from './video.js';
 export { browserFrameResult, browserFrameNotes, browserFrameState, browserTabsInTitlebar, setBrowserTabsInTitlebar } from './browserframe.js';   // docs/WAYLAND.md
 import { startBrowserFrame } from './browserframe.js';
+import { startFirewallNotice } from './firewallnotice.js';
 import { startNetStatus } from './netstatus.jsx';
 import { startCleanerStatus } from './cleanerstatus.jsx';
 import { startClipboardStatus } from './clipstatus.jsx';
@@ -219,7 +222,7 @@ export { term } from './terminal.js';
 export { clipboard, clipboardHistory, clipboardPanel, openClipboardPanel, clipboardKind, toast } from './clipboard.js';
 export { restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers } from './sessionrestore.jsx';
 export { spotlight, spotlightOpen, calc as spotlightCalc, convert as spotlightConvert } from './spotlight.js';
-export { registerSpotlightSource, searchEverything } from './spotlight.js';
+export { registerSpotlightSource, searchEverything, clearSearchHistory, setSearchHistory } from './spotlight.js';
 // (Hands) an app only the person opens (sdk/handsdeny.js): official themes mark its launcher tile final
 export { appDenied as appPersonOnly, appPersonOnlyWhy, agentInputBelowFull, refuseAgentInput } from './handsdeny.js';
 // session notifications, menu bar status items, Clock (alarms) and Help (docs/SYSTEM.md)
@@ -293,7 +296,7 @@ export { placePlayer as placeFloatingBar, rememberPlace as rememberFloatingBar }
 import { Layer, enableShellLayers } from './layers.js';
 export {
   ToolbarButton, ToolbarGroup, Toolbar, ToolbarSpacer, ToolbarDivider, Hairline, MenuButton, SearchField, EmptyState, GroupBox, FormRow, spacing, typeScale, controlSize, ConfirmDialog, ChoiceDialog,
-  Dropdown, Checkbox, RadioGroup, Tabs, Popover, Tooltip, ProgressBar, Disclosure, DisclosureGlyph,
+  Dropdown, Checkbox, RadioGroup, Tabs, Popover, Tooltip, ProgressBar, Disclosure, DisclosureGlyph, SearchGlyph,
 } from './controls.jsx';
 // the language lists' search (0.8.10): the login screen, the installer, Settings → Add language…
 export { LanguagePicker, LANG_SEARCH_H, LANG_PAD } from './langpicker.jsx';
@@ -325,7 +328,7 @@ export { backup, useBackup, backupStatus } from './backup.js';   // Backups (doc
 export { backupItemState, backupMenu } from './backupstatusmodel.js';   // Backups' item in the bar (backupstatus.jsx)
 export { cloud, useCloud, cloudState } from './cloud.js';        // Cloud (docs/CLOUD.md)
 export * as cloudModel from './cloudmodel.js';
-export { CloudGlyph, StatusGlyph, StatusBadge, UsageRing, AccountBadge, SpaceBar } from './cloudui.jsx';
+export { CloudGlyph, StatusGlyph, StatusBadge, UsageRing, AccountBadge, SpaceBar, UnkeptOffer, unkeptText, freeUp } from './cloudui.jsx';
 export { cleaner } from './cleaner.js';   // Cleaner (docs/CLEANER-ARCHITECTURE.md)
 export { statusWord } from './cleanerstatus.jsx';
 export { androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, androidTurnOnSize, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, setAndroidGamepads, setAndroidGamepadSwap, androidGamepadsPresent, androidPrefs, setAndroidPrefs, ANDROID_PACKAGE, restartAndroid, androidNetRow, androidGpuPlan, setAndroidGpu, retryAndroidGpu } from './androidsys.js';
@@ -364,7 +367,7 @@ import { startMail } from './mail.js';
 import { startReminders } from './calendar.js';
 // Settings' hardware pages (docs/SETTINGS.md): displays, Night Light, battery, Bluetooth, idle, clock
 export {
-  displays, useDisplays, applyDisplay, keepDisplay, revertDisplay, arrangeDisplay, setDisplayMirror, setMainDisplay, loginScreenScale, setLoginScreenScale, selfIsAdmin, setCaptureAllDisplays, setAutoRotateDisplays, displayConfirm, DisplayGlyph, nightPrefs, NIGHT_DEFAULTS, nightWindow,
+  displays, useDisplays, applyDisplay, keepDisplay, revertDisplay, arrangeDisplay, setDisplayMirror, setMainDisplay, setDisplayOn, loginScreenScale, setLoginScreenScale, selfIsAdmin, setCaptureAllDisplays, setAutoRotateDisplays, displayConfirm, DisplayGlyph, nightPrefs, NIGHT_DEFAULTS, nightWindow,
   nightActive, nightAmount, setNightManual, previewNight, nightTick, sunTimes, battery, useBattery, BatteryGlyph, powerPrefs, POWER_DEFAULTS,
   powerProfiles, usePowerProfiles, onPowerProfileResult, bluetooth, useBluetooth, onBluetoothResult, setBluetoothPower, timedate, useTimedate, menuClock, clockPrefs,
   CLOCK_DEFAULTS, applyIdle,
@@ -381,7 +384,7 @@ export { trayNames } from './traymodel.js';
 // Settings → Displays: numbering, Identify (a big number on each real display) and magnetic arrangement
 export { identifyDisplays, identifying as identifyingDisplays, IDENTIFY_MS } from './displaysui.jsx';
 import { DisplayIdentify } from './displaysui.jsx';
-export { displayNumbers, snapDisplay, resolveDrop, placementOk as displayPlacementOk, SNAP_PREVIEW_PX, scaleChoices, scaleTiles, loginScaleState } from './displaylayout.js';
+export { displayNumbers, snapDisplay, resolveDrop, placementOk as displayPlacementOk, SNAP_PREVIEW_PX, scaleChoices, scaleTiles, loginScaleState, displayCanTurnOff } from './displaylayout.js';
 // Fans and cooling (lord-fand, docs/FANS.md): Settings → Cooling and Monitor → Cooling
 export { useFan, fanStatus, fanHistory, fanCase, fanControl, refreshFan, coolingVariant, heatColor, CoolingArt, GpuArt, FanCurveChart, formatTemp, FAN_HISTORY } from './cooling.jsx';
 export { DEFAULT_CATEGORIES, defaultFor, defaultInfo, setDefaultFor, resetDefaultFor, candidatesFor, defaultOpenerId, nativeOf } from './defaults.js';
@@ -687,6 +690,7 @@ export function startShell(element) {
   startHardware();                      // Night Light, idle timers, battery in the menu bar (hardware.jsx)
   startAutoMode();                      // (0.8.9.6.3) Appearance → Mode → Automatic: dark from sunset to sunrise (automode.js)
   startTray();                          // the tray icons of Linux apps next to the status items (trayitems.jsx)
+  startFirewallNotice();                // once per session: saved firewall rules that aren't in force (firewallnotice.js, #636)
   startFileshareNotice();               // folder sharing paused on another network (fileshare.js, docs/FOLDER-SHARING.md)
   startDiskWatch();                     // notices when a disk gets too hot or its health gets worse
   startSoundCards();                    // (#332) a sound card found on "pro-audio" or "off", a default output with nothing connected
@@ -708,6 +712,7 @@ export function startShell(element) {
   watchPackaged();                      // an app dpkg installed or removed shows without a new session
   startWindowMemory();                  // each app reopens where it was (windowmemory.js, docs/WINDOWS.md)
   startSessionRestore();                // the apps that were open come back (sessionrestore.jsx, docs/SESSIONS.md)
+  setTimeout(tellUnsaved, 1200);        // files a slow disk didn't get before the last log out (savenotes.js)
   setTimeout(reportRefusedCode, 800);   // "This LordOS component was modified and was not loaded" (docs/SIGNING.md)
   setTimeout(noticeMovedTheme, 1500);   // (0.8.9.6.3) "Celeste is now a community style…", once (themesmovedmodel.js)
 }
@@ -814,7 +819,7 @@ export { DesktopStyleThumb, SketchThumb, knownStyleTheme } from './stylethumb.js
 // A theme's own pointer (0.8.9, Workspaces): the default arrow as a rounded tip in its accent colour ('#RRGGBB'),
 // or null for LordOS's black arrow. Only the default pointer changes. startShell puts the black one back for every theme.
 // Style packs and app skins (part 4 of the community-themes plan, docs/THEMES-GUIDE.md "Style packs" and "App skins")
-export { registerStylePack, registerAppSkins, useStylePack, useStyleParts, stylePack, PackIcon, usePackHas, useSkin, useSkinned, SkinRegion, SkinHeader, useThemeFont, applyPack } from './appskins.jsx';
+export { registerStylePack, registerAppSkins, useStylePack, useStyleParts, stylePack, PackIcon, usePackHas, useSkin, useSkinned, useSkinDraws, SkinRegion, SkinHeader, useThemeFont, applyPack } from './appskins.jsx';
 export { APP_REGIONS, STYLE_PARTS, SOUND_EVENTS, TOOLBAR_ICONS, partOn, partPatch, packParts, commandBar, pickCommand, listPane, pickItem } from './appskinmodel.js';
 export const setPointerAccent = (color) => { try { return !!lord.input?.pointerAccent?.(color || null); } catch (e) { return false; } };
 export { HandsDenyScope, HandsDenyContext, useHandsDenyScope, scopeOf, strongerDeny, scopeProps, DenyView } from './handsscope.js';

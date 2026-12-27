@@ -82,7 +82,20 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
 - **Group** by kind (folders first), date (today, 7 days, 30 days, this year, older) or size, and
   **sort** by name (natural: «2» before «10»), kind, date or size. Folders go first. Recents and
   the Trash go by date.
-- **Selection:** click, ❖/Ctrl+click, ⇧+click (range), ❖A, and typing the start of a name.
+- **Selection:** click, ❖/Ctrl+click, ⇧+click (range), ❖A, and typing the start of a name. The arrows, Home, End, typing
+  and every range go over the rows on the screen: in the list, those of an unfolded folder too; in the column view, one
+  column's. ⇧ selects exactly what is between where the range started and the item the keys are on, so the opposite arrow
+  takes items back. Before 0.8.10.6 they looked only at the folder's own items, so inside an unfolded folder ⇧↓ selected
+  folders nobody had chosen (GitHub #600). A click on one of several selected items leaves only that one, on release, since
+  they may be dragged. A folder selected together with items inside it is copied, moved or deleted once. The rules are in
+  `apps/files/selmodel.js` (pure; `server/tests/files_selection_test.mjs`, `files_selection_scene.mjs`).
+- **The keys keep their item in sight** (GitHub #484): the list, the icons or the column scrolls just enough when an arrow, Home,
+  End or typing moves to an item out of sight, at every repeat of a held key and in a folder of any size (`followOffset` in
+  `apps/files/reveal.js`, `useFollow` in `marqueeview.jsx`). Before 0.8.10.6 only the selection moved, so past the last visible
+  row ↓ seemed to do nothing. Headless scene: `tests/app_scene_headless.sh files_keyscroll_scene`.
+  An arrow held down is applied once a frame, all its repeats together (`heldSteps` in `selmodel.js`): drawing the list for each one starved
+  the screen where that takes longer than the repeat. Another key, a click or a menu before that frame drops what is pending, so Delete and
+  Enter act on the item that is shown as selected.
 - **Rename in place** (Enter or F2): the name is selected and what you type replaces it
   (`TextInput selectAll`, new in the SDK). Tags follow the file. A **slow second click** on the name of the selected
   item starts it too (in the icon, list and column views): the item is already the only one selected, the second click
@@ -492,6 +505,30 @@ listing drawn again keeps its sorted array, and the icon, list and column views 
 the visible part (one empty box above and one below). `remotedirs.js` keeps at most 100 000 entries over every Files
 window. Test: `tests/files_bigdir_scene` (headless lord-server, BIGDIR_N files).
 
+**Saving (in development, after 0.8.10.4).** A file whose place the person chose is written with `fs.writeAsync`, or
+`fs.useWrite()` in a window (`sdk/fs.js`), never with `lord.fs.write`: on a stick that another program is filling, that call
+held the desktop for seconds (docs/MAIN-THREAD.md, "Saving on a slow disk", with the numbers). What it keeps:
+
+- *Saved* is said when the promise resolves, and not before: the file and its name are on the disk (a temporary file next to
+  it, `fsync`, rename, `fsync` of the folder). It is the whole old file or the whole new one. The errors are `lord.fs.write`'s.
+- The folder is opened when the save is asked and everything goes through that descriptor (`fsops_target_at`,
+  `fsops_write_at`): the rules on protected places are asked again about where it is now, and nothing fits between that and the
+  write. If the disk or the safe went away meanwhile and left its folder behind, the save fails; it never lands there. On a
+  cloud or network mount the worker opens the folder, and it must be on the mount it was on when the save was asked.
+- The saves to one file run in the order asked, one at a time (names that differ only in case count as one file).
+- At most two workers change things on one disk at once, and 64 MB of text wait in all; more is refused with `fs.busy`.
+- Ejecting or unmounting a disk and closing a safe wait for what is being changed there, a minute at most. A change of desktop
+  style waits up to 10 s, and a log out up to 30 s with the desktop alive and a notice, then up to 20 s more off the screen.
+  A restart or a shutdown may cut that short; the note is written before the last wait.
+  What still isn't written by then is told at the next sign-in: how many files, no names. A safe that closes by itself (the lock
+  screen, sleep, idle) gives them 3 s; after that it is in use, and stays open and says so as with any program. A save that fails after its window
+  closed is told in a notification.
+
+`mkdirAsync`, `renameAsync`, `trashAsync`, `restoreAsync`, `removeFromTrashAsync` and `emptyTrashAsync` are the same for the other
+changes; Files uses them where `fs.isSlow(path)` says so (a disk under `/media` or `/run/media`, a network or cloud folder).
+`lord.fs.write` stays for an app's own small files in the home folder. `tests/fssave_test.c` holds the rules, and
+`tests/fs_slowsave_scene` a save and a log out on a disk that takes three seconds.
+
 **A server that is only slow (0.8.8.7).** A share that answers, but in seconds, passes `fsops_share_down`, and a Cloud
 account (rclone, under `~/Cloud`) isn't one of those shares at all: deleting a file in an iCloud folder froze the
 desktop until rclone finished, because Files listed the folder again (and asked its `stat`, and one `stat` per row for
@@ -550,7 +587,7 @@ mocks (Files, FilesMenu, ShareLink, GetInfo, States); the code is `apps/files/cl
 - **Status**: asked with `cloud.status(paths)` for the rows of the folder shown (at most 400), again on every pushed
   state (at most twice a second). The list view adds a **Status** column at the end in an account's folders; the icon
   and gallery views put a badge at the icon's corner: in the cloud (cloud outline), coming down (ring with the part
-  that arrived), on this computer (check in a circle), kept (filled check), going up (ring), needs attention ("!").
+  that arrived), on this computer (a grey check in a circle), kept (a filled green check; #598), going up (ring), needs attention ("!").
   An answer with the same statuses keeps the one Files has, so the list isn't drawn again twice a second while anything
   moves.
 - **Browsing** (issue #71, docs/CLOUD.md 7.3): a folder of an account is listed from rclone's listing, which the cloud
@@ -607,6 +644,20 @@ A file downloaded, or made by the Terminal or another app, appears in the folder
   `fs.listAsync` every 3 s (5 s on a share) and redrawn only when names, sizes or dates changed; each tick tries to
   watch it again. A Cloud account's folder is not polled here (its once-a-minute listing from rclone stays). Deeper
   columns and unfolded folders that don't fit are listed again only with the shown folder.
+### Refresh (in development, GitHub #602)
+
+The ↻ next to New Folder, Refresh in the View menu and in the menu of the empty space, ❖R or Ctrl+R, and F5 (with the split view on,
+F5 copies to the other pane, as before) list the shown folder again now, with the list's unfolded folders and the column view's
+(at most 16). The last listing stays until the new one is in, so the selection and the scroll stay. For a Cloud account the
+provider is asked first (`cloud.browse(path, true)`, `docs/CLOUD.md` 7.3); a network share is listed again as every 5 seconds.
+**What it can't reach.** Network shares (SMB): what another computer writes through the share shows at once, but a file made on the
+server itself, not through SMB, took 30 to 60 s against Samba, with Refresh or without: the kernel answers from its own copy of the
+folder (`dir_cache_timeout`, 30 s). Servers opened with sftp, ftp or WebDAV: their `rclone mount` keeps a folder's listing for 5 minutes
+(its default) and nothing in LordOS asks it to forget it yet.
+While one runs, another press does nothing, and past 0.2 s the button shows a spinner. A narrow window has it only in the menus;
+the Network page's ↻ looks for computers again. The rules are in `apps/files/refresh.js` (`server/tests/files_refresh_test.mjs`,
+`files_refresh_scene.mjs`).
+
 ## Split view (since 0.8.10.3)
 
 F3 or View → Split View shows two panes side by side in one window (`apps/files/splitmodel.js`, `splitpane.jsx`).
@@ -646,6 +697,7 @@ F3 or View → Split View shows two panes side by side in one window (`apps/file
 | ❖N / ❖T / ❖W | New window / new tab / close tab |
 | Ctrl+Tab, ⇧Ctrl+Tab | Next / previous tab |
 | ❖1 ❖2 ❖3 ❖4 | Icons / list / columns / gallery |
+| ❖R, Ctrl+R, F5 | Refresh (F5 with the split view on: copy to the other pane) |
 | Ctrl + / Ctrl − / Ctrl 0, Ctrl + wheel | Zoom in / out / actual size (icons and list) |
 | ❖[ / ❖] / ❖↑ | Back / forward / enclosing folder |
 | ❖↓ or double click | Open |

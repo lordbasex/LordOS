@@ -1,8 +1,11 @@
 // ime.js — input methods (Korean, Japanese, Chinese). The engine lives in the server
 // (server/src/ime.c); here we track who has focus and draw the candidate window.
 //
-//   ime.attach(token, caret, { inline })   a text field or a terminal takes focus;
-//                                          caret() → { x, y, h } on screen
+//   ime.attach(token, caret, { inline, words })   a text field or a terminal takes focus;
+//                                          caret() → { x, y, h } on screen; words: 'keep' the words chosen in it are
+//                                          remembered and offered first, 'use' offered but not remembered (something
+//                                          private), without it neither (imemodel.js)
+//   ime.words() / ime.forgetWords()        how many are remembered; forget them all
 //   ime.detach(token)                      loses it (the composition is discarded)
 //   useIme()                               { engine, preedit, candidates, selected, converting }
 //
@@ -13,6 +16,8 @@ import { View, Text } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { useTheme } from './theme.js';
 import { noteTextField } from './textfocus.js';
+import { settings } from './settings.js';
+import { imeWords } from './imemodel.js';
 
 const EMPTY = { engine: '', preedit: '', candidates: [], selected: 0, converting: false, segments: null };
 export const imeState = createStore(EMPTY);
@@ -23,14 +28,15 @@ globalThis.__lordIme = (s) => imeState.set({ ...EMPTY, ...s });
 let stack = [];
 const top = () => stack[stack.length - 1] || null;
 const native = (fn) => { try { fn(); } catch (e) { /* server without lord.ime */ } };
+const contextOn = (e) => native(() => lord.ime.setContext(true, imeWords({ words: e.words, on: settings.get().imeWords !== false })));
 const clear = () => imeState.set({ ...imeState.get(), preedit: '', candidates: [], converting: false });
 
 export const ime = {
-  attach(token, caret, { inline = false } = {}) {
+  attach(token, caret, { inline = false, words = '' } = {}) {
     const prev = top();
-    stack = [...stack.filter((e) => e.token !== token), { token, caret, inline }];
+    stack = [...stack.filter((e) => e.token !== token), { token, caret, inline, words }];
     if (prev && prev.token !== token) { native(() => lord.ime.reset()); clear(); }
-    native(() => lord.ime.setContext(true));
+    contextOn(top());
     noteTextField('ime', ime.caret);
   },
   detach(token) {
@@ -39,12 +45,15 @@ export const ime = {
     if (was?.token !== token) return;
     native(() => lord.ime.setContext(false));       // discards the composition
     clear();
-    if (stack.length) native(() => lord.ime.setContext(true));
+    if (stack.length) contextOn(top());
     noteTextField('ime', stack.length ? ime.caret : null);
   },
   caret: () => top()?.caret?.() || null,
   owner: () => top()?.token || null,
+  words: () => { try { return lord.ime.info().words || 0; } catch (e) { return 0; } },
+  forgetWords: () => { try { return lord.ime.forgetWords() === true; } catch (e) { return false; } finally { clear(); } },
 };
+settings.subscribe(() => { if (stack.length) contextOn(top()); });      // the switch, for the field with the focus too
 
 export const useIme = () => useStore(imeState);
 

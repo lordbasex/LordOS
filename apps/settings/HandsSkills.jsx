@@ -160,7 +160,8 @@ export function HandsInstalled() {
   // "Export…": a copy in the person's Downloads, as <app-id>.skill.md (the readable form; "Export JSON": the
   // manifest's own, <app-id>.skill.json), never over a file that is there. Written by lord.fs like any file Settings
   // saves in the home folder (sdk/fs.js; lord-server checks the path).
-  const save = (ext) => {
+  const write = fs.useWrite();
+  const save = async (ext) => {
     const json = ext === 'json' ? skillsDeclaration(app) : md;
     const home = fs.home();
     let dir = '';
@@ -169,7 +170,7 @@ export function HandsInstalled() {
       try { fs.mkdir(dir); } catch (e) { /* it is there */ }
       const path = skillExportPath(dir, app.id, (p) => { try { return !!fs.stat(p); } catch (e) { return false; } }, ext);
       if (!path) { setNotice({ ok: false, text: tr(SAVE_FAILED, { error: dir.replace(home, '~') }) }); return; }
-      fs.write(path, json);
+      await write(path, json);
       setNotice({ ok: true, text: tr(SAVED, { path: path.replace(home, '~') }) });
     } catch (e) { setNotice({ ok: false, text: tr(SAVE_FAILED, { error: String((e && e.message) || e) }) }); }
   };

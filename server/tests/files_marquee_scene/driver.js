@@ -141,7 +141,9 @@
       ev('up', 0, mc[0] + 200, bottom);
       await sleep(600);
       step('near the bottom edge the view scrolls and the selection grows', later > early && early > 0, `selected ${early} then ${later}`);
-      const firstGone = !box(up(m1, 2)) || box(up(m1, 2))[1] < wb[1];
+      // (by its name: a card no longer drawn leaves its node's number to another one)
+      const live = nameId('item-001');
+      const firstGone = !live || box(live)[1] < wb[1];
       step('the first cards scrolled out of sight and stay selected', firstGone && selected() >= later, `selected ${selected()}`);
     } else step('big folder drawn', false);
     log('done');

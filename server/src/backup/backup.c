@@ -66,7 +66,9 @@
 #define LS_KEEP 30.0                    /* s a folder's listing is kept for whoever asked */
 
 static const char *const default_excl[] = { ".cache", ".local/share/Trash", ".local/share/lordos/apps",
-                                            ".local/share/lordos/trash", ".thumbnails", NULL };
+                                            ".local/share/lordos/trash", ".thumbnails",
+                                            /* words the person typed (imelearn.h): they stay on this computer */
+                                            ".local/share/lordos/ime/learned", ".local/share/lordos/ime/learned.tmp", NULL };
 
 typedef enum { S_IDLE, S_RUNNING, S_PAUSED, S_NODEST, S_RESTORING, S_DELETING, S_LOCKED, S_UNLOCKING } State;
 static const char *const state_names[] = { "idle", "running", "paused", "nodest", "restoring", "deleting", "locked", "unlocking" };

@@ -3,6 +3,7 @@
 
 #include <ctype.h>
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <pwd.h>
@@ -286,4 +287,15 @@ void batthist_tick(const PowerState *ps, int seen) {
 size_t batthist_json(char *out, size_t n) {
     load_once();
     return bh_json(&hist, (long long)time(NULL), out, n);
+}
+
+int batthist_clear(void) {
+    load_once();                        /* session_cg stays; and a later load must not bring the old file back */
+    char p[PATH_MAX];
+    path_of(p, sizeof p);
+    if (unlink(p) && errno != ENOENT) return -1;        /* a link is deleted itself, never what it points to */
+    memset(&hist, 0, sizeof hist);
+    nprev_cpu = -1;
+    saved_at = 0;                       /* the next reading writes the new file, a first one */
+    return 0;
 }

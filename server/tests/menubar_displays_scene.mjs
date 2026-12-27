@@ -64,9 +64,16 @@ function Scene() {
 rt.render(h(Scene));
 await flush();
 
+// the bar's magnifiers, drawn (sdk/controls.jsx SearchGlyph, #589): the box that holds the handle, 6.4 × 1.7
+const handles = () => [...styles].filter(([id, s]) => s.width === 6.4 && s.height === 1.7 && attached(id)).map(([id]) => id).sort((a, b) => a - b);
+const searchGlyphs = () => handles().map((id) => parents.get(id));
 const colorOf = (id) => (styles.get(id) || {}).color;
-const lit = () => textNodes('LordOS').map((id) => colorOf(id) === colorOf(textNodes('⌕')[0]));
-check('a bar on each of the three displays', textNodes('⌕').length, 3);
+const lit = () => textNodes('LordOS').map((id) => colorOf(id) === styles.get(handles()[0]).backgroundColor);
+check('a bar on each of the three displays', searchGlyphs().length, 3);
+// #589: the magnifier is drawn, as big as the bell beside it (it was the letter ⌕, half their size), and in their color
+const box14 = searchGlyphs().map((id) => styles.get(id)).map((s) => [s.width, s.height]);
+check('the magnifier is 14 × 14, as the bell', box14, [[14, 14], [14, 14], [14, 14]]);
+check('and no letter of a font', textNodes('⌕').length, 0);
 check('the app\'s name on each bar', textNodes('LordOS').length, 3);
 check('lit only on the focused window\'s display (the right one)', lit(), [false, false, true]);
 check('the dimmed color is a different one', colorOf(textNodes('LordOS')[0]) !== colorOf(textNodes('LordOS')[2]), true);
@@ -83,17 +90,17 @@ check('the focus moves to the main display', lit(), [false, true, false]);
 // the setting off: the main display's bar alone, and no more timers than with three bars
 props.every = false;
 rerender(); await flush();
-check('setting off: one bar', textNodes('⌕').length, 1);
+check('setting off: one bar', searchGlyphs().length, 1);
 check('one clock timer for three bars', timers3, live.size);
 props.every = true;
 rerender(); await flush();
-check('setting on again: three bars', textNodes('⌕').length, 3);
+check('setting on again: three bars', searchGlyphs().length, 3);
 check('and still the same timers', live.size, timers3);
 
 // #190: every item is as tall as the bar, so the top edge of the display is on it (Fitts's law)
 const titleItem = (s, i) => parents.get(parents.get(textNodes(s)[i]));      // <Text> → its pill → the item
 check('a menu title takes the bar\'s whole height', (styles.get(titleItem('shell.menu.window', 1)) || {}).alignSelf, 'stretch');
-check('so does the clock\'s item', (styles.get(parents.get(parents.get(textNodes('⌕')[1]))) || {}).alignSelf, 'stretch');
+check('so does the clock\'s item', (styles.get(parents.get(parents.get(searchGlyphs()[1]))) || {}).alignSelf, 'stretch');
 // #190: with a menu open, the pointer onto another title opens that one; with none open it opens nothing
 const shownKey = (s) => textNodes(s).length > 0;
 const move = async (id) => { globalThis.__lordEvent('move', id, 10, 10, 0); await flush(); };
@@ -114,10 +121,10 @@ check('and then hovering opens nothing', shownKey('shell.window.minimize'), fals
 // unplug the right monitor: its bar goes; plug it back: it comes back
 plug([L, M]);
 rerender(); await flush();
-check('unplugged: two bars', textNodes('⌕').length, 2);
+check('unplugged: two bars', searchGlyphs().length, 2);
 plug([L, M, R]);
 rerender(); await flush();
-check('plugged back: three bars', textNodes('⌕').length, 3);
+check('plugged back: three bars', searchGlyphs().length, 3);
 
 // the clock's panel opens on the display whose clock was clicked, under the clock: its right edge on the clock's
 const before = new Set(styles.keys());

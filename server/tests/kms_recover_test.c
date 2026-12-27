@@ -202,6 +202,23 @@ static void test_watch(void) {
 #undef DUE
 }
 
+/* a display the one before left lit and this one doesn't use (GitHub #406: turned off in Settings, back from the lock screen) */
+static void test_unused(void) {
+    KmsOutput o[4];
+    memset(o, 0, sizeof o);
+    for (int i = 0; i < 4; i++) { o[i].id = 10 + (uint32_t)i; o[i].connected = i != 3; }
+    o[0].current_crtc = 50; o[1].current_crtc = 51; o[3].current_crtc = 53;
+    const uint32_t keep[] = { 10, 12 };
+    CHECK(kms_unused_crtc(o, 4, 0, keep, 2) == 0);      /* used */
+    CHECK(kms_unused_crtc(o, 4, 1, keep, 2) == 51);     /* lit and not used: turned off */
+    CHECK(kms_unused_crtc(o, 4, 2, keep, 2) == 0);      /* about to be opened */
+    CHECK(kms_unused_crtc(o, 4, 3, keep, 2) == 0);      /* nothing connected to it (or a VR headset) */
+    o[1].current_crtc = 0;
+    CHECK(kms_unused_crtc(o, 4, 1, keep, 2) == 0);      /* dark already */
+    o[1].current_crtc = 50;
+    CHECK(kms_unused_crtc(o, 4, 1, keep, 2) == 0);      /* a clone of one that is used */
+}
+
 int main(void) {
     const uint64_t s = 1000000000ull;
     Kms k;
@@ -260,6 +277,7 @@ int main(void) {
 
     test_watch();
     test_bounded();
+    test_unused();
     printf("kms-recover-test: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

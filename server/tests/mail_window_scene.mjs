@@ -206,6 +206,14 @@ check('Rules, Automatic Replies and Inbox Care (stage 6); Alma has its own (stag
 await clickText(mailEn['settings.section.accounts'], () => shown(mailEn['settings.sendingName']));
 check('Accounts: label, sending name, color, notifications', shown(mailEn['accounts.label']) && shown(mailEn['settings.sendingName']) && shown(mailEn['accounts.color']) && shown(mailEn['settings.notifyAccount']));
 check('Accounts: profiles', shown(mailEn['profiles.title']) && shown(mailEn['profiles.add']));
+// (GitHub #449) the account's servers, to read only: address, port, security and user, with lord-maild's defaults
+const nodeOf = (id) => rt.instanceOf(id) || rt.instanceOf(parents.get(id));
+const inField = (s) => nodes(s).some((id) => { for (let p = nodeOf(id), d = 0; p && d < 400; p = p.parent, d++) if (p.props?.accessibilityRole === 'textfield') return true; return false; });
+check('Accounts: the servers of the account, read-only', shown(mailEn['setup.incoming']) && shown(mailEn['setup.outgoing']) && shown('imap.work.example') && shown('143') && shown('STARTTLS')
+  && shown('smtp.work.example') && shown('465') && shown('SSL/TLS') && !inField('imap.work.example') && !inField('143'), [...texts.values()].filter((x) => /example|TLS|143/.test(String(x))).join(' | '));
+for (let k = 0; k < nodes('Personal').length && !shown('imap.home.example'); k++) await clickText('Personal', () => shown('imap.home.example'), k);
+check('Accounts: another account shows its own, with no security written as lord-maild takes it', shown('imap.home.example') && shown('993') && !shown('imap.work.example') && !shown('STARTTLS'), `${nodes('Personal').length} · ${[...texts.values()].filter((x) => /imap\./.test(String(x))).join(' | ')}`);
+for (let k = 0; k < nodes('Work').length && !shown('imap.work.example'); k++) await clickText('Work', () => shown('imap.work.example'), k);
 // (GitHub #449) Password, Sign-in and Removal… opens the accounts panel in this window (it asked Mail's main window, which
 // an isolated app can't bring in front of this one, so nothing seemed to happen), on the account selected
 await clickText(mailEn['settings.manage'], () => shown(mailEn['accounts.remove']));
@@ -287,6 +295,55 @@ check('Notifications: focus mode', shown(mailEn['focus.title']) && shown(mailEn[
 }
 await clickText(mailEn['settings.section.inbox'], () => shown('Shop News'));
 check('Inbox Care: a list never opened, with Unsubscribe', shown('Shop News') && shown(mailEn['unsub.btn']), [...fake.reqs].filter((r) => r.op === 'unsub-suggest').length + ' unsub-suggest');
+// (GitHub #449) by account; Delete Mail… counts first, takes a person's final press, and moves that account's to its Trash
+{
+  const chain = (id) => { const l = []; for (let p = nodeOf(id), d = 0; p && d < 400; p = p.parent, d++) l.push(p.props || {}); return l; };
+  const del = mailEn['care.delete'], ok = mailEn['care.delOk'];
+  const news = (acct, folder) => fake.msgs.filter((m) => m.acct === acct && m.folder === folder && m.email === 'news@shop.example').length;
+  const [w, home] = [news('w1', 'INBOX'), news('h1', 'INBOX')], all = fake.msgs.length;
+  check('Inbox Care: the same list in two accounts, a row under each account', nodes('Shop News').length === 2 && shown('Work') && shown('Personal') && w > 0 && home > 0
+    && shown(mailEn['care.unread'].replace('{count}', w).replace('{email}', 'news@shop.example')) && shown(mailEn['care.unread'].replace('{count}', home).replace('{email}', 'news@shop.example')));
+  check('Inbox Care: Delete Mail… only where there is a Trash, and the other account says why', nodes(del).length === 1 && nodes(mailEn['care.noTrash']).length === 1);
+  check('Delete Mail… is the person\'s', chain(nodes(del)[0]).some((p) => p.handsDeny));
+  const r0 = fake.reqs.length;
+  await clickText(del, () => shown(mailEn['care.delTitle'].replace('{who}', '\u2068Shop News\u2069')));
+  await flush();
+  check('it counts first, and asks nothing else of lord-maild', shown(mailEn['care.delCount'].replace('{account}', '\u2068Work\u2069').replace('{count}', w)) && fake.reqs.slice(r0).every((r) => r.op === 'list' && r.acct === 'w1' && r.folder === 'INBOX'),
+    JSON.stringify(fake.reqs.slice(r0)));
+  check('the button that moves them is final and the person\'s', nodes(ok).length === 1 && chain(nodes(ok)[0]).some((p) => p.handsDeny) && chain(nodes(ok)[0]).some((p) => p.final || p.handsFinal || p.accessibilityFinal),
+    JSON.stringify(chain(nodes(ok)[0]).map((p) => Object.keys(p).join())).slice(0, 400));
+  const undoLine = (k, n, of) => mailEn[k].replace('{who}', '\u2068Shop News\u2069').replace('{count}', n).replace('{total}', of);
+  await clickText(mailEn.cancel, () => !shown(ok), nodes(mailEn.cancel).length - 1);
+  check('Cancel moves nothing', news('w1', 'INBOX') === w && !fake.reqs.slice(r0).some((r) => r.op !== 'list'));
+  await clickText(del, () => shown(ok));
+  await flush();
+  await clickText(ok, () => news('w1', 'INBOX') === 0);
+  await flush(); await flush();
+  const did = fake.reqs.slice(r0).filter((r) => !['list', 'unsub-suggest', 'folders'].includes(r.op));
+  check('pressed: one move of that account\'s to its Trash, never a delete', did.length === 1 && did[0].op === 'move' && did[0].acct === 'w1' && did[0].folder === 'INBOX' && did[0].to === 'Trash' && did[0].uids.length === w && !('permanent' in did[0]),
+    JSON.stringify(did));
+  check('the other account and the other senders keep their mail', news('w1', 'Trash') === w && news('h1', 'INBOX') === home && fake.msgs.length === all);
+  check('it says how many, with Undo, and the row is gone', shown(undoLine('care.deleted', w, w)) && nodes('Shop News').length === 1);
+  // lord-maild answers the move first and reads the Inbox again after: the page follows its "changed" (seen in a VM: the row
+  // stayed out of the list after an Undo)
+  fake.fail.unread = true;
+  await clickText(mailEn['alma.undo'], () => news('w1', 'INBOX') === w);
+  await flush(); await flush();
+  for (let i = 0; i < 40 && nodes('Shop News').length; i++) await new Promise((r) => setTimeout(r, 50));
+  check('(the Inbox not read again yet: no row)', nodes('Shop News').length === 0);
+  await new Promise((r) => setTimeout(r, 500));
+  fake.fail.unread = false;
+  fake.events.push({ ev: 'changed', acct: 'w1', folder: 'INBOX' });
+  for (let i = 0; i < 60 && nodes('Shop News').length < 2; i++) { await new Promise((r) => setTimeout(r, 50)); await flush(); }
+  check('Undo puts them back', news('w1', 'INBOX') === w && news('w1', 'Trash') === 0 && shown(undoLine('care.undone', w, w)) && nodes('Shop News').length === 2);
+}
+await clickText(mailEn['settings.section.storage'], () => shown(mailEn['storage.hint']));
+await flush();
+check('Disk Space: each account and its folders, the biggest first', shown('Work · 50 MB') && shown(mailEn['folder.inbox']) && shown('Projects') && shown('37 MB') && shown('10 MB') && shown(mailEn['storage.att']) && shown('3.0 MB'), [...texts.values()].filter((x) => /MB|KB/.test(String(x))).join(' | '));
+fake.fail.disk = true;
+await clickText(mailEn['storage.again'], () => shown(mailEn['storage.failed']));
+check('Disk Space: a failure is said', shown(mailEn['storage.failed']));
+fake.fail.disk = false;
 await clickText(mailEn['settings.section.autoReplies'], () => shown(mailEn['auto.on']));
 check('Automatic Replies: the IMAP account\'s settings', shown(mailEn['auto.on']) && shown(mailEn['auto.knownOnly']));
 // ---- Settings → Security: how it works, one card per account, Create asks before a second key ----

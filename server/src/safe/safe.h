@@ -36,6 +36,8 @@ char  *safe_list_json(void);                /* malloc: [{path, mount, readOnly}]
 /* It closes by itself (section 4.3), as far as a plain unmount goes. How many are being closed now */
 int    safe_moment(const char *why);        /* "lock", "sleep" */
 int    safe_closing(void);
+/* on a thread of its own, before a safe is asked to close: waits for what is being written in it, so long at most */
+void   safe_set_before_close(int (*fn)(const char *mount, double ms));
 void   safe_ending(void);                   /* the session is going to end: before its programs are asked to */
 void   safe_stop(void);                     /* sign-out: every one closed, waited for; after the apps and JavaScript are gone */
 

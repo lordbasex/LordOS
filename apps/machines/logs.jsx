@@ -99,10 +99,11 @@ export function Logs({ dir, name }) {
     (!jr || !unit || journalLine(l).unit === unit));
   const zone = jr ? guestZone(all) : null;
   const tone = { info: '#9fd0ff', warn: '#ffc56e', error: '#ff9a9a' };
+  const write = fs.useWrite();
   const save = () => {
     // the person's Documents folder (xdg-user-dirs: "Documentos" on a Spanish system)
     const out = `${userDirs().documents}/${name} ${which === 'vm' ? 'machine' : which === 'serial' ? 'console' : 'journal'} log.txt`;
-    try { fs.write(out, `${lines.join('\n')}\n`); setSaved(out); } catch (e) { setSaved(''); }
+    write(out, `${lines.join('\n')}\n`).then(() => setSaved(out), () => setSaved(''));
   };
   const narrow = useNarrow();       // a small window: the controls wrap onto a second line
   const sources = [['overview', tr('machines.logs.overview')], ['vm', tr('machines.logs.machine')], ['serial', tr('machines.logs.console')]];

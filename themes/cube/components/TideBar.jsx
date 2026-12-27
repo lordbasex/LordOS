@@ -11,7 +11,7 @@
 // Right to left the pills keep their places mirrored by the layout (row direction), and the pager's squares follow the
 // desktops' order mirrored, as the strip does.
 import * as SDK from '@lordos/sdk';
-import { View, Text, useStore, sharedTicker, barDisplays, activeBarId, pinBar, wm, getApp, session, useMenusWithSpeech, t as tr, appName, keyboard, useSettings, direction, windowAppName, ANDROID_LOADING_APP, LordOSGlyph, spotlight, PrivacyIndicators, StatusItems, help, menuClock, appMenuItems, recentItems, storeUpdates, windowMenuItems, menuBarPrefs, addMenuBarKeys, barIndex, barHover, webHelpItems, systemMenuItems, useLinuxMenuRow, ownMenusWindow,
+import { View, Text, SearchGlyph, useStore, sharedTicker, barDisplays, activeBarId, pinBar, wm, getApp, session, useMenusWithSpeech, t as tr, appName, keyboard, useSettings, direction, windowAppName, ANDROID_LOADING_APP, LordOSGlyph, spotlight, PrivacyIndicators, StatusItems, help, menuClock, appMenuItems, recentItems, storeUpdates, windowMenuItems, menuBarPrefs, addMenuBarKeys, barIndex, barHover, webHelpItems, systemMenuItems, useLinuxMenuRow, ownMenusWindow,
   statusItems, shownStatusIds, savedBarOrder, barOrder, barLookPrefs, barSurface, barStrip, useDockCovered, moveGrab, setBarInView, useBarInView, useCapturePanelOpen, useEdgeReveal, useBarsHeld, barHideMode, BAR_DWELL_MS, clipboardPanel,
   desktopList, activeDesktop, desktopName, switchDesktop, toggleOverview, cubeOn, openCube } from '@lordos/sdk';
 import { memo, useState, useRef, useEffect } from 'react';
@@ -216,7 +216,7 @@ export function TideBar({ t: t0, focused, onLaunchpad, onControlCenter, controlC
     const kb = bar.keyboard ? (
       <PillItem key="keyboard" t={t} onClick={() => keyboard.next()}><Label t={t}>{keyboard.label(keyboard.active())}</Label></PillItem>
     ) : null;
-    const search = bar.search ? <PillItem key="search" t={t} label={tr('shell.shortcuts.search')} onClick={() => spotlight.toggle(area)}><Label t={t}>⌕</Label></PillItem> : null;
+    const search = bar.search ? <PillItem key="search" t={t} label={tr('shell.shortcuts.search')} onClick={() => spotlight.toggle(area)}><SearchGlyph color={t.menuText} /></PillItem> : null;
     const bell = bar.bell ? <PillItem key="bell" t={t} label={tr('shell.shortcuts.notifications')} active={clockPanel} anchorRef={refs.bell} onClick={() => onClock(itemAt(refs.bell))}><BellGlyph color={t.menuText} dot={unread ? t.accent : null} /></PillItem> : null;
     const cc = <PillItem key="cc" t={t} label={tr('shell.shortcuts.quickSettings')} active={controlCenter} anchorRef={refs.cc} onClick={() => onControlCenter(itemAt(refs.cc))}><ControlGlyph t={t} /></PillItem>;
     if (!savedOrder) return [kb, <StatusItems key="status" color={t.menuText} />, (away ? null : <PrivacyIndicators key="privacy" />), search, cc, bell];

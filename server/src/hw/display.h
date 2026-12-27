@@ -14,7 +14,8 @@
  *   - hotplug: hw/uevent.c calls display_hotplug() on a DRM "change" uevent;
  *   - automatic rotation of the built-in panel from the accelerometer (hw/accel.h): its orientation is
  *     added to the chosen rotation, is never saved, and is read only while the screen is on;
- *   - the lid (hw/lid.h): closed with another display connected, the built-in panel is left out. */
+ *   - the lid (hw/lid.h): closed with another display connected, the built-in panel is left out;
+ *   - a display the person turned off (display_set_off) is left out too, never the last one. */
 #ifndef LORD_HW_DISPLAY_H
 #define LORD_HW_DISPLAY_H
 
@@ -84,6 +85,10 @@ int  display_request(uint32_t conn, int w, int h, int refresh_mhz, int rotation,
  * snapped position. */
 int  display_arrange(uint32_t conn, int x, int y, int apply, int *sx, int *sy);
 int  display_set_mirror(int on);        /* mirror every display to the main one, or extend */
+/* Turn one display off or back on (GitHub #406), by connector. Off: like an unplug (its head closes, its windows move to
+ * the others), kept by display_save; -1 for the only one on. On: at once and saved. Ignored in a plan that would have
+ * nothing left on (display_plan), so whatever is unplugged later, something is lit. */
+int  display_set_off(uint32_t conn, int off);
 int  display_set_main(uint32_t conn);   /* the display with the menu bar and the Dock */
 /* Screenshots, recording and the remote desktop see the main display (0) or every one (1). */
 void display_set_capture_all(int all);

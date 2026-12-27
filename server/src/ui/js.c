@@ -1708,6 +1708,12 @@ int js_commit_text(const char *text) {
     return 1;
 }
 
+/* The key goes through the input method; one an AI agent typed teaches it no words (imelearn.h). */
+static int ime_typed(const KeyInfo *k, char *commit, size_t size) {
+    if (hands_injecting()) ime_agent_key();
+    return ime_key(k, commit, size);
+}
+
 /* A Linux app's field composes (zwp_text_input_v3, wl/wl_textinput.c): the key goes through the input
  * method before the app. The composition and the finished text go to the app, the candidates to the
  * shell's window. 1 if the input method used the key: the app never sees it, nor its release. */
@@ -1719,7 +1725,7 @@ static int ime_to_app(int code, int value, const KeyInfo *k) {
     }
     if (!value || !wl_textinput_composing()) return 0;
     char commit[512];
-    int used = ime_key(k, commit, sizeof commit);
+    int used = ime_typed(k, commit, sizeof commit);
     if (ime_changed()) {
         const ImeState *st = ime_state();
         wl_textinput_send(st->preedit, st->focus_begin, st->focus_end, commit);
@@ -1753,7 +1759,7 @@ void js_key(int code, int value) {
     if (to_app == 1) { drain_jobs(); return; }
     if (value && !to_app && !composed) {
         char commit[512];
-        int used = ime_key(&k, commit, sizeof commit);
+        int used = ime_typed(&k, commit, sizeof commit);
         /* The finished syllable goes first, and React renders it (the microtasks of that key) before the key that
          * ended it (Space, Enter, punctuation, an arrow) reaches the field: a field that read its value from its last
          * render applied the Space over the old value and lost the syllable (가 + Space gave " "; ws170 QA BUG-20). */

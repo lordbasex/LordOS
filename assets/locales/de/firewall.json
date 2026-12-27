@@ -3,6 +3,8 @@
   "status.on": "Aktiv: lord-netperm setzt die Regeln im Kernel durch. Domainnamen: {dns}.",
   "status.noDaemon": "Der Dienst lord-netperm läuft nicht: Die Regeln werden gespeichert, aber nicht durchgesetzt.",
   "status.noBpf": "lord-netperm konnte BPF auf diesem Computer nicht nutzen ({error}): Die Regeln werden gespeichert, aber nicht durchgesetzt.",
+  "notice.title": "Deine Firewall-Regeln werden nicht durchgesetzt",
+  "notice.body": "LordOS konnte sie nicht anwenden. Eine von dir blockierte App kann daher das Netzwerk nutzen. Der Grund steht in den Einstellungen.",
   "dns.resolved": "von systemd-resolved",
   "dns.packet": "aus den Antworten der DNS-Server des Systems",
   "dns.none": "keine Quelle (Domainregeln greifen nicht)",

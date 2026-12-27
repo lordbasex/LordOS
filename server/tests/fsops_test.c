@@ -814,6 +814,8 @@ static void vault_links(void) {
     for (int i = 0; i < 3; i++) pthread_create(&w[i], NULL, vault_asker, &stop);
     fsops_init(h2, "x");
     CHECK(fsops_resolve_target(IN("/.local/share/lordos/vault/contrasenas.lvault"), t2, sizeof t2, d2, sizeof d2, &down) == -2);
+    /* the words chosen in the Japanese input method; the person's own dictionary next to them is theirs to write */
+    CHECK(PROT("/.local/share/lordos/ime/learned") && PROT("/.local/share/lordos/ime/learned.tmp") && !PROT("/.local/share/lordos/ime/SKK-JISYO.L"));
     CHECK(PROT("/one/share/lordos/vault/contrasenas.lvault") && PROT("/one/share/lordos/vault") && !PROT("/one/share/lordos/other") && !PROT("/one/share/lordos"));
     CHECK(HOLD("/one/share/lordos") && HOLD("/one/share") && HOLD("/one") && !HOLD("/one/share/lordos/vault") && !PROT("/two/share/lordos/vault/x"));
     snprintf(b, sizeof b, "%s/one/moved", h2);

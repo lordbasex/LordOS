@@ -12,8 +12,19 @@
  * protected folders, a share that stopped answering), then fstrash_put adds its own checks (fsops_protected_below).
  * Nothing new is reachable: the operations are a closed list (list, stat, free, du, and four writes lord.fs already had:
  * move to the Trash, new folder, rename, and (0.8.9.6.2, writeAsync) writing a file), each the synchronous call's own
- * checks and code on another thread. A write to a file waits for an older one to the same file still on a worker
- * (writes holds them), and lord.fs.write waits for them too (fsasync_wait_write): the newest text always lands last.
+ * checks and code on another thread. In 0.8.10.5 what those four already had below them, off this thread too: reading a file
+ * (readAsync), putting back from the Trash, deleting from it and emptying it.
+ *
+ * Writing a file (writeAsync), so that nothing lord.fs.write gives is lost by doing it later:
+ *   - where: the folder is opened when it is asked (O_PATH) and all goes through that descriptor. A disk or a safe that is closed
+ *     meanwhile and leaves its folder behind never gets the text in it, the rules are asked again about where that descriptor is now,
+ *     and nothing can be put between that and the write. On a cloud or network mount, whose folder isn't touched on the interface's
+ *     thread, the worker opens it and it has to be on the mount it was on;
+ *   - order: the writes to one file run one at a time, as asked, and one that waits for another holds no worker. lord.fs.write waits
+ *     for them (fsasync_wait_write);
+ *   - what is told: { ok } after the file and its name are on the disk, else the error lord.fs.write gives;
+ *   - limits: FSA_WRITE_BYTES of text waiting, FSA_DEV_WRITERS workers for one disk (a dead one leaves the others to the rest);
+ *   - the end: fsasync_finish waits for what was asked to change (main.c, before the session ends).
  * FSA_FN runs a function of lord-server's own that a native call names in C (lord.media.camerasAsync: the camera list
  * lord.media.cameras makes), never one chosen from JS: the same code as the synchronous call, on another thread. */
 #include "fsasync.h"
@@ -28,16 +39,26 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/eventfd.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifdef FSASYNC_TEST
 void (*fsasync_test_hook)(int op, const char *path);
 #endif
 
-typedef struct Req { int req, op; double ms; char *path, *path2, *json, *data; size_t len; FsaFn fn; struct Req *next, *wnext; } Req;
+typedef struct Req {
+    int req, op, dirfd;
+    double ms;
+    char *path, *path2, *json, *data;       /* path2 of a write: the file, which orders it */
+    size_t len;
+    uint64_t dev, mount;                    /* the mount it changes something on (0: nothing), and the one a write has to be on (0: dirfd says) */
+    FsaFn fn;
+    struct Req *next, *wnext;
+} Req;
 
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
@@ -45,6 +66,10 @@ static Req *todo, *todo_tail, *done, *done_tail;
 static int nthreads, nidle, ntodo, inflight, next_req = 1, efd = -1;
 static pthread_cond_t wcv = PTHREAD_COND_INITIALIZER;
 static Req *writes;                 /* FSA_WRITE requests queued or running, oldest first (path2: the resolved file) */
+static Req *active[FSA_THREADS];    /* what the workers are at */
+static size_t wbytes;               /* what they hold */
+static unsigned nbad;               /* writes that ended badly, since the start */
+static int nchange;                 /* requests that change something, writes too, queued or running */
 
 /* ---- a small JSON writer (strings as valid UTF-8: a byte that isn't becomes U+FFFD) ---- */
 
@@ -199,12 +224,27 @@ static char *op_stat(const char *path) {
     return w.p;
 }
 
+/* the folder of path, open, and its last name in it: 0, or -1 with *json the answer. real: where that is now */
+static int open_at(const char *path, char *real, size_t n, const char **name, int *fd, char **json) {
+    char target[PATH_MAX + 300], dir[PATH_MAX];
+    int down = 0, r = fsops_resolve_target(path, target, sizeof target, dir, sizeof dir, &down);
+    *fd = -1;
+    if (r) { *json = path_error(r, down, path); return -1; }
+    if ((*fd = fsops_open_dir(dir)) < 0) { *json = errno_json(errno); return -1; }
+    r = fsops_target_at(*fd, strrchr(target, '/') + 1, real, n);
+    if (r) { *json = r == -4 ? errno_json(ENOENT) : path_error(r, 0, path); close(*fd); *fd = -1; return -1; }
+    *name = strrchr(real, '/') + 1;
+    return 0;
+}
+
 static char *op_trash(const char *path) {
-    char target[PATH_MAX + 300], err[256] = "";
-    int down = 0, r = fsops_resolve_target(path, target, sizeof target, NULL, 0, &down);
-    if (r) return path_error(r, down, path);
-    if (fstrash_put(target, err, sizeof err)) return error_json(err[0] ? err : "fs.noTrash");
-    return strdup("{\"ok\":true}");
+    char real[PATH_MAX + 300], err[256] = "", *json = NULL;
+    const char *name;
+    int fd;
+    if (open_at(path, real, sizeof real, &name, &fd, &json)) return json;
+    int bad = fstrash_put_at(fd, name, real, NULL, 0, err, sizeof err);
+    close(fd);
+    return bad ? error_json(err[0] ? err : "fs.noTrash") : strdup("{\"ok\":true}");
 }
 
 static char *op_free(const char *path) {
@@ -220,21 +260,26 @@ static char *op_free(const char *path) {
 
 /* as lord.fs.mkdir: a new folder (the parent must exist) */
 static char *op_mkdir(const char *path) {
-    char target[PATH_MAX + 300];
-    int down = 0, r = fsops_resolve_target(path, target, sizeof target, NULL, 0, &down);
-    if (r) return path_error(r, down, path);
-    if (mkdir(target, 0755) && errno != EEXIST) return errno_json(errno);
-    return strdup("{\"ok\":true}");
+    char real[PATH_MAX + 300], *json = NULL;
+    const char *name;
+    int fd;
+    if (open_at(path, real, sizeof real, &name, &fd, &json)) return json;
+    int e = mkdirat(fd, name, 0755) ? errno : 0;
+    close(fd);
+    return e && e != EEXIST ? errno_json(e) : strdup("{\"ok\":true}");
 }
 
 /* as lord.fs.rename: both names resolved like destinations, then fsops_rename's own checks */
 static char *op_rename(const char *from, const char *to) {
-    char a[PATH_MAX + 300], b[PATH_MAX + 300], err[256] = "";
-    int down = 0, r = fsops_resolve_target(from, a, sizeof a, NULL, 0, &down);
-    if (!r) r = fsops_resolve_target(to, b, sizeof b, NULL, 0, &down);
-    if (r) return path_error(r, down, to);
-    if (fsops_rename(a, b, err, sizeof err)) return error_json(err[0] ? err : "sys.unknown");
-    return strdup("{\"ok\":true}");
+    char a[PATH_MAX + 300], b[PATH_MAX + 300], err[256] = "", *json = NULL;
+    const char *an, *bn;
+    int af, bf;
+    if (open_at(from, a, sizeof a, &an, &af, &json)) return json;
+    if (open_at(to, b, sizeof b, &bn, &bf, &json)) { close(af); return json; }
+    int bad = fsops_rename_at(af, an, a, bf, bn, b, err, sizeof err);
+    close(af);
+    close(bf);
+    return bad ? error_json(err[0] ? err : "sys.unknown") : strdup("{\"ok\":true}");
 }
 
 /* as lord.fs.du: a readable folder's size, never walked into another filesystem, and not at all on a cloud or network
@@ -252,49 +297,64 @@ static char *op_du(const char *path, double ms) {
     return strdup(b);
 }
 
-/* as lord.fs.write (js_sys.c f_fs_write): the file resolved like a destination, a regular file or a new one (its mode
- * kept), written whole to a temporary file next to it, fsync'd and renamed over it */
-static char *op_write(const char *path, const char *data, size_t len) {
+/* as lord.fs.write (js_sys.c f_fs_write), in the folder opened when it was asked */
+static char *op_write(Req *r) {
 #ifdef FSASYNC_TEST
-    if (fsasync_test_hook) fsasync_test_hook(FSA_WRITE, path);
+    if (fsasync_test_hook) fsasync_test_hook(FSA_WRITE, r->path);
 #endif
-    char target[PATH_MAX + 300], dir[PATH_MAX];
-    int down = 0, r = fsops_resolve_target(path, target, sizeof target, dir, sizeof dir, &down);
-    if (r) return path_error(r, down, path);
-    struct stat st;
-    mode_t mode = 0644;
-    if (!lstat(target, &st)) {
-        if (!S_ISREG(st.st_mode)) return error_json("fs.notRegular");
-        mode = st.st_mode & 0777;      /* never carry set-id or sticky bits over */
+    char real[PATH_MAX + 300], err[256] = "", *json = NULL;
+    const char *name;
+    if (r->dirfd < 0) {             /* a cloud or network folder */
+        if (open_at(r->path, real, sizeof real, &name, &r->dirfd, &json)) return json;
+        if (r->mount && fsops_mount_id_at(r->dirfd) != r->mount) return errno_json(ENODEV);
+    } else {
+        int t = fsops_target_at(r->dirfd, strrchr(r->path2, '/') + 1, real, sizeof real);
+        if (t) return t == -4 ? errno_json(ENODEV) : path_error(t, 0, r->path);
+        name = strrchr(real, '/') + 1;
     }
-    char tmp[PATH_MAX + 64];
-    snprintf(tmp, sizeof tmp, "%s/.lordos-write-XXXXXX", dir);
-    int fd = mkstemp(tmp);
-    int ok = fd >= 0;
-    if (ok) {
-        fchmod(fd, mode);
-        for (size_t off = 0; ok && off < len;) {
-            ssize_t w = write(fd, data + off, len - off);
-            if (w < 0 && errno == EINTR) continue;
-            if (w <= 0) ok = 0; else off += (size_t)w;
-        }
-        if (ok && fsync(fd)) ok = 0;
-        if (close(fd)) ok = 0;
-        if (ok && rename(tmp, target)) ok = 0;
-        if (!ok) { int e = errno; unlink(tmp); errno = e; }
-    }
-    if (!ok) return errno_json(errno ? errno : EIO);
-    return strdup("{\"ok\":true}");
+    return fsops_write_at(r->dirfd, name, r->data, r->len, 1, err, sizeof err) ? error_json(err) : strdup("{\"ok\":true}");
 }
 
-/* an older write to the same file is still queued or running: this one waits for it (called with mu held) */
-static int older_write(const Req *r) {
-    for (const Req *w = writes; w && w != r; w = w->wnext) if (!strcmp(w->path2, r->path2)) return 1;
-    return 0;
+/* a write's error says it is one: JavaScript that didn't ask (it did before a change of desktop style) still tells it */
+static char *write_told(char *json) {
+    char *b = NULL;
+    if (!json || strncmp(json, "{\"error\"", 8) || asprintf(&b, "{\"write\":true,%s", json + 1) < 0) return json;
+    free(json);
+    return b;
+}
+
+static int changes(int op) { return op == FSA_WRITE || op == FSA_MKDIR || op == FSA_RENAME || op == FSA_TRASH || op == FSA_RESTORE; }
+
+/* (with mu held) may this start. What changes a disk: a worker left for it. A write: no older one to the same file too, whatever
+ * the case of its letters (a FAT or exFAT disk opens A.TXT for a.txt) */
+static int may_run(const Req *r) {
+    if (r->op == FSA_WRITE) for (const Req *w = writes; w && w != r; w = w->wnext) if (!strcasecmp(w->path2, r->path2)) return 0;
+    if (!r->dev) return 1;
+    int on = 0;
+    for (int i = 0; i < FSA_THREADS; i++) on += active[i] && active[i]->dev == r->dev;
+    return on < FSA_DEV_WRITERS;
+}
+/* (with mu held) the first request that can run now, out of the queue; NULL: none */
+static Req *take(void) {
+    for (Req **p = &todo, *before = NULL; *p; before = *p, p = &(*p)->next) {
+        Req *r = *p;
+        if (!may_run(r)) continue;
+        *p = r->next;
+        if (todo_tail == r) todo_tail = before;
+        r->next = NULL;
+        for (int i = 0; i < FSA_THREADS; i++) if (!active[i]) { active[i] = r; break; }
+        ntodo--;
+        return r;
+    }
+    return NULL;
 }
 static void writes_remove(Req *r) {
     for (Req **p = &writes; *p; p = &(*p)->wnext) if (*p == r) { *p = r->wnext; break; }
-    pthread_cond_broadcast(&wcv);
+    wbytes -= r->len;
+    if (r->dirfd >= 0) close(r->dirfd);
+    r->dirfd = -1;
+    free(r->data);
+    r->data = NULL;
 }
 
 void fsasync_wait_write(const char *target) {
@@ -302,11 +362,73 @@ void fsasync_wait_write(const char *target) {
     pthread_mutex_lock(&mu);
     for (;;) {
         int busy = 0;
-        for (const Req *w = writes; w; w = w->wnext) if (!strcmp(w->path2, target)) { busy = 1; break; }
+        for (const Req *w = writes; w; w = w->wnext) if (!strcasecmp(w->path2, target)) { busy = 1; break; }
         if (!busy) break;
         pthread_cond_wait(&wcv, &mu);
     }
     pthread_mutex_unlock(&mu);
+}
+
+int fsasync_pending(void) {
+    pthread_mutex_lock(&mu);
+    int n = nchange;
+    pthread_mutex_unlock(&mu);
+    return n;
+}
+
+int fsasync_unsaved(unsigned *bad) {
+    pthread_mutex_lock(&mu);
+    int n = 0;
+    for (const Req *w = writes; w; w = w->wnext) n++;
+    *bad = nbad;
+    pthread_mutex_unlock(&mu);
+    return n;
+}
+
+static struct timespec in_ms(double ms) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    long long ns = t.tv_nsec + (long long)(ms * 1e6);
+    t.tv_sec += (time_t)(ns / 1000000000);
+    t.tv_nsec = (long)(ns % 1000000000);
+    return t;
+}
+
+static int below(const char *p, const char *dir, size_t n) { return p && !strncmp(p, dir, n) && (!p[n] || p[n] == '/'); }
+static int changing(const Req *r, const char *dir, size_t n) {
+    return r && (r->op == FSA_WRITE || r->dev) && (below(r->path, dir, n) || below(r->path2, dir, n));
+}
+int fsasync_wait_below(const char *dir, double ms) {
+    struct timespec t = in_ms(ms);
+    size_t n = strlen(dir);
+    if (!n) return 0;
+    pthread_mutex_lock(&mu);
+    for (int late = 0;; late = pthread_cond_clockwait(&wcv, &mu, CLOCK_MONOTONIC, &t) == ETIMEDOUT) {
+        int left = 0;
+        for (const Req *r = todo; r; r = r->next) left += changing(r, dir, n);
+        for (int i = 0; i < FSA_THREADS; i++) left += changing(active[i], dir, n);
+        if (!left || late) { pthread_mutex_unlock(&mu); return left; }
+    }
+}
+
+int fsasync_finish(double ms) {
+    struct timespec t = in_ms(ms);
+    pthread_mutex_lock(&mu);
+    while (nchange && pthread_cond_clockwait(&wcv, &mu, CLOCK_MONOTONIC, &t) != ETIMEDOUT) { }
+    int n = nchange;
+    pthread_mutex_unlock(&mu);
+    return n;
+}
+
+/* as lord.fs.restore, removeFromTrash and emptyTrash */
+static char *op_trash_id(const char *id, int (*fn)(const char *, char *, size_t)) {
+    char err[256] = "";
+    return fn(id, err, sizeof err) ? error_json(err[0] ? err : "sys.unknown") : strdup("{\"ok\":true}");
+}
+static char *op_empty(void) {
+    char b[48];
+    snprintf(b, sizeof b, "{\"ok\":true,\"count\":%d}", fstrash_empty());
+    return strdup(b);
 }
 
 static char *run(int op, const char *path, const char *path2, double ms, FsaFn fn) {
@@ -322,6 +444,9 @@ static char *run(int op, const char *path, const char *path2, double ms, FsaFn f
     case FSA_MKDIR: return op_mkdir(path);
     case FSA_RENAME: return path2 ? op_rename(path, path2) : error_json("sys.badArgument");
     case FSA_DU: return op_du(path, ms);
+    case FSA_RESTORE: return op_trash_id(path, fstrash_restore);
+    case FSA_REMOVE: return op_trash_id(path, fstrash_remove);
+    case FSA_EMPTY: return op_empty();
     default: return error_json("sys.badArgument");
     }
 }
@@ -332,17 +457,17 @@ static void *worker(void *arg) {
     (void)arg;
     for (;;) {
         pthread_mutex_lock(&mu);
-        while (!todo) { nidle++; pthread_cond_wait(&cv, &mu); nidle--; }
-        Req *r = todo;
-        todo = r->next;
-        if (!todo) todo_tail = NULL;
-        ntodo--;
-        if (r->op == FSA_WRITE) while (older_write(r)) pthread_cond_wait(&wcv, &mu);
+        Req *r;
+        while (!(r = take())) { nidle++; pthread_cond_wait(&cv, &mu); nidle--; }
         pthread_mutex_unlock(&mu);
-        r->json = r->op == FSA_WRITE ? op_write(r->path, r->data, r->len) : run(r->op, r->path, r->path2, r->ms, r->fn);
-        r->next = NULL;
+        r->json = r->op == FSA_WRITE ? write_told(op_write(r)) : run(r->op, r->path, r->path2, r->ms, r->fn);
         pthread_mutex_lock(&mu);
-        if (r->op == FSA_WRITE) { writes_remove(r); free(r->data); r->data = NULL; }
+        if (r->op == FSA_WRITE) writes_remove(r);
+        for (int i = 0; i < FSA_THREADS; i++) if (active[i] == r) active[i] = NULL;
+        if (r->dev || r->op == FSA_WRITE) pthread_cond_broadcast(&cv);        /* one that waited for it may start */
+        if (r->op == FSA_WRITE && (!r->json || !strncmp(r->json, "{\"write\"", 8))) nbad++;
+        if (changes(r->op)) nchange--;
+        pthread_cond_broadcast(&wcv);
         if (done_tail) done_tail->next = r; else done = r;
         done_tail = r;
         pthread_mutex_unlock(&mu);
@@ -369,7 +494,7 @@ static int spawn(void) {
 }
 
 static int submit(int op, const char *path, const char *path2, double ms, char *err, size_t errlen);
-static int enqueue(int op, const char *path, const char *path2, double ms, FsaFn fn, char *data, size_t len, char *err, size_t errlen);
+static int enqueue(int op, const char *path, const char *path2, double ms, FsaFn fn, const Req *w, char *err, size_t errlen);
 
 int fsasync_submit(int op, const char *path, char *err, size_t errlen) {
     return op == FSA_DU ? fsasync_submit_du(path, 0, err, errlen) : submit(op, path, NULL, 0, err, errlen);
@@ -379,22 +504,51 @@ int fsasync_submit2(int op, const char *path, const char *path2, char *err, size
     return submit(op, path, path2, 0, err, errlen);
 }
 
+/* path as given, from the home folder when it is relative, without "//", "/./" and "/../": nothing is looked at */
+static void lexical(const char *path, char *out, size_t n) {
+    char full[PATH_MAX * 2];
+    snprintf(full, sizeof full, "%s%s%s", path[0] == '/' ? "" : fsops_home(), path[0] == '/' ? "" : "/", path);
+    size_t o = 0;
+    out[0] = 0;
+    for (char *save = NULL, *c = strtok_r(full, "/", &save); c; c = strtok_r(NULL, "/", &save)) {
+        if (!strcmp(c, ".")) continue;
+        if (!strcmp(c, "..")) { char *sl = strrchr(out, '/'); if (sl) *sl = 0; o = strlen(out); continue; }
+        size_t l = strlen(c);
+        if (o + l + 2 > n) break;
+        out[o++] = '/';
+        memcpy(out + o, c, l + 1);
+        o += l;
+    }
+    if (!o) snprintf(out, n, "/");
+}
+
 int fsasync_submit_write(const char *path, const char *data, size_t len, char *err, size_t errlen) {
     if (!path || !path[0] || strlen(path) >= PATH_MAX || (!data && len)) { lerr_set(err, errlen, "sys.badArgument", NULL); return -1; }
     if (len > FSA_WRITE_MAX) { lerr_set(err, errlen, "fs.tooLarge", "max", "32 MB", NULL); return -1; }
-    /* resolved now too, as the key that orders the writes to one file (the worker resolves it again before writing) */
-    char target[PATH_MAX + 300];
-    int down = 0, r = fsops_resolve_target(path, target, sizeof target, NULL, 0, &down);
+    /* the file, which orders the writes to it, and its folder, open from now on. A cloud or network one isn't touched here: the
+     * path as given, tidied, and the mount it is on */
+    char target[PATH_MAX * 2], dir[PATH_MAX];
+    Req w = { .dirfd = -1, .len = len };
+    lexical(path, target, sizeof target);
+    int down = 0, r = 0;
+    if (!strcmp(target, "/")) r = -1;
+    else if (fsops_remote_path(target)) w.mount = fsops_mount_id(target);
+    else if (!(r = fsops_resolve_target(path, target, sizeof target, dir, sizeof dir, &down))) {
+        w.dirfd = fsops_open_dir(dir);
+        if (w.dirfd < 0) { lerr_set(err, errlen, "sys.errno", "errno", lerr_errno(errno), NULL); return -1; }
+    }
     if (r) {
         if (r == -1 && !down && fsops_name_too_long(path)) lerr_set(err, errlen, "fs.nameTooLong", "max", "255", NULL);
         else lerr_set(err, errlen, r == -3 ? "fs.waiting" : r == -2 ? "fs.protected" : down ? "share.notResponding" : "fs.outsideHome", NULL);
         return -1;
     }
-    char *copy = malloc(len ? len : 1);
-    if (!copy) { lerr_set(err, errlen, "sys.outOfMemory", NULL); return -1; }
-    if (len) memcpy(copy, data, len);
-    int id = enqueue(FSA_WRITE, path, target, 0, NULL, copy, len, err, errlen);
-    if (id < 0) free(copy);
+    int id = -1;
+    if (!(w.data = malloc(len ? len : 1))) lerr_set(err, errlen, "sys.outOfMemory", NULL);
+    else {
+        if (len) memcpy(w.data, data, len);
+        id = enqueue(FSA_WRITE, path, target, 0, NULL, &w, err, errlen);
+    }
+    if (id < 0) { free(w.data); if (w.dirfd >= 0) close(w.dirfd); }
     return id;
 }
 
@@ -410,23 +564,24 @@ int fsasync_submit_du(const char *path, double ms, char *err, size_t errlen) {
 
 int fsasync_submit_fn(FsaFn fn, const char *arg, char *err, size_t errlen) {
     if (!fn || !arg || strlen(arg) >= PATH_MAX) { lerr_set(err, errlen, "sys.badArgument", NULL); return -1; }
-    return enqueue(FSA_FN, arg, NULL, 0, fn, NULL, 0, err, errlen);
+    return enqueue(FSA_FN, arg, NULL, 0, fn, NULL, err, errlen);
 }
 
 static int submit(int op, const char *path, const char *path2, double ms, char *err, size_t errlen) {
-    if (op < FSA_LIST || op > FSA_DU || !path || !path[0] || strlen(path) >= PATH_MAX ||
+    if (op < FSA_LIST || op > FSA_EMPTY || op == FSA_WRITE || op == FSA_FN || !path || !path[0] || strlen(path) >= PATH_MAX ||
         (op == FSA_RENAME) != (path2 != NULL) || (path2 && (!path2[0] || strlen(path2) >= PATH_MAX))) {
         lerr_set(err, errlen, "sys.badArgument", NULL);
         return -1;
     }
-    return enqueue(op, path, path2, ms, NULL, NULL, 0, err, errlen);
+    return enqueue(op, path, path2, ms, NULL, NULL, err, errlen);
 }
 
-static int enqueue(int op, const char *path, const char *path2, double ms, FsaFn fn, char *data, size_t len, char *err, size_t errlen) {
+static int enqueue(int op, const char *path, const char *path2, double ms, FsaFn fn, const Req *w, char *err, size_t errlen) {
+    uint64_t dev = changes(op) || op == FSA_REMOVE ? fsops_mount_id(op == FSA_WRITE ? path2 : path) : 0;
     pthread_mutex_lock(&mu);
     if (efd < 0) efd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     if (efd < 0) { pthread_mutex_unlock(&mu); lerr_set(err, errlen, "sys.errno", "errno", lerr_errno(errno), NULL); return -1; }
-    if (inflight >= FSA_QUEUE) { pthread_mutex_unlock(&mu); lerr_set(err, errlen, "fs.busy", NULL); return -1; }
+    if (inflight >= FSA_QUEUE || (w && wbytes && wbytes + w->len > FSA_WRITE_BYTES)) { pthread_mutex_unlock(&mu); lerr_set(err, errlen, "fs.busy", NULL); return -1; }
     Req *r = calloc(1, sizeof *r);
     if (!r || !(r->path = strdup(path)) || (path2 && !(r->path2 = strdup(path2)))) {
         if (r) free(r->path);
@@ -442,9 +597,15 @@ static int enqueue(int op, const char *path, const char *path2, double ms, FsaFn
     r->op = op;
     r->ms = ms;
     r->fn = fn;
-    if (op == FSA_WRITE) {          /* data is the caller's malloc'd copy: it belongs to the request from here */
-        r->data = data;
-        r->len = len;
+    r->dirfd = -1;
+    if (changes(op)) nchange++;
+    r->dev = dev;
+    if (w) {                        /* the copy of the text and the folder are the request's from here */
+        r->data = w->data;
+        r->len = w->len;
+        r->dirfd = w->dirfd;
+        r->mount = w->mount;
+        wbytes += w->len;
         Req **p = &writes;
         while (*p) p = &(*p)->wnext;
         *p = r;

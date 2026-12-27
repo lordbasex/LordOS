@@ -310,6 +310,7 @@ unplugged, a network or a cloud folder. What the file had already stays (`safeGa
 | Unsaved work carried over a change of style | text, paths | **Never on the disk**, for any file: lord-server's memory (`lord.themes.keepCarry`). A change of language keeps it in JavaScript's |
 | Tags and comments | paths, a comment | Not kept for what is inside. A file that goes into a safe loses the ones it had, however it got there (`onFileMoved`) |
 | The clipboard's history | copied text and pictures | What is copied **once a safe has been open in the session**, from any program, stays in memory and is not saved, after the safe closed too: a window can go on showing what it read. A snippet is saved: it is asked for |
+| The words chosen in the Japanese input method (`~/.local/share/lordos/ime/learned`) | readings and words | What is chosen **once a safe has been open in the session** stays in memory and is not written |
 | Search | names | No index on the disk; the one in memory and Recents look only in the home folder. What was picked (`spotlight.json`): the same rule |
 | Player's library (`music.json`) | paths, titles | Only the Music and Videos folders are scanned; the same rule |
 | Thumbnails (`~/.cache/lordos/thumbs`) | pictures | Not made for a file on a safe's device (`media_thumb`) |

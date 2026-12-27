@@ -631,9 +631,15 @@ buffer held on screen is read back the same way and given back to its app (`wl_g
   plain read after it is opaque. Chromium 156 on the development machine against a headless session
   watched through `remote.sock`: before, it died at start (`could not import`); after, it opened,
   loaded pages, took typing and scrolled.
-- **Untested:** a session that composed on a real GPU and then went to the CPU (no GPU VM: the
-  development Proxmox host has no render node, and a desktop with a monitor wasn't used for this), and
-  the Raspberry Pi's v3d.
+- **A session that goes from the GPU to the CPU** (2026-12-25, a VM with virgl on an Intel UHD 630, a viewer signed in
+  on :5673, Chromium and Brave made to render on the GPU, a page that counts clicks and time). On the released
+  0.8.10.1, with Settings → Sharing open, Chromium stopped the moment the viewer connected, for the monitor too, and
+  went on when Settings was closed, with the clicks it had taken meanwhile (Brave was using software rendering there, and
+  went on). On `82d5043f9` (after 0.8.10.4) both, on the GPU, went on in every case: Sharing open before and after connecting, 1600 × 1200 and 1280 × 1024 set during it, started
+  while on the CPU, Brave on a second display, the session off the monitor and back. A VM's browsers use software rendering
+  unless the account can open the render node and the GPU blocklist is ignored: check that the GPU process has
+  `renderD128` open, or the test proves nothing.
+- **Untested:** the same on real AMD or NVIDIA cards, after a suspend, and the Raspberry Pi's v3d.
 
 ## New protocols
 

@@ -3358,6 +3358,7 @@ static void grants(void) {
     CHECK(hands_grant_accept_window("settings") == -1, "grant by window: no turn asking for an app");
     free(ao);
     CHECK(hands_native_guard("fs.emptyTrash") == HANDS_G_REFUSE && hands_native_guard("fs.removeFromTrash") == HANDS_G_REFUSE &&
+          hands_native_guard("fs.emptyTrashAsync") == HANDS_G_REFUSE && hands_native_guard("fs.removeFromTrashAsync") == HANDS_G_REFUSE &&
           hands_native_guard("clean.emptyTrash") == HANDS_G_REFUSE, "the Trash emptied or deleted from for good: refused to an agent's input");
     CHECK(!strcmp(hands_why_word(HANDS_WHY_MARK_WINDOW), "outside-window"), "outside-window's word");
     hands_gone(":5.4");

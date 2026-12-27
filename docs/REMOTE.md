@@ -319,7 +319,10 @@ paints over it.
 Now `gpu_frame` reads the composed frame back (`gpu_read_next`) once, for the encoder and the tiles,
 and the screen keeps its GPU composition. Only two cases still use the CPU path: protected windows on
 screen (they are painted as the protected fill in a CPU copy of the scene, PRIVACY.md "Protected windows"; a read-back
-is never sent while one is on screen) and screen recording. `LORD_REMOTE_GPU=0`
+is never sent while one is on screen) and screen recording. Every password field is protected too, also one scrolled
+out of view in an open window: Settings → Sharing, where the remote desktop is turned on, has one (the relay's), so
+leaving that page open is enough for the CPU path. In 0.8.10.1 that froze GPU-rendered browsers
+(GitHub #398, GPU.md "GPU apps on the CPU path"). `LORD_REMOTE_GPU=0`
 forces the CPU path. While the remote desktop reads frames back, a fullscreen app is composed rather
 than scanned out directly.
 

@@ -340,11 +340,12 @@ function RecoveryKey({ path, mount, code, onDone }) {
   const [said, setSaid] = useState('');
   const ok = M.groupMatches(code, asked, typed);
   const text = `${tr('safes.recovery.paperTitle', { name })}\n\n${code}\n\n${tr('safes.recovery.paperBody')}\n`;
+  const write = fs.useWrite();
   const save = (file) => {
     setSaving(false);
     const at = M.recoveryPlace(file, { path, mount });
     if (at === 'inside') { setSaid(tr('safes.recovery.inside')); return; }
-    try { fs.write(file, text); setSaid(tr(at === 'beside' ? 'safes.recovery.beside' : 'passwords.recovery.saved')); } catch (e) { setSaid(String(e?.message || e)); }
+    write(file, text).then(() => setSaid(tr(at === 'beside' ? 'safes.recovery.beside' : 'passwords.recovery.saved')), (e) => setSaid(String(e?.message || e)));
   };
   const lines = [groups.slice(0, 4), groups.slice(4)];
   return (

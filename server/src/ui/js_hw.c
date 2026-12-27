@@ -5,7 +5,8 @@
  *
  *   lord.display.list()                         outputs, modes, Night Light, backlight
  *   lord.display.apply(conn, w, h, mHz, rot, scale)   live (queued between frames); scale in % (100–300,
- *                                               25 % steps); true if accepted
+ *                                               25 % steps); true if accepted. A seventh argument, true or false,
+ *                                               turns the display off (until save) or on again and nothing else
  *   lord.display.arrange(conn, x, y, apply)     drop a display at global logical (x, y): { x, y } snapped
  *   lord.display.setMirror(on) / setMain(conn) / setCaptureAll(on)   (docs/DISPLAYS.md)
  *   lord.display.save(conn)                     keep the current configuration of every display
@@ -73,6 +74,8 @@
  */
 #include "../hw/hidppsvc.h"
 #include "../hw/batthist.h"
+#include <errno.h>
+#include "js_hands.h"
 #include "js_hw.h"
 #include "js_fan.h"
 #include "../hw/brframe.h"
@@ -148,6 +151,11 @@ static JSValue f_display_list(JSContext *c, JSValueConst t, int argc, JSValueCon
 static JSValue f_display_apply(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     if (argc < 5) return JS_FALSE;
+    /* a seventh argument: this display off (true) or on again (false), and the mode is not read (GitHub #406) */
+    if (argc > 6 && !JS_IsUndefined(argv[6])) {
+        int id = arg_int(c, argv[0], 0);
+        return JS_NewBool(c, id > 0 && JS_IsBool(argv[6]) && display_set_off((uint32_t)id, JS_ToBool(c, argv[6]) > 0) == 0);
+    }
     int conn = arg_int(c, argv[0], 0), w = arg_int(c, argv[1], 0), h = arg_int(c, argv[2], 0);
     int hz = arg_int(c, argv[3], 0), rot = arg_int(c, argv[4], 0), scale = argc > 5 ? arg_int(c, argv[5], 100) : 100;
     if (scale == 1 || scale == 2) scale *= 100;
@@ -280,7 +288,7 @@ static JSValue f_display_blank(JSContext *c, JSValueConst t, int argc, JSValueCo
 
 static const JSCFunctionListEntry display_funcs[] = {
     JS_CFUNC_DEF("list", 0, f_display_list),
-    JS_CFUNC_DEF("apply", 6, f_display_apply),
+    JS_CFUNC_DEF("apply", 7, f_display_apply),
     JS_CFUNC_DEF("save", 1, f_display_save),
     JS_CFUNC_DEF("arrange", 4, f_display_arrange),
     JS_CFUNC_DEF("setMirror", 1, f_display_mirror),
@@ -378,6 +386,16 @@ static JSValue f_power_history(JSContext *c, JSValueConst this_val, int argc, JS
     return v;
 }
 
+/* lord.power.clearHistory(): deletes that history and its file (batthist_clear), nothing else; no argument. The person's own
+ * press in Settings → Battery: never on an AI agent's input, no broker verb (an isolated app has no lord.power) and none
+ * for a community theme (js_theme.c). Throws when the file couldn't be deleted. */
+static JSValue f_power_clear_history(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    HANDS_GUARD(c);
+    (void)this_val; (void)argc; (void)argv;
+    if (batthist_clear()) return js_throw_code(c, "sys.errno", "errno", lerr_errno(errno), NULL);
+    return JS_UNDEFINED;
+}
+
 static const JSCFunctionListEntry hidpp_funcs[] = {
     JS_CFUNC_DEF("batteries", 0, f_hidpp_batteries),
 };
@@ -394,6 +412,7 @@ static const JSCFunctionListEntry power_funcs[] = {
     JS_CFUNC_DEF("state", 0, f_power_state),
     JS_CFUNC_DEF("live", 0, f_power_live),
     JS_CFUNC_DEF("history", 0, f_power_history),
+    JS_CFUNC_DEF("clearHistory", 0, f_power_clear_history),
     JS_CFUNC_DEF("profiles", 0, f_power_profiles),
     JS_CFUNC_DEF("setProfile", 1, f_power_set_profile),
     JS_CFUNC_DEF("buttons", 0, f_power_buttons),

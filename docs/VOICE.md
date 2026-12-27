@@ -269,9 +269,12 @@ signed APT repository, never fetched from Hugging Face by a LordOS system:
   downloaded (`say --preview`, `lord.voice.preview`).
 
 Building them, on the maintainer's machine: `tools/voice/fetch-voices.sh <dir>` (Kyutai's gated repository needs its
-conditions accepted and a read token; each file checked against the SHA-256 Hugging Face publishes, and a file it
-publishes none for is refused), then
-`tools/voice/make-previews.sh <dir>`, then `node tools/voice/mkdeb-voice.mjs <dir> <out> <YYYY.MM.DD>`. The packages
+conditions accepted and a read token), then
+`tools/voice/make-previews.sh <dir>`, then `node tools/voice/mkdeb-voice.mjs <dir> <out> <YYYY.MM.DD>`. Every file is pinned in
+`sdk/voicecatalog.js`: the revision it comes from (`VOICE_SOURCES`) and its SHA-256 (`VOICE_SHA256`), as the assistant's
+models are in `sdk/llmcatalog.js`. `fetch-voices.sh` refuses a file that is another one, and `mkdeb-voice.mjs` checks each
+again before it goes into a package; the previews are recorded here, so they have no pin. A new model or voice from Kyutai
+means new pins in that file, reviewed like any change. The packages
 are reproducible; `tools/release/apt-repo.sh build … <the .debs>` publishes them like any other. With the seven
 languages it is 332 packages (14 models, 161 HD voices, 156 standard voices, the previews); the three steps were run
 end to end on 2026-11-22 on the development PC (every file matched Hugging Face's SHA-256; 161 samples), the packages
