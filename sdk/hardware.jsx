@@ -28,7 +28,7 @@
 import { createElement as h, useEffect, useRef, useState } from 'react';
 import { View, Text, mainBox, addListener, screen } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
-import { settings } from './settings.js';
+import { settings, useSettings } from './settings.js';
 import { useTheme } from './theme.js';
 import { t, formatDate, formatTime, weekdayName, appName } from './i18n.js';
 import { monitor } from './monitor.js';
@@ -471,7 +471,7 @@ export function BatteryGlyph({ percent, charging, color, width = 24 }) {
 function BatteryStatus({ color, height }) {
   const b = useBattery();
   const bt = useBluetooth();
-  const s = useStore(settings);
+  const [s] = useSettings();
   const [open, setOpen] = useState(false);
   const btn = useRef(null);
   if (!b || !b.hasBattery) return null;
