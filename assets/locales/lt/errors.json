@@ -1110,7 +1110,7 @@
   "android.leftovers": "Ankstesnės to paties numerio paskyros palikti „Android“ duomenys dar nepašalinti; iki tol „Android“ lieka išjungtas",
   "android.microgUnavailable": "microG dar negalima įdiegti šioje LordOS",
   "android.microgGapps": "microG negalima naudoti, kol Android įdiegta Google Play",
-  "fs.vaultLeftOut": "Aplankas nukopijuotas be jūsų Slaptažodžių saugyklos. Norėdami padaryti saugyklos kopiją, naudokite „Eksportuoti“ programoje „Slaptažodžiai“.",
+  "fs.protectedLeftOut": "Aplankas nukopijuotas, bet kai kurie jame esantys apsaugoti failai nebuvo nukopijuoti.",
   "vm.shareVault": "Šiame aplanke yra jūsų Slaptažodžių saugykla. Mašina negali jos matyti: bendrinkite aplanką be jos.",
   "apps.vaultFolder": "Tai yra jūsų Slaptažodžių saugyklos aplanke, kurio „Flatpak“ programos negali naudoti: neatidaryta",
   "fileshare.otherSamba": "Šis kompiuteris jau pats naudoja „Samba“ arba 445 prievadą užima kas nors kitas. „LordOS“ palieka viską kaip yra.",

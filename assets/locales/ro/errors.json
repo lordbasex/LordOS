@@ -1110,7 +1110,7 @@
   "android.leftovers": "Datele Android lăsate de un cont anterior cu același număr nu au putut fi încă eliminate; până atunci Android rămâne oprit",
   "android.microgUnavailable": "microG nu poate fi instalat încă pe acest LordOS",
   "android.microgGapps": "microG nu poate fi folosit cât timp Google Play este instalat în Android",
-  "fs.vaultLeftOut": "Dosarul a fost copiat fără seiful Parole. Pentru a face o copie a seifului, folosiți Exportă în Parole.",
+  "fs.protectedLeftOut": "Dosarul a fost copiat, dar unele fișiere protejate din el nu au fost copiate.",
   "vm.shareVault": "Acel dosar conține seiful Parole. O mașină nu îl poate vedea: partajați un dosar fără el.",
   "apps.vaultFolder": "Se află în dosarul seifului Parole, pe care aplicațiile Flatpak nu îl pot folosi: nu a fost deschis",
   "fileshare.otherSamba": "Acest calculator folosește deja Samba pe cont propriu sau altceva ocupă portul 445. LordOS îl lasă așa cum este.",

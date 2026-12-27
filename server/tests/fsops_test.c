@@ -920,11 +920,11 @@ static void vault_placed(void) {
     /* copied by a job all the same: the file is refused; its folder and one above go without it, and it is said */
     path(b, "c1"); CHECK(job(v, b, err, sizeof err) == 1 && !exists("c1"));
     path(a, "keep/in"); path(b, "c2");
-    CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.vaultLeftOut", 15) && exists("c2/other.txt") && exists("c2/deep/x") && !exists("c2/v.kdbx") && !exists("c2/v.kdbx.lordos-tmp"));
+    CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.protectedLeftOut", 19) && exists("c2/other.txt") && exists("c2/deep/x") && !exists("c2/v.kdbx") && !exists("c2/v.kdbx.lordos-tmp"));
     path(a, "keep"); path(b, "c3");
-    CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.vaultLeftOut", 15) && exists("c3/in/other.txt") && !exists("c3/in/v.kdbx"));
+    CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.protectedLeftOut", 19) && exists("c3/in/other.txt") && !exists("c3/in/v.kdbx"));
     path(a, ".local"); path(b, "c4");
-    CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.vaultLeftOut", 15) && exists("c4/share/lordos") && !exists("c4/share/lordos/vault"));
+    CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.protectedLeftOut", 19) && exists("c4/share/lordos") && !exists("c4/share/lordos/vault"));
     path(a, "keep/in/deep"); path(b, "c5"); CHECK(job(a, b, err, sizeof err) == 0 && exists("c5/x"));
     /* not moved, trashed nor renamed, nor what holds it */
     path(b, "vmoved");
@@ -959,10 +959,10 @@ static void vault_placed(void) {
     CHECK(fsops_allowed(v) && !fsops_vault(v));
 }
 
-/* The two other secrets lord-server keeps out of lord.fs the way the vault is (fsops_secret): Hands' action log at
- * ~/.local/state/lordos/hands and the Japanese input method's learned words. Reading already refused them; a copy must
- * too, with the vault's semantics -- the one secret entry is left out and the rest of the tree is still copied, a copy
- * whose whole source is a secret is EPERM, and fsops_resolve_copy_source returns -3 for it. */
+/* The other secrets lord-server keeps out of lord.fs the way the vault is (fsops_secret): Hands' action log at
+ * ~/.local/state/lordos/hands, the Japanese input method's learned words, and the X cookie (wl/xauth.h). Reading already
+ * refused them; a copy must too, with the vault's semantics -- the one secret entry is left out and the rest of the tree is
+ * still copied, a copy whose whole source is a secret is EPERM, and fsops_resolve_copy_source returns -3 for it. */
 static void secret_copy(void) {
     char a[600], b[600], t[1024], err[256];
     int down;
@@ -984,9 +984,9 @@ static void secret_copy(void) {
     path(a, ".local/share/lordos/ime/learned-notes"); CHECK(!fsops_secret(a) && fsops_readable(a));
     /* a copy of a tree holding a secret: the rest is copied, the secret is left out, and it is said */
     path(a, ".local/state"); path(b, "sc-state");
-    CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.vaultLeftOut", 15) && exists("sc-state/ordinary.txt") && !exists("sc-state/lordos/hands"));
+    CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.protectedLeftOut", 19) && exists("sc-state/ordinary.txt") && !exists("sc-state/lordos/hands"));
     path(a, ".local/share/lordos/ime"); path(b, "sc-ime");
-    CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.vaultLeftOut", 15) &&
+    CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.protectedLeftOut", 19) &&
           exists("sc-ime/SKK-JISYO.L") && exists("sc-ime/learned-notes") && !exists("sc-ime/learned") && !exists("sc-ime/learned.tmp"));
     /* a copy whose whole source is a secret: nothing is made */
     path(a, ".local/state/lordos/hands"); path(b, "sc-hands"); CHECK(job(a, b, err, sizeof err) == 1 && !exists("sc-hands"));
@@ -998,6 +998,18 @@ static void secret_copy(void) {
     path(a, ".local/share/lordos/ime/learned"); POISON(); CHECK(fsops_resolve_copy_source(a, t, sizeof t, &down) == -3 && !t[0]);
     path(a, ".local/share/lordos/ime/learned.tmp"); POISON(); CHECK(fsops_resolve_copy_source(a, t, sizeof t, &down) == -3 && !t[0]);
     path(a, ".local/share/lordos/ime"); POISON(); CHECK(fsops_resolve_copy_source(a, t, sizeof t, &down) == 0 && !strcmp(t, a));
+    /* the X cookie (wl/xauth.h), even with its runtime folder inside the home: left out of a copy, refused as a source, unread */
+    path(a, "rt"); mkdir(a, 0700);
+    put("rt/notes.txt", "n");                                   /* ordinary */
+    put("rt/lord-xauth.1", "cookie");                           /* the X cookie, of the FSOPS_PF_XAUTH family */
+    path(a, "rt/lord-xauth"); fsops_protect_file(FSOPS_PF_XAUTH, a);
+    path(a, "rt/lord-xauth.1"); CHECK(fsops_secret(a) && !fsops_readable(a));
+    path(a, "rt/notes.txt"); CHECK(!fsops_secret(a) && fsops_readable(a));
+    path(a, "rt/lord-xauth.1"); POISON(); CHECK(fsops_resolve_copy_source(a, t, sizeof t, &down) == -3 && !t[0]);
+    path(a, "rt"); path(b, "sc-xauth");
+    CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.protectedLeftOut", 19) && exists("sc-xauth/notes.txt") && !exists("sc-xauth/lord-xauth.1"));
+    fsops_protect_file(FSOPS_PF_XAUTH, "");
+    path(a, "rt/lord-xauth.1"); CHECK(fsops_readable(a));       /* cleared: readable again */
 #undef POISON
 }
 

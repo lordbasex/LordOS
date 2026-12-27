@@ -62,7 +62,7 @@ int  fsops_rename_at(int fromfd, const char *from, const char *real_from, int to
 #define FSJOB_MAX 8
 typedef struct {
     int id, used, move, done, failed, cancel;
-    int left_out;                     /* a secret (fsops_secret: vault, Hands' state, IME words) was in what was copied, and wasn't (fs.vaultLeftOut) */
+    int left_out;                     /* a secret (fsops_secret: X cookie, vault, Hands' state, IME words) was in what was copied, and wasn't (fs.protectedLeftOut) */
     int try_rename;                 /* a move on a slow mount: the rename is tried on the job's thread, not the caller's */
     int check;                      /* on a slow mount: the source's and the destination's lstat on the job's thread too */
     char src[4096], dst[4096];

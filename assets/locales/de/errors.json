@@ -1109,7 +1109,7 @@
   "android.leftovers": "Android-Daten eines früheren Kontos mit derselben Nummer konnten noch nicht entfernt werden; bis dahin bleibt Android aus",
   "android.microgUnavailable": "microG kann auf diesem LordOS noch nicht installiert werden",
   "android.microgGapps": "microG kann nicht verwendet werden, solange Google Play in Android installiert ist",
-  "fs.vaultLeftOut": "Der Ordner wurde ohne deinen Tresor von Passwörter kopiert. Um eine Kopie des Tresors zu erstellen, verwende „Exportieren“ in Passwörter.",
+  "fs.protectedLeftOut": "Der Ordner wurde kopiert, aber einige geschützte Dateien darin wurden ausgelassen.",
   "vm.shareVault": "Dieser Ordner enthält deinen Tresor von Passwörter. Eine Maschine kann ihn nicht sehen: Teile einen Ordner ohne ihn.",
   "apps.vaultFolder": "Das liegt im Ordner deines Tresors von Passwörter, den Flatpak-Apps nicht verwenden können: Es wurde nicht geöffnet",
   "fileshare.otherSamba": "Dieser Computer nutzt Samba bereits selbst, oder etwas anderes belegt Port 445. LordOS lässt es, wie es ist.",

@@ -516,12 +516,12 @@ int fsops_vault_cover(const char *h, char out[2][4096]) {
     return n;
 }
 
-/* lord-server's own secrets that no lord.fs operation may reach, read or copy: the Passwords vault (fsops_vault), Hands'
- * action log and grant where it really is (hands_real) and where it lexically lives (~/.local/state/lordos/hands), and the
- * Japanese input method's learned words (imelearn.h). The vault was already refused for both reading and copying; this is
- * the one gate both paths share so Hands and the IME get the same parity. The X cookie (xauth.h) is a reading-only matter
- * (a copy is of a folder the person chose, never that file alone) and stays in fsops_readable. */
+/* lord-server's own secrets that no lord.fs operation may reach, read or copy: the X cookie (xauth.h), the Passwords vault
+ * (fsops_vault), Hands' action log and grant where it really is (hands_real) and where it lexically lives
+ * (~/.local/state/lordos/hands), and the Japanese input method's learned words (imelearn.h). The vault was already refused
+ * for both reading and copying; this is the one gate both paths share so the X cookie, Hands and the IME get the same parity. */
 int fsops_secret(const char *real) {
+    if (family_match(real, PFILE(FSOPS_PF_XAUTH))) return 1;       /* the X cookie (xauth.h) */
     if (fsops_vault(real)) return 1;
     if (hands_real[0] && fsprotect_under(real, hands_real)) return 1;
     { char hl[PATH_MAX + 64]; pathf(hl, sizeof hl, "%s%s", home, "/.local/state/lordos/hands"); if (home[0] && fsprotect_under(real, hl)) return 1; }
@@ -530,9 +530,8 @@ int fsops_secret(const char *real) {
 }
 
 int fsops_readable(const char *real) {
-    if (family_match(real, PFILE(FSOPS_PF_XAUTH))) return 0;       /* the X cookie (xauth.h) */
-    /* the vault, Hands' action log and grant (hands/handslog.h; the person reads it in Settings → AI → Hands, a page no
-     * agent reaches, never through lord.fs) and the Japanese input method's learned words: lord-server's alone */
+    /* the X cookie (xauth.h), the vault, Hands' action log and grant (hands/handslog.h; the person reads it in Settings → AI →
+     * Hands, a page no agent reaches, never through lord.fs) and the Japanese input method's learned words: lord-server's alone */
     if (fsops_secret(real)) return 0;
     if (fsops_allowed(real)) return 1;
     if (real[0] != '/') return 0;
@@ -1376,9 +1375,9 @@ static void *job_main(void *arg) {
         }
         j->failed = 1;
     } else if (__atomic_load_n(&j->left_out, __ATOMIC_RELAXED)) {
-        /* everything else is there, and stays. A secret (fsops_secret: the vault, Hands' state, the IME's learned words) was
-         * left out; a move removes nothing, since the secret is among what it would remove */
-        seterr(j->error, sizeof j->error, "fs.vaultLeftOut");
+        /* everything else is there, and stays. A protected secret (fsops_secret: the X cookie, the vault, Hands' state, the
+         * IME's learned words) was left out; a move removes nothing, since the secret is among what it would remove */
+        seterr(j->error, sizeof j->error, "fs.protectedLeftOut");
         j->failed = 1;
     } else if (j->move && rm_tree_patient(j->src)) {
         lerr_set(j->error, sizeof j->error, "fs.moveRemoveFailed", "errno", lerr_errno(errno), NULL);

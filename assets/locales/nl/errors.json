@@ -1109,7 +1109,7 @@
   "android.leftovers": "Android-gegevens van een eerder account met hetzelfde nummer konden nog niet worden verwijderd; tot dan blijft Android uit",
   "android.microgUnavailable": "microG kan nog niet op deze LordOS worden geïnstalleerd",
   "android.microgGapps": "microG kan niet worden gebruikt zolang Google Play in Android is geïnstalleerd",
-  "fs.vaultLeftOut": "De map is gekopieerd zonder je kluis van Wachtwoorden. Gebruik Exporteer in Wachtwoorden om een kopie van de kluis te maken.",
+  "fs.protectedLeftOut": "De map is gekopieerd, maar enkele beveiligde bestanden erin zijn overgeslagen.",
   "vm.shareVault": "In die map staat je kluis van Wachtwoorden. Een machine kan die niet zien: deel een map zonder de kluis.",
   "apps.vaultFolder": "Dat staat in de map van je kluis van Wachtwoorden, die Flatpak-apps niet kunnen gebruiken: het is niet geopend",
   "fileshare.otherSamba": "Deze computer gebruikt Samba al zelf, of iets anders bezet poort 445. LordOS laat het zoals het is.",
