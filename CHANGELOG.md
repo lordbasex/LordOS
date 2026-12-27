@@ -516,7 +516,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   that folder doesn't synchronise the vault. The vault can't be loose in your home folder.
 - **Join another copy.** A service that synchronises may leave a second version of the vault beside it. Settings → File → Join Another Copy… puts in
   the vault what that copy has. The copy isn't changed or deleted. A file that is a different vault is never joined or read in, even if it opens
-  with your key, and a change another program makes to the file while you join a copy is seen and never rolled back.
+  with your key, and a change another program makes to the file while you join a copy is seen and never rolled back, with nothing of yours dropped.
+  Two computers that each imported the same file keep their own changes when their versions meet, and converge without losing a change left waiting.
 - **What other programs keep in an item stays**, also when two versions are joined, and so do the limits the file sets for its history.
 - Mail's private keys don't go in that file: they stay in a small vault of their own in LordOS's folder, opened by the
   first one. If you take only the `.kdbx` to another computer, export those keys apart. A vault shared by two computers keeps the

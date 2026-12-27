@@ -956,17 +956,29 @@ static int earlier(const KSnap *f, const KdbxDoc *fd, const KdbxDoc *ours, const
     return !f->ext && f->rev[0] && rev[0] && strcmp(f->rev, rev) && kmap_seen(ours, f->rev) && !kmap_seen(fd, rev);
 }
 /* 1 if nd is the same vault as k. A file that opens with our key but is a different vault must never be merged in: that would
- * mix two people's items, or show one vault's items through another. When nd carries an identity (LordOS_Vault) it must be
- * ours; when it carries none, its root group must be ours, as the first unlock decides. A different vault has a different root.
- * (An id that differs is refused even if ours was only minted here: the next unlock reads the file and adopts its id, so two
- * computers that each imported the same file still converge, without merging across identities in between.) */
+ * mix two people's items, or show one vault's items through another. When our identity is the file's own (id_in), nd must
+ * carry that identity. When we only minted it here (an imported file not yet saved by us: two computers each mint their own
+ * for the same file), the identity isn't proof -- so the root group decides, as the first unlock does, and nothing of a
+ * stranded machine's is lost when the other's version arrives. A different vault has a different root. */
 static int same_vault(const Kd *k, const KdbxDoc *nd) {
     const char *in = kdbxw_custom(kdbxw_meta(nd), M_VAULT);
-    if (in && in[0]) return seq(in, k->id);
+    if (k->id_in && in && in[0]) return seq(in, k->id);
     uint8_t a[16], b[16];
     root_of(nd, a);
     root_of(&k->d, b);
     return !memcmp(a, b, 16);
+}
+
+/* 1 if two snapshots are of the same version: same mark, same outside-change flag, and item for item the same. Both are
+ * sorted (snap_cmp), so they line up. Used to tell, when our document is past its mark (ext), whether a file is still exactly it. */
+static int snap_same(const KSnap *a, const KSnap *b) {
+    if (a->n != b->n || a->ext != b->ext || strcmp(a->rev, b->rev) || memcmp(a->mh, b->mh, sizeof a->mh)) return 0;
+    for (int i = 0; i < a->n; i++) {
+        const KSnapItem *x = &a->v[i], *y = &b->v[i];
+        if (x->group != y->group || memcmp(x->id, y->id, 16) || memcmp(x->h, y->h, 16) || memcmp(x->l, y->l, 16) ||
+            memcmp(x->p, y->p, 16) || memcmp(x->q, y->q, 8) || memcmp(x->w, y->w, 8)) return 0;
+    }
+    return 1;
 }
 
 /* The version that is in the file now, and what is here that it doesn't have, together. fd is closed. 0; -1: nothing
@@ -1364,7 +1376,12 @@ static int pending_in(Kd *k, const char *name, KdbxDoc *nd, const uint8_t comp[3
     int r = open_kin(k, nd, comp, &p, b, n, err, sizeof err);
     free(b);
     if (r) return 0;
-    if (!seq(kdbxw_custom(kdbxw_meta(&p), M_VAULT), k->id)) { kdbxw_free(&p); return 0; }      /* another vault's, whatever folder it is in */
+    if (!seq(kdbxw_custom(kdbxw_meta(&p), M_VAULT), k->id)) {                                   /* another id: ours only if the same vault */
+        uint8_t rp[16], rn[16];
+        root_of(&p, rp);
+        root_of(nd, rn);
+        if (memcmp(rp, rn, 16)) { kdbxw_free(&p); return 0; }      /* truly another vault's, whatever folder it is in */
+    }
     KSnap s;
     memset(&s, 0, sizeof s);
     mail_missing(k, &p);                                 /* the keys of Mail's files it has, too */
@@ -1401,20 +1418,29 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
     Kd *k = kd_new();
     r = !k || base_of_doc(&base, &nd);
     /* who it is: what it says; or, if it never said, what it was given here the last time, for the file in that same place */
+    char oldid[33] = "";
     if (!r) {
         const char *in = kdbxw_custom(kdbxw_meta(&nd), M_VAULT);
         uint8_t rt[16], x[16];
         Copy cp;
         KWays none;
         root_of(&nd, rt);
-        if (in && strlen(in) == 32 && !vault_hex(in, x, 16)) { for (int i = 0; i < 16; i++) snprintf(k->id + 2 * i, 3, "%02x", x[i]); k->id_in = 1; }
+        if (in && strlen(in) == 32 && !vault_hex(in, x, 16)) {
+            for (int i = 0; i < 16; i++) snprintf(k->id + 2 * i, 3, "%02x", x[i]);
+            k->id_in = 1;
+            /* the place had its own id, minted here for this same file (another computer saved it with a different one): what
+             * was left waiting under that id is this vault's too, and must not be orphaned */
+            if (wid[0] && strcmp(wid, k->id) && (copy_read(wid, &none, &cp), cp.have) && !cp.id_in && !memcmp(cp.root, rt, 16)) memcpy(oldid, wid, 33);
+        }
         else if (armed != VA_OPEN && wid[0] && (copy_read(wid, &none, &cp), cp.have) && !cp.id_in && !memcmp(cp.root, rt, 16)) memcpy(k->id, wid, 33);
         else if (vc_random(x, 16)) r = -1;
         else hexs(x, 16, k->id);
     }
     /* what was left waiting of this vault, one or several: each goes in, or stays where it is and it is said */
     char pn[32][80];
-    int np = !r && armed != VA_COPY ? pending_names(k->id, pn, 32) : 0, all = np, kept = 0;
+    int np = !r && armed != VA_COPY ? pending_names(k->id, pn, 32) : 0;
+    if (oldid[0] && np < 32) np += pending_names(oldid, pn + np, 32 - np);   /* also what waited under the id this place minted before */
+    int all = np, kept = 0;
     KMerge told;
     Opens *mine = NULL;
     memset(&told, 0, sizeof told);
@@ -2167,11 +2193,13 @@ static void op_join(Chan *c, uint32_t id, Vault *v, unsigned to, int later) {
     free(f);
     if (!r && !same_vault(k, &nd)) { kdbxw_free(&nd); snprintf(err, sizeof err, "join-other"); r = -1; }   /* another vault in our place */
     if (!r && base_of_doc(&b, &nd)) { kdbxw_free(&nd); r = -1; }
-    /* the fast join below only adds what the copy has, trusting the file to hold our last version. That holds when the file
-     * descends from it -- its mark is in the file's LordOS_Revs -- whatever a program has changed on top (which the join keeps).
-     * When it doesn't (a stale overwrite, a different branch), fold the file in first through the usual change path, losing
-     * nothing, and let the copy go in on the next press, when the file and the document are one again. */
-    if (!r && !(k->base.v && k->base.rev[0] && kmap_seen(&nd, k->base.rev))) { kdbxw_free(&nd); base_free(&b); snprintf(err, sizeof err, "changed-now"); r = -1; }
+    /* the fast join below only adds what the copy has, trusting the file to hold everything in our document. When our document
+     * is a clean save (its mark not past, !base.ext), the file holding that mark (kmap_seen) is enough: it descends from the
+     * save, whatever a program changed on top, which the join keeps. When our document is already past its mark (base.ext: a
+     * foreign version taken in but not re-saved), the mark doesn't prove the file still has all of it -- a sibling from the same
+     * save could be missing some -- so the file must be exactly our document (same snapshot). Otherwise fold it in first through
+     * the usual change path (a three-way merge that loses nothing), and let the copy go in on the next press. */
+    if (!r && !(k->base.v && k->base.rev[0] && kmap_seen(&nd, k->base.rev) && (!k->base.ext || snap_same(&b, &k->base)))) { kdbxw_free(&nd); base_free(&b); snprintf(err, sizeof err, "changed-now"); r = -1; }
     KSnap seen[RING + 1];
     int ns = 0;
     if (!r) seen[ns++] = b;

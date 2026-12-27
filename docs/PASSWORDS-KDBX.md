@@ -484,14 +484,17 @@ A different vault must never be read into this one — not merged, not saved ove
 people's items, or disclose one vault's content through another. Each path that takes a file's content in — the read after a change (7), a
 **Join Another Copy** (7.3) and the **rekey** that follows a password changed elsewhere (4.3) — first checks the file's identity:
 
-- When the file carries an identity (`LordOS_Vault`, 6.5), it must be ours.
-- When it carries none, the **root group's UUID** must be ours, as the first unlock decides. A different vault has a different root.
-
-An identity that differs is refused even when ours was only minted here (an imported file not yet saved): the next unlock reads the file and
-adopts the identity it carries, so two computers that each imported the same file still converge — without merging across identities in between.
+- When our identity **is the file's own** (it carried a `LordOS_Vault`, 6.5, we adopted), the file must carry that same identity.
+- When we only **minted** the identity here (an imported file not yet saved by us), the identity is not proof — two computers each mint
+  their own for the same file — so the **root group's UUID** must be ours, as the first unlock decides. A different vault has a different root.
 
 A file that fails the check is refused with *"That file is another vault, not a copy of this one"* (a join or rekey the person asked for), and on a
 background read it is left in place, untouched, with our vault unchanged until the right file returns or the person acts.
+
+**Two computers, one imported file.** Each opens a file that carries no identity, so each mints its own; the ids then differ though it is the
+same vault (same root). Nothing is lost by that: a version from one is merged into the other by its root, and when a computer adopts the
+identity the file now carries (the other saved it first), a change still waiting under the id it had minted is taken in under the new one, not
+orphaned. The two converge on the first identity written to the file.
 
 ## 8. First run and moving
 

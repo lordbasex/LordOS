@@ -1137,6 +1137,42 @@ static void strip_id_add(const char *title) {
     sm_free(b);
     kdbxw_free(&d);
 }
+/* a program that is not LordOS edits the file in place: it adds a titled entry and keeps everything else, the id included, so
+ * the content is now past the file's own LordOS_Revs mark (ext) */
+static void foreign_add(const char *path, const char *title) {
+    KdbxDoc d;
+    uint8_t c[32], *b;
+    size_t n = 0;
+    char e[64];
+    int fd = open(path, O_RDWR);
+    uint8_t *f = read_all(fd, &n);
+    kdbx_composite("old", NULL, 0, c, e, sizeof e);
+    if (kdbxw_open(&d, f, n, c, e, sizeof e)) _exit(6);
+    free(f);
+    kdbxw_str_set(kdbxw_entry_add(kdbxw_top(&d), NULL, time(NULL)), "Title", title, 0);
+    if (kdbxw_write(&d, c, &b, &n, e, sizeof e) || ftruncate(fd, 0) || pwrite(fd, b, n, 0) != (ssize_t)n) _exit(6);
+    close(fd);
+    sm_free(b);
+    kdbxw_free(&d);
+}
+/* another computer saves the same imported file: it keeps the root group, adds a titled entry, and writes an id of its own */
+static void machine_save(const char *path, const char *id, const char *title) {
+    KdbxDoc d;
+    uint8_t c[32], *b;
+    size_t n = 0;
+    char e[64];
+    int fd = open(path, O_RDWR);
+    uint8_t *f = read_all(fd, &n);
+    kdbx_composite("old", NULL, 0, c, e, sizeof e);
+    if (kdbxw_open(&d, f, n, c, e, sizeof e)) _exit(6);
+    free(f);
+    kdbxw_custom_set(kdbxw_meta(&d), M_VAULT, id);
+    kdbxw_str_set(kdbxw_entry_add(kdbxw_top(&d), NULL, time(NULL)), "Title", title, 0);
+    if (kdbxw_write(&d, c, &b, &n, e, sizeof e) || ftruncate(fd, 0) || pwrite(fd, b, n, 0) != (ssize_t)n) _exit(6);
+    close(fd);
+    sm_free(b);
+    kdbxw_free(&d);
+}
 static void test_stranger(void) {
     const char *oid = "fedcba9876543210fedcba9876543210";
     char t[600];
@@ -1216,6 +1252,21 @@ static void test_stranger(void) {
     ok(in_kept("mine1;"), "still apart after more saves than copies are kept");
     ok(good_(ask("{\"op\":\"place-join\",\"later\":true}")) && has_title("mine1") && !V->k->older, "and joined later with one press");
     vault_lock(V);
+    /* 2e) our document is past its mark (a foreign version absorbed, not re-saved); a join must not fast-merge a sibling made
+     *     from the same save that is missing some of it, or that content is dropped */
+    snprintf(ctx, sizeof ctx, "stranger, join must not drop an absorbed foreign change");
+    vault_up(); unlock_old();
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"base0\",\"f\":[]}}")), "saved");
+    sh("cp '%s' '%s'", P(FILE_), P("Docs/base0"));          /* the clean save, kept to build a sibling from */
+    foreign_add(P(FILE_), "xonly");                         /* X: the save plus xonly, past the mark */
+    kd_place_event("place-changed", "");
+    ok(has_title("xonly") && has_title("base0") && V->k->base.ext, "X taken in, our document now past its mark");
+    sh("cp '%s' '%s'", P("Docs/base0"), P("Docs/v (copy).kdbx"));  /* a copy with neither xonly nor yonly: xonly lives only in our document */
+    foreign_add(P("Docs/base0"), "yonly");                  /* Y: the same save plus yonly, no xonly */
+    sh("cp '%s' '%s'", P("Docs/base0"), P(FILE_));          /* Y put in the place */
+    ok(!join(P("Docs/v (copy).kdbx")) && bad_(last, "changed-now"), "the sibling is folded in, not fast-merged");
+    ok(has_title("xonly") && has_title("yonly") && has_title("base0"), "nothing dropped: both foreign changes survive");
+    vault_lock(V);
     /* 3) rekey: the person believes the password changed elsewhere; the file in its place is a different vault. With the same
      *    password it opens but is refused; with another it does not open at all. Neither merges a thing. */
     snprintf(ctx, sizeof ctx, "stranger, rekey");
@@ -1233,6 +1284,28 @@ static void test_stranger(void) {
     kd_place_event("place-changed", "");
     ask("{\"op\":\"prepare\",\"what\":\"rekey\"}");
     ok(!good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}")) && !has_title("stranger"), "and if the key doesn't open it either, nothing is merged");
+    vault_lock(V);
+    /* 4) an imported file opened here has its id minted, not from the file. Another computer that imported the same file saves
+     *    it with an id of its own (same root group). The two ids differ, but it is the same vault: nothing is refused or lost. */
+    snprintf(ctx, sizeof ctx, "minted id, a change merged live");
+    other_file(P("Docs/imp.kdbx"), NULL, "imp0", 0);
+    ok(open_other(P("Docs/imp.kdbx")) && !V->k->id_in, "imported here, the id minted");
+    machine_save(P("Docs/imp.kdbx"), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "achange");
+    kd_place_event("place-changed", "");
+    ok(has_title("imp0") && has_title("achange"), "another id but the same root: merged, not refused");
+    vault_lock(V);
+    /* and a change left waiting under the minted id, before the other computer's version arrives, is not orphaned when the new
+     * id is adopted at unlock */
+    snprintf(ctx, sizeof ctx, "minted id, a waiting change not orphaned");
+    other_file(P("Docs/imp2.kdbx"), NULL, "t0", 0);
+    ok(open_other(P("Docs/imp2.kdbx")) && !V->k->id_in, "imported, id minted");
+    rename(P("Docs"), P("Docs-away"));                       /* the folder is away: the change can't be saved, it waits */
+    ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"bchange\",\"f\":[]}}");
+    ok(V->k->waiting, "a change waits, kept here");
+    vault_lock(V);
+    rename(P("Docs-away"), P("Docs"));
+    machine_save(P("Docs/imp2.kdbx"), "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "achange");
+    ok(good_(unlock_old()) && has_title("bchange") && has_title("achange") && has_title("t0"), "the waiting change is taken in under the file's id, not orphaned");
     vault_lock(V);
 }
 
