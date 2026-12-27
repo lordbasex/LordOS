@@ -20,6 +20,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/mman.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -139,6 +140,104 @@ static void no_place_socket(void) {
     if (system(c)) { /* left */ }
 }
 
+/* ---- two computers and one imported file ----
+ * A file another program made has no identity: each computer gives it one. The other one saves it first, with its own inside, while
+ * a change waits here: this one takes that identity, and brings what it kept under the one before (vkdbx.c, adopt_id and carry_own).
+ * Each computer is a home, and each session a process with its own lord-server's client and its own lord-vault, in its sandbox.
+ * The items and the file are made up. LORD_E2E_ADOPT=1: this part alone */
+#define AD_PW "lordos-prueba"
+#define AD_VDIR ".local/share/lordos/vault"
+static int sh_ok(const char *fmt, ...) {
+    char c[2048];
+    va_list a;
+    va_start(a, fmt);
+    vsnprintf(c, sizeof c, fmt, a);
+    va_end(a);
+    return !system(c);
+}
+static int ad_open(const char *h, int first) {
+    char w[1400], q[200];
+    const char *why = NULL;
+    setenv("HOME", h, 1);
+    fsops_init(h, "tester");
+    if (vc_start() || !ok(req("{\"op\":\"status\"}", NULL, 0)) || (achan = vc_attach_app(NULL)) < 0) return 0;
+    if (first) {
+        snprintf(w, sizeof w, "%s/Docs/i.kdbx", h);
+        unsigned to = vplace_candidate(w, 1, &why, q, sizeof q);
+        snprintf(q, sizeof q, "{\"op\":\"prepare\",\"what\":\"open\",\"to\":%u,\"leave\":true}", to);
+        if (!to || !ok(areq(q, NULL, 0))) return 0;
+    }
+    return ok(areq("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"" AD_PW "\"}", NULL, 0));
+}
+static int ad_save(const char *title) { char q[200]; snprintf(q, sizeof q, "{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"%s\",\"f\":[]}}", title); return ok(areq(q, NULL, 0)); }
+static int ad_both(void) { const char *r = areq("{\"op\":\"list\"}", NULL, 0); return strstr(r, "item-here") && strstr(r, "item-there"); }
+/* one session of a computer; 0, or which step failed. here: this computer's home; there: the other one's file */
+enum { AD_THERE = 1, AD_WAIT, AD_LIVE, AD_AGAIN, AD_READ };
+static int ad_session(const char *h, int what, const char *there) {
+    int st = 1;
+    fflush(stdout);
+    pid_t p = fork();
+    if (!p) {
+        alarm(120);
+        if (!ad_open(h, what <= AD_LIVE)) { printf("  %.200s\n", last); fflush(stdout); _exit(2); }
+        if (what == AD_THERE && !ad_save("item-there")) _exit(3);
+        if (what == AD_WAIT || what == AD_LIVE) {
+            if (!sh_ok("mv '%s/Docs' '%s/Docs-away'", h, h) || !ad_save("item-here") || !sh_ok("ls '%s/" AD_VDIR "'/v-*/pending*.kdbx >/dev/null 2>&1", h)) _exit(4);
+        }
+        if (what == AD_LIVE) {                           /* the folder is back, with the other computer's file: nobody asks for anything */
+            if (!sh_ok("cp '%s' '%s/Docs-away/i.kdbx' && mv '%s/Docs-away' '%s/Docs'", there, h, h, h)) _exit(5);
+            int i = 0;
+            while (i < 150 && !(ad_both() && !sh_ok("ls '%s/" AD_VDIR "'/v-*/pending*.kdbx >/dev/null 2>&1", h))) { usleep(100000); i++; }
+            if (i == 150) _exit(6);
+        }
+        if ((what == AD_AGAIN || what == AD_READ) && !ad_both()) { printf("  %.300s\n", last); fflush(stdout); _exit(7); }
+        areq("{\"op\":\"lock\"}", NULL, 0);
+        _exit(0);
+    }
+    if (p < 0 || waitpid(p, &st, 0) != p) return -1;
+    usleep(200000);                                      /* its lord-vault ends with it */
+    return WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+}
+static void adopt_two(const char *home) {
+    for (int k = 0; k < 4; k++) {
+        int live = k & 1, both = k & 2, r;
+        char a[600], b[600], f[700], id[40] = "", c[1400], what[200];
+        const char *how = live ? "open" : "after a restart";
+        snprintf(a, sizeof a, "%s/here%d", home, k);
+        snprintf(b, sizeof b, "%s/there%d", home, k);
+        snprintf(f, sizeof f, "%s/Docs/i.kdbx", b);
+#define AD(cond, text) do { snprintf(what, sizeof what, "two computers, %s, %s: %s", how, both ? "both folders" : "one folder", text); check(cond, what); } while (0)
+        int up = 1;
+        for (int i = 0; i < 2; i++) up &= sh_ok("mkdir -p '%s/Docs' '%s/" AD_VDIR "' && chmod 700 '%s/" AD_VDIR "' && cp tests/import/kx4-aes-argon2d.kdbx '%s/Docs/i.kdbx' && chmod 600 '%s/Docs/i.kdbx'", i ? b : a, i ? b : a, i ? b : a, i ? b : a, i ? b : a);
+        r = up ? ad_session(b, AD_THERE, NULL) : -1;
+        snprintf(c, sizeof c, "ls '%s/" AD_VDIR "' | sed -n 's/^v-//p'", b);
+        FILE *l = popen(c, "r");
+        if (l) { if (fscanf(l, "%39s", id) != 1) id[0] = 0; pclose(l); }
+        AD(!r && strlen(id) == 32, "the other one opens it and saves it");
+        if (r) printf("  step %d\n", r);
+        if (strlen(id) != 32) continue;
+        if (both) AD(sh_ok("d='%s/" AD_VDIR "/v-%s' && mkdir -p \"$d/kept\" && chmod 700 \"$d\" \"$d/kept\" && printf 'a copy from then' > \"$d/kept/later-0000000000005-i.kdbx\"", a, id), "this one had a folder for that identity");
+        r = ad_session(a, live ? AD_LIVE : AD_WAIT, f);
+        if (!live) {
+            AD(!r, "a change waits here");
+            AD(sh_ok("cp '%s' '%s/Docs-away/i.kdbx' && mv '%s/Docs-away' '%s/Docs'", f, a, a, a), "and the other one's file arrives");
+            if (r) printf("  step %d\n", r);
+            r = ad_session(a, AD_AGAIN, NULL);
+        }
+        AD(!r, "what waited is joined to the other one's");
+        if (r) { printf("  step %d\n", r); snprintf(c, sizeof c, "cd '%s/" AD_VDIR "' && find . | sort", a); if (system(c)) { /* shown */ } }
+        AD(!r && !sh_ok("find '%s/" AD_VDIR "' -name 'pending*' | grep -q .", a), "nothing is left waiting");
+        AD(sh_ok("test -d '%s/" AD_VDIR "/v-%s' && test -z \"$(find '%s/" AD_VDIR "' -path '*/v-*' -type f ! -path '*/v-%s/*')\"", a, id, a, id), "all that is kept is under the file's identity");
+        if (both) AD(sh_ok("grep -qx 'a copy from then' '%s/" AD_VDIR "/v-%s/kept/later-0000000000005-i.kdbx'", a, id), "with what was there");
+        r = ad_session(a, AD_READ, NULL);
+        AD(!r, "and it opens again with both");
+        r = sh_ok("cp '%s/Docs/i.kdbx' '%s'", a, f) ? ad_session(b, AD_READ, NULL) : -1;
+        AD(!r, "and the other computer has both in its own");
+        if (r) printf("  step %d\n", r);
+#undef AD
+    }
+}
+
 int main(void) {
     char home[] = "/var/tmp/vault-e2e-pw-116-XXXXXX";          /* not /tmp: a .kdbx is refused in memory */
     if (!mkdtemp(home)) return 1;
@@ -146,7 +245,13 @@ int main(void) {
     setenv("XDG_RUNTIME_DIR", "/nonexistent", 1);
     unsetenv("DBUS_SESSION_BUS_ADDRESS");
     check(vc_available(), "lord-vault next to the binary");
-    no_place_socket();
+    if (!getenv("LORD_E2E_ADOPT")) no_place_socket();
+    adopt_two(home);
+    if (getenv("LORD_E2E_ADOPT")) {
+        sh_ok("rm -rf '%s'", home);
+        printf("vault-e2e, two computers: %d/%d\n", total - fails, total);
+        return fails ? 1 : 0;
+    }
     check(vc_start() == 0, "launch lord-vault");
     const char *r;
     char p[512], rec[64];

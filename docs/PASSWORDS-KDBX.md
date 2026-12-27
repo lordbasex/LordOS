@@ -378,7 +378,7 @@ secret that is only there.
 | The vault's old place, after moving (`use`, "drop") | Its bytes are the ones read back from the new place | They are also in `kept`, with the `.bak` |
 | The vault from before a conversion (`old-delete`) | The person asks and confirms, and the one of now is there | It is what they asked |
 | The oldest of `kept`, over four | A newer version was just kept | Each was the base of the next. A later version than one put back is set apart and not counted. At an unlock that has to put back what was written over, the file found counts as a version only **after** our last one is in it again: a power cut in between used to be able to push our last one out |
-| `kept`, after taking away a password or a key (`forget`; what is due is in the list `v-<id>/forget`, one line per removal, and each one leaves it only when the cleaning is confirmed) | Only this vault's, and only when the version of now is among them | It is what they asked. One set apart as later stays, and is told |
+| `kept`, after taking away a password or a key (`forget`; what is due is in the list `v-<id>/forget`, one line per removal, and each one leaves it only when the cleaning is confirmed) | Only this vault's, and only when the version of now is among them. lord-server cleans the copies of the vault it has in that place, so it is told first which one that is; if it can't be, nothing is cleaned and the note stays. The request names the vault, and one that isn't the one there, or no name, is refused | It is what they asked. One set apart as later stays, and is told |
 | `pending….kdbx` overwritten | By the open vault that wrote it | All of it is in the new one |
 | `pending….kdbx` removed | The vault's file, read again, holds the same as what is open, which has it joined | It is in the file |
 | Our copy of the ways, removed | It can't be rewritten and is of another ring key | It isn't a secret of the person's, and it is wrong |
@@ -499,6 +499,8 @@ same vault (same root group). While one side's id is still only given here, that
 the id in the file never changes under the other computer. What it keeps under its own id comes along first: the changes that wait, the copies,
 the notes of keys taken away and the list of Mail's files, added to whatever the other id already has here. It is copied, and removed only once
 it is all on the disk. If any of it can't be, the id isn't changed and the file isn't taken in: the changes go on waiting, and it is tried again.
+Neither list can be too long for it. Mail's has no limit here. The notes of keys taken away are 64 at most: when there would be more, or the
+list can't be read, one note for all of them stands in their place, because one cleaning is for every key taken away before it.
 
 If **both** had already saved it, each with its own id, they are two vaults for LordOS and neither is read into the other. A change that was
 waiting for one isn't joined to the other's file: it stays in this computer's folder, and Passwords says so, with the file's name.
@@ -657,7 +659,7 @@ The code of stage 0, on 2026-12-23. How to run it: `make -C server build/kdbxw-t
 | `keepassxc-cli` 2.7.10 (`tests/kdbxw_cli.sh`, in a Debian 13 VM): 24 of our files opened, with their code, tags, hidden fields and attachments; changed there and read back; its own files, 3.1 and 4.1, rewritten by us and opened there; its merge | 109 of 109 |
 | `pykeepass` 4.1.1 on one of our files | reads it |
 | Fuzzing, ASan and UBSan, guided by coverage: 4 processes, 35 minutes each | 3.1 million cases, 233,000 opened, 1.28 million files written and read back the same, no failure |
-| Importing, with the reader changed for this: `build/import-test`; and `build/vault-e2e` with the real `lord-vault`, in the VM | 150 of 150; 120 of 120 |
+| Importing, with the reader changed for this: `build/import-test`; and `build/vault-e2e` with the real `lord-vault`, in the VM | 150 of 150; 178 of 178. 32 of them are two computers with one imported file (7.4), each with its own `lord-vault` in its sandbox: a change waiting here, the other's file arriving, open and after a restart, with one folder and with both |
 
 The application, on 2026-12-23, in a throwaway Debian 13 machine with this branch's session (`tools/vm/e2e/passwords`), the real
 `lord-vault` and `keepassxc-cli` 2.7.10:
@@ -681,6 +683,7 @@ Merging was rewritten on 2026-12-26, after a review that found eight ways to los
 | `build/vkdbx-test mail`, `locked`, `join`: Mail's keys of two computers; written over while locked, with the same password and with another; a copy joined | every part passes |
 | `build/vkdbx-test stranger`: a different vault put in the place (with an id, with none, with a changed password) is never read in; our own file with its id stripped but the same root is; a join sees a change or a rotation and rolls nothing back; a sibling made from the same save isn't fast-merged over an absorbed change | 70 of 70 |
 | `build/vkdbx-test adopt`: the id given here changed for the file's, with one folder or both, open and locked, with a failure at each step (103) and the disk as it is at each write and each removal (198); what isn't an id; one in capitals; a cleaning that was due. The tests hold the code to what the real sandbox allows in that folder | 4,284 of 4,284; it fails with the code from before |
+| `build/vkdbx-test clean`: a cleaning that is due while lord-server can't be told the new id, at an unlock, while open and after a key change, and then again when it can; both lists of notes full; a list that can't be read; 10,000 files of Mail's; a later version is set apart before the cleaning, not cleaned | 57 of 57; 35 with the code from before |
 | `keepassxc-cli` 2.7.10 and `pykeepass` in a Debian 13 container (`tests/kdbxmerge_cli.sh`): our file saved there with nothing changed gives no question; changed on both sides, in different items and in the same one; deleted there; the result opened and saved there, with the groups a merge has to make | 43 of 43 |
 
 The power cut found one more: at an unlock, the file that had been written over ours was counted as the last version before ours was back in it (6.5).

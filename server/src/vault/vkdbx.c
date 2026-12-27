@@ -59,6 +59,7 @@ typedef struct Kd {
      * program made gets one when it is first opened here, and has it inside from the first save on */
     char id[33];
     int id_in;                                  /* it is in the file already */
+    int untold;                                 /* lord-server doesn't know yet whose the vault in that place is */
     char from[33];                              /* the id this place gave it before the file had one: what is kept under it is still to be brought here */
     char pend[80];                              /* where changes that can't be saved go: v-<id>/pending….kdbx */
     KdbxDoc d;                                  /* always the one v->m was read from */
@@ -1005,7 +1006,37 @@ static int pending_names(const char *id, char v[][80], int max) {
 }
 static int pending_left(const char *id) { char v[32][80]; return pending_names(id, v, 32); }
 
+/* The notes of what was taken away (v-<id>/forget, see forget_old), 16 bytes each. When there are more than fit, or they can't be
+ * read, one that is of no ring in particular stands for them: a cleaning is due all the same, and it is for all of them at once */
 #define NOTES_MAX 64
+static int note_any(const uint8_t n[16]) { for (int i = 0; i < 16; i++) if (n[i] != 0xff) return 0; return 1; }
+static int notes_read(const char *id, uint8_t v[NOTES_MAX][16]) {
+    char p[80];
+    size_t n = 0;
+    struct stat st;
+    own_path(id, "forget", p, sizeof p);
+    uint8_t *b = own_read(p, &n);
+    int c = b && n % 16 == 0 && n / 16 <= NOTES_MAX ? (int)(n / 16) : 0;
+    if (c) memcpy(v, b, n);
+    else if (b || !fstatat(vault_dirfd, p, &st, AT_SYMLINK_NOFOLLOW) || errno != ENOENT) { memset(v[0], 0xff, 16); c = 1; }      /* there, and it can't be read */
+    free(b);
+    return c;
+}
+/* writes them again without the one given (NULL: all); 0, or -1 and they are as they were */
+static int notes_write(const char *id, uint8_t v[NOTES_MAX][16], int n, const uint8_t *without) {
+    char p[80];
+    int m = 0;
+    for (int i = 0; i < n; i++) if (!without || memcmp(v[i], without, 16)) { if (m != i) memcpy(v[m], v[i], 16); m++; }
+    own_path(id, "forget", p, sizeof p);
+    if (!m) return unlinkat(vault_dirfd, p, 0) && errno != ENOENT ? -1 : 0;
+    return own_write(p, v[0], (size_t)m * 16);
+}
+static int notes_add(uint8_t v[NOTES_MAX][16], int n, const uint8_t one[16]) {
+    for (int i = 0; i < n; i++) if (!memcmp(v[i], one, 16)) return n;
+    if (n == NOTES_MAX) { memset(v[0], 0xff, 16); n = 1; }
+    memcpy(v[n], one, 16);
+    return n + 1;
+}
 /* ---- an id this place gave a file, changed for the one the file has ----
  * What is kept under the first, v-<from>, goes to v-<k->id>. It is copied, and only when every copy is on the disk are the first ones
  * removed: lord-vault may not move anything between folders, nor rename one (its Landlock rule has no REFER or REMOVE_DIR). If it
@@ -1023,7 +1054,6 @@ static int pending_left(const char *id) { char v[32][80]; return pending_names(i
  * "ways" and "name" are written again from what is open. "ways" stays until lord-server knows the new id (tell): it is what says that
  * this isn't done, and lord-server writes copies under the id it knows. Doing it twice is the same as once. */
 typedef struct { char from[340], to[340]; int made; } Carry;
-#define CARRY_MAX 320
 
 /* src's contents in dir, as name or, when that one is taken, as another. 0, and c says where */
 static int carry_one(const Kd *k, Carry *c, const char *src, const char *dir, const char *name, int pending) {
@@ -1053,27 +1083,36 @@ static int carry_one(const Kd *k, Carry *c, const char *src, const char *dir, co
     free(b);
     return -1;
 }
-/* a list of records of one length, with the ones of another added. over: how many bytes it may have */
-static int carry_list(const char *from, const char *to, const char *name, size_t rec, size_t over) {
+/* both lists of removal notes, in to's folder */
+static int carry_notes(const char *from, const char *to) {
+    uint8_t a[NOTES_MAX][16], b[NOTES_MAX][16];
+    int n = notes_read(from, a), m = notes_read(to, b), was = m;
+    uint8_t first[16];
+    if (!n) return 0;
+    if (m) memcpy(first, b[0], 16);
+    for (int i = 0; i < n; i++) m = notes_add(b, m, a[i]);
+    return m == was && !memcmp(first, b[0], 16) && !note_any(b[0]) ? 0 : notes_write(to, b, m, NULL);
+}
+/* and both of Mail's files, 17 bytes each, in any order and as many as there are */
+static int by_line(const void *a, const void *b) { return memcmp(a, b, 17); }
+static int carry_mail(const char *from, const char *to) {
     char p[80], q[80];
     size_t n = 0, m = 0;
     struct stat st;
-    if (fstatat(vault_dirfd, own_path(from, name, p, sizeof p), &st, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT ? 0 : -1;
-    uint8_t *a = own_read(p, &n), *b = own_read(own_path(to, name, q, sizeof q), &m), *o = NULL;
+    if (fstatat(vault_dirfd, own_path(from, "mail", p, sizeof p), &st, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT ? 0 : -1;
+    if (!st.st_size) return 0;
+    uint8_t *a = own_read(p, &n), *b = own_read(own_path(to, "mail", q, sizeof q), &m), *o = NULL;
     int r = -1;
-    if (!a) r = st.st_size ? -1 : 0;
-    else if (n % rec) r = 0;                              /* no list of ours */
-    else {
-        if (m % rec) m = 0;
-        o = malloc(n + m);
-        size_t at = m;
-        if (o && m) memcpy(o, b, m);
-        for (size_t i = 0; o && i < n; i += rec) {
-            size_t j = 0;
-            while (j < at && memcmp(o + j, a + i, rec)) j += rec;
-            if (j == at) { memcpy(o + at, a + i, rec); at += rec; }
-        }
-        r = !o || at > over ? -1 : at == m ? 0 : own_write(q, o, at);
+    n = a ? n / 17 : 0;
+    m = b ? m / 17 : 0;
+    if (a && (b || (fstatat(vault_dirfd, q, &st, AT_SYMLINK_NOFOLLOW) && errno == ENOENT) || !st.st_size)) o = malloc((n + m) * 17 + 1);
+    if (o) {
+        size_t at = 0;
+        if (m) memcpy(o, b, m * 17);
+        if (n) memcpy(o + m * 17, a, n * 17);
+        qsort(o, n + m, 17, by_line);
+        for (size_t i = 0; i < n + m; i++) if (!at || memcmp(o + (at - 1) * 17, o + i * 17, 17)) { if (at != i) memmove(o + at * 17, o + i * 17, 17); at++; }
+        r = at ? own_write(q, o, at * 17) : 0;
     }
     free(a); free(b); free(o);
     return r;
@@ -1083,11 +1122,10 @@ static int carry_own(const Kd *k, const char *from, char (*pn)[80], int np) {
     static const char *const sub[] = { "", "/kept" };
     char p[80], q[80], dir[2][48];
     struct stat st;
-    int n = 0, bad = 0;
+    int n = 0, room = 0, bad = 0;
     if (fstatat(vault_dirfd, own_path(from, "", p, sizeof p), &st, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT ? 0 : -1;
     if (FAILS("adopt")) return -1;
-    Carry *c = malloc(sizeof *c * CARRY_MAX);
-    if (!c) return -1;
+    Carry *c = NULL;
     for (int s = 0; s < 2 && !bad; s++) {
         snprintf(p, sizeof p, "v-%.32s%s", from, sub[s]);
         snprintf(dir[s], sizeof dir[s], "v-%.32s%s", k->id, sub[s]);
@@ -1102,7 +1140,12 @@ static int carry_own(const Kd *k, const char *from, char (*pn)[80], int np) {
             snprintf(src, sizeof src, "%s/%.255s", p, e->d_name);
             if (fstatat(vault_dirfd, src, &st, AT_SYMLINK_NOFOLLOW)) { bad = 1; break; }
             if (!S_ISREG(st.st_mode) || !st.st_size) continue;
-            bad = n == CARRY_MAX || carry_one(k, &c[n], src, dir[s], e->d_name, !s);
+            if (n == room) {
+                Carry *m = realloc(c, sizeof *c * (size_t)(room += 32));
+                if (!m) { bad = 1; break; }
+                c = m;
+            }
+            bad = carry_one(k, &c[n], src, dir[s], e->d_name, !s);
             if (!bad) n++;
         }
         closedir(d);
@@ -1114,7 +1157,7 @@ static int carry_own(const Kd *k, const char *from, char (*pn)[80], int np) {
     l = bad ? NULL : own_read(own_path(from, "swap", p, sizeof p), &ln);
     if (l && fstatat(vault_dirfd, own_path(k->id, "swap", q, sizeof q), &st, AT_SYMLINK_NOFOLLOW)) bad = own_write(q, l, ln) != 0;
     free(l);
-    bad = bad || carry_list(from, k->id, "mail", 17, 17 * 4096) || carry_list(from, k->id, "forget", 16, NOTES_MAX * 16);
+    bad = bad || carry_mail(from, k->id) || carry_notes(from, k->id);
     int fd = bad ? -1 : openat(vault_dirfd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);      /* the new folder's own name */
     if (fd >= 0) { bad = fsync(fd) != 0; close(fd); } else bad = 1;
     if (bad) { while (n--) if (c[n].made) unlinkat(vault_dirfd, c[n].to, 0); free(c); return -1; }
@@ -1129,16 +1172,19 @@ static int carry_own(const Kd *k, const char *from, char (*pn)[80], int np) {
 }
 
 /* lord-server is told whose the vault in that place is. Not while something of it is still under the id it had before: that is how
- * the next unlock finds it. 0: told */
+ * the next unlock finds it. 0: told; -1: it is to be told again (untold), and with apart if that was asked for */
 static int good_as(Kd *k, int apart, char (*pn)[80], int np) {
     char p[80];
+    k->untold = 1;
+    k->apart |= apart;
     if (k->from[0] && carry_own(k, k->from, pn, np)) return -1;
-    if (good_id(k->id, apart)) return k->from[0] ? -1 : 0;
+    if (good_id(k->id, k->apart)) return -1;
     if (k->from[0]) unlinkat(vault_dirfd, own_path(k->from, "ways", p, sizeof p), 0);
     k->from[0] = 0;
+    k->untold = k->apart = 0;
     return 0;
 }
-static void good(Kd *k) { if (!good_as(k, k->apart, NULL, 0)) k->apart = 0; }
+static void good(Kd *k) { good_as(k, k->apart, NULL, 0); }
 
 /* where the next change that has to wait goes: a name nobody has, as what is there isn't written over */
 static int pend_free(Kd *k) {
@@ -1336,55 +1382,37 @@ static int opens_right(const uint8_t *f, size_t n, const Opens *o, const KdbxDoc
  * removal): the copies made with any of those are to go, whatever happens in between. A note leaves only when that removal never
  * happened, or once the cleaning is confirmed; a new one is added to the ones that are still due. It is ours, in our folder:
  * nothing in a vault's file can order anything to be removed. */
-static void forget_path(const Kd *k, char *p, size_t n) { own_path(k->id, "forget", p, n); }
-static int notes_read(const Kd *k, uint8_t v[NOTES_MAX][16]) {
-    char p[80];
-    size_t n = 0;
-    forget_path(k, p, sizeof p);
-    uint8_t *b = own_read(p, &n);
-    int c = b && n % 16 == 0 && n / 16 <= NOTES_MAX ? (int)(n / 16) : 0;
-    if (c) memcpy(v, b, n);
-    free(b);
-    return c;
-}
-/* writes them again without id (NULL: with it left as they are); 0, or -1 and they are as they were */
-static int notes_write(const Kd *k, uint8_t v[NOTES_MAX][16], int n, const uint8_t *without) {
-    char p[80];
-    int m = 0;
-    for (int i = 0; i < n; i++) if (!without || memcmp(v[i], without, 16)) { if (m != i) memcpy(v[m], v[i], 16); m++; }
-    forget_path(k, p, sizeof p);
-    if (!m) return unlinkat(vault_dirfd, p, 0) && errno != ENOENT ? -1 : 0;
-    return own_write(p, v[0], (size_t)m * 16);
-}
 static int forget_mark(const Kd *k) {
     uint8_t v[NOTES_MAX][16];
-    int n = notes_read(k, v);
-    for (int i = 0; i < n; i++) if (!memcmp(v[i], k->o->w.id, 16)) return 0;
-    if (n == NOTES_MAX) return -1;
-    memcpy(v[n++], k->o->w.id, 16);
-    return notes_write(k, v, n, NULL);
+    int n = notes_read(k->id, v), m = notes_add(v, n, k->o->w.id);
+    return m == n ? 0 : notes_write(k->id, v, m, NULL);
 }
 /* 1: there is work to do: the vault's block isn't one of those any more. The note of a removal that never happened is taken out */
 static int forget_due(const Kd *k) {
     uint8_t v[NOTES_MAX][16];
-    int n = notes_read(k, v), due = 0;
+    int n = notes_read(k->id, v), due = 0;
     if (!n || !k->o->has_ring || k->stale || k->lost_ways) return 0;
-    for (int i = 0; i < n; i++) due |= memcmp(v[i], k->o->w.id, 16) != 0;
-    for (int i = 0; i < n; i++) if (!memcmp(v[i], k->o->w.id, 16)) { notes_write(k, v, n, k->o->w.id); break; }
+    for (int i = 0; i < n; i++) due |= note_any(v[i]) || memcmp(v[i], k->o->w.id, 16);
+    for (int i = 0; i < n; i++) if (!note_any(v[i]) && !memcmp(v[i], k->o->w.id, 16)) { notes_write(k->id, v, n, k->o->w.id); break; }
     return due;
 }
 
 /* The older copies of this vault go. k->leftover: how many couldn't; -1, nobody knows, and it is said too: it isn't zero. The mark
- * stays until it is known, so it is asked again each time it opens. */
-static void forget_old(Kd *k) {
-    char rep[256], err[64];
+ * stays until it is known, so it is asked again each time it opens.
+ *   lord-server cleans the copies of the vault it has in that place, so it has to know first that it is this one, with everything
+ * that was under another id brought here, and which later version is to be set apart. If it can't be told, nothing is cleaned and
+ * no note is removed. It is asked by name as well: were it another, it says no. pn: as in carry_own */
+static void forget_old(Kd *k, char (*pn)[80], int np) {
+    char j[80], f[80], rep[256], err[64];
     int r = -1;
-    for (int i = 0; i < 2 && r; i++) r = rpc("{\"op\":\"forget\"}", NULL, rep, sizeof rep, err, sizeof err);
+    k->leftover = -1;
+    if ((k->untold || k->from[0] || k->apart || k->older) && good_as(k, 0, pn, np)) return;      /* once more does no harm */
+    snprintf(j, sizeof j, "{\"op\":\"forget\",\"vault\":\"%s\"}", k->id);
+    for (int i = 0; i < 2 && r; i++) r = rpc(j, NULL, rep, sizeof rep, err, sizeof err);
     const char *p = r ? NULL : strstr(rep, "\"left\":");
-    k->leftover = p ? atoi(p + 7) + pending_left(k->id) : -1;
-    char f[80];
-    forget_path(k, f, sizeof f);
-    if (p && !atoi(p + 7)) unlinkat(vault_dirfd, f, 0);      /* confirmed: only the version of now is left, so it was for all of them */
+    if (!p) return;
+    k->leftover = atoi(p + 7) + pending_left(k->id);
+    if (!atoi(p + 7)) unlinkat(vault_dirfd, own_path(k->id, "forget", f, sizeof f), 0);      /* confirmed: only the version of now is left, so it was for all of them */
 }
 
 /* THE way a vault's keys change (docs/PASSWORDS-KDBX.md 4.3): a password, a way added or taken off, a new recovery key, the
@@ -1444,7 +1472,7 @@ static int change_keys(Vault *v, Opens *want, int forget, const KWKeep *p, int n
     want = NULL;
     k->stale = k->lost_ways = k->older = 0;
     k->id_in = 1;                                        /* a key change confirmed in the file: our save, its id now the file's own */
-    if (forget) forget_old(k);
+    if (forget) forget_old(k, NULL, 0);
     copy_write(k);
     char rev[17];
     sha256(b, n, sum);
@@ -1693,13 +1721,13 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
         int late = kept > 0 && !apart && !k->older;
         memcpy(k->from, oldid, 33);                      /* and the rest that is kept under that id comes too, before anybody is told */
         if (!late) { good_as(k, apart, pn, np); if (!k->base.ext) last_write(k, sum, k->base.rev); }
-        if (!late && !k->ro && forget_due(k)) forget_old(k);
+        if (!late && !k->ro && forget_due(k)) forget_old(k, pn, np);
         if (kept > 0 && pend <= 0) { k->dirty = 1; kd_save(v); }
         if (pend > 0) {                                  /* if it can't be saved now it goes on waiting, and it is shown */
             k->dirty = k->waiting = 1;
             if (kd_save(v) == VF_OK && !k->waiting && in_the_file(v)) for (int i = 0; i < np; i++) if (pn[i][0]) unlinkat(vault_dirfd, pn[i], 0);
         }
-        if (late && !k->waiting) { good_as(k, 0, pn, np); if (!k->ro && forget_due(k)) forget_old(k); }
+        if (late && !k->waiting) { good_as(k, 0, pn, np); if (!k->ro && forget_due(k)) forget_old(k, pn, np); }
         if (!k->ro) copy_write(k);
         if (k->lost_ways && !k->waiting) renew(v);       /* if not now, the next time it opens */
         if (k->stale && main >= 0) k->proved = mono();   /* they have just typed the file's new password */
@@ -1784,7 +1812,7 @@ void kd_place_event(const char *op, const char *state) {
         vault_event("place", V_MAIN);
         return;
     }
-    if (!k->ro && forget_due(k)) forget_old(k);          /* it couldn't be done, or known, before */
+    if (!k->ro && forget_due(k)) forget_old(k, NULL, 0); /* it couldn't be done, or known, before */
     if (k->older) good(k);                               /* first: the later one is set apart before anything is saved over this one */
     if (k->waiting || k->dirty) kd_save(v);
     else {
