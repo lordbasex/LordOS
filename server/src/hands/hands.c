@@ -16,7 +16,7 @@ static const char *const WHY[HANDS_WHY_COUNT] = {
     "none", "system-layer", "protected", "password", "hidden-from-agent", "allowlist", "authentication-prompt", "locked",
     "pointer-lock", "outside", "obscured", "not-editable", "protected-dialog", "sensitive-clipboard", "final-action", "grant-key",
     "not-grantable", "outside-window", "app-settling", "grant-ended", "stale-ref", "policy", "approval", "person-only",
-    "android-off", "android-not-allowed", "android-behind", "android-changed",
+    "android-off", "android-not-allowed", "android-unverified", "android-other-screen", "android-behind", "android-changed",
 };
 const char *hands_why_word(int why) { return why >= 0 && why < HANDS_WHY_COUNT ? WHY[why] : "none"; }
 int hands_why_of(const char *word) {
@@ -669,12 +669,12 @@ const char *hands_refusal_kind(int rc, int why) {
     if (rc == HANDS_OK) return "";
     if (rc != HANDS_E_REFUSED) return result_word(rc);
     switch (why) {
-    case HANDS_WHY_POLICY: case HANDS_WHY_DROID_APP: return "policy";
+    case HANDS_WHY_POLICY: case HANDS_WHY_DROID_APP: case HANDS_WHY_DROID_BLIND: return "policy";
     case HANDS_WHY_APPROVAL: return "approval";
     /* the places and things that are the person's own: hand the turn over (some of them only `full` opens, some nothing) */
     case HANDS_WHY_SYSTEM: case HANDS_WHY_PROTECTED: case HANDS_WHY_PASSWORD: case HANDS_WHY_DENIED_NODE: case HANDS_WHY_PROMPT:
     case HANDS_WHY_LOCKED: case HANDS_WHY_DIALOG: case HANDS_WHY_SENSITIVE_CLIP: case HANDS_WHY_FINAL: case HANDS_WHY_GRANT_KEY:
-    case HANDS_WHY_NEVER:
+    case HANDS_WHY_NEVER: case HANDS_WHY_DROID_OVER:
     case HANDS_WHY_ANDROID_OFF:             /* starting or waking Android is the person's step: hand off */
         return "person-only";
     default: return why > 0 && why < HANDS_WHY_COUNT ? hands_why_word(why) : "refused";
@@ -786,6 +786,10 @@ const char *hands_error_text(const char *error, const char *word, char *buf, siz
         snprintf(buf, n, "Refused (android-not-allowed): the person hasn't let you use this Android app: \"Use Android apps\" is off for your kind of agent (Settings > AI > Hands, only they turn it on, with their password), or they answered \"Not now\" for this app. Nothing was done. Do not retry; tell them what you needed there, or call handoff.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "android-changed"))
         snprintf(buf, n, "Refused (android-changed): the person said yes, but that Android window no longer shows what they were asked about, so nothing was done. Take a screenshot, and if the step is still right do it again: they are asked again.");
+    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "android-unverified"))
+        snprintf(buf, n, "Refused (android-unverified): LordOS can't tell which app draws what is in that Android window now, so no agent may act there, at any level. If it was moving, take a screenshot and try once more. If it says so again, this Android version doesn't tell LordOS: nobody can turn it on. Nothing was done. Tell the person, or call handoff.");
+    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "android-other-screen"))
+        snprintf(buf, n, "Refused (android-other-screen): another app's screen is in that Android window now: a permission question, the installer, a share sheet or a keyboard. It is the person's alone, at every level. Nothing was done. Ask them to answer or close it, or call handoff.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "android-behind"))
         snprintf(buf, n, "Refused (android-behind): that Android window isn't the one in front, and Android could give the click to another app. Nothing was pressed. Bring it to the front first (open_app with its name), take a screenshot, then try again.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "outside-window"))
@@ -1306,7 +1310,11 @@ int hands_agent_owns_input(void) {
     return S.agent_seq && S.press_seq < S.agent_seq;
 }
 int hands_agent_recent(void) { return hands_agent_owns_input(); }
-int hands_droid_passed(void) { return S.injecting && S.dr.is == 1; }
+int hands_droid_passed(void) {
+    HandsDroid d;
+    return S.injecting && S.dr.is == 1 && S.h->droid_win && S.h->droid_win(S.dr.win, &d) && d.own == 1 && !strcmp(d.pkg, S.dr.pkg);
+}
+const char *hands_droid_passed_pkg(void) { return S.dr.pkg; }
 double hands_agent_age(void) { return S.last_agent > 0 ? (now() - S.last_agent) / 1000.0 : -1; }
 int hands_capture_same(int was_on, const char *was_dev, const char *now_dev) {
     return was_on && !strcmp(was_dev ? was_dev : "", now_dev ? now_dev : "");
@@ -2624,6 +2632,8 @@ static int droid_gate(int keys, double x, double y, unsigned tr0, int *why) {
     if (keys && !(S.tr & HANDS_TR_TERMINAL)) S.t_role[0] = 0;
     if (S.dr.is == 1) snprintf(S.t_app, sizeof S.t_app, "%.*s", HANDS_ID_MAX, S.dr.pkg);    /* the log names the app */
     if (cls == HDR_PERSON || (!(S.cur_call == HANDS_C_POINTER && S.cur_action == HANDS_P_HOVER) && S.h->droid_busy && S.h->droid_busy())) { *why = HANDS_WHY_NEVER; return HANDS_E_REFUSED; }
+    /* what is drawn in it, not only whose window it is */
+    if (S.dr.own != 1) { *why = S.dr.own < 0 ? HANDS_WHY_DROID_OVER : HANDS_WHY_DROID_BLIND; return HANDS_E_REFUSED; }
     /* Alma has no switch and gets nothing new here: the person's card for each step, and the shell's word for the window */
     if (AL.ctx) S.tr = shell_tr;
     return 0;

@@ -88,6 +88,7 @@
  *
  * lord-server calls the shell back through __lordHands(op, json) (the tree, refs, windows, opening; sdk/hands.jsx) and
  * tells it of changes through __lordHandsEvent(json). */
+#include "../wl/droidlayers.h"
 #include "js_hands.h"
 #include "js_theme.h"
 #include "../hands/hands.h"
@@ -268,6 +269,9 @@ static JSValue f_status(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
             JS_SetPropertyUint32(c, l, (uint32_t)i, a);
         }
         JS_SetPropertyStr(c, p, "androidApps", l);
+        /* the image told which app draws each layer (wl/droidlayers.h): without it no agent acts there, and Settings
+         * doesn't offer the switch */
+        JS_SetPropertyStr(c, p, "androidTold", JS_NewBool(c, droidlayers_spoken()));
         HandsGrant w;
         int left = 0;
         if (handsgrant_pending(&w, &left)) {

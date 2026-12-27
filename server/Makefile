@@ -51,7 +51,8 @@ WL_GEN  += $(foreach p,$(WL_MORE),build/gen/$(notdir $(p))-protocol.h)
 WL_OBJ  += $(foreach p,$(WL_MORE),build/gen/$(notdir $(p))-protocol.o)
 # Newer than Debian 13's wayland-protocols (1.44): the XML is kept in protocols/, unmodified (THIRD_PARTY.md):
 # pointer-warp from 1.45, ext-background-effect and xdg-session-management from 1.50
-WL_LOCAL := pointer-warp-v1 ext-background-effect-v1 xdg-session-management-v1
+# lordos-layer-source is LordOS's own: Android's composer says which app drew each layer (src/wl/droidlayers.h)
+WL_LOCAL := pointer-warp-v1 ext-background-effect-v1 xdg-session-management-v1 lordos-layer-source-v1
 WL_GEN  += $(foreach p,$(WL_LOCAL),build/gen/$(p)-protocol.h)
 WL_OBJ  += $(foreach p,$(WL_LOCAL),build/gen/$(p)-protocol.o)
 
@@ -117,7 +118,7 @@ SRC += src/pkg/grubmeta.c
 SRC += src/pkg/efifallback.c
 # Shell extras (src/wl/wlshell.h): xdg-toplevel-drag, xdg-toplevel-tag, xdg-system-bell, xdg-session-management,
 # ext-background-effect, one file each
-SRC += src/wl/wlshell.c src/wl/tldrag.c src/wl/tltag.c src/wl/sysbell.c src/wl/xsession.c src/wl/xsstore.c src/wl/bgeffect.c
+SRC += src/wl/wlshell.c src/wl/tldrag.c src/wl/tltag.c src/wl/sysbell.c src/wl/xsession.c src/wl/xsstore.c src/wl/bgeffect.c src/wl/droidlayers.c
 SRC += src/wl/xwshell.c
 # (0.8.9.6.3) a session never ends without a word: every thread gets an alternate signal stack for the crash report
 # (thrstack.c, through --wrap=pthread_create), and a signal's sender is logged (sigwho.c)

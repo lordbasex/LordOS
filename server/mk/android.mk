@@ -64,3 +64,11 @@ build/lordpads-test: tests/lordpads_test.cpp src/droid/android/LordPads.h src/dr
 	$(CC) $(CPPFLAGS) -DPADS_TEST $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -c -o build/lordpads-test.o src/droid/pads.c
 	$(CXX) $(CPPFLAGS) -DPADS_TEST -Isrc/droid -O2 -g -Wall -Wextra -std=c++20 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/lordpads_test.cpp build/lordpads-test.o
 	./$@ 2>/dev/null || { rm -f $@; exit 1; }
+
+# which app drew each layer of an Android window (src/wl/droidlayers.c), with a libwayland client as Android's composer
+DLAY_GEN := build/gen/lordos-layer-source-v1-protocol.h build/gen/lordos-layer-source-v1-protocol.c build/gen/client/lordos-layer-source-v1-client-protocol.h
+test: build/droidlayers-test
+build/droidlayers-test: tests/droidlayers_test.c src/wl/droidlayers.c src/wl/droidlayers.h $(DLAY_GEN)
+	@mkdir -p build
+	$(CC) -D_GNU_SOURCE $(CFLAGS) -Ibuild/gen $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/droidlayers_test.c src/wl/droidlayers.c build/gen/lordos-layer-source-v1-protocol.c -lwayland-server -lwayland-client
+	ASAN_OPTIONS=detect_leaks=0 ./$@ || { rm -f $@; exit 1; }

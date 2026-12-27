@@ -349,7 +349,7 @@ yes('the prompt says a program of the account asked', /program running on your a
 {
   const { grantView, grantChange, shouldServe, peerOf } = await import('../../sdk/handsmodel.js');
   const off = grantView(undefined);
-  eq('grant: nothing known is off, approve (Alma readonly and not let in), nowhere to confirm', off, { on: false, lockable: false, nopassword: false, stored: false, levels: { other: 'approve', claude: 'approve', alma: 'readonly' }, almaUse: false, android: { other: false, claude: false }, androidApps: [], pending: null });
+  eq('grant: nothing known is off, approve (Alma readonly and not let in), nowhere to confirm', off, { on: false, lockable: false, nopassword: false, stored: false, levels: { other: 'approve', claude: 'approve', alma: 'readonly' }, almaUse: false, android: { other: false, claude: false }, androidTold: false, androidApps: [], pending: null });
   const p = grantView({ on: true, lockable: true, levels: { other: 'safe', claude: 'full', alma: 'root' }, pending: { on: false, levels: { claude: 'x' }, left: 123.7 } });
   eq('grant: a level that is not one reads as approve, Alma\'s as readonly', p.levels, { other: 'safe', claude: 'full', alma: 'readonly' });
   eq('grant: the change that waits', p.pending, { on: false, levels: { other: 'approve', claude: 'approve', alma: 'readonly' }, almaUse: false, android: { other: false, claude: false }, left: 123 });

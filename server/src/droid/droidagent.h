@@ -25,7 +25,8 @@
 enum { DROIDAGENT_PRESS, DROIDAGENT_WHEEL, DROIDAGENT_STATE, DROIDAGENT_PASS };
 /* An agent's press or wheel is also only what Hands let through just now (hands.h hands_droid_passed: its level, the
  * person's permission for the app, the picture they saw): what comes from anywhere else (LordOS's own panels, a timer) is
- * refused, when it is asked for and again when it is sent. The two are asked in this order: capture, then Hands. */
+ * refused, when it is asked for and again when it is sent. The two are asked in this order: capture, then Hands. Hands' answer includes that every layer in the window is
+ * still the allowed app's at this moment (wl/droidlayers.h). */
 int  droidagent_gate(int what);
 int  droidagent_busy(void);                 /* Android has the camera open or records: Hands asks the person nothing then */
 /* Whose a request is now: the agent's while its event is delivered, while the last input is its own, or inside

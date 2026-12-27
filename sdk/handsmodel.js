@@ -722,6 +722,7 @@ export function grantView(p) {
     almaUse: o.almaUse === true,
     android: androidView(o.android),
     // the apps "Always for this app" was answered for: { agent, pkg, ask }
+    androidTold: o.androidTold === true,
     androidApps: (Array.isArray(o.androidApps) ? o.androidApps : []).filter((a) => a && (a.agent === 'other' || a.agent === 'claude') && ANDROID_PKG.test(a.pkg))
       .slice(0, 24).map((a) => ({ agent: a.agent, pkg: a.pkg, ask: a.ask !== false })),
     pending: q ? { on: q.on === true, levels: { other: grantLevel(ql.other), claude: grantLevel(ql.claude), alma: almaLevel(ql.alma) },

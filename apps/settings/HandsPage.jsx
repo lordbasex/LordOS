@@ -203,6 +203,9 @@ function HandsAndroid({ g, agent }) {
   const { persist, shown } = g;
   if (!persist.lockable) return null;
   const apps = persist.androidApps.filter((a) => a.agent === agent);
+  // an Android image that doesn't say which app draws each layer: no agent can act there, so it isn't offered. One left
+  // on, or apps kept from another image, can still be taken back
+  if (!persist.androidTold && !persist.android[agent] && !shown.android[agent] && !apps.length) return null;
   return (
     <Section title={tr('hands.settings.androidTitle')}>
       <SettingRow label={tr('hands.settings.android')} hint={tr('hands.settings.androidHint', { level: tr('hands.level.approve') })}>

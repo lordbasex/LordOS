@@ -84,6 +84,7 @@
 #include "../droid/droid_admin.h"
 #include "../droid/droidagent.h"
 #include "pastewait.h"
+#include "droidlayers.h"
 #include "tiutf8.h"
 #include "xdg-foreign-unstable-v2-protocol.h"
 #include "xdg-dialog-v1-protocol.h"
@@ -6685,7 +6686,13 @@ static double droid_mono_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOT
  * after a click on the window: the press never reached it (outside the input region the composer set, say). */
 /* a press, a wheel step or a key goes to Android's windows: whose it is (droid/droidagent.h). A paste LordOS types and a
  * touch count too; the pointer's motion doesn't */
-int wl__input(struct wl_client *c, int what) { return !c || !droid_client(c) || droidagent_gate(what); }
+int wl__input(struct wl_client *c, int what) {
+    if (!c || !droid_client(c)) return 1;
+    if (!droidagent_gate(what)) return 0;
+    /* the composer looks once more when it hands it to Android: what it was told last may not have been shown yet */
+    if (what == DROIDAGENT_PRESS || what == DROIDAGENT_WHEEL) droidlayers_guard(c, hands_injecting() ? hands_droid_passed_pkg() : NULL);
+    return 1;
+}
 static void droid_note_press(Surf *t, const char *how) {
     while (t && t->role == R_SUB) t = t->parent;
     if (!t || t->role != R_TOPLEVEL || t->droid_pressed || !t->droid_map_ms) return;
@@ -7216,6 +7223,16 @@ int wl_hands_app_window(float x, float y, struct Node *hit, int keys) {
  * Android's only by the security context its client came in through (droid_client: lord-droid's own socket), never by an
  * app id: 0 not Android's. A menu or subsurface of it is its window's; anything of Android's that is no app's toplevel
  * (its whole UI, the keyboard's layer, a system dialog on its own) answers is -1. */
+/* every layer with a picture in an Android window: whose it is (droidlayers.h) */
+static void droid_layers_of(Surf *s, DroidLayers *j) {
+    for (int i = 0; i < s->nkids; i++) {
+        Surf *k = s->kids[i];
+        uint32_t uid = 0;
+        const char *owner = NULL;
+        if (k->content) droidlayers_add(j, droidlayers_owner(k->id, &uid, &owner), uid, owner);
+        droid_layers_of(k, j);
+    }
+}
 static int hands_droid_fill(Surf *t, HandsDroid *o) {
     Surf *top = t ? toplevel_of(t) : NULL;
     memset(o, 0, sizeof *o);
@@ -7226,6 +7243,10 @@ static int hands_droid_fill(Surf *t, HandsDroid *o) {
     o->is = 1;
     o->win = top->id;
     o->front = key_focus && toplevel_of(key_focus) == top;
+    DroidLayers j;
+    droidlayers_begin(&j, o->pkg, droidlayers_frame(top->id));
+    droid_layers_of(top, &j);
+    o->own = droidlayers_end(&j);
     const Node *n = top->node > 0 ? node_get(top->node) : NULL;
     if (n) { o->node = n->id; o->x = ox; o->y = oy; o->w = n->w; o->h = n->h; }
     return 1;
@@ -9133,6 +9154,7 @@ int wl_start(void) {
     sysbell_globals(dpy);               /* the bell, */
     xsession_globals(dpy);              /* windows back where they were, */
     bgeffect_globals(dpy);              /* and blur behind a window where it can be drawn */
+    droidlayers_globals(dpy, droid_client);     /* which app drew each layer of an Android window (droidlayers.c) */
     xwshell_globals(dpy);               /* xwayland-shell-v1: Xwayland's windows matched to their surfaces (xwshell.c) */
     secctx_init(dpy, may_secctx);       /* a sandbox's own socket per app (secctx.c) */
     /* the clean-up of the files shared with Android apps (droid/droidshare.h, S2) */

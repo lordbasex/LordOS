@@ -21,8 +21,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     switch and the person's yes. At the level below they are refused. Full control goes without asking, as before.
   - At every level, also full control, an agent can no longer act in a window of Android's own Settings, permission, install or system screens, or
     drag into or out of an Android window.
-  - LordOS can't see inside an Android app: a permission question or a share sheet that Android draws in the app's own window, and password
-    fields, are not told apart (docs/HANDS.md "Android apps").
+  - LordOS can't see inside an Android app: password fields and secure screens are not told apart (docs/HANDS.md "Android apps").
+  With today's Android image this stays off and hidden: an agent acts in an Android app only while the image says that every
+  layer in its window is that app's (`lordos-layer-source-v1`), so a permission question or the package installer drawn in it
+  is never an agent's to press. No image says it yet; until one does, no agent clicks or types in any Android app, at any
+  level, "Full control" included (before, "Full control" could).
 - **Game controllers for Android games** (docs/ANDROID-CONTROLLERS.md). LordOS's side is built; it does nothing until an Android
   image with its half of it, after build 27.
   - LordOS reads the controllers and tells Android's input reader what they do, only while an Android window is in front, the screen is

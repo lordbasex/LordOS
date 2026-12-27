@@ -142,6 +142,9 @@ enum {
     /* (2026-12-25, handsdroid.h: an agent in an Android app at `approve`) */
     HANDS_WHY_DROID_APP,        /* "android-not-allowed": the person hasn't let this kind of agent use Android apps, or said
                                  * "Not now" for this one */
+    HANDS_WHY_DROID_BLIND,      /* "android-unverified": the image doesn't say which app draws the window's top layer (or not
+                                 * now: something moves over it), so no agent acts there, at any level (wl/droidlayers.h) */
+    HANDS_WHY_DROID_OVER,       /* "android-other-screen": another app's screen is drawn in the window */
     HANDS_WHY_DROID_BEHIND,     /* "android-behind": the Android window under the pointer isn't the one in front: Android
                                  * delivers a click by its own stacking, so it could land in another app */
     HANDS_WHY_DROID_CHANGED,    /* "android-changed": the person said yes, but the window no longer shows what they saw */
@@ -627,7 +630,8 @@ int  hands_agent_recent(void);
 /* seconds since an agent last acted (a click, keys, a value set, a window opened; never a read), < 0 never (droid/droidagent.h) */
 double hands_agent_age(void);
 /* what is delivered now is an agent's input to an Android window that droid_gate has just let through */
-int  hands_droid_passed(void);
+int  hands_droid_passed(void);              /* and at this very moment every layer of it is still that app's */
+const char *hands_droid_passed_pkg(void);   /* its package */
 /* (maintainer, 2026-12-04) The camera and the microphone are the person's at every level. For a setting that is one
  * call for on and for off (a machine's microphone, a USB camera or sound device given to a machine, a rule that gives
  * one by itself): 1 when the change turns capture on and an agent's input set it off (delivered now, or the last

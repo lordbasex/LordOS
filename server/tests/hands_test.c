@@ -209,7 +209,9 @@ static void move(double x, double y) {
 }
 /* (QA Round 7 review, M2) the shell refusing what the agent's event set off (a person-only app a launcher would open) */
 static int refuse_on_press;
-static void button(int b, int d) { (void)b; buttons++; if (d && refuse_on_press) hands_refuse_delivery(refuse_on_press); }
+static int passed = -1, passed_over = -1;             /* droidagent_gate's question at a press: now, and with another app's screen just drawn */
+static void droid_ask_passed(void);
+static void button(int b, int d) { (void)b; buttons++; if (d) droid_ask_passed(); if (d && refuse_on_press) hands_refuse_delivery(refuse_on_press); }
 static void wheel(int dx, int dy) { (void)dx; (void)dy; if (refuse_on_press) hands_refuse_delivery(refuse_on_press); }
 static int key_refuse;
 /* (F4 of the 0.8.9.6.3 scan) the agent's own input switching the lent window to another person-only page: after this
@@ -281,6 +283,12 @@ static int droid_kb;
 static int droid_win_cb(int win, HandsDroid *o) {
     for (int i = 0; i < 3; i++) if (droids[i].is && droids[i].win == win) { *o = droids[i]; o->front = droid_kb == win; return o->is == 1; }
     return 0;
+}
+static void droid_ask_passed(void) {
+    passed = hands_droid_passed();
+    for (int i = 0; i < 3; i++) droids[i].own = -droids[i].own;
+    passed_over = hands_droid_passed();
+    for (int i = 0; i < 3; i++) droids[i].own = -droids[i].own;
 }
 static int droid_at_cb(double x, double y, int k, HandsDroid *o) {
     for (int i = 0; i < 3; i++) {
@@ -5508,6 +5516,7 @@ static void run_yes(void) { clock_ms += 200; hands_tick(); }
 static void droid_win_set(int i, const char *pkg, int win, double x, double y, double w, double h) {
     memset(&droids[i], 0, sizeof droids[i]);
     droids[i].is = pkg ? 1 : -1;
+    droids[i].own = 1;                  /* every layer in it is its own app's (wl/droidlayers.h) */
     snprintf(droids[i].pkg, sizeof droids[i].pkg, "%s", pkg ? pkg : "");
     droids[i].win = win; droids[i].node = 700 + i;
     droids[i].x = x; droids[i].y = y; droids[i].w = w; droids[i].h = h;
@@ -5602,6 +5611,16 @@ static void droid(void) {
         }
         if (lv[l] != HANDS_L_FULL) CHECK(buttons == b0 && typed == t0 && keys == k0 && !ap_id(), "and nothing was delivered or asked");
         else CHECK(strstr(rec_last, "\"flags\":[\"android\"]") && strstr(rec_last, "\"app\":\"" WA "\""), "its record names the app: %s", rec_last);
+        /* another app's screen drawn in the allowed app's window (a permission question, the installer), or an image that
+         * doesn't say whose the layers are: refused at every level, never asked about */
+        for (int own = -1; own <= 0; own++) {
+            droids[0].own = own;
+            int b1 = buttons, t1 = typed, k1 = keys;
+            for (size_t i = 0; i < sizeof all / sizeof all[0]; i++)
+                CHECK(refused_with(":a.1", all[i], lv[l] == HANDS_L_READONLY ? HANDS_WHY_POLICY : own ? HANDS_WHY_DROID_OVER : HANDS_WHY_DROID_BLIND) && !ap_id(), "%s, layers %d: input %zu refused", hands_level_word(lv[l]), own, i);
+            CHECK(buttons == b1 && typed == t1 && keys == k1, "and nothing was delivered");
+        }
+        droids[0].own = 1;
         /* Android's own screens: at every level */
         droid_win_set(0, "com.android.settings", 6, 100, 100, 400, 200); droid_kb = 6;
         CHECK(refused_with(":a.1", &cl, lv[l] <= HANDS_L_READONLY ? HANDS_WHY_POLICY : HANDS_WHY_NEVER) && refused_with(":a.1", &ty, lv[l] <= HANDS_L_READONLY ? HANDS_WHY_POLICY : HANDS_WHY_NEVER), "%s: Android's Settings are the person's", hands_level_word(lv[l]));
@@ -5640,6 +5659,7 @@ static void droid(void) {
     CHECK(!hands_approve_answer(ap_id(), 1), "yes");
     run_yes();
     CHECK(buttons == b0 + 2, "one click");
+    CHECK(passed == 1 && passed_over == 0 && !hands_droid_passed(), "asked again as it is sent: a screen drawn since the last gate stops it (%d %d)", passed, passed_over);
     b0 = buttons;
     int m0 = moves;
     CHECK(waits_for(":a.2", &dr) && !hands_approve_answer(ap_id(), 1), "a drag inside asks once");
@@ -5653,8 +5673,9 @@ static void droid(void) {
     CHECK(refused_with(":a.2", &dout, HANDS_WHY_MARK_WINDOW) && refused_with(":a.2", &din, HANDS_WHY_MARK_WINDOW) && !ap_id(), "a drag out of the app or into it: refused, never asked");
 
     /* attacks between the question and the answer */
-    static const char *const what[] = { "another app's window under the point", "the window closed", "its package changed", "it moved", "a sheet came up under the click", "it went behind" };
-    for (int a = 0; a < 6; a++) {
+    static const char *const what[] = { "another app's window under the point", "the window closed", "its package changed", "it moved", "a sheet came up under the click", "it went behind",
+        "a permission question was drawn in it", "the image stopped saying whose its layers are" };
+    for (int a = 0; a < 8; a++) {
         droid_win_set(0, WA, 5, 100, 100, 400, 200); droid_kb = 5; memset(&droids[1], 0, sizeof droids[1]);
         memset(pic_sheet, 0, sizeof pic_sheet);
         /* a window that closed or changed hands took its yes with it: the app is asked for again */
@@ -5666,8 +5687,10 @@ static void droid(void) {
         if (a == 3) droids[0].x += 40;
         if (a == 4) { pic_sheet[0] = 5; pic_sheet[1] = 5; pic_sheet[2] = 95; pic_sheet[3] = 45; }
         if (a == 5) droid_kb = 0;
+        if (a == 6) droids[0].own = -1;
+        if (a == 7) droids[0].own = 0;
         run_yes();
-        CHECK(buttons == b0 && done_n == dn + 1 && done_rc == HANDS_E_REFUSED && (done_why == HANDS_WHY_DROID_CHANGED || (a == 5 && done_why == HANDS_WHY_DROID_BEHIND)), "%s: refused (%s)", what[a], hands_why_word(done_why));
+        CHECK(buttons == b0 && done_n == dn + 1 && done_rc == HANDS_E_REFUSED && (done_why == HANDS_WHY_DROID_CHANGED || (a == 5 && done_why == HANDS_WHY_DROID_BEHIND) || (a == 6 && done_why == HANDS_WHY_DROID_OVER) || (a == 7 && done_why == HANDS_WHY_DROID_BLIND)), "%s: refused (%s)", what[a], hands_why_word(done_why));
         CHECK(strstr(rec_last, "\"app\":\"") && strstr(rec_last, "\"android\""), "and recorded with its app: %s", rec_last);
     }
     memset(pic_sheet, 0, sizeof pic_sheet);

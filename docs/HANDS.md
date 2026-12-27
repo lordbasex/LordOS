@@ -689,6 +689,20 @@ Linux app's window. LordOS has no tree of an Android app, so it can't know what 
 | `approve`, "Use Android apps" off (as it starts) | refused, `android-not-allowed` (kind `policy`) |
 | `approve`, on | the first one asks for the app; then the person's answer decides, below |
 | `full` | goes, without asking |
+| `safe`, `approve`, `full`, and another app's screen is drawn in the window | refused, `android-other-screen` (kind `person-only`) |
+| `safe`, `approve`, `full`, and the image doesn't say which app draws what | refused, `android-unverified` (kind `policy`) |
+
+**With today's Android image no agent acts in any Android app**, and Settings doesn't show the switch: the image doesn't say yet
+which app draws each layer. The rest of this section is what holds once it does.
+
+- **Every layer must be the allowed app's.** An Android window keeps its app's name while a permission question, the package
+  installer, the share sheet, a sign-in or the on-screen keyboard is drawn in it. So LordOS doesn't go by the window's name
+  alone: Android's composer tells it, with each layer's picture, which app owns that layer, by the uid SurfaceFlinger
+  recorded and never by a name an app chose (`server/protocols/lordos-layer-source-v1.xml`, `wl/droidlayers.h`; the
+  image's half is LordOS-bridge's composer patch). One layer of another app, of the system, or without an owner refuses the
+  whole window, not only the point under the pointer. It is asked at each gate and again as each press, key and wheel step
+  is sent, and the composer is told which app it is for, so it can look once more before handing it to Android.
+- A window whose layers are moving, a snapshot, or one covered by an overlay that has no window of its own counts as not told.
 
 - **The switch**, "Use Android apps", is per kind of agent (Claude Code, other programs; Alma has none), off at first, on
   their page in Settings → Artificial intelligence → Hands. It is part of the grant: changed with the person's password,
@@ -736,10 +750,10 @@ Linux app's window. LordOS has no tree of an Android app, so it can't know what 
 - **The trail** names the package, carries the flag `android`, `approval: "app"` where an earlier yes was enough, and has a
   record for each answer (`android-open`, `android-always`, `android-no`). Typed text follows the trail's own setting.
 
-**What LordOS can't tell.** Android draws many of its own screens inside the app's window, and nothing tells lord-server:
-a permission question, the share sheet, the install question, a sign-in or credential sheet, and the on-screen keyboard.
-Neither is it told which field is a password, nor that a screen is marked secure. So those are **not** refused: with "Ask
-before each click" on, the person sees each one before the click; with it off, the agent can press them. A password field in an
+**What LordOS can't tell.** Which field is a password, and that a screen is marked secure: nothing tells lord-server, so those
+are **not** refused. A question an app draws by itself, in its own layer (its own payment screen, its own sign-in), is that
+app's. And a screen Android opens in the few milliseconds between the composer's last look and the app getting the press
+can't be caught from outside Android. A password field in an
 Android app is not protected from an agent the person allowed there, and its window is in screenshots as before.
 
 

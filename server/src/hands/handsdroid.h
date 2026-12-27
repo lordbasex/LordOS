@@ -28,6 +28,8 @@ typedef struct {
     int is;                                 /* 1 an app's window; -1 Android's, but no app's (its whole UI, a system layer) */
     char pkg[HDR_PKG_MAX + 1];
     int win;                                /* its surface's number: never given to another window in the session */
+    int own;                                /* 1 every layer in it is that app's; -1 another app's screen is drawn in it (a permission
+                                             * question, the installer); 0 the image doesn't say (wl/droidlayers.h) */
     int front;                              /* it is the window with the keyboard */
     int node;                               /* its surface's node and its box on the desktop */
     double x, y, w, h;
