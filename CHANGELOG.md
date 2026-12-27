@@ -233,6 +233,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     repeats are now counted and applied once a frame: 100 waiting repeats held the screen for 5.9 s, now for 6 ms. If another key comes before
     they are drawn they are dropped, so Delete takes what you see selected.
   - For styles that draw Files' items themselves: the view model's `follow` says where the keys went (`docs/THEMES-GUIDE.md`).
+  - The Luna style, which draws Files itself, has the ↻ Refresh button too, and keeps the item in sight.
 - **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
   sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
   Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty

@@ -713,8 +713,8 @@
     },
     {
      "path": "glyphs.jsx",
-     "size": 10836,
-     "sha256": "8bdd070c0f018693079980eab26e432b7bc3b9d2728a01cfb1fb16cfd5577266"
+     "size": 11732,
+     "sha256": "484fbe4f712eaea9679927f375aba45a3bad78fdb17162297d11f3cf13abceab"
     },
     {
      "path": "index.jsx",
@@ -738,8 +738,8 @@
     },
     {
      "path": "skins/files.jsx",
-     "size": 26952,
-     "sha256": "3612c2e84f53bc0b22dbfef0295b5734c9a4de880ff248a092e37544457afc34"
+     "size": 28886,
+     "sha256": "95ceea73fdb1329fef0c8dd5b71af387bc5cca30ce97539d9d333a3daa66d2e4"
     },
     {
      "path": "skins/settings.jsx",
