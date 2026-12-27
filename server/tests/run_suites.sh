@@ -698,6 +698,13 @@ EOF
         77) skip "droid-placement" "build/lord-server-test, build/droidplace-client, python3 and node with esbuild" ;;
         *) bad "droid-placement (tests/droidplace_headless.sh)"; cat "$T/out" ;;
     esac
+    # which app drew each layer of an Android window, from the composer to what an agent's input is judged by
+    sh tests/droidlayers_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "droid-layers (tests/droidlayers_headless.sh, headless lord-server-test, a stand-in for Android's composer)" ;;
+        77) skip "droid-layers" "build/lord-server-test, build/droidlayers-client and the default theme" ;;
+        *) bad "droid-layers (tests/droidlayers_headless.sh)"; cat "$T/out" ;;
+    esac
     # Android's composer as LordOS sees it (QA Round 10): after a theme switch Settings keeps the front and the keyboard
     # over Android windows that ask to be raised when they get the keyboard (TS-1), and the first clicks on a window that
     # just opened reach it (CI-1)

@@ -67,6 +67,11 @@ build/lordpads-test: tests/lordpads_test.cpp src/droid/android/LordPads.h src/dr
 
 # which app drew each layer of an Android window (src/wl/droidlayers.c), with a libwayland client as Android's composer
 DLAY_GEN := build/gen/lordos-layer-source-v1-protocol.h build/gen/lordos-layer-source-v1-protocol.c build/gen/client/lordos-layer-source-v1-client-protocol.h
+# the same end to end, with a stand-in for Android's composer (tests/droidlayers_headless.sh, run by tests/run_suites.sh)
+DLAY_CLIENT := $(foreach p,xdg-shell security-context-v1,build/gen/client/$(p)-client-protocol.h build/gen/client/$(p)-protocol.c)
+build/droidlayers-client: tests/droidlayers_client.c $(DLAY_GEN) $(DLAY_CLIENT)
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/droidlayers_client.c build/gen/lordos-layer-source-v1-protocol.c $(filter %.c,$(DLAY_CLIENT)) -lwayland-client
+test: build/droidlayers-client
 test: build/droidlayers-test
 build/droidlayers-test: tests/droidlayers_test.c src/wl/droidlayers.c src/wl/droidlayers.h $(DLAY_GEN)
 	@mkdir -p build

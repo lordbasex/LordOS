@@ -112,6 +112,14 @@ static void command(int fd, char *line) {
         reply(fd, r, -1);
         return;
     }
+    if (!strcmp(line, "droid") && host.droid) {
+        char r[320], pkg[260] = "";
+        int own = host.droid(pkg, (int)sizeof pkg);
+        if (own == -9) snprintf(r, sizeof r, "err no Android window");
+        else snprintf(r, sizeof r, "ok %d %s", own, pkg);
+        reply(fd, r, -1);
+        return;
+    }
     if (!strcmp(line, "painted") && host.painted) {
         char r[40];
         snprintf(r, sizeof r, "ok %lld", host.painted());

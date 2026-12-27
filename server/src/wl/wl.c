@@ -7229,9 +7229,14 @@ static void droid_layers_of(Surf *s, DroidLayers *j) {
         Surf *k = s->kids[i];
         uint32_t uid = 0;
         const char *owner = NULL;
-        if (k->content) droidlayers_add(j, droidlayers_owner(k->id, &uid, &owner), uid, owner);
+        int told = k->content && droidlayers_owner(k->id, &uid, &owner);      /* first: it fills uid and owner */
+        if (k->content) droidlayers_add(j, told, uid, owner);
         droid_layers_of(k, j);
     }
+    /* kids[] holds 16: one over that is drawn by nobody here, but Android has it over the window */
+    int subs = 0;
+    for (int i = 0; i < MAX_SURF; i++) subs += surfs[i] && surfs[i]->role == R_SUB && surfs[i]->parent == s;
+    if (subs != s->nkids) droidlayers_add(j, 0, 0, NULL);
 }
 static int hands_droid_fill(Surf *t, HandsDroid *o) {
     Surf *top = t ? toplevel_of(t) : NULL;
@@ -7264,6 +7269,14 @@ int wl_hands_droid_win(int win, HandsDroid *out) {
     }
     return 0;
 }
+#ifdef LORD_TEST_HOOKS
+int wl_test_droid(char *pkg, int n) {
+    HandsDroid o;
+    for (int i = 0; dpy && i < MAX_SURF; i++)
+        if (surfs[i] && surfs[i]->role == R_TOPLEVEL && surfs[i]->mapped && wl_hands_droid_win(surfs[i]->id, &o)) { snprintf(pkg, (size_t)n, "%s", o.pkg); return o.own; }
+    return -9;
+}
+#endif
 int wl_hands_isolated_point(float x, float y, struct Node *hit) {
     if (!dpy) return 0;
     float lx = 0, ly = 0, ox, oy;
