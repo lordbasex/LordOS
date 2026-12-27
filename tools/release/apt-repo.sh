@@ -84,6 +84,11 @@
 # after its code manifest's Ed25519 signature verifies with tools/release/lordos-release.pub.pem (LORDOS_THEMES_PUB
 # names a throwaway test key, for the staging target only) and the pool holds the lordos it depends on.
 #
+# (#674) An "all" package that needs an exact LordOS is listed only for the architectures that LordOS is published for:
+# a release published for amd64 first leaves the arm64 index as it was, and the package appears there with arm64's
+# lordos. "build" says each package it leaves out, and "build" and "publish" stop when a listed package can't be
+# installed from its index (tools/release/apt-index.py; server/tests/apt_index_test.sh).
+#
 # lordos-bridge-android (0.8.10.x, AGENTS.md "Android (stage A1)"): lord-droid and lord-droid-wm, which Settings →
 # Android installs by name (`pkg-install lordos-bridge-android`, sdk/androidsys.js). It is built in LordOS-bridge with
 # `packaging/lordos-bridge-android/build.sh --lordos-min <release> <folder>` (Depends: lordos (>= <release>); see that
@@ -479,6 +484,19 @@ src_sources() {
         "Types: deb-src" "URIs: $URL" "Suites: $SUITE" "Components: main" "Signed-By: /usr/share/keyrings/lordos-archive-keyring.gpg"
 }
 
+# what each architecture's index may list (tools/release/apt-index.py): filter leaves out an "all" package whose exact
+# LordOS isn't published for that architecture, saying so; check fails when a listed package can't be installed (#674)
+index_rules() {
+    rc=0
+    for a in $ARCHES; do
+        others=
+        for o in $ARCHES; do [ "$o" = "$a" ] || others="$others $TREE/dists/$SUITE/main/binary-$o/Packages"; done
+        # shellcheck disable=SC2086
+        python3 -I "$ROOT/tools/release/apt-index.py" "$1" "$a" "$TREE/dists/$SUITE/main/binary-$a/Packages" $others || rc=1
+    done
+    return $rc
+}
+
 do_build() {
     NOTES_MAP=""; RPI=0; CATALOG=0; cats=
     while [ $# -gt 0 ]; do
@@ -554,7 +572,8 @@ do_build() {
             esac
         done
     fi
-    # (0.8.9.6.3) every lordos-themes needs the exact lordos it depends on in the pool, for each architecture it has
+    # (0.8.9.6.3) every lordos-themes needs the exact lordos it depends on in the pool, for one architecture at least: the
+    # index of an architecture that doesn't have it leaves that lordos-themes out (index_rules, #674)
     for d in $(find "$TREE/pool/main/l/lordos-themes" -name 'lordos-themes_*_all.deb' 2>/dev/null | sed "s#^$TREE/##"); do
         lv=$(debtool dpkg-deb -f "$d" Depends | sed -n 's/^lordos (= \(.*\))$/\1/p')
         [ -n "$(find "$TREE/pool/main/l/lordos" -name "lordos_${lv#*:}_*.deb" 2>/dev/null | head -n 1)" ] \
@@ -621,6 +640,10 @@ do_build() {
         if [ -d "$TREE/pool/catalog" ]; then
             debtool apt-ftparchive --arch "$a" packages pool/catalog >> "$TREE/$D/main/binary-$a/Packages"
         fi
+    done
+    index_rules filter
+    index_rules check || die "the index lists packages nobody could install: nothing was signed"
+    for a in $ARCHES; do
         xz -9 -k -f "$TREE/$D/main/binary-$a/Packages"
         gzip -9 -n -k -f "$TREE/$D/main/binary-$a/Packages"
         printf 'Archive: %s\nOrigin: LordOS\nLabel: LordOS\nComponent: main\nArchitecture: %s\n' "$SUITE" "$a" > "$TREE/$D/main/binary-$a/Release"
@@ -701,6 +724,7 @@ check_signatures() {
 do_publish() {
     [ -f "$TREE/dists/$SUITE/InRelease" ] || die "nothing built in $TREE: run $0 build $target first"
     check_signatures "$TREE/dists/$SUITE/InRelease" "$TREE/dists/$SUITE/Release" "$TREE/dists/$SUITE/Release.gpg"
+    index_rules check || die "the index lists packages nobody could install: not published (build it again)"
     # 1. packages (never change once published), 2. indexes, 3. the signed files that point at them
     aws s3 sync "$TREE/pool" "s3://$BUCKET/$PREFIX/pool" --cache-control "public, max-age=31536000, immutable" \
         --exclude "rpi/source/*" --exclude "main/source/*" --content-type application/vnd.debian.binary-package --only-show-errors
