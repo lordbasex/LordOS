@@ -82,6 +82,16 @@ function openAnother(leave, onSheet) {
 export function VaultBars({ onSheet }) {
   const st = useStore(app);
   const m = st.status?.main;
+  const [copies, setCopies] = useState([]);
+  const [turn, setTurn] = useState(0);
+  const look = !!(m?.unlocked && m.format === 'kdbx' && !m.readOnly && !m.waiting && !m.otherKey);
+  // the copies a service left in the vault's folder, one at a time: opening each takes as long as unlocking
+  useEffect(() => {
+    let on = true;
+    setCopies([]);
+    (async () => { for (let i = 0; look && on && i < 9; i++) { const r = await req('place-copies'); if (on) setCopies(r.copies || []); if (!r.more) return; } })().catch(() => {});
+    return () => { on = false; };
+  }, [look, turn]);
   if (!m || !m.unlocked) return null;
   const place = m.place || {};
   const out = [];
@@ -94,6 +104,7 @@ export function VaultBars({ onSheet }) {
     out.push(<Bar key="wt" text={place.state === 'no-disk' ? t('passwords.file.waitDisk', { disk: place.disk }) : place.state === 'missing' ? t('passwords.file.waitGone') : t('passwords.file.wait', { why: errorText(m.waiting) })}>
       {place.state === 'missing' ? <Button small label={t('passwords.file.writeAgain')} onClick={again} /> : null}</Bar>);
   }
+  for (const name of copies) if (name !== place.beside) out.push(<Bar key={`cp${name}`} text={t('passwords.file.copies', { name })}><Button small label={t('passwords.file.join')} onClick={() => joinCopy({ copy: name }).then(() => setTurn((n) => n + 1))} /></Bar>);
   if (place.beside) out.push(<Bar key="bs" text={t('passwords.file.beside', { name: place.beside })}><Button small label={t('passwords.file.joinDots')} onClick={() => joinCopy()} /></Bar>);
   if (m.conflicts) out.push(<Bar key="cf" text={t('passwords.file.conflicts', { count: m.conflicts })}><Button small label={t('passwords.file.look')} onClick={() => onSheet('merge')} /></Bar>);
   if (m.older) out.push(<Bar key="od" text={t('passwords.file.older')}><Button small label={t('passwords.file.join')} onClick={() => joinCopy({ later: true })} /><Button small label={t('passwords.file.openLater')} onClick={() => onSheet('later')} /></Bar>);
@@ -111,9 +122,9 @@ export function VaultBars({ onSheet }) {
 // another copy of the vault, that the person picks: what it has goes in this one, and the copy stays as it is
 export async function joinCopy(what) {
   try {
-    const p = what?.later ? null : askPlace('open');
-    if (!what?.later && !p) return;
-    const r = await req('place-join', p ? { to: p.token } : { later: true });
+    const p = what ? null : askPlace('open');
+    if (!what && !p) return;
+    const r = await req('place-join', what || { to: p.token });
     toast(t(r.nothing ? 'passwords.file.joinNothing' : 'passwords.file.joined'));
     await refreshStatus();
   } catch (e) { toast(errorText(e.code), 'warn'); }

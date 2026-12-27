@@ -967,6 +967,32 @@ static void test_join(void) {
     ok(join(P("Docs/v (copy).kdbx")) && strstr(last, "\"nothing\":true"), "again: there is nothing new in it");
     ok(good_(askf("{\"op\":\"merge-choose\",\"id\":\"%s\",\"other\":true}", id)) && !V->k->ncf, "chosen");
     ok(join(P("Docs/v (copy).kdbx")) && strstr(last, "\"nothing\":true") && !V->k->ncf, "and what was decided isn't asked again");
+    /* found by itself, by what it is: the same vault, with something this one doesn't have. Nothing is joined until it is asked */
+    ok(good_(ask("{\"op\":\"place-copies\"}")) && strstr(last, "\"copies\":[]"), "one with nothing new isn't told");
+    sh("cp '%s' '%s'", P(FILE_), P("Docs/v.sync-conflict-1.kdbx"));
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"later\",\"f\":[]}}")), "saved");
+    vault_lock(V);
+    sh("cp '%s' '%s/mine' && cp '%s' '%s'", P(FILE_), root, P("Docs/v.sync-conflict-1.kdbx"), P(FILE_));
+    ok(good_(unlock_old()) && !has_title("later") && V->k->older, "an earlier version, byte for byte: told, with the later one kept (section 6.5)");
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"only in the copy\",\"f\":[]}}")), "saved");
+    vault_lock(V);
+    sh("cp '%s' '%s' && cp '%s/mine' '%s'", P(FILE_), P("Docs/V (conflicted copy).KDBX"), root, P(FILE_));
+    sh("ln -s '%s/mine' '%s'; printf 'not one' > '%s'", root, P("Docs/link.kdbx"), P("Docs/junk.kdbx"));
+    other_file(P("Docs/z2.kdbx"), "0123456789abcdef0123456789abcdef", "stranger", 0);
+    sh("rm '%s'/v-*/kept/*", P(VDIR));                         /* nothing here has it but the copy */
+    ok(good_(unlock_old()) && !has_title("only in the copy"), "this one doesn't have it");
+    sum_of(P(FILE_), h);
+    for (int i = 0; i < 9 && good_(ask("{\"op\":\"place-copies\"}")) && strstr(last, "\"more\":true"); i++) ;
+    ok(strstr(last, "\"copies\":[\"V (conflicted copy).KDBX\"]") && strstr(last, "\"more\":false"), "that one is told, and no other");
+    sum_of(P(FILE_), h2);
+    ok(!memcmp(h, h2, 32) && !has_title("only in the copy"), "looking changes nothing");
+    ok(!good_(ask("{\"op\":\"place-join\",\"copy\":\"../v-x/pending.kdbx\"}")) && !good_(ask("{\"op\":\"place-join\",\"copy\":\"link.kdbx\"}")) && !good_(ask("{\"op\":\"place-join\",\"copy\":\"v.kdbx\"}")), "only a file of that folder, and not the vault");
+    sum_of(P("Docs/V (conflicted copy).KDBX"), h);
+    ok(good_(ask("{\"op\":\"place-join\",\"copy\":\"V (conflicted copy).KDBX\"}")) && has_title("only in the copy") && !has_title("stranger"), "joined when it is asked");
+    sum_of(P("Docs/V (conflicted copy).KDBX"), h2);
+    ok(!memcmp(h, h2, 32), "and it stays");
+    for (int i = 0; i < 9 && good_(ask("{\"op\":\"place-copies\"}")) && strstr(last, "\"more\":true"); i++) ;
+    ok(strstr(last, "\"copies\":[]"), "and isn't told again");
     /* not another vault's, nor one that another password opens */
     other_file(P("Docs/z.kdbx"), "0123456789abcdef0123456789abcdef", "stranger", 0);
     ok(!join(P("Docs/z.kdbx")) && bad_(last, "join-other") && !has_title("stranger"), "another vault isn't joined");

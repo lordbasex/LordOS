@@ -467,7 +467,11 @@ When two computers change the file at once, a service may leave the second versi
 opens the system's dialog; the file chosen is merged into the vault if it is the same vault (`LordOS_Vault`) and opens with its key. It is only
 read: LordOS never deletes it, and never joins one by itself. The base is the last version of ours that the copy had seen.
 
-LordOS doesn't look for those copies: that would be `lord-server` reading other files of the folder than the vault, which K1 doesn't allow.
+**Finding them** (K10, needs the maintainer's yes). At each unlock Passwords asks for the copies in the vault's folder, and says "There is another copy of
+your vault in its folder", with its name and **Join**. They are known by what they are and not by their name: `lord-server` lists the `.kdbx` files of that
+one folder (not inside others; the 8 newest; regular files of the person's that begin as a KDBX file, up to the size of a vault, never through a link) and hands
+each one, open for reading, to `lord-vault`. It tells those that open with the vault's key, say they are the same vault, and have something it doesn't.
+Each is opened once, one per request, as each takes as long as an unlock. Joining and deleting are the person's.
 
 KDBX doesn't detect an old version put in the place of a new one, and neither does `.lvault`. LordOS recognises one it
 had saved, says so, and keeps the later one apart (7.2).
@@ -594,6 +598,7 @@ Approved by the maintainer on 2026-12-23, except **K7**: Mail's private keys sta
 | **K6** | Watching the file and merging what other programs change; asking when both sides changed the same thing | Never overwriting |
 | **K7** | Mail's private keys go in the `.kdbx` too, where another program can show them to whoever has the password. If not: they stay in a small `.lvault` of their own, and a vault moved to another computer comes without them | Today nothing ever shows them |
 | **K8** | Closing a safe locks Passwords first when the vault is inside, and a vault isn't put in a safe whose password it keeps | Safes |
+| **K10** | `lord-server` reads, never writes, the other `.kdbx` files of the vault's own folder, and hands them to `lord-vault`, to find the copies a service left (7.3). **Not approved yet** | Without it the person has to know that there is a copy |
 | **K9** | New vaults are `.kdbx`. The `.lvault` goes on being read and written, with no date to stop | The change of default |
 
 Not needed: anything as root, a new library, network, or a new system call. `lord-vault` already links all it uses.

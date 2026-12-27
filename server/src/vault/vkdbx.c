@@ -76,6 +76,7 @@ typedef struct Kd {
     int unmerged;                               /* changes of this vault kept here that couldn't be opened, or joined yet: how many */
     int ro; const char *why_ro;
     double proved;                              /* the person showed again who they are, to change how it opens */
+    struct { uint8_t sum[32]; int has; } looked[32]; int nlooked;      /* the files beside the vault that were opened, and whether they had something */
     int leftover;                               /* copies here that a key taken away still opens, and couldn't be removed */
     KConflict *cf; int ncf;
     KdbxReady *ready; pthread_t th; int th_on;
@@ -2119,10 +2120,100 @@ static void op_move(Chan *c, uint32_t id, Vault *v, unsigned to, int leave) {
     vault_event("place", V_MAIN);
 }
 
-/* later: the version set apart here, that was the last one when an earlier one was put back.
+/* a file of the vault's folder, by its name or (NULL) the n-th */
+static int copy_ask(const char *name, int n, int *fd, char *rep, size_t rn) {
+    VjB b;
+    char err[64];
+    vb_init(&b);
+    vb_open(&b, '{');
+    vb_ks(&b, "op", "copy");
+    if (name) vb_ks(&b, "name", name); else vb_ki(&b, "n", n);
+    vb_close(&b, '}');
+    int r = b.oom ? -1 : rpc(b.p, fd, rep, rn, err, sizeof err);
+    vb_free(&b);
+    return r;
+}
+/* 1: it is this vault, it opens with its key, and has something the vault doesn't. Nothing is changed or saved */
+static int copy_has(Kd *k, const uint8_t *f, size_t n) {
+    char err[64];
+    uint8_t comp[32];
+    KdbxDoc p, mine;
+    KSnap seen[RING + 2] = { 0 };
+    KMerge g;
+    uint8_t *b = NULL;
+    size_t bn = 0;
+    int ns = 0, has = 0;
+    memcpy(comp, k->o->comp, 32);
+    if (open_kin(k, &k->d, comp, &p, f, n, err, sizeof err)) { sm_wipe(comp, sizeof comp); return 0; }
+    int mails = k->nmf;
+    if (seq(kdbxw_custom(kdbxw_meta(&p), M_VAULT), k->id) && !k->dirty) {
+        /* joined to one that is thrown away: the file as it is now */
+        char rep[256];
+        int fd = -1;
+        if (!rpc("{\"op\":\"read\",\"peek\":true}", &fd, rep, sizeof rep, err, sizeof err)) { b = read_all(fd, &bn); close(fd); }
+        if (b && !kdbxw_open(&mine, b, bn, k->o->comp, err, sizeof err)) {
+            KSnap now;
+            if (!base_of_doc(&now, &mine)) {
+                seen[ns++] = now;
+                if (k->base.v) seen[ns++] = k->base;
+                for (int i = 0; i < k->nring && ns < RING + 2; i++) seen[ns++] = k->ring[i];
+                if (!kmap_join(&mine, &p, seen, ns, now_s(), &g)) { has = g.touched; kmerge_free(&g); }
+                base_free(&now);
+            }
+            kdbxw_free(&mine);
+        }
+        free(b);
+    }
+    if (seq(kdbxw_custom(kdbxw_meta(&p), M_VAULT), k->id)) { mail_missing(k, &p); has |= k->nmf > mails; k->nmf = mails; }      /* a key of Mail's files; not learnt yet */
+    kdbxw_free(&p);
+    sm_wipe(comp, sizeof comp);
+    return has;
+}
+/* The copies of this vault in its folder with something it doesn't have. Opening one takes as long as unlocking, so one at a time: more,
+ * there are others to look at. Told, and never joined or removed by itself. */
+static void op_copies(Chan *c, uint32_t id, Vault *v) {
+    Kd *k = v->k;
+    char rep[700], name[300];
+    int opened = 0, more = 0;
+    VjB o;
+    vb_init(&o);
+    vb_open(&o, '{');
+    vb_kb(&o, "ok", 1);
+    vb_key(&o, "copies");
+    vb_open(&o, '[');
+    for (int i = 0; i < 8 && !k->ro && !k->waiting && !k->behind && !k->dirty; i++) {
+        int fd = -1, at = 0;
+        size_t n = 0;
+        uint8_t sum[32];
+        Vj j;
+        if (copy_ask(NULL, i, &fd, rep, sizeof rep)) break;
+        uint8_t *f = read_all(fd, &n);
+        close(fd);
+        if (!f) continue;
+        name[0] = 0;
+        if (!vj_parse(&j, rep, strlen(rep))) { vj_getsbuf(&j, 0, "name", name, sizeof name); vj_free(&j); }
+        sha256(f, n, sum);
+        while (at < k->nlooked && memcmp(k->looked[at].sum, sum, 32)) at++;
+        if (at == k->nlooked) {
+            if (opened) { more = 1; free(f); break; }
+            opened = 1;
+            if (at == 32) { memmove(k->looked, k->looked + 1, sizeof *k->looked * 31); at = 31; } else k->nlooked++;
+            memcpy(k->looked[at].sum, sum, 32);
+            k->looked[at].has = copy_has(k, f, n);
+        }
+        if (k->looked[at].has && name[0]) vb_str(&o, name);
+        free(f);
+    }
+    vb_close(&o, ']');
+    vb_kb(&o, "more", more);
+    vb_close(&o, '}');
+    reply(c, id, &o);
+}
+
+/* name: one of those; later: the version set apart here, that was the last one when an earlier one was put back.
  * Or another copy of this vault, that the person chose (a sync service leaves one when two computers save at once): what it has and
  * the file doesn't goes in the file. The copy is only read, and stays where it is. */
-static void op_join(Chan *c, uint32_t id, Vault *v, unsigned to, int later) {
+static void op_join(Chan *c, uint32_t id, Vault *v, unsigned to, int later, const char *name) {
     Kd *k = v->k;
     char rep[512], err[64] = "io";
     int fd = -1, main = k->o->main;
@@ -2133,9 +2224,12 @@ static void op_join(Chan *c, uint32_t id, Vault *v, unsigned to, int later) {
     uint8_t comp[32];
     if (k->ro || k->waiting || (k->stale && !later)) { reply_err(c, id, k->ro ? "read-only" : k->waiting ? "waiting" : "ways-renew"); return; }
     if (k->dirty || v->m.dirty || k->behind) { int r = kd_save(v); if (r != VF_OK || k->waiting) { reply_err(c, id, r != VF_OK ? vf_strerror(r) : "waiting"); return; } }
-    if (later ? rpc("{\"op\":\"read\",\"kept\":true,\"later\":true}", &fd, rep, sizeof rep, err, sizeof err) : rpc_to("check", to, NULL, &fd, rep, sizeof rep, err, sizeof err)) { reply_err(c, id, err); return; }
+    int no = name[0] ? copy_ask(name, 0, &fd, rep, sizeof rep) : later ? rpc("{\"op\":\"read\",\"kept\":true,\"later\":true}", &fd, rep, sizeof rep, err, sizeof err)
+           : rpc_to("check", to, NULL, &fd, rep, sizeof rep, err, sizeof err);
+    if (no) { reply_err(c, id, name[0] ? "gone" : err); return; }
     uint8_t *f = read_all(fd, &n);
     close(fd);
+    k->nlooked = 0;                                      /* what they have that the vault doesn't is another thing from now on */
     memcpy(comp, k->o->comp, 32);
     int r = f ? open_kin(k, &k->d, comp, &p, f, n, err, sizeof err) : -1;
     free(f);
@@ -2297,7 +2391,7 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
     Kd *k = v->k;
     if (v != &vaults[V_MAIN]) return 0;
     if (!strcmp(op, "prepare")) { op_prepare(c, id, j, v); return 1; }
-    static const char *const mine[] = { "place-move", "place-join", "place-back", "old-delete", "merge-list", "merge-choose", "place-again", "vault-kdf", "place-accept", "recovery-seen", NULL };
+    static const char *const mine[] = { "place-move", "place-join", "place-copies", "place-back", "old-delete", "merge-list", "merge-choose", "place-again", "vault-kdf", "place-accept", "recovery-seen", NULL };
     int m = 0;
     for (int i = 0; mine[i]; i++) m |= !strcmp(op, mine[i]);
     if (!m) return 0;
@@ -2309,7 +2403,11 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
         if (rpc("{\"op\":\"old-delete\"}", NULL, rep, sizeof rep, err, sizeof err)) reply_err(c, id, err); else reply_ok(c, id);
     } else if (!k) reply_err(c, id, "no-place");
     else if (!strcmp(op, "place-back")) op_back(c, id, v);
-    else if (!strcmp(op, "place-join")) op_join(c, id, v, t, vj_getb(j, 0, "later", 0));
+    else if (!strcmp(op, "place-join")) {
+        char name[300] = "";
+        vj_getsbuf(j, 0, "copy", name, sizeof name);
+        op_join(c, id, v, t, vj_getb(j, 0, "later", 0), name);
+    } else if (!strcmp(op, "place-copies")) op_copies(c, id, v);
     else if (!strcmp(op, "place-again")) {               /* the file was deleted while it was open: the person says to write it again */
         int r = save_ex(v, 1);
         if (r != VF_OK || k->waiting) reply_err(c, id, r != VF_OK ? vf_strerror(r) : k->why); else reply_ok(c, id);

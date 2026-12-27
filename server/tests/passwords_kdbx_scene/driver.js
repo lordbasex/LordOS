@@ -98,6 +98,16 @@
     await sleep(400);
     step('a copy is joined only after choosing it', asked('place-join')?.to > 40);
     await wait('and it says so', () => has(F('joined')));
+    // found in the vault's folder, one at a time
+    await say({ ...kdbx(), unlocked: false });
+    let turn = 0;
+    V.answers['place-copies'] = () => (turn++ ? { ok: true, copies: ['Contraseñas (copia en conflicto).kdbx'], more: false } : { ok: true, copies: [], more: true });
+    await say(kdbx());
+    await wait('a copy in its folder', () => has(F('copies', { name: 'Contraseñas (copia en conflicto).kdbx' })) && turn === 2);
+    await shot('a copy');
+    V.answers['place-copies'] = { ok: true, copies: [], more: false };
+    await press(F('join'));
+    await wait('joined by its name', () => asked('place-join')?.copy === 'Contraseñas (copia en conflicto).kdbx' && !has(F('join')));
     await say({ ...kdbx(), unlocked: false });
     await say(kdbx());
     await settings(t('passwords.set.tabUnlock'));

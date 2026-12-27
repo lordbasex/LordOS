@@ -837,6 +837,41 @@ static void beside(const Where *w, char *out, size_t n) {
     if (dfd >= 0) close(dfd);
 }
 
+/* Other .kdbx files in the vault's own folder, and only there: a service that synchronises leaves one when two computers save at
+ * once. Nothing here says that they are the vault's: lord-vault does, opening them. Only the newest ones, only regular files of the
+ * person's that begin as a KDBX file, never through a link; read, and never written. */
+#define COPIES 8
+typedef struct { char name[256]; long long t; } Copy;
+static int copy_open(int dfd, const Where *w, const char *name) {
+    static const uint8_t sig[8] = { 0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5 };
+    size_t l = strlen(name);
+    uint8_t b[8];
+    struct stat st;
+    if (l < 6 || strchr(name, '/') || name[0] == '.' || strcasecmp(name + l - 5, ".kdbx") || !strcmp(name, base_of(w->path))) return -1;
+    int fd = open_file(dfd, name);
+    if (fd >= 0 && (fstat(fd, &st) || st.st_uid != getuid() || pread(fd, b, 8, 0) != 8 || memcmp(b, sig, 8))) { close(fd); fd = -1; }
+    return fd;
+}
+static int copies_list(int dfd, const Where *w, Copy v[COPIES]) {
+    int n = 0, seen_ = 0, d2 = openat(dfd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    DIR *d = d2 >= 0 ? fdopendir(d2) : NULL;
+    if (!d && d2 >= 0) close(d2);
+    for (struct dirent *e; d && seen_ < 4096 && (e = readdir(d)); seen_++) {
+        struct stat st;
+        int fd = copy_open(dfd, w, e->d_name), i;
+        if (fd < 0) continue;
+        long long t = fstat(fd, &st) ? 0 : (long long)st.st_mtime;
+        close(fd);
+        for (i = n; i > 0 && v[i - 1].t < t; i--) if (i < COPIES) v[i] = v[i - 1];
+        if (i == COPIES) continue;
+        snprintf(v[i].name, sizeof v[i].name, "%s", e->d_name);
+        v[i].t = t;
+        if (n < COPIES) n++;
+    }
+    if (d) closedir(d);
+    return n;
+}
+
 static void where_json(char *out, size_t n) {
     static char nm[2 * PATH_MAX], od[2 * PATH_MAX + 200], dk[PATH_MAX];
     char m1[128];
@@ -899,6 +934,20 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         if (why) { if (fd >= 0) close(fd); answer(rep, rn, why); return; }
         *outfd = fd;
         snprintf(rep, rn, "{\"ok\":true,\"kind\":\"%s\"%s}", w->kind, older ? ",\"older\":true" : "");
+        return;
+    }
+    if (!strcmp(op, "copy")) {                               /* the one with that name, or the n-th, to look at it */
+        static Copy v[COPIES];
+        const char *name = str(d, "name");
+        double at = num(d, "n");
+        char nj[600];
+        int dfd = R.now.path[0] && !disk_state(&R.now)[0] ? open_parent(R.now.path) : -1, n = 0, fd = -1;
+        if (dfd >= 0 && !name[0]) { n = copies_list(dfd, &R.now, v); name = at >= 0 && at < n ? v[(int)at].name : ""; }
+        if (dfd >= 0 && name[0]) fd = copy_open(dfd, &R.now, name);
+        if (dfd >= 0) close(dfd);
+        jstr(nj, sizeof nj, name);
+        *outfd = fd;
+        if (fd < 0) answer(rep, rn, "missing"); else snprintf(rep, rn, "{\"ok\":true,\"name\":\"%s\"}", nj);
         return;
     }
     if (!strcmp(op, "good")) {                               /* lord-vault opened what it read: that version is worth keeping */
