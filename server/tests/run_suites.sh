@@ -21,6 +21,8 @@ skip() { skips=$((skips + 1)); printf '  skipped  %s: needs %s\n' "$1" "$2"; }
 bad()  {                                # NAME [file with the details; default: the output]
     fails=$((fails + 1)); failed="$failed${failed:+; }$1"
     printf '  FAILED   %s\n' "$1"
+    # what failed first: the checks' own lines, when the end of the output below doesn't reach them (guest-perf, 2026-12-24)
+    head -n -30 "${2:-$T/out}" | grep -a 'FAIL' | head -n 10 | sed 's/^/           | (before) /'
     tail -n 30 "${2:-$T/out}" | sed 's/^/           | /'
 }
 # run NAME CMD...: passes when CMD exits with 0

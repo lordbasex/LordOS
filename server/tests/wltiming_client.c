@@ -27,7 +27,7 @@
  *                the time vkcube took to draw a frame it had everything for (the buffer released, the one before it
  *                sent), a target time Mesa itself set later, and lord-server without CPU
  *
- * Whose fault a late frame is: a thread of this client reads, every 2 ms, how long lord-server's main thread has waited
+ * Whose fault a late frame is: three threads of this client read, every 2 ms, how long lord-server's main thread has waited
  * for a processor (/proc/PID/schedstat, the second number: runnable and not running) and the time the hypervisor took
  * from the processor it runs on (/proc/stat, steal). Only that is taken off: a main thread that ran something else, slept
  * or waited for a disk, a lock or a helper is late, as a person would see it. The kernel's own count and not a timer
@@ -222,8 +222,9 @@ static int run_fifo(int secs, int off) {
 }
 
 /* ---- the CPU lord-server's main thread didn't get (the comment at the top) ---- */
-typedef struct { uint64_t t, waited, stolen; } Cpu;     /* waited, stolen: ns since the first sample */
-#define NCPU 16384                                      /* 32 s */
+typedef struct { uint64_t t, waited, ran, stolen; int cpu; } Cpu;     /* ns; stolen: from processor cpu, since the first */
+#define NCPU 65536
+#define NSAMPLERS 3                                     /* they want a processor too: of several, one gets it sooner */
 static Cpu cpus[NCPU];
 static atomic_int ncpu, cpu_stop;
 static int fd_sched = -1, fd_tstat = -1, fd_stat = -1;
@@ -235,8 +236,7 @@ static size_t reread(int fd, char *b, size_t n) {
 }
 /* the time stolen from processor `cpu` so far, in ns */
 static uint64_t stolen_ns(int cpu) {
-    static char b[32768];
-    char key[16];
+    char b[32768], key[16];
     unsigned long long v[8] = { 0 };
     reread(fd_stat, b, sizeof b);
     snprintf(key, sizeof key, "\ncpu%d ", cpu);
@@ -253,27 +253,28 @@ static int server_cpu(void) {
 }
 static void *cpu_thread(void *arg) {
     (void)arg;
-    uint64_t w0 = 0, stolen = 0, was = 0;
-    int cpu = -1;
-    for (int n = 0; n < NCPU && !atomic_load(&cpu_stop); n++) {
+    for (int last = 0; !last; ) {
+        last = atomic_load(&cpu_stop);                  /* (told to stop: one more, after all that happened) */
         char b[96];
         unsigned long long ran = 0, waited = 0;
-        reread(fd_sched, b, sizeof b);
-        uint64_t t = now_ns();
+        int cpu = server_cpu();
+        uint64_t st = stolen_ns(cpu), t0, t = 0;
+        do {                                            /* (stopped between the two: nobody knows when that was read) */
+            t0 = now_ns();
+            reread(fd_sched, b, sizeof b);
+            t = now_ns();
+        } while (t - t0 > 300000);
         sscanf(b, "%llu %llu", &ran, &waited);
-        int c = server_cpu();
-        uint64_t st = stolen_ns(c);
-        if (c == cpu && st > was) stolen += st - was;   /* (moved to another processor: counted again from here) */
-        cpu = c; was = st;
-        if (!n) w0 = waited;
-        cpus[n] = (Cpu){ t, waited - w0, stolen };
-        atomic_store(&ncpu, n + 1);
+        int n = atomic_fetch_add(&ncpu, 1);
+        if (n >= NCPU) { atomic_store(&ncpu, NCPU); break; }
+        cpus[n] = (Cpu){ t, waited, ran, st, cpu };
         struct timespec d = { 0, 2000000 };
-        nanosleep(&d, NULL);
+        if (!last) nanosleep(&d, NULL);
     }
     return NULL;
 }
-static pthread_t cpu_tid;
+static pthread_t cpu_tid[NSAMPLERS];
+static int nsamplers;
 static int cpu_watch(void) {
     struct ucred cr;
     socklen_t len = sizeof cr;
@@ -286,17 +287,41 @@ static int cpu_watch(void) {
     fd_stat = open("/proc/stat", O_RDONLY | O_CLOEXEC);
     if (fd_sched < 0) fprintf(stderr, "wltiming-client: no %s: every late frame counts\n", p);
     if (fd_sched < 0 || fd_tstat < 0 || fd_stat < 0) return 0;
-    return pthread_create(&cpu_tid, NULL, cpu_thread, NULL) ? -1 : 0;
+    while (nsamplers < NSAMPLERS && !pthread_create(&cpu_tid[nsamplers], NULL, cpu_thread, NULL)) nsamplers++;
+    return nsamplers ? 0 : -1;
 }
-/* ns between a and b (CLOCK_MONOTONIC) in which lord-server's main thread wanted a processor and had none; never more
- * than b - a. The samples around both ends: up to 2 ms too many when this thread itself is on time. */
-static uint64_t no_cpu(uint64_t a, uint64_t b) {
-    int n = atomic_load(&ncpu), i = 0, j;
-    if (n < 2 || b <= a) return 0;
-    while (i + 1 < n && cpus[i + 1].t <= a) i++;
-    for (j = i; j + 1 < n && cpus[j].t < b; j++) { }
-    uint64_t v = cpus[j].waited - cpus[i].waited + cpus[j].stolen - cpus[i].stolen;
-    return v < b - a ? v : b - a;
+static int by_time(const void *a, const void *b) { const Cpu *x = a, *y = b; return x->t < y->t ? -1 : x->t > y->t; }
+/* the samplers stopped, each after one more sample, and all of it in order */
+static void cpu_done(void) {
+    atomic_store(&cpu_stop, 1);
+    for (; nsamplers; nsamplers--) pthread_join(cpu_tid[nsamplers - 1], NULL);
+    int n = atomic_load(&ncpu), was = -1;
+    qsort(cpus, (size_t)n, sizeof *cpus, by_time);
+    uint64_t sum = 0, st = 0;
+    for (int i = 0; i < n; i++) {
+        uint64_t now = cpus[i].stolen;
+        if (cpus[i].cpu == was && now > st) sum += now - st;            /* (moved to another processor: from here on) */
+        was = cpus[i].cpu; st = now;
+        cpus[i].stolen = sum;
+    }
+}
+/* ns between a and b (CLOCK_MONOTONIC) in which lord-server's main thread wanted a processor and had none; ran: how long it
+ * had one, at least. The kernel counts a wait when it ends: one that began before a counts from a only, and what the thread
+ * ran it didn't wait. (After cpu_done.) */
+static uint64_t no_cpu(uint64_t a, uint64_t b, uint64_t *ran) {
+    int n = atomic_load(&ncpu), first = -1, last = -1;
+    uint64_t v = 0;
+    for (int k = 1; k < n && cpus[k - 1].t < b; k++) {
+        if (cpus[k].t <= a) continue;
+        uint64_t w = cpus[k].waited - cpus[k - 1].waited + cpus[k].stolen - cpus[k - 1].stolen, most = cpus[k].t - a;
+        v += w < most ? w : most;
+        if (first < 0) first = k;
+        if (cpus[k].t <= b) last = k;
+    }
+    uint64_t on = last > first && first >= 0 ? cpus[last].ran - cpus[first].ran : 0, all = b > a ? b - a : 0;
+    if (ran) *ran = on;
+    all = on < all ? all - on : 0;
+    return v < all ? v : all;
 }
 
 static void on_term(int sig) { (void)sig; atomic_store(&cpu_stop, 1); }
@@ -306,8 +331,7 @@ static int run_watch(const char *file) {
     if (cpu_watch()) return 1;
     char b[96];                         /* lord-server is gone: so is this */
     while (!atomic_load(&cpu_stop) && (fd_sched < 0 || reread(fd_sched, b, sizeof b))) usleep(20000);
-    atomic_store(&cpu_stop, 1);
-    if (ncpu) pthread_join(cpu_tid, NULL);
+    cpu_done();
     FILE *f = fopen(file, "w");
     if (!f) return 1;
     /* WAYLAND_DEBUG's times are the wall clock's */
@@ -315,7 +339,8 @@ static int run_watch(const char *file) {
     clock_gettime(CLOCK_REALTIME, &w);
     fprintf(f, "%lld\n", (long long)w.tv_sec * 1000000000ll + w.tv_nsec - (long long)now_ns());
     for (int i = 0, n = atomic_load(&ncpu); i < n; i++)
-        fprintf(f, "%llu %llu %llu\n", (unsigned long long)cpus[i].t, (unsigned long long)cpus[i].waited, (unsigned long long)cpus[i].stolen);
+        fprintf(f, "%llu %llu %llu %llu\n", (unsigned long long)cpus[i].t, (unsigned long long)cpus[i].waited, (unsigned long long)cpus[i].ran,
+                (unsigned long long)cpus[i].stolen);
     return fclose(f) ? 1 : 0;
 }
 
@@ -329,8 +354,8 @@ static int run_vkcube(const char *log, const char *file) {
     FILE *f = fopen(file, "r");
     if (!f || fscanf(f, "%lld", &off) != 1) { fprintf(stderr, "wltiming-client: no %s\n", file); return 1; }
     int n = 0;
-    unsigned long long a, b, c;
-    while (n < NCPU && fscanf(f, "%llu %llu %llu", &a, &b, &c) == 3) cpus[n++] = (Cpu){ a, b, c };
+    unsigned long long a, b, c, d;
+    while (n < NCPU && fscanf(f, "%llu %llu %llu %llu", &a, &b, &c, &d) == 4) cpus[n++] = (Cpu){ .t = a, .waited = b, .ran = c, .stolen = d };
     atomic_store(&ncpu, n);
     fclose(f);
     if (!(f = fopen(log, "r"))) return 1;
@@ -381,7 +406,7 @@ static int run_vkcube(const char *log, const char *file) {
             if (v[i].sent > v[i].ready + period && v[i].sent > due) due = v[i].sent;     /* vkcube was drawing it */
             if (v[i].shown > last + 3 * period) gaps++;
             if (due > v[i].shown) due = v[i].shown;
-            uint64_t none = no_cpu(due, v[i].shown);
+            uint64_t none = no_cpu(due, v[i].shown, NULL);
             if (v[i].shown - due - none > 2 * period) stalls++;
             if (due > d0) app += due - d0;
             cpu += none;
@@ -444,17 +469,17 @@ static int run_timing(const char *stall) {
         uint64_t drain = now_ns() + 2000000000ull;
         while (waiting > 0 && now_ns() < drain) dispatch_until(now_ns() + 2000000ull);
     }
-    usleep(10000);                      /* the samples after the last one */
+    cpu_done();                         /* a sample from after the last frame, however late: until then its wait isn't whole */
     int late = 0;
     for (int i = 0; i < nrec; i++) {
         Fb *b = rec[i];
         uint64_t r = b->refresh ? b->refresh : 16666667u;
-        uint64_t due = b->sent > b->target ? b->sent : b->target, none = b->ns > due ? no_cpu(due, b->ns) : 0;
+        uint64_t due = b->sent > b->target ? b->sent : b->target, ran = 0, none = b->ns > due ? no_cpu(due, b->ns, &ran) : 0;
         double d = ((double)b->ns - (double)b->target) / 1e6;
         printf("timing: commit %d %s at %+.2f ms from its target (refresh %.2f ms)\n", i, b->state == 1 ? "presented" : "NOT presented",
                d, r / 1e6);
-        if (d > 4) printf("timing: commit %d: sent at %+.2f ms from its target; lord-server had no CPU for %.2f ms of the wait\n", i,
-                          ((double)b->sent - (double)b->target) / 1e6, none / 1e6);
+        if (d > 4) printf("timing: commit %d: sent at %+.2f ms from its target; lord-server had no CPU for %.2f ms of the wait and ran for %.2f ms\n", i,
+                          ((double)b->sent - (double)b->target) / 1e6, none / 1e6, ran / 1e6);
         if (b->state != 1) { printf("FAIL commit %d not presented\n", i); fails++; continue; }
         if (b->ns + r / 16 < b->target) { printf("FAIL commit %d presented %.2f ms before its target\n", i, -d); fails++; }
         if (b->ns > due + none + 2 * r + 4000000ull) {

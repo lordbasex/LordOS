@@ -315,6 +315,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   waited, and the suite said it needed files that were there. It waits now, and no answer in a minute is a failure.
   `mail-compose-scene` waits for the answers Mail has pending instead of a fixed 30 ms (so do the other Mail scenes), and
   `guest-fuzz` runs on, up to five times as long, until the helper has come to every side.
+  `files-splitscroll-scene` waits up to 5 s for a list to reach its spot (on a busy computer about one run in three looked too soon).
+  A failed suite's own FAIL lines are printed even when they aren't among its last 30.
 - **Tests: five more that a busy computer made fail, each for a reason of its own.** `apps-term-test` ended in a segmentation
   fault: it kept an entry of the launcher's list after asking for the list again, which frees the old one when the folder
   changed less than 50 ms ago; it keeps copies now and runs under AddressSanitizer. `llm-engine-test` asked things of a
