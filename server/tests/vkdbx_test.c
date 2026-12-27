@@ -808,6 +808,24 @@ static void other_file(const char *path, const char *id, const char *title, int 
     sm_free(b);
     kdbxw_free(&d);
 }
+/* a different vault (its own id and root group), written so that it opens with the given password: never anyone else's to merge in */
+static void stranger_pw(const char *path, const char *id, const char *title, const char *pw) {
+    KdbxDoc d;
+    uint8_t c[32], *b;
+    size_t n;
+    char e[64];
+    kdbxw_new(&d, "stranger", 1);
+    d.kdf = (KdbxKdf){ KDBX_KDF_AES, 1, 0, 1 };
+    kdbxw_str_set(kdbxw_entry_add(kdbxw_top(&d), NULL, 5), "Title", title, 0);
+    if (id) kdbxw_custom_set(kdbxw_meta(&d), M_VAULT, id);
+    kdbx_composite(pw, NULL, 0, c, e, sizeof e);
+    if (kdbxw_write(&d, c, &b, &n, e, sizeof e)) _exit(6);
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    if (write(fd, b, n) < 0) _exit(6);
+    close(fd);
+    sm_free(b);
+    kdbxw_free(&d);
+}
 static int open_other(const char *path) {
     char j[2048];
     const char *why = "";
@@ -1094,6 +1112,103 @@ static void test_locked(void) {
     ask("{\"op\":\"prepare\",\"what\":\"copy\",\"later\":true}");
     ok(good_(unlock_old()) && has_title("mine0") && V->k->ro, "it opens with the password it had, to look");
     ask("{\"op\":\"prepare\",\"what\":\"\"}");
+    vault_lock(V);
+}
+
+/* A different vault put in our place, or typed on a rekey: it is never merged in, and never saved over, even when it opens with
+ * our very key. The three ways a file's content is taken in -- a place-changed read (absorb), a join of a copy (op_join) and a
+ * rekey -- all refuse it by its LordOS_Vault id. */
+/* our own file, rewritten by a program that kept everything (same root group) but didn't write our LordOS_Vault id, with one
+ * title added so the change can be seen */
+static void strip_id_add(const char *title) {
+    KdbxDoc d;
+    uint8_t c[32], *b;
+    size_t n = 0;
+    char e[64];
+    int fd = open(P(FILE_), O_RDWR);
+    uint8_t *f = read_all(fd, &n);
+    kdbx_composite("old", NULL, 0, c, e, sizeof e);
+    if (kdbxw_open(&d, f, n, c, e, sizeof e)) _exit(6);
+    free(f);
+    kdbxw_custom_set(kdbxw_meta(&d), M_VAULT, NULL);
+    kdbxw_str_set(kdbxw_entry_add(kdbxw_top(&d), NULL, time(NULL)), "Title", title, 0);
+    if (kdbxw_write(&d, c, &b, &n, e, sizeof e) || ftruncate(fd, 0) || pwrite(fd, b, n, 0) != (ssize_t)n) _exit(6);
+    close(fd);
+    sm_free(b);
+    kdbxw_free(&d);
+}
+static void test_stranger(void) {
+    const char *oid = "fedcba9876543210fedcba9876543210";
+    char t[600];
+    /* 1) absorb: another vault that opens with our key is written over ours, and the place is read again */
+    snprintf(ctx, sizeof ctx, "stranger, place-changed");
+    vault_up(); unlock_old();
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine0\",\"f\":[]}}")), "saved");
+    stranger_pw(P(FILE_), oid, "stranger", "old");
+    kd_place_event("place-changed", "");
+    ok(!has_title("stranger") && has_title("mine0") && V->k->behind, "it isn't taken in, and ours stays");
+    ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine1\",\"f\":[]}}");
+    ok(V->k->waiting && !find_text(P(FILE_), "mine0") && !find_text(P(FILE_), "mine1"), "a change over it only waits, never written into the stranger");
+    vault_lock(V);
+    /* a different vault that carries no id at all (different root group) is refused too */
+    snprintf(ctx, sizeof ctx, "stranger, no id, other root");
+    vault_up(); unlock_old();
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine0\",\"f\":[]}}")), "saved");
+    stranger_pw(P(FILE_), NULL, "stranger", "old");
+    kd_place_event("place-changed", "");
+    ok(!has_title("stranger") && has_title("mine0") && V->k->behind, "no id and a different root: refused");
+    vault_lock(V);
+    /* but our own file, with the id stripped and the same root group, is still ours and is taken in */
+    snprintf(ctx, sizeof ctx, "our file, id stripped, same root");
+    vault_up(); unlock_old();
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine0\",\"f\":[]}}")), "saved");
+    strip_id_add("legit1");
+    kd_place_event("place-changed", "");
+    ok(has_title("mine0") && has_title("legit1") && !V->k->behind, "the same vault without its id is still joined");
+    vault_lock(V);
+    /* 2) op_join while another program has just rotated the file's password: the read sees the change, the join doesn't roll
+     *    it back, and the rotation is reported at once. A save after it waits, and the file stays the rotated one. */
+    snprintf(ctx, sizeof ctx, "stranger, join sees a rotation");
+    vault_up(); unlock_old();
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine0\",\"f\":[]}}")), "saved");
+    sh("cp '%s' '%s'", P(FILE_), P("Docs/v (copy).kdbx"));
+    outside_password();                          /* another program rotates the file's password to "new" */
+    ok(!join(P("Docs/v (copy).kdbx")) && bad_(last, "changed-now") && V->k->otherkey && V->k->behind, "the join sees the rotation and keeps behind, the change surfaced");
+    ok((good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"after\",\"f\":[]}}")), V->k->waiting) && who_file(P(FILE_), NULL, 0, NULL, NULL) == NEW_PW, "a save after it waits, and the rotated file isn't written over");
+    vault_lock(V);
+    ok(good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}")) && has_title("mine0"), "the file is as the other program left it: nothing rolled back");
+    vault_lock(V);
+    /* 2b) op_join when another program changed the file (same key) since our save: the change is folded in first, nothing of
+     *     ours is lost, and the copy goes in on the next press */
+    snprintf(ctx, sizeof ctx, "stranger, join folds a change first");
+    vault_up(); unlock_old();
+    outside_make();                              /* a version of the file with "theirs", from before mine0 */
+    sh("cp '%s' '%s'", P(FILE_), P("Docs/v (copy).kdbx"));   /* a copy from before mine0 as well */
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine0\",\"f\":[]}}")), "saved");
+    outside_write();                             /* the file now holds "theirs" and not mine0 */
+    ok(!join(P("Docs/v (copy).kdbx")) && bad_(last, "changed-now"), "the changed file is noticed, not joined blindly");
+    ok(has_title("mine0") && has_title("theirs"), "ours and theirs both kept: nothing lost");
+    who_file(P(FILE_), t, sizeof t, NULL, NULL);
+    ok(strstr(t, "mine0;") && strstr(t, "theirs;"), "and both in the file");
+    ok(join(P("Docs/v (copy).kdbx")) && strstr(last, "\"nothing\":true"), "the copy then goes in with nothing new left over");
+    vault_lock(V);
+    /* 3) rekey: the person believes the password changed elsewhere; the file in its place is a different vault. With the same
+     *    password it opens but is refused; with another it does not open at all. Neither merges a thing. */
+    snprintf(ctx, sizeof ctx, "stranger, rekey");
+    vault_up(); unlock_old();
+    stranger_pw(P(FILE_), oid, "stranger", "new");
+    kd_place_event("place-changed", "");
+    ok(V->k->otherkey, "the password looks changed");
+    ask("{\"op\":\"prepare\",\"what\":\"rekey\"}");
+    ok(bad_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}"), "join-other") && !has_title("stranger"), "the typed key opens it, but it is a different vault: not merged");
+    stranger_pw(P(FILE_), NULL, "stranger", "new");           /* no id, different root, same typed key */
+    kd_place_event("place-changed", "");
+    ask("{\"op\":\"prepare\",\"what\":\"rekey\"}");
+    ok(bad_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}"), "join-other") && !has_title("stranger"), "and one with no id but another root is refused as well");
+    stranger_pw(P(FILE_), oid, "stranger", "other");
+    kd_place_event("place-changed", "");
+    ask("{\"op\":\"prepare\",\"what\":\"rekey\"}");
+    ok(!good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}")) && !has_title("stranger"), "and if the key doesn't open it either, nothing is merged");
     vault_lock(V);
 }
 
@@ -1741,7 +1856,7 @@ static void test_cut(void) {
 
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -1778,6 +1893,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "join")) test_join();
     if (!strcmp(argv[1], "mail")) test_mail();
     if (!strcmp(argv[1], "locked")) test_locked();
+    if (!strcmp(argv[1], "stranger")) test_stranger();
     if (!strncmp(argv[1], "lvault", 6)) test_lvault(argc > 2 ? atoi(argv[2]) : argv[1][6] ? argv[1][6] - '0' : 1, argc > 3 ? atoi(argv[3]) : 60);
     vault_lock(V);
     free(theirs);

@@ -201,7 +201,8 @@ password, more work per try, and converting all go through one function each sid
    change is written, so one whose save wasn't confirmed is among them. If it ends and another one starts in the same session
    (`lord-server` tells it), what the first one knew is lost: then no key counts, and only what the file itself opens with
    does: the password, or the recovery key when there is no password. Typing the password
-   another program put on the file counts only if the file has really stopped opening with the one it had.
+   another program put on the file counts only if the file has really stopped opening with the one it had. The file read this way
+   must be this same vault (7.4); a different vault that happens to open with the typed key is refused, not merged.
 2. If something is taken away, each security key they want to keep is touched. The ones that aren't at hand are dropped,
    and the sheet says which before going on. There is always a new recovery key.
 3. The new file is written beside, read back from the disk, opened with the new password and with each way, and
@@ -464,13 +465,31 @@ KeePassXC and KeePass write it down.
 ### 7.3 A service's conflict copies
 
 When two computers change the file at once, a service may leave the second version beside it, under another name. Settings → File → **Join Another Copy…**
-opens the system's dialog; the file chosen is merged into the vault if it is the same vault (`LordOS_Vault`) and opens with its key. It is only
+opens the system's dialog; the file chosen is merged into the vault if it is the same vault (7.4) and opens with its key. It is only
 read: LordOS never deletes it, and never joins one by itself. The base is the last version of ours that the copy had seen.
+
+Joining reads the vault's own file as it is on the disk at that moment, through the same guarded path as a change noticed while open (7, 7.2): if another
+program changed it since our last save, that change is folded in first — with nothing of ours lost — and the copy goes in on the next press, when the file
+and the document are one again. A read that can't be made ours (its password was rotated, or it is damaged) is reported there and then, and nothing is
+written over it until it is taken in. So a join never rolls a concurrent change back.
 
 LordOS doesn't look for those copies: that would be `lord-server` reading other files of the folder than the vault, which K1 doesn't allow.
 
 KDBX doesn't detect an old version put in the place of a new one, and neither does `.lvault`. LordOS recognises one it
 had saved, says so, and keeps the later one apart (7.2).
+
+### 7.4 It must be the same vault
+
+A different vault must never be read into this one — not merged, not saved over — even when it opens with the same key: that would mix two
+people's items, or disclose one vault's content through another. Each path that takes a file's content in — the read after a change (7), a
+**Join Another Copy** (7.3) and the **rekey** that follows a password changed elsewhere (4.3) — first checks the file's identity:
+
+- When our identity came from the file itself (`LordOS_Vault`, 6.5), the file must carry that same identity.
+- When we only minted the identity here (a file imported but not yet saved by LordOS: two computers would each mint their own for the same file),
+  the identity isn't proof either way, so the **root group's UUID** decides, as the first unlock does. A different vault has a different root.
+
+A file that fails the check is refused with *"That file is another vault, not a copy of this one"* (a join or rekey the person asked for), and on a
+background read it is left in place, untouched, with our vault unchanged until the right file returns or the person acts.
 
 ## 8. First run and moving
 

@@ -955,6 +955,19 @@ void vp_good(Vault *v) { char id[33]; hexs(v->h.vault_id, 16, id); if (v->placed
 static int earlier(const KSnap *f, const KdbxDoc *fd, const KdbxDoc *ours, const char *rev) {
     return !f->ext && f->rev[0] && rev[0] && strcmp(f->rev, rev) && kmap_seen(ours, f->rev) && !kmap_seen(fd, rev);
 }
+/* 1 if nd is the same vault as k. A file that opens with our key but is a different vault must never be merged in: that would
+ * mix two people's items. When our id is the file's own (id_in), nd must carry the same id. When we only made the id up (an
+ * imported file never saved by us yet), its id isn't proof either way -- two computers would each mint their own for the same
+ * file -- so the root group decides, as kd_unlock does; a different vault has a different root. */
+static int same_vault(const Kd *k, const KdbxDoc *nd) {
+    const char *in = kdbxw_custom(kdbxw_meta(nd), M_VAULT);
+    if (k->id_in && in && in[0]) return seq(in, k->id);
+    uint8_t a[16], b[16];
+    root_of(nd, a);
+    root_of(&k->d, b);
+    return !memcmp(a, b, 16);
+}
+
 /* The version that is in the file now, and what is here that it doesn't have, together. fd is closed. 0; -1: nothing
  * changed, and k says what is the matter. */
 static int absorb(Vault *v, int fd, char *err, size_t errn) {
@@ -979,6 +992,7 @@ static int absorb(Vault *v, int fd, char *err, size_t errn) {
     k->otherkey = r && !strcmp(err, "bad-password");
     k->damaged = r && !k->otherkey;
     if (r) { snprintf(err, errn, "%s", k->otherkey ? "other-key" : "damaged"); sm_wipe(comp, sizeof comp); return -1; }
+    if (!same_vault(k, &nd)) { kdbxw_free(&nd); sm_wipe(comp, sizeof comp); snprintf(err, errn, "join-other"); return -1; }   /* another vault in our place: never merged in */
     snprintf(err, errn, "memory");
     /* What it hadn't seen of our last save, and what hasn't been saved yet, goes in it, and is saved. Not in an old version somebody
      * put back: that one is told. */
@@ -2141,14 +2155,21 @@ static void op_join(Chan *c, uint32_t id, Vault *v, unsigned to, int later) {
     free(f);
     if (r) { sm_wipe(comp, sizeof comp); reply_err(c, id, !f ? "io" : !strcmp(err, "bad-password") ? "join-key" : code(err)); return; }
     if (!seq(kdbxw_custom(kdbxw_meta(&p), M_VAULT), k->id)) { kdbxw_free(&p); sm_wipe(comp, sizeof comp); reply_err(c, id, "join-other"); return; }
-    /* into the file as it is on the disk, which is what is here: it was just saved */
+    /* into the file as it is on the disk; an external write since our save (or a credential rotation) is caught here, not lost.
+     * behind until that version is taken in: any failure then forces refresh()/absorb() before the next save, as absorb does. */
+    k->behind = 1;
     r = rpc("{\"op\":\"read\"}", &fd, rep, sizeof rep, err, sizeof err);
     f = r ? NULL : read_all(fd, &n);
     if (!r) close(fd);
     snprintf(err, sizeof err, "%s", r ? "io" : "changed-now");
     r = !f || kdbxw_open(&nd, f, n, comp, rep, sizeof rep) ? -1 : 0;
     free(f);
+    if (!r && !same_vault(k, &nd)) { kdbxw_free(&nd); snprintf(err, sizeof err, "join-other"); r = -1; }   /* another vault in our place */
     if (!r && base_of_doc(&b, &nd)) { kdbxw_free(&nd); r = -1; }
+    /* the fast join below only adds what the copy has, trusting the file to be the version here. If another program changed it
+     * since our save, fold that in first (the error path's refresh() does the three-way merge, losing nothing) and let the copy
+     * go in on the next press, when the file and the document are one again. */
+    if (!r && !(k->base.v && k->base.rev[0] && kmap_seen(&nd, k->base.rev) && !b.ext)) { kdbxw_free(&nd); base_free(&b); snprintf(err, sizeof err, "changed-now"); r = -1; }
     KSnap seen[RING + 1];
     int ns = 0;
     if (!r) seen[ns++] = b;
@@ -2162,10 +2183,16 @@ static void op_join(Chan *c, uint32_t id, Vault *v, unsigned to, int later) {
         ask = g.n;
         r = take_doc(v, &nd, comp, main, &b, &g);
         if (r) snprintf(err, sizeof err, "memory");
-        else if ((some = k->dirty)) { r = kd_save(v) == VF_OK ? 0 : -1; if (r) snprintf(err, sizeof err, "not-saved"); }
+        else { k->behind = 0; if ((some = k->dirty)) { r = kd_save(v) == VF_OK ? 0 : -1; if (r) snprintf(err, sizeof err, "not-saved"); } }
     }
     sm_wipe(comp, sizeof comp);
-    if (r) { reply_err(c, id, err); return; }
+    if (r) {
+        /* fold in what the file now holds (three-way merge, nothing lost), as place-changed does; what it wrote over is saved
+         * again. If it can't be read as ours (other key, damaged), that is surfaced and behind stays until the next save. */
+        if (k->behind) { char e[64]; if (!refresh(v, e, sizeof e) && k->dirty && !k->waiting) kd_save(v); vault_event("place", V_MAIN); }
+        reply_err(c, id, err);
+        return;
+    }
     if (later) k->older = k->unseen = 0;
     VjB o;
     vb_init(&o);
@@ -2247,6 +2274,7 @@ static void rekey(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
     /* the file opens with the key it had: nothing to type again, and it isn't a way to prove who is there */
     if (vc_equal(comp, k->o->comp, 32)) { kdbxw_free(&nd); sm_wipe(comp, sizeof comp); va_disarm(); reply_err(c, id, "changed-now"); return; }
     const char *in = kdbxw_custom(kdbxw_meta(&nd), M_VAULT);
+    if (!same_vault(k, &nd)) { kdbxw_free(&nd); sm_wipe(comp, sizeof comp); va_disarm(); reply_err(c, id, "join-other"); return; }   /* a different vault that opens with the typed key: never merged in */
     int shown = in && !strcmp(in, k->id) && proves(&w, type, f, comp);       /* this vault, with its new password or a way that isn't of this session */
     if (base_of_doc(&base, &nd)) { kdbxw_free(&nd); r = -1; }
     else if (take_in(k, &nd, &k->base, &k->d, &g)) { kdbxw_free(&nd); base_free(&base); r = -1; }
