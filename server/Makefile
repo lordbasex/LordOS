@@ -627,9 +627,6 @@ build/wltiming-test: tests/wltiming_test.c src/wl/wltiming.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -Isrc -o $@ tests/wltiming_test.c
 	./$@ || { rm -f $@; exit 1; }
-# the same against a headless lord-server: tests/wltiming_client.c, run by tests/wltiming_headless.sh (run_suites.sh)
-build/wltiming-client: tests/wltiming_client.c $(CLIENT_GEN)
-	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/wltiming_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client -lm
 # a Linux window's display for its frame callbacks, presentation and new content (src/wl/outpick.h, docs/WAYLAND.md)
 test: build/outpick-test
 build/outpick-test: tests/outpick_test.c src/wl/outpick.h
@@ -1275,6 +1272,10 @@ build/gen/client/$(notdir $(1))-protocol.c: $(WLPROTO)/$(1).xml
 	wayland-scanner private-code $$< $$@
 endef
 $(foreach p,$(CLIENT_PROTO),$(eval $(call wl_client_proto,$(p))))
+# fifo-v1, commit-timing-v1 and the rest of build/wltiming-test's protocols against a headless lord-server: tests/wltiming_client.c,
+# run by tests/wltiming_headless.sh (run_suites.sh). Here, after CLIENT_GEN: a rule reads its prerequisites where it stands
+build/wltiming-client: tests/wltiming_client.c $(CLIENT_GEN)
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/wltiming_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client -lm
 build/dmabuf-client: tests/dmabuf_client.c $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/dmabuf_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
 # Who draws the frame: xdg-decoration and KDE's server-decoration modes, also switched live

@@ -12,11 +12,11 @@ import { RecoveredDrafts } from '../../apps/mail/Recovered.jsx';
 import { setMailPref } from '../../apps/mail/prefs.js';
 import { draftOfEntry, LOCAL_IDLE_MS, SERVER_IDLE_MS } from '../../apps/mail/draftmodel.js';
 import mailEn from '../../assets/locales/en/mail.json';
+import { flush } from './mail_flush.mjs';
 
 const { texts, parents, removed } = globalThis.__lordTest;
 const fake = globalThis.__mailFake;
 const h = React.createElement;
-const flush = async () => { for (let i = 0; i < 30; i++) await new Promise((res) => setImmediate(res)); await new Promise((res) => setTimeout(res, 30)); for (let i = 0; i < 30; i++) await new Promise((res) => setImmediate(res)); };
 const sleep = async (ms) => { await new Promise((res) => setTimeout(res, ms)); await flush(); };
 const check = (name, ok, detail = '') => console.log(ok ? `ok ${name}` : `FAIL ${name} ${detail}`);
 const shellCatalog = lord.locale.catalog;

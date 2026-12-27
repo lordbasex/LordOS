@@ -21,6 +21,8 @@ skip() { skips=$((skips + 1)); printf '  skipped  %s: needs %s\n' "$1" "$2"; }
 bad()  {                                # NAME [file with the details; default: the output]
     fails=$((fails + 1)); failed="$failed${failed:+; }$1"
     printf '  FAILED   %s\n' "$1"
+    # what failed first: the checks' own lines, when the end of the output below doesn't reach them (guest-perf, 2026-12-24)
+    head -n -30 "${2:-$T/out}" | grep -a 'FAIL' | head -n 10 | sed 's/^/           | (before) /'
     tail -n 30 "${2:-$T/out}" | sed 's/^/           | /'
 }
 # run NAME CMD...: passes when CMD exits with 0
@@ -617,7 +619,7 @@ EOF
     sh tests/fsub_headless.sh >"$T/out" 2>&1
     case $? in
         0) ok "fsub (tests/fsub_client.c, headless lord-server-test: a fullscreen window's subsurface repaints its box, #232)" ;;
-        77) skip "fsub" "build/lord-server-test and the default theme (make, npm run build)" ;;
+        77) skip "fsub" "build/lord-server-test, build/fsub-client and the default theme (make, npm run build)" ;;
         *) bad "fsub (tests/fsub_client.c, headless lord-server-test, #232)"; cat "$T/out" ;;
     esac
     # (#398) a GPU app's buffers (Chromium's ABGR8888, the driver's layout) on the CPU path: read back and released, not
@@ -825,7 +827,7 @@ EOF
     # installed (docs/WAYLAND.md, "Frame timing")
     sh tests/wltiming_headless.sh >"$T/out" 2>&1
     case $? in
-        0) ok "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing, errors, vkcube)" ;;
+        0) ok "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing and a blocked loop found late, errors, vkcube)" ;;
         77) skip "wltiming" "build/lord-server and the default theme (make, npm run build)" ;;
         *) bad "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing, errors, vkcube)" ;;
     esac
@@ -1664,6 +1666,11 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "monitor-freeze-scene (sdk/lists.jsx Table sight, apps/monitor/Processes.jsx)" node tests/menubar_test.mjs monitor_freeze_scene.mjs
     else skip "monitor-freeze-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.10.5) what LordOS notes down by itself as windows open and move (their places, the session's list) draws nothing:
+    # each window opened drew the whole desktop again twice, a late frame for the new window on a busy computer
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "settings-quiet-scene (sdk/settings.js useSettings, useTrackedSettings)" node tests/menubar_test.mjs settings_quiet_scene.mjs
+    else skip "settings-quiet-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.10.5) what one refresh of Monitor changes, tab by tab: only the texts whose number changed and the charts'
     # pictures (the whole tab was drawn again four times a second), and nothing while it is minimized
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then

@@ -27,7 +27,7 @@ import { LOADING_APP as ANDROID_LOADING } from './android.js';
 import { createElement as h } from 'react';
 import { useEffect, useMemo } from 'react';
 import { addListener } from '@lordos/runtime';
-import { settings } from './settings.js';
+import { settings, useSettings } from './settings.js';
 import { createStore, useStore } from './store.js';
 import { useWindows, wm, windowMenuTitle, windowAccent, appIdOf, getApp, windows, setDisplayAssignment, isLiveSystem, activeDesktop, onActiveDesktop } from './windows.js';
 import { pickWindow } from './desktopmodel.js';
@@ -216,7 +216,7 @@ export function dockIdOfWindow(w) {
 // opts.launcher: { Icon } draws the app launcher as a Dock item (without it, the theme has its own
 // button and the launcher item is left out).
 export function useDockEntries(defaults = [], opts = {}) {
-  const s = useStore(settings);
+  const [s] = useSettings();
   const badges = useStore(webBadges);
   const { windows: wins, focused } = useWindows();
   const apps = useLauncherApps();

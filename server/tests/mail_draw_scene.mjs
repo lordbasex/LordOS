@@ -8,11 +8,11 @@ import { enableShellLayers } from '../../sdk/layers.js';
 import { DrawCanvas, CANVAS_W, CANVAS_H } from '../../apps/mail/DrawCanvas.jsx';
 import { commands } from '../../apps/mail/ribbon/draw.jsx';
 import mailEn from '../../assets/locales/en/mail.json';
+import { flush } from './mail_flush.mjs';
 
 const { texts, parents, removed, styles } = globalThis.__lordTest;
 let got = null, closed = 0, key0 = 0;
 const h = React.createElement;
-const flush = async () => { for (let i = 0; i < 30; i++) await new Promise((res) => setImmediate(res)); await new Promise((res) => setTimeout(res, 30)); for (let i = 0; i < 30; i++) await new Promise((res) => setImmediate(res)); };
 const check = (name, ok, detail = '') => console.log(ok ? `ok ${name}` : `FAIL ${name} ${detail}`);
 const shellCatalog = lord.locale.catalog;
 lord.locale.catalog = (lang, ns) => (lang === 'en' && ns === 'mail' ? JSON.stringify(mailEn) : shellCatalog(lang, ns));

@@ -1821,7 +1821,12 @@ hint does), and LordOS doesn't set the connector's HDMI content type. Errors: a 
   before. The same client without fifo (the control) committed 180 a second and 2 of 3 shared a refresh, so the check
   can fail;
 - `timing`: targets 17–400 ms ahead, presented between 0.9 ms before (within the slack) and 0.5 ms after them; an
-  update with no target queued behind a timed one is not shown first;
+  update with no target queued behind a timed one is not shown first. A frame is late when it is shown more than two
+  refreshes and 4 ms after its target, not counting the time lord-server's main thread was ready to run and had no
+  processor: the client reads that from the kernel every 2 ms (`/proc/PID/schedstat`, and the time a virtual machine's
+  host took, `/proc/stat`). lord-server's own work, and its waits for a disk, a lock or a helper, do count;
+- `canfail` (since 0.8.10.5): the same against `lord-server-test` with its main loop blocked for 50 ms at each target
+  (the test hooks' `stall`), first asleep and then using the processor: each of those frames must be found late;
 - every protocol error above; a surface destroyed with updates held (behind the barrier, and 10 s ahead): their
   feedback discarded, no error; a surface with no role using the barrier 30 times: no stall; both hints set, changed,
   destroyed and made again: no error;
@@ -1829,7 +1834,8 @@ hint does), and LordOS doesn't set the connector's HDMI content type. Errors: a 
   `wp_fifo_manager_v1`, `wp_commit_timing_manager_v1` and `wp_tearing_control_manager_v1`, gets a `wp_fifo_v1` and a
   `wp_commit_timer_v1` for its surface, and on each present sends `set_timestamp` (the last presentation time plus
   whole refreshes), `set_barrier`, `wait_barrier` and a commit, then `wait_barrier` and an empty commit: 226 frames
-  presented in 4 s at 51–57 a second over several runs, no gap over 50 ms. Before the fix to the main loop's wake-up (held updates applied
+  presented in 4 s at 51–57 a second over several runs, no gap over 50 ms. Since 0.8.10.5 a gap counts as lord-server's
+  only when vkcube had sent its frame in time and lord-server had a processor. Before the fix to the main loop's wake-up (held updates applied
   while a frame was done must wake the loop again) it ran at about 25 a second with 100–200 ms stalls; before the fix
   for destroyed buffers, each swapchain recreation unmapped and mapped the window again. On the headless path some
   frames are a refresh late (about 1 in 12), because the latch's own time is used as the presentation time (above).
