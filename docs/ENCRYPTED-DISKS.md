@@ -90,6 +90,7 @@ the password, the security key and the recovery key, nobody opens the safe, us i
 | Sleep | on |
 | Lock the screen | off, a choice per safe |
 | Not used for 5, 15 or 60 minutes | off, a choice per safe |
+| Its disk pulled out | always, whatever the choices (18.10) |
 
 If a file is open at one of these moments, the safe stays open and the person is told. For sleep this matters: the key
 is then in memory while the computer sleeps, and the notice says it. Signing out is different: "always" can't be kept

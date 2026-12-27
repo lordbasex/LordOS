@@ -669,6 +669,10 @@ int main(void) {
     check(!strcmp(end_(SAFE_PLAIN), "busy") && !K.stuck && map[0].mounted, "a program that keeps its file open: in use, and it waits no more");
     K.busy = 0;
     check(!strcmp(end_(SAFE_PLAIN), "closed") && nothing_left(), "and it closes once that one ends");
+    /* its disk is gone AND a keeper won't let go (a growth whose own writer is stuck): the hold fails before the lift, so a plain close says "failed" and the limit stays.
+     * lord-server's close-by-itself tries again. Pinned here; whether the lift should run before the hold, to free such a keeper, is an open question for the maintainer (root code) */
+    reset(); ask(OLD); K.gone = 1; K.keeper = 2; K.log[0] = 0;
+    check(!strcmp(end_(SAFE_PLAIN), "failed") && !K.lifted, "disk gone, keeper stuck: failed, limit not yet lifted (%s)", K.log);
     /* closing: in use, held after the unmount, another person's */
     reset(); ask(OLD); K.busy = 1; K.log[0] = 0;
     check(!strcmp(shut("8.1.4242"), "ERR safe.busy") && map[0].mounted, "%s", said);
