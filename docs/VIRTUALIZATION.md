@@ -1623,6 +1623,31 @@ pictures are `snapshots/<tag>.png` (the live picture from the window, else the c
 tag the list doesn't name is removed. Measured (build VM): take 1.0 s, go back 0.55 s; on VM 125, Go Back to This with *a snapshot of now
 first* took both and went back in 3 s, and the text typed after the snapshot was gone. At most 64; a warning from 20 (6.2).
 
+*When QEMU hangs over a snapshot (6.2, 2026-12).* A snapshot of a running machine hung about 1 time in 40 while the guest booted.
+It is a QEMU bug (10.0.13; the code is the same in QEMU's master of 2026-12): the job's work is a bottom half on the main AioContext,
+and a vCPU that writes the UEFI variables' flash waits for its write in a nested `aio_poll` of that same context, so it can be the one
+to run it. On a vCPU's thread `vm_stop` only files a request and the work goes on; then the main thread stops the vCPUs. Going back,
+that vCPU waits in `virtio_gpu_reset` for the main thread, which waits for it in `pause_all_vcpus`; saving, the save ends, the vCPU goes on
+running the guest and the main thread waits for it to stop for ever. **Measured** with QEMU alone and the same QMP commands, stacks taken
+with gdb: 11 hangs and 2 QEMUs that died in 868 cycles; with `stop` before the job and `cont` after it, none in 800, at the same time
+on the same computer.
+
+- **The order:** `stop`, the job, then `cont` if the machine ran before. A machine the person paused stays paused; Pause, Resume and
+  Restart are refused as busy meanwhile. A start from a snapshot needs none of it (no vCPU has run).
+- **The watch** (`snap_tick`, every second). QEMU works in its main loop and answers no QMP until it's done, so an answer to
+  `query-jobs` with the job not done means that it hasn't begun; with no answer, what moves is seen from outside: the main thread's
+  processor time and the disks' size, blocks and last write. A save that moves is never cut (one of 6 minutes on a loaded hard disk was
+  seen to its end). When nothing moves, a child writes a block of its own to the same folder: while this computer's disk doesn't answer,
+  it is waited for.
+- **The limits:** 30 s of answers with the job never begun; 2 minutes with no answer, nothing moving and three answers of the disk.
+  Who asked hears every 5 s that it goes on, and gives up on a `lord-vm` that says nothing for a minute.
+- **How it ends.** *Never begun* (exit 6): the same QEMU goes on; it takes no other snapshot until its next start. *Hung* (exit 5): QEMU is ended,
+  because nothing gets its memory out. Taking and deleting: the machine starts again from its disks, as after a power cut, if it was running;
+  one that was paused stays off. Going back: the next start is from the snapshot, with its memory. Its window starts it; without a
+  window, the `lord-vm --snapshot` that asked does, except an encrypted machine, whose key isn't passed on.
+- **Checked** by `tests/vm_snap_hang_test.sh`: QEMU frozen while taking, going back and deleting, the disk's data and the earlier snapshots
+  hashed before and after.
+
 *Clones (6.3) and storage (6.16).* `lord-vm --clone DIR NEWDIR [--duplicate] [--linked] [--from-snapshot TAG]`, with the source off: a
 reflink copy first (btrfs, XFS); with `--linked` on ext4 the source's disk moves to `<library>/.shared/` as a read-only base and both machines
 get an overlay (`qemu-img create -u -b`, the base never opened) under "link" in the source; otherwise a Clone is converted (flattened,

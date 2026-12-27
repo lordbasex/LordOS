@@ -176,6 +176,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Machines: a snapshot of a running machine no longer hangs.** Taking one or going back to one hung about 1 time in 40 while the
+  system inside was starting, and the machine stayed stuck with it. The cause is in QEMU, which can do the snapshot's work on the
+  wrong thread when the machine writes its firmware's settings at that moment (docs/VIRTUALIZATION.md 6.2). LordOS now pauses the
+  machine first and lets it go on after, if it was running.
+  - **Never 30 silent minutes.** The work is watched every second. One that goes on is never cut, however long it takes, and the
+    Snapshots window says how long it has been and when it's this computer's disk that is slow. If nothing moves for 2 minutes with a
+    disk that answers, it ends by itself.
+  - **What's left then:** the disk and the earlier snapshots are whole. A machine that was running starts again: from its disk as after a
+    power cut, because a hung QEMU's memory can't be saved, or from the snapshot it was going back to. One that was paused stays off.
+  - If QEMU never begins the snapshot, the machine goes on as it was.
+  - The Snapshots window and `machines snapshot` say which of these happened, in every language.
+  - A running machine's first snapshot taken from the terminal now keeps the machine's settings with it.
 - **The desktop downloads of the LordOS Imager can be built from the repository again.** Its window lacked six names the Imager's
   screens had come to use since 26 November 2026 (password fields, the app's name, a theme's header), so its build stopped; no published
   download was affected. A test in `make test` now builds that window and fails when a name or a text is missing. It

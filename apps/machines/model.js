@@ -2296,3 +2296,16 @@ export const usbAutoRows = (rules, devs) => (rules || []).map((r) => {
   const d = (devs || []).find((x) => usbRule(x) === r || `${x.vendor}:${x.product}` === r);
   return { rule: r, name: d ? usbName(d) : r };
 });
+
+// How lord-vm --snapshot ended when it wasn't done, as the key of what to say, or '' for its own words: exit 5 QEMU hung
+// over it and was ended (the machine starts again if it ran), 6 QEMU never began it. what: 'take' | 'revert' | 'delete'
+export function snapEndKey(exit, what) {
+  return exit === 5 ? `machines.snap.hung.${what}` : exit === 6 ? 'machines.snap.notBegun' : '';
+}
+// what a snapshot that takes long says of itself, from lord-vm's last line "progress working|still|disk SECONDS STILL":
+// { key, s }, or null in its first 10 s (a snapshot takes about one)
+export function snapProgress(out) {
+  const m = String(out || '').split('\n').map((l) => /^progress (working|still|disk) (\d{1,7}) (\d{1,7})$/.exec(l)).filter(Boolean).pop();
+  if (!m || +m[2] < 10) return null;
+  return { key: `machines.snap.still.${m[1]}`, s: m[1] === 'still' ? +m[3] : +m[2] };
+}

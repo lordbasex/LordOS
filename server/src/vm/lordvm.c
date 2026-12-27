@@ -1339,6 +1339,13 @@ static struct {
     int snap_kind, snap_client;
     uint32_t snap_seq;
     char snap_tag[33], snap_name[VM_NAME_MAX + 1], snap_err[160], loadvm[33];
+    /* what watches it (snap_tick): the machine ran before (it goes on after), the step (SS_*), a query-jobs on its way,
+     * how QEMU was found hung (its end is this file's doing), a job QEMU took and never began that may still come */
+    int snap_run, snap_step, snap_q, snap_hung, snap_gen, snap_ghost, snap_probed, snap_waitdisk;
+    int qstat_fd;                       /* QEMU's main thread's stat in /proc, opened before the Landlock; -1 none */
+    pid_t snap_probe;
+    long long snap_t0, snap_moved_at, snap_idle_at, snap_next, snap_told, snap_probe_t0;
+    unsigned long long snap_mark;
     /* the network's self-healing (6.5): passt's keeper (started before lord-vm's own Landlock, which leaves lord-vm no
      * way to start a program), the passt it started last (followed by pidfd: not our child), QEMU's backend number
      * (pst<gen> on hub port hp<gen>), when the network went and when to try again, restarts in the last minute */
@@ -2613,13 +2620,22 @@ static int disk_direct(const char *path) {
     close(fd);
     return 1;
 }
+/* a test build's loops of hundreds of snapshots on a slow disk: nothing waits for the disk (LORDVM_TEST_NOFLUSH) */
+static int test_no_flush(void) {
+#ifdef LORDVM_TEST_PATHS
+    return getenv("LORDVM_TEST_NOFLUSH") != NULL;
+#else
+    return 0;
+#endif
+}
 static char *blockdev_disk(const char *node, const char *path, int ro) {
     JBuf b;
     jb_init(&b);
     jb_raw(&b, "{\"driver\":\"file\",\"node-name\":"); jb_str(&b, node);
     jb_raw(&b, ",\"filename\":"); jb_str(&b, path);
     jb_printf(&b, ",\"read-only\":%s%s%s}", ro ? "true" : "false", ro ? "" : ",\"discard\":\"unmap\"",
-              disk_direct(path) ? ",\"cache\":{\"direct\":true,\"no-flush\":false},\"aio\":\"native\"" : "");
+              test_no_flush() ? ",\"cache\":{\"direct\":false,\"no-flush\":true}"
+              : disk_direct(path) ? ",\"cache\":{\"direct\":true,\"no-flush\":false},\"aio\":\"native\"" : "");
     return b.oom ? NULL : b.p;
 }
 static char *blockdev_fmt(const char *drv, const char *node, const char *file, int ro) {
@@ -3557,6 +3573,8 @@ static void fail_start(const char *fmt, ...) {
 
 static int suspend_usable(char *err, size_t n);
 static const char *snap_devices(void);
+static void snap_begin_watch(int step);
+enum { SS_NONE = 0, SS_JOB, SS_SIZE };
 static void send_job(int kind, int status, int pct, const char *text);
 static void start_vcpus(void);
 /* The UEFI code file kept with the machine (3.6): <dir>/firmware-code.fd, a copy of the one its variables were made with
@@ -3960,6 +3978,11 @@ static int start_machine(void) {
     S.oom0 = read_oom_kills();
     qmp_do("query-version", NULL, P_VERSION, -1, 0, -1, -1);
     pin_prepare();
+    {
+        char p[64];
+        snprintf(p, sizeof p, "/proc/%d/task/%d/stat", (int)S.qemu, (int)S.qemu);
+        S.qstat_fd = open(p, O_RDONLY | O_CLOEXEC);
+    }
     if (S.resuming) return 0;
     /* a vGPU: its vCPUs run once QEMU may lock the machine's memory (vm-memlock, asked by lord-server) */
     if (S.vgpu && !vgpu_memlock_ok()) {
@@ -3980,9 +4003,10 @@ static void start_vcpus(void) {
          * job names the system disk, before a vCPU runs; cont follows when it's done (snap_concluded) */
         char a[256];
         snprintf(a, sizeof a, "{\"job-id\":\"snap\",\"tag\":\"%s\",\"vmstate\":\"sys\",\"devices\":%s}", S.loadvm, snap_devices());
-        S.snap_kind = VSN_REVERT; S.snap_client = -1; S.snap_seq = 0;
+        S.snap_kind = VSN_REVERT; S.snap_client = -1; S.snap_seq = 0; S.snap_run = 0;     /* no vCPU has run: nothing to pause */
         snprintf(S.snap_tag, sizeof S.snap_tag, "%s", S.loadvm);
         qmp_do("snapshot-load", a, P_SNAPJOB, -1, 0, -1, -1);
+        snap_begin_watch(SS_JOB);
         send_job(VJ_REVERT, VJS_RUNNING, -1, S.loadvm);
         return;
     }                   /* the state goes in first (P_VERSION → begin_resume), then cont */
@@ -4818,6 +4842,99 @@ static const char *snap_devices(void) {
     return b;
 }
 
+/* What a job on the running machine goes through (QEMU 10.0.13 and master as of 2026-12; measured, docs/VIRTUALIZATION.md
+ * 6.2): the job's work is a bottom half on QEMU's main context, and a vCPU that waits there for its own write (the UEFI
+ * variables' flash) may be the one to run it. On a vCPU's thread vm_stop only asks, so the work goes on, and then the
+ * main thread stops the vCPUs: going back, the two wait for each other; saving, the vCPU goes on as the save ends and
+ * the main thread waits for it to stop for ever. About 1 in 40 while a guest boots. So the machine is paused first
+ * (every vCPU is out of QEMU's code when `stop` answers) and goes on after, if it ran. */
+#define SNAP_TICK_MS   1000
+#define SNAP_TELL_MS   5000             /* news for who asked: they give up on a lord-vm that says nothing for a minute */
+#define SNAP_IDLE_MS   snap_ms("LORDVM_TEST_SNAP_IDLE", 30000)      /* QEMU answers and the job never begins */
+#define SNAP_STUCK_MS  snap_ms("LORDVM_TEST_SNAP_STUCK", 120000)    /* no answer and nothing moves */
+static long long snap_ms(const char *env, long long ms) {
+#ifdef LORDVM_TEST_PATHS
+    const char *v = getenv(env);
+    if (v && atoi(v) > 0) return atoi(v);
+#else
+    (void)env;
+#endif
+    return ms;
+}
+/* a test build's ways to break it: "nostop" (the old order), "nojob" (the job never begins),
+ * "slowdisk" (the disk takes 15 s to answer) */
+static int snap_test(const char *what) {
+#ifdef LORDVM_TEST_PATHS
+    const char *v = getenv("LORDVM_TEST_SNAP");
+    return v && !strcmp(v, what);
+#else
+    (void)what;
+    return 0;
+#endif
+}
+
+/* the machine goes on, when it ran before the job */
+static void snap_go_on(void) {
+    if (S.snap_run && !S.qemu_done && !S.poweroff && !S.forced) qmp_do("cont", NULL, P_IGNORE, -1, 0, -1, -1);
+    S.snap_run = 0;
+}
+
+static void snap_probe_end(void) {
+    /* its end is reap()'s; one that waits for a disk that doesn't answer ends when the disk does */
+    if (S.snap_probe > 0) kill(S.snap_probe, SIGKILL);
+    S.snap_probe = 0;
+}
+
+/* everything that moves while QEMU works on it: its main thread's processor time (the vCPUs' says nothing: in one of the
+ * hangs the guest runs on), and its disks' size, blocks and time of last write, when it isn't the guest that writes */
+static unsigned long long snap_moves(int *in_disk) {
+    unsigned long long h = 1469598103934665603ULL;
+    char b[1024];
+    ssize_t n = S.qstat_fd >= 0 ? pread(S.qstat_fd, b, sizeof b - 1, 0) : -1;
+    if (n > 0) {
+        b[n] = 0;
+        const char *q = strrchr(b, ')');            /* the name may hold anything */
+        unsigned long long ut = 0, st = 0;
+        char state = 0;
+        if (q && sscanf(q + 1, " %c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %llu %llu", &state, &ut, &st) == 3) h = (h ^ (ut + st)) * 1099511628211ULL;
+        *in_disk = state == 'D';        /* inside a read or a write the disk hasn't answered */
+    }
+    char disks[VM_NDISKS][PATH_MAX + 64];
+    int nd = S.state == VS_RUNNING ? 0 : disk_files(S.dir, &S.m, disks);
+    for (int k = 0; k < nd; k++) {
+        struct stat f;
+        if (stat(disks[k], &f)) continue;
+        h = (h ^ (unsigned long long)f.st_size) * 1099511628211ULL;
+        h = (h ^ (unsigned long long)f.st_blocks) * 1099511628211ULL;
+        h = (h ^ ((unsigned long long)f.st_mtim.tv_sec * 1000000000ULL + (unsigned long long)f.st_mtim.tv_nsec)) * 1099511628211ULL;
+    }
+    return h;
+}
+
+/* Is it the computer's disk that doesn't answer? A child writes the system disk's file out and a block of its own (a file
+ * with no name) in the same folder. A disk busy with others' work takes minutes over it (100 s measured on a loaded hard
+ * disk) while QEMU neither writes nor uses the processor: that is slow, not hung. */
+#define SNAP_PROBES    3                /* answers of the disk, all since anything of QEMU moved, before it's called hung */
+static void snap_probe_begin(long long now) {
+    char p[PATH_MAX + 64], d[PATH_MAX + 16];
+    snprintf(d, sizeof d, "%s/disks", S.dir);
+    snprintf(p, sizeof p, "%s/system.qcow2", d);
+    S.snap_probe_t0 = now;
+    pid_t c = fork();
+    if (!c) {
+        /* nothing of lord-vm's: one that waits for a dead disk must not hold the machine's lock */
+        syscall(SYS_close_range, 0, ~0u, 0);
+        static const char block[4096];
+        int fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW), t = open(d, O_TMPFILE | O_WRONLY | O_CLOEXEC, 0600);
+        if (fd >= 0) fdatasync(fd);
+        if (t >= 0 && write(t, block, sizeof block) > 0) fdatasync(t);
+        if (snap_test("slowdisk")) poll(NULL, 0, 15000);
+        _exit(0);
+    }
+    if (c < 0) S.snap_probed++;
+    else S.snap_probe = c;
+}
+
 static void snap_end(int ok, const char *why) {
     int kind = S.snap_kind == VSN_TAKE ? VJ_SNAPSHOT : S.snap_kind == VSN_REVERT ? VJ_REVERT : VJ_DELETE;
     if (ok) vlog("snapshot: %s %s done", S.snap_kind == VSN_TAKE ? "take" : S.snap_kind == VSN_REVERT ? "revert" : "delete", S.snap_tag);
@@ -4826,22 +4943,100 @@ static void snap_end(int ok, const char *why) {
     if (ok && S.snap_kind == VSN_TAKE && tpm_snap(S.dir, &S.m, TPMS_TAKE, S.snap_tag)) vlog("snapshot: %s: the TPM's copy couldn't be kept", S.snap_tag);
     if (ok && S.snap_kind == VSN_DELETE) tpm_snap(S.dir, &S.m, TPMS_DROP, S.snap_tag);
     if (!ok) vlog("snapshot: %s failed: %s", S.snap_tag, why);
+    snap_go_on();
+    snap_probe_end();
     send_job(kind, ok ? VJS_DONE : VJS_FAILED, ok ? 100 : -1, ok ? S.snap_tag : why);
-    reply(S.snap_client, S.snap_seq, ok ? VME_OK : VME_QMP, ok ? S.snap_tag : why);
-    S.snap_kind = 0;
+    VmMsg r = vm_msg(VM_REPLY, S.snap_seq, ok ? VME_OK : S.snap_hung ? VME_HUNG : S.snap_ghost ? VME_NOT_BEGUN : VME_QMP, S.snap_hung == 2, 0, 0, ok ? S.snap_tag : why);
+    send_to(S.snap_client, &r, -1);
+    S.snap_kind = S.snap_step = 0;
+    S.snap_next = 0;
 }
 
-/* the job ended: what QEMU says about it (query-jobs), then it's dismissed */
+static void snap_begin_watch(int step) {
+    long long now = now_ms();
+    S.snap_step = step;
+    S.snap_gen++;                       /* an answer about the one before isn't this one's */
+    S.snap_q = 0;
+    S.snap_t0 = S.snap_moved_at = S.snap_told = now;
+    S.snap_idle_at = 0;
+    S.snap_mark = 0;
+    S.snap_probed = S.snap_waitdisk = 0;
+    S.snap_probe_t0 = 0;
+    S.snap_next = now + SNAP_TICK_MS;
+}
+
+static const char *snap_doing(void) { return S.snap_kind == VSN_TAKE ? "taking the snapshot" : S.snap_kind == VSN_REVERT ? "going back to the snapshot" : "deleting the snapshot"; }
+
+/* QEMU is hung for good: only ending it is left. Its memory can't be had from outside, so the machine starts again
+ * (who asked, or its window, does it: cmd_snapshot, restartsAgain) from its disks, which hold everything the guest had
+ * written, or, going back, from the snapshot it was going to. operation.json stays: the next start clears the rest */
+static void snap_give_up(void) {
+    vlog("snapshot: QEMU stopped answering %s %s: nothing moved for %lld s: ending it", snap_doing(), S.snap_tag, (now_ms() - S.snap_moved_at) / 1000);
+    S.snap_hung = 1 + (S.snap_run != 0);
+    /* going back is finished with the snapshot's memory, as asked (ops_recover); "running": start it again */
+    if (S.snap_kind == VSN_REVERT && !S.loadvm[0] && vm_op_begin(S.dir, "snapshot-revert", S.snap_tag, "hung", NULL)) vlog("snapshot: operation.json couldn't be written again");
+    S.snap_run = 0;
+    S.snap_next = 0;
+    kill(S.qemu, SIGKILL);
+    S.killed = 1;                       /* qemu_exited says how it ended, and answers */
+}
+
+static void snap_taken(const JVal *root);
+/* the loop's turn while a job runs. QEMU does the work in its main loop, so it answers nothing until it's done: an
+ * answer with the job not done means it hasn't begun, and with no answer what it does shows from outside (snap_moves) */
+static void snap_tick(long long now) {
+    if (!S.snap_kind || !S.snap_next || now < S.snap_next || S.qemu_done || S.snap_hung) return;
+    S.snap_next = now + SNAP_TICK_MS;
+    if (S.poweroff || S.forced || S.killed) return;         /* it is being turned off: its own limits */
+    int in_disk = 0;
+    unsigned long long mark = snap_moves(&in_disk);
+    if (mark != S.snap_mark || in_disk) { S.snap_mark = mark; S.snap_moved_at = now; S.snap_probed = 0; }
+    if (S.snap_q) S.snap_idle_at = 0;       /* asked a turn ago and no answer: it's working (or hung), not idle */
+    if (S.snap_step == SS_JOB && !S.snap_q && !qmp_do("query-jobs", NULL, P_JOBQ, -1, (uint32_t)S.snap_gen, -1, -1)) S.snap_q = 1;
+    long long still = now - S.snap_moved_at;
+    if (S.snap_step == SS_SIZE && now - S.snap_t0 >= SNAP_STUCK_MS) { vlog("snapshot: %s: its size isn't known", S.snap_tag); snap_taken(NULL); return; }
+    if (S.snap_step == SS_JOB && S.snap_idle_at && now - S.snap_idle_at >= SNAP_IDLE_MS) {
+        vlog("snapshot: QEMU took the job and never began it in %lld s", (now - S.snap_idle_at) / 1000);
+        /* a load that began later would throw away what the person did since: that QEMU isn't kept */
+        if (S.snap_kind == VSN_REVERT) { S.snap_moved_at = S.snap_idle_at; snap_give_up(); return; }
+        /* a save or a deletion that began later harms nothing: the machine goes on in this QEMU, whose next one waits
+         * for its next start */
+        S.snap_ghost = 1;
+        qmp_do("job-cancel", "{\"id\":\"snap\"}", P_IGNORE, -1, 0, -1, -1);
+        if (S.snap_kind == VSN_DELETE) snap_picture_rm(S.dir, S.snap_tag);
+        vm_op_end(S.dir);               /* what it leaves on the disks is the next start's (snaps_sweep) */
+        snap_end(0, S.snap_kind == VSN_TAKE ? "QEMU never began the snapshot: it wasn't taken, and the machine goes on as it was"
+                                            : "QEMU never began it: the snapshot is off the list and leaves the disk at the next start; the machine goes on as it was");
+        return;
+    }
+    if (still >= SNAP_STUCK_MS / 2 && S.snap_probed < SNAP_PROBES && !S.snap_probe && now - S.snap_probe_t0 >= SNAP_STUCK_MS / 10) snap_probe_begin(now);
+    S.snap_waitdisk = in_disk || (S.snap_probe > 0 && now - S.snap_probe_t0 >= 2 * SNAP_TICK_MS);
+    if (S.snap_step == SS_JOB && S.snap_q && still >= SNAP_STUCK_MS && S.snap_probed >= SNAP_PROBES) { snap_give_up(); return; }
+    if (now - S.snap_told >= SNAP_TELL_MS) {
+        S.snap_told = now;
+        char t[96];
+        snprintf(t, sizeof t, "%s %lld %lld", S.snap_waitdisk ? "disk" : still >= 2 * SNAP_TELL_MS ? "still" : "working", (now - S.snap_t0) / 1000, still / 1000);
+        send_job(S.snap_kind == VSN_TAKE ? VJ_SNAPSHOT : S.snap_kind == VSN_REVERT ? VJ_REVERT : VJ_DELETE, VJS_RUNNING, -1, t);
+    }
+}
+
+/* what QEMU says about the job (query-jobs): when it ended, whichever way that was learned (its event or snap_tick),
+ * it's dismissed and the rest of the work follows */
 static void snap_concluded(const JVal *root, int ok) {
-    const char *err = NULL;
+    const char *err = NULL, *st = NULL;
     const JVal *arr = json_get(root, "return");
+    S.snap_q = 0;
+    if (S.snap_step != SS_JOB || S.snap_hung) return;
     for (const JVal *e = ok && arr && arr->type == J_ARR ? arr->kid : NULL; e; e = e->next) {
         const char *id = json_str(e, "id");
-        if (id && !strcmp(id, "snap")) err = json_str(e, "error");
+        if (id && !strcmp(id, "snap")) { err = json_str(e, "error"); st = json_str(e, "status"); }
     }
+    if (!st || strcmp(st, "concluded")) { if (!S.snap_idle_at) S.snap_idle_at = now_ms(); return; }
     snprintf(S.snap_err, sizeof S.snap_err, "%s", err ? err : "");
     qmp_do("job-dismiss", "{\"id\":\"snap\"}", P_IGNORE, -1, 0, -1, -1);
     if (S.snap_kind == VSN_TAKE) {
+        snap_begin_watch(SS_SIZE);
+        snap_go_on();
         if (err) { vm_op_end(S.dir); snap_end(0, err); return; }     /* a tag left on a disk: the next start's sweep */
         qmp_do("query-block", NULL, P_SNAPSIZE, -1, 0, -1, -1);
     } else if (S.snap_kind == VSN_REVERT) {
@@ -4858,6 +5053,7 @@ static void snap_concluded(const JVal *root, int ok) {
         }
         if (err) {
             /* the disks may be half-way: the machine stops, operation.json stays, and the next start finishes going back */
+            S.snap_run = 0;
             snap_end(0, err);
             begin_poweroff();
             return;
@@ -4875,7 +5071,7 @@ static void snap_concluded(const JVal *root, int ok) {
 /* after a take: the size of its memory (query-block, the system disk's snapshot list), then the entry, last */
 static void snap_taken(const JVal *root) {
     double vmstate = 0;
-    const JVal *arr = json_get(root, "return");
+    const JVal *arr = root ? json_get(root, "return") : NULL;
     for (const JVal *e = arr && arr->type == J_ARR ? arr->kid : NULL; e; e = e->next) {
         const JVal *ins = json_get(e, "inserted");
         const char *nn = ins ? json_str(ins, "node-name") : NULL;
@@ -4913,6 +5109,7 @@ static void begin_snapshot(int ci, uint32_t seq, int kind, const char *text) {
     int n = vm_snaps_load(S.dir, list, VM_SNAPS_MAX), i = vm_snaps_find(list, n, tag);
     if (kind == VSN_TAKE && (i >= 0 || n >= VM_SNAPS_MAX)) { reply(ci, seq, VME_BAD_REQUEST, i >= 0 ? "that tag exists" : "too many snapshots"); return; }
     if (kind != VSN_TAKE && i < 0) { reply(ci, seq, VME_BAD_REQUEST, "there's no such snapshot"); return; }
+    if (S.snap_ghost) { reply(ci, seq, VME_NOT_BEGUN, "QEMU never began an earlier one: shut the machine down and start it, then try again"); return; }
     if (kind == VSN_REVERT && !list[i].memory) { reply(ci, seq, VME_WRONG_STATE, "it was taken with the machine off: shut it down to go back to it"); return; }
     const char *op = kind == VSN_TAKE ? "snapshot-take" : kind == VSN_REVERT ? "snapshot-revert" : "snapshot-delete";
     if (vm_op_begin(S.dir, op, tag, NULL, NULL)) { reply(ci, seq, VME_INTERNAL, "can't write operation.json"); return; }
@@ -4928,7 +5125,13 @@ static void begin_snapshot(int ci, uint32_t seq, int kind, const char *text) {
     const char *cmd = kind == VSN_TAKE ? "snapshot-save" : kind == VSN_REVERT ? "snapshot-load" : "snapshot-delete";
     if (kind == VSN_DELETE) snprintf(a, sizeof a, "{\"job-id\":\"snap\",\"tag\":\"%s\",\"devices\":%s}", tag, snap_devices());
     else snprintf(a, sizeof a, "{\"job-id\":\"snap\",\"tag\":\"%s\",\"vmstate\":\"sys\",\"devices\":%s}", tag, snap_devices());
-    if (qmp_do(cmd, a, P_SNAPJOB, -1, 0, -1, -1)) { vm_op_end(S.dir); S.snap_kind = 0; reply(ci, seq, VME_BUSY, "busy"); return; }
+    /* paused first, or a vCPU may run the job's work and hang QEMU (above) */
+    int bad = 0;
+    S.snap_run = S.state == VS_RUNNING;
+    if (S.snap_run && !snap_test("nostop")) bad = qmp_do("stop", NULL, P_IGNORE, -1, 0, -1, -1);
+    if (!bad && !snap_test("nojob")) bad = qmp_do(cmd, a, P_SNAPJOB, -1, 0, -1, -1);
+    if (bad) { vm_op_end(S.dir); snap_go_on(); S.snap_kind = 0; reply(ci, seq, VME_BUSY, "busy"); return; }
+    snap_begin_watch(SS_JOB);
     send_job(kind == VSN_TAKE ? VJ_SNAPSHOT : kind == VSN_REVERT ? VJ_REVERT : VJ_DELETE, VJS_RUNNING, -1, tag);
     vlog("snapshot: %s %s \"%s\"", cmd, tag, name);
 }
@@ -7572,10 +7775,12 @@ static void handle_request(int ci, const VmMsg *m, int fd) {
     }
     case VM_PAUSE:
         if (!alive || S.state != VS_RUNNING) { reply(ci, m->seq, VME_WRONG_STATE, "not running"); return; }
+        if (S.snap_kind) { reply(ci, m->seq, VME_BUSY, "busy with a snapshot"); return; }
         if (qmp_do("stop", NULL, P_REPLY, ci, m->seq, -1, -1)) reply(ci, m->seq, VME_BUSY, "busy");
         return;
     case VM_RESUME:
         if (!alive || S.state != VS_PAUSED) { reply(ci, m->seq, VME_WRONG_STATE, "not paused"); return; }
+        if (S.snap_kind) { reply(ci, m->seq, VME_BUSY, "busy with a snapshot"); return; }
         if (qmp_do("cont", NULL, P_REPLY, ci, m->seq, -1, -1)) reply(ci, m->seq, VME_BUSY, "busy");
         return;
     case VM_SHUTDOWN:
@@ -7590,6 +7795,7 @@ static void handle_request(int ci, const VmMsg *m, int fd) {
         return;
     case VM_RESET:
         if (!alive || (S.state != VS_RUNNING && S.state != VS_PAUSED)) { reply(ci, m->seq, VME_WRONG_STATE, "not running"); return; }
+        if (S.snap_kind) { reply(ci, m->seq, VME_BUSY, "busy with a snapshot"); return; }
         if (qmp_do("system_reset", NULL, P_REPLY, ci, m->seq, -1, -1)) reply(ci, m->seq, VME_BUSY, "busy");
         return;
     case VM_DISPLAY: {
@@ -8136,7 +8342,15 @@ static void on_qmp_event(const JVal *root) {
         }
     } else if (!strcmp(ev, "JOB_STATUS_CHANGE")) {
         const char *id = data ? json_str(data, "id") : NULL, *st = data ? json_str(data, "status") : NULL;
-        if (id && st && !strcmp(id, "snap") && !strcmp(st, "concluded") && S.snap_kind) qmp_do("query-jobs", NULL, P_JOBQ, -1, 0, -1, -1);
+        if (id && st && !strcmp(id, "snap") && !strcmp(st, "concluded")) {
+            if (S.snap_kind && S.snap_step == SS_JOB) { if (!qmp_do("query-jobs", NULL, P_JOBQ, -1, (uint32_t)S.snap_gen, -1, -1)) S.snap_q = 1; }
+            else if (S.snap_ghost && !S.snap_kind) {
+                /* the one QEMU hadn't begun: what it left on the disks is the next start's */
+                vlog("snapshot: the job QEMU hadn't begun has ended");
+                S.snap_ghost = 0;
+                qmp_do("job-dismiss", "{\"id\":\"snap\"}", P_IGNORE, -1, 0, -1, -1);
+            }
+        }
     } else if (!strcmp(ev, "MIGRATION")) {
         const char *st = data ? json_str(data, "status") : NULL;
         if (!st) return;
@@ -8231,7 +8445,7 @@ static void on_qmp_reply(const JVal *root, int ok) {
             snap_end(0, desc);
         }
         break;
-    case P_JOBQ: if (S.snap_kind) snap_concluded(root, ok); break;
+    case P_JOBQ: if (S.snap_kind && p.seq == (uint32_t)S.snap_gen) snap_concluded(root, ok); break;
     case P_NET: break;                                  /* the old backend may already be gone */
     case P_USB_ADD: case P_USB_DEL: usb_reply(p.kind, p.client, p.seq, ok, desc); break;
     case P_PINQ: pin_reply(ok ? json_get(root, "return") : NULL, ok, desc); break;
@@ -8245,7 +8459,7 @@ static void on_qmp_reply(const JVal *root, int ok) {
     case P_NET_ADD: if (!ok && !S.net_err[0]) snprintf(S.net_err, sizeof S.net_err, "%s", desc); break;
     case P_NET_LAST: net_attached(ok, desc); break;
     case P_XNIC: if (!ok) vlog("network: an extra card's passt wasn't taken: %s", desc); break;
-    case P_SNAPSIZE: if (S.snap_kind == VSN_TAKE) snap_taken(root); break;
+    case P_SNAPSIZE: if (S.snap_kind == VSN_TAKE && S.snap_step == SS_SIZE) snap_taken(root); break;
     case P_RESUME: if (!ok && !S.resume_err[0]) { snprintf(S.resume_err, sizeof S.resume_err, "%s", desc); kill(S.qemu, SIGKILL); S.killed = 1; } break;
     case P_MIGQ: {
         const JVal *ram = json_get(json_get(root, "return"), "ram");
@@ -8370,8 +8584,15 @@ static void qemu_exited(int status) {
     int st = VS_STOPPED, why = VR_POWEROFF, code = 0;
     char d[160] = "";
     long oom = read_oom_kills();
+    if (S.snap_hung && S.loadvm[0]) { S.loadvm[0] = 0; fail_start("QEMU stopped answering while it loaded the snapshot"); }
     if (S.reason == VR_START_FAILED) { st = VS_CRASHED; why = VR_START_FAILED; code = WIFEXITED(status) ? WEXITSTATUS(status) : WTERMSIG(status); snprintf(d, sizeof d, "%s", S.detail); }
     else if (S.suspended) why = VR_SUSPENDED;
+    else if (S.snap_hung) {
+        /* our own doing (snap_give_up): a machine that ran starts again, as after a restart the guest asked for */
+        why = S.snap_hung == 2 ? VR_GUEST_RESET : VR_FORCED;
+        code = SIGKILL;
+        snprintf(d, sizeof d, "QEMU stopped answering while %s: it was ended%s", snap_doing(), S.snap_hung == 2 ? ", and the machine starts again" : "");
+    }
     else if (S.resuming && !S.resumed) {
         /* the saved state is still there (removed only once loaded): try again, or discard it */
         st = VS_CRASHED; why = VR_RESUME_FAILED; code = WIFEXITED(status) ? WEXITSTATUS(status) : WTERMSIG(status);
@@ -8419,6 +8640,14 @@ static void qemu_exited(int status) {
         else if (S.sc_blocked[0] && code == SIGKILL) { st = VS_CRASHED; why = VR_QEMU_SIGNAL; snprintf(d, sizeof d, "%.150s", S.sc_blocked); }
         else if (oom > S.oom0) { st = VS_CRASHED; why = VR_OUT_OF_MEMORY; snprintf(d, sizeof d, "the machine went over its memory limit (%ld MB)", vm_mem_limit_mb(&S.m)); }
         else { st = VS_CRASHED; why = VR_QEMU_SIGNAL; snprintf(d, sizeof d, "QEMU died from signal %d (%s)", code, strsignal(code)); }
+    }
+    if (S.snap_kind) {
+        /* operation.json stays: the next start finishes going back or takes the half-made snapshot away */
+        static const char *const why3[] = { "", "QEMU stopped answering while it took the snapshot: it was ended. The snapshot wasn't taken; the disks and the earlier snapshots are whole",
+                                            "QEMU stopped answering while it went back to the snapshot: it was ended, and the machine's next start is from the snapshot",
+                                            "QEMU stopped answering while it deleted the snapshot: it was ended. The next start finishes deleting it; the disks and the other snapshots are whole" };
+        S.snap_run = 0;
+        snap_end(0, S.snap_hung ? why3[S.snap_kind] : "the machine stopped before it was done");
     }
     if (S.suspending) { if (S.susp_fd >= 0) close(S.susp_fd); S.susp_fd = -1; suspend_cleanup_tmp(); vm_op_end(S.dir); S.suspending = 0; reply(S.susp_client, S.susp_seq, VME_QMP, "QEMU stopped while saving"); }
     if (S.passt > 0) kill(S.passt, SIGTERM);
@@ -8584,6 +8813,9 @@ static void reap(void) {
             vlog("venus: the render server ended (%d)", code);
             S.vs_pid = S.vs_waiter = 0;
             if (S.vs_pidfd >= 0) { close(S.vs_pidfd); S.vs_pidfd = -1; }
+        } else if (p == S.snap_probe) {
+            S.snap_probe = 0;
+            S.snap_probed++;            /* the disk answers */
         } else if (p == S.passt) {
             vlog("passt: exited (%s %d)", WIFEXITED(status) ? "status" : "signal", WIFEXITED(status) ? WEXITSTATUS(status) : WTERMSIG(status));
             S.passt = 0;
@@ -8765,6 +8997,7 @@ static void loop(void) {
         if (S.qga_fd >= 0 && S.ag_next && (next < 0 || S.ag_next < next)) next = S.ag_next;
         if (S.kill_deadline && (next < 0 || S.kill_deadline < next)) next = S.kill_deadline;
         if (S.win_key_at && (next < 0 || S.win_key_at < next)) next = S.win_key_at;
+        if (S.snap_next && (next < 0 || S.snap_next < next)) next = S.snap_next;
         if (S.pwr_at && (next < 0 || S.pwr_at < next)) next = S.pwr_at;
         if (S.sess_on && (next < 0 || S.sess_at < next)) next = S.sess_at;
         if (S.cpu_at && (next < 0 || S.cpu_at < next)) next = S.cpu_at;
@@ -8804,6 +9037,7 @@ static void loop(void) {
         open_tick(now);
         wi_tick(now);
         host_stop_tick(now);
+        snap_tick(now);
         wd_tick(now);
         vgpu_memlock_tick(now);
         if (S.shut_deadline && now >= S.shut_deadline) {
@@ -9096,7 +9330,10 @@ static int ops_recover(const char *dir, int at_start) {
             for (int k = 0; !bad && k < nd; k++) bad = qimg_snap(dir, disks[k], "-a", o.tag, err, sizeof err);
             if (bad) { vlog("recovery: going back to %s couldn't be finished: %s", o.tag, err); return 0; }   /* kept for the next try */
             discard_state(dir);
-            snprintf(what, sizeof what, "going back to a snapshot was finished on the disks; the machine starts as after a power cut");
+            /* QEMU hung going back while the machine ran (snap_give_up): it goes on from the snapshot, memory too */
+            if (at_start && !strcmp(o.a, "hung") && list[i].memory && !S.loadvm[0]) snprintf(S.loadvm, sizeof S.loadvm, "%.32s", o.tag);
+            snprintf(what, sizeof what, S.loadvm[0] ? "going back to a snapshot is finished: the machine starts from it"
+                                                   : "going back to a snapshot was finished on the disks; the machine starts as after a power cut");
         } else snprintf(what, sizeof what, "an unknown operation \"%.40s\" was dropped", o.op);
         for (int k = 0; k < nd; k++) qimg_repair_leaks(dir, disks[k]);
     } else snprintf(what, sizeof what, "an unknown operation \"%.40s\" was dropped", o.op);
@@ -9122,7 +9359,7 @@ static int cmd_start(const char *dir, int argc, char **argv) {
     memset(&S, 0, sizeof S);
     S.listen_fd = S.serial_fd = S.serial_log = S.qemu_err = S.passt_err = S.sig_fd = S.lock_fd = S.memev_fd = S.notify_fd = S.susp_fd = S.console_fd = S.qga_fd = S.lag_fd = S.fx.fd = S.sh_fd = S.gt_fd = S.rx_fd = S.rx_hpipe = -1;
     for (int i = 0; i < VM_EXTRA_NICS; i++) S.xnic_err[i] = -1;
-    S.keeper_fd = S.passt_pidfd = S.tpm_q = S.xfer_dfd = S.fx_cpipe = S.fx_stagefd = S.sess_fd = S.sc_fd = S.key_fd = S.key_w = S.fw_fd = S.render_fd = S.render_qfd = S.vs_pidfd = S.vs_fd = S.vs_qemu_end = S.vs_qfd = S.vs_err = S.vfs_squash = -1;
+    S.qstat_fd = S.keeper_fd = S.passt_pidfd = S.tpm_q = S.xfer_dfd = S.fx_cpipe = S.fx_stagefd = S.sess_fd = S.sc_fd = S.key_fd = S.key_w = S.fw_fd = S.render_fd = S.render_qfd = S.vs_pidfd = S.vs_fd = S.vs_qemu_end = S.vs_qfd = S.vs_err = S.vfs_squash = -1;
     for (int i = 0; i < 2 + VM_DATA_DISKS; i++) S.sess_fds[i] = -1;
     S.qmp.fd = -1;
     S.net_unix_fd = -1;
@@ -10158,9 +10395,43 @@ out:
     return rc;
 }
 
+/* QEMU hung over the snapshot and was ended while the machine ran: it runs again. Its window starts it by itself
+ * (restartsAgain, 300 ms after it stops); a machine without one is started here, headless as it was. */
+static void snap_start_again(const char *dir) {
+    long long t0 = now_ms(), free_at = 0;
+    while (now_ms() - t0 < 30000) {
+        int l = open_lock(dir);
+        if (l == -2) { if (free_at) return; }               /* started again: its window's doing */
+        else if (l >= 0) {
+            close(l);
+            if (!free_at) free_at = now_ms();
+            if (now_ms() - free_at >= 5000) break;
+        }
+        poll(NULL, 0, 200);
+    }
+    if (!free_at) { fprintf(stderr, "lord-vm: the machine hasn't stopped yet: start it by hand\n"); return; }
+    /* an encrypted machine's key goes only to its own QEMU, swtpm and qemu-img: its window has it, this doesn't pass it on */
+    if (key_have()) { fprintf(stderr, "lord-vm: the machine is encrypted: start it with its key\n"); return; }
+    pid_t c = fork();
+    if (!c) {
+        /* nobody's pipes: who runs this waits for them to close */
+        int null = open("/dev/null", O_RDWR | O_CLOEXEC);
+        for (int i = 0; i < 3; i++) if (null < 0 || dup2(null, i) < 0) _exit(126);
+        syscall(SYS_close_range, 3, ~0u, 0);
+        char *a[] = { "lord-vm", "--start", (char *)dir, "--detach", NULL };
+        execv("/proc/self/exe", a);
+        _exit(127);
+    }
+    int st = 0;
+    if (c < 0 || waitpid(c, &st, 0) != c || !WIFEXITED(st) || WEXITSTATUS(st)) fprintf(stderr, "lord-vm: the machine couldn't be started again: see its log\n");
+}
+
 /* --snapshot DIR take NAME [TAG] | revert TAG | delete TAG | list: under the lock when the machine is off (qemu-img,
  * jailed), through its socket when it runs (VM_SNAPSHOT, waiting for the job). Prints JSON. Exit 4: going back to a
- * snapshot with memory needs a start (lord-vm --start DIR --loadvm TAG). */
+ * snapshot with memory needs a start (lord-vm --start DIR --loadvm TAG). Exit 5: QEMU hung over it and was ended (the
+ * disks and the earlier snapshots are whole; a machine that ran is started again; going back is finished by that start).
+ * Exit 6: QEMU never began it and the machine goes on as it was. While it works, a line on stderr every few seconds:
+ * "progress working|still|disk SECONDS STILL" (still: nothing moved for STILL s; disk: this computer's disk is busy). */
 static int cmd_snapshot(const char *dir, int argc, char **argv) {
     if (argc < 1) { fprintf(stderr, "lord-vm: --snapshot DIR take NAME [TAG] | revert TAG | delete TAG | list\n"); return 2; }
     const char *what = argv[0];
@@ -10194,24 +10465,43 @@ static int cmd_snapshot(const char *dir, int argc, char **argv) {
         /* running: the machine's own lord-vm does it */
         int fd = connect_machine(&m);
         if (fd < 0) { fprintf(stderr, "lord-vm: the machine runs but its socket can't be reached\n"); return 1; }
+        /* the machine's own lord-vm may write in its folder but not make one there (its Landlock): the first snapshot's
+         * settings had nowhere to go */
+        if (kind == VSN_TAKE) { char sd[PATH_MAX + 16]; snprintf(sd, sizeof sd, "%s/snapshots", real); mkdir(sd, 0700); }
         char text[VM_TEXT_MAX];
         snprintf(text, sizeof text, "%s%s%s", tag, kind == VSN_TAKE ? "\t" : "", kind == VSN_TAKE ? name : "");
         VmMsg q = vm_msg(VM_SNAPSHOT, 9, kind, 0, 0, 0, text);
         if (vm_send(fd, &q, -1)) { close(fd); fprintf(stderr, "lord-vm: can't talk to the machine\n"); return 1; }
+        /* lord-vm watches the work and says every few seconds that it goes on (VM_JOB); one that says nothing for a
+         * minute is gone. One of before the update says nothing at all: as long as ever for it */
         long long end = now_ms() + 30 * 60 * 1000;
-        int rc = 1;
+        int rc = 1, again = 0;
         for (;;) {
             VmMsg r;
             long long left = end - now_ms();
             int g = left > 0 ? wait_msg(fd, &r, (int)left) : 0;
             if (g <= 0) { fprintf(stderr, "lord-vm: no answer from the machine\n"); break; }
+            if (r.type == VM_JOB && r.b == VJS_RUNNING && (r.a == VJ_SNAPSHOT || r.a == VJ_REVERT || r.a == VJ_DELETE)) {
+                char w[16];
+                int sec, still;
+                if (sscanf(r.text, "%15[a-z] %d %d", w, &sec, &still) == 3) {
+                    end = now_ms() + 60 * 1000;
+                    fprintf(stderr, "progress %s %d %d\n", w, sec, still);
+                }
+                continue;
+            }
             if (r.type == VM_REPLY && r.seq == 9) {
                 if (r.a == VME_OK) { printf("{\"ok\":true,\"tag\":\"%s\",\"running\":true}\n", tag); rc = 0; }
-                else { fprintf(stderr, "lord-vm: %s\n", r.text); rc = r.a == VME_WRONG_STATE ? 4 : 1; }
+                else {
+                    fprintf(stderr, "lord-vm: %s\n", r.text);
+                    again = r.a == VME_HUNG && r.b == 1;
+                    rc = r.a == VME_WRONG_STATE ? 4 : r.a == VME_HUNG ? 5 : r.a == VME_NOT_BEGUN ? 6 : 1;
+                }
                 break;
             }
         }
         close(fd);
+        if (again) snap_start_again(real);
         return rc;
     }
     if (lock < 0) { fprintf(stderr, "lord-vm: can't take the machine's lock\n"); return 1; }
