@@ -22,6 +22,7 @@
 #include "deb.h"
 #include "../errcode.h"
 
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -61,6 +62,7 @@ typedef struct {
     Ref *prov, *rdep, *conf;            /* from what's installed: provides, depends on, conflicts with */
     int nprov, nrdep, nconf;
     int budget, may_remove;
+    char *floor;                        /* the search stops when the stack gets here (stack_floor) */
     int ma;                             /* multiarch in play: a foreign package is installed or indexed */
     int pair_block;                     /* the last option gather() left out only for its other architecture, or -1 */
     const char *native;                 /* the native architecture's name */
@@ -68,6 +70,40 @@ typedef struct {
 } S;
 
 #define FSUF ":" DEB_FOREIGN_ARCH       /* the foreign architecture's key suffix */
+
+/* solve and apply_install call themselves, as deep as the packages' own alternatives and conflicts go, and those come from
+ * an index. The search stops with STACK_SPARE left of the stack of the thread it runs on, whatever its size, as it does
+ * when it has tried too many combinations. */
+#define STACK_SPARE (64 * 1024)
+static char *stack_floor(void) {
+    pthread_attr_t a;
+    void *lo = NULL;
+    size_t size = 0, guard = 0;
+    char *here = __builtin_frame_address(0);
+    if (!pthread_getattr_np(pthread_self(), &a)) {
+        if (pthread_attr_getstack(&a, &lo, &size)) lo = NULL;
+        pthread_attr_getguardsize(&a, &guard);
+        pthread_attr_destroy(&a);
+    }
+    if (!lo || (char *)lo > here) return here - STACK_SPARE;      /* not known: what any thread has */
+    /* a stack with no limit (ulimit -s unlimited): 8 MB of it */
+    if (here - (char *)lo > 8 * 1024 * 1024) return here - 8 * 1024 * 1024 + STACK_SPARE;
+    return (char *)lo + guard + STACK_SPARE;
+}
+#ifdef PLAN_STACK_TEST
+size_t plan_stack_most;                 /* tests: the deepest any search of this process went, in bytes */
+static char *stack_from;
+#endif
+static int too_deep(S *s) {
+    char *here = __builtin_frame_address(0);
+#ifdef PLAN_STACK_TEST
+    if ((size_t)(stack_from - here) > plan_stack_most) plan_stack_most = (size_t)(stack_from - here);
+#endif
+    if (here > s->floor) return 0;
+    s->budget = 0;                      /* and no other way is tried from here */
+    lerr_set(s->err, sizeof s->err, "pkg.tooManyCombinations", NULL);
+    return 1;
+}
 
 /* ---- nodes ---- */
 
@@ -581,6 +617,7 @@ static void err_base(S *s, const char *code, const Node *n) {
 }
 
 static int apply_install(S *s, int ni, long rec, const char *why) {
+    if (too_deep(s)) return 0;
     Node *n = nd(s, ni);
     if (n->remove_req) { lerr_set(s->err, sizeof s->err, "pkg.neededButRemoved", "name", n->name, NULL); return 0; }
     /* multiarch: the other architecture of this package, if the plan has it */
@@ -715,6 +752,7 @@ static void describe_missing(S *s, const Node *owner, const char *g, const char 
 }
 
 static int solve(S *s, int qpos) {
+    if (too_deep(s)) return 0;
     while (qpos < s->nq) {
         Item it = s->q[qpos++];
         Node *owner = nd(s, it.node);
@@ -907,6 +945,10 @@ int plan_make(const Idx *x, const Status *st, const char *const *install, int ni
     s.x = x;
     s.st = st;
     s.o = o;
+    s.floor = stack_floor();
+#ifdef PLAN_STACK_TEST
+    stack_from = __builtin_frame_address(0);
+#endif
     s.budget = BUDGET;
     s.may_remove = 1;                   /* the extra removals are computed and then confirmed */
     s.pair_block = -1;
@@ -976,6 +1018,7 @@ int plan_make(const Idx *x, const Status *st, const char *const *install, int ni
         s.err[0] = 0;
         s.may_remove = 1;
     }
+    s.budget = BUDGET;                  /* what an update held above used up is not what this needs */
     if (ok) ok = settle(&s);
     if (ok && o->orphans) mark_orphans(&s);
     if (ok) ok = pairs_ok(&s);

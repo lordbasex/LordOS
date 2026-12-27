@@ -515,11 +515,11 @@ PKG_SRC := src/pkg/crypto.c src/pkg/pgp.c src/pkg/xz.c src/pkg/deb.c src/pkg/idx
 PKG_SRC += src/pkg/grubmeta.c src/pkg/efifallback.c
 build/pkg-test: tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o src/admin.h $(wildcard src/pkg/*.h)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o -lm
+	$(CC) $(CPPFLAGS) -DPLAN_STACK_TEST $(CFLAGS) $(WARN) -std=c11 -o $@ tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o -lm
 # (#462) the same tests under AddressSanitizer: the index builder once read freed memory (idx.c, Provides)
 build/pkg-asan-test: tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o src/admin.h $(wildcard src/pkg/*.h)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address $(WARN) -std=c11 -o $@ tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o -lm
+	$(CC) $(CPPFLAGS) -DPLAN_STACK_TEST $(CFLAGS) -fsanitize=address $(WARN) -std=c11 -o $@ tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o -lm
 # (0.8.8.9) LordOS's initial preferences for the Chromium-based browsers from the Store (src/pkg/browserprefs.c).
 # lord-browser-prefs: the root tool only migration 009 runs, built from browserprefs.c and json.c alone (libc)
 all: build/lord-browser-prefs

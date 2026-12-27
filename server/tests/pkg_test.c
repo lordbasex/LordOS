@@ -607,6 +607,72 @@ static void test_held(const char *dir) {
 }
 
 
+/* The search calls itself as deep as an index's alternatives (solve) and "Breaks, so upgraded too" chains
+ * (apply_install, fix_clash) go. On a thread with a small stack, a chain longer than it holds is "too many
+ * combinations", never a crash; with a stack for it, the same chain is planned; and an update held for it leaves the
+ * others. Under build/pkg-asan-test too, whose frames are bigger. */
+#define CHAIN 3000
+extern size_t plan_stack_most;
+typedef struct { const Idx *x; const Status *st; const char *install; PlanOpts o; Plan p; Upgrade *u; int n, list; } Deep;
+static void *deep_run(void *a) {
+    Deep *d = a;
+    if (d->list) upgrades_list(d->x, d->st, &d->u, &d->n);
+    else plan_make(d->x, d->st, &d->install, d->install ? 1 : 0, NULL, 0, &d->o, &d->p);
+    return NULL;
+}
+static size_t deep_on(Deep *d, size_t stack) {
+    pthread_attr_t at;
+    pthread_t t;
+    pthread_attr_init(&at);
+    pthread_attr_setstacksize(&at, stack);
+    plan_stack_most = 0;
+    CHECK(!pthread_create(&t, &at, deep_run, d), "deep: a thread of %zu KB", stack / 1024);
+    pthread_join(t, NULL);
+    pthread_attr_destroy(&at);
+    return plan_stack_most;
+}
+static void test_deep(const char *dir) {
+    char *repo = malloc(CHAIN * 700), *have = malloc(CHAIN * 200), *w = repo, *h = have;
+    if (!repo || !have) { CHECK(0, "deep: memory"); return; }
+    /* a0 needs a1 or b1, a1 needs a2 or b2… (every bN a leaf); c0 2 breaks the older c1, whose update breaks the older c2… */
+    for (int i = 0; i < CHAIN; i++) {
+        w += sprintf(w, "Package: a%d\nVersion: 1\nArchitecture: all\n", i);
+        if (i + 1 < CHAIN) w += sprintf(w, "Depends: a%d | b%d\n", i + 1, i + 1);
+        w += sprintf(w, "Filename: a\nSize: 9\nSHA256: " HZ "\n\nPackage: b%d\nVersion: 1\nArchitecture: all\nFilename: b\nSize: 9\nSHA256: " HZ "\n\n", i);
+        w += sprintf(w, "Package: c%d\nVersion: 2\nArchitecture: all\nBreaks: c%d (<< 2)\nFilename: c\nSize: 9\nSHA256: " HZ "\n\n", i, i + 1);
+        h += sprintf(h, "Package: c%d\nStatus: install ok installed\nVersion: 1\nArchitecture: all\nDescription: c\n\n", i);
+    }
+    w += sprintf(w, "Package: other\nVersion: 2\nArchitecture: all\nFilename: o\nSize: 9\nSHA256: " HZ "\n\n");
+    h += sprintf(h, "Package: other\nStatus: install ok installed\nVersion: 1\nArchitecture: all\nDescription: o\n\n");
+    Idx x = ai_index(dir, "deep", repo, 3 * CHAIN + 1);
+    Status st;
+    ai_status(dir, &st, "deepst", have, CHAIN + 1);
+    static const char *const TOP[] = { "a0", "c0" };
+    for (int i = 0; i < 2; i++) {
+        Deep d = { .x = &x, .st = &st, .install = TOP[i] };
+        size_t used = deep_on(&d, 256 * 1024);
+        CHECK(!d.p.ok && strstr(d.p.err, "pkg.tooManyCombinations"), "deep: %s with 256 KB: %s", TOP[i], d.p.err);
+        CHECK(used < 256 * 1024, "deep: %s used %zu KB", TOP[i], used / 1024);
+        plan_free(&d.p);
+        d = (Deep){ .x = &x, .st = &st, .install = TOP[i] };
+        used = deep_on(&d, 256u * 1024 * 1024);
+        CHECK(used <= 8u * 1024 * 1024, "deep: %s with 256 MB takes 8 MB at most: %zu KB", TOP[i], used / 1024);
+        CHECK(d.p.ok ? d.p.n == CHAIN : !!strstr(d.p.err, "pkg.tooManyCombinations"), "deep: %s with 256 MB: %d changes, %s", TOP[i], d.p.n, d.p.err);
+        printf("deep %s: %d levels, %zu KB, %s\n", TOP[i], CHAIN, used / 1024, d.p.ok ? "planned" : "too many combinations");
+        plan_free(&d.p);
+    }
+    Deep d = { .x = &x, .st = &st, .list = 1 };
+    deep_on(&d, 256 * 1024);
+    int other = 0;
+    for (int i = 0; i < d.n; i++) if (!strcmp(d.u[i].p->name, "other")) other = !d.u[i].held;
+    CHECK(d.n == CHAIN + 1 && other, "deep: the updates are listed, and the one outside the chain is offered (%d)", d.n);
+    free(d.u);
+    status_free(&st);
+    idx_close(&x);
+    free(repo);
+    free(have);
+}
+
 /* (0.8.8.9) lordos and lordos-web (tools/iso/mkdeb.sh, mkdeb-web.sh): lordos "Breaks: lordos-web (<< its version)" and
  * lordos-web "Depends: lordos (= its version)". Updating lordos alone, or Update all, brings lordos-web with it,
  * and in the one dpkg run lordos-web comes first: dpkg checks a Breaks when it unpacks, against what's installed
@@ -1647,6 +1713,7 @@ int main(int argc, char **argv) {
     test_lordos_web(dir);
     test_android_image(dir);
     test_held(dir);
+    test_deep(dir);
     test_pins(dir);
     test_dpkg_owner(dir);
     test_progline();

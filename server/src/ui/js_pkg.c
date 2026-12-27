@@ -338,11 +338,13 @@ static JSValue f_upgrades(JSContext *c, JSValueConst this_val, int argc, JSValue
     return arr;
 }
 
-/* upgradeCountAsync() -> req: how many updates can be installed (upgrades() without the held ones), counted on an
+/* upgradeCountAsync() -> req: how many installed packages have a newer candidate (upgrades().length), counted on an
  * fsasync.c worker with its own index and dpkg status (nothing of this file's X/ST is touched there), answered as
  * __lordFsReply(req, { count }). The crown menu's Store item and the Updates widget (sdk/appcontrol.js storeUpdates):
  * upgrades() on this thread opened the index and dpkg's status and resolved every package, 650 ms on the Raspberry
- * Pi (QA 0.8.9.6.2). arg: the native architecture, read here (pkg_native_arch caches it without a lock). */
+ * Pi (QA 0.8.9.6.2). arg: the native architecture, read here (pkg_native_arch caches it without a lock).
+ * (#674) An update held back is counted here: finding that out takes the resolver, which is recursive and never runs on
+ * these workers (256 KB of stack, shared with saves). The Store and Settings, which list them, leave it out. */
 static char *upgrade_count_job(const char *arch) {
     Idx x;
     Status st;
@@ -350,12 +352,11 @@ static char *upgrade_count_job(const char *arch) {
     long n = -1;
     if (!idx_open(&x, PKG_DIR)) {
         if (!status_load(&st, DPKG_STATUS, arch)) {
-            Upgrade *u;
-            int nu;
-            if (!upgrades_list(&x, &st, &u, &nu)) {
-                n = 0;
-                for (int i = 0; i < nu; i++) if (!u[i].held) n++;
-                free(u);
+            n = 0;
+            for (int i = 0; i < st.n; i++) {
+                const StPkg *p = &st.p[i];
+                long cand = pkg_candidate(&x, p->key, strlen(p->key), p);
+                if (cand >= 0 && ver_cmp(idx_s(&x, x.pkg[cand].version), p->version) > 0) n++;
             }
         }
         status_free(&st);
