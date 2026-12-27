@@ -32,7 +32,9 @@
   const find = (pick) => (sdk.windows.get() || []).find(pick);
   const frameOf = (w) => { const f = sdk.wm.frame(w); return `${Math.round(f.x)},${Math.round(f.y)},${Math.round(f.w)},${Math.round(f.h)}`; };
   // the bar is on screen when its search glyph is laid out inside the top 28 px
-  const barY = () => { const ys = textIds('⌕').map((id) => Math.round(box(id)[1])).filter((y) => y >= 0 && y < 28); return ys.length ? ys[0] : null; };
+  // the bar's magnifiers, drawn (sdk/controls.jsx SearchGlyph, #589): the box that holds the handle, 6.4 × 1.7
+  const searchGlyphs = () => [...P.styles].filter(([id, s]) => s.width === 6.4 && s.height === 1.7 && box(id)).map(([id]) => P.parent.get(id));
+  const barY = () => { const ys = searchGlyphs().map((id) => Math.round(box(id)[1])).filter((y) => y >= 0 && y < 28); return ys.length ? ys[0] : null; };
   const barShown = () => barY() !== null;
   const set = (k, v) => sdk.settings.set(k === 'autohide' ? sdk.barHidePatch(sdk.settings.get(), v ? 'maximized' : 'never') : sdk.menuBarPatch(sdk.settings.get(), k, v));
   const down = (x, y) => ev('down', 0, x, y), up = (x, y) => ev('up', 0, x, y);
@@ -220,7 +222,7 @@
       step('Overview closed: the bar hides again', !barShown());
       // 11. a see-through bar revealed over the window (#313)
       // the bar's own fill: the node the search glyph hangs from that has a background the width of the display
-      const barFill = () => { for (let n = textIds('⌕')[0]; n; n = P.parent.get(n)) { const st = P.styles.get(n), b = box(n); if (st && st.backgroundColor && b && b[2] >= W() - 2) return String(st.backgroundColor); } return ''; };
+      const barFill = () => { for (let n = searchGlyphs()[0]; n; n = P.parent.get(n)) { const st = P.styles.get(n), b = box(n); if (st && st.backgroundColor && b && b[2] >= W() - 2) return String(st.backgroundColor); } return ''; };
       pointer(W() / 2, 0); await sleep(900);
       const usual = barFill();
       pointer(W() / 2, H() / 2); await sleep(1300);

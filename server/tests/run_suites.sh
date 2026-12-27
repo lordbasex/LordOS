@@ -235,6 +235,7 @@ EOF
     run "sound-test" build/sound-test
     # lordos-issue's parsers of untrusted text (packaging/bin/lordos-issue): the WAYLAND_DEBUG scrubbing, the programs on the
     # Wayland and X11 sockets, lordos-testbench --globals' summary, --app with a fake program (tests/data/lordos-issue)
+    run "session-keep-test (lordos-keep@.service and its PAM file, as approved)" bash tests/session_keep_test.sh
     run "lordos-issue-test (WAYLAND_DEBUG scrubbing, connected programs, --app)" sh tests/lordos_issue_test.sh
     # WebAssembly modules: built by tests/wasm/build.sh (*.wasm is not committed)
     if [ -f tests/wasm/demo.wasm ] && [ -f tests/wasm/api.wasm ] || { have clang && have wasm-ld && have wat2wasm && sh tests/wasm/build.sh >"$T/out" 2>&1; }; then
@@ -260,6 +261,9 @@ EOF
     # (0.8.8.9) lordos + lordos-web updated together: the engine's dpkg order against a real dpkg in a throwaway root
     if have dpkg && have dpkg-deb; then run "pkg-breaks-dpkg-test (lordos + lordos-web, dpkg --root)" sh tests/pkg_breaks_dpkg_test.sh
     else skip "pkg-breaks-dpkg-test" "dpkg and dpkg-deb"; fi
+    # the key a Raspberry Pi image trusts for apt is exactly the expected one (tools/release/pgp-one-key.sh)
+    if have gpg; then run "pgp-one-key (tests/pgp_one_key_test.sh)" sh tests/pgp_one_key_test.sh
+    else skip "pgp-one-key" "gpg"; fi
     run "fsops-test" build/fsops-test
     # Mail's Microsoft sign-in: lord-oauthcb's request parser (cases + fuzz) and the binary over loopback
     run "oauthcb-test (lord-oauthcb parser, fuzz, loopback end to end)" build/oauthcb-test
@@ -273,6 +277,9 @@ EOF
     if have dbus-run-session; then run "webalive-test (a web app that hangs is started again, over a private bus)" dbus-run-session -- build/webalive-test
     else skip "webalive-test" "dbus-run-session"; fi
     run "fsasync-test" build/fsasync-test
+    run "fssave-test (a save on a slow disk, ASan)" build/fssave-test
+    if have setarch; then run "fssave-test (TSan)" setarch -R build/fssave-tsan; else skip "fssave-test (TSan)" "setarch"; fi
+    if have node; then run "saves-model-test (what waits for a file being written; the editor)" node tests/saves_model_test.mjs; fi
     run "fssearch-test" build/fssearch-test
     run "netcache-test" build/netcache-test
     run "droidshare-test" build/droidshare-test
@@ -1013,6 +1020,7 @@ EOF
     if have node; then run "mail-guide-model-test (sdk/mailguidemodel.js)" node tests/mail_guide_model_test.mjs; fi
     if have node; then run "mail-name-model-test (sdk/mailnamemodel.js)" node tests/mail_name_model_test.mjs; fi
     if have node; then run "mail-services-model-test (sdk/mailservicesmodel.js, #241)" node tests/mail_services_model_test.mjs; fi
+    if have node; then run "mail-care-model-test (apps/mail/caremodel.js, #449)" node tests/mail_care_model_test.mjs; fi
     if have node; then run "mail-rich-model-test (apps/mail/richmodel.js)" node tests/mail_rich_model_test.mjs; fi
     if have node; then run "mail-ribbon-options-test (apps/mail/ribbon/optionsmodel.js, the compose ribbon's options)" node tests/mail_ribbon_options_test.mjs; fi
     if have node; then run "mail-richdoc-test (apps/mail/richdoc.js)" node tests/mail_richdoc_test.mjs; fi
@@ -1058,6 +1066,11 @@ EOF
     # where the reading-aloud player goes and how its wave moves (docs/VOICE.md)
     if have node; then run "voiceplayer-model-test (sdk/voiceplayermodel.js)" node tests/voiceplayer_model_test.mjs; fi
     if have node; then run "voicecatalog-test (sdk/voicecatalog.js)" node tests/voicecatalog_test.mjs; fi
+    if have node; then
+        run "usehistory-test (what Search remembers, the switch for recent apps; #638)" node tests/usehistory_test.mjs
+        run "firewallnotice-test (firewall rules saved and not in force; #636)" node tests/firewallnotice_test.mjs
+    fi
+    run "rpi-kernel-check-test (a release image for the Raspberry Pi 5 needs LordOS's kernel; #636)" sh tests/rpi_kernel_check_test.sh
     if have node; then run "voicerec-model-test (sdk/voicerecmodel.js)" node tests/voicerec_model_test.mjs; fi
     if have node; then run "vm-catalog-test (apps/machines/catalog.js)" node tests/vm_catalog_test.mjs; fi
     if have node; then run "vm-windows-test (apps/machines/windows.js)" node tests/vm_windows_test.mjs; fi
@@ -1235,6 +1248,9 @@ EOF
     # the LordOS Imager's shared logic (apps/imager/core) and its first-run files checked by the C parser
     if have node; then run "imager-core-test (apps/imager/core)" node tests/imager_core_test.mjs
     else skip "imager-core-test" "node"; fi
+    # the desktop Imager's window: apps/imager against desktop/imager/web/sdk.jsx, as build-web.mjs builds it
+    if have node && [ -d ../node_modules/esbuild ]; then run "imager-desktop-test (apps/imager over desktop/imager/web)" node tests/imager_desktop_test.mjs
+    else skip "imager-desktop-test" "node and the repository's node_modules (npm install)"; fi
     # the overlay scroll bar's model (sdk/scrollbar.js): geometry, thumb hit-test and drag, fade timing
     if have node; then run "scrollbar-model-test (sdk/scrollbar.js)" node tests/scrollbar_model_test.mjs
     else skip "scrollbar-model-test" "node"; fi
@@ -1295,6 +1311,12 @@ EOF
     # the column view: what is picked in a deeper column is selected, Select All takes its column (apps/files/colview.js, GitHub #100, #170)
     if have node; then run "files-colview-test (apps/files/colview.js)" node tests/files_colview_test.mjs
     else skip "files-colview-test" "node"; fi
+    # what the arrows, Shift, Home, End and Shift + click select over the rows shown, an unfolded folder's too (apps/files/selmodel.js, GitHub #600)
+    if have node; then run "files-selection-test (apps/files/selmodel.js)" node tests/files_selection_test.mjs
+    else skip "files-selection-test" "node"; fi
+    # Files' Refresh: what it asks for, a Cloud account's folders of the provider first, and when it is done (apps/files/refresh.js, GitHub #602)
+    if have node; then run "files-refresh-test (apps/files/refresh.js)" node tests/files_refresh_test.mjs
+    else skip "files-refresh-test" "node"; fi
     # the rubber band: the rectangle, which cards and rows it touches, Shift and Ctrl, autoscroll, right to left, one update per frame (apps/files/marquee.js, GitHub #233)
     if have node; then run "files-marquee-test (apps/files/marquee.js)" node tests/files_marquee_test.mjs
     else skip "files-marquee-test" "node"; fi
@@ -1468,6 +1490,8 @@ EOF
         run "screenshots-overlay-close-scene (apps/screenshots/index.jsx)" node tests/textfield_menu_test.mjs screenshots_overlay_close_scene.mjs
         # the Screenshots toolbar: modes, the primary button, the Options menu and its choices saved in settings
         run "screenshots-toolbar-scene (apps/screenshots/toolbar.jsx)" node tests/textfield_menu_test.mjs screenshots_toolbar_scene.mjs
+        run "display-off-scene (apps/settings/Displays.jsx, sdk/hardware.jsx setDisplayOn: one display off, 15 s to keep it, #406)" node tests/textfield_menu_test.mjs display_off_scene.mjs
+        run "screenshots-keys-scene (apps/screenshots/index.jsx: whose keys while the toolbar shows, #554)" node tests/textfield_menu_test.mjs screenshots_keys_scene.mjs
         # (#200) Backups: Choose… for the destination (no Cloud folder) and the exclusions (inside home), typing still works
         run "backup-pickers-scene (apps/backup/index.jsx, FilePicker cloud={false})" node tests/textfield_menu_test.mjs backup_pickers_scene.mjs
         # (Mail roadmap stage 1) Mail's window over a made-up lord-maild, its Settings window, and the 10,000-message list
@@ -1491,6 +1515,8 @@ EOF
         run "mail-merge-scene (apps/mail/MailMerge.jsx, ribbon/merge.jsx: the mail merge sheet)" node tests/textfield_menu_test.mjs mail_merge_scene.mjs
         # (#231) Backups' restore browser: a file's icon isn't an empty check box, a long name ends with … on Restore
         run "backup-restore-scene (apps/backup/index.jsx, sdk Button)" node tests/textfield_menu_test.mjs backup_restore_scene.mjs
+        # an app of its own process that can't open (the session's runtime folder is gone) says why, and never runs in the desktop instead
+        run "isolated-launch-scene (sdk/isolatedlaunch.js)" node tests/textfield_menu_test.mjs isolated_launch_scene.mjs
     else skip "notes-editor-scene" "node and the repository's node_modules (npm install)"; fi
     # a password TextInput: the eye shows it and keeps the focus, copies nothing, hides on blur; ⇪ follows Caps Lock
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
@@ -1613,6 +1639,7 @@ EOF
     # (0.8.8.6, #58) what the bar shows: Flow's Control Center tiles, the output list, the clock's calendar
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "menubar-test (themes/default ControlCenter, NotificationCenter, MenuBars on every display, sdk/soundoutputs.js)" node tests/menubar_test.mjs
+        run "menubar-displays-scene (themes/default MenuBar on every display, its drawn magnifier, #589)" node tests/menubar_test.mjs menubar_displays_scene.mjs
     else skip "menubar-test" "node and the repository's node_modules (npm install)"; fi
     # (0.8.10) full screen in its own desktop over the real SDK stores: the strip, the count, names, restore positions,
     # the Overview, the Window menu, ❖⌃F, Esc, every way out, the setting off
@@ -1636,6 +1663,11 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "monitor-freeze-scene (sdk/lists.jsx Table sight, apps/monitor/Processes.jsx)" node tests/menubar_test.mjs monitor_freeze_scene.mjs
     else skip "monitor-freeze-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.10.5) what one refresh of Monitor changes, tab by tab: only the texts whose number changed and the charts'
+    # pictures (the whole tab was drawn again four times a second), and nothing while it is minimized
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "monitor-refresh-scene (apps/monitor/live.js, Chart.jsx, sdk/lists.jsx cells)" node tests/menubar_test.mjs monitor_refresh_scene.mjs
+    else skip "monitor-refresh-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6) Get Info's Description and Investigate with Alma: only on the click, the closed actions, Blocklist asks first
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "monitor-describe-scene (apps/monitor/Describe.jsx)" node tests/menubar_test.mjs monitor_describe_scene.mjs
@@ -1835,6 +1867,18 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-conflict-scene (apps/files/conflicts.js, dialogs.jsx)" node tests/menubar_test.mjs files_conflict_scene.mjs
     else skip "files-conflict-scene" "node and the repository's node_modules (npm install)"; fi
+    # the same in Files itself, told by what Delete sends to the Trash, in the four views, by keyboard and mouse (GitHub #600)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-selection-scene (apps/files/selmodel.js, #600)" node tests/menubar_test.mjs files_selection_scene.mjs
+    else skip "files-selection-scene" "node and the repository's node_modules (npm install)"; fi
+    # Files' Refresh in Files itself: the button, Ctrl+R and F5, the selection kept, a Cloud account asked once (GitHub #602)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-refresh-scene (apps/files/refresh.js, #602)" node tests/menubar_test.mjs files_refresh_scene.mjs
+    else skip "files-refresh-scene" "node and the repository's node_modules (npm install)"; fi
+    # a Cloud folder no longer kept: its copies are offered to be freed, never freed by themselves (GitHub #598)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-unkeep-scene (apps/files/cloud.jsx, #598)" node tests/menubar_test.mjs files_unkeep_scene.mjs
+    else skip "files-unkeep-scene" "node and the repository's node_modules (npm install)"; fi
     # Files' split view: F3, Tab between the panes, a folder opened in one pane only, F5/F6 into the other pane's folder
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-split-scene (apps/files/splitmodel.js, splitpane.jsx)" node tests/menubar_test.mjs files_split_scene.mjs
@@ -2128,6 +2172,20 @@ EOF
             ln -sf "$(cd "$(dirname "$f")" && pwd)/$(basename "$f")" "$T/fonts/$(basename "$f")"; done
         run "hb_compare.py (HarfBuzz)" python3 tests/hb_compare.py "$T/fonts" build/shape-test
     else skip "hb_compare.py" "python3 with uharfbuzz (pip install uharfbuzz) and fonts-noto-core/fonts-noto-cjk"; fi
+    # a save on a disk that takes three seconds, and a log out with a file being written (about a minute)
+    SCENE_PRELOAD=build/slowdisk-preload.so SCENE_END=40 sh tests/app_scene_headless.sh fs_slowsave_scene "$T/scene" default en dark restart >"$T/out" 2>&1
+    case $? in
+        0) ok "fs-slowsave-scene (tests/fs_slowsave_scene, headless lord-server)" ;;
+        77) skip "fs-slowsave-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
+        *) bad "fs-slowsave-scene (tests/fs_slowsave_scene, headless lord-server)" ;;
+    esac
+    # a disk that never finishes: the log out ends all the same, and the next sign-in says that a file wasn't saved
+    SLOW_DISK_MS=300000 SCENE_PRELOAD=build/slowdisk-preload.so SCENE_END=75 sh tests/app_scene_headless.sh fs_unsaved_scene "$T/scene" default en dark restart >"$T/out" 2>&1
+    case $? in
+        0) ok "fs-unsaved-scene (tests/fs_unsaved_scene, headless lord-server)" ;;
+        77) skip "fs-unsaved-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
+        *) bad "fs-unsaved-scene (tests/fs_unsaved_scene, headless lord-server)" ;;
+    esac
     # Files' slow second click that renames in place (sdk/slowclick.js), driven as a mouse in a headless lord-server, in
     # every desktop: the icon, list and column views, and the clicks that must not rename (about a minute each)
     for th in default classic workspaces; do
@@ -2166,6 +2224,13 @@ EOF
             *) bad "files-renamelayout-scene $th (tests/files_renamelayout_scene, headless lord-server)" ;;
         esac
     done
+    # (#484, #600) the arrows, Home, End and typing keep their item in sight in Files' list, icons and columns
+    SCENE_TIMEOUT=160 sh tests/app_scene_headless.sh files_keyscroll_scene "$T/scene" default >"$T/out" 2>&1
+    case $? in
+        0) ok "files-keyscroll-scene (tests/files_keyscroll_scene, headless lord-server)" ;;
+        77) skip "files-keyscroll-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
+        *) bad "files-keyscroll-scene (tests/files_keyscroll_scene, headless lord-server)" ;;
+    esac
     # (0.8.9.6.2) About's list of facts: no label cut at its start ("Pausas de más de 50 ms"), in the long languages and
     # right to left, at About's own size and in a narrow window
     for lg in es de ar fi; do
@@ -2247,6 +2312,11 @@ else run "mail kinds scenario (each request reaches its own kind of collection)"
 if ! have python3; then skip "mail trash scenario" "python3"
 elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "mail trash scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
 else run "mail trash scenario (deleting for good is the person's)" python3 -I tests/mail_fixture/trash_scenario.py; fi
+# (GitHub #449) Inbox Care by account, a sender's mail to that account's Trash and back, and what each account takes on the
+# disk (the real lord-maild against two fake_mail_servers.py on 127.0.0.1)
+if ! have python3; then skip "mail care scenario" "python3"
+elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "mail care scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
+else run "mail care scenario (one account's newsletter, to the Trash and back)" python3 -I tests/mail_fixture/care_scenario.py; fi
 # (issue #503) local calendars and reminders survive a restart when the cache key comes after lord-maild started (pim.c
 # pim_cache_unlocked; the real lord-maild, maild-cli playing a keyring that opens late, a temporary home, no network)
 if ! have python3; then skip "pim persist scenario" "python3"

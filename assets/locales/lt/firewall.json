@@ -3,6 +3,8 @@
   "status.on": "Aktyvi: lord-netperm taiko taisykles branduolyje. Domenų vardai: {dns}.",
   "status.noDaemon": "Tarnyba lord-netperm neveikia: taisyklės išsaugotos, bet netaikomos.",
   "status.noBpf": "lord-netperm šiame kompiuteryje negalėjo naudoti BPF ({error}): taisyklės išsaugotos, bet netaikomos.",
+  "notice.title": "Jūsų užkardos taisyklės netaikomos",
+  "notice.body": "LordOS nepavyko jų pritaikyti, todėl jūsų užblokuota programa gali naudotis tinklu. Priežastis nurodyta nustatymuose.",
   "dns.resolved": "iš systemd-resolved",
   "dns.packet": "iš sistemos DNS serverių atsakymų",
   "dns.none": "jokio šaltinio (domenų taisyklės netaikomos)",

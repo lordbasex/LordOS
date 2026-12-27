@@ -126,7 +126,7 @@ Ele é verificado pelo `build/hands-test` (608 verificações), pelo `hands_mode
 ## Limites honestos
 
 - **Os apps Linux não têm sandbox por padrão.** Para eles valem as regras de rede, a atribuição e as restrições que você definir; as restrições não cobrem a área de transferência, o Bluetooth através do BlueZ no barramento do sistema, o barramento do sistema em geral nem programas iniciados fora do lançador de apps.
-- **O uso de câmera e microfone por apps Linux só aparece pelo PipeWire.** Desde a 0.8.9.5 a pílula verde mostra o que eles capturam pelo PipeWire (antes não aparecia nada); um programa que abre a câmera ou a placa de som por conta própria, sem PipeWire, ainda não aparece.
+- **O uso de câmera e microfone por apps Linux só aparece pelo PipeWire.** Desde a 0.8.9.5 a pílula verde mostra o que eles capturam pelo PipeWire (antes não aparecia nada); um programa que abre a câmera ou a placa de som por conta própria, sem PipeWire, ainda não aparece. Até a 0.8.10.4, qualquer som reproduzido também abria o microfone, e a pílula não mostrava: o que ele captava ia só para o filtro de ruído do LordOS Studio, neste computador. Corrigido para a próxima versão (em desenvolvimento): ele só abre enquanto algo grava.
 - **O broker ainda não cobre tudo.** Permissões como Bluetooth ou abrir outros apps podem ser declaradas, mas não há chamada do broker para elas, então um app isolado simplesmente não consegue fazer essas coisas.
 - **A falta de um recurso do kernel enfraquece o sandbox dos apps sem alarde.** Se faltar o Landlock ou um controlador de cgroup, os apps iniciam mesmo assim, com um aviso no log. Já os ajudantes se recusam a rodar sem seccomp.
 

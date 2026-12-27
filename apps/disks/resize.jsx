@@ -274,15 +274,16 @@ export function ApplyDialog({ queue, onQueue, onClose }) {
   const allOk = results.length === ops.length && results.every((r) => r.ok);
   const failed = results.find((r) => !r.ok);
   const winCheck = ops.some((o, i) => o.fs === 'ntfs' && results[i] && results[i].ok);
+  const write = fs.useWrite();
   const save = () => {
     const meta = { when: started.current, version: (() => { try { return lordosVersion().version; } catch (e) { return ''; } })(), dry: step !== 'done', status: step === 'done' ? (allOk ? 'ok' : `failed: ${failed && (failed.code || failed.message)}`) : dryOk ? 'dry run ok' : `dry run refused: ${error && (error.code || error.message)}`, ops };
     const path = `${fs.home()}/${reportName(Date.now())}`;
-    try { fs.write(path, report(entries, meta, formatBytes)); setSaved({ ok: true, path }); } catch (e) { setSaved({ ok: false, text: e.message }); }
+    write(path, report(entries, meta, formatBytes)).then(() => setSaved({ ok: true, path }), (e) => setSaved({ ok: false, text: e.message }));
   };
   // the partition table as it was before the write (sgdisk --backup's file): on the live USB /run is gone after a restart
-  const saveBackups = () => {
+  const saveBackups = async () => {
     try {
-      for (const b of backups) fs.write(`${fs.home()}/${b.name}`, b.bytes.buffer.slice(b.bytes.byteOffset, b.bytes.byteOffset + b.bytes.length));
+      for (const b of backups) await write(`${fs.home()}/${b.name}`, b.bytes.buffer.slice(b.bytes.byteOffset, b.bytes.byteOffset + b.bytes.length));
       setSaved({ ok: true, path: backups.map((b) => `${fs.home()}/${b.name}`).join(', ') });
     } catch (e) { setSaved({ ok: false, text: e.message }); }
   };

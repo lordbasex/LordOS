@@ -3,6 +3,8 @@
   "status.on": "Aktibo: ipinapatupad ng lord-netperm ang mga patakaran sa kernel. Mga domain name: {dns}.",
   "status.noDaemon": "Hindi tumatakbo ang serbisyong lord-netperm: naka-save ang mga patakaran pero hindi ipinapatupad.",
   "status.noBpf": "Hindi magamit ng lord-netperm ang BPF sa computer na ito ({error}): naka-save ang mga patakaran pero hindi ipinapatupad.",
+  "notice.title": "Hindi ipinapatupad ang mga patakaran ng firewall mo",
+  "notice.body": "Hindi nailapat ng LordOS ang mga ito, kaya magagamit ng app na hinarangan mo ang network. Nasa Mga Setting ang dahilan.",
   "dns.resolved": "mula sa systemd-resolved",
   "dns.packet": "mula sa mga sagot ng mga DNS server ng system",
   "dns.none": "walang pinagmulan (hindi nalalapat ang mga patakaran sa domain)",

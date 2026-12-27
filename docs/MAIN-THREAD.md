@@ -47,6 +47,20 @@ At most three times until one of that display's flips completes again (then `sti
 modesets: left as it is`), and never while the displays are off after idle, which a modeset would light. A late
 event for the dropped flip completes nothing. Test: `build/kms-recover-test`.
 
+### Busy for long (0.8.10.5)
+
+A pause under 50 ms leaves no line, but sixty repaints a second of 10 ms each are two thirds of a core. So every 10 s the
+main loop looks at its thread's CPU time (`busy_watch` in `server/src/main.c`, `server/src/busywatch.h`): over 40 % of a core, one line, at most
+every five minutes, says how it was split and what asked for the repaints:
+
+```
+busy: the main thread took 72 % of a core for 10 s: JavaScript 18, layout 1, paint 48; a second: 60 frames, 59 repainting the desktop (118.2 Mpx), 0 animation frames, 0 terminal changes, 58 app changes that repaint: org.example.App 580 (its shape changed)
+```
+
+The reason after an app: `its frames` (the CPU path, where an app's picture is part of the canvas), `its shape changed` (its
+window isn't painted with the size or the geometry it has now) or `a subsurface changed`. On the GPU path an app that only
+shows a new frame repaints nothing, so an app named there is worth a look. Test: `build/busywatch-test`.
+
 ### Reading a stack
 
 The bundles are minified, so a stack names places like `theme.bundle.js:26:8524`. A source map made from the
@@ -92,6 +106,14 @@ suspended) and `appsOpen` (each native app opened alone, then two quiet steps; `
 `PERF_MARK=1` logs a line before each step, so the stall lines of `PERF_OUT` can be put under the step they happened
 in.
 
+`ticks` (0.8.10.5) is for what the main thread does by itself: the desktop alone, each tab of Monitor (its charts full, then
+behind another window and minimized) and a dozen apps, each left alone for 15 seconds after it settled. A line per scene says, per
+second, the CPU of the main thread and of the whole process (`tests/perf/cpu.mjs` reads them from `/proc`), the
+JavaScript, layout and paint time, how many runs of timers and frames took over 0.5 ms with their median, 95th percentile
+and longest, the nodes React changed and the styles, texts and properties sent to lord-server. `PERF_SCENES=monitor-cpu,store`
+picks scenes, `PERF_PROCS=300` starts that many idle processes for Monitor's lists, `PERF_SIZE` the screen's size and
+`PERF_SERVER` another build's binary (with `PERF_BUNDLE`, to compare). It takes about eight minutes.
+
 ## Rules
 
 1. **A store change re-renders every subscriber, synchronously.** `useStore` is `useSyncExternalStore`, whose
@@ -123,7 +145,8 @@ in.
    own that waits on the disk or a device and touches no shared state can run on the same workers with
    `fsasync_submit_fn` (`server/src/fsasync.h`). Anything in
    a cloud or network folder (`fs.isRemote`) goes through the Async calls or a copy job (`lord.fs.copy`), reads and
-   writes included.
+   writes included. A file whose place the person chose is saved with `fs.useWrite()` or `fs.writeAsync`, and other changes on a
+   disk that can be taken out (`fs.isSlow`) with their Async calls.
 7. **Code that runs on every settings change does nothing costly** unless its own settings changed: a subscriber to
    `settings` runs on every write anywhere (each switch, a window moved), so it compares its own part first.
 
@@ -356,12 +379,46 @@ The rule it leaves: **a mutex the main thread takes guards memory, and nobody ho
 network or the log. A lowest-priority thread makes it worse: whoever it keeps waiting inherits its place in the queue.
 `tests/backup_disk_test.c` checks that rule on every call instead of measuring time, and can be copied for another module.
 
+## Saving on a slow disk (in development, after 0.8.10.4)
+
+`lord.fs.write` and the other changes an app asks for (a new folder, a rename, the Trash) ran on the main thread. On a stick that a big copy
+is filling, the kernel makes whoever writes wait for the disk's turn, so the desktop waited too. Measured in a virtual machine
+with `tests/fs_slowdisk_vm.sh`: a removable disk held to 14 MB/s for writing and 35 MB/s for reading, a 900 MB file being copied to it, each
+call made for 12 s, and a 20 ms timer that says how long the main thread was away. Longest pause:
+
+| | exFAT, before | exFAT, after | ext4, before | ext4, after |
+|---|---|---|---|---|
+| Saving a small file | 3578 ms | 19 ms | 3904 ms | 2 ms |
+| A new folder | 2 ms | 17 ms | 1183 ms | 2 ms |
+| A rename | 4 ms | 2 ms | 3557 ms | 3 ms |
+| To the Trash | 2 ms | 2 ms | 5851 ms | 4 ms |
+| `stat`, a listing of a small folder | 4, 39 ms | (their Async forms) 4, 3 ms | 6, 14 ms | 2, 2 ms |
+
+The copy there is another program's (`OUTSIDE=1`). "Before" is the worst of a run with the disk's data in memory and one that drops
+it every 0.2 s (`COLD=1`); "after" is the same on ext4, and one run with it in memory on exFAT. LordOS's own copy keeps close behind a disk that can be taken out, and
+with it a save held the desktop 3 ms; on a disk that doesn't say it is removable, 7226 ms. (The new build on such a disk, another program copying, 40 s each: `write` 4186 ms,
+`writeAsync` 20 ms.) Emptying a 900 MB file from the Trash held it
+4372 ms, a small file read with nothing in memory 3079 ms once.
+
+These run on `fsasync.c`'s workers now, with what `lord.fs.write` gave kept (docs/FILES.md, "Saving"). The disk isn't faster: the save itself
+took up to 18 s on exFAT and 23 s on ext4, and "saved" is said then.
+
+What stays on the main thread, on purpose: an app's own small files in the home folder; an isolated app's `lord.fs` (its private folder in the
+home folder, 1 MB at most, through the broker, which answers in order); small text files read when the person opens them (`lord.fs.read`,
+above); `lord.fs.write` itself, for themes and code that needs the answer at once.
+
 ## What remains
 
+- **Creating the file that a helper then fills** (an edited picture, a recording, a mail exported, a PDF, a Passwords export) can still
+  stop the desktop on a slow disk with ext4: creating an empty file while another program copied took up to 6584 ms (132 on average, 222
+  files); on exFAT, 1 ms. About 15 places in `js_media.c`, `js_doc.c`, `js_mail.c`, `js_vault.c`, `js_cloud.c` and `js_voice.c` open it and start their
+  helper with it.
 - Opening the Store builds its first page (about 1000 nodes) in one run of about 200 ms.
 - The first `media.hwDecode` of a boot (~65 ms, once, at the session's start; "Other apps" above; 305 ms on the
   maintainer's PC, in three sign-ins of December 2026).
-- Monitor redraws its charts in JavaScript four times a second while it has the focus (about 10 % of the main
-  thread with the Overview tab shown).
+- (0.8.10.5) QuickJS's garbage collection of the whole heap stops the main thread: in a session with a heap of 117 MB it is the
+  likely cause of the lines with no JavaScript stack (994 of the 6,394 JavaScript lines of eight hours, 116 ms each in the median); not measured apart yet.
+- (0.8.10.5) The Store reads the Android apps' catalog in one run once per session: 110 to 280 ms in `lord.android.store.catalog`
+  and about 700 ms of `adaptRow` over some thousands of rows (`sdk/androidstore.js`).
 - Components that read `settings.get()` while rendering and rely on a parent's re-render to see a change keep
   `useSettings()` (every change); moving them to selectors is done one component at a time.

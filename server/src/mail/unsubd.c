@@ -10,7 +10,8 @@
  *                                                       address). Fixed body, no cookies, no redirect followed, at most
  *                                                       16 KB read back, 15 s.
  *   unsub-suggest {}                                    lists the person never opens: senders of bulk mail with at least
- *                                                       4 messages in 90 days and none read */
+ *                                                       4 messages in 90 days and none read, each account apart (the
+ *                                                       same sender in two accounts is two entries), at most 30 each */
 #include "maild.h"
 #include "unsub.h"
 #include "http.h"
@@ -24,6 +25,7 @@
 #define UNSUB_BODY "List-Unsubscribe=One-Click"
 #define UNSUB_DEADLINE_MS 15000
 #define UNSUB_READ_MAX (16 * 1024)
+#define SUGGEST_MAX 30                  /* entries of one account */
 
 static void info_json(JBuf *b, const UnsubInfo *u) {
     char host[UNSUB_HOST_MAX + 2] = "", path[UNSUB_URL_MAX + 2];
@@ -90,14 +92,21 @@ void unsub_request(uint32_t id, const JVal *args) {
 
 typedef struct { const char *email, *name, *acct; const char *folder; uint32_t uid; int64_t date; int seen; } Row;
 
+/* an account at a time, a sender at a time (#449: by sender alone, a list two accounts get was one entry, counted
+ * together and shown as one account's) */
 static int by_email(const void *x, const void *y) {
     const Row *a = x, *b = y;
-    int c = strcasecmp(a->email, b->email);
+    int c = strcmp(a->acct, b->acct);
+    if (!c) c = strcasecmp(a->email, b->email);
     return c ? c : (a->date < b->date) - (a->date > b->date);   /* newest first within a sender */
 }
 
 typedef struct { const Row *r; int n, seen; } Sug;
-static int by_count(const void *x, const void *y) { const Sug *a = x, *b = y; return b->n - a->n; }
+static int by_count(const void *x, const void *y) {
+    const Sug *a = x, *b = y;
+    int c = strcmp(a->r->acct, b->r->acct);
+    return c ? c : b->n - a->n;
+}
 
 void unsub_suggest_request(uint32_t id, const JVal *args) {
     (void)args;
@@ -132,14 +141,16 @@ void unsub_suggest_request(uint32_t id, const JVal *args) {
         int ns = 0;
         for (int i = 0; sg && i < n;) {
             int j = i, seen = 0;
-            while (j < n && !strcasecmp(rows[j].email, rows[i].email)) { seen += rows[j].seen; j++; }
+            while (j < n && !strcmp(rows[j].acct, rows[i].acct) && !strcasecmp(rows[j].email, rows[i].email)) { seen += rows[j].seen; j++; }
             if (j - i >= 4 && !seen) sg[ns++] = (Sug){ &rows[i], j - i, 0 };
             i = j;
         }
         if (sg) qsort(sg, (size_t)ns, sizeof *sg, by_count);
-        for (int i = 0; sg && i < ns && listed < 30; i++, listed++) {
+        for (int i = 0, of = 0; sg && i < ns; i++) {
             const Row *r = sg[i].r;          /* the newest message of that sender */
-            if (listed) jb_raw(&b, ",");
+            of = i && !strcmp(sg[i - 1].r->acct, r->acct) ? of + 1 : 0;
+            if (of >= SUGGEST_MAX) continue;
+            if (listed++) jb_raw(&b, ",");
             jb_raw(&b, "{\"email\":"); jb_str(&b, r->email);
             jb_raw(&b, ",\"name\":"); jb_str(&b, r->name);
             jb_raw(&b, ",\"acct\":"); jb_str(&b, r->acct);

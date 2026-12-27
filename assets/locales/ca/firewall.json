@@ -3,6 +3,8 @@
   "status.on": "Actiu: lord-netperm aplica les regles al nucli. Noms de domini: {dns}.",
   "status.noDaemon": "El servei lord-netperm no s’està executant: les regles es desen però no s’apliquen.",
   "status.noBpf": "lord-netperm no ha pogut fer servir BPF en aquest ordinador ({error}): les regles es desen però no s’apliquen.",
+  "notice.title": "Les regles del tallafoc no s’estan aplicant",
+  "notice.body": "LordOS no les ha pogut aplicar, i una app que has blocat pot fer servir la xarxa. Configuració en diu el motiu.",
   "dns.resolved": "de systemd-resolved",
   "dns.packet": "de les respostes dels servidors DNS del sistema",
   "dns.none": "sense font (les regles de domini no s’apliquen)",

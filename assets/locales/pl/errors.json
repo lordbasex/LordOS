@@ -20,6 +20,7 @@
   "app.readFailed": "Nie udało się odczytać pliku",
   "app.writeFailed": "Nie udało się zapisać pliku",
   "apps.restrictKernel": "Ograniczenia tej aplikacji wymagają nowszego jądra: nie została uruchomiona",
+  "apps.sessionFolder": "Nie można otworzyć: system usunął folder tej sesji, gdy zakończyło się inne logowanie na Twoje konto (SSH, su lub konsola tekstowa). Zapisz pracę, wyloguj się i zaloguj ponownie. Nie blokuj wcześniej ekranu: nie dałoby się wrócić do tego, co jest otwarte.",
   "apps.restrictTerminal": "Aplikacja terminalowa działa jako część Terminala, więc nie może zachować swoich ograniczeń: usuń je (Prywatność → Dostęp aplikacji do sieci), aby ją otworzyć",
   "cloud.unavailable": "Chmura wymaga pakietu lordos-rclone",
   "cloud.badId": "To konto w chmurze nie istnieje",

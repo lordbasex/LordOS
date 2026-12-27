@@ -210,8 +210,7 @@ rpi_import() {
     cache=$WORKDIR/rpi-cache
     mkdir -p "$cache"
     t=$(mktemp -d)
-    fpr=$(GNUPGHOME=$t gpg --batch --with-colons --show-keys "$RPI_KEYRING" 2>/dev/null | awk -F: '/^fpr/ { print $10; exit }')
-    [ "$fpr" = "$RPI_KEY_FPR" ] || { rm -rf "$t"; die "$RPI_KEYRING has fingerprint $fpr, expected $RPI_KEY_FPR"; }
+    sh "$ROOT/tools/release/pgp-one-key.sh" "$RPI_KEYRING" "$RPI_KEY_FPR" || { rm -rf "$t"; die "$RPI_KEYRING isn't Raspberry Pi's key"; }
     have_index=0
     grep -v '^#' "$RPI_LIST" > "$t/list"
     while read -r name ver arch sum _; do
@@ -266,8 +265,7 @@ rpi_import() {
 # neither: its files are checked against it, so a pinned version stays publishable after Raspberry Pi drops it.
 rpi_src_import() {
     t=$(mktemp -d)
-    fpr=$(GNUPGHOME=$t gpg --batch --with-colons --show-keys "$RPI_KEYRING" 2>/dev/null | awk -F: '/^fpr/ { print $10; exit }')
-    [ "$fpr" = "$RPI_KEY_FPR" ] || { rm -rf "$t"; die "$RPI_KEYRING has fingerprint $fpr, expected $RPI_KEY_FPR"; }
+    sh "$ROOT/tools/release/pgp-one-key.sh" "$RPI_KEYRING" "$RPI_KEY_FPR" || { rm -rf "$t"; die "$RPI_KEYRING isn't Raspberry Pi's key"; }
     have_index=0
     grep -v '^#' "$RPI_LIST" | awk '$3 == "source" || $3 == "source-pool"' > "$t/list"
     while read -r name ver arch sum _; do

@@ -3,6 +3,8 @@
   "status.on": "Đang hoạt động: lord-netperm áp dụng các quy tắc trong nhân hệ điều hành. Tên miền: {dns}.",
   "status.noDaemon": "Dịch vụ lord-netperm không chạy: các quy tắc được lưu nhưng không được áp dụng.",
   "status.noBpf": "lord-netperm không thể dùng BPF trên máy tính này ({error}): các quy tắc được lưu nhưng không được áp dụng.",
+  "notice.title": "Quy tắc tường lửa của bạn không có hiệu lực",
+  "notice.body": "LordOS không áp dụng được, nên ứng dụng bạn đã chặn vẫn có thể dùng mạng. Lý do có trong Cài đặt.",
   "dns.resolved": "từ systemd-resolved",
   "dns.packet": "từ câu trả lời của các máy chủ DNS hệ thống",
   "dns.none": "không có nguồn (quy tắc tên miền không áp dụng)",

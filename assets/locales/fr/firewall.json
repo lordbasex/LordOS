@@ -3,6 +3,8 @@
   "status.on": "Actif : lord-netperm applique les règles dans le noyau. Noms de domaine : {dns}.",
   "status.noDaemon": "Le service lord-netperm n’est pas en cours d’exécution : les règles sont enregistrées mais pas appliquées.",
   "status.noBpf": "lord-netperm n’a pas pu utiliser BPF sur cet ordinateur ({error}) : les règles sont enregistrées mais pas appliquées.",
+  "notice.title": "Vos règles de pare-feu ne sont pas appliquées",
+  "notice.body": "LordOS n’a pas pu les appliquer : une app que vous avez bloquée peut utiliser le réseau. Les Réglages disent pourquoi.",
   "dns.resolved": "depuis systemd-resolved",
   "dns.packet": "depuis les réponses des serveurs DNS du système",
   "dns.none": "aucune source (les règles de domaine ne s’appliquent pas)",

@@ -27,6 +27,7 @@ typedef struct {
     void (*pinch)(int phase, double scale, double rotation);
     /* lord-sessiond: input devices plugged in later (the fds now belong to the session) */
     void (*input_add)(const int *fds, int n);
+    void (*pad_add)(const int *fds, int n);     /* RP_PAD_ADD: game controllers for Android games (droid/pads.h) */
     /* lord-sessiond: a notice for the user (RP_NOTICE, short printable JSON) */
     void (*notice)(const char *json);
     /* lord-sessiond (root) just verified this session's password on the login screen (RP_KEYRING arrived): the person

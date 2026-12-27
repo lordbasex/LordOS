@@ -46,6 +46,7 @@ chk "home folders in Spanish" '[ -d $R/home/ana/Escritorio ] && [ -d $R/home/ana
 chk "settings.json: language, keyboard, Classic, light, violeta, wallpaper, updates off" 'grep -q "\"theme\": \"classic\"" $R/home/ana/.config/lordos/settings.json && grep -q "\"accent\": \"violeta\"" $R/home/ana/.config/lordos/settings.json && grep -q "\"autoCheck\": false" $R/home/ana/.config/lordos/settings.json && grep -q "\"layout\": \"latam\"" $R/home/ana/.config/lordos/settings.json'
 U=$(grep "^ana:" $R/etc/passwd | cut -d: -f3)
 chk "her files belong to her" '[ "$(stat -c %u $R/home/ana/.config/lordos/settings.json)" = "$U" ] && [ "$(stat -c %u $R/home/ana/.ssh/authorized_keys)" = "$U" ]'
+chk "her settings are hers alone to read (0600, #638)" '[ "$(stat -c %a $R/home/ana/.config/lordos/settings.json)" = 600 ]'
 chk "authorized_keys 0600 in a 0700 .ssh" '[ "$(stat -c %a $R/home/ana/.ssh)" = 700 ] && [ "$(stat -c %a $R/home/ana/.ssh/authorized_keys)" = 600 ] && grep -q "^ssh-ed25519 " $R/home/ana/.ssh/authorized_keys'
 chk "linger (PipeWire before login)" '[ -e $R/var/lib/systemd/linger/ana ]'
 chk "automatic login" 'grep -qx AUTOLOGIN=ana $R/etc/lordos/session.conf'

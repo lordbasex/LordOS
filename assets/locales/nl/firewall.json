@@ -3,6 +3,8 @@
   "status.on": "Actief: lord-netperm handhaaft de regels in de kernel. Domeinnamen: {dns}.",
   "status.noDaemon": "De dienst lord-netperm draait niet: regels worden bewaard maar niet gehandhaafd.",
   "status.noBpf": "lord-netperm kon BPF niet gebruiken op deze computer ({error}): regels worden bewaard maar niet gehandhaafd.",
+  "notice.title": "Je firewallregels worden niet gehandhaafd",
+  "notice.body": "LordOS kon ze niet toepassen, dus een app die je hebt geblokkeerd kan het netwerk gebruiken. In Instellingen staat waarom.",
   "dns.resolved": "via systemd-resolved",
   "dns.packet": "uit de antwoorden van de DNS-servers van het systeem",
   "dns.none": "geen bron (domeinregels gelden niet)",

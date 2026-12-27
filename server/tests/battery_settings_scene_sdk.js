@@ -16,3 +16,7 @@ export { useDevices, deviceName, deviceValue, deviceVia } from '../../sdk/device
 export { fractionOf as deviceFraction, toneOf as deviceTone } from '../../sdk/devicesmodel.js';
 export { batteryPrefs } from '../../sdk/batterypolicy.js';
 export { wm } from '../../sdk/windows.js';
+// History.jsx, whose BatteryHistory is on this page (#638)
+export { errorText } from '../../sdk/errors.js';
+export { dockPrefs } from '../../sdk/dock.js';
+export { setSearchHistory, clearSearchHistory } from '../../sdk/spotlight.js';

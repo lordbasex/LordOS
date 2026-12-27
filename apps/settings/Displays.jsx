@@ -7,7 +7,7 @@
 // settings in inset boxes, with the scale as "Larger text … More space" tiles.
 import {
   View, Text, useTheme, useLocale, useSettings, Slider, Toggle, admin, useDisplays, applyDisplay, DisplayGlyph, addListener,
-  arrangeDisplay, setDisplayMirror, setMainDisplay, setCaptureAllDisplays, setAutoRotateDisplays, typeScale, spacing,
+  arrangeDisplay, setDisplayMirror, setMainDisplay, setDisplayOn, displayCanTurnOff, setCaptureAllDisplays, setAutoRotateDisplays, typeScale, spacing,
   nightPrefs, nightActive, setNightManual, previewNight, nightTick, sunTimes, formatTime, Button,
   identifyDisplays, IDENTIFY_MS, displayNumbers, snapDisplay, resolveDrop, displayPlacementOk, SNAP_PREVIEW_PX,
   scaleChoices, scaleTiles, loginScaleState, loginScreenScale, setLoginScreenScale, selfIsAdmin, menuBarEveryDisplay, menuBarPatch, themes, wayland, x11SelfScale, setX11Scaling,
@@ -352,8 +352,24 @@ export function DisplaysSettings() {
             <Toggle small pending on={!!cur.main} onChange={(on) => (on && !cur.main ? setMainDisplay(cur.id) : undefined)} />
           </SettingRow>
         ) : null}
+        {several ? (
+          <SettingRow label={tr('prefs.display.use')} hint={tr(displayCanTurnOff(outs, cur.id) ? 'prefs.display.useHint' : 'prefs.display.useOnly')}
+            disabled={!displayCanTurnOff(outs, cur.id)}>
+            <Toggle small pending on={!!cur.active} onChange={(on) => { setMsg(on || setDisplayOn(cur.id, false) ? '' : tr('prefs.display.failed')); }} />
+          </SettingRow>
+        ) : null}
         <Brightness list={d.backlight || []} />
       </Section>
+      {/* the ones the person turned off (#406): not in the arrangement, so their switch is here */}
+      {outs.some((o) => o.off) ? (
+        <Section>
+          {outs.filter((o) => o.off).map((o) => (
+            <SettingRow key={o.id} label={o.name} hint={tr('prefs.display.turnedOff', { connector: o.connector })}>
+              <Toggle small pending on={false} onChange={(on) => { setMsg(!on || setDisplayOn(o.id, true) ? '' : tr('prefs.display.failed')); }} />
+            </SettingRow>
+          ))}
+        </Section>
+      ) : null}
 
       <Section title={tr('prefs.display.scale')} footer={tr('prefs.display.scaleHint')}
         accessory={(
@@ -411,7 +427,7 @@ export function DisplaysSettings() {
             <PopUp width={170} value={d.captureAll ? 'all' : 'main'} onChange={(v) => setCaptureAllDisplays(v === 'all')}
               options={[['main', tr('prefs.display.captureMain')], ['all', tr('prefs.display.captureAll')]]} />
           </SettingRow>
-          {outs.filter((o) => !o.active).map((o) => (
+          {outs.filter((o) => !o.active && !o.off).map((o) => (
             <SettingRow key={o.id} label={o.name} hint={tr(o.lidClosed ? 'prefs.display.lidClosed' : 'prefs.display.noCrtc', { connector: o.connector })} disabled />
           ))}
         </Section>

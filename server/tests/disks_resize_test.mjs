@@ -204,7 +204,7 @@ yes('app: the confirmation is destructive, person-only and final', /<ConfirmDial
 yes('app: the real run only after the confirmation', /onOk=\{run\}/.test(rz) && (rz.match(/resizeArg\(op, false\)/g) || []).length === 1);
 yes('app: the dry run first', /resizeArg\(ops\[i\], true\)/.test(rz));
 yes('app: the bar draws layout()', /const pieces = layout\(disk\)/.test(ix));
-yes('app: the backup is saved under its checked name in the home folder', /fs\.write\(`\$\{fs\.home\(\)\}\/\$\{b\.name\}`/.test(rz));
+yes('app: the backup is saved under its checked name in the home folder', /await write\(`\$\{fs\.home\(\)\}\/\$\{b\.name\}`/.test(rz));
 // every disks.resize / disks.queue / disks.apply key the app uses is in en
 const en = JSON.parse(readFileSync(`${root}assets/locales/en/disks.json`, 'utf8'));
 const errs = JSON.parse(readFileSync(`${root}assets/locales/en/errors.json`, 'utf8'));

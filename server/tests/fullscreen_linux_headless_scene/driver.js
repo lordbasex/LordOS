@@ -33,7 +33,9 @@
   const W = () => lord.screen.width, H = () => lord.screen.height;
   const theme = (() => { try { return sdk.themes.current(); } catch (e) { return ''; } })();
   const vid = () => (sdk.windows.get() || []).find((w) => w.args?.appId === 'mpv');
-  const barTop = () => textIds('⌕').some((id) => { const b = box(id); return b && b[1] >= 0 && b[1] < 30; });
+  // the bar's magnifiers, drawn (sdk/controls.jsx SearchGlyph, #589): the box that holds the handle, 6.4 × 1.7
+  const searchGlyphs = () => [...P.styles].filter(([id, s]) => s.width === 6.4 && s.height === 1.7 && box(id)).map(([id]) => P.parent.get(id));
+  const barTop = () => searchGlyphs().some((id) => { const b = box(id); return b && b[1] >= 0 && b[1] < 30; });
   (async () => {
     try {
       for (let i = 0; i < 40 && !vid(); i++) await sleep(250);

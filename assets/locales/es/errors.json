@@ -20,6 +20,7 @@
   "app.readFailed": "No se pudo leer el archivo",
   "app.writeFailed": "No se pudo escribir el archivo",
   "apps.restrictKernel": "Las restricciones de esta app necesitan un kernel más nuevo: no se abrió",
+  "apps.sessionFolder": "No se puede abrir: el sistema borró la carpeta de esta sesión cuando terminó otro ingreso a tu cuenta (SSH, su o una consola de texto). Hay que guardar el trabajo, cerrar la sesión y volver a entrar. No conviene bloquear la pantalla antes: no se podría volver a lo que está abierto.",
   "apps.restrictTerminal": "Una app de terminal corre como parte de la Terminal y no puede mantener sus restricciones: sacalas (Privacidad → Red de las apps) para abrirla",
   "cloud.unavailable": "Nube necesita el paquete lordos-rclone",
   "cloud.badId": "Esa cuenta en la nube no existe",

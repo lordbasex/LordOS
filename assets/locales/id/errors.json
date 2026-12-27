@@ -20,6 +20,7 @@
   "app.readFailed": "Tidak dapat membaca berkas",
   "app.writeFailed": "Tidak dapat menulis berkas",
   "apps.restrictKernel": "Pembatasan aplikasi ini memerlukan kernel yang lebih baru: aplikasi tidak dijalankan",
+  "apps.sessionFolder": "Tidak dapat dibuka: sistem menghapus folder sesi ini ketika login lain ke akun Anda (SSH, su, atau konsol teks) berakhir. Simpan pekerjaan Anda, keluar, lalu masuk lagi. Jangan kunci layar sebelumnya: Anda tidak akan bisa kembali ke yang sedang terbuka.",
   "apps.restrictTerminal": "Aplikasi terminal berjalan sebagai bagian dari Terminal, jadi tidak dapat mempertahankan pembatasannya: hapus pembatasannya (Privasi → Akses jaringan aplikasi) untuk membukanya",
   "cloud.unavailable": "Cloud memerlukan paket lordos-rclone",
   "cloud.badId": "Akun cloud itu tidak ada",

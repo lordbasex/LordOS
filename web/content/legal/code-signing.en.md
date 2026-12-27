@@ -76,7 +76,7 @@ The desktop, the login screen and every native app are JavaScript bundles. Their
 
 On the Raspberry Pi 5, the kernel and firmware come from the Raspberry Pi archive (`archive.raspberrypi.com`), and everything else from Debian:
 
-- The image build takes the archive key from the archive's `raspberrypi-archive-keyring` package and checks its **fingerprint** against the one we verified (`CF8A1AF502A2AA2D763BAE7E82B129927FA3303E`); the build stops if they differ.
+- The key is a copy in LordOS's repository, taken from the archive's `raspberrypi-archive-keyring` package; its **fingerprint** is the one we verified (`CF8A1AF502A2AA2D763BAE7E82B129927FA3303E`). The image build stops unless that file holds exactly that key and no other.
 - The key is installed only for that source (`signed-by=/etc/apt/keyrings/raspberrypi.pgp`), so it can't vouch for packages from anywhere else.
 - An apt **pin** gives the archive a low priority, except for the kernel, the firmware and their utilities: no other package can be replaced from it.
 

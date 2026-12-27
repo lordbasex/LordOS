@@ -301,16 +301,17 @@ export function RecoveryView({ code, onDone }) {
   const th = useTheme();
   const [saving, setSaving] = useState(false);
   const [ok, setOk] = useState(false);
+  const write = fs.useWrite();
   const text = `${t('passwords.recovery.printTitle')}\n\n${code}\n\n${t('passwords.recovery.printBody')}\n`;
   return (
     <Shell wide picker={saving && <FilePicker save suggest="recovery-key.txt" title={t('passwords.recovery.save')} onClose={() => setSaving(false)}
-        onPick={(p) => {
+        onPick={async (p) => {
+          setSaving(false);
           try {
-            if (typeof p === 'string') fs.write(p, text);
+            if (typeof p === 'string') await write(p, text);
             else { const ok = lord.broker.fdWrite(p.fd, text); lord.broker.fdClose(p.fd); if (!ok) throw new Error('write'); }
             toast(t('passwords.recovery.saved'));
           } catch (e) { toast(errorText('file')); }
-          setSaving(false);
         }} />}>
       <Head pic={<View style={{ width: 56, height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(180deg, #38c6d4, #1f6fd1)' }}>
         <Glyph kind="key" size={32} color="#fff" /></View>} title={t('passwords.recovery.title')} sub={t('passwords.recovery.body')} />

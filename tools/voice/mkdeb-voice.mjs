@@ -16,17 +16,19 @@
 // The source folder is what tools/voice/fetch-voices.sh downloads: <lang>/standard.gguf and <lang>/embeddings/ (or
 // <lang>/standard/{model.safetensors,tokenizer.model,embeddings/}), <lang>/hd/{model.safetensors,tokenizer.model,
 // embeddings/}, and previews/<lang>/<voice>.wav. The voices are
-// sdk/voicecatalog.js's, nothing else. A missing file is an error: a package is never built half empty. The packages
+// sdk/voicecatalog.js's, nothing else. A missing file, or one that isn't the file the catalog pins by SHA-256, is an
+// error: a package is never built half empty or from something else. The packages
 // are reproducible (SOURCE_DATE_EPOCH from the version's date, files owned by root, sorted), and stored uncompressed:
 // the weights don't compress and xz would take minutes for nothing.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { VOICE_LANGS, VOICES, SOURCE_LICENSES, PREVIEWS_PACKAGE, modelPackage, voicePackage, voiceLabel, hasVoice } =
+const { VOICE_LANGS, VOICES, SOURCE_LICENSES, PREVIEWS_PACKAGE, modelPackage, voicePackage, voiceLabel, hasVoice, voiceFiles } =
   await import(path.join(here, '../../sdk/voicecatalog.js'));
 
 const [src, out, version] = process.argv.slice(2);
@@ -65,8 +67,17 @@ License: CC-BY-4.0
 ${extra || ''}`;
 }
 
+const PINS = new Map(voiceFiles().map((f) => [path.resolve(src, f.file), f.sha256]));
+function sha256(file) {
+  const h = crypto.createHash('sha256'), fd = fs.openSync(file, 'r'), b = Buffer.alloc(1 << 20);
+  try { for (let n; (n = fs.readSync(fd, b, 0, b.length, null)) > 0;) h.update(b.subarray(0, n)); } finally { fs.closeSync(fd); }
+  return h.digest('hex');
+}
 function need(file) {
   if (!fs.existsSync(file) || !fs.statSync(file).isFile() || !fs.statSync(file).size) throw new Error(`missing ${file}`);
+  const pin = PINS.get(path.resolve(file));             // the recorded samples (previews/) are made here, not downloaded
+  if (!pin && !path.relative(src, file).startsWith('previews/')) throw new Error(`${file} isn't in sdk/voicecatalog.js`);
+  if (pin && sha256(file) !== pin) throw new Error(`${file}: not the file sdk/voicecatalog.js pins (SHA-256)`);
   return file;
 }
 

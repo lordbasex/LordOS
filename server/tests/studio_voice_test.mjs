@@ -115,6 +115,35 @@ t('the names Mic Mode, the sound lists and the capture indicator rely on', () =>
   assert.ok(pw.includes(`"${VOICE_CAPTURE}"`), 'pwguard.c knows the filter\'s capture by the same name');
 });
 
+// The four streams are one link group: PipeWire runs them all, and opens the microphone, when any of them is reached from
+// something that runs (context.c run_nodes; passive links included). Up to 0.8.10.4 the playback was linked to the speaker,
+// so every sound played opened the microphone; and the reference was an Audio/Sink, the default output of a computer with
+// no other, with the same result. (Seen with a real PipeWire in a VM; GitHub #403.)
+const opensTheMic = (a) => {
+  const why = [];
+  const p = a['playback.props'] || {}, s = a['sink.props'] || {}, off = (v) => v === false || v === 'false';
+  if (!off(p['node.autoconnect'])) why.push('the playback is linked to the speaker');
+  if (!off(s['node.autoconnect'])) why.push('the reference is linked by the session manager');
+  // WirePlumber gives sounds to nodes that are no stream; pipewire-pulse lists the exact classes only
+  if (!/^Stream\/Input\/Audio\/Internal$/.test(s['media.class'] || 'Audio/Sink')) why.push('the reference is an output that can be chosen');
+  for (const k of ['capture.props', 'source.props', 'sink.props', 'playback.props'])
+    for (const q of ['node.always-process', 'node.want-driver', 'target.object', 'node.target']) if (q in (a[k] || {})) why.push(`${k} ${q}`);
+  return why;
+};
+t('nothing that plays reaches the filter, so it never opens the microphone', () => {
+  assert.deepEqual(opensTheMic(args), []);
+  // refused: the file as it was up to 0.8.10.4, and with either stream left as it was
+  const was = { ...args, 'sink.props': { ...args['sink.props'] }, 'playback.props': { ...args['playback.props'] } };
+  delete was['sink.props']['media.class'];
+  delete was['sink.props']['node.autoconnect'];
+  assert.equal(opensTheMic(was).length, 2);
+  delete was['playback.props']['node.autoconnect'];
+  assert.equal(opensTheMic(was).length, 3);
+  assert.deepEqual(opensTheMic({ ...args, 'playback.props': was['playback.props'] }), ['the playback is linked to the speaker']);
+  // the microphone's side is still linked: to the microphone, and to whoever records the filter
+  assert.ok(!('node.autoconnect' in args['capture.props']) && !('media.class' in args['source.props']) && !('node.autoconnect' in args['source.props']));
+});
+
 t('the package installs it in PipeWire\'s own drop-in folder', () => {
   const mk = fs.readFileSync(path.join(root, 'tools/iso/mkdeb.sh'), 'utf8');
   assert.ok(mk.includes('tools/iso/rootfs/usr/share/pipewire/pipewire.conf.d/lordos-voice.conf "$PKG/usr/share/pipewire/pipewire.conf.d/lordos-voice.conf"'));

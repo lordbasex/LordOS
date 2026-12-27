@@ -6,6 +6,14 @@
 // the date sections' counts), a message to open, and today's and tomorrow's events and to-dos. Nothing is sent anywhere
 // and no real mail is read. globalThis.MAIL_FAKE_COUNT (before this file) asks for that many messages (10,000: the long
 // list). The requests are kept in globalThis.__mailFake.reqs.
+// Its newest message is a minute old and an event of today is still to come: near midnight neither is of today (the suite failed so in the first minute after 00:00).
+// A run that begins then has its clock at noon
+(function () {
+  const Real = Date, d = new Real(), minute = d.getHours() * 60 + d.getMinutes();
+  if (minute >= 15 && minute < 1425) return;
+  const by = (12 * 60 - minute) * 60000;
+  globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + by); } static now() { return Real.now() + by; } };
+}());
 (function () {
   const texts = new Map(), parent = new Map(), opened = [];
   const wrap = (name, fn) => { const real = lord[name]; if (typeof real !== 'function') return; lord[name] = (...a) => { fn(...a); return real(...a); }; };
@@ -26,7 +34,7 @@
   let cfg = {
     accounts: [
       { id: 'w1', kind: 'mail', name: 'Work', email: 'ana@work.example', user: 'ana@work.example', fullName: 'Ana Pérez', color: '#0a84ff',
-        imap: { host: 'imap.work.example', port: 993 }, smtp: { host: 'smtp.work.example', port: 465 }, signature: 'Ana Pérez · Work' },
+        imap: { host: 'imap.work.example', port: 143, security: 'starttls' }, smtp: { host: 'smtp.work.example', port: 465, security: 'ssl' }, signature: 'Ana Pérez · Work' },
       { id: 'h1', kind: 'mail', name: 'Personal', email: 'ana@home.example', user: 'ana@home.example', color: '#ff9f0a',
         imap: { host: 'imap.home.example', port: 993 }, smtp: { host: 'smtp.home.example', port: 465 } },
     ],
@@ -164,7 +172,14 @@
     if (op === 'key-remove') { const i = pubKeys.findIndex((k) => k.id === a.id); if (i >= 0) pubKeys.splice(i, 1); return { ok: true }; }
     if (op === 'followups') return { items: follow };
     // (stage 6) the lists never opened, and a rule's test
-    if (op === 'unsub-suggest') return { items: [{ email: 'news@shop.example', name: 'Shop News', acct: cfg.accounts.find((x) => x.kind === 'mail')?.id || 'a1', folder: 'INBOX', uid: 9, count: 12 }] };
+    // (#449) the same list in both accounts, each while its Inbox still has some. fail.unread: lord-maild hasn't read the Inbox again yet
+    if (op === 'unsub-suggest') return { items: fail.unread ? [] : cfg.accounts.filter((x) => x.kind === 'mail').flatMap((x) => {
+      const m = msgs.filter((y) => y.acct === x.id && y.folder === 'INBOX' && y.email === 'news@shop.example' && !y.leaving);
+      return m.length ? [{ email: 'news@shop.example', name: 'Shop News', acct: x.id, folder: 'INBOX', uid: m[0].uid, count: m.length }] : [];
+    }) };
+    if (op === 'disk-use') return fail.disk ? { error: 'busy' } : { accounts: [
+      { id: 'w1', bytes: 52428800, att: 3145728, folders: [{ name: 'INBOX', display: 'INBOX', special: 'inbox', n: 30, bytes: 10485760 }, { name: 'Projects', display: 'Projects', special: '', n: 1234, bytes: 38797312 }] },
+      { id: 'h1', bytes: 2097152, att: 0, folders: [{ name: 'INBOX', display: 'INBOX', special: 'inbox', n: 15, bytes: 2088960 }] }] };
     if (op === 'rules-test') return { items: [], count: 0, days: 30 };
     if (op === 'tz-zones') return { zones: ['America/Argentina/Buenos_Aires', 'Europe/Madrid', 'Asia/Tokyo'], local: 'America/Argentina/Buenos_Aires' };
     if (op === 'tz') { const w = a.wall; const utc = new Date(w.y, w.mo - 1, w.d, w.h, w.mi).getTime(); return { utc, offset: -new Date(utc).getTimezoneOffset() * 60, zone: a.zone || 'America/Argentina/Buenos_Aires' }; }

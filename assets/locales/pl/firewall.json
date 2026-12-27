@@ -3,6 +3,8 @@
   "status.on": "Aktywna: lord-netperm egzekwuje reguły w jądrze. Nazwy domen: {dns}.",
   "status.noDaemon": "Usługa lord-netperm nie działa: reguły są zapisane, ale nie są egzekwowane.",
   "status.noBpf": "lord-netperm nie może użyć BPF na tym komputerze ({error}): reguły są zapisane, ale nie są egzekwowane.",
+  "notice.title": "Reguły zapory nie są stosowane",
+  "notice.body": "LordOS nie mógł ich zastosować, więc zablokowana przez ciebie aplikacja może korzystać z sieci. Powód podają Ustawienia.",
   "dns.resolved": "z systemd-resolved",
   "dns.packet": "z odpowiedzi systemowych serwerów DNS",
   "dns.none": "brak źródła (reguły domen nie działają)",

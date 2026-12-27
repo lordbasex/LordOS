@@ -67,6 +67,7 @@ import { linuxCapture, studioUse, cameraUse } from './privacy.js';
 import { studioUseOf } from './studiomodel.js';
 import { cameraUseOf } from './capturemodel.js';
 import { camerasChanged } from './cameras.js';
+import { displayCanTurnOff, confirmWith, confirmWithout } from './displaylayout.js';
 import { startFlatpakLent, flatpakLentEvent } from './flatpaklent.js';
 
 const has = (name) => typeof lord !== 'undefined' && lord[name] && typeof lord[name] === 'object';
@@ -77,7 +78,7 @@ export const battery = createStore(has('power') ? call(() => lord.power.state(),
 export const powerProfiles = createStore(has('power') ? call(() => lord.power.profiles(), null) : null);
 export const bluetooth = createStore(has('bt') ? call(() => lord.bt.state(), null) : null);
 export const timedate = createStore(null);
-export const displayConfirm = createStore(null);   // { conn, old, deadline, left }
+export const displayConfirm = createStore(null);   // { conn, old, off, deadline, left } (displaylayout.js confirmWith)
 const btResults = new Set();
 const ppdResults = new Set();
 
@@ -198,9 +199,29 @@ export function applyDisplay(out, { w, h: hh, refresh = 0, rotation = 0, scale =
   const cur = (d?.outputs || []).find((o) => o.id === conn) || out;
   const old = { conn: cur.id, w: cur.mode?.w || 0, h: cur.mode?.h || 0, refresh: cur.mode?.refresh || 0, rotation: cur.rotation || 0, scale: cur.scale || 100 };
   if (!lord.display.apply(conn, w, hh, refresh, rotation, scale)) return false;
-  const prev = displayConfirm.get();
-  displayConfirm.set({ conn, old: prev ? prev.old : old, deadline: Date.now() + 15000, left: 15 });
+  askToKeep({ conn, old });
+  return true;
+}
+
+function askToKeep(change) {
+  displayConfirm.set({ ...confirmWith(displayConfirm.get(), change), deadline: Date.now() + 15000, left: 15 });
   scheduleConfirm();
+}
+
+// #406: one display off (Settings → Displays, "Use this display"), in every theme: lord-server closes it as if it were
+// unplugged, so its windows go to the others, and keeps it by connector in displays.json when the person says Keep; else it
+// comes back in 15 s. Never the only one on. Turning one on is applied and saved at once: nothing goes dark.
+export function setDisplayOn(conn, on) {
+  if (!has('display')) return false;
+  if (on) {
+    if (!lord.display.apply(conn, 0, 0, 0, 0, 100, false)) return false;
+    const c = displayConfirm.get(), next = confirmWithout(c, conn);
+    if (c && !next) clearTimeout(confirmTimer);
+    if (c) displayConfirm.set(next);
+    return true;
+  }
+  if (!displayCanTurnOff(displays.get()?.outputs, conn) || !lord.display.apply(conn, 0, 0, 0, 0, 100, true)) return false;
+  askToKeep({ conn, off: conn });
   return true;
 }
 
@@ -226,7 +247,9 @@ export function revertDisplay() {
   const c = displayConfirm.get();
   clearTimeout(confirmTimer);
   displayConfirm.set(null);
-  if (c && has('display')) lord.display.apply(c.old.conn, c.old.w, c.old.h, c.old.refresh, c.old.rotation, c.old.scale || 100);
+  if (!c || !has('display')) return;
+  for (const conn of c.off || []) lord.display.apply(conn, 0, 0, 0, 0, 100, false);
+  if (c.old) lord.display.apply(c.old.conn, c.old.w, c.old.h, c.old.refresh, c.old.rotation, c.old.scale || 100);
 }
 
 // Arrangement, mirror, main display, capture: applied and kept right away (nothing goes dark).

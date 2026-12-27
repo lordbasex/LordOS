@@ -51,7 +51,9 @@ Sections are ordered by their best result; the calculator always goes on top.
 - The description and the keywords only count if the text really appears, and they weigh less.
 - Files are compared without the extension.
 - What is opened often moves up, and usage loses weight after 30 days. It is stored in
-  `~/.local/share/lordos/spotlight.json` (the last 300 entries).
+  `~/.local/share/lordos/spotlight.json` (the last 300 entries). Settings → Privacy → History clears it, or turns it off
+  (`settings.searchHistory`): then nothing is recorded, nothing raises a result and the file is emptied (GitHub #638,
+  `sdk/usehistorymodel.js`).
 
 **Preview (on the right):**
 - the app's icon;

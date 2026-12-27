@@ -44,7 +44,8 @@
 // open, the password could not be typed at all; the field is then a TextInput with `secure`, exactly as before, and the
 // form sends the text as before (pass.native is false, pass.text has it). A form reads pass.native when it sends, and
 // every field of the desktop is of the same kind at any moment. Which kind is asked again when a password field
-// appears, when one is pressed or given the keys, and when the on-screen keyboard comes or goes; a change empties
+// appears, when one is pressed or given the keys, with every blink of the caret of the one that has them (someone may
+// connect to the remote desktop meanwhile, #364), and when the on-screen keyboard comes or goes; a change empties
 // every password field (what was typed natively can't become text, and the other way round it is wiped).
 import { createElement as h, useContext, useEffect, useRef, useState } from 'react';
 import { View, Text, onShellKeyboard } from '@lordos/runtime';
@@ -247,7 +248,13 @@ function SecretInput({ field, placeholder, onSubmit, onCancel, autoFocus, hold, 
   }, []);
   useEffect(() => {
     if (!isFocused) return undefined;
-    const id = setInterval(() => setBlink((b) => !b), 530);
+    const id = setInterval(() => {
+      setBlink((b) => !b);
+      // someone connected to the remote desktop (or took the screen through the API) since it got the keys: theirs never
+      // reach a secret field, so it is drawn again as an ordinary one, with the keys (#364). Asked, not told: an
+      // isolated app hears nothing of viewers
+      if (fieldFocus.has(token) && kindNow() !== 'secret') { field.wantKeys = true; refreshPasswordKind(); }
+    }, 530);
     return () => clearInterval(id);
   }, [isFocused]);
 

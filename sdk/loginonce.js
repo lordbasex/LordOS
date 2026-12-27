@@ -7,7 +7,7 @@
 //   loginItems(kind, ids)   the session's list for kind ('apps', 'machines'): ids, if this session has none yet. Returns
 //                           next(): the next id to start, taken off the list, or null. Call it at login with an empty
 //                           list too: an app turned on later must wait for the next login, not for a theme switch
-//   loginFirst(kind)        true the first time in this session ('kvm')
+//   loginFirst(kind)        true the first time in this session ('kvm', 'firewall')
 //
 // The caller starts an id only if the person's own list still has it. Without lord.login (tests), once per context.
 const local = new Map();

@@ -6,7 +6,7 @@
 import {
   View, Text, Button, Toggle, TextInput, SearchField, Segmented, ScrollView, useTheme, useLocale, useStore, useCloud, cloud, cloudModel, createStore,
   formatBytes, formatDate, formatTime, tOptional, spacing, typeScale, wm, useAppWindow, FilePicker, openUrl, clipboard, toast, addListener, direction, errorText,
-  AccountBadge, UsageRing, SpaceBar, CloudGlyph, useSettings, hasTextFocus, cloudState, askKeyringUnlock, systemInfo, lordosVersion, AutofillButton, fs,
+  AccountBadge, UsageRing, SpaceBar, CloudGlyph, UnkeptOffer, useSettings, hasTextFocus, cloudState, askKeyringUnlock, systemInfo, lordosVersion, AutofillButton, fs,
   ConfirmDialog, PasswordField, usePassword, samePasswords,
   DenyView,
 } from '@lordos/sdk';
@@ -462,6 +462,23 @@ function SpaceCard({ a, accounts }) {
   );
 }
 
+// Stop keeping, and the offer to free what is still here, or what that freed (#598): [what to draw or null, stop(paths)]
+function useUnkeep(a) {
+  const t = useTheme();
+  const [off, setOff] = useState(null);         // unkept()'s { paths, bytes } or { said }, and the account it was for
+  const stop = (paths) => { const o = M.unkept(a, paths); cloud.unkeep(paths); setOff(o && { ...o, id: a.id }); };
+  // kept again meanwhile (the state says so a moment after each change): nothing to offer
+  const kept = !!(off && off.paths) && off.paths.some((p) => (a.kept || []).includes(p));
+  const left = useRef(false);
+  useEffect(() => {
+    if (!off || !off.paths) left.current = false;
+    else if (!kept) left.current = true;
+    else if (left.current) setOff(null);
+  }, [off, kept]);
+  if (!off || off.id !== a.id) return [null, stop];
+  return [off.said ? <Dim t={t}>{off.said}</Dim> : <UnkeptOffer off={off} onDone={(said) => setOff(said ? { said, id: a.id } : null)} />, stop];
+}
+
 function KeptList({ a, onAdd }) {
   const t = useTheme();
   const { t: tr } = useLocale();
@@ -469,6 +486,7 @@ function KeptList({ a, onAdd }) {
   // to add (#207)
   const rows = M.keptRows(a);
   const all = M.keptAll(a);
+  const [off, stop] = useUnkeep(a);
   return (
     <View aria-label={tr('cloud.keptTitle')} style={box(t)}>
       <BoxRow t={t}>
@@ -480,9 +498,10 @@ function KeptList({ a, onAdd }) {
           <CloudGlyph kind="kept" size={16} />
           <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.body, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{M.relPath(r.path, a) || a.name}</Text>
           {r.bytes != null ? <Dim t={t}>{formatBytes(r.bytes)}</Dim> : null}
-          <Button small plain final label={tr('cloud.stopKeeping')} onClick={() => cloud.unkeep([r.path])} />
+          <Button small plain final label={tr('cloud.stopKeeping')} onClick={() => stop([r.path])} />
         </BoxRow>
       ))}
+      {off ? <View style={{ paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.separator }}>{off}</View> : null}
       {all ? (
         <View style={{ paddingHorizontal: 14, paddingVertical: 9 }}>
           <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('cloud.keptAllHint')}</Text>
@@ -654,6 +673,7 @@ function Options({ a, accounts }) {
   const onDemand = !(a.kept || []).includes(a.mount);
   const own = cloud.accountOptionsSupported();
   const ao = a.options || {};
+  const [off, stop] = useUnkeep(a);
   const row = (label, hint, ctl, last, off) => (
     <BoxRow t={t} last={last}>
       <View style={{ flex: 1, minWidth: 0, gap: 2, opacity: off ? 0.45 : 1 }}>
@@ -669,7 +689,8 @@ function Options({ a, accounts }) {
       {row(tr('cloud.opt.folder'), `~/Cloud/${a.name}`, <NameField a={a} accounts={accounts} />)}
       <View style={{ paddingHorizontal: 14, paddingVertical: 11, gap: 8, borderBottomWidth: 1, borderBottomColor: t.separator }}>
         <Text style={{ fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('cloud.use.title')}</Text>
-        <UseChoice final value={onDemand ? 'cloud' : 'sync'} onChange={(v) => (v === 'cloud' ? cloud.unkeep([a.mount]) : cloud.keep([a.mount]))} />
+        <UseChoice final value={onDemand ? 'cloud' : 'sync'} onChange={(v) => (v === 'cloud' ? stop([a.mount]) : cloud.keep([a.mount]))} />
+        {off}
       </View>
       {/* this account's own pause; paused by Pause All (or the battery, a metered network) is said apart, with the way out,
           so the switch doesn't look on while the account itself isn't paused */}

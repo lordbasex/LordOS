@@ -1027,7 +1027,7 @@ static const char *setup_person(Plan *pl, int *step, int steps) {
       if (may && lchown(p, uid, gid)) admin_log("install.chownWarning", NULL);
       snprintf(p, sizeof p, TARGET "/home/%s/.config/lordos/settings.json", pl->user);
       if (may && (!had_home || access(p, F_OK))) {
-          writef(p, 0644, "{\n  \"language\": \"%s\",\n  \"keyboards\": [{ \"layout\": \"%s\", \"variant\": \"%s\" }],\n  \"keyboardIndex\": 0\n}\n", pl->lang, pl->kblayout, pl->kbvariant);
+          writef(p, 0600, "{\n  \"language\": \"%s\",\n  \"keyboards\": [{ \"layout\": \"%s\", \"variant\": \"%s\" }],\n  \"keyboardIndex\": 0\n}\n", pl->lang, pl->kblayout, pl->kbvariant);
           if (lchown(p, uid, gid)) admin_log("install.chownWarning", NULL);
       }
       snprintf(p, sizeof p, TARGET "/home/%s/.config/locale.conf", pl->user);

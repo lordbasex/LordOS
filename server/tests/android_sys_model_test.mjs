@@ -79,6 +79,10 @@ eq('background keeps it', r.acts, [null]);
 
 // the idle minutes: closed choices, default 10
 eq('idle default', M.idleMinutesOf(undefined), 10);
+eq('swap: nothing', M.gamepadSwapList(undefined), []);
+eq('swap: only ids', M.gamepadSwapList(['057e:2009', '057e:2009', '057E:2009', 'x', 5, '../../etc', '054c:0ce6 ']), ['057e:2009']);
+eq('swap: at most 16', M.gamepadSwapList(Array.from({ length: 30 }, (_, i) => `057e:${String(i).padStart(4, '0')}`)).length, 16);
+eq('swap: on and off', M.gamepadSwapped(M.gamepadSwapped(['054c:0ce6'], '057e:2009', true), '054c:0ce6', false), ['057e:2009']);
 eq('idle choice', M.idleMinutesOf(30), 30);
 eq('idle junk', M.idleMinutesOf(7), 10);
 r = run({ phase: 'frozen', windows: 0, idleSince: 1 }, [{ type: 'tick', now: 5 * 60000 + 1, idleMinutes: 5 }]);

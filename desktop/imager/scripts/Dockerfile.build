@@ -2,7 +2,16 @@
 # "Building the desktop downloads"). Linux: Tauri's WebKitGTK stack. Windows: cargo-xwin (the MSVC
 # runtime and SDK headers, downloaded by xwin under their license) with clang and lld, and NSIS for
 # the installer.
-FROM debian:trixie
+#
+# What decides the result is pinned here (GitHub #635). To move one: take the new value from the page named, build both
+# downloads and try them.
+#   the base image   debian:trixie-20261218, by its digest (hub.docker.com/_/debian); amd64, as the downloads are
+#   rustup-init      by version and SHA-256 (static.rust-lang.org/rustup/archive/<version>/<target>/rustup-init.sha256)
+#   Rust             by version; rustup checks each part against the release's own list
+#   cargo-xwin       by version, with the crates of its own Cargo.lock (crates.io never replaces a version)
+# Not pinned: Debian's packages (the archive of the day, checked by apt's signatures) and the MSVC headers and libraries
+# cargo-xwin downloads from Microsoft (checked against Microsoft's own list).
+FROM --platform=linux/amd64 debian:trixie-20261218@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl build-essential pkg-config file xz-utils git \
@@ -10,7 +19,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       clang lld llvm nsis nodejs npm \
     && rm -rf /var/lib/apt/lists/*
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path \
+ENV RUSTUP_VERSION=1.29.4 RUSTUP_SHA256=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
+ENV RUST_VERSION=1.101.0 CARGO_XWIN_VERSION=0.25.0
+RUN curl --proto '=https' --tlsv1.2 -sSfo /tmp/rustup-init \
+      "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/x86_64-unknown-linux-gnu/rustup-init" \
+    && echo "$RUSTUP_SHA256  /tmp/rustup-init" | sha256sum -c - \
+    && chmod 755 /tmp/rustup-init \
+    && /tmp/rustup-init -y --profile minimal --no-modify-path --default-toolchain "$RUST_VERSION" \
+    && rm /tmp/rustup-init \
     && rustup target add x86_64-pc-windows-msvc \
-    && cargo install --locked cargo-xwin
+    && cargo install --locked --version "$CARGO_XWIN_VERSION" cargo-xwin
 WORKDIR /src

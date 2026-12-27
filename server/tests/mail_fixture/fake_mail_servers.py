@@ -17,6 +17,7 @@ from email.utils import formatdate
 LOCK = threading.RLock()
 BOXES = {}          # name -> {'uidvalidity', 'uidnext', 'msgs': [ {uid, flags:set, date, raw|gen} ], 'special'}
 STATE = '.'
+MOVE = ' MOVE'      # '' with --no-move
 SPECIAL = {'Sent': '\\Sent', 'Drafts': '\\Drafts', 'Trash': '\\Trash', 'Junk': '\\Junk', 'Archive': '\\Archive'}
 
 
@@ -267,7 +268,7 @@ class Imap(threading.Thread):
 
     def run(self):
         try:
-            self.send('* OK [CAPABILITY IMAP4rev1 IDLE UIDPLUS MOVE SPECIAL-USE AUTH=PLAIN] fixture ready\r\n')
+            self.send('* OK [CAPABILITY IMAP4rev1 IDLE UIDPLUS%s SPECIAL-USE AUTH=PLAIN] fixture ready\r\n' % MOVE)
             while True:
                 text, lits = self.command()
                 if not text.strip():
@@ -305,7 +306,7 @@ class Imap(threading.Thread):
     def handle(self, tag, word, args, lits):
         ok = lambda t='done': self.send(f'{tag} OK {t}\r\n')
         if word == 'CAPABILITY':
-            self.send('* CAPABILITY IMAP4rev1 IDLE UIDPLUS MOVE SPECIAL-USE AUTH=PLAIN\r\n')
+            self.send('* CAPABILITY IMAP4rev1 IDLE UIDPLUS%s SPECIAL-USE AUTH=PLAIN\r\n' % MOVE)
             return ok()
         if word == 'NOOP' or word == 'CHECK':
             self.changes()
@@ -316,13 +317,13 @@ class Imap(threading.Thread):
             return 'bye'
         if word == 'LOGIN':
             self.authed = True
-            return ok('[CAPABILITY IMAP4rev1 IDLE UIDPLUS MOVE SPECIAL-USE] logged in')
+            return ok('[CAPABILITY IMAP4rev1 IDLE UIDPLUS%s SPECIAL-USE] logged in' % MOVE)
         if word == 'AUTHENTICATE':
             if len(args.split()) < 2:
                 self.send('+ \r\n')
                 self.readline(60)
             self.authed = True
-            return ok('[CAPABILITY IMAP4rev1 IDLE UIDPLUS MOVE SPECIAL-USE] logged in')
+            return ok('[CAPABILITY IMAP4rev1 IDLE UIDPLUS%s SPECIAL-USE] logged in' % MOVE)
         if word in ('ENABLE', 'ID', 'NAMESPACE', 'SUBSCRIBE', 'UNSUBSCRIBE'):
             if word == 'NAMESPACE':
                 self.send('* NAMESPACE (("" "/")) NIL NIL\r\n')
@@ -431,10 +432,12 @@ class Imap(threading.Thread):
                     if 'SILENT' not in op.upper():
                         self.send('* %d FETCH (UID %d FLAGS %s)\r\n' % (seq, m['uid'], flags_str(m)))
                 return ok()
-            if word in ('COPY', 'MOVE'):
+            if word == 'COPY' or (word == 'MOVE' and MOVE):
                 spec, _, rest = args.partition(' ')
                 name, _ = self.unq(rest, lits)
-                dest = box(name, True)
+                dest = box(name)
+                if not dest:            # RFC 9051 6.4.7: never made by a copy or a move
+                    return self.send(f'{tag} NO [TRYCREATE] no such mailbox\r\n')
                 moved = pick(spec)
                 src, dst = [], []
                 for seq, m in moved:
@@ -551,13 +554,15 @@ def serve(port, ctx, cls):
 
 
 def main():
-    global STATE
+    global STATE, MOVE
     ap = argparse.ArgumentParser()
     ap.add_argument('--state', required=True)
     ap.add_argument('--imap-port', type=int, default=0)
     ap.add_argument('--smtp-port', type=int, default=0)
+    ap.add_argument('--no-move', action='store_true', help='a server without the MOVE extension (RFC 6851)')
     ap.add_argument('--bulk', action='append', default=[])
     a = ap.parse_args()
+    MOVE = '' if a.no_move else MOVE
     STATE = os.path.abspath(a.state)
     os.makedirs(STATE, exist_ok=True)
     cert, key = os.path.join(STATE, 'cert.pem'), os.path.join(STATE, 'key.pem')

@@ -224,10 +224,25 @@ Like macOS's "Arrange Displays", with more than one display (extend mode):
   if the panel was. With only the panel connected it is kept: the only display is never turned off.
   It comes back when the lid opens. Never saved; Settings lists it as off because of the lid
   (`lidClosed`). The login screen has no system bus and does not follow the lid.
+- **Turned off by the person** (#406; Settings → Displays, "Use this display"; `setDisplayOn(conn, on)` in the SDK, so every
+  theme has it): `display_plan` leaves the display out, as on an unplug: its head is closed, the windows move and another one
+  stands in as the main display. Turning it off is live until "Keep" and undone by the 15 s countdown; turning it on is applied
+  and saved at once. Kept in `displays.json` by connector, `"off": ["HDMI-A-1"]`, not by monitor: the same monitor on another
+  port shows. The chosen main display stays chosen, and is the main one again when it is back on.
+  - Never the last one: `display_set_off` refuses the only active display, and `off_hides` ignores the list while no connected
+    display is free of it (the only one plugged in, or every one marked). Nothing is erased, so it applies again as soon as
+    another display is there.
+  - A display left out of the plan can be lit when the session takes the card: the lock screen uses every display, and
+    lord-sessiond keeps them lit with a black frame when the monitor changes hands. `outputs_apply` turns off the connected ones
+    that nobody uses (`kms_off_unused`), the panel under a closed lid too.
+  - With the lid closed, a display turned off counts as unplugged: if nothing else is on, the panel stays on.
+  - Settings lists it with `off: true` in `lord.display.list()`. The login screen, which is also the lock screen, has no
+    `displays.json` and shows on every display.
+  - Tests: `build/lid-test`, `build/kms-recover-test` (`kms_unused_crtc`), `tests/display_layout_test.mjs`, `tests/display_off_scene.mjs`.
 - **No free CRTC** (the card drives fewer displays than are connected): the display is listed as
   connected but not active, and Settings says so.
 - **Settings** changes are live with the 15 s "Keep these display settings?" countdown (mode,
-  rotation, scale); arrangement, mirror, main display and capture apply and are saved at once.
+  rotation, scale, a display turned off); arrangement, mirror, main display and capture apply and are saved at once.
 
 ## The theme and the SDK
 

@@ -19,6 +19,7 @@
  *     restore|id|path|replace(0, 1)       into the home folder: prints "restored <files> <kept both> <replaced> <errors>"
  *     free|path                           what lord.fs says is there and free: "free <total> <free>", in MB
  *     copy|from|folder                    Files' own copy, to its end: "copied <ms> <errno>"
+ *     save|file|bytes                     as an app saves (lord.fs.writeAsync), without waiting       saved     waits for it: "save <ok|refused|failed> after <ms> ms"
  *     die                                 as if lord-server were killed: nothing is closed
  *   At the end, safe_stop() as at sign-out. Prints each event: "<id> <what> <json>", and "<id> text" of what was asked.
  *   SAFE_E2E_FLOOR=MB: the most a safe with little inside keeps free (safe/safegrow.c), to measure others
@@ -31,6 +32,7 @@
 #include "backup/backup.h"
 #include "disk/safe_admin.h"
 #include "disk/safe_end.h"
+#include "fsasync.h"
 #include "fsops.h"
 #include "safe/safe.h"
 #include "safe/safegrow.h"
@@ -67,12 +69,27 @@ static void reply(int id, const char *kind, const char *text) {
     printf("admin %d %s %s\n", id, kind, text);
     if (id == raw) raw = 0;
 }
+/* saves as an app makes them (lord.fs.writeAsync): one at a time, in progress while save_req > 0 */
+static int save_req, saved, refused, save_bad;
+static void save_refused(const char *why) { if (strstr(why, "fs.waiting") || strstr(why, "fs.growing")) refused++; else { save_bad++; printf("save: %s\n", why); } }
+static void save_told(void *ud, int req, const char *json) {
+    (void)ud;
+    if (req != save_req) return;
+    save_req = 0;
+    if (json && !strcmp(json, "{\"ok\":true}")) saved++; else save_refused(json ? json : "no memory");
+}
+static void save_start(const char *path, const char *data, size_t n) {
+    char e[256] = "";
+    if ((save_req = fsasync_submit_write(path, data, n, e, sizeof e)) <= 0) { save_req = 0; save_refused(e); }
+}
+
 static void turn(void) {
-    struct pollfd p[2] = { { admin_fd(), POLLIN, 0 }, { safe_fd(), POLLIN, 0 } };
+    struct pollfd p[3] = { { admin_fd(), POLLIN, 0 }, { safe_fd(), POLLIN, 0 }, { fsasync_fd(), POLLIN, 0 } };
     double t = safe_timeout(now_ms());
-    poll(p, 2, t >= 0 && t < 100 ? (int)t : 100);
+    poll(p, 3, t >= 0 && t < 100 ? (int)t : 100);
     if (p[0].revents) admin_dispatch(reply);
     safe_dispatch();
+    fsasync_dispatch(save_told, NULL);
     safe_tick(now_ms());
 }
 
@@ -224,20 +241,33 @@ static int run(char *cmd) {
         const FsJob *j = NULL;
         for (int i = 0; id > 0 && i < FSJOB_MAX; i++) if (fsjob_get(i) && fsjob_get(i)->id == id) j = fsjob_get(i);
         /* meanwhile the desktop's own thread goes on, and saves a small file beside it, as an app would: how long it stood still, and how often it was refused */
-        double worst = 0; int saved = 0, refused = 0, slow = 0;
-        char small[PATH_MAX + 16], real[PATH_MAX * 2];
+        double worst = 0; int slow = 0;
+        char small[PATH_MAX + 16];
         snprintf(small, sizeof small, "%s.small", a[2]);
+        saved = refused = 0;
         while (j && !j->done) {
-            turn();
             double b = now_ms();
-            int r = fsops_resolve_target(small, real, sizeof real, NULL, 0, NULL), f = r ? -1 : open(real, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
-            if (r == -4) refused++;
-            else if (f >= 0) { if (write(f, "x", 1) == 1) saved++; close(f); }
-            if (now_ms() - b > worst) worst = now_ms() - b;
-            slow += now_ms() - b > 200;
+            if (!save_req) save_start(small, "x", 1);
+            turn();                                         /* up to 100 ms of it is waiting for something to do */
+            double w = now_ms() - b;
+            if (w > worst) worst = w;
+            slow += w > 200;
         }
+        for (double e = now_ms() + 60000; save_req && now_ms() < e;) turn();
+        if (save_req) printf("save: no answer\n");
         printf("copied %.0f %s\n", now_ms() - t, j && !j->failed ? "0" : j ? j->error : err);
         printf("desktop %.0f ms still at most, %d saved, %d refused, %d over 200 ms\n", worst, saved, refused, slow);
+    }
+    else if (!strcmp(a[0], "save")) {                       /* save|FILE|BYTES: asked for, and what comes next doesn't wait for it */
+        char *b = calloc(1, (size_t)atol(a[2]) + 1);
+        saved = refused = 0;
+        if (b) save_start(a[1], b, (size_t)atol(a[2]));
+        free(b);
+    }
+    else if (!strcmp(a[0], "saved")) {
+        double t = now_ms();
+        while (save_req && now_ms() - t < 60000) turn();
+        printf("save %s after %.0f ms\n", save_req ? "NOT answered" : saved ? "ok" : refused ? "refused" : "failed", now_ms() - t);
     }
     else if (!strcmp(a[0], "waits")) printf("waits %d\n", safewait_is(a[1]));
     else if (!strcmp(a[0], "write")) {
@@ -279,6 +309,7 @@ int main(int argc, char **argv) {
     setenv("HOME", home, 1);
     unsetenv("DBUS_SESSION_BUS_ADDRESS");
     fsops_init(home, user);
+    safe_set_before_close(fsasync_wait_below);                /* as js_safe.c */
     if (safe_start(say)) { fprintf(stderr, "safe-e2e: no lord-vault next to this program, or no helper\n"); return 1; }
     for (int i = 2; i < argc; i++) {
         char c[9000];

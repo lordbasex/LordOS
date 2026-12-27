@@ -49,6 +49,10 @@
 #include "../sec/codesig.h"
 #include "../app/app.h"
 #include "../ime.h"
+#include "../imelearn.h"
+#include "../safe/safelist.h"
+#include "../term/term.h"
+#include "js_broker.h"
 #include "../meminfo.h"
 #include "../wl/wl.h"
 #include "../wl/dndgate.h"
@@ -464,7 +468,8 @@ static JSValue f_settings_load(JSContext *c, JSValueConst this_val, int argc, JS
 
 /* lord.settings.save(text, durable, queuedDurable): the file is written on bgsave.c's worker (GitHub #250: on a spinning disk the
  * rename over settings.json waited up to 650 ms for ext4's journal, the desktop frozen meanwhile); true once queued.
- * durable (session restore's marker): on the disk, synced, before this returns, after any save still queued. */
+ * durable (session restore's marker): on the disk, synced, before this returns, after any save still queued.
+ * 0600 always (#638): it names the apps, files and servers used lately. */
 static JSValue f_settings_save(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
     size_t len;
@@ -484,16 +489,16 @@ static JSValue f_settings_save(JSContext *c, JSValueConst this_val, int argc, JS
     int queued_durable = !durable && argc > 2 && JS_ToBool(c, argv[2]) == 1;
     int ok;
     if (queued_durable) {
-        ok = bgsave_put(path, tmp, txt, len, BGS_FSYNC | BGS_SYNCDIR) == 0;
+        ok = bgsave_put(path, tmp, txt, len, BGS_PRIVATE | BGS_FSYNC | BGS_SYNCDIR) == 0;
     } else if (durable) {
         bgsave_flush(path);             /* an older save still queued must not land after this one */
-        ok = bgsave_write_now(path, tmp, txt, len, BGS_FSYNC) == 0;
+        ok = bgsave_write_now(path, tmp, txt, len, BGS_PRIVATE | BGS_FSYNC) == 0;
         if (ok) {
             int d = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
             if (d >= 0) { fsync(d); close(d); }
         }
     } else {
-        ok = bgsave_put(path, tmp, txt, len, 0) == 0;
+        ok = bgsave_put(path, tmp, txt, len, BGS_PRIVATE) == 0;
     }
     JS_FreeCString(c, txt);
     return JS_NewBool(c, ok);
@@ -1029,10 +1034,38 @@ static JSValue f_ime_set(JSContext *c, JSValueConst this_val, int argc, JSValueC
     return JS_NewInt32(c, r);
 }
 
+/* Only the session has the words chosen before: not the login screen, nor an isolated app's process. */
+static int ime_words_here(void) { return !js_sys_greeter() && js_broker_fd() < 0; }
+
+/* Asked at each word committed (ime.h): none of a Linux or web app's field that says it is a password or private, nor in a
+ * Terminal whose program asks for a password; and once a safe has been open in the session none is written. */
+static int ime_words_limit(void) {
+    if (!ime_words_here() || (wl_has_key_focus() && wl_textinput_secret())) return IME_LEARN_OFF;
+    if (term_typing_secret()) return IME_LEARN_USE;
+    return safelist_was_open() ? IME_LEARN_SESSION : IME_LEARN_KEEP;
+}
+
+/* lord.ime.setContext(on, words): a field has the focus; words is what it lets the words chosen before do (ime.h
+ * IME_LEARN_*): 'use' or 'keep', anything else nothing. */
 static JSValue f_ime_context(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
-    (void)this_val; (void)argc;
-    ime_context(JS_ToBool(c, argv[0]));
+    (void)this_val;
+    int on = JS_ToBool(c, argv[0]), mode = IME_LEARN_OFF;
+    const char *w = argc > 1 && JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
+    if (w && ime_words_here()) mode = !strcmp(w, "use") ? IME_LEARN_USE : !strcmp(w, "keep") ? IME_LEARN_KEEP : IME_LEARN_OFF;
+    if (w) JS_FreeCString(c, w);
+    ime_learn_limit(ime_words_limit);
+    ime_context(on);
+    ime_learn(on ? mode : IME_LEARN_OFF);
     return JS_UNDEFINED;
+}
+
+/* lord.ime.forgetWords(): every word remembered, in memory and on the disk. Not for an AI agent. */
+static JSValue f_ime_forget(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)c; (void)this_val; (void)argc; (void)argv;
+    if (!ime_words_here() || hands_injecting()) return JS_FALSE;
+    ime_reset();                        /* a composition showing one of them: confirming it would bring it back */
+    imelearn_forget();
+    return JS_TRUE;
 }
 
 static JSValue f_ime_reset(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
@@ -1041,11 +1074,19 @@ static JSValue f_ime_reset(JSContext *c, JSValueConst this_val, int argc, JSValu
     return JS_UNDEFINED;
 }
 
+/* lord.ime.info() → { engine, dictionary, problem, file, words }: words, how many are remembered; problem is '' or what was wrong with a dictionary file of this
+ * method, 'big' | 'bad' (not used) | 'order' (used in part), and file its path */
 static JSValue f_ime_info(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
     JSValue o = JS_NewObject(c);
     JS_SetPropertyStr(c, o, "engine", JS_NewString(c, ime_current()));
     JS_SetPropertyStr(c, o, "dictionary", JS_NewString(c, ime_dict_path()));
+    static const char *const problems[] = { "", "big", "bad", "order" };
+    const char *file;
+    int p = ime_dict_problem(&file);
+    JS_SetPropertyStr(c, o, "problem", JS_NewString(c, problems[p]));
+    JS_SetPropertyStr(c, o, "file", JS_NewString(c, file));
+    JS_SetPropertyStr(c, o, "words", JS_NewInt32(c, ime_words_here() ? imelearn_count() : 0));
     return o;
 }
 
@@ -1373,34 +1414,21 @@ static JSValue f_fs_write(JSContext *c, JSValueConst this_val, int argc, JSValue
     const uint8_t *data = bin ? bin : (const uint8_t *)text;
     if (len > FS_WRITE_MAX) { if (text) JS_FreeCString(c, text); return js_throw_code(c, "fs.tooLarge", "max", "32 MB", NULL); }
     fsasync_wait_write(target);         /* an older writeAsync of this file still on a worker lands first (fsasync.c) */
-    struct stat st;
-    mode_t mode = 0644;
-    if (!lstat(target, &st)) {
-        if (!S_ISREG(st.st_mode)) { if (text) JS_FreeCString(c, text); return js_throw_code(c, "fs.notRegular", NULL); }
-        mode = st.st_mode & 07777;
-    }
-    char tmp[PATH_MAX + 64];
-    snprintf(tmp, sizeof tmp, "%s/.lordos-write-XXXXXX", dir);
-    int fd = mkstemp(tmp);
-    int ok = fd >= 0;
-    if (ok) {
-        fchmod(fd, mode);
-        for (size_t off = 0; ok && off < len;) {
-            ssize_t w = write(fd, data + off, len - off);
-            if (w < 0 && errno == EINTR) continue;
-            if (w <= 0) ok = 0; else off += (size_t)w;
-        }
-        /* no fsync here (QA 0.8.9.6.2: under a 1.4 GB copy to a Raspberry Pi's SD card it held the desktop 5 to 23 s):
-         * the new file is renamed over the old one now, as before (ext4's auto_da_alloc writes a file renamed over
-         * another before the rename commits), and synced with its folder on bgsave's worker right after */
-        if (close(fd)) ok = 0;
-        if (ok && rename(tmp, target)) ok = 0;
-        if (!ok) unlink(tmp);
-        else bgsave_sync_later(target);
-    }
-    int err = errno;
+    /* the folder opened, the rules asked again about where it is, and the rest through that descriptor (fsops.h), as on a worker */
+    char err[256] = "", real[PATH_MAX + 300];
+    int dfd = fsops_open_dir(dir), bad = 0;
+    if (dfd < 0) lerr_set(err, sizeof err, "sys.errno", "errno", lerr_errno(errno), NULL);
+    else if ((r = fsops_target_at(dfd, strrchr(target, '/') + 1, real, sizeof real))) bad = r;
+    /* no fsync here (QA 0.8.9.6.2: under a 1.4 GB copy to a Raspberry Pi's SD card it held the desktop 5 to 23 s): the new file is
+     * renamed over the old one now, as before (ext4's auto_da_alloc writes a file renamed over another before the rename commits),
+     * and synced with its folder on bgsave's worker right after. It still waits for the disk's room in memory: on a stick that
+     * another program is filling it held the desktop for seconds, so what may go to one is saved with writeAsync */
+    else if (!fsops_write_at(dfd, strrchr(real, '/') + 1, data, len, 0, err, sizeof err)) bgsave_sync_later(real);
+    if (dfd >= 0) close(dfd);
     if (text) JS_FreeCString(c, text);
-    if (!ok) return js_throw_code(c, "sys.errno", "errno", lerr_errno(err), NULL);
+    if (bad == -5) return js_throw_code(c, "sys.errno", "errno", lerr_errno(ENOENT), NULL);
+    if (bad) return fs_path_error(c, bad);
+    if (err[0]) return js_throw_line(c, err);
     return JS_TRUE;
 }
 
@@ -1866,6 +1894,16 @@ static JSValue f_fs_list_async(JSContext *c, JSValueConst t, int argc, JSValueCo
 static JSValue f_fs_stat_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async(c, argv[0], FSA_STAT); }
 static JSValue f_fs_trash_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async(c, argv[0], FSA_TRASH); }
 static JSValue f_fs_free_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async(c, argv[0], FSA_FREE); }
+/* restoreAsync(id) / removeFromTrashAsync(id) / emptyTrashAsync() → req; { ok }, and { ok, count } for the last one: restore,
+ * removeFromTrash and emptyTrash on a worker. The last two are refused on an agent's input as those are (hands.c) */
+static JSValue f_fs_restore_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async(c, argv[0], FSA_RESTORE); }
+static JSValue f_fs_trash_remove_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async(c, argv[0], FSA_REMOVE); }
+static JSValue f_fs_trash_empty_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    char err[256] = "";
+    int req = fsasync_submit(FSA_EMPTY, ".", err, sizeof err);
+    return req < 0 ? js_throw_line(c, err) : JS_NewInt32(c, req);
+}
 static JSValue f_fs_mkdir_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async(c, argv[0], FSA_MKDIR); }
 /* duAsync(path, ms) → req; { size, files, dirs, complete, remote } as lord.fs.du, walked on a worker for at most ms
  * (FSA_DU_MAX_MS) */
@@ -1974,6 +2012,9 @@ static const JSCFunctionListEntry fs_funcs[] = {
     JS_CFUNC_DEF("mkdirAsync", 1, f_fs_mkdir_async),
     JS_CFUNC_DEF("renameAsync", 2, f_fs_rename_async),
     JS_CFUNC_DEF("writeAsync", 2, f_fs_write_async),
+    JS_CFUNC_DEF("restoreAsync", 1, f_fs_restore_async),
+    JS_CFUNC_DEF("removeFromTrashAsync", 1, f_fs_trash_remove_async),
+    JS_CFUNC_DEF("emptyTrashAsync", 0, f_fs_trash_empty_async),
     JS_CFUNC_DEF("mounts", 0, f_fs_mounts),
     JS_CFUNC_DEF("home", 0, f_fs_home),
     JS_CFUNC_DEF("list", 1, f_fs_list),
@@ -3456,7 +3497,7 @@ static const JSCFunctionListEntry greeter_funcs[] = {
 static JSValue f_apps_launch_package(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc;
     const char *id = JS_ToCString(c, argv[0]);
-    int ok = id && app_spawn(id) == 0;
+    int ok = id && !apps_session_gone() && app_spawn(id) == 0;      /* false: lastError() says why when it can */
     if (id) JS_FreeCString(c, id);
     return JS_NewBool(c, ok);
 }
@@ -3489,7 +3530,8 @@ static const JSCFunctionListEntry apps_funcs[] = {
 
 static const JSCFunctionListEntry ime_funcs[] = {
     JS_CFUNC_DEF("set", 1, f_ime_set),
-    JS_CFUNC_DEF("setContext", 1, f_ime_context),
+    JS_CFUNC_DEF("setContext", 2, f_ime_context),
+    JS_CFUNC_DEF("forgetWords", 0, f_ime_forget),
     JS_CFUNC_DEF("reset", 0, f_ime_reset),
     JS_CFUNC_DEF("info", 0, f_ime_info),
 };

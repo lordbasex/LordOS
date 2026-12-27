@@ -46,6 +46,7 @@
 #include "loginonce.h"
 #include "sound/snd.h"
 #include "ui/wave.h"
+#include "busywatch.h"
 #include "sec/json.h"
 #include "sec/capgate.h"
 #include "keyboard.h"
@@ -85,6 +86,8 @@
 #include "wl/wl_tablet.h"
 #include "wl/wl_warp.h"
 #include "tablet.h"
+#include "droid/pads.h"
+#include "droid/droid_admin.h"
 #include "wl/xwayland.h"
 #include "wl/drmlease.h"
 #include "vault/dbus.h"
@@ -1499,6 +1502,10 @@ static void outputs_apply(Server *s) {
     int n = kms_outputs(k0->fd, ko, KMS_MAX_OUTPUTS);
     DisplayPlan p;
     display_plan(ko, n, &p);
+    /* one turned off in Settings, or a panel under a closed lid, that the login screen or another session had lit */
+    uint32_t used[OUT_MAX];
+    for (int j = 0; j < p.n; j++) used[j] = p.o[j].conn;
+    if (p.n > 0) kms_off_unused(k0->fd, ko, n, used, p.n);
     kms_outputs_free(ko, n);
     /* nothing changed (a backlight uevent, the same choice again): keep everything as it is */
     const DisplayPlan *cur = display_current();
@@ -1627,6 +1634,22 @@ static void remote_input_add(const int *fds, int n) {
     keyboards_check(s);
 }
 
+/* Game controllers for Android games (droid/pads.h, docs/ANDROID-CONTROLLERS.md): lord-sessiond lends them while an Android
+ * window is open. A standalone lord-server (startlordos, a developer's) has nobody to ask and opens none. */
+static void remote_pad_add(const int *fds, int n) {
+    if (remote_server->headless) { for (int i = 0; i < n; i++) close(fds[i]); return; }
+    pads_add_fds(fds, n);
+}
+static void pads_ask(int on) { if (mirror_has_seat()) mirror_session(on ? "{\"a\":\"pads\",\"on\":1}" : "{\"a\":\"pads\",\"on\":0}"); }
+/* activity, as any input: the screen stays on and an agent waits. Never hands_person_press or cube_guard_person_press: a
+ * controller's press is no proof that a person is there */
+static void pads_used(void) { display_input(now_ms()); hands_person_input(); }
+static int pads_supported(void) { return droida_prog_cap(DROIDA_PROG, "pads"); }
+/* may what a controller does go to Android now? */
+static int pads_gate(const Server *s) {
+    return !s->headless && wl_droid_keys() && !cube_core_is_open() && !hands_prompt_up() && !prompt_blocks_injected(1) && !ui_popup_shows(ui.root);
+}
+
 /* A lent card with no monitor connected (a Raspberry Pi booted headless, a laptop lid closed on a
  * dock): the fds are kept and display_attach is tried again on the next DRM uevent, so plugging in the
  * monitor later shows the session without restarting anything. RP_UNDISPLAY drops them. */
@@ -1731,6 +1754,7 @@ static void display_detach(void) {
     splash_wait = 0;
     sleeplock_monitor_taken();          /* a lock before sleep: the computer may sleep now (hw/sleeplock.c) */
     display_left();
+    pads_gone();                                /* released and centred before anything else: locked, away, another session */
     if (s->headless) return;
     prep_undo_all(s);                           /* a prepared frame is dropped with its display */
     gpu_tex_free(s->cursor_tex);
@@ -2310,9 +2334,10 @@ static void remote_pinch(int phase, double scale, double rotation) {
  * one paints it when its flip is not pending (paint_out), at its own scale. */
 /* render_frame: paint_ui skips the JS frame callbacks (hold); they ran in this render (ran) */
 static int ui_js_hold, ui_js_ran;
+static BusyTotals busy;                 /* what the main thread did since the start (busywatch.h; busy_watch below) */
 static Box paint_ui(Server *s) {
     Box d = { 0, 0, 0, 0 };
-    if (!ui_js_hold && js_wants_frame()) { js_frame(now_ms()); ui_js_ran = 1; }
+    if (!ui_js_hold && js_wants_frame()) { js_frame(now_ms()); ui_js_ran = 1; busy.rafs++; }
     if (!ui.dirty) return d;
     ui.dirty = 0;
     double t0 = now_ms();
@@ -2334,6 +2359,8 @@ static Box paint_ui(Server *s) {
     if (!box_empty(d)) {
         Box rs[DAMAGE_MAX];
         int nr = paint_damage_rects(rs, DAMAGE_MAX);
+        busy.painted++;
+        for (int k = 0; k < nr; k++) busy.mpx += (rs[k].x1 - rs[k].x0) * (rs[k].y1 - rs[k].y0) / 1e6;
 #ifdef LORD_TEST_HOOKS
         for (int k = 0; k < nr; k++) test_painted_px += (long long)((rs[k].x1 - rs[k].x0) * (rs[k].y1 - rs[k].y0));
 #endif
@@ -2351,6 +2378,28 @@ static Box paint_ui(Server *s) {
     s->layout_total += ui.layout_ms;
     s->renders++;
     return d;
+}
+
+/* The log's line when this thread stays busy (busywatch.h): looked at after a frame, never with nothing to draw. */
+static void busy_watch(void) {
+    static BusyWatch w;
+    static double next;
+    double now = now_ms(), ms;
+    busy.frames++;
+    if (now < next) return;
+    next = now + 500;
+    struct timespec ts;
+    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts)) return;
+    busy.cpu = (double)ts.tv_sec * 1e3 + (double)ts.tv_nsec / 1e6;
+    js_busy_totals(&busy.js, &busy.layout, &busy.paint);
+    BusyTotals d;
+    char who[320], line[768];
+    int due = busy_due(&w, now, &busy, &d, &ms);
+    if (w.at != now) return;                    /* the window goes on */
+    d.apps = wl_repaints_take(who, sizeof who);
+    if (!due) return;
+    busy_line(line, sizeof line, &d, ms, who);
+    fprintf(stderr, "%s\n", line);
 }
 
 /* Nothing is drawn (headless with nobody watching, the displays off): a window the theme placed or resized still gets
@@ -3838,6 +3887,49 @@ static void community_watch(const char *current, double now) {
 
 static unsigned renders_done;          /* frames drawn: a theme switch waits for two (its overlay on screen) */
 
+/* A log out or a change of desktop style waits while a file is being written to a slow disk (fsasync.c), with the desktop alive:
+ * the app that saves gets its answer. At most this long; then it goes on, and what a log out leaves is waited for once
+ * more, off the screen, and told at the next sign-in. */
+#define SAVES_LOGOUT_MS 30000
+#define SAVES_THEME_MS  10000
+#define SAVES_END_MS    20000
+static double saves_since;             /* since when one waits; 0: none does */
+static unsigned saves_bad;             /* the writes that had failed by then */
+static int saves_hold(int asked, double most) {
+    if (!asked) { saves_since = 0; return 0; }
+    if (!saves_since) { saves_since = now_ms(); fsasync_unsaved(&saves_bad); }
+    return fsasync_pending() && now_ms() - saves_since < most;
+}
+/* how many files weren't saved, for sdk/savenotes.js to tell at the next sign-in; 0 takes it away. A number and no name: one of them
+ * may be inside a safe */
+static void unsaved_note(int n) {
+    char path[PATH_MAX];
+    static const char *const up[] = { "/.local", "/.local/state", "/.local/state/lordos" };
+    for (int i = 0; n && i < 3; i++) { snprintf(path, sizeof path, "%s%s", fsops_home(), up[i]); mkdir(path, 0700); }
+    snprintf(path, sizeof path, "%s/.local/state/lordos/unsaved", fsops_home());
+    if (!n) { unlink(path); return; }
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0) return;
+    dprintf(fd, "%d\n", n);
+    fsync(fd);
+    close(fd);
+}
+/* the end of the session, once JavaScript asks for no more. Noted before the wait: a shutdown may end this process in it */
+static void saves_finish(void) {
+    unsigned bad;
+    if (!saves_since) fsasync_unsaved(&saves_bad);
+    double t0 = now_ms();
+    int busy = fsasync_pending(), files = fsasync_unsaved(&bad) + (int)(bad - saves_bad), n = files;
+    if (files) unsaved_note(files);
+    if (busy) {
+        fsasync_finish(SAVES_END_MS);
+        n = fsasync_unsaved(&bad) + (int)(bad - saves_bad);
+        fprintf(stderr, "lord-server: waited %.0f ms for %d change(s) to files still going\n", now_ms() - t0, busy);
+    }
+    if (n != files) unsaved_note(n);
+    if (n) fprintf(stderr, "lord-server: %d file(s) couldn't be saved before the session ended\n", n);
+}
+
 /* 0 if the requested theme is running; -1 if it failed and `current` (the last one that loaded) was put
  * back: the caller keeps `current` then, so a second failed switch never falls back to a refused theme */
 static int switch_theme(const char *current) {
@@ -4337,7 +4429,9 @@ int main(int argc, char **argv) {
     wl_warp_set_host(warp_move);                /* pointer-warp-v1 (wl/wl_warp.c) */
     static const MirrorInput mirror_in = { remote_pointer, remote_button, remote_wheel, remote_key, remote_clip, remote_clients,
                                            remote_refresh, remote_resize, remote_greeter, display_attach, display_detach,
-                                           remote_scroll, remote_pinch, remote_input_add, remote_notice, remote_verified };
+                                           remote_scroll, remote_pinch, remote_input_add, remote_pad_add, remote_notice, remote_verified };
+    static const PadsHost pads_host = { pads_ask, pads_used, pads_supported };
+    pads_init(&pads_host);
     if (ok && mirror_start(s.W, s.H, &mirror_in)) fprintf(stderr, "lord-server: no remote desktop (socket)\n");
     /* never for the login screen: that session has no share socket at all */
     static const ShareHost share_host = { remote_pointer, remote_button, remote_wheel, remote_scroll, remote_key, remote_clip, remote_resize, share_activity,
@@ -4433,7 +4527,7 @@ int main(int argc, char **argv) {
     wdog_start();
     wdog_busy(mono_ns());
     community_watch_start(current, now_ms());
-    while (!s.quit && !ui.quit_requested) {
+    while (!s.quit && (!ui.quit_requested || saves_hold(1, SAVES_LOGOUT_MS))) {
         if (!s.greeter) community_watch(current, now_ms());
         if (ui.theme_request[0]) {
             /* two frames first (or 300 ms when none is drawn): the shell's "changing the desktop style" overlay (sdk
@@ -4441,8 +4535,9 @@ int main(int argc, char **argv) {
             static double asked;
             static unsigned asked_renders;
             if (!asked) { asked = now_ms(); asked_renders = renders_done; }
-            if (renders_done - asked_renders >= 2 || now_ms() - asked >= 300) {
+            if ((renders_done - asked_renders >= 2 || now_ms() - asked >= 300) && !saves_hold(1, SAVES_THEME_MS)) {
                 asked = 0;
+                if (!ui.quit_requested) saves_hold(0, 0);
                 char next[sizeof current];
                 snprintf(next, sizeof next, "%s", ui.theme_request);
                 wdog_expect(1);                 /* a theme loads for a second or more by design */
@@ -4517,7 +4612,7 @@ int main(int argc, char **argv) {
         /* Terminales: parpadeo del cursor y región que cambió con la salida de los shells. */
         double now = now_ms();
         term_tick(now);
-        if (term_damage()) ui.dirty = 1;
+        if (term_damage()) { ui.dirty = 1; busy.terms++; }
         double td = term_timeout(now);
         if (td >= 0 && (delay < 0 || td < delay)) delay = td;
         tp_tick(now);                       /* touchpad: tocar, arrastrar, inercia (tp/tp.c) */
@@ -4691,6 +4786,7 @@ int main(int argc, char **argv) {
         if (s.headless || soft) pace = softpace_wait(&pace_sw, tnow, period);
         if (wants && (!all_busy(&s) || ahead) && pace <= 0) {
             render(&s);
+            busy_watch();
             renders_done++;
             js_vm_painted();                /* the machines' frames it showed: lord-vmdisplay may send the next ones */
             wants = 0;
@@ -4714,7 +4810,9 @@ int main(int argc, char **argv) {
             if (twd >= 0 && (delay < 0 || twd < delay)) delay = twd;
         }
         int wait = delay < 0 ? -1 : (int)ceil(delay);
-        if ((wants && (!all_busy(&s) || ahead) && pace <= 0) || ui.quit_requested) wait = 0;
+        if ((wants && (!all_busy(&s) || ahead) && pace <= 0)) wait = 0;
+        /* after this pass the loop ends, or goes on for the files being written: their answer wakes it, and their time runs out */
+        if (ui.quit_requested) wait = !saves_hold(1, SAVES_LOGOUT_MS) ? 0 : wait < 0 || wait > 200 ? 200 : wait;
         if (ui.theme_request[0] && (wait < 0 || wait > 16)) wait = 16;     /* a theme switch waits for its overlay's frames */
         /* a modeset after a dropped flip, still on its thread (kms.h): its answer is looked for every 50 ms */
         for (int i = 0; i < OUT_MAX; i++) if (s.out[i].kms.recover && (wait < 0 || wait > 50)) wait = 50;
@@ -4739,8 +4837,10 @@ int main(int argc, char **argv) {
         wl_flush();
         mirror_clipboard(term_clipboard(), term_clipboard_gen());
         share_clipboard(term_clipboard(), term_clipboard_gen(), term_clipboard_sensitive());
-        struct pollfd pfd[216 + BKCLISRV_FDS + INPUT_MAX_DEVICES + TERM_MAX];     /* +BKCLISRV_FDS the lordos-backup command, +32 brokers of isolated apps, +40 media, +26 machines (their pictures, the state's eventfd, the library's watch, 8 lord-vm pidfds), +40 Spawn helpers, +5 test hooks (lord-server-test), +1 the Store's Android jobs */
+        struct pollfd pfd[216 + PADS_POLL + BKCLISRV_FDS + INPUT_MAX_DEVICES + TERM_MAX];     /* +BKCLISRV_FDS the lordos-backup command, +32 brokers of isolated apps, +40 media, +26 machines (their pictures, the state's eventfd, the library's watch, 8 lord-vm pidfds), +40 Spawn helpers, +5 test hooks (lord-server-test), +1 the Store's Android jobs */
         int term_ids[TERM_MAX];
+        double padw = pads_tick(now_ms(), !s.headless && wl_droid_window(), pads_gate(&s));
+        if (padw >= 0 && (wait < 0 || padw < wait)) wait = (int)padw + 1;
         int n = 0;
         pfd[n++] = (struct pollfd){ K0(&s)->fd, POLLIN, 0 };
         pfd[n++] = (struct pollfd){ sfd, POLLIN, 0 };
@@ -4805,6 +4905,8 @@ int main(int argc, char **argv) {
         if (asfd >= 0) pfd[n++] = (struct pollfd){ asfd, POLLIN, 0 };
         int vmbase = n, nvm = js_vm_pollfds(pfd + n, 26);        /* Machines: each picture's lord-vmdisplay, the state for the shell (ui/js_vm.c) */
         n += nvm;
+        int padbase = n, npad = pads_pollfds(pfd + n, PADS_POLL);
+        n += npad;
         wdog_idle();
         int ready = poll(pfd, n, wait);
         if (ready < 0 && errno != EINTR) { perror("poll"); end_why = "poll() failed"; break; }
@@ -4910,6 +5012,8 @@ int main(int argc, char **argv) {
         for (int k = nlost - 1; k >= 0; k--) { tablet_gone(&s, &s.input.dev[lost[k]]); input_remove(&s.input, lost[k]); }
         if (nlost) wl_input_devices_changed();
         if (s.input.count || nlost) keyboards_check(&s);
+        /* the gate as it is now, not as it was before the wait: a lock or a click just handled closes it first */
+        if (npad) { pads_tick(now_ms(), !s.headless && wl_droid_window(), pads_gate(&s)); if (!vt_moved) pads_dispatch(pfd + padbase, npad, now_ms()); }
         input_set_leds(&s.input, kb_leds());   /* Caps Lock and Num Lock lights follow the keyboard state */
         /* la GPU vuelve cuando ya nadie mira desde la red */
         if (s.gpu_paused && !s.headless && !any_flip_pending(&s) && gpu_allowed(&s)) {
@@ -5016,6 +5120,7 @@ int main(int argc, char **argv) {
     safe_ending();                        /* a program that waits for a full disk (safe/safewait.h) couldn't be closed */
     if (!s.greeter) login_end();          /* the next session starts its login apps again (loginonce.h) */
     js_before_exit();                     /* what is open goes to settings.json, marked clean */
+    saves_finish();                       /* the files the apps were writing (lord.fs.writeAsync), before a safe or a disk is let go */
     bgsave_flush(NULL);                   /* every save still on bgsave.c's worker is on the disk before the session ends */
     end_apps = now_ms();
     wl_close_all(LOGOUT_CLOSE_MS);        /* the apps close as if the user did it, before wl_stop() */

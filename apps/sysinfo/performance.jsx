@@ -250,13 +250,14 @@ function Result({ res, report }) {
   }).filter(Boolean).join('\n') || tr('sysinfo.perf.noRefs');
   const series = sustainedSeries(res);
   const [msg, setMsg] = useState(null);
-  const save = () => {
+  const write = fs.useWrite();
+  const save = async () => {
     const dir = userDirs().documents;
     try { fs.mkdir(dir); } catch (e) { /* already there */ }
     const name = fileName(res.at, (n) => { try { return !!fs.stat(`${dir}/${n}`); } catch (e) { return false; } });
     try {
       if (!name) throw new Error('name');
-      fs.write(`${dir}/${name}`, `${JSON.stringify(res, null, 2)}\n`);
+      await write(`${dir}/${name}`, `${JSON.stringify(res, null, 2)}\n`);
       setMsg({ ok: true, text: tr('sysinfo.report.saved', { name }), dir });
     } catch (e) { setMsg({ ok: false, text: tr('sysinfo.report.saveFailed') }); }
   };

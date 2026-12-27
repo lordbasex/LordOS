@@ -164,6 +164,15 @@ echo "== $KIND: closed, asleep and signed out while it grows"
 writer() { as "exec 9> $M/w; sleep 4 & dd if=/dev/zero bs=1M count=$([ $LESS = 1 ] && echo 600 || echo 5000) >&9 2>/dev/null; wait" & DP=$!; }
 o=$( (until_ 100 "mountpoint -q $M"; sleep 1; writer; wait) & e $U "open|$S|password|$P" "wait|3200" "close|$S" "wait|100" die); has "eject while a program writes in it: in use" "$o" '"code":"busy"'
 wait; is "whole" "$(sha256sum < $M/five)" "$(cat /tmp/five.sum)"
+# an app's save under way: closing waits for it, up to 3 s, before the safe stops growing; a longer one keeps it open, and is not lost
+for n in 1 30; do
+    e $U "open|$S|password|$P" die >/dev/null
+    o=$(e $U "save|$M/app$n|$((n * 1048576))" "close|$S" saved "wait|100" die); echo "      an app's save of $n MB as it is closed: $(echo "$o" | grep '^save')"
+    has "an app's save of $n MB as it is closed: it is made" "$o" "save ok"
+    case $o in *'"code":"busy"'*) pass "it took longer: in use, and it stays open"; e $U "wait|300" "close|$S" >/dev/null ;; *' done '*) pass "closed once it was made" ;; *) fail "closed, or in use" "$o" ;; esac
+    gone "closed after it"
+    e $U "open|$S|password|$P" die >/dev/null; is "it is whole" "$(stat -c %s $M/app$n)" $((n * 1048576)); as "unlink $M/app$n"
+done
 o=$( (sleep 1; writer; wait) & e $U "wait|2200" "moment|sleep" settle "wait|200" die); case $o in *"0 left"*) pass "a sleep while it is written to: it stays open, and that is said" ;; *"0 closed"*) pass "a sleep: closed, once who wrote had ended" ;; *) fail "a sleep while it is written to" "$o" ;; esac
 wait
 [ "$(maps)" = 0 ] && e $U "open|$S|password|$P" die >/dev/null

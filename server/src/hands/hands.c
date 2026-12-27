@@ -448,7 +448,7 @@ int hands_native_guard(const char *name) {
         "android.share", "android.shareTargets",
         /* (decision B, 2026-12-08) Android's App info and LordOS's settings into Android change Android's settings: the
          * person's own ('never' for agents and Alma); launching an app stays the launcher's (Hands rules) */
-        "android.info", "android.applySettings",
+        "android.info", "android.applySettings", "android.gamepads",
         /* (2026-12-08) the Store's Android section: installing, updating or removing an app and turning a repository
          * on or off are the person's own press (install and remove also need a real key or click, js_androidstore.c) */
         "android.store.install", "android.store.remove", "android.store.setRepo", "android.store.microg",
@@ -465,7 +465,7 @@ int hands_native_guard(const char *name) {
         "hands.hideCursor",
         /* (security review of handoff v2) emptying the Trash and deleting from it for good: the person's own, whatever
          * path the agent's input took (Files' Trash and its skin, the Dock's Trash menu, the Cleaner) */
-        "fs.emptyTrash", "fs.removeFromTrash", "clean.emptyTrash",
+        "fs.emptyTrash", "fs.removeFromTrash", "fs.emptyTrashAsync", "fs.removeFromTrashAsync", "clean.emptyTrash",
         "session.power",
         /* (security scan 0.8.9.6.2, F1) a capture or a recording of the whole screen: Hands' own Screenshot is the agent's,
          * with the system band, handsDeny nodes and what is outside its allowlist painted black */

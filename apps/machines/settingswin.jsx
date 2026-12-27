@@ -291,6 +291,7 @@ function ProfileEdit({ host, gpus, start, fresh, taken, onClose, onSaved }) {
   const [pr, setPr] = useState(() => JSON.parse(JSON.stringify(start)));
   const [pick, setPick] = useState(null);           // 'share' | 'export'
   const [msg, setMsg] = useState(null);
+  const write = fs.useWrite();
   const scroll = useRef(null);
   const refs = useRef({});
   const inner = useRef(null);
@@ -482,8 +483,8 @@ function ProfileEdit({ host, gpus, start, fresh, taken, onClose, onSaved }) {
         setPick(null);
         const out = Array.isArray(x) ? x[0] : x;
         if (!out) return;
-        try { fs.write(/\.lordprofile$/i.test(out) ? out : `${out}.lordprofile`, writeProfile({ ...pr, name: pr.name.trim() }, systems)); setMsg({ ok: true, text: tr('machines.set.edit.exported', { file: out.split('/').pop() }) }); }
-        catch (e) { setMsg({ ok: false, text: e.message }); }
+        write(/\.lordprofile$/i.test(out) ? out : `${out}.lordprofile`, writeProfile({ ...pr, name: pr.name.trim() }, systems))
+          .then(() => setMsg({ ok: true, text: tr('machines.set.edit.exported', { file: out.split('/').pop() }) }), (e) => setMsg({ ok: false, text: e.message }));
       }} /> : null}
     </View>
   );

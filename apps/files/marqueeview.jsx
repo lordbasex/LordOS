@@ -15,7 +15,32 @@
 import { View, createStore, useStore, addListener, useTheme } from '@lordos/sdk';
 import { useEffect, useMemo, useRef } from 'react';
 import { DRAG_MIN, rectOf, hitPaths, modeOf, combine, sameSet, autoscrollStep, frameGate } from './marquee.js';
-import { revealOffset } from './reveal.js';
+import { revealOffset, followOffset } from './reveal.js';
+
+// The item the keys moved to (follow: { path, index }, a new object for each move) kept in sight. At once, on every move: a
+// timer that each repeat of a held key put off never ran (GitHub #484). boxOf(follow) says where its row goes, { y, h } in
+// the content's space, for one that isn't drawn yet; nodeOf(path) its own box, exact, when it is. A view just made starts
+// where it was: only a move scrolls it.
+export function useFollow(follow, scrollRef, boxOf, nodeOf) {
+  const seen = useRef(follow);
+  useEffect(() => {
+    if (!follow || follow === seen.current) return undefined;
+    seen.current = follow;
+    const go = () => {
+      const sc = scrollRef.current, inner = sc?.inner?.current, outer = sc?.outer?.current;
+      if (!inner || !outer) return;
+      try {
+        const n = nodeOf?.(follow.path), l = n && lord.getLayout(n.id);
+        const box = l && l[3] > 0 ? { y: l[1] - lord.getLayout(inner.id)[1], h: l[3] } : boxOf(follow);
+        const to = followOffset(box, lord.getLayout(outer.id)[3], sc.offset(), { first: follow.index === 0 });
+        if (to !== null) sc.scrollTo(to);
+      } catch (e) { /* not laid out */ }
+    };
+    go();
+    const id = setTimeout(go, 60);            // once its row is drawn, by its own box
+    return () => clearTimeout(id);
+  }, [follow]);
+}
 
 export function useMarquee(ctx) {
   const scrollRef = useRef(null);
@@ -135,7 +160,7 @@ export function useMarquee(ctx) {
     return () => clearTimeout(id);
   }, [reveal?.at]);
 
-  return { scrollRef, itemRef, onDown, band };
+  return { scrollRef, itemRef, onDown, band, nodeOf: (path) => nodes.current.get(path) };
 }
 
 // The rectangle: a translucent box in the accent colour, inside the scrolled content (it scrolls with it), physical

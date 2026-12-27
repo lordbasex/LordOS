@@ -243,7 +243,8 @@ export default function Registros() {
     return () => { off(); if (timer) clearTimeout(timer); try { logs.follow(false); } catch (e) { /* already gone */ } };
   }, [live, src.kind, src.file, level, range, search, proc]);
 
-  const exportView = () => {
+  const write = fs.useWrite();
+  const exportView = async () => {
     const lines = items.map((e) => {
       const when = e.t ? `${formatDate(new Date(e.t / 1000), 'short')} ${clock(e.t / 1000)}` : `#${e.line}`;
       return exportLine(e, when, tr(`logs.level.${levelOf(e.p)}`), e.acct ? accountLabel(e.acct, accounts, false) : '');
@@ -251,7 +252,7 @@ export default function Registros() {
     const d = new Date();
     const name = `${tr('logs.exportName')}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.txt`;
     const path = `${documentsDir()}/${name}`;
-    try { fs.write(path, lines.join('\n') + '\n'); setNotice(tr('logs.exported', { path: path.replace(fs.home(), '~') })); }
+    try { await write(path, lines.join('\n') + '\n'); setNotice(tr('logs.exported', { path: path.replace(fs.home(), '~') })); }
     catch (e) { setNotice(tr('logs.exportFailed', { error: String(e.message || e) })); }
     setTimeout(() => setNotice(''), 5000);
   };

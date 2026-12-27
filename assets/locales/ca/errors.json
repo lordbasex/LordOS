@@ -20,6 +20,7 @@
   "app.readFailed": "No s’ha pogut llegir el fitxer",
   "app.writeFailed": "No s’ha pogut escriure el fitxer",
   "apps.restrictKernel": "Les restriccions d’aquesta app necessiten un nucli més recent: no s’ha iniciat",
+  "apps.sessionFolder": "No es pot obrir: el sistema ha eliminat la carpeta d’aquesta sessió quan ha acabat un altre accés al teu compte (SSH, su o una consola de text). Desa la feina, tanca la sessió i torna a entrar. No bloquegis la pantalla abans: no podries tornar al que tens obert.",
   "apps.restrictTerminal": "Una app de terminal s’executa com a part del Terminal, així que no pot mantenir les restriccions: elimina-les (Privadesa → Accés de les apps a la xarxa) per obrir-la",
   "cloud.unavailable": "Núvol necessita el paquet lordos-rclone",
   "cloud.badId": "Aquest compte del núvol no existeix",

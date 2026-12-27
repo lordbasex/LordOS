@@ -1222,6 +1222,11 @@ void term_paste(Session *s, const char *text) {
     if (s->t.view) { s->t.view = 0; s->t.all_dirty = 1; }
 }
 
+int term_typing_secret(void) {
+    for (int i = 0; i < TERM_MAX; i++) if (sessions[i].used && sessions[i].t.focused && term_asks_secret(&sessions[i], NULL, 0)) return 1;
+    return 0;
+}
+
 void term_focus(Session *s, int on) {
     if (s->t.focused == on) return;
     s->t.focused = on;

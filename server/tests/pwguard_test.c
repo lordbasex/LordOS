@@ -208,6 +208,38 @@ int main(void) {
     CHECK(pwguard_voice_capture("Audio/Source", "lordos_voice_capture") == 0);
     CHECK(pwguard_voice_capture(NULL, "lordos_voice_capture") == 0 && pwguard_voice_capture("Stream/Input/Audio", NULL) == 0);
     CHECK(pwguard_node_flag("Audio/Source", NULL, "lordos_voice_isolation") == FW_R_NO_MIC);
+    CHECK(pwguard_voice_source("Audio/Source", "lordos_voice_isolation") == 1);
+    CHECK(pwguard_voice_source("Audio/Source", "lordos_voice_isolation2") == 0 && pwguard_voice_source("Audio/Sink", "lordos_voice_isolation") == 0);
+    CHECK(pwguard_voice_source(NULL, "lordos_voice_isolation") == 0 && pwguard_voice_source("Audio/Source", NULL) == 0);
+    /* that stream's link from the microphone is there all the time: it is a use only while it runs, and then it is the
+     * reader's; with no reader shown it is the sound system's, after a second (links and states change apart) */
+    {
+        double since = 0;
+        CHECK(pwguard_voice_shown(0, 0, 5000, &since) == 0 && since == 0);              /* idle: nothing */
+        CHECK(pwguard_voice_shown(1, 1, 5000, &since) == 0 && since == 0);              /* read by an app: the app is shown */
+        CHECK(pwguard_voice_shown(1, 0, 6000, &since) == 0 && since == 6000);           /* running, nobody reads it: from now */
+        CHECK(pwguard_voice_shown(1, 0, 6000 + VOICE_GRACE_MS - 1, &since) == 0);
+        CHECK(pwguard_voice_shown(1, 0, 6000 + VOICE_GRACE_MS, &since) == 1);           /* shown */
+        CHECK(pwguard_voice_shown(1, 1, 9000, &since) == 0 && since == 0);              /* an app reads it now */
+        CHECK(pwguard_voice_shown(1, 0, 9500, &since) == 0 && pwguard_voice_shown(0, 0, 9600, &since) == 0 && since == 0);   /* it stopped just after */
+    }
+    /* node.info: Struct { Int id, Int, Int, Long mask, Int, Int, Id state, … } */
+    {
+        for (uint32_t state = 0; state <= 4; state++) {
+            uint8_t n[256] = { 0 };
+            size_t at = 8;
+            for (int i = 0; i < 6; i++) { at = put(n, at, i == 3 ? 8 : 4); at = put(n, at, i == 3 ? 5 : 4); at = put(n, at, 1); at += 4; }
+            size_t before = at;
+            at = put(n, at, 4); at = put(n, at, 3); at = put(n, at, state); at += 4;
+            put(n, 0, (uint32_t)(at - 8)); put(n, 4, 14);
+            int run = 7;
+            CHECK(pwguard_node_running((PwPod){ n, at }, &run) == 0 && run == (state == 3));
+            put(n, 0, (uint32_t)(before - 8));                              /* cut before the state */
+            CHECK(pwguard_node_running((PwPod){ n, before }, &run) == -1);
+            put(n, 0, (uint32_t)(at - 8)); put(n, before + 4, 4);           /* an Int isn't an Id */
+            CHECK(pwguard_node_running((PwPod){ n, at }, &run) == -1);
+        }
+    }
 
     /* the capture indicator's list: one entry per app, its flags merged; "" an unknown program; a non-plain id refused */
     {

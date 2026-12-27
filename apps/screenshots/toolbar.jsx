@@ -7,7 +7,8 @@
 // recordings, protecting the front window, and the recent captures. It is a bare floating window (wm.setPip { bare }):
 // it draws its own translucent shape, takes no keyboard focus from the window in front, and moves by its grip like the
 // reading-aloud player (sdk/voiceplayer.jsx); where it was left is kept (settings.screenshots.barPos).
-// Keys while it shows (index.jsx): Esc closes it, Enter captures, ← → go through its items and Enter or Space presses the
+// Keys while it has the keyboard (index.jsx: from when it shows until a press outside it, another window in front or a
+// text field with the focus; a press on it gives them back, GitHub #554): Esc closes it, Enter captures, ← → go through its items and Enter or Space presses the
 // one the keyboard is on, ↓ on Options opens it and ↑ ↓ go through its rows.
 import {
   View, Text, Tooltip, Popover, DisclosureGlyph, useTheme, useStore, useSettings, useSound, microphones, useAppWindow,
@@ -188,12 +189,15 @@ function OptionsMenu({ anchor, rows, frame }) {
   const pick = (row) => { row.run(); if (!row.keep) bar.set({ menu: false, page: 'main', lit: -1 }); };
   const area = frame ? workAreaOf(displayAt(frame.x + frame.w / 2, frame.y + frame.h / 2)) : null;
   return (
-    <Popover anchor={anchor} width={280} padding={5} area={area} onClose={() => bar.set({ menu: false, page: 'main', lit: -1 })}>
-      <ScrollView style={{ flexShrink: 1, minHeight: 0 }} resetKey={b.page}>
-        <View style={{ gap: 0 }} onMouseMove={() => { if (b.lit >= 0) bar.set({ lit: -1 }); }}>
-          {rows.map((row, i) => <MenuRow key={row.key || `${i}`} row={row} lit={b.lit === i} onPick={pick} />)}
-        </View>
-      </ScrollView>
+    <Popover anchor={anchor} width={280} padding={0} area={area} onClose={() => bar.set({ menu: false, page: 'main', lit: -1 })}>
+      {/* captureBar: the popover hangs from its own layer, not from the bar; a press here is a press on the bar (index.jsx inBar) */}
+      <View captureBar style={{ padding: 5, flexShrink: 1, minHeight: 0 }}>
+        <ScrollView style={{ flexShrink: 1, minHeight: 0 }} resetKey={b.page}>
+          <View style={{ gap: 0 }} onMouseMove={() => { if (b.lit >= 0) bar.set({ lit: -1 }); }}>
+            {rows.map((row, i) => <MenuRow key={row.key || `${i}`} row={row} lit={b.lit === i} onPick={pick} />)}
+          </View>
+        </ScrollView>
+      </View>
     </Popover>
   );
 }

@@ -40,9 +40,9 @@ export function OptionsDialog({ s }) {
           <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4 }}>{tr('imager.options.followsSystem')}</Text>
         ) : (
           <Group>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.m, paddingVertical: 8 }}>
-              <Text style={{ flex: 1, fontSize: typeScale.body, color: t.text }}>{tr('imager.options.language')}</Text>
-              <Choice id="o-lang" small label={tr('imager.options.language')} value={o.lang || ''} onChange={(lang) => { setOptions({ lang }); platform.setLanguage?.(lang); }}
+            <View style={{ gap: spacing.s, paddingVertical: 8 }}>
+              <Text style={{ fontSize: typeScale.body, color: t.text }}>{tr('imager.options.language')}</Text>
+              <Choice id="o-lang" small wrap label={tr('imager.options.language')} value={o.lang || ''} onChange={(lang) => { setOptions({ lang }); platform.setLanguage?.(lang); }}
                 options={[['', tr('imager.options.auto')], ...LANGUAGES.map((l) => [l.id, l.name])]} />
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.m, paddingVertical: 8 }}>

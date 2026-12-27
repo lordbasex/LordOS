@@ -3,6 +3,8 @@
   "status.on": "Active: lord-netperm enforces the rules in the kernel. Domain names: {dns}.",
   "status.noDaemon": "The lord-netperm service is not running: rules are saved but not enforced.",
   "status.noBpf": "lord-netperm could not use BPF on this computer ({error}): rules are saved but not enforced.",
+  "notice.title": "Your firewall rules aren't in force",
+  "notice.body": "LordOS couldn't apply them, so an app you blocked can use the network. Settings says why.",
   "dns.resolved": "from systemd-resolved",
   "dns.packet": "from the answers of the system DNS servers",
   "dns.none": "no source (domain rules do not apply)",

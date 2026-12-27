@@ -5,7 +5,8 @@
  *
  * Rereads ~/.config/lordos/firewall.json every second into the store lord.fw uses
  * (sec/restrict.h), the way Settings changes it in a session, and runs the guard against the
- * session's PipeWire. A test tool: never installed. */
+ * session's PipeWire. It prints what the capture indicator is told ("capture-use" and its JSON). A test tool: never
+ * installed. */
 #include "sec/pwguard.h"
 #include "fw/rules.h"
 #include "sec/broker.h"
@@ -20,12 +21,15 @@
 void brokersrv_revoke(const char *app, const char *perm) { (void)app; (void)perm; }
 PermState perm_get(const char *app_id, Perm p) { (void)app_id; (void)p; return PERM_ASK; }
 
+static void use(const char *kind, const char *json) { printf("%s %s\n", kind, json); fflush(stdout); }
+
 int main(int argc, char **argv) {
     int secs = argc > 1 ? atoi(argv[1]) : 10;
     const char *home = getenv("HOME");
     char path[4096];
     snprintf(path, sizeof path, "%s/.config/lordos/firewall.json", home ? home : "/nonexistent");
     FwStore *cur = NULL;
+    pwguard_on_use(use);
     if (pwguard_start()) { fprintf(stderr, "pwguard-cli: no PipeWire manager socket\n"); return 1; }
     printf("ready\n");
     fflush(stdout);

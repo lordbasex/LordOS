@@ -136,8 +136,7 @@ export function Storage() {
   const colors = { machines: '#0a84ff', isos: '#5ac8a8', downloads: '#ffb340', trash: '#ff6b6b', other: '#8a8a94' };
   const trash = (x) => {
     setDel(null);
-    try { fs.trash(x.dir); setSel(null); setMsg({ ok: true, text: tr('machines.storage.trashed', { name: x.name }) }); } catch (e) { setMsg({ ok: false, text: tr('machines.deleteFailed', { name: x.name }) }); }
-    load();
+    fs.trashAsync(x.dir).then(() => { setSel(null); setMsg({ ok: true, text: tr('machines.storage.trashed', { name: x.name }) }); }, () => setMsg({ ok: false, text: tr('machines.deleteFailed', { name: x.name }) })).then(load);
   };
   // who a machine shares disk data with: the machines on the same frozen disk, or the copy it came from and its copies
   const machinesOf = rows.filter((r) => r.machine).map((r) => r.machine);

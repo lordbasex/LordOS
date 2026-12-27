@@ -664,6 +664,9 @@ static int open_by_path(const char *path, const SafeId *whose, SafeOpen *s) {
     return hit;
 }
 
+#define CLOSE_WAIT_MS 3000             /* a sleep doesn't wait much longer */
+static int (*before_close)(const char *mount, double ms);
+void safe_set_before_close(int (*fn)(const char *mount, double ms)) { before_close = fn; }
 static void do_close(Op *o) {
     SafeOpen *s = malloc(sizeof *s);
     char arg[96];
@@ -672,6 +675,9 @@ static void do_close(Op *o) {
     if (!s || !(o->sid.ino ? safelist_find(&o->sid, s) : open_by_path(o->path, &o->whose, s))) why = "missing";
     else {
         o->sid = s->id;
+        /* what the apps are still writing in it (fsasync.c), or the save in progress itself keeps it from closing. Before the hold: one that needs the safe to
+         * grow ends only if it still may */
+        if (before_close && s->mount[0]) before_close(s->mount, CLOSE_WAIT_MS);
         safegrow_hold(&s->id);
         struct statvfs v;
         o->spare = s->grows && !s->readonly && s->mount[0] && !statvfs(s->mount, &v) ? (double)v.f_bfree * (double)v.f_frsize : 0;

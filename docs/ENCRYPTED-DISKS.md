@@ -335,6 +335,7 @@ unplugged, a network or a cloud folder. What the file had already stays (`safeGa
 | Unsaved work carried over a change of style | text, paths | **Never on the disk**, for any file: lord-server's memory (`lord.themes.keepCarry`). A change of language keeps it in JavaScript's |
 | Tags and comments | paths, a comment | Not kept for what is inside. A file that goes into a safe loses the ones it had, however it got there (`onFileMoved`) |
 | The clipboard's history | copied text and pictures | What is copied **once a safe has been open in the session**, from any program, stays in memory and is not saved, after the safe closed too: a window can go on showing what it read. A snippet is saved: it is asked for |
+| The words chosen in the Japanese input method (`~/.local/share/lordos/ime/learned`) | readings and words | What is chosen **once a safe has been open in the session** stays in memory and is not written |
 | Search | names | No index on the disk; the one in memory and Recents look only in the home folder. What was picked (`spotlight.json`): the same rule |
 | Player's library (`music.json`) | paths, titles | Only the Music and Videos folders are scanned; the same rule |
 | Thumbnails (`~/.cache/lordos/thumbs`) | pictures | Not made for a file on a safe's device (`media_thumb`) |
@@ -1098,6 +1099,9 @@ the 40. Every file that had been saved was whole in all of them.
 
 None of the 49 fell in the growth's own steps, which last a fraction of a second: that is why 15 were aimed. Six more, where the script took the stick's first errors for an end of its own (changed since, and not run again yet), were whole too and weren't counted.
 
+**The real stick, detached by software (2026-12-25 and 26).** Nine rounds of the same script with the Kingston of 18.11, which count for none of the 40 either: the stick keeps its power. Every file that had been saved was whole in all of them. In one, a program was left waiting (18.11, the last known problem);
+since then the script ends such a program after 10 s and says so.
+
 ### 18.11 What it costs who writes
 
 `tests/safe_grow_measure.sh`, in a virtual machine, on 2026-12-24. A program that saves one file as fast as it can and times each of its writes. The slow disk is limited to 10 MB/s of writing and 25 of reading; its file is 600 MB, and the fast disk's, 3 GB.
@@ -1137,4 +1141,8 @@ So on a slow stick a new safe costs more than the "twice" above: up to nearly fi
 With 64 MB of limit instead of 16, on exFAT, the longest wait was 22.4 s and it wasn't faster: 16 stays.
 
 **Known, and not solved here:** while a safe on that stick is being filled, a small save made by the desktop itself (`safe_grow_e2e.sh`, "the desktop stood still no longer than twice what that disk makes it") stopped it for 3.9 s, where the stick alone makes it 1.1.
-The save is made on the desktop's own thread; moving it off that thread is separate work, and the check keeps failing on that stick until then.
+That was before saves left the desktop's own thread (`lord.fs.writeAsync`). The same check now saves the way an app does; it hasn't been measured on that stick again yet.
+
+**Known: a program that waits for ever after its disk is gone.** Very rarely, when a stick is pulled out while a program writes into a safe on it, that program gets no error and waits. It happened once in 9 pulls by software on the real stick, and not in 110 more made to provoke it.
+What had been saved was whole. While it waits, closing the safe normally should answer that it is in use, and the key stays in memory. **Force-quit that program, then close the safe.**
+The likely cause is the 16 MB limit on what waits: Linux gives each disk a part of it by how fast it has been finishing writes, and for one that is gone that part can fall to nothing with data still pending. Nothing has been changed for it yet.

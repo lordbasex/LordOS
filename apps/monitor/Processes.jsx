@@ -18,7 +18,7 @@
 import {
   wm, View, Text, ScrollView, Segmented, SearchField, ToolbarButton, Button, GroupBox, FormRow, Disclosure, typeScale, spacing, useTheme, useLocale,
   useStore, useSettings, useKeyboard, createStore, monitor, monitorProcesses, monitorDetail, firewall, firewallState, formatNumber,
-  formatDate, formatTime, addListener, appName, Table, TABLE_HEAD, useNarrow, direction, Tooltip, Dropdown, Image, webAppEntry, refreshWebApps, webAppsModel,
+  formatDate, formatTime, addListener, appName, settings, Table, TABLE_HEAD, useNarrow, direction, Tooltip, Dropdown, Image, webAppEntry, refreshWebApps, webAppsModel,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fmt, AppGlyph, isolatedAppOf, componentName } from './index.jsx';
@@ -146,9 +146,13 @@ monitorProcesses.subscribe(() => {
   if (!p) return;
   const t = Date.now();
   const { groups, pkeys } = grouping(p.list);
-  for (let i = 0; i < p.list.length; i++) { const x = p.list[i]; stats.feed(pkeys[i], t, x.cpu || 0, x.rss || 0); }
-  for (const g of groups) stats.feed(rowKeyOfGroup(g.key), t, g.cpu, g.mem);
-  if (t - lastSweep > 30000) { lastSweep = t; stats.sweep(t); }
+  const feed = () => {
+    for (let i = 0; i < p.list.length; i++) { const x = p.list[i]; stats.feed(pkeys[i], t, x.cpu || 0, x.rss || 0); }
+    for (const g of groups) stats.feed(rowKeyOfGroup(g.key), t, g.cpu, g.mem);
+    if (t - lastSweep > 30000) { lastSweep = t; stats.sweep(t); }
+  };
+  // (0.8.10.5) in a run of its own, after the list is on screen, unless the table shows the statistics
+  if (WINDOWS.includes(settings.get().monitor?.procStats)) feed(); else setTimeout(feed, 0);
 });
 // a row's statistics over w minutes, as sortable fields (the current values while there is no series yet)
 const withStats = (x, key, w, cur, mem) => {
@@ -424,6 +428,9 @@ export function ProcessesTab() {
     return { list, groups: [], programs, byPid, live: kept.length };
   }, [procs, reset, paused, me, tr, openKey]);
   shownGroups.list = view.groups;
+  // the program filter's list: the same one while its entries are (its pop-up isn't drawn again every second)
+  const programs = useRef([]);
+  if (programs.current.length !== view.programs.length || programs.current.some(([k, l], i) => k !== view.programs[i][0] || l !== view.programs[i][1])) programs.current = view.programs;
   const vmIo = useMachineIo(grouped ? view.groups : []);
   const fwCounts = useStore(firewallState, (s) => s.counts);
   const ioOf = (g) => {
@@ -462,6 +469,17 @@ export function ProcessesTab() {
     const chain = child && !p.gone ? chainOfProc(p, view.byPid).map((l) => `${l.pid}.${l.name}.${l.app || ''}`).join('>') : '';
     return `p|${lang}|${child ? 1 : 0}|${child ? p.name : procLabel(tr, p)}|${p.appName || ''}|${formatNumber(p.cpu * 100, 1)}|${fmt.mem(p.rss)}|${p.threads}|${p.pid}|${p.user}|${p.gone ? 1 : 0}|${p.prot || ''}|${oSig(originOf(p, facts))}|${chain}|${statSig(p)}`;
   };
+  // … and what each of its cells that isn't a plain text draws, so only the ones that changed are drawn again; null: always
+  // (the selected row's name holds buttons that act on the processes the row has now)
+  const itemSig = (x) => `${x?.app || ''}|${x?.appIcon || ''}|${x?.appName || ''}|${x?.name || ''}`;
+  const cellSig = (r, c, { selected: on }) => {
+    const x = r.group || r.proc;
+    if (c.key === 'cpu') return x.gone ? null : `${formatNumber(x.cpu * 100, 1)}|${x.cpu > 0.5 ? 1 : 0}`;
+    if (c.key !== 'name' || on) return null;
+    if (r.group) return `${lang}|${x.key}|${groupLabel(tr, x)}|${x.match === 'procs' || open.has(x.key) ? 1 : 0}|${itemSig(groupGlyph(x))}|${x.gone ? 1 : 0}|${oSig(groupOriginOf(x, facts))}|${ioOf(x)}`;
+    const chain = r.parent && !x.gone ? chainOfProc(x, view.byPid).map((l) => `${l.pid}.${l.st}.${l.name}.${l.app || ''}`).join('>') : '';
+    return `${lang}|${r.parent ? 1 : 0}|${x.name}|${procLabel(tr, x)}|${itemSig(x)}|${x.gone ? 1 : 0}|${oSig(originOf(x, facts))}|${chain}`;
+  };
   // a link of a chain (who started it) selects that process, opening its group
   const selectProc = (l) => {
     const p = view.byPid.get(l.pid);
@@ -469,6 +487,8 @@ export function ProcessesTab() {
     if (grouped) { const g = view.groups.find((x) => x.procs.some((y) => y.pid === p.pid)); if (g) toggleGroup(g.key, true); }
     put({ sel: { pid: p.pid, st: p.st } });
   };
+  const pick = useRef(null);             // by the latest list, from a cell drawn earlier
+  pick.current = selectProc;
   // the selection only counts while its row is visible (filters, search and closed groups hide it)
   const selKey = selKeyOf(state.sel);
   const selRow = selKey ? rows.find((r) => rowKeyOf(r) === selKey) || null : null;
@@ -501,6 +521,43 @@ export function ProcessesTab() {
       if (rows[j]) put({ sel: selOf(rows[j]) });
     }
   });
+
+  // the toolbar and the filters: drawn again when something they show changes, not with every process list
+  const act = useRef(null);
+  act.current = { stop: () => stopOf(selRow), info: () => infoOf(selRow) };
+  const canInfo = !!selItem && !selItem.gone, selGroup = !!selRow?.group, total = procs?.total || 0;
+  const head = useMemo(() => (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 10, flexWrap: narrow ? 'wrap' : 'nowrap' }}>
+        <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.text }}>{tr('monitor.processes')}</Text>
+        <Text style={{ fontSize: 12, color: t.textDim }}>{tr('monitor.procCount', { count: total })}</Text>
+        <View style={{ flex: 1 }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+          <ToolbarButton icon={<StopGlyph color={canAct ? t.text : t.textDim} />} title={tr(selGroup ? 'monitor.group.stopTip' : 'monitor.proc.stopTip')}
+            disabled={!canAct || overlay} onClick={() => act.current.stop()} />
+          <ToolbarButton icon={<InfoGlyph color={canInfo ? t.text : t.textDim} />} title={tr('monitor.proc.infoTip')}
+            disabled={!canInfo || overlay} onClick={() => act.current.info()} />
+        </View>
+        <Segmented value={mine} onChange={setMine} options={[['mine', tr('monitor.mine')], ['all', tr('monitor.all')]]} />
+        <GroupedToggle on={grouped} onChange={setGrouped} label={tr('monitor.group.toggle')} />
+        <SearchField value={q} onChange={setQ} placeholder={tr('monitor.search')} width={narrow ? 150 : 200} />
+      </View>
+      {/* the filters: by origin badge (none chosen: all) and one program, with Mine | All, Grouped and the search */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', zIndex: 9 }}>
+        {ORIGINS.map((o) => (
+          <FilterChip key={o} kind={o} label={tr(`monitor.filter.${o}`)} on={filter.origins.includes(o)}
+            onChange={(on) => setFilter({ origins: on ? [...filter.origins, o] : filter.origins.filter((x) => x !== o) })} />
+        ))}
+        <View style={{ flex: 1 }} />
+        <Text style={{ fontSize: 12, color: t.textDim }}>{tr('monitor.stats.label')}</Text>
+        <Dropdown small width={96} value={String(win)} onChange={(v) => setPref({ procStats: Number(v) || 0 })}
+          options={[['0', tr('monitor.stats.off')], ...WINDOWS.map((w) => [String(w), tr('monitor.stats.window', { n: w })])]} />
+        <Text style={{ fontSize: 12, color: t.textDim }}>{tr('monitor.filter.program')}</Text>
+        <Dropdown small width={narrow ? 150 : 200} value={filter.program || ''} onChange={(v) => setFilter({ program: v || null })}
+          options={[['', tr('monitor.filter.allPrograms')], ...programs.current, ...(filter.program && !programs.current.some(([k]) => k === filter.program) ? [[filter.program, filter.program.replace(/^[a-z]+:\d+:/, '')]] : [])]} />
+      </View>
+    </>
+  ), [t, tr, lang, settings, total, canAct, canInfo, selGroup, overlay, mine, q, narrow, programs.current]);
 
   if (!procs) return <Text style={{ fontSize: 12, color: t.textDim }}>{tr('monitor.loading')}</Text>;
   const totalCpu = procs.list.reduce((a, p) => a + p.cpu, 0);
@@ -573,7 +630,7 @@ export function ProcessesTab() {
           <OriginBadge o={originOf(p, facts)} selected={on} />
           {!child && p.appName && p.appName !== p.name ? <Text style={{ fontSize: 11, color: dim, whiteSpace: 'nowrap' }}>{p.appName}</Text> : null}
           {p.gone ? ended(dim) : null}
-          {child && !p.gone ? <ChainLine chain={chainOfProc(p, view.byPid)} color={dim} onPick={selectProc} /> : null}
+          {child && !p.gone ? <ChainLine chain={chainOfProc(p, view.byPid)} color={dim} onPick={(l) => pick.current(l)} /> : null}
           {child && on && !p.gone && !p.prot ? <><View style={{ flex: 1 }} /><RowButton color={color} onClick={() => openStop(p)} /></> : null}
         </>
       );
@@ -590,38 +647,11 @@ export function ProcessesTab() {
   const liveProcs = grouped ? view.groups.reduce((s, g) => s + g.rows.filter((p) => !p.gone).length, 0) : view.live;
   return (
     <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 10, flexWrap: narrow ? 'wrap' : 'nowrap' }}>
-        <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.text }}>{tr('monitor.processes')}</Text>
-        <Text style={{ fontSize: 12, color: t.textDim }}>{tr('monitor.procCount', { count: procs.total })}</Text>
-        <View style={{ flex: 1 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-          <ToolbarButton icon={<StopGlyph color={canAct ? t.text : t.textDim} />} title={tr(selRow?.group ? 'monitor.group.stopTip' : 'monitor.proc.stopTip')}
-            disabled={!canAct || overlay} onClick={() => stopOf(selRow)} />
-          <ToolbarButton icon={<InfoGlyph color={selItem && !selItem.gone ? t.text : t.textDim} />} title={tr('monitor.proc.infoTip')}
-            disabled={!selItem || !!selItem.gone || overlay} onClick={() => infoOf(selRow)} />
-        </View>
-        <Segmented value={mine} onChange={setMine} options={[['mine', tr('monitor.mine')], ['all', tr('monitor.all')]]} />
-        <GroupedToggle on={grouped} onChange={setGrouped} label={tr('monitor.group.toggle')} />
-        <SearchField value={q} onChange={setQ} placeholder={tr('monitor.search')} width={narrow ? 150 : 200} />
-      </View>
-      {/* the filters: by origin badge (none chosen: all) and one program, with Mine | All, Grouped and the search */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', zIndex: 9 }}>
-        {ORIGINS.map((o) => (
-          <FilterChip key={o} kind={o} label={tr(`monitor.filter.${o}`)} on={filter.origins.includes(o)}
-            onChange={(on) => setFilter({ origins: on ? [...filter.origins, o] : filter.origins.filter((x) => x !== o) })} />
-        ))}
-        <View style={{ flex: 1 }} />
-        <Text style={{ fontSize: 12, color: t.textDim }}>{tr('monitor.stats.label')}</Text>
-        <Dropdown small width={96} value={String(win)} onChange={(v) => setPref({ procStats: Number(v) || 0 })}
-          options={[['0', tr('monitor.stats.off')], ...WINDOWS.map((w) => [String(w), tr('monitor.stats.window', { n: w })])]} />
-        <Text style={{ fontSize: 12, color: t.textDim }}>{tr('monitor.filter.program')}</Text>
-        <Dropdown small width={narrow ? 150 : 200} value={filter.program || ''} onChange={(v) => setFilter({ program: v || null })}
-          options={[['', tr('monitor.filter.allPrograms')], ...view.programs, ...(filter.program && !view.programs.some(([k]) => k === filter.program) ? [[filter.program, filter.program.replace(/^[a-z]+:\d+:/, '')]] : [])]} />
-      </View>
+      {head}
       {/* the SDK's table (0.8.8.8): a press or the keys choose a row (↑ ↓, Home, End, Page Up and Page Down, typing a
           name), Enter and a double click open Get Info (on a group: open or close it); → and ← open and close a group */}
       <View ref={tableBox} onMouseEnter={() => setHover(true)} onMouseLeave={() => { setHover(false); setLeftAt(Date.now()); }} onMouseDown={hideTip}>
-        <Table columns={cols} rows={rows} rowKey={rowKeyOf} sort={sort} sight={sight} onRevealRow={revealRow} rowSig={rowSig}
+        <Table columns={cols} rows={rows} rowKey={rowKeyOf} sort={sort} sight={sight} onRevealRow={revealRow} rowSig={rowSig} cellSig={cellSig}
           onSort={(key) => setSort((s0) => ({ key, dir: s0.key === key ? -s0.dir : key === 'name' || key === 'user' || key === 'pid' ? 1 : -1 }))}
           selection={selRow ? [selKey] : []} textOf={(r) => (r.group ? groupLabel(tr, r.group) : procLabel(tr, r.proc))} onActivate={activate} onContextMenu={onContext}
           onRowEnter={onRowEnter} onRowLeave={onRowLeave} rowStyle={(r) => ((r.group || r.proc).gone ? { opacity: 0.55 } : null)}

@@ -2,7 +2,7 @@
 //
 //   const id = notify({ app: 'backup', title: 'Backup done', body: '1234 files',
 //                       actions: [{ id: 'open', label: 'Open', run: () => wm.open('backup') }],
-//                       sound: true, sticky: false, timeout: 6000 })
+//                       sound: true, sticky: false, timeout: 6000, whole: false })      whole: the banner shows a long body from the start
 //   dismissNotification(id)
 //   updateNotification(id, { title, body, actions, defaultAction, progress, sticky }, { reshow })   a running job's notification
 //   useNotifications() → the banners on screen; notifyHistory (store) → this session's notifications
@@ -89,7 +89,7 @@ function fwNotifyBlocked(app) {
 
 const progressOf = (p) => (typeof p === 'number' && Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : null);
 
-export function notify({ app = '', title = '', body = '', actions = [], defaultAction = null, sound: withSound = true, sticky = false, timeout = 6000, onClose, label = '', icon = null, progress = null } = {}) {
+export function notify({ app = '', title = '', body = '', actions = [], defaultAction = null, sound: withSound = true, sticky = false, timeout = 6000, onClose, label = '', icon = null, progress = null, whole = false } = {}) {
   app = String(app);
   const ap = appNotifyPrefs(app);
   remember(app);
@@ -97,7 +97,7 @@ export function notify({ app = '', title = '', body = '', actions = [], defaultA
   const id = seq++;
   const n = { id, app, label: String(label), Icon: typeof icon === 'function' ? icon : null, title: String(title), body: String(body), actions: Array.isArray(actions) ? actions.slice(0, 3) : [],
     defaultAction: defaultAction && typeof defaultAction.run === 'function' ? defaultAction : null,
-    sticky: !!sticky || ap.style === 'alert', time: Date.now(), onClose, progress: progressOf(progress), timeout };
+    sticky: !!sticky || ap.style === 'alert', time: Date.now(), onClose, progress: progressOf(progress), timeout, whole: !!whole };
   notifyHistory.set((l) => [{ id, app: n.app, label: n.label, Icon: n.Icon, title: n.title, body: n.body, time: n.time, actions: n.actions, defaultAction: n.defaultAction, progress: n.progress }, ...l].slice(0, HISTORY));
   // Do Not Disturb or "no banner": kept in the history only, without a sound
   if (dndActive() || ap.style === 'none') return id;
@@ -201,8 +201,9 @@ function Banner({ n, th }) {
           `${app ? appName(app) : n.label}${n.more ? ` · +${n.more}` : ''}`),
         h(Text, { style: { fontSize: 11, color: th.textDim } }, formatTime(new Date(n.time)))),
       h(Text, { style: { fontSize: 13, fontWeight: 700, color: th.text, textAlign: 'start', textOverflow: 'ellipsis', numberOfLines: 2 } }, n.title),
-      // a long message (a chat's whole paragraph) is cut to a few lines, more while the pointer is on the banner
-      n.body ? h(Text, { style: { fontSize: 12, color: th.text, lineHeight: 1.35, textAlign: 'start', textOverflow: 'ellipsis', numberOfLines: hover ? BODY_LINES_HOVER : BODY_LINES } }, n.body) : null,
+      // a long message (a chat's whole paragraph) is cut to a few lines, more while the pointer is on the banner, or from
+      // the start with `whole` (a warning whose end matters: what to do, and what not to)
+      n.body ? h(Text, { style: { fontSize: 12, color: th.text, lineHeight: 1.35, textAlign: 'start', textOverflow: 'ellipsis', numberOfLines: hover || n.whole ? BODY_LINES_HOVER : BODY_LINES } }, n.body) : null,
       // the job's progress: a thin bar, filled from the start side of the line (a row follows the direction)
       running ? h(View, { style: { flexDirection: 'row', height: 4, marginTop: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: th.separator } },
         h(View, { style: { width: `${Math.max(2, Math.round(n.progress * 100))}%`, height: 4, borderRadius: 2, backgroundColor: th.accent } })) : null),

@@ -631,9 +631,15 @@ buffer held on screen is read back the same way and given back to its app (`wl_g
   plain read after it is opaque. Chromium 156 on the development machine against a headless session
   watched through `remote.sock`: before, it died at start (`could not import`); after, it opened,
   loaded pages, took typing and scrolled.
-- **Untested:** a session that composed on a real GPU and then went to the CPU (no GPU VM: the
-  development Proxmox host has no render node, and a desktop with a monitor wasn't used for this), and
-  the Raspberry Pi's v3d.
+- **A session that goes from the GPU to the CPU** (2026-12-25, a VM with virgl on an Intel UHD 630, a viewer signed in
+  on :5673, Chromium and Brave made to render on the GPU, a page that counts clicks and time). On the released
+  0.8.10.1, with Settings → Sharing open, Chromium stopped the moment the viewer connected, for the monitor too, and
+  went on when Settings was closed, with the clicks it had taken meanwhile (Brave was using software rendering there, and
+  went on). On `82d5043f9` (after 0.8.10.4) both, on the GPU, went on in every case: Sharing open before and after connecting, 1600 × 1200 and 1280 × 1024 set during it, started
+  while on the CPU, Brave on a second display, the session off the monitor and back. A VM's browsers use software rendering
+  unless the account can open the render node and the GPU blocklist is ignored: check that the GPU process has
+  `renderD128` open, or the test proves nothing.
+- **Untested:** the same on real AMD or NVIDIA cards, after a suspend, and the Raspberry Pi's v3d.
 
 ## New protocols
 
@@ -692,8 +698,8 @@ compositing is the GPU's work, and the CPU only uploads what changed in the UI.
   GPU that draws (#274). Mesa's nouveau composes on the GPU on a GT 730 (Kepler), smooth (#283, 0.8.9.6.1, the first
   report on it), on a GTX 650 (Kepler, #489) and on a GeForce 8300's chipset graphics (Tesla, #415, live), and a GeForce
   210 (Tesla, #457) is smooth on it, its composition not in the report; NVK is included and untested; NVIDIA's driver is not yet a supported
-  path for GPU composition, though #276 shows it can work. Real AMD and Intel cards compose on the GPU on every reported machine: an RX 580
-  every day since 2026-11-07, a FirePro W6150M, an RX 7800 XT, an RX 9060 XT and 24 Intel GPUs: a G41 of 2008 (#343), Ironlake to
+  path for GPU composition, though #276 shows it can work. Real AMD and Intel cards compose on the GPU on every reported machine that says, but two with a rotated display (#135, #406), which is composed on the CPU: an RX 580
+  every day since 2026-11-07, a FirePro W6150M, an RX 7800 XT, an RX 9060 XT, a Radeon HD 4200 (#616), the integrated graphics of a Ryzen 5 5500U (#559) and a Radeon 890M (#658), and 27 Intel GPUs: a G41 of 2008 (#343), Ironlake to
   Whiskey Lake, two Tiger Lake (#272, #274) and two Raptor Lake Iris Xe (#249; #346, which reports lag) (`HARDWARE-REPORT.md`, "By GPU vendor").
 - **Importing a GPU dmabuf via EGL:** virtio-gpu doesn't accept dmabufs from another source, so in
   the VM that import fails (`EGL_BAD_ALLOC`) and udmabufs are mapped.
@@ -754,7 +760,7 @@ virgl doesn't work without a render node on the host, and VM 116 was left with `
 - GPU drag measured with another GPU than V3D and SVGA3D: only the self-test guards those.
 - PBO uploads or a linear canvas. Moved to 0.8.7 (2026-10-30); not done in it.
 - Test on an NVIDIA card with nouveau or NVK, and GPU composition on NVIDIA's driver (two reports on that driver,
-  `HARDWARE-REPORT.md`), on AMD integrated graphics (APUs) and on Intel
+  `HARDWARE-REPORT.md`) and on Intel
   graphics between Whiskey Lake and Raptor Lake (one Raptor Lake Iris Xe composes, #249) and newer.
 - UI blur that includes app content (GPU pass).
 - Direct scanout of non-fullscreen windows (overlay planes).

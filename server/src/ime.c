@@ -12,9 +12,14 @@
  *           phrase is not there, those covering the beginning are offered and the rest stays in
  *           composition. 1–9 choose, Space takes the first, - and = page.
  *
- * Dictionaries are only loaded when the method is activated and are also looked up in
- * ~/.local/share/lordos/ime/. */
+ * Dictionaries are only loaded when the method is activated. The person's own, in ~/.local/share/lordos/ime/, comes
+ * before the computer's; its index is as long as the file needs (GitHub #646), and one that can't be used, or only in
+ * part, is said (ime_dict_problem).
+ *
+ * The word chosen last for a reading is offered first the next time (GitHub #537; imelearn.c), where the field with focus
+ * lets it: ime_learn. */
 #include "ime.h"
+#include "imelearn.h"
 
 #include <ctype.h>
 #include <fcntl.h>
@@ -28,6 +33,8 @@
 #include <unistd.h>
 
 enum { E_NONE, E_HANGUL, E_KANA, E_PINYIN };
+
+enum { DICT_BYTES = 64 << 20 };            /* the largest dictionary file read; it bounds the index too */
 
 static int engine, context, changed;
 static ImeState st;
@@ -79,35 +86,51 @@ static void clear_cand(void) {
     st.ncand = st.sel = st.converting = 0;
 }
 
-static int map_file(const char *path, const uint8_t **data, size_t *size) {
-    int fd = open(path, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) return -1;
+/* what became of the dictionary files of an engine: the first problem found is the one said */
+typedef struct { int problem; char file[512]; } DictNote;
+static DictNote skk_note, py_note;
+
+static void dict_note(DictNote *d, int problem, const char *path) {
+    static const char *const why[] = { "", "larger than 64 MB, not used", "not readable as a dictionary, not used", "not in order, or with repeated readings: some words can't be found" };
+    fprintf(stderr, "ime: %s: %s\n", path, why[problem]);
+    if (d->problem) return;
+    d->problem = problem;
+    snprintf(d->file, sizeof d->file, "%s", path);
+}
+
+/* The next file of names that is there: a bare name is the person's (~/.local/share/lordos/ime/<name>). *i goes on from
+ * where it was, so a file that turns out unusable is followed by the next one. */
+static int next_dict(const char *const *names, int n, int *i, char *out, size_t size) {
+    const char *home = getenv("HOME");
+    while (*i < n) {
+        const char *name = names[(*i)++];
+        struct stat sb;
+        if (name[0] == '/') snprintf(out, size, "%s", name);
+        else if (home) snprintf(out, size, "%s/.local/share/lordos/ime/%s", home, name);
+        else continue;
+        if (!stat(out, &sb)) return 0;
+    }
+    return -1;
+}
+
+static int map_file(const char *path, DictNote *note, const uint8_t **data, size_t *size) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK), problem = IME_DICT_BAD;
     struct stat sb;
     void *m = MAP_FAILED;
-    if (!fstat(fd, &sb) && S_ISREG(sb.st_mode) && sb.st_size > 0 && sb.st_size < (64 << 20))
-        m = mmap(NULL, (size_t)sb.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
-    close(fd);
-    if (m == MAP_FAILED) return -1;
+    if (fd >= 0 && !fstat(fd, &sb) && S_ISREG(sb.st_mode) && sb.st_size > 0) {
+        if (sb.st_size >= DICT_BYTES) problem = IME_DICT_BIG;
+        else m = mmap(NULL, (size_t)sb.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    }
+    if (fd >= 0) close(fd);
+    if (m == MAP_FAILED) { dict_note(note, problem, path); return -1; }
     *data = m;
     *size = (size_t)sb.st_size;
     return 0;
 }
 
-/* User dictionary (~/.local/share/lordos/ime/<name>) or the system one. */
-static int find_dict(const char *const *names, int n, char *out, size_t size) {
-    const char *home = getenv("HOME");
-    for (int i = 0; i < n; i++) {
-        if (home && names[i][0] != '/') {
-            snprintf(out, size, "%s/.local/share/lordos/ime/%s", home, names[i]);
-            if (!access(out, R_OK)) return 0;
-        }
-        if (names[i][0] == '/') {
-            snprintf(out, size, "%s", names[i]);
-            if (!access(out, R_OK)) return 0;
-        }
-    }
-    out[0] = 0;
-    return -1;
+static size_t line_end(const uint8_t *d, size_t size, size_t i) {
+    const uint8_t *e = memchr(d + i, '\n', size - i);
+    return e ? (size_t)(e - d) : size;
 }
 
 /* ================= Korean ================= */
@@ -324,27 +347,6 @@ static size_t skk_size;
 static uint32_t *skk_lines;
 static int skk_n, skk_ari, skk_tried;      /* [0, skk_ari): okuri-ari; [skk_ari, skk_n): okuri-nasi */
 
-static void skk_load(void) {
-    if (skk_tried) return;
-    skk_tried = 1;
-    static const char *const names[] = { "SKK-JISYO.L", "SKK-JISYO", "/usr/share/skk/SKK-JISYO.L", "/usr/share/skk/SKK-JISYO" };
-    char path[512];
-    if (find_dict(names, 4, path, sizeof path) || map_file(path, &skk, &skk_size)) { skk = NULL; return; }
-    int cap = 1 << 18, section = -1;
-    skk_lines = malloc(sizeof *skk_lines * (size_t)cap);
-    if (!skk_lines) return;
-    for (size_t i = 0; i < skk_size;) {
-        size_t e = i;
-        while (e < skk_size && skk[e] != '\n') e++;
-        if (e - i >= 20 && !memcmp(skk + i, ";; okuri-ari entries.", 21)) section = 0;
-        else if (e - i >= 21 && !memcmp(skk + i, ";; okuri-nasi entries.", 22)) { section = 1; skk_ari = skk_n; }
-        else if (section >= 0 && e > i && skk[i] != ';' && skk_n < cap) skk_lines[skk_n++] = (uint32_t)i;
-        i = e + 1;
-    }
-    if (section < 1) skk_ari = 0;
-    snprintf(dict_path, sizeof dict_path, "%s", path);
-}
-
 static int conv(const char *to, const char *from, const char *in, size_t inlen, char *out, size_t size) {
     iconv_t cd = iconv_open(to, from);
     if (cd == (iconv_t)-1) return -1;
@@ -354,6 +356,78 @@ static int conv(const char *to, const char *from, const char *in, size_t inlen, 
     iconv_close(cd);
     *op = 0;
     return r == (size_t)-1 ? -1 : 0;
+}
+
+/* the header a line is (0 okuri-ari, 1 okuri-nasi), or -1 */
+static int skk_section(size_t i, size_t e) {
+    static const char ari[] = ";; okuri-ari entries.", nasi[] = ";; okuri-nasi entries.";
+    if (e - i >= sizeof ari - 1 && !memcmp(skk + i, ari, sizeof ari - 1)) return 0;
+    if (e - i >= sizeof nasi - 1 && !memcmp(skk + i, nasi, sizeof nasi - 1)) return 1;
+    return -1;
+}
+static size_t skk_keylen(size_t i, size_t e) {
+    const uint8_t *sp = memchr(skk + i, ' ', e - i);
+    return sp ? (size_t)(sp - (skk + i)) : e - i;
+}
+
+/* Every entry of the mapped file, counted first: none is left out for being the 262,145th (#646). 0, or why not. */
+static int skk_index(void) {
+    size_t n = 0;
+    int section = -1, ordered = 1, legible = -1;
+    for (size_t i = 0, e; i < skk_size; i = e + 1) {
+        e = line_end(skk, skk_size, i);
+        if (skk_section(i, e) >= 0) section = 1;
+        else if (section >= 0 && e > i && skk[i] != ';') n++;
+    }
+    if (!n || !(skk_lines = malloc(sizeof *skk_lines * n))) return IME_DICT_BAD;
+    section = -1;
+    size_t prev = 0, plen = 0;
+    for (size_t i = 0, e; i < skk_size; i = e + 1) {
+        e = line_end(skk, skk_size, i);
+        int h = skk_section(i, e);
+        if (h >= 0) {                               /* files put one after another: a header comes again */
+            if (h <= section) ordered = 0;
+            else { section = h; if (h) skk_ari = skk_n; }
+            plen = 0;
+            continue;
+        }
+        if (section < 0 || e == i || skk[i] == ';') continue;
+        size_t kl = skk_keylen(i, e);
+        if (legible < 0 && skk[i] >= 0x80) {        /* the first Japanese reading: is it EUC-JP? */
+            char utf[256];
+            legible = kl < 80 && !conv("UTF-8", "EUC-JP", (const char *)skk + i, kl, utf, sizeof utf);
+        }
+        if (plen && ordered) {                      /* the search needs okuri-ari descending, okuri-nasi ascending */
+            int c = memcmp(skk + prev, skk + i, plen < kl ? plen : kl);
+            if (!c) c = plen < kl ? -1 : plen > kl;
+            if (section ? c >= 0 : c <= 0) ordered = 0;
+        }
+        prev = i;
+        plen = kl;
+        skk_lines[skk_n++] = (uint32_t)i;
+    }
+    if (section < 1) skk_ari = skk_n;
+    if (legible < 1) return IME_DICT_BAD;
+    return ordered ? IME_DICT_OK : IME_DICT_ORDER;
+}
+
+static void skk_load(void) {
+    if (skk_tried) return;
+    skk_tried = 1;
+    static const char *const names[] = { "SKK-JISYO.L", "SKK-JISYO", "/usr/share/skk/SKK-JISYO.L", "/usr/share/skk/SKK-JISYO" };
+    char path[512];
+    for (int i = 0; !next_dict(names, 4, &i, path, sizeof path);) {
+        if (map_file(path, &skk_note, &skk, &skk_size)) continue;
+        int problem = skk_index();
+        if (problem) dict_note(&skk_note, problem, path);
+        if (problem != IME_DICT_BAD) { snprintf(dict_path, sizeof dict_path, "%s", path); return; }
+        munmap((void *)skk, skk_size);              /* the next one, then */
+        free(skk_lines);
+        skk = NULL;
+        skk_lines = NULL;
+        skk_n = skk_ari = 0;
+    }
+    skk = NULL;
 }
 
 static void add_to(char (*list)[96], int *n, int max, const char *s) {
@@ -414,7 +488,8 @@ static int skk_cands(const uint8_t *l, size_t kl, const char *suffix, char (*lis
 
 #define MAX_SEG 24
 #define SEG_CAND 24
-typedef struct { int start, len, okuri, sel, ncand; char cand[SEG_CAND][96]; } Seg;
+/* dict_first: where the dictionary's first candidate is (1 behind a word chosen before); -1 for an ending or a particle */
+typedef struct { int start, len, okuri, sel, ncand, dict_first; char cand[SEG_CAND][96]; } Seg;
 static Seg segs[MAX_SEG];
 static int nseg, fseg;
 static uint32_t kcp[160];
@@ -565,8 +640,66 @@ static void segment_from(int from) {
     if (nseg == MAX_SEG && segs[nseg - 1].start + segs[nseg - 1].len < nk) segs[nseg - 1].len = nk - segs[nseg - 1].start;
 }
 
+/* --- the words chosen before (imelearn.h) --- */
+static int (*learn_limit)(void);
+static int learn_mode, agent_key, agent_text;       /* agent_text: an agent's key is part of the text being composed */
+
+/* What a segment is remembered by. A word with okurigana goes by its stem, as SKK writes it ("かk" → 書), so choosing 書く
+ * also puts 書き first; stem is then its reading and suf its ending (else "" and suf ""). whole: the segment as it is read,
+ * for a word with okurigana chosen in another form (カク). */
+static void learn_keys(const Seg *s, char key[400], char suf[8], char whole[400]) {
+    suf[0] = whole[0] = 0;
+    kana_sub(s->start, s->len, key, 384);
+    if (s->okuri == 1) {
+        snprintf(whole, 400, "=%s", key);
+        kana_sub(s->start, s->len - 1, key, 384);
+        kana_sub(s->start + s->len - 1, 1, suf, 8);
+    }
+    char l[2] = { s->okuri == 1 ? okuri_letter(kcp[s->start + s->len - 1]) : s->okuri == 3 ? 'r' : 0, 0 };
+    append(key, 400, l);
+}
+
+/* The candidate chosen last goes first, or right after the hiragana of an ending or a particle: は is hardly ever 葉. Only
+ * one the dictionary offers now: nothing is added. */
+static void learned_first(Seg *s, int plain_first) {
+    s->dict_first = plain_first ? -1 : 0;
+    if (learn_mode == IME_LEARN_OFF) return;
+    char key[400], suf[8], whole[400], want[IMEL_WORD + 8];
+    learn_keys(s, key, suf, whole);
+    const char *w = whole[0] ? imelearn_get(whole) : NULL;
+    if (w) snprintf(want, sizeof want, "%s", w);
+    else if ((w = imelearn_get(key))) snprintf(want, sizeof want, "%s%s", w, suf);
+    else return;
+    int to = plain_first, i = to;
+    while (i < s->ncand && strcmp(s->cand[i], want)) i++;
+    if (i >= s->ncand || i == to) return;
+    char c[96];
+    memcpy(c, s->cand[i], sizeof c);
+    memmove(s->cand[to + 1], s->cand[to], sizeof c * (size_t)(i - to));
+    memcpy(s->cand[to], c, sizeof c);
+    if (!plain_first) s->dict_first = 1;
+}
+
+/* A segment's choice, when it is committed. The dictionary's own first one isn't written down: it only ends what was
+ * remembered for that reading. */
+static void learn_choice(const Seg *s, int mode) {
+    if (mode < IME_LEARN_SESSION || agent_text) return;
+    if (s->sel == 0 && s->dict_first <= 0) return;
+    int keep = mode == IME_LEARN_KEEP;
+    char key[400], suf[8], whole[400], word[96];
+    learn_keys(s, key, suf, whole);
+    snprintf(word, sizeof word, "%s", s->cand[s->sel]);
+    size_t wl = strlen(word), sl = strlen(suf);
+    int stem = whole[0] && wl > sl && !strcmp(word + wl - sl, suf);
+    if (s->sel == s->dict_first && keep) { imelearn_drop(key); if (whole[0]) imelearn_drop(whole); return; }
+    if (whole[0] && !stem) { imelearn_put(whole, word, keep); return; }
+    if (whole[0] && imelearn_get(whole)) { if (keep) imelearn_drop(whole); else { imelearn_put(whole, word, 0); return; } }
+    word[wl - (stem ? sl : 0)] = 0;
+    imelearn_put(key, word, keep);
+}
+
 /* Candidates: endings and particles stay first in hiragana; the rest, with the
- * dictionary's first candidate. */
+ * dictionary's first candidate, or the one chosen the last time. */
 static void seg_cands(Seg *s) {
     char r[384], kata[768];
     size_t kl;
@@ -599,6 +732,7 @@ static void seg_cands(Seg *s) {
     if (!plain_first && (s->ncand == 0 || strstr(r, "ー"))) add_to(s->cand, &s->ncand, SEG_CAND, kata);
     add_to(s->cand, &s->ncand, SEG_CAND, r);
     add_to(s->cand, &s->ncand, SEG_CAND, kata);
+    learned_first(s, plain_first);
 }
 
 static void conv_show(void) {
@@ -660,7 +794,9 @@ static void conv_resize(int delta) {
 }
 
 static void kana_commit(char *out, size_t size) {
-    if (st.converting && nseg) for (int i = 0; i < nseg; i++) append(out, size, segs[i].cand[segs[i].sel]);
+    int mode = learn_mode, most = learn_limit ? learn_limit() : IME_LEARN_KEEP;
+    if (mode > most) mode = most;
+    if (st.converting && nseg) for (int i = 0; i < nseg; i++) { append(out, size, segs[i].cand[segs[i].sel]); learn_choice(&segs[i], mode); }
     else { kana_flush(1); append(out, size, kana); }
     nseg = 0;
     st.focus_begin = st.focus_end = 0;
@@ -749,41 +885,57 @@ static int abbr_cmp(const void *a, const void *b) {
     return wx > wy ? -1 : wx < wy ? 1 : 0;
 }
 
+/* The entries of the mapped file: as many as its lines, their keys within its size. 0, or why not. */
+static int py_index(void) {
+    size_t i = 0, lines = 0, kused = 0;
+    const char *mark = "\n...";
+    for (; i + 4 < py_size; i++) if (!memcmp(py + i, mark, 4)) break;
+    for (size_t k = i; k < py_size; k = line_end(py, py_size, k) + 1) lines++;
+    py_ent = malloc(sizeof *py_ent * (lines + 1));
+    py_keys = malloc(py_size);
+    if (!py_ent || !py_keys) return IME_DICT_BAD;
+    for (size_t e; i < py_size; i = e + 1) {
+        e = line_end(py, py_size, i);
+        const uint8_t *l = py + i;
+        const uint8_t *t1 = memchr(l, '\t', e - i);
+        if (!t1 || l[0] == '#') continue;
+        const uint8_t *t2 = memchr(t1 + 1, '\t', (size_t)(py + e - t1 - 1));
+        const uint8_t *ke = t2 ? t2 : py + e;
+        if (t1 == l || t1 - l >= 90 || ke - t1 - 1 > 255) continue;     /* no text, or longer than a candidate or anything typed */
+        size_t start = kused;
+        for (const uint8_t *p = t1 + 1; p < ke; p++) if (*p != ' ') py_keys[kused++] = (char)*p;
+        PyEntry *en = &py_ent[py_n];
+        en->text = (uint32_t)i;
+        en->tlen = (uint16_t)(t1 - l);
+        en->key = (uint32_t)start;
+        en->klen = (uint16_t)(kused - start);
+        en->weight = 0;
+        for (const uint8_t *p = t2 ? t2 + 1 : py + e; p < py + e && *p >= '0' && *p <= '9' && en->weight < 100000000u; p++) en->weight = en->weight * 10 + (*p - '0');
+        en->pin = (uint32_t)(t1 + 1 - py);
+        en->plen = (uint16_t)(ke - t1 - 1);
+        if (en->klen) py_n++;
+    }
+    return py_n ? IME_DICT_OK : IME_DICT_BAD;
+}
+
 static void py_load(void) {
     if (py_tried) return;
     py_tried = 1;
     static const char *const names[] = { "pinyin_simp.dict.yaml", "/usr/share/rime-data/pinyin_simp.dict.yaml" };
     char path[512];
-    if (find_dict(names, 2, path, sizeof path) || map_file(path, &py, &py_size)) { py = NULL; return; }
-    size_t i = 0;
-    const char *mark = "\n...";
-    for (; i + 4 < py_size; i++) if (!memcmp(py + i, mark, 4)) break;
-    int cap = 1 << 17;
-    py_ent = malloc(sizeof *py_ent * (size_t)cap);
-    py_keys = malloc(1 << 20);
-    size_t kused = 0;
-    if (!py_ent || !py_keys) return;
-    while (i < py_size) {
-        size_t e = i;
-        while (e < py_size && py[e] != '\n') e++;
-        const uint8_t *l = py + i;
-        const uint8_t *t1 = memchr(l, '\t', e - i);
-        if (t1 && l[0] != '#' && py_n < cap) {
-            const uint8_t *t2 = memchr(t1 + 1, '\t', (size_t)(py + e - t1 - 1));
-            const uint8_t *ke = t2 ? t2 : py + e;
-            size_t start = kused;
-            for (const uint8_t *p = t1 + 1; p < ke && kused < (1 << 20) - 1; p++) if (*p != ' ') py_keys[kused++] = (char)*p;
-            PyEntry *en = &py_ent[py_n];
-            en->text = (uint32_t)i;
-            en->tlen = (uint16_t)(t1 - l);
-            en->key = (uint32_t)start;
-            en->klen = (uint16_t)(kused - start);
-            en->weight = t2 ? (uint32_t)strtoul((const char *)t2 + 1, NULL, 10) : 0;
-            en->pin = (uint32_t)(t1 + 1 - py);
-            en->plen = (uint16_t)(ke - t1 - 1);
-            if (en->klen && en->tlen < 90) py_n++;
-        }
-        i = e + 1;
+    for (int i = 0; !py_n;) {
+        if (next_dict(names, 2, &i, path, sizeof path)) { py = NULL; return; }
+        if (map_file(path, &py_note, &py, &py_size)) continue;
+        int problem = py_index();
+        if (!problem) break;
+        dict_note(&py_note, problem, path);
+        munmap((void *)py, py_size);                /* the next one, then */
+        free(py_ent);
+        free(py_keys);
+        py = NULL;
+        py_ent = NULL;
+        py_keys = NULL;
+        py_n = 0;
     }
     qsort(py_ent, (size_t)py_n, sizeof *py_ent, py_cmp);
     py_abbr = malloc(sizeof *py_abbr * (size_t)py_n);
@@ -988,11 +1140,20 @@ const char *ime_current(void) {
 void ime_context(int on) {
     if (context && !on) ime_reset();
     context = on;
+    if (!on) learn_mode = IME_LEARN_OFF;
 }
+
+void ime_learn(int mode) { learn_mode = mode >= IME_LEARN_OFF && mode <= IME_LEARN_KEEP ? mode : IME_LEARN_OFF; }
+void ime_learn_limit(int (*now)(void)) { learn_limit = now; }
+void ime_agent_key(void) { agent_key = 1; }
 
 int ime_key(const KeyInfo *k, char *out, size_t size) {
     out[0] = 0;
+    int by_agent = agent_key;
+    agent_key = 0;
     if (!engine || !context) return 0;
+    if (!kana[0] && !pend[0]) agent_text = 0;
+    agent_text |= by_agent;
     /* A key that types nothing and has no name (Shift, Caps Lock, AltGr or Ctrl pressed alone, a dead key
      * waiting for the next one) is not part of the text: it passes through and the composition stays. Shift
      * used to end the syllable, so the 2-set keyboard's Shift jamo never joined it (이 + Shift+T gave 이ㅆ,
@@ -1012,3 +1173,8 @@ int ime_key(const KeyInfo *k, char *out, size_t size) {
 const ImeState *ime_state(void) { return &st; }
 int ime_changed(void) { int c = changed; changed = 0; return c; }
 const char *ime_dict_path(void) { return dict_path; }
+int ime_dict_problem(const char **file) {
+    const DictNote *d = engine == E_KANA ? &skk_note : engine == E_PINYIN ? &py_note : NULL;
+    if (file) *file = d ? d->file : "";
+    return d ? d->problem : IME_DICT_OK;
+}

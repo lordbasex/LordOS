@@ -24,6 +24,29 @@ int main(void) {
     reset(); set(ev, EV_KEY); set(keys, BTN_LEFT); set(props, INPUT_PROP_ACCELEROMETER); CHECK(!IS());
     memset(ab, 0, sizeof ab); set(ev, EV_KEY); set(keys, BTN_LEFT); memset(props, 0, sizeof props); CHECK(!IS());
 
+    /* game controllers (docs/ANDROID-CONTROLLERS.md) */
+#define GP() input_is_gamepad(ev, ab, keys, props)
+#define PAD() do { reset(); set(ev, EV_KEY); set(keys, BTN_SOUTH); } while (0)
+    PAD();                                     CHECK(GP() && !IS());
+    reset(); set(ev, EV_KEY); set(keys, BTN_JOYSTICK); CHECK(GP());            /* an old joystick */
+    memset(ab, 0, sizeof ab); set(ab, ABS_HAT0X); set(ab, ABS_HAT0Y); CHECK(GP());   /* a d-pad alone */
+    memset(ab, 0, sizeof ab);                  CHECK(!GP());                   /* buttons alone: a remote */
+    PAD(); set(keys, KEY_A);                   CHECK(!GP());
+    PAD(); set(keys, KEY_ENTER);               CHECK(!GP());
+    PAD(); set(keys, BTN_LEFT);                CHECK(!GP());
+    PAD(); set(keys, BTN_TOUCH);               CHECK(!GP());
+    PAD(); set(keys, BTN_TOOL_PEN);            CHECK(!GP());
+    PAD(); set(props, INPUT_PROP_ACCELEROMETER); CHECK(!GP());                 /* motion sensors */
+    reset(); set(ev, EV_KEY); set(keys, BTN_LEFT); set(keys, BTN_TOUCH); set(keys, BTN_TOOL_FINGER); CHECK(!GP());   /* a DualSense's touchpad */
+    /* one a program made with uinput isn't a controller; a USB or a Bluetooth one is; one nobody can place isn't */
+    if (system("rm -rf build/ikind && mkdir -p build/ikind/dev/char") == 0) {
+        CHECK(!symlink("../../devices/virtual/input/input9/event9", "build/ikind/dev/char/13:73"));
+        CHECK(!symlink("../../devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.3/0003:054C:0CE6.0001/input/input5/event4", "build/ikind/dev/char/13:68"));
+        CHECK(!symlink("../../devices/virtual/misc/uhid/0005:057E:2009.0002/input/input8/event5", "build/ikind/dev/char/13:69"));
+        CHECK(input_is_made_up("build/ikind", 13, 73) && !input_is_made_up("build/ikind", 13, 68) && !input_is_made_up("build/ikind", 13, 69));
+        CHECK(input_is_made_up("build/ikind", 13, 99));
+    }
+
     /* system keys (issue #131) */
 #define SK() input_is_system_keys(ev, keys)
     memset(ev, 0, sizeof ev); memset(keys, 0, sizeof keys);

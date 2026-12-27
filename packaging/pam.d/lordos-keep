@@ -1,0 +1,3 @@
+# lordos-keep@<uid>.service only (docs/SESSIONS.md): it asks for no password and lets nobody in; logind counts a session
+account required pam_permit.so
+session required pam_systemd.so class=background

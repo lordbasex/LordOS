@@ -14,8 +14,10 @@ ROOT=$(cd .. && pwd)
 # choice next to the folder asked for, and themes/zperf has none, so this theme runs whatever the user chose
 T="$ROOT/themes/zperf/$THEME"
 D=$(mktemp -d "${TMPDIR:-/tmp}/lperf.XXXXXX") || exit 1
-cleanup() { kill $P 2>/dev/null; rm -rf "$D" "$ROOT/themes/zperf"; node "$ROOT/tools/code-manifest.mjs" >/dev/null; }
+L=
+cleanup() { kill $P 2>/dev/null; [ -n "$L" ] && kill -- "-$L" 2>/dev/null; rm -rf "$D" "$ROOT/themes/zperf"; node "$ROOT/tools/code-manifest.mjs" >/dev/null; }
 trap cleanup EXIT
+trap 'exit 143' INT TERM
 rm -rf "$ROOT/themes/zperf"
 mkdir -p "$ROOT/themes/zperf"
 cp -r "$ROOT/themes/$THEME" "$T"
@@ -24,6 +26,7 @@ PLANJS=$(printf '%s' "$PLAN" | sed "s/[^a-zA-Z,]//g; s/,/','/g")
 # PERF_MARK=1: a line before each step, to tell which step a stall line (PERF_OUT) belongs to
 # PERF_APPS=files,store,…: the apps the appsOpen plan opens (its own list by default)
 { printf "globalThis.PERF_PLAN = ['%s'];\nglobalThis.PERF_MARK = %s;\n" "$PLANJS" "$([ -n "$PERF_MARK" ] && echo 1 || echo 0)";
+  [ -n "$PERF_SCENES" ] && printf "globalThis.PERF_SCENES = ['%s'];\n" "$(printf '%s' "$PERF_SCENES" | sed "s/[^a-z,-]//g; s/,/','/g")"
   [ -n "$PERF_APPS" ] && printf "globalThis.PERF_APPS = ['%s'];\n" "$(printf '%s' "$PERF_APPS" | sed "s/[^a-z,]//g; s/,/','/g")"; cat tests/perf/pre.js "${PERF_BUNDLE:-$ROOT/themes/$THEME/theme.bundle.js}" tests/perf/driver.js; } >"$T/theme.bundle.js"
 node tests/perf/manifest.mjs "$ROOT" "themes/zperf/$THEME/theme.bundle.js" || exit 1
 mkdir -p "$D/home/.config/lordos"
@@ -35,10 +38,18 @@ case ",$PLAN," in *,flatpak,*|*,filesInfo,*) : "${PERF_FLATPAK_FILES:=200000}" ;
 if [ "${PERF_FLATPAK_FILES:-0}" -gt 0 ]; then
     node "$ROOT/server/tests/perf/seed.mjs" "$D/home" "$PERF_FLATPAK_FILES" || exit 1
 fi
+# PERF_PROCS=N: that many more processes for Monitor's lists (a group of their own, ended with this script)
+if [ "${PERF_PROCS:-0}" -gt 0 ]; then
+    setsid sh -c "i=0; while [ \$i -lt $PERF_PROCS ]; do sleep 3600 & i=\$((i + 1)); done; wait" &
+    L=$!
+fi
 env -u WAYLAND_DISPLAY -u DISPLAY -u LORD_SESSIOND -u LORDOS_SESSIOND -u DBUS_SESSION_BUS_ADDRESS \
     XDG_RUNTIME_DIR="$D" HOME="$D/home" LORD_GPU=0 LANG=en_US.UTF-8 LORD_HEADLESS_DRAW=1 \
-    ./build/lord-server --headless 1920x1080 --theme "$T/theme.bundle.js" --timeout 900 >"$D/server.log" 2>&1 &
+    ${PERF_SERVER:-./build/lord-server} --headless ${PERF_SIZE:-1920x1080} --theme "$T/theme.bundle.js" --timeout 900 >"$D/server.log" 2>&1 &
 P=$!
+PERF_CPU="$D/cpu"
+export PERF_CPU
+node "$ROOT/server/tests/perf/cpu.mjs" "$P" "$PERF_CPU" &
 while kill -0 $P 2>/dev/null; do
     grep -q 'PERF {"done"' "$D/server.log" 2>/dev/null && break
     sleep 1

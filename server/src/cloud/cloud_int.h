@@ -138,7 +138,7 @@ void  ct_forget(const Acc *a);
 /* cloud_files.c */
 void  cf_start(void);                                   /* the Keep on This Computer thread */
 void  cf_kick(void);                                    /* a kept folder changed, or 5 minutes went by */
-void  cf_browse(const char *path);                      /* a folder Files shows (7.3): the browser thread takes the last one */
+void  cf_browse(const char *path, int force);           /* a folder Files shows (7.3): the browser thread takes the last one; force: every one, first */
 char *cf_status(const char *const *paths, int n);
 char *cf_free(const char *const *paths, int n);
 int   cf_open_count(const char *name);               /* this user's descriptors open under ~/Cloud/<name> (/proc) */

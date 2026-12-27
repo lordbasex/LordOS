@@ -66,9 +66,10 @@ static void power_changed(void) {
 }
 
 double hw_timeout(double now) {
-    double best = sleeplock_timeout(now), c = camuse_timeout(now), lt = fplent_timeout(now);
+    double best = sleeplock_timeout(now), c = camuse_timeout(now), lt = fplent_timeout(now), pg = pwguard_timeout(now);
     if (c >= 0 && (best < 0 || c < best)) best = c;
     if (lt >= 0 && (best < 0 || lt < best)) best = lt;
+    if (pg >= 0 && (best < 0 || pg < best)) best = pg;
     if (power_next <= 0) return best;
     double p = power_next > now ? power_next - now : 0;
     return best < 0 || p < best ? p : best;

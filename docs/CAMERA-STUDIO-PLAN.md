@@ -751,9 +751,15 @@ The effort is for one developer with the existing patterns. These are **estimate
   the filter's own capture as "an unknown program" for as long as PipeWire runs, so `pwguard.c` skips that one link
   when the node is really the session daemon's (checked by pid, executable and unit); the app reading Noise Reduction
   is reported as before. `server/tests/studio_voice_test.mjs` parses the file and checks it against Debian's module
-  and plugin on the dev machine; it never touches this machine's PipeWire. **Not verified yet:** the filter loaded by a
-  real PipeWire (a VM), whether the hardware microphone stays open while nothing reads Noise Reduction, and the sound
-  heard in a Meet call.
+  and plugin on the dev machine; it never touches this machine's PipeWire. **Not verified yet:** the sound heard in a
+  Meet call. **Checked with a real PipeWire in a VM (2026-12-25, PipeWire 1.4.2, WirePlumber 0.5.8):** as first shipped,
+  any sound played opened the hardware microphone. The module's four streams are one link group, PipeWire runs a whole
+  group as soon as one of its nodes is reached from something that runs (`run_nodes` in its `context.c`, which follows
+  passive links too), and the filter's playback was linked to the speaker. With no output device the reference sink was
+  the default output, with the same result. Now the playback isn't linked (`node.autoconnect = false`) and the reference
+  is an internal stream, not a sink (`media.class = "Stream/Input/Audio/Internal"`, `node.autoconnect = false`). The
+  microphone opens only while something records Noise Reduction, the speaker isn't opened by recording it, and what it
+  records is the same.
 - **The background catalog** (section 6, E-S4): `assets/studio/backgrounds.json` (the shape of `motion.json`, plus
   `kind`, `category`, `builtin` and `credit`), thumbnails in `assets/studio/backgrounds/`, one built-in picture per
   category, the full files staged for the `LordOS-wallpapers` repository's `studio/` folder (not in this repository).

@@ -1231,12 +1231,17 @@ struct _LordWebIme {
 };
 G_DEFINE_TYPE(LordWebIme, lord_web_ime, WEBKIT_TYPE_INPUT_METHOD_CONTEXT)
 
+static int ime_password(LordWebIme *ime) { return webkit_input_method_context_get_input_purpose(WEBKIT_INPUT_METHOD_CONTEXT(ime)) == WEBKIT_INPUT_PURPOSE_PASSWORD; }
+
 static void ime_send_state(LordWebIme *ime) {
     WebWin *win = ime->win;
     if (!win->ti) return;
     if (ime->enabled && win->focused) {
         zwp_text_input_v3_enable(win->ti);
-        zwp_text_input_v3_set_content_type(win->ti, ZWP_TEXT_INPUT_V3_CONTENT_HINT_NONE, ZWP_TEXT_INPUT_V3_CONTENT_PURPOSE_NORMAL);
+        /* a page's password field: LordOS doesn't compose in it, remembers nothing of it and no AI agent types there */
+        int pw = ime_password(ime);
+        zwp_text_input_v3_set_content_type(win->ti, pw ? ZWP_TEXT_INPUT_V3_CONTENT_HINT_HIDDEN_TEXT | ZWP_TEXT_INPUT_V3_CONTENT_HINT_SENSITIVE_DATA : ZWP_TEXT_INPUT_V3_CONTENT_HINT_NONE,
+                                           pw ? ZWP_TEXT_INPUT_V3_CONTENT_PURPOSE_PASSWORD : ZWP_TEXT_INPUT_V3_CONTENT_PURPOSE_NORMAL);
     } else zwp_text_input_v3_disable(win->ti);
     zwp_text_input_v3_commit(win->ti);
     wl_display_flush(win->dpy);
@@ -1255,7 +1260,7 @@ static void ime_cursor_area(WebKitInputMethodContext *c, int x, int y, int w, in
 static void ime_surrounding(WebKitInputMethodContext *c, const gchar *text, guint length, guint cursor, guint anchor) {
     LordWebIme *ime = LORD_WEB_IME(c);
     WebWin *win = ime->win;
-    if (!win->ti || !ime->enabled || !text) return;
+    if (!win->ti || !ime->enabled || !text || ime_password(ime)) return;
     /* the protocol limits the text to 4000 bytes: send a window around the cursor */
     if (length > 3900 || cursor > length || anchor > length) return;
     char *t = g_strndup(text, length);
@@ -1295,7 +1300,10 @@ static void lord_web_ime_class_init(LordWebImeClass *k) {
     c->reset = ime_reset;
     G_OBJECT_CLASS(k)->finalize = lord_web_ime_finalize;
 }
-static void lord_web_ime_init(LordWebIme *ime) { (void)ime; }
+/* WebKit says the purpose when a field takes the focus, in either order with notify_focus_in; not when a page's script changes
+ * the type of the field that has it (WPE 2.54.3), so that one is ordinary until it takes the focus again */
+static void ime_purpose_changed(LordWebIme *ime) { if (ime->enabled && ime->win) ime_send_state(ime); }
+static void lord_web_ime_init(LordWebIme *ime) { g_signal_connect(ime, "notify::input-purpose", G_CALLBACK(ime_purpose_changed), NULL); }
 
 static void ti_enter(void *d, struct zwp_text_input_v3 *t, struct wl_surface *s) { (void)t; (void)s; WebWin *win = d; if (win->ime) ime_send_state(win->ime); }
 static void ti_leave(void *d, struct zwp_text_input_v3 *t, struct wl_surface *s) { (void)d; (void)s; zwp_text_input_v3_disable(t); zwp_text_input_v3_commit(t); }

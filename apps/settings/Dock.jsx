@@ -1,5 +1,5 @@
 // Settings → Desktop & Dock: Dock position (bottom, left, right), size, magnification, hiding (never,
-// only while a window covers it, always: issue #46) and recent apps; in the Classic theme, the taskbar
+// only while a window covers it, always: issue #46) and recent apps (one switch, #638); in the Classic theme, the taskbar
 // position. Saved in settings.json (sdk/dock.js: DOCK_DEFAULTS) and the theme applies it live, including
 // the work area. «Reset Dock to defaults» puts the theme's apps back (dock.reset), after a confirmation in the page.
 // Menu Bar (Taskbar in Classic) and Control Center: what the bar and the panel show (issue #58,
@@ -26,6 +26,7 @@ import { DesktopsSection } from './Desktops.jsx';
 import { ThemeOptions } from './ThemeExtras.jsx';
 import { WindowSideRow } from './WindowPrefs.jsx';
 import { DesktopIconsSection } from './DesktopIcons.jsx';
+import { RecentAppsRow } from './History.jsx';
 
 // A small picture of the screen with the Dock (or the taskbar) on the chosen side.
 function Preview({ side, t }) {
@@ -309,9 +310,7 @@ function DockSections({ minimized = false, clickMinimize = true }) {
           <Segmented small appearance="neutral" value={p.dockHide} onChange={(mode) => set(dockHideSettings(mode))}
             options={DOCK_HIDE_MODES.map((m) => [m, tr(`settings.dock.hide.${m}`)])} />
         </SettingRow>
-        <SettingRow label={tr('settings.dock.recents')} hint={tr('settings.dock.recentsHint')}>
-          <Toggle small on={p.dockRecents} onChange={(dockRecents) => set({ dockRecents })} />
-        </SettingRow>
+        <RecentAppsRow />
         {/* (GitHub #314) minimized windows in a section of their own next to the Trash; off: into the app's icon */}
         {minimized ? (
           <SettingRow label={tr('settings.dock.minimized')} hint={tr('settings.dock.minimizedHint')}>
@@ -387,6 +386,7 @@ export function DockSettings() {
           </Section>
         ) : null}
         <ClickMinimizeSection />
+        <Section><RecentAppsRow /></Section>
         <LauncherSection />
         <MenuBarSection classic />
         <SnapSection />

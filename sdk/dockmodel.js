@@ -278,3 +278,20 @@ export function loginAppItems(ids, apps) {
 }
 // the list without one id (the Dock's menu and Settings' Remove)
 export const withoutLoginApp = (ids, id) => (Array.isArray(ids) ? ids : []).filter((x) => x !== id);
+
+// ---- recent apps (#638) ----
+// One switch, settings.dockRecents, for writing them down and for showing them: the Dock's last three and Classic's
+// Start menu. Not chosen yet: on in Classic, whose Start menu always had them, and off everywhere else. null: the
+// theme isn't known yet, so nothing is written down and nothing is erased.
+export function recentsOn(s, theme) {
+  if (s && typeof s.dockRecents === 'boolean') return s.dockRecents;
+  return theme ? theme === 'classic' : null;
+}
+export const RECENTS_MAX = 8;
+// the saved list after `fresh` apps opened a window; off, it is emptied (also of what earlier versions wrote down)
+export function nextRecents(cur, fresh, on) {
+  const list = Array.isArray(cur) ? cur : [];
+  if (on === false) return [];
+  if (on !== true) return list;
+  return [...fresh, ...list.filter((x) => !fresh.includes(x))].slice(0, RECENTS_MAX);
+}
