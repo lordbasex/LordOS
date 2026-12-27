@@ -124,6 +124,15 @@ static char *slurp(const char *p, size_t *n) {
 
 extern void (*droida_test_after_copy)(void);
 extern int droida_test_app_secs;
+extern const char *droida_test_app_ready;
+/* seconds since the program made its "ready" file: the limit starts there, so how long the machine took to start it isn't
+ * measured */
+static double since_ready(const char *f) {
+    struct stat st;
+    struct timespec t;
+    clock_gettime(CLOCK_REALTIME, &t);
+    return stat(f, &st) ? 1e9 : (double)(t.tv_sec - st.st_mtim.tv_sec) + (double)(t.tv_nsec - st.st_mtim.tv_nsec) / 1e9;
+}
 static const char *tamper_path;
 static void tamper(void) {
     int fd = open(tamper_path, O_WRONLY);
@@ -1337,28 +1346,26 @@ int main(void) {
          * answer is "not confirmed" (Android may have it) */
         {
             char sc[1200];
-            snprintf(sc, sizeof sc, "#!/bin/sh\ntrap 'echo term > %s/" D "/droid.term; exit 4' TERM\ncat > /dev/null\nsleep 30 &\nwait $!\n", cwd);
+            snprintf(sc, sizeof sc, "#!/bin/sh\ntrap 'echo term > %s/" D "/droid.term; exit 4' TERM\ncat > /dev/null\n: > %s/" D "/droid.ready\nsleep 30 &\nwait $!\n", cwd, cwd);
             put(DROIDA_PROG, sc, strlen(sc), 0755);
             unlink(D "/droid.term");
             put(ap, APK, sizeof APK - 1, 0600);
             droida_test_app_secs = 1;
-            struct timespec t0, t1;
-            clock_gettime(CLOCK_MONOTONIC, &t0);
+            droida_test_app_ready = D "/droid.ready";
+            unlink(D "/droid.ready");
             RUN_INSTALL(arg);
-            clock_gettime(CLOCK_MONOTONIC, &t1);
-            droida_test_app_secs = 0;
+            double took = since_ready(D "/droid.ready");
             CHECK(said_is("ERR android.installUnconfirmed"), "out of time: unconfirmed: %s", said);
             CHECK(exists(D "/droid.term"), "out of time: lord-droid got SIGTERM (its handler ran)");
-            CHECK(t1.tv_sec - t0.tv_sec < 4, "out of time: no wait for the SIGKILL once it ended (%ld s)", (long)(t1.tv_sec - t0.tv_sec));
-            snprintf(sc, sizeof sc, "#!/bin/sh\ntrap '' TERM\ncat > /dev/null\nsleep 30\n");
+            CHECK(took >= 0.99 && took < 5.5, "out of time: the whole limit, and no wait for the SIGKILL once it ended (%.2f s)", took);
+            snprintf(sc, sizeof sc, "#!/bin/sh\ntrap '' TERM\ncat > /dev/null\n: > %s/" D "/droid.ready\nsleep 30\n", cwd);
             put(DROIDA_PROG, sc, strlen(sc), 0755);
-            droida_test_app_secs = 1;
-            clock_gettime(CLOCK_MONOTONIC, &t0);
+            unlink(D "/droid.ready");
             RUN_INSTALL(arg);
-            clock_gettime(CLOCK_MONOTONIC, &t1);
+            took = since_ready(D "/droid.ready");
             droida_test_app_secs = 0;
-            CHECK(said_is("ERR android.installUnconfirmed") && t1.tv_sec - t0.tv_sec < 12, "out of time, SIGTERM ignored: SIGKILL after the wait: %s (%ld s)",
-                  said, (long)(t1.tv_sec - t0.tv_sec));
+            droida_test_app_ready = NULL;
+            CHECK(said_is("ERR android.installUnconfirmed") && took >= 5.9 && took < 25, "out of time, SIGTERM ignored: SIGKILL after the wait: %s (%.2f s)", said, took);
             app_setup(cwd);
             fdroid_says(pl, "0\n");
         }

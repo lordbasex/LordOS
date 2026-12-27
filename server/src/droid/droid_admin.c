@@ -1217,11 +1217,13 @@ const char *droida_app_answer(int status, int install, int *ok) {
 #endif
 #ifdef DROIDA_TEST
 int droida_test_app_secs;                                   /* the tests' shorter timeout (0: the real one) */
+const char *droida_test_app_ready;                          /* it is for the program that makes this file, from then on */
 #endif
 static int app_run(const char *const argv[], int in_fd, const AdminReq *r, int drop, int secs, char *out, size_t cap, size_t *outn) {
     int pfd[2] = { -1, -1 };
 #ifdef DROIDA_TEST
-    if (droida_test_app_secs > 0) secs = droida_test_app_secs;
+    int test_wait = droida_test_app_secs > 0 && droida_test_app_ready;
+    if (droida_test_app_secs > 0 && !test_wait) secs = droida_test_app_secs;
 #endif
     if (out && pipe2(pfd, O_CLOEXEC)) return -1;
     pid_t pid = fork();
@@ -1256,7 +1258,10 @@ static int app_run(const char *const argv[], int in_fd, const AdminReq *r, int d
     for (;;) {
         struct timespec now;
         clock_gettime(CLOCK_MONOTONIC, &now);
-        if (now.tv_sec - t0.tv_sec >= secs) { timed = 1; break; }
+#ifdef DROIDA_TEST
+        if (test_wait && !access(droida_test_app_ready, F_OK)) { test_wait = 0; t0 = now; secs = droida_test_app_secs; }
+#endif
+        if ((now.tv_sec - t0.tv_sec) * 1000LL + (now.tv_nsec - t0.tv_nsec) / 1000000 >= secs * 1000LL) { timed = 1; break; }
         if (out && pfd[0] >= 0) {
             struct pollfd p = { pfd[0], POLLIN, 0 };
             if (poll(&p, 1, 100) > 0) {
