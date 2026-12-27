@@ -6,7 +6,8 @@ cache is full (then blocks go to DISK in any order). On CONTROL, a Unix socket, 
   cut keep     the stick is gone; what it had received is kept (a stick that writes at once)
   cut lose     the stick is gone; each block of 4 KB that wasn't flushed is kept or lost by chance, in no order
   plug         it answers again
-  state        flushes, blocks waiting, and what the last cut lost
+  stall SECONDS [MB]   it stops answering for that long, once, at the first write or flush after MB more of writing; then it goes on and nothing is lost. A cut ends it
+  state        flushes, blocks waiting, what the last cut lost, MB written, and when the last stall began and ended
 This is a rehearsal: a cut made here is never counted as a real one (docs/ENCRYPTED-DISKS.md 18.10). DISK IS WRITTEN TO: a disk or file of a throwaway virtual machine only.
 """
 import os, random, socket, struct, sys, threading, time
@@ -21,6 +22,22 @@ cache = {}                       # block number -> its bytes, not flushed yet
 gone = False
 flushes = 0
 last = 'none'
+written = 0                      # bytes, since it started
+stall = None                     # (seconds, at what `written` it begins)
+stalls = 'none'
+
+
+def stalled():
+    """One command at a time, as usb-storage: what comes behind it waits too."""
+    global stall, stalls
+    if not stall or written < stall[1] or gone:
+        return
+    began, (secs, _) = time.time(), stall
+    stall = None
+    stalls = f'{began:.1f}-'
+    while time.time() - began < secs and not gone:
+        time.sleep(0.05)
+    stalls = f'{began:.1f}-{time.time():.1f}'
 
 
 def put(n, d):
@@ -32,8 +49,7 @@ def flush():
     for n, d in cache.items():
         put(n, d)
     cache.clear()
-    os.fdatasync(fd)
-    flushes += 1
+    flushes += 1                 # (this computer isn't the one that is cut: DISK needn't be synced)
 
 
 def read(off, ln):
@@ -74,7 +90,6 @@ def cut(how):
             else:
                 lost += 1
         cache.clear()
-        os.fdatasync(fd)
         last = f'{how}: {waiting} blocks waiting, {lost} lost'
         return last
 
@@ -93,6 +108,7 @@ FLAGS = 1 | 4 | 8                # has flags, flush, FUA
 
 
 def client(c):
+    global written
     try:
         c.sendall(b'NBDMAGIC' + b'IHAVEOPT' + struct.pack('>H', 3))
         quiet = struct.unpack('>I', exactly(c, 4))[0] & 2
@@ -121,6 +137,10 @@ def client(c):
                 return
             if cmd == 1 and RATE:
                 time.sleep(ln / RATE)
+            if cmd in (1, 3):
+                stalled()
+            if cmd == 1:
+                written += ln
             err, out = 0, b''
             with lock:
                 if gone:
@@ -153,7 +173,7 @@ def listen(path, mode):
 
 
 def control(s):
-    global gone
+    global gone, stall
     while True:
         c, _ = s.accept()
         with c:
@@ -163,8 +183,11 @@ def control(s):
             elif w == ['plug']:
                 gone = False
                 r = 'plugged'
+            elif w[:1] == ['stall'] and len(w) in (2, 3):
+                stall = (float(w[1]), written + (float(w[2]) * 1e6 if len(w) > 2 else 0))
+                r = f'will stall {w[1]} s'
             else:
-                r = f'{"gone" if gone else "there"}, {flushes} flushes, {len(cache)} blocks waiting, last cut {last}'
+                r = f'{"gone" if gone else "there"}, {flushes} flushes, {len(cache)} blocks waiting, last cut {last}, {written / 1e6:.1f} MB written, last stall {stalls}{", one to come" if stall else ""}'
             c.sendall((r + '\n').encode())
 
 
