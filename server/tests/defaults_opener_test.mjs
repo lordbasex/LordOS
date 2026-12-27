@@ -32,6 +32,8 @@ export const isAppOff = () => false;
 export const events = { importFile: () => Promise.resolve() };
 export const books = { list: () => Promise.resolve([]) };
 export const contacts = { importFile: () => Promise.resolve() };
+export const intoNewFile = (path, kind, call) => Promise.resolve(call && call('f')).then(() => ({ ok: true }));
+export const saveBlobAsync = () => Promise.resolve({ ok: true });
 export const basename = (p) => String(p).split('/').pop();
 export const parent = (p) => String(p).split('/').slice(0, -1).join('/') || '/';`);
 const out = path.join(tmp, 'b.mjs');
