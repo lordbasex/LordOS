@@ -12,6 +12,8 @@ export const ERROR_TEXTS = Object.freeze({
     'not-saved', 'changed-outside', 'no-disk', 'missing', 'readonly', 'full', 'io', 'place-name', 'place-gone', 'place-notfile', 'place-nofolder',
     'place-exists', 'place-network', 'place-cloud', 'place-temp', 'place-outside', 'place-trash', 'place-hidden', 'place-protected', 'place-shared',
     'place-others', 'place-readonly', 'place-restricted', 'place-home', 'place-safe']),
+  'place-big': 'passwords.err.too-big',
+  'place-io': 'passwords.file.err.io',
   'ways-renew': 'passwords.file.waysStale',
   'other-key': 'passwords.file.err.ways-stale',              // the file's password is another one now
   prepare: 'passwords.file.err.prove',                       // what was shown is too old, or was for something else
@@ -44,4 +46,13 @@ export const ERROR_TEXTS = Object.freeze({
   'fido-error': 'passwords.err.fido-failed',
   'no-access': 'passwords.err.fido-failed',
 });
+// Mail's keys: lord-mailpriv's reasons come through lord-vault as they are (vault/mailkeys.c). The rest is ERROR_TEXTS'
+export const MAIL_KEY_TEXTS = Object.freeze({
+  ...same('passwords.mailkeys.err.', ['bad-pass', 'need-pass', 'malformed', 'unsupported', 'bad-key', 'locked', 'helper', 'busy', 'write']),
+  'no-key': 'passwords.mailkeys.err.unsupported',            // the kept key, which the helper can't read
+  'too-large': 'passwords.err.too-big',
+  internal: 'passwords.mailkeys.err.helper',
+  request: 'passwords.mailkeys.err.helper',
+});
+export const mailKeyErrorKeyOf = (code) => (Object.hasOwn(MAIL_KEY_TEXTS, code) ? MAIL_KEY_TEXTS[code] : null);
 export const errorKeyOf = (code) => (Object.hasOwn(ERROR_TEXTS, code) ? ERROR_TEXTS[code] : null);
