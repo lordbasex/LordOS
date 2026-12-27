@@ -85,8 +85,7 @@ const callOrThrow = (name, ...a) => {
   return m[name](...a);
 };
 
-const opened = (name, app, path, ...rest) => fs.withOpenFile(path, (file) => { const id = call(name, app, file, ...rest); if (id) track(id); return id || null; })
-  .catch((e) => { console.error(`media: ${name}: ${e?.message || e}`); return null; });
+const opened = (name, app, path, ...rest) => fs.withOpenFile(path, (file) => { const id = call(name, app, file, ...rest); if (id) track(id); return id || null; });
 
 export const media = {
   available: () => !!api(),

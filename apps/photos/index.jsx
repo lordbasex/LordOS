@@ -170,7 +170,7 @@ function Viewer({ list, index, setIndex, onClose, winId, mode, onTrash, restore 
       }
       else if (type === 'error') setError(d.message);
     }) : null;
-    });
+    }).catch((e) => { if (!gone) setError(e?.message || String(e)); });
     return () => { gone = true; off?.(); media.close(nid); };
   }, [path]);
 

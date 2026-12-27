@@ -352,8 +352,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   disk, and only what is already uploaded can be freed. Now that disk's room is looked at first: a copy over 256 MB that wouldn't
   leave 10 GB free (a tenth on a smaller disk) is refused, with the sizes. A safe that is mostly empty isn't sent for now: all of
   its size would be uploaded.
-- **What the Japanese keyboard has learned can't be read by apps.** `~/.local/share/lordos/ime/learned` holds words that you
-  typed. Apps couldn't write it; now `lord.fs.read` refuses it too.
+- **`lord.fs.read` no longer reads what the Japanese keyboard has learned.** `~/.local/share/lordos/ime/learned` holds words that you
+  chose. Apps couldn't write it; now they can't open it either. A copy of it, or of its folder, can still be made, as of LordOS's other
+  protected files except the Passwords vault.
 - **The Passwords vaults' folder is protected also when it is reached through a link.** With `~/.local`, `~/.local/share` or
   the folder itself moved to another disk and a link left in its place, Files and the other apps could rename, move or
   delete the encrypted vault there, or write over it: the check compared the path with the link's name. They couldn't read
