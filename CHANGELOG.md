@@ -305,8 +305,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   notes its place and the session's list in the settings, and every bar item, the menu bar and the theme's root rendered again for each
   of those, though none of them shows either: 6 to 18 ms each on a fast computer, just as the new window starts drawing. With other
   programs using the processor, that made one of the window's frames late, by 44 ms where it was measured. `useSettings` and
-  `useTrackedSettings` no longer render for those two settings, and the Dock and the bar items use them. Tests:
+  `useTrackedSettings` no longer render for those two settings, nor for the list of packaged apps seen, and the Dock and the bar items use them. Tests:
   `settings_quiet_scene.mjs` (new).
+- **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
+  open files 0.3 s after any program opens or closes one, and every 3 s while it is in use, a video call for example. It did so on the thread that
+  draws: 26 ms each time on a fast desktop with some 800 processes. It has a thread of its own now; what the indicator shows is the
+  same. Found because `wltiming` failed for it. Tests: `build/camuse-test` (new).
 - **Tests: `wltiming` tells a late frame of lord-server's from a computer with no processor to spare, and proves it.** It counts, from the
   kernel, the time lord-server was ready to run and wasn't let; its own work and its waits still count. A new part blocks
   `lord-server-test` for 50 ms at each frame's time, asleep and then busy, and every one of those frames must be found late. vkcube's
