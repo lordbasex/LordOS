@@ -187,7 +187,13 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
   - restoring goes to the original location; if another file is already there, it isn't
     overwritten and you are told;
   - emptying asks for confirmation;
-  - permanent deletion exists only inside the Trash.
+  - permanent deletion exists only inside the Trash;
+  - what is sent to the Trash, or taken out of it, while it is emptied is safe (in development, after 0.8.10.4), also when another
+    program or desktop does it. No lock reaches those, so none is used: what goes is what was there when it was asked, listed
+    first; each thing is known again by its `.trashinfo` right before it goes, is moved out of `files/` in one step
+    (`.lordos-gone-<pid>-<n>`, beside it) and only then deleted, and its `.trashinfo` goes last, since nobody can take the name
+    while it is there. What can't be deleted goes back with its `.trashinfo`. What a session that ended in the middle left goes at the next
+    start (`fstrash_sweep`). Cleaner's Empty Trash is the same function. `tests/trash_race_test.c`.
 - **Quick Preview** (Space): the image, the text (the first 64 KB, in monospace), the first page of
   a PDF, a font sample, the contents of an archive, a video frame (if `media.poster` is
   available) or the file's info card. The arrows go to the next one and Space or Esc close it.
@@ -525,7 +531,9 @@ held the desktop for seconds (docs/MAIN-THREAD.md, "Saving on a slow disk", with
   closed is told in a notification.
 
 `mkdirAsync`, `renameAsync`, `trashAsync`, `restoreAsync`, `removeFromTrashAsync` and `emptyTrashAsync` are the same for the other
-changes; Files uses them where `fs.isSlow(path)` says so (a disk under `/media` or `/run/media`, a network or cloud folder).
+changes, and `replaceAsync(from, to)` is a picture saved over itself (Screenshots, Files' Rotate): the old one to the Trash and the new
+one in its place, in one request, so that a log out doesn't fall between the two. It is for files only, the two names are swapped where the
+disk can, and if any of it fails the old one is where it was. Files uses them where `fs.isSlow(path)` says so (a disk under `/media` or `/run/media`, a network or cloud folder).
 `lord.fs.write` stays for an app's own small files in the home folder. `tests/fssave_test.c` holds the rules, and
 `tests/fs_slowsave_scene` a save and a log out on a disk that takes three seconds.
 

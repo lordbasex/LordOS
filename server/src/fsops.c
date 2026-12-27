@@ -626,6 +626,14 @@ int fsops_rename_at(int fromfd, const char *from, const char *real_from, int tof
     return -1;
 }
 
+#ifdef FSOPS_TEST
+void (*fsops_test_dropping)(const char *name);     /* tests/trash_race_test.c: right before something of the Trash is deleted for good */
+int fsops_test_noswap;                             /* a disk that can't swap two names */
+#define SWAP(ff, f, tf, t) (fsops_test_noswap ? (errno = EINVAL, -1) : renameat2(ff, f, tf, t, RENAME_EXCHANGE))
+#else
+#define SWAP(ff, f, tf, t) renameat2(ff, f, tf, t, RENAME_EXCHANGE)
+#endif
+
 /* ---- deleting a tree (only used by cross-disk move and the trash) ---- */
 
 #ifdef FSOPS_TEST
@@ -1538,6 +1546,40 @@ int fstrash_put_at(int dirfd, const char *name, const char *real, char *dest, si
     return trash_put(dirfd, name, real, dest, destn, err, errlen);
 }
 
+static int move_free(int fromfd, const char *from, int tofd, const char *to);
+
+/* A file takes the name of another one, which goes to the Trash (a picture edited or turned, saved over itself): one operation, with no
+ * moment without a file under that name where the disk can swap two. Whatever fails, the one that was there is there. Files only. */
+int fsops_replace_at(int fromfd, const char *from, const char *real_from, int tofd, const char *to, const char *real_to, char *err, size_t errlen) {
+    if (held(real_from, err, errlen) || held(real_to, err, errlen)) return -1;
+    if (fsops_protected(real_from) || fsops_protected(real_to) || fsops_protected_below(real_from) || fsops_protected_below(real_to)) {
+        seterr(err, errlen, "fs.protected");
+        return -1;
+    }
+    struct stat a, b;
+    if (fstatat(fromfd, from, &a, AT_SYMLINK_NOFOLLOW)) { seterrno(err, errlen, errno); return -1; }
+    if (fstatat(tofd, to, &b, AT_SYMLINK_NOFOLLOW)) {
+        if (errno != ENOENT) { seterrno(err, errlen, errno); return -1; }
+        return fsops_rename_at(fromfd, from, real_from, tofd, to, real_to, err, errlen);
+    }
+    if (!S_ISREG(a.st_mode) || S_ISDIR(b.st_mode) || !strcmp(real_from, real_to)) { seterr(err, errlen, "sys.badArgument"); return -1; }
+    if (!SWAP(fromfd, from, tofd, to)) {
+        if (!trash_put(fromfd, from, real_to, NULL, 0, err, errlen)) return 0;
+        (void)!SWAP(fromfd, from, tofd, to);
+        return -1;
+    }
+    if (errno != EINVAL && errno != ENOSYS) { seterrno(err, errlen, errno); return -1; }
+    char dest[PATH_MAX + 300], info[PATH_MAX + 320];
+    if (trash_put(tofd, to, real_to, dest, sizeof dest, err, errlen)) return -1;
+    if (!fsops_rename_at(fromfd, from, real_from, tofd, to, real_to, err, errlen)) return 0;
+    if (!move_free(AT_FDCWD, dest, tofd, to)) {             /* back from the Trash: <trash>/files/<name> */
+        char *name = strrchr(dest, '/');
+        pathf(info, sizeof info, "%.*sinfo%s.trashinfo", (int)(name - dest) - 5, dest, name);
+        unlink(info);
+    }
+    return -1;
+}
+
 /* Known trash folders: the home one and those of the user's mounts. */
 typedef struct { char dirs[17][PATH_MAX]; int n; } TrashDirs;
 static void vol_dir_cb(void *ud, const char *path, const char *fs, double total, double avail) {
@@ -1693,46 +1735,145 @@ int fstrash_restore(const char *id, char *err, size_t errlen) {
     return 0;
 }
 
-int fstrash_remove(const char *id, char *err, size_t errlen) {
-    char dir[PATH_MAX], name[NAME_MAX + 16];
-    if (trash_id(id, dir, sizeof dir, name, sizeof name)) { seterr(err, errlen, "fs.notInTrash"); return -1; }
-    if (fsops_waiting(id)) { seterr(err, errlen, "fs.waiting"); return -1; }
-    if (rm_tree(id)) { seterrno(err, errlen, errno); return -1; }
-    char info[PATH_MAX * 2];
-    pathf(info, sizeof info, "%s/info/%s.trashinfo", dir, name);
+/* ---- deleting from the Trash for good ----
+ * The Trash changes while it is emptied: this session sends things to it and takes them back, and so do the Cleaner, the person's
+ * other sessions and other desktops, on a USB disk too. No lock reaches all of them, so none is needed: what goes is what was there
+ * when it was asked, each thing is known again right before it goes, and it is moved out of files/ first, in one step. Whoever
+ * restores it at that moment gets it whole or not at all, and what comes later under its name is another thing. Its .trashinfo goes
+ * last: while it is there nobody can take that name (trash_put, and the Trash specification, make it with O_EXCL). */
+#define TRASH_ASIDE ".lordos-gone-"          /* <trash>/.lordos-gone-<pid>-<n>: being deleted by that process */
+
+/* what tells a thing in the Trash from another that had its name: when its .trashinfo was written, or, with none, its own date.
+ * No inode number: a FAT disk gives another one each time */
+typedef struct { mode_t type; int has_info; struct timespec at; off_t size; } TrashMark;
+static int trash_mark(const char *item, const char *info, TrashMark *m) {
+    struct stat st, is;
+    if (lstat(item, &st)) return -1;
+    m->type = st.st_mode & S_IFMT;
+    m->has_info = !lstat(info, &is);
+    m->at = m->has_info ? is.st_mtim : st.st_mtim;
+    m->size = m->has_info ? is.st_size : st.st_size;
+    return 0;
+}
+static int same_mark(const TrashMark *a, const TrashMark *b) {
+    return a->type == b->type && a->has_info == b->has_info && a->at.tv_sec == b->at.tv_sec && a->at.tv_nsec == b->at.tv_nsec && a->size == b->size;
+}
+/* a rename that never replaces, also where the file system can't promise it (a FUSE mount) */
+static int move_free(int fromfd, const char *from, int tofd, const char *to) {
+    if (!renameat2(fromfd, from, tofd, to, RENAME_NOREPLACE)) return 0;
+    if (errno != EINVAL && errno != ENOSYS) return -1;
+    struct stat st;
+    if (!fstatat(tofd, to, &st, AT_SYMLINK_NOFOLLOW)) { errno = EEXIST; return -1; }
+    return errno == ENOENT ? renameat(fromfd, from, tofd, to) : -1;
+}
+
+/* 0: gone for good. 1: it isn't there any more, or it is another thing (want). -1: it couldn't be deleted, and it is still in the Trash */
+static int trash_drop(const char *trash, const char *name, const TrashMark *want) {
+    static _Atomic unsigned seq;
+    char item[PATH_MAX * 2], info[PATH_MAX * 2], aside[PATH_MAX + 64];
+    TrashMark now;
+    pathf(item, sizeof item, "%s/files/%s", trash, name);
+    pathf(info, sizeof info, "%s/info/%s.trashinfo", trash, name);
+    pathf(aside, sizeof aside, "%s/" TRASH_ASIDE "%d-%u", trash, (int)getpid(), ++seq);
+    if (want && (trash_mark(item, info, &now) || !same_mark(&now, want))) return 1;
+#ifdef FSOPS_TEST
+    if (fsops_test_dropping) fsops_test_dropping(name);
+#endif
+    /* a cloud's folder may be moved file by file by its provider: there, and where it can't be moved, it is deleted where it is */
+    errno = 0;
+    int moved = !fsops_remote_path(trash) && !move_free(AT_FDCWD, item, AT_FDCWD, aside);
+    if (!moved && (errno == ENOENT || (want && (trash_mark(item, info, &now) || !same_mark(&now, want))))) return 1;
+    if (moved && want && (trash_mark(aside, info, &now) || !same_mark(&now, want))) {      /* changed for another at the last moment */
+        (void)!move_free(AT_FDCWD, aside, AT_FDCWD, item);
+        return 1;
+    }
+    if (rm_tree(moved ? aside : item)) {
+        int e = errno;
+        if (moved) (void)!move_free(AT_FDCWD, aside, AT_FDCWD, item);
+        errno = e;
+        return -1;
+    }
     unlink(info);
     return 0;
 }
 
-int fstrash_empty(void) {
+/* what a process that ended in the middle left half deleted in this trash */
+static void trash_sweep(const char *trash) {
+    DIR *d = opendir(trash);
+    struct dirent *e;
+    while (d && (e = readdir(d))) {
+        int pid = 0, n = 0;
+        if (sscanf(e->d_name, TRASH_ASIDE "%d-%*u%n", &pid, &n) != 1 || !n || e->d_name[n] || pid <= 0 || !kill(pid, 0) || errno != ESRCH) continue;
+        char p[PATH_MAX * 2];
+        pathf(p, sizeof p, "%s/%s", trash, e->d_name);
+        rm_tree(p);
+    }
+    if (d) closedir(d);
+}
+void fstrash_sweep(void) {
+    TrashDirs *t = trash_dirs();
+    for (int i = 0; t && i < t->n; i++) if (!fsops_waiting(t->dirs[i]) && !fsops_remote_path(t->dirs[i])) trash_sweep(t->dirs[i]);
+    free(t);
+}
+
+int fstrash_remove(const char *id, char *err, size_t errlen) {
+    char dir[PATH_MAX], name[NAME_MAX + 16];
+    if (trash_id(id, dir, sizeof dir, name, sizeof name)) { seterr(err, errlen, "fs.notInTrash"); return -1; }
+    if (fsops_waiting(id)) { seterr(err, errlen, "fs.waiting"); return -1; }
+    if (trash_drop(dir, name, NULL) < 0) { seterrno(err, errlen, errno); return -1; }
+    return 0;
+}
+
+double fstrash_now(void) { struct timespec t; clock_gettime(CLOCK_REALTIME_COARSE, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
+
+/* one trash: what was in it when it was asked, listed before anything goes */
+static int empty_one(const char *trash, double asked) {
+    typedef struct { char *name; TrashMark m; } Item;
+    Item *v = NULL;
+    size_t n = 0, cap = 0;
+    int gone = 0;
+    char files[PATH_MAX + 8], item[PATH_MAX * 2], info[PATH_MAX * 2];
+    pathf(files, sizeof files, "%s/files", trash);
+    DIR *d = opendir(files);
+    struct dirent *e;
+    while (d && (e = readdir(d))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        TrashMark m;
+        pathf(item, sizeof item, "%s/%s", files, e->d_name);
+        pathf(info, sizeof info, "%s/info/%s.trashinfo", trash, e->d_name);
+        if (trash_mark(item, info, &m)) continue;
+        /* it came while this waited for its turn. A date after now is a clock that was wrong: it goes */
+        double at = (double)m.at.tv_sec + (double)m.at.tv_nsec / 1e9;
+        if (m.has_info && at > asked && at <= fstrash_now()) continue;
+        if (n == cap) {
+            Item *q = realloc(v, (cap = cap ? cap * 2 : 256) * sizeof *q);
+            if (!q) break;                      /* no memory: what is listed goes, the rest stays */
+            v = q;
+        }
+        if (!(v[n].name = strdup(e->d_name))) break;
+        v[n++].m = m;
+    }
+    if (d) closedir(d);
+    for (size_t i = 0; i < n; i++) {
+        gone += !trash_drop(trash, v[i].name, &v[i].m);
+        free(v[i].name);
+    }
+    free(v);
+    return gone;
+}
+
+int fstrash_empty_asked(double asked) {
     TrashDirs *t = trash_dirs();
     int n = 0;
     for (int i = 0; t && i < t->n; i++) {
         if (fsops_waiting(t->dirs[i])) continue;
-        char files[PATH_MAX + 8], infos[PATH_MAX + 8];
-        pathf(files, sizeof files, "%s/files", t->dirs[i]);
-        pathf(infos, sizeof infos, "%s/info", t->dirs[i]);
-        DIR *d = opendir(files);
-        struct dirent *e;
-        while (d && (e = readdir(d))) {
-            if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-            char p[PATH_MAX * 2];
-            pathf(p, sizeof p, "%s/%s", files, e->d_name);
-            if (!rm_tree(p)) n++;
-        }
-        if (d) closedir(d);
-        d = opendir(infos);
-        while (d && (e = readdir(d))) {
-            if (e->d_name[0] == '.') continue;
-            char p[PATH_MAX * 2];
-            pathf(p, sizeof p, "%s/%s", infos, e->d_name);
-            unlink(p);
-        }
-        if (d) closedir(d);
+        n += empty_one(t->dirs[i], asked);
+        if (!fsops_remote_path(t->dirs[i])) trash_sweep(t->dirs[i]);
     }
     free(t);
     return n;
 }
+int fstrash_empty(void) { return fstrash_empty_asked(fstrash_now()); }
 
 /* ---- bounded walks ---- */
 

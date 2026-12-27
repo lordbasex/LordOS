@@ -1,0 +1,92 @@
+// native-err-check.mjs — every short reason lord-vault and the safes answer with has a text (also run by tools/i18n-check.mjs).
+//
+//   node tools/native-err-check.mjs
+//
+// tools/err-check.mjs reads the codes with a module ("fs.exists"). lord-vault, the security keys and the safes answer with one
+// word ("too-many"), and the interface has the table: apps/passwords/errormodel.js, sdk/safemodel.js. A word that
+// is in the C and not in the table shows as "Error: too-many". This reads the words where the C answers with them, and
+// fails on one that is in neither the table nor NEVER, the ones that can't reach a person, each with its why; on a text that isn't in
+// English (the other languages are i18n-check.mjs's); and on a word of NEVER that the C no longer has.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ERROR_TEXTS } from '../apps/passwords/errormodel.js';
+import { ERRORS as SAFE_ERRORS, SILENT as SAFE_SILENT, errorKey as safeKey } from '../sdk/safemodel.js';
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const WORD = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*';
+
+const NEVER_VAULT = {
+  'bad-json': 'a request LordOS itself built wrong', 'bad-request': 'as bad-json', 'unknown-op': 'as bad-json', 'unknown-ctl': 'as bad-json',
+  'bad-id': 'as bad-json', 'bad-entry': 'as bad-json', 'bad-method': 'as bad-json', 'bad-options': 'as bad-json: the generator’s form has limits', 'no-text': 'as bad-json: a QR of nothing',
+  mailkey: 'the form of a mail key has no Save', denied: 'to another program than Passwords, or a request it doesn’t make',
+  'bad-owner': 'the keyring’s, to a program', 'no-keyring': 'as bad-owner: sdk/vault.js has its own words for it',
+  'no-key': 'to Mail’s own signing, in lord-server (mail/mailkeys.c)', 'no-vault': 'as no-key', pipe: 'as no-key',
+};
+const NEVER_SAFE = { held: 'safe.c gives it as the kind of an answer whose code is busy',
+  lock: 'why a safe closed by itself (sdk/safemodel.js CLOSE_EVENTS), not why something failed', sleep: 'as lock' };
+
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8').replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')).replace(/(^|\s)\/\/.*$/gm, '$1');
+const here = (dir, re) => fs.readdirSync(path.join(root, dir)).filter((f) => re.test(f)).map((f) => `${dir}/${f}`);
+// the words in the string literals of what each regular expression finds (up to the end of the statement), with where
+function words(files, res) {
+  const out = new Map();
+  for (const rel of files) {
+    const src = read(rel);
+    for (const re of res) for (const m of src.matchAll(re)) {
+      for (const w of m[1].matchAll(new RegExp(`"(${WORD})"`, 'g'))) {
+        if (!out.has(w[1])) out.set(w[1], `${rel}:${src.slice(0, m.index).split('\n').length}`);
+      }
+    }
+  }
+  return out;
+}
+// the switch of a *_strerror function: its words
+function strerror(rel, fn) {
+  const src = read(rel), at = src.indexOf(`const char *${fn}(int`);
+  if (at < 0) return null;
+  return [...src.slice(at, src.indexOf('\n}', at)).matchAll(new RegExp(`return "(${WORD})"`, 'g'))].map((m) => m[1]).filter((w) => w !== 'ok');
+}
+
+export function checkNative({ quiet = false } = {}) {
+  const en = {};
+  for (const f of here('assets/locales/en', /\.json$/)) for (const k of Object.keys(JSON.parse(fs.readFileSync(path.join(root, f), 'utf8')))) en[`${path.basename(f, '.json')}.${k}`] = 1;
+  const problems = [];
+
+  const vault = words(here('server/src/vault', /^(vault|vkdbx|vmodel|vimport|keyring|mailkeys|kdbx|kdbxw|kdbxmap|kways)\.c$/), [
+    /\breply_err\(\w+, [^,;]+, ([^;]*);/g,                                     // the answer itself
+    /\bsnprintf\((?:err|e2|l->err|k->why), [^,;]+, (?:"%s", )?([^;]*);/g,      // a reason on its way to one
+    /\breturn fail\(([^;]*);/g, /\bbad = ("[^;]*);/g,
+    /\bstatic const char \*\w+\([^)]*\) \{((?:(?!\n\})[\s\S])*?return "bad-text"[\s\S]*?)\n\}/g,   // kdbxw.c: what can't be written
+  ]);
+  const add = (rel, fn, prefix) => {
+    const w = strerror(rel, fn);
+    if (!w || !w.length) problems.push(`${rel}: ${fn} isn't where tools/native-err-check.mjs reads it`);
+    for (const x of w || []) if (!vault.has(prefix + x)) vault.set(prefix + x, `${rel} ${fn}`);
+  };
+  add('server/src/vault/vfile.c', 'vf_strerror', '');
+  add('server/src/vault/ctap2.c', 'fido_strerror', 'fido-');
+  for (const [w, at] of words(['server/src/ui/js_vault.c'], [/"error", JS_NewString\(c, ([^;]*);/g])) if (!vault.has(w)) vault.set(w, at);
+  vault.delete('error');                                                        // of a number nobody gives
+  for (const [w, at] of vault) if (!Object.hasOwn(ERROR_TEXTS, w) && !Object.hasOwn(NEVER_VAULT, w)) problems.push(`${at}: "${w}" has no text (apps/passwords/errormodel.js)`);
+  for (const [w, key] of Object.entries(ERROR_TEXTS)) if (!en[key]) problems.push(`apps/passwords/errormodel.js: "${w}": ${key} is not in en`);
+  for (const w of Object.keys(NEVER_VAULT)) if (!vault.has(w)) problems.push(`tools/native-err-check.mjs: lord-vault no longer answers "${w}"`);
+
+  const safe = words(['server/src/safe/safe.c', 'server/src/vault/safevault.c'], [
+    /\b(?:\*?why|j->err|err) = (?!\w+\()([^;]*);/g, /\breturn ("[^;]*|[^;?]*\? "[^;]*);/g, /\bfinish\(\w+, ("[^;]*);/g,
+    /\bstatic const char \*const (?:codes|words)\[\](?:\[2\])? = \{([^;]*);/g,
+  ]);
+  for (const [w, at] of safe) if (!SAFE_ERRORS.includes(w) && !SAFE_SILENT.includes(w) && !Object.hasOwn(NEVER_SAFE, w)) problems.push(`${at}: "${w}" has no text (sdk/safemodel.js ERRORS)`);
+  for (const w of Object.keys(NEVER_SAFE)) if (!safe.has(w)) problems.push(`tools/native-err-check.mjs: the safes no longer answer "${w}"`);
+  for (const w of SAFE_ERRORS) if (!en[safeKey(w)]) problems.push(`sdk/safemodel.js: "${w}": ${safeKey(w)} is not in en`);
+
+  // reading nothing would pass too
+  if (vault.size < 60 || safe.size < 15) problems.push(`tools/native-err-check.mjs reads only ${vault.size} words of lord-vault and ${safe.size} of the safes: the C changed its form`);
+  if (!quiet) {
+    for (const p of problems) console.log(`✗ ${p}`);
+    console.log(`native reasons: ${vault.size} of lord-vault and the keys, ${safe.size} of the safes, ${problems.length ? `${problems.length} problem(s)` : 'ok'}`);
+  }
+  return { problems, vault, safe };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(checkNative().problems.length ? 1 : 0);

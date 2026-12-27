@@ -1594,10 +1594,13 @@ static char *trash_full_job(const char *arg) {
     const char *j = fstrash_any() ? "{\"full\":true}" : "{\"full\":false}";
     return strdup(j);
 }
+static char *trash_sweep_job(const char *arg) { (void)arg; fstrash_sweep(); return strdup("{}"); }
 static JSValue f_fs_trash_full_async(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
     char err[256] = "";
     int req = fsasync_submit_fn(trash_full_job, "", err, sizeof err);
+    static int swept;                   /* once: what an emptying that the end of a session cut left; nobody waits for the answer */
+    if (!swept) { char e[256] = ""; swept = fsasync_submit_fn(trash_sweep_job, "", e, sizeof e) > 0; }
     if (req < 0) return js_throw_line(c, err);
     return JS_NewInt32(c, req);
 }
@@ -1918,17 +1921,20 @@ static JSValue f_fs_du_async(JSContext *c, JSValueConst t, int argc, JSValueCons
     if (req < 0) return js_throw_line(c, err);
     return JS_NewInt32(c, req);
 }
-static JSValue f_fs_rename_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
-    (void)t; (void)argc;
+static JSValue fs_async2(JSContext *c, JSValueConst *argv, int op) {
     const char *a = JS_ToCString(c, argv[0]), *b = JS_ToCString(c, argv[1]);
     char err[256] = "";
-    int req = a && b ? fsasync_submit2(FSA_RENAME, a, b, err, sizeof err) : -2;
+    int req = a && b ? fsasync_submit2(op, a, b, err, sizeof err) : -2;
     if (a) JS_FreeCString(c, a);
     if (b) JS_FreeCString(c, b);
     if (req == -2) return JS_EXCEPTION;
     if (req < 0) return js_throw_line(c, err);
     return JS_NewInt32(c, req);
 }
+static JSValue f_fs_rename_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async2(c, argv, FSA_RENAME); }
+/* replaceAsync(from, to) → req; { ok }: trash(to) and rename(from, to) in one request, that signing out waits for. Files only; if any of
+ * it fails, to is where it was (fsops_replace_at) */
+static JSValue f_fs_replace_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async2(c, argv, FSA_REPLACE); }
 
 /* lord.fs.mounts() → [{ path, remote }]: every mount point, and whether it is a cloud, network or other FUSE mount
  * (fsops_remote_path's test), from the mount table without touching any path. sdk/fs.js isRemote(path) uses it: Files
@@ -2010,6 +2016,7 @@ static const JSCFunctionListEntry fs_funcs[] = {
     JS_CFUNC_DEF("duAsync", 2, f_fs_du_async),
     JS_CFUNC_DEF("mkdirAsync", 1, f_fs_mkdir_async),
     JS_CFUNC_DEF("renameAsync", 2, f_fs_rename_async),
+    JS_CFUNC_DEF("replaceAsync", 2, f_fs_replace_async),
     JS_CFUNC_DEF("writeAsync", 2, f_fs_write_async),
     JS_CFUNC_DEF("restoreAsync", 1, f_fs_restore_async),
     JS_CFUNC_DEF("removeFromTrashAsync", 1, f_fs_trash_remove_async),

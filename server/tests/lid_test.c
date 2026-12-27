@@ -274,6 +274,21 @@ static void test_off(const char *home) {
     display_resync_done(0, &p);
     check(display_take_resync() == 1 && plan(&p) == 3, "a configuration that fails is undone");
     check(display_set_off(99, 1) != 0 && display_set_off(99, 0) != 0, "a display that isn't there");
+
+    /* its scale chosen and the display turned off, and one Keep for both: on again, in another session too, it has that scale */
+    display_take_resync();
+    check(display_request(50, 0, 0, 0, 0, 150) == 0 && display_take_resync() && plan(&p) == 3, "a display with another scale");
+    check(display_set_off(50, 1) == 0 && display_take_resync() && plan(&p) == 2, "and turned off within the same question");
+    check(display_save(50) == 0, "one Keep for both");
+    display_init(&host);
+    display_take_resync();
+    check(plan(&p) == 2 && !in_plan(&p, 50), "a new session: off");
+    display_set_off(50, 0);
+    display_take_resync();
+    plan(&p);
+    int kept = 0;
+    for (int i = 0; i < p.n; i++) if (p.o[i].conn == 50) kept = p.o[i].scale;
+    check(kept == 150, "on again: with the scale that was kept");
     unlink(conf);
 }
 

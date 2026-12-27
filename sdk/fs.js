@@ -235,6 +235,14 @@ export function renameAsync(from, to) {
   try { req = lord.fs.renameAsync(from, to); } catch (e) { return Promise.reject(e); }
   return track(new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(true)))), from, to);
 }
+// from takes the name of to, which goes to the Trash (a picture saved over itself): one request, so a session that ends doesn't
+// leave it halfway. If it fails, to is where it was. In an isolated app, which has no replaceAsync, the two calls it is made of.
+export function replaceAsync(from, to) {
+  if (typeof lord.fs.replaceAsync !== 'function') return trashAsync(to).then(() => renameAsync(from, to)).then(() => true);
+  let req;
+  try { req = lord.fs.replaceAsync(from, to); } catch (e) { return Promise.reject(e); }
+  return track(new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(true)))), from, to);
+}
 // one Async call for each of many paths, four at a time (lord-server takes 256 requests and refuses more): the answers in order
 export async function forEachPath(paths, call) {
   const out = [];
