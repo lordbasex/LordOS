@@ -1192,6 +1192,30 @@ static void test_stranger(void) {
     ok(strstr(t, "mine0;") && strstr(t, "theirs;"), "and both in the file");
     ok(join(P("Docs/v (copy).kdbx")) && strstr(last, "\"nothing\":true"), "the copy then goes in with nothing new left over");
     vault_lock(V);
+    /* 2c) a Join when the file holds a foreign version already taken in (its content differs from our last mark, "ext") must
+     *     not be blocked: the file still descends from our last save */
+    snprintf(ctx, sizeof ctx, "stranger, join after an absorbed foreign version");
+    vault_up(); unlock_old();
+    outside_make(); outside_write();             /* the file now holds "theirs", its content past our last mark */
+    kd_place_event("place-changed", "");         /* absorbed; nothing of ours to add, so the file isn't rewritten */
+    ok(has_title("theirs"), "the foreign version was taken in");
+    sh("cp '%s' '%s'", P(FILE_), P("Docs/v (copy).kdbx"));
+    ok(join(P("Docs/v (copy).kdbx")) && !strstr(last, "changed-now"), "a join isn't blocked by the file differing from our mark");
+    vault_lock(V);
+    /* 2d) the fold-in on a join goes through the full change handler: an earlier save put back is set apart, not lost, and is
+     *     joined later with one press -- the error path isn't a shorter copy of it */
+    snprintf(ctx, sizeof ctx, "stranger, join when the file is an earlier save");
+    vault_up(); unlock_old();
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"early\",\"f\":[]}}")), "saved");
+    sh("cp '%s' '%s'", P(FILE_), P("Docs/before"));
+    for (int i = 0; i < 2; i++) ok(good_(askf("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine%d\",\"f\":[]}}", i)), "saved");
+    sh("cp '%s' '%s'", P(FILE_), P("Docs/v (copy).kdbx"));   /* a copy of the later version */
+    sh("cp '%s' '%s'", P("Docs/before"), P(FILE_));          /* the earlier save, put back under us */
+    ok(!join(P("Docs/v (copy).kdbx")) && V->k->older && in_kept("mine1;"), "the later one is set apart on the fold-in, not lost");
+    for (int i = 0; i < 6; i++) ok(good_(askf("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"after%d\",\"f\":[]}}", i)), "saved");
+    ok(in_kept("mine1;"), "still apart after more saves than copies are kept");
+    ok(good_(ask("{\"op\":\"place-join\",\"later\":true}")) && has_title("mine1") && !V->k->older, "and joined later with one press");
+    vault_lock(V);
     /* 3) rekey: the person believes the password changed elsewhere; the file in its place is a different vault. With the same
      *    password it opens but is refused; with another it does not open at all. Neither merges a thing. */
     snprintf(ctx, sizeof ctx, "stranger, rekey");

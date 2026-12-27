@@ -484,9 +484,11 @@ A different vault must never be read into this one — not merged, not saved ove
 people's items, or disclose one vault's content through another. Each path that takes a file's content in — the read after a change (7), a
 **Join Another Copy** (7.3) and the **rekey** that follows a password changed elsewhere (4.3) — first checks the file's identity:
 
-- When our identity came from the file itself (`LordOS_Vault`, 6.5), the file must carry that same identity.
-- When we only minted the identity here (a file imported but not yet saved by LordOS: two computers would each mint their own for the same file),
-  the identity isn't proof either way, so the **root group's UUID** decides, as the first unlock does. A different vault has a different root.
+- When the file carries an identity (`LordOS_Vault`, 6.5), it must be ours.
+- When it carries none, the **root group's UUID** must be ours, as the first unlock decides. A different vault has a different root.
+
+An identity that differs is refused even when ours was only minted here (an imported file not yet saved): the next unlock reads the file and
+adopts the identity it carries, so two computers that each imported the same file still converge — without merging across identities in between.
 
 A file that fails the check is refused with *"That file is another vault, not a copy of this one"* (a join or rekey the person asked for), and on a
 background read it is left in place, untouched, with our vault unchanged until the right file returns or the person acts.

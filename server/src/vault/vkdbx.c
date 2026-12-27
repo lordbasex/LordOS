@@ -956,12 +956,13 @@ static int earlier(const KSnap *f, const KdbxDoc *fd, const KdbxDoc *ours, const
     return !f->ext && f->rev[0] && rev[0] && strcmp(f->rev, rev) && kmap_seen(ours, f->rev) && !kmap_seen(fd, rev);
 }
 /* 1 if nd is the same vault as k. A file that opens with our key but is a different vault must never be merged in: that would
- * mix two people's items. When our id is the file's own (id_in), nd must carry the same id. When we only made the id up (an
- * imported file never saved by us yet), its id isn't proof either way -- two computers would each mint their own for the same
- * file -- so the root group decides, as kd_unlock does; a different vault has a different root. */
+ * mix two people's items, or show one vault's items through another. When nd carries an identity (LordOS_Vault) it must be
+ * ours; when it carries none, its root group must be ours, as the first unlock decides. A different vault has a different root.
+ * (An id that differs is refused even if ours was only minted here: the next unlock reads the file and adopts its id, so two
+ * computers that each imported the same file still converge, without merging across identities in between.) */
 static int same_vault(const Kd *k, const KdbxDoc *nd) {
     const char *in = kdbxw_custom(kdbxw_meta(nd), M_VAULT);
-    if (k->id_in && in && in[0]) return seq(in, k->id);
+    if (in && in[0]) return seq(in, k->id);
     uint8_t a[16], b[16];
     root_of(nd, a);
     root_of(&k->d, b);
@@ -2166,10 +2167,11 @@ static void op_join(Chan *c, uint32_t id, Vault *v, unsigned to, int later) {
     free(f);
     if (!r && !same_vault(k, &nd)) { kdbxw_free(&nd); snprintf(err, sizeof err, "join-other"); r = -1; }   /* another vault in our place */
     if (!r && base_of_doc(&b, &nd)) { kdbxw_free(&nd); r = -1; }
-    /* the fast join below only adds what the copy has, trusting the file to be the version here. If another program changed it
-     * since our save, fold that in first (the error path's refresh() does the three-way merge, losing nothing) and let the copy
-     * go in on the next press, when the file and the document are one again. */
-    if (!r && !(k->base.v && k->base.rev[0] && kmap_seen(&nd, k->base.rev) && !b.ext)) { kdbxw_free(&nd); base_free(&b); snprintf(err, sizeof err, "changed-now"); r = -1; }
+    /* the fast join below only adds what the copy has, trusting the file to hold our last version. That holds when the file
+     * descends from it -- its mark is in the file's LordOS_Revs -- whatever a program has changed on top (which the join keeps).
+     * When it doesn't (a stale overwrite, a different branch), fold the file in first through the usual change path, losing
+     * nothing, and let the copy go in on the next press, when the file and the document are one again. */
+    if (!r && !(k->base.v && k->base.rev[0] && kmap_seen(&nd, k->base.rev))) { kdbxw_free(&nd); base_free(&b); snprintf(err, sizeof err, "changed-now"); r = -1; }
     KSnap seen[RING + 1];
     int ns = 0;
     if (!r) seen[ns++] = b;
@@ -2187,9 +2189,10 @@ static void op_join(Chan *c, uint32_t id, Vault *v, unsigned to, int later) {
     }
     sm_wipe(comp, sizeof comp);
     if (r) {
-        /* fold in what the file now holds (three-way merge, nothing lost), as place-changed does; what it wrote over is saved
-         * again. If it can't be read as ours (other key, damaged), that is surfaced and behind stays until the next save. */
-        if (k->behind) { char e[64]; if (!refresh(v, e, sizeof e) && k->dirty && !k->waiting) kd_save(v); vault_event("place", V_MAIN); }
+        /* fold in what the file now holds, exactly as a change noticed while open does (older set apart first, saved, copies
+         * written, ways renewed). If it can't be read as ours (other key, damaged, another vault), that is surfaced there and
+         * behind stays until the next save takes it in. Then the copy can be joined with another press. */
+        if (k->behind) kd_place_event("place-changed", "");
         reply_err(c, id, err);
         return;
     }
