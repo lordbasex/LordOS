@@ -2182,9 +2182,129 @@ static void test_adopt(void) {
     vault_lock(V);
 }
 
+/* ---- the copies a removed key opens, while lord-server knows the vault by the id of before ---- */
+static int no_good(const char *w) { return strstr(w, "\"op\":\"good\"") != NULL; }
+static int in_local(const char *text) { char c[1600]; snprintf(c, sizeof c, "grep -rqs '%s' '%s'", text, P(".local")); return !system(c); }
+/* a vault with keys, imported: its id given here, or already told */
+static void clean_setup(void) {
+    vault_up();
+    other_file(P("Docs/i.kdbx"), NULL, "t0", 1);
+    ok(open_other(P("Docs/i.kdbx")) && V->k->o->has_ring, "with keys of its own");
+    memcpy(gave, V->k->id, 33);
+    V->k->id_in = 0;                                     /* as when that save's answer never came */
+    copy_write(V->k);
+}
+static void clean_dest(void) {
+    sh("mkdir -p '%s'", vdir(IDA, "kept"));
+    put(vdir(IDA, "forget"), "A-RING-FROM-THEN", 16);
+    put(vdir(IDA, "kept/0000000000005-i.kdbx"), "opens with the key taken", 24);
+}
+static void clean_done(const char *what) {
+    ok(!in_local("opens with the key taken") && access(vdir(IDA, "forget"), F_OK) && !V->k->leftover, what);
+}
+static void test_clean(void) {
+    /* open: adoption can't be told, and a cleaning is due under the file's id */
+    for (int retry = 0; retry < 2; retry++) {
+        snprintf(ctx, sizeof ctx, "clean, open, not told, then %s", retry ? "opened again" : "told");
+        clean_setup(); clean_dest();
+        machine_save(P("Docs/i.kdbx"), IDA, "theirs");
+        vkdbx_step = no_good;
+        kd_place_event("place-changed", "");
+        ok(!strcmp(V->k->id, IDA) && in_local("opens with the key taken"), "the copies of the file's id are still there");
+        ok(!access(vdir(IDA, "forget"), F_OK) && V->k->leftover == -1, "so the note is too, and it is said");
+        vkdbx_step = NULL;
+        if (retry) { vault_lock(V); ok(good_(unlock_old()), "opened"); }
+        else kd_place_event("place-state", "ok");
+        clean_done("then they are cleaned, and only then the note goes");
+        vault_lock(V);
+    }
+    /* locked: at the unlock */
+    snprintf(ctx, sizeof ctx, "clean, at the unlock, not told");
+    clean_setup(); clean_dest();
+    vault_lock(V);
+    machine_save(P("Docs/i.kdbx"), IDA, "theirs");
+    vkdbx_step = no_good;
+    ok(good_(unlock_old()) && !strcmp(V->k->id, IDA), "opened");
+    ok(in_local("opens with the key taken") && !access(vdir(IDA, "forget"), F_OK) && V->k->leftover == -1, "copies and note stay, and it is said");
+    vkdbx_step = NULL;
+    vault_lock(V);
+    ok(good_(unlock_old()), "opened again");
+    clean_done("cleaned the next time");
+    vault_lock(V);
+    /* a key taken off meanwhile: its own copies are under the id lord-server knows */
+    snprintf(ctx, sizeof ctx, "clean, a key change, not told");
+    clean_setup();
+    put(vdir(gave, "kept/0000000000004-i.kdbx"), "opens with the key taken", 24);
+    machine_save(P("Docs/i.kdbx"), IDA, "theirs");
+    vkdbx_step = no_good;
+    kd_place_event("place-changed", "");
+    clean_dest();
+    ok(!strcmp(V->k->id, IDA) && V->k->from[0], "the file's id, not told");
+    vkdbx_step = NULL; p_prove(); p_rec(); vkdbx_step = no_good;
+    memcpy(V->k->from, gave, 33); sh("mkdir -p '%s'", vdir(gave, "")); copy_write(V->k);
+    { char j[128], rep[256], e[64]; snprintf(j, sizeof j, "{\"op\":\"good\",\"vault\":\"%s\"}", gave); vkdbx_step = NULL; rpc(j, NULL, rep, sizeof rep, e, sizeof e); vkdbx_step = no_good; }
+    clean_dest();
+    ok(good_(ask("{\"op\":\"recovery-new\"}")), last);
+    ok(in_local("opens with the key taken") && !access(vdir(IDA, "forget"), F_OK) && V->k->leftover == -1, "changed; copies and notes stay, and it is said");
+    vkdbx_step = NULL;
+    kd_place_event("place-state", "ok");
+    clean_done("cleaned once it can be told");
+    vault_lock(V);
+    /* a later version set apart is never one of the copies cleaned: told first, or not cleaned */
+    for (int fail = 0; fail < 2; fail++) {
+        snprintf(ctx, sizeof ctx, "clean, an earlier save put back%s", fail ? ", not told" : "");
+        vault_up(); unlock_old();
+        ok(save_t("early"), "saved");
+        sh("cp '%s' '%s'", P(FILE_), P("Docs/before"));
+        ok(save_t("later0") && save_t("later1"), "saved");
+        put(own("forget"), "A-RING-FROM-THEN", 16);
+        sh("cp '%s' '%s'", P("Docs/before"), P(FILE_));
+        if (fail) vkdbx_step = no_good;
+        kd_place_event("place-changed", "");
+        vkdbx_step = NULL;
+        ok(V->k->older && in_kept("later1;"), "the later one is still here");
+        if (fail) { vault_lock(V); ok(good_(unlock_old()) && in_kept("later1;"), "and after opening it again"); }
+        vault_lock(V);
+    }
+    /* full lists */
+    for (int lists = 0; lists < 3; lists++) {
+        static char big[17 * 6000 + 1];
+        snprintf(ctx, sizeof ctx, "clean, %s", lists == 2 ? "a list of notes that can't be read" : lists ? "long lists of Mail's files" : "both lists of notes full");
+        clean_setup(); clean_dest();
+        const char *nm = lists == 1 ? "mail" : "forget";
+        for (int side = 0; side < 2; side++) {
+            size_t n = 0;
+            if (!lists) for (; n < 64 * 16; n += 16) snprintf(big + n, 17, "%c-RING-%09d", 'A' + side, (int)n);
+            else if (lists == 1) for (; n < 17 * 5000; n += 17) snprintf(big + n, 18, "%015x%c\n", (unsigned)n, 'a' + side);
+            else { memcpy(big, "BROKEN", 6); n = 6; }
+            put(vdir(side ? gave : IDA, nm), big, n);
+        }
+        machine_save(P("Docs/i.kdbx"), IDA, "theirs");
+        vkdbx_step = no_good;
+        kd_place_event("place-changed", "");
+        ok(!strcmp(V->k->id, IDA) && has_title("theirs") && !V->k->behind, "the id is adopted all the same");
+        ok(in_local("opens with the key taken") && !access(vdir(IDA, "forget"), F_OK) && V->k->leftover == -1, "and the cleaning is still due");
+        vkdbx_step = NULL;
+        kd_place_event("place-state", "ok");
+        clean_done("and it is done");
+        if (lists == 1) ok(mail_noted(IDA, "000000000000000a") && mail_noted(IDA, "000000000000000b") && mail_noted(IDA, "0000000000014bf7a") + mail_noted(IDA, "000000000014bf7a") > 0, "every file of Mail's is in the list");
+        vault_lock(V);
+    }
+    snprintf(ctx, sizeof ctx, "clean, the list is full when a key is taken off");
+    vault_up(); unlock_old(); p_prove(); p_rec();
+    { char b[1025]; for (int n = 0; n < 1024; n += 16) snprintf(b + n, 17, "C-RING-%09d", n); put(own("forget"), b, 1024); }
+    vkdbx_step = no_good;
+    V->k->untold = 1;
+    ok(good_(ask("{\"op\":\"recovery-new\"}")) && V->k->leftover == -1 && !access(own("forget"), F_OK), "it is taken off, and the cleaning is due");
+    vkdbx_step = NULL;
+    kd_place_event("place-state", "ok");
+    ok(!V->k->leftover && access(own("forget"), F_OK) && kept_n(vid) == 1, "and done");
+    vault_lock(V);
+}
+
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -2223,6 +2343,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "locked")) test_locked();
     if (!strcmp(argv[1], "stranger")) test_stranger();
     if (!strcmp(argv[1], "adopt")) test_adopt();
+    if (!strcmp(argv[1], "clean")) test_clean();
     if (!strncmp(argv[1], "lvault", 6)) test_lvault(argc > 2 ? atoi(argv[2]) : argv[1][6] ? argv[1][6] - '0' : 1, argc > 3 ? atoi(argv[3]) : 60);
     vault_lock(V);
     free(theirs);

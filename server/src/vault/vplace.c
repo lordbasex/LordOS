@@ -915,7 +915,9 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
     }
     if (!strcmp(op, "forget")) {
         /* a key or a password was taken away: of the copies here, only the one of the vault as it is now stays. The same however
-         * many times it is asked, so an answer that gets lost is asked for again */
+         * many times it is asked, so an answer that gets lost is asked for again. The vault is named: if it isn't the one in this
+         * place, or none is named, the copies here are another's and none is touched */
+        if (!R.now.vault[0] || strcmp(str(d, "vault"), R.now.vault)) { answer(rep, rn, "other"); return; }
         int dfd = R.now.path[0] && !disk_state(&R.now)[0] ? open_parent(R.now.path) : -1, fd = dfd >= 0 ? open_file(dfd, base_of(R.now.path)) : -1;
         if (fd >= 0 && known(fd)) keep(&R.now, fd);
         if (fd >= 0) close(fd);

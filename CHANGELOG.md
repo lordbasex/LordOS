@@ -573,6 +573,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   with your key, and a change another program makes to the file while you join a copy is seen and never rolled back, with nothing of yours dropped.
   When two computers import the same file and one saves it first, the other takes on that file's identity, with any change it had left waiting.
   If each had already saved it, they are two vaults: a change that was waiting isn't joined, it is kept here and Passwords says so.
+  The older copies that a removed password or key still opens are cleaned only once that identity is known everywhere here; until then it stays due, and Passwords says so.
 - **What other programs keep in an item stays**, also when two versions are joined, and so do the limits the file sets for its history.
 - Mail's private keys don't go in that file: they stay in a small vault of their own in LordOS's folder, opened by the
   first one. If you take only the `.kdbx` to another computer, export those keys apart. A vault shared by two computers keeps the

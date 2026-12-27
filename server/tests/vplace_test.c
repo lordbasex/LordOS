@@ -157,7 +157,9 @@ static void test_whose(void) {
     ok(err(ask("{\"op\":\"good\"}"), "io") && err(ask("{\"op\":\"good\",\"vault\":\"../../x\"}"), "io"), "whose, or nothing");
     ask("{\"op\":\"read\"}");
     ok(good(ask("{\"op\":\"good\",\"vault\":\"ffffffffffffffffffffffffffffffff\"}")) && count_of("ffffffffffffffffffffffffffffffff") == 1 && count_kept() == n, "another vault in that place has its own copies");
-    ok(strstr(ask("{\"op\":\"forget\"}"), "\"left\":0") && count_kept() == n && count_of("ffffffffffffffffffffffffffffffff") == 1, "and cleaning them doesn't touch the others'");
+    int all = n + count_of("ffffffffffffffffffffffffffffffff");
+    ok(err(ask("{\"op\":\"forget\"}"), "other") && err(ask("{\"op\":\"forget\",\"vault\":\"\"}"), "other") && err(ask("{\"op\":\"forget\",\"vault\":7}"), "other") && err(ask("{\"op\":\"forget\",\"vault\":\"" VID "\"}"), "other") && count_kept() + count_of("ffffffffffffffffffffffffffffffff") == all, "nothing is cleaned for a vault that isn't the one here, or isn't named");
+    ok(strstr(ask("{\"op\":\"forget\",\"vault\":\"ffffffffffffffffffffffffffffffff\"}"), "\"left\":0") && count_kept() == n && count_of("ffffffffffffffffffffffffffffffff") == 1, "and cleaning them doesn't touch the others'");
     ok(strstr(ask("{\"op\":\"where\"}"), "\"vault\":\"ffffffffffffffffffffffffffffffff\""), "it is known the next time");
     ok(!vplace_init(home, "tester", note) && strstr(ask("{\"op\":\"where\"}"), "\"vault\":\"ffffffffffffffffffffffffffffffff\""), "and after starting again");
 }
@@ -227,7 +229,7 @@ static void test_only_copy(void) {
     for (int i = 0; i < 10; i++) { char v[8]; snprintf(v, sizeof v, "m%d", i); with("save", 0, body(1, v)); }
     ok(anywhere(body(1, "n2")) && good(ask("{\"op\":\"read\",\"kept\":true,\"later\":true}")) && out_is(body(1, "n2")), "the later one is still here, and can be opened");
     ok(good(ask("{\"op\":\"read\",\"kept\":true}")) && out_is(body(1, "m9")), "and the last copy is the one of now");
-    ok(strstr(ask("{\"op\":\"forget\"}"), "\"left\":1") && anywhere(body(1, "n2")), "taking a key away doesn't throw it out: it is said");
+    ok(strstr(ask("{\"op\":\"forget\",\"vault\":\"" VID "\"}"), "\"left\":1") && anywhere(body(1, "n2")), "taking a key away doesn't throw it out: it is said");
     /* somebody's file with our temporary's name where a new one is going */
     unsigned t = cand(P("Docs/z.kdbx"), 0);
     put(P("Docs/z.kdbx.lordos-tmp"), "somebody's");
@@ -258,7 +260,7 @@ static void test_stage(void) {
         const char *r = ask("{\"op\":\"commit\"}");
         ok(good(r) && strstr(r, "changed") && out_is(body(1, "theirs")) && has(P("Docs/v.kdbx"), body(1, "theirs")) && !there(P("Docs/v.kdbx.lordos-tmp")), "changed meanwhile: theirs stays");
         with("stage", 0, body(1, "d"));
-        ok(count_kept() > 1 && good(ask("{\"op\":\"commit\"}")) && strstr(ask("{\"op\":\"forget\"}"), "\"left\":0") && good(ask("{\"op\":\"forget\"}")) && has(P("Docs/v.kdbx"), body(1, "d")) && count_kept() == 1, "committed, and the older copies are gone");
+        ok(count_kept() > 1 && good(ask("{\"op\":\"commit\"}")) && strstr(ask("{\"op\":\"forget\",\"vault\":\"" VID "\"}"), "\"left\":0") && good(ask("{\"op\":\"forget\",\"vault\":\"" VID "\"}")) && has(P("Docs/v.kdbx"), body(1, "d")) && count_kept() == 1, "committed, and the older copies are gone");
         ok(good(ask("{\"op\":\"read\",\"kept\":true}")) && out_is(body(1, "d")), "the last copy is the new one");
     }
     vplace_test_noswap = 0;
