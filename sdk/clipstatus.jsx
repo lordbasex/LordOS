@@ -13,8 +13,7 @@
 // that state shows at a glance. The clipboard has no pause of its own, so the menu offers no Pause.
 import { createElement as h, useEffect, useRef, useState } from 'react';
 import { View, Text, addListener, displayAt } from '@lordos/runtime';
-import { useStore } from './store.js';
-import { settings } from './settings.js';
+import { useSettings } from './settings.js';
 import { useTheme } from './theme.js';
 import { t } from './i18n.js';
 import { wm } from './windows.js';
@@ -49,7 +48,7 @@ function ClearAsk({ th, onClose }) {
 
 function ClipboardItem({ height, color }) {
   const th = useTheme();
-  const all = useStore(settings);
+  const [all] = useSettings();
   const st = clipItemState(all);
   const [menu, setMenu] = useState(false);
   const [ask, setAsk] = useState(false);

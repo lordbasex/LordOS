@@ -35,6 +35,7 @@ static pid_t reap[16];                  /* stopped readings not yet reaped */
 static int nreap;
 static int paused;
 static int saving;                      /* the one in progress writes a file (speak_save) */
+static int placing;                     /* that file is whole and is being given its name */
 static char *last_text;                 /* for speak_replay */
 static size_t last_n;
 static char last_lang[3], last_voice[64];
@@ -153,7 +154,7 @@ int speak_state(int *exit_code) {
     }
     levels_drain();
     if (exit_code) *exit_code = last_exit;
-    return cur > 0;
+    return cur > 0 || placing;
 }
 
 int speak_pause(int on) {
@@ -169,7 +170,7 @@ int speak_pause(int on) {
 
 int speak_paused(void) { return cur > 0 && paused; }
 
-int speak_saving(void) { return cur > 0 && saving; }
+int speak_saving(void) { return placing || (cur > 0 && saving); }
 
 int speak_replay(void) {
     if (!last_text) return -1;
@@ -318,48 +319,43 @@ int speak_preview(const char *lang, const char *voice) {
     return 0;
 }
 
-/* Saving: lord-say writes the WAV to its stdout, a new hidden file in the folder (opened here by its resolved path and
- * kept open, so the file is made in that folder whatever happens to the path meanwhile); when lord-say ends well it is
- * renamed to the name asked for, else removed. lord-say never sees a path. */
-static int save_dir = -1;
-static char save_tmp[32], save_name[256];
+/* Saving: lord-say writes the WAV to its stdout, a new hidden file beside the name asked for (made by the caller, open); when lord-say
+ * ends well it is renamed to that name, else removed, on fsasync.c's worker. lord-say never sees a path. */
+static char *save_tmp, *save_name;
 
-static void save_end(int ok) {
-    if (save_dir < 0) return;
-    if (!ok || renameat(save_dir, save_tmp, save_dir, save_name)) unlinkat(save_dir, save_tmp, 0);
-    close(save_dir);
-    save_dir = -1;
+static void placed(void *ud, FsaResult *r) {
+    (void)ud;
+    placing = 0;
+    if (strncmp(r->json, "{\"ok\"", 5) && cur <= 0) last_exit = 1;
 }
 
-int speak_save(const char *text, size_t n, const char *lang, const char *target) {
+static void put_away(void *ud, FsaResult *r) { (void)ud; (void)r; }
+
+static void save_end(int ok) {
+    char err[256];
+    if (!save_tmp) return;
+    if (fsasync_submit_keep(save_tmp, save_name, ok, 1, ok ? placed : put_away, NULL, err, sizeof err) >= 0) placing = ok;
+    else if (!ok || rename(save_tmp, save_name)) { unlink(save_tmp); if (ok) last_exit = 1; }
+    free(save_tmp);
+    free(save_name);
+    save_tmp = save_name = NULL;
+}
+
+int speak_save(const char *text, size_t n, const char *lang, FsaMade *out) {
     speak_stop();
     if (check_args(text, n, &lang)) return -1;
-    const char *slash = target ? strrchr(target, '/') : NULL;
-    if (!slash || target[0] != '/' || !slash[1] || strlen(slash + 1) >= sizeof save_name) { errno = EINVAL; return -1; }
-    char dir[PATH_MAX];
-    size_t dl = (size_t)(slash - target);
-    if (dl >= sizeof dir) { errno = ENAMETOOLONG; return -1; }
-    memcpy(dir, target, dl);
-    dir[dl] = 0;
-    int dfd = open(dl ? dir : "/", O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
-    if (dfd < 0) return -1;
-    int out = -1;
-    for (int tries = 0; out < 0 && tries < 16; tries++) {
-        unsigned v;
-        if (getentropy(&v, sizeof v)) break;
-        snprintf(save_tmp, sizeof save_tmp, ".lordos-say-%08x", v);
-        out = openat(dfd, save_tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
-        if (out < 0 && errno != EEXIST) break;
-    }
-    if (out < 0) { close(dfd); return -1; }
+    if (out->fd < 0 || !out->tmp || !out->real) { errno = EINVAL; return -1; }
     int in = text_fd(text, n);
     char *argv[] = { "lord-say", "-o", "-", NULL };
-    int r = in < 0 ? -1 : spawn_say(in, out, -1, lang, argv);
+    int r = in < 0 ? -1 : spawn_say(in, out->fd, -1, lang, argv);
     if (in >= 0) close(in);
-    close(out);
-    if (r) { unlinkat(dfd, save_tmp, 0); close(dfd); return -1; }
-    save_dir = dfd;
-    snprintf(save_name, sizeof save_name, "%s", slash + 1);
+    if (r) return -1;
+    save_tmp = out->tmp;
+    save_name = out->real;
+    out->tmp = out->real = NULL;
+    close(out->fd);
+    if (out->dirfd >= 0) close(out->dirfd);
+    *out = (FsaMade){ .fd = -1, .dirfd = -1 };
     saving = 1;
     return 0;
 }

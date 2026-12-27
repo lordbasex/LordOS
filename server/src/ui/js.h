@@ -33,6 +33,8 @@ void   js_mem_line(char *buf, size_t n);
 void   js_stall_note(const char *kind, const char *what, double ms);
 int    js_stall_count(void);
 void   js_busy_totals(double *js, double *layout, double *paint);    /* ms since the start (busywatch.h) */
+struct FsaResult;
+void   js_fs_end(void *ud, struct FsaResult *r);   /* fsasync.h FsaEnd: the answer goes to JavaScript, with its file as a ticket (ticket.h) of kind ud */
 int    js_run_origin(void);            /* the JavaScript run's origin (hands.h HANDS_ORIGIN_*), for the capture checks */
 int    js_in_jobs(void);              /* 1 while promise jobs run (never a person's click's own synchronous run) */
 void   js_jobs_mark(int on);          /* around another loop that runs promise jobs (js_wm.c) */

@@ -889,7 +889,23 @@ static int main_is_off(void) {
     return yes;
 }
 
+/* A mode chosen for a display that was then turned off, in the same question: it is kept with the rest, for when it is on again */
+static void save_off_modes(void) {
+    if (!D.live.noff || !kms()) return;
+    KmsOutput outs[KMS_MAX_OUTPUTS];
+    int n = kms_outputs(kms()->fd, outs, KMS_MAX_OUTPUTS);
+    for (int i = 0; i < n; i++) {
+        char id[ID_MAX];
+        if (!outs[i].connected || !outs[i].nmodes || !off_hides(outs, n, i)) continue;
+        unique_identity(outs, i, id, sizeof id, NULL, 0);
+        const Cfg *f = cfg_for(&D.live, id);
+        if (f && f->w) { Cfg c = *f; *cfg_make(&D.saved, id) = c; }
+    }
+    kms_outputs_free(outs, n);
+}
+
 static int save_now(void) {
+    save_off_modes();
     for (int j = 0; j < D.cur.n; j++) {
         const Cfg *f = cfg_for(&D.live, D.cur.o[j].id);
         Cfg *s = cfg_make(&D.saved, D.cur.o[j].id);

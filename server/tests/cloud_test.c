@@ -540,22 +540,38 @@ static void t_status(void) {
     CloudMeta empty = { .size = 0 };
     l = (CloudLive){ 0 };
     CHECK(!strcmp(cloud_file_status(&empty, &l, &pct), "here"));
+    /* its record doesn't read: "going up" while it is written, then it needs attention; what rclone says of it goes first */
+    l = (CloudLive){ .unread = CLOUD_UNREAD_NOW, .kept = 1 };
+    CHECK(!strcmp(cloud_file_status(NULL, &l, &pct), "up"));
+    l.unread = CLOUD_UNREAD_STUCK;
+    CHECK(!strcmp(cloud_file_status(NULL, &l, &pct), "error"));
+    l.uploading = 1;
+    CHECK(!strcmp(cloud_file_status(NULL, &l, &pct), "up"));
 }
 
 static void t_evict(void) {
     CloudCand c[6] = {
-        { 100, 50, 0, 0, 0, 0 },        /* 0: clean, old */
-        { 200, 10, 0, 0, 0, 0 },        /* 1: clean, oldest */
-        { 300, 5, 1, 0, 0, 0 },         /* 2: open */
-        { 400, 1, 0, 1, 0, 0 },         /* 3: changed here */
-        { 500, 2, 0, 0, 1, 0 },         /* 4: waiting to upload */
-        { 600, 3, 0, 0, 0, 1 },         /* 5: kept */
+        { 100, 50, 0, 0, 0, 0, 0 },        /* 0: clean, old */
+        { 200, 10, 0, 0, 0, 0, 0 },        /* 1: clean, oldest */
+        { 300, 5, 1, 0, 0, 0, 0 },         /* 2: open */
+        { 400, 1, 0, 1, 0, 0, 0 },         /* 3: changed here */
+        { 500, 2, 0, 0, 1, 0, 0 },         /* 4: waiting to upload */
+        { 600, 3, 0, 0, 0, 1, 0 },         /* 5: kept */
     };
     CHECK(cloud_evict_why(&c[0]) == CE_OK && cloud_evict_why(&c[2]) == CE_OPEN && cloud_evict_why(&c[3]) == CE_PENDING);
     CHECK(cloud_evict_why(&c[4]) == CE_PENDING && cloud_evict_why(&c[5]) == CE_KEPT);
-    CloudCand both = { 1, 1, 1, 1, 1, 1 };
+    CloudCand both = { 1, 1, 1, 1, 1, 1, 1 };
     CHECK(cloud_evict_why(&both) == CE_KEPT);
     CHECK(!strcmp(cloud_skip_name(CE_OPEN), "open") && !strcmp(cloud_skip_name(CE_PENDING), "pending") && !strcmp(cloud_skip_name(CE_KEPT), "kept"));
+    /* a record that doesn't read: being written now, it waits as a change does; for a while, it says so; never freed */
+    CloudCand u = { .bytes = 100, .unread = CLOUD_UNREAD_NOW };
+    int up[1];
+    CHECK(cloud_evict_why(&u) == CE_PENDING && cloud_evict_lru(&u, 1, 1 << 30, up) == 0);
+    u.unread = CLOUD_UNREAD_STUCK;
+    CHECK(cloud_evict_why(&u) == CE_UNREAD && cloud_evict_lru(&u, 1, 1 << 30, up) == 0 && !strcmp(cloud_skip_name(CE_UNREAD), "unread"));
+    u.queued = 1;
+    CHECK(cloud_evict_why(&u) == CE_PENDING);
+    CHECK(cloud_unread(100, 100) == CLOUD_UNREAD_NOW && cloud_unread(100, 109) == CLOUD_UNREAD_NOW && cloud_unread(100, 110) == CLOUD_UNREAD_STUCK && cloud_unread(200, 100) == CLOUD_UNREAD_STUCK);
     int pick[6];
     CHECK(cloud_evict_lru(c, 6, 150, pick) == 1 && pick[0] == 1);            /* oldest first */
     CHECK(cloud_evict_lru(c, 6, 250, pick) == 2 && pick[0] == 1 && pick[1] == 0);
@@ -565,8 +581,8 @@ static void t_evict(void) {
 
 /* #408: an upload through the mount of an account used only in the cloud: freed only once its upload fully ended */
 static void t_upfree(void) {
-    CloudCand clean = { 100, 1, 0, 0, 0, 0 }, open = { 100, 1, 1, 0, 0, 0 }, dirty = { 100, 1, 0, 1, 0, 0 };
-    CloudCand queued = { 100, 1, 0, 0, 1, 0 }, kept = { 100, 1, 0, 0, 0, 1 };
+    CloudCand clean = { .bytes = 100, .atime = 1 }, open = { .bytes = 100, .atime = 1, .open = 1 }, dirty = { .bytes = 100, .atime = 1, .dirty = 1 };
+    CloudCand queued = { .bytes = 100, .atime = 1, .queued = 1 }, kept = { .bytes = 100, .atime = 1, .kept = 1 };
     CHECK(cloud_upfree_step(1, &clean, 0, 5) == UF_CHECK);
     CHECK(cloud_upfree_step(1, &clean, 1, 5) == UF_WAIT);                    /* still being sent */
     CHECK(cloud_upfree_step(1, &open, 0, 5) == UF_WAIT);

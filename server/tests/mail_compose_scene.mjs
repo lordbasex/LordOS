@@ -21,11 +21,11 @@ import calEn from '../../assets/locales/en/calendar.json';
 import remEn from '../../assets/locales/en/reminders.json';
 import contactsEn from '../../assets/locales/en/contacts.json';
 import filesEn from '../../assets/locales/en/files.json';
+import { flush } from './mail_flush.mjs';
 
 const { texts, parents, removed } = globalThis.__lordTest;
 const fake = globalThis.__mailFake;
 const h = React.createElement;
-const flush = async () => { for (let i = 0; i < 30; i++) await new Promise((res) => setImmediate(res)); await new Promise((res) => setTimeout(res, 30)); for (let i = 0; i < 30; i++) await new Promise((res) => setImmediate(res)); };
 const check = (name, ok, detail = '') => console.log(ok ? `ok ${name}` : `FAIL ${name} ${detail}`);
 const CATS = { mail: mailEn, calendar: calEn, reminders: remEn, contacts: contactsEn, files: filesEn };
 const shellCatalog = lord.locale.catalog;

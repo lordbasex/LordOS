@@ -114,6 +114,20 @@ function TerminalIcon({ size = 22 }) {
     </View>
   );
 }
+// Refresh: a white page with a round green arrow on it.
+function RefreshIcon({ size = 22 }) {
+  const s = size, d = s * 0.62;
+  return (
+    <View style={{ width: s, height: s, direction: 'ltr' }}>
+      <View style={{ position: 'absolute', left: s * 0.12, top: s * 0.04, width: s * 0.62, height: s * 0.84, borderRadius: 2, background: 'linear-gradient(180deg, #ffffff, #dfe8f6)', border: '1px solid #7f9db9' }} />
+      <View style={{ position: 'absolute', right: 0, bottom: 0, width: d, height: d, borderRadius: d / 2, alignItems: 'center', justifyContent: 'center',
+        background: 'linear-gradient(180deg, #8fdc7a, #3a9a2e)', border: '1px solid rgba(0,60,0,0.45)' }}>
+        <Text style={{ fontSize: Math.round(d * 0.8), lineHeight: 1, fontWeight: 700, color: '#ffffff' }}>↻</Text>
+      </View>
+    </View>
+  );
+}
+
 export const toolbarIcons = {
   back: ({ size }) => <RoundArrow size={Math.max(20, size)} dir="left" />,
   forward: ({ size }) => <RoundArrow size={Math.max(20, size)} dir="right" />,
@@ -121,6 +135,7 @@ export const toolbarIcons = {
   search: ({ size }) => <SearchIcon size={Math.max(20, size)} />,
   views: ({ size }) => <ViewsIcon size={Math.max(18, size)} />,
   newFolder: ({ size }) => <NewFolderIcon size={Math.max(20, size)} />,
+  refresh: ({ size }) => <RefreshIcon size={Math.max(20, size)} />,
   terminal: ({ size }) => <TerminalIcon size={Math.max(18, size)} />,
 };
 

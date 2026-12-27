@@ -173,12 +173,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   as if they were still in sync. Green is now only for what is kept; a copy that can be freed at any time has a grey check.
   - When you stop keeping a file or a folder, LordOS says that its copies are still here, with their size, and offers Free Up Space
     or Not Now: in Files' menu, in Get Info and in Settings → Cloud. Nothing is freed unless you say so.
+  - "Keep on This Computer" stays checked while something in a kept folder goes up or comes down. It looked unchecked, and a click
+    kept the folder again instead of letting it go.
+  - Stop keeping something that is inside a kept folder did nothing and said nothing. LordOS now says that the folder keeps it, and
+    offers to stop keeping the folder.
+  - A file whose local record can't be read isn't freed by LordOS, and it says so: "Needs attention" instead of "In the cloud", and Get Info
+    says why and what to do: save a copy elsewhere if you changed it, since this one can be lost when the computer restarts.
 
 - **Files: Refresh (#602).** A ↻ next to New Folder, Refresh in the View menu and in the menu of the empty space, ❖R, Ctrl+R and F5 list
   the folder again now, with the unfolded ones; the selection and the scroll stay. For what another computer has just put in a network
   or cloud folder, which showed by itself after 5 seconds on a network share and up to 5 minutes later with some cloud
-  providers. A cloud provider is asked at most once every 5 seconds per folder. Two cases still take longer: a file made on a
-  network share (SMB) server itself, not through the share, up to a minute, and servers opened with sftp, ftp or WebDAV, up to 5 minutes.
+  providers. A cloud provider is asked at most once every 5 seconds per folder. Servers opened with sftp, ftp or WebDAV show it within
+  about 15 seconds now, instead of 5 minutes. One case still takes longer: a file made on a network share (SMB) server itself, not
+  through the share, up to a minute.
   With the split view on, F5 still copies to the other pane.
 
 - **The Imager's GitHub workflow pins its actions by commit**, as the hardware report's already did (#635). No published download has
@@ -192,6 +199,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Copying files never carries out lord-server's own secrets.** `lord.fs` already refused to *read* the Passwords vault, Hands'
+  activity log and grant (`~/.local/state/lordos/hands`), the Japanese input method's learned words
+  (`~/.local/share/lordos/ime/learned`) and the X cookie; a `lord.fs` *copy*, though, only left the vault out, and would have
+  copied the others in the clear when they fell inside a copied tree. (A *move* of a folder holding one was already refused
+  outright.) The places the vault was already refused — the per-entry skip that still copies the rest of the folder, the refusal
+  of a whole secret source, and the check that stops a secret being picked as a source — now share one gate that covers all of
+  them, and the size estimate no longer counts bytes that are never copied. A `lord.fs` copy can no longer carry them out. The
+  "some files were left out" message that follows such a copy no longer names the Passwords vault, since it now also covers Hands'
+  state, the learned words and the X cookie. Found by an automated security review.
 - **The desktop downloads of the LordOS Imager can be built from the repository again.** Its window lacked six names the Imager's
   screens had come to use since 26 November 2026 (password fields, the app's name, a theme's header), so its build stopped; no published
   download was affected. A test in `make test` now builds that window and fails when a name or a text is missing. It
@@ -241,6 +257,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     the repeat (33 ms), nothing was drawn while the key was down, and after 10 s LordOS stopped Files' work and drew the desktop again. The
     repeats are now counted and applied once a frame: 100 waiting repeats held the screen for 5.9 s, now for 6 ms. If another key comes before
     they are drawn they are dropped, so Delete takes what you see selected.
+  - For styles that draw Files' items themselves: the view model's `follow` says where the keys went (`docs/THEMES-GUIDE.md`).
+  - The Luna style, which draws Files itself, has the ↻ Refresh button too, and keeps the item in sight.
 - **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
   sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
   Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty
@@ -317,6 +335,23 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   measure is slow.** A `vmdisplay-fuzz` run with a call past QEMU's 1000 ms is made again, the same calls from the same seed,
   in a quiet moment, up to five times; `vm-list-cache` times 200 more cached lists, up to ten times, a second apart. Slow
   every time is a failure: checked with a deliberate delay of 1.2 s in one `UpdateMap` of 20 and of 2 ms in `lord.vm.list()`.
+- **Opening a window no longer draws the whole desktop again twice.** About three quarters of a second after any window opens, LordOS
+  notes its place and the session's list in the settings, and every bar item, the menu bar and the theme's root rendered again for each
+  of those, though none of them shows either: 6 to 18 ms each on a fast computer, just as the new window starts drawing. With other
+  programs using the processor, that made one of the window's frames late, by 44 ms where it was measured. `useSettings` and
+  `useTrackedSettings` no longer render for those two settings, and the Dock and the bar items use them. Tests:
+  `settings_quiet_scene.mjs` (new).
+- **Tests: `wltiming` tells a late frame of lord-server's from a computer with no processor to spare, and proves it.** It counts, from the
+  kernel, the time lord-server was ready to run and wasn't let; its own work and its waits still count. A new part blocks
+  `lord-server-test` for 50 ms at each frame's time, asleep and then busy, and every one of those frames must be found late. vkcube's
+  stalls are told apart the same way, from vkcube's own slow frames too.
+- **Tests: `fsub` waits for the desktop instead of being skipped.** With little processor to spare the theme took longer to come up than
+  the first question waited, and the suite said it needed files that were there (45 of 143 logged runs were
+  skipped; how many of them for this reason isn't known). No answer in a minute is now a failure.
+- **Tests: three more that looked before what they check was there.** `mail-compose-scene` waits for the answers Mail has pending instead of a fixed 30 ms (so do the other Mail scenes), and
+  `guest-fuzz` runs on, up to five times as long, until the helper has come to every side.
+  `files-splitscroll-scene` waits up to 5 s for a list to reach its spot (on a busy computer about one run in three looked too soon).
+  A failed suite's own FAIL lines are printed even when they aren't among its last 30.
 - **Tests: five more that a busy computer made fail, each for a reason of its own.** `apps-term-test` ended in a segmentation
   fault: it kept an entry of the launcher's list after asking for the list again, which frees the old one when the folder
   changed less than 50 ms ago; it keeps copies now and runs under AddressSanitizer. `llm-engine-test` asked things of a
@@ -350,11 +385,27 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     pulled out then lost both. The bar says that the disk is still writing, ✕ still works, and if the disk fails the original
     stays. Network and Cloud folders aren't waited for (docs/FILES.md).
   - A copy that fails because something else took its name meanwhile no longer deletes what took it.
+- **What is sent to the Trash while it is being emptied is no longer lost.** Emptying deleted whatever it found as it went, and at the end every
+  record of where things came from. So a file sent there meanwhile was deleted with the rest, or stayed without Put Back. It happened with
+  Cleaner's Empty Trash, and with Files' and the Dock's when another program used the Trash meanwhile.
+  Now only what was there when you asked goes, on every disk, whatever another program does meanwhile, and what can't be deleted
+  keeps its Put Back.
+- **Signing out while a picture is saved over itself no longer leaves it without its name.** Screenshots' Save and Files' Rotate sent the original
+  to the Trash and then, apart, gave its name to the new picture. It is one step now, and if it fails the original is where it was.
+- **Passwords: some thirty reasons that showed as "Error: too-many" and the like have their text**, in the 36 languages: no room for another way to
+  unlock, a way that is no longer there, a password or a key file missing, a file too large,
+  a security key that doesn't answer. One of them, a key that
+  can't be used for encryption, had its text and never showed it. `tools/native-err-check.mjs`, part of the language check, now fails on a reason without one.
+- **Displays: a resolution or a scale chosen for a display that was then turned off, with one Keep for both, is kept.** It was forgotten at the next
+  sign-in.
 - **Saving to a slow disk no longer stops the desktop.** While a big copy filled a slow disk (a virtual machine's, held to 14 MB/s), saving a
   small file there held the whole desktop, pointer included, for up to 7.2 s; renaming, making a folder or sending to the Trash on an
   ext4 one, up to 5.9 s; emptying a big file from the Trash, 4.4 s. These are done apart from the drawing now (docs/MAIN-THREAD.md,
-  "Saving on a slow disk"). Still to do: exporting a picture, a recording, a PDF or a mail to an ext4 disk that is being filled can
-  stop the desktop for a moment, when the file is created.
+  "Saving on a slow disk").
+  - Exporting a picture, a recording, a PDF, an archive, a mail or Passwords to such a disk no longer stops it either: the file is made apart
+    too (the worst pause measured in the same virtual machine went from 15 s, saving a PDF, to 0.05 s). Pressing the button again in Camera or Recorder while the disk
+    answers calls the recording off.
+  - The Text Editor, Photos and Files' preview open files without holding the desktop on a disk or server that takes its time.
   - The Text Editor and everything that saves where you choose (reports, exports, recovery keys, Databases' console) say "saved" once the
     file is on the disk, not before. What you type meanwhile stays unsaved, and closing the tab asks.
   - Ejecting a disk, closing a safe, changing the desktop style and logging out wait for files being written, for a limited time. Logging out
@@ -365,6 +416,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   disk, and only what is already uploaded can be freed. Now that disk's room is looked at first: a copy over 256 MB that wouldn't
   leave 10 GB free (a tenth on a smaller disk) is refused, with the sizes. A safe that is mostly empty isn't sent for now: all of
   its size would be uploaded.
+- **`lord.fs.read` no longer reads what the Japanese keyboard has learned.** `~/.local/share/lordos/ime/learned` holds words that you
+  chose. Apps couldn't write it; now they can't open it either. A copy of it, or of its folder, can still be made, as of LordOS's other
+  protected files except the Passwords vault.
 - **The Passwords vaults' folder is protected also when it is reached through a link.** With `~/.local`, `~/.local/share` or
   the folder itself moved to another disk and a link left in its place, Files and the other apps could rename, move or
   delete the encrypted vault there, or write over it: the check compared the path with the link's name. They couldn't read
@@ -536,6 +590,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **The vault's file is KDBX 4.1**, with AES-256 (with the processor's own instructions where it has them) and Argon2id for
   the password. Tried with another password manager's command-line tool: it opened, changed and merged our files, for an hour in turns with Passwords
   and nothing was lost. Not tried: that program's window, other programs, apps for phones (`docs/PASSWORDS-KDBX.md` section 13).
+
+### lordos.org (not tied to a version of LordOS)
+
+- **The site's access logs, prepared to be kept for less time (#639).** Nothing has changed in the logs yet: the maintainer chooses
+  the days and runs the tool.
+  - `tools/web/totals.mjs` first saves totals per day, week and month without IP addresses (visits, visitors, countries, systems,
+    computers asking for updates and their LordOS versions), then checks the file, and only then would shorten the retention.
+    Without `--apply` it only says what it would do. `tools/web/totals_test.mjs` runs it against an imitation of the `aws` program.
+  - The days are one constant, `RETENTION_DAYS` in `tools/web/statsqueries.mjs` (60 for now, 365 before: the least that still counts a month's different visitors). `stats.mjs setup` no
+    longer lowers the retention of logs that exist.
+  - The pages "Privacy" and "Cookies and statistics" (en, es, pt) say so, and that the number of different visitors in a year is lost:
+    it can't be worked out from totals. They also said that no statistics are published, while the languages page shows the visitors
+    per country: now they say so. They must not be published before the retention is changed.
 
 ## [0.8.10.4-beta] - 2026-12-24
 

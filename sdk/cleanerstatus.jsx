@@ -4,8 +4,7 @@
 // speed test. The status word has one written rule (statusWord) and appears only when it can be worked out.
 import { createElement as h, useEffect, useRef, useState } from 'react';
 import { View, Text, Image, addListener } from '@lordos/runtime';
-import { useStore } from './store.js';
-import { settings } from './settings.js';
+import { settings, useSettings } from './settings.js';
 import { useTheme } from './theme.js';
 import { t } from './i18n.js';
 import { formatBytes, memUsedKB, systemInfo } from './system.js';
@@ -86,7 +85,7 @@ function Panel({ p, onClose }) {
 
 function CleanerItem({ height, color }) {
   const th = useTheme();
-  const all = useStore(settings);
+  const [all] = useSettings();
   const on = cleanerItemShown(all) && !isAppOff('cleaner');      // Cleaner deactivated (Store → Installed): no item
   const [open, setOpen] = useState(false);
   const btn = useRef(null), panel = useRef(null);

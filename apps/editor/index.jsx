@@ -63,11 +63,13 @@ function newTab(path, text) {
 function restoreCarried(s) {
   const c = carryToTabs(s);
   if (!c) return null;
-  const tabs = [];
+  const tabs = [], later = [];
   let active = 0;
   c.tabs.forEach((e, i) => {
     let text = e.text;
     if (text == null) {
+      // on a stick or a server: opened once the window is there, off the interface's thread
+      if (fs.isSlow(e.path)) { later.push({ path: e.path, front: i === c.active }); return; }
       try {
         const st = fs.stat(relOf(e.path));
         if (!st || st.dir || st.size > MAX_OPEN) return;
@@ -84,7 +86,8 @@ function restoreCarried(s) {
     if (i === c.active) active = tabs.length;
     tabs.push(tb);
   });
-  return tabs.length ? { tabs, active, root: c.root } : null;
+  if (!tabs.length && later.length) tabs.push(newTab(null, ''));
+  return tabs.length ? { tabs, active, root: c.root, later } : null;
 }
 
 // Fuzzy score (like TextMate's Go to File): letters in order; worth more at the start of a word.
@@ -312,15 +315,22 @@ export default function Editor() {
   // ---- files ----
   // setRoot: when opening from Files or the dialog (not from the tree), the project becomes the
   // file's folder if none had been chosen yet
-  const openPath = (abs, { fromTree = false } = {}) => {
-    const existing = tabs.find((x) => x.path === abs);
-    if (existing) { setActiveId(existing.id); setOverlay(null); return; }
+  // (read off the interface's thread: from a stick that sleeps or a server, the window goes on; the last one asked for ends in front)
+  const opening = useRef(new Set()), lastAsked = useRef(''), alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const openPath = async (abs, { fromTree = false, behind = false } = {}) => {
+    const existing = tabsRef.current.find((x) => x.path === abs);
+    if (!behind) { lastAsked.current = abs; setOverlay(null); }
+    if (existing) { if (!behind) setActiveId(existing.id); return; }
+    if (opening.current.has(abs)) return;
+    opening.current.add(abs);
     try {
-      const st = fs.list(dirOf(relOf(abs)) || '.').find((e) => e.name === baseName(abs));
+      const st = await fs.statAsync(relOf(abs));
       if (st && st.size > MAX_OPEN) throw new Error(tr('editor.tooBig', { size: formatBytes(st.size) }));
-      const text = fs.read(relOf(abs));
+      const text = await fs.readAsync(relOf(abs));
+      if (!alive.current) return;
       if (text.indexOf('\u0000') >= 0) throw new Error(tr('editor.binary'));
-      const nt = newTab(abs, text);
+      const nt = newTab(abs, text), tabs = tabsRef.current;            // as they are now
       const lone = tabs.length === 1 && !tabs[0].path && !tabs[0].doc.dirty && tabs[0].doc.text() === '';
       setTabs((ts) => {
         // an empty "Untitled" tab is replaced
@@ -328,13 +338,13 @@ export default function Editor() {
         return only ? [nt] : [...ts, nt];
       });
       say(openedEvent(true, lone ? 1 : tabs.length + 1));
-      setActiveId(nt.id);
-      setOverlay(null);
+      if (lastAsked.current === abs || lone) setActiveId(nt.id);
       setMsg(null);
       noteRecent(abs);
       if (!fromTree && !root && !tabs.some((x) => x.path)) setRoot(dirOf(relOf(abs)));
-    } catch (e) { setMsg({ ok: false, text: `${baseName(abs)}: ${e.message}` }); setOverlay(null); say(openedEvent(false)); }
+    } catch (e) { if (alive.current) { setMsg({ ok: false, text: `${baseName(abs)}: ${e.message}` }); say(openedEvent(false)); } } finally { opening.current.delete(abs); }
   };
+  useEffect(() => { for (const x of carried?.later || []) openPath(x.path, { behind: !x.front }); }, []);
   // a recent file that is gone by the time it is chosen leaves the list
   const openRecent = (abs) => {
     let ok = false;

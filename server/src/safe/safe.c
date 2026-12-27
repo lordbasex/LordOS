@@ -600,7 +600,8 @@ static void do_rescue(Op *o) {
         why = NULL;
     }
     files = saferescue_plain(df);
-    if (!why && !files) why = !strcmp(how, "stopped") ? "cancelled" : !strcmp(how, "space") ? "space" : "norescue";
+    const int stopped = !strcmp(how, "stopped"), full = !strcmp(how, "space");
+    if (!why && !files) why = stopped ? "cancelled" : full ? "space" : "norescue";
     if (files && why) { snprintf(how, sizeof how, "died"); why = NULL; }     /* something is there: that is what has to be said */
     if (!why) {
         char *q = NULL;

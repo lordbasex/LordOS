@@ -46,6 +46,7 @@
 #include "../sec/perms.h"
 #include "../hands/hands.h"
 #include "js_err.h"
+#include "ticket.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -69,14 +70,14 @@ static const char *lang_arg(JSContext *c, int argc, JSValueConst *argv, int i, c
     return out[0] ? out : NULL;
 }
 
-/* where a WAV may go: as lord.fs.write's targets, and named *.wav */
-static int wav_target(JSContext *c, JSValueConst v, char *out, size_t n) {
-    const char *p = JS_IsString(v) ? JS_ToCString(c, v) : NULL;
-    if (!p) return -1;
-    size_t l = strlen(p);
-    int r = l > 4 && l < PATH_MAX && !strcasecmp(p + l - 4, ".wav") ? js_sys_resolve_target(p, out, n) : -1;
-    JS_FreeCString(c, p);
-    return r;
+/* the file to write, made on a worker (ticket.h): a .wav, never another kind. 1 when lord-say writes to it */
+static int save_to(JSContext *c, JSValueConst v, const char *text, size_t n, const char *lang) {
+    FsaMade m;
+    if (ticket_take(c, v, TK_SPEECH, &m)) return 0;
+    size_t l = m.real ? strlen(m.real) : 0;
+    int ok = l > 4 && !strcasecmp(m.real + l - 4, ".wav") && text && n && n <= SPEAK_TEXT_MAX && !speak_save(text, n, lang, &m);
+    if (!ok) fsasync_drop(&m);
+    return ok;
 }
 
 static JSValue f_available(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
@@ -107,11 +108,11 @@ static JSValue f_speak_selection(JSContext *c, JSValueConst this_val, int argc, 
 
 static JSValue f_save(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
-    char lang[3], target[PATH_MAX + 300];
-    if (argc < 2 || wav_target(c, argv[1], target, sizeof target)) return JS_FALSE;
+    char lang[3];
+    if (argc < 2) return JS_FALSE;
     size_t n = 0;
     const char *text = JS_IsString(argv[0]) ? JS_ToCStringLen(c, &n, argv[0]) : NULL;
-    int ok = text && n && n <= SPEAK_TEXT_MAX && !speak_save(text, n, lang_arg(c, argc, argv, 2, lang), target);
+    int ok = save_to(c, argv[1], text, n, lang_arg(c, argc, argv, 2, lang));
     if (text) JS_FreeCString(c, text);
     return JS_NewBool(c, ok);
 }
@@ -131,9 +132,8 @@ static JSValue f_hold_selection(JSContext *c, JSValueConst this_val, int argc, J
 
 static JSValue f_save_selection(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
-    char lang[3], target[PATH_MAX + 300];
-    int ok = held && argc > 0 && !wav_target(c, argv[0], target, sizeof target)
-        && !speak_save(held, held_n, lang_arg(c, argc, argv, 1, lang), target);
+    char lang[3];
+    int ok = held && argc > 0 && save_to(c, argv[0], held, held_n, lang_arg(c, argc, argv, 1, lang));
     forget_held();
     return JS_NewBool(c, ok);
 }

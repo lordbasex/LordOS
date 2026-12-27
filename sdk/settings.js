@@ -1,6 +1,6 @@
 // settings.js — user settings, stored in ~/.config/lordos/settings.json.
 import { useRef, useSyncExternalStore } from 'react';
-import { createStore, useStore } from './store.js';
+import { createStore } from './store.js';
 import { markExistingUser } from './firststartmodel.js';
 import { withWidgetCities } from './weathermodel.js';
 import { moveRetiredTheme } from './themesmovedmodel.js';
@@ -243,9 +243,24 @@ export function saveSettingsNow(durable = false) {
   return durable === 'queued' ? lord.settings.save(text, false, true) : lord.settings.save(text, durable);
 }
 
-// [settings, set]: the component renders again on every change to any setting.
+// What LordOS notes down by itself: session restore's list and each window's last place while windows open, move and close,
+// and the packaged apps seen, when they change. Nobody draws it (sessionrestore.jsx, windowmemory.js and packages.js read it
+// from settings.get(), and so must anyone else: the object the hooks give may hold these three as they were). The hooks below don't render for
+// it: each window opened wrote both about 0.75 s later, and every bar item, the menu bar and the theme's root (through
+// useDockEntries) drew the whole desktop again twice, 6 to 18 ms each on a fast computer; with
+// little processor to spare, a frame 44 to 53 ms late for the window just opened (server/tests/settings_quiet_scene.mjs).
+const QUIET = ['sessionSaved', 'windowPlaces', 'packagedSeen'];
+let heard = settings.get();              // the settings as of the last change that wasn't only those
+export function heardSettings() {
+  const s = settings.get();
+  if (s === heard) return heard;
+  for (const k of new Set([...Object.keys(heard), ...Object.keys(s)])) if (!QUIET.includes(k) && !Object.is(heard[k], s[k])) return (heard = s);
+  return heard;
+}
+
+// [settings, set]: the component renders again on every change to any setting (but the QUIET ones).
 export function useSettings() {
-  return [useStore(settings), settings.set];
+  return [useSyncExternalStore(settings.subscribe, heardSettings), settings.set];
 }
 
 // [settings, set] for a component that renders often and reads few settings (a theme's root, which holds the whole
@@ -267,8 +282,10 @@ function settingsView(r) {
   if (r.state === s && r.view) return r.view;
   const old = r.state;
   r.state = s;
-  if (!r.view || r.all || !old) r.view = trackingView(r);
-  else for (const k of r.keys) if (!Object.is(old[k], s[k])) { r.view = trackingView(r); break; }
+  const heardNow = heardSettings(), heardWas = r.heard;
+  r.heard = heardNow;
+  if (!r.view || !old || (r.all && heardNow !== heardWas)) r.view = trackingView(r);
+  else for (const k of r.keys) if (!QUIET.includes(k) && !Object.is(old[k], s[k])) { r.view = trackingView(r); break; }
   return r.view;
 }
 function trackingView(r) {

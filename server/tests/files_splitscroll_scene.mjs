@@ -12,6 +12,9 @@ import Files from '../../apps/files/index.jsx';
 const { styles, parents, texts, removed } = globalThis.__lordTest;
 const h = React.createElement;
 const flush = async () => { for (let i = 0; i < 20; i++) await new Promise((res) => setImmediate(res)); await new Promise((res) => setTimeout(res, 70)); };
+// a list goes to its spot in passes of its own after it is drawn: up to 5 s for that on a busy computer; one that never gets
+// there still fails
+const placed = async (want) => { for (let i = 0; i < 70 && JSON.stringify(shifts()) !== want; i++) await flush(); };
 const check = (name, ok, detail = '') => console.log(ok ? `ok ${name}` : `FAIL ${name} ${detail}`);
 const ev = globalThis.__lordEvent;
 
@@ -36,6 +39,7 @@ const docsAt = shifts()[0];
 check('Documents scrolls', textNodes('file000.txt').length === 1 && docsAt > 0, JSON.stringify(shifts()));
 
 await key('F3');
+await placed(JSON.stringify([docsAt, docsAt]));
 check('F3: the other pane opens where the active one is', JSON.stringify(shifts()) === JSON.stringify([docsAt, docsAt]), JSON.stringify(shifts()));
 
 // the active pane goes to Images (the other pane stays in Documents) and is scrolled to its own spot
@@ -53,8 +57,10 @@ check('Tab again: still where they were left', JSON.stringify(shifts()) === both
 
 // F3 closes the split (the active pane, Images, stays where it was) and F3 opens it again from there
 await key('F3');
+await placed(JSON.stringify([picsAt]));
 check('F3 closes it, the active list stays put', JSON.stringify(shifts()) === JSON.stringify([picsAt]), JSON.stringify(shifts()));
 await key('F3');
+await placed(JSON.stringify([picsAt, picsAt]));
 check('F3 again: the new other pane opens at the active one\'s spot', JSON.stringify(shifts()) === JSON.stringify([picsAt, picsAt]), JSON.stringify(shifts()));
 void kids;
 process.exit(0);

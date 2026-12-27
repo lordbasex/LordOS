@@ -15,7 +15,7 @@
 import { createElement as h, useEffect, useRef, useState } from 'react';
 import { View, Text, displayAt } from '@lordos/runtime';
 import { useStore } from './store.js';
-import { settings } from './settings.js';
+import { useSettings } from './settings.js';
 import { useTheme } from './theme.js';
 import { t, formatDate, formatTime, formatNumber } from './i18n.js';
 import { wm, getApp } from './windows.js';
@@ -74,7 +74,7 @@ function useMotion(rotor, motion) {
 
 function BackupItem({ height, color }) {
   const th = useTheme();
-  const all = useStore(settings);
+  const [all] = useSettings();
   const st = useStore(backupStatus);
   const [menu, setMenu] = useState(false);
   const btn = useRef(null), rotor = useRef(null), closed = useRef(0);

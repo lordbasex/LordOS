@@ -13,7 +13,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { View, Text, addListener } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
-import { settings } from './settings.js';
+import { settings, useSettings } from './settings.js';
 import { useTheme, popupBg } from './theme.js';
 import { t, formatNumber } from './i18n.js';
 import { formatBytes } from './system.js';
@@ -194,7 +194,7 @@ function Panel({ onClose }) {
 
 function NetStatusItem({ color, height }) {
   const th = useTheme();
-  const s = useStore(settings);
+  const [s] = useSettings();
   const st = useStore(netStatus);
   const [open, setOpen] = useState(false);
   const btn = useRef(null), panel = useRef(null);
