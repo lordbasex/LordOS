@@ -1632,7 +1632,8 @@ running the guest and the main thread waits for it to stop for ever. **Measured*
 with gdb: 11 hangs and 2 QEMUs that died in 868 cycles; with `stop` before the job and `cont` after it, none in 800, at the same time
 on the same computer.
 
-- **The order:** `stop`, the job, then `cont` if the machine ran before. A machine the person paused stays paused; Pause, Resume and
+- **The order:** `stop`, the job, then `cont` if the machine ran before, or was told to go on and
+  hasn't said so yet (one snapshot right after another). A machine the person paused stays paused; Pause, Resume and
   Restart are refused as busy meanwhile. A start from a snapshot needs none of it (no vCPU has run).
 - **The watch** (`snap_tick`, every second). QEMU works in its main loop and answers no QMP until it's done, so an answer to
   `query-jobs` with the job not done means that it hasn't begun; with no answer, what moves is seen from outside: the main thread's
@@ -1645,8 +1646,8 @@ on the same computer.
   because nothing gets its memory out. Taking and deleting: the machine starts again from its disks, as after a power cut, if it was running;
   one that was paused stays off. Going back: the next start is from the snapshot, with its memory. Its window starts it; without a
   window, the `lord-vm --snapshot` that asked does, except an encrypted machine, whose key isn't passed on.
-- **Checked** by `tests/vm_snap_hang_test.sh`: QEMU frozen while taking, going back and deleting, the disk's data and the earlier snapshots
-  hashed before and after.
+- **Checked** by `tests/vm_snap_hang_test.sh`: QEMU frozen before and half-way through taking, before going back and deleting, the
+  disk's data and the earlier snapshots hashed before and after.
 
 *Clones (6.3) and storage (6.16).* `lord-vm --clone DIR NEWDIR [--duplicate] [--linked] [--from-snapshot TAG]`, with the source off: a
 reflink copy first (btrfs, XFS); with `--linked` on ext4 the source's disk moves to `<library>/.shared/` as a read-only base and both machines

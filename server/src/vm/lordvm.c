@@ -1341,6 +1341,7 @@ static struct {
     char snap_tag[33], snap_name[VM_NAME_MAX + 1], snap_err[160], loadvm[33];
     /* what watches it (snap_tick): the machine ran before (it goes on after), the step (SS_*), a query-jobs on its way,
      * how QEMU was found hung (its end is this file's doing), a job QEMU took and never began that may still come */
+    int going_on;                       /* "cont" was sent and RESUME hasn't come */
     int snap_run, snap_step, snap_q, snap_hung, snap_gen, snap_ghost, snap_probed, snap_waitdisk;
     int qstat_fd;                       /* QEMU's main thread's stat in /proc, opened before the Landlock; -1 none */
     pid_t snap_probe;
@@ -1574,6 +1575,9 @@ static int qmp_do(const char *cmd, const char *args, int kind, int client, uint3
     if (!S.qmp_up || S.pq_n >= MAX_PENDING) return -1;
     if (qmp_command(&S.qmp, cmd, args, pass_fd)) { vlog("QMP %s: can't send", cmd); return -1; }
     pq_push(kind, client, seq, keep_fd);
+    /* told to go on, and its RESUME hasn't come yet: what asks meanwhile (begin_snapshot) must not take it for paused */
+    if (!strcmp(cmd, "cont")) S.going_on = 1;
+    else if (!strcmp(cmd, "stop")) S.going_on = 0;
     return 0;
 }
 
@@ -5127,7 +5131,7 @@ static void begin_snapshot(int ci, uint32_t seq, int kind, const char *text) {
     else snprintf(a, sizeof a, "{\"job-id\":\"snap\",\"tag\":\"%s\",\"vmstate\":\"sys\",\"devices\":%s}", tag, snap_devices());
     /* paused first, or a vCPU may run the job's work and hang QEMU (above) */
     int bad = 0;
-    S.snap_run = S.state == VS_RUNNING;
+    S.snap_run = S.state == VS_RUNNING || S.going_on;       /* one right after another comes before the first's RESUME */
     if (S.snap_run && !snap_test("nostop")) bad = qmp_do("stop", NULL, P_IGNORE, -1, 0, -1, -1);
     if (!bad && !snap_test("nojob")) bad = qmp_do(cmd, a, P_SNAPJOB, -1, 0, -1, -1);
     if (bad) { vm_op_end(S.dir); snap_go_on(); S.snap_kind = 0; reply(ci, seq, VME_BUSY, "busy"); return; }
@@ -8307,6 +8311,7 @@ static void on_qmp_event(const JVal *root) {
     const JVal *data = json_get(root, "data");
     if (!strcmp(ev, "STOP")) { if (S.state == VS_RUNNING) set_state(VS_PAUSED, S.sess_full ? VR_SESSION_FULL : VR_USER, 0, S.sess_full ? "the disposable session's memory is full" : ""); S.sess_full = 0; }
     else if (!strcmp(ev, "RESUME")) {
+        S.going_on = 0;
         if (S.state == VS_PAUSED || S.state == VS_STARTING) set_state(VS_RUNNING, S.state == VS_STARTING ? VR_NONE : VR_USER, 0, "");
         ag_timesync();
         pin_query();                    /* the vCPU threads are still the ones set (checked) */                  /* the guest's clock stood still while it was paused or saved */
@@ -10418,7 +10423,7 @@ static void snap_start_again(const char *dir) {
         int null = open("/dev/null", O_RDWR | O_CLOEXEC);
         for (int i = 0; i < 3; i++) if (null < 0 || dup2(null, i) < 0) _exit(126);
         syscall(SYS_close_range, 3, ~0u, 0);
-        char *a[] = { "lord-vm", "--start", (char *)dir, "--detach", NULL };
+        char *a[] = { "lord-vm", "--start", (char *)dir, "--detach", "--keep-running", NULL };
         execv("/proc/self/exe", a);
         _exit(127);
     }

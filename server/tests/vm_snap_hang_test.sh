@@ -69,7 +69,7 @@ t "it runs after a deletion" 'wait_state running True'
 
 # ---- slower than the limit, but it goes on: not cut
 Q=$(qpid)
-( for _ in 1 2 3 4 5; do kill -STOP "$Q"; sleep 5; kill -CONT "$Q"; sleep 0.02; done ) & P=$!
+( for _ in 1 2 3 4 5; do kill -STOP "$Q"; sleep 5; kill -CONT "$Q"; sleep 0.1; done ) & P=$!
 sleep 0.3
 "$LV" --snapshot "$M" take "Slow" sslow >/dev/null 2>"$T/e"; rc=$?
 wait $P
@@ -90,6 +90,20 @@ t "the machine runs again, in a new QEMU" 'wait_state running True && [ "$(qpid)
 t "the snapshot that wasn't taken isn't listed" '! listed shung'
 whole "take"
 t "nothing of it is left on the disk" '! qemu-img snapshot -l "$SYS" | grep -q shung'
+
+# ---- QEMU frozen with the snapshot half-written (as soon as it says it stopped the machine; one that ended first is tried again)
+start; sleep 1
+for n in 1 2 3 4 5 6 7 8; do
+    Q=$(qpid); L=$(wc -l <"$M/log/lord-vm.log")
+    ( for _ in $(seq 1 2000); do tail -n +$((L + 1)) "$M/log/lord-vm.log" | grep -q "state paused" && break; sleep 0.005; done; kill -STOP "$Q" ) & P=$!
+    timeout 200 "$LV" --snapshot "$M" take "Half $n" shalf$n >/dev/null 2>"$T/e"; rc=$?
+    wait $P; kill -CONT "$Q" 2>/dev/null
+    [ $rc = 0 ] || break
+    "$LV" --snapshot "$M" delete shalf$n >/dev/null 2>&1; sleep 0.3
+done
+t "taking, frozen half-way (try $n): exit 5, and the machine runs again" '[ $rc = 5 ] && wait_state running True && ! listed shalf$n' "$rc $(cat "$T/e")"
+whole "take, half-way"
+t "nothing of the half-made one is left on the disk" '! qemu-img snapshot -l "$SYS" | grep -q shalf'
 
 # ---- while going back: the machine ends up in the snapshot, memory too
 start; sleep 1
@@ -138,6 +152,11 @@ for i in $(seq "$N"); do
     else timeout 120 "$LV" --snapshot "$M" revert sboot >/dev/null 2>"$T/e"; rc=$?; fi
     [ $rc = 0 ] || { hung=$((hung + 1)); echo "   cycle $i: $rc $(cat "$T/e")"; }
 done
+# with nothing between them, as "take a snapshot of now first" does: each comes before QEMU says the machine goes on
+for i in $(seq 1 10); do
+    "$LV" --snapshot "$M" take "B $i" "sb$i" >/dev/null 2>"$T/e" && "$LV" --snapshot "$M" revert "sb$i" >/dev/null 2>"$T/e" && "$LV" --snapshot "$M" delete "sb$i" >/dev/null 2>"$T/e" || { hung=$((hung + 1)); echo "   back to back $i: $(cat "$T/e")"; }
+done
+t "one right after another: the machine goes on after the last" 'wait_state running True'
 t "$N rounds of taking and going back while it boots: none hung" '[ $hung = 0 ]'
 off
 t "the disk's data is the same after them" '[ "$(hash_now)" = "$H0" ]'
