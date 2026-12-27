@@ -176,6 +176,21 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **A Raspberry Pi (arm64) no longer has an update it can never install (#674).** Releases 0.8.10.2, 0.8.10.3 and 0.8.10.4 came out
+  for PCs only, but their `lordos-themes`, one package for every computer, was listed for arm64 too, and each needs the LordOS
+  of its own version. A Pi on 0.8.10.1 saw it as an update for ever; one on 0.8.10 or 0.8.9.6.3 couldn't update LordOS.
+  - The repository's build leaves such a package out of an architecture's index until the version it needs is published for it,
+    and says so; building and publishing stop if an index lists a package that can't be installed (`tools/release/apt-index.py`).
+    This changes the repository when it is next published, with no update needed on the Pi.
+  - The Store, Settings and the update notice don't count or offer an update that can't be installed yet.
+    The Store says which ones wait, and why.
+- **✨ AI Writing answers in the language of your text (#677).** An English text could come back in Spanish, most of all with "Make it more
+  formal". The model now gets the text's language by name and examples only in that language. On Qwen3 1.7B, 20 texts in six
+  languages by seven actions: answers in another language went from 36 of 140 to none. If an answer still comes in another
+  language, it isn't shown and Alma says so. `alma` in a terminal and Mail use the same.
+- **"Talk to Alma" can't be pressed until it does something (#677).** With all of Alma's pieces installed it looked ready and did nothing.
+- **The Ear says "Coming soon" while its Whisper models aren't published (#677)**, instead of an Install that failed. The site said dictation
+  could be used: it can't until the models are published, and it now says so.
 - **The desktop downloads of the LordOS Imager can be built from the repository again.** Its window lacked six names the Imager's
   screens had come to use since 26 November 2026 (password fields, the app's name, a theme's header), so its build stopped; no published
   download was affected. A test in `make test` now builds that window and fails when a name or a text is missing. It

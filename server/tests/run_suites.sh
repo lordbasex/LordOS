@@ -762,6 +762,7 @@ EOF
         77) skip "themes-split" "build/lord-server (make)" ;;
         *) bad "themes-split (tests/themes_split_headless.sh, headless lord-server)"; cat "$T/out" ;;
     esac
+    run "apt-index-test (tools/release/apt-index.py: nothing in an architecture's index that it can't install, #674)" sh tests/apt_index_test.sh
     # (0.8.9.6.3) lordos and lordos-themes built from this tree: no file in both, the control fields, dpkg's upgrade
     sh tests/mkdeb_themes_test.sh >"$T/out" 2>&1
     case $? in
@@ -1731,8 +1732,9 @@ EOF
     # (0.8.10.3, #498) a package job's progress lines redraw the Store's progress box, not the whole Store
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "store-progress-scene (apps/store/debian.js: a progress line doesn't redraw the Store, #498)" node tests/menubar_test.mjs store_progress_scene.mjs
+        run "store-held-scene (apps/store/debian.js: an update that can't be installed yet isn't counted or offered, and a line says why, #674)" node tests/menubar_test.mjs store_held_scene.mjs
         run "power-updating-scene (sdk/power.jsx: Restart and Shut Down while updates are installed)" node tests/menubar_test.mjs power_updating_scene.mjs
-    else skip "store-progress-scene, power-updating-scene" "node and the repository's node_modules (npm install)"; fi
+    else skip "store-progress-scene, store-held-scene, power-updating-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) Notes with every region a theme may draw stubbed (tests/app_skin_helpers.js)
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "notes-skin-scene (apps/notes regions)" node tests/menubar_test.mjs notes_skin_scene.mjs
