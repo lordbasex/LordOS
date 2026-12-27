@@ -3,7 +3,7 @@
  * a fullscreen video in Firefox repainted the whole window under it (and on the GPU path uploaded it again): GPU use
  * went from 7 % windowed to 17 % fullscreen. Against a headless build/lord-server-test with --test-hooks
  * (tests/fsub_headless.sh): the hooks' "painted" counts the UI pixels repainted. Prints ok/FAIL; exit 1 on a failure,
- * 77 without the hooks. */
+ * or when the hooks never answer. */
 #include <poll.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -140,7 +140,11 @@ static long long per_commit(struct wl_surface *sub_s) {
 int main(void) {
     dpy = wl_display_connect(NULL);
     if (!dpy) { fprintf(stderr, "fsub-client: no Wayland display\n"); return 2; }
-    if (painted() < 0) { printf("skipped: needs lord-server-test --test-hooks\n"); return 77; }
+    /* the first answer comes when the theme is up: on a busy computer later than one question waits (3 s), and until
+     * 2026-12-26 that passed for "skipped", on 45 of 143 runs. lord-server-test always has them: none in a minute is a failure */
+    long long up = -1;
+    for (int i = 0; i < 60 && (up = painted()) < 0; i++) usleep(1000000);
+    if (up < 0) { printf("FAIL lord-server-test's hooks don't answer\n"); return 1; }
     struct wl_registry *reg = wl_display_get_registry(dpy);
     wl_registry_add_listener(reg, &reg_l, NULL);
     wl_display_roundtrip(dpy);

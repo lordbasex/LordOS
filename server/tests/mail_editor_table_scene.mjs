@@ -7,10 +7,10 @@ import * as rt from '@lordos/runtime';
 import { RichEditor } from '../../apps/mail/RichEditor.jsx';
 import { COMMANDS } from '../../apps/mail/ribbon/registry.js';
 import { emptyDoc, docFromText, tablesOf, tableAt, cellRange, styleOf, OBJ } from '../../apps/mail/richdoc.js';
+import { flush } from './mail_flush.mjs';
 
 const { parents, texts } = globalThis.__lordTest;
 const h = React.createElement;
-const flush = async () => { for (let i = 0; i < 30; i++) await new Promise((res) => setImmediate(res)); await new Promise((res) => setTimeout(res, 30)); for (let i = 0; i < 30; i++) await new Promise((res) => setImmediate(res)); };
 const check = (name, ok, detail = '') => console.log(ok ? `ok ${name}` : `FAIL ${name} ${detail}`);
 const SHIFT = 1, CTRL = 2;
 const key = async (name, chr = '', flags = 0) => { __lordKey(0, 1, name, chr, (chr || name).toLowerCase(), flags); __lordKey(0, 0, name, '', '', flags); await flush(); };

@@ -197,6 +197,7 @@
   // the answers that wait (fail.hold): release(ok) sends the oldest one
   const held = [];
   globalThis.__mailFake.held = held;
+  globalThis.__mailFake.idle = () => !queue.length && !events.length;     // nothing ready that Mail hasn't taken (mail_flush.mjs)
   globalThis.__mailFake.release = (ok = true) => { const f = held.shift(); if (f) f(ok); return !!f; };
   lord.mail = {
     available: () => true, start: () => true, appMode: false,
