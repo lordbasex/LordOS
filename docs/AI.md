@@ -77,7 +77,7 @@ else the first installed.
   detector wasn't sure of were read one by one). Answers in another language, before and after, of 20 per action: fix 10 → 0, improve 3 → 0,
   shorter 0 → 0, formal 8 → 0, friendly 1 → 0, replies 6 → 0, answer 8 → 0. Not measured with Qwen3 4B. Texts of two to
   nine words it can't be sure of keep their language when one of their words is known; "Llego tarde", with none, came back in
-  English from "formal", and nothing can refuse that answer. It is about the
+  English from "formal", "friendly" and "replies", and nothing can refuse that answer. It is about the
   language only: the 1.7B model still answers "answer" with the text itself when it asks nothing, and misses some corrections.
   `textlang_of` on 26,000 sentences of LordOS's translations that its word lists weren't made from: 0.15 % wrong, 10 %
   not told.
