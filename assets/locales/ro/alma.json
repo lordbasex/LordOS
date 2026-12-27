@@ -24,6 +24,7 @@
   "err.noSession": "Alma are nevoie de sesiunea ta LordOS: rulează-o într-un terminal de pe desktop.",
   "err.busy": "Motorul IA e ocupat. Încearcă din nou peste câteva clipe.",
   "err.timeout": "Modelului i-a luat prea mult să răspundă. Încearcă un text mai scurt.",
+  "err.language": "Răspunsul a venit în altă limbă și a fost ignorat. Încearcă din nou.",
   "err.failed": "Modelul nu a putut răspunde.",
   "err.denied": "Doar utilizatorul acestei sesiuni îi poate folosi Scrierea.",
   "status.on": "✨ IA Scriere: activată",

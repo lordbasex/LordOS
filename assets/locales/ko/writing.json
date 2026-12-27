@@ -11,6 +11,7 @@
   "panel.waiting": "Alma가 작성 중…",
   "panel.timeout": "Alma의 응답이 너무 오래 걸렸습니다. 더 짧게 선택해 보세요.",
   "panel.failed": "Alma가 응답하지 못했습니다. 텍스트는 바뀌지 않았습니다.",
+  "panel.language": "답변이 다른 언어로 와서 버렸습니다. 다시 시도해 보세요.",
   "panel.copied": "복사했습니다.",
   "panel.changed": "선택한 뒤 텍스트가 바뀌었습니다. 대신 결과를 복사하세요.",
   "panel.local": "이 컴퓨터에서 · 아무것도 온라인으로 나가지 않음",

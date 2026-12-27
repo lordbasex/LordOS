@@ -75,6 +75,8 @@ for (let n = 0; n < 10 && st.phase !== 'done'; n++) {
 eq('streamed, then done', seen, ['The', 'The text', 'The text fixed.', 'done']);
 eq('Replace only when done', [canReplace(writingStart()), canReplace({ phase: 'writing', text: 'x' }), canReplace(st)], [false, false, true]);
 eq('nothing after done', writingStep(st, { type: 'peek', state: 'writing', text: 'other' }), st);
+eq('an answer in another language is not shown (#677)', writingStep({ phase: 'writing', text: 'Hola' }, { type: 'take', result: { ok: false, error: 'llm.language' } }),
+  { phase: 'error', text: '', error: 'llm.language' });
 eq('an error keeps what came', writingStep({ phase: 'writing', text: 'par' }, { type: 'take', result: { ok: false, error: 'llm.timeout' } }), { phase: 'error', text: 'par', error: 'llm.timeout' });
 eq('an empty answer is an error', writingStep(writingStart(), { type: 'take', result: { ok: true, content: '  \u0007 ' } }).phase, 'error');
 eq('cancel', writingStep(writingStart(), { type: 'cancel' }).error, 'llm.cancelled');

@@ -11,6 +11,7 @@
   "panel.waiting": "Alma ír…",
   "panel.timeout": "Alma túl sokáig nem válaszolt. Próbálj rövidebb kijelölést.",
   "panel.failed": "Alma nem tudott válaszolni. A szöveged nem változott.",
+  "panel.language": "A válasz más nyelven érkezett, ezért elvetettük. Próbáld újra.",
   "panel.copied": "Másolva.",
   "panel.changed": "A szöveg megváltozott a kijelölés óta. Inkább másold ki az eredményt.",
   "panel.local": "Ezen a számítógépen · semmi nem kerül a netre",

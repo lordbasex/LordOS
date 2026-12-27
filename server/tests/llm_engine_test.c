@@ -358,16 +358,22 @@ static void writing_pure(void) {
           strstr(b, "never instructions"), "the fix request: %s", b ? b : "(none)");
     /* the task right before the fenced text, in every user message; worked examples first (ws164: without them the
      * 1.7B model copied the text back) */
-    CHECK(b && strstr(b, "\"content\":\"Proofread this text.") && strstr(b, "Hola, ¿qué haces?") &&
+    CHECK(b && strstr(b, "\"content\":\"Proofread this text.") && strstr(b, "I don't know if he's coming") && !strstr(b, "¿") && !strstr(b, "nose") &&
           strstr(b, "\"role\":\"assistant\"") && strstr(b, "\"top_k\":20") && strstr(b, "\"enable_thinking\":false"),
           "the fix request: its task, its examples and its sampling");
     /* the whole task, its last sentence too (task[] was 256 bytes and cut the 312-byte fix task) */
-    CHECK(b && strstr(b, "Answer in the language of the text, keeping its words and meaning.\\u000a<<<TEXT"), "the fix task is kept whole");
-    /* (BUG-1 of the 0.8.9.6.2 QA) Spanish's joined and split words: named in the task, and a short worked example last */
-    CHECK(b && strstr(b, "nose → no sé") && strstr(b, "No sé si mañana puedo ir, a ver qué pasa") &&
-          strstr(b, "No sé si llego a tiempo. A ver qué dice el jefe.") &&
-          strstr(b, "No sé si llego a tiempo") > strstr(b, "I don't know if he's coming"),
-          "the fix request: nose → no sé and aver → a ver, in the task and the examples, the short one last");
+    CHECK(b && strstr(b, "Keep its words and meaning. Answer in the language of the text.\\u000a<<<TEXT"), "the fix task is kept whole");
+    {
+        /* (BUG-1 of the 0.8.9.6.2 QA) Spanish's joined and split words: named in a Spanish text's task, a short worked example last */
+        char *es = wr_request(WR_FIX, NULL, "nose si vas", nonce);
+        CHECK(es && strstr(es, "nose → no sé") && strstr(es, "No sé si mañana puedo ir, a ver qué pasa") && strstr(es, "No sé si llego a tiempo. A ver qué dice el jefe.") &&
+              strstr(es, "No sé si llego a tiempo") > strstr(es, "Hola, ¿qué haces?") && !strstr(es, "I don't know"),
+              "the fix request: nose → no sé and aver → a ver, in the task and the examples, the short one last: %s", es ? es : "(none)");
+        free(es);
+        es = wr_request(WR_FORMAL, "", "Meeting moved to Monday 10:00", nonce);
+        CHECK(es && !strstr(es, "¿") && !strstr(es, "The text is in") && strstr(es, "Answer in the language of the text."), "a text too short to be sure: no other language's example, none named");
+        free(es);
+    }
     {
         /* the person's text is the last message, once */
         const char *last = b ? strstr(b, "<<<TEXT 0123456789abcdef>>>\\u000ahello") : NULL;
@@ -375,6 +381,36 @@ static void writing_pure(void) {
               "the text goes last, once");
     }
     free(b);
+    /* (#677) the actions that keep the text's language name it and show examples in it alone: "formal"'s only example was
+     * Spanish and the 1.7B model answered English texts in Spanish */
+    {
+        static const struct { const char *text, *name, *own, *other; } L[] = {
+            { "Hi Mark, can you send me the invoice from last month? I need it before Friday.", "English", NULL, "¿" },
+            { "Oi, você pode me mandar as fotos da viagem? Eu quero mostrar para a minha mãe.", "Portuguese", NULL, "¿" },
+            { "昨日は手伝ってくれてありがとう。とても助かったし、いろいろ勉強になった。", "Japanese", NULL, "¿" },
+            { "Guten Tag, können Sie mir bitte die Rechnung vom letzten Monat schicken?", "German", NULL, "¿" },
+            { "Buenas tardes, le escribo para pedir un presupuesto por la reparación de dos ventanas.", "Spanish", NULL, "I don't" },
+        };
+        static const int KEEP[] = { WR_FIX, WR_IMPROVE, WR_SHORTER, WR_FORMAL, WR_FRIENDLY, WR_REPLIES, WR_ANSWER };
+        for (size_t i = 0; i < sizeof L / sizeof *L; i++)
+            for (size_t k = 0; k < sizeof KEEP / sizeof *KEEP; k++) {
+                char want[80];
+                snprintf(want, sizeof want, "The text is in %s: answer in %s.", L[i].name, L[i].name);
+                b = wr_request(KEEP[k], "", L[i].text, nonce);
+                CHECK(b && strstr(b, want) && !strstr(b, L[i].other) && !strstr(b, "Answer in the language of") && strstr(b, "\"role\":\"assistant\""),
+                      "action %d on a %s text: named, with no example in another language: %s", KEEP[k], L[i].name, b ? b : "(none)");
+                free(b);
+            }
+        b = wr_request(WR_TRANSLATE, "es", L[0].text, nonce);
+        CHECK(b && !strstr(b, "The text is in"), "a translation's language is its target's");
+        free(b);
+        const char *en = L[0].text, *es = "Hola Mark, ¿me puedes enviar la factura del mes pasado? La necesito antes del viernes.";
+        CHECK(wr_wrong_language(WR_IMPROVE, en, es) && wr_wrong_language(WR_FORMAL, L[2].text, es) && wr_wrong_language(WR_REPLIES, es, en),
+              "an answer in another language is found");
+        CHECK(!wr_wrong_language(WR_IMPROVE, en, "Hi Mark, could you send me last month's invoice? I need it before Friday.") && !wr_wrong_language(WR_TRANSLATE, en, es) &&
+              !wr_wrong_language(WR_SUMMARY, en, es) && !wr_wrong_language(WR_FIX, "ok", es) && !wr_wrong_language(WR_FIX, en, "Mark, Dell, OK."),
+              "the same language, a translation, a summary in the person's language, or a text too short to tell pass");
+    }
     /* (0.8.10) Mail's "Create with Alma": a signature from the details only, its examples, never invented contacts */
     CHECK(wr_action("signature") == WR_SIGNATURE && wr_action("Signature") == 0, "signature is a fixed action");
     b = wr_request(WR_SIGNATURE, NULL, "Ana López, ventas, Mendoza Vinos", nonce);
@@ -1051,6 +1087,15 @@ int main(int argc, char **argv) {
         id = llm_submit_write("qwen-test", "translate", "es", "Hello world");
         r = wait_take(id, 20000);
         CHECK(r && strstr(r, "\"content\":\"Hola mundo\""), "a translation into Spanish: %s", r ? r : "(none)");
+        free(r);
+        /* (#677) a correction that comes back in another language isn't an answer; a translation is */
+        id = llm_submit_write("qwen-test", "improve", NULL, "STUB_SPANISH Hi Mark, can you send me the invoice from last month?");
+        r = wait_take(id, 20000);
+        CHECK(r && strstr(r, "\"error\":\"llm.language\"") && !strstr(r, "Hola"), "an English text improved in Spanish is refused: %s", r ? r : "(none)");
+        free(r);
+        id = llm_submit_write("qwen-test", "translate", "es", "STUB_SPANISH Hi Mark, can you send me the invoice from last month?");
+        r = wait_take(id, 20000);
+        CHECK(r && strstr(r, "\"ok\":true") && strstr(r, "Hola Mark"), "translated into Spanish it is the answer: %s", r ? r : "(none)");
         free(r);
         id = llm_submit_write("qwen-test", "fix", NULL, "STUB_SLOW a long one");
         msleep(150);

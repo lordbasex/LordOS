@@ -1010,6 +1010,7 @@
   "llm.timeout": "Yerel modelin yanıt vermesi çok uzun sürdü.",
   "llm.failed": "Yerel model yanıt veremedi.",
   "llm.answer": "Yerel modelin yanıtı okunamadı.",
+  "llm.language": "Yanıt başka bir dilde geldi, bu yüzden atıldı. Tekrar deneyin.",
   "llm.start": "Yerel model başlatılamadı.",
   "sentinela.alma.off": "Sentinela kapalı. Ayarlar → Yapay Zekâ → Sentinela’dan açın.",
   "sentinela.alma.noEngine": "Yerel model motoru yüklü değil.",

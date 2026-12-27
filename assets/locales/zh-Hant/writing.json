@@ -11,6 +11,7 @@
   "panel.waiting": "Alma 正在寫…",
   "panel.timeout": "Alma 回應太久了。請試著選取較短的內容。",
   "panel.failed": "Alma 無法回應。你的文字沒有變更。",
+  "panel.language": "回應用了另一種語言，因此已捨棄。請再試一次。",
   "panel.copied": "已複製。",
   "panel.changed": "選取後文字已有變動。請改為複製結果。",
   "panel.local": "在這台電腦上 · 不會上網傳送任何內容",

@@ -11,6 +11,7 @@
   "panel.waiting": "Alma schrijft…",
   "panel.timeout": "Alma deed er te lang over om te antwoorden. Probeer een kortere selectie.",
   "panel.failed": "Alma kon niet antwoorden. Je tekst is niet gewijzigd.",
+  "panel.language": "Het antwoord kwam in een andere taal en is weggegooid. Probeer het opnieuw.",
   "panel.copied": "Gekopieerd.",
   "panel.changed": "De tekst is gewijzigd sinds je hem selecteerde. Kopieer in plaats daarvan het resultaat.",
   "panel.local": "Op deze computer · er gaat niets online",

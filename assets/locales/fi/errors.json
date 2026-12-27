@@ -1010,6 +1010,7 @@
   "llm.timeout": "Paikallinen malli vastasi liian hitaasti.",
   "llm.failed": "Paikallinen malli ei pystynyt vastaamaan.",
   "llm.answer": "Paikallisen mallin vastausta ei voitu lukea.",
+  "llm.language": "Vastaus tuli toisella kielellä, joten se hylättiin. Yritä uudelleen.",
   "llm.start": "Paikallinen malli ei käynnistynyt.",
   "sentinela.alma.off": "Sentinela on pois päältä. Ota se käyttöön kohdassa Asetukset → Tekoäly → Sentinela.",
   "sentinela.alma.noEngine": "Paikallisen mallin moottoria ei ole asennettu.",

@@ -1010,6 +1010,7 @@
   "llm.timeout": "Das lokale Modell hat zu lange für die Antwort gebraucht.",
   "llm.failed": "Das lokale Modell konnte nicht antworten.",
   "llm.answer": "Die Antwort des lokalen Modells konnte nicht gelesen werden.",
+  "llm.language": "Die Antwort kam in einer anderen Sprache und wurde verworfen. Versuche es noch einmal.",
   "llm.start": "Das lokale Modell konnte nicht starten.",
   "sentinela.alma.off": "Sentinela ist ausgeschaltet. Schalte es unter Einstellungen → KI → Sentinela ein.",
   "sentinela.alma.noEngine": "Die Engine für das lokale Modell ist nicht installiert.",

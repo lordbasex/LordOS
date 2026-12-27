@@ -1010,6 +1010,7 @@
   "llm.timeout": "El model local ha trigat massa a respondre.",
   "llm.failed": "El model local no ha pogut respondre.",
   "llm.answer": "No s’ha pogut llegir la resposta del model local.",
+  "llm.language": "La resposta ha arribat en un altre idioma i s’ha descartat. Torna-ho a provar.",
   "llm.start": "El model local no s’ha pogut iniciar.",
   "sentinela.alma.off": "Sentinela està desactivat. Activa’l a Configuració → IA → Sentinela.",
   "sentinela.alma.noEngine": "El motor del model local no està instal·lat.",

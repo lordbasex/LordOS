@@ -1009,6 +1009,7 @@
   "llm.timeout": "Model lokal terlalu lama menjawab.",
   "llm.failed": "Model lokal tidak dapat menjawab.",
   "llm.answer": "Jawaban model lokal tidak dapat dibaca.",
+  "llm.language": "Jawaban datang dalam bahasa lain, jadi dibuang. Coba lagi.",
   "llm.start": "Model lokal tidak dapat dijalankan.",
   "sentinela.alma.off": "Sentinela nonaktif. Aktifkan di Pengaturan → AI → Sentinela.",
   "sentinela.alma.noEngine": "Mesin model lokal belum terpasang.",

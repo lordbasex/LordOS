@@ -24,6 +24,7 @@
   "err.noSession": "Alma’nın LordOS oturumunuza ihtiyacı var: masaüstünüzdeki bir terminalde çalıştırın.",
   "err.busy": "YZ motoru meşgul. Birazdan yeniden deneyin.",
   "err.timeout": "Modelin yanıtı çok uzun sürdü. Daha kısa bir metin deneyin.",
+  "err.language": "Yanıt başka bir dilde geldi, bu yüzden atıldı. Tekrar deneyin.",
   "err.failed": "Model yanıt veremedi.",
   "err.denied": "Bu oturumun Yazma özelliğini yalnızca oturumun kullanıcısı kullanabilir.",
   "status.on": "✨ YZ Yazma: açık",

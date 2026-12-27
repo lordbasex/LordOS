@@ -1009,6 +1009,7 @@
   "llm.timeout": "ローカルモデルの応答に時間がかかりすぎました。",
   "llm.failed": "ローカルモデルが応答できませんでした。",
   "llm.answer": "ローカルモデルの応答を読み取れませんでした。",
+  "llm.language": "回答が別の言語で返ってきたため、破棄しました。もう一度お試しください。",
   "llm.start": "ローカルモデルを起動できませんでした。",
   "sentinela.alma.off": "Sentinela はオフです。設定 → AI → Sentinela でオンにしてください。",
   "sentinela.alma.noEngine": "ローカルモデルのエンジンがインストールされていません。",

@@ -11,6 +11,7 @@
   "panel.waiting": "Alma está escribiendo…",
   "panel.timeout": "Alma tardó demasiado en responder. Probá con una selección más corta.",
   "panel.failed": "Alma no pudo responder. Tu texto no cambió.",
+  "panel.language": "La respuesta llegó en otro idioma, así que se descartó. Probá de nuevo.",
   "panel.copied": "Copiado.",
   "panel.changed": "El texto cambió desde que lo seleccionaste. Copiá el resultado en su lugar.",
   "panel.local": "En esta computadora · nada sale a internet",

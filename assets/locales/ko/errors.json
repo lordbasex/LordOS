@@ -1009,6 +1009,7 @@
   "llm.timeout": "로컬 모델이 응답하는 데 너무 오래 걸렸습니다.",
   "llm.failed": "로컬 모델이 응답하지 못했습니다.",
   "llm.answer": "로컬 모델의 응답을 읽을 수 없습니다.",
+  "llm.language": "답변이 다른 언어로 와서 버렸습니다. 다시 시도해 보세요.",
   "llm.start": "로컬 모델을 시작할 수 없습니다.",
   "sentinela.alma.off": "Sentinela가 꺼져 있습니다. 설정 → AI → Sentinela에서 켜세요.",
   "sentinela.alma.noEngine": "로컬 모델 엔진이 설치되어 있지 않습니다.",

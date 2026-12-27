@@ -1010,6 +1010,7 @@
   "llm.timeout": "Masyadong natagalan ang lokal na modelo sa pagsagot.",
   "llm.failed": "Hindi nakasagot ang lokal na modelo.",
   "llm.answer": "Hindi mabasa ang sagot ng lokal na modelo.",
+  "llm.language": "Dumating ang sagot sa ibang wika, kaya hindi ito ginamit. Subukan ulit.",
   "llm.start": "Hindi makapagsimula ang lokal na modelo.",
   "sentinela.alma.off": "Naka-off ang Sentinela. I-on ito sa Mga Setting → AI → Sentinela.",
   "sentinela.alma.noEngine": "Hindi naka-install ang engine ng lokal na modelo.",

@@ -1010,6 +1010,7 @@
   "llm.timeout": "A helyi modell túl sokáig nem válaszolt.",
   "llm.failed": "A helyi modell nem tudott válaszolni.",
   "llm.answer": "A helyi modell válaszát nem sikerült beolvasni.",
+  "llm.language": "A válasz más nyelven érkezett, ezért elvetettük. Próbáld újra.",
   "llm.start": "A helyi modell nem tudott elindulni.",
   "sentinela.alma.off": "A Sentinela ki van kapcsolva. Kapcsold be itt: Beállítások → MI → Sentinela.",
   "sentinela.alma.noEngine": "A helyi modell motorja nincs telepítve.",

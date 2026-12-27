@@ -1010,6 +1010,7 @@
   "llm.timeout": "Yerli model cavab verməyə çox vaxt sərf etdi.",
   "llm.failed": "Yerli model cavab verə bilmədi.",
   "llm.answer": "Yerli modelin cavabı oxunmadı.",
+  "llm.language": "Cavab başqa dildə gəldi, ona görə atıldı. Yenidən cəhd edin.",
   "llm.start": "Yerli model başlaya bilmədi.",
   "sentinela.alma.off": "Sentinela sönülüdür. Onu Parametrlər → Süni intellekt → Sentinela bölməsində yandırın.",
   "sentinela.alma.noEngine": "Yerli model mühərriki quraşdırılmayıb.",

@@ -1010,6 +1010,7 @@
   "llm.timeout": "Den lokala modellen tog för lång tid att svara.",
   "llm.failed": "Den lokala modellen kunde inte svara.",
   "llm.answer": "Den lokala modellens svar kunde inte läsas.",
+  "llm.language": "Svaret kom på ett annat språk och kastades. Försök igen.",
   "llm.start": "Den lokala modellen kunde inte starta.",
   "sentinela.alma.off": "Sentinela är av. Slå på den i Inställningar → AI → Sentinela.",
   "sentinela.alma.noEngine": "Motorn för den lokala modellen är inte installerad.",

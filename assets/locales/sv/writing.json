@@ -11,6 +11,7 @@
   "panel.waiting": "Alma skriver…",
   "panel.timeout": "Alma tog för lång tid att svara. Prova en kortare markering.",
   "panel.failed": "Alma kunde inte svara. Din text ändrades inte.",
+  "panel.language": "Svaret kom på ett annat språk och kastades. Försök igen.",
   "panel.copied": "Kopierat.",
   "panel.changed": "Texten har ändrats sedan du markerade den. Kopiera resultatet i stället.",
   "panel.local": "På den här datorn · inget går ut på nätet",

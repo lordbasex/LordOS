@@ -24,6 +24,7 @@
   "err.noSession": "Alma 需要你的 LordOS 工作階段：請在桌面上的終端機中執行它。",
   "err.busy": "AI 引擎忙碌中。請稍後再試。",
   "err.timeout": "模型回答耗時過長。請試試較短的文字。",
+  "err.language": "回應用了另一種語言，因此已捨棄。請再試一次。",
   "err.failed": "模型無法回答。",
   "err.denied": "只有此工作階段的使用者可以使用它的寫作功能。",
   "status.on": "✨ AI 寫作：開啟",

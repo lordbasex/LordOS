@@ -1011,6 +1011,7 @@
   "llm.timeout": "Modelul local a răspuns prea greu.",
   "llm.failed": "Modelul local nu a putut răspunde.",
   "llm.answer": "Răspunsul modelului local nu a putut fi citit.",
+  "llm.language": "Răspunsul a venit în altă limbă și a fost ignorat. Încearcă din nou.",
   "llm.start": "Modelul local nu a putut porni.",
   "sentinela.alma.off": "Sentinela este dezactivată. Activați-o în Setări → IA → Sentinela.",
   "sentinela.alma.noEngine": "Motorul modelului local nu este instalat.",

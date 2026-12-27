@@ -1009,6 +1009,7 @@
   "llm.timeout": "本機模型回答的時間太長。",
   "llm.failed": "本機模型無法回答。",
   "llm.answer": "無法讀取本機模型的回答。",
+  "llm.language": "回應用了另一種語言，因此已捨棄。請再試一次。",
   "llm.start": "本機模型無法啟動。",
   "sentinela.alma.off": "Sentinela 已關閉。請在 設定 → AI → Sentinela 中開啟。",
   "sentinela.alma.noEngine": "尚未安裝本機模型引擎。",

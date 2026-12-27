@@ -1010,6 +1010,7 @@
   "llm.timeout": "O modelo local demorou demais para responder.",
   "llm.failed": "O modelo local não conseguiu responder.",
   "llm.answer": "Não foi possível ler a resposta do modelo local.",
+  "llm.language": "A resposta veio em outro idioma e foi descartada. Tente de novo.",
   "llm.start": "O modelo local não conseguiu iniciar.",
   "sentinela.alma.off": "A Sentinela está desligada. Ligue-a em Ajustes → IA → Sentinela.",
   "sentinela.alma.noEngine": "O motor do modelo local não está instalado.",

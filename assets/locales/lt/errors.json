@@ -1011,6 +1011,7 @@
   "llm.timeout": "Vietinis modelis per ilgai neatsakė.",
   "llm.failed": "Vietinis modelis negalėjo atsakyti.",
   "llm.answer": "Nepavyko perskaityti vietinio modelio atsakymo.",
+  "llm.language": "Atsakymas gautas kita kalba, todėl jis atmestas. Bandykite dar kartą.",
   "llm.start": "Vietinio modelio nepavyko paleisti.",
   "sentinela.alma.off": "Sentinela išjungta. Įjunkite ją skiltyje Nustatymai → DI → Sentinela.",
   "sentinela.alma.noEngine": "Vietinio modelio variklis neįdiegtas.",

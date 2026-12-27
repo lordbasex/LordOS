@@ -1010,6 +1010,7 @@
   "llm.timeout": "Modeli ya ndani ilichukua muda mrefu mno kujibu.",
   "llm.failed": "Modeli ya ndani haikuweza kujibu.",
   "llm.answer": "Jibu la modeli ya ndani halikuweza kusomwa.",
+  "llm.language": "Jibu lilikuja kwa lugha nyingine, kwa hiyo limeachwa. Jaribu tena.",
   "llm.start": "Modeli ya ndani haikuweza kuanza.",
   "sentinela.alma.off": "Sentinela imezimwa. Iwashe kwenye Mipangilio → AI → Sentinela.",
   "sentinela.alma.noEngine": "Injini ya modeli ya ndani haijasakinishwa.",
