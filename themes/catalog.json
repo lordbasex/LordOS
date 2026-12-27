@@ -248,8 +248,8 @@
     },
     {
      "path": "components/StartMenu.jsx",
-     "size": 23342,
-     "sha256": "af4489ffefa57db5f674e96648f8465af2fec32217debeb56f66ce7afa4cdd18"
+     "size": 23385,
+     "sha256": "055a4fae126eee3d991f5c112f03664c780fbb2e42dbb70d9c501268f3aee299"
     },
     {
      "path": "components/Taskbar.jsx",
