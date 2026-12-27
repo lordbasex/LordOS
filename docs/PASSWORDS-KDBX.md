@@ -359,7 +359,7 @@ is read, joined or removed for it, except a copy that the person picks to join (
 
 | | |
 |---|---|
-| A file another program made | It is given an identity here when first opened, and has it inside from its first save. If another file is put in its place before that, it isn't the same one |
+| A file another program made | It is given an identity here when first opened, and has it inside from its first save. A file put in its place that carries an identity of its own is the same vault when its root group is ours; its identity is then adopted here and used from then on (7.4). One with a different root group isn't the same vault |
 | The same vault in two places | It is one vault. LordOS keeps the one it was last told to; the other file is a copy, left alone. Changes that waited go to the one it keeps |
 | An old copy put back, from a backup or by a service | What waited is joined. The later version LordOS had is set apart (`later-…`), isn't counted among the last ones, and can be opened or joined |
 | Changes of another vault that were never saved | Never joined or removed. The person is told, with the file's name |
@@ -491,10 +491,17 @@ people's items, or disclose one vault's content through another. Each path that 
 A file that fails the check is refused with *"That file is another vault, not a copy of this one"* (a join or rekey the person asked for), and on a
 background read it is left in place, untouched, with our vault unchanged until the right file returns or the person acts.
 
-**Two computers, one imported file.** Each opens a file that carries no identity, so each mints its own; the ids then differ though it is the
-same vault (same root). Nothing is lost by that: a version from one is merged into the other by its root, and when a computer adopts the
-identity the file now carries (the other saved it first), a change still waiting under the id it had minted is taken in under the new one, not
-orphaned. The two converge on the first identity written to the file.
+An identity is 32 hexadecimal digits; it is compared, and used as a folder's name, in lower case. Anything else in its place isn't one: it is
+never used, and the file is treated as one that carries none — or refused, when our identity is already the file's own.
+
+**Two computers, one imported file.** Each opens a file that carries no identity, so each gives it one; the ids then differ though it is the
+same vault (same root group). While one side's id is still only given here, that side **adopts** the one in the file as it takes the file in, so
+the id in the file never changes under the other computer. What it keeps under its own id comes along first: the changes that wait, the copies,
+the notes of keys taken away and the list of Mail's files, added to whatever the other id already has here. It is copied, and removed only once
+it is all on the disk. If any of it can't be, the id isn't changed and the file isn't taken in: the changes go on waiting, and it is tried again.
+
+If **both** had already saved it, each with its own id, they are two vaults for LordOS and neither is read into the other. A change that was
+waiting for one isn't joined to the other's file: it stays in this computer's folder, and Passwords says so, with the file's name.
 
 ## 8. First run and moving
 
@@ -672,6 +679,8 @@ Merging was rewritten on 2026-12-26, after a review that found eight ways to los
 | `build/kdbxmerge-test`: the cases of the review, and stories at random, always the same, with two computers with LordOS, another program, a service that arrives late, clocks up to years apart and limits of history. Every value typed is looked for at the end. 250 stories in `make test`, 6,000 in `test-full` | 171 checks of the cases; 40,000 stories by hand, nothing lost or changed without being told |
 | The power gone at each write of a save, of an unlock that puts back what was written over, and of a join (`build/vkdbx-test cut`): the disk as it can be left at each one, with what wasn't synced lost, and with it written in another order. Without the sync of the new file, 840 of its checks fail | 5,071 of 5,071, over some 400 disks |
 | `build/vkdbx-test mail`, `locked`, `join`: Mail's keys of two computers; written over while locked, with the same password and with another; a copy joined | every part passes |
+| `build/vkdbx-test stranger`: a different vault put in the place (with an id, with none, with a changed password) is never read in; our own file with its id stripped but the same root is; a join sees a change or a rotation and rolls nothing back; a sibling made from the same save isn't fast-merged over an absorbed change | 70 of 70 |
+| `build/vkdbx-test adopt`: the id given here changed for the file's, with one folder or both, open and locked, with a failure at each step (103) and the disk as it is at each write and each removal (198); what isn't an id; one in capitals; a cleaning that was due. The tests hold the code to what the real sandbox allows in that folder | 4,284 of 4,284; it fails with the code from before |
 | `keepassxc-cli` 2.7.10 and `pykeepass` in a Debian 13 container (`tests/kdbxmerge_cli.sh`): our file saved there with nothing changed gives no question; changed on both sides, in different items and in the same one; deleted there; the result opened and saved there, with the groups a merge has to make | 43 of 43 |
 
 The power cut found one more: at an unlock, the file that had been written over ours was counted as the last version before ours was back in it (6.5).

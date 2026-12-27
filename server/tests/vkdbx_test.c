@@ -839,6 +839,28 @@ static void waits(const char *title) {
     vault_lock(V);
     rename(P("Docs-away"), P("Docs"));
 }
+/* the identity a file has, as it is written in it */
+static int file_vid(const char *path, char o[33]) {
+    KdbxDoc d;
+    uint8_t c[32];
+    size_t n = 0;
+    char e[64];
+    int fd = open(path, O_RDONLY);
+    uint8_t *f = read_all(fd, &n);
+    if (fd >= 0) close(fd);
+    kdbx_composite("old", NULL, 0, c, e, sizeof e);
+    o[0] = 0;
+    if (!f || kdbxw_open(&d, f, n, c, e, sizeof e)) { free(f); return 0; }
+    const char *in = kdbxw_custom(kdbxw_meta(&d), M_VAULT);
+    snprintf(o, 33, "%s", in ? in : "");
+    free(f);
+    kdbxw_free(&d);
+    return o[0] != 0;
+}
+/* the disk as it is at one step (a write, a question to lord-server, something removed): what is left if the power goes there */
+static int snap_at, snap_n;
+static void snap_take(void) { int s = snap_at; snap_at = 0; sh("rm -rf '%s/snap' && cp -a '%s' '%s/snap'", root, home, root); snap_at = s; }
+static int snap_step(const char *w) { (void)w; if (snap_at && ++snap_n == snap_at) snap_take(); return 0; }
 static void test_whose(void) {
     char other[33], b1[33];
     snprintf(ctx, sizeof ctx, "whose");
@@ -850,7 +872,10 @@ static void test_whose(void) {
     other_file(P("Docs/b.kdbx"), NULL, "of the second", 1);
     ok(open_other(P("Docs/b.kdbx")) && has_title("of the second") && !has_title("secret of the first") && !has_title("one"), "the second has nothing of the first");
     memcpy(other, V->k->id, 33);
-    ok(strcmp(other, vid) && !V->k->id_in && !V->k->unmerged, "it is another one");
+    ok(strcmp(other, vid) && !V->k->unmerged, "it is another one");
+    /* its ways can't be read, so opening it put new ones in the file: a save like any other, and its id went with them */
+    { char in[33]; ok(file_vid(P("Docs/b.kdbx"), in) && !strcmp(in, other), "read from the disk: the id is in the file");
+      ok(V->k->id_in, "and that is known"); }
     ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"more\",\"f\":[]}}")) && V->k->id_in, "saved");
     ok(find_text(P("Docs/b.kdbx"), "more") && !find_text(P("Docs/b.kdbx"), "secret of the first"), "in its file neither");
     ok(!access(own("pending.kdbx"), F_OK) && find_text(own("pending.kdbx"), "secret of the first"), "what waits of the first is still there");
@@ -1267,6 +1292,17 @@ static void test_stranger(void) {
     ok(!join(P("Docs/v (copy).kdbx")) && bad_(last, "changed-now"), "the sibling is folded in, not fast-merged");
     ok(has_title("xonly") && has_title("yonly") && has_title("base0"), "nothing dropped: both foreign changes survive");
     vault_lock(V);
+    /* 2f) a foreign change taken in at unlock (not live) also leaves our document past its mark; the snapshot the unlock takes
+     *     must match the file, or every later join of the very same file would be wrongly refused as changed-now */
+    snprintf(ctx, sizeof ctx, "stranger, join right after a foreign change taken in at unlock");
+    vault_up(); unlock_old();
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"u0\",\"f\":[]}}")), "saved");
+    vault_lock(V);
+    foreign_add(P(FILE_), "ulater");             /* another program edits the file while we are locked */
+    ok(good_(unlock_old()) && has_title("ulater") && has_title("u0") && V->k->base.ext, "the foreign change is taken in at unlock, our document past its mark");
+    sh("cp '%s' '%s'", P(FILE_), P("Docs/v (copy).kdbx"));
+    ok(join(P("Docs/v (copy).kdbx")) && !strstr(last, "changed-now"), "a join of the same file right after is not wrongly blocked");
+    vault_lock(V);
     /* 3) rekey: the person believes the password changed elsewhere; the file in its place is a different vault. With the same
      *    password it opens but is refused; with another it does not open at all. Neither merges a thing. */
     snprintf(ctx, sizeof ctx, "stranger, rekey");
@@ -1293,6 +1329,19 @@ static void test_stranger(void) {
     machine_save(P("Docs/imp.kdbx"), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "achange");
     kd_place_event("place-changed", "");
     ok(has_title("imp0") && has_title("achange"), "another id but the same root: merged, not refused");
+    ok(!strcmp(V->k->id, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") && V->k->id_in, "the file's id is adopted, ours not kept: the id in the file never changes under the other computer");
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"amine\",\"f\":[]}}")), "a change saved after the merge");
+    vault_lock(V);
+    ok(open_other(P("Docs/imp.kdbx")) && !strcmp(V->k->id, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") && V->k->id_in && has_title("amine") && has_title("achange"), "the file keeps the adopted id, so the other computer still merges it");
+    vault_lock(V);
+    /* and the same adoption on the save path itself (save_ex's retry): the file is replaced by the other computer's version
+     * under a different id while a change of ours is unsaved; the save takes it in, adopts the id, and loses nothing */
+    snprintf(ctx, sizeof ctx, "minted id, adopted during a save");
+    other_file(P("Docs/imp3.kdbx"), NULL, "c0", 0);
+    ok(open_other(P("Docs/imp3.kdbx")) && !V->k->id_in, "imported, id minted");
+    machine_save(P("Docs/imp3.kdbx"), "cccccccccccccccccccccccccccccccc", "cmachine");   /* the file becomes the other computer's, another id */
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"cmine\",\"f\":[]}}")), "the save goes through though the file changed to another id under it");
+    ok(has_title("cmine") && has_title("cmachine") && has_title("c0") && !strcmp(V->k->id, "cccccccccccccccccccccccccccccccc") && V->k->id_in, "both changes survive and the file's id is adopted in the save");
     vault_lock(V);
     /* and a change left waiting under the minted id, before the other computer's version arrives, is not orphaned when the new
      * id is adopted at unlock */
@@ -1870,9 +1919,20 @@ int __wrap_fsync(int fd) {
     pthread_mutex_unlock(&cmu); \
     errno = e_; \
     return r_; } while (0)
-int __wrap_unlinkat(int d, const char *p, int fl) { CUT(d, __real_unlinkat(d, p, fl), "removed", p, p); }
+/* lord-vault's Landlock rule for its folder has no REFER nor REMOVE_DIR: nothing moves from one folder to another, and no folder is
+ * renamed or removed. These tests run without it, so they are held to the same here */
+static int denied(int d, const char *p, int e, const char *q) {
+    struct stat st;
+    const char *a = strrchr(p, '/'), *b = strrchr(q, '/');
+    size_t n = a ? (size_t)(a - p) : 0, m = b ? (size_t)(b - q) : 0;
+    if (d != vault_dirfd && e != vault_dirfd) return 0;
+    if (!fstatat(d, p, &st, AT_SYMLINK_NOFOLLOW) && S_ISDIR(st.st_mode)) { errno = EACCES; return 1; }
+    if (d != e || n != m || strncmp(p, q, n)) { errno = EXDEV; return 1; }
+    return 0;
+}
+int __wrap_unlinkat(int d, const char *p, int fl) { if (snap_at && d == vault_dirfd) snap_step(p); if ((fl & AT_REMOVEDIR) && d == vault_dirfd) { errno = EACCES; return -1; } CUT(d, __real_unlinkat(d, p, fl), "removed", p, p); }
 int __wrap_unlink(const char *p) { CUT(AT_FDCWD, __real_unlink(p), "removed", p, p); }
-int __wrap_renameat(int a, const char *p, int b, const char *q) { CUT(b, __real_renameat(a, p, b, q), "renamed to", q, q); }
+int __wrap_renameat(int a, const char *p, int b, const char *q) { if (denied(a, p, b, q)) return -1; CUT(b, __real_renameat(a, p, b, q), "renamed to", q, q); }
 int __wrap_rename(const char *p, const char *q) { CUT(AT_FDCWD, __real_rename(p, q), "renamed to", q, q); }
 long __wrap_syscall(long n, ...) {
     va_list v;
@@ -1951,9 +2011,180 @@ static void test_cut(void) {
     printf("  the power gone: %d disks\n", cuts);
 }
 
+/* ---- the id this place gave a file, changed for the one the file has ---- */
+#define IDA "abcdefabcdefabcdefabcdefabcdef12"
+static char *vdir(const char *id, const char *f) { static char b[4][1400]; static int i; char *o = b[i++ & 3]; snprintf(o, 1400, "%s/" VDIR "/v-%s/%s", home, id, f); return o; }
+static void put(const char *path, const void *b, size_t n) { int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600); if (fd < 0 || write(fd, b, n) != (ssize_t)n) _exit(6); close(fd); }
+static size_t get(const char *path, char *o, size_t max) { int fd = open(path, O_RDONLY); ssize_t r = fd < 0 ? 0 : read(fd, o, max); if (fd >= 0) close(fd); return r > 0 ? (size_t)r : 0; }
+static void folders(char *o, size_t max) { char c[1300]; snprintf(c, sizeof c, "cd '%s' && find .. -type d | sort", home); FILE *p = popen(c, "r"); size_t n = p ? fread(o, 1, max - 1, p) : 0; o[n] = 0; if (p) pclose(p); }
+static int save_t(const char *t) { return good_(askf("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"%s\",\"f\":[]}}", t)); }
+/* imported here, with a change that waits in a file of ours; the other computer's version, with its id, is in the place. both:
+ * that id has a folder here too, with everything of its own. Open still, or locked */
+static char gave[33];
+static void adopt_setup(int both, int locked) {
+    vault_up();
+    other_file(P("Docs/i.kdbx"), NULL, "t0", 0);
+    ok(open_other(P("Docs/i.kdbx")) && !V->k->id_in, "imported, its id given here");
+    memcpy(gave, V->k->id, 33);
+    rename(P("Docs"), P("Docs-away"));
+    ok(save_t("ours") && V->k->waiting && !access(vdir(gave, "pending.kdbx"), F_OK), "a change waits");
+    if (locked) vault_lock(V);
+    rename(P("Docs-away"), P("Docs"));
+    put(vdir(gave, "pending-5.kdbx"), "no key opens this", 17);       /* one that can't be read: it isn't thrown away */
+    put(vdir(gave, "forget"), "FORGET-OF-GIVEN1FORGET-OF-BOTH-1", 32);
+    put(vdir(gave, "mail"), "00000000000000a1\n00000000000000c3\n", 34);
+    sh("mkdir -p '%s'", vdir(gave, "kept"));
+    /* set apart: the others are only the last few, and the oldest go with each save */
+    put(vdir(gave, "kept/later-0000000000005-same.kdbx"), "kept of given", 13);
+    put(vdir(gave, "kept/later-0000000000006-i.kdbx"), "apart of given", 14);
+    if (both) {
+        sh("mkdir -p '%s'", vdir(IDA, "kept"));
+        sh("cp '%s' '%s'", vdir(gave, "pending.kdbx"), vdir(IDA, "pending.kdbx"));
+        machine_save(vdir(IDA, "pending.kdbx"), IDA, "waited there");
+        put(vdir(IDA, "forget"), "FORGET-OF-BOTH-1FORGET-OF-FILE-1", 32);
+        put(vdir(IDA, "mail"), "00000000000000b2\n00000000000000c3\n", 34);
+        put(vdir(IDA, "kept/later-0000000000005-same.kdbx"), "kept of file!", 13);
+    }
+    machine_save(P("Docs/i.kdbx"), IDA, "theirs");
+}
+static int waits_in(const char *id) { char c[1600]; snprintf(c, sizeof c, "grep -qs 'no key opens this' '%s'/pending*", vdir(id, "")); return !system(c); }
+static int kept_has(const char *text) { char c[1600]; snprintf(c, sizeof c, "grep -rqs '%s' '%s'", text, vdir(IDA, "kept")); return !system(c); }
+/* everything there was is under the file's id, and nothing under the other */
+static void adopt_done(int both) {
+    char b[400], in[33];
+    size_t n = get(vdir(IDA, "forget"), b, sizeof b);
+    ok(!strcmp(V->k->id, IDA) && V->k->id_in && file_vid(P("Docs/i.kdbx"), in) && !strcmp(in, IDA), "the id in the file is the vault's, and didn't change");
+    ok(has_title("t0") && has_title("ours") && has_title("theirs") && (!both || has_title("waited there")), "no change is lost");
+    ok(n == (both ? 48u : 32u) && memmem(b, n, "FORGET-OF-GIVEN1", 16) && memmem(b, n, "FORGET-OF-BOTH-1", 16) && (!both || memmem(b, n, "FORGET-OF-FILE-1", 16)), "the notes of what was taken away, all, once each");
+    n = get(vdir(IDA, "mail"), b, sizeof b);
+    ok(n == (both ? 51u : 34u) && memmem(b, n, "a1\n", 3) && memmem(b, n, "c3\n", 3) && (!both || memmem(b, n, "b2\n", 3)), "the files of Mail's keys, all");
+    ok(kept_has("^kept of given") && kept_has("^apart of given") && (!both || kept_has("^kept of file!")), "the copies kept, even with one name");
+    char v[32][80], c[1600];
+    ok(!pending_names(gave, v, 32), "nothing waits under the id of before");
+    snprintf(c, sizeof c, "grep -rqs 'no key opens this' '%s'", vdir(IDA, ""));
+    ok(!system(c) && V->k->unmerged == 1, "the one that can't be read is brought too, and told");
+    snprintf(c, sizeof c, "test -z \"$(find '%s' -type f ! -name ways)\"", vdir(gave, ""));      /* the mark of this not being done: the power may go before it is removed, and nobody asks for it again */
+    ok(!system(c), "and nothing else stays there");
+}
+static void test_adopt(void) {
+    static char d1[60000], d2[60000];
+    char in[33];
+    /* 1) what isn't an id never becomes a folder's name */
+    static const char *const bad[] = { "../../../../../../../Docs/aaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x", "................................",
+        "/tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaa", " a a a a a a a a a a a a a a a a", "+a+a+a+a+a+a+a+a+a+a+a+a+a+a+a+a", "ggggggggggggggggggggggggggggggggg", "abcdef" };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) {
+        char id[33];
+        snprintf(id, sizeof id, "%s", bad[i]);
+        snprintf(ctx, sizeof ctx, "adopt, not an id: '%s'", id);
+        vault_up();
+        other_file(P("Docs/i.kdbx"), NULL, "t0", 0);
+        ok(open_other(P("Docs/i.kdbx")) && !V->k->id_in, "imported");
+        memcpy(gave, V->k->id, 33);
+        machine_save(P("Docs/i.kdbx"), id, "theirs");
+        folders(d1, sizeof d1);
+        kd_place_event("place-changed", "");
+        folders(d2, sizeof d2);
+        ok(!strcmp(V->k->id, gave), "it isn't taken as the vault's");
+        ok(d1[0] && !strcmp(d1, d2), "no folder is made or moved");
+        ok(has_title("theirs") && save_t("ours") && file_vid(P("Docs/i.kdbx"), in) && !strcmp(in, gave), "the root group says it is the same vault, as with no id; ours goes in from the next save");
+        vault_lock(V);
+        ok(open_other(P("Docs/i.kdbx")) && !strcmp(V->k->id, gave) && has_title("theirs") && has_title("ours"), "the same after opening it again");
+        /* a vault whose id is in its file takes nothing else */
+        machine_save(P("Docs/i.kdbx"), id, "not in");
+        kd_place_event("place-changed", "");
+        folders(d2, sizeof d2);
+        ok(!has_title("not in") && !strcmp(V->k->id, gave) && !strcmp(d1, d2), "and once it is in the file, another thing in its place is refused");
+        vault_lock(V);
+        /* opened with it: the same as a file with none */
+        vault_up();
+        other_file(P("Docs/i.kdbx"), id, "t0", 0);
+        folders(d1, sizeof d1);
+        ok(open_other(P("Docs/i.kdbx")) && !V->k->id_in && strspn(V->k->id, "0123456789abcdef") == 32 && strcmp(V->k->id, id), "opened with that, it is given one");
+        vault_lock(V);
+    }
+    /* 2) in capitals it is the same id: open, opened again, joined, written over again */
+    snprintf(ctx, sizeof ctx, "adopt, capitals");
+    const char *up = "ABCDEFABCDEFABCDEFABCDEFABCDEF12";
+    vault_up();
+    other_file(P("Docs/i.kdbx"), NULL, "t0", 0);
+    ok(open_other(P("Docs/i.kdbx")) && !V->k->id_in, "imported");
+    machine_save(P("Docs/i.kdbx"), up, "one of theirs");
+    kd_place_event("place-changed", "");
+    ok(!strcmp(V->k->id, IDA) && V->k->id_in && has_title("one of theirs"), "while open");
+    ok(access(vdir(up, ""), F_OK) && !access(vdir(IDA, ""), F_OK), "one folder, in lower case");
+    vault_lock(V);
+    ok(file_vid(P("Docs/i.kdbx"), in) && !strcmp(in, up) && open_other(P("Docs/i.kdbx")) && !strcmp(V->k->id, IDA) && V->k->id_in && has_title("one of theirs"), "opened again");
+    machine_save(P("Docs/i.kdbx"), up, "two of theirs");
+    kd_place_event("place-changed", "");
+    ok(has_title("two of theirs") && !V->k->behind, "written over again, with its id known: it is the same one");
+    sh("cp '%s' '%s'", P("Docs/i.kdbx"), P("Docs/i (copy).kdbx"));
+    machine_save(P("Docs/i (copy).kdbx"), up, "three of theirs");
+    ok(join(P("Docs/i (copy).kdbx")) && has_title("three of theirs"), "a copy is joined, though no LordOS has saved this file yet");
+    ok(save_t("ours") && file_vid(P("Docs/i.kdbx"), in) && !strcmp(in, IDA), "saved in lower case");
+    vault_lock(V);
+    /* 3) both folders, or one; open or locked; and a failure at each step: nothing is lost, and the id only changes with everything
+     *    under it. 4) the power gone at each step */
+    int fails_n = 0, snaps = 0;
+    for (int both = 0; both < 2; both++) for (int locked = 0; locked < 2; locked++) for (int mode = 0; mode < 2; mode++) for (int n = 0; n < 200; n++) {
+        snprintf(ctx, sizeof ctx, "adopt, %s, %s, %s %d", both ? "both folders" : "one folder", locked ? "locked" : "open", mode ? "power gone at" : "fails", n);
+        adopt_setup(both, locked);
+        count = 0; at = n; snap_n = 0;
+        if (mode) { snap_at = n; vkdbx_step = snap_step; } else if (n) vkdbx_step = step_fail;
+        if (locked) unlock_old(); else kd_place_event("place-changed", "");
+        vkdbx_step = NULL; snap_at = 0;
+        int end = n && (mode ? snap_n : count) < n;
+        if (n && !end) { if (mode) snaps++; else fails_n++; }
+        if (V->k && !mode && !locked) {
+            if (!strcmp(V->k->id, IDA)) ok(waits_in(IDA), "its id is the new one: what waits is under it");
+            else ok(!strcmp(V->k->id, gave) && !V->k->id_in && !access(vdir(gave, "pending.kdbx"), F_OK) && !access(vdir(gave, "pending-5.kdbx"), F_OK) && !access(vdir(gave, "forget"), F_OK), "it isn't: everything is where it was");
+            if (n) { kd_place_event("place-state", "ok"); if (V->k->behind) kd_place_event("place-changed", ""); }
+        }
+        vault_lock(V);
+        if (mode && n && !end) { sh("rm -rf '%s' && cp -a '%s/snap' '%s'", home, root, home); server_up(); V->exists = 0; }
+        ok(good_(unlock_old()), "it opens");
+        if (!V->k) break;
+        if (V->k->waiting) save_t("again");
+        vault_lock(V); ok(good_(unlock_old()), "and again");
+        adopt_done(both);
+        vault_lock(V);
+        if (end) break;
+        if (mode && !n) continue;
+    }
+    ok(fails_n > 20 && snaps > 20, "there were steps");
+    printf("  an id changed: %d failures, the power gone %d times\n", fails_n, snaps);
+    /* 5) why the notes and the copies go together: a copy from before a key was taken away, and its note, under the id given here.
+     *    Were either left, the copy would stay for whoever has that key */
+    snprintf(ctx, sizeof ctx, "adopt, a cleaning that was due");
+    vault_up();
+    other_file(P("Docs/i.kdbx"), NULL, "t0", 1);
+    ok(open_other(P("Docs/i.kdbx")) && V->k->o->has_ring, "with keys of its own");
+    memcpy(gave, V->k->id, 33);
+    V->k->id_in = 0;                                     /* as when that save's answer never came */
+    put(vdir(gave, "forget"), "A-RING-FROM-THEN", 16);
+    put(vdir(gave, "kept/0000000000005-i.kdbx"), "opens with the key taken", 24);
+    machine_save(P("Docs/i.kdbx"), IDA, "theirs");
+    kd_place_event("place-changed", "");
+    ok(!strcmp(V->k->id, IDA) && has_title("theirs"), "the file's id");
+    char c[1600];
+    snprintf(c, sizeof c, "grep -rqs 'opens with the key taken' '%s'", P(".local"));
+    ok(system(c) && access(vdir(IDA, "forget"), F_OK) && !V->k->leftover, "the copy is gone, and only then the note");
+    vault_lock(V);
+    /* 6) both had saved it before they met: two vaults from then on. The change that waits isn't joined, nor removed: it is told */
+    snprintf(ctx, sizeof ctx, "adopt, each with an id in its file");
+    vault_up();
+    other_file(P("Docs/i.kdbx"), NULL, "t0", 0);
+    ok(open_other(P("Docs/i.kdbx")) && save_t("saved here") && V->k->id_in, "saved here, with its id");
+    memcpy(gave, V->k->id, 33);
+    waits("waits here");
+    machine_save(P("Docs/i.kdbx"), IDA, "theirs");
+    ok(good_(unlock_old()) && has_title("theirs") && !strcmp(V->k->id, IDA), "the other's is in its place");
+    ok(!has_title("waits here") && find_text(vdir(gave, "pending.kdbx"), "waits here") && strstr(ask("{\"op\":\"status\"}"), "\"strays\":[{\"name\":\"i.kdbx\"") != NULL, "what waits is not in it; it is kept, and the person is told");
+    vault_lock(V);
+}
+
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -1991,6 +2222,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "mail")) test_mail();
     if (!strcmp(argv[1], "locked")) test_locked();
     if (!strcmp(argv[1], "stranger")) test_stranger();
+    if (!strcmp(argv[1], "adopt")) test_adopt();
     if (!strncmp(argv[1], "lvault", 6)) test_lvault(argc > 2 ? atoi(argv[2]) : argv[1][6] ? argv[1][6] - '0' : 1, argc > 3 ? atoi(argv[3]) : 60);
     vault_lock(V);
     free(theirs);
