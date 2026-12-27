@@ -60,7 +60,7 @@ export function checkNative({ quiet = false } = {}) {
   const vault = words(here('server/src/vault', /^(vault|vkdbx|vmodel|vimport|keyring|mailkeys|kdbx|kdbxw|kdbxmap|kways)\.c$/), [
     /\breply_err\(\w+, [^,;]+, ([^;]*);/g,                                     // the answer itself
     /\bsnprintf\((?:err|e2|l->err|k->why), [^,;]+, (?:"%s", )?([^;]*);/g,      // a reason on its way to one
-    /\breturn fail\(([^;]*);/g, /\bbad = ((?:(?!new_field|FAILS)[^;])*);/g, /\breturn ("random");/g,
+    /\breturn fail\(([^;]*);/g, /\bbad = ((?:(?!new_field|FAILS|own_path|carry_list)[^;])*);/g, /\breturn ("random");/g,
     /\bstatic const char \*\w+\([^)]*\) \{((?:(?!\n\})[\s\S])*?return "bad-text"[\s\S]*?)\n\}/g,   // kdbxw.c: what can't be written
   ]);
   const add = (rel, fn, prefix) => {

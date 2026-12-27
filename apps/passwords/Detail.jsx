@@ -232,6 +232,7 @@ function History({ v, entry }) {
               {(h.f || []).map((f, k) => (
                 <Text key={k} style={{ fontSize: 12, color: th.text }}>{`${fieldLabel(f)}: ${f.v != null ? f.v : f.has ? '••••••' : ''}`}</Text>
               ))}
+              {h.notes ? <Text style={{ fontSize: 12, color: th.text }}>{`${t('passwords.field.notes')}: ${h.notes}`}</Text> : null}
             </View>
           ))}
         </View>

@@ -151,7 +151,7 @@ static void test_changes(void) {
     ok(dump && !strstr(dump, "pem"), "not shown");
     sm_free(dump);
     vm_free(&m);
-    STEP("category", ok(!save(&m, "{\"id\":\"" ID(2) "\",\"cat\":\"u2\",\"title\":\"Visa\",\"tags\":[\"new\"],\"notes\":\"n\",\"f\":[{\"k\":\"holder\",\"t\":\"text\",\"v\":\"Eva\"},{\"k\":\"number\",\"t\":\"hidden\",\"keep\":true}]}"), "save"));
+    STEP("category", ok(!save(&m, "{\"id\":\"" ID(2) "\",\"cat\":\"u2\",\"title\":\"Visa\",\"tags\":[\"new\"],\"f\":[{\"k\":\"holder\",\"t\":\"text\",\"v\":\"Eva\"},{\"k\":\"number\",\"t\":\"hidden\",\"keep\":true}]}"), "save"));
     ok(eq(xml_text(xml_child(kdbxw_find(&d, "Entry", u)->parent, "Name")), "Clientes ñ"), "moved to its group");
     STEP("trash", vm_find(&m, ID(2))->trash = NOW);
     ok(eq(xml_text(xml_child(kdbxw_find(&d, "Entry", u)->parent, "Name")), "Papelera"), "in the bin");
@@ -196,7 +196,11 @@ static void test_foreign(void) {
     x->notes = sm_strdup("note");
     ok(!kmap_store(&d, &m, NOW + 1) && eq(kdbxw_str(a, "TimeOtp-Secret-Base32", NULL), "JBSWY3DPEHPK3PXP") && eq(kdbxw_str(a, "Notes", NULL), "note"), "a change keeps the rest");
     ok(vm_field_type(x, "totp") && eq(x->f[2].v, "otpauth://totp/?secret=JBSWY3DPEHPK3PXP&period=30&digits=6"), "a 2FA secret kept the older way");
-    ok(!kmap_load(&v, &d) && kmap_same(&m, get, &d, &v, get, &d, where, sizeof where), "and reads back");
+    sm_free(x->hist);
+    x->hist = NULL;
+    ok(!kmap_load(&v, &d), "read");
+    for (int i = 0; i < v.n; i++) if (!strcmp(v.e[i]->id, x->id)) { ok(strstr(v.e[i]->hist, "\"notes\":\"\""), "the notes before are in its past"); x->hist = sm_strdup(v.e[i]->hist); }
+    ok(kmap_same(&m, get, &d, &v, get, &d, where, sizeof where), "and reads back");
     if (where[0]) printf("  differs: %s\n", where);
     /* changed there: the password (with its version before), and an attribute renamed */
     vm_free(&v);
@@ -261,7 +265,7 @@ static void test_merge(void) {
     uint8_t nid[16], nid2[16];
     kdbxw_uuid(n, nid);
     kdbxw_uuid(n2, nid2);
-    ok(!kmap_merge(&t, &o, &b, NOW + 9, &r) && r.n == 0 && r.added == 1 && r.changed == 1 && r.deleted == 1, "no conflict");
+    ok(!kmap_merge(&t, &o, &b, NULL, 0, NOW + 9, &r) && r.n == 0 && r.added == 1 && r.changed == 1 && r.deleted == 1, "no conflict");
     n2 = kdbxw_find(&t, "Entry", nid2);
     ok(eq(kdbxw_str(ent(&t, ID(1)), "Title", NULL), "ours") && eq(kdbxw_str(ent(&t, ID(2)), "Title", NULL), "theirs") && kdbxw_find(&t, "Entry", nid) && n2 &&
        eq(xml_text(xml_child(n2->parent, "Name")), "Clientes ñ") && kdbxw_attachment(&t, n2, "f") && !ent(&t, ID(5)) && !ent(&t, ID(4)), "both sides' changes");
@@ -271,12 +275,12 @@ static void test_merge(void) {
         two(&o, &t, &b);
         change(&o, ID(1), "ours", NOW + (newer ? 10 : 1));
         change(&t, ID(1), "theirs", NOW + 5);
-        ok(!kmap_merge(&t, &o, &b, NOW + 20, &r) && r.n == 1 && r.v[0].kind == KC_BOTH && r.v[0].mine == newer, "a conflict");
+        ok(!kmap_merge(&t, &o, &b, NULL, 0, NOW + 20, &r) && r.n == 1 && r.v[0].kind == KC_BOTH && r.v[0].mine == newer, "a conflict");
         XNode *e = ent(&t, ID(1)), *h = xml_child(e, "History");
         ok(eq(kdbxw_str(e, "Title", NULL), newer ? "ours" : "theirs") && eq(kdbxw_str(h->kids[h->nkids - 1], "Title", NULL), newer ? "theirs" : "ours"), "nothing is lost");
         int hn = h->nkids;
         uid(ID(1), u);
-        ok(!kmap_swap(&t, u, NOW + 30), "swap");
+        ok(!kmap_swap(&t, u, r.v[0].other, NOW + 30, NULL), "swap");
         e = ent(&t, ID(1));
         h = xml_child(e, "History");
         ok(eq(kdbxw_str(e, "Title", NULL), newer ? "theirs" : "ours") && h->nkids == hn && eq(kdbxw_str(h->kids[hn - 1], "Title", NULL), newer ? "ours" : "theirs") && kdbxw_attachment(&t, e, "scan.png"), "the other one, and this one in its past");
@@ -288,7 +292,7 @@ static void test_merge(void) {
     kdbxw_delete(&t, ent(&t, ID(1)), NOW + 2);
     change(&t, ID(2), "theirs", NOW + 1);
     kdbxw_delete(&o, ent(&o, ID(2)), NOW + 2);
-    ok(!kmap_merge(&t, &o, &b, NOW + 9, &r) && r.n == 2 && ent(&t, ID(1)) && ent(&t, ID(2)), "a deleted item that changed stays");
+    ok(!kmap_merge(&t, &o, &b, NULL, 0, NOW + 9, &r) && r.n == 2 && ent(&t, ID(1)) && ent(&t, ID(2)), "a deleted item that changed stays");
     XNode *del = xml_child(xml_child(t.root, "Root"), "DeletedObjects");
     int buried = 0;
     uid(ID(1), u);
@@ -308,12 +312,12 @@ static void test_merge(void) {
     kdbxw_custom_set(e, "_LAST_MODIFIED", "today");
     kdbxw_time_set(e, "LastAccessTime", NOW + 77);
     change(&o, ID(1), "ours", NOW + 1);
-    ok(!kmap_merge(&t, &o, &b, NOW + 9, &r) && r.n == 0 && eq(kdbxw_str(ent(&t, ID(1)), "Title", NULL), "ours"), "saving alone is not a change");
+    ok(!kmap_merge(&t, &o, &b, NULL, 0, NOW + 9, &r) && r.n == 0 && eq(kdbxw_str(ent(&t, ID(1)), "Title", NULL), "ours"), "saving alone is not a change");
     kmerge_free(&r);
     /* merging twice changes nothing more */
     KSnap s1, s2;
     ksnap_take(&s1, &t);
-    ok(!kmap_merge(&t, &o, NULL, NOW + 10, &r) && !ksnap_take(&s2, &t) && s1.n == s2.n && !memcmp(s1.v, s2.v, sizeof *s1.v * (size_t)s1.n), "again: the same");
+    ok(!kmap_merge(&t, &o, NULL, NULL, 0, NOW + 10, &r) && !ksnap_take(&s2, &t) && s1.n == s2.n && !memcmp(s1.v, s2.v, sizeof *s1.v * (size_t)s1.n), "again: the same");
     kmerge_free(&r); ksnap_free(&s1); ksnap_free(&s2); ksnap_free(&b); kdbxw_free(&o); kdbxw_free(&t);
 }
 
@@ -326,7 +330,7 @@ static void test_lost_write(void) {
     uint8_t nid[16], tid[16];
     two(&o, &t, &b);                                         /* t: what the other program has read */
     ksnap_free(&b);
-    ok(!ksnap_take(&b, &o) && kmap_stale(&t, &o, &b) == 0, "the same: nothing lost");
+    ok(!ksnap_take(&b, &o) && !kmap_merge(&t, &o, &b, NULL, 0, NOW, &r) && !r.touched, "the same: nothing lost, nothing to save");
     ksnap_free(&b);
     XNode *n = kdbxw_entry_add(ent(&o, ID(4))->parent, NULL, NOW + 1), *x = kdbxw_entry_add(kdbxw_top(&t), NULL, NOW + 3);
     kdbxw_str_set(n, "Title", "saved here", 0); kdbxw_uuid(n, nid);
@@ -335,17 +339,13 @@ static void test_lost_write(void) {
     ok(!ksnap_take(&b, &o), "saved");                        /* and that is what the file had last */
     change(&t, ID(2), "theirs", NOW + 3);
     kdbxw_delete(&t, ent(&t, ID(5)), NOW + 3);
-    ok(kmap_stale(&t, &o, &b) == 1, "seen");
     int past = xml_child(ent(&t, ID(1)), "History") ? xml_child(ent(&t, ID(1)), "History")->nkids : 0;
-    ok(!kmap_merge(&t, &o, &b, NOW + 9, &r) && r.n == 0 && r.back == 2 && r.deleted == 1 && r.added == 1, "two come back, nobody is asked");
+    ok(!kmap_merge(&t, &o, &b, NULL, 0, NOW + 9, &r) && r.n == 0 && r.back == 2 && r.deleted == 1 && r.added == 1, "two come back, nobody is asked");
     ok(kdbxw_find(&t, "Entry", nid) && kdbxw_find(&t, "Entry", tid) && !ent(&t, ID(5)) && eq(kdbxw_str(ent(&t, ID(1)), "Title", NULL), "ours") && eq(kdbxw_str(ent(&t, ID(2)), "Title", NULL), "theirs"), "both sides'");
     ok(xml_child(ent(&t, ID(1)), "History")->nkids == past + 1, "the one before is in its past once");
-    ok(kmap_stale(&t, &o, &b) == 0, "and that is the end of it");
-    kmerge_free(&r); ksnap_free(&b); kdbxw_free(&o); kdbxw_free(&t);
-    /* what opens Mail's keys is written over too */
-    two(&o, &t, &b);
-    kdbxw_custom_set(kdbxw_meta(&o), "LordOS_MailKeys", "x");
-    ok(kmap_stale(&t, &o, &b) == 1 && !kmap_merge(&t, &o, &b, NOW + 9, &r) && eq(kdbxw_custom(kdbxw_meta(&t), "LordOS_MailKeys"), "x"), "Mail's");
+    ok(r.touched, "it has to be saved");
+    KMerge r2;
+    ok(!kmap_merge(&t, &o, &b, NULL, 0, NOW + 10, &r2) && !r2.back && !r2.n, "and that is the end of it");
     kmerge_free(&r); ksnap_free(&b); kdbxw_free(&o); kdbxw_free(&t);
 }
 
@@ -362,10 +362,10 @@ static void test_ids(int which) {
     if (which == 0) {                                        /* the same (id, kind) twice in what both had, deleted here */
         two(&o, &t, &b);
         uid(ID(5), u);
-        KSnap twice = { sm_alloc(sizeof *b.v * (size_t)(b.n + 1)), 0 };
+        KSnap twice = { .v = sm_alloc(sizeof *b.v * (size_t)(b.n + 1)) };
         for (int i = 0; i < b.n; i++) { twice.v[twice.n++] = b.v[i]; if (!memcmp(b.v[i].id, u, 16)) twice.v[twice.n++] = b.v[i]; }
         kdbxw_delete(&o, ent(&o, ID(5)), NOW);
-        ok(!kmap_merge(&t, &o, &twice, NOW + 9, &r) && !ent(&t, ID(5)), "an id twice in the snapshot");
+        ok(!kmap_merge(&t, &o, &twice, NULL, 0, NOW + 9, &r) && !ent(&t, ID(5)), "an id twice in the snapshot");
         kmerge_free(&r);
         char *txt = ksnap_text(&twice);
         KSnap p;
@@ -453,7 +453,7 @@ static void test_random(void) {
         random_changes(&t, "t");
         ksnap_take(&so, &o);
         ksnap_take(&st, &t);
-        int bad = kmap_merge(&t, &o, &b, NOW + 9, &r);
+        int bad = kmap_merge(&t, &o, &b, NULL, 0, NOW + 9, &r);
         if (bad) { ok(0, "merge"); continue; }
         for (int side = 0; side < 2 && !bad; side++) {
             const KSnap *s = side ? &st : &so, *other = side ? &so : &st;
@@ -618,7 +618,7 @@ static void test_memory_ends(void) {
         if (r || kmap_load(&u, &a)) lost++;
         else { size_t l; char *got = vm_dump(&u, &l); once(got); if (!want) { want = got; got = NULL; } else if (!eq(got, want)) { lost++; } sm_free(got); vm_free(&u); }
         sm_test_fail = k;
-        r = kmap_merge(&b, &a, &base, NOW, &g);
+        r = kmap_merge(&b, &a, &base, NULL, 0, NOW, &g);
         int spent2 = !sm_test_fail;
         sm_test_fail = 0;
         if (r) refused++;
@@ -653,7 +653,7 @@ static void test_both_pasts(void) {
             m.e[0]->modified = 200 + 10 * i + ((side == newer) ? 500 : 0);
             ok(!kmap_store(side ? &t : &o, &m, m.e[0]->modified), "changed");
         }
-        ok(!kmap_merge(&t, &o, &s, 2000, &g) && g.n == 1 && g.v[0].kind == KC_BOTH, "merged, and asked about");
+        ok(!kmap_merge(&t, &o, &s, NULL, 0, 2000, &g) && g.n == 1 && g.v[0].kind == KC_BOTH, "merged, and asked about");
         VModel r;
         ok(!kmap_load(&r, &t), "read");
         size_t l;
@@ -662,7 +662,7 @@ static void test_both_pasts(void) {
         ok(eq(vm_field(r.e[0], "username"), newer ? "c2" : "b3"), "the newest stays");
         uint8_t u[16] = { 0 };
         u[15] = 1;
-        ok(!kmap_swap(&t, u, 3000), "the other one");
+        ok(!kmap_swap(&t, u, g.v[0].other, 3000, NULL), "the other one");
         vm_free(&r);
         ok(!kmap_load(&r, &t) && eq(vm_field(r.e[0], "username"), newer ? "b3" : "c2"), "is the last of the other side");
         sm_free(all);

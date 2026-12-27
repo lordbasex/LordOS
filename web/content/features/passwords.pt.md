@@ -51,7 +51,8 @@ Vários métodos podem conviver. Por padrão, o cofre se tranca sozinho depois d
 A próxima versão pode guardar o cofre em um arquivo `.kdbx` padrão, na pasta que você escolher, em vez da pasta do LordOS. A última publicada, a 0.8.10.4, não tem isso.
 
 - **Outros gerenciadores de senhas o abrem** com a sua senha. Uma chave de segurança, um arquivo-chave e a chave de recuperação continuam abrindo no LordOS.
-- **As mudanças de outro programa aparecem na hora.** Itens diferentes são juntados; se os dois lados mudaram o mesmo, você escolhe, e o outro fica no histórico.
+- **As mudanças de outro programa ou de outro computador são unidas,** na hora se o Senhas estiver aberto e ao desbloqueá-lo se estava bloqueado. Se os dois lados mudaram o mesmo item, você escolhe, e a outra versão fica no histórico. Nenhum relógio decide, então um computador com a data errada não desfaz nada.
+- **Uma segunda cópia deixada por um serviço de sincronização** pode ser unida quando você a escolhe. Essa cópia não é alterada nem apagada.
 - **O cofre de hoje continua igual até você convertê-lo.** O arquivo novo é comparado item por item antes de ser usado, e dá para voltar atrás.
 - **Se o disco não está conectado**, ele avisa, e as suas mudanças esperam aqui, cifradas.
 - **Nenhum outro app do LordOS pode tocar no arquivo,** e os apps Flatpak não podem abrir a pasta onde ele está, então um que a sincroniza o deixa de fora. O melhor é uma pasta só para o cofre. Os outros programas de Linux que você executa podem lê-lo ou apagá-lo, como qualquer arquivo seu; sem a sua senha, não conseguem abri-lo.

@@ -2377,5 +2377,8 @@ esac
 if ! have keepassxc-cli; then skip "kdbxw-cli" "keepassxc-cli"
 elif [ ! -x build/kdbxw-tool ]; then skip "kdbxw-cli" "build/kdbxw-tool"
 else run "kdbxw-cli (KeePassXC opens and changes our files, and we its own)" sh tests/kdbxw_cli.sh; fi
+if ! have keepassxc-cli; then skip "kdbxmerge-cli" "keepassxc-cli"
+elif [ ! -x build/kdbxmerge-test ]; then skip "kdbxmerge-cli" "build/kdbxmerge-test"
+else run "kdbxmerge-cli (one file changed by LordOS and by KeePassXC, joined)" sh tests/kdbxmerge_cli.sh; fi
 printf '== %d passed, %d failed, %d skipped\n' "$pass" "$fails" "$skips"
 [ "$fails" -eq 0 ] || { echo "failed: $failed"; exit 1; }

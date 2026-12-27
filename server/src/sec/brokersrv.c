@@ -904,7 +904,7 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
         if (!a->vault) { send_reply(fd, h->reqid, BST_DENIED, NULL, 0); break; }
         if (deny_restricted(fd, h->reqid, a->id, FW_R_NO_FILES)) break;
         const char *end = payload + h->len, *b = memchr(payload, 0, h->len);
-        b = b ? b + 1 : "";
+        b = b && b + 1 < end ? b + 1 : end;                  /* what follows, or nothing (there is a 0 after the payload) */
         if (!strcmp(payload, "suggested")) {
             const char *c = b < end ? memchr(b, 0, (size_t)(end - b)) : NULL, *why = NULL;
             char j[2 * PATH_MAX];

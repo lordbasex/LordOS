@@ -432,6 +432,9 @@ static void hist_json(VjB *b, const char *hist, int reveal) {
         char *title = vj_gets(&j, k, "title");
         vb_ks(b, "title", title ? title : "");
         sm_free(title);
+        char *notes = vj_gets(&j, k, "notes");
+        if (notes) vb_ks(b, "notes", notes);
+        sm_free(notes);
         int f = vj_get(&j, k, "f");
         vb_key(b, "f");
         vb_open(b, '[');

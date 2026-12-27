@@ -51,7 +51,8 @@ Several methods can live side by side. The vault locks itself after 5 minutes of
 The next version can keep the vault in a standard `.kdbx` file, in the folder you choose, instead of LordOS's own folder. The latest release, 0.8.10.4, doesn't have it.
 
 - **Other password managers open it** with your password. A security key, a key file and the recovery key go on opening it in LordOS.
-- **Changes from another program show up at once.** Different items are joined; if both sides changed the same one, you choose, and the other stays in its history.
+- **Changes from another program or another computer are joined,** at once if Passwords is open and when you unlock it if it was locked. If both sides changed the same item, you choose, and the other version stays in its history. No clock decides, so a computer with the wrong date doesn't undo anything.
+- **A second copy left by a synchronising service** can be joined when you pick it. The copy isn't changed or deleted.
 - **Today's vault stays as it is until you convert it.** The new file is compared item by item before it is used, and you can go back.
 - **A disk that isn't connected** is said, and your changes wait here, encrypted.
 - **No other LordOS app can touch the file,** and Flatpak apps can't open the folder it is in, so one that synchronises it leaves it out. A folder for the vault alone is best. Other Linux programs that you run can read or delete it, as any file of yours; without your password they can't open it.

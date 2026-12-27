@@ -47,24 +47,33 @@ typedef struct {
     char *labels;                               /* {"<8 bytes of the way's salt, hex>":{"l":label,"c":created}} */
 } Opens;
 
+/* Mail's private keys: each computer has a file of its own, and the vault has the key of every one of those files. id: the
+ * file's, mail-<id>.lvault; here: it is on this computer; was: what it had when it was read or saved */
+#define MAIL_MAX 64
+typedef struct { char id[17]; uint8_t key[32]; int here, bad; char *was; } MailFile;
+
+#define RING 8
 typedef struct Kd {
     /* Whose everything kept in our folder is: 32 hex digits, random, made with the vault and inside its encrypted part. What is
      * in v-<id> is this vault's; nothing outside it is read, joined or removed for it, whatever the file says. A file another
      * program made gets one when it is first opened here, and has it inside from the first save on */
     char id[33];
     int id_in;                                  /* it is in the file already */
+    char from[33];                              /* the id this place gave it before the file had one: what is kept under it is still to be brought here */
     char pend[80];                              /* where changes that can't be saved go: v-<id>/pending….kdbx */
     KdbxDoc d;                                  /* always the one v->m was read from */
     Opens *o;
     uint8_t *maybe; int maybe_main;             /* the key of a change whose end wasn't confirmed: the file has one or the other */
-    uint8_t mail[32];
-    char mailid[17]; char *mailwas; int mail_bad;
+    MailFile mf[MAIL_MAX]; int nmf;
+    int mail_bad, mail_lost;                    /* one that can't be read; one the vault has no key for (it isn't touched) */
     KSnap base;                                 /* what the file had the last time it was read or saved */
-    char *bmeta[3];                             /* and its settings, tags and names */
+    KSnap ring[RING]; int nring;                /* and the times before, the newest first: for a file that hasn't seen that one */
+    int unseen;                                 /* the last version seen here couldn't be compared with the file: it is kept apart */
     int dirty;                                  /* d has changes the file doesn't, for now or waiting (waiting, why) */
     int waiting; char why[24];
     int behind, otherkey, damaged;              /* the file has a version that isn't in d: read before anything is saved */
     int stale, lost_ways, older;
+    int apart;                                  /* the next "good" sets the last version of before apart */
     int unmerged;                               /* changes of this vault kept here that couldn't be opened, or joined yet: how many */
     int ro; const char *why_ro;
     double proved;                              /* the person showed again who they are, to change how it opens */
@@ -73,12 +82,19 @@ typedef struct Kd {
     KdbxReady *ready; pthread_t th; int th_on;
 } Kd;
 
-static const char *const META3[3] = { "LordOS_Settings", "LordOS_Tags", "LordOS_Names" };
-
 static int64_t now_s(void) { return (int64_t)time(NULL); }
 static double mono(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6; }
 static void hexs(const uint8_t *b, size_t n, char *o) { for (size_t i = 0; i < n; i++) snprintf(o + 2 * i, 3, "%02x", b[i]); }
-static int seq(const char *a, const char *b) { return !strcmp(a ? a : "", b ? b : ""); }
+/* who a document says it is, as this code writes it: 32 hex digits, in lower case. 0 and "" when it says nothing, or something else:
+ * it is read from a file and becomes a folder's name, so every use of a file's identity goes through here */
+static int doc_id(const KdbxDoc *d, char o[33]) {
+    const char *in = kdbxw_custom(kdbxw_meta(d), M_VAULT);
+    o[0] = 0;
+    if (!in || strlen(in) != 32 || strspn(in, "0123456789abcdefABCDEF") != 32) return 0;
+    for (int i = 0; i < 33; i++) o[i] = in[i] >= 'A' && in[i] <= 'F' ? (char)(in[i] + 32) : in[i];
+    return 1;
+}
+static int doc_is(const KdbxDoc *d, const char *id) { char o[33]; return doc_id(d, o) && !strcmp(o, id); }
 int vp_kdbx(const Vault *v) { return v->unlocked && v->k; }
 
 /* ================= lord-server, over the place's socket ================= */
@@ -261,6 +277,47 @@ static int label_set(Opens *o, const char *id, const char *l) {
  * program changed it); OR_COPY, it had none, and ours are right; OR_LOST, none that is any good. -1 without memory. */
 enum { OR_STALE = 1, OR_COPY = 2, OR_LOST = 4 };
 static int copy_ways(const char *id, KWays *w);
+
+/* the keys of Mail's files that this M_WAYS has, added to the ones known: none is ever left out for another one */
+static int mail_learn_one(Kd *k, const char *id, const char *b64) {
+    uint8_t x[8];
+    size_t n = 0;
+    if (strlen(id) != 16 || strspn(id, "0123456789abcdef") != 16 || vault_hex(id, x, 8) || !b64) return 0;     /* it becomes a file name */
+    uint8_t *b = b64_decode(b64, strlen(b64), &n);
+    int at = 0, r = 0;
+    while (at < k->nmf && strcmp(k->mf[at].id, id)) at++;
+    if (b && n == 32 && at == k->nmf) {
+        if (k->nmf == MAIL_MAX) r = -1;
+        else { MailFile *f = &k->mf[k->nmf++]; memset(f, 0, sizeof *f); memcpy(f->id, id, 17); memcpy(f->key, b, 32); }
+    }
+    sm_free(b);
+    return r;
+}
+/* how many there are in j; learn: they are added */
+static int mail_learn(Kd *k, const Vj *j, int learn) {
+    char id[24];
+    int n = 0, arr = vj_get(j, 0, "mails");
+    vj_getsbuf(j, 0, "mailid", id, sizeof id);
+    char *m = vj_gets(j, 0, "mail");
+    if (m && id[0]) { n++; if (learn) mail_learn_one(k, id, m); }
+    sm_free(m);
+    if (vj_type(j, arr) == VJ_ARR) for (int i = 0, q = arr + 1; i < j->t[arr].count; i++, q = j->t[q].next) {
+        vj_getsbuf(j, q, "id", id, sizeof id);
+        m = vj_gets(j, q, "key");
+        if (m && id[0]) { n++; if (learn) mail_learn_one(k, id, m); }
+        sm_free(m);
+    }
+    return n;
+}
+/* 1: this document hasn't got the key of one of Mail's files that is known here */
+static int mail_missing(Kd *k, const KdbxDoc *d) {
+    const char *s = kdbxw_custom(kdbxw_meta(d), M_WAYS);
+    Vj j;
+    int n = 0;
+    if (s && !vj_parse(&j, s, strlen(s))) { n = mail_learn(k, &j, 1); vj_free(&j); }
+    return n < k->nmf;
+}
+
 static int opens_read(Kd *k, const KdbxDoc *d, const uint8_t comp[32], int main, Opens **out) {
     unsigned f = sm_failures();
     Opens *o = sm_alloc(sizeof *o);
@@ -271,21 +328,13 @@ static int opens_read(Kd *k, const KdbxDoc *d, const uint8_t comp[32], int main,
     memcpy(o->comp, comp, 32);
     o->main = main;
     if (s && !vj_parse(&j, s, strlen(s))) {
-        char *r = vj_gets(&j, 0, "ring"), *m = vj_gets(&j, 0, "mail");
+        char *r = vj_gets(&j, 0, "ring");
         size_t n = 0;
         uint8_t *b = r ? b64_decode(r, strlen(r), &n) : NULL;
         if (b && n == 32) { memcpy(o->ring, b, 32); o->has_ring = 1; }
         sm_free(b);
-        b = m ? b64_decode(m, strlen(m), &n) : NULL;
-        if (b && n == 32 && !k->mailid[0]) {
-            uint8_t id[8];
-            memcpy(k->mail, b, 32);
-            vj_getsbuf(&j, 0, "mailid", k->mailid, sizeof k->mailid);
-            if (vault_hex(k->mailid, id, 8)) k->mailid[0] = 0;       /* it becomes a file name */
-        }
-        sm_free(b);
         sm_free(r);
-        sm_free(m);
+        mail_learn(k, &j, 1);
         o->rec_new = vj_getb(&j, 0, "recNew", 0);
         int l = vj_get(&j, 0, "labels");
         if (vj_type(&j, l) == VJ_OBJ) o->labels = sm_strndup(j.s + j.t[l].start, j.t[l].end - j.t[l].start);
@@ -317,13 +366,20 @@ static int ways_into(const Kd *k, KdbxDoc *d, const Opens *o) {
     size_t n;
     if (o->has_ring) { if (kdbxw_public_set(d, KWAYS_ITEM, block, kways_write(&o->w, block))) return -1; }
     else if (kdbxw_public(d, KWAYS_ITEM, &n) && kdbxw_public_set(d, KWAYS_ITEM, NULL, 0)) return -1;
-    if (!o->has_ring && !k->mailid[0]) return kdbxw_custom(m, M_WAYS) ? kdbxw_custom_set(m, M_WAYS, NULL) : 0;
+    if (!o->has_ring && !k->nmf) return kdbxw_custom(m, M_WAYS) ? kdbxw_custom_set(m, M_WAYS, NULL) : 0;
     VjB b;
     vb_init(&b);
     vb_open(&b, '{');
     vb_ki(&b, "v", 1);
     if (o->has_ring) { char *r = b64_encode(o->ring, 32); if (!r) b.oom = 1; vb_ks(&b, "ring", r); sm_free(r); }
-    if (k->mailid[0]) { char *r = b64_encode(k->mail, 32); if (!r) b.oom = 1; vb_ks(&b, "mail", r); vb_ks(&b, "mailid", k->mailid); sm_free(r); }
+    for (int i = 0; i < k->nmf; i++) {                   /* the first one where it has always been */
+        char *r = b64_encode(k->mf[i].key, 32);
+        if (!r) b.oom = 1;
+        if (!i) { vb_ks(&b, "mail", r); vb_ks(&b, "mailid", k->mf[i].id); if (k->nmf > 1) { vb_key(&b, "mails"); vb_open(&b, '['); } }
+        else { vb_sep(&b); vb_open(&b, '{'); vb_ks(&b, "id", k->mf[i].id); vb_ks(&b, "key", r); vb_close(&b, '}'); }
+        if (i && i == k->nmf - 1) vb_close(&b, ']');
+        sm_free(r);
+    }
     if (o->rec_new) vb_kb(&b, "recNew", 1);
     vb_key(&b, "labels");
     vb_raw(&b, o->labels ? o->labels : "{}");
@@ -380,6 +436,30 @@ static void copy_write(const Kd *k) {
     /* one that can't be written goes only if it is of another ring key: it has ways that were taken off */
     if ((!o || on != n || memcmp(o, b, n)) && own_write(p, b, n) && on >= WHEAD + 17 && memcmp(o + WHEAD + 1, k->o->w.id, 16)) unlinkat(vault_dirfd, p, 0);
     free(o);
+}
+/* v-<id>/last: the hash of the last version of the file that was here, and its mark. When its password has changed since, the copy
+ * kept here can't be opened, and this says if the file came from it all the same. */
+#define LAST_LEN (64 + 1 + 16)
+static void last_write(const Kd *k, const uint8_t sum[32], const char *rev) {
+    char t[LAST_LEN + 1], h[65], p[80];
+    size_t n = 0;
+    if (strlen(rev) != 16) return;
+    hexs(sum, 32, h);
+    snprintf(t, sizeof t, "%s %s", h, rev);
+    uint8_t *o = own_read(own_path(k->id, "last", p, sizeof p), &n);
+    if (!o || n != LAST_LEN || memcmp(o, t, n)) own_write(p, (const uint8_t *)t, LAST_LEN);
+    free(o);
+}
+static int last_seen(const Kd *k, const uint8_t *f, size_t fn, const KdbxDoc *nd) {
+    char p[80], h[65], rev[17] = "";
+    uint8_t sum[32];
+    size_t n = 0;
+    uint8_t *o = own_read(own_path(k->id, "last", p, sizeof p), &n);
+    sha256(f, fn, sum);
+    hexs(sum, 32, h);
+    if (o && n == LAST_LEN && !memcmp(o, h, 64)) memcpy(rev, o + 65, 16);
+    free(o);
+    return rev[0] && kmap_seen(nd, rev);
 }
 typedef struct { int main, id_in, have; uint8_t root[16]; } Copy;
 static int copy_read(const char *id, KWays *w, Copy *c) {
@@ -439,78 +519,163 @@ static void slots_of(Vault *v, const Opens *o, const KWays *w, int main, const K
 }
 static void slots_now(Vault *v) { slots_of(v, v->k->o, &v->k->o->w, v->k->o->main, &v->k->d.kdf); }
 
-/* ================= Mail's private keys: a small .lvault of their own ================= */
+/* ================= Mail's private keys: a small .lvault of their own, in each computer ================= */
 
-static void mail_name(const Kd *k, char *n, size_t c) { snprintf(n, c, "mail-%s.lvault", k->mailid); }
+static void mail_name(const MailFile *f, char *n, size_t c) { snprintf(n, c, "mail-%.16s.lvault", f->id); }
 
-static char *mail_dump(const VModel *m, size_t *len) {
+/* 1: this key is one of the ones this file had */
+static int mail_owns(const MailFile *f, const VEntry *e) { return f->was && strstr(f->was, e->id) != NULL; }
+
+/* what goes in file at: its own, and in main also the ones that are in none */
+static char *mail_dump(const Kd *k, const VModel *m, int at, int main, size_t *len) {
     VModel t;
     memset(&t, 0, sizeof t);
     t.e = sm_alloc(sizeof *t.e * (size_t)(m->n + 1));
     if (!t.e) return NULL;
-    for (int i = 0; i < m->n; i++) if (m->e[i]->mailkey) t.e[t.n++] = m->e[i];
+    for (int i = 0; i < m->n; i++) if (m->e[i]->mailkey) {
+        int owner = -1;
+        for (int q = 0; q < k->nmf && owner < 0; q++) if (k->mf[q].here && mail_owns(&k->mf[q], m->e[i])) owner = q;
+        if (owner == at || (owner < 0 && at == main)) t.e[t.n++] = m->e[i];
+    }
     t.meta = (char *)"{}"; t.cats = t.tags = (char *)"[]";
     char *s = vm_dump(&t, len);
     sm_free(t.e);
     return s;
 }
 
-/* puts them in m, the view of a .kdbx */
-static void mail_load(Kd *k, VModel *m) {
-    char name[64];
-    size_t n = 0, pn = 0;
-    uint8_t vk[32], *plain = NULL;
-    VHeader h;
-    k->mail_bad = 0;
-    if (!k->mailid[0]) return;
-    mail_name(k, name, sizeof name);
-    uint8_t *b = own_read(name, &n);
-    if (!b) return;                                      /* another computer: the keys stayed in the one they were made on */
-    VFactors f = { .keyfile = k->mail };
-    if (vf_parse(b, n, &h) == VF_OK) {
-        VModel t;
-        if (vf_open_slot(&h, VS_KEYFILE, &f, vk, NULL) == VF_OK && vf_read_body(b, n, &h, vk, &plain, &pn) == VF_OK && !vm_load(&t, (const char *)plain, pn)) {
-            for (int i = 0; i < t.n; i++) if (t.e[i]->mailkey && !vm_find(m, t.e[i]->id)) { VEntry *c = vm_copy(t.e[i]); if (!c || vm_put(m, c)) k->mail_bad = 1; }
-            vm_free(&t);
-        } else k->mail_bad = 1;
-        vf_header_free(&h);
-    } else k->mail_bad = 1;
-    sm_free(plain);
-    sm_wipe(vk, sizeof vk);
+/* whose each file is, noted in the vault's folder: one id of 16 digits per line. It is what tells another vault's file from one
+ * this vault lost the key of */
+static int mail_noted(const char *vault, const char *id) {
+    char p[80];
+    size_t n = 0;
+    uint8_t *b = own_read(own_path(vault, "mail", p, sizeof p), &n);
+    int hit = 0;
+    for (size_t i = 0; b && i + 17 <= n && !hit; i += 17) hit = !memcmp(b + i, id, 16);
     free(b);
-    m->dirty = 0;
-    if (!k->mail_bad) k->mailwas = mail_dump(m, &n);
+    return hit;
+}
+static void mail_note(const Kd *k) {
+    char p[80], b[17 * MAIL_MAX + 1];
+    size_t n = 0;
+    int fresh = 0;
+    for (int i = 0; i < k->nmf; i++) if (k->mf[i].here) { snprintf(b + n, 18, "%.16s\n", k->mf[i].id); n += 17; fresh |= !mail_noted(k->id, k->mf[i].id); }
+    if (fresh) own_write(own_path(k->id, "mail", p, sizeof p), (const uint8_t *)b, n);
+}
+/* a file of Mail's keys the vault has no key for, that isn't known to be another vault's. It is told, and never touched */
+static int mail_orphan(const Kd *k) {
+    int fd = openat(vault_dirfd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC), hit = 0;
+    DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
+    if (!d) { if (fd >= 0) close(fd); return 0; }
+    for (struct dirent *e; (e = readdir(d)) && !hit;) {
+        char id[17];
+        if (strlen(e->d_name) != 28 || strncmp(e->d_name, "mail-", 5) || strcmp(e->d_name + 21, ".lvault")) continue;
+        memcpy(id, e->d_name + 5, 16);
+        id[16] = 0;
+        int known = 0;
+        for (int i = 0; i < k->nmf; i++) known |= !strcmp(k->mf[i].id, id);
+        if (known) continue;
+        int fd2 = openat(vault_dirfd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        DIR *v = fd2 >= 0 ? fdopendir(fd2) : NULL;
+        for (struct dirent *f; v && !known && (f = readdir(v));) known = !strncmp(f->d_name, "v-", 2) && strlen(f->d_name) == 34 && strcmp(f->d_name + 2, k->id) && mail_noted(f->d_name + 2, id);
+        if (v) closedir(v); else if (fd2 >= 0) close(fd2);
+        hit = !known;
+    }
+    closedir(d);
+    return hit;
 }
 
-/* saved apart, and only when they changed. A file of theirs that can't be read is never written over. */
-static int mail_save(Kd *k, const VModel *m) {
-    size_t n = 0;
-    int have = 0;
-    for (int i = 0; i < m->n; i++) have |= m->e[i]->mailkey;
-    if (!have && !k->mailid[0]) return 0;
-    if (k->mail_bad) return have ? -1 : 0;
-    char *s = mail_dump(m, &n);
-    if (!s) return -1;
-    if (k->mailwas && !strcmp(s, k->mailwas)) { sm_free(s); return 0; }
-    if (!k->mailid[0]) {
-        uint8_t id[8];
-        if (vc_random(id, 8) || vc_random(k->mail, 32)) { sm_free(s); return -1; }
-        hexs(id, 8, k->mailid);
-    }
+/* one file's keys, put in m */
+static int mail_load_one(MailFile *f, const uint8_t *b, size_t n, VModel *m) {
+    size_t pn = 0, dn = 0;
+    uint8_t vk[32], *plain = NULL;
     VHeader h;
-    VSlot sl;
-    uint8_t vk[32];
-    char name[64];
-    VFactors f = { .keyfile = k->mail };
-    mail_name(k, name, sizeof name);
-    vf_header_new(&h);
-    memset(&sl, 0, sizeof sl);
-    int r = vc_random(vk, 32) || vf_make_slot(&h, &sl, VS_KEYFILE, &f, vk, NULL, "") != VF_OK;
-    if (!r) { h.slots[h.nslots++] = sl; r = vf_save(vault_dirfd, name, &h, vk, (const uint8_t *)s, n, NULL, 0) != VF_OK; }
+    VModel t, mine;
+    VFactors fk = { .keyfile = f->key };
+    int bad = 1;
+    if (vf_parse(b, n, &h) != VF_OK) return -1;
+    if (vf_open_slot(&h, VS_KEYFILE, &fk, vk, NULL) == VF_OK && vf_read_body(b, n, &h, vk, &plain, &pn) == VF_OK && !vm_load(&t, (const char *)plain, pn)) {
+        bad = 0;
+        memset(&mine, 0, sizeof mine);
+        mine.e = sm_alloc(sizeof *mine.e * (size_t)(t.n + 1));
+        if (!mine.e) bad = 1;
+        for (int i = 0; i < t.n && !bad; i++) if (t.e[i]->mailkey) {
+            mine.e[mine.n++] = t.e[i];
+            if (vm_find(m, t.e[i]->id)) continue;
+            VEntry *c = vm_copy(t.e[i]);
+            if (!c || vm_put(m, c)) bad = 1;
+        }
+        mine.meta = (char *)"{}"; mine.cats = mine.tags = (char *)"[]";
+        if (!bad) bad = !(f->was = vm_dump(&mine, &dn));
+        sm_free(mine.e);
+        vm_free(&t);
+    }
+    vf_header_free(&h);
+    sm_free(plain);
     sm_wipe(vk, sizeof vk);
-    if (r) { sm_free(s); return -1; }
-    sm_free(k->mailwas);
-    k->mailwas = s;
+    return bad ? -1 : 0;
+}
+
+/* puts them in m, the view of a .kdbx */
+static void mail_load(Kd *k, VModel *m) {
+    k->mail_bad = 0;
+    for (int i = 0; i < k->nmf; i++) {
+        MailFile *f = &k->mf[i];
+        char name[64];
+        size_t n = 0;
+        f->here = f->bad = 0;
+        f->was = NULL;
+        mail_name(f, name, sizeof name);
+        uint8_t *b = own_read(name, &n);
+        if (!b) { f->bad = errno != ENOENT; k->mail_bad |= f->bad; continue; }      /* another computer's: its keys stayed in the one they were made on */
+        f->here = 1;
+        if (mail_load_one(f, b, n, m)) k->mail_bad = f->bad = 1;
+        free(b);
+    }
+    k->mail_lost = mail_orphan(k);
+    m->dirty = 0;
+}
+
+/* Saved apart, and only when they changed: each key in the file it was in, the new ones in the first that is here. A file that
+ * can't be read is never written over. */
+static int mail_save(Kd *k, const VModel *m) {
+    int have = 0, main = -1;
+    for (int i = 0; i < m->n; i++) have |= m->e[i]->mailkey;
+    for (int i = 0; i < k->nmf && main < 0; i++) if (k->mf[i].here && !k->mf[i].bad) main = i;
+    if (k->mail_bad && main < 0) return have ? -1 : 0;
+    if (!have && main < 0) return 0;
+    if (main < 0) {
+        uint8_t id[8];
+        MailFile *f = &k->mf[k->nmf];
+        if (k->nmf == MAIL_MAX) return -1;
+        memset(f, 0, sizeof *f);
+        if (vc_random(id, 8) || vc_random(f->key, 32)) return -1;
+        hexs(id, 8, f->id);
+        main = k->nmf++;
+    }
+    for (int i = 0; i < k->nmf; i++) {
+        MailFile *f = &k->mf[i];
+        size_t n = 0;
+        if (i != main && (!f->here || f->bad)) continue;
+        char *s = mail_dump(k, m, i, main, &n);
+        if (!s) return -1;
+        if (f->was && !strcmp(s, f->was)) { sm_free(s); continue; }
+        VHeader h;
+        VSlot sl;
+        uint8_t vk[32];
+        char name[64];
+        VFactors fk = { .keyfile = f->key };
+        mail_name(f, name, sizeof name);
+        vf_header_new(&h);
+        memset(&sl, 0, sizeof sl);
+        int r = vc_random(vk, 32) || vf_make_slot(&h, &sl, VS_KEYFILE, &fk, vk, NULL, "") != VF_OK;
+        if (!r) { h.slots[h.nslots++] = sl; r = vf_save(vault_dirfd, name, &h, vk, (const uint8_t *)s, n, NULL, 0) != VF_OK; }
+        sm_wipe(vk, sizeof vk);
+        if (r) { sm_free(s); return -1; }
+        sm_free(f->was);
+        f->was = s;
+        f->here = 1;
+    }
+    mail_note(k);
     return 0;
 }
 
@@ -534,36 +699,35 @@ static void ready_start(Kd *k) {
     if (!k->th_on) sm_free(j);
 }
 
-typedef struct { KSnap s; char *meta[3]; } Base;
-static void base_free(Base *b) { ksnap_free(&b->s); for (int i = 0; i < 3; i++) { sm_free(b->meta[i]); b->meta[i] = NULL; } }
-static int base_of_doc(Base *b, const KdbxDoc *d) {
-    unsigned f = sm_failures();
-    memset(b, 0, sizeof *b);
-    if (ksnap_take(&b->s, d)) return -1;
-    for (int i = 0; i < 3; i++) b->meta[i] = sm_strdup(kdbxw_custom(kdbxw_meta(d), META3[i]));
-    if (f == sm_failures()) return 0;
-    base_free(b);
-    return -1;
+typedef KSnap Base;
+static void base_free(Base *b) { ksnap_free(b); }
+static int base_of_doc(Base *b, const KdbxDoc *d) { return ksnap_take(b, d); }
+/* s goes with the ones of before; it is taken. The ones another program changed after the same save: only the last */
+static void ring_put(Kd *k, KSnap *s) {
+    if (!s->v || !s->rev[0]) { ksnap_free(s); return; }
+    if (k->nring && !strcmp(k->ring[0].rev, s->rev) && k->ring[0].ext == s->ext) { ksnap_free(&k->ring[0]); k->ring[0] = *s; memset(s, 0, sizeof *s); return; }
+    if (k->nring == RING) ksnap_free(&k->ring[--k->nring]);
+    memmove(k->ring + 1, k->ring, sizeof *k->ring * (size_t)k->nring++);
+    k->ring[0] = *s;
+    memset(s, 0, sizeof *s);
 }
 static void base_put(Kd *k, Base *b) {
-    ksnap_free(&k->base);
-    k->base = b->s;
-    for (int i = 0; i < 3; i++) { sm_free(k->bmeta[i]); k->bmeta[i] = b->meta[i]; }
+    ring_put(k, &k->base);
+    k->base = *b;
     memset(b, 0, sizeof *b);
 }
-
 static void kd_free(Kd *k) {
     if (!k) return;
     ready_join(k);
     k->d.ready = NULL;
     kdbxw_free(&k->d);
     ksnap_free(&k->base);
-    for (int i = 0; i < 3; i++) sm_free(k->bmeta[i]);
+    for (int i = 0; i < k->nring; i++) ksnap_free(&k->ring[i]);
     opens_free(k->o);
     sm_free(k->maybe);
-    sm_free(k->mailwas);
+    for (int i = 0; i < k->nmf; i++) sm_free(k->mf[i].was);
     sm_free(k->ready);
-    free(k->cf);
+    sm_free(k->cf);
     sm_free(k);
 }
 static Kd *kd_new(void) {
@@ -586,42 +750,57 @@ static void autolock_of(Vault *v, const VModel *m) {
 static int model_of(Kd *k, const KdbxDoc *d, VModel *m) {
     if (FAILS("model") || kmap_load(m, d)) return -1;
     unsigned f = sm_failures();
-    int was_bad = k->mail_bad;
-    char *was = k->mailwas;
-    k->mailwas = NULL;
-    mail_load(k, m);
-    if (f == sm_failures()) { sm_free(was); return 0; }
-    sm_free(k->mailwas);                                 /* not one without them for lack of memory */
-    k->mailwas = was;
-    k->mail_bad = was_bad;
-    vm_free(m);
-    return -1;
+    int was_bad = k->mail_bad, was_lost = k->mail_lost, n = k->nmf;
+    MailFile *was = sm_alloc(sizeof *was * MAIL_MAX);
+    if (was) { memcpy(was, k->mf, sizeof *was * MAIL_MAX); mail_load(k, m); }
+    MailFile *gone = was && f == sm_failures() ? was : k->mf;      /* not one without them for lack of memory */
+    if (was) for (int i = 0; i < n; i++) sm_free(gone[i].was);
+    if (was && gone == k->mf) { memcpy(k->mf, was, sizeof *was * MAIL_MAX); k->mail_bad = was_bad; k->mail_lost = was_lost; }
+    int r = was && gone == was ? 0 : -1;
+    sm_free(was);
+    if (r) vm_free(m); else mail_note(k);
+    return r;
 }
 
-static void conflicts_add(Kd *k, KMerge *g) {
-    for (int i = 0; i < g->n; i++) {
-        int had = 0;
-        for (int q = 0; q < k->ncf; q++) if (!memcmp(k->cf[q].id, g->v[i].id, 16)) { k->cf[q] = g->v[i]; had = 1; }
-        KConflict *nc = had ? NULL : realloc(k->cf, sizeof *nc * (size_t)(k->ncf + 1));
-        if (nc) { k->cf = nc; k->cf[k->ncf++] = g->v[i]; }
+/* What the person has to decide, as the document says. Which version is ours is only known until it is locked. g is taken */
+static void conflicts_now(Kd *k, KMerge *g) {
+    KConflict *v;
+    int n = kmap_conflicts(&k->d, &v);
+    for (int i = 0; i < n; i++) {
+        for (int q = 0; q < k->ncf; q++) if (kmap_conflict_is(&k->cf[q], &v[i])) v[i].mine = k->cf[q].mine;
+        for (int q = 0; g && q < g->n; q++) if (kmap_conflict_is(&g->v[q], &v[i])) v[i].mine = g->v[q].mine;
     }
-    kmerge_free(g);
+    sm_free(k->cf);
+    k->cf = v;
+    k->ncf = n;
+    if (g) kmerge_free(g);
 }
 
-/* What is in ours goes into nd, a version of the same file. ours isn't what is saved from then on; it only gives. */
-static int take_in(const Kd *k, KdbxDoc *nd, const KSnap *base, KdbxDoc *ours, KMerge *g) {
-    XNode *om = kdbxw_meta(ours), *tm = kdbxw_meta(nd);
-    char *keep[3] = { NULL, NULL, NULL };
-    int bad = 0;
+/* What is in ours goes into nd, a version of the same file. ours isn't what is saved from then on; it only gives. s: what the
+ * file had when ours was made from it, if it is known. */
+static int take_in(const Kd *k, KdbxDoc *nd, const KSnap *s, const KdbxDoc *ours, KMerge *g) {
     memset(g, 0, sizeof *g);
-    for (int i = 0; i < 3 && base == &k->base; i++) {    /* settings only they changed: theirs */
-        const char *o = kdbxw_custom(om, META3[i]), *t = kdbxw_custom(tm, META3[i]);
-        if (t && seq(o, k->bmeta[i]) && !seq(o, t) && !(keep[i] = sm_strdup(t))) bad = 1;
+    return FAILS("merge") || kmap_merge(nd, ours, s, k->ring, k->nring, now_s(), g) ? -1 : 0;
+}
+
+/* A way to open added here that a file which hadn't seen it doesn't have: added again. Only to the same block (its id changes when
+ * something is taken away), so nothing that was taken off anywhere comes back. 1 if there was one */
+static int ways_join(Opens *o, const Opens *mine) {
+    int more = 0;
+    if (!o->has_ring || !mine->has_ring || memcmp(o->ring, mine->ring, 32) || memcmp(o->w.id, mine->w.id, 16) || memcmp(o->comp, mine->comp, 32)) return 0;
+    for (int i = 0; i < mine->w.n && o->w.n < KWAYS_MAX; i++) {
+        int have = 0;
+        for (int q = 0; q < o->w.n; q++) have |= !memcmp(o->w.w[q].salt, mine->w.w[i].salt, 32);
+        if (have) continue;
+        char id[17], l[64];
+        uint64_t c;
+        o->w.w[o->w.n++] = mine->w.w[i];
+        more = 1;
+        way_id(&mine->w.w[i], id);
+        label_get(mine, id, l, sizeof l, &c);
+        label_set(o, id, l);
     }
-    bad = bad || FAILS("merge") || kmap_merge(nd, ours, base, now_s(), g);
-    for (int i = 0; i < 3; i++) { if (!bad && keep[i]) bad = kdbxw_custom_set(tm, META3[i], keep[i]); sm_free(keep[i]); }
-    if (bad) kmerge_free(g);
-    return bad ? -1 : 0;
+    return more;
 }
 
 /* nd is what is open from now on, with everything that goes with it: the view, how it opens, what the file had (b). All of
@@ -630,7 +809,8 @@ static int take_doc(Vault *v, KdbxDoc *nd, const uint8_t comp[32], int main, Bas
     Kd *k = v->k;
     Opens *o = NULL;
     VModel m;
-    int fl = opens_read(k, nd, comp, main, &o);
+    int fl = opens_read(k, nd, comp, main, &o), more = 0;
+    if (fl >= 0 && !(fl & (OR_STALE | OR_LOST)) && k->base.v && !kmap_seen(nd, k->base.rev)) more = ways_join(o, k->o);
     if (fl < 0 || model_of(k, nd, &m)) { if (fl >= 0) opens_free(o); kdbxw_free(nd); if (b) base_free(b); if (g) kmerge_free(g); return -1; }
     ready_drop(k);
     k->d.ready = NULL;
@@ -644,7 +824,8 @@ static int take_doc(Vault *v, KdbxDoc *nd, const uint8_t comp[32], int main, Bas
     vm_free(&v->m);
     v->m = m;
     if (b) base_put(k, b);
-    if (g) conflicts_add(k, g);
+    if (g) k->dirty = g->touched || more || mail_missing(k, &k->d);
+    conflicts_now(k, g);
     k->why_ro = read_only(&k->d);
     k->ro = k->why_ro != NULL;
     autolock_of(v, &v->m);
@@ -764,7 +945,9 @@ static int doc_write(Kd *k, const Opens *o, uint8_t **b, size_t *n, char *err, s
     snprintf(err, errn, "memory");
     ready_join(k);
     k->d.ready = o == k->o && k->ready && k->ready->ok && !k->d.kdfx ? k->ready : NULL;
-    int r = FAILS("write") || kdbxw_custom_set(kdbxw_meta(&k->d), M_VAULT, k->id) || ways_into(k, &k->d, o) || kdbxw_write(&k->d, o->comp, b, n, err, errn) || kdbxw_verify(&k->d, *b, *n, o->comp, err, errn);
+    char have[33];
+    int keepid = !k->id_in && doc_id(&k->d, have);       /* a real id is already in it and ours is only minted: never write the minted one over it */
+    int r = FAILS("write") || kmap_rev_new(&k->d) || (!keepid && kdbxw_custom_set(kdbxw_meta(&k->d), M_VAULT, k->id)) || ways_into(k, &k->d, o) || kdbxw_write(&k->d, o->comp, b, n, err, errn) || kdbxw_verify(&k->d, *b, *n, o->comp, err, errn);
     if (k->d.ready) k->ready->ok = 0;                    /* it serves one write */
     k->d.ready = NULL;
     if (!r) return 0;
@@ -773,10 +956,223 @@ static int doc_write(Kd *k, const Opens *o, uint8_t **b, size_t *n, char *err, s
     return -1;
 }
 
-static int good_id(const char *id) { char j[96], rep[256], e[64]; snprintf(j, sizeof j, "{\"op\":\"good\",\"vault\":\"%s\"}", id); return rpc(j, NULL, rep, sizeof rep, e, sizeof e); }
-static void good(const Kd *k) { good_id(k->id); }
+/* apart: the last version of before is set apart, for the person to open */
+static int good_id(const char *id, int apart) { char j[96], rep[256], e[64]; snprintf(j, sizeof j, "{\"op\":\"good\",\"vault\":\"%s\"%s}", id, apart ? ",\"apart\":true" : ""); return rpc(j, NULL, rep, sizeof rep, e, sizeof e); }
 /* an .lvault says who it is in its header */
-void vp_good(Vault *v) { char id[33]; hexs(v->h.vault_id, 16, id); if (v->placed && !v->k) good_id(id); }
+void vp_good(Vault *v) { char id[33]; hexs(v->h.vault_id, 16, id); if (v->placed && !v->k) good_id(id, 0); }
+
+/* f is, untouched, a save ours came after: a backup put back, or an earlier copy that a service wrote again. (vplace knows the last few
+ * by their bytes; this, any of the last 64 saves.) It may be on purpose, so it isn't undone: it is told, with a button to join the later one */
+static int earlier(const KSnap *f, const KdbxDoc *fd, const KdbxDoc *ours, const char *rev) {
+    return !f->ext && f->rev[0] && rev[0] && strcmp(f->rev, rev) && kmap_seen(ours, f->rev) && !kmap_seen(fd, rev);
+}
+/* 1 if nd is the same vault as k. A file that opens with our key but is a different vault must never be merged in: that would
+ * mix two people's items, or show one vault's items through another. When our identity is the file's own (id_in), nd must
+ * carry that identity. When we only minted it here (an imported file not yet saved by us: two computers each mint their own
+ * for the same file), the identity isn't proof -- so the root group decides, as the first unlock does, and nothing of a
+ * stranded machine's is lost when the other's version arrives. A different vault has a different root. */
+static int same_vault(const Kd *k, const KdbxDoc *nd) {
+    const char *in = kdbxw_custom(kdbxw_meta(nd), M_VAULT);
+    if (k->id_in && in && in[0]) return doc_is(nd, k->id);
+    uint8_t a[16], b[16];
+    root_of(nd, a);
+    root_of(&k->d, b);
+    return !memcmp(a, b, 16);
+}
+
+/* 1 if two snapshots are of the same version: same mark, same outside-change flag, and item for item the same. Both are
+ * sorted (snap_cmp), so they line up. Used to tell, when our document is past its mark (ext), whether a file is still exactly it. */
+static int snap_same(const KSnap *a, const KSnap *b) {
+    if (a->n != b->n || a->ext != b->ext || strcmp(a->rev, b->rev) || memcmp(a->mh, b->mh, sizeof a->mh)) return 0;
+    for (int i = 0; i < a->n; i++) {
+        const KSnapItem *x = &a->v[i], *y = &b->v[i];
+        if (x->group != y->group || memcmp(x->id, y->id, 16) || memcmp(x->h, y->h, 16) || memcmp(x->l, y->l, 16) ||
+            memcmp(x->p, y->p, 16) || memcmp(x->q, y->q, 8) || memcmp(x->w, y->w, 8)) return 0;
+    }
+    return 1;
+}
+
+/* the older copies that couldn't be removed, as lord-server says; and the changes kept here that nobody could ever open */
+static int pending_names(const char *id, char v[][80], int max) {
+    char dir[48];
+    snprintf(dir, sizeof dir, "v-%s", id);
+    int fd = openat(vault_dirfd, dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), n = 0;
+    DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
+    if (!d) { if (fd >= 0) close(fd); return 0; }
+    for (struct dirent *e; (e = readdir(d));) if (!strncmp(e->d_name, "pending", 7) && strlen(e->d_name) < 40 && strstr(e->d_name, ".kdbx") && n < max) snprintf(v[n++], 80, "%.34s/%.40s", dir, e->d_name);
+    closedir(d);
+    return n;
+}
+static int pending_left(const char *id) { char v[32][80]; return pending_names(id, v, 32); }
+
+#define NOTES_MAX 64
+/* ---- an id this place gave a file, changed for the one the file has ----
+ * What is kept under the first, v-<from>, goes to v-<k->id>. It is copied, and only when every copy is on the disk are the first ones
+ * removed: lord-vault may not move anything between folders, nor rename one (its Landlock rule has no REFER or REMOVE_DIR). If it
+ * fails, or the power goes, all of it is still where it was, and it is done again. The folder stays, empty.
+ *   When both folders exist nothing is written over:
+ *   pending…  a waiting change takes a name nobody has.
+ *   kept/     a copy too (one whose contents are there already isn't repeated). They go with "forget": a note is taken away once the
+ *             copies in its own folder are clean, so a note that went alone, or stayed alone, would leave copies here that a key
+ *             somebody took away still opens. (It says nothing of items: one that was deleted can't come back because of it.)
+ *   forget    both lists, together.
+ *   mail      both lists. A file of Mail's keys noted in another vault's folder counts as that vault's, so a list left behind would
+ *             silence the warning that this one lost the key of its own.
+ *   last      the one from here: it is about the newest version kept, which is ours.
+ *   swap      lord-server's: only if there is none. Without it a temporary file isn't removed, no more.
+ * "ways" and "name" are written again from what is open. "ways" stays until lord-server knows the new id (tell): it is what says that
+ * this isn't done, and lord-server writes copies under the id it knows. Doing it twice is the same as once. */
+typedef struct { char from[340], to[340]; int made; } Carry;
+#define CARRY_MAX 320
+
+/* src's contents in dir, as name or, when that one is taken, as another. 0, and c says where */
+static int carry_one(const Kd *k, Carry *c, const char *src, const char *dir, const char *name, int pending) {
+    size_t n = 0, m = 0;
+    struct stat st;
+    snprintf(c->from, sizeof c->from, "%s", src);
+    c->made = 0;
+    uint8_t *b = own_read(src, &n);
+    if (!b) return -1;
+    for (int i = 0; i < 1000; i++) {
+        if (pending) snprintf(c->to, sizeof c->to, i ? "%s/pending-%d.kdbx" : "%s/pending.kdbx", dir, i);
+        else snprintf(c->to, sizeof c->to, i ? "%s/%s.%d" : "%s/%s", dir, name, i);
+        if (!strcmp(c->to, k->pend)) continue;           /* the next change that has to wait goes there */
+        if (!fstatat(vault_dirfd, c->to, &st, AT_SYMLINK_NOFOLLOW)) {
+            uint8_t *o = own_read(c->to, &m);
+            int same = o && m == n && !memcmp(o, b, n);
+            free(o);
+            if (!same) continue;
+            free(b);
+            return 0;
+        }
+        int r = errno == ENOENT ? own_write(c->to, b, n) : -1;
+        c->made = !r;
+        free(b);
+        return r;
+    }
+    free(b);
+    return -1;
+}
+/* a list of records of one length, with the ones of another added. over: how many bytes it may have */
+static int carry_list(const char *from, const char *to, const char *name, size_t rec, size_t over) {
+    char p[80], q[80];
+    size_t n = 0, m = 0;
+    struct stat st;
+    if (fstatat(vault_dirfd, own_path(from, name, p, sizeof p), &st, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT ? 0 : -1;
+    uint8_t *a = own_read(p, &n), *b = own_read(own_path(to, name, q, sizeof q), &m), *o = NULL;
+    int r = -1;
+    if (!a) r = st.st_size ? -1 : 0;
+    else if (n % rec) r = 0;                              /* no list of ours */
+    else {
+        if (m % rec) m = 0;
+        o = malloc(n + m);
+        size_t at = m;
+        if (o && m) memcpy(o, b, m);
+        for (size_t i = 0; o && i < n; i += rec) {
+            size_t j = 0;
+            while (j < at && memcmp(o + j, a + i, rec)) j += rec;
+            if (j == at) { memcpy(o + at, a + i, rec); at += rec; }
+        }
+        r = !o || at > over ? -1 : at == m ? 0 : own_write(q, o, at);
+    }
+    free(a); free(b); free(o);
+    return r;
+}
+/* pn: names somebody has of the ones that wait, put right. 0; -1: all of it is where it was */
+static int carry_own(const Kd *k, const char *from, char (*pn)[80], int np) {
+    static const char *const sub[] = { "", "/kept" };
+    char p[80], q[80], dir[2][48];
+    struct stat st;
+    int n = 0, bad = 0;
+    if (fstatat(vault_dirfd, own_path(from, "", p, sizeof p), &st, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT ? 0 : -1;
+    if (FAILS("adopt")) return -1;
+    Carry *c = malloc(sizeof *c * CARRY_MAX);
+    if (!c) return -1;
+    for (int s = 0; s < 2 && !bad; s++) {
+        snprintf(p, sizeof p, "v-%.32s%s", from, sub[s]);
+        snprintf(dir[s], sizeof dir[s], "v-%.32s%s", k->id, sub[s]);
+        int fd = openat(vault_dirfd, p, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        if (fd < 0) { bad = errno != ENOENT; continue; }
+        if (mkdirat(vault_dirfd, dir[s], 0700) && errno != EEXIST) { close(fd); bad = 1; continue; }
+        DIR *d = fdopendir(fd);
+        if (!d) { close(fd); bad = 1; continue; }
+        for (struct dirent *e; !bad && (e = readdir(d));) {
+            char src[340];
+            if (e->d_name[0] == '.' || (!s && (strncmp(e->d_name, "pending", 7) || !strstr(e->d_name, ".kdbx")))) continue;
+            snprintf(src, sizeof src, "%s/%.255s", p, e->d_name);
+            if (fstatat(vault_dirfd, src, &st, AT_SYMLINK_NOFOLLOW)) { bad = 1; break; }
+            if (!S_ISREG(st.st_mode) || !st.st_size) continue;
+            bad = n == CARRY_MAX || carry_one(k, &c[n], src, dir[s], e->d_name, !s);
+            if (!bad) n++;
+        }
+        closedir(d);
+    }
+    size_t ln = 0;
+    uint8_t *l = bad ? NULL : own_read(own_path(from, "last", p, sizeof p), &ln);
+    bad = bad || (l && own_write(own_path(k->id, "last", q, sizeof q), l, ln));
+    free(l);
+    l = bad ? NULL : own_read(own_path(from, "swap", p, sizeof p), &ln);
+    if (l && fstatat(vault_dirfd, own_path(k->id, "swap", q, sizeof q), &st, AT_SYMLINK_NOFOLLOW)) bad = own_write(q, l, ln) != 0;
+    free(l);
+    bad = bad || carry_list(from, k->id, "mail", 17, 17 * 4096) || carry_list(from, k->id, "forget", 16, NOTES_MAX * 16);
+    int fd = bad ? -1 : openat(vault_dirfd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);      /* the new folder's own name */
+    if (fd >= 0) { bad = fsync(fd) != 0; close(fd); } else bad = 1;
+    if (bad) { while (n--) if (c[n].made) unlinkat(vault_dirfd, c[n].to, 0); free(c); return -1; }
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < np; j++) if (!strcmp(pn[j], c[i].from)) snprintf(pn[j], 80, "%.79s", c[i].to);
+        unlinkat(vault_dirfd, c[i].from, 0);
+    }
+    free(c);
+    static const char *const rest[] = { "forget", "mail", "last", "swap", "name" };
+    for (int i = 0; i < 5; i++) unlinkat(vault_dirfd, own_path(from, rest[i], p, sizeof p), 0);
+    return 0;
+}
+
+/* lord-server is told whose the vault in that place is. Not while something of it is still under the id it had before: that is how
+ * the next unlock finds it. 0: told */
+static int good_as(Kd *k, int apart, char (*pn)[80], int np) {
+    char p[80];
+    if (k->from[0] && carry_own(k, k->from, pn, np)) return -1;
+    if (good_id(k->id, apart)) return k->from[0] ? -1 : 0;
+    if (k->from[0]) unlinkat(vault_dirfd, own_path(k->from, "ways", p, sizeof p), 0);
+    k->from[0] = 0;
+    return 0;
+}
+static void good(Kd *k) { if (!good_as(k, k->apart, NULL, 0)) k->apart = 0; }
+
+/* where the next change that has to wait goes: a name nobody has, as what is there isn't written over */
+static int pend_free(Kd *k) {
+    for (int i = 0; i < 1000; i++) {
+        char f[32];
+        struct stat st;
+        snprintf(f, sizeof f, i ? "pending-%d.kdbx" : "pending.kdbx", i);
+        if (fstatat(vault_dirfd, own_path(k->id, f, k->pend, sizeof k->pend), &st, AT_SYMLINK_NOFOLLOW) && errno == ENOENT) return 0;
+    }
+    return -1;
+}
+
+/* The file says who it is, and ours was only given here: another computer that opened the same file saved it first. Its identity is
+ * the vault's from now on, so the one in the file never changes under that computer. The caller has seen that it is the same vault
+ * (same_vault). 0; -1: what is kept here couldn't be brought along, and nothing has changed: the file isn't taken in, what isn't
+ * saved goes on waiting under the id of before, and it is tried again. */
+static int adopt_id(Kd *k, const KdbxDoc *nd) {
+    char in[33], was[33], pend[1][80];
+    struct stat st;
+    if (k->id_in || !doc_id(nd, in)) return 0;
+    if (!strcmp(in, k->id)) { k->id_in = 1; return 0; }  /* ours, in the file: a save whose answer never came did reach it */
+    memcpy(was, k->id, 33);
+    memcpy(pend[0], k->pend, 80);
+    memcpy(k->id, in, 33);
+    if (carry_own(k, was, pend, 1)) { memcpy(k->id, was, 33); return -1; }
+    k->id_in = 1;
+    if (strcmp(pend[0], k->pend)) memcpy(k->pend, pend[0], 80);
+    else pend_free(k);
+    k->unmerged = pending_left(k->id) - !fstatat(vault_dirfd, k->pend, &st, AT_SYMLINK_NOFOLLOW);      /* the next unlock brings them in */
+    copy_write(k);
+    memcpy(k->from, was, 33);
+    good_as(k, 0, NULL, 0);                              /* if it can't be told now, it is with the next one, or when it is opened again */
+    return 0;
+}
 
 /* The version that is in the file now, and what is here that it doesn't have, together. fd is closed. 0; -1: nothing
  * changed, and k says what is the matter. */
@@ -802,16 +1198,23 @@ static int absorb(Vault *v, int fd, char *err, size_t errn) {
     k->otherkey = r && !strcmp(err, "bad-password");
     k->damaged = r && !k->otherkey;
     if (r) { snprintf(err, errn, "%s", k->otherkey ? "other-key" : "damaged"); sm_wipe(comp, sizeof comp); return -1; }
+    if (!same_vault(k, &nd)) { kdbxw_free(&nd); sm_wipe(comp, sizeof comp); snprintf(err, errn, "join-other"); return -1; }   /* another vault in our place: never merged in */
+    /* the same vault under another id (we only minted ours): take the file's. If the file has ours, it is in the file now */
+    if (adopt_id(k, &nd)) { kdbxw_free(&nd); sm_wipe(comp, sizeof comp); snprintf(err, errn, "io"); return -1; }
     snprintf(err, errn, "memory");
-    /* One that wrote over our last save without having seen it (not an old version somebody put back: that one is told): what
-     * it hadn't seen is a change of ours again, and is saved again. */
-    if (!r && !k->dirty && !k->older && !read_only(&nd)) { int st = kmap_stale(&nd, &k->d, &k->base); if (st < 0) { kdbxw_free(&nd); sm_wipe(comp, sizeof comp); return -1; } k->dirty = st; }
-    if (base_of_doc(&b, &nd)) { kdbxw_free(&nd); r = -1; }
-    else if (k->dirty && take_in(k, &nd, &k->base, &k->d, &g)) { kdbxw_free(&nd); base_free(&b); r = -1; }
-    else r = take_doc(v, &nd, comp, main, &b, k->dirty ? &g : NULL);
+    /* What it hadn't seen of our last save, and what hasn't been saved yet, goes in it, and is saved. Not in an old version somebody
+     * put back: that one is told. */
+    int join = k->dirty || (!k->older && !read_only(&nd));
+    r = base_of_doc(&b, &nd);
+    if (!r && !k->dirty && !k->older && !k->base.ext && earlier(&b, &nd, &k->d, k->base.rev)) { k->older = k->apart = 1; join = 0; }
+    if (join) k->older = 0;                              /* there were changes of ours waiting, and with them all of ours goes in */
+    if (r) kdbxw_free(&nd);
+    else if (join && take_in(k, &nd, &k->base, &k->d, &g)) { kdbxw_free(&nd); base_free(&b); r = -1; }
+    else r = take_doc(v, &nd, comp, main, &b, join ? &g : NULL);
     sm_wipe(comp, sizeof comp);
     if (r) return -1;
     k->behind = 0;
+    if (k->older && !k->ro && mail_missing(k, &k->d)) k->dirty = 1;      /* an earlier save, but the files of Mail's keys are the ones of now */
     sm_free(k->maybe);
     k->maybe = NULL;
     err[0] = 0;
@@ -858,6 +1261,7 @@ static int pending_out(Kd *k) {
 static int save_ex(Vault *v, int again) {
     Kd *k = v->k;
     char err[64] = "";
+    uint8_t sum[32];
     int was = k->waiting, merged = 0, r = -1;
     if (k->ro) return VF_EREADONLY;
     if (mail_save(k, &v->m)) return VF_EIO;
@@ -871,6 +1275,7 @@ static int save_ex(Vault *v, int again) {
         int theirs = -1;
         if (doc_write(k, k->o, &b, &n, err, sizeof err)) return !strcmp(err, "too-big") ? VF_EFORMAT : VF_ENOMEM;     /* nothing was touched */
         int h = hand("save", 0, again, b, n, &theirs, err, sizeof err);
+        if (!h) sha256(b, n, sum);
         sm_free(b);
         if (!h) r = 0;
         else if (h > 0 && !absorb(v, theirs, err, sizeof err)) merged = 1;     /* another program changed it since: both, and again */
@@ -879,10 +1284,10 @@ static int save_ex(Vault *v, int again) {
     int ret = VF_OK;
     if (!r) {
         Base b;
-        k->waiting = k->dirty = k->older = 0;
+        k->waiting = k->dirty = 0;
         k->id_in = 1;
         k->why[0] = 0;
-        if (!base_of_doc(&b, &k->d)) base_put(k, &b);    /* if not, the one before stays: more is asked, nothing is lost */
+        if (!base_of_doc(&b, &k->d)) { last_write(k, sum, b.rev); base_put(k, &b); }      /* if not, the one before stays: more is asked, nothing is lost */
         copy_write(k);
         struct stat ps;
         if (!fstatat(vault_dirfd, k->pend, &ps, AT_SYMLINK_NOFOLLOW) && in_the_file(v)) unlinkat(vault_dirfd, k->pend, 0);
@@ -927,24 +1332,10 @@ static int opens_right(const uint8_t *f, size_t n, const Opens *o, const KdbxDoc
     return ok;
 }
 
-/* the older copies that couldn't be removed, as lord-server says; and the changes kept here that nobody could ever open */
-static int pending_names(const char *id, char v[][80], int max) {
-    char dir[48];
-    snprintf(dir, sizeof dir, "v-%s", id);
-    int fd = openat(vault_dirfd, dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), n = 0;
-    DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
-    if (!d) { if (fd >= 0) close(fd); return 0; }
-    for (struct dirent *e; (e = readdir(d));) if (!strncmp(e->d_name, "pending", 7) && strlen(e->d_name) < 40 && strstr(e->d_name, ".kdbx") && n < max) snprintf(v[n++], 80, "%.34s/%.40s", dir, e->d_name);
-    closedir(d);
-    return n;
-}
-static int pending_left(const char *id) { char v[32][80]; return pending_names(id, v, 32); }
-
 /* Something is taken away. Before it is, the block of ways the vault has is noted in v-<id>/forget (16 bytes each, one per
  * removal): the copies made with any of those are to go, whatever happens in between. A note leaves only when that removal never
  * happened, or once the cleaning is confirmed; a new one is added to the ones that are still due. It is ours, in our folder:
  * nothing in a vault's file can order anything to be removed. */
-#define NOTES_MAX 64
 static void forget_path(const Kd *k, char *p, size_t n) { own_path(k->id, "forget", p, n); }
 static int notes_read(const Kd *k, uint8_t v[NOTES_MAX][16]) {
     char p[80];
@@ -1052,8 +1443,12 @@ static int change_keys(Vault *v, Opens *want, int forget, const KWKeep *p, int n
     k->o = want;
     want = NULL;
     k->stale = k->lost_ways = k->older = 0;
+    k->id_in = 1;                                        /* a key change confirmed in the file: our save, its id now the file's own */
     if (forget) forget_old(k);
     copy_write(k);
+    char rev[17];
+    sha256(b, n, sum);
+    if (kmap_rev(&k->d, rev)) last_write(k, sum, rev);
     slots_now(v);
     ready_start(k);
     err[0] = 0;
@@ -1093,28 +1488,85 @@ static int answer_room(VjB *b);
 
 /* ================= opening ================= */
 
-/* changes that were left waiting, put into nd. 1 if there were; -1: nd is half changed and is thrown away */
-static int pending_in(Kd *k, const char *name, KdbxDoc *nd, const uint8_t comp[32], KMerge *g) {
-    size_t n = 0;
-    uint8_t *b = own_read(name, &n), c[32];
-    char err[64];
-    KdbxDoc p;
+/* another version of the vault nd is, whose key may be the one of before */
+static int open_kin(Kd *k, const KdbxDoc *nd, const uint8_t comp[32], KdbxDoc *p, const uint8_t *b, size_t n, char *err, size_t errn) {
     Opens *o = NULL;
-    if (!b) return 0;
-    int r = kdbxw_open(&p, b, n, comp, err, sizeof err);
+    uint8_t c[32];
+    int r = kdbxw_open(p, b, n, comp, err, errn);
     if (r && !strcmp(err, "bad-password") && opens_read(k, nd, comp, 0, &o) >= 0) {     /* the password was changed since: the ring key knows the one before */
         KWays w;
         size_t bn = 0;
         const uint8_t *x = kdbxw_public_of(b, n, KWAYS_ITEM, &bn);
-        if (o->has_ring && x && !kways_parse(&w, x, bn) && !kways_file_key(&w, o->ring, c)) r = kdbxw_open(&p, b, n, c, err, sizeof err);
+        if (o->has_ring && x && !kways_parse(&w, x, bn) && !kways_file_key(&w, o->ring, c)) r = kdbxw_open(p, b, n, c, err, errn);
         sm_wipe(c, sizeof c);
         opens_free(o);
     }
+    return r;
+}
+
+/* It was locked, and the file isn't the last version that was seen here: what that one had and the file has never seen goes into
+ * nd. Of the versions kept here, the newest is ours, and the newest the file has seen is the one both come from. more: the ways to
+ * open ours had, if nd hadn't seen them. 1 if there was something; 0; -1: nd is half changed and is thrown away */
+static int kept_in(Kd *k, KdbxDoc *nd, const KSnap *now, const uint8_t *f, size_t fn, const uint8_t comp[32], Opens **more, KMerge *g) {
+    KdbxDoc ours;
+    KSnap last;
+    int have = 0, r = 0;
+    for (int i = 0; i < 4 && !r; i++) {
+        char j[64], rep[256], err[64];
+        int fd = -1;
+        size_t n = 0;
+        KdbxDoc p;
+        KSnap s;
+        snprintf(j, sizeof j, "{\"op\":\"read\",\"kept\":true,\"n\":%d}", i);
+        if (rpc(j, &fd, rep, sizeof rep, err, sizeof err)) break;
+        uint8_t *b = read_all(fd, &n);
+        close(fd);
+        if (!i && b && n == fn && !memcmp(b, f, n)) { free(b); return 0; }      /* the usual case: nobody touched it */
+        int bad = !b || open_kin(k, nd, comp, &p, b, n, err, sizeof err), known = bad && b && !i && last_seen(k, b, n, nd);
+        free(b);
+        if (known) return 0;
+        if (bad) { if (!i) { k->unseen = !k->older; return 0; } continue; }
+        int not = kdbxw_custom(kdbxw_meta(&p), M_VAULT) && !doc_is(&p, k->id);
+        if (not || ksnap_take(&s, &p)) { bad = not ? 0 : -1; kdbxw_free(&p); if (!i) return bad; continue; }
+        if (!i && (k->older || (!s.ext && earlier(now, nd, &p, s.rev)))) {
+            if (!k->older) k->older = k->apart = 1;      /* vplace sets apart the later one of the ones it knows */
+            mail_missing(k, &p);                         /* the keys of Mail's files, all the same: the files are here */
+            ksnap_free(&s); kdbxw_free(&p);
+            return mail_missing(k, nd);
+        }
+        int seen = kmap_seen(nd, s.rev) && (!s.ext || !s.rev[0]);
+        if (!i) { ours = p; have = 1; last = s; if (seen) break; continue; }
+        kdbxw_free(&p);
+        if (k->nring < RING && s.rev[0]) k->ring[k->nring++] = s; else ksnap_free(&s);      /* they come from the newest to the oldest */
+        if (seen) break;
+    }
+    if (!have) return 0;
+    if (!kmap_seen(nd, last.rev) && opens_read(k, &ours, comp, 0, more) < 0) r = -1;
+    r = r || take_in(k, nd, &last, &ours, g) ? -1 : g->touched || mail_missing(k, nd);
+    kdbxw_free(&ours);
+    ksnap_free(&last);
+    return r;
+}
+
+/* changes that were left waiting, put into nd. 1 if there were; -1: nd is half changed and is thrown away */
+static int pending_in(Kd *k, const char *name, KdbxDoc *nd, const uint8_t comp[32], KMerge *g) {
+    size_t n = 0;
+    uint8_t *b = own_read(name, &n);
+    char err[64];
+    KdbxDoc p;
+    if (!b) return 0;
+    int r = open_kin(k, nd, comp, &p, b, n, err, sizeof err);
     free(b);
     if (r) return 0;
-    if (!seq(kdbxw_custom(kdbxw_meta(&p), M_VAULT), k->id)) { kdbxw_free(&p); return 0; }      /* another vault's, whatever folder it is in */
+    if (!doc_is(&p, k->id)) {                            /* another id: ours only if the same vault */
+        uint8_t rp[16], rn[16];
+        root_of(&p, rp);
+        root_of(nd, rn);
+        if (memcmp(rp, rn, 16)) { kdbxw_free(&p); return 0; }      /* truly another vault's, whatever folder it is in */
+    }
     KSnap s;
     memset(&s, 0, sizeof s);
+    mail_missing(k, &p);                                 /* the keys of Mail's files it has, too */
     char *t = sm_strdup(kdbxw_custom(kdbxw_meta(&p), M_BASE));
     int based = t && !ksnap_parse(&s, t);
     sm_free(t);
@@ -1135,6 +1587,7 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
     Opens *o = NULL;
     VModel m;
     char wid[33];
+    uint8_t sum[32];
     if (!b) { snprintf(err, errn, "io"); return -1; }
     where_vault(wid);
     ways_of_file(armed == VA_OPEN ? "" : wid, b, n, &w, &saved_main);
@@ -1147,20 +1600,35 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
     Kd *k = kd_new();
     r = !k || base_of_doc(&base, &nd);
     /* who it is: what it says; or, if it never said, what it was given here the last time, for the file in that same place */
+    char oldid[33] = "";
     if (!r) {
-        const char *in = kdbxw_custom(kdbxw_meta(&nd), M_VAULT);
         uint8_t rt[16], x[16];
         Copy cp;
         KWays none;
         root_of(&nd, rt);
-        if (in && strlen(in) == 32 && !vault_hex(in, x, 16)) { for (int i = 0; i < 16; i++) snprintf(k->id + 2 * i, 3, "%02x", x[i]); k->id_in = 1; }
+        if (doc_id(&nd, k->id)) {
+            k->id_in = 1;
+            /* the place had an id it minted here for this same file (another computer saved it with one of its own): what was
+             * left waiting under that minted id is this vault's too (its root is ours), and must not be orphaned. Only for the
+             * file in this place, as its neighbours are: not when opening another (VA_OPEN) or peeking a copy (VA_COPY). */
+            if (armed != VA_OPEN && armed != VA_COPY && wid[0] && strcmp(wid, k->id) && (copy_read(wid, &none, &cp), cp.have) && !cp.id_in && !memcmp(cp.root, rt, 16)) memcpy(oldid, wid, 33);
+        }
         else if (armed != VA_OPEN && wid[0] && (copy_read(wid, &none, &cp), cp.have) && !cp.id_in && !memcmp(cp.root, rt, 16)) memcpy(k->id, wid, 33);
         else if (vc_random(x, 16)) r = -1;
         else hexs(x, 16, k->id);
     }
     /* what was left waiting of this vault, one or several: each goes in, or stays where it is and it is said */
     char pn[32][80];
-    int np = !r && armed != VA_COPY ? pending_names(k->id, pn, 32) : 0, all = np;
+    int np = !r && armed != VA_COPY ? pending_names(k->id, pn, 32) : 0;
+    if (oldid[0] && np < 32) np += pending_names(oldid, pn + np, 32 - np);   /* also what waited under the id this place minted before */
+    int all = np, kept = 0;
+    KMerge told;
+    Opens *mine = NULL;
+    memset(&told, 0, sizeof told);
+    /* an old version somebody put back is told, not undone; and the ones kept here are of the vault of now, not of another being opened */
+    int look = !r && armed != VA_COPY && armed != VA_OPEN && !strcmp(wid, k->id) && !read_only(&nd);
+    if (look) k->older = older;
+    if (look && (kept = kept_in(k, &nd, &base, b, n, comp, &mine, &told)) < 0) r = -1;
     for (int i = 0; i < np && !r; i++) {
         KMerge one;
         memset(&one, 0, sizeof one);
@@ -1168,23 +1636,27 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
         if (in < 0) {                                    /* half in: the file as it is, and all of them wait for another time */
             kdbxw_free(&nd);
             pend = -1;                                   /* none of them is in it, the ones before this one neither */
-            k->ncf = 0;
             if (kdbxw_open(&nd, b, n, comp, err, errn)) { memset(&nd, 0, sizeof nd); r = -1; }
+            kmerge_free(&told);
+            while (k->nring) ksnap_free(&k->ring[--k->nring]);
+            if (!r && look && (kept = kept_in(k, &nd, &base, b, n, comp, &mine, &told)) < 0) r = -1;
         }
-        if (in > 0) { pend = 1; conflicts_add(k, &one); all--; } else if (pend >= 0) pn[i][0] = 0;
+        if (in > 0) {
+            for (int q = 0; q < one.n; q++) { KConflict *nv = sm_realloc(told.v, sizeof *nv * (size_t)(told.n + 1)); if (nv) { told.v = nv; nv[told.n++] = one.v[q]; } }
+            kmerge_free(&one);
+            pend = 1;
+            all--;
+        } else if (pend >= 0) pn[i][0] = 0;
     }
     if (k) k->unmerged = pend < 0 ? np : all;
-    if (!r) for (int i = 0;; i++) {                      /* a name nobody has: what is there isn't written over */
-        char f[32];
-        struct stat ps;
-        snprintf(f, sizeof f, i ? "pending-%d.kdbx" : "pending.kdbx", i);
-        if (fstatat(vault_dirfd, own_path(k->id, f, k->pend, sizeof k->pend), &ps, AT_SYMLINK_NOFOLLOW) && errno == ENOENT) break;
-        if (i > 200) { r = -1; break; }
-    }
+    if (!r && pend_free(k)) r = -1;
+    sha256(b, n, sum);
     free(b);
     if (!r && armed == VA_OPEN && arm->names) kmap_names(&nd, arm->names);
     if (!r && (fl = opens_read(k, &nd, comp, main >= 0 ? main : saved_main, &o)) < 0) r = -1;
     sm_wipe(comp, sizeof comp);
+    if (!r && mine && !(fl & (OR_STALE | OR_LOST)) && ways_join(o, mine)) kept = 1;
+    opens_free(mine);
     if (!r && model_of(k, &nd, &m)) r = -1;
     if (!r && armed == VA_OPEN) {                        /* it opens: it is the vault from now on */
         char rep[256];
@@ -1193,14 +1665,17 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
         r = rpc_to("use", arm->to, more, NULL, rep, sizeof rep, err, errn);
         if (r) vm_free(&m);
     }
-    if (r) { kdbxw_free(&nd); if (k) base_free(&base); opens_free(o); kd_free(k); return -1; }
+    if (r) { kmerge_free(&told); kdbxw_free(&nd); if (k) base_free(&base); opens_free(o); kd_free(k); return -1; }
     k->d = nd;
     opens_free(k->o);
     k->o = o;
     base_put(k, &base);
     k->stale = (fl & OR_STALE) != 0;
     k->lost_ways = (fl & OR_LOST) != 0;
-    k->older = older;
+    int apart = k->unseen || k->apart;
+    k->apart = 0;
+    k->older |= older;
+    conflicts_now(k, &told);
     k->why_ro = armed == VA_COPY ? "copy" : read_only(&k->d);
     k->ro = k->why_ro != NULL;
     v->gen++;
@@ -1213,12 +1688,18 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
     autolock_of(v, &v->m);
     slots_now(v);
     if (armed != VA_COPY) {
-        good(k);
-        if (!k->ro && forget_due(k)) forget_old(k);
+        /* Our last version was written over and has just been put back: until that is in the file, the newest copy kept is still
+         * that one, not the one that wrote over it. If the power goes now, the next time finds the same and does the same */
+        int late = kept > 0 && !apart && !k->older;
+        memcpy(k->from, oldid, 33);                      /* and the rest that is kept under that id comes too, before anybody is told */
+        if (!late) { good_as(k, apart, pn, np); if (!k->base.ext) last_write(k, sum, k->base.rev); }
+        if (!late && !k->ro && forget_due(k)) forget_old(k);
+        if (kept > 0 && pend <= 0) { k->dirty = 1; kd_save(v); }
         if (pend > 0) {                                  /* if it can't be saved now it goes on waiting, and it is shown */
             k->dirty = k->waiting = 1;
             if (kd_save(v) == VF_OK && !k->waiting && in_the_file(v)) for (int i = 0; i < np; i++) if (pn[i][0]) unlinkat(vault_dirfd, pn[i], 0);
         }
+        if (late && !k->waiting) { good_as(k, 0, pn, np); if (!k->ro && forget_due(k)) forget_old(k); }
         if (!k->ro) copy_write(k);
         if (k->lost_ways && !k->waiting) renew(v);       /* if not now, the next time it opens */
         if (k->stale && main >= 0) k->proved = mono();   /* they have just typed the file's new password */
@@ -1304,9 +1785,10 @@ void kd_place_event(const char *op, const char *state) {
         return;
     }
     if (!k->ro && forget_due(k)) forget_old(k);          /* it couldn't be done, or known, before */
+    if (k->older) good(k);                               /* first: the later one is set apart before anything is saved over this one */
     if (k->waiting || k->dirty) kd_save(v);
     else {
-        good(k);
+        if (!k->older) good(k);
         if (!k->ro) copy_write(k);
         renew(v);
         if (!k->th_on) ready_start(k);
@@ -1551,7 +2033,7 @@ void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, cons
     return;
 fail:
     if (made) { char e2[64]; rpc_to("undo", arm->to, NULL, NULL, rep, sizeof rep, e2, sizeof e2); }
-    if (k && k->mailid[0]) { char name[64]; mail_name(k, name, sizeof name); unlinkat(vault_dirfd, name, 0); strcat(name, ".bak"); unlinkat(vault_dirfd, name, 0); }
+    for (int i = 0; k && i < k->nmf; i++) { char name[64]; mail_name(&k->mf[i], name, sizeof name); unlinkat(vault_dirfd, name, 0); strcat(name, ".bak"); unlinkat(vault_dirfd, name, 0); }
     if (fido && arm->ng) arm->ng--;
     sm_free(b);
     sm_free(g);
@@ -1854,6 +2336,84 @@ static void op_move(Chan *c, uint32_t id, Vault *v, unsigned to, int leave) {
     vault_event("place", V_MAIN);
 }
 
+/* later: the version set apart here, that was the last one when an earlier one was put back.
+ * Or another copy of this vault, that the person chose (a sync service leaves one when two computers save at once): what it has and
+ * the file doesn't goes in the file. The copy is only read, and stays where it is. */
+static void op_join(Chan *c, uint32_t id, Vault *v, unsigned to, int later) {
+    Kd *k = v->k;
+    char rep[512], err[64] = "io";
+    int fd = -1, main = k->o->main;
+    size_t n = 0;
+    KdbxDoc nd, p;
+    Base b;
+    KMerge g;
+    uint8_t comp[32];
+    if (k->ro || k->waiting || (k->stale && !later)) { reply_err(c, id, k->ro ? "read-only" : k->waiting ? "waiting" : "ways-renew"); return; }
+    if (k->dirty || v->m.dirty || k->behind) { int r = kd_save(v); if (r != VF_OK || k->waiting) { reply_err(c, id, r != VF_OK ? vf_strerror(r) : "waiting"); return; } }
+    if (later ? rpc("{\"op\":\"read\",\"kept\":true,\"later\":true}", &fd, rep, sizeof rep, err, sizeof err) : rpc_to("check", to, NULL, &fd, rep, sizeof rep, err, sizeof err)) { reply_err(c, id, err); return; }
+    uint8_t *f = read_all(fd, &n);
+    close(fd);
+    memcpy(comp, k->o->comp, 32);
+    int r = f ? open_kin(k, &k->d, comp, &p, f, n, err, sizeof err) : -1;
+    free(f);
+    if (r) { sm_wipe(comp, sizeof comp); reply_err(c, id, !f ? "io" : !strcmp(err, "bad-password") ? "join-key" : code(err)); return; }
+    if (!doc_is(&p, k->id)) { kdbxw_free(&p); sm_wipe(comp, sizeof comp); reply_err(c, id, "join-other"); return; }
+    /* into the file as it is on the disk; an external write since our save (or a credential rotation) is caught here, not lost.
+     * behind until that version is taken in: any failure then forces refresh()/absorb() before the next save, as absorb does. */
+    k->behind = 1;
+    r = rpc("{\"op\":\"read\"}", &fd, rep, sizeof rep, err, sizeof err);
+    f = r ? NULL : read_all(fd, &n);
+    if (!r) close(fd);
+    snprintf(err, sizeof err, "%s", r ? "io" : "changed-now");
+    r = !f || kdbxw_open(&nd, f, n, comp, rep, sizeof rep) ? -1 : 0;
+    free(f);
+    if (!r && !same_vault(k, &nd)) { kdbxw_free(&nd); snprintf(err, sizeof err, "join-other"); r = -1; }   /* another vault in our place */
+    if (!r && adopt_id(k, &nd)) { kdbxw_free(&nd); snprintf(err, sizeof err, "io"); r = -1; }      /* the same vault under another id (we only minted ours): take the file's */
+    if (!r && base_of_doc(&b, &nd)) { kdbxw_free(&nd); r = -1; }
+    /* the fast join below only adds what the copy has, trusting the file to hold everything in our document. When our document
+     * is a clean save (its mark not past, !base.ext), the file holding that mark (kmap_seen) is enough: it descends from the
+     * save, whatever a program changed on top, which the join keeps. When our document is already past its mark (base.ext: a
+     * foreign version taken in but not re-saved), the mark doesn't prove the file still has all of it -- a sibling from the same
+     * save could be missing some -- so the file must be exactly our document (same snapshot; a file LordOS never saved has no mark at
+     * all, and this is the only way for it). Otherwise fold it in first through
+     * the usual change path (a three-way merge that loses nothing), and let the copy go in on the next press. */
+    if (!r && !(k->base.v && (snap_same(&b, &k->base) || (!k->base.ext && k->base.rev[0] && kmap_seen(&nd, k->base.rev))))) { kdbxw_free(&nd); base_free(&b); snprintf(err, sizeof err, "changed-now"); r = -1; }
+    KSnap seen[RING + 1];
+    int ns = 0;
+    if (!r) seen[ns++] = b;
+    if (!r && k->base.v) seen[ns++] = k->base;
+    for (int i = 0; !r && i < k->nring && ns < RING + 1; i++) seen[ns++] = k->ring[i];
+    if (!r && (FAILS("join") || kmap_join(&nd, &p, seen, ns, now_s(), &g))) { kdbxw_free(&nd); base_free(&b); snprintf(err, sizeof err, "memory"); r = -1; }
+    int some = 0, ask = 0;
+    if (!r) mail_missing(k, &p);                         /* the keys of Mail's files it has, too */
+    kdbxw_free(&p);
+    if (!r) {
+        ask = g.n;
+        r = take_doc(v, &nd, comp, main, &b, &g);
+        if (r) snprintf(err, sizeof err, "memory");
+        else { k->behind = 0; if ((some = k->dirty)) { r = kd_save(v) == VF_OK ? 0 : -1; if (r) snprintf(err, sizeof err, "not-saved"); } }
+    }
+    sm_wipe(comp, sizeof comp);
+    if (r) {
+        /* fold in what the file now holds, exactly as a change noticed while open does (older set apart first, saved, copies
+         * written, ways renewed). If it can't be read as ours (other key, damaged, another vault), that is surfaced there and
+         * behind stays until the next save takes it in. Then the copy can be joined with another press. */
+        if (k->behind) kd_place_event("place-changed", "");
+        reply_err(c, id, err);
+        return;
+    }
+    if (later) k->older = k->unseen = 0;
+    VjB o;
+    vb_init(&o);
+    vb_open(&o, '{');
+    vb_kb(&o, "ok", 1);
+    if (!some) vb_kb(&o, "nothing", 1);
+    vb_ki(&o, "ask", ask);
+    vb_close(&o, '}');
+    reply(c, id, &o);
+    if (some) vault_event("changed", V_MAIN);
+}
+
 /* {"op":"prepare","what":…,"to":n,…}: nothing is done; it answers what a conversion would find */
 static void op_prepare(Chan *c, uint32_t id, const Vj *j, Vault *v) {
     static const char *const w[] = { "", "create", "convert", "open", "copy", "back", "change", "rekey", "prove" };
@@ -1922,11 +2482,12 @@ static void rekey(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
     if (r) { reply_err(c, id, err); return; }
     /* the file opens with the key it had: nothing to type again, and it isn't a way to prove who is there */
     if (vc_equal(comp, k->o->comp, 32)) { kdbxw_free(&nd); sm_wipe(comp, sizeof comp); va_disarm(); reply_err(c, id, "changed-now"); return; }
-    const char *in = kdbxw_custom(kdbxw_meta(&nd), M_VAULT);
-    int shown = in && !strcmp(in, k->id) && proves(&w, type, f, comp);       /* this vault, with its new password or a way that isn't of this session */
+    if (!same_vault(k, &nd)) { kdbxw_free(&nd); sm_wipe(comp, sizeof comp); va_disarm(); reply_err(c, id, "join-other"); return; }   /* a different vault that opens with the typed key: never merged in */
+    int shown = doc_is(&nd, k->id) && proves(&w, type, f, comp);       /* this vault, with its new password or a way that isn't of this session */
+    if (adopt_id(k, &nd)) { kdbxw_free(&nd); sm_wipe(comp, sizeof comp); reply_err(c, id, "io"); return; }      /* the same vault under another id (we only minted ours): take the file's */
     if (base_of_doc(&base, &nd)) { kdbxw_free(&nd); r = -1; }
-    else if (k->dirty && take_in(k, &nd, &k->base, &k->d, &g)) { kdbxw_free(&nd); base_free(&base); r = -1; }
-    else r = take_doc(v, &nd, comp, main >= 0 ? main : k->o->main, &base, k->dirty ? &g : NULL);
+    else if (take_in(k, &nd, &k->base, &k->d, &g)) { kdbxw_free(&nd); base_free(&base); r = -1; }
+    else r = take_doc(v, &nd, comp, main >= 0 ? main : k->o->main, &base, &g);
     sm_wipe(comp, sizeof comp);
     if (r) { reply_err(c, id, "memory"); return; }       /* all as it was */
     k->otherkey = k->damaged = k->behind = 0;
@@ -1973,7 +2534,7 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
     Kd *k = v->k;
     if (v != &vaults[V_MAIN]) return 0;
     if (!strcmp(op, "prepare")) { op_prepare(c, id, j, v); return 1; }
-    static const char *const mine[] = { "place-move", "place-back", "old-delete", "merge-list", "merge-choose", "place-again", "vault-kdf", "place-accept", "recovery-seen", NULL };
+    static const char *const mine[] = { "place-move", "place-join", "place-back", "old-delete", "merge-list", "merge-choose", "place-again", "vault-kdf", "place-accept", "recovery-seen", NULL };
     int m = 0;
     for (int i = 0; mine[i]; i++) m |= !strcmp(op, mine[i]);
     if (!m) return 0;
@@ -1985,6 +2546,7 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
         if (rpc("{\"op\":\"old-delete\"}", NULL, rep, sizeof rep, err, sizeof err)) reply_err(c, id, err); else reply_ok(c, id);
     } else if (!k) reply_err(c, id, "no-place");
     else if (!strcmp(op, "place-back")) op_back(c, id, v);
+    else if (!strcmp(op, "place-join")) op_join(c, id, v, t, vj_getb(j, 0, "later", 0));
     else if (!strcmp(op, "place-again")) {               /* the file was deleted while it was open: the person says to write it again */
         int r = save_ex(v, 1);
         if (r != VF_OK || k->waiting) reply_err(c, id, r != VF_OK ? vf_strerror(r) : k->why); else reply_ok(c, id);
@@ -2030,30 +2592,41 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
             vb_open(&b, '{');
             vb_ks(&b, "id", h);
             vb_ks(&b, "kind", kn[k->cf[i].kind]);
-            vb_kb(&b, "mine", k->cf[i].mine);
+            hexs(k->cf[i].other, 16, h);
+            vb_ks(&b, "which", h);
+            if (k->cf[i].mine >= 0) vb_kb(&b, "mine", k->cf[i].mine);
+            char *past = k->cf[i].kind == KC_BOTH ? kmap_past(&k->d, k->cf[i].id, k->cf[i].other) : NULL;
+            if (past) { vb_key(&b, "past"); vb_raw(&b, past); }
+            sm_free(past);
             vb_close(&b, '}');
         }
         vb_close(&b, ']');
         vb_close(&b, '}');
         reply(c, id, &b);
-    } else {                                             /* merge-choose {id, other}: the other version, or the other's deletion */
+    } else {                                             /* merge-choose {id, which, other}: the other version, or the other's deletion */
         char h[40] = "";
-        uint8_t u[16];
+        char w[40] = "";
+        uint8_t u[16], wh[16];
         int at = -1, r = VF_OK;
+        vj_getsbuf(j, 0, "which", w, sizeof w);
+        int one = w[0] && !vault_hex(w, wh, 16);
         vj_getsbuf(j, 0, "id", h, sizeof h);
-        if (!vault_hex(h, u, 16)) for (int i = 0; i < k->ncf; i++) if (!memcmp(k->cf[i].id, u, 16)) at = i;
+        if (!vault_hex(h, u, 16)) for (int i = k->ncf - 1; i >= 0; i--) if (!memcmp(k->cf[i].id, u, 16) && (!one || !memcmp(k->cf[i].other, wh, 16))) at = i;
         if (at < 0) { reply_err(c, id, "not-found"); return 1; }
-        int kind = k->cf[at].kind, other = vj_getb(j, 0, "other", 0);
+        const KConflict asked = k->cf[at];
+        int kind = asked.kind, other = vj_getb(j, 0, "other", 0);
+        uint8_t which[16], cur[16];
+        memcpy(which, asked.other, 16);
         if (other && k->ro) { reply_err(c, id, "read-only"); return 1; }
         if (other && kind == KC_BOTH) {
             VModel m2;
-            if (kmap_swap(&k->d, u, now_s())) r = VF_ENOMEM;
-            else if (model_of(k, &k->d, &m2)) { kmap_swap(&k->d, u, now_s()); r = VF_ENOMEM; }      /* back: the view is still the one of before */
+            if (kmap_swap(&k->d, u, which, now_s(), cur)) r = VF_ENOMEM;
+            else if (model_of(k, &k->d, &m2)) { kmap_swap(&k->d, u, cur, now_s(), NULL); r = VF_ENOMEM; }      /* back: the view is still the one of before */
             else { vm_free(&v->m); v->m = m2; }
         } else if (other) { VEntry *e = vm_find(&v->m, h); if (e) { e->trash = e->modified = now_s(); v->m.dirty = 1; } }
-        if (r == VF_OK && other) r = kd_save(v);
+        if (r == VF_OK && !k->ro) { r = kmap_conflict_done(&k->d, &asked) ? VF_ENOMEM : kd_save(v); }      /* decided: in the file, for the other computers too */
         if (r != VF_OK) { reply_err(c, id, vf_strerror(r)); return 1; }
-        for (at = 0; at < k->ncf && memcmp(k->cf[at].id, u, 16); at++) {}      /* the save may have merged, and moved it */
+        for (at = 0; at < k->ncf && !kmap_conflict_is(&k->cf[at], &asked); at++) {}      /* the save may have merged, and moved it */
         if (at < k->ncf) { memmove(k->cf + at, k->cf + at + 1, sizeof *k->cf * (size_t)(k->ncf - at - 1)); k->ncf--; }
         reply_ok(c, id);
         vault_event("changed", V_MAIN);
@@ -2110,6 +2683,8 @@ void kd_status(VjB *b, Vault *v) {
     if (k->stale) { vb_kb(b, "waysStale", 1); vb_kb(b, "proved", kd_proved(v)); }
     if (k->o->rec_new) vb_kb(b, "recoveryNew", 1);
     if (k->mail_bad) vb_kb(b, "mailkeysBad", 1);
+    if (k->mail_lost) vb_kb(b, "mailkeysLost", 1);
+    if (k->unseen) vb_kb(b, "unseen", 1);
     if (k->d.notes & KDBXW_WAS_V3) vb_kb(b, "wasV3", 1);
     if (k->ncf) vb_ki(b, "conflicts", k->ncf);
     vb_key(b, "kdf");
