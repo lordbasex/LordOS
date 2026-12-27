@@ -516,15 +516,23 @@ int fsops_vault_cover(const char *h, char out[2][4096]) {
     return n;
 }
 
+/* lord-server's own secrets that no lord.fs operation may reach, read or copy: the X cookie (xauth.h), the Passwords vault
+ * (fsops_vault), Hands' action log and grant where it really is (hands_real) and where it lexically lives
+ * (~/.local/state/lordos/hands), and the Japanese input method's learned words (imelearn.h). The vault was already refused
+ * for both reading and copying; this is the one gate both paths share so the X cookie, Hands and the IME get the same parity. */
+int fsops_secret(const char *real) {
+    if (family_match(real, PFILE(FSOPS_PF_XAUTH))) return 1;       /* the X cookie (xauth.h) */
+    if (fsops_vault(real)) return 1;
+    if (hands_real[0] && fsprotect_under(real, hands_real)) return 1;
+    { char hl[PATH_MAX + 64]; pathf(hl, sizeof hl, "%s%s", home, "/.local/state/lordos/hands"); if (home[0] && fsprotect_under(real, hl)) return 1; }
+    for (int i = 0; i < 2 && home[0]; i++) { char l[PATH_MAX + 64], at[PATH_MAX]; pathf(l, sizeof l, "%s/.local/share/lordos/ime/learned%s", home, i ? ".tmp" : ""); if (fsprotect_resolve(l, at, sizeof at) || fsprotect_under(real, at)) return 1; }
+    return 0;
+}
+
 int fsops_readable(const char *real) {
-    if (family_match(real, PFILE(FSOPS_PF_XAUTH))) return 0;       /* the X cookie (xauth.h) */
-    if (fsops_vault(real)) return 0;
-    if (hands_real[0] && fsprotect_under(real, hands_real)) return 0;
-    /* Hands' action log (hands/handslog.h): the person reads it in Settings → AI → Hands, a page no agent reaches; never
-     * through lord.fs (Files, the editor), where an agent's hands could */
-    { char hl[PATH_MAX + 64]; pathf(hl, sizeof hl, "%s%s", home, "/.local/state/lordos/hands"); if (home[0] && fsprotect_under(real, hl)) return 0; }
-    /* the words chosen in the Japanese input method (imelearn.h) are lord-server's alone too */
-    for (int i = 0; i < 2 && home[0]; i++) { char l[PATH_MAX + 64], at[PATH_MAX]; pathf(l, sizeof l, "%s/.local/share/lordos/ime/learned%s", home, i ? ".tmp" : ""); if (fsprotect_resolve(l, at, sizeof at) || fsprotect_under(real, at)) return 0; }
+    /* the X cookie (xauth.h), the vault, Hands' action log and grant (hands/handslog.h; the person reads it in Settings → AI →
+     * Hands, a page no agent reaches, never through lord.fs) and the Japanese input method's learned words: lord-server's alone */
+    if (fsops_secret(real)) return 0;
     if (fsops_allowed(real)) return 1;
     if (real[0] != '/') return 0;
     static const char *const pseudo[] = { "/proc", "/sys", "/dev", "/run", NULL };
@@ -836,7 +844,7 @@ static void walk_total(const char *p, FsJob *j, int depth) {
     struct stat st;
     if (depth > 64 || cancelled(j) || j->error[0] || lstat(p, &st)) return;
     if (S_ISREG(st.st_mode)) {
-        if (fsops_vault(p)) return;                  /* not copied (copy_tree) */
+        if (fsops_secret(p)) return;                 /* not copied (copy_tree) */
         if (j->fat32 && (uint64_t)st.st_size > FAT32_MAX) {
             const char *b = strrchr(p, '/');
             lerr_set(j->error, sizeof j->error, "fs.fat32TooLarge", "name", b ? b + 1 : p, "size", lerr_int((long long)st.st_size), NULL);
@@ -1208,7 +1216,7 @@ static int copy_tree(const char *s, const char *d, FsJob *j, Pool *p, int depth)
         __atomic_fetch_add(&j->files, 1, __ATOMIC_RELAXED);
         return symlink(t, d);
     }
-    if (fsops_vault(s)) { __atomic_fetch_add(&j->left_out, 1, __ATOMIC_RELAXED); return 0; }     /* the rest is copied, and it is said at the end */
+    if (fsops_secret(s)) { __atomic_fetch_add(&j->left_out, 1, __ATOMIC_RELAXED); return 0; }     /* the rest is copied, and it is said at the end */
     if (S_ISREG(st.st_mode)) {
         __atomic_fetch_add(&j->files, 1, __ATOMIC_RELAXED);
         if (depth > 0 && (uint64_t)st.st_size <= POOL_SMALL) {
@@ -1349,7 +1357,7 @@ static void *job_main(void *arg) {
         into = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
         if (into < 0) blind = errno ? errno : EIO;       /* the flush couldn't be asked for: nothing is moved */
     }
-    int r = blind ? (errno = blind, -1) : fsops_vault(j->src) ? (errno = EPERM, -1) : copy_tree(j->src, j->dst, j, &pool, 0);
+    int r = blind ? (errno = blind, -1) : fsops_secret(j->src) ? (errno = EPERM, -1) : copy_tree(j->src, j->dst, j, &pool, 0);
     pool_stop = NULL;
     int e = pool_finish(&pool, r ? (errno ? errno : EIO) : 0);   /* every worker joined before anything is removed */
     int unflushed = 0;
@@ -1367,9 +1375,9 @@ static void *job_main(void *arg) {
         }
         j->failed = 1;
     } else if (__atomic_load_n(&j->left_out, __ATOMIC_RELAXED)) {
-        /* everything else is there, and stays. A move (the vault was put there while it went on) removes nothing: the
-         * vault is among what it would remove */
-        seterr(j->error, sizeof j->error, "fs.vaultLeftOut");
+        /* everything else is there, and stays. A protected secret (fsops_secret: the X cookie, the vault, Hands' state, the
+         * IME's learned words) was left out; a move removes nothing, since the secret is among what it would remove */
+        seterr(j->error, sizeof j->error, "fs.protectedLeftOut");
         j->failed = 1;
     } else if (j->move && rm_tree_patient(j->src)) {
         lerr_set(j->error, sizeof j->error, "fs.moveRemoveFailed", "errno", lerr_errno(errno), NULL);
@@ -2478,7 +2486,7 @@ int fsops_resolve_stat(const char *path, char *target, size_t n, int *down) {
  * too, so a copy never walks into a mount below it that reading leaves out (/proc, /run). -1 refused. */
 int fsops_resolve_copy_source(const char *path, char *out, size_t n, int *down) {
     int r = fsops_resolve_target(path, out, n, NULL, 0, down);
-    if (r != -1 && fsops_vault(out)) { out[0] = 0; return -3; }
+    if (r != -1 && fsops_secret(out)) { out[0] = 0; return -3; }
     if (r != -1 || (down && *down)) return r;
     struct stat st;
     if (fsops_resolve_stat(path, out, n, down) != 1 || lstat(out, &st) || !S_ISREG(st.st_mode)) return -1;

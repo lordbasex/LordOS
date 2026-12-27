@@ -1109,7 +1109,7 @@
   "android.leftovers": "Todavía no se pudieron quitar los datos de Android que dejó una cuenta anterior con el mismo número; Android queda apagado hasta entonces",
   "android.microgUnavailable": "microG todavía no se puede instalar en este LordOS",
   "android.microgGapps": "microG no se puede usar mientras Google Play está instalado en Android",
-  "fs.vaultLeftOut": "La carpeta se copió sin tu bóveda de Contraseñas. Para hacer una copia de la bóveda, usá Exportar en Contraseñas.",
+  "fs.protectedLeftOut": "La carpeta se copió, pero algunos archivos protegidos que contenía no se copiaron.",
   "vm.shareVault": "Esa carpeta tiene tu bóveda de Contraseñas. Una máquina no puede verla: compartí una carpeta sin ella.",
   "apps.vaultFolder": "Eso está en la carpeta de tu bóveda de Contraseñas, que las apps Flatpak no pueden usar: no se abrió",
   "fileshare.otherSamba": "Esta computadora ya usa Samba por su cuenta, o algo más ocupa el puerto 445. LordOS lo deja como está.",
