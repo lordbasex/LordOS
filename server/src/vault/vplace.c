@@ -439,13 +439,24 @@ static DIR *kept_open(const Where *w, int make) {
     return d;
 }
 
-/* the newest one: its descriptor, or -1 */
-static int kept_newest(const Where *w) {
+/* the newest one (at 0), or the one before it (1)…: its descriptor, or -1 */
+static int kept_at(const Where *w, int at) {
     static char v[KEPT_LIST][280];
     DIR *d = kept_open(w, 0);
-    int n = kept_list(d, v), fd = n ? open_file(dirfd(d), v[n - 1]) : -1;
+    int n = kept_list(d, v), fd = at >= 0 && at < n ? open_file(dirfd(d), v[n - 1 - at]) : -1;
     if (d) closedir(d);
     return fd;
+}
+static int kept_newest(const Where *w) { return kept_at(w, 0); }
+
+/* The newest one stays until the person takes it out, apart from the last ones: it may be nowhere else ("later-…") */
+static void kept_apart(const Where *w) {
+    static char v[KEPT_LIST][280];
+    DIR *d = kept_open(w, 0);
+    int n = kept_list(d, v);
+    char p[300];
+    if (n) { snprintf(p, sizeof p, "later-%.280s", v[n - 1]); syscall(SYS_renameat2, dirfd(d), v[n - 1], dirfd(d), p, RENAME_NOREPLACE); }
+    if (d) closedir(d);
 }
 
 /* the version that was the last one when an older one was put back in its place */
@@ -554,7 +565,7 @@ static int swap_note(const Where *w, const uint8_t now[32], const uint8_t was[32
         int f = openat(fd, ".swap", O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
         bad = f < 0 || write_all(f, t, strlen(t)) || fsync(f);
         if (f >= 0) close(f);
-        bad = bad || renameat(fd, ".swap", fd, "swap");
+        bad = bad || renameat(fd, ".swap", fd, "swap") || fsync(fd);      /* before the swap it speaks of */
     }
     close(fd);
     return bad ? -1 : 0;
@@ -646,6 +657,12 @@ static int write_tmp(int dfd, const char *tmp, size_t size, const char **why) {
 }
 
 /* a version found where we were going to write: is it the one lord-vault knows? */
+static int same_file(int a, int fd) {                      /* a is closed */
+    uint8_t x[32], y[32];
+    int r = a >= 0 && !sha_fd(a, x) && !sha_fd(fd, y) && !memcmp(x, y, 32);
+    if (a >= 0) close(a);
+    return r;
+}
 static int known(int fd) { uint8_t h[32]; return have_seen && !sha_fd(fd, h) && !memcmp(h, seen, 32); }
 
 /* Saves over the vault. 0; 1 changed by another program (*theirs: its bytes); -1 *why. again: the person said to put it
@@ -861,7 +878,7 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         const Where *w = json_get(d->root, "old") ? &R.old : &R.now;
         int dfd = -1, fd = -1, older = 0;
         if (json_get(d->root, "kept")) {                     /* the last copy: its disk isn't there, or the file is damaged */
-            fd = !w->path[0] ? -1 : json_get(d->root, "later") ? kept_later(w) : kept_newest(w);
+            fd = !w->path[0] ? -1 : json_get(d->root, "later") ? kept_later(w) : kept_at(w, (int)num(d, "n"));
             *outfd = fd;
             if (fd < 0) answer(rep, rn, "missing"); else snprintf(rep, rn, "{\"ok\":true,\"kind\":\"%s\"}", w->kind);
             return;
@@ -890,7 +907,7 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         const char *id = str(d, "vault");
         int fresh = R.now.path[0] ? vault_is(&R.now, id) : -1;
         if (fresh > 0 && record_write()) fresh = -1;
-        if (fresh >= 0 && fd >= 0 && known(fd)) { kept_older(&R.now, seen, 1); keep(&R.now, fd); }
+        if (fresh >= 0 && fd >= 0 && known(fd)) { if (json_get(d->root, "apart") && !same_file(kept_newest(&R.now), fd)) kept_apart(&R.now); kept_older(&R.now, seen, 1); keep(&R.now, fd); }
         if (fd >= 0) close(fd);
         if (dfd >= 0) close(dfd);
         answer(rep, rn, fresh < 0 ? "io" : NULL);

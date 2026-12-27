@@ -175,12 +175,11 @@ static void one(const uint8_t *p, size_t n) {
     hostile(&t, &in, (int)(k >> 4));
     person(&o, &in, (int)(how >> 3 & 7));
     if (how & 64) hostile(&o, &in, 6);
-    kmap_stale(&t, &o, s.v ? &s : NULL);
-    NEED(!kmap_merge(&t, &o, s.v ? &s : NULL, NOW + 3, &r));
+    NEED(!kmap_merge(&t, &o, s.v ? &s : NULL, NULL, 0, NOW + 3, &r));
     merges++;
     conflicts += (unsigned)r.n;
     sound(&t);
-    for (int i = 0; i < r.n && i < 4; i++) kmap_swap(&t, r.v[i].id, NOW + 4);
+    for (int i = 0; i < r.n && i < 4; i++) kmap_swap(&t, r.v[i].id, i & 1 ? r.v[i].other : NULL, NOW + 4, NULL);
     if (r.n) sound(&t);
     person(&t, &in, 4);
     sound(&t);

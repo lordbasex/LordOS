@@ -17,6 +17,7 @@
 #include <stdarg.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 
 extern long sm_test_fail;
@@ -639,6 +640,7 @@ static void test_rules(void) {
 }
 
 /* another program: its password, and dropping our ways */
+static int no_ring;                                          /* and with what LordOS keeps in it taken out: our copy of before can't be opened from it */
 static void outside_password(void) {
     KdbxDoc d;
     uint8_t c[32], *b;
@@ -649,6 +651,7 @@ static void outside_password(void) {
     kdbx_composite("old", NULL, 0, c, e, sizeof e);
     if (kdbxw_open(&d, f, n, c, e, sizeof e)) _exit(6);
     free(f);
+    if (no_ring) kdbxw_custom_set(kdbxw_meta(&d), M_WAYS, NULL);
     kdbx_composite("new", NULL, 0, c, e, sizeof e);
     if (kdbxw_write(&d, c, &b, &n, e, sizeof e) || ftruncate(fd, 0) || pwrite(fd, b, n, 0) != (ssize_t)n) _exit(6);
     close(fd);
@@ -922,6 +925,176 @@ static void test_over(void) {
     char t[600];
     who_file(P(FILE_), t, sizeof t, NULL, NULL);
     ok(strstr(t, "mine0;") && strstr(t, "theirs;"), "nothing is lost there either");
+}
+
+/* ---- another copy, that a sync service left ---- */
+static void sum_of(const char *p, uint8_t h[32]) { size_t n = 0; int fd = open(p, O_RDONLY); uint8_t *b = read_all(fd, &n); if (fd >= 0) close(fd); memset(h, 0, 32); if (b) sha256(b, n, h); free(b); }
+static int join(const char *path) {
+    char j[2048];
+    const char *why = "";
+    unsigned t = vplace_candidate(path, 1, &why, j, sizeof j);
+    ok(t, "a copy is chosen");
+    return good_(askf("{\"op\":\"place-join\",\"to\":%u}", t));
+}
+static void test_join(void) {
+    uint8_t h[32], h2[32];
+    char t[600], id[40];
+    snprintf(ctx, sizeof ctx, "join");
+    /* two computers from the same version: each with an item of its own, and one changed in both */
+    vault_up(); unlock_old();
+    snprintf(id, sizeof id, "%s", V->m.e[0]->id);
+#define EDIT(v) askf("{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"one\",\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"%s\"}]}}", id, v)
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"both\",\"f\":[]}}")), "saved");
+    vault_lock(V);
+    sh("mkdir -p '%s/other' && cp -a '%s/Docs' '%s/.local' '%s/other/'", root, home, home, root);
+    unlock_old();
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"of the other\",\"f\":[]}}")) && good_(EDIT("typed there")), "the other computer");
+    vault_lock(V);
+    sh("cp '%s' '%s/copy.kdbx'", P(FILE_), root);
+    clear(P("Docs")); clear(P(".local"));
+    sh("cp -a '%s/other/.' '%s/'", root, home);
+    sh("cp '%s/copy.kdbx' '%s'", root, P("Docs/v (copy).kdbx"));
+    server_up(); V->exists = 0;
+    ok(good_(unlock_old()) && good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"of this one\",\"f\":[]}}")) && good_(EDIT("typed here")), "this one");
+    sum_of(P("Docs/v (copy).kdbx"), h);
+    ok(join(P("Docs/v (copy).kdbx")) && strstr(last, "\"ask\":1") && !strstr(last, "nothing"), "joined, and one is asked about");
+    who_file(P(FILE_), t, sizeof t, NULL, NULL);
+    ok(strstr(t, "of the other;") && strstr(t, "of this one;") && strstr(t, "both;") && strstr(t, "one;"), "everything is in the file");
+    sum_of(P("Docs/v (copy).kdbx"), h2);
+    ok(!memcmp(h, h2, 32), "the copy is as it was");
+    ok(!strstr(ask("{\"op\":\"merge-list\"}"), "typed") && strstr(last, "\"kind\":\"both\"") && strstr(last, "\"mine\""), "what is hidden isn't shown");
+    ok(good_(askf("{\"op\":\"get\",\"id\":\"%s\",\"hist\":true,\"reveal\":true}", id)) && strstr(last, "typed here") && strstr(last, "typed there"), "both values are in the item");
+    ok(join(P("Docs/v (copy).kdbx")) && strstr(last, "\"nothing\":true"), "again: there is nothing new in it");
+    ok(good_(askf("{\"op\":\"merge-choose\",\"id\":\"%s\",\"other\":true}", id)) && !V->k->ncf, "chosen");
+    ok(join(P("Docs/v (copy).kdbx")) && strstr(last, "\"nothing\":true") && !V->k->ncf, "and what was decided isn't asked again");
+    /* not another vault's, nor one that another password opens */
+    other_file(P("Docs/z.kdbx"), "0123456789abcdef0123456789abcdef", "stranger", 0);
+    ok(!join(P("Docs/z.kdbx")) && bad_(last, "join-other") && !has_title("stranger"), "another vault isn't joined");
+    vault_lock(V);
+}
+
+/* ---- the files with Mail's private keys: the vault has the only key to each ---- */
+static void mail_put(const char *id, const char *priv) {
+    char j[400], err[32];
+    Vj q;
+    VEntry *e;
+    snprintf(j, sizeof j, "{\"id\":\"%s\",\"cat\":\"mailkeys\",\"title\":\"key %s\",\"f\":[{\"k\":\"private_key\",\"t\":\"hidden\",\"v\":\"%s\"}]}", id, priv, priv);
+    ok(!vj_parse(&q, j, strlen(j)) && !vm_upsert(&V->m, &q, 0, &e, err, sizeof err), "a key of Mail's");
+    e->x = sm_strdup("{\"mk\":{\"kind\":\"pgp\"}}");
+    e->mailkey = 1;
+    ok(kd_save(V) == VF_OK && !V->k->waiting, "saved");
+    vj_free(&q);
+}
+static int mail_has(const char *priv) { int n = 0; for (int i = 0; V->unlocked && i < V->m.n; i++) { const char *x = V->m.e[i]->mailkey ? vm_field(V->m.e[i], "private_key") : NULL; n += x && !strcmp(x, priv); } return n == 1; }
+static int mail_files(void) { int n = 0; DIR *d = opendir(P(VDIR)); for (struct dirent *e; d && (e = readdir(d));) n += !strncmp(e->d_name, "mail-", 5) && strstr(e->d_name, ".lvault") && !strstr(e->d_name, ".bak"); if (d) closedir(d); return n; }
+static void own_gone(void) { char v[1400]; snprintf(v, sizeof v, "%s", own("")); clear(v); }
+static void test_mail(void) {
+    snprintf(ctx, sizeof ctx, "mail");
+    vault_up(); unlock_old();
+    mail_put("000000000000000000000000000000a1", "PRIV-A");
+    vault_lock(V);
+    ok(!find_text(P(FILE_), "PRIV-A"), "it isn't in the file other programs open");
+    sh("mkdir '%s/ma' && cp '%s' '%s/ma/v' && cp '%s'/mail-* '%s/ma/'", root, P(FILE_), root, P(VDIR), root);
+    /* another computer, from the version of before: it makes a file and a key of its own */
+    vault_up(); unlock_old();
+    mail_put("000000000000000000000000000000b1", "PRIV-B");
+    vault_lock(V);
+    sh("cp '%s/ma/v' '%s' && cp '%s'/ma/mail-* '%s/'", root, P(FILE_), root, P(VDIR));       /* the first one's file is written over it */
+    ok(mail_files() == 2 && good_(unlock_old()) && mail_has("PRIV-A") && mail_has("PRIV-B") && V->k->nmf == 2 && !V->k->mail_lost, "both open");
+    mail_put("000000000000000000000000000000c1", "PRIV-C");
+    ok(mail_files() == 2, "a new one goes in one of the two");
+    own_gone();  /* what is kept here goes: only what is in the file is left */
+    vault_lock(V);
+    ok(good_(unlock_old()) && mail_has("PRIV-A") && mail_has("PRIV-B") && mail_has("PRIV-C") && V->k->nmf == 2, "from the vault's file alone");
+    /* open, and written over by a version that never had the second one: an earlier save, so the vault is as it was, but not Mail's keys */
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"of the later\",\"f\":[]}}")), "saved");
+    sh("cp '%s/ma/v' '%s'", root, P(FILE_));
+    kd_place_event("place-changed", "");
+    ok(V->k->older && mail_has("PRIV-A") && mail_has("PRIV-B") && mail_has("PRIV-C"), "all of them, at once");
+    for (int i = 0; i < 6; i++) ok(good_(askf("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"x%d\",\"f\":[]}}", i)), "saved");
+    ok(in_kept("of the later;") && !has_title("of the later"), "the later one stays, apart");
+    vault_lock(V);
+    ok(good_(unlock_old()) && mail_has("PRIV-A") && mail_has("PRIV-B") && mail_has("PRIV-C") && !V->k->mail_lost, "and after locking");
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"x\",\"f\":[]}}")), "saved");
+    vault_lock(V);
+    own_gone();
+    ok(good_(unlock_old()) && mail_has("PRIV-A") && mail_has("PRIV-B") && mail_has("PRIV-C"), "the same with it open");
+    vault_lock(V);
+    /* one without its key is told, and stays */
+    sh("cp '%s'/ma/mail-*.lvault '%s/mail-0123456789abcdef.lvault'", root, P(VDIR));
+    ok(good_(unlock_old()) && V->k->mail_lost && strstr(ask("{\"op\":\"status\"}"), "\"mailkeysLost\":true") && mail_files() == 3, "a file without its key is told");
+    mail_put("000000000000000000000000000000d1", "PRIV-D");
+    vault_lock(V);
+    ok(mail_files() == 3 && good_(unlock_old()) && mail_has("PRIV-D"), "and is left alone");
+    vault_lock(V);
+}
+
+/* Written over while it was locked, by what it can't be compared with or can */
+static void test_locked(void) {
+    char t[600];
+    snprintf(ctx, sizeof ctx, "locked");
+    /* the usual: a late sync writes the version of before over ours */
+    vault_up(); unlock_old();
+    outside_make();
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine0\",\"f\":[]}}")), "saved");
+    vault_lock(V);
+    outside_write();
+    ok(good_(unlock_old()) && has_title("mine0") && has_title("theirs") && has_title("one") && !V->k->unseen && !V->k->ncf, "both are there, with nothing to ask");
+    who_file(P(FILE_), t, sizeof t, NULL, NULL);
+    ok(strstr(t, "mine0;") && strstr(t, "theirs;"), "and in the file");
+    vault_lock(V);
+    /* the same, byte for byte an earlier save: a service that is late, or a backup put back on purpose. Nobody here can tell, so it is told,
+     * and the later one is joined with one press. One among the copies kept here, and one that no longer is (far) */
+    for (int open = 0; open < 2; open++) for (int far = 0; far < 2; far++) {
+        vault_up(); unlock_old();
+        vault_lock(V);
+        unlock_old();
+        ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"early\",\"f\":[]}}")), "saved");
+        sh("cp '%s' '%s'", P(FILE_), P("Docs/before"));
+        for (int i = 0; i < (far ? 7 : 2); i++) ok(good_(askf("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine%d\",\"f\":[]}}", i)), "saved");
+        if (!open) vault_lock(V);
+        sh("cp '%s' '%s'", P("Docs/before"), P(FILE_));
+        if (open) kd_place_event("place-changed", ""); else ok(good_(unlock_old()), "it opens");
+        ok(has_title("early") && !has_title("mine1") && V->k->older && strstr(ask("{\"op\":\"status\"}"), "\"older\":true") && in_kept("mine1;"), "told, and the later one is kept");
+        for (int i = 0; i < 6; i++) ok(good_(askf("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"after%d\",\"f\":[]}}", i)), "saved");
+        ok(in_kept("mine1;"), "also after more saves than copies are kept");
+        ok(good_(ask("{\"op\":\"place-join\",\"later\":true}")) && has_title("early") && has_title("mine0") && has_title("mine1") && has_title("after5") && !V->k->older && !V->k->ncf, "joined");
+        who_file(P(FILE_), t, sizeof t, NULL, NULL);
+        ok(strstr(t, "mine1;") && strstr(t, "after5;"), "in the file");
+        vault_lock(V);
+        ok(good_(unlock_old()) && !V->k->older && has_title("mine1") && has_title("after5"), "and it isn't told again");
+        vault_lock(V);
+    }
+    /* another computer changed the password after having our last version: nothing of ours is missing, and nothing is said */
+    vault_up(); unlock_old();
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine0\",\"f\":[]}}")), "saved");
+    vault_lock(V);
+    outside_password();
+    ok(good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}")) && has_title("mine0") && !V->k->unseen, "it came from ours: not a word");
+    vault_lock(V);
+    /* the same from before ours: the ring key in it still opens ours */
+    vault_up(); unlock_old();
+    sh("cp '%s' '%s'", P(FILE_), P("Docs/before"));
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine0\",\"f\":[]}}")), "saved");
+    vault_lock(V);
+    sh("cp '%s' '%s'", P("Docs/before"), P(FILE_));
+    outside_password();
+    ok(good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}")) && V->k->older && !V->k->unseen && good_(ask("{\"op\":\"place-join\",\"later\":true}")) && has_title("mine0"), "told, and joined when it is asked, with another password");
+    vault_lock(V);
+    /* and one that has nothing to open ours with: ours is set apart, and it is told */
+    vault_up(); unlock_old();
+    sh("cp '%s' '%s'", P(FILE_), P("Docs/before"));
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine0\",\"f\":[]}}")), "saved");
+    vault_lock(V);
+    sh("cp '%s' '%s'", P("Docs/before"), P(FILE_));
+    no_ring = 1; outside_password(); no_ring = 0;
+    ok(good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}")) && !has_title("mine0") && V->k->unseen && strstr(ask("{\"op\":\"status\"}"), "\"unseen\":true"), "what couldn't be compared is told");
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine1\",\"f\":[]}}")) && in_kept("mine0;"), "and is kept");
+    vault_lock(V);
+    ask("{\"op\":\"prepare\",\"what\":\"copy\",\"later\":true}");
+    ok(good_(unlock_old()) && has_title("mine0") && V->k->ro, "it opens with the password it had, to look");
+    ask("{\"op\":\"prepare\",\"what\":\"\"}");
+    vault_lock(V);
 }
 
 /* What somebody has who kept an earlier copy of the file and a secret that opened it (type, f): the ring key and the file's key
@@ -1286,7 +1459,6 @@ static void test_convert(void) {
 /* ---- nothing changes the vault somebody has unless they asked for that vault to be changed ----
  * Any order of starting something with a security key, cancelling it, touching it then, unplugging it, locking, closing the
  * app and opening it again. None of these asks for today's vault to be changed; its bytes are looked at after each. */
-static void sum_of(const char *p, uint8_t h[32]) { size_t n = 0; int fd = open(p, O_RDONLY); uint8_t *b = read_all(fd, &n); if (fd >= 0) close(fd); memset(h, 0, 32); if (b) sha256(b, n, h); free(b); }
 static void app_again(void) { int a[2]; vault_test_close(); close(app); if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, a)) _exit(7); app = a[0]; vault_test_open(a[1]); }
 static void end_touch(int key) {
     if (!vault_test_busy()) return;
@@ -1354,9 +1526,222 @@ static void test_lvault(int seed, int runs) {
     printf("  today's vault, seed %d: %d steps, open in %d, converted %d times, back with its items %d; changed %d times\n", seed, steps, opened, conv, backs, bad);
 }
 
+/* ---- the power goes ----
+ * A disk only has what was synced: a file, what it had at its last fsync (or nothing, if there was none); a folder, the names it
+ * had at its own. This follows every fsync, rename and unlink of both sides, and at each of them leaves the two disks there
+ * could be: one where no name changed after the last fsync of its folder, and one where all of them did. The vault is opened in
+ * each. What had been answered as saved is there, and what another program wrote. */
+typedef struct { ino_t ino; int id, synced, live; } CutFile;        /* its contents: cut/f<id> */
+typedef struct { char dir[1100], name[256]; int file; } CutName;    /* what is on the disk for sure */
+static CutFile *cfs; static int ncfs;
+static CutName *cns; static int ncns;
+static int cut_on, cut_n, cut_at;
+static char cut_op[80], cut_dir[1100];
+static pthread_mutex_t cmu = PTHREAD_MUTEX_INITIALIZER;
+static int said;                                             /* the items that were answered as saved, or that are in what another program wrote */
+static const char *const CUT_T[] = { "one", "mine0", "mine1", "theirs", "mine2" };
+
+static int cut_copy(const char *from, const char *to) {
+    size_t n = 0;
+    int a = open(from, O_RDONLY | O_CLOEXEC), b = open(to, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    uint8_t *x = a >= 0 ? read_all(a, &n) : NULL;
+    int bad = b < 0 || (n && (!x || write(b, x, n) != (ssize_t)n));
+    if (a >= 0) close(a);
+    if (b >= 0) close(b);
+    free(x);
+    return bad;
+}
+static int cut_file(ino_t ino) {
+    for (int i = ncfs - 1; i >= 0; i--) if (cfs[i].live && cfs[i].ino == ino) return i;
+    cfs = realloc(cfs, sizeof *cfs * (size_t)(ncfs + 1));
+    cfs[ncfs] = (CutFile){ .ino = ino, .id = ncfs, .live = 1 };
+    return ncfs++;
+}
+static void cut_synced(const char *path, ino_t ino) {
+    char to[1300];
+    int i = cut_file(ino);
+    snprintf(to, sizeof to, "%s/f%d", cut_dir, i);
+    cfs[i].synced = !cut_copy(path, to);
+}
+static void cut_folder(const char *dir) {                    /* its names as they are now */
+    int n = 0;
+    for (int i = 0; i < ncns; i++) if (strcmp(cns[i].dir, dir)) cns[n++] = cns[i];
+    ncns = n;
+    DIR *d = opendir(dir);
+    for (struct dirent *e; d && (e = readdir(d));) {
+        char p[1400];
+        struct stat st;
+        snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
+        if (lstat(p, &st) || !S_ISREG(st.st_mode)) continue;
+        cns = realloc(cns, sizeof *cns * (size_t)(ncns + 1));
+        snprintf(cns[ncns].dir, sizeof cns->dir, "%s", dir);
+        snprintf(cns[ncns].name, sizeof cns->name, "%s", e->d_name);
+        cns[ncns++].file = cut_file(st.st_ino);
+    }
+    if (d) closedir(d);
+}
+static int cut_all1(const char *p, const struct stat *st, int f, struct FTW *w) { (void)w; if (f == FTW_F) cut_synced(p, st->st_ino); return 0; }
+static int cut_all2(const char *p, const struct stat *st, int f, struct FTW *w) { (void)w; (void)st; if (f == FTW_D) cut_folder(p); return 0; }
+static void cut_start(void) { nftw(home, cut_all1, 16, FTW_PHYS); nftw(home, cut_all2, 16, FTW_PHYS); }      /* all of it is on the disk */
+
+static char cut_to[1100]; static int cut_now;
+static int cut_put(const char *p, const struct stat *st, int f, struct FTW *w) {
+    char to[2600], from[1300];
+    (void)w;
+    snprintf(to, sizeof to, "%s%s", cut_to, p + strlen(home));
+    if (f == FTW_D) return mkdir(to, 0700) && errno != EEXIST ? -1 : 0;
+    if (f != FTW_F || !cut_now) return 0;
+    int i = cut_file(st->st_ino);
+    snprintf(from, sizeof from, "%s/f%d", cut_dir, i);
+    return cut_copy(cfs[i].synced ? from : "/dev/null", to);
+}
+static void cut_leave(void) {
+    for (int v = 0; v < 2; v++) {
+        snprintf(cut_to, sizeof cut_to, "%.1000s/disk%d", root, v);
+        clear(cut_to);
+        cut_now = v;
+        nftw(home, cut_put, 16, FTW_PHYS);
+        for (int i = 0; !v && i < ncns; i++) {
+            char to[2800], from[1300];
+            snprintf(to, sizeof to, "%s%s/%s", cut_to, cns[i].dir + strlen(home), cns[i].name);
+            snprintf(from, sizeof from, "%s/f%d", cut_dir, cns[i].file);
+            cut_copy(cfs[cns[i].file].synced ? from : "/dev/null", to);
+        }
+    }
+    char t[1300], s[200];
+    snprintf(t, sizeof t, "%s/said", cut_dir);
+    int f = open(t, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600), n = snprintf(s, sizeof s, "%d %s", said, cut_op);
+    if (write(f, s, (size_t)n) < 0) _exit(3);
+    close(f);
+}
+static void cut_event(const char *op, const char *what) {
+    if (++cut_n != cut_at) return;
+    const char *b = strrchr(what, '/');
+    snprintf(cut_op, sizeof cut_op, "%s %.50s", op, b ? b + 1 : what);
+    cut_leave();
+    _exit(0);
+}
+static int cut_ours(int fd, char *p, size_t n) {
+    char l[40];
+    snprintf(l, sizeof l, "/proc/self/fd/%d", fd);
+    ssize_t r = readlink(l, p, n - 1);
+    p[r > 0 ? r : 0] = 0;
+    return cut_on && !strncmp(p, home, strlen(home));
+}
+static void cut_gone(int dfd, const char *name) {            /* its last name goes: another file may be given its number */
+    struct stat st;
+    if (!fstatat(dfd, name, &st, AT_SYMLINK_NOFOLLOW) && S_ISREG(st.st_mode) && st.st_nlink == 1) cfs[cut_file(st.st_ino)].live = 0;
+}
+int __real_unlinkat(int d, const char *p, int fl);
+int __real_unlink(const char *p);
+int __real_renameat(int a, const char *p, int b, const char *q);
+int __real_rename(const char *p, const char *q);
+long __real_syscall(long n, ...);
+int __wrap_fsync(int fd) {
+    char p[1400];
+    struct stat st;
+    int r = fcntl(fd, F_GETFD) < 0 ? -1 : 0;             /* the test's disk is the one below: the real one isn't waited for (a busy one takes seconds) */
+    pthread_mutex_lock(&cmu);
+    if (!r && cut_ours(fd, p, sizeof p) && !fstat(fd, &st)) { if (S_ISDIR(st.st_mode)) cut_folder(p); else cut_synced(p, st.st_ino); cut_event("synced", p); }
+    pthread_mutex_unlock(&cmu);
+    return r;
+}
+#define CUT(dfd, call, op, name, ends) do { \
+    char p_[1400] = ""; \
+    int r_, e_; \
+    pthread_mutex_lock(&cmu); \
+    int in_ = cut_on && (name[0] == '/' ? !strncmp(name, home, strlen(home)) : cut_ours(dfd, p_, sizeof p_)); \
+    if (in_ && ends) cut_gone(dfd, ends); \
+    r_ = (int)(call); \
+    e_ = errno; \
+    if (in_ && !r_) cut_event(op, name); \
+    pthread_mutex_unlock(&cmu); \
+    errno = e_; \
+    return r_; } while (0)
+int __wrap_unlinkat(int d, const char *p, int fl) { CUT(d, __real_unlinkat(d, p, fl), "removed", p, p); }
+int __wrap_unlink(const char *p) { CUT(AT_FDCWD, __real_unlink(p), "removed", p, p); }
+int __wrap_renameat(int a, const char *p, int b, const char *q) { CUT(b, __real_renameat(a, p, b, q), "renamed to", q, q); }
+int __wrap_rename(const char *p, const char *q) { CUT(AT_FDCWD, __real_rename(p, q), "renamed to", q, q); }
+long __wrap_syscall(long n, ...) {
+    va_list v;
+    long a[6];
+    va_start(v, n);
+    for (int i = 0; i < 6; i++) a[i] = va_arg(v, long);
+    va_end(v);
+    if (n != SYS_renameat2) return __real_syscall(n, a[0], a[1], a[2], a[3], a[4], a[5]);
+    const char *q = (const char *)a[3];
+    CUT((int)a[2], __real_syscall(n, a[0], a[1], a[2], a[3], a[4], a[5]), a[4] & RENAME_EXCHANGE ? "swapped with" : "renamed to", q, (const char *)NULL);
+}
+
+static void cut_save(int i) { if (good_(askf("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"%s\",\"f\":[]}}", CUT_T[i]))) said |= 1 << i; }
+static void cut_other(void) { int on = cut_on; cut_on = 0; outside_write(); cut_start(); said |= 8; cut_on = on; }
+static void cut_disk(const char *a, const char *b) { int on = cut_on; cut_on = 0; rename(P(a), P(b)); ncns = 0; cut_start(); cut_on = on; }
+static void cut_run(int s) {
+    said = 1;
+    unlock_old();
+    if (s == 0) { cut_save(1); cut_save(2); }                                                            /* two saves */
+    if (s == 1) { cut_save(1); cut_other(); kd_place_event("place-changed", ""); cut_save(2); }          /* written over while it is open */
+    if (s == 2) { cut_save(1); cut_save(2); vault_lock(V); cut_other(); unlock_old(); cut_save(4); }     /* and while it is locked */
+    if (s == 3) {                                                                                        /* the disk goes, what is typed waits, and it comes back */
+        cut_disk("Docs", "Docs-away");
+        cut_save(1); cut_save(2);
+        cut_disk("Docs-away", "Docs"); cut_other();
+        kd_place_event("place-state", "ok"); cut_save(4);
+    }
+    if (s == 4) {                                                                                        /* the same, locked in between */
+        cut_disk("Docs", "Docs-away");
+        cut_save(1); vault_lock(V);
+        cut_disk("Docs-away", "Docs"); cut_other();
+        unlock_old(); cut_save(2);
+    }
+    vault_lock(V);
+}
+static void test_cut(void) {
+    static const char *const name[] = { "two saves", "written over, open", "written over, locked", "the disk away", "the disk away, and locked" };
+    int cuts = 0;
+    snprintf(cut_dir, sizeof cut_dir, "%.1000s/cut", root);
+    mkdir(cut_dir, 0700);
+    for (int s = 0; s < 5; s++) for (cut_at = 1; cut_at < 400; cut_at++) {
+        vault_up();
+        outside_make();
+        fflush(stdout);
+        pid_t p = fork_still();
+        if (!p) { alarm(120); server_up(); cut_start(); cut_on = 1; cut_run(s); _exit(1); }
+        int st = 0, had = 0;
+        waitpid(p, &st, 0);
+        if (WIFSIGNALED(st) && WTERMSIG(st) == SIGALRM) { ok(++stuck < 20, "not stuck"); if (stuck < 20) cut_at--; continue; }
+        if (WIFSIGNALED(st) || WEXITSTATUS(st) > 1) { ok(0, "it ran"); break; }
+        if (WEXITSTATUS(st)) break;
+        char t[1300], b[200] = "", *op = b;
+        snprintf(t, sizeof t, "%s/said", cut_dir);
+        int f = open(t, O_RDONLY);
+        if (read(f, b, sizeof b - 1) < 0) b[0] = 0;
+        close(f);
+        had = (int)strtol(b, &op, 10);
+        for (int v = 0; v < 2; v++) {
+            vault_lock(V);
+            clear(P("Docs")); clear(P("Docs-away")); clear(P(".local"));
+            sh("cp -a '%.1000s/disk%d/.' '%s/'", root, v, home);
+            if (access(P("Docs"), F_OK)) rename(P("Docs-away"), P("Docs"));
+            server_up();
+            V->exists = 0;
+            snprintf(ctx, sizeof ctx, "%s; cut at %d,%.70s; %s", name[s], cut_at, op, v ? "names on the disk" : "names not on it");
+            for (int again = 0; again < 2; again++) {
+                ok(good_(unlock_old()), "it opens");
+                for (int i = 0; i < 5; i++) if (had >> i & 1) { int h = has_title(CUT_T[i]); ok(h, "what was saved is there"); if (!h) printf("    without %s\n", CUT_T[i]); }
+                if (V->k) ok(!V->k->ncf && !V->k->ro, "with nothing to ask");
+                if (!again && V->unlocked) ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"after\",\"f\":[]}}")), "and it goes on");
+                vault_lock(V);
+            }
+            cuts++;
+        }
+    }
+    printf("  the power gone: %d disks\n", cuts);
+}
+
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "rules", "convert", "lvault", "lvault2", "lvault3" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -1371,9 +1756,10 @@ static int all(const char *self) {
 
 int main(int argc, char **argv) {
     if (argc < 2) return all(argv[0]);
-    char d[] = "build/vkdbx-test-XXXXXX";                    /* not in /tmp: a vault isn't kept there */
+    char d[] = "build/vkdbx-test-XXXXXX", ram[] = "/dev/shm/vkdbx-test-XXXXXX";
     setvbuf(stdout, NULL, _IOLBF, 0);
-    if (!mkdtemp(d) || !realpath(d, root)) return 1;
+    if (mkdtemp(ram)) { snprintf(root, sizeof root, "%s", ram); vplace_test_fs = "ext4"; }      /* in memory, taken for a disk (a vault isn't kept in one that is emptied) */
+    else if (!mkdtemp(d) || !realpath(d, root)) return 1;
     snprintf(home, sizeof home, "%.1000s/home", root);
     snprintf(tpl, sizeof tpl, "%.1000s/tpl", root);
     snprintf(tpl2, sizeof tpl2, "%.1000s/tpl2", root);
@@ -1388,6 +1774,10 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "convert")) test_convert();
     if (!strcmp(argv[1], "copies")) test_copies();
     if (!strcmp(argv[1], "whose")) test_whose();
+    if (!strcmp(argv[1], "cut")) test_cut();
+    if (!strcmp(argv[1], "join")) test_join();
+    if (!strcmp(argv[1], "mail")) test_mail();
+    if (!strcmp(argv[1], "locked")) test_locked();
     if (!strncmp(argv[1], "lvault", 6)) test_lvault(argc > 2 ? atoi(argv[2]) : argv[1][6] ? argv[1][6] - '0' : 1, argc > 3 ? atoi(argv[3]) : 60);
     vault_lock(V);
     free(theirs);

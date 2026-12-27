@@ -46,6 +46,20 @@ build/kdbxmap-test: tests/kdbxmap_test.c tests/import_smem_shim.c src/vault/kdbx
 	$(KDBXW_CC) $(KDBXW_SAN) -o $@ tests/kdbxmap_test.c tests/import_smem_shim.c src/vault/kdbxmap.c src/vault/kdbxw.c src/vault/vmodel.c src/vault/totp.c $(KDBXW_DEP) -lm
 	./$@ || { rm -f $@; exit 1; }
 test: build/kdbxmap-test
+# nothing typed disappears when two versions of a file are joined: the cases of the review of 2026-12-26, and stories at random (always
+# the same) with two computers, another program and clocks that are wrong. About a minute here; 6,000 stories in test-full;
+# by hand, build/kdbxmerge-test STORIES [FIRST]
+KDBXMERGE_SRC := tests/kdbxmerge_test.c tests/import_smem_shim.c src/vault/kdbxmap.c src/vault/kdbxw.c src/vault/vmodel.c src/vault/totp.c
+build/kdbxmerge-test: $(KDBXMERGE_SRC) src/vault/kdbxmap.h src/vault/vmodel.h $(KDBXW_DEP) $(KDBXW_HDR)
+	@mkdir -p build
+	$(KDBXW_CC) $(KDBXW_SAN) -Wl,--wrap=vc_random -o $@ $(KDBXMERGE_SRC) $(KDBXW_DEP) -lm
+	./$@ 250 || { rm -f $@; exit 1; }
+build/kdbxmerge-long: $(KDBXMERGE_SRC) src/vault/kdbxmap.h src/vault/vmodel.h $(KDBXW_DEP) $(KDBXW_HDR)
+	@mkdir -p build
+	$(KDBXW_CC) -Wl,--wrap=vc_random -o $@ $(KDBXMERGE_SRC) $(KDBXW_DEP) -lm
+	for i in 1000 2500 4000 5500; do ./$@ 1500 $$i & p="$$p $$!"; done; for x in $$p; do wait $$x || r=1; done; [ -z "$$r" ] || { rm -f $@; exit 1; }
+test: build/kdbxmerge-test
+test-full: build/kdbxmerge-long
 # hostile files read as items, and two of them merged: 5 s here; by hand, build/kdbxmap-fuzz SECONDS [SEED]
 build/kdbxmap-fuzz: tests/kdbxmap_fuzz.c tests/covfuzz.h tests/import_smem_shim.c src/vault/kdbxmap.c src/vault/kdbxmap.h src/vault/kdbxw.c src/vault/vmodel.c src/vault/vmodel.h src/vault/totp.c $(KDBXW_DEP) $(KDBXW_HDR)
 	@mkdir -p build
@@ -66,6 +80,6 @@ VKT_SRC := tests/vkdbx_test.c tests/import_smem_shim.c src/vault/vault.c src/vau
 build/vkdbx-test: $(VKT_SRC) src/vault/vkdbx.c build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o $(wildcard src/vault/*.h) src/fsops.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -DVKDBX_TEST -DVPLACE_TEST -Dmain=vault_test_main_ -c -o build/vkt_vault.o src/vault/vault.c
-	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 $(KDBXW_SAN) -DVKDBX_TEST -DVPLACE_TEST -o $@ $(filter-out src/vault/vault.c,$(VKT_SRC)) build/vkt_vault.o build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 $(KDBXW_SAN) -DVKDBX_TEST -DVPLACE_TEST $(foreach f,fsync unlink unlinkat rename renameat syscall,-Wl$(comma)--wrap=$(f)) -o $@ $(filter-out src/vault/vault.c,$(VKT_SRC)) build/vkt_vault.o build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
 	./$@ || { rm -f $@; exit 1; }
 test: build/vkdbx-test

@@ -37,26 +37,50 @@ int  kmap_same(const VModel *a, KmapGet ga, void *ca, const VModel *b, KmapGet g
 
 /* ---- merging ---- */
 
-/* What each group and entry was when the two versions were last the same: its UUID and a hash of what matters in it (not
- * the order, nor the empty things and access times other programs change on every save). */
-typedef struct { uint8_t id[16], h[16]; int group; } KSnapItem;
-typedef struct { KSnapItem *v; int n; } KSnap;
+/* What each group and entry was in one version of the file: its UUID, a hash of all it holds (h; not the order, nor the empty
+ * things and access times other programs change on every save), another without what a program may drop when it writes the
+ * file (l; of a group, its name), where it is (p), and its past (q: how many versions, and a sum of their dates), and when it was put where it is (w). And which version it was: the mark of the last save of LordOS in it;
+ * ext: it had changes after that one, another program's (or it never had a mark). mh: the settings, the tags and the names. */
+typedef struct { uint8_t id[16], h[16], l[16], p[16], q[8], w[8]; int group; } KSnapItem;
+typedef struct { KSnapItem *v; int n; uint8_t mh[3][16]; char rev[17]; int ext; } KSnap;
 int  ksnap_take(KSnap *s, const KdbxDoc *d);
 void ksnap_free(KSnap *s);
 char *ksnap_text(const KSnap *s);                       /* base64, in smem, to keep with changes that wait */
 int  ksnap_parse(KSnap *s, const char *text);
+/* Before each save: a new mark, at random, in the document's list of marks. */
+int  kmap_rev_new(KdbxDoc *d);
+int  kmap_rev(const KdbxDoc *d, char rev[17]);          /* the last one; 0: none */
+/* 1: this file was made from the version with that mark, or from a later one (rev "": there is none to have seen). */
+int  kmap_seen(const KdbxDoc *d, const char *rev);
 
 enum { KC_BOTH = 1, KC_DELETED_THERE, KC_DELETED_HERE };
-typedef struct { uint8_t id[16]; int kind, mine; } KConflict;    /* mine: the version left as the current one is ours */
-typedef struct { KConflict *v; int n; int added, changed, deleted, back; } KMerge;    /* how many entries came from theirs; back: ours that theirs had written over without seeing them */
-/* Puts into theirs what changed in ours since base (NULL: unknown, every difference is taken as changed on both sides).
- * When both changed the same entry, the newest stays as current and the other goes to its history: a conflict, nothing
- * is lost. 0, or -1 without memory (theirs is then to be thrown away). */
-int  kmap_merge(KdbxDoc *theirs, const KdbxDoc *ours, const KSnap *base, int64_t now, KMerge *out);
-/* 1: theirs was written over a version of ours it hadn't seen, so ours has to be put into it even with nothing pending. -1: no memory */
-int  kmap_stale(const KdbxDoc *theirs, const KdbxDoc *ours, const KSnap *base);
+/* mine: the version left as the current one is ours (-1: it isn't known any more); other: the hash of the other one, in its past */
+typedef struct { uint8_t id[16], other[16]; int kind, mine; } KConflict;
+/* added, changed, deleted: entries that came so from theirs; back: ours that theirs had written over without seeing them;
+ * touched: theirs isn't what it was, so it has to be saved */
+typedef struct { KConflict *v; int n; int added, changed, deleted, back, touched; } KMerge;
+/* Three versions of one file: puts into theirs what ours has that it doesn't. last: what the file had when ours was read
+ * from it or saved in it (NULL: it isn't known); before: the times before that, the newest first. The base is the newest of them
+ * that theirs has seen (kmap_seen): the last version both come from.
+ *   - What only one side changed since base is that side's.
+ *   - Without base, or if both changed it: the version that has the other one in its past is the later one. No clock is asked.
+ *   - Neither has the other: a conflict. The later date stays as current, the other goes to its past, and it is told.
+ * An entry is always one version whole, never the user of one and the password of the other. Where it is (its group, the bin)
+ * goes apart. Nothing goes to the bin or away if the other side was changing it. Nothing that was typed is dropped unless it is
+ * in the result or in the entry's past. 0, or -1 without memory (theirs is then to be thrown away). */
+int  kmap_merge(KdbxDoc *theirs, const KdbxDoc *ours, const KSnap *last, const KSnap *before, int nbefore, int64_t now, KMerge *out);
+/* Puts into file what another copy of it has (one a sync service left, that the person chose). file is the one that goes on: in
+ * what is told, ours is the file's. seen: the versions the file has been, the newest first; the base is one the copy also was. */
+int  kmap_join(KdbxDoc *file, const KdbxDoc *copy, const KSnap *seen, int nseen, int64_t now, KMerge *out);
 void kmerge_free(KMerge *m);
-/* The person chose the other version: the newest of the entry's history becomes current, and the current one goes there. */
-int  kmap_swap(KdbxDoc *d, const uint8_t id[16], int64_t now);
+/* What the person still has to decide, as the file says: how many. sm_free it. */
+int  kmap_conflicts(const KdbxDoc *d, KConflict **out);
+int  kmap_conflict_done(KdbxDoc *d, const KConflict *c);
+int  kmap_conflict_is(const KConflict *a, const KConflict *b);    /* the same question: one item may be asked about against several versions */
+/* The person chose the other version (other: which; NULL, the newest of the past): it becomes current, and the current one goes
+ * to the past (was, if it isn't NULL: its hash). */
+int  kmap_swap(KdbxDoc *d, const uint8_t id[16], const uint8_t *other, int64_t now, uint8_t was[16]);
+/* that version as JSON, without what is hidden; in smem */
+char *kmap_past(const KdbxDoc *d, const uint8_t id[16], const uint8_t other[16]);
 
 #endif
