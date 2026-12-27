@@ -337,7 +337,7 @@ export { microgAvailable, setMicrog, microgLeftoversNow } from './microg.js';
 export { IDLE_CHOICES as ANDROID_IDLE_CHOICES, androidVersionLabel } from './androidsysmodel.js';
 export { cleanerPalette, CLEANER_THEMES } from './cleanertheme.js';
 export { oldKernels, kernelPlanOk } from './oldkernels.js';
-export { lordosUpdate, restartNeeded, updatePrefs, setUpdatePrefs, UPDATE_DEFAULTS } from './updates.js';   // updating LordOS in place (docs/UPDATES.md)
+export { lordosUpdate, availableUpgrades, restartNeeded, updatePrefs, setUpdatePrefs, UPDATE_DEFAULTS } from './updates.js';   // updating LordOS in place (docs/UPDATES.md)
 // Store → Discover, "Suggested for your computer": packages for the detected hardware (docs/PACKAGES.md)
 export { suggestions, refreshSuggestions, reevaluate as reevaluateSuggestions, dismissSuggestion, markSuggestionsSeen, unseenSuggestions } from './suggestions.js';
 export { vaultAvailable, vaultRequest, vaultRequestSecret, onVaultEvent, keyring, autofill, autofillReveal, KeyringPrompt, AutofillButton, askKeyringUnlock, passwordsState, saveLogin, SaveLoginOffer } from './vault.js';   // Passwords and keyring (docs/PASSWORDS.md)

@@ -23,6 +23,9 @@ export function setUpdatePrefs(patch) {
   settings.set((s) => ({ ...s, updates: { ...updatePrefs(s), ...patch } }));
 }
 
+// What Update all can install now: lord.pkg.upgrades() without the held ones (held says why; Store → Updates shows it)
+export const availableUpgrades = () => (lord.pkg.upgrades() || []).filter((u) => !u.held);
+
 // The lordos package: what is installed, the newest version offered and its release notes.
 export function lordosUpdate(lang) {
   if (!has() || !lord.pkg.available()) return null;
@@ -32,9 +35,9 @@ export function lordosUpdate(lang) {
   return {
     installed: info.installed,
     version: info.version,
-    available: !!info.upgradable,
+    available: !!info.upgradable && !info.held,
     size: offered ? offered.size : info.size,
-    notes: info.upgradable ? lord.pkg.releaseNotes('lordos', info.version) : null,
+    notes: info.upgradable && !info.held ? lord.pkg.releaseNotes('lordos', info.version) : null,
   };
 }
 
@@ -42,7 +45,7 @@ export function lordosUpdate(lang) {
 export function lordosUpdateWaiting() {
   if (!has() || !lord.pkg.available()) return false;
   const info = lord.pkg.info('lordos');
-  return !!(info && info.installed && info.upgradable);
+  return !!(info && info.installed && info.upgradable && !info.held);
 }
 
 // A restart is needed when a package asked for one (/run/reboot-required: a new kernel, or the
@@ -72,7 +75,7 @@ function fingerprint(ups) {
 }
 
 function maybeNotify() {
-  const ups = lord.pkg.upgrades();
+  const ups = availableUpgrades();
   const key = fingerprint(ups);
   if (!key || key === updatePrefs().notified) return;
   setUpdatePrefs({ notified: key });

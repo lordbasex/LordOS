@@ -293,6 +293,7 @@
   "updates.hwdata.name": "Testattujen laitteiden luettelo",
   "updates.hwdata.summary": "Päivitetty luettelo LordOS:llä testatuista laitteista ({date})",
   "updates.none": "Kaikki on ajan tasalla.",
+  "updates.held": "Odottaa myöhempää päivitystä: {names}. {reason}.",
   "updates.title": "Päivitykset",
   "upgrade": "Päivitä",
   "version": "Versio {version}",

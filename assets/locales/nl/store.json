@@ -293,6 +293,7 @@
   "updates.hwdata.name": "Lijst met geteste hardware",
   "updates.hwdata.summary": "Bijgewerkte lijst met hardware die met LordOS is getest ({date})",
   "updates.none": "Alles is up-to-date.",
+  "updates.held": "Wacht op een latere update: {names}. {reason}.",
   "updates.title": "Updates",
   "upgrade": "Werk bij",
   "version": "Versie {version}",

@@ -285,6 +285,7 @@
   "updates.hwdata.name": "已測試的硬體列表",
   "updates.hwdata.summary": "已以 LordOS 測試的硬體的更新列表（{date}）",
   "updates.none": "一切都是最新的。",
+  "updates.held": "等待後續更新：{names}。{reason}。",
   "updates.title": "更新",
   "upgrade": "更新",
   "version": "版本 {version}",

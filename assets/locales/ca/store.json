@@ -293,6 +293,7 @@
   "updates.hwdata.name": "Llista de maquinari provat",
   "updates.hwdata.summary": "Llista actualitzada del maquinari provat amb LordOS ({date})",
   "updates.none": "Tot està actualitzat.",
+  "updates.held": "Esperant una pròxima actualització: {names}. {reason}.",
   "updates.title": "Actualitzacions",
   "upgrade": "Actualitza",
   "version": "Versió {version}",

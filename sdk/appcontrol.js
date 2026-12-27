@@ -191,7 +191,7 @@ function readUpgradeCount() {
   if (typeof lord.pkg.upgradeCountAsync === 'function') {
     try { return fs.workerReply(lord.pkg.upgradeCountAsync()).then((r) => Number(r.count) || 0); } catch (e) { /* below */ }
   }
-  return typeof lord.pkg.upgrades === 'function' ? (lord.pkg.upgrades() || []).length : 0;
+  return typeof lord.pkg.upgrades === 'function' ? (lord.pkg.upgrades() || []).filter((u) => !u.held).length : 0;
 }
 const upgradesCount = lazyCount(readUpgradeCount);
 export const storeUpdatesCount = { get: () => upgradesCount.get(), subscribe: (fn) => upgradesCount.subscribe(fn) };

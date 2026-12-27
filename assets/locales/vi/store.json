@@ -285,6 +285,7 @@
   "updates.hwdata.name": "Danh sách phần cứng đã kiểm tra",
   "updates.hwdata.summary": "Danh sách cập nhật các phần cứng đã kiểm tra với LordOS ({date})",
   "updates.none": "Mọi thứ đều đã cập nhật.",
+  "updates.held": "Đang chờ bản cập nhật sau: {names}. {reason}.",
   "updates.title": "Cập nhật",
   "upgrade": "Cập nhật",
   "version": "Phiên bản {version}",

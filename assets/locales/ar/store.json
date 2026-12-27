@@ -325,6 +325,7 @@
   "updates.hwdata.name": "قائمة العتاد المختبر",
   "updates.hwdata.summary": "قائمة محدّثة بالعتاد المختبر مع LordOS ‏({date})",
   "updates.none": "كل شيء محدّث.",
+  "updates.held": "بانتظار تحديث لاحق: {names}. {reason}.",
   "updates.title": "التحديثات",
   "upgrade": "تحديث",
   "version": "الإصدار {version}",

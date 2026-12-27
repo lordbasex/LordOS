@@ -770,6 +770,20 @@ static int solve(S *s, int qpos) {
     return 1;
 }
 
+/* Why an update is held, when it is something it depends on that nothing here can give (#674): said before the conflict
+ * that the same missing package also causes (lordos-themes breaks the older lordos it can't be used with). */
+static void held_dependency(S *s, int ni) {
+    Node *n = nd(s, ni);
+    for (int f = F_DEPENDS; f <= F_PREDEPENDS; f++) {
+        const char *p = field_of(s, n, n->cand, f), *e = p + strlen(p), *g = p;
+        DebRel r[MAX_ALTS];
+        Opt opt[MAX_ALTS];
+        int k;
+        for (; (k = deb_next_group(&p, e, r, MAX_ALTS)) > 0; g = p)
+            if (!group_ok(s, ni, r, k) && !gather(s, ni, r, k, opt, MAX_ALTS)) { describe_missing(s, nd(s, ni), g, p); return; }
+    }
+}
+
 /* Reviews what changed and whatever depends on it until nothing else changes. */
 static int settle(S *s) {
     for (int round = 0; round < 8; round++) {
@@ -949,10 +963,15 @@ int plan_make(const Idx *x, const Status *st, const char *const *install, int ni
             if (n->target != T_KEEP || n->cand < 0 || ver_cmp(idx_s(x, x->pkg[n->cand].version), p->version) <= 0) continue;
             int lm = s.nlog, qm = s.nq;
             s.budget = BUDGET;
+            s.err[0] = 0;
             if (apply_install(&s, k, n->cand, "pkg.why.upgrade") && solve(&s, qm)) continue;
             undo_to(&s, lm);
             s.nq = qm;
-            if (out->nheld < 32) snprintf(out->held[out->nheld++], sizeof out->held[0], "%s", p->key);
+            if (out->nheld < 32) {
+                held_dependency(&s, k);
+                snprintf(out->held_why[out->nheld], sizeof out->held_why[0], "%s", s.err[0] ? s.err : "pkg.unresolvable");
+                snprintf(out->held[out->nheld++], sizeof out->held[0], "%s", p->key);
+            }
         }
         s.err[0] = 0;
         s.may_remove = 1;
@@ -1012,6 +1031,39 @@ int plan_make(const Idx *x, const Status *st, const char *const *install, int ni
     for (int i = 0; i < s.nblocks; i++) free(s.blocks[i]);
     free(s.blocks); free(s.ht); free(s.log); free(s.q); free(s.prov); free(s.rdep); free(s.conf);
     return ok ? 0 : -1;
+}
+
+int upgrades_list(const Idx *x, const Status *st, Upgrade **out, int *n) {
+    *out = NULL;
+    *n = 0;
+    int cap = 0;
+    for (int i = 0; x->map && i < st->n; i++) {
+        const StPkg *p = &st->p[i];
+        long cand = pkg_candidate(x, p->key, strlen(p->key), p);
+        if (cand < 0 || ver_cmp(idx_s(x, x->pkg[cand].version), p->version) <= 0) continue;
+        if (*n == cap) {
+            cap = cap ? cap * 2 : 64;
+            Upgrade *v = realloc(*out, sizeof *v * (size_t)cap);
+            if (!v) { free(*out); *out = NULL; *n = 0; return -1; }
+            *out = v;
+        }
+        (*out)[(*n)++] = (Upgrade){ .p = p, .cand = cand };
+    }
+    if (!*n) return 0;
+    PlanOpts o = { .upgrade_all = 1 };
+    Plan p;
+    plan_make(x, st, NULL, 0, NULL, 0, &o, &p);
+    for (int i = 0; p.ok && i < *n; i++) {
+        Upgrade *u = &(*out)[i];
+        int done = 0;
+        for (int k = 0; k < p.n && !done; k++) done = p.items[k].action == PA_UPGRADE && !strcmp(p.items[k].name, u->p->key);
+        if (done) continue;
+        u->held = 1;
+        snprintf(u->why, sizeof u->why, "pkg.unresolvable");
+        for (int k = 0; k < p.nheld; k++) if (!strcmp(p.held[k], u->p->key)) snprintf(u->why, sizeof u->why, "%s", p.held_why[k]);
+    }
+    plan_free(&p);
+    return 0;
 }
 
 /* ---- order for dpkg ---- */

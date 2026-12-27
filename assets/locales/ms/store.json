@@ -285,6 +285,7 @@
   "updates.hwdata.name": "Senarai perkakasan yang diuji",
   "updates.hwdata.summary": "Senarai terkini perkakasan yang diuji dengan LordOS ({date})",
   "updates.none": "Semuanya terkini.",
+  "updates.held": "Menunggu kemas kini seterusnya: {names}. {reason}.",
   "updates.title": "Kemas Kini",
   "upgrade": "Kemas kini",
   "version": "Versi {version}",

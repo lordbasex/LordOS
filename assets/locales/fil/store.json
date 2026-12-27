@@ -293,6 +293,7 @@
   "updates.hwdata.name": "Listahan ng nasubok na hardware",
   "updates.hwdata.summary": "Na-update na listahan ng hardware na nasubok sa LordOS ({date})",
   "updates.none": "Up to date ang lahat.",
+  "updates.held": "Naghihintay ng susunod na update: {names}. {reason}.",
   "updates.title": "Mga Update",
   "upgrade": "I-update",
   "version": "Bersyon {version}",

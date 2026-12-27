@@ -568,6 +568,44 @@ static void test_android_image(const char *dir) {
     idx_close(&x);
     status_free(&st);
 }
+/* #674: lordos-themes is Architecture: all, so the versions built for a LordOS published only for PCs were listed for ARM
+ * computers too, each needing exactly the lordos that index doesn't have. Update all held it back for ever while the
+ * Store counted it: the list says it is held, and why. Then a computer both can update, and one with everything new. */
+#define HZ "0000000000000000000000000000000000000000000000000000000000000000"
+#define TH(v) "Package: lordos-themes\nVersion: " v "\nArchitecture: all\nDepends: lordos (= " v ")\nBreaks: lordos (<< " v ")\nFilename: t" v "\nSize: 9\nSHA256: " HZ "\n\n"
+#define LO(v) "Package: lordos\nVersion: " v "\nArchitecture: amd64\nBreaks: lordos-themes (<< " v ")\nFilename: l" v "\nSize: 9\nSHA256: " HZ "\n\n"
+#define INST(name, v, rest) "Package: " name "\nStatus: install ok installed\nVersion: " v "\nArchitecture: all\n" rest "\n"
+static void test_held(const char *dir) {
+    static const char *const ORPHANS = LO("0.8.10") LO("0.8.10.1") TH("0.8.10") TH("0.8.10.1") TH("0.8.10.2") TH("0.8.10.4")
+                                       "Package: other\nVersion: 2\nArchitecture: all\nFilename: o\nSize: 9\nSHA256: " HZ "\n\n";
+    static const char *const WHOLE = LO("0.8.10.1") LO("0.8.10.4") TH("0.8.10.1") TH("0.8.10.4");
+    static const struct { const char *repo; unsigned npkg; const char *have; int nst, n, nheld; const char *what; } T[] = {
+        { ORPHANS, 7, INST("lordos", "0.8.10.1", "") INST("lordos-themes", "0.8.10.1", "Depends: lordos (= 0.8.10.1)\n") INST("other", "1", ""), 3, 2, 1, "the reporter's: one held, the other offered" },
+        { WHOLE, 4, INST("lordos", "0.8.10.1", "") INST("lordos-themes", "0.8.10.1", "Depends: lordos (= 0.8.10.1)\n"), 2, 2, 0, "both published: both offered" },
+        { WHOLE, 4, INST("lordos", "0.8.10.4", "") INST("lordos-themes", "0.8.10.4", "Depends: lordos (= 0.8.10.4)\n"), 2, 0, 0, "up to date: nothing" },
+    };
+    for (size_t i = 0; i < sizeof T / sizeof *T; i++) {
+        char sub[24], stf[24];
+        snprintf(sub, sizeof sub, "held%zu", i);
+        snprintf(stf, sizeof stf, "heldst%zu", i);
+        Idx x = ai_index(dir, sub, T[i].repo, T[i].npkg);
+        Status st;
+        ai_status(dir, &st, stf, T[i].have, T[i].nst);
+        Upgrade *u;
+        int n, held = 0;
+        CHECK(!upgrades_list(&x, &st, &u, &n) && n == T[i].n, "held: %s: %d listed", T[i].what, n);
+        for (int k = 0; k < n; k++) {
+            held += u[k].held;
+            if (u[k].held) CHECK(!strcmp(u[k].p->name, "lordos-themes") && strstr(u[k].why, "pkg.dependencyUninstallable") && strstr(u[k].why, "0.8.10.4"),
+                                 "held: %s: %s because %s", T[i].what, u[k].p->name, u[k].why);
+        }
+        CHECK(held == T[i].nheld, "held: %s: %d held", T[i].what, held);
+        free(u);
+        status_free(&st);
+        idx_close(&x);
+    }
+}
+
 
 /* (0.8.8.9) lordos and lordos-web (tools/iso/mkdeb.sh, mkdeb-web.sh): lordos "Breaks: lordos-web (<< its version)" and
  * lordos-web "Depends: lordos (= its version)". Updating lordos alone, or Update all, brings lordos-web with it,
@@ -1608,6 +1646,7 @@ int main(int argc, char **argv) {
     test_hwdata(dir);
     test_lordos_web(dir);
     test_android_image(dir);
+    test_held(dir);
     test_pins(dir);
     test_dpkg_owner(dir);
     test_progline();
