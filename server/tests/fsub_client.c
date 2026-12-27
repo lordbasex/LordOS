@@ -141,7 +141,7 @@ int main(void) {
     dpy = wl_display_connect(NULL);
     if (!dpy) { fprintf(stderr, "fsub-client: no Wayland display\n"); return 2; }
     /* the first answer comes when the theme is up: on a busy computer later than one question waits (3 s), and until
-     * 2026-12-26 that passed for "skipped", on 45 of 143 runs. lord-server-test always has them: none in a minute is a failure */
+     * 2026-12-26 that passed for "skipped". lord-server-test always has them: none in a minute is a failure */
     long long up = -1;
     for (int i = 0; i < 60 && (up = painted()) < 0; i++) usleep(1000000);
     if (up < 0) { printf("FAIL lord-server-test's hooks don't answer\n"); return 1; }

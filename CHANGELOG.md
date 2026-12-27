@@ -311,9 +311,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   kernel, the time lord-server was ready to run and wasn't let; its own work and its waits still count. A new part blocks
   `lord-server-test` for 50 ms at each frame's time, asleep and then busy, and every one of those frames must be found late. vkcube's
   stalls are told apart the same way, from vkcube's own slow frames too.
-- **Tests: `fsub` was skipped, not run, on 45 of 143 runs.** On a busy computer the theme took longer to come up than the first question
-  waited, and the suite said it needed files that were there. It waits now, and no answer in a minute is a failure.
-  `mail-compose-scene` waits for the answers Mail has pending instead of a fixed 30 ms (so do the other Mail scenes), and
+- **Tests: `fsub` waits for the desktop instead of being skipped.** With little processor to spare the theme took longer to come up than
+  the first question waited, and the suite said it needed files that were there (45 of 143 logged runs were
+  skipped; how many of them for this reason isn't known). No answer in a minute is now a failure.
+- **Tests: three more that looked before what they check was there.** `mail-compose-scene` waits for the answers Mail has pending instead of a fixed 30 ms (so do the other Mail scenes), and
   `guest-fuzz` runs on, up to five times as long, until the helper has come to every side.
   `files-splitscroll-scene` waits up to 5 s for a list to reach its spot (on a busy computer about one run in three looked too soon).
   A failed suite's own FAIL lines are printed even when they aren't among its last 30.

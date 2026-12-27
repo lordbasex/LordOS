@@ -26,6 +26,8 @@ let r = await during({ sessionSaved: { clean: false, windows: [{ id: 'app:files'
 check('the session saved for its restore draws nothing', r === '', r);
 r = await during({ windowPlaces: { 'app:files': { x: 1, y: 2, w: 300, h: 200 } } });
 check('a window\'s place remembered draws nothing', r === '', r);
+r = await during({ packagedSeen: ['test.app'] });
+check('the packaged apps seen draw nothing', r === '', r);
 check('both are in the settings', settings.get().sessionSaved.windows.length === 1 && settings.get().windowPlaces['app:files'].w === 300);
 r = await during({ accent: 'test-a' });
 check('another setting draws who shows it', r === 'all one spread dock' && last.all === 'test-a' && last.one === 'test-a' && last.spread === 'test-a', `${r} ${JSON.stringify(last)}`);
