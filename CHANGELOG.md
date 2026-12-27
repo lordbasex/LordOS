@@ -176,6 +176,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **半角/全角 on a Japanese keyboard switches the input source (#675)**, as ⌃⌥Space does, over LordOS's apps and Linux ones, with two
+  or more input sources. Not tried on a real Japanese keyboard yet.
 - **The desktop downloads of the LordOS Imager can be built from the repository again.** Its window lacked six names the Imager's
   screens had come to use since 26 November 2026 (password fields, the app's name, a theme's header), so its build stopped; no published
   download was affected. A test in `make test` now builds that window and fails when a name or a text is missing. It
