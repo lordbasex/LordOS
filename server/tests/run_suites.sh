@@ -2246,6 +2246,12 @@ EOF
         77) skip "files-keyscroll-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
         *) bad "files-keyscroll-scene (tests/files_keyscroll_scene, headless lord-server)" ;;
     esac
+    # Luna, the demo of app skins and style packs: Files, Settings and its parts, Terminal, Text Editor, Store. Its last step looks
+    # for this computer's own names (disks too) on screen: it guards screenshots meant to be published, so it doesn't count here
+    SCENE_TIMEOUT=260 sh tests/app_scene_headless.sh luna_scene "$T/scene" luna en light >"$T/out" 2>&1; rc=$?
+    if [ $rc = 77 ]; then skip "luna-scene" "build/lord-server and themes/luna/theme.bundle.js (make, npm run build)"
+    elif [ $rc -le 1 ] && grep -q "^ *done$" "$T/out" && ! grep " missing" "$T/out" | grep -qv "privacy:"; then ok "luna-scene (tests/luna_scene, headless lord-server)"
+    else bad "luna-scene (tests/luna_scene, headless lord-server)"; cat "$T/out"; fi
     # (0.8.9.6.2) About's list of facts: no label cut at its start ("Pausas de más de 50 ms"), in the long languages and
     # right to left, at About's own size and in a narrow window
     for lg in es de ar fi; do
