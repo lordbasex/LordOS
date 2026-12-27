@@ -121,7 +121,7 @@ opens() { # FILE FOLDER: it opens and closes, and every file that was said to be
         [ -n "$f" ] || continue                                       # the last line may have been cut in the middle
         n=$((n + 1)); [ "$(sha256sum < "$2/$f" 2>/dev/null | cut -c1-64)" = "$h" ] || { bad=$((bad + 1)); echo "missing or damaged: $f" >> "$D/log"; }
     done < "$D/saved.$KIND"
-    e $U "wait|200" "close|$1" >/dev/null
+    e $U "wait|200" "close|$1" >/dev/null; [ "$(ours)" = 0 ] || "$D/bin/safe-e2e" end $U certain >>"$D/log" 2>&1
     put last "$n"
     [ $bad = 0 ] || { put why "$bad of $n files"; return 1; }
 }
@@ -156,6 +156,8 @@ save_one() { # NAME KILOBYTES: written, on its disk, and only then in the list
     as_user "cat > '$M/$1'" < "$D/one" 2>/dev/null && sync "$M/$1" 2>/dev/null && sync "$M" 2>/dev/null || return 1
     echo "$h $1" >> "$D/saved.$KIND" && sync "$D/saved.$KIND"
 }
+# closed, and it is so: asked while its file is being made longer the answer may be no, and it stays open
+closed_() { t=0; while [ "$(ours)" != 0 ]; do [ $t -lt 60 ] || return 1; e $U "wait|200" "close|$S" >/dev/null; t=$((t + 1)); [ "$(ours)" = 0 ] || sleep 1; done; }
 # said only when what is tried has begun: a cut before it isn't counted, and is work for nothing
 now_pull() { if [ "$(get way)" = usb ]; then big pull_usb "$(nice_kind "$KIND")"; else big pull_plug; fi; }
 work() { # WHAT
@@ -165,7 +167,7 @@ work() { # WHAT
     # a new one when there is none, and when it has got nearly as long as it can: then it wouldn't grow any more
     if [ ! -s "$S" ] || [ ! -s "$D/saved.$KIND" ] || { [ "$1" = grow ] && [ "$(stat -c %s "$S")" -gt $((top / 4 * 3)) ]; }; then
         rm -f "$S" "$W/Cuts (smaller)"*.safe; : > "$D/saved.$KIND"
-        e $U "create|$S|$top|$P" "wait|300" "close|$S" >/dev/null
+        e $U "create|$S|$top|$P" "wait|300" "close|$S" >/dev/null; closed_
         # (the stick may have been pulled out already)
         [ -s "$S" ] || { gone "$KIND" && return; stop_ cant_prepare; }
     fi
@@ -184,8 +186,10 @@ work() { # WHAT
         # a few files at least, and what it was before
         if [ "$(wc -l < "$D/saved.$KIND")" -lt 5 ]; then
             e $U "open|$S|password|$P" "wait|600" die >/dev/null; for k in 1 2 3 4 5; do save_one "s$r-$k" $((300 * k)) || break; done
-            su $U -s /bin/sh -c "head -c 200000000 /dev/urandom > '$M/large'" 2>/dev/null; e $U "wait|200" "close|$S" >/dev/null
+            su $U -s /bin/sh -c "head -c 200000000 /dev/urandom > '$M/large'" 2>/dev/null
         fi
+        # what it was is taken of a closed one: an open one is written in
+        closed_ || { gone "$KIND" || stop_ cant_prepare; return; }
         sum=$(sha256sum < "$S") && [ -n "$sum" ] && put "sum.$KIND" "$sum" || return
         put phase smaller; rm -f "$D/writer"; watch_ & WP=$!; now_pull
         while :; do
