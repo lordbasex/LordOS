@@ -301,6 +301,20 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   measure is slow.** A `vmdisplay-fuzz` run with a call past QEMU's 1000 ms is made again, the same calls from the same seed,
   in a quiet moment, up to five times; `vm-list-cache` times 200 more cached lists, up to ten times, a second apart. Slow
   every time is a failure: checked with a deliberate delay of 1.2 s in one `UpdateMap` of 20 and of 2 ms in `lord.vm.list()`.
+- **Opening a window no longer draws the whole desktop again twice.** About three quarters of a second after any window opens, LordOS
+  notes its place and the session's list in the settings, and every bar item, the menu bar and the theme's root rendered again for each
+  of those, though none of them shows either: 6 to 18 ms each on a fast computer, just as the new window starts drawing. With other
+  programs using the processor, that made one of the window's frames late, by 44 ms where it was measured. `useSettings` and
+  `useTrackedSettings` no longer render for those two settings, and the Dock and the bar items use them. Tests:
+  `settings_quiet_scene.mjs` (new).
+- **Tests: `wltiming` tells a late frame of lord-server's from a computer with no processor to spare, and proves it.** It counts, from the
+  kernel, the time lord-server was ready to run and wasn't let; its own work and its waits still count. A new part blocks
+  `lord-server-test` for 50 ms at each frame's time, asleep and then busy, and every one of those frames must be found late. vkcube's
+  stalls are told apart the same way, from vkcube's own slow frames too.
+- **Tests: `fsub` was skipped, not run, on 45 of 143 runs.** On a busy computer the theme took longer to come up than the first question
+  waited, and the suite said it needed files that were there. It waits now, and no answer in a minute is a failure.
+  `mail-compose-scene` waits for the answers Mail has pending instead of a fixed 30 ms (so do the other Mail scenes), and
+  `guest-fuzz` runs on, up to five times as long, until the helper has come to every side.
 - **Tests: five more that a busy computer made fail, each for a reason of its own.** `apps-term-test` ended in a segmentation
   fault: it kept an entry of the launcher's list after asking for the list again, which frees the old one when the folder
   changed less than 50 ms ago; it keeps copies now and runs under AddressSanitizer. `llm-engine-test` asked things of a

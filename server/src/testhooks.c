@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -110,6 +111,24 @@ static void command(int fd, char *line) {
         host.where(&x, &y);
         snprintf(r, sizeof r, "ok %d %d", x, y);
         reply(fd, r, -1);
+        return;
+    }
+    /* the main loop blocked (tests/wltiming_client.c "timing sleep|spin"): as by a disk, a lock or a helper (asleep), or
+     * by work of its own (busy: MS of processor time, whatever else wants the processor) */
+    unsigned long long at = 0;
+    if (sscanf(line, "%15s %llu %ld %15s", verb, &at, &a, arg) == 4 && !strcmp(verb, "stall") && a > 0 && a <= 1000 && (!strcmp(arg, "sleep") || !strcmp(arg, "spin"))) {
+        struct timespec t, d = { a / 1000, a % 1000 * 1000000 };
+        clock_gettime(CLOCK_MONOTONIC, &t);
+        if (at > (unsigned long long)t.tv_sec * 1000000000ull + (unsigned long long)t.tv_nsec + 1000000000ull) { reply(fd, "err stall (more than a second ahead)", -1); return; }
+        t = (struct timespec){ (time_t)(at / 1000000000ull), (long)(at % 1000000000ull) };
+        while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &t, NULL) == EINTR) { }
+        if (!strcmp(arg, "sleep")) nanosleep(&d, NULL);
+        else {
+            struct timespec c0;
+            clock_gettime(CLOCK_THREAD_CPUTIME_ID, &c0);
+            do clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); while ((t.tv_sec - c0.tv_sec) * 1000 + (t.tv_nsec - c0.tv_nsec) / 1000000 < a);
+        }
+        reply(fd, "ok", -1);
         return;
     }
     if (!strcmp(line, "painted") && host.painted) {

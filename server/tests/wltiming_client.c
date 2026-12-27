@@ -7,16 +7,38 @@
  *                callbacks, at most 3 commits waiting for their feedback. Prints the commits a second and how many
  *                were presented in the same refresh as the one before (must be 0; "off" leaves fifo out, as a control
  *                that shows the check can fail)
- *   timing       commits with a target time 100, 250 and 400 ms ahead: each presented at or after it (less 1/16 of
- *                a refresh) and within two refreshes after; a commit with no target behind one is not presented first
+ *   timing [sleep|spin]
+ *                commits with a target time 100, 250, 400, 33 and 17 ms ahead: each presented at or after it (less 1/16
+ *                of a refresh) and within two refreshes and 4 ms after it (or after the commit was sent, when this client
+ *                had no CPU to send it in time), without the time the computer gave lord-server's main thread no CPU
+ *                (below); a commit with no target behind one is not presented first. sleep, spin: lord-server-test's main
+ *                loop is blocked for 50 ms at each target (testhooks.h "stall"), asleep or busy: the control that shows
+ *                the check can fail; every commit must be found late
  *   errors K     one protocol error, K: fifo-twice, timer-twice, tearing-twice, ctype-twice, timestamp-twice,
  *                bad-nsec, fifo-destroyed, timer-destroyed; must end with that error
  *   destroy      updates held (a barrier, a target 10 s ahead) when the surface is destroyed: their feedback is
  *                discarded, the frame callbacks go, the connection survives
  *   nomap        a surface with no role (never on screen) using the barrier: never stalls
  *   hints        tearing "async" and content type "game", then "video", and both objects destroyed: no error
+ *   watch FILE   writes the samples below to FILE until SIGTERM (vkcube's run)
+ *   vkcube LOG FILE
+ *                what vkcube's WAYLAND_DEBUG log says of its FIFO mode, with those samples: "FRAMES RATE STALLS", the
+ *                frames shown, how many a second and the stalls over 3 refreshes that are lord-server's. Not counted:
+ *                the time vkcube took to draw a frame it had everything for (the buffer released, the one before it
+ *                sent), a target time Mesa itself set later, and lord-server without CPU
+ *
+ * Whose fault a late frame is: a thread of this client reads, every 2 ms, how long lord-server's main thread has waited
+ * for a processor (/proc/PID/schedstat, the second number: runnable and not running) and the time the hypervisor took
+ * from the processor it runs on (/proc/stat, steal). Only that is taken off: a main thread that ran something else, slept
+ * or waited for a disk, a lock or a helper is late, as a person would see it. The kernel's own count and not a timer
+ * here: a timer on another processor is on time while lord-server has none, and may be late while it stalls.
  *
  *   WAYLAND_DISPLAY=wayland-0 build/wltiming-client MODE [ARG]   (exit 0, or 1 on a failed check) */
+#include <errno.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <signal.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,6 +46,8 @@
 #include <time.h>
 #include <unistd.h>
 #include <sys/mman.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <wayland-client.h>
 #include "client/xdg-shell-client-protocol.h"
 #include "client/presentation-time-client-protocol.h"
@@ -116,7 +140,7 @@ static void window(const char *title) {
 }
 
 /* ---- presentation feedback, one record per commit ---- */
-typedef struct { int state; uint64_t ns, target; uint32_t refresh; unsigned seq; } Fb;   /* state: 0 waiting, 1 presented, 2 discarded */
+typedef struct { int state; uint64_t ns, target, sent; uint32_t refresh; unsigned seq; } Fb;   /* state: 0 waiting, 1 presented, 2 discarded */
 #define NFB 4096
 static Fb fbs[NFB];
 static int nfb, waiting;
@@ -197,9 +221,197 @@ static int run_fifo(int secs, int off) {
     return fails ? 1 : 0;
 }
 
+/* ---- the CPU lord-server's main thread didn't get (the comment at the top) ---- */
+typedef struct { uint64_t t, waited, stolen; } Cpu;     /* waited, stolen: ns since the first sample */
+#define NCPU 16384                                      /* 32 s */
+static Cpu cpus[NCPU];
+static atomic_int ncpu, cpu_stop;
+static int fd_sched = -1, fd_tstat = -1, fd_stat = -1;
+
+static size_t reread(int fd, char *b, size_t n) {
+    ssize_t r = pread(fd, b, n - 1, 0);
+    b[r > 0 ? r : 0] = 0;
+    return r > 0 ? (size_t)r : 0;
+}
+/* the time stolen from processor `cpu` so far, in ns */
+static uint64_t stolen_ns(int cpu) {
+    static char b[32768];
+    char key[16];
+    unsigned long long v[8] = { 0 };
+    reread(fd_stat, b, sizeof b);
+    snprintf(key, sizeof key, "\ncpu%d ", cpu);
+    const char *l = strstr(b, key);
+    if (!l || sscanf(l + strlen(key), "%llu %llu %llu %llu %llu %llu %llu %llu", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7) != 8) return 0;
+    return v[7] * (1000000000ull / (uint64_t)sysconf(_SC_CLK_TCK));
+}
+static int server_cpu(void) {
+    char b[1024];
+    reread(fd_tstat, b, sizeof b);
+    const char *p = strrchr(b, ')');            /* field 2, the name; the processor is field 39 */
+    for (int f = 2; p && f < 39; f++) p = strchr(p + 1, ' ');
+    return p ? atoi(p) : 0;
+}
+static void *cpu_thread(void *arg) {
+    (void)arg;
+    uint64_t w0 = 0, stolen = 0, was = 0;
+    int cpu = -1;
+    for (int n = 0; n < NCPU && !atomic_load(&cpu_stop); n++) {
+        char b[96];
+        unsigned long long ran = 0, waited = 0;
+        reread(fd_sched, b, sizeof b);
+        uint64_t t = now_ns();
+        sscanf(b, "%llu %llu", &ran, &waited);
+        int c = server_cpu();
+        uint64_t st = stolen_ns(c);
+        if (c == cpu && st > was) stolen += st - was;   /* (moved to another processor: counted again from here) */
+        cpu = c; was = st;
+        if (!n) w0 = waited;
+        cpus[n] = (Cpu){ t, waited - w0, stolen };
+        atomic_store(&ncpu, n + 1);
+        struct timespec d = { 0, 2000000 };
+        nanosleep(&d, NULL);
+    }
+    return NULL;
+}
+static pthread_t cpu_tid;
+static int cpu_watch(void) {
+    struct ucred cr;
+    socklen_t len = sizeof cr;
+    char p[64];
+    if (getsockopt(wl_display_get_fd(dpy), SOL_SOCKET, SO_PEERCRED, &cr, &len)) return -1;
+    snprintf(p, sizeof p, "/proc/%d/schedstat", (int)cr.pid);       /* (the process's own file: its main thread) */
+    fd_sched = open(p, O_RDONLY | O_CLOEXEC);
+    snprintf(p, sizeof p, "/proc/%d/task/%d/stat", (int)cr.pid, (int)cr.pid);
+    fd_tstat = open(p, O_RDONLY | O_CLOEXEC);
+    fd_stat = open("/proc/stat", O_RDONLY | O_CLOEXEC);
+    if (fd_sched < 0) fprintf(stderr, "wltiming-client: no %s: every late frame counts\n", p);
+    if (fd_sched < 0 || fd_tstat < 0 || fd_stat < 0) return 0;
+    return pthread_create(&cpu_tid, NULL, cpu_thread, NULL) ? -1 : 0;
+}
+/* ns between a and b (CLOCK_MONOTONIC) in which lord-server's main thread wanted a processor and had none; never more
+ * than b - a. The samples around both ends: up to 2 ms too many when this thread itself is on time. */
+static uint64_t no_cpu(uint64_t a, uint64_t b) {
+    int n = atomic_load(&ncpu), i = 0, j;
+    if (n < 2 || b <= a) return 0;
+    while (i + 1 < n && cpus[i + 1].t <= a) i++;
+    for (j = i; j + 1 < n && cpus[j].t < b; j++) { }
+    uint64_t v = cpus[j].waited - cpus[i].waited + cpus[j].stolen - cpus[i].stolen;
+    return v < b - a ? v : b - a;
+}
+
+static void on_term(int sig) { (void)sig; atomic_store(&cpu_stop, 1); }
+static int run_watch(const char *file) {
+    struct sigaction sa = { .sa_handler = on_term };
+    sigaction(SIGTERM, &sa, NULL);
+    if (cpu_watch()) return 1;
+    char b[96];                         /* lord-server is gone: so is this */
+    while (!atomic_load(&cpu_stop) && (fd_sched < 0 || reread(fd_sched, b, sizeof b))) usleep(20000);
+    atomic_store(&cpu_stop, 1);
+    if (ncpu) pthread_join(cpu_tid, NULL);
+    FILE *f = fopen(file, "w");
+    if (!f) return 1;
+    /* WAYLAND_DEBUG's times are the wall clock's */
+    struct timespec w;
+    clock_gettime(CLOCK_REALTIME, &w);
+    fprintf(f, "%lld\n", (long long)w.tv_sec * 1000000000ll + w.tv_nsec - (long long)now_ns());
+    for (int i = 0, n = atomic_load(&ncpu); i < n; i++)
+        fprintf(f, "%llu %llu %llu\n", (unsigned long long)cpus[i].t, (unsigned long long)cpus[i].waited, (unsigned long long)cpus[i].stolen);
+    return fclose(f) ? 1 : 0;
+}
+
+/* vkcube's log: see the top. Its frames in the order they were sent. */
+typedef struct { unsigned id; uint64_t sent, ready, target, shown; } Vk;
+static int run_vkcube(const char *log, const char *file) {
+    static Vk v[NFB];
+    static struct { unsigned id; uint64_t at; } rel[64];
+    static char l[4096];
+    long long off = 0;
+    FILE *f = fopen(file, "r");
+    if (!f || fscanf(f, "%lld", &off) != 1) { fprintf(stderr, "wltiming-client: no %s\n", file); return 1; }
+    int n = 0;
+    unsigned long long a, b, c;
+    while (n < NCPU && fscanf(f, "%llu %llu %llu", &a, &b, &c) == 3) cpus[n++] = (Cpu){ a, b, c };
+    atomic_store(&ncpu, n);
+    fclose(f);
+    if (!(f = fopen(log, "r"))) return 1;
+    n = 0;
+    int nrel = 0, open = -1;                    /* open: its feedback is asked for, its commit comes */
+    uint64_t target = 0, ready = 0, prev = 0, period = 0;
+    /* the log's stamp is the low 32 bits of the wall clock's microseconds: put back near the samples */
+    uint64_t base = (uint64_t)((long long)(ncpu ? cpus[0].t : now_ns()) + off) / 1000;
+    while (fgets(l, sizeof l, f)) {
+        unsigned ms, us, id, hi, lo, ns, r;
+        const char *p;
+        if (sscanf(l, "[%u.%u]", &ms, &us) != 2) continue;
+        int32_t rel_us = (int32_t)((uint32_t)(ms * 1000u + us) - (uint32_t)base);
+        uint64_t t = (uint64_t)((long long)(base + (uint64_t)(int64_t)rel_us) * 1000 - off);
+        if ((p = strstr(l, " wl_buffer#")) && sscanf(p, " wl_buffer#%u.release()", &id) == 1 && strstr(p, ".release()")) {
+            int k = 0;
+            while (k < nrel && rel[k].id != id) k++;
+            if (k == nrel && nrel < 64) nrel++;
+            if (k < 64) { rel[k].id = id; rel[k].at = t; }
+        } else if ((p = strstr(l, ".attach(wl_buffer#")) && sscanf(p, ".attach(wl_buffer#%u", &id) == 1) {
+            ready = 0;                          /* 0: a buffer never used before */
+            for (int k = 0; k < nrel; k++) if (rel[k].id == id) ready = rel[k].at;
+        } else if ((p = strstr(l, ".set_timestamp(")) && sscanf(p, ".set_timestamp(%u, %u, %u)", &hi, &lo, &ns) == 3)
+            target = ((uint64_t)hi << 32 | lo) * 1000000000ull + ns;
+        else if ((p = strstr(l, "new id wp_presentation_feedback#")) && sscanf(p, "new id wp_presentation_feedback#%u", &id) == 1 && n < NFB) {
+            open = n;
+            v[n++] = (Vk){ .id = id, .target = target, .ready = ready > prev ? ready : prev };
+            target = 0;
+        } else if (open >= 0 && strstr(l, "-> wl_surface#") && strstr(l, ".commit()")) {
+            v[open].sent = prev = t;
+            open = -1;
+        } else if ((p = strstr(l, " wp_presentation_feedback#")) && sscanf(p, " wp_presentation_feedback#%u.presented(%u, %u, %u, %u", &id, &hi, &lo, &ns, &r) == 5)
+            for (int k = n - 1; k >= 0; k--) if (v[k].id == id) {
+                v[k].shown = ((uint64_t)hi << 32 | lo) * 1000000000ull + ns;
+                if (r) period = r;
+                break;
+            }
+    }
+    fclose(f);
+    if (!period) period = 16666667u;
+    int shown = 0, stalls = 0, gaps = 0;
+    uint64_t first = 0, last = 0, app = 0, cpu = 0;
+    for (int i = 0; i < n; i++) {
+        if (!v[i].shown) continue;
+        if (shown++) {
+            uint64_t due = last + period, d0 = due;
+            if (v[i].target > due) due = v[i].target;
+            if (v[i].sent > v[i].ready + period && v[i].sent > due) due = v[i].sent;     /* vkcube was drawing it */
+            if (v[i].shown > last + 3 * period) gaps++;
+            if (due > v[i].shown) due = v[i].shown;
+            uint64_t none = no_cpu(due, v[i].shown);
+            if (v[i].shown - due - none > 2 * period) stalls++;
+            if (due > d0) app += due - d0;
+            cpu += none;
+        } else first = v[i].shown;
+        last = v[i].shown;
+    }
+    double secs = (double)(last - first) / 1e9, own = secs - (double)(app + cpu) / 1e9;
+    double raw = secs > 0 ? (shown - 1) / secs : 0, rate = own > 0 ? (shown - 1) / own : 0;
+    fprintf(stderr, "vkcube: %d frames in %.2f s, %.1f a second, %d gaps over 3 refreshes; %.0f ms were vkcube's own, %.0f ms lord-server had no CPU\n",
+            shown, secs, raw, gaps, (double)app / 1e6, (double)cpu / 1e6);
+    /* too many a second is never the computer's fault; too few may be */
+    printf("%d %d %d\n", shown, (int)(raw >= 45 ? raw : rate < 45 ? rate : 45), stalls);
+    return 0;
+}
+
 /* ---- commit timing ---- */
-static int run_timing(void) {
+
+/* lord-server-test's main loop blocked until a target and 50 ms more (testhooks.h "stall") */
+static int hook_fd = -1;
+static int hook_open(void) {
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    snprintf(a.sun_path, sizeof a.sun_path, "%s/lordos-test-hooks.sock", getenv("XDG_RUNTIME_DIR") ? getenv("XDG_RUNTIME_DIR") : "");
+    hook_fd = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
+    return hook_fd < 0 || connect(hook_fd, (struct sockaddr *)&a, sizeof a) ? -1 : 0;
+}
+
+static int run_timing(const char *stall) {
+    if (stall && hook_open()) { printf("FAIL no test hooks socket\n"); return 1; }
     window("timing");
+    if (cpu_watch()) { printf("FAIL the samples of lord-server's CPU\n"); return 1; }
     struct wp_commit_timer_v1 *timer = wp_commit_timing_manager_v1_get_timer(timingm, surf);
     dispatch_until(now_ns() + 300000000ull);
     static const int ahead_ms[] = { 100, 250, 400, 33, 17 };
@@ -222,19 +434,36 @@ static int run_timing(void) {
             wl_surface_commit(surf);
         }
         wl_display_flush(dpy);
+        uint64_t sent = now_ns();
+        for (int k = nrec - 1; k >= 0 && rec[k]->target == target; k--) rec[k]->sent = sent;
+        if (stall) {
+            char cmd[64];                   /* (sent after the commit: lord-server reads that one first) */
+            snprintf(cmd, sizeof cmd, "stall %llu 50 %s", (unsigned long long)target, stall);
+            if (send(hook_fd, cmd, strlen(cmd), MSG_NOSIGNAL) < 0) { printf("FAIL stall: %s\n", strerror(errno)); return 1; }
+        }
         uint64_t drain = now_ns() + 2000000000ull;
         while (waiting > 0 && now_ns() < drain) dispatch_until(now_ns() + 2000000ull);
     }
+    usleep(10000);                      /* the samples after the last one */
+    int late = 0;
     for (int i = 0; i < nrec; i++) {
         Fb *b = rec[i];
         uint64_t r = b->refresh ? b->refresh : 16666667u;
+        uint64_t due = b->sent > b->target ? b->sent : b->target, none = b->ns > due ? no_cpu(due, b->ns) : 0;
         double d = ((double)b->ns - (double)b->target) / 1e6;
         printf("timing: commit %d %s at %+.2f ms from its target (refresh %.2f ms)\n", i, b->state == 1 ? "presented" : "NOT presented",
                d, r / 1e6);
+        if (d > 4) printf("timing: commit %d: sent at %+.2f ms from its target; lord-server had no CPU for %.2f ms of the wait\n", i,
+                          ((double)b->sent - (double)b->target) / 1e6, none / 1e6);
         if (b->state != 1) { printf("FAIL commit %d not presented\n", i); fails++; continue; }
         if (b->ns + r / 16 < b->target) { printf("FAIL commit %d presented %.2f ms before its target\n", i, -d); fails++; }
-        if (b->ns > b->target + 2 * r + 4000000ull) { printf("FAIL commit %d presented %.2f ms after its target\n", i, d); fails++; }
+        if (b->ns > due + none + 2 * r + 4000000ull) {
+            late++;
+            if (!stall) { printf("FAIL commit %d presented %.2f ms after its target\n", i, d); fails++; }
+        }
     }
+    if (stall) printf("timing (lord-server blocked 50 ms at each target, %s): %d of %d commits found late\n", stall, late, nrec);
+    if (stall && late < nrec) { printf("FAIL a frame 50 ms late passed\n"); fails++; }
     wp_commit_timer_v1_destroy(timer);
     if (wl_display_get_error(dpy)) { printf("FAIL protocol error\n"); return 1; }
     return fails ? 1 : 0;
@@ -368,7 +597,8 @@ static int run_hints(void) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 2) { fprintf(stderr, "usage: wltiming-client globals|fifo N [off]|timing|errors K|destroy|nomap|hints\n"); return 2; }
+    if (argc < 2) { fprintf(stderr, "usage: wltiming-client globals|fifo N [off]|timing [sleep|spin]|errors K|destroy|nomap|hints|watch FILE|vkcube LOG FILE\n"); return 2; }
+    if (!strcmp(argv[1], "vkcube") && argc > 3) return run_vkcube(argv[2], argv[3]);
     dpy = wl_display_connect(NULL);
     if (!dpy) { fprintf(stderr, "wltiming-client: no Wayland display\n"); return 2; }
     struct wl_registry *reg = wl_display_get_registry(dpy);
@@ -383,7 +613,8 @@ int main(int argc, char **argv) {
     }
     if (!comp || !shm || !wmbase || !pres || !fifom || !timingm || !tearm || !ctm) { printf("FAIL a global is missing\n"); return 1; }
     if (!strcmp(m, "fifo")) return run_fifo(argc > 2 ? atoi(argv[2]) : 3, argc > 3 && !strcmp(argv[3], "off"));
-    if (!strcmp(m, "timing")) return run_timing();
+    if (!strcmp(m, "timing")) return run_timing(argc > 2 ? argv[2] : NULL);
+    if (!strcmp(m, "watch") && argc > 2) return run_watch(argv[2]);
     if (!strcmp(m, "errors") && argc > 2) return run_errors(argv[2]);
     if (!strcmp(m, "destroy")) return run_destroy();
     if (!strcmp(m, "nomap")) return run_nomap();
