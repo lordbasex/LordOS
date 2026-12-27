@@ -113,7 +113,7 @@ static Msg *mhead, *mtail;
 /* the safes this session knows, each by its file's device and inode: at an open safe's path there may be another file by now, and then
  * there may be two entries with one path. Their id in the header, and how they are being used */
 /* uuid: "" until lord-vault has read it; asked again at ask_at, ask_ms after the last time */
-typedef struct { char path[PATH_MAX]; char uuid[40]; SafeId id; int open, told, held, due, missed; uint64_t io; double io_at, look_at, ask_at, ask_ms; } Known;
+typedef struct { char path[PATH_MAX]; char uuid[40]; SafeId id; int open, told, held, due, missed; uint64_t io; double io_at, look_at, ask_at, ask_ms, gone_at, gone_ms; } Known;
 static Known known[SAFECONF_MAX];
 static int nknown;
 
@@ -1241,6 +1241,17 @@ static int close_for(Known *k, const char *why) {
     return begin(&r, why, 1, &k->id) > 0;
 }
 
+/* Its disk was pulled out: nothing more can be saved in it, and its key needn't stay in memory. It closes by itself (and root lets go on who was
+ * left waiting for that disk, disk/safe_end.c). With a file open it stays, that is said once, and it is asked again after 5 s, then twice as long
+ * each time, up to 5 minutes. Not one that is open only to be copied: that ends by itself */
+#define GONE_LOOK_MS 3000
+static void look_gone(Known *k, double now) {
+    if (!safelist_gone(&k->id)) { k->gone_ms = 0; k->gone_at = now + GONE_LOOK_MS; return; }
+    if (!k->gone_ms) fprintf(stderr, "safes: the disk of an open one is gone: it closes\n");
+    k->gone_ms = !k->gone_ms ? 5000 : k->gone_ms < 150000 ? k->gone_ms * 2 : 300000;
+    k->gone_at = now + (close_for(k, "gone") ? k->gone_ms : 200);
+}
+
 /* lord-vault is reading which one it is */
 static int letting_go;                  /* for a sleep: what waited is asked to go on, and the sleep waits for it */
 static int unknown_yet(const Known *k) {
@@ -1289,6 +1300,7 @@ double safe_timeout(double now) {
     for (int i = 0; i < OPS_MAX; i++) if (ops[i].used && ops[i].what == SAFE_RESCUE && halted(&ops[i])) SOONER(now + 200);
     for (int i = 0; i < nknown; i++) {
         if (known[i].held) SOONER(now + GONE_MS);
+        if (known[i].open) SOONER(known[i].gone_at);
         if (known[i].open && known[i].due && !unknown_yet(&known[i])) SOONER(now + 100);
         if (known[i].open && safeconf_get(known[i].uuid)->idle) SOONER(known[i].look_at);
         if (known[i].open && !known[i].uuid[0] && !unknown_yet(&known[i])) SOONER(known[i].ask_at);
@@ -1316,6 +1328,7 @@ void safe_tick(double now) {
             if (!safelist_find(&k->id, NULL)) { k->held = 0; fprintf(stderr, "safes: the one that was held is closed now\n"); tell("closed", k->path, "late", NULL); }
         }
         if (k->open && !k->uuid[0] && now >= k->ask_at && !unknown_yet(k)) ask_uuid(k, now);
+        if (k->open && now >= k->gone_at) look_gone(k, now);
         int idle = k->open ? safeconf_get(k->uuid)->idle : 0;
         if (!idle || now < k->look_at) continue;
         k->look_at = now + 30000;

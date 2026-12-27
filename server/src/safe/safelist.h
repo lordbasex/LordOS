@@ -21,6 +21,7 @@ typedef struct {
 
 int  safelist(SafeOpen *o, int max);              /* this user's, at most SAFE_OPEN_MAX matter: how many */
 int  safelist_find(const SafeId *id, SafeOpen *o);     /* 1 found */
+int  safelist_gone(const SafeId *id);          /* 1 the disk its file is on isn't there any more (disk/safedm.h) */
 /* how much was read from and written to it since it opened, in sectors: whether it is being used */
 int  safelist_io(const SafeOpen *o, uint64_t *n);
 

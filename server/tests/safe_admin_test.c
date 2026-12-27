@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 static int fails, total;
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
@@ -63,6 +64,7 @@ static struct {
     uint64_t avail, all, grows_to, pieces, pieces_end; int looks_to_grow, no_holes;    /* room inside; how its file gets longer meanwhile */
     const char *img;                    /* a real file system in a file: the tools are the real ones */
     char tool[64], tool_args[256];
+    int gone, stuck, lifted, lift_fails;   /* its disk was pulled out; a program waits for that disk until there is no limit */
 } K;
 static const uint8_t KEY[64] = "0123456789abcdef0123456789abcdef-the-volume-key-of-this-test-xx";
 
@@ -100,7 +102,7 @@ static int o_list(unsigned uid, SafeMap *o, int max) {
     int n = 0;
     settle();
     for (int i = 0; i < 32; i++) {
-        SafeMap x = { .opened = map[i].opened, .minor = map[i].minor, .ro = !!K.ro, .sectors = want_max ? want_max / 512 : 2064384, .state = map[i].table == T_CRYPT ? SAFE_LIVE : map[i].table == T_ERROR ? SAFE_DEAD : SAFE_EMPTY };
+        SafeMap x = { .opened = map[i].opened, .major = 254, .minor = map[i].minor, .ro = !!K.ro, .sectors = want_max ? want_max / 512 : 2064384, .state = map[i].table == T_CRYPT ? SAFE_LIVE : map[i].table == T_ERROR ? SAFE_DEAD : SAFE_EMPTY };
         unsigned u;
         if (!map[i].used || safedm_parse(map[i].uuid, &u, &x.id, &x.gen) || u != uid || n >= max) continue;
         snprintf(x.name, sizeof x.name, "%s", map[i].name);
@@ -216,7 +218,7 @@ static int o_mounts(unsigned mi, const char *user, char *d, size_t n) { (void)us
 static Map *at(const char *d) { for (int i = 0; i < 32; i++) if (map[i].used && map[i].mounted && !strcmp(map[i].at, d)) return &map[i]; check(0, "nothing is mounted on %s", d); return NULL; }
 /* unmounted while frozen, the file system stays in the kernel, and with it the mapping and the key */
 static int covers_gone;
-static int o_umount(const char *d) { note_("umount"); Map *m = at(d); if (m->cover) { m->cover--; covers_gone++; return 0; } if (K.busy || m->tops) return -EBUSY; m->mounted = 0; m->held += m->frozen; settle(); return 0; }
+static int o_umount(const char *d) { note_("umount"); Map *m = at(d); if (m->cover) { m->cover--; covers_gone++; return 0; } if (K.busy || K.stuck || m->tops) return -EBUSY; m->mounted = 0; m->held += m->frozen; settle(); return 0; }
 static int o_detach(const char *d) { note_("detach"); Map *m = at(d); if (m->cover) { m->cover--; return 0; } check(m->table == T_ERROR, "a lazy unmount with the key still there"); m->mounted = 0; m->held += K.busy; settle(); return 0; }
 static void o_rm(const char *d) { if (!strcmp(d, K.point)) K.point[0] = 0; }
 /* the top folder of it: a descriptor, which holds the mount like any other. Something of the person's mounted over it is not it */
@@ -246,6 +248,15 @@ static int o_freeze(int fd, int on) {
 static void o_let(int h, const char *name, int gone) { (void)name; check(h == F_HOLD && K.hold, "let go"); K.hold = 0; if (gone) K.mark = 0; }
 static void o_close(int fd) { if (fd == F_SAFEFILE) K.file_open = 0; if (fd == F_SAFELOCK) K.lock = 0; if (fd == F_LOOP) K.loop_fd = 0; if (fd == F_DEV) K.dev_open = 0; if (fd == F_INNER) K.in_open = 0; if (fd >= F_TOP) top(fd)->tops--; settle(); }
 static void o_nap(int ms) { (void)ms; }
+static int o_gone(const SafeId *id) { return K.gone && id->maj == 8; }
+static int o_no_limit(unsigned a, unsigned b) {
+    Map *m = of(b);
+    note_("no-limit"); K.lifted++;
+    check(K.gone && K.hold && a == 254 && m && m->table == T_CRYPT && m->mounted, "only the safe's own mapping, with its disk gone, by who holds it: %u:%u", a, b);
+    if (K.lift_fails) return -EACCES;
+    K.stuck = 0;
+    return 0;
+}
 static int o_orphan(void) { return K.orphan; }
 static const char *shut_while(void);
 static int o_new_dir(const AdminReq *r, const char *p) { check(r->uid == 1000 && !strcmp(p, "/home/ana/Rescued"), "where: %s", p); if (K.bad_dir) return -ENOTEMPTY; return fail("folder") ? -EIO : F_NEWDIR; }
@@ -262,7 +273,7 @@ static int o_rescue(const char *dev, int out, unsigned uid, uint64_t most, int (
     return 0;
 }
 static const SafeSys fake = { o_open, o_stat, o_local, o_inside, o_loop, o_create, o_load_in, o_load, o_dopen, o_given_up, o_bytes, o_key, o_add, o_drop, o_tool, o_mkpoint, o_mount, o_less, o_own, o_close, o_orphan, o_new_dir, o_rescue };
-static const SafeEndSys fake_end = { o_lock, o_list, o_sweep_in, o_status, o_remove, o_error, o_resume, o_mounts, o_umount, o_detach, o_rm, o_top, o_trim, o_sync, o_hold, o_mark, o_freeze, o_let, o_close, o_nap };
+static const SafeEndSys fake_end = { o_lock, o_list, o_sweep_in, o_status, o_remove, o_error, o_resume, o_mounts, o_umount, o_detach, o_rm, o_top, o_trim, o_sync, o_hold, o_mark, o_freeze, o_let, o_close, o_nap, o_gone, o_no_limit };
 /* the disk below, for the keeper */
 static int r_below(unsigned mi, const SafeId *id) { check(of(mi) && id->ino == 4242, "below"); return fail("below") ? -ESTALE : F_BELOW; }
 static int r_room(int fd, uint64_t *l, uint64_t *m) { check(fd == F_BELOW, "room"); *l = K.room_at && K.looks >= K.room_at ? K.limit + SAFE_ROOM_MORE : K.left; *m = K.limit; return 0; }
@@ -628,6 +639,36 @@ int main(void) {
     snprintf(map[8].uuid, sizeof map[8].uuid, "LORDSAFE-1001-8.1.8");
     check(!strncmp(ask(OLD), "OK", 2), "another person's don't count: %s", said);
 
+    /* its disk was pulled out, and a program waits for it: who writes goes on, and then it closes. With the disk there, nothing is touched */
+    for (int how = SAFE_PLAIN; how <= SAFE_CERTAIN; how++) {
+        reset(); ask(OLD); K.log[0] = 0; K.gone = K.stuck = 1;
+        check(!strcmp(end_(how), "closed") && K.lifted == 1 && nothing_left(), "its disk is gone, %d: %s", how, K.log);
+        const char *l = strstr(K.log, "no-limit"), *u = strstr(K.log, "umount");
+        check(strstr(K.log, "hold") < l && l < u, "after the hold and before the unmount: %s", K.log);
+    }
+    reset(); ask(OLD); K.stuck = 1;
+    check(!strcmp(end_(SAFE_PLAIN), "busy") && !K.lifted && map[0].mounted && !K.hold, "the disk is there: in use, and its limit stays");
+    /* the look itself, over a pretend /sys: gone, and then another disk is given the same number. That is a disk that is there: nothing is written */
+    {
+        char d[] = "/tmp/lordos-gone-XXXXXX", p[3][80];
+        check(mkdtemp(d) != NULL, "a folder");
+        snprintf(p[0], sizeof p[0], "%s/dev", d); snprintf(p[1], sizeof p[1], "%s/dev/block", d); snprintf(p[2], sizeof p[2], "%s/dev/block/8:1", d);
+        check(!safedm_disk_gone(d, &ID), "no /sys: not known");
+        mkdir(p[0], 0700); mkdir(p[1], 0700);
+        K.gone = safedm_disk_gone(d, &ID);
+        check(K.gone == 1, "its number isn't there");
+        mkdir(p[2], 0700);
+        K.gone = safedm_disk_gone(d, &ID);
+        check(!K.gone && !strcmp(end_(SAFE_PLAIN), "busy") && !K.lifted && K.stuck, "another disk with its number: present, and nothing is written");
+        for (int i = 2; i >= 0; i--) rmdir(p[i]);
+        rmdir(d);
+    }
+    K.gone = K.lift_fails = 1;
+    check(!strcmp(end_(SAFE_PLAIN), "busy") && K.lifted == 1 && !K.hold, "it can't be lifted: in use, as before");
+    K.lift_fails = 0; K.busy = 1;
+    check(!strcmp(end_(SAFE_PLAIN), "busy") && !K.stuck && map[0].mounted, "a program that keeps its file open: in use, and it waits no more");
+    K.busy = 0;
+    check(!strcmp(end_(SAFE_PLAIN), "closed") && nothing_left(), "and it closes once that one ends");
     /* closing: in use, held after the unmount, another person's */
     reset(); ask(OLD); K.busy = 1; K.log[0] = 0;
     check(!strcmp(shut("8.1.4242"), "ERR safe.busy") && map[0].mounted, "%s", said);

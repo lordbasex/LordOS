@@ -1033,7 +1033,7 @@ that was cut short isn't opened: ext4's own size is compared with the file's bef
   answers yes to everything (`e2fsck -y`) goes on with, and nothing in it says that it was that and not real damage: `e2fsck -p`, when it gives up, leaves exactly the same marks, and there `-y` loses the names of the files. It can't be done
   again (it refuses without that check), and what would undo it is a file with the safe's contents outside it. On exFAT making the file shorter can also leave exFAT without the file. So **a closed safe keeps what it had ahead**, and Make It
   Smaller, which works beside it, gives it back.
-- **At most 16 MB of what is written in it waits to be written down** (`strict_limit` and `max_bytes` of the mapping's own `/sys/class/bdi/`, set as it opens; a kernel that doesn't take them opens it all the same). A growth begins by freezing it, and that writes
+- **At most 16 MB of what is written in it waits to be written down** (`strict_limit` and `max_bytes` of the mapping's own `/sys/class/bdi/`, set as it opens; a kernel that doesn't take them opens it all the same; lifted as it closes if its disk is gone, 18.11). A growth begins by freezing it, and that writes
   down what waits first: with hundreds of MB waiting, one `write()` stood still for 69 s on a slow stick. It also is what lets the room ahead be small: a fast copy got ahead of it before. **On a stick it isn't only for comfort:** with the limit taken off by hand, 5 of 5 copies of 1.5 GB into a safe on exFAT ended
   in "no space", and with it none did. It takes Linux 6.2 or later. On one that doesn't take it, a safe
   that grows on a stick can fail that way: the desktop says so when it opens, and what to do.
@@ -1144,5 +1144,10 @@ With 64 MB of limit instead of 16, on exFAT, the longest wait was 22.4 s and it 
 That was before saves left the desktop's own thread (`lord.fs.writeAsync`). The same check now saves the way an app does; it hasn't been measured on that stick again yet.
 
 **Known: a program that waits for ever after its disk is gone.** Very rarely, when a stick is pulled out while a program writes into a safe on it, that program gets no error and waits. It happened once in 9 pulls by software on the real stick, and not in 110 more made to provoke it.
-What had been saved was whole. While it waits, closing the safe normally should answer that it is in use, and the key stays in memory. **Force-quit that program, then close the safe.**
-The likely cause is the 16 MB limit on what waits: Linux gives each disk a part of it by how fast it has been finishing writes, and for one that is gone that part can fall to nothing with data still pending. Nothing has been changed for it yet.
+What had been saved was whole. The likely cause is the 16 MB limit on what waits: Linux gives each disk a part of it by how fast it has been finishing writes, and for one that is gone that part can fall to nothing with data still pending. Lifting the limit by hand freed that program within a second.
+So since 2026-12-27:
+
+- **LordOS closes a safe by itself when its disk is gone,** whatever its choices for closing are: lord-server looks every 3 s, while one is open. With a file open in it, it stays open, that is said once, and it is tried again after 5 s, then twice as long each time, up to 5 minutes.
+- **Closing lifts the limit first,** and only then: root itself has to see that no block device has the number of the disk the file is on (`/sys/dev/block`). It drops no data: it only changes how who writes waits.
+
+It hasn't been proven that this ends that wait, because it couldn't be made to happen again. If a program still waits, force-quit it and then close the safe. Not covered: a disk that fails and is still there, a safe on btrfs (its files have no disk's number), and a disk under another layer that stays (LVM).

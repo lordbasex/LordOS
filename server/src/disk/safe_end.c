@@ -6,6 +6,9 @@
  *             `error` (the kernel wipes the key as the cipher's table goes, and frees the loop device), a lazy unmount. A program that
  *             still has a file open gets "Input/output error" for what isn't in memory, and holds a mapping without a key until it ends
  *
+ * With the disk its file is on pulled out, in both: who writes in it stops waiting for that disk first (AGENTS.md "2026-12-27, safes whose
+ * disk was pulled out").
+ *
  * Killed in the middle of the certain one: before the swap the safe is open as it was; after it the key is gone, and the folder that
  * is left goes with the next safe-open, or the next time lord-sessiond looks. */
 #ifndef _GNU_SOURCE
@@ -130,7 +133,7 @@ static int k_list(unsigned uid, SafeMap *m, int max) {
         if (!x->dev) break;
         memset(&b, 0, sizeof b);
         if (!strncmp(x->name, "lordos-safe-", 12) && strlen(x->name) < sizeof m->name && !safe_dm_call(DM_DEV_STATUS, x->name, NULL, 0, &b, sizeof b)) {
-            SafeMap s = { .minor = minor(b.d.dev), .opened = b.d.open_count, .ro = !!(b.d.flags & DM_READONLY_FLAG) };
+            SafeMap s = { .major = major(b.d.dev), .minor = minor(b.d.dev), .opened = b.d.open_count, .ro = !!(b.d.flags & DM_READONLY_FLAG) };
             b.d.uuid[sizeof b.d.uuid - 1] = 0;
             if (!safedm_parse(b.d.uuid, &who, &s.id, &s.gen) && who == uid && n < max) {
                 snprintf(s.name, sizeof s.name, "%s", x->name);
@@ -339,13 +342,23 @@ static void k_let_go(int h, const char *name, int gone) {
     close(h);
 }
 static void k_close(int fd) { close(fd); }
+static int k_disk_gone(const SafeId *id) { return safedm_disk_gone("/sys", id); }
+/* undoes safe_admin.c k_less_waiting, for a safe's own mapping and no other device */
+static int k_no_limit(unsigned maj, unsigned min) {
+    char p[80];
+    if (!safe_in_safe(maj, min)) return -ENODEV;
+    snprintf(p, sizeof p, "/sys/class/bdi/%u:%u/strict_limit", maj, min);
+    int fd = open(p, O_WRONLY | O_CLOEXEC), e = fd < 0 ? -errno : write(fd, "0", 1) == 1 ? 0 : -errno;
+    if (fd >= 0) close(fd);
+    return e == -ENOENT ? 0 : e;                               /* older than 6.2: it never had one */
+}
 static void k_nap(int ms) { usleep((useconds_t)ms * 1000); }
 
 #ifndef SAFE_TEST
 static
 #endif
 const SafeEndSys safe_end_kernel = { k_lock, k_list, k_sweep_in, k_dm_status, k_dm_remove, k_dm_load_error, k_dm_resume, k_mounts, k_umount, k_detach, k_rmpoint,
-                                     k_top, k_trim, k_sync, k_hold, k_mark, k_freeze, k_let_go, k_close, k_nap };
+                                     k_top, k_trim, k_sync, k_hold, k_mark, k_freeze, k_let_go, k_close, k_nap, k_disk_gone, k_no_limit };
 const SafeEndSys *safe_end_sys = &safe_end_kernel;
 
 /* ================= the rules ================= */
@@ -446,6 +459,9 @@ const char *safe_end(unsigned uid, const char *user, const SafeId *id, int how) 
     /* nobody freezes it from here on; and unmounted while frozen it would stay in the kernel, key and all */
     int h = s->hold(m.name, SAFE_HOLD_MS, &frozen);
     if (h < 0) { safe_failed("its keeper", h); if (how == SAFE_PLAIN) return "failed"; }
+    /* Its disk was pulled out: nothing that waits can be written any more, and the kernel's share of the 16 MB for a disk that writes nothing can come down to
+     * none, with who writes in it waiting for ever. Without the limit they go on, get their error, and it can be unmounted below. It drops no data */
+    if (s->disk_gone(&m.id) && (e = s->no_limit(m.major, m.minor))) safe_failed("letting who writes in it go on", e);
     const char *why = NULL;
     char *d = dirs, *nl;
     for (; !why && (nl = strchr(d, '\n')); d = nl + 1) {

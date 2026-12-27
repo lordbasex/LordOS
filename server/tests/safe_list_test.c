@@ -97,6 +97,16 @@ int main(void) {
     uint64_t io = 0;
     check(a >= 0 && !safelist_io(&o[a], &io) && io == 2000, "%llu", (unsigned long long)io);
 
+    /* its disk was pulled out: only what the kernel says, and what can't be known is no */
+    {
+        SafeId on = { 8, 17, 42 }, off = { 8, 33, 42 }, none = { 0, 40, 42 };
+        const char *was = safelist_sys;
+        put("8:17\n", "/sys/dev/block/8:17/dev");
+        check(!safelist_gone(&on) && safelist_gone(&off) && !safelist_gone(&none), "there, gone, and without a number of its own");
+        put("8:33\n", "/sys/dev/block/8:33/dev");               /* another disk that was given its number */
+        check(!safelist_gone(&off), "another disk with the same number: it is there");
+        safelist_sys = "/nowhere"; check(!safelist_gone(&off), "nothing is known of any disk"); safelist_sys = was;
+    }
     check(!safelist_inside("/media/ana/My papers/x"), "before a refresh");
     /* a safe whose file grows: one more mapping between the cipher and the loop device. It is as open as the others, for everybody who asks */
     snprintf(u, sizeof u, "LORDSAFE-%u-8.1.4246\n", getuid());

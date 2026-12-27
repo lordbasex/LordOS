@@ -118,6 +118,7 @@ int safelist(SafeOpen *o, int max) {
     return n;
 }
 
+int safelist_gone(const SafeId *id) { return safedm_disk_gone(safelist_sys, id); }
 int safelist_find(const SafeId *id, SafeOpen *o) {
     SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
     int n = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0, hit = 0;

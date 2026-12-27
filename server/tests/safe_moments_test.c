@@ -38,7 +38,7 @@
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6; }
 
 /* what outlives a session: the kernel's */
-typedef struct { SafeOpen open[8]; int n; } Kernel;
+typedef struct { SafeOpen open[8]; int n, gone, closes; } Kernel;
 static Kernel *K;
 static char home[200], file[256];
 
@@ -115,6 +115,7 @@ static void root_does(void (*say_it)(int, const char *, const char *)) {
     }
     if (!strcmp(act, "safe-grow")) { say_it(who, "ERR", "safe.in-use"); return; }
     if (strcmp(act, "safe-close")) { say_it(who, "OK", "thawed"); return; }
+    if (!strcmp(act, "safe-close")) K->closes++;
     if (!strcmp(act, "safe-close") && bad) { say_it(who, "ERR", "safe.busy"); return; }
     for (int i = 0; i < K->n; i++) {
         snprintf(id, sizeof id, "%u.%u.%llu", K->open[i].id.maj, K->open[i].id.min, (unsigned long long)K->open[i].id.ino);
@@ -129,6 +130,7 @@ int safelist(SafeOpen *o, int max) { int n = K->n < max ? K->n : max; memcpy(o, 
 int safelist_find(const SafeId *id, SafeOpen *o) { for (int i = 0; i < K->n; i++) if (safedm_same(&K->open[i].id, id)) { if (o) *o = K->open[i]; return 1; } return 0; }
 int safelist_io(const SafeOpen *o, uint64_t *n) { (void)o; *n = 100; return 0; }
 void safelist_refresh(void) {}
+int safelist_gone(const SafeId *id) { return K->gone && id->ino; }
 int safelist_holds(const char *p) { (void)p; return 0; }
 int (*safelist_remote)(const char *);
 int safelist_seen_clear(const char *m) { (void)m; return 0; }
@@ -248,6 +250,32 @@ static int one(int req, int step, int end, int mom, int sl, int lk) {
     return 0;
 }
 
+/* its disk is pulled out: it closes by itself whatever its choices are, once; in use it stays, that is said once, and it is asked again, less and less often */
+static int gone_case(int earlier, int held) {
+#define SAY(...) do { printf("FAIL its disk is gone (%s, %s): ", earlier ? "an earlier session's" : "opened now", held ? "in use" : "closes"); printf(__VA_ARGS__); printf("\n%s", log_); return 1; } while (0)
+    if (earlier && open_it(file)) return 2;
+    if (safe_start(say)) return 2;
+    if (!earlier) { const int o = ask(SAFE_OPEN, file); UNTIL(ended(o), 1); }
+    quiet();
+    const double t0 = now_ms();
+    for (double x = 0; x < 20000; x += 1000) { safe_tick(t0 + x); for (int i = 0; i < 8; i++) loop(1); }
+    if (K->closes || !is_open()) SAY("closed with its disk there");
+    double t = safe_timeout(t0 + 20000);
+    if (t < 0 || t > 3000) SAY("nobody looks: %.0f ms", t);
+    K->gone = 1; ending = held ? E_HELD : E_OK;
+    for (double x = 20000; x < 24000; x += 1000) { safe_tick(t0 + x); for (int i = 0; i < 8; i++) loop(1); usleep(5000); loop(1); }
+    if (K->closes != 1 || is_open() != held) SAY("%d asked, %d open", K->closes, is_open());
+    UNTIL(strstr(log_, held ? "0:left " : "0:closed "), 1);                          /* (its thread's end is read a turn later) */
+    if (!strstr(log_, held ? "0:left " : "0:closed ") || !strstr(log_, "\"why\":\"gone\"")) SAY("nobody was told");
+    for (double x = 24000; held && x < 20 * 60000; x += 1000) { safe_tick(t0 + x); for (int i = 0; i < 4; i++) loop(1); }
+    if (held && (K->closes < 6 || K->closes > 14)) SAY("asked %d times in 20 minutes", K->closes);
+    const char *one_ = strstr(log_, "0:left ");
+    if (one_ && strstr(one_ + 1, "0:left ")) SAY("told more than once");
+    if (held) { ending = E_OK; for (double x = 20 * 60000; is_open() && x < 26 * 60000; x += 1000) { safe_tick(t0 + x); for (int i = 0; i < 8; i++) loop(1); } if (is_open()) SAY("still open once nobody uses it"); }
+    return 0;
+#undef SAY
+}
+
 /* the session after one that was killed */
 static int now_[3];
 static int next_session(int mom, int sl, int lk) {
@@ -332,6 +360,22 @@ int main(void) {
         }
     }
     for (int st; running > 0 && wait(&st) > 0; running--) bad += !WIFEXITED(st) || WEXITSTATUS(st);
+    for (int c = 0; !only && c < 4; c++) {
+        cases++;
+        fflush(NULL);
+        pid_t p = fork();
+        if (!p) {
+            alarm(60);
+            K = mmap(NULL, sizeof *K, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+            if (K == MAP_FAILED || prepare(0, 0, 0)) _exit(3);
+            dup2(open("/dev/null", O_WRONLY), 2);
+            int r = gone_case(c & 1, c >> 1);
+            clean(); fflush(stdout); _exit(r);
+        }
+        int st = 0;
+        waitpid(p, &st, 0);
+        if (!WIFEXITED(st) || WEXITSTATUS(st)) { bad++; printf("FAIL its disk is gone, case %d: %d\n", c, st); }
+    }
     printf("safe-moments-test: %d cases, %d failed\n", cases, bad);
     return bad != 0;
 }

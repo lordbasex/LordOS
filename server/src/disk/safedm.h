@@ -16,6 +16,8 @@
 #ifndef LORD_DISK_SAFEDM_H
 #define LORD_DISK_SAFEDM_H
 
+#include <unistd.h>
+#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -125,6 +127,15 @@ static inline int safedm_local_fs(unsigned long type) {
                                         0x4d44 /* FAT32 */, 0x2011BAB0 /* exFAT */, 0x7366746e /* ntfs3 */ };
     for (size_t i = 0; i < sizeof ok / sizeof *ok; i++) if ((type & 0xffffffffUL) == ok[i]) return 1;
     return 0;
+}
+
+/* The disk a safe's file is on isn't there any more: the kernel has no block device with that number. While the safe is open the number
+ * isn't given to another one (its loop device holds the disk), and a stick plugged in again has a new one. sys: "/sys", or a test's. What
+ * can't be known is no: a file system without a device number of its own (btrfs), or no /sys */
+static inline int safedm_disk_gone(const char *sys, const SafeId *id) {
+    char p[300];
+    if (!id->maj || snprintf(p, sizeof p, "%s/dev/block", sys) >= (int)sizeof p || access(p, F_OK)) return 0;
+    return snprintf(p, sizeof p, "%s/dev/block/%u:%u", sys, id->maj, id->min) < (int)sizeof p && access(p, F_OK) && errno == ENOENT;
 }
 
 #endif

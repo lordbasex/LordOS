@@ -261,11 +261,11 @@ export function closingOf(o) {
     idle: IDLE_CHOICES.includes(o?.idle) ? o.idle : CLOSING_DEFAULT.idle,
   };
 }
-export const CLOSE_EVENTS = Object.freeze(['signout', 'poweroff', 'sleep', 'lock', 'idle']);
+export const CLOSE_EVENTS = Object.freeze(['signout', 'poweroff', 'sleep', 'lock', 'idle', 'gone']);       // gone: its disk was pulled out
 // does this event close a safe with these choices? minutes: how long it hasn't been used ('idle')
 export function closesOn(options, event, minutes = 0) {
   const o = closingOf(options);
-  if (event === 'signout' || event === 'poweroff') return true;
+  if (event === 'signout' || event === 'poweroff' || event === 'gone') return true;
   if (event === 'sleep') return o.sleep;
   if (event === 'lock') return o.lock;
   if (event === 'idle') return o.idle > 0 && minutes >= o.idle;

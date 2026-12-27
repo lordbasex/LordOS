@@ -57,7 +57,7 @@
 //   'error'    json { code, by }: a code of safemodel.js ERRORS or SILENT
 // and, with id 0, what happened by itself:
 //   'opened' { path, mount }   'closed' { path, why }   'left' { path, why, by }: it had to close (why: safemodel.js
-//   CLOSE_EVENTS) but something is using it, so it stays open
+//   CLOSE_EVENTS; 'gone': its disk was pulled out) but something is using it, so it stays open
 //   'low' { path, left }   the disk that holds an open safe's file has under 2 GB left
 //   'waiting' { path }     that disk is about to fill: who writes in the safe waits. lord.fs answers `fs.waiting` there meanwhile
 //   'growing' { path }     its file is being made longer: who writes in it waits, and lord.fs's synchronous calls answer `fs.growing`   'grown' { path }   they go on

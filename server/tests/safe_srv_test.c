@@ -133,6 +133,7 @@ void admin_dispatch(void (*fn)(int, const char *, const char *)) {
     else { nopen = 0; fn(last_admin, "OK", "closed"); }
 }
 int safelist(SafeOpen *o, int max) { int n = nopen < max ? nopen : max; memcpy(o, opened, sizeof *o * (size_t)n); return n; }
+int safelist_gone(const SafeId *id) { (void)id; return 0; }
 int safelist_find(const SafeId *id, SafeOpen *o) { for (int i = 0; i < nopen; i++) if (opened[i].id.ino == id->ino) { if (o) *o = opened[i]; return 1; } return 0; }
 static uint64_t io = 100;
 static uint64_t room_left = 100ull << 30, room_limit = 512ull << 20;
@@ -395,7 +396,7 @@ int main(void) {
         safe_set_closing(file, 1, 1, 0);
         user_app = k ? "missing" : "Wri\"ter"; user_file = k ? "x" : "missing";
         fresh(); busy = 1;
-        safe_moment("lock"); UNTIL(sent_close); root_says(); pump(30);
+        safe_moment("lock"); UNTIL(sent_close); root_says(); UNTIL(saw("0:left ")); pump(30);
         check(saw("0:left ") && strstr(last_json, "\"missing\""), "%s called missing: told: %s", k ? "a program" : "a file", log_);
         check(safe_moment("lock") == 1, "and the next lock tries again"); UNTIL(sent_close == 2); busy = 0; if (sent_close == 2) root_says(); else { nopen = 0; }
         pump(30);

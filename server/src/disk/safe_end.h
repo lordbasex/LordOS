@@ -10,7 +10,7 @@
 #include <stdint.h>
 
 enum { SAFE_EMPTY, SAFE_LIVE, SAFE_DEAD };      /* no table yet; the cipher's; only `error`: its key is gone, a program still has a file */
-typedef struct { SafeId id; int gen, state, opened, ro; unsigned minor; uint64_t sectors; char name[96]; } SafeMap;
+typedef struct { SafeId id; int gen, state, opened, ro; unsigned major, minor; uint64_t sectors; char name[96]; } SafeMap;
 #define SAFE_MAPS_MAX (SAFE_OPEN_MAX * (SAFE_GEN_MAX + 1) * 2)
 
 /* What closing asks of the system, one call each (tests/safe_admin_test.c puts a pretend kernel behind it). 0 or -errno */
@@ -35,6 +35,8 @@ typedef struct {
     void (*let_go)(int hold, const char *name, int gone);
     void (*close)(int fd);
     void (*nap)(int ms);
+    int (*disk_gone)(const SafeId *id);                                 /* 1 the disk its file is on isn't there any more, seen by root itself */
+    int (*no_limit)(unsigned maj, unsigned min);                        /* what waits to be written to that mapping has no limit of its own any more */
 } SafeEndSys;
 extern const SafeEndSys *safe_end_sys;
 
