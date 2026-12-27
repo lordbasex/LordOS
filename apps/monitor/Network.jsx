@@ -12,15 +12,16 @@
 // reglas futuras son { appKey, host | país, puerto, protocolo, dirección, verdict }: la columna
 // de regla de la lista y los contadores de permitidas/denegadas ya están en su lugar.
 import {
-  View, Text, ScrollView, useTheme, useLocale, useStore, monitor, monitorConnections, useMonitor,
+  View, Text, ScrollView, useTheme, useLocale, useStore, createStore, monitor, monitorConnections,
   formatBytes, formatNumber, tOptional, useSystemInfo, wm, direction, firewall, firewallState, useLauncherApps, Alma, Button, useAppWindow, useSettings,
   netModel, netItemPatch, ConfirmDialog, Disclosure, DisclosureGlyph, ToolbarButton, useNarrow, DenyView } from '@lordos/sdk';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { C, fmt, AppGlyph, useCardStyle } from './index.jsx';
 import { Glyph } from './icons.jsx';
-import { MapView } from './MapView.jsx';
+import { MapView, flowLevel } from './MapView.jsx';
 import { useOutOfSight } from './sight.js';
-import { TrafficChart, systemBuckets } from './TrafficChart.jsx';
+import { TrafficChart, LiveTraffic } from './TrafficChart.jsx';
+import { LiveSamples, LiveText, Same, useLive } from './live.js';
 import { RuleSheet } from './RuleSheet.jsx';
 import { HistoryControls, HistoryChart, useHistory } from './History.jsx';
 import { REMOTE_KEY, RemoteDetail, ShareHolderLine, remoteGroup, useRemoteDesktop } from './RemoteDesktop.jsx';
@@ -314,29 +315,81 @@ function AppRow({ g, node, ctx, open, selected, onToggle, onSelect, maxBytes, tr
   );
 }
 
+// (0.8.10.5) What a closed row shows, as one text: the same one, and the row isn't drawn again (null, its tree is open:
+// always). The bar's two parts count by tenths of a percent, less than its pixels.
+function rowSig(tr, lang, g, { node, open, selected, maxBytes, hist, mapColor }) {
+  if (open) return null;
+  const share = (v) => Math.round((v / Math.max(1, maxBytes)) * 1000);
+  const last = (hist || []).slice(-12), peak = Math.max(1, ...last.map((p) => p[0] + p[1]));
+  return [lang, labelOf(tr, g), g.item?.app, g.item?.appIcon, g.item?.name, share(g.recv), share(g.sent), g.sent + g.recv ? formatBytes(g.sent + g.recv) : '', g.conns.length - g.listen.length,
+    g.listen.length ? 1 : 0, node?.children?.length ? 1 : 0, g.system ? 1 : 0, g.denied, g.rule, firewall.available() ? 1 : 0, selected ? 1 : 0, mapColor || '',
+    Array(12 - last.length).fill('').concat(last.map(([rx, tx]) => (rx + tx ? `${Math.round(((rx + tx) / peak) * 12)}${tx > rx ? 't' : 'r'}` : ''))).join(',')].join('|');
+}
+const MemoRow = memo(AppRow, (a, b) => a.sig != null && a.sig === b.sig && a.tr === b.tr);
+
+// What the map draws, as one text (how fast and how many the moving dots are, in twentieths): the map isn't drawn again while it is the same.
+const flowStep = (rate) => Math.round(flowLevel(rate) * 20);
+const mapSig = (places) => JSON.stringify(places.map((p) => [p.cc, p.count, [...p.links.values()].sort((a, b) => b.bytes - a.bytes).map((l) => [l.app, l.color, flowStep(l.tx), flowStep(l.rx)])]));
+const MemoMap = memo(MapView, (a, b) => a.sig === b.sig && a.selected === b.selected && a.fitKey === b.fitKey && a.geoOn === b.geoOn && a.home === b.home);
+
 // Each app's rates over the last minute, one entry per second (from lord-netperm's counters, or the
 // open sockets without them): the row's activity indicator and the detail's chart.
-function useRateHistory(apps) {
-  const ref = useRef({ at: 0, map: new Map() });
-  const h = ref.current, now = Date.now();
-  if (now - h.at >= 900) {
-    h.at = now;
-    const seen = new Set();
-    for (const g of apps) {
-      seen.add(g.key);
-      const a = h.map.get(g.key) || [];
-      a.push([g.rateRx || 0, g.rateTx || 0]);
-      if (a.length > 61) a.shift();
-      h.map.set(g.key, a);
-    }
-    for (const [k, a] of h.map) {
-      if (seen.has(k)) continue;
-      a.push([0, 0]);
-      if (a.length > 61) a.shift();
-      if (a.every((p) => !p[0] && !p[1])) h.map.delete(k);
-    }
+// Out of sight the page isn't drawn, and the same numbers go on filling it from the lists as they come.
+function noteRates(h, rates) {
+  const now = Date.now();
+  if (now - h.at < 900) return;
+  h.at = now;
+  const seen = new Set();
+  for (const [key, rx, tx] of rates) {
+    seen.add(key);
+    const a = h.map.get(key) || [];
+    a.push([rx || 0, tx || 0]);
+    if (a.length > 61) a.shift();
+    h.map.set(key, a);
   }
-  return h.map;
+  for (const [k, a] of h.map) {
+    if (seen.has(k)) continue;
+    a.push([0, 0]);
+    if (a.length > 61) a.shift();
+    if (a.every((p) => !p[0] && !p[1])) h.map.delete(k);
+  }
+}
+function useRateHistory(apps, hidden) {
+  const ref = useRef({ at: 0, map: new Map() });
+  if (!hidden) noteRates(ref.current, apps.map((g) => [g.key, g.rateRx, g.rateTx]));
+  const rows = useRef(null);
+  rows.current = apps;
+  useEffect(() => {
+    if (!hidden) return undefined;
+    let was = { t: 0, bytes: new Map() };
+    return monitorConnections.subscribe(() => {
+      const c = monitorConnections.get(), fw = firewallState.get(), sum = new Map();
+      if (!c) return;
+      // the open sockets' own counters (useGroups does the same), and the kernel's over them where it counts
+      const bytes = new Map(), dt = was.t ? Math.max(0.2, (c.t - was.t) / 1000) : 0;
+      for (const x of c.list) {
+        const old = was.bytes.get(x.id), rx = x.recv || 0, tx = x.sent || 0, key = appKeyOf(x), a = sum.get(key) || [0, 0];
+        bytes.set(x.id, [rx, tx]);
+        if (old && dt) { a[0] += Math.max(0, rx - old[0]) / dt; a[1] += Math.max(0, tx - old[1]) / dt; }
+        sum.set(key, a);
+      }
+      was = { t: c.t, bytes };
+      for (const [key, v] of Object.entries(fw.counts || {})) if (hasBytes(fw, v)) sum.set(key, [v[4], v[5]]);
+      // the VPN and the remote desktop, read by their own rows
+      for (const g of rows.current) if (g.key === REMOTE_KEY || g.key === 'lordos:vpn') sum.set(g.key, [g.rateRx, g.rateTx]);
+      noteRates(ref.current, [...sum].map(([key, [rx, tx]]) => [key, rx, tx]));
+    });
+  }, [hidden]);
+  return ref.current.map;
+}
+
+// A store's value while the window is in sight; out of sight the last one, and its changes don't draw the page.
+const STILL = createStore(null);
+function useInView(store, hidden) {
+  const v = useStore(hidden ? STILL : store);
+  const last = useRef(null);
+  if (!hidden) last.current = v;
+  return hidden ? last.current ?? store.get() : v;
 }
 
 // The machine's traffic: current rates, the mirrored chart of the last 60 s and its totals. It
@@ -345,27 +398,26 @@ function useRateHistory(apps) {
 function SystemTraffic({ tr, range, setRange, end, setEnd, sysHist }) {
   const t = useTheme();
   const { focused } = useAppWindow() || {};
-  const samples = useMonitor({ everyMs: range !== 'live' ? 0 : focused === false ? 1000 : 250, paused: useOutOfSight() }) || [];
-  const last = samples[samples.length - 1];
-  const { buckets, shift, totals } = systemBuckets(samples, 60);
   return (
+    <LiveSamples everyMs={focused === false ? 1000 : 250} paused={useOutOfSight() || range !== 'live'}>
     <View style={{ gap: 6 }}>
       {range === 'live' ? (
         <View style={{ flexDirection: 'row', gap: 14, paddingHorizontal: 2 }}>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 10, color: t.textDim }}>{`↓ ${tr('monitor.received')}`}</Text>
-            <Text style={{ fontSize: 14, fontWeight: 600, color: C.rx }}>{fmt.rate(tr, last?.net.rx)}</Text>
+            <LiveText of={(m) => fmt.rate(tr, m.net.rx)} style={{ fontSize: 14, fontWeight: 600, color: C.rx }} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 10, color: t.textDim }}>{`↑ ${tr('monitor.sent')}`}</Text>
-            <Text style={{ fontSize: 14, fontWeight: 600, color: C.tx }}>{fmt.rate(tr, last?.net.tx)}</Text>
+            <LiveText of={(m) => fmt.rate(tr, m.net.tx)} style={{ fontSize: 14, fontWeight: 600, color: C.tx }} />
           </View>
         </View>
       ) : null}
       <HistoryControls range={range} setRange={setRange} end={end} setEnd={setEnd} oldest={sysHist?.h?.oldest || 0} />
-      {range === 'live' ? <TrafficChart buckets={buckets} shift={shift} totals={totals} seconds={60} />
+      {range === 'live' ? <LiveTraffic seconds={60} />
         : <HistoryChart data={sysHist} range={range} />}
     </View>
+    </LiveSamples>
   );
 }
 
@@ -479,9 +531,12 @@ function KV({ k, v, mono, color }) {
   );
 }
 
+// the same, following the latest sample (live.js)
+function LiveKV({ of, ...rest }) { return <KV {...rest} v={useLive(of) || ''} />; }
+
 const upDown = (tr, g) => tr('monitor.net.downUp', { down: formatBytes(g.recv || 0), up: formatBytes(g.sent || 0) });
 
-function Summary({ groups, conns, last, tr, fw, names, range, sysHist, launcher, lists }) {
+function Summary({ groups, conns, tr, fw, names, range, sysHist, launcher, lists }) {
   const t = useTheme();
   let fwAllowed = 0, fwDenied = 0;
   for (const v of Object.values(fw?.counts || {})) { fwAllowed += v[0] || 0; fwDenied += v[1] || 0; }
@@ -495,14 +550,21 @@ function Summary({ groups, conns, last, tr, fw, names, range, sysHist, launcher,
   hosts.sort((a, b) => b.sent + b.recv - (a.sent + a.recv));
   if (hosts.some((h) => h.sent + h.recv)) hosts.splice(0, hosts.length, ...hosts.filter((h) => h.sent + h.recv));   // with traffic, only those that moved bytes
   const { rows: deniedRecent } = recentDenials(fw?.events, Date.now());   // every direction, as the Denied count
+  // each section is drawn again only when what it shows changes (Same)
+  const topApps = groups.slice(0, 5), topHosts = hosts.slice(0, 6);
+  const itemKey = (g) => `${g.key}|${g.item?.appIcon || ''}|${labelOf(tr, g)}`;
+  const topAppsKey = topApps.map((g) => `${itemKey(g)}|${upDown(tr, g)}`).join('\n');
+  const hostsKey = topHosts.map((h) => `${h.app.key}|${h.remote}|${names.get(h.remote) || ''}|${upDown(tr, h)}|${placeOf(tr, h)}|${labelOf(tr, h.app)}`).join('\n');
+  const listsOn = (lists?.lists || []).filter((l) => l.on).length, listsEntries = (lists?.domains || 0) + (lists?.nets || 0);
+  const deniedKey = deniedRecent.map(({ e, n }) => `${deniedTarget(e)}|${n}|${e.app}|${e.by}|${e.at}`).join('\n');
   return (
     <>
-      <Section id="traffic" title={tr('monitor.net.traffic')}>
-        <KV k={`↓ ${tr('monitor.received')}`} v={fmt.rate(tr, last.net.rx)} color={C.rx} />
-        <KV k={`↑ ${tr('monitor.sent')}`} v={fmt.rate(tr, last.net.tx)} color={C.tx} />
-        <KV k={tr('monitor.net.sinceBoot')} v={`↓ ${formatBytes(last.net.rxTotal)} · ↑ ${formatBytes(last.net.txTotal)}`} />
-      </Section>
-      <Section id="connections" title={tr('monitor.net.connections')}>
+      <Same deps={[t, 0]}><Section id="traffic" title={tr('monitor.net.traffic')}>
+        <LiveKV k={`↓ ${tr('monitor.received')}`} of={(m) => fmt.rate(tr, m.net.rx)} color={C.rx} />
+        <LiveKV k={`↑ ${tr('monitor.sent')}`} of={(m) => fmt.rate(tr, m.net.tx)} color={C.tx} />
+        <LiveKV k={tr('monitor.net.sinceBoot')} of={(m) => `↓ ${formatBytes(m.net.rxTotal)} · ↑ ${formatBytes(m.net.txTotal)}`} />
+      </Section></Same>
+      <Same deps={[t, fwOn, fwAllowed, fwDenied, open.length, incoming, listening, conns?.others]}><Section id="connections" title={tr('monitor.net.connections')}>
         <KV k={tr('monitor.net.allowed')} v={fwOn ? formatNumber(fwAllowed, 0) : formatNumber(open.length, 0)} />
         <KV k={tr('monitor.net.denied')} v={fwOn ? formatNumber(fwDenied, 0) : tr('firewall.off')} color={fwOn && fwDenied ? '#ff453a' : t.textDim} />
         <KV k={tr('monitor.net.incoming')} v={formatNumber(incoming, 0)} />
@@ -514,9 +576,9 @@ function Summary({ groups, conns, last, tr, fw, names, range, sysHist, launcher,
             <Text style={{ flex: 1, fontSize: 11, color: t.textDim, lineHeight: 1.35 }}>{tr('monitor.net.allGood')}</Text>
           </View>
         ) : null}
-      </Section>
-      <Section id="topApps" title={tr('monitor.net.topApps')}>
-        {groups.slice(0, 5).map((g) => (
+      </Section></Same>
+      <Same deps={[t, topAppsKey]}><Section id="topApps" title={tr('monitor.net.topApps')}>
+        {topApps.map((g) => (
           <View key={g.key} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
             <View style={{ paddingTop: 1 }}><AppGlyph item={g.item} size={14} /></View>
             <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
@@ -526,7 +588,7 @@ function Summary({ groups, conns, last, tr, fw, names, range, sysHist, launcher,
           </View>
         ))}
         {!groups.length && <Text style={{ fontSize: 12, color: t.textDim }}>{tr('monitor.net.none')}</Text>}
-      </Section>
+      </Section></Same>
       {range !== 'live' ? (
         <Section id="topApps" title={tr('monitor.hist.topApps', { range: tr(`monitor.hist.${range}`) })}>
           {(sysHist?.h?.top || []).slice(0, 6).map(([id, rx, tx]) => {
@@ -545,7 +607,7 @@ function Summary({ groups, conns, last, tr, fw, names, range, sysHist, launcher,
           {!(sysHist?.h?.top || []).length && <Text style={{ fontSize: 12, color: t.textDim }}>{tr('monitor.net.none')}</Text>}
         </Section>
       ) : null}
-      <Section id="denied" title={tr('monitor.net.recentlyDenied')}>
+      <Same deps={[t, deniedKey]}><Section id="denied" title={tr('monitor.net.recentlyDenied')}>
         {deniedRecent.length ? deniedRecent.map(({ e, n }, i) => (
           <View key={i} style={{ gap: 1 }}>
             <Text style={{ fontSize: 11, color: t.text, fontFamily: 'monospace', direction: 'ltr', textAlign: 'start', lineHeight: 1.3 }} numberOfLines={2}>
@@ -555,23 +617,23 @@ function Summary({ groups, conns, last, tr, fw, names, range, sysHist, launcher,
             </Text>
           </View>
         )) : <Text style={{ fontSize: 12, color: t.textDim }}>{tr('monitor.net.noneDenied')}</Text>}
-      </Section>
-      <Section id="blocklists" title={tr('monitor.net.blocklists')}>
-        <KV k={tr('monitor.net.listsOn')} v={formatNumber((lists?.lists || []).filter((l) => l.on).length, 0)} />
-        <KV k={tr('monitor.net.listsEntries')} v={formatNumber((lists?.domains || 0) + (lists?.nets || 0), 0)} />
+      </Section></Same>
+      <Same deps={[t, listsOn, listsEntries]}><Section id="blocklists" title={tr('monitor.net.blocklists')}>
+        <KV k={tr('monitor.net.listsOn')} v={formatNumber(listsOn, 0)} />
+        <KV k={tr('monitor.net.listsEntries')} v={formatNumber(listsEntries, 0)} />
         <View onClick={() => wm.open('settings', { args: { section: 'privacy', nonce: Date.now() } })} style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
           <Text style={{ fontSize: 11, color: t.accent }}>{tr('monitor.net.listsManage')}</Text>
         </View>
-      </Section>
-      <Section id="destinations" title={tr('monitor.net.topHosts')}>
-        {hosts.slice(0, 6).map((h) => (
+      </Section></Same>
+      <Same deps={[t, hostsKey]}><Section id="destinations" title={tr('monitor.net.topHosts')}>
+        {topHosts.map((h) => (
           <View key={`${h.app.key}${h.remote}`} style={{ gap: 1 }}>
             <Text style={{ fontSize: 11, color: t.text, fontFamily: 'monospace', direction: 'ltr', textAlign: 'start', lineHeight: 1.3 }} numberOfLines={2}>{names.get(h.remote) || h.remote}</Text>
             <Text style={{ fontSize: 10, color: t.textDim, lineHeight: 1.3, textAlign: 'start' }} numberOfLines={2}>{`${upDown(tr, h)} · ${placeOf(tr, h)} · ${labelOf(tr, h.app)}`}</Text>
           </View>
         ))}
         {!hosts.length && <Text style={{ fontSize: 12, color: t.textDim }}>{tr('monitor.net.none')}</Text>}
-      </Section>
+      </Section></Same>
     </>
   );
 }
@@ -799,7 +861,7 @@ function useVpnGroup(tr) {
           prev.set(i.name, { t: now, rx: i.rxBytes || 0, tx: i.txBytes || 0 });
           return r;
         });
-      setSt({ at: now, list });
+      setSt((s0) => (!list.length && !s0.list.length ? s0 : { at: now, list }));
     };
     read();
     const id = setInterval(read, 2000);
@@ -818,12 +880,13 @@ function useVpnGroup(tr) {
 
 // ---- pestaña ----
 
-export function NetworkTab({ last, prefs }) {
+export function NetworkTab({ prefs }) {
   const t = useTheme();
-  const { t: tr } = useLocale();
+  const { t: tr, lang } = useLocale();
   const card = useCardStyle();
-  const conns = useStore(monitorConnections);
-  const fw = useStore(firewallState);
+  const hidden = useOutOfSight();
+  const conns = useInView(monitorConnections, hidden);
+  const fw = useInView(firewallState, hidden);
   const info = monitor.info();
   const sys = useSystemInfo(60000);
   const { apps: connApps } = useGroups(conns);
@@ -860,8 +923,9 @@ export function NetworkTab({ last, prefs }) {
   const restrictedOf = useMemo(() => firewall.state().restricted || {}, [fw.rev]);
   const mode = useMemo(() => firewall.state().mode || 'silent', [fw.rev]);
   const names = useMemo(() => namesOf(fw.events), [fw.events]);
-  const hist = useRateHistory(apps);
-  const lists = useMemo(() => firewall.lists(), [fw.rev, fw.counts]);
+  const hist = useRateHistory(apps, hidden);
+  // read again when a list changes (rev) and every half minute (their hourly update), not with every second's counts
+  const lists = useMemo(() => firewall.lists(), [fw.rev, Math.floor(Date.now() / 30000)]);
   const listName = (id) => {
     const l = lists?.lists?.find((x) => x.id === id);
     return l ? (l.custom ? l.url.replace(/^https:\/\//, '').split('/')[0] : tOptional(`firewall.lists.name.${id}`) || id) : id;
@@ -938,9 +1002,9 @@ export function NetworkTab({ last, prefs }) {
       {/* left */}
       {showList ? <View style={{ ...column, ...(narrow ? { flex: 1, minWidth: 0 } : { width: 336 }), gap: 8 }}>
         <ShareHolderLine tr={tr} />
-        <TokenSearch chips={chips} setChips={setChips} text={text} setText={setText} tr={tr} />
+        <Same deps={[t, chips, text]}><TokenSearch chips={chips} setChips={setChips} text={text} setText={setText} tr={tr} /></Same>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <ViewButton view={view} setView={setView} extra={extra} tr={tr} />
+          <Same deps={[t, allSettings]}><ViewButton view={view} setView={setView} extra={extra} tr={tr} /></Same>
           {narrow ? <ToolbarButton small icon={<Glyph name="globe" color={t.text} />} title={tr('monitor.net.map')} onClick={() => setPane('map')} /> : null}
           <Text style={{ flex: 1, fontSize: 10, color: t.textDim, textAlign: 'end', whiteSpace: 'nowrap', overflow: 'hidden' }}>
             {live ? tr(`monitor.net.count.${view.group}`, { count: roots.length }) : tr('monitor.net.count.app', { count: roots.length })}
@@ -965,8 +1029,9 @@ export function NetworkTab({ last, prefs }) {
               // filtered, the row adds up what matched; otherwise the app's own totals (the kernel's)
               const shownG = filtered ? { ...g, recv: n.rx, sent: n.tx, rateRx: n.rateRx, rateTx: n.rateTx } : g;
               const onMap = [...g.hosts.values()].some((h) => h.scope === 'internet' && h.cc);
-              return <AppRow key={n.key} g={shownG} node={n} ctx={ctx} tr={tr} open={open.has(n.key)} selected={selected === g.key} maxBytes={maxBytes} hist={hist.get(g.key)}
-                mapColor={onMap ? appMapColor(g.key) : null}
+              const mapColor = onMap ? appMapColor(g.key) : null, isOpen = open.has(n.key), on = selected === g.key;
+              return <MemoRow key={n.key} sig={rowSig(tr, lang, shownG, { node: n, open: isOpen, selected: on, maxBytes, hist: hist.get(g.key), mapColor })} g={shownG} node={n} ctx={ctx} tr={tr} open={isOpen} selected={on} maxBytes={maxBytes} hist={hist.get(g.key)}
+                mapColor={mapColor}
                 onConfirm={(x) => setConfirm(x)} onToggle={() => toggle(n.key)}
                 onSelect={() => { setPlace(null); setHost(null); setSelected(selected === g.key ? null : g.key); }} />;
             }
@@ -977,7 +1042,7 @@ export function NetworkTab({ last, prefs }) {
           <View style={{ flexGrow: 1, minHeight: 160 }} onClick={() => { if (selected || place || host) { setSelected(null); setPlace(null); setHost(null); } }} />
         </ScrollView>
         <View style={{ height: 1, backgroundColor: t.separator }} />
-        <SystemTraffic tr={tr} range={range} setRange={setRange} end={end} setEnd={setEnd} sysHist={sysHist} />
+        <Same deps={[t, range, end, sysHist]}><SystemTraffic tr={tr} range={range} setRange={setRange} end={end} setEnd={setEnd} sysHist={sysHist} /></Same>
       </View> : null}
       {/* centro: el mapa ocupa toda la altura */}
       {showMap ? <View style={{ ...column, flex: 1, minWidth: 0, gap: 8 }}>
@@ -990,7 +1055,7 @@ export function NetworkTab({ last, prefs }) {
           </Text>
           {(sel || selPlace) && <View onClick={() => { setSelected(null); setPlace(null); }}><Text style={{ fontSize: 11, color: t.accent }}>{tr('monitor.net.showAll')}</Text></View>}
         </View>
-        <MapView places={places} home={info?.home} selected={place} onSelect={(cc) => { setPlace(cc); if (tight && cc) setPane('list'); }} fitKey={selected || ''} geoOn={prefs.geo !== false && info?.geo} />
+        <MemoMap sig={`${tight}|${mapSig(places)}`} places={places} home={info?.home} selected={place} onSelect={(cc) => { setPlace(cc); if (tight && cc) setPane('list'); }} fitKey={selected || ''} geoOn={prefs.geo !== false && info?.geo} />
         <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 2 }}>
           <Text style={{ flex: 1, fontSize: 9, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden' }}>{tr('monitor.net.privacyShort')}</Text>
           <View onClick={() => wm.open('settings', { args: { section: 'privacy', nonce: Date.now() } })}><Text style={{ fontSize: 9, color: t.accent, whiteSpace: 'nowrap' }}>{tr('monitor.net.privacyLink')}</Text></View>
@@ -1003,7 +1068,7 @@ export function NetworkTab({ last, prefs }) {
           <View style={{ gap: 16 }}>
             {selPlace ? <PlaceDetail p={selPlace} tr={tr} /> : sel?.key === REMOTE_KEY ? <RemoteDetail rd={rd} Section={Section} KV={KV} tr={tr} /> : sel ? (
               <Detail g={sel} tr={tr} user={sys.user} names={names} host={host} onHost={setHost} hist={hist.get(sel.key)} range={range} end={end} onRule={(addr, action) => ruleFor(sel, addr, action)} />
-            ) : <Summary groups={apps} conns={conns} last={last} tr={tr} fw={fw} names={names} range={range} sysHist={sysHist} launcher={launcher} lists={lists} />}
+            ) : <Summary groups={apps} conns={conns} tr={tr} fw={fw} names={names} range={range} sysHist={sysHist} launcher={launcher} lists={lists} />}
           </View>
         </ScrollView>
       </View> : null}

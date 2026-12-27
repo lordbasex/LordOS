@@ -543,6 +543,7 @@ typedef struct {
     int  (*droid_at)(double x, double y, int keys, HandsDroid *out);
     /* that window by its number, as it is now: 1, or 0 closed. May be NULL. */
     int  (*droid_win)(int win, HandsDroid *out);
+    int (*droid_busy)(void);            /* Android has the camera or records: no agent's input goes there (droid/droidagent.h) */
     /* the person chose "Always for this app": kept in the grant (handsgrant_app_add). 0, -1 not kept. May be NULL. */
     int  (*droid_always)(int kind, const char *pkg, int ask);
 } HandsHost;
@@ -623,6 +624,10 @@ int  hands_keys_refused(void);           /* an agent's keys would be refused whe
  * agent's doing and is refused (js.c prof_call, the broker, term.fill). hands_agent_recent is the same. */
 int  hands_agent_owns_input(void);
 int  hands_agent_recent(void);
+/* seconds since an agent last acted (a click, keys, a value set, a window opened; never a read), < 0 never (droid/droidagent.h) */
+double hands_agent_age(void);
+/* what is delivered now is an agent's input to an Android window that droid_gate has just let through */
+int  hands_droid_passed(void);
 /* (maintainer, 2026-12-04) The camera and the microphone are the person's at every level. For a setting that is one
  * call for on and for off (a machine's microphone, a USB camera or sound device given to a machine, a rule that gives
  * one by itself): 1 when the change turns capture on and an agent's input set it off (delivered now, or the last

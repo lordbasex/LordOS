@@ -179,6 +179,16 @@ int droida_prog_locale(const char *path) {
     return droida_prog_cap(path, DROIDA_LOCALE_WORD) || droida_prog_knows(path, DROIDA_LOCALE_CAP);
 }
 
+int droida_prog_camera(const char *path) {
+    /* its caps line, or (0.0.6 and before, which have the command without the word) what the command says */
+    return droida_prog_cap(path, "camera") || droida_prog_knows(path, "lord-droid: lend camera failed");
+}
+
+int droida_camera_arg(const char *arg, size_t len) {
+    if (!arg) return -1;
+    return word_is(arg, len, "lend") ? 1 : word_is(arg, len, "return") ? 0 : -1;
+}
+
 int droida_onoff(const char *arg, size_t len) {
     if (!arg) return -1;
     return word_is(arg, len, "on") ? 1 : word_is(arg, len, "off") ? 0 : -1;
@@ -503,6 +513,12 @@ static int systemctl(const char *verb, uid_t uid) {
     return admin_run(argv);
 }
 
+static const char *uid_text(uid_t uid) {
+    static char u[16];
+    snprintf(u, sizeof u, "%u", (unsigned)uid);
+    return u;
+}
+
 static int lord_droid(const char *verb, uid_t uid, const DroidaStart *st, int microg) {
     char u[16];
     snprintf(u, sizeof u, "%u", (unsigned)uid);
@@ -775,6 +791,26 @@ void droid_act_mic(const AdminReq *r, const char *arg, size_t len) {
     int lk = uid_lock(r->uid);
     if (lk < 0) { admin_err("android.micFailed", NULL); return; }
     mic_locked(r, on);
+    close(lk);
+}
+
+/* ---- X19: the camera ---- */
+
+/* The person's loopback lent to their running Android, or returned. lord-droid finds the device by its driver and
+ * label, checks that nobody else has it and keeps the lease; root opens no camera here. Under the person's lock, so a
+ * start, a stop or a removal of the same Android never runs in the middle. */
+void droid_act_camera(const AdminReq *r, const char *arg, size_t len) {
+    int lend = droida_camera_arg(arg, len);
+    if (lend < 0) { admin_err("admin.invalidArgument", NULL); return; }
+    if (!person_ok(r)) return;
+    int lk = uid_lock(r->uid);
+    if (lk < 0) { admin_err("android.cameraFailed", NULL); return; }
+    int frozen = 0;
+    if (!droida_running(r->uid, &frozen)) admin_err("android.notRunning", NULL);       /* its /dev went with it */
+    else if (lend && frozen) admin_err("android.cameraFailed", NULL);                  /* nobody there to hear of it */
+    else if (!prog_ok() || admin_run((const char *const[]){ DROIDA_PROG, "camera", uid_text(r->uid), lend ? "lend" : "return", NULL }))
+        admin_err("android.cameraFailed", NULL);
+    else admin_ok(lend ? "android.cameraLent" : "android.cameraReturned", NULL);
     close(lk);
 }
 

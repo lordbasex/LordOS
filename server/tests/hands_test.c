@@ -248,6 +248,8 @@ static void cursor(int what, double x, double y, double w, double h) {
 static int pointer_at(double *x, double *y) { *x = 600; *y = 500; return 1; }
 static int node_flags(int node) { return node > 0 && node < 1200 ? flags_of[node] : 0; }
 static void grant_mark(const int *ids, int n) { marks_n = n; marks_first = n > 0 ? ids[0] : 0; }
+static int droid_busy_on;
+static int droid_busy_cb(void) { return droid_busy_on; }      /* Android has the camera, or records */
 static int pics, pic_big, pic_fail, pic_node, pic_sheet[4];
 static int pic_change_at, pic_change_to[4];     /* the window changes at the nth look from now: to that sheet */
 static uint8_t *pic(int node, double x, double y, double w, double h, int maxdim, const int *black, int nblack,
@@ -305,7 +307,7 @@ static int alma_busy;                            /* Alma's model job is queued o
 static int alma_busy_cb(void) { return alma_busy; }
 static const HandsHost host = { shell, event, size, plocked, place, same_target, node_place, keys_place, move, button, wheel, key, type, shot, now, clip_sensitive,
                                 cursor, pointer_at, node_flags, grant_mark, pic, app_ask, audit_cb, record_cb, alma_busy_cb, enter_place,
-                                app_window_cb, droid_at_cb, droid_win_cb, droid_always_cb };
+                                app_window_cb, droid_at_cb, droid_win_cb, droid_busy_cb, droid_always_cb };
 
 static int call(const char *bus, HandsReq *r, int *why) {
     char *out = NULL;
@@ -575,7 +577,13 @@ static void policy(void) {
     CHECK(!hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-a"), 1, HANDS_ORIGIN_OTHER), "capture: the same device again (the output or the volume changed) goes");
     CHECK(!hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b"), 0, HANDS_ORIGIN_OTHER), "capture: off with another device named is still off");
     CHECK(hands_capture_on_refused(hands_capture_same(0, "alsa_input.usb-a", "alsa_input.usb-a"), 1, HANDS_ORIGIN_OTHER), "capture: a live session that has it off decides, whatever the file says");
+    /* since the agent's last act, for what an Android app opens some seconds after its click (droid/droidagent.h) */
+    CHECK(hands_agent_age() >= 0 && hands_agent_age() < 5, "the agent acted just now");
     clock_ms += 600000;
+    {
+        HandsReq look = { .call = HANDS_C_WINDOWS };
+        CHECK(call(":1.1", &look, &why) == HANDS_OK && hands_agent_age() >= 600, "a read is not an act: an agent that only looks never closes the person's camera");
+    }
     CHECK(hands_agent_owns_input(), "time passing never gives it back");
     /* by origin (BUG-10 of the 0.8.9.6.2 QA): under the agent's sticky input the shell's own runs (its timers set by
      * the person or at the desktop's start, a theme's start) are not refused; the agent's runs and the unknown ones are */
@@ -1546,6 +1554,12 @@ static void popups_review(void) {
     Node *ov = &pnodes[8], *loose = &pnodes[11], *in = &pnodes[12], *field = &pnodes[18];
     add(ov, loose); box(loose, 900, 570, 190, 24);
     CHECK(hands_popup_why(root) == 0, "per subtree: a plain box beside the classified menu (a backdrop, a frame) is nothing");
+    /* a game controller's presses stop while a menu, a dialog or the launcher shows, whoever's it is (droid/pads.h) */
+    CHECK(ui_popup_shows(root) == 1 && !ui_popup_shows(NULL), "a menu shows: the controller isn't the window's");
+    { float z = ov->parent->s.z_index;
+      static const struct { float z; int want; } b[] = { { 0, 0 }, { 10, 0 }, { 30, 0 }, { 40, 1 }, { 50, 1 }, { 60, 1 }, { 80, 0 }, { 95, 0 } };
+      for (size_t i = 0; i < sizeof b / sizeof b[0]; i++) { ov->parent->s.z_index = b[i].z; CHECK(ui_popup_shows(root) == b[i].want, "layer %g: %s", (double)b[i].z, b[i].want ? "stops it" : "doesn't"); }
+      ov->parent->s.z_index = z; }
     loose->type = NODE_TEXT;
     CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "per subtree: a text outside the classified box is unclassified: refused");
     loose->type = NODE_IMAGE;
@@ -2015,6 +2029,8 @@ static void native_guard(void) {
                               "media.camera", "media.photo", "media.audioRecord", "studio.preview", "webapps.answer",
                               /* (S7, 2026-12-07) files never go to an Android app on an agent's input */
                               "android.share", "android.shareTargets",
+                              /* (2026-12-24) the "Game controllers" switch; there is no other native about a controller */
+                              "android.gamepads",
                               /* (2026-12-08) the Store's Android section: install, update, remove, a repository's switch */
                               "android.store.install", "android.store.remove", "android.store.setRepo",
                               /* (2026-12-23) safes */
@@ -5783,6 +5799,11 @@ static void droid(void) {
     }
     pic_big = 0;
     droid_win_set(0, WA, 42, 100, 100, 400, 200); droid_kb = 42;
+    /* Android has the camera or records: the person is asked nothing, at any level, and an app they allowed gets nothing */
+    droid_busy_on = 1;
+    CHECK(refused_with(":a.4", &cl, HANDS_WHY_NEVER) && !ap_id(), "while Android has the camera: refused, not asked");
+    CHECK(refused_with(":a.4", &ky, HANDS_WHY_NEVER) && refused_with(":a.4", &sc, HANDS_WHY_NEVER), "keys and the wheel too");
+    droid_busy_on = 0;
     /* the window is still being drawn when the call comes: nobody is asked until it holds still */
     {
         char *o = NULL;

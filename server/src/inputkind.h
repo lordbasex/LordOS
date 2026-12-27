@@ -8,6 +8,7 @@
 #include <dirent.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #define IK_BIT(bits, n) (((bits)[(n) / (sizeof(unsigned long) * CHAR_BIT)] >> ((n) % (sizeof(unsigned long) * CHAR_BIT))) & 1UL)
 
@@ -45,6 +46,28 @@ static inline int input_is_system_keys(const unsigned long *ev, const unsigned l
     return IK_BIT(keys, KEY_VOLUMEUP) || IK_BIT(keys, KEY_VOLUMEDOWN) || IK_BIT(keys, KEY_MUTE) ||
            IK_BIT(keys, KEY_PLAYPAUSE) || IK_BIT(keys, KEY_NEXTSONG) || IK_BIT(keys, KEY_PREVIOUSSONG) ||
            IK_BIT(keys, KEY_BRIGHTNESSUP) || IK_BIT(keys, KEY_BRIGHTNESSDOWN);
+}
+
+/* A game controller (docs/ANDROID-CONTROLLERS.md): the first gamepad or joystick button with a stick or a hat, and no
+ * letters, pointer buttons or touch. A DualSense's touchpad and motion sensors are devices of their own and aren't one. */
+static inline int input_is_gamepad(const unsigned long *ev, const unsigned long *abs, const unsigned long *keys, const unsigned long *props) {
+    if (!IK_BIT(ev, EV_KEY) || !IK_BIT(ev, EV_ABS) || IK_BIT(props, INPUT_PROP_ACCELEROMETER)) return 0;
+    if (!IK_BIT(keys, BTN_SOUTH) && !IK_BIT(keys, BTN_JOYSTICK)) return 0;
+    if (!(IK_BIT(abs, ABS_X) && IK_BIT(abs, ABS_Y)) && !(IK_BIT(abs, ABS_HAT0X) && IK_BIT(abs, ABS_HAT0Y))) return 0;
+    for (int k = 1; k < BTN_MISC; k++) if (IK_BIT(keys, k) && ((k >= KEY_1 && k <= KEY_SPACE) || k == KEY_ENTER)) return 0;
+    for (int k = BTN_MOUSE; k < BTN_JOYSTICK; k++) if (IK_BIT(keys, k)) return 0;
+    for (int k = BTN_DIGI; k < BTN_GEAR_UP; k++) if (IK_BIT(keys, k)) return 0;
+    return 1;
+}
+/* A device a program made with /dev/uinput, told by where the kernel puts it; dev is the node's device number and sys "/sys"
+ * (or a test's tree). Bluetooth's controllers are made through uhid, elsewhere: they are real. Unknown counts as made up. */
+static inline int input_is_made_up(const char *sys, unsigned maj, unsigned min) {
+    char p[256], to[512];
+    snprintf(p, sizeof p, "%s/dev/char/%u:%u", sys, maj, min);
+    ssize_t n = readlink(p, to, sizeof to - 1);
+    if (n <= 0) return 1;
+    to[n] = 0;
+    return !strstr(to, "/devices/") || strstr(to, "/devices/virtual/input/") != NULL;
 }
 
 /* A system-keys device whose only desktop keys are the brightness ones: an ACPI "Video Bus". */

@@ -23,7 +23,7 @@ import { C, useCardStyle } from './index.jsx';
 // cost is in docs/MONITOR.md). With Reduce motion each busy arc gets two still arrows instead.
 const FLOW_FPS = 12, FLOW_FPS_BEHIND = 5, FLOW_ARCS = 12, FLOW_MIN = 1;   // FLOW_MIN: bytes per second that count as "moving"
 // any traffic moves (one slow dot up to 64 B/s), 1 from about 4 MB/s
-const flowLevel = (rate) => (rate >= FLOW_MIN ? Math.max(0, Math.min(1, Math.log10(Math.max(1, rate / 64)) / 4.8)) : -1);
+export const flowLevel = (rate) => (rate >= FLOW_MIN ? Math.max(0, Math.min(1, Math.log10(Math.max(1, rate / 64)) / 4.8)) : -1);
 const bez = (a, k) => { const u = 1 - k; return [u * u * a.x0 + 2 * u * k * a.cx + k * k * a.x1, u * u * a.y0 + 2 * u * k * a.cy + k * k * a.y1]; };
 
 // One moving dot as a ready-made 9×9 image (a ring and the direction's color): the engine only

@@ -380,7 +380,7 @@ Steps:
    - Then `build/canvas-test` runs, which compares NEON with C. If they differ, the build stops.
 2. **The package:** `DEB_ARCH=arm64 tools/iso/mkdeb.sh`.
 3. **debootstrap arm64:** native on an arm64 host. On x86-64 it's two stages, with qemu.
-4. **The Raspberry Pi archive.** Its key's fingerprint is verified (`RPI_KEY_FPR`). Then the packages
+4. **The Raspberry Pi archive.** Its key is the repository's copy, checked to be exactly the expected one. Then the packages
    and the `.deb` are installed.
 5. **Configuration:** the same as the ISO (locales, `ping` without root, lordos.service on tty1,
    PipeWire with linger, the `lordos-greeter` user), plus:
@@ -400,18 +400,15 @@ Variables:
 | `KERNEL_DEBS` | folder with the LordOS kernel packages (`build-kernel.sh`), `/var/tmp/lordos-kernel/out` by default |
 | `IMG_EXTRA_MB` | free space in the image, 512 by default |
 | `MIRROR`, `RPI_MIRROR` | Debian and Raspberry Pi mirrors |
-| `RPI_KEY_FPR`, `RPI_KEY_NOCHECK=1` | the Raspberry Pi key |
+| `RPI_KEY_FILE`, `RPI_KEY_FPR` | another file for the Raspberry Pi archive key, and the fingerprint it must have |
 
-**Before the first build:** check the fingerprint of the Raspberry Pi archive key
-(`gpg --show-keys raspberrypi.gpg.key`) against an official source. The one in the script
-(`CF8A1AF5…7FA3303E`) was checked on 2026-10-18: it is the same fingerprint as the key in the signed
-`raspberrypi-archive-keyring` package (2025.1+rpt1) installed on a Raspberry Pi OS board.
-
-The loose `raspberrypi.gpg.key` at the archive root still carries its 2012 SHA-1 binding signatures,
-and apt's `sqv` rejects them since 2026-02-01 ("SHA1 is not considered secure": `InRelease is not
-signed`). So `build-img.sh` takes the key from the archive's `raspberrypi-archive-keyring` package
-(re-signed with SHA-512), found through the `Packages` index; trust still comes only from the
-fingerprint check. `RPI_KEY_URL=<url>` uses another key file instead.
+**The Raspberry Pi archive key** is `tools/release/raspberrypi-archive-keyring.pgp`, taken from Raspberry Pi's
+`raspberrypi-archive-keyring` package (2025.1+rpt1). Its fingerprint (`CF8A1AF5…7FA3303E`) was checked on 2026-10-18: it is the
+key installed on a Raspberry Pi OS board. The build downloads no key, and `tools/release/pgp-one-key.sh` stops it unless that file
+holds exactly that one key: apt trusts every key in a `Signed-By` file. `apt-repo.sh` checks the same file the same way.
+If Raspberry Pi changes its key, check the new one against an official source, replace the file, and change the fingerprint in both
+scripts. (The loose `raspberrypi.gpg.key` at the archive root doesn't work: it still carries its 2012 SHA-1 binding signatures, which
+apt's `sqv` rejects since 2026-02-01, "SHA1 is not considered secure".)
 
 Estimate: on x86-64 with qemu, 30–60 minutes the first time. Natively on the Pi 5 it was run on
 2026-10-18 from the SD card (see "Results on the board").

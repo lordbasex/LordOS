@@ -76,7 +76,7 @@ El escritorio, la pantalla de inicio de sesión y cada app nativa son paquetes d
 
 En la Raspberry Pi 5, el kernel y el firmware vienen del archivo de Raspberry Pi (`archive.raspberrypi.com`), y todo lo demás de Debian:
 
-- Al armar la imagen se toma la clave del paquete `raspberrypi-archive-keyring` del archivo y se compara su **huella** con la que verificamos (`CF8A1AF502A2AA2D763BAE7E82B129927FA3303E`); si no coinciden, el armado se detiene.
+- La clave es una copia en el repositorio de LordOS, tomada del paquete `raspberrypi-archive-keyring` del archivo; su **huella** es la que verificamos (`CF8A1AF502A2AA2D763BAE7E82B129927FA3303E`). El armado de la imagen se detiene si ese fichero no contiene exactamente esa clave y ninguna otra.
 - La clave se instala solo para esa fuente (`signed-by=/etc/apt/keyrings/raspberrypi.pgp`), así que no puede respaldar paquetes de ningún otro lado.
 - Un **pin** de apt le da al archivo una prioridad baja, salvo para el kernel, el firmware y sus utilidades: ningún otro paquete se puede reemplazar desde ahí.
 

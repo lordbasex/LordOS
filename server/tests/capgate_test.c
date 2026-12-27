@@ -133,7 +133,7 @@ int main(void) {
     scan("src");
     CHECK(scanned > 300, "the sources were read (%d files; run from server/)", scanned);
     CHECK(gated >= 5, "the camera list, the Camera, LordOS Studio, an isolated app's camera and the decoder probe go through the gate (%d files)", gated);
-    const char *video[] = { "src/media/media.c", "src/media/mstudio.c", "src/media/hwdec.c", "src/ui/js_media.c", "src/sec/brokercam.c" };
+    const char *video[] = { "src/media/media.c", "src/media/mstudio.c", "src/media/hwdec.c", "src/ui/js_media.c", "src/sec/brokercam.c", "src/media/mdroidcam.c" };
     for (size_t i = 0; i < sizeof video / sizeof video[0]; i++) CHECK(has(video[i], "capgate_video_open("), "%s opens video nodes through the gate", video[i]);
     CHECK(has("src/media/maudio.c", "if (rec && capgate_closed()) return NULL;"), "maudio_open: no capture stream while the gate is closed");
     CHECK(has("src/sound/snd.c", "if (capgate_closed()) { S.meter_source = PA_INVALID_INDEX; return -1; }") && has("src/sound/snd.c", "spec_want(&src, &direct) && !capgate_closed()"),

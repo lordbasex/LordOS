@@ -165,6 +165,7 @@ void sd_mon_greeter(const char *json);              /* RP_GREETER_IN to the logi
 void sd_mon_notice(const char *json);               /* RP_NOTICE to the session on the monitor */
 void sd_mon_lost(void);                             /* takes it away (revokes) */
 void sd_mon_child(void);                            /* in a child: closes the copies without revoking */
+void sd_mon_pads(int on);                           /* lends it the game controllers too, or takes them back */
 int  sd_mon_hotplug_fd(void);                       /* inotify on /dev/input, or -1 */
 void sd_mon_hotplug(void);                          /* devices plugged in or removed */
 /* text consoles (Ctrl+Alt+F1…F12): our tty1 in VT_PROCESS mode, SIGUSR1 to leave it, SIGUSR2 when it is back */

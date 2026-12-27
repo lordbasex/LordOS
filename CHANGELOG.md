@@ -23,6 +23,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     drag into or out of an Android window.
   - LordOS can't see inside an Android app: a permission question or a share sheet that Android draws in the app's own window, and password
     fields, are not told apart (docs/HANDS.md "Android apps").
+- **Game controllers for Android games** (docs/ANDROID-CONTROLLERS.md). LordOS's side is built; it does nothing until an Android
+  image with its half of it, after build 27.
+  - LordOS reads the controllers and tells Android's input reader what they do, only while an Android window is in front, the screen is
+    unlocked and no menu or prompt of LordOS's is up. Android gets no input device. When any of that ends, every button goes up,
+    every stick to its centre and the rumble stops; a button already held when a game comes to the front doesn't count until it is
+    pressed again.
+  - Up to four at once, plugged in and out at any moment. Android can only ask one to rumble, 5 seconds at most.
+  - `lord-sessiond` lends them to the session on the monitor while it has an Android window open, and takes them back after. It never
+    lends one that a program made with `uinput`. Linux games and Steam go on reading them.
+  - Settings → Android → Game controllers: a switch, on by default, and "Swap A/B and X/Y" for each model connected. The
+    section shows only with a `lord-droid` that knows them.
 - **Safes ("Caja fuerte", "Cofre").** An encrypted file that opens as a disk in Files (docs/ENCRYPTED-DISKS.md, part A), and
   that any Linux with `cryptsetup` opens too: a LUKS2 image with AES-256-XTS and ext4 inside.
   - **Opening one:** a password (Argon2id), a FIDO2 security key (systemd's `systemd-fido2` token, with its PIN if it has one),
@@ -74,6 +85,24 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     empty instead of closing every Android window.
   - Nothing new for root: `android-start` already took the card's name, and `lord-droid` checks it as before.
 
+- **Android apps can use the computer's camera, when the person turns it on** (docs/ANDROID-CAMERA.md). Until now Android had no
+  camera at all. *Checked on a virtual machine with a virtual camera; no real camera has been tried yet.*
+  - **The switch:** Settings → Android → Privacy → Camera, off at first. With two or more cameras it also
+    says which one, and changing it works during a call. "Remove Android Completely" turns it off again.
+  - **The camera is open only while an Android app is using it,** and closes one or two seconds after. The green indicator by the
+    clock is on exactly while it is open, and "Turn off" there turns the switch off.
+  - **When it can't be used** (another app has it, it was unplugged, no camera, a restriction) the app shows a card that says so instead of a black
+    picture, one notification says why, and it comes back by itself.
+  - **AI agents:** the switch is closed to them, and a camera or a recording that an Android app starts because of an agent's click
+    stays closed, or muted, with a notification. This also applies to Android's microphone, which didn't have it. While either is on,
+    agents can't press, type, paste or scroll anything in an Android app, so they can't take a photo with a camera the person opened;
+    what LordOS sends a moment later for an agent counts as the agent's. The mute goes away by itself on the person's next recording, and
+    a mute or unmute of the person's own is never changed.
+  - **How:** Android never gets the real camera. Root's new action `android-camera` lends it a v4l2loopback device that belongs to that
+    person, and `lord-media`, in its sandbox, writes the picture there. `lordos-studio-camera` now sets up four of those devices besides LordOS
+    Studio's and OBS's, which keep their numbers; if the module is in use they appear after a restart. The kernel module is Debian's, unchanged.
+  - It needs an Android image and a `lordos-bridge-android` with camera support, in no release yet.
+
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
   Android has a "Network" row with the same advice.
@@ -114,6 +143,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Changed
 
+- **The Imager's GitHub workflow pins its actions by commit**, as the hardware report's already did (#635). No published download has
+  come from that workflow: they are built in the container of docs/IMAGER.md.
+
 - **Files: a drag onto another disk copies; it used to move.** On the same disk a drag still moves. Onto a USB stick, a network
   share, a Cloud account or an open safe it copies, so the original stays. ⌥ always copies and Shift always moves. The + by the
   pointer shows what a release there will do, and changes with the folder under it and with the keys. If one of several items is
@@ -122,6 +154,39 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
+  sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
+  Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty
+  desktop: what was open couldn't be reached. Now LordOS keeps a login session of its own for each person whose desktop is on
+  (`lordos-keep@<uid>.service`, a process that sleeps), until the computer restarts. It takes effect after restarting.
+- **Passwords, and any app that can't open its window, say why.** If that folder is gone all the same, a notice explains it, and to
+  save, log out and sign in again before the screen is locked. Before, nothing was said.
+- **Raspberry Pi image build: the archive key is checked whole.** `tools/rpi/build-img.sh` uses the copy of Raspberry Pi's key in the
+  repository instead of downloading it, and it and `tools/release/apt-repo.sh` stop unless that file holds exactly that one key
+  (`tools/release/pgp-one-key.sh`). `RPI_KEY_URL` and `RPI_KEY_NOCHECK` are gone; `RPI_KEY_FILE` with `RPI_KEY_FPR` uses another key.
+  Nothing changes in an installed system. Reported in #634 (`tests/pgp_one_key_test.sh`).
+- **The volume and player keys of some keyboards and USB sound cards did nothing** (#640, a Redragon Dyaus 2 K509RGB). Their
+  "Consumer Control" device also declares one numbered button, so since 0.8.9.5 LordOS took it for a graphics tablet's button pad.
+  It now tells them apart by their volume and player keys. A tablet's own buttons work as before (`server/src/tablet.c`;
+  `build/tablet-test`, with a real sound card's device as the kernel describes it).
+- **`settings.json` is readable by its owner only (0600).** It names the apps, files and servers used lately and was written with the
+  usual mode, 0644: with Debian's private home folder (0700) nobody else could reach it, but in a home opened to others they could.
+  The first change of a setting after the update puts it right. Reported in #638 (`build/bgsave-test`, `tests/exit_speed.sh`).
+- **Privacy: playing any sound opened the microphone, with nobody using Noise Reduction (since 0.8.9.5-beta).** LordOS Studio's
+  Noise Reduction is a filter that waits inside PipeWire. It was also linked to the speaker, so each sound that played woke the
+  whole filter, and with it the microphone; so did the desktop's sound wave widget. With no speaker or headphones at all, the filter's
+  internal output was the default one, with the same result. **What the microphone heard went only into that filter, in this
+  computer: it wasn't recorded, saved or sent.** But the microphone was open, and the capture indicator didn't say so.
+  - **Now it opens only while something records "LordOS Noise Reduction"**, and closes a few seconds after, as any
+    microphone. Choosing Noise Reduction works as before for LordOS's and Linux apps, with the same sound, and recording with it no longer
+    opens the speaker.
+  - **The indicator checks it:** if that filter ever runs with no app shown reading it, the microphone is shown in use by "The
+    sound system (PipeWire)".
+  - **After updating, sign out and in again** (or restart): PipeWire reads the file when it starts. A copy of the old file made by
+    hand in `~/.config/pipewire` or `/etc/pipewire` isn't changed.
+  - **Sound cards that can't play and record at the same time** gave no sound at all because of this, on a card made to behave so
+    in a virtual machine. It may be what happened on the Cherry Trail tablets of GitHub #403, where taking the file away
+    brought the sound back; *not tried on one yet.*
 - **The desktop no longer freezes after signing in while the backup disk is busy.** It stood still for 16 to 28 seconds with
   Backups on a mechanical disk that something else was reading. It could happen since 0.8.0 to anybody with a backup disk.
   - Everything the desktop asks Backups is answered at once from what is already known; the disk is read apart, and the
@@ -175,6 +240,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   asked for a safe's choices before the thread that reads them had a CPU (56 of its 1848 cases fail when that takes 30 ms; now none).
 - **Local AI: the engine's process number was written without its lock** when the engine was stopped, or died while starting, and
   read at the same moment by the state that Settings shows (found with ThreadSanitizer).
+- **Monitor takes a fraction of the processor.** With 20 threads and Monitor on its CPU tab, `lord-server` drew the whole tab again four times a second.
+  - **A number is drawn again only when it changes, and a chart adds the new sample to the picture it has**, instead of being
+    drawn from nothing. A refresh of the CPU tab takes 7 ms of the main thread instead of 23 (measured headless on a 10-core PC; maximized, 11 instead of 43). The look is the same, pixel by pixel, in the five styles and in Arabic; only a moving curve may be up to a pixel away.
+  - **Processes, Memory and Network** draw again only the cells, rows and sections that changed. The row of a process that ended is used for the next one.
+  - **Out of sight** (minimized, on another desktop or covered) Network is still too, as the charts already were. Its history of the last minute goes on.
+  - **A process's proportional memory** is read less often when reading it is slow (a build's 2 GB interpreters took 18 ms each, every second), at most every 10 s;
+    in between it follows the resident memory.
+- **Sentinela no longer stops the desktop for a moment every ten seconds.** With a few hundred processes its rules often took more than 50 ms of the main thread. The rules are the same.
+- **The session's log says when the main thread stays busy, and with what:** one line at most every five minutes when it takes over 40 % of a core for ten seconds
+  (docs/MAIN-THREAD.md, "Busy for long"). Many short repaints left no trace before.
 
 - **Files: copying to a slow USB stick.** The bar ran ahead of the disk and then stood still, and its ✕ seemed to do nothing for minutes.
   - The bar says how much is written of how much, and that a slow disk is still writing. The ✕ says "Cancelling…" at once, and
@@ -264,6 +339,22 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   game controllers for Android games (`docs/README.md` lists them).
 - `docs/VIDEO.md`: Debian's Firefox ESR does take an unsigned extension from its system folder; what refused ours was the
   policy.
+- **Hardware catalog: eight community reports (#317, #400, #406, #559, #566, #607, #616, #658; `docs/HARDWARE-REPORT.md`, updated
+  2026-12-25).** Three report files join `web/content/hardware/reports` byte for byte (`index.json`):
+  - **#658, TUXEDO InfinityBook Pro AMD Gen10** (0.8.10.4-beta): Ryzen AI 9 HX 370, Radeon 890M (Strix, `1002:150e`) composing on the
+    GPU, a 2880×1800 panel at 200 %; everything present works, toolkits at 100 %.
+  - **#559, FUTOPIA NU14U8** (0.8.10.1-beta; its graphics card report is #560): Ryzen 5 5500U, Lucienne (`1002:164c`) composing on the
+    GPU; everything present works. Toolkits 95.5 %: window size and fullscreen checks failed under Xwayland. With #658, the first AMD
+    integrated graphics in the catalog.
+  - **#406, ASUS ZenBook UX434FAC** (0.8.10.1-beta, installed on a USB drive): i5-10210U, Comet Lake UHD (`8086:9b41`), the first
+    ScreenPad. Composed on the CPU because a display was rotated (GPU *limits*). Open: Chromium with the ScreenPad rotated, and
+    turning the ScreenPad off.
+  Without a report file: **#616**, a Radeon HD 4200 (RS880) on `radeon`, composed on the GPU and smooth; **#566**, a third Gemini Lake
+  UHD 600, whose text is less clear at 75 and 80 %; **#317**, a hybrid laptop's RTX 3060 Mobile with no driver bound; and **#400**, a
+  hybrid laptop with an AMD Radeon R5 (followed in #652). **#607** is #366's virtual machine again and its report file didn't come, so only its
+  row says so. `assets/hwreport/snapshot.json` is rebuilt (25 reports, 153 device entries; not signed here) and
+  `tests/hwreport_test.mjs` expects it. Counts: 47 physical machines, 5 virtual machines, 47 people; 27 Intel, 8 AMD and 7 NVIDIA GPUs;
+  26 Intel and 6 AMD CPUs; 22 laptops and 7 desktops. The paper (en, es, pt, `docs/PAPER.md`), own-desktop, the FAQ and `docs/GPU.md` follow.
 
 ### Added
 

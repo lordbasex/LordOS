@@ -73,6 +73,16 @@ const launchesOf = (s) => (s.launches && typeof s.launches === 'object' ? s.laun
 const holdsOf = (s) => (s.holds && typeof s.holds === 'object' ? s.holds : {});
 const holdKeyOk = (k) => typeof k === 'string' && /^[A-Za-z0-9:._-]{1,64}$/.test(k);
 
+// the controllers whose A/B and X/Y the person swapped, by model ("057e:2009"; docs/ANDROID-CONTROLLERS.md): what
+// lord.android.gamepads takes, at most 16
+export function gamepadSwapList(v) {
+  return Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === 'string' && /^[0-9a-f]{4}:[0-9a-f]{4}$/.test(x)))].slice(-16) : [];
+}
+export function gamepadSwapped(list, id, on) {
+  const l = gamepadSwapList(list).filter((x) => x !== id);
+  return gamepadSwapList(on ? [...l, id] : l);
+}
+
 export function idleMinutesOf(v) {
   const n = Number(v);
   return IDLE_CHOICES.includes(n) ? n : IDLE_DEFAULT_MIN;

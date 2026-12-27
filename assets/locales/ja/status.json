@@ -196,6 +196,8 @@
   "android.thawed": "Android を再開しました",
   "android.micOn": "Android はマイクを使えます",
   "android.micOff": "Android はマイクを使えません",
+  "android.cameraLent": "Android からカメラが見えます",
+  "android.cameraReturned": "Android からカメラが見えなくなりました",
   "android.removed": "Android を削除しました",
   "android.microgOn": "microG はオンです。Android の起動時に適用されます",
   "android.microgOff": "microG はオフです。Android の起動時に適用されます",

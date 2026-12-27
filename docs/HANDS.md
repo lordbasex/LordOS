@@ -610,6 +610,13 @@ the other:
   longer an argument), so no saved setting turns it on later (an older version's choice is carried to root once, at
   the first start after the update, from memory: settings migration 12); `android-mic` is an administrator request,
   refused to an agent by `hands_native_guard`.
+- **Android's camera** (Settings → Android → Privacy, in development; docs/ANDROID-CAMERA.md): the switch and the choice of
+  camera are `'never'` like the microphone's, and `lord.perms.set` refuses an agent the permission itself. **What an app
+  opens after an agent's click** is the agent's too, for the camera and for the microphone (`droid/droidagent.h`): when the
+  last input is the agent's, when it acted less than 10 s ago whatever the person pressed since, or when the last input
+  that reached Android was its. The camera then stays closed and the recording muted until that stream ends. **While the camera is
+  open for Android, or an Android app records with sound**, no press, wheel step or key of an agent goes to any Android
+  window (`person-only`): it could be the shutter, and LordOS can't tell which app captures. What this can't catch is in that document.
 - **Another device is another capture** (`hands_capture_same`: "on before" means on, and on that very device). While
   a machine's microphone is on, or as it is turned on, an agent's input can't choose another **input device** for it
   (`lord.vm.sound`'s `input`; what is on now is the running session's word, not only `machine.json`'s); the output
@@ -704,6 +711,11 @@ Linux app's window. LordOS has no tree of an Android app, so it can't know what 
 - **Nothing reaches the app by a side way.** An agent's click in LordOS's own panels (the emoji picker, the clipboard's
   history) doesn't paste into an Android window, at any level: the text stays copied. What the agent does there is its own
   click or key, with these rules.
+  It is one gate, the last one before anything is sent to an Android window (`droid/droidagent.c`, `wl__input` in
+  `wl/wl.c`), and what an agent sends must pass both of its conditions: Android has neither the camera nor the
+  microphone open ("Android's camera", below), and Hands has let this very click or key through. What is sent later (a
+  paste that waited, a timer, a key of the on-screen keyboard the agent pressed) never does. While Android has the camera
+  or records, the agent is refused before the person is asked anything.
 - **A yes is for what was seen.** The person is asked once the window has held still for 0.4 s (2.5 s at most: a video never
   does), so an app that is still drawing the last action doesn't spoil the yes. The picture the person was shown is kept, and compared with the window at every gate until
   the action's first press, key or wheel step, the last time right before it: the same window, of the same package, in

@@ -38,7 +38,7 @@
 //   androidGpuPlan() / setAndroidGpu(choice) / retryAndroidGpu()   the graphics card Android draws on: what the next start
 //                               gives it, the person's choice ('card' | 'cpu'), and a card that failed tried again
 //                               (androidgpumodel.js, docs/ANDROID-GPU.md)
-//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], microgPush, gpu, gpuFailed, gpuTry }
+//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], microgPush, gpu, gpuFailed, gpuTry, gamepads, gamepadSwap, camera }
 //   carryMicChoice()            hands an older version's saved microphone choice (settings migration 12) to root once
 //                               (android-mic on), at the desktop's start
 //   startAndroidSys()           the lifecycle (windows → freeze → stop) and the menu bar item (androidstatus.jsx)
@@ -48,7 +48,7 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings, saveSettingsNow, takeAndroidMicCarry } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidNetOf, computerOnline, netNotice, netRow, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer, androidRoom, androidSizeOf, androidRemoveNames, androidEntriesShown, ANDROID_IMAGE_PACKAGE, REMOVE_PKG_TRIES, REMOVE_PKG_WAIT_MS, pkgBusyCode, settingsPushAllowed, SETTINGS_SETTLE_MS } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, gamepadSwapList, gamepadSwapped, backgroundList, isAndroidWindowId, sharedNotice, androidNetOf, computerOnline, netNotice, netRow, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer, androidRoom, androidSizeOf, androidRemoveNames, androidEntriesShown, ANDROID_IMAGE_PACKAGE, REMOVE_PKG_TRIES, REMOVE_PKG_WAIT_MS, pkgBusyCode, settingsPushAllowed, SETTINGS_SETTLE_MS } from './androidsysmodel.js';
 import { androidRenderOk, androidGpuChoice, gpuMark, gpuPlan, gpuTryNext, gpuWatch, gpuWatchStart, gpuRefused } from './androidgpumodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
 import { androidEntries } from './androidentries.js';
@@ -59,6 +59,7 @@ import { t } from './i18n.js';
 import { codeError } from './errors.js';
 import { firewall } from './monitor.js';
 import { refuseAgentInput } from './handsdeny.js';
+import { cameraName } from './androidcammodel.js';
 
 export const ANDROID_PACKAGE = 'lordos-bridge-android';
 const EMPTY = { known: false, offered: false, installed: false, images: false, data: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', net: '', ready: false, androidBusy: '', microg: false, microgSupported: false, version: null, render: '', gpu: null, imageId: '', busy: null, error: null };
@@ -122,7 +123,10 @@ export function androidPrefs(s = settings.get()) {
   const a = (s && s.android) || {};
   // the microphone choice is root's (android-mic, X28; lord.android.state().mic), never a setting
   return { idleMinutes: idleMinutesOf(a.idleMinutes), background: backgroundList(a.background), stopOnClose: backgroundList(a.stopOnClose),
-    microgPush: a.microgPush === true, gpu: androidGpuChoice(a.gpu), gpuFailed: gpuMark(a.gpuFailed), gpuTry: gpuMark(a.gpuTry) };
+    microgPush: a.microgPush === true, gpu: androidGpuChoice(a.gpu), gpuFailed: gpuMark(a.gpuFailed), gpuTry: gpuMark(a.gpuTry),
+    gamepadSwap: gamepadSwapList(a.gamepadSwap),
+    camera: cameraName(a.camera),                    // which of the computer's cameras Android gets, '' the first (androidcam.js)
+    gamepads: a.gamepads !== false };             // game controllers: on unless the person turned them off
 }
 export function setAndroidPrefs(patch) {
   settings.set((s) => ({ ...s, android: { ...androidPrefs(s), ...patch } }));
@@ -150,6 +154,18 @@ const jobsBusyNow = () => { if (jobsProbe) { try { jobsBusy = !!jobsProbe(); } c
 const nativeCall = (name, ...a) => { const n = native(); try { return n && typeof n[name] === 'function' ? n[name](...a) : null; } catch (e) { return null; } };
 const zoneNow = () => { try { return lord.time.zone(); } catch (e) { return ''; } };
 let lastSync = 0, sentSettings = '', wasReady = false;
+// the person's "Game controllers" switch, told to lord-server (docs/ANDROID-CONTROLLERS.md; droid/pads.c, off until told).
+// Refused while an AI agent's input is delivered: told at the next look
+let sentPads = '';
+function tellGamepads() {
+  const p = androidPrefs(), json = JSON.stringify([p.gamepads, p.gamepadSwap]);
+  if (sentPads !== json && nativeCall('gamepads', p.gamepads, p.gamepadSwap) === true) sentPads = json;
+}
+// the models plugged in now: [{ id, name }]; null when the installed lord-droid has no controllers yet
+export function androidGamepadsPresent() {
+  const l = nativeCall('gamepadsPresent');
+  return Array.isArray(l) ? l : null;
+}
 // (QA Round 14 N-9R) no look change for Android across a theme switch (androidsysmodel.js settingsPushAllowed): held
 // from just before themes.use changes the mode until this context is discarded (released when the switch didn't
 // happen), and a new context sends its first one SETTINGS_SETTLE_MS after its tick first ran, from the tick
@@ -163,6 +179,7 @@ export function androidSettingsNow() {
   return androidSettingsOf({ lang: l.lang, region: l.region, zone: zoneNow(), dark: look.dark, accent: look.accent });
 }
 function follow(st, force) {
+  tellGamepads();
   if (!st.running || !st.ready || st.frozen) { if (!st.running) { wasReady = false; sentSettings = ''; } return; }
   const now = Date.now();
   const first = !wasReady;
@@ -349,7 +366,7 @@ async function gpuBack(g) {
 // or the shell is answering a call made for one (Hands' open_app and open_path run their launch inside agentTurn)
 let agentTurns = 0;
 export function agentTurn(fn) { agentTurns++; try { return fn(); } finally { agentTurns--; } }
-const agentInput = () => { if (agentTurns > 0) return true; try { return typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && lord.hands.injecting() === true; } catch (e) { return false; } };
+export const agentInput = () => { if (agentTurns > 0) return true; try { return typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && lord.hands.injecting() === true; } catch (e) { return false; } };
 // whether the input being handled now is an AI agent's (a launch's watcher remembers it: a pause met later is woken
 // only for the person's own launch, since waking Android is an administrator action refused to an agent)
 export const androidLaunchByAgent = () => agentInput();
@@ -436,6 +453,18 @@ export function setAndroidMicrog(on) {
 export async function restartAndroid() {
   if (refreshAndroidSys().running) await stopAndroid();
   await start();
+}
+
+// the person's "Game controllers" switch (Settings → Android, person-only): never an AI agent's input
+export function setAndroidGamepads(on) {
+  if (agentInput()) throw codeError(refuseAgentInput('person-only'));
+  setAndroidPrefs({ gamepads: !!on });
+  tellGamepads();
+}
+export function setAndroidGamepadSwap(id, on) {
+  if (agentInput()) throw codeError(refuseAgentInput('person-only'));
+  setAndroidPrefs({ gamepadSwap: gamepadSwapped(androidPrefs().gamepadSwap, id, on) });
+  tellGamepads();
 }
 
 // the person's microphone switch (Settings → Android, handsDeny 'never'): never an AI agent's input at any Hands level,
@@ -525,6 +554,8 @@ export async function removeAndroid(all, { wait: pause = wait } = {}) {
       const names = androidRemoveNames((n) => planOf({ remove: n }).ok === true, ANDROID_PACKAGE);
       if (names.length) await removePackages(names, pause);
     }
+    // the next Android starts without the camera, as without the microphone (root's choice, cleared by android-remove)
+    try { lord.perms.set('android', 'camera', 'ask'); } catch (e) { /* no Android, no camera */ }
     life = initial();
     busy(null);
   } catch (e) { busy(null, e); throw e; } finally { refreshAndroidSys(); }

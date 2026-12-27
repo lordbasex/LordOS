@@ -329,8 +329,9 @@ numbers joined (`0.8.86`, then `0.8.87` for `0.8.8.7`; a release with three numb
 `0.8.90` there, so it still sorts after them). Bump both together.
 
 The installer is unsigned (Tauri signs only when it builds on that platform itself, or with a custom sign command).
-`.github/workflows/imager-desktop.yml` builds all three on hosted runners; it is in the tree but
-was never pushed or run.
+`.github/workflows/imager-desktop.yml` builds all three on hosted runners, by hand only. It was started twice on 2026-11-08 and
+cancelled both times: no published download comes from it. Its actions are pinned by commit, as in `hardware-report.yml`; to
+update one, take the commit of its new version's tag and change the comment with it.
 
 The containers keep their own `node_modules` and cargo target folders in named volumes
 (`lordos-imager-*`), so the host's are never mixed in; `docker volume rm` them to start clean.

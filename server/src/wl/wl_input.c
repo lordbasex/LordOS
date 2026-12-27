@@ -9,6 +9,7 @@
  *
  * Gestures go to the app that had the pointer when they started (even if the pointer leaves it). */
 #include "wl_input.h"
+#include "../droid/droidagent.h"
 #include "../tp/tp.h"
 
 #include <stdlib.h>
@@ -48,6 +49,7 @@ void wl_input_axis(int source, double dx, double dy, int stop, int natural) {
     struct wl_resource *focus = ready ? wl__pointer_focus() : NULL;
     if (!focus) return;
     struct wl_client *c = wl_resource_get_client(focus);
+    if (!wl__input(c, stop ? DROIDAGENT_PASS : DROIDAGENT_WHEEL)) return;
     uint32_t t = now_ms();
     uint32_t src = source == WLI_FINGER ? WL_POINTER_AXIS_SOURCE_FINGER : source == WLI_WHEEL ? WL_POINTER_AXIS_SOURCE_WHEEL
                  : WL_POINTER_AXIS_SOURCE_CONTINUOUS;
@@ -86,7 +88,7 @@ void wl_input_wheel(struct wl_resource *p, uint32_t t, int steps) {
 
 void wl_input_wheel120(int v120, int h120) {
     struct wl_resource *focus = ready ? wl__pointer_focus() : NULL;
-    if (!focus) return;
+    if (!focus || !wl__input(wl_resource_get_client(focus), DROIDAGENT_WHEEL)) return;
     static int rest[2];                 /* old clients (v5–7): whole steps with axis_discrete */
     uint32_t t = now_ms();
     struct wl_resource *p;
@@ -119,6 +121,7 @@ static struct wl_client *gesture_target(int kind, int phase) {
     if (phase == TP_BEGIN) {
         struct wl_resource *f = ready ? wl__pointer_focus() : NULL;
         g_client[kind] = f ? wl_resource_get_client(f) : NULL;
+        if (g_client[kind] && !wl__input(g_client[kind], DROIDAGENT_WHEEL)) g_client[kind] = NULL;   /* nor its updates */
     }
     return g_client[kind];
 }
@@ -240,6 +243,7 @@ int wl_input_touch(int phase, int id, double x, double y) {
         if (!s) return 0;
         struct wl_client *c = wl_resource_get_client(s);
         if (!client_has_touch(c)) return 0;
+        if (!wl__input(c, DROIDAGENT_PRESS)) return 1;
         tch[id].on = 1;
         tch[id].client = c;
         tch[id].ox = x - lx;

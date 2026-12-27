@@ -11,6 +11,7 @@
 #include "../sec/pwguard.h"
 #include "../sec/memguard.h"
 #include "../media/mstudio.h"
+#include "../media/mdroidcam.h"
 #include "camuse.h"
 #include "ppd.h"
 #include "sysbus.h"
@@ -66,9 +67,10 @@ static void power_changed(void) {
 }
 
 double hw_timeout(double now) {
-    double best = sleeplock_timeout(now), c = camuse_timeout(now), lt = fplent_timeout(now);
+    double best = sleeplock_timeout(now), c = camuse_timeout(now), lt = fplent_timeout(now), pg = pwguard_timeout(now);
     if (c >= 0 && (best < 0 || c < best)) best = c;
     if (lt >= 0 && (best < 0 || lt < best)) best = lt;
+    if (pg >= 0 && (best < 0 || pg < best)) best = pg;
     if (power_next <= 0) return best;
     double p = power_next > now ? power_next - now : 0;
     return best < 0 || p < best ? p : best;
@@ -111,6 +113,7 @@ void hw_start(const DisplayHost *h, int with_bus) {
     fpspawn_try();
     pwguard_on_use(hw_emit);                       /* the capture indicator: what Linux apps capture (sdk/capturestatus.jsx) */
     mstudio_on_use(hw_emit);                       /* the same, for the apps reading LordOS Studio's camera (media/mstudio.c) */
+    mdroidcam_on_change(hw_emit);                  /* and for Android's apps (media/mdroidcam.c, docs/ANDROID-CAMERA.md) */
     camuse_start(hw_emit);                         /* and for what opens a camera itself: a web app's web process (camuse.h) */
     if (with_bus && pwguard_start()) fprintf(stderr, "hw: PipeWire not reachable yet (the microphone and camera restrictions of Linux apps apply once it is)\n");
     if (with_bus && sysbus_start() == 0) {

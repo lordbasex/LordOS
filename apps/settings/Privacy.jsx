@@ -62,6 +62,8 @@ const BY_IDENTITY = new Set(['shortcuts', 'idle', 'vr']);
 function nameOf(id, perm) {
   const who = BY_IDENTITY.has(perm) ? shortcutsWho(id) : null;
   if (who && who.kind !== 'lord') return linuxName(id, who);
+  // the camera for Android apps (sdk/androidcam.js): the same switch as Settings → Android's
+  if (id === 'android') return t('android.settings.title');
   return appName(getApp(id)) || id;
 }
 

@@ -30,6 +30,7 @@
 #include "../safe/safe.h"
 #include "../secret/secfield.h"
 #include "../secret/seckeep.h"
+#include "../droid/droidagent.h"
 #include "../hands/hands.h"
 #include "../term/term.h"
 #include "js_err.h"
@@ -70,6 +71,7 @@
 #include "js_android.h"
 #include "js_androidstore.h"
 #include "js_droidsys.h"
+#include "js_droidcam.h"
 #include "js_help.h"
 #include "js_voice.h"
 #include "js_spell.h"
@@ -381,7 +383,9 @@ static JSValue prof_call(JSContext *c, JSValueConst this_val, int argc, JSValueC
         }
     }
     double t0 = now_ms();
+    int was = droidagent_late(js_run_origin() >= HANDS_ORIGIN_AGENT);   /* what it sends to Android is as this run is */
     JSValue r = JS_Call(c, data[0], this_val, argc, argv);
+    droidagent_back(was);
     double ms = now_ms() - t0;
     if (ms > SLOW_CALL_MS) {
         stall.slow_calls++;
@@ -433,6 +437,7 @@ static void prof_wrap_obj(JSContext *c, JSValueConst obj, const char *prefix, in
 }
 
 int js_stall_count(void) { return stall.count; }
+void js_busy_totals(double *js, double *layout, double *paint) { *js = stall.busy_js; *layout = stall.busy_layout; *paint = stall.busy_paint; }
 
 const char *js_init_error(void) { return last_error; }
 
@@ -1164,6 +1169,7 @@ static void session_context(void) {
     js_android_register(ctx, lord);    /* lord.android: Files' "Share with an Android app" (droid/droidshare.h, S4/S6) */
     js_androidstore_register(ctx, lord);   /* lord.android.store.*: the Store's Android section (js_androidstore.c) */
     js_droidsys_register(ctx, lord);   /* lord.android.state(): the person's Android (droid/droid_admin.h, AGENTS.md "Android") */
+    js_droidcam_register(ctx, lord);     /* lord.android.camera: the camera for Android apps (media/mdroidcam.c) */
     js_help_register(ctx, lord);       /* lord.help (Help) and lord.time.zoneOffset (Clock, tzif.c) */
     js_hw_register(ctx, lord);         /* lord.display/power/bt/mime/timedate (Settings, src/hw) */
     js_voice_register(ctx, lord);      /* lord.voice: reading text aloud through lord-say (tts/speak.c, docs/VOICE.md) */

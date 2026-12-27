@@ -148,7 +148,10 @@ struct LmCam {
 };
 
 /* code: the error's code line (camera.*) when it fails; the fd stays the caller's */
-LmCam *lm_cam_open(int dev, int want_w, int want_h, const char **code) {
+LmCam *lm_cam_open(int dev, int want_w, int want_h, const char **code) { return lm_cam_open_fps(dev, want_w, want_h, 0, code); }
+
+/* the same, asking the camera for this frame rate (0: the one it starts with); the driver takes the nearest it has */
+LmCam *lm_cam_open_fps(int dev, int want_w, int want_h, int fps, const char **code) {
     struct v4l2_capability cap;
     memset(&cap, 0, sizeof cap);
     *code = "camera.notACamera";
@@ -165,6 +168,12 @@ LmCam *lm_cam_open(int dev, int want_w, int want_h, const char **code) {
     c->W = (int)fmt.fmt.pix.width;
     c->H = (int)fmt.fmt.pix.height;
     c->pixfmt = fmt.fmt.pix.pixelformat;
+    if (fps > 0) {
+        struct v4l2_streamparm sp = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE };
+        sp.parm.capture.timeperframe.numerator = 1;
+        sp.parm.capture.timeperframe.denominator = (uint32_t)fps;
+        xioctl(dev, VIDIOC_S_PARM, &sp);
+    }
     struct v4l2_requestbuffers rb = { .count = NBUF, .type = V4L2_BUF_TYPE_VIDEO_CAPTURE, .memory = V4L2_MEMORY_MMAP };
     if (xioctl(dev, VIDIOC_REQBUFS, &rb) || rb.count < 2) { *code = "camera.busy"; free(c); return NULL; }
     c->nb = rb.count > NBUF ? NBUF : (int)rb.count;
@@ -222,6 +231,16 @@ int lm_cam_read(LmCam *c, AVFrame *frame) {
             }
         }
     }
+    xioctl(c->dev, VIDIOC_QBUF, &b);
+    return got;
+}
+
+int lm_cam_read_raw(LmCam *c, void (*out)(void *arg, const uint8_t *p, size_t n), void *arg) {
+    struct v4l2_buffer b = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE, .memory = V4L2_MEMORY_MMAP };
+    if (xioctl(c->dev, VIDIOC_DQBUF, &b)) return errno == ENODEV ? -1 : 0;
+    int got = b.index < (unsigned)c->nb && c->bufs[b.index].p && b.bytesused > 0 && b.bytesused <= c->bufs[b.index].len &&
+              !(b.flags & V4L2_BUF_FLAG_ERROR);
+    if (got) out(arg, c->bufs[b.index].p, b.bytesused);
     xioctl(c->dev, VIDIOC_QBUF, &b);
     return got;
 }

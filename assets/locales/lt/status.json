@@ -214,6 +214,8 @@
   "android.thawed": "Android pratęstas",
   "android.micOn": "Android gali naudoti mikrofoną",
   "android.micOff": "Android negali naudoti mikrofono",
+  "android.cameraLent": "Android mato kamerą",
+  "android.cameraReturned": "Android nebemato kameros",
   "android.removed": "Android pašalintas",
   "android.microgOn": "microG įjungtas; tai įsigalioja paleidus Android",
   "android.microgOff": "microG išjungtas; tai įsigalioja paleidus Android",

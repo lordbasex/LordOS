@@ -571,6 +571,13 @@ a Flatpak app by its sandbox, and a PulseAudio client's own word (`application.p
 connections it really holds. lord-server's own streams are left out: they are the recordings and calls it makes for an
 app, already shown under that app.
 
+LordOS Studio's Noise Reduction is a filter inside PipeWire with a capture stream of its own, linked to the microphone
+all the time but idle: the microphone opens only while something records "LordOS Noise Reduction", and that app is the one
+shown. Up to 0.8.10.4 any sound played opened the microphone too (GitHub #403), and the indicator left that link out
+always, so nothing said so; the sound reached only the local filter. The filter's file is fixed
+(`server/tests/studio_voice_test.mjs` refuses the old one), and the guard now asks PipeWire whether that stream runs: if it
+does for a second with nobody shown reading the filter, the microphone is shown in use by "The sound system (PipeWire)".
+
 A camera opened directly (since 0.8.9.6.2): WebKit's web process opens the camera
 itself (docs/WEBAPPS.md, "Cameras"), and so does a Linux app using V4L2, so neither passes the PipeWire guard. lord-server
 watches every `/dev/video*` node with inotify (`IN_OPEN`, `IN_CLOSE`: a watch is on the inode, so an open inside WebKit's
@@ -578,6 +585,10 @@ sandbox counts too; no privileges, no device opened) and 300 ms after a change, 
 the session user's processes with an fd on a video4linux device (`camera_scan_holders`; never lord-server itself or its
 own helpers, already shown under their app), named by their cgroup as above. The row has no Turn off: nothing in LordOS
 stands between such a program and the device, apart from the firewall's device rules.
+
+Android's apps (in development; docs/ANDROID-CAMERA.md): the camera reaches them through lord-media, so the row "Android apps"
+comes from lord-server's own hw event `android-camera` and is there exactly while the real camera is open for them. It has a
+Turn off. Which Android app it is LordOS doesn't know.
 
 When there is no verified app, the indicator (and only the indicator: never the restrictions, the portals' gates or the
 restore token) still names it from what the kernel says (`sec/appid.h`, "only to show it"; since 2026-11-22):

@@ -205,6 +205,8 @@
   "android.thawed": "Android is hervat",
   "android.micOn": "Android mag de microfoon gebruiken",
   "android.micOff": "Android mag de microfoon niet gebruiken",
+  "android.cameraLent": "Android ziet de camera",
+  "android.cameraReturned": "Android ziet de camera niet meer",
   "android.removed": "Android is verwijderd",
   "android.microgOn": "microG staat aan; dit geldt wanneer Android start",
   "android.microgOff": "microG staat uit; dit geldt wanneer Android start",

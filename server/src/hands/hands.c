@@ -448,7 +448,7 @@ int hands_native_guard(const char *name) {
         "android.share", "android.shareTargets",
         /* (decision B, 2026-12-08) Android's App info and LordOS's settings into Android change Android's settings: the
          * person's own ('never' for agents and Alma); launching an app stays the launcher's (Hands rules) */
-        "android.info", "android.applySettings",
+        "android.info", "android.applySettings", "android.gamepads",
         /* (2026-12-08) the Store's Android section: installing, updating or removing an app and turning a repository
          * on or off are the person's own press (install and remove also need a real key or click, js_androidstore.c) */
         "android.store.install", "android.store.remove", "android.store.setRepo", "android.store.microg",
@@ -1306,6 +1306,8 @@ int hands_agent_owns_input(void) {
     return S.agent_seq && S.press_seq < S.agent_seq;
 }
 int hands_agent_recent(void) { return hands_agent_owns_input(); }
+int hands_droid_passed(void) { return S.injecting && S.dr.is == 1; }
+double hands_agent_age(void) { return S.last_agent > 0 ? (now() - S.last_agent) / 1000.0 : -1; }
 int hands_capture_same(int was_on, const char *was_dev, const char *now_dev) {
     return was_on && !strcmp(was_dev ? was_dev : "", now_dev ? now_dev : "");
 }
@@ -2621,7 +2623,7 @@ static int droid_gate(int keys, double x, double y, unsigned tr0, int *why) {
     S.tr |= HANDS_TR_ANDROID;
     if (keys && !(S.tr & HANDS_TR_TERMINAL)) S.t_role[0] = 0;
     if (S.dr.is == 1) snprintf(S.t_app, sizeof S.t_app, "%.*s", HANDS_ID_MAX, S.dr.pkg);    /* the log names the app */
-    if (cls == HDR_PERSON) { *why = HANDS_WHY_NEVER; return HANDS_E_REFUSED; }
+    if (cls == HDR_PERSON || (!(S.cur_call == HANDS_C_POINTER && S.cur_action == HANDS_P_HOVER) && S.h->droid_busy && S.h->droid_busy())) { *why = HANDS_WHY_NEVER; return HANDS_E_REFUSED; }
     /* Alma has no switch and gets nothing new here: the person's card for each step, and the shell's word for the window */
     if (AL.ctx) S.tr = shell_tr;
     return 0;

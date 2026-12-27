@@ -520,7 +520,7 @@ static void sensors_sample(Buf *b) {
 
 /* sk, sid: the process's app scope (mon_scope_of), kept while the pid and its start time stay the same; "none" is
  * looked at again for SCOPE_RECHECK_MS (a companion joins its app's scope a moment after it starts) */
-typedef struct { int pid; char sk; double sat; unsigned long long start, ticks; char sid[MON_SCOPE_MAX]; } ProcPrev;
+typedef struct { int pid; char sk; double sat; unsigned long long start, ticks; PssKept pss; char sid[MON_SCOPE_MAX]; } ProcPrev;
 static ProcPrev *pprev, *pcur;
 static int npprev;
 static double pprev_t;
@@ -615,6 +615,23 @@ static unsigned long long proc_pss(int pid) {
     return l ? strtoull(l + 5, NULL, 10) * 1024ull : 0;
 }
 
+/* (0.8.10.5) Reading it walks the process's page tables: 18 ms for each of a build's 2 GB interpreters, a fifth of a core
+ * once a second for ten of them. So it is read again after PSS_COST times what the last read took (a process that takes
+ * under 5 ms, nearly all: every second, as before; at most every PSS_MAX_WAIT_MS), and meanwhile it follows the resident
+ * memory, which is always read. */
+#define PSS_COST        200
+#define PSS_MAX_WAIT_MS 10000
+int mon_pss_due(const PssKept *k, double now) {
+    if (!k->at) return 1;
+    double wait = k->ms * PSS_COST;
+    if (wait > PSS_MAX_WAIT_MS) wait = PSS_MAX_WAIT_MS;
+    return now - k->at >= wait;
+}
+unsigned long long mon_pss_now(const PssKept *k, unsigned long long rss) {
+    if (!k->pss || !k->rss || rss == k->rss) return k->pss;
+    return (unsigned long long)((double)k->pss * ((double)rss / (double)k->rss));
+}
+
 /* a string of the process list's pool: its offset (0 is "") */
 static unsigned pool_add(Buf *pool, const char *str) {
     if (!str || !str[0]) return 0;
@@ -686,6 +703,7 @@ static MonProcs *procs_scan(void) {
         cur->pid = pid;
         cur->start = start;
         cur->ticks = ticks;
+        cur->pss = old ? old->pss : (PssKept){ 0 };
         /* its app scope: read here, in this thread, once per process (lord.monitor.processes used to read every
          * process's cgroup file on the screen's thread, 20 ms a second with many processes) */
         if (old && (old->sk || now - old->sat < SCOPE_RECHECK_MS)) { cur->sk = old->sk; cur->sat = old->sat; memcpy(cur->sid, old->sid, sizeof cur->sid); }
@@ -706,7 +724,11 @@ static MonProcs *procs_scan(void) {
         o->pid = pid; o->ppid = (int)v[0]; o->uid = uid; o->self = pid == self;
         o->state = isalpha((unsigned char)state) ? state : '?';
         o->threads = (long long)v[16]; o->cpu = cpu; o->rss = rss; o->start = (double)start / (double)hz; o->st = start;
-        o->pss = uid == me && rss >= PSS_MIN_RSS ? proc_pss(pid) : 0;
+        if (uid == me && rss >= PSS_MIN_RSS) {
+            double pt = mon_now_ms();
+            if (mon_pss_due(&cur->pss, pt)) { cur->pss.pss = proc_pss(pid); cur->pss.rss = rss; cur->pss.at = pt; cur->pss.ms = mon_now_ms() - pt; }
+            o->pss = mon_pss_now(&cur->pss, rss);
+        }
         o->sk = cur->sk;
         o->user = pool_add(&pool, user_name(uid)); o->name = pool_add(&pool, shown); o->cmd = pool_add(&pool, cmd);
         o->exe = pool_add(&pool, exe); o->prot = pool_add(&pool, prot); o->sid = pool_add(&pool, cur->sid);

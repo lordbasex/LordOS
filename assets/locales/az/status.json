@@ -205,6 +205,8 @@
   "android.thawed": "Android davam edir",
   "android.micOn": "Android mikrofondan istifadə edə bilər",
   "android.micOff": "Android mikrofondan istifadə edə bilməz",
+  "android.cameraLent": "Android kameranı görür",
+  "android.cameraReturned": "Android daha kameranı görmür",
   "android.removed": "Android silindi",
   "android.microgOn": "microG yandırılıb; Android başlayanda tətbiq olunur",
   "android.microgOff": "microG söndürülüb; Android başlayanda tətbiq olunur",
