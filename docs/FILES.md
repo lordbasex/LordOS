@@ -529,6 +529,26 @@ changes; Files uses them where `fs.isSlow(path)` says so (a disk under `/media` 
 `lord.fs.write` stays for an app's own small files in the home folder. `tests/fssave_test.c` holds the rules, and
 `tests/fs_slowsave_scene` a save and a log out on a disk that takes three seconds.
 
+**A file that a helper fills (in development, after 0.8.10.4).** An export or a recording is written by a sandboxed helper that is given an
+open file. `lord.fs.createAsync(path, kind)` makes that file on a worker; the answer carries a number (`file`), and the call that starts the
+helper takes it in the place of the path (`ui/ticket.h`). In the SDK it is `fs.intoNewFile(path, kind, call, started)`, and
+`media.edit`, `transcode`, `saveImage`, `photo`, the recordings, `makePdf…().save`, `saveBlob`, `archive.create` and the exports of Mail, Passwords
+and Cloud's recovery kit already use it.
+
+- The checks are the ones each call had: the home folder or a mount, no protected place, the folder opened when it was asked and still on the
+  same mount, no link followed, a file that exists refused or put aside as each call did. Each call's own error codes stay.
+- The number is good only while the answer is being delivered, for one use and one kind (`media`, `doc`, `vault`, `mail`, `kit`,
+  `speech`; `input` for a file opened to be read). A file whose number isn't taken is deleted.
+- What the answer starts runs as whoever asked: an AI agent's request stays the agent's, whatever the person did meanwhile, and a person's
+  never gains more than a callback has. An agent can't ask for a `vault` or `kit` file.
+- It can be called off while it waits (`createCancel`): nothing is started and no file stays. It takes its turn with the saves to the same name, and
+  ejecting, closing a safe and logging out wait for it as for a save.
+- The end of a recording (its rename into place) is on the worker too: `done` is said once the file has its name, before `closed`.
+
+`lord.fs.readAsync(path, 'text' | 'binary' | 'file')` (`fs.readAsync`) is `lord.fs.read` on a worker, 8 MB at most, with the same refusals;
+`'file'` gives a number for `media.imageAsync` and `media.playAsync`. The synchronous calls stay. Tests: `tests/fssave_test.c`,
+`tests/speaksave_test.c`, `tests/saves_model_test.mjs`, `tests/fs_export_scene`.
+
 **A server that is only slow (0.8.8.7).** A share that answers, but in seconds, passes `fsops_share_down`, and a Cloud
 account (rclone, under `~/Cloud`) isn't one of those shares at all: deleting a file in an iCloud folder froze the
 desktop until rclone finished, because Files listed the folder again (and asked its `stat`, and one `stat` per row for

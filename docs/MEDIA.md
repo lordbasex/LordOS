@@ -464,6 +464,10 @@ browser's screen-sharing test page. The details are in `WAYLAND.md` ("Sharing a 
 Events: `__lordMedia(id, type, data)`. Types: `info`, `pos`, `state`, `sub`, `stats`, `level`,
 `ready`, `error`, `closed`, `done`, `photo`, `video`, `job` and `thumb`.
 
+(In development, after 0.8.10.4) Where a function takes an `output` path it also takes the number of a file made with
+`lord.fs.createAsync(path, 'media')`, and `play` and `image` one opened with `lord.fs.readAsync(path, 'file')` (docs/FILES.md, "A file that a
+helper fills"). The SDK's `media` always does so for outputs; `imageAsync` and `playAsync` do for what is opened.
+
 ### `@lordos/sdk`
 
 - `media` (the above with promises and permissions), `usePlayer(id)` (the state survives the app

@@ -28,7 +28,7 @@ const shellCatalog = lord.locale.catalog;
 lord.locale.catalog = (lang, ns) => (lang === 'en' && ns === 'screenshots' ? JSON.stringify(shotsEn) : shellCatalog(lang, ns));
 lord.perms = { get: () => 'allow', names: () => [] };
 // a home where no file exists yet (fs.stat throws): the captures' names are free
-lord.fs = new Proxy({ home: () => '/home/test', stat: () => { throw new Error('ENOENT'); } }, { get: (o, k) => (k in o ? o[k] : () => undefined) });
+lord.fs = new Proxy({ createAsync: undefined, readAsync: undefined, home: () => '/home/test', stat: () => { throw new Error('ENOENT'); } }, { get: (o, k) => (k in o ? o[k] : () => undefined) });
 // lord.media as lord-server answers it: a capture handle per display asked for, jobs that end at once
 const grabbed = [], copied = [], byHandle = new Map();
 let nextHandle = 100, nextJob = 1;

@@ -337,8 +337,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **Saving to a slow disk no longer stops the desktop.** While a big copy filled a slow disk (a virtual machine's, held to 14 MB/s), saving a
   small file there held the whole desktop, pointer included, for up to 7.2 s; renaming, making a folder or sending to the Trash on an
   ext4 one, up to 5.9 s; emptying a big file from the Trash, 4.4 s. These are done apart from the drawing now (docs/MAIN-THREAD.md,
-  "Saving on a slow disk"). Still to do: exporting a picture, a recording, a PDF or a mail to an ext4 disk that is being filled can
-  stop the desktop for a moment, when the file is created.
+  "Saving on a slow disk").
+  - Exporting a picture, a recording, a PDF, an archive, a mail or Passwords to such a disk no longer stops it either: the file is made apart
+    too (the worst pause measured in the same virtual machine went from 15 s, saving a PDF, to 0.05 s). Pressing the button again in Camera or Recorder while the disk
+    answers calls the recording off.
+  - The Text Editor, Photos and Files' preview open files without holding the desktop on a disk or server that takes its time.
   - The Text Editor and everything that saves where you choose (reports, exports, recovery keys, Databases' console) say "saved" once the
     file is on the disk, not before. What you type meanwhile stays unsaved, and closing the tab asks.
   - Ejecting a disk, closing a safe, changing the desktop style and logging out wait for files being written, for a limited time. Logging out
@@ -349,6 +352,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   disk, and only what is already uploaded can be freed. Now that disk's room is looked at first: a copy over 256 MB that wouldn't
   leave 10 GB free (a tenth on a smaller disk) is refused, with the sizes. A safe that is mostly empty isn't sent for now: all of
   its size would be uploaded.
+- **`lord.fs.read` no longer reads what the Japanese keyboard has learned.** `~/.local/share/lordos/ime/learned` holds words that you
+  chose. Apps couldn't write it; now they can't open it either. A copy of it, or of its folder, can still be made, as of LordOS's other
+  protected files except the Passwords vault.
 - **The Passwords vaults' folder is protected also when it is reached through a link.** With `~/.local`, `~/.local/share` or
   the folder itself moved to another disk and a link left in its place, Files and the other apps could rename, move or
   delete the encrypted vault there, or write over it: the check compared the path with the link's name. They couldn't read

@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "../fsasync.h"
 #include "levels.h"
 
 #define SPEAK_TEXT_MAX (1u << 20)
@@ -19,8 +20,8 @@ int speak_pause(int on);            /* freezes the reading where it is (1) or go
 int speak_paused(void);
 int speak_replay(void);             /* reads the last text again from the start; -1 when there is none */
 int speak_preview(const char *lang, const char *voice);   /* a voice's recorded sample, with the player's wave */
-int speak_save(const char *text, size_t n, const char *lang, const char *target);  /* a WAV at target (resolved and
-                                    checked by the caller, js_voice.c), nothing heard; ends any reading before */
+int speak_save(const char *text, size_t n, const char *lang, FsaMade *out);  /* a WAV in out, an FSO_PART_OVER (fsasync.h), taken
+                                    when this is 0; nothing heard; ends any reading before */
 int speak_saving(void);             /* 1 while the one in progress writes a file */
 int speak_levels(uint8_t out[SAY_BANDS]);   /* how loud each band of what is playing now is; 0 when nothing is */
 

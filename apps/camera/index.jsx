@@ -136,6 +136,7 @@ function CameraMain() {
     setRecStart(0);
   }, [p.video]);
 
+  const starting = useRef(null);
   const shoot = () => {
     if (!id) return;
     if (mode === 'photo') {
@@ -145,8 +146,11 @@ function CameraMain() {
       return;
     }
     if (recStart) { media.cameraRecord(id, APP, null); return; }
-    media.cameraRecord(id, APP, freeName(tr('camera.videoName', { date: stamp() }), 'mp4'), { mic: true, mirror, appName: tr('apps.camera') })
-      .then((ok) => { if (ok) setRecStart(Date.now()); });
+    // its file is being made (seconds on a disk that another program is filling): pressed again, it is called off
+    if (starting.current) { starting.current.cancel?.(); return; }
+    const mine = starting.current = {};
+    media.cameraRecord(id, APP, freeName(tr('camera.videoName', { date: stamp() }), 'mp4'), { mic: true, mirror, appName: tr('apps.camera'), started: mine })
+      .then((ok) => { starting.current = null; if (ok) setRecStart(Date.now()); });
   };
   useKeyboard((e) => { if (e.key === ' ' || e.key === 'Enter') shoot(); });
 

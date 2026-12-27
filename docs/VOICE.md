@@ -230,12 +230,12 @@ Every place with text has **Speech** (`sdk/voice.js`, `speechMenu`):
   a global `waitpid`.
 - **A Linux app's selection never reaches JS.** The compositor keeps who made the primary selection (`prim_pid`) and
   `wl_focus_primary` gives it only when that client has the keyboard. `lord.voice.speakSelection()` reads it there;
-  for saving, `holdSelection()` keeps a copy in C while the dialog has the keyboard and `saveSelection(path)` uses
+  for saving, `holdSelection()` keeps a copy in C while the dialog has the keyboard and `saveSelection(file)` uses
   and wipes it.
-- **Saving:** the path is checked as `lord.fs.write`'s (`js_sys_resolve_target`: the home folder or a mount, not a
-  protected folder) and must end in `.wav`. lord-server opens the folder (`O_NOFOLLOW`), creates a hidden file in it
-  with `O_EXCL` and gives it to lord-say as stdout; when lord-say ends well the file is renamed in that same folder
-  (`renameat`), else removed. lord-say never sees a path.
+- **Saving:** `lord.fs.createAsync(path, 'speech')` checks the path as `lord.fs.write` does (the home folder or a mount, not
+  a protected folder; it must end in `.wav`), opens the folder (`O_NOFOLLOW`) and creates a hidden file in it with `O_EXCL` on a worker.
+  `save` and `saveSelection` take its number, never a path, and give the file to lord-say as stdout; when lord-say ends well it is
+  renamed in that same folder, on the worker, else removed. lord-say never sees a path.
 - Isolated `.lpk` apps have no `lord.voice` (the broker doesn't offer it).
 
 ## Models, voices and packages (phase 3)

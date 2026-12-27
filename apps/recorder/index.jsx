@@ -5,7 +5,7 @@
 // waveform, play, rename, trim and export to Opus, MP3 or WAV (lord-media, with FFmpeg).
 import {
   View, Text, Image, ScrollView, Button, TextInput, Segmented, Hairline, EmptyState, useTheme, useKeyboard, typeScale,
-  t as tr, media, usePlayer, userDirs, fs, mediaFormatTime, formatDate, formatTime, addListener, useSound, microphones, defaultSource, useNarrow, SkinHeader, appName, getApp,
+  t as tr, errorText, media, usePlayer, userDirs, fs, mediaFormatTime, formatDate, formatTime, addListener, useSound, microphones, defaultSource, useNarrow, SkinHeader, appName, getApp,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -119,11 +119,20 @@ function RecorderMain() {
     media.waveform(sel, 400).then((w) => setWave(w));
   }, [sel]);
 
+  // its file is being made (seconds on a disk that another program is filling): pressed again, or the window closed, it is called off
+  const starting = useRef(null), alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; starting.current?.cancel?.(); }; }, []);
   const start = async () => {
     if (rec) { media.stop(rec); return; }
+    if (starting.current) { starting.current.cancel?.(); return; }
+    const mine = starting.current = {};
     const path = freeName(tr('recorder.name', { date: formatDate(new Date()), time: formatTime(new Date()).replace(/:/g, '.') }), 'wav');
-    const id = await media.audioRecord(APP, path, { source, appName: tr('apps.recorder') });
-    if (!id) { setMsg(tr('recorder.denied')); setTimeout(() => setMsg(null), 3000); return; }
+    let id = null, err = null;
+    try { id = await media.audioRecord(APP, path, { source, appName: tr('apps.recorder'), started: mine }); } catch (e) { err = e; }
+    starting.current = null;
+    if (!alive.current) { if (id) media.close(id); return; }
+    if (mine.off) return;
+    if (!id) { setMsg(err ? errorText(err) : tr('recorder.denied')); setTimeout(() => setMsg(null), 3000); return; }
     setLevels([]);
     setRec(id);
   };

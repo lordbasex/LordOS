@@ -29,7 +29,7 @@ const shellCatalog = lord.locale.catalog;
 lord.locale.catalog = (lang, ns) => (lang === 'en' && ns === 'screenshots' ? JSON.stringify(shotsEn) : shellCatalog(lang, ns));
 lord.perms = { get: () => 'allow', names: () => [] };
 lord.wayland = new Proxy({}, { get: () => () => undefined });
-lord.fs = new Proxy({ home: () => '/home/test', stat: () => { throw new Error('ENOENT'); } }, { get: (o, k) => (k in o ? o[k] : () => undefined) });
+lord.fs = new Proxy({ createAsync: undefined, readAsync: undefined, home: () => '/home/test', stat: () => { throw new Error('ENOENT'); } }, { get: (o, k) => (k in o ? o[k] : () => undefined) });
 let shots = 0;
 lord.media = new Proxy({ screenshot: () => { shots++; return 100 + shots; }, info: () => ({ width: 1920, height: 1080 }) }, { get: (o, k) => (k in o ? o[k] : () => undefined) });
 lord.screen.displays = [{ id: 1, x: 0, y: 0, w: 1920, h: 1080, main: true, scale: 100 }];
