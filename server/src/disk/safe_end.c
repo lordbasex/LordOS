@@ -456,12 +456,13 @@ const char *safe_end(unsigned uid, const char *user, const SafeId *id, int how) 
         return how == SAFE_CERTAIN ? certain(uid, &m, user, NULL) : "held";
     }
     s->close(lock);
+    /* Its disk was pulled out: nothing that waits can be written any more, and the kernel's share of the 16 MB for a disk that writes nothing can come down to
+     * none, with who writes in it waiting for ever — the growth's own writer included, which would then never let the hold below take it. So lift the limit first:
+     * they go on, get their error and end, and the hold can succeed. It drops no data, and stays gated on root itself seeing the disk gone */
+    if (s->disk_gone(&m.id) && (e = s->no_limit(m.major, m.minor))) safe_failed("letting who writes in it go on", e);
     /* nobody freezes it from here on; and unmounted while frozen it would stay in the kernel, key and all */
     int h = s->hold(m.name, SAFE_HOLD_MS, &frozen);
     if (h < 0) { safe_failed("its keeper", h); if (how == SAFE_PLAIN) return "failed"; }
-    /* Its disk was pulled out: nothing that waits can be written any more, and the kernel's share of the 16 MB for a disk that writes nothing can come down to
-     * none, with who writes in it waiting for ever. Without the limit they go on, get their error, and it can be unmounted below. It drops no data */
-    if (s->disk_gone(&m.id) && (e = s->no_limit(m.major, m.minor))) safe_failed("letting who writes in it go on", e);
     const char *why = NULL;
     char *d = dirs, *nl;
     for (; !why && (nl = strchr(d, '\n')); d = nl + 1) {

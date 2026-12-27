@@ -51,7 +51,7 @@ static Map map[32];
 static struct {
     unsigned maj, min, uid; uint64_t ino, size; int regular, local, inside, missing, link;  /* the file */
     int file_open, lock, loop_fd, loop, dev_open, dev_of, key_in_ring, orphan, busy;     /* busy: a program has a file open */
-    int hold, mark, keeper, swap_fails, trims, trim_fails, sync_fails;                    /* keeper: another process has the lock; 1 lets go when asked, 2 never */
+    int hold, mark, keeper, swap_fails, trims, trim_fails, sync_fails;                    /* keeper: another process has the lock; 1 lets go when asked, 2 never, 3 a growth writer stuck on the limit, lets go once it is lifted */
     uint64_t left, limit; int looks, room_at, asked_at, stuck_from, orphan_at;            /* the disk below, look by look */
     uint64_t loop_off, loop_len;
     int calls, fail_at;                 /* the n-th call that can fail does */
@@ -229,7 +229,7 @@ static int o_sync(int fd, int ms) { (void)ms; check(!top(fd)->frozen, "sync"); n
 static int o_hold(const char *name, int ms, int *frozen) {
     (void)name;
     note_("hold");
-    if (K.keeper && (ms <= 0 || K.keeper == 2)) return -EBUSY;
+    if (K.keeper && (ms <= 0 || K.keeper == 2 || (K.keeper == 3 && !K.lifted))) return -EBUSY;
     if (K.keeper) { K.keeper = 0; map[0].frozen = 0; K.mark = 0; note_("keeper-thaws"); }
     if (K.rescued && K.hold) { check(ms > 0, "asked to end"); K.asked_end = 1; return -EBUSY; }
     check(!K.hold, "held twice");
@@ -252,7 +252,7 @@ static int o_gone(const SafeId *id) { return K.gone && id->maj == 8; }
 static int o_no_limit(unsigned a, unsigned b) {
     Map *m = of(b);
     note_("no-limit"); K.lifted++;
-    check(K.gone && K.hold && a == 254 && m && m->table == T_CRYPT && m->mounted, "only the safe's own mapping, with its disk gone, by who holds it: %u:%u", a, b);
+    check(K.gone && !K.hold && !K.lock && a == 254 && m && m->table == T_CRYPT && m->mounted, "only the safe's own mapping, with its disk gone, before the hold is taken: %u:%u", a, b);
     if (K.lift_fails) return -EACCES;
     K.stuck = 0;
     return 0;
@@ -644,7 +644,7 @@ int main(void) {
         reset(); ask(OLD); K.log[0] = 0; K.gone = K.stuck = 1;
         check(!strcmp(end_(how), "closed") && K.lifted == 1 && nothing_left(), "its disk is gone, %d: %s", how, K.log);
         const char *l = strstr(K.log, "no-limit"), *u = strstr(K.log, "umount");
-        check(strstr(K.log, "hold") < l && l < u, "after the hold and before the unmount: %s", K.log);
+        check(l && l < strstr(K.log, "hold") && strstr(K.log, "hold") < u, "lifted before the hold, and both before the unmount: %s", K.log);
     }
     reset(); ask(OLD); K.stuck = 1;
     check(!strcmp(end_(SAFE_PLAIN), "busy") && !K.lifted && map[0].mounted && !K.hold, "the disk is there: in use, and its limit stays");
@@ -669,10 +669,15 @@ int main(void) {
     check(!strcmp(end_(SAFE_PLAIN), "busy") && !K.stuck && map[0].mounted, "a program that keeps its file open: in use, and it waits no more");
     K.busy = 0;
     check(!strcmp(end_(SAFE_PLAIN), "closed") && nothing_left(), "and it closes once that one ends");
-    /* its disk is gone AND a keeper won't let go (a growth whose own writer is stuck): the hold fails before the lift, so a plain close says "failed" and the limit stays.
-     * lord-server's close-by-itself tries again. Pinned here; whether the lift should run before the hold, to free such a keeper, is an open question for the maintainer (root code) */
+    /* its disk is gone AND a keeper genuinely won't let go even after the limit is lifted: the lift runs first (it can't hurt and drops no data), then the hold
+     * fails, so a plain close says "failed" and lord-server's close-by-itself tries again. The growth's own stuck writer is the freed-keeper case right below */
     reset(); ask(OLD); K.gone = 1; K.keeper = 2; K.log[0] = 0;
-    check(!strcmp(end_(SAFE_PLAIN), "failed") && !K.lifted, "disk gone, keeper stuck: failed, limit not yet lifted (%s)", K.log);
+    check(!strcmp(end_(SAFE_PLAIN), "failed") && K.lifted == 1, "disk gone, keeper truly stuck: lifted first, then failed (%s)", K.log);
+    /* the freed keeper: its disk is gone and the keeper is the growth's own writer, stuck waiting on the limit. Lifting the limit first lets it go on, get its error
+     * and end; the hold then takes it and the safe closes. The lift comes before the hold in the log */
+    reset(); ask(OLD); K.gone = 1; K.keeper = 3; K.log[0] = 0;
+    check(!strcmp(end_(SAFE_PLAIN), "closed") && K.lifted == 1 && strstr(K.log, "keeper-thaws") && nothing_left(), "disk gone, keeper freed by the lift: closed (%s)", K.log);
+    { const char *l = strstr(K.log, "no-limit"); check(l && l < strstr(K.log, "hold"), "the limit is lifted before the hold: %s", K.log); }
     /* closing: in use, held after the unmount, another person's */
     reset(); ask(OLD); K.busy = 1; K.log[0] = 0;
     check(!strcmp(shut("8.1.4242"), "ERR safe.busy") && map[0].mounted, "%s", said);
