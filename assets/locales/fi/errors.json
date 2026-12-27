@@ -106,6 +106,7 @@
   "cloud.startFailed": "Pilvipalvelu ei voinut käynnistyä",
   "cloud.tooMany": "Pilvitilejä on jo 32",
   "cloud.transferFailed": "Tämän tiedoston viimeisin lähetys tai lataus epäonnistui",
+  "cloud.recordUnread": "LordOS ei voi lukea tämän tiedoston tietuetta eikä tiedä, lähetettiinkö muutoksesi. Tämä kopio voi kadota, kun tietokone käynnistyy uudelleen. Jos muutit tiedostoa, tallenna siitä kopio toiseen kansioon",
   "cloud.unsupported": "Tällä palveluntarjoajalla ei ole linkkejä: käytä Avaa verkkosivustolla",
   "cloud.cancelled": "Peruttu",
   "cloud.deleteFailed": "Sitä ei voitu poistaa pilvestä",

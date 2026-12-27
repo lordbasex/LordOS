@@ -106,6 +106,7 @@
   "cloud.startFailed": "Hindi makapagsimula ang cloud service",
   "cloud.tooMany": "Mayroon nang 32 cloud account",
   "cloud.transferFailed": "Pumalya ang huling upload o download ng file na ito",
+  "cloud.recordUnread": "Hindi mabasa ng LordOS ang tala nito sa file na ito, kaya hindi nito alam kung na-upload ang mga binago mo. Maaaring mawala ang kopyang ito kapag nag-restart ang computer. Kung binago mo ang file, mag-save ng kopya sa ibang folder",
   "cloud.unsupported": "Walang link ang provider na ito: gamitin ang Buksan sa Website",
   "cloud.cancelled": "Kinansela",
   "cloud.deleteFailed": "Hindi ito mabura sa cloud",

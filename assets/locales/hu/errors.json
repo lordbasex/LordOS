@@ -106,6 +106,7 @@
   "cloud.startFailed": "A felhőszolgáltatás nem tudott elindulni",
   "cloud.tooMany": "Már 32 felhőfiók van",
   "cloud.transferFailed": "A fájl legutóbbi feltöltése vagy letöltése sikertelen volt",
+  "cloud.recordUnread": "A LordOS nem tudja olvasni a fájl bejegyzését, ezért nem tudja, hogy a módosításai fel lettek-e töltve. Ez a másolat a számítógép újraindításakor elveszhet. Ha módosította a fájlt, mentsen róla másolatot egy másik mappába",
   "cloud.unsupported": "Ennek a szolgáltatónak nincsenek hivatkozásai: használja a Megnyitás a webhelyen lehetőséget",
   "cloud.cancelled": "Megszakítva",
   "cloud.deleteFailed": "A felhőben nem sikerült törölni",

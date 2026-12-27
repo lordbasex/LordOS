@@ -244,14 +244,19 @@ typedef struct {
     int kept;               /* Keep on This Computer */
     int busy;               /* kept, and the keeper's pass over its kept entry hasn't read it all yet (#71) */
     int error;              /* the last transfer of it failed */
+    int unread;             /* its record doesn't read: CLOUD_UNREAD_* */
 } CloudLive;
+/* rclone's record of a cached file (vfsMeta) that doesn't read: just now, as one being written looks (a change not uploaded),
+ * or for a while: nobody will finish it, and whether its changes went up can't be told */
+enum { CLOUD_UNREAD_NOW = 1, CLOUD_UNREAD_STUCK = 2 };
+int cloud_unread(long long mtime, long long now);
 /* "cloud" | "down" | "here" | "kept" | "up" | "error"; pct (when it's a transfer or a kept file still coming) or -1 */
 const char *cloud_file_status(const CloudMeta *m, const CloudLive *l, double *pct);
 
-enum { CE_OK = 0, CE_OPEN, CE_PENDING, CE_KEPT };
+enum { CE_OK = 0, CE_OPEN, CE_PENDING, CE_KEPT, CE_UNREAD };
 typedef struct {
     long long bytes, atime;
-    int open, dirty, queued, kept;
+    int open, dirty, queued, kept, unread;       /* unread: CLOUD_UNREAD_* */
 } CloudCand;
 int  cloud_evict_why(const CloudCand *c);                   /* CE_*: only CE_OK may go */
 const char *cloud_skip_name(int why);                      /* "open" | "pending" | "kept" */

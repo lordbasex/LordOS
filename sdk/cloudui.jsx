@@ -68,7 +68,26 @@ export const unkeptText = (off) => [off.bytes != null ? t('cloud.unkept.still', 
 export function freeUp(paths) {
   const r = cloud.free(paths) || {};
   const skipped = r.skipped || [], size = formatBytes(r.freed || 0);
-  return skipped.length ? t('cloud.freedSkipped', { size, count: skipped.length }) : t('cloud.freed', { size });
+  if (!skipped.length) return t('cloud.freed', { size });
+  const said = t('cloud.freedSkipped', { size, count: skipped.length });
+  return skipped.some((x) => x.reason === 'unread') ? `${said}. ${t('cloud.freedUnread', { status: t('cloud.status.error') })}` : said;
+}
+
+// Something no longer kept by itself that a kept folder above it goes on keeping: said, with the way out. above:
+// cloudmodel.js keptAbove(), never empty
+export function keptWithText(acc, above) {
+  const folder = above[0] === acc.mount ? acc.name : above[0].split('/').pop();
+  return { title: t('cloud.keptWith.title', { folder }), body: t('cloud.keptWith.body', { folder }) };
+}
+export function KeptWith({ acc, above, onStop, onDone, style }) {
+  const th = useTheme(), said = keptWithText(acc, above);
+  const text = (s, o) => h(Text, { style: { textAlign: 'start', color: th.text, ...o } }, s);
+  return h(View, { accessibilityRole: 'group', accessibilityLabel: said.title, style: { gap: 6, ...style } },
+    text(said.title, { fontSize: 13, fontWeight: 600 }),
+    text(said.body, { fontSize: 12, color: th.textDim, lineHeight: 1.4 }),
+    h(View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } },
+      h(Button, { small: true, label: t('cloud.cancel'), onClick: onDone }),
+      h(Button, { small: true, label: t('cloud.stopKeeping'), onClick: onStop })));
 }
 
 // The offer in a page or a panel, in place of a dialog. off: cloudmodel.js unkept(); onDone(what it freed, in words | null)

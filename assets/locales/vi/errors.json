@@ -106,6 +106,7 @@
   "cloud.startFailed": "Không thể khởi động dịch vụ đám mây",
   "cloud.tooMany": "Đã có 32 tài khoản đám mây",
   "cloud.transferFailed": "Lần tải lên hoặc tải xuống gần nhất của tệp này đã thất bại",
+  "cloud.recordUnread": "LordOS không đọc được bản ghi của tệp này nên không biết các thay đổi của bạn đã được tải lên hay chưa. Bản sao này có thể bị mất khi máy tính khởi động lại. Nếu bạn đã thay đổi tệp, hãy lưu một bản sao vào thư mục khác",
   "cloud.unsupported": "Nhà cung cấp này không hỗ trợ liên kết: hãy dùng Mở trên trang web",
   "cloud.cancelled": "Đã hủy",
   "cloud.deleteFailed": "Không thể xóa trên đám mây",

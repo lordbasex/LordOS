@@ -106,6 +106,7 @@
   "cloud.startFailed": "Bulud xidmətini başlatmaq mümkün olmadı",
   "cloud.tooMany": "Artıq 32 bulud hesabı var",
   "cloud.transferFailed": "Bu faylın son yüklənməsi və ya endirilməsi alınmadı",
+  "cloud.recordUnread": "LordOS bu faylın qeydini oxuya bilmir, ona görə dəyişikliklərinizin yüklənib-yüklənmədiyini bilmir. Kompüter yenidən başladıqda bu nüsxə itə bilər. Faylı dəyişmisinizsə, nüsxəsini başqa qovluqda saxlayın",
   "cloud.unsupported": "Bu provayderdə keçidlər yoxdur: Saytda aç əmrindən istifadə edin",
   "cloud.cancelled": "Ləğv edildi",
   "cloud.deleteFailed": "Onu buludda silmək mümkün olmadı",

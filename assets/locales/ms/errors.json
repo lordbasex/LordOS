@@ -106,6 +106,7 @@
   "cloud.startFailed": "Perkhidmatan awan tidak dapat dimulakan",
   "cloud.tooMany": "Sudah ada 32 akaun awan",
   "cloud.transferFailed": "Muat naik atau muat turun terakhir fail ini gagal",
+  "cloud.recordUnread": "LordOS tidak dapat membaca rekod fail ini, jadi tidak tahu sama ada perubahan anda telah dimuat naik. Salinan ini boleh hilang apabila komputer dimulakan semula. Jika anda mengubah fail ini, simpan salinannya dalam folder lain",
   "cloud.unsupported": "Penyedia ini tiada pautan: gunakan Buka di Laman Web",
   "cloud.cancelled": "Dibatalkan",
   "cloud.deleteFailed": "Ia tidak dapat dipadam dalam awan",

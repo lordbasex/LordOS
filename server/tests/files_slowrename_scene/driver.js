@@ -18,7 +18,7 @@
   const step = (what, ok, extra) => log(`${what} ${ok ? 'done' : 'missing'}${extra ? ` (${extra})` : ''}`);
   const ctrl = (on) => globalThis.__lordKey(29, on ? 1 : 0, 'Control', '', '', on ? 2 : 0);
   const key = (code, k, chr) => { globalThis.__lordKey(code, 1, k, chr, chr || k, 0); globalThis.__lordKey(code, 0, k, '', '', 0); };
-  // "z.txt": the whole name is selected, and a new extension would ask first (Files → Settings → Advanced)
+  // "z": the name without its extension is selected (sdk/filenames.js renameSelection), so "z" makes z.txt
   const type = async (s) => { for (const ch of s) { globalThis.__lordKey(30, 1, ch, ch, ch, 0); await sleep(8); globalThis.__lordKey(30, 0, ch, '', '', 0); await sleep(8); } };
   const editing = () => !!sdk.hasTextFocus();
   const exists = (p) => { try { lord.fs.stat(p); return true; } catch (e) { return false; } };
@@ -59,11 +59,11 @@
     const drawn = await slowClick(base);
     const open1 = editing();
     if (shotName) await shot(shotName);
-    if (open1) { await type('z.txt'); await sleep(150); key(28, 'Enter', ''); await sleep(900); }
+    if (open1) { await type('z'); await sleep(150); key(28, 'Enter', ''); await sleep(900); }
     try { log(`listing: ${lord.fs.list(`${lord.fs.home()}/Slow`).map((x) => x.name).join(' ')}`); } catch (e) { log(`list ${e.message}`); }
-    const done = exists(`${lord.fs.home()}/Slow/z.txt`) || exists(`${lord.fs.home()}/Slow/z`);
+    const done = exists(`${lord.fs.home()}/Slow/z.txt`) && !exists(`${lord.fs.home()}/Slow/${base}.txt`);
     step(`${view}: the slow second click on ${base}'s name opens the rename field and renames it`, drawn && open1 && done, `drawn ${drawn}, field ${open1}, renamed ${done}`);
-    try { lord.fs.rename(`${lord.fs.home()}/Slow/${exists(`${lord.fs.home()}/Slow/z.txt`) ? 'z.txt' : 'z'}`, `${lord.fs.home()}/Slow/${view}-z.txt`); } catch (e) { /* not renamed */ }
+    try { lord.fs.rename(`${lord.fs.home()}/Slow/z.txt`, `${lord.fs.home()}/Slow/${view}-z.txt`); } catch (e) { /* not renamed */ }
     await sleep(600);
   };
   (async () => {

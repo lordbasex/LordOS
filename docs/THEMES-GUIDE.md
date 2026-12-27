@@ -753,7 +753,8 @@ The view model (`apps/files/skinmodel.js`, `filesViewModel`):
   a special folder's kind, `home`, `desktop`, `documents`… as in `sdk/folderkinds.js`, else null; #303) (`key` is what
   the actions take; `mtime` in milliseconds, as `new Date(mtime)` takes it, 0 when unknown: Files' own list shows
   `formatDate(d, 'numeric')` and `formatTime(d)`);
-- `selection`: `{ count, keys, first }`; `renaming`: `{ key, value }` or null; `details`: the first selected item or the
+- `selection`: `{ count, keys, first }`; `follow` (since 0.8.10.6): `{ key, index, move }`, the item the keys (arrows, Home, End, typing) just
+  went to, or null; each move has another `move`. An `itemView` that scrolls brings it into sight when `move` changes; `renaming`: `{ key, value }` or null; `details`: the first selected item or the
   folder shown (`{ name, kind, dir, size, mtime, count }`), for a "Details" box;
 - `places`: `[{ id, label, kind, folder, selected }]` (`folder` as in `items`) for `home`, `desktop`, `documents`, `downloads`, `pictures`, `music`,
   `videos`, `computer`, `network`, `recent`, `trash` (those that exist here);

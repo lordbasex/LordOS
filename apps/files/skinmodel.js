@@ -52,6 +52,8 @@ export function filesViewModel(s, a) {
     query: s.query,
     items,
     selection: { count: sel.length, keys: sel.map((x) => x.key), first },
+    // where the keys just went, to be scrolled into sight: move is another number for each move, so the same item twice counts
+    follow: s.follow ? { key: s.follow.path, index: s.follow.index, move: s.follow.move } : null,
     renaming: s.renaming ? { key: s.renaming.path, value: s.renaming.value } : null,
     // the folder shown, or the first selected item: what an XP-style "Details" box describes
     details: first ? { name: first.label, kind: first.kind, dir: first.dir, size: first.size, mtime: first.mtime, count: sel.length }

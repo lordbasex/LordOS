@@ -680,8 +680,22 @@ F5 copies to the other pane, as before) list the shown folder again now, with th
 provider is asked first (`cloud.browse(path, true)`, `docs/CLOUD.md` 7.3); a network share is listed again as every 5 seconds.
 **What it can't reach.** Network shares (SMB): what another computer writes through the share shows at once, but a file made on the
 server itself, not through SMB, took 30 to 60 s against Samba, with Refresh or without: the kernel answers from its own copy of the
-folder (`dir_cache_timeout`, 30 s). Servers opened with sftp, ftp or WebDAV: their `rclone mount` keeps a folder's listing for 5 minutes
-(its default) and nothing in LordOS asks it to forget it yet.
+folder (`dir_cache_timeout`, 30 s). Servers opened with sftp, ftp or WebDAV: their `rclone mount` keeps a folder's
+listing for 10 s (`--dir-cache-time` in `lan/rconnect.c`; rclone's 5 minutes before), so what somebody else puts there shows within
+about 15 s, by itself or with Refresh. Measured with rclone 1.75.2 against its own servers 250 ms away at 1 MB/s, a folder of 200
+files four levels down, listed every 5 s as Files does (`tests/rconnect_dircache.py`):
+
+| `--dir-cache-time` | A new file shows after (WebDAV / SFTP / FTP) | A listing, median (WebDAV / SFTP / FTP) | Traffic while it is shown (WebDAV / SFTP) |
+|---|---|---|---|
+| 5 s | 5.5 / 6.6 / 6.6 s | 1276 / 5346 / 2539 ms | 0.6 / 2.5 KB/s |
+| **10 s** | 10.8 / 11.7 / 11.1 s | 10 / 8 / 33 ms | 0.4 / 1.7 KB/s |
+| 15 s | 15.3 / 17.2 / 15.6 s | 10 / 11 / 23 ms | 0.3 / 1.3 KB/s |
+| 30 s | 31.5 / 31.7 / 31.2 s | 10 / 9 / 20 ms | 0.1 / 0.6 KB/s |
+| 5 min | 180 / 184 / 182 s, up to 300 | 6 / 10 / 17 ms | 0 |
+
+The price is a program's first read after 10 s without one: every level of the path is listed again first (WebDAV 1.5 s instead of
+0.3 s, SFTP 6.6 s instead of 1.0 s, FTP 3.0 s instead of 0.5 s in that test; on a local network, some milliseconds). At 5 s Files' own
+listing always finds it expired, and a far server would be listed without a pause.
 While one runs, another press does nothing, and past 0.2 s the button shows a spinner. A narrow window has it only in the menus;
 the Network page's ↻ looks for computers again. The rules are in `apps/files/refresh.js` (`server/tests/files_refresh_test.mjs`,
 `files_refresh_scene.mjs`).

@@ -106,6 +106,7 @@
   "cloud.startFailed": "Debesies tarnybos paleisti nepavyko",
   "cloud.tooMany": "Jau yra 32 debesies paskyros",
   "cloud.transferFailed": "Paskutinis šio failo įkėlimas arba atsisiuntimas nepavyko",
+  "cloud.recordUnread": "LordOS negali perskaityti šio failo įrašo, todėl nežino, ar jūsų pakeitimai įkelti. Ši kopija gali dingti kompiuterį paleidus iš naujo. Jei failą keitėte, išsaugokite jo kopiją kitame aplanke",
   "cloud.unsupported": "Šis teikėjas nuorodų nepalaiko: naudokite „Atidaryti svetainėje“",
   "cloud.cancelled": "Atšaukta",
   "cloud.deleteFailed": "Debesyje ištrinti nepavyko",

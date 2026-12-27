@@ -181,6 +181,13 @@ export function keptRows(acc) {
   });
 }
 
+// Whether `path` is kept, by the account's own list: itself or through a folder above it. Its status (cloud.status) says
+// something else while it, or anything in it, goes up or comes down.
+export const isKept = (acc, path) => ((acc && acc.kept) || []).some((k) => inside(path, k));
+// The kept folders above `paths` that go on keeping them when they are no longer kept themselves, outermost first; [] when
+// nothing does.
+export const keptAbove = (acc, paths) => ((acc && acc.kept) || []).filter((k) => !paths.includes(k) && paths.some((p) => inside(p, k)))
+  .sort((a, b) => a.length - b.length);
 // What stops being kept when `paths` are no longer kept, for the offer to free its space (GitHub #598): { paths, bytes },
 // or null when nothing does (a path kept through a folder above it, or not kept) or nothing of it is here. bytes: what the
 // copies take, less what stays kept inside; null when lord-server hasn't measured it. sizes: { path: bytes } of files whose
@@ -384,12 +391,12 @@ export function expiryLine(link, fmtDate) {
 
 // ---- the context menu (section 7.1) ----
 
-// What Files adds for files and folders of an account. sel: [{ st, dir }] (st may be undefined), opts: { single,
+// What Files adds for files and folders of an account. sel: [{ st, dir, kept }] (st may be undefined; kept: isKept()), opts: { single,
 // linksSupported, shared, website }. → [{ id, checked?, disabled? }] in the mock's order; 'sep' between groups.
 export function cloudMenu(sel, { single = false, linksSupported = false, shared = false, website = false } = {}) {
   const list = sel || [];
   if (!list.length) return [];
-  const allKept = list.every((x) => x.st === 'kept');
+  const allKept = list.every((x) => x.kept ?? x.st === 'kept');
   const nothingHere = list.every((x) => !x.dir && x.st === 'cloud');
   const out = [{ id: 'keep', checked: allKept }, { id: 'free', disabled: nothingHere }];
   const share = [];

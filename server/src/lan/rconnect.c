@@ -252,7 +252,10 @@ static void mount_job(void) {
     if (mounted_at(dir)) { close(fd); finish("done", NULL, dir); return; }
     char src[240] = "r:";
     if (strcmp(q.kind, "webdav") && strcmp(q.kind, "davs")) snprintf(src, sizeof src, "r:%s", q.path);
-    char *argv[] = { "rclone", "mount", src, dir, "--config", "/proc/self/fd/3", "--vfs-cache-mode", "writes", "--contimeout", "8s", "--low-level-retries", "2", "--retries", "1", NULL };
+    /* rclone keeps a folder's listing this long (5 minutes by default), and nothing can make this mount forget it, so what
+     * somebody else puts there and Files' Refresh waited for that. Shorter is worse on a far server: every level of the path
+     * is listed again each time (docs/FILES.md, measured) */
+    char *argv[] = { "rclone", "mount", src, dir, "--config", "/proc/self/fd/3", "--dir-cache-time", "10s", "--vfs-cache-mode", "writes", "--contimeout", "8s", "--low-level-retries", "2", "--retries", "1", NULL };
     pid_t p = fork();
     if (!p) {
         child_fds(-1, fd);
