@@ -86,6 +86,14 @@ static int read_meta(const char *id, const char *rel, CloudMeta *m) {
     return cloud_meta_parse(b, (size_t)n, m) ? META_UNREAD : 0;
 }
 
+/* CLOUD_UNREAD_* for a record that read_meta() found unreadable */
+static int unread_kind(const char *id, const char *rel) {
+    char p[PATH_MAX * 2];
+    cl_pf(p, sizeof p, "%s/vfsMeta/%s/%s", cl_cache, id, rel);
+    struct stat st;
+    return lstat(p, &st) ? CLOUD_UNREAD_NOW : cloud_unread((long long)st.st_mtime, (long long)time(NULL));
+}
+
 /* ---- the files this user's programs have open under ~/Cloud ---- */
 
 typedef struct { char **p; int n, cap; } OpenSet;
@@ -162,7 +170,8 @@ static void judge(const Snap *s, const OpenSet *o, const char *rel, CloudCand *c
     c->bytes = !lstat(data, &st) && S_ISREG(st.st_mode) ? (long long)st.st_blocks * 512 : 0;
     c->atime = have ? m->atime : 0;
     c->kept = cloud_kept((const char *const *)s->keep, s->nkeep, rel);
-    c->dirty = r == META_UNREAD || (have && m->dirty);
+    c->dirty = have && m->dirty;
+    c->unread = r == META_UNREAD ? unread_kind(s->id, rel) : 0;
     c->queued = queued(s, rel);
     c->open = open_has(o, full) || (s->mounted && have && m->atime >= 0 && time(NULL) - m->atime < HANDLE_HOLD_S);
 }
@@ -240,6 +249,7 @@ char *cf_status(const char *const *paths, int n) {
         struct stat st;
         const char *s;
         double pct = -1;
+        int unread = 0;
         if (!rel[0] || (!stat(mp, &st) && S_ISDIR(st.st_mode))) {
             /* a folder: kept, or the direction of what moves inside it. A kept folder whose files are still coming down
              * stays "down" between one file and the next, not kept for a moment each time one ends (#71) */
@@ -252,9 +262,11 @@ char *cf_status(const char *const *paths, int n) {
             s = up ? "up" : down ? "down" : kept && cloud_fails_has(&a->kfail, rel, (long long)time(NULL)) ? "error" : kept ? "kept" : "cloud";
         } else {
             CloudMeta m;
-            int have = !read_meta(a->id, rel, &m);
+            int r = read_meta(a->id, rel, &m), have = !r;
             CloudLive l;
             live_of(a, rel, &l);
+            if (r == META_UNREAD) l.unread = unread_kind(a->id, rel);
+            unread = l.unread && !l.error;
             s = cloud_file_status(have ? &m : NULL, &l, &pct);
         }
         pthread_mutex_unlock(&cl_mu);
@@ -263,7 +275,7 @@ char *cf_status(const char *const *paths, int n) {
         jb_str(&b, paths[i]);
         jb_printf(&b, ":{\"st\":\"%s\"", s);
         if (pct >= 0) { jb_raw(&b, ",\"pct\":"); jb_num(&b, pct); }
-        if (!strcmp(s, "error")) jb_raw(&b, ",\"error\":\"cloud.transferFailed\"");
+        if (!strcmp(s, "error")) jb_raw(&b, unread ? ",\"error\":\"cloud.recordUnread\"" : ",\"error\":\"cloud.transferFailed\"");
         jb_raw(&b, "}");
     }
     jb_raw(&b, "}");

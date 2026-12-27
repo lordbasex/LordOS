@@ -26,6 +26,7 @@ import { createStore, useStore } from './store.js';
 import { t, locale } from './i18n.js';
 import { wm, useAppMenus, appMenus } from './windows.js';
 import { toast } from './clipboard.js';
+import { intoNewFile } from './fs.js';
 import { settings } from './settings.js';
 import { windowAppName } from './apps.js';
 import { userDirs } from './media.js';
@@ -216,11 +217,13 @@ export function saveSpeechTo(path) {
   if (!req || !v) return;
   if (!path) { if (req.held) v.saveSelection(''); return; }     // forgets the selection it kept
   const to = /\.wav$/i.test(path) ? path : `${path}.wav`;
-  const ok = req.held ? v.saveSelection(to, uiLang()) : v.save(req.text, to, uiLang());
-  if (!ok) { toast.set(t('shell.voice.saveFailed')); return; }
-  savingTo = to;
-  watch();
+  const lang = uiLang();
   toast.set(t('shell.voice.saving'));
+  intoNewFile(to, 'speech', (file) => (req.held ? v.saveSelection(file, lang) : v.save(req.text, file, lang))).catch(() => { if (req.held) v.saveSelection(''); return false; }).then((ok) => {
+    if (!ok) { toast.set(t('shell.voice.saveFailed')); return; }
+    savingTo = to;
+    watch();
+  });
 }
 
 // ---- the Speech submenu ----

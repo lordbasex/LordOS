@@ -145,7 +145,7 @@ function Dialog({ req }) {
         let name = `${base}.pdf`;
         for (let i = 2; i < 500; i++) { try { lord.fs.stat(`${dir}/${name}`); name = `${base} ${i}.pdf`; } catch (e) { break; } }
         const out = `${dir}/${name}`;
-        if (blob) saveBlob(blob, out);
+        if (blob) await saveBlob(blob, out);
         else lord.fs.copy(src.path, out, false);
         finish({ saved: out });
         return;

@@ -69,6 +69,7 @@
 #include "../fsops.h"
 #include "../fplent.h"
 #include "../fsasync.h"
+#include "ticket.h"
 #include "../uilangenv.h"
 #include "../doc/wire.h"
 #include "../fssearch.h"
@@ -1456,6 +1457,54 @@ static JSValue f_fs_write_async(JSContext *c, JSValueConst this_val, int argc, J
     return JS_NewInt32(c, req);
 }
 
+/* whose request it is: kept with it, so that its answer is never more than whoever asked (js.c js_fs_end) */
+static int asker(void) { return hands_origin_refused(js_run_origin()) ? HANDS_ORIGIN_AGENT : js_run_origin(); }
+
+/* lord.fs.createAsync(path, kind) → req: the file that a helper then fills, made on an fsasync.c worker with writeAsync's checks and in
+ * its order. Answered { ok, file } | { error }: file goes in the path's place in the call for that kind (ticket.h), while the answer
+ * is delivered; not used then, the file is gone again. Kinds: media, doc, vault, mail, kit, speech. */
+static JSValue f_fs_create_async(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    const char *p = argc > 1 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL, *k = p && JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
+    char err[256] = "sys.badArgument";
+    int how = 0, kind = ticket_kind(k, &how), who = asker(), req = -1;
+    if (kind && ticket_person_only(kind) && who >= HANDS_ORIGIN_AGENT) snprintf(err, sizeof err, "hands.refused");
+    else if (kind) req = fsasync_submit_make(p, how, who, js_fs_end, (void *)(intptr_t)kind, err, sizeof err);
+    if (k) JS_FreeCString(c, k);
+    if (p) JS_FreeCString(c, p);
+    return req < 0 ? js_throw_line(c, err) : JS_NewInt32(c, req);
+}
+
+/* lord.fs.createCancel(req): not made if its turn hasn't come (the answer is ECANCELED); otherwise the answer comes as ever */
+static JSValue f_fs_create_cancel(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int32_t req = 0;
+    if (argc < 1 || JS_ToInt32(c, &req, argv[0])) return js_throw_code(c, "sys.badArgument", NULL);
+    fsasync_cancel(req);
+    return JS_UNDEFINED;
+}
+
+/* lord.fs.readAsync(path, 'text' | 'binary' | 'file') → req: lord.fs.read on a worker, the same checks; answered { ok, data } or
+ * { error }. 'file': { ok, file }, the file open, for lord.media.image and play in the path's place (ticket.h). */
+static JSValue f_fs_read_async(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    const char *p = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    if (!p) return js_throw_code(c, "sys.badArgument", NULL);
+    const char *mode = argc > 1 && JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
+    int as = mode && !strcmp(mode, "binary") ? FSR_BINARY : mode && !strcmp(mode, "file") ? FSR_FILE : FSR_TEXT;
+    if (mode) JS_FreeCString(c, mode);
+    char err[256] = "", at[PATH_MAX * 2];
+    int req = -1;
+    if (strlen(p) >= PATH_MAX) snprintf(err, sizeof err, "sys.badArgument");
+    else {
+        fsasync_lexical(p, at, sizeof at);
+        if (cloud_read_would_block(at)) snprintf(err, sizeof err, "cloud.offline");
+        else req = fsasync_submit_read(p, as, asker(), js_fs_end, (void *)(intptr_t)(as == FSR_FILE ? TK_INPUT : TK_NONE), err, sizeof err);
+    }
+    JS_FreeCString(c, p);
+    return req < 0 ? js_throw_line(c, err) : JS_NewInt32(c, req);
+}
+
 /* lord.fs.mkdir(path): a new folder (the parent must exist). */
 static JSValue f_fs_mkdir(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc;
@@ -1594,10 +1643,13 @@ static char *trash_full_job(const char *arg) {
     const char *j = fstrash_any() ? "{\"full\":true}" : "{\"full\":false}";
     return strdup(j);
 }
+static char *trash_sweep_job(const char *arg) { (void)arg; fstrash_sweep(); return strdup("{}"); }
 static JSValue f_fs_trash_full_async(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
     char err[256] = "";
     int req = fsasync_submit_fn(trash_full_job, "", err, sizeof err);
+    static int swept;                   /* once: what an emptying that the end of a session cut left; nobody waits for the answer */
+    if (!swept) { char e[256] = ""; swept = fsasync_submit_fn(trash_sweep_job, "", e, sizeof e) > 0; }
     if (req < 0) return js_throw_line(c, err);
     return JS_NewInt32(c, req);
 }
@@ -1918,17 +1970,20 @@ static JSValue f_fs_du_async(JSContext *c, JSValueConst t, int argc, JSValueCons
     if (req < 0) return js_throw_line(c, err);
     return JS_NewInt32(c, req);
 }
-static JSValue f_fs_rename_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
-    (void)t; (void)argc;
+static JSValue fs_async2(JSContext *c, JSValueConst *argv, int op) {
     const char *a = JS_ToCString(c, argv[0]), *b = JS_ToCString(c, argv[1]);
     char err[256] = "";
-    int req = a && b ? fsasync_submit2(FSA_RENAME, a, b, err, sizeof err) : -2;
+    int req = a && b ? fsasync_submit2(op, a, b, err, sizeof err) : -2;
     if (a) JS_FreeCString(c, a);
     if (b) JS_FreeCString(c, b);
     if (req == -2) return JS_EXCEPTION;
     if (req < 0) return js_throw_line(c, err);
     return JS_NewInt32(c, req);
 }
+static JSValue f_fs_rename_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async2(c, argv, FSA_RENAME); }
+/* replaceAsync(from, to) → req; { ok }: trash(to) and rename(from, to) in one request, that signing out waits for. Files only; if any of
+ * it fails, to is where it was (fsops_replace_at) */
+static JSValue f_fs_replace_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async2(c, argv, FSA_REPLACE); }
 
 /* lord.fs.mounts() → [{ path, remote }]: every mount point, and whether it is a cloud, network or other FUSE mount
  * (fsops_remote_path's test), from the mount table without touching any path. sdk/fs.js isRemote(path) uses it: Files
@@ -2010,7 +2065,11 @@ static const JSCFunctionListEntry fs_funcs[] = {
     JS_CFUNC_DEF("duAsync", 2, f_fs_du_async),
     JS_CFUNC_DEF("mkdirAsync", 1, f_fs_mkdir_async),
     JS_CFUNC_DEF("renameAsync", 2, f_fs_rename_async),
+    JS_CFUNC_DEF("replaceAsync", 2, f_fs_replace_async),
     JS_CFUNC_DEF("writeAsync", 2, f_fs_write_async),
+    JS_CFUNC_DEF("createAsync", 2, f_fs_create_async),
+    JS_CFUNC_DEF("createCancel", 1, f_fs_create_cancel),
+    JS_CFUNC_DEF("readAsync", 2, f_fs_read_async),
     JS_CFUNC_DEF("restoreAsync", 1, f_fs_restore_async),
     JS_CFUNC_DEF("removeFromTrashAsync", 1, f_fs_trash_remove_async),
     JS_CFUNC_DEF("emptyTrashAsync", 0, f_fs_trash_empty_async),

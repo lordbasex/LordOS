@@ -64,5 +64,6 @@
   "passwords.file.addThem": [["Agregalas", "Añádelas"]],
   "passwords.file.waysLost": [["Agregalas", "Añádelas"]],
   "passwords.file.differs": [["no quedó de todos modos", "no ha quedado igual"]],
-  "passwords.file.err.different": [["no quedó de todos modos", "no ha quedado igual"]]
+  "passwords.file.err.different": [["no quedó de todos modos", "no ha quedado igual"]],
+  "passwords.err.fido-failed": [["Desenchufala", "Desenchúfala"]]
 }

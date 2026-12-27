@@ -106,6 +106,7 @@
   "cloud.startFailed": "No se pudo iniciar el servicio de nube",
   "cloud.tooMany": "Ya hay 32 cuentas en la nube",
   "cloud.transferFailed": "La última subida o bajada de este archivo falló",
+  "cloud.recordUnread": "LordOS no puede leer su registro de este archivo y no sabe si tus cambios subieron. Esta copia se puede perder cuando la computadora se reinicie. Si cambiaste el archivo, guardá una copia en otra carpeta",
   "cloud.unsupported": "Este proveedor no tiene enlaces: usá Abrir en el sitio web",
   "cloud.cancelled": "Cancelado",
   "cloud.deleteFailed": "No se pudo eliminar en la nube",

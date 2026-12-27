@@ -106,6 +106,7 @@
   "cloud.startFailed": "No s’ha pogut iniciar el servei del núvol",
   "cloud.tooMany": "Ja hi ha 32 comptes del núvol",
   "cloud.transferFailed": "L’última pujada o baixada d’aquest fitxer ha fallat",
+  "cloud.recordUnread": "LordOS no pot llegir el seu registre d’aquest fitxer i no sap si els teus canvis s’han pujat. Aquesta còpia es pot perdre quan l’ordinador es reiniciï. Si has canviat el fitxer, desa’n una còpia en una altra carpeta",
   "cloud.unsupported": "Aquest proveïdor no té enllaços: fes servir Obre al web",
   "cloud.cancelled": "Cancel·lat",
   "cloud.deleteFailed": "No s’ha pogut eliminar al núvol",

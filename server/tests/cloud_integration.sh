@@ -403,6 +403,13 @@ cp "$VM/kept-new.txt" "$T/meta.keep"; : >"$VM/kept-new.txt"
 r=$(cmd free "$M/Projects")
 check "#598: a copy whose record is being written stays, and is said" sh -c '[ -s "$2" ] && case "$1" in *kept-new.txt*"\"reason\":\"pending\""*) exit 0;; esac; exit 1' x "$r" "$VD/kept-new.txt"
 check "#598: the rest is freed" sh -c '[ ! -e "$1" ] && case "$2" in *"\"freed\":0"*) exit 1;; esac; exit 0' x "$VD/big.bin" "$r"
+# the same for a while: nobody will finish that record. It is never freed, and Files says why
+check "a record being written: the file is going up, no alarm" sh -c 'case "$1" in *"\"st\":\"up\""*) exit 0;; esac; exit 1' x "$(: >"$VM/kept-new.txt"; cmd status "$M/Projects/kept-new.txt")"
+touch -d '1 minute ago' "$VM/kept-new.txt"
+r=$(cmd status "$M/Projects/kept-new.txt")
+check "a record that stays unreadable: the file needs attention, with its reason ($r)" sh -c 'case "$1" in *"\"st\":\"error\""*cloud.recordUnread*) exit 0;; esac; exit 1' x "$r"
+r=$(cmd free "$M/Projects")
+check "and Free Up Space leaves it and says so" sh -c '[ -s "$2" ] && case "$1" in *kept-new.txt*"\"reason\":\"unread\""*) exit 0;; esac; exit 1' x "$r" "$VD/kept-new.txt"
 cat "$T/meta.keep" >"$VM/kept-new.txt"
 # #602: Refresh. A file put on the server by somebody else shows in the folder at once, not after rclone's hour
 ls "$M/Projects" >/dev/null; echo "from outside" >"$S/Projects/from-outside.txt"

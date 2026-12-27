@@ -10,7 +10,7 @@ import {
   wayland, linuxAppFor, shortAppName, unmountedDisks, diskRelease, statusText, useSidebar, SidebarToggle, SidebarOverlay,
   ConfirmDialog, Checkbox, Spinner, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned, useSkinDraws,
   keyFocused, FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, nameSortKey, canShareWithAndroid, AndroidShareSheet, trashMenuItems, countTrash, handsEvent, handsNews, handsForget,
-  DenyView, unkeptText, freeUp, safes, safesAvailable, safeRefusesAgent, useSafes, useKnownSafes, forgetSafe, forgetSafes, safeMoved, safeModel, useSafeSpace, SafeSheets, SafeSideMeter, fileSizeText, spaceText, safeMenu,
+  DenyView, unkeptText, keptWithText, freeUp, safes, safesAvailable, safeRefusesAgent, useSafes, useKnownSafes, forgetSafe, forgetSafes, safeMoved, safeModel, useSafeSpace, SafeSheets, SafeSideMeter, fileSizeText, spaceText, safeMenu,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TAG_COLORS, TrashGlyph, DriveGlyph, LockGlyph, SafeGlyph, EntryIcon, NewFolderGlyph, PlaceIcon, folderKindAt } from './glyphs.jsx';
@@ -231,6 +231,7 @@ export default function Files() {
   const [selected, setSelected] = useState(() => new Set());
   const anchor = useRef(null);                            // where Shift's range starts
   const lead = useRef(null);                              // the item the keys are on (selmodel.js)
+  const followed = useRef(0);
   const [follow, setFollow] = useState(null);             // { path, index, dir }: where the keys just went, kept in sight (views.jsx)
   const [renaming, setRenaming] = useState(null);         // { path, value }
   const [menu, setMenu] = useState(null);                 // { x, y, items }
@@ -869,6 +870,9 @@ export default function Files() {
   // no longer kept, its copies still here: freed now if the person says so; Enter leaves them (#598)
   const askFreeUp = (off) => setConfirm({ text: tr('cloud.unkept.title'), detail: unkeptText(off), ok: tr('cloud.freeUp'), cancel: tr('cloud.unkept.notNow'), cautious: true,
     run: () => setMsg(freeUp(off.paths)) });
+  // still kept, through a folder above: said, and that folder is no longer kept if the person says so
+  const askKeptWith = (acc, above) => { const said = keptWithText(acc, above); setConfirm({ text: said.title, detail: said.body, ok: tr('cloud.stopKeeping'), cautious: true,
+    run: () => { const off = cloudModel.unkept(acc, above); cloud.unkeep(above); if (off) askFreeUp(off); } }); };
   const askRestoreAll = () => setConfirm({ text: tr('files.confirm.restoreAll'), detail: tr('files.confirm.restoreAllDetail'), ok: tr('files.menu.restore'),
     run: () => { let ids = []; try { ids = fs.trashList().map((x) => x.id); } catch (e) { report(e); } restore(ids); } });
   const restore = async (paths = selPaths) => {
@@ -1300,7 +1304,7 @@ export default function Files() {
       ...(!e.dir && (openers.length || hints.length) ? [{ label: tr('files.menu.openWith'), submenu: openWithItems(e, openers) }] : []),
       // pictures: ✨ Alma (Enhance image ×4) and Quick actions (wallpaper, rotate); apps/files/imageactions.js
       ...(() => { const ir = !e.arc && !e.trash ? imageMenuItems(list, { writable: !!wDir, say: setMsg, changed: bump }) : []; return ir.length ? ['-', ...ir] : []; })(),
-      ...(() => { const ci = cloudMenuItems(list, cf, { onShare: setSharing, onMsg: setMsg, onUnkept: askFreeUp }); return ci.length ? ['-', ...ci] : []; })(),
+      ...(() => { const ci = cloudMenuItems(list, cf, { onShare: setSharing, onMsg: setMsg, onUnkept: askFreeUp, onKeptWith: askKeptWith }); return ci.length ? ['-', ...ci] : []; })(),
       // files to an Android app's own share screen (copies made by lord-server; sdk/androidsharepick.jsx); the person's only
       ...(canShareWithAndroid(list, launcherApps) ? [{ label: tr('files.androidShare.menu'), handsDeny: 'never', onClick: () => setDroidShare(paths) }] : []),
       '-',
@@ -1396,7 +1400,7 @@ export default function Files() {
     const s = selectTo(rows, at, ends(), to, extend);
     if (!s) return;
     select(s);
-    setFollow({ path: s.lead, index: to, dir: colItems ? fs.parent(s.lead) : null });
+    setFollow({ path: s.lead, index: to, move: ++followed.current, dir: colItems ? fs.parent(s.lead) : null });
     if (!colItems) return;
     clearTimeout(columnTimer.current);
     const level = tab.chain.findIndex((p) => fs.parent(p) === fs.parent(s.lead));
@@ -1878,7 +1882,7 @@ export default function Files() {
   const vm = skinned ? filesViewModel({
     loc: baseLoc, title, crumbs: crumbs.map((c) => ({ label: c.label, folder: c.loc.type === 'dir' })), readOnly, readOnlyText: roWhy && loc.type === 'dir' ? tr(`files.readOnly.${roWhy}`) : null,
     writable: !!wDir, canBack: !!tab.back.length, canForward: !!tab.fwd.length, canUp: (!!curDir && curDir !== '/' && curDir !== fs.home()) || baseLoc.type === 'archive',
-    view: shownView, views: VIEWS, sort: sortBy, zoom, query, items: flat, selected, cut, renaming, shownName: viewCtx.shownName,
+    view: shownView, views: VIEWS, sort: sortBy, zoom, query, items: flat, selected, cut, renaming, shownName: viewCtx.shownName, follow,
     places: skinPlaces(), statusText, message: msg, job: bar ? { label: [bar.label, bar.detail].filter(Boolean).join(' '), fraction: bar.fraction, cancelling: bar.cancelling } : null,
     emptyText: viewCtx.emptyText, loading: !!entries.loading, canPaste: canPaste(clip), FileIcon: iconRef.current, folderKindOf: folderKindAt,
     split: split ? { side: split.side, title: placeTitle(split.other.loc), loc: split.other.loc, canTransfer: !!otherTarget } : null,

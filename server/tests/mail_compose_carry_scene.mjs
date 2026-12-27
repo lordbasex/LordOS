@@ -13,10 +13,10 @@ import { unsavedWorkOf } from '../../sdk/windows.js';
 import { enableShellLayers } from '../../sdk/layers.js';
 import { Compose } from '../../apps/mail/Compose.jsx';
 import { setMailPref } from '../../apps/mail/prefs.js';
+import { flush } from './mail_flush.mjs';
 
 const { texts, parents, removed } = globalThis.__lordTest;
 const h = React.createElement;
-const flush = async () => { for (let i = 0; i < 30; i++) await new Promise((res) => setImmediate(res)); await new Promise((res) => setTimeout(res, 30)); for (let i = 0; i < 30; i++) await new Promise((res) => setImmediate(res)); };
 const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
 const check = (name, ok, detail = '') => console.log(ok ? `ok ${name}` : `FAIL ${name} ${detail}`);
 const inTree = (id) => { for (let n = id; n; n = parents.get(n)) if (removed.has(n)) return false; return true; };

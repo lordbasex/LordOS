@@ -106,6 +106,7 @@
   "cloud.startFailed": "Huduma ya wingu haikuweza kuanza",
   "cloud.tooMany": "Tayari kuna akaunti 32 za wingu",
   "cloud.transferFailed": "Upakiaji au upakuaji wa mwisho wa faili hii umeshindwa",
+  "cloud.recordUnread": "LordOS haiwezi kusoma rekodi ya faili hii, kwa hiyo haijui kama mabadiliko yako yamepakiwa. Nakala hii inaweza kupotea kompyuta inapowashwa upya. Ikiwa ulibadilisha faili, hifadhi nakala yake katika folda nyingine",
   "cloud.unsupported": "Mtoa huduma huyu hana viungo: tumia Fungua kwenye Tovuti",
   "cloud.cancelled": "Imeghairiwa",
   "cloud.deleteFailed": "Haikuweza kufutwa kwenye wingu",

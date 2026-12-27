@@ -187,7 +187,13 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
   - restoring goes to the original location; if another file is already there, it isn't
     overwritten and you are told;
   - emptying asks for confirmation;
-  - permanent deletion exists only inside the Trash.
+  - permanent deletion exists only inside the Trash;
+  - what is sent to the Trash, or taken out of it, while it is emptied is safe (in development, after 0.8.10.4), also when another
+    program or desktop does it. No lock reaches those, so none is used: what goes is what was there when it was asked, listed
+    first; each thing is known again by its `.trashinfo` right before it goes, is moved out of `files/` in one step
+    (`.lordos-gone-<pid>-<n>`, beside it) and only then deleted, and its `.trashinfo` goes last, since nobody can take the name
+    while it is there. What can't be deleted goes back with its `.trashinfo`. What a session that ended in the middle left goes at the next
+    start (`fstrash_sweep`). Cleaner's Empty Trash is the same function. `tests/trash_race_test.c`.
 - **Quick Preview** (Space): the image, the text (the first 64 KB, in monospace), the first page of
   a PDF, a font sample, the contents of an archive, a video frame (if `media.poster` is
   available) or the file's info card. The arrows go to the next one and Space or Esc close it.
@@ -525,9 +531,31 @@ held the desktop for seconds (docs/MAIN-THREAD.md, "Saving on a slow disk", with
   closed is told in a notification.
 
 `mkdirAsync`, `renameAsync`, `trashAsync`, `restoreAsync`, `removeFromTrashAsync` and `emptyTrashAsync` are the same for the other
-changes; Files uses them where `fs.isSlow(path)` says so (a disk under `/media` or `/run/media`, a network or cloud folder).
+changes, and `replaceAsync(from, to)` is a picture saved over itself (Screenshots, Files' Rotate): the old one to the Trash and the new
+one in its place, in one request, so that a log out doesn't fall between the two. It is for files only, the two names are swapped where the
+disk can, and if any of it fails the old one is where it was. Files uses them where `fs.isSlow(path)` says so (a disk under `/media` or `/run/media`, a network or cloud folder).
 `lord.fs.write` stays for an app's own small files in the home folder. `tests/fssave_test.c` holds the rules, and
 `tests/fs_slowsave_scene` a save and a log out on a disk that takes three seconds.
+
+**A file that a helper fills (in development, after 0.8.10.4).** An export or a recording is written by a sandboxed helper that is given an
+open file. `lord.fs.createAsync(path, kind)` makes that file on a worker; the answer carries a number (`file`), and the call that starts the
+helper takes it in the place of the path (`ui/ticket.h`). In the SDK it is `fs.intoNewFile(path, kind, call, started)`, and
+`media.edit`, `transcode`, `saveImage`, `photo`, the recordings, `makePdf…().save`, `saveBlob`, `archive.create` and the exports of Mail, Passwords
+and Cloud's recovery kit already use it.
+
+- The checks are the ones each call had: the home folder or a mount, no protected place, the folder opened when it was asked and still on the
+  same mount, no link followed, a file that exists refused or put aside as each call did. Each call's own error codes stay.
+- The number is good only while the answer is being delivered, for one use and one kind (`media`, `doc`, `vault`, `mail`, `kit`,
+  `speech`; `input` for a file opened to be read). A file whose number isn't taken is deleted.
+- What the answer starts runs as whoever asked: an AI agent's request stays the agent's, whatever the person did meanwhile, and a person's
+  never gains more than a callback has. An agent can't ask for a `vault` or `kit` file.
+- It can be called off while it waits (`createCancel`): nothing is started and no file stays. It takes its turn with the saves to the same name, and
+  ejecting, closing a safe and logging out wait for it as for a save.
+- The end of a recording (its rename into place) is on the worker too: `done` is said once the file has its name, before `closed`.
+
+`lord.fs.readAsync(path, 'text' | 'binary' | 'file')` (`fs.readAsync`) is `lord.fs.read` on a worker, 8 MB at most, with the same refusals;
+`'file'` gives a number for `media.imageAsync` and `media.playAsync`. The synchronous calls stay. Tests: `tests/fssave_test.c`,
+`tests/speaksave_test.c`, `tests/saves_model_test.mjs`, `tests/fs_export_scene`.
 
 **A server that is only slow (0.8.8.7).** A share that answers, but in seconds, passes `fsops_share_down`, and a Cloud
 account (rclone, under `~/Cloud`) isn't one of those shares at all: deleting a file in an iCloud folder froze the
@@ -652,8 +680,22 @@ F5 copies to the other pane, as before) list the shown folder again now, with th
 provider is asked first (`cloud.browse(path, true)`, `docs/CLOUD.md` 7.3); a network share is listed again as every 5 seconds.
 **What it can't reach.** Network shares (SMB): what another computer writes through the share shows at once, but a file made on the
 server itself, not through SMB, took 30 to 60 s against Samba, with Refresh or without: the kernel answers from its own copy of the
-folder (`dir_cache_timeout`, 30 s). Servers opened with sftp, ftp or WebDAV: their `rclone mount` keeps a folder's listing for 5 minutes
-(its default) and nothing in LordOS asks it to forget it yet.
+folder (`dir_cache_timeout`, 30 s). Servers opened with sftp, ftp or WebDAV: their `rclone mount` keeps a folder's
+listing for 10 s (`--dir-cache-time` in `lan/rconnect.c`; rclone's 5 minutes before), so what somebody else puts there shows within
+about 15 s, by itself or with Refresh. Measured with rclone 1.75.2 against its own servers 250 ms away at 1 MB/s, a folder of 200
+files four levels down, listed every 5 s as Files does (`tests/rconnect_dircache.py`):
+
+| `--dir-cache-time` | A new file shows after (WebDAV / SFTP / FTP) | A listing, median (WebDAV / SFTP / FTP) | Traffic while it is shown (WebDAV / SFTP) |
+|---|---|---|---|
+| 5 s | 5.5 / 6.6 / 6.6 s | 1276 / 5346 / 2539 ms | 0.6 / 2.5 KB/s |
+| **10 s** | 10.8 / 11.7 / 11.1 s | 10 / 8 / 33 ms | 0.4 / 1.7 KB/s |
+| 15 s | 15.3 / 17.2 / 15.6 s | 10 / 11 / 23 ms | 0.3 / 1.3 KB/s |
+| 30 s | 31.5 / 31.7 / 31.2 s | 10 / 9 / 20 ms | 0.1 / 0.6 KB/s |
+| 5 min | 180 / 184 / 182 s, up to 300 | 6 / 10 / 17 ms | 0 |
+
+The price is a program's first read after 10 s without one: every level of the path is listed again first (WebDAV 1.5 s instead of
+0.3 s, SFTP 6.6 s instead of 1.0 s, FTP 3.0 s instead of 0.5 s in that test; on a local network, some milliseconds). At 5 s Files' own
+listing always finds it expired, and a far server would be listed without a pause.
 While one runs, another press does nothing, and past 0.2 s the button shows a spinner. A narrow window has it only in the menus;
 the Network page's ↻ looks for computers again. The rules are in `apps/files/refresh.js` (`server/tests/files_refresh_test.mjs`,
 `files_refresh_scene.mjs`).

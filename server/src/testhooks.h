@@ -34,6 +34,9 @@
  *   painted             "ok N": the pixels of the UI repainted (its damage, summed over every frame) since the last
  *                       time it was asked. A fullscreen window's subsurface repaints its own box, not the window's
  *                       place (tests/fsub_headless.sh, GitHub #232)
+ *   stall AT MS sleep|spin  the main loop is blocked from now until AT (CLOCK_MONOTONIC, ns; at most a second ahead) and MS
+ *                       (1 to 1000) milliseconds more, those asleep or using the processor: a frame due at AT is MS late
+ *                       (tests/wltiming_headless.sh "canfail": the check of late frames must find it)
  *   theme PATH          the desktop style switches to the theme bundle at PATH (an absolute path to a readable file), as
  *                       lord.themes.use asks it: the same switch_theme in main.c's loop, Linux windows remapped into the
  *                       new theme (tests/wlburst_headless.sh)

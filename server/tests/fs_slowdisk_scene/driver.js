@@ -14,7 +14,8 @@
   const ROUND = set.round || 12000;
   let still = 0, last = 0, on = false;
   const tick = () => { const n = Date.now(); if (on && last && n - last - 20 > still) still = n - last - 20; last = n; setTimeout(tick, 20); };
-  let n = 0;
+  const PNG = `${fs.home()}/in.png`;
+  let n = 0, blob = 0;
   const kinds = {
     write: [() => fs.write(`${D}/small.txt`, `text ${n}`), () => fs.writeAsync(`${D}/small.txt`, `text ${n}`)],
     mkdir: [() => fs.mkdir(`${D}/dir-${n}`), () => fs.mkdirAsync(`${D}/dir-${n}`)],
@@ -23,6 +24,11 @@
     list: [() => fs.list(D), () => fs.listAsync(D)],
     read: [() => fs.read(`${D}/small.txt`), () => (fs.readAsync || fs.read)(`${D}/small.txt`)],
     empty: [() => fs.emptyTrash(), () => (fs.emptyTrashAsync || fs.emptyTrash)()],
+    // the file that a helper fills (lord-media, lord-doc): sync, made on this thread by a call with its path
+    picture: [() => { lord.media.edit('photos', PNG, `${D}/pic-${n}.png`, { format: 'png' }); return sleep(400); }, () => sdk.media.edit('photos', PNG, `${D}/pic-${n}.png`, { format: 'png' }).then((r) => { if (!r.ok) throw new Error(r.error); })],
+    pdf: [() => { lord.doc.blobSave(blob, `${D}/doc-${n}.pdf`); }, () => sdk.saveBlob(blob, `${D}/doc-${n}.pdf`)],
+    zip: [() => { const r = lord.doc.arcCreate([PNG], `${D}/zip-${n}.zip`); return sleep(400).then(() => lord.doc.close(r.sid)); }, () => sdk.archive.create([PNG], `${D}/zip-${n}.zip`)],
+    open: [() => { const id = lord.media.image('photos', `${D}/look.png`); return sleep(300).then(() => sdk.media.close(id)); }, () => (sdk.media.imageAsync || ((a, f) => Promise.resolve(sdk.media.image(a, f))))('photos', `${D}/look.png`).then((id) => sleep(300).then(() => sdk.media.close(id)))],
     trash: [() => fs.trash(`${D}/dir-${n}`), () => fs.trashAsync(`${D}/dir-${n}`)],
   };
   // set.outside: another program copies (fs_slowdisk_vm.sh), as a browser or a terminal would: it doesn't keep its writes close
@@ -34,6 +40,9 @@
     await sleep(6000);
     await fs.writeAsync(`${D}/small.txt`, 'x');
     if (!fs.list(D).some((e) => e.name === 'ren-0')) fs.mkdir(`${D}/ren-0`);
+    fs.write(PNG, new Uint8Array(globalThis.__exportPng).buffer);
+    fs.write(`${D}/look.png`, new Uint8Array(globalThis.__exportPng).buffer);
+    if (sdk.docAvailable()) blob = (await sdk.makeTextPdf({ text: 'hello '.repeat(400) })).blob;
     setTimeout(tick, 20);
     const want = (set.kinds && set.kinds.length ? set.kinds : null) || Object.keys(kinds);
     let ren = 0;

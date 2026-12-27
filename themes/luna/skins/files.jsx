@@ -44,6 +44,8 @@ export function Toolbar({ model }) {
       <BarButton t={t} font={font} icon={<RoundArrow size={26} dir={rtl ? 'right' : 'left'} />} label={tr('files.menu.back')} onClick={a.back} disabled={!model.history.back} />
       <BarButton t={t} font={font} icon={<RoundArrow size={26} dir={rtl ? 'left' : 'right'} />} title={tr('files.menu.forward')} onClick={a.forward} disabled={!model.history.forward} />
       <BarButton t={t} font={font} icon={<PackIcon group="toolbar" name="up" size={26} fallback={<Folder size={24} />} />} title={tr('files.menu.up')} onClick={a.up} disabled={!model.history.up} />
+      {/* (a LordOS before 0.8.10.6 has no Refresh to ask for) */}
+      {typeof a.refresh === 'function' && model.location.type === 'dir' ? <BarButton t={t} font={font} icon={<PackIcon group="toolbar" name="refresh" size={24} />} title={tr('files.menu.refresh')} onClick={a.refresh} /> : null}
       <Sep t={t} />
       <BarButton t={t} font={font} icon={<PackIcon group="toolbar" name="search" size={24} />} label={tr('files.search')} pressed={searching}
         onClick={() => { if (searching) a.search(''); setSearching(!searching); }} />
@@ -167,11 +169,11 @@ function RenameField({ model }) {
   return <TextInput value={model.renaming.value} onChange={a.renameChange} onSubmit={a.renameCommit} onCancel={a.renameCancel} autoFocus selectAll size={12} />;
 }
 
-function IconCell({ t, font, it, model }) {
+function IconCell({ t, font, it, model, nodeRef }) {
   const a = model.actions;
   const Icon = model.FileIcon;
   return (
-    <View onMouseDown={(ev) => { ev.stopPropagation(); if (ev.button === 2) return; a.select(it.key, mods(ev)); }} onDoubleClick={() => a.open(it.key)}
+    <View ref={nodeRef} onMouseDown={(ev) => { ev.stopPropagation(); if (ev.button === 2) return; a.select(it.key, mods(ev)); }} onDoubleClick={() => a.open(it.key)}
       onContextMenu={(ev) => { ev.stopPropagation?.(); if (!it.selected) a.select(it.key); a.menu(it.key, ev); }}
       style={{ width: 92, alignItems: 'center', gap: 3, paddingVertical: 4, opacity: it.cut ? 0.5 : 1 }}>
       <View style={{ padding: 2, borderRadius: 2, backgroundColor: it.selected ? 'rgba(49,106,197,0.35)' : 'transparent' }}><Icon item={it} size={48} /></View>
@@ -186,13 +188,13 @@ function IconCell({ t, font, it, model }) {
 
 const COLS = [['name', 'files.col.name', 0], ['size', 'files.col.size', 90], ['kind', 'files.col.kind', 140], ['date', 'files.col.date', 150]];
 
-function DetailsRow({ t, font, it, model }) {
+function DetailsRow({ t, font, it, model, nodeRef }) {
   const a = model.actions;
   const Icon = model.FileIcon;
   const fg = it.selected ? t.selectText : t.text;
   const cell = (w, s) => <Text style={{ width: w, fontSize: 12, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start', ...fontOf(font) }}>{s}</Text>;
   return (
-    <View onMouseDown={(ev) => { ev.stopPropagation(); if (ev.button === 2) return; a.select(it.key, mods(ev)); }} onDoubleClick={() => a.open(it.key)}
+    <View ref={nodeRef} onMouseDown={(ev) => { ev.stopPropagation(); if (ev.button === 2) return; a.select(it.key, mods(ev)); }} onDoubleClick={() => a.open(it.key)}
       onContextMenu={(ev) => { ev.stopPropagation?.(); if (!it.selected) a.select(it.key); a.menu(it.key, ev); }}
       style={{ height: 20, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, opacity: it.cut ? 0.5 : 1 }}>
       <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -210,12 +212,40 @@ function DetailsRow({ t, font, it, model }) {
   );
 }
 
+// The item the arrows, Home, End or typing went to (model.follow, since LordOS 0.8.10.6) kept in sight: scrolled just as far
+// as its box needs, so a held arrow goes on line by line. nodes: the items' own nodes by key.
+const EDGE = 4;
+function useFollow(follow, scroll, nodes) {
+  const seen = useRef(follow ? follow.move : 0);
+  useEffect(() => {
+    if (!follow || follow.move === seen.current) return;
+    seen.current = follow.move;
+    const sc = scroll.current, inner = sc?.inner?.current, outer = sc?.outer?.current, node = nodes.current.get(follow.key);
+    if (!inner || !outer || !node) return;
+    try {
+      const box = lord.getLayout(node.id), viewH = lord.getLayout(outer.id)[3], at = sc.offset();
+      const y = box[1] - lord.getLayout(inner.id)[1];
+      const top = follow.index === 0 ? 0 : Math.max(0, Math.round(y - EDGE)), end = Math.round(y + box[3] + EDGE);
+      if (top < at) sc.scrollTo(top);
+      else if (end > at + viewH) sc.scrollTo(Math.min(top, end - viewH));
+    } catch (e) { /* not laid out */ }
+  }, [follow]);
+}
+
 export function ItemView({ model }) {
   const t = useTheme();
   const font = useThemeFont();
   const a = model.actions;
   const details = model.view === 'list' || model.view === 'columns';
   const bg = (ev) => { if (ev.button === 2) return; a.clearSelection(); };
+  const scroll = useRef(null), nodes = useRef(new Map()), refs = useRef(new Map());
+  // (one function per item, kept: a new one each time would make React let go of every item and take it again)
+  const nodeRef = (key) => {
+    let f = refs.current.get(key);
+    if (!f) refs.current.set(key, f = (n) => { if (n) nodes.current.set(key, n); else { nodes.current.delete(key); refs.current.delete(key); } });
+    return f;
+  };
+  useFollow(model.follow, scroll, nodes);
   return (
     <View style={{ flex: 1, backgroundColor: t.windowBg }} onMouseDown={bg} onContextMenu={(ev) => a.menu(null, ev)}>
       {details ? (
@@ -227,10 +257,10 @@ export function ItemView({ model }) {
           ))}
         </View>
       ) : null}
-      <ScrollView style={{ flex: 1 }}>
+      <ScrollView scrollRef={scroll} style={{ flex: 1 }}>
         {model.items.length ? (details
-          ? <View style={{ paddingVertical: 2 }}>{model.items.map((it) => <DetailsRow key={it.key} t={t} font={font} it={it} model={model} />)}</View>
-          : <View style={{ flexDirection: 'row', flexWrap: 'wrap', padding: 10, gap: 6 }}>{model.items.map((it) => <IconCell key={it.key} t={t} font={font} it={it} model={model} />)}</View>)
+          ? <View style={{ paddingVertical: 2 }}>{model.items.map((it) => <DetailsRow key={it.key} nodeRef={nodeRef(it.key)} t={t} font={font} it={it} model={model} />)}</View>
+          : <View style={{ flexDirection: 'row', flexWrap: 'wrap', padding: 10, gap: 6 }}>{model.items.map((it) => <IconCell key={it.key} nodeRef={nodeRef(it.key)} t={t} font={font} it={it} model={model} />)}</View>)
           : <Text style={{ margin: 20, fontSize: 12, color: t.textDim, textAlign: 'center', ...fontOf(font) }}>{model.empty || ''}</Text>}
       </ScrollView>
     </View>

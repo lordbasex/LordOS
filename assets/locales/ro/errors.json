@@ -106,6 +106,7 @@
   "cloud.startFailed": "Serviciul cloud nu a putut porni",
   "cloud.tooMany": "Există deja 32 de conturi cloud",
   "cloud.transferFailed": "Ultima încărcare sau descărcare a acestui fișier a eșuat",
+  "cloud.recordUnread": "LordOS nu poate citi înregistrarea acestui fișier și nu știe dacă modificările tale au fost încărcate. Această copie se poate pierde la repornirea computerului. Dacă ai modificat fișierul, salvează o copie în alt dosar",
   "cloud.unsupported": "Acest furnizor nu are linkuri: folosiți Deschide pe site",
   "cloud.cancelled": "Anulat",
   "cloud.deleteFailed": "Nu a putut fi șters din cloud",

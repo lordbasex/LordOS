@@ -891,6 +891,47 @@ static int mount_child(void) {
     return fails;
 }
 
+/* what is sent to the Trash while the Cleaner empties it stays in it, and can be put back */
+static void test_trash_meanwhile(void) {
+    wipe();
+    char rel[96], p[PATH_MAX * 2], err[256];
+    for (int i = 0; i < 20000; i++) {
+        snprintf(rel, sizeof rel, "old%05d", i);
+        put(rel, "x");
+        path_of(p, sizeof p, rel);
+        CHECK(!fstrash_put(p, err, sizeof err));
+    }
+    struct timespec tick = { 0, 20 * 1000 * 1000 };
+    nanosleep(&tick, NULL);
+    CHECK(clean_empty_trash() == 0);
+    tick.tv_nsec = 5 * 1000 * 1000;             /* the clock files are dated with, a tick later */
+    nanosleep(&tick, NULL);
+    int n = 0;
+    for (; n < 2000; n++) {
+        snprintf(rel, sizeof rel, "new%04d", n);
+        put(rel, "the only copy");
+        path_of(p, sizeof p, rel);
+        CHECK(!fstrash_put(p, err, sizeof err));
+        Poll q;
+        poll_read(&q);
+        int over = strcmp(q.state, "running");
+        poll_free(&q);
+        if (over) break;
+    }
+    Poll r;
+    wait_job(&r);
+    CHECK(num(json_get(r.d.root, "emptied"), "items") == 20000);
+    poll_free(&r);
+    int back = 0;
+    for (int i = 0; i <= n && i < 2000; i++) {
+        snprintf(rel, sizeof rel, ".local/share/Trash/files/new%04d", i);
+        path_of(p, sizeof p, rel);
+        back += !fstrash_restore(p, err, sizeof err);
+    }
+    CHECK(back == (n < 2000 ? n + 1 : n));
+    CHECK(!exists(".local/share/Trash/files/old00000") && !exists(".local/share/Trash/info/old19999.trashinfo"));
+}
+
 static void test_mounts(void) {
     fflush(NULL);
     pid_t pid = fork();
@@ -2184,6 +2225,7 @@ int main(void) {
     test_plan_input();
     test_cancel_scan();
     test_delete();
+    test_trash_meanwhile();
     test_mounts();
     test_browser();
     test_rules_on_disk();

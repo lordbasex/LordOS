@@ -57,6 +57,34 @@ const { admin } = await import('../../sdk/admin.js');
   await assert.rejects(bad, (e) => e.code === 'fs.waiting');
 }
 
+// a picture saved over itself is one request, not a trash whose answer asks for a rename: a session that ends between the two would
+// leave the picture without its name. Without replaceAsync (an isolated app), the two it is made of, in order
+{
+  const calls = [], f = globalThis.lord.fs, { trashAsync, renameAsync } = f;
+  f.trashAsync = (p) => { calls.push(`trash ${p}`); return ++req; };
+  f.renameAsync = (a, b) => { calls.push(`rename ${a} ${b}`); return ++req; };
+  f.replaceAsync = (a, b) => { calls.push(`replace ${a} ${b}`); return ++req; };
+  let p = fs.replaceAsync('/home/ana/.a.part', '/home/ana/a.png');
+  await turn();
+  assert.deepEqual(calls.splice(0), ['replace /home/ana/.a.part /home/ana/a.png']);
+  assert.equal(fs.savesPending(under('/home/ana')), 1);
+  answer(req, { ok: true });
+  assert.equal(await p, true);
+  p = fs.replaceAsync('/home/ana/.a.part', '/home/ana/a.png');
+  answer(req, { error: 'fs.noTrash' });
+  await assert.rejects(p, (e) => e.code === 'fs.noTrash');
+  assert.equal(calls.splice(0).length, 1);
+  delete f.replaceAsync;
+  p = fs.replaceAsync('/home/ana/.a.part', '/home/ana/a.png');
+  await turn();
+  assert.deepEqual(calls, ['trash /home/ana/a.png']);
+  answer(req, { ok: true }); await turn();
+  assert.equal(calls[1], 'rename /home/ana/.a.part /home/ana/a.png');
+  answer(req, { ok: true });
+  assert.equal(await p, true);
+  Object.assign(f, { trashAsync, renameAsync });
+}
+
 // ejecting waits for the files being written to a disk, and not for one at home; an agent's request goes at once, to be refused
 {
   fs.writeAsync('notes.txt', 'x');
@@ -79,6 +107,56 @@ const { admin } = await import('../../sdk/admin.js');
   assert.deepEqual(asked, ['disk-mount', 'disk-eject', 'disk-unmount']);
   answer(home, { ok: true }); await turn();
   assert.equal(fs.savesPending(), 0);
+}
+
+// the file a helper fills: the call starts when the file is there and with its number, what it was asked with is taken before, and the
+// disk isn't ejected until it ends; called off, the call never starts
+{
+  const got = [], cancelled = [];
+  Object.assign(lord.fs, { createAsync: (p, kind) => { asked.push([p, kind]); return ++req; }, createCancel: (id) => { cancelled.push(id); },
+    readAsync: (p, as) => { asked.push([p, as]); return ++req; } });
+  asked.length = 0;
+  let end, done = null;
+  fs.intoNewFile('/media/ana/stick/a.pdf', 'doc', (file) => { got.push(file); return new Promise((r) => { end = r; }); }).then((v) => { done = v; });
+  await turn();
+  assert.deepEqual([asked, got], [[['/media/ana/stick/a.pdf', 'doc']], []]);
+  answer(req, { ok: true, file: 7 });
+  assert.deepEqual(got, [7]);                 // in the answer itself: the number is good for no longer
+  await turn();
+  assert.equal(fs.savesPending(onDisk), 1);
+  end('whole'); await turn();
+  assert.deepEqual([done, fs.savesPending()], ['whole', 0]);
+
+  const started = {};
+  const off = fs.intoNewFile('b.pdf', 'doc', (file) => got.push(file), started);
+  const id = req;
+  started.cancel();
+  await assert.rejects(off);
+  answer(id, { ok: true, file: 8 });
+  assert.deepEqual([got, cancelled, started.off], [[7], [id], true]);
+
+  const refused = fs.intoNewFile('c.pdf', 'doc', (file) => got.push(file));
+  answer(req, { error: 'fs.exists' });
+  await assert.rejects(refused, (e) => e.code === 'fs.exists');
+  const threw = fs.intoNewFile('d.pdf', 'doc', () => { throw new Error('no helper'); });
+  answer(req, { ok: true, file: 9 });
+  await assert.rejects(threw, /no helper/);
+  assert.equal(got.length, 1);
+
+  const text = fs.readAsync('/media/ana/stick/t.txt');
+  answer(req, { ok: true, data: 'words' });
+  assert.equal(await text, 'words');
+  const none = fs.readAsync('gone.txt', { binary: true });
+  assert.deepEqual(asked.at(-1), ['gone.txt', 'binary']);
+  answer(req, { error: 'sys.errno errno=ENOENT' });
+  await assert.rejects(none, (e) => e.code === 'sys.errno');
+
+  // an app that isolation leaves without it goes as before, at once and with the path
+  delete lord.fs.createAsync;
+  const plain = [];
+  assert.equal(await fs.intoNewFile('/out.png', 'media', (file) => { plain.push(file); return 5; }), 5);
+  assert.deepEqual(plain, ['/out.png']);
+  delete lord.fs.readAsync;
 }
 
 // whose request it is: asked in a timer that an AI agent's click set, where injecting() is already false, an eject that waits is

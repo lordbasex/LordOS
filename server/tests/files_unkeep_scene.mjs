@@ -25,11 +25,11 @@ const HOME = '/home/test';
 const calls = [];
 let kept = [], answer = { freed: 0, skipped: [] };
 globalThis.lord.cloud = { available: () => true, state: () => null, websiteUrl: () => null, links: () => [], browse: () => {}, refreshAbout: () => true,
-  status: (paths) => Object.fromEntries(paths.map((p) => [p, { st: kept.some((k) => p === k || p.startsWith(`${k}/`)) ? 'kept' : 'cloud' }])),
+  status: (paths) => Object.fromEntries(paths.map((p) => [p, { st: moving || (kept.some((k) => p === k || p.startsWith(`${k}/`)) ? 'kept' : 'cloud') }])),
   unkeep: (p) => { calls.push(`unkeep ${p.map((x) => x.slice(HOME.length + 1)).join()}`); kept = kept.filter((k) => !p.includes(k)); push(); return true; },
-  keep: () => true,
+  keep: (p) => { calls.push(`keep ${p.map((x) => x.slice(HOME.length + 1)).join()}`); return true; },
   free: (p) => { calls.push(`free ${p.map((x) => x.slice(HOME.length + 1)).join()}`); return answer; } };
-let sizes = [];
+let sizes = [], moving = null;
 const push = () => cloudState.set((s) => ({ ...s, available: true, accounts: [{ id: 'c1', name: 'Home', kind: 'webdav', mount: HOME, mounted: true, state: 'ok', kept, keptSizes: sizes, listed: 1 }] }));
 
 let show = null;
@@ -62,7 +62,22 @@ check('and says what it had to leave', shown('cloud.freedSkipped'));
 await open([`${HOME}/Soft`], [0]);
 await stopKeeping('Soft');
 check('nothing of it here: nothing is offered', calls.join() === 'unkeep Soft' && !shown('cloud.unkept.title'), calls.join());
+
+// kept through a folder above it: said, and that folder is no longer kept only by a click
 await open([HOME], [9]);
 await stopKeeping('Soft');
-check('kept through the account: nothing is offered', !shown('cloud.unkept.title'));
+check('kept through the account: it says so, and nothing is freed or offered yet', shown('cloud.keptWith.title') && !shown('cloud.unkept.title') && !calls.some((c) => c.startsWith('free')), calls.join('; '));
+await key('Enter');
+check('Enter leaves it kept', !shown('cloud.keptWith.title') && kept.join() === HOME, kept.join());
+await stopKeeping('Soft');
+await click('cloud.stopKeeping');
+check('Stop Keeping lets go of the folder above, then offers its space', kept.length === 0 && shown('cloud.unkept.title') && !calls.some((c) => c.startsWith('free')), calls.join('; '));
+
+// something in the kept folder goes up: it is still kept, so the same click lets go of it (it asked to keep it again)
+await open([`${HOME}/Soft`], [5000000]);
+moving = 'up';
+push(); await settle(700);
+await stopKeeping('Soft');
+check('kept while something in it goes up: the click stops keeping it', calls.join() === 'unkeep Soft' && shown('cloud.unkept.title'), calls.join());
+moving = null;
 process.exit(0);

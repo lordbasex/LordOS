@@ -615,10 +615,13 @@ static int run(const char *helper, int idx, int seconds, int windows_first) {
         }
         _exit(127);
     }
-    long long end = now_ms() + seconds * 1000LL, win_at = now_ms() + 1500, next_local = 0;
+    long long end = now_ms() + seconds * 1000LL, cap = now_ms() + seconds * 5000LL, win_at = now_ms() + 1500, next_local = 0;
     int hellos = 0, conns = 0, xconns = 0, wconns = 0, bconns = 0, locals = 0, sent = 0, died = 0;
     for (int i = 0; i < 4; i++) buses[i].fd = -1;
-    while (now_ms() < end) {
+#define ALL_SIDES (conns > 0 && (xconns > 0 || windows_first) && wconns > 0 && bconns > 0)
+    /* its time, and on a busy computer longer, up to five times as long, until the helper came to every side: in 8 s with
+     * hardly any CPU it got to one connection and never to X (2026-12-25) */
+    while (now_ms() < end || (!ALL_SIDES && now_ms() < cap)) {
         if (waitpid(pid, NULL, WNOHANG) == pid) { died = 1; break; }
         if (win_l < 0 && now_ms() >= win_at) win_l = listen_at(winp);
         int c;
@@ -648,7 +651,7 @@ static int run(const char *helper, int idx, int seconds, int windows_first) {
     if (!died && waitpid(pid, NULL, WNOHANG) == pid) died = 1;
     check(!died, "it lived through %d frames from the host (%d connections), %d X connections, %d window endpoint connections, %d bus connections, %d local programs",
           sent, conns, xconns, wconns, bconns, locals);
-    check(conns > 0 && (xconns > 0 || windows_first) && wconns > 0 && bconns > 0, "every side was reached%s", windows_first ? " (no X display on a LordOS desktop)" : "");
+    check(ALL_SIDES, "every side was reached%s", windows_first ? " (no X display on a LordOS desktop)" : "");
     check(!bad_out, "all %d frames it sent the host are ones the host's parsers take%s%s", frames_out, bad_out ? ": not " : "", bad_out ? bad_what : "");
     int st = 0;
     if (!died) {

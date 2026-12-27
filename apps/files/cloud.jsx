@@ -3,7 +3,7 @@
 // Share Link sheet, Get Info's cloud part, the header's transfers pill and the offline dialog. Built from the
 // approved mocks (Files, FilesMenu, ShareLink, GetInfo, States).
 import { View, Text, Button, Segmented, useTheme, useCloud, cloud, cloudModel as M, clipboard, toast, openUrl, formatBytes, formatDate, formatTime, spacing, typeScale, t as tr,
-  CloudGlyph, StatusGlyph, UsageRing, UnkeptOffer, freeUp, addListener, Toggle, errorText, tOptional, cloudState } from '@lordos/sdk';
+  CloudGlyph, StatusGlyph, UsageRing, UnkeptOffer, KeptWith, freeUp, addListener, Toggle, errorText, tOptional, cloudState } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SideTitle } from '../../sdk/fileparts.jsx';
 import { EntryIcon } from './glyphs.jsx';
@@ -87,8 +87,9 @@ export function footerLine(acc) {
 // ---- the context menu's cloud items (mock FilesMenu) ----
 
 // list: the entries the menu acts on; returns the items to put after Open… (and a separator), or []
-// onUnkept({ paths, bytes }): they are no longer kept and their copies are still here (#598)
-export function cloudMenuItems(list, cf, { onShare, onMsg, onUnkept }) {
+// onUnkept({ paths, bytes }): they are no longer kept and their copies are still here (#598); onKeptWith(acc, above): the
+// kept folders above them go on keeping them
+export function cloudMenuItems(list, cf, { onShare, onMsg, onUnkept, onKeptWith }) {
   if (!list.length) return [];
   const acc = cf.accountOf(list[0].path);
   if (!acc || list.some((e) => cf.accountOf(e.path) !== acc) || list.some((e) => e.path === acc.mount)) return [];
@@ -97,7 +98,7 @@ export function cloudMenuItems(list, cf, { onShare, onMsg, onUnkept }) {
   const single = list.length === 1;
   const shared = single && !!M.linkOf(links, paths[0]);
   const website = single ? cloud.websiteUrl(acc.id) : null;
-  const sel = list.map((e) => ({ st: cf.status[e.path]?.st, dir: !!e.dir }));
+  const sel = list.map((e) => ({ st: cf.status[e.path]?.st, dir: !!e.dir, kept: M.isKept(acc, e.path) }));
   const files = list.filter((e) => !e.dir);
   const sizeOf = (want) => files.filter((e) => want(cf.status[e.path]?.st)).reduce((s, e) => s + (e.size || 0), 0);
   const keepSize = sizeOf((s) => s !== 'kept' && s !== 'here'), freeSize = sizeOf((s) => s === 'here');
@@ -108,9 +109,9 @@ export function cloudMenuItems(list, cf, { onShare, onMsg, onUnkept }) {
       case 'keep': items.push({ label: tr('cloud.keep'), checked: it.checked, hint: !it.checked && keepSize ? formatBytes(keepSize) : undefined,
         onClick: () => {
           if (!it.checked) { cloud.keep(paths); return; }
-          const off = M.unkept(acc, paths, Object.fromEntries(files.map((e) => [e.path, e.size || 0])));
+          const off = M.unkept(acc, paths, Object.fromEntries(files.map((e) => [e.path, e.size || 0]))), above = M.keptAbove(acc, paths);
           cloud.unkeep(paths);
-          if (off) onUnkept?.(off);
+          if (above.length) onKeptWith?.(acc, above); else if (off) onUnkept?.(off);
         } }); break;
       case 'free': items.push({ label: tr('cloud.freeUp'), disabled: it.disabled, hint: freeSize ? formatBytes(freeSize) : undefined, onClick: () => onMsg(freeUp(paths)) }); break;
       case 'copyLink': items.push({ label: tr('cloud.copyLink'), onClick: () => {
@@ -201,7 +202,7 @@ export function CloudInfo({ e, cf, onShare }) {
   const acc = cf.accountOf(e.path);
   const s = cf.status[e.path] || (e.path === acc?.mount ? null : cloud.status([e.path])[e.path]) || null;
   const samples = useRef([]);
-  const [off, setOff] = useState(null);         // no longer kept: { path, paths, bytes } offered to free, or { path, said } (#598)
+  const [off, setOff] = useState(null);         // no longer kept: { path, paths, bytes } offered to free, { path, said }, or { path, above }: kept folders above it (#598)
   const size = e.size || 0;
   const done = s && s.st === 'down' && s.pct != null ? Math.round(size * (s.pct > 1 ? s.pct / 100 : s.pct)) : null;
   useEffect(() => {
@@ -215,7 +216,7 @@ export function CloudInfo({ e, cf, onShare }) {
   const here = !s ? null : s.st === 'cloud' ? 0 : s.st === 'down' ? done : size;
   const g = M.statusGlyph(s);
   const rate = done != null ? M.rateOf(samples.current, size) : null;
-  const kept = s && s.st === 'kept';
+  const kept = M.isKept(acc, e.path);       // not its status: that one is "going up" for a kept file being sent
   const website = cloud.websiteUrl(acc.id);
   const row = (k, v) => (
     <View key={k} style={{ flexDirection: 'row', gap: spacing.m, paddingVertical: 3 }}>
@@ -257,13 +258,15 @@ export function CloudInfo({ e, cf, onShare }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Toggle small on={kept} onChange={(v) => {
           if (v) { cloud.keep([e.path]); setOff(null); return; }
-          const o = M.unkept(acc, [e.path], e.dir ? {} : { [e.path]: size });
+          const o = M.unkept(acc, [e.path], e.dir ? {} : { [e.path]: size }), above = M.keptAbove(acc, [e.path]);
           cloud.unkeep([e.path]);
-          setOff(o && { ...o, path: e.path });
+          setOff(above.length ? { path: e.path, above } : o && { ...o, path: e.path });
         }} />
         <Text style={{ fontSize: typeScale.body, color: t.text }}>{tr('cloud.keepToggle')}</Text>
       </View>
       {off && off.path === e.path ? (off.said ? <Text style={{ fontSize: typeScale.callout, color: t.textDim, textAlign: 'start' }}>{off.said}</Text>
+        : off.above ? <KeptWith acc={acc} above={off.above} onDone={() => setOff(null)}
+            onStop={() => { const o = M.unkept(acc, off.above); cloud.unkeep(off.above); setOff(o && { ...o, path: e.path }); }} />
         : <UnkeptOffer off={off} onDone={(said) => setOff(said ? { path: e.path, said } : null)} />) : null}
       {acc.linksSupported || website ? (
         <View style={{ flexDirection: 'row', gap: 8 }}>

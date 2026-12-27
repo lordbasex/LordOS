@@ -35,13 +35,13 @@ for (const f of files) {
 // the calls that make a copy of a file or of part of it, by where the copy goes. The scan of 2026-12-23 found one that nobody had thought of
 // (what is looked at inside an archive), because only fs.write was looked for here
 //   beside  next to the original, or in its own disk      asked  the person chose that copy, there      gated  goes elsewhere when it may be in a safe
-//   none    it isn't a file of the person's
-const COPIES = /\b(?:fs\.copy|archive\.(?:extract|create)|saveBlob|media\.(?:saveImage|edit|transcode)|doc\.save|lord\.doc\.savePdf|blobSave|arcExtract|arcCreate)\s*\(/;
+//   none    it isn't a file of the person's (or the call itself, not a use of it)
+const COPIES = /\b(?:fs\.copy|archive\.(?:extract|create)|saveBlob(?:Async)?|intoNewFile|media\.(?:saveImage|edit|transcode)|doc\.save|lord\.doc\.savePdf|blobSave(?:Async)?|arcExtract|arcCreate)\s*\(/;
 const COPY = {
   beside: ['apps/photos/index.jsx', 'apps/files/imageactions.js', 'apps/pdf/index.jsx', 'apps/screenshots/editor.jsx', 'apps/recorder/index.jsx', 'sdk/upscale.js'],
   asked: ['apps/files/index.jsx', 'apps/notes/store.js', 'apps/mail/Reading.jsx', 'apps/machines/transfers.jsx', 'apps/scanner/index.jsx', 'apps/fonts/index.jsx', 'apps/settings/AvatarEditor.jsx', 'apps/settings/AI.jsx', 'apps/screenshots/index.jsx', 'sdk/fileops.js', 'sdk/printdialog.jsx'],
   gated: { 'apps/files/archive.js': 'placeFor(' },
-  none: ['sdk/archive.js', 'sdk/doc.js', 'sdk/pdf.js', 'sdk/fs.js', 'sdk/cloudmock.js', 'apps/settings/Cloud.jsx', 'apps/machines/logos.js'],
+  none: ['sdk/archive.js', 'sdk/doc.js', 'sdk/pdf.js', 'sdk/fs.js', 'sdk/media.js', 'sdk/vault.js', 'sdk/voice.js', 'sdk/mail.js', 'sdk/cloud.js', 'sdk/cloudmock.js', 'apps/settings/Cloud.jsx', 'apps/machines/logos.js'],
 };
 const kc = new Set([...COPY.beside, ...COPY.asked, ...COPY.none, ...Object.keys(COPY.gated)]);
 for (const f of files) {

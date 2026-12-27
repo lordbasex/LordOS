@@ -21,6 +21,8 @@ skip() { skips=$((skips + 1)); printf '  skipped  %s: needs %s\n' "$1" "$2"; }
 bad()  {                                # NAME [file with the details; default: the output]
     fails=$((fails + 1)); failed="$failed${failed:+; }$1"
     printf '  FAILED   %s\n' "$1"
+    # what failed first: the checks' own lines, when the end of the output below doesn't reach them (guest-perf, 2026-12-24)
+    head -n -30 "${2:-$T/out}" | grep -a 'FAIL' | head -n 10 | sed 's/^/           | (before) /'
     tail -n 30 "${2:-$T/out}" | sed 's/^/           | /'
 }
 # run NAME CMD...: passes when CMD exits with 0
@@ -278,6 +280,7 @@ EOF
     else skip "webalive-test" "dbus-run-session"; fi
     run "fsasync-test" build/fsasync-test
     run "fssave-test (a save on a slow disk, ASan)" build/fssave-test
+    run "speaksave-test (speech saved as a sound file)" build/speaksave-test
     if have setarch; then run "fssave-test (TSan)" setarch -R build/fssave-tsan; else skip "fssave-test (TSan)" "setarch"; fi
     if have node; then run "saves-model-test (what waits for a file being written; the editor)" node tests/saves_model_test.mjs; fi
     run "fssearch-test" build/fssearch-test
@@ -616,7 +619,7 @@ EOF
     sh tests/fsub_headless.sh >"$T/out" 2>&1
     case $? in
         0) ok "fsub (tests/fsub_client.c, headless lord-server-test: a fullscreen window's subsurface repaints its box, #232)" ;;
-        77) skip "fsub" "build/lord-server-test and the default theme (make, npm run build)" ;;
+        77) skip "fsub" "build/lord-server-test, build/fsub-client and the default theme (make, npm run build)" ;;
         *) bad "fsub (tests/fsub_client.c, headless lord-server-test, #232)"; cat "$T/out" ;;
     esac
     # (#398) a GPU app's buffers (Chromium's ABGR8888, the driver's layout) on the CPU path: read back and released, not
@@ -824,7 +827,7 @@ EOF
     # installed (docs/WAYLAND.md, "Frame timing")
     sh tests/wltiming_headless.sh >"$T/out" 2>&1
     case $? in
-        0) ok "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing, errors, vkcube)" ;;
+        0) ok "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing and a blocked loop found late, errors, vkcube)" ;;
         77) skip "wltiming" "build/lord-server and the default theme (make, npm run build)" ;;
         *) bad "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing, errors, vkcube)" ;;
     esac
@@ -1663,6 +1666,11 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "monitor-freeze-scene (sdk/lists.jsx Table sight, apps/monitor/Processes.jsx)" node tests/menubar_test.mjs monitor_freeze_scene.mjs
     else skip "monitor-freeze-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.10.5) what LordOS notes down by itself as windows open and move (their places, the session's list) draws nothing:
+    # each window opened drew the whole desktop again twice, a late frame for the new window on a busy computer
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "settings-quiet-scene (sdk/settings.js useSettings, useTrackedSettings)" node tests/menubar_test.mjs settings_quiet_scene.mjs
+    else skip "settings-quiet-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.10.5) what one refresh of Monitor changes, tab by tab: only the texts whose number changed and the charts'
     # pictures (the whole tab was drawn again four times a second), and nothing while it is minimized
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
@@ -2186,6 +2194,13 @@ EOF
         77) skip "fs-unsaved-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
         *) bad "fs-unsaved-scene (tests/fs_unsaved_scene, headless lord-server)" ;;
     esac
+    # what apps export and record to a disk that takes its time to make a file too (about two minutes)
+    SCENE_SERVER=build/lord-server-test SLOW_DISK_MAKE=1 SCENE_PRELOAD=build/slowdisk-preload.so SCENE_END=150 sh tests/app_scene_headless.sh fs_export_scene "$T/scene" default en dark restart >"$T/out" 2>&1
+    case $? in
+        0) ok "fs-export-scene (tests/fs_export_scene, headless lord-server)" ;;
+        77) skip "fs-export-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
+        *) bad "fs-export-scene (tests/fs_export_scene, headless lord-server)" ;;
+    esac
     # Files' slow second click that renames in place (sdk/slowclick.js), driven as a mouse in a headless lord-server, in
     # every desktop: the icon, list and column views, and the clicks that must not rename (about a minute each)
     for th in default classic workspaces; do
@@ -2231,6 +2246,12 @@ EOF
         77) skip "files-keyscroll-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
         *) bad "files-keyscroll-scene (tests/files_keyscroll_scene, headless lord-server)" ;;
     esac
+    # Luna, the demo of app skins and style packs: Files, Settings and its parts, Terminal, Text Editor, Store. Its last step looks
+    # for this computer's own names (disks too) on screen: it guards screenshots meant to be published, so it doesn't count here
+    SCENE_TIMEOUT=260 sh tests/app_scene_headless.sh luna_scene "$T/scene" luna en light >"$T/out" 2>&1; rc=$?
+    if [ $rc = 77 ]; then skip "luna-scene" "build/lord-server and themes/luna/theme.bundle.js (make, npm run build)"
+    elif [ $rc -le 1 ] && grep -q "^ *done$" "$T/out" && ! grep " missing" "$T/out" | grep -qv "privacy:"; then ok "luna-scene (tests/luna_scene, headless lord-server)"
+    else bad "luna-scene (tests/luna_scene, headless lord-server)"; cat "$T/out"; fi
     # (0.8.9.6.2) About's list of facts: no label cut at its start ("Pausas de más de 50 ms"), in the long languages and
     # right to left, at About's own size and in a narrow window
     for lg in es de ar fi; do

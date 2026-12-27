@@ -106,6 +106,7 @@
   "cloud.startFailed": "Molntjänsten kunde inte starta",
   "cloud.tooMany": "Det finns redan 32 molnkonton",
   "cloud.transferFailed": "Den senaste uppladdningen eller nedladdningen av den här filen misslyckades",
+  "cloud.recordUnread": "LordOS kan inte läsa sin post om den här filen och vet inte om dina ändringar har laddats upp. Den här kopian kan försvinna när datorn startas om. Om du har ändrat filen sparar du en kopia i en annan mapp",
   "cloud.unsupported": "Den här leverantören har inga länkar: använd Öppna på webbplatsen",
   "cloud.cancelled": "Avbrutet",
   "cloud.deleteFailed": "Den kunde inte raderas i molnet",

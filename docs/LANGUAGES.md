@@ -594,7 +594,7 @@ remembered.
   `~/.local/share/lordos/ime/learned` (0600), at most 4,096, the least recently used leaving first, readings of up to 23 kana.
   Text typed and not converted is never kept. The file only changes the order of what the dictionary offers: a word that isn't in the
   dictionary is ignored.
-- **Where it stays:** `lord.fs` can't write it (`fsprotect.h`), and Backups leaves it out.
+- **Where it stays:** `lord.fs` can't read or write it (`fsprotect.h`; a copy can still be made, as of other protected files), and Backups leaves it out.
 - **What is never remembered:** password fields don't compose at all; a password being shown, or a program asking for one in the
   Terminal, uses the words and adds none; a Linux app's field marked as password, PIN, hidden or sensitive (what GTK sends
   for a private one, and `lord-web` for a page's password field) doesn't compose; keys typed by an AI agent; the login screen and isolated apps. Once a safe has been open in the

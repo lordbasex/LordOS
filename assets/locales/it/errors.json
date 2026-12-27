@@ -106,6 +106,7 @@
   "cloud.startFailed": "Impossibile avviare il servizio cloud",
   "cloud.tooMany": "Ci sono già 32 account cloud",
   "cloud.transferFailed": "L’ultimo caricamento o scaricamento di questo file non è riuscito",
+  "cloud.recordUnread": "LordOS non riesce a leggere la registrazione di questo file e non sa se le tue modifiche sono state caricate. Questa copia può andare persa al riavvio del computer. Se hai modificato il file, salvane una copia in un’altra cartella",
   "cloud.unsupported": "Questo fornitore non ha link: usa Apri sul sito web",
   "cloud.cancelled": "Annullato",
   "cloud.deleteFailed": "Impossibile eliminarlo nel cloud",

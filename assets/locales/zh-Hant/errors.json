@@ -106,6 +106,7 @@
   "cloud.startFailed": "無法啟動雲端服務",
   "cloud.tooMany": "已有 32 個雲端帳號",
   "cloud.transferFailed": "此檔案上次的上傳或下載失敗",
+  "cloud.recordUnread": "LordOS 無法讀取此檔案的紀錄，因此不知道你的更改是否已上傳。電腦重新啟動時，這個副本可能會遺失。如果你更改過此檔案，請在其他檔案夾中另存一份",
   "cloud.unsupported": "此服務供應商不提供連結：請使用「在網站上打開」",
   "cloud.cancelled": "已取消",
   "cloud.deleteFailed": "無法在雲端中刪除",

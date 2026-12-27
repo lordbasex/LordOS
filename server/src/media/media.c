@@ -506,6 +506,43 @@ static void unmap_pixels(MediaSrc *s) {
     s->tex_px = 0;
 }
 
+/* ---- the end of a file a helper wrote ----
+ * Its rename, or its deletion, waits for the disk as its making does (tens of seconds while another program fills an ext4 disk): on
+ * fsasync.c's worker, and what comes after it (an event) once it is done. Where that can't be asked, here. */
+typedef struct { void (*then)(int ok, int id, int64_t v, const char *dst, const char *res); int id; int64_t v; char *dst, *res; } Kept;
+
+static void kept(void *ud, FsaResult *r) {
+    Kept *k = ud;
+    int ok = !strncmp(r->json, "{\"ok\"", 5);
+    if (!ok) fprintf(stderr, "media: a file couldn't be put in its place: %s\n", r->json);
+    k->then(ok, k->id, k->v, k->dst, k->res);
+    free(k->dst);
+    free(k->res);
+    free(k);
+}
+
+static void keep(const char *tmp, const char *dst, const char *res, int id, int64_t v, void (*then)(int, int, int64_t, const char *, const char *)) {
+    char err[256];
+    Kept *k = calloc(1, sizeof *k);
+    if (k) {
+        *k = (Kept){ then, id, v, strdup(dst), strdup(res ? res : "") };
+        if (k->dst && k->res && fsasync_submit_keep(tmp, dst, 1, 0, kept, k, err, sizeof err) >= 0) return;
+        free(k->dst);
+        free(k->res);
+        free(k);
+    }
+    then(!media_finish_output(tmp, dst, 1), id, v, dst, res ? res : "");
+}
+
+static int ending;                      /* media_shutdown */
+
+static void nothing(void *ud, FsaResult *r) { (void)ud; (void)r; }
+
+void media_put_away(const char *tmp, const char *dst) {
+    char err[256];
+    if (tmp && tmp[0] && fsasync_submit_keep(tmp, dst, 0, 0, nothing, NULL, err, sizeof err) < 0) media_finish_output(tmp, dst, 0);
+}
+
 static void drop_helper(MediaSrc *s, int grace) {
     if (s->sock >= 0) { mp_sendv(s->sock, MM_STOP, 0, 0, 0, 0, 0); close(s->sock); }
     s->sock = -1;
@@ -529,7 +566,7 @@ void media_src_close(MediaSrc *s) {
                 s->app, (long long)s->stats[0], (long long)s->stats[1], (long long)s->stats[2], s->stats[3] ? "VA-API" : "software",
                 s->stats[4] / 100.0, (long long)s->stats[5]);
     drop_helper(s, 2000);
-    if (s->tmp[0]) media_finish_output(s->tmp, s->dst, 0);
+    if (s->tmp[0]) { if (ending) media_finish_output(s->tmp, s->dst, 0); else media_put_away(s->tmp, s->dst); }
     unmap_pixels(s);
     if (s->cur_mode) { cursor_drop(s); cursor_serial++; }
     if (s->in_map) munmap(s->in_map, s->in_len);
@@ -607,6 +644,27 @@ static void m3u_result(MediaSrc *s, const MediaMsg *m, const char *payload) {
     json_free(&d);
 }
 
+/* a recording's file is in its place, or isn't: what waited for it */
+static void record_done(int ok, int id, int64_t ms, const char *dst, const char *res) {
+    (void)res;
+    char esc[PATH_MAX * 2 + 8];
+    media_json_str(esc, sizeof esc, ok ? dst : "");
+    media_event(id, "done", "{\"ok\":%s,\"path\":%s,\"duration\":%lld}", ok ? "true" : "false", esc, (long long)ms);
+    MediaSrc *s = media_src_get(id);
+    if (!s || !s->keeping) return;
+    s->keeping = 0;
+    if (s->closing) { s->closing = 0; s->state = MS_DONE; media_src_close(s); return; }
+    media_event(id, "state", "{\"state\":\"%s\"}", state_name(s->state));
+    if (s->ended) media_event(id, "closed", "{\"crashed\":%s}", s->ended > 1 ? "true" : "false");
+}
+
+static void shot_done(int ok, int id, int64_t photo, const char *dst, const char *res) {
+    (void)res;
+    char esc[PATH_MAX * 2 + 8];
+    media_json_str(esc, sizeof esc, ok ? dst : "");
+    media_event(id, photo ? "photo" : "video", "{\"ok\":%s,\"path\":%s}", ok ? "true" : "false", esc);
+}
+
 static void on_src_msg(MediaSrc *s, const MediaMsg *m, int *fds) {
     char esc[MP_PAYLOAD_MAX * 2 + 16];
     if (s->bk_msg && s->bk_msg(s, m, payload, fds)) return;    /* camera of an isolated app (brokercam.c) */
@@ -670,13 +728,14 @@ static void on_src_msg(MediaSrc *s, const MediaMsg *m, int *fds) {
         if (s->audio) maudio_playing(s->audio, s->state == MS_PLAYING);
         if (s->state == MS_DONE || s->state == MS_FAILED) {
             if (s->kind == SK_SCREENREC || s->kind == SK_AUDIOREC) {
-                int ok = s->state == MS_DONE && !media_finish_output(s->tmp, s->dst, 1);
-                if (!ok && s->tmp[0]) media_finish_output(s->tmp, s->dst, 0);
-                s->tmp[0] = 0;
-                media_json_str(esc, sizeof esc, ok ? s->dst : "");
-                media_event(s->id, "done", "{\"ok\":%s,\"path\":%s,\"duration\":%lld}", ok ? "true" : "false", esc, (long long)m->v[1]);
+                int ok = s->state == MS_DONE && s->tmp[0];
                 if (s->kind == SK_SCREENREC) media_capture_src_closed(s);
-                if (s->closing) { s->closing = 0; s->state = MS_DONE; media_src_close(s); return; }
+                s->keeping = 1;                         /* its "done", "state" and "closed" come when the file is in its place */
+                if (ok) keep(s->tmp, s->dst, NULL, s->id, m->v[1], record_done);
+                else media_put_away(s->tmp, s->dst);
+                s->tmp[0] = 0;
+                if (!ok) record_done(0, s->id, m->v[1], "", "");
+                break;
             }
         }
         media_event(s->id, "state", "{\"state\":\"%s\"}", state_name(s->state));
@@ -708,10 +767,8 @@ static void on_src_msg(MediaSrc *s, const MediaMsg *m, int *fds) {
         /* camera: photo or video finished (id = 1 photo, 2 video) */
         if (s->kind == SK_CAMERA) {
             char *tmp = m->id == 1 ? s->tmp : s->tmp + 2048, *dst = m->id == 1 ? s->dst : s->dst + 2048;
-            int ok = m->v[0] == 0 && !media_finish_output(tmp, dst, 1);
-            if (!ok && tmp[0]) media_finish_output(tmp, dst, 0);
-            media_json_str(esc, sizeof esc, ok ? dst : "");
-            media_event(s->id, m->id == 1 ? "photo" : "video", "{\"ok\":%s,\"path\":%s}", ok ? "true" : "false", esc);
+            if (m->v[0] == 0 && tmp[0]) keep(tmp, dst, NULL, s->id, m->id == 1, shot_done);
+            else { media_put_away(tmp, dst); shot_done(0, s->id, m->id == 1, "", ""); }
             tmp[0] = 0;
         }
         break;
@@ -738,9 +795,10 @@ static void src_dispatch(MediaSrc *s) {
             int st = 0;
             if (pid > 0 && waitpid(pid, &st, WNOHANG) == pid) { s->pid = 0; if (WIFSIGNALED(st)) crashed = 1; }
             else bury(pid, 500), s->pid = 0;
-            if (s->tmp[0]) { media_finish_output(s->tmp, s->dst, 0); s->tmp[0] = 0; }
+            if (s->tmp[0]) { media_put_away(s->tmp, s->dst); s->tmp[0] = 0; }
             if (s->kind == SK_SCREENREC) media_capture_src_closed(s);
             if (crashed) fprintf(stderr, "media: lord-media (%s) terminated abruptly; the window stays\n", s->app);
+            if (s->keeping) { s->ended = 1 + crashed; return; }     /* record_done says it */
             media_event(s->id, "closed", "{\"crashed\":%s}", crashed ? "true" : "false");
             if (s->closing) { s->closing = 0; s->state = MS_DONE; media_src_close(s); }
             return;
@@ -787,6 +845,18 @@ static void thumb_done(const char *key, int ok);
 
 void (*media_portal_saved)(int tag, int ok, const char *path);
 
+static void file_done(int ok, int id, int64_t v, const char *dst, const char *res) {
+    (void)v;
+    char esc[PATH_MAX * 2 + 8];
+    media_json_str(esc, sizeof esc, ok ? dst : "");
+    media_event(0, "job", "{\"id\":%d,\"ok\":%s,\"path\":%s,\"result\":%s}", id, ok ? "true" : "false", esc, ok ? res : "null");
+}
+
+static void portal_done(int ok, int tag, int64_t v, const char *dst, const char *res) {
+    (void)v; (void)res;
+    if (media_portal_saved) media_portal_saved(tag, ok, ok ? dst : NULL);
+}
+
 static void job_finish(Job *j, int status, int fd) {
     char esc[PATH_MAX * 2 + 8], res[MP_PAYLOAD_MAX * 2 + 8];
     int ok = status == 0;
@@ -801,16 +871,12 @@ static void job_finish(Job *j, int status, int fd) {
         break;
     }
     case JP_FILE:
-        ok = ok && !media_finish_output(j->tmp, j->dst, 1);
-        if (!ok && j->tmp) media_finish_output(j->tmp, j->dst, 0);
-        media_json_str(esc, sizeof esc, ok ? j->dst : "");
-        media_event(0, "job", "{\"id\":%d,\"ok\":%s,\"path\":%s,\"result\":%s}", j->id, ok ? "true" : "false", esc,
-                    ok && payload[0] == '{' ? payload : "null");
+        if (ok) keep(j->tmp, j->dst, payload[0] == '{' ? payload : "null", j->id, 0, file_done);
+        else { media_put_away(j->tmp, j->dst); file_done(0, j->id, 0, "", "null"); }
         break;
     case JP_PORTAL:
-        ok = ok && !media_finish_output(j->tmp, j->dst, 1);
-        if (!ok && j->tmp) media_finish_output(j->tmp, j->dst, 0);
-        if (media_portal_saved) media_portal_saved(j->src, ok, ok ? j->dst : NULL);
+        if (ok) keep(j->tmp, j->dst, NULL, j->src, 0, portal_done);
+        else { media_put_away(j->tmp, j->dst); portal_done(0, j->src, 0, "", ""); }
         break;
     case JP_CLIP: {
         ok = ok && !media_finish_output(j->tmp, j->dst, 1);
@@ -1198,6 +1264,7 @@ void media_dispatch(const struct pollfd *p, int n) {
 }
 
 void media_shutdown(void) {
+    ending = 1;                         /* the session's files are waited for before this (fsasync_finish): here, at once */
     for (int i = 0; i < MEDIA_MAX_SRC; i++) if (srcs[i].used) { srcs[i].closing = 0; srcs[i].state = MS_DONE; media_src_close(&srcs[i]); }
     for (int i = 0; i < MEDIA_MAX_SRC; i++) if (srcs[i].used) { drop_helper(&srcs[i], 2000); srcs[i].used = 0; }
     for (int b = 0; b < 2; b++) {
@@ -1211,4 +1278,5 @@ void media_shutdown(void) {
     thumb_n = 0;
     hwdec_shutdown();
     media_events(NULL);
+    ending = 0;
 }

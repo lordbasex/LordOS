@@ -106,6 +106,7 @@
   "cloud.startFailed": "Bulut hizmeti başlatılamadı",
   "cloud.tooMany": "Zaten 32 bulut hesabı var",
   "cloud.transferFailed": "Bu dosyanın son yüklemesi ya da indirmesi başarısız oldu",
+  "cloud.recordUnread": "LordOS bu dosyanın kaydını okuyamıyor ve değişikliklerinizin yüklenip yüklenmediğini bilmiyor. Bilgisayar yeniden başlatıldığında bu kopya kaybolabilir. Dosyayı değiştirdiyseniz bir kopyasını başka bir klasöre kaydedin",
   "cloud.unsupported": "Bu sağlayıcıda bağlantı yok: Web Sitesinde Aç’ı kullanın",
   "cloud.cancelled": "İptal edildi",
   "cloud.deleteFailed": "Bulutta silinemedi",

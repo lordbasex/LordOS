@@ -106,6 +106,7 @@
   "cloud.startFailed": "Não foi possível iniciar o serviço de nuvem",
   "cloud.tooMany": "Já há 32 contas na nuvem",
   "cloud.transferFailed": "O último envio ou download deste arquivo falhou",
+  "cloud.recordUnread": "O LordOS não consegue ler o registro deste arquivo e não sabe se suas alterações foram enviadas. Esta cópia pode ser perdida quando o computador reiniciar. Se você alterou o arquivo, salve uma cópia em outra pasta",
   "cloud.unsupported": "Este provedor não tem links: use Abrir no site",
   "cloud.cancelled": "Cancelado",
   "cloud.deleteFailed": "Não foi possível excluir na nuvem",

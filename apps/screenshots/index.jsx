@@ -157,10 +157,10 @@ function refused(err) {
     actions: !why.permission ? [] : [{ id: 'privacy', label: tr('screenshots.refused.open'), run: () => wm.open('settings', { args: { section: 'privacy', nonce: Date.now() } }) }] });
   if (!banner || dndActive() || appNotifyPrefs(APP).style === 'none') toast.set(body);
 }
-async function allowed(ask) {
+async function allowed(ask, off) {
   try {
     const got = await ask();
-    if (!got) refused();
+    if (!got && !off?.()) refused();
     return got;
   } catch (e) { refused(e); return null; }
 }
@@ -171,6 +171,7 @@ const grab = (d) => allowed(() => media.screenshot(APP, d ? { display: d.id } : 
 // selection; it stays inside the display it began on.
 const area = createStore(null);   // { shots: [{ handle, display }], mode, start, rect, hover, pointer }
 const isOverlay = (w) => w.app === APP && String(w.instance || w.id).includes('overlay');
+let startingRec = null;           // a recording whose file is being made
 let overlaysUp = false;           // the selection's overlays were opened (and none closed yet)
 function endArea(keep) {
   overlaysUp = false;
@@ -298,12 +299,16 @@ export const capture = {
   async record(region = null) {
     const cur = recording.get();
     if (cur) { media.stop(cur.id); return; }
+    // its file is being made (seconds on a disk that another program is filling): asked again, it is called off
+    if (startingRec) { startingRec.cancel?.(); return; }
     if (agentRefused()) return;
     afterHide(() => withTimer(async () => {
       const o = opts();
       const path = freeName(saveDir(o, true), tr('screenshots.recName', { date: stamp() }), 'mp4');
-      const id = await allowed(() => media.screenRecord(APP, path, { mic: o.mic, ...(o.mic && o.micSource ? { source: o.micSource } : null),
-        appName: tr('apps.screenshots'), cursor: o.pointer ? 1 : 0, ...(region ? { region: { x: region.x, y: region.y, w: region.w, h: region.h } } : null) }));
+      if (startingRec) return;
+      const mine = startingRec = {};
+      const id = await allowed(() => media.screenRecord(APP, path, { started: mine, mic: o.mic, ...(o.mic && o.micSource ? { source: o.micSource } : null),
+        appName: tr('apps.screenshots'), cursor: o.pointer ? 1 : 0, ...(region ? { region: { x: region.x, y: region.y, w: region.w, h: region.h } } : null) }).catch((e) => { if (mine.off) return null; throw e; }), () => mine.off).finally(() => { startingRec = null; });
       if (!id) return;
       recording.set({ id, path, start: Date.now() });
       const off = media.on(id, (type, d) => {

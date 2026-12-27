@@ -1716,10 +1716,11 @@ static void *exec_thread(void *arg) {
     return NULL;
 }
 
+static double empty_asked;                   /* only what was in the Trash then goes */
 static void *empty_thread(void *arg) {
     (void)arg;
     double before = free_bytes();
-    long n = cancel_req ? 0 : fstrash_empty();
+    long n = cancel_req ? 0 : fstrash_empty_asked(empty_asked);
     double after = free_bytes();
     pthread_mutex_lock(&mu);
     empty_items = n;
@@ -1741,6 +1742,7 @@ int clean_empty_trash(void) {
     else {
         begin(JOB_EMPTY);
         empty_items = -1;
+        empty_asked = fstrash_now();
         if (start_thread(empty_thread, NULL)) { state = ST_IDLE; r = CLEAN_E_UNAVAILABLE; }
     }
     pthread_mutex_unlock(&mu);

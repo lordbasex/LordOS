@@ -11,11 +11,11 @@ import { Compose } from '../../apps/mail/Compose.jsx';
 import { setMailPref, mailPrefs } from '../../apps/mail/prefs.js';
 import { COMMANDS, TABS, GROUPS, commandsOf, simpleCommands } from '../../apps/mail/ribbon/registry.js';
 import mailEn from '../../assets/locales/en/mail.json';
+import { flush } from './mail_flush.mjs';
 
 const { texts, parents, removed, clip } = globalThis.__lordTest;
 const fake = globalThis.__mailFake;
 const h = React.createElement;
-const flush = async () => { for (let i = 0; i < 30; i++) await new Promise((res) => setImmediate(res)); await new Promise((res) => setTimeout(res, 30)); for (let i = 0; i < 30; i++) await new Promise((res) => setImmediate(res)); };
 const check = (name, ok, detail = '') => console.log(ok ? `ok ${name}` : `FAIL ${name} ${detail}`);
 const shellCatalog = lord.locale.catalog;
 lord.locale.catalog = (lang, ns) => (lang === 'en' && ns === 'mail' ? JSON.stringify(mailEn) : shellCatalog(lang, ns));

@@ -77,6 +77,6 @@
     try { names = lord.fs.list(`${H}/Dest`).map((x) => x.name).sort(); } catch (e) { names = [e.message]; }
     step('no renamed copies', names.join(' ') === 'Pics notes.txt', names.join(' '));
     await shot('after');
-    log('end');
+    log('done');
   })();
 })();

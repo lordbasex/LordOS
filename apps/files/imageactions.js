@@ -107,17 +107,10 @@ async function rotate(paths, quarter, ctx) {
     if (!r.ok) { failed = { name, error: r.error }; continue; }
     const made = r.path || target;
     if (!plan.replace) { copies++; continue; }
-    try { await fs.trashAsync(path); } catch (e) {
-      // the original can't go to the Trash: the rotated picture stays, as a copy next to it
+    try { await fs.replaceAsync(made, path); done++; } catch (e) {
+      // the original can't go to the Trash, and stays: the rotated picture is a copy next to it
       const copy = imageEdit.freeCopy(plan, exists);
       try { await fs.renameAsync(made, copy); copies++; } catch (x) { failed = { name, error: x?.message }; }
-      continue;
-    }
-    try { await fs.renameAsync(made, path); done++; } catch (e) {
-      // the original is in the Trash; the rotated picture gets a visible name rather than stay hidden
-      const copy = imageEdit.freeCopy(plan, exists);
-      try { await fs.renameAsync(made, copy); copies++; } catch (x) { /* it stays as the hidden file */ }
-      failed = { name, error: e?.message };
     }
   }
   ctx.changed();
