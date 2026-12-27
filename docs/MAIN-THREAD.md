@@ -146,7 +146,8 @@ picks scenes, `PERF_PROCS=300` starts that many idle processes for Monitor's lis
    `fsasync_submit_fn` (`server/src/fsasync.h`). Anything in
    a cloud or network folder (`fs.isRemote`) goes through the Async calls or a copy job (`lord.fs.copy`), reads and
    writes included. A file whose place the person chose is saved with `fs.useWrite()` or `fs.writeAsync`, and other changes on a
-   disk that can be taken out (`fs.isSlow`) with their Async calls.
+   disk that can be taken out (`fs.isSlow`) with their Async calls. A file a helper fills is made with `fs.intoNewFile`
+   (docs/FILES.md, "A file that a helper fills").
 7. **Code that runs on every settings change does nothing costly** unless its own settings changed: a subscriber to
    `settings` runs on every write anywhere (each switch, a window moved), so it compares its own part first.
 
@@ -403,16 +404,31 @@ with it a save held the desktop 3 ms; on a disk that doesn't say it is removable
 These run on `fsasync.c`'s workers now, with what `lord.fs.write` gave kept (docs/FILES.md, "Saving"). The disk isn't faster: the save itself
 took up to 18 s on exFAT and 23 s on ext4, and "saved" is said then.
 
+**The file that a helper then fills** (an edited picture, a recording, a PDF, an archive, a mail or Passwords export) is made on the workers too:
+the same virtual machine and disk, another program copying, each call made for 20 s. Longest pause:
+
+| | exFAT, before | exFAT, after | ext4, before | ext4, after |
+|---|---|---|---|---|
+| A picture exported (`media.edit`) | 18 ms | 39 ms | 4463 ms | 38 ms |
+| A PDF saved (`blobSave`: its `fsync` too) | 15093 ms | 42 ms | 13945 ms | 36 ms |
+| An archive made (`arcCreate`) | 30 ms | 45 ms | 5540 ms | 41 ms |
+| A small file read | 3 ms | 41 ms | 1065 ms | 36 ms |
+| A picture opened (`media.image`) | 33 ms | 32 ms | 33 ms | 34 ms |
+
+"Before" is the build without this change; ext4 is the worst of a run with the disk's data in memory and one with `COLD=1`, exFAT one run in
+memory. The 20 to 45 ms are that machine's own, with or without a disk call (the same runs' calls that touch nothing slow show them). The export
+itself takes as long as the disk: a PDF of a few KB, up to 13 s.
+
 What stays on the main thread, on purpose: an app's own small files in the home folder; an isolated app's `lord.fs` (its private folder in the
-home folder, 1 MB at most, through the broker, which answers in order); small text files read when the person opens them (`lord.fs.read`,
-above); `lord.fs.write` itself, for themes and code that needs the answer at once.
+home folder, 1 MB at most, through the broker, which answers in order); small text files read in the home folder (`lord.fs.read`,
+above; what the Text Editor, Photos and Files' preview open is read with `fs.readAsync`, `media.imageAsync` and `media.playAsync`); `lord.fs.write` itself, for themes and code that needs the answer at once.
 
 ## What remains
 
-- **Creating the file that a helper then fills** (an edited picture, a recording, a mail exported, a PDF, a Passwords export) can still
-  stop the desktop on a slow disk with ext4: creating an empty file while another program copied took up to 6584 ms (132 on average, 222
-  files); on exFAT, 1 ms. About 15 places in `js_media.c`, `js_doc.c`, `js_mail.c`, `js_vault.c`, `js_cloud.c` and `js_voice.c` open it and start their
-  helper with it.
+- Creating or opening a file still happens on the main thread in a few places: the portal's screenshots (`ui/portalshot.c`, in Pictures) and a
+  machine's recording (`js_vm.c`), both in the home folder; what an isolated app saves through a file it picked (`brokersrv_open_picked`: Mail
+  and Passwords when they run isolated); the folder an archive is extracted to; and opening a file with the Player, a thumbnail, a poster or
+  Spotlight's preview.
 - Opening the Store builds its first page (about 1000 nodes) in one run of about 200 ms.
 - The first `media.hwDecode` of a boot (~65 ms, once, at the session's start; "Other apps" above; 305 ms on the
   maintainer's PC, in three sign-ins of December 2026).
