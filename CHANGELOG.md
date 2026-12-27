@@ -334,6 +334,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     pulled out then lost both. The bar says that the disk is still writing, ✕ still works, and if the disk fails the original
     stays. Network and Cloud folders aren't waited for (docs/FILES.md).
   - A copy that fails because something else took its name meanwhile no longer deletes what took it.
+- **What is sent to the Trash while it is being emptied is no longer lost.** Emptying deleted whatever it found as it went, and at the end every
+  record of where things came from. So a file sent there meanwhile was deleted with the rest, or stayed without Put Back. It happened with
+  Cleaner's Empty Trash, and with Files' and the Dock's when another program used the Trash meanwhile.
+  Now only what was there when you asked goes, on every disk, whatever another program does meanwhile, and what can't be deleted
+  keeps its Put Back.
+- **Signing out while a picture is saved over itself no longer leaves it without its name.** Screenshots' Save and Files' Rotate sent the original
+  to the Trash and then, apart, gave its name to the new picture. It is one step now, and if it fails the original is where it was.
+- **Passwords: some thirty reasons that showed as "Error: too-many" and the like have their text**, in the 36 languages: no room for another way to
+  unlock, a way that is no longer there, a password or a key file missing, a file too large,
+  a security key that doesn't answer. One of them, a key that
+  can't be used for encryption, had its text and never showed it. `tools/native-err-check.mjs`, part of the language check, now fails on a reason without one.
+- **Displays: a resolution or a scale chosen for a display that was then turned off, with one Keep for both, is kept.** It was forgotten at the next
+  sign-in.
 - **Saving to a slow disk no longer stops the desktop.** While a big copy filled a slow disk (a virtual machine's, held to 14 MB/s), saving a
   small file there held the whole desktop, pointer included, for up to 7.2 s; renaming, making a folder or sending to the Trash on an
   ext4 one, up to 5.9 s; emptying a big file from the Trash, 4.4 s. These are done apart from the drawing now (docs/MAIN-THREAD.md,

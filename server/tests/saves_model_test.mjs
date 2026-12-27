@@ -57,6 +57,34 @@ const { admin } = await import('../../sdk/admin.js');
   await assert.rejects(bad, (e) => e.code === 'fs.waiting');
 }
 
+// a picture saved over itself is one request, not a trash whose answer asks for a rename: a session that ends between the two would
+// leave the picture without its name. Without replaceAsync (an isolated app), the two it is made of, in order
+{
+  const calls = [], f = globalThis.lord.fs, { trashAsync, renameAsync } = f;
+  f.trashAsync = (p) => { calls.push(`trash ${p}`); return ++req; };
+  f.renameAsync = (a, b) => { calls.push(`rename ${a} ${b}`); return ++req; };
+  f.replaceAsync = (a, b) => { calls.push(`replace ${a} ${b}`); return ++req; };
+  let p = fs.replaceAsync('/home/ana/.a.part', '/home/ana/a.png');
+  await turn();
+  assert.deepEqual(calls.splice(0), ['replace /home/ana/.a.part /home/ana/a.png']);
+  assert.equal(fs.savesPending(under('/home/ana')), 1);
+  answer(req, { ok: true });
+  assert.equal(await p, true);
+  p = fs.replaceAsync('/home/ana/.a.part', '/home/ana/a.png');
+  answer(req, { error: 'fs.noTrash' });
+  await assert.rejects(p, (e) => e.code === 'fs.noTrash');
+  assert.equal(calls.splice(0).length, 1);
+  delete f.replaceAsync;
+  p = fs.replaceAsync('/home/ana/.a.part', '/home/ana/a.png');
+  await turn();
+  assert.deepEqual(calls, ['trash /home/ana/a.png']);
+  answer(req, { ok: true }); await turn();
+  assert.equal(calls[1], 'rename /home/ana/.a.part /home/ana/a.png');
+  answer(req, { ok: true });
+  assert.equal(await p, true);
+  Object.assign(f, { trashAsync, renameAsync });
+}
+
 // ejecting waits for the files being written to a disk, and not for one at home; an agent's request goes at once, to be refused
 {
   fs.writeAsync('notes.txt', 'x');

@@ -276,14 +276,14 @@ static char *op_mkdir(const char *path) {
     return e && e != EEXIST ? errno_json(e) : strdup("{\"ok\":true}");
 }
 
-/* as lord.fs.rename: both names resolved like destinations, then fsops_rename's own checks */
-static char *op_rename(const char *from, const char *to) {
+/* as lord.fs.rename: both names resolved like destinations, then fsops_rename's own checks. replace: as lord.fs.trash(to) before it */
+static char *op_rename(const char *from, const char *to, int replace) {
     char a[PATH_MAX + 300], b[PATH_MAX + 300], err[256] = "", *json = NULL;
     const char *an, *bn;
     int af, bf;
     if (open_at(from, a, sizeof a, &an, &af, &json)) return json;
     if (open_at(to, b, sizeof b, &bn, &bf, &json)) { close(af); return json; }
-    int bad = fsops_rename_at(af, an, a, bf, bn, b, err, sizeof err);
+    int bad = (replace ? fsops_replace_at : fsops_rename_at)(af, an, a, bf, bn, b, err, sizeof err);
     close(af);
     close(bf);
     return bad ? error_json(err[0] ? err : "sys.unknown") : strdup("{\"ok\":true}");
@@ -499,7 +499,7 @@ static char *op_read(Req *r) {
 
 /* what makes, replaces or takes away one file: one at a time for the same file, as asked */
 static int ordered(int op) { return op == FSA_WRITE || op == FSA_MAKE || op == FSA_KEEP || op == FSA_DROP; }
-static int changes(int op) { return ordered(op) || op == FSA_MKDIR || op == FSA_RENAME || op == FSA_TRASH || op == FSA_RESTORE; }
+static int changes(int op) { return ordered(op) || op == FSA_MKDIR || op == FSA_RENAME || op == FSA_TRASH || op == FSA_RESTORE || op == FSA_REPLACE; }
 
 /* (with mu held) may this start. What changes a disk: a worker left for it. A write: no older one to the same file too, whatever
  * the case of its letters (a FAT or exFAT disk opens A.TXT for a.txt) */
@@ -618,9 +618,9 @@ static char *op_trash_id(const char *id, int (*fn)(const char *, char *, size_t)
     char err[256] = "";
     return fn(id, err, sizeof err) ? error_json(err[0] ? err : "sys.unknown") : strdup("{\"ok\":true}");
 }
-static char *op_empty(void) {
+static char *op_empty(double asked) {
     char b[48];
-    snprintf(b, sizeof b, "{\"ok\":true,\"count\":%d}", fstrash_empty());
+    snprintf(b, sizeof b, "{\"ok\":true,\"count\":%d}", fstrash_empty_asked(asked));
     return strdup(b);
 }
 
@@ -635,11 +635,11 @@ static char *run(int op, const char *path, const char *path2, double ms, FsaFn f
     case FSA_TRASH: return op_trash(path);
     case FSA_FREE: return op_free(path);
     case FSA_MKDIR: return op_mkdir(path);
-    case FSA_RENAME: return path2 ? op_rename(path, path2) : error_json("sys.badArgument");
+    case FSA_RENAME: case FSA_REPLACE: return path2 ? op_rename(path, path2, op == FSA_REPLACE) : error_json("sys.badArgument");
     case FSA_DU: return op_du(path, ms);
     case FSA_RESTORE: return op_trash_id(path, fstrash_restore);
     case FSA_REMOVE: return op_trash_id(path, fstrash_remove);
-    case FSA_EMPTY: return op_empty();
+    case FSA_EMPTY: return op_empty(ms);
     default: return error_json("sys.badArgument");
     }
 }
@@ -703,7 +703,8 @@ static int submit(int op, const char *path, const char *path2, double ms, char *
 static int enqueue(int op, const char *path, const char *path2, double ms, FsaFn fn, const Req *w, char *err, size_t errlen);
 
 int fsasync_submit(int op, const char *path, char *err, size_t errlen) {
-    return op == FSA_DU ? fsasync_submit_du(path, 0, err, errlen) : submit(op, path, NULL, 0, err, errlen);
+    /* ms of an emptying: when it was asked. What is sent to the Trash while it waits for a worker isn't its */
+    return op == FSA_DU ? fsasync_submit_du(path, 0, err, errlen) : submit(op, path, NULL, op == FSA_EMPTY ? fstrash_now() : 0, err, errlen);
 }
 int fsasync_submit2(int op, const char *path, const char *path2, char *err, size_t errlen) {
     if (op == FSA_DU) { lerr_set(err, errlen, "sys.badArgument", NULL); return -1; }
@@ -838,8 +839,8 @@ int fsasync_submit_fn(FsaFn fn, const char *arg, char *err, size_t errlen) {
 }
 
 static int submit(int op, const char *path, const char *path2, double ms, char *err, size_t errlen) {
-    if (op < FSA_LIST || op > FSA_EMPTY || op == FSA_WRITE || op == FSA_FN || !path || !path[0] || strlen(path) >= PATH_MAX ||
-        (op == FSA_RENAME) != (path2 != NULL) || (path2 && (!path2[0] || strlen(path2) >= PATH_MAX))) {
+    if (op < FSA_LIST || op > FSA_REPLACE || op == FSA_WRITE || op == FSA_FN || !path || !path[0] || strlen(path) >= PATH_MAX ||
+        (op == FSA_RENAME || op == FSA_REPLACE) != (path2 != NULL) || (path2 && (!path2[0] || strlen(path2) >= PATH_MAX))) {
         lerr_set(err, errlen, "sys.badArgument", NULL);
         return -1;
     }

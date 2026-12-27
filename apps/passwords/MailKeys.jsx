@@ -6,6 +6,7 @@
 import { View, Text, useTheme, Button, PasswordField, usePassword, samePasswords, Segmented, t, formatDate } from '@lordos/sdk';
 import { useState } from 'react';
 import { req, reqSecret, PLAIN, copyText, toast, errorText } from './api.js';
+import { mailKeyErrorKeyOf } from './errormodel.js';
 import { Sheet, Hint, Warning, FilePicker, Group, Label, RED, fileReq } from './ui.jsx';
 
 const DAY = 86400;
@@ -18,9 +19,8 @@ export const isMailKey = (e) => e && e.cat === 'mailkeys' && !!mk(e);
 
 // lord-vault's and lord-mailpriv's reasons, in words
 function keyError(code) {
-  const known = ['bad-pass', 'need-pass', 'malformed', 'unsupported', 'bad-key', 'locked', 'helper', 'busy', 'write'];
-  if (code === 'key-lost') return t('passwords.mailkeys.lost');
-  return known.includes(code) ? t(`passwords.mailkeys.err.${code}`) : errorText(code);
+  const key = mailKeyErrorKeyOf(String(code));
+  return key ? t(key) : errorText(code);
 }
 
 // what Mail's key shows besides its fields: expiry, the private key's line, and its actions

@@ -179,7 +179,7 @@ Pull requests with unsigned commits can't be merged.
   complete, and every new or changed English text goes to every language in the same release.
 - **Tests must pass:** `make -C server test` (and `make -C server test-full` when you touch the
   helpers or the sandbox), plus `node tools/i18n-check.mjs`, which also runs
-  `tools/brand-check.mjs` and `tools/err-check.mjs`.
+  `tools/brand-check.mjs`, `tools/err-check.mjs` and `tools/native-err-check.mjs`.
 - **Follow AGENTS.md** for the architecture and code rules of each part.
 - **Brand rules:** use the LordOS name, the crown logo and Alma as described in
   [docs/LORDOS-BRAND.md](docs/LORDOS-BRAND.md), and don't use third-party brand or product names in

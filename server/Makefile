@@ -1188,6 +1188,12 @@ build/fssave-tsan: $(FSSAVE_SRC) src/fsasync.h src/fsops.h
 build/speaksave-test: tests/speaksave_test.c src/tts/speak.c src/tts/speak.h src/fsasync.c src/fsasync.h src/fsops.c
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/speaksave_test.c src/tts/speak.c src/fsasync.c src/fsops.c -lpthread
+# the Trash emptied while things are sent to it and put back, and a file that takes another's name (fsops.c, fsasync.c)
+test: build/trash-race-test
+build/trash-race-test: tests/trash_race_test.c src/fsasync.c src/fsasync.h src/fsops.c src/fsops.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=c11 -DFSASYNC_TEST -DFSOPS_TEST -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/trash_race_test.c src/fsasync.c src/fsops.c -lpthread
+	./$@ || { rm -f $@; exit 1; }
 build/slowdisk-preload.so: tests/slowdisk_preload.c
 	@mkdir -p build
 	$(CC) -O1 $(WARN) -std=c11 -shared -fPIC -o $@ $< -ldl

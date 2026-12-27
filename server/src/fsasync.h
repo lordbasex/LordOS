@@ -13,7 +13,7 @@
 
 #include <stddef.h>
 
-enum { FSA_LIST = 1, FSA_STAT, FSA_TRASH, FSA_FREE, FSA_MKDIR, FSA_RENAME, FSA_DU, FSA_FN, FSA_WRITE, FSA_RESTORE, FSA_REMOVE, FSA_EMPTY,
+enum { FSA_LIST = 1, FSA_STAT, FSA_TRASH, FSA_FREE, FSA_MKDIR, FSA_RENAME, FSA_DU, FSA_FN, FSA_WRITE, FSA_RESTORE, FSA_REMOVE, FSA_EMPTY, FSA_REPLACE,
        FSA_MAKE, FSA_KEEP, FSA_DROP, FSA_READ };
 
 #define FSA_THREADS 6            /* at most this many requests wait on file systems at once */
@@ -28,7 +28,8 @@ enum { FSA_LIST = 1, FSA_STAT, FSA_TRASH, FSA_FREE, FSA_MKDIR, FSA_RENAME, FSA_D
 #define FSA_DU_MAX_MS 10000      /* a size walk stops after this long (lord.fs.du: 3000, on the interface's thread) */
 
 int  fsasync_submit(int op, const char *path, char *err, size_t errlen);
-/* FSA_RENAME takes a second path (the new name), as lord.fs.rename(from, to) */
+/* FSA_RENAME takes a second path (the new name), as lord.fs.rename(from, to), and so does FSA_REPLACE (lord.fs.replaceAsync): a trash
+ * and a rename in one request, so that nothing ends between the two (fsops_replace_at) */
 int  fsasync_submit2(int op, const char *path, const char *path2, char *err, size_t errlen);
 /* FSA_LIST: all = 0 lists at most FSA_LIST_MAX entries, all = 1 at most FSA_LIST_ALL_MAX (FSA_LIST_ALL_BYTES); lean (with
  * all) leaves out mode, user, group, atime and ctime: only what lord.fs.list gives */

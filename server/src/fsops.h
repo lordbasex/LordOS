@@ -95,7 +95,13 @@ int  fstrash_list(FsTrashFn fn, void *ud);
 int  fstrash_any(void);                  /* 1: some trash holds something (no sizes; thread-safe) */
 int  fstrash_restore(const char *id, char *err, size_t errlen);
 int  fstrash_remove(const char *id, char *err, size_t errlen);          /* delete permanently */
-int  fstrash_empty(void);
+int  fstrash_empty(void);                /* what is there now; how many went */
+/* the same for what was there at asked (fstrash_now's clock), for an emptying that waits for its turn */
+int  fstrash_empty_asked(double asked);
+double fstrash_now(void);
+void fstrash_sweep(void);                /* what a process that ended while it deleted something left */
+/* from takes to's name and what had it goes to the Trash; to back at its place if that fails. The names as in fsops_rename_at */
+int  fsops_replace_at(int fromfd, const char *from, const char *real_from, int tofd, const char *to, const char *real_to, char *err, size_t errlen);
 /* deletes a folder of LordOS's own with what is in it, where the writable roots are; never through a link. 0 gone */
 int  fsops_drop(const char *real);
 
