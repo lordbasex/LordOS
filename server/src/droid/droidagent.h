@@ -21,8 +21,9 @@
  *     input theirs (hands.h), so while the last input is the agent's theirs still goes. It says nothing about the person.
  *   STATE: the window gets the keyboard, another size or state, or is asked to close. Always goes; an agent's is noted, as
  *     an app may open the camera when it comes to the front.
- *   PASS: a move, a release, an end, an offer of the clipboard. Always goes: nothing begins with it. */
-enum { DROIDAGENT_PRESS, DROIDAGENT_WHEEL, DROIDAGENT_STATE, DROIDAGENT_PASS };
+ *   MOVE: a move, a release. Always goes: nothing begins with it. Android is told whose it is, as with PRESS and WHEEL.
+ *   PASS: an end, an offer of the clipboard. The same, and whose it is doesn't matter. */
+enum { DROIDAGENT_PRESS, DROIDAGENT_WHEEL, DROIDAGENT_STATE, DROIDAGENT_MOVE, DROIDAGENT_PASS };
 /* An agent's press or wheel is also only what Hands let through just now (hands.h hands_droid_passed: its level, the
  * person's permission for the app, the picture they saw): what comes from anywhere else (LordOS's own panels, a timer) is
  * refused, when it is asked for and again when it is sent. The two are asked in this order: capture, then Hands. Hands' answer includes that every layer in the window is

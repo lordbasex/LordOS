@@ -690,10 +690,10 @@ Linux app's window. LordOS has no tree of an Android app, so it can't know what 
 | `approve`, on | the first one asks for the app; then the person's answer decides, below |
 | `full` | goes, without asking |
 | `safe`, `approve`, `full`, and another app's screen is drawn in the window | refused, `android-other-screen` (kind `person-only`) |
-| `safe`, `approve`, `full`, and the image doesn't say which app draws what | refused, `android-unverified` (kind `policy`) |
+| `safe`, `approve`, `full`, and the image doesn't say which app draws what, or doesn't keep an agent's input to it | refused, `android-unverified` (kind `policy`) |
 
 **With today's Android image no agent acts in any Android app**, and Settings doesn't show the switch: the image doesn't say yet
-which app draws each layer. The rest of this section is what holds once it does.
+which app draws each layer, nor keep an agent's input to one app. The rest of this section is what holds once it does.
 
 - **Every layer must be the allowed app's.** An Android window keeps its app's name while a permission question, the package
   installer, the share sheet, a sign-in or the on-screen keyboard is drawn in it. So LordOS doesn't go by the window's name
@@ -701,7 +701,14 @@ which app draws each layer. The rest of this section is what holds once it does.
   recorded and never by a name an app chose (`server/protocols/lordos-layer-source-v1.xml`, `wl/droidlayers.h`; the
   image's half is LordOS-bridge's composer patch). One layer of another app, of the system, or without an owner refuses the
   whole window, not only the point under the pointer. It is asked at each gate and again as each press, key and wheel step
-  is sent, and the composer is told which app it is for, so it can look once more before handing it to Android.
+  is sent. This is what the refusal and its words come from.
+- **Android's input dispatcher decides.** What LordOS sees is the last picture: another app's screen can come up between that and
+  the press. So an agent's input goes out marked with the allowed app (`guard`), and Android's dispatcher, which knows the
+  window about to get it, gives it to a window of that app's uid or to nobody. The mark stays for the whole press, drag and
+  key: a move or a release goes the same way, a gesture isn't handed over to another app's window, a key makes no repeats,
+  nothing that listens to all input gets it, and nothing of another app may be over the point. Such an event never goes by
+  the way a person's does, not even when nobody would take it. Until the dispatcher has answered that it does this
+  (`ready`), no agent acts in any Android app and Settings has no switch.
 - A window whose layers are moving, a snapshot, or one covered by an overlay that has no window of its own counts as not told.
 
 - **The switch**, "Use Android apps", is per kind of agent (Claude Code, other programs; Alma has none), off at first, on

@@ -22,7 +22,7 @@ int droidagent_now(void) { return droidagent_rule(hands_agent_owns_input(), hand
 int droidagent_busy(void) { return mdroidcam_open() || snd_android_records(); }
 
 int droidagent_gate(int what) {
-    if (what == DROIDAGENT_PASS) return 1;
+    if (what == DROIDAGENT_PASS || what == DROIDAGENT_MOVE) return 1;
     int agent = droidagent_asks(), refused = what == DROIDAGENT_PRESS ? agent : what == DROIDAGENT_WHEEL && (late || hands_delivering());
     if (refused && droidagent_busy()) {
         hands_refuse_delivery(HANDS_WHY_NEVER);

@@ -26,6 +26,7 @@ int droidlayers_end(const DroidLayers *j) {
 #ifndef DROIDLAYERS_PURE
 #include "wlshell.h"
 #include "lordos-layer-source-v1-protocol.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <wayland-server-core.h>
 
@@ -38,7 +39,7 @@ typedef struct {
     int pending;
     struct wl_list link;
 } Src;
-typedef struct { struct wl_resource *res; int guarded; struct wl_list link; } Mgr;
+typedef struct { struct wl_resource *res; int ready; char guard[DROIDLAYERS_PKG + 1]; struct wl_list link; } Mgr;
 
 static struct wl_list srcs, mgrs;
 static int ready, spoken;
@@ -96,14 +97,15 @@ static void mgr_get(struct wl_client *c, struct wl_resource *r, uint32_t id, str
     }
     wl_resource_set_implementation(res, &src_impl, s, src_gone);    /* s NULL: inert */
 }
-static const struct lordos_layer_source_manager_v1_interface mgr_impl = { .destroy = mgr_destroy, .get_layer_source = mgr_get };
+static void mgr_ready(struct wl_client *c, struct wl_resource *r) { (void)c; Mgr *m = wl_resource_get_user_data(r); if (m) m->ready = spoken = 1; }
+static const struct lordos_layer_source_manager_v1_interface mgr_impl = { .destroy = mgr_destroy, .get_layer_source = mgr_get, .ready = mgr_ready };
 static void mgr_gone(struct wl_resource *r) { Mgr *m = wl_resource_get_user_data(r); if (m) { wl_list_remove(&m->link); free(m); } }
 static void bind_mgr(struct wl_client *c, void *data, uint32_t ver, uint32_t id) {
     (void)data;
     struct wl_resource *r = wl_resource_create(c, &lordos_layer_source_manager_v1_interface, (int)ver, id);
     Mgr *m = r && is_android(c) ? calloc(1, sizeof *m) : NULL;
     if (!r || (!m && is_android(c))) { if (r) wl_resource_destroy(r); wl_client_post_no_memory(c); return; }
-    if (m) { m->res = r; wl_list_insert(&mgrs, &m->link); spoken = 1; }
+    if (m) { m->res = r; wl_list_insert(&mgrs, &m->link); }
     wl_resource_set_implementation(r, &mgr_impl, m, mgr_gone);      /* m NULL: not Android's socket, what it says is nothing */
 }
 
@@ -127,12 +129,20 @@ int droidlayers_owner(int id, uint32_t *uid, const char **pkg) {
     return 1;
 }
 int droidlayers_spoken(void) { return spoken; }
-void droidlayers_guard(struct wl_client *c, const char *pkg) {
+int droidlayers_ready(void) {
+    Mgr *m;
+    if (ready) wl_list_for_each(m, &mgrs, link) if (m->ready) return 1;
+    return 0;
+}
+void droidlayers_guard(struct wl_client *c, int agent, const char *pkg) {
     Mgr *m;
     if (ready) wl_list_for_each(m, &mgrs, link) {
-        if (wl_resource_get_client(m->res) != c || (!pkg && !m->guarded)) continue;
-        lordos_layer_source_manager_v1_send_guard(m->res, pkg ? pkg : "");
-        m->guarded = !!pkg;
+        if (wl_resource_get_client(m->res) != c) continue;
+        /* an agent's that is allowed nothing now (a release after its call): what was said of it stays, else nobody's */
+        const char *say = !agent ? "" : pkg && *pkg && strlen(pkg) <= DROIDLAYERS_PKG ? pkg : m->guard[0] ? m->guard : "-";
+        if (!strcmp(say, m->guard)) continue;
+        if (say != m->guard) snprintf(m->guard, sizeof m->guard, "%s", say);
+        lordos_layer_source_manager_v1_send_guard(m->res, m->guard);
     }
 }
 #endif

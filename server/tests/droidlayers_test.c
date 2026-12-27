@@ -118,15 +118,19 @@ static void wire(void) {
     wl_surface_commit(f);
     turn();
     CHECK(!told(fid) && !droidlayers_frame(fid) && !wl_display_get_error(cd), "and what it says is nothing");
-    droidlayers_guard(sc, WA);
+    lordos_layer_source_manager_v1_ready(mgr);
+    droidlayers_guard(sc, 1, WA);
     turn();
-    CHECK(!guards, "nor is it told anything");
+    CHECK(!guards && !droidlayers_ready() && !droidlayers_spoken(), "nor is it told anything, nor is its ready one");
     wl_display_disconnect(cd);
     wl_client_destroy(sc);
 
     android = 1;
     join();
-    CHECK(mgr && droidlayers_spoken(), "Android's composer speaks it");
+    CHECK(mgr && !droidlayers_spoken() && !droidlayers_ready(), "Android's composer speaks it: that isn't enough");
+    lordos_layer_source_manager_v1_ready(mgr);
+    turn();
+    CHECK(droidlayers_ready() && droidlayers_spoken(), "its dispatcher keeps an agent's input to the app it is for");
     struct wl_surface *a = wl_compositor_create_surface(comp), *b = wl_compositor_create_surface(comp);
     int ia = (int)wl_proxy_get_id((struct wl_proxy *)a), ib = (int)wl_proxy_get_id((struct wl_proxy *)b);
     struct lordos_layer_source_v1 *sa = lordos_layer_source_manager_v1_get_layer_source(mgr, a), *sb = lordos_layer_source_manager_v1_get_layer_source(mgr, b);
@@ -173,16 +177,24 @@ static void wire(void) {
     turn();
     CHECK(!droidlayers_frame(ib) && !wl_display_get_error(cd), "its surface gone: the object is inert");
 
-    droidlayers_guard(sc, NULL);
+    droidlayers_guard(sc, 0, NULL);
     turn();
     CHECK(!guards, "a person's press with no guard before it says nothing");
-    droidlayers_guard(sc, WA);
+    droidlayers_guard(sc, 1, WA);
+    droidlayers_guard(sc, 1, WA);
+    droidlayers_guard(sc, 1, NULL);
     turn();
     CHECK(guards == 1 && !strcmp(guard, WA), "an agent's: the composer is told which app it is for");
-    droidlayers_guard(sc, NULL);
-    droidlayers_guard(sc, NULL);
+    droidlayers_guard(sc, 0, NULL);
+    droidlayers_guard(sc, 0, NULL);
     turn();
     CHECK(guards == 2 && !guard[0], "then a person's: taken back, once");
+    droidlayers_guard(sc, 1, NULL);
+    turn();
+    CHECK(guards == 3 && !strcmp(guard, "-"), "an agent's that is allowed nothing is never told as a person's");
+    droidlayers_guard(sc, 1, PC);
+    turn();
+    CHECK(guards == 4 && !strcmp(guard, PC), "then for another app");
 
     struct wl_surface *c = wl_compositor_create_surface(comp);
     lordos_layer_source_manager_v1_get_layer_source(mgr, c);
@@ -191,8 +203,8 @@ static void wire(void) {
     CHECK(wl_display_get_error(cd) != 0, "two sources for one surface: a protocol error");
     wl_display_disconnect(cd);
     wl_display_destroy_clients(sd);
-    CHECK(droidlayers_spoken(), "this session's image speaks it, connected or not");
-    droidlayers_guard(sc, WA);
+    CHECK(droidlayers_spoken() && !droidlayers_ready(), "gone: this session's image did, but nobody does now");
+    droidlayers_guard(sc, 1, WA);
     wl_display_destroy(sd);
 }
 

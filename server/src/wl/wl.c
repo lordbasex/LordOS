@@ -6036,7 +6036,7 @@ static void pointer_enter(Surf *s, float lx, float ly) {
         }
     }
     pointer_focus = s;
-    if (s && wl__input(s->client, DROIDAGENT_PASS)) {
+    if (s && wl__input(s->client, DROIDAGENT_MOVE)) {
         if (xw_scaled(s->client)) { lx = (float)xws_to_xf(lx, xw_pct); ly = (float)xws_to_xf(ly, xw_pct); }
         enter_serial = wl_display_next_serial(dpy);     /* one for all of the client's pointers */
         FOR_CLIENT(&pointers, s->client, p) {
@@ -6689,8 +6689,8 @@ static double droid_mono_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOT
 int wl__input(struct wl_client *c, int what) {
     if (!c || !droid_client(c)) return 1;
     if (!droidagent_gate(what)) return 0;
-    /* the composer looks once more when it hands it to Android: what it was told last may not have been shown yet */
-    if (what == DROIDAGENT_PRESS || what == DROIDAGENT_WHEEL) droidlayers_guard(c, hands_injecting() ? hands_droid_passed_pkg() : NULL);
+    /* Android's dispatcher gives an agent's only to a window of the app it is for, at the moment it is delivered */
+    if (what != DROIDAGENT_STATE && what != DROIDAGENT_PASS) droidlayers_guard(c, hands_injecting(), hands_droid_passed() ? hands_droid_passed_pkg() : NULL);
     return 1;
 }
 static void droid_note_press(Surf *t, const char *how) {
@@ -7079,6 +7079,7 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
     int held = owner && owner->role == R_TOPLEVEL && modal_over(owner);
     int press = 0;                              /* (droid/droidagent.h) to Android, an agent's press or wheel may not go */
     for (int i = 0; i < nbuttons; i++) press |= down[i];
+    wl__input(target->client, DROIDAGENT_MOVE);     /* whose this move or release is, also with nothing pressed */
     if (press && !held) held = !wl__input(target->client, DROIDAGENT_PRESS);
     if (held || (wheel && !wl__input(target->client, DROIDAGENT_WHEEL))) wheel = 0;
     for (int i = 0; i < nbuttons; i++)          /* a new press: the one a start_drag may name */
@@ -7252,6 +7253,7 @@ static int hands_droid_fill(Surf *t, HandsDroid *o) {
     droidlayers_begin(&j, o->pkg, droidlayers_frame(top->id));
     droid_layers_of(top, &j);
     o->own = droidlayers_end(&j);
+    if (o->own == DROIDLAYERS_OWN && !droidlayers_ready()) o->own = DROIDLAYERS_UNKNOWN;
     const Node *n = top->node > 0 ? node_get(top->node) : NULL;
     if (n) { o->node = n->id; o->x = ox; o->y = oy; o->w = n->w; o->h = n->h; }
     return 1;
@@ -7507,7 +7509,7 @@ static int keylag_traceable(void) {
 }
 
 static void send_key_to_focus(int code, int value) {
-    if (!wl__input(key_focus->client, value ? DROIDAGENT_PRESS : DROIDAGENT_PASS)) return;
+    if (!wl__input(key_focus->client, value ? DROIDAGENT_PRESS : DROIDAGENT_MOVE)) return;
     unsigned t = now_ms();
     if (keylag_enabled) keylag_sent_wl(keylag_traceable());
     uint32_t d, l, lk, g;
@@ -7576,7 +7578,7 @@ static int remap_ctrl_up(int code) {         /* the remapped key code is release
     return synth_ctrl > 0 && --synth_ctrl == 0;
 }
 static void send_remapped(int code, int press) {
-    if (!wl__input(key_focus->client, press ? DROIDAGENT_PRESS : DROIDAGENT_PASS)) return;
+    if (!wl__input(key_focus->client, press ? DROIDAGENT_PRESS : DROIDAGENT_MOVE)) return;
     unsigned t = now_ms();
     uint32_t d, l, lk, g;
     kb_mods(&d, &l, &lk, &g);
@@ -8555,7 +8557,7 @@ static void bind_relm(struct wl_client *c, void *data, uint32_t ver, uint32_t id
 
 /* Relative motion (no acceleration or edges): main.c sends it with every motion. */
 void wl_pointer_relative(double dx, double dy) {
-    if (!dpy || !pointer_focus || (dx == 0 && dy == 0) || !wl__input(pointer_focus->client, DROIDAGENT_PASS)) return;
+    if (!dpy || !pointer_focus || (dx == 0 && dy == 0) || !wl__input(pointer_focus->client, DROIDAGENT_MOVE)) return;
     if (xw_scaled(pointer_focus->client)) { dx = xws_to_xf(dx, xw_pct); dy = xws_to_xf(dy, xw_pct); }   /* X pixels, like its motion */
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);

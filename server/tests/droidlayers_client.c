@@ -138,6 +138,8 @@ int main(int argc, char **argv) {
     lordos_layer_source_v1_set_frame(r_s, LORDOS_LAYER_SOURCE_V1_FRAME_COMPLETE);
     expect("\"complete\" waits for the window's commit", "ok 0 " PKG);
     wl_surface_commit(root);
+    expect("every layer is the app's, but Android doesn't say it keeps an agent's input to it", "ok 0 " PKG);
+    lordos_layer_source_manager_v1_ready(lsm);
     expect("every layer is the app's", "ok 1 " PKG);
 
     lordos_layer_source_v1_set_owner(over_s, 10034, "com.android.packageinstaller");

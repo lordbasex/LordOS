@@ -36,14 +36,25 @@
     <enum name="error">
       <entry name="exists" value="0" summary="the surface already has a source"/>
     </enum>
+    <request name="ready">
+      <description summary="Android checks whose window an agent's input reaches">
+        Android's input dispatcher said that it delivers a guarded input only to
+        a window that the guarded package's uid owns, and drops it otherwise.
+        Until this is said, the compositor sends no agent's input and offers
+        nobody the setting. The composer doesn't say it with an Android that
+        can't, or doesn't answer.
+      </description>
+    </request>
     <event name="guard">
-      <description summary="the next input is an agent's, for one app only">
-        The next button press, key press, touch down or wheel step on this
-        connection comes from an AI agent the person let use this package. The
-        composer passes it to Android only while every layer Android last asked
-        it to show in that window, shown already or not, is that package's;
-        otherwise it drops it. It holds for one input. An empty package takes
-        back a guard that was not used: the next input is a person's.
+      <description summary="whose the input is from now on">
+        From here on the pointer, key, touch and wheel events of this connection
+        come from an AI agent the person let use this package, until the next
+        guard event. An empty package: they are a person's, as at the start; "-":
+        an agent's that no app may get, which the composer drops. The
+        composer hands an agent's input to Android with the package's uid, for
+        the dispatcher to check, and never through the way a person's goes.
+        A press ends the way it started: when another guard event comes in the
+        middle, the composer ends it for the app and drops its late release.
       </description>
       <arg name="package" type="string"/>
     </event>

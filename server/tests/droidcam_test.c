@@ -98,10 +98,10 @@ static void input(void) {
     W.age = 60;
     CHECK(GO(PRESS) && !droidagent_now(), "nothing is on, no agent");
     W.camera = 1;
-    CHECK(GO(PRESS) && GO(WHEEL) && GO(STATE) && GO(PASS), "the person's own input always goes");
+    CHECK(GO(PRESS) && GO(WHEEL) && GO(STATE) && GO(PASS) && GO(MOVE), "the person's own input always goes");
     W.injecting = W.owns = 1;
     CHECK(!GO(PRESS) && !GO(WHEEL) && W.told, "an agent's press and wheel don't, and it is told");
-    CHECK(GO(PASS), "a release and a move do: nothing stays pressed");
+    CHECK(GO(PASS) && GO(MOVE), "a release and a move do: nothing stays pressed");
     W.injecting = 0;
     CHECK(!GO(PRESS), "nor what the shell sends for it a moment later (the on-screen keyboard's taps, a panel's paste, composed text)");
     CHECK(GO(WHEEL), "the person's wheel, which doesn't make the input theirs, does");
@@ -116,7 +116,7 @@ static void input(void) {
     CHECK(GO(WHEEL), "nothing is on: an agent may scroll");
     person_presses();
     CHECK(droidagent_now(), "and Android's last input is the agent's then");
-    CHECK(GO(WHEEL) && GO(STATE) && GO(PASS) && droidagent_now(), "the person's wheel, focus and moves say nothing");
+    CHECK(GO(WHEEL) && GO(STATE) && GO(PASS) && GO(MOVE) && droidagent_now(), "the person's wheel, focus and moves say nothing");
     CHECK(GO(PRESS) && !droidagent_now(), "their press does");
     W.owns = 1;
     CHECK(GO(STATE), "an agent brings the app to the front");
@@ -150,7 +150,7 @@ static void input(void) {
     W.injecting = W.owns = 1;
     CHECK(GO(PRESS) && GO(WHEEL), "the action Hands let through goes");
     W.not_passed = 1;
-    CHECK(!GO(PRESS) && !GO(WHEEL) && W.told && GO(PASS), "one that didn't pass by Hands' rule for Android doesn't (a click in LordOS's own panel)");
+    CHECK(!GO(PRESS) && !GO(WHEEL) && W.told && GO(PASS) && GO(MOVE), "one that didn't pass by Hands' rule for Android doesn't (a click in LordOS's own panel)");
     W.not_passed = 0; W.injecting = 0;
     CHECK(!GO(PRESS), "nor a panel's paste a timer later");
     person_presses();

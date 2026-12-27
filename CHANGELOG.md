@@ -24,7 +24,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - LordOS can't see inside an Android app: password fields and secure screens are not told apart (docs/HANDS.md "Android apps").
   With today's Android image this stays off and hidden: an agent acts in an Android app only while the image says that every
   layer in its window is that app's (`lordos-layer-source-v1`), so a permission question or the package installer drawn in it
-  is never an agent's to press. No image says it yet; until one does, no agent clicks or types in any Android app, at any
+  is never an agent's to press. Android itself then keeps the agent's input to that app. No image does this yet; until one does, no agent clicks or types in any Android app, at any
   level, "Full control" included (before, "Full control" could).
 - **Game controllers for Android games** (docs/ANDROID-CONTROLLERS.md). LordOS's side is built; it does nothing until an Android
   image with its half of it, after build 27.
