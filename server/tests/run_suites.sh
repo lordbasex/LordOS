@@ -2188,7 +2188,7 @@ EOF
         *) bad "fs-unsaved-scene (tests/fs_unsaved_scene, headless lord-server)" ;;
     esac
     # what apps export and record to a disk that takes its time to make a file too (about two minutes)
-    SCENE_SERVER=build/lord-server-test SLOW_DISK_MAKE=1 SCENE_PRELOAD=build/slowdisk-preload.so SCENE_END=135 sh tests/app_scene_headless.sh fs_export_scene "$T/scene" default en dark restart >"$T/out" 2>&1
+    SCENE_SERVER=build/lord-server-test SLOW_DISK_MAKE=1 SCENE_PRELOAD=build/slowdisk-preload.so SCENE_END=150 sh tests/app_scene_headless.sh fs_export_scene "$T/scene" default en dark restart >"$T/out" 2>&1
     case $? in
         0) ok "fs-export-scene (tests/fs_export_scene, headless lord-server)" ;;
         77) skip "fs-export-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;

@@ -96,8 +96,10 @@
     step('an answer runs as whoever asked', seen.read === 2 && ['agent1', 'agent2'].every((k) => seen[k].call === 2 && seen[k].then === 2) && ['person1', 'person2'].every((k) => seen[k].call === 1 && seen[k].then === 1), JSON.stringify(seen));
     step("and an agent's never makes a file for Passwords or a recovery kit", refusals.join() === 'hands.refused,hands.refused', refusals.join());
     let no = '';
-    await as(2, () => media.screenRecord('screenshots', `${S}/agent.mp4`, { fps: 10, hw: 0 }).then((id) => { no = `started ${id}`; }, (e) => { no = e.code; }));
-    await sleep(3500);
+    as(2, () => media.screenRecord('screenshots', `${S}/agent.mp4`, { fps: 10, hw: 0 }).then((id) => { no = `started ${id}`; }, (e) => { no = e.code || e.message; }));
+    // (not awaited: what follows an agent's step stays the agent's, and it can't log out)
+    for (let i = 0; i < 60 && !no; i++) await sleep(250);
+    await sleep(5000);
     step("nor starts a recording: refused after its file was made too, and nothing is left", no === 'hands.refused' && !names().some((x) => /agent\.mp4|lordos/.test(x)), `${no} ${names().join(' ')}`);
     // logging out with files being made
     for (const x of ['.local', '.local/state', '.local/state/lordos']) { try { fs.mkdir(x); } catch (e) { /* there */ } }

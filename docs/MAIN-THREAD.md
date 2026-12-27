@@ -416,7 +416,8 @@ the same virtual machine and disk, another program copying, each call made for 2
 | A picture opened (`media.image`) | 33 ms | 32 ms | 33 ms | 34 ms |
 
 "Before" is the build without this change; ext4 is the worst of a run with the disk's data in memory and one with `COLD=1`, exFAT one run in
-memory. Pauses of 20 to 45 ms are in every row of the new build's runs, whatever the call. The export
+memory. Pauses of 20 to 45 ms are in every row of the new build's runs, whatever the call, and come from the machine: with nothing to do, three runs of 30 s
+of each build in turn gave 1 to 3 ms as the usual longest delay, the same for both (single ones up to 56 ms before and 584 ms after, on a busy computer). The export
 itself takes as long as the disk: a PDF of a few KB, up to 13 s.
 
 What stays on the main thread, on purpose: an app's own small files in the home folder; an isolated app's `lord.fs` (its private folder in the
