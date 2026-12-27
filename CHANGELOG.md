@@ -178,7 +178,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 - **A Raspberry Pi (arm64) no longer has an update it can never install (#674).** Releases 0.8.10.2, 0.8.10.3 and 0.8.10.4 came out
   for PCs only, but their `lordos-themes`, one package for every computer, was listed for arm64 too, and each needs the LordOS
-  of its own version. A Pi on 0.8.10.1 saw it as an update for ever; one on 0.8.10 or 0.8.9.6.3 couldn't update LordOS.
+  of its own version. A Pi on 0.8.10.1 saw it as an update for ever; on one with 0.8.10 or 0.8.9.6.3 the Store couldn't
+  update LordOS, and `apt full-upgrade` in a terminal updated it by removing `lordos-themes` (`apt install lordos-themes` brings it back
+  once the repository is corrected).
   - The repository's build leaves such a package out of an architecture's index until the version it needs is published for it,
     and says so; building and publishing stop if an index lists a package that can't be installed (`tools/release/apt-index.py`).
     This changes the repository when it is next published, with no update needed on the Pi.
