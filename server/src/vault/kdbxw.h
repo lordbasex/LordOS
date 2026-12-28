@@ -47,7 +47,7 @@ typedef struct {
     KdbxBin *bins; int nbins;           /* Ref="n" in the tree is an index here */
     KdbxFld *outer; int nouter;
     KdbxFld *inner; int ninner;
-    int cipher, gzip;                   /* KDBX_CHACHA20 or KDBX_AES256 */
+    int cipher, gzip;                   /* KDBX_AES256, KDBX_CHACHA20 or KDBX_TWOFISH */
     KdbxKdf kdf;
     uint8_t *kdfx; size_t kdfxlen;      /* the KDF dictionary's items this code doesn't set, as they came */
     int major, minor;                   /* of the file opened; 3 or 4 is what it is written as */

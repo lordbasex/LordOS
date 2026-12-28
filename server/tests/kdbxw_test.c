@@ -90,7 +90,7 @@ static void fill(KdbxDoc *d) {
 
 static void test_combinations(void) {
     static const KdbxKdf kdfs[] = { { KDBX_KDF_AES, 1000, 0, 1 }, { KDBX_KDF_ARGON2D, 2, 64, 2 }, { KDBX_KDF_ARGON2ID, 3, 1024, 4 } };
-    for (int cipher = 0; cipher < 2; cipher++) for (int gz = 0; gz < 2; gz++) for (int k = 0; k < 3; k++) {
+    for (int cipher = 0; cipher < 3; cipher++) for (int gz = 0; gz < 2; gz++) for (int k = 0; k < 3; k++) {
         KdbxDoc d, b;
         char w[64];
         snprintf(w, sizeof w, "cipher %d gzip %d kdf %d", cipher, gz, k);
@@ -564,7 +564,7 @@ static void test_floods(void) {
 }
 
 static void test_tamper(void) {
-    for (int cipher = 0; cipher < 2; cipher++) {
+    for (int cipher = 0; cipher < 3; cipher++) {
         KdbxDoc d, b;
         uint8_t *f;
         size_t n;

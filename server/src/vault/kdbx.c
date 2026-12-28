@@ -4,6 +4,7 @@
  * Kdbx4Reader, KeePass2RandomStream). Everything decrypted goes in the secrets arena. */
 #include "kdbx.h"
 #include "smem.h"
+#include "twofish.h"
 #include "vcrypto.h"
 #include "vjson.h"
 #include "vstb.h"
@@ -24,6 +25,7 @@ size_t kdbx_max_payload = 512u * 1024 * 1024;
 static const uint8_t SIG[8] = { 0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5 };
 static const uint8_t U_AES[16] = { 0x31,0xc1,0xf2,0xe6,0xbf,0x71,0x43,0x50,0xbe,0x58,0x05,0x21,0x6a,0xfc,0x5a,0xff };
 static const uint8_t U_CHACHA[16] = { 0xd6,0x03,0x8a,0x2b,0x8b,0x6f,0x4c,0xb5,0xa5,0x24,0x33,0x9a,0x31,0xdb,0xb5,0x9a };
+static const uint8_t U_TWOFISH[16] = { 0xad,0x68,0xf2,0x9f,0x57,0x6f,0x4b,0xb9,0xa3,0x6a,0xd4,0x7a,0xf9,0x65,0x34,0x6c };
 static const uint8_t U_ARGON2D[16] = { 0xef,0x63,0x6d,0xdf,0x8c,0x29,0x44,0x4b,0x91,0xf7,0xa9,0xa4,0x03,0xe3,0x0a,0x0c };
 static const uint8_t U_ARGON2ID[16] = { 0x9e,0x29,0x8b,0x19,0x56,0xdb,0x47,0x73,0xb2,0x3d,0xfc,0x3e,0xc6,0xf0,0xa1,0xe6 };
 static const uint8_t U_AESKDF[16] = { 0xc9,0xd9,0xf3,0x9a,0x62,0x8a,0x44,0x60,0xbf,0x74,0x0d,0x08,0xc1,0x8a,0x4f,0xea };
@@ -159,6 +161,7 @@ void kdbx_stream_xor(KdbxStream *s, uint8_t *p, size_t n) {
 typedef struct {
     int major, minor;
     size_t hdr_end;
+    int alg;                            /* KDBX_AES256... */
     const uint8_t *cipher, *seed, *iv, *kdf, *tseed, *pskey, *start;
     size_t ivlen, kdflen, pskeylen;
     uint32_t comp, inner_id;
@@ -201,9 +204,9 @@ static int read_header(const uint8_t *d, size_t len, Hdr *h, ImpList *l) {
 done:
     if (!h->cipher || !h->seed || !h->iv) return fail(l, "corrupt");
     if (h->comp > 1) return fail(l, "corrupt");
-    if (memcmp(h->cipher, U_AES, 16) && memcmp(h->cipher, U_CHACHA, 16)) return fail(l, "unsupported-cipher");
-    if (!memcmp(h->cipher, U_AES, 16) && h->ivlen != 16) return fail(l, "corrupt");
-    if (!memcmp(h->cipher, U_CHACHA, 16) && h->ivlen != 12) return fail(l, "corrupt");
+    h->alg = !memcmp(h->cipher, U_AES, 16) ? KDBX_AES256 : !memcmp(h->cipher, U_CHACHA, 16) ? KDBX_CHACHA20 : !memcmp(h->cipher, U_TWOFISH, 16) ? KDBX_TWOFISH : -1;
+    if (h->alg < 0) return fail(l, "unsupported-cipher");
+    if (h->ivlen != (h->alg == KDBX_CHACHA20 ? 12 : 16)) return fail(l, "corrupt");
     if (h->major == 4 && !h->kdf) return fail(l, "corrupt");
     if (h->major == 3 && (!h->tseed || !h->have_rounds || !h->start || !h->pskey || !h->have_inner)) return fail(l, "corrupt");
     return 0;
@@ -411,12 +414,12 @@ static uint8_t *decrypt(const Hdr *h, const uint8_t key[32], const uint8_t *ct, 
     *badpad = 0;
     uint8_t *out = sm_alloc(n ? n : 1);
     if (!out) return NULL;
-    if (!memcmp(h->cipher, U_CHACHA, 16)) {
+    if (h->alg == KDBX_CHACHA20) {
         crypto_chacha20_ietf(out, ct, n, key, h->iv, 0);
         *outlen = n;
         return out;
     }
-    if (aes256_cbc(0, key, h->iv, ct, out, n)) { sm_free(out); *badpad = 1; return NULL; }
+    if ((h->alg == KDBX_TWOFISH ? twofish256_cbc : aes256_cbc)(0, key, h->iv, ct, out, n)) { sm_free(out); *badpad = 1; return NULL; }
     long m = pkcs7_unpad(out, n);
     if (m < 0) { sm_free(out); *badpad = 1; return NULL; }
     *outlen = (size_t)m;
@@ -931,7 +934,7 @@ int kdbx_read_raw(const uint8_t *d, size_t len, const uint8_t comp[32], const ui
     if (read_header(d, len, &h, &l)) return give_err(-1, &l, err, errn);
     r->major = h.major;
     r->minor = h.minor;
-    r->cipher = memcmp(h.cipher, U_CHACHA, 16) ? KDBX_AES256 : KDBX_CHACHA20;
+    r->cipher = h.alg;
     r->gzip = h.comp == 1;
     r->rounds = h.rounds;
     int rc = 0;

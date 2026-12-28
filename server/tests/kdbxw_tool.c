@@ -218,7 +218,7 @@ int main(int argc, char **argv) {
     if (!strcmp(op, "make") && argc >= 7) {
         key(argv[3], argc > 7 ? argv[7] : NULL, comp);
         make(&d);
-        d.cipher = !strcmp(argv[4], "aes") ? KDBX_AES256 : KDBX_CHACHA20;
+        d.cipher = !strcmp(argv[4], "aes") ? KDBX_AES256 : !strcmp(argv[4], "twofish") ? KDBX_TWOFISH : KDBX_CHACHA20;
         d.gzip = !strcmp(argv[5], "gzip");
         d.kdf = !strcmp(argv[6], "aes") ? (KdbxKdf){ KDBX_KDF_AES, 5000, 0, 1 }
               : (KdbxKdf){ !strcmp(argv[6], "argon2d") ? KDBX_KDF_ARGON2D : KDBX_KDF_ARGON2ID, 2, 8192, 2 };

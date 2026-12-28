@@ -1,6 +1,7 @@
 /* kdbxw.c — KDBX writer and its read-write document (see kdbxw.h). */
 #include "kdbxw.h"
 #include "smem.h"
+#include "twofish.h"
 #include "vcrypto.h"
 #include "vjson.h"
 #include "vstb.h"
@@ -22,9 +23,10 @@ size_t kdbxw_max_plain = 256u << 20;
 #define EPOCH     62135596800ll         /* seconds from 0001-01-01 to 1970-01-01 */
 
 static const uint8_t SIG[8] = { 0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5 };
-static const uint8_t U_CIPHER[2][16] = {
+static const uint8_t U_CIPHER[3][16] = {
     { 0x31,0xc1,0xf2,0xe6,0xbf,0x71,0x43,0x50,0xbe,0x58,0x05,0x21,0x6a,0xfc,0x5a,0xff },      /* KDBX_AES256 */
-    { 0xd6,0x03,0x8a,0x2b,0x8b,0x6f,0x4c,0xb5,0xa5,0x24,0x33,0x9a,0x31,0xdb,0xb5,0x9a } };    /* KDBX_CHACHA20 */
+    { 0xd6,0x03,0x8a,0x2b,0x8b,0x6f,0x4c,0xb5,0xa5,0x24,0x33,0x9a,0x31,0xdb,0xb5,0x9a },      /* KDBX_CHACHA20 */
+    { 0xad,0x68,0xf2,0x9f,0x57,0x6f,0x4b,0xb9,0xa3,0x6a,0xd4,0x7a,0xf9,0x65,0x34,0x6c } };    /* KDBX_TWOFISH */
 static const uint8_t U_KDF[3][16] = {
     { 0xc9,0xd9,0xf3,0x9a,0x62,0x8a,0x44,0x60,0xbf,0x74,0x0d,0x08,0xc1,0x8a,0x4f,0xea },
     { 0xef,0x63,0x6d,0xdf,0x8c,0x29,0x44,0x4b,0x91,0xf7,0xa9,0xa4,0x03,0xe3,0x0a,0x0c },
@@ -1404,7 +1406,7 @@ static int needs_41(const XNode *n) {
     return 0;
 }
 
-/* AES-256-CBC or ChaCha20, in place */
+/* in place */
 static const char *encrypt(int cipher, const uint8_t key[32], const uint8_t *iv, Buf *plain) {
     if (cipher == KDBX_CHACHA20) { crypto_chacha20_ietf(plain->p, plain->p, plain->n, key, iv, 0); return NULL; }
     uint8_t pad[16], v[16];
@@ -1412,7 +1414,7 @@ static const char *encrypt(int cipher, const uint8_t key[32], const uint8_t *iv,
     memset(pad, (int)m, 16);
     put(plain, pad, m);
     memcpy(v, iv, 16);
-    return plain->bad ? plain->bad : aes256_cbc(1, key, v, plain->p, plain->p, plain->n) ? "memory" : NULL;
+    return plain->bad ? plain->bad : (cipher == KDBX_TWOFISH ? twofish256_cbc : aes256_cbc)(1, key, v, plain->p, plain->p, plain->n) ? "memory" : NULL;
 }
 
 /* A whole 3.1 file: https://keepass.info/help/kb/kdbx_4.html says what 4 changed of it. The header is made before the
@@ -1546,7 +1548,7 @@ int kdbxw_write(KdbxDoc *d, const uint8_t comp[32], uint8_t **out, size_t *outle
     *out = NULL;
     *outlen = 0;
     if (!d->root) return fail(err, errn, "corrupt");
-    if (d->cipher < 0 || d->cipher > 1 || d->kdf.alg < 0 || d->kdf.alg > 2) return fail(err, errn, "bad-kdf");
+    if (d->cipher < 0 || d->cipher > KDBX_TWOFISH || d->kdf.alg < 0 || d->kdf.alg > 2) return fail(err, errn, "bad-kdf");
     if (d->kdf.mem_kib > 0x7fffffffull || d->nouter > KDBX_MAX_FIELDS || d->ninner > KDBX_MAX_FIELDS) return fail(err, errn, "too-big");
     if (d->major == 3 && (d->kdf.alg != KDBX_KDF_AES || d->kdfxlen || d->nouter || d->ninner)) return fail(err, errn, "old-format");
     const char *bad = check(d->root, 1, &nodes);

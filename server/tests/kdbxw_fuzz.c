@@ -95,7 +95,8 @@ static void calls(In in) {
     char a[64], b[64];
     small(&d);
     uint8_t cw = take(&in);
-    d.cipher = cw & 1;
+    d.cipher = cw & 1 ? KDBX_CHACHA20 : cw & 4 ? KDBX_TWOFISH : KDBX_AES256;
+    twofish_plain = cw >> 1 & 1;
     aes_hw_off = cw >> 1 & 1;                                /* the processor's AES or the tables */
     d.gzip = take(&in) & 1;
     for (int steps = 0; in.n && steps < 400; steps++) {
