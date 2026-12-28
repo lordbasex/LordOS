@@ -1,5 +1,0 @@
-# lordos-mac-audio12: on the 12-inch MacBooks the package's driver must see the CS4208 before Debian's does (its module is
-# snd_hda_codec_cirrus on 6.12 and snd_hda_codec_cs420x on 7.3, and serves many other Macs). Debian's module still loads.
-# On any other machine the first one refuses to load and nothing else changes.
-softdep snd_hda_codec_cirrus pre: snd_hda_codec_cs4208_mac
-softdep snd_hda_codec_cs420x pre: snd_hda_codec_cs4208_mac

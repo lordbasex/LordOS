@@ -780,7 +780,7 @@ static const struct hda_codec_ops cs_codec_ops = {
 	.stream_pm = snd_hda_gen_stream_pm,
 };
 
-/* Not exported to modprobe: /usr/lib/modprobe.d/lordos-mac-audio12.conf loads the module, never the codec's id. */
+/* Not exported to modprobe: 70-lordos-mac-audio12.rules loads the module on these Macs, never the codec's id. */
 static const struct hda_device_id cs4208_mac_ids[] = {
 #if NEW_HDA_OPS
 	HDA_CODEC_ID(CS4208_VENDOR_ID, "CS4208"),

@@ -74,4 +74,33 @@ else
     cp "$A/kernel-6.12/hda_auto_parser.h" "$T/h"; sed -i '/int order;/d' "$A/kernel-6.12/hda_auto_parser.h"
     check "headers with a field missing are refused" '! cmp -s "$T/h" "$A/kernel-6.12/hda_auto_parser.h" && ! (cd "$A" && nice ./build.sh "$R" "$K") > "$T/log" 2>&1 && grep -q "private sound interface changed" "$T/log"'
 fi
+
+echo "lordos-mac-audio12, the module and the desktop's part:"
+D=$(sh tools/iso/mkdeb-mac-audio12.sh "$T"); rm -rf "$T/x"; dpkg-deb -R "$D" "$T/x"; A=$(echo "$T"/x/usr/src/lordos-mac-audio12-*); X=$T/x
+for m in MacBook8,1 MacBook9,1 MacBook10,1; do
+    check "$m is in the module's list and in udev's" "grep -q 'MAC(\"$m\")' \"$A/cs4208-mac.c\" && grep -qE '==\"([^\"]*\|)?$m(\||\")' \"$X/usr/lib/udev/rules.d/70-lordos-mac-audio12.rules\""
+done
+check "no modprobe file: another computer never tries the module" '[ ! -e "$X/usr/lib/modprobe.d" ] && [ ! -e "$X/etc" ]'
+check "the only udev rule asks for Apple and the model first" '[ "$(grep -vc "^#" "$X"/usr/lib/udev/rules.d/*)" = 1 ] && grep -q "sys_vendor}==\"Apple Inc.\".*product_name}==.*RUN" "$X"/usr/lib/udev/rules.d/*'
+check "the driver writes no register that isn't known" '! grep -nE "cs_coef_set\(codec, 0x(1[0-9a-e]|2|4|5|6|7)" "$A/cs4208-mac.c"'
+check "an unknown kernel series is refused" '! (cd "$A" && ./build.sh 6.18.5+deb13-amd64 /nonexistent) 2>/dev/null'
+if command -v cc >/dev/null; then
+    check "samples, volumes and models (mac_audio12_test.c)" 'cc -O2 -Wall -Wextra -Werror -o "$T/a12" server/tests/mac_audio12_test.c -lm && "$T/a12" > "$T/log" || { cat "$T/log"; false; }'
+fi
+if [ -z "$K" ] || ! command -v make >/dev/null; then
+    echo "  skipped: compiling needs make and Debian's linux-headers-amd64"
+else
+    check "it compiles for $R" '(cd "$A" && nice ./build.sh "$R" "$K") > "$T/log" 2>&1 || { tail -20 "$T/log"; false; }'
+    check "without warnings" '! grep -q "warning:" "$T/log"'
+    if command -v pahole >/dev/null && [ -s "$T/g.ko" ]; then
+        for s in hda_gen_spec hda_jack_tbl hda_codec auto_pin_cfg; do
+            pahole --btf_base "$K/vmlinux" -C $s "$T/g.ko" > "$T/a" 2>/dev/null || true
+            pahole --btf_base "$K/vmlinux" -C $s "$A/snd-hda-codec-cs4208-mac.ko" > "$T/b" 2>/dev/null || true
+            check "layout: struct $s is Debian's" '[ -s "$T/a" ] && cmp -s "$T/a" "$T/b"'
+        done
+    fi
+    rm -f "$A"/*.ko
+    check "a kernel with another private interface is refused" '! (cd "$A" && nice ./build.sh "$R" "$T/k") > "$T/log" 2>&1 && grep -q "private sound interface changed" "$T/log" && [ ! -e "$A/snd-hda-codec-cs4208-mac.ko" ]'
+    check "and leaves an empty module and no error" '(cd "$A" && nice ./dkms-build.sh snd-hda-codec-cs4208-mac "$R" "$T/k") > "$T/log" 2>&1 && grep -q "lordos_stub=Y" "$A/snd-hda-codec-cs4208-mac.ko"'
+fi
 [ "$fails" = 0 ] && echo "mac-drivers-test: all passed" || { echo "mac-drivers-test: $fails failed"; exit 1; }

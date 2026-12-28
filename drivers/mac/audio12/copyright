@@ -1,0 +1,40 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Source: https://github.com/lordbasex/LordOS (drivers/mac/audio12), with the parts below
+
+Files: *
+Copyright: LordOS contributors
+License: GPL-2+
+
+Files: cs4208-mac.c cs4208-mac.h
+Copyright: 2009 Takashi Iwai <tiwai@suse.de>
+           2026 Shih-Yuan Lee <fourdollars@debian.org>
+           LordOS contributors
+License: GPL-2+
+Comment: The general shape and two functions are from Debian's linux
+ 7.3.8-1~bpo13+1, sound/hda/codecs/cirrus/cs420x.c. The MacBook8,1's pins,
+ coefficients and speaker setup are from "[PATCH v6 1/2] ALSA: hda/cs420x: Add
+ CS4208 TDM speaker fixup for MacBook8,1" of 2026-12-18, message
+ <20261218151231.8617-2-fourdollars@debian.org> of the linux-sound list,
+ Signed-off-by its author, changed by LordOS. The patch as it was sent is in
+ LordOS's repository and in upstream/ beside the source; SOURCES has its
+ SHA-256.
+
+Files: upstream/*
+Copyright: 2026 Shih-Yuan Lee <fourdollars@debian.org>
+License: GPL-2+
+
+Files: kernel-6.12/* kernel-7.3/*
+Copyright: Takashi Iwai <tiwai@suse.de> and the Linux kernel's authors
+License: GPL-2
+Comment: Unmodified, from Debian's linux 6.12.122-1 and 7.3.8-1~bpo13+1. The
+ terms of each file are in its first lines (GPL-2.0 or later).
+
+License: GPL-2+
+ This program is free software; you can redistribute it and/or modify it under
+ the terms of the GNU General Public License as published by the Free Software
+ Foundation; either version 2 of the License, or (at your option) any later
+ version. The full text of version 2 is in /usr/share/common-licenses/GPL-2.
+
+License: GPL-2
+ The full text is in /usr/share/common-licenses/GPL-2 and in COPYING beside
+ the source, /usr/src/lordos-mac-audio12-*/COPYING.

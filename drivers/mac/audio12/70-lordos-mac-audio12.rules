@@ -1,0 +1,5 @@
+# lordos-mac-audio12: loads the package's sound driver on the 12-inch MacBooks, and only there (docs/MAC-DRIVERS.md).
+# It goes with the sound controller: this file's number is lower than 80-drivers.rules', so the driver is in place when
+# the controller's own is loaded, before Debian's snd_hda_codec_cirrus or snd_hda_codec_cs420x is asked for the chip.
+# On any other computer nothing here tries to load it.
+ACTION=="add", SUBSYSTEM=="pci", ATTR{class}=="0x0403*", ATTR{[dmi/id]sys_vendor}=="Apple Inc.", ATTR{[dmi/id]product_name}=="MacBook8,1|MacBook9,1|MacBook10,1", RUN{builtin}+="kmod load snd_hda_codec_cs4208_mac"

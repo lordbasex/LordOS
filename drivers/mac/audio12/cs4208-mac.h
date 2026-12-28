@@ -127,6 +127,7 @@ static inline s16 cs4208_spk_sample(struct cs4208_spk_dsp *d, int ch, s16 in)
 static inline void cs4208_spk_frame(struct cs4208_spk_dsp *d, u32 target, bool mirror, s16 *f)
 {
 	target = min_t(u32, target, CS4208_SPK_CAP);
+	d->gain = min_t(u32, d->gain, CS4208_SPK_CAP);
 	if (d->gain < target)
 		d->gain = min_t(u32, d->gain + CS4208_SPK_RAMP, target);
 	else if (d->gain > target)
