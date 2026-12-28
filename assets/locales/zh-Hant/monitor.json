@@ -784,6 +784,7 @@
   "gpu.nv.r.libMissing": "未安裝 NVIDIA 的監控程式庫。",
   "gpu.nv.r.libBroken": "無法載入 NVIDIA 的監控程式庫。",
   "gpu.nv.r.driverNotLoaded": "NVIDIA 驅動程式未載入。",
+  "gpu.nv.r.unreachable": "NVIDIA 驅動程式已載入，但其監控無法連線到驅動程式。",
   "gpu.nv.r.mismatch": "NVIDIA 驅動程式與其程式庫的版本不同。通常重新啟動電腦即可解決。",
   "gpu.nv.r.noPermission": "NVIDIA 驅動程式拒絕存取其數值。",
   "gpu.nv.r.init": "NVIDIA 驅動程式沒有啟動監控（錯誤 {code}）。",

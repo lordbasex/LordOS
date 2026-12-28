@@ -799,6 +799,7 @@
   "gpu.nv.r.libMissing": "Hindi naka-install ang monitoring library ng NVIDIA.",
   "gpu.nv.r.libBroken": "Hindi ma-load ang monitoring library ng NVIDIA.",
   "gpu.nv.r.driverNotLoaded": "Hindi naka-load ang driver ng NVIDIA.",
+  "gpu.nv.r.unreachable": "Naka-load ang driver ng NVIDIA, pero hindi ito naabot ng monitoring nito.",
   "gpu.nv.r.mismatch": "Magkaiba ang bersyon ng driver ng NVIDIA at ng library nito. Kadalasang naaayos ito sa pag-restart ng computer.",
   "gpu.nv.r.noPermission": "Tinanggihan ng driver ng NVIDIA ang access sa mga numero nito.",
   "gpu.nv.r.init": "Hindi sinimulan ng driver ng NVIDIA ang monitoring nito (error {code}).",

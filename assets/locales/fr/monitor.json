@@ -799,6 +799,7 @@
   "gpu.nv.r.libMissing": "La bibliothèque de surveillance de NVIDIA n’est pas installée.",
   "gpu.nv.r.libBroken": "La bibliothèque de surveillance de NVIDIA n’a pas pu être chargée.",
   "gpu.nv.r.driverNotLoaded": "Le pilote NVIDIA n’est pas chargé.",
+  "gpu.nv.r.unreachable": "Le pilote NVIDIA est chargé, mais sa surveillance n’a pas pu communiquer avec lui.",
   "gpu.nv.r.mismatch": "Le pilote NVIDIA et sa bibliothèque ont des versions différentes. Redémarrer l’ordinateur règle généralement le problème.",
   "gpu.nv.r.noPermission": "Le pilote NVIDIA a refusé l’accès à ses valeurs.",
   "gpu.nv.r.init": "Le pilote NVIDIA n’a pas démarré sa surveillance (erreur {code}).",

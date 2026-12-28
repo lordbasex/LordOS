@@ -799,6 +799,7 @@
   "gpu.nv.r.libMissing": "NVIDIAs övervakningsbibliotek är inte installerat.",
   "gpu.nv.r.libBroken": "NVIDIAs övervakningsbibliotek kunde inte läsas in.",
   "gpu.nv.r.driverNotLoaded": "NVIDIAs drivrutin är inte inläst.",
+  "gpu.nv.r.unreachable": "NVIDIAs drivrutin är inläst, men dess övervakning kunde inte nå den.",
   "gpu.nv.r.mismatch": "NVIDIAs drivrutin och dess bibliotek har olika versioner. Det brukar hjälpa att starta om datorn.",
   "gpu.nv.r.noPermission": "NVIDIAs drivrutin nekade åtkomst till sina värden.",
   "gpu.nv.r.init": "NVIDIAs drivrutin startade inte sin övervakning (fel {code}).",

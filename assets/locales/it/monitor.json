@@ -799,6 +799,7 @@
   "gpu.nv.r.libMissing": "La libreria di monitoraggio di NVIDIA non è installata.",
   "gpu.nv.r.libBroken": "Impossibile caricare la libreria di monitoraggio di NVIDIA.",
   "gpu.nv.r.driverNotLoaded": "Il driver NVIDIA non è caricato.",
+  "gpu.nv.r.unreachable": "Il driver NVIDIA è caricato, ma il suo monitoraggio non è riuscito a comunicare con esso.",
   "gpu.nv.r.mismatch": "Il driver NVIDIA e la sua libreria hanno versioni diverse. Di solito basta riavviare il computer.",
   "gpu.nv.r.noPermission": "Il driver NVIDIA ha negato l’accesso ai suoi valori.",
   "gpu.nv.r.init": "Il driver NVIDIA non ha avviato il monitoraggio (errore {code}).",

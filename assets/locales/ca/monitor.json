@@ -799,6 +799,7 @@
   "gpu.nv.r.libMissing": "La biblioteca de monitoratge de NVIDIA no està instal·lada.",
   "gpu.nv.r.libBroken": "No s’ha pogut carregar la biblioteca de monitoratge de NVIDIA.",
   "gpu.nv.r.driverNotLoaded": "El controlador de NVIDIA no està carregat.",
+  "gpu.nv.r.unreachable": "El controlador de NVIDIA està carregat, però el seu monitoratge no hi ha pogut accedir.",
   "gpu.nv.r.mismatch": "El controlador de NVIDIA i la seva biblioteca són de versions diferents. Normalment es resol reiniciant l’ordinador.",
   "gpu.nv.r.noPermission": "El controlador de NVIDIA ha denegat l’accés als seus valors.",
   "gpu.nv.r.init": "El controlador de NVIDIA no ha iniciat el monitoratge (error {code}).",

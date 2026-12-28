@@ -114,6 +114,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Cloud: Google Drive is a verified provider (#693).** A person's Check This Account report on 0.8.10.4 (x86-64, rclone v1.75.2) passed its
+  10 steps, links included, so Add Account lists it with the verified ones (`assets/cloud/providers.json`, docs/CLOUD.md 19.1). As
+  with every verified provider, Add Account no longer asks which app signs in; your own app stays in the account's Advanced.
 - **Mail: Inbox Care by account, a sender's mail to the Trash, the servers and the disk space** (#449, docs/MAIL.md).
   - **Settings → Inbox Care** has a box for each account. A newsletter two accounts got was one row, with the messages of both added up and
     the name of neither; now it is a row in each account, with its own count.
@@ -456,6 +459,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   else was affected. Lines now go out in one write (`server/src/lordlog.c`), and so does the helpers' line about their
   sandbox (`server/src/sec/sandbox.c`), which was cut at 128 bytes. Test: `build/lordlog-test` with a helper writing
   beside the shell; without the change about 250 of 700 lines went to the wrong file.
+- **Monitor → GPU said that NVIDIA's driver isn't loaded when it is** (#688, an RTX 3060 on Debian's 550.163.01). It repeated the
+  answer of NVIDIA's monitoring library, although the same report showed the module loaded and driving the card. Now it says that
+  the driver is loaded but its monitoring couldn't reach it, in all 36 languages, and the copied report asks for
+  `ls -l /dev/nvidia*`. **The card's numbers still don't come:** the likely cause (the driver's device files not made yet, which
+  LordOS's sandboxed reader can't have made) and what was measured are in docs/MONITOR.md, "NVIDIA". The paper no longer says that the
+  reader never ran on NVIDIA hardware: two people ran it and got no numbers (#273, #688). Test: `server/tests/nv_report_test.mjs`.
 
 ### Documentation
 
@@ -494,6 +503,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   row says so. `assets/hwreport/snapshot.json` is rebuilt (25 reports, 153 device entries; not signed here) and
   `tests/hwreport_test.mjs` expects it. Counts: 47 physical machines, 5 virtual machines, 47 people; 27 Intel, 8 AMD and 7 NVIDIA GPUs;
   26 Intel and 6 AMD CPUs; 22 laptops and 7 desktops. The paper (en, es, pt, `docs/PAPER.md`), own-desktop, the FAQ and `docs/GPU.md` follow.
+- **Hardware catalog: a 13-inch laptop of 2011 (#694, 0.8.10.4-beta; `docs/HARDWARE-REPORT.md`).** Core i5-2557M, HD Graphics 3000
+  (`8086:0116`) composing on the GPU, a 1440×900 panel, Broadcom BCM43224 Wi-Fi; everything present works, suspend unchecked. Its report
+  file joins `web/content/hardware/reports` byte for byte, and `assets/hwreport/snapshot.json` is rebuilt (26 reports, 159 device
+  entries; not signed here). Counts: 48 physical machines and 48 people; 28 Intel GPUs, 27 Intel CPUs, 23 laptops. The paper (en, es,
+  pt, `docs/PAPER.md`), own-desktop, the FAQ and `docs/GPU.md` follow. Test: `tests/hwreport_test.mjs`.
 
 ### Added
 

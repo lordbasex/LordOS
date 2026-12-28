@@ -799,6 +799,7 @@
   "gpu.nv.r.libMissing": "NVIDIA-nın monitorinq kitabxanası quraşdırılmayıb.",
   "gpu.nv.r.libBroken": "NVIDIA-nın monitorinq kitabxanasını yükləmək mümkün olmadı.",
   "gpu.nv.r.driverNotLoaded": "NVIDIA drayveri yüklənməyib.",
+  "gpu.nv.r.unreachable": "NVIDIA drayveri yüklənib, lakin onun monitorinqi drayverə çata bilmədi.",
   "gpu.nv.r.mismatch": "NVIDIA drayveri ilə onun kitabxanasının versiyaları fərqlidir. Adətən kompüteri yenidən başlatmaq problemi həll edir.",
   "gpu.nv.r.noPermission": "NVIDIA drayveri dəyərlərinə girişi rədd etdi.",
   "gpu.nv.r.init": "NVIDIA drayveri monitorinqi başlatmadı (xəta {code}).",

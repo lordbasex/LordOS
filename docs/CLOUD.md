@@ -773,6 +773,7 @@ was really checked end to end. Today:
 | `onedrive` | maintainer test (since 0.8.8.7) with the maintainer's own account on their bare-metal machine, rclone v1.75.2: browser sign-in, both ways of using it, files opened, copied up and deleted, pause and resume, across logouts and restarts |
 | `iclouddrive` | maintainer test (since 0.8.8.7) with the maintainer's own account (without the extra end-to-end encryption), rclone v1.75.2: password and device code, files listed, opened, copied up and deleted. Known limit: the code is asked again after each start of rclone (rclone issues 9658 and 9966); see 19.5 |
 | `protondrive` | issue #216 (since 0.8.9.5): a person's Check This Account report on 0.8.9.4 (x86_64), rclone v1.75.2, 8 passed and none failed; Free Up Space skipped (`kept`: the account was in sync with this computer, so nothing to free) and the link step skipped (`noLinks`: the backend has no public links), both right for it |
+| `drive` | issue #693 (since 0.8.10.5): a person's Check This Account report on 0.8.10.4 (x86_64), rclone v1.75.2, signed in with rclone's own app, 10 of 10 steps passed, links included. Bringing 1 MiB back took 34 s in that report; the cause isn't known. Being verified, Add Account no longer asks which app signs in; one's own stays in the account's **Advanced** (19.2) |
 
 `server/tests/cloud_providers_check.sh <build> <rclone> [webdav] [sftp] [s3]` runs Check This Account's steps through
 `build/cloud-harness` (the same `src/cloud`), with the files checked on the server's side too: 40/40 on VM 116 with rclone

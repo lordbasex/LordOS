@@ -799,6 +799,7 @@
   "gpu.nv.r.libMissing": "NVIDIAs Überwachungsbibliothek ist nicht installiert.",
   "gpu.nv.r.libBroken": "NVIDIAs Überwachungsbibliothek konnte nicht geladen werden.",
   "gpu.nv.r.driverNotLoaded": "NVIDIAs Treiber ist nicht geladen.",
+  "gpu.nv.r.unreachable": "NVIDIAs Treiber ist geladen, aber seine Überwachung konnte ihn nicht erreichen.",
   "gpu.nv.r.mismatch": "NVIDIAs Treiber und seine Bibliothek haben unterschiedliche Versionen. Ein Neustart des Computers behebt das meist.",
   "gpu.nv.r.noPermission": "NVIDIAs Treiber hat den Zugriff auf seine Werte verweigert.",
   "gpu.nv.r.init": "NVIDIAs Treiber hat seine Überwachung nicht gestartet (Fehler {code}).",

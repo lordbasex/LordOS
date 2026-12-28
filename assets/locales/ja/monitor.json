@@ -784,6 +784,7 @@
   "gpu.nv.r.libMissing": "NVIDIA の監視ライブラリがインストールされていません。",
   "gpu.nv.r.libBroken": "NVIDIA の監視ライブラリを読み込めませんでした。",
   "gpu.nv.r.driverNotLoaded": "NVIDIA のドライバーが読み込まれていません。",
+  "gpu.nv.r.unreachable": "NVIDIA のドライバーは読み込まれていますが、監視機能がドライバーに接続できませんでした。",
   "gpu.nv.r.mismatch": "NVIDIA のドライバーとライブラリのバージョンが異なります。通常はコンピューターを再起動すると直ります。",
   "gpu.nv.r.noPermission": "NVIDIA のドライバーが値へのアクセスを拒否しました。",
   "gpu.nv.r.init": "NVIDIA のドライバーが監視を開始しませんでした (エラー {code})。",

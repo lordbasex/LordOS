@@ -38,7 +38,13 @@ eq('hostile driver name', nvFailure(diag('noDriver', { pci: [{ ...pci[0], driver
 eq('lib', nvFailure(diag('libMissing')).key, 'monitor.gpu.nv.r.libMissing');
 eq('dlopen', nvFailure(diag('dlopen')).key, 'monitor.gpu.nv.r.libBroken');
 eq('symbol', nvFailure(diag('symbol', { detail: 1 })).key, 'monitor.gpu.nv.r.libBroken');
-eq('init 9', nvFailure(diag('init', { detail: 9 })).key, 'monitor.gpu.nv.r.driverNotLoaded');
+// "driver not loaded" with the module loaded and driving the card (GitHub #688): it isn't said to be missing
+eq('init 9, module loaded', nvFailure(diag('init', { detail: 9 })), { state: 'init', key: 'monitor.gpu.nv.r.unreachable', params: {}, partial: false });
+eq('count 9, module loaded', nvFailure(diag('count', { detail: 9 })).key, 'monitor.gpu.nv.r.unreachable');
+eq('init 9, no module', nvFailure(diag('init', { detail: 9, driverVersion: null })).key, 'monitor.gpu.nv.r.driverNotLoaded');
+eq('init 9, a hostile version', nvFailure(diag('init', { detail: 9, driverVersion: 'x' })).key, 'monitor.gpu.nv.r.driverNotLoaded');
+eq('init 9, the card on nouveau', nvFailure(diag('init', { detail: 9, pci: [nouveau] })).key, 'monitor.gpu.nv.r.driverNotLoaded');
+eq('init 9, no card', nvFailure(diag('init', { detail: 9, pci: null })).key, 'monitor.gpu.nv.r.driverNotLoaded');
 eq('init 18', nvFailure(diag('init', { detail: 18 })).key, 'monitor.gpu.nv.r.mismatch');
 eq('count 4', nvFailure(diag('count', { detail: 4 })).key, 'monitor.gpu.nv.r.noPermission');
 eq('init 999', nvFailure(diag('init', { detail: 999 })), { state: 'init', key: 'monitor.gpu.nv.r.init', params: { code: '999' }, partial: false });
@@ -57,6 +63,7 @@ for (const s of [...NV_STATES, 'x']) for (const det of [null, 4, 9, 18, 1]) {
   const f = nvFailure(diag(s, { detail: det }));
   if (f) keys.add(f.key);
 }
+keys.add(nvFailure(diag('init', { detail: 9, driverVersion: null })).key);
 keys.add(nvFailure(diag('noDriver', { pci: [{ ...pci[0], driver: 'vfio-pci' }] })).key);
 const langs = fs.readdirSync(path.join(root, 'assets/locales')).filter((d) => fs.existsSync(path.join(root, 'assets/locales', d, 'monitor.json')));
 for (const l of langs) {
@@ -82,6 +89,13 @@ for (const line of [
   'Refused ioctl requests: 0xc0104629 (type 0x46, nr 0x29), 0x00005401 (type 0x54, nr 0x01)',
   'Please open an issue and paste this report: https://github.com/lordbasex/LordOS/issues/new?template=gpu-report.yml',
 ]) yes(`report has: ${line}`, text.split('\n').includes(line));
+// GitHub #688's report: init 9 with the module loaded asks for the device files, which the report can't see
+const NODES = 'Note: the nvidia module is loaded and drives the card, so its device files may be missing: please add the output of "ls -l /dev/nvidia*"';
+const r688 = (more) => nvReportText({ diag: diag('init', { detail: 9, driverVersion: '550.163.01', pci: [{ slot: '0000:10:00.0', id: '10de:2487', class: '030000', driver: 'nvidia', name: 'GA104 [GeForce RTX 3060]' }], ...more }) }, who).split('\n');
+yes('#688: the state line', r688().includes('Helper state: init (nvmlReturn 9 NVML_ERROR_DRIVER_NOT_LOADED) - nvmlInit failed'));
+yes('#688: asks for the device files', r688().includes(NODES));
+eq('#688: not without the module', r688({ driverVersion: null }).includes(NODES), false);
+eq('#688: not for another error', r688({ detail: 18 }).includes(NODES), false);
 yes('killed', nvReportText({ diag: diag('killed', { detail: 31 }) }).includes('Helper state: killed (signal 31 SIGSYS) - killed by the sandbox (SIGSYS)'));
 yes('symbol', nvReportText({ diag: diag('symbol', { detail: 1 }) }).includes('Helper state: symbol (nvmlInit_v2)'));
 yes('no driver version', nvReportText({ diag: diag('noDriver', { driverVersion: null }) }).includes('NVIDIA driver (/sys/module/nvidia/version): not readable'));

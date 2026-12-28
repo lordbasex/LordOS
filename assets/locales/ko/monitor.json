@@ -784,6 +784,7 @@
   "gpu.nv.r.libMissing": "NVIDIA 모니터링 라이브러리가 설치되어 있지 않습니다.",
   "gpu.nv.r.libBroken": "NVIDIA 모니터링 라이브러리를 로드할 수 없습니다.",
   "gpu.nv.r.driverNotLoaded": "NVIDIA 드라이버가 로드되지 않았습니다.",
+  "gpu.nv.r.unreachable": "NVIDIA 드라이버가 로드되어 있지만 모니터링이 드라이버에 연결하지 못했습니다.",
   "gpu.nv.r.mismatch": "NVIDIA 드라이버와 라이브러리의 버전이 다릅니다. 보통 컴퓨터를 다시 시작하면 해결됩니다.",
   "gpu.nv.r.noPermission": "NVIDIA 드라이버가 값에 대한 접근을 거부했습니다.",
   "gpu.nv.r.init": "NVIDIA 드라이버가 모니터링을 시작하지 않았습니다(오류 {code}).",

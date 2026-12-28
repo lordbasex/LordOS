@@ -265,12 +265,12 @@ eq('versions: two or six parts, an empty part, another suffix', ['0.8', '0.8.9.6
 const ACCEPTED = [[105, 'asus-k72f'], [129, 'hp-elitebook-840-g6'], [135, 'teclast-x98pro'], [136, 'apple-macbookpro11-4'], [137, 'hampoo-p02bd6'],
   [155, 'apple-macbookpro12-1'], [156, 'asus-rog-strix-x570-e'], [212, 'asus-k72f'], [221, 'asus-f1a55-m-lx'], [224, 'gigabyte-b760m-c'], [230, 'asus-k72f'],
   [245, 'acer-aspire-r3-131t'], [249, 'huawei-crefg-xx'], [272, 'dell-inspiron-15-3511'], [343, 'zebronics-g41'], [351, 'hampoo-d2d3-vi8a1'], [366, 'innotek-virtualbox'], [406, 'asus-zenbook-ux434fac'], [415, 'asus-m3n78-em'],
-  [42, 'dell-latitude-7480'], [487, 'asus-k53sv'], [559, 'futopia-nu14u8'], [658, 'tuxedo-infinitybook-pro-gen10']];
+  [42, 'dell-latitude-7480'], [487, 'asus-k53sv'], [559, 'futopia-nu14u8'], [658, 'tuxedo-infinitybook-pro-gen10'], [694, 'apple-macbookair4-2']];
 eq('the accepted reports', entries.map((e) => [e.file, e.report.source, e.issue]),
   [...ACCEPTED.map(([n, slug]) => [`community-${n}-${slug}.json`, 'community', n]), ['reference-pi5-16gb.json', 'reference', null], ['reference-vm116.json', 'reference', null]]);
 const snap = buildSnapshot(entries);
 eq('the snapshot shipped is the one the reports give', fs.readFileSync(SNAPSHOT_FILE, 'utf8'), snapshotText(snap));
-eq('snapshot header', [snap.format, snap.version, snap.generated, snap.reports], ['lordos-hwsnapshot', 1, '2026-12-25', 25]);
+eq('snapshot header', [snap.format, snap.version, snap.generated, snap.reports], ['lordos-hwsnapshot', 1, '2026-12-27', 26]);
 ok('snapshot entries add up', snap.devices.every((d) => d.works + d.limits + d.no === d.reports && d.references <= d.reports && /^\d+\.\d+\.\d+(\.\d+)?$/.test(d.lordos)));
 ok('the snapshot is deterministic', snapshotText(buildSnapshot(readReports(REPORTS_DIR, schema))) === snapshotText(snap));
 eq('the virtio GPU is "works with limits" on VM 116', snap.devices.find((d) => d.key === 'pci:1af4:1050'), { key: 'pci:1af4:1050', component: 'gpu', name: 'Red Hat, Inc. Virtio 1.0 GPU', lordos: '0.8.5', works: 0, limits: 1, no: 0, reports: 1, references: 1 });
@@ -279,13 +279,14 @@ eq('#249: Iris Xe on Raptor Lake-P works on 0.8.9.6', snap.devices.filter((d) =>
 eq('#343: the G41 graphics, made on 0.8.9.6.3-beta, are filed under 0.8.9.6 for the old readers', snap.devices.filter((d) => d.key === 'pci:8086:2e32').map((d) => [d.component, d.lordos, d.works, d.reports, d.references]), [['gpu', '0.8.9.6', 1, 1, 0]]);
 eq('#272: Iris Xe on Tiger Lake-LP works on 0.8.9', snap.devices.filter((d) => d.key === 'pci:8086:9a49'), [{ key: 'pci:8086:9a49', component: 'gpu', name: 'Intel Corporation TigerLake-LP GT2 [Iris Xe Graphics]', lordos: '0.8.9', works: 1, limits: 0, no: 0, reports: 1, references: 0 }]);
 // 0.8.10.3: #487 (Sandy Bridge HD 3000), #415 (GeForce 8300 chipset graphics on nouveau, live) and #366 (VirtualBox's VMSVGA, composed on the CPU)
-eq('#487: HD 3000 on Sandy Bridge works on 0.8.10.1', snap.devices.filter((d) => d.key === 'pci:8086:0116').map((d) => [d.component, d.lordos, d.works, d.limits, d.reports]), [['gpu', '0.8.10.1', 1, 0, 1]]);
+eq('#487: HD 3000 on Sandy Bridge works on 0.8.10.1', snap.devices.filter((d) => d.key === 'pci:8086:0116' && d.lordos === '0.8.10.1').map((d) => [d.component, d.lordos, d.works, d.limits, d.reports]), [['gpu', '0.8.10.1', 1, 0, 1]]);
 eq('#415: the GeForce 8300 on nouveau works on 0.8.9', snap.devices.filter((d) => d.key === 'pci:10de:0848').map((d) => [d.component, d.lordos, d.works, d.limits, d.reports]), [['gpu', '0.8.9', 1, 0, 1]]);
 eq('#366: VirtualBox VMSVGA is "works with limits" on 0.8.10', snap.devices.filter((d) => d.key === 'pci:15ad:0405').map((d) => [d.component, d.lordos, d.works, d.limits, d.reports, d.references]), [['gpu', '0.8.10', 0, 1, 1, 0]]);
 // 0.8.10.6: #658 and #559 (the first AMD integrated graphics) and #406 (a rotated display, composed on the CPU)
 eq('#658: the Radeon 890M works on 0.8.10.4', snap.devices.filter((d) => d.key === 'pci:1002:150e').map((d) => [d.component, d.lordos, d.works, d.limits, d.reports]), [['gpu', '0.8.10.4', 1, 0, 1]]);
 eq('#559: Lucienne works on 0.8.10.1', snap.devices.filter((d) => d.key === 'pci:1002:164c').map((d) => [d.component, d.lordos, d.works, d.limits, d.reports]), [['gpu', '0.8.10.1', 1, 0, 1]]);
 eq('#406: Comet Lake UHD is "works with limits" on 0.8.10.1', snap.devices.filter((d) => d.key === 'pci:8086:9b41').map((d) => [d.component, d.lordos, d.works, d.limits, d.reports]), [['gpu', '0.8.10.1', 0, 1, 1]]);
+eq('#694: a second HD 3000, on 0.8.10.4', snap.devices.filter((d) => d.key === 'pci:8086:0116').map((d) => [d.component, d.lordos, d.works, d.limits, d.reports]), [['gpu', '0.8.10.1', 1, 0, 1], ['gpu', '0.8.10.4', 1, 0, 1]]);
 eq('one machine reported on three versions keeps one row per version', snap.devices.filter((d) => d.key === 'machine:ASUSTeK Computer Inc.|K72F' && d.component === 'display').map((d) => [d.lordos, d.works, d.reports]), [['0.8.8.7', 1, 1], ['0.8.9.2', 1, 1], ['0.8.9.5', 1, 1]]);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hwreport-test-'));
 try {
@@ -305,7 +306,7 @@ eq('#343: the catalogue shows its full version', model.machines.find((m) => m.is
 eq('the page model', model.machines.map((m) => [m.name, m.kind, m.source, m.perf.map((p) => p.cat)]),
   [['QEMU Standard PC (Q35 + ICH9, 2009)', 'vm', 'reference', ['cpu', 'memory', 'gpu', 'storage']], ['Raspberry Pi 5 Model B Rev 1.1', 'board', 'reference', ['cpu', 'memory', 'gpu', 'storage']],
     ['Acer Aspire R3-131T', 'laptop', 'community', ['cpu', 'memory', 'gpu']],
-    ['Apple Inc. MacBookPro11,4', 'laptop', 'community', []], ['Apple Inc. MacBookPro12,1', 'laptop', 'community', []],
+    ['Apple Inc. MacBookAir4,2', 'laptop', 'community', []], ['Apple Inc. MacBookPro11,4', 'laptop', 'community', []], ['Apple Inc. MacBookPro12,1', 'laptop', 'community', []],
     ['ASUSTeK Computer Inc. K53SV', 'laptop', 'community', []],
     ['ASUSTeK Computer Inc. K72F', 'laptop', 'community', []], ['ASUSTeK Computer Inc. K72F', 'laptop', 'community', []], ['ASUSTeK Computer Inc. K72F', 'laptop', 'community', []],
     ['ASUSTeK COMPUTER INC. ZenBook UX434FAC_UX434FA', 'laptop', 'community', []],

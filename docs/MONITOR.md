@@ -871,7 +871,7 @@ fake trees and malformed files (link speeds, topology, information, argv), the c
 sandboxed `lord-nvgpu` (below, "NVIDIA"), which `mon.c` splices into the sample as `"nv"`. `gpumodel.js` merges each
 entry into the card with the same PCI slot (only where sysfs has nothing) and its processes into the rows by pid,
 checking every number's range again (`mergeNv`, `nvEngines`, `nvSlot`; `gpu_model_test.mjs` with canned and hostile
-values). Without the helper there is no `"nv"` and nothing changes. Not tested on NVIDIA hardware yet.
+values). Without the helper there is no `"nv"` and nothing changes. No report yet shows it giving numbers on NVIDIA hardware (#273 and #688 got none).
 
 **Screenshots** with made-up data: `server/tests/gpu_headless.sh OUT [theme] [language] [WxH] [dark|light]` (the scene
 in `tests/gpu_scene/`).
@@ -947,9 +947,29 @@ on 2026-11-24; AGENTS.md, `lord-nvgpu`). `lord-server` never links or loads NVML
   "nouveau (free driver)" (`monitor.gpu.freeDriver`) with Mesa's version; its readings come from DRM and hwmon like
   any other card's. A card on another driver (`vfio-pci`, lent to a machine) or on none still gets the card, naming
   that driver first.
+- **"Driver not loaded" with the driver loaded (GitHub #688).** An RTX 3060 on Debian's 550.163.01 reported `init` with
+  9 (`NVML_ERROR_DRIVER_NOT_LOADED`) while sysfs showed the module loaded and driving the card, and Monitor said
+  "NVIDIA's driver isn't loaded". Now, when `nvDiag` has a `driverVersion` and a card bound to `nvidia`, it says that the
+  driver is loaded but its monitoring couldn't reach it (`monitor.gpu.nv.r.unreachable`), and the report asks for
+  `ls -l /dev/nvidia*`. Nothing was changed in the helper, so the numbers still don't come.
+  - **Measured** (2026-12-28, Debian's `libnvidia-ml.so.550.163.01` in a container with a made-up `/proc/driver/nvidia`, no
+    NVIDIA card): without `/dev/nvidiactl`, `nvmlInit_v2` tries `mknod`, runs `/usr/bin/nvidia-modprobe -c=255`, tries
+    to open the node and returns 9; with a node it may not open it returns 4, and with one that isn't the driver's, 17.
+  - **Debian 13's packages** (550.163.01: `nvidia-driver` and every NVIDIA and GLX package it depends on or recommends, their
+    files and scripts read): none has a udev rule or a boot step that makes `/dev/nvidia*`, but `nvidia-persistenced`'s
+    service may, and it is only recommended (the Store installs no Recommends). `nvidia-modprobe`, a dependency, is setuid root
+    for that, and NVIDIA's libraries run it when a node is missing.
+  - **Inferred, not confirmed on NVIDIA hardware:** the reporter's nodes didn't exist yet, and `lord-nvgpu` can't have them
+    made, because it sets `no_new_privs` before `nvmlInit` and the kernel then ignores `nvidia-modprobe`'s setuid bit. Any
+    NVIDIA program run before without `no_new_privs` (a game, or `nvidia-modprobe -c 0 -c 255` in Terminal) should leave them made,
+    and then the helper should work. If lord-server composes with NVIDIA's own OpenGL ES, its library would have made them too, and
+    the cause is another: the report doesn't say how that desktop was composed.
+  - **Not changed, for the maintainer to decide:** letting the helper's `nvmlInit` run `nvidia-modprobe` as root, or making
+    the nodes at boot, is a new use of root.
 - **"Couldn't read NVIDIA data" (0.8.9.6.1).** When `nvDiag` says the helper failed and there is no `nv`,
   Monitor → GPU shows a card above the GPU's header (`apps/monitor/nvreport.js`'s `nvFailure`): the reason in plain
-  words (another driver in use, no driver, the library missing or unusable, the driver not loaded, a version mismatch
+  words (another driver in use, no driver, the library missing or unusable, the driver not loaded, or loaded but out of
+  reach (#688), a version mismatch
   that a restart fixes, access refused, NVML's error number, no card, the sandbox couldn't start, the sandbox stopped
   the reader, it stopped, it didn't answer, it couldn't start) and **Copy report**. With data but refusals counted, a
   shorter line says some readings were blocked, with the same button. The report (`nvReportText`, in English like

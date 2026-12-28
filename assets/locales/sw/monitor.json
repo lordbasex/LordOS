@@ -799,6 +799,7 @@
   "gpu.nv.r.libMissing": "Maktaba ya ufuatiliaji ya NVIDIA haijasakinishwa.",
   "gpu.nv.r.libBroken": "Imeshindwa kupakia maktaba ya ufuatiliaji ya NVIDIA.",
   "gpu.nv.r.driverNotLoaded": "Kiendeshi cha NVIDIA hakijapakiwa.",
+  "gpu.nv.r.unreachable": "Kiendeshi cha NVIDIA kimepakiwa, lakini ufuatiliaji wake haukuweza kukifikia.",
   "gpu.nv.r.mismatch": "Kiendeshi cha NVIDIA na maktaba yake vina matoleo tofauti. Kuwasha upya kompyuta kwa kawaida hurekebisha hili.",
   "gpu.nv.r.noPermission": "Kiendeshi cha NVIDIA kimekataa ufikiaji wa thamani zake.",
   "gpu.nv.r.init": "Kiendeshi cha NVIDIA hakikuanzisha ufuatiliaji wake (hitilafu {code}).",

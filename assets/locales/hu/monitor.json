@@ -799,6 +799,7 @@
   "gpu.nv.r.libMissing": "Az NVIDIA felügyeleti könyvtára nincs telepítve.",
   "gpu.nv.r.libBroken": "Az NVIDIA felügyeleti könyvtárát nem sikerült betölteni.",
   "gpu.nv.r.driverNotLoaded": "Az NVIDIA illesztőprogramja nincs betöltve.",
+  "gpu.nv.r.unreachable": "Az NVIDIA illesztőprogramja be van töltve, de a felügyelete nem érte el.",
   "gpu.nv.r.mismatch": "Az NVIDIA illesztőprogramja és a könyvtára eltérő verziójú. A számítógép újraindítása általában megoldja.",
   "gpu.nv.r.noPermission": "Az NVIDIA illesztőprogramja megtagadta a hozzáférést az értékeihez.",
   "gpu.nv.r.init": "Az NVIDIA illesztőprogramja nem indította el a felügyeletet (hiba: {code}).",

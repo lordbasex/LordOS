@@ -799,6 +799,7 @@
   "gpu.nv.r.libMissing": "کتابخانهٔ پایش NVIDIA نصب نشده است.",
   "gpu.nv.r.libBroken": "بارگذاری کتابخانهٔ پایش NVIDIA ممکن نشد.",
   "gpu.nv.r.driverNotLoaded": "درایور NVIDIA بارگذاری نشده است.",
+  "gpu.nv.r.unreachable": "درایور NVIDIA بارگذاری شده است، اما پایش آن نتوانست به درایور دسترسی پیدا کند.",
   "gpu.nv.r.mismatch": "نسخهٔ درایور NVIDIA با نسخهٔ کتابخانهٔ آن فرق دارد. معمولاً راه‌اندازی دوبارهٔ رایانه مشکل را حل می‌کند.",
   "gpu.nv.r.noPermission": "درایور NVIDIA دسترسی به مقادیرش را رد کرد.",
   "gpu.nv.r.init": "درایور NVIDIA پایش خود را آغاز نکرد (خطای {code}).",
