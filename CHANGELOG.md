@@ -114,6 +114,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Cloud: Google Drive is a verified provider (#693).** A person's Check This Account report on 0.8.10.4 (x86-64, rclone v1.75.2) passed its
+  10 steps, links included, so Add Account lists it with the verified ones (`assets/cloud/providers.json`, docs/CLOUD.md 19.1). As
+  with every verified provider, Add Account no longer asks which app signs in; your own app stays in the account's Advanced.
 - **Mail: Inbox Care by account, a sender's mail to the Trash, the servers and the disk space** (#449, docs/MAIL.md).
   - **Settings → Inbox Care** has a box for each account. A newsletter two accounts got was one row, with the messages of both added up and
     the name of neither; now it is a row in each account, with its own count.

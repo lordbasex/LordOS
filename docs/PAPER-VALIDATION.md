@@ -372,6 +372,7 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 2.4 | The Control Center's Wi-Fi tile switches Wi-Fi through the existing closed `net-up`/`net-down` actions and shows the connected network's name, read without root from nl80211 (#192) | Test (`net-test wireless`: `net_ssid_text`; `menubar_model_test.mjs`: `wifiTile`, `wifiTileView`); strace shows the unprivileged `GET_INTERFACE` answered | Not yet on hardware: no connected network was read, the switch not pressed |
 | 5.1 | A paused Cloud account sends nothing to its provider: no mount retries, check listing, quota call, background listing or change polling (#194) | Test (`cloud-test` `t_pause`: `cloud_bring_up_ok` and the `vfs/poll-interval` call) | Not yet with a real Google account or a packet capture |
 | 5.1 | The package installs `assets/cloud/providers.json`, so verified providers read verified (#195) | Test (`cloud_model_test.mjs`: mkdeb.sh installs `assets/cloud`, the fallback) | Not yet in a built .deb |
+| 5.1 | (2026-12-28, in development) Google Drive verified from a person's report (#693) | `assets/cloud/providers.json` (its evidence), `docs/CLOUD.md` §19.1; Test (`cloud_model_test.mjs`: it is listed and names the issue) | Reported by a user; not repeated by a test |
 
 ## 0.8.10.4: fixes, with no new images (the paper's edition of 2026-12-24)
 

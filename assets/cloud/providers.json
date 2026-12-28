@@ -40,6 +40,11 @@
       "since": "0.8.9.5",
       "date": "2026-11-21",
       "evidence": "issue #216: a person's Check This Account report, LordOS 0.8.9.4 x86_64, rclone v1.75.2: 8 of 10 steps passed, none failed; Free Up Space skipped because that account was in sync with this computer (kept, nothing to free) and the link step skipped because the backend has no public links (noLinks), both right for it"
+    },
+    "drive": {
+      "since": "0.8.10.5",
+      "date": "2026-12-28",
+      "evidence": "issue #693: a person's Check This Account report, LordOS 0.8.10.4 x86_64, rclone v1.75.2, signed in with rclone's own app: 10 of 10 steps passed, links included"
     }
   }
 }

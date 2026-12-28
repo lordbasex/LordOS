@@ -367,9 +367,10 @@ eq('labels', M.statusGlyph({ st: 'kept' }).key, 'cloud.status.kept');
   const v = Object.entries(data.verified || {});
   eq('verified: only tested kinds, each with since, date and evidence', v.every(([k, e]) => /^[a-z0-9]+$/.test(k) && /^\d+\.\d+\.\d+(\.\d+)?$/.test(e.since) && /^\d{4}-\d{2}-\d{2}$/.test(e.date)
     && /^(maintainer test: .{20,}|issue #\d+)/.test(e.evidence)), true);
-  eq('verified today (#80, #81, #216: issue reports; onedrive, iclouddrive: the maintainer\'s own accounts)', v.map(([k]) => k).sort(), ['filen', 'iclouddrive', 'mega', 'onedrive', 'protondrive', 's3', 'sftp', 'webdav']);
+  eq('verified today (#80, #81, #216, #693: issue reports; onedrive, iclouddrive: the maintainer\'s own accounts)', v.map(([k]) => k).sort(), ['drive', 'filen', 'iclouddrive', 'mega', 'onedrive', 'protondrive', 's3', 'sftp', 'webdav']);
   eq('Google Photos stays not verified (#217: it works only in part)', 'gphotos' in (data.verified || {}), false);
   eq('#80 #81 evidence names the issue', [data.verified.mega.evidence.startsWith('issue #80'), data.verified.filen.evidence.startsWith('issue #81')], [true, true]);
+  eq('#693: Google Drive, verified and named', [data.verified.drive.evidence.startsWith('issue #693'), M.isVerified('drive', data)], [true, true]);
   eq('#195: filen confirmed again on 0.8.9', data.verified.filen.evidence.includes('issue #195'), true);
   // #195: the package carries the file lord-server reads (0.8.9's left it out: every provider read "not verified")
   const mkdeb = fs.readFileSync(path.join(root, 'tools/iso/mkdeb.sh'), 'utf8');
@@ -379,14 +380,14 @@ eq('labels', M.statusGlyph({ st: 'kept' }).key, 'cloud.status.kept');
   eq('#195: no verified from lord-server: the bundled file decides', M.splitProviders([filen], data).verified.length, 1);
   eq('#195: lord-server\'s false still wins', M.splitProviders([{ ...filen, verified: false }], data).verified.length, 0);
   const P = (kind, label, group) => ({ kind, label, group, hint: '', fields: [] });
-  const list = [P('drive', 'Drive', 'oauth'), P('dropbox', 'Dropbox', 'oauth'), P('webdav', 'WebDAV', 'server'), P('sftp', 'SFTP', 'server'), P('smb', 'SMB', 'server'),
+  const list = [P('box', 'Box', 'oauth'), P('dropbox', 'Dropbox', 'oauth'), P('webdav', 'WebDAV', 'server'), P('sftp', 'SFTP', 'server'), P('smb', 'SMB', 'server'),
     P('s3', 'S3', 'object'), P('b2', 'Backblaze B2', 'object'), P('crypt', 'Encrypted folder', 'crypt')];
   const sp = M.splitProviders(list, data);
   eq('verified first, by kind', sp.verified.map((g) => [g.group, g.items.map((p) => p.kind)]), [['server', ['webdav', 'sftp']], ['object', ['s3']]]);
-  eq('the rest not verified, all of them, closed', [sp.unverified.flatMap((g) => g.items.map((p) => p.kind)), sp.unverifiedCount, sp.open], [['drive', 'dropbox', 'smb', 'b2', 'crypt'], 5, false]);
+  eq('the rest not verified, all of them, closed', [sp.unverified.flatMap((g) => g.items.map((p) => p.kind)), sp.unverifiedCount, sp.open], [['box', 'dropbox', 'smb', 'b2', 'crypt'], 5, false]);
   eq('search opens Not verified yet when it matches', [M.splitProviders(list, data, 'drop').open, M.splitProviders(list, data, 'dav').open, M.splitProviders(list, data, '', [], true).open], [true, false, true]);
   eq('search looks in both', M.splitProviders(list, data, 's').verified.length > 0 && M.splitProviders(list, data, 's').unverifiedCount > 0, true);
-  eq('own app offered: OAuth not verified only', [M.ownAppOffered(list[0], data), M.ownAppOffered(list[2], data), M.ownAppOffered(list[0], { verified: { drive: {} } }), M.ownAppOffered(null, data)], [true, false, false, false]);
+  eq('own app offered: OAuth not verified only', [M.ownAppOffered(list[0], data), M.ownAppOffered(list[2], data), M.ownAppOffered(list[0], { verified: { box: {} } }), M.ownAppOffered(null, data)], [true, false, false, false]);
   eq('rclone pages', ['drive', 'gcs', 'nextcloud', 'b2', 'x y'].map(M.rcloneDocsUrl), ['https://rclone.org/drive/', 'https://rclone.org/googlecloudstorage/', 'https://rclone.org/webdav/', 'https://rclone.org/b2/', 'https://rclone.org/overview/']);
   eq('redirect', M.OAUTH_REDIRECT, 'http://127.0.0.1:53682/');
 }
