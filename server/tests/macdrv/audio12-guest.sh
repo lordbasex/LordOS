@@ -49,7 +49,8 @@ before | pc | other-before | other)
         not "ours is still not loaded" loaded $M
         aplay -q -d 1 -D hw:0,0 -f S16_LE -r 48000 -c 2 /dev/zero
         sort $F/log | grep -v -E 'f09|DMA' > /root/verbs-$K-$PH; wc -l < /root/verbs-$K-$PH
-        [ $PH = other-before ] || [ ! -e /root/verbs-$K-other-before ] || is "the chip gets the same verbs as without the package" cmp /root/verbs-$K-other-before /root/verbs-$K-other
+        # on 7.3 the comparison is made after the package has been removed
+        [ ! -e /root/verbs-$K-other-before ] || [ ! -e /root/verbs-$K-other ] || is "the chip gets the same verbs as without the package" cmp /root/verbs-$K-other-before /root/verbs-$K-other
         ;;
     esac
     [ $PH != before ] || find /lib/modules/$K -name '*.ko*' -exec sha256sum {} + | sort > /root/before
@@ -231,6 +232,29 @@ W
     echo "-- turning off while it plays"
     card_on; do_ clear; /data/attack 0 play 60 > /dev/null 2>&1 & sleep 2; is "playing" amp 1
     ;;
+control)
+    # does the referee see a bad driver? The same source with one protection taken out each time
+    cp -r /usr/src/$P-* /tmp/c && cd /tmp/c && cp kernel-${K%.*}/*.h . && cp cs4208-mac.c good.c
+    for m in cut sleep end; do
+        case $m in
+        cut) x='/cs4208_spk_frame(&spec->dsp/d; /for (i = 0; i < n .* sizeof(frames/d' w="a sample of" ;;
+        sleep) x='s/^\t\.suspend = cs_suspend,$//' w="stream changed" ;;	# the core takes the stream away before the chip sleeps
+        end) x='/^static int cs_spk_cleanup/,/^}/s/cs_amp_stream(codec, false);//; /^static int cs_spk_close/,/^}/s/cs_amp_stream(codec, false);//' w="stream changed" ;;
+        esac
+        sed "$x" good.c > cs4208-mac.c; rm -f *.ko *.o
+        cmp -s good.c cs4208-mac.c && bad "$m: nothing was taken out"
+        make -C /lib/modules/$K/build M=/tmp/c modules > /tmp/o 2>&1 || { grep -A3 error /tmp/o | head; bad "$m: it doesn't build"; }
+        card_off; fake ssid=0x106b6400; modprobe snd_hda_codec_generic; insmod ./snd-hda-codec-cs4208-mac.ko
+        modprobe snd_hda_intel; sleep 3
+        [ $m != sleep ] || echo 1 > /sys/module/snd_hda_intel/parameters/power_save
+        /data/attack 0 play 2 > /dev/null 2>&1 &
+        sleep 1; [ $m != sleep ] || { echo devices > /sys/power/pm_test; echo freeze > /sys/power/state; }
+        wait; sleep 1
+        echo "$m: $(st violations) violations, first: $(st first)"
+        is "without its \"$m\" protection the referee catches it" sh -c "[ $(st violations) -gt 0 ] && sed -n 's/^first=//p' $F/state | grep -q '$w'"
+        card_off; rmmod fakecs4208
+    done
+    ;;
 desktop)
     # PipeWire and WirePlumber on the driver itself, as a desktop has them
     if [ ! -e /usr/bin/wireplumber ]; then
@@ -273,9 +297,10 @@ desktop)
     is "headphones in: the output changes to them" sh -c "echo '$(def)' | grep -q lordos-macbook12-headphones"; is "amplifiers off" amp 0
     wait $!; do_ unplug; sleep 2
     is "headphones out: back to the speakers" sh -c "echo '$(def)' | grep -q lordos-macbook12-speakers"
-    wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.3; sleep 2; v=$(amixer -c0 cget name="Internal Speaker Playback Volume" | tail -1)
-    pkill wireplumber; sleep 1; wireplumber > /tmp/wp 2>&1 & sleep 5
-    is "a volume the person chose comes back" [ "$v" = "$(amixer -c0 cget name="Internal Speaker Playback Volume" | tail -1)" ]
+    wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.3; sleep 2; v=$(amixer -c0 cget name="Internal Speaker Playback Volume" | grep -o ": values=.*")
+    pkill wireplumber; sleep 1; amixer -q -c0 cset name="Internal Speaker Playback Volume" 5
+    wireplumber > /tmp/wp 2>&1 & sleep 5
+    is "a volume the person chose comes back, not the first one ($v)" [ "$v" != ": values=40" -a "$v" = "$(amixer -c0 cget name="Internal Speaker Playback Volume" | grep -o ": values=.*")" ]
     echo "$v"; pkill wireplumber; pkill pipewire
     # and without our files the driver alone holds the cap
     ;;
