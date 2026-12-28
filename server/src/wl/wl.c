@@ -230,6 +230,10 @@ struct Surf {
     int cursor_hx, cursor_hy, p_hx, p_hy;   /* cursor role: hotspot */
     int dnd_x, dnd_y, p_dnd_x, p_dnd_y;     /* drag icon role: where it goes from the pointer (attach and offset add up) */
     unsigned hole_sig;          /* GPU path: shape of the hole the UI left last time */
+    unsigned lay_gen;           /* the layer its hole was painted in (lay.gen), and where in that display's pixels */
+    Rect lay_px;
+    float lay_x, lay_y;         /* where the window was when that layer was last shown (logical), and its hole then */
+    Rect lay_at;
     unsigned fs_sig;            /* CPU path: its shape when the fullscreen copy last drew it (blit_tree_r) */
     struct wl_list sent_feedback;   /* presentation: already in a frame, flip pending */
     int fs_saved_w, fs_saved_h;     /* size before fullscreen */
@@ -339,8 +343,10 @@ static int npopups;
 /* sx, sy: a transformed window's scale. media: a media node's GPU picture (wl_paint_media) instead of a surface: the
  * source's id, its size here (mw × mh, logical) and the part of its texture (msx, msy, msw × msh, picture pixels) */
 /* frost: a frosted node over that picture (wl_paint_frost): its box (fx, fy, fw × fh, logical), corner radius and blur */
+/* inlay: a window in the moving window's layer: on display lview its hole is at lpx (physical px, wl_paint_layer), not
+ * where x, y round to */
 typedef struct { int sid; float x, y; Rect clip; float op; float sx, sy; int media; float mw, mh, msx, msy, msw, msh;
-                 int frost; float fx, fy, fw, fh, frad, fblur; } Draw;
+                 int frost; float fx, fy, fw, fh, frad, fblur; int inlay, lview; Rect lpx; } Draw;
 static Draw draws[2][128];
 static int ndraws[2];
 static int need_frame;              /* an app changed its content: must present */
@@ -5019,8 +5025,12 @@ static Rect rect_and(Rect a, Rect b) {
     return r;
 }
 
-static void add_draw(int layer, Surf *s, float x, float y, Rect clip, float op) {
-    if (ndraws[layer] < 128) draws[layer][ndraws[layer]++] = (Draw){ .sid = s->id, .x = x, .y = y, .clip = clip, .op = op, .sx = 1, .sy = 1 };
+/* NULL: the list is full */
+static Draw *add_draw(int layer, Surf *s, float x, float y, Rect clip, float op) {
+    if (ndraws[layer] >= 128) return NULL;
+    Draw *d = &draws[layer][ndraws[layer]++];
+    *d = (Draw){ .sid = s->id, .x = x, .y = y, .clip = clip, .op = op, .sx = 1, .sy = 1 };
+    return d;
 }
 
 /* Is the node (or an ancestor) a protected window? (screenshots, media/capture.c) */
@@ -5038,14 +5048,50 @@ static int node_hands_black(int node) {
     return 0;
 }
 
-static int holes_off;                   /* wl_paint_holes(0): only note it (the ui/paint.c layer already has the hole) */
-void wl_paint_holes(int on) { holes_off = !on; }
+/* the moving window's layer (wl.h): gen tells one image of it from the next (0: none yet) */
+static struct { int what, view, dx, dy; unsigned gen; } lay;
+void wl_paint_layer(int what, int dx, int dy) {
+    if (what == WL_LAYER_WHOLE || what == WL_LAYER_GONE) lay.gen++;
+    lay.what = what == WL_LAYER_GONE ? WL_LAYER_NONE : what;
+    if (what == WL_LAYER_NONE || what == WL_LAYER_GONE) return;
+    lay.view = paint_view.index;
+    lay.dx = dx;
+    lay.dy = dy;
+}
 
 /* The canvas is the display's physical frame (paint_view): logical → physical. */
 static inline float PVX(float x) { return (x - paint_view.x) * paint_view.k + paint_view.dx; }
 static inline float PVY(float y) { return (y - paint_view.y) * paint_view.k + paint_view.dy; }
 static Rect phys_rect(Rect r) {
     return (Rect){ (int)floorf(PVX((float)r.x0)), (int)floorf(PVY((float)r.y0)), (int)ceilf(PVX((float)r.x1)), (int)ceilf(PVY((float)r.y1)) };
+}
+
+/* The whole physical pixels of an app's content: both the hole the UI leaves for it and what the GPU draws under it. The
+ * hole used to be rounded outwards and the content drawn at its fractional place, where the GPU fills only the pixels
+ * whose centre it covers: at a fractional scale the hole's outer row or column often had nothing in it and the windows
+ * behind showed there (GitHub #691; tests/winhole_test.c). */
+static Rect pixel_box(float x, float y, float w, float h) {
+    return (Rect){ (int)lroundf(PVX(x)), (int)lroundf(PVY(y)), (int)lroundf(PVX(x + w)), (int)lroundf(PVY(y + h)) };
+}
+
+/* The same for the surface being painted at x, y, noted last in draws[0] (d). In the moving window's layer the hole was
+ * rounded where the layer was painted whole and has moved with its image since: rounded again at the window's place now
+ * it could be a pixel off. */
+static Rect hole_pixels(Surf *s, Draw *d, float x, float y) {
+    Rect b = pixel_box(x, y, (float)s->lw, (float)s->lh);
+    if (lay.what == WL_LAYER_NONE) {
+        /* another display's list: it may be drawn on the layer's too, when that one shows a new frame of the app alone */
+        if (s->lay_gen != lay.gen || !lay.gen || paint_view.index == lay.view || x != s->lay_x || y != s->lay_y) return b;
+    } else {
+        if (lay.what == WL_LAYER_WHOLE) { s->lay_gen = lay.gen; s->lay_px = b; }
+        if (s->lay_gen != lay.gen) return b;
+        s->lay_x = x;
+        s->lay_y = y;
+        s->lay_at = (Rect){ s->lay_px.x0 + lay.dx, s->lay_px.y0 + lay.dy, s->lay_px.x1 + lay.dx, s->lay_px.y1 + lay.dy };
+        b = s->lay_at;
+    }
+    if (d) { d->inlay = 1; d->lview = lay.view; d->lpx = s->lay_at; }
+    return b;
 }
 
 /* Source rect of a surface's buffer (the viewport crop is in surface coordinates: × buffer scale). */
@@ -5084,14 +5130,10 @@ static Rect tf_map(Rect r) {
     return rect_and(tfv.outer, (Rect){ (int)floorf(fminf(x0, x1)), (int)floorf(fminf(y0, y1)), (int)ceilf(fmaxf(x0, x1)), (int)ceilf(fmaxf(y0, y1)) });
 }
 
-static Rect tf_pixels(float x, float y, float w, float h) {
-    return (Rect){ (int)lroundf(PVX(x)), (int)lroundf(PVY(y)), (int)lroundf(PVX(x + w)), (int)lroundf(PVY(y + h)) };
-}
-
 void wl_tf_open_holes(Canvas *c) {
     Rect old = c->clip;
     for (int i = 0; i < ntf_holes; i++) {
-        canvas_set_clip(c, rect_and(old, rect_and(phys_rect(tf_holes[i].clip), tf_pixels(tf_holes[i].x, tf_holes[i].y, tf_holes[i].w, tf_holes[i].h))));
+        canvas_set_clip(c, rect_and(old, rect_and(phys_rect(tf_holes[i].clip), pixel_box(tf_holes[i].x, tf_holes[i].y, tf_holes[i].w, tf_holes[i].h))));
         canvas_clear(c, 0);
     }
     canvas_set_clip(c, old);
@@ -5153,16 +5195,15 @@ static void paint_tree_r(Canvas *c, Surf *s, float x, float y, float op_tree, Re
                 canvas_clear(c, 0);
                 canvas_set_clip(c, old);
             }
-        } else if (s->content && holes_off) add_draw(0, s, x, y, clip, op_tree);
-        else if (s->content) {
-            add_draw(0, s, x, y, clip, op_tree);
-            /* hole in the UI: what was painted below shows the window */
-            Rect old = c->clip;
-            Rect h = rect_and(rect_and(old, phys_rect(clip)),
-                              (Rect){ (int)floorf(PVX(x)), (int)floorf(PVY(y)), (int)ceilf(PVX(x + s->lw)), (int)ceilf(PVY(y + s->lh)) });
-            canvas_set_clip(c, h);
-            canvas_clear(c, 0);
-            canvas_set_clip(c, old);
+        } else if (s->content) {
+            Rect b = hole_pixels(s, add_draw(0, s, x, y, clip, op_tree), x, y);
+            if (lay.what != WL_LAYER_NOTE) {            /* (there the layer's image has it already) */
+                /* hole in the UI: what was painted below shows the window */
+                Rect old = c->clip;
+                canvas_set_clip(c, rect_and(rect_and(old, phys_rect(clip)), b));
+                canvas_clear(c, 0);
+                canvas_set_clip(c, old);
+            }
         }
     } else if (s->px) blit_surface(c, s, x, y, 1, 1, op);
     else if ((tmp = capture_readback(s))) {
@@ -5449,9 +5490,7 @@ static void fs_box(float *x, float *y, float *sx, float *sy) {
 static void draw_media(const Draw *d) {
     int flip = 0;
     GpuTex *t = media_gpu_tex(d->media, &flip);
-    Rect p = d->sx == 1 && d->sy == 1
-        ? (Rect){ (int)floorf(PVX(d->x)), (int)floorf(PVY(d->y)), (int)ceilf(PVX(d->x) + d->mw * paint_view.k), (int)ceilf(PVY(d->y) + d->mh * paint_view.k) }
-        : tf_pixels(d->x, d->y, d->mw * d->sx, d->mh * d->sy);
+    Rect p = pixel_box(d->x, d->y, d->mw * d->sx, d->mh * d->sy);      /* the hole's pixels */
     if (!t) {
         uint32_t bg = media_gpu_backing(d->media);
         if (bg && d->op >= 0.999f) gpu_fill(rect_and(p, phys_rect(d->clip)), bg);
@@ -5459,10 +5498,6 @@ static void draw_media(const Draw *d) {
     }
     float sy = d->msy, sh = d->msh;
     if (flip) { sy = d->msy + d->msh; sh = -d->msh; }     /* the texture's first row is the picture's bottom */
-    if (d->sx == 1 && d->sy == 1) {
-        gpu_draw(t, PVX(d->x), PVY(d->y), d->mw * paint_view.k, d->mh * paint_view.k, d->msx, sy, d->msw, sh, phys_rect(d->clip), d->op);
-        return;
-    }
     gpu_draw(t, (float)p.x0, (float)p.y0, (float)(p.x1 - p.x0), (float)(p.y1 - p.y0), d->msx, sy, d->msw, sh, phys_rect(d->clip), d->op);
 }
 
@@ -5496,9 +5531,9 @@ int wl_paint_media(Canvas *c, int src, int node, float bx, float by, float bw, f
     }
     if (ndraws[0] >= 128) return 0;
     draws[0][ndraws[0]++] = d;
-    if (holes_off) return 1;
+    if (lay.what == WL_LAYER_NOTE) return 1;
     /* the hole: where the picture is, inside the node and the clip (the bands beside it keep the UI's background) */
-    canvas_set_clip(c, rect_and(rect_and(old, phys_rect(d.clip)), (Rect){ (int)floorf(px), (int)floorf(py), (int)ceilf(px + pw), (int)ceilf(py + ph) }));
+    canvas_set_clip(c, rect_and(rect_and(old, phys_rect(d.clip)), pixel_box(d.x, d.y, d.mw, d.mh)));
     canvas_clear(c, 0);
     canvas_set_clip(c, old);
     return 1;
@@ -5592,10 +5627,13 @@ void wl_gpu_draw_layer(int layer) {
             if (d->media) { if (d->frost) draw_frost(d); else draw_media(d); continue; }
             Surf *s = find(d->sid);
             if (!s || !s->content) continue;
-            if (d->sx == 1 && d->sy == 1) { draw_surface(s, d->x, d->y, (float)s->lw, (float)s->lh, d->clip, d->op * surf_alpha(s)); continue; }
-            Rect p = tf_pixels(d->x, d->y, s->lw * d->sx, s->lh * d->sy);
+            Rect p = pixel_box(d->x, d->y, s->lw * d->sx, s->lh * d->sy), cl = phys_rect(d->clip);     /* the hole's pixels */
+            if (d->inlay && d->lview == paint_view.index) {
+                p = d->lpx;
+                cl = (Rect){ cl.x0 - 1, cl.y0 - 1, cl.x1 + 1, cl.y1 + 1 };      /* its hole may be a pixel off the clip there */
+            }
             GpuTex *t = surface_tex(s);
-            if (t) draw_tex(s, t, (float)p.x0, (float)p.y0, (float)(p.x1 - p.x0), (float)(p.y1 - p.y0), phys_rect(d->clip), d->op * surf_alpha(s));
+            if (t) draw_tex(s, t, (float)p.x0, (float)p.y0, (float)(p.x1 - p.x0), (float)(p.y1 - p.y0), cl, d->op * surf_alpha(s));
         }
         return;
     }

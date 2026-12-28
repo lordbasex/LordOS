@@ -183,6 +183,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **No gap between a Linux app's window frame and its content (GitHub #691; all themes, displays composed by the GPU).** At 125, 150 or
+  175 %, and at any scale when a window wasn't on whole pixels, a line one pixel wide could open between the frame and the app, on any
+  side, with the window behind showing through it. It came and went as the window moved, and stayed if it was let go there. LordOS
+  leaves a hole in its own picture for the app and the GPU draws the app under it: the hole was rounded outwards and the app was
+  not, so the hole's last row or column could be left empty. Both now take the same whole pixels, also while the window is dragged and
+  with several displays, and so does a machine's picture drawn by the GPU. Screenshots and recordings never had the line, as they
+  are made another way. Apps also look sharper at fractional scales, as their pixels no longer fall between the display's: in a
+  pattern of one-pixel dots, 60 to 69 % of the contrast stays at 125 to 250 %, where a quarter did. `build/winhole-test` composes these
+  windows on the GPU, offscreen, at every display scale.
 - **Copying files never carries out lord-server's own secrets.** `lord.fs` already refused to *read* the Passwords vault, Hands'
   activity log and grant (`~/.local/state/lordos/hands`), the Japanese input method's learned words
   (`~/.local/share/lordos/ime/learned`) and the X cookie; a `lord.fs` *copy*, though, only left the vault out, and would have

@@ -91,6 +91,21 @@ quick() {
         done
         [ "$srun" = 1 ] || skip "scanout-test (real Mesa)" "a render node with EGL that imports dmabufs"
     else skip "scanout-test (real Mesa)" "build/scanout-test (make, Mesa's -dev packages)"; fi
+    # an app's window lets nothing of what is behind it show beside its frame, still or dragged, at every display scale
+    # (GitHub #691): offscreen, on every render node
+    if [ -x build/winhole-test ]; then
+        wrun=0
+        for rn in /dev/dri/renderD*; do
+            [ -r "$rn" ] && [ -w "$rn" ] || continue
+            build/winhole-test "$rn" >"$T/out" 2>&1
+            case $? in
+                0) ok "winhole-test $(basename "$rn") (no gap between a window's frame and its app)"; wrun=1 ;;
+                77) ;;
+                *) bad "winhole-test $(basename "$rn") (no gap between a window's frame and its app)"; wrun=1 ;;
+            esac
+        done
+        [ "$wrun" = 1 ] || skip "winhole-test" "a render node with EGL"
+    else skip "winhole-test" "build/winhole-test (make, Mesa's -dev packages)"; fi
     # terminal emulator (examples of docs/TERMINAL.md and docs/VM-SETUP.md)
     vt "vt-dump: colors, resize and search" 'hello\033[31m red\r\n' 20 5 12 6 red <<'EOF'
 --- 20x5 cursor 0,1 history 0 alt 0

@@ -15,7 +15,7 @@
 
 /* the compositor's other content, not in this test */
 void wl_paint(Canvas *c, int id, int node, float x, float y, float w, float h, float op) { (void)c; (void)id; (void)node; (void)x; (void)y; (void)w; (void)h; (void)op; }
-void wl_paint_holes(int on) { (void)on; }
+void wl_paint_layer(int what, int dx, int dy) { (void)what; (void)dx; (void)dy; }
 void wl_paint_kept(void) {}
 void wl_paint_keep(void) {}
 void wl_paint_begin(void) {}

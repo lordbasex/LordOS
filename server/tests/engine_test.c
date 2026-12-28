@@ -25,6 +25,7 @@
 #include "ui/fonts.h"
 #include "ui/ui.h"
 #include "ui/wave.h"
+#include "wl/wl.h"
 #include "sound/spectrum.h"
 #include "ui/unicode.h"
 #include "media/media_int.h"
@@ -50,7 +51,7 @@ void term_paint(Canvas *c, int id, float x, float y, float w, float h, float op)
 static int test_gpu;                    /* test_drag_exact: paint.c's GPU path on the same canvas */
 /* An app window (test_drag_exact's runs with one below the dragged window), as wl.c: on the GPU path
  * it is noted in the frame's list of windows (what is below a dragged window keeps its own,
- * wl_paint_keep/wl_paint_kept) and opens a hole (alpha 0) in the UI unless wl_paint_holes(0); on the
+ * wl_paint_keep/wl_paint_kept) and opens a hole (alpha 0) in the UI unless wl_paint_layer(WL_LAYER_NOTE); on the
  * CPU path its content is painted. The list is hashed with the frame's pixels. */
 typedef struct { int id, node; float x, y, w, h, op; } WDraw;
 enum { WDRAW_MAX = 128 };
@@ -70,7 +71,7 @@ void wl_paint(Canvas *c, int id, int node, float x, float y, float w, float h, f
     }
     canvas_set_clip(c, old);
 }
-void wl_paint_holes(int on) { wholes_off = !on; }
+void wl_paint_layer(int what, int dx, int dy) { (void)dx; (void)dy; wholes_off = what == WL_LAYER_NOTE; }
 void wl_paint_kept(void) { for (int i = 0; i < nwkept && nwdraw < WDRAW_MAX; i++) wdraw[nwdraw++] = wkept[i]; }
 void wl_paint_keep(void) { nwkept = nwdraw; memcpy(wkept, wdraw, sizeof *wdraw * (size_t)nwdraw); }
 void wl_paint_begin(void) { nwdraw = 0; }
