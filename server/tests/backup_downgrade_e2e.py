@@ -248,7 +248,29 @@ for which, what, body in PHASES:
         if os.environ.get("V"):
             print("    " + x[:300])
     check("DONE" in lines, what + ": the script didn't end\n" + text[-2500:])
+def stored_again(disk):
+    """what a backup stored although an earlier one on that disk had that path (the sizes of the files may differ: both made it)"""
+    seen, again = {}, set()
+    root = os.path.join(HOME, disk, "LordOS-Backups")
+    for top in sorted(os.listdir(root)):
+        for snap in sorted(os.listdir(os.path.join(root, top))):
+            base = os.path.join(root, top, snap)
+            if not os.path.isdir(os.path.join(base, "Documents")):
+                continue
+            for d, _, names in os.walk(base):
+                for n in names:
+                    f = os.path.join(d, n)
+                    rel, ino = os.path.relpath(f, base), os.lstat(f).st_ino
+                    if rel in seen and seen[rel] != ino:
+                        again.add(rel)
+                    seen[rel] = ino
+    return again, set(seen)
+
+
 for disk, n in (("A", 4), ("E", 3)):
+    again, names = stored_again(disk)
+    print("  %s, stored again: %s" % (disk, ", ".join(sorted(again)) or "nothing"))
+    check(all(x.startswith(".config/lordos/") for x in again), disk + ": only LordOS's own settings are stored again: " + ", ".join(sorted(again)))
     check(kept(disk) == (n, 0, 25), "%s: %d backups by both, and each of the person's files stored once: %s" % (disk, n, kept(disk)))
 check(plain("A") and plain("C") is False and not plain("E"), "in the clear: only on the disk that isn't encrypted")
 print("backup-downgrade-e2e: %d checks, %d failed" % (checks, failed))

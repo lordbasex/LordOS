@@ -49,7 +49,7 @@
   const mark = async (name) => { const id = find(name); if (!id) { log(`"${name}" missing`); return; } const r = box(id); const row = P.parent.get(id); const c = kids().get(row).find((x) => { const q = box(x); return q && q[2] <= 22 && Math.abs(q[0] - r[0]) > 20 && x !== id && lord.getLayout(x)[2] < 20 && q !== null && kids().get(x)?.length === 1 && box(kids().get(x)[0])?.[2] === 14; }); if (!c) { log(`mark of "${name}" missing`); return; } const q = box(c); ev('down', c, q[0] + 7, q[1] + q[3] / 2); ev('up', c, q[0] + 7, q[1] + q[3] / 2); await sleep(300); };
   const sets = {
     async states() {
-      for (const k of ['new', 'one', 'left', 'battery', 'silent', 'choosing', 'off', 'damaged', 'newer']) { b.load(k); await sleep(350); await job(personal()); await shot(k); }
+      for (const k of ['new', 'one', 'left', 'battery', 'silent', 'choosing', 'off', 'damaged', 'newer']) { b.load(k); await sleep(350); await job(k === 'left' ? 'Photos' : personal()); await shot(k); }
       b.load('busy'); await sleep(350);
       await job(personal()); await shot('busy: personal');
       for (const [i, name] of [[1, 'Work'], [2, 'Family photos'], [3, 'مستندات']]) { await job(name); await shot(`busy: job ${i}`); }
@@ -87,7 +87,8 @@
       await click(t('backup.sheet.add')); await shot('being looked at');
       b.answer(() => 'backup.destUnwritable'); await sleep(300); await shot('refused: the sheet stays');
       await click(t('backup.cancel'));
-      await click(t('backup.card.edit')); await shot('edit a destination');
+      // (some languages say Change… and Edit… with one word: what is copied, the card, the protection)
+      await click(t('backup.card.edit'), t('backup.card.edit') === t('backup.change') ? 1 : -1); await shot('edit a destination');
       await click(t('backup.removeDest.menu')); await shot('asked before removing it');
       await click(t('shell.dialog.cancel'), 'new'); await click(t('backup.cancel'));
       await click(t('backup.rename')); await shot('rename'); await click(t('backup.cancel'));
