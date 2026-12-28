@@ -396,6 +396,28 @@ static void left_out(void) {
     }
 }
 
+/* contents that no entry uses, in each file: all of them stay */
+static void of_nobody(void) {
+    Two w;
+    KdbxDoc d;
+    start(&w);
+    for (int k = 0; k < 2; k++) {
+        KdbxDoc *x = k ? &w.t : &w.o;
+        const char *own = k ? "only theirs" : "only ours";
+        int a = kdbxw_bin(x, (const uint8_t *)"both", 4, 0), b = kdbxw_bin(x, (const uint8_t *)own, strlen(own), 0);
+        ok(a >= 0 && b >= 0, "put in");
+        x->bins[a].loose = x->bins[b].loose = 1;
+        lord(x, 1 + k, ED_PASSWORD, k ? "theirs" : "ours", T0 + 7);
+    }
+    ok(!merge(&w, &w.b), "merged");
+    copy_doc(&w.t, &d);
+    int n = 0, seen = 0;
+    for (int i = 0; i < d.nbins; i++) if (d.bins[i].loose) { n++; seen += d.bins[i].len == 4 ? 1 : d.bins[i].len == 11 ? 2 : d.bins[i].len == 9 ? 4 : 100; }
+    ok(n == 3 && seen == 7, "the three are in the file");
+    kdbxw_free(&d);
+    end(&w);
+}
+
 /* no memory, at each step. Enough items for the lists to have to grow */
 static void no_memory(void) {
     Two w;
@@ -710,7 +732,7 @@ int main(int argc, char **argv) {
     int n = argc > 1 ? atoi(argv[1]) : 1500, first = argc > 2 ? atoi(argv[2]) : 1, bad = 0;
     setvbuf(stdout, NULL, _IOLBF, 0);
     loud = n == 1;
-    if (!loud) { cases(); left_out(); no_memory(); }
+    if (!loud) { cases(); left_out(); of_nobody(); no_memory(); }
     printf("kdbxmerge-test: the cases, %d/%d\n", total - fails, total);
     for (int i = 0; i < n; i++) bad += !story(first + i);
     ok(again * 500 <= n || n < 500, "few are in the Trash again");

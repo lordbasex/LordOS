@@ -437,7 +437,7 @@ static int bin_push(KdbxDoc *d, uint8_t *data, size_t len, uint8_t flags) {
     KdbxBin *b = d->nbins >= MAX_BINS ? NULL : need <= sm_size(d->bins) ? d->bins : sm_realloc(d->bins, 2 * need);
     if (!b) { sm_free(data); return -1; }
     d->bins = b;
-    b[d->nbins] = (KdbxBin){ flags, data, len };
+    b[d->nbins] = (KdbxBin){ flags, data, len, 0 };
     return d->nbins++;
 }
 /* the same, but the contents we already have aren't stored twice */
@@ -445,6 +445,54 @@ static int bin_add(KdbxDoc *d, uint8_t *data, size_t len, uint8_t flags) {
     for (int i = 0; data && i < d->nbins; i++)
         if (d->bins[i].len == len && d->bins[i].flags == flags && !memcmp(d->bins[i].data, data, len)) { sm_free(data); return i; }
     return bin_push(d, data, len, flags);
+}
+
+static void refs(const XNode *n, uint8_t *used, int nbins) {
+    int r = is_binval(n) ? bin_ref(n) : -1;
+    if (r >= 0 && r < nbins) used[r] = 1;
+    for (int i = 0; i < n->nkids; i++) refs(n->kids[i], used, nbins);
+}
+/* Contents that came in the file with no entry using them stay in it: another program left them there, and LordOS doesn't know why. */
+static int find_loose(KdbxDoc *d) {
+    uint8_t *used = d->nbins ? sm_alloc((size_t)d->nbins) : NULL;
+    if (!d->nbins) return 0;
+    if (!used) return -1;
+    memset(used, 0, (size_t)d->nbins);
+    refs(d->root, used, d->nbins);
+    for (int i = 0; i < d->nbins; i++) d->bins[i].loose = !used[i];
+    sm_free(used);
+    return 0;
+}
+int kdbxw_loose_into(KdbxDoc *d, const KdbxDoc *src) {
+    for (int i = 0; i < src->nbins; i++) if (src->bins[i].loose) {
+        const KdbxBin *b = &src->bins[i];
+        int k = kdbxw_bin(d, b->data, b->len, b->flags & 1);
+        if (k < 0) return -1;
+        d->bins[k].loose = 1;
+    }
+    return 0;
+}
+/* the next one no entry uses, from i on; nbins if there is none */
+static int next_loose(const KdbxDoc *d, const uint8_t *used, int i) {
+    while (i < d->nbins && (!d->bins[i].loose || used[i])) i++;
+    return i;
+}
+static int same_bin(const KdbxBin *p, const KdbxBin *q) { return p->len == q->len && p->flags == q->flags && !memcmp(p->data, q->data, p->len); }
+static int same_loose(const KdbxDoc *a, const KdbxDoc *b) {
+    size_t na = (size_t)a->nbins, nb = (size_t)b->nbins, any = 0;
+    for (size_t i = 0; i < na; i++) any |= a->bins[i].loose;
+    for (size_t i = 0; i < nb; i++) any |= b->bins[i].loose;
+    if (!any) return 1;
+    uint8_t *u = sm_alloc(na + nb);
+    if (!u) return 0;
+    memset(u, 0, na + nb);
+    refs(a->root, u, a->nbins);
+    refs(b->root, u + na, b->nbins);
+    int i = next_loose(a, u, 0), j = next_loose(b, u + na, 0);
+    while (i < a->nbins && j < b->nbins && same_bin(&a->bins[i], &b->bins[j])) { i = next_loose(a, u, i + 1); j = next_loose(b, u + na, j + 1); }
+    int same = i >= a->nbins && j >= b->nbins;
+    sm_free(u);
+    return same;
 }
 
 int kdbxw_bin(KdbxDoc *d, const uint8_t *data, size_t len, int prot) {
@@ -995,7 +1043,7 @@ static int open_known(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t
     sm_free(r.kdf);
     if (!bad) bad = fix_refs(d, d->root, ids, &room);
     sm_free(ids);
-    if (!d->tk || (!bad && put_back(d))) bad = 1;
+    if (!d->tk || (!bad && (put_back(d) || find_loose(d)))) bad = 1;
     if (bad) { bad = room.big || d->nbins >= MAX_BINS; kdbxw_free(d); return fail(err, errn, bad ? "too-big" : "memory"); }
     if (!kdbxw_top(d)) { kdbxw_free(d); return fail(err, errn, "corrupt"); }
     if (!kdbxw_meta(d)) {                                   /* a program may leave it out. From here on there is always one */
@@ -1312,6 +1360,7 @@ static const char *plaintext(KdbxDoc *d, const uint8_t v3key[32], const char *ha
     if (bad) goto out;
     for (int i = 0; i < d->nbins; i++) map[i] = -1;
     if (prepare(d->root, map, d->nbins, &used)) { bad = "corrupt"; goto out; }
+    for (int i = 0; i < d->nbins; i++) if (map[i] < 0 && d->bins[i].loose) map[i] = used++;
     for (int i = 0; i < d->nbins; i++) if (map[i] >= 0) order[map[i]] = i;
     V3 v3 = { d, kdbxw_meta(d), &at, order, used, hash, tree_of(d), 0 };
     if (v3key) {
@@ -1599,7 +1648,7 @@ static int same_node(Cmp *c, const XNode *x, const XNode *y) {
         int i = bin_ref(x), j = bin_ref(y);
         if (i < 0 || j < 0 || i >= c->a->nbins || j >= c->b->nbins) return differs(c, x);
         const KdbxBin *p = &c->a->bins[i], *q = &c->b->bins[j];
-        if (p->len != q->len || p->flags != q->flags || memcmp(p->data, q->data, p->len)) return differs(c, x);
+        if (!same_bin(p, q)) return differs(c, x);
     }
     for (int i = 0; i < x->nattrs; i++) {
         const char *k = x->attrs[i].name, *v = x->attrs[i].value ? x->attrs[i].value : "", *w = xml_attr(y, k);
@@ -1631,6 +1680,8 @@ int kdbxw_equal(const KdbxDoc *a, const KdbxDoc *b, char *where, size_t n) {
         (a->kdfxlen && memcmp(a->kdfx, b->kdfx, a->kdfxlen)) || !same_fields(a->outer, a->nouter, b->outer, b->nouter, 12) ||
         !same_fields(a->inner, a->ninner, b->inner, b->ninner, 4)) return 0;
     if (!same_node(&c, a->root, b->root)) return 0;
+    if (where && n) snprintf(where, n, "attachments");
+    if (!same_loose(a, b)) return 0;
     if (where && n) where[0] = 0;
     return 1;
 }
