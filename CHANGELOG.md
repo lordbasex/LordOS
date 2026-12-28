@@ -19,6 +19,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Now the driver is left out of a kernel it doesn't build on, and the update goes on. Debian's package isn't changed: the limit is
     in `/etc/dkms/v4l2loopback.conf`, and it ends by itself when Debian brings a newer driver.
   - A computer already stopped halfway finishes the kernel's installation with this update.
+  - The same for `apfs-dkms` (disks in APFS), with its limit in `lordos-disk-formats`. For a kernel nobody has tried, LordOS builds these
+    drivers just before Debian's own step, and one that fails is left out of that kernel.
   - LordOS says what stops working and which kernel to choose in the boot menu to keep it, before the restart. The same notice covers
     Wi-Fi with Broadcom's driver and disks in APFS, whose drivers are built the same way.
   - Tested in a Debian 13 system with dkms 3.2.2 and the kernels 6.12.122 and 7.3.8: installing, updating from 0.8.10.5, the driver's

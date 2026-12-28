@@ -568,6 +568,8 @@ installed. Every later update then stops with "dependency problems". Measured on
 | Driver (DKMS name) | Debian 13's version | Builds on | Doesn't build on | First Debian version that builds on 7.3.8 |
 |---|---|---|---|---|
 | LordOS Studio's camera (`v4l2loopback`) | 0.15.0-2 | 6.12.122 | 6.16.12, 6.17.13, 6.18.15, 6.19.14, 7.0.13, 7.1.13, 7.2.12, 7.3.8 | 0.15.2-1 |
+| Broadcom's Wi-Fi (`broadcom-sta`) | 6.30.223.271-26 | 6.12.122 | the same eight | 6.30.223.271-31 |
+| Apple disks (`linux-apfs-rw`, package `apfs-dkms`) | 0.3.13-1 | 6.12.122 | the same eight | 0.3.22-1 |
 
 LordOS never changes the driver's package. DKMS reads `/etc/dkms/<module>.conf` after the driver's own `dkms.conf`, and
 that file belongs to the administrator: LordOS's package puts there `BUILD_EXCLUSIVE_KERNEL_MAX`, the last kernel series
@@ -577,10 +579,16 @@ right), and the update goes on.
 - The limit applies to Debian 13's version only: the file asks `dpkg-query` for the installed one. A newer version of the
   driver has no limit, and it is built for the newer kernel as soon as it arrives.
 - It is a conffile of the package that brings the driver: `lordos-studio-camera` (amd64; on the Raspberry Pi the module
-  is in LordOS's own kernel). `tools/iso/dkms-limit.sh` also writes it in the preinst, because dpkg puts a conffile in place
-  only when its package is configured, after Debian's driver. A file of the person's own there is kept, one they deleted
-  stays deleted, and purging the package removes it. To choose other kernels, write `/etc/dkms/<module>-<version>.conf`,
-  which DKMS reads last.
+  is in LordOS's own kernel), `lordos-disk-formats` for `apfs-dkms`, and `lordos` for Broadcom's. `tools/iso/dkms-limit.sh`
+  also writes it in the preinst, because dpkg puts a conffile in place only when its package is configured, after Debian's
+  driver. A file of the person's own there is kept, one they deleted stays deleted, and purging the package removes it. To
+  choose other kernels, write `/etc/dkms/<module>-<version>.conf`, which DKMS reads last.
+- **For a kernel nobody has tried yet**, `/etc/kernel/postinst.d/aa-lordos-dkms` (and `header_postinst.d`) runs
+  `/usr/lib/lordos/dkms-try` before DKMS's own step. It builds each of the three drivers for the new kernel; when one
+  fails, it writes the driver's package version to `/var/lib/lordos/dkms/<module>--<kernel>`, and the file in `/etc/dkms`
+  then leaves the driver out of that kernel. A newer version of the package is tried again; so is this one when the mark is deleted,
+  which is what to do if the build failed for another reason, such as a full disk. It always ends well. Only these
+  three drivers are covered: any other DKMS package that doesn't build still stops the update, as on Debian.
 - A computer that already has the half-installed kernel gets out of it with this update: once the limit is there, the
   kernel's installation finishes.
 

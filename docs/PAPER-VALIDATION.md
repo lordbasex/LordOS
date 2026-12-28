@@ -1365,6 +1365,7 @@ pattern of go-link-console), with live measurements around it:
 
 | § | Claim | How | State |
 |---|---|---|---|
+| 2.4 | In development: a DKMS driver that doesn't build on a new kernel (Broadcom's, `v4l2loopback`, `apfs-dkms`) no longer leaves the kernel half installed | Debian 13 with dkms 3.2.2 and the backports kernel 7.3.8 in a container: APT ended with 100 before and 0 after ([PACKAGES.md](PACKAGES.md), "Drivers that don't build on a newer kernel") | Holds |
 | 3.5 | One display can be turned off in Settings, never the last one on, kept by connector; on again after 15 seconds unless kept (#406) | Test (`build/lid-test`, `build/kms-recover-test`, `tests/display_layout_test.mjs`, `tests/display_off_scene.mjs`) | Holds in the tests; **no real monitors tried** |
 | 3.6 | LordOS holds the runtime folder of whoever has a desktop on, until the restart | Test (`tests/session_keep_test.sh`) and a VM: accounts made in Settings, with `adduser` and with linger; SSH, `su` and a text console ending; an upgrade and going back | Holds there |
 | 4.2 | Japanese: the word last chosen for a reading comes first; nothing from password or private fields, the Terminal's password prompts or an agent (#537); a dictionary of one's own is read whole up to 64 MB (#646) | Test (`build/ime-learn-test`, `build/ime-dict-test`, `tests/ime_model_test.mjs`) and a VM (Text Editor, Terminal, GTK 4, a web app) | Holds there; with a safe opened in a session only the limit's own test; not on arm64 |

@@ -87,6 +87,8 @@
 #   /usr/share/keyrings/lordos-archive-keyring.gpg   the key that signs that repository
 #   /usr/lib/lordos/migrate, migrations/  version-to-version system migrations, run by postinst
 #   /etc/kernel/postinst.d/zz-lordos-reboot-required  "restart required" after a kernel update
+#   /etc/kernel/{postinst.d,header_postinst.d}/aa-lordos-dkms, /etc/dkms/broadcom-sta.conf   a driver that doesn't build
+#                                         on a new kernel is left out of it (/usr/lib/lordos/dkms-try)
 #   /etc/logrotate.d/lordos              rotation of /var/log/lordos (server/src/lordlog.h); logrotate is a Recommends
 #   /etc/systemd/system/flatpak-system-helper.service, /etc/systemd/user/flatpak-portal.service,
 #   /etc/systemd/user/flatpak-session-helper.service
@@ -493,6 +495,10 @@ install -m 755 packaging/migrations/migrate "$L/migrate"
 install -d "$L/migrations"
 install -m 644 packaging/migrations/[0-9][0-9][0-9]-*.sh "$L/migrations/"
 install -D -m 755 packaging/kernel/zz-lordos-reboot-required "$PKG/etc/kernel/postinst.d/zz-lordos-reboot-required"
+# a DKMS driver that doesn't build on a new kernel is left out of it instead of stopping the update; Broadcom's limit below,
+# v4l2loopback's in lordos-studio-camera, linux-apfs-rw's in lordos-disk-formats (docs/PACKAGES.md)
+install -D -m 755 packaging/dkms/dkms-try "$L/dkms-try"
+for d in postinst.d header_postinst.d; do install -D -m 755 packaging/dkms/aa-lordos-dkms "$PKG/etc/kernel/$d/aa-lordos-dkms"; done
 # the logs' rotation (server/src/lordlog.h, docs/SYSTEM.md "Log files"); the folders come from migration 007
 install -D -m 644 packaging/logrotate/lordos "$PKG/etc/logrotate.d/lordos"
 install -D -m 644 tools/iso/rootfs/etc/wireplumber/wireplumber.conf.d/lordos-bluez.conf "$PKG/etc/wireplumber/wireplumber.conf.d/lordos-bluez.conf"
@@ -907,7 +913,7 @@ set -e
 if [ "$1" = remove ] || [ "$1" = purge ]; then rm -f /etc/apt/sources.list.d/lordos.sources; fi
 # the browsers' video settings written by Settings (video-optimize, docs/VIDEO.md)
 if [ "$1" = remove ] || [ "$1" = purge ]; then rm -f /etc/chromium/policies/managed/lordos-video.json /etc/firefox-esr/lordos-video.js /etc/chromium/policies/recommended/lordos-session.json /etc/firefox-esr/lordos-session.js; fi
-if [ "$1" = purge ]; then rm -rf /var/lib/lordos/migrations /var/log/lordos; fi
+if [ "$1" = purge ]; then rm -rf /var/lib/lordos/migrations /var/lib/lordos/dkms /var/log/lordos; fi
 # folder sharing's list and its passwords; the shared folders are never here (its mounts are under /run and are off)
 if [ "$1" = purge ]; then rm -rf /etc/lordos/fileshare /var/lib/lordos-fileshare; fi
 # the text mode choice (Settings, boot-text) and the boot menu's entry go with the package
@@ -930,5 +936,8 @@ chmod 755 "$PKG/DEBIAN/postrm"
 # files under /etc are conffiles (lintian: file-in-etc-not-marked-as-conffile)
 ( cd "$PKG" && find etc -type f | sed 's|^|/|' ) > "$PKG/DEBIAN/conffiles"
 chmod 644 "$PKG/DEBIAN/conffiles"
+# Broadcom's Wi-Fi: only on the kernels it builds on (a conffile that the preinst puts in place first)
+. tools/iso/dkms-limit.sh
+[ "${DEB_ARCH:-$(dpkg --print-architecture)}" != amd64 ] || add_dkms_limit "$PKG" lordos broadcom-sta
 dpkg-deb --root-owner-group --build "$PKG" "$OUT" >/dev/null
 echo "$OUT ($(du -h "$OUT" | cut -f1))"
