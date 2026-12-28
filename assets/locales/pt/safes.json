@@ -21,6 +21,7 @@
   "new.grows": "É o máximo que ele vai poder guardar. O arquivo começa pequeno e ocupa só o que você colocar, até {size}.",
   "new.suggested": "{size} (sugerido)",
   "new.large": "É mais da metade do espaço livre deste disco.",
+  "new.whole": "O formato deste disco não permite que um arquivo cresça: o cofre ocupa o tamanho todo desde o início.",
   "new.ways": "Abre com",
   "new.keep": "Guardar também a senha no Senhas",
   "new.making": "Criando…",

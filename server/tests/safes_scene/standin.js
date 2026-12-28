@@ -182,6 +182,7 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
     rescued: () => rescued.map((x) => ({ ...x })),
     keepRescued: (path) => { const i = rescued.findIndex((x) => x.path === path); if (i >= 0) rescued.splice(i, 1); },
     dropRescued: (path) => run(null, () => { if (!rescued.some((x) => x.path === path)) stop('missing'); }, (c) => { rescued.splice(rescued.findIndex((x) => x.path === path), 1); dropped.push(path); c.done({}); }),
+    grows: true,                                          // lord-server's SAFE_GROWS: a scene may turn it off
     publish: (json) => { k.published = json; return true; },
     setClosing: (path, json) => { const s = need(path); if (!s) return false; s.closing = closingOf(JSON.parse(json)); return true; },
   };

@@ -21,6 +21,7 @@
   "new.grows": "Đây là mức tối đa két chứa được. Tệp bắt đầu nhỏ và chỉ chiếm đúng phần bạn cho vào, tối đa {size}.",
   "new.suggested": "{size} (đề xuất)",
   "new.large": "Mức này hơn một nửa dung lượng trống của ổ này.",
+  "new.whole": "Định dạng của ổ đĩa này không cho tệp lớn dần: két chiếm toàn bộ dung lượng ngay từ đầu.",
   "new.ways": "Mở bằng",
   "new.keep": "Cũng giữ mật khẩu trong Mật khẩu",
   "new.making": "Đang tạo…",

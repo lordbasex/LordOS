@@ -124,7 +124,7 @@ A safe says what it takes and its maximum apart, never its maximum as if it were
 
 ### 4.4c Make It Smaller
 
-In the menu of a closed safe: "Make It Smaller…". It says how long its file is and how much it takes, asks for one of its ways, and makes **a new safe beside it**, "Papers (smaller)", with the same password, keys and recovery key
+*Built, and turned off until the power cuts of 18.10 are done.* In the menu of a closed safe: "Make It Smaller…". It says how long its file is and how much it takes, asks for one of its ways, and makes **a new safe beside it**, "Papers (smaller)", with the same password, keys and recovery key
 and everything that was inside, as long as that is. It shows how far it is while it copies and while it compares every file. The old one isn't touched; the last sheet says so, and that deleting it is for the person to do. Cancel, a sleep or a
 sign-out stops it at any moment and nothing of the new one is left. It is the person's only: no app, no AI agent, and not in Passwords' list. A safe of a fixed size, from before section 18, becomes one that grows this way.
 
@@ -994,7 +994,7 @@ without AES instructions; arm64; a safe of hundreds of GB, whose check before op
 
 ## 18. A file that is as small as what it holds
 
-**Status: designed and approved on 2026-12-24 (18.8), built the same day, in development and shipped by no release: first the power cuts of 18.10. 18.1 to 18.8 are the design as it was approved; 18.9 is what was
+**Status: designed and approved on 2026-12-24 (18.8), built the same day, in development and shipped by no release: it is turned off (`SAFE_GROWS`) until the power cuts of 18.10 are done. 18.1 to 18.8 are the design as it was approved; 18.9 is what was
 built, and where it is different. The largest difference: nothing is cut at closing.**
 
 Asked by the maintainer after using a safe: its file must weigh what is in it and grow as things are put in, so that it can be copied anywhere a folder is
@@ -1133,6 +1133,10 @@ that was cut short isn't opened: ext4's own size is compared with the file's bef
 changes (`build/safe-admin-test`, on a real image). `-y` is never used. Getting its files out is section 6.3.
 
 ### 18.10 Power cuts
+
+**Turned off until then (2026-12-28).** The code is in LordOS and one constant, `SAFE_GROWS` in `server/src/safe/safe.h`, keeps it off: a new safe has its whole size from the start, as in 0.8.10.5, `SAFE_SHRINK` is refused before lord-vault or
+root are asked for anything, and `lord.safe.grows` tells the desktop to show neither. A safe that grows and is already there opens, grows and closes with it off too: refusing it would leave its files out of reach. So do the closing when a stick is
+pulled out, the damaged safe left alone and the rescue (6.3), which are for every safe. `build/safe-srv-test` tries both, and `build/safe-e2e` makes growing safes unless its environment has `SAFE_GROWS=0`. When the 40 below are done it becomes 1.
 
 Before any of section 18 is shipped, a power cut has to lose nothing that had been saved: while a safe grows, and while Make It Smaller works beside it. Three ways to try it, that prove different things, and are counted apart:
 

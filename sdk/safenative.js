@@ -139,6 +139,8 @@ export const safeApi = () => {
   const s = lord.safe;
   return s && Object.keys(CALLS).every((k) => typeof s[k] === 'function') ? s : null;
 };
+// does this lord-server make safes that grow, and smaller copies? (server/src/safe/safe.h SAFE_GROWS). Those that grow already open either way
+export const safesGrow = () => { try { return safeApi()?.grows === true; } catch (e) { return false; } };
 export const safesAvailable = () => { try { return !!safeApi(); } catch (e) { return false; } };
 
 // the app's two calls, in its own process; null anywhere else

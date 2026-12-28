@@ -13,6 +13,16 @@ enum { SAFE_INFO = 1, SAFE_CREATE, SAFE_OPEN, SAFE_CLOSE, SAFE_ADD, SAFE_REMOVE,
 /* two that take as long as a copy does, and stop when they are told to */
 #define LONG(o) ((o)->what == SAFE_SHRINK || (o)->what == SAFE_RESCUE)
 
+/* A safe whose file grows with what it holds, and Make It Smaller: 0 until the forty power cuts of docs/ENCRYPTED-DISKS.md 18.10 are done. It is the only
+ * switch: with 0 a new safe has its whole size from the start, as in 0.8.10.5, SAFE_SHRINK is refused, and the desktop, which is told (lord.safe.grows),
+ * offers neither. One that grows and is already there opens, grows and closes all the same, and the rescue doesn't depend on it. The tests try both */
+#ifdef SAFE_GROWS_TEST
+extern int safe_grows;
+#define SAFE_GROWS safe_grows
+#elif !defined SAFE_GROWS
+#define SAFE_GROWS 0
+#endif
+
 /* A request's secret texts, straight from the secret fields (secret/secfield.h): what isn't used is NULL */
 typedef struct { const char *name, *text; size_t n; } SafeSecret;
 typedef struct {

@@ -21,6 +21,7 @@
   "new.grows": "Tyle najwyżej się w nim zmieści. Plik jest na początku mały i zajmuje tylko to, co w nim umieścisz, do {size}.",
   "new.suggested": "{size} (zalecane)",
   "new.large": "To więcej niż połowa wolnego miejsca na tym dysku.",
+  "new.whole": "Format tego dysku nie pozwala plikowi rosnąć: sejf od razu zajmuje cały swój rozmiar.",
   "new.ways": "Otwieraj za pomocą",
   "new.keep": "Przechowuj hasło także w Hasłach",
   "new.making": "Tworzenie…",

@@ -21,6 +21,7 @@
   "new.grows": "Este cât va putea păstra cel mult. Fișierul începe mic și ocupă doar ce pui în el, până la {size}.",
   "new.suggested": "{size} (sugerat)",
   "new.large": "Este mai mult de jumătate din spațiul liber al acestui disc.",
+  "new.whole": "Formatul acestui disc nu permite creșterea unui fișier: seiful ocupă toată dimensiunea de la început.",
   "new.ways": "Se deschide cu",
   "new.keep": "Păstrează parola și în Parole",
   "new.making": "Se creează…",

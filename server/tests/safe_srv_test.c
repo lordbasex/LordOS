@@ -24,6 +24,7 @@
 #include <time.h>
 #include <unistd.h>
 
+int safe_grows = 1;                             /* safe.h SAFE_GROWS: what follows is with it, but for the part that turns it off */
 static int fails, total;
 #define check(ok, ...) do { total++; if (!(ok)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
@@ -699,6 +700,58 @@ int main(void) {
     UNTIL(ended(id));
     pump(50);
     check(!sent_close && nopen == 1 && !safe_closing(), "it stays open on lock: it says so");
+
+    /* ---- SAFE_GROWS, off and on: how a new one is made, Make It Smaller, and one that grows already ---- */
+    close_all();
+    for (safe_grows = 0; safe_grows < 2; safe_grows++) {
+        char made[200], small[200], old[256];
+        struct stat st = { 0 };
+        const uint64_t whole = 2048ull << 20;
+        snprintf(old, sizeof old, "%s", file);
+        snprintf(made, sizeof made, "%s/Made%d.safe", home, safe_grows);
+        snprintf(small, sizeof small, "%s/Gate%d.safe", home, safe_grows);
+        const SafeSecret s = { "password", "correct horse", 13 };
+        const SafeReq cr = { .what = SAFE_CREATE, .path = made, .password = 1, .size = (double)whole, .secret = &s, .nsecret = 1 };
+        fresh();
+        snprintf(vault_rep, sizeof vault_rep, safe_grows ? OKREP(REC ",\"max\":2130706432") : OKREP(REC));
+        id = safe_request(&cr);
+        UNTIL(sent_open || ended(id));
+        check(!stat(made, &st) && (safe_grows ? (uint64_t)st.st_size < whole / 2 : (uint64_t)st.st_size == whole), "grows %d: made %lld long", safe_grows, (long long)st.st_size);
+        check(!!strstr(vault_req, "\"max\"") == safe_grows, "grows %d: lord-vault was told: %s", safe_grows, strstr(vault_req, "\"max\"") ? "a maximum" : "nothing");
+        check(!strncmp(sent_arg, "new\n16777216\n1056964608\n", 24) && !strncmp(sent_arg + 24, safe_grows ? "2130706432\n" : "0\n", safe_grows ? 11 : 2), "grows %d: root was asked: %s", safe_grows, sent_arg);
+        snprintf(file, sizeof file, "%s", made);
+        if (sent_open) { root_says(); UNTIL(ended(id)); }
+        check(saw(":done ") && strstr(last_json, "\"recovery\"") && nopen == 1, "grows %d: %s", safe_grows, last_json);
+        check(safe_noted(id), "its recovery key waited to be written down");
+        close_all();
+        unlink(made);
+        snprintf(file, sizeof file, "%s", old);
+        /* a smaller copy: refused before anybody is asked for anything */
+        const SafeReq sm = { .what = SAFE_SHRINK, .path = file, .to = small, .way = "password", .secret = &s, .nsecret = 1 };
+        fresh();
+        snprintf(vault_rep, sizeof vault_rep, "{\"error\":\"wrong\"}");
+        vault_req[0] = 0;
+        id = safe_request(&sm);
+        UNTIL(ended(id));
+        check(saw(":error ") && strstr(last_json, safe_grows ? "wrong" : "failed") && !!vault_req[0] == safe_grows && !sent_open && access(small, F_OK), "grows %d: Make It Smaller: %s", safe_grows, last_json);
+        /* one that grows and was there already opens, is still one that grows, and closes, whatever this is */
+        fresh();
+        as_growing = 1;
+        snprintf(vault_rep, sizeof vault_rep, "%s", OKREP(",\"max\":107374182400"));
+        id = ask(SAFE_OPEN);
+        UNTIL(sent_open);
+        check(strstr(sent_arg, "\n107374182400\n") != NULL, "grows %d: root is told how large it may get: %s", safe_grows, sent_arg);
+        root_says();
+        pump(150);
+        check(nopen == 1 && !ended(id), "grows %d: one that grows opens, and waits for room ahead", safe_grows);
+        safe_moment("sleep");
+        UNTIL(sent_close);
+        if (sent_close) { root_says(); UNTIL(!safe_closing()); }
+        check(!nopen, "grows %d: and closes", safe_grows);
+        as_growing = 0;
+        close_all();
+    }
+    safe_grows = 1;
 
     /* ---- Make it smaller: two safes are open for it, and at whatever step it is, a moment that closes them finds them ---- */
     close_all();

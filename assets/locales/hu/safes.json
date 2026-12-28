@@ -21,6 +21,7 @@
   "new.grows": "Legfeljebb ennyi fér bele. A fájl kicsiben kezdődik, és csak annyit foglal, amennyit beleteszel, legfeljebb {size}.",
   "new.suggested": "{size} (javasolt)",
   "new.large": "Ez több mint a fele a lemez szabad helyének.",
+  "new.whole": "Ennek a lemeznek a formátuma nem engedi, hogy egy fájl nőjön: a széf az elejétől a teljes méretét elfoglalja.",
   "new.ways": "Megnyitás ezzel",
   "new.keep": "A jelszó megőrzése a Jelszavakban is",
   "new.making": "Létrehozás…",

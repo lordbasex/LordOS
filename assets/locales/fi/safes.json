@@ -21,6 +21,7 @@
   "new.grows": "Enempää siihen ei mahdu. Tiedosto on aluksi pieni ja vie vain sen, mitä laitat sinne, enintään {size}.",
   "new.suggested": "{size} (suositus)",
   "new.large": "Se on yli puolet tämän levyn vapaasta tilasta.",
+  "new.whole": "Tämän levyn muoto ei anna tiedoston kasvaa: kassakaappi vie koko kokonsa alusta alkaen.",
   "new.ways": "Avaustapa",
   "new.keep": "Säilytä salasana myös Salasanat-apissa",
   "new.making": "Luodaan…",

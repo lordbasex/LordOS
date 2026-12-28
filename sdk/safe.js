@@ -16,7 +16,7 @@ import { addKind } from './filekinds.js';
 import { userDirs } from './fileparts.jsx';
 import { namesSafe } from './insafe.js';
 import { under } from './savesmodel.js';
-import { CALLS, ASKS, safeApi, safeAppApi, safesAvailable } from './safenative.js';
+import { CALLS, ASKS, safeApi, safeAppApi, safesAvailable, safesGrow } from './safenative.js';
 
 if (safesAvailable()) addKind('safe', 'safe');        // Files' Kind column and groups; without safes it is any file
 
@@ -161,7 +161,7 @@ export function tellRescued() {
 // Closed by the person, and a lot of free space stays in its file: said once for each safe, with how much it is, and a way to give it back. Never again for that one, whatever they do
 export const offered = () => cleanKnown(settings.get().safes?.offered);
 function offerSmaller(path, spare) {
-  if (!spare || offered().includes(path)) return;
+  if (!spare || !safesGrow() || offered().includes(path)) return;
   fs.statAsync(path).then((st) => {
     if (!worthOffering(spare, st?.size) || offered().includes(path)) return;
     settings.set({ safes: { ...(settings.get().safes || {}), offered: knownWith(offered(), path) } });

@@ -21,6 +21,7 @@
   "new.grows": "Ito ang pinakamaraming kakasya rito. Maliit sa simula ang file at sinasakop lang ang inilalagay mo, hanggang {size}.",
   "new.suggested": "{size} (iminumungkahi)",
   "new.large": "Mahigit kalahati iyon ng bakanteng espasyo sa disk na ito.",
+  "new.whole": "Hindi pinapayagan ng format ng disk na ito na lumaki ang file: kukunin ng kaha ang buong laki nito mula sa simula.",
   "new.ways": "Buksan gamit ang",
   "new.keep": "Itago rin ang password sa Mga Password",
   "new.making": "Ginagawa…",

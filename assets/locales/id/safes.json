@@ -21,6 +21,7 @@
   "new.grows": "Inilah batas isinya. Berkas mulai dari kecil dan hanya memakai sebanyak yang Anda masukkan, hingga {size}.",
   "new.suggested": "{size} (disarankan)",
   "new.large": "Itu lebih dari separuh ruang kosong di disk ini.",
+  "new.whole": "Format disk ini tidak memungkinkan berkas membesar: brankas langsung memakai ukuran penuhnya sejak awal.",
   "new.ways": "Buka dengan",
   "new.keep": "Simpan juga kata sandinya di Kata Sandi",
   "new.making": "Membuat…",

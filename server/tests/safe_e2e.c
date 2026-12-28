@@ -22,6 +22,7 @@
  *     save|file|bytes                     as an app saves (lord.fs.writeAsync), without waiting       saved     waits for it: "save <ok|refused|failed> after <ms> ms"
  *     die                                 as if lord-server were killed: nothing is closed
  *   At the end, safe_stop() as at sign-out. Prints each event: "<id> <what> <json>", and "<id> text" of what was asked.
+ *   SAFE_GROWS=0: new safes of a fixed size and no smaller copies, as LordOS makes them until docs/ENCRYPTED-DISKS.md 18.10 is done
  *   SAFE_E2E_FLOOR=MB: the most a safe with little inside keeps free (safe/safegrow.c), to measure others
  *   SAFE_E2E_KILL=n: the root action kills itself (SIGKILL) after its step n (safe_admin.c). SAFE_E2E_STEPS=file: the last step it reached, on its disk
  *
@@ -57,6 +58,7 @@
 #include <time.h>
 #include <unistd.h>
 
+int safe_grows = 1;
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static int waiting;
 static void say(int id, const char *what, const char *json) {
@@ -288,6 +290,7 @@ static void look_one(unsigned uid, const SafeId *id) { struct passwd *p = getpwu
 
 int main(int argc, char **argv) {
     steps_to = getenv("SAFE_E2E_STEPS");
+    if (getenv("SAFE_GROWS")) safe_grows = atoi(getenv("SAFE_GROWS"));
     shares_said = getenv("SAFE_E2E_SHARES") ? strdup(getenv("SAFE_E2E_SHARES")) : NULL;
     if (getenv("SAFE_E2E_PAUSE")) { extern uint64_t safe_grow_little; safe_grow_little = strtoull(getenv("SAFE_E2E_PAUSE"), NULL, 10) << 20; }
     if (getenv("SAFE_E2E_LITTLE")) safegrow_little = strtoull(getenv("SAFE_E2E_LITTLE"), NULL, 10) << 20;

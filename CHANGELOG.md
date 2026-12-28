@@ -14,6 +14,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 - **Safes grow with what they hold, and can be made smaller or rescued** (docs/ENCRYPTED-DISKS.md). In 0.8.10.5-beta a safe's file has its whole maximum length from the start,
   and on FAT32 and exFAT, as most USB sticks come, it also takes all of that space.
+  - **Growing and Make It Smaller are built and turned off.** Until the forty power cuts by hand of docs/ENCRYPTED-DISKS.md 18.10 are done, a new safe is made as in 0.8.10.5-beta, with its whole length from the start, and
+    Make It Smaller is neither shown nor accepted (`SAFE_GROWS` in `server/src/safe/safe.h`, the only switch). A safe that grows and was made by a test build still opens, grows and closes. What is on for every safe: closing when its stick
+    is pulled out, leaving a damaged one alone, and copying its files out. What follows says how each works when it is on.
   - **The file is as small as what it holds, and grows.** Until now a safe of up to 100 GB was a file 100 GB long with holes, and any program that doesn't know about them
     copied, or uploaded, all of it. A new one is a few hundred MB long and gets longer while it is filled, up to the maximum chosen, on any disk, also on exFAT and FAT32. Nothing asks for the password
     again, and it is still LUKS2 with ext4, which any Linux opens. A program that writes faster than it grows waits a moment and gets no error; Files asks for the room before it copies (on a stick, for a first piece of it). What it had

@@ -21,6 +21,7 @@
   "new.grows": "Så mycket får som mest plats. Filen börjar liten och tar bara det du lägger i den, upp till {size}.",
   "new.suggested": "{size} (föreslås)",
   "new.large": "Det är mer än hälften av det lediga utrymmet på disken.",
+  "new.whole": "Diskens format låter inte en fil växa: kassaskåpet tar hela sin storlek från början.",
   "new.ways": "Öppnas med",
   "new.keep": "Spara även lösenordet i Lösenord",
   "new.making": "Skapar…",

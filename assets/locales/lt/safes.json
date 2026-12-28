@@ -21,6 +21,7 @@
   "new.grows": "Tiek daugiausia jame tilps. Failas pradžioje mažas ir užima tik tai, ką įdedate, iki {size}.",
   "new.suggested": "{size} (siūloma)",
   "new.large": "Tai daugiau nei pusė laisvos vietos šiame diske.",
+  "new.whole": "Šio disko formatas neleidžia failui augti: seifas iš karto užima visą savo dydį.",
   "new.ways": "Atidaryti su",
   "new.keep": "Slaptažodį laikyti ir „Slaptažodžiuose“",
   "new.making": "Kuriama…",

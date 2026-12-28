@@ -21,6 +21,7 @@
   "new.grows": "Inilah had isinya. Fail bermula kecil dan hanya mengambil sebanyak yang anda masukkan, hingga {size}.",
   "new.suggested": "{size} (dicadangkan)",
   "new.large": "Itu lebih daripada separuh ruang kosong pada cakera ini.",
+  "new.whole": "Format cakera ini tidak membenarkan fail membesar: peti besi mengambil saiz penuhnya dari awal.",
   "new.ways": "Buka dengan",
   "new.keep": "Simpan juga kata laluan dalam Kata Laluan",
   "new.making": "Mencipta…",

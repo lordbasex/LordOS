@@ -32,7 +32,7 @@ test: build/failing/safe-vault-fail
 SAFE_SRV_SRC := tests/safe_srv_test.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safeconf.c src/sec/json.c
 build/safe-srv-test: $(SAFE_SRV_SRC) $(wildcard src/safe/*.h) src/disk/safedm.h src/vault/vclient.h src/admin.h src/disk/saferoom.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ $(SAFE_SRV_SRC) -lpthread
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DSAFE_GROWS_TEST -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ $(SAFE_SRV_SRC) -lpthread
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-srv-test
 # the two things the isolated Passwords app may do about safes
@@ -49,9 +49,13 @@ build/obj/safe-e2e/%.o: src/disk/%.c $(HDR)
 build/obj/safe-e2e/main.o: build/obj/main.o
 	@mkdir -p $(dir $@)
 	objcopy --redefine-sym main=lord_server_main $< $@
-build/safe-e2e: tests/safe_e2e.c build/lord-server build/lord-vault build/softfido build/luks2-test build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o build/obj/safe-e2e/safe_grow.o src/safe/safe.h
-	$(CC) $(CPPFLAGS) -DSAFE_TEST $(CFLAGS) $(WARN) -std=c11 $(LDFLAGS) -Wl,--wrap=pthread_create -Wl,--wrap=fileshare_act_status -o $@ tests/safe_e2e.c build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o build/obj/safe-e2e/safe_grow.o \
-	    $$(tr ' ' '\n' < build/lord-server.objs | grep -vx -e build/obj/main.o -e build/obj/disk/safe_admin.o -e build/obj/disk/safe_end.o -e build/obj/disk/safe_room.o -e build/obj/disk/safe_grow.o) $(LDLIBS)
+# with safes that grow, whatever lord-server is built with (safe.h SAFE_GROWS): SAFE_GROWS=0 in its environment makes them as without it
+build/obj/safe-e2e/safe.o: src/safe/safe.c $(HDR)
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_GROWS_TEST -c -o $@ $<
+build/safe-e2e: tests/safe_e2e.c build/lord-server build/lord-vault build/softfido build/luks2-test build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o build/obj/safe-e2e/safe_grow.o build/obj/safe-e2e/safe.o src/safe/safe.h
+	$(CC) $(CPPFLAGS) -DSAFE_TEST $(CFLAGS) $(WARN) -std=c11 $(LDFLAGS) -Wl,--wrap=pthread_create -Wl,--wrap=fileshare_act_status -o $@ tests/safe_e2e.c build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o build/obj/safe-e2e/safe_end.o build/obj/safe-e2e/safe_room.o build/obj/safe-e2e/safe_grow.o build/obj/safe-e2e/safe.o \
+	    $$(tr ' ' '\n' < build/lord-server.objs | grep -vx -e build/obj/main.o -e build/obj/disk/safe_admin.o -e build/obj/disk/safe_end.o -e build/obj/disk/safe_room.o -e build/obj/disk/safe_grow.o -e build/obj/safe/safe.o) $(LDLIBS)
 # stands in for debugfs in tests/safe_rescue_e2e.sh: what one that was taken over could do (never installed)
 build/rescue-probe: tests/rescue_probe.c
 	@mkdir -p build
@@ -77,6 +81,6 @@ test: build/safe-copy-test
 # every moment (a lock, a sleep, both, Cancel, eject, idle, a sign-out, lord-server killed) at every step of every request, with every ending
 build/safe-moments-test: tests/safe_moments_test.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safeconf.c src/sec/json.c $(wildcard src/safe/*.h) src/disk/safedm.h src/vault/vclient.h src/admin.h src/disk/saferoom.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DRETRY_MS=8 -o $@ tests/safe_moments_test.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safeconf.c src/sec/json.c -lpthread
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DSAFE_GROWS_TEST -DRETRY_MS=8 -o $@ tests/safe_moments_test.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safeconf.c src/sec/json.c -lpthread
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-moments-test

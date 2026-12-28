@@ -21,6 +21,7 @@
   "new.grows": "És el màxim que podrà contenir. El fitxer comença petit i ocupa només el que hi poses, fins a {size}.",
   "new.suggested": "{size} (suggerit)",
   "new.large": "És més de la meitat de l’espai lliure d’aquest disc.",
+  "new.whole": "El format d’aquest disc no permet que un fitxer creixi: la caixa forta ocupa tota la mida des del principi.",
   "new.ways": "S’obre amb",
   "new.keep": "Desa també la contrasenya a Contrasenyes",
   "new.making": "S’està creant…",

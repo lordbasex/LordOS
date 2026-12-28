@@ -21,6 +21,7 @@
   "new.grows": "So viel passt höchstens hinein. Die Datei beginnt klein und belegt nur, was du hineinlegst, bis zu {size}.",
   "new.suggested": "{size} (empfohlen)",
   "new.large": "Das ist mehr als die Hälfte des freien Platzes auf diesem Datenträger.",
+  "new.whole": "Auf diesem Laufwerk kann eine Datei wegen des Formats nicht wachsen: Der Tresor belegt von Anfang an seine volle Größe.",
   "new.ways": "Öffnen mit",
   "new.keep": "Das Passwort auch in Passwörter aufbewahren",
   "new.making": "Wird erstellt …",

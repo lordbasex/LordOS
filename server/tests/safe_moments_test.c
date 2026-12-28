@@ -35,6 +35,7 @@
 #include <unistd.h>
 
 #define UUID "0123abcd-0000-4000-8000-0123456789ab"
+int safe_grows = 1;                             /* safe.h SAFE_GROWS */
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6; }
 
 /* what outlives a session: the kernel's */
@@ -336,6 +337,7 @@ int main(void) {
         if (p) continue;
         alarm(40);
         now_[0] = req; now_[1] = step; now_[2] = end;
+        safe_grows = req != R_MAKE || g;                                          /* making one: of a fixed size too, as LordOS does without it */
         grow = req != R_SMALLER && g; lost_at = req == R_SMALLER ? g : 0;         /* a smaller copy: which of its two goes wrong */
         signal(SIGPIPE, SIG_IGN);
         K = mmap(NULL, sizeof *K, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);

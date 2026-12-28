@@ -27,6 +27,7 @@ import { notify } from './notify.js';
 import * as fs from './fs.js';
 import { fileshare } from './fileshare.js';
 import { safes, safesAvailable, useSafes, safeAsked, oweRecovery, recoveryNoted, tellRescued } from './safe.js';
+import { safesGrow } from './safenative.js';
 import * as M from './safemodel.js';
 import { LockGlyph, SafeIcon } from './fileglyphs.jsx';
 
@@ -266,6 +267,7 @@ function NewSafe({ dir: from, mounts, onClose, onMade }) {
   const free = place.ok ? freeIn(dir) : 0;
   const choices = M.sizeChoices(free, place);
   const chosen = size && choices.includes(size) ? size : M.usualSize(free, place);
+  const whole = place.full && !safesGrow();               // no holes on that disk, and its file isn't made to grow
   const close = () => { if (w.busy) w.cancel(); onClose(); };
   useEffect(() => { if (w.error) w.clear(); }, [name, dir, password, key, pw.chars, again.chars]);
   const go = () => {
@@ -305,8 +307,8 @@ function NewSafe({ dir: from, mounts, onClose, onMade }) {
                   <Dropdown width={190} value={chosen} onChange={setSize} options={choices.map((s) => [s, s === M.usualSize(free, place) ? tr('safes.new.suggested', { size: sizeName(s) }) : sizeName(s)])} />
                   <Dim style={{ flex: 1 }}>{tr('safes.new.free', { size: formatBytes(free) })}</Dim>
                 </View>
-                <Dim>{tr('safes.new.grows', { size: sizeName(chosen) })}</Dim>
-                {M.isLarge(chosen, free) ? <Dim>{tr('safes.new.large')}</Dim> : null}
+                <Dim>{tr(whole ? 'safes.new.whole' : 'safes.new.grows', { size: sizeName(chosen) })}</Dim>
+                {!whole && M.isLarge(chosen, free) ? <Dim>{tr('safes.new.large')}</Dim> : null}
               </View>
             </Row>
           ) : null}
@@ -753,7 +755,7 @@ export function SafeSheets({ ask, onAsk, onOpened, onClosed, onMade }) {
     case 'rescue': return <RescueFiles key={ask.path} path={ask.path} mounts={mounts} onClose={close} onMade={onMade} />;
     case 'busy': return <BusySafe key={ask.path} path={ask.path} onClose={close} onClosed={(p) => { onAsk(null); onClosed(p); }} />;
     case 'ways': return <WaysToOpen key={ask.path} path={ask.path} onClose={close} onRecovery={(path, r) => onAsk({ kind: 'recovery', path, code: r.recovery, left: r.left, mount: '' })} />;
-    case 'smaller': return <MakeSmaller key={ask.path} path={ask.path} onClose={close} onMade={onMade} />;
+    case 'smaller': return !safesGrow() ? null : <MakeSmaller key={ask.path} path={ask.path} onClose={close} onMade={onMade} />;
     case 'closing': return <WhenItCloses key={ask.path} path={ask.path} onClose={close} />;
     default: return null;
   }
@@ -767,7 +769,7 @@ export function safeMenu(path, open, a) {
     open ? own(tr('safes.menu.close'), () => a.close(path)) : null,
     own(tr('safes.menu.ways'), () => a.ask({ kind: 'ways', path })),
     own(tr('safes.menu.closing'), () => a.ask({ kind: 'closing', path })),
-    open ? null : own(tr('safes.menu.smaller'), () => a.ask({ kind: 'smaller', path })),
+    open || !safesGrow() ? null : own(tr('safes.menu.smaller'), () => a.ask({ kind: 'smaller', path })),
   ].filter(Boolean);
 }
 

@@ -21,6 +21,7 @@
   "new.grows": "Zoveel past er hoogstens in. Het bestand begint klein en neemt alleen in wat je erin zet, tot {size}.",
   "new.suggested": "{size} (aanbevolen)",
   "new.large": "Dat is meer dan de helft van de vrije ruimte op deze schijf.",
+  "new.whole": "Door het formaat van deze schijf kan een bestand niet groeien: de kluis neemt meteen zijn volledige grootte in.",
   "new.ways": "Openen met",
   "new.keep": "Wachtwoord ook in Wachtwoorden bewaren",
   "new.making": "Aanmaken…",

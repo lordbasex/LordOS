@@ -390,9 +390,11 @@ static void do_create(Op *o) {
     if ((double)fs.f_bavail * (double)fs.f_bsize < (double)size) { why = "space"; goto out; }
     fd = openat(df, base, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
     if (fd < 0) { why = errno == EEXIST ? "exists" : errno == ENOSPC ? "space" : "place"; goto out; }
-    /* a little of it now: it gets longer as it is filled (safegrow.h), up to the size that was chosen, which lord-vault writes in its header (begin) */
+    /* a little of it now: it gets longer as it is filled (safegrow.h), up to the size that was chosen, which lord-vault writes in its header (begin).
+     * Without SAFE_GROWS, all of it: a disk without sparse files (FAT32, exFAT) takes the whole size now */
+    uint64_t now = SAFE_GROWS ? HEADER + SAFEGROW_FIRST : size;
     if ((unsigned long)fs.f_type == 0x4d44 && size > UINT32_MAX) { why = "space"; goto drop; }       /* FAT32: no file of 4 GB */
-    if (ftruncate(fd, (off_t)HEADER + (off_t)SAFEGROW_FIRST) || fstat(fd, &st) || (uint64_t)st.st_size != HEADER + SAFEGROW_FIRST) { why = errno == ENOSPC || errno == EFBIG ? "space" : "failed"; goto drop; }
+    if (ftruncate(fd, (off_t)now) || fstat(fd, &st) || (uint64_t)st.st_size != now) { why = errno == ENOSPC || errno == EFBIG ? "space" : "failed"; goto drop; }
     o->sid = (SafeId){ major(st.st_dev), minor(st.st_dev), st.st_ino };
     if (pipe2(p, O_CLOEXEC)) { why = "failed"; goto drop; }
     int fds[2] = { fcntl(fd, F_DUPFD_CLOEXEC, 3), p[1] };
@@ -825,7 +827,7 @@ static int build(Op *o, const SafeReq *r) {
     int bad = 0;
     if (r->way) bad |= add_text(o, r->what == SAFE_OPEN || LONG(r) ? "way" : "kind", r->way);
     if (r->proof) bad |= add_text(o, "proof", r->proof);
-    if (r->what == SAFE_CREATE && r->size >= SIZE_MIN - SAFE_SECTOR_SIZE && r->size <= (double)SAFE_GROW_MAX)
+    if (SAFE_GROWS && r->what == SAFE_CREATE && r->size >= SIZE_MIN - SAFE_SECTOR_SIZE && r->size <= (double)SAFE_GROW_MAX)
         o->req_n += (size_t)snprintf(o->req + o->req_n, REQ_CAP - o->req_n, ",\"max\":%llu", (unsigned long long)r->size / SAFE_SECTOR_SIZE * SAFE_SECTOR_SIZE - HEADER);
     if (r->what == SAFE_REMOVE) o->req_n += (size_t)snprintf(o->req + o->req_n, REQ_CAP - o->req_n, ",\"slot\":%d", o->slot);
     if (o->keep) {
@@ -880,6 +882,7 @@ static int begin(const SafeReq *r, const char *why, int silent, const SafeId *si
     snprintf(o->way, sizeof o->way, "%s", r->way ? r->way : "");
     snprintf(o->to, sizeof o->to, "%s", r->to ? r->to : "");
     if (LONG(r) && (!r->to || r->to[0] != '/' || strlen(r->to) >= PATH_MAX || strlen(r->to) < 6)) o->no = "place";
+    if (!SAFE_GROWS && r->what == SAFE_SHRINK && !o->no) o->no = "failed";
     snprintf(o->label, sizeof o->label, "%s", r->label ? r->label : "");
     o->slot = r->id && r->id[0] >= '0' && r->id[0] <= '9' && strlen(r->id) <= 2 ? atoi(r->id) : -1;
     if ((r->what == SAFE_CREATE || r->what == SAFE_INFO || r->what == SAFE_OPEN || LONG(r)) && !o->no && (strlen(o->path) < 6 || strcasecmp(o->path + strlen(o->path) - 5, ".safe")))

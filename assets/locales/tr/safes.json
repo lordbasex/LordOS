@@ -21,6 +21,7 @@
   "new.grows": "En fazla bu kadar tutar. Dosya küçük başlar ve yalnızca içine koyduğunuz kadar yer kaplar, en fazla {size}.",
   "new.suggested": "{size} (önerilen)",
   "new.large": "Bu, bu diskteki boş alanın yarısından fazla.",
+  "new.whole": "Bu diskin biçimi bir dosyanın büyümesine izin vermiyor: kasa baştan tam boyutunu kaplar.",
   "new.ways": "Şununla açılsın",
   "new.keep": "Parolayı Parolalar’da da sakla",
   "new.making": "Oluşturuluyor…",

@@ -21,6 +21,7 @@
   "new.grows": "Ən çoxu bu qədər tutacaq. Fayl kiçik başlayır və yalnız içinə qoyduğunuz qədər yer tutur, ən çoxu {size}.",
   "new.suggested": "{size} (tövsiyə olunur)",
   "new.large": "Bu, bu diskdəki boş yerin yarısından çoxdur.",
+  "new.whole": "Bu diskin formatı faylın böyüməsinə imkan vermir: seyf əvvəldən tam ölçüsünü tutur.",
   "new.ways": "Bununla açılsın",
   "new.keep": "Parolu Parollar tətbiqində də saxla",
   "new.making": "Yaradılır…",

@@ -21,6 +21,7 @@
   "new.grows": "È il massimo che potrà contenere. Il file inizia piccolo e occupa solo ciò che ci metti, fino a {size}.",
   "new.suggested": "{size} (consigliato)",
   "new.large": "È più della metà dello spazio libero di questo disco.",
+  "new.whole": "Il formato di questo disco non permette a un file di crescere: la cassaforte occupa tutta la sua dimensione fin dall’inizio.",
   "new.ways": "Si apre con",
   "new.keep": "Conserva la password anche in Password",
   "new.making": "Creazione…",

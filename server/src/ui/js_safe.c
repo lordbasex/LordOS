@@ -288,5 +288,6 @@ void js_safe_register(JSContext *c, JSValue lord) {
     safe_desktop_started();
     JSValue o = JS_NewObject(c);
     JS_SetPropertyFunctionList(c, o, funcs, sizeof funcs / sizeof funcs[0]);
+    JS_SetPropertyStr(c, o, "grows", JS_NewBool(c, SAFE_GROWS));
     JS_SetPropertyStr(c, lord, "safe", o);
 }

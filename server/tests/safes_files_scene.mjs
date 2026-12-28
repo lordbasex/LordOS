@@ -72,8 +72,8 @@ const { safe, control } = createSafeStandin({ say: (id, what, json) => globalThi
   files: { exists: (p) => files.has(p), isSafe: (p) => files.has(p), write: (p) => { files.add(p); written.push(p); }, folder: () => {} } });
 control.set({ speed: 0, touchMs: null });
 const asked = [];
-lord.safe = Object.fromEntries(Object.keys(safe).map((k) => [k, (...a) => { asked.push([k, ...a]); return safe[k](...a); }]));
-check('the stand-in has every native of the contract and no other', JSON.stringify(Object.keys(safe).sort()) === JSON.stringify(Object.keys(S.CALLS).sort()));
+lord.safe = Object.fromEntries(Object.keys(safe).map((k) => [k, typeof safe[k] !== 'function' ? safe[k] : (...a) => { asked.push([k, ...a]); return safe[k](...a); }]));
+check('the stand-in has every native of the contract and no other', JSON.stringify(Object.keys(safe).filter((k) => k !== 'grows').sort()) === JSON.stringify(Object.keys(S.CALLS).sort()));
 check('now there are safes', S.safesAvailable());
 { const one = lord.safe.setClosing; delete lord.safe.setClosing; check('one native missing: no safes at all', !S.safesAvailable()); lord.safe.setClosing = one; }
 control.add(DOC, { length: 12, key: 'YubiKey 5C NFC' });
@@ -644,6 +644,40 @@ check('closed: nothing left on the screen', !notices().length, JSON.stringify(no
   check('one with no mark opens as always', !String(await open1(`${HOME}/mine.zip`, 'x.pdf')).startsWith('ERR'));
   lord.fs.stat = st0;
   Object.assign(lord.safe, { seen: sn, wasOpen: was, outside: out, mountOf: mo });
+}
+
+// ---- a lord-server that doesn't make safes that grow (safe.h SAFE_GROWS): nothing of it is offered, and the rest is as it was ----
+{
+  const GB = 1024 ** 3, before = lord.fs, labels = () => safeMenu(DOC, false, {}).map((m) => m.label), told = () => notifications.get().filter((n) => n.title.startsWith('safes.smaller.offer'));
+  const Sheet = () => h(SafeSheets, { ask: { kind: 'smaller', path: DOC }, onAsk: () => {}, onMade: () => {}, onOpened: () => {}, onClosed: () => {} });
+  mount(h('view', { style: {} })); await flush();
+  lord.fs = new Proxy(before, { get: (o, k) => (k === 'statAsync' ? (p) => { const req = 7e8 + Math.floor(Math.random() * 1e6); setImmediate(() => globalThis.__lordFsReply(req, { stat: { ...o.stat(p), size: 9 * GB, disk: 4 * GB } })); return req; } : o[k]) });
+  for (const on of [false, true]) {
+    lord.safe.grows = on;
+    for (const n of told()) dismissNotification(n.id);
+    settings.set({ safes: { known: [DOC] } }); control.add(DOC, { length: 12 }); control.set({ spare: 5 * GB });
+    await S.safes.open(DOC, { way: 'password' }, { password: field(12) }); await S.safes.close(DOC); await flush(); await flush();
+    check(`safes that grow ${on ? 'on' : 'off'}: closing one with a lot free offers ${on ? 'a smaller copy' : 'nothing'}`, told().length === (on ? 1 : 0) && S.offered().includes(DOC) === on, JSON.stringify(told()));
+    check(`safes that grow ${on ? 'on' : 'off'}: its menu`, JSON.stringify(labels()) === JSON.stringify(['safes.menu.ways', 'safes.menu.closing', ...(on ? ['safes.menu.smaller'] : [])]), JSON.stringify(labels()));
+    const from = Math.max(0, ...texts.keys());
+    mount(h(Sheet)); await flush(); await flush();
+    check(`safes that grow ${on ? 'on' : 'off'}: its sheet`, [...texts].some(([id, x]) => id > from && String(x).startsWith('safes.smaller')) === on);
+    mount(h('view', { style: {} })); await flush();
+  }
+  lord.safe.grows = undefined; check('one that doesn\'t say is one that doesn\'t', labels().length === 2);
+  lord.safe.grows = true; control.set({ spare: 0 }); lord.fs = before;
+}
+// what New Safe says of the size on a disk whose files can't have holes: the whole of it, unless its file is made to grow (safe.h SAFE_GROWS)
+{
+  const before = lord.fs, was = ask;
+  lord.fs = new Proxy(before, { get: (o, k) => (k === 'volumes' ? () => [{ path: HOME, name: 'stick', fs: 'exfat', total: 1e12, free: 9e11 }] : o[k]) });
+  for (const on of [false, true]) {
+    lord.safe.grows = on;
+    ask = null; sheets(); await flush(); ask = { kind: 'new', dir: HOME }; sheets(); await flush();
+    const last = shown().filter((x) => /^safes\.new\.(whole|grows)/.test(String(x))).pop();       // (what was drawn before is in there too)
+    check(`on exFAT, safes that grow ${on ? 'on' : 'off'}: what its size takes`, String(last).startsWith(on ? 'safes.new.grows' : 'safes.new.whole'), String(last));
+  }
+  lord.fs = before; ask = null; sheets(); await flush(); ask = was; sheets(); await flush();
 }
 
 // in the isolated app: only rows and ask, and nothing of the desktop's natives
