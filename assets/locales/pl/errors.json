@@ -1094,6 +1094,7 @@
   "android.stopFailed": "Nie udało się zatrzymać Androida",
   "android.freezeFailed": "Nie udało się wstrzymać ani wznowić Androida",
   "android.micFailed": "Nie udało się zmienić ustawienia mikrofonu Androida",
+  "android.cameraFailed": "Nie udało się przekazać kamery Androidowi. Wyłącz to i włącz ponownie.",
   "android.adbRefused": "LordOS nie włącza debugowania w tej wersji Androida",
   "android.adbFailed": "Nie udało się włączyć debugowania (adb)",
   "android.adbOffFailed": "Nie udało się całkowicie wyłączyć debugowania (adb). Zatrzymaj Androida, aby je zakończyć",

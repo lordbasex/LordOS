@@ -93,6 +93,7 @@
   "hands.res.error": "Klaida",
   "hands.ap.asked": "Reikėjo patvirtinimo",
   "hands.ap.yes": "Patvirtinote jūs",
+  "hands.ap.app": "Jūsų leista programa",
   "hands.ap.no": "Nepatvirtinta",
   "hands.ap.timeout": "Laiku neatsakyta",
   "hands.ap.stopped": "Sustabdyta laukiant",

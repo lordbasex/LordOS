@@ -1093,6 +1093,7 @@
   "android.stopFailed": "Android kunde inte stoppas",
   "android.freezeFailed": "Android kunde inte pausas eller återupptas",
   "android.micFailed": "Androids mikrofoninställning kunde inte ändras",
+  "android.cameraFailed": "Kameran kunde inte ges till Android. Stäng av det här och slå på det igen.",
   "android.adbRefused": "LordOS slår inte på felsökning i den här versionen av Android",
   "android.adbFailed": "Felsökning (adb) kunde inte slås på",
   "android.adbOffFailed": "Felsökning (adb) kunde inte slås av helt. Stoppa Android för att avsluta den",

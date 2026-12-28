@@ -1094,6 +1094,7 @@
   "android.stopFailed": "Android nu a putut fi oprit",
   "android.freezeFailed": "Android nu a putut fi pus în pauză sau reluat",
   "android.micFailed": "Setarea microfonului Android nu a putut fi schimbată",
+  "android.cameraFailed": "Camera nu a putut fi dată către Android. Dezactivează și activează din nou.",
   "android.adbRefused": "LordOS nu activează depanarea în această versiune de Android",
   "android.adbFailed": "Depanarea (adb) nu a putut fi activată",
   "android.adbOffFailed": "Depanarea (adb) nu a putut fi dezactivată complet. Oprește Android pentru a o încheia",

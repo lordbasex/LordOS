@@ -269,7 +269,7 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
     (readFileSync(`${root}sdk/flatpakfolders.jsx`, 'utf8').match(/handsDeny="never"/g) || []).length === 3 && !/handsDeny: true/.test(readFileSync(`${root}sdk/mailpick.jsx`, 'utf8')) &&
     /ConfirmDialog cautious handsDeny="never"/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')) && /<DenyView handsDeny="never"/.test(readFileSync(`${root}apps/machines/vmkey.jsx`, 'utf8')));
   yes('the runtime passes never to the engine', /v === 'person' \|\| v === 'never' \? v : !!v/.test(readFileSync(`${root}runtime/index.js`, 'utf8')));
-  yes('the levels and the approval\'s answer are the person\'s natives', /"hands\.approve", "hands\.log"/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
+  yes('the levels and the approval\'s answer are the person\'s natives', /"hands\.approve", "hands\.approveApp", "hands\.androidForget", "hands\.log"/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
     // (step 3) the levels are the grant's: no native sets them, a change is asked for by the person only (by name and in
     // the native) and applied by their password on the login screen
     /"hands\.confirm",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) && !/JS_CFUNC_DEF\("levels"/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')) &&
@@ -671,6 +671,13 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('its two steps refuse an agent\'s input first', /export async function androidAdbReady\([^]*?\{\n  if \(agentInput\(\)\) throw/.test(sys) && /export function setAndroidAdb\(handle\) \{\n  if \(agentInput\(\)\) return Promise\.reject/.test(sys));
   yes('the natives refuse it too', (c.match(/if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\)/g) || []).length === 2 && /"android\.adbOn", "android\.adbOff",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')));
   yes('the bar\'s "turn off" row is never an agent\'s', /label: t\('android\.adb\.turnOff'\), final: true, handsDeny: 'never'/.test(readFileSync(`${root}sdk/androidstatus.jsx`, 'utf8')));
+}
+// (X23) so is the camera for Android apps, and lord-server refuses the permission itself (js_sec.c f_perm_set)
+{
+  const page = readFileSync(`${root}apps/settings/Android.jsx`, 'utf8'), cam = readFileSync(`${root}sdk/androidcam.js`, 'utf8'), sec = readFileSync(`${root}server/src/ui/js_sec.c`, 'utf8');
+  yes('Settings → Android: the camera switch is never an agent\'s', /<Toggle small handsDeny="never" on=\{on\} onChange=\{\(v\) => set\(setAndroidCamera\(v\)\)\}/.test(page));
+  yes('setAndroidCamera refuses an agent\'s input before the permission changes', /export function setAndroidCamera\(on\) \{\n  if \(on && agentInput\(\)\) return Promise\.reject\(codeError\(refuseAgentInput\('person-only'\)\)\);/.test(cam));
+  yes('lord.perms.set of Android\'s camera is refused natively for an agent\'s input', /int droidcam = named && p == PERM_CAMERA && !strcmp\(app, DROIDCAM_APP\);\s+if \(droidcam && hands_capture_on_refused\(perm_get\(app, PERM_CAMERA\) == PERM_ALLOW, ns == PERM_ALLOW, js_run_origin\(\)\)\)/.test(sec));
 }
 {
   // safes (docs/ENCRYPTED-DISKS.md): every sheet, the closed rows, ⏏ and the menu's rows are the person's at every level

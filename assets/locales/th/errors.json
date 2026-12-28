@@ -1092,6 +1092,7 @@
   "android.stopFailed": "หยุด Android ไม่ได้",
   "android.freezeFailed": "หยุด Android ชั่วคราวหรือทำต่อไม่ได้",
   "android.micFailed": "เปลี่ยนการตั้งค่าไมโครโฟนของ Android ไม่ได้",
+  "android.cameraFailed": "ให้กล้องกับ Android ไม่สำเร็จ ปิดแล้วเปิดตัวเลือกนี้ใหม่",
   "android.adbRefused": "LordOS ไม่เปิดการดีบักใน Android เวอร์ชันนี้",
   "android.adbFailed": "เปิดการดีบัก (adb) ไม่ได้",
   "android.adbOffFailed": "ปิดการดีบัก (adb) ได้ไม่สมบูรณ์ หยุด Android เพื่อสิ้นสุด",

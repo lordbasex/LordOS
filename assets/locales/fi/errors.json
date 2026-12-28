@@ -1093,6 +1093,7 @@
   "android.stopFailed": "Androidia ei voitu pysäyttää",
   "android.freezeFailed": "Androidia ei voitu laittaa tauolle tai jatkaa",
   "android.micFailed": "Androidin mikrofoniasetusta ei voitu muuttaa",
+  "android.cameraFailed": "Kameraa ei voitu antaa Androidille. Poista tämä käytöstä ja ota uudelleen käyttöön.",
   "android.adbRefused": "LordOS ei ota vianetsintää käyttöön tässä Android-versiossa",
   "android.adbFailed": "Vianetsintää (adb) ei voitu ottaa käyttöön",
   "android.adbOffFailed": "Vianetsintää (adb) ei voitu poistaa kokonaan käytöstä. Lopeta se pysäyttämällä Android",

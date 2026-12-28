@@ -1094,6 +1094,7 @@
   "android.stopFailed": "Nepavyko sustabdyti Android",
   "android.freezeFailed": "Nepavyko pristabdyti ar pratęsti Android",
   "android.micFailed": "Nepavyko pakeisti Android mikrofono nustatymo",
+  "android.cameraFailed": "Nepavyko perduoti kameros Android. Išjunkite ir vėl įjunkite.",
   "android.adbRefused": "LordOS neįjungia derinimo šioje Android versijoje",
   "android.adbFailed": "Nepavyko įjungti derinimo (adb)",
   "android.adbOffFailed": "Nepavyko visiškai išjungti derinimo (adb). Sustabdykite Android, kad jis baigtųsi",

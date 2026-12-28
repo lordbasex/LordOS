@@ -90,6 +90,7 @@
   "hands.res.error": "Грешка",
   "hands.ap.asked": "Изискваше одобрение",
   "hands.ap.yes": "Одобрено от вас",
+  "hands.ap.app": "Приложение, разрешено от вас",
   "hands.ap.no": "Не е одобрено",
   "hands.ap.timeout": "Няма отговор навреме",
   "hands.ap.stopped": "Спряно по време на изчакване",

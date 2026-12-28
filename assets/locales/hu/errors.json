@@ -1093,6 +1093,7 @@
   "android.stopFailed": "Az Androidot nem sikerült leállítani",
   "android.freezeFailed": "Az Androidot nem sikerült szüneteltetni vagy folytatni",
   "android.micFailed": "Az Android mikrofonbeállítását nem sikerült módosítani",
+  "android.cameraFailed": "A kamerát nem sikerült átadni az Androidnak. Kapcsold ki, majd újra be.",
   "android.adbRefused": "A LordOS nem kapcsolja be a hibakeresést az Android ezen verziójában",
   "android.adbFailed": "A hibakeresést (adb) nem sikerült bekapcsolni",
   "android.adbOffFailed": "A hibakeresést (adb) nem sikerült teljesen kikapcsolni. Állítsd le az Androidot a befejezéséhez",

@@ -205,6 +205,8 @@
   "android.thawed": "Az Android folytatódik",
   "android.micOn": "Az Android használhatja a mikrofont",
   "android.micOff": "Az Android nem használhatja a mikrofont",
+  "android.cameraLent": "Az Android látja a kamerát",
+  "android.cameraReturned": "Az Android már nem látja a kamerát",
   "android.adbOn": "A hibakeresés (adb) be van kapcsolva",
   "android.adbOff": "A hibakeresés (adb) ki van kapcsolva",
   "android.volumeOn": "Az Android-alkalmazások az Android következő indításától a ~/Android mappába mentenek",

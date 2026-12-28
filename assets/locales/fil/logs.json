@@ -90,6 +90,7 @@
   "hands.res.error": "Error",
   "hands.ap.asked": "Kinailangan ng pag-apruba",
   "hands.ap.yes": "Inaprubahan mo",
+  "hands.ap.app": "App na pinayagan mo",
   "hands.ap.no": "Hindi inaprubahan",
   "hands.ap.timeout": "Walang sagot sa takdang oras",
   "hands.ap.stopped": "Inihinto habang naghihintay",

@@ -1094,6 +1094,7 @@
   "android.stopFailed": "Не удалось остановить Android",
   "android.freezeFailed": "Не удалось приостановить или возобновить Android",
   "android.micFailed": "Не удалось изменить настройку микрофона Android",
+  "android.cameraFailed": "Не удалось передать камеру Android. Выключите и снова включите этот параметр.",
   "android.adbRefused": "LordOS не включает отладку в этой версии Android",
   "android.adbFailed": "Не удалось включить отладку (adb)",
   "android.adbOffFailed": "Не удалось полностью выключить отладку (adb). Остановите Android, чтобы завершить её",

@@ -1092,6 +1092,7 @@
   "android.stopFailed": "Android tidak dapat dihentikan",
   "android.freezeFailed": "Android tidak dapat dijeda atau dilanjutkan",
   "android.micFailed": "Pengaturan mikrofon Android tidak dapat diubah",
+  "android.cameraFailed": "Kamera tidak dapat diberikan ke Android. Matikan lalu nyalakan lagi.",
   "android.adbRefused": "LordOS tidak menyalakan debugging di versi Android ini",
   "android.adbFailed": "Debugging (adb) tidak bisa dinyalakan",
   "android.adbOffFailed": "Debugging (adb) tidak bisa dimatikan sepenuhnya. Hentikan Android untuk mengakhirinya",

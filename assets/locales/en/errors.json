@@ -1093,6 +1093,7 @@
   "android.stopFailed": "Android couldn't be stopped",
   "android.freezeFailed": "Android couldn't be paused or resumed",
   "android.micFailed": "Android's microphone setting couldn't be changed",
+  "android.cameraFailed": "The camera couldn't be given to Android. Turn this off and on again.",
   "android.adbRefused": "LordOS doesn't turn on debugging in this version of Android",
   "android.adbFailed": "Debugging (adb) couldn't be turned on",
   "android.adbOffFailed": "Debugging (adb) couldn't be turned off completely. Stop Android to end it",

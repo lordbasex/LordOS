@@ -180,5 +180,6 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 - [ANDROID-GPU.md](ANDROID-GPU.md) — Android on the graphics card: which card, the way back to the processor, the choice in Settings.
 - [ANDROID-B27.md](ANDROID-B27.md) — what the next Android image takes in: every page of Android's Settings opened on b26, the crashes found and their patches, and what only a build can prove.
 - [ANDROID-BLUETOOTH.md](ANDROID-BLUETOOTH.md) — design only: Android's "Connected devices" opening LordOS's Bluetooth settings, and a virtual Bluetooth adapter for Android apps; what works today and what has to be approved.
+- [ANDROID-CAMERA.md](ANDROID-CAMERA.md) — the computer's camera for Android apps: the path of a picture, when the camera is open, AI agents, the package, limits.
 - [ANDROID-IMAGE-PACKAGE.md](ANDROID-IMAGE-PACKAGE.md) — the Android image as the APT package `lordos-android-image`: where it lives, install, upgrade, removal, disk space, what replaced the old download.
 - [ANDROID-ARM-TRANSLATION.md](ANDROID-ARM-TRANSLATION.md) — a lab: can Digitalis, an open ARM64 to x86_64 translator, run ARM apps in LordOS's Android; origin, security, fit, measurements, recommendation. Nothing ships.

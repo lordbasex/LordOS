@@ -1093,6 +1093,7 @@
   "android.stopFailed": "Android не можа да бъде спрян",
   "android.freezeFailed": "Android не можа да бъде поставен на пауза или продължен",
   "android.micFailed": "Настройката на микрофона на Android не можа да се промени",
+  "android.cameraFailed": "Камерата не можа да бъде дадена на Android. Изключете това и го включете отново.",
   "android.adbRefused": "LordOS не включва отстраняване на грешки в тази версия на Android",
   "android.adbFailed": "Отстраняването на грешки (adb) не можа да се включи",
   "android.adbOffFailed": "Отстраняването на грешки (adb) не можа да се изключи напълно. Спрете Android, за да го прекратите",

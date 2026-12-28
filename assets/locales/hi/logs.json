@@ -90,6 +90,7 @@
   "hands.res.error": "त्रुटि",
   "hands.ap.asked": "स्वीकृति चाहिए थी",
   "hands.ap.yes": "आपने स्वीकृत किया",
+  "hands.ap.app": "आपकी अनुमति वाला ऐप",
   "hands.ap.no": "स्वीकृत नहीं",
   "hands.ap.timeout": "समय पर उत्तर नहीं मिला",
   "hands.ap.stopped": "प्रतीक्षा के दौरान रोका गया",

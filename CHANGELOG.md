@@ -119,6 +119,37 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     with a terminal included, and Hands doesn't ask, stop or log that. The switch says so.
   - **Turning it off** ends the connections and every program adb left running in Android, then checks. If something couldn't be ended, it
     says so. What was installed or changed stays.
+- **Hands: Android apps, one by one, at the level "Ask me".** Settings → Artificial intelligence → Hands has a new switch for Claude Code and
+  another for other programs, "Use Android apps", off at first and changed with the password. With it on, the first time an agent
+  acts in an Android app LordOS asks: "Let Claude Code use WhatsApp?", with a picture of the window and a ring where the click lands: Not now, While it's open, or Always for this app.
+  - Each click, key and text then asks for itself, unless the person unticks that. Apps that run commands or install apps always ask.
+  - A yes is for what the person saw: if the window changed before the click (a chat list that sorted itself again), nothing is pressed and the agent has to ask again.
+  - **Stricter than before:** at "Ask me", clicks, scrolls and hovers in an Android window used to go without a question; now they need the
+    switch and the person's yes. At the level below they are refused. Full control goes without asking, as before.
+  - At every level, also full control, an agent can no longer act in a window of Android's own Settings, permission, install or system screens, or
+    drag into or out of an Android window.
+  - LordOS can't see inside an Android app: password fields and secure screens are not told apart (docs/HANDS.md "Android apps").
+  With today's Android image this stays off and hidden: an agent acts in an Android app only while the image says that every
+  layer in its window is that app's (`lordos-layer-source-v1`), so a permission question or the package installer drawn in it
+  is never an agent's to press. Android itself then keeps the agent's input to that app. No image does this yet; until one does, no agent clicks or types in any Android app, at any
+  level, "Full control" included (before, "Full control" could).
+- **Android apps can use the computer's camera, when the person turns it on** (docs/ANDROID-CAMERA.md). Until now Android had no
+  camera at all. *Checked on a virtual machine with a virtual camera; no real camera has been tried yet.*
+  - **The switch:** Settings → Android → Privacy → Camera, off at first. With two or more cameras it also
+    says which one, and changing it works during a call. "Remove Android Completely" turns it off again.
+  - **The camera is open only while an Android app is using it,** and closes one or two seconds after. The green indicator by the
+    clock is on exactly while it is open, and "Turn off" there turns the switch off.
+  - **When it can't be used** (another app has it, it was unplugged, no camera, a restriction) the app shows a card that says so instead of a black
+    picture, one notification says why, and it comes back by itself.
+  - **AI agents:** the switch is closed to them, and a camera or a recording that an Android app starts because of an agent's click
+    stays closed, or muted, with a notification. This also applies to Android's microphone, which didn't have it. While either is on,
+    agents can't press, type, paste or scroll anything in an Android app, so they can't take a photo with a camera the person opened;
+    what LordOS sends a moment later for an agent counts as the agent's. The mute goes away by itself on the person's next recording, and
+    a mute or unmute of the person's own is never changed.
+  - **How:** Android never gets the real camera. Root's new action `android-camera` lends it a v4l2loopback device that belongs to that
+    person, and `lord-media`, in its sandbox, writes the picture there. `lordos-studio-camera` now sets up four of those devices besides LordOS
+    Studio's and OBS's, which keep their numbers; if the module is in use they appear after a restart. The kernel module is Debian's, unchanged.
+  - It needs an Android image and a `lordos-bridge-android` with camera support, in no release yet.
 
 ## [0.8.10.5-beta] - 2026-12-28
 

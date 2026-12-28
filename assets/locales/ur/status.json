@@ -205,6 +205,8 @@
   "android.thawed": "Android دوبارہ چل پڑا",
   "android.micOn": "Android مائیکروفون استعمال کر سکتا ہے",
   "android.micOff": "Android مائیکروفون استعمال نہیں کر سکتا",
+  "android.cameraLent": "Android کیمرا دیکھ سکتا ہے",
+  "android.cameraReturned": "Android اب کیمرا نہیں دیکھتا",
   "android.adbOn": "ڈیبگنگ (adb) آن ہے",
   "android.adbOff": "ڈیبگنگ (adb) بند ہے",
   "android.volumeOn": "Android کے اگلے آغاز سے ایپس ~/Android میں محفوظ کریں گی",

@@ -1093,6 +1093,7 @@
   "android.stopFailed": "Android बंद नहीं हो सका",
   "android.freezeFailed": "Android रोका या फिर से शुरू नहीं किया जा सका",
   "android.micFailed": "Android की माइक्रोफ़ोन सेटिंग बदली नहीं जा सकी",
+  "android.cameraFailed": "कैमरा Android को नहीं दिया जा सका। इसे बंद करके फिर चालू करें।",
   "android.adbRefused": "LordOS Android के इस संस्करण में डीबगिंग चालू नहीं करता",
   "android.adbFailed": "डीबगिंग (adb) चालू नहीं हो सकी",
   "android.adbOffFailed": "डीबगिंग (adb) पूरी तरह बंद नहीं हो सकी। इसे ख़त्म करने के लिए Android रोकें",

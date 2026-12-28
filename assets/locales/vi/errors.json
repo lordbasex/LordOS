@@ -1092,6 +1092,7 @@
   "android.stopFailed": "Không thể dừng Android",
   "android.freezeFailed": "Không thể tạm dừng hay tiếp tục Android",
   "android.micFailed": "Không thể đổi cài đặt micrô của Android",
+  "android.cameraFailed": "Không thể đưa camera cho Android. Hãy tắt rồi bật lại mục này.",
   "android.adbRefused": "LordOS không bật gỡ lỗi trên phiên bản Android này",
   "android.adbFailed": "Không thể bật gỡ lỗi (adb)",
   "android.adbOffFailed": "Không thể tắt hoàn toàn gỡ lỗi (adb). Hãy dừng Android để kết thúc",

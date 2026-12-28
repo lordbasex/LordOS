@@ -1093,6 +1093,7 @@
   "android.stopFailed": "Android durdurulamadı",
   "android.freezeFailed": "Android duraklatılamadı veya sürdürülemedi",
   "android.micFailed": "Android'in mikrofon ayarı değiştirilemedi",
+  "android.cameraFailed": "Kamera Android'e verilemedi. Bunu kapatıp yeniden aç.",
   "android.adbRefused": "LordOS, Android'in bu sürümünde hata ayıklamayı açmaz",
   "android.adbFailed": "Hata ayıklama (adb) açılamadı",
   "android.adbOffFailed": "Hata ayıklama (adb) tamamen kapatılamadı. Sonlandırmak için Android'i durdurun",

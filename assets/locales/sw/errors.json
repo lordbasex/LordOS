@@ -1093,6 +1093,7 @@
   "android.stopFailed": "Android haikuweza kusimamishwa",
   "android.freezeFailed": "Android haikuweza kusitishwa wala kuendelezwa",
   "android.micFailed": "Mpangilio wa maikrofoni wa Android haukuweza kubadilishwa",
+  "android.cameraFailed": "Kamera haikuweza kupewa Android. Zima hii kisha uiwashe tena.",
   "android.adbRefused": "LordOS haiwashi utatuzi katika toleo hili la Android",
   "android.adbFailed": "Utatuzi (adb) haukuweza kuwashwa",
   "android.adbOffFailed": "Utatuzi (adb) haukuweza kuzimwa kabisa. Simamisha Android ili kuumaliza",

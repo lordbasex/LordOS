@@ -1093,6 +1093,7 @@
   "android.stopFailed": "Hindi mahinto ang Android",
   "android.freezeFailed": "Hindi ma-pause o maituloy ang Android",
   "android.micFailed": "Hindi mabago ang setting ng mikropono ng Android",
+  "android.cameraFailed": "Hindi naibigay ang camera sa Android. I-off ito at i-on ulit.",
   "android.adbRefused": "Hindi ino-on ng LordOS ang pag-debug sa bersyong ito ng Android",
   "android.adbFailed": "Hindi ma-on ang pag-debug (adb)",
   "android.adbOffFailed": "Hindi lubusang na-off ang pag-debug (adb). Ihinto ang Android para matapos ito",

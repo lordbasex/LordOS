@@ -1092,6 +1092,7 @@
   "android.stopFailed": "無法停止 Android",
   "android.freezeFailed": "無法暫停或繼續 Android",
   "android.micFailed": "無法變更 Android 的麥克風設定",
+  "android.cameraFailed": "無法把攝影機交給 Android。請關閉後重新開啟。",
   "android.adbRefused": "LordOS 不會在此版本的 Android 中開啟偵錯",
   "android.adbFailed": "無法開啟偵錯 (adb)",
   "android.adbOffFailed": "無法完全關閉偵錯 (adb)。請停止 Android 以結束偵錯",

@@ -1092,6 +1092,7 @@
   "android.stopFailed": "无法停止 Android",
   "android.freezeFailed": "无法暂停或恢复 Android",
   "android.micFailed": "无法更改 Android 的麦克风设置",
+  "android.cameraFailed": "无法把摄像头交给 Android。请关闭后重新打开。",
   "android.adbRefused": "LordOS 不会在此版本的 Android 中开启调试",
   "android.adbFailed": "无法开启调试 (adb)",
   "android.adbOffFailed": "无法完全关闭调试 (adb)。请停止 Android 以结束调试",

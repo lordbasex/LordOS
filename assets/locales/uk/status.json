@@ -223,6 +223,8 @@
   "android.thawed": "Android відновлено",
   "android.micOn": "Android може користуватися мікрофоном",
   "android.micOff": "Android не може користуватися мікрофоном",
+  "android.cameraLent": "Android бачить камеру",
+  "android.cameraReturned": "Android більше не бачить камеру",
   "android.adbOn": "Налагодження (adb) увімкнено",
   "android.adbOff": "Налагодження (adb) вимкнено",
   "android.volumeOn": "Програми Android зберігатимуть у ~/Android з наступного запуску Android",

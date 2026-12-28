@@ -196,6 +196,8 @@
   "android.thawed": "Android dilanjutkan",
   "android.micOn": "Android boleh memakai mikrofon",
   "android.micOff": "Android tidak boleh memakai mikrofon",
+  "android.cameraLent": "Android melihat kamera",
+  "android.cameraReturned": "Android tidak lagi melihat kamera",
   "android.adbOn": "Debugging (adb) menyala",
   "android.adbOff": "Debugging (adb) mati",
   "android.volumeOn": "Aplikasi Android menyimpan di ~/Android mulai Android dijalankan berikutnya",

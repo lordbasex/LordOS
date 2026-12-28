@@ -1097,6 +1097,7 @@
   "android.stopFailed": "تعذّر إيقاف Android",
   "android.freezeFailed": "تعذّر إيقاف Android مؤقتًا أو استئنافه",
   "android.micFailed": "تعذّر تغيير إعداد ميكروفون Android",
+  "android.cameraFailed": "تعذّر إعطاء الكاميرا لـAndroid. أوقف هذا الخيار ثم شغّله من جديد.",
   "android.adbRefused": "لا يشغّل LordOS تصحيح الأخطاء في هذا الإصدار من Android",
   "android.adbFailed": "تعذّر تشغيل تصحيح الأخطاء (adb)",
   "android.adbOffFailed": "تعذّر إيقاف تصحيح الأخطاء (adb) تمامًا. أوقف Android لإنهائه",

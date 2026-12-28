@@ -1093,6 +1093,7 @@
   "android.stopFailed": "No s'ha pogut aturar Android",
   "android.freezeFailed": "No s'ha pogut posar en pausa ni reprendre Android",
   "android.micFailed": "No s'ha pogut canviar el micròfon d'Android",
+  "android.cameraFailed": "No s'ha pogut donar la càmera a Android. Desactiva-ho i torna-ho a activar.",
   "android.adbRefused": "LordOS no activa la depuració en aquesta versió d'Android",
   "android.adbFailed": "No s'ha pogut activar la depuració (adb)",
   "android.adbOffFailed": "La depuració (adb) no s'ha pogut desactivar del tot. Atura Android per acabar-la",

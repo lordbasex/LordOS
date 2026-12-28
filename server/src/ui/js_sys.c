@@ -14,6 +14,7 @@
  * lord.themes only accepts simple names. */
 #include "../droid/droidshare.h"
 #include "../droid/droid_admin.h"
+#include "../droid/droidagent.h"
 #include "../bgsave.h"
 #include "../hw/display.h"
 #include "../hw/hw_admin.h"
@@ -2291,9 +2292,13 @@ static JSValue f_wl_x11_self_scale(JSContext *c, JSValueConst this_val, int argc
     return JS_TRUE;
 }
 
-/* lord.wayland.paste(): synthetic Ctrl+V to the Linux app with keyboard focus (only to that app). */
+/* lord.wayland.paste(): synthetic Ctrl+V to the Linux app with keyboard focus (only to that app). An AI agent's click in
+ * LordOS's own panels (the emoji picker, the clipboard's history) sets it off only where its own keys could go, and never
+ * into an Android app: what an agent does there is asked for as its own click or key (hands.h, handsdroid.h). */
 static JSValue f_wl_paste(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
+    HandsDroid d;
+    if (hands_origin_refused(js_run_origin()) && (hands_keys_refused() || wl_hands_droid(0, 0, NULL, 1, &d))) return JS_FALSE;
     return JS_NewBool(c, wl_send_paste());
 }
 /* (hw/gtkmenu.h, AGENTS.md "GTK apps' menus in the menu bar"; sdk/gtkmenus.js uses them while settings.gtkAppMenus is on)
@@ -2609,7 +2614,10 @@ static JSValue f_apps_launch(JSContext *c, JSValueConst this_val, int argc, JSVa
     }
     /* an Android app opened again: a stop still pending from closing its last window is dropped (a cold launch can take
      * longer than the stop's delay) */
-    if (!strncmp(id, DSH_APP_PREFIX, sizeof DSH_APP_PREFIX - 1)) dsh_stop_cancel(id + sizeof DSH_APP_PREFIX - 1);
+    if (!strncmp(id, DSH_APP_PREFIX, sizeof DSH_APP_PREFIX - 1)) {
+        dsh_stop_cancel(id + sizeof DSH_APP_PREFIX - 1);
+        droidagent_input(droidagent_asks());   /* whose launch it is */
+    }
     int ok = apps_launch(id) == 0;
     JS_FreeCString(c, id);
     return JS_NewBool(c, ok);

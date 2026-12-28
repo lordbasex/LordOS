@@ -90,6 +90,7 @@
   "hands.res.error": "Σφάλμα",
   "hands.ap.asked": "Χρειάστηκε έγκριση",
   "hands.ap.yes": "Εγκρίθηκε από εσάς",
+  "hands.ap.app": "Εφαρμογή που επιτρέψατε",
   "hands.ap.no": "Δεν εγκρίθηκε",
   "hands.ap.timeout": "Καμία απάντηση εγκαίρως",
   "hands.ap.stopped": "Διακόπηκε κατά την αναμονή",

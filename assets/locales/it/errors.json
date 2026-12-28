@@ -1093,6 +1093,7 @@
   "android.stopFailed": "Impossibile fermare Android",
   "android.freezeFailed": "Impossibile mettere in pausa o riprendere Android",
   "android.micFailed": "Impossibile cambiare il microfono di Android",
+  "android.cameraFailed": "Non è stato possibile dare la fotocamera ad Android. Disattiva e riattiva questa opzione.",
   "android.adbRefused": "LordOS non attiva il debug in questa versione di Android",
   "android.adbFailed": "Impossibile attivare il debug (adb)",
   "android.adbOffFailed": "Non è stato possibile disattivare del tutto il debug (adb). Ferma Android per terminarlo",

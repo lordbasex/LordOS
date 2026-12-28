@@ -196,6 +196,8 @@
   "android.thawed": "Android đã tiếp tục",
   "android.micOn": "Android được dùng micrô",
   "android.micOff": "Android không được dùng micrô",
+  "android.cameraLent": "Android thấy camera",
+  "android.cameraReturned": "Android không còn thấy camera",
   "android.adbOn": "Gỡ lỗi (adb) đang bật",
   "android.adbOff": "Gỡ lỗi (adb) đang tắt",
   "android.volumeOn": "Ứng dụng Android sẽ lưu vào ~/Android từ lần khởi động Android tiếp theo",

@@ -205,6 +205,8 @@
   "android.thawed": "Android sürdürüldü",
   "android.micOn": "Android mikrofonu kullanabilir",
   "android.micOff": "Android mikrofonu kullanamaz",
+  "android.cameraLent": "Android kamerayı görüyor",
+  "android.cameraReturned": "Android artık kamerayı görmüyor",
   "android.adbOn": "Hata ayıklama (adb) açık",
   "android.adbOff": "Hata ayıklama (adb) kapalı",
   "android.volumeOn": "Android uygulamaları, Android'in bir sonraki başlangıcından itibaren ~/Android klasörüne kaydeder",

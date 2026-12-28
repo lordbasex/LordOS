@@ -21,6 +21,11 @@
  *                                     person who asks, checked here (users_verify_requester); an account without one can't.
  *                                     Never saved: every start and stop of Android turns it off (lord-droid). Sent for
  *                                     JavaScript only by lord.android.adbOn/adbOff (adminjs.h)           anyone, fork
+ *   android-camera lend|return   X19  lord-droid camera <uid> lend|return on a running Android: the person's own
+ *                                     "LordOS Android" v4l2loopback device (never a real camera) goes into, or out of,
+ *                                     their container; lord-droid keeps the root lease. Nothing is saved: the choice is
+ *                                     the camera permission of "android" (perms.c), and lord-server writes the device
+ *                                     (media/mdroidcam.c). Person-only like the rest                       anyone, fork
  *   android-microg on|off        M7   the person's microG choice (LordOS-bridge docs/proto/microg-eval.md): on writes
  *                                     root's DROIDA_VAR/.<uid>.microg ("1\n", 0640, the person's group), off removes it; android-start
  *                                     reads it itself and passes --microg (lord-droid then writes ro.lordos.microg=1,
@@ -127,6 +132,10 @@ int  droida_prog_cap(const char *path, const char *word);
 /* lord-droid takes --locale and --tz: its caps line says "locale-tz" (since bridge 1887bec), or, a build before that
  * word, its usage text names the option */
 int  droida_prog_locale(const char *path);
+/* X19: the lord-droid at path has "camera <uid> lend|return" */
+int  droida_prog_camera(const char *path);
+/* X19: android-camera's argument: 1 lend, 0 return, -1 anything else */
+int  droida_camera_arg(const char *arg, size_t len);
 /* "on" → 1, "off" → 0, else -1 */
 int  droida_onoff(const char *arg, size_t len);
 /* M7: ".<uid>.microg", the choice's name in DROIDA_VAR; 0 or -1 (not a person's uid) */
@@ -274,6 +283,7 @@ int  droida_p_line_ok(const char *out, size_t n, const char *pkg, long long code
 const char *droida_app_answer(int status, int install, int *ok);
 void droid_act_app_install(const AdminReq *r, const char *arg, size_t len);
 void droid_act_app_remove(const AdminReq *r, const char *arg, size_t len);
+void droid_act_camera(const AdminReq *r, const char *arg, size_t len);
 void droid_act_microg(const AdminReq *r, const char *arg, size_t len);
 void droid_act_volume(const AdminReq *r, const char *arg, size_t len);
 /* the session's helper ends, or starts after a crashed one: the person's Android, if it runs, is thawed and stopped by
@@ -294,6 +304,7 @@ int  droida_leftover_name(uid_t uid, char *out, size_t n);
     { "android-remove", droid_act_remove, A_FORK | A_ANYONE }, \
     { "android-mic", droid_act_mic, A_FORK | A_ANYONE }, \
     { "android-adb", droid_act_adb, A_FORK | A_ANYONE }, \
+    { "android-camera", droid_act_camera, A_FORK | A_ANYONE }, \
     { "android-app-install", droid_act_app_install, A_FORK | A_ANYONE }, \
     { "android-app-remove", droid_act_app_remove, A_FORK | A_ANYONE }, \
     { "android-microg", droid_act_microg, A_FORK | A_ANYONE }, \

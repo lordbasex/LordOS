@@ -1093,6 +1093,7 @@
   "android.stopFailed": "No se pudo detener Android",
   "android.freezeFailed": "No se pudo pausar ni reanudar Android",
   "android.micFailed": "No se pudo cambiar el micrófono de Android",
+  "android.cameraFailed": "No se le pudo dar la cámara a Android. Apagá esto y volvé a encenderlo.",
   "android.adbRefused": "LordOS no activa la depuración en esta versión de Android",
   "android.adbFailed": "No se pudo activar la depuración (adb)",
   "android.adbOffFailed": "La depuración (adb) no se pudo desactivar del todo. Hay que detener Android para terminarla",

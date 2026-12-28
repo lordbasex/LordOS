@@ -1092,6 +1092,7 @@
   "android.stopFailed": "Android tidak dapat dihentikan",
   "android.freezeFailed": "Android tidak dapat dijeda atau disambung semula",
   "android.micFailed": "Tetapan mikrofon Android tidak dapat diubah",
+  "android.cameraFailed": "Kamera tidak dapat diberikan kepada Android. Matikan dan hidupkan semula.",
   "android.adbRefused": "LordOS tidak menghidupkan penyahpepijatan dalam versi Android ini",
   "android.adbFailed": "Penyahpepijatan (adb) tidak dapat dihidupkan",
   "android.adbOffFailed": "Penyahpepijatan (adb) tidak dapat dimatikan sepenuhnya. Hentikan Android untuk menamatkannya",
