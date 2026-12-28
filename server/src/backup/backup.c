@@ -541,36 +541,44 @@ static char *write_both(const char *dst, const char *was, size_t waslen, const c
     return t;
 }
 
-/* The settings as they are now, on bgsave.c's worker (without mu). Two threads saving at once: the last text put is always the
- * newest. With a backup-jobs.json that isn't ours to write there is only the first job, and backup.json is what it always was */
+/* Two threads saving at once: each text has its number from when it was made (with mu held), and an older one is never put after a
+ * newer one, which has all that it says. Nobody makes its text again because others go on changing things */
+static pthread_mutex_t putting = PTHREAD_MUTEX_INITIALIZER;     /* only for the moment that queueing takes */
+typedef struct { long made, put; } Turns;                       /* made: with mu; put: with putting */
+
+/* The settings as they are now, on bgsave.c's worker (without mu). With a backup-jobs.json that isn't ours to write there is only
+ * the first job, and backup.json is what it always was */
 static int save_config(void) {
-    char tmp[PATH_MAX + 8];
+    static Turns turns;
+    char tmp[PATH_MAX + 8], *jobs = NULL, *old = NULL, *both = NULL;
     snprintf(tmp, sizeof tmp, "%s.new", cfg_path);
-    for (;;) {
-        char *t[2][2] = { { NULL, NULL }, { NULL, NULL } };
-        int r = 0;
-        for (int i = 0; i < 2 && !r; i++) {
-            Config *c = malloc(sizeof *c);
-            pthread_mutex_lock(&mu);
-            if (settings < SET_NEWER) r = texts(&t[i][0], &t[i][1]);
-            else if (c) { first_config(c); t[i][1] = config_text(c); }
-            pthread_mutex_unlock(&mu);
-            free(c);
-            if (!t[i][1]) r = -1;
-            if (r || i) break;
-            if (!t[0][0]) { r = bgsave_put(cfg_path, tmp, t[0][1], strlen(t[0][1]), BGS_PRIVATE | BGS_FSYNC | BGS_SYNCDIR); continue; }
-            size_t a = strlen(t[0][0]) + 1, b = strlen(t[0][1]);
-            char *both = malloc(a + b + 1);
-            if (!both) { r = -1; break; }
-            memcpy(both, t[0][0], a);
-            memcpy(both + a, t[0][1], b + 1);
-            r = bgsave_edit(cfg_path, tmp, write_both, both, a + b, BGS_PRIVATE | BGS_FSYNC | BGS_SYNCDIR);
-            free(both);
-        }
-        int same = !r && !strcmp(t[0][1], t[1][1]) && (!t[0][0] || !strcmp(t[0][0], t[1][0]));
-        for (int i = 0; i < 4; i++) free(t[i / 2][i % 2]);
-        if (r || same) return r;
+    Config *c = malloc(sizeof *c);
+    int r = 0;
+    pthread_mutex_lock(&mu);
+    if (settings < SET_NEWER) r = texts(&jobs, &old);
+    else if (c) { first_config(c); old = config_text(c); }
+    long no = ++turns.made;
+    pthread_mutex_unlock(&mu);
+    free(c);
+    size_t a = jobs ? strlen(jobs) + 1 : 0, b = old ? strlen(old) : 0;
+    if (!old) r = -1;
+    if (!r && jobs) {
+        if ((both = malloc(a + b + 1))) { memcpy(both, jobs, a); memcpy(both + a, old, b + 1); }
+        else r = -1;
     }
+    if (!r) {
+        pthread_mutex_lock(&putting);
+        if (no > turns.put) {
+            r = both ? bgsave_edit(cfg_path, tmp, write_both, both, a + b, BGS_PRIVATE | BGS_FSYNC | BGS_SYNCDIR)
+                     : bgsave_put(cfg_path, tmp, old, b, BGS_PRIVATE | BGS_FSYNC | BGS_SYNCDIR);
+            if (!r) turns.put = no;
+        }
+        pthread_mutex_unlock(&putting);
+    }
+    free(jobs);
+    free(old);
+    free(both);
+    return r;
 }
 
 /* a file's text, whole: its bytes; -1 with *there: whether there is a file at all; -2 longer than max */
@@ -628,7 +636,9 @@ static void state_save(void) {
     size_t cap = 64 + DESTS_MAX * 2048, o = 0;
     char *s = malloc(cap), q[1600], dir[PATH_MAX], tmp[PATH_MAX + 8];
     if (!s) return;
+    static Turns turns;
     pthread_mutex_lock(&mu);
+    long no = ++turns.made;
     o += (size_t)snprintf(s, cap, "{\"version\":1,\"dests\":[");
     for (int i = 0; i < ndests; i++) {
         Dest *d = dests[i];
@@ -643,7 +653,9 @@ static void state_save(void) {
     snprintf(dir, sizeof dir, "%s", state_path);
     for (char *p = dir + strlen(home) + 1; *p; p++) if (*p == '/') { *p = 0; mkdir(dir, 0700); *p = '/'; }
     snprintf(tmp, sizeof tmp, "%s.new", state_path);
-    bgsave_put(state_path, tmp, s, o, BGS_PRIVATE);
+    pthread_mutex_lock(&putting);
+    if (no > turns.put && !bgsave_put(state_path, tmp, s, o, BGS_PRIVATE)) turns.put = no;
+    pthread_mutex_unlock(&putting);
     free(s);
 }
 

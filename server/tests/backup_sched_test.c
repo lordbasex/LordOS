@@ -372,7 +372,11 @@ static pthread_mutex_t hmu = PTHREAD_MUTEX_INITIALIZER;
 static int point;
 static void (*change)(void);
 static pthread_t me;
+static int restless, restless_from;
 static void released(void) {                /* a thread that isn't the interface's has let go of mu */
+    if (restless && in_api && !in_hook && restless < 500) {      /* others go on changing the settings while the interface saves them */
+        in_hook = 1; lock_(&mu); if (set.rev > restless_from) { restless++; set.rev++; } unlock_(&mu); in_hook = 0;
+    }
     if (in_hook || pthread_equal(pthread_self(), me)) return;
     void (*fn)(void) = NULL;
     pthread_mutex_lock(&hmu);
@@ -606,12 +610,12 @@ static void c_one_bad(void) {
     LATER(400);
     for (size_t i = 0; i < sizeof bads / sizeof *bads; i++) {
         if (bads[i].ro && !getuid()) continue;
-        lock_(&mu); ran[0] = 0; DD(0, 0)->last_ok -= 60; quiet_unlock();      /* the one that waits longest: its turn is the first */
-        long ok0 = IN(DD(0, 0)->last_ok), ok1 = IN(DD(0, 1)->last_ok), ok2 = IN(DD(1, 0)->last_ok);
         __atomic_store_n(&broken[0], bads[i].broken, __ATOMIC_SEQ_CST);
         if (bads[i].ro) sh("chmod 555 '%s/d0'", T);
         set_mode(0, bads[i].mode);
         double t = now_s();
+        lock_(&mu); ran[0] = 0; DD(0, 0)->last_ok = (DD(0, 1)->last_ok < DD(1, 0)->last_ok ? DD(0, 1)->last_ok : DD(1, 0)->last_ok) - 60; quiet_unlock();   /* the one that waits longest: its turn is the first */
+        long ok0 = IN(DD(0, 0)->last_ok), ok1 = IN(DD(0, 1)->last_ok), ok2 = IN(DD(1, 0)->last_ok);
         later(3700);
         CHECK(WAIT(DD(0, 1)->last_ok > ok1 && DD(1, 0)->last_ok > ok2, 10), "%s: the others are made: %s", bads[i].name, ran_now());
         CHECK(now_s() - t < 5 * slower, "%s: and soon: %.1f s", bads[i].name, now_s() - t);
@@ -881,6 +885,12 @@ static void c_encrypted(void) {
     CHECK(!drop(id_of(0, 0)), "%s", err);
     set_mode(0, FINE);
     CHECK(WAIT(slots() == 3 && ndests == 3, 10), "removed while it opened");
+    /* its key goes at once, not when a disk that says nothing lets go of it */
+    CHECK(IN(DD(0, 0)->have_key) && !no_secrets(), "the other one is open");
+    set_mode(1, SILENT);
+    CHECK(backup_look_at(AT(0, 0), err, sizeof err) > 0 && WAIT(waits(1), 5) && !drop(id_of(0, 0)) && slots() == 3 && no_secrets(), "removed with its disk silent: %s", err);
+    set_mode(1, FINE);
+    CHECK(WAIT(slots() == 2, 10), "and nothing holds it");
     CHECK(!API(backup_lock_at(NULL, err, sizeof err)) && WAIT(no_secrets() && !chk_of, 10), "and nothing is left");
     char *o = saved();
     CHECK(!strstr(o, "passphrase") && !strstr(get(conf("backup.json")), "passphrase"), "nor is it saved");
@@ -1078,6 +1088,35 @@ static void c_points(void) {
     CHECK(!set_jobs("[]") && WAIT(!slots() && no_secrets(), 10), "and no key is left");
 }
 
+/* what is saved is the newest, whoever put it, and nobody saves again for as long as others change things */
+static void another_name(void) {
+    lock_(&mu);
+    snprintf(set.j[0].name, sizeof set.j[0].name, "Name %d", ++set.rev);
+    unlock_(&mu);
+    CHECK(!save_config(), "saved");
+}
+static void c_saving(void) {
+    start();
+    CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@0", "manual", "false")) "]") && WAIT(!pending() && !busy(), 5), "%s", err);
+    int k = 1, hit = 1;
+    for (; hit && k < 60; k++) {
+        CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@0", "manual", "false")) "]") && WAIT(!pending() && ndests == 1 && !nlooks, 5), "%s", err);
+        pthread_mutex_lock(&hmu); point = 0; at_point = k; change = another_name; pthread_mutex_unlock(&hmu);
+        CHECK(!resend("\"dests\":[", "\"dests\":[" DEST("@1", "manual", "false") ",") && WAIT(!pending() && ndests == 2 && !nlooks && !busy(), 5), "%s", err);
+        pthread_mutex_lock(&hmu); hit = !change; change = NULL; at_point = 0; pthread_mutex_unlock(&hmu);
+        char want[40];
+        snprintf(want, sizeof want, "\"rev\": %d,", (int)IN(set.rev));
+        CHECK(strstr(saved(), want) != NULL, "changed at point %d: the newest is saved, %s: %.200s", k, want, saved());
+    }
+    CHECK(k > 5 && k < 60, "every point was tried: %d", k);
+    restless_from = (int)IN(set.rev);
+    restless = 1;
+    CHECK(!resend("\"interval\":\"manual\"", "\"interval\":\"daily\""), "%s", err);
+    int times = restless;
+    restless = 0;
+    CHECK(times > 1 && times < 10, "saved again and again: %d", times);
+}
+
 /* as many as there can be, with every disk silent; and the status of all of them */
 static void c_many(void) {
     start();
@@ -1252,7 +1291,7 @@ static void c_cut(void) {
 
 static const struct { const char *name; void (*fn)(void); int same; } cases[] = {       /* same: in the home of the one before */
     { "fields", c_fields, 0 }, { "at", c_at, 0 }, { "order", c_order, 0 }, { "one-bad", c_one_bad, 0 }, { "late", c_late, 0 }, { "removed", c_removed, 0 }, { "aside", c_aside, 0 },
-    { "encrypted", c_encrypted, 0 }, { "choices", c_choices, 0 }, { "marks", c_marks, 0 }, { "points", c_points, 0 }, { "many", c_many, 0 }, { "cut", c_cut, 0 },
+    { "encrypted", c_encrypted, 0 }, { "choices", c_choices, 0 }, { "marks", c_marks, 0 }, { "points", c_points, 0 }, { "saving", c_saving, 0 }, { "many", c_many, 0 }, { "cut", c_cut, 0 },
     { "start-first", s_first, 0 }, { "start-again", s_again, 1 }, { "start-older", s_older, 1 }, { "start-damaged", s_damaged, 1 }, { "start-newer", s_newer, 1 }, { "start-unread", s_unread, 1 },
 };
 
