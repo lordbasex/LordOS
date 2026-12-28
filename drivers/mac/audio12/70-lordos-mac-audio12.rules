@@ -3,3 +3,7 @@
 # the controller's own is loaded, before Debian's snd_hda_codec_cirrus or snd_hda_codec_cs420x is asked for the chip.
 # On any other computer nothing here tries to load it.
 ACTION=="add", SUBSYSTEM=="pci", ATTR{class}=="0x0403*", ATTR{[dmi/id]sys_vendor}=="Apple Inc.", ATTR{[dmi/id]product_name}=="MacBook8,1|MacBook9,1|MacBook10,1", RUN{builtin}+="kmod load snd_hda_codec_cs4208_mac"
+
+# The outputs the desktop shows (PipeWire reads ACP_PROFILE_SET), only for the card whose chip that driver has: not an HDMI
+# or USB one of the same Mac.
+SUBSYSTEM=="sound", KERNEL=="card*", ATTR{[dmi/id]sys_vendor}=="Apple Inc.", TEST=="/sys/bus/hdaudio/drivers/snd_hda_codec_cs4208_mac/hdaudioC%nD0", ENV{ACP_PROFILE_SET}="lordos-macbook12.conf"

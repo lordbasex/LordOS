@@ -63,7 +63,7 @@ struct cs_spec {
 	/* The amplifiers. amp_mutex is always taken with the codec already powered up: resume runs cs_init(). */
 	struct mutex amp_mutex;
 	bool stream_ready;		/* the converter is set up and checked */
-	bool spk_muted;			/* "Speaker Playback Switch" */
+	bool spk_muted;			/* "Internal Speaker Playback Switch" */
 
 	/* The samples' way to the DMA buffer. */
 	struct snd_pcm_ops spk_ops;	/* the controller's, with our copy function */
@@ -435,8 +435,10 @@ static int cs_build_pcms(struct hda_codec *codec)
 }
 
 /*
- * "Speaker Playback Volume" and "Speaker Playback Switch". 0 dB is the cap, not full scale: a sound server that saw
- * -6 dB as the maximum would raise the samples by 6 dB to make up for it.
+ * "Internal Speaker Playback Volume" and "... Switch". 0 dB is the cap, not full scale: a sound server that saw -6 dB
+ * as the maximum would raise the samples by 6 dB to make up for it. Not plain "Speaker": the first time a card is seen
+ * Debian's alsactl puts the controls with that name, and others it knows, at 0 dB (/usr/share/alsa/init/default), and
+ * these must start low.
  */
 static const DECLARE_TLV_DB_MINMAX_MUTE(cs_spk_tlv, -CS4208_SPK_VOL_MAX * 100, 0);
 
@@ -493,7 +495,7 @@ static int cs_spk_sw_put(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_valu
 static const struct snd_kcontrol_new cs_spk_ctls[] = {
 	{
 		.iface = SNDRV_CTL_ELEM_IFACE_MIXER,
-		.name = "Speaker Playback Volume",
+		.name = "Internal Speaker Playback Volume",
 		.access = SNDRV_CTL_ELEM_ACCESS_READWRITE | SNDRV_CTL_ELEM_ACCESS_TLV_READ,
 		.info = cs_spk_vol_info,
 		.get = cs_spk_vol_get,
@@ -501,7 +503,7 @@ static const struct snd_kcontrol_new cs_spk_ctls[] = {
 		.tlv.p = cs_spk_tlv,
 	}, {
 		.iface = SNDRV_CTL_ELEM_IFACE_MIXER,
-		.name = "Speaker Playback Switch",
+		.name = "Internal Speaker Playback Switch",
 		.info = snd_ctl_boolean_mono_info,
 		.get = cs_spk_sw_get,
 		.put = cs_spk_sw_put,
@@ -550,8 +552,7 @@ static int cs_build_controls(struct hda_codec *codec)
 			return err;
 		spec->ctls[i] = kctl;
 	}
-	/* the mark that LordOS's PipeWire profile for these Macs looks for */
-	return snd_component_add(codec->card, "LordOS-MacBook12");
+	return 0;
 }
 
 /*
@@ -724,6 +725,11 @@ static int cs_probe(struct hda_codec *codec)
 	spec->spk_vol = CS4208_SPK_VOL_START;
 	codec->spec = spec;
 	codec->power_save_node = 1;
+	/*
+	 * LordOS: let go of a stream when it ends. The core would leave the headphones' converter on its old number until
+	 * after the speakers have started with the same one, and on a MacBook10,1 that kept them silent (an owner).
+	 */
+	codec->no_sticky_stream = 1;
 	snd_hda_gen_spec_init(&spec->gen);
 #if !NEW_HDA_OPS
 	codec->patch_ops = cs_codec_ops;

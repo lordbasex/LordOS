@@ -16,11 +16,12 @@
  * insmod fakecs4208.ko ssid=0x106b6400 firmware=1
  * /sys/kernel/debug/fakecs4208/log     every verb; "ctl" clears it
  * /sys/kernel/debug/fakecs4208/state   name=value lines
- * /sys/kernel/debug/fakecs4208/ctl     clear | plug | unplug | plug-lost | unplug-lost | forget | break <what> | mend
+ * /sys/kernel/debug/fakecs4208/ctl     clear | plug | unplug | plug-lost | unplug-lost | forget | lose | break <what> | mend
  */
 #include <linux/debugfs.h>
 #include <linux/kprobes.h>
 #include <linux/module.h>
+#include <linux/reboot.h>
 #include <linux/seq_file.h>
 #include <linux/uaccess.h>
 #include <linux/vmalloc.h>
@@ -283,6 +284,8 @@ static u32 answer(u32 cmd)
 			check_on("turned on");
 		} else if (was && !AMP_ON()) {
 			ev_add("AMP-OFF", 0, 0);
+			if (system_state > SYSTEM_RUNNING)
+				pr_err("fakecs4208: amplifiers off while the computer turns off\n");
 		}
 	}
 	return 0;
@@ -303,11 +306,17 @@ static int on_verb(struct kretprobe_instance *ri, struct pt_regs *regs)
 	 * knows, so that the stream really runs. Everything else goes to a node that doesn't exist.
 	 */
 	{
+		static u32 owner;	/* QEMU has one converter for our two: only who has it may let go of it */
 		u32 nid = c->cmd >> 20 & 0x7f, to = nid == 0x0a || nid == 0x02 ? 2 : nid == 0x06 || nid == 0x07 ? 4 : 0x7f;
+		bool stream = (c->cmd >> 8 & 0xfff) == AC_VERB_SET_CHANNEL_STREAMID;
 
+		if (to == 2 && stream && (c->cmd & 0xff))
+			owner = nid;
+		if (to == 2 && nid != owner)
+			to = 0x7f;
 		if ((c->cmd >> 16 & 0xf) == 2)
 			regs->dx = (c->cmd & 0xf00f0000) | to << 20 | ((c->cmd & 0xffff) == 0x4013 ? 0x4011 : (c->cmd & 0xffff));
-		else if ((c->cmd >> 8 & 0xfff) == AC_VERB_SET_CHANNEL_STREAMID)
+		else if (stream)
 			regs->dx = (c->cmd & 0xf00fffff) | to << 20;
 		else
 			regs->dx = (c->cmd & 0xf0000000) | AC_VERB_PARAMETERS << 8;	/* harmless */
@@ -462,6 +471,9 @@ static ssize_t ctl_write(struct file *f, const char __user *u, size_t n, loff_t 
 		ev_add("UNPLUG", 0, 0);
 	} else if (!strcmp(b, "forget")) {
 		forget_next = true;
+	} else if (!strcmp(b, "lose")) {	/* deep sleep with no driver to put it back */
+		chip_reset(false);
+		now_ssid = vendor;
 	} else if (!strcmp(b, "break count")) {
 		break_count = true;
 	} else if (!strcmp(b, "break coef")) {
@@ -487,6 +499,14 @@ static ssize_t ctl_write(struct file *f, const char __user *u, size_t n, loff_t 
 }
 static const struct file_operations ctl_fops = { .owner = THIS_MODULE, .open = simple_open, .write = ctl_write };
 
+/* the moment before the devices are told that the computer turns off */
+static int on_reboot(struct notifier_block *n, unsigned long a, void *p)
+{
+	pr_err("fakecs4208: turning off, amplifiers %s, %u violations\n", AMP_ON() ? "on" : "off", violations);
+	return NOTIFY_DONE;
+}
+static struct notifier_block reboot_nb = { .notifier_call = on_reboot };
+
 static int __init fake_init(void)
 {
 	int err;
@@ -511,6 +531,7 @@ static int __init fake_init(void)
 	debugfs_create_file("log", 0444, dir, NULL, &log_fops);
 	debugfs_create_file("state", 0444, dir, NULL, &state_fops);
 	debugfs_create_file("ctl", 0200, dir, NULL, &ctl_fops);
+	register_reboot_notifier(&reboot_nb);
 	return 0;
 e3:	unregister_kprobe(&start_probe);
 e2:	unregister_kretprobe(&xfer_probe);
@@ -522,6 +543,7 @@ module_init(fake_init);
 
 static void __exit fake_exit(void)
 {
+	unregister_reboot_notifier(&reboot_nb);
 	debugfs_remove(dir);
 	unregister_kprobe(&stop_probe);
 	unregister_kprobe(&start_probe);

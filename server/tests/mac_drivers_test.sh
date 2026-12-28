@@ -81,7 +81,7 @@ for m in MacBook8,1 MacBook9,1 MacBook10,1; do
     check "$m is in the module's list and in udev's" "grep -q 'MAC(\"$m\")' \"$A/cs4208-mac.c\" && grep -qE '==\"([^\"]*\|)?$m(\||\")' \"$X/usr/lib/udev/rules.d/70-lordos-mac-audio12.rules\""
 done
 check "no modprobe file: another computer never tries the module" '[ ! -e "$X/usr/lib/modprobe.d" ] && [ ! -e "$X/etc" ]'
-check "the only udev rule asks for Apple and the model first" '[ "$(grep -vc "^#" "$X"/usr/lib/udev/rules.d/*)" = 1 ] && grep -q "sys_vendor}==\"Apple Inc.\".*product_name}==.*RUN" "$X"/usr/lib/udev/rules.d/*'
+check "the only udev rule that loads anything asks for Apple and the model first" '[ "$(grep -v "^#" "$X"/usr/lib/udev/rules.d/* | grep -cE "RUN|PROGRAM|IMPORT")" = 1 ] && grep -q "sys_vendor}==\"Apple Inc.\".*product_name}==.*RUN" "$X"/usr/lib/udev/rules.d/* && ! grep -vE "^#|^\$" "$X"/usr/lib/udev/rules.d/* | grep -qv "Apple Inc."'
 check "the driver writes no register that isn't known" '! grep -nE "cs_coef_set\(codec, 0x(1[0-9a-e]|2|4|5|6|7)" "$A/cs4208-mac.c"'
 check "an unknown kernel series is refused" '! (cd "$A" && ./build.sh 6.18.5+deb13-amd64 /nonexistent) 2>/dev/null'
 if command -v cc >/dev/null; then
