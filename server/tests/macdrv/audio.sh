@@ -1,8 +1,10 @@
 #!/bin/sh
 # audio.sh <VM folder> <data folder> [phase ...] — lordos-mac-audio on the throwaway VM (vm.sh make <VM folder> first).
-# The data folder has lordos-mac-audio.deb, lordos-mac-audio-next.deb (the same with a higher version), fakehda-<kernel>.ko for each kernel (fakehda/) and, for "newkernel",
-# kernel/*.deb with a newer Debian kernel and its headers. Phases, in order: see below; "7.3" ones need newkernel.
-# Ends with an error when any check failed. docs/MAC-DRIVERS.md.
+# The data folder has lordos-mac-audio.deb, lordos-mac-audio-next.deb (the same with a higher version), fakehda-<kernel>.ko
+# for each kernel (fakehda/) and, for "newkernel", kernel/*.deb: a newer Debian kernel, its headers, and what they need
+# that the disk doesn't have (the VM downloads nothing). The phases are below, in order; the "7.3" ones need newkernel.
+# It is heavy on the disk: a VM folder in /dev/shm is much faster. Ends with an error when any check failed.
+# docs/MAC-DRIVERS.md.
 set -eu
 H=$(cd "$(dirname "$0")" && pwd)
 VM=${1:?which VM folder?} DATA=${2:?which data folder?}

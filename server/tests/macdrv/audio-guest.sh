@@ -132,9 +132,7 @@ control)
     echo VM-END; sync; echo o > /proc/sysrq-trigger; sleep 20
     ;;
 newkernel)
-    echo "deb http://deb.debian.org/debian trixie-backports main" > /etc/apt/sources.list.d/bpo.list
-    i=0; while ! apt-get -qq update 2>/tmp/o && [ $i -lt 5 ]; do sleep 3; i=$((i + 1)); done
-    is "a newer kernel and its headers install" sh -c 'DEBIAN_FRONTEND=noninteractive apt-get -y -t trixie-backports install /data/kernel/*.deb > /tmp/o 2>&1'
+    is "a newer kernel and its headers install" sh -c 'dpkg -i --auto-deconfigure /data/kernel/linux-base_*.deb /data/kernel/gcc-*.deb > /tmp/o 2>&1; dpkg -i /data/kernel/*.deb >> /tmp/o 2>&1'
     tail -25 /tmp/o
     dkms status
     is "DKMS built it for the new kernel" sh -c "dkms status -m $P | grep -q '7\.3\..*installed'"
