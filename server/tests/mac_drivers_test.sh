@@ -79,7 +79,7 @@ fi
 echo "lordos-mac-touchbar, the module:"
 D=$(sh tools/iso/mkdeb-mac-touchbar.sh "$T"); rm -rf "$T/x"; dpkg-deb -R "$D" "$T/x"; A=$(echo "$T"/x/usr/src/lordos-mac-touchbar-*)
 check "exactly the four Macs with a T1 chip" '[ "$(grep -o "MAC(\"[^\"]*\"" "$A/hid-touchbar-mac.c" | cut -d\" -f2 | tr "\n" " ")" = "MacBookPro13,2 MacBookPro13,3 MacBookPro14,2 MacBookPro14,3 " ]'
-check "the udev rule names the same four" 'grep -q "MacBookPro13,2|MacBookPro13,3|MacBookPro14,2|MacBookPro14,3" "$T"/x/usr/lib/udev/rules.d/40-lordos-mac-touchbar.rules'
+check "the udev rule loads it only on the same four" '[ "$(grep -h "kmod load" "$T"/x/usr/lib/udev/rules.d/*.rules | grep -cv "sys_vendor}==\"Apple Inc.\", ATTR{\[dmi/id\]product_name}==\"MacBookPro13,2|MacBookPro13,3|MacBookPro14,2|MacBookPro14,3\"")" = 0 ]'
 command -v udevadm >/dev/null && check "the udev rule is valid" 'udevadm verify "$T"/x/usr/lib/udev/rules.d/40-lordos-mac-touchbar.rules >/dev/null 2>&1'
 check "nothing but that rule loads the module" '[ ! -e "$T/x/usr/lib/modprobe.d" ] && [ ! -e "$T/x/usr/lib/modules-load.d" ]'
 if [ -n "$K" ] && command -v make >/dev/null; then

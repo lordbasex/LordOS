@@ -1,20 +1,11 @@
 # lordos-mac-touchbar. Everything here is only for the four Macs with a T1 chip: on any other computer the module is never
 # even tried, because trying it already marks the kernel as tainted.
-ATTR{[dmi/id]sys_vendor}!="Apple Inc.", GOTO="lordos_touchbar_end"
-ATTR{[dmi/id]product_name}!="MacBookPro13,2|MacBookPro13,3|MacBookPro14,2|MacBookPro14,3", GOTO="lordos_touchbar_end"
 
 # The T1's keyboard interface. hid_generic may have it already; the module takes it over when it loads.
-ACTION=="add", SUBSYSTEM=="hid", ENV{MODALIAS}=="hid:b0003g0001v000005ACp00008600", RUN{builtin}+="kmod load hid_touchbar_mac"
+ACTION=="add", SUBSYSTEM=="hid", ENV{MODALIAS}=="hid:b0003g0001v000005ACp00008600", ATTR{[dmi/id]sys_vendor}=="Apple Inc.", ATTR{[dmi/id]product_name}=="MacBookPro13,2|MacBookPro13,3|MacBookPro14,2|MacBookPro14,3", RUN{builtin}+="kmod load hid_touchbar_mac"
 
 # usbmuxd (iPhone cables; not part of LordOS, a person can install it) takes the T1 for an iPhone. Its 39-usbmuxd.rules
 # switches the T1 off, which takes away the Touch Bar, the camera and the light sensor. This switches it on again and keeps
 # usbmuxd out.
-SUBSYSTEM!="usb", GOTO="lordos_touchbar_end"
-ENV{DEVTYPE}!="usb_device", GOTO="lordos_touchbar_end"
-ENV{USBMUX_SUPPORTED}!="1", GOTO="lordos_touchbar_end"
-ATTR{idVendor}!="05ac", GOTO="lordos_touchbar_end"
-ATTR{idProduct}!="8600", GOTO="lordos_touchbar_end"
-ACTION=="add", ATTR{bConfigurationValue}="1"
-ACTION=="add|bind", OWNER="root", ENV{SYSTEMD_WANTS}=""
-
-LABEL="lordos_touchbar_end"
+ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{USBMUX_SUPPORTED}=="1", ATTR{idVendor}=="05ac", ATTR{idProduct}=="8600", ATTR{[dmi/id]sys_vendor}=="Apple Inc.", ATTR{[dmi/id]product_name}=="MacBookPro13,2|MacBookPro13,3|MacBookPro14,2|MacBookPro14,3", OWNER="root", ENV{SYSTEMD_WANTS}="", ENV{.LORDOS_T1}="1"
+ACTION=="add", ENV{.LORDOS_T1}=="1", ATTR{bConfigurationValue}="1"
