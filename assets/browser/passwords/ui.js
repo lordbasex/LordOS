@@ -33,6 +33,7 @@
     lock: ['M4.5 8.2h9v6.6h-9z', 'M6.2 8V6a2.8 2.8 0 0 1 5.6 0v2'],
     warn: ['M9 3 16 15H2z', 'M9 7.4v3.2', 'M9 12.8h.01'],
     dice: ['M3.5 3.5h11v11h-11z', 'M6.6 6.6h.01', 'M11.4 11.4h.01', 'M9 9h.01'],
+    find: ['M8 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z', 'M11.8 11.8 15 15'],
     clock: ['M9 15.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z', 'M9 5.6V9l2.3 1.5'],
   };
   const icon = pw.icon = (name, size = 18) => {
@@ -79,11 +80,11 @@
     .row > div { flex: 1; min-width: 0; } .row b { display: block; font-weight: 600; } .row span { font-size: 12px; }
     .off { opacity: .62; } .line { height: 1px; margin: 5px 8px; background: var(--line); }
     .note { display: flex; gap: 8px; margin: 2px 4px 6px; padding: 8px 10px; border-radius: 8px; background: var(--warnbg); overflow-wrap: anywhere; } .note svg { flex: none; color: var(--warn); }
-    .text { padding: 6px 8px 8px; overflow-wrap: anywhere; } .code { font: 13px/1.4 ui-monospace, monospace; }
+    .small { padding: 2px 10px 8px; color: var(--dim); font-size: 12px; overflow-wrap: anywhere; } .text { padding: 6px 8px 8px; overflow-wrap: anywhere; } .code { font: 13px/1.4 ui-monospace, monospace; }
     .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 4px; }
     .act { padding: 6px 12px; border-radius: 7px; background: var(--control); text-align: center; } .act:hover { filter: brightness(.95); } .main { background: var(--accent); color: #fff; }`;
 
-  // blocks: [{ head } | { note } | { text } | { row: { icon, title, sub, run, off (not a button), dim } } | { line } | { acts: [{ label, main, run }] }]
+  // blocks: [{ head } | { note } | { text } | { small } | { row: { icon, title, sub, run, off (not a button), dim } } | { line } | { acts: [{ label, main, run }] }]
   function build(layer, blocks, refused) {
     const box = h('div', 'box');
     box.dir = rtl();
@@ -101,6 +102,7 @@
       if (k.head) box.append(h('div', 'head', icon('key', 15), h('span', 'cut', k.head)));
       else if (k.line) box.append(h('div', 'line'));
       else if (k.note) box.append(h('div', 'note', icon('warn', 16), h('div', '', k.note)));
+      else if (k.small) box.append(h('div', 'small', k.small));
       else if (k.text) { const t = h('div', k.mono ? 'text code' : 'text', k.text); if (k.mono) t.dir = 'ltr'; box.append(t); } else if (k.row) {
         const r = k.row;
         const sub = r.sub ? h('span', 'dim cut', r.sub) : null;

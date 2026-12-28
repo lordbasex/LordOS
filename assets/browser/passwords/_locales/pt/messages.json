@@ -21,25 +21,13 @@
     "message": "Desbloquear…"
   },
   "unlocking": {
-    "message": "Digite sua senha mestra na janela do LordOS. Esta página nunca a vê."
-  },
-  "noLogins": {
-    "message": "Nada salvo para este site."
-  },
-  "noCodes": {
-    "message": "Nenhum código 2FA salvo para este site."
-  },
-  "savedFor": {
-    "message": "Salva para $1"
+    "message": "Abra o cofre na janela Senhas do LordOS. Esta página nunca vê sua senha nem sua chave de segurança."
   },
   "insecure": {
     "message": "Salva apenas para https"
   },
   "plainPage": {
-    "message": "Esta página não é criptografada: qualquer pessoa na rede pode ler o que você envia."
-  },
-  "otherHost": {
-    "message": "Este login foi salvo para $1. Quer usá-lo em $2?"
+    "message": "Esta página não é criptografada: qualquer um na rede pode ler o que você envia. O LordOS não a preenche."
   },
   "foreign": {
     "message": "Este formulário é de $1, dentro da página de outro site. Para preenchê-lo, use o botão do LordOS na barra do navegador."
@@ -59,12 +47,6 @@
   "close": {
     "message": "Fechar"
   },
-  "alwaysHere": {
-    "message": "Sempre aqui"
-  },
-  "useOnce": {
-    "message": "Usar uma vez"
-  },
   "suggest": {
     "message": "Sugerir uma senha forte"
   },
@@ -78,22 +60,13 @@
     "message": "Usar esta senha"
   },
   "askSave": {
-    "message": "Salvar este login em Senhas?"
-  },
-  "askUpdate": {
-    "message": "Atualizar a senha guardada em Senhas?"
+    "message": "Salvar ou atualizar esta conta?"
   },
   "noUser": {
     "message": "Sem usuário"
   },
-  "lockedSave": {
-    "message": "Senhas está bloqueado: primeiro você o desbloqueia."
-  },
   "save": {
     "message": "Salvar"
-  },
-  "update": {
-    "message": "Atualizar"
   },
   "never": {
     "message": "Nunca aqui"
@@ -108,13 +81,13 @@
     "message": "Não há um formulário de login visível nesta página."
   },
   "errUnavailable": {
-    "message": "O LordOS não responde. Em Senhas, abra Configurações → Navegadores e verifique se este navegador está ativado."
+    "message": "O LordOS não responde. Esta extensão só funciona em uma sessão do LordOS."
   },
   "errNone": {
     "message": "Você ainda não tem um cofre. Abra Senhas para criá-lo."
   },
   "errOff": {
-    "message": "Este navegador está desativado em Senhas."
+    "message": "O LordOS desligou este navegador porque você disse não três vezes seguidas. Você pode ligá-lo de novo em Senhas."
   },
   "errDenied": {
     "message": "O LordOS não permitiu para esta página."
@@ -152,16 +125,82 @@
   "thisPage": {
     "message": "$1"
   },
-  "alreadyKept": {
-    "message": "Senhas já a tem."
+  "otherAccount": {
+    "message": "Outra conta…"
   },
-  "otherKept": {
-    "message": "Senhas tem este usuário com outra senha, salva para $1."
+  "lookIn": {
+    "message": "Procurar em Senhas…"
   },
-  "saveApart": {
-    "message": "Salvar à parte"
+  "lordosAsks": {
+    "message": "Você escolhe na janela do LordOS."
   },
-  "updateThat": {
-    "message": "Atualizar essa"
+  "notTold": {
+    "message": "Este navegador não sabe se você tem uma conta aqui até você dizer."
+  },
+  "fillCode": {
+    "message": "Preencher o código 2FA"
+  },
+  "lock": {
+    "message": "Bloquear"
+  },
+  "answerThere": {
+    "message": "Responda na janela do LordOS."
+  },
+  "chooseThere": {
+    "message": "O LordOS pergunta o que fazer com ela."
+  },
+  "pairFirst": {
+    "message": "Este navegador ainda não está permitido. Faz-se uma única vez, com um código que o LordOS mostra."
+  },
+  "pairButton": {
+    "message": "Permitir este navegador…"
+  },
+  "goOn": {
+    "message": "Continuar…"
+  },
+  "copyUser": {
+    "message": "Copiar usuário"
+  },
+  "copyPassword": {
+    "message": "Copiar senha"
+  },
+  "seeCode": {
+    "message": "Ver código"
+  },
+  "copied": {
+    "message": "Copiado."
+  },
+  "copy": {
+    "message": "Copiar"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "Pedidos demais em pouco tempo. Tente de novo em alguns minutos."
+  },
+  "pairTitle": {
+    "message": "Permitir que este navegador use Senhas"
+  },
+  "pairBody": {
+    "message": "O LordOS vai mostrar um código de seis números na própria janela. Escreva-o aqui."
+  },
+  "pairType": {
+    "message": "Escreva o código de seis números que a janela do LordOS mostra."
+  },
+  "pairCode": {
+    "message": "Código de seis números"
+  },
+  "pairWrong": {
+    "message": "Esse não é o código. Veja-o de novo na janela do LordOS."
+  },
+  "pairOver": {
+    "message": "Esse código não serve mais. Peça outro."
+  },
+  "pairDone": {
+    "message": "Pronto. O LordOS vai perguntar na primeira vez em cada site. Você pode fechar esta aba."
+  },
+  "pairOnce": {
+    "message": "Faz-se uma única vez em cada perfil do navegador."
   }
 }

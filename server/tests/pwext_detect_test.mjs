@@ -32,7 +32,10 @@ const files = fs.readdirSync(EXT).filter((f) => /\.(js|html|css)$/.test(f));
 for (const f of files) {
   const s = fs.readFileSync(new URL(f, EXT), 'utf8').replace(/^\s*\/\/.*$/gm, '');
   for (const word of ['fetch(', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'sendBeacon', 'eval(', 'new Function', 'innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write',
-    'importScripts', 'localStorage', 'sessionStorage', 'indexedDB', 'storage.local', 'storage.sync', 'storage.session', 'postMessage', 'console.', 'onMessageExternal', 'document.cookie']) eq(`${f}: no ${word}`, s.includes(word), false);
+    'importScripts', 'localStorage', 'sessionStorage', 'indexedDB', 'storage.local', 'storage.sync', 'storage.session', 'postMessage', 'console.', 'onMessageExternal', 'document.cookie']) {
+    // the browser's key, and only that, in one file (key.js says why there)
+    if (f !== 'key.js' || word !== 'indexedDB') eq(`${f}: no ${word}`, s.includes(word), false);
+  }
   for (const url of s.match(/https?:\/\/[a-z0-9.-]+\.[a-z]+/g) || []) eq(`${f}: no address of a server (${url})`, url, 'http://www.w3.org');
 }
 const man = JSON.parse(fs.readFileSync(new URL('manifest.json', EXT), 'utf8'));
@@ -40,15 +43,16 @@ eq('permissions', man.permissions, ['nativeMessaging', 'publicSuffix']);
 eq('nothing a page can load, no other program or page to talk to, no broad powers', ['web_accessible_resources', 'externally_connectable', 'host_permissions', 'optional_permissions', 'optional_host_permissions'].filter((k) => k in man), []);
 eq('content security policy', /^default-src 'none'; script-src 'self';/.test(man.content_security_policy.extension_pages) && !/connect-src|https?:/.test(man.content_security_policy.extension_pages), true);
 
-const texts = Object.fromEntries(['en', 'es', 'pt'].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`_locales/${l}/messages.json`, EXT), 'utf8'))]));
+const LANGS = fs.readdirSync(new URL('_locales/', EXT));
+const texts = Object.fromEntries(LANGS.map((l) => [l, JSON.parse(fs.readFileSync(new URL(`_locales/${l}/messages.json`, EXT), 'utf8'))]));
 const subs = (t) => (t.match(/\$\d/g) || []).sort().join();
-for (const l of ['es', 'pt']) {
+for (const l of LANGS) {
   eq(`${l}: the same texts`, Object.keys(texts[l]), Object.keys(texts.en));
   for (const k of Object.keys(texts.en)) eq(`${l}.${k}: the same gaps`, subs(texts[l][k].message), subs(texts.en[k].message));
 }
 const code = files.map((f) => fs.readFileSync(new URL(f, EXT), 'utf8')).join('\n');
 const used = new Set([...code.matchAll(/msg\(('([a-zA-Z]+)'|[^)]*?\?[^)]*)/g)].flatMap((m) => [...m[0].matchAll(/'([a-zA-Z]+)'/g)].map((x) => x[1])).concat([...code.matchAll(/'(err[A-Z][a-zA-Z]+)'/g)].map((m) => m[1])));
-const modes = new Set(['changed', 'locked', 'code', 'yes']);
+const modes = new Set(['changed', 'locked', 'code', 'yes', 'lock', 'pick']);
 for (const k of used) if (!modes.has(k)) eq(`text ${k} exists`, k in texts.en, true);
 for (const k of Object.keys(texts.en)) if (!['name', 'description'].includes(k)) eq(`text ${k} is used`, code.includes(`'${k}'`), true);
 eq('the store takes a description of up to 132 characters', Object.values(texts).filter((t) => t.description.message.length > 132).length, 0);

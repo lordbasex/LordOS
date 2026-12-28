@@ -2,41 +2,61 @@
 // person and the stand-in for LordOS (tests/pwext/): who gets what, and everything a page or a frame can try. That an
 // approval covers only what was on the screen is tried at random in pwext_approval_test.mjs.
 import { browser, eq, end, ID, WWW } from './pwext/mock.mjs';
+import { idOf } from './pwext/standin.mjs';
 
 const b = await browser({ tag: 'chromium' });
 const { call, page, popup } = b;
-const ids = (r) => (r.logins || []).map((l) => `${l.id}:${l.kind}`);
+const lord = () => b.lord.state;
+const ids = (r) => (r.logins || []).map((l) => `${['e1', 'e2', 'e3', 'e4'].find((e) => idOf(e) === l.id)}:${l.kind}`);
 const menu = (sender = page(), actions = [], more = {}) => call({ t: 'menu', actions, ...more }, sender);
-// open the menu and press the login's button, as content.js does
+// what the person already let that address have
+const allow = (origin, ...names) => { for (const e of names) lord().allowed.push([origin, idOf(e)]); };
+const reset = (more) => { b.reset(more); allow(WWW, 'e1', 'e2'); };
+// open the menu and press the login's button (or, without a name, the one that asks LordOS), as content.js does
 const pick = async (id, { sender = page(), actions = [], later = actions, what = 'login', ...more } = {}) => {
   const r = await menu(sender, actions, { what, ...more });
-  const i = (r.logins || []).findIndex((l) => l.id === id);
-  return call({ t: 'fill', sheet: r.sheet, button: `l${i}`, actions: later, ...more }, sender);
+  const i = (r.logins || []).findIndex((l) => l.id === idOf(id || ''));
+  return call({ t: 'fill', sheet: r.sheet, button: id ? `l${i}` : 'pick', actions: later, ...more }, sender);
 };
 
-// what a page is offered
-eq('own logins, and the site\'s others apart', ids(await menu()), ['e1:exact', 'e2:exact', 'e3:site']);
+// what a page is offered: nothing is known of it until the person says so
+let m = await menu();
+eq('before the yes: no login, nor whether there is one', [m.logins, m.error, typeof m.sheet], [[], undefined, 'string']);
+eq('and the same where there is none', (await menu(page('https://nothing.test'))).logins, []);
+allow(WWW, 'e1', 'e2');
+eq('after it: those, there', ids(await menu()), ['e1:exact', 'e2:exact']);
+eq('and not at another address of the site', ids(await menu(page('https://shop.example.com'))), []);
 eq('no secret in a list', /demo-|123456/.test(JSON.stringify(await menu())), false);
 eq('nothing for a look-alike', ids(await menu(page('https://www.examp1e.com'))), []);
-eq('https logins are only named on http', ids(await menu(page('http://www.example.com'))), ['e1:insecure', 'e2:insecure']);
+let asked = b.asked.length;
+m = await menu(page('http://www.example.com'));
+eq('without https LordOS isn\'t even asked', [m.plain, m.logins, m.sheet, b.asked.length - asked], [true, undefined, undefined, 0]);
+eq('but this computer\'s own', (await menu(page('http://localhost:3000'))).logins, []);
 eq('a port is part of the name shown', (await menu(page('https://www.example.com:8443'))).host, 'www.example.com:8443');
 
 // filling from the page
 eq('fill', await pick('e1'), { user: 'ana@example.com', password: 'demo-One-1' });
 eq('code', await pick('e1', { what: 'code' }), { code: '123456' });
-b.opened = 0;
-eq('another host\'s login is a question, not a password', [await pick('e3'), b.opened], [{ outside: true, opened: true }, 1]);
-eq('a login that is only named', await pick('e1', { sender: page('http://www.example.com') }), { error: 'moved' });
-let m = await menu();
+eq('only the ones with a code are offered for one', ids(await menu(page(), [], { what: 'code' })), ['e1:exact']);
+eq('asking LordOS, and the person says no', [await pick(null), lord().asked.at(-1)], [{ error: 'cancelled' }, ['pick', WWW]]);
+lord().person.pick = idOf('e3');
+eq('or picks one of another address of the site', await pick(null), { user: 'ana', password: 'demo-Three-3' });
+eq('which is on the list from then on', ids(await menu()), ['e1:exact', 'e2:exact', 'e3:site']);
+reset();
+m = await menu();
 eq('a button that wasn\'t there', await call({ t: 'fill', sheet: m.sheet, button: 'l9', what: 'login', actions: [] }, page()), { error: 'moved' });
-m = await menu();
-eq('a page\'s sheet in another frame', await call({ t: 'fill', sheet: m.sheet, button: 'l0', actions: [] }, page(WWW, { frameId: 3 })), { error: 'moved' });
-m = await menu();
-eq('or at another address', await call({ t: 'fill', sheet: m.sheet, button: 'l0', actions: [] }, page('https://evil.test')), { error: 'moved' });
-m = await menu();
-await call({ t: 'fill', sheet: m.sheet, button: 'l0', actions: [] }, page());
-eq('one press for each', await call({ t: 'fill', sheet: m.sheet, button: 'l0', actions: [] }, page()), { error: 'moved' });
-eq('no sheet, no fill', await call({ t: 'fill', id: 'e1', button: 'l0', actions: [] }, page()), { error: 'moved' });
+for (const button of ['l0', 'pick']) {
+  asked = lord().asked.length;
+  m = await menu();
+  eq(`${button}: a page's sheet in another frame`, await call({ t: 'fill', sheet: m.sheet, button, actions: [] }, page(WWW, { frameId: 3 })), { error: 'moved' });
+  m = await menu();
+  eq(`${button}: or at another address`, await call({ t: 'fill', sheet: m.sheet, button, actions: [] }, page('https://evil.test')), { error: 'moved' });
+  m = await menu();
+  await call({ t: 'fill', sheet: m.sheet, button, actions: [] }, page());
+  eq(`${button}: one press for each`, await call({ t: 'fill', sheet: m.sheet, button, actions: [] }, page()), { error: 'moved' });
+  eq(`${button}: no sheet, nothing`, await call({ t: 'fill', button, actions: [] }, page()), { error: 'moved' });
+  eq(`${button}: and LordOS asked no more than once`, lord().asked.length - asked, button === 'pick' ? 1 : 0);
+}
 eq('the language\'s own names are no buttons', await call({ t: 'fill', sheet: (await menu()).sheet, button: 'constructor', what: 'login', actions: [] }, page()), { error: 'moved' });
 
 const BAD = { 'to another site': ['https://collector.test/'], 'a harmless address in front': ['https://accounts.example.com/', 'javascript:void(0)', 'https://collector.test/'],
@@ -46,6 +66,8 @@ for (const [what, actions] of Object.entries(BAD)) {
   const r = await menu(page(), actions);
   eq(`${what}: no menu`, [r.logins, r.sheet, r.verdict.send], [undefined, undefined, false]);
   eq(`${what}: no fill if it turned so later`, await pick('e1', { later: actions }), { error: 'moved' });
+  asked = lord().asked.length;
+  eq(`${what}: nor a question`, [await pick(null, { later: actions }), lord().asked.length - asked], [{ error: 'moved' }, 0]);
 }
 eq('every place is named', (await menu(page(), ['https://collector.test/x', 'https://www.example.com/', 'https://other.test/'])).verdict.to, ['collector.test', 'other.test']);
 eq('even another harmless address isn\'t what was judged', await pick('e1', { later: ['https://accounts.example.com/'] }), { error: 'moved' });
@@ -69,9 +91,7 @@ eq('a made-up number on the way back', await call({ t: 'picked', nonce: 'guess',
 let got = [];
 b.frames = [b.frame(0, page('https://evil.test'), { form: 'none' }), b.frame(7, inEvil, { ancestors: ['https://evil.test'], got: (r) => got.push(r) })];
 await call({ t: 'dismiss' }, page());
-let s = await popup.open();                       // the question left by the pick of e3, whose page isn't there any more
-eq('a pick whose page is gone', s.say, ['errMoved']);
-popup.close();
+let s;
 s = await popup.open();
 eq('the page and the frame inside it', s.list.map((g) => [g.head, g.rows.length]), [[['thisPage', 'evil.test'], 0], [['insidePage', 'www.example.com'], 3]]);
 s = await popup.press(s.list[1].rows[0].button);
@@ -84,6 +104,13 @@ s = await popup.press(s.list[1].rows[0].button);
 s = await popup.press('fill');
 eq('a frame that navigated gets nothing', [s.say, got], [['errDenied'], [{ error: 'denied' }]]);
 popup.close();
+got = [];
+b.frames = [b.frame(0, page('https://evil.test'), { form: 'none' }), b.frame(7, inEvil, { ancestors: ['https://evil.test'], got: (r) => got.push(r) })];
+lord().person.pick = idOf('e2');
+s = await popup.open();
+s = await popup.press(s.list[1].rows.at(-1).button);
+eq('asking LordOS for one inside another site: that is said first', [s.ask, s.who, s.notes, lord().asked.filter((x) => x[0] === 'pick').length], [['confirmFill', 'www.example.com'], null, [['insideOther', 'www.example.com']], 1]);
+eq('and then LordOS asks', [await popup.press('fill'), got[0]?.user], [{ done: true }, 'ana.trabajo@example.com']);
 for (const [what, actions] of Object.entries(BAD)) {
   got = [];
   b.frames = [b.frame(0, page(), { got: (r) => got.push(r) })];
@@ -98,17 +125,46 @@ for (const [what, actions] of Object.entries(BAD)) {
   popup.close();
 }
 
-// another host of the site: two buttons that say what they do
+// the popup's own: another account, the password in LordOS's clipboard, the code
+reset(); got = [];
 b.frames = [b.frame(0, page(), { got: (r) => got.push(r) })];
-await pick('e3'); got = [];
 s = await popup.open();
-eq('both hosts are named', [s.ask, s.notes], [['confirmFill', 'www.example.com'], [['otherHost', 'accounts.example.com', 'www.example.com']]]);
-eq('and remembering is a button', s.buttons.map((x) => x.text), ['cancel', 'alwaysHere', 'useOnce']);
-await popup.press('fill');
-eq('once', [got[0].password, b.lord.state.logins[2].urls.length], ['demo-Three-3', 1]);
-await pick('e3'); await popup.open(); await popup.press('always');
-eq('always', [got[1].password, b.lord.state.logins[2].urls], ['demo-Three-3', ['https://accounts.example.com', WWW]]);
-b.reset();
+eq('a row for each allowed one, and the way to LordOS', s.list[0].rows.map((r) => [r.name, r.tools.map((t) => t.text)]), [['ana@example.com', ['copyUser', 'copyPassword', 'seeCode']], ['ana.trabajo@example.com', ['copyUser', 'copyPassword']], [['otherAccount'], []]]);
+s = await popup.press(s.list[0].rows[0].tools[1].button);
+eq('copied by LordOS, and never here', [s.say, lord().copied, JSON.stringify([s, got]).includes('demo-One')], [['copied'], 'demo-One-1', false]);
+popup.close(); s = await popup.open();
+s = await popup.press(s.list[0].rows[0].tools[2].button);
+eq('the code, and how long it is good', [s.code, s.left, s.who], ['123456', 18, ['ana@example.com', 'Example']]);
+popup.close(); s = await popup.open();
+lord().person.pick = idOf('e3');
+eq('another account', [await popup.press(s.list[0].rows.at(-1).button), got[0].user], [{ done: true }, 'ana']);
+b.frames = [b.frame(0, page('http://www.example.com'))];
+s = await popup.open();
+eq('a page without https: said, and nothing to press', [s.list[0].note, s.list[0].rows], [['plainPage'], []]);
+popup.close();
+b.frames = [b.frame(0, page())];
+s = await popup.open();
+eq('lock', [await popup.press(s.foot.find((x) => x.text === 'lock').button), lord().state, (await menu()).error], [{ done: true }, 'locked', 'locked']);
+lord().state = 'ready';
+eq('and what had been allowed is forgotten', (await menu()).logins, []);
+
+// allowing the browser
+reset(); b.kept.clear();
+eq('without a key: only the way to get one', [(await menu()).error, (await popup.open()).say], ['pair', ['pairFirst']]);
+eq('which is a page of its own', [await popup.press('pair'), b.tabs.at(-1)], [{ done: true }, `chrome-extension://${ID}/pair.html`]);
+eq('a page can\'t ask for the digits, nor give them', [await call({ t: 'start' }, page()), await call({ t: 'code', pair: 'cd'.repeat(16), code: '482913' }, page())], [{ error: 'denied' }, { error: 'denied' }]);
+const p = await b.pairing({ t: 'start' });
+eq('six digits, or nothing is even sent', [await b.pairing({ t: 'code', pair: p.pair, code: '48291' }), await b.pairing({ t: 'code', pair: p.pair, code: '48291x' })], [{ error: 'bad-request' }, { error: 'bad-request' }]);
+eq('the wrong ones', await b.pairing({ t: 'code', pair: p.pair, code: '000000' }), { error: 'wrong-code' });
+eq('the right ones: the key is kept, and not told', [await b.pairing({ t: 'code', pair: p.pair, code: '482913' }), b.kept.get('key')], [{ done: true }, lord().key]);
+eq('and it works', (await menu()).error, undefined);
+b.kept.set('key', 'not a key');
+eq('a key that isn\'t one', (await menu()).error, 'pair');
+b.kept.set('key', lord().key);
+lord().state = 'off';
+eq('turned off by the person', [(await menu()).error, (await popup.open()).say], ['off', ['errOff']]);
+popup.close();
+reset();
 
 // saving
 const type = (user, password, sender = page(), more = {}) => call({ t: 'captured', user, password, actions: [], ...more }, sender);
@@ -122,39 +178,33 @@ eq('never the password', JSON.stringify(o).includes('x-Nueva-9'), false);
 eq('after going to another host of the site', !!(await offer(page('https://home.example.com'))), true);
 eq('another site isn\'t told, nor a frame, nor another tab', [await offer(page('https://evil.test')), await offer(page(WWW, { frameId: 3 })), await offer(page(WWW, { tab: { id: 2 } }))], [undefined, undefined, undefined]);
 eq('no answer is taken in the page', [await call({ t: 'press', button: 'save' }, page()), await call({ t: 'answer', act: 'save' }, page())], [{ error: 'denied' }, { error: 'denied' }]);
-eq('its button only opens the popup', await call({ t: 'review', id: o.id }, page()), { outside: true, opened: true });
-eq('and only for the one it shows', [await call({ t: 'review', id: 'x' }, page()), await call({ t: 'dismiss', id: 'x' }, page())], [{ error: 'moved' }, { error: 'moved' }]);
-s = await popup.open();
-eq('the question', [s.ask, s.who, s.buttons.map((x) => x.text)], [['askSave'], ['nueva@example.com', 'www.example.com'], ['never', 'notNow', 'save']]);
-eq('save', await popup.press('save'), { done: true });
-eq('kept for that address', b.lord.state.logins.at(-1).urls, [WWW]);
+eq('and only for the one it shows', [await call({ t: 'keep', id: 'x' }, page()), await call({ t: 'dismiss', id: 'x' }, page())], [{ error: 'moved' }, { error: 'moved' }]);
+eq('nor from a frame or another site', [await call({ t: 'keep', id: o.id }, page(WWW, { frameId: 3 })), await call({ t: 'keep', id: o.id }, page('https://evil.test'))], [{ error: 'moved' }, { error: 'moved' }]);
+eq('LordOS wasn\'t asked to keep anything by all that', lord().asked, []);
+lord().person.save = 'new';
+eq('its button takes it to LordOS', [await call({ t: 'keep', id: o.id }, page()), lord().asked.at(-1)], [{ saved: true }, ['save', WWW, 'nueva@example.com', 'x-Nueva-9']]);
+eq('with the address it was typed at', lord().logins.at(-1).urls, [WWW]);
 eq('and forgotten', await offer(), undefined);
-
 await type('ana@example.com', 'demo-Changed-1');
 s = await popup.open();
-eq('a changed password', [s.ask, s.buttons.map((x) => x.text)], [['askUpdate'], ['notNow', 'update']]);
-await popup.press('update');
-eq('updated in place', b.lord.state.logins.filter((l) => l.user === 'ana@example.com').map((l) => l.password), ['demo-Changed-1']);
-
-// the one like it belongs to another host of the site: named, and kept apart unless the person says otherwise
-await type('ana', 'pw-Other-1');
-s = await popup.open();
-eq('the other host is named, and keeping it apart is the main button', [s.notes, s.buttons.map((x) => `${x.text}${x.main ? '*' : ''}`)], [[['otherKept', 'accounts.example.com']], ['notNow', 'updateThat', 'saveApart*']]);
-await popup.press('save');
-eq('kept apart', b.lord.state.logins.filter((l) => l.user === 'ana').map((l) => [l.urls[0], l.password]), [['https://accounts.example.com', 'demo-Three-3'], [WWW, 'pw-Other-1']]);
-await type('ana', 'pw-Other-2', page('https://shop.example.com'));
-s = await popup.open();
-await popup.press('update');
-eq('that one updated, when asked for by name', b.lord.state.logins.filter((l) => l.user === 'ana').map((l) => l.password).includes('pw-Other-2'), true);
-eq('and LordOS was told it is another host\'s', b.asked.filter(([, q]) => q.op === 'save').at(-1)[1].other, true);
-b.reset();
+eq('the popup has the question too, and doesn\'t say more than the page', [s.ask, s.who, s.buttons.map((x) => x.text)], [['askSave'], ['ana@example.com', 'www.example.com'], ['notNow', 'saveMore']]);
+lord().person.save = 'change';
+eq('and LordOS changes it', [await popup.press('save'), lord().logins[0].password], [{ done: true }, 'demo-Changed-1']);
+await type('ana@example.com', 'demo-Changed-2');
+lord().person.save = null;
+o = await offer();
+eq('said no there: not asked again', [await call({ t: 'keep', id: o.id }, page()), await offer(), lord().logins[0].password], [{ error: 'cancelled' }, undefined, 'demo-Changed-1']);
+await type('pw-plain', 'pw-plain-1', page('http://www.example.com'));
+eq('nothing from a page without https', await offer(page('http://www.example.com')), undefined);
+reset();
 
 await type('x', 'y', page(WWW, { tab: { id: 1, incognito: true } }));
 eq('never in a private window', await offer(), undefined);
-await type('otra', 'pw-otra-1'); await popup.open(); await popup.press('never');
+lord().person.save = 'never';
+await type('otra', 'pw-otra-1'); await popup.open(); await popup.press('save');
 await type('otra', 'pw-otra-1');
 eq('"never here" is kept by LordOS', await offer(), undefined);
-b.reset();
+reset();
 await type('fr', 'pw-frame-1', inEvil, evil);
 eq('typed in a frame of another site\'s page: not shown in a page', await offer(), undefined);
 eq('but in the popup', (await popup.open()).who[0], 'fr');
@@ -164,6 +214,7 @@ await popup.press('later');
 await type('una', 'pw-una-1');
 s = await popup.open();
 await type('otra', 'pw-otra-2');
+lord().person.save = 'new';
 eq('a new one waits', [popup.screen.who[0], await popup.press('save'), b.lord.state.logins.at(-1).user, b.lord.state.logins.at(-1).password], ['una', { done: true }, 'una', 'pw-una-1']);
 eq('and then has its turn', (await popup.open()).who[0], 'otra');
 const old = popup.screen.sheet;
@@ -172,37 +223,37 @@ await popup.open();
 eq('a button of a sheet that is gone', (await popup.press('save', old)).say, ['errMoved']);
 eq('keeps nothing', b.lord.state.logins.some((l) => l.user === 'otra'), false);
 popup.close();
-b.reset();
+reset();
 
 // locked, and what changes behind
 b.lord.state.state = 'locked';
 eq('locked: no list', await menu().then((r) => [r.error, r.logins]), ['locked', undefined]);
 await type('ana@example.com', 'pw-Locked-1');
+lord().refuse = true;
+o = await offer();
+eq('keeping it needs the vault open: LordOS asks for that first', [await call({ t: 'keep', id: o.id }, page()), lord().asked.length, !!(await offer())], [{ error: 'cancelled' }, 0, true]);
+lord().refuse = false; lord().person.save = 'change';
+eq('opened: and then its own question', [await call({ t: 'keep', id: o.id }, page()), lord().asked.length, lord().logins[0].password], [{ saved: true }, 1, 'pw-Locked-1']);
+lord().state = 'locked';
 s = await popup.open();
-eq('locked: only unlocking is offered', s.buttons.map((x) => x.text), ['notNow', 'unlock']);
-b.lord.state.refuse = true;
+eq('locked: only unlocking is offered', [s.say, s.buttons.map((x) => x.text)], [['locked'], ['unlock']]);
+lord().refuse = true;
 eq('unlocking cancelled', (await popup.press('unlock')).say, ['errCancelled']);
-popup.close();
-b.lord.state.refuse = false;
+popup.close(); lord().refuse = false;
 await popup.open();
 s = await popup.press('unlock');
-eq('unlocking keeps nothing: it asks, as things are now', [s.ask, b.lord.state.logins[0].password], [['askUpdate'], 'demo-One-1']);
-b.lord.state.logins[0].password = 'changed-elsewhere';
-s = await popup.press('update');
-eq('the entry changed since: asked again, not overwritten', [s.ask, b.lord.state.logins[0].password], [['askUpdate'], 'changed-elsewhere']);
-b.lord.state.logins[0].password = 'pw-Locked-1';
-eq('and nothing to do if it is the same by now', (await popup.press('update')).say, ['alreadyKept']);
+eq('unlocking fills nothing: it lists, as things are now', [!!s.list, b.asked.filter(([, q]) => q.op === 'unlock').at(-1)[1].origin], [true, WWW]);
 popup.close();
-b.reset();
+reset();
 s = await popup.open();
 b.lord.state.logins[0].user = 'somebody-else';
 s = await popup.press(s.list[0].rows[0].button);
 eq('a login that isn\'t the one on the list any more', s.say, ['errMoved']);
 popup.close();
-b.reset();
+reset();
 
 // a program that answers nonsense
-for (const [what, f] of [['nothing', () => null], ['a number', () => 7], ['a list that isn\'t', () => ({ logins: 'x' })], ['a login without a kind', () => ({ logins: [{ id: 'a', title: 't', user: 'u', host: 'h', code: false }] })],
+for (const [what, f] of [['nothing', () => null], ['a number', () => 7], ['a list that isn\'t', () => ({ logins: 'x' })], ['a login without a kind', () => ({ state: 'allowed', logins: [{ id: 'a'.repeat(32), title: 't', user: 'u', host: 'h', code: false }] })],
   ['an unknown error', () => ({ error: '<b>' })], ['no program', () => { throw new Error('not found'); }]]) {
   b.native = f;
   const r = await menu();
@@ -216,19 +267,19 @@ only('fill', { user: 'a', password: 'x'.repeat(5000) });
 eq('too long a password', await pick('e1'), { error: 'unavailable' });
 only('fill', { code: '1' });
 eq('a code where a password was asked', await pick('e1'), { error: 'unavailable' });
-for (const match of [undefined, {}, { id: 'e1', user: 'otro', host: 'www.example.com', kind: 'exact', rev: 'r' }, { id: 'e1', user: 'ana@example.com', host: 'www.example.com', kind: 'insecure', rev: 'r' }, { id: 'e1', user: 'ana@example.com', host: 'www.example.com', kind: 'exact' }]) {
-  only('check', { status: 'changed', match });
-  await type('ana@example.com', 'pw-1');
-  eq(`a change that doesn't say of what (${JSON.stringify(match)})`, await offer(), undefined);
-}
+only('pick', { login: { id: idOf('e1'), title: 't', user: 'ana@example.com', host: 'www.example.com', kind: 'insecure', code: false } });
+eq('a pick that isn\'t of that site', await pick(null), { error: 'unavailable' });
 
-const OPS = ['hello', 'logins', 'fill', 'unlock', 'check', 'save', 'never', 'generate', 'open'];
-eq('one program, one version, only the closed list', b.asked.every(([name, q]) => name === 'org.lordos.passwords' && q.v === 1 && OPS.includes(q.op)), true);
+const OPS = ['hello', 'unlock', 'pair', 'code', 'logins', 'pick', 'fill', 'copy', 'check', 'save', 'generate', 'open', 'lock'];
+eq('one program, one version, only the closed list', b.asked.every(([name, q]) => name === 'org.lordos.passwords' && q.v === 2 && OPS.includes(q.op)), true);
 
 // Firefox can't vouch for our menu: there a click in the page fills nothing at all
 const f = await browser({ firefox: true, tag: 'firefox' });
-const mf = await f.call({ t: 'menu', actions: [] }, f.page());
-eq('no password for a click in the page', [await f.call({ t: 'fill', sheet: mf.sheet, button: 'l0', actions: [] }, f.page()), f.opened], [{ outside: true, opened: true }, 1]);
+f.lord.state.allowed.push([WWW, idOf('e1')]);
+f.lord.state.person.pick = idOf('e2');
+eq('LordOS\'s own question is good there too', (await f.call({ t: 'fill', sheet: (await f.call({ t: 'menu', actions: [] }, f.page())).sheet, button: 'pick', actions: [] }, f.page())).user, 'ana.trabajo@example.com');
+const mg = await f.call({ t: 'menu', actions: [] }, f.page());
+eq('no password for a click in the page', [await f.call({ t: 'fill', sheet: mg.sheet, button: 'l0', actions: [] }, f.page()), f.opened], [{ outside: true, opened: true }, 1]);
 let gf;
 f.frames = [f.frame(0, f.page(), { got: (r) => { gf = r; } })];
 const sf = await f.popup.open();
