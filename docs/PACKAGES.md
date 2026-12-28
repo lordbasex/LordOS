@@ -785,6 +785,8 @@ sudo build/pkg-test run pkg-install "cowsay sl"
 
 ## Pending
 
+- The kernel in use and the two newest ones installed are never orphans (`kernels_kept`, `resolve.c`), as with apt: the
+  previous kernel is the way back when the newest one, or a driver on it, doesn't work.
 - `Suggests` don't count for orphans (apt does by default); apt's `extended_states` is not
   touched.
 - **Other foreign architectures.** Since 0.8.8.9 the engine does i386 next to amd64 (below); no other pair

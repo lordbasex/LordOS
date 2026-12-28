@@ -1051,6 +1051,51 @@ static void test_dpkg_owner(const char *dir) {
 }
 
 /* (0.8.10.3) an update that was cut short: dpkg's journal, or packages it left between two states */
+/* the kernels aren't orphans like any other: the one in use, and the two newest (the way back when the newest one, or a
+ * driver on it, doesn't work), stay; older ones go */
+static void test_kernel_orphans(const char *dir) {
+    static const char *const v[] = { "6.12.99", "6.12.100", "6.12.121", "6.12.122" };
+    char st_text[8192] = "", names[13][80], sp[600];
+    const char *autos[13];
+    int na = 0;
+    size_t k = 0;
+    for (int i = 0; i < 4; i++) {
+        k += (size_t)snprintf(st_text + k, sizeof st_text - k,
+            "Package: linux-image-%s+deb13-amd64\nStatus: install ok installed\nVersion: %s-1\nArchitecture: amd64\nSource: linux-signed-amd64 (%s+1)\nDescription: k\n\n"
+            "Package: linux-headers-%s+deb13-amd64\nStatus: install ok installed\nVersion: %s-1\nArchitecture: amd64\nDepends: linux-kbuild-%s+deb13\nDescription: k\n\n"
+            "Package: linux-kbuild-%s+deb13\nStatus: install ok installed\nVersion: %s-1\nArchitecture: amd64\nDescription: k\n\n", v[i], v[i], v[i], v[i], v[i], v[i], v[i], v[i]);
+        snprintf(names[na], 80, "linux-image-%s+deb13-amd64", v[i]); na++;
+        snprintf(names[na], 80, "linux-headers-%s+deb13-amd64", v[i]); na++;
+        snprintf(names[na], 80, "linux-kbuild-%s+deb13", v[i]); na++;
+    }
+    snprintf(names[na++], 80, "linux-image-extra-tool");       /* not a kernel */
+    snprintf(st_text + k, sizeof st_text - k, "Package: linux-image-extra-tool\nStatus: install ok installed\nVersion: 1\nArchitecture: amd64\nDescription: t\n\n");
+    for (int i = 0; i < na; i++) autos[i] = names[i];
+    char err[200];
+    IdxBuilder *b = idxb_new();
+    idxb_source(b, "http://x", "test", "main", "test", "T", "T", 0, 0, 500);
+    CHECK(!idxb_write(b, dir, "amd64", err, sizeof err), "kernels: index: %s", err);
+    idxb_free(b);
+    snprintf(sp, sizeof sp, "%s/status", dir);
+    write_text(sp, st_text);
+    Idx x;
+    Status st = { 0 };
+    CHECK(!idx_open(&x, dir) && !status_load(&st, sp, "amd64") && st.n == na, "kernels: %d installed", st.n);
+    PlanOpts o = { .orphans = 1, .autos = autos, .nautos = na, .running = "6.12.100+deb13-amd64" };
+    Plan p;
+    plan_make(&x, &st, NULL, 0, NULL, 0, &o, &p);
+    CHECK(p.ok && p.n == 4 && has(&p, PA_REMOVE, "linux-image-6.12.99+deb13-amd64") && has(&p, PA_REMOVE, "linux-headers-6.12.99+deb13-amd64") &&
+          has(&p, PA_REMOVE, "linux-kbuild-6.12.99+deb13") && has(&p, PA_REMOVE, "linux-image-extra-tool"),
+          "orphans: the oldest kernel only; not the one in use nor the two newest (%d %s)", p.n, p.err);
+    plan_free(&p);
+    const char *rm[] = { "linux-image-6.12.121+deb13-amd64" };       /* asked for by name: it goes */
+    plan_make(&x, &st, NULL, 0, rm, 1, &o, &p);
+    CHECK(p.ok && has(&p, PA_REMOVE, "linux-image-6.12.121+deb13-amd64") && !has(&p, PA_REMOVE, "linux-image-6.12.100+deb13-amd64"), "a kernel removed by hand: %s", p.err);
+    plan_free(&p);
+    status_free(&st);
+    idx_close(&x);
+}
+
 static void test_unfinished(const char *dir) {
     char a[512], p[700], half[4][129];
     int nh = -1;
@@ -1717,6 +1762,7 @@ int main(int argc, char **argv) {
     test_pins(dir);
     test_dpkg_owner(dir);
     test_progline();
+    test_kernel_orphans(dir);
     test_unfinished(dir);
     test_multiarch(dir);
     test_steam_vulkan(dir);

@@ -27,6 +27,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/resource.h>
+#include <sys/utsname.h>
 
 #define T_KEEP (-2)
 #define T_NONE (-1)
@@ -859,6 +860,32 @@ static int is_auto(const PlanOpts *o, const char *name) {
     return 0;
 }
 
+/* the kernel release in "linux-image-6.12.122+deb13-amd64" and its headers' name; NULL for anything else (a metapackage) */
+static const char *kernel_rel(const char *name) {
+    static const char *const pre[] = { "linux-image-", "linux-headers-" };
+    for (int i = 0; i < 2; i++) {
+        size_t l = strlen(pre[i]);
+        if (!strncmp(name, pre[i], l) && name[l] >= '0' && name[l] <= '9') return name + l;
+    }
+    return NULL;
+}
+
+/* The kernels that are never orphans, like apt's own rule: the one in use and the two newest images. The previous one is the
+ * way back when the newest doesn't start or a driver isn't there for it. n[]: "" when there is none. */
+static void kernels_kept(S *s, char n[3][128]) {
+    struct utsname u;
+    n[0][0] = n[1][0] = n[2][0] = 0;
+    if (s->o->running) snprintf(n[2], 128, "%s", s->o->running);
+    else if (!uname(&u)) snprintf(n[2], 128, "%s", u.release);
+    for (int i = 0; i < s->st->n; i++) node_get(s, s->st->p[i].key, strlen(s->st->p[i].key));      /* a node for each installed one */
+    for (int i = 0; i < s->nn; i++) {
+        const char *r = present(nd(s, i)) && !strncmp(nd(s, i)->name, "linux-image-", 12) ? kernel_rel(nd(s, i)->name) : NULL;
+        if (!r || strlen(r) > 127) continue;
+        if (!n[0][0] || ver_cmp(r, n[0]) > 0) { memcpy(n[1], n[0], 128); snprintf(n[0], 128, "%s", r); }
+        else if (strcmp(r, n[0]) && (!n[1][0] || ver_cmp(r, n[1]) > 0)) snprintf(n[1], 128, "%s", r);
+    }
+}
+
 /* Marks from the roots (what was installed by hand, what's essential and what's being installed
  * now) everything needed via Pre-Depends, Depends or Recommends (like apt: recommends count);
  * whatever was installed as a dependency and is left unmarked gets removed. */
@@ -866,13 +893,17 @@ static void mark_orphans(S *s) {
     int *stack = malloc(sizeof *stack * (size_t)(s->st->n + s->nn + 16)), sp = 0;
     if (!stack) return;
     int cap = s->st->n + s->nn + 16;
+    char keep[3][128];
+    kernels_kept(s, keep);
     for (int i = 0; i < s->nn; i++) nd(s, i)->mark = 0;
     for (int i = 0; i < s->st->n; i++) {
         const StPkg *p = &s->st->p[i];
         int k = node_get(s, p->key, strlen(p->key));
         if (k < 0) continue;
         Node *n = nd(s, k);
-        if (present(n) && (!is_auto(s->o, n->name) || !removable(n) || n->target >= 0)) { n->mark = 1; stack[sp++] = k; }
+        const char *rel = kernel_rel(n->name);
+        int kernel = rel && (!strcmp(rel, keep[0]) || !strcmp(rel, keep[1]) || !strcmp(rel, keep[2]));
+        if (present(n) && (!is_auto(s->o, n->name) || !removable(n) || n->target >= 0 || kernel)) { n->mark = 1; stack[sp++] = k; }
     }
     for (int i = 0; i < s->nn; i++)
         if (nd(s, i)->target >= 0 && !nd(s, i)->mark && sp < cap) { nd(s, i)->mark = 1; stack[sp++] = i; }

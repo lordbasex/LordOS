@@ -24,6 +24,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Tested in a Debian 13 system with dkms 3.2.2 and the kernels 6.12.122 and 7.3.8: installing, updating from 0.8.10.5, the driver's
     newer version, removing. Tests: `tests/studio_package_test.sh`, `build/dkmsinfo-test`, `tests/driver_kernels_test.mjs`.
 
+- **Cleaning up packages no longer removes the previous kernel, or the one in use.** After an update brought a new kernel, removing any
+  program in the Store, or "remove what is no longer needed", could also take away the kernel in use and the one before it: they came as
+  parts of another package and nothing asked for them any more. Now the one in use and the two newest always stay, as in Debian's
+  own tools; older ones still go, and a kernel removed by its name goes too. Test: `build/pkg-test`.
+
 ### In development
 
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
