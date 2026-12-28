@@ -24,7 +24,7 @@ cp "$SRC/copyright" "$T/usr/share/doc/$P/copyright"
 find "$T/usr" -type d -exec chmod 755 {} +
 find "$T/usr" -type f -exec chmod 644 {} +
 chmod 755 "$T" "$D/build.sh"
-mac_dkms_scripts "$P"
+mac_dkms_scripts "$P" snd-hda-codec-cs8409-mac
 cat > "$T/DEBIAN/control" <<C
 Package: $P
 Version: $V
