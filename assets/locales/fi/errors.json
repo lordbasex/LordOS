@@ -1142,5 +1142,6 @@
   "fileshare.networkUnknown": "Kansioiden jakamista ei voi ottaa käyttöön täällä: reititintä ei löytynyt, joten verkkoa ei voisi myöhemmin tunnistaa.",
   "fileshare.placeShared": "Kansio on avoinna muille tietokoneille (Asetukset → Jakaminen). Valitse kansio, jota ei ole jaettu.",
   "fileshare.networkChanged": "Tietokone on nyt eri verkossa kuin näytetty. Tarkista verkon nimi ja yritä uudelleen.",
-  "termconf.shared": "Päätteen määritystiedosto oli kansiossa, joka on avoinna muille tietokoneille (Asetukset → Jakaminen). Pääte palasi käyttämään omaa kopiotaan oletuspaikassa."
+  "termconf.shared": "Päätteen määritystiedosto oli kansiossa, joka on avoinna muille tietokoneille (Asetukset → Jakaminen). Pääte palasi käyttämään omaa kopiotaan oletuspaikassa.",
+  "install.appleEfiNotAcknowledged": "Tämän tietokoneen Touch Bar, kamera ja valoanturi tarvitsevat levyn EFI-osion, ja tämä asennus tyhjentää sen. Palaa Levy-vaiheeseen, lue varoitus ja hyväksy se jatkaaksesi. Mitään ei muutettu"
 }

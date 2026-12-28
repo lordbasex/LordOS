@@ -2,7 +2,7 @@
 // Only what install-disks sent is shown; Continue stays disabled until every warning has its own tick; a re-scan
 // with another table tag or other warnings asks again; the plan's acks are exactly the disk's warnings.
 import assert from 'node:assert/strict';
-import { WARNINGS, warningsFor, hasWarnings, ackKey, ackState, syncAcks, toggleAck, isAcked, allAcked, acksForPlan } from '../../apps/installer/warningsmodel.js';
+import { WARNINGS, warningsFor, hasWarnings, ackKey, ackState, syncAcks, toggleAck, isAcked, allAcked, acksForPlan, efiErased, efiKey, efiAcked, efiField } from '../../apps/installer/warningsmodel.js';
 
 const disk = {
   name: 'sda', tableTag: 'tag-1', warnings: ['W1', 'W2', 'W3', 'W4'],
@@ -93,6 +93,39 @@ assert.deepEqual(WARNINGS.map((w) => w.id), ['W1', 'W2', 'W3', 'W4']);
   assert.deepEqual(acksForPlan(clean, null), []);
   assert.equal(allAcked(disk, null), false);
   assert.equal(isAcked(null, disk, 'W1'), false);
+}
+
+// a MacBook Pro with a T1 chip (install-disks: appleEfi): erasing an EFI partition has a tick of its own
+{
+  const parts = [{ name: 'nvme0n1p1', esp: true }, { name: 'nvme0n1p2' }, { name: 'nvme0n1p3' }];
+  const mac = { name: 'nvme0n1', tableTag: 'a', appleEfi: true, parts };
+  assert.deepEqual(efiErased(mac, 'erase'), []);
+  assert.equal(efiErased(mac, 'free'), null);
+  assert.equal(efiErased(mac, 'manual', []), null);
+  assert.equal(efiErased(mac, 'manual', ['nvme0n1p2', 'nvme0n1p3']), null);
+  assert.deepEqual(efiErased(mac, 'manual', ['nvme0n1p2', 'nvme0n1p1']), ['nvme0n1p1']);
+  // nothing goes on, and nothing is sent, until it is ticked
+  assert.equal(efiAcked(mac, 'erase', [], ''), false);
+  assert.deepEqual(efiField(mac, 'erase', [], ''), {});
+  const k = efiKey(mac, 'erase', []);
+  assert.equal(efiAcked(mac, 'erase', [], k), true);
+  assert.deepEqual(efiField(mac, 'erase', [], k), { eraseAppleEfi: true });
+  // a tick answers to one choice: another mode, another table or other partitions ask again
+  assert.equal(efiAcked(mac, 'manual', ['nvme0n1p1'], k), false);
+  assert.equal(efiAcked({ ...mac, tableTag: 'b' }, 'erase', [], k), false);
+  assert.equal(efiAcked({ ...mac, name: 'sda' }, 'erase', [], k), false);
+  const m = efiKey(mac, 'manual', ['nvme0n1p1']);
+  assert.deepEqual(efiField(mac, 'manual', ['nvme0n1p1'], m), { eraseAppleEfi: true });
+  // the free space asks for nothing and sends nothing, whatever was ticked before
+  assert.equal(efiAcked(mac, 'free', [], ''), true);
+  assert.deepEqual(efiField(mac, 'free', [], k), {});
+  // any other computer: never asked, never sent (only a real `true` from the root side counts)
+  for (const pc of [{ ...mac, appleEfi: undefined }, { ...mac, appleEfi: false }, { ...mac, appleEfi: 'true' }, null]) {
+    for (const mode of ['erase', 'free', 'manual']) {
+      assert.equal(efiAcked(pc, mode, ['nvme0n1p1'], ''), true);
+      assert.deepEqual(efiField(pc, mode, ['nvme0n1p1'], k), {});
+    }
+  }
 }
 
 console.log('installer-warnings-test: ok');

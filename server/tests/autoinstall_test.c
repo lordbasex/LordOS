@@ -3,6 +3,7 @@
 #define AUTOINSTALL_TEST
 #define INSTALL_PLAN_CONTRACT 1      /* the plan contract's paths (install.h defines it once install-run takes plans) */
 #include "install/autoinstall.c"
+#include "fake_dmi.h"
 
 static int fails, checks;
 #define T(c) do { checks++; if (!(c)) { fails++; printf("FAILED line %d: %s\n", __LINE__, #c); } } while (0)
@@ -130,6 +131,46 @@ int main(void) {
     T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nmode = manual\nboot = bios\nplan = {\"boot\":\"uefi\"}\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "but the plan says"));
     T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nmode = erase\nerase = yes\ndry_run = maybe\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "dry_run"));
     T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nmode = manual\nplan = {}\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "no disk /dev/nosuchdisk0"));
+
+    /* a MacBook Pro with a T1 chip: an erase needs erase_apple_efi = yes, and stops before any disk is looked at */
+    #define STOPS(text, what) (parse(text, &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, what) != NULL)
+    #define ERASE "disk = nosuchdisk0\ndisk_bytes = 1\nerase = yes\n"
+    #define MANUAL "disk = nosuchdisk0\ndisk_bytes = 1\nmode = manual\nplan = {}\n"
+    #define FREE "disk = nosuchdisk0\ndisk_bytes = 1\nmode = free\n"
+    dmi_root = fake_dmi("Apple Inc.\n", "MacBookPro14,3\n");
+    T(STOPS(ERASE, "erase_apple_efi = yes"));
+    T(strstr(last_stop, "Touch Bar") && strstr(last_stop, "until macOS is installed again") && strstr(last_stop, "docs/UNATTENDED.md)"));
+    T(STOPS(ERASE "erase_apple_efi = no\n", "erase_apple_efi = yes"));
+    T(STOPS(ERASE "erase_apple_efi = true\n", "is yes or no"));
+    T(STOPS(ERASE "erase_apple_efi = yes\n", "no disk /dev/nosuchdisk0"));        /* past it */
+    T(STOPS(FREE, "no disk /dev/nosuchdisk0"));
+    T(STOPS(FREE "erase_apple_efi = yes\n", "never erases the EFI partition"));
+    T(STOPS(MANUAL, "no disk /dev/nosuchdisk0"));                                   /* install-run's dry run decides */
+    T(STOPS(MANUAL "erase_apple_efi = yes\n", "no disk /dev/nosuchdisk0"));
+    T(parse("erase_apple_efi = yes\nerase_apple_efi = yes\n", &c) != NULL);
+    T(plan_parse("{\"eraseAppleEfi\":true}", 1, &f) != NULL && plan_parse("{\"eraseAppleEfi\":true}", 0, &f) != NULL);   /* never from the plan */
+    /* any other computer: as before, and the key says it's the wrong computer */
+    for (int i = 0; i < 3; i++) {
+        dmi_root = i == 0 ? fake_dmi("Apple Inc.\n", "MacBookPro14,1\n") : i == 1 ? fake_dmi("QEMU\n", "MacBookPro14,3\n") : "/nonexistent";
+        T(STOPS(ERASE, "no disk /dev/nosuchdisk0"));
+        T(STOPS(ERASE "erase_apple_efi = no\n", "no disk /dev/nosuchdisk0"));
+        T(STOPS(ERASE "erase_apple_efi = yes\n", "this computer isn't one"));
+        T(STOPS(MANUAL "erase_apple_efi = yes\n", "this computer isn't one"));
+        T(STOPS(FREE, "no disk /dev/nosuchdisk0") && STOPS(MANUAL, "no disk /dev/nosuchdisk0"));
+    }
+    fake_dmi(NULL, NULL);
+    dmi_root = NULL;
+    /* it reaches install-run only when the file says yes */
+    { size_t l;
+      T(parse("disk = sda\nerase_apple_efi = yes\n", &c) == NULL);
+      memset(&pf, 0, sizeof pf);
+      char *j = plan_json(&c, &pf, 0, 0, 0, &l);
+      T(j && strstr(j, "\"acks\":[],\"eraseAppleEfi\":true}"));
+      free(j);
+      T(parse("disk = sda\nerase_apple_efi = no\n", &c) == NULL);
+      j = plan_json(&c, &pf, 0, 0, 0, &l);
+      T(j && !strstr(j, "eraseAppleEfi"));
+      free(j); }
 
     /* install-run's JSON: this program's fields, then the plan's members; boot only once */
     T(parse("disk = sda\nmode = manual\nuser = alex\nhostname = pc\npassword_hash = $6$abc\nboot = bios\n"

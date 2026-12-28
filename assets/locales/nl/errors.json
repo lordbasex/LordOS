@@ -1142,5 +1142,6 @@
   "fileshare.networkUnknown": "Mappen delen kan hier niet aan: er is geen router gevonden, dus dit netwerk is later niet te herkennen.",
   "fileshare.placeShared": "Die map staat open voor andere computers (Instellingen → Delen). Kies er een die niet wordt gedeeld.",
   "fileshare.networkChanged": "Deze computer zit nu op een ander netwerk dan het getoonde. Kijk naar de naam en probeer het opnieuw.",
-  "termconf.shared": "Het configuratiebestand van de Terminal stond in een map die open is voor andere computers (Instellingen → Delen). De Terminal gebruikt weer zijn eigen kopie, op de standaardplek."
+  "termconf.shared": "Het configuratiebestand van de Terminal stond in een map die open is voor andere computers (Instellingen → Delen). De Terminal gebruikt weer zijn eigen kopie, op de standaardplek.",
+  "install.appleEfiNotAcknowledged": "De Touch Bar, de camera en de lichtsensor van deze computer hebben de EFI-partitie van de schijf nodig, en deze installatie wist die. Ga terug naar Schijf, lees de waarschuwing en vink die aan om door te gaan. Er is niets gewijzigd"
 }

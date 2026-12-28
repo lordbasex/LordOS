@@ -241,5 +241,12 @@
   "adv.noResize": "Để đổi kích thước một phân vùng có sẵn, hãy mở {app}, thu nhỏ hoặc mở rộng nó ở đó, rồi quay lại và nhấn {refresh}.",
   "disk.makeRoom": "Để tạo chỗ trống, hãy thu nhỏ một phân vùng trong {app}, rồi quay lại và nhấn {refresh}.",
   "adv.openDisks": "Mở {app}",
-  "adv.refresh": "Làm mới"
+  "adv.refresh": "Làm mới",
+  "t1.title": "Touch Bar và camera của máy {mac} này sẽ ngừng hoạt động",
+  "t1.why": "Trên máy {mac} này, Touch Bar (có phím Escape và các phím F1 đến F12), camera và cảm biến ánh sáng chỉ khởi động được nhờ các tệp nằm trên một phần nhỏ của ổ đĩa, phân vùng EFI. Lựa chọn của bạn sẽ xóa phân vùng đó.",
+  "t1.back": "Để dùng lại được chúng, bạn sẽ phải cài lại {macos} và khởi động nó một lần, và việc đó có thể xóa LordOS.",
+  "t1.keepFree": "Để chúng tiếp tục hoạt động, hãy chọn “{option}”: cách này dùng chỗ trống và không động đến phân vùng đó.",
+  "t1.noFree": "Để chúng tiếp tục hoạt động, trước hết hãy tạo chỗ trống: khởi động {macos}, thu nhỏ phân vùng của nó để còn trống khoảng {size}, rồi mở lại trình cài đặt này.",
+  "t1.keepManual": "Để chúng tiếp tục hoạt động, đừng xóa hoặc định dạng {part}.",
+  "t1.toggle": "Tôi hiểu rằng Touch Bar, camera và cảm biến ánh sáng sẽ ngừng hoạt động cho đến khi {macos} được cài lại."
 }

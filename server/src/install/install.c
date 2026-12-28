@@ -9,7 +9,8 @@
  *                           and, read-only: ptable, esp, espPart, freeStart, freeEnd, freeBytes (the
  *                           largest free GPT region), freeOk, freeWhy (an error code when not freeOk);
  *                           for manual partitioning lsec, first, last, tableTag, manualOk, manualWhy,
- *                           and per partition num, start, end, esp, fs and (ESPs) loaders
+ *                           and per partition num, start, end, esp, fs and (ESPs) loaders. Only on a MacBook Pro
+ *                           with a T1 chip (t1mac.h): appleEfi, true
  *   install-run <json>      installs (in a separate process). Mode "erase": wipes the disk, GPT with
  *                           BIOS boot (1 MiB, x86-64 only), ESP (512 MiB, FAT32) and ext4 root; copies
  *                           the live system (unsquashfs), configures it and installs grub: UEFI and BIOS
@@ -43,7 +44,9 @@
  * optPart, fs ("root:ext4,var:xfs"), typed ({"sda3":"sda3"} for every existing partition it erases) },
  * and in every mode boot ("uefi"|"bios", required in free and manual: the live firmware), dryRun (check
  * everything, write nothing, answer the ordered list of writes) and acks (["W1",…]: exactly the Windows
- * warnings winprobe.c finds on the disk now). /var/tmp/lordos-install/contract.md has examples. Every
+ * warnings winprobe.c finds on the disk now), and eraseAppleEfi (true or false): on a MacBook Pro with a T1 chip
+ * (t1mac.h) a plan that erases an EFI partition is refused without it, and on any other computer a plan with it is
+ * refused. /var/tmp/lordos-install/contract.md has examples. Every
  * field is validated here (root), without
  * trusting the UI: the disk has to be in the install-disks list, names
  * pass strict expressions, the region has to be in SUPPORTED, the zone in zoneinfo and
@@ -56,6 +59,7 @@
 #include "install.h"
 #include "freepart.h"
 #include "manualpart.h"
+#include "t1mac.h"
 #include "../users/homedirs.h"
 /* Windows, BitLocker, hibernation and dirty NTFS (agent C's winprobe.c). WINPROBE HOOK: until it is in
  * the tree, no disk has warnings, so any acknowledgement is refused as not matching. */
@@ -121,6 +125,8 @@ static WpDisk v_wp;                         /* the disk's warnings as install-ru
 #else
 #error "the disk installer knows x86-64 and arm64"
 #endif
+
+static const char *dmi_root;              /* NULL: this computer (the tests point t1mac() at a made-up one) */
 
 static int is_live(void) { return access(SQUASHFS, R_OK) == 0; }
 static int is_first_account(void) { return access(FIRST_ACCOUNT, F_OK) == 0; }
@@ -371,6 +377,7 @@ void install_act_disks(const AdminReq *r, const char *arg, size_t len) {
         winprobe_disk(k->name, INSTALL_WP_FLAGS, &wp);
         winprobe_json_disk(f, &wp);
 #endif
+        if (t1mac(dmi_root)) fprintf(f, ",\"appleEfi\":true");
         fprintf(f, ",\"parts\":[");
         int first = 1;
         for (char *l = out, *next; l && *l; l = next) {
@@ -443,6 +450,7 @@ typedef struct { char mode[16], disk[32], user[33], fullname[128], password[257]
                  /* every mode: the firmware the wizard saw ("uefi"/"bios"), a dry run, the warnings the person
                   * acknowledged ("W1,W3", from the JSON array), and the names typed for erased partitions */
                  char boot[8], acks[32]; int dry_run, nacks;
+                 int erase_apple_efi;     /* -1 absent; 1: "I know what erasing the EFI partition of this T1 Mac turns off" */
                  struct { char part[40], typed[40]; } typed[PLAN_TYPED_MAX]; int ntyped; } Plan;
 
 static int unattended;
@@ -517,6 +525,7 @@ static const char *jstring(const char *p, char *out, size_t n, int *ok) {
 
 static int parse_plan(const char *s, Plan *pl) {
     memset(pl, 0, sizeof *pl);
+    pl->erase_apple_efi = -1;
     int ok = 1;
     const char *p = s;
     while (isspace((unsigned char)*p)) p++;
@@ -531,6 +540,11 @@ static int parse_plan(const char *s, Plan *pl) {
         while (isspace((unsigned char)*p)) p++;
         /* the mode decides whether a disk gets erased: it is a string, once, or the plan is refused */
         if (!strcmp(key, "mode") && (*p != '"' || pl->mode[0])) return -1;
+        /* the same for the T1 acknowledgement: true or false, once */
+        if (!strcmp(key, "eraseAppleEfi")) {
+            if (pl->erase_apple_efi >= 0 || (strncmp(p, "true", 4) && strncmp(p, "false", 5))) return -1;
+            pl->erase_apple_efi = p[0] == 't';
+        }
         if (*p == '[') {
             /* acks: ["W1","W3"], once, at most four distinct W1..W4 */
             if (strcmp(key, "acks") || pl->nacks || pl->acks[0]) return -1;
@@ -739,6 +753,23 @@ static const char *boot_check(const Plan *pl, int uefi) {
     return NULL;
 }
 
+/* On a MacBook Pro with a T1 chip (t1mac.h), a plan that erases an EFI partition (the whole disk, or that partition
+ * deleted or formatted in mode manual) needs the acknowledgement of its own. `m` and `t`: the manual plan after
+ * mp_decide and the disk's table, unused in the other modes. Any EFI partition counts, on any disk: asking once too
+ * often costs a tick. On another computer nothing is asked, and the acknowledgement, which nobody could have been
+ * shown there, makes the plan wrong. */
+static const char *apple_efi_check(const Plan *pl, int t1, const MpPlan *m, const FspTable *t) {
+    if (!t1) return pl->erase_apple_efi > 0 ? "install.badPlan" : NULL;
+    int erases = fsp_mode(pl->mode) == 0;
+    if (fsp_mode(pl->mode) == 2) {
+        unsigned er[FSP_MAX_PARTS + MP_ROLES];
+        int n = mp_erased(m, er, (int)(sizeof er / sizeof *er));
+        for (int i = 0; i < n; i++)
+            for (int k = 0; k < t->n; k++) if (t->p[k].num == er[i] && t->p[k].esp) erases = 1;
+    }
+    return erases && pl->erase_apple_efi != 1 ? "install.appleEfiNotAcknowledged" : NULL;
+}
+
 static const char *validate(Plan *pl) {
     if (fsp_mode(pl->mode) < 0) return "install.badMode";
     Disk disks[32];
@@ -763,6 +794,7 @@ static const char *validate(Plan *pl) {
         if (why2) return why2;
         if ((why2 = typed_check(pl, &v_mpl))) return why2;
     }
+    if ((why = apple_efi_check(pl, t1mac(dmi_root), &v_mpl, &v_mp.fp.table))) return why;
     return acks_check(pl);
 }
 /* ---- install-run steps ---- */

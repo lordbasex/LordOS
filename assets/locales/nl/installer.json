@@ -244,5 +244,12 @@
   "adv.noResize": "Om de grootte van een bestaande partitie te wijzigen, open je {app}, verklein of vergroot je ze daar en kom je terug om op {refresh} te drukken.",
   "disk.makeRoom": "Om ruimte te maken, verklein je een partitie in {app} en kom je terug om op {refresh} te drukken.",
   "adv.openDisks": "{app} openen",
-  "adv.refresh": "Vernieuwen"
+  "adv.refresh": "Vernieuwen",
+  "t1.title": "De Touch Bar en de camera van deze {mac} zouden niet meer werken",
+  "t1.why": "Op deze {mac} starten de Touch Bar (met de Escape-toets en F1 tot en met F12), de camera en de lichtsensor alleen met bestanden op een klein deel van de schijf, de EFI-partitie. Je keuze wist die partitie.",
+  "t1.back": "Om ze terug te krijgen zou je {macos} opnieuw moeten installeren en één keer starten, en dat kan LordOS wissen.",
+  "t1.keepFree": "Om ze te laten werken, kies je “{option}”: dat gebruikt de vrije ruimte en laat die partitie met rust.",
+  "t1.noFree": "Om ze te laten werken, maak je eerst ruimte: start {macos}, verklein de partitie ervan tot er ongeveer {size} vrij is en open dit installatieprogramma opnieuw.",
+  "t1.keepManual": "Om ze te laten werken, verwijder of formatteer je {part} niet.",
+  "t1.toggle": "Ik begrijp dat de Touch Bar, de camera en de lichtsensor niet meer werken totdat {macos} opnieuw is geïnstalleerd."
 }

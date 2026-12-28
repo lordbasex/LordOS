@@ -1142,5 +1142,6 @@
   "fileshare.networkUnknown": "Itt nem kapcsolható be a mappamegosztás: nem található útválasztó, így ezt a hálózatot később nem lehetne felismerni.",
   "fileshare.placeShared": "Ez a mappa nyitva áll más számítógépek előtt (Beállítások → Megosztás). Válasszon olyat, amely nincs megosztva.",
   "fileshare.networkChanged": "A számítógép most másik hálózaton van, nem a megjelenítetten. Nézze meg a nevét, és próbálja újra.",
-  "termconf.shared": "A Terminál konfigurációs fájlja olyan mappában volt, amely nyitva áll más számítógépek előtt (Beállítások → Megosztás). A Terminál visszatért a saját példányához, az alapértelmezett helyen."
+  "termconf.shared": "A Terminál konfigurációs fájlja olyan mappában volt, amely nyitva áll más számítógépek előtt (Beállítások → Megosztás). A Terminál visszatért a saját példányához, az alapértelmezett helyen.",
+  "install.appleEfiNotAcknowledged": "A számítógép Touch Bar sávjának, kamerájának és fényérzékelőjének szüksége van a lemez EFI-partíciójára, ez a telepítés pedig törli azt. Menjen vissza a Lemez lépéshez, olvassa el a figyelmeztetést, és jelölje be a folytatáshoz. Semmi sem változott"
 }

@@ -32,6 +32,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### In development
 
+- **The installer warns before it turns off the Touch Bar and the camera of four laptops.** On MacBookPro13,2, 13,3, 14,2 and 14,3 the Touch
+  Bar (with Escape and F1 to F12), the camera and the light sensor start from files on the disk's EFI partition. "Erase the disk" deleted it
+  without a word, and they stopped working until the system the computer came with was installed again and started once.
+  - **In the installer:** a warning says what stops, how to get it back and how to avoid it, with a button to "Beside what is there" when the disk
+    has room, and how to make room when it doesn't. Going on needs a tick of its own. In Advanced it shows only when that partition would be deleted
+    or formatted. In every language.
+  - **The root side checks it too** (`install.appleEfiNotAcknowledged`): without that acknowledgement nothing is written.
+  - **Unattended installs** on those laptops need `erase_apple_efi = yes` (docs/UNATTENDED.md); without it they stop and say why.
+  - Installing beside another system asks for nothing new, and any other computer installs exactly as before.
+  - Not tested on a real one of these laptops yet: tests with a made-up computer name, also in a virtual machine (docs/ISO.md).
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
   Android has a "Network" row with the same advice.

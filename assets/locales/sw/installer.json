@@ -244,5 +244,12 @@
   "adv.noResize": "Ili kubadilisha ukubwa wa kizigeu kilichopo, fungua {app}, kipunguze au kikuze hapo, kisha rudi na ubonyeze {refresh}.",
   "disk.makeRoom": "Ili kupata nafasi, punguza kizigeu katika {app}, kisha rudi na ubonyeze {refresh}.",
   "adv.openDisks": "Fungua {app}",
-  "adv.refresh": "Onyesha upya"
+  "adv.refresh": "Onyesha upya",
+  "t1.title": "Touch Bar na kamera ya {mac} hii zingeacha kufanya kazi",
+  "t1.why": "Kwenye {mac} hii, Touch Bar (pamoja na kitufe cha Escape na F1 hadi F12), kamera na kihisi mwanga huanza tu kwa faili zilizohifadhiwa kwenye sehemu ndogo ya diski, kigawanyo cha EFI. Ulichochagua kinakifuta.",
+  "t1.back": "Ili kuzirudisha ungelazimika kusakinisha {macos} tena na kuiwasha mara moja, na hilo linaweza kufuta LordOS.",
+  "t1.keepFree": "Ili ziendelee kufanya kazi, chagua “{option}”: hutumia nafasi iliyo wazi na haigusi kigawanyo hicho.",
+  "t1.noFree": "Ili ziendelee kufanya kazi, tengeneza nafasi kwanza: washa {macos}, punguza kigawanyo chake hadi zibaki takriban {size} wazi, kisha ufungue kisakinishi hiki tena.",
+  "t1.keepManual": "Ili ziendelee kufanya kazi, usifute wala kuumbiza {part}.",
+  "t1.toggle": "Ninaelewa kwamba Touch Bar, kamera na kihisi mwanga zitaacha kufanya kazi hadi {macos} isakinishwe tena."
 }

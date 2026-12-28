@@ -1142,5 +1142,6 @@
   "fileshare.networkUnknown": "La condivisione cartelle non si può attivare qui: non è stato trovato alcun router, quindi in seguito questa rete non sarebbe riconoscibile.",
   "fileshare.placeShared": "Quella cartella è aperta ad altri computer (Impostazioni → Condivisione). Scegline una che non sia condivisa.",
   "fileshare.networkChanged": "Questo computer ora è su una rete diversa da quella mostrata. Controlla il nome e riprova.",
-  "termconf.shared": "Il file di configurazione del Terminale era in una cartella aperta ad altri computer (Impostazioni → Condivisione). Il Terminale è tornato alla propria copia, nella posizione predefinita."
+  "termconf.shared": "Il file di configurazione del Terminale era in una cartella aperta ad altri computer (Impostazioni → Condivisione). Il Terminale è tornato alla propria copia, nella posizione predefinita.",
+  "install.appleEfiNotAcknowledged": "La Touch Bar, la fotocamera e il sensore di luce di questo computer hanno bisogno della partizione EFI del disco, e questa installazione la cancella. Torna a Disco, leggi l’avviso e spuntalo per continuare. Non è stato modificato nulla"
 }

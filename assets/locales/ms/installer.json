@@ -241,5 +241,12 @@
   "adv.noResize": "Untuk menukar saiz partisyen sedia ada, buka {app}, kecilkan atau besarkan di sana, kemudian kembali dan tekan {refresh}.",
   "disk.makeRoom": "Untuk memberi ruang, kecilkan satu partisyen dalam {app}, kemudian kembali dan tekan {refresh}.",
   "adv.openDisks": "Buka {app}",
-  "adv.refresh": "Segar semula"
+  "adv.refresh": "Segar semula",
+  "t1.title": "Touch Bar dan kamera {mac} ini akan berhenti berfungsi",
+  "t1.why": "Pada {mac} ini, Touch Bar (dengan kekunci Escape dan F1 hingga F12), kamera dan penderia cahaya hanya bermula dengan fail yang disimpan pada sebahagian kecil cakera, iaitu partition EFI. Pilihan anda memadamkannya.",
+  "t1.back": "Untuk mendapatkannya semula, anda perlu memasang {macos} sekali lagi dan memulakannya sekali, dan itu boleh memadamkan LordOS.",
+  "t1.keepFree": "Supaya ia terus berfungsi, pilih “{option}”: ia menggunakan ruang kosong dan tidak menyentuh partition itu.",
+  "t1.noFree": "Supaya ia terus berfungsi, sediakan ruang dahulu: mulakan {macos}, kecilkan partition-nya sehingga kira-kira {size} kosong, kemudian buka pemasang ini semula.",
+  "t1.keepManual": "Supaya ia terus berfungsi, jangan padam atau format {part}.",
+  "t1.toggle": "Saya faham bahawa Touch Bar, kamera dan penderia cahaya akan berhenti berfungsi sehingga {macos} dipasang semula."
 }

@@ -294,7 +294,9 @@ Assistant steps:
    (`sda`). To install beside, you read what stays untouched and tick a confirmation of its own. To
    choose the partitions, you review the list of every change, tick "I have checked every change
    above" and, when a change loses data already on the disk, type the disk's name too. Optional: swap
-   as a file, of 2, 4 or 8 GB (or, choosing the partitions, a swap partition).
+   as a file, of 2, 4 or 8 GB (or, choosing the partitions, a swap partition). On four MacBook Pro
+   models, erasing the EFI partition has a warning and a tick of its own (see "MacBook Pros with a T1
+   chip").
 5. **User.**
    - The user name is suggested from the full name.
    - The password is typed twice.
@@ -616,6 +618,46 @@ swap partition active.
 
 ![installed](installer-manual-installed.png)
 
+### MacBook Pros with a T1 chip
+
+In development, not in a release yet. **Not tested on a real one of these computers.**
+
+On MacBookPro13,2, 13,3, 14,2 and 14,3 (2016 and 2017, with a Touch Bar) the Touch Bar, with Escape and F1–F12 on it, the camera,
+the light sensor and Touch ID hang from Apple's T1 chip. The chip starts from files on the disk's EFI partition, in
+`EFI/APPLE/EMBEDDEDOS` (`combined.memboot`, `version.plist`, `FDRData`). Without them it stays in recovery mode and all of those stop,
+until macOS is installed again **and started once**, which can erase LordOS. Copying the files from another Mac doesn't work.
+
+| | On those four models | On any other computer |
+|---|---|---|
+| **Erase the disk** | the root side refuses (`install.appleEfiNotAcknowledged`) unless the plan has `"eraseAppleEfi": true` | as always; a plan with `"eraseAppleEfi": true` is refused (`install.badPlan`) |
+| **Choose partitions** | the same, only when the plan deletes or formats a partition of type EFI | as always |
+| **Beside what is there** | nothing is asked: it formats and deletes nothing | as always |
+| `install-disks` | each disk has `"appleEfi": true` | no such field |
+
+- **In the wizard**, those choices show a warning: what stops, how to get it back, and how to avoid it: a button to **Beside what is there**
+  when the disk has room for it, and otherwise how to make room first. Next stays off until its own tick is on, apart from "I understand the
+  whole disk will be erased". The tick belongs to that disk, its table and that choice: changing any of them asks again. The Summary repeats
+  the warning. As with the Windows warnings, Hands and Alma can't press the tick.
+- **In an unattended install** the key is `erase_apple_efi = yes` ([UNATTENDED.md](UNATTENDED.md)).
+- **How the model is known:** `/sys/class/dmi/id/sys_vendor` is `Apple Inc.` and `product_name` is exactly one of the four
+  (`server/src/install/t1mac.c`). A computer that doesn't say so installs as always. The model is all that is looked at, so erasing an external
+  disk, or one that is already blank, asks too.
+- **The check is in `validate`** (`apple_efi_check`, `install.c`), which the dry run, the real run and the unattended install all go through
+  before the first write.
+- The **Disks** app of the live system can delete that partition too, and doesn't warn about this.
+
+Sources, read on 2026-12-28 (Apple documents none of this):
+[what macOS keeps in EMBEDDEDOS and repairs at start](https://onemoreadmin.wordpress.com/2016/11/27/the-untouchables-apples-new-os-activation-for-touch-bar-macbook-pros/),
+[Linux on the 2016 MacBook Pro](https://github.com/Dunedan/mbp-2016-linux),
+[its driver notes](https://gist.github.com/roadrunner2/1289542a748d9a104e7baec6a92f9cd7) and
+[t1bridge](https://github.com/standardagents/t1bridge) (the four models, and that macOS has to finish its first start).
+
+Tests: `build/install-plan-test` and `build/autoinstall-test` (with a made-up `/sys`), `tests/installer_warnings_test.mjs`, and
+`tests/app_scene_headless.sh installer_t1_scene` (the wizard with a made-up disk). By hand, `build/install-run-cli` in a small QEMU machine
+that says it is one of these computers (`-smbios "type=1,manufacturer=Apple Inc.,product=MacBookPro14,,3"`) and a disk image: refused with
+the disk unchanged, and it goes on to erase with the acknowledgement; as MacBookPro12,1 it goes on without one, and as QEMU itself the dry run
+passes as always. That machine had no `mkfs` or system image, so none of those installs ran to its end.
+
 ### Installer security
 
 It adds three actions to the privileged helper (`server/src/install/install.c`, macro
@@ -652,6 +694,7 @@ What `install-run` validates on the root side, without trusting the interface:
 - **Mode:** `erase`, or absent as before, or `free`, which adds every rule of "Installing in free
   space", or `manual`, which adds every rule of "Manual partitioning". Anything else is refused, and a `mode` that isn't a string, or comes twice, makes the plan
   invalid: it can't fall through to an erase.
+- **`eraseAppleEfi`:** only `true` or `false`, once; see "MacBook Pros with a T1 chip".
 - **The password:**
   - never goes into an argv: it arrives through the helper's socketpair;
   - it is hashed with `crypt(3)` yescrypt (`$y$`, like Debian, with `crypt_gensalt_ra`);

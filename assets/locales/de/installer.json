@@ -244,5 +244,12 @@
   "adv.noResize": "Um die Größe einer vorhandenen Partition zu ändern, öffne {app}, verkleinere oder vergrößere sie dort, komm dann zurück und drücke {refresh}.",
   "disk.makeRoom": "Um Platz zu schaffen, verkleinere eine Partition in {app}, komm dann zurück und drücke {refresh}.",
   "adv.openDisks": "{app} öffnen",
-  "adv.refresh": "Aktualisieren"
+  "adv.refresh": "Aktualisieren",
+  "t1.title": "Die Touch Bar und die Kamera dieses {mac} würden nicht mehr funktionieren",
+  "t1.why": "Bei diesem {mac} starten die Touch Bar (mit der Escape-Taste und F1 bis F12), die Kamera und der Lichtsensor nur mit Dateien, die auf einem kleinen Teil des Datenträgers liegen, der EFI-Partition. Deine Auswahl löscht sie.",
+  "t1.back": "Um sie zurückzubekommen, müsstest du {macos} neu installieren und einmal starten, und das kann LordOS löschen.",
+  "t1.keepFree": "Damit sie weiter funktionieren, wähle „{option}“: Das nutzt den freien Platz und lässt diese Partition in Ruhe.",
+  "t1.noFree": "Damit sie weiter funktionieren, schaffe zuerst Platz: Starte {macos}, verkleinere dessen Partition, bis etwa {size} frei sind, und öffne dieses Installationsprogramm erneut.",
+  "t1.keepManual": "Damit sie weiter funktionieren, lösche und formatiere {part} nicht.",
+  "t1.toggle": "Ich verstehe, dass die Touch Bar, die Kamera und der Lichtsensor nicht mehr funktionieren, bis {macos} neu installiert ist."
 }

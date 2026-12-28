@@ -245,5 +245,12 @@
   "adv.noResize": "Pentru a schimba dimensiunea unei partiții existente, deschide {app}, micșoreaz-o sau mărește-o acolo, apoi revino și apasă {refresh}.",
   "disk.makeRoom": "Pentru a face loc, micșorează o partiție în {app}, apoi revino și apasă {refresh}.",
   "adv.openDisks": "Deschide {app}",
-  "adv.refresh": "Reîmprospătează"
+  "adv.refresh": "Reîmprospătează",
+  "t1.title": "Touch Bar și camera acestui {mac} nu ar mai funcționa",
+  "t1.why": "Pe acest {mac}, Touch Bar (cu tasta Escape și tastele de la F1 la F12), camera și senzorul de lumină pornesc doar cu fișiere păstrate pe o mică parte a discului, partiția EFI. Ce ai ales o șterge.",
+  "t1.back": "Pentru a le recupera ar trebui să instalezi din nou {macos} și să-l pornești o dată, iar asta poate șterge LordOS.",
+  "t1.keepFree": "Ca să funcționeze în continuare, alege „{option}”: folosește spațiul liber și nu atinge acea partiție.",
+  "t1.noFree": "Ca să funcționeze în continuare, fă mai întâi loc: pornește {macos}, micșorează-i partiția astfel încât să rămână liberi aproximativ {size} și deschide din nou acest program de instalare.",
+  "t1.keepManual": "Ca să funcționeze în continuare, nu șterge și nu formata {part}.",
+  "t1.toggle": "Înțeleg că Touch Bar, camera și senzorul de lumină nu vor mai funcționa până când {macos} este instalat din nou."
 }

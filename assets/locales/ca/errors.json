@@ -1142,5 +1142,6 @@
   "fileshare.networkUnknown": "La compartició de carpetes no es pot activar aquí: no s’ha trobat cap encaminador, i després no es podria reconèixer aquesta xarxa.",
   "fileshare.placeShared": "Aquesta carpeta està oberta a altres ordinadors (Configuració → Compartir). Tria’n una que no estigui compartida.",
   "fileshare.networkChanged": "Aquest ordinador ara és en una xarxa diferent de la que es mostrava. Mira’n el nom i torna-ho a provar.",
-  "termconf.shared": "El fitxer de configuració del Terminal era en una carpeta oberta a altres ordinadors (Configuració → Compartir). El Terminal ha tornat a la seva còpia, al lloc per defecte."
+  "termconf.shared": "El fitxer de configuració del Terminal era en una carpeta oberta a altres ordinadors (Configuració → Compartir). El Terminal ha tornat a la seva còpia, al lloc per defecte.",
+  "install.appleEfiNotAcknowledged": "La Touch Bar, la càmera i el sensor de llum d’aquest ordinador necessiten la partició EFI del disc, i aquesta instal·lació l’esborra. Torna a Disc, llegeix l’avís i marca’l per continuar. No s’ha canviat res"
 }

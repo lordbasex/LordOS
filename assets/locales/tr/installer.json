@@ -244,5 +244,12 @@
   "adv.noResize": "Var olan bir bölümün boyutunu değiştirmek için {app} uygulamasını açın, orada küçültün ya da büyütün, sonra geri gelip {refresh} düğmesine basın.",
   "disk.makeRoom": "Yer açmak için {app} uygulamasında bir bölümü küçültün, sonra geri gelip {refresh} düğmesine basın.",
   "adv.openDisks": "{app} uygulamasını aç",
-  "adv.refresh": "Yenile"
+  "adv.refresh": "Yenile",
+  "t1.title": "Bu {mac} bilgisayarın Touch Bar’ı ve kamerası çalışmaz hale gelir",
+  "t1.why": "Bu {mac} bilgisayarda Touch Bar (Escape tuşu ve F1–F12 tuşlarıyla birlikte), kamera ve ışık sensörü yalnızca diskin küçük bir kısmında, EFI bölümünde tutulan dosyalarla başlar. Seçiminiz bu bölümü siler.",
+  "t1.back": "Geri getirmek için {macos} sistemini yeniden kurup bir kez başlatmanız gerekir; bu da LordOS’u silebilir.",
+  "t1.keepFree": "Çalışmaya devam etmeleri için “{option}” seçeneğini seçin: boş alanı kullanır ve o bölüme dokunmaz.",
+  "t1.noFree": "Çalışmaya devam etmeleri için önce yer açın: {macos} sistemini başlatın, bölümünü yaklaşık {size} boş kalacak şekilde küçültün ve bu yükleyiciyi yeniden açın.",
+  "t1.keepManual": "Çalışmaya devam etmeleri için {part} bölümünü silmeyin ve biçimlendirmeyin.",
+  "t1.toggle": "{macos} yeniden kurulana kadar Touch Bar’ın, kameranın ve ışık sensörünün çalışmayacağını anlıyorum."
 }

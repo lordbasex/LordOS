@@ -244,5 +244,12 @@
   "adv.noResize": "Per canviar la mida d’una partició existent, obre {app}, redueix-la o amplia-la allà, i després torna i prem {refresh}.",
   "disk.makeRoom": "Per fer lloc, redueix una partició a {app} i després torna i prem {refresh}.",
   "adv.openDisks": "Obre {app}",
-  "adv.refresh": "Actualitza"
+  "adv.refresh": "Actualitza",
+  "t1.title": "La Touch Bar i la càmera d’aquest {mac} deixarien de funcionar",
+  "t1.why": "En aquest {mac}, la Touch Bar (amb la tecla Escapada i les tecles F1 a F12), la càmera i el sensor de llum només s’inicien amb uns fitxers desats en una petita part del disc, la partició EFI. El que has triat l’esborra.",
+  "t1.back": "Per recuperar-los caldria tornar a instal·lar {macos} i iniciar-lo una vegada, i això pot esborrar LordOS.",
+  "t1.keepFree": "Perquè continuïn funcionant, tria «{option}»: fa servir l’espai lliure i no toca aquesta partició.",
+  "t1.noFree": "Perquè continuïn funcionant, primer fes lloc: inicia {macos}, redueix-ne la partició fins a deixar uns {size} lliures i torna a obrir aquest instal·lador.",
+  "t1.keepManual": "Perquè continuïn funcionant, no suprimeixis ni formatis {part}.",
+  "t1.toggle": "Entenc que la Touch Bar, la càmera i el sensor de llum deixaran de funcionar fins que es torni a instal·lar {macos}."
 }

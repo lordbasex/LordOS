@@ -18,8 +18,8 @@ import { TEMPLATES, spaces as tplSpaces, applyTemplate } from './templates.js';
 import { diskCollector, dryCollector, dryMessage, busyReason } from './diskmodel.js';
 // Windows / BitLocker warnings (agent C: warnings.jsx + warningsmodel.js, /var/tmp/lordos-install/winprobe.md): one
 // "I have read this" switch each, person-only; Next and Install stay off until every one is ticked.
-import { Warnings } from './warnings.jsx';
-import { ackState, syncAcks, allAcked, acksForPlan } from './warningsmodel.js';
+import { Warnings, AppleEfiWarning } from './warnings.jsx';
+import { ackState, syncAcks, allAcked, acksForPlan, efiAcked, efiField } from './warningsmodel.js';
 import { compareNames } from '../../sdk/collate.js';
 
 export function Icon({ size: s }) {
@@ -42,7 +42,7 @@ export function Icon({ size: s }) {
 // Wizard state: it survives the UI remounting when the language changes.
 const wiz = createStore({
   step: 0, lang: '', region: '', zone: '', kb: null, disk: null, mode: 'erase', confirmDisk: '', confirmBox: false, confirmFree: false, swap: 2048,
-  manual: emptyManual(), confirmManual: false, typed: {}, tpl: '', space: '', acks: null, dry: null, asking: false, passAgain: false,
+  manual: emptyManual(), confirmManual: false, typed: {}, tpl: '', space: '', acks: null, efiAck: '', dry: null, asking: false, passAgain: false,
   fullname: '', user: '', userEdited: false, host: '', hostEdited: false,
   progress: null, log: [], error: null, done: false,
 });
@@ -247,7 +247,7 @@ function DiskStep() {
   const [err, setErr] = useState(null);
   const [unreadable, setUnreadable] = useState(0);
   const fresh = (d) => ({ disk: d, mode: d?.freeOk ? 'free' : 'erase', confirmDisk: '', confirmBox: false, confirmFree: false, manual: emptyManual(), confirmManual: false, swap: 2048,
-    typed: {}, tpl: '', space: '', acks: d ? ackState(d) : null, dry: null });
+    typed: {}, tpl: '', space: '', acks: d ? ackState(d) : null, efiAck: '', dry: null });
   const load = () => {
     const list = diskCollector();
     setDisks(null);
@@ -263,12 +263,13 @@ function DiskStep() {
         const was = wiz.get().disk;
         const now = was && found.find((d) => d.name === was.name);
         if (was && now && now.usable && now.tableTag && now.tableTag === was.tableTag && wiz.get().mode !== 'erase') {
-          set({ disk: now, confirmDisk: '', confirmBox: false, confirmFree: false, confirmManual: false, typed: {}, dry: null });
+          set({ disk: now, confirmDisk: '', confirmBox: false, confirmFree: false, confirmManual: false, efiAck: '', typed: {}, dry: null });
         } else if (was) set(fresh(now && now.usable ? now : null));
       }, (e) => { setErr(e.message); setDisks([]); });
   };
   useEffect(load, []);
   reloadDisks = load;
+  const pickMode = (mode) => set({ mode, confirmDisk: '', confirmBox: false, confirmFree: false, confirmManual: false, efiAck: '', dry: null });
   const content = (d) => (d.parts.length ? d.parts.map((p) => partText(d, p, tr)).join('  ·  ') : tr('installer.disk.empty'));
   const bios = s.disk && firmwareOf(s.disk) === 'bios' && !!s.disk.firmware;
   const mbr = s.disk && (s.disk.ptable === 'dos' || s.disk.ptable === 'hybrid');
@@ -304,7 +305,7 @@ function DiskStep() {
       )}
       {s.disk && (s.disk.freeOk || s.disk.manualOk) && (
         <Field label={tr('installer.disk.modeLabel')}>
-          <Segmented value={s.mode} onChange={(mode) => set({ mode, confirmDisk: '', confirmBox: false, confirmFree: false, confirmManual: false, dry: null })}
+          <Segmented value={s.mode} onChange={pickMode}
             options={[...(s.disk.freeOk ? [['free', tr('installer.disk.modeFree')]] : []), ...(s.disk.manualOk ? [['manual', tr('installer.disk.modeAdvanced')]] : []),
               ['erase', tr('installer.disk.modeErase')]]} />
         </Field>
@@ -326,6 +327,8 @@ function DiskStep() {
           <SwapField />
         </Card>
       )}
+      {/* a MacBook Pro with a T1 chip: what erasing its EFI partition turns off, and the free space offered first */}
+      {s.disk && s.mode === 'erase' && <AppleEfiWarning disk={s.disk} mode="erase" ack={s.efiAck} onChange={(efiAck) => set({ efiAck, dry: null })} onUseFree={() => pickMode('free')} />}
       {s.disk && s.mode === 'erase' && (
         <Card style={{ borderColor: '#ff453a' }}>
           <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: '#ff453a' }}>{tr('installer.disk.eraseTitle', { disk: s.disk.path })}</Text>
@@ -660,6 +663,7 @@ function ManualPanel() {
                 onChange={(v) => set({ typed: { ...wiz.get().typed, [name]: v.trim() } })} />
             </Field>
           ))}
+          <AppleEfiWarning disk={d} mode="manual" erased={r.typed} ack={s.efiAck} onChange={(efiAck) => set({ efiAck, dry: null })} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Toggle on={s.confirmManual} onChange={(confirmManual) => set({ confirmManual })} />
             <Text style={{ flex: 1, minWidth: 0, fontSize: 12, color: t.text }}>{tr('installer.manual.understand')}</Text>
@@ -770,6 +774,7 @@ function Summary() {
     <View style={{ gap: 12 }}>
       {/* the warnings repeated in a red box above Install (read-only) */}
       {!FIRST_ACCOUNT && s.disk && <Warnings disk={s.disk} acks={s.acks} summary />}
+      {!FIRST_ACCOUNT && s.disk && <AppleEfiWarning disk={s.disk} mode={s.mode} erased={erasedBy(s)} ack={s.efiAck} summary />}
       <GroupBox>
         {rows.map(([k, v]) => (
           <FormRow key={k} label={k} labelWidth={140} minHeight={34}>
@@ -859,6 +864,9 @@ function Install() {
   );
 }
 
+// The names of the partitions a manual plan erases (none in the other modes): what the T1 warning looks at.
+const erasedBy = (s) => (s.mode === 'manual' && s.disk ? manualReview(s.disk, s.manual, 0).typed : []);
+
 // install-run's plan (/var/tmp/lordos-install/contract.md): the same for the dry run and the real one. Never the
 // password: the real run gets it from the secret field (lord.install.start) or, from an ordinary field, in startInstall;
 // a dry run writes nothing and needs none.
@@ -869,7 +877,7 @@ function jobOf(s, dryRun) {
     mode: s.mode, ...(s.mode === 'free' ? { freeStart: s.disk.freeStart, freeEnd: s.disk.freeEnd } : {}),
     ...(s.disk.firmware ? { boot: s.disk.firmware } : {}),
     ...(manual ? planFields(s.disk, s.manual, s.typed) : {}),
-    dryRun: !!dryRun, acks: acksForPlan(s.disk, s.acks) || [],
+    dryRun: !!dryRun, acks: acksForPlan(s.disk, s.acks) || [], ...efiField(s.disk, s.mode, erasedBy(s), s.efiAck),
     disk: s.disk.name, user: s.user, fullname: s.fullname.trim(), hostname: s.host,
     lang: p.lang, locale: localeOf(p.region), timezone: p.zone, kblayout: p.kb.layout, kbvariant: p.kb.variant || '',
     swap: manual && manualReview(s.disk, s.manual, 0).at.swap ? 0 : s.swap,
@@ -931,7 +939,7 @@ function InstallerMain() {
   const e = userErrors(s, tr);
   const canNext = {
     welcome: admin.available(), language: true, keyboard: true,
-    disk: !!s.disk && allAcked(s.disk, s.acks) && (s.mode === 'free' ? !!s.disk.freeOk && s.confirmFree
+    disk: !!s.disk && allAcked(s.disk, s.acks) && efiAcked(s.disk, s.mode, erasedBy(s), s.efiAck) && (s.mode === 'free' ? !!s.disk.freeOk && s.confirmFree
       : s.mode === 'manual' ? !!s.disk.manualOk && manualReady(s)
         : s.confirmBox && s.confirmDisk === s.disk.name),
     user: !Object.values(e).some(Boolean), summary: true,

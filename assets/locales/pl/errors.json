@@ -1143,5 +1143,6 @@
   "fileshare.networkUnknown": "Tutaj nie można włączyć udostępniania folderów: nie znaleziono routera, więc później nie dałoby się rozpoznać tej sieci.",
   "fileshare.placeShared": "Ten folder jest otwarty dla innych komputerów (Ustawienia → Udostępnianie). Wybierz taki, który nie jest udostępniony.",
   "fileshare.networkChanged": "Ten komputer jest teraz w innej sieci niż pokazana. Sprawdź jej nazwę i spróbuj ponownie.",
-  "termconf.shared": "Plik konfiguracji Terminala był w folderze otwartym dla innych komputerów (Ustawienia → Udostępnianie). Terminal wrócił do własnej kopii w domyślnym miejscu."
+  "termconf.shared": "Plik konfiguracji Terminala był w folderze otwartym dla innych komputerów (Ustawienia → Udostępnianie). Terminal wrócił do własnej kopii w domyślnym miejscu.",
+  "install.appleEfiNotAcknowledged": "Touch Bar, kamera i czujnik światła tego komputera potrzebują partycji EFI na dysku, a ta instalacja ją wymazuje. Wróć do kroku Dysk, przeczytaj ostrzeżenie i zaznacz je, aby kontynuować. Nic nie zostało zmienione"
 }
