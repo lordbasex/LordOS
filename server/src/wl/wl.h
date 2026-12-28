@@ -135,7 +135,12 @@ void wl_paint_keep(void);                /* saves the windows noted so far (pain
 void wl_paint_kept(void);                /* and notes them again in another frame */
 void wl_paint_save(void);                /* keeps the frame's list of windows (LORD_PAINT_VERIFY) */
 void wl_paint_restore(void);             /* and puts it back */
-void wl_paint_holes(int on);             /* 0: wl_paint only notes the window, without opening the hole */
+/* The moving window's layer (ui/paint.c): its holes are part of its image, which then moves by whole physical pixels
+ * (dx, dy: since it was painted whole). WHOLE: it is being painted whole, each app window's hole is remembered; PART: a
+ * part of it again; NOTE: only its image is copied, so wl_paint notes the app windows where their holes are now and
+ * opens none; NONE: that ended; GONE: the layer isn't valid any more */
+enum { WL_LAYER_NONE, WL_LAYER_WHOLE, WL_LAYER_PART, WL_LAYER_NOTE, WL_LAYER_GONE };
+void wl_paint_layer(int what, int dx, int dy);
 int  wl_draws_meet(Rect r);              /* GPU path: an app window noted below the UI (layer 0) meets r (physical px of the view being painted) */
 void wl_tf_begin(int node, float sx, float sy, float tx, float ty, float op, int skip);  /* GPU path: windows painted until wl_tf_end are in a transformed node's raster */
 void wl_tf_end(void);

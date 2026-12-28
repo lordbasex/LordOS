@@ -1693,6 +1693,19 @@ build/lord-server-test: build/lord-server $(TESTHOOK_OBJ)
 	$(CC) $(LDFLAGS) -o $@ $(TESTHOOK_OBJ) $(filter-out $(TESTHOOK_SWAP),$(shell cat build/lord-server.objs)) $(LDLIBS)
 all: build/lord-server-test
 
+ifeq ($(GPU),1)
+# An app's window lets nothing of what is behind it show between its frame and its content (GitHub #691): the real wl.c,
+# ui/paint.c and gpu.c, composed offscreen on a render node (tests/run_suites.sh runs it on each one). wl.c and gpu.c are
+# included by the test; the rest is lord-server's objects, with main.c's main() under another name.
+build/obj-winhole/main.o: src/main.c build/gen/lord_version.h $(HDR)
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) -Dmain=lord_server_main $(CFLAGS) $(WARN) -std=c11 -c -o $@ $<
+build/winhole-test: tests/winhole_test.c tests/winhole_gpu.c tests/winhole.h src/wl/wl.c src/gpu/gpu.c build/obj-winhole/main.o build/lord-server
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 $(LDFLAGS) -Wl,--wrap=pthread_create -o $@ tests/winhole_test.c tests/winhole_gpu.c build/obj-winhole/main.o \
+	    $(filter-out build/obj/main.o build/obj/wl/wl.o build/obj/gpu/gpu.o,$(shell cat build/lord-server.objs)) $(LDLIBS)
+all: build/winhole-test
+endif
+
 SESSIOND_OBJ := build/obj/remote/sessiond.o build/obj/remote/sess.o build/obj/remote/monitor.o build/obj/remote/blackfb.o build/obj/remote/conn.o \
                 build/obj/remote/enc.o build/obj/remote/pages.o build/obj/sec/cgroup.o build/obj/sec/memguard.o build/obj/remote/netsup.o build/obj/remote/cgsup.o \
                 build/obj/remote/rsec.o build/obj/remote/ipnet.o build/obj/remote/lockout.o build/obj/remote/rtcwire.o build/obj/remote/rtc.o \

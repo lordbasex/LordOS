@@ -144,7 +144,9 @@ wm.beginResize(id, edges)     // edges as in xdg_toplevel.resize: 1 top, 2 botto
   - the below part records its app windows again every frame (`wl_paint_keep`/`wl_paint_kept`);
   - the layer remembers where the app holes are: exact alpha 0, distinguished from an empty
     background thanks to a sentinel value. They are reopened over the blend and the app is recorded
-    at its new place (`wl_paint_holes(0)`).
+    at its new place (`wl_paint_layer(WL_LAYER_NOTE, dx, dy)`): the pixels its hole had when the layer was
+    painted whole, moved as the layer moved, by whole physical pixels. Rounding the window's place again
+    could be a pixel off that hole (docs/GPU.md, GitHub #691).
   - a window with no app surface skips that work (0.8.6): `layer.has_holes` is 0
     only while the hole map stands for all zeros, so `layer_holes` just turns the sentinel back into
     0 and `layer_paint` doesn't walk the map. A part that brings the first hole into such a map zeroes

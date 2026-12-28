@@ -690,6 +690,7 @@ void paint_layer_end(void) {
     free(layer.below);
     free(layer.hole);
     memset(&layer, 0, sizeof layer);
+    wl_paint_layer(WL_LAYER_GONE, 0, 0);
     gdrag_dirty_all();
 }
 
@@ -703,6 +704,7 @@ int paint_layer_node(void) { return layer.want ? layer.node : 0; }
 void paint_layer_view(int index) {
     if (layer.view == index) return;
     gdrag_epoch++;
+    wl_paint_layer(WL_LAYER_GONE, 0, 0);
     layer.view = index;
     layer.valid = 0;
     layer.lg_valid = 0;
@@ -910,9 +912,14 @@ static int layer_part_exact(Node *n, Box *bp) {
     return 1;
 }
 
+/* where the layer's pixel (0, 0) was when it was last painted whole (physical px; whole numbers by layer_render) */
+static int layer_x0(void) { return (int)lroundf(layer.rx + layer.pox); }
+static int layer_y0(void) { return (int)lroundf(layer.ry + layer.poy); }
+
 static int layer_render(Node *n, float opacity) {
     Box b;
     int x0, y0, w, h;
+    wl_paint_layer(WL_LAYER_GONE, 0, 0);
     if (!layer_box(n, &b, &x0, &y0, &w, &h)) { layer.want = 0; return 0; }
     if ((size_t)w * h > (size_t)layer.cap) {
         uint32_t *px = realloc(layer.px, (size_t)w * h * 4);
@@ -947,7 +954,9 @@ static int layer_render(Node *n, float opacity) {
     skip_until = 0;
     layer.rendering = 1;
     text_drew_inexact();
+    wl_paint_layer(WL_LAYER_WHOLE, 0, 0);
     paint_node(&lc, n, opacity);
+    wl_paint_layer(WL_LAYER_NONE, 0, 0);
     layer.odd_text = text_drew_inexact();
     layer.rendering = 0;
     skip_until = skip;
@@ -1047,7 +1056,9 @@ static int layer_render_part(Node *n, float opacity) {
     layer.rendering = 1;
     if (tree) canvas_affine_watch(&lc, x0 + px0);
     text_drew_inexact();
+    wl_paint_layer(WL_LAYER_PART, x0 - layer_x0(), y0 - layer_y0());
     paint_node(&lc, n, opacity);
+    wl_paint_layer(WL_LAYER_NONE, 0, 0);
     layer.odd_text |= text_drew_inexact();
     int cut = tree && canvas_affine_cut();
     layer.rendering = 0;
@@ -1093,9 +1104,9 @@ static int layer_paint(Canvas *c, Node *n, float opacity) {
             for (int x = x0; x < x1; x++) if (m[x]) row[x] = 0;
         }
         if (!layer.painted) {
-            wl_paint_holes(0);
+            wl_paint_layer(WL_LAYER_NOTE, bx - layer_x0(), by - layer_y0());
             layer_register(c, n, opacity);
-            wl_paint_holes(1);
+            wl_paint_layer(WL_LAYER_NONE, 0, 0);
         }
     }
     layer.painted = 0;

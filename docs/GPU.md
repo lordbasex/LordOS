@@ -100,6 +100,12 @@ lighter frames never move the grid.
 
   If a LordOS window (or the Dock) covers an app's window, it really covers it. If one app covers
   another, too: the hole was opened later.
+
+  **The hole and the texture under it cover the same physical pixels** (`pixel_box` in `wl.c`, each edge rounded to the
+  nearest one). The hole used to be rounded outwards and the texture drawn at its fractional place, where the GPU fills
+  only the pixels whose centre it covers: at a fractional scale the hole's outer row or column often had nothing
+  in it, and the app window behind showed through there (GitHub #691). A capture opens no hole, so it never showed that.
+  `build/winhole-test <render node>` composes such windows offscreen, still and dragged, at every scale.
 - **The canvas keeps alpha.** Our own blends (`canvas.c`, `term_paint.c`) now compute the output
   alpha. Nothing changes on the CPU path (KMS is XRGB).
 - **A window being dragged** is painted from a cached layer. On the GPU path only the pixels of that
