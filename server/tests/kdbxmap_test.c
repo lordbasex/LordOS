@@ -321,6 +321,60 @@ static void test_kept(void) {
     }
 }
 
+/* what 0.8.10.5 left of a 2FA code goes back to how it was, once, when the vault is next saved; and nothing the person did does */
+static void test_repair(void) {
+#define NOTE(a) "{\"v\":1,\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"a\":\"Password\"},{\"k\":\"totp\",\"t\":\"totp\",\"a\":\"" a "\"}]}"
+#define URI "otpauth://totp/?secret=GEZDGNBVGY3TQOJQ&period=60&digits=8"
+#define STEAM "otpauth://totp/A:b?secret=GEZDGNBVGY3TQOJQ&digits=5&encoder=steam"
+    static const struct { const char *past[4], *name, *value, *note; int back; } t[] = {
+        { { "TimeOtp-Secret-Base32", "GEZDGNBVGY3TQOJQ", "TimeOtp-Period", "60" }, "otp", URI, NOTE("otp"), 0 },      /* 8 digits: it wasn't that */
+        { { "TOTP Seed", "GEZD GNBV GY3T QOJQ", "TOTP Settings", "60;8" }, "otp", URI, NOTE("otp"), 1 },
+        { { "TOTP Seed", "GEZD GNBV GY3T QOJQ", "TOTP Settings", "60;8" }, "otp", URI "&issuer=x", NOTE("otp"), 0 },  /* put there by the person */
+        { { "TOTP Seed", "GEZD GNBV GY3T QOJQ", "TOTP Settings", "60;8" }, "otp", URI, NULL, 0 },                     /* not ours */
+        { { "TOTP Seed", "JBSWY3DPEHPK3PXP", "TOTP Settings", "60;8" }, "otp", URI, NOTE("otp"), 0 },                 /* another code */
+        { { NULL }, "Totp", STEAM, NOTE("Totp"), 2 }, { { NULL }, "Totp", "key=GEZDGNBVGY3TQOJQ&size=8", NOTE("Totp"), 2 },
+        { { NULL }, "Totp", "what is this", NOTE("Totp"), 0 }, { { NULL }, "Totp", STEAM, NULL, 0 },
+        { { NULL }, "Totp", STEAM, "{\"v\":1,\"f\":[{\"k\":\"c1\",\"t\":\"totp\",\"l\":\"Totp\",\"a\":\"Totp\"}]}", 0 } };
+    for (size_t i = 0; i < sizeof t / sizeof *t; i++) {
+        KdbxDoc d;
+        VModel m, v;
+        char where[200] = "";
+        kdbxw_new(&d, "Root", NOW);
+        XNode *e = kdbxw_entry_add(kdbxw_top(&d), NULL, NOW), *o = kdbxw_entry_add(kdbxw_top(&d), NULL, NOW);
+        kdbxw_str_set(o, "Title", "other", 0); kdbxw_str_set(o, "Password", "o", 1);
+        kdbxw_str_set(e, "Title", "one", 0); kdbxw_str_set(e, "Password", "p", 1);
+        for (int k = 0; k < 4 && t[i].past[k]; k += 2) kdbxw_str_set(e, t[i].past[k], t[i].past[k + 1], !k);
+        kdbxw_history_push(e, 20);
+        for (int k = 0; k < 4 && t[i].past[k]; k += 2) kdbxw_str_del(e, t[i].past[k]);
+        kdbxw_str_set(e, t[i].name, t[i].value, 1);
+        if (t[i].note) kdbxw_custom_set(e, "LordOS_Item", t[i].note);
+        kdbxw_time_set(e, "LastModificationTime", NOW + 1);
+        ok(!kmap_load(&m, &d), "load");
+        ok(eq(kdbxw_str(e, t[i].name, NULL), t[i].value), "looking changes nothing");
+        set_field(&m, "other", "password", "x");
+        ok(!kmap_store(&d, &m, NOW + 9), "another item changed");
+        if (t[i].back == 1) {
+            int p;
+            ok(!kdbxw_str(e, "otp", NULL) && eq(kdbxw_str(e, "TOTP Seed", &p), "GEZD GNBV GY3T QOJQ") && p && eq(kdbxw_str(e, "TOTP Settings", &p), "60;8") && !p, "as it was");
+        } else if (t[i].back == 2) ok(!kdbxw_str(e, "Totp", NULL) && eq(kdbxw_str(e, "otp", NULL), t[i].value), "its name again");
+        else ok(eq(kdbxw_str(e, t[i].name, NULL), t[i].value) && !kdbxw_str(e, "TOTP Seed", NULL), "the person's stays");
+        ok(xml_child(e, "History")->nkids == 1 && kdbxw_time(e, "LastModificationTime") == NOW + 1, "its past and its date");
+        ok(!kmap_load(&v, &d) && kmap_same(&m, get, &d, &v, get, &d, where, sizeof where), "the item is the same");
+        if (where[0]) printf("  %zu differs: %s\n", i, where);
+        /* and an edit after it leaves the code alone */
+        vm_free(&v);
+        char *was = sm_strdup(t[i].back == 1 ? "GEZD GNBV GY3T QOJQ" : t[i].value);
+        edit_one(&d, "one", "password", "new");
+        ok(eq(kdbxw_str(e, t[i].back == 1 ? "TOTP Seed" : t[i].back ? "otp" : t[i].name, NULL), was), "after an edit too");
+        sm_free(was);
+        vm_free(&m);
+        kdbxw_free(&d);
+    }
+#undef NOTE
+#undef URI
+#undef STEAM
+}
+
 static void test_fit(void) {
     static const char bad[] = "{\"v\":1,\"meta\":{},\"tags\":[],\"cats\":[{\"id\":\"a\",\"name\":\"A\\u0001\",\"icon\":\"x\",\"parent\":\"b\"},{\"id\":\"b\",\"name\":\"B\",\"icon\":\"x\",\"parent\":\"a\"},{\"id\":\"a\",\"name\":\"dup\"},{\"id\":\"internet\",\"name\":\"no\"},{\"id\":\"c\",\"name\":\"C\",\"icon\":\"x\",\"parent\":\"gone\"}],"
         "\"entries\":[{\"id\":\"" ID(1) "\",\"cat\":\"deleted\",\"title\":\"t\",\"f\":[],\"att\":[]}]}";
@@ -784,6 +838,7 @@ int main(int argc, char **argv) {
     test_memory_ends();
     test_foreign();
     test_kept();
+    test_repair();
     test_fit();
     test_merge();
     test_lost_write();

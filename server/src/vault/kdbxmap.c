@@ -144,6 +144,9 @@ typedef struct { char (*a)[ANAME]; int n; } Attrs;            /* a[i]: the attri
 
 static int taken(const Attrs *t, int upto, const char *name) { for (int i = 0; i < upto; i++) if (!strcmp(t->a[i], name)) return 1; return 0; }
 
+/* what programs keep in "otp" and read there, also what we can't make a code of (Steam's) */
+static int otp_form(const char *v) { return !strncasecmp(v, "otpauth://", 10) || !strncmp(v, "key=", 4); }
+
 /* The attribute for each field. It depends on the fields alone, so the same item always gives the same names. */
 static int name_fields(const KdbxDoc *d, const VField *f, int nf, Attrs *t) {
     int user = -1, mail = -1, pass = 0, url = 0, more = 0, otp = 0;
@@ -159,7 +162,11 @@ static int name_fields(const KdbxDoc *d, const VField *f, int nf, Attrs *t) {
         else if (!strcmp(k, "password") && !pass++) strcpy(out, "Password");
         else if (!strcmp(k, "url") && !url++) strcpy(out, "URL");
         else if (!strcmp(k, "url")) { if (more) snprintf(out, ANAME, "KP2A_URL_%d", more); else strcpy(out, "KP2A_URL"); more++; }
-        else if (!strcmp(f[i].t, "totp") && !otp && f[i].v[0] && !totp_parse(f[i].v, &tp)) { totp_wipe(&tp); otp = 1; strcpy(out, "otp"); }
+        else if (!strcmp(f[i].t, "totp") && !otp && f[i].v[0]) {
+            int code = !totp_parse(f[i].v, &tp);
+            if (code) totp_wipe(&tp);
+            if (code || otp_form(f[i].v)) { otp = 1; strcpy(out, "otp"); }
+        }
         if (out[0]) continue;
         if (f[i].l && f[i].l[0]) snprintf(base, sizeof base, "%.970s", f[i].l);
         else kept_name(d, "f", k, base, sizeof base);
@@ -254,9 +261,20 @@ static int read_fields(const XNode *en, const Vj *it, VEntry *e, int *passkey, S
     MARK("Notes");
     int maxc = 0;
     int arr = it ? vj_get(it, 0, "f") : -1;
+    char *ot = kdbxw_str(en, "otp", NULL) ? NULL : old_totp(en);
+    const char *seed = kdbxw_str(en, OLD_SEED, NULL), *way = ot ? (seed && seed[0] ? OLD_SEED : OLD_TIMEOTP) : NULL;
     if (it && vj_type(it, arr) == VJ_ARR) for (int i = 0, k = arr + 1; i < it->t[arr].count && e->nf < FIELDS_SHOWN; i++, k = it->t[k].next) {
         char key[72], ty[16], at[ANAME], *lab = NULL;
         if (vj_type(it, k) != VJ_OBJ) continue;
+        vj_getsbuf(it, k, "w", at, sizeof at);
+        if (at[0]) {                                         /* a code kept one of the older ways: here only for its place among the rest */
+            if (way && !strcmp(at, way)) {
+                ADD("totp", "totp", NULL, ot, way);
+                for (const char *const *w = family_of(way); *w; w++) MARK(*w);
+                way = NULL;
+            }
+            continue;
+        }
         vj_getsbuf(it, k, "k", key, sizeof key);
         vj_getsbuf(it, k, "t", ty, sizeof ty);
         vj_getsbuf(it, k, "a", at, sizeof at);
@@ -277,13 +295,11 @@ static int read_fields(const XNode *en, const Vj *it, VEntry *e, int *passkey, S
     if ((v = kdbxw_str(en, "Password", NULL)) && v[0]) for (int q = 0; q < ns; q++) if (!strcmp(s[q].key, "Password") && !s[q].used) { ADD("password", "hidden", NULL, v, s[q].key); break; }
     if ((v = kdbxw_str(en, "URL", NULL)) && v[0]) for (int q = 0; q < ns; q++) if (!strcmp(s[q].key, "URL") && !s[q].used) { ADD("url", "url", NULL, v, s[q].key); break; }
     MARK("UserName"); MARK("Password"); MARK("URL");
-    char *ot = kdbxw_str(en, "otp", NULL) ? NULL : old_totp(en);
-    if (ot) {
-        const char *seed = kdbxw_str(en, OLD_SEED, NULL), *way = seed && seed[0] ? OLD_SEED : OLD_TIMEOTP;
+    if (way) {
         ADD("totp", "totp", NULL, ot, way);
         for (const char *const *w = family_of(way); *w; w++) MARK(*w);
-        sm_free(ot);
     }
+    sm_free(ot);
     for (int q = 0; q < ns && !bad && e->nf < FIELDS_SHOWN; q++) {
         if (s[q].used) continue;
         s[q].used = 1;
@@ -682,7 +698,7 @@ int kmap_names(KdbxDoc *d, const char *json) {
 
 /* what the value is in the file: a bare 2FA secret becomes the address other programs read */
 static char *file_value(const VField *f, const char *attr, const char *title, const char *user) {
-    if (strcmp(attr, "otp") || !strncmp(f->v, "otpauth://", 10)) return sm_strdup(f->v);
+    if (strcmp(attr, "otp") || otp_form(f->v)) return sm_strdup(f->v);
     VjB b;
     vb_init(&b);
     vb_raw(&b, "otpauth://totp/");
@@ -886,7 +902,15 @@ static int change_fields(KdbxDoc *d, XNode *en, const VEntry *e, VjB *item) {
         if (fam) {
             int r = same ? 0 : old_totp_set(en, src.a[from[i]], w->v, f[i].v);
             if (r < 0) { bad = 1; break; }
-            if (!r) continue;                                /* those attributes say what it is: it isn't in LordOS_Item */
+            if (!r) {
+                vb_sep(item);
+                vb_open(item, '{');
+                vb_ks(item, "k", "totp");
+                vb_ks(item, "t", "totp");
+                vb_ks(item, "w", src.a[from[i]]);
+                vb_close(item, '}');
+                continue;
+            }
             src_del(en, src.a[from[i]]);
             sm_free(name[i]);
             if (!(name[i] = sm_strdup("otp"))) { bad = 1; break; }
@@ -1120,6 +1144,79 @@ static int write_cats(KdbxDoc *d, Idx *x, GCats *c, const char *was, const char 
     return bad ? -1 : 0;
 }
 
+/* ---- what 0.8.10.5 did to 2FA codes, put back ----
+ *
+ * Editing an item with it, whatever was changed, wrote the code of an entry its own way, and the program that made the entry stopped
+ * giving it. Put back when the vault is next saved, and only when what is there can be nothing but that:
+ *   - "otp" holds, letter by letter, the address made from a version in its past that kept the code the older way (nobody else writes
+ *     that address: it says no account nor who gave it). That version's attributes come back in its place.
+ *   - the code is under a name that LordOS gave it (LordOS_Item says so, with no label of the person's), there is no "otp", and the
+ *     value is one of the forms "otp" has. The name goes back to being "otp".
+ * A code the person changed since is neither. The value never changes: it is the same code, so neither the entry's date nor its past
+ * does (a version more could push out the oldest one). */
+
+/* the note of en with the piece between the two places changed */
+static int note_splice(XNode *en, const Vj *j, size_t from, size_t to, const char *with) {
+    VjB b;
+    vb_init(&b);
+    char *head = sm_strndup(j->s, from);
+    vb_raw(&b, head ? head : "");
+    vb_raw(&b, with);
+    vb_raw(&b, j->s + to);
+    int r = !head || b.oom || kdbxw_custom_set(en, ITEM, b.p) ? -1 : 0;
+    sm_free(head);
+    vb_free(&b);
+    return r;
+}
+
+static int repair_entry(XNode *en) {
+    Vj j, *it = item_of(en, &j);
+    const char *otp = kdbxw_str(en, "otp", NULL);
+    int r = 0, arr = it ? vj_get(it, 0, "f") : -1;
+    for (int i = 0, k = arr + 1; it && !r && vj_type(it, arr) == VJ_ARR && i < it->t[arr].count; i++, k = it->t[k].next) {
+        char key[8], ty[8], at[ANAME];
+        int a = vj_type(it, k) == VJ_OBJ ? vj_get(it, k, "a") : -1, prot = 0;
+        if (a < 0 || it->t[a].type != VJ_STR || vj_get(it, k, "l") >= 0) continue;
+        vj_getsbuf(it, k, "k", key, sizeof key);
+        vj_getsbuf(it, k, "t", ty, sizeof ty);
+        vj_getsbuf(it, k, "a", at, sizeof at);
+        if (strcmp(key, "totp") || strcmp(ty, "totp")) continue;
+        const char *v = kdbxw_str(en, at, &prot);
+        if (!otp && v && otp_form(v)) {
+            r = kdbxw_str_set(en, "otp", v, prot) || note_splice(en, it, it->t[a].start, it->t[a].end, "otp") ? -1 : 1;
+            if (r > 0) kdbxw_str_del(en, at);
+            break;
+        }
+        if (!otp || strcmp(at, "otp") || kdbxw_str(en, OLD_SEED, NULL) || kdbxw_str(en, OLD_TIMEOTP, NULL)) break;
+        const XNode *h = xml_child(en, "History"), *from = NULL;
+        for (int q = h ? h->nkids - 1 : -1; q >= 0 && !from; q--) {
+            char *was = is(h->kids[q], "Entry") && !kdbxw_str(h->kids[q], "otp", NULL) ? old_totp(h->kids[q]) : NULL;
+            if (was && !strcmp(was, otp)) from = h->kids[q];
+            sm_free(was);
+        }
+        if (!from) break;
+        const char *seed = kdbxw_str(from, OLD_SEED, NULL), *way = seed && seed[0] ? OLD_SEED : OLD_TIMEOTP;
+        char with[64];
+        for (const char *const *w = family_of(way); *w && !r; w++) {
+            int p = 0;
+            const char *o = kdbxw_str(from, *w, &p);
+            if (o && kdbxw_str_set(en, *w, o, p)) r = -1;
+        }
+        snprintf(with, sizeof with, "w\":\"%s", way);
+        if (!r) r = note_splice(en, it, it->t[a - 1].start, it->t[a].end, with) ? -1 : 1;
+        if (r > 0) kdbxw_str_del(en, "otp");
+        break;
+    }
+    if (it) vj_free(it);
+    return r;
+}
+
+static int repair_totp(XNode *g) {
+    for (int i = 0; i < g->nkids; i++)
+        if ((is(g->kids[i], "Group") && repair_totp(g->kids[i])) || (is(g->kids[i], "Entry") && repair_entry(g->kids[i]) < 0)) return -1;
+    return 0;
+}
+
 static int entry_ptr_cmp(const void *a, const void *b) { return strcmp((*(VEntry *const *)a)->id, (*(VEntry *const *)b)->id); }
 
 static int kmap_store_all(KdbxDoc *d, const VModel *m, int64_t now) {
@@ -1127,7 +1224,7 @@ static int kmap_store_all(KdbxDoc *d, const VModel *m, int64_t now) {
     Idx x;
     GCats c;
     unsigned f = sm_failures();
-    if (load_all(&was, d, &x, &c)) return -1;
+    if (repair_totp(kdbxw_top(d)) || load_all(&was, d, &x, &c)) return -1;
     int bad = f != sm_failures() || write_cats(d, &x, &c, was.cats, m->cats, now);
     if (!bad && !seq(was.meta, m->meta)) bad = kdbxw_custom_set(kdbxw_meta(d), SETTINGS, m->meta);
     if (!bad && !seq(was.tags, m->tags)) bad = kdbxw_custom_set(kdbxw_meta(d), TAGS, m->tags);
