@@ -73,7 +73,7 @@ run() {     # run <name> <env...>
     printf '{"schema": 9, "desktopChosen": true, "language": "en", "welcomeShown": true}\n' >"$D/home/.config/lordos/settings.json"
     ns $E ./build/lord-vm --create "$M" --name Pic --memory 1024 --vcpus 2 --network isolated --firmware bios --import "$IMG" >"$D/create.log" 2>&1 || { bad "$name: lord-vm --create: $(tail -3 "$D/create.log")"; return; }
     ns $E ./build/lord-vm --set "$M" --transfer off --agent off >/dev/null 2>&1
-    cat "$D/theme/pre.js" "$THEME" >"$D/theme/theme.bundle.js"
+    cat tests/scene_nodisks.js "$D/theme/pre.js" "$THEME" >"$D/theme/theme.bundle.js"
     ns $E "$@" LORD_HEADLESS_DRAW=1 ./build/lord-server-test --headless 1600x900 --theme "$D/theme/theme.bundle.js" --timeout 600 --user "$(id -un)" --test-hooks >"$D/server.log" 2>&1 &
     P=$!
     for i in $(seq 1 100); do [ -S "$D/run/lordos-machines.sock" ] && break; sleep 0.1; done

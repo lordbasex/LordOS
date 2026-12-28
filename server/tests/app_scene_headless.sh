@@ -10,6 +10,7 @@
 # settings_wallpaper_scene (Settings → Wallpaper's gallery: the cards, a collection, a sheet, a search; run it in ar too),
 # settings_ai_scene (Settings → Artificial intelligence, the store around Alma: home, Voice, Brain, Image, Sentinela; ar too),
 # alma_scene (the 3D Alma in the tour, an empty state and About; it also takes docs/brand/mascot/screens),
+# Every scene goes after tests/scene_nodisks.js: none lists the disks of whoever runs it (SCENE_DISKS=<name> lets one test disk in).
 # about_labels_scene (About's list: no label cut, at its own size and narrow; run it in es, de, ar and fi),
 # files_copyfail_scene (2026-12-24: a copy with no room, a drag and a cancel on a real slow disk; its driver.js says how to make one),
 # files_conflict_headless_scene (Files asks on a taken name: Merge, then Replace; the Trash holds the old ones, #263), and
@@ -174,14 +175,15 @@ cp -r "$ROOT/themes/$THEME" "$T"
 bundle() {
     { printf 'globalThis.SCENE_RESTART = %s;\n' "$1"
       for ns in notes files shell; do printf 'globalThis.L_%s = ' "$ns"; cat "$ROOT/assets/locales/$LANGID/$ns.json"; printf ';\n'; done
-      cat "tests/$SCENE/pre.js"
+      printf 'globalThis.SCENE_DISKS = ["%s"];\n' "$(printf '%s' "${SCENE_DISKS:-}" | tr -cd 'A-Za-z0-9_-')"
+      cat tests/scene_nodisks.js "tests/$SCENE/pre.js"
       # a native the scene plays itself, written as a module (safes_scene)
       if [ -f "tests/$SCENE/standin.js" ]; then "$ROOT/node_modules/.bin/esbuild" "tests/$SCENE/standin.js" --bundle --format=iife --global-name=__sceneStandin --log-level=warning; echo "__sceneStandin.installSafeStandin();"; fi
       cat "$ROOT/themes/$THEME/theme.bundle.js" "tests/$SCENE/driver.js"; } >"$T/theme.bundle.js"
     # a community theme runs in the theme host (a new realm, assets/theme-host.bundle.js): the driver goes after it too,
     # and the host's own copy comes back when the scene ends
     if [ -n "$SCENE_COMMUNITY" ]; then
-        { printf 'globalThis.SCENE_RESTART = %s;\n' "$1"; cat "$D/theme-host.bundle.js" "tests/$SCENE/driver.js"; } >"$ROOT/assets/theme-host.bundle.js"
+        { printf 'globalThis.SCENE_RESTART = %s;\n' "$1"; cat tests/scene_nodisks.js "$D/theme-host.bundle.js" "tests/$SCENE/driver.js"; } >"$ROOT/assets/theme-host.bundle.js"
     fi
     node tests/perf/manifest.mjs "$ROOT" "themes/zscene/$THEME/theme.bundle.js" || exit 1
 }
