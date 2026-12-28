@@ -14,5 +14,15 @@
   });
   wrap('setProp', (id, k, v) => { if (k === 'handsFinal') { const p = props.get(id) || {}; p[k] = v; props.set(id, p); } });
   wrap('destroy', (id) => { texts.delete(id); parent.delete(id); styles.delete(id); props.delete(id); });
-  globalThis.__appScene = { texts, parent, styles, props, anim };
+  // Backups' engine is played here: nothing is read, copied or saved. What the item and Settings → Apps ask of it is kept.
+  const asked = [], fake = { status: null, config: null };
+  Object.assign(lord.backup, {
+    status: () => fake.status,
+    config: (o) => (fake.config && (o && o.jobs ? JSON.parse(JSON.stringify(fake.config)) : null)),
+    configure: (c) => { asked.push(['configure', JSON.parse(JSON.stringify(c))]); if (fake.refuse) throw new Error(fake.refuse); fake.config = { ...c, rev: c.rev + 1 }; return true; },
+    runNow: (at) => { asked.push(['runNow', at]); return true; },
+    pause: (on, at) => { asked.push(['pause', on, at]); return true; },
+    cancel: (at) => { asked.push(['cancel', at]); return true; },
+  });
+  globalThis.__appScene = { texts, parent, styles, props, anim, asked, fake };
 })();
