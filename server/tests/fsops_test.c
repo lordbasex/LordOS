@@ -1248,6 +1248,14 @@ int main(void) {
     CHECK(fsops_protected(a));
     path(a, ".config/lordos/machines-transfer.json.tmp");
     CHECK(fsops_protected(a));
+    /* Backups: what is copied and where it goes (backup/jobs.h), when each last backup was, and what each is written to first */
+    static const char *const bk[] = { ".config/lordos/backup.json", ".config/lordos/backup.json.new", ".config/lordos/backup.json.bad", ".config/lordos/backup-jobs.json", ".config/lordos/backup-jobs.json.new",
+                                      ".config/lordos/backup-jobs.json.bad", ".local/state/lordos/backup-state.json", ".local/state/lordos/backup-state.json.new", NULL };
+    for (int i = 0; bk[i]; i++) { path(a, bk[i]); CHECK(fsops_protected(a)); }
+    path(a, ".config/lordos/backup-jobs.json.txt");
+    CHECK(!fsops_protected(a));
+    path(a, ".local/state/lordos/other.json");
+    CHECK(!fsops_protected(a));
 
     vault_links();
     vault_placed();
