@@ -2389,6 +2389,23 @@ case $? in
     77) skip "safe-vault-e2e" "build/lord-vault" ;;
     *) bad "safe-vault-e2e"; tail -20 "$T/out" ;;
 esac
+# the browser connector of Passwords: its socket and the real lord-vault, over both kinds of vault, and who may be at that socket
+# (its pure parts: build/webpw-test and build/webmatch-test, in their own rules; a real browser: tools/vm/e2e/passwords-browser)
+for k in lvault kdbx; do
+    timeout -k 5 300 build/webpw-e2e $k >"$T/out" 2>&1
+    case $? in
+        0) ok "webpw-e2e ($k)" ;;
+        77) skip "webpw-e2e ($k)" "build/lord-vault" ;;
+        *) bad "webpw-e2e ($k)"; tail -20 "$T/out" ;;
+    esac
+done
+timeout -k 5 60 build/webpw-t/webpw-who >"$T/out" 2>&1
+case $? in
+    0) ok "webpw-who" ;;
+    77) skip "webpw-who" "build/lord-pwproxy" ;;
+    *) bad "webpw-who"; tail -20 "$T/out" ;;
+esac
+if have node; then run "webmatch-pairs-test (lord-vault's src/vault/webmatch.c is never looser than the extension's match.js)" node tests/webmatch_test.mjs; fi
 # and on a disk that fails: each write and each sync of each change of its ways (about a minute and a half)
 timeout -k 5 600 build/failing/safe-vault-fail >"$T/out" 2>&1
 case $? in

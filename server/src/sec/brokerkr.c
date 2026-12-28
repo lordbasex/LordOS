@@ -18,6 +18,7 @@
 #include "../vault/vclient.h"
 #include "../term/termfill.h"
 #include "../secret/secvault.h"
+#include "../webpw/webpw.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -297,8 +298,8 @@ void brokerkr_tick(void) {
         for (int i = 0; i < KR_MAX; i++)
             if ((rq[i].st == ST_REQ || rq[i].st == ST_SHARE || rq[i].st == ST_RETRY) && rq[i].vid == (int)id) { on_reply(&rq[i], rep, len); mine = 1; break; }
         /* not the broker's: a keyring read lord-server did not wait for (secret/secvault.h), or Passwords in the Terminal
-         * (term/termfill.c) */
-        if (!mine && !secvault_reply(id, rep, len)) termfill_reply(id, rep, len);
+         * (term/termfill.c), or a browser's (webpw/webpw.c) */
+        if (!mine && !secvault_reply(id, rep, len) && !webpw_reply(id, rep, len)) termfill_reply(id, rep, len);
         explicit_bzero(rep, len);
         free(rep);
     }

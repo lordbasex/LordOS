@@ -214,6 +214,9 @@ int  brokersrv_is_system_pid(int pid);
 /* brokerhands_rects over the boxes of the isolated app whose process is `pid` (0 boxes when it is no isolated app) */
 int  brokersrv_hands_rects(int pid, double ox, double oy, double cx, double cy, double cw, double ch, float out[][4], int outmax);
 /* Hands gave input to isolated apps: every one must say its boxes again before the next gated action into it */
+/* a secret to the clipboard: out of its history, and cleared after secs if nothing replaced it. who: whose copy it is */
+void brokersrv_copy_as(const char *who, const char *text, size_t len, int secs);
+void brokersrv_copy_secret(const char *text, size_t len, int secs);     /* Passwords' (the browser connector) */
 void brokersrv_hands_touch(void);
 /* before a gated action into the app of `pid`: when it has had agent input since its last ack, a sync event is sent (the
  * caller flushed its Wayland input first) and its broker messages are handled until it acks, at most timeout_ms.

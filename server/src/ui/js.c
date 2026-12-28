@@ -19,6 +19,7 @@
 #include "js_doc.h"
 #include "js_print.h"
 #include "js_vault.h"
+#include "js_webpw.h"
 #include "js_mail.h"
 #include "js_sql.h"
 #include "js_weather.h"
@@ -1143,6 +1144,7 @@ static void session_context(void) {
     js_media_register(ctx, lord);      /* lord.media (video, photos, screenshots, camera, recorder) */
     js_doc_register(ctx, lord);        /* lord.doc: PDF, archives and fonts through the lord-doc helper */
     js_print_register(ctx, lord);      /* lord.print: CUPS over IPP and eSCL scanners */
+    js_webpw_register(ctx, lord);      /* lord.webpw: LordOS's prompts for the browser connector (docs/PASSWORDS-BROWSER.md) */
     js_vault_register(ctx, lord);      /* lord.vault: Passwords and the keyring through the lord-vault helper */
     js_mail_register(ctx, lord);       /* lord.mail: Mail, Calendar, Contacts, Reminders via lord-maild (docs/MAIL.md) */
     js_sftp_register(ctx, lord);       /* lord.sftp: the Terminal's Files mode via lord-sftp (docs/TERMINAL.md) */
@@ -1837,6 +1839,15 @@ void js_backup_event(const char *json) {
     if (!ctx) return;
     JSValueConst arg = JS_ParseJSON(ctx, json, strlen(json), "<backup>");
     JS_FreeValue(ctx, call_global("__lordBackup", 1, &arg));
+    JS_FreeValue(ctx, arg);
+    drain_jobs();
+}
+
+/* The browser connector (webpw/webpw.c): its question changed, or Passwords is asked for → __lordWebpw(event). */
+void js_webpw_event(const char *json) {
+    if (!ctx) return;
+    JSValueConst arg = JS_ParseJSON(ctx, json, strlen(json), "<webpw>");
+    JS_FreeValue(ctx, call_global("__lordWebpw", 1, &arg));
     JS_FreeValue(ctx, arg);
     drain_jobs();
 }

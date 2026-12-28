@@ -147,7 +147,7 @@ for h in lord-media:"libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
          lord-doc:"libpoppler-glib-dev libarchive-dev" lord-ocr:"libtesseract-dev" lord-tts:"tools/tts/fetch-audiocpp.sh" \
          lord-upscale:"tools/upscale/fetch-ncnn.sh" lord-stt:"tools/stt/fetch-whispercpp.sh" \
          lord-screencast:"libpipewire-0.3-dev" \
-         lord-vault:"" lord-maild:"" lord-oauthcb:"" lord-mailsig:"" lord-mailpriv:"" lord-mailimport:"" lord-bench:"" lord-clean:"" lord-lan:"" lord-fetch:"" lord-hidpp:"" lord-nvgpu:"" lord-spell:"" lord-appstream:"" lord-fdroid:"" \
+         lord-vault:"" lord-pwproxy:"" lord-maild:"" lord-oauthcb:"" lord-mailsig:"" lord-mailpriv:"" lord-mailimport:"" lord-bench:"" lord-clean:"" lord-lan:"" lord-fetch:"" lord-hidpp:"" lord-nvgpu:"" lord-spell:"" lord-appstream:"" lord-fdroid:"" \
          lord-tls:"" lord-sftp:"" lord-llm:"" lordos-guest:"" lord-themec:"" lord-model:""; do
     b=${h%%:*}; need=${h#*:}
     [ -x "server/build/$b" ] && continue
@@ -324,6 +324,10 @@ fi
 # lord-vault: Passwords and the system keyring (docs/PASSWORDS.md); lord-server only launches the one in its own folder
 [ -x server/build/lord-vault ] && install -m 755 server/build/lord-vault "$L/bin/lord-vault"
 [ -x "$L/bin/lord-vault" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-vault" 2>/dev/null || true; }
+# lord-pwproxy: what a browser starts for LordOS's Passwords extension (docs/PASSWORDS-BROWSER.md). Nothing here tells any browser
+# about it: the files that do (A6 there) are not in the package
+[ -x server/build/lord-pwproxy ] && install -m 755 server/build/lord-pwproxy "$L/bin/lord-pwproxy"
+[ -x "$L/bin/lord-pwproxy" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-pwproxy" 2>/dev/null || true; }
 # lord-maild: IMAP/SMTP/CalDAV/CardDAV with TLS for Mail (docs/MAIL.md); lord-server only launches the one in its own folder
 [ -x server/build/lord-maild ] && install -m 755 server/build/lord-maild "$L/bin/lord-maild"
 [ -x "$L/bin/lord-maild" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-maild" 2>/dev/null || true; }

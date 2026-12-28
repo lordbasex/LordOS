@@ -36,6 +36,8 @@
 #include "disk/disk.h"
 #include "backup/backup.h"
 #include "backup/bkclisrv.h"
+#include "ui/js_webpw.h"
+#include "webpw/webpw.h"
 #include "cloud/cloud.h"
 #include "ui/js_cloud.h"
 #include "fsasync.h"
@@ -4394,6 +4396,8 @@ int main(int argc, char **argv) {
     if (ok && !s.greeter && getenv("HOME") && session_user) backup_start(getenv("HOME"), session_user);
     /* the lordos-backup command asks this session (backup/bkclisrv.c): $XDG_RUNTIME_DIR/lordos-backup.sock */
     if (ok && !s.greeter && backup_fd() >= 0 && bkclisrv_start()) fprintf(stderr, "lord-server: no channel for the lordos-backup command\n");
+    /* a browser's Passwords extension asks this session (webpw/webpw.c): $XDG_RUNTIME_DIR/lordos-passwords.sock */
+    if (ok && !s.greeter && session_user && js_webpw_start()) fprintf(stderr, "lord-server: no channel for the browsers' Passwords\n");
     /* Cloud: rclone rcd on a Unix socket, started when there is an account (cloud/cloud.c, docs/CLOUD.md) */
     if (ok && !s.greeter && getenv("HOME") && session_user && js_cloud_start(getenv("HOME"))) fprintf(stderr, "lord-server: no Cloud\n");
     if (ok && snd_start()) fprintf(stderr, "lord-server: no PipeWire for now (sound); it retries on its own\n");
@@ -4800,6 +4804,8 @@ int main(int argc, char **argv) {
         if (cad >= 0 && (delay < 0 || cad < delay)) delay = cad;
         int bcw = bkclisrv_timeout_ms();                /* a lordos-backup peer whose time runs out */
         if (bcw >= 0 && (delay < 0 || bcw < delay)) delay = bcw;
+        int wpw = webpw_timeout_ms();                   /* a browser's question whose time runs out */
+        if (wpw >= 0 && (delay < 0 || wpw < delay)) delay = wpw;
         double fwd = fswatch_timeout(now_ms());        /* lord.fs.watch: a coalesced call waiting for its 150 ms */
         if (fwd >= 0 && (delay < 0 || fwd < delay)) delay = fwd;
 
@@ -4837,7 +4843,7 @@ int main(int argc, char **argv) {
         wl_flush();
         mirror_clipboard(term_clipboard(), term_clipboard_gen());
         share_clipboard(term_clipboard(), term_clipboard_gen(), term_clipboard_sensitive());
-        struct pollfd pfd[216 + PADS_POLL + BKCLISRV_FDS + INPUT_MAX_DEVICES + TERM_MAX];     /* +BKCLISRV_FDS the lordos-backup command, +32 brokers of isolated apps, +40 media, +26 machines (their pictures, the state's eventfd, the library's watch, 8 lord-vm pidfds), +40 Spawn helpers, +5 test hooks (lord-server-test), +1 the Store's Android jobs */
+        struct pollfd pfd[216 + PADS_POLL + BKCLISRV_FDS + WEBPW_FDS + INPUT_MAX_DEVICES + TERM_MAX];     /* +BKCLISRV_FDS the lordos-backup command, +WEBPW_FDS the browsers' Passwords, +32 brokers of isolated apps, +40 media, +26 machines (their pictures, the state's eventfd, the library's watch, 8 lord-vm pidfds), +40 Spawn helpers, +5 test hooks (lord-server-test), +1 the Store's Android jobs */
         int term_ids[TERM_MAX];
         double padw = pads_tick(now_ms(), !s.headless && wl_droid_window(), pads_gate(&s));
         if (padw >= 0 && (wait < 0 || padw < wait)) wait = (int)padw + 1;
@@ -4863,6 +4869,8 @@ int main(int argc, char **argv) {
         if (bkbase >= 0) pfd[n++] = (struct pollfd){ backup_fd(), POLLIN, 0 };
         int bcbase = n, nbc = bkclisrv_pollfds(pfd + n, BKCLISRV_FDS);
         n += nbc;
+        int wpbase = n, nwp = webpw_pollfds(pfd + n, WEBPW_FDS);
+        n += nwp;
         int clbase = cloud_fd() >= 0 ? n : -1;
         if (clbase >= 0) pfd[n++] = (struct pollfd){ cloud_fd(), POLLIN, 0 };
         int fabase = fsasync_fd() >= 0 ? n : -1;                 /* lord.fs.*Async answers (Files on slow mounts) */
@@ -5034,6 +5042,7 @@ int main(int argc, char **argv) {
         if (snbase >= 0 && pfd[snbase].revents) sni_dispatch();
         if (bkbase >= 0 && pfd[bkbase].revents) backup_dispatch(js_backup_event);
         bkclisrv_dispatch(pfd + bcbase, nbc);         /* also closes the peers whose time ran out */
+        webpw_dispatch(pfd + wpbase, nwp);
         if (clbase >= 0 && pfd[clbase].revents) js_cloud_dispatch();
         if (fabase >= 0 && pfd[fabase].revents) js_fs_dispatch();
         if (fwbase >= 0 && pfd[fwbase].revents) fswatch_read(now_ms());

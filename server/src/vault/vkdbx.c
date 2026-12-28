@@ -416,6 +416,23 @@ static uint8_t *own_read(const char *name, size_t *n) {
     return b;
 }
 
+int vp_secret(const Vault *v, uint8_t out[32]) {
+    if (!v->unlocked || (v->k ? !v->k->o : !v->vk)) return -1;
+    memcpy(out, v->k ? v->k->o->comp : v->vk, 32);
+    return 0;
+}
+static char *web_path(const Vault *v, const char *name, char *o, size_t n) {
+    if (v->k) return own_path(v->k->id, name, o, n);
+    snprintf(o, n, "%s", name);
+    return o;
+}
+int vp_own_put(const Vault *v, const char *name, const uint8_t *b, size_t n) {
+    char p[80], dir[40];
+    if (v->k) { snprintf(dir, sizeof dir, "v-%s", v->k->id); if (mkdirat(vault_dirfd, dir, 0700) && errno != EEXIST) return -1; }
+    return own_write(web_path(v, name, p, sizeof p), b, n);
+}
+uint8_t *vp_own_get(const Vault *v, const char *name, size_t *n) { char p[80]; return own_read(web_path(v, name, p, sizeof p), n); }
+
 /* our copy, v-<id>/ways: "LORDWAY2", what the file's key is made from, whether the id is in the file, a hash of its root
  * group's own number (a file without the id has to have it to be the same one), and the block as it is in the file */
 #define WHEAD 26
