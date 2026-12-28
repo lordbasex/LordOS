@@ -205,6 +205,8 @@
   "android.thawed": "Android davam edir",
   "android.micOn": "Android mikrofondan istifadə edə bilər",
   "android.micOff": "Android mikrofondan istifadə edə bilməz",
+  "android.volumeOn": "Android tətbiqləri Android-in növbəti başlanğıcından etibarən ~/Android qovluğunda saxlayacaq",
+  "android.volumeOff": "Android tətbiqləri növbəti başlanğıcdan etibarən Android-in öz yaddaşında saxlayacaq",
   "android.removed": "Android silindi",
   "android.microgOn": "microG yandırılıb; Android başlayanda tətbiq olunur",
   "android.microgOff": "microG söndürülüb; Android başlayanda tətbiq olunur",

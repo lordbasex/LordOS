@@ -214,6 +214,8 @@
   "android.thawed": "Android pratęstas",
   "android.micOn": "Android gali naudoti mikrofoną",
   "android.micOff": "Android negali naudoti mikrofono",
+  "android.volumeOn": "Android programos įrašys į ~/Android nuo kito Android paleidimo",
+  "android.volumeOff": "Android programos įrašys į pačios Android saugyklą nuo kito paleidimo",
   "android.removed": "Android pašalintas",
   "android.microgOn": "microG įjungtas; tai įsigalioja paleidus Android",
   "android.microgOff": "microG išjungtas; tai įsigalioja paleidus Android",

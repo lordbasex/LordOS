@@ -196,6 +196,8 @@
   "android.thawed": "Android đã tiếp tục",
   "android.micOn": "Android được dùng micrô",
   "android.micOff": "Android không được dùng micrô",
+  "android.volumeOn": "Ứng dụng Android sẽ lưu vào ~/Android từ lần khởi động Android tiếp theo",
+  "android.volumeOff": "Ứng dụng Android sẽ lưu vào bộ nhớ riêng của Android từ lần khởi động tiếp theo",
   "android.removed": "Đã gỡ Android",
   "android.microgOn": "microG đang bật; có hiệu lực khi Android khởi động",
   "android.microgOff": "microG đang tắt; có hiệu lực khi Android khởi động",

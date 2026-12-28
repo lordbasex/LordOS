@@ -205,6 +205,8 @@
   "android.thawed": "Android ادامه یافت",
   "android.micOn": "Android می‌تواند از میکروفون استفاده کند",
   "android.micOff": "Android نمی‌تواند از میکروفون استفاده کند",
+  "android.volumeOn": "برنامه‌های Android از شروع بعدی Android در ~/Android ذخیره می‌کنند",
+  "android.volumeOff": "برنامه‌های Android از شروع بعدی در حافظهٔ خود Android ذخیره می‌کنند",
   "android.removed": "Android حذف شد",
   "android.microgOn": "microG روشن است؛ هنگام شروع Android اعمال می‌شود",
   "android.microgOff": "microG خاموش است؛ هنگام شروع Android اعمال می‌شود",

@@ -205,6 +205,8 @@
   "android.thawed": "Android is hervat",
   "android.micOn": "Android mag de microfoon gebruiken",
   "android.micOff": "Android mag de microfoon niet gebruiken",
+  "android.volumeOn": "Android-apps bewaren in ~/Android vanaf de volgende start van Android",
+  "android.volumeOff": "Android-apps bewaren in de eigen opslag van Android vanaf de volgende start",
   "android.removed": "Android is verwijderd",
   "android.microgOn": "microG staat aan; dit geldt wanneer Android start",
   "android.microgOff": "microG staat uit; dit geldt wanneer Android start",

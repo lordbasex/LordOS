@@ -205,6 +205,8 @@
   "android.thawed": "Android è ripreso",
   "android.micOn": "Android può usare il microfono",
   "android.micOff": "Android non può usare il microfono",
+  "android.volumeOn": "Le app Android salvano in ~/Android dal prossimo avvio di Android",
+  "android.volumeOff": "Le app Android salvano nell'archivio proprio di Android dal prossimo avvio",
   "android.removed": "Android è stato rimosso",
   "android.microgOn": "microG è attivo; si applica all'avvio di Android",
   "android.microgOff": "microG è disattivato; si applica all'avvio di Android",

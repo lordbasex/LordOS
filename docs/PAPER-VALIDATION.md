@@ -1373,3 +1373,10 @@ pattern of go-link-console), with live measurements around it:
 | 6.6 | History can be cleared and turned off; the battery's deleted; `settings.json` 0600 (#638); a notification when saved firewall rules aren't in force (#636) | Test (`usehistory_test`, `batthist-test`, `bgsave-test`, `firstrun_image_test.sh`, `firewallnotice_test`) and a VM | Holds there; the installer, the live session, a Raspberry Pi image and the OVA not started with it |
 | 10.1 | A password field that had the caret when a viewer connected takes the viewer's keys (#364); the administrator prompt doesn't | Test (`secret_fields_scene`, `password_field_test`) and a VM through port 5673: Files, Passwords, GTK 3, GTK 4, Qt 6, Chromium, the lock screen | Holds there; not the keyring's prompt, Wi-Fi or VPN passwords |
 | 10.1 | A Consumer Control with one numbered button isn't a tablet's button pad (#640) | Test (`build/tablet-test`: the reported keyboard's description and a real sound card's) | Holds in the test; **the reported keyboard not tried** |
+
+
+## In development, after 0.8.10.5
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 10.3 | In development: the folders Android apps save in are `~/Android`'s, one set of files; the move of what Android had loses nothing when it is stopped or the power is cut; a person-only switch that root keeps | Test (`build/droid-admin-test`, `build/fsops-test`, `tests/android_sys_model_test.mjs`, `tests/android_volume_hands_scene.mjs`; LordBridge's `build/volume-test` on ext4, XFS and Btrfs) and a session in a virtual machine (2026-12-25: a download, a system screenshot, a stop and a reset during the move of 3,200 files, a full disk, a FUSE home, a second account; an account whose main group another has, Android restarting its services) | Holds there; **no real computer tried**, needs a `lordos-bridge-android` that isn't published |

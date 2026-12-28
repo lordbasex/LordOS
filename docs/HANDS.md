@@ -607,7 +607,8 @@ the other:
   microG's (`android-mic` saves `/var/lib/lordos/android/.<uid>.mic` and `android-start` reads it; `mic=on` is no
   longer an argument), so no saved setting turns it on later (an older version's choice is carried to root once, at
   the first start after the update, from memory: settings migration 12); `android-mic` is an administrator request,
-  refused to an agent by `hands_native_guard`.
+  refused to an agent by `hands_native_guard`. **"Save in ~/Android"** (Settings → Android → Shared folder) is the same:
+  `'never'`, `setAndroidVolume` refuses an agent's input, and the choice is root's (`android-volume`, `.<uid>.volume-off`).
 - **Another device is another capture** (`hands_capture_same`: "on before" means on, and on that very device). While
   a machine's microphone is on, or as it is turned on, an agent's input can't choose another **input device** for it
   (`lord.vm.sound`'s `input`; what is on now is the running session's word, not only `machine.json`'s); the output
