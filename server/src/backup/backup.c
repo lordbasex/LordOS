@@ -486,8 +486,9 @@ static void first_config(Config *c) {
 }
 
 /* The texts of the two files as the settings are now (with mu held). What waits for a check isn't in them, nor what only makes
- * sense with it: a job without a source yet, a mark under a source that isn't taken (without any left it copies nothing, it isn't
- * "everything"). -1: no memory */
+ * sense with it: a new job without a source yet, a mark under a source that isn't taken (without any left it copies nothing, it
+ * isn't "everything"). A job whose sources are being changed is there with the ones it had (settle): a power cut finds it whole.
+ * -1: no memory */
 static int texts(char **jobs, char **old) {
     BkjSet v = set;
     int r = -1;
@@ -499,17 +500,20 @@ static int texts(char **jobs, char **old) {
         if (!a->nsrc) continue;
         BkjJob *b = &v.j[v.njobs++];
         *b = *a;
-        b->ndests = 0;
+        b->ndests = b->nsrc = 0;
         memset(b->d, 0, sizeof b->d);
+        if (!(b->src = calloc((size_t)a->nsrc, sizeof *b->src))) goto out;
+        for (int s = 0; s < a->nsrc; s++) if (a->src[s].st != BKJ_SRC_NEW) b->src[b->nsrc++] = a->src[s];
+        for (int s = 0; s < a->nsrc; s++) if (a->src[s].st == BKJ_SRC_NEW && b->nsrc < BKJ_SOURCES) b->src[b->nsrc++] = a->src[s];
         for (int k = 0; k < a->ndests; k++) {
             BkjDest *e = &b->d[b->ndests];
             *e = a->d[k];
-            e->incl = NULL;
-            e->nincl = 0;
+            e->incl = e->want = NULL;
+            e->nincl = e->nwant = 0;
             if (a->d[k].incl) {
                 if (!(e->incl = calloc((size_t)a->d[k].nincl + 1, sizeof *e->incl))) goto out;
                 for (int m = 0; m < a->d[k].nincl; m++)
-                    for (int s = 0; s < a->nsrc; s++) if (a->src[s].rel && covers(a->src[s].rel, a->d[k].incl[m])) { e->incl[e->nincl++] = a->d[k].incl[m]; break; }
+                    for (int s = 0; s < b->nsrc; s++) if (b->src[s].rel && covers(b->src[s].rel, a->d[k].incl[m])) { e->incl[e->nincl++] = a->d[k].incl[m]; break; }
             }
             b->ndests++;
         }
@@ -518,7 +522,10 @@ static int texts(char **jobs, char **old) {
     *old = bkj_old_text(&v);
     r = *jobs && *old ? 0 : -1;
 out:
-    for (int i = 0; i < v.njobs; i++) for (int k = 0; k < v.j[i].ndests + (r && i == v.njobs - 1); k++) if (k < BKJ_DESTS) free(v.j[i].d[k].incl);
+    for (int i = 0; i < v.njobs; i++) {
+        for (int k = 0; k < v.j[i].ndests + (r && i == v.njobs - 1); k++) if (k < BKJ_DESTS) free(v.j[i].d[k].incl);
+        free(v.j[i].src);
+    }
     free(v.j);
     if (r) { free(*jobs); free(*old); *jobs = *old = NULL; }
     return r;
@@ -896,11 +903,25 @@ static void look_if_old(Dest *d, double old) {
 
 /* ---- what the settings brought and only the disk can say ---- */
 
-static void pend_free(Pend *p) {
-    for (int i = 0; i < p->d.nincl; i++) free(p->d.incl[i]);
-    free(p->d.incl);
-    free(p);
+static void rels_free(char **v, int n) { for (int i = 0; v && i < n; i++) free(v[i]); free(v); }
+static int strs_same(char *const *a, int na, char *const *b, int nb) {
+    if (!a != !b || na != nb) return 0;
+    for (int i = 0; i < na; i++) if (strcmp(a[i], b[i])) return 0;
+    return 1;
 }
+/* its own copy of some rels: the settings may change while who needs them is using them */
+static char **rels_copy(const char *const *v, int n) {
+    char **o = calloc((size_t)n + 1, sizeof *o);
+    for (int i = 0; o && i < n; i++) if (!(o[i] = strdup(v[i]))) { while (i) free(o[--i]); free(o); return NULL; }
+    return o;
+}
+static void marks_free(BkjDest *c) {
+    rels_free(c->incl, c->nincl);
+    rels_free(c->want, c->nwant);
+    c->incl = c->want = NULL;
+    c->nincl = c->nwant = c->edit = 0;
+}
+static void pend_free(Pend *p) { marks_free(&p->d); free(p); }
 
 /* out of the list; a thread that is on it frees it when its disk answers */
 static void pend_drop(Pend *p) {
@@ -912,45 +933,95 @@ static void pend_drop(Pend *p) {
 static void src_free(BkjSource *s) { free(s->rel); free(s->path); free(s->uuid); free(s->sub); }
 static void src_remove(BkjJob *j, int i) { src_free(&j->src[i]); memmove(&j->src[i], &j->src[i + 1], (size_t)(--j->nsrc - i) * sizeof *j->src); }
 static void dest_conf_remove(BkjJob *j, int i) {
-    for (int m = 0; m < j->d[i].nincl; m++) free(j->d[i].incl[m]);
-    free(j->d[i].incl);
+    marks_free(&j->d[i]);
     memmove(&j->d[i], &j->d[i + 1], (size_t)(--j->ndests - i) * sizeof *j->d);
 }
 
-/* is there a source for that mark, taken or being checked? */
-static int has_source(const BkjJob *j, const char *mark) {
-    for (int i = 0; i < j->nsrc; i++) if (j->src[i].rel && covers(j->src[i].rel, mark)) return 1;
-    for (Pend *p = pends; p; p = p->next) if (p->source && p->st <= P_CHECKING && !strcmp(p->job, j->id) && covers(p->rel, mark)) return 1;
+/* An edit of the sources. Only the disk says whether a new source can be copied, and until it has said it of all of them the job
+ * goes on as it was: here, in what is copied and in the files. So while a job has a source being checked,
+ *   - what the edit takes out is still in it (BKJ_SRC_LEAVING), and what it brought and was taken is BKJ_SRC_NEW;
+ *   - each destination's `want` is what the edit marks there, and `incl` what it had, which is what is copied (edit 1; 2: a
+ *     destination that is new too, and had nothing).
+ * With the last answer (settle) all of it is done, or, if one was refused, nothing is taken out: a source given in the place of
+ * another doesn't leave the job without both. The window is told of the edit, as the person sent it (backup_settings_json). */
+
+static int src_being(const BkjJob *j) {
+    for (const Pend *p = pends; p; p = p->next) if (p->source && p->st <= P_CHECKING && !strcmp(p->job, j->id)) return 1;
+    return 0;
+}
+/* is there a source for that mark, taken or being checked? leaving: 1 also one that the edit takes out, 2 only those */
+static int has_source(const BkjJob *j, const char *mark, int leaving) {
+    for (int i = 0; i < j->nsrc; i++)
+        if (j->src[i].rel && (j->src[i].st == BKJ_SRC_LEAVING ? leaving : leaving < 2) && covers(j->src[i].rel, mark)) return 1;
+    for (Pend *p = pends; p && leaving < 2; p = p->next) if (p->source && p->st <= P_CHECKING && !strcmp(p->job, j->id) && covers(p->rel, mark)) return 1;
     return 0;
 }
 static void marks_left(const BkjJob *j, BkjDest *c) {
     int n = 0;
-    for (int m = 0; m < c->nincl; m++) if (has_source(j, c->incl[m])) c->incl[n++] = c->incl[m]; else free(c->incl[m]);
+    for (int m = 0; m < c->nincl; m++) if (has_source(j, c->incl[m], 1)) c->incl[n++] = c->incl[m]; else free(c->incl[m]);
     c->nincl = n;                               /* none left: that destination copies nothing, never everything */
 }
+/* c is of a job with an edit going, and has just what the person sent: from now on that is `want`. had: what it copies until then;
+ * NULL: it is new, and copies what is there already of it. -1: no memory, and c is as it was */
+static int edit_begin(const BkjJob *j, BkjDest *c, const BkjDest *had) {
+    int old = had && had->edit != 2;
+    const BkjDest *o = old ? had : c;
+    char **v = o->incl ? rels_copy((const char *const *)o->incl, o->nincl) : NULL;
+    if (o->incl && !v) return -1;
+    int n = o->nincl;
+    if (c != had || !c->edit) { c->want = c->incl; c->nwant = c->nincl; }
+    c->incl = v;
+    c->nincl = n;
+    c->edit = old ? 1 : 2;
+    if (!old) marks_left(j, c);
+    return 0;
+}
+/* the edit is done, or undone, in one destination. bad: a source was refused, and those that were leaving stay. Without memory for
+ * it, it goes on with what it had. 1: it copies something else now */
+static int edit_end(const BkjJob *j, BkjDest *c, int bad) {
+    char **was = c->edit && c->incl ? rels_copy((const char *const *)c->incl, c->nincl) : NULL;
+    int nwas = c->nincl, all_was = !c->incl, changed = 0;
+    if (c->edit && bad && c->edit == 1 && c->want) {        /* the marks that still have where, and what it had of those that stay */
+        char **v = calloc((size_t)(c->nwant + c->nincl + j->nsrc) + 1, sizeof *v), *t;
+        int n = 0, no = !v;
+        for (int i = 0; !no && i < c->nwant; i++) if (has_source(j, c->want[i], 0)) { if ((t = strdup(c->want[i]))) v[n++] = t; else no = 1; }
+        int all = !c->incl && !n;                           /* none is left of the edit: everything, as it was */
+        for (int i = 0; !no && !all && !c->incl && i < j->nsrc; i++) if (j->src[i].st == BKJ_SRC_LEAVING) { if ((t = strdup(j->src[i].rel))) v[n++] = t; else no = 1; }
+        for (int i = 0; !no && c->incl && i < c->nincl; i++) if (has_source(j, c->incl[i], 2)) { if ((t = strdup(c->incl[i]))) v[n++] = t; else no = 1; }
+        if (no || all || n > BKJ_MARKS) rels_free(v, n);
+        else { rels_free(c->incl, c->nincl); c->incl = v; c->nincl = n; }
+    } else if (c->edit) {
+        rels_free(c->incl, c->nincl);
+        c->incl = c->want;
+        c->nincl = c->nwant;
+        c->want = NULL;
+    }
+    rels_free(c->want, c->nwant);
+    c->want = NULL;
+    c->nwant = 0;
+    marks_left(j, c);
+    if (c->edit) changed = all_was ? c->incl != NULL : !strs_same(was, nwas, c->incl, c->nincl);
+    c->edit = 0;
+    rels_free(was, nwas);
+    return changed;
+}
 
-/* a source is taken (with mu held): the ones inside it are in it now */
+/* a source is taken (with mu held) */
 static const char *source_taken(BkjJob *j, Pend *p) {
-    for (int i = j->nsrc; i-- > 0;) if (j->src[i].rel && covers(p->rel, j->src[i].rel)) src_remove(j, i);
-    if (j->nsrc >= BKJ_SOURCES) return "backup.tooManyJobs";
+    int n = 0;
+    for (int i = 0; i < j->nsrc; i++) n += j->src[i].st != BKJ_SRC_LEAVING;
+    if (n >= BKJ_SOURCES) return "backup.tooManyJobs";
     BkjSource *v = realloc(j->src, (size_t)(j->nsrc + 1) * sizeof *v);
     if (!v) return "backup.busy";
     j->src = v;
     memset(&v[j->nsrc], 0, sizeof *v);
     if (!(v[j->nsrc].rel = strdup(p->rel))) return "backup.busy";
-    j->nsrc++;
+    v[j->nsrc++].st = BKJ_SRC_NEW;
     return NULL;
 }
 
-/* a source is refused (with mu held): what was only for it goes, and with the last one a job that never had any */
-static void source_refused(BkjJob *j) {
-    int more = j->nsrc;
-    for (Pend *p = pends; p; p = p->next) more |= p->source && p->st <= P_CHECKING && !strcmp(p->job, j->id);
-    if (more) {
-        for (int i = 0; i < j->ndests; i++) marks_left(j, &j->d[i]);
-        for (Pend *p = pends; p; p = p->next) if (!p->source && p->st <= P_CHECKING && !strcmp(p->job, j->id)) marks_left(j, &p->d);
-        return;
-    }
+/* out of the settings, with its destinations and what was being checked for it (with mu held) */
+static void job_remove(BkjJob *j) {
     for (Pend *p = pends, *q; p; p = q) { q = p->next; if (!p->source && p->st <= P_CHECKING && !strcmp(p->job, j->id)) pend_drop(p); }
     while (j->ndests) { Dest *d = dest_of(j->id, j->d[0].id); if (d) dest_drop(d); dest_conf_remove(j, 0); }
     BkjSet one = { .njobs = 1, .j = malloc(sizeof *j) };
@@ -958,6 +1029,32 @@ static void source_refused(BkjJob *j) {
     if (one.j) { *one.j = *j; bkj_free(&one); }
     memmove(&set.j[at], &set.j[at + 1], (size_t)(--set.njobs - at) * sizeof *set.j);
     dests_order();
+}
+
+/* a source was answered, or couldn't be asked about (bad), with mu held: with the last one the edit ends. Only a new job, which never
+ * had a source, goes when all of its own are refused */
+static void settle(BkjJob *j, int bad) {
+    if (src_being(j)) return;
+    bad |= j->refused;
+    j->refused = 0;
+    if (!j->nsrc) { job_remove(j); return; }
+    int less = 0;
+    for (int i = j->nsrc; i-- > 0 && !bad;) if (j->src[i].st == BKJ_SRC_LEAVING) { src_remove(j, i); less = 1; }
+    for (int i = j->nsrc; i-- > 0;) {           /* one inside another is in it already; and a file with too many isn't written */
+        int in = 0, new = j->src[i].st == BKJ_SRC_NEW;
+        for (int k = 0; k < j->nsrc && !in; k++) in = k != i && covers(j->src[k].rel, j->src[i].rel);
+        if (!in && (!new || j->nsrc <= BKJ_SOURCES)) continue;
+        for (Pend *p = pends; p && !in; p = p->next)
+            if (p->source && !strcmp(p->job, j->id) && !strcmp(p->rel, j->src[i].rel)) { p->st = P_REFUSED; snprintf(p->error, sizeof p->error, "backup.tooManyJobs"); }
+        src_remove(j, i);
+    }
+    for (int i = 0; i < j->ndests; i++) {
+        int other = edit_end(j, &j->d[i], bad) || less;
+        /* what was being copied of what isn't in it any more isn't wanted: again, with what there is now */
+        if (other && working && work == W_BACKUP && working->cf == &j->d[i] && !working->cancel) working->cancel = working->aside = 1;
+    }
+    for (Pend *p = pends; p; p = p->next) if (!p->source && p->st <= P_CHECKING && !strcmp(p->job, j->id)) edit_end(j, &p->d, bad);
+    for (int i = 0; i < j->nsrc; i++) j->src[i].st = BKJ_SRC;
 }
 
 /* a destination is taken (with mu held): in its place, or in the one of the destination that it was chosen instead of */
@@ -976,9 +1073,14 @@ static const char *dest_taken(BkjJob *j, Pend *p, const char *real) {
         p->d.at = o ? o->at : -1;
         p->d.encrypt = o ? o->encrypt : first_def.encrypt;
         if (o && o->incl) {
-            if (!(p->d.incl = calloc((size_t)o->nincl + 1, sizeof *p->d.incl))) return "backup.busy";
-            for (int m = 0; m < o->nincl; m++) if (!(p->d.incl[p->d.nincl++] = strdup(o->incl[m]))) { p->d.nincl--; return "backup.busy"; }
+            if (!(p->d.incl = rels_copy((const char *const *)o->incl, o->nincl))) return "backup.busy";
+            p->d.nincl = o->nincl;
         }
+        if (o && o->want) {
+            if (!(p->d.want = rels_copy((const char *const *)o->want, o->nwant))) return "backup.busy";
+            p->d.nwant = o->nwant;
+        }
+        if (o) p->d.edit = o->edit;
     }
     snprintf(p->d.path, sizeof p->d.path, "%s", real);
     int pause = old && old->pause, pos = old && p->legacy ? old->pos : p->pos;
@@ -989,8 +1091,8 @@ static const char *dest_taken(BkjJob *j, Pend *p, const char *real) {
     if (!d) { dests_order(); return "backup.busy"; }
     memmove(&j->d[at + 1], &j->d[at], (size_t)(j->ndests++ - at) * sizeof *j->d);
     j->d[at] = p->d;
-    p->d.incl = NULL;
-    p->d.nincl = 0;
+    p->d.incl = p->d.want = NULL;
+    p->d.nincl = p->d.nwant = 0;
     dests_order();
     d->pause = pause;
     d->pos = pos;
@@ -1012,7 +1114,7 @@ static void *check_main(void *arg) {
         p->st = no ? P_REFUSED : P_TAKEN;
         snprintf(p->error, sizeof p->error, "%s", no ? no : "");
         if (legacy) { choice.pending = choice.run = 0; choice.done = 1; choice.ok = !no; snprintf(choice.error, sizeof choice.error, "%s", p->error); }
-        if (no && p->source && j) source_refused(j);
+        if (p->source && j) { if (no) j->refused = 1; settle(j, 0); }
         set.rev++;
         reads++;
     } else pend_free(p);
@@ -1383,12 +1485,6 @@ static void failed(Dest *d, const char *why) {
     snprintf(d->last_error, sizeof d->last_error, "%s", why);
 }
 
-/* its own copy of some rels: the settings may change while it copies */
-static char **rels_copy(const char *const *v, int n) {
-    char **o = calloc((size_t)n + 1, sizeof *o);
-    for (int i = 0; o && i < n; i++) if (!(o[i] = strdup(v[i]))) { while (i) free(o[--i]); free(o); return NULL; }
-    return o;
-}
 /* (with mu held) there is something to copy, and the exclusions leave all of it out: the job's, or LordOS's own */
 static int out_of(const BkjJob *j, const char *rel) {
     int out = 0;
@@ -1401,7 +1497,6 @@ static int all_excluded(const BkjJob *j, const BkjDest *c) {
     for (int i = 0; i < n && !in; i++) in = !out_of(j, c->incl ? c->incl[i] : j->src[i].rel ? j->src[i].rel : "");
     return n > 0 && !in;
 }
-static void rels_free(char **v, int n) { for (int i = 0; v && i < n; i++) free(v[i]); free(v); }
 
 /* <machine>/job.json: whose this folder is, for whoever finds the disk. The first job's folder has none, as always */
 static void job_file(const char *machine, const char *id, const char *name) {
@@ -2205,13 +2300,15 @@ void backup_choice_drop(void) {
 static const char *interval_name(int s) { return s == 0 ? "manual" : s == 86400 ? "daily" : s == 7 * 86400 ? "weekly" : "hourly"; }
 
 static void add_conf(Text *t, const BkjDest *c, int pending, int *n) {
+    char *const *v = c->edit ? c->want : c->incl;               /* as the person sent it */
+    int nv = c->edit ? c->nwant : c->nincl;
     add(t, "%s{\"id\":\"%s\",\"path\":", (*n)++ ? "," : "", c->id);
     quote(t, c->path);
     add(t, ",\"include\":");
-    if (!c->incl) add(t, "null");
+    if (!v) add(t, "null");
     else {
         add(t, "[");
-        for (int i = 0; i < c->nincl; i++) { if (i) add(t, ","); quote(t, c->incl[i]); }
+        for (int i = 0; i < nv; i++) { if (i) add(t, ","); quote(t, v[i]); }
         add(t, "]");
     }
     add(t, ",\"interval\":\"%s\",\"at\":", interval_name(c->interval));
@@ -2230,7 +2327,7 @@ char *backup_settings_json(void) {
         add(t, "%s{\"id\":\"%s\",\"name\":", i ? "," : "", j->id);
         quote(t, j->name);
         add(t, ",\"icon\":\"%s\",\"sources\":[", j->icon);
-        for (int k = 0; k < j->nsrc; k++) if (j->src[k].rel) { if (n++) add(t, ","); quote(t, j->src[k].rel); }
+        for (int k = 0; k < j->nsrc; k++) if (j->src[k].rel && j->src[k].st != BKJ_SRC_LEAVING) { if (n++) add(t, ","); quote(t, j->src[k].rel); }
         n = 0;
         for (const Pend *p = pends; p; p = p->next) if (p->source && p->st <= P_CHECKING && !strcmp(p->job, j->id)) { add(t, n++ ? "," : "],\"pending\":["); quote(t, p->rel); }
         add(t, "],\"exclude\":[");
@@ -2272,11 +2369,6 @@ static int src_has(const BkjJob *j, const char *rel) {
     for (int i = 0; j && i < j->nsrc; i++) if (j->src[i].rel && !strcmp(j->src[i].rel, rel)) return 1;
     return 0;
 }
-static int strs_same(char *const *a, int na, char *const *b, int nb) {
-    if (!a != !b || na != nb) return 0;
-    for (int i = 0; i < na; i++) if (strcmp(a[i], b[i])) return 0;
-    return 1;
-}
 /* do they copy the same to that destination? */
 static int same_content(const BkjJob *a, const BkjDest *x, const BkjJob *b, const BkjDest *y) {
     if (a->nsrc != b->nsrc || !strs_same(a->excl, a->nexcl, b->excl, b->nexcl) || !strs_same(x->incl, x->nincl, y->incl, y->nincl)) return 0;
@@ -2316,7 +2408,7 @@ int backup_settings_set(const char *json, char *err, size_t n) {
             swaps += new && d;
             /* what a refused source can leave (marks_left), and only that goes back as it came: it copies nothing */
             const BkjDest *had = d ? d->cf : p ? &p->d : NULL;
-            if (c->incl && !c->nincl && !(had && had->incl && !had->nincl)) no = "backup.badConfig";
+            if (c->incl && !c->nincl && !(had && (had->edit ? had->want && !had->nwant : had->incl && !had->nincl))) no = "backup.badConfig";
         }
         if (j->ndests + swaps > BKJ_DESTS) no = "backup.tooManyJobs";        /* the one it takes the place of stays until it is taken */
     }
@@ -2334,45 +2426,55 @@ int backup_settings_set(const char *json, char *err, size_t n) {
         BkjJob *o = job_of(j->id);
         for (int k = 0; k < j->nsrc;) {
             const char *rel = j->src[k].rel;
-            if (src_has(o, rel)) { k++; continue; }
+            if (src_has(o, rel)) {
+                for (int m = 0; m < o->nsrc; m++) if (o->src[m].st == BKJ_SRC_NEW && !strcmp(o->src[m].rel, rel)) j->src[k].st = BKJ_SRC_NEW;
+                k++;
+                continue;
+            }
             Pend *p = KEEP(p->source && !strcmp(p->job, j->id) && !strcmp(p->rel, rel));
             if (!p && (p = pend_new(j->id))) { p->source = 1; snprintf(p->rel, sizeof p->rel, "%s", rel); }
             lost |= !p;
             src_remove(j, k);
         }
-        /* what is inside a source that is being checked stays until that one is taken */
-        for (int k = 0; o && k < o->nsrc; k++) {
-            const char *rel = o->src[k].rel;
-            int in = 0;
-            for (const Pend *p = pends; p && rel; p = p->next) in |= p->source && !strcmp(p->job, j->id) && covers(p->rel, rel);
-            if (!in || src_has(j, rel) || j->nsrc >= BKJ_SOURCES) continue;
+        /* while one is being checked, what the edit takes out is still in the job (settle) */
+        int edit = src_being(j);
+        for (int k = 0; o && k < o->nsrc && edit; k++) {
+            if (o->src[k].st == BKJ_SRC_NEW || src_has(j, o->src[k].rel)) continue;
             BkjSource *a = realloc(j->src, (size_t)(j->nsrc + 1) * sizeof *a);
             if (!a) { lost = 1; continue; }
             j->src = a;
             memset(&a[j->nsrc], 0, sizeof *a);
-            if ((a[j->nsrc].rel = strdup(rel))) j->nsrc++; else lost = 1;
+            if ((a[j->nsrc].rel = strdup(o->src[k].rel))) a[j->nsrc++].st = BKJ_SRC_LEAVING; else lost = 1;
         }
+        for (int k = 0; k < j->nsrc && !edit; k++) j->src[k].st = BKJ_SRC;
         for (int k = 0, at = 0; k < j->ndests; at++) {
             BkjDest *c = &j->d[k];
             Dest *d = dest_of(j->id, c->id);
-            if (d && !strcmp(d->path, c->path)) { c->encrypt |= d->enc; d->pos = at; k++; continue; }
+            if (d && !strcmp(d->path, c->path)) { c->encrypt |= d->enc; d->pos = at; lost |= edit && edit_begin(j, c, d->cf); k++; continue; }
             Pend *p = KEEP(!p->source && !strcmp(p->job, j->id) && !strcmp(p->d.id, c->id) && !strcmp(p->sent, c->path));
             if (p) {
-                for (int m = 0; m < p->d.nincl; m++) free(p->d.incl[m]);
-                free(p->d.incl);
+                marks_free(&p->d);
                 if (p->legacy) { p->legacy = 0; choice_lost(); }        /* now it is these settings' */
             } else if ((p = pend_new(j->id))) {
                 snprintf(p->sent, sizeof p->sent, "%s", c->path);
                 if (d) snprintf(p->instead, sizeof p->instead, "%s", d->id);
                 if (d || dest_of(NULL, c->id)) new_id(c->id);
             }
-            if (p) { p->d = *c; p->pos = at; c->incl = NULL; c->nincl = 0; } else lost = 1;
+            if (p) {
+                p->d = *c;
+                p->pos = at;
+                c->incl = NULL;
+                c->nincl = 0;
+                const Dest *in = p->instead[0] ? dest_of(j->id, p->instead) : NULL;
+                lost |= edit && edit_begin(j, &p->d, in ? in->cf : NULL);
+            } else lost = 1;
             if (d) {                            /* the one it is instead of: as it was, until then */
-                for (int m = 0; m < c->nincl; m++) free(c->incl[m]);
-                free(c->incl);
+                marks_free(c);
                 *c = *d->cf;
-                d->cf->incl = NULL;             /* (it goes with the settings there were) */
-                d->cf->nincl = 0;
+                d->cf->incl = d->cf->want = NULL;           /* (it goes with the settings there were) */
+                d->cf->nincl = d->cf->nwant = 0;
+                if (!edit && c->edit) edit_end(j, c, 0);
+                else if (edit && !c->edit) lost |= edit_begin(j, c, c);
                 k++;
             } else dest_conf_remove(j, k);
         }
@@ -2399,12 +2501,7 @@ int backup_settings_set(const char *json, char *err, size_t n) {
     v = set;
     set = s;
     dests_order();
-    /* a new job whose sources are none, or couldn't be asked about */
-    for (int i = set.njobs; i-- > 0;) {
-        int more = set.j[i].nsrc;
-        for (const Pend *p = pends; p; p = p->next) more |= p->source && !strcmp(p->job, set.j[i].id);
-        if (!more) source_refused(&set.j[i]);
-    }
+    for (int i = set.njobs; i-- > 0;) settle(&set.j[i], lost);        /* those whose sources couldn't be asked about, too */
     if (settings == SET_DAMAGED) settings = SET_OK;             /* the person has saved: what there was is behind */
     batt_until = 0;
     reads++;

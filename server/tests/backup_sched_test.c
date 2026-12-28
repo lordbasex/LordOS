@@ -984,6 +984,116 @@ static void c_choices(void) {
     free(f);
 }
 
+/* The sources of a job are changed: until the disk has answered for all the new ones the job goes on as it was, in memory, in what is
+ * copied and in the file; and if one is refused nothing that was taken out is lost */
+static char *part_of(char *text, const char *id) { char k[24]; snprintf(k, sizeof k, "{ \"id\": \"%s\"", id); char *a = strstr(text, k), *b = a ? strstr(a, "] }") : NULL; if (b) b[3] = 0; return a ? a : ""; }
+static int sources(const char *job, const char *want) {
+    char t[2000] = "";
+    lock_(&mu);
+    const BkjJob *j = job_of(job);
+    for (int i = 0; j && i < j->nsrc; i++) snprintf(t + strlen(t), sizeof t - strlen(t), "%s%s", i ? "|" : "", j->src[i].rel);
+    quiet_unlock();
+    if (!strcmp(t, want)) return 1;
+    fprintf(stderr, "    the sources of %s are \"%s\", not \"%s\"\n", job, t, want);
+    return 0;
+}
+#define SLOW(v) __atomic_store_n(&slow_source, v, __ATOMIC_SEQ_CST)
+static void c_edited(void) {
+    start();
+    sh("ln -s /tmp '%s/link'; mkdir -p '%s/Docs/deep' '%s/Music'; echo x > '%s/Docs/deep/f'; echo x > '%s/Music/m'", H, H, H, H, H);
+    CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@0", "daily", "false")) "," JOB("Work", "\"Docs\"", "{\"path\":\"@1\",\"include\":[\"Docs/deep\"],\"interval\":\"weekly\",\"at\":null,\"encrypt\":false}," DEST("@2", "daily", "false")) "]"), "%s", err);
+    CHECK(WAIT(!pending() && ndests == 3 && !busy(), 5), "answered");
+    CHECK(!run_all() && is_there(1, "*/Docs/deep/f"), "%s", err);
+    char *work = id_of(1, -1), d1[BKJ_ID], d2[BKJ_ID];
+    snprintf(d1, sizeof d1, "%s", id_of(1, 0));
+    snprintf(d2, sizeof d2, "%s", id_of(1, 1));
+
+    /* a right one, while it is being asked about: a power cut would find the job as it was, and what is copied is what it had */
+    SLOW(1);
+    CHECK(resend("\"sources\":[\"Docs\"],\"exclude\":[],", "\"sources\":[\"Pics\"],\"exclude\":[],") == -1 && lerr_has(err, "backup.badPath"), "the marks are of the old source: %s", err);
+    char *w = strdup(now_text()), *m = strstr(w, "\"sources\":[\"Docs\"]");
+    CHECK(m != NULL, "%s", w);
+    if (m) memcpy(m, "\"sources\":[\"Pics\"]", 18);
+    m = strstr(w, "\"include\":[\"Docs/deep\"]");
+    if (m) memcpy(m, "\"include\":[\"Pics/b.xy\"]", 23);
+    CHECK(!send_text(w), "%s", err);
+    char *f = part_of(saved(), work);
+    CHECK(strstr(f, "\"sources\": [\"Docs\"]") && strstr(f, "\"include\": [\"Docs/deep\"]") && strstr(f, d1) && strstr(f, d2), "the file has the job as it was: %s", f);
+    CHECK(strstr(now_text(), "\"sources\":[],\"pending\":[\"Pics\"]") && strstr(now_text(), "[\"Pics/b.xy\"]"), "the window is told what was asked for: %s", now_text());
+    forget_ran();
+    CHECK(!run_all() && strstr(ran_now(), "B1 ") && says(d1, "\"ok\":1") && says(d1, "\"files\":1,"), "a backup made meanwhile is of what it had: %s %.600s", ran_now(), about(d1));
+    char *g = strdup(now_text());
+    CHECK(!send_text(g) && sources(work, "Docs"), "sent again as it came it is the same: %s", err);
+    CHECK(!strcmp(strstr(g, "\"jobs\""), strstr(now_text(), "\"jobs\"")), "%s\n%s", g, now_text());
+    free(g);
+    SLOW(0);
+    CHECK(WAIT(!pending(), 5) && sources(work, "Pics"), "it is taken");
+    f = part_of(saved(), work);
+    CHECK(strstr(f, "\"sources\": [\"Pics\"]") && strstr(f, "\"include\": [\"Pics/b.xy\"]") && !strstr(f, "Docs"), "and the file says so: %s", f);
+    /* the same again with one that is refused: a link, one that isn't there */
+    static const struct { const char *rel, *code; } no[] = { { "link", "backup.sourceOutside" }, { "gone", "backup.sourceMissing" } };
+    free(w);
+    CHECK(!resend("\"sources\":[\"Pics\"],\"exclude\":[],\"dests\":[{", "\"sources\":[\"Pics\",\"Docs\"],\"exclude\":[],\"dests\":[{") && WAIT(!pending(), 5) && sources(work, "Pics|Docs"), "one more: %s", err);
+    CHECK(!resend("[\"Pics/b.xy\"]", "[\"Docs/deep\"]") && !resend("\"sources\":[\"Pics\",\"Docs\"]", "\"sources\":[\"Docs\"]") && !pending() && sources(work, "Docs"), "%s", err);
+    for (size_t i = 0; i < sizeof no / sizeof *no; i++) {
+        char b[300];
+        const char *a = "\"include\":[\"Docs/deep\"]";
+        char *t = strdup(now_text()), *q = strstr(t, a), *o = strstr(t, "\"sources\":[\"Docs\"]");
+        if (!q || !o) { CHECK(0, "%s", t); free(t); break; }
+        char n[1 << 14];
+        snprintf(n, sizeof n, "%.*s\"sources\":[\"%s\"]%.*s\"include\":[\"%s/x\"]%s", (int)(o - t), t, no[i].rel, (int)(q - o - 18), o + 18, no[i].rel, q + strlen(a));
+        CHECK(!send_text(n) && WAIT(!pending(), 5), "%s", err);
+        snprintf(b, sizeof b, "{\"job\":\"%s\",\"path\":\"%s\",\"source\":true,\"pending\":false,\"ok\":false,\"error\":\"%s\"}", work, no[i].rel, no[i].code);
+        CHECK(strstr(status(), b) != NULL, "which one was refused is told: %.500s", from("\"choices\""));
+        CHECK(sources(work, "Docs") && IN(set.njobs) == 2 && IN(ndests) == 3, "the job is as it was, with its destinations");
+        f = part_of(saved(), work);
+        CHECK(strstr(f, "\"sources\": [\"Docs\"]") && strstr(f, "\"include\": [\"Docs/deep\"]") && strstr(f, "\"include\": null") && strstr(f, d1) && strstr(f, d2), "in the file too: %s", f);
+        free(t);
+    }
+    /* two in the place of one, and only one of them is right: what was there stays with it */
+    CHECK(!resend("[\"Docs/deep\"]", "null") && !resend("\"sources\":[\"Docs\"]", "\"sources\":[\"Music\",\"link\"]") && WAIT(!pending(), 5), "%s", err);
+    CHECK(sources(work, "Docs|Music"), "nothing is lost for the one that was refused");
+    /* a narrower one of the same place: all of it is what it was, or only that */
+    CHECK(!resend("\"sources\":[\"Docs\",\"Music\"]", "\"sources\":[\"Docs/deep\",\"link\"]") && WAIT(!pending(), 5) && sources(work, "Docs|Music"), "%s", err);
+    CHECK(!resend("\"sources\":[\"Docs\",\"Music\"]", "\"sources\":[\"Docs/deep\"]") && WAIT(!pending(), 5) && sources(work, "Docs/deep"), "%s", err);
+    /* another answer, or the settings sent again, while one is awaited */
+    SLOW(1);
+    CHECK(!resend("\"sources\":[\"Docs/deep\"]", "\"sources\":[\"Music\"]") && !resend("\"sources\":[],\"pending\":[\"Music\"]", "\"sources\":[\"Pics\"]"), "%s", err);
+    CHECK(sources(work, "Docs/deep") && strstr(part_of(saved(), work), "Docs/deep"), "changed twice, it is still what it was");
+    CHECK(!resend("\"sources\":[],\"pending\":[\"Pics\"]", "\"sources\":[\"Docs/deep\"]") && !pending() && sources(work, "Docs/deep"), "taken back: %s", err);
+    SLOW(0);
+    CHECK(WAIT(!pending() && !nlooks, 5) && sources(work, "Docs/deep"), "and who answers late changes nothing");
+
+    /* the first job, with the folder deleted meanwhile, and the destination of today's functions with it */
+    CHECK(!resend("\"sources\":[\"\"]", "\"sources\":[\"gone\"]") && WAIT(!pending(), 5), "%s", err);
+    CHECK(sources(BKJ_FIRST, "") && !strcmp(id_of(0, -1), BKJ_FIRST) && strstr(get(conf("backup.json")), "\"dest\""), "is the first job, whole: %s", get(conf("backup.json")));
+    bgsave_flush(NULL);
+    CHECK(strstr(get(conf("backup.json")), "/d0\"") != NULL, "%s", get(conf("backup.json")));
+
+    /* a destination and a source changed at once: the new disk is taken before the source is refused */
+    SLOW(1);
+    char *t = strdup(now_text()), n[1 << 14];
+    char *q = strstr(t, "\"sources\":[\"Docs/deep\"]"), *o = q ? strstr(q, "/d1\",\"include\":null") : NULL;
+    if (o) {
+        snprintf(n, sizeof n, "%.*s\"sources\":[\"link\"]%.*s/d4\",\"include\":[\"link/x\"]%s", (int)(q - t), t, (int)(o - q - 23), q + 23, o + 19);
+        CHECK(!send_text(n) && WAIT(DD(1, 0) && disk_of(DD(1, 0)->path) == 4, 5), "%s", err);
+        CHECK(strstr(part_of(saved(), work), "/d4\", \"include\": null") != NULL, "it copies what the one before it did: %s", part_of(saved(), work));
+    } else CHECK(0, "%s", t);
+    SLOW(0);
+    CHECK(WAIT(!pending(), 5) && sources(work, "Docs/deep") && !IN(DD(1, 0)->cf->incl), "and goes on doing it when the source is refused");
+    free(t);
+    /* a backup that is copying what was taken out stops when that is settled, not before */
+    set_mode(4, SILENT_WRITING);
+    LATER(2);
+    CHECK(!API(backup_run_now_at(AT(1, 0), err, sizeof err)) && WAIT(working && waits(4), 5), "%s", err);
+    SLOW(1);
+    CHECK(!resend("\"sources\":[\"Docs/deep\"]", "\"sources\":[\"Music\"]") && !IN(working->cancel), "still what it was: %s", err);
+    SLOW(0);
+    CHECK(WAIT(!pending(), 5) && WAIT(working && working->cancel && working->aside, 5), "now it isn't");
+    set_mode(4, FINE);
+    CHECK(WAIT(!busy(), 5) && !run_all() && is_there(4, "*/Music/m"), "and the next one is of the new source");
+}
+
 /* the marks, when there is no memory for them; what an exclusion leaves out; and as many exclusions as there can be */
 static void c_marks(void) {
     start();
@@ -1265,6 +1375,31 @@ static void cut_after(void) {
     if (r) fprintf(stderr, "after the cut: %s\n%s\n", j, o);
     _exit(r ? 1 : week ? 10 : 11);
 }
+/* the same while the only source of a job is changed: it is never in the file without one, nor gone from it */
+static void cut_sources(void) {
+    start();
+    if (!WAIT(ndests == 1 && !busy(), 5)) _exit(3);
+    if (resend("]}]}", "]}," JOB("Work", "\"Docs\"", DEST("@1", "manual", "false")) "]}") || !WAIT(!pending() && ndests == 2 && !busy(), 5)) _exit(3);
+    turn(100);
+    bgsave_flush(NULL);
+    cut_n = 0;
+    __atomic_store_n(&cut_at, at_point, __ATOMIC_SEQ_CST);
+    SLOW(1);                                /* (each save on its own) */
+    if (resend("\"sources\":[\"Docs\"]", "\"sources\":[\"Pics\"]")) _exit(4);
+    bgsave_flush(NULL);
+    SLOW(0);
+    if (!WAIT(!pending(), 5)) _exit(5);
+    turn(50);
+    bgsave_flush(NULL);
+    _exit(0);
+}
+static void sources_after(void) {
+    start();
+    int two = IN(set.njobs == 2 && ndests == 2 && set.j[1].nsrc == 1 && set.j[0].nsrc == 1), new = two && IN(!strcmp(set.j[1].src[0].rel, "Pics")), old = two && IN(!strcmp(set.j[1].src[0].rel, "Docs"));
+    int r = (!new && !old) || !strstr(status(), "\"settings\":\"ok\"");
+    if (r) fprintf(stderr, "after the cut: %s\n", saved());
+    _exit(r ? 1 : new ? 10 : 11);
+}
 static int child(void (*fn)(void)) {
     int st = 0;
     fflush(NULL);
@@ -1293,11 +1428,26 @@ static void c_cut(void) {
     }
     CHECK(before >= 3 && after >= 3 && k < 60, "cut before and after the first file was there: %d, %d", before, after);
     printf("    the power cut at %d steps: %d with the settings of before, %d with the new ones\n", k - 2, before, after);
+    before = after = 0;
+    for (k = 1, r = 42; k < 90 && r == 42; k++) {
+        sh("rm -rf '%s/.config/lordos' '%s/.local'; mkdir -p '%s/.config/lordos'", H, H, H);
+        old_file("daily");
+        at_point = k;
+        r = child(cut_sources);
+        CHECK(r == 42 || r == 0, "step %d: %d", k, r);
+        at_point = 0;
+        int a = child(sources_after);
+        CHECK(a == 10 || a == 11, "another source, cut at step %d: the job isn't there with the one of before nor with the new one (%d)", k, a);
+        before += a == 11;
+        after += a == 10;
+    }
+    CHECK(before >= 10 && after >= 3 && k < 90, "cut before and after: %d, %d", before, after);
+    printf("    and while a source is changed at %d steps: %d with the one of before, %d with the new one\n", k - 2, before, after);
 }
 
 static const struct { const char *name; void (*fn)(void); int same; } cases[] = {       /* same: in the home of the one before */
     { "fields", c_fields, 0 }, { "at", c_at, 0 }, { "order", c_order, 0 }, { "one-bad", c_one_bad, 0 }, { "late", c_late, 0 }, { "removed", c_removed, 0 }, { "aside", c_aside, 0 },
-    { "encrypted", c_encrypted, 0 }, { "choices", c_choices, 0 }, { "marks", c_marks, 0 }, { "points", c_points, 0 }, { "saving", c_saving, 0 }, { "many", c_many, 0 }, { "cut", c_cut, 0 },
+    { "encrypted", c_encrypted, 0 }, { "choices", c_choices, 0 }, { "edited", c_edited, 0 }, { "marks", c_marks, 0 }, { "points", c_points, 0 }, { "saving", c_saving, 0 }, { "many", c_many, 0 }, { "cut", c_cut, 0 },
     { "start-first", s_first, 0 }, { "start-again", s_again, 1 }, { "start-older", s_older, 1 }, { "start-damaged", s_damaged, 1 }, { "start-newer", s_newer, 1 }, { "start-unread", s_unread, 1 },
 };
 

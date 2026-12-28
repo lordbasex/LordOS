@@ -24,18 +24,22 @@
 /* What a job copies. In the home, a text in the file: rel ("" is all of it), n 0 and the rest NULL. Outside of it, an object
  * (17.1): rel NULL, n its number in the job and in .lordos-places/<n>/, and its four fields. Stage 1 refuses an object
  * (backup.sourceOutside), so there n is always 0 */
-typedef struct { char *rel; int n, empty; char *path, *uuid, *sub; } BkjSource;
+typedef struct { char *rel; int n, empty; char *path, *uuid, *sub; int st; } BkjSource;
+enum { BKJ_SRC, BKJ_SRC_LEAVING, BKJ_SRC_NEW };    /* st, only backup.c's: see its "an edit of the sources" */
 typedef struct {
     char id[BKJ_ID], path[PATH_MAX];    /* id "": it has none yet (bkj_ids) */
     char uuid[64];                      /* its file system's, only outside of /media and /run/media (17.1); "" in stage 1 */
     char **incl;                        /* rels of the backup's tree, so also inside a place; NULL: everything of the job */
     int nincl, interval, at, encrypt;   /* interval in seconds, 0 by hand; at: minutes of the day, or -1 */
+    char **want;                        /* only backup.c's ("an edit of the sources"): incl when the sources are answered */
+    int nwant, edit;
 } BkjDest;
 typedef struct {
     char id[BKJ_ID], name[260], icon[12];
     BkjSource *src;
     char **excl;                        /* rels of the backup's tree */
     int nsrc, nexcl, ndests, places;    /* places: the last n given to an outside source (17.1); 0 in stage 1 */
+    int refused;                        /* only backup.c's: one of its sources being checked was refused */
     BkjDest d[BKJ_DESTS];
 } BkjJob;
 typedef struct { int version, rev, battery, off, njobs; BkjJob *j; } BkjSet;

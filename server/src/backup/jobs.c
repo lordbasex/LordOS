@@ -68,7 +68,7 @@ static void job_free(BkjJob *j) {
     for (int i = 0; i < j->nsrc; i++) { free(j->src[i].rel); free(j->src[i].path); free(j->src[i].uuid); free(j->src[i].sub); }
     free(j->src);
     list_free(j->excl, j->nexcl);
-    for (int i = 0; i < j->ndests; i++) list_free(j->d[i].incl, j->d[i].nincl);
+    for (int i = 0; i < j->ndests; i++) { list_free(j->d[i].incl, j->d[i].nincl); list_free(j->d[i].want, j->d[i].nwant); }
 }
 void bkj_free(BkjSet *s) {
     for (int i = 0; s->j && i < s->njobs; i++) job_free(&s->j[i]);
