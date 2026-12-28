@@ -10,6 +10,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
+  open files 0.3 s after any program opens or closes one, and every 3 s while it is in use, a video call for example. It did so on the thread that
+  draws: 26 ms each time on a fast desktop with some 800 processes. It has a thread of its own now; what the indicator shows is the
+  same. Found because `wltiming` failed for it. Tests: `build/camuse-test` (new). *0.8.10.5-beta's notes already list this fix, but its code didn't
+  go into that version.*
+
 ### In development
 
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice

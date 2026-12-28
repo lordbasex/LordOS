@@ -563,7 +563,7 @@ Where it knows from (`sdk/capturemodel.js`, `sdk/capturestatus.jsx`, `server/tes
 | `lord.media` in native apps (`sdk/media.js` → `markDeviceUse`) | — | per app, with a preview | per app |
 | The broker, for isolated `.lpk` apps (`device` events) | — | per app | per app |
 | The PipeWire guard (`server/src/sec/pwguard.c`, hw event `capture-use`) | a stream linked to a shared screen | a stream linked to a camera | a stream linked to a microphone |
-| A camera opened directly (`server/src/hw/camuse.c`, hw event `camera-use`; since 0.8.9.6.2) | — | a process holding a `/dev/video*` device: a web app's web process, a V4L2 Linux app | — |
+| A camera opened directly (`server/src/hw/camuse.c`, hw event `camera-use`; since 0.8.9.6.2, looked up off the drawing thread since 0.8.10.6) | — | a process holding a `/dev/video*` device: a web app's web process, a V4L2 Linux app | — |
 
 The PipeWire guard follows every link from a capture node (a microphone, a camera, lord-screencast's screen) into a
 capture stream, and names the stream's owner as it does for the restrictions: the PID's cgroup and the launcher's scope,
