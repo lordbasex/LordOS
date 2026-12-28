@@ -9319,6 +9319,7 @@ int wl_start(void) {
     xsession_globals(dpy);              /* windows back where they were, */
     bgeffect_globals(dpy);              /* and blur behind a window where it can be drawn */
     droidlayers_globals(dpy, droid_client);     /* which app drew each layer of an Android window (droidlayers.c) */
+    secctx_set_gate(droidlayers_gate);          /* and nobody but Android sees it */
     xwshell_globals(dpy);               /* xwayland-shell-v1: Xwayland's windows matched to their surfaces (xwshell.c) */
     secctx_init(dpy, may_secctx);       /* a sandbox's own socket per app (secctx.c) */
     /* the clean-up of the files shared with Android apps (droid/droidshare.h, S2) */
