@@ -60,7 +60,7 @@ typedef struct {
     KdbxFld *inner; int ninner;
     KdbxBin *bins; int nbins;
     XNode *root;
-    uint8_t tk[32];                     /* 4.x: what the KDF gave */
+    uint8_t tk[32];                     /* what the KDF gave */
 } KdbxRaw;
 
 /* The composite key: what the password and the key file come to, before the KDF (32 bytes). err as in kdbx_parse. */

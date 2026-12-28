@@ -834,9 +834,11 @@ out:
     return rc;
 }
 
-static int read_v3(const uint8_t *d, size_t len, const Hdr *h, const uint8_t comp[32], ImpList *l, KdbxRaw *raw) {
+static int read_v3(const uint8_t *d, size_t len, const Hdr *h, const uint8_t comp[32], const uint8_t *known, ImpList *l, KdbxRaw *raw) {
     uint8_t tk[32], mk[32];
-    if (transform(h, comp, tk, l)) return -1;
+    if (known) memcpy(tk, known, 32);
+    else if (transform(h, comp, tk, l)) return -1;
+    if (raw) memcpy(raw->tk, tk, 32);
     Sha256 s2;
     sha256_init(&s2); sha256_update(&s2, h->seed, 32); sha256_update(&s2, tk, 32); sha256_final(&s2, mk);
     sm_wipe(tk, sizeof tk);
@@ -893,7 +895,7 @@ int kdbx_parse(const uint8_t *d, size_t len, const char *password, const uint8_t
     if (read_header(d, len, &h, l)) return -1;
     uint8_t comp[32];
     if (composite(password, keyfile, kflen, comp, l)) return -1;
-    int rc = h.major == 4 ? read_v4(d, len, &h, comp, NULL, l, NULL) : read_v3(d, len, &h, comp, l, NULL);
+    int rc = h.major == 4 ? read_v4(d, len, &h, comp, NULL, l, NULL) : read_v3(d, len, &h, comp, NULL, l, NULL);
     sm_wipe(comp, sizeof comp);
     return rc;
 }
@@ -939,7 +941,7 @@ int kdbx_read_raw(const uint8_t *d, size_t len, const uint8_t comp[32], const ui
             p += sz;
         }
     }
-    if (!rc) rc = h.major == 4 ? read_v4(d, len, &h, comp, known, &l, r) : read_v3(d, len, &h, comp, &l, r);
+    if (!rc) rc = h.major == 4 ? read_v4(d, len, &h, comp, known, &l, r) : read_v3(d, len, &h, comp, known, &l, r);
     if (rc) kdbx_raw_free(r);
     return give_err(rc, &l, err, errn);
 }

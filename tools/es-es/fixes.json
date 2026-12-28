@@ -66,5 +66,8 @@
   "passwords.file.waysLost": [["Agregalas", "Añádelas"]],
   "passwords.file.differs": [["no quedó de todos modos", "no ha quedado igual"]],
   "passwords.file.err.different": [["no quedó de todos modos", "no ha quedado igual"]],
-  "passwords.err.fido-failed": [["Desenchufala", "Desenchúfala"]]
+  "passwords.err.fido-failed": [["Desenchufala", "Desenchúfala"]],
+  "passwords.err.old-format": [["no tiene lugar", "no tiene sitio"], ["convertilo", "conviértelo"]],
+  "passwords.file.v31Hint": [["programas viejos", "programas antiguos"]],
+  "passwords.file.sure.to4": [["ya no lo van a abrir", "ya no lo abrirán"]]
 }
