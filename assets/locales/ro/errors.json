@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "O copie de rezervă rulează deja",
   "backup.badConfig": "Setări de copiere de rezervă nevalide",
   "backup.badDest": "Destinație nevalidă",
+  "backup.allExcluded": "Tot ce ar trebui să copieze această destinație este exclus, așa că nu este nimic de copiat",
   "backup.badExclusion": "Excludere nevalidă",
   "backup.badId": "Copie de rezervă nevalidă",
   "backup.badPassphrase": "Frază de acces nevalidă",

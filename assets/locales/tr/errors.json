@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "Zaten bir yedekleme çalışıyor",
   "backup.badConfig": "Geçersiz yedekleme ayarları",
   "backup.badDest": "Geçersiz hedef",
+  "backup.allExcluded": "Bu hedefe yedeklenmesi gereken her şey hariç tutulmuş, bu yüzden yedeklenecek bir şey yok",
   "backup.badExclusion": "Geçersiz hariç tutma",
   "backup.badId": "Geçersiz yedek",
   "backup.badPassphrase": "Geçersiz parola ifadesi",

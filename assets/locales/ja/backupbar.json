@@ -1,0 +1,74 @@
+{
+  "personal": "個人用",
+  "job": "ジョブ {n}",
+  "disk": "ディスク",
+  "line": "{disk}：{what}",
+  "upToDate": "最新、{when}",
+  "lastWas": "前回のバックアップ、{when}",
+  "never": "まだバックアップなし",
+  "copying": "バックアップ中",
+  "copyingPct": "バックアップ中、{pct}%",
+  "restoring": "ファイルを復元中",
+  "deleting": "バックアップを削除中",
+  "unlocking": "パスフレーズを確認中",
+  "paused": "一時停止中",
+  "pausedBattery": "電源に接続されるまで待機中",
+  "waiting": "順番待ち",
+  "waitingFor": "応答しない {disk} を待機中",
+  "silent": "応答なし",
+  "silentHolds": "応答なし、ほかのバックアップが待機中",
+  "locked": "続けるにはパスフレーズが必要",
+  "away": "未接続",
+  "awayDays": {
+    "other": "{count} 日間未接続"
+  },
+  "failed": "失敗しました。{error}",
+  "failedPlain": "前回のバックアップに失敗",
+  "refused": "使用できません。{error}",
+  "overdue": "遅れています、前回は {when}",
+  "overdueNever": "遅れています、まだバックアップなし",
+  "checking": "ディスクを確認中",
+  "unprotected": "保護されていない暗号化バックアップあり",
+  "someFiles": {
+    "other": "{when} にバックアップ、{count} 個のファイルは読み取れず"
+  },
+  "missingOne": "{when} にバックアップ、「{name}」は見つからず",
+  "missingMany": "{when} にバックアップ、{count} 個のフォルダやファイルは見つからず",
+  "noDest": "保存先を選択してください",
+  "more": {
+    "other": "ほか {count} 件"
+  },
+  "next": "次回：{job}、{when}",
+  "today": "今日 {time}",
+  "yesterday": "昨日 {time}",
+  "tomorrow": "明日 {time}",
+  "off": "自動バックアップはオフです",
+  "damaged": "バックアップの設定を読み取れませんでした。最初のジョブだけが残っています。「バックアップ」を開いて確認してください。",
+  "newer": "これらのバックアップは新しい LordOS で設定されました。ここでは最初のジョブだけが動作します。",
+  "copyAll": "今すぐすべてバックアップ",
+  "pauseAll": "すべて一時停止",
+  "resume": "再開",
+  "stop": "停止",
+  "notice.failed": "{job} を {disk} にバックアップできませんでした",
+  "notice.open": "「バックアップ」を開いて何が起きたか確認してください。",
+  "notice.away": {
+    "other": "{disk} は {count} 日間接続されていません"
+  },
+  "notice.awayPlain": "{disk} は接続されていません",
+  "notice.awayBody": "{job} はそこにバックアップされていません。ディスクを接続すると、自動でバックアップされます。",
+  "notice.late": "{disk}：{job} が遅れています",
+  "notice.lateBody": "前回は {when} でした。「バックアップ」を開いて理由を確認してください。",
+  "notice.lateNever": "まだ一度もありません。「バックアップ」を開いて理由を確認してください。",
+  "notice.lockedTitle": "{disk} のパスフレーズが必要です",
+  "notice.lockedBody": "{job} のバックアップをそこに続けるには、入力してください。",
+  "notice.unprotected": "{disk} に保護されていない暗号化バックアップがあります",
+  "notice.done": {
+    "other": "{count} 件のバックアップが完了"
+  },
+  "notice.some": {
+    "other": "{total} 件中 {count} 件のバックアップが完了"
+  },
+  "notice.none": "何もバックアップできませんでした",
+  "notice.goodLine": "{job}、{disk}",
+  "notice.badLine": "{job}、{disk}：{what}"
+}

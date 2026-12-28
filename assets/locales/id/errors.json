@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "Pencadangan sudah berjalan",
   "backup.badConfig": "Pengaturan cadangan tidak valid",
   "backup.badDest": "Tujuan tidak valid",
+  "backup.allExcluded": "Semua yang seharusnya disalin ke tujuan ini dikecualikan, jadi tidak ada yang disalin",
   "backup.badExclusion": "Pengecualian tidak valid",
   "backup.badId": "Cadangan tidak valid",
   "backup.badPassphrase": "Frasa sandi tidak valid",

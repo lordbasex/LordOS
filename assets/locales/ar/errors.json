@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "هناك نسخة احتياطية قيد التشغيل بالفعل",
   "backup.badConfig": "إعدادات نسخ احتياطي غير صالحة",
   "backup.badDest": "وجهة غير صالحة",
+  "backup.allExcluded": "كل ما ينبغي أن تنسخه هذه الوجهة مستثنى، فلا يوجد ما يُنسخ",
   "backup.badExclusion": "استثناء غير صالح",
   "backup.badId": "نسخة احتياطية غير صالحة",
   "backup.badPassphrase": "عبارة مرور غير صالحة",

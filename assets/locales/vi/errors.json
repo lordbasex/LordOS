@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "Đã có một bản sao lưu đang chạy",
   "backup.badConfig": "Cài đặt sao lưu không hợp lệ",
   "backup.badDest": "Đích đến không hợp lệ",
+  "backup.allExcluded": "Mọi thứ cần sao chép vào đích này đều bị loại trừ nên không có gì để sao chép",
   "backup.badExclusion": "Mục loại trừ không hợp lệ",
   "backup.badId": "Bản sao lưu không hợp lệ",
   "backup.badPassphrase": "Cụm mật khẩu không hợp lệ",

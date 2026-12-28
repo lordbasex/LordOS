@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "ایک بیک اپ پہلے سے چل رہا ہے",
   "backup.badConfig": "غلط بیک اپ ترتیبات",
   "backup.badDest": "غلط منزل",
+  "backup.allExcluded": "اس منزل کو جو کچھ کاپی کرنا تھا وہ سب خارج ہے، اس لیے کاپی کرنے کو کچھ نہیں",
   "backup.badExclusion": "غلط استثنا",
   "backup.badId": "غلط بیک اپ",
   "backup.badPassphrase": "غلط پاس فریز",

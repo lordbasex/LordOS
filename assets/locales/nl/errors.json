@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "Er loopt al een reservekopie",
   "backup.badConfig": "Ongeldige instellingen voor reservekopieën",
   "backup.badDest": "Ongeldige bestemming",
+  "backup.allExcluded": "Alles wat deze bestemming moet kopiëren is uitgesloten, dus er is niets te kopiëren",
   "backup.badExclusion": "Ongeldige uitsluiting",
   "backup.badId": "Ongeldige reservekopie",
   "backup.badPassphrase": "Ongeldige wachtzin",

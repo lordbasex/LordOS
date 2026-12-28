@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "Varmuuskopiointi on jo käynnissä",
   "backup.badConfig": "Virheelliset varmuuskopioasetukset",
   "backup.badDest": "Virheellinen kohde",
+  "backup.allExcluded": "Kaikki, mitä tähän kohteeseen pitäisi kopioida, on jätetty pois, joten kopioitavaa ei ole",
   "backup.badExclusion": "Virheellinen poissulku",
   "backup.badId": "Virheellinen varmuuskopio",
   "backup.badPassphrase": "Virheellinen tunnuslause",

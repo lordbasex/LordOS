@@ -58,8 +58,11 @@ function Header({ status, cfg, tabs, width, onError }) {
   const act = (fn) => { onError(''); try { fn(); } catch (e) { onError(thrown(e)); } };
   const small = width < 760;
   const st = { userPause: all.paused > 0 && !all.running };      // with one paused and another copying, the button still pauses
+  // the tabs are in the middle, unless the buttons are so wide (Polish, Russian) that they would cover them: then they move over
+  const right = useRef(null), middle = useRef(null);
+  const crowded = 2 * (useWidth(right, 0) + 22 + spacing.l) + useWidth(middle, 0) > width;
   const buttons = (
-    <Row style={{ gap: spacing.s, flexShrink: 0 }}>
+    <Row ref={right} style={{ gap: spacing.s, flexShrink: 0 }}>
       {all.dests ? <Button final label={st.userPause ? tr('backup.resumeAll') : tr('backup.pauseAll')} onClick={() => act(() => backup.pause(!st.userPause))} style={{ height: 32 }} /> : null}
       <Button primary final label={tr(width < 560 ? 'backup.now' : 'backup.nowAll')} disabled={!all.dests} onClick={() => act(() => backup.runNow({ all: true }))} style={{ height: 32 }} />
     </Row>
@@ -74,8 +77,8 @@ function Header({ status, cfg, tabs, width, onError }) {
             <Label dim size={12} one>{headline(cfg, status, all)}</Label>
           </View>
         </Row>
-        {small ? null : tabs}
-        <View style={small ? null : { flex: 1, minWidth: 0, alignItems: 'flex-end' }}>{buttons}</View>
+        {small || !tabs ? null : <View ref={middle} style={{ flexShrink: 0 }}>{tabs}</View>}
+        <View style={small || crowded ? { flexShrink: 0 } : { flex: 1, minWidth: 0, alignItems: 'flex-end' }}>{buttons}</View>
       </Row>
       {small && tabs ? <View style={{ alignItems: 'center' }}>{tabs}</View> : null}
       <Hairline edge="bottom" />

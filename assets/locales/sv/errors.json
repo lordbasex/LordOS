@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "En säkerhetskopiering körs redan",
   "backup.badConfig": "Ogiltiga inställningar för säkerhetskopiering",
   "backup.badDest": "Ogiltigt mål",
+  "backup.allExcluded": "Allt som det här målet ska kopiera är undantaget, så det finns inget att kopiera",
   "backup.badExclusion": "Ogiltigt undantag",
   "backup.badId": "Ogiltig säkerhetskopia",
   "backup.badPassphrase": "Ogiltig lösenfras",

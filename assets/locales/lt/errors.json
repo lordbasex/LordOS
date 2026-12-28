@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "Atsarginė kopija jau daroma",
   "backup.badConfig": "Netinkami atsarginių kopijų nustatymai",
   "backup.badDest": "Netinkama paskirties vieta",
+  "backup.allExcluded": "Viskas, kas turėtų būti kopijuojama į šią paskirties vietą, neįtraukta, todėl nėra ką kopijuoti",
   "backup.badExclusion": "Netinkama išimtis",
   "backup.badId": "Netinkama atsarginė kopija",
   "backup.badPassphrase": "Netinkama slaptafrazė",

@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "Kopia zapasowa jest już wykonywana",
   "backup.badConfig": "Nieprawidłowe ustawienia kopii zapasowej",
   "backup.badDest": "Nieprawidłowe miejsce docelowe",
+  "backup.allExcluded": "Wszystko, co miało być kopiowane do tego miejsca docelowego, jest wykluczone, więc nie ma czego kopiować",
   "backup.badExclusion": "Nieprawidłowe wykluczenie",
   "backup.badId": "Nieprawidłowa kopia zapasowa",
   "backup.badPassphrase": "Nieprawidłowe hasło",

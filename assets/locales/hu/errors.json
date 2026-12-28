@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "Már fut egy biztonsági mentés",
   "backup.badConfig": "Érvénytelen mentési beállítások",
   "backup.badDest": "Érvénytelen cél",
+  "backup.allExcluded": "Minden ki van zárva, amit erre a célra menteni kellene, ezért nincs mit menteni",
   "backup.badExclusion": "Érvénytelen kizárás",
   "backup.badId": "Érvénytelen biztonsági mentés",
   "backup.badPassphrase": "Érvénytelen jelmondat",

@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "Ehtiyat nüsxə artıq çıxarılır",
   "backup.badConfig": "Yararsız ehtiyat nüsxə parametrləri",
   "backup.badDest": "Yararsız təyinat yeri",
+  "backup.allExcluded": "Bu təyinata nüsxələnməli olan hər şey istisna edilib, ona görə nüsxələnəcək heç nə yoxdur",
   "backup.badExclusion": "Yararsız istisna",
   "backup.badId": "Yararsız ehtiyat nüsxə",
   "backup.badPassphrase": "Yararsız şifrə ifadəsi",

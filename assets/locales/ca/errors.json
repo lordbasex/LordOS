@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "Ja s’està fent una còpia de seguretat",
   "backup.badConfig": "Configuració de còpia de seguretat no vàlida",
   "backup.badDest": "Destinació no vàlida",
+  "backup.allExcluded": "Tot el que aquesta destinació hauria de copiar està exclòs, així que no hi ha res per copiar",
   "backup.badExclusion": "Exclusió no vàlida",
   "backup.badId": "Còpia de seguretat no vàlida",
   "backup.badPassphrase": "Frase de pas no vàlida",

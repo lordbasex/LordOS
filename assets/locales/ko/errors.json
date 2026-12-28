@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "백업이 이미 실행 중입니다",
   "backup.badConfig": "잘못된 백업 설정",
   "backup.badDest": "잘못된 대상",
+  "backup.allExcluded": "이 대상에 백업할 항목이 모두 제외되어 있어 백업할 것이 없습니다",
   "backup.badExclusion": "잘못된 제외 항목",
   "backup.badId": "잘못된 백업",
   "backup.badPassphrase": "잘못된 암호 문구",

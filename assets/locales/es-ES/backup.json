@@ -219,7 +219,7 @@
   "risk.noneTitle": "No se está copiando nada",
   "risk.none": "Elige dónde se guarda esta tarea: un disco que enchufes o una carpeta de otro disco.",
   "risk.noneLine": "Sin destino",
-  "risk.one": "Hay un solo destino. Si ese disco se rompe o se pierde, te quedás sin esta copia: conviene tener otro, guardado en otro lugar.",
+  "risk.one": "Hay un solo destino. Si ese disco se rompe o se pierde, te quedas sin esta copia: conviene tener otro, guardado en otro lugar.",
   "risk.oneLine": "Un solo destino",
   "risk.same": "Esta copia está en el mismo disco que tus archivos. Si el disco se rompe, pierdes las dos cosas: añade un destino en otro disco.",
   "card.free": "{free} libres",

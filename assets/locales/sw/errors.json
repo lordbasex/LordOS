@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "Nakala rudufu tayari inaendelea",
   "backup.badConfig": "Mipangilio ya nakala rudufu si sahihi",
   "backup.badDest": "Mahali pa kuhifadhi si sahihi",
+  "backup.allExcluded": "Kila kitu kinachopaswa kunakiliwa mahali hapa kimetengwa, kwa hivyo hakuna cha kunakili",
   "backup.badExclusion": "Utengaji si sahihi",
   "backup.badId": "Nakala rudufu si sahihi",
   "backup.badPassphrase": "Kauli siri si sahihi",

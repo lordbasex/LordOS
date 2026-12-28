@@ -1,0 +1,74 @@
+{
+  "personal": "개인",
+  "job": "작업 {n}",
+  "disk": "디스크",
+  "line": "{disk}: {what}",
+  "upToDate": "최신, {when}",
+  "lastWas": "마지막 백업, {when}",
+  "never": "아직 백업 없음",
+  "copying": "백업 중",
+  "copyingPct": "백업 중, {pct}%",
+  "restoring": "파일 복원 중",
+  "deleting": "백업 삭제 중",
+  "unlocking": "암호 문구 확인 중",
+  "paused": "일시 정지됨",
+  "pausedBattery": "컴퓨터를 전원에 연결할 때까지 대기 중",
+  "waiting": "차례 대기 중",
+  "waitingFor": "응답 없는 {disk} 대기 중",
+  "silent": "응답 없음",
+  "silentHolds": "응답 없음, 다른 백업이 기다리는 중",
+  "locked": "계속하려면 암호 문구 필요",
+  "away": "연결 안 됨",
+  "awayDays": {
+    "other": "{count}일째 연결 안 됨"
+  },
+  "failed": "실패했습니다. {error}",
+  "failedPlain": "마지막 백업 실패",
+  "refused": "사용할 수 없습니다. {error}",
+  "overdue": "지연됨, 마지막 백업 {when}",
+  "overdueNever": "지연됨, 아직 백업 없음",
+  "checking": "디스크 확인 중",
+  "unprotected": "보호되지 않은 암호화 백업 있음",
+  "someFiles": {
+    "other": "{when} 백업함, 파일 {count}개는 읽을 수 없었음"
+  },
+  "missingOne": "{when} 백업함, “{name}” 없었음",
+  "missingMany": "{when} 백업함, 폴더나 파일 {count}개는 없었음",
+  "noDest": "저장할 곳을 선택하세요",
+  "more": {
+    "other": "외 {count}개"
+  },
+  "next": "다음: {job}, {when}",
+  "today": "오늘 {time}",
+  "yesterday": "어제 {time}",
+  "tomorrow": "내일 {time}",
+  "off": "자동 백업이 꺼져 있습니다",
+  "damaged": "백업 설정을 읽을 수 없었습니다. 첫 번째 작업만 남았습니다. 백업 앱을 열어 확인하세요.",
+  "newer": "더 새로운 LordOS에서 설정한 백업입니다. 여기서는 첫 번째 작업만 동작합니다.",
+  "copyAll": "지금 모두 백업",
+  "pauseAll": "모두 일시 정지",
+  "resume": "재개",
+  "stop": "중지",
+  "notice.failed": "{disk}에 {job} 백업 실패",
+  "notice.open": "백업 앱을 열어 무슨 일이 있었는지 확인하세요.",
+  "notice.away": {
+    "other": "{disk}: {count}일째 연결 안 됨"
+  },
+  "notice.awayPlain": "{disk}: 연결 안 됨",
+  "notice.awayBody": "그곳에 {job} 백업이 되지 않고 있습니다. 디스크를 연결하면 자동으로 백업됩니다.",
+  "notice.late": "{disk}의 {job} 백업 지연됨",
+  "notice.lateBody": "마지막 백업: {when}. 백업 앱을 열어 이유를 확인하세요.",
+  "notice.lateNever": "아직 하나도 없습니다. 백업 앱을 열어 이유를 확인하세요.",
+  "notice.lockedTitle": "{disk}의 암호 문구가 필요합니다",
+  "notice.lockedBody": "그곳에 {job} 백업을 계속하려면 입력하세요.",
+  "notice.unprotected": "{disk}에 보호되지 않은 암호화 백업이 있습니다",
+  "notice.done": {
+    "other": "백업 {count}개 완료"
+  },
+  "notice.some": {
+    "other": "백업 {total}개 중 {count}개 완료"
+  },
+  "notice.none": "아무것도 백업하지 못했습니다",
+  "notice.goodLine": "{job}, {disk}",
+  "notice.badLine": "{job}, {disk}: {what}"
+}

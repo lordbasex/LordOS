@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "Une sauvegarde est déjà en cours",
   "backup.badConfig": "Réglages de sauvegarde non valides",
   "backup.badDest": "Destination non valide",
+  "backup.allExcluded": "Tout ce que cette destination devrait sauvegarder est exclu : il n’y a donc rien à sauvegarder",
   "backup.badExclusion": "Exclusion non valide",
   "backup.badId": "Sauvegarde non valide",
   "backup.badPassphrase": "Phrase secrète non valide",

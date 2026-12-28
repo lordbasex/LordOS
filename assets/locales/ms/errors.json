@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "Sandaran sudah berjalan",
   "backup.badConfig": "Tetapan sandaran tidak sah",
   "backup.badDest": "Destinasi tidak sah",
+  "backup.allExcluded": "Semua yang sepatutnya disalin ke destinasi ini dikecualikan, jadi tiada apa-apa untuk disalin",
   "backup.badExclusion": "Pengecualian tidak sah",
   "backup.badId": "Sandaran tidak sah",
   "backup.badPassphrase": "Frasa laluan tidak sah",

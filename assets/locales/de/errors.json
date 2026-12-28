@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "Es läuft bereits ein Backup",
   "backup.badConfig": "Ungültige Backup-Einstellungen",
   "backup.badDest": "Ungültiges Ziel",
+  "backup.allExcluded": "Alles, was dieses Ziel sichern soll, ist ausgeschlossen, daher gibt es nichts zu sichern",
   "backup.badExclusion": "Ungültiger Ausschluss",
   "backup.badId": "Ungültiges Backup",
   "backup.badPassphrase": "Ungültige Passphrase",

@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "एक बैकअप पहले से चल रहा है",
   "backup.badConfig": "अमान्य बैकअप सेटिंग्स",
   "backup.badDest": "अमान्य गंतव्य",
+  "backup.allExcluded": "इस गंतव्य को जो कुछ कॉपी करना था वह सब बाहर रखा गया है, इसलिए कॉपी करने को कुछ नहीं है",
   "backup.badExclusion": "अमान्य अपवर्जन",
   "backup.badId": "अमान्य बैकअप",
   "backup.badPassphrase": "अमान्य पासफ़्रेज़",

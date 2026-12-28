@@ -1,6 +1,6 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh backup_jobs_scene: Backups' window with jobs, over
 // a made-up lord.backup (standin.js). SCENE_SET=states: each state of fixtures/backup-status-jobs.json, the three pages;
-// sheets: a new job, a destination, what is asked before removing; SCENE_WIN: the window's size. Run it with
+// sheets: a new job, a destination, what is asked before removing; words: three pictures, to run in every language; SCENE_WIN: the window's size. Run it with
 // SCENE_SIZE=1300x860 in en, es, de and ar, dark and light, with SCENE_WIN=1120x720 and 980x640.
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk');
@@ -49,7 +49,7 @@
   const mark = async (name) => { const id = find(name); if (!id) { log(`"${name}" missing`); return; } const r = box(id); const row = P.parent.get(id); const c = kids().get(row).find((x) => { const q = box(x); return q && q[2] <= 22 && Math.abs(q[0] - r[0]) > 20 && x !== id && lord.getLayout(x)[2] < 20 && q !== null && kids().get(x)?.length === 1 && box(kids().get(x)[0])?.[2] === 14; }); if (!c) { log(`mark of "${name}" missing`); return; } const q = box(c); ev('down', c, q[0] + 7, q[1] + q[3] / 2); ev('up', c, q[0] + 7, q[1] + q[3] / 2); await sleep(300); };
   const sets = {
     async states() {
-      for (const k of ['new', 'one', 'battery', 'silent', 'choosing', 'off', 'damaged', 'newer']) { b.load(k); await sleep(350); await job(personal()); await shot(k); }
+      for (const k of ['new', 'one', 'left', 'battery', 'silent', 'choosing', 'off', 'damaged', 'newer']) { b.load(k); await sleep(350); await job(personal()); await shot(k); }
       b.load('busy'); await sleep(350);
       await job(personal()); await shot('busy: personal');
       for (const [i, name] of [[1, 'Work'], [2, 'Family photos'], [3, 'مستندات']]) { await job(name); await shot(`busy: job ${i}`); }
@@ -60,6 +60,12 @@
       b.load('deleting'); await sleep(350); await shot('restore: deleting');
       await job(personal()); await click(t('backup.restore.dest', { name: 'Travel', what: t('backup.count', { count: 12 }) })); await click('Documents'); await shot('restore: a destination with a part, a folder picked');
       await tab('Settings'); await shot('settings');
+    },
+    // the places where a language's words are tight, in the smallest window: a card, "How often", the protection
+    async words() {
+      b.load('busy'); await sleep(350); await shot('busy: personal');
+      await click(t('backup.card.edit'), 0); await shot('edit a destination'); await click(t('backup.cancel'));
+      await click(t('backup.change'), -1); await shot('protection'); await click(t('backup.protect.done'));
     },
     async sheets() {
       b.load('one'); await sleep(350);

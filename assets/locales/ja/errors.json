@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "バックアップはすでに実行中です",
   "backup.badConfig": "無効なバックアップ設定",
   "backup.badDest": "無効な保存先",
+  "backup.allExcluded": "この保存先にバックアップするものがすべて除外されているため、バックアップするものがありません",
   "backup.badExclusion": "無効な除外項目",
   "backup.badId": "無効なバックアップ",
   "backup.badPassphrase": "無効なパスフレーズ",

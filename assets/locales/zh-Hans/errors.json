@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "已有备份正在运行",
   "backup.badConfig": "备份设置无效",
   "backup.badDest": "目标位置无效",
+  "backup.allExcluded": "此目标位置应备份的内容已全部排除，因此没有可备份的内容",
   "backup.badExclusion": "排除项无效",
   "backup.badId": "备份无效",
   "backup.badPassphrase": "密码短语无效",

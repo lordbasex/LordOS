@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "একটি ব্যাকআপ ইতিমধ্যে চলছে",
   "backup.badConfig": "অবৈধ ব্যাকআপ সেটিংস",
   "backup.badDest": "অবৈধ গন্তব্য",
+  "backup.allExcluded": "এই গন্তব্যে যা কপি হওয়ার কথা তার সবই বাদ দেওয়া, তাই কপি করার কিছু নেই",
   "backup.badExclusion": "অবৈধ বাদ দেওয়া আইটেম",
   "backup.badId": "অবৈধ ব্যাকআপ",
   "backup.badPassphrase": "অবৈধ পাসফ্রেজ",

@@ -1,0 +1,80 @@
+{
+  "personal": "Personal",
+  "job": "Tasca {n}",
+  "disk": "Disc",
+  "line": "{disk}: {what}",
+  "upToDate": "al dia, {when}",
+  "lastWas": "última còpia, {when}",
+  "never": "encara sense còpies",
+  "copying": "s’està copiant",
+  "copyingPct": "s’està copiant, {pct} %",
+  "restoring": "restaurant fitxers",
+  "deleting": "s’està eliminant una còpia",
+  "unlocking": "s’està comprovant la frase de pas",
+  "paused": "en pausa",
+  "pausedBattery": "espera que endollis l’ordinador",
+  "waiting": "espera el seu torn",
+  "waitingFor": "espera {disk}, que no respon",
+  "silent": "no respon",
+  "silentHolds": "no respon, i altres còpies l’estan esperant",
+  "locked": "cal la frase de pas per continuar",
+  "away": "no connectat",
+  "awayDays": {
+    "one": "sense connectar des de fa {count} dia",
+    "other": "sense connectar des de fa {count} dies"
+  },
+  "failed": "ha fallat. {error}",
+  "failedPlain": "l’última còpia ha fallat",
+  "refused": "no es pot usar. {error}",
+  "overdue": "amb retard, última còpia {when}",
+  "overdueNever": "amb retard, encara sense còpies",
+  "checking": "s’està comprovant el disc",
+  "unprotected": "hi ha còpies xifrades sense protecció",
+  "someFiles": {
+    "one": "còpia {when}, però {count} fitxer no s’ha pogut llegir",
+    "other": "còpia {when}, però {count} fitxers no s’han pogut llegir"
+  },
+  "missingOne": "còpia {when}, però «{name}» no hi era",
+  "missingMany": "còpia {when}, però {count} carpetes o fitxers no hi eren",
+  "noDest": "tria on es guarda",
+  "more": {
+    "one": "i {count} més",
+    "other": "i {count} més"
+  },
+  "next": "Propera: {job}, {when}",
+  "today": "avui a les {time}",
+  "yesterday": "ahir a les {time}",
+  "tomorrow": "demà a les {time}",
+  "off": "Les còpies automàtiques estan desactivades",
+  "damaged": "No s’ha pogut llegir la configuració de les teves còpies. Només s’ha conservat la primera tasca: obre Còpies de seguretat i revisa-la.",
+  "newer": "Aquestes còpies es van configurar en un LordOS més nou. Aquí només funciona la primera tasca.",
+  "copyAll": "Copia-ho tot ara",
+  "pauseAll": "Pausa-ho tot",
+  "resume": "Reprèn",
+  "stop": "Atura",
+  "notice.failed": "No s’ha pogut copiar {job} a {disk}",
+  "notice.open": "Obre Còpies de seguretat per veure què ha passat.",
+  "notice.away": {
+    "one": "Fa {count} dia que {disk} no està connectat",
+    "other": "Fa {count} dies que {disk} no està connectat"
+  },
+  "notice.awayPlain": "{disk} no està connectat",
+  "notice.awayBody": "{job} no s’hi està copiant. Connecta el disc i la còpia es farà tota sola.",
+  "notice.late": "{job} va amb retard a {disk}",
+  "notice.lateBody": "Última còpia: {when}. Obre Còpies de seguretat per veure per què.",
+  "notice.lateNever": "Encara no n’hi ha cap. Obre Còpies de seguretat per veure per què.",
+  "notice.lockedTitle": "Cal la frase de pas per a {disk}",
+  "notice.lockedBody": "Introdueix-la perquè {job} s’hi continuï copiant.",
+  "notice.unprotected": "Hi ha còpies xifrades sense protecció a {disk}",
+  "notice.done": {
+    "one": "Còpia completada",
+    "other": "{count} còpies completades"
+  },
+  "notice.some": {
+    "one": "{count} còpia completada de {total}",
+    "other": "{count} còpies completades de {total}"
+  },
+  "notice.none": "No s’ha pogut copiar res",
+  "notice.goodLine": "{job}, a {disk}",
+  "notice.badLine": "{job}, a {disk}: {what}"
+}

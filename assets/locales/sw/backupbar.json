@@ -1,0 +1,80 @@
+{
+  "personal": "Binafsi",
+  "job": "Kazi {n}",
+  "disk": "Diski",
+  "line": "{disk}: {what}",
+  "upToDate": "imesasishwa, {when}",
+  "lastWas": "nakala ya mwisho, {when}",
+  "never": "bado hakuna nakala",
+  "copying": "inanakili",
+  "copyingPct": "inanakili, {pct} %",
+  "restoring": "inarejesha faili",
+  "deleting": "inafuta hifadhi rudufu",
+  "unlocking": "inakagua kaulisiri",
+  "paused": "imesitishwa",
+  "pausedBattery": "inasubiri uchomeke kompyuta kwenye umeme",
+  "waiting": "inasubiri zamu yake",
+  "waitingFor": "inasubiri {disk}, ambayo haijibu",
+  "silent": "haijibu",
+  "silentHolds": "haijibu, na hifadhi rudufu nyingine zinaisubiri",
+  "locked": "inahitaji kaulisiri yake ili kuendelea",
+  "away": "haijaunganishwa",
+  "awayDays": {
+    "one": "haijaunganishwa kwa siku {count}",
+    "other": "haijaunganishwa kwa siku {count}"
+  },
+  "failed": "imeshindwa. {error}",
+  "failedPlain": "hifadhi rudufu ya mwisho imeshindwa",
+  "refused": "haiwezi kutumika. {error}",
+  "overdue": "imechelewa, nakala ya mwisho ilikuwa {when}",
+  "overdueNever": "imechelewa, bado hakuna nakala",
+  "checking": "inakagua diski",
+  "unprotected": "baadhi ya hifadhi rudufu zilizosimbwa hazijalindwa",
+  "someFiles": {
+    "one": "ilinakiliwa {when}, lakini faili {count} haikusomeka",
+    "other": "ilinakiliwa {when}, lakini faili {count} hazikusomeka"
+  },
+  "missingOne": "ilinakiliwa {when}, lakini “{name}” haikuwepo",
+  "missingMany": "ilinakiliwa {when}, lakini folda au faili {count} hazikuwepo",
+  "noDest": "chagua mahali pa kuihifadhi",
+  "more": {
+    "one": "na {count} zaidi",
+    "other": "na {count} zaidi"
+  },
+  "next": "Inayofuata: {job}, {when}",
+  "today": "leo saa {time}",
+  "yesterday": "jana saa {time}",
+  "tomorrow": "kesho saa {time}",
+  "off": "Hifadhi rudufu za kiotomatiki zimezimwa",
+  "damaged": "Mipangilio ya hifadhi rudufu zako haikusomeka. Kazi ya kwanza pekee ndiyo iliyobaki: fungua Hifadhi Rudufu uikague.",
+  "newer": "Hifadhi rudufu hizi ziliwekwa katika LordOS mpya zaidi. Hapa kazi ya kwanza pekee ndiyo inafanya kazi.",
+  "copyAll": "Nakili Zote Sasa",
+  "pauseAll": "Sitisha Zote",
+  "resume": "Endelea",
+  "stop": "Simamisha",
+  "notice.failed": "{job} haikuweza kunakiliwa katika {disk}",
+  "notice.open": "Fungua Hifadhi Rudufu uone kilichotokea.",
+  "notice.away": {
+    "one": "{disk} haijaunganishwa kwa siku {count}",
+    "other": "{disk} haijaunganishwa kwa siku {count}"
+  },
+  "notice.awayPlain": "{disk} haijaunganishwa",
+  "notice.awayBody": "{job} hainakiliwi huko. Unganisha diski na hifadhi rudufu itafanywa yenyewe.",
+  "notice.late": "{job} imechelewa katika {disk}",
+  "notice.lateBody": "Ya mwisho ilikuwa {when}. Fungua Hifadhi Rudufu uone sababu.",
+  "notice.lateNever": "Bado hakuna hata moja. Fungua Hifadhi Rudufu uone sababu.",
+  "notice.lockedTitle": "{disk} inahitaji kaulisiri yake",
+  "notice.lockedBody": "Iweke ili {job} iendelee kunakiliwa huko.",
+  "notice.unprotected": "Baadhi ya hifadhi rudufu zilizosimbwa katika {disk} hazijalindwa",
+  "notice.done": {
+    "one": "Hifadhi rudufu imekamilika",
+    "other": "Hifadhi rudufu {count} zimekamilika"
+  },
+  "notice.some": {
+    "one": "Hifadhi rudufu {count} kati ya {total} imekamilika",
+    "other": "Hifadhi rudufu {count} kati ya {total} zimekamilika"
+  },
+  "notice.none": "Hakuna kilichoweza kunakiliwa",
+  "notice.goodLine": "{job}, katika {disk}",
+  "notice.badLine": "{job}, katika {disk}: {what}"
+}

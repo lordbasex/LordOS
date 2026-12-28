@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "یک پشتیبان‌گیری از قبل در حال اجراست",
   "backup.badConfig": "تنظیمات پشتیبان‌گیری نامعتبر",
   "backup.badDest": "مقصد نامعتبر",
+  "backup.allExcluded": "همهٔ آنچه این مقصد باید کپی کند مستثنا شده است، پس چیزی برای کپی نیست",
   "backup.badExclusion": "استثنای نامعتبر",
   "backup.badId": "پشتیبان نامعتبر",
   "backup.badPassphrase": "عبارت عبور نامعتبر",

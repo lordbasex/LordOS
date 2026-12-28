@@ -1,0 +1,74 @@
+{
+  "personal": "Cá nhân",
+  "job": "Tác vụ {n}",
+  "disk": "Ổ đĩa",
+  "line": "{disk}: {what}",
+  "upToDate": "đã cập nhật, {when}",
+  "lastWas": "lần sao lưu gần nhất, {when}",
+  "never": "chưa có bản sao lưu",
+  "copying": "đang sao chép",
+  "copyingPct": "đang sao chép, {pct} %",
+  "restoring": "đang khôi phục tệp",
+  "deleting": "đang xóa một bản sao lưu",
+  "unlocking": "đang kiểm tra cụm mật khẩu",
+  "paused": "đã tạm dừng",
+  "pausedBattery": "đang chờ bạn cắm sạc máy tính",
+  "waiting": "đang chờ đến lượt",
+  "waitingFor": "đang chờ {disk}, ổ đĩa này không phản hồi",
+  "silent": "không phản hồi",
+  "silentHolds": "không phản hồi, và các lần sao lưu khác đang chờ",
+  "locked": "cần cụm mật khẩu để tiếp tục",
+  "away": "chưa kết nối",
+  "awayDays": {
+    "other": "đã {count} ngày chưa kết nối"
+  },
+  "failed": "thất bại. {error}",
+  "failedPlain": "lần sao lưu gần nhất thất bại",
+  "refused": "không dùng được. {error}",
+  "overdue": "trễ, lần sao lưu gần nhất {when}",
+  "overdueNever": "trễ, chưa có bản sao lưu",
+  "checking": "đang kiểm tra ổ đĩa",
+  "unprotected": "một số bản sao lưu đã mã hóa không được bảo vệ",
+  "someFiles": {
+    "other": "đã sao chép {when}, nhưng không đọc được {count} tệp"
+  },
+  "missingOne": "đã sao chép {when}, nhưng “{name}” không có ở đó",
+  "missingMany": "đã sao chép {when}, nhưng {count} thư mục hoặc tệp không có ở đó",
+  "noDest": "hãy chọn nơi lưu",
+  "more": {
+    "other": "và {count} mục khác"
+  },
+  "next": "Lần tới: {job}, {when}",
+  "today": "hôm nay {time}",
+  "yesterday": "hôm qua {time}",
+  "tomorrow": "ngày mai {time}",
+  "off": "Sao lưu tự động đang tắt",
+  "damaged": "Không đọc được cài đặt sao lưu của bạn. Chỉ giữ lại được tác vụ đầu tiên: hãy mở Sao lưu và kiểm tra.",
+  "newer": "Các bản sao lưu này được thiết lập trong một bản LordOS mới hơn. Ở đây chỉ tác vụ đầu tiên hoạt động.",
+  "copyAll": "Sao chép tất cả ngay",
+  "pauseAll": "Tạm dừng tất cả",
+  "resume": "Tiếp tục",
+  "stop": "Dừng",
+  "notice.failed": "Không thể sao chép {job} vào {disk}",
+  "notice.open": "Mở Sao lưu để xem điều gì đã xảy ra.",
+  "notice.away": {
+    "other": "{disk} đã {count} ngày chưa được kết nối"
+  },
+  "notice.awayPlain": "{disk} chưa được kết nối",
+  "notice.awayBody": "{job} không được sao chép vào đó. Hãy kết nối ổ đĩa và việc sao lưu tự động diễn ra.",
+  "notice.late": "{job} bị trễ trên {disk}",
+  "notice.lateBody": "Lần gần nhất: {when}. Mở Sao lưu để xem lý do.",
+  "notice.lateNever": "Chưa có bản nào. Mở Sao lưu để xem lý do.",
+  "notice.lockedTitle": "{disk} cần cụm mật khẩu",
+  "notice.lockedBody": "Nhập cụm mật khẩu để {job} tiếp tục được sao chép vào đó.",
+  "notice.unprotected": "Một số bản sao lưu đã mã hóa trên {disk} không được bảo vệ",
+  "notice.done": {
+    "other": "Đã hoàn tất {count} bản sao lưu"
+  },
+  "notice.some": {
+    "other": "Đã hoàn tất {count}/{total} bản sao lưu"
+  },
+  "notice.none": "Không sao chép được gì",
+  "notice.goodLine": "{job}, trên {disk}",
+  "notice.badLine": "{job}, trên {disk}: {what}"
+}
