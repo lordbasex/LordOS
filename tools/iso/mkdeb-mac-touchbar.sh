@@ -14,9 +14,10 @@ mac_sources "$SRC"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 D=$T/usr/src/$P-$V
-mkdir -p "$T/DEBIAN" "$D" "$T/usr/lib/udev/rules.d" "$T/usr/share/doc/$P"
+mkdir -p "$T/DEBIAN" "$D" "$T/usr/lib/modprobe.d" "$T/usr/lib/udev/rules.d" "$T/usr/share/doc/$P"
 cp "$SRC/hid-touchbar-mac.c" "$SRC/Kbuild" "$SRC/build.sh" "$SRC/SOURCES" "$SRC/COPYING" "$D/"
 sed "s/@VERSION@/$V/" "$SRC/dkms.conf" > "$D/dkms.conf"
+cp "$SRC/$P.modprobe" "$T/usr/lib/modprobe.d/$P.conf"
 cp "$SRC/$P.rules" "$T/usr/lib/udev/rules.d/40-$P.rules"
 cp "$SRC/copyright" "$T/usr/share/doc/$P/copyright"
 find "$T/usr" -type d -exec chmod 755 {} +

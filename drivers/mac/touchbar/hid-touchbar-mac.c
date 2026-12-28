@@ -269,7 +269,9 @@ static void touchbar_work(struct work_struct *work)
 	if (want != MODE_UNKNOWN && !ret)
 		tb->mode = want;
 	off = tb->mode == MODE_OFF;
-	if (ret)
+	if (!ret && wanted_mode(tb) != tb->mode)
+		next_ms = 0;			/* a key came while the T1 was being told */
+	else if (ret)
 		next_ms = tb->failed < 6 ? 250U << tb->failed : 60 * MSEC_PER_SEC;
 	else if (look)
 		next_ms = off ? 250 : 100;
@@ -599,13 +601,12 @@ static void touchbar_remove(struct hid_device *hdev)
 
 /*
  * The group keeps the interface with the light sensor out: HID core puts that one in HID_GROUP_SENSOR_HUB, so
- * hid-sensor-hub goes on driving it.
+ * hid-sensor-hub goes on driving it. The alias that loads this module is in lordos-mac-touchbar.modprobe.
  */
 static const struct hid_device_id touchbar_ids[] = {
 	{ HID_DEVICE(BUS_USB, HID_GROUP_GENERIC, USB_ID_APPLE, USB_ID_APPLE_T1) },
 	{}
 };
-MODULE_DEVICE_TABLE(hid, touchbar_ids);
 
 static struct hid_driver touchbar_driver = {
 	.name = "hid-touchbar-mac",
