@@ -74,6 +74,7 @@ mac*)
     card_off; rmmod fakecs4208
 
     echo "-- start"
+    rm -f /var/lib/alsa/asound.state	# a volume that another phase left would come back
     fake ssid=$S; dmesg -C; card_on
     is "our driver took the chip ($(drv))" [ "$(drv)" = $M ]
     dmesg | grep -E 'lordos|autoconfig|speaker|hp_outs|inputs|Mic' ; cat /proc/asound/pcm
