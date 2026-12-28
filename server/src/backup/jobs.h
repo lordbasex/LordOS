@@ -2,8 +2,7 @@
  *
  * Pure text and memory: no thread, no JavaScript, no disk (but the two of samedisk.c, at the end), nothing static. backup.c reads
  * and writes the files. Whatever a function refuses is said with a code of errors.json; which one for what is in 16.5.
- *
- * NOT WRITTEN YET (piece B of 16.6): every function answers what its line below says for a failure. */
+ * It needs engine.c for bk_rel_valid. */
 #ifndef LORD_BACKUP_JOBS_H
 #define LORD_BACKUP_JOBS_H
 
@@ -41,31 +40,56 @@ typedef struct {
 } BkjJob;
 typedef struct { int version, rev, battery, off, njobs; BkjJob *j; } BkjSet;
 
-/* 0; -1: not valid (err: the code); -2: a version this LordOS doesn't know. wire: from the window, so ids may be missing. out
- * is empty after a failure, and bkj_free is for whoever got a 0 */
+/* 0; -1: not valid (err: the code); -2: a version this LordOS doesn't know. out is empty after a failure, and bkj_free is for
+ * whoever got a 0.
+ * Every field of 16.2 must be there, but for icon. wire: from the window, so a job's or a destination's "id" may be missing (not
+ * empty) and "version" too, a job's "pending" is more sources, and what the file may have and only does nothing is refused: a job
+ * without sources, an empty "include", a mark under no source (backup.badPath), a path twice in a job (backup.destTwice) */
 int    bkj_parse(const char *text, size_t n, int wire, BkjSet *out, char *err, size_t en);
-char  *bkj_text(const BkjSet *s);                               /* new memory; NULL without it */
+/* new memory. NULL without it, and also when bkj_parse wouldn't take the text as the file: an id is missing, a path that realpath
+ * gave has a control character, it is over BKJ_TEXT. Nothing is to be written then (backup.saveFailed) */
+char  *bkj_text(const BkjSet *s);
 void   bkj_free(BkjSet *s);                                     /* what is in it, and it is empty then */
-int    bkj_ids(BkjSet *s, const BkjSet *old);                   /* gives the missing ids. -1: one that isn't in old (backup.noSuchJob) */
-int    bkj_from_old(const char *backup_json, size_t n, BkjSet *out);    /* backup.json as the first job. -1: it can't be read */
-/* backup.json for an older LordOS; new memory. Its dest is "" unless that LordOS can go on with it: all of the home, everything of
- * the job, a place it takes and today's format */
+/* gives the missing ids. -1, and s as it was: one that isn't in old, or a destination that isn't of the same job there
+ * (backup.noSuchJob). old: with what is being checked too; NULL: nothing */
+int    bkj_ids(BkjSet *s, const BkjSet *old);
+/* backup.json as the first job, with its ids and rev 0. -1: it can't be read. "{}" is a new LordOS's: no destination */
+int    bkj_from_old(const char *backup_json, size_t n, BkjSet *out);
+/* backup.json for an older LordOS; new memory. It has a dest only if that LordOS can go on with it: all of the home, everything of
+ * the job, a place it takes and today's format. Otherwise there is no "dest" at all: those versions refuse a file with "dest": ""
+ * whole. When Backups is off, interval is "manual". Not for the window: backup_config_json has its own text */
 char  *bkj_old_text(const BkjSet *s);
-/* What an older LordOS changed in backup.json: only the values that aren't what bkj_old_text(s) writes. 1: s has them now; 0: there
- * is nothing; -1: it can't be read */
+/* What an older LordOS changed in backup.json: only the values that aren't what bkj_old_text(s) writes. 1: s has them now, with ids,
+ * and rev is as it was; 0: there is nothing; -1: it can't be read, and s is as it was. Doing it again gives 0. What it doesn't take:
+ * encrypt from true to false in the same destination; from a file without a destination, what is as in a new LordOS (those
+ * versions forget the rest then), and the end of the one it had is only "by hand" */
 int    bkj_adopt(BkjSet *s, const char *backup_json, size_t n);
-int    bkj_folder(const BkjJob *j, const char *host, const char *user, char *out, size_t n);    /* "<host>-<user>[~<id>]"; -1: no room */
+
+/* What to do at the start (16.2's table) with the two files' texts. NULL: there is no such file, by ENOENT and nothing else; one
+ * that can't be read is "" (and is kept). -1: no memory. Otherwise out has the settings to go on with, *settings what the status
+ * says of them, and the answer is what to do, in this order:
+ * BKJ_KEEP_*: rename that file to <it>.bad; BKJ_WRITE_JOBS: write bkj_text(out); BKJ_WRITE_OLD: write bkj_old_text(out).
+ * Cut anywhere, the next start gets to the same. (BKJ_NEWER: 0, and neither file is ever written while it lasts.) */
+enum { BKJ_OK, BKJ_DAMAGED, BKJ_NEWER };
+enum { BKJ_WRITE_JOBS = 1, BKJ_WRITE_OLD = 2, BKJ_KEEP_JOBS = 4, BKJ_KEEP_OLD = 8 };
+int    bkj_start(const char *jobs, size_t jn, const char *old, size_t on, BkjSet *out, int *settings);
+
+/* "<host>-<user>[~<id>]", from bkcli_host_part and bkcli_user_part. -1: no room, or a job without an id */
+int    bkj_folder(const BkjJob *j, const char *host, const char *user, char *out, size_t n);
 /* what the engine gets (BkRun incl): *incl is new memory with pointers into j and d, NULL with *n 0 for all of the home. -1:
- * nothing is left to copy, or no memory */
+ * nothing is left to copy, or no memory: no backup is made then (nincl 0 would be all of the home) */
 int    bkj_effective(const BkjJob *j, const BkjDest *d, const char ***incl, int *n);
-/* when it is due (0: never by itself). failed: the last try did; nodest: its disk wasn't there; started: the session */
+/* when it is due (0: never by itself). last_ok: the last good backup, 0 for none; failed: the last try did; nodest: its disk wasn't
+ * there; started: the session. at is of localtime_r's clock. A time after now is of a clock that was wrong, and isn't waited for */
 time_t bkj_due(int interval, int at, time_t last_ok, time_t last_try, int failed, int nodest, time_t started, time_t now);
 
 /* samedisk.c. These wait for a disk: never on lord-server's own thread, nor with backup.c's mutex held.
  * bkj_same_disk: are two folders on the same physical disk (3.3)? 1, 0, -1 it can't be told.
  * bkj_source_check: can the engine's walk of the home get to rel? 0, or -1 with the code: backup.sourceOutside when it is on another
- * disk mounted there, or behind a link; backup.sourceMissing when it isn't there */
+ * disk mounted there, is a link or is behind one; backup.sourceMissing when it isn't there; backup.sourceUnreadable when that can't be
+ * told; backup.badPath */
 int    bkj_same_disk(const char *a, const char *b);
 int    bkj_source_check(const char *home, const char *rel, char *err, size_t en);
+extern const char *bkj_sys, *bkj_mounts;                         /* "/sys", "/proc/self/mountinfo"; the tests have their own */
 
 #endif
