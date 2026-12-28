@@ -109,6 +109,10 @@ static void bind_mgr(struct wl_client *c, void *data, uint32_t ver, uint32_t id)
     wl_resource_set_implementation(r, &mgr_impl, m, mgr_gone);      /* m NULL: not Android's socket, what it says is nothing */
 }
 
+/* only Android's connection is told that this exists (secctx.c's filter asks) */
+int droidlayers_gate(struct wl_client *c, const char *iface) {
+    return strcmp(iface, lordos_layer_source_manager_v1_interface.name) || (is_android && is_android(c));
+}
 void droidlayers_globals(struct wl_display *dpy, int (*android)(struct wl_client *)) {
     wl_list_init(&srcs);
     wl_list_init(&mgrs);

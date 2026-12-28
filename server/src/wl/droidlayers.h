@@ -30,6 +30,8 @@ int  droidlayers_end(const DroidLayers *j);
 
 #ifndef DROIDLAYERS_PURE
 void droidlayers_globals(struct wl_display *dpy, int (*android)(struct wl_client *));
+/* secctx_set_gate's: 0 hides the global from this client (anyone but Android) */
+int droidlayers_gate(struct wl_client *c, const char *iface);
 void droidlayers_commit(int id);                                /* a surface's pending owner and frame are its own now */
 int  droidlayers_frame(int id);                                 /* a window's root surface: 1 every layer is told */
 int  droidlayers_owner(int id, uint32_t *uid, const char **pkg);    /* a layer's surface: 1 told */

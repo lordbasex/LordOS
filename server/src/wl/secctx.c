@@ -236,7 +236,7 @@ static void bind_mgr(struct wl_client *c, void *data, uint32_t ver, uint32_t id)
 
 /* Which globals a client sees: the manager only outside a context and when may_create agrees; the
  * trusted-only interfaces never inside one */
-#define NGATES 4
+#define NGATES 8         /* one that found no room would hide nothing */
 static int (*gate_fn[NGATES])(struct wl_client *c, const char *iface);
 void secctx_set_gate(int (*gate)(struct wl_client *c, const char *iface)) {
     for (int i = 0; i < NGATES; i++) {
