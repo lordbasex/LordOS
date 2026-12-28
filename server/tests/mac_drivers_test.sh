@@ -70,5 +70,8 @@ else
     rm "$T/k/Module.symvers"; sed 's/^0x[0-9a-f]*\(\tsnd_hda_gen_spec_init\t\)/0x00000001\1/' "$K/Module.symvers" > "$T/k/Module.symvers"
     rm -f "$A"/*.ko
     check "a kernel with another private interface is refused" '! (cd "$A" && nice ./build.sh "$R" "$T/k") > "$T/log" 2>&1 && grep -q "private sound interface changed" "$T/log" && [ ! -e "$A/snd-hda-codec-cs8409-mac.ko" ]'
+    # issue 193 itself: private headers with one field missing
+    cp "$A/kernel-6.12/hda_auto_parser.h" "$T/h"; sed -i '/int order;/d' "$A/kernel-6.12/hda_auto_parser.h"
+    check "headers with a field missing are refused" '! cmp -s "$T/h" "$A/kernel-6.12/hda_auto_parser.h" && ! (cd "$A" && nice ./build.sh "$R" "$K") > "$T/log" 2>&1 && grep -q "private sound interface changed" "$T/log"'
 fi
 [ "$fails" = 0 ] && echo "mac-drivers-test: all passed" || { echo "mac-drivers-test: $fails failed"; exit 1; }
