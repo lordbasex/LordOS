@@ -1,0 +1,457 @@
+# Passwords: several vaults (design)
+
+Asked by the maintainer on 2026-12-28, for 0.8.10.6. **Nothing here is built.** What it needs approved is in section 11.
+
+In the maintainer's words: several vaults, `.kdbx` files, "my main personal one, another for work, or simply a single one"; a
+button for each when Passwords starts, so each needs a name; with one, everything looks as it does now; **each vault is
+independent, with its own password and keys**; **what somebody already has must not break, and every vault stays 100 %
+compatible with KeePass, KeePassXC and the programs that use their files**; and a vault can be kept in step with a second file
+in one of the person's clouds.
+
+It rests on [PASSWORDS-KDBX.md](PASSWORDS-KDBX.md) ("KDBX" below: its sections 4, 6 and 7 stay as they are) and
+[PASSWORDS.md](PASSWORDS.md). What other programs keep or drop is being measured, and the gaps closed, on the branch
+`fix/kdbx-compat`; this document doesn't repeat it. The pictures are numbered from 01 to 23 (branch `mock/multi-vault`,
+made-up data; the texts are Spanish). Their look was approved the same day, before the ones of the cloud copy (19 to 23).
+
+## 1. In short
+
+| | |
+|---|---|
+| One vault | The same as today, to the pixel. The only new thing is a menu item, *Add a Vault…* |
+| Two or more | Passwords starts with one button per vault. In the window, a switcher over the search field |
+| Independent | Own password, key file, security keys, recovery key and auto-lock clock. No master password, nothing shared, no "the same for all" |
+| Several open at once | Yes, each by its own unlock, seen one at a time. **To be confirmed by the maintainer** (section 3) |
+| The files | Ordinary `.kdbx` files, each where the person wants it. Adding one doesn't change a byte of it |
+| Today's vault | Becomes the first of the list. Its file and its record aren't rewritten |
+| In step with a cloud | Optional and per vault: the file here is the one in use, and an account has a copy that is joined both ways (section 8) |
+| Inside | One `lord-vault` process per open vault, so what is read in one can't reach another's keys (section 10) |
+
+## 2. What is on the screen
+
+**One vault (01, 06).** No chooser, no switcher, no name anywhere. With one, the name of the vault isn't shown even if it has
+one.
+
+**The start with several (02, 07, 08).** One button per vault: icon and colour, name, folder in small letters, and its state:
+open, locked, its disk isn't there, its file isn't there. The last one used is first and has the focus.
+
+- Arrows move, Return opens, a digit from 1 to 9 opens that one, typing letters goes to a name. Tab reaches *Add a Vault…*.
+- Order: last used first. It changes only when Passwords starts, never under the pointer.
+- More than fit: the page scrolls. In a narrow window the buttons are rows.
+- If something is open already (Passwords was closed with the vault still open), it starts in that vault and not in the
+  chooser.
+
+**Unlocking (03).** Today's screen with the vault's icon, name, file and folder, the button *Open Trabajo*, and a way back to
+the buttons. A wrong password counts for that vault only.
+
+**The window (04, 09).** The switcher says which vault this is. Its menu lists all with their state, and has *Add a Vault…*,
+*Vault Settings…* and *Lock All*. Choosing an open one changes at once; a locked one asks for its password. The list says the
+vault too ("Trabajo · 5 items"), so in a narrow window, where the sidebar is hidden, it is still said.
+
+- **There is no mixed list.** Search, Security, codes, categories, tags and the Trash are those of the vault being seen.
+- *Lock* locks this one. *Lock All* is the safety button, and the keyboard's lock shortcut does that when there are several.
+- *System* in the sidebar (session keyring, Mail's keys) and *Safes* are shown with the principal vault only: they aren't part
+  of the others (section 6).
+
+**Auto-lock** is each vault's own, saved in its file as today. Using one doesn't keep another open: each counts from its own
+last use. What locks the vault today (the screen's lock, suspending, signing out) locks all.
+
+## 3. Several open at once
+
+"Independent" leaves two ways:
+
+| | For | Against |
+|---|---|---|
+| **A. Several open, each unlocked by itself** (recommended) | Going from one to the other without typing each time. Moving an item needs two open | While two are open, whoever takes over the session finds two open instead of one |
+| B. Opening one locks the other | One open at most | Work and personal in turns: a password, or a touch, each time. People answer to that with short passwords or with one vault. Moving an item would need another way |
+
+A costs less than it seems because each open vault is a process of its own with its own clock: the one that isn't used locks
+by itself, and *Lock All* is one press. B would be a small change afterwards (lock before opening), so A can be turned into B
+later if it is preferred.
+
+## 4. Name, colour and icon
+
+**The rule: the look of a vault never makes LordOS write its file.** Only changing it in the settings of a vault that is open
+does.
+
+| | Where |
+|---|---|
+| Shown while locked | LordOS's own list of vaults (section 9), on this computer |
+| The name, inside the file | `DatabaseName`, the format's own field: the one the other programs show |
+| Colour and icon, inside the file | `LordOS_Settings`, in the file's custom data, which KeePassXC 2.7.10 was seen to keep (KDBX 3). The format also has a colour for the file, `Color` [1]; it is written only if `fix/kdbx-compat` measures that the others keep it |
+
+- **Made here:** the file is born with its name.
+- **An existing file is added, or the one of always gets a name (17, 18):** the field starts with what the file says, or with
+  the file's name. What is typed stays in the list. Nothing is written in the file.
+- **Renamed in Settings, with that vault open (11):** it is a change like any other: saved in the file, and the list follows.
+  With it locked, the row asks to open it first.
+- **Renamed in another program or computer:** the list follows it at the next unlock, unless what the list has was typed here
+  at adding.
+- **A file with a name from KeePassXC's "public metadata"** (newer than the version tested) is a later improvement: it could
+  be read, and never written by us, because it leaves the name outside the encryption.
+- **Two with the same name** are allowed: the folder under it tells them apart. When it is typed, a line says that there is
+  another.
+- **Said on the screen:** the name can be seen on this computer with the vault locked. It isn't told to other apps, to an
+  agent or to the log.
+
+When the second vault is added, the first is given a name in the same sheet (18), because until then nobody needed one. Its
+password, its keys and its file stay as they are.
+
+## 5. Adding, removing, and what isn't there
+
+**Add a Vault… (05, 17, 19)** has three ways:
+
+1. **Create:** name, colour, icon, how it opens (password; password and key file; security key), then where it is kept: only
+   here, or here and in an account (section 8). Suggested place: `~/Passwords/<name>.kdbx`, the folder that is already the
+   vault's own.
+2. **Open a `.kdbx`:** chosen in LordOS's dialog, opened with *its* password. It stays where it is and nothing in it changes.
+   A `LordOS_Vault` identity goes in with the first real save, as today (KDBX 6.5). A security key or a recovery key of ours
+   goes in only if the person adds one.
+3. **Import:** what Import reads today, into a new vault and not into the one that is open.
+
+What needs a way to open that LordOS doesn't have (a challenge-response key, KDBX 4.1) is told by that name, and the file
+isn't touched.
+
+**Places** are those of KDBX 6.2, for each vault. For a file somebody already has in a refused one:
+
+| It is in | What is offered |
+|---|---|
+| Loose in the home | Moving it, as it is, to `~/Passwords`: the home can't be closed to other apps (KDBX 6.4) |
+| `~/Cloud/…` (LordOS's own cloud folders) | *This computer + that account*: it is brought here, and the two are kept in step (section 8) |
+| An open safe, a network share | Refused, saying why, as today. Safes are K8, still not approved |
+
+**The same vault twice:** the same file (device and inode, any name) opens the one in the list. Another file with the same
+identity is a copy: section 7.
+
+**Remove from the List… (12)** says that the file isn't deleted, shows where it is, and says that LordOS stops protecting it:
+out of the list, other apps can read it, move it and delete it, encrypted as it is. Changes that wait are saved first, or it
+isn't removed. The kept versions of that vault stay in LordOS's folder; the sheet has a box to remove them too, off at first.
+The principal can't be removed while there are others.
+
+**Its disk isn't there, its file isn't there (13, 14):** as in KDBX 6.3, for that vault alone. The others open as always.
+
+**Each vault's settings (10, 11):** the list has name, colour, icon and *Remove from the List…*; and each has *Password and
+Keys*, *Where It Is* and *Preferences*, which are today's three pages for that vault. A security key can be in several vaults;
+it is added in each, with its own touch, and the credential is another one each time. Changing or removing it in one does
+nothing in another.
+
+**Two things about files that others made** (found by the compatibility work):
+
+- **An empty password together with a key file** isn't the same as the key file alone: the format mixes in "a password that is
+  empty" in one and nothing in the other. So in *Password and key file* the password can be left blank and *Open* stays
+  available, and *Key file* is the key file alone. If one is refused, the message names the other. LordOS keeps the form the
+  file has at each save. It doesn't offer an empty password when making or changing a vault.
+- **A file of version 3.1** stays 3.1 until the person says otherwise (today the first save makes it 4.1, KDBX 8), because some programs read nothing newer. That version
+  has no place in its header for our security keys and recovery key. So in that vault's *Password and Keys* those two aren't
+  offered as buttons that fail: there is one line, "This file is of an older version, which can't hold a security key or a
+  recovery key", with *Convert…*. The sheet says what is gained (those two, and more work for each guess) and what may be lost
+  (a program that only reads 3.1 stops opening it), and keeps a copy of the file from before.
+
+## 6. Which vault everything else uses
+
+**The principal vault** is the one of always, the first. It isn't better protected or needed for opening the others. It is
+only where the things of the system that have no other place are:
+
+| Who | Which vault |
+|---|---|
+| A new item, in Passwords | The one being seen |
+| Mail's private keys | The principal: they are in `mail-<id>.lvault`, tied to it (KDBX K7) |
+| A safe's password, kept in Passwords | The principal |
+| Session keyring: tokens of Cloud, Mail, machines, apps | None. It is `login.lvault`, as today |
+| Terminal and apps that **fill** (`AutofillButton`, the Terminal's bar) | What fits in any vault that is **open**, each row with its vault's name. A locked one isn't opened or mentioned |
+| Terminal and apps that **save** | The bar says the vault and lets it be changed among the open ones. It starts with the last one used for that, and with the principal the first time |
+| One-time codes, SSH items | The vault the item is in. They are filled as above |
+| Browser extension ([PASSWORDS-BROWSER.md](PASSWORDS-BROWSER.md), not built) | The person ticks which vaults a browser may use, the principal only at first; it gets what fits only from the ones that are open; saving asks in which. The names are drawn by `lord-server`, and the page never gets them |
+| Hands, Alma, `lordos-mcp`, the remote desktop's helpers | **None, as today.** Not the names either |
+
+Until a stage extends it, everything outside of Passwords goes on using the principal, with the code there is.
+
+**Moving or copying an item (15):** *Move to Another Vault…* in the item's menu. Both have to be open; a locked one has
+*Open…* there. It is always the person's own action, one item or a selection, never automatic.
+
+- It takes fields, codes, attachments, passkeys and history. The category goes by its name, and to the general one if there is
+  none.
+- The other vault saves it and reads it back. **Only then** the first one deletes it, with its record in `DeletedObjects`, so
+  that other copies of that vault delete it too. A cut in between leaves it in both, never in none.
+- Said on the sheet: versions and backups from before still have it.
+- An item of a safe or of Mail's keys can't be moved.
+
+## 7. A copy, or another vault (PR #687)
+
+With several vaults, a second `.kdbx` beside the first is as likely to be another vault as a copy. **What tells them apart is
+inside the encryption**: the identity `LordOS_Vault`, or the root group's UUID when the file has none of ours (KDBX 7.4). So
+nobody can tell without opening it, and a similar name proves nothing.
+
+- **When a file is added,** it is opened with its own password first. If its identity is one of the list, LordOS says *This is
+  a copy of Personal* (16) and offers to join it, with Personal open. It isn't added as a second vault: two entries for one
+  vault is how somebody edits the wrong one.
+- If the identity is another, it is another vault, and it is added.
+- **Join Another Copy…** stays in each vault's page, and refuses another vault, as today.
+
+**What stays of PR #687** (commit `a568b5f78`): `copy_has` (has this copy something new?), which section 8 needs to know when
+nothing has to be sent; `copy_open`'s checks (regular file, own owner, KDBX signature, no links); joining by name; its tests.
+**What doesn't:** at each unlock it reads up to eight files of the folder that nobody chose, and derives a key for each one.
+With several vaults in `~/Passwords`, it would try one vault's key on the others on every unlock. It isn't a leak (nothing
+opens, nothing leaves `lord-vault`), but it is slow and it isn't "independent".
+
+Recommendation: close it as it is. If looking by itself is wanted later: names and dates only, leaving out the files on the
+list, and a file is read when the person presses *Look*.
+
+## 8. In step with a file in the cloud
+
+Asked for each vault: **Only on this computer**, or **This computer + an account** (19). The accounts are the ones of Settings
+→ Cloud, with the address each is signed in with; one that is switched off is shown as off and can't be chosen. *Only on this
+computer* is what is marked at first, always: no vault goes to an account because another one does. Account, folder and state
+belong to each vault, so the work vault is never sent to the personal account unless somebody chooses it.
+
+### 8.1 How it works
+
+**The file here is the one in use.** Opening and saving are what they are today and never wait for the network. The one in the
+account is an ordinary `.kdbx`, byte by byte the one here at that moment, that any program can open and change there.
+
+This is not a vault *inside* `~/Cloud`, which KDBX 6.2 refuses because the mount says "saved" and sends it later, and can fail
+after that. Here "saved" is said about a local disk and is true; the copy has its own state, and a failure there loses
+nothing.
+
+It doesn't go through the mounted folder. `lord-server` asks rclone's private service for that one object: `operations/stat`,
+and `operations/copyfile` both ways. So nothing is in the mount's cache or waiting queue, and what was read or sent is known.
+
+For each vault LordOS keeps, outside the file: the SHA-256 of the last version **sent**, and of the last one **read** from the
+account, with what the provider says of it (size, time, its hash if it has one).
+
+| Here, since it was last sent | In the account, since it was last read | What happens |
+|---|---|---|
+| Nothing new | Nothing new | Up to date |
+| Changed | Nothing new | Sent. **Also with the vault locked:** they are encrypted bytes |
+| Nothing new | Changed | Brought here, kept aside, and joined when the vault is open. Locked: "There are changes in OneDrive. They are joined when you open it" |
+| Changed | Changed | The same, then the result is saved here and sent. Until it is opened nothing is sent |
+
+- **When it looks:** opening the vault, some seconds after saving (several saves are one upload), before sending, when the
+  network is back, and from time to time. Five minutes with it open and thirty locked are the starting values, to be measured
+  against the providers' limits.
+- **Joining is KDBX 7.1, not a new one**, and only between copies of the same vault (KDBX 7.4). Any other file is left alone,
+  and the state is *Needs you*.
+- **It has to stop.** Each save of a `.kdbx` gives other bytes, so two computers could join and send for ever. When what was
+  brought already has everything of ours (`copy_has` says no), its bytes become the file here and **nothing is sent**.
+- **Before each join** the version of here and the one brought are kept, encrypted, in LordOS's folder (the four of today,
+  KDBX 6.5, and the last two of the account).
+
+### 8.2 Case by case
+
+| Case | What happens |
+|---|---|
+| Different items changed on each side | Joined, nobody is asked |
+| The same item changed on both | One of them stays as current, the other goes to its history, and it is asked (23) |
+| Deleted on one side, not touched on the other | Deleted, if it is known that whoever deleted it had seen it (KDBX 7.1); otherwise in the Trash, and told |
+| Deleted on one, changed on the other | It stays, and it is asked |
+| **The password is another one in the account** | It is asked for, once, as *the password of the file in OneDrive*. Then it is joined. It asks which one stays for both, and proposes the one changed last (`MasterKeyChanged`: LordOS writes it today only when it makes the file, and has to write it at each change); security keys are added again as in KDBX 4.2. Nothing is sent before the answer |
+| The password was changed here | It is sent. The account's old versions still open with the old one, and the sheet of the change says so |
+| **Conflict copies** that a service left beside it | Not opened by itself. The names in that one folder are looked at, and one that starts like the vault's is told, with *Join*: that is when it is read |
+| **Upload cut in half** | It doesn't count as sent until the provider's size and hash, or reading it back, say that it is ours. A file there that is cut or damaged is never joined; it waits, looks again, and then offers to send the one here |
+| **An old version put back in the account** | It is recognised (KDBX 7.2) and not joined, because joining would undo what the person wanted, or bring nothing. It stops and asks: *use that one*, or *send the one of this computer* |
+| **Gone from the account** | The file here stays, always. It isn't sent again by itself: *Send It Again*, or *Only on This Computer*. "Gone" is only when the folder was listed and it isn't in it: an account that doesn't answer isn't that |
+| Account switched off, signed out, removed, or full | "Waiting", with the reason and the button that solves it. Passwords works as always. Removing an account in Settings says which vaults use it |
+| **A phone program saves an older format** | What it holds is joined as always; the format isn't taken from there. This vault keeps its version, its work for each guess and its block of keys, and that is what is sent back: a program that could open it before can open it again. It is told once, because it may be a setting of that program. So a save made elsewhere never leaves the vault easier to guess |
+| This vault is 3.1 and the account's one comes back as 4 | Joined, and **asked before anything is sent**: *convert this one too*, or *keep both in the older version* |
+| What is there isn't a `.kdbx` (a KeePass 1 file, a page of the provider) | Not read as a vault, not replaced. *Needs you* |
+| No network | *Waiting for the Network*, with how many changes wait (21). Signing out of LordOS or turning it off with changes waiting is fine: they are in the file here |
+| First time, and there is a file with that name | It is read first. The same vault: joined. Another one: another name has to be chosen. **It is never replaced** |
+| A second computer | *Add a Vault… → Open a .kdbx* from the account: it is brought here and stays in step |
+| *Stop Using the Cloud…* | The file in the account stays, unless a box, off at first, is marked |
+
+**"Never replace a version that wasn't read", and its limit.** Right before sending, the account is asked again; if what is
+there isn't what was last read, it is brought and joined first. Where the provider gives no hash, the file itself is read and
+compared, since it is small. But no provider is asked, through rclone, to "write only if it hasn't changed", so a change made
+there **in the second or two between that question and the end of the upload** would be replaced. It is the same limit Cloud
+has today (CLOUD.md, 23). What covers it: another LordOS puts back by itself what is missing of its own (KDBX 7.2), phone
+programs normally keep their copy, and many providers keep versions. It is written in the help, and the document doesn't
+promise more.
+
+**States (20, 21, 22):** Up to date · Sending · Waiting for the network · Changes to join when you open it · Joining changes ·
+Needs you. They are in the vault's page. In the main window there is only a bar, and only for *Needs you* or something waiting
+for more than a day.
+
+### 8.3 What the account's owner should know
+
+- **What the provider sees:** a file that is encrypted, its name, its size, and when it changes. No title, user or password.
+  The file's name is up to the person: it doesn't have to be the vault's.
+- **What is in the clear inside it:** that it is KDBX, how much work each guess takes, and, if there are any, the block of
+  security keys: how many, and the public number of each. That doesn't open anything without the key itself.
+- **Somebody who gets the file can try passwords at home, without limit** and for years. So a vault that goes to an account
+  needs a strong one: the sheet uses the strength meter there is and doesn't go on below *Strong*. A key file, or making the
+  work bigger (KDBX 9), helps more.
+- **The key file must not go to the same place.** LordOS never sends a key file, in no case and to no account, and refuses one
+  that is in the vault's folder or in any `~/Cloud` folder. For the phone, it is taken by hand.
+- A security key doesn't make up for a weak password: the password opens the same file by itself.
+- What was sent once may stay in the provider's old versions, also after changing the password or deleting it. If a password
+  may have been seen, what has to be changed is the passwords inside.
+
+The copy in the account is also visible here, in `~/Cloud/<account>/…`. That path and its folder get the vault's protection
+(KDBX 6.4), so its own folder, `Passwords/`, is what is suggested.
+
+### 8.4 And Backups?
+
+| | In step (this) | A backup in the cloud (Backups, designed in `BACKUP-JOBS.md`, stage 4, not built) |
+|---|---|---|
+| What it is for | The same vault on two computers and the phone, today | Going back to last Tuesday |
+| How many versions | One | Many |
+| A mistake, or something deleted | Goes to the other side | The version from before is there |
+| Who opens it | Any KeePass program | LordOS, with the backup's password or key |
+| Direction | Both ways, joined | Only up |
+
+**They don't replace each other**, and the page says so. Backups copies the file here, like any other in the home, and needs
+nothing new.
+
+**Written once, used by both** (whoever comes first makes it, in `server/src/cloud/`): send, bring and look at one object of
+an account through the closed table, checked by size and hash; the list of accounts with its states; waiting and trying again
+(5 minutes, 15, an hour); and the words for "signed out", "off", "full". Joining, and what was last read, are only of this.
+Pieces, encryption, and `operations/deletefile` are only of Backups: **this doesn't need to delete anything** except with the
+box of *Stop Using the Cloud…*, which waits for that call to be approved there.
+
+## 9. On disk, updating, and going back
+
+```
+~/.local/share/lordos/vault/
+  place                 today's record of the vault: the principal's. Same format, not touched
+  v-<identity>/ …       today's folders of the principal, not touched
+  vaults                new, only from the second vault on: name, colour, icon, and for the others the file, the disk and the identity
+  others/<number>/      one folder for each of the others, with its own v-<identity>/ and its cloud copies
+```
+
+- `vaults` is a short text, read strictly, written whole and with one rename, with the one from before beside it. If neither
+  can be read, the principal opens as always and the others have to be added again: their files are where they were. It holds
+  no secret.
+- **Updating: there is no migration.** With one vault nothing is written. A test compares every byte of the file and of
+  `place` before and after.
+- **A vault opened before with *Open Another…*** may have left its own `v-<identity>/` beside the principal's, with changes
+  that waited (KDBX 6.5). When that vault is added, its folder moves to `others/<number>/` in one rename, before anything is
+  read from it, so nothing is left behind.
+- **`.lvault`:** can only be the principal, and goes on as it is. The others are `.kdbx`.
+- **Going back to 0.8.10.5:** it opens the principal as always, and doesn't look at `vaults` or `others/`. The other files are
+  ordinary `.kdbx`: that version opens them one at a time with *Open Another…*, but doesn't protect them from other apps while
+  they aren't the one open. The copy in the cloud stops being kept in step. A change that was waiting for a disk stays in
+  `others/` until coming back; the page says to save it first. Coming back to the new version finds the list as it was, and
+  what changed meanwhile is joined (KDBX 7).
+- **Backups:** the files and LordOS's folder are in the home and are copied, encrypted as they are. One on another disk is in
+  a backup only if that disk is one of its sources: the vault's page says so.
+- **Several folders to protect.** Today two are closed to Flatpak apps (the vault's and the one from before). Now it is a
+  list: each vault's folder and its folder in `~/Cloud`. **At most 16 vaults.** If one can't be closed, no Flatpak app starts,
+  as today, so it can't be used before it is known that it can. Folders to share, to lend and machines ask the same list. What
+  a Flatpak app sees is decided when it starts: with one open, the sheet that adds a vault says to close it.
+
+## 10. Inside
+
+**One `lord-vault` for each open vault.** The one of today stays as it is, with everything it does: the principal, the session
+keyring, the bus, safes, Mail's keys. Each of the others is another process of the same program that only knows how to do "one
+`.kdbx`":
+
+| It gets | The principal's | Each of the others |
+|---|---|---|
+| Its folder (Landlock) | `…/lordos/vault` | `…/lordos/vault/others/<number>`, nothing else |
+| The vault's file | bytes, from `lord-server` | the same |
+| Session bus, keyring, safes, Mail | yes | **no**: neither the descriptors nor the requests |
+| The security key | the device's descriptor, when it is needed | the same, one process at a time: `lord-server` gives it to one and waits |
+
+So nothing in `lord-vault` can read more than today, and the new ones can read less.
+
+Why not all in one process: `vault.c`, `vkdbx.c`, `safevault.c` and `mailkeys.c` take "the main vault" for granted in dozens
+of places, and changing them is the way to break the vault of somebody who only has one. And a `.kdbx` that comes from
+somebody else (a shared one, from work) is read by our parser: in a process of its own, a mistake there finds only that
+vault's keys. The cost is a few megabytes for each open vault, and up to 8 MiB of locked memory each. At most 8 open at once,
+and only one derives a key at a time.
+
+`lord-server` has a table of vaults instead of one record (`vplace.c`), sends each request to its process (`vclient.c`), and
+never has a key. Passwords gets one channel for each open vault, asked with a closed operation that only that package has. Its
+own code already works over "a channel": what changes is which one.
+
+**An item on its way from one vault to another** goes through a pipe that `lord-server` makes and gives to both ends, after
+the person's press. `lord-server` doesn't read it. The one that receives treats it as an import: bounds, and nothing taken for
+granted.
+
+**What somebody with the session can do.** As today, a program running as the person can copy the encrypted files, and can't
+ask `lord-vault` for anything or read its memory. If it got to control `lord-server` itself, it would have what the *open*
+vaults have: with several open, all of those; a locked one, never. That is the price of section 3's A, and the reason for each
+clock and *Lock All*.
+
+## 11. What needs approval
+
+| | What | Needed for | Recommendation |
+|---|---|---|---|
+| **V1** | `lord-server` reads and saves each `.kdbx` of the list, not only one (K1), and protects each one's folder (K3) | everything | yes |
+| **V2** | One `lord-vault` process for each open vault, with less access than today's | several open at once | yes |
+| **V3** | Names, colours and icons outside the encryption, on this computer | the buttons at the start | yes |
+| **V4** | An item goes from one `lord-vault` to another through a pipe, by the person's press | moving | yes |
+| **V5** | A copy in one of the person's accounts, both ways | section 8 | yes, in a stage of its own |
+| **V6** | Terminal and apps fill from any open vault, and save in the one chosen | section 6 | yes |
+
+**The text for `AGENTS.md`** (nothing goes in before the maintainer's yes):
+
+> - **Several vaults (docs/PASSWORDS-VAULTS.md):**
+>   - **V1, instead of K1's "that one file":** `lord-server` reads and saves the `.kdbx` files of the person's list, at most
+>     16, already encrypted. A file enters that list only when the person chooses it in the system's dialog opened by
+>     Passwords (K2), or creates it there. It never has a key, and never opens another file of those folders. K3, the Flatpak
+>     rule and K6 hold for each one. Adding a file, or updating LordOS, never writes in it.
+>   - **V2, instead of "one per session":** the session has the principal's `lord-vault` and one more for each other open
+>     vault, at most 8 in all. The others are started by `vclient.c` with the same fixed path and sandbox, and get: the
+>     control channel, their own folder `~/.local/share/lordos/vault/others/<number>`, and their vault's bytes; `/dev/hidrawN`
+>     only through the existing `usb` permission, one process at a time. Never the session bus, the keyring, the session
+>     password, safes, Mail's keys, or another vault's folder. Each vault has its own ways to open and its own clock: never a
+>     shared key, a master password, or one vault opening another.
+>   - The channel to a vault is given by one closed broker operation, only to the system's `passwords` package. It, the list
+>     of vaults, and everything of V4 and V5 are in `hands_native_guard`: Hands, Alma, `lordos-mcp` and other apps never get a
+>     vault, its name, or its state.
+>   - **V3:** names, colours and icons are kept outside the encryption in LordOS's own vault folder. Never in logs, nor told
+>     to other apps, except the vault's name beside an item the person is offered to fill or save (V6).
+>   - **V4:** an item moves or is copied between two open vaults only by the person's own action, through a pipe `lord-server`
+>     makes and never reads. The source deletes it only after the destination has saved it and read it back.
+>   - **V5, the copy in an account:** per vault, off until the person chooses the account. `lord-server` sends and brings that
+>     one object with `operations/stat`, `operations/list` (that folder, names only) and `operations/copyfile` of the closed
+>     table: until now only inside one account, now also between `others/<number>/cloud/` (the principal's: `cloud/`) and that
+>     object, both paths built in C. Never through the mount, never another local path, never a key file, and never replacing
+>     a version it hasn't read. What is brought is given to that vault's `lord-vault` as bytes and joined only if it is the
+>     same vault. It doesn't delete in the account.
+>   - **V6:** the Terminal's bars and `AutofillButton` list matches of the open vaults, without secrets, with the vault's
+>     name; filling and saving are what they are today. A locked vault is neither opened nor mentioned.
+
+**No new power for:** `lord-vault` (it still gets bytes and descriptors, and has no network), root, rclone's service (it runs
+as the person, and it is only told of our own folder), other apps.
+
+## 12. Stages
+
+Each one can be released by itself, and each is reviewed (security and correctness) before the next.
+
+| | What | Done when |
+|---|---|---|
+| **0** | `fix/kdbx-compat` in `main` (with it, the blank password with a key file, and files that stay 3.1) | its own table |
+| **1** | V1, V2, V3: the list, the processes, the chooser, the switcher, add, create, remove, not there, lock all; several folders protected | **One vault:** the pictures of before and after are equal, and so are the bytes of the file and of `place`; every test of today passes unchanged. **Several:** adding, opening, looking, locking and removing leave the same SHA-256 (3.1 and 4.x files, of KeePassXC and KeePass; one with a blank password and a key file, one with the key file alone). Two open: killing one, locking one, and its clock, do nothing to the other. The other process can't open `others/<another>`, `login.lvault`, or connect to the bus. 0.8.10.5 → new → 0.8.10.5 → new, with a change in each |
+| **2** | Each vault's settings; names, colours and icons in the file; its keys | A file changed here opens in the programs of stage 0's table with its name; one real security key in two vaults, removed from one, still opens the other |
+| **3** | V4, and copies: this is a copy of…, joining | Moving cut at every step: in both or in one, never in none, 1,000 times; with attachments, history, passkeys; a copy is recognised, and another vault never joined |
+| **4** | V6 | The Terminal and one app fill and save with one, two, and none open |
+| **5** | V5 | Two computers, `keepassxc-cli` and the account, saving in turns and at once for an hour: nothing lost, and **with nobody changing anything it stops sending**. Every row of 8.2, first against a local WebDAV and a fake that cuts, delays and goes back; then with two real accounts of the verified list. Pulling the network at each step |
+
+**Together with each:** every language, `CHANGELOG`, the paper, the site, and a check of the narrow window and right to left.
+
+**Later:** the browser extension with several vaults; making another vault the principal (it means moving Mail's keys and the
+safes' passwords: an explicit move, with both open); a vault inside a safe (K8); looking for copies by itself; two accounts
+for one vault; reading the name KeePassXC keeps in the clear.
+
+**A conflict to settle elsewhere:** [the design of the ways to
+open](https://github.com/lordbasex/LordOS/tree/design/backup-jobs-keys/docs/UNLOCK-METHODS.md) has "security key only" and
+"password *and* security key" for vaults. Other programs would open such a file with the recovery key only. With the rule of
+2026-12-28 (compatible, always) those two can't be what is offered first, and should say it before.
+
+## 13. Not verified
+
+- Nothing of this has been built or measured. The pictures are the real theme and controls with made-up data; the texts aren't
+  in the locales.
+- What the other programs do with each field is `fix/kdbx-compat`'s to measure. The windows of KeePassXC and KeePass and the
+  phone programs hadn't been tried when this was written (KDBX 13).
+- **The providers:** which give a hash with `operations/stat`, how long a change takes to be seen, how often they can be
+  asked. iCloud Drive through rclone asks to sign in again now and then ([CLOUD.md](CLOUD.md)), so a vault there would be
+  *Waiting* until it is done.
+- `copyfile` with a file that has the same size and time as the one there: rclone may take it for the same and not send it. It
+  has to be told not to, and tested.
+- That 0.8.10.5 ignores `vaults` and `others/` was read in its code, not run.
+- Existing, seen while making the pictures: with one vault and a narrow window, the row of ways to unlock is wider than the
+  window (06). It is there today.
+
+[1] KeePass's schema of the format's XML, `Meta/Color`: https://keepass.info/help/download/KDBX_XML.xsd

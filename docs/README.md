@@ -81,6 +81,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [SECURITY-REVIEW-0.8.0.md](SECURITY-REVIEW-0.8.0.md) | Security review before 0.8.0-beta: every finding and its status |
 | [PASSWORDS.md](PASSWORDS.md) | Passwords and the system keyring |
 | [PASSWORDS-KDBX.md](PASSWORDS-KDBX.md) | The Passwords vault as a KeePass file (.kdbx) in a folder the person chooses: format, saving, merging, converting |
+| [PASSWORDS-VAULTS.md](PASSWORDS-VAULTS.md) | Several vaults in Passwords, each with its own keys, and a copy of one in a cloud account: design, nothing built |
 | [PASSWORDS-YUBIKEY-TEST.md](PASSWORDS-YUBIKEY-TEST.md) | Trying a real security key with that vault, by hand |
 | [ENCRYPTED-DISKS.md](ENCRYPTED-DISKS.md) | Safes (an encrypted file that opens as a disk): how they are built, since 0.8.10.5; and the design, not built, of encrypted drives in Disks and of encrypting the computer from the installer |
 | [SAFES-YUBIKEY-TEST.md](SAFES-YUBIKEY-TEST.md) | The procedure to try a real YubiKey on a safe, in a local virtual machine (not run yet) |
