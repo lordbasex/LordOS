@@ -50,6 +50,9 @@
 # the notice on Settings → AI → Hands and in Alma's panel, over a made-up status; every style, dark and light, ar too).
 # settings_sound_scene (#332: Settings → Sound over a made-up sound server: a card left on Pro Audio has a row that says
 # so, its pop-up names the modes, the choice sends the card's own profile and is remembered; nothing real is changed).
+# source_shots_scene (the microphone and the camera in the settings of Voice Recorder, Camera, Screenshots, LordOS Studio and
+# Personal Voice, whole and narrow, with one unplugged, denied and none, over a made-up sound server and camera; nothing real is
+# opened; SCENE_SIZE=1280x1040, SOURCE_STILLS=a folder with pictures for the camera, optional; es and ar too).
 # settings_hands_scene (2026-12-04: Settings → AI → Hands, its column and every page over a made-up status: each control,
 # the links, the page remembered, a search, the chips, and that an agent reads none of it; SCENE_SIZE=1440x900, every
 # style, dark and light, ar too).

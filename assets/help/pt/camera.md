@@ -11,7 +11,7 @@ A webcam: pré-visualização, fotos JPEG e vídeos com som.
 
 - **Foto** ou **vídeo** com o botão grande; o vídeo também grava o microfone.
 - **Espelho:** inverte a pré-visualização (como um espelho).
-- Se houver várias câmeras, escolha qual usar.
+- **Ajustes:** na engrenagem, ou em **Configurações…** no menu do app (❖,), escolha qual câmera usar e com qual microfone os vídeos são gravados.
 - As fotos e vídeos vão para `~/Imagens` e `~/Vídeos`.
 
 Na primeira vez o sistema pede a permissão de **câmera** (e de microfone para gravar vídeo). Um

@@ -11,12 +11,13 @@
 // text field with the focus; a press on it gives them back, GitHub #554): Esc closes it, Enter captures, ← → go through its items and Enter or Space presses the
 // one the keyboard is on, ↓ on Options opens it and ↑ ↓ go through its rows.
 import {
-  View, Text, Tooltip, Popover, DisclosureGlyph, useTheme, useStore, useSettings, useSound, microphones, useAppWindow,
+  View, Text, Tooltip, Popover, DisclosureGlyph, useTheme, useStore, useSettings, useAppWindow,
   wm, windows, addListener, screenDisplays, displayAt, workAreaOf, placeFloatingBar, rememberFloatingBar, direction, ScrollView, t as tr,
 } from '@lordos/sdk';
 import { useEffect, useRef } from 'react';
+import { openSettings } from './Settings.jsx';
 import { APP, bar, recent, setOptions } from './state.js';
-import { normalizeOptions, isRecordMode, SAVE_TO, TIMERS, PRINT_KEY } from './toolbarmodel.js';
+import { normalizeOptions, isRecordMode, SAVE_TO, TIMERS } from './toolbarmodel.js';
 
 const H = 50, PAD = 7, GAP = 2, BTN = 34, SMALL = 30, SEP = 13, GRIP = 16;
 const FG = '#f2f2f5', DIM = 'rgba(242,242,245,0.62)', LIT = 'rgba(255,255,255,0.17)', RING = '#7fb2ff';
@@ -112,7 +113,7 @@ function Grip({ onMouseDown, label }) {
 // ---- the Options menu ----
 
 // The rows of a page: { key, label, checked, run } choose something, { header } and { note } are not selectable
-export function menuRows(o, page, { mics, recents, front, protectedCount, actions }) {
+export function menuRows(o, page, { recents, front, protectedCount, actions }) {
   if (page === 'recent') {
     const rows = [{ key: 'back', label: tr('screenshots.opt.back'), back: true, run: () => bar.set({ page: 'main', lit: 0 }), keep: true }];
     if (!recents.length) rows.push({ note: tr('screenshots.opt.noRecent') });
@@ -137,27 +138,19 @@ export function menuRows(o, page, { mics, recents, front, protectedCount, action
     rows.push({ key: `timer.${n}`, label: tr(n === 5 ? 'screenshots.opt.timer5' : n === 10 ? 'screenshots.opt.timer10' : 'screenshots.timerNone'), checked: o.timer === n, run: () => setOptions({ timer: n }), keep: true });
   }
   rows.push({ sep: true });
-  rows.push({ header: tr('screenshots.opt.mic') });
-  rows.push({ key: 'mic.none', label: tr('screenshots.timerNone'), checked: !o.mic, run: () => setOptions({ mic: false }), keep: true });
-  const chosen = o.micSource && mics.some((m) => m.name === o.micSource) ? o.micSource : (mics.find((m) => m.default) || mics[0])?.name;
-  for (const m of mics) {
-    rows.push({ key: `mic.${m.name}`, label: m.description || m.name, checked: o.mic && m.name === chosen, run: () => setOptions({ mic: true, micSource: m.name }), keep: true });
-  }
-  rows.push({ sep: true });
   rows.push({ header: tr('screenshots.options') });
+  // which microphone, and what the Print Screen key does: Settings… (Settings.jsx)
+  rows.push({ key: 'mic', label: tr('sources.shotsWith'), checked: o.mic, run: () => setOptions({ mic: !o.mic }), keep: true });
   rows.push({ key: 'thumbnail', label: tr('screenshots.opt.thumbnail'), checked: o.thumbnail, run: () => setOptions({ thumbnail: !o.thumbnail }), keep: true });
   rows.push({ key: 'remember', label: tr('screenshots.opt.remember'), checked: o.remember, run: () => setOptions({ remember: !o.remember, ...(o.remember ? { lastRect: null } : null) }), keep: true });
   rows.push({ key: 'pointer', label: tr('screenshots.opt.pointer'), checked: o.pointer, run: () => setOptions({ pointer: !o.pointer }), keep: true });
-  rows.push({ sep: true });
-  // what the Print Screen key does (GitHub #202)
-  rows.push({ header: tr('screenshots.opt.printKey') });
-  const pk = o.printKey || 'full';
-  for (const a of PRINT_KEY) rows.push({ key: `print.${a}`, label: tr(`screenshots.opt.printKey.${a}`), checked: pk === a, run: () => setOptions({ printKey: a }), keep: true });
   rows.push({ sep: true });
   rows.push({ key: 'protect', label: tr('screenshots.menu.protect'), checked: !!front?.protected, disabled: !front, run: () => actions.protectFront(), keep: true });
   if (protectedCount > 0) rows.push({ note: tr('screenshots.protectedNote', { count: protectedCount }) });
   rows.push({ sep: true });
   rows.push({ key: 'recent', label: tr('screenshots.recent'), more: true, run: () => bar.set({ page: 'recent', lit: 0 }), keep: true });
+  rows.push({ sep: true });
+  rows.push({ key: 'settings', label: tr('shell.app.settings'), run: () => openSettings() });
   return rows;
 }
 export const selectable = (r) => !!r && !!r.run && !r.disabled;
@@ -212,7 +205,6 @@ export function Toolbar({ actions }) {
   const b = useStore(bar);
   const list = useStore(recent);
   const all = useStore(windows);
-  const snd = useSound();
   const optRef = useRef(null);
   const drag = useRef(null);
   const me = all.find((w) => w.id === win.id);
@@ -243,7 +235,7 @@ export function Toolbar({ actions }) {
   }, []);
 
   const front = all.filter((w) => w.app !== APP && !w.minimized && !w.pip && w.desktop === wm.desktop()).pop() || null;
-  const rows = menuRows(o, b.page, { mics: microphones(snd), recents: list, front, protectedCount: all.filter((w) => w.protected).length, actions });
+  const rows = menuRows(o, b.page, { recents: list, front, protectedCount: all.filter((w) => w.protected).length, actions });
   const rec = isRecordMode(o.mode);
   const choose = (mode) => { setOptions({ mode }); bar.set({ ring: b.ring ? mode : null }); };
   const effects = !!th.mat?.blur && s.effects !== false;
