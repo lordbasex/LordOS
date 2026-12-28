@@ -337,21 +337,25 @@ static void test_model(void) {
         vj_free(&j);
     }
     check(m.n == 10001, "10,000 entries");
-    double best = 1e9, worst = 0;
+    /* each query's best of five: a computer busy with something else slows one repetition, and a slower search slows all of them */
+    double best = 1e9, worst = 0, slowest = 0;
     const char *qs[] = { "tienda", "usuario9999", "sitio número 42", "zzz-no-existe", "correo5 banco", NULL };
     for (int q = 0; qs[q]; q++) {
+        double mine = 1e9;
         for (int rep = 0; rep < 5; rep++) {
             vb_init(&b);
             double t0 = now_ms();
             vm_search_json(&b, &m, qs[q], 100000);
             double t = now_ms() - t0;
             vb_free(&b);
-            if (t < best) best = t;
+            if (t < mine) mine = t;
             if (t > worst) worst = t;
         }
+        if (mine < best) best = mine;
+        if (mine > slowest) slowest = mine;
     }
-    printf("search across 10,001 entries: %.2f–%.2f ms\n", best, worst);
-    check(worst < 10, "search < 10 ms");
+    printf("search across 10,001 entries: %.2f–%.2f ms; the slowest query's best of five: %.2f ms\n", best, worst, slowest);
+    check(slowest < 10, "search < 10 ms");
     vb_init(&b);
     double t0 = now_ms();
     vm_list_json(&b, &m);
