@@ -25,7 +25,7 @@ export function standin(state) {
   const s = {
     state: 'ready', log: [], never: [], allowed: [], key: KEY, copied: null, asked: [],
     // the person in front of LordOS: { pick: id | null (no), always, save: 'new' | 'change' | 'never' | null }
-    person: { pick: null, save: null }, ...state, logins,
+    person: { pick: null, save: null }, once: [], ...state, logins,
   };
   const kindOf = (l, origin) => best(l.urls, origin, siteOf);
   const host = (l) => { try { return new URL(l.urls[0].includes('://') ? l.urls[0] : `https://${l.urls[0]}`).hostname; } catch { return ''; } };
@@ -47,6 +47,7 @@ export function standin(state) {
       if (s.person.always && kindOf(l, q.origin) === 'site') l.urls.push(q.origin);
       const login = show(l, q.origin);
       allow(q.origin, l.id);
+      if (login.kind === 'site') s.once.push(l.id);                    // a yes for another address: one time
       return { login };
     },
     fill: (q) => {
@@ -54,6 +55,7 @@ export function standin(state) {
       if (!l) return { error: 'mismatch' };
       if (!may(q.origin, l.id)) return { error: 'ask' };
       if (q.what === 'code') return l.code ? { code: l.code, left: 18 } : { error: 'mismatch' };
+      if (s.once.includes(l.id)) { s.once = s.once.filter((x) => x !== l.id); s.allowed = s.allowed.filter((a) => a[1] !== l.id); }
       return { user: l.user, password: l.password };
     },
     copy: (q) => {

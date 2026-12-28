@@ -412,7 +412,7 @@ Our own extension. In the field, the key; then the menu:
              └──────────────────────────────────┘
 ```
 
-**The keyboard:** Alt+Down in the field opens the menu; Alt+Shift+P opens the toolbar's popup (it can be changed in the
+**The keyboard:** Alt+Down in the field opens the menu; Alt+Shift+L opens the toolbar's popup (it can be changed in the
 browser). **Several accounts** are rows of the same menu.
 
 **LordOS's own prompts** (drawn by the session, over everything, black in screenshots):

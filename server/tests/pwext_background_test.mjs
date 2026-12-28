@@ -41,7 +41,7 @@ eq('only the ones with a code are offered for one', ids(await menu(page(), [], {
 eq('asking LordOS, and the person says no', [await pick(null), lord().asked.at(-1)], [{ error: 'cancelled' }, ['pick', WWW]]);
 lord().person.pick = idOf('e3');
 eq('or picks one of another address of the site', await pick(null), { user: 'ana', password: 'demo-Three-3' });
-eq('which is on the list from then on', ids(await menu()), ['e1:exact', 'e2:exact', 'e3:site']);
+eq('for that one time', ids(await menu()), ['e1:exact', 'e2:exact']);
 reset();
 m = await menu();
 eq('a button that wasn\'t there', await call({ t: 'fill', sheet: m.sheet, button: 'l9', what: 'login', actions: [] }, page()), { error: 'moved' });
@@ -171,6 +171,15 @@ const type = (user, password, sender = page(), more = {}) => call({ t: 'captured
 const offer = async (sender = page()) => (await call({ t: 'offer' }, sender)).offer;
 await type('ana@example.com', 'demo-One-1');
 eq('same password: nothing to say', await offer(), undefined);
+const AT = 'https://otro-lado.example.com';
+lord().person.pick = idOf('e1');
+const once = await pick(null, { sender: page(AT) });
+await type(once.user, once.password, page(AT));
+eq('filled with a yes for one time: what LordOS gave isn\'t offered back', [!!once.password, lord().allowed.some((x) => x[0] === AT), await offer(page(AT))], [true, false, undefined]);
+await type(once.user, `${once.password}!`, page(AT));
+eq('but another one typed over it is', !!(await offer(page(AT))), true);
+await call({ t: 'dismiss', id: (await offer(page(AT))).id }, page(AT));
+lord().asked.length = 0;
 await type('nueva@example.com', 'x-Nueva-9');
 let o = await offer();
 eq('a new login, with a number of its own', [o.host, o.user, typeof o.id], ['www.example.com', 'nueva@example.com', 'string']);

@@ -10,11 +10,13 @@
 import { createElement as h, useEffect, useState } from 'react';
 import { View, Text, mainBox } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
-import { useLocale } from './i18n.js';
+import { useLocale, direction } from './i18n.js';
 import { useTheme } from './theme.js';
 import { Button, ScrollView } from './components.jsx';
 import { LordOSLogo } from './logo.js';
 import { launchApp } from './apps.js';
+import { wm, windows } from './windows.js';
+import { isolatedAppOf, appOfWindow } from './handsmodel.js';
 import { onVaultEvent, vaultRequest } from './vault.js';
 import { oneLine, extraOf, loginRows } from './webpwmodel.js';
 
@@ -33,9 +35,10 @@ if (typeof globalThis !== 'undefined') {
     if (m.ev === 'sheet') { refresh(); return; }
     if (m.ev !== 'open') return;
     // Passwords' own window, where the vault is opened with the password or the security key: the browser has no part in it
+    const from = wm.focused();
     launchApp('passwords');
     if (!m.browser) return;
-    opening.set({ browser: oneLine(m.browser), host: oneLine(String(m.origin || '').replace(/^https:\/\//, '')) });
+    opening.set({ from, browser: oneLine(m.browser), host: oneLine(String(m.origin || '').replace(/^https:\/\//, '')) });
     clearTimeout(timer);
     timer = setTimeout(closeOpening, 170000);
   };
@@ -89,17 +92,19 @@ function Face({ name }) {
 }
 
 // a login as the person knows it. onClick: one of several
-function Login({ l, on, onClick }) {
+// go: it leads to another question instead of being chosen here
+function Login({ l, on, go, onClick }) {
   const th = useTheme();
   const { t } = useLocale();
-  return h(View, { onClick, handsDeny: 'never', accessibilityRole: onClick ? 'radio' : undefined, accessibilityState: onClick ? { checked: !!on } : undefined, focusable: !!onClick,
+  return h(View, { onClick, handsDeny: 'never', accessibilityRole: go ? 'button' : onClick ? 'radio' : undefined, accessibilityState: onClick && !go ? { checked: !!on } : undefined, focusable: !!onClick,
     style: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 10, backgroundColor: th.control, border: `2px solid ${on ? th.accent : 'transparent'}` } },
-  onClick ? h(View, { style: { width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? th.accent : 'transparent', border: `1px solid ${on ? th.accent : th.textDim}` } },
+  onClick && !go ? h(View, { style: { width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? th.accent : 'transparent', border: `1px solid ${on ? th.accent : th.textDim}` } },
     on ? h(View, { style: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#fff' } }) : null) : null,
   h(Face, { name: l.user || l.title }),
   h(View, { style: { flex: 1, minWidth: 0, gap: 1 } },
     h(Text, { style: { fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, l.user || t('passwords.web.noUser')),
-    h(Text, { style: { fontSize: 12, color: th.textDim, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, l.other ? `${l.title} · ${l.host}` : l.title)));
+    h(Text, { style: { fontSize: 12, color: th.textDim, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, l.other && !l.title.includes(l.host) ? `${l.title} · ${l.host}` : l.title)),
+  go ? h(Text, { style: { fontSize: 16, color: th.textDim } }, direction() === 'rtl' ? '‹' : '›') : null);
 }
 
 // two addresses, one under the other. extra: the end of the first that makes it another site
@@ -137,11 +142,12 @@ function Pick({ q }) {
   const { t } = useLocale();
   const browser = oneLine(q.browser), host = oneLine(String(q.origin).replace(/^https:\/\//, ''));
   const code = q.what === 'code';
-  const list = loginRows(q);
-  const [sel, setSel] = useState(list[0]?.id);
-  // one that is of another address of the site: said on its own, with the two addresses
-  const [other, setOther] = useState(list.length === 1 && list[0].other);
-  const cur = list.find((l) => l.id === sel) || list[0];
+  const list = loginRows(q), own = list.filter((l) => !l.other), others = list.filter((l) => l.other);
+  const [sel, setSel] = useState(own[0]?.id);
+  // one of another address of the site is never among the page's own nor chosen beforehand: it is said on its own, with
+  // the two addresses
+  const [other, setOther] = useState(list.length === 1 ? others[0]?.id : '');
+  const cur = others.find((l) => l.id === other);
   const no = (label, more) => h(Btn, { label, ...more, onClick: () => answer(q, 'cancel') });
   if (!list.length && q.near) {
     const near = oneLine(q.near.host);
@@ -156,35 +162,38 @@ function Pick({ q }) {
       h(Title, { sub: t(code ? 'passwords.web.empty.code' : 'passwords.web.empty.body', { browser }) }, t('passwords.web.empty.title', { host })),
       h(Row, null, h(Btn, { label: t('passwords.web.openPasswords'), onClick: () => { answer(q, 'cancel'); launchApp('passwords'); } }), no(t('passwords.close'), { primary: true })));
   }
-  if (other && cur.other) {
+  if (cur) {
     return h(Modal, { browser },
       h(Title, { sub: t('passwords.web.other.body') }, t('passwords.web.other.title')),
       h(Login, { l: { ...cur, other: false } }),
       h(Addresses, { rows: [[t('passwords.web.other.kept'), oneLine(cur.host)], [t('passwords.web.youAreAt'), host]] }),
       h(Note, null, t('passwords.web.other.hint')),
-      h(Row, null, list.length > 1 ? h(Btn, { label: t('passwords.web.back'), onClick: () => setOther(false) }) : no(t('passwords.cancel')),
+      h(Row, null, list.length > 1 ? h(Btn, { label: t('passwords.web.back'), onClick: () => setOther('') }) : no(t('passwords.cancel')),
         h(Btn, { label: t('passwords.web.other.always'), final: true, onClick: () => answer(q, 'pick', { id: cur.id, always: true }) }),
         h(Btn, { primary: true, final: true, label: t('passwords.web.other.once'), onClick: () => answer(q, 'pick', { id: cur.id }) })));
   }
   return h(Modal, { browser },
-    h(Title, { sub: list.length > 1 ? t('passwords.web.pick.which') : null }, t(code ? 'passwords.web.pick.code' : 'passwords.web.pick.title', { browser, host })),
-    h(ScrollView, { style: { maxHeight: 300 } }, h(View, { style: { gap: 8 } }, list.map((l) => h(Login, { key: l.id, l, on: l.id === cur.id, onClick: () => setSel(l.id) })))),
-    h(Note, null, t('passwords.web.pick.only', { browser })),
-    h(Note, null, t(q.each ? 'passwords.web.pick.each' : 'passwords.web.pick.until')),
+    own.length ? h(Title, { sub: own.length > 1 ? t('passwords.web.pick.which') : null }, t(code ? 'passwords.web.pick.code' : 'passwords.web.pick.title', { browser, host }))
+      : h(Title, null, t('passwords.web.empty.title', { host })),
+    h(ScrollView, { style: { maxHeight: 320 } }, h(View, { style: { gap: 8 } }, own.map((l) => h(Login, { key: l.id, l, on: l.id === sel, onClick: () => setSel(l.id) })),
+      others.length ? h(View, { style: { paddingTop: own.length ? 6 : 0 } }, h(Note, null, t('passwords.web.pick.others'))) : null,
+      others.map((l) => h(Login, { key: l.id, l, go: true, onClick: () => setOther(l.id) })))),
+    own.length ? h(Note, null, t('passwords.web.pick.only', { browser })) : null,
+    own.length ? h(Note, null, t(q.each ? 'passwords.web.pick.each' : 'passwords.web.pick.until')) : null,
     h(Row, null, no(t('passwords.web.pick.no')),
-      h(Btn, { primary: true, final: true, label: t(cur.other ? 'passwords.web.go' : 'passwords.web.pick.yes'), onClick: () => (cur.other ? setOther(true) : answer(q, 'pick', { id: cur.id })) })));
+      own.length ? h(Btn, { primary: true, final: true, label: t('passwords.web.pick.yes'), onClick: () => answer(q, 'pick', { id: sel }) }) : null));
 }
 
 function Save({ q }) {
   const { t } = useLocale();
   const browser = oneLine(q.browser), host = oneLine(String(q.origin).replace(/^https:\/\//, ''));
   const list = loginRows({ logins: q.matches });
-  const [sel, setSel] = useState(list[0]?.id || '');
+  const [sel, setSel] = useState(list.find((l) => !l.other)?.id || '');   // never one of another address by itself
   const cur = list.find((l) => l.id === sel);
   const user = oneLine(q.user);
   const later = h(Btn, { label: t('passwords.web.save.later'), onClick: () => answer(q, 'cancel') });
   const never = h(Btn, { plain: true, label: t('passwords.web.save.never'), onClick: () => answer(q, 'never') });
-  const anew = (primary) => h(Btn, { primary, final: true, label: t(primary ? 'passwords.web.save.save' : 'passwords.web.save.anew'), onClick: () => answer(q, 'save') });
+  const anew = (primary, others) => h(Btn, { primary, final: true, label: t(others ? 'passwords.web.save.anew' : 'passwords.web.save.save'), onClick: () => answer(q, 'save') });
   if (q.status === 'same') {
     return h(Modal, { browser }, h(Title, { sub: t('passwords.web.save.sameBody') }, t('passwords.web.save.same')),
       h(Row, null, h(Btn, { primary: true, label: t('passwords.close'), onClick: () => answer(q, 'cancel') })));
@@ -195,19 +204,26 @@ function Save({ q }) {
       h(Login, { l: { user, title: host } }),
       h(Row, null, never, later, anew(true)));
   }
+  const which = list.length > 1 || list[0].other;
   return h(Modal, { browser },
-    h(Title, { sub: t(list.length > 1 ? 'passwords.web.save.whichBody' : 'passwords.web.save.changeBody', { browser, host }) }, t('passwords.web.save.change')),
-    h(ScrollView, { style: { maxHeight: 260 } }, h(View, { style: { gap: 8 } }, list.map((l) => h(Login, { key: l.id, l, on: list.length > 1 && l.id === sel, onClick: list.length > 1 ? () => setSel(l.id) : undefined })))),
-    h(Note, null, t('passwords.web.save.past')),
-    h(Row, null, never, later, user ? anew(false) : null,
-      h(Btn, { primary: true, final: true, label: t('passwords.web.save.update'), onClick: () => cur && answer(q, 'save', { id: cur.id, rev: cur.rev }) })));
+    h(Title, { sub: t(which ? 'passwords.web.save.whichBody' : 'passwords.web.save.changeBody', { browser, host }) }, t(cur ? 'passwords.web.save.change' : 'passwords.web.save.title')),
+    h(ScrollView, { style: { maxHeight: 260 } }, h(View, { style: { gap: 8 } }, list.map((l) => h(Login, { key: l.id, l, on: which && l.id === sel, onClick: which ? () => setSel(l.id) : undefined })))),
+    cur ? h(Note, null, t('passwords.web.save.past')) : null,
+    h(Row, null, cur ? null : never, later, user ? anew(!cur, true) : null,
+      cur ? h(Btn, { primary: true, final: true, label: t('passwords.web.save.update'), onClick: () => answer(q, 'save', { id: cur.id, rev: cur.rev }) }) : null));
 }
 
 // Passwords is opening because a browser asked: which, and for what page, as it says
 function Opening({ o }) {
   const { t } = useLocale();
   useEffect(() => {
-    const off = onVaultEvent((e) => { if (e.ev === 'unlocked' && e.v === 'main') closeOpening(); });
+    // opened: the window it was asked from comes back, unless the person went on to another
+    const off = onVaultEvent((e) => {
+      if (e.ev !== 'unlocked' || e.v !== 'main') return;
+      const now = windows.get().find((w) => w.id === wm.focused());
+      closeOpening();
+      if (o.from != null && (isolatedAppOf(now) || appOfWindow(now)) === 'passwords' && windows.get().some((w) => w.id === o.from)) wm.focus(o.from);
+    });
     vaultRequest('status').then((s) => { if (s?.main?.unlocked) closeOpening(); }).catch(() => {});
     return off;
   }, []);

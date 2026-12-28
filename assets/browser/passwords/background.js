@@ -32,6 +32,17 @@ const checking = new Map();        // tab → LordOS is being asked about it: th
 const going = new Map();           // nonce → the fill on its way to a frame
 const reports = new Map();         // tab → frames that answered the popup's question
 
+// What was filled in a tab isn't offered to be kept when its form is sent: it came from there. After a yes for one time
+// LordOS doesn't say so any more (nothing is allowed there by then), so it is remembered here, never the password itself:
+// a digest with a salt of this worker's.
+const filled = new Map();          // tab → digest of the site and the password
+const salt = crypto.getRandomValues(new Uint8Array(32));
+async function digest(origin, password) {
+  const t = new TextEncoder().encode(`${origin}\0${password}`), all = new Uint8Array(salt.length + t.length);
+  all.set(salt); all.set(t, salt.length);
+  return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', all))));
+}
+
 // Who is asking: only a page on http or https with an origin of its own. A sandboxed frame has "null" and gets nothing.
 function pageOf(sender) {
   if (sender.id !== api.runtime.id || !sender.tab || typeof sender.tab.id !== 'number') return null;
@@ -57,7 +68,9 @@ async function values(page, { login, what }) {
   // LordOS gives it only if the login is still the one that was shown
   const r = await ask(api, 'fill', { ...named(page, login), what });
   if (r.error) return { error: r.error };
-  return what === 'code' ? { code: r.code } : { user: r.user, password: r.password };
+  if (what === 'code') return { code: r.code };
+  filled.set(page.tab, await digest(page.origin, r.password));
+  return { user: r.user, password: r.password };
 }
 
 // ---- the pages ----
@@ -106,10 +119,11 @@ const fromPage = {
   async lock() { return ask(api, 'lock'); },
   async generate() { return ask(api, 'generate'); },
   async open() { await ask(api, 'open'); return {}; },
-  // a form was sent with a password the person typed (or we filled): is it worth offering to keep?
+  // a form was sent with a password the person typed: is it worth offering to keep?
   async captured(page, m) {
     if (page.incognito || !safe(page) || !text(m.password) || typeof m.user !== 'string' || m.user.length > 1024) return {};
     const job = (async () => {
+      if (filled.has(page.tab) && filled.get(page.tab) === await digest(page.origin, m.password)) return;
       const r = await ask(api, 'check', { origin: page.origin, user: m.user, password: m.password });
       // 'ask': nothing is allowed there with that user, and this is not told whether there is something
       if (r.error ? r.error !== 'locked' : r.status !== 'ask' && r.status !== 'changed') return;
@@ -320,4 +334,4 @@ api.runtime.onConnect.addListener((port) => {
   table.opened(tab);
   port.onDisconnect.addListener(() => { table.closed(tab); badge(tab); });
 });
-api.tabs.onRemoved.addListener((tab) => { table.forget(tab); checking.delete(tab); reports.delete(tab); });
+api.tabs.onRemoved.addListener((tab) => { table.forget(tab); checking.delete(tab); reports.delete(tab); filled.delete(tab); });

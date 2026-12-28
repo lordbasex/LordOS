@@ -67,11 +67,20 @@ await show({ n: 5, kind: 'pick', browser: 'Chromium', origin: SITE, what: 'login
 await press(T('other.always'));
 check('always', JSON.stringify(said) === '[[5,"pick","c",null,true]]', JSON.stringify(said));
 await show({ n: 6, kind: 'pick', browser: 'Chromium', origin: SITE, what: 'login', logins: [other, L('a', 'ana@example.com')] });
+check('of another address: apart, and not chosen beforehand', has(T('pick.others')) && has(T('pick.yes')) && !has(T('pick.which')), JSON.stringify(screen()));
 await click(parents.get(parents.get(nodes('ana')[0])));
-await press(T('go'));
-check('one of several, of another address: said before', said.length === 0 && has(T('other.title')));
+check('choosing it leads to its own question, and gives nothing yet', said.length === 0 && has(T('other.title')) && has('accounts.example.com'));
 await press(T('back'));
 check('and back', has(T('pick.no')) && !has(T('other.title')));
+await press(T('pick.yes'));
+check('Fill is only ever for the page\'s own', JSON.stringify(said) === '[[6,"pick","a",null,null]]', JSON.stringify(said));
+await show({ n: 61, kind: 'pick', browser: 'Chromium', origin: SITE, what: 'login', logins: [other, { ...other, id: 'd', user: 'beto' }] });
+check('only of other addresses: said, and no Fill', has(T('empty.title', { host: 'www.example.com' })) && has(T('pick.others')) && !has(T('pick.yes')), JSON.stringify(screen()));
+await show({ n: 62, kind: 'save', browser: 'Firefox', origin: SITE, user: 'ana', status: 'changed', matches: [{ ...other, rev: 'r' }] });
+check('save: one of another address isn\'t updated unless chosen', !has(T('save.update')) && has(T('save.anew')), JSON.stringify(screen()));
+await click(parents.get(parents.get(nodes('ana')[0])));
+await press(T('save.update'));
+check('and then it is', JSON.stringify(said) === '[[62,"save","c","r",null]]', JSON.stringify(said));
 
 await show({ n: 7, kind: 'pick', browser: 'Chromium', origin: 'https://www.example.com.entrar.test', what: 'login', logins: [], near: { title: 'Shop', host: 'www.example.com' } });
 check('a look-alike: what makes it another site apart, and nothing to fill', has('.entrar.test') && has(T('near.title')) && !has(T('pick.yes')) && !has(T('other.once')), JSON.stringify(screen()));
@@ -86,7 +95,7 @@ check('save', JSON.stringify(said) === '[[9,"save",null,null,null]]', JSON.strin
 await show({ n: 10, kind: 'save', browser: 'Firefox', origin: SITE, user: 'ana@example.com', status: 'changed', matches: [L('a', 'ana@example.com', { rev: 'r1' })] });
 await press(T('save.update'));
 check('update: that one, as it was', JSON.stringify(said) === '[[10,"save","a","r1",null]]', JSON.stringify(said));
-await show({ n: 11, kind: 'save', browser: 'Firefox', origin: SITE, user: 'ana@example.com', status: 'changed', matches: [L('a', 'ana@example.com', { rev: 'r1' })] });
+await show({ n: 11, kind: 'save', browser: 'Firefox', origin: SITE, user: 'ana@example.com', status: 'new', matches: [] });
 await press(T('save.never'));
 check('never here', said[0]?.[1] === 'never');
 await show({ n: 12, kind: 'save', browser: 'Firefox', origin: SITE, user: 'ana@example.com', status: 'same', matches: [L('a', 'ana@example.com', { rev: 'r1' })] });

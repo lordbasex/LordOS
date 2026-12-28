@@ -192,7 +192,7 @@ async function firefox() {
     async popup(f, then) {
       if (!process.env.DISPLAY) return null;
       const x = (...a) => execFileSync('xdotool', a);
-      x('key', 'alt+shift+p'); await sleep(2200);
+      x('key', 'alt+shift+l'); await sleep(2200);
       if (f) execFileSync('import', ['-window', 'root', f]);
       if (then) {
         // the first login of the list, by its place in the window
