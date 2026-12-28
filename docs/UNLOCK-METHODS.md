@@ -354,7 +354,7 @@ tried with a person's real safe or vault.
 | **1** | The combined way as a piece of its own, with published test vectors; the software key of the tests | vectors made by an independent program (Python's `cryptography` and `argon2-cffi`) match; the parser of the new block and token is fuzzed; taking either half away never opens |
 | **2** | Safes: the three modes, changing, several keys | section 7.2 cut at **every** write and every `fsync`, with writes lost and out of order, and with a disk that fails once and then answers from memory: there is always a way in, and the recovery key that was shown opens. `cryptsetup` opens every mode with the recovery key. A released LordOS opens it with the recovery key and damages nothing |
 | **3** | Passwords: the same | the same with `vkdbx-test cut`; `keepassxc-cli` opens it with the recovery key, edits it and leaves the ways; one phone app tried; two computers, one with the version from before |
-| **4** | Backups' key set | with stage 3 of BACKUP-JOBS.md |
+| **4** | Backups' key set | with stages 3 (password and recovery key) and 3b (security keys) of BACKUP-JOBS.md |
 | **5** | Make a new one… (U5) | a cut at each step leaves the old safe whole; the new one's volume key is another |
 
 Order: safes before Passwords, because the vault has more to lose. Each ships alone.

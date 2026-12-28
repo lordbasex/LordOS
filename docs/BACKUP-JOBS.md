@@ -420,12 +420,15 @@ Each one can ship by itself, in this order, and each has its texts in every lang
 | **1** | Several jobs, several sources in the home, several disks, whole or in part, each with its schedule and state. Section 16 has the exact contract and the split. **No approval needed** | 16.7 |
 | **1b** | J7, J9 and J1, each when it is approved | One disk that hangs, with another working: the other one finishes on time. The command's fuzz with the new words. A source on a disk that goes away in the middle |
 | **2** | Code (3.4) and, with J2, disks opened by the system | A repository with commits, `git gc` and rebases going on during 200 backups: `git fsck` finds each restored one right, or the page said that it stayed with the earlier copy |
-| **3** | The new format on disks, with the key set (J4 to J6, and stage 1 of UNLOCK-METHODS.md) | `age` opens ours and we open its; its published vectors; the readers fuzzed; `backup_forged_test` for the new format, with the public key in the attacker's hands; the power cut at every step on ext4, Btrfs and exFAT; **two real keys** |
+| **3** | The new format on disks, with the key set (J4 to J6, and stage 1 of UNLOCK-METHODS.md) | `age` opens ours and we open its; its published vectors; the readers fuzzed; `backup_forged_test` for the new format, with the public key in the attacker's hands; the power cut at every step on ext4, Btrfs and exFAT |
+| **3b** | Security keys for backups: key only, and both | **Two real keys**, and the changes of UNLOCK-METHODS.md 7.3 cut at each step |
 | **4** | The cloud (J3) | A home of 100,000 files up, changed for a week, restored on another computer with only the account and the recovery key, on two providers of the verified list; the network cut at any moment; a full account; Stop leaves nothing uploading |
 | **5** | Restoring on a new computer and going on with a job there | The same with a disk |
 | **6** | From the list of section 11, what the maintainer wants | |
 
-The cloud and the keys come after the format because both rest on it.
+The cloud and the keys come after the format because both rest on it. **They don't rest on each other:** the format with a password and the recovery
+key can ship first, then the cloud, and the security keys when they have been tried with real ones. A key is one more way in the key set, and
+changes nothing in what is already stored.
 
 ## 15. Not verified
 
@@ -681,5 +684,5 @@ One person first does **piece 0**, small: the declarations of 16.5 in the header
    change. Then the released version again, on the same home: it goes on, and so does this one after it.
 2. Two jobs and three disks on a VM for a day, with one disk pulled out, one filled up and the power cut ten times: each destination's
    newest backup restores equal to the source, and the settings are never lost.
-3. A home of 600,000 files, with two destinations, the desktop's thread doesn't wait more than today (`docs/MAIN-THREAD.md`).
+3. With a home of 600,000 files and two destinations, the desktop's thread doesn't wait more than today (`docs/MAIN-THREAD.md`).
 4. Every suite with `backup` in its name, `fileshare-test` and `fsops-test` pass, and a security review of B and C.
