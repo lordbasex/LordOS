@@ -1,0 +1,520 @@
+{
+  "format": "lordos-hwreport",
+  "version": 1,
+  "createdAt": "2026-12-27",
+  "source": "community",
+  "lordos": "0.8.10.4-beta",
+  "live": false,
+  "system": {
+    "machine": {
+      "vendor": "Apple Inc.",
+      "product": "MacBookAir4,2",
+      "version": "1.0",
+      "boardVendor": "Apple Inc.",
+      "boardName": "Mac-742912EFDBEE19B3",
+      "chassis": "laptop",
+      "model": "",
+      "biosVendor": "Apple Inc.",
+      "biosVersion": "MBA41.88Z.0080.B00.1804111222",
+      "biosDate": "04/11/2018",
+      "firmware": "uefi",
+      "secureBoot": null,
+      "virtualization": ""
+    },
+    "cpu": {
+      "model": "Intel(R) Core(TM) i5-2557M CPU @ 1.70GHz",
+      "vendor": "GenuineIntel",
+      "arch": "x86_64",
+      "sockets": 1,
+      "cores": 2,
+      "threads": 4,
+      "minMHz": 800,
+      "maxMHz": 2700,
+      "governor": "schedutil",
+      "l1dKB": 32,
+      "l1iKB": 32,
+      "l2KB": 256,
+      "l3KB": 3072
+    },
+    "memory": {
+      "totalKB": 3919500,
+      "swapKB": 1959420,
+      "zram": [
+        {
+          "sizeKB": 1959424,
+          "algorithm": "zstd"
+        }
+      ]
+    },
+    "gpus": [
+      {
+        "bus": "pci",
+        "vendorId": "8086",
+        "deviceId": "0116",
+        "vendor": "Intel Corporation",
+        "device": "2nd Generation Core Processor Family Integrated Graphics Controller",
+        "driver": "i915",
+        "bootVga": true,
+        "renderNode": true,
+        "connectors": 8,
+        "connected": 1
+      }
+    ],
+    "displays": [
+      {
+        "connector": "eDP-1",
+        "enabled": true,
+        "name": "Color LCD",
+        "manufacturer": "APP",
+        "product": "9cf0",
+        "year": 2011,
+        "widthCm": 29,
+        "heightCm": 18,
+        "diagonalTenths": 134,
+        "nativeWidth": 1440,
+        "nativeHeight": 900,
+        "mode": "1440x900"
+      }
+    ],
+    "storage": [
+      {
+        "model": "SAMSUNG MZNLN256",
+        "vendor": "ATA",
+        "bytes": 256060514304,
+        "rotational": false,
+        "removable": false,
+        "transport": "sata",
+        "link": ""
+      }
+    ],
+    "pci": [
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "8086",
+        "deviceId": "0104",
+        "vendor": "Intel Corporation",
+        "device": "2nd Generation Core Processor Family DRAM Controller",
+        "driver": ""
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "8086",
+        "deviceId": "0101",
+        "vendor": "Intel Corporation",
+        "device": "Xeon E3-1200/2nd Generation Core Processor Family PCI Express Root Port",
+        "driver": "pcieport"
+      },
+      {
+        "class": "030000",
+        "className": "VGA compatible controller",
+        "vendorId": "8086",
+        "deviceId": "0116",
+        "vendor": "Intel Corporation",
+        "device": "2nd Generation Core Processor Family Integrated Graphics Controller",
+        "driver": "i915"
+      },
+      {
+        "class": "078000",
+        "className": "Communication controller",
+        "vendorId": "8086",
+        "deviceId": "1c3a",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family MEI Controller #1",
+        "driver": "mei_me"
+      },
+      {
+        "class": "0c0300",
+        "className": "USB controller",
+        "vendorId": "8086",
+        "deviceId": "1c2c",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family USB Universal Host Controller #5",
+        "driver": "uhci_hcd"
+      },
+      {
+        "class": "0c0320",
+        "className": "USB controller",
+        "vendorId": "8086",
+        "deviceId": "1c2d",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family USB Enhanced Host Controller #2",
+        "driver": "ehci-pci"
+      },
+      {
+        "class": "040300",
+        "className": "Audio device",
+        "vendorId": "8086",
+        "deviceId": "1c20",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family High Definition Audio Controller",
+        "driver": "snd_hda_intel"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "8086",
+        "deviceId": "1c10",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family PCI Express Root Port 1",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "8086",
+        "deviceId": "1c12",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family PCI Express Root Port 2",
+        "driver": "pcieport"
+      },
+      {
+        "class": "0c0300",
+        "className": "USB controller",
+        "vendorId": "8086",
+        "deviceId": "1c27",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family USB Universal Host Controller #1",
+        "driver": "uhci_hcd"
+      },
+      {
+        "class": "0c0320",
+        "className": "USB controller",
+        "vendorId": "8086",
+        "deviceId": "1c26",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family USB Enhanced Host Controller #1",
+        "driver": "ehci-pci"
+      },
+      {
+        "class": "060100",
+        "className": "ISA bridge",
+        "vendorId": "8086",
+        "deviceId": "1c4d",
+        "vendor": "Intel Corporation",
+        "device": "QS67 Express Chipset LPC Controller",
+        "driver": "lpc_ich"
+      },
+      {
+        "class": "010601",
+        "className": "SATA controller",
+        "vendorId": "8086",
+        "deviceId": "1c03",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family 6 port Mobile SATA AHCI Controller",
+        "driver": "ahci"
+      },
+      {
+        "class": "0c0500",
+        "className": "SMBus",
+        "vendorId": "8086",
+        "deviceId": "1c22",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family SMBus Controller",
+        "driver": "i801_smbus"
+      },
+      {
+        "class": "028000",
+        "className": "Network controller",
+        "vendorId": "14e4",
+        "deviceId": "4353",
+        "vendor": "Broadcom Inc. and subsidiaries",
+        "device": "BCM43224 802.11a/b/g/n",
+        "driver": "bcma-pci-bridge"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "8086",
+        "deviceId": "151a",
+        "vendor": "Intel Corporation",
+        "device": "DSL2310 Thunderbolt Controller [Eagle Ridge 2C 2011]",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "8086",
+        "deviceId": "151a",
+        "vendor": "Intel Corporation",
+        "device": "DSL2310 Thunderbolt Controller [Eagle Ridge 2C 2011]",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "8086",
+        "deviceId": "151a",
+        "vendor": "Intel Corporation",
+        "device": "DSL2310 Thunderbolt Controller [Eagle Ridge 2C 2011]",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "8086",
+        "deviceId": "151a",
+        "vendor": "Intel Corporation",
+        "device": "DSL2310 Thunderbolt Controller [Eagle Ridge 2C 2011]",
+        "driver": "pcieport"
+      },
+      {
+        "class": "088000",
+        "className": "System peripheral",
+        "vendorId": "8086",
+        "deviceId": "151a",
+        "vendor": "Intel Corporation",
+        "device": "DSL2310 Thunderbolt Controller [Eagle Ridge 2C 2011]",
+        "driver": ""
+      }
+    ],
+    "usb": [
+      {
+        "vendorId": "0424",
+        "productId": "2513",
+        "vendor": "",
+        "product": "",
+        "class": "09",
+        "speedMbps": 480,
+        "driver": "hub"
+      },
+      {
+        "vendorId": "0a5c",
+        "productId": "4500",
+        "vendor": "",
+        "product": "",
+        "class": "09",
+        "speedMbps": 12,
+        "driver": "hub"
+      },
+      {
+        "vendorId": "05ac",
+        "productId": "821f",
+        "vendor": "",
+        "product": "",
+        "class": "ff",
+        "speedMbps": 12,
+        "driver": "btusb"
+      },
+      {
+        "vendorId": "05ac",
+        "productId": "024d",
+        "vendor": "",
+        "product": "",
+        "class": "00",
+        "speedMbps": 12,
+        "driver": "usbhid"
+      },
+      {
+        "vendorId": "32c2",
+        "productId": "0010",
+        "vendor": "",
+        "product": "",
+        "class": "00",
+        "speedMbps": 12,
+        "driver": "usbhid"
+      },
+      {
+        "vendorId": "05ac",
+        "productId": "850a",
+        "vendor": "",
+        "product": "",
+        "class": "ef",
+        "speedMbps": 480,
+        "driver": "uvcvideo"
+      },
+      {
+        "vendorId": "0424",
+        "productId": "2513",
+        "vendor": "",
+        "product": "",
+        "class": "09",
+        "speedMbps": 480,
+        "driver": "hub"
+      },
+      {
+        "vendorId": "05ac",
+        "productId": "8404",
+        "vendor": "",
+        "product": "",
+        "class": "00",
+        "speedMbps": 480,
+        "driver": "usb-storage"
+      }
+    ],
+    "network": [
+      {
+        "kind": "wifi",
+        "driver": "brcmsmac",
+        "up": true,
+        "speedMbps": null
+      }
+    ],
+    "audio": [
+      "HDA Intel PCH"
+    ],
+    "bluetooth": [
+      {
+        "driver": "btusb"
+      }
+    ],
+    "power": [
+      {
+        "kind": "ac",
+        "vendor": "",
+        "model": "",
+        "technology": "",
+        "status": "",
+        "capacity": null,
+        "health": null,
+        "online": 0
+      },
+      {
+        "kind": "battery",
+        "vendor": "SMP",
+        "model": "bq20z451",
+        "technology": "Li-ion",
+        "status": "Discharging",
+        "capacity": 79,
+        "health": 77,
+        "online": null
+      }
+    ],
+    "thermal": [
+      {
+        "sensor": "BAT0",
+        "milliC": 26100,
+        "fans": 0
+      },
+      {
+        "sensor": "x86_pkg_temp",
+        "milliC": 50000,
+        "fans": 0
+      },
+      {
+        "sensor": "drivetemp",
+        "milliC": 29000,
+        "fans": 0
+      },
+      {
+        "sensor": "ADP1",
+        "milliC": null,
+        "fans": 0
+      },
+      {
+        "sensor": "BAT0",
+        "milliC": 26100,
+        "fans": 0
+      },
+      {
+        "sensor": "applesmc",
+        "milliC": 25750,
+        "fans": 1
+      },
+      {
+        "sensor": "coretemp",
+        "milliC": 51000,
+        "fans": 0
+      }
+    ],
+    "software": {
+      "os": "Debian GNU/Linux 13 (trixie)",
+      "osId": "debian",
+      "osVersion": "13",
+      "kernel": "7.3.8+deb13-amd64",
+      "lordos": "0.8.10.4-beta",
+      "lsm": "lockdown,capability,landlock,yama,apparmor,tomoyo,bpf,ipe,ima,evm",
+      "landlockAbi": 11,
+      "bpfLsm": true,
+      "cgroup2": true,
+      "live": false,
+      "bootMedium": "internal",
+      "bootLinkMbps": null,
+      "bootToRam": false,
+      "kernelConfig": {
+        "CONFIG_SECURITY_LANDLOCK": "y",
+        "CONFIG_SECCOMP_FILTER": "y",
+        "CONFIG_USER_NS": "y",
+        "CONFIG_BPF_SYSCALL": "y",
+        "CONFIG_BPF_JIT": "y",
+        "CONFIG_CGROUP_BPF": "y",
+        "CONFIG_BPF_LSM": "y",
+        "CONFIG_INET_DIAG_DESTROY": "y",
+        "CONFIG_INET_UDP_DIAG": "m",
+        "CONFIG_MEMCG": "y",
+        "CONFIG_PSI": "y",
+        "CONFIG_ZRAM": "m",
+        "CONFIG_DRM": "m",
+        "CONFIG_UHID": "m"
+      },
+      "services": {
+        "lord-sessiond": true,
+        "lord-netd": true,
+        "lord-netperm": true,
+        "lord-fand": true
+      }
+    },
+    "session": {
+      "composition": "gpu",
+      "gpuInit": "on",
+      "renderer": "Mesa Intel(R) HD Graphics 3000 (SNB GT2)",
+      "dmabuf": true,
+      "scanouts": 0
+    }
+  },
+  "compatibility": [
+    {
+      "id": "gpu",
+      "state": "works",
+      "note": "gpuComposes"
+    },
+    {
+      "id": "display",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "storage",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "network",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "wifi",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "bluetooth",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "audio",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "power",
+      "state": "works",
+      "note": "batteryHealth"
+    },
+    {
+      "id": "isolation",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "suspend",
+      "state": "unchecked",
+      "note": null
+    }
+  ],
+  "bench": null,
+  "desktop": null
+}

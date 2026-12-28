@@ -699,7 +699,7 @@ compositing is the GPU's work, and the CPU only uploads what changed in the UI.
   report on it), on a GTX 650 (Kepler, #489) and on a GeForce 8300's chipset graphics (Tesla, #415, live), and a GeForce
   210 (Tesla, #457) is smooth on it, its composition not in the report; NVK is included and untested; NVIDIA's driver is not yet a supported
   path for GPU composition, though #276 shows it can work. Real AMD and Intel cards compose on the GPU on every reported machine that says, but two with a rotated display (#135, #406), which is composed on the CPU: an RX 580
-  every day since 2026-11-07, a FirePro W6150M, an RX 7800 XT, an RX 9060 XT, a Radeon HD 4200 (#616), the integrated graphics of a Ryzen 5 5500U (#559) and a Radeon 890M (#658), and 27 Intel GPUs: a G41 of 2008 (#343), Ironlake to
+  every day since 2026-11-07, a FirePro W6150M, an RX 7800 XT, an RX 9060 XT, a Radeon HD 4200 (#616), the integrated graphics of a Ryzen 5 5500U (#559) and a Radeon 890M (#658), and 28 Intel GPUs: a G41 of 2008 (#343), Ironlake to
   Whiskey Lake, two Tiger Lake (#272, #274) and two Raptor Lake Iris Xe (#249; #346, which reports lag) (`HARDWARE-REPORT.md`, "By GPU vendor").
 - **Importing a GPU dmabuf via EGL:** virtio-gpu doesn't accept dmabufs from another source, so in
   the VM that import fails (`EGL_BAD_ALLOC`) and udmabufs are mapped.

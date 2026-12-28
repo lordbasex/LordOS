@@ -25,6 +25,7 @@
     "community-487-asus-k53sv.json": { "issue": 487, "fixedIn": {} },
     "community-406-asus-zenbook-ux434fac.json": { "issue": 406, "fixedIn": {} },
     "community-559-futopia-nu14u8.json": { "issue": 559, "fixedIn": {} },
-    "community-658-tuxedo-infinitybook-pro-gen10.json": { "issue": 658, "fixedIn": {} }
+    "community-658-tuxedo-infinitybook-pro-gen10.json": { "issue": 658, "fixedIn": {} },
+    "community-694-apple-macbookair4-2.json": { "issue": 694, "fixedIn": {} }
   }
 }

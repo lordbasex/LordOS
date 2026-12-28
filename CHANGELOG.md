@@ -500,6 +500,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   row says so. `assets/hwreport/snapshot.json` is rebuilt (25 reports, 153 device entries; not signed here) and
   `tests/hwreport_test.mjs` expects it. Counts: 47 physical machines, 5 virtual machines, 47 people; 27 Intel, 8 AMD and 7 NVIDIA GPUs;
   26 Intel and 6 AMD CPUs; 22 laptops and 7 desktops. The paper (en, es, pt, `docs/PAPER.md`), own-desktop, the FAQ and `docs/GPU.md` follow.
+- **Hardware catalog: a 13-inch laptop of 2011 (#694, 0.8.10.4-beta; `docs/HARDWARE-REPORT.md`).** Core i5-2557M, HD Graphics 3000
+  (`8086:0116`) composing on the GPU, a 1440×900 panel, Broadcom BCM43224 Wi-Fi; everything present works, suspend unchecked. Its report
+  file joins `web/content/hardware/reports` byte for byte, and `assets/hwreport/snapshot.json` is rebuilt (26 reports, 159 device
+  entries; not signed here). Counts: 48 physical machines and 48 people; 28 Intel GPUs, 27 Intel CPUs, 23 laptops. The paper (en, es,
+  pt, `docs/PAPER.md`), own-desktop, the FAQ and `docs/GPU.md` follow. Test: `tests/hwreport_test.mjs`.
 
 ### Added
 
