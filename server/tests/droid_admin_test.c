@@ -28,6 +28,8 @@ static char said[512];                      /* the last OK/ERR line */
 static char ran[4096];                      /* every program "run", one argv a line */
 static int fail_prog;                       /* 1: the next programs exit 1 */
 static int modprobe_makes_nodes = 1;
+static int adb_rc;                          /* what lord-droid adb-on and adb-off exit with */
+static char asked_pass[300];                /* the password users_verify_requester was given (users_admin.c's own: users-admin-test) */
 
 void admin_say(const char *kind, const char *fmt, ...) {
     if (!strcmp(kind, "PROGRESS") || !strcmp(kind, "LOG")) return;
@@ -57,6 +59,15 @@ static int file_is(const char *path, const char *want) {
     return r >= (ssize_t)strlen(want) && !memcmp(b, want, strlen(want));
 }
 
+int users_verify_requester(const AdminReq *r, const char *pass, const char *what) {
+    (void)r;
+    snprintf(asked_pass, sizeof asked_pass, "%s", pass);
+    if (strcmp(what, "android-adb")) return 0;
+    if (!strcmp(pass, "right one")) return 1;
+    admin_say("ERR", "users.wrongPassword");
+    return 0;
+}
+
 static char child_at_stop;                   /* the child's cgroup.freeze when the fake lord-droid stop ran */
 int admin_run(const char *const argv[]) {
     size_t o = strlen(ran);
@@ -67,6 +78,7 @@ int admin_run(const char *const argv[]) {
     if (!strcmp(p, DROIDA_MODPROBE) && modprobe_makes_nodes && !strcmp(argv[1], "binder_linux")) {
         put(D "/dev/binder", "", 0, 0600); put(D "/dev/hwbinder", "", 0, 0600); put(D "/dev/vndbinder", "", 0, 0600);
     }
+    if (!strcmp(p, DROIDA_PROG) && !strncmp(argv[1], "adb-", 4)) return adb_rc;
     if (!strcmp(p, DROIDA_PROG) && !strcmp(argv[1], "start")) {          /* lord-droid's cgroups: the unit, Android's child */
         mkdir(D "/cgroup/lordos-android-1000.service", 0755);
         mkdir(D "/cgroup/lordos-android-1000.service/android", 0755);
@@ -713,6 +725,69 @@ int main(void) {
         clear();
         droid_act_mic(&me, no_mic[i], strlen(no_mic[i]));
         CHECK(said_is("ERR admin.invalidArgument") && !ran[0], "mic '%s' runs nothing", no_mic[i]);
+    }
+    /* ---- debugging with adb (2026-12-25): the password, a running and ready Android, nothing saved ---- */
+    {
+        const char *pw;
+        size_t pn;
+        CHECK(droida_adb_arg("off", 3, &pw, &pn) == 0 && droida_adb_arg("on\na b", 6, &pw, &pn) == 1 && pn == 3 && !memcmp(pw, "a b", 3), "adb argument");
+        static const char *const no_adb[] = { "", "on", "on\n", "On\nx", "off\n", "on\nx\n", "on\nx\ny", "on x", "1", NULL };
+        for (int i = 0; no_adb[i]; i++) {
+            clear();
+            asked_pass[0] = 0;
+            droid_act_adb(&me, no_adb[i], strlen(no_adb[i]));
+            CHECK(said_is("ERR admin.invalidArgument") && !ran[0] && !asked_pass[0], "adb '%s' runs nothing: %s", no_adb[i], said);
+        }
+        char big[300];
+        memset(big, 'x', sizeof big);
+        memcpy(big, "on\n", 3);
+        CHECK(droida_adb_arg(big, 3 + 256, &pw, &pn) == 1 && droida_adb_arg(big, 3 + 257, &pw, &pn) < 0 && droida_adb_arg("on\na\0b", 6, &pw, &pn) < 0, "adb password length, no NUL");
+        clear();
+        droid_act_adb(&me, "on\nright one", 12);
+        CHECK(said_is("ERR android.adbFailed") && !ran[0], "a lord-droid without the word adb: %s", said);
+        static const char caps[] = "#!/bin/sh\n#lord-droid-caps: microg adb\n";
+        put(DROIDA_PROG, caps, sizeof caps - 1, 0755);
+        asked_pass[0] = 0;
+        sh("mkdir -p " D "/run/1000 && rm -f " D "/run/1000/state && printf 'pid=9\\nlauncher_s=-1.00\\n' > " D "/run/1000/state");
+        clear();
+        droid_act_adb(&me, "on\nright one", 12);
+        CHECK(said_is("ERR android.notRunning") && !ran[0] && !asked_pass[0], "still starting: no attempt is counted: %s", said);
+        sh("printf 'pid=9\\nlauncher_s=12.50\\n' > " D "/run/1000/state");
+        clear();
+        droid_act_adb(&me, "on\nwrong", 8);
+        CHECK(said_is("ERR users.wrongPassword") && !ran[0] && !strcmp(asked_pass, "wrong"), "wrong password runs nothing: %s", said);
+        clear();
+        droid_act_adb(&me, "on\nright one", 12);
+        CHECK(said_is("OK android.adbOn") && !strcmp(ran, DROIDA_PROG " adb-on 1000\n"), "adb on: %s %s", said, ran);
+        CHECK(!strstr(ran, "right"), "the password is no argument of a program");
+        static const struct { int rc; const char *on, *off; } rcs[] = { { 1, "ERR android.adbFailed", "ERR android.adbOffFailed" }, { 3, "ERR android.adbRefused", "ERR android.adbRefused" }, { 5, "ERR android.notRunning", "ERR android.notRunning" } };
+        for (int i = 0; i < 3; i++) {
+            adb_rc = rcs[i].rc;
+            clear(); droid_act_adb(&me, "on\nright one", 12); CHECK(said_is(rcs[i].on), "adb-on exits %d: %s", adb_rc, said);
+            clear(); droid_act_adb(&me, "off", 3); CHECK(said_is(rcs[i].off), "adb-off exits %d: %s", adb_rc, said);
+        }
+        adb_rc = 0;
+        clear();
+        asked_pass[0] = 0;
+        droid_act_adb(&me, "off", 3);
+        CHECK(said_is("OK android.adbOff") && !strcmp(ran, DROIDA_PROG " adb-off 1000\n") && !asked_pass[0], "adb off needs no password: %s", ran);
+        put(D "/cgroup/lordos-android-1000.service/android/cgroup.freeze", "1\n", 2, 0644);
+        clear();
+        droid_act_adb(&me, "on\nright one", 12);
+        CHECK(said_is("ERR android.notRunning") && !ran[0], "paused: not on: %s", said);
+        clear();
+        droid_act_adb(&me, "off", 3);
+        CHECK(said_is("OK android.adbOff") && ran[0], "paused: off all the same");
+        put(D "/cgroup/lordos-android-1000.service/android/cgroup.freeze", "0\n", 2, 0644);
+        clear();
+        droid_act_adb(&nobody, "on\nright one", 12);
+        CHECK(said_is("ERR android.badPerson") && !ran[0], "adb uid range");
+        CHECK(droida_adb_parse("pid=9\nadb=on\n", 13) && !droida_adb_parse("adb=off\n", 8) && !droida_adb_parse("adb=one\n", 8) && !droida_adb_parse("xadb=on\n", 8) && !droida_adb_parse("", 0), "the state's adb=");
+        CHECK(!droida_adb(1000), "off in the state file");
+        sh("printf 'pid=9\\nadb=on\\n' > " D "/run/1000/state");
+        CHECK(droida_adb(1000) && access(D "/var/android/.1000.adb", F_OK), "on in the state file, saved nowhere");
+        sh("rm -rf " D "/run/1000");
+        put(DROIDA_PROG, "#!/bin/sh\n", 10, 0755);
     }
     clear();
     droid_act_mic(&nobody, "on", 2);

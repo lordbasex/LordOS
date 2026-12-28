@@ -176,6 +176,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 - [LORDBRIDGE.md](LORDBRIDGE.md) — LordBridge, the separate project for Windows (Wine), games (Proton) and Android apps: phases and what it needs from LordOS.
 - [ANDROID-CONTROLLERS.md](ANDROID-CONTROLLERS.md) — game controllers (DualSense, Switch Pro, Xbox and others) for Android games: four ways compared, the one approved and what is built of it, and a test plan.
 - [LORDBRIDGE-ROADMAP.md](LORDBRIDGE-ROADMAP.md) — what comes next for Android in LordOS, in order: the graphics card, image b27, game controllers, ARM apps, virtual Bluetooth, Google Play.
+- [ANDROID-ADB.md](ANDROID-ADB.md) — debugging Android with adb: the switch, why no port is opened, who can connect, what adb's shell can do, what turning it off ends.
 - [ANDROID-GPU.md](ANDROID-GPU.md) — Android on the graphics card: which card, the way back to the processor, the choice in Settings.
 - [ANDROID-B27.md](ANDROID-B27.md) — what the next Android image takes in: every page of Android's Settings opened on b26, the crashes found and their patches, and what only a build can prove.
 - [ANDROID-BLUETOOTH.md](ANDROID-BLUETOOTH.md) — design only: Android's "Connected devices" opening LordOS's Bluetooth settings, and a virtual Bluetooth adapter for Android apps; what works today and what has to be approved.

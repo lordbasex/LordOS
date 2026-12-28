@@ -104,6 +104,21 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - It needs a `lordos-bridge-android` that can (its `volume` word), not published yet; with an older one nothing changes. Tests:
     `build/droid-admin-test`, `build/fsops-test`, `tests/android_sys_model_test.mjs`, `tests/android_volume_hands_scene.mjs`,
     `tests/android_remove_scene.mjs`.
+- **Debugging Android with adb** (docs/ANDROID-ADB.md; needs a newer lordos-bridge-android). Settings → Android → Debugging (adb)
+  lets the person use Debian's `adb` with LordOS's Android from a terminal: `adb install app.apk`, `logcat`, `shell`, `push`, `pull`.
+  - **Off by default.** It asks for the login password, which root checks with the usual limit on wrong attempts, and isn't
+    remembered: it is off again when Android stops and at sign-out. It stays on while the screen is locked. The `adb` package is
+    installed the first time. The menu bar's Android item says it is on and turns it off.
+  - **Only inside this computer:** no TCP port, no vsock, nothing for the network or the firewall. adb goes through a unix
+    socket that lord-droid opens only while it is on, for this person's own programs: other accounts, Flatpak and isolated apps
+    are refused, and so is an ordinary adb server on port 5037, which other accounts could use. `adb forward`, and
+    `adb reverse` of a TCP port, are refused: they would open ports.
+  - **Android still asks for a key** (`ro.adb.secure=1`): the person's public key is authorised while it is on and deleted
+    afterwards. Never adb root.
+  - **Not for Hands or Alma,** at any level. But while it is on, any program running with the person's account can use it, an AI agent
+    with a terminal included, and Hands doesn't ask, stop or log that. The switch says so.
+  - **Turning it off** ends the connections and every program adb left running in Android, then checks. If something couldn't be ended, it
+    says so. What was installed or changed stays.
 
 ## [0.8.10.5-beta] - 2026-12-28
 

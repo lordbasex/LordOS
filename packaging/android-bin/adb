@@ -1,0 +1,52 @@
+#!/bin/sh
+# adb on LordOS: Debian's /usr/bin/adb, connected to LordOS's Android while Settings > Android > Debugging (adb) is on
+# (docs/ANDROID-ADB.md). This file is /usr/lib/lordos/android-bin/adb, first in a login shell's PATH
+# (/etc/profile.d/lordos-android.sh).
+#
+# While it is on, adb's server listens on a unix socket only its owner can open, never on 127.0.0.1:5037, where every
+# account of this computer could use it (and LordOS refuses such a server). A command that names another device or server
+# runs /usr/bin/adb as it is: for a phone on USB, adb -d ...
+# LORDOS_ADB_* are for the test (server/tests/adb_wrapper_test.sh).
+
+real=${LORDOS_ADB_REAL:-/usr/bin/adb}
+name=/run/lordos-android/$(id -u)/adb.sock
+sock=${LORDOS_ADB_SOCK:-$name}
+[ -x "$real" ] || { echo "adb: not installed (Settings > Android > Debugging, or: sudo apt install adb)" >&2; exit 127; }
+for a in "$@"; do
+    case $a in
+        -s?*|-t?*|-H?*|-P?*|-L?*) exec "$real" "$@" ;;
+        -s|-t|-H|-P|-L|-d|-e|--one-device) exec "$real" "$@" ;;
+        -*) ;;
+        *) break ;;
+    esac
+done
+[ -z "${ADB_SERVER_SOCKET:-}${ANDROID_ADB_SERVER_ADDRESS:-}${ANDROID_ADB_SERVER_PORT:-}${ANDROID_SERIAL:-}" ] || exec "$real" "$@"
+# the only server LordOS lets in is the one on this path (docs/ANDROID-ADB.md, "The relay")
+run=${LORDOS_ADB_RUN:-/run/user/$(id -u)}
+[ -S "$sock" ] && [ -d "$run" ] && [ -O "$run" ] || exec "$real" "$@"
+if [ "${1:-}" = forward ]; then
+    case ${2:-} in
+        --list|--remove*) ;;
+        *) echo "adb: forward opens a port that every account of this computer can use, so LordOS ends the connection to Android then" >&2; exit 1 ;;
+    esac
+fi
+# adbd would open its end on every address of Android's network; LordOS turns debugging off when it does
+if [ "${1:-}" = reverse ]; then
+    [ "${2:-}" = --no-rebind ] && r=${3:-} || r=${2:-}
+    case $r in tcp:*) echo "adb: reverse opens a port in Android that isn't only this connection's, so LordOS turns debugging off then" >&2; exit 1 ;; esac
+fi
+
+dir=$run/lordos-adb
+mkdir -m 700 "$dir" 2>/dev/null
+[ -d "$dir" ] && ! [ -L "$dir" ] && [ -O "$dir" ] && chmod 700 "$dir" || { echo "adb: $dir isn't a private folder" >&2; exit 1; }
+export ADB_SERVER_SOCKET="localfilesystem:$dir/server" ADB_MDNS=0 ADB_USB=0 ADB_EMU=0
+case ${1:-} in
+    ''|help|--help|version|--version|keygen|kill-server|start-server|connect|disconnect) ;;
+    *)
+        # a server that lost Android (it was stopped, or debugging turned off and on) keeps a dead entry: connect again
+        if [ "$("$real" -s "localfilesystem:$sock" get-state 2>/dev/null)" != device ]; then
+            "$real" disconnect "localfilesystem:$sock" >/dev/null 2>&1
+            "$real" connect "localfilesystem:$sock" >/dev/null 2>&1
+        fi ;;
+esac
+exec "$real" "$@"

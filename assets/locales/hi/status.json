@@ -205,6 +205,8 @@
   "android.thawed": "Android फिर से चालू हुआ",
   "android.micOn": "Android माइक्रोफ़ोन इस्तेमाल कर सकता है",
   "android.micOff": "Android माइक्रोफ़ोन इस्तेमाल नहीं कर सकता",
+  "android.adbOn": "डीबगिंग (adb) चालू है",
+  "android.adbOff": "डीबगिंग (adb) बंद है",
   "android.volumeOn": "Android के अगली बार शुरू होने से ऐप ~/Android में सहेजेंगे",
   "android.volumeOff": "अगली बार शुरू होने से ऐप Android के अपने स्टोरेज में सहेजेंगे",
   "android.removed": "Android हटा दिया गया",

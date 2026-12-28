@@ -333,7 +333,7 @@ export * as cloudModel from './cloudmodel.js';
 export { CloudGlyph, StatusGlyph, StatusBadge, UsageRing, AccountBadge, SpaceBar, UnkeptOffer, unkeptText, freeUp, KeptWith, keptWithText } from './cloudui.jsx';
 export { cleaner } from './cleaner.js';   // Cleaner (docs/CLEANER-ARCHITECTURE.md)
 export { statusWord } from './cleanerstatus.jsx';
-export { androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, androidTurnOnSize, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, setAndroidGamepads, setAndroidGamepadSwap, androidGamepadsPresent, setAndroidVolume, androidPrefs, setAndroidPrefs, ANDROID_PACKAGE, restartAndroid, androidNetRow, androidGpuPlan, setAndroidGpu, retryAndroidGpu } from './androidsys.js';
+export { androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, androidTurnOnSize, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, setAndroidGamepads, setAndroidGamepadSwap, androidGamepadsPresent, setAndroidVolume, androidAdbReady, setAndroidAdb, holdAndroidAwake, androidPrefs, setAndroidPrefs, ANDROID_PACKAGE, restartAndroid, androidNetRow, androidGpuPlan, setAndroidGpu, retryAndroidGpu } from './androidsys.js';
 export { gpuInUse, gpuNote, gpuRestartNeeded } from './androidgpumodel.js';
 export { microgAvailable, setMicrog, microgLeftoversNow } from './microg.js';
 export { IDLE_CHOICES as ANDROID_IDLE_CHOICES, androidVersionLabel, volumeNote as androidVolumeNote, volumeRestartNeeded as androidVolumeRestart } from './androidsysmodel.js';

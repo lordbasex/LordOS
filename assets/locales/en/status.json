@@ -205,6 +205,8 @@
   "android.thawed": "Android resumed",
   "android.micOn": "Android may use the microphone",
   "android.micOff": "Android can't use the microphone",
+  "android.adbOn": "Debugging (adb) is on",
+  "android.adbOff": "Debugging (adb) is off",
   "android.volumeOn": "Android apps save in ~/Android from Android's next start",
   "android.volumeOff": "Android apps save in Android's own storage from its next start",
   "android.removed": "Android was removed",

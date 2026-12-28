@@ -196,6 +196,8 @@
   "android.thawed": "Android dilanjutkan",
   "android.micOn": "Android boleh memakai mikrofon",
   "android.micOff": "Android tidak boleh memakai mikrofon",
+  "android.adbOn": "Debugging (adb) menyala",
+  "android.adbOff": "Debugging (adb) mati",
   "android.volumeOn": "Aplikasi Android menyimpan di ~/Android mulai Android dijalankan berikutnya",
   "android.volumeOff": "Aplikasi Android menyimpan di penyimpanan Android sendiri mulai dijalankan berikutnya",
   "android.removed": "Android sudah dihapus",

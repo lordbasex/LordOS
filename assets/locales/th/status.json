@@ -196,6 +196,8 @@
   "android.thawed": "Android ทำงานต่อแล้ว",
   "android.micOn": "Android ใช้ไมโครโฟนได้",
   "android.micOff": "Android ใช้ไมโครโฟนไม่ได้",
+  "android.adbOn": "การดีบัก (adb) เปิดอยู่",
+  "android.adbOff": "การดีบัก (adb) ปิดอยู่",
   "android.volumeOn": "แอป Android จะบันทึกใน ~/Android ตั้งแต่การเริ่ม Android ครั้งถัดไป",
   "android.volumeOff": "แอป Android จะบันทึกในที่เก็บข้อมูลของ Android เองตั้งแต่การเริ่มครั้งถัดไป",
   "android.removed": "เอา Android ออกแล้ว",

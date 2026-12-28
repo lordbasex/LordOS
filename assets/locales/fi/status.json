@@ -205,6 +205,8 @@
   "android.thawed": "Android jatkuu",
   "android.micOn": "Android saa käyttää mikrofonia",
   "android.micOff": "Android ei saa käyttää mikrofonia",
+  "android.adbOn": "Vianetsintä (adb) on päällä",
+  "android.adbOff": "Vianetsintä (adb) on pois päältä",
   "android.volumeOn": "Android-apit tallentavat kansioon ~/Android Androidin seuraavasta käynnistyksestä alkaen",
   "android.volumeOff": "Android-apit tallentavat Androidin omaan tallennustilaan seuraavasta käynnistyksestä alkaen",
   "android.removed": "Android poistettiin",

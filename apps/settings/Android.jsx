@@ -11,6 +11,8 @@
 // Every switch here is the person's: lord.admin.request is refused to an AI agent's input, and the page is person-only.
 // Graphics (docs/ANDROID-GPU.md): the graphics card (the default) or the processor, which one Android draws with now, why
 // the card isn't used when it isn't, and trying again a card that didn't work.
+// Debugging (adb) (docs/ANDROID-ADB.md): off by default, on only with the person's password (a secret field, read by
+// lord-server), never saved, and never an agent's.
 // microG (LordOS-bridge docs/proto/microg-eval.md, M1–M7, approved 2026-12-08): off by default; its card shows only
 // when the Android store can install from microG's own source (sdk/microg.js), with the honest list of what works and
 // what doesn't, a confirmation, and "Keep Android running for notifications" (M5) while it is on.
@@ -19,15 +21,63 @@ import {
   admin, useSettings, fs, useLauncherApps, launchApp, direction, formatBytes, useSystemInfo,
   androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, androidTurnOnSize, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, setAndroidGamepads, setAndroidGamepadSwap, androidGamepadsPresent, setAndroidVolume, androidVolumeNote, androidVolumeRestart, androidPrefs, setAndroidPrefs,
   ANDROID_IDLE_CHOICES, androidVersionLabel, microgAvailable, setMicrog, microgLeftoversNow, restartAndroid,
+  DenyView, androidAdbReady, setAndroidAdb, holdAndroidAwake, PasswordField, usePassword,
   androidNetRow, androidGpuPlan, setAndroidGpu, retryAndroidGpu, gpuInUse, gpuNote, gpuRestartNeeded,
 } from '@lordos/sdk';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Stack, Section, SettingRow, ValueRow, Note, Actions, Message, PopUp } from './ui.jsx';
 
 const homeDir = () => { try { return lord.fs.home(); } catch (e) { return ''; } };
 // a path reads left to right in every language, at the row's start
 const exists = (p) => { try { return !!fs.stat(p); } catch (e) { return false; } };
 const pathStyle = () => ({ direction: 'ltr', textAlign: direction() === 'rtl' ? 'right' : 'left' });
+
+// Debugging (adb): the switch, what it lets a program do, and the password asked in place
+function AdbSection({ st, busy, answer, setMsg }) {
+  const { t: tr } = useLocale();
+  const th = useTheme();
+  const pw = usePassword();
+  const [step, setStep] = useState(null);        // 'install' | 'start' | 'ask' | 'send'
+  const held = useRef(null);                     // Android kept awake while the password is asked for
+  const release = () => { held.current?.(); held.current = null; };
+  useEffect(() => release, []);
+  const fail = (e) => setMsg({ ok: false, text: errorText(e), at: 'adb' });
+  const end = () => { release(); pw.clear(); setStep(null); };
+  const turn = async (v) => {
+    setMsg(null);
+    if (!v) { if (st.adb) setAndroidAdb(0).catch(fail); else end(); return; }
+    release();
+    held.current = holdAndroidAwake();
+    try { await androidAdbReady(setStep); setStep('ask'); } catch (e) { end(); fail(e); }
+  };
+  const go = () => {
+    if (step !== 'ask' || !pw.filled || !pw.native) return;
+    setStep('send');
+    // a wrong password asks again
+    setAndroidAdb(pw.take()).then(() => { end(); setMsg(null); }, (e) => { fail(e); pw.clear(); setStep('ask'); });
+  };
+  const asking = step === 'ask' || step === 'send';
+  return (
+    <Section title={tr('android.adb.title')} footer={tr('android.adb.warning')}>
+      <SettingRow label={tr('android.adb.title')} hint={tr('android.adb.hint')} handsFinal>
+        {/* not `pending`: that calls onChange later, when lord.hands.injecting() no longer says the click was an agent's */}
+        <Toggle small handsDeny="never" on={st.adb || !!step} busy={!!busy || (!!step && step !== 'ask')} onChange={turn} />
+      </SettingRow>
+      {step === 'install' || step === 'start' ? <Note>{step === 'start' ? tr('android.settings.starting') : tr('store.job.install', { name: 'adb' })}</Note> : null}
+      {asking ? (
+        <DenyView handsDeny="never" style={{ marginVertical: spacing.s, padding: spacing.m, gap: spacing.s, borderRadius: 8, backgroundColor: 'rgba(255,159,10,0.14)' }}>
+          <Text style={{ fontSize: typeScale.callout, color: th.text, textAlign: 'start', lineHeight: 1.4 }}>{tr('passwords.polkit.typeHere')}</Text>
+          <View style={{ flexDirection: 'row', gap: spacing.s, alignItems: 'center' }}>
+            <View style={{ flex: 1 }}><PasswordField field={pw} autoFocus onSubmit={go} onCancel={end} placeholder={tr('settings.users.password')} /></View>
+            <Button small label={tr('android.settings.cancel')} onClick={() => { setMsg(null); end(); }} />
+            <Button small primary label={tr('android.action.turnOn')} disabled={!pw.filled || !pw.native || step === 'send'} onClick={go} />
+          </View>
+        </DenyView>
+      ) : null}
+      {answer('adb')}
+    </Section>
+  );
+}
 
 export function AndroidSettings() {
   const { t: tr } = useLocale();
@@ -38,7 +88,7 @@ export function AndroidSettings() {
   const st = useStore(androidSys);
   const prefs = androidPrefs(s);
   const [step, setStep] = useState(null);
-  const [msg, setMsg] = useState(null);          // { ok, text, at }: said by the control it answers ('top' | 'apps' | 'mic' | 'gpu' | 'shared' | 'storage')
+  const [msg, setMsg] = useState(null);          // { ok, text, at }: said by the control it answers ('top' | 'apps' | 'mic' | 'adb' | 'gpu' | 'shared' | 'storage')
   const [pads, setPads] = useState(() => androidGamepadsPresent());   // null: this lord-droid has no controllers
   const [ask, setAsk] = useState(null);          // 'data' | 'all' | 'microgOn' | 'microgOff' while the confirmation shows
   const [mgStep, setMgStep] = useState(null);
@@ -133,7 +183,7 @@ export function AndroidSettings() {
   const versionText = ver ? tr(ver.key, ver.vars) : '—';
   // An answer is drawn beside what was pressed: at the page's end, "Nothing was removed" was below the fold (QA 0.8.10.3
   // R10). A place that is gone (Android removed) says it at the top.
-  const places = { apps: on, mic: on, gpu: on, shared: on, storage: st.installed || st.images };
+  const places = { apps: on, mic: on, adb: on && st.adbSupported, gpu: on, shared: on, storage: st.installed || st.images };
   const msgAt = msg ? (places[msg.at] ? msg.at : 'top') : '';
   const answer = (at) => (msgAt === at ? <View key={`msg-${at}`} style={{ paddingVertical: at === 'top' ? 0 : spacing.s }}><Message msg={msg} /></View> : null);
 
@@ -262,6 +312,7 @@ export function AndroidSettings() {
           {answer('mic')}
         </Section>
       ) : null}
+      {on && st.adbSupported ? <AdbSection st={st} busy={busy} answer={answer} setMsg={setMsg} /> : null}
       {on && (st.microg || microgAvailable()) ? (
         <Section title={tr('android.microg.title')} footer={tr('android.microg.footer')}>
           <Note>{tr('android.microg.what')}</Note>
