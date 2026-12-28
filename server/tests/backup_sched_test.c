@@ -1196,6 +1196,21 @@ static void c_source_link(void) {
     CHECK(!run_all() && says(one, "\"ok\":1") && says(two, "\"ok\":1") && says(three, "\"ok\":1") && with_file(0, "Pics/new") == 1, "%.900s", about(two));
 }
 
+/* two of them at once, and names that a code line has to write another way: the window has both whole (sdk/errors.js) */
+static void c_source_names(void) {
+    start();
+    sh("mkdir '%s/My 5%% photos' '%s/elsewhere'; echo p > '%s/My 5%% photos/p'", H, T, H);
+    CHECK(!set_jobs("[" JOB("Two", "\"Pics\",\"My 5% photos\",\"Docs\"", DEST("@0", "manual", "false")) "]") && WAIT(!pending() && ndests == 1 && !busy(), 5) && !run_all() && says(id_of(0, 0), "\"ok\":1"), "%s", err);
+    sh("rm -r '%s/Pics' '%s/My 5%% photos'; ln -s '%s/elsewhere' '%s/Pics'; ln -s '%s/elsewhere' '%s/My 5%% photos'", H, H, T, H, T, H);
+    LATER(5);
+    CHECK(!run_all() && says(id_of(0, 0), "\"ok\":0"), "%s", err);
+    char line[400] = "", names[200] = "";
+    const char *e = strstr(about(id_of(0, 0)), "backup.sourceChanged");
+    if (e) snprintf(line, sizeof line, "%.*s", (int)strcspn(e, "\""), e);
+    CHECK(lerr_param(line, "path", names, sizeof names) && strstr(names, "My 5% photos") && strstr(names, "Pics") && strlen(names) == strlen("Pics, My 5% photos"), "both are named: %s: %s", line, names);
+    CHECK(!strchr(line + strlen("backup.sourceChanged "), ' '), "in one parameter: %s", line);
+}
+
 /* Our own folder on a disk is a link, or there is a name that isn't a date: nothing is written where the link leads, the others go on, and
  * the person is told */
 static void c_odd_disk(void) {
@@ -1836,7 +1851,7 @@ static void c_cut(void) {
 
 static const struct { const char *name; void (*fn)(void); int same; } cases[] = {       /* same: in the home of the one before */
     { "fields", c_fields, 0 }, { "at", c_at, 0 }, { "order", c_order, 0 }, { "one-bad", c_one_bad, 0 }, { "late", c_late, 0 }, { "removed", c_removed, 0 }, { "aside", c_aside, 0 },
-    { "encrypted", c_encrypted, 0 }, { "choices", c_choices, 0 }, { "edited", c_edited, 0 }, { "source-link", c_source_link, 0 }, { "odd-disk", c_odd_disk, 0 }, { "ask-encrypt", c_ask_encrypt, 0 }, { "ask-left", c_ask_left, 0 },
+    { "encrypted", c_encrypted, 0 }, { "choices", c_choices, 0 }, { "edited", c_edited, 0 }, { "source-link", c_source_link, 0 }, { "source-names", c_source_names, 0 }, { "odd-disk", c_odd_disk, 0 }, { "ask-encrypt", c_ask_encrypt, 0 }, { "ask-left", c_ask_left, 0 },
     { "found", c_found, 0 }, { "found-again", c_found_again, 1 }, { "found-elsewhere", c_found_elsewhere, 0 }, { "found-next", c_found_next, 1 },
     { "planted", c_planted, 0 }, { "planted-again", c_planted_again, 1 }, { "planted-older", c_planted_older, 1 }, { "planted-damaged", c_planted_damaged, 1 }, { "planted-lost", c_planted_lost, 1 }, { "marks", c_marks, 0 }, { "points", c_points, 0 }, { "saving", c_saving, 0 }, { "many", c_many, 0 }, { "cut", c_cut, 0 },
     { "start-first", s_first, 0 }, { "start-again", s_again, 1 }, { "start-older", s_older, 1 }, { "start-damaged", s_damaged, 1 }, { "start-damaged-off", s_damaged_off, 1 }, { "start-damaged-again", s_damaged_again, 1 }, { "start-newer", s_newer, 1 }, { "start-unread", s_unread, 1 }, { "start-unread-old", s_unread_old, 1 }, { "start-unread-one", s_unread_one, 1 }, { "start-unread-kept", s_unread_kept, 1 },
