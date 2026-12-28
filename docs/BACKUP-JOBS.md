@@ -22,7 +22,7 @@ Words: **Known** (in our code or tests today), **Reported** (public documents sa
 | Encrypted, on a disk or in the cloud | A new format, the same for both (section 6). **In the cloud it is always encrypted** |
 | Backups by themselves, with a security key | **Never ask for it.** They are sealed to a public key. The key or the password is needed to look inside, to restore and to change how they open |
 | Encrypted backups of today | They go on with their passphrase. A key means a new set beside them, and copying everything once more |
-| One destination fails | The others don't notice (section 7) |
+| One destination fails | The others don't notice (section 7). While there is one thread for all (stage 1), a disk that hangs in the middle of a copy does hold the others; with one for each destination (stage 1b) it doesn't |
 | Root actions, helpers, libraries, packages | None |
 
 ## 2. What the person sees
@@ -46,7 +46,7 @@ With one job and one destination, all of this is one row in the list: it doesn't
 | The home folder, whole | yes, as today |
 | Folders and files inside it | yes |
 | A folder or a file on a disk opened from Files or Disks (`/media/<user>`, `/run/media/<user>`) | **yes, new** (J1) |
-| A folder on a disk of this computer opened by the system (`/etc/fstab`: `/mnt/…`, `/srv/…`), if it is the person's | **to decide** (J2). Today neither Backups nor any LordOS app writes there |
+| A folder on a disk of this computer opened by the system (`/etc/fstab`: `/mnt/…`, `/srv/…`), if it is the person's | **yes, new** (J2). Today neither Backups nor any LordOS app writes there |
 | A cloud account's folder (`~/Cloud`, or its mount) | no: reading it would download all of it |
 | A network folder (SMB, NFS, SFTP) | not at first: one that doesn't answer holds whoever reads it. Later, and with a limit |
 | The inside of an open safe | no: it would leave a copy outside of it. Its **file** is copied when it is closed, as today |
@@ -57,8 +57,9 @@ It is asked again at each run, by the folder that was really opened: a link in t
 only **reads** the sources. What it can't read (files of another user, which containers leave in code folders) is counted apart, "37 files
 that aren't yours", and isn't a failure.
 
-**A source that isn't there** (its disk is unplugged) isn't an empty one. That job waits, its destinations keep what they have, and it says
-so. A source that is there and empty when the last backup had thousands of files isn't copied without asking: "It is empty. Has it moved?".
+**A source that isn't there** (its disk is unplugged) isn't an empty one. The rest of the job is copied, and its last copy is carried over
+into the new backup (17.4). A source that is there and empty when the last backup had thousands of files isn't copied without asking: "It is
+empty. Has it moved?".
 
 ### 3.2 In the backup
 
@@ -393,6 +394,9 @@ Issue [#316](https://github.com/lordbasex/LordOS/issues/316) is a proposal by a 
 
 ## 13. Approvals this needs
 
+**J1, J2 and J7 were approved by the maintainer on 2026-12-28,** with the limits written in `AGENTS.md`; section 17 has them exactly. The
+rest waits.
+
 **The first part of stage 1 (section 16) needs none of these.**
 
 | | What | Recommended | Without it |
@@ -400,8 +404,8 @@ Issue [#316](https://github.com/lordbasex/LordOS/issues/316) is a proposal by a 
 | **J1** | lord-server reads, for a job, folders outside of the home on disks the person opened (3.1) | yes | Only what is in the home |
 | **J2** | The same for the person's own folders on disks the system opens in other places (`/mnt/…`): **a)** read them as a source; **b)** write a `LordOS-Backups` there, and nothing else, as a destination | a) yes. b) yes, only that folder, made by the person's choice, if it is theirs and on a local disk | Such a disk has to be opened from Files, or it can't be used |
 | **J3** | Uploads by themselves, on a schedule, to the person's own accounts, always encrypted; and `operations/deletefile` on the closed table of rclone's calls, only inside `LordOS-Backups/<job>/` | yes | No cloud |
-| **J4** | The format of section 6.4 for new encrypted backups, with X25519 from Monocypher in lord-server, where `backup/crypt.c` uses it today | yes | No security key without a touch in each session |
-| **J5** | A signing key kept on this computer (6.3), 0600, on the deny list | yes | A backup that anybody with the disk can add files to |
+| **J4** | The format of section 6.4 for new encrypted backups, made by lord-server itself. It adds to `backup/crypt.c`: X25519 and ChaCha20-Poly1305 (IETF) from Monocypher, and SHA-256 with HMAC, which `age` uses, from our own code | yes | No security key without a touch in each session |
+| **J5** | A signing key kept on this computer (6.3), 0600, on the deny list, with EdDSA from Monocypher in lord-server | yes | A backup that anybody with the disk can add files to |
 | **J6** | `lord-vault` hands the private key of a set to lord-server while something is restored (6.2) | yes | Every file through `lord-vault`, much slower: more to build, and what is restored is in the home anyway |
 | **J7** | `AGENTS.md` says that "one backup thread" does it all; it becomes one for each destination, and never two on one (7.1) | yes, early | One disk that hangs stops the others |
 | **J9** | The new words of the command (section 10), and what it doesn't do | yes | The command only knows the first job |
@@ -418,17 +422,17 @@ Each one can ship by itself, in this order, and each has its texts in every lang
 | | Contents | It is done when |
 |---|---|---|
 | **1** | Several jobs, several sources in the home, several disks, whole or in part, each with its schedule and state. Section 16 has the exact contract and the split. **No approval needed** | 16.7 |
-| **1b** | J7, J9 and J1, each when it is approved | One disk that hangs, with another working: the other one finishes on time. The command's fuzz with the new words. A source on a disk that goes away in the middle |
-| **2** | Code (3.4) and, with J2, disks opened by the system | A repository with commits, `git gc` and rebases going on during 200 backups: `git fsck` finds each restored one right, or the page said that it stayed with the earlier copy |
+| **1b** | Sources and destinations on other disks, and a thread for each destination (J1, J2, J7). Section 17 has the exact contract and the split | 17.9. (J9, the command's words, when it is approved: its fuzz with them) |
+| **2** | Code (3.4) | A repository with commits, `git gc` and rebases going on during 200 backups: `git fsck` finds each restored one right, or the page said that it stayed with the earlier copy |
 | **3** | The new format on disks, with the key set (J4 to J6, and stage 1 of UNLOCK-METHODS.md) | `age` opens ours and we open its; its published vectors; the readers fuzzed; `backup_forged_test` for the new format, with the public key in the attacker's hands; the power cut at every step on ext4, Btrfs and exFAT |
 | **3b** | Security keys for backups: key only, and both | **Two real keys**, and the changes of UNLOCK-METHODS.md 7.3 cut at each step |
 | **4** | The cloud (J3) | A home of 100,000 files up, changed for a week, restored on another computer with only the account and the recovery key, on two providers of the verified list; the network cut at any moment; a full account; Stop leaves nothing uploading |
 | **5** | Restoring on a new computer and going on with a job there | The same with a disk |
 | **6** | From the list of section 11, what the maintainer wants | |
 
-The cloud and the keys come after the format because both rest on it. **They don't rest on each other:** the format with a password and the recovery
-key can ship first, then the cloud, and the security keys when they have been tried with real ones. A key is one more way in the key set, and
-changes nothing in what is already stored.
+The cloud and the keys come after the format because both rest on it. **They don't rest on each other:** the format with a password and the
+recovery key can ship first, then the cloud, and the security keys when they have been tried with real ones. A key is one more way in the
+key set, and changes nothing in what is already stored.
 
 ## 15. Not verified
 
@@ -686,3 +690,187 @@ One person first does **piece 0**, small: the declarations of 16.5 in the header
    newest backup restores equal to the source, and the settings are never lost.
 3. With a home of 600,000 files and two destinations, the desktop's thread doesn't wait more than today (`docs/MAIN-THREAD.md`).
 4. Every suite with `backup` in its name, `fileshare-test` and `fsops-test` pass, and a security review of B and C.
+
+## 17. Stage 1b, exactly
+
+What J1, J2 and J7 add to section 16, approved by the maintainer on 2026-12-28 (`AGENTS.md`, "Backups with jobs: folders on other disks, and
+a thread for each destination"). Not built. Where a name of section 16 was corrected while it was built, the code's is the good one.
+
+### 17.1 An outside source in the settings
+
+An item of `sources` is a rel, as in 16.2, or an object:
+
+```json
+"places": 2,
+"sources": [ "Documents/Clients",
+  { "n": 1, "path": "/media/ana/Data/Code", "uuid": "0f3c2a1e-5b77-4c1d-9a51-2f6c1e0b7d42", "sub": "Code" },
+  { "n": 2, "path": "/srv/projects/plan.ods", "uuid": "77AC-21F0", "sub": "projects/plan.ods" } ]
+```
+
+| Field | |
+|---|---|
+| `path` | Where it was when it was chosen, already without links. For showing it, and the first place to look |
+| `uuid` | The file system's, as `/dev/disk/by-uuid` has it. **lord-server fills it in** from the folder it opened, and what the window sends there is ignored |
+| `sub` | The path inside that file system |
+| `n` | 1 and up, inside the job. **Never used again**, and `places` is the last one given: a file is linked with the one before by its path, size, date and permissions, so another folder in the same `n` could keep the files of the first |
+
+A destination outside of `/media` and `/run/media` (J2b) has a `uuid` too. A `uuid` that isn't there or can't be told (a disk without one)
+refuses the choice, `backup.diskNoId`: without it, a folder left by a disk that isn't there can't be told from the disk.
+
+**An older LordOS:** `backup.json` gets `"dest": ""` if the first destination is outside of `/media` and `/run/media`, which that version
+refuses. Outside sources don't change what it is given: the home and its folder.
+
+### 17.2 In the backup
+
+```
+<host>-<user>~<job id>/2027-01-10-120000/
+├── Documents/Clients/…            the home's branches, as always
+└── .lordos-places/
+    ├── places.json                {"v":1,"places":[{"n":1,"name":"Data","path":"/media/ana/Data/Code"}]}
+    ├── 1/…                        the folder's contents
+    └── 2/plan.ods                 a source that is a file: a folder with it inside
+```
+
+- `.lordos-places` at the top of the home itself is never copied (it can only be a restored one).
+- Marks and exclusions use the same tree: `".lordos-places/1/website"`.
+- **`places.json` is only for reading by people and for a new computer.** Where a restore writes comes from this computer's settings, never
+  from a file on the disk, which others may have written.
+
+### 17.3 Opening one, and what is checked
+
+In `backup/place.c`, before each run and never on the main thread:
+
+1. **Find it.** `openat2(path, O_PATH | O_CLOEXEC, RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS)`. If it isn't there, or its file system
+   isn't `uuid`, the mounts of this computer are looked at for one with that `uuid` and `sub` is opened in it: a disk may come back as
+   `/media/ana/Data1`. If there is none, it is *away* (17.4).
+2. **Ask that descriptor**, and only it. A path is a name that can point somewhere else a moment later:
+
+| Rule | How |
+|---|---|
+| **Chosen** | It is in `backup-jobs.json`, which only `configure` from the window writes, after a final pick. The command can't add one: its `dest` keeps today's rule (`fsops_allowed`) |
+| **Theirs** | `fstat`: the owner is the person. For a destination, also that nobody else may write in the folder. A FAT or exFAT disk the system opens as root isn't theirs: it is refused saying how to open it from Files |
+| **A local disk** | `fstatfs` in a closed list: ext, XFS, Btrfs, F2FS, bcachefs, ZFS, exFAT, FAT, NTFS (`ntfs3`, or FUSE whose type in the mount table is `fuseblk`). Anything else is no: SMB, NFS, `fuse.sshfs`, `fuse.rclone`, tmpfs, overlay. **And** its device is in `/sys/dev/block` (for Btrfs, the mount's source), and isn't `nbd` |
+| **Not the system** | The mount it is on (`statx`, `STATX_MNT_ID`) isn't `/`, nor at or under `/usr`, `/etc`, `/var`, `/boot`, `/efi`, `/opt`, `/root`, `/tmp`, `/proc`, `/sys`, `/dev`, `/run` (but `/run/media/<user>`), nor `/home` or a folder of it that isn't the person's |
+| **Not the home, nor around it** | Going up from it with `..` inside its own file system, by device and inode, the home isn't met; nor is it met going up from the home. The home by another name would be copied twice. `backup.sourceHasHome`. **A disk mounted in a folder of the home** (`~/Data`) is another file system, which the home's walk never enters: it is an outside source, though its path is in the home |
+| **Not an open safe's inside** | `safelist_dev(st_dev)` |
+| **Not a backup** | No folder above it is called `LordOS-Backups`, and the walk goes into none with that name |
+
+3. **The engine walks from the descriptor**, as `/proc/self/fd/<n>`, so what was checked is what is read. It stays in that file system, as
+   in the home. Below it, the walk is the one of today: names and `O_NOFOLLOW`. The descriptor is closed at the end of the run: while it is
+   open, the disk can't be ejected, and Files says that Backups has it.
+
+**A destination on such a disk** goes through the same table. `LordOS-Backups` and the job's folder are made with `mkdirat` (0700) and
+opened again with `O_NOFOLLOW | O_DIRECTORY`; one that isn't the person's, or that others may write in, is refused, `backup.destNotYours`.
+The engine gets `/proc/self/fd/<n>/<job's folder>`. **Backups makes nothing else on that disk,** and nothing else in LordOS gets more access
+to it: `fsops_allowed`, `lord.fs` and the restore's targets stay as they are.
+
+If the disk isn't there, its empty folder is on the system's disk: the `uuid` says so, and nothing is written.
+
+The checks are of a program that runs as the person, about their own folders. They keep Backups out of places by mistake and out of what
+others prepare; they don't stop another program of the same person, which could read all of it anyway.
+
+### 17.4 One that isn't there, or is empty
+
+| | |
+|---|---|
+| **Away** (no disk with that `uuid`, or `sub` isn't in it) | The rest of the job is copied. That place's last copy is **carried over** by hard links, as a running machine's disks are today, so that the newest backup has it all; the status says since when it is. Where the destination has no hard links (exFAT, FAT), it is left out of that backup instead of being copied again, and that is said |
+| **Every source is away** | No backup is made: state `nosource`, and it is asked again every 5 minutes, as for a destination |
+| **Empty, and its last copy wasn't** | As away, and *Needs you*: "Code is empty. Has it moved?", with **Take it out of the job**, **Choose where it is now** (a new `n`) and **It's right: copy it empty** |
+| **Refused** by 17.3 now, though it was chosen (another owner, a network mount in its place) | As away, with the reason |
+
+"It's right" is `"empty": true` in that source, which lord-server takes off when there is something in it again. Taken out of a job, a place
+stays in the backups that have it.
+
+### 17.5 Choosing one
+
+- **For a source:** the `FilePicker` of today with `computer`, several at once, folders and files, `cloud={false}`, `finalPick`. It only
+  lists, with `lord.fs`, what `lord.fs` already lets the person see (`fsops_readable`). To look at: whether *Locations* should name the
+  disks the system opens, or they are reached through *This computer*.
+- **For a destination:** the list of the sheet gets those disks too, when they are the person's; "Another folder…" opens the same picker.
+  Under it: "LordOS only makes a LordOS-Backups folder there".
+- **Each pick is checked at once**, with `configure`'s answer in `choices` as in 16.5 (`{ "job", "path", "source": true, … }`), and refused
+  with the reason in words: "It's a network folder", "It isn't yours", "It has your home folder inside".
+- **The physical disk** of each source and destination is compared as in 3.3, now for every pair.
+
+### 17.6 The threads
+
+| | |
+|---|---|
+| **A worker** | One thread, for one destination and one thing: a backup, a restore or a delete. It is started when there is something to do and ends when it is done. nice 19 and idle I/O, all of them |
+| **How many** | **Three at most**, whatever they do. The looks and the check of encrypted backups are the short threads of today and don't count |
+| **Who chooses** | A pure function, `bkw_next` (17.7), called with `mu` held each time something changes. There isn't a thread that waits for the others |
+| **In turns** | Each destination has a *group*: the physical disks it is on, from sysfs through partitions, LUKS, LVM and RAID; for an account, the account. **Two with a disk in common never work at once**, also two partitions of one. When the disks can't be told, the group is "unknown", and only one of those works at a time |
+| **Order** | A restore, a delete, what was asked for, what is due, as in 16.4, skipping whoever's group is busy |
+| **The source's disk** | Isn't in the group: two backups may read the home at once, at idle priority |
+
+| When | Then |
+|---|---|
+| **Stop** | That worker's own flag. The rest don't notice. The window says *Stopping…* until it ends: at the next file or the next 8 MB |
+| **Restore, and its group is copying** | That backup steps aside (16.4) and goes on afterwards |
+| **Restore, and the three are busy with others** | The one that started last steps aside. A restore never waits for a backup |
+| **Pause, battery** | Each worker waits by itself in its `checkpoint`. A paused one keeps its place and its group; one asked for in another destination still goes |
+| **A disk that doesn't answer** | Its worker stays, *silent* after a minute, with its group. The other two go on. If three are like that, the page says that Backups waits for those disks; a fourth isn't started |
+| **A destination is removed while it works** | It is asked to stop, and leaves the settings at once. What the thread uses is its own copy or is freed when it ends, so a disk that never answers holds memory and nothing else |
+| **The same machine or safe read by two** | A machine's lock is taken shared, so both can. A safe is asked about by each |
+
+What each worker has of its own, and today is one for the file: `BkRun`, the copy of the key, the stop flag, the file it is on, the time of
+the last notice and of the last look at the battery. In the engine, besides what 16.5 says, **`bk_prune` has three static tables** that go
+to the heap.
+
+`status()` gets `"running": [ … ]`, each one as `now`, which stays and is the first of them.
+
+### 17.7 The contract
+
+```c
+/* backup/place.h: no thread, no JavaScript. Reads disks and /sys: never on the main thread */
+typedef struct { int n, empty, file; char path[PATH_MAX], uuid[64], sub[PATH_MAX]; } BkpPlace;
+typedef struct { int fd; dev_t dev; char real[PATH_MAX]; } BkpOpen;         /* fd: O_PATH; the caller closes it */
+enum { BKP_OK, BKP_AWAY, BKP_REFUSED };
+int  bkp_choose(const char *path, int dest, BkpPlace *out, char *err, size_t en);            /* fills uuid and sub */
+int  bkp_open(const BkpPlace *p, int dest, BkpOpen *out, char *err, size_t en);
+int  bkp_dest_folder(const BkpOpen *d, const char *name, int make, char *err, size_t en);    /* LordOS-Backups/<name>: a descriptor, or -1 */
+int  bkp_group(dev_t dev, BkGroup *out);                                                     /* the physical disks; 1: unknown */
+extern const char *bkp_sys, *bkp_mounts, *bkp_uuids;                                         /* the tests' own */
+
+/* backup/engine.h, in BkRun */
+    const struct BkSrc { int n, fd, carry; dev_t dev; const char *file; } *srcs;             /* outside sources; carry: only the last copy */
+    int nsrcs, no_home;                                                                      /* no_home: nothing of the home in this job */
+    struct { int n, state; time_t copied; } places[64];                                      /* output: copied, carried, left out */
+int  bk_restore_place(const char *machine, const char *id, int n, const char *sub, const char *base, int replace, const char *suffix, BkRestore *out);
+
+/* backup/workers.h: pure */
+typedef struct { int kind, dest, asked, busy; time_t due; const BkGroup *g; } BkwItem;
+int  bkw_next(const BkwItem *v, int n, int limit, int *aside);              /* the one to start, or -1; aside: the one that steps aside for it, or -1 */
+```
+
+**Restoring** `.lordos-places/<n>/…` with no folder given goes to that place, if `bkp_open` says that it is there **and** `fsops_allowed`
+lets the person's apps write in it: on a disk opened from Files. Otherwise `backup.placeAway`, and the window asks for a folder; there it
+goes as `<name>/…`, without `.lordos-places`. Restoring everything restores the home and each place it can, and names the others in
+`failed`. An `n` this computer's settings don't have is always asked about.
+
+**New codes:** `backup.diskNoId`, `backup.sourceHasHome`, `backup.sourceNotYours`, `backup.sourceNotLocal`, `backup.sourceSystem`,
+`backup.sourceInSafe`, `backup.sourceIsBackup`, `backup.destNotYours`, `backup.placeAway`; `sourceOutside` stays for what comes from the
+command. **New state:** `nosource`.
+
+### 17.8 Who builds what
+
+| | Files | When | Its tests |
+|---|---|---|---|
+| **G. Places** | new `backup/place.c`, `place.h`, `tests/backup_place_test.c`, `mk/backupplace.mk` | At once: it needs nobody | Each row of 17.3, with made-up `/sys`, mounts and uuids, and in a user and mount namespace with real ones (tmpfs as another file system, binds, a link put in the way between choosing and opening, a mount put over it, the disk gone and its folder left). Home by a bind mount. `fuseblk` against `fuse.sshfs`. Groups: two partitions, LUKS on LVM, RAID with two disks, Btrfs with two, a loop file |
+| **H. Engine** | `backup/engine.c`, `engine.h`, `tests/backup_test.c`; new `tests/backup_places_test.c` | After A is merged | Two sources with the same names inside; a file; an `n` that changed; carrying over, twice in a row and then back: 0 copied of what didn't change; on a destination without links; restoring to its place, to a folder, and all. A `places.json` that points somewhere else changes nothing. ThreadSanitizer with three runs at once, `bk_prune` included |
+| **I. Workers** | `backup/backup.c`, `backup.h`, `js_backup.c`; new `backup/workers.c`, `workers.h`, `tests/backup_workers_test.c` | `workers.*` at once; the rest after C | `bkw_next` with every mix of 6 destinations: never more than three, never a group twice, nobody waits for ever. The disk of `backup_disk_test` that goes silent in the middle, with two more: those end on time. Remove, stop, lock and restore at each point where `mu` is let go, with three working. Today's suites |
+| **J. Settings** | `backup/jobs.c`, `jobs.h`, `tests/backup_jobs_test.c` | After B | The objects in `sources`, `places` never going down, ids filled in by lord-server and not by the window; `backup.json` with a destination outside of `/media` |
+| **K. The window** | `apps/backup/*`, `sdk/backupjobsmodel.js` and their tests | After D and E | The picker, each refusal in words, *Needs you* for an empty place, several running at once in the list and in the menu bar item, *Stopping…* |
+
+G and `workers.*` can start today. `Makefile`'s `BACKUP_SRC` gets `place.c` and `workers.c` from I.
+
+### 17.9 It is done when
+
+1. On a VM: a job with the home, a folder on a USB disk and one on a disk of `/etc/fstab`, to three disks, one of them that one. For a day:
+   each disk pulled out and put back, also under another name; the `/etc/fstab` one not mounted at start; one that hangs in the middle. The
+   others finish when they should, nothing is written on the system's disk, and every backup restores equal to what there was, or says what
+   it carried.
+2. On that disk of `/etc/fstab`, a list of all files before and after shows only `LordOS-Backups` as new.
+3. `lord.fs`, an isolated app and `lordos-backup` still can't write there, with a test for each.
+4. The desktop's thread waits no more than with one worker, and Files can eject a source's disk a moment after *Stop*.
+5. A security review of G, H and I.

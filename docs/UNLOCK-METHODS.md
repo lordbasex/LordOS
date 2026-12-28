@@ -80,8 +80,9 @@ What the sheet never has: a default that is weaker than what there was, a way to
 | Both | the password first, then the key. The password isn't tried alone, so a wrong one is only known after the touch: "The password isn't right (your key is)" |
 | Any | "Use the recovery key…" |
 
-LordOS can tell a key that isn't one of these before asking for a touch, because the key doesn't know the credential (Known:
-`FIDO_ERR_NO_CREDENTIAL`). So "this isn't one of your keys" and "the password isn't right" are never confused.
+A key that isn't one of these answers that it doesn't know the credential (Known: `FIDO_ERR_NO_CREDENTIAL`; some keys may want the touch
+first. To test), and a wrong password only fails after the right key has answered. So "this isn't one of your keys" and "the password isn't
+right" are never confused.
 
 ### 4.3 For what already exists
 
