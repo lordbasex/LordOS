@@ -150,10 +150,10 @@
     "message": "O LordOS pergunta o que fazer com ela."
   },
   "pairFirst": {
-    "message": "Este navegador ainda não está permitido. Faz-se uma única vez, com um código que o LordOS mostra."
+    "message": "Este navegador ainda não está vinculado. Faz-se uma única vez, com um código que o LordOS mostra."
   },
   "pairButton": {
-    "message": "Permitir este navegador…"
+    "message": "Vincular este navegador…"
   },
   "goOn": {
     "message": "Continuar…"
@@ -180,7 +180,7 @@
     "message": "Pedidos demais em pouco tempo. Tente de novo em alguns minutos."
   },
   "pairTitle": {
-    "message": "Permitir que este navegador use Senhas"
+    "message": "Vincule este navegador ao LordOS"
   },
   "pairBody": {
     "message": "O LordOS vai mostrar um código de seis números na própria janela. Escreva-o aqui."

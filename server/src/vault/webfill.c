@@ -697,6 +697,14 @@ static int page_verb(Chan *c, uint32_t id, const char *op, const Vj *j) {
     }
     if (!strcmp(op, "web-forget")) {
         vj_getsbuf(j, 0, "origin", o, sizeof o);
+        /* id: what one browser may have there; without it, the address is forgotten altogether */
+        if (vj_get(j, 0, "id") >= 0) {
+            if (!(b = by_id(j))) { reply_err(c, id, "not-found"); return 1; }
+            drop_allowed(b->id, o);
+            reply_ok(c, id);
+            vault_event("browsers", V_MAIN);
+            return 1;
+        }
         int i = is_never(o);
         drop_allowed(NULL, o);
         if (i) memmove(S.never[i - 1], S.never[--S.nn], WEB_ORIGIN);

@@ -1010,6 +1010,10 @@ EOF
     # the field has the keys back for the person's own Ctrl+V
     if have node && [ -d ../node_modules/esbuild ]; then run "panel-secret-scene (sdk/emoji.jsx, sdk/clipboard.js over sdk/passwordfield.jsx)" node tests/textfield_menu_test.mjs panel_secret_scene.mjs
     else skip "panel-secret-scene" "node and node_modules (npm install)"; fi
+    # LordOS's questions for a browser that asks for a login (docs/PASSWORDS-BROWSER.md)
+    if have node; then run "webpw-model-test (sdk/webpwmodel.js: what a page says, on one line)" node tests/webpw_model_test.mjs; fi
+    if have node && [ -d ../node_modules/esbuild ]; then run "webpw-prompt-scene (sdk/webpwprompt.jsx: allow a browser, which login, save it)" node tests/textfield_menu_test.mjs webpw_prompt_scene.mjs
+    else skip "webpw-prompt-scene" "node and node_modules (npm install)"; fi
     # the password fields typed outside JavaScript (docs/TEXT-INPUT-SECRET.md): Users, the keyring's prompt, Backups
     if have node && [ -d ../node_modules/esbuild ]; then run "secret-fields-scene (sdk/passwordfield.jsx, apps/settings/Users.jsx, sdk/vault.js KeyringPrompt, apps/backup)" node tests/textfield_menu_test.mjs secret_fields_scene.mjs
     else skip "secret-fields-scene" "node and npm install"; fi

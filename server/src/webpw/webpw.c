@@ -259,7 +259,7 @@ int webpw_reply(uint32_t id, char *rep, size_t len) {
         if (!wg_take(&G, WG_PROMPT, now)) { fail(p, "too-many"); break; }
         char *j = sheet_json(save ? "save" : "pick", p, save ? "ou" : "ow", "", a);
         if (!j) { fail(p, "failed"); break; }
-        open_sheet(save ? Q_SAVE : Q_PICK, p, j, save ? has(a, ",\"status\":\"same\"}") : has(a, ",\"logins\":[]"));
+        open_sheet(save ? Q_SAVE : Q_PICK, p, j, save ? has(a, ",\"status\":\"same\"}") : has(a, ",\"logins\":[]") || (!strcmp(p->r->what, "code") && !has(a, "\"code\":true")));
         break;
     }
     case A_FILL: drop(p); break;                /* lord-vault answered the browser */

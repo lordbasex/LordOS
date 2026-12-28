@@ -268,6 +268,12 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
   yes('the permission sheets are never: Flatpak folders, Mail\'s file pick, a style\'s trust, a machine\'s recovery key',
     (readFileSync(`${root}sdk/flatpakfolders.jsx`, 'utf8').match(/handsDeny="never"/g) || []).length === 3 && !/handsDeny: true/.test(readFileSync(`${root}sdk/mailpick.jsx`, 'utf8')) &&
     /ConfirmDialog cautious handsDeny="never"/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')) && /<DenyView handsDeny="never"/.test(readFileSync(`${root}apps/machines/vmkey.jsx`, 'utf8')));
+  {
+    const wp = readFileSync(`${root}sdk/webpwprompt.jsx`, 'utf8');
+    yes('a browser\'s questions (Passwords) are never, protected, and answered natively by the person only', (wp.match(/handsDeny: 'never'/g) || []).length >= 4 && !/handsDeny: true/.test(wp) &&
+      (wp.match(/protected: true/g) || []).length === 2 && /"webpw\.answer"/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
+      /js_androidstore_person_now\(\)/.test(readFileSync(`${root}server/src/ui/js_webpw.c`, 'utf8')));
+  }
   yes('the runtime passes never to the engine', /v === 'person' \|\| v === 'never' \? v : !!v/.test(readFileSync(`${root}runtime/index.js`, 'utf8')));
   yes('the levels and the approval\'s answer are the person\'s natives', /"hands\.approve", "hands\.log"/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
     // (step 3) the levels are the grant's: no native sets them, a change is asked for by the person only (by name and in

@@ -24,7 +24,8 @@
 //                 «keep this display?», the file chooser
 //   agent         Hands' banner, "Claude / Alma is using your computer" with Stop (sdk/hands.jsx, docs/HANDS.md): part of
 //                 the system band (100 and above), which an AI agent never reads, clicks or sees, and no theme reaches; it
-//                 doesn't take the keyboard
+//                 doesn't take the keyboard. Passwords' code for a browser is here for that (sdk/webpwprompt.jsx): the
+//                 person types it in the browser
 //   input         the input method's candidate window and the on-screen keyboard (they serve the field below)
 //   capture       Screenshots' area selection (❖⇧4): a still of the whole screen, so it covers every
 //                 layer, sheets and prompts included, and the selection works whatever is open

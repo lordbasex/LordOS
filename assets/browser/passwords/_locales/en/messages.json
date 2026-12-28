@@ -150,10 +150,10 @@
     "message": "LordOS asks what to do with it."
   },
   "pairFirst": {
-    "message": "This browser isn't allowed yet. It is done once, with a code that LordOS shows."
+    "message": "This browser isn't linked yet. It is done once, with a code that LordOS shows."
   },
   "pairButton": {
-    "message": "Allow This Browser…"
+    "message": "Link This Browser…"
   },
   "goOn": {
     "message": "Continue…"
@@ -180,7 +180,7 @@
     "message": "Too many requests in a short time. Try again in a few minutes."
   },
   "pairTitle": {
-    "message": "Allow this browser to use Passwords"
+    "message": "Link this browser with LordOS"
   },
   "pairBody": {
     "message": "LordOS will show a code of six numbers in its own window. Write it here."
