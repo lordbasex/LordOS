@@ -1,0 +1,18 @@
+# Where every file of lordos-mac-audio12 that is not LordOS's comes from. tools/iso/mkdeb-mac-audio12.sh checks the
+# SHA-256 of each one before it builds the package (drivers/mac/mkdeb-common.sh, mac_sources).
+#
+# Shih-Yuan Lee's series for the MacBook8,1, version 6 of 2026-12-18, patch 1 of 2, GPL-2.0-or-later like the kernel file
+# it changes (sound/hda/codecs/cirrus/cs420x.c). Not merged in the kernel on 2026-12-28.
+#   https://lore.kernel.org/linux-sound/20261218151231.8617-2-fourdollars@debian.org/
+#   fetched from nntp.lore.kernel.org; the headers kept are From, Subject, Date and Message-Id, the rest is as sent.
+#   SHA-256 of the message's body alone (sed '1,/^$/d'): f6cc42a8cc8072a794f145536ba31c03f95a379e4d55c8c419d31cc2beb9debc
+# It is not compiled: cs4208-mac.c takes from it the pin table, the MacBook8,1's coefficients, the converter's setup, the
+# channel count and the headphone check, and says where. Patch 2 (headset microphone) is not used: three medium remarks
+# of the list's automatic review are open (<sashiko-outbox-278027@kernel.org>).
+d509c9cedd94fb1586f137e4a44b5a97b41b890a1a1b80a49c1c39a82d876a19  upstream/0001-ALSA-hda-cs420x-Add-CS4208-TDM-speaker-fixup-for-MacBook8-1.patch
+#
+# Debian linux 7.3.8-1~bpo13+1, sound/hda/codecs/cirrus/cs420x.c (Takashi Iwai, GPL-2.0-or-later): cs_parse_auto_config(),
+# cs4208_fix_amp_caps() and the shape of the driver. SHA-256 of the file they were taken from, which is not here:
+#   6f0d3e1bd1117d3443ffbc8de31cd92c3295f0cff0a035f1691f74f937bb51be
+#
+# The kernel's private headers and COPYING are those of ../audio (its SOURCES has them).
