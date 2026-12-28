@@ -5,11 +5,13 @@
 const copy = (x) => JSON.parse(JSON.stringify(x));
 export const FIXTURE_NOW = 1798496460;
 const TIMES = new Set(['next', 'lastOk', 'seen', 'oldest', 'when', 'copied_at']);
+const FOLDER = /^[A-Za-z0-9_-]+(~[0-9a-f]{8})?$/;
 
 // every time of a status moved so that the fixture's "now" is now
 export function shifted(st, by) {
   const walk = (o) => { if (Array.isArray(o)) return o.map(walk); if (!o || typeof o !== 'object') return o; const r = {}; for (const [k, v] of Object.entries(o)) r[k] = TIMES.has(k) && typeof v === 'number' && v > 1e9 ? v + by : walk(v); return r; };
   const r = walk(st);
+  for (const f of r.found || []) if (f.last > 1e9) f.last += by;
   for (const l of [r.last, ...(r.jobs || []).flatMap((j) => j.dests.map((d) => d.last))]) if (l?.safesOpen) l.safesOpen = l.safesOpen.map((s) => ({ ...s, copied: s.copied > 1e9 ? s.copied + by : s.copied }));
   return r;
 }
@@ -36,6 +38,7 @@ export function wireCheck(c) {
       id(d);
       if (typeof d.encrypt !== 'boolean' || !('include' in d)) no('badConfig');
       if (typeof d.path !== 'string' || d.path[0] !== '/' || !relOk(d.path.slice(1))) no('badDest');
+      if ('folder' in d && !(typeof d.folder === 'string' && FOLDER.test(d.folder))) no('badConfig');
       if (!['hourly', 'daily', 'weekly', 'manual'].includes(d.interval) || !('at' in d) || (d.at !== null && (!['daily', 'weekly'].includes(d.interval) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.at)))) no('badSchedule');
       if (d.include === null) continue;
       if (!Array.isArray(d.include) || (!d.include.length && !d.id)) no('badConfig');
@@ -48,7 +51,7 @@ export function wireCheck(c) {
 export function makeBackup(cases, name, { push = () => {}, now = FIXTURE_NOW, files = {} } = {}) {
   const calls = [];
   const by = Math.round(now) - FIXTURE_NOW;
-  let cfg, st, n = 0;
+  let cfg, st, undo, n = 0;
   const load = (k) => { cfg = copy(cases[k].config); st = shifted(cases[k].status, by); };
   load(name);
   const dest = (at) => {
@@ -57,6 +60,8 @@ export function makeBackup(cases, name, { push = () => {}, now = FIXTURE_NOW, fi
     if (!d) throw new Error('backup.noSuchJob');
     return d;
   };
+  // a destination that goes on with other backups of its disk has them; the ones it leaves are others' now
+  const has = (d) => { const f = (st.found || []).find((x) => x.dest === d.id && x.folder === d.folder); return f ? { ...fresh(d), count: f.count, lastOk: f.last, oldest: f.last - 86400 * f.count, encrypted: f.encrypted, locked: f.encrypted } : fresh(d); };
   const known = (at) => { if (!at?.all) dest(at); };
   const id = () => (0xe0000000 + ++n).toString(16);
   const fresh = (d) => ({ id: d.id, state: 'idle', why: '', available: true, checking: false, free: 5e11, total: 1e12, encrypted: false, locked: false, unreadable: false, sameDisk: false,
@@ -84,10 +89,12 @@ export function makeBackup(cases, name, { push = () => {}, now = FIXTURE_NOW, fi
         if (new Set(j.dests.map((d) => d.path)).size !== j.dests.length) throw new Error('backup.destTwice');
         j.id = j.id || id();
         for (const s of j.sources) if (!was || !was.sources.includes(s)) choices.push({ job: j.id, path: s, source: true, pending: true, ok: false, error: '' });
-        for (const d of j.dests) { const w = was?.dests.find((x) => x.id === d.id); d.id = d.id || id(); if (!w || w.path !== d.path) { d.pending = true; choices.push({ job: j.id, path: d.path, source: false, pending: true, ok: false, error: '' }); } }
+        for (const d of j.dests) { const w = was?.dests.find((x) => x.id === d.id); d.id = d.id || id(); if (!w || w.path !== d.path || w.folder !== d.folder) { d.pending = true; choices.push({ job: j.id, path: d.path, source: false, pending: true, ok: false, error: '' }); } }
       }
+      undo = copy(old);
+      const was_ = (i) => old.jobs.flatMap((j) => j.dests).find((x) => x.id === i);
       cfg = { ...copy(c), version: 1, rev: old.rev + 1, off: old.off };
-      st = { ...st, rev: cfg.rev, choices, jobs: cfg.jobs.map((j) => ({ id: j.id, dests: j.dests.map((d) => st.jobs.flatMap((x) => x.dests).find((x) => x.id === d.id) || { ...fresh(d), checking: true, available: null }) })) };
+      st = { ...st, rev: cfg.rev, choices, jobs: cfg.jobs.map((j) => ({ id: j.id, dests: j.dests.map((d) => st.jobs.flatMap((x) => x.dests).find((x) => x.id === d.id) || { ...fresh(d), checking: true, available: null }).map((x, i) => (j.dests[i].pending && was_(x.id)?.folder !== j.dests[i].folder ? { ...x, checking: true } : x)) })) };
     },
     runNow: (at) => { calls.push(['runNow', at]); known(at); },
     pause: (on, at) => { calls.push(['pause', on, at]); if (at) known(at); },
@@ -110,8 +117,9 @@ export function makeBackup(cases, name, { push = () => {}, now = FIXTURE_NOW, fi
     answer: (refuse = () => '') => {
       const ch = st.choices.map((c) => { const e = c.pending ? refuse(c.path) : c.error; return c.pending ? { ...c, pending: false, ok: !e, error: e } : c; });
       const gone = (j, p, source) => ch.some((c) => c.job === j && c.path === p && c.source === source && !c.ok);
-      cfg = { ...cfg, jobs: cfg.jobs.map((j) => ({ ...j, sources: j.sources.filter((s) => !gone(j.id, s, true)), dests: j.dests.filter((d) => !gone(j.id, d.path, false)).map(({ pending, ...d }) => d) })).filter((j) => j.sources.length) };
-      st = { ...st, choices: ch, jobs: cfg.jobs.map((j) => ({ id: j.id, dests: j.dests.map((d) => { const x = st.jobs.flatMap((y) => y.dests).find((y) => y.id === d.id); return x.checking && ch.some((c) => c.path === d.path) ? fresh(d) : x; }) })) };
+      cfg = { ...cfg, jobs: cfg.jobs.map((j) => ({ ...j, sources: j.sources.filter((s) => !gone(j.id, s, true)), dests: j.dests.map((d) => (gone(j.id, d.path, false) && undo?.jobs.flatMap((x) => x.dests).find((x) => x.id === d.id && x.path === d.path)) || d).filter((d) => !d.pending || !gone(j.id, d.path, false)).map(({ pending, ...d }) => d) })).filter((j) => j.sources.length) };
+      st = { ...st, choices: ch, jobs: cfg.jobs.map((j) => ({ id: j.id, dests: j.dests.map((d) => { const x = st.jobs.flatMap((y) => y.dests).find((y) => y.id === d.id); return x.checking && ch.some((c) => c.path === d.path) ? has(d) : x; }) })) };
+      st.found = (st.found || []).filter((f) => !cfg.jobs.some((j) => j.dests.some((d) => d.folder === f.folder)));
       push(copy(st));
     },
     set: (destId, patch) => { st = { ...st, jobs: st.jobs.map((j) => ({ ...j, dests: j.dests.map((d) => (d.id === destId ? { ...d, ...patch } : d)) })) }; push(copy(st)); },

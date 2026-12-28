@@ -5,7 +5,7 @@ import {
   backup, wm, t as tr, formatNumber, formatBytes, direction, clickSelect, NO_SELECTION, typeScale, spacing,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { statusOf, restoreTarget, baseName, wrongIn, needsSetup, MAX_RESTORE } from './model.js';
+import { statusOf, restoreTarget, baseName, wrongIn, needsSetup, asksPlain, foundAt, MAX_RESTORE } from './model.js';
 import { Row, Label, Note, Problem, RED, FolderGlyph, FileGlyph, when, cap, apart, errText, thrown, count, jobName, destName } from './parts.jsx';
 
 const join = (rel, n) => (rel ? `${rel}/${n}` : n);
@@ -41,7 +41,7 @@ export function Restore({ st, cfg, vols, home, width, job, onChoose, onSheet, on
   return (
     <View style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: small ? 14 : 22, paddingVertical: 10, gap: small ? 8 : 26, flexDirection: small ? 'column' : 'row' }}>{picks}<Hairline edge="bottom" /></View>
-      {dest ? <Files key={`${job.id}|${dest.id}`} st={st} job={job} c={dest} vols={vols} home={home} onSheet={onSheet} onAsk={onAsk} icon={icon} />
+      {dest ? <Files key={`${job.id}|${dest.id}|${dest.folder || ''}`} st={st} job={job} c={dest} vols={vols} home={home} onSheet={onSheet} onAsk={onAsk} icon={icon} />
         : <EmptyState icon={icon} title={tr('backup.emptyTitle')} hint={tr('backup.risk.none')} />}
     </View>
   );
@@ -102,9 +102,11 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, icon }) {
   const narrow = room < 700, tight = room < 860;      // tight: Restore Everything and Delete go to a menu, so the option's words are whole
   // a small window: the list of backups hides behind a button and opens over the files
   const side = useSidebar(640, 'backup');
+  const see = foundAt(st, c.id).length && !c.pending ? <Button small final={false} label={tr('backup.found.see')} onClick={() => onSheet({ kind: 'found', job: job.id, dest: c.id })} /> : null;
   if (!list.length) {
     // "No backups" only when the disk is there and has said so
     const gone = d?.checking ? 'backup.checking' : d && d.available === false ? 'backup.destMissing' : '';
+    if (!gone && see) return <EmptyState icon={icon} title={tr('backup.found.title', { name: apart(destName(c.path, vols, home)) })} hint={tr('backup.found.note')} action={see} />;
     return <EmptyState icon={icon} title={tr(gone || 'backup.emptyTitle')} hint={gone ? '' : tr('backup.restore.empty')} />;
   }
   const whenSel = when(snaps.find((s) => s.id === sel)?.time);
@@ -150,6 +152,7 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, icon }) {
           </Row>
           {d?.checking || d?.available === false ? <Note tone={d.checking ? 'busy' : 'warn'}>{tr(d.checking ? 'backup.checking' : 'backup.destMissing')}</Note> : null}
           {d?.unreadable ? <Note tone="bad">{errText('backup.encUnreadable')}</Note>
+            : asksPlain(c, d) ? <Note tone="warn" action={<Button small final={false} label={tr('backup.change')} onClick={() => onSheet({ kind: 'protect', job: job.id, dest: c.id })} />}>{tr('backup.protect.at.plainAsked')}</Note>
             : locked ? <Note tone="warn" action={<Button small final={false} label={tr('backup.card.unlock')} onClick={() => onSheet({ kind: 'protect', job: job.id, dest: c.id })} />}>{tr('backup.restore.locked')}</Note> : null}
           {c.include ? <Note>{full ? tr('backup.restore.some', { name: apart(destName(c.path, vols, home)), other: apart(destName(full.path, vols, home)) }) : tr('backup.restore.partial', { name: apart(destName(c.path, vols, home)) })}</Note> : null}
           <View style={{ flex: 1, minHeight: 0, borderRadius: th.groupRadius, overflow: 'hidden', border: line, marginBottom: 12 }}>

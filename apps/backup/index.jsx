@@ -1,7 +1,7 @@
 // Backups — jobs that copy what the person chose of the home folder to one or more disks, like Time Machine for several
 // things at once (docs/BACKUP-JOBS.md, docs/SYSTEM.md). The engine lives in lord-server (lord.backup): a lowest-priority
 // thread that copies only what changed and hard-links the rest. This window has three pages: the jobs (jobs.jsx, with the
-// sheets jobsheet.jsx, destsheet.jsx and protect.jsx), restoring (restore.jsx) and what is common to all (settings.jsx).
+// sheets jobsheet.jsx, destsheet.jsx, protect.jsx and foundsheet.jsx), restoring (restore.jsx) and what is common to all (settings.jsx).
 import {
   View, Segmented, Button, useBackup, backup, wm, t as tr, Hairline, spacing, EmptyState, ConfirmDialog, FilePicker, cloudModel,
   SkinRegion, useSkinned, commandBar, pickCommand,
@@ -15,6 +15,7 @@ import { Settings } from './settings.jsx';
 import { JobSheet, RenameSheet } from './jobsheet.jsx';
 import { DestSheet } from './destsheet.jsx';
 import { ProtectSheet } from './protect.jsx';
+import { FoundSheet } from './foundsheet.jsx';
 
 // ---- icon: a clock with a returning arrow (drawn with View) ----
 export function Icon({ size }) {
@@ -101,7 +102,7 @@ export default function Backup() {
   const [tab, setTab] = useState('jobs');
   const [chosen, setChosen] = useState('');
   const job = jobOf(cfg, chosen) || cfg?.jobs?.[0] || null;
-  // the sheet that is open: { kind: 'job' | 'rename' | 'dest' | 'protect', job, dest, … }; what asks before removing; and
+  // the sheet that is open: { kind: 'job' | 'rename' | 'dest' | 'protect' | 'found', job, dest, … }; what asks before removing; and
   // the system's file dialog over both: { title, start, files, multiple, onPick }
   const [sheet, setSheet] = useState(null);
   // of a job or a destination that somebody else has removed meanwhile, it closes
@@ -154,6 +155,7 @@ export default function Backup() {
       {sheet?.kind === 'rename' ? <RenameSheet {...shared} {...sheet} onDone={close} onCancel={close} /> : null}
       {sheet?.kind === 'dest' ? <DestSheet {...shared} {...sheet} covered={!!picker || !!ask} onAsk={setAsk} onBack={(draft) => setSheet({ kind: 'job', draft })}
         onDone={(id) => { if (id) { setChosen(id); setTab('jobs'); } close(); }} onCancel={close} /> : null}
+      {sheet?.kind === 'found' ? <FoundSheet {...shared} {...sheet} onDone={(locked) => { close(); if (locked) setSheet({ kind: 'protect', job: sheet.job, dest: sheet.dest }); }} onCancel={close} /> : null}
       {sheet?.kind === 'protect' ? <ProtectSheet {...shared} {...sheet} onDone={close} /> : null}
       {ask ? (
         <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 65 }}>

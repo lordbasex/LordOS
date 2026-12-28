@@ -346,6 +346,7 @@ export function useSave(st, find = null) {
     if (!r.errors.length) { end(w.job, backup.config({ jobs: true })); return; }
     done.current = null;
     setWait(null);
+    if (find) opened.current = find(backup.config({ jobs: true })) ?? null;       // refused: it is what it was, not what was sent
     setError(r.errors.map((e) => tr('backup.refused', { name: apart(e.source ? relName(e.path) : baseName(e.path)), error: errText(e.error) })).join('\n'));
   };
   const save = (change, { job: id = '', asked = [], onMade, onDone } = {}) => {

@@ -154,6 +154,17 @@ export function destView(c, d, st, now) {
 // that has nothing to open.)
 export const needsSetup = (c, d) => !!(c && c.encrypt && d && (!d.encrypted || d.unlock?.error === 'backup.notEncrypted'));
 
+// …and there are backups without one there, so none can be set: nothing is copied nor restored until the person says which
+export const asksPlain = (c, d) => !!(c && c.encrypt && d && !d.encrypted && !d.unreadable && d.count > 0);
+
+// ---- the backups on a disk that no job here makes (16.3) ----
+export const foundAt = (st, dest) => (Array.isArray(st?.found) ? st.found : []).filter((f) => f.dest === dest);
+// Are they what the person is probably looking for? A destination that has none of its own, or only of the last day, or the
+// list of jobs was just lost. (Two computers on one disk see each other's for ever: then it is only a line)
+export const foundFirst = (c, d, st, now) => !!d && !d.checking && !c?.pending && !c?.folder && foundAt(st, d.id).length > 0 && (!d.count || d.oldest > now - 86400 || st.settings === 'damaged');
+// "old-laptop-ana~9b1d22f7" → "old-laptop-ana": the computer and the person they are of
+export const folderOwner = (folder) => String(folder || '').split('~')[0];
+
 // What is said once for the whole window: { jobs, dests, running, waiting, paused (by the person), next, silent }
 export function summary(cfg, st) {
   const jobs = cfg?.jobs || [];
@@ -206,8 +217,13 @@ export function placeOf(path, vols, home) {
 const swap = (cfg, id, fn) => ({ ...cfg, jobs: cfg.jobs.map((j) => (j.id === id ? fn(j) : j)) });
 export const putJob = (cfg, id, patch) => (id ? swap(cfg, id, (j) => ({ ...j, ...patch })) : { ...cfg, jobs: [...cfg.jobs, { name: '', icon: 'folder', sources: [], exclude: [], dests: [], ...patch }] });
 export const dropJob = (cfg, id) => ({ ...cfg, jobs: cfg.jobs.filter((j) => j.id !== id) });
+// (folder: the backups on that disk it goes on with, foundAt. Of another place it says nothing; '' is its own, which isn't written)
+const placed = (d, patch) => {
+  const { folder, ...r } = { ...d, ...(patch.path !== undefined && patch.path !== d.path ? { folder: '' } : null), ...patch };
+  return folder ? { ...r, folder } : r;
+};
 export const putDest = (cfg, job, id, patch) => swap(cfg, job, (j) => ({ ...j,
-  dests: id ? j.dests.map((d) => (d.id === id ? { ...d, ...patch } : d)) : [...j.dests, { include: null, interval: 'daily', at: null, encrypt: false, ...patch }] }));
+  dests: id ? j.dests.map((d) => (d.id === id ? placed(d, patch) : d)) : [...j.dests, { include: null, interval: 'daily', at: null, encrypt: false, ...patch }] }));
 export const dropDest = (cfg, job, id) => swap(cfg, job, (j) => ({ ...j, dests: j.dests.filter((d) => d.id !== id) }));
 // What a configure made that wasn't there: { job, dest, newJob }, by the ids lord-server gave (a place that is still being
 // looked at has its id too). dest: '' when no destination of that job is new. Never by path: the path may be another's.

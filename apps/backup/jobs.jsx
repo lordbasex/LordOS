@@ -2,7 +2,7 @@
 // what is copied, where to and how it is protected (docs/BACKUP-JOBS.md section 2). What a destination says comes from
 // model.js destView.
 import { View, Text, ScrollView, Button, Dropdown, MenuButton, ProgressBar, LockGlyph, useTheme, backup, formatBytes, formatDate, formatNumber, t as tr } from '@lordos/sdk';
-import { destView, statusOf, jobRisk, openSafes, wrongFiles, needsSetup, dropJob, LIMITS } from './model.js';
+import { destView, statusOf, jobRisk, openSafes, wrongFiles, needsSetup, asksPlain, foundAt, foundFirst, dropJob, LIMITS } from './model.js';
 import {
   Row, Label, Caption, Dot, Badge, Note, Box, Item, LinkButton, Columns, JobGlyph, FolderGlyph, DriveGlyph, tint, when, cap, apart, errText, thrown, count, listOf,
   jobName, relName, destName, schedule, lineOf, nowSec,
@@ -53,7 +53,10 @@ function DestCard({ job, c, st, vols, home, onSheet, act }) {
   if (v.key === 'failed' || v.key === 'full') add('bad', errText(last?.error) || tr('backup.card.failed'));
   if (v.key === 'silent') add('bad', tr('backup.card.silent'));
   if (v.key === 'locked') add('warn', tr('backup.card.locked'));
-  if (v.key === 'setup') add('warn', tr('backup.card.setup'));
+  const plain = asksPlain(c, d), first = foundFirst(c, d, st, nowSec());
+  if (plain) add('warn', tr('backup.protect.at.plainAsked')); else if (v.key === 'setup') add('warn', tr('backup.card.setup'));
+  const see = () => onSheet({ kind: 'found', job: job.id, dest: c.id });
+  if (first) add('busy', tr('backup.found.note'), tr('backup.found.title', { name: apart(name) }), <Button small final={false} label={tr('backup.found.see')} onClick={see} />);
   if (v.key === 'away') add(v.tone === 'warn' ? 'warn' : 'busy', tr(c.interval === 'manual' || st.off ? 'backup.card.awayManual' : 'backup.card.away'));
   if (v.key === 'late') add('warn', tr('backup.card.late'));
   if (d?.sameDisk) add('warn', tr('backup.card.sameDisk'));
@@ -93,16 +96,17 @@ function DestCard({ job, c, st, vols, home, onSheet, act }) {
       {d ? <Field name={tr('backup.card.last')}>{d.lastOk ? cap(when(d.lastOk)) + (last?.ok && last.when === d.lastOk ? ` · ${tr('backup.card.new', { size: formatBytes(last.bytes) })}` : '') : tr('backup.card.noneYet')}</Field> : null}
       {d?.next > nowSec() && !going && !st.off ? <Field name={tr('backup.card.next')}>{cap(when(d.next))}</Field> : null}
       {d?.count > 0 ? <Field name={tr('backup.card.versions')}>{d.oldest ? tr('backup.card.since', { count: formatNumber(d.count, 0), when: formatDate(new Date(d.oldest * 1000), 'short') }) : formatNumber(d.count, 0)}</Field> : null}
-      <Field name={tr('backup.card.encrypted')}>{enc ? tr(needsSetup(c, d) ? 'backup.card.encSetup' : 'backup.card.encYes') : d?.checking ? tr('backup.checking') : tr('backup.card.encNo')}</Field>
-      {notes.map((n, i) => <Note key={i} tone={n.tone} title={n.title}>{n.text}</Note>)}
+      <Field name={tr('backup.card.encrypted')}>{enc && !plain ? tr(needsSetup(c, d) ? 'backup.card.encSetup' : 'backup.card.encYes') : d?.checking ? tr('backup.checking') : tr('backup.card.encNo')}</Field>
+      {notes.map((n, i) => <Note key={i} tone={n.tone} title={n.title} action={n.action}>{n.text}</Note>)}
+      {!first && !c.pending && (c.folder || foundAt(st, c.id).length) ? <Row><LinkButton label={tr('backup.found.other')} onClick={see} /></Row> : null}
       <View style={{ flex: 1 }} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 4 }}>
         <Button final={false} label={tr('backup.card.edit')} disabled={!!c.pending} onClick={() => onSheet({ kind: 'dest', job: job.id, dest: c.id })} />
         {d?.state === 'running' ? <Button final label={tr('backup.pause')} onClick={() => act(() => backup.pause(true, at))} /> : null}
         {d?.state === 'paused' && d.why !== 'battery' ? <Button final label={tr('backup.resume')} onClick={() => act(() => backup.pause(false, at))} /> : null}
         {['running', 'paused', 'waiting'].includes(d?.state) ? <Button final label={tr('backup.stop')} onClick={() => act(() => backup.cancel(at))} /> : null}
-        {v.key === 'locked' || v.key === 'setup' ? <Button final={false} label={tr(v.key === 'locked' ? 'backup.card.unlock' : 'backup.card.passphrase')} onClick={() => onSheet({ kind: 'protect', job: job.id, dest: c.id })} /> : null}
-        {['failed', 'full', 'refused', 'partial', 'late'].includes(v.key) && !d.unreadable ? <Button final label={tr('backup.card.retry')} onClick={() => act(() => backup.runNow(at))} /> : null}
+        {plain || v.key === 'locked' || v.key === 'setup' ? <Button final={false} label={tr(plain ? 'backup.change' : v.key === 'locked' ? 'backup.card.unlock' : 'backup.card.passphrase')} onClick={() => onSheet({ kind: 'protect', job: job.id, dest: c.id })} /> : null}
+        {['failed', 'full', 'refused', 'partial', 'late'].includes(v.key) && !d.unreadable && !plain ? <Button final label={tr('backup.card.retry')} onClick={() => act(() => backup.runNow(at))} /> : null}
       </View>
     </View>
   );

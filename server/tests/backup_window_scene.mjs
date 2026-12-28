@@ -222,6 +222,40 @@ b.answer((p) => (p.startsWith('/media/') ? 'backup.destUnwritable' : '')); await
 await press(E('sheet.back')); await press(E('cancel'));
 check('…Back, Cancel: that job goes, the first one as it was', JSON.stringify(b.cfg.jobs) === was, JSON.stringify(b.cfg.jobs));
 
+// ---- backups on the disk that no job here makes ----
+const inCard = (k, o = {}) => shown(Object.entries(o).reduce((x, [n, v]) => x.replace(`{${n}}`, v), E(k)));
+await load('damaged');
+check('the list of jobs was lost: the backups that are there are told', inCard('found.title', { name: 'Backup' }) && inCard('found.note'));
+await press(E('found.see'));
+check('…which, by the name of their job, or by the computer', shown('Work') && shown('old-laptop-ana') && all().some((x) => /^lordos-ana · 31 backups · the last one /.test(x)), all().slice(-24).join(' | '));
+n = b.calls.length;
+await press(E('found.use')); check('nothing chosen: nothing sent', b.calls.length === n);
+await press('old-laptop-ana'); check('without a passphrase: who could have changed them', shown(E('found.open')) && shown(E('found.adds')));
+await press('Work'); check('with one: that it is needed', shown(E('found.enc')) && !shown(E('found.open')));
+await press(E('found.use'));
+check('Go On With Them: that destination, only its folder', b.calls.length === n + 1 && b.last('configure')[1].jobs[0].dests[0].folder === 'lordos-ana~9b1d22f7' && b.last('configure')[1].jobs[0].dests[0].path === FIRST, JSON.stringify(b.last('configure')[1].jobs[0].dests));
+b.answer(() => 'backup.folderGone'); await flush();
+check('…gone meanwhile: said, the sheet stays, nothing changed', all().some((x) => x.includes(errorsEn['backup.folderGone'])) && shown(E('found.use')) && !b.cfg.jobs[0].dests[0].folder, all().slice(-6).join(' | '));
+await press(E('found.use')); b.answer(); await flush();
+check('…taken: their passphrase is asked for', !shown(E('found.use')) && shown(E('protect.at.locked')) && b.cfg.jobs[0].dests[0].folder === 'lordos-ana~9b1d22f7', all().slice(-30).join(' | '));
+await press(E('protect.done'));
+check('…and the destination has them, and says so no more', shown(E('state.locked')) && !inCard('found.title', { name: 'Backup' }) && shown(E('found.other')));
+await press(E('found.other')); check('back to its own is there too', shown(E('found.own')) && shown('old-laptop-ana'));
+await press(E('found.own')); await press(E('found.use'));
+check('…without a folder', !('folder' in b.last('configure')[1].jobs[0].dests[0]));
+b.answer(); await flush();
+await page('tabRestore');
+check('Restore, with none of its own: the ones that are there', inCard('found.title', { name: 'Backup' }) && shown(E('found.see')) && !shown(E('emptyTitle')), all().slice(-20).join(' | ') + JSON.stringify(b.st.jobs[0].dests[0]));
+await page('tabJobs');
+
+// ---- encryption asked for where there are backups without it: a way out, and nothing says that they are encrypted ----
+await load('one'); b.edit((c) => { c.jobs[0].dests[0].encrypt = true; return c; }); b.set('3f0a91c2', { state: 'locked', locked: true, encrypted: false }); await flush();
+check('said, and not as if a passphrase could be set', shown(E('protect.at.plainAsked')) && !shown(E('card.passphrase')) && !shown(E('card.setup')) && shown(E('card.encNo')) && !shown(E('card.encSetup')));
+await page('tabRestore'); check('…in Restore too', shown(E('protect.at.plainAsked'))); await page('tabJobs');
+await press(E('change'), 1); await press(E('protect.dont'));
+check('Leave It Without One: that destination, and only that', b.last('configure')[1].jobs[0].dests[0].encrypt === false, all().slice(-14).join(' | '));
+await press(E('protect.done'));
+
 // Restore: a destination that is connected later doesn't take the place of the one shown
 await load('busy'); await press(E('job.personal'), 0); await page('tabRestore');
 b.set('3f0a91c2', { available: false }); await flush();

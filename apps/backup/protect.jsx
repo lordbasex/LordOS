@@ -4,7 +4,7 @@
 // not in a window that was lent either (docs/BACKUP-JOBS.md section 10).
 import { View, Button, Checkbox, DenyView, PasswordField, usePassword, samePasswords, LockGlyph, useTheme, backup, t as tr } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
-import { jobOf, statusOf, needsSetup, putDest } from './model.js';
+import { jobOf, statusOf, needsSetup, asksPlain, putDest } from './model.js';
 import { Row, Label, Caption, Note, Box, Sheet, BigButton, Problem, Working, apart, errText, thrown, jobName, destName } from './parts.jsx';
 
 export const PASS_MIN = 8;
@@ -47,21 +47,22 @@ function Place({ job, c, st, vols, home, open, onOpen, others }) {
       setErr(sendPass(a, b, at));
     });
   };
+  const leave = () => act(() => { a.clear(); b.clear(); backup.configure(putDest(backup.config({ jobs: true }), job.id, c.id, { encrypt: false })); });
   const unlock = () => { asked.current = true; setErr(sendPass(a, null, others && all ? { all: true } : at)); };
   const has = d && !d.encrypted && !c.encrypt && d.count > 0;
-  const text = !d || c.pending ? 'checking' : d.unreadable ? 'unreadable' : d.checking && !d.encrypted ? 'checking' : setup ? 'setup' : locked ? 'locked' : d.encrypted ? 'on'
+  const text = !d || c.pending ? 'checking' : d.unreadable ? 'unreadable' : d.checking && !d.encrypted ? 'checking' : asksPlain(c, d) ? 'plainAsked' : setup ? 'setup' : locked ? 'locked' : d.encrypted ? 'on'
     : d.available === false ? 'away' : has ? 'hasPlain' : 'off';
   const shown = open && ['setup', 'locked', 'off'].includes(text);
   const wrong = err || (asked.current && u && u.done && !u.ok && u.error !== 'backup.notEncrypted' ? errText(u.error) : '');
   return (
     <View style={{ paddingHorizontal: 14, paddingVertical: 11, gap: 10 }}>
       <Row style={{ gap: 12 }}>
-        <LockGlyph size={18} open={text === 'off' || text === 'hasPlain'} color={text === 'on' || text === 'locked' ? (th.mode === 'dark' ? '#d3b8f8' : '#8a5cc7') : th.textDim} />
+        <LockGlyph size={18} open={['off', 'hasPlain', 'plainAsked'].includes(text)} color={text === 'on' || text === 'locked' ? (th.mode === 'dark' ? '#d3b8f8' : '#8a5cc7') : th.textDim} />
         <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
           <Label weight={600} one>{destName(c.path, vols, home)}</Label>
           <Label dim size={12}>{text === 'unreadable' ? errText('backup.encUnreadable') : tr(`backup.protect.at.${text}`)}</Label>
         </View>
-        {text === 'on' ? <Button final label={tr('backup.protect.lock')} onClick={() => act(() => backup.lock(at))} />
+        {text === 'plainAsked' ? <Button final label={tr('backup.protect.dont')} onClick={leave} /> : text === 'on' ? <Button final label={tr('backup.protect.lock')} onClick={() => act(() => backup.lock(at))} />
           : !shown && ['setup', 'locked', 'off'].includes(text) ? <Button final={false} label={tr(text === 'locked' ? 'backup.card.unlock' : text === 'setup' ? 'backup.card.passphrase' : 'backup.protect.encrypt')} onClick={onOpen} /> : null}
       </Row>
       {shown && text === 'locked' ? (
@@ -77,7 +78,7 @@ function Place({ job, c, st, vols, home, open, onOpen, others }) {
         <View style={{ gap: 8 }}>
           <NewPass a={a} b={b} onSubmit={turnOn} />
           <Row style={{ justifyContent: 'flex-end', gap: 8 }}>
-            {c.encrypt && !d?.encrypted ? <Button final label={tr('backup.protect.dont')} onClick={() => act(() => { a.clear(); b.clear(); backup.configure(putDest(backup.config({ jobs: true }), job.id, c.id, { encrypt: false })); })} /> : null}
+            {c.encrypt && !d?.encrypted ? <Button final label={tr('backup.protect.dont')} onClick={leave} /> : null}
             <Button primary final label={tr('backup.protect.turnOn')} disabled={busy} onClick={turnOn} />
           </Row>
         </View>

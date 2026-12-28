@@ -201,7 +201,7 @@ assert.equal(baseName(''), '');
 
 // ---- final for an agent (Hands): what saves, copies, pauses, stops, removes, locks or restores; the rest says that it isn't ----
 {
-  const src = Object.fromEntries(['index', 'jobs', 'jobsheet', 'destsheet', 'protect', 'restore', 'settings'].map((f) => [f, readFileSync(new URL(`../../apps/backup/${f}.jsx`, import.meta.url), 'utf8')]));
+  const src = Object.fromEntries(['index', 'jobs', 'jobsheet', 'destsheet', 'protect', 'foundsheet', 'restore', 'settings'].map((f) => [f, readFileSync(new URL(`../../apps/backup/${f}.jsx`, import.meta.url), 'utf8')]));
   const buttons = Object.entries(src).flatMap(([f, s]) => [...s.matchAll(/<(?:Button|BigButton|Toggle) [^\n]*?(?=\/>)/g)].map((m) => [f, m[0]]));
   assert.ok(buttons.length > 35, String(buttons.length));
   const ACTS = /backup\.(?:runNow|pause|cancel|lock|unlock|configure|remove|restore)\(|onClick=\{(?:unlock|turnOn)\}|restore\(target\)/;
@@ -211,9 +211,37 @@ assert.equal(baseName(''), '');
   }
   assert.match(src.destsheet, /<BigButton key="s" primary final label/);
   assert.match(src.jobsheet, /<BigButton key="s" primary final label/);
+  assert.match(src.foundsheet, /<BigButton key="s" primary final label/);
   // the passphrase is the person's: not in a lent window either
   assert.match(src.protect, /<DenyView handsDeny="never"/);
   assert.match(src.destsheet, /<DenyView key="p" handsDeny="never"/);
+}
+
+// the backups on a disk that no job here makes (16.3), and encryption asked for where there are backups without it
+{
+  const f = (dest, folder) => ({ dest, folder, name: '', count: 1, last: 5, encrypted: false }), now = 1e6;
+  const st = { found: [f('a', 'pc-ana'), f('b', 'x-y'), f('a', 'pc-ana~11111111')] }, d = (o) => ({ id: 'a', count: 3, oldest: now - 90000, checking: false, encrypted: false, ...o });
+  assert.deepEqual(M.foundAt(st, 'a').map((x) => x.folder), ['pc-ana', 'pc-ana~11111111']);
+  assert.deepEqual(M.foundAt({}, 'a'), []); assert.deepEqual(M.foundAt(null, 'a'), []);
+  assert.equal(M.folderOwner('pc-ana~11111111'), 'pc-ana'); assert.equal(M.folderOwner('pc-ana'), 'pc-ana');
+  assert.equal(M.foundFirst({}, d(), st, now), false);                               // it has had its own for days
+  assert.equal(M.foundFirst({}, d({ count: 0, oldest: 0 }), st, now), true);
+  assert.equal(M.foundFirst({}, d({ oldest: now - 60 }), st, now), true);             // it began a moment ago, by itself
+  assert.equal(M.foundFirst({}, d(), { ...st, settings: 'damaged' }, now), true);
+  assert.equal(M.foundFirst({ folder: 'pc-ana' }, d({ count: 0 }), st, now), false);  // chosen already
+  assert.equal(M.foundFirst({}, d({ count: 0, checking: true }), st, now), false);
+  assert.equal(M.foundFirst({}, d({ count: 0 }), {}, now), false);
+  const c = { rev: 1, jobs: [{ id: 'j', dests: [{ id: 'a', path: '/m/x', folder: 'pc-ana' }] }] }, one = (p) => M.putDest(c, 'j', 'a', p).jobs[0].dests[0];
+  assert.deepEqual(one({ interval: 'daily' }), { id: 'a', path: '/m/x', folder: 'pc-ana', interval: 'daily' });
+  assert.deepEqual(one({ path: '/m/x' }), { id: 'a', path: '/m/x', folder: 'pc-ana' });
+  assert.deepEqual(one({ path: '/m/y' }), { id: 'a', path: '/m/y' });                 // another disk doesn't have those
+  assert.deepEqual(one({ folder: '' }), { id: 'a', path: '/m/x' });
+  assert.deepEqual(one({ folder: 'x-y' }), { id: 'a', path: '/m/x', folder: 'x-y' });
+  assert.equal(M.asksPlain({ encrypt: true }, d()), true);
+  assert.equal(M.asksPlain({ encrypt: true }, d({ encrypted: true })), false);
+  assert.equal(M.asksPlain({ encrypt: true }, d({ count: 0 })), false);
+  assert.equal(M.asksPlain({ encrypt: false }, d()), false);
+  assert.equal(M.asksPlain({ encrypt: true }, d({ unreadable: true })), false);
 }
 
 console.log('backup-model-test: ok');
