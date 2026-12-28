@@ -92,6 +92,7 @@ int main(int argc, char **argv) {
     wl_registry_add_listener(wl_display_get_registry(host), &reg_l, NULL);
     wl_display_roundtrip(host);
     if (!scm) return 77;
+    if (lsm) { printf("FAIL an ordinary client is offered lordos_layer_source_manager_v1\n"); return 1; }
     struct sockaddr_un a = { .sun_family = AF_UNIX };
     snprintf(a.sun_path, sizeof a.sun_path, "%s/droidlayers.sock", getenv("XDG_RUNTIME_DIR"));
     unlink(a.sun_path);
