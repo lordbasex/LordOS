@@ -1111,7 +1111,7 @@ static void c_edited(void) {
     if (o) {
         snprintf(n, sizeof n, "%.*s\"sources\":[\"link\"]%.*s/d4\",\"include\":[\"link/x\"]%s", (int)(q - t), t, (int)(o - q - 23), q + 23, o + 19);
         CHECK(!send_text(n) && WAIT(DD(1, 0) && disk_of(DD(1, 0)->path) == 4, 5), "%s", err);
-        CHECK(strstr(part_of(saved(), work), "/d4\", \"include\": null") != NULL, "it copies what the one before it did: %s", part_of(saved(), work));
+        CHECK(saved_with("/d4\", \"include\": null") && strstr(part_of(saved(), work), "/d4\", \"include\": null") != NULL, "it copies what the one before it did: %s", part_of(saved(), work));
     } else CHECK(0, "%s", t);
     SLOW(0);
     CHECK(WAIT(!pending(), 5) && sources(work, "Docs/deep") && !IN(DD(1, 0)->cf->incl), "and goes on doing it when the source is refused");

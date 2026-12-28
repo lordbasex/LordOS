@@ -237,6 +237,8 @@ for which, what, body in PHASES:
     try:
         os.killpg(p.pid, signal.SIGTERM)
         p.wait(10)
+    except ProcessLookupError:                                  # it ended by itself: its log is told below
+        p.wait()
     except (OSError, subprocess.TimeoutExpired):
         os.killpg(p.pid, signal.SIGKILL)
         p.wait()

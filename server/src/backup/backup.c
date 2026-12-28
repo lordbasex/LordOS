@@ -678,12 +678,12 @@ static void state_load(void) {
 }
 
 static void state_save(void) {
-    if (settings >= SET_NEWER) return;                      /* the ids are only of this session */
     size_t cap = 64 + DESTS_MAX * 2048, o = 0;
     char *s = malloc(cap), q[1600], dir[PATH_MAX], tmp[PATH_MAX + 8];
     if (!s) return;
     static Turns turns;
     pthread_mutex_lock(&mu);
+    if (settings >= SET_NEWER) { pthread_mutex_unlock(&mu); free(s); return; }      /* the ids are only of this session */
     long no = ++turns.made;
     o += (size_t)snprintf(s, cap, "{\"version\":1,\"dests\":[");
     for (int i = 0; i < ndests; i++) {
