@@ -10,7 +10,7 @@ import { t } from './i18n.js';
 import { refuseAgentInput } from './handsdeny.js';
 import * as fs from './fs.js';
 import { formatBytes } from './system.js';
-import { spaceOf, spaceFrom, samePlaces, safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, closingOf, leftOpenNotice, roomNotice, usersOf } from './safemodel.js';
+import { spaceOf, spaceFrom, samePlaces, safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, leftOf, answered, isRecoveryCode, closingOf, leftOpenNotice, roomNotice, usersOf } from './safemodel.js';
 import { addKind } from './filekinds.js';
 import { userDirs } from './fileparts.jsx';
 import { namesSafe } from './insafe.js';
@@ -60,14 +60,22 @@ const move = (path, ev) => safesState.set((m) => {
   return out;
 });
 
-const waiting = new Map();                            // id → { step, resolve, reject }
+const waiting = new Map();                            // id → { name, path, step, resolve, reject }
 globalThis.__lordSafe = (id, what, json) => {
   let data = {};
-  try { data = json ? JSON.parse(json) : {}; } catch (e) { data = {}; }
+  try { data = (json && JSON.parse(json)) || {}; } catch (e) { data = {}; }
   if (id > 0) {
     const w = waiting.get(id);
+    if (what === 'done') {
+      if (isRecoveryCode(data.recovery) && !unnoted.has(data.recovery) && (w || typeof data.path === 'string')) {
+        if (w?.name === 'newRecovery' && ['', 'data'].includes(leftOf('newRecovery', data.left))) replacedKeys(w.path);
+        unnoted.set(data.recovery, { id, path: w?.path || data.path });
+        if (!w) oweRecovery(data.path, { code: data.recovery, left: leftOf('newRecovery', data.left), mount: String(data.mount || '') });
+      }
+      if (data.one || (!w && data.left)) tellDisk(w?.path || data.path);
+    } else if (what === 'error' && !w && data.code === 'unsure' && typeof data.path === 'string') notify({ app: 'files', title: safeName(data.path), body: t('safes.err.unsure') });
     if (!w) return;
-    if (what === 'done') { waiting.delete(id); w.resolve(data); }
+    if (what === 'done') { waiting.delete(id); if (answered(w.name, data)) w.resolve(data); else w.reject(new SafeError('unsure')); }
     else if (what === 'error') { waiting.delete(id); w.reject(new SafeError(data.code, data.by)); }
     else if (['insert', 'touch', 'work'].includes(what)) w.step(what);
     return;
@@ -76,6 +84,7 @@ globalThis.__lordSafe = (id, what, json) => {
   if (what === 'opened') move(data.path, { type: 'opened', mount: data.mount });
   else if (what === 'closed') { tellRoom(what, data.path); move(data.path, { type: 'closed' }); }
   else if (what === 'left') tellLeft(data);
+  else if (what === 'unnoted') tellUnnoted(data.path);
   else tellRoom(what, data.path);
 };
 
@@ -86,6 +95,23 @@ function tellLeft({ path, why, by }) {
   if (!kind) return;
   const app = usersOf(by).find((u) => u.app)?.app || t('safes.busy.someApp');
   notify({ app: 'files', title: t('safes.left.title', { name: safeName(path) }), body: [t('safes.left.body', { app }), kind === 'sleep' ? t('safes.left.sleep') : ''].filter(Boolean).join(' ') });
+}
+
+// The disk took only one of the two copies of a safe's header: it is failing, and what is in the safe has to be somewhere else. It stays until
+// the person closes it; the next one of the same safe takes its place.
+const diskTold = new Map();                           // path → the notification
+function tellDisk(path) {
+  if (typeof path !== 'string' || !path) return;
+  if (diskTold.has(path)) dismissNotification(diskTold.get(path));
+  diskTold.set(path, notify({ app: 'files', title: t('safes.disk.title'), body: t('safes.disk.body', { name: safeName(path) }), sticky: true }));
+}
+
+// Its recovery key was changed, or was going to be, and the session ended before the person said that the new one is written down: the key they
+// have may not open it. It stays until the person closes it, or writes another one down; each start says it again until then.
+const unnotedTold = new Map();                        // path → the notification
+function tellUnnoted(path) {
+  if (unnotedTold.has(path)) dismissNotification(unnotedTold.get(path));
+  unnotedTold.set(path, notify({ app: 'files', title: t('safes.recovery.title', { name: safeName(path) }), body: t('safes.unnoted.body'), sticky: true }));
 }
 
 // The disk that holds an open safe's file is almost full, or full: programs that write in it wait until there is room. That notice stays
@@ -111,7 +137,7 @@ function ask(name, path, { args, fields, step } = {}) {
       id = Number(a[name](...list)) || 0;
     } catch (e) { reject(e instanceof TypeError ? e : new SafeError('failed')); return; }
     if (!(id > 0)) { reject(new SafeError('failed')); return; }
-    waiting.set(id, { resolve, reject, step: (w) => { if (step) step(w); } });
+    waiting.set(id, { name, path, resolve, reject, step: (w) => { if (step) step(w); } });
   });
   p.cancel = () => { if (id > 0 && waiting.has(id)) { try { safeApi()?.cancel(id); } catch (e) { /* over */ } } };
   return p;
@@ -134,7 +160,7 @@ export const safes = {
     move(path, { type: 'opened', mount: r.mount });
     rememberSafe(path);
     return { recovery: String(r.recovery || ''), mount: String(r.mount || '') };
-  }),
+  }, (e) => { if (e.code === 'unsure') safes.refresh(); throw e; }),
   open: (path, args, fields, step) => {
     move(path, { type: 'open' });
     return chain(ask('open', path, { args, fields, step: (w) => { move(path, { type: w === 'work' ? 'work' : 'touch' }); if (step) step(w); } }), (r) => {
@@ -164,9 +190,9 @@ export const safes = {
   names: namesSafe,
   // the closed row stops saying why the last try failed (its sheet was closed)
   settle: (path) => { if (safesState.get()[path]?.state === 'error') move(path, { type: 'closed' }); },
-  addWay: (path, args, fields, step) => chain(ask('addWay', path, { args, fields, step }), (r) => waysOf(r.ways)),
-  removeWay: (path, args, fields, step) => chain(ask('removeWay', path, { args, fields, step }), (r) => waysOf(r.ways)),
-  newRecovery: (path, args, fields, step) => chain(ask('newRecovery', path, { args, fields, step }), (r) => String(r.recovery || '')),
+  addWay: (path, args, fields, step) => chain(ask('addWay', path, { args, fields, step }), (r) => ({ ways: waysOf(r.ways), left: leftOf('addWay', r.left) })),
+  removeWay: (path, args, fields, step) => chain(ask('removeWay', path, { args, fields, step }), (r) => ({ ways: waysOf(r.ways), left: leftOf('removeWay', r.left) })),
+  newRecovery: (path, args, fields, step) => chain(ask('newRecovery', path, { args, fields, step }), (r) => ({ recovery: String(r.recovery || ''), left: leftOf('newRecovery', r.left) })),
   setClosing: (path, options) => { if (!mine()) return false; try { return !!safeApi()?.setClosing(path, membersOf('setClosing', closingOf(options))); } catch (e) { return false; } },
 };
 export const useSafes = () => useStore(safesState);
@@ -268,6 +294,35 @@ export function startSafes() {                        // startShell, once
 // What Passwords asks for: drawn by the desktop (safesheets.jsx SafePrompt). From the app it goes through lord-server and
 // comes back here as __lordSafeAsk; where Passwords runs inside the desktop (no isolation), straight here.
 export const safeAsked = createStore(null);            // { kind, path | dir }
+// A new recovery key whose window or sheet was closed while it was being made, or before the person wrote it down: the desktop shows it, after
+// what it is asking now. It is in no other place, and the old one may have gone
+const owed = [];                                      // { path, code, left, mount }
+// lord-server keeps it too, because this JavaScript goes with a change of the desktop's style: the next one is told it again, as the answer to
+// a request it never made. Until it is noted
+const unnoted = new Map();                            // the key → { id: its request, path }
+export function recoveryNoted(code) {
+  const one = unnoted.get(code);
+  unnoted.delete(code);
+  if (!one) return;
+  if (unnotedTold.has(one.path)) { dismissNotification(unnotedTold.get(one.path)); unnotedTold.delete(one.path); }
+  try { safeApi()?.cancel(one.id); } catch (e) { /* it goes with the session */ }
+}
+// A new recovery key took the place of the ones this safe had: one that waits to be written down no longer opens it
+function replacedKeys(path) {
+  for (const [code, one] of unnoted) if (one.path === path) unnoted.delete(code);
+  for (let i = owed.length; i-- > 0;) if (owed[i].path === path) owed.splice(i, 1);
+  const now = safeAsked.get();
+  if (now?.kind === 'recovery' && now.path === path) safeAsked.set(null);
+}
+const showOwed = () => { if (owed.length && !safeAsked.get()) safeAsked.set({ kind: 'recovery', ...owed.shift() }); };
+safeAsked.subscribe(showOwed);
+export function oweRecovery(path, { code, left = '', mount = '' }) {
+  if (!unnoted.has(code)) return;                         // noted, or another one took its place
+  // the one the desktop is showing now, which a change of language draws again by itself, or one that waits its turn: once is enough
+  if (!code || typeof path !== 'string' || (safeAsked.get()?.kind === 'recovery' && safeAsked.get().code === code) || owed.some((o) => o.code === code)) return;
+  owed.push({ path, code, left, mount });
+  showOwed();
+}
 export function askSafe(kind, path = '') {
   if (!ASKS.includes(kind) || typeof path !== 'string') return false;
   const a = safeAppApi();

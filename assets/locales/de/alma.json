@@ -24,6 +24,7 @@
   "err.noSession": "Alma braucht deine LordOS-Sitzung: Starte sie in einem Terminal auf deinem Desktop.",
   "err.busy": "Die KI-Engine ist beschäftigt. Versuch es gleich noch einmal.",
   "err.timeout": "Das Modell hat zu lange für die Antwort gebraucht. Versuch es mit einem kürzeren Text.",
+  "err.language": "Die Antwort kam in einer anderen Sprache und wurde verworfen. Versuche es noch einmal.",
   "err.failed": "Das Modell konnte nicht antworten.",
   "err.denied": "Nur der Benutzer dieser Sitzung kann ihr Schreiben nutzen.",
   "status.on": "✨ KI Schreiben: an",

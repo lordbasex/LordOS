@@ -18,5 +18,21 @@
   "exported": "Đã lưu “{name}”",
   "exportError": "Không thể xuất",
   "renameError": "Không thể đổi tên (tên đó đã tồn tại chưa?)",
-  "emptyTitle": "Chọn hoặc tạo một bản ghi"
+  "emptyTitle": "Chọn hoặc tạo một bản ghi",
+  "set.title": "Cài đặt Ghi âm",
+  "set.micHint": "Ghi âm bằng gì",
+  "set.filesHint": "Định dạng và thư mục",
+  "set.micText": "Mặc định của hệ thống là micrô được chọn trong Cài đặt → Âm thanh.",
+  "set.source": "Ghi âm bằng",
+  "set.missing": "“{name}” chưa kết nối. Trong lúc đó sẽ dùng mặc định của hệ thống.",
+  "set.inUse": "Đang dùng",
+  "set.noMic": "Không có micrô nào được kết nối",
+  "set.next": "Micrô bạn chọn sẽ được dùng từ bản ghi âm tiếp theo.",
+  "set.format": "Định dạng xuất",
+  "set.where": "Nơi lưu các bản ghi âm",
+  "set.open": "Mở thư mục",
+  "set.systemNone": "Mặc định của hệ thống",
+  "set.system": "Mặc định của hệ thống (hiện tại: {name})",
+  "set.noise": "{name}. Loại bỏ tiếng ồn xung quanh để chỉ nghe thấy giọng của bạn.",
+  "using": "Micrô: {name}"
 }

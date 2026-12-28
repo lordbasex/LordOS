@@ -65,10 +65,17 @@
 #define LS_SLOTS 6                      /* folders of backups being read or just read */
 #define LS_KEEP 30.0                    /* s a folder's listing is kept for whoever asked */
 
+/* Off until the maintainer decides: what was recovered from an encrypted Cloud folder (cloud/vfsrescue.h) is readable in the home
+ * folder, but it may be the only copy of a change. 1 leaves it out of every backup; nothing else to change. */
+#define LEAVE_OUT_RECOVERED_ENCRYPTED 0
 static const char *const default_excl[] = { ".cache", ".local/share/Trash", ".local/share/lordos/apps",
                                             ".local/share/lordos/trash", ".thumbnails",
                                             /* words the person typed (imelearn.h): they stay on this computer */
-                                            ".local/share/lordos/ime/learned", ".local/share/lordos/ime/learned.tmp", NULL };
+                                            ".local/share/lordos/ime/learned", ".local/share/lordos/ime/learned.tmp",
+#if LEAVE_OUT_RECOVERED_ENCRYPTED
+                                            "Recovered Files/Encrypted folders",
+#endif
+                                            NULL };
 
 typedef enum { S_IDLE, S_RUNNING, S_PAUSED, S_NODEST, S_RESTORING, S_DELETING, S_LOCKED, S_UNLOCKING } State;
 static const char *const state_names[] = { "idle", "running", "paused", "nodest", "restoring", "deleting", "locked", "unlocking" };

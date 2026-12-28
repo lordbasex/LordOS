@@ -37,6 +37,19 @@ test: build/droidbuf-client build/lord-server-test
 build/droidbuf-client: tests/droidbuf_client.c $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/droidbuf_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
 
+# the clipboard rule for Android (wl.c, hook X29; tests/droidclip_headless.sh): a selection offered by a client in the
+# lordos.android security context is taken only while one of its windows has the keyboard, an ordinary client unchanged
+test: build/droidclip-client build/lord-server-test
+build/droidclip-client: tests/droidclip_client.c $(CLIENT_GEN)
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/droidclip_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
+# an X11 (Xwayland) clipboard owner for the same suite: with "secret" it advertises x-kde-passwordManagerHint, so
+# lord-server must mark the clipboard secret and never offer it to Android (built only where libxcb's headers are)
+ifneq ($(wildcard /usr/include/xcb/xcb.h),)
+test: build/droidclip-x11own
+build/droidclip-x11own: tests/droidclip_x11own.c
+	$(CC) $(CFLAGS) -D_GNU_SOURCE $(WARN) -std=c11 -o $@ tests/droidclip_x11own.c -lxcb
+endif
+
 # game controllers for Android games (docs/ANDROID-CONTROLLERS.md): the messages (every refusal and random bytes), and
 # lord-server's side against an imitation of Android's input reader
 test: build/padproto-test build/pads-test

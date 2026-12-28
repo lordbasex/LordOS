@@ -18,5 +18,21 @@
   "exported": "« {name} » enregistré",
   "exportError": "Impossible d’exporter",
   "renameError": "Impossible de renommer (ce nom existe-t-il déjà ?)",
-  "emptyTitle": "Choisissez ou créez un enregistrement"
+  "emptyTitle": "Choisissez ou créez un enregistrement",
+  "set.title": "Réglages d’Enregistreur vocal",
+  "set.micHint": "Avec quoi il enregistre",
+  "set.filesHint": "Format et dossier",
+  "set.micText": "Le micro par défaut du système est celui choisi dans Réglages → Son.",
+  "set.source": "Enregistrer avec",
+  "set.missing": "« {name} » n’est pas connecté. En attendant, celui du système est utilisé.",
+  "set.inUse": "Utilisé maintenant",
+  "set.noMic": "Aucun microphone connecté",
+  "set.next": "Celui que vous avez choisi servira à partir du prochain enregistrement.",
+  "set.format": "Format d’exportation",
+  "set.where": "Emplacement des enregistrements",
+  "set.open": "Ouvrir le dossier",
+  "set.systemNone": "Par défaut du système",
+  "set.system": "Par défaut du système (maintenant : {name})",
+  "set.noise": "{name}. Supprime le bruit autour de vous pour qu’on n’entende que votre voix.",
+  "using": "Microphone : {name}"
 }

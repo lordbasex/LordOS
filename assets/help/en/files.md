@@ -3,7 +3,7 @@ title: Files
 app: files
 section: apps
 order: 20
-keywords: files, folders, trash, file manager, finder, compress, tags
+keywords: files, folders, trash, file manager, finder, compress, tags, safe, encrypted, vault
 ---
 # Files
 
@@ -36,6 +36,18 @@ The file manager.
 - **Cloud folders:** a green check marks what is kept on this computer; a grey one, a copy that LordOS can remove when it needs
   room. When you stop keeping something, LordOS offers **Free Up Space** for the copies still here; what hasn't gone up yet stays.
 - **Hidden files:** ❖⇧. shows them.
+
+## Safes
+
+A **safe** is an encrypted file that opens as a disk in Files. Right-click in a folder → **New Safe…**, or use **Safes** in
+Passwords.
+
+- It opens with a password, a security key or its **recovery key**. LordOS keeps no copy of that key: write it down. Without
+  any of the three, nobody can open the safe.
+- **It closes** with ⏏, when you sign out and when the computer sleeps. You can also have it close when the screen locks or
+  after a time without use.
+- While it is open, the programs you run can read it like any other disk.
+- Close it before a backup: an open safe isn't copied.
 
 ## Shortcuts
 

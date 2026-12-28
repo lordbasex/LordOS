@@ -1,6 +1,7 @@
 // ai_store_test.mjs — Settings → Artificial intelligence (sdk/aistore.js): the entries of each capability from what is
 // installed, Alma's pieces and pose, the search and its filters with counts, the capability cards, the Voice page's
 // cards, Tesseract's languages and packages, and the space the models take. node server/tests/ai_store_test.mjs
+import { readFileSync } from 'node:fs';
 import {
   EAR_PICK, earInUse, earPackageOk,
   CAPS, PIECES, FUNCTIONS, LEVELS, EAR_MODELS, IMAGE_MODELS, OCR_LANGS, OCR_BASE, AI_FILTERS, ocrPackageOk, tessCodes, ocrLangs, brainEntries,
@@ -110,6 +111,37 @@ eq('img: an unknown id changes nothing', imageEntries(['x8', null]).map((e) => e
 eq('img: x4 recommended', imageEntries().filter((e) => e.recommended).map((e) => e.id), ['img:esrgan-x4']);
 eq('img: its package on the entry', imageEntries()[1].package, 'lordos-ai-esrgan-x4-anime');
 
+// #677: no package source has the Whisper packages: said, not offered; one installed by hand still counts
+const none = () => false;
+eq('ear: not published: coming soon, not downloadable', earEntries([], none).map((e) => e.state), ['soon', 'soon', 'soon']);
+eq('ear: … a model put there by hand is installed', earEntries(['whisper-small'], none).map((e) => e.state), ['soon', 'installed', 'soon']);
+eq('ear: … only the packages a source has', earEntries([], (p) => p === 'lordos-ai-whisper-base').map((e) => e.state), ['cloud', 'soon', 'soon']);
+yes('ear: … its capability says coming soon', capCard('ear', earEntries([], none)).soon && !capCard('ear', earEntries()).soon);
+const noEar = almaState([...brainOne, ...earEntries([], none), ...voices, ...eyes], { handsOn: true });
+eq('Alma: … nothing to download is missing, 4 of 5', [noEar.missing, noEar.ready, noEar.pieces.find((p) => p.id === 'ear').soon], [[], 4, true]);
+
+// ---- Settings → AI: no button that can be pressed and does nothing (#677: "Talk to Alma") ----
+const page = readFileSync(new URL('../../apps/settings/AI.jsx', import.meta.url), 'utf8');
+// a tag from its < to its own >, the braces of its properties counted; its bare and braced properties at the top level
+const tagAt = (s, i) => { let d = 0, j = i; for (; j < s.length; j++) { if (s[j] === '{') d++; else if (s[j] === '}') d--; else if (s[j] === '>' && !d && s[j - 1] !== '=') break; } return s.slice(i, j + 1); };
+const emptyAction = /^(\(\s*\w*\s*\)|\w+)\s*=>\s*(\{\s*(\/\*.*?\*\/\s*)?\}|null|undefined)$/;
+const deadButton = (tag) => {
+  const always = /\sdisabled(=\{true\})?(?=[\s/>])/.test(tag);
+  const at = tag.indexOf(' onClick={');
+  const body = at < 0 ? '' : tagAt(`${tag.slice(at + 9)}`, 0);
+  let d = 0, end = 0;
+  for (; end < body.length; end++) { if (body[end] === '{') d++; else if (body[end] === '}' && !--d) break; }
+  return !always && (at < 0 || emptyAction.test(body.slice(1, end).trim()));
+};
+yes('the check finds the button of #677', deadButton("<Button primary small disabled={!st.canTalk} label={tr('x')} onClick={() => {}} />"));
+yes('… one with no action at all', deadButton('<Button label="x" />') && !deadButton('<Button disabled label="x" />') && !deadButton('<Button label="x" onClick={() => go()} />'));
+const buttons = [...page.matchAll(/<Button\b/g)].map((m) => tagAt(page, m.index));
+yes('the page has buttons to check', buttons.length > 10);
+eq('no button that does nothing', buttons.filter(deadButton), []);
+// a sheet's actions ({ id, label, run }): an empty one only when it is a disabled note
+eq('… nor an action of a sheet', page.split('\n').filter((l) => /run: \(\) => \{\}/.test(l) && !/disabled: true/.test(l)), []);
+yes('Talk to Alma is disabled', buttons.some((b) => /alma\.talk'/.test(b) && /\sdisabled\s/.test(b)));
+
 // ---- Alma ----
 const all = (b = brainNone, v = voiceEntries(VOICE_LANGS, emptyScan()), e = eyeEntries(false, []), ear = []) => [...b, ...earEntries(ear), ...v, ...e, ...imageEntries()];
 eq('nothing installed, Hands on: only the Hands', almaState(all(), { handsOn: true }).ready, 1);
@@ -123,9 +155,8 @@ yes('… both installed', pieceReady('brain', all(brainOne)));
 const full = almaState(all(brainOne, voices, eyes), { handsOn: true });
 eq('everything but the Ear installed, Hands on: 4 of 5, asleep', [full.ready, full.total, full.pose], [4, 5, 'sleep']);
 eq('… the Ear to download', full.missing, ['ear']);
-eq('… talking needs the Ear', full.canTalk, false);
 const whole = almaState(all(brainOne, voices, eyes, ['whisper-small']), { handsOn: true });
-eq('with a Whisper model: 5 of 5, waving, talking', [whole.ready, whole.pose, whole.canTalk], [5, 'wave', true]);
+eq('with a Whisper model: 5 of 5, waving', [whole.ready, whole.pose], [5, 'wave']);
 eq('… Hands off: 4 of 5, asleep', [almaState(all(brainOne, voices, eyes, ['whisper-small'])).ready, almaState(all(brainOne, voices, eyes, ['whisper-small'])).pose], [4, 'sleep']);
 eq('nothing is coming soon any more', full.pieces.filter((p) => p.soon).map((p) => p.id), []);
 yes('the Hands are ready only when on', pieceReady('hands', all(), { handsOn: true }) && !pieceReady('hands', all(), { handsOn: false }));

@@ -79,16 +79,7 @@ export function Pill({ label, onClick, primary, disabled, danger, icon, final })
 }
 
 // a titled group of rows on a rounded card
-export function Section({ title, children, style }) {
-  const p = usePal();
-  return (
-    <View style={{ gap: 8, ...style }}>
-      {title ? <Text style={{ fontSize: 13, fontWeight: 700, color: p.text, textAlign: 'start' }}>{title}</Text> : null}
-      <View style={{ borderRadius: 14, backgroundColor: p.dark ? 'rgba(255,255,255,0.05)' : '#ffffff',
-        border: `1px solid ${p.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}` }}>{children}</View>
-    </View>
-  );
-}
+export { SettingsCard as Section } from '@lordos/sdk';
 
 // a sidebar row: glyph, title and a one-line summary; the selected one filled with the accent
 // dot: a change in this section not saved yet (Configure's sidebar)

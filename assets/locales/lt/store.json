@@ -301,6 +301,7 @@
   "updates.hwdata.name": "Išbandytos aparatinės įrangos sąrašas",
   "updates.hwdata.summary": "Atnaujintas su LordOS išbandytos aparatinės įrangos sąrašas ({date})",
   "updates.none": "Viskas atnaujinta.",
+  "updates.held": "Laukiama vėlesnio naujinimo: {names}. {reason}.",
   "updates.title": "Atnaujinimai",
   "upgrade": "Atnaujinti",
   "version": "Versija {version}",

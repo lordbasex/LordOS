@@ -190,6 +190,11 @@
   "notify.signinBody": "El proveïdor ha deixat d’acceptar l’inici de sessió desat. Els canvis fets aquí esperen en aquest ordinador fins que iniciïs la sessió. Els fitxers que has conservat encara s’obren.",
   "notify.conflictTitle": "També ha canviat en un altre dispositiu",
   "notify.conflictBody": "{file} també ha canviat a {account}. La teva versió ha conservat el nom; l’altra és al costat com a «{kept}».",
+  "notify.recoveredTitle": "Fitxers recuperats",
+  "notify.recoveredBody": "Pot ser que alguns canvis no hagin arribat al seu servidor. LordOS ha mogut aquests fitxers a «{folder}», a la teva carpeta personal: {count} ({size}). No s’ha pujat ni esborrat res.",
+  "notify.recoveredPart": "Els marcats «incomplete» no eren sencers en aquest ordinador.",
+  "notify.recoveredEmpty": "Els marcats «empty» van perdre el contingut quan l’ordinador es va aturar de cop. No s’han enviat: el servidor conserva la seva versió. Si n’havíeu buidat algun, torneu-ho a fer.",
+  "notify.recoveredEncrypted": "Els fitxers d’una carpeta xifrada aquí es poden llegir: no és un lloc segur per a ells. Torneu-los a posar a la carpeta xifrada i suprimiu-los d’aquí.",
   "notify.showBoth": "Mostra’ls tots dos a Fitxers",
   "notify.fullTitle": "«{name}» és ple",
   "notify.fullBody": {

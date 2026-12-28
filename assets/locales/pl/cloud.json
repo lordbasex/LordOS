@@ -214,6 +214,11 @@
   "notify.signinBody": "Dostawca przestał akceptować zapisane logowanie. Zmiany wprowadzone tutaj czekają na tym komputerze, dopóki się nie zalogujesz. Zachowane pliki nadal się otwierają.",
   "notify.conflictTitle": "Zmieniono także na innym urządzeniu",
   "notify.conflictBody": "{file} zmienił się także w {account}. Twoja wersja zachowała nazwę; druga jest obok jako „{kept}”.",
+  "notify.recoveredTitle": "Odzyskane pliki",
+  "notify.recoveredBody": "Niektóre zmiany mogły nie dotrzeć na swój serwer. LordOS przeniósł te pliki do „{folder}” w twoim folderze domowym: {count} ({size}). Niczego nie wysłano ani nie usunięto.",
+  "notify.recoveredPart": "Pliki oznaczone „incomplete” nie były w całości na tym komputerze.",
+  "notify.recoveredEmpty": "Pliki oznaczone „empty” straciły zawartość, gdy komputer nagle się zatrzymał. Nie zostały wysłane: serwer zachowuje swoją wersję. Jeśli któryś był opróżniony celowo, zrób to jeszcze raz.",
+  "notify.recoveredEncrypted": "Pliki z zaszyfrowanego folderu można tu odczytać: to nie jest dla nich bezpieczne miejsce. Umieść je z powrotem w zaszyfrowanym folderze i usuń stąd.",
   "notify.showBoth": "Pokaż oba w Plikach",
   "notify.fullTitle": "„{name}” jest pełne",
   "notify.fullBody": {

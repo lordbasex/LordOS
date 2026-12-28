@@ -24,6 +24,7 @@
   "err.noSession": "A Almának szüksége van a LordOS-munkamenetedre: futtasd egy terminálban az asztalodon.",
   "err.busy": "Az MI-motor foglalt. Próbáld újra egy kicsit később.",
   "err.timeout": "A modell túl sokáig válaszolt. Próbáld rövidebb szöveggel.",
+  "err.language": "A válasz más nyelven érkezett, ezért elvetettük. Próbáld újra.",
   "err.failed": "A modell nem tudott válaszolni.",
   "err.denied": "Ennek a munkamenetnek az Írását csak a munkamenet felhasználója használhatja.",
   "status.on": "✨ MI Írás: be",

@@ -301,6 +301,7 @@
   "updates.hwdata.name": "Lista de hardware testat",
   "updates.hwdata.summary": "Lista actualizată a hardware-ului testat cu LordOS ({date})",
   "updates.none": "Totul este la zi.",
+  "updates.held": "În așteptarea unei actualizări viitoare: {names}. {reason}.",
   "updates.title": "Actualizări",
   "upgrade": "Actualizează",
   "version": "Versiunea {version}",

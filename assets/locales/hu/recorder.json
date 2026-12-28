@@ -18,5 +18,21 @@
   "exported": "„{name}” mentve",
   "exportError": "Nem sikerült exportálni",
   "renameError": "Nem sikerült átnevezni (talán már létezik ilyen nevű?)",
-  "emptyTitle": "Válasszon vagy készítsen felvételt"
+  "emptyTitle": "Válasszon vagy készítsen felvételt",
+  "set.title": "A Diktafon beállításai",
+  "set.micHint": "Mivel rögzít",
+  "set.filesHint": "Formátum és mappa",
+  "set.micText": "A rendszer alapértelmezése az itt kiválasztott mikrofon: Beállítások → Hang.",
+  "set.source": "Felvétel ezzel",
+  "set.missing": "A(z) „{name}” nincs csatlakoztatva. Addig a rendszer alapértelmezése lesz használva.",
+  "set.inUse": "Most használatban",
+  "set.noMic": "Nincs csatlakoztatott mikrofon",
+  "set.next": "A kiválasztott mikrofon a következő felvételtől lesz használva.",
+  "set.format": "Exportálás formátuma",
+  "set.where": "A felvételek helye",
+  "set.open": "Mappa megnyitása",
+  "set.systemNone": "Rendszer alapértelmezése",
+  "set.system": "Rendszer alapértelmezése (most: {name})",
+  "set.noise": "{name}. Eltávolítja a körülötted lévő zajt, hogy csak a hangod hallatsszon.",
+  "using": "Mikrofon: {name}"
 }

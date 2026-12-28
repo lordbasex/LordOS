@@ -218,7 +218,7 @@ when the screen is locked (❖L, ❖Ctrl+Q: `mirror_session("lock")` → `vc_loc
 switching users. The session keyring stays open until logout, like the login keyring of other desktop systems.
 Locking frees the model block by block; every arena block is wiped on free.
 
-## Safes (in development)
+## Safes (since 0.8.10.5)
 
 `lord-vault` also opens safes (docs/ENCRYPTED-DISKS.md part A), because it already has the password derivation, the FIDO2 client
 and the sandbox. What touches Passwords:

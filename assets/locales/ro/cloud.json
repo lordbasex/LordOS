@@ -202,6 +202,11 @@
   "notify.signinBody": "Furnizorul nu mai acceptă autentificarea salvată. Modificările făcute aici așteaptă pe acest computer până vă autentificați. Fișierele păstrate se deschid în continuare.",
   "notify.conflictTitle": "Modificat și pe alt dispozitiv",
   "notify.conflictBody": "{file} s-a modificat și în {account}. Versiunea dvs. și-a păstrat numele; cealaltă se află lângă ea ca „{kept}”.",
+  "notify.recoveredTitle": "Fișiere recuperate",
+  "notify.recoveredBody": "Este posibil ca unele modificări să nu fi ajuns pe serverul lor. LordOS a mutat acele fișiere în „{folder}”, în dosarul tău personal: {count} ({size}). Nu s-a încărcat și nu s-a șters nimic.",
+  "notify.recoveredPart": "Cele marcate „incomplete” nu erau întregi pe acest computer.",
+  "notify.recoveredEmpty": "Cele marcate „empty” și-au pierdut conținutul când calculatorul s-a oprit brusc. Nu au fost trimise: serverul își păstrează versiunea. Dacă ai golit chiar tu unul, fă-o din nou.",
+  "notify.recoveredEncrypted": "Fișierele dintr-un dosar criptat pot fi citite aici: nu este un loc sigur pentru ele. Pune-le înapoi în dosarul criptat și șterge-le de aici.",
   "notify.showBoth": "Afișează-le pe amândouă în Fișiere",
   "notify.fullTitle": "„{name}” este plin",
   "notify.fullBody": {

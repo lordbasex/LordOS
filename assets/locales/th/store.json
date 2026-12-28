@@ -285,6 +285,7 @@
   "updates.hwdata.name": "รายการฮาร์ดแวร์ที่ทดสอบแล้ว",
   "updates.hwdata.summary": "รายการฮาร์ดแวร์ที่ทดสอบกับ LordOS ฉบับปรับปรุง ({date})",
   "updates.none": "ทุกอย่างเป็นเวอร์ชันล่าสุดแล้ว",
+  "updates.held": "รอการอัปเดตครั้งถัดไป: {names} {reason}",
   "updates.title": "การอัปเดต",
   "upgrade": "อัปเดต",
   "version": "เวอร์ชัน {version}",

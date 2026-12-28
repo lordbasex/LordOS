@@ -190,6 +190,11 @@
   "notify.signinBody": "El proveedor dejó de aceptar el inicio de sesión guardado. Los cambios que hagas aquí esperan en este ordenador hasta que inicies sesión. Los archivos que conservaste se siguen abriendo.",
   "notify.conflictTitle": "También cambió en otro dispositivo",
   "notify.conflictBody": "{file} también cambió en {account}. Tu versión conservó el nombre; la otra está al lado como «{kept}».",
+  "notify.recoveredTitle": "Archivos recuperados",
+  "notify.recoveredBody": "Puede que algunos cambios no hayan llegado a su servidor. LordOS movió esos archivos a «{folder}», en tu carpeta personal: {count} ({size}). No se subió ni se borró nada.",
+  "notify.recoveredPart": "Los marcados «incomplete» no estaban enteros en este ordenador.",
+  "notify.recoveredEmpty": "Los marcados «empty» perdieron su contenido cuando el ordenador se apagó de golpe. No se enviaron: el servidor conserva su versión. Si vaciaste alguno tú, vuelve a hacerlo.",
+  "notify.recoveredEncrypted": "Los archivos de una carpeta cifrada aquí se pueden leer: no es un lugar seguro para ellos. Vuelve a ponerlos en la carpeta cifrada y bórralos de aquí.",
   "notify.showBoth": "Mostrar ambos en Archivos",
   "notify.fullTitle": "«{name}» está lleno",
   "notify.fullBody": {

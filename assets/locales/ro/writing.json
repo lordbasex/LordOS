@@ -11,6 +11,7 @@
   "panel.waiting": "Alma scrie…",
   "panel.timeout": "Alma a răspuns prea greu. Încearcă o selecție mai scurtă.",
   "panel.failed": "Alma nu a putut răspunde. Textul tău nu a fost modificat.",
+  "panel.language": "Răspunsul a venit în altă limbă și a fost ignorat. Încearcă din nou.",
   "panel.copied": "Copiat.",
   "panel.changed": "Textul s-a schimbat de când l-ai selectat. Copiază în schimb rezultatul.",
   "panel.local": "Pe acest computer · nimic nu ajunge online",

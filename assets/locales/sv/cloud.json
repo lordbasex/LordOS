@@ -190,6 +190,11 @@
   "notify.signinBody": "Leverantören slutade godta den sparade inloggningen. Ändringar som görs här väntar på den här datorn tills du loggar in. Filer som du behöll går fortfarande att öppna.",
   "notify.conflictTitle": "Ändrad på en annan enhet också",
   "notify.conflictBody": "{file} ändrades också i {account}. Din version behöll sitt namn; den andra ligger bredvid som ”{kept}”.",
+  "notify.recoveredTitle": "Filer räddade",
+  "notify.recoveredBody": "Vissa ändringar har kanske inte nått sin server. LordOS flyttade de filerna till ”{folder}” i din hemmapp: {count} ({size}). Inget laddades upp eller raderades.",
+  "notify.recoveredPart": "De som är märkta ”incomplete” fanns inte helt på den här datorn.",
+  "notify.recoveredEmpty": "De som är märkta ”empty” förlorade sitt innehåll när datorn stannade plötsligt. De skickades inte: servern behåller sin version. Om du själv tömde någon, gör det igen.",
+  "notify.recoveredEncrypted": "Filer från en krypterad mapp går att läsa här: det är ingen säker plats för dem. Lägg tillbaka dem i den krypterade mappen och ta bort dem härifrån.",
   "notify.showBoth": "Visa båda i Filer",
   "notify.fullTitle": "”{name}” är full",
   "notify.fullBody": {

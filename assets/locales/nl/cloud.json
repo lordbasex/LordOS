@@ -190,6 +190,11 @@
   "notify.signinBody": "De provider accepteert de bewaarde aanmelding niet meer. Wijzigingen die je hier maakt, wachten op deze computer tot je je aanmeldt. Bestanden die je hebt behouden, openen nog steeds.",
   "notify.conflictTitle": "Ook op een ander apparaat gewijzigd",
   "notify.conflictBody": "{file} is ook gewijzigd in {account}. Jouw versie heeft haar naam behouden; de andere staat ernaast als „{kept}”.",
+  "notify.recoveredTitle": "Bestanden hersteld",
+  "notify.recoveredBody": "Sommige wijzigingen zijn misschien niet op hun server aangekomen. LordOS heeft die bestanden verplaatst naar “{folder}” in je persoonlijke map: {count} ({size}). Er is niets geüpload of verwijderd.",
+  "notify.recoveredPart": "De bestanden met “incomplete” stonden niet volledig op deze computer.",
+  "notify.recoveredEmpty": "De bestanden met “empty” verloren hun inhoud toen de computer plotseling stopte. Ze zijn niet verzonden: de server houdt zijn versie. Als u er zelf een had leeggemaakt, doe dat dan opnieuw.",
+  "notify.recoveredEncrypted": "Bestanden uit een versleutelde map zijn hier leesbaar: dit is geen veilige plek voor ze. Zet ze terug in de versleutelde map en verwijder ze hier.",
   "notify.showBoth": "Toon beide in Bestanden",
   "notify.fullTitle": "„{name}” is vol",
   "notify.fullBody": {

@@ -9,7 +9,9 @@
 // globalThis.__safeStandin (the tests, a developer's console):
 //   touch()                     the finger on the security key (or set touchMs: it comes by itself)
 //   plug(on)                    the security key plugged in or not
-//   set({ speed, touchMs, busy: { path: [{ app, file }] }, vaultLocked, fail })     fail: the next call's error code
+//   set({ speed, touchMs, busy: { path: [{ app, file }] }, vaultLocked, fail, left, one, bare })     fail: the next call's error code
+//                               left: what the disk leaves undone in the next change of its ways; one: it took one copy of the header
+//                               bare: the next answer, whatever it says, in the place of the real one
 //   add(path, safe)             a safe that is already there: { length, key, kept, size, used }
 //   event(why)                  'sleep', 'lock', 'idle' (with minutes), 'signout': what lord-server does then
 import { closesOn, closingOf, canRemove, PASSWORD_MIN, safeName } from '../../../sdk/safemodel.js';
@@ -19,8 +21,10 @@ const CODE = ['7KQ2M', 'XW4TB', '9HRF3', 'C8VNZ', 'P5D1J', 'G6YSE', '2TKMA', 'R4
 
 export function createSafeStandin({ say, secret, files, root, timer = setTimeout } = {}) {
   const made = new Map(), open = new Map(), running = new Map(), ever = new Set();
-  const k = { speed: 1, touchMs: 1500, busy: {}, vaultLocked: false, fail: null, plugged: true };
+  const k = { speed: 1, touchMs: 1500, busy: {}, vaultLocked: false, fail: null, left: null, one: false, bare: null, plugged: true };
   let next = 1, turn = 0, touched = null;
+  // one change's answer, with what the disk left undone
+  const half = (d) => { const { left, one, bare } = k; Object.assign(k, { left: null, one: false, bare: null }); return bare || { ...d, ...(left == null ? null : { left }), ...(one ? { one } : null) }; };
   const send = (id, what, data) => say(id, what, data ? JSON.stringify(data) : undefined);
   const later = (ms, fn) => timer(fn, Math.max(0, ms * k.speed));
   const recovery = () => { turn++; return CODE.map((_, i) => CODE[(i + turn - 1) % CODE.length]).join('-'); };
@@ -97,7 +101,7 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
         if (way === 'passwords') { if (k.vaultLocked) stop('vault-locked'); if (!s.kept) stop('not-kept'); return; }
         if (way !== 'key' && !right(s, way, fields[way])) stop('wrong');
         if (way === 'key' && !s.keys.length) stop('other-key');
-      }, (c) => { const go = () => c.done({ mount: enter(path) }); if (way === 'key') key(c, go); else go(); });
+      }, (c) => { const go = () => c.done(half({ mount: enter(path) })); if (way === 'key') key(c, go); else go(); });
     },
     close: (path) => run(null, () => { if (!open.has(path)) stop('missing'); }, (c) => { const by = k.busy[path]; if (by?.length) c.fail('busy', by); else { leave(path); c.done({}); } }),
     cancel: (id) => { const j = running.get(id); if (!j) return false; j.cancel(); return true; },
@@ -111,7 +115,7 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
         proof(s, a.proof, fields);
       }, (c) => {
         const s = need(path);
-        const add = () => { if (a.kind === 'password') s.passwords.push(len); else s.keys.push(a.label || 'YubiKey 5C NFC'); c.done({ ways: waysOf(s) }); };
+        const add = () => { if (a.kind === 'password') s.passwords.push(len); else s.keys.push(a.label || 'YubiKey 5C NFC'); c.done(half({ ways: waysOf(s) })); };
         const then = () => (a.kind === 'key' ? key(c, add) : add());
         if (a.proof === 'key') key(c, then); else then();
       });
@@ -125,14 +129,14 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
         proof(s, a.proof, fields);
       }, (c) => {
         const s = need(path), i = Number(String(a.id).slice(1));
-        const go = () => { (String(a.id)[0] === 'p' ? s.passwords : s.keys).splice(i, 1); c.done({ ways: waysOf(s) }); };
+        const go = () => { (String(a.id)[0] === 'p' ? s.passwords : s.keys).splice(i, 1); c.done(half({ ways: waysOf(s) })); };
         if (a.proof === 'key') key(c, go); else go();
       });
     },
     newRecovery: (path, json, fields) => {
       const a = JSON.parse(json);
       return run(fields, () => { const s = need(path); if (!s) stop('not-safe'); proof(s, a.proof, fields); },
-        (c) => { const go = () => c.done({ recovery: recovery() }); if (a.proof === 'key') key(c, go); else go(); });
+        (c) => { const go = () => c.done(half({ recovery: recovery() })); if (a.proof === 'key') key(c, go); else go(); });
     },
     publish: (json) => { k.published = json; return true; },
     setClosing: (path, json) => { const s = need(path); if (!s) return false; s.closing = closingOf(JSON.parse(json)); return true; },

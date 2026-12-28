@@ -423,6 +423,8 @@ r=$(cmd refresh "$M/Projects"); sleep 1.5
 L3=$(cmd state | sed -n 's/.*"listed":\([0-9]*\).*/\1/p')
 check "#602: again within 5 seconds: Files is told, the server isn't asked" sh -c "[ '$L3' -gt '$L2' ] && ! ls '$M/Projects' | grep -q from-outside-2"
 
+# rclone deletes, as it mounts, a cached file whose record doesn't read: it goes to Recovered Files first (cloud/vfsrescue.c)
+WANT=$(cat "$VD/kept-new.txt"); : >"$VM/kept-new.txt"; touch -d '1 minute ago' "$VM/kept-new.txt"
 P1=$(rcd_pid)
 exec 6<"$M/notes.txt"                       # a file open in the mount: the folder is busy when it is unmounted
 r=$(cmd restart)
@@ -430,6 +432,9 @@ r=$(cmd wait '"restarts":1' 30)
 r2=$(cmd wait '"mounted":true' 30)
 P2=$(rcd_pid)
 check "Restart: a new rclone, mounted again" sh -c "[ '$r' != '${r#*ok}' ] && [ -n '$P2' ] && [ '$P1' != '$P2' ]"
+REC=$(find "$H/Recovered Files" -type f -name kept-new.txt)
+check "a file whose record didn't read was saved before the mount" test -n "$WANT" -a "$(cat "$REC" 2>/dev/null)" = "$WANT"
+check "and the state says so, for the notice" sh -c 'case "$1" in *"\"recovered\":{\"files\":1,"*"Recovered Files"*) exit 0;; esac; exit 1' x "$(cmd state)"
 check "files read after the restart" test "$(cat "$M/notes.txt")" = "changed here"
 check "a busy folder was unmounted anyway: one mount there, not two" test "$(grep -c " $M fuse.rclone " /proc/self/mounts)" = 1
 exec 6<&-
@@ -489,12 +494,23 @@ exec 6<"$M/notes.txt"                       # B11: a file still open when the se
 r=$(cmd quit)
 exec 3>&- 4<&-
 wait "$HP" 2>/dev/null
+check "no mark after a session with a file open" test ! -e "$H/.cache/lordos/cloud/ended/$ID"
 check "rclone ended with the first session" test -z "$(rcd_pid)"
 check "logout: no cloud mount left behind, even busy (B11)" sh -c "! grep -q ' $H/Cloud/' /proc/self/mounts"
 exec 6<&-
 start_harness
 r=$(cmd wait '"mounted":true' 30)
 check "next session: the renamed account mounted again" has "$r" '"ok"'
+# a good end is marked, so the next mount needn't compare every copy with its record (cloud/vfsrescue.h); not with a file left open
+EM=$H/.cache/lordos/cloud/ended/$ID
+check "nor while it is mounted" test ! -e "$EM"
+r=$(cmd quit)
+exec 3>&- 4<&-
+wait "$HP" 2>/dev/null
+check "rclone ended by itself: marked" test -e "$EM"
+start_harness
+r=$(cmd wait '"mounted":true' 30)
+check "mounted again: the mark goes" sh -c "[ ! -e '$EM' ] && [ '$r' != '${r#*ok}' ]"
 # (no providers() first: add asks rclone for the list itself)
 r=$(cmd add webdav office "{\"url\":\"http://127.0.0.1:$PORT\",\"user\":\"dav\",\"pass\":\"davpass\"}")
 check "after a rename and a new session: same kind, other case updates it (no nameTaken)" has "$r" "\"id\":\"$ID\""

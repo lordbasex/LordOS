@@ -190,6 +190,11 @@
   "notify.signinBody": "Der Anbieter akzeptiert die gespeicherte Anmeldung nicht mehr. Hier vorgenommene Änderungen warten auf diesem Computer, bis du dich anmeldest. Behaltene Dateien lassen sich weiterhin öffnen.",
   "notify.conflictTitle": "Auch auf einem anderen Gerät geändert",
   "notify.conflictBody": "{file} wurde auch in {account} geändert. Deine Version hat ihren Namen behalten; die andere liegt daneben als „{kept}“.",
+  "notify.recoveredTitle": "Dateien gerettet",
+  "notify.recoveredBody": "Einige Änderungen sind vielleicht nicht auf ihrem Server angekommen. LordOS hat diese Dateien nach „{folder}“ in deinem persönlichen Ordner verschoben: {count} ({size}). Es wurde nichts hochgeladen oder gelöscht.",
+  "notify.recoveredPart": "Die mit „incomplete“ markierten waren nicht vollständig auf diesem Computer.",
+  "notify.recoveredEmpty": "Die mit „empty“ markierten haben ihren Inhalt verloren, als der Computer plötzlich ausging. Sie wurden nicht gesendet: Der Server behält seine Version. Wenn Sie selbst eine geleert haben, tun Sie es noch einmal.",
+  "notify.recoveredEncrypted": "Dateien aus einem verschlüsselten Ordner sind hier lesbar: Das ist kein sicherer Ort für sie. Legen Sie sie in den verschlüsselten Ordner zurück und löschen Sie sie hier.",
   "notify.showBoth": "Beide in „Dateien“ anzeigen",
   "notify.fullTitle": "„{name}“ ist voll",
   "notify.fullBody": {

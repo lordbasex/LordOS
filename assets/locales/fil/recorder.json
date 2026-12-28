@@ -18,5 +18,21 @@
   "exported": "Na-save ang “{name}”",
   "exportError": "Hindi ma-export",
   "renameError": "Hindi mapalitan ang pangalan (mayroon na bang ganoong pangalan?)",
-  "emptyTitle": "Pumili o gumawa ng recording"
+  "emptyTitle": "Pumili o gumawa ng recording",
+  "set.title": "Mga Setting ng Voice Recorder",
+  "set.micHint": "Ano ang ipinangre-record",
+  "set.filesHint": "Format at folder",
+  "set.micText": "Ang default ng system ay ang mikroponong pinili sa Mga Setting → Tunog.",
+  "set.source": "Mag-record gamit ang",
+  "set.missing": "Hindi nakakonekta ang “{name}”. Hangga’t wala ito, ang default ng system ang gagamitin.",
+  "set.inUse": "Ginagamit ngayon",
+  "set.noMic": "Walang nakakonektang mikropono",
+  "set.next": "Gagamitin ang pinili mo simula sa susunod na recording.",
+  "set.format": "Format sa pag-export",
+  "set.where": "Kung saan nakatago ang mga recording",
+  "set.open": "Buksan ang folder",
+  "set.systemNone": "Default ng system",
+  "set.system": "Default ng system (ngayon: {name})",
+  "set.noise": "{name}. Tinatanggal ang ingay sa paligid mo para boses mo lang ang marinig.",
+  "using": "Mikropono: {name}"
 }

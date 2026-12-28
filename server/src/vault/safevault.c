@@ -39,6 +39,8 @@ typedef struct SJob {
     L2Info info;
     L2SlotInfo sl[L2_MAX_SLOTS];
     int nsl, made;
+    const char *left;                  /* what the disk failed to do in a change that is answered as made (safevault.h) */
+    int one;                           /* the disk took only one of the header's two copies */
 } SJob;
 
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
@@ -77,6 +79,7 @@ static const char *luks_code(int r) {
     switch (r) {
     case LUKS2_ENOTLUKS: case LUKS2_EDAMAGED: return "not-safe";
     case LUKS2_EUNSUP: return "settings";
+    case LUKS2_EUNSURE: return "unsure";
     case LUKS2_EBADKEY: return "wrong";
     case LUKS2_ELAST: return "last-way";
     default: return "failed";
@@ -248,7 +251,11 @@ static L2 *do_create(SJob *j, const L2Io *io, uint8_t *vk, uint8_t *secret) {
     if (pass) password_cost(&kdf);
     L2Key kp = { .kind = L2K_PASSWORD, .data = j->text, .len = pass ? strlen(j->text) : 0 };
     if (cancelled(j) || bad(j, luks2_create(io, SAFE_SECTOR, pass ? &kp : &kk, pass ? &kdf : NULL, vk, &l))) return NULL;
-    if ((pass && j->with_key && bad(j, luks2_add(l, vk, &kk, NULL, NULL))) || add_recovery(j, l, vk, NULL) || give_key(j, vk)) { luks2_free(l); return NULL; }
+    if ((pass && j->with_key && bad(j, luks2_add(l, vk, &kk, NULL, NULL))) || add_recovery(j, l, vk, NULL) || give_key(j, vk)) {
+        if (j->err && !strcmp(j->err, "unsure")) j->err = "failed";      /* lord-server deletes the file */
+        luks2_free(l);
+        return NULL;
+    }
     return l;
 }
 
@@ -265,14 +272,21 @@ static void do_change(SJob *j, L2 *l, uint8_t *vk, uint8_t *secret) {
         if (!found) { j->err = "failed"; return; }
         if (!others) { j->err = "last-way"; return; }
         if (open_way(j, l, j->slot, vk) || cancelled(j)) return;
-        bad(j, luks2_remove(l, j->slot));
+        int r = luks2_remove(l, j->slot);
+        if (r == LUKS2_ELEFT) j->left = "data";              /* it is out: that is what is answered */
+        else bad(j, r);
         return;
     }
     if (open_way(j, l, -1, vk) || cancelled(j)) return;
     if (j->op == SJ_RECOVERY) {
-        /* the new one first: at no moment is the safe without one */
-        if (add_recovery(j, l, vk, NULL)) { sm_wipe(j->rec, sizeof j->rec); return; }
-        for (int i = 0; i < n; i++) if (s[i].type == L2S_RECOVERY && bad(j, luks2_remove(l, s[i].slot))) return;
+        int left = LUKS2_OK;
+        if (bad(j, luks2_recovery_new(j->rec))) return;
+        L2Key k = { .kind = L2K_RECOVERY, .data = j->rec, .len = strlen(j->rec) };
+        int r = luks2_renew_recovery(l, vk, &k, &left);
+        /* a key that is in the file, or may be, always reaches the person, with what is known of it and of the old one */
+        if (r == LUKS2_EUNSURE) j->left = "unsure";
+        else if (bad(j, r)) sm_wipe(j->rec, sizeof j->rec);
+        else j->left = left == LUKS2_ELEFT ? "data" : left ? "old" : NULL;
         return;
     }
     if (j->with_key) {
@@ -310,12 +324,13 @@ static void work(SJob *j, uint8_t *vk, uint8_t *secret) {
                 pthread_mutex_unlock(&mu);
             }
             if (!j->err && !cancelled(j) && !open_way(j, l, -1, vk)) {
-                if (j->info.one_copy) luks2_repair(l);      /* what a cut left; a failure changes nothing here */
+                /* what a cut left. A disk that doesn't take it doesn't keep the safe from opening. One with both copies isn't written to open it */
+                if (j->info.one_copy) j->one = luks2_repair(l) == LUKS2_EIO;
                 give_key(j, vk);
             }
         } else if (j->op != SJ_INFO) do_change(j, l, vk, secret);
     }
-    if (l) { luks2_info(l, &j->info); j->nsl = luks2_slots(l, j->sl); luks2_free(l); }
+    if (l) { luks2_info(l, &j->info); if (j->op == SJ_CREATE || j->op == SJ_ADD || j->op == SJ_REMOVE || j->op == SJ_RECOVERY) j->one = j->info.one_copy; j->nsl = luks2_slots(l, j->sl); luks2_free(l); }
 }
 
 static void *job_thread(void *arg) {
@@ -412,6 +427,8 @@ static void finish(SJob *j) {
         vb_ki(&b, "kept", kept);
         if (j->rec[0]) vb_ks(&b, "recovery", j->rec);
         if (j->op == SJ_ADD) vb_ki(&b, "made", j->made);
+        if (j->left) vb_ks(&b, "left", j->left);
+        if (j->one) vb_kb(&b, "one", 1);
         vb_key(&b, "slots");
         vb_open(&b, '[');
         for (int i = 0; i < j->nsl; i++) {

@@ -375,7 +375,7 @@ int vc_request_wait_fds(const char *json, size_t len, int *fds, int nfds, char *
         if (rlen) *rlen = waiters[slot].len;
         waiters[slot].used = 0;
         r = 0;
-    } else waiters[slot].gone = 1;
+    } else { waiters[slot].gone = 1; r = VC_TIMEOUT; }
     pthread_mutex_unlock(&mu);
     return r;
 }

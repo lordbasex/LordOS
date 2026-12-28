@@ -18,5 +18,21 @@
   "exported": "S’ha desat «{name}»",
   "exportError": "No s’ha pogut exportar",
   "renameError": "No s’ha pogut canviar el nom (potser ja existeix aquest nom?)",
-  "emptyTitle": "Tria o fes un enregistrament"
+  "emptyTitle": "Tria o fes un enregistrament",
+  "set.title": "Configuració de Gravadora de veu",
+  "set.micHint": "Amb què grava",
+  "set.filesHint": "Format i carpeta",
+  "set.micText": "El micròfon predeterminat del sistema és el triat a Configuració → So.",
+  "set.source": "Grava amb",
+  "set.missing": "«{name}» no està connectat. Mentrestant es fa servir el del sistema.",
+  "set.inUse": "En ús ara",
+  "set.noMic": "No hi ha cap micròfon connectat",
+  "set.next": "El que has triat es fa servir a partir del proper enregistrament.",
+  "set.format": "Format per exportar",
+  "set.where": "On es desen els enregistraments",
+  "set.open": "Obre la carpeta",
+  "set.systemNone": "Predeterminada del sistema",
+  "set.system": "Predeterminada del sistema (ara: {name})",
+  "set.noise": "{name}. Elimina el soroll del teu voltant perquè només se senti la teva veu.",
+  "using": "Micròfon: {name}"
 }

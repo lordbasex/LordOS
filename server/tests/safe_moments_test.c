@@ -134,6 +134,7 @@ void fsops_set_waiting(int (*fn)(const char *)) { (void)fn; }
 const char *fsops_home(void) { return home; }
 int fsops_resolve_target(const char *p, char *out, size_t n, char *d, size_t dn, int *down) { (void)d; (void)dn; (void)down; snprintf(out, n, "%s", p); return 0; }
 int bgsave_put(const char *dst, const char *tmp, const char *data, size_t len, unsigned f) { (void)dst; (void)tmp; (void)data; (void)len; (void)f; return 0; }
+void bgsave_flush(const char *dst) { (void)dst; }
 static int room(const char *f, uint64_t *l, uint64_t *m) { (void)f; *l = 100ull << 30; *m = 512ull << 20; return 0; }
 
 /* ---- one case ---- */

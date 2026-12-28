@@ -344,7 +344,7 @@ catalog), or, when the main thread must keep deciding it itself, read once first
 the main thread finds the kernel's caches full. Never an `fsync` on the main thread for something the end of the
 session already waits for.
 
-## Backups and a slow disk (in development, after 0.8.10.4)
+## Backups and a slow disk (since 0.8.10.5)
 
 The maintainer's desktop stood still for 15.8 s and 27.7 s right after signing in: `stall: 27660.2 ms call backup.status`,
 the first call of the session. Backups go to a mechanical disk with 39 snapshots of about 587,000 hard-linked files, and
@@ -380,7 +380,7 @@ The rule it leaves: **a mutex the main thread takes guards memory, and nobody ho
 network or the log. A lowest-priority thread makes it worse: whoever it keeps waiting inherits its place in the queue.
 `tests/backup_disk_test.c` checks that rule on every call instead of measuring time, and can be copied for another module.
 
-## Saving on a slow disk (in development, after 0.8.10.4)
+## Saving on a slow disk (since 0.8.10.5)
 
 `lord.fs.write` and the other changes an app asks for (a new folder, a rename, the Trash) ran on the main thread. On a stick that a big copy
 is filling, the kernel makes whoever writes wait for the disk's turn, so the desktop waited too. Measured in a virtual machine

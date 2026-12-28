@@ -16,10 +16,10 @@ import { wm } from './windows.js';
 import { Overlay } from './layers.js';
 import { registerStatusItem, statusPanelAt, statusPanelRoom } from './statusitems.js';
 import { ScrollView } from './components.jsx';
-import { notify } from './notify.js';
+import { notify, updateNotification } from './notify.js';
 import { openUrl } from './sysopen.js';
 import { cloud, cloudState } from './cloud.js';
-import { menuGlyph, stateLine, transfers, recentRows, movingRows, allPaused, accountColor, usage, conflictName, sortAccounts, liveOnly, toggleOnly, panelAction, liveAccounts, transitions as transitionsOf } from './cloudmodel.js';
+import { menuGlyph, stateLine, transfers, recentRows, movingRows, allPaused, accountColor, usage, conflictName, sortAccounts, liveOnly, toggleOnly, panelAction, liveAccounts, newRecovered, recoveredNames, transitions as transitionsOf } from './cloudmodel.js';
 import { CloudGlyph, AccountBadge } from './cloudui.jsx';
 import { installCloudMock } from './cloudmock.js';
 import { askKeyringUnlock } from './vault.js';
@@ -165,6 +165,22 @@ function announce(ev, st) {
   }
 }
 
+// Files whose changes may not have gone up, moved out of rclone's cache before it deleted them or sent them empty
+// (lord-server's cloud/vfsrescue.c, also for Connect to Server's). One notice for the session, however many files, servers and
+// accounts: the first names and how many more, and the folder has them all. Also when it happened before the desktop was on
+let toldRecovered = 0, recoveredId = 0;
+function announceRecovered(st) {
+  const r = newRecovered(st, toldRecovered);
+  if (!r) return;
+  toldRecovered = r.at;
+  // the names first, then what to do with the readable ones, and what was not sent
+  const body = `${recoveredNames(r)}\n` + [r.encrypted ? t('cloud.notify.recoveredEncrypted') : '', r.empty ? t('cloud.notify.recoveredEmpty') : '',
+    r.files > (r.empty || 0) ? t('cloud.notify.recoveredBody', { folder: r.path.split('/').pop(), count: r.files, size: formatBytes(r.bytes) }) : '', r.incomplete ? t('cloud.notify.recoveredPart') : ''].filter(Boolean).join(' ');
+  if (recoveredId && updateNotification(recoveredId, { body, sticky: true }, { reshow: true })) return;
+  recoveredId = notify({ app: 'files', label: t('cloud.title'), icon: () => h(CloudGlyph, { kind: 'cloud', size: 16, color: '#0a84ff' }), sticky: true, whole: true, title: t('cloud.notify.recoveredTitle'), body,
+    actions: [{ id: 'show', label: t('cloud.showInFiles'), primary: true, run: () => openFiles(r.path) }] });
+}
+
 let started = false;
 export function startCloud() {
   if (started) return;
@@ -175,9 +191,11 @@ export function startCloud() {
     if (typeof lord !== 'undefined' && !lord.cloud && (dev === true || ['states', 'providersFail', 'locked', 'crashed'].includes(dev))) installCloudMock(lord.fs.home(), dev === true ? '' : dev);
   } catch (e) { console.log(`cloud mock: ${e}`); }
   let prev = cloudState.get();
+  announceRecovered(prev);
   cloudState.subscribe(() => {
     const next = cloudState.get();
     try { for (const ev of transitionsOf(prev, next)) announce(ev, next); } catch (e) { console.log(`cloud: ${e}`); }
+    announceRecovered(next);
     prev = next;
   });
   registerStatusItem('cloud', CloudItem, 4.5);

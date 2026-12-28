@@ -1,5 +1,6 @@
 /* rconnect.c — see rconnect.h. */
 #include "rconnect.h"
+#include "rconnect_cache.h"
 #include "lanaddr.h"
 #include "../doc/wire.h"
 #include "../fsops.h"
@@ -250,12 +251,18 @@ static void mount_job(void) {
     if ((size_t)snprintf(dir, sizeof dir, "%s/%s on %s%s", remote_root(root, sizeof root), q.kind, q.host, ptxt) >= sizeof dir) { close(fd); finish("failed", NULL, NULL); return; }
     mkparents(dir);
     if (mounted_at(dir)) { close(fd); finish("done", NULL, dir); return; }
+    /* a cache for this server alone: with one for all, a change waiting for a server went up to the next one opened */
+    char cache[PATH_MAX], from[320];
+    snprintf(from, sizeof from, "%s on %s%s", q.kind, q.host, ptxt);
+    rconnect_cache_old(fsops_home(), "/proc/self/mounts");
+    if (rconnect_cache_dir(fsops_home(), q.kind, q.host, q.port, q.user, q.path, cache, sizeof cache)) { close(fd); finish("failed", NULL, NULL); return; }
+    if (rconnect_cache_ready(fsops_home(), cache, from)) { close(fd); finish("recover", NULL, NULL); return; }
     char src[240] = "r:";
     if (strcmp(q.kind, "webdav") && strcmp(q.kind, "davs")) snprintf(src, sizeof src, "r:%s", q.path);
     /* rclone keeps a folder's listing this long (5 minutes by default), and nothing can make this mount forget it, so what
      * somebody else puts there and Files' Refresh waited for that. Shorter is worse on a far server: every level of the path
      * is listed again each time (docs/FILES.md, measured) */
-    char *argv[] = { "rclone", "mount", src, dir, "--config", "/proc/self/fd/3", "--dir-cache-time", "10s", "--vfs-cache-mode", "writes", "--contimeout", "8s", "--low-level-retries", "2", "--retries", "1", NULL };
+    char *argv[] = { "rclone", "mount", src, dir, "--config", "/proc/self/fd/3", "--cache-dir", cache, "--dir-cache-time", "10s", "--vfs-cache-mode", "writes", "--contimeout", "8s", "--low-level-retries", "2", "--retries", "1", NULL };
     pid_t p = fork();
     if (!p) {
         child_fds(-1, fd);
@@ -272,7 +279,8 @@ static void mount_job(void) {
         if (mounted_at(dir)) {
             close(fd);
             finish("done", NULL, dir);
-            waitpid(p, NULL, 0);
+            int end = 1;
+            if (waitpid(p, &end, 0) == p && WIFEXITED(end) && !WEXITSTATUS(end)) rconnect_cache_ended(cache);
             rmdir(dir);
             return;
         }

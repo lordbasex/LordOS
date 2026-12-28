@@ -1,6 +1,6 @@
 # Passwords on a KeePass file
 
-**Status: built, in development for a version after 0.8.10.3, and not released.** The maintainer approved K1 to K6 and K9 on
+**Status: built, in LordOS since 0.8.10.5.** The maintainer approved K1 to K6 and K9 on
 2026-12-23 (`AGENTS.md`, "Passwords on a `.kdbx`"); not K7, so Mail's private keys stay out of the file, and safes (K8) come
 later. Not tried yet with a real security key ([PASSWORDS-YUBIKEY-TEST.md](PASSWORDS-YUBIKEY-TEST.md)). Where this file and
 `AGENTS.md` differ, `AGENTS.md` wins. What was tried, and with what result, is in section 13.
@@ -286,7 +286,7 @@ less than half a second do wait: a change is never answered as saved before it i
 | `/tmp`, the Trash, folders of the system or of other people, folders shared with Android or the network, the Backups disk | Refused |
 | Loose in the home folder, outside any folder | Refused: a folder can be closed to other apps, and the home can't (6.4) |
 | A folder shared with a machine, running or not, to read only too; one inside it; a machine's or a group's Transfer folder | Refused, when it is chosen and again when it is used (`vm_dir_shared`). One that *holds* a shared folder is fine: a machine sees nothing above what it is given |
-| A folder open to other computers (Settings → Sharing → Folder sharing, in development), or one inside it | Refused while it is being served, when it is chosen and again when it is used (`sh_dir_served`). With sharing off or paused it is accepted, and then that folder isn't served any more ([FOLDER-SHARING.md](FOLDER-SHARING.md) section 7) |
+| A folder open to other computers (Settings → Sharing → Folder sharing), or one inside it | Refused while it is being served, when it is chosen and again when it is used (`sh_dir_served`). With sharing off or paused it is accepted, and then that folder isn't served any more ([FOLDER-SHARING.md](FOLDER-SHARING.md) section 7) |
 
 ### 6.3 Missing
 
@@ -322,7 +322,7 @@ past it. Every way to a file asks it:
 | Folders lent to Flatpak apps | A folder that holds it isn't lent. One lent before stops being lent the next time the app starts |
 | A Flatpak app allowed to see the whole home folder, or other disks | The **folder** the vault is in isn't in what it sees, nor the one of the vault from before a conversion or a move, on any disk (`fsops_vault_cover`, `sandbox.h`'s `hide`). It gets "permission denied", so an app that synchronises doesn't take it for a folder that was emptied |
 | Folders shared with a machine | A folder that holds it isn't shared, not to read either. Looked at when it is shared and at every start |
-| Folders shared on the network (in development) | A folder that holds it isn't shared, not to read either. Root looks when it is shared and at every start of the service (`share/shfolder.c` `shf_vault_hit`) |
+| Folders shared on the network | A folder that holds it isn't shared, not to read either. Root looks when it is shared and at every start of the service (`share/shfolder.c` `shf_vault_hit`) |
 | An AI agent (Hands) | Passwords is the person's alone, and choosing where the vault goes is refused on its input |
 
 **Why the folder and not the file.** Every save puts another file in the place of the vault, and what covers a file is lost with

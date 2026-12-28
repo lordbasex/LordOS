@@ -46,9 +46,9 @@ Several methods can live side by side. The vault locks itself after 5 minutes of
 
 [[shot:2]]
 
-## Your vault as a file of yours (in development)
+## Your vault as a file of yours (since 0.8.10.5)
 
-The next version can keep the vault in a standard `.kdbx` file, in the folder you choose, instead of LordOS's own folder. The latest release, 0.8.10.4, doesn't have it.
+Passwords can keep the vault in a standard `.kdbx` file, in the folder you choose, instead of LordOS's own folder.
 
 - **Other password managers open it** with your password. A security key, a key file and the recovery key go on opening it in LordOS.
 - **Changes from another program or another computer are joined,** at once if Passwords is open and when you unlock it if it was locked. If both sides changed the same item, you choose, and the other version stays in its history. No clock decides, so a computer with the wrong date doesn't undo anything.

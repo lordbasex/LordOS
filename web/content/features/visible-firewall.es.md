@@ -20,6 +20,8 @@ Imaginate un edificio con un guardia en la puerta de cada departamento en lugar 
 
 [[shot:2]]
 
+**Te avisa cuando tus reglas no se están aplicando (desde la 0.8.10.5).** Si tenés reglas guardadas y el kernel o el servicio no pueden aplicarlas, una notificación por sesión lo dice y abre Ajustes → Privacidad, que explica por qué. (#636)
+
 ## Cómo funciona
 
 **1. Cada app tiene un nombre que el kernel puede ver.** Cuando abrís una app de Linux desde el lanzador de apps, `lord-server` le pide a root que la ubique en su propio cgroup, `app-lordos-<id>.scope`. Las apps `.lpk` instaladas reciben `app-lordos-lpk-<id>.scope`. Estos scopes los crea y los tiene root, así que una app no se puede mudar a otro.

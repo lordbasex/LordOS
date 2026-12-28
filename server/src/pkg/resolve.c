@@ -22,9 +22,11 @@
 #include "deb.h"
 #include "../errcode.h"
 
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 
 #define T_KEEP (-2)
 #define T_NONE (-1)
@@ -61,6 +63,7 @@ typedef struct {
     Ref *prov, *rdep, *conf;            /* from what's installed: provides, depends on, conflicts with */
     int nprov, nrdep, nconf;
     int budget, may_remove;
+    char *floor;                        /* the search stops when the stack gets here (stack_floor) */
     int ma;                             /* multiarch in play: a foreign package is installed or indexed */
     int pair_block;                     /* the last option gather() left out only for its other architecture, or -1 */
     const char *native;                 /* the native architecture's name */
@@ -68,6 +71,46 @@ typedef struct {
 } S;
 
 #define FSUF ":" DEB_FOREIGN_ARCH       /* the foreign architecture's key suffix */
+
+/* solve and apply_install call themselves, as deep as the packages' own alternatives and conflicts go, and those come from
+ * an index. The search stops with STACK_SPARE left of the stack of the thread it runs on, whatever its size, as it does
+ * when it has tried too many combinations. */
+#define STACK_SPARE (64 * 1024)
+static char *stack_floor(void) {
+    pthread_attr_t a;
+    void *lo = NULL;
+    size_t size = 0, guard = 0;
+    char *here = __builtin_frame_address(0);
+    if (!pthread_getattr_np(pthread_self(), &a)) {
+        if (pthread_attr_getstack(&a, &lo, &size)) lo = NULL;
+        pthread_attr_getguardsize(&a, &guard);
+        pthread_attr_destroy(&a);
+    }
+    if (!lo || (char *)lo > here) {
+        /* only for a program's first thread, with no /proc to read (a chroot): most of its limit, little used so far */
+        struct rlimit l;
+        size_t max = 8 * 1024 * 1024;
+        if (!getrlimit(RLIMIT_STACK, &l) && l.rlim_cur < max) max = (size_t)l.rlim_cur;
+        return here - max / 4 * 3;
+    }
+    /* a stack with no limit (ulimit -s unlimited): 8 MB of it */
+    if (here - (char *)lo > 8 * 1024 * 1024) return here - 8 * 1024 * 1024 + STACK_SPARE;
+    return (char *)lo + guard + STACK_SPARE;
+}
+#ifdef PLAN_STACK_TEST
+size_t plan_stack_most;                 /* tests: the deepest any search of this process went, in bytes */
+static char *stack_from;
+#endif
+static int too_deep(S *s) {
+    char *here = __builtin_frame_address(0);
+#ifdef PLAN_STACK_TEST
+    if ((size_t)(stack_from - here) > plan_stack_most) plan_stack_most = (size_t)(stack_from - here);
+#endif
+    if (here > s->floor) return 0;
+    s->budget = 0;                      /* and no other way is tried from here */
+    lerr_set(s->err, sizeof s->err, "pkg.tooManyCombinations", NULL);
+    return 1;
+}
 
 /* ---- nodes ---- */
 
@@ -581,6 +624,7 @@ static void err_base(S *s, const char *code, const Node *n) {
 }
 
 static int apply_install(S *s, int ni, long rec, const char *why) {
+    if (too_deep(s)) return 0;
     Node *n = nd(s, ni);
     if (n->remove_req) { lerr_set(s->err, sizeof s->err, "pkg.neededButRemoved", "name", n->name, NULL); return 0; }
     /* multiarch: the other architecture of this package, if the plan has it */
@@ -715,6 +759,7 @@ static void describe_missing(S *s, const Node *owner, const char *g, const char 
 }
 
 static int solve(S *s, int qpos) {
+    if (too_deep(s)) return 0;
     while (qpos < s->nq) {
         Item it = s->q[qpos++];
         Node *owner = nd(s, it.node);
@@ -768,6 +813,20 @@ static int solve(S *s, int qpos) {
         return 0;
     }
     return 1;
+}
+
+/* Why an update is held, when it is something it depends on that nothing here can give (#674): said before the conflict
+ * that the same missing package also causes (lordos-themes breaks the older lordos it can't be used with). */
+static void held_dependency(S *s, int ni) {
+    Node *n = nd(s, ni);
+    for (int f = F_DEPENDS; f <= F_PREDEPENDS; f++) {
+        const char *p = field_of(s, n, n->cand, f), *e = p + strlen(p), *g = p;
+        DebRel r[MAX_ALTS];
+        Opt opt[MAX_ALTS];
+        int k;
+        for (; (k = deb_next_group(&p, e, r, MAX_ALTS)) > 0; g = p)
+            if (!group_ok(s, ni, r, k) && !gather(s, ni, r, k, opt, MAX_ALTS)) { describe_missing(s, nd(s, ni), g, p); return; }
+    }
 }
 
 /* Reviews what changed and whatever depends on it until nothing else changes. */
@@ -893,6 +952,10 @@ int plan_make(const Idx *x, const Status *st, const char *const *install, int ni
     s.x = x;
     s.st = st;
     s.o = o;
+    s.floor = stack_floor();
+#ifdef PLAN_STACK_TEST
+    stack_from = __builtin_frame_address(0);
+#endif
     s.budget = BUDGET;
     s.may_remove = 1;                   /* the extra removals are computed and then confirmed */
     s.pair_block = -1;
@@ -949,14 +1012,20 @@ int plan_make(const Idx *x, const Status *st, const char *const *install, int ni
             if (n->target != T_KEEP || n->cand < 0 || ver_cmp(idx_s(x, x->pkg[n->cand].version), p->version) <= 0) continue;
             int lm = s.nlog, qm = s.nq;
             s.budget = BUDGET;
+            s.err[0] = 0;
             if (apply_install(&s, k, n->cand, "pkg.why.upgrade") && solve(&s, qm)) continue;
             undo_to(&s, lm);
             s.nq = qm;
-            if (out->nheld < 32) snprintf(out->held[out->nheld++], sizeof out->held[0], "%s", p->key);
+            if (out->nheld < 32) {
+                held_dependency(&s, k);
+                snprintf(out->held_why[out->nheld], sizeof out->held_why[0], "%s", s.err[0] ? s.err : "pkg.unresolvable");
+                snprintf(out->held[out->nheld++], sizeof out->held[0], "%s", p->key);
+            }
         }
         s.err[0] = 0;
         s.may_remove = 1;
     }
+    s.budget = BUDGET;                  /* what an update held above used up is not what this needs */
     if (ok) ok = settle(&s);
     if (ok && o->orphans) mark_orphans(&s);
     if (ok) ok = pairs_ok(&s);
@@ -1012,6 +1081,39 @@ int plan_make(const Idx *x, const Status *st, const char *const *install, int ni
     for (int i = 0; i < s.nblocks; i++) free(s.blocks[i]);
     free(s.blocks); free(s.ht); free(s.log); free(s.q); free(s.prov); free(s.rdep); free(s.conf);
     return ok ? 0 : -1;
+}
+
+int upgrades_list(const Idx *x, const Status *st, Upgrade **out, int *n) {
+    *out = NULL;
+    *n = 0;
+    int cap = 0;
+    for (int i = 0; x->map && i < st->n; i++) {
+        const StPkg *p = &st->p[i];
+        long cand = pkg_candidate(x, p->key, strlen(p->key), p);
+        if (cand < 0 || ver_cmp(idx_s(x, x->pkg[cand].version), p->version) <= 0) continue;
+        if (*n == cap) {
+            cap = cap ? cap * 2 : 64;
+            Upgrade *v = realloc(*out, sizeof *v * (size_t)cap);
+            if (!v) { free(*out); *out = NULL; *n = 0; return -1; }
+            *out = v;
+        }
+        (*out)[(*n)++] = (Upgrade){ .p = p, .cand = cand };
+    }
+    if (!*n) return 0;
+    PlanOpts o = { .upgrade_all = 1 };
+    Plan p;
+    plan_make(x, st, NULL, 0, NULL, 0, &o, &p);
+    for (int i = 0; p.ok && i < *n; i++) {
+        Upgrade *u = &(*out)[i];
+        int done = 0;
+        for (int k = 0; k < p.n && !done; k++) done = p.items[k].action == PA_UPGRADE && !strcmp(p.items[k].name, u->p->key);
+        if (done) continue;
+        u->held = 1;
+        snprintf(u->why, sizeof u->why, "pkg.unresolvable");
+        for (int k = 0; k < p.nheld; k++) if (!strcmp(p.held[k], u->p->key)) snprintf(u->why, sizeof u->why, "%s", p.held_why[k]);
+    }
+    plan_free(&p);
+    return 0;
 }
 
 /* ---- order for dpkg ---- */

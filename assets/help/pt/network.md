@@ -2,7 +2,7 @@
 title: Rede e Wi-Fi
 section: system
 order: 60
-keywords: rede, wifi, internet, ethernet, cabo, dhcp, ip, dns
+keywords: rede, wifi, internet, ethernet, cabo, dhcp, ip, dns, compartilhar, pastas compartilhadas, smb, samba
 ---
 # Rede e Wi-Fi
 
@@ -21,3 +21,9 @@ mostra o IP do computador.
 
 Conectar a uma Wi-Fi não exige ser administrador; mudar a configuração de uma placa, sim. As senhas
 das redes são guardadas pelo sistema e só o root as lê. Para VPN, veja [VPN](help:vpn).
+
+## Compartilhar pastas
+
+[Ajustes → Compartilhar](settings:sharing) → **Compartilhamento de pastas** deixa outros computadores da sua rede abrirem as
+pastas que você escolher. Fica desligado até um administrador ligar. Cada pessoa precisa de uma **senha de compartilhamento**, que
+não é a de login, e a página mostra o endereço para abrir no outro computador. Em uma rede onde você não o ligou, ele pausa sozinho.

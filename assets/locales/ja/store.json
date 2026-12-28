@@ -285,6 +285,7 @@
   "updates.hwdata.name": "テスト済みハードウェアの一覧",
   "updates.hwdata.summary": "LordOS でテストされたハードウェアの最新一覧（{date}）",
   "updates.none": "すべて最新です。",
+  "updates.held": "次回以降のアップデート待ち: {names}。{reason}。",
   "updates.title": "アップデート",
   "upgrade": "アップデート",
   "version": "バージョン {version}",

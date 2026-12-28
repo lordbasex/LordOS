@@ -24,6 +24,7 @@
   "err.noSession": "Kailangan ni Alma ang iyong LordOS session: patakbuhin ito sa isang terminal sa iyong desktop.",
   "err.busy": "Abala ang AI engine. Subukang muli maya-maya.",
   "err.timeout": "Masyadong natagalan ang model sa pagsagot. Subukan ang mas maikling teksto.",
+  "err.language": "Dumating ang sagot sa ibang wika, kaya hindi ito ginamit. Subukan ulit.",
   "err.failed": "Hindi nakasagot ang model.",
   "err.denied": "Ang user lang ng session na ito ang makagagamit ng Pagsusulat nito.",
   "status.on": "✨ AI Pagsusulat: naka-on",

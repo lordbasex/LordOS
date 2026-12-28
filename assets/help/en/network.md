@@ -2,7 +2,7 @@
 title: Network and Wi-Fi
 section: system
 order: 60
-keywords: network, wifi, internet, ethernet, wired, dhcp, ip, dns
+keywords: network, wifi, internet, ethernet, wired, dhcp, ip, dns, share, sharing, smb, samba
 ---
 # Network and Wi-Fi
 
@@ -22,3 +22,9 @@ screen already shows the computer's IP.
 Joining a Wi-Fi network doesn't require an administrator; changing an interface's configuration
 does. Network passwords are stored by the system and only root can read them. For VPNs, see
 [VPN](help:vpn).
+
+## Share folders
+
+[Settings → Sharing](settings:sharing) → **Folder sharing** lets other computers of your network open the folders you choose.
+It is off until an administrator turns it on. Each person needs a **sharing password**, which isn't the one for signing in, and
+the page shows the address to open from the other computer. On a network where you didn't turn it on, sharing pauses by itself.

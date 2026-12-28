@@ -293,6 +293,7 @@
   "updates.hwdata.name": "परखे गए हार्डवेयर की सूची",
   "updates.hwdata.summary": "LordOS के साथ परखे गए हार्डवेयर की अद्यतन सूची ({date})",
   "updates.none": "सब कुछ अद्यतित है।",
+  "updates.held": "अगले अपडेट का इंतज़ार: {names}। {reason}।",
   "updates.title": "अपडेट",
   "upgrade": "अपडेट करें",
   "version": "संस्करण {version}",

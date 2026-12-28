@@ -24,6 +24,7 @@
   "err.noSession": "Alma behöver din LordOS-session: kör henne i en terminal på ditt skrivbord.",
   "err.busy": "AI-motorn är upptagen. Försök igen om en stund.",
   "err.timeout": "Modellen tog för lång tid på sig att svara. Prova en kortare text.",
+  "err.language": "Svaret kom på ett annat språk och kastades. Försök igen.",
   "err.failed": "Modellen kunde inte svara.",
   "err.denied": "Bara användaren i den här sessionen kan använda dess Skrivande.",
   "status.on": "✨ AI Skrivande: på",

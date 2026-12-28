@@ -18,5 +18,21 @@
   "exported": "Se guardó «{name}»",
   "exportError": "No se pudo exportar",
   "renameError": "No se pudo renombrar (¿ya existe ese nombre?)",
-  "emptyTitle": "Elegí o hacé una grabación"
+  "emptyTitle": "Elegí o hacé una grabación",
+  "set.title": "Ajustes de Grabadora",
+  "set.micHint": "Con qué graba",
+  "set.filesHint": "Formato y carpeta",
+  "set.micText": "«El del sistema» es el que elegís en Ajustes → Sonido.",
+  "set.source": "Grabar con",
+  "set.missing": "«{name}» no está conectado. Mientras tanto se usa el del sistema.",
+  "set.inUse": "En uso ahora",
+  "set.noMic": "No hay ningún micrófono conectado",
+  "set.next": "El que elegiste se usa desde la próxima grabación.",
+  "set.format": "Formato para exportar",
+  "set.where": "Dónde se guardan las grabaciones",
+  "set.open": "Abrir carpeta",
+  "set.systemNone": "El del sistema",
+  "set.system": "El del sistema (ahora: {name})",
+  "set.noise": "{name}. Quita el ruido a tu alrededor para que solo se escuche tu voz.",
+  "using": "Micrófono: {name}"
 }

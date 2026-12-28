@@ -51,6 +51,8 @@ typedef struct {
     char uuid[40], recovery[48];
     uint64_t off, len;
     unsigned char way[SAFECONF_WAYS];       /* what each slot is */
+    const char *left;                       /* what the disk failed to do in the change (safenative.js), or NULL */
+    int one;                                /* the disk took only one of the header's two copies */
 } Answer;
 
 typedef struct {
@@ -77,6 +79,8 @@ typedef struct {
     double used_bytes;
     char mount[PATH_MAX];
     char code[16];                          /* why it ended badly, by itself: the text that goes to the desktop has names of the person's in it */
+    char mark[40];                          /* (main thread) the safe that was marked before its recovery key is changed (mark_before), and */
+    int was;                                /* whether it was already, by an earlier one */
     int must;                               /* (main thread) moments that came while it was opening: its safe's, once it has ended (settle) */
 } Op;
 
@@ -161,6 +165,9 @@ static int recovery_ok(const char *r) {
     return 1;
 }
 
+/* the ones that write the header, whose answers say whose they are and whether the disk took only one copy of it */
+static int tells(int what) { return what == SAFE_CREATE || what == SAFE_OPEN || what == SAFE_ADD || what == SAFE_REMOVE || what == SAFE_NEWRECOVERY; }
+
 /* the answer into a; NULL, or why it can't be used. The safe's id comes from its file, so it is whatever somebody wrote there:
  * only the form every tool makes is taken (vault/luks2.c refuses the others too) */
 static const char *read_answer(const Op *o, const JVal *r, Answer *a) {
@@ -183,6 +190,11 @@ static const char *read_answer(const Op *o, const JVal *r, Answer *a) {
     int wants = o->what == SAFE_CREATE || o->what == SAFE_NEWRECOVERY;
     if (!a->off || !a->len || !n || (wants && !recovery_ok(rec))) return "failed";
     if (wants) snprintf(a->recovery, sizeof a->recovery, "%s", rec);
+    /* a word that isn't one of the change's own is the worst of them: it never becomes a change that went well */
+    const char *left = json_str(r, "left");
+    if (left && *left && (o->what == SAFE_ADD || o->what == SAFE_REMOVE || o->what == SAFE_NEWRECOVERY))
+        a->left = !strcmp(left, "data") && o->what != SAFE_ADD ? "data" : !strcmp(left, "old") && o->what == SAFE_NEWRECOVERY ? "old" : "unsure";
+    a->one = tells(o->what) && json_bool(r, "one", 0);
     a->ok = 1;
     return NULL;
 }
@@ -197,6 +209,8 @@ static const char *ask_vault(Op *o, int *fds, int nfds) {
     vault_users++;
     pthread_mutex_unlock(&mu);
     int r = -1;
+    /* a change that was asked for and whose answer didn't come, or can't be read: it may be made */
+    const char *lost = o->what == SAFE_ADD || o->what == SAFE_REMOVE || o->what == SAFE_NEWRECOVERY ? "unsure" : "failed";
     if (cancelled(o)) for (int i = 0; i < nfds; i++) close(fds[i]);
     else r = vc_request_wait_fds(o->req, o->req_n, fds, nfds, &rep, &rn, VAULT_MS);
     drop_req(o);
@@ -205,14 +219,15 @@ static const char *ask_vault(Op *o, int *fds, int nfds) {
     o->want = 0;
     pthread_cond_broadcast(&cv);
     pthread_mutex_unlock(&mu);
-    if (r || !rep) return cancelled(o) ? "cancelled" : "failed";
+    if ((r == VC_TIMEOUT || (!r && !rep)) && lost[0] == 'u') return lost;
+    if (r || !rep) return cancelled(o) ? "cancelled" : "failed";       /* it was never sent */
     JDoc d;
-    const char *why = "failed";
+    const char *why = lost;
     if (!json_parse(rep, rn, &d, NULL, 0)) {
-        static const char *const codes[] = { "wrong", "other-key", "pin", "pin-needed", "pin-locked", "no-key", "no-touch", "key-unsupported", "vault-locked",
+        static const char *const codes[] = { "failed", "unsure", "wrong", "other-key", "pin", "pin-needed", "pin-locked", "no-key", "no-touch", "key-unsupported", "vault-locked",
                                              "not-kept", "not-safe", "settings", "last-way", "short", "cancelled" };
         const char *e = json_str(d.root, "error");
-        if (!e) why = d.root && d.root->type == J_OBJ ? read_answer(o, d.root, &o->ans) : "failed";
+        if (!e) { if (d.root && d.root->type == J_OBJ && (why = read_answer(o, d.root, &o->ans)) && lost[0] == 'u') why = lost; }
         else for (size_t i = 0; i < sizeof codes / sizeof *codes; i++) if (!strcmp(e, codes[i])) why = codes[i];
         json_free(&d);
     }
@@ -250,8 +265,11 @@ static void finish(Op *o, const char *why, char *json) {
     snprintf(o->code, sizeof o->code, "%s", why ? why : "");
     if (why) {
         free(json);
-        json = malloc(64);
-        if (json) snprintf(json, 64, "{\"code\":\"%s\"}", why);
+        /* (whose it was: a desktop that has started again since doesn't know this request, and this one has to be told) */
+        char *q = NULL;
+        if (!strcmp(why, "unsure")) quoted(&q, o->path);
+        if (asprintf(&json, "{\"code\":\"%s\"%s%s}", why, q ? ",\"path\":" : "", q ? q : "") < 0) json = NULL;
+        free(q);
     }
     drop_req(o);
     post_text(M_END, o, why ? "error" : "done", json, -1);
@@ -355,6 +373,7 @@ static void do_change(Op *o) {
     struct stat st;
     const char *why = NULL;
     int fd = open_file(o, O_RDWR, &o->sid, &st, &why);
+    if (fd >= 0 && o->what == SAFE_NEWRECOVERY) safeconf_wait();       /* the mark is on the disk before the change is */
     if (fd >= 0) why = ask_vault(o, &fd, 1);
     finish(o, why, NULL);
 }
@@ -537,6 +556,26 @@ static int build(Op *o, const SafeReq *r) {
     return 0;
 }
 
+/* A safe whose recovery key is going to be changed is marked first (safeconf.h `unnoted`), for whoever starts next if this process ends, or the session
+ * does, before the person has written the new one down. A change that wasn't made leaves it as it was */
+static void mark_before(Op *o) {
+    struct stat st;
+    if (safelist_remote && safelist_remote(o->path)) return;
+    if (stat(o->path, &st)) return;
+    SafeId id = { major(st.st_dev), minor(st.st_dev), st.st_ino };
+    const Known *k = known_of(&id);
+    if (!k || !safeconf_uuid_ok(k->uuid)) return;           /* (the sheet reads its header first; then it is marked with the answer) */
+    snprintf(o->mark, sizeof o->mark, "%s", k->uuid);
+    o->was = safeconf_get(k->uuid)->unnoted[0] != 0;
+    safeconf_unnoted(k->uuid, o->path);
+}
+static void mark_after(Op *o, const char *code) {
+    if (!o->mark[0] || o->was || !code[0] || !strcmp(code, "unsure")) return;
+    int other = 0;                                          /* another change of the same one is under way: it decides */
+    for (int i = 0; i < OPS_MAX; i++) if (&ops[i] != o && ops[i].used && !strcmp(ops[i].mark, o->mark)) { ops[i].was = 0; other = 1; }
+    if (!other) safeconf_unnoted(o->mark, "");
+}
+
 /* why: it closes by itself. sid: which one, by its file, for that and for SAFE_INFO of an open one */
 static int begin(const SafeReq *r, const char *why, int silent, const SafeId *sid) {
     if (!say || !r->path || r->path[0] != '/' || strlen(r->path) >= PATH_MAX) return 0;
@@ -560,6 +599,7 @@ static int begin(const SafeReq *r, const char *why, int silent, const SafeId *si
     if ((r->what == SAFE_CREATE || r->what == SAFE_INFO || r->what == SAFE_OPEN) && !o->no && (strlen(o->path) < 6 || strcasecmp(o->path + strlen(o->path) - 5, ".safe")))
         o->no = r->what == SAFE_CREATE ? "place" : "not-safe";
     if (build(o, r)) { drop_req(o); return 0; }
+    if (o->what == SAFE_NEWRECOVERY && !o->no) mark_before(o);
     /* lord-vault dies with the thread that starts it (its PR_SET_PDEATHSIG): never a request's own, which ends */
     vc_start();
     pthread_mutex_lock(&mu);
@@ -572,7 +612,7 @@ static int begin(const SafeReq *r, const char *why, int silent, const SafeId *si
     pthread_attr_setstacksize(&a, 512 * 1024);
     int bad = pthread_create(&t, &a, op_thread, o);
     pthread_attr_destroy(&a);
-    if (bad) { drop_req(o); o->used = 0; return 0; }
+    if (bad) { mark_after(o, "failed"); drop_req(o); o->used = 0; return 0; }
     return o->id;
 }
 
@@ -671,13 +711,14 @@ static void learn(Op *o) {
     }
     if (a->kept >= 0) c.kept = a->kept;
     if (memcmp(&c, &was, sizeof c)) safeconf_set(&c);
+    safeconf_is_at(a->uuid, o->path);
 }
 
 /* the answer of a request that went well, as sdk/safenative.js has it: every text in it is quoted here, where it is written */
 static char *done_json(const Op *o) {
     static const char *const kinds[] = { "", "password", "key", "recovery" };
     const Answer *a = &o->ans;
-    size_t cap = sizeof o->mount * 6 + SAFECONF_WAYS * (sizeof ((SafeWay *)0)->label * 6 + 96) + 512;
+    size_t cap = (sizeof o->mount + sizeof o->path) * 6 + SAFECONF_WAYS * (sizeof ((SafeWay *)0)->label * 6 + 96) + 512;
     Buf b = { malloc(cap), 0, cap };
     char q[sizeof ((SafeWay *)0)->label * 6 + 8], *m = NULL;
     put(&b, "{");
@@ -695,6 +736,9 @@ static char *done_json(const Op *o) {
                 c->kept ? "true" : "false", c->sleep ? "true" : "false", c->lock ? "true" : "false", c->idle);
     }
     if (o->what == SAFE_CREATE || o->what == SAFE_NEWRECOVERY) put(&b, ",\"recovery\":\"%s\"", a->recovery);
+    if (a->left) put(&b, ",\"left\":\"%s\"", a->left);
+    if (a->one) put(&b, ",\"one\":true");
+    if (tells(o->what)) { quoted(&m, o->path); put(&b, ",\"path\":%s", m ? m : "\"\""); free(m); m = NULL; }
     if (o->what == SAFE_CREATE || o->what == SAFE_OPEN) {
         quoted(&m, o->mount);
         put(&b, ",\"mount\":%s,\"readOnly\":false", m ? m : "\"\"");
@@ -704,6 +748,66 @@ static char *done_json(const Op *o) {
     if (b.p && b.p[1] == ',') memmove(b.p + 1, b.p + 2, strlen(b.p + 2) + 1);
     return b.p;
 }
+
+/* ---- a new recovery key, until the person has written it down ----
+ * It is in no other place, and the old one may have gone. The desktop's JavaScript goes with each change of style, and with each style that
+ * fails: so the answer that has the key stays here, in locked memory and nowhere else, and each desktop that starts is told it again. It is
+ * wiped when the sheet that shows it says that it is noted (safe_noted of its request), and when the session ends: what is left then is the safe's mark */
+static struct { int id; char *json; size_t cap; SafeId sid; char uuid[40]; } unnoted[OPS_MAX];
+static int tell_again;
+static void key_keep(const Op *o, const char *json) {
+    int i = 0;
+    safeconf_unnoted(o->ans.uuid, o->path);
+    while (i < OPS_MAX && unnoted[i].json) i++;
+    size_t cap = strlen(json) + 1;
+    char *p = i < OPS_MAX ? mmap(NULL, cap, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0) : MAP_FAILED;
+    if (p == MAP_FAILED) { fprintf(stderr, "safes: a new recovery key is only in the desktop's own memory\n"); return; }
+    if (mlock(p, cap)) { /* the limit is reached: as with a request's (build) */ }
+    madvise(p, cap, MADV_DONTDUMP);
+    madvise(p, cap, MADV_DONTFORK);
+    memcpy(p, json, cap);
+    unnoted[i].id = o->id; unnoted[i].json = p; unnoted[i].cap = cap; unnoted[i].sid = o->sid;
+    snprintf(unnoted[i].uuid, sizeof unnoted[i].uuid, "%s", o->ans.uuid);
+}
+static void key_wipe(int i) {
+    explicit_bzero(unnoted[i].json, unnoted[i].cap);
+    munmap(unnoted[i].json, unnoted[i].cap);
+    unnoted[i].json = NULL;
+}
+static int keys_wipe(void) { int n = 0; for (int i = 0; i < OPS_MAX; i++) if (unnoted[i].json) { key_wipe(i); n++; } return n; }
+/* the ones of the same file that were there before: they no longer open it. A copy of it is another file, and keeps its own */
+static void keys_replaced(const SafeId *sid) { for (int i = 0; i < OPS_MAX; i++) if (unnoted[i].json && sid->ino && same(&unnoted[i].sid, sid)) key_wipe(i); }
+static int key_waits(const char *uuid) { for (int i = 0; i < OPS_MAX; i++) if (unnoted[i].json && !strcmp(unnoted[i].uuid, uuid)) return 1; return 0; }
+int safe_noted(int id) {
+    for (int i = 0; id > 0 && i < OPS_MAX; i++) {
+        if (!unnoted[i].json || unnoted[i].id != id) continue;
+        char u[40];
+        snprintf(u, sizeof u, "%s", unnoted[i].uuid);
+        key_wipe(i);
+        int busy = key_waits(u);
+        for (int k = 0; k < OPS_MAX; k++) if (ops[k].used && !strcmp(ops[k].mark, u)) { busy = 1; ops[k].was = 0; }     /* another change is under way: it decides */
+        if (!busy) safeconf_unnoted(u, "");
+        return 1;
+    }
+    return 0;
+}
+/* the safes that are marked, and whose key isn't here. One whose file isn't there now (a stick) is told when it is opened */
+static void tell_unnoted(const char *path) {
+    char *q = NULL, *j = NULL;
+    quoted(&q, path);
+    if (q && asprintf(&j, "{\"path\":%s}", q) >= 0) { say(0, "unnoted", j); free(j); }
+    free(q);
+}
+static void tell_marks(void) {
+    const SafeConf *c;
+    for (int i = 0; (c = safeconf_at(i)); i++) {
+        int busy = 0;
+        for (int k = 0; k < OPS_MAX; k++) busy |= ops[k].used && !strcmp(ops[k].mark, c->uuid);
+        struct stat st;
+        if (c->unnoted[0] == '/' && !busy && !key_waits(c->uuid) && !(safelist_remote && safelist_remote(c->unnoted)) && !stat(c->unnoted, &st)) tell_unnoted(c->unnoted);
+    }
+}
+void safe_desktop_started(void) { if (say) { tell_again = 1; wake(); } }
 
 static int close_for(Known *k, const char *why);
 static void ask_uuid(Known *k, double now);
@@ -790,7 +894,16 @@ static void ended(Op *o, const char *what, char *json) {
         }
     }
     if (ok && !o->silent) json = mine = done_json(o);
+    if (o->what == SAFE_NEWRECOVERY) {
+        mark_after(o, o->code);
+        if (ok && (!o->ans.left || !strcmp(o->ans.left, "data"))) keys_replaced(&o->sid);
+    }
+    if (mine && o->ans.recovery[0]) key_keep(o, mine);
     if (!o->silent) say(o->id, held ? "error" : what, json);
+    if (ok && !o->silent && o->what == SAFE_OPEN && o->ans.ok && safeconf_get(o->ans.uuid)->unnoted[0] && !key_waits(o->ans.uuid)) {
+        safeconf_unnoted(o->ans.uuid, o->path);             /* (it may have been moved) */
+        tell_unnoted(o->path);
+    }
     if (mine) { explicit_bzero(mine, strlen(mine)); free(mine); }
     const SafeId sid = o->sid;
     const int must = o->must;
@@ -811,6 +924,7 @@ int safe_fd(void) { return efd; }
 void safe_dispatch(void) {
     uint64_t v;
     if (read(efd, &v, sizeof v) < 0) { /* nothing new: the queue says */ }
+    if (tell_again) { tell_again = 0; for (int i = 0; i < OPS_MAX; i++) if (unnoted[i].json) say(unnoted[i].id, "done", unnoted[i].json); tell_marks(); }
     for (;;) {
         pthread_mutex_lock(&mu);
         Msg *m = mhead;
@@ -1041,22 +1155,28 @@ static int rooted(void) {
     pthread_mutex_unlock(&mu);
     return n;
 }
+/* how a safe opens is being changed */
+static int changing(void) { int n = 0; for (int i = 0; i < OPS_MAX; i++) n += ops[i].used && ops[i].what >= SAFE_ADD && ops[i].what <= SAFE_NEWRECOVERY; return n; }
 static void nobody(int id, const char *what, const char *json) { (void)id; (void)what; (void)json; }
 
 /* Sign-out. lord-server's loop is over: root's answers are read here. A plain unmount, and once more a moment later for a program that is
  * still ending. One that something still uses stays open for now: lord-sessiond, which sees this process end, closes it for certain
- * (remote/safesup.c); no request of this process can */
+ * (remote/safesup.c); no request of this process can.
+ * A change of how a safe opens is asked to stop: lord-vault does if it hasn't begun to write, and else ends it. It is waited for, because
+ * lord-vault ends with this process; not for long, because a disk that doesn't answer would keep the session here (this process touches
+ * no disk in the wait). One that is cut all the same leaves a safe that opens (vault/luks2.c) */
+#define CHANGE_END_MS 5000
 void safe_stop(void) {
     if (!say) return;
     say = nobody;
-    double end = now_ms() + 15000;
+    double end = now_ms() + 15000, changes = now_ms() + CHANGE_END_MS;
     for (int i = 0; i < OPS_MAX; i++) if (ops[i].used && !ops[i].silent) safe_cancel(ops[i].id);
     safe_ending();
-    int asked = 0;
+    int asked = 0, closed = admin_fd() < 0;                     /* closed: nothing more is waited for from root */
     double again = 0;
-    while (now_ms() < end && admin_fd() >= 0) {
+    while (now_ms() < end) {
         safe_dispatch();
-        if (!stop_left && !rooted()) {                          /* (one that was opening is open, or isn't, by now) */
+        if (!closed && !stop_left && !rooted()) {                          /* (one that was opening is open, or isn't, by now) */
             SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
             int n = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0;
             int turn = now_ms() >= again;
@@ -1067,13 +1187,16 @@ void safe_stop(void) {
                 if (stop_id[i] > 0) stop_left++; else stop_id[i] = 0;
             }
             free(l);
-            if (!n) break;                                      /* every one is closed: nothing is waited for */
-            if (turn) { if (asked++ >= 2) break; again = now_ms() + 1000; }
+            if (!n) closed = 1;                                 /* every one is */
+            else if (turn) { if (asked++ >= 2) closed = 1; again = now_ms() + 1000; }
         }
+        if (closed && !(changing() && now_ms() < changes)) break;
         struct pollfd p[2] = { { admin_fd(), POLLIN, 0 }, { efd, POLLIN, 0 } };
         poll(p, 2, 200);
         if (p[0].revents) admin_dispatch(stop_reply);
     }
+    if (changing()) fprintf(stderr, "safes: a change of how one opens hadn't ended with the session\n");
+    if (keys_wipe()) fprintf(stderr, "safes: a new recovery key was never written down: the next session says so\n");
     safelist_refresh();
     SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
     int left = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0;

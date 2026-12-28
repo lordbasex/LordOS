@@ -66,6 +66,8 @@ enum {
     LUKS2_EUNSUP    = -4,      /* valid, but outside the profile: `why` says what */
     LUKS2_EBADKEY   = -5,      /* no slot opens with this. A slot area with changed bytes looks the same */
     LUKS2_ELAST     = -6,      /* it is the last slot that can open the file: not removed */
+    LUKS2_ELEFT     = -13,     /* removed: it no longer opens the file. But the disk failed when its old area was being cleared */
+    LUKS2_EUNSURE   = -14,     /* the disk failed, and whether the change is on it can't be known. Every slot that isn't the one of the change opens */
     LUKS2_ENOSLOT   = -7,
     LUKS2_EFULL     = -8,      /* no free slot, or no room for it in the header */
     LUKS2_ECONFLICT = -9,      /* the header changed since it was read: load it again */
@@ -80,6 +82,11 @@ typedef struct {
     int (*read)(void *ctx, uint64_t off, void *buf, size_t len);
     int (*write)(void *ctx, uint64_t off, const void *buf, size_t len);
     int (*sync)(void *ctx);
+    /* what the disk itself has there, not what the computer remembers of it (off and len: whole 4096-byte blocks): 0; -1 the disk doesn't give
+     * it; 1 it can't be asked here. NULL: the same as 1 */
+    int (*disk)(void *ctx, uint64_t off, void *buf, size_t len);
+    /* where what isn't a hole of the file begins, from off on, and in *to where it ends; past the end of the file: nowhere. NULL: not known */
+    uint64_t (*data)(void *ctx, uint64_t off, uint64_t *to);
     uint64_t size;
 } L2Io;
 int luks2_io_fd(L2Io *io, int fd);             /* a regular file; LUKS2_EINVAL for anything else */
@@ -98,7 +105,8 @@ typedef struct {
     uint64_t seq;
     char uuid[40];
     int nslots;
-    int one_copy;                              /* 1: only one of the two header copies is good (luks2_repair) */
+    int one_copy;                              /* 1: only one of the two header copies is good (luks2_repair): as it was read, or, after a change or a
+                                                * repair, as the disk took them */
 } L2Info;
 void luks2_info(const L2 *l, L2Info *i);
 
@@ -150,15 +158,27 @@ int luks2_create(const L2Io *io, uint32_t sector_size, const L2Key *k, const L2K
 
 /* Changes. Each one leaves, at every moment, a file that opens with the ways it had before or with
  * the new ones: slot areas are written before the header that names them, and the two copies of the
- * header one after the other. After an error, load again before trying another change.
+ * header one after the other. When a write or a sync fails, what they answer is what the disk has, not what the computer
+ * remembers of it (after a sync that failed, Linux gives back the new bytes, and the next sync says that all is well):
+ *   LUKS2_OK          the change is on the disk: at least one copy of the header with it was written and waited for
+ *   LUKS2_ELEFT       (remove) so it is, and the old area isn't cleared
+ *   LUKS2_EUNSURE     neither the new header nor the old one could be put in the first copy; the second is the old one
+ *   any other error   nothing changed
  *   - add: vk is what luks2_open gave (checked again here). kdf: needed for L2K_PASSWORD only.
  *   - remove: the last slot that can open the file stays (LUKS2_ELAST). Whether the others still open is not
  *     known without their keys: a caller that can should open one of them first. The area is overwritten once:
  *     a copy-on-write disk, an SSD or a backup may still hold the old bytes, and whoever has an old
  *     copy of the file and the old password still has the volume key.
- *   - repair: writes again a header copy that a cut left behind (add and remove do it too). */
+ *   - repair: both copies are written again, the good one first and with the bytes it has, and waited for (add and remove begin with it too):
+ *     a copy that is read may be only in the computer's memory. LUKS2_EIO: the disk didn't take one, and luks2_info says if it was the
+ *     other one. At every moment one copy is good and on the disk, whatever ended before: this process, a write or a sync. */
 int luks2_add(L2 *l, const uint8_t vk[L2_VK_LEN], const L2Key *k, const L2Kdf *kdf, int *slot);
 int luks2_remove(L2 *l, int slot);
+/* A new recovery key instead of the ones there are: the new one first, then the others go. LUKS2_OK: k opens the file, so it must reach
+ * the person, whatever *left says of the old ones: LUKS2_OK they are gone, LUKS2_ELEFT they no longer open it, their old area isn't
+ * cleared; LUKS2_EUNSURE one may still open it. LUKS2_EUNSURE: k may open the file or not, so it is shown too, and the old ones, which weren't
+ * touched, do. Any other answer: k doesn't open it, and the old ones are where they were. */
+int luks2_renew_recovery(L2 *l, const uint8_t vk[L2_VK_LEN], const L2Key *k, int *left);
 int luks2_repair(L2 *l);
 
 /* A new recovery key, in the format of Passwords: 40 Crockford base32 characters (200 bits) in 8

@@ -500,6 +500,18 @@ export function transitions(prev, next) {
   return out;
 }
 
+// "a.txt, b.txt, +3": the first files moved, and how many more
+export function recoveredNames(r) {
+  const n = (Array.isArray(r.names) ? r.names : []).filter((x) => typeof x === 'string' && x);
+  return [...n, ...(r.files > n.length ? [`+${r.files - n.length}`] : [])].join(', ');
+}
+
+// state.recovered { files, incomplete, empty, encrypted, bytes, at, path, names }, when it is newer than the last one told; or null
+export function newRecovered(st, told) {
+  const r = st && st.recovered;
+  return r && r.files > 0 && r.at > told && typeof r.path === 'string' ? r : null;
+}
+
 // "Proposal v3.odt" → "Proposal v3 (this computer).odt", with the translated words
 export function conflictName(name, words) {
   const i = name.lastIndexOf('.');

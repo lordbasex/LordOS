@@ -46,9 +46,9 @@ Varios métodos pueden convivir. Por defecto, la bóveda se cierra sola después
 
 [[shot:2]]
 
-## Tu bóveda en un archivo tuyo (en desarrollo)
+## Tu bóveda en un archivo tuyo (desde la 0.8.10.5)
 
-La próxima versión puede guardar la bóveda en un archivo `.kdbx` estándar, en la carpeta que elijas, en lugar de la carpeta de LordOS. La última publicada, la 0.8.10.4, no lo tiene.
+Contraseñas puede guardar la bóveda en un archivo `.kdbx` estándar, en la carpeta que elijas, en lugar de la carpeta de LordOS.
 
 - **Otros gestores de contraseñas lo abren** con tu contraseña. Una llave de seguridad, un archivo llave y la clave de recuperación lo siguen abriendo en LordOS.
 - **Los cambios de otro programa o de otra computadora se unen,** enseguida si Contraseñas está abierta y al desbloquearla si estaba bloqueada. Si los dos lados cambiaron el mismo elemento, elegís vos, y la otra versión queda en su historial. No decide ningún reloj, así que una computadora con la fecha mal no deshace nada.

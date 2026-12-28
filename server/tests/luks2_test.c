@@ -17,11 +17,13 @@
 #include "vault/vcrypto.h"
 #include "pkg/crypto.h"
 
+#include <limits.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static int fails, total;
@@ -35,11 +37,16 @@ static int eqhex(const uint8_t *b, size_t n, const char *h) { uint8_t x[512]; re
 
 #define DISK ((16u << 20) + 65536)
 typedef struct { uint64_t off; size_t len; uint8_t *data; } Op;           /* data NULL: a sync */
-typedef struct { uint8_t *b; Op *ops; int nops, cap, record, fail_at, writes; } Disk;
+typedef struct { uint8_t *b; Op *ops; int nops, cap, record, fail_at, writes; int syncs, sync_fail; uint64_t bad_off;
+    int full;                                                                /* a hole can't be filled */
+    uint8_t *med, *dirty, *used; } Disk;     /* bad_off: a sector that can't be read. b is what the computer remembers (its page cache). med, with disk_apart: what
+                                              * the disk has. A sync that fails leaves the pages clean and the disk as it was, and the next one says that all is
+                                              * well, as Linux does. used: the blocks that aren't a hole, for m_data */
+#define PG 4096u
 
 static int m_read(void *c, uint64_t off, void *buf, size_t len) {
     Disk *d = c;
-    if (off + len > DISK) return -1;
+    if (off + len > DISK || (d->bad_off && off <= d->bad_off && d->bad_off < off + len)) return -1;
     memcpy(buf, d->b + off, len);
     return 0;
 }
@@ -53,15 +60,41 @@ static void m_op(Disk *d, uint64_t off, const void *p, size_t len) {
 static int m_write(void *c, uint64_t off, const void *buf, size_t len) {
     Disk *d = c;
     if (off + len > DISK || ++d->writes == d->fail_at) return -1;
+    if (d->full) for (uint64_t p = off / PG; p <= (off + len - 1) / PG; p++) if (!d->used[p]) return -1;
     m_op(d, off, buf, len);
     memcpy(d->b + off, buf, len);
+    for (uint64_t p = off / PG; len && p <= (off + len - 1) / PG; p++) d->used[p] = d->dirty[p] = 1;
     return 0;
 }
-static int m_sync(void *c) { m_op(c, 0, NULL, 0); return 0; }
-static void disk_new(Disk *d) { memset(d, 0, sizeof *d); d->b = calloc(1, DISK); }
+static int m_sync(void *c) {
+    Disk *d = c;
+    int bad = ++d->syncs == d->sync_fail || d->sync_fail < 0;
+    for (uint64_t p = 0; p < DISK / PG; p++) if (d->dirty[p]) { d->dirty[p] = 0; if (!bad && d->med) memcpy(d->med + p * PG, d->b + p * PG, PG); }
+    if (bad) return -1;
+    m_op(d, 0, NULL, 0);
+    return 0;
+}
+static uint64_t m_data(void *c, uint64_t off, uint64_t *to) {
+    const Disk *d = c;
+    uint64_t p = off / PG, e;
+    while (p < DISK / PG && !d->used[p]) p++;
+    for (e = p; e < DISK / PG && d->used[e];) e++;
+    *to = e * PG;
+    return p * PG > off ? p * PG : off;
+}
+static void disk_new(Disk *d) { memset(d, 0, sizeof *d); d->b = calloc(1, DISK); d->dirty = calloc(1, DISK / PG); d->used = calloc(1, DISK / PG); }
+static void disk_apart(Disk *d) { d->med = malloc(DISK); memcpy(d->med, d->b, DISK); memset(d->dirty, 0, DISK / PG); }
 static void disk_forget(Disk *d) { for (int i = 0; i < d->nops; i++) free(d->ops[i].data); free(d->ops); d->ops = NULL; d->nops = d->cap = d->record = 0; }
-static void disk_free(Disk *d) { disk_forget(d); free(d->b); }
-static L2Io disk_io(Disk *d) { return (L2Io){ d, m_read, m_write, m_sync, DISK }; }
+static void disk_free(Disk *d) { disk_forget(d); free(d->b); free(d->med); free(d->dirty); free(d->used); }
+static L2Io disk_io(Disk *d) { return (L2Io){ .ctx = d, .read = m_read, .write = m_write, .sync = m_sync, .size = DISK }; }
+/* the same, where a hole is told from the rest: the blocks that have nothing yet are holes */
+static L2Io disk_holes(Disk *d) {
+    L2Io io = disk_io(d);
+    memset(d->used, 0, DISK / PG);
+    for (uint64_t i = 0; i < DISK; i++) d->used[i / PG] |= d->b[i] != 0;
+    io.data = m_data;
+    return io;
+}
 
 static uint32_t rnd(void) { static uint32_t x = 2463534242u; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return x; }
 
@@ -554,13 +587,23 @@ static void strange(void) {
     memset(d.b + 32768, 0, 258048);
     CHECK(luks2_load(&io, 0, &l, NULL) == LUKS2_OK && luks2_open(l, &k, -1, got, NULL) == LUKS2_EDAMAGED && luks2_open(l, &fo, -1, got, NULL) == LUKS2_OK);
     luks2_free(l);
-    for (int at = 1; at < 5; at++) {                             /* each write of an add fails: the safe still opens */
+    /* one write of an add fails: the safe still opens. 1: the first copy, the same bytes again: nothing more is touched. 2: the other one's, and 4 and 5, the
+     * new header's: they are tried again. 3: the new slot's area */
+    /* the copy that is good gets the very bytes it has: whatever a cut leaves of them, they are those */
+    for (int c = 0; c < 2; c++) {
+        memcpy(d.b, good, DISK);
+        d.b[!c * HS + 4100] ^= 1;
+        CHECK(luks2_load(&io, 0, &l, NULL) == LUKS2_OK && luks2_repair(l) == LUKS2_OK);
+        luks2_free(l);
+        CHECK(!memcmp(d.b + c * HS, good + c * HS, HS) && memcmp(d.b + !c * HS, good + !c * HS, HS));
+    }
+    for (int at = 1; at < 6; at++) {
         memcpy(d.b, good, DISK);
         CHECK(luks2_load(&io, 0, &l, NULL) == LUKS2_OK);
         d.writes = 0; d.fail_at = at;
         int x = luks2_add(l, vk, &r, NULL, NULL);
         d.fail_at = 0;
-        CHECK(x == (at < 4 ? LUKS2_EIO : LUKS2_OK));
+        CHECK(x == (at == 1 || at == 3 ? LUKS2_EIO : LUKS2_OK) && (at > 1 || !memcmp(d.b, good, DISK)));
         luks2_free(l);
         CHECK(luks2_load(&io, 0, &l, NULL) == LUKS2_OK && luks2_open(l, &fo, -1, got, NULL) == LUKS2_OK);
         luks2_free(l);
@@ -593,7 +636,7 @@ static int area_is(const uint8_t *disk, const uint8_t *ref, int n) { return !mem
 static void cuts(void) {
     Disk d, c;
     disk_new(&d); disk_new(&c);
-    L2Io io = disk_io(&d), cio = disk_io(&c);
+    L2Io io = disk_holes(&d), cio = disk_io(&c);
     L2 *l, *m;
     uint8_t vk[64], got[64], *before = malloc(DISK);
     L2Fido f = fido();
@@ -649,6 +692,7 @@ static void cuts(void) {
 
     /* a cut while it is being made: a safe that opens, or no safe */
     memset(d.b, 0, DISK); memset(before, 0, DISK);
+    io = disk_holes(&d);
     d.record = 1;
     CHECK(luks2_create(&io, 4096, &a, NULL, vk, &l) == LUKS2_OK);
     luks2_free(l);
@@ -663,10 +707,723 @@ static void cuts(void) {
     disk_free(&d); disk_free(&c);
 }
 
+/* a key that is removed while the disk fails: what the computer remembers as zeros, the disk may still have as keys. The next one that
+ * is removed clears both, so nothing is skipped because it reads as zero already */
+static void leftover(void) {
+    Disk d;
+    disk_new(&d);
+    L2Io io = disk_io(&d);
+    uint8_t *good = malloc(DISK), vk[64];
+    int z = 1;
+    L2 *l = NULL;
+    L2Fido f = fido();
+    L2Key a = fk(HMAC1, &f), b = fk(HMAC2, &f), r = rec("AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA");
+    CHECK(luks2_create(&io, 4096, &a, NULL, vk, &l) == LUKS2_OK && luks2_add(l, vk, &b, NULL, NULL) == LUKS2_OK && luks2_add(l, vk, &r, NULL, NULL) == LUKS2_OK);
+    luks2_free(l);
+    memcpy(good, d.b, DISK);
+    disk_apart(&d);
+    d.syncs = 0;
+    CHECK(luks2_load(&io, 0, &l, NULL) == LUKS2_OK && luks2_remove(l, 0) == LUKS2_OK);
+    luks2_free(l);
+    const int last = d.syncs;                                                 /* the area's */
+    for (uint64_t x = 2 * HS; x < 2 * HS + 258048; x++) z &= !d.med[x];
+    check(z, "a removed key goes from the disk");
+    memcpy(d.b, good, DISK); memcpy(d.med, good, DISK);
+    d.syncs = 0; d.sync_fail = last;
+    CHECK(luks2_load(&io, 0, &l, NULL) == LUKS2_OK && luks2_remove(l, 0) != LUKS2_OK);
+    luks2_free(l);
+    check(area_is(d.med, good, 0) && !area_is(d.b, good, 0), "zeros in memory, the removed key on the disk");
+    d.sync_fail = 0;
+    CHECK(luks2_load(&io, 0, &l, NULL) == LUKS2_OK && luks2_remove(l, 1) == LUKS2_OK);
+    luks2_free(l);
+    z = 1;
+    for (uint64_t x = 2 * HS; x < 2 * HS + 2 * 258048; x++) z &= !d.med[x];
+    check(z, "the next one that is removed clears both");
+    free(good);
+    disk_free(&d);
+}
+
+/* ---- a disk that fails in the middle of a change: the way the person was told works opens the safe that is on the disk ---- */
+typedef struct { Disk *d; int n, from, to, took, kind, hits; } Bad; /* writes and syncs are counted together; from..to fail: all (kind 0),
+                                                                 * the syncs (1) or the writes (2). took: what of a sync that
+                                                                 * fails the disk has: 0 nothing, 1 all of it, 2 every other block, 3 the first half */
+static int b_read(void *c, uint64_t off, void *buf, size_t len) { return m_read(((Bad *)c)->d, off, buf, len); }
+static int b_fails(Bad *b, int not) { int y = ++b->n >= b->from && b->n <= b->to && b->kind != not; b->hits += y; return y; }
+static int b_write(void *c, uint64_t off, const void *buf, size_t len) { Bad *b = c; return b_fails(b, 1) ? -1 : m_write(b->d, off, buf, len); }
+static int b_sync(void *c) {
+    Bad *b = c;
+    Disk *d = b->d;
+    int all = 0, k = 0;
+    if (!b_fails(b, 2)) return m_sync(d);
+    for (uint64_t p = 0; p < DISK / PG; p++) all += d->dirty[p];
+    for (uint64_t p = 0; p < DISK / PG; p++) if (d->dirty[p]) {
+        if (b->took == 1 || (b->took == 2 && k % 2) || (b->took == 3 && k < all / 2)) memcpy(d->med + p * PG, d->b + p * PG, PG);
+        d->dirty[p] = 0;
+        k++;
+    }
+    return -1;
+}
+static uint64_t b_data(void *c, uint64_t off, uint64_t *to) { return m_data(((Bad *)c)->d, off, to); }
+
+static int way_in(const L2 *l, const uint8_t *disk, const uint8_t *ref, int slot) {
+    L2SlotInfo s[L2_MAX_SLOTS];
+    int y = 0;
+    for (int i = luks2_slots(l, s); i-- > 0;) y |= s[i].slot == slot && s[i].usable;
+    return y && area_is(disk, ref, slot);
+}
+static int opens(const L2 *l, const L2Key *k, const uint8_t *vk) {           /* a recovery key, in any slot but the old one's */
+    L2SlotInfo s[L2_MAX_SLOTS];
+    uint8_t got[64];
+    for (int i = luks2_slots(l, s); i-- > 0;) if (s[i].type == L2S_RECOVERY && s[i].slot != 1 && !luks2_open(l, k, s[i].slot, got, NULL)) return !memcmp(got, vk, 64);
+    return 0;
+}
+
+static void failing(void) {
+    Disk d, m = { 0 };
+    disk_new(&d);
+    L2Io io = disk_holes(&d), mio = disk_io(&m);
+    uint8_t *good = malloc(DISK), *start = malloc(DISK), *used = malloc(DISK / PG), vk[64];
+    L2 *l = NULL;
+    L2Fido f = fido();
+    L2Key a = fk(HMAC1, &f), old = rec("AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA"), neu = rec("ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH");
+    CHECK(luks2_create(&io, 4096, &a, NULL, vk, &l) == LUKS2_OK && luks2_add(l, vk, &old, NULL, NULL) == LUKS2_OK);
+    luks2_free(l);
+    memcpy(good, d.b, DISK);
+    disk_apart(&d);
+    enum { ADD, REMOVE, RENEW, WHERE = 2 * HS + 4 * 258048 };      /* WHERE: nothing is written after it */
+    int runs = 0, seen[3][4] = { { 0 } };                        /* by step: done, done and something left, nothing changed, not known */
+    static const int lens[] = { 1, 2, 3, 1 << 20 };        /* one that fails, some in a row, and all from there on */
+    for (int broken = 0; broken < 3; broken++) {
+        memcpy(start, good, DISK);
+        if (broken) start[(broken - 1) * HS + 4100] ^= 1;
+        memcpy(d.b, start, DISK);
+        io = disk_holes(&d);
+        memcpy(used, d.used, DISK / PG);
+        for (int step = ADD; step <= RENEW; step++) {
+            int steps = 0;
+            for (int at = 0; at <= steps; at++)
+                for (size_t len = 0; len < (at ? sizeof lens / sizeof *lens : 1); len++)
+                    for (int kind = 0; kind < (at ? 3 : 1); kind++)
+                    for (int took = 0; took < (at && kind == 1 ? 4 : 1); took++) {
+                        if (broken && lens[len] != 1 && lens[len] != 3) continue;
+                        Bad b = { &d, 0, at ? at : INT_MAX, at ? at + lens[len] - 1 : INT_MAX, took, kind, 0 };
+                        L2Io bio = { .ctx = &b, .read = b_read, .write = b_write, .sync = b_sync, .data = b_data, .size = DISK };
+                        memcpy(d.b, start, WHERE); memcpy(d.med, start, WHERE); memcpy(d.used, used, DISK / PG);
+                        memset(d.dirty, 0, DISK / PG);
+                        if (luks2_load(&bio, 0, &l, NULL)) { check(0, "it loads before"); continue; }
+                        int left = LUKS2_OK, r = step == ADD ? luks2_add(l, vk, &neu, NULL, NULL) : step == REMOVE ? luks2_remove(l, 1) : luks2_renew_recovery(l, vk, &neu, &left);
+                        L2SlotInfo si[L2_MAX_SLOTS];
+                        const int says = luks2_slots(l, si);
+                        luks2_free(l);
+                        if (!at) { steps = b.n; check(r == LUKS2_OK && !left, "nothing fails"); }
+                        else if (!b.hits) { continue; }                          /* (the same as with no failure) */
+                        runs++;
+                        /* the computer starts again: only what is on the disk */
+                        char what[160];
+                        snprintf(what, sizeof what, "copy %d broken, step %d, from %d, %d in a row, kind %d, took %d: r %d left %d", broken, step, at, lens[len], kind, took, r, left);
+                        m.b = d.med;
+                        L2 *x = NULL, *c = NULL;
+                        if (luks2_load(&mio, 0, &x, NULL) || luks2_load(&bio, 0, &c, NULL)) { check(0, what); luks2_free(x); luks2_free(c); continue; }
+                        L2Info xi, ci;
+                        luks2_info(x, &xi); luks2_info(c, &ci);
+                        /* the ways that were there: listed, with the area they were seen to open with (cuts() does the same). The new one: opened for real */
+                        const int o = way_in(x, d.med, start, 1), n = opens(x, &neu, vk);
+                        int ok = way_in(x, d.med, start, 0), done = r == LUKS2_OK || r == LUKS2_ELEFT;
+                        const int clean = area_is(d.med, start, 1);                            /* the old key's area as it was */
+                        if (step == ADD) ok &= o && (done ? n : r == LUKS2_EUNSURE || !n);
+                        if (step == REMOVE) ok &= done ? !o : r == LUKS2_EUNSURE || o;
+                        if (step == RENEW) ok &= done ? n && (left == LUKS2_EUNSURE || !o) : o && (r == LUKS2_EUNSURE || !n);
+                        if (step != ADD && r == LUKS2_OK && !left) ok &= !clean;
+                        /* what the sheet reads next, with the computer's memory: the same ways; and what the call left in l */
+                        const int sure = r != LUKS2_EUNSURE && left != LUKS2_EUNSURE;
+                        ok &= !sure || (says == ci.nslots && ci.nslots == xi.nslots);
+                        check(ok, what);
+                        seen[step][r == LUKS2_EUNSURE ? 3 : !done ? 2 : r == LUKS2_ELEFT || left ? 1 : 0]++;
+                        luks2_free(x);
+                        /* the disk is well again, and so is the safe after one more change */
+                        b.from = b.to = INT_MAX;
+                        ok = !luks2_repair(c);
+                        luks2_info(c, &ci);
+                        luks2_free(c);
+                        x = NULL;
+                        ok &= !luks2_load(&mio, 0, &x, NULL) && way_in(x, d.med, start, 0) && (!done || step == REMOVE || opens(x, &neu, vk)) && !ci.one_copy;
+                        if (x) { luks2_info(x, &xi); ok &= !xi.one_copy; }        /* both, on the disk: whatever the computer remembered of them */
+                        check(ok, what);
+                        luks2_free(x);
+                    }
+        }
+    }
+    printf("  failing disks tried: %d\n", runs);
+    for (int i = 0; i < 3; i++) printf("    %s: done %d, something left %d, nothing changed %d, not known %d\n", i == ADD ? "add" : i == REMOVE ? "remove" : "renew", seen[i][0], seen[i][1], seen[i][2], seen[i][3]);
+    for (int i = 0; i < 3; i++) check(seen[i][0] && (i == ADD || seen[i][1]) && seen[i][2] && seen[i][3], "every answer was seen");
+    free(good); free(start); free(used);
+    disk_free(&d);
+}
+
+/* ================= lord-vault ends in the middle, the computer goes on; and then the power goes ================= */
+
+/* What is written stays in the computer's memory (b) when the program that wrote it ends, and the next one reads it from there, though the disk
+ * (med) may have none of it yet, or any part. So each run of the library here ends where it is told to, and at every write and sync of
+ * the next one every disk that a cut could leave is looked at: any part of what wasn't waited for. */
+enum { T_ADD, T_REMOVE, T_RENEW, T_REPAIR, T_OPEN, T_N, AREA = 258048, SLOTS = 8, HAS = 2 * HS + SLOTS * AREA };
+static const char *const TN[] = { "add", "remove", "renew", "repair", "open" };
+typedef struct { uint8_t b[HAS], med[HAS], dirty[HAS / PG]; } World;
+typedef struct {
+    World w;
+    int n, reads;                              /* writes and syncs so far; reads */
+    int last[2];                               /* the last write of each header copy */
+    unsigned mask;                             /* took 5: which of the blocks waited for, in their order, a sync that fails has put on the disk */
+    int die, part, dead;                       /* the program ends at that one: a write that had put nothing in memory yet (0), half (1) or all of it (2), but never a sync, unless it is one that fails */
+    int bad, bad_to, took, only;               /* the writes and syncs from bad to bad_to fail (only: just the syncs); took: as in Bad */
+    int drop;                                  /* before that read, the clean pages are dropped from memory: they are read from the disk again */
+    void (*cut)(void);                         /* looks at what a cut would leave now */
+    int mute;                                  /* the header copies (1, 2) that the disk doesn't give until they are written again */
+} Mach;
+static Mach *mc;
+static long images;
+/* The disk can be asked what it has, past the computer's memory (L2Io.disk): then a sector that is being written when the power goes may be left with
+ * neither its old bytes nor the new ones, or be one that can't be read, and nothing may be lost with it. Without that, only old and new sectors */
+static int asks = 1;
+/* a block that was left so: it isn't read, until it is written again */
+static void ruin(uint8_t *page, int hard) { if (hard) memset(page, 0xee, PG); else for (int i = 0, s = (int)(rnd() % 8); i < 512; i++) page[s * 512 + i] = (uint8_t)rnd(); }
+static int ruined(const uint8_t *page) { for (int i = 0; i < 64; i++) if (page[i] != 0xee) return 0; return 1; }
+
+static int c_read(void *c, uint64_t off, void *buf, size_t len) {
+    (void)c;
+    if (++mc->reads == mc->drop) for (int p = 0; p < HAS / (int)PG; p++) if (!mc->w.dirty[p]) memcpy(mc->w.b + p * PG, mc->w.med + p * PG, PG);
+    size_t k = off >= HAS ? 0 : len < HAS - off ? len : (size_t)(HAS - off);
+    for (uint64_t p = off / PG; k && p <= (off + k - 1) / PG; p++) if (ruined(mc->w.b + p * PG)) return -1;
+    memcpy(buf, mc->w.b + off, k);
+    memset((uint8_t *)buf + k, 0, len - k);
+    return 0;
+}
+static int c_step(int sync) { if (!mc->dead) { mc->n++; if (mc->cut) mc->cut(); } return mc->bad && mc->n >= mc->bad && mc->n <= mc->bad_to && (sync || !mc->only); }
+static int c_write(void *c, uint64_t off, const void *buf, size_t len) {
+    (void)c;
+    int fails = c_step(0);
+    if (mc->dead) return -1;
+    if (off < 2 * HS) mc->last[off / HS] = mc->n;
+    size_t k = len;
+    if (mc->n == mc->die) mc->dead = 1;
+    if (fails) return -1;
+    if (mc->dead) { k = mc->part == 0 ? 0 : mc->part == 1 ? len / 2 / PG * PG : len; }
+    if (off >= HAS) return mc->dead ? -1 : 0;                /* (nothing of this test's is there) */
+    if (k > HAS - off) k = HAS - off;
+    memcpy(mc->w.b + off, buf, k);
+    for (uint64_t p = off / PG; k && p <= (off + k - 1) / PG; p++) mc->w.dirty[p] = 1;
+    return mc->dead ? -1 : 0;
+}
+static int c_sync(void *c) {
+    (void)c;
+    int fails = c_step(1), all = 0, k = 0;
+    if (mc->dead) return -1;
+    if (mc->n == mc->die) mc->dead = 1;
+    if (mc->dead && !fails) return -1;
+    for (int p = 0; p < HAS / (int)PG; p++) all += mc->w.dirty[p];
+    for (int p = 0; p < HAS / (int)PG; p++) if (mc->w.dirty[p]) {
+        if (!fails || mc->took == 1 || (mc->took == 2 && k % 2) || (mc->took == 3 && k < all / 2) || (mc->took == 4 && rnd() % 2) || (mc->took == 5 && mc->mask >> k & 1)) memcpy(mc->w.med + p * PG, mc->w.b + p * PG, PG);
+        if (fails && mc->took == 6) ruin(mc->w.med + p * PG, (int)(rnd() % 2));
+        mc->w.dirty[p] = 0;
+        k++;
+    }
+    return fails ? -1 : 0;
+}
+/* what is still only in memory there is written first, as Linux does */
+static int c_disk(void *c, uint64_t off, void *buf, size_t len) {
+    (void)c;
+    if (!asks) return 1;
+    if (off + len > HAS || (off < 2 * HS && mc->mute >> (off / HS) & 1)) return -1;
+    for (uint64_t p = off / PG; p < (off + len) / PG; p++) {
+        if (mc->w.dirty[p] && !mc->dead) { memcpy(mc->w.med + p * PG, mc->w.b + p * PG, PG); mc->w.dirty[p] = 0; }
+        if (ruined(mc->w.med + p * PG)) return -1;
+    }
+    memcpy(buf, mc->w.med + off, len);
+    return 0;
+}
+/* a hole: a block that never had anything, in memory or on the disk */
+static int c_hole(uint64_t p) { static const uint8_t none[PG]; return !memcmp(mc->w.b + p * PG, none, PG) && !memcmp(mc->w.med + p * PG, none, PG); }
+static uint64_t c_data(void *c, uint64_t off, uint64_t *to) {
+    (void)c;
+    uint64_t p = off / PG, e;
+    while (p < HAS / PG && c_hole(p)) p++;
+    for (e = p; e < HAS / PG && !c_hole(e);) e++;
+    *to = e * PG;
+    return p >= HAS / PG ? DISK : p * PG > off ? p * PG : off;
+}
+static const L2Io CIO = { .read = c_read, .write = c_write, .sync = c_sync, .disk = c_disk, .data = c_data, .size = DISK };
+static int i_read(void *c, uint64_t off, void *buf, size_t len) { if (off + len > 2 * HS) return -1; memcpy(buf, (uint8_t *)c + off, len); return 0; }
+
+/* the ways of a safe, as this test knows them: the slot, the bytes of its area, and what the person was told of it */
+enum { W_GONE, W_IN, W_MAYBE };
+typedef struct { int slot, st, aim, whole; uint8_t *area; } Kept; /* aim: the change under way is about it */
+static Kept ways[64];
+static int nways;
+static char ctx_text[200];
+
+/* its area is as it was, in memory and on the disk (then any part of the one over the other is it too). Asked once for each cut */
+static void areas_now(void) {
+    for (int i = 0; i < nways; i++) {
+        const size_t at = 2 * HS + (size_t)ways[i].slot * AREA;
+        ways[i].whole = ways[i].st != W_MAYBE && !memcmp(mc->w.b + at, ways[i].area, AREA) && !memcmp(mc->w.med + at, ways[i].area, AREA);
+    }
+}
+static int kept_in(const L2SlotInfo *s, int n, const Kept *k) { int y = 0; for (int i = 0; i < n; i++) y |= s[i].slot == k->slot; return y && k->whole; }
+static int look_at(uint8_t *img, int during) {
+    L2Io io = { .ctx = img, .read = i_read, .size = DISK };
+    L2 *l = NULL;
+    images++;
+    if (luks2_load(&io, 0, &l, NULL)) return 1;
+    L2SlotInfo s[L2_MAX_SLOTS];
+    int n = luks2_slots(l, s), bad = 0;
+    luks2_free(l);
+    for (int i = 0; i < nways; i++) {
+        if (ways[i].st == W_MAYBE || (during && ways[i].aim)) continue;
+        if (kept_in(s, n, &ways[i]) != (ways[i].st == W_IN)) bad = 2;
+    }
+    return bad;
+}
+/* Every header a cut could leave now. The 512-byte sectors that are dirty and differ get to the disk or not, each by itself, so each copy is what the disk
+ * has, what memory has, or a mix of the two, which its checksum doesn't let through (cuts() looks at many): these three, with the three of the other copy.
+ * In the place of the mix, a sector with anything in it, also in a copy that gets the bytes it has (asks) */
+static int look_all(int during) {
+    static uint8_t img[2 * HS];
+    int sec[2][32], n[2] = { 0, 0 }, wet[2] = { 0, 0 }, bad = 0;
+    areas_now();
+    for (int c = 0; c < 2; c++) for (int s = c * 32; s < c * 32 + 32; s++) if (mc->w.dirty[s / 8] && memcmp(mc->w.b + s * 512, mc->w.med + s * 512, 512)) sec[c][n[c]++] = s;
+    for (int p = 0; p < 8; p++) if (mc->w.dirty[p]) wet[p / 4] |= 1 << p;
+    for (int x = 0; x < 9 && !bad; x++) {
+        const int how[2] = { x % 3, x / 3 };
+        if ((how[0] && (asks && how[0] == 2 ? !wet[0] : n[0] < how[0])) || (how[1] && (asks && how[1] == 2 ? !wet[1] : n[1] < how[1]))) continue;       /* nothing differs; or one sector, which can't be a mix */
+        memcpy(img, mc->w.med, sizeof img);
+        for (int c = 0; c < 2; c++) {
+            uint32_t m = how[c] == 1 ? ~0u : 0;
+            if (asks && how[c] == 2) { int p; do p = c * 4 + (int)(rnd() % 4); while (!(wet[c] >> p & 1)); ruin(img + p * PG, 0); continue; }
+            while (how[c] == 2 && (!(m & ((1u << n[c]) - 1)) || (m & ((1u << n[c]) - 1)) == (1u << n[c]) - 1)) m = rnd();
+            for (int i = 0; i < n[c]; i++) if (m >> i & 1) memcpy(img + sec[c][i] * 512, mc->w.b + sec[c][i] * 512, 512);
+        }
+        bad = look_at(img, during);
+    }
+    return bad;
+}
+static int cut_bad, seen_n;
+static void at_cut(void) { if (!cut_bad && (cut_bad = look_all(1))) seen_n = mc->n; }
+
+static uint8_t WVK[64];
+static int run_change(int what, int slot, int *left, int *made) {
+    static char code[48];
+    L2 *l = NULL;
+    int r = luks2_load(&CIO, 0, &l, NULL);
+    *left = 0; *made = -1;
+    if (r) return r;
+    luks2_recovery_new(code);
+    L2Key k = rec(code);
+    L2Info i;
+    luks2_info(l, &i);
+    if (what == T_ADD) r = luks2_add(l, WVK, &k, NULL, made);
+    else if (what == T_REMOVE) r = luks2_remove(l, slot);
+    else if (what == T_RENEW) {
+        int before[L2_MAX_SLOTS] = { 0 };
+        L2SlotInfo s[L2_MAX_SLOTS];
+        for (int j = luks2_slots(l, s); j-- > 0;) before[s[j].slot] = 1;
+        r = luks2_renew_recovery(l, WVK, &k, left);
+        for (int j = luks2_slots(l, s); j-- > 0;) if (!before[s[j].slot]) *made = s[j].slot;
+    }
+    else if (what == T_REPAIR || i.one_copy) r = luks2_repair(l);
+    luks2_free(l);
+    return r;
+}
+static void way_new(int slot, int st) {
+    ways[nways] = (Kept){ slot, st, 0, 0, malloc(AREA) };
+    memcpy(ways[nways++].area, mc->w.b + 2 * HS + (size_t)slot * AREA, AREA);
+}
+static void ways_free(int from) { while (nways > from) free(ways[--nways].area); }
+/* slot -1: none; -2: every one but slot 0's (a new recovery key takes the place of the others) */
+static void aim_at(int slot) { for (int i = 0; i < nways; i++) ways[i].aim = slot == -2 ? ways[i].slot != 0 : ways[i].slot == slot; }
+/* what the person knows of them after an answer; told 0: none came */
+static void told(int what, int answered, int r, int left, int made) {
+    for (int i = 0; i < nways; i++) {
+        if (!ways[i].aim || ways[i].st == W_GONE) continue;
+        if (!answered || (what == T_REMOVE && r == LUKS2_EUNSURE) || (what == T_RENEW && !r && left == LUKS2_EUNSURE)) ways[i].st = W_MAYBE;
+        else if (!r || r == LUKS2_ELEFT) ways[i].st = W_GONE;
+    }
+    if (answered && !r && made >= 0 && nways < 60) way_new(made, W_IN);
+    for (int i = 0; i < nways; i++) ways[i].aim = 0;
+}
+static int both_good(void) {                   /* on the disk */
+    L2Io io = { .ctx = mc->w.med, .read = i_read, .size = DISK };
+    L2 *l = NULL;
+    L2Info i = { .one_copy = 1 };
+    if (!luks2_load(&io, 0, &l, NULL)) luks2_info(l, &i);
+    luks2_free(l);
+    return !i.one_copy;
+}
+
+/* Every header that the blocks not waited for can leave, in any order: all of them, not some */
+static int orders_n, orders_gone;
+static void every_order(void) {
+    static uint8_t img[2 * HS];
+    int p[8], n = 0;
+    for (int i = 0; i < 2 * HS / (int)PG; i++) if (mc->w.dirty[i]) p[n++] = i;
+    for (unsigned m = 0; m < 1u << n; m++) {
+        memcpy(img, mc->w.med, sizeof img);
+        for (int i = 0; i < n; i++) if (m >> i & 1) memcpy(img + p[i] * PG, mc->w.b + p[i] * PG, PG);
+        L2Io io = { .ctx = img, .read = i_read, .size = DISK };
+        L2 *l = NULL;
+        orders_n++;
+        if (luks2_load(&io, 0, &l, NULL)) orders_gone++;
+        luks2_free(l);
+    }
+}
+/* The cases a review of 564b3ef43 found, one by one, where both copies were lost (the third, sequences of changes on a disk that fails, is sequences()) */
+static void reviewed(void) {
+    static Mach m;
+    static World start, mid;
+    mc = &m;
+    L2Fido f = fido();
+    L2Key a = fk(HMAC1, &f);
+    L2 *l = NULL;
+    int left, made;
+    memset(&m, 0, sizeof m);
+    CHECK(!luks2_create(&CIO, 4096, &a, NULL, WVK, &l));
+    luks2_free(l);
+    CHECK(!run_change(T_ADD, 0, &left, &made));
+    memcpy(m.w.med, m.w.b, HAS); memset(m.w.dirty, 0, sizeof m.w.dirty);
+    start = m.w;
+    m = (Mach){ .w = start };
+    CHECK(!run_change(T_ADD, 0, &left, &made));
+    const int last[2] = { m.last[0], m.last[1] };
+    /* 1. lord-vault ended after writing a copy, before it was waited for; then another change, or the safe is opened, and the power goes in it */
+    for (int c = 0; c < 2; c++) for (int then = T_REMOVE; then <= T_OPEN; then++) {
+        m = (Mach){ .w = start, .die = last[c], .part = 2 };
+        run_change(T_ADD, 0, &left, &made);
+        check(m.dead, "it ended there");
+        mid = m.w;
+        m = (Mach){ .w = mid, .cut = every_order };
+        orders_n = orders_gone = 0;
+        int r = run_change(then, 1, &left, &made);
+        every_order();
+        snprintf(ctx_text, sizeof ctx_text, "review 1: ended after writing copy %d, then %s: %d of %d leave no header", c + 1, TN[then], orders_gone, orders_n);
+        check(!r && orders_n && !orders_gone, ctx_text);
+    }
+    /* 2. no cut: the first copy's sync failed and lord-vault ended there; the safe is opened and what it writes isn't taken well either; the computer restarts */
+    int gone = 0, opens = 0;
+    for (unsigned x = 0; x < 256; x++) {
+        m = (Mach){ .w = start, .die = last[0] + 1, .bad = last[0] + 1, .bad_to = last[0] + 1, .took = 5, .mask = x & 15 };
+        run_change(T_ADD, 0, &left, &made);
+        mid = m.w;
+        m = (Mach){ .w = mid, .bad = 1, .bad_to = INT_MAX, .only = 1, .took = 5, .mask = x >> 4 };
+        l = NULL;
+        opens += !luks2_load(&CIO, 0, &l, NULL);
+        luks2_free(l);
+        run_change(T_REPAIR, 0, &left, &made);
+        L2Io io = { .ctx = m.w.med, .read = i_read, .size = DISK };
+        l = NULL;
+        gone += luks2_load(&io, 0, &l, NULL) != 0;
+        luks2_free(l);
+    }
+    snprintf(ctx_text, sizeof ctx_text, "review 2: opened before the restart %d of 256, and after it no header in %d", opens, gone);
+    check(opens == 256 && !gone, ctx_text);
+}
+
+/* The second review's (storm.c with garbage): one copy is bad, the other is the only good one, and the power goes while the safe is opened or changed. Each
+ * sector that is being written, alone, is left with something that is neither old nor new. chain.c is dies() with a third change (chained()), and conc.c is two_programs() */
+static void one_ruined(void) {
+    static uint8_t img[2 * HS];
+    for (int p = 0; p < 8; p++) for (int s = 0; mc->w.dirty[p] && s < 8; s++) for (int rest = 0; rest < 2; rest++) {
+        memcpy(img, mc->w.med, sizeof img);
+        for (int q = 0; q < 8 && rest; q++) if (mc->w.dirty[q]) memcpy(img + q * PG, mc->w.b + q * PG, PG);
+        memset(img + p * PG + s * 512, 0x55, 512);
+        L2Io io = { .ctx = img, .read = i_read, .size = DISK };
+        L2 *l = NULL;
+        orders_n++;
+        if (luks2_load(&io, 0, &l, NULL)) orders_gone++;
+        luks2_free(l);
+    }
+}
+static void only_good_one(void) {
+    static Mach m;
+    static World start;
+    mc = &m;
+    L2Fido f = fido();
+    L2Key a = fk(HMAC1, &f);
+    L2 *l = NULL;
+    int left, made;
+    memset(&m, 0, sizeof m);
+    CHECK(!luks2_create(&CIO, 4096, &a, NULL, WVK, &l));
+    luks2_free(l);
+    CHECK(!run_change(T_ADD, 0, &left, &made));
+    memcpy(m.w.med, m.w.b, HAS); memset(m.w.dirty, 0, sizeof m.w.dirty);
+    start = m.w;
+    for (int c = 0; c < 2; c++) for (int hard = 0; hard < 2; hard++) for (int then = T_ADD; then <= T_OPEN; then++) {
+        m = (Mach){ .w = start, .cut = one_ruined };
+        ruin(m.w.b + (c * 4 + 1) * PG, hard);
+        memcpy(m.w.med + (c * 4 + 1) * PG, m.w.b + (c * 4 + 1) * PG, PG);
+        orders_n = orders_gone = 0;
+        int r = run_change(then, 1, &left, &made);
+        one_ruined();
+        snprintf(ctx_text, sizeof ctx_text, "review 3: only copy %d is good, then %s: %d of %d leave no header (r %d)", 2 - c, TN[then], orders_gone, orders_n, r);
+        check(!r && orders_n && !orders_gone && both_good(), ctx_text);
+    }
+    /* what each place of the disk has, while memory has the same good header in both: that one, an older one, none, or the disk doesn't say (it is that one all
+     * the same). Nothing is lost, and if neither can be written without risk, nothing is */
+    enum { SAME, OLDER, NONE, MUTE };
+    static World newer;
+    m = (Mach){ .w = start };
+    CHECK(!run_change(T_ADD, 0, &left, &made));
+    memcpy(m.w.med, m.w.b, HAS); memset(m.w.dirty, 0, sizeof m.w.dirty);
+    newer = m.w;
+    for (int x = 0; x < 16; x++) for (int then = T_ADD; then <= T_REPAIR; then++) {
+        const int has[2] = { x / 4, x % 4 };
+        m = (Mach){ .w = newer, .cut = one_ruined };
+        int good = 0, no = 0;
+        for (int c = 0; c < 2; c++) {
+            if (has[c] == OLDER) memcpy(m.w.med + c * HS, start.med + c * HS, HS);
+            if (has[c] == NONE) memset(m.w.med + c * HS, 0x55, HS);
+            if (has[c] == MUTE) m.mute |= 1 << c;
+            good += has[c] != NONE;
+            no |= has[c] == MUTE && (has[!c] == MUTE || has[!c] == NONE);
+        }
+        /* a mute one beside a place with none: that place is the one to write, and then the mute one */
+        if (has[0] + has[1] == NONE + MUTE) no = 0;
+        orders_n = orders_gone = 0;
+        int r = run_change(then, 1, &left, &made);
+        snprintf(ctx_text, sizeof ctx_text, "the disk has %d and %d, then %s: %d of %d leave no header (r %d, %d writes and syncs)", has[0], has[1], TN[then], orders_gone, orders_n, r, m.n);
+        check((!good || !orders_gone) && (no ? r == LUKS2_EIO && m.n == 1 && !memcmp(m.w.med, newer.med, HS) : !r && both_good()), ctx_text);
+    }
+}
+
+/* two in a row: the first ends, or its disk fails, at each of its steps; and at each step of the second the power goes */
+static void dies(void) {
+    static Mach m;
+    static World start, mid;
+    mc = &m;
+    L2Fido f = fido();
+    L2Key a = fk(HMAC1, &f);
+    L2 *l = NULL;
+    memset(&m, 0, sizeof m);
+    CHECK(!luks2_create(&CIO, 4096, &a, NULL, WVK, &l));
+    luks2_free(l);
+    way_new(0, W_IN);
+    for (int i = 0; i < 2; i++) { int left, made; CHECK(!run_change(T_ADD, 0, &left, &made) && made == i + 1); way_new(made, W_IN); }
+    memset(m.w.dirty, 0, sizeof m.w.dirty);
+    CHECK(!memcmp(m.w.b, m.w.med, HAS));
+    start = m.w;
+    int runs = 0, lost[T_N][T_N] = { { 0 } }, other = 0, unsure = 0, dropped = 0;
+    for (int one = 0; one < T_N; one++) {
+        int steps = 0, left, made;
+        m = (Mach){ .w = start };
+        CHECK(!run_change(one, 1, &left, &made));
+        steps = m.n;
+        /* how the first goes: it ends at step `at`, or its disk fails there, or there and it ends, or from there on */
+        static const struct { int part, fails, ends, on, took, only; } HOW[] = { { 0, 0, 1, 0, 0, 0 }, { 1, 0, 1, 0, 0, 0 }, { 2, 0, 1, 0, 0, 0 }, { 0, 1, 0, 0, 0, 0 }, { 0, 1, 0, 0, 1, 0 }, { 0, 1, 0, 0, 2, 0 },
+            { 0, 1, 0, 0, 3, 0 }, { 0, 1, 1, 0, 2, 0 }, { 0, 1, 1, 0, 3, 0 }, { 0, 1, 0, 1, 0, 0 }, { 0, 1, 0, 1, 3, 1 }, { 0, 1, 0, 0, 6, 0 }, { 0, 1, 1, 0, 6, 0 } };
+        /* and how the disk of the one after it does: well; or it fails too: all of it, its syncs, or its first sync */
+        static const struct { int bad, bad_to, took, only; } THEN[] = { { 0, 0, 0, 0 }, { 1, INT_MAX, 0, 0 }, { 1, INT_MAX, 2, 1 }, { 1, INT_MAX, 3, 1 }, { 2, 2, 2, 1 }, { 2, INT_MAX, 6, 1 } };
+        for (int at = 1; at <= steps; at++) for (int how = 0; how < (int)(sizeof HOW / sizeof *HOW) - (asks ? 0 : 2); how++) {
+            const int fails = HOW[how].fails, took = HOW[how].took;
+            m = (Mach){ .w = start };
+            if (HOW[how].ends) { m.die = at; m.part = HOW[how].part; }
+            if (fails) { m.bad = at; m.bad_to = HOW[how].on ? INT_MAX : at; m.took = took; m.only = HOW[how].only; }
+            ways_free(3);
+            for (int i = 0; i < 3; i++) ways[i].st = W_IN;
+            aim_at(one == T_REMOVE ? 1 : one == T_RENEW ? -2 : -1);
+            cut_bad = 0; m.cut = at_cut;
+            int r = run_change(one, 1, &left, &made);
+            check(!cut_bad, "a cut in the first change");
+            m.cut = NULL;
+            told(one, !m.dead, r, left, made);
+            unsure += r == LUKS2_EUNSURE;
+            mid = m.w;
+            areas_now();
+            if (fails && look_at(m.w.med, 0)) check(0, "the first change's answer isn't what the disk has");
+            /* (what is dropped matters where the disk has a part of what memory has) */
+            for (int two = 0; two < T_N; two++) for (int drop = 0; drop < (fails && !HOW[how].on && took >= 2 && two == T_REPAIR ? 9 : 1); drop++) for (int worse = 0; worse < (two == T_REPAIR && !drop ? 5 + asks : 1); worse++) {
+                m = (Mach){ .w = mid, .drop = drop, .bad = THEN[worse].bad, .bad_to = THEN[worse].bad_to, .took = THEN[worse].took, .only = THEN[worse].only };
+                aim_at(two == T_REMOVE ? 2 : two == T_RENEW ? -2 : -1);
+                cut_bad = 0; m.cut = at_cut;
+                r = run_change(two, 2, &left, &made);
+                runs++; dropped += !!drop;
+                if (!cut_bad && look_all(1)) { cut_bad = 1; seen_n = m.n; }
+                if (cut_bad == 1) lost[one][two]++; else other += cut_bad;
+                snprintf(ctx_text, sizeof ctx_text, "%s at %d (%d), then %s, drop %d, worse %d: a cut at %d leaves %s", TN[one], at, how, TN[two], drop, worse, seen_n, cut_bad == 1 ? "no header" : "other ways");
+                check(!cut_bad, ctx_text);
+                /* and with nothing else in its way, it is made, in both copies */
+                snprintf(ctx_text, sizeof ctx_text, "%s at %d (%d), then %s, drop %d: r %d", TN[one], at, how, TN[two], drop, r);
+                if (!drop && !worse) check(two == T_OPEN || r == LUKS2_ENOSLOT || (!r && both_good()), ctx_text);
+                else { areas_now(); check(!look_at(m.w.med, 1), ctx_text); }
+            }
+        }
+    }
+    printf("  ended or failing, and then a cut: %d pairs (%d with pages dropped), %ld disks looked at; first change not known %d\n", runs, dropped, images, unsure);
+    for (int i = 0; i < T_N; i++) for (int j = 0; j < T_N; j++) if (lost[i][j]) printf("    %s, then %s: %d leave no header\n", TN[i], TN[j], lost[i][j]);
+    CHECK(runs > 1000 && unsure);
+    ways_free(0);
+}
+
+/* a safe with a security key's way, 0, and a recovery key, 1: on the disk, and nothing on its way */
+static void two_ways(World *w) {
+    int left, made;
+    L2Fido f = fido();
+    L2Key a = fk(HMAC1, &f);
+    L2 *l = NULL;
+    memset(mc, 0, sizeof *mc);
+    CHECK(!luks2_create(&CIO, 4096, &a, NULL, WVK, &l));
+    luks2_free(l);
+    CHECK(!run_change(T_ADD, 0, &left, &made));
+    memcpy(mc->w.med, mc->w.b, HAS); memset(mc->w.dirty, 0, sizeof mc->w.dirty);
+    *w = mc->w;
+}
+static int gone_cut;
+static void at_cut_header(void) { gone_cut += look_all(1) == 1; }
+
+/* chain.c: a third change after two that ended, or whose disk failed, each at each of its steps. One header at least is left at every one of the third's steps */
+static void chained(void) {
+    static Mach m;
+    static World start, one, two;
+    mc = &m;
+    two_ways(&start);
+    ways_free(0);
+    /* it ends before a write, in the middle or after it; the disk fails, with none or some of it taken, or ruined; and that and it ends */
+    static const struct { int part, fails, ends, took; } H[] = { { 0, 0, 1, 0 }, { 1, 0, 1, 0 }, { 2, 0, 1, 0 }, { 0, 1, 0, 0 }, { 0, 1, 0, 2 }, { 0, 1, 1, 2 }, { 0, 1, 1, 6 } };
+    const int kinds = 6 + asks, what[] = { T_ADD, T_REMOVE, T_REPAIR };
+    int left, made, runs = 0, skip = 0;
+    for (int x = 0; x < 3; x++) for (int h1 = 0; h1 < kinds; h1++) for (int at1 = 1, more1 = 1; more1; at1++) {
+        m = (Mach){ .w = start, .part = H[h1].part, .took = H[h1].took };
+        if (H[h1].ends) m.die = at1;
+        if (H[h1].fails) m.bad = m.bad_to = at1;
+        run_change(what[x], 1, &left, &made);
+        more1 = m.n >= at1;
+        one = m.w;
+        for (int y = 0; y < 3; y++) for (int h2 = 0; h2 < kinds; h2++) for (int at2 = 1, more2 = 1; more2 && at2 < 20; at2++) {
+            if (skip++ % 3) continue;
+            m = (Mach){ .w = one, .part = H[h2].part, .took = H[h2].took, .cut = at_cut_header };
+            if (H[h2].ends) m.die = at2;
+            if (H[h2].fails) m.bad = m.bad_to = at2;
+            gone_cut = 0;
+            run_change(what[y], 1, &left, &made);
+            more2 = m.n >= at2;
+            two = m.w;
+            for (int z = 0; z < 3; z++) {
+                m = (Mach){ .w = two, .cut = at_cut_header };
+                run_change(what[z], 1, &left, &made);
+                at_cut_header();
+                runs++;
+            }
+            snprintf(ctx_text, sizeof ctx_text, "three in a row: %s at %d (%d), %s at %d (%d), and another: %d cuts leave no header", TN[what[x]], at1, h1, TN[what[y]], at2, h2, gone_cut);
+            check(!gone_cut, ctx_text);
+        }
+    }
+    printf("  three in a row: %d\n", runs);
+    CHECK(runs > 1000);
+}
+
+/* conc.c: another program changes the same file in the middle of a change. Which of the two changes stays isn't said here: no cut leaves the safe without a header */
+static int other_at, other_what, in_other;
+static void at_other(void) {
+    at_cut_header();
+    if (in_other || mc->n != other_at) return;
+    int left, made;
+    in_other = 1;
+    run_change(other_what, 1, &left, &made);
+    in_other = 0;
+    other_at = -1;
+}
+static void two_programs(void) {
+    static Mach m;
+    static World start;
+    mc = &m;
+    two_ways(&start);
+    int left, made, runs = 0;
+    gone_cut = 0;
+    for (int x = T_ADD; x <= T_REPAIR; x++) for (other_what = T_ADD; other_what <= T_REPAIR; other_what++) for (int at = 1;; at++, runs++) {
+        m = (Mach){ .w = start, .cut = at_other };
+        other_at = at;
+        run_change(x, 1, &left, &made);
+        if (other_at >= 0) break;
+        at_cut_header();
+    }
+    snprintf(ctx_text, sizeof ctx_text, "two programs on one file: %d cuts leave no header", gone_cut);
+    check(runs > 50 && !gone_cut, ctx_text);
+}
+
+/* and many in a row, at random: any of it may happen at any step, also a cut that the computer starts again after */
+static World gone_to;
+static int power_at;
+static void at_power(void) {
+    at_cut();
+    if (mc->n != power_at) return;
+    gone_to = mc->w;                           /* what this cut leaves: each dirty page whole, not at all, or some of its sectors */
+    for (int p = 0; p < HAS / (int)PG; p++) if (mc->w.dirty[p]) for (int s = 0, how = (int)(rnd() % 3); s < 8; s++)
+        if (how == 1 || (how == 2 && rnd() % 2)) memcpy(gone_to.med + p * PG + s * 512, mc->w.b + p * PG + s * 512, 512);
+    if (asks) for (int p = 0; p < HAS / (int)PG; p++) if (mc->w.dirty[p] && rnd() % 6 == 0) ruin(gone_to.med + p * PG, (int)(rnd() % 2));
+    memcpy(gone_to.b, gone_to.med, HAS);
+    memset(gone_to.dirty, 0, sizeof gone_to.dirty);
+    mc->dead = 1;
+}
+static void sequences(int seeds) {
+    static Mach m;
+    static World start, now;
+    mc = &m;
+    L2Fido f = fido();
+    L2Key a = fk(HMAC1, &f);
+    L2 *l = NULL;
+    int left, made, cutn = 0, ended = 0, failed = 0, bad = 0, changes = 0;
+    memset(&m, 0, sizeof m);
+    ways_free(0);
+    CHECK(!luks2_create(&CIO, 4096, &a, NULL, WVK, &l));
+    luks2_free(l);
+    way_new(0, W_IN);
+    for (int i = 0; i < 2; i++) { CHECK(!run_change(T_ADD, 0, &left, &made)); way_new(made, W_IN); }
+    start = m.w;
+    images = 0;
+    for (int seed = 0; seed < seeds; seed++) {
+        now = start;
+        ways_free(3);
+        for (int i = 0; i < 3; i++) ways[i].st = W_IN;
+        for (int step = 0; step < 12; step++) {
+            m = (Mach){ .w = now };
+            int what = (int)(rnd() % T_N), slot = -1;
+            L2SlotInfo s[L2_MAX_SLOTS];
+            if (luks2_load(&CIO, 0, &l, NULL)) { check(0, "in a sequence: the computer's own copy doesn't load"); break; }
+            int n = luks2_slots(l, s);
+            luks2_free(l);
+            if (n > SLOTS - 3) what = T_REMOVE;                /* (the areas this test keeps) */
+            if (what == T_REMOVE) { if (n < 2) continue; slot = s[1 + rnd() % (uint32_t)(n - 1)].slot; }
+            aim_at(what == T_REMOVE ? slot : what == T_RENEW ? -2 : -1);
+            m.reads = 0; m.n = 0;
+            const int x = (int)(rnd() % 4), at = 1 + (int)(rnd() % 14);
+            power_at = x == 1 ? at : 0;
+            if (x == 2) { m.die = at; m.part = (int)(rnd() % 3); }
+            if (rnd() % 2) { m.bad = 1 + (int)(rnd() % 14); m.bad_to = m.bad + (int)(rnd() % 6); m.took = (int)(rnd() % (asks ? 6 : 5)); if (m.took == 5) m.took = 6; m.only = (int)(rnd() % 2); }
+            if (rnd() % 3 == 0) m.drop = 1 + (int)(rnd() % 12);
+            cut_bad = 0; m.cut = at_power;
+            int r = run_change(what, slot, &left, &made);
+            m.cut = NULL;
+            changes++;
+            const int dead = m.dead;
+            cutn += dead && x == 1; ended += dead && x == 2; failed += m.bad && m.n >= m.bad;
+            snprintf(ctx_text, sizeof ctx_text, "sequence %d, change %d (%s, slot %d): a cut at %d leaves %s", seed, step, TN[what], slot, seen_n, cut_bad == 1 ? "no header" : "other ways");
+            check(!cut_bad, ctx_text);
+            if (dead && x == 1) now = gone_to; else now = m.w;
+            m.w = now;
+            told(what, !dead, r, left, made);
+            if ((bad = look_all(0))) { snprintf(ctx_text, sizeof ctx_text, "sequence %d, change %d (%s, slot %d): r %d left %d, and the disk has %s", seed, step, TN[what], slot, r, left, bad == 1 ? "no header" : "other ways"); check(0, ctx_text); break; }
+            if (cut_bad) break;
+            if (rnd() % 4 == 0) { memcpy(now.b, now.med, HAS); memset(now.dirty, 0, sizeof now.dirty); }       /* it starts again, as it was */
+            else for (int p = 0; p < HAS / (int)PG; p++) if (now.dirty[p] && rnd() % 3 == 0) { memcpy(now.med + p * PG, now.b + p * PG, PG); now.dirty[p] = 0; }      /* the computer writes some by itself */
+            for (int i = nways; i-- > 3;) if (ways[i].st != W_IN) { free(ways[i].area); ways[i] = ways[--nways]; }
+        }
+    }
+    printf("  sequences: %d changes; %d cut, %d ended, %d with a failing disk; %ld disks looked at\n", changes, cutn, ended, failed, images);
+    CHECK(cutn > seeds && ended > seeds && failed > seeds);
+    ways_free(0);
+}
+
 /* ================= a real file ================= */
 
-static void real_file(void) {
-    char path[] = "/tmp/luks2-test-XXXXXX";
+static void real_file(const char *dir) {
+    char path[64];
+    snprintf(path, sizeof path, "%s/luks2-test-XXXXXX", dir);
     int fd = mkstemp(path), p[2];
     L2Io io;
     L2 *l;
@@ -679,6 +1436,21 @@ static void real_file(void) {
     struct stat st;
     CHECK(!fstat(fd, &st) && st.st_blocks * 512 < 1 << 20);
     CHECK(luks2_load(&io, 0, &l, NULL) == LUKS2_OK && luks2_open(l, &k, -1, got, NULL) == LUKS2_OK && !memcmp(vk, got, 64));
+    /* past the page cache: the same, and the descriptor, which others have too, is left as it was */
+    static uint8_t mem[2 * HS], disk[2 * HS];
+    const int fl = fcntl(fd, F_GETFL);
+    CHECK(!io.sync(io.ctx) && !io.read(io.ctx, 0, mem, sizeof mem));
+    const int way = io.disk(io.ctx, 0, disk, sizeof disk);
+    printf("  a real file in %s: what the disk has %s\n", dir, way ? "can't be asked" : "was read");
+    CHECK(way == 1 || (!way && !memcmp(mem, disk, sizeof mem)));
+    CHECK(fcntl(fd, F_GETFL) == fl && io.disk(io.ctx, 1ull << 34, disk, 4096) != 0 && fcntl(fd, F_GETFL) == fl);
+    /* a copy that is bad: put back, and a change with both good writes neither before its own */
+    CHECK(!io.write(io.ctx, HS + 5000, "x", 1) && !io.sync(io.ctx) && !luks2_repair(l));
+    luks2_free(l);
+    L2Info i;
+    CHECK(luks2_load(&io, 0, &l, NULL) == LUKS2_OK);
+    luks2_info(l, &i);
+    CHECK(!i.one_copy);
     luks2_free(l);
     close(fd);
     CHECK(!pipe(p) && luks2_io_fd(&io, p[0]) == LUKS2_EINVAL);
@@ -781,11 +1553,38 @@ static int tool(int argc, char **argv) {
 
 int main(int argc, char **argv) {
     if (argc > 2) return tool(argc, argv);
+    /* a cut and a failing disk, where the disk can be asked and where it can't: in two processes, as each takes a while (made here, before there is any
+     * secret memory, which doesn't pass to another process) */
+    int p[2], got[2] = { 0, 1 };
+    CHECK(!pipe(p));
+    pid_t kid = fork();
+    if (!kid) {
+        asks = total = fails = 0;
+        reviewed(); dies(); chained(); sequences(150);
+        got[0] = total; got[1] = fails;
+        puts("  (these where the disk can't be asked)");
+        fflush(stdout);
+        _exit(write(p[1], got, sizeof got) != sizeof got);
+    }
+    close(p[1]);
     vectors();
     life();
     strange();
     cuts();
-    real_file();
+    leftover();
+    failing();
+    only_good_one();
+    reviewed();
+    dies();
+    chained();
+    two_programs();
+    sequences(150);
+    fflush(stdout);
+    CHECK(kid > 0 && read(p[0], got, sizeof got) == sizeof got && waitpid(kid, NULL, 0) == kid);
+    close(p[0]);
+    total += got[0]; fails += got[1];
+    real_file("/tmp");
+    real_file("build");
     fixture();
     SmStats st;
     sm_stats(&st);

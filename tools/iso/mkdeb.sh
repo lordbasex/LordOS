@@ -119,6 +119,8 @@ VERSION=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' package.json | head -1)
 [ -x server/build/lord-server ] || { echo "missing server/build/lord-server (make -C server)" >&2; exit 1; }
 # the conformance tool's test hooks live only in build/lord-server-test (-DLORD_TEST_HOOKS): never in a package
 if grep -q -a 'lordos-test-hooks' server/build/lord-server; then echo "server/build/lord-server holds the test hooks (a lord-server-test build?): refusing" >&2; exit 1; fi
+# the same for the one whose disk fails when it is told to (build/failing/lord-vault, tests/vault_fail_io.c)
+if grep -q -a 'lordos-tests-failing-disk' server/build/lord-vault 2>/dev/null; then echo "server/build/lord-vault holds the tests' failing disk (a build/failing/lord-vault?): refusing" >&2; exit 1; fi
 [ -x server/build/lord-netperm ] || { echo "missing server/build/lord-netperm (make -C server; clang for BPF)" >&2; exit 1; }
 # Without clang, make builds lord-netperm with no BPF programs: the firewall then enforces no rule at all, and only
 # Monitor → Firewall says so. 0.8.8.6 to 0.8.9.2 shipped like that. No ALLOW_MISSING for this one.
@@ -159,7 +161,7 @@ done
 # Install from a file failed on every installed system. A new helper fails the package until it has a line.
 NOT_SHIPPED=" alma-agent-body writing-body bpf2c clip-offers gpu-contention lan-list lan-scan lbcorpus lock-seat lord-llm-abi5 lord-llm-norule lord-media-encfail
  lord-media-hwfall aquarium-render lordos-fetch lordos-guest-asan lordvm-dev lord-web mkguestiso seat-cycle softfido stt-run upscale-run vm-link-tool
- vm-net-cli-dummy wl-globals moddrag-x11 xpopup-x11 fskbd-x11 kdbxw-tool kdbxmerge-long fssave-tsan slowdisk-preload.so "
+ vm-net-cli-dummy wl-globals moddrag-x11 xpopup-x11 fskbd-x11 kdbxw-tool kdbxmerge-long droidclip-x11own fssave-tsan slowdisk-preload.so "
 unlisted=""
 for b in $(grep -ohE '^build/[A-Za-z0-9_.-]+:' server/Makefile server/mk/*.mk | sed 's|^build/||; s|:$||' |
            grep -vE 'test|check|bench$|cli$|fuzz|harness|dump|demo|probe|fake|scene|walk|e2e|-client$|\.o$' | sort -u); do

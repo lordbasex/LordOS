@@ -26,7 +26,9 @@
 //   open(path, json, fields)      → id; json { way: 'password' | 'key' | 'recovery' | 'passwords' }; fields password,
 //                                       recovery, pin; done: { mount, readOnly }
 //   close(path)                   → id; done: {}; error 'busy' carries by: [{ app, file }]. Never forced
-//   cancel(id)                    → bool; stops waiting for a security key, or for a password being tried
+//   cancel(id)                    → bool; stops waiting for a security key, or for a password being tried. Of a create or a newRecovery that
+//                                       was answered: the person has written the recovery key down, and lord-server forgets it (not with an
+//                                       AI agent at it: then the key stays)
 //   addWay(path, json, fields)    → id; json { kind: 'password' | 'key', label, proof }; fields password, repeat, pin
 //                                       and the proof's; done: { ways }
 //   removeWay(path, json, fields) → id; json { id, proof }; the proof's fields; done: { ways }
@@ -37,6 +39,16 @@
 // proof: one of the ways that stays ('password', 'key', 'recovery'), with its field proofPassword, proofRecovery or
 // proofPin: the volume key of an open safe is only in the kernel, so changing how one opens needs a slot opened again.
 //
+// left: also in what addWay, removeWay and newRecovery answer, only when the disk failed in the middle (safemodel.js leftOf). 'data': what
+// was taken away no longer opens the safe, but its old area isn't cleared. 'old' (newRecovery): the old key may still open it. 'unsure':
+// whether the change is in the file isn't known; newRecovery's old key opens it, and the new one may. Any other word is taken for that.
+// The error 'unsure' is the same with nothing to show, also when no answer came. Any other error of these three: nothing changed.
+// one: true in what create, open and those three answer when the disk took only one of the two copies of the safe's header: it is done, and the
+// disk is failing. path: whose answer it is, in all of these, and in the error 'unsure'.
+//
+// A change of style ends this JavaScript, whatever is on screen. lord-server keeps each answer with a recovery key until cancel(id) says that
+// it is noted, in memory only, and tells it again, as 'done' with the same id, to the desktop that starts then: an id it never got.
+//
 // id: a number over 0 (0: refused before it began). What happens arrives as globalThis.__lordSafe(id, what, json):
 //   'insert'   no security key yet: waiting for one        'touch'   it waits for a finger
 //   'work'     touched, or being tried or checked          'done'    json: the answer above
@@ -44,6 +56,8 @@
 // and, with id 0, what happened by itself:
 //   'opened' { path, mount }   'closed' { path, why }   'left' { path, why, by }: it had to close (why: safemodel.js
 //   CLOSE_EVENTS) but something is using it, so it stays open
+//   'unnoted' { path }   its recovery key was changed, or was going to be, and that session ended before cancel(id) said that it is noted: at
+//   each start, and when it opens, until another one is
 //   'low' { path, left }   the disk that holds an open safe's file has under 2 GB left
 //   'waiting' { path }     that disk is about to fill: who writes in the safe waits. lord.fs answers `fs.waiting` there meanwhile
 //   'goes' { path }        there is room again, and they went on

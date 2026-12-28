@@ -178,6 +178,11 @@
   "notify.signinBody": "プロバイダが保存済みのサインインを受け付けなくなりました。ここで行った変更は、サインインするまでこのコンピュータで待機します。保持しているファイルは引き続き開けます。",
   "notify.conflictTitle": "ほかのデバイスでも変更されました",
   "notify.conflictBody": "{file} は {account} でも変更されていました。あなたの版は元の名前のままで、もう一方は「{kept}」としてその隣にあります。",
+  "notify.recoveredTitle": "ファイルを救出しました",
+  "notify.recoveredBody": "一部の変更がサーバに届いていない可能性があります。LordOS はそれらのファイルをホームフォルダの「{folder}」に移動しました: {count}（{size}）。アップロードも削除もしていません。",
+  "notify.recoveredPart": "「incomplete」と付いたものは、このコンピュータに全体がありませんでした。",
+  "notify.recoveredEmpty": "「empty」と付いたものは、コンピュータが突然止まったときに中身が失われました。送信はしていません。サーバーにはサーバー側の版が残っています。ご自分で空にしたものは、もう一度行ってください。",
+  "notify.recoveredEncrypted": "暗号化フォルダのファイルは、ここでは読める状態です。安全な場所ではありません。暗号化フォルダに戻し、ここからは削除してください。",
   "notify.showBoth": "両方を「ファイル」で表示",
   "notify.fullTitle": "「{name}」がいっぱいです",
   "notify.fullBody": {

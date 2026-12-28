@@ -19,6 +19,15 @@ build/safe-list-test: tests/safe_list_test.c src/safe/safelist.c src/safe/safeco
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/safe_list_test.c src/safe/safelist.c src/safe/safeconf.c src/sec/json.c -lpthread
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-list-test
+# the same while the disk fails: a lord-vault of the tests, in a folder of its own, whose writes and syncs fail where they are told
+# (tests/run_suites.sh runs it)
+build/failing/lord-vault: $(LV_SRC) tests/vault_fail_io.c tests/vault_fail_io.h build/lord-vault
+	@mkdir -p build/failing
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -Wl,--wrap=pwrite -Wl,--wrap=fsync -Wl,--wrap=pread -o $@ $(LV_SRC) tests/vault_fail_io.c build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
+	chmod g-w $@
+build/failing/safe-vault-fail: tests/safe_vault_fail.c $(SAFE_VE_SRC) tests/vault_fail_io.h ../tests/fido-soft/softfido.c src/vault/luks2.h src/vault/vclient.h build/failing/lord-vault
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -Itests -o $@ tests/safe_vault_fail.c $(filter-out tests/safe_vault_e2e.c,$(SAFE_VE_SRC)) build/obj/vault/monocypher.o -lpthread -lm
+test: build/failing/safe-vault-fail
 # lord-server's side with a pretend lord-vault and root: hostile answers, and the lock, sleep and sign-out in the middle
 SAFE_SRV_SRC := tests/safe_srv_test.c src/safe/safe.c src/safe/safewait.c src/safe/safeconf.c src/sec/json.c
 build/safe-srv-test: $(SAFE_SRV_SRC) $(wildcard src/safe/*.h) src/disk/safedm.h src/vault/vclient.h src/admin.h src/disk/saferoom.h

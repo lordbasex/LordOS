@@ -258,7 +258,10 @@ session's PipeWire, on the manager socket, with our own implementation of the na
 (no libpipewire). It binds every client, reads who it is and, for a restricted app, sends
 `update_permissions`: permission 0 on every capture node and its ports and on every other client
 (so it can't see or link a microphone, nor change another client's permissions), and destroys the
-capture streams that client creates. The rules are lord.fw's store, read every second, so setting
+capture streams that client creates. What a device reaches through other nodes is hidden the same way,
+and a node of the app that hears one is destroyed. The app keeps no factory but `client-node` and only
+reads the metadata. The owner of a node is the `client.id` PipeWire writes; a node made with
+`object.linger` keeps what its maker wrote, so it counts as nobody known's. The rules are lord.fw's store, read every second, so setting
 or lifting a restriction applies to a running app within a second; nothing is written to a file
 the apps could change. Who a client is:
 
@@ -282,8 +285,10 @@ the apps could change. Who a client is:
   activated) is treated as restricted while a restricted app runs, except PipeWire, WirePlumber and
   `pipewire-pulse` themselves, checked by exact unit path, being alone in it and their root-owned
   executable;
-- when the guard can't follow a client or a capture node (its fixed tables are full), it
-  disconnects or destroys it; a permission list longer than one message is sent in parts. It never
+- when one of the guard's fixed tables is full, it makes room by closing the newest things of whoever
+  holds most of it (an app, the programs outside apps, `pipewire-pulse`'s own streams), never the sound
+  system's; if nothing may go, the newcomer does. A node whose description is too long to read is
+  destroyed; a permission list longer than one message is sent in parts. It never
   leaves a client unrestricted because it ran out of room;
 - while a restricted app of the session is running, a client whose identity can't be established
   (a false claim, a PID that doesn't resolve or is gone) is treated as restricted; with no
@@ -292,8 +297,7 @@ the apps could change. Who a client is:
 *Residual risk, exactly:*
 
 - A new PipeWire client of a restricted app has the permissions WirePlumber gives it (all) from
-  the moment it connects until the guard's first `update_permissions` (milliseconds). Code written
-  to use that window could, for example, grant permissions to another of its own clients; the
+  the moment it connects until the guard's first `update_permissions` (milliseconds). The
   guard rewrites every restricted client's permissions every second. Closing the window needs
   PipeWire to start clients without permissions (a non-"unrestricted" socket in `module-access`
   and a session manager that grants them), which is the next step.

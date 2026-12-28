@@ -25,7 +25,7 @@ import { formatBytes } from './system.js';
 import { direction, formatNumber, t as tr } from './i18n.js';
 import { notify } from './notify.js';
 import * as fs from './fs.js';
-import { safes, safesAvailable, useSafes, safeAsked } from './safe.js';
+import { safes, safesAvailable, useSafes, safeAsked, oweRecovery, recoveryNoted } from './safe.js';
 import * as M from './safemodel.js';
 import { LockGlyph, SafeIcon } from './fileglyphs.jsx';
 
@@ -205,7 +205,8 @@ function Unlock({ ways, u, onSubmit, onCancel, autoFocus, quiet }) {
 // what is going on while the native works: the security key's turn is said large
 const Step = ({ step, idle }) => (step === 'touch' || step === 'insert' ? <Note spin>{tr(step === 'touch' ? 'passwords.fido.touch' : 'safes.key.insert')}</Note> : idle ? <Note spin>{idle}</Note> : null);
 
-// one native request at a time: { busy, step, error, run(fn) }. fn(step) returns the promise; closing the sheet cancels it
+// one native request at a time: { busy, step, error, run(fn, ok, more) }. fn(step) returns the promise; closing the sheet cancels it. more:
+// late(r), what was made all the same once the sheet had gone; bad(code, here), it failed, with the sheet still here or not
 function useWork() {
   const [st, setSt] = useState({ busy: false, step: '', error: '' });
   const now = useRef(null), alive = useRef(true);
@@ -216,26 +217,26 @@ function useWork() {
     clear: () => put({ error: '' }),
     fail: (error) => put({ error }),
     cancel: () => now.current?.cancel?.(),
-    run: (fn, ok) => {
+    run: (fn, ok, { late, bad } = {}) => {
       if (now.current) return;
       put({ busy: true, step: '', error: '' });
       const p = fn((step) => put({ step }));
       now.current = p;
-      p.then((r) => { now.current = null; put({ busy: false, step: '' }); if (alive.current && ok) ok(r); },
-        (e) => { now.current = null; put({ busy: false, step: '', error: e?.code || 'failed' }); });
+      p.then((r) => { now.current = null; put({ busy: false, step: '' }); if (!alive.current) late?.(r); else if (ok) ok(r); },
+        (e) => { now.current = null; put({ busy: false, step: '', error: e?.code || 'failed' }); bad?.(e?.code || 'failed', alive.current); });
     },
   };
 }
 
-// a safe's header: its ways, its size, its choices
-function useInfo(path) {
+// a safe's header: its ways, its size, its choices. round: another number reads it again
+function useInfo(path, round = 0) {
   const [st, setSt] = useState({ info: null, error: '' });
   useEffect(() => {
     let live = true;
     const p = safes.info(path);
     p.then((info) => live && setSt({ info, error: '' }), (e) => live && setSt({ info: null, error: e?.code || 'failed' }));
     return () => { live = false; p.cancel?.(); };
-  }, [path]);
+  }, [path, round]);
   return [st.info, st.error, (info) => setSt((s) => ({ ...s, info: { ...s.info, ...info } }))];
 }
 const Waiting = () => <View style={{ height: 60, alignItems: 'center', justifyContent: 'center' }}><Spinner size={20} /></View>;
@@ -275,7 +276,7 @@ function NewSafe({ dir: from, mounts, onClose, onMade }) {
     const fields = {};
     if (password) { fields.password = pw.take(); fields.repeat = again.take(); }
     if (key && pin.native && pin.filled) fields.pin = pin.take();
-    w.run((step) => safes.create(path, { size: chosen, password, key, keep: password && keep }, fields, step), (r) => onMade({ path, mount: r.mount, code: r.recovery }));
+    w.run((step) => safes.create(path, { size: chosen, password, key, keep: password && keep }, fields, step), (r) => onMade({ path, mount: r.mount, code: r.recovery }), { late: (r) => oweRecovery(path, { code: r.recovery, mount: r.mount }) });
   };
   const nameBad = name.trim() ? M.nameProblem(name) : null;
   const said = nameBad ? tr(`safes.name.${nameBad}`) : !place.ok ? tr(`safes.place.${place.why}`) : !choices.length ? errText('space')
@@ -330,7 +331,8 @@ function NewSafe({ dir: from, mounts, onClose, onMade }) {
 // ---- the recovery key ----
 
 // Shown once. Done waits for one of its groups typed back; there is no other way out, so it can't be closed by mistake.
-function RecoveryKey({ path, mount, code, onDone }) {
+// left: what a failing disk left undone (safemodel.js leftOf). A sheet that goes before the person has written the key down hands it to the desktop
+function RecoveryKey({ path, mount, code, left, onDone }) {
   const t = useTheme();
   const name = M.safeName(path);
   const groups = M.recoveryGroups(code);
@@ -339,7 +341,11 @@ function RecoveryKey({ path, mount, code, onDone }) {
   const [saving, setSaving] = useState(false);
   const [said, setSaid] = useState('');
   const ok = M.groupMatches(code, asked, typed);
-  const text = `${tr('safes.recovery.paperTitle', { name })}\n\n${code}\n\n${tr('safes.recovery.paperBody')}\n`;
+  const failed = left ? tr(`safes.recovery.left.${left}`) : '';
+  const text = `${tr('safes.recovery.paperTitle', { name })}\n\n${code}\n\n${left === 'unsure' ? failed : tr('safes.recovery.paperBody')}\n`;
+  const noted = useRef(false);
+  useEffect(() => () => { if (!noted.current) oweRecovery(path, { code, left, mount }); }, []);
+  const done = () => { if (ok) { noted.current = true; recoveryNoted(code); onDone(); } };
   const write = fs.useWrite();
   const save = (file) => {
     setSaving(false);
@@ -349,9 +355,10 @@ function RecoveryKey({ path, mount, code, onDone }) {
   };
   const lines = [groups.slice(0, 4), groups.slice(4)];
   return (
-    <Sheet title={tr('safes.recovery.title', { name })} sub={tr('safes.recovery.why')} icon={<SafeIcon size={44} open />}
+    <Sheet title={tr('safes.recovery.title', { name })} sub={left === 'unsure' ? undefined : tr('safes.recovery.why')} icon={<SafeIcon size={44} open />}
       over={saving ? <FilePicker mode="save" name={`${name} - ${tr('passwords.method.recovery')}.txt`} title={tr('passwords.recovery.save')} finalPick onClose={() => setSaving(false)} onPick={(p) => save(Array.isArray(p) ? p[0] : p)} /> : null}
-      footer={<Button primary label={tr('passwords.recovery.done')} disabled={!ok} onClick={() => ok && onDone()} />}>
+      footer={<Button primary label={tr('passwords.recovery.done')} disabled={!ok} onClick={done} />}>
+      {failed ? <Note tone="warn">{failed}</Note> : null}
       {/* the digits read left to right in every language; out of every capture, as a password is */}
       <View protected style={{ paddingVertical: 14, borderRadius: 10, gap: 6, border: `1px solid ${t.separator}`, backgroundColor: t.control, alignItems: 'center', direction: 'ltr' }}>
         {lines.map((l, i) => (
@@ -374,7 +381,7 @@ function RecoveryKey({ path, mount, code, onDone }) {
       <View style={{ gap: 6 }}>
         <Text style={{ fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('safes.recovery.type', { n: asked + 1 })}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s }}>
-          <View protected style={{ width: 130 }}><TextInput secret spellCheck={false} writing={false} value={typed} onChange={(v) => setTyped(v.slice(0, 12))} placeholder="XXXXX" onSubmit={() => ok && onDone()} accessibilityLabel={tr('safes.recovery.type', { n: asked + 1 })} style={{ direction: 'ltr' }} /></View>
+          <View protected style={{ width: 130 }}><TextInput secret spellCheck={false} writing={false} value={typed} onChange={(v) => setTyped(v.slice(0, 12))} placeholder="XXXXX" onSubmit={done} accessibilityLabel={tr('safes.recovery.type', { n: asked + 1 })} style={{ direction: 'ltr' }} /></View>
           {typed.trim().length >= 5 ? <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: ok ? '#30a14e' : RED }}>{ok ? '✓' : tr('safes.recovery.notIt')}</Text> : null}
         </View>
       </View>
@@ -450,14 +457,17 @@ function BusySafe({ path, onClose, onClosed }) {
 function WaysToOpen({ path, onClose, onRecovery }) {
   const t = useTheme();
   const name = M.safeName(path);
-  const [info, failed, patch] = useInfo(path);
+  const [round, setRound] = useState(0);
+  const reread = () => setRound((n) => n + 1);
+  const [info, failed, patch] = useInfo(path, round);
+  const [note, setNote] = useState('');                    // what the disk left undone in the last change
   const [job, setJob] = useState(null);                   // { kind: 'password' | 'key' | 'remove' | 'recovery', way }
   const pw = usePassword(), again = usePassword(), pin = usePassword();
   const all = info?.ways || [];
   const proofs = M.proofWays(all, job?.kind === 'remove' ? job.way.id : null);
   const u = useUnlock(proofs);
   const w = useWork();
-  const start = (j) => { w.clear(); setJob(j); };
+  const start = (j) => { w.clear(); setNote(''); setJob(j); };
   const back = () => { if (w.busy) w.cancel(); u.clear(); pw.clear(); again.clear(); pin.clear(); w.clear(); setJob(null); };
   const close = () => { if (w.busy) w.cancel(); onClose(); };
   const named = (x) => (x.kind === 'key' && x.label ? x.label : tr(WAY_LABEL[x.kind]));
@@ -470,12 +480,29 @@ function WaysToOpen({ path, onClose, onRecovery }) {
     const fields = u.fields(true);
     if (job.kind === 'password') { fields.password = pw.take(); fields.repeat = again.take(); }
     if (job.kind === 'key' && pin.native && pin.filled) fields.pin = pin.take();
-    const said = (ways) => { patch({ ways }); setJob(null); };
-    if (job.kind === 'recovery') { w.run((step) => safes.newRecovery(path, { proof: u.way }, fields, step), (code) => onRecovery(path, code)); return; }
-    if (job.kind === 'remove') { w.run((step) => safes.removeWay(path, { id: job.way.id, proof: u.way }, fields, step), said); return; }
-    w.run((step) => safes.addWay(path, { kind: job.kind, label: '', proof: u.way }, fields, step), said);
+    // left: the disk failed in the middle. What the list says then isn't enough
+    const unknown = () => { setNote(tr('safes.err.unsure')); setJob(null); };
+    const said = ({ ways, left }) => {
+      patch({ ways });
+      if (left === 'data') setNote(tr('safes.ways.left', { way: named(job.way) }));
+      else if (left) { unknown(); reread(); return; }
+      setJob(null);
+    };
+    // after an error the list is what is in the file, not what was there before
+    const bad = (code, here) => {
+      if (!here) { if (code === 'unsure') notify({ app: 'files', title: name, body: tr(job.kind === 'recovery' ? 'safes.ways.recoveryLost' : 'safes.err.unsure') }); return; }
+      if (code === 'cancelled') return;
+      if (code === 'unsure') { if (job.kind === 'recovery') { setNote(tr('safes.ways.recoveryLost')); setJob(null); } else unknown(); w.clear(); }
+      reread();
+    };
+    if (job.kind === 'recovery') {
+      w.run((step) => safes.newRecovery(path, { proof: u.way }, fields, step), (r) => onRecovery(path, r), { bad, late: (r) => oweRecovery(path, { code: r.recovery, left: r.left }) });
+      return;
+    }
+    if (job.kind === 'remove') { w.run((step) => safes.removeWay(path, { id: job.way.id, proof: u.way }, fields, step), said, { bad }); return; }
+    w.run((step) => safes.addWay(path, { kind: job.kind, label: '', proof: u.way }, fields, step), said, { bad });
   };
-  const problem = errText(failed || w.error);
+  const problem = failed ? errText(failed) : w.error === 'failed' ? tr('safes.ways.nothing') : errText(w.error);
   if (job) {
     const title = job.kind === 'remove' ? tr('safes.ways.removeTitle', { way: named(job.way) }) : tr(`safes.ways.${{ password: 'addPassword', key: 'addKey', recovery: 'newRecovery' }[job.kind]}`).replace(/\s*(…|\.\.\.)$/, '');
     return (
@@ -496,6 +523,7 @@ function WaysToOpen({ path, onClose, onRecovery }) {
   }
   return (
     <Sheet title={tr('safes.ways.title', { name })} sub={tr('safes.ways.any')} icon={<StateIcon path={path} />} width={460} onClose={close} footer={<Button primary label={tr('files.close')} onClick={close} />}>
+      {note ? <Note tone="warn">{note}</Note> : null}
       {!info && !failed ? <Waiting /> : null}
       {info ? (
         <View style={{ borderRadius: 8, border: `1px solid ${t.separator}`, overflow: 'hidden' }}>
@@ -567,10 +595,10 @@ export function SafeSheets({ ask, onAsk, onOpened, onClosed, onMade }) {
   const mounts = Object.keys(map).filter((p) => M.isOpenState(map[p])).map((p) => map[p].mount);
   switch (ask.kind) {
     case 'new': return <NewSafe dir={ask.dir} mounts={mounts} onClose={close} onMade={(r) => { onMade(r.path); onAsk({ kind: 'recovery', ...r }); }} />;
-    case 'recovery': return <RecoveryKey path={ask.path} mount={ask.mount} code={ask.code} onDone={() => { onAsk(null); if (ask.mount) onOpened(ask.path, ask.mount); }} />;
+    case 'recovery': return <RecoveryKey key={ask.code} path={ask.path} mount={ask.mount} code={ask.code} left={ask.left || ''} onDone={() => { onAsk(null); if (ask.mount) onOpened(ask.path, ask.mount); }} />;
     case 'open': return <OpenSafe key={ask.path} path={ask.path} onClose={close} onOpened={(p, m) => { onAsk(null); onOpened(p, m); }} />;
     case 'busy': return <BusySafe key={ask.path} path={ask.path} onClose={close} onClosed={(p) => { onAsk(null); onClosed(p); }} />;
-    case 'ways': return <WaysToOpen key={ask.path} path={ask.path} onClose={close} onRecovery={(path, code) => onAsk({ kind: 'recovery', path, code, mount: '' })} />;
+    case 'ways': return <WaysToOpen key={ask.path} path={ask.path} onClose={close} onRecovery={(path, r) => onAsk({ kind: 'recovery', path, code: r.recovery, left: r.left, mount: '' })} />;
     case 'closing': return <WhenItCloses key={ask.path} path={ask.path} onClose={close} />;
     default: return null;
   }

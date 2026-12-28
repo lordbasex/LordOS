@@ -7,6 +7,7 @@
  * (sec/restrict.h), the way Settings changes it in a session, and runs the guard against the
  * session's PipeWire. It prints what the capture indicator is told ("capture-use" and its JSON). A test tool: never
  * installed. */
+#include "sec/alsacap.h"
 #include "sec/pwguard.h"
 #include "fw/rules.h"
 #include "sec/broker.h"
@@ -30,6 +31,7 @@ int main(int argc, char **argv) {
     snprintf(path, sizeof path, "%s/.config/lordos/firewall.json", home ? home : "/nonexistent");
     FwStore *cur = NULL;
     pwguard_on_use(use);
+    alsacap_start();
     if (pwguard_start()) { fprintf(stderr, "pwguard-cli: no PipeWire manager socket\n"); return 1; }
     printf("ready\n");
     fflush(stdout);
@@ -45,6 +47,7 @@ int main(int argc, char **argv) {
         struct pollfd p = { .fd = pwguard_fd(), .events = POLLIN | (pwguard_wants_write() ? POLLOUT : 0) };
         if (p.fd >= 0 && poll(&p, 1, 100) > 0) pwguard_dispatch();
         else if (p.fd < 0) { struct timespec t = { 0, 100000000 }; nanosleep(&t, NULL); }
+        alsacap_dispatch();
         pwguard_tick();
     }
     return 0;

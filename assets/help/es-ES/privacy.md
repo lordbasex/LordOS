@@ -2,7 +2,7 @@
 title: Privacidad y permisos
 section: system
 order: 64
-keywords: privacidad, permisos, cámara, micrófono, pantalla, aislamiento, seguridad
+keywords: privacidad, permisos, cámara, micrófono, pantalla, aislamiento, seguridad, contraseñas, kdbx
 ---
 # Privacidad y permisos
 
@@ -21,3 +21,10 @@ keywords: privacidad, permisos, cámara, micrófono, pantalla, aislamiento, segu
 
 El [Monitor](help:monitor) muestra con quién se conecta cada app y qué apps usaron la cámara o el
 micrófono.
+
+## Tus contraseñas en un archivo tuyo
+
+Contraseñas guarda tu bóveda en la carpeta de LordOS. Si quieres que la abran otros gestores de contraseñas, elige **Ajustes →
+Archivo → Convertir…** en Contraseñas: crea un archivo `.kdbx` estándar en la carpeta que elijas y compara cada elemento. La bóveda
+de antes queda hasta que la borres. Si otro programa u otro ordenador cambia el archivo, Contraseñas une los cambios, y te
+pregunta cuando los dos lados cambiaron el mismo elemento.

@@ -1,7 +1,7 @@
 // Settings → General (machine and software details) and Updates (Debian and LordOS).
 import {
   View, Text, Button, useTheme, useLocale, useSystemInfo, useServerStats, memUsedKB, lordosVersion, screen, formatBytes, formatDuration, formatNumber,
-  admin, wm, LordOSLogo, LordOSWordmark, spacing, typeScale, Toggle,
+  admin, wm, availableUpgrades, LordOSLogo, LordOSWordmark, spacing, typeScale, Toggle,
 } from '@lordos/sdk';
 import { useState, version as reactVersion } from 'react';
 import { Stack, Section, ValueRow, Note, Message, Actions, SettingRow } from './ui.jsx';
@@ -78,7 +78,7 @@ export function Updates() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const pkg = typeof lord.pkg !== 'undefined' && lord.pkg.available();
-  const ups = pkg ? lord.pkg.upgrades() : [];
+  const ups = pkg ? availableUpgrades() : [];
   const at = pkg ? lord.pkg.lastUpdate() : 0;
   const check = () => {
     setBusy(true);

@@ -24,6 +24,7 @@
   "err.noSession": "Alma reikia jūsų LordOS seanso: paleiskite ją terminale savo darbalaukyje.",
   "err.busy": "DI variklis užimtas. Bandykite dar kartą po akimirkos.",
   "err.timeout": "Modelis per ilgai neatsakė. Pabandykite trumpesnį tekstą.",
+  "err.language": "Atsakymas gautas kita kalba, todėl jis atmestas. Bandykite dar kartą.",
   "err.failed": "Modelis negalėjo atsakyti.",
   "err.denied": "Šio seanso Rašymu gali naudotis tik šio seanso naudotojas.",
   "status.on": "✨ DI Rašymas: įjungtas",

@@ -24,6 +24,7 @@
   "err.noSession": "Alma memerlukan sesi LordOS anda: jalankan dalam terminal pada desktop anda.",
   "err.busy": "Enjin AI sedang sibuk. Cuba lagi sebentar lagi.",
   "err.timeout": "Model mengambil masa terlalu lama untuk menjawab. Cuba teks yang lebih pendek.",
+  "err.language": "Jawapan datang dalam bahasa lain, jadi ia dibuang. Cuba lagi.",
   "err.failed": "Model tidak dapat menjawab.",
   "err.denied": "Hanya pengguna sesi ini boleh menggunakan Penulisannya.",
   "status.on": "✨ AI Penulisan: hidup",

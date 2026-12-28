@@ -65,6 +65,7 @@ static int got_vk;
 
 /* one request on the safe's file; way/pipe: also gives the pipe and reads the key from it */
 static const char *req(int with_pipe, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+static int file_how = O_RDWR;                  /* how the safe's file is handed over */
 static const char *req(int with_pipe, const char *fmt, ...) {
     static int rid;
     char body[4096], j[4400], *rep = NULL;
@@ -74,7 +75,7 @@ static const char *req(int with_pipe, const char *fmt, ...) {
     vsnprintf(body, sizeof body, fmt, ap);
     va_end(ap);
     int n = snprintf(j, sizeof j, "{\"rid\":%d,%s}", ++rid, body), p[2] = { -1, -1 };
-    int fds[2] = { open(file, O_RDWR | O_CLOEXEC), -1 }, nf = 1;
+    int fds[2] = { open(file, file_how | O_CLOEXEC), -1 }, nf = 1;
     if (with_pipe && !pipe2(p, O_CLOEXEC)) { fds[1] = p[1]; nf = 2; }
     steps[0] = 0;
     nused = 0;
