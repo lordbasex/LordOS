@@ -1,5 +1,8 @@
-// Backups' exclusions from the file dialog or typed (#200), from server/: node tests/backup_model_test.mjs
+// Backups' window without a screen: the exclusions from the file dialog or typed (#200), what a restore sends, and the jobs
+// (docs/BACKUP-JOBS.md): what each destination says, what is saved and the marks of the tree. From server/: node tests/backup_model_test.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as M from '../../apps/backup/model.js';
 import { exclusionFor, addExclusion, restoreTarget, baseName, MAX_RESTORE, within, destPlace, openSafes, lastDays } from '../../apps/backup/model.js';
 import { refuseCloud } from '../../sdk/filepickermodel.js';
 
@@ -90,6 +93,111 @@ assert.equal(baseName(''), '');
   assert.equal(lastDays(at(2026, 11, 17, 0), now), true);
   assert.equal(lastDays(at(2026, 11, 16, 23), now), false);
   assert.equal(lastDays(at(2026, 11, 24, 1), now), false);
+}
+
+
+// ---- jobs (docs/BACKUP-JOBS.md): what each destination says, from the fixture ----
+{
+  const NOW = 1798496460;
+  const cases = JSON.parse(readFileSync(new URL('./fixtures/backup-status-jobs.json', import.meta.url), 'utf8'));
+  const say = (k) => cases[k].config.jobs.flatMap((j) => j.dests.map((c) => M.destView(c, M.statusOf(cases[k].status, j.id, c.id), cases[k].status, NOW).key)).join();
+  assert.equal(say('one'), 'ok');
+  assert.equal(say('busy'), 'copying,locked,waiting,unlocking,away,full,partial,refused,ok,checking');
+  for (const k of Object.keys(cases)) for (const j of cases[k].config.jobs) for (const c of j.dests) {
+    const v = M.destView(c, M.statusOf(cases[k].status, j.id, c.id), cases[k].status, NOW);
+    assert.ok(['ok', 'busy', 'warn', 'bad', 'off'].includes(v.tone) && v.key, `${k} ${c.path}`);
+  }
+  const find = (k, id) => { const j = cases[k].config.jobs.find((x) => x.dests.some((d) => d.id === id)); const c = j.dests.find((d) => d.id === id); return M.destView(c, M.statusOf(cases[k].status, j.id, id), cases[k].status, NOW); };
+  assert.equal(find('busy', '3f0a91c2').pct, 37);
+  assert.deepEqual([find('busy', 'c5d1f6e0').days, find('busy', 'c5d1f6e0').tone], [9, 'warn']);
+  assert.equal(find('battery', '3f0a91c2').key, 'battery');
+  assert.equal(find('silent', '3f0a91c2').key, 'silent');
+  assert.equal(say('silent').includes('paused'), true);
+  assert.equal(M.destView({ id: 'x' }, null, cases.one.status, NOW).key, 'checking');
+  // asked to be encrypted, with no passphrase yet: never "up to date"
+  assert.equal(M.destView({ id: 'x', encrypt: true }, { id: 'x', state: 'locked', encrypted: false, locked: true, available: true, lastOk: 5 }, null, NOW).key, 'setup');
+  assert.equal(M.summary(cases.silent.config, cases.silent.status).silent.dest, '3f0a91c2');
+  assert.deepEqual([M.summary(cases.busy.config, cases.busy.status).running, M.summary(cases.busy.config, cases.busy.status).jobs, M.summary(cases.new.config, cases.new.status).dests], [1, 4, 0]);
+  // one destination, none, and all on the source's disk
+  assert.equal(M.jobRisk(cases.new.config.jobs[0], cases.new.status), 'none');
+  assert.equal(M.jobRisk(cases.one.config.jobs[0], cases.one.status), 'one');
+  assert.equal(M.jobRisk(cases.busy.config.jobs[0], cases.busy.status), null);
+  assert.equal(M.jobRisk({ id: 'a', dests: [{ id: 'b' }] }, { jobs: [{ id: 'a', dests: [{ id: 'b', sameDisk: true }] }] }), 'same');
+
+  // what is sent: over what there is, with its rev and what is being checked
+  const cfg = cases.choosing.config, first = cfg.jobs[0].id;
+  assert.equal(M.putJob(cfg, first, { name: 'X' }).rev, cfg.rev);
+  assert.deepEqual(M.putJob(cfg, first, { name: 'X' }).jobs[1], cfg.jobs[1]);
+  assert.equal(M.putJob(cfg, '', { name: 'New', sources: ['A'] }).jobs.at(-1).id, undefined);
+  assert.equal(M.putDest(cfg, first, '', { path: '/m/x' }).jobs[0].dests.length, cfg.jobs[0].dests.length + 1);
+  assert.equal(M.dropDest(cfg, first, cfg.jobs[0].dests[0].id).jobs[0].dests.length, cfg.jobs[0].dests.length - 1);
+  assert.equal(M.dropJob(cfg, first).jobs.length, cfg.jobs.length - 1);
+  assert.equal(M.sameItem({ a: 1, pending: true }, { a: 1 }), true);
+  assert.equal(M.sameItem({ a: 1 }, { a: 2 }), false);
+  // the answer about new places
+  const ch = (o) => ({ choices: [{ job: 'j', path: '/a', source: false, pending: false, ok: true, error: '', ...o }] });
+  const ask = [{ path: '/a', source: false }];
+  assert.equal(M.choicesOf(ch({ pending: true }), 'j', ask), 'wait');
+  assert.deepEqual(M.choicesOf(ch({}), 'j', ask), { errors: [] });
+  assert.deepEqual(M.choicesOf(ch({ ok: false, error: 'backup.destCloud' }), 'j', ask), { errors: [{ path: '/a', source: false, error: 'backup.destCloud' }] });
+  assert.deepEqual(M.choicesOf(ch({ job: 'other', ok: false, error: 'x' }), 'j', ask), { errors: [] });
+
+  // the time
+  assert.deepEqual(['3:5', '03:00', '21.30', '', ' '].map(M.parseAt), ['03:05', '03:00', '21:30', null, null]);
+  assert.deepEqual(['24:00', '3', 'x', '12:60'].map(M.parseAt), [undefined, undefined, undefined, undefined]);
+  assert.deepEqual(['a', ' ', 'x'.repeat(64), 'x'.repeat(65), 'a\nb'].map(M.validJobName), [true, false, true, false, false]);
+
+  // sources: from the home only, the outer one of two
+  assert.deepEqual(M.sourceFor('/home/u', H), { rel: '' });
+  assert.deepEqual(M.sourceFor('/media/u/x', H), { error: 'backup.sourceOutside' });
+  assert.deepEqual(M.addSource(['A/b', 'C'], 'A'), ['C', 'A']);
+  assert.deepEqual(M.addSource(['A'], 'A/b'), ['A']);
+  assert.deepEqual(M.addSource(['A'], 'AB'), ['A', 'AB']);
+
+  // the marks of the tree
+  assert.deepEqual(['', 'D', 'D/x', 'D/x/y', 'E'].map((r) => M.markOf(['D/x'], r)), ['part', 'part', 'all', 'all', 'none']);
+  const kids = (d) => ({ '': ['D', 'E', 'f'], D: ['x', 'y'] })[d] || null;
+  assert.deepEqual(M.setMark(['D/x'], 'D', true, kids), ['D']);
+  assert.deepEqual(M.setMark(['D'], 'D/x', true, kids), ['D']);
+  assert.deepEqual(M.setMark(['D', 'E'], 'D', false, kids), ['E']);
+  assert.deepEqual(M.setMark(['D/x', 'E'], 'D', false, kids), ['E']);
+  assert.deepEqual(M.setMark([''], 'D/x', false, kids).sort(), ['D/y', 'E', 'f']);
+  assert.equal(M.setMark(['E'], 'E/z', false, kids), null);          // what is beside it isn't known
+  assert.equal(M.includeOf(['A', 'B'], ['A', 'B']), null);
+  assert.deepEqual(M.includeOf(['A/x', 'B'], ['A', 'B']), ['A/x', 'B']);
+  assert.deepEqual(M.keepMarks(['D/x', 'E'], ['D']), ['D/x']);
+  assert.deepEqual(M.keepMarks(['D'], ['D/x', 'D/y']), ['D/x', 'D/y']);
+  assert.equal(M.keepMarks(null, ['D']), null);
+  const sz = new Map([['A', { size: 5, complete: true }], ['B', { size: 7, complete: false }]]);
+  assert.deepEqual(M.totalOf(['A'], sz), { size: 5, more: false });
+  assert.deepEqual(M.totalOf(['A', 'B'], sz), { size: 12, more: true });
+  assert.equal(M.totalOf(['Z'], sz), null);
+
+  // is that disk the one of the home? Only said when it is certain
+  const disks = [{ name: 'a', system: true, partitions: [{ mountpoint: '/' }, { mountpoint: '/media/u/Data' }] }, { name: 'b', system: false, partitions: [{ mountpoint: '/media/u/USB' }] }];
+  assert.equal(M.onHomeDisk(disks, '/media/u/Data', H), true);
+  assert.equal(M.onHomeDisk(disks, '/media/u/USB', H), false);
+  assert.equal(M.onHomeDisk(disks, '/media/u/Other', H), null);
+  assert.equal(M.onHomeDisk(disks, '/media/u/Data', H, [{ path: H }]), null);
+  assert.equal(M.onHomeDisk([...disks, { name: 'c', system: true, partitions: [] }], '/media/u/Data', H), null);
+  assert.deepEqual([M.placeOf('/media/u/USB/x/y', [], H).name, M.placeOf('/media/u/USB/x/y', [], H).rel], ['USB', 'x/y']);
+}
+
+// ---- final for an agent (Hands): what saves, copies, pauses, stops, removes, locks or restores; the rest says that it isn't ----
+{
+  const src = Object.fromEntries(['index', 'jobs', 'jobsheet', 'destsheet', 'protect', 'restore', 'settings'].map((f) => [f, readFileSync(new URL(`../../apps/backup/${f}.jsx`, import.meta.url), 'utf8')]));
+  const buttons = Object.entries(src).flatMap(([f, s]) => [...s.matchAll(/<(?:Button|BigButton|Toggle) [^\n]*?(?=\/>)/g)].map((m) => [f, m[0]]));
+  assert.ok(buttons.length > 35, String(buttons.length));
+  const ACTS = /backup\.(?:runNow|pause|cancel|lock|unlock|configure|remove|restore)\(|onClick=\{(?:unlock|turnOn)\}|restore\(target\)/;
+  for (const [f, b] of buttons) {
+    assert.match(b, / final(?:[ =]|$)/, `${f}: ${b}`);
+    if (ACTS.test(b)) assert.doesNotMatch(b, / final=\{false\}/, `${f}: ${b}`);
+  }
+  assert.match(src.destsheet, /<BigButton key="s" primary final label/);
+  assert.match(src.jobsheet, /<BigButton key="s" primary final label/);
+  // the passphrase is the person's: not in a lent window either
+  assert.match(src.protect, /<DenyView handsDeny="never"/);
+  assert.match(src.destsheet, /<DenyView key="p" handsDeny="never"/);
 }
 
 console.log('backup-model-test: ok');
