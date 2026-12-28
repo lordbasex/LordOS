@@ -96,6 +96,11 @@ boot)
     cp /root/good.c /usr/src/$P-$V/hid-touchbar-mac.c
     is "with a driver that builds, configuring the package again brings it" sh -c "dkms remove -m $P -v $V -k $K; dpkg-reconfigure -fnoninteractive $P; ! modinfo -F lordos_stub $M | grep -q Y"
     ;;
+upgrade)
+    is "a newer version of the package installs" dpkg -i /data/$P-next.deb
+    v=$(dpkg-query -W -f '${Version}' $P)
+    is "DKMS has only the new version, for every kernel" sh -c "[ \$(dkms status -m $P | grep -c '/$v, .*installed') = \$(ls -d /lib/modules/*/build | wc -l) ] && ! dkms status -m $P | grep -qv '/$v,'"
+    ;;
 remove)
     fake
     is "the package is removed" dpkg -P $P

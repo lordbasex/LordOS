@@ -1,13 +1,14 @@
 #!/bin/sh
-# touchbar.sh <VM folder> <data folder> [phase ...] — lordos-mac-touchbar on the throwaway VM (vm.sh make <VM folder>
-# first). The data folder has lordos-mac-touchbar.deb, t1test (faket1/t1test.c, gcc -static), faket1-<kernel>.ko for each
-# kernel (faket1/) and, for "broken", kernel/*.deb with a newer Debian kernel and its headers. Phases, in order: see
-# below; "boot" and the "7.3" ones need "broken". Ends with an error when any check failed. docs/MAC-DRIVERS.md.
+# touchbar.sh <VM folder> <data folder> [phase ...] — lordos-mac-touchbar on the throwaway VM (vm.sh make first).
+# The data folder has lordos-mac-touchbar.deb, lordos-mac-touchbar-next.deb (the same with a higher version), t1test
+# (faket1/t1test.c, gcc -static), faket1-<kernel>.ko for each kernel (faket1/) and, for "broken", kernel/*.deb with a
+# newer Debian kernel and its headers. Phases, in order: see below; "boot" and the "7.3" ones need "broken". Ends with an
+# error when any check failed. docs/MAC-DRIVERS.md.
 set -eu
 H=$(cd "$(dirname "$0")" && pwd)
 VM=${1:?which VM folder?} DATA=${2:?which data folder?}
 shift 2
-[ $# -gt 0 ] || set -- install pc othermac mac driver usbmuxd broken boot-7.3 pc-7.3 mac-7.3 driver-7.3 remove
+[ $# -gt 0 ] || set -- install pc othermac mac driver usbmuxd broken boot-7.3 upgrade pc-7.3 mac-7.3 driver-7.3 remove
 fails=0
 PATH=$PATH:/usr/sbin
 for p in "$@"; do
