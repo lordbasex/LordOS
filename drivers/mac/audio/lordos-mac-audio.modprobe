@@ -1,0 +1,3 @@
+# lordos-mac-audio: on the Macs in its list the package's driver must see the CS8409 before Debian's does. Debian's
+# module still loads. On any other machine the first one refuses to load and nothing else changes.
+softdep snd_hda_codec_cs8409 pre: snd_hda_codec_cs8409_mac

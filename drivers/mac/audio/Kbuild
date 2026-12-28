@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# build.sh copies the private headers of the kernel's series next to these files first.
+ccflags-y += -DAPPLE_PINSENSE_FIXUP -DAPPLE_CODECS -Wno-unused-variable -Wno-unused-function
+snd-hda-codec-cs8409-mac-y := cs8409-mac.o
+obj-m += snd-hda-codec-cs8409-mac.o
