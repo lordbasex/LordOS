@@ -356,6 +356,13 @@ static void test_deep(void) {
     char q[PATH_MAX], buf[64];
     snprintf(q, sizeof q, "%s/%s/%s/leaf.txt", deep_machine, deep_run.id, deep_rel);
     CHECK(!slurp(q, buf, sizeof buf) && !strcmp(buf, "leaf\n"), "the deepest file is in the snapshot");
+    /* and again with one mark, at the very end of it: found, linked, on the same stack */
+    snprintf(p, sizeof p, "%s/leaf.txt", deep_rel);
+    const char *mark = p;
+    deep_run.incl = &mark; deep_run.nincl = 1;
+    on_small_stack(deep_snap);
+    CHECK(deep_snap_rc == 0 && deep_run.files == 1 && deep_run.linked == 1 && !deep_run.missing, "a mark at the bottom of it (%d: %s, %llu files)",
+          deep_snap_rc, deep_run.error, (unsigned long long)deep_run.files);
     snprintf(q, sizeof q, "%s/Deep", H);
     char cmd[PATH_MAX + 32];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", q);

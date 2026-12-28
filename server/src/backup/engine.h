@@ -23,7 +23,8 @@
  * copied counts as open. Its last copy is carried over (a hard link), so that it is in every snapshot, and safes[] says
  * since when. Restoring never replaces an open one's file: the copy goes next to it.
  *
- * This file knows nothing about threads or JS (backup.c uses it, tests/backup_test.c tests it). */
+ * This file knows nothing about threads or JS (backup.c uses it, tests/backup_test.c tests it). It keeps nothing between two
+ * calls, so several runs can go at once, each to a <machine> folder of its own. */
 #ifndef LORD_BACKUP_ENGINE_H
 #define LORD_BACKUP_ENGINE_H
 
@@ -75,8 +76,10 @@ struct BkRun {
      * "name". Returns 0, or -1 if it is not a valid machine.json (the machine is then backed up).
      * NULL: every machine is backed up and named after its folder (backup.c passes bk_vm_meta). */
     int (*vm_meta)(const char *text, size_t len, int *backup, char *name, size_t n);
-    /* Backup jobs (docs/BACKUP-JOBS.md 16.5). NOT WRITTEN YET: a run with any of these is refused (backup.notRunning), never made
-     * as if they weren't there */
+    /* Backup jobs (docs/BACKUP-JOBS.md 16.5). A mark's path is never opened by itself: the walk starts at the top and only leaves
+     * out, so one behind a link or on another disk isn't there. One that is a link is copied as a link. What another rule leaves
+     * out (excl, hold, skips, a machine's temporary files) stays out, and isn't told as missing. When nothing is left to copy,
+     * -1 with backup.sourceMissing, and nothing is written. Not a bk_rel_valid path: -1, backup.badPath */
     const char *const *incl;            /* rels: only these, what is under them and the folders that lead to them; NULL or nincl 0: all */
     int nincl;
     const char *const *skips;           /* more real paths never entered, besides skip_real */
