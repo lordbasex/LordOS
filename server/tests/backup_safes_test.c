@@ -203,10 +203,18 @@ static void keep(char id[BK_ID_LEN]) { memcpy(id, r.id, BK_ID_LEN); }
 
 /* ---- holes ---- */
 
+/* the place the person chose is there; the engine makes only its own two folders in it */
+static void place(const char *root) {
+    char d[PATH_MAX];
+    snprintf(d, sizeof d, "%s/dest", root);
+    mkdir(d, 0700);
+    snprintf(M, sizeof M, "%s/" BK_DIRNAME "/m", d);
+}
+
 static void test_holes(const char *dest, const char *what) {
     fresh();
     none_open();
-    snprintf(M, sizeof M, "%s/dest/" BK_DIRNAME "/m", dest);
+    place(dest);
     static const char *const f[] = { "start", "middle", "end", "only", "none", "odd", "small", "tiny", "Docs/Papers.safe" };
     size_to(in(H, "start"), 40 * MB); data(in(H, "start"), 39 * MB, MB, 1);
     data(in(H, "middle"), 0, MB, 2); data(in(H, "middle"), 30 * MB, MB, 3);
@@ -261,7 +269,7 @@ static void test_open(const char *dest, const char *what) {
     char id1[BK_ID_LEN], id2[BK_ID_LEN], id3[BK_ID_LEN];
     fresh();
     none_open();
-    snprintf(M, sizeof M, "%s/dest/" BK_DIRNAME "/m", dest);
+    place(dest);
     make_safe(in(H, SAFE), 1);
     data(in(H, "note"), 0, 100, 1);
 
@@ -342,7 +350,7 @@ static void test_open_more(void) {
     fresh();
     none_open();
     uint8_t key[BKC_KEY];
-    snprintf(M, sizeof M, "%s/dest/" BK_DIRNAME "/m", T);
+    place(T);
     char c[PATH_MAX];
     snprintf(c, sizeof c, "mkdir -p '%s'", M);
     CHECK(!system(c) && !bkc_setup(M, "a long test passphrase", key), "encryption");
@@ -359,6 +367,7 @@ static void test_open_more(void) {
     /* a destination without hard links: the copy is copied, holes and date included */
     fresh();
     none_open();
+    place(T);
     make_safe(in(H, SAFE), 1);
     no_links = 1;
     CHECK(!snap(NULL), "no hard links: closed");
@@ -380,7 +389,7 @@ static void test_restore_open(void) {
     char id[BK_ID_LEN];
     fresh();
     none_open();
-    snprintf(M, sizeof M, "%s/dest/" BK_DIRNAME "/m", T);
+    place(T);
     make_safe(in(H, SAFE), 1);
     make_safe(in(H, "Late.safe"), 2);
     CHECK(!snap(NULL), "a snapshot");
@@ -409,7 +418,7 @@ static void test_share(const char *dest, const char *what, int real) {
     char id[BK_ID_LEN];
     fresh();
     none_open();
-    snprintf(M, sizeof M, "%s/dest/" BK_DIRNAME "/m", dest);
+    place(dest);
     make_safe(in(H, SAFE), 1);
     CHECK(!snap(NULL), "%s: first", what);
     keep(id);
@@ -448,7 +457,7 @@ static void test_full(void) {
     static char ids[64][BK_ID_LEN];
     fresh();
     none_open();
-    snprintf(M, sizeof M, "%s/dest/" BK_DIRNAME "/m", T);
+    place(T);
     snprintf(full_machine, sizeof full_machine, "%s", M);
     clock_ = time(NULL) - 10 * 3600;                                 /* the last 24 hours: all of them stay */
     for (int i = 0; i < 5; i++) { data(in(H, "n"), 0, 10, (unsigned)i); CHECK(!snap(NULL), "one of five"); }
@@ -470,7 +479,7 @@ static void test_killed(const char *dest, const char *what) {
     static const char *const f[] = { "a-first", SAFE, "b-dense", "z-last" };
     fresh();
     none_open();
-    snprintf(M, sizeof M, "%s/dest/" BK_DIRNAME "/m", dest);
+    place(dest);
     make_safe(in(H, SAFE), 1);
     size_to(in(H, "a-first"), 60 * MB); data(in(H, "a-first"), 59 * MB, MB, 3);
     data(in(H, "b-dense"), 0, 20 * MB, 4);

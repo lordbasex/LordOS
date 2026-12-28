@@ -1,0 +1,80 @@
+{
+  "personal": "Personnel",
+  "job": "Tâche {n}",
+  "disk": "Disque",
+  "line": "{disk} : {what}",
+  "upToDate": "à jour, {when}",
+  "lastWas": "dernière sauvegarde, {when}",
+  "never": "aucune sauvegarde",
+  "copying": "copie en cours",
+  "copyingPct": "copie en cours, {pct} %",
+  "restoring": "restauration de fichiers",
+  "deleting": "suppression d’une sauvegarde",
+  "unlocking": "vérification de la phrase secrète",
+  "paused": "suspendue",
+  "pausedBattery": "attend que vous branchiez l’ordinateur",
+  "waiting": "attend son tour",
+  "waitingFor": "attend {disk}, qui ne répond pas",
+  "silent": "ne répond pas",
+  "silentHolds": "ne répond pas, et d’autres sauvegardes l’attendent",
+  "locked": "phrase secrète requise pour continuer",
+  "away": "non connecté",
+  "awayDays": {
+    "one": "non connecté depuis {count} jour",
+    "other": "non connecté depuis {count} jours"
+  },
+  "failed": "échec. {error}",
+  "failedPlain": "la dernière sauvegarde a échoué",
+  "refused": "inutilisable. {error}",
+  "overdue": "en retard, dernière sauvegarde {when}",
+  "overdueNever": "en retard, aucune sauvegarde",
+  "checking": "vérification du disque",
+  "unprotected": "certaines sauvegardes chiffrées ne sont pas protégées",
+  "someFiles": {
+    "one": "sauvegarde {when}, mais {count} fichier n’a pas pu être lu",
+    "other": "sauvegarde {when}, mais {count} fichiers n’ont pas pu être lus"
+  },
+  "missingOne": "sauvegarde {when}, mais « {name} » était absent",
+  "missingMany": "sauvegarde {when}, mais {count} dossiers ou fichiers étaient absents",
+  "noDest": "choisissez où la conserver",
+  "more": {
+    "one": "et {count} de plus",
+    "other": "et {count} de plus"
+  },
+  "next": "Prochaine : {job}, {when}",
+  "today": "aujourd’hui à {time}",
+  "yesterday": "hier à {time}",
+  "tomorrow": "demain à {time}",
+  "off": "Sauvegardes automatiques désactivées",
+  "damaged": "Impossible de lire les réglages de vos sauvegardes. Seule la première tâche a été conservée : ouvrez Sauvegardes et vérifiez-la.",
+  "newer": "Ces sauvegardes ont été configurées dans un LordOS plus récent. Ici, seule la première tâche fonctionne.",
+  "copyAll": "Tout sauvegarder maintenant",
+  "pauseAll": "Tout suspendre",
+  "resume": "Reprendre",
+  "stop": "Arrêter",
+  "notice.failed": "{job} n’a pas pu être sauvegardé sur {disk}",
+  "notice.open": "Ouvrez Sauvegardes pour voir ce qui s’est passé.",
+  "notice.away": {
+    "one": "{disk} n’est pas connecté depuis {count} jour",
+    "other": "{disk} n’est pas connecté depuis {count} jours"
+  },
+  "notice.awayPlain": "{disk} n’est pas connecté",
+  "notice.awayBody": "{job} n’y est pas sauvegardé. Connectez le disque et la sauvegarde se fait d’elle-même.",
+  "notice.late": "{job} est en retard sur {disk}",
+  "notice.lateBody": "Dernière sauvegarde : {when}. Ouvrez Sauvegardes pour voir pourquoi.",
+  "notice.lateNever": "Il n’y en a pas encore. Ouvrez Sauvegardes pour voir pourquoi.",
+  "notice.lockedTitle": "Phrase secrète requise pour {disk}",
+  "notice.lockedBody": "Saisissez-la pour que {job} continue d’y être sauvegardé.",
+  "notice.unprotected": "Certaines sauvegardes chiffrées sur {disk} ne sont pas protégées",
+  "notice.done": {
+    "one": "Sauvegarde terminée",
+    "other": "{count} sauvegardes terminées"
+  },
+  "notice.some": {
+    "one": "{count} sauvegarde terminée sur {total}",
+    "other": "{count} sauvegardes terminées sur {total}"
+  },
+  "notice.none": "Rien n’a pu être sauvegardé",
+  "notice.goodLine": "{job}, sur {disk}",
+  "notice.badLine": "{job}, sur {disk} : {what}"
+}

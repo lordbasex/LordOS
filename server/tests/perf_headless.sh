@@ -27,7 +27,7 @@ PLANJS=$(printf '%s' "$PLAN" | sed "s/[^a-zA-Z,]//g; s/,/','/g")
 # PERF_APPS=files,store,…: the apps the appsOpen plan opens (its own list by default)
 { printf "globalThis.PERF_PLAN = ['%s'];\nglobalThis.PERF_MARK = %s;\n" "$PLANJS" "$([ -n "$PERF_MARK" ] && echo 1 || echo 0)";
   [ -n "$PERF_SCENES" ] && printf "globalThis.PERF_SCENES = ['%s'];\n" "$(printf '%s' "$PERF_SCENES" | sed "s/[^a-z,-]//g; s/,/','/g")"
-  [ -n "$PERF_APPS" ] && printf "globalThis.PERF_APPS = ['%s'];\n" "$(printf '%s' "$PERF_APPS" | sed "s/[^a-z,]//g; s/,/','/g")"; cat tests/perf/pre.js "${PERF_BUNDLE:-$ROOT/themes/$THEME/theme.bundle.js}" tests/perf/driver.js; } >"$T/theme.bundle.js"
+  [ -n "$PERF_APPS" ] && printf "globalThis.PERF_APPS = ['%s'];\n" "$(printf '%s' "$PERF_APPS" | sed "s/[^a-z,]//g; s/,/','/g")"; cat tests/scene_nodisks.js tests/perf/pre.js "${PERF_BUNDLE:-$ROOT/themes/$THEME/theme.bundle.js}" tests/perf/driver.js; } >"$T/theme.bundle.js"
 node tests/perf/manifest.mjs "$ROOT" "themes/zperf/$THEME/theme.bundle.js" || exit 1
 mkdir -p "$D/home/.config/lordos"
 chmod 700 "$D"

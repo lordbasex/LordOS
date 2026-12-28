@@ -29,7 +29,7 @@ cp -r "$ROOT/themes/$THEME" "$T"
 # the labels the driver clicks, in the scene's language
 LABELS=$(node -e "const m=require('$ROOT/assets/locales/$LANGID/monitor.json');process.stdout.write(JSON.stringify({side:m['gpu.v.side']}))")
 { printf 'globalThis.GPU_L = %s;\n' "$LABELS"
-  cat tests/gpu_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/gpu_scene/driver.js; } >"$T/theme.bundle.js"
+  cat tests/scene_nodisks.js tests/gpu_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/gpu_scene/driver.js; } >"$T/theme.bundle.js"
 node tests/perf/manifest.mjs "$ROOT" "themes/zgpu/$THEME/theme.bundle.js" || exit 1
 chmod 700 "$D"
 printf '{"schema": 9, "desktopChosen": true, "language": "%s", "mode": "%s"}\n' "$LANGID" "$MODE" >"$D/home/.config/lordos/settings.json"

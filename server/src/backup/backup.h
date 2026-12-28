@@ -52,4 +52,42 @@ void  backup_lock(void);
 /* Real path of a snapshot (to open it in Files), or -1. */
 int   backup_snapshot_path(const char *id, char *out, size_t n);
 
+/* ---- Several jobs (docs/BACKUP-JOBS.md 16.5) ----
+ *
+ * What is above keeps its meaning, about the first job and its first destination: it is the lordos-backup command's. Below, the
+ * same for lord.backup, about any of them. The answers are the same and as soon; err is empty when it isn't a failure (a list
+ * that is being read).
+ *
+ * BkAt: which one. An id that doesn't exist is backup.noSuchJob, never the first one, and so is an `at` with neither a job nor all.
+ *   at NULL           what lord.backup does without `at`: pause, cancel and lock, EVERYTHING; the others, the first job's
+ *                     first destination
+ *   { job, dest }     that destination of that job
+ *   { job, NULL }     run_now, pause, cancel and lock: that whole job. The others: its first destination
+ *   { all }           run_now, pause, cancel, lock and unlock without create: everything. The others: backup.noSuchJob
+ * One that is still being checked (status choices) is there already: run_now is done when it is taken, and what only its disk
+ * could answer is backup.busy or being read. */
+typedef struct { const char *job, *dest; int all; } BkAt;
+
+/* backup-jobs.json (16.2) with what is being checked in it, marked "pending". NULL while it isn't known */
+char *backup_settings_json(void);
+/* the same whole: what isn't in it goes, what has no id is new. New destinations and sources are checked after this answers (status
+ * choices), because only the disk knows, and they are in the settings when they are taken. rev is the one of the settings it was made
+ * from: with another, backup.changedMeanwhile */
+int   backup_settings_set(const char *json, char *err, size_t n);
+
+int   backup_run_now_at(const BkAt *at, char *err, size_t n);
+int   backup_pause_at(const BkAt *at, int on, char *err, size_t n);
+int   backup_cancel_at(const BkAt *at, char *err, size_t n);
+int   backup_lock_at(const BkAt *at, char *err, size_t n);
+long  backup_look_at(const BkAt *at, char *err, size_t n);      /* 0 with err: no such one */
+int   backup_looked_at(const BkAt *at, long look);              /* 1 also when there is no such one: nothing to wait for */
+char *backup_list_json_at(const BkAt *at, char *err, size_t n);
+char *backup_ls_json_at(const BkAt *at, const char *id, const char *rel, char *err, size_t n);
+int   backup_restore_list_at(const BkAt *at, const char *id, const char *const *rels, int nrels, int replace, const char *suffix,
+                             const char *to, char *err, size_t n);
+int   backup_delete_at(const BkAt *at, const char *id, char *err, size_t n);
+/* all: each locked one whose disk is there is tried with it; the status of each says whether it opened */
+int   backup_unlock_at(const BkAt *at, const char *pass, int create, char *err, size_t n);
+int   backup_snapshot_path_at(const BkAt *at, const char *id, char *out, size_t n, char *err, size_t en);    /* -1 with err empty: no such backup */
+
 #endif

@@ -11,5 +11,8 @@
   wrap('insertBefore', (p, c) => parent.set(c, p));
   wrap('destroy', (id) => { texts.delete(id); parent.delete(id); });
   wrap('removeChild', (p, c) => { if (parent.get(c) === p) parent.delete(c); });
+  // the disks of whoever runs it are neither listed nor in the pictures
+  Object.assign(lord.fs, { volumes: () => [], mounts: () => [] });
+  if (lord.disks) lord.disks = { ...lord.disks, list: () => [], watch: () => {} };
   globalThis.__appScene = { texts, parent };
 })();

@@ -1,0 +1,80 @@
+{
+  "personal": "Henkilökohtainen",
+  "job": "Työ {n}",
+  "disk": "Levy",
+  "line": "{disk}: {what}",
+  "upToDate": "ajan tasalla, {when}",
+  "lastWas": "viimeisin varmuuskopio: {when}",
+  "never": "ei vielä kopioita",
+  "copying": "kopioidaan",
+  "copyingPct": "kopioidaan, {pct} %",
+  "restoring": "palautetaan tiedostoja",
+  "deleting": "poistetaan varmuuskopiota",
+  "unlocking": "tarkistetaan tunnuslausetta",
+  "paused": "keskeytetty",
+  "pausedBattery": "odottaa, kunnes liität tietokoneen virtaan",
+  "waiting": "odottaa vuoroaan",
+  "waitingFor": "odottaa, koska {disk} ei vastaa",
+  "silent": "ei vastaa",
+  "silentHolds": "ei vastaa, ja muut varmuuskopiot odottavat sitä",
+  "locked": "tarvitsee tunnuslauseen jatkaakseen",
+  "away": "ei liitetty",
+  "awayDays": {
+    "one": "ei liitetty {count} päivään",
+    "other": "ei liitetty {count} päivään"
+  },
+  "failed": "epäonnistui. {error}",
+  "failedPlain": "viimeisin varmuuskopio epäonnistui",
+  "refused": "ei voi käyttää. {error}",
+  "overdue": "myöhässä, viimeisin varmuuskopio: {when}",
+  "overdueNever": "myöhässä, ei vielä kopioita",
+  "checking": "tarkistetaan levyä",
+  "unprotected": "osa salatuista varmuuskopioista ei ole suojattu",
+  "someFiles": {
+    "one": "kopioitu {when}, mutta {count} tiedostoa ei voitu lukea",
+    "other": "kopioitu {when}, mutta {count} tiedostoa ei voitu lukea"
+  },
+  "missingOne": "kopioitu {when}, mutta ”{name}” puuttui",
+  "missingMany": "kopioitu {when}, mutta {count} kansiota tai tiedostoa puuttui",
+  "noDest": "valitse, missä se säilytetään",
+  "more": {
+    "one": "ja {count} muu",
+    "other": "ja {count} muuta"
+  },
+  "next": "Seuraava: {job}, {when}",
+  "today": "tänään klo {time}",
+  "yesterday": "eilen klo {time}",
+  "tomorrow": "huomenna klo {time}",
+  "off": "Automaattinen kopiointi on pois päältä",
+  "damaged": "Varmuuskopioidesi asetuksia ei voitu lukea. Vain ensimmäinen työ säilyi: avaa Varmuuskopiot ja tarkista se.",
+  "newer": "Nämä varmuuskopiot on määritetty uudemmassa LordOS:ssä. Täällä toimii vain ensimmäinen työ.",
+  "copyAll": "Varmuuskopioi kaikki nyt",
+  "pauseAll": "Keskeytä kaikki",
+  "resume": "Jatka",
+  "stop": "Pysäytä",
+  "notice.failed": "Kopiointi epäonnistui: {job}, kohteessa {disk}",
+  "notice.open": "Avaa Varmuuskopiot, niin näet, mitä tapahtui.",
+  "notice.away": {
+    "one": "{disk} ei ole ollut liitettynä {count} päivään",
+    "other": "{disk} ei ole ollut liitettynä {count} päivään"
+  },
+  "notice.awayPlain": "{disk} ei ole liitettynä",
+  "notice.awayBody": "{job} ei kopioidu sinne. Liitä levy, niin varmuuskopio tehdään itsestään.",
+  "notice.late": "Myöhässä: {job}, kohteessa {disk}",
+  "notice.lateBody": "Viimeisin oli {when}. Avaa Varmuuskopiot, niin näet syyn.",
+  "notice.lateNever": "Yhtään ei vielä ole. Avaa Varmuuskopiot, niin näet syyn.",
+  "notice.lockedTitle": "{disk} tarvitsee tunnuslauseen",
+  "notice.lockedBody": "Anna se, jotta {job} kopioituu sinne jatkossakin.",
+  "notice.unprotected": "{disk}: osa salatuista varmuuskopioista ei ole suojattu",
+  "notice.done": {
+    "one": "Varmuuskopio valmis",
+    "other": "{count} varmuuskopiota valmiina"
+  },
+  "notice.some": {
+    "one": "{count}/{total} varmuuskopiosta valmiina",
+    "other": "{count}/{total} varmuuskopiosta valmiina"
+  },
+  "notice.none": "Mitään ei voitu kopioida",
+  "notice.goodLine": "{job}, kohteessa {disk}",
+  "notice.badLine": "{job}, kohteessa {disk}: {what}"
+}
