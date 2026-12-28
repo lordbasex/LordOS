@@ -76,4 +76,21 @@ else
     cp "$A/kernel-6.12/hda_auto_parser.h" "$T/h"; sed -i '/int order;/d' "$A/kernel-6.12/hda_auto_parser.h"
     check "headers with a field missing are refused" '! cmp -s "$T/h" "$A/kernel-6.12/hda_auto_parser.h" && ! (cd "$A" && nice ./build.sh "$R" "$K") > "$T/log" 2>&1 && grep -q "private sound interface changed" "$T/log"'
 fi
+echo "lordos-mac-bluetooth, the module:"
+D=$(sh tools/iso/mkdeb-mac-bluetooth.sh "$T"); rm -rf "$T/x"; dpkg-deb -R "$D" "$T/x"; A=$(echo "$T"/x/usr/src/lordos-mac-bluetooth-*)
+L=$(grep -oE 'MAC\("[^"]*"\)' "$A/hci-bcm-mac.c" | tr '\n' ' ')
+# MacBook8,1 and the Touch Bar models have the same device and must stay with the kernel's driver
+check "the list is the four Macs and no other" '[ "$L" = "MAC(\"MacBook9,1\") MAC(\"MacBook10,1\") MAC(\"MacBookPro13,1\") MAC(\"MacBookPro14,1\") " ]'
+U=$T/x/usr/lib/udev/rules.d/79-lordos-mac-bluetooth.rules
+check "only a udev rule loads it, with the same list" '[ ! -e "$T/x/usr/lib/modprobe.d" ] && [ "$(grep -v "^#" "$U" | sed "s/.*product_name}==.\([^\"]*\).*/\1/" | tr "|" "\n")" = "$(echo "$L" | grep -o "Mac[^\"]*")" ]'
+if command -v udevadm >/dev/null; then check "udev accepts the rule" 'udevadm verify --resolve-names=never "$U" >/dev/null 2>&1'; fi
+check "an unknown kernel series is refused" '! (cd "$A" && ./build.sh 6.18.5+deb13-amd64 /nonexistent) 2>/dev/null'
+if [ -z "$K" ] || ! command -v make >/dev/null; then
+    echo "  skipped: compiling needs make and Debian's linux-headers-amd64"
+else
+    check "it compiles for $R" '(cd "$A" && nice ./dkms-build.sh hci-bcm-mac "$R" "$K") > "$T/log" 2>&1 && ! grep -q "lordos_stub=Y" "$A/hci-bcm-mac.ko" || { tail -20 "$T/log"; false; }'
+    check "without warnings" '! grep -q "warning:" "$T/log"'
+    check "it needs nothing of hci_uart, which would load first" '! strings "$A/hci-bcm-mac.ko" | grep "^depends=" | grep -q hci_uart'
+    check "a build that fails leaves an empty module and no error" '(cd "$A" && nice ./dkms-build.sh hci-bcm-mac 6.18.5+deb13-amd64 "$K") > "$T/log" 2>&1 && grep -q "lordos_stub=Y" "$A/hci-bcm-mac.ko"'
+fi
 [ "$fails" = 0 ] && echo "mac-drivers-test: all passed" || { echo "mac-drivers-test: $fails failed"; exit 1; }

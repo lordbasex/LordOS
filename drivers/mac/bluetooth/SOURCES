@@ -1,0 +1,15 @@
+# Where the code of lordos-mac-bluetooth that is not LordOS's comes from. No file here is an unmodified copy, so there is
+# nothing for mac_sources() to check but COPYING; the kernel files below are what hci-bcm-mac.c was made from.
+#
+# Debian linux 6.12.122-1 (linux-source-6.12, trixie-security), GPL-2.0-or-later:
+#   d48625d5728dd4580ce107ef5663dbed0099ccd3614d229244e6f0e247807f59  drivers/bluetooth/hci_bcm.c
+#   ffdcf0b94b4b0805248beff4a4574f0244ac1043600c8ba9e1bff4df7ca339aa  drivers/bluetooth/hci_serdev.c
+#   c29fbc69b371800258be170ad98b7c938389197542c6cff6ac3bc5e97743cce1  drivers/bluetooth/hci_h4.c
+#   43ab94feac41161ff6adca55002b5494117da72b968a41c972144d92b51d574e  drivers/bluetooth/btbcm.h (three prototypes; the same file in 7.3.8-1~bpo13+1)
+# Compared with the same files of 7.3.8-1~bpo13+1: the start-up of these Macs is the same in both.
+#
+# Not used: https://github.com/leifliddy/macbook12-bluetooth-driver has no licence. No text or code of it is here.
+# The facts it and its users published (which models fail, what helped) are credited in docs/MAC-DRIVERS.md.
+#
+# The GNU GPL, version 2
+091f12b2fa3623ded73330f65776bad538b50e87c617677b6aa3b6472bee368c  COPYING
