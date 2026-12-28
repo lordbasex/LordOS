@@ -190,6 +190,7 @@ static pthread_cond_t cv;
 static int started, efd = -1;
 static char home[PATH_MAX], user[64], host[64], cfg_path[PATH_MAX], jobs_path[PATH_MAX], state_path[PATH_MAX];
 static BkjSet set;                          /* the settings: what was taken, without what is being checked (pends) */
+static int old_unread;                                          /* backup.json couldn't be read, and is where it was: it isn't written */
 static enum { SET_OK, SET_DAMAGED, SET_NEWER, SET_UNREAD } settings;    /* NEWER, UNREAD: backup-jobs.json isn't touched */
 static struct { int interval, encrypt; } first_def = { 3600, 0 };       /* the first job's, while it has no destination */
 static Dest *dests[DESTS_MAX];              /* in the order of the settings; each holds one of its refs */
@@ -704,12 +705,19 @@ static void state_save(void) {
     free(s);
 }
 
-/* a file that can't be understood is kept under another name, never written over. 0 it is out of the way */
+/* a file that can't be understood is kept under another name, never written over, nor over one kept before. 0 it is out of the way */
 static int keep_bad(const char *path) {
-    char bad[PATH_MAX + 8];
-    snprintf(bad, sizeof bad, "%s.bad", path);
-    fprintf(stderr, "backup: %s can't be understood: kept as .bad\n", path);
-    return rename(path, bad);
+    char bad[PATH_MAX + 16];
+    for (int i = 1; i < 1000; i++) {
+        if (i == 1) snprintf(bad, sizeof bad, "%s.bad", path); else snprintf(bad, sizeof bad, "%s.bad-%d", path, i);
+        int r = renameat2(AT_FDCWD, path, AT_FDCWD, bad, RENAME_NOREPLACE);
+        struct stat st;
+        if (r && errno == EINVAL) r = !lstat(bad, &st) ? (errno = EEXIST, -1) : errno == ENOENT ? rename(path, bad) : -1;    /* a file system without it */
+        if (r && errno == EEXIST) continue;
+        if (!r) fprintf(stderr, "backup: %s can't be understood: kept as %s\n", path, strrchr(bad, '/') + 1);
+        return r;
+    }
+    return -1;
 }
 
 /* At the start, before the desktop is drawn (docs/BACKUP-JOBS.md 16.2, jobs.h bkj_start). 1: the files are to be written again */
@@ -718,13 +726,16 @@ static int load_config(void) {
     int jthere, othere, said = BKJ_OK, save = 0;
     ssize_t jn = read_whole(jobs_path, BKJ_TEXT, &jt, &jthere), on = read_whole(cfg_path, 65535, &ot, &othere);
     int todo = bkj_start(jthere ? jt ? jt : "" : NULL, jn > 0 ? (size_t)jn : 0, othere ? ot ? ot : "" : NULL, on > 0 ? (size_t)on : 0, &set, &said);
-    if (todo < 0) { memset(&set, 0, sizeof set); set.battery = 1; settings = SET_UNREAD; }       /* no memory: nothing is written over */
+    if (todo < 0) { memset(&set, 0, sizeof set); set.battery = 1; settings = SET_UNREAD; old_unread = othere; }       /* no memory: nothing is written over */
     else {
         settings = said == BKJ_NEWER ? SET_NEWER : said == BKJ_DAMAGED ? SET_DAMAGED : SET_OK;
         /* one that couldn't be read at all may be right: it isn't ours to rename nor to write over */
         if ((jthere && jn == -1) || (othere && on == -1 && todo & BKJ_KEEP_OLD)) settings = SET_UNREAD;
         else if ((todo & BKJ_KEEP_JOBS && settings != SET_NEWER && keep_bad(jobs_path)) || (todo & BKJ_KEEP_OLD && settings != SET_NEWER && keep_bad(cfg_path))) settings = SET_UNREAD;
         save = settings < SET_NEWER && todo & (BKJ_WRITE_JOBS | BKJ_WRITE_OLD);
+        old_unread = othere && on == -1;
+        /* the jobs are right, and what an older LordOS says there can't be known: it is put aside, not written over */
+        if (old_unread && settings < SET_NEWER && !(todo & BKJ_KEEP_OLD)) { if (keep_bad(cfg_path)) save = 0; else old_unread = 0; }
     }
     free(jt);
     free(ot);
@@ -2335,7 +2346,8 @@ int backup_configure(const char *json, char *err, size_t n) {
     Dest *f = first();
     int check = c->dest[0] && strcmp(c->dest, f ? f->path : ""), other = !choice.pending || strcmp(c->dest, choice.dest);
     /* everything that can be refused, before anything changes */
-    if (other && check && nlooks >= LOOKS_MAX) no = "backup.busy";
+    if (old_unread) no = "backup.saveFailed";
+    if (!no && other && check && nlooks >= LOOKS_MAX) no = "backup.busy";
     for (int i = 0; other && check && j && !no && i < j->ndests; i++) if ((!f || strcmp(j->d[i].id, f->id)) && !strcmp(j->d[i].path, c->dest)) no = "backup.destTwice";
     if (!no && !j && (c->dest[0] || c->nexcl)) {        /* somebody removed it: a new one, of the whole home */
         BkjJob *v = set.njobs < BKJ_JOBS ? realloc(set.j, (size_t)(set.njobs + 1) * sizeof *v) : NULL;

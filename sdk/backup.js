@@ -27,10 +27,13 @@
 //   backup.unlock(pass, create) / backup.lock()     encrypted backups (result in status.unlock)
 //   backup.unlockSecret(handle, repeat, create)     the same, the passphrase read natively from secret fields
 //
-// Several jobs (docs/BACKUP-JOBS.md 16.5): `at` says which one, { job, dest }, { job } or { all: true }, always the last argument;
-// in restore, its options job and dest. backup.config({ jobs: true }) → the settings of all of them (null: not known yet), and
-// backup.configure of an object with a list of jobs saves them. Not written yet in lord-server, which refuses any `at`
-// (backup.notRunning): server/tests/fixtures/backup-status-jobs.json has what they will be.
+// Several jobs (docs/BACKUP-JOBS.md 16.5): `at` says which one, { job, dest }, { job } or { all: true }, always the last argument
+// (in restore, its options job and dest); without it, the first job's first destination. backup.config({ jobs: true }) → the
+// settings of all of them (null: not known yet), and backup.configure of an object with a list of jobs saves them: the new
+// places and sources are checked meanwhile, status.choices says how, and what there was stays until they are taken.
+// status.jobs[].dests[] has the state of each, status.now what is being done, and status.found the backups that are on those
+// disks and that no job here makes: a destination goes on with one with its "folder". The statuses, one by one, are in
+// server/tests/fixtures/backup-status-jobs.json.
 //
 // A lord-server thread at the lowest priority does the copying; the status is pushed
 // (__lordBackup), never polled. When a run fails (or succeeds, if the user asked for it) the

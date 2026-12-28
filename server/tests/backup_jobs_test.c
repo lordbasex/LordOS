@@ -477,7 +477,7 @@ static Config told(const BkjSet *s) {          /* what an older LordOS has after
 }
 
 static void older(void) {
-    BkjSet s = get(FULL), w;
+    BkjSet s = get(FULL), w, z_;
     Config c = told(&s);
     CHECK(!strcmp(c.dest, "/media/ana/Backup") && c.interval == 3600 && c.battery_pause && !c.encrypt && c.nexcl == 1 && !strcmp(c.excl[0], "Videos/Large"), "the first one");
     char *t = bkj_old_text(&s);
@@ -494,7 +494,19 @@ static void older(void) {
     }
     s = get(SET(J2)); c = told(&s); CHECK(!c.dest[0] && !c.nexcl, "no first job: another one's disk is never told"); bkj_free(&s);
     s = get(SET(J1("", A))); snprintf(s.j[0].d[0].uuid, 64, "77AC-21F0"); c = told(&s); CHECK(!c.dest[0], "a disk it doesn't take (17.1)"); bkj_free(&s);
-    t = with(FULL, "\"off\":false", "\"off\":true"); s = get(t); c = told(&s); CHECK(c.dest[0] && !c.interval, "off there too"); bkj_free(&s); free(t);
+    t = with(FULL, "\"off\":false", "\"off\":true"); s = get(t); c = told(&s); CHECK(c.dest[0] && !c.interval, "off there too"); free(t);
+    /* …and from that file alone (the other one damaged) it is still off, and what it had for when it isn't is there */
+    t = bkj_old_text(&s);
+    CHECK(!bkj_from_old(t, strlen(t), &w) && w.off && w.j[0].ndests == 1 && w.j[0].d[0].interval == s.j[0].d[0].interval && s.j[0].d[0].interval == 3600, "recovered: off %d, every %d: %s", w.off, w.j ? w.j[0].d[0].interval : -1, t);
+    char *t2 = bkj_old_text(&w);
+    CHECK(!bkj_from_old(t2, strlen(t2), &z_) && z_.off && z_.j[0].d[0].interval == 3600, "and once more: %s", t2);
+    bkj_free(&w); bkj_free(&z_); free(t2);
+    /* those words are only ours: in a file that an older LordOS wrote again they aren't there, and a strange one is nothing */
+    free(t); t = strdup("{\"dest\":\"/media/a/b\",\"interval\":\"manual\",\"off\":true,\"every\":\"daily\"}");
+    CHECK(!bkj_from_old(t, strlen(t), &w) && !w.off && !w.j[0].d[0].interval, "by hand there: %s", t); bkj_free(&w); free(t);
+    t = strdup("{\"dest\":\"/media/a/b\",\"interval\":\"manual\",\"off\":true,\"every\":\"never\",\"jobs\":3}");
+    CHECK(!bkj_from_old(t, strlen(t), &w) && w.off && !w.j[0].d[0].interval, "%s", t); bkj_free(&w);
+    bkj_free(&s); free(t);
 
     /* backup.json as the first job */
     static const struct { const char *t; int dests, interval, battery, encrypt, excl; } good[] = {

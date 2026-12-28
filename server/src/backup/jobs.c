@@ -399,7 +399,7 @@ int bkj_ids(BkjSet *s, const BkjSet *old) {
 
 /* ---- backup.json, an older LordOS's ---- */
 
-typedef struct { char dest[PATH_MAX]; int interval, battery, encrypt, nexcl, ours; char **excl; } Old;
+typedef struct { char dest[PATH_MAX]; int interval, battery, encrypt, nexcl, ours, off; char **excl; } Old;
 
 /* As those versions read it (backup.c parse_config), but for "dest": "", which they write and then refuse, and with it all the
  * rest: they start again without schedule and exclusions, and those are in the file */
@@ -416,6 +416,12 @@ static int old_read(const char *text, size_t n, Old *o) {
     o->battery = json_bool(d.root, "pauseOnBattery", 1);
     o->encrypt = json_bool(d.root, "encrypt", 0);
     o->ours = json_get(d.root, "jobs") != NULL;
+    /* "manual" because Backups is off: what it is when it isn't, in words those versions don't know, and drop when they write */
+    if (!r && o->ours && json_bool(d.root, "off", 0)) {
+        const char *ev = json_str(d.root, "every");
+        o->off = 1;
+        if (ev && interval_of(ev) >= 0) o->interval = interval_of(ev);
+    }
     if (!r && ex && ex->type == J_ARR) r = list_read(ex, BKJ_EXCLUDES, excl_ok, &o->excl, &o->nexcl, "", "", NULL, 0);
     json_free(&d);
     if (r) { list_free(o->excl, o->nexcl); memset(o, 0, sizeof *o); }
@@ -447,6 +453,11 @@ char *bkj_old_text(const BkjSet *s) {
     put(&o, ",\n  \"encrypt\": "); put(&o, yes(w.encrypt));
     put(&o, ",\n  \"exclude\": "); quoted_list(&o, w.excl, w.nexcl);
     put(&o, ",\n  \"jobs\": "); number(&o, s->rev);
+    if (s->off) {
+        const BkjJob *j = job_by(s, BKJ_FIRST);
+        put(&o, ",\n  \"off\": true");
+        if (j && j->ndests) { put(&o, ",\n  \"every\": "); quoted(&o, interval_word(j->d[0].interval)); }
+    }
     put(&o, "\n}\n");
     return out_end(&o, NULL);
 }
@@ -474,6 +485,7 @@ int bkj_from_old(const char *backup_json, size_t n, BkjSet *out) {
     if (old_read(backup_json, n, &o)) return -1;
     out->version = BKJ_VERSION;
     out->battery = o.battery;
+    out->off = o.off;
     BkjJob *j = first_make(out);
     if (!j) { list_free(o.excl, o.nexcl); return -1; }
     j->excl = o.excl;

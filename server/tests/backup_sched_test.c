@@ -291,6 +291,9 @@ static char *in_home(const char *name) { static char p[PATH_MAX]; snprintf(p, si
 static char *conf(const char *name) { static char p[4][PATH_MAX]; static int k; char *o = p[k++ % 4]; snprintf(o, PATH_MAX, "%s/.config/lordos/%s", H, name); return o; }
 static char *saved(void) { bgsave_flush(NULL); return get(conf("backup-jobs.json")); }
 
+/* the thread that checked a place saves it after it is taken: a moment later than WAIT says */
+static int saved_with(const char *s) { for (int i = 0; i < 500; i++) { if (strstr(saved(), s)) return 1; usleep(10000); } return 0; }
+
 /* the settings as text: @3 is the fourth disk */
 static char sent[1 << 19];
 static int send_text(const char *text) {
@@ -990,7 +993,7 @@ static void c_choices(void) {
     CHECK(!strstr(saved(), "New"), "and it isn't saved yet");
     __atomic_store_n(&slow_source, 0, __ATOMIC_SEQ_CST);
     set_mode(6, FINE);
-    CHECK(WAIT(!pending() && ndests == 4, 5) && strstr(saved(), newid), "it keeps it: %d", IN(ndests));
+    CHECK(WAIT(!pending() && ndests == 4, 5) && saved_with(newid), "it keeps it: %d", IN(ndests));
     CHECK(!drop(newid), "%s", err);
 
     /* what is refused at once changes nothing */
@@ -1631,6 +1634,20 @@ static void s_damaged(void) {
     CHECK(strstr(saved(), "/d0") && strstr(get(conf("backup-jobs.json.bad")), "\"rev\":3"), "what there was is kept");
     CHECK(!send_text(strdup(now_text())) && strstr(status(), "\"settings\":\"ok\""), "until the person saves: %s", err);
 }
+/* damaged once more, with Backups off: it is off, with its schedule for when it isn't; and what was kept the other time is still there */
+static void s_damaged_off(void) {
+    start();
+    CHECK(!resend("\"interval\":\"weekly\"", "\"interval\":\"daily\"") && !resend("\"off\":false", "\"off\":true"), "%s", err);
+    saved();
+}
+static void s_damaged_again(void) {
+    put(conf("backup-jobs.json"), "{\"version\":1,\"rev\":7,");
+    start();
+    CHECK(strstr(status(), "\"settings\":\"damaged\"") && strstr(status(), "\"off\":true") && IN(DD(0, 0)->cf->interval) == 86400, "%s", now_text());
+    CHECK(strstr(get(conf("backup-jobs.json.bad")), "\"rev\":3") && strstr(get(conf("backup-jobs.json.bad-2")), "\"rev\":7"), "both are kept: %s / %s", get(conf("backup-jobs.json.bad")), get(conf("backup-jobs.json.bad-2")));
+    CHECK(!resend("\"off\":true", "\"off\":false") && IN(DD(0, 0)->cf->interval) == 86400, "on again: %s", err);
+    saved();
+}
 static const char NEWER[] = "{\"version\":2,\"rev\":3,\"jobs\":\"in another way\"}";
 static void s_newer(void) {
     put(conf("backup-jobs.json"), NEWER);
@@ -1661,6 +1678,44 @@ static void s_unread(void) {
     bgsave_flush(NULL);
     sh("chmod 600 '%s'", conf("backup-jobs.json"));
     CHECK(!strcmp(NEWER, saved()) && access(conf("backup-jobs.json.bad"), F_OK) == 0, "it is as it was");
+}
+/* nor backup.json, by the old form of configure or because the other file is right */
+static void s_unread_old(void) {
+    if (!getuid()) return;
+    char *o = strdup(get(conf("backup.json"))), t[PATH_MAX + 200];
+    sh("chmod 000 '%s' '%s'", conf("backup-jobs.json"), conf("backup.json"));
+    start();
+    snprintf(t, sizeof t, "{\"dest\":\"%s/d1\",\"interval\":\"hourly\",\"pauseOnBattery\":false,\"encrypt\":false,\"exclude\":[]}", T);
+    CHECK(API(backup_configure(t, err, sizeof err)) == -1 && lerr_has(err, "backup.saveFailed"), "neither is read: nothing is saved: %s", err);
+    turn(100);
+    bgsave_flush(NULL);
+    sh("chmod 600 '%s' '%s'", conf("backup-jobs.json"), conf("backup.json"));
+    CHECK(!strcmp(o, get(conf("backup.json"))), "it is as it was: %s", get(conf("backup.json")));
+    free(o);
+}
+static void s_unread_one(void) {
+    if (!getuid()) return;
+    sh("rm -f '%s' '%s'*.bad*", conf("backup-jobs.json"), H);
+    old_file("daily");
+    char *o = strdup(get(conf("backup.json")));
+    start();
+    saved();
+    old_file("weekly");                     /* an older LordOS changed it, and now it can't be read */
+    char *w = strdup(get(conf("backup.json")));
+    free(o);
+    o = w;
+    sh("chmod 000 '%s'", conf("backup.json"));
+    snprintf(err, sizeof err, "%s", "");
+    put(conf("again"), o);
+    free(o);
+}
+static void s_unread_kept(void) {
+    if (!getuid()) return;
+    start();
+    CHECK(strstr(status(), "\"settings\":\"ok\"") && WAIT(ndests == 1, 5), "the jobs are right");
+    saved();
+    sh("chmod 600 '%s'", conf("backup.json.bad"));
+    CHECK(strstr(get(conf("backup.json")), "\"jobs\"") && !strcmp(get(conf("backup.json.bad")), get(conf("again"))), "and the other is kept: %s", get(conf("backup.json.bad")));
 }
 
 /* The power goes at every step of writing the two files, for real: opened, half written, synced, renamed. The next start has the
@@ -1762,7 +1817,7 @@ static const struct { const char *name; void (*fn)(void); int same; } cases[] = 
     { "encrypted", c_encrypted, 0 }, { "choices", c_choices, 0 }, { "edited", c_edited, 0 }, { "source-link", c_source_link, 0 }, { "odd-disk", c_odd_disk, 0 }, { "ask-encrypt", c_ask_encrypt, 0 }, { "ask-left", c_ask_left, 0 },
     { "found", c_found, 0 }, { "found-again", c_found_again, 1 }, { "found-elsewhere", c_found_elsewhere, 0 }, { "found-next", c_found_next, 1 },
     { "planted", c_planted, 0 }, { "planted-again", c_planted_again, 1 }, { "planted-older", c_planted_older, 1 }, { "planted-damaged", c_planted_damaged, 1 }, { "planted-lost", c_planted_lost, 1 }, { "marks", c_marks, 0 }, { "points", c_points, 0 }, { "saving", c_saving, 0 }, { "many", c_many, 0 }, { "cut", c_cut, 0 },
-    { "start-first", s_first, 0 }, { "start-again", s_again, 1 }, { "start-older", s_older, 1 }, { "start-damaged", s_damaged, 1 }, { "start-newer", s_newer, 1 }, { "start-unread", s_unread, 1 },
+    { "start-first", s_first, 0 }, { "start-again", s_again, 1 }, { "start-older", s_older, 1 }, { "start-damaged", s_damaged, 1 }, { "start-damaged-off", s_damaged_off, 1 }, { "start-damaged-again", s_damaged_again, 1 }, { "start-newer", s_newer, 1 }, { "start-unread", s_unread, 1 }, { "start-unread-old", s_unread_old, 1 }, { "start-unread-one", s_unread_one, 1 }, { "start-unread-kept", s_unread_kept, 1 },
 };
 
 #ifdef __SANITIZE_THREAD__

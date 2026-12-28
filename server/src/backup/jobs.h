@@ -67,7 +67,7 @@ int    bkj_ids(BkjSet *s, const BkjSet *old);
 int    bkj_from_old(const char *backup_json, size_t n, BkjSet *out);
 /* backup.json for an older LordOS; new memory. It has a dest only if that LordOS can go on with it: all of the home, everything of
  * the job, a place it takes and today's format. Otherwise there is no "dest" at all: those versions refuse a file with "dest": ""
- * whole. When Backups is off, interval is "manual". Not for the window: backup_config_json has its own text */
+ * whole. When Backups is off, interval is "manual", and "off" and "every" (which only bkj_from_old reads) say it. Not for the window: backup_config_json has its own text */
 char  *bkj_old_text(const BkjSet *s);
 /* What an older LordOS changed in backup.json: only the values that aren't what bkj_old_text(s) writes. 1: s has them now, with ids,
  * and rev is as it was; 0: there is nothing; -1: it can't be read, and s is as it was. Doing it again gives 0. What it doesn't take:
@@ -78,7 +78,7 @@ int    bkj_adopt(BkjSet *s, const char *backup_json, size_t n);
 /* What to do at the start (16.2's table) with the two files' texts. NULL: there is no such file, by ENOENT and nothing else; one
  * that can't be read is "" (and is kept). -1: no memory. Otherwise out has the settings to go on with, *settings what the status
  * says of them, and the answer is what to do, in this order:
- * BKJ_KEEP_*: rename that file to <it>.bad; BKJ_WRITE_JOBS: write bkj_text(out); BKJ_WRITE_OLD: write bkj_old_text(out).
+ * BKJ_KEEP_*: rename that file to <it>.bad (or .bad-2…); BKJ_WRITE_JOBS: write bkj_text(out); BKJ_WRITE_OLD: write bkj_old_text(out).
  * Cut anywhere, the next start gets to the same. (BKJ_NEWER: 0, and neither file is ever written while it lasts.) */
 enum { BKJ_OK, BKJ_DAMAGED, BKJ_NEWER };
 enum { BKJ_WRITE_JOBS = 1, BKJ_WRITE_OLD = 2, BKJ_KEEP_JOBS = 4, BKJ_KEEP_OLD = 8 };
