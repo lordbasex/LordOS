@@ -63,7 +63,8 @@ typedef struct {
     uint8_t tk[32];                     /* what the KDF gave */
 } KdbxRaw;
 
-/* The composite key: what the password and the key file come to, before the KDF (32 bytes). err as in kdbx_parse. */
+/* The composite key: what the password and the key file come to, before the KDF (32 bytes). An empty password is one, NULL is none:
+ * with the same key file they open different files. err as in kdbx_parse. */
 int  kdbx_composite(const char *password, const uint8_t *keyfile, size_t kflen, uint8_t comp[32], char *err, size_t errn);
 int  kdbx_transform(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32], uint8_t out[32], char *err, size_t errn);
 /* known: what the KDF gives for this very file, when the caller has it (a file it has just written); NULL runs the KDF. */

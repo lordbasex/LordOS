@@ -393,7 +393,7 @@ static int composite(const char *password, const uint8_t *kf, size_t kflen, uint
     uint8_t h[32];
     int any = 0;
     sha256_init(&s);
-    if (password && (password[0] || !kf)) { sha256(password, strlen(password), h); sha256_update(&s, h, 32); any = 1; }
+    if (password) { sha256(password, strlen(password), h); sha256_update(&s, h, 32); any = 1; }
     if (kf) {
         if (kdbx_keyfile_key(kf, kflen, h)) { sm_wipe(&s, sizeof s); return fail(l, "bad-keyfile"); }
         sha256_update(&s, h, 32);
@@ -894,8 +894,14 @@ int kdbx_parse(const uint8_t *d, size_t len, const char *password, const uint8_t
     Hdr h;
     if (read_header(d, len, &h, l)) return -1;
     uint8_t comp[32];
-    if (composite(password, keyfile, kflen, comp, l)) return -1;
-    int rc = h.major == 4 ? read_v4(d, len, &h, comp, NULL, l, NULL) : read_v3(d, len, &h, comp, NULL, l, NULL);
+    /* nothing typed, with a key file: the key file alone, or it and an empty password, which is another key */
+    int blank = password && !*password && keyfile, rc = -1;
+    for (int i = 0; i <= blank && rc; i++) {
+        if (i && strcmp(l->err, "bad-password")) break;
+        if (composite(blank && !i ? NULL : password, keyfile, kflen, comp, l)) return -1;
+        rc = h.major == 4 ? read_v4(d, len, &h, comp, NULL, l, NULL) : read_v3(d, len, &h, comp, NULL, l, NULL);
+    }
+    if (!rc) l->err[0] = 0;
     sm_wipe(comp, sizeof comp);
     return rc;
 }
