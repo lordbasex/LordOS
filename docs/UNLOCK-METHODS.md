@@ -80,8 +80,9 @@ What the sheet never has: a default that is weaker than what there was, a way to
 | Both | the password first, then the key. The password isn't tried alone, so a wrong one is only known after the touch: "The password isn't right (your key is)" |
 | Any | "Use the recovery key…" |
 
-LordOS can tell a key that isn't one of these before asking for a touch, because the key doesn't know the credential (Known:
-`FIDO_ERR_NO_CREDENTIAL`). So "this isn't one of your keys" and "the password isn't right" are never confused.
+A key that isn't one of these answers that it doesn't know the credential (Known: `FIDO_ERR_NO_CREDENTIAL`; some keys may want the touch
+first. To test), and a wrong password only fails after the right key has answered. So "this isn't one of your keys" and "the password isn't
+right" are never confused.
 
 ### 4.3 For what already exists
 
@@ -354,7 +355,7 @@ tried with a person's real safe or vault.
 | **1** | The combined way as a piece of its own, with published test vectors; the software key of the tests | vectors made by an independent program (Python's `cryptography` and `argon2-cffi`) match; the parser of the new block and token is fuzzed; taking either half away never opens |
 | **2** | Safes: the three modes, changing, several keys | section 7.2 cut at **every** write and every `fsync`, with writes lost and out of order, and with a disk that fails once and then answers from memory: there is always a way in, and the recovery key that was shown opens. `cryptsetup` opens every mode with the recovery key. A released LordOS opens it with the recovery key and damages nothing |
 | **3** | Passwords: the same | the same with `vkdbx-test cut`; `keepassxc-cli` opens it with the recovery key, edits it and leaves the ways; one phone app tried; two computers, one with the version from before |
-| **4** | Backups' key set | with stage 3 of BACKUP-JOBS.md |
+| **4** | Backups' key set | with stages 3 (password and recovery key) and 3b (security keys) of BACKUP-JOBS.md |
 | **5** | Make a new one… (U5) | a cut at each step leaves the old safe whole; the new one's volume key is another |
 
 Order: safes before Passwords, because the vault has more to lose. Each ships alone.
