@@ -1,23 +1,23 @@
 #!/bin/sh
 # audio.sh <VM folder> <data folder> [phase ...] — lordos-mac-audio on the throwaway VM (vm.sh make <VM folder> first).
-# The data folder has lordos-mac-audio.deb, fakehda-<kernel>.ko for each kernel (fakehda/) and, for "newkernel",
+# The data folder has lordos-mac-audio.deb, lordos-mac-audio-next.deb (the same with a higher version), fakehda-<kernel>.ko for each kernel (fakehda/) and, for "newkernel",
 # kernel/*.deb with a newer Debian kernel and its headers. Phases, in order: see below; "7.3" ones need newkernel.
 # Ends with an error when any check failed. docs/MAC-DRIVERS.md.
 set -eu
 H=$(cd "$(dirname "$0")" && pwd)
 VM=${1:?which VM folder?} DATA=${2:?which data folder?}
 shift 2
-[ $# -gt 0 ] || set -- install pc mac broken newkernel pc-7.3 mac-7.3 remove
+[ $# -gt 0 ] || set -- install pc mac control broken newkernel upgrade pc-7.3 mac-7.3 remove
 fails=0
 for p in "$@"; do
     case "$p" in *-7.3) K=7.3 ;; *) K=6.12 ;; esac
-    case "$p" in mac*) DMI=MacBookPro14,3 ;; *) DMI=PC ;; esac
+    case "$p" in mac* | control) DMI=MacBookPro14,3 ;; *) DMI=PC ;; esac
     PATH=$PATH:/usr/sbin
     R=$(ls "$VM" | sed -n "s/^vmlinuz-\($K\..*\)/\1/p" | sort -V | tail -1)
     [ -n "$R" ] || R=$(debugfs -R 'ls -p /boot' "$VM/disk.img" 2>/dev/null | cut -d/ -f6 | sed -n "s/^vmlinuz-\($K\..*\)/\1/p" | sort -V | tail -1)
     echo "== $p, $DMI, $R"
     echo "${p%-7.3}" > "$DATA/phase"
-    echo "0x106b3900 0x106b3300 0x106b1000 0x10138409" > "$DATA/ssids"
+    echo "0x106b3900 0x106b3300 0x106b3600 0x106b1000 0x106b0f00 0x106b0e00 0x10138409" > "$DATA/ssids"
     cp "$H/audio-guest.sh" "$DATA/run.sh"
     out=$VM/$p.log
     sh "$H/vm.sh" run "$VM" "$DATA" "$DMI" "$R" > "$out" 2>&1 || true

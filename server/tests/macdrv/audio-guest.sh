@@ -53,6 +53,8 @@ mac)
             is "our driver took the chip ($drv)" [ "$drv" = snd_hda_codec_cs8409_mac ]
             cat /proc/asound/pcm
             is "playing 2 s goes through" timeout 60 aplay -q -d 2 -D hw:0,0 -f S24_LE -r 44100 -c $c /dev/zero
+            # what crashed in snd_hda_macbookpro issue 193, at every start (see "control" below)
+            is "every sound control can be written" sh -c 'alsactl store -f /tmp/s && alsactl restore -f /tmp/s'
             is "recording 1 s goes through" timeout 20 arecord -q -d 1 -D hw:0,0 -f S24_LE -r 44100 -c 2 /dev/null
             echo devices > /sys/power/pm_test; echo freeze > /sys/power/state 2>/dev/null
             is "it plays after a (test) suspend and resume" timeout 60 aplay -q -d 1 -D hw:0,0 -f S24_LE -r 44100 -c $c /dev/zero
@@ -93,6 +95,22 @@ broken)
     not "alone" loaded $M
     mv /usr/src/linux-headers-$K/Module.symvers.bak /usr/src/linux-headers-$K/Module.symvers
     is "with the right headers it builds again" sh -c "dkms remove -m $P -v $v --all; dpkg-reconfigure -fnoninteractive $P; dkms status -m $P -k $K | grep -q installed && ! modinfo -F lordos_stub $M | grep -q Y"
+    ;;
+upgrade)
+    is "a newer version of the package installs" dpkg -i /data/$P-next.deb
+    v=$(dpkg-query -W -f '${Version}' $P)
+    is "DKMS has only the new version, for every kernel" sh -c "[ \$(dkms status -m $P | grep -c '/$v, .*installed') = \$(ls -d /lib/modules/*/build | wc -l) ] && ! dkms status -m $P | grep -qv '/$v,'"
+    ;;
+control)
+    # does this test see a wrong layout? The driver built with issue 193's mistake: one field missing in the headers
+    cp -r /usr/src/$P-* /tmp/c && cd /tmp/c && cp kernel-6.12/*.h . && sed -i '/int order;/d' hda_auto_parser.h
+    make -C /lib/modules/$K/build M=/tmp/c modules > /tmp/o 2>&1 || tail -5 /tmp/o
+    card_off 2>/dev/null
+    insmod /data/fakehda-$K.ko ssid=0x106b3300; modprobe snd_hda_codec_generic; insmod ./snd-hda-codec-cs8409-mac.ko
+    modprobe snd_hda_intel; sleep 4
+    timeout 10 alsactl store -f /tmp/s; timeout 10 alsactl restore -f /tmp/s
+    if [ -n "$(trouble)" ]; then ok "a driver built with the wrong headers crashes here, so this test would see it"; else bad "the wrong headers went unnoticed"; fi
+    echo VM-END; sync; echo o > /proc/sysrq-trigger; sleep 20
     ;;
 newkernel)
     echo "deb http://deb.debian.org/debian trixie-backports main" > /etc/apt/sources.list.d/bpo.list

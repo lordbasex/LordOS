@@ -15,13 +15,16 @@ They are not in any release yet, and LordOS doesn't suggest them by itself.
 ## Rules every package follows
 
 - **Only for its Macs.** The module asks for the computer's name (DMI: "Apple Inc." and the exact model) before it does anything,
-  and refuses to load on any other. Then it asks for the device's own id. Installing it on another computer changes nothing.
+  and refuses to load on any other. Then it asks for the device's own id. On another computer nothing changes, except that if it
+  has the same chip the kernel's log says that a module that isn't Debian's was tried.
 - **Debian's drivers stay.** Each module has its own name. No module of Debian's is replaced, because other computers use them:
   Dell laptops have the same CS8409 chip.
 - **Nothing is downloaded** when the package is installed. The source is inside it. Files from other projects are pinned by commit
   and SHA-256 (`drivers/mac/*/SOURCES`), and the package is not built if one differs.
-- **A failed build is harmless.** DKMS builds the module for each kernel. If it can't, a message says so and the package, the
-  kernel and the rest of the update are installed all the same; only that driver is missing.
+- **A failed build is harmless.** DKMS builds the module for each kernel. Debian's kernel package fails to install when a DKMS
+  module fails, so `dkms-build.sh` never does: it puts an empty module with the same name in the driver's place. That one refuses
+  to load, and everything else is installed and works as before. (With no compiler or a full disk the empty one can't be built
+  either, and DKMS fails as with any other package that uses it.)
 - **Removing the package puts everything back.**
 - Only source whose license allows changing and sharing it. Never a file of Apple's or Broadcom's.
 
@@ -38,11 +41,12 @@ headers of Debian's 6.12.122 and 7.3.8, and `build.sh` refuses a kernel that isn
 
 | Kernel | How it knows | What an update means |
 |---|---|---|
-| Debian 13's 6.12 | The kernel publishes a checksum of every function with all its types. The build computes the same ones from our headers and compares the 12 it uses | A new 6.12 is built by itself while they match. If one changes, there is no sound from this driver until the package is updated |
+| Debian 13's 6.12 | The kernel publishes a checksum of every function with all its types. The build computes the same ones from our headers and compares the 12 it uses | A new 6.12 is built by itself while they match. If one changes, this driver is not built and there is no sound until the package is updated |
 | Backports' 7.3 | It publishes no checksums. Only the releases in `verified-kernels`, compared by hand | Each new 7.3 needs a new package |
 | Any other | | Skipped |
 
-If the sound is gone after a kernel update, start the previous kernel from the boot menu and open an issue.
+If the sound is gone after a kernel update, start the previous kernel from the boot menu and open an issue. To know if that is why:
+`modinfo -F lordos_stub snd-hda-codec-cs8409-mac` says `Y` when the empty module is there.
 
 ### What is known not to work
 
@@ -53,14 +57,14 @@ Reported to the original project; LordOS has checked none of it.
 - Some `iMac18,3` don't say who they are ([issue 232](https://github.com/davidjo/snd_hda_macbookpro/issues/232)). This driver leaves
   the chip alone and there is no sound, as without the package.
 - `MacBookPro14,2`: one report of all speakers working and one of two out of four. `MacBookPro13,2`: one report of failure.
-- `MacBookPro13,1` to `13,3`: pops ([263](https://github.com/davidjo/snd_hda_macbookpro/pull/263)). The microphone records very quietly.
+- `MacBookPro13,1` to `13,3`: pops ([263](https://github.com/davidjo/snd_hda_macbookpro/pull/263)). The microphone records very quietly, and on
+  `MacBookPro14,1` it is [reported not to work](https://github.com/Dunedan/mbp-2016-linux#audio-input--output).
 - The hardware has **no volume control**. The desktop's volume works, but a program that plays straight to the device (`hw:0,0`)
   sounds at full power. Start low.
 
 ### Test it on a Mac
 
-Only with a Mac from the list, with Secure Boot off or LordOS's key enrolled (Macs without a T2 chip have none). Before: a backup, and
-the previous kernel in the boot menu.
+Only with a Mac from the list. Make a backup first.
 
 ```sh
 cat /sys/class/dmi/id/product_name                    # the model
@@ -97,5 +101,7 @@ boot menu (key `e`), start, and purge it.
 - The virtual machine has no CS8409. `fakehda/` makes QEMU's sound chip answer with what the original project recorded on a MacBook
   Pro, so the driver's code really runs. The amplifiers and the headphone chip don't exist there: it can show a crash, never that a
   Mac makes sound.
+- The `control` phase of `audio.sh` builds the driver with issue 193's mistake and expects the crash. If it passes unnoticed, the
+  other phases prove nothing.
 - **A new 7.3 kernel:** unpack Debian's `linux-source-7.3`, compare its private headers with `kernel-7.3/` and update them if they
   changed, compare the layout as the test does, run `audio.sh` with it, and add the release to `verified-kernels`.
