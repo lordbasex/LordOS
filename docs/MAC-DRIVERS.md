@@ -14,9 +14,10 @@ They are not in any release yet, and LordOS doesn't suggest them by itself.
 
 ## Rules every package follows
 
-- **Only for its Macs.** The module asks for the computer's name (DMI: "Apple Inc." and the exact model) before it does anything,
-  and refuses to load on any other. Then it asks for the device's own id. On another computer nothing changes, except that if it
-  has the same chip the kernel's log says that a module that isn't Debian's was tried.
+- **Only for its Macs.** A udev rule loads the module only when the computer's name (DMI: "Apple Inc." and the exact model) is in
+  the list. The module asks for the name again, and refuses to load on any other, and then for the device's own id. On another
+  computer it isn't even tried: the kernel is not tainted and its log says nothing. (A `softdep` in `modprobe.d` would try it on
+  every computer with the same chip.)
 - **Debian's drivers stay.** Each module has its own name. No module of Debian's is replaced, because other computers use them:
   Dell laptops have the same CS8409 chip.
 - **Nothing is downloaded** when the package is installed. The source is inside it. Files from other projects are pinned by commit
@@ -86,8 +87,8 @@ sound after sleep, and the output of the last command.
 sudo apt purge lordos-mac-audio       # then restart
 ```
 
-If the Mac doesn't start with it, add `modprobe.blacklist=snd_hda_codec_cs8409_mac,snd_hda_codec_cs8409` to the kernel's line in the
-boot menu (key `e`), start, and purge it.
+If the Mac doesn't start with it, add `module_blacklist=snd_hda_codec_cs8409_mac` to the kernel's line in the boot menu (key `e`),
+start, and purge it.
 
 ## For maintainers
 

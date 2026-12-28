@@ -1,0 +1,9 @@
+# lordos-mac-audio (docs/MAC-DRIVERS.md): on the Macs in its list the package's driver must be there before the sound
+# controller's own, so that it sees the CS8409 first. Before 80-drivers.rules, which loads the controller's. On any other
+# computer the module isn't even tried. The same list as cs8409-mac.c.
+ACTION!="add", GOTO="lordos_mac_audio_end"
+SUBSYSTEM!="pci", GOTO="lordos_mac_audio_end"
+ATTR{class}!="0x0403*", GOTO="lordos_mac_audio_end"
+ATTR{[dmi/id]sys_vendor}!="Apple Inc.", GOTO="lordos_mac_audio_end"
+ATTR{[dmi/id]product_name}=="MacBookPro13,[123]|MacBookPro14,[123]|iMac18,[123]|iMac19,[12]", RUN{builtin}+="kmod load snd_hda_codec_cs8409_mac"
+LABEL="lordos_mac_audio_end"

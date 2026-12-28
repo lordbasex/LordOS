@@ -43,6 +43,8 @@ D=$(sh tools/iso/mkdeb-mac-audio.sh "$T"); rm -rf "$T/x"; dpkg-deb -R "$D" "$T/x
 for m in MacBookPro13,1 MacBookPro13,2 MacBookPro13,3 MacBookPro14,1 MacBookPro14,2 MacBookPro14,3 iMac18,1 iMac18,2 iMac18,3 iMac19,1 iMac19,2; do
     check "$m is in the list" "grep -q 'MAC(\"$m\")' \"$A/cs8409-mac.c\""
 done
+check "the udev rule has the same list" '[ "$(grep -o "product_name}==\"[^\"]*" "$T"/x/usr/lib/udev/rules.d/79-lordos-mac-audio.rules)" = "product_name}==\"MacBookPro13,[123]|MacBookPro14,[123]|iMac18,[123]|iMac19,[12]" ]'
+check "nothing in modprobe.d: other computers would try the module" '[ ! -e "$T/x/usr/lib/modprobe.d" ] && [ ! -e "$T/x/etc" ]'
 check "an unknown kernel series is refused" '! (cd "$A" && ./build.sh 6.18.5+deb13-amd64 /nonexistent) 2>/dev/null'
 K=$(ls -d /usr/src/linux-headers-6.12.*+deb13-amd64 2>/dev/null | sort -V | tail -1)
 if [ -z "$K" ] || ! command -v make >/dev/null; then
