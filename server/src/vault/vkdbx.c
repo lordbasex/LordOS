@@ -43,6 +43,7 @@ typedef struct {
     uint8_t comp[32], ring[32];
     int main, has_ring;
     int rec_new;                                /* there is a recovery key the person hasn't said they kept */
+    int to4;                                    /* for change_keys: from 3.1 to 4.1 as well */
     KWays w;
     char *labels;                               /* {"<8 bytes of the way's salt, hex>":{"l":label,"c":created}} */
 } Opens;
@@ -353,6 +354,8 @@ static int opens_read(Kd *k, const KdbxDoc *d, const uint8_t comp[32], int main,
         if (!(flags & OR_LOST) && memcmp(c, comp, 32)) flags |= OR_STALE;
         sm_wipe(c, sizeof c);
     }
+    /* a 3.1 file has no place for them: another program made it from ours */
+    if (o->has_ring && d->major == 3) { o->has_ring = 0; flags = OR_LOST; }
     if (f != sm_failures()) { opens_free(o); return -1; }
     *out = o;
     return flags;
@@ -1440,7 +1443,7 @@ static int change_keys(Vault *v, Opens *want, int forget, const KWKeep *p, int n
     Kd *k = v->k;
     uint8_t *b = NULL, *disk = NULL, sum[32], got[32];
     size_t n = 0, dn = 0;
-    int fd = -1, h, done = 0;
+    int fd = -1, h, done = 0, v3 = -1;
     char rep[256], *dated = NULL;
     snprintf(err, errn, "%s", k->ro ? "read-only" : "waiting");
     if (k->ro || k->waiting || k->dirty) goto out;
@@ -1448,6 +1451,8 @@ static int change_keys(Vault *v, Opens *want, int forget, const KWKeep *p, int n
     if (k->dirty && (kd_save(v), k->waiting || k->dirty)) { snprintf(err, errn, "waiting"); goto out; }
     if (forget && forget_mark(k)) { snprintf(err, errn, "io"); goto out; }
     if (key_date(k, want, &dated)) { snprintf(err, errn, "memory"); goto out; }
+    if (want->to4 && k->d.major == 3) { v3 = k->d.minor; kdbxw_to4(&k->d); }
+    want->to4 = 0;
     if (doc_write(k, want, &b, &n, err, errn)) goto out;
     h = hand("stage", 0, 0, b, n, &fd, err, errn);
     if (h > 0) goto changed;
@@ -1500,11 +1505,13 @@ static int change_keys(Vault *v, Opens *want, int forget, const KWKeep *p, int n
     goto out;
 changed:                                                 /* by another program, right now: that goes first */
     key_date_back(k, &dated);
+    if (v3 >= 0) { k->d.major = 3; k->d.minor = v3; v3 = -1; }
     if (fd >= 0) { char e[64]; if (!absorb(v, fd, e, sizeof e)) vault_event("outside", V_MAIN); else vault_event("place", V_MAIN); }
     if (k->dirty && !k->waiting) kd_save(v);                 /* it had written over something of ours: in the file again */
     snprintf(err, errn, "changed-now");
 out:
     if (!done) key_date_back(k, &dated);
+    if (!done && v3 >= 0) { k->d.major = 3; k->d.minor = v3; }
     sm_free(dated);
     if (!done && forget && !k->maybe) forget_due(k);     /* it takes the mark away: nothing changed */
     sm_free(b);
@@ -1522,7 +1529,7 @@ out:
 static int renew(Vault *v) {
     Kd *k = v->k;
     char err[64];
-    if (!k->lost_ways) return 0;
+    if (!k->lost_ways || k->d.major == 3) return 0;
     Opens *o = opens_dup(k->o);
     if (!o) return -1;
     if (kways_new(&o->w, o->ring, o->comp)) { opens_free(o); return -1; }
@@ -2211,6 +2218,9 @@ void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFa
     KWKeep *g = sm_alloc(sizeof *g * (KWAYS_MAX + 2));
     Opens *o = opens_dup(k->o);
     if (!g || !o) goto no;
+    snprintf(err, sizeof err, "old-format");             /* every one of these leaves a recovery key or a way in the file */
+    if (k->d.major == 3) goto no;
+    snprintf(err, sizeof err, "memory");
     if (!proved(k, !strcmp(op, "password-change") ? old : NULL, err, sizeof err)) goto no;
     snprintf(err, sizeof err, "ways-renew");
     if (add && k->stale) goto no;                        /* it would go under the ring key of before (renew) */
@@ -2581,7 +2591,7 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
     Kd *k = v->k;
     if (v != &vaults[V_MAIN]) return 0;
     if (!strcmp(op, "prepare")) { op_prepare(c, id, j, v); return 1; }
-    static const char *const mine[] = { "place-move", "place-join", "place-back", "old-delete", "merge-list", "merge-choose", "place-again", "vault-kdf", "place-accept", "recovery-seen", NULL };
+    static const char *const mine[] = { "place-move", "place-join", "place-back", "old-delete", "merge-list", "merge-choose", "place-again", "vault-kdf", "vault-to4", "place-accept", "recovery-seen", NULL };
     int m = 0;
     for (int i = 0; mine[i]; i++) m |= !strcmp(op, mine[i]);
     if (!m) return 0;
@@ -2609,6 +2619,7 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
         char l[16] = "";
         vj_getsbuf(j, 0, "level", l, sizeof l);
         if (k->ro || k->waiting || k->stale) { reply_err(c, id, k->ro ? "read-only" : k->waiting ? "waiting" : "ways-renew"); return 1; }
+        if (k->d.major == 3) { reply_err(c, id, "old-format"); return 1; }      /* it only has the method it uses */
         KdbxKdf was = k->d.kdf;
         uint8_t *x = k->d.kdfx;
         size_t xn = k->d.kdfxlen;
@@ -2621,6 +2632,15 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
         if (!o) snprintf(err, sizeof err, "memory");
         if (r && k->d.kdfx == NULL) { k->d.kdf = was; k->d.kdfx = x; k->d.kdfxlen = xn; } else sm_free(x);
         ready_start(k);
+        slots_now(v);
+        if (r) reply_err(c, id, err); else reply_ok(c, id);
+    } else if (!strcmp(op, "vault-to4")) {               /* from 3.1: the person asked for it, and older programs won't open it any more */
+        if (k->d.major != 3) { reply_ok(c, id); return 1; }
+        if (k->ro || k->waiting) { reply_err(c, id, k->ro ? "read-only" : "waiting"); return 1; }
+        Opens *o = opens_dup(k->o);
+        snprintf(err, sizeof err, "memory");
+        if (o) o->to4 = 1;
+        int r = o ? change_keys(v, o, 0, NULL, 0, err, sizeof err) : -1;
         slots_now(v);
         if (r) reply_err(c, id, err); else reply_ok(c, id);
     } else if (!strcmp(op, "merge-list")) {
@@ -2732,7 +2752,7 @@ void kd_status(VjB *b, Vault *v) {
     if (k->mail_bad) vb_kb(b, "mailkeysBad", 1);
     if (k->mail_lost) vb_kb(b, "mailkeysLost", 1);
     if (k->unseen) vb_kb(b, "unseen", 1);
-    if (k->d.notes & KDBXW_WAS_V3) vb_kb(b, "wasV3", 1);
+    if (k->d.major == 3) vb_kb(b, "v3", 1);
     if (k->ncf) vb_ki(b, "conflicts", k->ncf);
     vb_key(b, "kdf");
     vb_open(b, '{');

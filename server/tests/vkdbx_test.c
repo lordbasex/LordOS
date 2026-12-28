@@ -2372,9 +2372,134 @@ static void test_bare(void) {
     }
 }
 
+/* a 3.1 file of another program, opened with "old" */
+static void v3_file(const char *path, int argon) {
+    KdbxDoc d;
+    uint8_t c[32], *b = NULL;
+    size_t n = 0;
+    char e[64];
+    kdbx_composite("old", NULL, 0, c, e, sizeof e);
+    if (kdbxw_new(&d, "T", 1700000000)) _exit(6);
+    d.major = argon ? 4 : 3;
+    if (!argon) d.kdf = (KdbxKdf){ KDBX_KDF_AES, 100, 0, 1 };
+    XNode *x = kdbxw_entry_add(kdbxw_top(&d), NULL, 1700000000);
+    kdbxw_str_set(x, "Title", "one", 0);
+    kdbxw_str_set(x, "Password", "s", 1);
+    kdbxw_time_set(kdbxw_meta(&d), "MasterKeyChanged", KEY_DATE);
+    if (kdbxw_write(&d, c, &b, &n, e, sizeof e)) _exit(6);
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    if (write(fd, b, n) < 0) _exit(6);
+    close(fd);
+    sm_free(b);
+    kdbxw_free(&d);
+}
+static int version_of_file(const char *path) { uint8_t b[12] = { 0 }; int fd = open(path, O_RDONLY); if (read(fd, b, 12) < 0) {} close(fd); return b[10] * 10 + b[8]; }
+/* what is on the disk, and when it was written: opening a vault, looking and locking it change neither */
+static void mark(const char *path, uint8_t h[32], struct timespec *t) {
+    struct stat st;
+    size_t n = 0;
+    int fd = open(path, O_RDONLY);
+    uint8_t *b = read_all(fd, &n);
+    fstat(fd, &st);
+    close(fd);
+    sha256(b, n, h);
+    *t = st.st_mtim;
+    free(b);
+}
+
+/* A 3.1 vault goes on being 3.1 until the person asks for another thing */
+static void test_v3(void) {
+    uint8_t h1[32], h2[32];
+    struct timespec t1, t2;
+    snprintf(ctx, sizeof ctx, "3.1");
+    vault_up();
+    char f[PATH_MAX + 64];
+    snprintf(f, sizeof f, "%s", P("Docs/i.kdbx"));
+    v3_file(f, 0);
+    ok(version_of_file(f) == 31, "3.1");
+    mark(f, h1, &t1);
+    ok(open_other(f) && has_title("one"), "opened");
+    ok(good_(ask("{\"op\":\"status\"}")) && strstr(last, "\"v3\":true"), "it says so");
+    vault_lock(V);
+    ok(good_(unlock_old()), "and again");
+    vault_lock(V);
+    mark(f, h2, &t2);
+    ok(!memcmp(h1, h2, 32) && !memcmp(&t1, &t2, sizeof t1), "opening it writes nothing");
+    unlock_old();
+    ok(save_t("two") && version_of_file(f) == 31 && has_title("one") && has_title("two"), "saved, it is 3.1");
+    vault_lock(V);
+    ok(good_(unlock_old()) && has_title("one") && has_title("two"), "and it opens");
+    mark(f, h1, &t1);
+    /* what 3.1 has no place for is said, and nothing is changed */
+    plugged = 1;
+    p_prove();
+    ok(bad_(ask("{\"op\":\"slot-add\",\"method\":\"fido\"}"), "old-format") && bad_(ask("{\"op\":\"recovery-new\"}"), "old-format") &&
+       bad_(ask("{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"new\"}"), "old-format") && bad_(ask("{\"op\":\"vault-kdf\",\"level\":\"computers\"}"), "old-format"), "a security key, a recovery key, another password or another method ask for the other format");
+    mark(f, h2, &t2);
+    ok(!memcmp(h1, h2, 32) && save_t("three") && version_of_file(f) == 31, "and it stays as it is");
+    /* converting it, failing at every step: it is one or the other, never half */
+    int n = 0, was = 0;
+    for (at = 1; at < 200; at++, n++) {
+        count = 0; where[0] = 0;
+        vkdbx_step = step_fail;
+        const char *r = ask("{\"op\":\"vault-to4\"}");
+        vkdbx_step = NULL;
+        int g = good_(r), v = version_of_file(f);
+        snprintf(ctx, sizeof ctx, "3.1, converting fails: %d %s", at, where);
+        if (count < at) { ok(g && v == 41, "converted"); break; }
+        ok(v == 31 || v == 41, "a whole file");
+        if (!g && v == 31) ok(V->k->d.major == 3 || V->k->behind, "in memory too");
+        if (v == 41) {                                       /* done, whatever came after: from the start again */
+            was++;
+            vault_lock(V);
+            v3_file(f, 0);
+            vault_up();
+            v3_file(f, 0);
+            ok(open_other(f), "again");
+        } else ok(save_t("more") && version_of_file(f) == 31, "and it goes on as 3.1");
+    }
+    ok(n > 3 && n < 199, "every step");
+    snprintf(ctx, sizeof ctx, "3.1, converted");
+    ok(good_(ask("{\"op\":\"status\"}")) && !strstr(last, "\"v3\":true") && has_title("one"), "with everything in it");
+    p_prove();
+    ok(good_(ask("{\"op\":\"slot-add\",\"method\":\"fido\"}")) && version_of_file(f) == 41, "and a security key can be added");
+    vault_lock(V);
+    /* a vault of ours that another program made 3.1: its other keys are gone, it says so, and it goes on being saved */
+    for (int locked = 0; locked < 2; locked++) {
+        snprintf(ctx, sizeof ctx, "3.1, made so by another program%s", locked ? ", while it was locked" : "");
+        vault_up();
+        if (!locked) unlock_old();
+        KdbxDoc d;
+        uint8_t c[32], *b = NULL, *o;
+        size_t len = 0;
+        char e[64];
+        int fd = open(P(FILE_), O_RDONLY);
+        o = read_all(fd, &len);
+        close(fd);
+        kdbx_composite("old", NULL, 0, c, e, sizeof e);
+        ok(o && !kdbxw_open(&d, o, len, c, e, sizeof e), "theirs");
+        free(o);
+        kdbxw_public_set(&d, KWAYS_ITEM, NULL, 0);
+        d.major = 3;
+        d.kdf = (KdbxKdf){ KDBX_KDF_AES, 100, 0, 1 };
+        ok(!kdbxw_write(&d, c, &b, &len, e, sizeof e), "in 3.1");
+        kdbxw_free(&d);
+        fd = open(P(FILE_), O_WRONLY | O_TRUNC);
+        if (write(fd, b, len) < 0) _exit(6);
+        close(fd);
+        sm_free(b);
+        if (locked) ok(good_(unlock_old()), "it opens"); else kd_place_event("place-changed", "");
+        ok(V->k && has_title("one") && good_(ask("{\"op\":\"status\"}")) && strstr(last, "\"waysLost\":true"), "the lost keys are said");
+        ok(save_t("after") && !V->k->waiting && version_of_file(P(FILE_)) == 31, "and it is saved as it is now");
+        vault_lock(V);
+        ok(good_(unlock_old()) && has_title("after") && has_title("one"), "with everything");
+        vault_lock(V);
+    }
+}
+
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -2415,6 +2540,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "adopt")) test_adopt();
     if (!strcmp(argv[1], "clean")) test_clean();
     if (!strcmp(argv[1], "bare")) test_bare();
+    if (!strcmp(argv[1], "v3")) test_v3();
     if (!strncmp(argv[1], "lvault", 6)) test_lvault(argc > 2 ? atoi(argv[2]) : argv[1][6] ? argv[1][6] - '0' : 1, argc > 3 ? atoi(argv[3]) : 60);
     vault_lock(V);
     free(theirs);
