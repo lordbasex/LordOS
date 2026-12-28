@@ -248,7 +248,8 @@ static void turn(int ms) {
 static double slower = 1;
 /* (cond is looked at with mu held) */
 #define WAIT(cond, s) ({ int ok_ = 0; for (double e_ = now_s() + (s) * slower; !ok_ && now_s() < e_;) { ok_ = IN((cond) != 0); if (!ok_) turn(2); } ok_; })
-static char err[512], jtext[1 << 20];
+static __thread char err[512];              /* (a change made at one of the points is another thread) */
+static char jtext[1 << 20];
 
 static const char *status(void) { char *j = API(backup_status_json()); snprintf(jtext, sizeof jtext, "%s", j ? j : ""); free(j); return jtext; }
 static const char *from(const char *part) { const char *a = strstr(jtext, part); return a ? a : ""; }
@@ -289,7 +290,27 @@ static char *get(const char *path) {
 }
 static char *in_home(const char *name) { static char p[PATH_MAX]; snprintf(p, sizeof p, "%s/%s", H, name); return p; }
 static char *conf(const char *name) { static char p[4][PATH_MAX]; static int k; char *o = p[k++ % 4]; snprintf(o, PATH_MAX, "%s/.config/lordos/%s", H, name); return o; }
-static char *saved(void) { bgsave_flush(NULL); return get(conf("backup-jobs.json")); }
+/* the thread that checked a place saves it after it is taken, a moment later than WAIT says: the file, once it has what the settings
+ * are; as it is, when that doesn't come (it isn't ours to write, or it wasn't saved, which is for who asks to say) */
+static char *saved(void) {
+    static char is[1 << 18];                    /* (get's places are for who asked for them) */
+    for (int i = 0; i < 200; i++) {
+        char *jobs = NULL, *old = NULL;
+        bgsave_flush(NULL);
+        lock_(&mu);
+        int no = settings >= SET_NEWER || texts(&jobs, &old);
+        quiet_unlock();
+        FILE *f = no ? NULL : fopen(conf("backup-jobs.json"), "r");
+        is[f ? fread(is, 1, sizeof is - 1, f) : 0] = 0;
+        if (f) fclose(f);
+        int done = no || (jobs && !strcmp(is, jobs));
+        free(jobs);
+        free(old);
+        if (done) break;
+        usleep(10000);
+    }
+    return get(conf("backup-jobs.json"));
+}
 
 /* the thread that checked a place saves it after it is taken: a moment later than WAIT says */
 static int saved_with(const char *s) { for (int i = 0; i < 500; i++) { if (strstr(saved(), s)) return 1; usleep(10000); } return 0; }
@@ -1235,6 +1256,7 @@ static void c_ask_encrypt(void) {
     LATER(5);
     CHECK(!API(backup_restore_list_at(AT(0, 1), id, one, 1, 1, " (r)", NULL, err, sizeof err)) && WAIT(rres.done && work == W_NONE, 10) && IN(rres.ok) == 1, "they are restored: %s %s", err, rres.error);
     sh("grep -q '%s' '%s/Docs/a.txt'", SECRET, H);
+    CHECK(WAIT(!busy() && !DD(0, 1)->asked && DD(0, 1)->disk.n == 2, 10), "the one that waited goes on by itself: %.900s", about(b));
     LATER(5);
     CHECK(!API(backup_run_now_at(AT(0, 1), err, sizeof err)) && WAIT(!busy() && DD(0, 1)->disk.n == 3, 10) && says(b, "\"ok\":1"), "and it goes on, with the one that waited: %.900s", about(b));
 
@@ -1537,7 +1559,7 @@ static void c_saving(void) {
         pthread_mutex_lock(&hmu); hit = !change; change = NULL; at_point = 0; pthread_mutex_unlock(&hmu);
         char want[40];
         snprintf(want, sizeof want, "\"rev\": %d,", (int)IN(set.rev));
-        CHECK(strstr(saved(), want) != NULL, "changed at point %d: the newest is saved, %s: %.200s", k, want, saved());
+        CHECK(saved_with(want), "changed at point %d: the newest is saved, %s: %.200s", k, want, saved());
     }
     CHECK(k > 5 && k < 60, "every point was tried: %d", k);
     restless_from = (int)IN(set.rev);
