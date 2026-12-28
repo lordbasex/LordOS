@@ -100,6 +100,8 @@
   "approve.appTitle": "¿Permitir que {client} use {app}?",
   "approve.appWhat": "Podría hacer clic, desplazarse y escribir en esta app. LordOS no puede ver qué hace un botón ahí: podría enviar mensajes, comprar o borrar cosas, o responder preguntas del propio Android.",
   "approve.appCode": "Esta app ejecuta comandos o instala apps, así que cada acción se pregunta de todos modos.",
+  "approve.appRuns": "Esta app ejecuta comandos o instala apps.",
+  "approve.appFull": "En «{level}», una vez que permitas esta app, LordOS no pregunta antes de cada acción en ella.",
   "approve.appPart": "Lo que quiere hacer primero no se puede mostrar entero aquí, así que no se hará ahora.",
   "approve.appAsk": "Preguntar antes de cada clic, tecla y texto",
   "approve.appNo": "Ahora no",

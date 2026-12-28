@@ -100,6 +100,8 @@
   "approve.appTitle": "Ruhusu {client} itumie {app}?",
   "approve.appWhat": "Inaweza kubofya, kusogeza na kuandika kwenye programu hii. LordOS haiwezi kuona kitufe cha hapo hufanya nini: inaweza kutuma ujumbe, kununua au kufuta vitu, au kujibu maswali ya Android yenyewe.",
   "approve.appCode": "Programu hii huendesha amri au husakinisha programu, kwa hiyo kila kitendo huulizwa hata hivyo.",
+  "approve.appRuns": "Programu hii huendesha amri au husakinisha programu.",
+  "approve.appFull": "Katika “{level}”, ukisharuhusu programu hii, LordOS haiulizi kabla ya kila kitendo ndani yake.",
   "approve.appPart": "Inachotaka kufanya kwanza hakiwezi kuonyeshwa chote hapa, kwa hiyo hakitafanyika sasa.",
   "approve.appAsk": "Uliza kabla ya kila mbofyo, kitufe na maandishi",
   "approve.appNo": "Si sasa",

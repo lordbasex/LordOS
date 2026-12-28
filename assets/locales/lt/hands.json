@@ -102,6 +102,8 @@
   "approve.appTitle": "Leisti {client} naudoti {app}?",
   "approve.appWhat": "Jis galėtų spustelėti, slinkti ir rašyti šioje programoje. „LordOS“ nemato, ką ten daro mygtukas: jis galėtų siųsti žinutes, ką nors pirkti ar ištrinti arba atsakyti į pačios „Android“ klausimus.",
   "approve.appCode": "Ši programa vykdo komandas arba diegia programas, todėl vis tiek klausiama prieš kiekvieną veiksmą.",
+  "approve.appRuns": "Ši programa vykdo komandas arba diegia programas.",
+  "approve.appFull": "Lygiu „{level}“, kai leisite šią programą, „LordOS“ joje neklausia prieš kiekvieną veiksmą.",
   "approve.appPart": "To, ką jis nori padaryti pirmiausia, čia negalima parodyti viso, todėl dabar tai nebus atlikta.",
   "approve.appAsk": "Klausti prieš kiekvieną spustelėjimą, klavišą ir tekstą",
   "approve.appNo": "Ne dabar",

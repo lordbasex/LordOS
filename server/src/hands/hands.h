@@ -175,8 +175,8 @@ const char *hands_call_word(int call);
  * only at `full`; the first is what `safe` refuses and `approve` asks the person about.
  * The levels, each a ceiling on risk:
  *   readonly  read;   safe  read + write;   approve  danger asks the person (lord-server's own prompt; anything but a
- *   yes is a no);   full  everything the levels govern, without asking, and the person-only surfaces without a lent
- *   window. Out at every level: password fields and protected windows, the system band (permission, password and
+ *   yes is a no);   full  everything the levels govern, without asking (but for one yes to each Android app), and the
+ *   person-only surfaces without a lent window. Out at every level: password fields and protected windows, the system band (permission, password and
  *   authentication prompts, the lock screen, Hands' own prompt and banner), handsDeny 'never' (Settings → AI → Hands,
  *   the Passwords app, the permission sheets), the clipboard while it holds a secret. */
 enum { HANDS_R_NONE = 0, HANDS_R_READ, HANDS_R_WRITE, HANDS_R_DANGER };
@@ -217,10 +217,10 @@ void hands_qa_level(int level, int ask, int wait_ms);
 /* the person's answer to an approval prompt (lord.hands.approve, refused natively to an agent's input like resume): 0, or
  * -1 no such approval waiting */
 int  hands_approve_answer(int id, int allow);
-/* ---- an agent in an Android app at `approve` (handsdroid.h; docs/HANDS.md "Android apps") ----
- * Any input to an Android window is danger. `readonly` and `safe` refuse it, `full` allows it; at `approve` it needs, in
- * this order: the person's switch for that kind of agent (part of the grant, confirmed with their password), their yes to
- * that app (LordOS's own prompt, once per window or "always"), and, while "Ask before each click" is on or the app runs
+/* ---- an agent in an Android app (handsdroid.h; docs/HANDS.md "Android apps") ----
+ * Any input to an Android window is danger. `readonly` and `safe` refuse it; at `approve` and at `full` it needs, in this
+ * order: the person's switch for that kind of agent (part of the grant, confirmed with their password) and their yes to
+ * that app (LordOS's own prompt, once per window or "always"). After it `full` asks for no action; `approve` also needs, while "Ask before each click" is on or the app runs
  * commands or installs apps, their yes to each click, drag, key and text (scrolling and hovering don't ask). Android's own
  * screens (hdr_class HDR_PERSON) are the person's at every level. Alma keeps her own rule: a card for each action. */
 typedef struct { int kind, ask; char pkg[HDR_PKG_MAX + 1]; } HandsDroidAlways;

@@ -100,6 +100,8 @@
   "approve.appTitle": "{client}, {app} uygulamasını kullansın mı?",
   "approve.appWhat": "Bu uygulamada tıklayabilir, kaydırabilir ve yazabilir. LordOS oradaki bir düğmenin ne yaptığını göremez: ileti gönderebilir, bir şey satın alabilir veya silebilir ya da Android'in kendi sorularını yanıtlayabilir.",
   "approve.appCode": "Bu uygulama komut çalıştırır veya uygulama yükler; bu yüzden her işlem yine de sorulur.",
+  "approve.appRuns": "Bu uygulama komut çalıştırır veya uygulama yükler.",
+  "approve.appFull": "“{level}” düzeyinde, bu uygulamaya izin verdikten sonra LordOS içindeki her işlemden önce sormaz.",
   "approve.appPart": "İlk yapmak istediği şey burada bütünüyle gösterilemiyor, bu yüzden şimdi yapılmayacak.",
   "approve.appAsk": "Her tıklama, tuş ve metinden önce sor",
   "approve.appNo": "Şimdi değil",

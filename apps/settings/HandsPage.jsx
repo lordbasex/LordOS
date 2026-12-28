@@ -203,19 +203,21 @@ function HandsAndroid({ g, agent }) {
   const { persist, shown } = g;
   if (!persist.lockable) return null;
   const apps = persist.androidApps.filter((a) => a.agent === agent);
+  // at `full` an app asks once and its actions don't; at any other level the sentence is about `approve`
+  const full = shown.levels[agent] === 'full';
   // an Android image that doesn't say which app draws each layer: no agent can act there, so it isn't offered. One left
   // on, or apps kept from another image, can still be taken back
   if (!persist.androidTold && !persist.android[agent] && !shown.android[agent] && !apps.length) return null;
   return (
     <Section title={tr('hands.settings.androidTitle')}>
-      <SettingRow label={tr('hands.settings.android')} hint={tr('hands.settings.androidHint', { level: tr('hands.level.approve') })}>
+      <SettingRow label={tr('hands.settings.android')} hint={tr('hands.settings.androidHint', { level: tr(full ? 'hands.level.full' : 'hands.level.approve') })}>
         <Toggle on={shown.android[agent]} onChange={(v) => g.setAndroid(agent, v)} />
       </SettingRow>
       {apps.length ? <Text style={{ paddingTop: 10, fontSize: typeScale.caption, fontWeight: 600, color: t.textDim, textAlign: 'start' }}>{tr('hands.settings.androidApps')}</Text> : null}
       {apps.map((a) => {
         const name = androidLabel(a.pkg);
         return (
-          <SettingRow key={a.pkg} label={name ? `${name} · ${a.pkg}` : a.pkg} hint={tr(a.ask ? 'hands.settings.androidAsks' : 'hands.settings.androidFree')}>
+          <SettingRow key={a.pkg} label={name ? `${name} · ${a.pkg}` : a.pkg} hint={tr(a.ask && !full ? 'hands.settings.androidAsks' : 'hands.settings.androidFree')}>
             <Button small label={tr('settings.ai.remove')} onClick={() => forgetHandsAndroid(agent, a.pkg)} />
           </SettingRow>
         );

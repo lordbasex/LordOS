@@ -98,6 +98,8 @@
   "approve.appTitle": "Izinkan {client} menggunakan {app}?",
   "approve.appWhat": "Ia dapat mengeklik, menggulir, dan mengetik di aplikasi ini. LordOS tidak dapat melihat fungsi sebuah tombol di sana: ia bisa mengirim pesan, membeli atau menghapus sesuatu, atau menjawab pertanyaan dari Android sendiri.",
   "approve.appCode": "Aplikasi ini menjalankan perintah atau memasang aplikasi, jadi setiap tindakan tetap ditanyakan.",
+  "approve.appRuns": "Aplikasi ini menjalankan perintah atau memasang aplikasi.",
+  "approve.appFull": "Pada “{level}”, setelah Anda mengizinkan aplikasi ini, LordOS tidak bertanya sebelum setiap tindakan di dalamnya.",
   "approve.appPart": "Yang ingin dilakukannya pertama kali tidak dapat ditampilkan utuh di sini, jadi tidak akan dijalankan sekarang.",
   "approve.appAsk": "Tanyakan sebelum setiap klik, tombol, dan teks",
   "approve.appNo": "Jangan sekarang",

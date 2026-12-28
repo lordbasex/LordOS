@@ -493,7 +493,7 @@ start). `computer` is `write`; at `readonly` its read-only form is offered (scre
 | `readonly` | yes | refused (`policy`) | refused (`policy`) |
 | `safe` | yes | yes | refused (`policy`) |
 | `approve` | yes | yes | LordOS asks the person; anything but a yes is a no (`approval`) |
-| `full` | yes | yes | yes, without asking |
+| `full` | yes | yes | yes, without asking (an Android app: one yes for each, "Android apps" below) |
 
 - **The ceiling is the person's**, per kind of agent (Claude Code, Alma, other programs), each on its own page of
   Settings → Artificial intelligence → Hands. Every ceiling starts at `approve`, which is what an agent could do before levels, less one thing:
@@ -694,9 +694,9 @@ Linux app's window. LordOS has no tree of an Android app, so it can't know what 
 | Level | An input (click, scroll, hover, drag, keys, text) in an Android app |
 |---|---|
 | `readonly`, `safe` | refused, `policy` |
-| `approve`, "Use Android apps" off (as it starts) | refused, `android-not-allowed` (kind `policy`) |
+| `approve`, `full`, "Use Android apps" off (as it starts) | refused, `android-not-allowed` (kind `policy`) |
 | `approve`, on | the first one asks for the app; then the person's answer decides, below |
-| `full` | goes, without asking |
+| `full`, on | the first one asks for the app; after the person's yes nothing in it is asked for |
 | `safe`, `approve`, `full`, and another app's screen is drawn in the window | refused, `android-other-screen` (kind `person-only`) |
 | `safe`, `approve`, `full`, and the image doesn't say which app draws what, or doesn't keep an agent's input to it | refused, `android-unverified` (kind `policy`) |
 
@@ -727,14 +727,19 @@ which app draws each layer, nor keep an agent's input to one app. The rest of th
   that window and connection for ten minutes. *While it's open*: that window, that package, that connection. *Always for
   this app*: that package for that kind of agent, kept in the grant file (24 at most), listed in Settings with Remove. The
   answer also lets the action shown go, once, unless it could not be shown whole.
-- **"Ask before each click, key and text"** is ticked at first: then each click, drag, key or text asks for itself, with the
+- **At `full` that is the only question.** The same prompt, the same three answers, once for each app (or window). After the yes no
+  action in it is asked for, not in an app that runs commands or installs apps either, and what only `approve` refuses (below) goes.
+  The prompt says so, and has no "Ask before each click" to tick: the app is kept as one that asks, for the day the level is lowered.
+  A middle click, a shortcut, a paste or a long text can be what comes first: the app is asked for, and that action, which the prompt can't
+  show, isn't run by the yes; the agent sends it again.
+- **"Ask before each click, key and text"** (at `approve`) is ticked at first: then each click, drag, key or text asks for itself, with the
   picture or the text. A scroll and a hover don't. Unticked, they go without a question.
-- **Apps that run commands** (Termux and others) **or install apps** (stores, file managers) ask for each action whatever was
+- **Apps that run commands** (Termux and others) **or install apps** (stores, file managers) ask, at `approve`, for each action whatever was
   answered (`hdr_class`, a closed list of packages: one that is not on it counts as any app).
 - **Refused at every level, `full` too** (`person-only`): Android's own Settings, its permission, install, share, credential
   and lock screens, its phone and system UI, Google's and microG's services, when the **window's own package** is one of
   them; any Android window with no package; and a drag that starts or ends outside the app's window.
-- **At `approve` also refused:** a window that is not in front (`android-behind`), a middle click, `set_value`, any key
+- **At `approve` also refused:** a window that is not in front (`android-behind`; at `full` too until the app has its yes), a middle click, `set_value`, any key
   outside the approval's closed list (Alt, Super, function keys), and Ctrl+V while each action is asked about (the prompt can't
   show the clipboard). A clipboard that holds a secret is never pasted.
 - **Nothing reaches the app by a side way.** An agent's click in LordOS's own panels (the emoji picker, the clipboard's
@@ -759,7 +764,7 @@ which app draws each layer, nor keep an agent's input to one app. The rest of th
   itself), a colour that changes by less than a tenth, a change outside a click's band,
   a change after the action's first press or key (the text itself changes the window), and what Android already changed but
   has not drawn yet: its app and LordOS are two programs, and a press reaches the app some milliseconds after the picture.
-  Under a yes that doesn't ask for each click there is no picture to compare.
+  Under a yes that doesn't ask for each click, and at `full` after the first action, there is no picture to compare.
 - **It ends** when the window closes, the agent leaves, Stop, the panic key, a lock, Hands off, sign-out, or the switch changes.
   Only "Always" survives, and only while the switch is on.
 - **The trail** names the package, carries the flag `android`, `approval: "app"` where an earlier yes was enough, and has a

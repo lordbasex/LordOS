@@ -100,6 +100,8 @@
   "approve.appTitle": "Hayaan ang {client} na gamitin ang {app}?",
   "approve.appWhat": "Maaari itong mag-click, mag-scroll, at mag-type sa app na ito. Hindi nakikita ng LordOS kung ano ang ginagawa ng isang button doon: maaari itong magpadala ng mga mensahe, bumili o mag-delete ng mga bagay, o sumagot sa mga tanong ng mismong Android.",
   "approve.appCode": "Nagpapatakbo ng mga command o nag-i-install ng mga app ang app na ito, kaya itinatanong pa rin ang bawat aksyon.",
+  "approve.appRuns": "Nagpapatakbo ng mga command o nag-i-install ng mga app ang app na ito.",
+  "approve.appFull": "Sa “{level}”, kapag pinayagan mo na ang app na ito, hindi na nagtatanong ang LordOS bago ang bawat aksyon dito.",
   "approve.appPart": "Hindi maipapakita nang buo rito ang gusto nitong gawin muna, kaya hindi ito tatakbo ngayon.",
   "approve.appAsk": "Magtanong bago ang bawat click, key, at text",
   "approve.appNo": "Hindi ngayon",

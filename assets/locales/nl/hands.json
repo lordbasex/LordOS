@@ -100,6 +100,8 @@
   "approve.appTitle": "{client} toestaan {app} te gebruiken?",
   "approve.appWhat": "Het zou in deze app kunnen klikken, scrollen en typen. LordOS kan niet zien wat een knop daar doet: het zou berichten kunnen sturen, dingen kunnen kopen of verwijderen, of vragen van Android zelf kunnen beantwoorden.",
   "approve.appCode": "Deze app voert opdrachten uit of installeert apps, dus elke actie wordt hoe dan ook gevraagd.",
+  "approve.appRuns": "Deze app voert opdrachten uit of installeert apps.",
+  "approve.appFull": "Bij ‘{level}’ vraagt LordOS niet meer vóór elke actie in deze app zodra je de app toestaat.",
   "approve.appPart": "Wat het eerst wil doen, kan hier niet volledig worden getoond en wordt nu dus niet uitgevoerd.",
   "approve.appAsk": "Vragen vóór elke klik, toets en tekst",
   "approve.appNo": "Niet nu",

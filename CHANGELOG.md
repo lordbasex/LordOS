@@ -119,13 +119,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     with a terminal included, and Hands doesn't ask, stop or log that. The switch says so.
   - **Turning it off** ends the connections and every program adb left running in Android, then checks. If something couldn't be ended, it
     says so. What was installed or changed stays.
-- **Hands: Android apps, one by one, at the level "Ask me".** Settings → Artificial intelligence → Hands has a new switch for Claude Code and
+- **Hands: Android apps, one by one, at "Ask me" and at "Full control".** Settings → Artificial intelligence → Hands has a new switch for Claude Code and
   another for other programs, "Use Android apps", off at first and changed with the password. With it on, the first time an agent
   acts in an Android app LordOS asks: "Let Claude Code use WhatsApp?", with a picture of the window and a ring where the click lands: Not now, While it's open, or Always for this app.
-  - Each click, key and text then asks for itself, unless the person unticks that. Apps that run commands or install apps always ask.
+  - At "Ask me", each click, key and text then asks for itself, unless the person unticks that. Apps that run commands or install apps always ask.
+  - At "Full control" the agent asks once for each app, with the same three answers. After the yes it asks for nothing in that app.
   - A yes is for what the person saw: if the window changed before the click (a chat list that sorted itself again), nothing is pressed and the agent has to ask again.
   - **Stricter than before:** at "Ask me", clicks, scrolls and hovers in an Android window used to go without a question; now they need the
-    switch and the person's yes. At the level below they are refused. Full control goes without asking, as before.
+    switch and the person's yes. At the level below they are refused. "Full control" went without the switch and without a question: now it needs the switch, and a yes for each app.
   - At every level, also full control, an agent can no longer act in a window of Android's own Settings, permission, install or system screens, or
     drag into or out of an Android window.
   - LordOS can't see inside an Android app: password fields and secure screens are not told apart (docs/HANDS.md "Android apps").

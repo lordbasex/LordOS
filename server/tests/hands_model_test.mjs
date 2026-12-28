@@ -377,7 +377,8 @@ yes('the prompt says a program of the account asked', /program running on your a
     eq('prompt: the Android switch says whose', confirmLines(g, { ...v, android: { claude: false, other: true } }), [{ kind: 'android', agent: 'claude', on: false }, { kind: 'android', agent: 'other', on: true }]);
     eq('prompt: turned on together with Hands, it is said too', confirmLines({ on: false }, v).slice(-1), [{ kind: 'android', agent: 'claude', on: true }]);
     const q = { id: 3, what: 'app', pkg: 'com.whatsapp', always: true, class: 'app', whole: true, call: 'pointer', action: 'left_click', picture: 4 };
-    eq('android prompt: the app', androidAsk(q), { ask: 'app', pkg: 'com.whatsapp', always: true, code: false, whole: true, what: 'click', picture: 4 });
+    eq('android prompt: the app', androidAsk(q), { ask: 'app', pkg: 'com.whatsapp', always: true, each: true, code: false, whole: true, what: 'click', picture: 4 });
+    yes('android prompt: at full no action is asked for after it', androidAsk({ ...q, each: false }).each === false && androidAsk({ ...q, each: 0 }).each === true);
     eq('android prompt: each kind of action', ['right_click', 'left_click_drag', 'hover', 'double_click'].map((action) => androidAsk({ ...q, action }).what), ['right', 'drag', '', 'click']);
     yes('android prompt: text, a scroll, a command line', androidAsk({ ...q, call: 'type' }).what === 'type' && androidAsk({ ...q, call: 'scroll' }).what === '' && androidAsk({ ...q, class: 'code' }).code && androidAsk({ ...q, class: 'install' }).code);
     yes('android prompt: not one of these', androidAsk(null) === null && androidAsk({ ...q, what: '' }) === null && androidAsk({ ...q, pkg: '' }) === null && androidAsk({ ...q, pkg: 'x y.z' }) === null && androidAsk({ id: 1, text: 'ls' }) === null);

@@ -100,6 +100,8 @@
   "approve.appTitle": "Vols permetre que {client} faci servir {app}?",
   "approve.appWhat": "Podria fer clic, desplaçar-se i escriure en aquesta aplicació. LordOS no pot veure què hi fa un botó: podria enviar missatges, comprar o suprimir coses, o respondre preguntes del mateix Android.",
   "approve.appCode": "Aquesta aplicació executa ordres o instal·la aplicacions, de manera que cada acció es pregunta igualment.",
+  "approve.appRuns": "Aquesta aplicació executa ordres o instal·la aplicacions.",
+  "approve.appFull": "A «{level}», un cop permetis aquesta aplicació, LordOS no pregunta abans de cada acció que s'hi faci.",
   "approve.appPart": "El que vol fer primer no es pot mostrar sencer aquí, de manera que ara no es farà.",
   "approve.appAsk": "Pregunta abans de cada clic, tecla i text",
   "approve.appNo": "Ara no",

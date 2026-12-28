@@ -100,6 +100,8 @@
   "approve.appTitle": "{client} die Nutzung von {app} erlauben?",
   "approve.appWhat": "Er könnte in dieser App klicken, scrollen und tippen. LordOS sieht nicht, was eine Schaltfläche dort tut: Er könnte Nachrichten senden, etwas kaufen oder löschen oder Fragen von Android selbst beantworten.",
   "approve.appCode": "Diese App führt Befehle aus oder installiert Apps, daher wird ohnehin vor jeder Aktion gefragt.",
+  "approve.appRuns": "Diese App führt Befehle aus oder installiert Apps.",
+  "approve.appFull": "Bei „{level}“ fragt LordOS nicht mehr vor jeder Aktion in dieser App, sobald du sie erlaubst.",
   "approve.appPart": "Was er zuerst tun möchte, kann hier nicht ganz gezeigt werden und wird deshalb jetzt nicht ausgeführt.",
   "approve.appAsk": "Vor jedem Klick, jeder Taste und jedem Text fragen",
   "approve.appNo": "Nicht jetzt",

@@ -100,6 +100,8 @@
   "approve.appTitle": "Engedélyezed, hogy {client} használja ezt: {app}?",
   "approve.appWhat": "Kattinthat, görgethet és gépelhet ebben az alkalmazásban. A LordOS nem látja, mit tesz ott egy gomb: üzeneteket küldhet, vásárolhat vagy törölhet, vagy válaszolhat az Android saját kérdéseire.",
   "approve.appCode": "Ez az alkalmazás parancsokat futtat vagy alkalmazásokat telepít, ezért minden műveletnél mindenképp kérdés jön.",
+  "approve.appRuns": "Ez az alkalmazás parancsokat futtat vagy alkalmazásokat telepít.",
+  "approve.appFull": "„{level}” szinten, miután engedélyezted ezt az alkalmazást, a LordOS nem kérdez benne minden művelet előtt.",
   "approve.appPart": "Amit először tenni szeretne, itt nem mutatható meg teljes egészében, ezért most nem fut le.",
   "approve.appAsk": "Kérdezzen minden kattintás, billentyű és szöveg előtt",
   "approve.appNo": "Most nem",

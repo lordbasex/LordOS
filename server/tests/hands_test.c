@@ -5607,11 +5607,10 @@ static void droid(void) {
         hands_answer(":a.1", 1);
         int b0 = buttons, t0 = typed, k0 = keys;
         for (size_t i = 0; i < sizeof all / sizeof all[0]; i++) {
-            if (lv[l] == HANDS_L_FULL) CHECK(goes(":a.1", all[i]), "full: input %zu goes, as before", i);
-            else CHECK(refused_with(":a.1", all[i], lv[l] == HANDS_L_APPROVE ? HANDS_WHY_DROID_APP : HANDS_WHY_POLICY), "%s, the switch off: input %zu refused", hands_level_word(lv[l]), i);
+            CHECK(refused_with(":a.1", all[i], lv[l] >= HANDS_L_APPROVE ? HANDS_WHY_DROID_APP : HANDS_WHY_POLICY), "%s, the switch off: input %zu refused", hands_level_word(lv[l]), i);
         }
-        if (lv[l] != HANDS_L_FULL) CHECK(buttons == b0 && typed == t0 && keys == k0 && !ap_id(), "and nothing was delivered or asked");
-        else CHECK(strstr(rec_last, "\"flags\":[\"android\"]") && strstr(rec_last, "\"app\":\"" WA "\""), "its record names the app: %s", rec_last);
+        CHECK(buttons == b0 && typed == t0 && keys == k0 && !ap_id(), "and nothing was delivered or asked");
+        CHECK(lv[l] == HANDS_L_READONLY || (strstr(rec_last, "\"flags\":[\"android\"]") && strstr(rec_last, "\"app\":\"" WA "\"")), "its record names the app: %s", rec_last);
         /* another app's screen drawn in the allowed app's window (a permission question, the installer), or an image that
          * doesn't say whose the layers are: refused at every level, never asked about */
         for (int own = -1; own <= 0; own++) {
@@ -5636,7 +5635,7 @@ static void droid(void) {
     hands_answer(":a.2", 1);
     int b0 = buttons, dn = done_n;
     CHECK(waits_for(":a.2", &cl) && buttons == b0, "the first click waits for the person");
-    CHECK(st_has("\"what\":\"app\",\"pkg\":\"" WA "\"") && st_has("\"class\":\"app\"") && st_has("\"terminal\":false") && !st_has("\"picture\":0"), "the prompt has the verified package and a picture");
+    CHECK(st_has("\"what\":\"app\",\"pkg\":\"" WA "\"") && st_has("\"each\":true") && st_has("\"class\":\"app\"") && st_has("\"terminal\":false") && !st_has("\"picture\":0"), "the prompt has the verified package and a picture");
     { int w = 0, h = 0; const uint8_t *p = hands_approve_picture(&w, &h, NULL); int lit = 0; for (int i = 0; p && i < w * h * 3; i++) lit += p[i] == 0xff;
       CHECK(p && w == 100 && lit > 20 && pic_node == 700, "the picture is that window's, with a ring where the click lands (%d)", lit); }
     int id = ap_id();
@@ -5962,6 +5961,92 @@ static void droid(void) {
     b0 = buttons;
     hands_person_input();
     CHECK(done_rc == HANDS_E_ACTIVE && buttons == b0, "the person moved: it stops");
+
+    /* (2026-12-28) level full: one yes for each app too; after it no action is asked for */
+    droid_fresh(HANDS_L_FULL);
+    hands_droid_set(1, 1, NULL, 0);
+    hello_kind(":a.5", "Someone", "/usr/bin/lordos-mcp");
+    hands_answer(":a.5", 1);
+    sc.amount = 2;
+    b0 = buttons; t0 = typed;
+    int k0 = keys;
+    for (size_t i = 0; i < sizeof all / sizeof all[0]; i++) {
+        CHECK(waits_for(":a.5", all[i]) && st_has("\"what\":\"app\",\"pkg\":\"" WA "\"") && st_has("\"each\":false") && st_has("\"always\":true") && st_has("\"whole\":true"), "full: input %zu asks for the app first", i);
+        CHECK(buttons == b0 && typed == t0 && keys == k0, "and nothing goes before the answer");
+        CHECK(hands_approve_answer(ap_id(), 1) == -1 && !hands_approve_app(ap_id(), HANDS_DA_NO, 0) && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL, "Not now: refused");
+        CHECK(refused_with(":a.5", all[i], HANDS_WHY_DROID_APP) && !ap_id(), "and not asked again at once");
+        hands_droid_set(0, 0, NULL, 0); hands_droid_set(1, 1, NULL, 0);
+    }
+    /* what the prompt can't show asks for the app as well, and that yes doesn't run it */
+    HandsReq *hidden[] = { &pv, &md, &sup, &ml };
+    for (int i = 0; i < 4; i++) {
+        CHECK(waits_for(":a.5", hidden[i]) && st_has("\"what\":\"app\"") && st_has("\"whole\":false") && !hands_approve_app(ap_id(), HANDS_DA_OPEN, 0), "full: action %d that can't be shown asks for the app", i);
+        dn = done_n;
+        run_yes();
+        CHECK(done_n == dn + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_POLICY && buttons == b0 && typed == t0 && keys == k0, "and isn't run by that yes");
+        CHECK(goes(":a.5", hidden[i]) && !ap_id(), "sent again it goes");
+        b0 = buttons; t0 = typed; k0 = keys;
+        hands_droid_set(0, 0, NULL, 0); hands_droid_set(1, 1, NULL, 0);
+    }
+    /* the yes: the action shown goes once, and then none asks, a click behind another window neither */
+    CHECK(waits_for(":a.5", &cl) && !hands_approve_app(ap_id(), HANDS_DA_OPEN, 0), "While it's open");
+    b0 = buttons;
+    run_yes();
+    CHECK(done_rc == HANDS_OK && buttons == b0 + 2 && strstr(rec_last, "\"approval\":\"yes\""), "the click goes, once: %s", rec_last);
+    CHECK(st_has("\"pkg\":\"" WA "\",\"ask\":true"), "kept as asking, for when the level is lowered");
+    for (size_t i = 0; i < sizeof all / sizeof all[0]; i++) CHECK(goes(":a.5", all[i]) && !ap_id(), "full, the app allowed: input %zu goes unasked", i);
+    CHECK(strstr(rec_last, "\"approval\":\"app\"") && strstr(rec_last, "\"flags\":[\"android\"]") && strstr(rec_last, "\"app\":\"" WA "\""), "its record says the app was allowed: %s", rec_last);
+    CHECK(goes(":a.5", &pv) && goes(":a.5", &md) && goes(":a.5", &sup) && goes(":a.5", &ml), "a paste, a middle click, a shortcut and long text too");
+    droid_kb = 0;
+    CHECK(goes(":a.5", &cl), "and a click on its window behind another");
+    droid_kb = 5;
+    /* what no level allows stays refused after the yes */
+    CHECK(refused_with(":a.5", &dout, HANDS_WHY_MARK_WINDOW) && refused_with(":a.5", &din, HANDS_WHY_MARK_WINDOW), "a drag out of it or into it");
+    clip_secret = 1;
+    CHECK(refused_with(":a.5", &pv, HANDS_WHY_SENSITIVE_CLIP), "a paste of a secret");
+    clip_secret = 0;
+    droids[0].own = -1;
+    CHECK(refused_with(":a.5", &cl, HANDS_WHY_DROID_OVER), "another app's screen in it");
+    droids[0].own = 0;
+    CHECK(refused_with(":a.5", &cl, HANDS_WHY_DROID_BLIND), "an image that doesn't tell");
+    droids[0].own = 1;
+    droid_busy_on = 1;
+    CHECK(refused_with(":a.5", &cl, HANDS_WHY_NEVER) && !ap_id(), "while Android has the camera");
+    droid_busy_on = 0;
+    /* the level lowered: each action asks again, and Settings can't have kept a "don't ask" from here */
+    hands_levels(HANDS_L_APPROVE, HANDS_L_APPROVE, 0);
+    CHECK(waits_for(":a.5", &cl) && st_has("\"what\":\"act\"") && !hands_approve_answer(ap_id(), 0), "at approve each action asks");
+    hands_levels(HANDS_L_FULL, HANDS_L_FULL, 0);
+    /* another app, another window of this one and another connection are other questions */
+    droid_win_set(0, "org.other.app", 51, 100, 100, 400, 200); droid_kb = 51;
+    CHECK(waits_for(":a.5", &cl) && st_has("\"pkg\":\"org.other.app\"") && !hands_approve_app(ap_id(), HANDS_DA_NO, 0), "another app asks");
+    droid_win_set(0, WA, 52, 100, 100, 400, 200); droid_kb = 52;
+    CHECK(waits_for(":a.5", &cl) && !hands_approve_app(ap_id(), HANDS_DA_ALWAYS, 0), "another window of it asks");
+    run_yes();
+    CHECK(always_ask == 1 && !strcmp(always_pkg, WA), "Always is kept, as asking");
+    droid_win_set(0, WA, 53, 100, 100, 400, 200); droid_kb = 53;
+    CHECK(goes(":a.5", &cl) && goes(":a.5", &ty) && !ap_id(), "and holds for its next window");
+    hands_droid_set(1, 1, NULL, 0);
+    /* a command line: the app is asked for, its actions aren't */
+    droid_win_set(0, "com.termux", 54, 100, 100, 400, 200); droid_kb = 54;
+    CHECK(waits_for(":a.5", &ty) && st_has("\"class\":\"code\"") && st_has("\"what\":\"app\"") && !hands_approve_app(ap_id(), HANDS_DA_OPEN, 1), "Termux asks for the app");
+    run_yes();
+    CHECK(done_rc == HANDS_OK && goes(":a.5", &ty) && goes(":a.5", &cl) && !ap_id(), "then nothing asks");
+    /* the window changed between the question and the yes: nothing goes */
+    droid_win_set(0, WA, 55, 100, 100, 400, 200); droid_kb = 55;
+    CHECK(waits_for(":a.5", &cl) && !hands_approve_app(ap_id(), HANDS_DA_OPEN, 0), "asked");
+    snprintf(droids[0].pkg, sizeof droids[0].pkg, "org.other.app");
+    b0 = buttons;
+    run_yes();
+    CHECK(buttons == b0 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_DROID_CHANGED, "another app in that window: refused");
+    droid_win_set(0, WA, 56, 100, 100, 400, 200); droid_kb = 56;
+    pic_fail = 1;
+    CHECK(refused_with(":a.5", &cl, HANDS_WHY_APPROVAL) && !ap_id(), "no picture: the app isn't asked about");
+    pic_fail = 0;
+    CHECK(waits_for(":a.5", &cl) && !hands_approve_app(ap_id(), HANDS_DA_OPEN, 0), "asked");
+    run_yes();
+    hands_droid_set(0, 0, NULL, 0);
+    CHECK(refused_with(":a.5", &cl, HANDS_WHY_DROID_APP) && !ap_id(), "the switch turned off: refused at full too");
     /* never from an agent's own input */
     CHECK(hands_native_guard("hands.approveApp") == HANDS_G_REFUSE && hands_native_guard("hands.androidForget") == HANDS_G_REFUSE && hands_native_guard("hands.confirm") == HANDS_G_REFUSE, "no agent answers for the person");
     hands_droid_set(0, 0, NULL, 0);

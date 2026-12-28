@@ -2039,6 +2039,7 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "hands-app-names-scene (apps/*: every control of an app's main window has a name; never Camera, Studio, Recorder or a person-only app)" node tests/menubar_test.mjs hands_app_names_scene.mjs
         run "hands-editors-scene (apps/notes/NoteEditor.jsx, apps/editor/EditorView.jsx, apps/mail/BodyEditor.jsx, RichEditor.jsx: textarea, value, set_value, Undo)" node tests/menubar_test.mjs hands_editors_scene.mjs
+        run "hands-android-ask-scene (sdk/hands.jsx HandsApprove: the prompt for an Android app at approve and at full)" node tests/menubar_test.mjs hands_android_ask_scene.mjs
     else skip "hands-app-names-scene" "node and the repository's node_modules (npm install)"; fi
     # Hands' "pass the turn" (Handoff): the banner's Your turn card, handsDeny, the agent's words cut, Done and Stop
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then

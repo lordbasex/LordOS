@@ -100,6 +100,8 @@
   "approve.appTitle": "Let {client} use {app}?",
   "approve.appWhat": "It could click, scroll and type in this app. LordOS can't see what a button there does: it could send messages, buy or delete things, or answer Android's own questions.",
   "approve.appCode": "This app runs commands or installs apps, so each action is asked about anyway.",
+  "approve.appRuns": "This app runs commands or installs apps.",
+  "approve.appFull": "At “{level}”, once you allow this app, LordOS doesn't ask before each action in it.",
   "approve.appPart": "What it wants to do first can't be shown here whole, so it won't run now.",
   "approve.appAsk": "Ask before each click, key and text",
   "approve.appNo": "Not now",

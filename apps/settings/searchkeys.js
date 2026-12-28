@@ -35,9 +35,9 @@ export const SECTION_KEYS = {
 };
 // the same for each of Hands' pages (Settings → Artificial intelligence → Hands): a search opens the page that has the row
 export const HANDS_KEYS = {
-  claude: ["hands.banner.stop","hands.level.approve","hands.prompt.unknownProgram","hands.settings.android","hands.settings.androidApps","hands.settings.androidTitle","hands.settings.clients","hands.settings.howTitle","hands.settings.levelsTitle","hands.settings.noClients"],
+  claude: ["hands.banner.stop","hands.prompt.unknownProgram","hands.settings.android","hands.settings.androidApps","hands.settings.androidTitle","hands.settings.clients","hands.settings.howTitle","hands.settings.levelsTitle","hands.settings.noClients"],
   alma: ["hands.level.approve","hands.settings.almaOpen","hands.settings.almaRecommended","hands.settings.almaUse","hands.settings.levelsTitle"],
-  other: ["hands.banner.stop","hands.level.approve","hands.prompt.unknownProgram","hands.settings.android","hands.settings.androidApps","hands.settings.androidTitle","hands.settings.clients","hands.settings.levelsTitle","hands.settings.noClients"],
+  other: ["hands.banner.stop","hands.prompt.unknownProgram","hands.settings.android","hands.settings.androidApps","hands.settings.androidTitle","hands.settings.clients","hands.settings.levelsTitle","hands.settings.noClients"],
   installed: ["hands.settings.agentAlma","hands.skills.colAction","hands.skills.colHow","hands.skills.colType","hands.skills.colWho","hands.skills.export","hands.skills.exportJson","hands.skills.fromLordos","hands.skills.hide","hands.skills.none","hands.skills.read","hands.skills.view","hands.skills.ways","hands.skills.write"],
   available: ["hands.skills.more","hands.skills.without"],
   settings: ["cleaner.prefs.off","hands.settings.allowAll","hands.settings.allowTitle","hands.settings.auditInputs","hands.settings.can","hands.settings.motionHuman","hands.settings.motionMachine","hands.settings.motionTitle","hands.settings.never","hands.settings.toggle"],

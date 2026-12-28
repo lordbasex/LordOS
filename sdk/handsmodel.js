@@ -787,14 +787,15 @@ export function bannerSize(status, { wish = null, peek = false, turn = false, gr
   return st.idle === true ? 'pill' : 'full';
 }
 // The approval that waits (status().approve) as the Android prompt shows it, or null when it isn't one: { ask: 'app' |
-// 'act', pkg, always (may be kept for good), code (runs commands or installs apps: each action asks anyway), whole (what
+// 'act', pkg, always (may be kept for good), each (after a yes each action is asked for, unless they say otherwise; false
+// at `full`, where none is), code (runs commands or installs apps: each action asks anyway, not at `full`), whole (what
 // it wants now can be shown, so a yes runs it), what: 'click' | 'right' | 'drag' | 'type' | '' (said above the picture
 // or the text), picture }. The package is lord-server's, verified; a name an app gives itself is only shown beside it.
 export function androidAsk(q) {
   if (!q || typeof q !== 'object' || (q.what !== 'app' && q.what !== 'act') || !ANDROID_PKG.test(q.pkg)) return null;
   const what = q.call === 'type' || q.call === 'key' ? 'type' : q.call !== 'pointer' ? ''
     : q.action === 'right_click' ? 'right' : q.action === 'left_click_drag' ? 'drag' : q.action === 'hover' ? '' : 'click';
-  return { ask: q.what, pkg: q.pkg, always: q.always === true, code: q.class === 'code' || q.class === 'install', whole: q.whole === true, what, picture: q.picture > 0 ? q.picture : 0 };
+  return { ask: q.what, pkg: q.pkg, always: q.always === true, each: q.each !== false, code: q.class === 'code' || q.class === 'install', whole: q.whole === true, what, picture: q.picture > 0 ? q.picture : 0 };
 }
 export function shouldServe(status, stopped) {
   const st = status && typeof status === 'object' ? status : {};

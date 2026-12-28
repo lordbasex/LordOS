@@ -972,8 +972,8 @@ export function HandsConfirm() {
         h(PromptBtn, { primary: true, label: t('contacts.ok'), onClick: () => submit() }))));
 }
 
-// Level `approve` and an Android app (docs/HANDS.md "Android apps"): the first time, the app ("Let <agent> use <app>?");
-// then each click, key and text, unless the person turned that off. What a button there does LordOS can't know, and says
+// Levels `approve` and `full` and an Android app (docs/HANDS.md "Android apps"): the first time, the app ("Let <agent>
+// use <app>?"); then, at `approve`, each click, key and text, unless the person turned that off. What a button there does LordOS can't know, and says
 // so. The picture is lord-server's own of that window, with a ring where the click lands; the package is the verified one.
 const PIC_W = 420, PIC_H = 300;
 function AndroidApprove({ q, a, who }) {
@@ -993,19 +993,20 @@ function AndroidApprove({ q, a, who }) {
   const first = a.ask === 'app';
   const times = typeof q.repeat === 'number' && q.repeat > 1 ? ` ×${Math.floor(q.repeat)}` : '';
   const line = { fontSize: 12, color: 'rgba(235,235,245,0.8)', textAlign: 'start', lineHeight: 1.4 };
-  const each = ask || a.code;
+  const each = ask || a.code || !a.each;       // `full`: no such choice; kept as "ask", for when the level is lowered
   return h(View, { handsDeny: 'never', style: { position: 'absolute', left: m.x, top: m.y, width: m.w, height: m.h, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.35)' } },
     h(View, { style: { marginTop: 40, width: 460, borderRadius: 14, padding: 20, gap: 9, backgroundColor: '#2b2b30', border: '1px solid rgba(255,159,10,0.6)', boxShadow: '0 20px 60px rgba(0,0,0,0.5)' } },
       h(Text, { style: { fontSize: 15, fontWeight: 700, color: '#f5f5f7', textAlign: 'start', lineHeight: 1.35 } }, t(first ? 'hands.approve.appTitle' : 'hands.approve.actTitle', { client: who, app })),
       h(Text, { style: { fontSize: 11, fontFamily: 'monospace', color: 'rgba(235,235,245,0.7)', textAlign: 'start', direction: 'ltr' } }, `▸ ${a.pkg}`),
       first ? h(Text, { style: line }, t('hands.approve.appWhat')) : null,
-      first && a.code ? h(Text, { style: { ...line, color: '#ff9f0a' } }, t('hands.approve.appCode')) : null,
+      first && a.code ? h(Text, { style: { ...line, color: '#ff9f0a' } }, t(a.each ? 'hands.approve.appCode' : 'hands.approve.appRuns')) : null,
+      first && !a.each ? h(Text, { style: line }, t('hands.approve.appFull', { level: t('hands.level.full') })) : null,
       first && !a.whole ? h(Text, { style: line }, t('hands.approve.appPart'))
         : a.what ? h(Text, { style: { ...line, color: '#f5f5f7' } }, t({ click: 'hands.approve.actClick', right: 'hands.approve.actRight', drag: 'hands.approve.actDrag', type: 'hands.approve.actType' }[a.what])) : null,
       a.whole && q.text ? h(View, { style: { borderRadius: 8, padding: 10, backgroundColor: 'rgba(0,0,0,0.35)' } },
         h(Text, { style: { fontSize: 12, fontFamily: 'monospace', color: '#f5f5f7', textAlign: 'start', direction: 'ltr', lineHeight: 1.4 } }, `${String(q.text).slice(0, 200)}${q.enter ? ' ⏎' : ''}${times}`)) : null,
       pic && k ? h(Image, { pixels: pic, accessibilityLabel: app, style: { width: Math.round(pic.width * k), height: Math.round(pic.height * k), alignSelf: 'center', borderRadius: 6 } }) : null,
-      first && !a.code ? h(View, { onClick: () => setAsk((v) => !v), accessibilityRole: 'checkbox', accessibilityLabel: t('hands.approve.appAsk'), accessibilityState: { checked: ask },
+      first && a.each && !a.code ? h(View, { onClick: () => setAsk((v) => !v), accessibilityRole: 'checkbox', accessibilityLabel: t('hands.approve.appAsk'), accessibilityState: { checked: ask },
         style: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 } },
         h(View, { style: { width: 16, height: 16, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: ask ? '#0a84ff' : 'transparent', border: `1.5px solid ${ask ? '#0a84ff' : 'rgba(255,255,255,0.45)'}`, pointerEvents: 'none' } },
           ask ? h(View, { style: { width: 9, height: 5, marginTop: -2, borderLeft: '2px solid #ffffff', borderBottom: '2px solid #ffffff', transform: 'rotate(-45deg)' } }) : null),

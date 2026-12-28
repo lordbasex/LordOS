@@ -98,6 +98,8 @@
   "approve.appTitle": "Benarkan {client} menggunakan {app}?",
   "approve.appWhat": "Ia boleh mengklik, menatal dan menaip dalam aplikasi ini. LordOS tidak dapat melihat fungsi butang di situ: ia boleh menghantar mesej, membeli atau memadam sesuatu, atau menjawab soalan Android sendiri.",
   "approve.appCode": "Aplikasi ini menjalankan arahan atau memasang aplikasi, jadi setiap tindakan tetap ditanya.",
+  "approve.appRuns": "Aplikasi ini menjalankan arahan atau memasang aplikasi.",
+  "approve.appFull": "Pada “{level}”, setelah anda membenarkan aplikasi ini, LordOS tidak bertanya sebelum setiap tindakan di dalamnya.",
   "approve.appPart": "Perkara pertama yang ia mahu lakukan tidak dapat ditunjukkan sepenuhnya di sini, jadi ia tidak akan dijalankan sekarang.",
   "approve.appAsk": "Tanya sebelum setiap klik, kekunci dan teks",
   "approve.appNo": "Bukan sekarang",

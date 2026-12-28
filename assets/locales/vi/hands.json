@@ -98,6 +98,8 @@
   "approve.appTitle": "Cho phép {client} dùng {app}?",
   "approve.appWhat": "Nó có thể nhấp, cuộn và gõ trong ứng dụng này. LordOS không thể thấy một nút ở đó làm gì: nó có thể gửi tin nhắn, mua hoặc xóa thứ gì đó, hoặc trả lời câu hỏi của chính Android.",
   "approve.appCode": "Ứng dụng này chạy lệnh hoặc cài đặt ứng dụng, nên mỗi thao tác vẫn được hỏi.",
+  "approve.appRuns": "Ứng dụng này chạy lệnh hoặc cài đặt ứng dụng.",
+  "approve.appFull": "Ở mức “{level}”, sau khi bạn cho phép ứng dụng này, LordOS không hỏi trước mỗi thao tác trong đó.",
   "approve.appPart": "Việc nó muốn làm đầu tiên không thể hiển thị trọn vẹn ở đây, nên sẽ không được thực hiện lúc này.",
   "approve.appAsk": "Hỏi trước mỗi lần nhấp, phím và văn bản",
   "approve.appNo": "Không phải bây giờ",

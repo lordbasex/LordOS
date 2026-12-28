@@ -1445,7 +1445,7 @@ static int risk_gate(int *why) {
     int risk = hands_risk_of(S.cur_call, S.tr);
     int d = hands_level_decide(S.level, risk);
     S.ask_what = HANDS_ASK_TEXT;
-    if (d == HANDS_D_ASK && S.dr.is && !AL.ctx) return droid_risk(why);
+    if (d != HANDS_D_POLICY && S.dr.is && !AL.ctx) return droid_risk(why);     /* at `full` too: one yes for each app */
     if (d == HANDS_D_ALLOW) return HANDS_OK;
     if (d == HANDS_D_ASK) {
         if (S.approved) return HANDS_OK;
@@ -1731,7 +1731,8 @@ char *hands_status_json(void) {
         jb_s(&b, A.what == HANDS_ASK_APP ? ",\"what\":\"app\",\"pkg\":" : A.what == HANDS_ASK_ACT ? ",\"what\":\"act\",\"pkg\":" : ",\"what\":\"\",\"pkg\":");
         jb_q(&b, A.what ? A.d.pkg : "");
         int cls = A.what ? hdr_class(A.d.pkg) : HDR_APP;
-        snprintf(t, sizeof t, ",\"always\":%s,\"class\":\"%s\",\"whole\":%s,\"picture\":%u", !S.qa && ac->kind != HANDS_K_ALMA ? "true" : "false",
+        /* each: after this yes each action is asked for, unless the person says otherwise (not at `full`) */
+        snprintf(t, sizeof t, ",\"each\":%s,\"always\":%s,\"class\":\"%s\",\"whole\":%s,\"picture\":%u", level_of(ac) == HANDS_L_FULL ? "false" : "true", !S.qa && ac->kind != HANDS_K_ALMA ? "true" : "false",
                  cls == HDR_CODE ? "code" : cls == HDR_INSTALL ? "install" : "app", A.unshown ? "false" : "true", A.pic ? A.picseq : 0u);
         jb_s(&b, t);
         /* a key call pressed more than once: said (×N) */
@@ -2642,8 +2643,9 @@ static int droid_gate(int keys, double x, double y, unsigned tr0, int *why) {
     if (AL.ctx) S.tr = shell_tr;
     return 0;
 }
-/* level `approve` and an Android app: the switch, the app, the action (hands.h) */
+/* levels `approve` and `full` and an Android app: the switch, the app and, at `approve`, the action (hands.h) */
 static int droid_risk(int *why) {
+    int full = S.level == HANDS_L_FULL;
     if (S.qa && !S.qa_ask) { S.approved = 2; return HANDS_OK; }
     *why = HANDS_WHY_DROID_APP;
     if (S.ctx_kind < 0 || S.ctx_kind > HANDS_K_ALMA || (!S.dr_on[S.ctx_kind] && !S.qa)) return HANDS_E_REFUSED;
@@ -2654,14 +2656,18 @@ static int droid_risk(int *why) {
     }
     int ask = 1, ok = droid_allowed(&ask);
     if (ok < 0) { *why = HANDS_WHY_DROID_APP; return HANDS_E_REFUSED; }
-    if (!S.dr.front) { *why = HANDS_WHY_DROID_BEHIND; return HANDS_E_REFUSED; }
+    /* asked about, or compared with what was asked about: only in front. An app allowed at `full` has no such rule */
+    if (!S.dr.front && !(full && ok && S.approved != 1)) { *why = HANDS_WHY_DROID_BEHIND; return HANDS_E_REFUSED; }
     /* and for what the picture showed: looked at again at every gate, the last one right before the press or the first key */
     if (S.approved == 1 && !V.begun && !droid_unchanged(&V)) { *why = HANDS_WHY_DROID_CHANGED; return HANDS_E_REFUSED; }
     *why = 0;
     if (S.approved == 1) return HANDS_OK;
-    /* a middle click pastes what the person can't be shown, and set_value has no control there: never asked */
-    if (S.cur_call == HANDS_C_SETVALUE || (S.cur_call == HANDS_C_POINTER && S.cur_action == HANDS_P_MIDDLE)) { *why = HANDS_WHY_POLICY; return HANDS_E_REFUSED; }
+    /* a middle click pastes what the person can't be shown, and set_value has no control there: never asked (at `full`
+     * a middle click asks for the app, and isn't run by that yes) */
+    int middle = S.cur_call == HANDS_C_POINTER && S.cur_action == HANDS_P_MIDDLE;
+    if (full ? !ok && S.cur_call == HANDS_C_SETVALUE : S.cur_call == HANDS_C_SETVALUE || middle) { *why = HANDS_WHY_POLICY; return HANDS_E_REFUSED; }
     if (!ok) { S.ask_what = HANDS_ASK_APP; return HANDS_E_APPROVE; }
+    if (full) { S.via_app = 1; return HANDS_OK; }       /* after the app's yes this level asks for no action */
     int look = S.cur_call == HANDS_C_SCROLL || (S.cur_call == HANDS_C_POINTER && S.cur_action == HANDS_P_HOVER);
     if (!look && (ask || (S.tr & HANDS_TR_TERMINAL))) { S.ask_what = HANDS_ASK_ACT; return HANDS_E_APPROVE; }
     S.via_app = 1;
@@ -4544,8 +4550,10 @@ static int approve_start(const char *bus, const HandsReq *r) {
     /* Only what the prompt can show whole is asked for: text to type and keys to press (a list of chords that does not
      * fit is never asked for cut). Never a paste (the clipboard is not what the person would see), a click on a
      * terminal's menus or controls, or a value set from outside: at this level those are not the agent's */
-    int what = S.ask_what, whole = r->call == HANDS_C_POINTER || r->call == HANDS_C_SCROLL ? 1 : hands_approve_askable(r);
-    if (what ? !droid_askable(r) || (what == HANDS_ASK_ACT && !whole) : !hands_approve_askable(r)) return -2;
+    int what = S.ask_what, whole = r->call == HANDS_C_POINTER ? r->action != HANDS_P_MIDDLE : r->call == HANDS_C_SCROLL ? 1 : hands_approve_askable(r);
+    /* at `full` the app is asked for whatever came first; what the prompt can't show is not run by that yes (unshown) */
+    int any = what == HANDS_ASK_APP && S.level == HANDS_L_FULL;
+    if (what ? (!any && !droid_askable(r)) || (what == HANDS_ASK_ACT && !whole) : !hands_approve_askable(r)) return -2;
     memset(&A, 0, sizeof A);
     A.r = *r;
     A.what = what;
@@ -4656,8 +4664,10 @@ int hands_approve_app(int id, int how, int ask) {
         approve_end(HANDS_E_REFUSED, HANDS_WHY_APPROVAL, 1);
         return 0;
     }
+    /* at `full` no action is asked for, so the prompt has no such choice: kept as "ask", for the day the level is lowered */
+    const Client *kf = client_of(A.bus);
     A.how = how;
-    A.keep_ask = !!ask;
+    A.keep_ask = ask || (kf && level_of(kf) == HANDS_L_FULL);
     A.go = 1;
     A.go_at = now() + HANDS_APPROVE_GO_MS;
     ev_kind("approval-answered", "answer", "yes");

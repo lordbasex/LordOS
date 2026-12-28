@@ -100,6 +100,8 @@
   "approve.appTitle": "{client} {app} tətbiqindən istifadə etsin?",
   "approve.appWhat": "O, bu tətbiqdə klikləyə, sürüşdürə və yaza bilər. LordOS oradakı düymənin nə etdiyini görə bilmir: o, mesaj göndərə, nəsə ala və ya silə, yaxud Android-in öz suallarına cavab verə bilər.",
   "approve.appCode": "Bu tətbiq əmrlər icra edir və ya tətbiq quraşdırır, ona görə hər əməliyyat onsuz da soruşulur.",
+  "approve.appRuns": "Bu tətbiq əmrlər icra edir və ya tətbiq quraşdırır.",
+  "approve.appFull": "“{level}” səviyyəsində bu tətbiqə icazə verdikdən sonra LordOS orada hər əməliyyatdan əvvəl soruşmur.",
   "approve.appPart": "Onun ilk etmək istədiyi burada bütöv göstərilə bilmir, ona görə indi icra olunmayacaq.",
   "approve.appAsk": "Hər klik, düymə və mətndən əvvəl soruş",
   "approve.appNo": "İndi yox",

@@ -100,6 +100,8 @@
   "approve.appTitle": "Låta {client} använda {app}?",
   "approve.appWhat": "Den kan klicka, rulla och skriva i den här appen. LordOS kan inte se vad en knapp där gör: den kan skicka meddelanden, köpa eller radera saker eller svara på Androids egna frågor.",
   "approve.appCode": "Den här appen kör kommandon eller installerar appar, så varje åtgärd frågas ändå om.",
+  "approve.appRuns": "Den här appen kör kommandon eller installerar appar.",
+  "approve.appFull": "Vid ”{level}” frågar LordOS inte före varje åtgärd i den här appen när du väl har tillåtit den.",
   "approve.appPart": "Det den vill göra först kan inte visas i sin helhet här, så det görs inte nu.",
   "approve.appAsk": "Fråga före varje klick, tangent och text",
   "approve.appNo": "Inte nu",

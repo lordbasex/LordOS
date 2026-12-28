@@ -100,6 +100,8 @@
   "approve.appTitle": "Saako {client} käyttää sovellusta {app}?",
   "approve.appWhat": "Se voisi napsauttaa, vierittää ja kirjoittaa tässä sovelluksessa. LordOS ei näe, mitä painike siellä tekee: se voisi lähettää viestejä, ostaa tai poistaa asioita tai vastata Androidin omiin kysymyksiin.",
   "approve.appCode": "Tämä sovellus suorittaa komentoja tai asentaa sovelluksia, joten jokaisesta toiminnosta kysytään joka tapauksessa.",
+  "approve.appRuns": "Tämä sovellus suorittaa komentoja tai asentaa sovelluksia.",
+  "approve.appFull": "Tasolla ”{level}” LordOS ei kysy ennen jokaista toimintoa tässä sovelluksessa sen jälkeen, kun olet sallinut sen.",
   "approve.appPart": "Sitä, mitä se haluaa tehdä ensin, ei voi näyttää tässä kokonaan, joten sitä ei tehdä nyt.",
   "approve.appAsk": "Kysy ennen jokaista napsautusta, näppäintä ja tekstiä",
   "approve.appNo": "Ei nyt",

@@ -98,6 +98,8 @@
   "approve.appTitle": "允許 {client} 使用 {app}？",
   "approve.appWhat": "它可以在此 App 中點按、捲動和輸入。LordOS 看不到其中按鈕的作用：它可能會傳送訊息、購買或刪除項目，或回答 Android 本身的詢問。",
   "approve.appCode": "此 App 會執行指令或安裝 App，因此每次操作都會詢問。",
+  "approve.appRuns": "此 App 會執行指令或安裝 App。",
+  "approve.appFull": "在「{level}」層級，您允許此 App 後，LordOS 不會在其中的每次操作前詢問。",
   "approve.appPart": "它想先執行的操作無法在此完整顯示，因此現在不會執行。",
   "approve.appAsk": "每次點按、按鍵和輸入前都詢問",
   "approve.appNo": "暫時不要",
