@@ -105,6 +105,8 @@ int    kdbxw_custom_set(XNode *n, const char *key, const char *value);
 int    kdbxw_attach(KdbxDoc *d, XNode *entry, const char *name, const uint8_t *data, size_t len, int prot);
 /* the same in two steps: the contents once, then their name in an entry. -1 on failure */
 int    kdbxw_bin(KdbxDoc *d, const uint8_t *data, size_t len, int prot);
+/* contents of src that no entry of it uses, as they came in its file: into d, once. -1: no memory */
+int    kdbxw_loose_into(KdbxDoc *d, const KdbxDoc *src);
 int    kdbxw_attach_bin(KdbxDoc *d, XNode *entry, const char *name, int bin);
 int    kdbxw_bin_of(const KdbxDoc *d, const XNode *binary);              /* of a <Binary> of an entry; -1 */
 int    kdbxw_detach(XNode *entry, const char *name);

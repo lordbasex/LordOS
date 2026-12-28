@@ -46,7 +46,7 @@ void kdbx_stream_xor(KdbxStream *s, uint8_t *p, size_t n);
 
 #define KDBX_MAX_FIELDS 1024            /* header fields kept in outer, and in inner: more is "too-big" */
 enum { KDBX_AES256 = 0, KDBX_CHACHA20 = 1, KDBX_TWOFISH = 2 };
-typedef struct { uint8_t flags; uint8_t *data; size_t len; } KdbxBin;
+typedef struct { uint8_t flags; uint8_t *data; size_t len; uint8_t loose; } KdbxBin;    /* loose: it came with no entry using it */
 typedef struct { uint8_t id; uint8_t *v; size_t len; } KdbxFld;
 
 /* A file decrypted and otherwise left as it is, all in smem: the XML tree with its protected values in the clear (each

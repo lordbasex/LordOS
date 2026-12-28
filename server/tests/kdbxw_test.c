@@ -294,6 +294,56 @@ static void test_v3(void) {
 }
 
 /* A 3.1 file goes on being one, and what LordOS notes in its entries goes where a 3.1 file has a place for it */
+/* contents no entry uses, left there by another program: they stay, in 3.1 and in 4.1. Those LordOS lets go of don't. */
+static void test_loose(void) {
+    static const char x[] = "<KeePassFile><Meta><Binaries><Binary ID='7'>bG9vc2U=</Binary><Binary ID='1'>aGk=</Binary><Binary ID='4' Protected='True'></Binary></Binaries></Meta>"
+        "<Root><Group><UUID>AAAAAAAAAAAAAAAAAAAAAQ==</UUID><Entry><UUID>AAAAAAAAAAAAAAAAAAAAAg==</UUID><Binary><Key>f</Key><Value Ref='1'/></Binary></Entry></Group></Root></KeePassFile>";
+    for (int four = 0; four < 2; four++) {
+        KdbxDoc d, b, c;
+        Buf f = { .max = 1u << 20 };
+        char err[64] = "", where[200] = "";
+        uint8_t *o = NULL;
+        size_t n = 0;
+        ok(!seal_v3(COMP, (const uint8_t *)x, sizeof x - 1, &f) && !kdbxw_open(&d, f.p, f.n, COMP, err, sizeof err) && d.nbins == 3 && d.bins[0].loose && !d.bins[1].loose && d.bins[2].loose, "two are of nobody");
+        if (four) kdbxw_to4(&d);
+        XNode *e = xml_child(kdbxw_top(&d), "Entry");
+        ok(!kdbxw_attach(&d, e, "mine", (const uint8_t *)"mine", 4, 0) && kdbxw_detach(e, "mine") && d.nbins == 4, "one that LordOS let go of");
+        ok(!kdbxw_write(&d, COMP, &o, &n, err, sizeof err) && !kdbxw_verify(&d, o, n, COMP, err, sizeof err) && !kdbxw_open(&b, o, n, COMP, err, sizeof err), "written");
+        ok(b.major == 3 + four && b.nbins == 3 && !b.bins[0].loose && b.bins[1].loose && b.bins[1].len == 5 && !memcmp(b.bins[1].data, "loose", 5) && b.bins[2].loose && !b.bins[2].len && b.bins[2].flags == 1, "they are there, and that one isn't");
+        ok(kdbxw_equal(&d, &b, where, sizeof where), "the same");
+        /* one more, one less, one different */
+        b.bins[1].data[0] ^= 1;
+        ok(!kdbxw_equal(&d, &b, where, sizeof where) && eq(where, "attachments"), "a changed one is noticed");
+        b.bins[1].data[0] ^= 1;
+        b.nbins = 2;
+        ok(!kdbxw_equal(&d, &b, where, sizeof where) && !kdbxw_equal(&b, &d, where, sizeof where), "and a missing one");
+        b.nbins = 3;
+        /* into a document that has one of them: once */
+        ok(!kdbxw_new(&c, "c", 1) && kdbxw_bin(&c, (const uint8_t *)"loose", 5, 0) == 0 && !kdbxw_loose_into(&c, &b) && !kdbxw_loose_into(&c, &b) && c.nbins == 2 && !c.bins[0].loose && c.bins[1].loose, "joined once, and one of ours stays ours");
+        kdbxw_free(&c);
+        int full = !kdbxw_new(&c, "c", 1);          /* a file can bring as many as there can be, and they don't take minutes */
+        clock_t t0 = clock();
+        KdbxDoc m = { 0 };
+        full = full && !kdbxw_new(&m, "m", 1);
+        for (int i = 0; full && i < 200000; i++) {
+            KdbxDoc *x = i & 1 ? &c : &m;
+            int k = bin_push(x, sm_alloc(4), 4, 0);
+            full = k >= 0;
+            if (full) { memcpy(x->bins[k].data, &i, 4); x->bins[k].loose = 1; }
+        }
+        ok(full && c.nbins == MAX_BINS && kdbxw_loose_into(&c, &m), "as many as there can be, and no room for more");
+        for (int i = 0; i < m.nbins; i++) memcpy(m.bins[i].data, c.bins[MAX_BINS - 1 - i].data, 4);
+        ok(!kdbxw_loose_into(&c, &m) && c.nbins == MAX_BINS, "the same ones the other way round");
+        ok((double)(clock() - t0) / CLOCKS_PER_SEC < 20, "soon");
+        kdbxw_free(&m);
+        /* an entry uses it, and later doesn't */
+        e = xml_child(kdbxw_top(&b), "Entry");
+        ok(!kdbxw_attach(&b, e, "x", (const uint8_t *)"loose", 5, 0) && b.nbins == 3 && kdbxw_detach(e, "x") && kdbxw_equal(&d, &b, NULL, 0), "used for a while");
+        sm_free(o); sm_free(f.p);
+        kdbxw_free(&d); kdbxw_free(&b); kdbxw_free(&c);
+    }
+}
+
 static void test_v3_stays(void) {
     static const char x[] = "<KeePassFile><Meta><Generator>G</Generator><SettingsChanged>0001-01-01T00:00:00Z</SettingsChanged>"
         "<Binaries><Binary ID='3' Protected='True'></Binary><Binary ID='1'>aGk=</Binary></Binaries>%s</Meta><Root><Group><UUID>AAAAAAAAAAAAAAAAAAAAAQ==</UUID>"
@@ -804,6 +854,7 @@ int main(void) {
     test_real_files();
     test_v3();
     test_v3_stays();
+    test_loose();
     test_v40();
     test_blank();
     test_v3_lies();

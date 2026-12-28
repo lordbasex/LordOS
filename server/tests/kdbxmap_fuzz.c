@@ -164,6 +164,19 @@ static void again(KdbxDoc *d, int bare) {
     sm_free(b);
 }
 
+/* contents that no entry uses; they are one of a few, so that both sides have some of the same */
+static void of_nobody(KdbxDoc *d, unsigned what) {
+    for (unsigned i = 0; i < 4; i++) if (what >> i & 1) {
+        int k = kdbxw_bin(d, (const uint8_t *)"xyz", i, i & 1);
+        NEED(k >= 0);
+        d->bins[k].loose = 1;
+    }
+}
+static int has_bin(const KdbxDoc *d, const KdbxBin *b) {
+    for (int i = 0; i < d->nbins; i++) if (d->bins[i].len == b->len && d->bins[i].flags == b->flags && !memcmp(d->bins[i].data, b->data, b->len)) return 1;
+    return 0;
+}
+
 static void one(const uint8_t *p, size_t n) {
     In in = { p, n };
     unsigned how = take(&in), k = take(&in), bare = take(&in);
@@ -190,12 +203,16 @@ static void one(const uint8_t *p, size_t n) {
         sm_free(txt);
     }
     hostile(&t, &in, (int)(k >> 4));
+    unsigned alone = bare >> 2;
+    of_nobody(&o, alone & 15);
+    if (alone >> 4) of_nobody(&t, alone >> 4 | (alone & 1) << 3);
     if (bare & 1) again(&o, 1);
     if (bare & 2) again(&t, 1);
     person(&o, &in, (int)(how >> 3 & 7));
     if (how & 64) hostile(&o, &in, 6);
     NEED(!kmap_merge(&t, &o, s.v ? &s : NULL, NULL, 0, NOW + 3, &r));
     merges++;
+    for (int i = 0; i < o.nbins; i++) NEED(!o.bins[i].loose || has_bin(&t, &o.bins[i]));
     conflicts += (unsigned)r.n;
     sound(&t);
     for (int i = 0; i < r.n && i < 4; i++) kmap_swap(&t, r.v[i].id, i & 1 ? r.v[i].other : NULL, NOW + 4, NULL);
@@ -233,7 +250,7 @@ int main(int argc, char **argv) {
     signal(SIGABRT, on_abort);
     __sanitizer_set_death_callback(on_death);
     unsigned long runs = 0, places = 0;
-    for (int i = 0; i < 40; i++) { uint8_t b[160]; for (size_t k = 0; k < sizeof b; k++) b[k] = (uint8_t)rnd(); b[2] = (uint8_t)i; add_seed(b, sizeof b); }
+    for (int i = 0; i < 40; i++) { uint8_t b[160]; for (size_t k = 0; k < sizeof b; k++) b[k] = (uint8_t)rnd(); b[2] = (uint8_t)(i * 7); add_seed(b, sizeof b); }
     for (int i = 0; i < nseeds; i++) { memcpy(cur, seeds[i].p, curn = seeds[i].n); runs_new(cur, curn); }
     for (time_t end = time(NULL) + secs; time(NULL) < end;) for (int q = 0; q < 16; q++, runs++) {
         int s = (int)(rnd() % (uint32_t)nseeds);

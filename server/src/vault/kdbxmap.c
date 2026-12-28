@@ -2511,7 +2511,7 @@ static int kmap_merge_all(Mg *g) {
         const KSnapItem *st = &g->st.v[i];
         if (!st->group && !idx_get(&g->xo, st->id, "Entry") && only_theirs(g, st, snap_get(g->base, st->id, 0))) return -1;
     }
-    return drop_groups(g) || rescue(g) || merge_meta(g) || merge_end(g) ? -1 : 0;
+    return drop_groups(g) || rescue(g) || merge_meta(g) || kdbxw_loose_into(g->t, g->o) || merge_end(g) ? -1 : 0;
 }
 /* Has t seen what another program did between the save r (NULL: it isn't known) and the version e? No mark says; only what is in t:
  * 1, something of it is there, and nothing is as it was before. */

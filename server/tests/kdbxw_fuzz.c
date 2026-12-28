@@ -287,6 +287,12 @@ static void make_seeds(void) {
 #undef E
     seed(2, lies, sizeof lies - 1);
     seed(3, dicts, sizeof dicts - 1);
+    /* contents that no entry uses: in Meta, and in the inner header, two of them the same */
+    static const char alone3[] = "<KeePassFile><Meta><Binaries><Binary ID='7'>bG9vc2U=</Binary><Binary ID='1'>aGk=</Binary><Binary ID='4' Protected='True'></Binary></Binaries></Meta>"
+        "<Root><Group><Entry><Binary><Key>f</Key><Value Ref='1'/></Binary></Entry></Group></Root></KeePassFile>";
+    static const char alone4[] = "\1\4\0\0\0\3\0\0\0\2\4\0\0\0abcd\3\3\0\0\0\1hi\3\2\0\0\0\0z\3\2\0\0\0\0z\3\1\0\0\0\1\0\0\0\0\0<KeePassFile><Meta/><Root><Group><Entry><Binary><Key>f</Key><Value Ref='1'/></Binary></Entry></Group></Root></KeePassFile>";
+    seed(2, alone3, sizeof alone3 - 1);
+    seed(1, alone4, sizeof alone4 - 1);
     /* many attachments, each a small gzip of a lot; and one that says less than it holds */
     Buf z = { .max = MAXN };
     uint8_t *zero = sm_alloc(1u << 20);
