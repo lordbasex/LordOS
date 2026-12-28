@@ -58,10 +58,9 @@ function Header({ status, cfg, tabs, width, onError }) {
   const act = (fn) => { onError(''); try { fn(); } catch (e) { onError(thrown(e)); } };
   const small = width < 760;
   const st = { userPause: all.paused > 0 && !all.running };      // with one paused and another copying, the button still pauses
-  const going = all.running + all.waiting + all.paused + all.battery > 0;
   const buttons = (
     <Row style={{ gap: spacing.s, flexShrink: 0 }}>
-      {going ? <Button final label={st.userPause ? tr('backup.resumeAll') : tr('backup.pauseAll')} onClick={() => act(() => backup.pause(!st.userPause))} style={{ height: 32 }} /> : null}
+      {all.dests ? <Button final label={st.userPause ? tr('backup.resumeAll') : tr('backup.pauseAll')} onClick={() => act(() => backup.pause(!st.userPause))} style={{ height: 32 }} /> : null}
       <Button primary final label={tr(width < 560 ? 'backup.now' : 'backup.nowAll')} disabled={!all.dests} onClick={() => act(() => backup.runNow({ all: true }))} style={{ height: 32 }} />
     </Row>
   );

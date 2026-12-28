@@ -423,6 +423,7 @@
   "restore.some": "En {name} elegiste guardar solo algunas cosas. Lo que no aparece acá está en {other}.",
   "restore.partial": "En {name} elegiste guardar solo algunas cosas: esto no es todo.",
   "set.when": "Cuándo se hacen",
+  "set.batteryIs": "Con la batería, las copias esperan a que enchufes la computadora.",
   "set.bar": "Barra de menús",
   "set.keep": "Cuánto se guardan",
   "set.keepIs": "En cada destino: todas las copias de las últimas 24 horas, una por día del último mes y una por semana de antes. Cuando un disco se llena, se borran las más viejas de ese disco.",

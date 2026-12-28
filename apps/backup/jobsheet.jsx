@@ -2,7 +2,7 @@
 // or the one that is there; and its name.
 import { View, Button, TextInput, backup, t as tr } from '@lordos/sdk';
 import { useState } from 'react';
-import { putJob, putDest, jobOf, sourceFor, exclusionFor, addSource, addExclusion, keepMarks, validJobName, LIMITS } from './model.js';
+import { putJob, putDest, takeBack, jobOf, sourceFor, exclusionFor, addSource, addExclusion, keepMarks, validJobName, LIMITS } from './model.js';
 import { Row, Label, Caption, Note, Box, Item, LinkButton, Card, Columns, Sheet, BigButton, twoColumns, Working, JobGlyph, FolderGlyph, useSave, jobName, relName, destName, apart } from './parts.jsx';
 
 const KINDS = [['home', 'home'], ['code', 'code'], ['pick', 'folder']];
@@ -55,15 +55,20 @@ export function JobSheet({ st, cfg, vols, home, area, job, draft, covered, onPic
     s.save((c) => left.reduce((k, x) => (x.inc ? putDest(k, job, x.d.id, { include: x.inc }) : k),
       putJob(c, job, { sources: list, exclude, icon: kind === 'home' ? 'home' : old.icon === 'home' ? 'folder' : old.icon })), { job, asked: fresh, onDone });
   };
+  // back from the second sheet, which may have saved the job already (a wrong passphrase, a place refused): it goes with this one
+  const cancel = () => {
+    if (draft?.made) try { const c = takeBack(backup.config({ jobs: true }), draft.made); if (c) backup.configure(c); } catch (e) { /* it stays, and the page shows it */ }
+    onCancel();
+  };
   const cols = twoColumns(area) ? 2 : 1;
   const pick = (files) => onPick({ files, title: tr(files ? 'backup.sheet.pickFiles' : 'backup.sheet.pickFolder'), start: home, onPick: addSources });
   const kinds = old ? KINDS.filter(([k]) => k !== 'code') : KINDS;
   const chosen = old && kind === 'code' ? 'pick' : kind;
   return (
-    <Sheet area={area} width={cols === 2 ? 860 : 620} covered={covered} problem={err || s.error} onCancel={onCancel}
+    <Sheet area={area} width={cols === 2 ? 860 : 620} covered={covered} problem={err || s.error} onCancel={cancel}
       title={old ? tr('backup.sheet.editJob', { name: apart(jobName(old)) }) : tr('backup.sheet.newJob')} sub={old ? tr('backup.sheet.editJobSub') : tr('backup.sheet.newJobSub')}
       left={s.busy ? <Working>{tr('backup.sheet.looking')}</Working> : null}
-      foot={[<BigButton key="c" final={false} label={tr('backup.cancel')} onClick={onCancel} />,
+      foot={[<BigButton key="c" final={false} label={tr('backup.cancel')} onClick={cancel} />,
         <BigButton key="n" primary final={!!old} label={tr(old ? 'backup.sheet.save' : 'backup.sheet.next')} disabled={s.busy} onClick={go} />]}>
       <Columns cols={area.w >= 600 ? kinds.length : 1} gap={12}>
         {kinds.map(([k]) => <Card key={k} style={{ flex: area.w >= 600 ? 1 : undefined }} on={chosen === k} onClick={() => { setKind(k); setErr(''); }} title={tr(`backup.sheet.kind.${k}`)} detail={tr(`backup.sheet.kind.${k}Is`)} />)}

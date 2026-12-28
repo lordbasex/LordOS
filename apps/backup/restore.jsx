@@ -26,10 +26,12 @@ function Choose({ label, value, options, onChange, room }) {
 
 export function Restore({ st, cfg, vols, home, width, job, onChoose, onSheet, onAsk, icon }) {
   const [from, setFrom] = useState({});                        // job → the destination last looked at
-  if (!job) return <EmptyState icon={icon} title={tr('backup.noJobs.title')} hint={tr('backup.noJobs.body')} />;
-  const saved = job.dests.filter((c) => !c.pending);
+  const saved = (job?.dests || []).filter((c) => !c.pending);
   const there = saved.find((c) => { const d = statusOf(st, job.id, c.id); return d?.available && d.count > 0; });
   const dest = saved.find((c) => c.id === from[job.id]) || there || saved[0] || null;
+  // the one shown stays the one shown: a disk that is connected later doesn't take its place under the person's hands
+  useEffect(() => { if (there && dest && !from[job.id]) setFrom((f) => ({ ...f, [job.id]: dest.id })); }, [job?.id, dest?.id, !!there]);
+  if (!job) return <EmptyState icon={icon} title={tr('backup.noJobs.title')} hint={tr('backup.noJobs.body')} />;
   const small = width < 760;
   const label = (c) => { const n = statusOf(st, job.id, c.id)?.count; return tr('backup.restore.dest', { name: apart(destName(c.path, vols, home)), what: n > 0 ? tr('backup.count', { count: n }) : tr('backup.restore.none') }); };
   const picks = [

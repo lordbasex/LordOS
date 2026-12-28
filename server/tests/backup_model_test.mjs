@@ -183,6 +183,22 @@ assert.equal(baseName(''), '');
   assert.deepEqual([M.placeOf('/media/u/USB/x/y', [], H).name, M.placeOf('/media/u/USB/x/y', [], H).rel], ['USB', 'x/y']);
 }
 
+// ---- what a save made, by the ids, and taking only that back ----
+{
+  const D = (id, path) => ({ id, path }), before = { jobs: [{ id: 'j1', dests: [D('d1', '/a')] }] };
+  const added = { jobs: [{ id: 'j1', dests: [D('d1', '/a'), D('d2', '/b')] }] };
+  assert.deepEqual(M.madeBy(before, added, 'j1'), { job: 'j1', dest: 'd2', newJob: false });
+  assert.deepEqual(M.madeBy(before, before, 'j1'), { job: 'j1', dest: '', newJob: false });
+  // the same path as another's: still the new id
+  assert.equal(M.madeBy(before, { jobs: [{ id: 'j1', dests: [D('d3', '/a'), D('d1', '/a')] }] }, 'j1').dest, 'd3');
+  const made = M.madeBy(before, { jobs: [...before.jobs, { id: 'j2', dests: [D('d9', '/a')] }] });
+  assert.deepEqual(made, { job: 'j2', dest: 'd9', newJob: true });
+  assert.deepEqual(M.takeBack({ jobs: [...before.jobs, { id: 'j2', dests: [D('d9', '/a')] }] }, made), before);
+  assert.deepEqual(M.takeBack({ jobs: [{ id: 'j2', dests: [D('d9', '/a'), D('d8', '/c')] }] }, made), { jobs: [{ id: 'j2', dests: [D('d8', '/c')] }] });
+  assert.deepEqual(M.takeBack(added, { job: 'j1', dest: 'd2', newJob: false }), before);
+  for (const no of [null, { job: 'j1', dest: '', newJob: false }, { job: 'j1', dest: 'gone', newJob: false }, { job: 'gone', dest: 'd1', newJob: true }]) assert.equal(M.takeBack(added, no), null);
+}
+
 // ---- final for an agent (Hands): what saves, copies, pauses, stops, removes, locks or restores; the rest says that it isn't ----
 {
   const src = Object.fromEntries(['index', 'jobs', 'jobsheet', 'destsheet', 'protect', 'restore', 'settings'].map((f) => [f, readFileSync(new URL(`../../apps/backup/${f}.jsx`, import.meta.url), 'utf8')]));

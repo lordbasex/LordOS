@@ -423,6 +423,7 @@
   "restore.some": "In {name} you chose to keep only some things. What isn’t here is in {other}.",
   "restore.partial": "In {name} you chose to keep only some things: this isn’t everything.",
   "set.when": "When they are made",
+  "set.batteryIs": "On battery, backups wait until you plug the computer in.",
   "set.bar": "Menu bar",
   "set.keep": "How long they are kept",
   "set.keepIs": "In each destination: every backup of the last 24 hours, one a day for the last month and one a week before that. When a disk fills up, the oldest ones of that disk are deleted.",

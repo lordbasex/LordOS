@@ -14,6 +14,37 @@ export function shifted(st, by) {
   return r;
 }
 
+// what server/src/backup/jobs.c bkj_parse asks of a configure: every field (only id, version and icon may be missing)
+const relOk = (s) => typeof s === 'string' && !s.startsWith('/') && !s.endsWith('/') && !s.split('/').some((p, i, l) => p === '..' || p === '.' || (!p && l.length > 1));
+const inside = (p, d) => d === '' || p === d || p.startsWith(`${d}/`);
+export function wireCheck(c) {
+  const no = (code) => { throw new Error(`backup.${code}`); };
+  const id = (o) => { if ('id' in o && !/^[0-9a-f]{8}$/.test(o.id)) no('badConfig'); };
+  if (!Array.isArray(c.jobs) || typeof c.rev !== 'number' || typeof c.pauseOnBattery !== 'boolean' || typeof c.off !== 'boolean') no('badConfig');
+  if (c.jobs.length > 16) no('tooManyJobs');
+  for (const j of c.jobs) {
+    id(j);
+    if (typeof j.name !== 'string' || [...j.name].length > 64) no('badName');
+    if (!Array.isArray(j.sources) || !Array.isArray(j.exclude) || !Array.isArray(j.dests)) no('badConfig');
+    const src = [...j.sources, ...(j.pending || [])];
+    if (!src.length) no('badConfig');
+    if (src.length > 64 || j.dests.length > 8) no('tooManyJobs');
+    if (!src.every(relOk)) no('badPath');
+    if (j.exclude.length > 56) no('tooManyExclusions');
+    if (!j.exclude.every((x) => relOk(x) && x)) no('badExclusion');
+    for (const d of j.dests) {
+      id(d);
+      if (typeof d.encrypt !== 'boolean' || !('include' in d)) no('badConfig');
+      if (typeof d.path !== 'string' || d.path[0] !== '/' || !relOk(d.path.slice(1))) no('badDest');
+      if (!['hourly', 'daily', 'weekly', 'manual'].includes(d.interval) || !('at' in d) || (d.at !== null && (!['daily', 'weekly'].includes(d.interval) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.at)))) no('badSchedule');
+      if (d.include === null) continue;
+      if (!Array.isArray(d.include) || !d.include.length) no('badConfig');
+      if (d.include.length > 256) no('tooManyJobs');
+      if (!d.include.every((m) => relOk(m) && src.some((s) => inside(m, s)))) no('badPath');
+    }
+  }
+}
+
 export function makeBackup(cases, name, { push = () => {}, now = FIXTURE_NOW, files = {} } = {}) {
   const calls = [];
   const by = Math.round(now) - FIXTURE_NOW;
@@ -43,7 +74,7 @@ export function makeBackup(cases, name, { push = () => {}, now = FIXTURE_NOW, fi
     config: (o) => (o?.jobs ? copy(cfg) : { dest: cfg.jobs[0]?.dests[0]?.path || '', interval: 'hourly', pauseOnBattery: cfg.pauseOnBattery, encrypt: false, exclude: [] }),
     configure: (c) => {
       calls.push(['configure', copy(c)]);
-      if (!Array.isArray(c.jobs)) throw new Error('backup.badConfig');
+      wireCheck(c);
       if (c.rev !== cfg.rev) throw new Error('backup.changedMeanwhile');
       const old = cfg, choices = [];
       for (const j of c.jobs) {
@@ -51,7 +82,6 @@ export function makeBackup(cases, name, { push = () => {}, now = FIXTURE_NOW, fi
         if (j.id && !was) throw new Error('backup.noSuchJob');
         if (j.id !== '00000000' && !String(j.name || '').trim()) throw new Error('backup.badName');
         if (new Set(j.dests.map((d) => d.path)).size !== j.dests.length) throw new Error('backup.destTwice');
-        for (const d of j.dests) if (!/^\//.test(d.path)) throw new Error('backup.badDest');
         j.id = j.id || id();
         for (const s of j.sources) if (!was || !was.sources.includes(s)) choices.push({ job: j.id, path: s, source: true, pending: true, ok: false, error: '' });
         for (const d of j.dests) { const w = was?.dests.find((x) => x.id === d.id); d.id = d.id || id(); if (!w || w.path !== d.path) { d.pending = true; choices.push({ job: j.id, path: d.path, source: false, pending: true, ok: false, error: '' }); } }

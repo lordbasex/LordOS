@@ -3,11 +3,12 @@
 // until it says yes the sheet stays open with everything as it was typed. draft: a new job (jobsheet.jsx) saved with it.
 import { View, Button, Segmented, TextInput, DenyView, usePassword, backup, formatBytes, t as tr } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { jobOf, statusOf, putJob, putDest, dropJob, dropDest, includeOf, keepMarks, parseAt, totalOf, LIMITS } from './model.js';
-import { Row, Label, Caption, Note, Box, Pick, LinkButton, Card, Columns, Sheet, BigButton, twoColumns, Working, FolderGlyph, DriveGlyph, useSave, jobName, destName, apart, errText, listOf } from './parts.jsx';
+import { jobOf, statusOf, putJob, putDest, dropDest, takeBack, includeOf, keepMarks, parseAt, totalOf, LIMITS } from './model.js';
+import { Row, Label, Caption, Note, Box, Pick, LinkButton, Card, Columns, Sheet, BigButton, twoColumns, Working, FolderGlyph, DriveGlyph, useSave, jobName, destName, apart, errText, thrown, listOf } from './parts.jsx';
 import { NewPass, passProblem, sendPass } from './protect.jsx';
 import { Tree, useSizes, totalText } from './tree.jsx';
 
+const bare = (p) => (p.length > 1 ? p.replace(/\/+$/, '') || '/' : p);      // a folder's path without the / at its end
 const NO_LINKS = ['vfat', 'exfat', 'msdos', 'ntfs', 'ntfs3', 'fuseblk'];
 
 export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, covered, onPick, onAsk, onBack, onDone, onCancel }) {
@@ -26,15 +27,17 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, covered
   const [err, setErr] = useState('');
   const [opening, setOpening] = useState(null);               // the destination whose passphrase is being set up
   const s = useSave(st, old ? (c) => jobOf(c, job)?.dests.find((d) => d.id === dest) : null);
-  const placed = useRef('');                                  // the path sent last, to find what was made
+  // what this sheet has made, by its ids: { job, dest, newJob } (model.js madeBy); set only by a configure that went well.
+  // A sheet goes on with it, or takes it back, and touches no other destination: not one with the same path either
+  const made = useRef(draft?.made || null);
   const [shown, setShown] = useState([]);
   const want = useMemo(() => [...new Set(some ? [...marks, ...shown] : owner.sources)], [some, marks, shown]);
   const sizes = useSizes(home, want);
 
   const jobId = job || draft?.job || s.job || '';
   const live = jobOf(cfg, jobId);
-  const taken = (p) => (live || owner).dests?.some((d) => d.path === p && d.id !== dest && p !== placed.current);
-  const mine = (c, id) => dest || jobOf(c, id)?.dests.find((d) => d.path === placed.current)?.id || '';
+  const own = (id) => id === dest || id === made.current?.dest;
+  const taken = (p) => (live || owner).dests?.some((d) => bare(d.path) === bare(p) && !own(d.id));
   // the passphrase's answer
   const u = opening && statusOf(st, opening.job, opening.dest)?.unlock;
   useEffect(() => {
@@ -47,24 +50,24 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, covered
     setErr('');
     const time = every === 'daily' || every === 'weekly' ? parseAt(at) : null;
     const inc = some ? includeOf(marks, owner.sources) : null;
-    const bad = !path ? tr('backup.sheet.noPlace') : time === undefined ? tr('backup.sheet.badTime') : inc && !inc.length ? tr('backup.sheet.noMarks')
+    const bad = !path ? tr('backup.sheet.noPlace') : taken(path) ? tr('backup.sheet.taken') : time === undefined ? tr('backup.sheet.badTime') : inc && !inc.length ? tr('backup.sheet.noMarks')
       : inc && inc.length > LIMITS.marks ? tr('backup.sheet.manyMarks') : secret ? passProblem(a, b) : '';
     if (bad) { setErr(bad); return; }
-    const last = placed.current;
     const change = (c) => {
       const id = jobId && jobOf(c, jobId) ? jobId : '';
       const d = { path, include: inc, interval: every, at: time, ...(old ? {} : { encrypt: secret }) };
       if (!id) return putJob(c, '', { name: draft.name, icon: draft.icon, sources: draft.sources, exclude: draft.exclude, dests: [d] });
       const k = draft ? putJob(c, id, { name: draft.name, icon: draft.icon, sources: draft.sources, exclude: draft.exclude }) : c;
-      return putDest(k, id, dest || jobOf(c, id).dests.find((x) => x.path === last)?.id || '', d);
+      return putDest(k, id, dest || jobOf(c, id).dests.find((x) => x.id === made.current?.dest)?.id || '', d);       // (refused: it is gone, and this is a new one)
     };
-    placed.current = path;
     s.save(change, {
       job: jobId && live ? jobId : '',
       asked: [...(!old || old.path !== path ? [{ path, source: false }] : []), ...(draft ? draft.sources.map((x) => ({ path: x, source: true })) : [])],
-      onDone: (id, c) => {
+      onMade: (m) => { if (!old && (m.dest || m.newJob)) made.current = { ...m, newJob: m.newJob || !!made.current?.newJob }; },
+      onDone: (id) => {
         if (!secret || old) { onDone(draft ? id : ''); return; }
-        const where = { job: id, dest: mine(c, id) };
+        const where = { job: id, dest: made.current?.dest || '' };
+        if (!where.dest) { setErr(errText('backup.noSuchJob')); return; }
         const no = sendPass(a, b, where);
         if (no) setErr(no); else setOpening(where);
       },
@@ -72,10 +75,10 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, covered
   };
   // what this sheet had made before it is left halfway (a wrong passphrase, one of the folders refused) goes with it
   const cancel = () => {
-    if (!old && placed.current) {
+    if (!old && made.current) {
       try {
-        const c = backup.config({ jobs: true }), id = mine(c, jobId);
-        if (draft && jobOf(c, jobId)) backup.configure(dropJob(c, jobId)); else if (id) backup.configure(dropDest(c, jobId, id));
+        const c = takeBack(backup.config({ jobs: true }), made.current);
+        if (c) backup.configure(c);
       } catch (e) { /* it stays, and the page shows it */ }
     }
     onCancel();
@@ -86,12 +89,12 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, covered
   const free = vol?.free;
   const fits = total && free > 0 ? (total.size > free ? 'no' : total.more ? '' : 'yes') : '';
   const wide = twoColumns(area);
-  const usePath = (p) => { const q = p.startsWith('~') ? home + p.slice(1) : p; setErr(''); setPath(q); if (!vols.some((v) => v.path === q)) setOther(q); setTyping(null); };
+  const usePath = (p) => { const q = bare(p.startsWith('~') ? home + p.slice(1) : p); if (taken(q)) { setErr(tr('backup.sheet.taken')); return; } setErr(''); setPath(q); if (!vols.some((v) => v.path === q)) setOther(q); setTyping(null); };
   const busy = s.busy || !!opening;
-  const names = (live || owner).dests?.filter((d) => d.id !== dest && d.path !== placed.current).map((d) => apart(destName(d.path, vols, home))) || [];
+  const names = (live || owner).dests?.filter((d) => !own(d.id)).map((d) => apart(destName(d.path, vols, home))) || [];
   const title = old ? tr('backup.sheet.editDest', { name: apart(destName(old.path, vols, home)) }) : tr(draft ? 'backup.sheet.firstDest' : 'backup.sheet.addDest', { name: apart(jobName(owner)) });
   const ask = () => onAsk({ title: tr('backup.removeDest.title', { name: apart(destName(old.path, vols, home)) }), detail: tr('backup.removeDest.body'), ok: tr('backup.removeDest.ok'),
-    run: () => { backup.configure(dropDest(backup.config({ jobs: true }), job, dest)); onDone(''); } });
+    run: () => { try { backup.configure(dropDest(backup.config({ jobs: true }), job, dest)); } catch (e) { setErr(thrown(e)); return; } onDone(''); } });      // (said here: the page is behind)
   const problem = err || s.error;
 
   const where = (
@@ -159,7 +162,7 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, covered
     <Sheet area={area} width={wide ? 900 : 620} covered={covered} title={title} problem={problem} onCancel={cancel}
       sub={draft ? tr('backup.sheet.firstDestSub') : names.length ? tr('backup.sheet.besides', { list: listOf(names) }) : ''}
       left={busy ? <Working>{tr(opening ? 'backup.pass.working' : 'backup.sheet.looking')}</Working> : old ? <BigButton final={false} destructive label={tr('backup.removeDest.menu')} onClick={ask} />
-        : draft ? <BigButton final={false} label={tr('backup.sheet.back')} onClick={() => onBack({ ...draft, job: jobId, dest: { path, include: some ? marks : null, interval: every, at } })} /> : null}
+        : draft ? <BigButton final={false} label={tr('backup.sheet.back')} onClick={() => onBack({ ...draft, job: jobId, made: made.current, dest: { path, include: some ? marks : null, interval: every, at } })} /> : null}
       foot={[<BigButton key="c" final={false} label={tr('backup.cancel')} onClick={cancel} />,
         <BigButton key="s" primary final label={tr(old ? 'backup.sheet.save' : draft ? 'backup.sheet.create' : 'backup.sheet.add')} disabled={busy} onClick={go} />]}>
       {wide ? (

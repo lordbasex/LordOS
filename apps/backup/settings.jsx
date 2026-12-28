@@ -21,7 +21,7 @@ export function Settings({ cfg, onSaved }) {
       <View style={{ alignItems: 'center', paddingHorizontal: 22, paddingVertical: 22 }}>
         <View style={{ width: '100%', maxWidth: 680, gap: 22 }}>
           <GroupBox title={tr('backup.set.when')}>
-            <Switch title={tr('backup.battery')} detail={tr('backup.priority')} on={cfg.pauseOnBattery !== false} onChange={battery} />
+            <Switch title={tr('backup.battery')} detail={tr('backup.set.batteryIs')} on={cfg.pauseOnBattery !== false} onChange={battery} />
           </GroupBox>
           {/* the item by the clock; off until turned on; the same key as Settings → Desktop & Dock → Menu Bar */}
           <GroupBox title={tr('backup.set.bar')}>

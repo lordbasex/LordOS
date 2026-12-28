@@ -87,7 +87,7 @@ await press(E('pause')); check('Pause: that destination', last() === '["pause",t
 await press(E('stop')); check('Stop: that destination', last() === '["cancel",{"job":"00000000","dest":"3f0a91c2"}]', last());
 await press(E('nowJob')); check('Back Up This Job: that job', last() === '["runNow",{"job":"00000000"}]', last());
 await press(E('nowAll')); check('Back Up Everything Now: everything', last() === '["runNow",{"all":true}]', last());
-await press(E('pauseAll')); check('Pause Everything: everything', last() === '["pause",true,null]' || last() === '["pause",true]', last());
+await press(E('pauseAll')); check('Pause Everything: everything', last() === '["pause",true,null]', last());
 
 // ---- a new job: two sheets, one configure ----
 await load('one');
@@ -121,6 +121,113 @@ check('Remove Destination… asks, and says the backups stay', shown(E('removeDe
 await press(E('removeDest.ok'));
 check('yes: the destination goes, with nothing else asked', b.cfg.jobs[0].dests.length === 0 && b.calls.length === n + 1 && !b.calls.some((c) => c[0] === 'remove'));
 check('…and the sheet with it', !shown(E('sheet.where')));
+
+// ---- a sheet only touches the destination that it made itself, by its id ----
+const key = async (name, chr = '') => { globalThis.__lordKey(0, 1, name, chr, (chr || name).toLowerCase(), 0); globalThis.__lordKey(0, 0, name, '', '', 0); await flush(); };
+const type = async (field, s) => { await press(field); for (const ch of s) await key(ch, ch); };
+const typePath = async (p) => { await press(E('typePath')); await type(E('sheet.pathHint'), p); await press(E('sheet.usePath')); };
+const FIRST = '/media/ana/Backup';
+// the only destination, encrypted: what must not change
+const secured = async () => { await load('one'); b.edit((c) => { c.jobs[0].dests[0].encrypt = true; return c; }); b.set('3f0a91c2', { encrypted: true }); await flush(); n = b.calls.length; return JSON.stringify(b.cfg.jobs); };
+let was = await secured();
+await press(E('dests.add')); await typePath(FIRST);
+check('a path the job uses already: said when it is typed', shown(E('sheet.taken')) && shown(E('sheet.usePath')));
+await press(E('sheet.add'));
+check('…and nothing is sent', b.calls.length === n);
+await press(E('cancel'));
+check('…Cancel: the destination keeps its place and its protection', JSON.stringify(b.cfg.jobs) === was && b.calls.length === n && !shown(E('sheet.where')), JSON.stringify(b.cfg.jobs));
+was = await secured();
+await press(E('dests.add')); await typePath(`${FIRST}/`);
+check('the same path with a / at its end: the same', shown(E('sheet.taken')) && b.calls.length === n);
+await press(E('cancel'));
+
+// it is taken only when it is saved: somebody else has added it since (this window doesn't know yet)
+was = await secured();
+await press(E('dests.add')); await press('Travel');
+b.cfg.jobs[0].dests.push({ id: 'aaaa0001', path: '/media/ana/Travel', include: null, interval: 'weekly', at: null, encrypt: true });
+was = JSON.stringify(b.cfg.jobs);
+await press(E('sheet.add'));
+check('lord-server says that it is there twice: said, nothing changed', shown(errorsEn['backup.destTwice']) && JSON.stringify(b.cfg.jobs) === was, all().slice(-12).join('/'));
+await press(E('sheet.add'));
+check('…pressed again: the other one keeps its protection and its times', JSON.stringify(b.cfg.jobs) === was);
+await press(E('cancel'));
+check('…Cancel: it is still there', JSON.stringify(b.cfg.jobs) === was && !shown(E('sheet.where')));
+
+// a save that fails for something else, then Cancel
+was = await secured();
+{
+  const real = b.api.configure;
+  b.api.configure = () => { throw new Error('backup.configTooLarge'); };
+  await press(E('dests.add')); await press('Travel'); await press(E('sheet.add'));
+  check('a save that fails: said', shown(errorsEn['backup.configTooLarge']));
+  b.api.configure = real; n = b.calls.length;
+  await press(E('cancel'));
+  check('…Cancel: nothing sent, nothing changed', b.calls.length === n && JSON.stringify(b.cfg.jobs) === was);
+}
+
+// …and the same in every sheet: it stays as it was, and says so (backup.saveFailed, backup.badPath)
+{
+  const real = b.api.configure, fail = (code) => { b.api.configure = () => { throw new Error(code); }; };
+  const said = (code) => shown(errorsEn[code]);
+  was = await secured();
+  fail('backup.saveFailed');
+  await press(E('dests.add')); await press('Travel'); await press(E('sheet.weekly')); await press(E('sheet.add'));
+  check('a destination: saveFailed is said, and the sheet stays', said('backup.saveFailed') && shown(E('sheet.where')));
+  fail('backup.badPath'); await press(E('sheet.add'));
+  check('…badPath too', said('backup.badPath') && !said('backup.saveFailed') && shown(E('sheet.where')));
+  b.api.configure = real; await press(E('sheet.add'));
+  { const d = b.last('configure')[1].jobs[0].dests.at(-1); check('…and what was chosen is still what is sent', d.path === '/media/ana/Travel' && d.interval === 'weekly' && d.at === null, JSON.stringify(d)); }
+  await press(E('cancel'));
+  was = await secured();
+  fail('backup.saveFailed');
+  await press(E('change'), 0); await press(E('remove')); await press(E('sheet.save'));
+  check('what a job copies: said, the sheet stays as it was left', said('backup.saveFailed') && shown(E('sheet.not')) && !shown('Videos › Large'));
+  await press(E('cancel'));
+  await press(E('rename'));
+  await press(E('job.personal')); await key('x', 'x'); await press(E('sheet.save'));
+  check('a name: said, the sheet stays', said('backup.saveFailed') && shown(E('sheet.rename')), all().slice(-8).join('/'));
+  await press(E('cancel'));
+  await press(E('card.edit')); await press(E('removeDest.menu')); await press(E('removeDest.ok'));
+  check('removing a destination: said, and it is still there', said('backup.saveFailed') && JSON.stringify(b.cfg.jobs) === was);
+  if (shown(E('sheet.where'))) await press(E('cancel'));
+  check('nothing changed with any of them', JSON.stringify(b.cfg.jobs) === was);
+  b.api.configure = real;
+}
+
+// by hand and each hour have no time of day, also when one was typed before
+await secured();
+await press(E('card.edit')); await press(E('sheet.daily')); await type('03:00', '0415'); await press(E('sheet.hourly')); await press(E('sheet.save'));
+check('a time typed and then every hour: at is null', shown(E('sheet.where')) === false && b.last('configure')[1].jobs[0].dests[0].at === null, JSON.stringify(b.last('configure')?.[1].jobs[0].dests[0]));
+
+// refused by lord-server, then Cancel; and Cancel while it is being looked at takes back that one only
+was = await secured();
+await press(E('dests.add')); await press('Travel'); await press(E('sheet.add'));
+b.answer(() => 'backup.destUnwritable'); await flush(); n = b.calls.length;
+await press(E('cancel'));
+check('refused, then Cancel: nothing sent, the other one as it was', b.calls.length === n && JSON.stringify(b.cfg.jobs) === was);
+was = await secured();
+await press(E('dests.add')); await press('Travel'); await press(E('sheet.add'));
+check('being looked at: two', b.cfg.jobs[0].dests.length === 2);
+await press(E('cancel'));
+check('…Cancel: the new one goes, the other one as it was', JSON.stringify(b.cfg.jobs) === was, JSON.stringify(b.cfg.jobs));
+
+// a new job saved already (a place refused), Back, Cancel: the job goes with it, and only that one
+was = await secured();
+await press(E('newJob')); await press(E('sheet.kind.home')); await press(E('sheet.next')); await press('Travel'); await press(E('sheet.create'));
+b.answer((p) => (p.startsWith('/media/') ? 'backup.destUnwritable' : '')); await flush();
+check('a new job whose place is refused is there, without one', b.cfg.jobs.length === 2 && b.cfg.jobs[1].dests.length === 0);
+await press(E('sheet.back')); await press(E('sheet.next')); await press('Data'); await press(E('sheet.create'));
+check('…Back, Next, another place: the same job', b.cfg.jobs.length === 2 && b.cfg.jobs[1].dests.length === 1 && b.cfg.jobs[1].dests[0].path === '/media/ana/Data', JSON.stringify(b.cfg.jobs[1]));
+b.answer((p) => (p.startsWith('/media/') ? 'backup.destUnwritable' : '')); await flush();
+await press(E('sheet.back')); await press(E('cancel'));
+check('…Back, Cancel: that job goes, the first one as it was', JSON.stringify(b.cfg.jobs) === was, JSON.stringify(b.cfg.jobs));
+
+// Restore: a destination that is connected later doesn't take the place of the one shown
+await load('busy'); await press(E('job.personal'), 0); await page('tabRestore');
+b.set('3f0a91c2', { available: false }); await flush();
+check('Restore keeps the destination it shows when its disk goes', shown(E('destMissing')));
+b.set('3f0a91c2', { available: true }); await flush();
+await page('tabJobs');
 
 check('no React errors at the end', !errs.length, errs.slice(0, 2).join(' | '));
 process.exit(0);

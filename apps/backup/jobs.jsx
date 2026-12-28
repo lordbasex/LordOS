@@ -135,7 +135,8 @@ function JobPage({ job, cfg, st, vols, home, cols, onSheet, onAsk, onError }) {
   const rows = whole
     ? [<Item key="home" icon={<JobGlyph icon="home" size={22} />} title={tr('backup.home')} detail={[files ? count('backup.source.files', files) : '', out].filter(Boolean).join(' · ')} end={edit} />]
     : [...job.sources.map((s, i) => <Item key={s} icon={<FolderGlyph />} title={apart(relName(s))} detail={i ? '' : [files ? count('backup.source.filesAll', files) : '', out].filter(Boolean).join(' · ')} end={i ? null : edit} />),
-      ...(job.pending || []).map((s) => <Item key={`p${s}`} icon={<FolderGlyph color="#8e8e93" />} title={apart(relName(s))} detail={tr('backup.source.checking')} />)];
+      ...(job.pending || []).map((s) => <Item key={`p${s}`} icon={<FolderGlyph color="#8e8e93" />} title={apart(relName(s))} detail={tr('backup.source.checking')} />),
+      <View key="+" style={{ paddingHorizontal: 8, paddingVertical: 8, flexDirection: 'row' }}><LinkButton label={tr('backup.sheet.addFolder')} onClick={() => onSheet({ kind: 'job', job: job.id })} /></View>];
   return (
     <View style={{ gap: 18 }}>
       <Row style={{ gap: 10 }}>

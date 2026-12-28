@@ -209,6 +209,22 @@ export const dropJob = (cfg, id) => ({ ...cfg, jobs: cfg.jobs.filter((j) => j.id
 export const putDest = (cfg, job, id, patch) => swap(cfg, job, (j) => ({ ...j,
   dests: id ? j.dests.map((d) => (d.id === id ? { ...d, ...patch } : d)) : [...j.dests, { include: null, interval: 'daily', at: null, encrypt: false, ...patch }] }));
 export const dropDest = (cfg, job, id) => swap(cfg, job, (j) => ({ ...j, dests: j.dests.filter((d) => d.id !== id) }));
+// What a configure made that wasn't there: { job, dest, newJob }, by the ids lord-server gave (a place that is still being
+// looked at has its id too). dest: '' when no destination of that job is new. Never by path: the path may be another's.
+export function madeBy(before, after, job = '') {
+  const ids = (c) => new Set((c?.jobs || []).flatMap((j) => j.dests.map((d) => d.id)));
+  const jobs = new Set((before?.jobs || []).map((j) => j.id)), dests = ids(before);
+  const j = job ? jobOf(after, job) : (after?.jobs || []).find((x) => !jobs.has(x.id));
+  return { job: j?.id || '', dest: j?.dests.find((d) => d.id && !dests.has(d.id))?.id || '', newJob: !!j && !job };
+}
+// The settings without what a sheet had made (madeBy), or null when there is nothing of it to take back. A job that has
+// got a destination of somebody else since then stays.
+export function takeBack(cfg, made) {
+  const j = made?.job ? jobOf(cfg, made.job) : null;
+  if (!j) return null;
+  if (made.newJob && j.dests.every((d) => d.id === made.dest)) return dropJob(cfg, j.id);
+  return made.dest && j.dests.some((d) => d.id === made.dest) ? dropDest(cfg, j.id, made.dest) : null;
+}
 // Is it still what it was when it was opened? (what is being checked, and what is only of the check, doesn't count)
 const plain = (x) => JSON.stringify(x, (k, v) => (k === 'pending' ? undefined : v));
 export const sameItem = (a, b) => plain(a ?? null) === plain(b ?? null);
@@ -229,7 +245,7 @@ export function parseAt(s) {
   if (!m || +m[1] > 23 || +m[2] > 59) return undefined;
   return `${m[1].padStart(2, '0')}:${m[2].padStart(2, '0')}`;
 }
-export const validJobName = (s) => { const n = [...String(s ?? '').trim()]; return n.length >= 1 && n.length <= LIMITS.name && !n.some((ch) => ch < ' ' || ch === '\u007f'); };
+export const validJobName = (s) => { const n = [...String(s ?? '').trim()]; return n.length >= 1 && n.length <= LIMITS.name && !n.some((ch) => ch < ' ' || (ch >= '\u007f' && ch < '\u00a0')); };
 
 // A chosen or typed source: as an exclusion, but the home folder itself is one ({ rel: '' })
 export function sourceFor(input, home) {

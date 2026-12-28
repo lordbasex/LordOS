@@ -5,7 +5,7 @@ import {
   weekdayName, direction, backup, spacing, typeScale, fs, disks,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { choicesOf, placeOf, baseName, lastDays, onHomeDisk, sameItem } from './model.js';
+import { choicesOf, madeBy, placeOf, baseName, lastDays, onHomeDisk, sameItem } from './model.js';
 
 // ---- words ----
 export const RED = '#e5534b';
@@ -324,11 +324,12 @@ export const Working = ({ children }) => <Row style={{ gap: 8 }}><Spinner size={
 
 // ---- saving ----
 // const s = useSave(st, find)
-//   s.save(change, { job, asked, onDone })   change(cfg) → the settings to send, over the ones there are now.
+//   s.save(change, { job, asked, onMade, onDone })   change(cfg) → the settings to send, over the ones there are now.
 //       find(cfg): what is being edited, now: when somebody else changed it since the sheet opened (the command, another
 //       window) nothing is sent, and it is said. asked: the new places [{ path, source }], which
 //       lord-server looks at without holding the desktop: onDone(job, cfg) comes when all of them were taken, and
 //       otherwise s.error says why each one wasn't, with the sheet still open. job: its id ('' for a new one)
+//       onMade({ job, dest, newJob }): at once, when lord-server took the settings: what is new in them (model.js madeBy)
 //   s.busy     waiting for that answer
 //   s.job      the job that was saved ('' none yet)
 export function useSave(st, find = null) {
@@ -347,16 +348,16 @@ export function useSave(st, find = null) {
     setWait(null);
     setError(r.errors.map((e) => tr('backup.refused', { name: apart(e.source ? relName(e.path) : baseName(e.path)), error: errText(e.error) })).join('\n'));
   };
-  const save = (change, { job: id = '', asked = [], onDone } = {}) => {
+  const save = (change, { job: id = '', asked = [], onMade, onDone } = {}) => {
     setError('');
     try {
       const cfg = backup.config({ jobs: true });
       if (!cfg) throw new Error('backup.notRunning');
       if (find && !sameItem(find(cfg), opened.current)) { opened.current = find(cfg) ?? null; throw new Error('backup.changedMeanwhile'); }
-      const had = new Set(cfg.jobs.map((j) => j.id));
       backup.configure(change(cfg));
       const now = backup.config({ jobs: true });
-      const mine = id || (now?.jobs || []).find((j) => !had.has(j.id))?.id || '';
+      const made = madeBy(cfg, now, id), mine = id || made.job;
+      onMade?.(made);
       if (find) opened.current = find(now) ?? null;
       setJob(mine);
       done.current = onDone;

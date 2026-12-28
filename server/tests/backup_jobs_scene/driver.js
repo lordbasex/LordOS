@@ -34,8 +34,15 @@
     const r = id ? await sdk.media.saveImage(id, `${lord.fs.home()}/shot-${++n}.png`, { format: 'png' }) : null;
     log(`shot ${n} ${what} ${r && r.ok !== false ? 'saved' : 'missing'}`);
   };
-  const tab = (k) => click(t(`backup.tab${k}`), 0);
-  const job = (name) => click(name, 0);
+  let page = 'Jobs', cur = '';
+  const tab = (k) => { page = k; return click(t(`backup.tab${k}`), 0); };
+  // (a small window has the jobs in a list that opens: the one on the page, then the one wanted)
+  const job = async (name) => {
+    if (W >= 760 || page !== 'Jobs') { cur = name; return click(name, 0); }
+    if (cur === name || (!cur && name === personal())) { cur = name; return true; }
+    await click(cur, 0); cur = name;
+    return click(name, 'new');
+  };
   const personal = () => t('backup.job.personal');
   const kids = () => [...P.parent].reduce((m, [c, p]) => m.set(p, [...(m.get(p) || []), c]), new Map());
   // the mark beside a row's name in the tree: the row's checkbox is the sibling before its glyph
@@ -51,7 +58,7 @@
       b.load('restoring'); await sleep(350); await job('Work'); await shot('restore: restoring');
       b.load('restored'); await sleep(350); await shot('restore: restored');
       b.load('deleting'); await sleep(350); await shot('restore: deleting');
-      await job(personal()); await click('Travel · ' + t('backup.count', { count: 12 })); await click('Documents'); await shot('restore: a destination with a part, a folder picked');
+      await job(personal()); await click(t('backup.restore.dest', { name: 'Travel', what: t('backup.count', { count: 12 }) })); await click('Documents'); await shot('restore: a destination with a part, a folder picked');
       await tab('Settings'); await shot('settings');
     },
     async sheets() {
