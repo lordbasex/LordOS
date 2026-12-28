@@ -1,0 +1,74 @@
+#!/bin/sh
+# mac_drivers_test.sh — the lordos-mac-* packages (docs/MAC-DRIVERS.md): builds each one into a temporary folder and
+# checks what it holds, its scripts, and that its module is only for the listed Macs. When a Debian kernel's headers are
+# installed the module is compiled too, and its private structures compared with Debian's own module. It never installs
+# a package and never loads a module: that is done on a throwaway VM (tests/macdrv/).
+#   sh tests/mac_drivers_test.sh          (from server/; needs dpkg-deb and patch)
+set -eu
+cd "$(dirname "$0")/../.."
+for t in dpkg-deb patch; do command -v $t >/dev/null || { echo "skipped: needs $t"; exit 77; }; done
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+fails=0
+check() { if eval "$2"; then echo "  ok   $1"; else echo "  FAIL $1"; fails=$((fails + 1)); fi; }
+
+# every package: pinned sources, no compiled module, honest text, scripts that never fail
+for S in tools/iso/mkdeb-mac.sh tools/iso/mkdeb-mac-*.sh; do
+    N=$(basename "$S" .sh); N=lordos-${N#mkdeb-}
+    echo "$N:"
+    D=$(sh "$S" "$T")
+    check "built $(basename "$D")" '[ -f "$D" ]'
+    rm -rf "$T/x"; dpkg-deb -R "$D" "$T/x"
+    X=$T/x
+    check "its name" '[ "$(dpkg-deb -f "$D" Package)" = "$N" ]'
+    check "says it is not tested on a real Mac" 'dpkg-deb -f "$D" Description | grep -qi "not tested on a real Mac yet"'
+    check "no compiled module, no program, no service" '[ -z "$(find "$X" -name "*.ko*" -o -name "*.service" -o -path "*/bin/*" -type f -o -path "*/sbin/*" -type f)" ]'
+    check "a copyright file" '[ -s "$X/usr/share/doc/$N/copyright" ]'
+    [ -d "$X/usr/src" ] || continue
+    V=$(dpkg-deb -f "$D" Version)
+    check "nothing is downloaded" '! grep -rlE "(curl|wget|git clone|https?_proxy)" "$X/DEBIAN" "$X"/usr/src/*/build.sh "$X"/usr/src/*/dkms.conf 2>/dev/null | grep -q .'
+    check "the module has no alias of its own" '! grep -rqE "MODULE_DEVICE_TABLE|MODULE_ALIAS" "$X/usr/src/$N-$V"'
+    check "the module asks for the Mac's name" 'grep -rq "dmi_check_system" "$X/usr/src/$N-$V"'
+    # a DKMS that always fails: neither installing nor removing may
+    mkdir -p "$T/bin"; printf '#!/bin/sh\necho "$*" >> "%s/dkms-calls"\nexit 10\n' "$T" > "$T/bin/dkms"; chmod 755 "$T/bin/dkms"
+    mkdir -p "$T/mods/1.0/build/include"
+    sed "s#/lib/modules/#$T/mods/#g" "$X/DEBIAN/postinst" > "$T/postinst"
+    : > "$T/dkms-calls"
+    check "postinst with a build that fails" 'PATH="$T/bin:$PATH" sh "$T/postinst" configure "" 2>/dev/null && grep -q "install -m $N -v $V -k 1.0" "$T/dkms-calls"'
+    check "prerm with a DKMS that fails" 'PATH="$T/bin:$PATH" sh "$X/DEBIAN/prerm" remove'
+done
+
+echo "lordos-mac-audio, the module:"
+D=$(sh tools/iso/mkdeb-mac-audio.sh "$T"); rm -rf "$T/x"; dpkg-deb -R "$D" "$T/x"; A=$(echo "$T"/x/usr/src/lordos-mac-audio-*)
+for m in MacBookPro13,1 MacBookPro13,2 MacBookPro13,3 MacBookPro14,1 MacBookPro14,2 MacBookPro14,3 iMac18,1 iMac18,2 iMac18,3 iMac19,1 iMac19,2; do
+    check "$m is in the list" "grep -q 'MAC(\"$m\")' \"$A/cs8409-mac.c\""
+done
+check "an unknown kernel series is refused" '! (cd "$A" && ./build.sh 6.18.5+deb13-amd64 /nonexistent) 2>/dev/null'
+K=$(ls -d /usr/src/linux-headers-6.12.*+deb13-amd64 2>/dev/null | sort -V | tail -1)
+if [ -z "$K" ] || ! command -v make >/dev/null; then
+    echo "  skipped: compiling needs make and Debian's linux-headers-amd64"
+else
+    R=${K#/usr/src/linux-headers-}
+    check "it compiles for $R" '(cd "$A" && nice ./build.sh "$R" "$K") > "$T/log" 2>&1 || { tail -20 "$T/log"; false; }'
+    check "without warnings" '! grep -q "warning:" "$T/log"'
+    # issue 193 of snd_hda_macbookpro: a different hda_gen_spec loads and then crashes
+    G=$(ls /lib/modules/$R/kernel/sound/pci/hda/snd-hda-codec-generic.ko* 2>/dev/null | head -1)
+    if command -v pahole >/dev/null && [ -n "$G" ] && command -v xz >/dev/null; then
+        case "$G" in *.xz) xz -dc "$G" > "$T/g.ko" ;; *) cp "$G" "$T/g.ko" ;; esac
+        for s in hda_gen_spec hda_jack_tbl hda_codec auto_pin_cfg nid_path; do
+            pahole --btf_base "$K/vmlinux" -C $s "$T/g.ko" > "$T/a" 2>/dev/null || true
+            pahole --btf_base "$K/vmlinux" -C $s "$A/snd-hda-codec-cs8409-mac.ko" > "$T/b" 2>/dev/null || true
+            check "layout: struct $s is Debian's" '[ -s "$T/a" ] && cmp -s "$T/a" "$T/b"'
+        done
+    else
+        echo "  skipped: the layout needs pahole, xz and Debian's kernel $R"
+    fi
+    # the empty module that takes the driver's place, so that a build that fails can't stop a kernel's installation
+    check "a build that fails leaves an empty module and no error" '(cd "$A" && nice ./dkms-build.sh snd-hda-codec-cs8409-mac 6.18.5+deb13-amd64 "$K") > "$T/log" 2>&1 && grep -q "lordos_stub=Y" "$A/snd-hda-codec-cs8409-mac.ko"'
+    # a kernel whose private interface changed: the same headers with one other checksum
+    mkdir "$T/k"; for f in "$K"/* "$K"/.config "$K"/.kernelvariables; do ln -s "$f" "$T/k/"; done
+    rm "$T/k/Module.symvers"; sed 's/^0x[0-9a-f]*\(\tsnd_hda_gen_spec_init\t\)/0x00000001\1/' "$K/Module.symvers" > "$T/k/Module.symvers"
+    rm -f "$A"/*.ko
+    check "a kernel with another private interface is refused" '! (cd "$A" && nice ./build.sh "$R" "$T/k") > "$T/log" 2>&1 && grep -q "private sound interface changed" "$T/log" && [ ! -e "$A/snd-hda-codec-cs8409-mac.ko" ]'
+fi
+[ "$fails" = 0 ] && echo "mac-drivers-test: all passed" || { echo "mac-drivers-test: $fails failed"; exit 1; }

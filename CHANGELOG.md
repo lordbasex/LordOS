@@ -12,6 +12,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### In development, not in any release
 
+- **Drivers for Intel Macs that Debian doesn't have** (docs/MAC-DRIVERS.md). Not tested on a real Mac yet.
+  - `lordos-mac-audio`: sound for the MacBook Pro of 2016 and 2017 and the iMac of 2017 and 2019 (CS8409 chip, 11 models),
+    from the snd_hda_macbookpro project. DKMS builds it from what is in the package; nothing is downloaded.
+  - It is a driver of its own beside Debian's, which Dell laptops use, and it doesn't load on a computer that isn't in its list.
+  - It is built only for kernels whose private sound structures are known to be the ones it was written for; with any other it is
+    not built, a message says so, and everything else goes on as before.
+  - `lordos-mac` installs every package of this family.
 - **Game controllers for Android games** (docs/ANDROID-CONTROLLERS.md). LordOS's side is built; it does nothing until an Android
   image with its half of it, after build 27.
   - LordOS reads the controllers and tells Android's input reader what they do, only while an Android window is in front, the screen is
