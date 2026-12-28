@@ -1,0 +1,232 @@
+// restore.jsx — Backups' second page: of which job, from which of its destinations, which day and which files. Every call says
+// which destination it is about (`at`), and what a restore answered is shown only where it was asked for.
+import {
+  View, Text, ScrollView, Button, Toggle, Segmented, Dropdown, MenuButton, SidebarItem, SidebarToggle, SidebarOverlay, useSidebar, EmptyState, Hairline, useTheme,
+  backup, wm, t as tr, formatNumber, formatBytes, direction, clickSelect, NO_SELECTION, typeScale, spacing,
+} from '@lordos/sdk';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { statusOf, restoreTarget, baseName, wrongIn, needsSetup, MAX_RESTORE } from './model.js';
+import { Row, Label, Note, Problem, RED, FolderGlyph, FileGlyph, when, cap, apart, errText, thrown, count, jobName, destName } from './parts.jsx';
+
+const join = (rel, n) => (rel ? `${rel}/${n}` : n);
+const clip = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
+
+// a few short choices side by side, or a list when they don't fit
+function Choose({ label, value, options, onChange, room }) {
+  const len = options.reduce((n, [, l]) => n + String(l).length * 7.5 + 28, 0);
+  return (
+    <Row style={{ gap: 10, minWidth: 0 }}>
+      <Label dim>{label}</Label>
+      {options.length > 1 && len < room ? <Segmented appearance="neutral" value={value} onChange={onChange} options={options} />
+        : options.length > 1 ? <Dropdown value={value} width={Math.max(150, Math.min(260, room))} options={options} onChange={onChange} />
+          : <Label weight={600} one>{options[0]?.[1] || ''}</Label>}
+    </Row>
+  );
+}
+
+export function Restore({ st, cfg, vols, home, width, job, onChoose, onSheet, onAsk, icon }) {
+  const [from, setFrom] = useState({});                        // job → the destination last looked at
+  const saved = (job?.dests || []).filter((c) => !c.pending);
+  const there = saved.find((c) => { const d = statusOf(st, job.id, c.id); return d?.available && d.count > 0; });
+  const dest = saved.find((c) => c.id === from[job.id]) || there || saved[0] || null;
+  // the one shown stays the one shown: a disk that is connected later doesn't take its place under the person's hands
+  useEffect(() => { if (there && dest && !from[job.id]) setFrom((f) => ({ ...f, [job.id]: dest.id })); }, [job?.id, dest?.id, !!there]);
+  if (!job) return <EmptyState icon={icon} title={tr('backup.noJobs.title')} hint={tr('backup.noJobs.body')} />;
+  const small = width < 760;
+  const label = (c) => { const n = statusOf(st, job.id, c.id)?.count; return tr('backup.restore.dest', { name: apart(destName(c.path, vols, home)), what: n > 0 ? tr('backup.count', { count: n }) : tr('backup.restore.none') }); };
+  const picks = [
+    <Choose key="j" label={tr('backup.restore.job')} value={job.id} onChange={onChoose} room={small ? width - 140 : width * 0.4} options={cfg.jobs.map((j) => [j.id, jobName(j)])} />,
+    dest ? <Choose key="d" label={tr('backup.restore.from')} value={dest.id} onChange={(id) => setFrom((f) => ({ ...f, [job.id]: id }))} room={small ? width - 140 : width * 0.44} options={saved.map((c) => [c.id, label(c)])} /> : null,
+  ];
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={{ paddingHorizontal: small ? 14 : 22, paddingVertical: 10, gap: small ? 8 : 26, flexDirection: small ? 'column' : 'row' }}>{picks}<Hairline edge="bottom" /></View>
+      {dest ? <Files key={`${job.id}|${dest.id}`} st={st} job={job} c={dest} vols={vols} home={home} onSheet={onSheet} onAsk={onAsk} icon={icon} />
+        : <EmptyState icon={icon} title={tr('backup.emptyTitle')} hint={tr('backup.risk.none')} />}
+    </View>
+  );
+}
+
+function Files({ st, job, c, vols, home, onSheet, onAsk, icon }) {
+  const th = useTheme();
+  const at = useMemo(() => ({ job: job.id, dest: c.id }), [job.id, c.id]);
+  const d = statusOf(st, job.id, c.id);
+  const read = () => { try { return backup.list(at) || []; } catch (e) { return []; } };
+  const [snaps, setSnaps] = useState(read);
+  const [sel, setSel] = useState(null);
+  const [rel, setRel] = useState('');
+  const [items, setItems] = useState([]);
+  // the rows picked, as in Files: a click picks one, Shift a range from the last one, Ctrl (or ⌘) adds or takes out (#231)
+  const [pick, setPick] = useState(NO_SELECTION);
+  const [replace, setReplace] = useState(false);
+  const [err, setErr] = useState('');
+  const reads = st?.reads;
+  useEffect(() => { setSnaps(read()); }, [d?.last?.when, d?.state, d?.count, reads]);
+  const list = useMemo(() => [...snaps].reverse(), [snaps]);
+  useEffect(() => { if (!sel && list.length) setSel(list[0].id); if (sel && !snaps.find((s) => s.id === sel)) setSel(list[0]?.id || null); }, [list]);
+  // the folder shown: lord-server reads it from the disk without holding the desktop (null until then; st.reads says when)
+  const [slow, setSlow] = useState(false);     // it takes a while: said, instead of an empty folder
+  const got = useRef(null);
+  useEffect(() => {
+    setPick(NO_SELECTION); setItems([]); setErr(''); setSlow(false);
+    got.current = null;
+    if (!sel) return undefined;
+    const id = setTimeout(() => { if (got.current === null) setSlow(true); }, 250);
+    return () => clearTimeout(id);
+  }, [sel, rel]);
+  useEffect(() => {
+    if (!sel || got.current === `${sel}|${rel}`) return;
+    let l = [], bad = '';
+    try { l = backup.ls(sel, rel, at); } catch (e) { bad = thrown(e); }
+    if (l === null) return;
+    got.current = `${sel}|${rel}`;
+    setItems(l); setErr(bad); setSlow(false);
+  }, [sel, rel, reads]);
+  // one restore at a time in all of Backups; another destination's copy steps aside for it (docs/BACKUP-JOBS.md 16.4)
+  const locked = !!(d?.locked || d?.unreadable) && !needsSetup(c, d);
+  const busy = !d || d.available === false || ['running', 'paused', 'restoring', 'deleting', 'unlocking'].includes(d.state) || (st?.now || []).some((n) => n.kind !== 'backup');
+  const lastRestored = useRef('');               // what was asked for: Recover looks in the same (after opening the window again, in everything)
+  const restore = (r, recover = false) => {
+    if (r == null) return;
+    setErr('');
+    lastRestored.current = r;
+    try { backup.restore(sel, r, { ...(recover ? { recover: true } : { replace }), ...at }); } catch (e) { setErr(thrown(e)); }
+  };
+  const picked = pick.selected;
+  const target = restoreTarget(rel, picked);
+  const crumbs = rel ? rel.split('/') : [];
+  const rr = st?.restore && st.restore.job === job.id && st.restore.dest === c.id && st.restore.id === sel ? st.restore : null;
+  const box = useRef(null);
+  const [room, setRoom] = useState(760);
+  useEffect(() => { const id = setTimeout(() => { if (!box.current) return; const w = Math.round(lord.getLayout(box.current.id)[2]); if (w > 0 && Math.abs(w - room) > 2) setRoom(w); }, 20); return () => clearTimeout(id); });
+  const narrow = room < 700, tight = room < 860;      // tight: Restore Everything and Delete go to a menu, so the option's words are whole
+  // a small window: the list of backups hides behind a button and opens over the files
+  const side = useSidebar(640, 'backup');
+  if (!list.length) {
+    // "No backups" only when the disk is there and has said so
+    const gone = d?.checking ? 'backup.checking' : d && d.available === false ? 'backup.destMissing' : '';
+    return <EmptyState icon={icon} title={tr(gone || 'backup.emptyTitle')} hint={gone ? '' : tr('backup.restore.empty')} />;
+  }
+  const whenSel = when(snaps.find((s) => s.id === sel)?.time);
+  const keys = items.map((it) => it.name);
+  const full = c.include ? job.dests.find((x) => !x.include && !x.pending) : null;
+  const restoreLabel = picked.length > 1 ? tr('backup.restoreSelected', { count: Math.min(picked.length, MAX_RESTORE) })
+    : picked.length ? tr('backup.restoreItem', { name: apart(picked[0]) }) : rel ? tr('backup.restoreFolder') : tr('backup.restorePick');
+  // each is asked; only the answer is final
+  const askAll = () => onAsk({ safe: true, title: tr('backup.restoreAllTitle'), ok: tr('backup.restoreAll'), run: () => restore(''),
+    detail: `${tr(replace ? 'backup.restoreAllReplace' : 'backup.restoreAllKeep', { when: whenSel })}${c.include ? ` ${tr('backup.restore.partial', { name: apart(destName(c.path, vols, home)) })}` : ''}` });
+  const askDelete = () => onAsk({ title: tr('backup.deleteTitle'), ok: tr('backup.delete'), detail: tr('backup.deleteBody', { when: whenSel }), run: () => backup.remove(sel, at) });
+  const askRecover = () => onAsk({ safe: true, title: tr('backup.recoverTitle'), ok: tr('backup.recoverOk'), detail: tr('backup.recoverBody'), run: () => restore(lastRestored.current, true) });
+  const no = busy || locked;
+  const sidebar = (
+    <View style={{ width: 230, ...(side.narrow ? { flex: 1 } : null), backgroundColor: th.sidebarBg }}>
+      <ScrollView style={{ flex: 1 }}>
+        <View style={{ paddingHorizontal: 10, paddingVertical: 10, gap: 2 }}>
+          {list.map((s) => <SidebarItem key={s.id} label={cap(when(s.time))} selected={sel === s.id} onClick={() => { setSel(s.id); setRel(''); if (side.narrow) side.close(); }} />)}
+        </View>
+      </ScrollView>
+      <Hairline edge="end" />
+    </View>
+  );
+  const line = `1px solid ${th.separator}`;
+  return (
+    <View style={{ flex: 1, flexDirection: 'row' }}>
+      {side.narrow ? null : sidebar}
+      <View ref={box} style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flex: 1, minHeight: 0, paddingHorizontal: narrow ? 14 : 22, paddingTop: 12, gap: 10 }}>
+          <Row style={{ gap: 8, minHeight: 28 }}>
+            {side.narrow ? <SidebarToggle shown={side.shown} onClick={side.toggle} /> : null}
+            <Row style={{ flex: 1, minWidth: 0, gap: 5, overflow: 'hidden' }}>
+              <View onClick={() => setRel('')}><Text style={{ fontSize: 13, fontWeight: 600, color: rel ? th.accent : th.text, whiteSpace: 'nowrap' }}>{tr('backup.home')}</Text></View>
+              {crumbs.map((n, i) => (
+                <Row key={i} style={{ gap: 5 }}>
+                  <Text style={{ fontSize: 13, color: th.textDim }}>{direction() === 'rtl' ? '‹' : '›'}</Text>
+                  <View onClick={() => setRel(crumbs.slice(0, i + 1).join('/'))}><Text style={{ fontSize: 13, color: i === crumbs.length - 1 ? th.text : th.accent, whiteSpace: 'nowrap' }}>{n}</Text></View>
+                </Row>
+              ))}
+            </Row>
+            <Button small final={false} label={tr('backup.openFiles')} onClick={() => { let p = null; try { p = backup.path(sel, at); } catch (e) { setErr(thrown(e)); } if (p) wm.open('files', { new: true, args: { path: rel ? `${p}/${rel}` : p } }); }} />
+            {d?.encrypted && !d.locked ? <Button small final label={tr('backup.protect.lock')} onClick={() => { try { backup.lock(at); } catch (e) { setErr(thrown(e)); } }} /> : null}
+          </Row>
+          {d?.checking || d?.available === false ? <Note tone={d.checking ? 'busy' : 'warn'}>{tr(d.checking ? 'backup.checking' : 'backup.destMissing')}</Note> : null}
+          {d?.unreadable ? <Note tone="bad">{errText('backup.encUnreadable')}</Note>
+            : locked ? <Note tone="warn" action={<Button small final={false} label={tr('backup.card.unlock')} onClick={() => onSheet({ kind: 'protect', job: job.id, dest: c.id })} />}>{tr('backup.restore.locked')}</Note> : null}
+          {c.include ? <Note>{full ? tr('backup.restore.some', { name: apart(destName(c.path, vols, home)), other: apart(destName(full.path, vols, home)) }) : tr('backup.restore.partial', { name: apart(destName(c.path, vols, home)) })}</Note> : null}
+          <View style={{ flex: 1, minHeight: 0, borderRadius: th.groupRadius, overflow: 'hidden', border: line, marginBottom: 12 }}>
+            <ScrollView resetKey={`${sel}|${rel}`} style={{ flex: 1 }}>
+              <View>
+                {items.map((it) => {
+                  const on = picked.includes(it.name), dimFg = on ? 'rgba(255,255,255,0.85)' : th.textDim;
+                  return (
+                    <View key={it.name} onClick={(e) => setPick(clickSelect(pick, keys, it.name, { shift: !!e?.shift, toggle: !!(e?.ctrl || e?.meta), multiple: true }))}
+                      onDoubleClick={() => it.dir && setRel(join(rel, it.name))}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 38, paddingHorizontal: 14, backgroundColor: on ? th.accent : 'transparent', borderBottomWidth: 1, borderBottomColor: th.separator }}>
+                      <View style={{ width: 20, alignItems: 'center' }}>
+                        {it.dir ? <FolderGlyph size={18} color={on ? '#ffffff' : undefined} /> : it.link ? <Text style={{ fontSize: 13, color: dimFg }}>↪</Text> : <FileGlyph color={dimFg} />}
+                      </View>
+                      <Text style={{ flex: 1, minWidth: 0, fontSize: 13, color: on ? '#fff' : th.text, textAlign: 'start', ...clip }}>{it.name}</Text>
+                      <Text style={{ width: 80, fontSize: 12, color: dimFg, whiteSpace: 'nowrap', textAlign: 'end' }}>{it.dir ? '' : formatBytes(it.size)}</Text>
+                      {!narrow ? <Text style={{ width: 150, fontSize: 12, color: dimFg, whiteSpace: 'nowrap', textAlign: 'end' }}>{when(it.mtime)}</Text> : null}
+                    </View>
+                  );
+                })}
+                {!items.length ? <EmptyState title={null} hint={err || (got.current !== null ? tr('backup.emptyFolder') : slow ? tr('backup.checking') : '')} /> : null}
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+        <View style={{ paddingHorizontal: narrow ? 14 : 22, paddingVertical: 12, gap: spacing.s }}>
+          <Hairline edge="top" />
+          {wrongIn(d?.check, sel).map((l) => <Problem key={l.key}>{tr(l.key, { count: formatNumber(l.count, 0) })}</Problem>)}
+          <Results rr={rr} busy={no} onRecover={askRecover} />
+          {err && items.length ? <Problem>{err}</Problem> : null}
+          {d?.encrypted ? <Label dim size={typeScale.caption}>{tr('backup.linksNever')}</Label> : null}
+          <Row style={{ gap: spacing.s }}>
+            <Toggle small final={false} on={replace} onChange={setReplace} />
+            <Label size={13} one style={{ flex: 1, minWidth: 0 }}>{tr('backup.replace')}</Label>
+            {tight ? (
+              <MenuButton title={tr('backup.more')} items={[{ label: tr('backup.restoreAll'), disabled: no, final: false, onClick: askAll }, '-',
+                { label: tr('backup.delete'), destructive: true, disabled: busy, final: false, onClick: askDelete }]} />
+            ) : [<Button key="del" final={false} label={tr('backup.delete')} disabled={busy} onClick={askDelete} />, <Button key="all" final={false} label={tr('backup.restoreAll')} disabled={no} onClick={askAll} />]}
+            <Button label={restoreLabel} primary final disabled={no || target == null} style={{ maxWidth: narrow ? 200 : 280, overflow: 'hidden' }} onClick={() => restore(target)} />
+          </Row>
+        </View>
+      </View>
+      {side.narrow && side.shown ? <SidebarOverlay width={230} onClose={side.close}>{sidebar}</SidebarOverlay> : null}
+    </View>
+  );
+}
+
+// how the restore asked for here is going, or went. rr: st.restore, or null when it is of another backup
+function Results({ rr, busy, onRecover }) {
+  if (!rr) return null;
+  const done = tr('backup.restoredInfo', { count: rr.files, both: rr.keptBoth, replaced: rr.replaced });
+  if (!rr.done) return <Label dim size={12} one>{rr.count > 1 ? tr('backup.restoringItem', { index: rr.index, count: rr.count, name: apart(baseName(rr.current)) }) : tr('backup.restoring')}</Label>;
+  return [
+    /* files that weren't protected in the encrypted backup: never put back by themselves; the person may have them apart */
+    rr.emptyKey > 0 ? (
+      <Row key="u" style={{ gap: spacing.s }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Problem>{tr('backup.unprotected', { count: formatNumber(rr.emptyKey, 0) })}</Problem>
+          <Label dim size={typeScale.caption} one>{(rr.unprotected || []).join(' · ')}</Label>
+        </View>
+        <Button small final={false} label={tr('backup.recover')} disabled={busy} onClick={onRecover} />
+      </Row>
+    ) : null,
+    /* links of an encrypted backup are never made: the person has the list (docs/SYSTEM.md, "Encryption") */
+    rr.links > 0 ? (
+      <Row key="l" style={{ gap: spacing.s }}>
+        <Label dim size={12} style={{ flex: 1, minWidth: 0 }}>{tr('backup.linksLeft', { count: formatNumber(rr.links, 0), file: baseName(rr.linksFile) })}</Label>
+        {rr.linksFile ? <Button small final={false} label={tr('backup.notify.open')} onClick={() => wm.open('editor', { new: true, args: { path: rr.linksFile } })} /> : null}
+      </Row>
+    ) : null,
+    rr.recover && rr.folder ? (
+      <Row key="r" style={{ gap: spacing.s }}>
+        <Label size={12} style={{ flex: 1, minWidth: 0 }}>{tr('backup.recovered', { count: formatNumber(rr.files, 0), folder: baseName(rr.folder) })}</Label>
+        <Button small final={false} label={tr('backup.openFiles')} onClick={() => wm.open('files', { new: true, args: { path: rr.folder } })} />
+      </Row>
+    ) : <Label key="i" dim size={12}>{rr.ok || (rr.failed || []).length ? done : tr('backup.restoreFailed', { error: errText(rr.error) || count('backup.restoreErrors', rr.errors) })}</Label>,
+    ...(rr.ok ? [] : (rr.failed || []).map((f, i) => <Label key={`f${i}`} size={12} one style={{ color: RED }}>{tr('backup.restoreItemFailed', { name: apart(baseName(f.rel)), error: errText(f.error) })}</Label>)),
+    rr.failedCount > (rr.failed || []).length ? <Problem key="m">{tr('backup.restoreMoreFailed', { count: rr.failedCount - (rr.failed || []).length })}</Problem> : null,
+  ];
+}

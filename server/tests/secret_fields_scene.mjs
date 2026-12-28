@@ -70,12 +70,16 @@ lord.vault = {
   poll: () => (replies.length ? JSON.stringify(replies.splice(0)) : null),
   promptDone: () => true,
 };
-let bst = { state: 'idle', dest: '', destAvailable: true, destEncrypted: false, locked: false, last: {}, progress: {}, restore: {}, unlock: {} };
-let bcfg = { dest: '/media/u/USB', interval: 'hourly', pauseOnBattery: true, encrypt: true, exclude: [] };
+// Backups' only job, with a destination that was asked to be encrypted and has no passphrase yet
+const BAT = { job: '00000000', dest: '3f0a91c2' };
+const bstat = (d) => ({ state: 'idle', dest: '', destAvailable: true, destEncrypted: false, locked: false, last: {}, progress: {}, restore: {}, unlock: {}, rev: 1, off: false, settings: 'ok', now: [], choices: [],
+  jobs: [{ id: BAT.job, dests: [{ id: BAT.dest, state: 'locked', why: '', available: true, checking: false, free: 1, total: 2, encrypted: false, locked: true, unreadable: false, sameDisk: false, next: 0, lastOk: 0, seen: 0, late: false, count: 0, oldest: 0, progress: null, last: null, unlock: null, check: null, ...d }] }] });
+let bst = bstat({});
+let bcfg = { version: 1, rev: 1, pauseOnBattery: true, off: false, jobs: [{ id: BAT.job, name: '', icon: 'home', sources: [''], exclude: [], dests: [{ id: BAT.dest, path: '/media/u/USB', include: null, interval: 'hourly', at: null, encrypt: true }] }] };
 lord.backup = {
-  status: () => bst, config: () => ({ ...bcfg }), configure: (c) => { bcfg = { ...bcfg, ...c }; }, list: () => [],
+  status: () => bst, config: () => JSON.parse(JSON.stringify(bcfg)), configure: (c) => { bcfg = { ...bcfg, ...c }; }, list: () => [],
   unlock: (pass, create) => { calls.unlock.push({ pass, create }); return true; },
-  unlockSecret: (a, b, create) => { const same = !b || lord.secret.same(a, b); const [pass, rep] = spend(a, b); calls.unlockSecret.push({ pass, rep, create, args: [typeof a, typeof b] }); return same ? true : false; },
+  unlockSecret: (a, b, create, at) => { const same = !b || lord.secret.same(a, b); const [pass, rep] = spend(a, b); calls.unlockSecret.push({ pass, rep, create, at, args: [typeof a, typeof b] }); return same ? true : false; },
 };
 
 // ---- the scene: Settings → Users in a window, Backups' settings, and the keyring's prompt over them ----
@@ -235,34 +239,37 @@ check('no unlock request with a password was built in JavaScript', calls.vaultRe
 check('the prompt\'s field is closed with it', sec.fields.size === 0 && sec.keys === 0);
 
 // ======== Backups: turning encryption on (the passphrase twice), then unlocking ========
-check('Backups asks for the passphrase twice', shown(backupEn.encPass) && shown(backupEn.encPass2));
-await clickText(backupEn.encPass, () => sec.keys > 0);
+globalThis.__lordBackup(bst);             // (the store read lord.backup when the SDK loaded, before this stub)
+await flush();
+await clickText(backupEn['card.passphrase'], () => shown(backupEn['pass.new']));
+check('Backups asks for the passphrase twice', shown(backupEn['pass.new']) && shown(backupEn['pass.again']));
+await clickText(backupEn['pass.new'], () => sec.keys > 0);
 await type('frase 1');
-await clickText(backupEn.encTurnOn, () => shown(backupEn.encShort));
-check('shorter than 8 characters: refused from the count alone', shown(backupEn.encShort) && calls.unlockSecret.length === 0);
+await clickText(backupEn['protect.turnOn'], () => shown(backupEn['pass.short']));
+check('shorter than 8 characters: refused from the count alone', shown(backupEn['pass.short']) && calls.unlockSecret.length === 0);
 await clickText(dots(7), () => sec.keys > 0);
 await type('234');
-await clickText(backupEn.encPass2, () => sec.fields.size === 2 && sec.fields.get(sec.keys) === '');
+await clickText(backupEn['pass.again'], () => sec.fields.size === 2 && sec.fields.get(sec.keys) === '');
 await type('frase 1235');
-await clickText(backupEn.encTurnOn, () => shown(backupEn.encMismatch));
-check('the repeat differs: refused, nothing sent', shown(backupEn.encMismatch) && calls.unlockSecret.length === 0);
+await clickText(backupEn['protect.turnOn'], () => shown(backupEn['pass.mismatch']));
+check('the repeat differs: refused, nothing sent', shown(backupEn['pass.mismatch']) && calls.unlockSecret.length === 0);
 await clickText(dots(10), () => sec.keys > 0, -1);
 await back(); await type('4');
 await word('submit');
 {
   const c = calls.unlockSecret[0];
-  check('Turn On: lord.backup.unlockSecret is given the two handles', !!c && c.pass === 'frase 1234' && c.rep === 'frase 1234' && c.create === true && c.args.join() === 'number,number');
+  check('Turn On: lord.backup.unlockSecret is given the two handles', !!c && c.pass === 'frase 1234' && c.rep === 'frase 1234' && c.create === true && JSON.stringify(c.at) === JSON.stringify(BAT) && c.args.join() === 'number,number');
 }
-bst = { ...bst, destEncrypted: true, locked: true, state: 'locked' };
+bst = bstat({ encrypted: true });
 globalThis.__lordBackup(bst);
 await flush();
-check('a locked destination: one passphrase field and Unlock', shown(backupEn.encUnlock) && shown(backupEn.encPass) && !shown(backupEn.encPass2));
-await clickText(backupEn.encPass, () => sec.keys > 0);
+check('a locked destination: one passphrase field and Unlock', shown(backupEn['protect.unlock']) && shown(backupEn['pass.ask']) && !shown(backupEn['pass.again']));
+await clickText(backupEn['pass.ask'], () => sec.keys > 0);
 await type('frase 1234');
-await clickText(backupEn.encUnlock, () => calls.unlockSecret.length > 1);
+await clickText(backupEn['protect.unlock'], () => calls.unlockSecret.length > 1);
 {
   const c = calls.unlockSecret[1];
-  check('Unlock: the handle, no repeat', !!c && c.pass === 'frase 1234' && c.rep === undefined && c.create === false);
+  check('Unlock: the handle, no repeat', !!c && c.pass === 'frase 1234' && c.rep === undefined && c.create === false && JSON.stringify(c.at) === JSON.stringify(BAT));
   check('lord.backup.unlock was never given a string', calls.unlock.length === 0 && !leaked());
 }
 
