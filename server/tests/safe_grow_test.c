@@ -29,6 +29,7 @@ static uint64_t inside_len, used, files = 1000000, below_left = 500 * GB;     /*
 static char arg[128], action[32];
 
 int safelist(SafeOpen *o, int max) { pthread_mutex_lock(&mu); int n = is_open && max > 0; if (n) *o = one; pthread_mutex_unlock(&mu); return n; }
+int safelist_room(const char *mount, struct statvfs *v) { (void)mount; (void)v; return -1; }
 int safelist_find(const SafeId *id, SafeOpen *o) { SafeOpen x; int n = safelist(&x, 1) && safedm_same(&x.id, id); if (n && o) *o = x; return n; }
 int safelist_io(const SafeOpen *o, uint64_t *n) { (void)o; static uint64_t v; *n = ++v; return 0; }
 static int looked_now;
@@ -127,6 +128,17 @@ int main(void) {
     /* it is said to be open once there is room ahead, and at once when it has it */
     opened(128 * MB, 100 * GB);
     { pthread_t w; void *ms; pthread_create(&w, NULL, waits_open, NULL); UNTIL(inside_len > 128 * MB); pthread_join(w, &ms); check(inside_len == 368 * MB && *(double *)ms < 1500, "%.0f ms", *(double *)ms); }
+
+    /* one that was left open and full, when a session begins: a small save waits for the first look at it, and no more than that */
+    for (int k = 0; k < 3; k++) {
+        static uint64_t small = MB;
+        pthread_t w; void *ms;
+        opened(36 * MB, 100 * GB); refuse = k == 1; went = 0;
+        if (k == 2) { UNTIL(inside_len > 36 * MB); pump(120); }
+        pthread_create(&w, NULL, wants, &small); UNTIL(went); pthread_join(w, &ms);
+        if (k == 1) check(inside_len == 36 * MB && *(double *)ms > 2000 && *(double *)ms < 3000, "root doesn't make it larger: it is written all the same, and fails: %.0f ms", *(double *)ms);
+        else check(inside_len >= used + small && *(double *)ms < (k ? 60 : 1500), "%d: %.0f ms", k, *(double *)ms);
+    }
 
     /* a lock, a sleep or a sign-out: it isn't waited for one moment more, whether it came before or in the middle */
     for (int k = 0; k < 2; k++) {

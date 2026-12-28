@@ -326,6 +326,7 @@ static char *op_write(Req *r) {
     char real[PATH_MAX + 300], err[256] = "", *json = NULL;
     const char *name = in_folder(r, real, sizeof real, &json);
     if (!name) return json;
+    fsops_room(real, r->len);
     return fsops_write_at(r->dirfd, name, r->data, r->len, 1, err, sizeof err) ? error_json(err) : strdup("{\"ok\":true}");
 }
 
@@ -382,6 +383,7 @@ static char *op_make(Req *r) {
     int fd = -1, e_fill, kit = r->how == FSO_KIT;
     if (cancelled(r)) return errno_json(ECANCELED);
     const char *name = in_folder(r, real, sizeof real, &json);
+    if (name) fsops_room(real, r->src ? r->len : 1);
     if (!name) {
         if (!kit) return json;
         int prot = json && strstr(json, "fs.protected") != NULL;
