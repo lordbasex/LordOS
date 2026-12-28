@@ -69,6 +69,7 @@
 #define CHECK_NAMED 32                  /* backups with wrong files named in the status */
 #define CHECK_NAMED_EACH 8              /* the same in each destination of status().jobs */
 #define LS_SLOTS 6                      /* folders of backups being read or just read */
+#define FOUND_TOLD 32                   /* other backups in the status, of all the disks */
 #define LS_KEEP 30.0                    /* s a folder's listing is kept for whoever asked */
 #define SEEN_SAVE 3600                  /* s between two saves of "last seen" with nothing else new */
 #define LATE_AWAY (7 * 86400)           /* s without a backup of a disk that isn't there */
@@ -141,8 +142,9 @@ typedef struct Dest {
         const char *why;                    /* usable, but no backup goes there: the reason (a code) */
         double freeb, totalb, at;
         long seq;                           /* the look_want this answers */
-        int n;
+        int n, nfound;
         char (*ids)[BK_ID_LEN], real[PATH_MAX];     /* the backups, oldest first, and their folder's real path */
+        BkjFound *found;                    /* the folders with backups on that disk, its own too (docs/BACKUP-JOBS.md 16.3) */
     } disk;
     long look_want, look_min;               /* looks asked for; an answer begun before look_min is out of date */
     long look_tell;                         /* backup_look's: its end is an event even with nothing new; 0: none */
@@ -179,7 +181,7 @@ typedef struct Pend {
     char job[BKJ_ID], instead[BKJ_ID];      /* instead: the destination that goes when this one is taken */
     char rel[PATH_MAX];                     /* a source */
     BkjDest d;                              /* a destination; its incl is this one's own */
-    char sent[PATH_MAX], error[160];
+    char sent[PATH_MAX], folder[BKJ_FOLDER], error[160];
 } Pend;
 enum { P_WAIT, P_CHECKING, P_TAKEN, P_REFUSED };
 
@@ -287,6 +289,7 @@ static void let_go(Dest *d) {
     bkc_wipe(d->sec, sizeof *d->sec);
     secret_used[d->sec - secrets] = 0;
     free(d->disk.ids);
+    free(d->disk.found);
     if (d->chk.st == CHK_DONE) bk_check_free(&d->chk.r);
     free(d);
 }
@@ -341,8 +344,26 @@ static void new_id(char out[BKJ_ID]) {
 
 static void disk_forget(Dest *d) {
     free(d->disk.ids);
+    free(d->disk.found);
     memset(&d->disk, 0, sizeof d->disk);
     d->disk.freeb = d->disk.totalb = -1;
+}
+
+/* the folder of its disk a destination writes in. -1: it has no name */
+static int folder_of(const BkjJob *j, const BkjDest *c, char *out, size_t n) {
+    if (!c->folder[0]) return bkj_folder(j, host, user, out, n);
+    return (size_t)snprintf(out, n, "%s", c->folder) < n ? 0 : -1;
+}
+static int same_place(const Dest *d, const BkjDest *c) { return !strcmp(d->path, c->path) && !strcmp(d->cf->folder, c->folder); }
+static int pend_place(const Pend *p, const BkjDest *c) { return !strcmp(p->sent, c->path) && !strcmp(p->folder, c->folder); }
+/* another destination that writes in that folder of that disk (path), but for the one of that id: two jobs in one would be one history */
+static int folder_taken(const BkjSet *s, const char *path, const char *folder, const char *but) {
+    char f[256];
+    for (int i = 0; i < s->njobs; i++) for (int k = 0; k < s->j[i].ndests; k++) {
+        const BkjDest *c = &s->j[i].d[k];
+        if (strcmp(c->id, but) && !strcmp(c->path, path) && !folder_of(&s->j[i], c, f, sizeof f) && !strcmp(f, folder)) return 1;
+    }
+    return 0;
 }
 
 /* NULL: no memory, or too many removed ones still held */
@@ -350,7 +371,7 @@ static Dest *dest_new(const BkjJob *j, const BkjDest *c) {
     int s = 0;
     while (s < DESTS_MAX + 32 && secret_used[s]) s++;
     char folder[256];
-    Dest *d = s < DESTS_MAX + 32 && ndests < DESTS_MAX && !bkj_folder(j, host, user, folder, sizeof folder) ? calloc(1, sizeof *d) : NULL;
+    Dest *d = s < DESTS_MAX + 32 && ndests < DESTS_MAX && !folder_of(j, c, folder, sizeof folder) ? calloc(1, sizeof *d) : NULL;
     if (!d) return NULL;
     if (pathf(d->machine, sizeof d->machine, "%s/" BK_DIRNAME "/%s", c->path, folder)) { free(d); return NULL; }
     secret_used[s] = 1;
@@ -821,7 +842,7 @@ static void *look_main(void *arg) {
     while (!d->gone && d->disk.seq < d->look_want) {
         long seq = d->look_want;
         d->look_since = now_s();
-        int was_there = d->disk.known && d->disk.avail;
+        int was_there = d->disk.known && d->disk.avail, others = d->disk.known < 2 || !was_there || d->look_tell || !d->disk.found;
         pthread_mutex_unlock(&mu);
         char real[PATH_MAX] = "", dreal[PATH_MAX];
         struct stat st;
@@ -860,9 +881,12 @@ static void *look_main(void *arg) {
         char (*ids)[BK_ID_LEN] = mfd >= 0 ? list_of(at, &n) : NULL;
         if (n && !realpath(at, real)) real[0] = 0;
         if (mfd >= 0) close(mfd);
+        /* and the other backups there are, when the disk comes or somebody looks at the window */
+        BkjFound *found = usable && others ? calloc(BKJ_FOUND, sizeof *found) : NULL;
+        int nfound = found ? bkj_found(d->path, found, BKJ_FOUND) : 0;
         pthread_mutex_lock(&mu);
-        if (d->gone) { free(ids); break; }
-        if (seq < d->look_min) { free(ids); continue; }        /* the thread changed the disk meanwhile: once more */
+        if (d->gone) { free(ids); free(found); break; }
+        if (seq < d->look_min) { free(ids); free(found); continue; }        /* the thread changed the disk meanwhile: once more */
         /* only an answer changes what is known: a disk that isn't there, or can't be read, doesn't make its backups
          * unencrypted. Once seen encrypted it is saved (encrypt), so that it isn't forgotten either */
         int was = d->enc, doubt = enc < 0, save = 0;
@@ -874,6 +898,12 @@ static void *look_main(void *arg) {
             if (memcmp(its, chk, sizeof its)) key_wipe(d);      /* another disk in its place */
         }
         news = d->disk.known < 2 || d->enc != was || d->disk.doubt != doubt || save;
+        if (found) {
+            news |= nfound != d->disk.nfound || (nfound && memcmp(found, d->disk.found, (size_t)nfound * sizeof *found));
+            free(d->disk.found);
+            d->disk.found = found;
+            d->disk.nfound = nfound;
+        }
         if (d->disk.known < 2) reads++;
         d->disk.known = 2;
         d->disk.doubt = doubt;
@@ -1082,12 +1112,15 @@ static void settle(BkjJob *j, int bad) {
 /* a destination is taken (with mu held): in its place, or in the one of the destination that it was chosen instead of */
 static const char *dest_taken(BkjJob *j, Pend *p, const char *real) {
     int at = -1;
+    char folder[256];
+    if (folder_of(j, &p->d, folder, sizeof folder)) return "sys.unknown";
+    if (folder_taken(&set, real, folder, p->instead)) return p->folder[0] ? "backup.folderInUse" : "backup.destTwice";
     for (int i = 0; i < j->ndests; i++) {
         if (p->instead[0] && !strcmp(j->d[i].id, p->instead)) at = i;
-        else if (!strcmp(j->d[i].path, real)) return "backup.destTwice";
+        else if (!strcmp(j->d[i].path, real) && !strcmp(j->d[i].folder, p->d.folder)) return "backup.destTwice";
     }
     Dest *old = at >= 0 ? dest_of(j->id, p->instead) : NULL;
-    if (old && !strcmp(old->path, real)) { if (p->run) old->asked = ++ask_no; return NULL; }     /* the same by another name */
+    if (old && !strcmp(old->path, real) && !strcmp(old->cf->folder, p->d.folder)) { if (p->run) old->asked = ++ask_no; return NULL; }     /* the same by another name */
     if (at < 0 && j->ndests >= BKJ_DESTS) return "backup.tooManyJobs";
     if (p->legacy) {                            /* the rest of the settings were taken when they were given */
         const BkjDest *o = at >= 0 ? &j->d[at] : NULL;
@@ -1128,7 +1161,15 @@ static void *check_main(void *arg) {
     char real[PATH_MAX], err[160] = "";
     quiet_thread();
     int r = p->source ? bkj_source_check(home, p->rel, err, sizeof err) : valid_dest(p->sent, real, sizeof real, err, sizeof err);
+    /* a folder of other backups to go on with: they are there now, whatever was told when it was chosen */
+    BkjFound f = { .n = 0 };
+    if (!r && !p->source && p->folder[0] && (r = bkj_found_in(real, p->folder, &f)))
+        lerr_set(err, sizeof err, errno == ELOOP ? "backup.folderIsLink" : "backup.folderGone", NULL);
     pthread_mutex_lock(&mu);
+    if (!r && f.n) {
+        snprintf(p->d.from, sizeof p->d.from, "%s", f.last);
+        if (f.enc) p->d.encrypt = p->d.sealed = 1;
+    }
     int here = !p->gone, legacy = p->legacy;
     if (here) {
         BkjJob *j = job_of(p->job);
@@ -1611,8 +1652,12 @@ static void do_snapshot(Dest *d, long asked) {
         emit();
         return;
     }
-    snprintf(id, sizeof id, "%s", d->cj->id);
+    /* whose folder it is: another job's, when it goes on with that one's backups */
+    char folder[256] = "", from[BK_ID_LEN];
+    const char *tilde = folder_of(d->cj, d->cf, folder, sizeof folder) ? NULL : strchr(folder, '~');
+    snprintf(id, sizeof id, "%s", tilde ? tilde + 1 : "");
     snprintf(name, sizeof name, "%s", d->cj->name);
+    snprintf(from, sizeof from, "%s", d->cf->from);
     BkRun *run = &d->run;
     memset(run, 0, sizeof *run);
     run->home = home;
@@ -1656,6 +1701,7 @@ static void do_snapshot(Dest *d, long asked) {
             run->nincl -= nbad;
             run->keep = (const char *const *)(incl ? incl + run->nincl : NULL);
             run->nkeep = nbad;
+            run->keep_id = from[0] ? from : NULL;
             run->thin_later = 1;
             time_t t = time(NULL);
             r = nbad && !run->nincl ? -1 : bk_snapshot(run, t);
@@ -1665,7 +1711,7 @@ static void do_snapshot(Dest *d, long asked) {
                 run->keep = (const char *const *)incl + nmarks - nbad;
             }
             if (nbad && r <= 0 && !run->error[0]) changed_text(run->error, sizeof run->error, incl + nmarks - nbad, nbad);
-            if (!r) bk_thin(at, t, 0, run->keep, nbad);
+            if (!r) bk_thin(at, t, 0, run->keep, nbad, run->keep_id);
         } else if (errno == ELOOP) snprintf(run->error, sizeof run->error, "backup.folderIsLink");
         else lerr_set(run->error, sizeof run->error, "backup.createFailed", "path", d->machine, "errno", lerr_errno(errno), NULL);
     }
@@ -1673,7 +1719,7 @@ static void do_snapshot(Dest *d, long asked) {
     if (r < 0 && !nbad && lerr_has(run->error, "backup.sourceMissing") && run->missing < (uint64_t)run->nincl) snprintf(run->error, sizeof run->error, "backup.sourceUnreadable");
     double secs = now_s() - t0;
     if (!r && clean) bkc_checked_write(at, run->id, d->sec->run);       /* what came before it is right, and so is this one */
-    if (!r && strcmp(id, BKJ_FIRST)) job_file(at, id, name);
+    if (!r && id[0] && name[0]) job_file(at, id, name);
     char (*ids)[BK_ID_LEN] = list_of(fd >= 0 ? at : d->machine, &n);
     if (fd >= 0) close(fd);
     run->machine = d->machine;
@@ -1682,6 +1728,7 @@ static void do_snapshot(Dest *d, long asked) {
     free(strict);
     run->keep = NULL;
     run->nkeep = 0;
+    run->keep_id = NULL;
 
     pthread_mutex_lock(&mu);
     mine = NULL;
@@ -2212,6 +2259,17 @@ static char *status_build(int names) {
         quote(t, p->source ? p->rel : p->sent);
         add(t, ",\"source\":%s,\"pending\":%s,\"ok\":%s,\"error\":\"%s\"}", tf(p->source), tf(p->st <= P_CHECKING), tf(p->st == P_TAKEN), p->error);
     }
+    /* other backups on the same disks, which nobody here writes: a job can go on with them */
+    add(t, "],\"found\":[");
+    n = 0;
+    for (int i = 0; i < ndests; i++) for (int k = 0; k < dests[i]->disk.nfound && n < FOUND_TOLD; k++) {
+        const Dest *d = dests[i];
+        const BkjFound *b = &d->disk.found[k];
+        if (!d->disk.avail || folder_taken(&set, d->path, b->folder, "")) continue;
+        add(t, "%s{\"dest\":\"%s\",\"folder\":\"%s\",\"name\":", n++ ? "," : "", d->id, b->folder);
+        quote(t, b->name);
+        add(t, ",\"count\":%d,\"last\":%lld,\"encrypted\":%s}", b->n, (long long)bk_id_time(b->last), tf(b->enc));
+    }
     add(t, "],\"jobs\":[");
     for (int i = 0; i < set.njobs; i++) {
         add(t, "%s{\"id\":\"%s\",\"dests\":[", i ? "," : "", set.j[i].id);
@@ -2408,6 +2466,7 @@ static void add_conf(Text *t, const BkjDest *c, int pending, int *n) {
     int nv = c->edit ? c->nwant : c->nincl;
     add(t, "%s{\"id\":\"%s\",\"path\":", (*n)++ ? "," : "", c->id);
     quote(t, c->path);
+    if (c->folder[0]) add(t, ",\"folder\":\"%s\"", c->folder);
     add(t, ",\"include\":");
     if (!v) add(t, "null");
     else {
@@ -2495,6 +2554,16 @@ int backup_settings_set(const char *json, char *err, size_t n) {
     else if (s.rev != set.rev) no = "backup.changedMeanwhile";
     else if (with_pending(&v)) no = "backup.saveFailed";
     else { if (bkj_ids(&s, &v)) no = "backup.noSuchJob"; free(v.j); }
+    /* its own folder by its name is its own folder; and one can only be of one */
+    char own[256];
+    for (int i = 0; !no && i < s.njobs; i++) for (int k = 0; k < s.j[i].ndests; k++) {
+        BkjDest *c = &s.j[i].d[k];
+        if (c->folder[0] && !bkj_folder(&s.j[i], host, user, own, sizeof own) && !strcmp(own, c->folder)) c->folder[0] = 0;
+    }
+    for (int i = 0; !no && i < s.njobs; i++) for (int k = 0; k < s.j[i].ndests && !no; k++) {
+        const BkjDest *c = &s.j[i].d[k];
+        if (!folder_of(&s.j[i], c, own, sizeof own) && folder_taken(&s, c->path, own, c->id)) no = "backup.folderInUse";
+    }
     /* all that can be refused is asked before anything changes */
     int fresh = 0;
     for (int i = 0; !no && i < s.njobs; i++) {
@@ -2504,10 +2573,10 @@ int backup_settings_set(const char *json, char *err, size_t n) {
         for (int k = 0; k < j->nsrc; k++) if (!j->src[k].rel) no = "backup.sourceOutside"; else fresh += !src_has(o, j->src[k].rel) && !pend_source(j->id, j->src[k].rel);
         for (int k = 0; k < j->ndests && !no; k++) {
             const BkjDest *c = &j->d[k];
-            for (int m = 0; m < k; m++) if (!strcmp(j->d[m].path, c->path)) no = "backup.destTwice";
+            for (int m = 0; m < k; m++) if (!strcmp(j->d[m].path, c->path) && !strcmp(j->d[m].folder, c->folder)) no = "backup.destTwice";
             const Dest *d = dest_of(j->id, c->id);
             const Pend *p = pend_of(j->id, c->id);
-            int new = !(d && !strcmp(d->path, c->path)) && !(p && !strcmp(p->sent, c->path));
+            int new = !(d && same_place(d, c)) && !(p && pend_place(p, c));
             fresh += new;
             swaps += new && d;
             /* what a refused source can leave (marks_left), and only that goes back as it came: it copies nothing */
@@ -2554,21 +2623,23 @@ int backup_settings_set(const char *json, char *err, size_t n) {
         for (int k = 0, at = 0; k < j->ndests; at++) {
             BkjDest *c = &j->d[k];
             Dest *d = dest_of(j->id, c->id);
-            if (d && !strcmp(d->path, c->path)) {
+            if (d && same_place(d, c)) {
                 c->encrypt |= is_enc(d);
                 c->sealed = d->cf->sealed;
+                memcpy(c->from, d->cf->from, sizeof c->from);
                 enc_asked(d, c);
                 d->pos = at;
                 lost |= edit && edit_begin(j, c, d->cf);
                 k++;
                 continue;
             }
-            Pend *p = KEEP(!p->source && !strcmp(p->job, j->id) && !strcmp(p->d.id, c->id) && !strcmp(p->sent, c->path));
+            Pend *p = KEEP(!p->source && !strcmp(p->job, j->id) && !strcmp(p->d.id, c->id) && pend_place(p, c));
             if (p) {
                 marks_free(&p->d);
                 if (p->legacy) { p->legacy = 0; choice_lost(); }        /* now it is these settings' */
             } else if ((p = pend_new(j->id))) {
                 snprintf(p->sent, sizeof p->sent, "%s", c->path);
+                memcpy(p->folder, c->folder, sizeof p->folder);
                 if (d) snprintf(p->instead, sizeof p->instead, "%s", d->id);
                 if (d || dest_of(NULL, c->id)) new_id(c->id);
             }

@@ -1,8 +1,11 @@
-/* samedisk.c — what jobs.h asks a disk: are two folders on the same physical disk, and is a source on the home's own file system?
+/* samedisk.c — what jobs.h asks a disk: are two folders on the same physical disk, is a source on the home's own file system, and which
+ * other backups are there?
  * (docs/BACKUP-JOBS.md 3.3, 16.2.) It only reads: names and folders of /sys, the mount table and stat. */
 #include "jobs.h"
 #include "engine.h"
+#include "crypt.h"
 #include "../errcode.h"
+#include "../sec/json.h"
 
 #include <dirent.h>
 #include <fcntl.h>
@@ -185,4 +188,80 @@ int bkj_source_check(const char *home, const char *rel, char *err, size_t en) {
     if (fd >= 0) close(fd);
     if (why) lerr_set(err, en, why, NULL);
     return why ? -1 : 0;
+}
+
+/* ---- other backups on a disk (16.3) ---- */
+
+#define FOUND_ENTRIES 4096              /* of LordOS-Backups: whoever filled it with more doesn't stop anybody */
+static int name_ok(const char *s) {
+    int n = 0;
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) { if (*p < 0x20 || *p == 0x7f || (*p == 0xc2 && p[1] >= 0x80 && p[1] < 0xa0)) return 0; n += (*p & 0xc0) != 0x80; }
+    return n <= BKJ_NAME;
+}
+/* the job's name in <folder>/job.json */
+static void name_of(int fd, const char *id, char *out, size_t n) {
+    char b[2048];
+    JDoc d;
+    struct stat st;
+    int f = openat(fd, "job.json", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    ssize_t k = f >= 0 && !fstat(f, &st) && S_ISREG(st.st_mode) ? read(f, b, sizeof b) : -1;
+    if (f >= 0) close(f);
+    if (k <= 0 || k == (ssize_t)sizeof b || json_parse(b, (size_t)k, &d, NULL, 0)) return;
+    const char *i = json_str(d.root, "id"), *t = json_str(d.root, "name");
+    if (i && t && !strcmp(i, id) && strlen(t) < n && name_ok(t)) memcpy(out, t, strlen(t) + 1);
+    json_free(&d);
+}
+/* fd: LordOS-Backups */
+static int found_at(int fd, const char *folder, char (*ids)[BK_ID_LEN], BkjFound *o) {
+    memset(o, 0, sizeof *o);
+    if (!bkj_folder_ok(folder)) { errno = EINVAL; return -1; }
+    int d = openat(fd, folder, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    struct stat st;
+    if (d < 0) { int e = errno; errno = !fstatat(fd, folder, &st, AT_SYMLINK_NOFOLLOW) && S_ISLNK(st.st_mode) ? ELOOP : e; return -1; }
+    char at[BK_AT];
+    uint8_t salt[BKC_SALT], chk[16];
+    snprintf(at, sizeof at, "/proc/self/fd/%d", d);
+    o->n = bk_list(at, ids, BK_MAX_SNAPS);
+    if (o->n) {
+        const char *id = strchr(folder, '~');
+        memcpy(o->folder, folder, strlen(folder) + 1);
+        memcpy(o->last, ids[o->n - 1], BK_ID_LEN);
+        o->enc = bkc_info_read(at, salt, chk) != 1;
+        if (id) name_of(d, id + 1, o->name, sizeof o->name);
+    }
+    close(d);
+    errno = ENOENT;
+    return o->n ? 0 : -1;
+}
+static int backups_dir(const char *dest) {
+    char p[PATH_MAX], at[BK_AT];
+    if (pathf(p, "%s/" BK_DIRNAME, dest)) { errno = ENAMETOOLONG; return -1; }
+    return bk_open(p, 0, at);
+}
+int bkj_found_in(const char *dest, const char *folder, BkjFound *out) {
+    char (*ids)[BK_ID_LEN] = malloc(BK_MAX_SNAPS * sizeof *ids);
+    int fd = ids ? backups_dir(dest) : -1, r = fd >= 0 ? found_at(fd, folder, ids, out) : -1, e = errno;
+    if (fd >= 0) close(fd);
+    free(ids);
+    errno = e;
+    return r;
+}
+int bkj_found(const char *dest, BkjFound *out, int max) {
+    char (*ids)[BK_ID_LEN] = malloc(BK_MAX_SNAPS * sizeof *ids);
+    int fd = ids ? backups_dir(dest) : -1, dfd = fd >= 0 ? openat(fd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC) : -1, n = 0, seen = 0;
+    DIR *d = dfd >= 0 ? fdopendir(dfd) : NULL;
+    BkjFound one;
+    for (struct dirent *e; d && seen++ < FOUND_ENTRIES && (e = readdir(d));) {
+        if (found_at(fd, e->d_name, ids, &one)) continue;
+        int k = n;
+        while (k > 0 && (strcmp(out[k - 1].last, one.last) < 0 || (!strcmp(out[k - 1].last, one.last) && strcmp(out[k - 1].folder, one.folder) > 0))) k--;
+        if (k >= max) continue;
+        if (n < max) n++;
+        memmove(&out[k + 1], &out[k], (size_t)(n - 1 - k) * sizeof *out);
+        out[k] = one;
+    }
+    if (d) closedir(d); else if (dfd >= 0) close(dfd);
+    if (fd >= 0) close(fd);
+    free(ids);
+    return n;
 }

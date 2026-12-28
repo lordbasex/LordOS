@@ -450,6 +450,17 @@ static void c_fields(void) {
     same_fields("jobs[].dests[].last", json_get(d, "last"), json_get(f, "last"));
     same_fields("jobs[].dests[].progress", json_get(d, "progress"), json_get(f, "progress"));
     same_fields("now[]", json_get(st.root, "now")->kid, fixture_first(&fx, "now", 0));
+    /* a folder of somebody else's backups on one of the disks */
+    sh("mkdir -p '%s/d1/LordOS-Backups/other-ana/2026-01-01-000000'", T);
+    long lk = API(backup_look_at(AT(0, 1), err, sizeof err));
+    CHECK(lk > 0 && WAIT(DD(0, 1)->disk.seq >= lk, 5), "%s", err);
+    JDoc s2;
+    (void)status();
+    if (!json_parse(jtext, strlen(jtext), &s2, NULL, 0)) {
+        CHECK(json_get(s2.root, "found")->len == 1, "it is told: %s", from("\"found\""));
+        same_fields("found[]", json_get(s2.root, "found")->kid, fixture_first(&fx, "found", 0));
+        json_free(&s2);
+    } else CHECK(0, "JSON");
     same_fields("choices[]", json_get(st.root, "choices")->kid, fixture_first(&fx, "choices", 0));
     json_free(&st);
     json_free(&fx);
@@ -1151,7 +1162,7 @@ static void c_source_link(void) {
     lock_(&mu); char at[600]; snprintf(at, sizeof at, "%s", DD(1, 0)->machine); quiet_unlock();
     const char *const stay[] = { "Pics" };
     in_hook = 1;
-    bk_thin(at, time(NULL), UINT64_MAX, stay, 1);
+    bk_thin(at, time(NULL), UINT64_MAX, stay, 1, NULL);
     in_hook = 0;
     CHECK(with_file(1, "") == 2 && with_file(1, "Pics/b.txt") == 1, "the newest and the last with the photos: %d, %d", with_file(1, ""), with_file(1, "Pics/b.txt"));
 
@@ -1286,6 +1297,115 @@ static void c_planted_older(void) {
 }
 static void c_planted_damaged(void) { put(conf("backup-jobs.json"), "{\"version\":1,"); start(); CHECK(WAIT(!busy(), 5) && IN(ndests) == 1, "from backup.json"); emptied_and_planted("the jobs' file was damaged"); }
 static void c_planted_lost(void) { unlink(conf("backup-jobs.json")); start(); CHECK(WAIT(!busy(), 5) && IN(ndests) == 1, "from backup.json"); emptied_and_planted("the jobs' file was lost"); }
+
+/* Backups that are on a disk and that no job here writes: of a job that was removed, of settings that were lost, of another computer.
+ * They are told, a job can go on with them (or only restore from them), and none of them is lost by it */
+static const char *found_now(void) { static char t[8192]; const char *a = (status(), from("\"found\":[")), *b = strstr(a, "],\"jobs\""); snprintf(t, sizeof t, "%.*s", b ? (int)(b - a) : 0, a); return t; }
+static int look_again(int i, int k) { long l = API(backup_look_at(AT(i, k), err, sizeof err)); return l > 0 && WAIT(DD(i, k)->disk.seq >= l, 5); }
+/* the destination (i, k) goes on with that folder; "": with its own */
+static int carry_on(int i, int k, const char *folder) {
+    char a[BKJ_ID + 16], *t = strdup(now_text()), *p, *q;
+    static char o[1 << 19];
+    snprintf(a, sizeof a, "\"id\":\"%s\"", id_of(i, k));
+    p = strstr(t, a);
+    if (!p || !(q = strstr(p, ",\"include\""))) { free(t); return -1; }
+    char *was = strstr(p, ",\"folder\"");
+    snprintf(o, sizeof o, "%.*s%s%s%s%s", (int)((was && was < q ? was : q) - t), t, folder[0] ? ",\"folder\":\"" : "", folder, folder[0] ? "\"" : "", q);
+    free(t);
+    return send_text(o);
+}
+static void c_found(void) {
+    const char *one[] = { "Docs/a.txt" };
+    char folder[200], id[BK_ID_LEN], was_id[BKJ_ID], q[400];
+    start();
+    CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@0", "manual", "false")) "," JOB("Work", "\"Docs\"", DEST("@3", "manual", "true")) "]") && WAIT(!pending() && ndests == 2 && !busy(), 5), "%s", err);
+    CHECK(!API(backup_unlock_at(AT(1, 0), "the passphrase", 1, err, sizeof err)) && WAIT(DD(1, 0)->have_key && !busy(), 10) && !run_all(), "%s", err);
+    CHECK(look_again(1, 0) && !strcmp(found_now(), "\"found\":["), "its own isn't another's: %s", found_now());
+    lock_(&mu); snprintf(folder, sizeof folder, "%s", strrchr(DD(1, 0)->machine, '/') + 1); snprintf(id, sizeof id, "%s", DD(1, 0)->disk.ids[0]); quiet_unlock();
+    snprintf(was_id, sizeof was_id, "%s", id_of(1, -1));
+
+    /* the job is removed, and made again */
+    CHECK(!drop(id_of(1, -1)), "%s", err);
+    CHECK(!resend("]}]}", "]}," JOB("Work again", "\"Docs\"", DEST("@3", "manual", "false")) "]}") && WAIT(!pending() && ndests == 2 && !busy(), 5), "%s", err);
+    snprintf(q, sizeof q, "\"found\":[{\"dest\":\"%s\",\"folder\":\"%s\",\"name\":\"Work\",\"count\":1,\"last\":%ld,\"encrypted\":true}", id_of(1, 0), folder, (long)bk_id_time(id));
+    CHECK(!strcmp(found_now(), q) && says(id_of(1, 0), "\"count\":0"), "what there was is told: %s, not %s", found_now(), q);
+    CHECK(!carry_on(1, 0, folder) && WAIT(!pending() && ndests == 2 && !busy(), 5), "%s", err);
+    CHECK(says(id_of(1, 0), "\"count\":1") && says(id_of(1, 0), "\"encrypted\":true,\"locked\":true") && !strcmp(found_now(), "\"found\":["), "it goes on with them: %.500s", about(id_of(1, 0)));
+    char *f = saved();
+    CHECK(strstr(f, folder) && strstr(f, "\"from\"") && strstr(f, id) && strstr(f, "\"sealed\": true"), "%s", f);
+    CHECK(!API(backup_unlock_at(AT(1, 0), "the passphrase", 0, err, sizeof err)) && SAYS(id_of(1, 0), "\"unlock\":{\"done\":true,\"ok\":true", 10), "with its passphrase: %.900s", about(id_of(1, 0)));
+    sh("rm '%s/Docs/a.txt'", H);
+    CHECK(WAIT(work == W_NONE, 5) && !API(backup_restore_list_at(AT(1, 0), id, one, 1, 0, " (r)", NULL, err, sizeof err)) && WAIT(rres.done && work == W_NONE, 10) && IN(rres.ok) == 1, "restored: %s, %s; %.900s", err, rres.error, (status(), from("\"now\"")));
+    sh("grep -q work '%s/Docs/a.txt'", H);
+    LATER(5);
+    CHECK(!run_all() && IN(DD(1, 0)->disk.n) == 2 && IN(DD(1, 0)->last.linked) == 1 && !in_the_clear(3), "the next one is linked from them: %.900s", about(id_of(1, 0)));
+    char want[300];
+    snprintf(want, sizeof want, "{\"v\":1,\"id\":\"%s\",\"name\":\"Work again\"}", was_id);
+    CHECK(strstr(get((snprintf(q, sizeof q, "%s/d3/LordOS-Backups/%s/job.json", T, folder), q)), want), "the folder keeps its id: %s", get(q));
+
+    /* it is only of one, and it is there */
+    CHECK(!resend("]}]}", "]}," JOB("Third", "\"Pics\"", DEST("@3", "manual", "false") "," DEST("@0", "manual", "false")) "]}") && WAIT(!pending() && ndests == 4 && !busy(), 5), "%s", err);
+    CHECK(carry_on(2, 0, folder) == -1 && lerr_has(err, "backup.folderInUse"), "not two in one: %s", err);
+    CHECK(carry_on(2, 0, "../../home") == -1 && carry_on(2, 0, "a-b/c") == -1 && carry_on(2, 0, "ab") == -1 && carry_on(2, 0, "a-b~123") == -1 && carry_on(2, 0, "a-b~1234567G") == -1 && carry_on(2, 0, "-b") == -1 && carry_on(2, 0, "a-") == -1
+          && lerr_has(err, "backup.badConfig"), "only names of ours: %s", err);
+    CHECK(!carry_on(2, 0, "no-body") && WAIT(!pending(), 5) && strstr(status(), "\"error\":\"backup.folderGone\"") && IN(ndests) == 4 && !strstr(saved(), "no-body"), "one that isn't there: %s", err);
+    sh("mkdir -p '%s/away/2026-01-01-000000'; ln -s '%s/away' '%s/d3/LordOS-Backups/a-link'", T, T, T);
+    CHECK(!carry_on(2, 0, "a-link") && WAIT(!pending(), 5) && strstr(status(), "\"error\":\"backup.folderIsLink\"") && IN(ndests) == 4, "nor a link: %s", err);
+    CHECK(look_again(2, 0) && !strstr(found_now(), "a-link"), "which isn't told: %s", found_now());
+    /* and back to its own */
+    CHECK(!carry_on(1, 0, "") && WAIT(!pending() && !busy(), 5) && says(id_of(1, 0), "\"count\":0") && strstr(found_now(), folder), "back: %s", found_now());
+    CHECK(is_there(3, "*~*/2*-*/Docs/a.txt"), "and nothing was deleted");
+}
+/* the first job's settings damaged, or a new computer: the home is another one, and so are its name and the person's */
+static void c_found_again(void) {
+    put(conf("backup-jobs.json"), "{\"version\":1,");
+    start();
+    CHECK(WAIT(ndests == 1 && !busy(), 5) && strstr(status(), "\"settings\":\"damaged\""), "%.300s", jtext);
+    CHECK(!add_dest_("@3") && WAIT(!pending() && ndests == 2 && !busy(), 5) && strstr(found_now(), "\"name\":\"Work again\",\"count\":2,"), "the lost job's are found: %s", found_now());
+}
+static void c_found_elsewhere(void) {
+    const char *all[] = { "" };
+    char *t;
+    /* a home of a year on another computer, backed up without a passphrase: its last one is of yesterday */
+    LATER(400L * 86400);
+    start();
+    time_t day = time(NULL) / 86400 * 86400;
+    char ids[4][BK_ID_LEN];
+    for (int i = 0; i < 4; i++) bk_id_make(day - (i ? 86400L * 7 * i : 3600 * 12), ids[i]);
+    for (int i = 0; i < 4; i++) sh("mkdir -p '%s/d5/LordOS-Backups/old_laptop-maria/%s/Old'; echo %d > '%s/d5/LordOS-Backups/old_laptop-maria/%s/Old/o'", T, ids[i], i, T, ids[i]);
+    /* what whoever has the disk can put beside it */
+    sh("cd '%s/d5/LordOS-Backups' && mkdir -p 'x y-z/2026-01-01-000000' '.hidden-a/2026-01-01-000000' 'empty-ana' 'evil-ana~11111111/2026-01-01-000000' 'evil-ana~22222222/2026-01-01-000000' 'evil-ana~33333333/2026-01-01-000000' 'evil-ana~44444444/2026-01-01-000000' && "
+       "echo '{\"v\":1,\"id\":\"99999999\",\"name\":\"not its id\"}' > evil-ana~11111111/job.json && ln -s /etc/passwd evil-ana~22222222/job.json && mkfifo evil-ana~33333333/job.json && "
+       "printf '{\"v\":1,\"id\":\"44444444\",\"name\":\"%%0900d\"}' 1 > evil-ana~44444444/job.json", T);
+    CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@5", "hourly", "false")) "]") && WAIT(!pending() && ndests == 1 && DD(0, 0)->disk.known == 2, 5), "%s", err);
+    t = strdup(found_now());
+    CHECK(strstr(t, "{\"dest\"") && strstr(t, "\"folder\":\"old_laptop-maria\",\"name\":\"\",\"count\":4,") && strstr(t, "\"encrypted\":false"), "%s", t);
+    CHECK(!strstr(t, "x y") && !strstr(t, "hidden") && !strstr(t, "empty") && !strstr(t, "not its id") && !strstr(t, "root") && !strstr(t, "0001") && strstr(t, "~33333333\",\"name\":\"\""), "what is told is ours, or nothing: %s", t);
+    free(t);
+    CHECK(!run_all() && IN(DD(0, 0)->disk.n) == 1, "it has begun in its own meanwhile: %s", err);
+    CHECK(!carry_on(0, 0, "old_laptop-maria") && WAIT(!pending() && !busy() && DD(0, 0)->disk.n >= 4, 10), "%s", err);
+    CHECK(strstr(found_now(), "-ana\",\"name\":\"\",\"count\":1,"), "its own is there to go back to: %s", found_now());
+    CHECK(!strstr(get((saved(), conf("backup.json"))), "\"dest\""), "an older LordOS, which would begin another, has no destination: %s", get(conf("backup.json")));
+    CHECK(!API(backup_restore_list_at(AT(0, 0), ids[0], all, 1, 0, " (r)", NULL, err, sizeof err)) && WAIT(rres.done && work == W_NONE, 10) && IN(rres.ok) == 1, "restored: %s %s", err, rres.error);
+    sh("grep -qx 0 '%s/Old/o' && rm -r '%s/Old'", H, H);
+    /* a week of backups of this home, which has none of it: the last of the other one stays, though a newer one is of the same day */
+    for (int i = 0; i < 40; i++) { LATER(6 * 3600); CHECK(!run_all(), "%s", err); }
+    for (int i = 0; i < 6; i++) { LATER(30L * 86400); CHECK(!run_all(), "%s", err); }
+    char p[100];
+    snprintf(p, sizeof p, "*/%s/Old/o", ids[0]);
+    CHECK(is_there(5, p), "the last backup of the old computer is thinned out");
+    lock_(&mu); char at[600]; snprintf(at, sizeof at, "%s", DD(0, 0)->machine); quiet_unlock();
+    in_hook = 1;
+    bk_thin(at, time(NULL), UINT64_MAX, NULL, 0, ids[0]);
+    in_hook = 0;
+    CHECK(is_there(5, p), "nor for want of room");
+}
+/* the next session goes on with the same folder */
+static void c_found_next(void) {
+    LATER(1000L * 86400);
+    start();
+    CHECK(WAIT(ndests == 1 && !busy(), 5) && IN(strstr(DD(0, 0)->machine, "/old_laptop-maria") != NULL) && says(id_of(0, 0), "\"count\":2"), "%.900s", about(id_of(0, 0)));
+}
 
 static void c_marks(void) {
     start();
@@ -1640,6 +1760,7 @@ static void c_cut(void) {
 static const struct { const char *name; void (*fn)(void); int same; } cases[] = {       /* same: in the home of the one before */
     { "fields", c_fields, 0 }, { "at", c_at, 0 }, { "order", c_order, 0 }, { "one-bad", c_one_bad, 0 }, { "late", c_late, 0 }, { "removed", c_removed, 0 }, { "aside", c_aside, 0 },
     { "encrypted", c_encrypted, 0 }, { "choices", c_choices, 0 }, { "edited", c_edited, 0 }, { "source-link", c_source_link, 0 }, { "odd-disk", c_odd_disk, 0 }, { "ask-encrypt", c_ask_encrypt, 0 }, { "ask-left", c_ask_left, 0 },
+    { "found", c_found, 0 }, { "found-again", c_found_again, 1 }, { "found-elsewhere", c_found_elsewhere, 0 }, { "found-next", c_found_next, 1 },
     { "planted", c_planted, 0 }, { "planted-again", c_planted_again, 1 }, { "planted-older", c_planted_older, 1 }, { "planted-damaged", c_planted_damaged, 1 }, { "planted-lost", c_planted_lost, 1 }, { "marks", c_marks, 0 }, { "points", c_points, 0 }, { "saving", c_saving, 0 }, { "many", c_many, 0 }, { "cut", c_cut, 0 },
     { "start-first", s_first, 0 }, { "start-again", s_again, 1 }, { "start-older", s_older, 1 }, { "start-damaged", s_damaged, 1 }, { "start-newer", s_newer, 1 }, { "start-unread", s_unread, 1 },
 };

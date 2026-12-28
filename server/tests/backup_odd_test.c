@@ -312,11 +312,11 @@ static void test_keep(void) {
     /* (go() thins without knowing: what is left of the two is one, the newest of its week) */
     CHECK(!sh("[ -e \"$M/%s/Pics/p\" ]", ids[1]) && bk_last_as(M, "Pics") == 2, "the newest has the link");
     const char *const stay[] = { "Pics", "none" };
-    bk_thin(M, clock_, UINT64_MAX, stay, 2);
+    bk_thin(M, clock_, UINT64_MAX, stay, 2, NULL);
     CHECK(count() == 2 && !sh("[ -e \"$M/%s/Pics/p\" ]", ids[1]), "the newest, and the last with the photos: %d", count());
-    bk_thin(M, clock_ + 1000L * 86400, UINT64_MAX, stay, 2);
+    bk_thin(M, clock_ + 1000L * 86400, UINT64_MAX, stay, 2, NULL);
     CHECK(count() == 2, "always");
-    bk_thin(M, clock_, UINT64_MAX, NULL, 0);
+    bk_thin(M, clock_, UINT64_MAX, NULL, 0, NULL);
     CHECK(count() == 1, "and without asking for it, as always");
 }
 

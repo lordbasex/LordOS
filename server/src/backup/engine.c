@@ -298,19 +298,19 @@ int bk_delete(const char *machine, const char *id) {
 
 /* on the heap: several runs go at once, each with its own (docs/BACKUP-JOBS.md 16.5) */
 typedef struct { char ids[BK_MAX_SNAPS][BK_ID_LEN]; time_t t[BK_MAX_SNAPS]; int keep[BK_MAX_SNAPS]; } Prune;
-static int prune(const char *machine, time_t now, uint64_t need, const char *const *stay, int nstay, Prune *v);
-int bk_prune(const char *machine, time_t now, uint64_t need) { return bk_thin(machine, now, need, NULL, 0); }
-int bk_thin(const char *machine, time_t now, uint64_t need, const char *const *stay, int nstay) {
+static int prune(const char *machine, time_t now, uint64_t need, const char *const *stay, int nstay, const char *id, Prune *v);
+int bk_prune(const char *machine, time_t now, uint64_t need) { return bk_thin(machine, now, need, NULL, 0, NULL); }
+int bk_thin(const char *machine, time_t now, uint64_t need, const char *const *stay, int nstay, const char *id) {
     char at[BK_AT];
     int fd = bk_open(machine, 0, at);
     Prune *v = fd >= 0 ? malloc(sizeof *v) : NULL;
-    int gone = v ? prune(at, now, need, stay, nstay, v) : 0;             /* without memory nothing is deleted */
+    int gone = v ? prune(at, now, need, stay, nstay, id, v) : 0;             /* without memory nothing is deleted */
     free(v);
     if (fd >= 0) close(fd);
     return gone;
 }
 static int kind_in(const char *machine, const char *id, const char *rel);
-static int prune(const char *machine, time_t now, uint64_t need, const char *const *stay, int nstay, Prune *v) {
+static int prune(const char *machine, time_t now, uint64_t need, const char *const *stay, int nstay, const char *id, Prune *v) {
     char (*ids)[BK_ID_LEN] = v->ids;
     time_t *t = v->t;
     int *keep = v->keep;
@@ -319,6 +319,7 @@ static int prune(const char *machine, time_t now, uint64_t need, const char *con
     struct tm tm;
     localtime_r(&now, &tm);
     bk_retention(t, n, now, tm.tm_gmtoff, keep);
+    for (int i = 0; id && i < n; i++) if (!strcmp(ids[i], id)) keep[i] = 2;
     for (int k = 0; k < nstay; k++)
         for (int i = n - 1; i >= 0; i--) if (kind_in(machine, ids[i], stay[k]) == 1) { keep[i] = 2; break; }
     for (int i = 0; i < n; i++) if (!keep[i] && !bk_delete(machine, ids[i])) { gone++; ids[i][0] = 0; }
@@ -1075,8 +1076,8 @@ static void entry_at(Walk *w, const char *rel, int depth, char *buf) {
          * whole size only if the destination turned out not to keep holes */
         uint64_t whole = (uint64_t)st.st_size, takes = (uint64_t)st.st_blocks * 512, room = w->r->min_free ? w->r->min_free : (512u << 20);
         if (w->r->key || takes > whole) takes = whole;
-        if (r == -2 && bk_thin(w->at, time(NULL), takes + room, w->r->keep, w->r->nkeep) > 0) r = copy_file(w, rel, src, dst);
-        if (r == -2 && takes < whole && bk_thin(w->at, time(NULL), whole + room, w->r->keep, w->r->nkeep) > 0) r = copy_file(w, rel, src, dst);
+        if (r == -2 && bk_thin(w->at, time(NULL), takes + room, w->r->keep, w->r->nkeep, w->r->keep_id) > 0) r = copy_file(w, rel, src, dst);
+        if (r == -2 && takes < whole && bk_thin(w->at, time(NULL), whole + room, w->r->keep, w->r->nkeep, w->r->keep_id) > 0) r = copy_file(w, rel, src, dst);
         if (r == -2) { w->fatal = 1; lerr_set(w->r->error, sizeof w->r->error, "backup.noSpace", NULL); return; }
         if (r == R_BUSY) { keep_safe(w, rel, &st, dst, target); return; }
         if (r == 0) w->r->copied++;
@@ -1308,7 +1309,7 @@ static int snapshot(Walk *w, time_t now, char (*ids)[BK_ID_LEN]) {
 
     /* minimum free space before starting */
     uint64_t min_free = r->min_free ? r->min_free : (512u << 20);
-    if (free_bytes(w->at) < min_free) bk_thin(w->at, now, min_free, r->keep, r->nkeep);
+    if (free_bytes(w->at) < min_free) bk_thin(w->at, now, min_free, r->keep, r->nkeep, r->keep_id);
 
     /* count (for progress) */
     if (!w->marks) pass(w, 1);
@@ -1353,7 +1354,7 @@ static int snapshot(Walk *w, time_t now, char (*ids)[BK_ID_LEN]) {
         return -1;
     }
     if (old[0]) rm_tree_force(old);
-    if (!r->thin_later) bk_thin(w->at, now, 0, r->keep, r->nkeep);
+    if (!r->thin_later) bk_thin(w->at, now, 0, r->keep, r->nkeep, r->keep_id);
     return 0;
 }
 

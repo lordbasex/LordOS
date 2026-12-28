@@ -31,6 +31,12 @@ static int whole_home(const BkjJob *j) {
     return 0;
 }
 
+int bkj_folder_ok(const char *s) {
+    size_t n = strlen(s), k = strspn(s, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_");
+    const char *dash = strchr(s, '-');
+    return n < BKJ_FOLDER && dash && dash > s && dash + 1 < s + k && (!s[k] || (s[k] == '~' && id_ok(s + k + 1)));
+}
+
 /* characters of a name: UTF-8 as it must be, without control characters. -1: it isn't */
 static int name_len(const char *s) {
     const unsigned char *p = (const unsigned char *)s;
@@ -137,6 +143,11 @@ static int dest_read(const JVal *o, int wire, const BkjJob *j, BkjDest *d, char 
     const char *p = json_str(o, "path");
     if (!p || !path_ok(p)) return refuse(err, en, "backup.badDest");
     memcpy(d->path, p, strlen(p) + 1);
+    const JVal *f = json_get(o, "folder");
+    if (f && (f->type != J_STR || (f->str[0] && !bkj_folder_ok(f->str)))) return refuse(err, en, "backup.badConfig");
+    if (f) memcpy(d->folder, f->str, strlen(f->str) + 1);
+    const char *from = wire || !f || !f->str[0] ? NULL : json_str(o, "from");
+    if (from && bk_id_valid(from)) memcpy(d->from, from, strlen(from) + 1);
 
     const JVal *at = json_get(o, "at");
     d->interval = interval_of(json_str(o, "interval"));
@@ -191,7 +202,7 @@ static int job_read(const JVal *o, int wire, BkjJob *j, char *err, size_t en) {
         BkjDest *d = &j->d[j->ndests++];
         if (dest_read(e, wire, j, d, err, en)) return -1;
         /* only for who chooses it: two names of one folder can't be told from here, so in the file it isn't damage */
-        for (int i = 0; wire && i < j->ndests - 1; i++) if (!strcmp(j->d[i].path, d->path)) return refuse(err, en, "backup.destTwice");
+        for (int i = 0; wire && i < j->ndests - 1; i++) if (!strcmp(j->d[i].path, d->path) && !strcmp(j->d[i].folder, d->folder)) return refuse(err, en, "backup.destTwice");
     }
     return 0;
 }
@@ -319,6 +330,8 @@ static char *text_of(const BkjSet *s, size_t *len) {
             char at[16];
             put(&o, k ? ",\n        { \"id\": " : "\n        { \"id\": "); quoted(&o, d->id);
             put(&o, ", \"path\": "); quoted(&o, d->path);
+            if (d->folder[0]) { put(&o, ", \"folder\": "); quoted(&o, d->folder); }
+            if (d->folder[0] && d->from[0]) { put(&o, ", \"from\": "); quoted(&o, d->from); }
             put(&o, ", \"include\": ");
             if (d->incl) quoted_list(&o, d->incl, d->nincl); else put(&o, "null");
             put(&o, ", \"interval\": "); quoted(&o, interval_word(d->interval));
@@ -419,7 +432,7 @@ static void old_of(const BkjSet *s, Old *o) {
     if (j) { o->excl = j->excl; o->nexcl = j->nexcl; }
     if (!d) return;
     o->encrypt = d->encrypt;
-    if (whole_home(j) && !d->incl && !d->uuid[0]) memcpy(o->dest, d->path, strlen(d->path) + 1);
+    if (whole_home(j) && !d->incl && !d->uuid[0] && !d->folder[0]) memcpy(o->dest, d->path, strlen(d->path) + 1);
 }
 
 char *bkj_old_text(const BkjSet *s) {
@@ -492,7 +505,7 @@ static void dest_to_front(BkjJob *j, int k) {
  * power may go, and then it is done again. had: the one that was changed for it, which that LordOS knew */
 static int adopt_dest(BkjSet *s, BkjJob *j, const Old *o, int had) {
     int k = 0, changed = 0, keep = s->off && !o->interval;      /* by hand only because Backups was off */
-    while (k < j->ndests && strcmp(j->d[k].path, o->dest)) k++;
+    while (k < j->ndests && (strcmp(j->d[k].path, o->dest) || j->d[k].folder[0])) k++;       /* (that LordOS writes in its own folder) */
     if (k < j->ndests) {                /* one that the job has already: with its marks and its id */
         if (had && k) {
             list_free(j->d[0].incl, j->d[0].nincl);

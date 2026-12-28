@@ -12,6 +12,7 @@
       "check":{"state":"none","files":0,"clear":0,"empty":0,"unknown":0,"errors":0,"count":0,"backups":[]},"encryption":true,"encryptionUnreadable":false,
       "destEncrypted":false,"encrypted":false,"locked":false,"unlock":{"done":false,"ok":false,"error":""},"rev":1,"off":false,"settings":"ok","now":[],
       "choices":[],
+      "found":[],
       "jobs":[
       {"id":"00000000","dests":[]}]}
   },
@@ -29,6 +30,7 @@
       "check":{"state":"none","files":0,"clear":0,"empty":0,"unknown":0,"errors":0,"count":0,"backups":[]},"encryption":true,"encryptionUnreadable":false,
       "destEncrypted":false,"encrypted":false,"locked":false,"unlock":{"done":false,"ok":false,"error":""},"rev":1,"off":false,"settings":"ok","now":[],
       "choices":[],
+      "found":[],
       "jobs":[
       {"id":"00000000","dests":[
         {"id":"3f0a91c2","state":"idle","why":"","available":true,"checking":false,"free":3900000000000,"total":8000000000000,"encrypted":false,"locked":false,"unreadable":false,"sameDisk":false,"next":1798499520,"lastOk":1798495920,"seen":1798496460,"late":false,"count":48,"oldest":1794262860,"progress":null,"last":{"when":1798495920,"ok":1,"id":"2026-12-28-221200","files":120000,"copied":312,"linked":119688,"bytes":85000000,"errors":0,"secs":41.5,"error":"","machinesBusy":0,"machinesBusyNames":[],"machinesLeftOut":0,"safesOpen":[],"missing":[]},"unlock":null,"check":null}]}]}
@@ -47,6 +49,7 @@
       "check":{"state":"none","files":0,"clear":0,"empty":0,"unknown":0,"errors":0,"count":0,"backups":[]},"encryption":true,"encryptionUnreadable":false,
       "destEncrypted":false,"encrypted":false,"locked":false,"unlock":{"done":false,"ok":false,"error":""},"rev":2,"off":false,"settings":"ok","now":[],
       "choices":[],
+      "found":[],
       "jobs":[
       {"id":"00000000","dests":[
         {"id":"3f0a91c2","state":"failed","why":"","available":true,"checking":false,"free":3900000000000,"total":8000000000000,"encrypted":false,"locked":false,"unreadable":false,"sameDisk":false,"next":1798499520,"lastOk":0,"seen":1798496460,"late":false,"count":0,"oldest":0,"progress":null,"last":{"when":1798496400,"ok":0,"id":"","files":0,"copied":0,"linked":0,"bytes":0,"errors":0,"secs":0,"error":"backup.sourceMissing","machinesBusy":0,"machinesBusyNames":[],"machinesLeftOut":0,"safesOpen":[],"missing":[]},"unlock":null,"check":null}]}]}
@@ -77,6 +80,7 @@
       "check":{"state":"none","files":0,"clear":0,"empty":0,"unknown":0,"errors":0,"count":0,"backups":[]},"encryption":true,"encryptionUnreadable":false,
       "destEncrypted":false,"encrypted":false,"locked":false,"unlock":{"done":false,"ok":false,"error":""},"rev":12,"off":false,"settings":"ok",
       "now":[{"kind":"backup","job":"00000000","dest":"3f0a91c2","silent":false}],"choices":[],
+      "found":[],
       "jobs":[
       {"id":"00000000","dests":[
         {"id":"3f0a91c2","state":"running","why":"","available":true,"checking":false,"free":3900000000000,"total":8000000000000,"encrypted":false,"locked":false,"unreadable":false,"sameDisk":false,"next":1798499520,"lastOk":1798495920,"seen":1798496460,"late":false,"count":48,"oldest":1794262860,"progress":{"files":48211,"totalFiles":121034,"bytes":88000000000,"totalBytes":232000000000,"copied":311,"linked":47900,"file":"Pictures/2026/Lake/IMG_2041.jpg"},"last":{"when":1798495920,"ok":1,"id":"2026-12-28-221200","files":120000,"copied":312,"linked":119688,"bytes":85000000,"errors":0,"secs":41.5,"error":"","machinesBusy":0,"machinesBusyNames":[],"machinesLeftOut":0,"safesOpen":[],"missing":[]},"unlock":null,"check":null},
@@ -119,6 +123,7 @@
       "check":{"state":"none","files":0,"clear":0,"empty":0,"unknown":0,"errors":0,"count":0,"backups":[]},"encryption":true,"encryptionUnreadable":false,
       "destEncrypted":false,"encrypted":false,"locked":false,"unlock":{"done":false,"ok":false,"error":""},"rev":12,"off":false,"settings":"ok",
       "now":[{"kind":"backup","job":"00000000","dest":"3f0a91c2","silent":false}],"choices":[],
+      "found":[],
       "jobs":[
       {"id":"00000000","dests":[
         {"id":"3f0a91c2","state":"paused","why":"battery","available":true,"checking":false,"free":3900000000000,"total":8000000000000,"encrypted":false,"locked":false,"unreadable":false,"sameDisk":false,"next":1798499520,"lastOk":1798495920,"seen":1798496460,"late":false,"count":48,"oldest":1794262860,"progress":{"files":48211,"totalFiles":121034,"bytes":88000000000,"totalBytes":232000000000,"copied":311,"linked":47900,"file":"Pictures/2026/Lake/IMG_2041.jpg"},"last":{"when":1798495920,"ok":1,"id":"2026-12-28-221200","files":120000,"copied":312,"linked":119688,"bytes":85000000,"errors":0,"secs":41.5,"error":"","machinesBusy":0,"machinesBusyNames":[],"machinesLeftOut":0,"safesOpen":[],"missing":[]},"unlock":null,"check":null},
@@ -161,6 +166,7 @@
       "check":{"state":"none","files":0,"clear":0,"empty":0,"unknown":0,"errors":0,"count":0,"backups":[]},"encryption":true,"encryptionUnreadable":false,
       "destEncrypted":false,"encrypted":false,"locked":false,"unlock":{"done":false,"ok":false,"error":""},"rev":12,"off":false,"settings":"ok",
       "now":[{"kind":"backup","job":"00000000","dest":"3f0a91c2","silent":true}],"choices":[],
+      "found":[],
       "jobs":[
       {"id":"00000000","dests":[
         {"id":"3f0a91c2","state":"running","why":"","available":true,"checking":false,"free":3900000000000,"total":8000000000000,"encrypted":false,"locked":false,"unreadable":false,"sameDisk":false,"next":1798499520,"lastOk":1798495920,"seen":1798496460,"late":false,"count":48,"oldest":1794262860,"progress":{"files":48211,"totalFiles":121034,"bytes":88000000000,"totalBytes":232000000000,"copied":311,"linked":47900,"file":"Pictures/2026/Lake/IMG_2041.jpg"},"last":{"when":1798495920,"ok":1,"id":"2026-12-28-221200","files":120000,"copied":312,"linked":119688,"bytes":85000000,"errors":0,"secs":41.5,"error":"","machinesBusy":0,"machinesBusyNames":[],"machinesLeftOut":0,"safesOpen":[],"missing":[]},"unlock":null,"check":null},
@@ -203,6 +209,7 @@
       "check":{"state":"none","files":0,"clear":0,"empty":0,"unknown":0,"errors":0,"count":0,"backups":[]},"encryption":true,"encryptionUnreadable":false,
       "destEncrypted":false,"encrypted":false,"locked":false,"unlock":{"done":false,"ok":false,"error":""},"rev":12,"off":false,"settings":"ok",
       "now":[{"kind":"restore","job":"9b1d22f7","dest":"a40b7711","silent":false}],"choices":[],
+      "found":[],
       "jobs":[
       {"id":"00000000","dests":[
         {"id":"3f0a91c2","state":"idle","why":"","available":true,"checking":false,"free":3900000000000,"total":8000000000000,"encrypted":false,"locked":false,"unreadable":false,"sameDisk":false,"next":1798499520,"lastOk":1798495920,"seen":1798496460,"late":false,"count":48,"oldest":1794262860,"progress":null,"last":{"when":1798495920,"ok":1,"id":"2026-12-28-221200","files":120000,"copied":312,"linked":119688,"bytes":85000000,"errors":0,"secs":41.5,"error":"","machinesBusy":0,"machinesBusyNames":[],"machinesLeftOut":0,"safesOpen":[],"missing":[]},"unlock":null,"check":null},
@@ -245,6 +252,7 @@
       "check":{"state":"none","files":0,"clear":0,"empty":0,"unknown":0,"errors":0,"count":0,"backups":[]},"encryption":true,"encryptionUnreadable":false,
       "destEncrypted":false,"encrypted":false,"locked":false,"unlock":{"done":false,"ok":false,"error":""},"rev":12,"off":false,"settings":"ok","now":[],
       "choices":[],
+      "found":[],
       "jobs":[
       {"id":"00000000","dests":[
         {"id":"3f0a91c2","state":"idle","why":"","available":true,"checking":false,"free":3900000000000,"total":8000000000000,"encrypted":false,"locked":false,"unreadable":false,"sameDisk":false,"next":1798499520,"lastOk":1798495920,"seen":1798496460,"late":false,"count":48,"oldest":1794262860,"progress":null,"last":{"when":1798495920,"ok":1,"id":"2026-12-28-221200","files":120000,"copied":312,"linked":119688,"bytes":85000000,"errors":0,"secs":41.5,"error":"","machinesBusy":0,"machinesBusyNames":[],"machinesLeftOut":0,"safesOpen":[],"missing":[]},"unlock":null,"check":null},
@@ -287,6 +295,7 @@
       "check":{"state":"none","files":0,"clear":0,"empty":0,"unknown":0,"errors":0,"count":0,"backups":[]},"encryption":true,"encryptionUnreadable":false,
       "destEncrypted":false,"encrypted":false,"locked":false,"unlock":{"done":false,"ok":false,"error":""},"rev":12,"off":false,"settings":"ok",
       "now":[{"kind":"delete","job":"9b1d22f7","dest":"a40b7711","silent":false}],"choices":[],
+      "found":[],
       "jobs":[
       {"id":"00000000","dests":[
         {"id":"3f0a91c2","state":"idle","why":"","available":true,"checking":false,"free":3900000000000,"total":8000000000000,"encrypted":false,"locked":false,"unreadable":false,"sameDisk":false,"next":1798499520,"lastOk":1798495920,"seen":1798496460,"late":false,"count":48,"oldest":1794262860,"progress":null,"last":{"when":1798495920,"ok":1,"id":"2026-12-28-221200","files":120000,"copied":312,"linked":119688,"bytes":85000000,"errors":0,"secs":41.5,"error":"","machinesBusy":0,"machinesBusyNames":[],"machinesLeftOut":0,"safesOpen":[],"missing":[]},"unlock":null,"check":null},
@@ -307,7 +316,7 @@
     "about": "With one thread for each destination (J7): two copy and one restores, at once",
     "config": {"version":1,"rev":12,"pauseOnBattery":true,"off":false,"jobs":[
       {"id":"00000000","name":"","icon":"home","sources":[""],"exclude":["Videos/Large"],"dests":[
-        {"id":"3f0a91c2","path":"/media/ana/Backup","include":null,"interval":"hourly","at":null,"encrypt":false},
+        {"id":"3f0a91c2","path":"/media/ana/Backup","folder":"old-laptop-ana","include":null,"interval":"hourly","at":null,"encrypt":false},
         {"id":"77c1b0e4","path":"/media/ana/Travel","include":["Documents","Pictures","budget.ods"],"interval":"daily","at":"03:00","encrypt":true}]},
       {"id":"9b1d22f7","name":"Work","icon":"code","sources":["Projects","Documents/Clients"],"exclude":["Projects/tmp"],"dests":[
         {"id":"a40b7711","path":"/media/ana/Backup","include":null,"interval":"hourly","at":null,"encrypt":false},
@@ -330,6 +339,7 @@
       "destEncrypted":false,"encrypted":false,"locked":false,"unlock":{"done":false,"ok":false,"error":""},"rev":12,"off":false,"settings":"ok",
       "now":[{"kind":"backup","job":"00000000","dest":"3f0a91c2","silent":false},{"kind":"backup","job":"9b1d22f7","dest":"b83e02d9","silent":false},{"kind":"restore","job":"d2f95b10","dest":"0a3cd812","silent":false}],
       "choices":[],
+      "found":[],
       "jobs":[
       {"id":"00000000","dests":[
         {"id":"3f0a91c2","state":"running","why":"","available":true,"checking":false,"free":3900000000000,"total":8000000000000,"encrypted":false,"locked":false,"unreadable":false,"sameDisk":false,"next":1798499520,"lastOk":1798495920,"seen":1798496460,"late":false,"count":48,"oldest":1794262860,"progress":{"files":48211,"totalFiles":121034,"bytes":88000000000,"totalBytes":232000000000,"copied":311,"linked":47900,"file":"Pictures/2026/Lake/IMG_2041.jpg"},"last":{"when":1798495920,"ok":1,"id":"2026-12-28-221200","files":120000,"copied":312,"linked":119688,"bytes":85000000,"errors":0,"secs":41.5,"error":"","machinesBusy":0,"machinesBusyNames":[],"machinesLeftOut":0,"safesOpen":[],"missing":[]},"unlock":null,"check":null},
@@ -373,6 +383,7 @@
       "check":{"state":"none","files":0,"clear":0,"empty":0,"unknown":0,"errors":0,"count":0,"backups":[]},"encryption":true,"encryptionUnreadable":false,
       "destEncrypted":false,"encrypted":false,"locked":false,"unlock":{"done":false,"ok":false,"error":""},"rev":12,"off":false,"settings":"ok","now":[],
       "choices":[{"job":"00000000","path":"/media/ana/Second","source":false,"pending":true,"ok":false,"error":""},{"job":"9b1d22f7","path":"Research","source":true,"pending":true,"ok":false,"error":""},{"job":"9b1d22f7","path":"/media/ana/Read only","source":false,"pending":false,"ok":false,"error":"backup.destUnwritable"},{"job":"4c07e8aa","path":"Camera","source":true,"pending":false,"ok":false,"error":"backup.sourceOutside"}],
+      "found":[],
       "jobs":[
       {"id":"00000000","dests":[
         {"id":"3f0a91c2","state":"idle","why":"","available":true,"checking":false,"free":3900000000000,"total":8000000000000,"encrypted":false,"locked":false,"unreadable":false,"sameDisk":false,"next":1798499520,"lastOk":1798495920,"seen":1798496460,"late":false,"count":48,"oldest":1794262860,"progress":null,"last":{"when":1798495920,"ok":1,"id":"2026-12-28-221200","files":120000,"copied":312,"linked":119688,"bytes":85000000,"errors":0,"secs":41.5,"error":"","machinesBusy":0,"machinesBusyNames":[],"machinesLeftOut":0,"safesOpen":[],"missing":[]},"unlock":null,"check":null},
@@ -415,6 +426,7 @@
       "check":{"state":"none","files":0,"clear":0,"empty":0,"unknown":0,"errors":0,"count":0,"backups":[]},"encryption":true,"encryptionUnreadable":false,
       "destEncrypted":false,"encrypted":false,"locked":false,"unlock":{"done":false,"ok":false,"error":""},"rev":12,"off":true,"settings":"ok","now":[],
       "choices":[],
+      "found":[],
       "jobs":[
       {"id":"00000000","dests":[
         {"id":"3f0a91c2","state":"idle","why":"","available":true,"checking":false,"free":3900000000000,"total":8000000000000,"encrypted":false,"locked":false,"unreadable":false,"sameDisk":false,"next":0,"lastOk":1798495920,"seen":1798496460,"late":false,"count":48,"oldest":1794262860,"progress":null,"last":{"when":1798495920,"ok":1,"id":"2026-12-28-221200","files":120000,"copied":312,"linked":119688,"bytes":85000000,"errors":0,"secs":41.5,"error":"","machinesBusy":0,"machinesBusyNames":[],"machinesLeftOut":0,"safesOpen":[],"missing":[]},"unlock":null,"check":null},
@@ -445,6 +457,9 @@
       "check":{"state":"none","files":0,"clear":0,"empty":0,"unknown":0,"errors":0,"count":0,"backups":[]},"encryption":true,"encryptionUnreadable":false,
       "destEncrypted":false,"encrypted":false,"locked":false,"unlock":{"done":false,"ok":false,"error":""},"rev":1,"off":false,"settings":"damaged","now":[],
       "choices":[],
+      "found":[
+        {"dest":"6d2a9f38","folder":"lordos-ana~9b1d22f7","name":"Work","count":31,"last":1798495800,"encrypted":true},
+        {"dest":"6d2a9f38","folder":"old-laptop-ana","name":"","count":12,"last":1790000000,"encrypted":false}],
       "jobs":[
       {"id":"00000000","dests":[
         {"id":"6d2a9f38","state":"idle","why":"","available":true,"checking":false,"free":3900000000000,"total":8000000000000,"encrypted":false,"locked":false,"unreadable":false,"sameDisk":false,"next":1798499520,"lastOk":1798495920,"seen":1798496460,"late":false,"count":48,"oldest":1794262860,"progress":null,"last":{"when":1798495920,"ok":1,"id":"2026-12-28-221200","files":120000,"copied":312,"linked":119688,"bytes":85000000,"errors":0,"secs":41.5,"error":"","machinesBusy":0,"machinesBusyNames":[],"machinesLeftOut":0,"safesOpen":[],"missing":[]},"unlock":null,"check":null}]}]}
@@ -463,6 +478,7 @@
       "check":{"state":"none","files":0,"clear":0,"empty":0,"unknown":0,"errors":0,"count":0,"backups":[]},"encryption":true,"encryptionUnreadable":false,
       "destEncrypted":false,"encrypted":false,"locked":false,"unlock":{"done":false,"ok":false,"error":""},"rev":0,"off":false,"settings":"newer","now":[],
       "choices":[],
+      "found":[],
       "jobs":[
       {"id":"00000000","dests":[
         {"id":"6d2a9f38","state":"idle","why":"","available":true,"checking":false,"free":3900000000000,"total":8000000000000,"encrypted":false,"locked":false,"unreadable":false,"sameDisk":false,"next":1798499520,"lastOk":1798495920,"seen":1798496460,"late":false,"count":48,"oldest":1794262860,"progress":null,"last":{"when":1798495920,"ok":1,"id":"2026-12-28-221200","files":120000,"copied":312,"linked":119688,"bytes":85000000,"errors":0,"secs":41.5,"error":"","machinesBusy":0,"machinesBusyNames":[],"machinesLeftOut":0,"safesOpen":[],"missing":[]},"unlock":null,"check":null}]}]}

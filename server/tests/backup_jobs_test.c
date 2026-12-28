@@ -865,6 +865,13 @@ static void engine_gets(void) {
     CHECK(!bkj_folder(&k, "pc", "ana", out, sizeof out) && !strcmp(out, "pc-ana~9b1d22f7"), "%s", out);
     CHECK(!bkj_folder(&k, "pc", "ana", out, 16) && bkj_folder(&k, "pc", "ana", out, 15) == -1 && !out[0] && bkj_folder(&k, "pc", "ana", out, 0) == -1, "room");
     CHECK(bkj_folder(&z, "pc", "ana", out, sizeof out) == -1 && !out[0], "without an id it isn't the first one's");
+    static const char *const yes[] = { "pc-ana", "pc-ana~9b1d22f7", "my-old-pc-ana_1", "PC_1-a", "a-b" }, *const no[] = { "", "pc", "pc-", "-ana", "pc-ana~", "pc-ana~9b1d22f", "pc-ana~9b1d22f77", "pc-ana~9B1D22F7", "pc-ana~9b1d22f7~9b1d22f7",
+        "~9b1d22f7", "../pc-ana", "pc-ana/..", ".pc-ana", "pc-ana ", "pc-\xc3\xb1", "." , "..", "2026-01-01-000000/x-y" };
+    for (int i = 0; i < 5; i++) CHECK(bkj_folder_ok(yes[i]), "%s", yes[i]);
+    for (size_t i = 0; i < sizeof no / sizeof *no; i++) CHECK(!bkj_folder_ok(no[i]), "%s", no[i]);
+    char big[BKJ_FOLDER + 1];
+    memset(big, 'a', sizeof big); big[1] = '-'; big[BKJ_FOLDER] = 0;
+    CHECK(!bkj_folder_ok(big), "too long"); big[BKJ_FOLDER - 1] = 0; CHECK(bkj_folder_ok(big), "the longest");
     CHECK(bkj_folder(&k, "../x", "ana", out, sizeof out) == -1 && bkj_folder(&j, "pc", "ana~9b1d22f7", out, sizeof out) == -1 && !out[0], "parts");
 }
 

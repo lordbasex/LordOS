@@ -86,6 +86,7 @@ struct BkRun {
     int nskips;
     const char *const *keep;            /* as bk_thin's: for the backups deleted to make room */
     int nkeep;
+    const char *keep_id;
     int thin_later;                     /* the old backups aren't thinned out at the end: bk_thin is the caller's to call */
     /* output */
     uint64_t total_files, total_bytes;  /* from the initial count */
@@ -129,8 +130,9 @@ void bk_retention(const time_t *t, int n, time_t now, long tz_off, int *keep);
 /* Applies retention and, if space is short (need bytes), deletes the oldest (never the newest). */
 int  bk_prune(const char *machine, time_t now, uint64_t need);
 /* The same, but for the last one that has each of those rels as a file or a folder of its own: it stays, whatever its age and
- * however little room there is (a source that is a link now: nothing newer has what was in it) */
-int  bk_thin(const char *machine, time_t now, uint64_t need, const char *const *keep, int nkeep);
+ * however little room there is (a source that is a link now: nothing newer has what was in it). id: that backup stays too (the last
+ * one of a computer that was: what is copied after it is of another home). NULL: none */
+int  bk_thin(const char *machine, time_t now, uint64_t need, const char *const *keep, int nkeep, const char *id);
 /* What rel is in the newest backup that has it: 1 a folder or a file, 2 a link, 0 in none. No link is followed */
 int  bk_last_as(const char *machine, const char *rel);
 int  bk_delete(const char *machine, const char *id);
