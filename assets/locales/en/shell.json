@@ -1143,5 +1143,13 @@
   "widgets.color.yellow": "Yellow",
   "widgets.color.green": "Green",
   "widgets.color.teal": "Teal",
-  "widgets.color.graphite": "Graphite"
+  "widgets.color.graphite": "Graphite",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "LordOS Studio's camera",
+  "drivers.apfs": "APFS disks",
+  "drivers.nextTitle": "Won't work after the restart: {name}",
+  "drivers.nowTitle": "Doesn't work on this kernel: {name}",
+  "drivers.next": "Its driver isn't available for Linux {kernel} yet. To keep using it, choose Linux {old} when the computer starts, under Advanced options. The rest of the update is installed.",
+  "drivers.now": "Its driver isn't available for Linux {kernel} yet. To use it, restart and choose Linux {old} when the computer starts, under Advanced options.",
+  "drivers.nowhere": "Its driver isn't available for Linux {kernel} yet. It will work again when an update brings a newer driver."
 }

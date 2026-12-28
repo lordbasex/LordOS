@@ -1143,5 +1143,13 @@
   "widgets.color.yellow": "Groc",
   "widgets.color.green": "Verd",
   "widgets.color.teal": "Turquesa",
-  "widgets.color.graphite": "Grafit"
+  "widgets.color.graphite": "Grafit",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "La càmera de LordOS Studio",
+  "drivers.apfs": "Discs APFS",
+  "drivers.nextTitle": "No funcionarà després de reiniciar: {name}",
+  "drivers.nowTitle": "No funciona amb aquest nucli: {name}",
+  "drivers.next": "Encara no hi ha controlador per a Linux {kernel}. Per continuar fent-lo servir, tria Linux {old} en engegar l’ordinador, a «Opcions avançades». La resta de l’actualització queda instal·lada.",
+  "drivers.now": "Encara no hi ha controlador per a Linux {kernel}. Per fer-lo servir, reinicia i tria Linux {old} en engegar l’ordinador, a «Opcions avançades».",
+  "drivers.nowhere": "Encara no hi ha controlador per a Linux {kernel}. Tornarà a funcionar quan una actualització en porti un de més nou."
 }

@@ -1171,5 +1171,13 @@
   "widgets.color.yellow": "أصفر",
   "widgets.color.green": "أخضر",
   "widgets.color.teal": "أزرق مخضر",
-  "widgets.color.graphite": "رمادي فحمي"
+  "widgets.color.graphite": "رمادي فحمي",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "كاميرا LordOS Studio",
+  "drivers.apfs": "أقراص APFS",
+  "drivers.nextTitle": "لن يعمل بعد إعادة التشغيل: {name}",
+  "drivers.nowTitle": "لا يعمل مع هذه النواة: {name}",
+  "drivers.next": "لا يتوفر برنامج تشغيله لنظام Linux {kernel} بعد. للاستمرار في استخدامه، اختر Linux {old} عند بدء تشغيل الكمبيوتر ضمن «الخيارات المتقدمة». تم تثبيت بقية التحديث.",
+  "drivers.now": "لا يتوفر برنامج تشغيله لنظام Linux {kernel} بعد. لاستخدامه، أعد التشغيل واختر Linux {old} عند بدء تشغيل الكمبيوتر ضمن «الخيارات المتقدمة».",
+  "drivers.nowhere": "لا يتوفر برنامج تشغيله لنظام Linux {kernel} بعد. سيعمل من جديد عندما يجلب تحديث برنامج تشغيل أحدث."
 }

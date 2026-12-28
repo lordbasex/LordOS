@@ -1150,5 +1150,13 @@
   "widgets.color.yellow": "Żółty",
   "widgets.color.green": "Zielony",
   "widgets.color.teal": "Morski",
-  "widgets.color.graphite": "Grafitowy"
+  "widgets.color.graphite": "Grafitowy",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "Kamera LordOS Studio",
+  "drivers.apfs": "Dyski APFS",
+  "drivers.nextTitle": "Nie będzie działać po ponownym uruchomieniu: {name}",
+  "drivers.nowTitle": "Nie działa z tym jądrem: {name}",
+  "drivers.next": "Nie ma jeszcze sterownika dla Linuksa {kernel}. Aby dalej z tego korzystać, przy uruchamianiu komputera wybierz Linux {old} w „Opcjach zaawansowanych”. Reszta aktualizacji jest zainstalowana.",
+  "drivers.now": "Nie ma jeszcze sterownika dla Linuksa {kernel}. Aby z tego korzystać, uruchom komputer ponownie i wybierz Linux {old} w „Opcjach zaawansowanych”.",
+  "drivers.nowhere": "Nie ma jeszcze sterownika dla Linuksa {kernel}. Zadziała znowu, gdy aktualizacja przyniesie nowszy sterownik."
 }

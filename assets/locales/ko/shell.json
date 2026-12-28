@@ -1136,5 +1136,13 @@
   "widgets.color.yellow": "노랑",
   "widgets.color.green": "초록",
   "widgets.color.teal": "청록",
-  "widgets.color.graphite": "흑연"
+  "widgets.color.graphite": "흑연",
+  "drivers.wifi": "Wi-Fi(Broadcom)",
+  "drivers.camera": "LordOS Studio 카메라",
+  "drivers.apfs": "APFS 디스크",
+  "drivers.nextTitle": "다시 시작하면 작동하지 않습니다: {name}",
+  "drivers.nowTitle": "이 커널에서는 작동하지 않습니다: {name}",
+  "drivers.next": "Linux {kernel}용 드라이버가 아직 없습니다. 계속 사용하려면 컴퓨터를 켤 때 ‘고급 옵션’에서 Linux {old}을(를) 선택하세요. 업데이트의 나머지는 설치되었습니다.",
+  "drivers.now": "Linux {kernel}용 드라이버가 아직 없습니다. 사용하려면 다시 시작하고 컴퓨터를 켤 때 ‘고급 옵션’에서 Linux {old}을(를) 선택하세요.",
+  "drivers.nowhere": "Linux {kernel}용 드라이버가 아직 없습니다. 업데이트로 새 드라이버가 나오면 다시 작동합니다."
 }

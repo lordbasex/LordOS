@@ -557,6 +557,37 @@ LordOS desktop on it), a USB printer and scanner of each vendor in the table, Wi
 adapters without firmware (that the miss is logged as expected and the device works after the
 install), and VMware and VirtualBox guests.
 
+## Drivers that don't build on a newer kernel
+
+Debian's DKMS drivers are source code that is built for every kernel that is installed. When one doesn't build, `dkms`'s
+own step in the kernel's installation (`/etc/kernel/postinst.d/dkms`) ends with an error, and the kernel stays half
+installed. Every later update then stops with "dependency problems". Measured on Debian 13 with dkms 3.2.2
+(2026-12-28): with `v4l2loopback-dkms` 0.15.0-2 installed, the backports kernel 7.3.8 ends with `linux-image`,
+`linux-headers` and both metapackages not configured, APT returns 100, and `dpkg --configure -a` fails again.
+
+| Driver (DKMS name) | Debian 13's version | Builds on | Doesn't build on | First Debian version that builds on 7.3.8 |
+|---|---|---|---|---|
+| LordOS Studio's camera (`v4l2loopback`) | 0.15.0-2 | 6.12.122 | 6.16.12, 6.17.13, 6.18.15, 6.19.14, 7.0.13, 7.1.13, 7.2.12, 7.3.8 | 0.15.2-1 |
+
+LordOS never changes the driver's package. DKMS reads `/etc/dkms/<module>.conf` after the driver's own `dkms.conf`, and
+that file belongs to the administrator: LordOS's package puts there `BUILD_EXCLUSIVE_KERNEL_MAX`, the last kernel series
+the driver is known to build on. DKMS then skips the driver on a newer kernel (`dkms` ends with 77, which its hook takes as
+right), and the update goes on.
+
+- The limit applies to Debian 13's version only: the file asks `dpkg-query` for the installed one. A newer version of the
+  driver has no limit, and it is built for the newer kernel as soon as it arrives.
+- It is a conffile of the package that brings the driver: `lordos-studio-camera` (amd64; on the Raspberry Pi the module
+  is in LordOS's own kernel). `tools/iso/dkms-limit.sh` also writes it in the preinst, because dpkg puts a conffile in place
+  only when its package is configured, after Debian's driver. A file of the person's own there is kept, one they deleted
+  stays deleted, and purging the package removes it. To choose other kernels, write `/etc/dkms/<module>-<version>.conf`,
+  which DKMS reads last.
+- A computer that already has the half-installed kernel gets out of it with this update: once the limit is there, the
+  kernel's installation finishes.
+
+**The person is told.** `lord.hwinfo.driverKernels()` (`server/src/hw/dkmsinfo.c`) lists the installed kernels and those each
+driver is built for. `sdk/driverkernels.js` shows a notice once: after the update that brought a kernel without the driver, before
+the restart that would use it, with the kernel to choose in the boot menu to keep it; and again on that kernel.
+
 ## `lord.pkg` (lord-server, without root)
 
 The queries read the index with mmap and `/var/lib/dpkg/status`, and reload by themselves when

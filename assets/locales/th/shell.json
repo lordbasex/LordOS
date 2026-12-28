@@ -1136,5 +1136,13 @@
   "widgets.color.yellow": "เหลือง",
   "widgets.color.green": "เขียว",
   "widgets.color.teal": "เขียวน้ำทะเล",
-  "widgets.color.graphite": "แกรไฟต์"
+  "widgets.color.graphite": "แกรไฟต์",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "กล้องของ LordOS Studio",
+  "drivers.apfs": "ดิสก์ APFS",
+  "drivers.nextTitle": "จะใช้ไม่ได้หลังรีสตาร์ท: {name}",
+  "drivers.nowTitle": "ใช้ไม่ได้กับเคอร์เนลนี้: {name}",
+  "drivers.next": "ยังไม่มีไดรเวอร์สำหรับ Linux {kernel} หากต้องการใช้ต่อ ให้เลือก Linux {old} ตอนเปิดเครื่อง ในหัวข้อ “ตัวเลือกขั้นสูง” ส่วนอื่นของการอัปเดตติดตั้งแล้ว",
+  "drivers.now": "ยังไม่มีไดรเวอร์สำหรับ Linux {kernel} หากต้องการใช้ ให้รีสตาร์ทแล้วเลือก Linux {old} ตอนเปิดเครื่อง ในหัวข้อ “ตัวเลือกขั้นสูง”",
+  "drivers.nowhere": "ยังไม่มีไดรเวอร์สำหรับ Linux {kernel} จะใช้ได้อีกครั้งเมื่อการอัปเดตมีไดรเวอร์ที่ใหม่กว่า"
 }

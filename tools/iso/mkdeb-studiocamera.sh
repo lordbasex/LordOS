@@ -1,12 +1,14 @@
 #!/bin/sh
 # mkdeb-studiocamera.sh — builds lordos-studio-camera_<version>_<arch>.deb, the Store's "LordOS Studio Camera" item
 # (docs/CAMERA-STUDIO-PLAN.md 2.2, exception E-S2 in AGENTS.md): the "LordOS Studio" V4L2 camera that browsers, OBS and
-# every other Linux app see, written by lord-studio. It holds two static, root-owned files and nothing else:
+# every other Linux app see, written by lord-studio. It holds static, root-owned files and nothing else:
 #   /etc/modprobe.d/lordos-studio.conf      the v4l2loopback options: two devices, /dev/video50 "LordOS Studio" (lord-studio
 #                                           writes it) and /dev/video49 "OBS Virtual Camera" (OBS Studio's own virtual
 #                                           camera; nothing in LordOS writes it), both with exclusive_caps (browsers list
 #                                           a loopback only while it announces capture)
 #   /etc/modules-load.d/lordos-studio.conf  loads v4l2loopback at boot
+# and on amd64 a third, /etc/dkms/v4l2loopback.conf (packaging/dkms, dkms-limit.sh): the kernels Debian's module builds on,
+# so that a newer kernel's installation doesn't fail with it.
 # On amd64 it depends on Debian's v4l2loopback-dkms (main, GPL-2.0) and the kernel headers: DKMS builds the module for
 # the running kernel (with Secure Boot its key must be enrolled at the next restart, as for any DKMS module). On arm64
 # the module ships prebuilt in the LordOS Raspberry Pi kernel (tools/rpi/build-kernel.sh, E-S3), so nothing else.
@@ -47,7 +49,7 @@ cat > "$T/usr/share/doc/lordos-studio-camera/copyright" <<'C'
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Files: *
 License: MIT
- See the LordOS repository. This package holds two configuration files and depends on
+ See the LordOS repository. This package holds configuration files and depends on
  v4l2loopback (GPL-2.0, https://github.com/umlaeute/v4l2loopback), from Debian on amd64
  and in the LordOS Raspberry Pi kernel on arm64.
 C
@@ -86,6 +88,8 @@ fi
 exit 0
 C
 chmod 755 "$T/DEBIAN/postinst" "$T/DEBIAN/postrm"
+. tools/iso/dkms-limit.sh
+[ "$ARCH" != amd64 ] || add_dkms_limit "$T" lordos-studio-camera v4l2loopback
 cat > "$T/DEBIAN/control" <<C
 Package: lordos-studio-camera
 Version: $V

@@ -1143,5 +1143,13 @@
   "widgets.color.yellow": "पीला",
   "widgets.color.green": "हरा",
   "widgets.color.teal": "फ़िरोज़ी",
-  "widgets.color.graphite": "ग्रेफ़ाइट"
+  "widgets.color.graphite": "ग्रेफ़ाइट",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "LordOS Studio का कैमरा",
+  "drivers.apfs": "APFS डिस्क",
+  "drivers.nextTitle": "पुनः आरंभ के बाद काम नहीं करेगा: {name}",
+  "drivers.nowTitle": "इस कर्नेल पर काम नहीं करता: {name}",
+  "drivers.next": "Linux {kernel} के लिए इसका ड्राइवर अभी उपलब्ध नहीं है। इसका इस्तेमाल जारी रखने के लिए, कंप्यूटर चालू होते समय “उन्नत विकल्प” में Linux {old} चुनें। बाकी अपडेट इंस्टॉल हो गया है।",
+  "drivers.now": "Linux {kernel} के लिए इसका ड्राइवर अभी उपलब्ध नहीं है। इसे इस्तेमाल करने के लिए पुनः आरंभ करें और कंप्यूटर चालू होते समय “उन्नत विकल्प” में Linux {old} चुनें।",
+  "drivers.nowhere": "Linux {kernel} के लिए इसका ड्राइवर अभी उपलब्ध नहीं है। जब कोई अपडेट नया ड्राइवर लाएगा, तब यह फिर काम करेगा।"
 }

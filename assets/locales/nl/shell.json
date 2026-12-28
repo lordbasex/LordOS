@@ -1143,5 +1143,13 @@
   "widgets.color.yellow": "Geel",
   "widgets.color.green": "Groen",
   "widgets.color.teal": "Blauwgroen",
-  "widgets.color.graphite": "Grafiet"
+  "widgets.color.graphite": "Grafiet",
+  "drivers.wifi": "Wifi (Broadcom)",
+  "drivers.camera": "De camera van LordOS Studio",
+  "drivers.apfs": "APFS-schijven",
+  "drivers.nextTitle": "Werkt niet meer na het herstarten: {name}",
+  "drivers.nowTitle": "Werkt niet met deze kernel: {name}",
+  "drivers.next": "Er is nog geen driver voor Linux {kernel}. Kies bij het opstarten van de computer Linux {old} onder ‘Geavanceerde opties’ om het te blijven gebruiken. De rest van de update is geïnstalleerd.",
+  "drivers.now": "Er is nog geen driver voor Linux {kernel}. Start opnieuw en kies bij het opstarten van de computer Linux {old} onder ‘Geavanceerde opties’ om het te gebruiken.",
+  "drivers.nowhere": "Er is nog geen driver voor Linux {kernel}. Het werkt weer zodra een update een nieuwere driver brengt."
 }

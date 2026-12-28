@@ -1143,5 +1143,13 @@
   "widgets.color.yellow": "Sarı",
   "widgets.color.green": "Yeşil",
   "widgets.color.teal": "Turkuaz",
-  "widgets.color.graphite": "Grafit"
+  "widgets.color.graphite": "Grafit",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "LordOS Studio'nun kamerası",
+  "drivers.apfs": "APFS diskleri",
+  "drivers.nextTitle": "Yeniden başlattıktan sonra çalışmayacak: {name}",
+  "drivers.nowTitle": "Bu çekirdekte çalışmıyor: {name}",
+  "drivers.next": "Linux {kernel} için sürücüsü henüz yok. Kullanmaya devam etmek için bilgisayar açılırken “Gelişmiş seçenekler” altında Linux {old} sürümünü seçin. Güncellemenin geri kalanı yüklendi.",
+  "drivers.now": "Linux {kernel} için sürücüsü henüz yok. Kullanmak için yeniden başlatın ve bilgisayar açılırken “Gelişmiş seçenekler” altında Linux {old} sürümünü seçin.",
+  "drivers.nowhere": "Linux {kernel} için sürücüsü henüz yok. Bir güncelleme daha yeni bir sürücü getirdiğinde yeniden çalışacak."
 }

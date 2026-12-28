@@ -1143,5 +1143,13 @@
   "widgets.color.yellow": "زرد",
   "widgets.color.green": "سبز",
   "widgets.color.teal": "فیروزه‌ای",
-  "widgets.color.graphite": "گرافیتی"
+  "widgets.color.graphite": "گرافیتی",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "دوربین LordOS Studio",
+  "drivers.apfs": "دیسک‌های APFS",
+  "drivers.nextTitle": "پس از راه‌اندازی دوباره کار نمی‌کند: {name}",
+  "drivers.nowTitle": "با این هسته کار نمی‌کند: {name}",
+  "drivers.next": "راه‌انداز آن هنوز برای Linux {kernel} موجود نیست. برای ادامهٔ استفاده، هنگام روشن شدن رایانه در «گزینه‌های پیشرفته» Linux {old} را انتخاب کنید. بقیهٔ به‌روزرسانی نصب شده است.",
+  "drivers.now": "راه‌انداز آن هنوز برای Linux {kernel} موجود نیست. برای استفاده، دوباره راه‌اندازی کنید و هنگام روشن شدن رایانه در «گزینه‌های پیشرفته» Linux {old} را انتخاب کنید.",
+  "drivers.nowhere": "راه‌انداز آن هنوز برای Linux {kernel} موجود نیست. وقتی به‌روزرسانی راه‌انداز تازه‌تری بیاورد دوباره کار می‌کند."
 }

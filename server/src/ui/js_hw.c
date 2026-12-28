@@ -88,6 +88,7 @@
 #include "../hw/hw.h"
 #include "../sec/memguard.h"
 #include "../hw/hwscan.h"
+#include "../hw/dkmsinfo.h"
 #include "../gpu/gpu.h"
 #include "../sysreport/sysreport.h"
 #include "../sysreport/periph.h"
@@ -955,7 +956,16 @@ static JSValue f_hwinfo_scan(JSContext *c, JSValueConst t, int argc, JSValueCons
     return json_or_null(c, hwscan_json(hwscan_root()));
 }
 
-static const JSCFunctionListEntry hwinfo_funcs[] = { JS_CFUNC_DEF("scan", 0, f_hwinfo_scan) };
+/* the DKMS drivers LordOS leads to and the installed kernels each works on (hw/dkmsinfo.h, sdk/driverkernels.js) */
+static JSValue f_hwinfo_driver_kernels(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    return json_or_null(c, dkmsinfo_json(hwscan_root()));
+}
+
+static const JSCFunctionListEntry hwinfo_funcs[] = {
+    JS_CFUNC_DEF("scan", 0, f_hwinfo_scan),
+    JS_CFUNC_DEF("driverKernels", 0, f_hwinfo_driver_kernels),
+};
 
 /* ---- lord.sysinfo (System Information, docs/BENCHMARK.md) ---- */
 

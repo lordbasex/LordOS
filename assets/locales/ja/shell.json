@@ -1136,5 +1136,13 @@
   "widgets.color.yellow": "イエロー",
   "widgets.color.green": "グリーン",
   "widgets.color.teal": "ティール",
-  "widgets.color.graphite": "グラファイト"
+  "widgets.color.graphite": "グラファイト",
+  "drivers.wifi": "Wi-Fi（Broadcom）",
+  "drivers.camera": "LordOS Studio のカメラ",
+  "drivers.apfs": "APFS ディスク",
+  "drivers.nextTitle": "再起動すると使えなくなります：{name}",
+  "drivers.nowTitle": "このカーネルでは使えません：{name}",
+  "drivers.next": "Linux {kernel} 用のドライバーはまだありません。使い続けるには、コンピューターの起動時に「詳細オプション」で Linux {old} を選んでください。アップデートの残りはインストール済みです。",
+  "drivers.now": "Linux {kernel} 用のドライバーはまだありません。使うには、再起動し、起動時に「詳細オプション」で Linux {old} を選んでください。",
+  "drivers.nowhere": "Linux {kernel} 用のドライバーはまだありません。アップデートで新しいドライバーが届くと、また使えるようになります。"
 }

@@ -10,6 +10,20 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A newer kernel no longer stops updates on a computer with LordOS Studio's camera.** The camera that Linux apps see uses Debian's
+  `v4l2loopback-dkms`, which is built again for each kernel. Debian 13's version builds on Linux 6.12 but not on 6.16 or later. Installing
+  Debian's backports kernel (7.3 now) ended half done, and then no update could be installed. This affected every version of
+  `lordos-studio-camera` until 0.8.10.5, only with a kernel from backports.
+  - Now the driver is left out of a kernel it doesn't build on, and the update goes on. Debian's package isn't changed: the limit is
+    in `/etc/dkms/v4l2loopback.conf`, and it ends by itself when Debian brings a newer driver.
+  - A computer already stopped halfway finishes the kernel's installation with this update.
+  - LordOS says what stops working and which kernel to choose in the boot menu to keep it, before the restart. The same notice covers
+    Wi-Fi with Broadcom's driver and disks in APFS, whose drivers are built the same way.
+  - Tested in a Debian 13 system with dkms 3.2.2 and the kernels 6.12.122 and 7.3.8: installing, updating from 0.8.10.5, the driver's
+    newer version, removing. Tests: `tests/studio_package_test.sh`, `build/dkmsinfo-test`, `tests/driver_kernels_test.mjs`.
+
 ### In development
 
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice

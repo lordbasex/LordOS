@@ -1136,5 +1136,13 @@
   "widgets.color.yellow": "黃色",
   "widgets.color.green": "綠色",
   "widgets.color.teal": "藍綠色",
-  "widgets.color.graphite": "石墨色"
+  "widgets.color.graphite": "石墨色",
+  "drivers.wifi": "Wi-Fi（Broadcom）",
+  "drivers.camera": "LordOS Studio 的攝影機",
+  "drivers.apfs": "APFS 磁碟",
+  "drivers.nextTitle": "重新啟動後將無法使用：{name}",
+  "drivers.nowTitle": "在此核心上無法使用：{name}",
+  "drivers.next": "它還沒有適用於 Linux {kernel} 的驅動程式。若要繼續使用，請在開機時的「進階選項」中選擇 Linux {old}。更新的其餘部分已安裝。",
+  "drivers.now": "它還沒有適用於 Linux {kernel} 的驅動程式。若要使用，請重新啟動，並在開機時的「進階選項」中選擇 Linux {old}。",
+  "drivers.nowhere": "它還沒有適用於 Linux {kernel} 的驅動程式。等更新帶來較新的驅動程式後，就能再次使用。"
 }

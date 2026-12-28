@@ -1143,5 +1143,13 @@
   "widgets.color.yellow": "হলুদ",
   "widgets.color.green": "সবুজ",
   "widgets.color.teal": "নীলচে সবুজ",
-  "widgets.color.graphite": "গ্রাফাইট"
+  "widgets.color.graphite": "গ্রাফাইট",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "LordOS Studio-র ক্যামেরা",
+  "drivers.apfs": "APFS ডিস্ক",
+  "drivers.nextTitle": "রিস্টার্টের পরে কাজ করবে না: {name}",
+  "drivers.nowTitle": "এই কার্নেলে কাজ করে না: {name}",
+  "drivers.next": "Linux {kernel}-এর জন্য এর ড্রাইভার এখনও নেই। এটি ব্যবহার চালিয়ে যেতে কম্পিউটার চালু হওয়ার সময় “উন্নত বিকল্প”-এ Linux {old} বেছে নিন। আপডেটের বাকি অংশ ইনস্টল হয়েছে।",
+  "drivers.now": "Linux {kernel}-এর জন্য এর ড্রাইভার এখনও নেই। এটি ব্যবহার করতে রিস্টার্ট করুন এবং কম্পিউটার চালু হওয়ার সময় “উন্নত বিকল্প”-এ Linux {old} বেছে নিন।",
+  "drivers.nowhere": "Linux {kernel}-এর জন্য এর ড্রাইভার এখনও নেই। কোনো আপডেট নতুন ড্রাইভার আনলে এটি আবার কাজ করবে।"
 }

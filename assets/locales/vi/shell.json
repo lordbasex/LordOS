@@ -1136,5 +1136,13 @@
   "widgets.color.yellow": "Vàng",
   "widgets.color.green": "Xanh lá",
   "widgets.color.teal": "Xanh mòng két",
-  "widgets.color.graphite": "Than chì"
+  "widgets.color.graphite": "Than chì",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "Camera của LordOS Studio",
+  "drivers.apfs": "Ổ đĩa APFS",
+  "drivers.nextTitle": "Sẽ không hoạt động sau khi khởi động lại: {name}",
+  "drivers.nowTitle": "Không hoạt động với nhân này: {name}",
+  "drivers.next": "Chưa có trình điều khiển cho Linux {kernel}. Để tiếp tục dùng, hãy chọn Linux {old} khi bật máy, trong mục “Tùy chọn nâng cao”. Phần còn lại của bản cập nhật đã được cài.",
+  "drivers.now": "Chưa có trình điều khiển cho Linux {kernel}. Để dùng, hãy khởi động lại và chọn Linux {old} khi bật máy, trong mục “Tùy chọn nâng cao”.",
+  "drivers.nowhere": "Chưa có trình điều khiển cho Linux {kernel}. Nó sẽ hoạt động lại khi một bản cập nhật mang đến trình điều khiển mới hơn."
 }

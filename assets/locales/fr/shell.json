@@ -1143,5 +1143,13 @@
   "widgets.color.yellow": "Jaune",
   "widgets.color.green": "Vert",
   "widgets.color.teal": "Turquoise",
-  "widgets.color.graphite": "Graphite"
+  "widgets.color.graphite": "Graphite",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "La caméra de LordOS Studio",
+  "drivers.apfs": "Disques APFS",
+  "drivers.nextTitle": "Ne fonctionnera plus après le redémarrage : {name}",
+  "drivers.nowTitle": "Ne fonctionne pas avec ce noyau : {name}",
+  "drivers.next": "Son pilote n’existe pas encore pour Linux {kernel}. Pour continuer à l’utiliser, choisissez Linux {old} au démarrage de l’ordinateur, dans « Options avancées ». Le reste de la mise à jour est installé.",
+  "drivers.now": "Son pilote n’existe pas encore pour Linux {kernel}. Pour l’utiliser, redémarrez et choisissez Linux {old} au démarrage de l’ordinateur, dans « Options avancées ».",
+  "drivers.nowhere": "Son pilote n’existe pas encore pour Linux {kernel}. Cela fonctionnera de nouveau quand une mise à jour apportera un pilote plus récent."
 }

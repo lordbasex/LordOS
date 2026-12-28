@@ -1143,5 +1143,13 @@
   "widgets.color.yellow": "Njano",
   "widgets.color.green": "Kijani",
   "widgets.color.teal": "Kijani-bluu",
-  "widgets.color.graphite": "Grafiti"
+  "widgets.color.graphite": "Grafiti",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "Kamera ya LordOS Studio",
+  "drivers.apfs": "Diski za APFS",
+  "drivers.nextTitle": "Haitafanya kazi baada ya kuwasha upya: {name}",
+  "drivers.nowTitle": "Haifanyi kazi na kernel hii: {name}",
+  "drivers.next": "Bado hakuna kiendeshi chake cha Linux {kernel}. Ili kuendelea kuitumia, chagua Linux {old} kompyuta inapowaka, chini ya “Chaguo za kina”. Sehemu nyingine ya sasisho imesakinishwa.",
+  "drivers.now": "Bado hakuna kiendeshi chake cha Linux {kernel}. Ili kuitumia, washa upya na uchague Linux {old} kompyuta inapowaka, chini ya “Chaguo za kina”.",
+  "drivers.nowhere": "Bado hakuna kiendeshi chake cha Linux {kernel}. Itafanya kazi tena sasisho litakapoleta kiendeshi kipya zaidi."
 }

@@ -1143,5 +1143,13 @@
   "widgets.color.yellow": "Keltainen",
   "widgets.color.green": "Vihreä",
   "widgets.color.teal": "Sinivihreä",
-  "widgets.color.graphite": "Grafiitti"
+  "widgets.color.graphite": "Grafiitti",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "LordOS Studion kamera",
+  "drivers.apfs": "APFS-levyt",
+  "drivers.nextTitle": "Ei toimi uudelleenkäynnistyksen jälkeen: {name}",
+  "drivers.nowTitle": "Ei toimi tällä ytimellä: {name}",
+  "drivers.next": "Sille ei ole vielä ajuria Linux {kernel} -versioon. Jos haluat jatkaa sen käyttöä, valitse Linux {old} tietokoneen käynnistyessä kohdasta ”Lisäasetukset”. Muu päivitys on asennettu.",
+  "drivers.now": "Sille ei ole vielä ajuria Linux {kernel} -versioon. Jos haluat käyttää sitä, käynnistä uudelleen ja valitse Linux {old} tietokoneen käynnistyessä kohdasta ”Lisäasetukset”.",
+  "drivers.nowhere": "Sille ei ole vielä ajuria Linux {kernel} -versioon. Se toimii taas, kun päivitys tuo uudemman ajurin."
 }

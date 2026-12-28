@@ -1136,5 +1136,13 @@
   "widgets.color.yellow": "Kuning",
   "widgets.color.green": "Hijau",
   "widgets.color.teal": "Hijau kebiruan",
-  "widgets.color.graphite": "Grafit"
+  "widgets.color.graphite": "Grafit",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "Kamera LordOS Studio",
+  "drivers.apfs": "Cakera APFS",
+  "drivers.nextTitle": "Tidak akan berfungsi selepas dimulakan semula: {name}",
+  "drivers.nowTitle": "Tidak berfungsi pada kernel ini: {name}",
+  "drivers.next": "Pemacunya belum tersedia untuk Linux {kernel}. Untuk terus menggunakannya, pilih Linux {old} semasa komputer dihidupkan, di bawah “Pilihan lanjutan”. Bahagian lain kemas kini telah dipasang.",
+  "drivers.now": "Pemacunya belum tersedia untuk Linux {kernel}. Untuk menggunakannya, mulakan semula dan pilih Linux {old} semasa komputer dihidupkan, di bawah “Pilihan lanjutan”.",
+  "drivers.nowhere": "Pemacunya belum tersedia untuk Linux {kernel}. Ia akan berfungsi semula apabila kemas kini membawa pemacu yang lebih baharu."
 }

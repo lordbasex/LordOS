@@ -1,4 +1,6 @@
 {
+  "shell.drivers.nextTitle": [["No va a andar", "No funcionará"]],
+  "shell.drivers.nowhere": [["Va a volver a andar", "Volverá a funcionar"]],
   "prefs.display.turnedOff": [["la apagaste tú", "la has apagado tú"]],
   "settings.sharing.fs.passwordHint": [["piden las otros", "piden los otros"]],
   "errors.fileshare.passwordFailed": [["ponela", "ponla"]],

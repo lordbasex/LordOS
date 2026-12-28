@@ -1150,5 +1150,13 @@
   "widgets.color.yellow": "Galben",
   "widgets.color.green": "Verde",
   "widgets.color.teal": "Turcoaz",
-  "widgets.color.graphite": "Grafit"
+  "widgets.color.graphite": "Grafit",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "Camera LordOS Studio",
+  "drivers.apfs": "Discuri APFS",
+  "drivers.nextTitle": "Nu va mai funcționa după repornire: {name}",
+  "drivers.nowTitle": "Nu funcționează cu acest nucleu: {name}",
+  "drivers.next": "Driverul nu este încă disponibil pentru Linux {kernel}. Ca să îl folosești în continuare, alege Linux {old} la pornirea computerului, în „Opțiuni avansate”. Restul actualizării este instalat.",
+  "drivers.now": "Driverul nu este încă disponibil pentru Linux {kernel}. Ca să îl folosești, repornește și alege Linux {old} la pornirea computerului, în „Opțiuni avansate”.",
+  "drivers.nowhere": "Driverul nu este încă disponibil pentru Linux {kernel}. Va funcționa din nou când o actualizare aduce un driver mai nou."
 }

@@ -1143,5 +1143,13 @@
   "widgets.color.yellow": "Gelb",
   "widgets.color.green": "Grün",
   "widgets.color.teal": "Türkis",
-  "widgets.color.graphite": "Graphit"
+  "widgets.color.graphite": "Graphit",
+  "drivers.wifi": "WLAN (Broadcom)",
+  "drivers.camera": "Die Kamera von LordOS Studio",
+  "drivers.apfs": "APFS-Laufwerke",
+  "drivers.nextTitle": "Funktioniert nach dem Neustart nicht mehr: {name}",
+  "drivers.nowTitle": "Funktioniert mit diesem Kernel nicht: {name}",
+  "drivers.next": "Für Linux {kernel} gibt es noch keinen Treiber dafür. Um es weiter zu verwenden, wähle beim Start des Computers unter „Erweiterte Optionen“ Linux {old}. Der Rest der Aktualisierung ist installiert.",
+  "drivers.now": "Für Linux {kernel} gibt es noch keinen Treiber dafür. Um es zu verwenden, starte neu und wähle beim Start des Computers unter „Erweiterte Optionen“ Linux {old}.",
+  "drivers.nowhere": "Für Linux {kernel} gibt es noch keinen Treiber dafür. Es funktioniert wieder, sobald eine Aktualisierung einen neueren Treiber bringt."
 }

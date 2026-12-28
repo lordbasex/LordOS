@@ -1143,5 +1143,13 @@
   "widgets.color.yellow": "Amarillo",
   "widgets.color.green": "Verde",
   "widgets.color.teal": "Turquesa",
-  "widgets.color.graphite": "Grafito"
+  "widgets.color.graphite": "Grafito",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "La cámara de LordOS Studio",
+  "drivers.apfs": "Discos APFS",
+  "drivers.nextTitle": "No funcionará después de reiniciar: {name}",
+  "drivers.nowTitle": "No funciona con este kernel: {name}",
+  "drivers.next": "Todavía no hay controlador para Linux {kernel}. Para seguir usándolo, elige Linux {old} al encender el ordenador, en «Opciones avanzadas». El resto de la actualización queda instalado.",
+  "drivers.now": "Todavía no hay controlador para Linux {kernel}. Para usarlo, reinicia y elige Linux {old} al encender el ordenador, en «Opciones avanzadas».",
+  "drivers.nowhere": "Todavía no hay controlador para Linux {kernel}. Volverá a funcionar cuando una actualización traiga uno más nuevo."
 }

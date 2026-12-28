@@ -1143,5 +1143,13 @@
   "widgets.color.yellow": "Dilaw",
   "widgets.color.green": "Berde",
   "widgets.color.teal": "Teal",
-  "widgets.color.graphite": "Graphite"
+  "widgets.color.graphite": "Graphite",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "Camera ng LordOS Studio",
+  "drivers.apfs": "Mga APFS disk",
+  "drivers.nextTitle": "Hindi gagana pagkatapos mag-restart: {name}",
+  "drivers.nowTitle": "Hindi gumagana sa kernel na ito: {name}",
+  "drivers.next": "Wala pa itong driver para sa Linux {kernel}. Para patuloy itong magamit, piliin ang Linux {old} pagbukas ng computer, sa ilalim ng “Mga advanced na opsyon”. Naka-install na ang iba pang bahagi ng update.",
+  "drivers.now": "Wala pa itong driver para sa Linux {kernel}. Para magamit ito, mag-restart at piliin ang Linux {old} pagbukas ng computer, sa ilalim ng “Mga advanced na opsyon”.",
+  "drivers.nowhere": "Wala pa itong driver para sa Linux {kernel}. Gagana ulit ito kapag may update na may mas bagong driver."
 }

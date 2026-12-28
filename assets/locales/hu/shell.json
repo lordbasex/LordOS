@@ -1143,5 +1143,13 @@
   "widgets.color.yellow": "Sárga",
   "widgets.color.green": "Zöld",
   "widgets.color.teal": "Kékeszöld",
-  "widgets.color.graphite": "Grafit"
+  "widgets.color.graphite": "Grafit",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "A LordOS Studio kamerája",
+  "drivers.apfs": "APFS-lemezek",
+  "drivers.nextTitle": "Nem fog működni az újraindítás után: {name}",
+  "drivers.nowTitle": "Nem működik ezzel a kernellel: {name}",
+  "drivers.next": "A Linux {kernel} verzióhoz még nincs hozzá illesztőprogram. Ha tovább szeretnéd használni, a számítógép indításakor a „Speciális lehetőségek” között válaszd a Linux {old} verziót. A frissítés többi része települt.",
+  "drivers.now": "A Linux {kernel} verzióhoz még nincs hozzá illesztőprogram. A használatához indítsd újra a gépet, és induláskor a „Speciális lehetőségek” között válaszd a Linux {old} verziót.",
+  "drivers.nowhere": "A Linux {kernel} verzióhoz még nincs hozzá illesztőprogram. Újra működni fog, amikor egy frissítés újabbat hoz."
 }

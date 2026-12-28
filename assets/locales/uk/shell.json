@@ -1150,5 +1150,13 @@
   "widgets.color.yellow": "Жовтий",
   "widgets.color.green": "Зелений",
   "widgets.color.teal": "Бірюзовий",
-  "widgets.color.graphite": "Графітовий"
+  "widgets.color.graphite": "Графітовий",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "Камера LordOS Studio",
+  "drivers.apfs": "Диски APFS",
+  "drivers.nextTitle": "Не працюватиме після перезапуску: {name}",
+  "drivers.nowTitle": "Не працює з цим ядром: {name}",
+  "drivers.next": "Драйвера для Linux {kernel} ще немає. Щоб користуватися далі, під час увімкнення комп’ютера виберіть Linux {old} у розділі «Додаткові параметри». Решту оновлення встановлено.",
+  "drivers.now": "Драйвера для Linux {kernel} ще немає. Щоб користуватися, перезапустіть комп’ютер і під час увімкнення виберіть Linux {old} у розділі «Додаткові параметри».",
+  "drivers.nowhere": "Драйвера для Linux {kernel} ще немає. Усе знову запрацює, коли оновлення принесе новіший драйвер."
 }

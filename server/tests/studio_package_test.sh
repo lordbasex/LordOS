@@ -61,8 +61,11 @@ for A in amd64 arm64; do
     X="$T/x-$A"
     dpkg-deb -R "$D" "$X"
     FILES=$(cd "$X" && find . -type f ! -path './DEBIAN/*' | sort | tr '\n' ' ')
-    check "only the two configuration files and the copyright ($FILES)" \
-        '[ "$FILES" = "./etc/modprobe.d/lordos-studio.conf ./etc/modules-load.d/lordos-studio.conf ./usr/share/doc/lordos-studio-camera/copyright " ]'
+    LIMIT= LIMITC=                       # amd64, where DKMS builds the driver: the kernels it builds on
+    [ "$A" = arm64 ] || { LIMIT="./etc/dkms/v4l2loopback.conf "; LIMITC="/etc/dkms/v4l2loopback.conf
+"; }
+    check "only its configuration files and the copyright ($FILES)" \
+        '[ "$FILES" = "$LIMIT./etc/modprobe.d/lordos-studio.conf ./etc/modules-load.d/lordos-studio.conf ./usr/share/doc/lordos-studio-camera/copyright " ]'
     OPT=$(grep '^options' "$X/etc/modprobe.d/lordos-studio.conf")
     check "two devices, video_nr=$NR,$OBSNR: ours as lord-server expects, then OBS's" 'echo "$OPT" | grep -q "devices=2 video_nr=$NR,$OBSNR "'
     # the kernel (lib/cmdline.c next_arg) strips only the quotes around a whole value, then module_param_array splits it
@@ -73,11 +76,26 @@ for A in amd64 arm64; do
     check "OBS's device sorts before ours (OBS takes the first idle loopback in version order)" '[ "$OBSNR" -lt "$NR" ]'
     check "nothing else in modprobe.d (no install or remove commands)" '[ "$(grep -v "^#" "$X/etc/modprobe.d/lordos-studio.conf" | grep -c .)" = 1 ]'
     check "modules-load.d loads v4l2loopback only" '[ "$(grep -v "^#" "$X/etc/modules-load.d/lordos-studio.conf")" = v4l2loopback ]'
-    check "both are conffiles" '[ "$(cat "$X/DEBIAN/conffiles")" = "/etc/modprobe.d/lordos-studio.conf
+    check "all are conffiles" '[ "$(sort "$X/DEBIAN/conffiles")" = "$LIMITC/etc/modprobe.d/lordos-studio.conf
 /etc/modules-load.d/lordos-studio.conf" ]'
     check "files owned by root, not writable by others" '[ -z "$(dpkg-deb -c "$D" | awk "{print \$1, \$2}" | grep -v "root/root" )" ] && ! dpkg-deb -c "$D" | grep -q "^-.......w"'
     check "maintainer scripts parse" 'sh -n "$X/DEBIAN/postinst" && sh -n "$X/DEBIAN/postrm"'
     check "postinst runs nothing but modprobe" '! grep -Eq "mokutil|dkms |apt|curl|wget|rmmod|insmod|v4l2loopback-ctl|/dev/v4l2loopback" "$X/DEBIAN/postinst"'
+    if [ "$A" = amd64 ]; then
+        # the limit, read as DKMS reads it, with a dpkg-query that answers the version of Debian's driver
+        lim() { ( mkdir -p "$T/q"; printf '#!/bin/sh\necho "%s"\n' "$1" > "$T/q/dpkg-query"; chmod 755 "$T/q/dpkg-query"
+                  PATH="$T/q:$PATH" kernelver=7.3.8+deb13-amd64 bash -c 'BUILD_EXCLUSIVE_KERNEL_MAX=; . "$1"; echo "$BUILD_EXCLUSIVE_KERNEL_MAX"' x "$X/etc/dkms/v4l2loopback.conf" ); }
+        check "Debian 13's driver is limited to the kernels it builds on" '[ "$(lim 0.15.0-2)" = 6.12.999 ]'
+        check "a newer driver has no limit" '[ -z "$(lim 0.15.0-3)" ] && [ -z "$(lim 0.15.4-2)" ]'
+        # the preinst puts it there before the driver is configured, once, and never over the person's own
+        R="$T/pre"; rm -rf "$R"; mkdir -p "$R"
+        pre() { printf '#!/bin/sh\nprintf "%%s" "%s"\n' "$1" > "$T/q/dpkg-query"; shift; sed "s#/etc/dkms#$R/etc/dkms#g" "$X/DEBIAN/preinst" > "$R/preinst"; PATH="$T/q:$PATH" sh "$R/preinst" "$@"; }
+        pre "" install; check "the preinst puts the same limit in place first" 'sed "s#/etc/dkms#$R/etc/dkms#g" "$X/etc/dkms/v4l2loopback.conf" | cmp -s - "$R/etc/dkms/v4l2loopback.conf"'
+        echo mine > "$R/etc/dkms/v4l2loopback.conf"; pre "" upgrade 0.8.10.5
+        check "a file of the person's own stays" '[ "$(cat "$R/etc/dkms/v4l2loopback.conf")" = mine ]'
+        rm "$R/etc/dkms/v4l2loopback.conf"; pre " $R/etc/dkms/v4l2loopback.conf 0123" upgrade 0.8.10.6
+        check "one the person deleted stays deleted" '[ ! -e "$R/etc/dkms/v4l2loopback.conf" ]'
+    fi
     C="$T/case-$A"
     fake_sys "$C" 0 0 0 0; run_postinst "$X/DEBIAN/postinst" "$C" configure
     check "install, module not loaded: loads it" '[ "$(cat "$C/calls")" = v4l2loopback ]'

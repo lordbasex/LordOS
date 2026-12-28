@@ -1143,5 +1143,13 @@
   "widgets.color.yellow": "Жълт",
   "widgets.color.green": "Зелен",
   "widgets.color.teal": "Синьо-зелен",
-  "widgets.color.graphite": "Графит"
+  "widgets.color.graphite": "Графит",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "Камерата на LordOS Studio",
+  "drivers.apfs": "Дискове APFS",
+  "drivers.nextTitle": "Няма да работи след рестартирането: {name}",
+  "drivers.nowTitle": "Не работи с това ядро: {name}",
+  "drivers.next": "Още няма драйвер за Linux {kernel}. За да продължите да го ползвате, при включване на компютъра изберете Linux {old} в „Разширени настройки“. Останалата част от обновлението е инсталирана.",
+  "drivers.now": "Още няма драйвер за Linux {kernel}. За да го ползвате, рестартирайте и при включване на компютъра изберете Linux {old} в „Разширени настройки“.",
+  "drivers.nowhere": "Още няма драйвер за Linux {kernel}. Ще заработи отново, когато обновление донесе по-нов драйвер."
 }

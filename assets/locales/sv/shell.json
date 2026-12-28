@@ -1143,5 +1143,13 @@
   "widgets.color.yellow": "Gul",
   "widgets.color.green": "Grön",
   "widgets.color.teal": "Blågrön",
-  "widgets.color.graphite": "Grafit"
+  "widgets.color.graphite": "Grafit",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "LordOS Studios kamera",
+  "drivers.apfs": "APFS-diskar",
+  "drivers.nextTitle": "Fungerar inte efter omstarten: {name}",
+  "drivers.nowTitle": "Fungerar inte med den här kärnan: {name}",
+  "drivers.next": "Det finns ingen drivrutin för Linux {kernel} ännu. Välj Linux {old} under ”Avancerade alternativ” när datorn startar för att fortsätta använda det. Resten av uppdateringen är installerad.",
+  "drivers.now": "Det finns ingen drivrutin för Linux {kernel} ännu. Starta om och välj Linux {old} under ”Avancerade alternativ” när datorn startar för att använda det.",
+  "drivers.nowhere": "Det finns ingen drivrutin för Linux {kernel} ännu. Det fungerar igen när en uppdatering har med en nyare drivrutin."
 }

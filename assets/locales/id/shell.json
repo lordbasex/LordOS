@@ -1136,5 +1136,13 @@
   "widgets.color.yellow": "Kuning",
   "widgets.color.green": "Hijau",
   "widgets.color.teal": "Hijau toska",
-  "widgets.color.graphite": "Grafit"
+  "widgets.color.graphite": "Grafit",
+  "drivers.wifi": "Wi-Fi (Broadcom)",
+  "drivers.camera": "Kamera LordOS Studio",
+  "drivers.apfs": "Disk APFS",
+  "drivers.nextTitle": "Tidak akan berfungsi setelah dimulai ulang: {name}",
+  "drivers.nowTitle": "Tidak berfungsi pada kernel ini: {name}",
+  "drivers.next": "Driver-nya belum tersedia untuk Linux {kernel}. Untuk tetap memakainya, pilih Linux {old} saat komputer dinyalakan, di “Opsi lanjutan”. Sisa pembaruan sudah terpasang.",
+  "drivers.now": "Driver-nya belum tersedia untuk Linux {kernel}. Untuk memakainya, mulai ulang dan pilih Linux {old} saat komputer dinyalakan, di “Opsi lanjutan”.",
+  "drivers.nowhere": "Driver-nya belum tersedia untuk Linux {kernel}. Akan berfungsi lagi saat pembaruan membawa driver yang lebih baru."
 }
