@@ -7,12 +7,12 @@ set -eu
 H=$(cd "$(dirname "$0")" && pwd)
 VM=${1:?which VM folder?} DATA=${2:?which data folder?}
 shift 2
-[ $# -gt 0 ] || set -- install pc mac driver usbmuxd broken boot-7.3 mac-7.3 driver-7.3 remove
+[ $# -gt 0 ] || set -- install pc othermac mac driver usbmuxd broken boot-7.3 pc-7.3 mac-7.3 driver-7.3 remove
 fails=0
 PATH=$PATH:/usr/sbin
 for p in "$@"; do
     case "$p" in *-7.3) K=7.3 ;; *) K=6.12 ;; esac
-    case "$p" in pc) DMI=PC ;; *) DMI=MacBookPro14,3 ;; esac
+    case "$p" in pc*) DMI=PC ;; othermac*) DMI=MacBookPro14,1 ;; *) DMI=MacBookPro14,3 ;; esac
     R=$(debugfs -R 'ls -p /boot' "$VM/disk.img" 2>/dev/null | cut -d/ -f6 | sed -n "s/^vmlinuz-\($K\..*\)/\1/p" | sort -V | tail -1)
     echo "== $p, $DMI, $R"
     echo "${p%-7.3}" > "$DATA/phase"

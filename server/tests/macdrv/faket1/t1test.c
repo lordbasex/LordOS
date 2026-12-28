@@ -4,7 +4,7 @@
  * keyboard and trackpad (uinput). Every result starts with "ok" or "FAIL". server/tests/macdrv/touchbar.sh runs it.
  *   t1test <hid-touchbar-mac.ko> <faket1.ko> <group> ...
  * Groups: basic-v basic-c (the form of the request the model takes first) stall malformed unplug autosuspend sleep
- * variants fail other, and "installed", where the module must come by itself, from the installed package, and the fake T1
+ * variants impostor fail other, and "installed", where the module must come by itself, from the installed package, and the fake T1
  * is there already ("none" for both files).
  * The VM needs an ACPI device APP7777 for "sleep" to reach the driver's ACPI call; without it the driver only warns.
  */
@@ -284,6 +284,19 @@ static int events(int f, int *o, int max, int t)
 	return n;
 }
 
+/* waits for one key event, and a little longer for one too many */
+static int event1(int f, int *o)
+{
+	struct pollfd p = { f, POLLIN, 0 };
+	int n = 0;
+
+	for (long end = now() + 2000; !n && now() < end; ) {
+		poll(&p, 1, end - now());
+		n = events(f, o, 8, 20);
+	}
+	return n;
+}
+
 /* touches a key of the bar: the code that is pressed and let go, or a negative number for anything else */
 static int touch(int f, int usage)
 {
@@ -291,9 +304,9 @@ static int touch(int f, int usage)
 
 	drain(f);
 	bar(usage);
-	na = events(f, a, 8, 60);
+	na = event1(f, a);
 	bar(0);
-	nb = events(f, b, 8, 60);
+	nb = event1(f, b);
 	if (na == 1 && nb == 1 && a[0] / 10 == b[0] / 10 && a[0] % 10 == 1 && b[0] % 10 == 0)
 		return a[0] / 10;
 	return -(na * 10 + nb) - 1;
@@ -809,17 +822,47 @@ static void t_sleep(void)
 	stop();
 }
 
-/* a T1 that isn't what the driver knows, and a device that only says it is a T1 */
-static void t_variants(void)
+/* a device that only says it is a T1 */
+static void t_impostor(void)
 {
-	static const char *what[] = { "", "no mode field", "a 16-bit mode", "the mode not first", "no report number",
-				      "a broken descriptor" };
 	static const unsigned char desc[] = {
 		0x05, 1, 0x09, 6, 0xa1, 1, 0x85, 1, 0x05, 7, 0x19, 0, 0x2a, 0xff, 0, 0x15, 0, 0x26, 0xff, 0, 0x95, 8,
 		0x75, 8, 0x81, 0, 0x85, 2, 0x06, 0xff, 0, 0x09, 4, 0x15, 0, 0x26, 0xff, 0, 0x75, 8, 0x95, 1, 0x91, 2,
 		0xc0 };
 	struct uhid_event e = { .type = UHID_CREATE2 };
-	int f, g, o[8], key;
+	int f, g, o[8];
+
+	f = open("/dev/uhid", O_RDWR);
+	strcpy((char *)e.u.create2.name, "impostor");
+	memcpy(e.u.create2.rd_data, desc, sizeof desc);
+	e.u.create2.rd_size = sizeof desc;
+	e.u.create2.bus = BUS_USB;
+	e.u.create2.vendor = 0x5ac;
+	e.u.create2.product = 0x8600;
+	if (write(f, &e, sizeof e) < 0)
+		perror("uhid");
+	g = waitev("impostor");
+	ms(3000);
+	ok(g >= 0, "a device made up with uhid under the T1's id is a plain keyboard");
+	memset(&e, 0, sizeof e);
+	e.type = UHID_INPUT2;
+	e.u.input2.size = 9;
+	e.u.input2.data[0] = 1;
+	e.u.input2.data[3] = 0x29;
+	if (write(f, &e, sizeof e) < 0)
+		perror("uhid");
+	ok(events(g, o, 8, 100) == 1 && o[0] == KEY_ESC * 10 + 1, "and types");
+	close(g);
+	close(f);
+	ms(200);
+}
+
+/* a T1 that isn't what the driver knows */
+static void t_variants(void)
+{
+	static const char *what[] = { "", "no mode field", "a 16-bit mode", "the mode not first", "no report number",
+				      "a broken descriptor" };
+	int f, key;
 	char a[20];
 
 	rmmod("faket1");
@@ -850,29 +893,7 @@ static void t_variants(void)
 		ms(200);
 	}
 
-	f = open("/dev/uhid", O_RDWR);
-	strcpy((char *)e.u.create2.name, "impostor");
-	memcpy(e.u.create2.rd_data, desc, sizeof desc);
-	e.u.create2.rd_size = sizeof desc;
-	e.u.create2.bus = BUS_USB;
-	e.u.create2.vendor = 0x5ac;
-	e.u.create2.product = 0x8600;
-	if (write(f, &e, sizeof e) < 0)
-		perror("uhid");
-	g = waitev("impostor");
-	ms(300);
-	ok(g >= 0, "a device made up with uhid under the T1's id is a plain keyboard");
-	memset(&e, 0, sizeof e);
-	e.type = UHID_INPUT2;
-	e.u.input2.size = 9;
-	e.u.input2.data[0] = 1;
-	e.u.input2.data[3] = 0x29;
-	if (write(f, &e, sizeof e) < 0)
-		perror("uhid");
-	ok(events(g, o, 8, 100) == 1 && o[0] == KEY_ESC * 10 + 1, "and types");
-	close(g);
-	close(f);
-	ms(200);
+	t_impostor();
 	ok(unload() == 0, "it unloads");
 	insmod(fake_ko, "");
 	waitdrv(2, "hid-generic");
@@ -980,6 +1001,8 @@ int main(int c, char **v)
 			t_fail();
 		else if (!strcmp(v[i], "other"))
 			t_other();
+		else if (!strcmp(v[i], "impostor"))
+			t_impostor();
 		else if (!strcmp(v[i], "installed"))
 			t_installed();
 		else

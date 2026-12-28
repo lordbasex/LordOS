@@ -611,7 +611,7 @@ static void touchbar_remove(struct hid_device *hdev)
 
 /*
  * The group keeps the interface with the light sensor out: HID core puts that one in HID_GROUP_SENSOR_HUB, so
- * hid-sensor-hub goes on driving it. The alias that loads this module is in lordos-mac-touchbar.modprobe.
+ * hid-sensor-hub goes on driving it. What loads this module is lordos-mac-touchbar.rules.
  */
 static const struct hid_device_id touchbar_ids[] = {
 	{ HID_DEVICE(BUS_USB, HID_GROUP_GENERIC, USB_ID_APPLE, USB_ID_APPLE_T1) },

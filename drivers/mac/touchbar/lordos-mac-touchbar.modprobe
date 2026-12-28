@@ -1,5 +1,0 @@
-# lordos-mac-touchbar: what to load for the T1's keyboard interface (USB 05ac:8600; no other computer has it). It is here
-# and not in the module, so that the empty one that replaces a driver that doesn't build is loaded too and says so.
-# hid_generic is named as well because the first alias found is the only one used: it serves the interface without ours.
-alias hid:b0003g0001v000005ACp00008600 hid_generic
-alias hid:b0003g0001v000005ACp00008600 hid_touchbar_mac

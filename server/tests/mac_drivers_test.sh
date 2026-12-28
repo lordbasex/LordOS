@@ -81,7 +81,7 @@ D=$(sh tools/iso/mkdeb-mac-touchbar.sh "$T"); rm -rf "$T/x"; dpkg-deb -R "$D" "$
 check "exactly the four Macs with a T1 chip" '[ "$(grep -o "MAC(\"[^\"]*\"" "$A/hid-touchbar-mac.c" | cut -d\" -f2 | tr "\n" " ")" = "MacBookPro13,2 MacBookPro13,3 MacBookPro14,2 MacBookPro14,3 " ]'
 check "the udev rule names the same four" 'grep -q "MacBookPro13,2|MacBookPro13,3|MacBookPro14,2|MacBookPro14,3" "$T"/x/usr/lib/udev/rules.d/40-lordos-mac-touchbar.rules'
 command -v udevadm >/dev/null && check "the udev rule is valid" 'udevadm verify "$T"/x/usr/lib/udev/rules.d/40-lordos-mac-touchbar.rules >/dev/null 2>&1'
-check "the T1's alias loads hid_generic and ours" '[ "$(grep -c "^alias hid:b0003g0001v000005ACp00008600 hid_\(generic\|touchbar_mac\)$" "$T/x/usr/lib/modprobe.d/lordos-mac-touchbar.conf")" = 2 ]'
+check "nothing but that rule loads the module" '[ ! -e "$T/x/usr/lib/modprobe.d" ] && [ ! -e "$T/x/usr/lib/modules-load.d" ]'
 if [ -n "$K" ] && command -v make >/dev/null; then
     check "it compiles for $R" '(cd "$A" && nice ./build.sh "$R" "$K") > "$T/log" 2>&1 || { tail -20 "$T/log"; false; }'
     check "without warnings" '! grep -q "warning:" "$T/log"'

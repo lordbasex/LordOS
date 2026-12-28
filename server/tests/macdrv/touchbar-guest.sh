@@ -26,14 +26,17 @@ install)
     find /lib/modules/$K -name '*.ko*' ! -path '*/updates/*' -exec sha256sum {} + | sort > /root/after
     is "Debian's own modules are untouched" cmp /root/before /root/after
     ;;
-pc)
-    not "on a PC, it isn't loaded" loaded $M
-    not "it refuses to load" modprobe $M
+pc | othermac)
+    # a keyboard with the T1's id, made with Debian's own uhid: the test's fake T1 taints the kernel by itself
+    modprobe uhid; modprobe uinput; modprobe evdev; /data/t1test none none impostor | grep -E '^(ok|FAIL)' | grep -v RESULT
+    not "our module isn't loaded" loaded $M
+    is "the kernel isn't tainted ($(cat /proc/sys/kernel/tainted))" grep -qx 0 /proc/sys/kernel/tainted
     fake
-    is "with a T1 plugged into a PC, its keyboard is the kernel's own driver's" has 2 hid-generic
+    is "with a T1 plugged in, its keyboard is the kernel's own driver's" has 2 hid-generic
     is "and the light sensor too" has 3 hid-sensor-hub
     not "ours isn't loaded" loaded $M
-    is "nothing was sent to it" [ ! -s $FAKE/log ]
+    is "nothing was sent to it" sh -c "! grep -q . $FAKE/log"
+    not "loaded by hand, it refuses" modprobe $M
     ;;
 mac)
     fake
@@ -44,17 +47,17 @@ mac)
     ;;
 driver)
     f=$(modinfo -n $M); case "$f" in *.xz) xz -dc "$f" > /tmp/m.ko ;; *) cp "$f" /tmp/m.ko ;; esac
-    mv /usr/lib/modprobe.d/$P.conf /root/	# t1test loads and unloads it itself
+    mv $RULE /root/rule; udevadm control --reload	# t1test loads and unloads it itself
     for m in evdev uinput uhid libcomposite dummy_hcd; do modprobe $m; done
     /data/t1test /tmp/m.ko /data/faket1-$K.ko basic-v stall malformed unplug autosuspend variants
-    mv /root/$P.conf /usr/lib/modprobe.d/
+    mv /root/rule $RULE
     ;;
 usbmuxd)
     i=0; while ! apt-get -qq update 2>/tmp/o && [ $i -lt 5 ]; do sleep 3; i=$((i + 1)); done
     is "Debian's usbmuxd installs" sh -c 'DEBIAN_FRONTEND=noninteractive apt-get -y install --no-install-recommends usbmuxd > /tmp/o 2>&1' || tail -20 /tmp/o
     mv $RULE /root/rule; udevadm control --reload
     fake
-    not "without our rule, usbmuxd's takes the bar away (so the test sees it)" has 2 hid-touchbar-mac
+    is "without our rule, usbmuxd's switches the T1 off (so the test sees it)" [ -z "$(drv 2)" ]
     mv /root/rule $RULE; udevadm control --reload; systemctl stop usbmuxd
     replug
     is "with our rule the bar works" has 2 hid-touchbar-mac
@@ -100,7 +103,7 @@ remove)
     is "the keyboard is the kernel's own driver's again" has 2 hid-generic
     is "DKMS has nothing of it" sh -c "! dkms status | grep -q $P"
     not "no module is left" sh -c "find /lib/modules -name '*touchbar-mac*' | grep -q ."
-    not "no file is left" sh -c "ls -d /usr/src/$P* /usr/lib/modprobe.d/$P.conf $RULE /var/lib/dkms/$P 2>/dev/null | grep -q ."
+    not "no file is left" sh -c "ls -d /usr/src/$P* $RULE /var/lib/dkms/$P 2>/dev/null | grep -q ."
     find /lib/modules/$K -name '*.ko*' ! -path '*/updates/*' -exec sha256sum {} + | sort > /root/after
     is "Debian's modules are as they were" cmp /root/before /root/after
     ;;
