@@ -1,14 +1,18 @@
 # Drivers for Intel Macs
 
-Debian lacks a few drivers that Intel Macs of 2015-2019 need. LordOS packages the ones other people have already written and
-whose license allows it, and maintains the packages. **Nobody at LordOS has these Macs: none of this has been tested on a real
-Mac yet.** "Builds" and "loads" below mean just that.
+Debian lacks a few drivers that Intel Macs of 2015-2019 need. LordOS packages the ones other people have already written, when
+their license allows it, or writes its own from the kernel's code, and maintains the packages. **Nobody at LordOS has these
+Macs: none of this has been tested on a real Mac yet.** "Builds" and "loads" below mean just that.
 
 `lordos-mac` installs every package. Each one can also be installed alone.
 
 | Package | What it is for | Macs | State |
 |---|---|---|---|
 | `lordos-mac-audio` | Speakers, headphones and microphone (Cirrus Logic CS8409) | `MacBookPro13,1` `13,2` `13,3` `14,1` `14,2` `14,3`, `iMac18,1` `18,2` `18,3` `19,1` `19,2` | Builds and loads in a virtual machine. Not tested on a real Mac |
+| `lordos-mac-bluetooth` | Bluetooth, when it is missing after many starts (Broadcom chip on a serial port) | `MacBook9,1` `MacBook10,1` `MacBookPro13,1` `MacBookPro14,1` | Builds, loads and starts an emulated chip in a virtual machine. Not tested on a real Mac |
+| `lordos-mac-touchbar` | The keys of the Touch Bar: Escape, F1-F12, brightness, keyboard light, player, volume (T1 chip) | `MacBookPro13,2` `13,3` `14,2` `14,3` | Builds, loads and drives a made-up T1 in a virtual machine. Not tested on a real Mac |
+
+What has no package, and why, is [further down](#what-has-no-package).
 
 They are not in any release yet, and LordOS doesn't suggest them by itself.
 
@@ -90,6 +94,89 @@ sudo apt purge lordos-mac-audio       # then restart
 If the Mac doesn't start with it, add `module_blacklist=snd_hda_codec_cs8409_mac` to the kernel's line in the boot menu (key `e`),
 start, and purge it.
 
+## `lordos-mac-bluetooth`
+
+These four Macs have their Broadcom chip on a serial port. The kernel's driver (`hci_uart`) often fails to start it and Bluetooth is
+gone until another start. The package has a driver of its own, `hci-bcm-mac`, made from the kernel's (GPL-2.0-or-later). It starts the
+chip in another way:
+
+- it doesn't send the command that changes the speed before the chip is ready;
+- it lets go of the chip's wake line while the chip is off, and waits 350 ms after switching it on;
+- if the chip doesn't answer it switches it off and on again, up to four times.
+
+**The cause of the failures is not proven.** These are the differences that owners' reports and the kernel's code point to. A chip that
+has gone mute may need a full shutdown with the charger unplugged for half a minute.
+
+The facts come from other people's work: the owners' reports in
+[macbook12-bluetooth-driver](https://github.com/leifliddy/macbook12-bluetooth-driver) by Leif Liddy, issues
+[18](https://github.com/leifliddy/macbook12-bluetooth-driver/issues/18),
+[33](https://github.com/leifliddy/macbook12-bluetooth-driver/issues/33) and
+[35](https://github.com/leifliddy/macbook12-bluetooth-driver/issues/35) (the early speed command), and
+[issue 29 of mbp-2016-linux](https://github.com/Dunedan/mbp-2016-linux/issues/29), where Apple's methods for switching the chip were
+worked out. That driver has no license, so none of its code is here.
+
+The other Macs with this chip (`MacBookPro13,2`, `13,3`, `14,2`, `14,3`) keep the kernel's driver, which is reported to work on them.
+
+To test it, install `./lordos-mac-bluetooth_*_amd64.deb`, restart, and then:
+
+```sh
+sudo dmesg | grep -iE 'hci_bcm_mac|hci0'     # what the driver did
+bluetoothctl show                            # there is a controller, and it is powered
+```
+
+Tell us the model, how many starts out of ten have Bluetooth (shut down between them), whether it works after sleep, and with the
+Wi-Fi in use. To take it off: `sudo apt purge lordos-mac-bluetooth`, then restart.
+
+## `lordos-mac-touchbar`
+
+The Touch Bar of these Macs belongs to a chip of its own, the T1, which draws it. Without a driver it is reported to stay
+dark. The package has one kernel module, `hid-touchbar-mac`, and no service. It started from the kernel's driver for Macs with a T2
+chip (`hid-appletb-kbd`, GPL-2.0). The form of the request that picks what the bar shows, and the ACPI method that wakes the T1 after
+sleep, come from [apple-ib-drv](https://github.com/t2linux/apple-ib-drv) (Ronald Tschalär, GPL-2.0).
+
+**What it does.** Escape and the special keys: brightness, keyboard light, previous, play, next, mute and volume. Hold Fn for F1-F12.
+F3 and F4 have no special key. After 5 minutes without use the bar goes dark; a key or the trackpad brings it back.
+
+**What it doesn't do.** Touch ID. Pictures or buttons of your own: the T1 draws only its own keys.
+
+> **It needs Apple's EFI partition.** The T1 has no software of its own: at each start the Mac loads it from
+> `EFI/APPLE/EMBEDDEDOS` in the EFI partition that macOS made. An installation that erases the whole disk takes it away, and with it
+> the Touch Bar, the camera, the light sensor and Touch ID; then no driver can help, and only installing macOS again brings it back.
+> Keep that partition when you install LordOS, and a copy of it on another disk. `lsusb` shows `05ac:8600` when the T1 is well, and
+> `05ac:1281` when its software is missing. (Reported by
+> [omarchy-macbookpro-t1](https://github.com/nohzafk/omarchy-macbookpro-t1); LordOS hasn't checked it.)
+
+| Option of the module | |
+|---|---|
+| `fkeys_first=1` | F1-F12 first, and the special keys while Fn is held |
+| `idle_off=0` | Never goes dark by itself; another number is the seconds it waits |
+| `wake_after_sleep=0` | Doesn't call the ACPI method after sleep; the bar then stays dark until a restart |
+| `request=1` or `2` | The other form of the request, if the bar stays dark. The driver's log says which it used |
+
+They go in a file such as `/etc/modprobe.d/touchbar.conf`: `options hid_touchbar_mac fkeys_first=1`.
+
+If `usbmuxd` (for iPhone cables; not part of LordOS) is installed, its own udev rule takes the T1 for an iPhone and switches it off.
+The package's rule switches it on again, only on these four Macs.
+
+To test it, install `./lordos-mac-touchbar_*_amd64.deb`, restart, and then:
+
+```sh
+lsusb -d 05ac:                               # 05ac:8600
+sudo dmesg | grep -i touchbar                # "Touch Bar of the MacBookPro..."
+```
+
+Tell us the model, what the bar shows, each key with and without Fn, and whether it comes back after the 5 minutes and after sleep. To
+take it off: `sudo apt purge lordos-mac-touchbar`, then restart.
+
+## What has no package
+
+- **5 GHz Wi-Fi on `MacBookPro13,2`, `13,3`, `14,2` and `14,3`: not possible for us.** The kernel's driver needs a file with that
+  board's radio settings, and Debian has none for them. The only files known to work were passed around with no license, so LordOS
+  can't share them. The other known way changes Broadcom's firmware, and Broadcom's license forbids it.
+- **Bluetooth on `MacBook8,1`.** It doesn't work with the kernel's driver as the Mac comes. The owners who got it working changed one
+  of the Mac's own firmware tables ([issue 18](https://github.com/leifliddy/macbook12-bluetooth-driver/issues/18)). That table is
+  Apple's and nobody at LordOS has tried it, so there is no package and there are no steps here.
+
 ## For maintainers
 
 - `drivers/mac/<name>/`: our source, `upstream/` untouched, `patches/`, `SOURCES`, `COPYING`, `copyright`, `build.sh`, `dkms.conf`.
@@ -97,11 +184,14 @@ start, and purge it.
   one that installs them all.
 - `server/tests/mac_drivers_test.sh` runs with the suites: it builds and inspects the packages, compiles the module when Debian's
   headers are installed, and compares its structures with Debian's own module. It loads nothing.
-- `server/tests/macdrv/`: a throwaway virtual machine where the packages are really installed. `vm.sh` makes and runs it,
-  `audio.sh` runs the sound checks. **Never load these modules on your own computer.**
+- `server/tests/macdrv/`: a throwaway virtual machine where the packages are really installed. `vm.sh` makes and runs it;
+  `audio.sh`, `bluetooth.sh` and `touchbar.sh` check one package each, and `all.sh` all of them together through `lordos-mac`, on a
+  PC and on three Macs' names. **Never load these modules on your own computer.**
 - The virtual machine has no CS8409. `fakehda/` makes QEMU's sound chip answer with what the original project recorded on a MacBook
   Pro, so the driver's code really runs. The amplifiers and the headphone chip don't exist there: it can show a crash, never that a
   Mac makes sound.
+- It has no Bluetooth chip or T1 either: `bt-chip.py` answers as the chip at the other end of a serial port, and `faket1/` is a USB
+  device made to look like a T1. Both were written from the kernel's code and the reports, not recorded on a Mac.
 - The `control` phase of `audio.sh` builds the driver with issue 193's mistake and expects the crash. If it passes unnoticed, the
   other phases prove nothing.
 - **A new 7.3 kernel:** unpack Debian's `linux-source-7.3`, compare its private headers with `kernel-7.3/` and update them if they

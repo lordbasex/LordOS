@@ -32,13 +32,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### In development
 
-- **Drivers for Intel Macs that Debian doesn't have** (docs/MAC-DRIVERS.md). Not tested on a real Mac yet.
-  - `lordos-mac-audio`: sound for the MacBook Pro of 2016 and 2017 and the iMac of 2017 and 2019 (CS8409 chip, 11 models),
-    from the snd_hda_macbookpro project. DKMS builds it from what is in the package; nothing is downloaded.
-  - It is a driver of its own beside Debian's, which Dell laptops use, and it doesn't load on a computer that isn't in its list.
-  - It is built only for kernels whose private sound structures are known to be the ones it was written for; with any other it is
-    not built, a message says so, and everything else goes on as before.
-  - `lordos-mac` installs every package of this family.
+- **Drivers that Debian doesn't have for some Intel laptops and all-in-ones of 2016 to 2019** (docs/MAC-DRIVERS.md has the models).
+  Nobody has tested them on one of those computers yet.
+  - `lordos-mac-audio`: sound on 11 models (CS8409 chip), from the snd_hda_macbookpro project. It is built only for kernels whose
+    private sound structures are known to be the ones it was written for.
+  - `lordos-mac-bluetooth`: Bluetooth on 4 models where it is missing after many starts. It starts the chip in another order, and
+    tries again when it doesn't answer.
+  - `lordos-mac-touchbar`: the keys of the touch strip above the keyboard on 4 models: Escape, F1-F12, brightness, keyboard light,
+    player and volume. No fingerprint reader. It needs the EFI partition the computer came with.
+  - `lordos-mac` installs them all. DKMS builds them from what is in the packages; nothing is downloaded.
+  - Each driver is loaded only on the models in its list. On any other computer it isn't even tried, and none of Debian's drivers is
+    replaced. If one can't be built for a new kernel, the kernel is installed all the same.
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
   Android has a "Network" row with the same advice.
