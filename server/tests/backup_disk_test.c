@@ -127,6 +127,8 @@ static const char *status(void) {
     char *j = timed("status", backup_status_json);
     snprintf(st, sizeof st, "%s", j ? j : "");
     free(j);
+    char *jobs = strstr(st, ",\"rev\":");     /* what is searched here is of the first destination, not the same words further on */
+    if (jobs) *jobs = 0;
     return st;
 }
 static int has(const char *part) { return strstr(status(), part) != NULL; }
