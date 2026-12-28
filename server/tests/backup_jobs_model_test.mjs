@@ -116,6 +116,7 @@ eq('late: the badge, and only what is wrong', [view(made([OK, away(9, true)])).b
 eq('one day, in the singular', lines(view(made([OK, away(1, true)])), 'es'), ['Personal | Disk 01: sin conectar hace 1 día']);
 eq('a disk that is being asked is never "not connected"', view(made([OK, { ...away(9, true), available: null, checking: true, state: 'idle' }])).badge, false);
 eq('right after signing in: nothing known is not a failure', view(made([{ lastOk: 0, available: null, checking: true, last: { when: 0, ok: 0 } }], [{ ...OK, last: { when: 0, ok: 0 } }])).rows.map((r) => r.tone), ['none', 'ok']);
+eq('a disk still being read has not "no backups"', lines(view(made([{ lastOk: 0, checking: true, late: true, last: { when: 0, ok: 0 } }], [OK]), { lateSince: { '00': 1 } })), ['Personal | Disk 00: checking the disk', `Job 1 | Disk 10: up to date, ${at(OK.lastOk)}`]);
 { // the computer was off all night: the hourly one is late, and about to be made
   const c = made([{ ...OK, lastOk: NOW - 36000, late: true }], [OK]);
   eq('late, just turned on: no alarm', view(c, { lateSince: { '00': NOW } }).badge, false);
@@ -180,6 +181,7 @@ const ask = (a) => (m, prev) => askedFor(m, prev, a);
 { const t = session([made([OK, away(9, true)], [OK]), ask({ all: true }), made([good(NOW + 1), away(9, true)], [OK]), made([good(NOW + 1), away(9, true)], [fail(NOW + 2)]), made([good(NOW + 1), away(9, true)], [fail(NOW + 9)])], 'es');
   eq('some of it failed: what and why, in one notice', t[3], `Se hizo 1 de 3 copias / Personal, en Disk 01: sin conectar hace 9 días\nJob 1, en Disk 10: falló. ${cat.es['errors.backup.noSpace']}`);
   eq('… and not again', t[4], ''); }
+eq('asked for with a disk away, and late days after: told then too', count(session([made([OK, away(2, false)]), ask({ all: true }), made([good(NOW + 1), away(2, false)]), made([good(NOW + 1), away(7, true)])])), 2);
 eq('told before, and asked for now: told again', count(session([made([OK, OK]), made([OK, fail(NOW + 1)]), ask({ job: '00000000', dest: '01' }), made([OK, fail(NOW + 3)])])), 2);
 eq('stopped by the person: nothing is told', count(session([made([OK], [OK]), ask({ all: true }), (m, prev) => notAsked(m, prev), made([good(NOW + 3)], [good(NOW + 3)])])), 0);
 eq('one of them stopped: the rest is told', session([made([OK], [OK]), ask({ all: true }), (m, prev) => notAsked(m, prev, { job: '00000000' }), made([OK], [good(NOW + 3)])]).pop(), 'Backup complete / Job 1, on Disk 10');

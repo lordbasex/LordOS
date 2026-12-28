@@ -97,6 +97,7 @@ function destLine(d, st, names, now, lateSince) {
     return { tone: d.late ? 'alarm' : 'away', text: days > 0 ? say('awayDays', { count: days }) : say('away') };
   }
   if (d.state === 'failed' || failed) return { tone: 'alarm', text: last.error ? say('failed', { error: { error: last.error } }) : say('failedPlain') };
+  if (d.checking && !when) return { tone: 'none', text: say('checking') };     // it may have some: not "no backups yet"
   if (isLate(d, now, lateSince)) return { tone: 'alarm', text: when ? say('overdue', { when: { at: when } }) : say('overdueNever') };
   if (d.available == null) return { tone: 'none', text: say('checking') };
   if (d.check && d.check.state === 'done' && num(d.check.clear) + num(d.check.empty) > 0) return { tone: 'warn', text: say('unprotected') };
@@ -246,7 +247,7 @@ export function noticeStep(m0, prev, st, { config = null, now = Date.now() / 100
     if (mine.length && res.every(([, r]) => r)) {
       m.asked = null;
       const good = res.filter(([, r]) => r === 'ok').map(([d]) => d), bad = res.filter(([, r]) => r === 'bad').map(([d]) => d);
-      for (const d of bad) tell(d, d.state === 'locked' ? 'locked' : isAway(d) ? 'late' : code(why(d)));
+      for (const d of bad) tell(d, d.state === 'locked' ? 'locked' : isAway(d) ? (d.late ? 'late' : 'away') : code(why(d)));
       if (!many) {
         const d = mine[0], l = d.last;
         notices.push(good.length ? { kind: 'done', title: { key: 'backup.notify.doneTitle' }, body: { key: 'backup.notify.doneBody', vars: { count: l.files, size: { bytes: l.bytes } } }, sound: false } : failedNotice(d));
