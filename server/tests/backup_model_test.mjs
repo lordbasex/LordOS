@@ -227,7 +227,7 @@ assert.equal(baseName(''), '');
   assert.equal(M.foundFirst({}, d(), st, now), false);                               // it has had its own for days
   assert.equal(M.foundFirst({}, d({ count: 0, oldest: 0 }), st, now), true);
   assert.equal(M.foundFirst({}, d({ oldest: now - 60 }), st, now), true);             // it began a moment ago, by itself
-  assert.equal(M.foundFirst({}, d(), { ...st, settings: 'damaged' }, now), true);
+  assert.equal(M.foundFirst({}, d(), { ...st, settings: 'damaged' }, now), false);   // the first job goes on as it was
   assert.equal(M.foundFirst({ folder: 'pc-ana' }, d({ count: 0 }), st, now), false);  // chosen already
   assert.equal(M.foundFirst({}, d({ count: 0, checking: true }), st, now), false);
   assert.equal(M.foundFirst({}, d({ count: 0 }), {}, now), false);

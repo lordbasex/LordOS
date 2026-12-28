@@ -225,7 +225,9 @@ check('…Back, Cancel: that job goes, the first one as it was', JSON.stringify(
 // ---- backups on the disk that no job here makes ----
 const inCard = (k, o = {}) => shown(Object.entries(o).reduce((x, [n, v]) => x.replace(`{${n}}`, v), E(k)));
 await load('damaged');
-check('the list of jobs was lost: the backups that are there are told', inCard('found.title', { name: 'Backup' }) && inCard('found.note'));
+check('the list of jobs was lost: it says that they are found, and the first job, which has its own, only in a line', inCard('damaged.body') && shown(E('found.other')) && !inCard('found.note'));
+b.set('6d2a9f38', { count: 0, oldest: 0, lastOk: 0, last: null }); await flush();
+check('…and a destination with none of its own says it whole', inCard('found.title', { name: 'Backup' }) && inCard('found.note') && !shown(E('found.other')));
 await press(E('found.see'));
 check('…which, by the name of their job, or by the computer', shown('Work') && shown('old-laptop-ana') && all().some((x) => /^lordos-ana · 31 backups · the last one /.test(x)), all().slice(-24).join(' | '));
 n = b.calls.length;

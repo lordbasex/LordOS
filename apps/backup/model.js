@@ -159,9 +159,10 @@ export const asksPlain = (c, d) => !!(c && c.encrypt && d && !d.encrypted && !d.
 
 // ---- the backups on a disk that no job here makes (16.3) ----
 export const foundAt = (st, dest) => (Array.isArray(st?.found) ? st.found : []).filter((f) => f.dest === dest);
-// Are they what the person is probably looking for? A destination that has none of its own, or only of the last day, or the
-// list of jobs was just lost. (Two computers on one disk see each other's for ever: then it is only a line)
-export const foundFirst = (c, d, st, now) => !!d && !d.checking && !c?.pending && !c?.folder && foundAt(st, d.id).length > 0 && (!d.count || d.oldest > now - 86400 || st.settings === 'damaged');
+// Are they what the person is probably looking for? In a destination that has none of its own, or only of the last day: a job
+// that was made again. (Two computers on one disk see each other's for ever, and the first job is still right when the list of
+// jobs is lost: then it is only a line)
+export const foundFirst = (c, d, st, now) => !!d && !d.checking && !c?.pending && !c?.folder && foundAt(st, d.id).length > 0 && (!d.count || d.oldest > now - 86400);
 // "old-laptop-ana~9b1d22f7" → "old-laptop-ana": the computer and the person they are of
 export const folderOwner = (folder) => String(folder || '').split('~')[0];
 

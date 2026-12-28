@@ -579,8 +579,8 @@ made with.
   control ones. Otherwise the folder is told without a name. It is asked again when one is taken: `backup.folderGone`, `backup.folderIsLink`.
 - **Whose they are is the person's to decide.** Taking one is a final button, and for one without a passphrase the sheet says that anybody who has
   had the disk could have changed it. An encrypted one brings `encrypt` and `sealed` with it.
-- Two computers with one disk see each other's. So it is said in full only when a destination has no backups of its own, or began in the last day, or
-  the list of jobs was just damaged; else it is a line, "Other backups on this disk…".
+- Two computers with one disk see each other's. So it is said in full only when a destination has no backups of its own, or began in the
+  last day, as a job that was made again has; else it is a line, "Other backups on this disk…".
 - The last backup of what there was is never thinned out by those that come after (`from`). `job.json` keeps the folder's id.
 - An older LordOS, with the same home, has no `dest` while the first job's first destination has a `folder`.
 

@@ -1,5 +1,6 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh backup_jobs_scene: Backups' window with jobs, over
 // a made-up lord.backup (standin.js). SCENE_SET=states: each state of fixtures/backup-status-jobs.json, the three pages;
+// found: the backups that are on a disk and that no job makes, and encryption asked for where it can't be;
 // sheets: a new job, a destination, what is asked before removing; words: three pictures, to run in every language; SCENE_WIN: the window's size. Run it with
 // SCENE_SIZE=1300x860 in en, es, de and ar, dark and light, with SCENE_WIN=1120x720 and 980x640.
 (function () {
@@ -66,6 +67,24 @@
       b.load('busy'); await sleep(350); await shot('busy: personal');
       await click(t('backup.card.edit'), 0); await shot('edit a destination'); await click(t('backup.cancel'));
       await click(t('backup.change'), -1); await shot('protection'); await click(t('backup.protect.done'));
+    },
+    async found() {
+      b.load('damaged'); await sleep(350); await shot('damaged: the ones that are there');
+      await click(t('backup.found.other')); await click('old-laptop-ana'); await shot('chosen: without a passphrase');
+      await click('Work'); await shot('chosen: with one');
+      await click(t('backup.found.use')); b.answer(); await sleep(400); await shot('taken: its passphrase');
+      await click(t('backup.protect.done')); await shot('the card, going on with them');
+      b.load('one'); await sleep(300);
+      b.patch({ found: [{ dest: '3f0a91c2', folder: 'old-laptop-ana', name: '', count: 12, last: Math.round(Date.now() / 1000) - 9 * 86400, encrypted: false }] });
+      b.set('3f0a91c2', { count: 0, oldest: 0, lastOk: 0, last: null }); await sleep(300); await shot('a destination with none of its own');
+      await tab('Restore'); await shot('restore: none of its own'); await tab('Jobs');
+      b.load('one'); await sleep(300); b.edit((c) => { c.jobs[0].dests[0].encrypt = true; return c; }); b.set('3f0a91c2', { state: 'locked', locked: true, encrypted: false }); await sleep(300);
+      await shot('a passphrase asked for where there are backups without one');
+      await click(t('backup.change'), -1); await shot('protection: leave it without one'); await click(t('backup.protect.done'));
+      await tab('Restore'); await shot('restore: until it is decided'); await tab('Jobs');
+      b.load('one'); await sleep(300); b.set('3f0a91c2', { state: 'refused', why: 'backup.folderIsLink' }); await sleep(300); await shot('a folder that is a link');
+      b.load('one'); await sleep(300); { const l = b.st.jobs[0].dests[0].last; b.set('3f0a91c2', { state: 'failed', last: { ...l, ok: 0, error: 'backup.sourceChanged path=Documents,%20Pictures' } }); } await sleep(300); await shot('a folder to copy that is a link now');
+      b.load('one'); await sleep(300); await click('⋯'); await click(t('backup.removeJob.menu')); await shot('removing a job');
     },
     async sheets() {
       b.load('one'); await sleep(350);

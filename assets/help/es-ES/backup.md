@@ -51,7 +51,7 @@ destino está en el mismo disco que tus archivos.
 
 **Si un disco ya tiene copias**, de una tarea que quitaste o de otro ordenador, su destino lo dice: toca **Verlas…**, elige cuáles y toca
 **Seguir con ellas**. Después puedes restaurar desde ellas en **Restaurar**, y las nuevas se suman. Si tienen contraseña, hace falta la que tenían cuando se
-hicieron. Si no tienen, sigue con ellas solo si sabes de dónde vienen: cualquiera que haya tenido el disco pudo cambiarlas. En un ordenador nueva,
+hicieron. Si no tienen, sigue con ellas solo si sabes de dónde vienen: cualquiera que haya tenido el disco pudo cambiarlas. Si cambiaste de ordenador,
 crea una tarea, añade ese disco como destino y haz lo mismo.
 
 ## Restaurar
