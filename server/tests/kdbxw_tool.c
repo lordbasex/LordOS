@@ -4,8 +4,12 @@
  *   copy IN OUT PW [KEYFILE]       opened and written back
  *   edit IN OUT PW [KEYFILE]       the same with a change to every entry (a string, and its history)
  *   dump IN PW [KEYFILE]           everything in it, one line each, without times and what a save changes by itself
- *   totp SECRET                    the code of now */
+ *   totp SECRET                    the code of now
+ *   app IN OUT PW KEYFILE|- WHAT TITLE [FIELD VALUE]    a change as the Passwords app makes it, through the items (kdbxmap.c and
+ *                                  vmodel.c): set (FIELD: a field's key, its label, or notes), fav, trash, restore, purge, none
+ *   items IN PW KEYFILE|-          the items as the app sees them, with what is hidden */
 #include "vault/kdbxw.h"
+#include "vault/kdbxmap.h"
 #include "vault/smem.h"
 #include "vault/totp.h"
 #include "pkg/crypto.h"
@@ -131,6 +135,82 @@ static void dump(const KdbxDoc *d, const XNode *n, const char *path) {
     for (int i = 0; i < n->nkids; i++) dump(d, n->kids[i], p);
 }
 
+/* ---- as the app does it ---- */
+
+static VEntry *titled(VModel *m, const char *t) {
+    for (int i = 0; i < m->n; i++) if (!strcmp(m->e[i]->title, t)) return m->e[i];
+    die("no item called", t);
+    return NULL;
+}
+
+/* what the item's page sends when it is saved (apps/passwords/Detail.jsx): hidden values it hasn't shown are only "keep" */
+static void set_item(VModel *m, VEntry *e, const char *field, const char *value) {
+    VjB b;
+    vb_init(&b);
+    vb_open(&b, '{');
+    vb_ks(&b, "id", e->id);
+    vb_ks(&b, "cat", e->cat);
+    vb_ks(&b, "title", e->title);
+    vb_ks(&b, "notes", !strcmp(field, "notes") ? value : e->notes ? e->notes : "");
+    vb_key(&b, "tags");
+    vb_open(&b, '[');
+    for (int i = 0; i < e->ntags; i++) { vb_sep(&b); vb_str(&b, e->tags[i]); }
+    vb_close(&b, ']');
+    vb_key(&b, "f");
+    vb_open(&b, '[');
+    int hit = !strcmp(field, "notes");
+    for (int i = 0; i < e->nf; i++) {
+        const VField *f = &e->f[i];
+        int mine = !hit && (!strcmp(f->k, field) || (f->l && !strcmp(f->l, field))), hid = !strcmp(f->t, "hidden") || !strcmp(f->t, "totp") || !strcmp(f->t, "pin");
+        if (!mine && !f->v[0] && !f->l) continue;
+        vb_sep(&b);
+        vb_open(&b, '{');
+        vb_ks(&b, "k", f->k);
+        vb_ks(&b, "t", f->t);
+        if (f->l) vb_ks(&b, "l", f->l);
+        if (mine) { vb_ks(&b, "v", value); hit = 1; }
+        else if (hid && f->v[0]) vb_kb(&b, "keep", 1);
+        else vb_ks(&b, "v", f->v);
+        vb_close(&b, '}');
+    }
+    vb_close(&b, ']');
+    vb_close(&b, '}');
+    if (!hit) die("no such field", field);
+    Vj j;
+    char err[64] = "";
+    if (vj_parse(&j, b.p, strlen(b.p)) || vm_upsert(m, &j, 0, NULL, err, sizeof err)) die("save", err);
+    vj_free(&j);
+    vb_free(&b);
+}
+
+static void app(KdbxDoc *d, int argc, char **a) {
+    VModel m;
+    if (kmap_load(&m, d)) die("items", "memory");
+    const char *what = a[0];
+    VEntry *e = strcmp(what, "none") ? titled(&m, argc > 1 ? a[1] : "") : NULL;
+    if (!strcmp(what, "set") && argc > 3) set_item(&m, e, a[2], a[3]);
+    else if (!strcmp(what, "fav")) e->fav = !e->fav;
+    else if (!strcmp(what, "trash")) e->trash = e->modified = time(NULL);
+    else if (!strcmp(what, "restore")) { e->trash = 0; e->modified = time(NULL); }
+    else if (!strcmp(what, "purge")) vm_remove(&m, e->id);
+    else if (e) die("app", "what?");
+    if (kmap_store(d, &m, time(NULL))) die("store", "failed");
+    vm_free(&m);
+}
+
+static void items(const KdbxDoc *d) {
+    VModel m;
+    if (kmap_load(&m, d)) die("items", "memory");
+    for (int i = 0; i < m.n; i++) {
+        VjB b;
+        vb_init(&b);
+        vm_entry_json(&b, m.e[i], 1, 1);
+        puts(b.p);
+        vb_free(&b);
+    }
+    vm_free(&m);
+}
+
 int main(int argc, char **argv) {
     KdbxDoc d;
     uint8_t comp[32];
@@ -159,6 +239,15 @@ int main(int argc, char **argv) {
         }
         printf("cipher %d gzip %d kdf %d minor %d notes %u\n", d.cipher, d.gzip, d.kdf.alg, d.minor, d.notes);
         dump(&d, d.root, "");
+    } else if (!strcmp(op, "app") && argc >= 7) {
+        key(argv[4], strcmp(argv[5], "-") ? argv[5] : NULL, comp);
+        load(&d, argv[2], comp);
+        app(&d, argc - 6, argv + 6);
+        save(&d, argv[3], comp);
+    } else if (!strcmp(op, "items") && argc >= 5) {
+        key(argv[3], strcmp(argv[4], "-") ? argv[4] : NULL, comp);
+        load(&d, argv[2], comp);
+        items(&d);
     } else if (!strcmp(op, "totp") && argc == 3) {
         Totp t;
         char c[16];

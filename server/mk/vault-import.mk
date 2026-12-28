@@ -31,9 +31,9 @@ build/aescbc-test: tests/aescbc_test.c src/vault/vcrypto.c src/vault/vcrypto.h s
 	./$@ || { rm -f $@; exit 1; }
 test: build/aescbc-test
 # makes, rewrites and lists files for tests/kdbxw_cli.sh, which asks keepassxc-cli about them (run by tests/run_suites.sh)
-build/kdbxw-tool: tests/kdbxw_tool.c src/vault/kdbxw.c src/vault/smem.c src/vault/totp.c $(KDBXW_DEP) $(KDBXW_HDR) src/vault/totp.h
+build/kdbxw-tool: tests/kdbxw_tool.c src/vault/kdbxmap.c src/vault/kdbxmap.h src/vault/kdbxw.c src/vault/vmodel.c src/vault/vmodel.h src/vault/smem.c src/vault/totp.c $(KDBXW_DEP) $(KDBXW_HDR) src/vault/totp.h
 	@mkdir -p build
-	$(KDBXW_CC) -o $@ tests/kdbxw_tool.c src/vault/kdbxw.c src/vault/smem.c src/vault/totp.c $(KDBXW_DEP) -lm -lpthread
+	$(KDBXW_CC) -o $@ tests/kdbxw_tool.c src/vault/kdbxmap.c src/vault/kdbxw.c src/vault/vmodel.c src/vault/smem.c src/vault/totp.c $(KDBXW_DEP) -lm -lpthread
 # fuzzing: 5 s here; by hand, build/kdbxw-fuzz SECONDS [SEED]
 build/kdbxw-fuzz: tests/kdbxw_fuzz.c tests/import_smem_shim.c $(KDBXW_DEP) $(KDBXW_HDR)
 	@mkdir -p build
