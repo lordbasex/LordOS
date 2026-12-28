@@ -442,6 +442,9 @@ show **Open on Website** instead. The links made from LordOS are listed in Setti
 
 The Backups app gets a third kind of destination, **Cloud**: an account and a folder in it.
 
+**A newer proposal replaces the layout and the encryption below:** [BACKUP-JOBS.md](BACKUP-JOBS.md), section 6.6 (2026-12-28, a design,
+not built). Why an account's folder is refused as a destination, next, is as it is.
+
 **Not built yet.** Until it is, a disk backup into an account's folder under `~/Cloud` is refused (#208, since
 0.8.9.5): `valid_dest` in `server/src/backup/backup.c` answers `backup.destCloud` for a folder on rclone's mount
 (`fsops_cloud_path`, the mount type `fuse.rclone` from `/proc/self/mounts`), a destination chosen before is not run

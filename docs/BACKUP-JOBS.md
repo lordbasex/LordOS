@@ -1,0 +1,685 @@
+# Backups: several jobs, several destinations, and the cloud (design)
+
+**Status: a design, not built. What was asked was approved by the maintainer on 2026-12-28 for 0.8.10.6; how it is done here is a proposal,
+and each row of section 13 waits for its own yes.** Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
+
+Backups copies the home folder to one place. What was asked: several jobs, each with its own source (the home, or one or more folders and
+files, also outside it); one or more destinations for each, a disk or an account of Settings → Cloud, each with everything or only some of
+it; and encryption with a password, a security key or both. That last part is common to three apps and has its own document,
+[UNLOCK-METHODS.md](UNLOCK-METHODS.md). As it is today: [SYSTEM.md](SYSTEM.md) "Backups". This replaces the design in [CLOUD.md](CLOUD.md)
+section 10 (6.6 says why); what section 10 says of why an account's *folder* is refused as a destination stays true, and it stays refused.
+
+Words: **Known** (in our code or tests today), **Reported** (public documents say so), **Measured**, **To test**.
+
+## 1. Summary
+
+| Question | Proposal |
+|---|---|
+| A job | A name, one or more sources, one or more destinations, one protection |
+| A destination | A disk or a cloud account; everything the job covers or only what is marked; its own schedule and its own state |
+| Today's backups | They become the first job, where they are. Nothing is moved and nothing is copied again (section 9) |
+| Not encrypted, on a disk | Today's format, folders that can be opened in Files. Unchanged |
+| Encrypted, on a disk or in the cloud | A new format, the same for both (section 6). **In the cloud it is always encrypted** |
+| Backups by themselves, with a security key | **Never ask for it.** They are sealed to a public key. The key or the password is needed to look inside, to restore and to change how they open |
+| Encrypted backups of today | They go on with their passphrase. A key means a new set beside them, and copying everything once more |
+| One destination fails | The others don't notice (section 7) |
+| Root actions, helpers, libraries, packages | None |
+
+## 2. What the person sees
+
+One window with **Jobs**, **Restore** and **Settings**. The mock-ups are the maintainer's to look at and aren't in the repository.
+
+- **Jobs:** the list at the side with one line for each destination, and the chosen job: what is copied, where to, and how it is protected.
+- **A new job** starts from *Personal* (the home), *Work and code* (it asks for the folders, and leaves out what can be made again, 3.4) or
+  *Choose myself*. Then where to, then the protection, which offers the one another job has.
+- **Restore:** which job, which destination, which day, which files (section 8).
+- **Settings:** what is common: pausing on battery and on metered connections, the menu bar item.
+
+With one job and one destination, all of this is one row in the list: it doesn't get harder for whoever has that today.
+
+## 3. Sources
+
+### 3.1 Which
+
+| | |
+|---|---|
+| The home folder, whole | yes, as today |
+| Folders and files inside it | yes |
+| A folder or a file on a disk opened from Files or Disks (`/media/<user>`, `/run/media/<user>`) | **yes, new** (J1) |
+| A folder on a disk of this computer opened by the system (`/etc/fstab`: `/mnt/…`, `/srv/…`), if it is the person's | **to decide** (J2). Today neither Backups nor any LordOS app writes there |
+| A cloud account's folder (`~/Cloud`, or its mount) | no: reading it would download all of it |
+| A network folder (SMB, NFS, SFTP) | not at first: one that doesn't answer holds whoever reads it. Later, and with a limit |
+| The inside of an open safe | no: it would leave a copy outside of it. Its **file** is copied when it is closed, as today |
+| The system (`/etc`, `/usr`, `/var`, `/proc`…), other people's folders | no. It is a backup of the person's things, by the person, without root |
+| A `LordOS-Backups` folder | never: no backup of backups |
+
+It is asked again at each run, by the folder that was really opened: a link in the middle that leads somewhere else is refused. lord-server
+only **reads** the sources. What it can't read (files of another user, which containers leave in code folders) is counted apart, "37 files
+that aren't yours", and isn't a failure.
+
+**A source that isn't there** (its disk is unplugged) isn't an empty one. That job waits, its destinations keep what they have, and it says
+so. A source that is there and empty when the last backup had thousands of files isn't copied without asking: "It is empty. Has it moved?".
+
+### 3.2 In the backup
+
+The top of a backup is the home, as today, and only the branches that were chosen are in it. Each source outside of the home goes in
+`.lordos-places/<number>/`, and `.lordos-places/places.json` says which one it was (the disk's name and id, and the folder). So:
+
+- the first job's backups go on linking with the ones before, because linking goes by the path (Known: `try_link`);
+- a folder added to a job, or taken out, touches nothing else;
+- the walk doesn't leave the disk of each source (Known: `home_dev`), so each place is a walk of its own.
+
+### 3.3 The same disk
+
+| | |
+|---|---|
+| Source and destination on the same physical disk, also through partitions, LUKS or LVM (`/sys/dev/block`, readable by all) | allowed, with a warning that stays: "It is on the same disk. It saves you from deleting something, not from the disk failing" |
+| Every destination of a job on that disk | the same, stronger, on the job |
+| A disk that can't be told (a USB case with two, a RAID) | nothing is said rather than something false |
+| The destination inside a source, on the same file system | refused, as today with the home (`bk_dest_in_source`), for each source |
+| A source inside a `LordOS-Backups` | refused |
+
+### 3.4 Code
+
+A code folder has more files than a home, and most can be made again.
+
+- **Leave out what can be made or downloaded again:** on for a job of the *Work and code* kind, off for the first job, which copies what it
+  always did. Only by certain signs: `node_modules` next to a `package.json`, `target` next to a `Cargo.toml`, a folder with `pyvenv.cfg`,
+  `__pycache__`, and any folder with a valid `CACHEDIR.TAG`. `build` or `dist` by the name alone aren't left out: they may be somebody's
+  work. The job says how much was left out, and shows the list.
+- **`.gitignore` isn't obeyed:** it has the files nobody wants in Git and everybody wants in a backup (`.env`, keys, notes).
+- **Sockets, pipes and devices** are skipped, as today.
+- **A Git repository in use.** Git writes an object before what points at it, so the folder is copied the other way round: `HEAD`, `refs`,
+  `packed-refs`, the index and the logs first, and `objects` last. Whatever a reference that was copied points at is then in `objects`. If
+  objects went away meanwhile (Git packs them again) it is done again, up to three times, and then the last copy stays and the page says so,
+  as with an open safe. Uncommitted work is copied like any file. LordOS never runs `git`.
+- **Databases that are running** (their files, not an export) may be copied half written, as today. Backups doesn't promise otherwise and
+  says to export them.
+
+### 3.5 Machines, Android, safes
+
+| | |
+|---|---|
+| A machine (`.lordvm`) | As today, also outside of the home: running, its last copy of the disks stays; `"backup": false` leaves it out |
+| Android's own data | Not reachable without root, so not in any backup; the page says it. `~/Android`, where it saves files, is in the home and is copied |
+| A closed safe | Its file, whole when it changed |
+| An open safe | Not copied; its last copy stays and the page says since when, as today |
+| The Passwords vault, `.kdbx` or not | Copied, encrypted as it is |
+
+## 4. Destinations
+
+- **A disk:** as today (4.1 for what changes on it).
+- **A cloud account:** any that is ready in Settings → Cloud, chosen from a list. It isn't added from Backups, which opens that page.
+  Accounts of the kind *Encrypted folder* aren't listed: the backup is encrypted already.
+- **Everything, or only what is marked**, folders and files, of what the job covers. What is added to the job later goes to the destinations
+  that have everything, and not to the others: those say "There is something new in this job that doesn't go here".
+- **Its own schedule:** every hour, day or week, or by hand. In the cloud, a day at first.
+- **How long backups are kept:** today's rule, in each destination by itself (all of the last day, one for each day of a month, one a week
+  after that; the oldest go when room is short, never the newest).
+- **The room needed is said before**, from the count of the source: "It needs 21 GB; there are 535".
+- **At most** 16 jobs, 8 destinations in each and 64 sources in each. Enough, and limits for the parser.
+
+### 4.1 On the disk
+
+```
+<destination>/LordOS-Backups/
+├── <host>-<user>/               the first job: exactly today's folder
+├── <host>-<user>~<job id>/      each other job (8 hex digits; never the name, which can change)
+│   ├── 2027-01-10-120000/       not encrypted: today's format
+│   └── job.json                 its name, for whoever finds the disk
+└── <host>-<user>~<job id>.v2/   encrypted: section 6. Nothing with a name in clear
+```
+
+An id, and not a number, so that two computers with one disk never meet, as they don't today.
+
+## 5. Settings
+
+`~/.config/lordos/backup-jobs.json`, written only by lord-server and validated each time it is read. **It isn't `backup.json` with more in
+it**, because a LordOS from before keeps only the fields it knows when it saves that file (Known: `config_text`), and it saves it by itself
+when it sees an encrypted disk: the jobs would be gone. The format, what is left in `backup.json` and how the two agree are in 16.2.
+
+It says where the person's files go, so it is on the deny list (`fsprotect.h`), as `backup.json` is, and folder sharing asks it too
+(`share/shfolder.c`: no folder with backups in it is shared).
+
+## 6. Encrypted backups
+
+### 6.1 A backup every hour, and a security key
+
+| | Making backups | Looking inside, restoring | Who gets this computer and its session password | |
+|---|---|---|---|---|
+| **A. The key in memory**, after one touch in each session | Wait for a touch after each sign-in. Forgotten, there is no backup | same key | needs the security key | today's way, with a touch in place of the passphrase |
+| **B. The key kept in the session keyring** | alone | alone | **opens the backups**, without the security key | easy, and "key only" stops being true |
+| **C. Sealed to a public key** | **alone; there is nothing secret to ask for** | password, key or both | can't open them | recommended |
+
+**Recommendation: C.** A backup that depends on somebody remembering to touch something isn't a backup, and B gives the security key away. C
+costs a new format, which SYSTEM.md already asks for because of other things today's lacks: names in clear, permissions and links that
+nothing protects, and files that can be swapped for others.
+
+With C, **"password only" stops asking at each sign-in too.** Today's encrypted backups wait, locked, until the passphrase is typed.
+
+### 6.2 What needs what
+
+| | This computer alone | The password or key |
+|---|---|---|
+| Copying, deciding what changed, uploading | yes | |
+| Deleting old backups, making room | yes | |
+| Dates, number of files and size of each backup | yes | |
+| Checking that what is stored is what was written | yes, by the hash of what is encrypted | |
+| **File names and contents, restoring** | | **yes** |
+| **Changing how they open, a new key** | | **yes** |
+| Making a first backup on another computer, into the same job | | once |
+
+The private key is asked of `lord-vault`, which opens the key set, and is in lord-server's locked memory while something is being restored
+or looked at, and 10 minutes more, or until **Lock**. Today the key is there from the moment the passphrase is typed until the session ends.
+
+### 6.3 Who wrote it
+
+With a passphrase, only who knows it can write a file that opens. With a public key **anybody who has it can**, and a `.bashrc` planted in a
+backup would be restored as if it were the person's. Today's tests refuse that (`backup_forged_test`), and it can't be lost. So each backup
+is also **signed**:
+
+- Each computer has a signing key of its own, made for each key set and kept in `~/.local/share/lordos/backup/`, 0600, on the deny list,
+  never copied by any backup. **It is a new stored secret** (J5). Who has it can't open anything. With write access to the destination too,
+  they could add a false backup; but who reads that folder can already write in the home itself.
+- The computers that may sign are in the sealed part of the key set. A restore writes only what a backup signed by one of them says, and
+  compares each piece with what was signed before opening it. Then links and permissions can be restored too, which an encrypted backup of
+  today leaves out because nothing says who made them.
+- **The public key comes from this computer's own copy**, never from the destination. Otherwise somebody with the disk could put theirs and
+  read everything after that. A key set there that isn't the one here, or a later one signed by a computer of the set, stops that
+  destination and is told.
+- Each backup says which one came before. A missing one in the middle is noticed. **The newest ones deleted, or an old state put back, isn't
+  noticed on a new computer,** which has nothing to compare with.
+
+### 6.4 The format
+
+```
+<folder of the job>/                          the same on a disk and in an account
+├── keys-<n>.json                             the key set (UNLOCK-METHODS.md 6.3)
+├── encryption.json                           {"v":2}: a LordOS that finds this folder stops, says it can't read it and writes nothing
+├── data/<2 hex>/<32 hex>                     the contents, encrypted; the names are random
+└── backups/2027-01-10-120000.list            what was in that backup, encrypted
+                              .use            which pieces of data/ it uses, their hashes; signed. No names
+```
+
+- **Each piece is a file in the public `age` format** (X25519, ChaCha20-Poly1305 in 64 KB chunks; the specification is at
+  age-encryption.org). So what is inside can be opened without LordOS, by a program that is in Debian, which also answers a question of
+  [#316](https://github.com/lordbasex/LordOS/issues/316). We write our own reader and writer, with the vectors its authors publish: no new
+  library. The alternative, one more format of ours on XChaCha20 as in `LBK1`, saves little and nobody else could open it.
+- **The list** has, for each file: path, kind, size, permissions, dates, a link's target, and in which piece it is, from where, and how
+  long. It is what a restore, *ls* and Restore's screen read.
+- **What didn't change isn't copied again:** the new list points at the piece there was. It is told by path, size, date and permissions, as
+  today, against an index of the last backup kept in `~/.local/share/lordos/backup/`. If the index is lost, either the person opens the
+  backups once, or everything is copied again. It asks.
+- **Small files go together** in pieces of up to 64 MB, each file encrypted by itself inside. In an account, thousands of small files are
+  what took hours in #208. To free room, a piece that is mostly unused is written again without opening it, because every file in it is
+  whole and apart.
+- **Large files go in pieces of at most 1 GB.** That is what an upload has to have ready on this disk, what is lost if it is cut, and what
+  fits on FAT32. No hard links are needed, so an encrypted backup no longer takes its full size each time on exFAT and FAT32.
+- **A file that changed is stored whole.** Storing only what changed in it is [BACKUP-CHANGES.md](BACKUP-CHANGES.md), not approved; the list
+  can already say that a file is in several pieces, so it would fit without another format.
+- **Atomic:** pieces first, then `.list`, then `.use`, each confirmed. A backup exists when its `.use` is there and right. What a cut leaves
+  in `data/` is used by the next run, or removed after it.
+- **Browsing one in Files** doesn't work any more; it already showed files that couldn't be opened. Restore shows them once open.
+
+What it still shows to whoever has the disk or the account: the computer's and the user's name, how many jobs, when each backup was made,
+about how much is new in each, and how many security keys open it. Not the names of files, folders, jobs or keys.
+
+**Speed.** Measured once, on one core of a Core i9-10900 that was in use, our copy of Monocypher built with `-O2`: sealing a file's key 0.15
+ms, so 90 s of processor for the first backup of 600,000 files, and nothing for the ones that don't change; XChaCha20-Poly1305 440 MB/s. A
+Raspberry Pi isn't measured, nor is ChaCha20-Poly1305 as `age` uses it.
+
+### 6.5 What it doesn't protect from
+
+- **A program running as the person** can read the home itself, and can delete the backups that are connected or in an account, as today. A
+  disk that is unplugged between backups is the answer to that, and the page says so.
+- **The provider deleting everything.** That is why there is more than one destination.
+- **A computer of the future that breaks X25519** would open what somebody copied today. Today's passphrase format doesn't have that
+  weakness. `age` has a newer kind of recipient against it (Reported), which needs ML-KEM, and we have none. The format says which kind each
+  piece uses, so it can be added.
+- **Losing the password, all the keys and the recovery key.** Nobody opens them.
+
+### 6.6 In the cloud, and rclone's own encryption
+
+| | rclone `crypt`, as CLOUD.md section 10 said | **Our pieces, and rclone only carries them** |
+|---|---|---|
+| Key while uploading | rclone has it, whole. **What uploads can read everything**, so either a touch in each session or the key in the keyring (6.1, A or B) | none |
+| Opens without LordOS | with rclone and the password | with `age` and the private key, which LordOS shows when asked |
+| Security key, several, recovery key | not in rclone: only by keeping its password somewhere | the same as on a disk |
+| Requests for a home of small files | one for each file and version | one for each piece |
+| Versions | moving in the provider what was replaced: not every provider can | nothing is moved |
+| rclone's calls | `sync/sync`: a new one, broad | `operations/copyfile`, `list`, `about` (on the closed table) and **one new**, `operations/deletefile` (J3) |
+| Work | less | the format of 6.4, which disks need anyway |
+
+**Recommendation: ours.** One format, one restore and one set of tests for disks and accounts. rclone never has the key and doesn't see a
+name.
+
+- A piece is made in `~/.cache/lordos/backup/`, encrypted, uploaded with `copyfile`, compared by size and by the provider's hash when it has
+  one, and deleted. At most 2 GB there at a time.
+- It never goes through the mount or its upload queue, so **Stop** stops, which is what #208 was about.
+- `deletefile` is limited in C to `LordOS-Backups/<this job>/` of that account and to the names of 6.4.
+- The provider's own limits (requests per second, a daily quota, its trash that goes on taking room) differ, and only what is tried is
+  promised, as with *Verified providers*.
+- **Checking:** sizes at each run, from the list. Reading everything back downloads it all, so only when asked for, and never on a metered
+  connection.
+
+## 7. Running
+
+### 7.1 Each on its own
+
+**Stage 1 keeps the one backup thread of today**, which serves every job in turns (16.4). It needs no approval, and it already keeps the
+promise for a destination that is missing, full, refused, locked or failing: that one ends or doesn't start, says why, and the next one
+goes. There are two things it can't do:
+
+- **A disk that stops answering in the middle of a copy** holds the thread, and with it the other destinations. Today it holds the only one.
+  The window says which disk it is.
+- **Two at once.** While a first backup of hours goes to one disk, the hourly one of another waits.
+
+**J7** ends both: one thread for each destination that is working, all at the lowest priority as today, at most three at once, and two jobs
+with the same disk or account still in turns. Stage 1 is built so that it is then a small change: all that belongs to a destination is in
+one structure, and the engine keeps nothing in static variables.
+
+| | |
+|---|---|
+| Restoring | Goes first. A backup that is copying steps aside at the next file, and goes on where it was afterwards |
+| Editing or deleting a job while it copies | Stops that one, and only it |
+| Pause, Stop, Copy now | For one destination, a job or everything |
+
+With J7, two threads read the same source twice. Accepted: reading once for several destinations ties the fast one to the slow one.
+
+### 7.2 What each one says
+
+| State | When | Then |
+|---|---|---|
+| Up to date | | "today 13:51 · next at 14:51" |
+| Copying, uploading | | how much, how long, Pause and Stop |
+| Not connected | the disk isn't there | It goes when it is plugged in. It isn't an error until it is late (7.3) |
+| No connection | the network or the account | tried again after 5 minutes, 15, then an hour |
+| Waiting | on battery, on a metered connection, another job on that disk | why |
+| Full | no room even without the older ones | what it needs and what there is. Nothing is deleted from another job |
+| Needs you | sign in to the account again; the destination isn't the one it was; a source is gone | the button that solves it |
+| Failed | anything else | what happened, and Try again |
+| Some files are missing | done, but some couldn't be read | how many and which |
+
+- **Metered:** Cloud's option *Pause on metered connections* (on at first) also holds these uploads. It doesn't hold a disk.
+- **Slow:** a week's upload is normal the first time. A run in an account goes on where it was after turning the computer off, because
+  pieces already there aren't sent again.
+- **Another disk in the same place** begins its own backups, as today. In the new format (stage 3) each destination's folder has an id, and
+  one that isn't the expected one is asked about first.
+
+### 7.3 The menu bar item, and notices
+
+One item for everything, still off at first.
+
+- **It turns** while something is copied. **Its badge** is for what has to be done: something failed, needs the person, or is late. A disk
+  that lives in a drawer isn't a fault: *late* is 7 days for a disk that was taken out, and three times the schedule for the rest. With only
+  one job and one destination it is as today, at once.
+- **Its menu:** a line for each job, the worst first, at most four ("Personal: up to date · OneDrive 38 %", "Work: the external disk, 9 days
+  ago"); Copy Everything Now, or Stop; Open Backups.
+- **Notices:** once for each destination and each cause, not at each try. "Copy now" tells the end of what was asked, in one notice.
+
+## 8. Restoring
+
+1. **Job → where from → when → what.** *Where from* starts at the fastest one that has it (a disk that is connected, before an account) and
+   says which days each has. When one has only some folders, it says that, and what isn't there isn't shown as deleted.
+2. If it is encrypted, it asks for the password, the key or both, or the recovery key. The days can be seen before that.
+3. **Where to:** its own place, or a folder. For a place outside of the home, only if that disk is there and may be written; else a folder
+   is asked for. What there is isn't replaced unless the person says so, and today's protections stay (`fsops_protected`, safes, links that
+   lead outside).
+4. From an account, it says how much has to be downloaded, and checks each piece before opening it.
+
+**On a new computer:** Backups starts with **I already have backups**: a disk that is plugged in, or an account signed in to in Settings →
+Cloud. It lists what is there by computer, asks for the password and key, or **the recovery key alone**, and shows the jobs with their
+names. The home's files go into the new home, whatever the user is called now. At the end it asks: only restore, or also **go on with this
+job from this computer**, which adds this computer to the ones that may sign, makes the index from the list and doesn't copy again what is
+the same. The other computer, if there still is one, keeps its own folder.
+
+What is needed for that is on the recovery key's page: "the disk or the account, and this key". For whoever keeps the account's own password
+only in the vault that is in the backup, that is a circle: the page says to keep it out of there.
+
+## 9. From today to the first job
+
+| | |
+|---|---|
+| Settings | `backup.json` becomes the job *Personal*: the home, the same exclusions, schedule and battery, and its destination, if there is one |
+| The disk | Not touched: the folder `<host>-<user>` is that job's, on every disk it has. The next backup links with the last one |
+| An encrypted one | The same, with its passphrase, its key and its format |
+| Run how | In `backup.c` when it starts, not in a migration of the package: it is each person's. Until the new file is whole on the disk, the old one counts, so it can be cut and done again |
+
+**An older LordOS**, by going back or on a second system with the same home, finds `backup.json` with the first job's first disk and goes on
+with it, in the same folder. It doesn't see the rest. What it changes there is taken into the first job when this version starts again
+(16.2).
+
+## 10. The command and agents
+
+- **Stage 1 changes nothing in `lordos-backup`** or its channel: each verb does what it does, with **the first job and its first
+  destination**, so scripts go on. `status --json` has the other jobs too, because it is `lord.backup.status()`.
+- **With J9:** `jobs`, and `--job NAME` and `--dest NAME` on the verbs that act on a backup; `now --all`.
+- **Only in the window, also then:** making, changing and deleting jobs, a cloud destination, sources outside of the home, and everything
+  about how a backup opens. An agent with a Terminal can use the command (accepted when it was approved), and those are the ones that would
+  send the person's files somewhere new.
+- **Hands:** the window goes on being the person's, and can be lent as today, with every button that saves, deletes, copies or restores
+  marked final. The sheets of how it opens are never lent.
+- **An isolated app has no `lord.backup`** (Known: the broker has no verb for it), and gets none.
+
+## 11. What of #316 is in, and what isn't
+
+Issue [#316](https://github.com/lordbasex/LordOS/issues/316) is a proposal by a contributor, taken as input.
+
+| Asked for | |
+|---|---|
+| Several jobs, each with name, source, destination, schedule and protection; Jobs, Restore and Settings; restoring by job; run, pause and stop each; the result of each run; cloud, encrypted | **in** |
+| Backups that other programs can open | **in**, for the new format (6.4) |
+| Several running at once | with J7 (7.1) |
+| One destination for each job, and groups to put jobs together | **otherwise:** one job with several destinations. The same three copies are one thing to look at, and not three jobs and a folder |
+| Stay in the home folder first | **no:** the maintainer asked for work folders, which often aren't there |
+| How many to keep, by day, week and month | later: three choices (as today, only the last 30 days, only the newest), not a table to fill in |
+| A mirror, only the last copy | later, as "only the newest" above. A real mirror also copies the mistake: what is deleted here is deleted there within the hour. Not as the only destination of a job |
+| A trial run with its list | later. Before starting, only how many files, how much, and whether it fits |
+| A start time | **in**, for each day and each week |
+| No sleeping until it ends | later |
+| Turning the computer off at the end | no |
+
+## 12. What isn't covered
+
+- Backups of the system, of other people's files, of Android's data, and moments that are the same for a whole disk (Btrfs snapshots): files
+  that change together (a database, a repository while Git packs it) are as good as 3.4 says.
+- What two jobs both have is stored twice.
+- Network folders as a source.
+- One disk's worth of backup over two disks.
+- Two computers writing in one job at once.
+- Deleting one file from all backups.
+- A destination inside an open safe: not refused today, and stays so; but it doesn't let the safe close. The new format makes it
+  unnecessary.
+
+## 13. Approvals this needs
+
+**The first part of stage 1 (section 16) needs none of these.**
+
+| | What | Recommended | Without it |
+|---|---|---|---|
+| **J1** | lord-server reads, for a job, folders outside of the home on disks the person opened (3.1) | yes | Only what is in the home |
+| **J2** | The same for the person's own folders on disks the system opens in other places (`/mnt/…`): **a)** read them as a source; **b)** write a `LordOS-Backups` there, and nothing else, as a destination | a) yes. b) yes, only that folder, made by the person's choice, if it is theirs and on a local disk | Such a disk has to be opened from Files, or it can't be used |
+| **J3** | Uploads by themselves, on a schedule, to the person's own accounts, always encrypted; and `operations/deletefile` on the closed table of rclone's calls, only inside `LordOS-Backups/<job>/` | yes | No cloud |
+| **J4** | The format of section 6.4 for new encrypted backups, with X25519 from Monocypher in lord-server, where `backup/crypt.c` uses it today | yes | No security key without a touch in each session |
+| **J5** | A signing key kept on this computer (6.3), 0600, on the deny list | yes | A backup that anybody with the disk can add files to |
+| **J6** | `lord-vault` hands the private key of a set to lord-server while something is restored (6.2) | yes | Every file through `lord-vault`, much slower: more to build, and what is restored is in the home anyway |
+| **J7** | `AGENTS.md` says that "one backup thread" does it all; it becomes one for each destination, and never two on one (7.1) | yes, early | One disk that hangs stops the others |
+| **J9** | The new words of the command (section 10), and what it doesn't do | yes | The command only knows the first job |
+
+and **U1** to **U5** of [UNLOCK-METHODS.md](UNLOCK-METHODS.md) section 11.
+
+**Not needed:** a root action, a helper, a system call, a sandbox permission, a library, a package, a new address on the network. (There is
+no J8: the two new files of stage 1 go on the deny list, which only takes away.)
+
+## 14. Stages and gates
+
+Each one can ship by itself, in this order, and each has its texts in every language, its Help page and its own security review.
+
+| | Contents | It is done when |
+|---|---|---|
+| **1** | Several jobs, several sources in the home, several disks, whole or in part, each with its schedule and state. Section 16 has the exact contract and the split. **No approval needed** | 16.7 |
+| **1b** | J7, J9 and J1, each when it is approved | One disk that hangs, with another working: the other one finishes on time. The command's fuzz with the new words. A source on a disk that goes away in the middle |
+| **2** | Code (3.4) and, with J2, disks opened by the system | A repository with commits, `git gc` and rebases going on during 200 backups: `git fsck` finds each restored one right, or the page said that it stayed with the earlier copy |
+| **3** | The new format on disks, with the key set (J4 to J6, and stage 1 of UNLOCK-METHODS.md) | `age` opens ours and we open its; its published vectors; the readers fuzzed; `backup_forged_test` for the new format, with the public key in the attacker's hands; the power cut at every step on ext4, Btrfs and exFAT; **two real keys** |
+| **4** | The cloud (J3) | A home of 100,000 files up, changed for a week, restored on another computer with only the account and the recovery key, on two providers of the verified list; the network cut at any moment; a full account; Stop leaves nothing uploading |
+| **5** | Restoring on a new computer and going on with a job there | The same with a disk |
+| **6** | From the list of section 11, what the maintainer wants | |
+
+The cloud and the keys come after the format because both rest on it.
+
+## 15. Not verified
+
+- **Nothing of this has been built or run.** What says Known was read in the code of 2026-12-28.
+- A real security key, in anything.
+- Our own code against `age`: from its public specification; the program wasn't on the computer where this was written.
+- That copying `objects` last is enough with worktrees, submodules, `alternates` and other programs that write repositories (libgit2, JGit).
+  The gate of stage 2 is there for that.
+- Uploading: no provider, speed or limit has been measured with pieces of 64 MB, and 64 MB and 1 GB are guesses to be measured.
+- The Raspberry Pi: speed, and memory with a list of 600,000 files.
+- How long it takes to build. There is no measured basis, so no number is given.
+
+## 16. Stage 1, exactly
+
+Several jobs; several sources **inside the home**; several **disk** destinations, whole or in part; each with its own schedule and state;
+today's two formats (plain, and encrypted with a passphrase). No new native function, verb, root action, helper or stored secret. The names
+below are what the pieces of 16.6 agree on: changing one is a change here first.
+
+### 16.1 Words and limits
+
+| | |
+|---|---|
+| **Job id** | 8 lowercase hex digits, random, made by lord-server, never used again. **`00000000` is the first job's:** the one made from `backup.json`, or, when no job has it, a new one that covers the whole home |
+| **Destination id** | 8 lowercase hex digits, unique among all |
+| **rel** | A path in the backup's tree, by `bk_rel_valid`. `""` is the whole home |
+| Limits | 16 jobs; 8 destinations and 64 sources in each; 256 marked items in a destination; 56 exclusions in a job; a name of 1 to 64 characters without control characters. The file: 512 KB |
+
+### 16.2 The settings
+
+`~/.config/lordos/backup-jobs.json`, 0600:
+
+```json
+{
+  "version": 1,
+  "rev": 12,
+  "pauseOnBattery": true,
+  "off": false,
+  "jobs": [
+    { "id": "00000000", "name": "", "icon": "home",
+      "sources": [""],
+      "exclude": ["Videos/Large"],
+      "dests": [
+        { "id": "3f0a91c2", "path": "/media/ana/Backup", "include": null, "interval": "hourly", "at": null, "encrypt": false },
+        { "id": "77c1b0e4", "path": "/media/ana/Travel", "include": ["Documents", "Pictures", "budget.ods"], "interval": "daily", "at": "03:00", "encrypt": true } ] },
+    { "id": "9b1d22f7", "name": "Work", "icon": "code",
+      "sources": ["Projects", "Documents/Clients"],
+      "exclude": [],
+      "dests": [] } ]
+}
+```
+
+| Field | |
+|---|---|
+| `rev` | One more at each save. `configure` with another one than the current is refused, `backup.changedMeanwhile`: the window and the command never write over each other |
+| `off` | Backups turned off in Settings → Apps: nothing starts by itself. It takes the place of changing the schedule to by hand (`appsoffactions.js`), which would now have to remember one for each destination |
+| `name` | `""`: the window shows its own word for *Personal*, in the language of the day |
+| `icon` | `home`, `code`, `pictures`, `folder`; anything else is `folder` |
+| `sources` | rels; one inside another is dropped when saving. An item that isn't text is refused, `backup.sourceOutside`: J1 will use an object there |
+| `include` | `null`: everything of the job. A list: only that. What isn't under a source is refused; what is excluded stays out |
+| `interval`, `at` | `hourly`, `daily`, `weekly`, `manual`. `at`, "HH:MM" of the local clock, only for the two in the middle |
+| `encrypt` | As in `backup.json`: once seen encrypted, it stays |
+
+**Reading it.** Unknown fields are ignored. An id twice, a value out of its set, a path that isn't absolute: the file is damaged. **A
+damaged one is never taken as "no jobs"**: it is renamed `backup-jobs.json.bad`, the first job is made again from `backup.json`, and the
+window says it. With a `version` this LordOS doesn't know, the file isn't touched and only the first job works, from `backup.json`, as in a
+LordOS from before.
+
+**`backup.json` is written after it, each time,** with what an older LordOS can do, and one more field:
+
+```json
+{ "dest": "/media/ana/Backup", "interval": "hourly", "pauseOnBattery": true, "encrypt": false, "exclude": ["Videos/Large"], "jobs": 12 }
+```
+
+- It is the first job's first destination, if the job covers the whole home and that destination takes everything. Otherwise `dest` is `""`,
+  and an older LordOS makes no backup rather than another one.
+- **`jobs` says who wrote it.** An older LordOS drops the field when it saves (Known: `config_text` writes five fields, `parse_config`
+  ignores the rest).
+
+| At the start | Then |
+|---|---|
+| There is no `backup-jobs.json` | It is made from `backup.json`, or with the first job without a destination |
+| Both, and `backup.json` has `jobs` | The jobs count; `backup.json` is written again if it isn't what it should be (a cut between the two) |
+| Both, and `backup.json` has no `jobs` | An older LordOS saved it: its five values go into the first job and its first destination (made again if they had been removed), and both are written |
+| Only `backup-jobs.json` | `backup.json` is written again |
+
+Both are written with `BGS_PRIVATE | BGS_FSYNC | BGS_SYNCDIR`, the new one first.
+
+**What was, for what isn't there.** `~/.local/state/lordos/backup-state.json`: for each destination, when its last good backup was, when it
+was last seen, how many it had and the last error. Today that is only known with the disk connected, and "not connected for 6 days" needs
+it. It decides nothing: if it is lost or false, the disk's own list is right as soon as there is one. On the deny list and out of the
+backups.
+
+### 16.3 On the disk
+
+```
+<path>/LordOS-Backups/<host>-<user>/              job 00000000
+<path>/LordOS-Backups/<host>-<user>~<job id>/     each other
+```
+
+`~` can't be in a host's or a user's part (Known: `bkcli_host_part`, `bkcli_user_part`), so no two meet. Inside, today's layout without a
+change, and `job.json` (`{"v":1,"id","name"}`) in the second kind, for whoever finds the disk. The top of a backup is always the home, with
+only what the job covers under it, so adding a source or a mark never makes the rest be copied again.
+
+A folder that is there already, because the job was removed and made again or the disk comes from another installation, goes on. **Removing
+a job or a destination never deletes a backup.**
+
+### 16.4 One thread for all
+
+`backup.c` has today one `cfg`, one `disk`, one `key`, one `last`. Each becomes a field of a `Dest`; what is one stays one: the thread, its
+queue, `run`, the restore and the delete.
+
+- **What goes next,** each time the thread is free: a restore, a delete, what the person asked for in the order they asked, and then what is
+  due, the one that waits longest first.
+- **When it is due:** a pure function, `bkj_due` (16.5), with today's waits for each destination by itself: 5 minutes after the session
+  starts, 15 after a failure, 5 for a disk that isn't there. With `at`: the first time the clock says so after the last good backup, and at
+  the latest when the computer is next on. Weekly with `at`: the first one from 6 and a half days after.
+- **Before each one** its own look at its disk, as today. While that disk thinks, the thread takes the next one instead of waiting.
+- **A restore while another destination copies** makes it step aside: the run ends as an interrupted one does (`.inprogress`), it isn't told
+  as a failure, and it goes on, linking, after the restore. Today a restore is refused then.
+- **Opening an encrypted one** goes to a short thread of its own, as the looks: it only reads, and Argon2id shouldn't wait for a copy of hours to another disk. For the destination that is copying it is refused, as today. *Setting up* encryption writes, so it stays in the backup thread and waits for its turn.
+
+- **Keys:** one for each destination, in one `mlock`ed table; wiped with Lock, when the destination goes, and at the end. A run has its own
+  copy (`run_key`), as today.
+- **Looks:** at most one for each destination and 16 in all, stuck ones included. The status asks for a new one only of what is on the
+  screen or due.
+- **The rule of `mu` doesn't change:** no disk is touched with it held. `dest_gen` is each destination's; a late answer for a destination
+  that was removed is dropped by its id and its generation.
+- **The check of encrypted backups** (`check_run`): one at a time, over the unlocked destinations.
+
+### 16.5 The contract
+
+**Engine** (`backup/engine.h`): `BkRun` gets, and `bk_snapshot` respects:
+
+```c
+    const char *const *incl;            /* rels: only these, what is under them and the folders that lead to them; NULL or nincl 0: all */
+    int nincl;
+    const char *const *skips;           /* more real paths never entered, besides skip_real */
+    int nskips;
+    /* output */
+    uint64_t missing;                   /* incl entries that aren't there: not an error */
+    char missing_names[BK_MISSING][256];/* the first ones (BK_MISSING 8) */
+```
+
+The walk starts at the top, as always, and only leaves out: an `incl` path is never opened by itself, so a link in the middle of one leads nowhere. A folder that only leads to one is made with its own permissions and dates and nothing else in it. If none of `incl` is there,
+nothing is written: `backup.sourceMissing`. `static Walk w` and `static ids` go to the heap.
+
+**Settings** (`backup/jobs.h`, new, no thread, no JavaScript):
+
+```c
+typedef struct { char id[9], path[PATH_MAX], **incl; int nincl, interval, at, encrypt; } BkjDest;    /* incl NULL: all; interval in s, 0 by hand; at: minutes or -1 */
+typedef struct { char id[9], name[260], icon[12], **src, **excl; int nsrc, nexcl, ndests; BkjDest d[8]; } BkjJob;
+typedef struct { int version, rev, battery, off, njobs; BkjJob *j; } BkjSet;
+
+int    bkj_parse(const char *text, size_t n, int wire, BkjSet *out, char *err, size_t en);   /* wire: ids may be missing. -2: a newer version */
+char  *bkj_text(const BkjSet *s);
+void   bkj_free(BkjSet *s);
+int    bkj_ids(BkjSet *s, const BkjSet *old);                   /* gives the missing ids; an id that wasn't there is refused */
+int    bkj_from_old(const char *backup_json, size_t n, BkjSet *out);
+char  *bkj_old_text(const BkjSet *s);                           /* backup.json for an older LordOS */
+int    bkj_adopt(BkjSet *s, const char *backup_json, size_t n); /* 1: an older LordOS had changed it */
+int    bkj_folder(const BkjJob *j, const char *host, const char *user, char *out, size_t n);
+int    bkj_effective(const BkjJob *j, const BkjDest *d, const char ***incl, int *n);         /* what the engine gets */
+time_t bkj_due(int interval, int at, time_t last_ok, time_t last_try, int failed, int nodest, time_t started, time_t now);
+int    bkj_same_disk(const char *a, const char *b);             /* 1, 0, -1 it can't be told. Reads /sys: never on the main thread */
+```
+
+**`backup/backup.h`**, for lord-server's own thread, from memory, as today. `BkAt` is `{ const char *job, *dest; }`; `NULL` for either means
+*the first one*:
+
+```c
+char *backup_settings_json(void);                               /* 16.2 with what is being checked in it */
+int   backup_settings_set(const char *json, char *err, size_t n);
+/* and, beside each of today's, one with `_at` and a `const BkAt *at` first: backup_run_now_at, _pause_at, _cancel_at, _look_at, _looked_at,
+ * _list_json_at, _ls_json_at, _restore_list_at, _delete_at, _unlock_at, _lock_at, _snapshot_path_at. at NULL: what the table below says "without" */
+```
+
+Every function of today keeps its name, its arguments and its meaning, for the first job and its first destination: the command's side (`bkclisrv.c`) isn't touched.
+
+**`lord.backup`:** no new function. `at` is `{ job, dest }`, optional, always the last argument or, in `restore`, two more fields of its
+options.
+
+| | Without `at` | With it |
+|---|---|---|
+| `config()`, `configure(obj)` | as today | `config({ jobs: true })` gives 16.2. `configure` of an object with `jobs` saves it all: jobs or destinations that aren't in it are gone, and those without an `id` are new |
+| `status()` | as today, about the first destination of the first job | – |
+| `runNow(at)` | the first job's first destination | `{ job }`: all of that job's; `{ all: true }`: everything |
+| `pause(on, at)`, `cancel(at)` | **everything** | that one, or that job |
+| `list(at)`, `ls(id, rel, at)`, `path(id, at)`, `remove(id, at)`, `restore(id, rel, { …, job, dest })` | the first job's first destination | that destination; `{ job }` alone is its first one |
+| `unlock(pass, create, at)`, `unlockSecret(h, repeat, create, at)` | the first | that one. `{ all: true }`, not with `create`: each locked one is tried with it, and the status says which opened |
+| `lock(at)` | **all** | that one |
+
+An `at` that doesn't exist is an error, `backup.noSuchJob`, and never the first one.
+
+**A new destination** is checked as today, off the main thread: `configure` answers at once, the destination has `choice.pending`, and it is
+in the settings only when it is taken. If it is refused it is gone, and `choices` says why. The sheet stays open until then. Refused,
+besides today's reasons: the same folder twice in a job (`backup.destTwice`).
+
+**`status()`** has all of today's fields, unchanged, and:
+
+```json
+"rev": 12, "off": false, "settings": "ok",
+"now": { "kind": "backup", "job": "00000000", "dest": "3f0a91c2", "silent": false },
+"choices": [ { "job": "9b1d22f7", "path": "/media/ana/Travel", "pending": false, "ok": false, "error": "backup.destUnwritable" } ],
+"jobs": [ { "id": "00000000", "dests": [ {
+    "id": "3f0a91c2", "state": "idle", "why": "", "available": true, "checking": false, "free": 3900000000000, "total": 8000000000000,
+    "encrypted": false, "locked": false, "unreadable": false, "sameDisk": false,
+    "next": 1798500000, "lastOk": 1798496400, "seen": 1798496460, "late": false, "count": 48, "oldest": 1794200000,
+    "progress": null, "last": { "when": 1798496400, "ok": 1, "files": 120000, "copied": 312, "bytes": 85000000, "errors": 0, "missing": [], "error": "" } } ] } ]
+```
+
+| Field | |
+|---|---|
+| `settings` | `ok`, `damaged` (16.2) or `newer` |
+| `now` | `null` when nothing runs. `kind`: `backup`, `restore`, `delete`. `silent`: the disk hasn't answered for a minute, and the others wait for it |
+| `state` | `idle`, `waiting` (due or asked for, and another one is running), `running`, `paused`, `nodest`, `locked`, `unlocking`, `restoring`, `deleting`, `failed`, `refused` (`why` is the code) |
+| `progress` | as today's, only in the one that runs |
+| `late` | 7.3: 7 days for a disk that isn't there, three times its schedule for the rest; never by hand |
+| `next`, `available` | as `next` and `destAvailable` today |
+
+Times are in seconds. The whole text is at most 256 KB; names of files are only in `now` and `last`.
+
+**New error codes** (in `errors.json`): `backup.changedMeanwhile`, `backup.noSuchJob`, `backup.sourceOutside`, `backup.sourceMissing`,
+`backup.destTwice`, `backup.tooManyJobs`, `backup.badName`.
+
+### 16.6 Who builds what
+
+One person first does **piece 0**, small: the declarations of 16.5 in the headers, functions that aren't written yet answering
+`backup.notRunning`, the error codes in English, Spanish and Portuguese, and `server/tests/fixtures/backup-status-jobs.json`, a status with every state. After it, A to E go at once, each in its own files (and `engine.h` is A's, `jobs.h` B's, `backup.h` C's).
+
+| | Files, and nobody else's | Its tests |
+|---|---|---|
+| **A. Engine** | `backup/engine.c`; `tests/backup_test.c`; new `tests/backup_include_test.c`, `mk/backupinc.mk` | Marks: a file, a folder, one inside another, one that is a link, one that isn't there, all missing. An excluded one inside a mark. Folders that only lead somewhere keep their permissions. **A backup made without marks and the next one with them: 0 copied of what is in both.** A machine and an open safe under a mark. Two runs at once in two threads, with ThreadSanitizer. Today's suites |
+| **B. Settings** | new `backup/jobs.c`, `backup/samedisk.c`; `fsprotect.h`; `share/shfolder.c`; the `BACKUP_SRC` line of `Makefile`; `tests/fsops_test.c`, `tests/fileshare_test.c`; new `tests/backup_jobs_test.c`, `mk/backupjobs.mk` | Round trip; 100,000 random and cut texts under ASan and UBSan; each limit and one more. The three starts of 16.2, and a cut after each write. The text of `bkj_old_text` read by **a copy of the released `parse_config` and written by its `config_text`**, and adopted. `bkj_due` over two years with both clock changes. `bkj_same_disk` against a made-up `/sys`: partitions, LUKS, LVM, Btrfs, RAID. No folder with any job's backups can be shared |
+| **C. The scheduler** | `backup/backup.c`; `ui/js_backup.c`; `tests/backup_disk_test.c`, `_enc_`, `_check_`, `_forged_`, `backup_slowdisk_vm.sh`, `mk/backupdisk.mk`; new `tests/backup_sched_test.c`, `mk/backupsched.mk` | Today's four suites unchanged first, with the settings of one job. Then with two destinations: the one that is out, full, refused, locked or failing in each step, and the other one always done and on time. A change of the settings (a job gone, a destination gone, another schedule) at every point where `mu` is let go, as `_enc_` does. Never a file in the clear in a destination with `encrypt`. Step aside for a restore, and go on. The key of one never opens or writes another |
+| **D. The model and the menu bar** | `sdk/backup.js`, `backupstatus.jsx`, `backupstatusmodel.js`, `appsoffactions.js`; new `sdk/backupjobsmodel.js`; `tests/backup_status_model_test.mjs`, `apps_off_model_test.mjs`, `backup_item_scene/`; new `tests/backup_jobs_model_test.mjs`; texts in a new `backupbar.json` | From the fixture: each state's words, the order of the lines, the badge, *late*, "and 3 more". Notices: once for each destination and cause. An old status, without `jobs`, still works. Turning Backups off and on leaves every schedule as it was, also one turned off by the version before |
+| **E. The window** | `apps/backup/*` (split: `index`, `jobs`, `jobsheet`, `destsheet`, `restore`, `settings`, `model`); `tests/backup_*_scene*`, `backup_model_test.mjs`; texts in `backup.json` | The screens the maintainer approved, against the fixture, in English, Spanish, German and Arabic, light and dark, 980 px wide. The marks of the tree (whole, part, none) as a pure function. A refused destination keeps the sheet open with what was typed. Each button that saves, copies, deletes or restores is final for Hands |
+| **F. The words of the rest** | The other languages, `docs/SYSTEM.md`, `docs/ROADMAP.md`, `CHANGELOG.md`, the Help page, the paper and the site | `i18n-check.mjs`. After A to E |
+
+- **Only C uses A and B**, by their headers, and it is the longest. A and B are first to be merged; D and E don't wait for anybody, they
+  have the fixture.
+- **Two people in E:** one has `jobs`, `jobsheet` and `destsheet`, the other `restore` and `settings`; the first keeps `index`, `model` and
+  the texts.
+- **`backupcli` isn't in it:** `backup/bkcli.c`, `bkclisrv.c` and `cli/lordosbackup.c` aren't touched in stage 1 (their two suites have to
+  pass as they are), and are J9's piece.
+- **The sheet's sizes** come from `fs.duAsync`, which stops after 3 s: "more than 20 GB" when it didn't end. The exact number is known after
+  the first count.
+- **Not in the sheet yet:** clouds and the three ways to open. *Protection* has two values, without encryption and with a passphrase, in the
+  place where the three will be. The sources' **Add…** only opens the home.
+
+### 16.7 It is done when
+
+1. A backup folder made by the released version, plain and encrypted, on ext4: the first run after updating copies 0 files that didn't
+   change. Then the released version again, on the same home: it goes on, and so does this one after it.
+2. Two jobs and three disks on a VM for a day, with one disk pulled out, one filled up and the power cut ten times: each destination's
+   newest backup restores equal to the source, and the settings are never lost.
+3. A home of 600,000 files, with two destinations, the desktop's thread doesn't wait more than today (`docs/MAIN-THREAD.md`).
+4. Every suite with `backup` in its name, `fileshare-test` and `fsops-test` pass, and a security review of B and C.
