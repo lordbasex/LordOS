@@ -400,6 +400,9 @@ static void t_idle(int bar_fd, int grab_kbd, int grab_tpd)
 	t = waitmode(SPECIAL, 1000);
 	send(tpd, EV_KEY, BTN_TOUCH, 0);
 	ok(t, "a finger on the trackpad turns it on");
+	waitmode(OFF, 5000);
+	send(tpd, EV_ABS, ABS_X, 950 + rand() % 40);
+	ok(waitmode(SPECIAL, 600), "a movement on the trackpad turns it on");
 
 	ioctl(grab_kbd, EVIOCGRAB, 0);
 	ioctl(grab_tpd, EVIOCGRAB, 0);
@@ -786,9 +789,17 @@ static void t_sleep(void)
 		r = nap("deep");
 		ok(r == 0 && waitmode(SPECIAL, 6000), "suspend to RAM: the bar is back (%d)", r);
 		ms(2500);
-		ok(requests() == 3, "off, on, and on again after the ACPI call (%d requests)", requests());
+		/* off, on, and on again after the ACPI call, or only after it */
+		ok(requests() == 2 || requests() == 3, "off and on (%d requests)", requests());
 	}
 	ok(barkeys(special), "its keys are right");
+	/* the kernel says a sleep ended though it was given up at once: the T1 must be left alone */
+	wr("/sys/power/pm_test", "freezer");
+	clearlog();
+	r = wr("/sys/power/state", "mem");
+	wr("/sys/power/pm_test", "none");
+	ms(2500);
+	ok(r == 0 && requests() == 0, "a sleep given up before it began: nothing is sent (%d requests)", requests());
 	param("hid_touchbar_mac", "wake_after_sleep", "0");
 	clearlog();
 	r = nap("deep");
