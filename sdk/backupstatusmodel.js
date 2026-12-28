@@ -1,7 +1,8 @@
 // backupstatusmodel.js — the Backups item in the bar (sdk/backupstatus.jsx), with no screen: whether it shows, what the
 // glyph does (still, its arrow turning, a slow pulse with Reduce motion, a warning badge) and what its menu says. It reads
 // the status Backups already pushes (lord.backup, sdk/backup.js) and the person's settings. Tested by
-// server/tests/backup_status_model_test.mjs.
+// server/tests/backup_status_model_test.mjs. This is the item of one job with one destination; with more, what it says is in
+// backupjobsmodel.js (backupView, which gives this one when there is only one).
 //
 //   backupItemState(settings, status, appThere)   { shown, mode: 'idle'|'running'|'paused'|'busy'|'error', badge, motion, pct }
 //   backupMenu(status)                            { lines: [{ key, vars, when? }], action: { kind: 'now'|'stop', disabled } }
@@ -15,6 +16,10 @@
 // The disk that was chosen is not there. Not while it is being asked (status.checking, destAvailable null): a slow disk may
 // take many seconds to answer, and "not connected" would be false.
 const isMissing = (st) => !!st.dest && !st.checking && (st.state === 'nodest' || st.destAvailable === false);
+
+// The last backup failed. last.when 0: nothing is known yet (lord-server has just started), and last.ok, which is 0 then too,
+// says nothing.
+const lastFailed = (st) => !!st.last && st.last.ok === 0 && num(st.last.when) > 0;
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
@@ -41,7 +46,7 @@ export function backupItemState(s, st, appThere = true) {
   }
   if (state === 'paused') { out.mode = 'paused'; return out; }
   if (state === 'restoring' || state === 'deleting' || state === 'unlocking') { out.mode = 'busy'; return out; }
-  const failed = !!(st.last && st.last.ok === 0);
+  const failed = lastFailed(st);
   const missing = isMissing(st);
   if (failed || missing || state === 'locked') { out.mode = 'error'; out.badge = true; }
   return out;
@@ -74,7 +79,7 @@ export function backupMenu(st) {
   else if (!st.dest) lines.push({ key: 'backup.item.noDest' });
   else if (st.checking) lines.push({ key: 'backup.checking' });
   else if (missing) lines.push({ key: 'backup.destMissing' });
-  if (st.last && st.last.ok === 0) lines.push({ key: 'backup.item.failed' });
+  if (lastFailed(st)) lines.push({ key: 'backup.item.failed' });
   const lastOk = num(st.lastOk);
   // no backups yet: only once the disk has said so
   if (st.dest && (lastOk > 0 || !st.checking)) lines.push(lastOk > 0 ? { key: 'backup.lastOk', when: lastOk } : { key: 'backup.never' });
