@@ -216,5 +216,9 @@
   "users.shareLeftovers": "Algo do compartilhamento de pastas deixado por uma conta anterior {name} não pôde ser removido, então o compartilhamento de pastas está desativado",
   "fileshare.onWifi": "O compartilhamento de pastas está ativado: {name}",
   "fileshare.onWired": "O compartilhamento de pastas está ativado: rede com fio",
-  "fileshare.onBoth": "O compartilhamento de pastas está ativado: {name}, rede com fio"
+  "fileshare.onBoth": "O compartilhamento de pastas está ativado: {name}, rede com fio",
+  "macwifi.planFailed": "O driver não pode ser instalado com estes pacotes: {reason}",
+  "macwifi.ready": "O driver de Wi-Fi está instalado e em uso",
+  "macwifi.restart": "O driver de Wi-Fi está instalado; será usado após reiniciar",
+  "install.macWifiWarning": "Não foi possível colocar o driver de Wi-Fi da Broadcom no novo sistema; você pode instalá-lo pela Loja"
 }

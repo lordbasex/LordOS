@@ -62,3 +62,4 @@ The same choices work without anyone at the keyboard, from a `lordos-auto.conf` 
 - Btrfs is installed without subvolumes, and there is no encryption of the installed system yet.
 - Disks' resizing is a first phase: GPT disks only (MBR is planned), only a partition's end moves, XFS can't shrink and FAT isn't resized.
 - Secure Boot has to be turned off for now.
+- Some Macs from 2007 to 2015 have a Broadcom Wi-Fi card that needs Broadcom's own closed driver. In development: the ISO will carry it and LordOS will ask before installing it, on those Macs only; not tried on a real Mac yet.

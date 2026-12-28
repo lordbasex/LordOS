@@ -422,6 +422,9 @@ INSTALL_DISK_SRC += src/pkg/grubmeta.c
 INSTALL_DISK_HDR += src/pkg/grubmeta.h
 INSTALL_DISK_SRC += src/pkg/efifallback.c src/pkg/crypto.c
 INSTALL_DISK_HDR += src/pkg/efifallback.h src/pkg/crypto.h
+# a Mac whose Wi-Fi needs Broadcom's own driver: the live session's yes goes to the new system (install.c mac_wifi_carry)
+INSTALL_DISK_SRC += src/hw/macwifi.c src/hw/jbuf.c src/sec/json.c
+INSTALL_DISK_HDR += src/hw/macwifi.h
 # the removable-path copy (src/pkg/efifallback.c): absent -> written, another system's -> untouched, ours -> refreshed
 test: build/efifallback-test
 build/efifallback-test: tests/efifallback_test.c src/pkg/efifallback.c src/pkg/crypto.c src/pkg/efifallback.h src/pkg/crypto.h
@@ -512,7 +515,7 @@ build/wasm-test: tests/wasm_test.c $(WASM_SRC) src/wasm/wasm.h src/wasm/wasm_int
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/wasm_test.c $(WASM_SRC) -lm
 PKG_SRC := src/pkg/crypto.c src/pkg/pgp.c src/pkg/xz.c src/pkg/deb.c src/pkg/idx.c src/pkg/pin.c src/pkg/status.c src/pkg/resolve.c src/pkg/match.c src/pkg/http.c src/pkg/pubhost.c src/pkg/pkg.c src/pkg/browserprefs.c src/pkg/sources_admin.c src/sec/json.c
-PKG_SRC += src/pkg/grubmeta.c src/pkg/efifallback.c
+PKG_SRC += src/pkg/grubmeta.c src/pkg/efifallback.c src/hw/macwifi.c src/hw/jbuf.c
 build/pkg-test: tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o src/admin.h $(wildcard src/pkg/*.h)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -DPLAN_STACK_TEST $(CFLAGS) $(WARN) -std=c11 -o $@ tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o -lm

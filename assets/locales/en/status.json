@@ -216,5 +216,9 @@
   "users.shareLeftovers": "Something of folder sharing left by an earlier account {name} couldn't be removed, so folder sharing is off",
   "fileshare.onWifi": "Folder sharing is on: {name}",
   "fileshare.onWired": "Folder sharing is on: wired network",
-  "fileshare.onBoth": "Folder sharing is on: {name}, wired network"
+  "fileshare.onBoth": "Folder sharing is on: {name}, wired network",
+  "macwifi.planFailed": "The driver can't be installed with these packages: {reason}",
+  "macwifi.ready": "The Wi-Fi driver is installed and in use",
+  "macwifi.restart": "The Wi-Fi driver is installed; it is used after a restart",
+  "install.macWifiWarning": "Broadcom's Wi-Fi driver couldn't be put on the new system; you can install it from the Store"
 }

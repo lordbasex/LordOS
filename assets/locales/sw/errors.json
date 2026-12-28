@@ -1137,5 +1137,10 @@
   "fileshare.networkUnknown": "Kushiriki folda hakuwezi kuwashwa hapa: hakuna ruta iliyopatikana, kwa hivyo mtandao huu hautaweza kutambuliwa baadaye.",
   "fileshare.placeShared": "Folda hiyo iko wazi kwa kompyuta nyingine (Mipangilio → Kushiriki). Chagua isiyoshirikiwa.",
   "fileshare.networkChanged": "Kompyuta hii sasa iko kwenye mtandao mwingine, si ule ulioonyeshwa. Angalia jina lake kisha ujaribu tena.",
-  "termconf.shared": "Faili ya usanidi wa Terminal ilikuwa kwenye folda iliyo wazi kwa kompyuta nyingine (Mipangilio → Kushiriki). Terminal imerudi kwenye nakala yake yenyewe, mahali pa chaguomsingi."
+  "termconf.shared": "Faili ya usanidi wa Terminal ilikuwa kwenye folda iliyo wazi kwa kompyuta nyingine (Mipangilio → Kushiriki). Terminal imerudi kwenye nakala yake yenyewe, mahali pa chaguomsingi.",
+  "macwifi.notThisMac": "Kompyuta hii haihitaji kiendeshi cha Wi-Fi cha Broadcom",
+  "macwifi.kernel": "Kiendeshi hiki hakiwezi kujengwa kwa kernel inayotumika ({kernel}). Washa kompyuta upya na ujaribu tena",
+  "macwifi.space": "Hakuna nafasi ya kutosha kwenye diski: MB {mb} zinahitajika",
+  "macwifi.needsInternet": "Kiendeshi hakipo kwenye kompyuta hii na hakikupatikana kwenye hifadhi ya Debian. Unganisha kebo ya mtandao, onyesha upya orodha ya vifurushi katika Duka na ujaribu tena",
+  "macwifi.buildFailed": "Kiendeshi hakikuweza kujengwa kwa Linux {kernel}. Kila kitu kilichosakinishwa kwa ajili yake kimeondolewa na hakuna kingine kilichobadilika"
 }

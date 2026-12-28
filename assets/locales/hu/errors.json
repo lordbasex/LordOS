@@ -1137,5 +1137,10 @@
   "fileshare.networkUnknown": "Itt nem kapcsolható be a mappamegosztás: nem található útválasztó, így ezt a hálózatot később nem lehetne felismerni.",
   "fileshare.placeShared": "Ez a mappa nyitva áll más számítógépek előtt (Beállítások → Megosztás). Válasszon olyat, amely nincs megosztva.",
   "fileshare.networkChanged": "A számítógép most másik hálózaton van, nem a megjelenítetten. Nézze meg a nevét, és próbálja újra.",
-  "termconf.shared": "A Terminál konfigurációs fájlja olyan mappában volt, amely nyitva áll más számítógépek előtt (Beállítások → Megosztás). A Terminál visszatért a saját példányához, az alapértelmezett helyen."
+  "termconf.shared": "A Terminál konfigurációs fájlja olyan mappában volt, amely nyitva áll más számítógépek előtt (Beállítások → Megosztás). A Terminál visszatért a saját példányához, az alapértelmezett helyen.",
+  "macwifi.notThisMac": "Ennek a számítógépnek nincs szüksége a Broadcom Wi-Fi-illesztőprogramjára",
+  "macwifi.kernel": "Ez az illesztőprogram nem építhető a használt kernelhez ({kernel}). Indítsd újra a számítógépet, és próbáld újra",
+  "macwifi.space": "Nincs elég szabad hely a lemezen: {mb} MB szükséges",
+  "macwifi.needsInternet": "Az illesztőprogram nincs ezen a számítógépen, és a Debian archívumában sem található. Csatlakoztass hálózati kábelt, frissítsd a csomaglistát az Áruházban, és próbáld újra",
+  "macwifi.buildFailed": "Az illesztőprogramot nem sikerült megépíteni a Linux {kernel} verzióhoz. Minden, ami ehhez települt, el lett távolítva, és semmi más nem változott"
 }

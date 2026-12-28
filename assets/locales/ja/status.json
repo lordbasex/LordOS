@@ -207,5 +207,9 @@
   "users.shareLeftovers": "以前のアカウント {name} が残したフォルダ共有の一部を削除できなかったため、フォルダ共有はオフになっています",
   "fileshare.onWifi": "フォルダ共有はオンです：{name}",
   "fileshare.onWired": "フォルダ共有はオンです：有線ネットワーク",
-  "fileshare.onBoth": "フォルダ共有はオンです：{name}、有線ネットワーク"
+  "fileshare.onBoth": "フォルダ共有はオンです：{name}、有線ネットワーク",
+  "macwifi.planFailed": "これらのパッケージではドライバーをインストールできません：{reason}",
+  "macwifi.ready": "Wi-Fi ドライバーはインストール済みで、使用中です",
+  "macwifi.restart": "Wi-Fi ドライバーをインストールしました。再起動後に使われます",
+  "install.macWifiWarning": "Broadcom の Wi-Fi ドライバーを新しいシステムに入れられませんでした。ストアからインストールできます"
 }

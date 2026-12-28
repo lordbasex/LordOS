@@ -1137,5 +1137,10 @@
   "fileshare.networkUnknown": "Hindi ma-on dito ang pagbabahagi ng folder: walang nakitang router, kaya hindi na makikilala ang network na ito sa susunod.",
   "fileshare.placeShared": "Bukas ang folder na iyon sa ibang mga computer (Mga Setting → Pagbabahagi). Pumili ng hindi naka-share.",
   "fileshare.networkChanged": "Nasa ibang network na ang computer na ito, hindi sa ipinakita. Tingnan ang pangalan nito at subukan ulit.",
-  "termconf.shared": "Nasa folder na bukas sa ibang mga computer ang configuration file ng Terminal (Mga Setting → Pagbabahagi). Bumalik ang Terminal sa sarili nitong kopya, sa default na lugar."
+  "termconf.shared": "Nasa folder na bukas sa ibang mga computer ang configuration file ng Terminal (Mga Setting → Pagbabahagi). Bumalik ang Terminal sa sarili nitong kopya, sa default na lugar.",
+  "macwifi.notThisMac": "Hindi kailangan ng computer na ito ang Wi-Fi driver ng Broadcom",
+  "macwifi.kernel": "Hindi mabuo ang driver na ito para sa kernel na ginagamit ({kernel}). I-restart ang computer at subukan ulit",
+  "macwifi.space": "Kulang ang libreng espasyo sa disk: {mb} MB ang kailangan",
+  "macwifi.needsInternet": "Wala ang driver sa computer na ito at hindi ito nahanap sa archive ng Debian. Magkonekta ng network cable, i-refresh ang listahan ng mga package sa Store at subukan ulit",
+  "macwifi.buildFailed": "Hindi mabuo ang driver para sa Linux {kernel}. Inalis ang lahat ng na-install para dito at wala nang ibang nabago"
 }

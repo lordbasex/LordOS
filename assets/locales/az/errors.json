@@ -1137,5 +1137,10 @@
   "fileshare.networkUnknown": "Qovluq paylaşımı burada yandırıla bilməz: marşrutlaşdırıcı tapılmadı, ona görə bu şəbəkəni sonra tanımaq olmaz.",
   "fileshare.placeShared": "Bu qovluq başqa kompüterlərə açıqdır (Parametrlər → Paylaşma). Paylaşılmayan bir qovluq seçin.",
   "fileshare.networkChanged": "Bu kompüter indi göstəriləndən başqa şəbəkədədir. Adına baxın və yenidən cəhd edin.",
-  "termconf.shared": "Terminalın konfiqurasiya faylı başqa kompüterlərə açıq olan qovluqda idi (Parametrlər → Paylaşma). Terminal standart yerdəki öz nüsxəsinə qayıtdı."
+  "termconf.shared": "Terminalın konfiqurasiya faylı başqa kompüterlərə açıq olan qovluqda idi (Parametrlər → Paylaşma). Terminal standart yerdəki öz nüsxəsinə qayıtdı.",
+  "macwifi.notThisMac": "Bu kompüterə Broadcom-un Wi-Fi drayveri lazım deyil",
+  "macwifi.kernel": "Bu drayver istifadə olunan nüvə ({kernel}) üçün yığıla bilmir. Kompüteri yenidən başladıb yenə yoxlayın",
+  "macwifi.space": "Diskdə kifayət qədər boş yer yoxdur: {mb} MB lazımdır",
+  "macwifi.needsInternet": "Drayver bu kompüterdə yoxdur və Debian arxivində tapılmadı. Şəbəkə kabeli qoşun, Mağazada paket siyahısını yeniləyin və yenə yoxlayın",
+  "macwifi.buildFailed": "Drayveri Linux {kernel} üçün yığmaq olmadı. Onun üçün quraşdırılan hər şey silindi və başqa heç nə dəyişmədi"
 }

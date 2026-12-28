@@ -216,5 +216,9 @@
   "users.shareLeftovers": "Əvvəlki {name} hesabının qovluq paylaşımından qalan nəsə silinə bilmədi, ona görə qovluq paylaşımı söndürülüb",
   "fileshare.onWifi": "Qovluq paylaşımı yandırılıb: {name}",
   "fileshare.onWired": "Qovluq paylaşımı yandırılıb: kabelli şəbəkə",
-  "fileshare.onBoth": "Qovluq paylaşımı yandırılıb: {name}, kabelli şəbəkə"
+  "fileshare.onBoth": "Qovluq paylaşımı yandırılıb: {name}, kabelli şəbəkə",
+  "macwifi.planFailed": "Drayver bu paketlərlə quraşdırıla bilmir: {reason}",
+  "macwifi.ready": "Wi-Fi drayveri quraşdırılıb və istifadədədir",
+  "macwifi.restart": "Wi-Fi drayveri quraşdırıldı; yenidən başlatdıqdan sonra istifadə olunacaq",
+  "install.macWifiWarning": "Broadcom-un Wi-Fi drayverini yeni sistemə qoymaq olmadı; onu Mağazadan quraşdıra bilərsiniz"
 }

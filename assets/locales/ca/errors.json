@@ -1137,5 +1137,10 @@
   "fileshare.networkUnknown": "La compartició de carpetes no es pot activar aquí: no s’ha trobat cap encaminador, i després no es podria reconèixer aquesta xarxa.",
   "fileshare.placeShared": "Aquesta carpeta està oberta a altres ordinadors (Configuració → Compartir). Tria’n una que no estigui compartida.",
   "fileshare.networkChanged": "Aquest ordinador ara és en una xarxa diferent de la que es mostrava. Mira’n el nom i torna-ho a provar.",
-  "termconf.shared": "El fitxer de configuració del Terminal era en una carpeta oberta a altres ordinadors (Configuració → Compartir). El Terminal ha tornat a la seva còpia, al lloc per defecte."
+  "termconf.shared": "El fitxer de configuració del Terminal era en una carpeta oberta a altres ordinadors (Configuració → Compartir). El Terminal ha tornat a la seva còpia, al lloc per defecte.",
+  "macwifi.notThisMac": "Aquest ordinador no necessita el controlador de Wi-Fi de Broadcom",
+  "macwifi.kernel": "Aquest controlador no es pot compilar per al nucli en ús ({kernel}). Reinicia l’ordinador i torna-ho a provar",
+  "macwifi.space": "No hi ha prou espai lliure al disc: calen {mb} MB",
+  "macwifi.needsInternet": "El controlador no és en aquest ordinador i no s’ha trobat a l’arxiu de Debian. Connecta un cable de xarxa, actualitza la llista de paquets a la Botiga i torna-ho a provar",
+  "macwifi.buildFailed": "No s’ha pogut compilar el controlador per a Linux {kernel}. S’ha tret tot el que s’hi havia instal·lat i no ha canviat res més"
 }

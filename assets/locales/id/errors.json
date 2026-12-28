@@ -1136,5 +1136,10 @@
   "fileshare.networkUnknown": "Berbagi folder tidak dapat diaktifkan di sini: router tidak ditemukan, jadi jaringan ini tidak akan bisa dikenali nanti.",
   "fileshare.placeShared": "Folder itu terbuka untuk komputer lain (Pengaturan → Berbagi). Pilih folder yang tidak dibagikan.",
   "fileshare.networkChanged": "Komputer ini sekarang berada di jaringan lain, bukan yang ditampilkan. Periksa namanya dan coba lagi.",
-  "termconf.shared": "Berkas konfigurasi Terminal berada di folder yang terbuka untuk komputer lain (Pengaturan → Berbagi). Terminal kembali ke salinannya sendiri, di tempat bawaan."
+  "termconf.shared": "Berkas konfigurasi Terminal berada di folder yang terbuka untuk komputer lain (Pengaturan → Berbagi). Terminal kembali ke salinannya sendiri, di tempat bawaan.",
+  "macwifi.notThisMac": "Komputer ini tidak memerlukan driver Wi-Fi Broadcom",
+  "macwifi.kernel": "Driver ini tidak dapat dibangun untuk kernel yang sedang digunakan ({kernel}). Mulai ulang komputer lalu coba lagi",
+  "macwifi.space": "Ruang kosong di disk tidak cukup: diperlukan {mb} MB",
+  "macwifi.needsInternet": "Driver tidak ada di komputer ini dan tidak ditemukan di arsip Debian. Sambungkan kabel jaringan, segarkan daftar paket di Toko, lalu coba lagi",
+  "macwifi.buildFailed": "Driver tidak dapat dibangun untuk Linux {kernel}. Semua yang dipasang untuknya telah dihapus dan tidak ada hal lain yang berubah"
 }

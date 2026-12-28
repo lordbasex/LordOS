@@ -1137,5 +1137,10 @@
   "fileshare.networkUnknown": "Le partage de dossiers ne peut pas être activé ici : aucun routeur n’a été trouvé, ce réseau ne pourrait donc pas être reconnu ensuite.",
   "fileshare.placeShared": "Ce dossier est ouvert à d’autres ordinateurs (Réglages → Partage). Choisissez-en un qui n’est pas partagé.",
   "fileshare.networkChanged": "Cet ordinateur est maintenant sur un autre réseau que celui affiché. Vérifiez son nom et réessayez.",
-  "termconf.shared": "Le fichier de configuration du Terminal se trouvait dans un dossier ouvert à d’autres ordinateurs (Réglages → Partage). Le Terminal est revenu à sa propre copie, à l’emplacement par défaut."
+  "termconf.shared": "Le fichier de configuration du Terminal se trouvait dans un dossier ouvert à d’autres ordinateurs (Réglages → Partage). Le Terminal est revenu à sa propre copie, à l’emplacement par défaut.",
+  "macwifi.notThisMac": "Cet ordinateur n’a pas besoin du pilote Wi-Fi de Broadcom",
+  "macwifi.kernel": "Ce pilote ne peut pas être compilé pour le noyau utilisé ({kernel}). Redémarrez l’ordinateur et réessayez",
+  "macwifi.space": "Pas assez d’espace libre sur le disque : il faut {mb} Mo",
+  "macwifi.needsInternet": "Le pilote n’est pas sur cet ordinateur et est introuvable dans l’archive de Debian. Branchez un câble réseau, actualisez la liste des paquets dans la Boutique et réessayez",
+  "macwifi.buildFailed": "Impossible de compiler le pilote pour Linux {kernel}. Tout ce qui avait été installé pour lui a été supprimé et rien d’autre n’a changé"
 }

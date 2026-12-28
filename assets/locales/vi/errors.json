@@ -1136,5 +1136,10 @@
   "fileshare.networkUnknown": "Không thể bật chia sẻ thư mục ở đây: không tìm thấy bộ định tuyến nên sau này không thể nhận ra mạng này.",
   "fileshare.placeShared": "Thư mục đó đang mở cho máy tính khác (Cài đặt → Chia sẻ). Hãy chọn thư mục không được chia sẻ.",
   "fileshare.networkChanged": "Máy tính này hiện ở một mạng khác, không phải mạng đã hiển thị. Hãy xem tên mạng rồi thử lại.",
-  "termconf.shared": "Tệp cấu hình của Terminal nằm trong thư mục mở cho máy tính khác (Cài đặt → Chia sẻ). Terminal đã quay lại dùng bản sao của chính nó, ở vị trí mặc định."
+  "termconf.shared": "Tệp cấu hình của Terminal nằm trong thư mục mở cho máy tính khác (Cài đặt → Chia sẻ). Terminal đã quay lại dùng bản sao của chính nó, ở vị trí mặc định.",
+  "macwifi.notThisMac": "Máy tính này không cần trình điều khiển Wi-Fi của Broadcom",
+  "macwifi.kernel": "Không thể biên dịch trình điều khiển này cho nhân đang dùng ({kernel}). Hãy khởi động lại máy tính rồi thử lại",
+  "macwifi.space": "Không đủ dung lượng trống trên ổ đĩa: cần {mb} MB",
+  "macwifi.needsInternet": "Trình điều khiển không có trên máy tính này và không tìm thấy trong kho của Debian. Hãy cắm cáp mạng, làm mới danh sách gói trong Cửa hàng rồi thử lại",
+  "macwifi.buildFailed": "Không biên dịch được trình điều khiển cho Linux {kernel}. Mọi thứ đã cài cho nó đã được gỡ và không có gì khác thay đổi"
 }

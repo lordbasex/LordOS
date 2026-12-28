@@ -31,6 +31,7 @@
 #include <string.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -52,6 +53,18 @@ void admin_event(const char *fmt, ...) {
     vprintf(fmt, ap);
     printf("\n");
     va_end(ap);
+}
+
+/* only mac-wifi-driver runs a program besides dpkg (modprobe): by hand in a scratch system, really; never in the tests */
+int admin_run_quiet(const char *const argv[]) {
+    printf("RUN");
+    for (int i = 0; argv[i]; i++) printf(" %s", argv[i]);
+    printf("\n");
+    fflush(stdout);
+    pid_t pid = fork();
+    if (!pid) { execv(argv[0], (char *const *)argv); _exit(127); }
+    int st = 0;
+    return pid < 0 || waitpid(pid, &st, 0) < 0 || !WIFEXITED(st) ? -1 : WEXITSTATUS(st);
 }
 
 static int fails, checks;
@@ -1734,6 +1747,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[2], "pkg-remove")) pkg_act_remove(&r, arg, len);
         else if (!strcmp(argv[2], "pkg-upgrade")) pkg_act_upgrade(&r, arg, len);
         else if (!strcmp(argv[2], "pkg-autoremove")) pkg_act_autoremove(&r, arg, len);
+        else if (!strcmp(argv[2], "mac-wifi-driver")) pkg_act_mac_wifi(&r, arg, len);     /* only on a Mac of the list */
         else if (!strcmp(argv[2], "pkg-install-file")) pkg_act_install_file(&r, arg, len);
         else if (!strcmp(argv[2], "pkg-source-add")) pkg_act_source_add(&r, arg, len);     /* the catalog next to the binary's folder */
         else if (!strcmp(argv[2], "pkg-source-remove")) pkg_act_source_remove(&r, arg, len);

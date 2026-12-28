@@ -216,5 +216,9 @@
   "users.shareLeftovers": "No s’ha pogut eliminar alguna cosa de la compartició de carpetes que va deixar un compte anterior {name}, i la compartició de carpetes està desactivada",
   "fileshare.onWifi": "La compartició de carpetes està activada: {name}",
   "fileshare.onWired": "La compartició de carpetes està activada: xarxa amb cable",
-  "fileshare.onBoth": "La compartició de carpetes està activada: {name}, xarxa amb cable"
+  "fileshare.onBoth": "La compartició de carpetes està activada: {name}, xarxa amb cable",
+  "macwifi.planFailed": "El controlador no es pot instal·lar amb aquests paquets: {reason}",
+  "macwifi.ready": "El controlador de Wi-Fi està instal·lat i en ús",
+  "macwifi.restart": "El controlador de Wi-Fi està instal·lat; es farà servir després de reiniciar",
+  "install.macWifiWarning": "No s’ha pogut posar el controlador de Wi-Fi de Broadcom al sistema nou; el pots instal·lar des de la Botiga"
 }

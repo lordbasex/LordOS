@@ -216,5 +216,9 @@
   "users.shareLeftovers": "Något från mappdelningen som ett tidigare konto {name} lämnade kunde inte tas bort, så mappdelningen är av",
   "fileshare.onWifi": "Mappdelning är på: {name}",
   "fileshare.onWired": "Mappdelning är på: trådbundet nätverk",
-  "fileshare.onBoth": "Mappdelning är på: {name}, trådbundet nätverk"
+  "fileshare.onBoth": "Mappdelning är på: {name}, trådbundet nätverk",
+  "macwifi.planFailed": "Drivrutinen kan inte installeras med dessa paket: {reason}",
+  "macwifi.ready": "Wi-Fi-drivrutinen är installerad och används",
+  "macwifi.restart": "Wi-Fi-drivrutinen är installerad; den används efter en omstart",
+  "install.macWifiWarning": "Broadcoms Wi-Fi-drivrutin kunde inte läggas till i det nya systemet; du kan installera den från Butik"
 }

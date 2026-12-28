@@ -1137,5 +1137,10 @@
   "fileshare.networkUnknown": "Folder sharing can't be turned on here: no router was found, so this network can't be recognized later.",
   "fileshare.placeShared": "That folder is open to other computers (Settings → Sharing). Choose one that isn’t shared.",
   "fileshare.networkChanged": "This computer is now on a different network from the one shown. Check its name and try again.",
-  "termconf.shared": "The Terminal’s configuration file was in a folder that other computers can open (Settings → Sharing). The Terminal has gone back to its own copy, in the default place."
+  "termconf.shared": "The Terminal’s configuration file was in a folder that other computers can open (Settings → Sharing). The Terminal has gone back to its own copy, in the default place.",
+  "macwifi.notThisMac": "This computer doesn't need Broadcom's Wi-Fi driver",
+  "macwifi.kernel": "This driver can't be built for the kernel in use ({kernel}). Restart the computer and try again",
+  "macwifi.space": "There isn't enough free space on the disk: {mb} MB are needed",
+  "macwifi.needsInternet": "The driver isn't on this computer and couldn't be found in Debian's archive. Connect a network cable, refresh the list of packages in the Store and try again",
+  "macwifi.buildFailed": "The driver couldn't be built for Linux {kernel}. Everything that was installed for it was removed, and nothing else changed"
 }

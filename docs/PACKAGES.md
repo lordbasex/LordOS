@@ -97,6 +97,7 @@ The code is in `server/src/pkg/`:
 | `pkg-install-file` | `/home/user/…/file.deb [--allow-remove]` |
 | `pkg-source-add` | `<id>` (0.8.5): a catalog entry's vendor repository |
 | `pkg-source-remove` | `<id>` (0.8.5) |
+| `mac-wifi-driver` | `install` (in development): Broadcom's Wi-Fi driver, only on a Mac that needs it (see "Broadcom Wi-Fi on Macs") |
 | `pkg-foreign-arch` | `i386` (0.8.8.9): lets dpkg install i386 packages, on amd64 only (see "Multiarch") |
 
 All of them run in a separate process (`A_FORK`) and require an administrator user.
@@ -595,6 +596,62 @@ right), and the update goes on.
 **The person is told.** `lord.hwinfo.driverKernels()` (`server/src/hw/dkmsinfo.c`) lists the installed kernels and those each
 driver is built for. `sdk/driverkernels.js` shows a notice once: after the update that brought a kernel without the driver, before
 the restart that would use it, with the kernel to choose in the boot menu to keep it; and again on that kernel.
+
+## Broadcom Wi-Fi on Macs
+
+Some Macs have a Wi-Fi card that no driver in the kernel makes work without more. Broadcom's own driver does:
+Debian's `broadcom-sta-dkms`, in `non-free`. LordOS offers it on those Macs only, and never installs it without a yes.
+**In development; not tried on a real Mac yet.**
+
+| Card (PCI id `14e4:…`) | Macs | Broadcom's driver | The free driver, `b43` |
+|---|---|---|---|
+| BCM4360 (`43a0`) | 14 | the only one | doesn't support it |
+| BCM4331 (`4331`) | 15 | recommended | works at 54 Mbit/s at most, 2.4 GHz only, and its firmware must be downloaded |
+| BCM4322 (`432b`) | 12 | recommended | partial, the same limits and firmware |
+| BCM4321 (`4328`) | 6 | recommended | partial, the same limits and firmware |
+
+`b43`'s firmware can't be redistributed: `firmware-b43-installer` downloads it, so it needs a cable, and the ISO can't carry it.
+
+**Which Macs.** `assets/store/mac-wifi.json` (installed as `/usr/lib/lordos/mac-wifi/macs.json`) lists 47 exact models by
+card. `server/src/hw/macwifi.c` offers the driver only when the maker, the model and a card with that PCI id all agree, and the
+card has no network interface from another driver: whoever made `b43` work isn't asked. The
+driver's package turns off `b43`, `bcma`, `brcmsmac` and `ssb`, so on another Mac it would break Wi-Fi that works. The same file
+lists the 65 Macs that must not get it, each group with its reason: `brcmsmac` (MacBookAir4,2), `brcmfmac`, Atheros, 32-bit
+firmware, and MacBookAir2,1, which the package itself says isn't supported. `build/macwifi-test` checks all 112, other
+computers, and every pair of a model with another's card.
+
+**The question** (`sdk/macwifi.jsx`) comes once, a few seconds into the session, in the live session too: what it is, that
+its code is closed and unmaintained since 2015, CVE-2019-9501 and CVE-2019-9502 with no fix that we found, the free driver where
+there is one, and how to remove it. "Not Now" is the default and is remembered (`macWifi.asked`). Store → For this computer keeps
+the card. Only the person can answer: an AI agent's click or key is refused.
+
+**The ISO** carries what is needed without a network, stored and not installed (`tools/iso/mac-wifi-store.sh`, amd64):
+`/usr/lib/lordos/mac-wifi/store` holds Debian's packages, unmodified, and `Packages` with each one's SHA-256; next to it is
+`LICENSE.broadcom-sta`, Broadcom's agreement. All of it is inside the live image, under the ISO's own checksum and signature.
+
+**`mac-wifi-driver`** (argument `install`, nothing else; administrators only; `pkg_act_mac_wifi`):
+
+1. Reads the real `/sys` again and matches the Mac against the root-owned list. Any other computer: `macwifi.notThisMac`.
+2. Plans three fixed names, `broadcom-sta-dkms`, `linux-headers-<running kernel>` and `linux-headers-amd64`, from the store or,
+   when that can't do it, from Debian's index. A plan that would remove a package is refused.
+3. Checks each file's SHA-256 and installs with `dpkg`, like any other package.
+4. If the driver isn't there for the running kernel at the end, takes everything it put in out again, configuration too.
+5. Unloads the free drivers and loads `wl`. When that isn't possible it says to restart.
+
+Removing it is `pkg-remove broadcom-sta-dkms --purge`: the file that turns the free drivers off is a configuration file, so
+only a purge brings them back. DKMS goes with it when nothing else uses it. The compiler and the kernel's headers stay (about
+260 MB), because another driver may need them: removing `linux-headers-amd64` in the Store and then what is no longer used
+takes them away.
+
+Measured in a virtual machine that says it is one of these Macs, with the ISO's packages, a made-up `/sys` entry for the card and
+no network (2026-12-28): 104 seconds, 274 MB more on the disk, and `wl` loads on Linux 6.12.122. A failed build and a damaged or
+missing store leave the packages, `/etc` and the initramfs as they were. The kernel logs one warning when `wl` loads ("Unpatched
+return thunk in use"): Broadcom's object file was built without the processor mitigations the rest of the kernel has.
+
+**Installing to disk.** On a Mac of the list, `install-run` keeps the store in the new system; on any other computer it deletes it.
+If the driver is in the live session, it is installed in the new system too, from the store. If that fails, the installation goes
+on without it and says so. A "Not Now" goes to the new account's settings (the plan's `macWifiAsked`). An unattended
+installation never installs it.
 
 ## `lord.pkg` (lord-server, without root)
 

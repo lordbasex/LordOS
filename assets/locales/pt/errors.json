@@ -1137,5 +1137,10 @@
   "fileshare.networkUnknown": "O compartilhamento de pastas não pode ser ativado aqui: nenhum roteador foi encontrado, então esta rede não poderia ser reconhecida depois.",
   "fileshare.placeShared": "Essa pasta está aberta a outros computadores (Ajustes → Compartilhar). Escolha uma que não esteja compartilhada.",
   "fileshare.networkChanged": "Este computador agora está em outra rede, não na que aparecia. Veja o nome dela e tente de novo.",
-  "termconf.shared": "O arquivo de configuração do Terminal estava em uma pasta aberta a outros computadores (Ajustes → Compartilhar). O Terminal voltou à própria cópia, no lugar padrão."
+  "termconf.shared": "O arquivo de configuração do Terminal estava em uma pasta aberta a outros computadores (Ajustes → Compartilhar). O Terminal voltou à própria cópia, no lugar padrão.",
+  "macwifi.notThisMac": "Este computador não precisa do driver de Wi-Fi da Broadcom",
+  "macwifi.kernel": "Este driver não pode ser compilado para o kernel em uso ({kernel}). Reinicie o computador e tente de novo",
+  "macwifi.space": "Não há espaço livre suficiente no disco: são necessários {mb} MB",
+  "macwifi.needsInternet": "O driver não está neste computador e não foi encontrado no arquivo do Debian. Conecte um cabo de rede, atualize a lista de pacotes na Loja e tente de novo",
+  "macwifi.buildFailed": "Não foi possível compilar o driver para o Linux {kernel}. Tudo o que tinha sido instalado para ele foi removido, e nada mais mudou"
 }

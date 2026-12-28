@@ -207,5 +207,9 @@
   "users.shareLeftovers": "Không gỡ được phần chia sẻ thư mục còn lại của tài khoản {name} trước đây, nên chia sẻ thư mục đang tắt",
   "fileshare.onWifi": "Chia sẻ thư mục đang bật: {name}",
   "fileshare.onWired": "Chia sẻ thư mục đang bật: mạng có dây",
-  "fileshare.onBoth": "Chia sẻ thư mục đang bật: {name}, mạng có dây"
+  "fileshare.onBoth": "Chia sẻ thư mục đang bật: {name}, mạng có dây",
+  "macwifi.planFailed": "Không thể cài trình điều khiển với các gói này: {reason}",
+  "macwifi.ready": "Trình điều khiển Wi-Fi đã được cài và đang dùng",
+  "macwifi.restart": "Trình điều khiển Wi-Fi đã được cài; sẽ được dùng sau khi khởi động lại",
+  "install.macWifiWarning": "Không đưa được trình điều khiển Wi-Fi của Broadcom vào hệ thống mới; bạn có thể cài từ Cửa hàng"
 }

@@ -1274,6 +1274,7 @@ EOF
     if have node; then run "suggest-engine-test (sdk/suggestengine.js)" node tests/suggest_engine_test.mjs
     else skip "suggest-engine-test" "node"; fi
     if have node; then run "driver-kernels-test (sdk/driverkernelsmodel.js: a DKMS driver missing on a kernel)" node tests/driver_kernels_test.mjs; fi
+    if have node; then run "macwifi-model-test (sdk/macwifimodel.js: when Broadcom's driver is offered)" node tests/macwifi_model_test.mjs; fi
     # the LordOS Imager's shared logic (apps/imager/core) and its first-run files checked by the C parser
     if have node; then run "imager-core-test (apps/imager/core)" node tests/imager_core_test.mjs
     else skip "imager-core-test" "node"; fi

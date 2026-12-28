@@ -499,6 +499,8 @@ install -D -m 755 packaging/kernel/zz-lordos-reboot-required "$PKG/etc/kernel/po
 # v4l2loopback's in lordos-studio-camera, linux-apfs-rw's in lordos-disk-formats (docs/PACKAGES.md)
 install -D -m 755 packaging/dkms/dkms-try "$L/dkms-try"
 for d in postinst.d header_postinst.d; do install -D -m 755 packaging/dkms/aa-lordos-dkms "$PKG/etc/kernel/$d/aa-lordos-dkms"; done
+# the Macs that need Broadcom's own Wi-Fi driver: what hw/macwifi.c reads, in lord-server and as root
+install -D -m 644 assets/store/mac-wifi.json "$L/mac-wifi/macs.json"
 # the logs' rotation (server/src/lordlog.h, docs/SYSTEM.md "Log files"); the folders come from migration 007
 install -D -m 644 packaging/logrotate/lordos "$PKG/etc/logrotate.d/lordos"
 install -D -m 644 tools/iso/rootfs/etc/wireplumber/wireplumber.conf.d/lordos-bluez.conf "$PKG/etc/wireplumber/wireplumber.conf.d/lordos-bluez.conf"

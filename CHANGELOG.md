@@ -33,6 +33,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### In development
 
+- **Wi-Fi with Broadcom's own driver, on the computers that need it.** Forty-seven models from 2007 to 2015 with a BCM4321, BCM4322,
+  BCM4331 or BCM4360 card have no Wi-Fi in LordOS as it is installed. LordOS recognises them and asks, once: the driver is closed, its last
+  version is from 2015, and it has two security flaws from 2019 (CVE-2019-9501 and CVE-2019-9502) with no fix that we found. "Not Now"
+  is the default. The Store keeps the card to install it later or remove it.
+  - **Without Internet:** the PC ISO carries the driver and what builds it, about 78 MB, stored and not installed. No other computer
+    gets it, not even stored: the installer deletes it there.
+  - **It never replaces a driver that works:** the exact model and its card must both be in the list.
+  - If it can't be built, everything it brought is removed again. Installing LordOS on the disk takes the driver along.
+  - *Not tried on a real computer of the list yet.* Tests: `build/macwifi-test` (112 models), `tests/macwifi_model_test.mjs`,
+    `tests/mac_wifi_scene`. See docs/PACKAGES.md.
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
   Android has a "Network" row with the same advice.

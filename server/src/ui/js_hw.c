@@ -89,6 +89,7 @@
 #include "../sec/memguard.h"
 #include "../hw/hwscan.h"
 #include "../hw/dkmsinfo.h"
+#include "../hw/macwifi.h"
 #include "../gpu/gpu.h"
 #include "../sysreport/sysreport.h"
 #include "../sysreport/periph.h"
@@ -962,7 +963,14 @@ static JSValue f_hwinfo_driver_kernels(JSContext *c, JSValueConst t, int argc, J
     return json_or_null(c, dkmsinfo_json(hwscan_root()));
 }
 
+/* a Mac whose Wi-Fi needs Broadcom's own driver (hw/macwifi.h, sdk/macwifi.js); the root action checks it by itself */
+static JSValue f_hwinfo_mac_wifi(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    return json_or_null(c, macwifi_json(hwscan_root(), MACWIFI_LIST));
+}
+
 static const JSCFunctionListEntry hwinfo_funcs[] = {
+    JS_CFUNC_DEF("macWifi", 0, f_hwinfo_mac_wifi),
     JS_CFUNC_DEF("scan", 0, f_hwinfo_scan),
     JS_CFUNC_DEF("driverKernels", 0, f_hwinfo_driver_kernels),
 };

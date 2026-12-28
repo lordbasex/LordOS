@@ -1,5 +1,6 @@
 // driver_kernels_test.mjs — when the desktop says that a DKMS driver stops working on a kernel (sdk/driverkernelsmodel.js).
 import assert from 'node:assert';
+import fs from 'node:fs';
 import { driverNotices, kernelNumber, DRIVER_NAMES } from '../../sdk/driverkernelsmodel.js';
 
 const A = '6.12.122+deb13-amd64', B = '7.3.8+deb13-amd64';
@@ -21,4 +22,11 @@ assert.deepEqual(driverNotices(null), []);
 assert.deepEqual(driverNotices({ running: '', kernels: [], drivers: [] }), []);
 assert.equal(kernelNumber(B), '7.3.8');
 assert.equal(Object.keys(DRIVER_NAMES).length, 3);
+// the three drivers of packaging/dkms are told the same way, each with a name in the catalog
+const names = JSON.parse(fs.readFileSync(new URL('../../assets/locales/en/shell.json', import.meta.url)));
+for (const id of ['broadcom-sta', 'v4l2loopback', 'linux-apfs-rw']) {
+  assert.equal(driverNotices(st(A, [A, B], [A], id))[0].when, 'next', `${id}: before the restart`);
+  assert.equal(driverNotices(st(B, [A, B], [A], id))[0].back, A, `${id}: the kernel to go back to`);
+  assert(names[DRIVER_NAMES[id].replace('shell.', '')], `${id} has a name`);
+}
 console.log('driver_kernels_test: ok');

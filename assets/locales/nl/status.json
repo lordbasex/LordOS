@@ -216,5 +216,9 @@
   "users.shareLeftovers": "Iets van mappen delen dat een eerder account {name} achterliet, kon niet worden verwijderd, dus mappen delen staat uit",
   "fileshare.onWifi": "Mappen delen staat aan: {name}",
   "fileshare.onWired": "Mappen delen staat aan: bekabeld netwerk",
-  "fileshare.onBoth": "Mappen delen staat aan: {name}, bekabeld netwerk"
+  "fileshare.onBoth": "Mappen delen staat aan: {name}, bekabeld netwerk",
+  "macwifi.planFailed": "De driver kan niet met deze pakketten worden geïnstalleerd: {reason}",
+  "macwifi.ready": "De wifidriver is geïnstalleerd en in gebruik",
+  "macwifi.restart": "De wifidriver is geïnstalleerd; hij wordt na een herstart gebruikt",
+  "install.macWifiWarning": "De wifidriver van Broadcom kon niet op het nieuwe systeem worden gezet; je kunt hem vanuit de Store installeren"
 }

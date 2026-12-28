@@ -216,5 +216,9 @@
   "users.shareLeftovers": "Egy korábbi {name} fiók mappamegosztásából valamit nem sikerült eltávolítani, ezért a mappamegosztás ki van kapcsolva",
   "fileshare.onWifi": "A mappamegosztás be van kapcsolva: {name}",
   "fileshare.onWired": "A mappamegosztás be van kapcsolva: vezetékes hálózat",
-  "fileshare.onBoth": "A mappamegosztás be van kapcsolva: {name}, vezetékes hálózat"
+  "fileshare.onBoth": "A mappamegosztás be van kapcsolva: {name}, vezetékes hálózat",
+  "macwifi.planFailed": "Az illesztőprogram nem telepíthető ezekkel a csomagokkal: {reason}",
+  "macwifi.ready": "A Wi-Fi-illesztőprogram telepítve van és használatban van",
+  "macwifi.restart": "A Wi-Fi-illesztőprogram telepítve van; újraindítás után lesz használatban",
+  "install.macWifiWarning": "A Broadcom Wi-Fi-illesztőprogramját nem sikerült az új rendszerre tenni; az Áruházból telepítheted"
 }

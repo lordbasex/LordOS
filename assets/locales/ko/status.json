@@ -207,5 +207,9 @@
   "users.shareLeftovers": "이전 계정 {name}이(가) 남긴 폴더 공유 항목을 제거할 수 없어 폴더 공유가 꺼져 있습니다",
   "fileshare.onWifi": "폴더 공유가 켜져 있습니다: {name}",
   "fileshare.onWired": "폴더 공유가 켜져 있습니다: 유선 네트워크",
-  "fileshare.onBoth": "폴더 공유가 켜져 있습니다: {name}, 유선 네트워크"
+  "fileshare.onBoth": "폴더 공유가 켜져 있습니다: {name}, 유선 네트워크",
+  "macwifi.planFailed": "다음 패키지로는 드라이버를 설치할 수 없습니다: {reason}",
+  "macwifi.ready": "Wi-Fi 드라이버가 설치되어 사용 중입니다",
+  "macwifi.restart": "Wi-Fi 드라이버가 설치되었으며 다시 시작한 후 사용됩니다",
+  "install.macWifiWarning": "Broadcom의 Wi-Fi 드라이버를 새 시스템에 넣을 수 없습니다. 스토어에서 설치할 수 있습니다"
 }

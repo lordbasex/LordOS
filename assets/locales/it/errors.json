@@ -1137,5 +1137,10 @@
   "fileshare.networkUnknown": "La condivisione cartelle non si può attivare qui: non è stato trovato alcun router, quindi in seguito questa rete non sarebbe riconoscibile.",
   "fileshare.placeShared": "Quella cartella è aperta ad altri computer (Impostazioni → Condivisione). Scegline una che non sia condivisa.",
   "fileshare.networkChanged": "Questo computer ora è su una rete diversa da quella mostrata. Controlla il nome e riprova.",
-  "termconf.shared": "Il file di configurazione del Terminale era in una cartella aperta ad altri computer (Impostazioni → Condivisione). Il Terminale è tornato alla propria copia, nella posizione predefinita."
+  "termconf.shared": "Il file di configurazione del Terminale era in una cartella aperta ad altri computer (Impostazioni → Condivisione). Il Terminale è tornato alla propria copia, nella posizione predefinita.",
+  "macwifi.notThisMac": "Questo computer non ha bisogno del driver Wi-Fi di Broadcom",
+  "macwifi.kernel": "Questo driver non può essere compilato per il kernel in uso ({kernel}). Riavvia il computer e riprova",
+  "macwifi.space": "Non c’è abbastanza spazio libero sul disco: servono {mb} MB",
+  "macwifi.needsInternet": "Il driver non è su questo computer e non è stato trovato nell’archivio di Debian. Collega un cavo di rete, aggiorna l’elenco dei pacchetti nello Store e riprova",
+  "macwifi.buildFailed": "Impossibile compilare il driver per Linux {kernel}. Tutto ciò che era stato installato per esso è stato rimosso e nient’altro è cambiato"
 }

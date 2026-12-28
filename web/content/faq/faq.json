@@ -1359,6 +1359,19 @@
           }
         },
         {
+          "id": "mac-broadcom-wifi",
+          "q": {
+            "en": "Does Wi-Fi work on Macs with a Broadcom card?",
+            "es": "¿Funciona el Wi-Fi en las Mac con placa Broadcom?",
+            "pt": "O Wi-Fi funciona nos Macs com placa Broadcom?"
+          },
+          "a": {
+            "en": "It depends on the card. Many Broadcom cards work with the drivers and firmware LordOS already includes. In development, not in any release yet: for 47 Mac models from 2007 to 2015 whose card needs Broadcom's own closed driver, the PC ISO will carry it and LordOS will ask before installing it, no Internet needed. That driver's last version is from 2015 and it has two security flaws published in 2019 (CVE-2019-9501 and CVE-2019-9502) with no fix that we found, and the question says so. It hasn't been tried on a real Mac yet.",
+            "es": "Depende de la placa. Muchas placas Broadcom andan con los controladores y el firmware que LordOS ya incluye. En desarrollo, todavía en ninguna versión: para 47 modelos de Mac de 2007 a 2015 cuya placa necesita el controlador cerrado de Broadcom, la ISO para PC lo va a traer y LordOS va a preguntar antes de instalarlo, sin necesidad de Internet. La última versión de ese controlador es de 2015 y tiene dos fallas de seguridad publicadas en 2019 (CVE-2019-9501 y CVE-2019-9502) para las que no encontramos corrección, y la pregunta lo dice. Todavía no se probó en una Mac real.",
+            "pt": "Depende da placa. Muitas placas Broadcom funcionam com os drivers e o firmware que o LordOS já inclui. Em desenvolvimento, ainda em nenhuma versão: para 47 modelos de Mac de 2007 a 2015 cuja placa precisa do driver fechado da Broadcom, a ISO para PC vai trazê-lo e o LordOS vai perguntar antes de instalá-lo, sem precisar de internet. A última versão desse driver é de 2015 e ele tem duas falhas de segurança publicadas em 2019 (CVE-2019-9501 e CVE-2019-9502) para as quais não encontramos correção, e a pergunta diz isso. Ainda não foi testado em um Mac real."
+          }
+        },
+        {
           "id": "bluetooth",
           "q": {
             "en": "Does Bluetooth work?",

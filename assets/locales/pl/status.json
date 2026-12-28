@@ -225,5 +225,9 @@
   "users.shareLeftovers": "Nie udało się usunąć czegoś z udostępniania folderów po wcześniejszym koncie {name}, więc udostępnianie folderów jest wyłączone",
   "fileshare.onWifi": "Udostępnianie folderów jest włączone: {name}",
   "fileshare.onWired": "Udostępnianie folderów jest włączone: sieć przewodowa",
-  "fileshare.onBoth": "Udostępnianie folderów jest włączone: {name}, sieć przewodowa"
+  "fileshare.onBoth": "Udostępnianie folderów jest włączone: {name}, sieć przewodowa",
+  "macwifi.planFailed": "Sterownika nie można zainstalować z tymi pakietami: {reason}",
+  "macwifi.ready": "Sterownik Wi-Fi jest zainstalowany i używany",
+  "macwifi.restart": "Sterownik Wi-Fi jest zainstalowany; będzie używany po ponownym uruchomieniu",
+  "install.macWifiWarning": "Nie udało się umieścić sterownika Wi-Fi firmy Broadcom w nowym systemie; możesz zainstalować go ze Sklepu"
 }

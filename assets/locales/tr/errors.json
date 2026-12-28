@@ -1137,5 +1137,10 @@
   "fileshare.networkUnknown": "Klasör paylaşımı burada açılamaz: yönlendirici bulunamadı, bu yüzden bu ağ sonra tanınamaz.",
   "fileshare.placeShared": "Bu klasör başka bilgisayarlara açık (Ayarlar → Paylaşım). Paylaşılmayan bir klasör seçin.",
   "fileshare.networkChanged": "Bu bilgisayar artık gösterilenden farklı bir ağda. Adına bakıp yeniden deneyin.",
-  "termconf.shared": "Terminal yapılandırma dosyası başka bilgisayarlara açık bir klasördeydi (Ayarlar → Paylaşım). Terminal, varsayılan yerdeki kendi kopyasına döndü."
+  "termconf.shared": "Terminal yapılandırma dosyası başka bilgisayarlara açık bir klasördeydi (Ayarlar → Paylaşım). Terminal, varsayılan yerdeki kendi kopyasına döndü.",
+  "macwifi.notThisMac": "Bu bilgisayarın Broadcom'un Wi-Fi sürücüsüne ihtiyacı yok",
+  "macwifi.kernel": "Bu sürücü kullanılan çekirdek ({kernel}) için derlenemiyor. Bilgisayarı yeniden başlatıp tekrar deneyin",
+  "macwifi.space": "Diskte yeterli boş yer yok: {mb} MB gerekiyor",
+  "macwifi.needsInternet": "Sürücü bu bilgisayarda yok ve Debian arşivinde bulunamadı. Bir ağ kablosu bağlayın, Mağaza'da paket listesini yenileyin ve tekrar deneyin",
+  "macwifi.buildFailed": "Sürücü Linux {kernel} için derlenemedi. Onun için yüklenen her şey kaldırıldı ve başka hiçbir şey değişmedi"
 }

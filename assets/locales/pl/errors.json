@@ -1138,5 +1138,10 @@
   "fileshare.networkUnknown": "Tutaj nie można włączyć udostępniania folderów: nie znaleziono routera, więc później nie dałoby się rozpoznać tej sieci.",
   "fileshare.placeShared": "Ten folder jest otwarty dla innych komputerów (Ustawienia → Udostępnianie). Wybierz taki, który nie jest udostępniony.",
   "fileshare.networkChanged": "Ten komputer jest teraz w innej sieci niż pokazana. Sprawdź jej nazwę i spróbuj ponownie.",
-  "termconf.shared": "Plik konfiguracji Terminala był w folderze otwartym dla innych komputerów (Ustawienia → Udostępnianie). Terminal wrócił do własnej kopii w domyślnym miejscu."
+  "termconf.shared": "Plik konfiguracji Terminala był w folderze otwartym dla innych komputerów (Ustawienia → Udostępnianie). Terminal wrócił do własnej kopii w domyślnym miejscu.",
+  "macwifi.notThisMac": "Ten komputer nie potrzebuje sterownika Wi-Fi firmy Broadcom",
+  "macwifi.kernel": "Tego sterownika nie można zbudować dla używanego jądra ({kernel}). Uruchom komputer ponownie i spróbuj jeszcze raz",
+  "macwifi.space": "Za mało wolnego miejsca na dysku: potrzeba {mb} MB",
+  "macwifi.needsInternet": "Sterownika nie ma na tym komputerze i nie znaleziono go w archiwum Debiana. Podłącz kabel sieciowy, odśwież listę pakietów w Sklepie i spróbuj ponownie",
+  "macwifi.buildFailed": "Nie udało się zbudować sterownika dla Linuksa {kernel}. Wszystko, co dla niego zainstalowano, zostało usunięte i nic więcej się nie zmieniło"
 }

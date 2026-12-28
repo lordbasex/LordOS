@@ -1138,5 +1138,10 @@
   "fileshare.networkUnknown": "Čia aplankų bendrinimo įjungti negalima: nerastas maršruto parinktuvas, todėl vėliau šio tinklo nebūtų galima atpažinti.",
   "fileshare.placeShared": "Šis aplankas atviras kitiems kompiuteriams (Nustatymai → Bendrinimas). Pasirinkite nebendrinamą aplanką.",
   "fileshare.networkChanged": "Šis kompiuteris dabar kitame tinkle, ne rodytame. Patikrinkite pavadinimą ir bandykite dar kartą.",
-  "termconf.shared": "Terminalo konfigūracijos failas buvo aplanke, atvirame kitiems kompiuteriams (Nustatymai → Bendrinimas). Terminalas grįžo prie savo kopijos numatytojoje vietoje."
+  "termconf.shared": "Terminalo konfigūracijos failas buvo aplanke, atvirame kitiems kompiuteriams (Nustatymai → Bendrinimas). Terminalas grįžo prie savo kopijos numatytojoje vietoje.",
+  "macwifi.notThisMac": "Šiam kompiuteriui „Broadcom“ „Wi-Fi“ tvarkyklės nereikia",
+  "macwifi.kernel": "Šios tvarkyklės negalima sukompiliuoti naudojamam branduoliui ({kernel}). Paleisk kompiuterį iš naujo ir bandyk dar kartą",
+  "macwifi.space": "Diske nepakanka laisvos vietos: reikia {mb} MB",
+  "macwifi.needsInternet": "Tvarkyklės šiame kompiuteryje nėra ir jos nepavyko rasti „Debian“ archyve. Prijunk tinklo kabelį, atnaujink paketų sąrašą Parduotuvėje ir bandyk dar kartą",
+  "macwifi.buildFailed": "Nepavyko sukompiliuoti tvarkyklės „Linux“ {kernel}. Viskas, kas jai buvo įdiegta, pašalinta, ir daugiau niekas nepasikeitė"
 }

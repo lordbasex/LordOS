@@ -216,5 +216,9 @@
   "users.shareLeftovers": "Un reste du partage de dossiers laissé par un ancien compte {name} n’a pas pu être supprimé ; le partage de dossiers est donc désactivé",
   "fileshare.onWifi": "Le partage de dossiers est activé : {name}",
   "fileshare.onWired": "Le partage de dossiers est activé : réseau filaire",
-  "fileshare.onBoth": "Le partage de dossiers est activé : {name}, réseau filaire"
+  "fileshare.onBoth": "Le partage de dossiers est activé : {name}, réseau filaire",
+  "macwifi.planFailed": "Le pilote ne peut pas être installé avec ces paquets : {reason}",
+  "macwifi.ready": "Le pilote Wi-Fi est installé et utilisé",
+  "macwifi.restart": "Le pilote Wi-Fi est installé ; il sera utilisé après un redémarrage",
+  "install.macWifiWarning": "Impossible de mettre le pilote Wi-Fi de Broadcom sur le nouveau système ; vous pouvez l’installer depuis la Boutique"
 }

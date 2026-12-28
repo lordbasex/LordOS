@@ -1136,5 +1136,10 @@
   "fileshare.networkUnknown": "无法在此处开启文件夹共享：未找到路由器，因此以后无法识别此网络。",
   "fileshare.placeShared": "该文件夹已向其他电脑开放（设置 → 共享）。请选择一个未共享的文件夹。",
   "fileshare.networkChanged": "这台电脑现在所在的网络与显示的不同。请查看网络名称后重试。",
-  "termconf.shared": "“终端”的配置文件位于已向其他电脑开放的文件夹中（设置 → 共享）。“终端”已改回使用默认位置的自有副本。"
+  "termconf.shared": "“终端”的配置文件位于已向其他电脑开放的文件夹中（设置 → 共享）。“终端”已改回使用默认位置的自有副本。",
+  "macwifi.notThisMac": "这台电脑不需要 Broadcom 的 Wi-Fi 驱动程序",
+  "macwifi.kernel": "无法为正在使用的内核（{kernel}）编译此驱动程序。请重新启动电脑，然后重试",
+  "macwifi.space": "磁盘可用空间不足：需要 {mb} MB",
+  "macwifi.needsInternet": "这台电脑上没有该驱动程序，在 Debian 的软件仓库中也找不到。请连接网线，在商店中刷新软件包列表，然后重试",
+  "macwifi.buildFailed": "无法为 Linux {kernel} 编译驱动程序。为它安装的所有内容都已移除，其他内容没有改变"
 }

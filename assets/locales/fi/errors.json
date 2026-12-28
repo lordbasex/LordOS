@@ -1137,5 +1137,10 @@
   "fileshare.networkUnknown": "Kansioiden jakamista ei voi ottaa käyttöön täällä: reititintä ei löytynyt, joten verkkoa ei voisi myöhemmin tunnistaa.",
   "fileshare.placeShared": "Kansio on avoinna muille tietokoneille (Asetukset → Jakaminen). Valitse kansio, jota ei ole jaettu.",
   "fileshare.networkChanged": "Tietokone on nyt eri verkossa kuin näytetty. Tarkista verkon nimi ja yritä uudelleen.",
-  "termconf.shared": "Päätteen määritystiedosto oli kansiossa, joka on avoinna muille tietokoneille (Asetukset → Jakaminen). Pääte palasi käyttämään omaa kopiotaan oletuspaikassa."
+  "termconf.shared": "Päätteen määritystiedosto oli kansiossa, joka on avoinna muille tietokoneille (Asetukset → Jakaminen). Pääte palasi käyttämään omaa kopiotaan oletuspaikassa.",
+  "macwifi.notThisMac": "Tämä tietokone ei tarvitse Broadcomin Wi-Fi-ajuria",
+  "macwifi.kernel": "Tätä ajuria ei voi kääntää käytössä olevalle ytimelle ({kernel}). Käynnistä tietokone uudelleen ja yritä uudestaan",
+  "macwifi.space": "Levyllä ei ole tarpeeksi vapaata tilaa: tarvitaan {mb} Mt",
+  "macwifi.needsInternet": "Ajuri ei ole tällä tietokoneella eikä sitä löytynyt Debianin arkistosta. Liitä verkkokaapeli, päivitä Kaupan pakettiluettelo ja yritä uudestaan",
+  "macwifi.buildFailed": "Ajuria ei voitu kääntää Linux {kernel} -versiolle. Kaikki sitä varten asennettu poistettiin, eikä mikään muu muuttunut"
 }

@@ -1137,5 +1137,10 @@
   "fileshare.networkUnknown": "Mappen delen kan hier niet aan: er is geen router gevonden, dus dit netwerk is later niet te herkennen.",
   "fileshare.placeShared": "Die map staat open voor andere computers (Instellingen → Delen). Kies er een die niet wordt gedeeld.",
   "fileshare.networkChanged": "Deze computer zit nu op een ander netwerk dan het getoonde. Kijk naar de naam en probeer het opnieuw.",
-  "termconf.shared": "Het configuratiebestand van de Terminal stond in een map die open is voor andere computers (Instellingen → Delen). De Terminal gebruikt weer zijn eigen kopie, op de standaardplek."
+  "termconf.shared": "Het configuratiebestand van de Terminal stond in een map die open is voor andere computers (Instellingen → Delen). De Terminal gebruikt weer zijn eigen kopie, op de standaardplek.",
+  "macwifi.notThisMac": "Deze computer heeft de wifidriver van Broadcom niet nodig",
+  "macwifi.kernel": "Deze driver kan niet worden gebouwd voor de kernel die in gebruik is ({kernel}). Start de computer opnieuw en probeer het nog eens",
+  "macwifi.space": "Er is niet genoeg vrije ruimte op de schijf: er is {mb} MB nodig",
+  "macwifi.needsInternet": "De driver staat niet op deze computer en is niet gevonden in het archief van Debian. Sluit een netwerkkabel aan, vernieuw de pakketlijst in de Store en probeer het opnieuw",
+  "macwifi.buildFailed": "De driver kon niet worden gebouwd voor Linux {kernel}. Alles wat ervoor was geïnstalleerd, is verwijderd en verder is er niets veranderd"
 }

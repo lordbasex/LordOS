@@ -1,6 +1,10 @@
 {
   "shell.drivers.nextTitle": [["No va a andar", "No funcionará"]],
   "shell.drivers.nowhere": [["Va a volver a andar", "Volverá a funcionar"]],
+  "shell.macwifi.what": [["La placa", "La tarjeta"]],
+  "shell.macwifi.flaws": [["dos fallas de seguridad publicadas", "dos fallos de seguridad publicados"], ["podría usarlas", "podría usarlos"]],
+  "shell.macwifi.workDetail": [["No la apagues", "No lo apagues"]],
+  "shell.macwifi.removeDetail": [["va a dejar", "dejará"]],
   "prefs.display.turnedOff": [["la apagaste tú", "la has apagado tú"]],
   "settings.sharing.fs.passwordHint": [["piden las otros", "piden los otros"]],
   "errors.fileshare.passwordFailed": [["ponela", "ponla"]],

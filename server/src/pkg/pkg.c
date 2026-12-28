@@ -9,6 +9,7 @@
  *   pkg-upgrade [--allow-remove]
  *   pkg-install-file <path.deb in the user's folder> [--allow-remove]
  *   pkg-foreign-arch i386           (0.8.8.9) dpkg --add-architecture i386, on amd64 only
+ *   mac-wifi-driver install         (0.8.10.6) Broadcom's Wi-Fi driver, only on a Mac that needs it (hw/macwifi.h)
  *
  * Install = resolve (resolve.c), download the .debs (http.c, as nobody) to /var/cache/lordos/pkg,
  * verify their SHA-256 against the signed index and only then hand the files to dpkg (the only
@@ -17,6 +18,7 @@
  * <version> <bytes>" before starting; the rest of the LOGs are text to display. */
 #include "pkg.h"
 #include "browserprefs.h"
+#include "../hw/macwifi.h"
 #include "../sec/json.h"
 #include "crypto.h"
 #include "deb.h"
@@ -45,7 +47,9 @@
 #include <sys/file.h>
 #include <sys/fsuid.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <sys/syscall.h>
+#include <sys/utsname.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -1038,19 +1042,24 @@ static void browser_defaults(const char *name) {
     else if (r < 0) fprintf(stderr, "pkg: %s: initial preferences in %s left as they are\n", name, browser_prefs_dir(name));
 }
 
+/* Set by an action that goes on after the packages (mac-wifi-driver) and gives the answer itself: apply_plan then says
+ * neither OK nor ERR, only its LOG lines. Actions run one per process (A_FORK). */
+static int plan_quiet;
+#define PLAN_ERR(...) do { if (plan_quiet) admin_log(__VA_ARGS__); else admin_err(__VA_ARGS__); } while (0)
+
 /* Downloads, verifies and installs the plan's contents; extra: local .deb to add at the end (or NULL),
  * extra_name: its package name. */
 static int apply_plan(const Idx *x, const Status *st, const Plan *p, int purge, const char *extra_deb, const char *extra_name) {
     int ninst = 0, nrem = 0;
     for (int i = 0; i < p->n; i++) { if (p->items[i].rec >= 0) ninst++; else if (p->items[i].action == PA_REMOVE) nrem++; }
-    if (!ninst && !nrem && !extra_deb) { admin_ok("pkg.nothingToDo", NULL); return 0; }
-    if (mkdirs(PKG_CACHE, 0755)) { admin_err("pkg.prepareFailed", "path", PKG_CACHE, NULL); return -1; }
+    if (!ninst && !nrem && !extra_deb) { if (!plan_quiet) admin_ok("pkg.nothingToDo", NULL); return 0; }
+    if (mkdirs(PKG_CACHE, 0755)) { PLAN_ERR("pkg.prepareFailed", "path", PKG_CACHE, NULL); return -1; }
 
     /* download */
     char (*files)[PATH_MAX] = calloc((size_t)(p->n ? p->n : 1), PATH_MAX);
     FetchItem *fi = calloc((size_t)(ninst ? ninst : 1), sizeof *fi);
     int *fitem = calloc((size_t)(ninst ? ninst : 1), sizeof *fitem);
-    if (!files || !fi || !fitem) { admin_err("sys.outOfMemory", NULL); return -1; }
+    if (!files || !fi || !fitem) { PLAN_ERR("sys.outOfMemory", NULL); return -1; }
     int nf = 0;
     uint64_t total = 0;
     for (int i = 0; i < p->n; i++) {
@@ -1074,7 +1083,7 @@ static int apply_plan(const Idx *x, const Status *st, const Plan *p, int purge, 
         for (int k = 0; k < nf; k++) {
             const IdxPkg *pk = &x->pkg[p->items[fitem[k]].rec];
             if (fi[k].status != 200 || fi[k].size != pk->size || memcmp(fi[k].sha256, pk->sha256, 32)) {
-                admin_err("pkg.downloadFailed", "name", idx_s(x, pk->name), "reason", fi[k].status == 200 ? "pkg.hashMismatchIndex" : fi[k].err, NULL);
+                PLAN_ERR("pkg.downloadFailed", "name", idx_s(x, pk->name), "reason", fi[k].status == 200 ? "pkg.hashMismatchIndex" : fi[k].err, NULL);
                 unlink(fi[k].dest);
                 free(files); free(fi); free(fitem);
                 return -1;
@@ -1085,7 +1094,7 @@ static int apply_plan(const Idx *x, const Status *st, const Plan *p, int purge, 
     free(fitem);
 
     int lk = lock_dpkg();
-    if (lk < 0) { admin_err(lk == -2 ? "pkg.dpkgBusy" : "pkg.dpkgLockFailed", NULL); free(files); return -1; }
+    if (lk < 0) { PLAN_ERR(lk == -2 ? "pkg.dpkgBusy" : "pkg.dpkgLockFailed", NULL); free(files); return -1; }
     dpkg_pending();
     DpkgProgress pr = { 0, 0, 0, ninst + (extra_deb ? 1 : 0) };
     int rc = 0;
@@ -1152,7 +1161,7 @@ static int apply_plan(const Idx *x, const Status *st, const Plan *p, int purge, 
     close(lk);
     pkg_sources_handover("");           /* a vendor package that now has its own source: LordOS's bootstrap one goes */
     if (rc) {
-        admin_err("pkg.dpkgFailed", "code", lerr_int(rc), NULL);
+        PLAN_ERR("pkg.dpkgFailed", "code", lerr_int(rc), NULL);
         free(files);
         return -1;
     }
@@ -1173,7 +1182,7 @@ static int apply_plan(const Idx *x, const Status *st, const Plan *p, int purge, 
     }
     admin_event("pkg changed");
     if (extra_deb) ni++;
-    admin_ok("pkg.done", "installed", lerr_int(ni), "upgraded", lerr_int(nu), "removed", lerr_int(nr), NULL);
+    if (!plan_quiet) admin_ok("pkg.done", "installed", lerr_int(ni), "upgraded", lerr_int(nu), "removed", lerr_int(nr), NULL);
     return 0;
 }
 
@@ -1310,6 +1319,202 @@ void pkg_act_upgrade(const AdminReq *r, const char *arg, size_t len) {
     if (parse_names(arg, len, names, 0, &n, &flags)) return;
     PlanOpts o = { .upgrade_all = 1, .allow_remove = (flags & 2) != 0 };
     run_plan_action(NULL, 0, NULL, 0, &o, 0);
+}
+
+/* ---- Broadcom's Wi-Fi driver on a Mac (0.8.10.6) ---- */
+
+#define MACWIFI_NEED_MB 700             /* measured: 274 MB in the end; before that, 81 MB of copied packages, the build and a second initramfs */
+
+/* The index of the packages the ISO brought (MACWIFI_STORE, tools/iso/mac-wifi-store.sh), in a new folder of root's under
+ * /run. Its Packages file has each one's SHA-256; apply_plan checks the files against it. 0 ok. */
+static int macwifi_store_open(Idx *x, char *dir, size_t n) {
+    size_t len = 0;
+    struct stat st;
+    if (lstat(MACWIFI_STORE, &st) || !S_ISDIR(st.st_mode) || st.st_uid || (st.st_mode & 022)) return -1;
+    if (lstat(MACWIFI_STORE "/Packages", &st) || !S_ISREG(st.st_mode) || st.st_uid || (st.st_mode & 022)) return -1;
+    char *text = (char *)read_file(MACWIFI_STORE "/Packages", &len, 1 << 20);
+    if (!text) return -1;
+    snprintf(dir, n, "/run/lordos-macwifi.XXXXXX");
+    int r = -1;
+    if (mkdtemp(dir)) {
+        char err[200];
+        IdxBuilder *b = idxb_new();
+        int src = b ? idxb_source(b, "file://" MACWIFI_STORE, "store", "main", "trixie", "Debian", "Debian", 0, 0, 500) : -1;
+        if (src >= 0 && idxb_packages(b, src, text, len, pkg_native_arch()) >= 0 && !idxb_write(b, dir, pkg_native_arch(), err, sizeof err))
+            r = idx_open(x, dir);
+        if (b) idxb_free(b);
+        if (r) { char f[80]; snprintf(f, sizeof f, "%.60s/index.bin", dir); unlink(f); rmdir(dir); }
+    }
+    free(text);
+    return r;
+}
+
+/* One of the store's files into the engine's cache under the name apply_plan looks for, with its hash checked (and again there). */
+static int macwifi_store_copy(const Idx *x, long rec) {
+    const char *name = strrchr(idx_s(x, x->pkg[rec].filename), '/');
+    name = name ? name + 1 : idx_s(x, x->pkg[rec].filename);
+    if (!*name || *name == '.') return -1;
+    char from[PATH_MAX], to[PATH_MAX];
+    snprintf(from, sizeof from, MACWIFI_STORE "/%s", name);
+    deb_cache_name(x, rec, to, sizeof to);
+    int in = open(from, O_RDONLY | O_CLOEXEC | O_NOFOLLOW), out = -1, ok = 0;
+    unlink(to);
+    if (in >= 0 && (out = open(to, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0644)) >= 0) {
+        static uint8_t buf[65536];
+        ssize_t r;
+        ok = 1;
+        while (ok && (r = read(in, buf, sizeof buf)) > 0) ok = write(out, buf, (size_t)r) == r;
+        if (r < 0) ok = 0;
+        if (close(out)) ok = 0;
+    }
+    if (in >= 0) close(in);
+    if (ok && !file_sha_ok(to, x->pkg[rec].sha256, x->pkg[rec].size)) ok = 0;        /* a damaged file: Debian's archive instead */
+    if (!ok) unlink(to);
+    return ok ? 0 : -1;
+}
+
+/* does dpkg know this package, installed or half installed? */
+static int in_dpkg(const char *name) {
+    char p[256];
+    snprintf(p, sizeof p, "/var/lib/dpkg/info/%.140s.list", name);
+    if (!access(p, F_OK)) return 1;
+    snprintf(p, sizeof p, "/var/lib/dpkg/info/%.140s:%s.list", name, pkg_native_arch());
+    return !access(p, F_OK);
+}
+
+static int macwifi_built(const char *kernel) {
+    glob_t g;
+    char p[256];
+    snprintf(p, sizeof p, "/lib/modules/%.100s/updates/dkms/wl.ko*", kernel);
+    int n = glob(p, GLOB_NOSORT, NULL, &g) ? 0 : (int)g.gl_pathc;
+    globfree(&g);
+    return n > 0;
+}
+
+/* The driver takes the card now. The free drivers of these chips hold it first, so they are unloaded; when the card was
+ * already used by one of them, the driver may only work after a restart. 1 it works, 0 it needs a restart. */
+static int macwifi_load(const MacWifi *m) {
+    static const char *const others[] = { "b43", "b43legacy", "brcmsmac", "bcma", "ssb" };
+    for (size_t i = 0; i < sizeof others / sizeof *others; i++) {
+        char p[64];
+        snprintf(p, sizeof p, "/sys/module/%s", others[i]);
+        const char *const a[] = { "/usr/sbin/modprobe", "-r", others[i], NULL };
+        if (!access(p, F_OK)) admin_run_quiet(a);
+    }
+    const char *const a[] = { "/usr/sbin/modprobe", "wl", NULL };
+    if (admin_run_quiet(a)) return 0;
+    char drv[64];
+    for (int i = 0; i < 20; i++) {
+        macwifi_bound("", m, drv, sizeof drv);
+        if (!strcmp(drv, "wl")) return 1;
+        usleep(150 * 1000);
+    }
+    return 0;
+}
+
+/* mac-wifi-driver install: Debian's broadcom-sta-dkms, the running kernel's headers and linux-headers-amd64 (the headers of
+ * the kernels to come), and what they depend on; no other word is taken and nothing else can be asked for. Only on a Mac
+ * of the list, read here again from the real /sys (hw/macwifi.h). From the packages the ISO brought when they are for this
+ * kernel, or from Debian's repository. It never removes a package. When the driver doesn't build, what this installed is
+ * taken out again, so nothing is left half done and the other drivers come back. Taking it away later is pkg-remove's
+ * (with --purge: its blacklist is a configuration file). */
+void pkg_act_mac_wifi(const AdminReq *r, const char *arg, size_t len) {
+    (void)r;
+    if (len != 7 || memcmp(arg, "install", 7)) { admin_err("admin.invalidArgument", NULL); return; }
+    MacWifi m;
+    struct stat ls;
+    if (lstat(MACWIFI_LIST, &ls) || !S_ISREG(ls.st_mode) || ls.st_uid || (ls.st_mode & 022) || !macwifi_match("", MACWIFI_LIST, &m)) {
+        admin_err("macwifi.notThisMac", NULL);
+        return;
+    }
+    struct utsname u;
+    char hdr[129];
+    if (uname(&u) || snprintf(hdr, sizeof hdr, "linux-headers-%s", u.release) >= (int)sizeof hdr || !deb_valid_name(hdr, strlen(hdr))) {
+        admin_err("macwifi.kernel", "kernel", "?", NULL);
+        return;
+    }
+    if (!macwifi_built(u.release)) {
+        struct statvfs v;
+        if (!statvfs("/usr", &v) && (uint64_t)v.f_bavail * v.f_frsize < (uint64_t)MACWIFI_NEED_MB << 20) { admin_err("macwifi.space", "mb", lerr_int(MACWIFI_NEED_MB), NULL); return; }
+        int lk = lock_pkg();
+        if (lk == -2) { admin_err("pkg.busy", NULL); return; }
+        if (lk < 0 || mkdirs(PKG_CACHE, 0755)) { admin_err("pkg.prepareFailed", "path", PKG_DIR, NULL); if (lk >= 0) close(lk); return; }
+        const char *const names[] = { MACWIFI_PKG, hdr, "linux-headers-amd64" };
+        AutoList al;
+        auto_load(&al);
+        PlanOpts o = { .autos = al.v, .nautos = al.n };
+        Status st;
+        Idx x;
+        Plan p;
+        char dir[64] = "";
+        int have = 0;
+        memset(&p, 0, sizeof p);
+        if (status_load(&st, DPKG_STATUS, pkg_native_arch())) { admin_err("pkg.dpkgStatusUnreadable", NULL); auto_free(&al); close(lk); return; }
+        if (!macwifi_store_open(&x, dir, sizeof dir)) {
+            plan_make(&x, &st, names, 3, NULL, 0, &o, &p);
+            have = p.ok && p.n > 0;
+            for (int i = 0; have && i < p.n; i++)
+                if (p.items[i].action == PA_REMOVE || (p.items[i].rec >= 0 && macwifi_store_copy(&x, p.items[i].rec))) have = 0;
+            if (!have) {
+                for (int i = 0; i < p.n; i++) if (p.items[i].rec >= 0) { char f[PATH_MAX]; deb_cache_name(&x, p.items[i].rec, f, sizeof f); unlink(f); }
+                plan_free(&p);
+                idx_close(&x);
+            }
+        }
+        if (!have) {
+            if (idx_open(&x, PKG_DIR)) admin_err("macwifi.needsInternet", NULL);
+            else {
+                plan_make(&x, &st, names, 3, NULL, 0, &o, &p);
+                have = p.ok;
+                for (int i = 0; have && i < p.n; i++) if (p.items[i].action == PA_REMOVE) have = 0;
+                if (!have) { admin_log("macwifi.planFailed", "reason", p.ok ? "pkg.conflict" : p.err, NULL); admin_err("macwifi.needsInternet", NULL); plan_free(&p); idx_close(&x); }
+            }
+        }
+        int bad = 0, unbuilt = 0;
+        if (have) {
+            say_plan(&p, &x);
+            admin_say("LOG", "plan total %llu %lld", (unsigned long long)p.download, (long long)p.isize_delta);   /* i18n-ok: protocol line parsed by the desktop */
+            char mark[256];                                     /* a build that failed before (dkms-try) is tried again */
+            snprintf(mark, sizeof mark, "/var/lib/lordos/dkms/broadcom-sta--%.120s", u.release);
+            unlink(mark);
+            plan_quiet = 1;
+            bad = p.n && apply_plan(&x, &st, &p, 0, NULL, NULL);
+            plan_quiet = 0;
+            unbuilt = !macwifi_built(u.release);
+            if (bad || unbuilt) {
+                /* everything this put in goes out again, configuration included (the blacklist of the other drivers) */
+                const char **argv = calloc((size_t)p.n + 4, sizeof *argv);
+                int a = 0, dl = lock_dpkg();
+                if (argv && dl >= 0) {
+                    argv[a++] = "/usr/bin/dpkg";
+                    argv[a++] = "--purge";
+                    int k = a;
+                    for (int i = 0; i < p.n; i++) {
+                        char f[PATH_MAX];
+                        if (p.items[i].rec >= 0) { deb_cache_name(&x, p.items[i].rec, f, sizeof f); unlink(f); }
+                        if (p.items[i].action == PA_INSTALL && in_dpkg(p.items[i].name)) argv[a++] = p.items[i].name;
+                        p.items[i].action = PA_REMOVE;                          /* and out of the list of dependencies */
+                    }
+                    DpkgProgress rp = { 0, 0, 0, a - k };
+                    if (a > k) run_dpkg(argv, &rp);
+                    auto_update(&p);
+                }
+                if (dl >= 0) close(dl);
+                free(argv);
+                admin_event("pkg changed");
+            }
+            plan_free(&p);
+            idx_close(&x);
+        }
+        if (dir[0]) { char f[80]; snprintf(f, sizeof f, "%.60s/index.bin", dir); unlink(f); rmdir(dir); }
+        status_free(&st);
+        auto_free(&al);
+        close(lk);
+        if (!have) return;
+        if (bad || unbuilt) { admin_err("macwifi.buildFailed", "kernel", u.release, NULL); return; }
+    }
+    if (macwifi_load(&m)) admin_ok("macwifi.ready", NULL);
+    else admin_ok("macwifi.restart", NULL);
 }
 
 /* ---- i386 multiarch (0.8.8.9) ---- */

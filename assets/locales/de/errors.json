@@ -1137,5 +1137,10 @@
   "fileshare.networkUnknown": "Die Ordnerfreigabe lässt sich hier nicht einschalten: Es wurde kein Router gefunden, daher ließe sich dieses Netzwerk später nicht wiedererkennen.",
   "fileshare.placeShared": "Dieser Ordner ist für andere Computer geöffnet (Einstellungen → Freigaben). Wähle einen, der nicht freigegeben ist.",
   "fileshare.networkChanged": "Dieser Computer ist jetzt in einem anderen Netzwerk als dem angezeigten. Sieh dir den Namen an und versuche es noch einmal.",
-  "termconf.shared": "Die Konfigurationsdatei des Terminals lag in einem Ordner, der für andere Computer geöffnet ist (Einstellungen → Freigaben). Das Terminal verwendet wieder seine eigene Kopie am Standardort."
+  "termconf.shared": "Die Konfigurationsdatei des Terminals lag in einem Ordner, der für andere Computer geöffnet ist (Einstellungen → Freigaben). Das Terminal verwendet wieder seine eigene Kopie am Standardort.",
+  "macwifi.notThisMac": "Dieser Computer braucht den WLAN-Treiber von Broadcom nicht",
+  "macwifi.kernel": "Dieser Treiber kann für den laufenden Kernel ({kernel}) nicht gebaut werden. Starte den Computer neu und versuche es noch einmal",
+  "macwifi.space": "Auf dem Laufwerk ist nicht genug Platz frei: {mb} MB werden benötigt",
+  "macwifi.needsInternet": "Der Treiber ist nicht auf diesem Computer und wurde im Debian-Archiv nicht gefunden. Schließe ein Netzwerkkabel an, aktualisiere die Paketliste im Store und versuche es noch einmal",
+  "macwifi.buildFailed": "Der Treiber konnte für Linux {kernel} nicht gebaut werden. Alles, was dafür installiert wurde, ist wieder entfernt, und sonst hat sich nichts geändert"
 }

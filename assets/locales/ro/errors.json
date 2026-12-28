@@ -1138,5 +1138,10 @@
   "fileshare.networkUnknown": "Partajarea dosarelor nu poate fi activată aici: nu s-a găsit niciun router, deci rețeaua nu ar putea fi recunoscută ulterior.",
   "fileshare.placeShared": "Acel dosar este deschis altor computere (Setări → Partajare). Alegeți unul care nu este partajat.",
   "fileshare.networkChanged": "Acest computer este acum în altă rețea decât cea afișată. Verificați-i numele și încercați din nou.",
-  "termconf.shared": "Fișierul de configurație al Terminalului era într-un dosar deschis altor computere (Setări → Partajare). Terminalul a revenit la propria copie, în locul implicit."
+  "termconf.shared": "Fișierul de configurație al Terminalului era într-un dosar deschis altor computere (Setări → Partajare). Terminalul a revenit la propria copie, în locul implicit.",
+  "macwifi.notThisMac": "Acest computer nu are nevoie de driverul Wi-Fi Broadcom",
+  "macwifi.kernel": "Driverul nu poate fi compilat pentru nucleul în uz ({kernel}). Repornește computerul și încearcă din nou",
+  "macwifi.space": "Nu este destul spațiu liber pe disc: sunt necesari {mb} MB",
+  "macwifi.needsInternet": "Driverul nu este pe acest computer și nu a fost găsit în arhiva Debian. Conectează un cablu de rețea, reîmprospătează lista de pachete din Magazin și încearcă din nou",
+  "macwifi.buildFailed": "Driverul nu a putut fi compilat pentru Linux {kernel}. Tot ce fusese instalat pentru el a fost eliminat și nimic altceva nu s-a schimbat"
 }

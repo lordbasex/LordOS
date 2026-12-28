@@ -207,5 +207,9 @@
   "users.shareLeftovers": "無法移除先前的帳號 {name} 留下的部分資料夾共享內容，因此資料夾共享已關閉",
   "fileshare.onWifi": "資料夾共享已開啟：{name}",
   "fileshare.onWired": "資料夾共享已開啟：有線網路",
-  "fileshare.onBoth": "資料夾共享已開啟：{name}、有線網路"
+  "fileshare.onBoth": "資料夾共享已開啟：{name}、有線網路",
+  "macwifi.planFailed": "無法用這些套件安裝驅動程式：{reason}",
+  "macwifi.ready": "Wi-Fi 驅動程式已安裝並正在使用",
+  "macwifi.restart": "Wi-Fi 驅動程式已安裝；重新啟動後開始使用",
+  "install.macWifiWarning": "無法把 Broadcom 的 Wi-Fi 驅動程式放入新系統；你可以從商店安裝"
 }
