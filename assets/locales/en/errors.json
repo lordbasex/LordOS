@@ -35,6 +35,7 @@
   "backup.alreadyRunning": "A backup is already running",
   "backup.badConfig": "Invalid backup settings",
   "backup.badDest": "Invalid destination",
+  "backup.allExcluded": "Everything this destination should copy is excluded, so there is nothing to copy",
   "backup.badExclusion": "Invalid exclusion",
   "backup.badId": "Invalid backup",
   "backup.badPassphrase": "Invalid passphrase",

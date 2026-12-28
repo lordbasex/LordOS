@@ -37,6 +37,15 @@ const quiet = () => { const s = B.status(); return !s.now.length && s.jobs.every
   ok(c0 && c0.jobs.length === 1 && c0.jobs[0].id === '00000000' && c0.jobs[0].dests.length === 0, 'the settings are known from the start');
   await wait(() => last, 'the first event');
   ok(last && last.jobs.length === 1 && last.last.ok === 1 && last.last.when === 0, 'an event says so, and nothing has failed yet');
+  ok(last.state === 'idle' && last.dest === '' && last.destAvailable === false && last.jobs[0].dests.length === 0, 'without a destination: ' + last.state);
+  // the fixture that the menu bar item and the window are built from says the same of a LordOS with nothing set up
+  const N = @NEW@;
+  const flat = (o, at, out) => { for (const [k, v] of Object.entries(o)) { if (v && typeof v === 'object') { out[at + k] = Array.isArray(v) ? 'list' : 'object'; flat(v, at + k + '.', out); } else out[at + k] = v; } return out; };
+  for (const [what, real, want] of [['status', last, N.status], ['config', c0, N.config]]) {
+    const a = flat(real, '', {}), b = flat(want, '', {}), own = ['reads', 'battery', 'checking'];
+    const odd = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !own.includes(k) && a[k] !== b[k]).map((k) => k + ': ' + JSON.stringify(a[k]) + ', not ' + JSON.stringify(b[k]));
+    ok(!odd.length, 'the fixture\'s "new", ' + what + ': ' + odd.join('; '));
+  }
 
   // two jobs, a source that is another disk, and marks
   ok(B.configure({ ...c0, jobs: [
@@ -68,6 +77,27 @@ const quiet = () => { const s = B.status(); return !s.now.length && s.jobs.every
   for (const o of [{ job: 'ffffffff' }, { dest: A1.id }, { all: true }, { job: 5 }, { job: J.id + '\0' }]) refused(() => B.restore(id, 'Documents', o), 'backup.noSuchJob', 'restore, ' + JSON.stringify(o));
   for (const [what, fn] of Object.entries({ list: () => B.list({ all: true }), remove: () => B.remove(id, { all: true }), create: () => B.unlock('a passphrase', true, { all: true }) })) refused(fn, 'backup.noSuchJob', what + ' of all');
   ok(quiet() && !B.status().jobs.some((j) => j.dests.some((d) => d.state === 'paused')) && B.list({ job: P.id }).length === 1, 'and nothing was done');
+
+  // a refused source takes the marks under it with it: that destination copies nothing, and the settings can still be saved
+  let m = conf();
+  ok(B.configure({ ...m, jobs: [m.jobs[0], { ...m.jobs[1], sources: ['Pictures', 'Lost'], dests: [...m.jobs[1].dests, dest('DiskA', { include: ['Lost/x'] })] }] }) === true, 'a mark under a source that isn\'t there');
+  await wait(settled, 'the answer');
+  m = conf();
+  const E = m.jobs[1].dests[2];
+  ok(E && JSON.stringify(E.include) === '[]' && JSON.stringify(m.jobs[1].sources) === '["Pictures"]', 'an empty include is left: ' + JSON.stringify(m.jobs[1]));
+  B.runNow({ job: P.id, dest: E.id });
+  await wait(() => st(P.id, E.id).last.error, 'it is told');
+  ok(st(P.id, E.id).last.error === 'backup.sourceMissing' && st(P.id, E.id).state === 'failed' && !B.list({ job: P.id, dest: E.id })?.length, 'nothing is copied there: ' + st(P.id, E.id).last.error);
+  ok(B.configure({ ...m, jobs: [m.jobs[0], { ...m.jobs[1], name: 'My photos' }] }) === true && conf().jobs[1].name === 'My photos' && JSON.stringify(conf().jobs[1].dests[2].include) === '[]', 'the job can be renamed, and it is still empty');
+  m = conf();
+  refused(() => B.configure({ ...m, jobs: [m.jobs[0], { ...m.jobs[1], dests: [...m.jobs[1].dests, dest('DiskC/new', { include: [] })] }] }), 'backup.badConfig', 'a new one like that');
+  // everything of it excluded isn't "it isn't there"
+  ok(B.configure({ ...m, jobs: [m.jobs[0], { ...m.jobs[1], name: 'Photos', exclude: ['Pictures'], dests: m.jobs[1].dests.slice(0, 2) }] }) === true, 'and it goes');
+  B.runNow({ job: P.id, dest: P2.id });
+  await wait(() => st(P.id, P2.id).last.error, 'excluded');
+  ok(st(P.id, P2.id).last.error === 'backup.allExcluded', 'everything excluded: ' + st(P.id, P2.id).last.error);
+  m = conf();
+  B.configure({ ...m, jobs: [m.jobs[0], { ...m.jobs[1], exclude: [] }] });
 
   // of one destination
   ok(B.path(id, { job: P.id, dest: P1.id }).includes('/DiskB/LordOS-Backups/') && B.path(id, { job: P.id, dest: P1.id }).includes('~' + P.id + '/'), 'path: ' + B.path(id, { job: P.id, dest: P1.id }));
@@ -137,9 +167,11 @@ for rel, data in {"Documents/a.txt": b"one\n", "Documents/b.txt": b"two\n", "Pic
         f.write(data)
 with open(os.path.join(HOME, ".config/lordos/settings.json"), "w") as f:
     json.dump({"language": "en", "languages": ["en"], "welcomeShown": True, "firstStartDone": True, "schema": 1}, f)
+with open(os.path.join(SERVER, "tests/fixtures/backup-status-jobs.json")) as f:
+    NEW = json.load(f)["new"]
 THEME = os.path.join(D, "theme.js")
 with open(THEME, "w") as f:
-    f.write(DRIVER.replace("@HOME@", HOME))
+    f.write(DRIVER.replace("@HOME@", HOME).replace("@NEW@", json.dumps(NEW)))
 
 env = {"PATH": "/usr/bin:/bin", "HOME": HOME, "XDG_RUNTIME_DIR": RUN, "LANG": "C.UTF-8", "LORD_GPU": "0", "LORD_BACKUP_NOPRIO": "1"}
 # the paths are sh's positional parameters, never part of its text; then this account again, in a nested namespace

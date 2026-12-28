@@ -38,7 +38,7 @@ export function wireCheck(c) {
       if (typeof d.path !== 'string' || d.path[0] !== '/' || !relOk(d.path.slice(1))) no('badDest');
       if (!['hourly', 'daily', 'weekly', 'manual'].includes(d.interval) || !('at' in d) || (d.at !== null && (!['daily', 'weekly'].includes(d.interval) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.at)))) no('badSchedule');
       if (d.include === null) continue;
-      if (!Array.isArray(d.include) || !d.include.length) no('badConfig');
+      if (!Array.isArray(d.include) || (!d.include.length && !d.id)) no('badConfig');
       if (d.include.length > 256) no('tooManyJobs');
       if (!d.include.every((m) => relOk(m) && src.some((s) => inside(m, s)))) no('badPath');
     }

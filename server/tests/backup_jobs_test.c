@@ -23,7 +23,7 @@ static int fails, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { if (++fails < 60) { fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } } while (0)
 
 /* the job's exclusions and LordOS's own (backup.c default_excl) fit in a run */
-_Static_assert(BKJ_EXCLUDES + 8 <= BK_MAX_EXCL, "a job's exclusions fit in the engine");
+_Static_assert(BKJ_EXCLUDES == 56 && BKJ_EXCLUDES < BK_MAX_EXCL, "a job's exclusions fit in the engine");
 _Static_assert(sizeof BKJ_FIRST == BKJ_ID, "the first job's id is one");
 
 static uint64_t seed = 0x316;
@@ -41,7 +41,7 @@ static char *fmt(const char *f, ...) {
 
 /* ================= an older LordOS: v0.8.10.4-beta's server/src/backup/backup.c, as it is ================= */
 
-typedef struct { char dest[PATH_MAX]; int interval, battery_pause, encrypt, nexcl; char excl[BK_MAX_EXCL][256]; } Config;
+typedef struct { char dest[PATH_MAX]; int interval, battery_pause, encrypt, nexcl; char excl[64][256]; } Config;     /* (BK_MAX_EXCL was 64 there) */
 
 static int parse_config(const char *text, size_t len, Config *c, char *err, size_t en) {       /* its strict == 0: the file */
     JDoc d;
@@ -71,7 +71,7 @@ static int parse_config(const char *text, size_t len, Config *c, char *err, size
     if (ex && ex->type == J_ARR) {
         for (const JVal *e = ex->kid; e; e = e->next) {
             if (e->type != J_STR || !e->len || e->len > 255 || !bk_rel_valid(e->str)) { lerr_set(err, en, "backup.badExclusion", NULL); r = -1; goto out; }
-            if (c->nexcl >= BK_MAX_EXCL - 8) { lerr_set(err, en, "backup.tooManyExclusions", NULL); r = -1; goto out; }
+            if (c->nexcl >= 64 - 8) { lerr_set(err, en, "backup.tooManyExclusions", NULL); r = -1; goto out; }
             snprintf(c->excl[c->nexcl++], sizeof c->excl[0], "%s", e->str);
         }
     }
@@ -402,7 +402,14 @@ static void wire(void) {
     static const struct { const char *was, *to, *code; } soft[] = { { "[\"Projects\",\"Documents/Clients\"]", "[]", "backup.badConfig" }, { "[\"Documents\",\"Pictures\"]", "[]", "backup.badConfig" }, { "/media/ana/Travel", "/media/ana/Backup", "backup.destTwice" } };
     for (size_t i = 0; i < 3; i++) {
         t = with(FULL, soft[i].was, soft[i].to);
-        no(__LINE__, t, 1, -1, soft[i].code);
+        if (i != 1) no(__LINE__, t, 1, -1, soft[i].code);
+        else {                      /* a refused source leaves one so (backup.c marks_left): whose id says it was there may go back, a new one not */
+            CHECK(!rd(t, 1, &s) && s.j[0].d[1].incl && !s.j[0].d[1].nincl, "%s", err);
+            bkj_free(&s);
+            char *u = with(t, "\"id\":\"77c1b0e4\",", "");
+            no(__LINE__, u, 1, -1, soft[i].code);
+            free(u);
+        }
         CHECK(!rd(t, 0, &s) && s.njobs == 2 && (y = bkj_text(&s)) != NULL, "soft %zu: %s", i, err);
         const char **in; int n;
         if (i == 0) CHECK(bkj_effective(&s.j[1], &s.j[1].d[0], &in, &n) == -1 && !in, "no source: nothing, and not everything");

@@ -929,6 +929,11 @@ static void c_choices(void) {
     if (d3[0]) {
         forget_ran();
         CHECK(!API(backup_run_now_at(&(BkAt){ id_of(1, -1), d3, 0 }, err, sizeof err)) && WAIT(!busy() && dest_of(NULL, d3)->last.when, 5) && !ran_now()[0] && says(d3, "backup.sourceMissing"), "and nothing is copied: %s", ran_now());
+        char *g = strdup(now_text());
+        CHECK(strstr(g, "\"include\":[]") && !send_text(g) && dest_of(NULL, d3) && !dest_of(NULL, d3)->cf->nincl && dest_of(NULL, d3)->cf->incl, "it goes back as it came: %s", err);
+        free(g);
+        CHECK(resend("\"include\":[\"Docs\"]", "\"include\":[]") == -1 && lerr_has(err, "backup.badConfig"), "only the one that had it: %s", err);
+        CHECK(resend("\"dests\":[", "\"dests\":[{\"path\":\"@6\",\"include\":[],\"interval\":\"manual\",\"at\":null,\"encrypt\":false},") == -1 && lerr_has(err, "backup.badConfig"), "nor a new one: %s", err);
         CHECK(!drop(d3), "%s", err);
     }
     f = strdup(now_text());
@@ -991,7 +996,7 @@ static void c_marks(void) {
     CHECK(!run_all() && !strcmp(ran_now(), "A0 ") && is_there(0, "*/Docs/a.txt") && !is_there(0, "*/Pics*"), "with it, what is marked: %s", ran_now());
     CHECK(!resend("\"exclude\":[]", "\"exclude\":[\"Docs\"]"), "%s", err);
     forget_ran();
-    CHECK(!run_all() && !ran_now()[0] && says(id_of(0, 0), "\"error\":\"backup.badExclusion\""), "all of it excluded isn't \"it isn't there\": %.900s", about(id_of(0, 0)));
+    CHECK(!run_all() && !ran_now()[0] && says(id_of(0, 0), "\"error\":\"backup.allExcluded\""), "all of it excluded isn't \"it isn't there\": %.900s", about(id_of(0, 0)));
     CHECK(!resend("\"exclude\":[\"Docs\"]", "\"exclude\":[]") && !resend("\"include\":[\"Docs\"]", "\"include\":[\"Docs\",\"Lost\"]"), "%s", err);
     CHECK(!run_all() && says(id_of(0, 0), "\"missing\":[\"Lost\"]") && says(id_of(0, 0), "\"ok\":1"), "one that isn't there is told: %.900s", about(id_of(0, 0)));
     CHECK(!resend("\"include\":[\"Docs\",\"Lost\"]", "\"include\":[\"Lost\"]"), "%s", err);
@@ -999,11 +1004,12 @@ static void c_marks(void) {
     char x[4096] = "\"exclude\":[";
     for (int i = 0; i < BKJ_EXCLUDES; i++) snprintf(x + strlen(x), sizeof x - strlen(x), "%s\"no%d\"", i ? "," : "", i);
     strcat(x, "]");
-    sh("echo x > '%s/no%d'", H, BKJ_EXCLUDES - 1);
+    /* (as a folder the one it is written to first stays there, whoever saves meanwhile) */
+    sh("echo x > '%s/no%d'; d='%s/.local/state/lordos'; mkdir -p \"$d\"; rm -f \"$d/backup-state.json.new\"; mkdir \"$d/backup-state.json.new\"; echo x > \"$d/other\"", H, BKJ_EXCLUDES - 1, H);
     CHECK(!resend("\"exclude\":[]", x) && !resend("\"include\":[\"Lost\"]", "\"include\":null") && !run_all(), "%s", err);
     int own = (int)(sizeof default_excl / sizeof *default_excl) - 1;
     CHECK(IN(most_excl) == own + BKJ_EXCLUDES && !strcmp(last_excl, "no55") && !is_there(0, "*/no55"), "all of them count: %d of %d, %s", IN(most_excl), own + BKJ_EXCLUDES, last_excl);
-    CHECK(is_there(0, "*/Pics/b.txt") && !is_there(0, "*backup-state.json"), "and what is remembered of the disks isn't copied");
+    CHECK(is_there(0, "*/Pics/b.txt") && is_there(0, "*/.local/state/lordos/other") && !is_there(0, "*backup-state.json*"), "and what is remembered of the disks isn't copied");
 }
 
 /* a change of the settings, or of a disk, at every point where a thread lets go of mu */

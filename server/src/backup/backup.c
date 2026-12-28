@@ -80,7 +80,8 @@ static const char *const default_excl[] = { ".cache", ".local/share/Trash", ".lo
                                             ".local/share/lordos/trash", ".thumbnails",
                                             /* words the person typed (imelearn.h): they stay on this computer */
                                             ".local/share/lordos/ime/learned", ".local/share/lordos/ime/learned.tmp",
-                                            ".local/state/lordos/backup-state.json", NULL };
+                                            /* when the disks were last seen, and the file it is written to first */
+                                            ".local/state/lordos/backup-state.json", ".local/state/lordos/backup-state.json.new", NULL };
 _Static_assert(sizeof default_excl / sizeof *default_excl - 1 + BKJ_EXCLUDES <= BK_MAX_EXCL, "no exclusion of the person's is left out for lack of room");
 
 typedef enum { S_IDLE, S_RUNNING, S_PAUSED, S_NODEST, S_RESTORING, S_DELETING, S_LOCKED, S_UNLOCKING } State;
@@ -93,7 +94,7 @@ typedef struct {
     int battery_pause;
     int encrypt;                        /* new destination is encrypted (crypt.h) */
     int nexcl;
-    char excl[BK_MAX_EXCL][256];
+    char excl[BKJ_EXCLUDES][256];
 } Config;
 
 typedef struct { uint64_t files, total_files, bytes, total_bytes, copied, linked; } Progress;
@@ -446,7 +447,7 @@ static int parse_config(const char *text, size_t len, Config *c, char *err, size
     if (ex && ex->type == J_ARR) {
         for (const JVal *e = ex->kid; e; e = e->next) {
             if (e->type != J_STR || !e->len || e->len > 255 || !bk_rel_valid(e->str)) { lerr_set(err, en, "backup.badExclusion", NULL); r = -1; goto out; }
-            if (c->nexcl >= BK_MAX_EXCL - 8) { lerr_set(err, en, "backup.tooManyExclusions", NULL); r = -1; goto out; }
+            if (c->nexcl >= BKJ_EXCLUDES) { lerr_set(err, en, "backup.tooManyExclusions", NULL); r = -1; goto out; }
             snprintf(c->excl[c->nexcl++], sizeof c->excl[0], "%s", e->str);
         }
     }
@@ -481,7 +482,7 @@ static void first_config(Config *c) {
     c->interval = d ? d->cf->interval : first_def.interval;
     c->encrypt = d ? d->cf->encrypt : first_def.encrypt;
     if (d) snprintf(c->dest, sizeof c->dest, "%s", d->path);
-    for (int i = 0; j && i < j->nexcl && c->nexcl < BK_MAX_EXCL; i++) snprintf(c->excl[c->nexcl++], sizeof c->excl[0], "%s", j->excl[i]);
+    for (int i = 0; j && i < j->nexcl && c->nexcl < BKJ_EXCLUDES; i++) snprintf(c->excl[c->nexcl++], sizeof c->excl[0], "%s", j->excl[i]);
 }
 
 /* The texts of the two files as the settings are now (with mu held). What waits for a check isn't in them, nor what only makes
@@ -1441,7 +1442,7 @@ static void do_snapshot(Dest *d, long asked) {
     if (what || out || (nmarks && !incl) || !excl) {        /* without memory for the marks: never the engine's "no marks", which is the whole home */
         rels_free(incl, nmarks);
         rels_free(excl, nexcl);
-        failed(d, out ? "backup.badExclusion" : what ? "backup.sourceMissing" : "sys.unknown");
+        failed(d, out ? "backup.allExcluded" : what ? "backup.sourceMissing" : "sys.unknown");
         emit();
         return;
     }
@@ -2095,7 +2096,7 @@ int backup_configure(const char *json, char *err, size_t n) {
         dests_order();
     }
     if (!no && j) {
-        const char *v[BK_MAX_EXCL];
+        const char *v[BKJ_EXCLUDES];
         for (int i = 0; i < c->nexcl; i++) v[i] = c->excl[i];
         if (!(excl = rels_copy(v, c->nexcl))) no = "backup.saveFailed"; else nexcl = c->nexcl;
     }
@@ -2313,6 +2314,9 @@ int backup_settings_set(const char *json, char *err, size_t n) {
             int new = !(d && !strcmp(d->path, c->path)) && !(p && !strcmp(p->sent, c->path));
             fresh += new;
             swaps += new && d;
+            /* what a refused source can leave (marks_left), and only that goes back as it came: it copies nothing */
+            const BkjDest *had = d ? d->cf : p ? &p->d : NULL;
+            if (c->incl && !c->nincl && !(had && had->incl && !had->nincl)) no = "backup.badConfig";
         }
         if (j->ndests + swaps > BKJ_DESTS) no = "backup.tooManyJobs";        /* the one it takes the place of stays until it is taken */
     }

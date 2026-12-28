@@ -35,7 +35,7 @@
 #include <time.h>
 
 #define BK_DIRNAME "LordOS-Backups"
-#define BK_MAX_EXCL 64
+#define BK_MAX_EXCL 72                  /* the 56 of a job (jobs.h BKJ_EXCLUDES) and LordOS's own (backup.c default_excl) */
 #define BK_MAX_SNAPS 4096
 #define BK_ID_LEN 18                    /* "2026-10-17-235959" + 0 */
 #define BK_VM_NAMES 8                   /* busy machines named in the status */

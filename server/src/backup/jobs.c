@@ -153,7 +153,7 @@ static int dest_read(const JVal *o, int wire, const BkjJob *j, BkjDest *d, char 
     if (!in) return refuse(err, en, "backup.badConfig");
     if (in->type == J_NULL) return 0;
     if (list_read(in, BKJ_MARKS, bk_rel_valid, &d->incl, &d->nincl, "backup.badPath", "backup.tooManyJobs", err, en)) return -1;
-    if (wire && !d->nincl) return refuse(err, en, "backup.badConfig");
+    if (wire && !d->nincl && !d->id[0]) return refuse(err, en, "backup.badConfig");
     int all = 0;
     for (int i = 0; i < d->nincl; i++) {
         int under = 0;

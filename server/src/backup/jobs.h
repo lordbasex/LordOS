@@ -44,7 +44,7 @@ typedef struct { int version, rev, battery, off, njobs; BkjJob *j; } BkjSet;
  * whoever got a 0.
  * Every field of 16.2 must be there, but for icon. wire: from the window, so a job's or a destination's "id" may be missing (not
  * empty) and "version" too, a job's "pending" is more sources, and what the file may have and only does nothing is refused: a job
- * without sources, an empty "include", a mark under no source (backup.badPath), a path twice in a job (backup.destTwice) */
+ * without sources, a new destination with an empty "include" (whether another had it is backup.c's to say), a mark under no source (backup.badPath), a path twice in a job (backup.destTwice) */
 int    bkj_parse(const char *text, size_t n, int wire, BkjSet *out, char *err, size_t en);
 /* new memory. NULL without it, and also when bkj_parse wouldn't take the text as the file: an id is missing, a path that realpath
  * gave has a control character, it is over BKJ_TEXT. Nothing is to be written then (backup.saveFailed) */

@@ -76,6 +76,10 @@ for (const [name, c] of Object.entries(cases)) {
       check(`${name}.${d.id}: path, interval, at`, d.path.startsWith('/') && ['hourly', 'daily', 'weekly', 'manual'].includes(d.interval) &&
         (d.at === null || (AT.test(d.at) && ['daily', 'weekly'].includes(d.interval))));
       check(`${name}.${d.id}: include under a source`, d.include === null || d.include.every((p) => rel(p) && j.sources.some((s) => under(p, s))));
+      if (d.include && !d.include.length) {      // what a refused source left (16.5): nothing is copied there
+        some.left = true;
+        check(`${name}.${d.id}: nothing of it is marked, and nothing is copied`, st.jobs.flatMap((x) => x.dests).some((x) => x.id === d.id && x.last.error === 'backup.sourceMissing' && !x.count));
+      }
       ids.push(d.id);
       dests.set(d.id, j.id);
       if (pending) waits.add(`${j.id} false ${d.path}`);
@@ -94,6 +98,8 @@ for (const [name, c] of Object.entries(cases)) {
   const first = st.jobs[0].dests[0];
   if (first) check(`${name}: today's fields are about the first destination`, st.destAvailable === first.available && st.next === first.next && st.lastOk === first.lastOk && st.locked === first.locked &&
     st.dest === config.jobs[0].dests[0].path);
+  else check(`${name}: without a destination it is idle, and none is named`, st.state === 'idle' && st.dest === '' && st.destAvailable === false && st.next === 0);
+  for (const l of [st.last, ...st.jobs.flatMap((j) => j.dests.map((d) => d.last))]) check(`${name}: before any backup, ok is 1 and says nothing`, l.when > 0 || (l.ok === 1 && !l.error));
   check(`${name}: at most three at once, never two on one destination`, st.now.length <= 3 && new Set(st.now.map((n) => n.dest)).size === st.now.length);
   const working = new Map(st.now.map((n) => [n.dest, n]));
   for (const n of st.now) { seen.kind.add(n.kind); check(`${name}: now is a destination there is`, dests.get(n.dest) === n.job); if (n.silent) some.silent = true; }
@@ -130,11 +136,11 @@ all('state', seen.state, STATES);
 all('settings', seen.settings, ['ok', 'damaged', 'newer']);
 all('kind of work', seen.kind, ['backup', 'restore', 'delete']);
 all('state with a reason', seen.why, ['paused', 'refused']);
-for (const k of ['silent', 'late', 'sameDisk', 'checking', 'missing', 'safes', 'check', 'wrongPass', 'unknown', 'dest pending', 'dest refused', 'source pending', 'source refused']) check(`one with ${k}`, some[k]);
+for (const k of ['silent', 'late', 'sameDisk', 'checking', 'missing', 'safes', 'check', 'wrongPass', 'unknown', 'dest pending', 'dest refused', 'source pending', 'source refused', 'left']) check(`one with ${k}`, some[k]);
 check('several at once', Object.values(cases).some((c) => c.status.now.length === 3));
 check('one off', Object.values(cases).some((c) => c.config.off));
 
 // the codes of 16.5
-for (const k of ['changedMeanwhile', 'noSuchJob', 'sourceOutside', 'sourceMissing', 'destTwice', 'tooManyJobs', 'badName']) check(`backup.${k} has its text`, `backup.${k}` in errors);
+for (const k of ['changedMeanwhile', 'noSuchJob', 'sourceOutside', 'sourceMissing', 'destTwice', 'tooManyJobs', 'badName', 'allExcluded']) check(`backup.${k} has its text`, `backup.${k}` in errors);
 
 console.log(`backup-fixture-test: ${ok} checks${process.exitCode ? ', FAILED' : ', ok'}`);

@@ -81,7 +81,7 @@ function DestCard({ job, c, st, vols, home, onSheet, act }) {
         </View>
         <Badge tone={v.tone}>{tr(`backup.state.${v.key}`)}</Badge>
       </Row>
-      <Field name={tr('backup.card.what')} strong>{c.include ? tr('backup.card.some', { list: listOf(c.include.map((x) => apart(relName(x))), 2) }) : tr('backup.card.all')}</Field>
+      <Field name={tr('backup.card.what')} strong>{c.include && !c.include.length ? tr('backup.sheet.noneYet') : c.include ? tr('backup.card.some', { list: listOf(c.include.map((x) => apart(relName(x))), 2) }) : tr('backup.card.all')}</Field>
       <Field name={tr('backup.card.every')} strong>{schedule(c)}</Field>
       {going ? (
         <Field name={tr('backup.card.now')}>
