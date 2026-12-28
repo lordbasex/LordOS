@@ -2,16 +2,47 @@
  *
  * today():   lord-server's status has the fields it always had, and the statuses the menu bar item and the window are built
  *            from (tests/fixtures/backup-status-jobs.json) have them too, of the same kind. It stays.
- * not_yet(): NOT WRITTEN YET (piece C of 16.6, which replaces it): without `at` the new functions do what today's do; with one
- *            they are refused, never done to the first destination instead.
+ * The rest:  the real backup.c with its threads and the real engine, each case in a process and a home of its own, with up to
+ *            nine "disks" (folders). A disk can be out, full, silent for everything or only when it is written. The clock is moved
+ *            by hand (skew): days pass at once. Two things are watched in every case: no call of the interface reads a disk, and
+ *            nobody reads one with `mu` held.
  *
- * The real backup.c with its threads, in a home of its own. */
-#include "../src/backup/backup.c"
+ * With an argument, only the cases whose name has it. LORD_TEST_STRIDE=n: one of each n points in "points". */
+#include <pthread.h>
+#include <time.h>
+#include <string.h>
+static _Thread_local int held, in_hook;     /* this thread has mu; it is in the test's own hook */
+static void released(void);
+static int is_mu(pthread_mutex_t *m);
+static int lock_(pthread_mutex_t *m) { int r = (pthread_mutex_lock)(m); if (is_mu(m)) held = 1; return r; }
+static int unlock_(pthread_mutex_t *m) { int u = is_mu(m); if (u) held = 0; int r = (pthread_mutex_unlock)(m); if (u) released(); return r; }
+static int cond_until(pthread_cond_t *c, pthread_mutex_t *m, const struct timespec *t);
+static volatile int no_memory;              /* the backup thread's copies of the marks fail */
+static char *strdup_(const char *s) { return no_memory ? NULL : strdup(s); }
+#define pthread_mutex_lock(m) lock_(m)
+#define pthread_mutex_unlock(m) unlock_(m)
+#define pthread_cond_timedwait(c, m, t) cond_until(c, m, t)
+#define strdup(s) strdup_(s)
+#define nanosleep(a, b) ((void)(a), usleep(1000))      /* the check gets out of the way of a backup for a second each time */
+#ifndef BACKUP_C
+#define BACKUP_C "../src/backup/backup.c"
+#endif
+#include BACKUP_C
+#undef strdup
+#undef nanosleep
+#undef pthread_mutex_lock
+#undef pthread_mutex_unlock
+#undef pthread_cond_timedwait
+#pragma GCC diagnostic ignored "-Wformat-truncation"
 #include <ftw.h>
+#include <poll.h>
+#include <sys/wait.h>
+static int is_mu(pthread_mutex_t *m) { return m == &mu; }
 
 static int fails, checks;
-#define CHECK(c, ...) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
+#define CHECK(c, ...) do { checks++; if (!(c)) { fails++; if (fails < 40) { fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } } while (0)
 
+/* no virtual machines here */
 size_t vm_backup_hold(const char *rel) { (void)rel; return 0; }
 int vm_dir_active(const char *dir, int (*alive)(long pid)) { (void)dir; (void)alive; return 0; }
 
@@ -47,65 +78,1217 @@ static void today(void) {
     free(s);
 }
 
-static const char ID[] = "2026-12-28-120000";
-static void not_yet(void) {
-    char err[256], e2[256], p[PATH_MAX];
-    const char *one[1] = { "" };
-    static const BkAt ats[] = { { "00000000", "3f0a91c2", 0 }, { "00000000", NULL, 0 }, { NULL, NULL, 1 }, { NULL, NULL, 0 } };
-#define REFUSED(x, what) do { err[0] = 0; CHECK((x) && lerr_has(err, "backup.notRunning"), "%s with at %d: %s", what, i, err); } while (0)
-    pthread_mutex_lock(&mu);
-    unsigned was = wakes;
-    int asked = want_run, pause = user_pause, cut = cancel_flag;
-    pthread_mutex_unlock(&mu);
-    for (int i = 0; i < (int)(sizeof ats / sizeof *ats); i++) {
-        const BkAt *at = &ats[i];
-        REFUSED(backup_run_now_at(at, err, sizeof err) == -1, "run now");
-        REFUSED(backup_pause_at(at, 1, err, sizeof err) == -1, "pause");
-        REFUSED(backup_cancel_at(at, err, sizeof err) == -1, "cancel");
-        REFUSED(backup_lock_at(at, err, sizeof err) == -1, "lock");
-        REFUSED(backup_look_at(at, err, sizeof err) == 0, "look");
-        REFUSED(backup_list_json_at(at, err, sizeof err) == NULL, "list");
-        REFUSED(backup_ls_json_at(at, ID, "", err, sizeof err) == NULL, "ls");
-        REFUSED(backup_restore_list_at(at, ID, one, 1, 0, " (restored)", NULL, err, sizeof err) == -1, "restore");
-        REFUSED(backup_delete_at(at, ID, err, sizeof err) == -1, "delete");
-        REFUSED(backup_unlock_at(at, "a passphrase", 0, err, sizeof err) == -1, "unlock");
-        REFUSED(backup_snapshot_path_at(at, ID, p, sizeof p, err, sizeof err) == -1, "path");
-        CHECK(backup_looked_at(at, 1) == 1, "nothing to wait for");
-    }
-    err[0] = 0;
-    CHECK(backup_settings_set("{\"jobs\":[]}", err, sizeof err) == -1 && lerr_has(err, "backup.notRunning"), "settings: %s", err);
-    CHECK(!backup_settings_json(), "no settings of jobs");
-    pthread_mutex_lock(&mu);
-    CHECK(wakes == was && want_run == asked && user_pause == pause && cancel_flag == cut && !rjob.pending && !djob.pending && !ujob.pending, "nothing was done");
-    pthread_mutex_unlock(&mu);
-
-    /* without at: today's own answer (there is no destination) */
-    CHECK(backup_run_now_at(NULL, err, sizeof err) == backup_run_now(e2, sizeof e2) && !strcmp(err, e2) && lerr_has(err, "backup.noDestination"), "run now: %s, %s", err, e2);
-    CHECK(backup_unlock_at(NULL, "a passphrase", 0, err, sizeof err) == backup_unlock("a passphrase", 0, e2, sizeof e2) && !strcmp(err, e2), "unlock: %s, %s", err, e2);
-    CHECK(!backup_ls_json_at(NULL, ID, "", err, sizeof err) && !backup_ls_json(ID, "", e2, sizeof e2) && !strcmp(err, e2), "ls: %s, %s", err, e2);
-    err[0] = 'x';
-    char *l = backup_list_json_at(NULL, err, sizeof err);
-    CHECK(l && !strcmp(l, "[]") && !err[0], "list: %s, %s", l ? l : "", err);
-    free(l);
-    CHECK(!backup_pause_at(NULL, 1, err, sizeof err) && user_pause == 1 && !backup_pause_at(NULL, 0, err, sizeof err) && !user_pause, "pause");
-    CHECK(!backup_cancel_at(NULL, err, sizeof err) && cancel_flag, "cancel");
-    CHECK(!backup_lock_at(NULL, err, sizeof err) && !have_key, "lock");
-    CHECK(backup_snapshot_path_at(NULL, ID, p, sizeof p, err, sizeof err) == -1 && !err[0], "path: there is no such one, and it isn't a failure");
-    CHECK(backup_looked_at(NULL, 0) == backup_looked(0) && backup_look_at(NULL, err, sizeof err) == 0 && !err[0], "look");
+/* ---- the clock ---- */
+static volatile int at_point;               /* the settings change at the nth point ("points") */
+static volatile long skew, asleep;           /* asleep: of it, what the computer slept */
+#define LATER(s) __atomic_add_fetch(&skew, s, __ATOMIC_SEQ_CST)
+time_t __real_time(time_t *t);
+time_t __wrap_time(time_t *t);
+time_t __wrap_time(time_t *t) { time_t v = __real_time(NULL) + __atomic_load_n(&skew, __ATOMIC_RELAXED); if (t) *t = v; return v; }
+int __real_clock_gettime(clockid_t c, struct timespec *t);
+int __wrap_clock_gettime(clockid_t c, struct timespec *t);
+int __wrap_clock_gettime(clockid_t c, struct timespec *t) {
+    int r = __real_clock_gettime(c, t);
+    if (c == CLOCK_BOOTTIME) t->tv_sec += __atomic_load_n(&asleep, __ATOMIC_RELAXED);
+    if (c == CLOCK_REALTIME) t->tv_sec += __atomic_load_n(&skew, __ATOMIC_RELAXED);
+    return r;
+}
+static int cond_until(pthread_cond_t *c, pthread_mutex_t *m, const struct timespec *t) {
+    struct timespec r = *t;
+    r.tv_sec -= __atomic_load_n(&skew, __ATOMIC_RELAXED);
+    if (r.tv_sec < 0) r.tv_sec = 0;
+    return pthread_cond_timedwait(c, m, &r);
 }
 
-int main(void) {
-    const char *base = getenv("TMPDIR");
-    char T[512], H[600];
-    snprintf(T, sizeof T, "%s/bksched-XXXXXX", base && base[0] ? base : "/tmp");
-    if (!mkdtemp(T)) { perror(T); return 2; }
-    snprintf(H, sizeof H, "%s/home", T);
-    mkdir(H, 0700);
-    setenv("HOME", H, 1);
-    if (backup_start(H, "ana")) { fprintf(stderr, "backup_start failed\n"); return 2; }
+/* ---- the disks ---- */
+#define NDISKS 9
+enum { FINE, OUT, FULL, SILENT, SILENT_WRITING };
+static char T[1024], H[1200];
+static volatile int mode[NDISKS], waiting[NDISKS], broken[NDISKS];       /* broken: the engine's run fails there */
+static volatile int max_looks;
+static _Thread_local int in_api;
+static int on_interface, with_mu;
+static char first_bad[300];
+static volatile int cut_at, cut_n;          /* the power goes at the nth step of writing the settings; how many there were */
+
+static int disk_of(const char *p) {
+    size_t n = strlen(T);
+    if (!n || !p || strncmp(p, T, n) || strncmp(p + n, "/d", 2) || p[n + 2] < '0' || p[n + 2] >= '0' + NDISKS || (p[n + 3] && p[n + 3] != '/')) return -1;
+    return p[n + 2] - '0';
+}
+#define MODE(d) __atomic_load_n(&mode[d], __ATOMIC_SEQ_CST)
+static int touch(const char *what, const char *p, int writes) {
+    if (in_api && !__atomic_fetch_add(&on_interface, 1, __ATOMIC_RELAXED)) snprintf(first_bad, sizeof first_bad, "%s %.200s by a call of the interface", what, p ? p : "?");
+    if (held && !in_hook && !__atomic_fetch_add(&with_mu, 1, __ATOMIC_RELAXED)) snprintf(first_bad, sizeof first_bad, "%s %.200s with mu held", what, p ? p : "?");
+    int d = disk_of(p);
+    if (d < 0) return 0;
+    __atomic_add_fetch(&waiting[d], 1, __ATOMIC_SEQ_CST);
+    while (MODE(d) == SILENT || (MODE(d) == SILENT_WRITING && writes)) usleep(500);
+    __atomic_sub_fetch(&waiting[d], 1, __ATOMIC_SEQ_CST);
+    if (MODE(d) == OUT) { errno = ENOENT; return -1; }
+    if (MODE(d) == FULL && writes) { errno = ENOSPC; return -1; }
+    return 0;
+}
+static void set_mode(int d, int m) { __atomic_store_n(&mode[d], m, __ATOMIC_SEQ_CST); }
+static int waits(int d) { return __atomic_load_n(&waiting[d], __ATOMIC_SEQ_CST); }
+static int cut(void) { return cut_at && __atomic_add_fetch(&cut_n, 1, __ATOMIC_SEQ_CST) == cut_at; }
+
+#define WRAP(ret, bad, name, params, args, path, writes) ret __real_##name params; ret __wrap_##name params; \
+    ret __wrap_##name params { return touch(#name, path, writes) ? bad : __real_##name args; }
+WRAP(int, -1, stat, (const char *p, struct stat *s), (p, s), p, 0)
+WRAP(int, -1, lstat, (const char *p, struct stat *s), (p, s), p, 0)
+WRAP(int, -1, statvfs, (const char *p, struct statvfs *s), (p, s), p, 0)
+WRAP(int, -1, access, (const char *p, int m), (p, m), p, 0)
+WRAP(char *, NULL, realpath, (const char *p, char *o), (p, o), p, 0)
+WRAP(DIR *, NULL, opendir, (const char *p), (p), p, 0)
+WRAP(int, -1, mkdir, (const char *p, mode_t m), (p, m), p, 1)
+WRAP(int, -1, unlink, (const char *p), (p), p, 0)
+WRAP(FILE *, NULL, fopen, (const char *p, const char *m), (p, m), p, m[0] != 'r')
+int __real_rename(const char *a, const char *b);
+int __wrap_rename(const char *a, const char *b);
+int __wrap_rename(const char *a, const char *b) { if (cut()) _exit(42); return touch("rename", b, 1) ? -1 : __real_rename(a, b); }
+int __real_fsync(int fd);
+int __wrap_fsync(int fd);
+int __wrap_fsync(int fd) { if (cut()) _exit(42); return __real_fsync(fd); }
+ssize_t __real_write(int fd, const void *b, size_t n);
+ssize_t __wrap_write(int fd, const void *b, size_t n);
+ssize_t __wrap_write(int fd, const void *b, size_t n) { if (n > 100 && cut()) { if (__real_write(fd, b, n / 2) < 0) { } _exit(42); } return __real_write(fd, b, n); }
+int __real_open(const char *p, int f, ...);
+int __wrap_open(const char *p, int f, ...);
+int __wrap_open(const char *p, int f, ...) {
+    va_list ap;
+    va_start(ap, f);
+    mode_t m = f & O_CREAT ? (mode_t)va_arg(ap, int) : 0;
+    va_end(ap);
+    if (f & O_CREAT && cut()) _exit(42);
+    return touch("open", p, (f & (O_CREAT | O_WRONLY | O_RDWR)) != 0) ? -1 : __real_open(p, f, m);
+}
+int __real_fsops_allowed(const char *p);
+int __wrap_fsops_allowed(const char *p);
+int __wrap_fsops_allowed(const char *p) { (void)touch("fsops_allowed", p, 0); return disk_of(p) >= 0 || __real_fsops_allowed(p); }
+
+/* a source that takes long to be told about */
+static volatile int slow_source;
+int __real_bkj_source_check(const char *home_, const char *rel, char *e, size_t n);
+int __wrap_bkj_source_check(const char *home_, const char *rel, char *e, size_t n);
+int __wrap_bkj_source_check(const char *home_, const char *rel, char *e, size_t n) {
+    CHECK(!held && !in_api, "a source is asked about by the interface, or with mu held");
+    while (__atomic_load_n(&slow_source, __ATOMIC_SEQ_CST)) usleep(500);
+    return __real_bkj_source_check(home_, rel, e, n);
+}
+
+/* ---- the interface ---- */
+static double worst;
+#define API(x) ({ double t_ = now_s(); in_api = 1; __auto_type r_ = (x); in_api = 0; t_ = now_s() - t_; if (t_ > worst) worst = t_; r_; })
+static void quiet_unlock(void) { int was = in_hook; in_hook = 1; unlock_(&mu); in_hook = was; }
+#define IN(x) ({ lock_(&mu); __auto_type v_ = (x); quiet_unlock(); v_; })
+
+/* ---- the runs: in which order, and that each one is given what is its own ---- */
+static char ran[8192];                      /* "A0 B1 …": the job's place in the settings ("x": it was removed) and the disk */
+static uint8_t keys[NDISKS][BKC_KEY];       /* the ones the disks have; zeros: it isn't known */
+static int most_excl;                       /* exclusions the engine was given */
+static char last_excl[300];
+int __real_bk_snapshot(BkRun *r, time_t t);
+int __wrap_bk_snapshot(BkRun *r, time_t t);
+int __wrap_bk_snapshot(BkRun *r, time_t t) {
+    static const uint8_t zero[BKC_KEY];
+    Dest *d = r->ud;
+    int disk = disk_of(r->machine), job = -1, all = 0, enc = 0;
+    lock_(&mu);
+    for (int i = 0; i < set.njobs; i++) if (!strcmp(set.j[i].id, d->job)) job = i;
+    int here = d->cf != NULL;
+    if (here) {
+        enc = d->cf->encrypt || d->enc;
+        for (int i = 0; i < d->cj->nsrc && !d->cf->incl; i++) all |= !d->cj->src[i].rel[0];
+    } else job = -1;
+    size_t n = strlen(ran);
+    snprintf(ran + n, sizeof ran - n, "%c%d ", job < 0 ? 'x' : 'A' + job, disk);
+    CHECK(r->incl || !r->nincl, "the engine is given marks that aren't there: it would copy the whole home");
+    /* (the settings may have changed since they were read; the "points" case does that) */
+    if (here && !at_point) CHECK(all == !r->incl, "job %d on disk %d: %s", job, disk, all ? "marks where it is everything" : "everything where there are marks");
+    if (here) CHECK(!enc || r->key, "job %d on disk %d: encrypted, and without a key", job, disk);
+    if (r->key) CHECK(memcmp(r->key, zero, sizeof zero), "a key of zeros");
+    if (r->key && memcmp(keys[disk], zero, sizeof zero)) CHECK(!memcmp(r->key, keys[disk], BKC_KEY), "disk %d is written with the key of another", disk);
+    most_excl = r->nexcl;
+    snprintf(last_excl, sizeof last_excl, "%s", r->nexcl ? r->excl[r->nexcl - 1] : "");
+    quiet_unlock();
+    if (__atomic_load_n(&broken[disk], __ATOMIC_SEQ_CST)) { snprintf(r->error, sizeof r->error, "backup.snapshotFailed"); return -1; }
+    return __real_bk_snapshot(r, t);
+}
+
+static int events, bad_event;
+static const char *never;                   /* no event may have it */
+static void on_event(const char *j) { events++; if (never && strstr(j, never)) bad_event++; }
+static void turn(int ms) {
+    struct pollfd p = { backup_fd(), POLLIN, 0 };
+    if (poll(&p, 1, ms) > 0) (void)API((backup_dispatch(on_event), 0));
+}
+static double slower = 1;
+/* (cond is looked at with mu held) */
+#define WAIT(cond, s) ({ int ok_ = 0; for (double e_ = now_s() + (s) * slower; !ok_ && now_s() < e_;) { ok_ = IN((cond) != 0); if (!ok_) turn(2); } ok_; })
+static char err[512], jtext[1 << 20];
+
+static const char *status(void) { char *j = API(backup_status_json()); snprintf(jtext, sizeof jtext, "%s", j ? j : ""); free(j); return jtext; }
+static const char *from(const char *part) { const char *a = strstr(jtext, part); return a ? a : ""; }
+/* the part of the status about one destination, or "" */
+static const char *about(const char *id) {
+    char k[40];
+    static char out[16384];
+    snprintf(k, sizeof k, "{\"id\":\"%s\",\"state\":", id);
+    const char *a = strstr(status(), k), *b = a ? strstr(a + 1, "{\"id\":\"") : NULL;
+    snprintf(out, sizeof out, "%.*s", a ? (int)(b ? b - a : (long)strlen(a)) : 0, a ? a : "");
+    return out;
+}
+static int says(const char *id, const char *part) { return strstr(about(id), part) != NULL; }
+#define SAYS(id, part, s) ({ int ok_ = 0; for (double e_ = now_s() + (s) * slower; !ok_ && now_s() < e_;) { ok_ = says(id, part); if (!ok_) turn(3); } ok_; })
+
+__attribute__((format(printf, 1, 2)))
+static void sh(const char *fmt, ...) {
+    char c[8192];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(c, sizeof c, fmt, ap);
+    va_end(ap);
+    if (system(c)) { fprintf(stderr, "sh: %s\n", c); exit(2); }
+}
+static void put(const char *path, const char *text) {
+    FILE *f = fopen(path, "w");
+    if (!f || fputs(text, f) < 0 || fclose(f)) { perror(path); exit(2); }
+}
+static char *get(const char *path) {
+    static char b[4][1 << 18];
+    static int k;
+    char *o = b[k++ % 4];
+    FILE *f = fopen(path, "r");
+    size_t n = f ? fread(o, 1, sizeof b[0] - 1, f) : 0;
+    if (f) fclose(f);
+    o[n] = 0;
+    return o;
+}
+static char *conf(const char *name) { static char p[4][PATH_MAX]; static int k; char *o = p[k++ % 4]; snprintf(o, PATH_MAX, "%s/.config/lordos/%s", H, name); return o; }
+static char *saved(void) { bgsave_flush(NULL); return get(conf("backup-jobs.json")); }
+
+/* the settings as text: @3 is the fourth disk */
+static char sent[1 << 19];
+static int send_text(const char *text) {
+    char *o = sent;
+    for (const char *p = text; *p && o < sent + sizeof sent - PATH_MAX; p++) {
+        if (*p == '@') { o += sprintf(o, "%s/d", T); continue; }
+        *o++ = *p;
+    }
+    *o = 0;
+    err[0] = 0;
+    return API(backup_settings_set(sent, err, sizeof err));
+}
+static int set_jobs(const char *jobs) {
+    static char t[1 << 19];
+    snprintf(t, sizeof t, "{\"rev\":%d,\"pauseOnBattery\":false,\"off\":false,\"jobs\":%s}", IN(set.rev), jobs);
+    return send_text(t);
+}
+static int pending(void) { for (const Pend *p = pends; p; p = p->next) if (p->st <= P_CHECKING) return 1; return 0; }
+static int busy(void) {
+    int a = work != W_NONE || rjob.pending;
+    for (int i = 0; i < ndests; i++) a |= dests[i]->asked != 0 || dests[i]->run_look || dests[i]->del[0] || dests[i]->state != S_IDLE || dests[i]->disk.known < 2;
+    return a;
+}
+static char *now_text(void) { char *j = API(backup_settings_json()); static char t[1 << 19]; snprintf(t, sizeof t, "%s", j ? j : ""); free(j); return t; }
+/* the settings there are with one word changed, or without the object of that id */
+static int resend(const char *a, const char *b) {
+    static char t[1 << 19];
+    char *s = now_text(), *p = strstr(s, a);
+    if (!p) { CHECK(0, "%s isn't in the settings: %s", a, s); return -1; }
+    snprintf(t, sizeof t, "%.*s%s%s", (int)(p - s), s, b, p + strlen(a));
+    return send_text(t);
+}
+static int drop(const char *id) {
+    static char t[1 << 19];
+    char k[24], *s = now_text();
+    snprintf(k, sizeof k, "{\"id\":\"%s\"", id);
+    char *a = strstr(s, k), *b = a;
+    if (!a) { if (!in_hook) CHECK(0, "%s isn't in the settings", id); return -1; }
+    int depth = 0;
+    do { if (*b == '{') depth++; if (*b == '}') depth--; b++; } while (depth);
+    if (*b == ',') b++; else if (a[-1] == ',') a--;
+    snprintf(t, sizeof t, "%.*s%s", (int)(a - s), s, b);
+    return send_text(t);
+}
+#define JOB(name, src, dests) "{\"name\":\"" name "\",\"icon\":\"folder\",\"sources\":[" src "],\"exclude\":[],\"dests\":[" dests "]}"
+#define DEST(path, iv, enc) "{\"path\":\"" path "\",\"include\":null,\"interval\":\"" iv "\",\"at\":null,\"encrypt\":" enc "}"
+#define WHOLE "\"\""
+/* one more destination of the first job, before the others */
+static int add_dest_(const char *path) {
+    char q[PATH_MAX + 200];
+    snprintf(q, sizeof q, "\"dests\":[{\"path\":\"%s\",\"include\":null,\"interval\":\"manual\",\"at\":null,\"encrypt\":false}%s", path, IN(set.j[0].ndests) ? "," : "");
+    return resend("\"dests\":[", q);
+}
+
+/* the id of a job (k -1) or of a destination, by its place */
+static char *id_of(int i, int k) {
+    static char o[16][BKJ_ID];
+    static int n;
+    char *r = o[n++ % 16];
+    lock_(&mu);
+    snprintf(r, BKJ_ID, "%s", i >= set.njobs ? "" : k < 0 ? set.j[i].id : k < set.j[i].ndests ? set.j[i].d[k].id : "");
+    quiet_unlock();
+    return r;
+}
+#define DD(i, k) dest_of(set.j[i].id, set.j[i].d[k].id)     /* with mu held */
+static const BkAt *AT(int i, int k) { static BkAt a[4]; static int n; BkAt *r = &a[n++ % 4]; *r = (BkAt){ id_of(i, -1), k < 0 ? NULL : id_of(i, k), 0 }; return r; }
+static const BkAt ALL = { NULL, NULL, 1 };
+
+static void later(long s) { LATER(s); lock_(&mu); wake(); quiet_unlock(); }
+static void forget_ran(void) { lock_(&mu); ran[0] = 0; quiet_unlock(); }
+static const char *ran_now(void) { static char t[sizeof ran]; lock_(&mu); memcpy(t, ran, sizeof t); quiet_unlock(); return t; }
+static int slots(void) { int n = 0; for (int i = 0; i < DESTS_MAX + 32; i++) n += secret_used[i]; return n; }
+static int no_secrets(void) { const char *p = (const char *)secrets; for (size_t i = 0; i < sizeof secrets; i++) if (p[i]) return 0; return 1; }
+static int run_all(void) { LATER(2); int r = API(backup_run_now_at(&ALL, err, sizeof err)); return r || !WAIT(!busy(), 20) ? -1 : 0; }
+
+static const char SECRET[] = "THE-TEXT-NOBODY-MAY-READ";
+static char found[PATH_MAX];
+static int nclear, nfiles;
+static int search_cb(const char *p, const struct stat *st, int flag, struct FTW *f) {
+    char b[4096];
+    if (flag != FTW_F || !S_ISREG(st->st_mode)) return 0;
+    int fd = open(p, O_RDONLY);
+    ssize_t n = fd >= 0 ? read(fd, b, sizeof b) : 0;
+    if (fd >= 0) close(fd);
+    if (f->level > 3) nfiles++;
+    if (n > 0 && memmem(b, (size_t)n, SECRET, sizeof SECRET - 1)) { nclear++; snprintf(found, sizeof found, "%s", p); }
+    return 0;
+}
+/* files of the backups of a disk with the home's text in the clear */
+static int in_the_clear(int d) { char p[PATH_MAX]; nclear = nfiles = 0; snprintf(p, sizeof p, "%s/d%d", T, d); nftw(p, search_cb, 32, FTW_PHYS); return nclear; }
+static int is_there(int d, const char *what) {
+    char c[4096];
+    snprintf(c, sizeof c, "[ -n \"$(find '%s/d%d' -path '%s' -print -quit)\" ]", T, d, what);
+    return system(c) == 0;
+}
+#define ENDED "*-ana*/2*-*-*-[0-9][0-9][0-9][0-9][0-9][0-9]"
+
+static pthread_mutex_t hmu = PTHREAD_MUTEX_INITIALIZER;
+static int point;
+static void (*change)(void);
+static pthread_t me;
+static void released(void) {                /* a thread that isn't the interface's has let go of mu */
+    if (in_hook || pthread_equal(pthread_self(), me)) return;
+    void (*fn)(void) = NULL;
+    pthread_mutex_lock(&hmu);
+    if (nlooks > max_looks) max_looks = nlooks;
+    if (change && ++point == at_point) { fn = change; change = NULL; }
+    pthread_mutex_unlock(&hmu);
+    if (fn) { in_hook = 1; fn(); in_hook = 0; }
+}
+
+static void start(void) { if (backup_start(H, "ana")) { fprintf(stderr, "backup_start failed\n"); exit(2); } }
+
+/* ---- the cases ---- */
+
+/* the fields of the new parts, both ways: what the window and the menu bar item are built from is what there is */
+static void same_fields(const char *where, const JVal *a, const JVal *b) {
+    for (const JVal *v = a ? a->kid : NULL; v; v = v->next) CHECK(json_get(b, v->key), "%s: %s isn't in the fixture", where, v->key);
+    for (const JVal *v = b ? b->kid : NULL; v; v = v->next) CHECK(json_get(a, v->key), "%s: %s is only in the fixture", where, v->key);
+}
+static const JVal *fixture_first(const JDoc *fx, const char *list, int dest) {
+    for (const JVal *c = fx->root->kid; c; c = c->next) {
+        const JVal *l = json_get(json_get(c, "status"), list);
+        for (const JVal *e = l ? l->kid : NULL; e; e = e->next) {
+            if (!dest) return e;
+            for (const JVal *d = json_get(e, "dests")->kid; d; d = d->next) if (json_get(d, "progress")->type == J_OBJ) return d;
+        }
+    }
+    return NULL;
+}
+static void c_fields(void) {
+    start();
+    CHECK(now_text()[0], "the settings are known from the start");
+    turn(200);
+    CHECK(events > 0, "and it is told, though there is nothing in them");
+    CHECK(WAIT(ndests == 0, 2), "a new home");
+    CHECK(strstr(status(), "\"last\":{\"when\":0,\"ok\":1,") != NULL, "before any backup, none has failed: %.700s", jtext);
     today();
-    not_yet();
-    nftw(T, rm_cb, 16, FTW_DEPTH | FTW_PHYS);
+    CHECK(!set_jobs("[" JOB("Work", "\"Docs\"", DEST("@0", "manual", "false") "," DEST("@1", "manual", "false") "," DEST("@2/no", "manual", "false")) "]"), "%s", err);
+    CHECK(WAIT(!pending() && ndests == 2, 5), "taken");
+    CHECK(says(id_of(0, 0), "\"last\":{\"when\":0,\"ok\":1,"), "nor in any of them");
+    set_mode(0, SILENT_WRITING);
+    CHECK(!API(backup_run_now_at(AT(0, 0), err, sizeof err)), "%s", err);
+    CHECK(WAIT(work == W_BACKUP, 5), "it copies");
+    CHECK(SAYS(id_of(0, 0), "\"progress\":{", 3), "it says how far");
+    JDoc st, fx;
+    char *text = get("tests/fixtures/backup-status-jobs.json");
+    int ok = !json_parse(status(), strlen(jtext), &st, NULL, 0) && !json_parse(text, strlen(text), &fx, NULL, 0);
+    CHECK(ok, "both are JSON");
+    if (!ok) return;
+    const JVal *d = json_get(json_get(st.root, "jobs")->kid, "dests")->kid, *f = fixture_first(&fx, "jobs", 1);
+    same_fields("jobs[].dests[]", d, f);
+    same_fields("jobs[].dests[].last", json_get(d, "last"), json_get(f, "last"));
+    same_fields("jobs[].dests[].progress", json_get(d, "progress"), json_get(f, "progress"));
+    same_fields("now[]", json_get(st.root, "now")->kid, fixture_first(&fx, "now", 0));
+    same_fields("choices[]", json_get(st.root, "choices")->kid, fixture_first(&fx, "choices", 0));
+    json_free(&st);
+    json_free(&fx);
+    today();                                /* with jobs in it too */
+    set_mode(0, FINE);
+    CHECK(WAIT(!busy(), 10), "done");
+}
+
+/* what an `at` that doesn't exist gets: an error, and nothing is done to anybody */
+static void c_at(void) {
+    start();
+    CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@0", "manual", "false")) "," JOB("Work", "\"Docs\"", DEST("@1", "manual", "false") "," DEST("@2", "manual", "false")) "]"), "%s", err);
+    CHECK(WAIT(!pending() && ndests == 3, 5) && !run_all(), "three backups: %s", err);
+    CHECK(!strcmp(id_of(0, -1), BKJ_FIRST), "the first that covers the home is the first job");
+    char a[BKJ_ID], b[BKJ_ID], id[BK_ID_LEN], p[PATH_MAX];
+    snprintf(a, sizeof a, "%s", id_of(0, 0));
+    snprintf(b, sizeof b, "%s", id_of(1, 0));
+    lock_(&mu);
+    snprintf(id, sizeof id, "%s", DD(0, 0)->disk.n ? DD(0, 0)->disk.ids[0] : "");
+    for (int i = 0; i < ndests; i++) { memset(dests[i]->sec->key, 7, BKC_KEY); dests[i]->have_key = 1; }
+    quiet_unlock();
+    const BkAt bad[] = { { "ffffffff", NULL, 0 }, { "ffffffff", a, 0 }, { BKJ_FIRST, "ffffffff", 0 }, { BKJ_FIRST, b, 0 }, { NULL, a, 0 }, { NULL, NULL, 0 }, { "", "", 0 }, { BKJ_FIRST, a, 1 } };
+    const char *one[1] = { "" };
+    forget_ran();
+#define NO(x, what) do { err[0] = 0; CHECK(API(x) && lerr_has(err, "backup.noSuchJob"), "%s with at %zu: '%s'", what, i, err); } while (0)
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) {
+        const BkAt *at = &bad[i];
+        NO(backup_run_now_at(at, err, sizeof err) == -1, "run now");
+        NO(backup_pause_at(at, 1, err, sizeof err) == -1, "pause");
+        NO(backup_cancel_at(at, err, sizeof err) == -1, "cancel");
+        NO(backup_lock_at(at, err, sizeof err) == -1, "lock");
+        NO(backup_look_at(at, err, sizeof err) == 0, "look");
+        NO(backup_list_json_at(at, err, sizeof err) == NULL, "list");
+        NO(backup_ls_json_at(at, id, "", err, sizeof err) == NULL, "ls");
+        NO(backup_restore_list_at(at, id, one, 1, 0, " (r)", NULL, err, sizeof err) == -1, "restore");
+        NO(backup_delete_at(at, id, err, sizeof err) == -1, "delete");
+        NO(backup_unlock_at(at, "a passphrase", 0, err, sizeof err) == -1, "unlock");
+        NO(backup_unlock_at(at, "a passphrase", 1, err, sizeof err) == -1, "encrypt");
+        NO(backup_snapshot_path_at(at, id, p, sizeof p, err, sizeof err) == -1, "path");
+        CHECK(API(backup_looked_at(at, 1)) == 1, "nothing to wait for");
+    }
+    for (size_t i = 100; i < 101; i++) {    /* what isn't about several of them at once */
+        NO(backup_list_json_at(&ALL, err, sizeof err) == NULL, "list of all");
+        NO(backup_ls_json_at(&ALL, id, "", err, sizeof err) == NULL, "ls of all");
+        NO(backup_restore_list_at(&ALL, id, one, 1, 0, " (r)", NULL, err, sizeof err) == -1, "restore of all");
+        NO(backup_delete_at(&ALL, id, err, sizeof err) == -1, "delete of all");
+        NO(backup_unlock_at(&ALL, "a passphrase", 1, err, sizeof err) == -1, "encrypt all");
+        NO(backup_look_at(&ALL, err, sizeof err) == 0, "look at all");
+        NO(backup_snapshot_path_at(&ALL, id, p, sizeof p, err, sizeof err) == -1, "path of all");
+    }
+    turn(50);
+    lock_(&mu);
+    for (int i = 0; i < ndests; i++) CHECK(!dests[i]->asked && !dests[i]->pause && !dests[i]->cancel && dests[i]->have_key && !dests[i]->del[0] && !dests[i]->open.want && dests[i]->disk.n == 1, "nothing was done to %d", i);
+    CHECK(!rjob.pending && !ran[0], "nothing was asked of anybody");
+    quiet_unlock();
+
+    /* which ones: a job, one, everything, and the first one's as always */
+    CHECK(!API(backup_pause_at(AT(1, -1), 1, err, sizeof err)) && IN(!DD(0, 0)->pause && DD(1, 0)->pause && DD(1, 1)->pause), "pause of a job");
+    CHECK(!API(backup_pause_at(AT(1, 0), 0, err, sizeof err)) && IN(!DD(1, 0)->pause && DD(1, 1)->pause), "of one destination");
+    CHECK(!API(backup_pause_at(NULL, 1, err, sizeof err)) && IN(DD(0, 0)->pause && DD(1, 0)->pause && DD(1, 1)->pause), "of everything");
+    (void)API((backup_pause(0), 0));
+    CHECK(IN(!DD(0, 0)->pause && DD(1, 0)->pause && DD(1, 1)->pause), "the command's is only the first one's");
+    (void)API((backup_cancel(), 0));
+    CHECK(IN(DD(1, 0)->pause && DD(1, 1)->pause), "and its cancel");
+    CHECK(!API(backup_cancel_at(NULL, err, sizeof err)) && IN(!DD(1, 0)->pause && !DD(1, 1)->pause), "cancel of everything");
+    (void)API((backup_lock(), 0));
+    CHECK(IN(!DD(0, 0)->have_key && DD(1, 0)->have_key && DD(1, 1)->have_key), "the command's lock is only the first one's");
+    CHECK(!API(backup_lock_at(AT(1, 1), err, sizeof err)) && IN(DD(1, 0)->have_key && !DD(1, 1)->have_key), "lock of one");
+    CHECK(!API(backup_lock_at(NULL, err, sizeof err)) && IN(!DD(1, 0)->have_key) && WAIT(no_secrets(), 3), "lock of everything, and there is no key left");
+    forget_ran();
+    LATER(2);
+    CHECK(!API(backup_run_now_at(AT(1, -1), err, sizeof err)) && WAIT(!busy() && !strcmp(ran, "B1 B2 "), 10), "run now of a job: %s", ran_now());
+    forget_ran();
+    LATER(2);
+    CHECK(!API(backup_run_now_at(NULL, err, sizeof err)) && WAIT(!busy() && !strcmp(ran, "A0 "), 10), "run now, as always: %s", ran_now());
+
+    /* what is asked of one is of that one */
+    char *l = NULL;
+    CHECK(WAIT(DD(1, 0)->disk.n == 2, 5) && (l = API(backup_list_json_at(AT(1, 0), err, sizeof err))), "its list");
+    free(l);
+    lock_(&mu); snprintf(id, sizeof id, "%s", DD(1, 0)->disk.ids[1]); quiet_unlock();
+    CHECK(!API(backup_snapshot_path_at(AT(1, 0), id, p, sizeof p, err, sizeof err)) && disk_of(p) == 1 && strstr(p, id_of(1, -1)), "its path: %s", p);
+    CHECK(API(backup_snapshot_path_at(AT(0, 0), "2020-01-01-000000", p, sizeof p, err, sizeof err)) == -1 && !err[0], "one that isn't there is no failure");
+    char *ls = NULL;
+    for (int i = 0; i < 1000 && !(ls = API(backup_ls_json_at(AT(1, 0), id, "", err, sizeof err))) && !err[0]; i++) turn(5);
+    CHECK(ls && strstr(ls, "\"Docs\"") && !strstr(ls, "\"Pics\""), "what it copied: %s %s", ls ? ls : "", err);
+    free(ls);
+    CHECK(!API(backup_delete_at(AT(1, 0), id, err, sizeof err)) && WAIT(DD(1, 0)->disk.n == 1 && !busy(), 5) && IN(DD(0, 0)->disk.n) == 2 && IN(DD(1, 1)->disk.n) == 2, "one deleted, there: %s", err);
+    CHECK(is_there(1, "*~*/job.json") && !is_there(0, "*/job.json"), "whose folder it is, but in the first one's");
+}
+
+static void c_order(void) {
+    start();
+#define JOBS(a, b, c, d) "[" JOB("", WHOLE, DEST("@0", a, "false") "," DEST("@1", b, "false")) "," JOB("Docs", "\"Docs\"", DEST("@0", c, "false")) "," JOB("Pics", "\"Pics\"", DEST("@2", d, "false")) "]"
+    CHECK(!set_jobs(JOBS("manual", "manual", "manual", "manual")), "%s", err);
+    CHECK(WAIT(!pending() && ndests == 4 && !busy(), 5), "taken and looked at");
+    /* what is asked for: in the order it was */
+    set_mode(0, SILENT_WRITING);
+    CHECK(!API(backup_run_now_at(AT(0, 0), err, sizeof err)) && WAIT(work == W_BACKUP, 5), "%s", err);
+    CHECK(!API(backup_run_now_at(AT(2, 0), err, sizeof err)) && !API(backup_run_now_at(AT(1, 0), err, sizeof err)) && !API(backup_run_now_at(AT(0, 1), err, sizeof err)), "%s", err);
+    CHECK(API(backup_run_now_at(AT(0, 0), err, sizeof err)) == -1 && lerr_has(err, "backup.alreadyRunning"), "the one that copies: %s", err);
+    CHECK(SAYS(id_of(2, 0), "\"state\":\"waiting\"", 3) && says(id_of(1, 0), "\"state\":\"waiting\"") && says(id_of(0, 0), "\"state\":\"running\""), "the others wait: %.300s", about(id_of(2, 0)));
+    CHECK(strstr(status(), "\"now\":[{\"kind\":\"backup\",\"job\":\"00000000\"") != NULL, "what is being done");
+    set_mode(0, FINE);
+    CHECK(WAIT(!busy() && strlen(ran) == 12, 10) && !strcmp(ran_now(), "A0 C2 B0 A1 "), "in the order they were asked for: %s", ran_now());
+    CHECK(strstr(status(), "\"now\":[]") != NULL, "and nothing now");
+
+    /* what is due: the one that waits longest first, each by its own schedule */
+    CHECK(!set_jobs("[]") && WAIT(!ndests && slots() == 0, 5), "all gone: %s", err);
+    CHECK(!set_jobs(JOBS("hourly", "manual", "daily", "hourly")) && WAIT(!pending() && ndests == 4 && !busy(), 5), "%s", err);
+    LATER(400);                             /* (none starts by itself in the first five minutes) */
+    long t0 = time(NULL);
+    lock_(&mu);
+    DD(0, 0)->last_ok = t0 - 100; DD(0, 1)->last_ok = t0 - 900000; DD(1, 0)->last_ok = t0 - 86400 + 4000; DD(2, 0)->last_ok = t0 - 200;
+    for (int i = 0; i < ndests; i++) dests[i]->next = 0;
+    ran[0] = 0;
+    wake();
+    quiet_unlock();
+    turn(100);
+    CHECK(WAIT(!busy(), 5) && !ran_now()[0], "nobody is due: %s", ran_now());
+    CHECK(WAIT(DD(0, 0)->next == t0 - 100 + 3600 && DD(1, 0)->next == t0 + 4000 && DD(0, 1)->next == 0, 5), "when each one is: %ld %ld %ld", (long)IN(DD(0, 0)->next) - t0, (long)IN(DD(1, 0)->next) - t0, (long)IN(DD(0, 1)->next));
+    later(3450);                            /* only the third job */
+    CHECK(WAIT(!busy() && ran[0], 10) && !strcmp(ran_now(), "C2 "), "the one that is due: %s", ran_now());
+    forget_ran();
+    later(90000);
+    CHECK(WAIT(!busy() && strlen(ran) >= 9, 10) && !strcmp(ran_now(), "A0 B0 C2 "), "the longest first: %s", ran_now());
+    /* what the person asks for, before what is due */
+    forget_ran();
+    set_mode(2, SILENT_WRITING);
+    CHECK(!API(backup_run_now_at(AT(2, 0), err, sizeof err)) && WAIT(work == W_BACKUP, 5), "%s", err);
+    later(90000);
+    CHECK(!API(backup_run_now_at(AT(0, 1), err, sizeof err)), "%s", err);
+    set_mode(2, FINE);
+    CHECK(WAIT(!busy() && strlen(ran) >= 12, 10) && !strncmp(ran_now(), "C2 A1 A0 B0 ", 12), "asked for before due: %s", ran_now());
+    /* another schedule, at once; and Backups off */
+    forget_ran();
+    CHECK(!resend("\"interval\":\"hourly\"", "\"interval\":\"weekly\""), "%s", err);
+    CHECK(WAIT(DD(0, 0)->next > time(NULL) + 6 * 86400, 5), "weekly from now on");
+    CHECK(!resend("\"off\":false", "\"off\":true") && WAIT(DD(0, 0)->next == 0 && DD(1, 0)->next == 0, 5), "off: nobody is due");
+    later(30 * 86400);
+    turn(200);
+    CHECK(!ran_now()[0], "off: %s", ran_now());
+    CHECK(!API(backup_run_now_at(AT(1, 0), err, sizeof err)) && WAIT(!busy() && !strcmp(ran, "B0 "), 10), "but when it is asked for: %s", ran_now());
+    /* at an hour: from when the last one really was, not from its name */
+    CHECK(!resend("\"off\":true", "\"off\":false") && !resend("\"interval\":\"weekly\",\"at\":null", "\"interval\":\"daily\",\"at\":\"04:30\""), "%s", err);
+    lock_(&mu);
+    long ok = time(NULL) - 7200, want = bkj_due(86400, 4 * 60 + 30, ok, 0, 0, 0, started_at, time(NULL));
+    DD(0, 0)->last_ok = ok; DD(0, 0)->last_try = 0; DD(0, 0)->next = 0;
+    wake();
+    quiet_unlock();
+    CHECK(want < time(NULL) || WAIT(DD(0, 0)->next == want, 5), "at half past four: %ld, not %ld", want, (long)IN(DD(0, 0)->next));
+}
+
+/* one is in trouble, and the others are always made, on time */
+static void c_one_bad(void) {
+    static const struct { const char *name; int mode, broken, ro; const char *says; } bads[] = {
+        { "its disk is out", OUT, 0, 0, "\"state\":\"nodest\"" }, { "its disk is full", FULL, 0, 0, "\"state\":\"failed\"" },
+        { "its disk doesn't answer", SILENT, 0, 0, "\"checking\":true" }, { "it fails", FINE, 1, 0, "\"error\":\"backup.snapshotFailed\"" },
+        { "it can't be written", FINE, 0, 1, "\"state\":\"refused\",\"why\":\"backup.destUnwritable\"" },
+    };
+    start();
+    CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@0", "hourly", "false") "," DEST("@1", "hourly", "false")) "," JOB("Docs", "\"Docs\"", DEST("@2", "hourly", "false")) "]"), "%s", err);
+    CHECK(WAIT(!pending() && ndests == 3, 5) && !run_all(), "all made: %s", err);
+    LATER(400);
+    for (size_t i = 0; i < sizeof bads / sizeof *bads; i++) {
+        if (bads[i].ro && !getuid()) continue;
+        lock_(&mu); ran[0] = 0; DD(0, 0)->last_ok -= 60; quiet_unlock();      /* the one that waits longest: its turn is the first */
+        long ok0 = IN(DD(0, 0)->last_ok), ok1 = IN(DD(0, 1)->last_ok), ok2 = IN(DD(1, 0)->last_ok);
+        __atomic_store_n(&broken[0], bads[i].broken, __ATOMIC_SEQ_CST);
+        if (bads[i].ro) sh("chmod 555 '%s/d0'", T);
+        set_mode(0, bads[i].mode);
+        double t = now_s();
+        later(3700);
+        CHECK(WAIT(DD(0, 1)->last_ok > ok1 && DD(1, 0)->last_ok > ok2, 10), "%s: the others are made: %s", bads[i].name, ran_now());
+        CHECK(now_s() - t < 5 * slower, "%s: and soon: %.1f s", bads[i].name, now_s() - t);
+        CHECK(SAYS(id_of(0, 0), bads[i].says, 5), "%s: it says so (%s): %.700s", bads[i].name, bads[i].says, about(id_of(0, 0)));
+        CHECK(SAYS(id_of(0, 1), "\"state\":\"idle\"", 5) && SAYS(id_of(1, 0), "\"state\":\"idle\"", 5), "%s: and nothing of the others", bads[i].name);
+        CHECK(IN(DD(0, 0)->last_ok) == ok0, "%s: it wasn't made", bads[i].name);
+        /* right again: it is made without being asked for */
+        __atomic_store_n(&broken[0], 0, __ATOMIC_SEQ_CST);
+        if (bads[i].ro) sh("chmod 755 '%s/d0'", T);
+        set_mode(0, FINE);
+        later(1000);
+        CHECK(WAIT(DD(0, 0)->last_ok > ok0 && !busy(), 10) && says(id_of(0, 0), "\"state\":\"idle\""), "%s: once it is right, it is made: %.600s", bads[i].name, about(id_of(0, 0)));
+        LATER(5);
+    }
+    /* everything is asked for: one that is away and one that is locked don't refuse it for the rest */
+    CHECK(!resend("\"dests\":[", "\"dests\":[{\"path\":\"@4\",\"include\":null,\"interval\":\"manual\",\"at\":null,\"encrypt\":true},") && WAIT(!pending() && ndests == 4 && !busy(), 5), "%s", err);
+    set_mode(0, OUT);
+    LATER(2);
+    forget_ran();
+    CHECK(!API(backup_run_now_at(&ALL, err, sizeof err)), "run now of everything: %s", err);
+    CHECK(WAIT(work == W_NONE && strlen(ran) == 6, 10) && !strcmp(ran_now(), "A1 B2 "), "the ones that can: %s", ran_now());
+    CHECK(SAYS(id_of(0, 0), "\"state\":\"locked\"", 5) && SAYS(id_of(0, 1), "\"state\":\"nodest\"", 5), "and each of the others says why not");
+    set_mode(0, FINE);
+    CHECK(!drop(id_of(0, 0)), "%s", err);
+    /* it stops answering in the middle: it is told, and then the others go */
+    lock_(&mu); ran[0] = 0; silent_s = 0.6; DD(0, 0)->last_ok -= 5000; quiet_unlock();
+    set_mode(0, SILENT_WRITING);
+    later(3700);
+    CHECK(WAIT(work == W_BACKUP && waits(0), 10), "it copies: %s", ran_now());
+    set_mode(0, SILENT);
+    int told = 0;
+    for (double e = now_s() + 5 * slower; !told && now_s() < e; turn(10)) told = strstr(status(), "\"silent\":true") != NULL;
+    CHECK(told, "a disk that says nothing in the middle of a copy: %.300s", from("\"now\""));
+    set_mode(0, FINE);
+    CHECK(WAIT(!busy() && strlen(ran) >= 9, 10) && !strstr(status(), "\"silent\":true"), "and it goes on: %s", ran_now());
+}
+
+/* late is of a computer that is on: a night off, or asleep, isn't a fault of the backups */
+static int is_late(int i, int k) { char id[BKJ_ID]; snprintf(id, sizeof id, "%s", id_of(i, k)); return says(id, "\"late\":true"); }
+static void c_late(void) {
+    start();
+    CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@0", "hourly", "false") "," DEST("@1", "manual", "false")) "," JOB("Docs", "\"Docs\"", DEST("@2", "daily", "false")) "]"), "%s", err);
+    CHECK(WAIT(!pending() && ndests == 3, 5) && !run_all(), "all made: %s", err);
+    LATER(3000);
+    CHECK(!API(backup_pause_at(NULL, 1, err, sizeof err)), "%s", err);      /* so that none is made by itself here */
+    later(3 * 3600);
+    CHECK(is_late(0, 0) && !is_late(0, 1) && !is_late(1, 0), "hours on, and none made: only the hourly one: %.400s", about(id_of(0, 0)));
+    /* asleep for a night: when it wakes up, none has had a chance */
+    lock_(&mu); for (int i = 0; i < ndests; i++) dests[i]->last_ok = time(NULL) - 60; quiet_unlock();
+    CHECK(!is_late(0, 0), "up to date");
+    __atomic_add_fetch(&asleep, 9 * 3600, __ATOMIC_SEQ_CST);
+    later(9 * 3600);
+    CHECK(!is_late(0, 0), "just woken up: %.400s", about(id_of(0, 0)));
+    later(1500);
+    CHECK(!is_late(0, 0), "nor while it hasn't had a fair chance");
+    later(600);
+    CHECK(is_late(0, 0), "then it is");
+    /* off for a night: the session has just started */
+    lock_(&mu); started_at = time(NULL); woke_at = 0; quiet_unlock();
+    CHECK(!is_late(0, 0), "just started");
+    later(LATE_CHANCE + 1);
+    CHECK(is_late(0, 0), "and not made since");
+    /* one that isn't there has a week */
+    set_mode(2, OUT);
+    CHECK(API(backup_look_at(AT(1, 0), err, sizeof err)) > 0 && SAYS(id_of(1, 0), "\"available\":false", 5), "out");
+    later(4 * 86400);
+    CHECK(!is_late(1, 0), "four days away");
+    later(4 * 86400);
+    CHECK(is_late(1, 0), "eight");
+    /* waiting behind another one isn't late: it is about to be made */
+    set_mode(2, FINE);
+    set_mode(1, SILENT_WRITING);
+    CHECK(!API(backup_run_now_at(AT(0, 1), err, sizeof err)) && WAIT(work == W_BACKUP, 5), "%s", err);
+    CHECK(!API(backup_pause_at(NULL, 0, err, sizeof err)) && SAYS(id_of(0, 0), "\"state\":\"waiting\"", 5) && !is_late(0, 0), "waiting: %.400s", about(id_of(0, 0)));
+    set_mode(1, FINE);
+    CHECK(WAIT(!busy() && strlen(ran) >= 18, 10) && !is_late(0, 0) && !is_late(1, 0), "made: %s", ran_now());
+}
+
+/* what is removed while something of it is going on */
+static void c_removed(void) {
+    start();
+    CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@0", "manual", "false") "," DEST("@1", "manual", "false")) "," JOB("Docs", "\"Docs\"", DEST("@2", "manual", "false")) "]"), "%s", err);
+    CHECK(WAIT(!pending() && ndests == 3 && !busy(), 5), "taken");
+    char a0[BKJ_ID], b[BKJ_ID], q[PATH_MAX];
+    snprintf(a0, sizeof a0, "%s", id_of(0, 0));
+    set_mode(0, SILENT_WRITING);
+    CHECK(!API(backup_run_now_at(AT(0, 0), err, sizeof err)) && WAIT(work == W_BACKUP && waits(0), 5), "%s", err);
+    CHECK(!API(backup_run_now_at(AT(0, 1), err, sizeof err)), "%s", err);
+    CHECK(!drop(a0), "removed while it copies: %s", err);
+    CHECK(!strstr(now_text(), a0) && !strstr(status(), a0) && strstr(jtext, "\"now\":[]"), "it is gone at once, though its disk says nothing");
+    CHECK(IN(slots()) == 3 && IN(working != NULL), "what the thread uses is there until it ends");
+    set_mode(0, FINE);
+    CHECK(WAIT(!busy() && !strcmp(ran + 1, "0 A1 "), 10), "the next one goes: %s", ran_now());
+    CHECK(WAIT(slots() == 2 && ndests == 2, 5), "and what was used is given back: %d", IN(slots()));
+    CHECK(!is_there(0, ENDED) && is_there(1, ENDED), "its backup wasn't ended");
+    CHECK(!strstr(status(), a0) && !strstr(saved(), a0), "and nothing of it comes back");
+
+    /* a job, while its disk is looked at: the late answer changes nothing */
+    set_mode(2, SILENT);
+    snprintf(b, sizeof b, "%s", id_of(1, -1));
+    CHECK(API(backup_look_at(AT(1, 0), err, sizeof err)) > 0 && WAIT(waits(2), 5), "looked at");
+    CHECK(!drop(b), "%s", err);
+    set_mode(2, FINE);
+    CHECK(WAIT(slots() == 1 && nlooks == 0, 5), "the look ends");
+    CHECK(!strstr(now_text(), b) && !strstr(saved(), b), "the job stays gone, here and in the file");
+
+    /* one being checked is seen, isn't saved, keeps its id when it is sent back, and is backed up as soon as it is taken */
+    set_mode(3, SILENT);
+    CHECK(!add_dest_("@3") && WAIT(waits(3), 5), "%s", err);
+    CHECK(strstr(now_text(), "\"pending\":true") && !strstr(saved(), "/d3") && strstr(status(), "\"pending\":true,\"ok\":false"), "being checked: seen, and not saved");
+    char mid[BKJ_ID] = "", *s = now_text(), *m = strstr(s, "/d3\"");
+    while (m && m > s && strncmp(m, "{\"id\":\"", 7)) m--;
+    if (m) snprintf(mid, sizeof mid, "%.8s", m + 7);
+    CHECK(!resend("\"pauseOnBattery\":false", "\"pauseOnBattery\":true") && !resend("\"pauseOnBattery\":true", "\"pauseOnBattery\":false"), "sent back as it came: %s", err);
+    CHECK(!API(backup_run_now_at(&(BkAt){ BKJ_FIRST, mid, 0 }, err, sizeof err)), "run now, for when it is taken: %s", err);
+    set_mode(3, FINE);
+    CHECK(WAIT(!pending() && ndests == 2 && !busy() && DD(0, 0)->last.ok == 1 && DD(0, 0)->last.id[0], 10) && !strcmp(id_of(0, 0), mid), "taken where it was put, with its id, and backed up: %s %s", id_of(0, 0), mid);
+    CHECK(strstr(saved(), mid) != NULL, "and saved");
+    /* and one that isn't in the next settings is forgotten */
+    set_mode(4, SILENT);
+    CHECK(!add_dest_("@4") && WAIT(waits(4), 5), "%s", err);
+    char pid[BKJ_ID] = "";
+    m = strstr(s = now_text(), "/d4\"");
+    while (m && m > s && strncmp(m, "{\"id\":\"", 7)) m--;
+    if (m) snprintf(pid, sizeof pid, "%.8s", m + 7);
+    CHECK(!drop(pid) && !strstr(now_text(), "/d4"), "forgotten: %s", err);
+    set_mode(4, FINE);
+    CHECK(WAIT(nlooks == 0, 5) && !strstr(now_text(), "/d4") && !strstr(saved(), "/d4"), "and its answer changes nothing");
+
+    /* a restore from one that is removed goes on */
+    const char *one[1] = { "Docs" };
+    char id[BK_ID_LEN];
+    lock_(&mu); snprintf(id, sizeof id, "%s", DD(0, 0)->disk.n ? DD(0, 0)->disk.ids[0] : ""); quiet_unlock();
+    set_mode(3, SILENT);
+    CHECK(!API(backup_restore_list_at(AT(0, 0), id, one, 1, 0, " (r)", NULL, err, sizeof err)) && WAIT(work == W_RESTORE, 5), "%s", err);
+    CHECK(!drop(mid), "%s", err);
+    set_mode(3, FINE);
+    CHECK(WAIT(rres.done && !busy(), 10) && IN(rres.ok), "it ends: %s", rres.error);
+    CHECK(WAIT(slots() == 1, 5), "and is given back");
+    /* everything; a restore needs one, and the command makes the first job again */
+    CHECK(!set_jobs("[]") && WAIT(!ndests && !slots() && no_secrets(), 5), "%s", err);
+    CHECK(is_there(1, ENDED), "removing never deletes a backup");
+    CHECK(API(backup_run_now_at(NULL, err, sizeof err)) == -1 && lerr_has(err, "backup.noDestination"), "without any: %s", err);
+    snprintf(q, sizeof q, "{\"dest\":\"%s/d1\",\"interval\":\"daily\",\"pauseOnBattery\":false,\"encrypt\":false,\"exclude\":[\"Pics\"]}", T);
+    CHECK(!API(backup_configure(q, err, sizeof err)) && WAIT(ndests == 1 && !pending(), 5) && !strcmp(id_of(0, -1), BKJ_FIRST), "the command makes the first job again: %s", err);
+    CHECK(WAIT(DD(0, 0)->disk.known == 2 && DD(0, 0)->disk.n == 1, 5) && IN(DD(0, 0)->cf->interval) == 86400, "which goes on with its backups");
+}
+
+/* a restore doesn't wait for a backup of another destination, which goes on afterwards; and the pause of one isn't the others' */
+static void c_aside(void) {
+    start();
+    CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@0", "manual", "false") "," DEST("@1", "manual", "false")) "," JOB("Docs", "\"Docs\"", DEST("@2", "hourly", "false")) "]"), "%s", err);
+    CHECK(WAIT(!pending() && ndests == 3 && !busy(), 5), "taken");
+    CHECK(!API(backup_run_now_at(AT(0, 1), err, sizeof err)) && WAIT(!busy() && DD(0, 1)->disk.n == 1, 10), "one to restore from: %s", err);
+    char id[BK_ID_LEN];
+    const char *one[1] = { "Pics" };
+    lock_(&mu); snprintf(id, sizeof id, "%s", DD(0, 1)->disk.ids[0]); quiet_unlock();
+    forget_ran();
+    never = "backup.interrupted";
+    set_mode(0, SILENT_WRITING);
+    CHECK(!API(backup_run_now_at(AT(0, 0), err, sizeof err)) && WAIT(work == W_BACKUP && waits(0), 5), "%s", err);
+    CHECK(API(backup_restore_list(id, one, 1, 0, " (r)", NULL, err, sizeof err)) == -1 && lerr_has(err, "backup.busy"), "the command's, of the one that copies, is refused as always: %s", err);
+    CHECK(!API(backup_restore_list_at(AT(0, 1), id, one, 1, 0, " (r)", NULL, err, sizeof err)), "of another one it isn't: %s", err);
+    CHECK(API(backup_restore_list_at(AT(0, 1), id, one, 1, 0, " (r)", NULL, err, sizeof err)) == -1 && lerr_has(err, "backup.busy"), "one restore at a time: %s", err);
+    set_mode(0, FINE);
+    CHECK(WAIT(rres.done, 10) && IN(rres.ok) && !strcmp(rres.dest, id_of(0, 1)), "restored");
+    CHECK(WAIT(!busy() && DD(0, 0)->last.id[0], 10) && !strcmp(ran_now(), "A0 A0 "), "then the copy goes on: %s", ran_now());
+    CHECK(IN(DD(0, 0)->last.ok) == 1 && !bad_event, "and nobody is told that it was interrupted (%d)", bad_event);
+
+    /* paused in the middle: another one goes meanwhile */
+    forget_ran();
+    LATER(2);
+    set_mode(0, SILENT_WRITING);
+    CHECK(!API(backup_run_now_at(AT(0, 0), err, sizeof err)) && WAIT(work == W_BACKUP && waits(0), 5), "%s", err);
+    CHECK(!API(backup_pause_at(AT(0, 0), 1, err, sizeof err)), "%s", err);
+    set_mode(0, FINE);
+    CHECK(SAYS(id_of(0, 0), "\"state\":\"paused\"", 5), "paused: %.300s", about(id_of(0, 0)));
+    CHECK(!API(backup_run_now_at(AT(1, 0), err, sizeof err)) && WAIT(DD(1, 0)->last.id[0], 10), "the other one is made: %s", ran_now());
+    CHECK(says(id_of(0, 0), "\"state\":\"paused\""), "and it is still paused: %.300s", about(id_of(0, 0)));
+    CHECK(!API(backup_pause_at(AT(0, 0), 0, err, sizeof err)) && WAIT(!busy() && DD(0, 0)->disk.n == 2, 10), "until it isn't: %s", ran_now());
+    CHECK(!bad_event, "nobody is told");
+    never = NULL;
+
+    /* Stop: it is told, and one that was due doesn't begin again at once */
+    forget_ran();
+    set_mode(2, SILENT_WRITING);
+    later(4000);
+    CHECK(WAIT(work == W_BACKUP && waits(2), 10), "due");
+    CHECK(!API(backup_cancel_at(NULL, err, sizeof err)), "%s", err);
+    set_mode(2, FINE);
+    CHECK(WAIT(work == W_NONE && DD(1, 0)->last.ok == -1, 10), "stopped");
+    turn(200);
+    CHECK(!strcmp(ran_now(), "B2 "), "and it stays so: %s", ran_now());
+    later(3700);
+    CHECK(WAIT(!busy() && DD(1, 0)->last.ok == 1, 10), "until its next time: %s", ran_now());
+
+    /* what it copies changes while it copies: it stops, and goes on with what is asked for now */
+    forget_ran();
+    LATER(2);
+    set_mode(0, SILENT_WRITING);
+    CHECK(!API(backup_run_now_at(AT(0, 0), err, sizeof err)) && WAIT(work == W_BACKUP && waits(0), 5), "%s", err);
+    CHECK(!resend("\"exclude\":[]", "\"exclude\":[\"Pics\"]"), "%s", err);
+    set_mode(0, FINE);
+    CHECK(WAIT(!busy() && DD(0, 0)->disk.n == 3, 10) && !strcmp(ran_now(), "A0 A0 "), "once more: %s", ran_now());
+    lock_(&mu); snprintf(id, sizeof id, "%s", DD(0, 0)->disk.n ? DD(0, 0)->disk.ids[DD(0, 0)->disk.n - 1] : ""); quiet_unlock();
+    char p[100];
+    snprintf(p, sizeof p, "*/%s/Pics/b.txt", id);
+    CHECK(!is_there(0, p), "without what was just excluded");
+}
+
+static void c_encrypted(void) {
+    start();
+    sh("printf '%s work' > '%s/Docs/a.txt'; printf '%s photo' > '%s/Pics/b.txt'", SECRET, H, SECRET, H);
+    CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@0", "manual", "true") "," DEST("@1", "manual", "true") "," DEST("@2", "manual", "false")) "," JOB("Docs", "\"Docs\"", DEST("@3", "manual", "true")) "]"), "%s", err);
+    CHECK(WAIT(!pending() && ndests == 4 && !busy(), 5), "taken");
+    CHECK(!API(backup_run_now_at(&ALL, err, sizeof err)) && WAIT(work == W_NONE && DD(0, 2)->last.id[0], 10), "%s", err);
+    CHECK(SAYS(id_of(0, 0), "\"state\":\"locked\"", 3) && SAYS(id_of(1, 0), "\"state\":\"locked\"", 3) && !strcmp(ran_now(), "A2 "), "those to be encrypted wait, the rest doesn't: %s", ran_now());
+    CHECK(!in_the_clear(0) && !in_the_clear(1) && !in_the_clear(3) && in_the_clear(2), "and nothing of them is written");
+    forget_ran();
+    LATER(2);
+    static const char *const pass[] = { "the first passphrase", "the second passphrase" };
+    for (int i = 0; i < 2; i++) {
+        CHECK(!API(backup_unlock_at(AT(0, i), pass[i], 1, err, sizeof err)), "%s", err);
+        CHECK(SAYS(id_of(0, i), "\"unlock\":{\"done\":true,\"ok\":true", 10), "set up: %.900s", about(id_of(0, i)));
+        lock_(&mu); memcpy(keys[i], DD(0, i)->sec->key, BKC_KEY); quiet_unlock();
+    }
+    CHECK(memcmp(keys[0], keys[1], BKC_KEY), "each with its own key");
+    CHECK(WAIT(!strcmp(ran, "A0 A1 ") && work == W_NONE, 10), "what waited for a passphrase goes on with it: %s", ran_now());
+    CHECK(!API(backup_unlock_at(AT(1, 0), pass[0], 1, err, sizeof err)) && WAIT(DD(1, 0)->have_key && !busy(), 10), "the same passphrase in another one: %s", err);
+    lock_(&mu); memcpy(keys[3], DD(1, 0)->sec->key, BKC_KEY); quiet_unlock();
+    CHECK(memcmp(keys[0], keys[3], BKC_KEY), "isn't the same key");
+    for (int d = 0; d < 4; d++) CHECK((d == 2) == (in_the_clear(d) != 0) && nfiles, "disk %d: %d of %d in the clear, %s", d, nclear, nfiles, found);
+
+    /* Lock, one and all: no key is left anywhere, once what was copying with it ends */
+    CHECK(!API(backup_lock_at(AT(0, 0), err, sizeof err)) && IN(!DD(0, 0)->have_key && DD(0, 1)->have_key), "one");
+    CHECK(says(id_of(0, 0), "\"locked\":true") && says(id_of(0, 1), "\"locked\":false"), "it says so");
+    LATER(2);
+    set_mode(1, SILENT_WRITING);
+    CHECK(!API(backup_run_now_at(AT(0, 1), err, sizeof err)) && WAIT(work == W_BACKUP && waits(1), 5), "%s", err);
+    CHECK(!API(backup_lock_at(NULL, err, sizeof err)), "%s", err);
+    CHECK(API(backup_unlock_at(AT(0, 1), pass[0], 0, err, sizeof err)) == -1 && lerr_has(err, "backup.busy"), "not another key for what is copying: %s", err);
+    set_mode(1, FINE);
+    CHECK(WAIT(work == W_NONE && !chk_of && no_secrets(), 10), "no key and no passphrase is left in memory");
+    CHECK(IN(DD(0, 1)->last.ok) == 1 && !in_the_clear(1), "the one that was copying ended with its own copy of the key: %s", found);
+
+    /* all with one passphrase: it opens those that are of it, and says it of each one */
+    CHECK(!API(backup_unlock_at(&ALL, pass[0], 0, err, sizeof err)), "%s", err);
+    CHECK(SAYS(id_of(0, 0), "\"unlock\":{\"done\":true,\"ok\":true", 10) && SAYS(id_of(1, 0), "\"unlock\":{\"done\":true,\"ok\":true", 10), "two of them");
+    CHECK(SAYS(id_of(0, 1), "\"unlock\":{\"done\":true,\"ok\":false,\"error\":\"backup.wrongPassphrase\"}", 10), "not the third: %.900s", about(id_of(0, 1)));
+    CHECK(IN(!DD(0, 1)->have_key && !memcmp(DD(0, 0)->sec->key, keys[0], BKC_KEY) && !memcmp(DD(1, 0)->sec->key, keys[3], BKC_KEY)), "each its own");
+    CHECK(says(id_of(0, 2), "\"unlock\":null"), "the one in the clear wasn't asked");
+    /* an answer that comes when it was locked again, or removed, opens nothing */
+    CHECK(!API(backup_lock_at(NULL, err, sizeof err)), "%s", err);
+    set_mode(0, SILENT);
+    CHECK(!API(backup_unlock_at(AT(0, 0), pass[0], 0, err, sizeof err)) && WAIT(DD(0, 0)->open.going && waits(0) && !DD(0, 0)->sec->pass[0], 5), "%s", err);
+    CHECK(!API(backup_lock_at(AT(0, 0), err, sizeof err)), "%s", err);
+    CHECK(API(backup_unlock_at(AT(0, 1), pass[1], 0, err, sizeof err)) == 0 && SAYS(id_of(0, 1), "\"unlock\":{\"done\":true,\"ok\":true", 10), "a silent disk doesn't hold another one's: %.900s", about(id_of(0, 1)));
+    set_mode(0, FINE);
+    CHECK(WAIT(!DD(0, 0)->open.going, 10) && IN(!DD(0, 0)->have_key) && says(id_of(0, 0), "backup.interrupted"), "Lock won: %.900s", about(id_of(0, 0)));
+    /* the same, before its thread has read what was typed */
+    CHECK(!API(backup_unlock_at(AT(0, 0), pass[0], 0, err, sizeof err)) && !API(backup_lock_at(AT(0, 0), err, sizeof err)), "%s", err);
+    CHECK(WAIT(!DD(0, 0)->open.going && !DD(0, 0)->open.want, 10) && IN(!DD(0, 0)->have_key) && says(id_of(0, 0), "backup.interrupted"), "Lock won at once: %.900s", about(id_of(0, 0)));
+    /* what is encrypted stays so, whatever the settings say */
+    CHECK(IN(DD(0, 0)->cf->encrypt) && !resend("\"encrypt\":true", "\"encrypt\":false") && IN(DD(0, 0)->cf->encrypt), "%s", err);
+    set_mode(0, SILENT);
+    CHECK(!API(backup_unlock_at(AT(0, 0), pass[0], 0, err, sizeof err)) && WAIT(DD(0, 0)->open.going, 5), "%s", err);
+    CHECK(!drop(id_of(0, 0)), "%s", err);
+    set_mode(0, FINE);
+    CHECK(WAIT(slots() == 3 && ndests == 3, 10), "removed while it opened");
+    CHECK(!API(backup_lock_at(NULL, err, sizeof err)) && WAIT(no_secrets() && !chk_of, 10), "and nothing is left");
+    char *o = saved();
+    CHECK(!strstr(o, "passphrase") && !strstr(get(conf("backup.json")), "passphrase"), "nor is it saved");
+}
+
+/* sources and destinations that only the disk can judge, and what is saved */
+static void c_choices(void) {
+    start();
+    sh("ln -s /tmp '%s/link'; mkdir -p '%s/Docs/deep'", H, H);
+    CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@0", "manual", "false")) "," JOB("Links", "\"link\"", DEST("@1", "manual", "false")) "," JOB("Docs", "\"Docs/deep\",\"nope\"", DEST("@2", "manual", "false")) "]"), "%s", err);
+    CHECK(WAIT(!pending(), 5), "answered");
+    CHECK(strstr(status(), "\"path\":\"link\",\"source\":true,\"pending\":false,\"ok\":false,\"error\":\"backup.sourceOutside\"") != NULL, "what the walk can't get to: %.600s", from("\"choices\""));
+    CHECK(from("\"path\":\"nope\",\"source\":true,\"pending\":false,\"ok\":false,\"error\":\"backup.sourceMissing\"")[0], "what isn't there");
+    CHECK(from("\"path\":\"Docs/deep\",\"source\":true,\"pending\":false,\"ok\":true,\"error\":\"\"")[0], "what is right");
+    CHECK(WAIT(set.njobs == 2 && ndests == 2 && slots() == 2, 5), "a job that has none isn't one: %d", IN(set.njobs));
+    char *f = saved();
+    CHECK(strstr(f, "Docs/deep") && !strstr(f, "nope") && !strstr(f, "link") && !strstr(f, "Links") && !strstr(f, "/d1"), "none of it is saved: %s", f);
+    /* a wider source takes the place of what is in it; a mark under one that is refused goes with it, and is never "everything" */
+    CHECK(!resend("\"sources\":[\"Docs/deep\"]", "\"sources\":[\"Docs\",\"Docs/deep\"]") && WAIT(!pending(), 5), "%s", err);
+    CHECK(strstr(now_text(), "\"sources\":[\"Docs\"]") != NULL, "%s", now_text());
+    char a[PATH_MAX], b[2 * PATH_MAX], q[PATH_MAX];
+    snprintf(a, sizeof a, "\"sources\":[\"Docs\"],\"exclude\":[],\"dests\":[{\"id\":\"%s\"", id_of(1, 0));
+    snprintf(b, sizeof b, "\"sources\":[\"Docs\",\"gone\"],\"exclude\":[],\"dests\":[{\"path\":\"@3\",\"include\":[\"gone/x\"],\"interval\":\"manual\",\"at\":null,\"encrypt\":false},"
+             "{\"path\":\"@5\",\"include\":[\"gone\",\"Docs\"],\"interval\":\"manual\",\"at\":null,\"encrypt\":false},{\"id\":\"%s\"", id_of(1, 0));
+    CHECK(!resend(a, b) && WAIT(!pending(), 5), "%s", err);
+    lock_(&mu);
+    char d3[BKJ_ID] = "", d5[BKJ_ID] = "";
+    for (int i = 0; i < ndests; i++) {
+        const Dest *d = dests[i];
+        int k = disk_of(d->path);
+        if (k == 3) { snprintf(d3, sizeof d3, "%s", d->id); CHECK(d->cf->incl && !d->cf->nincl, "it has nothing to copy, not everything"); }
+        if (k == 5) { snprintf(d5, sizeof d5, "%s", d->id); CHECK(d->cf->nincl == 1 && !strcmp(d->cf->incl[0], "Docs"), "only the mark of what was refused goes"); }
+    }
+    quiet_unlock();
+    CHECK(d5[0], "it was taken");
+    if (d3[0]) {
+        forget_ran();
+        CHECK(!API(backup_run_now_at(&(BkAt){ id_of(1, -1), d3, 0 }, err, sizeof err)) && WAIT(!busy() && dest_of(NULL, d3)->last.when, 5) && !ran_now()[0] && says(d3, "backup.sourceMissing"), "and nothing is copied: %s", ran_now());
+        CHECK(!drop(d3), "%s", err);
+    }
+    f = strdup(now_text());
+    CHECK(!send_text(f), "what is left can be saved again: %s", err);
+    free(f);
+    /* destinations: today's reasons, one twice by two names, and a name that couldn't be saved */
+    static const struct { const char *path, *code; } no[] = { { "@4/none", "backup.destMissing" }, { "@4/file", "backup.destMissing" }, { "@4/name", "backup.destTwice" }, { "@4/ctl", "backup.badDest" } };
+    sh("touch '%s/d4/file'; ln -s ../d0 '%s/d4/name'; d=$(printf 'x\\001y'); mkdir '%s/d4/'\"$d\"; ln -s \"$d\" '%s/d4/ctl'", T, T, T, T);
+    for (size_t i = 0; i < sizeof no / sizeof *no; i++) {
+        CHECK(!add_dest_(no[i].path) && WAIT(!pending(), 5), "%s", err);
+        CHECK(strstr(status(), no[i].code) != NULL && IN(set.j[0].ndests) == 1, "%s: %s, %.600s", no[i].path, no[i].code, from("\"choices\""));
+    }
+    CHECK(!add_dest_(H) && WAIT(!pending(), 5) && strstr(status(), "backup.destInHome"), "the home itself: %.600s", from("\"choices\""));
+
+    /* a new job and its destination have their ids as soon as they are asked for, though nothing of it has been told yet */
+    __atomic_store_n(&slow_source, 1, __ATOMIC_SEQ_CST);
+    set_mode(6, SILENT);
+    CHECK(!resend("\"jobs\":[", "\"jobs\":[" JOB("New", "\"Pics\"", DEST("@6", "manual", "false")) ","), "%s", err);
+    char *w = now_text(), *nj = strstr(w, "\"name\":\"New\"");
+    CHECK(nj && strstr(nj, "\"sources\":[],\"pending\":[\"Pics\"]") && strstr(nj, "\"dests\":[{\"id\":\"") && strspn(nj - 10, "0123456789abcdef") == 8, "%s", w);
+    char newid[BKJ_ID] = "";
+    if (nj) snprintf(newid, sizeof newid, "%.8s", nj - 10);
+    CHECK(!strstr(saved(), "New"), "and it isn't saved yet");
+    __atomic_store_n(&slow_source, 0, __ATOMIC_SEQ_CST);
+    set_mode(6, FINE);
+    CHECK(WAIT(!pending() && ndests == 4, 5) && strstr(saved(), newid), "it keeps it: %d", IN(ndests));
+    CHECK(!drop(newid), "%s", err);
+
+    /* what is refused at once changes nothing */
+    char *was = strdup(now_text());
+    int rev = IN(set.rev);
+    CHECK(set_jobs("[{\"name\":\"x\"}]") == -1 && err[0], "not the settings: %s", err);
+    CHECK(set_jobs("[" JOB("x", "\"../etc\"", DEST("@0", "manual", "false")) "]") == -1 && lerr_has(err, "backup.badPath"), "%s", err);
+    CHECK(set_jobs("[" JOB("x", WHOLE, DEST("@0", "manual", "false") "," DEST("@0", "manual", "false")) "]") == -1 && lerr_has(err, "backup.destTwice"), "%s", err);
+    snprintf(a, sizeof a, "\"id\":\"%s\"", id_of(1, -1));
+    CHECK(resend(a, "\"id\":\"12345678\"") == -1 && lerr_has(err, "backup.noSuchJob"), "%s", err);
+    snprintf(a, sizeof a, "\"id\":\"%s\"", id_of(0, 0));
+    snprintf(q, sizeof q, "\"id\":\"%s\"", id_of(1, 0));
+    CHECK(resend(a, "\"id\":\"87654321\"") == -1 && lerr_has(err, "backup.noSuchJob"), "%s", err);
+    CHECK(resend(a, q) == -1 && err[0], "one of another job: %s", err);
+    snprintf(a, sizeof a, "\"rev\":%d", rev);
+    snprintf(b, sizeof b, "\"rev\":%d", rev - 1);
+    CHECK(resend(a, b) == -1 && lerr_has(err, "backup.changedMeanwhile"), "%s", err);
+    CHECK(!strcmp(was, now_text()), "nothing changed: %s\n%s", was, now_text());
+    free(was);
+    f = strdup(now_text());
+    CHECK(!send_text(f) && !IN(pending()) && IN(set.rev) == rev + 1 && IN(ndests) == IN(slots()), "and as they came, nothing is new: %s", err);
+    free(f);
+}
+
+/* the marks, when there is no memory for them; what an exclusion leaves out; and as many exclusions as there can be */
+static void c_marks(void) {
+    start();
+    CHECK(!set_jobs("[{\"name\":\"\",\"icon\":\"home\",\"sources\":[\"\"],\"exclude\":[],\"dests\":[{\"path\":\"@0\",\"include\":[\"Docs\"],\"interval\":\"manual\",\"at\":null,\"encrypt\":false}]}]"), "%s", err);
+    CHECK(WAIT(!pending() && ndests == 1 && !busy(), 5), "taken");
+    no_memory = 1;
+    CHECK(!API(backup_run_now_at(NULL, err, sizeof err)) && WAIT(!busy() && DD(0, 0)->last.when, 5), "%s", err);
+    CHECK(IN(DD(0, 0)->last.ok) == 0 && !ran_now()[0], "without memory for the marks there is no backup: %s", ran_now());
+    no_memory = 0;
+    CHECK(!run_all() && !strcmp(ran_now(), "A0 ") && is_there(0, "*/Docs/a.txt") && !is_there(0, "*/Pics*"), "with it, what is marked: %s", ran_now());
+    CHECK(!resend("\"exclude\":[]", "\"exclude\":[\"Docs\"]"), "%s", err);
+    forget_ran();
+    CHECK(!run_all() && !ran_now()[0] && says(id_of(0, 0), "\"error\":\"backup.badExclusion\""), "all of it excluded isn't \"it isn't there\": %.900s", about(id_of(0, 0)));
+    CHECK(!resend("\"exclude\":[\"Docs\"]", "\"exclude\":[]") && !resend("\"include\":[\"Docs\"]", "\"include\":[\"Docs\",\"Lost\"]"), "%s", err);
+    CHECK(!run_all() && says(id_of(0, 0), "\"missing\":[\"Lost\"]") && says(id_of(0, 0), "\"ok\":1"), "one that isn't there is told: %.900s", about(id_of(0, 0)));
+    CHECK(!resend("\"include\":[\"Docs\",\"Lost\"]", "\"include\":[\"Lost\"]"), "%s", err);
+    CHECK(!run_all() && says(id_of(0, 0), "\"error\":\"backup.sourceMissing\""), "none of them: %.900s", about(id_of(0, 0)));
+    char x[4096] = "\"exclude\":[";
+    for (int i = 0; i < BKJ_EXCLUDES; i++) snprintf(x + strlen(x), sizeof x - strlen(x), "%s\"no%d\"", i ? "," : "", i);
+    strcat(x, "]");
+    sh("echo x > '%s/no%d'", H, BKJ_EXCLUDES - 1);
+    CHECK(!resend("\"exclude\":[]", x) && !resend("\"include\":[\"Lost\"]", "\"include\":null") && !run_all(), "%s", err);
+    int own = (int)(sizeof default_excl / sizeof *default_excl) - 1;
+    CHECK(IN(most_excl) == own + BKJ_EXCLUDES && !strcmp(last_excl, "no55") && !is_there(0, "*/no55"), "all of them count: %d of %d, %s", IN(most_excl), own + BKJ_EXCLUDES, last_excl);
+    CHECK(is_there(0, "*/Pics/b.txt") && !is_there(0, "*backup-state.json"), "and what is remembered of the disks isn't copied");
+}
+
+/* a change of the settings, or of a disk, at every point where a thread lets go of mu */
+static uint8_t the_key[BKC_KEY];
+static int stride = 1;
+static void x_none(void) { }
+static void x_job(void) { drop(id_of(1, -1)); }
+static void x_dest(void) { drop(id_of(0, 1)); }
+static void x_first(void) { drop(id_of(0, 0)); }
+static void x_all(void) { set_jobs("[]"); }
+static void x_when(void) { resend("\"interval\":\"manual\"", "\"interval\":\"daily\""); }
+static void x_excl(void) { resend("\"exclude\":[]", "\"exclude\":[\"Pics\"]"); }
+static void x_lock(void) { backup_lock_at(NULL, NULL, 0); }
+static void x_out(void) { set_mode(1, OUT); }
+static void x_other(void) { char a[PATH_MAX], q[PATH_MAX]; snprintf(a, sizeof a, "%s/d0", T); snprintf(q, sizeof q, "%s/d3", T); resend(a, q); }
+static const struct { const char *name; void (*fn)(void); int hurts; } changes[] = {      /* hurts: bits of the disks whose backup may not be there */
+    { "nothing", x_none, 0 }, { "a job is removed", x_job, 4 }, { "the encrypted one is removed", x_dest, 2 }, { "the first one is removed", x_first, 1 },
+    { "all of them are", x_all, 7 }, { "another schedule", x_when, 0 }, { "another exclusion", x_excl, 0 }, { "Lock", x_lock, 2 },
+    { "a disk is taken out", x_out, 2 }, { "another folder instead of the first", x_other, 1 },
+};
+static int at_rest(void) {
+    if (work != W_NONE || pending()) return 0;
+    for (int i = 0; i < ndests; i++) if ((dests[i]->asked && dests[i]->state != S_LOCKED && dests[i]->state != S_NODEST) || dests[i]->run_look) return 0;
+    return 1;
+}
+static void c_points(void) {
+    start();
+    static const char base[] = "[" JOB("", WHOLE, DEST("@0", "manual", "false") "," DEST("@1", "manual", "true")) "," JOB("Docs", "\"Docs\"", DEST("@2", "manual", "false")) "]";
+    CHECK(!set_jobs(base) && WAIT(!pending() && ndests == 3 && !busy(), 5), "%s", err);
+    CHECK(!API(backup_unlock_at(AT(0, 1), "the passphrase", 1, err, sizeof err)) && WAIT(DD(0, 1)->have_key && !busy(), 10), "%s", err);
+    lock_(&mu); memcpy(the_key, DD(0, 1)->sec->key, BKC_KEY); memcpy(keys[1], the_key, BKC_KEY); quiet_unlock();
+    char folder[3][PATH_MAX];
+    int all = 0;
+    for (size_t c = 0; c < sizeof changes / sizeof *changes; c++) {
+        int k = 1, made = 0;
+        for (; k < 400; k += stride) {
+            set_mode(1, FINE);
+            CHECK(WAIT(work == W_NONE && !chk_of && !nlooks, 20), "%s at point %d: everything ends", changes[c].name, k);
+            sh("rm -rf '%s'/d[023]/LordOS-Backups; find '%s'/d1/LordOS-Backups/* -mindepth 1 -maxdepth 1 -name '2*' -exec rm -rf {} +; printf '%s %d' > '%s/Docs/a.txt'; printf '%s %d' > '%s/Pics/b.txt'", T, T, SECRET, k, H, SECRET, k, H);
+            CHECK(!set_jobs(base), "%s", err);
+            CHECK(WAIT(!pending() && ndests == 3 && !busy(), 10), "%s at point %d: the settings are as before", changes[c].name, k);
+            lock_(&mu);
+            memcpy(DD(0, 1)->sec->key, the_key, BKC_KEY);
+            DD(0, 1)->have_key = 1;
+            for (int i = 0; i < 3; i++) snprintf(folder[i], sizeof folder[i], "%s", (i == 2 ? DD(1, 0) : DD(0, i))->machine);
+            quiet_unlock();
+            pthread_mutex_lock(&hmu);
+            point = 0; at_point = k; change = changes[c].fn;
+            pthread_mutex_unlock(&hmu);
+            CHECK(!API(backup_run_now_at(&ALL, err, sizeof err)), "%s", err);
+            CHECK(WAIT(at_rest(), 20), "%s at point %d: it ends", changes[c].name, k);
+            WAIT(!nlooks && !chk_of, 10);
+            pthread_mutex_lock(&hmu);
+            int hit = !change;
+            change = NULL;
+            at_point = 0;
+            pthread_mutex_unlock(&hmu);
+            CHECK(WAIT(at_rest() && !nlooks, 20), "%s at point %d: and rests", changes[c].name, k);
+            set_mode(1, FINE);
+            CHECK(!in_the_clear(1), "%s at point %d: %s is in the clear", changes[c].name, k, found);
+            for (int i = 0; i < 3; i++) {
+                int n = 0;
+                char (*ids)[BK_ID_LEN] = list_of(folder[i], &n);
+                CHECK(n >= 1 || (hit && changes[c].hurts & 1 << i), "%s at point %d: the backup on disk %d wasn't made (%s)", changes[c].name, k, i, ran_now());
+                if (i == 1 && n) {
+                    BkCheck b = { .machine = folder[1], .after = "", .key = the_key };
+                    CHECK(!bk_check(&b) && !b.nwrong && !b.errors && b.files >= 2, "%s at point %d: the encrypted one is readable with its key (%zu wrong)", changes[c].name, k, (size_t)b.nwrong);
+                    bk_check_free(&b);
+                    made++;
+                }
+                free(ids);
+            }
+            CHECK(IN(slots()) == IN(ndests), "%s at point %d: %d places for keys, %d destinations", changes[c].name, k, IN(slots()), IN(ndests));
+            forget_ran();
+            LATER(2);
+            if (!hit) break;
+        }
+        if (!c) all = k;
+        CHECK(k > 20 && k >= all / 2 && k < 400, "%s: every point was tried (%d of %d)", changes[c].name, k, all);
+        printf("    %-38s at %3d points, %3d encrypted ones read back\n", changes[c].name, (k + stride - 1) / stride, made);
+    }
+    CHECK(!set_jobs("[]") && WAIT(!slots() && no_secrets(), 10), "and no key is left");
+}
+
+/* as many as there can be, with every disk silent; and the status of all of them */
+static void c_many(void) {
+    start();
+    static char t[1 << 19];
+    size_t n = 0;
+    sh("for i in 0 1 2 3 4 5 6 7; do for j in 0 1 2 3 4 5 6 7 8 9 a b c d e f; do mkdir -p '%s'/d$i/$j; done; done", T);
+    n += (size_t)snprintf(t + n, sizeof t - n, "[");
+    for (int i = 0; i < BKJ_JOBS; i++) {
+        n += (size_t)snprintf(t + n, sizeof t - n, "%s{\"name\":\"Job %d\",\"icon\":\"code\",\"sources\":[\"Docs\"],\"exclude\":[],\"dests\":[", i ? "," : "", i);
+        for (int k = 0; k < BKJ_DESTS; k++) n += (size_t)snprintf(t + n, sizeof t - n, "%s{\"path\":\"@%d/%x\",\"include\":null,\"interval\":\"daily\",\"at\":\"%02d:30\",\"encrypt\":false}", k ? "," : "", k, i, i);
+        n += (size_t)snprintf(t + n, sizeof t - n, "]}");
+    }
+    snprintf(t + n, sizeof t - n, "]");
+    CHECK(!set_jobs(t), "%s", err);
+    CHECK(WAIT(!pending() && ndests == DESTS_MAX && !busy(), 60), "all of them taken: %d", IN(ndests));
+    for (int i = 0; i < 8; i++) set_mode(i, SILENT);
+    lock_(&mu); for (int i = 0; i < ndests; i++) look(dests[i]); quiet_unlock();
+    CHECK(WAIT(nlooks == LOOKS_MAX, 5), "%d threads", IN(nlooks));
+    CHECK(strlen(status()) > 50000, "the status is answered");
+    lock_(&mu);
+    for (int i = 0; i < ndests; i++) {
+        dests[i]->last.nmissing = BK_MISSING;
+        for (int k = 0; k < BK_MISSING; k++) { memset(dests[i]->last.missing[k], 'm', 200); dests[i]->last.missing[k][200] = 0; }
+    }
+    quiet_unlock();
+    JDoc d;
+    int ok = !json_parse(status(), strlen(jtext), &d, NULL, 0);
+    CHECK(ok && strlen(jtext) <= STATUS_MAX, "at most 256 KB: %zu", strlen(jtext));
+    if (ok) json_free(&d);
+    CHECK(API(backup_run_now_at(&ALL, err, sizeof err)) == 0, "%s", err);
+    for (int i = 0; i < 8; i++) set_mode(i, FINE);
+    CHECK(WAIT(!busy() && nlooks == 0, 60), "all of them made");
+    CHECK(max_looks <= LOOKS_MAX, "never more than %d threads: %d", LOOKS_MAX, max_looks);
+    lock_(&mu);
+    ok = 0;
+    for (int i = 0; i < ndests; i++) ok += dests[i]->last.ok == 1 && dests[i]->last.id[0];
+    quiet_unlock();
+    CHECK(ok == DESTS_MAX, "%d of them", ok);
+}
+
+/* ---- the starts: another process for each, in the same home ---- */
+static void old_file(const char *interval) {
+    char t[PATH_MAX + 200];
+    snprintf(t, sizeof t, "{\n  \"dest\": \"%s/d0\",\n  \"interval\": \"%s\",\n  \"pauseOnBattery\": false,\n  \"encrypt\": false,\n  \"exclude\": [\"Pics\"]\n}\n", T, interval);
+    put(conf("backup.json"), t);
+}
+static void s_first(void) {                 /* from the version before */
+    sh("mkdir -p '%s/.config/lordos'", H);
+    old_file("daily");
+    start();
+    CHECK(WAIT(ndests == 1 && !busy(), 5) && strstr(now_text(), "\"exclude\":[\"Pics\"]"), "%s", now_text());
+    CHECK(IN(DD(0, 0)->cf->interval) == 86400 && !strcmp(id_of(0, -1), BKJ_FIRST), "its schedule");
+    CHECK(strstr(saved(), id_of(0, 0)) && strstr(get(conf("backup.json")), "\"jobs\""), "both files are written: %s", get(conf("backup.json")));
+    CHECK(!resend("]}]}", "]}," JOB("Docs", "\"Docs\"", DEST("@1", "manual", "false")) "]}") && WAIT(!pending() && ndests == 2, 5), "one more: %s", err);
+    CHECK(!run_all(), "%s", err);
+    __atomic_store_n(&broken[1], 1, __ATOMIC_SEQ_CST);
+    CHECK(!API(backup_run_now_at(AT(1, 0), err, sizeof err)) && WAIT(!busy() && !DD(1, 0)->last.ok, 5), "%s", err);
+    turn(300);                              /* (what is remembered is saved after the event) */
+}
+static void s_again(void) {                 /* the same settings; one disk isn't there */
+    set_mode(0, OUT);
+    LATER(60);
+    char *j = strdup(get(conf("backup-jobs.json"))), *o = strdup(get(conf("backup.json")));
+    start();
+    CHECK(WAIT(ndests == 2 && dests[0]->disk.known && dests[1]->disk.known == 2, 5), "both");
+    CHECK(SAYS(id_of(0, 0), "\"state\":\"nodest\"", 3) && says(id_of(0, 0), "\"count\":1,") && !says(id_of(0, 0), "\"lastOk\":0,") && !says(id_of(0, 0), "\"seen\":0,"), "what is remembered of a disk that isn't there: %.700s", about(id_of(0, 0)));
+    CHECK(says(id_of(1, 0), "\"state\":\"failed\"") && says(id_of(1, 0), "backup.snapshotFailed"), "and the failure of the other session: %.700s", about(id_of(1, 0)));
+    CHECK(!strcmp(j, saved()) && !strcmp(o, get(conf("backup.json"))), "nothing is written for it");
+    CHECK(strstr(status(), "\"settings\":\"ok\"") != NULL, "right");
+    free(j);
+    free(o);
+}
+static void s_older(void) {                 /* an older LordOS changed something meanwhile */
+    old_file("weekly");
+    start();
+    CHECK(WAIT(ndests == 2, 5) && IN(DD(0, 0)->cf->interval) == 7 * 86400 && IN(DD(1, 0)->cf->interval) == 0, "its change, and only that");
+    CHECK(strstr(saved(), "weekly") && strstr(get(conf("backup.json")), "\"jobs\""), "and it is ours again");
+}
+static void s_damaged(void) {
+    put(conf("backup-jobs.json"), "{\"version\":1,\"rev\":3,\"jobs\":[{\"id\":");
+    start();
+    CHECK(strstr(status(), "\"settings\":\"damaged\"") && WAIT(ndests == 1 && !strcmp(set.j[0].id, BKJ_FIRST), 5), "the first one, from backup.json");
+    CHECK(strstr(saved(), "/d0") && strstr(get(conf("backup-jobs.json.bad")), "\"rev\":3"), "what there was is kept");
+    CHECK(!send_text(strdup(now_text())) && strstr(status(), "\"settings\":\"ok\""), "until the person saves: %s", err);
+}
+static const char NEWER[] = "{\"version\":2,\"rev\":3,\"jobs\":\"in another way\"}";
+static void s_newer(void) {
+    put(conf("backup-jobs.json"), NEWER);
+    char *o = strdup(get(conf("backup.json")));
+    start();
+    CHECK(strstr(status(), "\"settings\":\"newer\"") && WAIT(ndests == 1 && !busy(), 5), "the first one works");
+    CHECK(!run_all(), "%s", err);
+    CHECK(send_text(strdup(now_text())) == -1 && lerr_has(err, "backup.saveFailed"), "the jobs can't be changed: %s", err);
+    /* Backups off in Settings > Apps can't be saved either: it is paused, and nothing is made nor written */
+    CHECK(resend("\"off\":false", "\"off\":true") == -1 && !API(backup_pause_at(NULL, 1, err, sizeof err)), "%s", err);
+    forget_ran();
+    later(40 * 86400);
+    turn(200);
+    CHECK(!ran_now()[0] && says(id_of(0, 0), "\"state\":\"paused\""), "paused: %s", ran_now());
+    CHECK(!strcmp(NEWER, saved()) && !strcmp(o, get(conf("backup.json"))), "and no file is touched");
+    CHECK(!API(backup_pause_at(NULL, 0, err, sizeof err)) && WAIT(!busy() && ran[0], 10), "until it isn't");
+    free(o);
+    char t[PATH_MAX + 200];
+    snprintf(t, sizeof t, "{\"dest\":\"%s/d0\",\"interval\":\"hourly\",\"pauseOnBattery\":false,\"encrypt\":false,\"exclude\":[]}", T);
+    CHECK(!API(backup_configure(t, err, sizeof err)), "but the first one, as in a LordOS from before: %s", err);
+    CHECK(!strcmp(NEWER, saved()) && strstr(get(conf("backup.json")), "hourly") && !strstr(get(conf("backup.json")), "\"jobs\""), "which is what the newer one takes from it: %s", get(conf("backup.json")));
+}
+static void s_unread(void) {
+    if (!getuid()) return;
+    sh("chmod 000 '%s'", conf("backup-jobs.json"));
+    start();
+    CHECK(strstr(status(), "\"settings\":\"damaged\"") && send_text(strdup(now_text())) == -1, "one that can't be read isn't written over");
+    bgsave_flush(NULL);
+    sh("chmod 600 '%s'", conf("backup-jobs.json"));
+    CHECK(!strcmp(NEWER, saved()) && access(conf("backup-jobs.json.bad"), F_OK) == 0, "it is as it was");
+}
+
+/* The power goes at every step of writing the two files, for real: opened, half written, synced, renamed. The next start has the
+ * settings of before or the new ones, whole, and both files say the same */
+static void cut_change(void) {
+    start();
+    if (!WAIT(ndests == 1 && !busy(), 5)) _exit(3);
+    turn(100);
+    bgsave_flush(NULL);
+    cut_at = cut_n = at_point;              /* the step comes in at_point */
+    cut_n = 0;
+    if (resend("\"interval\":\"daily\"", "\"interval\":\"weekly\"")) _exit(4);
+    bgsave_flush(NULL);
+    turn(50);
+    bgsave_flush(NULL);
+    _exit(0);
+}
+static void cut_after(void) {
+    start();
+    int week = IN(ndests == 1 && set.njobs == 1) && IN(DD(0, 0)->cf->interval) == 7 * 86400;
+    char *j = saved(), *o = get(conf("backup.json"));
+    const char *want = week ? "weekly" : "daily";
+    int r = IN(ndests) != 1 || !strstr(j, want) || !strstr(o, want) || !strstr(o, "\"jobs\"") || strstr(status(), "\"settings\":\"ok\"") == NULL || access(conf("backup-jobs.json.bad"), F_OK) == 0;
+    if (r) fprintf(stderr, "after the cut: %s\n%s\n", j, o);
+    _exit(r ? 1 : week ? 10 : 11);
+}
+static int child(void (*fn)(void)) {
+    int st = 0;
+    fflush(NULL);
+    pid_t p = fork();
+    if (!p) { alarm(60); me = pthread_self(); fsops_init(H, "nobody"); fn(); _exit(9); }
+    waitpid(p, &st, 0);
+    return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+}
+static void c_cut(void) {
+    int k = 1, before = 0, after = 0, r = 42;
+    for (; k < 60 && r == 42; k++) {
+        sh("rm -rf '%s/.config/lordos' '%s/.local'; mkdir -p '%s/.config/lordos'", H, H, H);
+        old_file("daily");
+        at_point = 1000;
+        CHECK(child(cut_after) == 11, "the settings of before");
+        at_point = k;
+        r = child(cut_change);
+        CHECK(r == 42 || r == 0, "step %d: %d", k, r);
+        at_point = 0;
+        int a = child(cut_after);
+        CHECK(a == 10 || a == 11, "cut at step %d: the next start has neither the settings of before nor the new ones, or the files differ (%d)", k, a);
+        CHECK(r == 42 || a == 10, "without a cut, the new ones");
+        before += a == 11;
+        after += a == 10;
+        CHECK(child(cut_after) == a, "step %d: and the one after it has the same", k);
+    }
+    CHECK(before >= 3 && after >= 3 && k < 60, "cut before and after the first file was there: %d, %d", before, after);
+    printf("    the power cut at %d steps: %d with the settings of before, %d with the new ones\n", k - 2, before, after);
+}
+
+static const struct { const char *name; void (*fn)(void); int same; } cases[] = {       /* same: in the home of the one before */
+    { "fields", c_fields, 0 }, { "at", c_at, 0 }, { "order", c_order, 0 }, { "one-bad", c_one_bad, 0 }, { "late", c_late, 0 }, { "removed", c_removed, 0 }, { "aside", c_aside, 0 },
+    { "encrypted", c_encrypted, 0 }, { "choices", c_choices, 0 }, { "marks", c_marks, 0 }, { "points", c_points, 0 }, { "many", c_many, 0 }, { "cut", c_cut, 0 },
+    { "start-first", s_first, 0 }, { "start-again", s_again, 1 }, { "start-older", s_older, 1 }, { "start-damaged", s_damaged, 1 }, { "start-newer", s_newer, 1 }, { "start-unread", s_unread, 1 },
+};
+
+int main(int argc, char **argv) {
+    const char *base = getenv("TMPDIR"), *s = getenv("LORD_TEST_STRIDE");
+    char t[900], real[PATH_MAX];
+    if (s && atoi(s) > 0) stride = atoi(s);
+#ifdef __SANITIZE_THREAD__
+    slower = 6;
+#endif
+    setenv("LORD_BACKUP_NOPRIO", "1", 1);
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+        if (argc > 1 && !strstr(cases[i].name, argv[1])) continue;
+        if (!cases[i].same) {
+            if (T[0]) nftw(T, rm_cb, 16, FTW_DEPTH | FTW_PHYS);
+            T[0] = 0;
+            snprintf(t, sizeof t, "%s/bksched-XXXXXX", base && base[0] ? base : "/tmp");
+            if (!mkdtemp(t) || !realpath(t, real)) { perror(t); return 2; }
+            snprintf(T, sizeof T, "%.1000s", real);
+            snprintf(H, sizeof H, "%s/home", T);
+            setenv("HOME", H, 1);
+            sh("mkdir -p '%s/Docs' '%s/Pics'; for i in 0 1 2 3 4 5 6 7 8; do mkdir '%s'/d$i; done; echo work > '%s/Docs/a.txt'; echo photo > '%s/Pics/b.txt'; echo top > '%s/c.txt'", H, H, T, H, H, H);
+        }
+        int p[2], st = 0, got[2] = { 0, 1 };
+        if (pipe(p)) return 2;
+        double t0 = now_s();
+        fflush(NULL);
+        pid_t pid = fork();
+        if (!pid) {
+            close(p[0]);
+            alarm((unsigned)(300 * slower));
+            me = pthread_self();
+            fsops_init(H, "nobody");
+            cases[i].fn();
+            CHECK(!on_interface, "%d calls to a disk by the interface: %s", on_interface, first_bad);
+            CHECK(!with_mu, "%d calls to a disk with mu held: %s", with_mu, first_bad);
+            CHECK(worst < 0.3 * slower, "the slowest answer took %.0f ms", worst * 1e3);
+            bgsave_flush(NULL);
+            int r[2] = { checks, fails };
+            if (write(p[1], r, sizeof r) != (ssize_t)sizeof r) _exit(3);
+            fflush(NULL);
+            _exit(0);
+        }
+        close(p[1]);
+        if (read(p[0], got, sizeof got) != (ssize_t)sizeof got) got[1] = 1;
+        close(p[0]);
+        waitpid(pid, &st, 0);
+        checks += got[0];
+        fails += got[1];
+        if (st) { fails++; fprintf(stderr, "FAIL %s: ended with %x\n", cases[i].name, st); }
+        printf("  %-14s %5d checks, %d failed, %.1f s\n", cases[i].name, got[0], got[1], now_s() - t0);
+    }
+    if (T[0]) nftw(T, rm_cb, 16, FTW_DEPTH | FTW_PHYS);
     printf("backup-sched-test: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

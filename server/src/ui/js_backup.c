@@ -18,8 +18,8 @@
  *   unlock(pass, create) / lock()    encryption: the key is derived from the passphrase (Argon2id, in
  *                                    the thread) and kept only in memory; result in status().unlock
  *
- * With several jobs (docs/BACKUP-JOBS.md 16.5; NOT WRITTEN YET: an `at` is refused with backup.notRunning, never taken as the first
- * destination) which one is a last argument more, at: { job, dest }, { job } or { all: true }: runNow(at), pause(on, at),
+ * With several jobs (docs/BACKUP-JOBS.md 16.5) which one is a last argument more, at: { job, dest }, { job } or { all: true }
+ * (backup.h BkAt). One that doesn't exist is backup.noSuchJob, never the first destination: runNow(at), pause(on, at),
  * cancel(at), list(at), ls(id, rel, at), path(id, at), remove(id, at), unlock(pass, create, at),
  * unlockSecret(h, repeat, create, at), lock(at); in restore, the options job and dest. config({ jobs: true }) and configure of
  * an object with a list of jobs are the settings of them all (config: null while they aren't known).
@@ -64,8 +64,9 @@ static int at_get(JSContext *c, JSValueConst o, At *a) {
     const char **to[2] = { &a->at.job, &a->at.dest };
     for (int i = 0; i < 2; i++) {
         JSValue v = JS_GetPropertyStr(c, o, i ? "dest" : "job");
-        if (JS_IsString(v)) *to[i] = JS_ToCString(c, v);
-        if (!*to[i] && !JS_IsUndefined(v) && !JS_IsNull(v)) bad = 1;
+        size_t len = 0;
+        if (JS_IsString(v)) *to[i] = JS_ToCStringLen(c, &len, v);
+        if (*to[i] ? strlen(*to[i]) != len : !JS_IsUndefined(v) && !JS_IsNull(v)) bad = 1;      /* never the id a cut text happens to be */
         JS_FreeValue(c, v);
     }
     JSValue v = JS_GetPropertyStr(c, o, "all");
@@ -180,8 +181,7 @@ static JSValue f_restore(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     At at = { 0 };
     if (argc > 2 && JS_IsObject(argv[2])) {             /* the options hold it: without a job or a dest there is no `at` */
         if (at_get(c, argv[2], &at)) return no_such(c);
-        at.at.all = 0;
-        if (!at.at.job && !at.at.dest) at.p = NULL;
+        if (!at.at.job && !at.at.dest && !at.at.all) at.p = NULL;
     }
     const char *id = arg_str(c, argc, argv, 0), *rel = arg_str(c, argc, argv, 1);
     int replace = 0;

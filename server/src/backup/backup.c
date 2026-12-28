@@ -72,6 +72,7 @@
 #define LS_KEEP 30.0                    /* s a folder's listing is kept for whoever asked */
 #define SEEN_SAVE 3600                  /* s between two saves of "last seen" with nothing else new */
 #define LATE_AWAY (7 * 86400)           /* s without a backup of a disk that isn't there */
+#define LATE_CHANCE 1800                /* s on since the start, or since it woke up, before any is late: the first wait, a failure and its wait */
 #define STATUS_MAX (256u << 10)         /* bytes of the status: longer, and the names of what was left out go */
 #define DESTS_MAX (BKJ_JOBS * BKJ_DESTS)
 
@@ -192,6 +193,8 @@ static int ndests;
 static Pend *pends;
 static struct { int pending, done, ok, run; char dest[PATH_MAX], error[160]; } choice;     /* backup_configure's destination */
 static time_t started_at, batt_until;       /* batt_until: on battery, asked again then */
+static time_t woke_at;                      /* the computer slept until then (woke) */
+static double slept = -1;                   /* s it had slept when that was last asked; -1: never */
 static Dest *working;                       /* what the thread is doing, and with which */
 static enum { W_NONE, W_BACKUP, W_RESTORE, W_DELETE } work;
 static long work_no, ask_no, dest_no;
@@ -259,6 +262,15 @@ static void emit(void) { if (efd >= 0) { uint64_t one = 1; if (write(efd, &one, 
 /* something the backup thread decides by has changed (with mu held). It counts: a change made while the thread was
  * away from mu is seen before it sleeps (wait_until) */
 static void wake(void) { wakes++; pthread_cond_broadcast(&cv); }
+
+/* has it slept since the last time this was asked? (with mu held) What sleeps isn't CLOCK_MONOTONIC's time */
+static void woke(void) {
+    struct timespec t;
+    if (clock_gettime(CLOCK_BOOTTIME, &t)) return;
+    double s = (double)t.tv_sec + t.tv_nsec / 1e9 - now_s();
+    if (slept >= 0 && s - slept > 5) woke_at = time(NULL);
+    slept = s > 0 ? s : 0;                  /* (the two clocks aren't read at once) */
+}
 
 static void check_go(void);
 static void check_forget(Dest *d);
@@ -398,6 +410,8 @@ static int valid_dest(const char *in, char *real, size_t n, char *err, size_t en
     if (bk_dest_in_source(r, home)) { lerr_set(err, en, "backup.destInHome", NULL); return -1; }
     if (bk_dest_shared(r)) { lerr_set(err, en, "fileshare.placeShared", NULL); return -1; }
     if (access(r, W_OK)) { lerr_set(err, en, "backup.destUnwritable", NULL); return -1; }
+    /* a link may lead to a name with control characters, which the settings can't have: with it in them nothing more would be saved */
+    if (!bk_rel_valid(r + 1)) { lerr_set(err, en, "backup.badDest", NULL); return -1; }
     snprintf(real, n, "%s", r);
     return 0;
 }
@@ -470,7 +484,8 @@ static void first_config(Config *c) {
 }
 
 /* The texts of the two files as the settings are now (with mu held). What waits for a check isn't in them, nor what only makes
- * sense with it: a job without a source yet, a mark under a source that isn't taken. -1: no memory */
+ * sense with it: a job without a source yet, a mark under a source that isn't taken (without any left it copies nothing, it isn't
+ * "everything"). -1: no memory */
 static int texts(char **jobs, char **old) {
     BkjSet v = set;
     int r = -1;
@@ -493,7 +508,6 @@ static int texts(char **jobs, char **old) {
                 if (!(e->incl = calloc((size_t)a->d[k].nincl + 1, sizeof *e->incl))) goto out;
                 for (int m = 0; m < a->d[k].nincl; m++)
                     for (int s = 0; s < a->nsrc; s++) if (a->src[s].rel && covers(a->src[s].rel, a->d[k].incl[m])) { e->incl[e->nincl++] = a->d[k].incl[m]; break; }
-                if (!e->nincl) { free(e->incl); e->incl = NULL; continue; }
             }
             b->ndests++;
         }
@@ -513,8 +527,10 @@ out:
 static char *write_both(const char *dst, const char *was, size_t waslen, const char *data, size_t len, size_t *outlen) {
     (void)dst; (void)was; (void)waslen;
     size_t n = strnlen(data, len);
-    char tmp[PATH_MAX + 8];
+    char tmp[PATH_MAX + 8], dir[PATH_MAX];
     snprintf(tmp, sizeof tmp, "%s.new", jobs_path);
+    snprintf(dir, sizeof dir, "%s", jobs_path);
+    for (char *p = dir + strlen(home) + 1; *p; p++) if (*p == '/') { *p = 0; mkdir(dir, 0700); *p = '/'; }
     if (n >= len || bgsave_write_now(jobs_path, tmp, data, n, BGS_PRIVATE | BGS_FSYNC | BGS_SYNCDIR)) {
         fprintf(stderr, "backup: %s not saved: %s\n", jobs_path, strerror(errno));
         return NULL;
@@ -630,60 +646,30 @@ static void state_save(void) {
     free(s);
 }
 
-/* the ids that a set made from backup.json lacks */
-static void fill_ids(BkjSet *s) {
-    for (int i = 0; i < s->njobs; i++) for (int k = 0; k < s->j[i].ndests; k++) if (!s->j[i].d[k].id[0]) new_id(s->j[i].d[k].id);
+/* a file that can't be understood is kept under another name, never written over. 0 it is out of the way */
+static int keep_bad(const char *path) {
+    char bad[PATH_MAX + 8];
+    snprintf(bad, sizeof bad, "%s.bad", path);
+    fprintf(stderr, "backup: %s can't be understood: kept as .bad\n", path);
+    return rename(path, bad);
 }
 
-/* the first job from backup.json's text, or one without a destination. 0; 1: there is a text and it can't be read; -1 no memory */
-static int first_from(const char *old, size_t n, BkjSet *out) {
-    if (old && !bkj_from_old(old, n, out)) return 0;
-    Config *c = calloc(1, sizeof *c);
-    if (!c) return -1;
-    c->interval = 3600;
-    c->battery_pause = 1;
-    char *t = config_text(c);
-    int r = t ? bkj_from_old(t, strlen(t), out) : -1;
-    free(t);
-    free(c);
-    return r ? -1 : old != NULL;
-}
-
-/* At the start, before the desktop is drawn (docs/BACKUP-JOBS.md 16.2). 1: the files are to be written again */
+/* At the start, before the desktop is drawn (docs/BACKUP-JOBS.md 16.2, jobs.h bkj_start). 1: the files are to be written again */
 static int load_config(void) {
-    char *jt, *ot, err[256] = "";
-    int jthere, othere, save = 0, r = -1;
+    char *jt, *ot;
+    int jthere, othere, said = BKJ_OK, save = 0;
     ssize_t jn = read_whole(jobs_path, BKJ_TEXT, &jt, &jthere), on = read_whole(cfg_path, 65535, &ot, &othere);
-    if (jthere) {
-        r = jn >= 0 ? bkj_parse(jt, (size_t)jn, 0, &set, err, sizeof err) : -1;
-        if (r == -2) settings = SET_NEWER;
-        else if (r && jn == -1) settings = SET_UNREAD;          /* it may be right: it isn't ours to throw away */
-        else if (r) {
-            char bad[PATH_MAX + 8];
-            snprintf(bad, sizeof bad, "%s.bad", jobs_path);
-            settings = rename(jobs_path, bad) ? SET_UNREAD : SET_DAMAGED;
-            fprintf(stderr, "backup: %s: %s: the first job is made again from backup.json\n", jobs_path, err[0] ? err : "too long");
-        }
-    }
-    if (!r) {
-        JDoc doc;
-        int ours = 0;
-        if (on >= 0 && !json_parse(ot, (size_t)on, &doc, err, sizeof err)) { ours = json_get(doc.root, "jobs") != NULL; json_free(&doc); }
-        if (on >= 0 && !ours && bkj_adopt(&set, ot, (size_t)on) > 0) save = 1;
-        else {
-            char *want = bkj_old_text(&set);
-            save = want && (on < 0 || strcmp(want, ot));
-            free(want);
-        }
-    } else {
-        int f = first_from(on >= 0 ? ot : NULL, on >= 0 ? (size_t)on : 0, &set);
-        if (f) fprintf(stderr, "backup: %s: %s\n", cfg_path, f > 0 ? "it can't be read" : "no memory");
-        save = settings < SET_NEWER && !f && (!othere || on >= 0);  /* one that can't be read stays until there is something to save */
-        if (f < 0) { memset(&set, 0, sizeof set); set.battery = 1; }
+    int todo = bkj_start(jthere ? jt ? jt : "" : NULL, jn > 0 ? (size_t)jn : 0, othere ? ot ? ot : "" : NULL, on > 0 ? (size_t)on : 0, &set, &said);
+    if (todo < 0) { memset(&set, 0, sizeof set); set.battery = 1; settings = SET_UNREAD; }       /* no memory: nothing is written over */
+    else {
+        settings = said == BKJ_NEWER ? SET_NEWER : said == BKJ_DAMAGED ? SET_DAMAGED : SET_OK;
+        /* one that couldn't be read at all may be right: it isn't ours to rename nor to write over */
+        if ((jthere && jn == -1) || (othere && on == -1 && todo & BKJ_KEEP_OLD)) settings = SET_UNREAD;
+        else if ((todo & BKJ_KEEP_JOBS && settings != SET_NEWER && keep_bad(jobs_path)) || (todo & BKJ_KEEP_OLD && settings != SET_NEWER && keep_bad(cfg_path))) settings = SET_UNREAD;
+        save = settings < SET_NEWER && todo & (BKJ_WRITE_JOBS | BKJ_WRITE_OLD);
     }
     free(jt);
     free(ot);
-    fill_ids(&set);
     for (int i = 0; i < set.njobs; i++) for (int k = 0; k < set.j[i].ndests; k++) dest_new(&set.j[i], &set.j[i].d[k]);
     dests_order();
     state_load();
@@ -981,6 +967,7 @@ static const char *dest_taken(BkjJob *j, Pend *p, const char *real) {
         }
     }
     snprintf(p->d.path, sizeof p->d.path, "%s", real);
+    int pause = old && old->pause;
     if (old) dest_drop(old);                    /* first, so that there is room for this one */
     if (at >= 0) dest_conf_remove(j, at);
     else at = p->pos < j->ndests ? p->pos : j->ndests;
@@ -991,6 +978,7 @@ static const char *dest_taken(BkjJob *j, Pend *p, const char *real) {
     p->d.incl = NULL;
     p->d.nincl = 0;
     dests_order();
+    d->pause = pause;
     if (p->run) d->asked = ++ask_no;
     look(d);
     return NULL;
@@ -1056,7 +1044,8 @@ static void *open_main(void *arg) {
     bkc_wipe(d->sec->pass, sizeof d->sec->pass);
     pthread_mutex_unlock(&mu);
     int info = pass[0] ? bkc_info_read(d->machine, salt, chk) : -1;
-    if (info) r = info < 0 ? -6 : -2;
+    if (!pass[0]) r = -5;                       /* Lock was first */
+    else if (info) r = info < 0 ? -6 : -2;
     else {
         pthread_mutex_lock(&turn);
         r = bkc_derive(pass, salt, k) ? -4 : 0;
@@ -1271,6 +1260,7 @@ static Dest *pick(const Dest *but, double *until) {
     time_t now = ts.tv_sec;
     Dest *best = NULL;
     int ready = 0, news = 0;
+    woke();
     *until = 0;
 #define UNTIL(w) do { double w_ = (w); if (!*until || w_ < *until) *until = w_; } while (0)
     for (int i = 0; i < ndests; i++) {
@@ -1384,15 +1374,17 @@ static char **rels_copy(const char *const *v, int n) {
     for (int i = 0; o && i < n; i++) if (!(o[i] = strdup(v[i]))) { while (i) free(o[--i]); free(o); return NULL; }
     return o;
 }
-/* (with mu held) is everything it would copy left out by the job's exclusions, or by LordOS's own? */
-static int all_excluded(char *const *incl, int n, char *const *excl, int nexcl) {
-    for (int i = 0; i < n; i++) {
-        int out = 0;
-        for (int k = 0; k < nexcl && !out; k++) out = covers(excl[k], incl[i]);
-        for (int k = 0; default_excl[k] && !out; k++) out = covers(default_excl[k], incl[i]);
-        if (!out) return 0;
-    }
-    return n > 0;
+/* (with mu held) there is something to copy, and the exclusions leave all of it out: the job's, or LordOS's own */
+static int out_of(const BkjJob *j, const char *rel) {
+    int out = 0;
+    for (int k = 0; k < j->nexcl && !out; k++) out = covers(j->excl[k], rel);
+    for (int k = 0; default_excl[k] && !out; k++) out = covers(default_excl[k], rel);
+    return out;
+}
+static int all_excluded(const BkjJob *j, const BkjDest *c) {
+    int n = c->incl ? c->nincl : j->nsrc, in = 0;
+    for (int i = 0; i < n && !in; i++) in = !out_of(j, c->incl ? c->incl[i] : j->src[i].rel ? j->src[i].rel : "");
+    return n > 0 && !in;
 }
 static void rels_free(char **v, int n) { for (int i = 0; v && i < n; i++) free(v[i]); free(v); }
 
@@ -1431,12 +1423,11 @@ static void do_snapshot(Dest *d, long asked) {
     char **incl = !what && nmarks ? rels_copy(marks, nmarks) : NULL, **excl = rels_copy((const char *const *)d->cj->excl, d->cj->nexcl);
     int nexcl = d->cj->nexcl;
     free(marks);
-    /* without memory for the marks there is no backup: to the engine, none is the whole home */
-    int out = !what && incl && all_excluded(incl, nmarks, excl, excl ? nexcl : 0);
-    if (what || out || (nmarks && !incl) || !excl) {
+    int out = all_excluded(d->cj, d->cf);
+    if (what || out || (nmarks && !incl) || !excl) {        /* without memory for the marks: never the engine's "no marks", which is the whole home */
         rels_free(incl, nmarks);
         rels_free(excl, nexcl);
-        failed(d, what ? "backup.sourceMissing" : out ? "backup.badExclusion" : "sys.unknown");
+        failed(d, out ? "backup.badExclusion" : what ? "backup.sourceMissing" : "sys.unknown");
         emit();
         return;
     }
@@ -1495,6 +1486,7 @@ static void do_snapshot(Dest *d, long asked) {
     int aside = r > 0 && d->aside && !d->gone, stopped = r > 0 && !aside;
     d->prog = (Progress){ run->files, run->total_files, run->bytes, run->total_bytes, run->copied, run->linked };
     d->cur_file[0] = 0;
+    d->next = 0;                            /* since when it waited: that was for this one */
     char why[256] = "";
     if (!d->gone) {                         /* else what happened there says nothing about any that there is */
         Last *l = &d->last;
@@ -1782,14 +1774,12 @@ int backup_start(const char *h, const char *u) {
     pthread_cond_init(&cv, &ca);        /* CLOCK_REALTIME: backups follow wall-clock time */
     efd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     mlock(secrets, sizeof secrets);     /* no key goes to swap */
-    pthread_mutex_lock(&mu);
-    int save = load_config();           /* (nobody else is here yet) */
-    pthread_mutex_unlock(&mu);
+    int save = load_config();           /* (nobody else is here yet: without mu) */
     started_at = time(NULL);
     pthread_mutex_lock(&mu);
     for (int i = 0; i < ndests; i++) look(dests[i]);        /* begun here, not by the thread: at the desktop's priority, not at the lowest */
     int r = detached(thread_main, NULL);
-    if (!r) started = 1;
+    if (!r) { started = 1; emit(); }        /* the settings are known from here on */
     else { while (ndests) dest_drop(dests[0]); close(efd); efd = -1; }
     pthread_mutex_unlock(&mu);
     if (!r && save) save_config();
@@ -1913,7 +1903,7 @@ static int checking(const Dest *d) { return d->disk.known < 2 || (d->run_look &&
 
 /* one line of what is wrong or going on with one, the first that is true (docs/BACKUP-JOBS.md 16.5) */
 static const char *shown(const Dest *d, time_t now, const char **why) {
-    int going = working == d, due = d->next && d->next <= now;
+    int going = working == d, due = d->asked || (d->next && d->next <= now);
     *why = "";
     if (going && work != W_BACKUP) return state_names[work == W_RESTORE ? S_RESTORING : S_DELETING];
     if (going) { if (d->state == S_PAUSED && d->batt && !d->pause) *why = "battery"; return state_names[d->state == S_PAUSED ? S_PAUSED : S_RUNNING]; }
@@ -1928,11 +1918,13 @@ static const char *shown(const Dest *d, time_t now, const char **why) {
     return d->last.when && !d->last.ok ? "failed" : "idle";
 }
 
-/* 7.3 of BACKUP-JOBS.md: a disk that lives in a drawer isn't a fault for a week; one that is there, three times its schedule */
+/* 7.3 of BACKUP-JOBS.md: a disk that lives in a drawer isn't a fault for a week; one that is there, three times its schedule. While the
+ * computer was off or asleep none could be made: it has to have been on for a while, and this one not waiting behind another */
 static int late(const Dest *d, time_t now, time_t ok) {
     if (!d->disk.known || !d->cf->interval || set.off || !ok || working == d) return 0;
+    if (now < (woke_at > started_at ? woke_at : started_at) + LATE_CHANCE) return 0;
     if (!d->disk.avail) return now - ok > LATE_AWAY;
-    return now - ok > 3 * (time_t)d->cf->interval && now > started_at + 600;      /* (a computer that was off for days isn't late when it starts) */
+    return now - ok > 3 * (time_t)d->cf->interval && !(working && d->next && d->next <= now);
 }
 
 static void add_dest(Text *t, const Dest *d, time_t now, int names) {
@@ -1960,6 +1952,7 @@ static char *status_build(int names) {
     static const char *const how[] = { "ok", "damaged", "newer", "damaged" }, *const kinds[] = { "", "backup", "restore", "delete" };
     const Dest *f = first();
     time_t now = time(NULL);
+    woke();
     /* what the disk last said: null and "checking" until it answers, never "it isn't there" */
     int any = choice.pending || f, known = choice.pending || !f ? 0 : f->disk.known;
     add(t, "{\"state\":\"%s\",\"battery\":%s,\"userPause\":%s,\"dest\":", !f ? "idle" : f->open.going && working != f ? "unlocking" : state_names[f->state], tf(f && f->batt), tf(f && f->pause));
@@ -2078,7 +2071,7 @@ int backup_configure(const char *json, char *err, size_t n) {
         BkjJob *v = set.njobs < BKJ_JOBS ? realloc(set.j, (size_t)(set.njobs + 1) * sizeof *v) : NULL;
         if (v) set.j = v;
         if (!v) no = set.njobs < BKJ_JOBS ? "backup.saveFailed" : "backup.tooManyJobs";
-        else if (first_from(NULL, 0, &made) || made.njobs != 1) no = "backup.saveFailed";
+        else if (bkj_from_old("{}", 2, &made) || made.njobs != 1) no = "backup.saveFailed";
         else {
             memmove(&set.j[1], &set.j[0], (size_t)set.njobs++ * sizeof *set.j);
             set.j[0] = made.j[0];
