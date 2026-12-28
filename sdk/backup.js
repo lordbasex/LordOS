@@ -27,6 +27,11 @@
 //   backup.unlock(pass, create) / backup.lock()     encrypted backups (result in status.unlock)
 //   backup.unlockSecret(handle, repeat, create)     the same, the passphrase read natively from secret fields
 //
+// Several jobs (docs/BACKUP-JOBS.md 16.5): `at` says which one, { job, dest }, { job } or { all: true }, always the last argument;
+// in restore, its options job and dest. backup.config({ jobs: true }) → the settings of all of them (null: not known yet), and
+// backup.configure of an object with a list of jobs saves them. Not written yet in lord-server, which refuses any `at`
+// (backup.notRunning): server/tests/fixtures/backup-status-jobs.json has what they will be.
+//
 // A lord-server thread at the lowest priority does the copying; the status is pushed
 // (__lordBackup), never polled. When a run fails (or succeeds, if the user asked for it) the
 // user is notified with notify(), even with the app closed.
@@ -83,26 +88,26 @@ globalThis.__lordBackup = (st) => {
 export const backup = {
   available: () => !!has(),
   status: read,
-  config: () => (has() ? lord.backup.config() : null),
+  config: (opts) => (has() ? lord.backup.config(opts) : null),
   configure: (c) => lord.backup.configure(c),
-  runNow: () => { asked = true; return lord.backup.runNow(); },
-  pause: (on) => lord.backup.pause(!!on),
-  cancel: () => lord.backup.cancel(),
-  list: () => (has() ? lord.backup.list() || [] : []),
-  ls: (id, rel = '') => lord.backup.ls(id, rel),
-  path: (id) => lord.backup.path(id),
+  runNow: (at) => { asked = true; return lord.backup.runNow(at); },
+  pause: (on, at) => lord.backup.pause(!!on, at),
+  cancel: (at) => lord.backup.cancel(at),
+  list: (at) => (has() ? lord.backup.list(at) || [] : []),
+  ls: (id, rel = '', at = undefined) => lord.backup.ls(id, rel, at),
+  path: (id, at) => lord.backup.path(id, at),
   restore: (id, rel, opts = {}) => {
     restoring = true;
     return lord.backup.restore(id, rel, { suffix: t('backup.restoredSuffix'), ...opts });
   },
-  remove: (id) => lord.backup.remove(id),
+  remove: (id, at) => lord.backup.remove(id, at),
   // encryption (Monocypher): the passphrase becomes the key in the backup thread; kept only in memory
-  unlock: (pass, create = false) => lord.backup.unlock(String(pass), !!create),
+  unlock: (pass, create = false, at = undefined) => lord.backup.unlock(String(pass), !!create, at),
   // the passphrase typed into secret fields (PasswordField, docs/TEXT-INPUT-SECRET.md): lord-server reads it from the
   // field's buffer, never from JavaScript. handle: the field's (pass.take()); repeat: the second field's when it is
   // typed twice (compared natively), else 0. false: the two differ
-  unlockSecret: (handle, repeat = 0, create = false) => lord.backup.unlockSecret(handle, repeat, !!create),
-  lock: () => lord.backup.lock(),
+  unlockSecret: (handle, repeat = 0, create = false, at = undefined) => lord.backup.unlockSecret(handle, repeat, !!create, at),
+  lock: (at) => lord.backup.lock(at),
 };
 
 export const useBackup = () => useStore(backupStatus);

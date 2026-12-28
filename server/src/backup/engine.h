@@ -41,6 +41,7 @@
 #define BK_VM_NAME 64                   /* bytes of a machine's name, with the 0 */
 #define BK_VM_JSON_MAX (1u << 20)       /* a larger machine.json is not read (backed up, named after its folder) */
 
+#define BK_MISSING 8                    /* missing `incl` entries named */
 #define BK_SAFES 8                      /* open safes named in the status (SAFE_OPEN_MAX can be open at once) */
 #define BK_SAFE_MIN (1 << 20)           /* no safe's file is smaller (safedm.h safedm_range_ok): smaller ones aren't asked for */
 
@@ -74,6 +75,12 @@ struct BkRun {
      * "name". Returns 0, or -1 if it is not a valid machine.json (the machine is then backed up).
      * NULL: every machine is backed up and named after its folder (backup.c passes bk_vm_meta). */
     int (*vm_meta)(const char *text, size_t len, int *backup, char *name, size_t n);
+    /* Backup jobs (docs/BACKUP-JOBS.md 16.5). NOT WRITTEN YET: a run with any of these is refused (backup.notRunning), never made
+     * as if they weren't there */
+    const char *const *incl;            /* rels: only these, what is under them and the folders that lead to them; NULL or nincl 0: all */
+    int nincl;
+    const char *const *skips;           /* more real paths never entered, besides skip_real */
+    int nskips;
     /* output */
     uint64_t total_files, total_bytes;  /* from the initial count */
     uint64_t files, bytes;              /* processed */
@@ -83,6 +90,8 @@ struct BkRun {
     char vm_busy_names[BK_VM_NAMES][BK_VM_NAME];   /* UTF-8, no control characters */
     uint64_t safes_open;                /* open safes that had changed: not copied, their last copy carried over */
     struct { char name[BK_VM_NAME]; time_t copied; } safes[BK_SAFES];      /* copied: when that copy was made; 0: there is none */
+    uint64_t missing;                   /* incl entries that aren't there: not an error */
+    char missing_names[BK_MISSING][256];/* the first ones */
     char id[BK_ID_LEN];                 /* snapshot created */
     char error[256];
 };

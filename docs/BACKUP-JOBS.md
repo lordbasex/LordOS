@@ -451,6 +451,9 @@ Several jobs; several sources **inside the home**; several **disk** destinations
 today's two formats (plain, and encrypted with a passphrase). No new native function, verb, root action, helper or stored secret. The names
 below are what the pieces of 16.6 agree on: changing one is a change here first.
 
+**Piece 0 is built** (branch `feat/backup-jobs`): the declarations are in the headers, and nothing of the rest is written, so Backups does what
+it did. What it corrected here is in the text; what is shaped for section 17 says so.
+
 ### 16.1 Words and limits
 
 | | |
@@ -458,7 +461,7 @@ below are what the pieces of 16.6 agree on: changing one is a change here first.
 | **Job id** | 8 lowercase hex digits, random, made by lord-server, never used again. **`00000000` is the first job's:** the one made from `backup.json`, or, when no job has it, a new one that covers the whole home |
 | **Destination id** | 8 lowercase hex digits, unique among all |
 | **rel** | A path in the backup's tree, by `bk_rel_valid`. `""` is the whole home |
-| Limits | 16 jobs; 8 destinations and 64 sources in each; 256 marked items in a destination; 56 exclusions in a job; a name of 1 to 64 characters without control characters. The file: 512 KB |
+| Limits | 16 jobs; 8 destinations and 64 sources in each; 256 marked items in a destination; 56 exclusions in a job; a name of 1 to 64 characters without control characters. The file: 512 KB. They are the `BKJ_` names of `backup/jobs.h` |
 
 ### 16.2 The settings
 
@@ -490,8 +493,8 @@ below are what the pieces of 16.6 agree on: changing one is a change here first.
 | `off` | Backups turned off in Settings → Apps: nothing starts by itself. It takes the place of changing the schedule to by hand (`appsoffactions.js`), which would now have to remember one for each destination |
 | `name` | `""`: the window shows its own word for *Personal*, in the language of the day |
 | `icon` | `home`, `code`, `pictures`, `folder`; anything else is `folder` |
-| `sources` | rels; one inside another is dropped when saving. An item that isn't text is refused, `backup.sourceOutside`: J1 will use an object there |
-| `include` | `null`: everything of the job. A list: only that. What isn't under a source is refused; what is excluded stays out |
+| `sources` | rels; one inside another is dropped when saving. An item that isn't text is refused, `backup.sourceOutside`: stage 1b has an object there (17.1), and `BkjSource` already has room for it. **One in the home that is really another disk** mounted there, or that is behind a link, would be silently empty, because the walk never leaves the home's file system: `backup.sourceOutside` too. Only the disk knows that, so a new source is checked as a new destination is (16.5) |
+| `include` | `null`: everything of the job. A list: only that. What isn't under a source is refused, `backup.badPath`; what is excluded stays out. A mark on another disk counts as one that isn't there (`missing`) |
 | `interval`, `at` | `hourly`, `daily`, `weekly`, `manual`. `at`, "HH:MM" of the local clock, only for the two in the middle |
 | `encrypt` | As in `backup.json`: once seen encrypted, it stays |
 
@@ -508,6 +511,8 @@ LordOS from before.
 
 - It is the first job's first destination, if the job covers the whole home and that destination takes everything. Otherwise `dest` is `""`,
   and an older LordOS makes no backup rather than another one.
+- **It only names a destination in today's format.** With one in another (stage 3) `dest` is `""` as well: an older LordOS doesn't know that
+  format and would start a series in the clear beside the encrypted one.
 - **`jobs` says who wrote it.** An older LordOS drops the field when it saves (Known: `config_text` writes five fields, `parse_config`
   ignores the rest).
 
@@ -515,7 +520,7 @@ LordOS from before.
 |---|---|
 | There is no `backup-jobs.json` | It is made from `backup.json`, or with the first job without a destination |
 | Both, and `backup.json` has `jobs` | The jobs count; `backup.json` is written again if it isn't what it should be (a cut between the two) |
-| Both, and `backup.json` has no `jobs` | An older LordOS saved it: its five values go into the first job and its first destination (made again if they had been removed), and both are written |
+| Both, and `backup.json` has no `jobs` | An older LordOS saved it. **Only the values that aren't what `bkj_old_text` writes for these jobs** are its changes: those go into the first job and its first destination (made again if they had been removed), and both are written. The rest is what we wrote: a `"dest": ""` put there on purpose must not take the real destination away |
 | Only `backup-jobs.json` | `backup.json` is written again |
 
 Both are written with `BGS_PRIVATE | BGS_FSYNC | BGS_SYNCDIR`, the new one first.
@@ -541,8 +546,9 @@ a job or a destination never deletes a backup.**
 
 ### 16.4 One thread for all
 
-`backup.c` has today one `cfg`, one `disk`, one `key`, one `last`. Each becomes a field of a `Dest`; what is one stays one: the thread, its
-queue, `run`, the restore and the delete.
+`backup.c` has today one `cfg`, one `disk`, one `key`, one `last`. Each becomes a field of a `Dest`, and so does what is of the work in it, for
+section 17 has several at once: `BkRun`, `run_key`, the stop flag, the state, the file it is on, and the times of the last notice and of the
+last look at the battery. What stays one: the thread, its queue, the restore and the delete.
 
 - **What goes next,** each time the thread is free: a restore, a delete, what the person asked for in the order they asked, and then what is
   due, the one that waits longest first.
@@ -576,103 +582,147 @@ queue, `run`, the restore and the delete.
     char missing_names[BK_MISSING][256];/* the first ones (BK_MISSING 8) */
 ```
 
-The walk starts at the top, as always, and only leaves out: an `incl` path is never opened by itself, so a link in the middle of one leads nowhere. A folder that only leads to one is made with its own permissions and dates and nothing else in it. If none of `incl` is there,
-nothing is written: `backup.sourceMissing`. `static Walk w` and `static ids` go to the heap.
+The walk starts at the top, as always, and only leaves out: an `incl` path is never opened by itself, so a link in the middle of one, or
+another disk, leads nowhere, and that one is counted in `missing`. A folder that only leads to one is made with its own permissions and dates
+and nothing else in it. If none of `incl` is there, nothing is written: `backup.sourceMissing`. **Nothing static that changes stays in the
+engine:** `w` and `ids` of `bk_snapshot`, and the three tables of `bk_prune` (`ids`, `t`, `keep`), go to the heap.
 
 **Settings** (`backup/jobs.h`, new, no thread, no JavaScript):
 
 ```c
-typedef struct { char id[9], path[PATH_MAX], **incl; int nincl, interval, at, encrypt; } BkjDest;    /* incl NULL: all; interval in s, 0 by hand; at: minutes or -1 */
-typedef struct { char id[9], name[260], icon[12], **src, **excl; int nsrc, nexcl, ndests; BkjDest d[8]; } BkjJob;
+typedef struct { char *rel; int n, empty; char *path, *uuid, *sub; } BkjSource;                     /* stage 1: rel, and n 0. The rest is 17.1 */
+typedef struct { char id[9], path[PATH_MAX], uuid[64], **incl; int nincl, interval, at, encrypt; } BkjDest;    /* incl NULL: all; interval in s, 0 by hand; at: minutes or -1 */
+typedef struct { char id[9], name[260], icon[12]; BkjSource *src; char **excl; int nsrc, nexcl, ndests, places; BkjDest d[8]; } BkjJob;
 typedef struct { int version, rev, battery, off, njobs; BkjJob *j; } BkjSet;
 
 int    bkj_parse(const char *text, size_t n, int wire, BkjSet *out, char *err, size_t en);   /* wire: ids may be missing. -2: a newer version */
 char  *bkj_text(const BkjSet *s);
 void   bkj_free(BkjSet *s);
-int    bkj_ids(BkjSet *s, const BkjSet *old);                   /* gives the missing ids; an id that wasn't there is refused */
+int    bkj_ids(BkjSet *s, const BkjSet *old);                   /* gives the missing ids. -1: one that isn't in old, backup.noSuchJob */
 int    bkj_from_old(const char *backup_json, size_t n, BkjSet *out);
 char  *bkj_old_text(const BkjSet *s);                           /* backup.json for an older LordOS */
-int    bkj_adopt(BkjSet *s, const char *backup_json, size_t n); /* 1: an older LordOS had changed it */
+int    bkj_adopt(BkjSet *s, const char *backup_json, size_t n); /* 1: an older LordOS had changed it (16.2: only what differs from bkj_old_text) */
 int    bkj_folder(const BkjJob *j, const char *host, const char *user, char *out, size_t n);
 int    bkj_effective(const BkjJob *j, const BkjDest *d, const char ***incl, int *n);         /* what the engine gets */
 time_t bkj_due(int interval, int at, time_t last_ok, time_t last_try, int failed, int nodest, time_t started, time_t now);
-int    bkj_same_disk(const char *a, const char *b);             /* 1, 0, -1 it can't be told. Reads /sys: never on the main thread */
+/* samedisk.c. They wait for a disk: never on the main thread */
+int    bkj_same_disk(const char *a, const char *b);             /* 1, 0, -1 it can't be told. Reads /sys */
+int    bkj_source_check(const char *home, const char *rel, char *err, size_t en);            /* 0, or -1: another disk, behind a link, not there */
 ```
 
-**`backup/backup.h`**, for lord-server's own thread, from memory, as today. `BkAt` is `{ const char *job, *dest; }`; `NULL` for either means
-*the first one*:
+**`backup/backup.h`**, for lord-server's own thread, from memory, as today:
 
 ```c
+typedef struct { const char *job, *dest; int all; } BkAt;
 char *backup_settings_json(void);                               /* 16.2 with what is being checked in it */
 int   backup_settings_set(const char *json, char *err, size_t n);
 /* and, beside each of today's, one with `_at` and a `const BkAt *at` first: backup_run_now_at, _pause_at, _cancel_at, _look_at, _looked_at,
- * _list_json_at, _ls_json_at, _restore_list_at, _delete_at, _unlock_at, _lock_at, _snapshot_path_at. at NULL: what the table below says "without" */
+ * _list_json_at, _ls_json_at, _restore_list_at, _delete_at, _unlock_at, _lock_at, _snapshot_path_at. All but _looked_at end in
+ * (char *err, size_t n), also where today's answer nothing, because an `at` may be of one that isn't there */
 ```
 
-Every function of today keeps its name, its arguments and its meaning, for the first job and its first destination: the command's side (`bkclisrv.c`) isn't touched.
+| `at` | |
+|---|---|
+| `NULL` | What the table below says *without `at`* |
+| `job` and `dest` | That destination |
+| `job` alone | Run now, pause, cancel and lock: all of that job. The others: its first destination |
+| `all` | Everything, in run now, pause, cancel, lock, and unlock without `create`. In the others, `backup.noSuchJob` |
+
+Every function of today keeps its name, its arguments and its meaning, for the first job and its first destination: the command's side
+(`bkclisrv.c`) isn't touched. So `backup_cancel()` stops that one, and `backup_cancel_at(NULL)`, which is `lord.backup.cancel()`, everything.
 
 **`lord.backup`:** no new function. `at` is `{ job, dest }`, optional, always the last argument or, in `restore`, two more fields of its
 options.
 
 | | Without `at` | With it |
 |---|---|---|
-| `config()`, `configure(obj)` | as today | `config({ jobs: true })` gives 16.2. `configure` of an object with `jobs` saves it all: jobs or destinations that aren't in it are gone, and those without an `id` are new |
+| `config()`, `configure(obj)` | as today | `config({ jobs: true })` gives 16.2, and `null` while it isn't known. `configure` of an object with a **list** `jobs` saves it all: jobs or destinations that aren't in it are gone, and those without an `id` are new. (The `jobs` of `backup.json` is a number, and is nothing here) |
 | `status()` | as today, about the first destination of the first job | – |
 | `runNow(at)` | the first job's first destination | `{ job }`: all of that job's; `{ all: true }`: everything |
 | `pause(on, at)`, `cancel(at)` | **everything** | that one, or that job |
 | `list(at)`, `ls(id, rel, at)`, `path(id, at)`, `remove(id, at)`, `restore(id, rel, { …, job, dest })` | the first job's first destination | that destination; `{ job }` alone is its first one |
 | `unlock(pass, create, at)`, `unlockSecret(h, repeat, create, at)` | the first | that one. `{ all: true }`, not with `create`: each locked one is tried with it, and the status says which opened |
-| `lock(at)` | **all** | that one |
+| `lock(at)` | **all** | that one, or that job |
 
-An `at` that doesn't exist is an error, `backup.noSuchJob`, and never the first one.
+An `at` that doesn't exist is an error, `backup.noSuchJob`, and never the first one. So is one that names nothing.
 
-**A new destination** is checked as today, off the main thread: `configure` answers at once, the destination has `choice.pending`, and it is
-in the settings only when it is taken. If it is refused it is gone, and `choices` says why. The sheet stays open until then. Refused,
-besides today's reasons: the same folder twice in a job (`backup.destTwice`).
+**A new destination, or a source that job didn't have,** is checked off the main thread, as a destination is today: `configure` answers at
+once, `choices` in the status has it `pending`, and it is in the settings only when it is taken. If it is refused it is gone, and `choices`
+says why. The sheet stays open until then. Refused, besides today's reasons: the same folder twice in a job (`backup.destTwice`), and a
+source the walk can't get to (`backup.sourceOutside`, 16.2) or that isn't there (`backup.sourceMissing`). A new job isn't saved while it has
+no source.
+
+`config({ jobs: true })` has what is being checked too, so that it can be sent back as it came: a destination with its `id`, which it keeps,
+and `"pending": true`; a source in a list `"pending"` of its job, beside `sources`. In a `configure`, a destination's `pending` is ignored,
+and a job's list counts as more sources. What was being checked and isn't in the next `configure` is forgotten.
+
+**Which code** when `bkj_parse` refuses: a source that isn't text, `backup.sourceOutside`; a rel, `backup.badPath`; an exclusion,
+`backup.badExclusion`; `interval` or `at`, `backup.badSchedule`; a path that isn't absolute, `backup.badDest`; a name, `backup.badName`; one
+more than any limit of 16.1, `backup.tooManyJobs` (exclusions: today's `backup.tooManyExclusions`; the size: `backup.configTooLarge`);
+anything else, `backup.badConfig`.
 
 **`status()`** has all of today's fields, unchanged, and:
 
 ```json
 "rev": 12, "off": false, "settings": "ok",
-"now": { "kind": "backup", "job": "00000000", "dest": "3f0a91c2", "silent": false },
-"choices": [ { "job": "9b1d22f7", "path": "/media/ana/Travel", "pending": false, "ok": false, "error": "backup.destUnwritable" } ],
+"now": [ { "kind": "backup", "job": "00000000", "dest": "3f0a91c2", "silent": false } ],
+"choices": [ { "job": "9b1d22f7", "path": "/media/ana/Travel", "source": false, "pending": false, "ok": false, "error": "backup.destUnwritable" } ],
 "jobs": [ { "id": "00000000", "dests": [ {
     "id": "3f0a91c2", "state": "idle", "why": "", "available": true, "checking": false, "free": 3900000000000, "total": 8000000000000,
     "encrypted": false, "locked": false, "unreadable": false, "sameDisk": false,
     "next": 1798500000, "lastOk": 1798496400, "seen": 1798496460, "late": false, "count": 48, "oldest": 1794200000,
-    "progress": null, "last": { "when": 1798496400, "ok": 1, "files": 120000, "copied": 312, "bytes": 85000000, "errors": 0, "missing": [], "error": "" } } ] } ]
+    "progress": null, "last": { "when": 1798496400, "ok": 1, "files": 120000, "copied": 312, "bytes": 85000000, "errors": 0, "missing": [], "error": "", … },
+    "unlock": null, "check": null } ] } ]
 ```
 
 | Field | |
 |---|---|
 | `settings` | `ok`, `damaged` (16.2) or `newer` |
-| `now` | `null` when nothing runs. `kind`: `backup`, `restore`, `delete`. `silent`: the disk hasn't answered for a minute, and the others wait for it |
-| `state` | `idle`, `waiting` (due or asked for, and another one is running), `running`, `paused`, `nodest`, `locked`, `unlocking`, `restoring`, `deleting`, `failed`, `refused` (`why` is the code) |
-| `progress` | as today's, only in the one that runs |
+| `now` | What is being done, **a list**: empty when nothing is, at most one in stage 1, up to three in stage 1b, never two on one destination. `kind`: `backup`, `restore`, `delete`. `silent`: the disk hasn't answered for a minute, and in stage 1 the others wait for it |
+| `choices` | Of the last `configure`: each new destination, and each new source (`source`, and `path` as it was sent), being checked, taken or refused |
+| `state` | `idle`, `waiting` (due or asked for, and another one is running), `running`, `paused`, `nodest`, `locked`, `unlocking`, `restoring`, `deleting`, `failed` (`last.error`), `refused` (`why` is the code). With `paused`, `why` is `battery` when it isn't the person's pause |
+| `progress` | as today's, only in one that is copying, also when it is paused halfway |
+| `last` | **all of today's `last`**, with the open safes and the running machines, and `missing`, the names of what wasn't there. `when` 0: nothing is known yet, and then `ok` says nothing. (It is 0, and today's menu bar item says "The last backup failed" from each sign-in until the first backup: D puts it right) |
+| `unlock`, `check` | as today's, of that destination; `null` when it wasn't asked for, or there is nothing wrong. `check` names 8 backups at most |
+| `restore` (today's field) | the last one asked for, whichever destination it is of, with two more fields: `job` and `dest` (`""` before the first). `lordos-backup` only asks for the first destination, and there is one restore at a time |
 | `late` | 7.3: 7 days for a disk that isn't there, three times its schedule for the rest; never by hand |
 | `next`, `available` | as `next` and `destAvailable` today |
 
-Times are in seconds. The whole text is at most 256 KB; names of files are only in `now` and `last`.
+Times are in seconds. The whole text is at most 256 KB; names of files are only in `progress`, `restore` and `last`, and when it would be more,
+those of `last` are left out first.
 
 **New error codes** (in `errors.json`): `backup.changedMeanwhile`, `backup.noSuchJob`, `backup.sourceOutside`, `backup.sourceMissing`,
 `backup.destTwice`, `backup.tooManyJobs`, `backup.badName`.
 
 ### 16.6 Who builds what
 
-One person first does **piece 0**, small: the declarations of 16.5 in the headers, functions that aren't written yet answering
-`backup.notRunning`, the error codes in English, Spanish and Portuguese, and `server/tests/fixtures/backup-status-jobs.json`, a status with every state. After it, A to E go at once, each in its own files (and `engine.h` is A's, `jobs.h` B's, `backup.h` C's).
+One person first does **piece 0**, small, and it is done: the declarations of 16.5 in the headers, functions that aren't written yet answering
+`backup.notRunning` (also `lord.backup` with an `at`, and the engine with marks: never the first destination, or the whole home, instead of
+what was asked for), the error codes **in every language** (`i18n-check` fails when one lacks a key), and
+`server/tests/fixtures/backup-status-jobs.json`: **several** statuses by name, each `{ "about", "config", "status" }` with the settings it
+goes with, because one status can't have every state (one thread doesn't copy, restore and delete at once) and the names of the jobs are only
+in the settings. Between them they have every state; `tests/backup_fixture_test.mjs` checks them against 16.5, and holds from now on. After
+it, A to E go at once, each in its own files (and `engine.h` is A's, `jobs.h` B's, `backup.h` C's).
 
 | | Files, and nobody else's | Its tests |
 |---|---|---|
-| **A. Engine** | `backup/engine.c`; `tests/backup_test.c`; new `tests/backup_include_test.c`, `mk/backupinc.mk` | Marks: a file, a folder, one inside another, one that is a link, one that isn't there, all missing. An excluded one inside a mark. Folders that only lead somewhere keep their permissions. **A backup made without marks and the next one with them: 0 copied of what is in both.** A machine and an open safe under a mark. Two runs at once in two threads, with ThreadSanitizer. Today's suites |
-| **B. Settings** | new `backup/jobs.c`, `backup/samedisk.c`; `fsprotect.h`; `share/shfolder.c`; the `BACKUP_SRC` line of `Makefile`; `tests/fsops_test.c`, `tests/fileshare_test.c`; new `tests/backup_jobs_test.c`, `mk/backupjobs.mk` | Round trip; 100,000 random and cut texts under ASan and UBSan; each limit and one more. The three starts of 16.2, and a cut after each write. The text of `bkj_old_text` read by **a copy of the released `parse_config` and written by its `config_text`**, and adopted. `bkj_due` over two years with both clock changes. `bkj_same_disk` against a made-up `/sys`: partitions, LUKS, LVM, Btrfs, RAID. No folder with any job's backups can be shared |
-| **C. The scheduler** | `backup/backup.c`; `ui/js_backup.c`; `tests/backup_disk_test.c`, `_enc_`, `_check_`, `_forged_`, `backup_slowdisk_vm.sh`, `mk/backupdisk.mk`; new `tests/backup_sched_test.c`, `mk/backupsched.mk` | Today's four suites unchanged first, with the settings of one job. Then with two destinations: the one that is out, full, refused, locked or failing in each step, and the other one always done and on time. A change of the settings (a job gone, a destination gone, another schedule) at every point where `mu` is let go, as `_enc_` does. Never a file in the clear in a destination with `encrypt`. Step aside for a restore, and go on. The key of one never opens or writes another |
-| **D. The model and the menu bar** | `sdk/backup.js`, `backupstatus.jsx`, `backupstatusmodel.js`, `appsoffactions.js`; new `sdk/backupjobsmodel.js`; `tests/backup_status_model_test.mjs`, `apps_off_model_test.mjs`, `backup_item_scene/`; new `tests/backup_jobs_model_test.mjs`; texts in a new `backupbar.json` | From the fixture: each state's words, the order of the lines, the badge, *late*, "and 3 more". Notices: once for each destination and cause. An old status, without `jobs`, still works. Turning Backups off and on leaves every schedule as it was, also one turned off by the version before |
-| **E. The window** | `apps/backup/*` (split: `index`, `jobs`, `jobsheet`, `destsheet`, `restore`, `settings`, `model`); `tests/backup_*_scene*`, `backup_model_test.mjs`; texts in `backup.json` | The screens the maintainer approved, against the fixture, in English, Spanish, German and Arabic, light and dark, 980 px wide. The marks of the tree (whole, part, none) as a pure function. A refused destination keeps the sheet open with what was typed. Each button that saves, copies, deletes or restores is final for Hands |
+| **A. Engine** | `backup/engine.c`; `tests/backup_test.c`; `tests/backup_include_test.c`, `mk/backupinc.mk` (piece 0 left a first one) | Marks: a file, a folder, one inside another, one that is a link, one that isn't there, all missing. An excluded one inside a mark. Folders that only lead somewhere keep their permissions. **A backup made without marks and the next one with them: 0 copied of what is in both.** A machine and an open safe under a mark. A mark on another disk is in `missing`. Two runs at once in two threads, `bk_prune` included, with ThreadSanitizer. Today's suites |
+| **B. Settings** | `backup/jobs.c`, `backup/samedisk.c` (piece 0 left them empty, and in `Makefile`); `fsprotect.h`; `share/shfolder.c`, `mk/fileshare.mk`; `tests/fsops_test.c`, `tests/fileshare_test.c`, `tests/backup_jobs_test.c`, `mk/backupjobs.mk` | Round trip; 100,000 random and cut texts under ASan and UBSan; each limit and one more. The three starts of 16.2, and a cut after each write. The text of `bkj_old_text` read by **a copy of the released `parse_config` and written by its `config_text`**, and adopted. **Adopting takes only what that LordOS changed:** with a first job that has no `dest` for it (marks, or not all of the home), one of its other values changed, and the real destination is still there. A source in the home that is another disk (a mount namespace) or behind a link is refused. `bkj_due` over two years with both clock changes. `bkj_same_disk` against a made-up `/sys`: partitions, LUKS, LVM, Btrfs, RAID. No folder with any job's backups can be shared |
+| **C. The scheduler** | `backup/backup.c`; `ui/js_backup.c`; `tests/backup_disk_test.c`, `_enc_`, `_check_`, `_forged_`, `backup_slowdisk_vm.sh`, `mk/backupdisk.mk`; `tests/backup_sched_test.c`, `mk/backupsched.mk` | Today's four suites unchanged first, with the settings of one job. Then with two destinations: the one that is out, full, refused, locked or failing in each step, and the other one always done and on time. A change of the settings (a job gone, a destination gone, another schedule) at every point where `mu` is let go, as `_enc_` does. Never a file in the clear in a destination with `encrypt`. Step aside for a restore, and go on. The key of one never opens or writes another. A new source on another disk is refused in `choices`, and isn't in the settings. `today()` of `backup_sched_test.c` stays: the status keeps each field it had |
+| **D. The model and the menu bar** | `sdk/backup.js` (piece 0 already passes `at` on), `index.js`, `backupstatus.jsx`, `backupstatusmodel.js`, `appsoffactions.js`; new `sdk/backupjobsmodel.js`; `tests/backup_status_model_test.mjs`, `apps_off_model_test.mjs`, `backup_item_scene/`; new `tests/backup_jobs_model_test.mjs`, `mk/backupbar.mk`; texts in a new `backupbar.json` | From the fixture: each state's words, the order of the lines, the badge, *late*, "and 3 more". Notices: once for each destination and cause. An old status, without `jobs`, still works. Turning Backups off and on leaves every schedule as it was, also one turned off by the version before |
+| **E. The window** | `apps/backup/*` (split: `index`, `jobs`, `jobsheet`, `destsheet`, `restore`, `settings`, `model`); `tests/backup_*_scene*` but D's, `backup_model_test.mjs`, `secret_fields_scene.mjs`; new `mk/backupapp.mk`; texts in `backup.json` | The screens the maintainer approved, **without the cloud and with two kinds of protection only** (none, a passphrase), against the fixture, in English, Spanish, German and Arabic, light and dark, 980 px wide. The marks of the tree (whole, part, none) as a pure function. A refused destination keeps the sheet open with what was typed. Each button that saves, copies, deletes or restores is final for Hands |
 | **F. The words of the rest** | The other languages, `docs/SYSTEM.md`, `docs/ROADMAP.md`, `CHANGELOG.md`, the Help page, the paper and the site | `i18n-check.mjs`. After A to E |
 
 - **Only C uses A and B**, by their headers, and it is the longest. A and B are first to be merged; D and E don't wait for anybody, they
   have the fixture.
+- **Files that two would touch:** in stage 1 nobody adds lines to `tests/run_suites.sh` or `Makefile`: a new suite goes in its piece's own `mk/*.mk`, with
+  a `test:` line (as `mk/ime.mk` has for node). `engine.c` doesn't call `jobs.c`: several suites link it without it. E takes nothing from D's new
+  model, only `backup` and `useBackup`, and doesn't rename or remove a key of `backup.json` that `sdk/` uses (`backup.notify.*`,
+  `backup.item.*`, and those of `backupstatusmodel.js`). `errors.json` isn't touched: every code is there. A key that is new in `backup.json` or
+  `backupbar.json` makes `i18n-check` fail for the languages that lack it, until F.
+- **What the screens say must be true with one thread.** A destination that is missing, full, refused, locked or failing doesn't hold the
+  others; a disk that stops answering in the middle of a copy does (7.1). So in stage 1 no text says that when one fails the others go on
+  the same: it says that each one is copied by itself, and with `silent`, which disk the others wait for. The full promise is stage 1b's.
 - **Two people in E:** one has `jobs`, `jobsheet` and `destsheet`, the other `restore` and `settings`; the first keeps `index`, `model` and
   the texts.
 - **`backupcli` isn't in it:** `backup/bkcli.c`, `bkclisrv.c` and `cli/lordosbackup.c` aren't touched in stage 1 (their two suites have to
@@ -817,7 +867,7 @@ What each worker has of its own, and today is one for the file: `BkRun`, the cop
 the last notice and of the last look at the battery. In the engine, besides what 16.5 says, **`bk_prune` has three static tables** that go
 to the heap.
 
-`status()` gets `"running": [ … ]`, each one as `now`, which stays and is the first of them.
+`status()` doesn't change for it: `now` is a list since stage 1 (16.5), and has up to three.
 
 ### 17.7 The contract
 

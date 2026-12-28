@@ -983,7 +983,9 @@ int bk_snapshot(BkRun *r, time_t now) {
     r->vm_busy = r->vm_left_out = 0;
     r->vm_nnames = 0;
     r->safes_open = 0;
+    r->missing = 0;
     r->error[0] = r->id[0] = 0;
+    if (r->nincl > 0 || r->nskips > 0) { lerr_set(r->error, sizeof r->error, "backup.notRunning", NULL); return -1; }     /* not written yet */
     static Walk w;
     memset(&w, 0, sizeof w);
     w.r = r;

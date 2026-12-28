@@ -1557,3 +1557,66 @@ void backup_lock(void) {
     emit();
     pthread_mutex_unlock(&mu);
 }
+
+/* ---- several jobs (backup.h, docs/BACKUP-JOBS.md 16.5): not written yet. Without `at`, what there is today; with one, never the
+ * first destination instead of the one that was asked for ---- */
+
+static int no_jobs_yet(const BkAt *at, char *err, size_t n) {
+    if (n) err[0] = 0;
+    if (!at) return 0;
+    lerr_set(err, n, "backup.notRunning", NULL);
+    return 1;
+}
+
+char *backup_settings_json(void) { return NULL; }
+
+int backup_settings_set(const char *json, char *err, size_t n) {
+    (void)json;
+    lerr_set(err, n, "backup.notRunning", NULL);
+    return -1;
+}
+
+int backup_run_now_at(const BkAt *at, char *err, size_t n) { return no_jobs_yet(at, err, n) ? -1 : backup_run_now(err, n); }
+
+int backup_pause_at(const BkAt *at, int on, char *err, size_t n) {
+    if (no_jobs_yet(at, err, n)) return -1;
+    backup_pause(on);
+    return 0;
+}
+
+int backup_cancel_at(const BkAt *at, char *err, size_t n) {
+    if (no_jobs_yet(at, err, n)) return -1;
+    backup_cancel();
+    return 0;
+}
+
+int backup_lock_at(const BkAt *at, char *err, size_t n) {
+    if (no_jobs_yet(at, err, n)) return -1;
+    backup_lock();
+    return 0;
+}
+
+long backup_look_at(const BkAt *at, char *err, size_t n) { return no_jobs_yet(at, err, n) ? 0 : backup_look(); }
+
+int backup_looked_at(const BkAt *at, long look_no) { return at ? 1 : backup_looked(look_no); }
+
+char *backup_list_json_at(const BkAt *at, char *err, size_t n) { return no_jobs_yet(at, err, n) ? NULL : backup_list_json(); }
+
+char *backup_ls_json_at(const BkAt *at, const char *id, const char *rel, char *err, size_t n) {
+    return no_jobs_yet(at, err, n) ? NULL : backup_ls_json(id, rel, err, n);
+}
+
+int backup_restore_list_at(const BkAt *at, const char *id, const char *const *rels, int nrels, int replace, const char *suffix,
+                           const char *to, char *err, size_t n) {
+    return no_jobs_yet(at, err, n) ? -1 : backup_restore_list(id, rels, nrels, replace, suffix, to, err, n);
+}
+
+int backup_delete_at(const BkAt *at, const char *id, char *err, size_t n) { return no_jobs_yet(at, err, n) ? -1 : backup_delete(id, err, n); }
+
+int backup_unlock_at(const BkAt *at, const char *pass, int create, char *err, size_t n) {
+    return no_jobs_yet(at, err, n) ? -1 : backup_unlock(pass, create, err, n);
+}
+
+int backup_snapshot_path_at(const BkAt *at, const char *id, char *out, size_t n, char *err, size_t en) {
+    return no_jobs_yet(at, err, en) ? -1 : backup_snapshot_path(id, out, n);
+}
