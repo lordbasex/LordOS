@@ -784,6 +784,7 @@
   "gpu.nv.r.libMissing": "Thư viện giám sát của NVIDIA chưa được cài đặt.",
   "gpu.nv.r.libBroken": "Không nạp được thư viện giám sát của NVIDIA.",
   "gpu.nv.r.driverNotLoaded": "Trình điều khiển NVIDIA chưa được nạp.",
+  "gpu.nv.r.unreachable": "Trình điều khiển NVIDIA đã được nạp, nhưng việc giám sát không thể kết nối với nó.",
   "gpu.nv.r.mismatch": "Trình điều khiển NVIDIA và thư viện của nó khác phiên bản. Khởi động lại máy tính thường sẽ khắc phục được.",
   "gpu.nv.r.noPermission": "Trình điều khiển NVIDIA đã từ chối truy cập vào số liệu của nó.",
   "gpu.nv.r.init": "Trình điều khiển NVIDIA không khởi động việc giám sát (lỗi {code}).",

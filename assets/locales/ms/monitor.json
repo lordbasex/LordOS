@@ -784,6 +784,7 @@
   "gpu.nv.r.libMissing": "Pustaka pemantauan NVIDIA tidak dipasang.",
   "gpu.nv.r.libBroken": "Pustaka pemantauan NVIDIA tidak dapat dimuatkan.",
   "gpu.nv.r.driverNotLoaded": "Pemacu NVIDIA tidak dimuatkan.",
+  "gpu.nv.r.unreachable": "Pemacu NVIDIA telah dimuatkan, tetapi pemantauannya tidak dapat mencapainya.",
   "gpu.nv.r.mismatch": "Versi pemacu NVIDIA dan pustakanya berbeza. Memulakan semula komputer biasanya membaikinya.",
   "gpu.nv.r.noPermission": "Pemacu NVIDIA menolak akses kepada nilainya.",
   "gpu.nv.r.init": "Pemacu NVIDIA tidak memulakan pemantauannya (ralat {code}).",

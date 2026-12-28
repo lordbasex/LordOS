@@ -814,6 +814,7 @@
   "gpu.nv.r.libMissing": "NVIDIA stebėjimo biblioteka neįdiegta.",
   "gpu.nv.r.libBroken": "Nepavyko įkelti NVIDIA stebėjimo bibliotekos.",
   "gpu.nv.r.driverNotLoaded": "NVIDIA tvarkyklė neįkelta.",
+  "gpu.nv.r.unreachable": "NVIDIA tvarkyklė įkelta, bet jos stebėjimui nepavyko su ja susisiekti.",
   "gpu.nv.r.mismatch": "NVIDIA tvarkyklės ir jos bibliotekos versijos skiriasi. Paprastai padeda kompiuterio paleidimas iš naujo.",
   "gpu.nv.r.noPermission": "NVIDIA tvarkyklė neleido pasiekti savo reikšmių.",
   "gpu.nv.r.init": "NVIDIA tvarkyklė nepaleido stebėjimo (klaida {code}).",

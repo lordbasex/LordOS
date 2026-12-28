@@ -799,6 +799,7 @@
   "gpu.nv.r.libMissing": "NVIDIA's monitoring library isn't installed.",
   "gpu.nv.r.libBroken": "NVIDIA's monitoring library couldn't be loaded.",
   "gpu.nv.r.driverNotLoaded": "NVIDIA's driver isn't loaded.",
+  "gpu.nv.r.unreachable": "NVIDIA's driver is loaded, but its monitoring couldn't reach it.",
   "gpu.nv.r.mismatch": "NVIDIA's driver and its library are different versions. Restarting the computer usually fixes it.",
   "gpu.nv.r.noPermission": "NVIDIA's driver refused access to its numbers.",
   "gpu.nv.r.init": "NVIDIA's driver didn't start its monitoring (error {code}).",

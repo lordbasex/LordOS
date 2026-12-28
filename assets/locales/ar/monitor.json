@@ -859,6 +859,7 @@
   "gpu.nv.r.libMissing": "مكتبة المراقبة من NVIDIA غير مثبّتة.",
   "gpu.nv.r.libBroken": "تعذّر تحميل مكتبة المراقبة من NVIDIA.",
   "gpu.nv.r.driverNotLoaded": "برنامج تشغيل NVIDIA غير محمّل.",
+  "gpu.nv.r.unreachable": "برنامج تشغيل NVIDIA محمّل، لكن تعذّر على مراقبته الوصول إليه.",
   "gpu.nv.r.mismatch": "إصدار برنامج تشغيل NVIDIA يختلف عن إصدار مكتبته. عادةً ما يحل إعادة تشغيل الحاسوب المشكلة.",
   "gpu.nv.r.noPermission": "رفض برنامج تشغيل NVIDIA الوصول إلى قيمه.",
   "gpu.nv.r.init": "لم يبدأ برنامج تشغيل NVIDIA المراقبة (الخطأ {code}).",

@@ -814,6 +814,7 @@
   "gpu.nv.r.libMissing": "Biblioteka monitorowania NVIDIA nie jest zainstalowana.",
   "gpu.nv.r.libBroken": "Nie udało się załadować biblioteki monitorowania NVIDIA.",
   "gpu.nv.r.driverNotLoaded": "Sterownik NVIDIA nie jest załadowany.",
+  "gpu.nv.r.unreachable": "Sterownik NVIDIA jest załadowany, ale jego monitorowanie nie mogło się z nim połączyć.",
   "gpu.nv.r.mismatch": "Sterownik NVIDIA i jego biblioteka mają różne wersje. Zwykle pomaga ponowne uruchomienie komputera.",
   "gpu.nv.r.noPermission": "Sterownik NVIDIA odmówił dostępu do swoich wartości.",
   "gpu.nv.r.init": "Sterownik NVIDIA nie uruchomił monitorowania (błąd {code}).",

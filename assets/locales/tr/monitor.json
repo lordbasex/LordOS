@@ -799,6 +799,7 @@
   "gpu.nv.r.libMissing": "NVIDIA'nın izleme kitaplığı kurulu değil.",
   "gpu.nv.r.libBroken": "NVIDIA'nın izleme kitaplığı yüklenemedi.",
   "gpu.nv.r.driverNotLoaded": "NVIDIA sürücüsü yüklü değil.",
+  "gpu.nv.r.unreachable": "NVIDIA sürücüsü yüklü, ancak izlemesi sürücüye ulaşamadı.",
   "gpu.nv.r.mismatch": "NVIDIA sürücüsü ile kitaplığının sürümleri farklı. Bilgisayarı yeniden başlatmak genellikle sorunu çözer.",
   "gpu.nv.r.noPermission": "NVIDIA sürücüsü değerlerine erişimi reddetti.",
   "gpu.nv.r.init": "NVIDIA sürücüsü izlemeyi başlatmadı (hata {code}).",

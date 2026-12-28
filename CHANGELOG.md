@@ -456,6 +456,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   else was affected. Lines now go out in one write (`server/src/lordlog.c`), and so does the helpers' line about their
   sandbox (`server/src/sec/sandbox.c`), which was cut at 128 bytes. Test: `build/lordlog-test` with a helper writing
   beside the shell; without the change about 250 of 700 lines went to the wrong file.
+- **Monitor → GPU said that NVIDIA's driver isn't loaded when it is** (#688, an RTX 3060 on Debian's 550.163.01). It repeated the
+  answer of NVIDIA's monitoring library, although the same report showed the module loaded and driving the card. Now it says that
+  the driver is loaded but its monitoring couldn't reach it, in all 36 languages, and the copied report asks for
+  `ls -l /dev/nvidia*`. **The card's numbers still don't come:** the likely cause (the driver's device files not made yet, which
+  LordOS's sandboxed reader can't have made) and what was measured are in docs/MONITOR.md, "NVIDIA". The paper no longer says that the
+  reader never ran on NVIDIA hardware: two people ran it and got no numbers (#273, #688). Test: `server/tests/nv_report_test.mjs`.
 
 ### Documentation
 

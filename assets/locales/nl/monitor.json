@@ -799,6 +799,7 @@
   "gpu.nv.r.libMissing": "De bewakingsbibliotheek van NVIDIA is niet geïnstalleerd.",
   "gpu.nv.r.libBroken": "De bewakingsbibliotheek van NVIDIA kon niet worden geladen.",
   "gpu.nv.r.driverNotLoaded": "Het stuurprogramma van NVIDIA is niet geladen.",
+  "gpu.nv.r.unreachable": "Het stuurprogramma van NVIDIA is geladen, maar de bewaking kon het niet bereiken.",
   "gpu.nv.r.mismatch": "Het stuurprogramma van NVIDIA en de bibliotheek ervan hebben verschillende versies. Meestal helpt het om de computer opnieuw op te starten.",
   "gpu.nv.r.noPermission": "Het stuurprogramma van NVIDIA weigerde toegang tot de waarden.",
   "gpu.nv.r.init": "Het stuurprogramma van NVIDIA heeft de bewaking niet gestart (fout {code}).",

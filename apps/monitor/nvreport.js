@@ -22,6 +22,15 @@ export const NV_STATES = ['ok', 'starting', 'noDriver', 'libMissing', 'dlopen', 
 const int = (v) => (Number.isInteger(v) ? v : null);
 const stateOf = (d) => (d && NV_STATES.includes(d.state) ? d.state : null);
 const DRIVER_RE = /^[a-z0-9_-]{1,23}$/;
+const DRV_VER_RE = /^[0-9][0-9.]{0,30}$/;
+
+// sysfs says NVIDIA's module is loaded (it has a version) and drives a card. NVML's "driver not loaded" (9) then means
+// that it couldn't reach the driver, not that there is none (GitHub #688): with Debian's 550.163.01 it is what nvmlInit
+// answers when /dev/nvidiactl doesn't exist (docs/MONITOR.md, "NVIDIA").
+function nvLoaded(d) {
+  return typeof d?.driverVersion === 'string' && DRV_VER_RE.test(d.driverVersion)
+    && Array.isArray(d.pci) && d.pci.some((p) => p?.driver === 'nvidia');
+}
 
 // the reason's t() key and parameters
 function reason(d) {
@@ -37,7 +46,7 @@ function reason(d) {
     case 'libMissing': return { key: 'monitor.gpu.nv.r.libMissing', params: {} };
     case 'dlopen': case 'symbol': return { key: 'monitor.gpu.nv.r.libBroken', params: {} };
     case 'init': case 'count':
-      if (n === 9) return { key: 'monitor.gpu.nv.r.driverNotLoaded', params: {} };
+      if (n === 9) return { key: nvLoaded(d) ? 'monitor.gpu.nv.r.unreachable' : 'monitor.gpu.nv.r.driverNotLoaded', params: {} };
       if (n === 18) return { key: 'monitor.gpu.nv.r.mismatch', params: {} };
       if (n === 4) return { key: 'monitor.gpu.nv.r.noPermission', params: {} };
       return { key: 'monitor.gpu.nv.r.init', params: { code: n == null ? '?' : String(n) } };
@@ -98,7 +107,6 @@ const PATHY_RE = /[~@]|\/[A-Za-z._~]/;             // pci.ids names have none: a
 const VER_RE = /^[0-9][0-9A-Za-z.+~_-]{0,39}$/;
 const KERNEL_RE = /^[0-9][0-9A-Za-z.+~_-]{0,63}$/;
 const ARCH_RE = /^[a-z0-9_]{1,16}$/;
-const DRV_VER_RE = /^[0-9][0-9.]{0,30}$/;
 const hex = (n) => `0x${(n >>> 0).toString(16).padStart(8, '0')}`;
 
 function detailText(st, n) {
@@ -131,6 +139,9 @@ export function nvReportText({ diag, version = '', kernel = '', arch = '' } = {}
   }
   lines.push(`NVIDIA driver (/sys/module/nvidia/version): ${clean(d.driverVersion, DRV_VER_RE, 31) || 'not readable'}`);
   lines.push(`Helper state: ${st}${detailText(st, n)}${WHAT[st] ? ` - ${WHAT[st]}` : ''}`);
+  if ((st === 'init' || st === 'count') && n === 9 && nvLoaded(d)) {
+    lines.push('Note: the nvidia module is loaded and drives the card, so its device files may be missing: please add the output of "ls -l /dev/nvidia*"');
+  }
   const denied = int(d.denied) || 0;
   const sys = (Array.isArray(d.syscalls) ? d.syscalls : []).filter((x) => Number.isInteger(x) && x >= 0 && x < 4096).slice(0, 8);
   const ioc = (Array.isArray(d.ioctls) ? d.ioctls : []).filter((x) => Number.isInteger(x) && x > 0 && x <= 0xffffffff).slice(0, 8);

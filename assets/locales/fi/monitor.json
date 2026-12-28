@@ -799,6 +799,7 @@
   "gpu.nv.r.libMissing": "NVIDIAn valvontakirjastoa ei ole asennettu.",
   "gpu.nv.r.libBroken": "NVIDIAn valvontakirjastoa ei voitu ladata.",
   "gpu.nv.r.driverNotLoaded": "NVIDIAn ajuria ei ole ladattu.",
+  "gpu.nv.r.unreachable": "NVIDIAn ajuri on ladattu, mutta sen valvonta ei saanut siihen yhteyttä.",
   "gpu.nv.r.mismatch": "NVIDIAn ajuri ja sen kirjasto ovat eri versioita. Tietokoneen uudelleenkäynnistys yleensä korjaa tämän.",
   "gpu.nv.r.noPermission": "NVIDIAn ajuri esti pääsyn arvoihinsa.",
   "gpu.nv.r.init": "NVIDIAn ajuri ei käynnistänyt valvontaansa (virhe {code}).",

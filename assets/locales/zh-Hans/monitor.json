@@ -784,6 +784,7 @@
   "gpu.nv.r.libMissing": "未安装 NVIDIA 的监控库。",
   "gpu.nv.r.libBroken": "无法加载 NVIDIA 的监控库。",
   "gpu.nv.r.driverNotLoaded": "NVIDIA 驱动未加载。",
+  "gpu.nv.r.unreachable": "NVIDIA 驱动已加载，但其监控无法连接到驱动。",
   "gpu.nv.r.mismatch": "NVIDIA 驱动与其库的版本不同。通常重启计算机即可解决。",
   "gpu.nv.r.noPermission": "NVIDIA 驱动拒绝访问其数值。",
   "gpu.nv.r.init": "NVIDIA 驱动没有启动监控（错误 {code}）。",
