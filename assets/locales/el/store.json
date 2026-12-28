@@ -293,6 +293,7 @@
   "updates.hwdata.name": "Λίστα δοκιμασμένου υλικού",
   "updates.hwdata.summary": "Ενημερωμένη λίστα υλικού δοκιμασμένου με το LordOS ({date})",
   "updates.none": "Όλα είναι ενημερωμένα.",
+  "updates.held": "Σε αναμονή επόμενης ενημέρωσης: {names}. {reason}.",
   "updates.title": "Ενημερώσεις",
   "upgrade": "Ενημέρωση",
   "version": "Έκδοση {version}",

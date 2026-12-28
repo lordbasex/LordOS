@@ -293,6 +293,7 @@
   "updates.hwdata.name": "Orodha ya maunzi yaliyojaribiwa",
   "updates.hwdata.summary": "Orodha iliyosasishwa ya maunzi yaliyojaribiwa na LordOS ({date})",
   "updates.none": "Kila kitu ni cha kisasa.",
+  "updates.held": "Inasubiri sasisho lijalo: {names}. {reason}.",
   "updates.title": "Masasisho",
   "upgrade": "Sasisha",
   "version": "Toleo {version}",

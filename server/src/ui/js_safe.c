@@ -199,7 +199,8 @@ static JSValue f_cancel(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     (void)t;
     int32_t id = 0;
     if (argc > 0) JS_ToInt32(c, &id, argv[0]);
-    return JS_NewBool(c, id > 0 && safe_cancel(id));
+    /* that a key is noted is the person's to say: with an agent at it, it only stops what waits */
+    return JS_NewBool(c, id > 0 && ((!agents() && safe_noted(id)) || safe_cancel(id)));
 }
 
 static JSValue f_set_closing(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -248,6 +249,7 @@ static const JSCFunctionListEntry funcs[] = {
 void js_safe_register(JSContext *c, JSValue lord) {
     safe_set_before_close(fsasync_wait_below);
     if (safe_start(js_safe_event)) return;                    /* sdk/safenative.js: without lord.safe nothing of safes shows */
+    safe_desktop_started();
     JSValue o = JS_NewObject(c);
     JS_SetPropertyFunctionList(c, o, funcs, sizeof funcs / sizeof funcs[0]);
     JS_SetPropertyStr(c, lord, "safe", o);

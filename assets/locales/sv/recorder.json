@@ -18,5 +18,21 @@
   "exported": "Sparade ”{name}”",
   "exportError": "Kunde inte exportera",
   "renameError": "Kunde inte byta namn (finns namnet redan?)",
-  "emptyTitle": "Välj eller gör en inspelning"
+  "emptyTitle": "Välj eller gör en inspelning",
+  "set.title": "Inställningar för Röstinspelning",
+  "set.micHint": "Vad den spelar in med",
+  "set.filesHint": "Format och mapp",
+  "set.micText": "Systemets standard är mikrofonen som valts i Inställningar → Ljud.",
+  "set.source": "Spela in med",
+  "set.missing": "”{name}” är inte ansluten. Tills den är tillbaka används systemets standard.",
+  "set.inUse": "Används nu",
+  "set.noMic": "Ingen mikrofon är ansluten",
+  "set.next": "Den du valde används från och med nästa inspelning.",
+  "set.format": "Exportformat",
+  "set.where": "Var inspelningarna finns",
+  "set.open": "Öppna mappen",
+  "set.systemNone": "Systemets standard",
+  "set.system": "Systemets standard (nu: {name})",
+  "set.noise": "{name}. Tar bort ljudet omkring dig så att bara din röst hörs.",
+  "using": "Mikrofon: {name}"
 }

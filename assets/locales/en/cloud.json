@@ -190,6 +190,11 @@
   "notify.signinBody": "The provider stopped accepting the saved sign-in. Changes made here wait on this computer until you sign in. Files you kept still open.",
   "notify.conflictTitle": "Changed on another device too",
   "notify.conflictBody": "{file} also changed in {account}. Your version kept its name; the other one is next to it as “{kept}”.",
+  "notify.recoveredTitle": "Files recovered",
+  "notify.recoveredBody": "Some changes may not have reached their server. LordOS moved those files to “{folder}”, in your home folder: {count} ({size}). Nothing was uploaded or deleted.",
+  "notify.recoveredPart": "The ones marked “incomplete” weren’t all on this computer.",
+  "notify.recoveredEmpty": "The ones marked “empty” lost their content when the computer stopped suddenly. They weren’t sent: the server keeps its version. If you emptied one yourself, do it again.",
+  "notify.recoveredEncrypted": "Files from an encrypted folder can be read here: this isn’t a safe place for them. Put them back in the encrypted folder and delete them from here.",
   "notify.showBoth": "Show Both in Files",
   "notify.fullTitle": "“{name}” is full",
   "notify.fullBody": {

@@ -293,6 +293,7 @@
   "updates.hwdata.name": "Elenco dell’hardware testato",
   "updates.hwdata.summary": "Elenco aggiornato dell’hardware testato con LordOS ({date})",
   "updates.none": "È tutto aggiornato.",
+  "updates.held": "In attesa di un prossimo aggiornamento: {names}. {reason}.",
   "updates.title": "Aggiornamenti",
   "upgrade": "Aggiorna",
   "version": "Versione {version}",

@@ -149,11 +149,16 @@ r=$(cmd wait "\"offReason\":\"parentOff\"" 20)
 check "turning the account off turns its encrypted folder off (parentOff)" has "$r" '"ok"'
 sleep 1
 check "both unmounted" sh -c "! grep -q ' $H/Cloud/Private ' /proc/self/mounts && ! grep -q ' $H/Cloud/Work ' /proc/self/mounts"
+# a copy of the encrypted folder whose record doesn't read: it is saved apart, as it is readable there (cloud/vfsrescue.c)
+VC=$H/.cache/lordos/cloud; mkdir -p "$VC/vfs/$CID" "$VC/vfsMeta/$CID"; printf 'NOT UP YET' >"$VC/vfs/$CID/diary.txt"
 r=$(cmd on "$ID")
 r=$(cmd wait '"name":"Private"' 5)
 sleep 6
 r=$(cmd state)
 check "on again: the encrypted folder comes back mounted" sh -c "grep -q ' $H/Cloud/Private fuse.rclone ' /proc/self/mounts && grep -q TOPSECRET '$H/Cloud/Private/Taxes 2026/secret-note.txt'"
+REC=$(find "$H/Recovered Files" -type f -name diary.txt)
+check "what was recovered from it is in Encrypted folders, for the person only" sh -c 'case "$1" in "$2/Recovered Files/Encrypted folders/Private/"*) [ "$(cat "$1")" = "NOT UP YET" ] && [ "$(stat -c %a "$2/Recovered Files")" = 700 ];; *) exit 1;; esac' x "$REC" "$H"
+check "and the state says so, for the notice" has "$(cmd state)" '"encrypted":1'
 
 # removing the account names its encrypted folders first
 r=$(cmd remove "$ID")

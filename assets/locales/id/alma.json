@@ -24,6 +24,7 @@
   "err.noSession": "Alma memerlukan sesi LordOS Anda: jalankan di terminal pada desktop Anda.",
   "err.busy": "Mesin AI sedang sibuk. Coba lagi sebentar lagi.",
   "err.timeout": "Model terlalu lama menjawab. Coba teks yang lebih pendek.",
+  "err.language": "Jawaban datang dalam bahasa lain, jadi dibuang. Coba lagi.",
   "err.failed": "Model tidak bisa menjawab.",
   "err.denied": "Hanya pengguna sesi ini yang bisa memakai fitur Menulis-nya.",
   "status.on": "✨ AI Menulis: aktif",

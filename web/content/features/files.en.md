@@ -9,7 +9,7 @@ Files is LordOS's own file browser. It has tabs, four views (icons, list, column
 Press **F3**, or choose **View → Split View**, and the window shows two panes side by side. Each pane has its own folder, its own Back and Forward, its own view and its own selection. A strip above each pane names its folder, and the pane you are working in is underlined in the accent colour.
 
 - **Tab** moves to the other pane and back. **Shift+Tab** takes you to the window's buttons and fields, and Tab then walks through them as usual. A click anywhere in the other pane does the same, and the item you clicked is selected, ready to drag.
-- **Drag** files from one pane onto the other, or onto a folder inside it. As anywhere in Files, a drag moves and a drag with ⌥ copies. In development: onto another disk (a USB stick, a network folder, the cloud) a drag copies, and Shift moves.
+- **Drag** files from one pane onto the other, or onto a folder inside it. As anywhere in Files, a drag moves and a drag with ⌥ copies. Since 0.8.10.5, onto another disk (a USB stick, a network folder, the cloud) a drag copies, and Shift moves.
 - **F5** copies the selection into the other pane's folder and **F6** moves it there. Both are also in the Edit menu and in a file's right-click menu, next to **Open in Other Pane** for a folder. If a name is already taken, Files asks, as it always does.
 - Each window keeps its own split.
 - In a narrow window, such as a Workspaces tile, the panes go one above the other.
@@ -20,7 +20,7 @@ Copies and moves between the panes use the same copy engine as a drag, so they c
 
 [[shot:1]]
 
-## A safe for private files (in development, not in 0.8.10.4-beta)
+## A safe for private files (since 0.8.10.5)
 
 A safe is one encrypted file that opens as a disk in Files. Right-click in a folder and choose **New Safe…**, or use **Safes** in Passwords.
 
@@ -40,7 +40,7 @@ What it doesn't do:
 
 It was tried in virtual machines, 40 power cuts included, with a security key made in software. **A real security key, a real sleep and arm64 haven't been tried yet.**
 
-## Copies that tell the truth (in development, not in 0.8.10.4-beta)
+## Copies that tell the truth (since 0.8.10.5)
 
 - **Dragging to another disk copies.** On the same disk it moves, as always. The **+** by the pointer says which one it will be; ⌥ always copies and Shift always moves.
 - **The progress is real.** On a disk you plug in, the bar follows what is written, and cancelling takes seconds instead of minutes.
@@ -49,6 +49,13 @@ It was tried in virtual machines, 40 power cuts included, with a security key ma
 - **A move to another disk deletes the original only when the copy is really on that disk.** Network folders and the cloud aren't waited for.
 
 **In 0.8.10.4-beta and earlier, copy to a USB stick instead of moving.** Those versions delete the original while part of the copy can still be in memory, so a stick pulled out too soon can lose both. Copy, eject the stick, and only then delete the original.
+
+## Keys, Refresh and the cloud (since 0.8.10.5)
+
+- **The keys follow what you see.** The arrows, Shift, Home, End and Shift + click go over the rows on the screen, inside an unfolded folder too, and the item they reach stays in sight. In 0.8.10.4-beta and earlier, Shift+↓ inside an unfolded folder could select a folder you didn't choose. (#600)
+- **Refresh**, ↻ next to New Folder or **F5**, lists the folder again now: for what another computer has just put in a network or cloud folder. With the split view on, F5 still copies to the other pane. Servers opened with sftp, ftp or WebDAV show it within about 15 seconds. One case takes longer: a file made on the server of a network share itself, up to a minute. (#602)
+- **In a cloud account, green means "kept on this computer".** A copy that can be freed at any time has a grey check. When you stop keeping something, Files says how much is still here and offers **Free Up Space**. (#598)
+- **Saving to a slow disk doesn't stop the desktop,** and apps say "saved" only when the file is on the disk. The same goes for exporting a picture, a recording, a PDF or a mail.
 
 ## How it stays safe
 

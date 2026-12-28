@@ -24,6 +24,7 @@
   "err.noSession": "Alma potrzebuje Twojej sesji LordOS: uruchom ją w terminalu na swoim pulpicie.",
   "err.busy": "Silnik AI jest zajęty. Spróbuj ponownie za chwilę.",
   "err.timeout": "Model zbyt długo odpowiadał. Spróbuj krótszego tekstu.",
+  "err.language": "Odpowiedź przyszła w innym języku i została odrzucona. Spróbuj ponownie.",
   "err.failed": "Model nie mógł odpowiedzieć.",
   "err.denied": "Tylko użytkownik tej sesji może korzystać z jej Pisania.",
   "status.on": "✨ AI Pisanie: włączone",

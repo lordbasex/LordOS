@@ -944,6 +944,8 @@ static char *run_write_once(Job *j, int attempt) {
         free(st);
         return NULL;
     }
+    /* (#677) an answer in another language than the text isn't one: said, not offered to replace it */
+    if (!why && st && wr_wrong_language(j->action, j->user, st->text)) why = "llm.language";
     char *out = NULL;
     if (!why && st) {
         size_t cap = st->tn * 6 + 160;

@@ -16,7 +16,8 @@
 
 static int step(const char *what, int r) { if (r) fprintf(stderr, "luks2-sandbox-test: %s: %s\n", what, luks2_strerror(r)); return r != 0; }
 
-static int confined(int fd) {
+/* can: what the disk has can be asked there without the sandbox, so it must be with it */
+static int confined(int fd, int can) {
     static const int sys[] = { SYS_mlock, SYS_munlock,
 #ifdef SYS_mlock2
                                SYS_mlock2,
@@ -43,15 +44,22 @@ static int confined(int fd) {
               step("open", luks2_open(l, &pw, -1, got, NULL)) || memcmp(vk, got, sizeof vk) || step("remove", luks2_remove(l, 0)) ||
               step("open recovery", luks2_open(l, &rec, -1, got, NULL)) || memcmp(vk, got, sizeof vk) || luks2_open(l, &pw, -1, got, NULL) != LUKS2_EBADKEY;
     luks2_free(l);
+    static uint8_t block[4096];
+    if (can && (bad |= io.disk(io.ctx, 0, block, sizeof block) || memcmp(block, "LUKS\xba\xbe", 6))) fprintf(stderr, "luks2-sandbox-test: what the disk has can't be asked in the sandbox\n");
+    printf("luks2-sandbox-test: what the disk has %s\n", can ? "was read" : "can't be asked on this file system");
+    fflush(stdout);
     return bad;
 }
 
 int main(void) {
-    char path[] = "/tmp/luks2-sandbox-XXXXXX";
+    char path[] = "build/luks2-sandbox-XXXXXX";
     int fd = mkstemp(path), st = 0;
     if (fd < 0 || unlink(path) || ftruncate(fd, 64 << 20)) { perror(path); return 1; }
+    static uint8_t block[4096];
+    L2Io io;
+    const int can = !luks2_io_fd(&io, fd) && !io.disk(io.ctx, 0, block, sizeof block);
     pid_t p = fork();
-    if (!p) _exit(confined(fd));
+    if (!p) _exit(confined(fd, can));
     if (p < 0 || waitpid(p, &st, 0) != p) return 1;
     if (WIFEXITED(st) && WEXITSTATUS(st) == 77) { printf("luks2-sandbox-test: skipped: needs seccomp\n"); return 77; }
     int ok = WIFEXITED(st) && !WEXITSTATUS(st);

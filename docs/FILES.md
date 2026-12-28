@@ -85,13 +85,13 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
 - **Selection:** click, ❖/Ctrl+click, ⇧+click (range), ❖A, and typing the start of a name. The arrows, Home, End, typing
   and every range go over the rows on the screen: in the list, those of an unfolded folder too; in the column view, one
   column's. ⇧ selects exactly what is between where the range started and the item the keys are on, so the opposite arrow
-  takes items back. Before 0.8.10.6 they looked only at the folder's own items, so inside an unfolded folder ⇧↓ selected
+  takes items back. Before 0.8.10.5 they looked only at the folder's own items, so inside an unfolded folder ⇧↓ selected
   folders nobody had chosen (GitHub #600). A click on one of several selected items leaves only that one, on release, since
   they may be dragged. A folder selected together with items inside it is copied, moved or deleted once. The rules are in
   `apps/files/selmodel.js` (pure; `server/tests/files_selection_test.mjs`, `files_selection_scene.mjs`).
 - **The keys keep their item in sight** (GitHub #484): the list, the icons or the column scrolls just enough when an arrow, Home,
   End or typing moves to an item out of sight, at every repeat of a held key and in a folder of any size (`followOffset` in
-  `apps/files/reveal.js`, `useFollow` in `marqueeview.jsx`). Before 0.8.10.6 only the selection moved, so past the last visible
+  `apps/files/reveal.js`, `useFollow` in `marqueeview.jsx`). Before 0.8.10.5 only the selection moved, so past the last visible
   row ↓ seemed to do nothing. Headless scene: `tests/app_scene_headless.sh files_keyscroll_scene`.
   An arrow held down is applied once a frame, all its repeats together (`heldSteps` in `selmodel.js`): drawing the list for each one starved
   the screen where that takes longer than the repeat. Another key, a click or a menu before that frame drops what is pending, so Delete and
@@ -133,7 +133,7 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
   button to cancel. If something fails, no half-made copies are left. lord-server runs at most 8 copy or
   move jobs at a time; since 0.8.8.8 the items past the free slots wait in Files and start in the order
   chosen as slots free up (`sdk/jobqueue.js`, shared with the desktop icons; GitHub #104). The status bar says how many are left,
-  and its ✕ stops the copy in progress and drops the waiting ones. In development:
+  and its ✕ stops the copy in progress and drops the waiting ones. Since 0.8.10.5:
   - the bar says how much is written of how much, and that the disk is still writing when nothing moved for 4 s; its ✕ says
     "Cancelling…" at once, can't be pressed twice, and says that it waits for the disk when that takes over 3 s
     (`sdk/jobbar.js`; a skin's bar gets the same texts, `docs/THEMES-GUIDE.md`);
@@ -170,7 +170,7 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
     cache on this computer's disk with it, which nothing checks before it starts (what is already uploaded is freed again when
     the disk runs low, `docs/CLOUD.md` 7.2).
 - **Drag and drop:** onto a folder, the sidebar, a tab, the other pane or the desktop's icons, and from them. **On the same disk
-  a drag moves; onto another one it copies** (in development; up to 0.8.10.4 it moved): a USB stick, a network share, a Cloud
+  a drag moves; onto another one it copies** (since 0.8.10.5; up to 0.8.10.4 it moved): a USB stick, a network share, a Cloud
   account or an open safe. ⌥ always copies and Shift always moves; with both it copies. The «+» by the pointer says that a release
   there copies, and changes with the folder under it and with the keys. Of several items, if one is on another disk all are
   copied, so that one + tells what happens to all. The same disk is the same mount, by the kernel's table; links on the way
@@ -188,7 +188,7 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
     overwritten and you are told;
   - emptying asks for confirmation;
   - permanent deletion exists only inside the Trash;
-  - what is sent to the Trash, or taken out of it, while it is emptied is safe (in development, after 0.8.10.4), also when another
+  - what is sent to the Trash, or taken out of it, while it is emptied is safe (since 0.8.10.5), also when another
     program or desktop does it. No lock reaches those, so none is used: what goes is what was there when it was asked, listed
     first; each thing is known again by its `.trashinfo` right before it goes, is moved out of `files/` in one step
     (`.lordos-gone-<pid>-<n>`, beside it) and only then deleted, and its `.trashinfo` goes last, since nobody can take the name
@@ -253,6 +253,15 @@ server remember (`looksDav`, `davOf` in `connect.js`).
 Backspace, Delete and a paste work where it is (`sdk/textfieldmodel.js`, `server/tests/textfield_model_test.mjs`).
 
 **sftp, ssh, ftp, ftps and WebDAV are folders in Files.** `lan/rconnect.c` starts `rclone mount` as the session user, in scope `app-lordos-lordos-rclone.scope` (firewall app `desktop:lordos-rclone`), on `~/.local/share/lordos/remote/<kind> on <host>`, and the folder is a volume in the sidebar with its eject button (`fusermount3 -u`). The configuration, with the password obscured by `rclone obscure -` over a pipe, is a memfd read through `/proc/self/fd/3`: there is no file to protect, nothing is on a command line or in the environment, and it ends with the process. It stays open in rclone for as long as the folder is mounted: emptying it once mounted hung the mount on the first reconnection (tried on VM 116 against the test server, with a control that kept it), so the obscured password stays readable by the session user's own processes while mounted. Sftp's `shell_type` and hash commands are set to none: nothing runs on the server, and rclone has nothing to save to that config. `ssh-keyscan`, `openssl` and `rclone obscure` run through `rconnect_run`: in the same scope, with `sandbox_exec_child` (Landlock: the system's folders read-only, nothing written, no TCP unless they need the server), killed at 15 s, so a stalled server can't hold the job or the password. On a kernel with no Landlock only the scope and the deadline hold (Pi 4 on the archive kernel). `rconnect_config` refuses control characters in any value, so nothing can start another key (`lan_test`). rclone, fuse3, openssh-client and openssl are dependencies of `lordos`; rclone has no sandbox beyond its scope.
+
+**A cache for each server** (`lan/rconnect_cache.c`, since 0.8.10.5). rclone keeps a file that changes in its cache until it goes up, also
+after the folder is ejected, and sends it when the same remote is mounted again. Every server is the remote `r:`, so with rclone's default folder
+(`~/.cache/rclone/vfs/r`, 0.8.7-beta to 0.8.10.4-beta) a change waiting for one server went up to the next one opened. `--cache-dir` is now
+`~/.cache/lordos/remote/<32 hex digits>`, from the SHA-256 of kind, host, port, user and path. A server whose address changes is another
+server: what waits for the old address stays there until that address is opened again. The old folder is never mounted again. What waits in
+it goes to `~/Recovered Files/Connect to Server/<date>` when a server is opened and none is open; the rest of it isn't touched, nor is
+any of it if the person's own rclone has a remote called `r`. Before each mount `cloud/vfsrescue.c` also saves what rclone would delete or, after a
+power cut, send empty (`docs/CLOUD.md` 7.2). Tests: `build/vfs-rescue-test`, and by hand `tests/rconnect_cross_e2e.py`.
 
 **Who the server is.** SFTP: `ssh-keyscan` reads the key first; a key seen for the first time shows its fingerprint and is kept in `~/.config/lordos/remote_known_hosts` (0600) only if the person accepts, a different one is refused outright, and rclone checks that file on the real connection (`known_hosts_file`, always set). ftps and https WebDAV: TLS is verified with `openssl s_client`, hostname included, and `no_check_certificate` is never set. A certificate the system doesn't trust shows its fingerprint; accepted, that certificate alone is kept per host and port under `~/.config/lordos/remote_certs` (0600) and given to rclone as `SSL_CERT_FILE`, with `SSL_CERT_DIR` pointing nowhere, so that certificate alone is trusted for that connection. An accepted certificate is checked before the system's verdict: a different one is refused even if a public authority signed it. Every SSH key that goes in the file is shown first, and an answer counts only for the fingerprint on screen. The certificate must still name the host (a subject alternative name for it): rclone's TLS has no way to accept a name mismatch except switching all checks off, which is never done, so such a server says so and doesn't connect. Plain ftp and http WebDAV say on the sheet that the password travels readable. ssh:// also offers Terminal with the line typed and **not run**: Terminal checks it against a fixed pattern, so an app that opens Terminal this way can't run anything.
 
@@ -511,7 +520,7 @@ listing drawn again keeps its sorted array, and the icon, list and column views 
 the visible part (one empty box above and one below). `remotedirs.js` keeps at most 100 000 entries over every Files
 window. Test: `tests/files_bigdir_scene` (headless lord-server, BIGDIR_N files).
 
-**Saving (in development, after 0.8.10.4).** A file whose place the person chose is written with `fs.writeAsync`, or
+**Saving (since 0.8.10.5).** A file whose place the person chose is written with `fs.writeAsync`, or
 `fs.useWrite()` in a window (`sdk/fs.js`), never with `lord.fs.write`: on a stick that another program is filling, that call
 held the desktop for seconds (docs/MAIN-THREAD.md, "Saving on a slow disk", with the numbers). What it keeps:
 
@@ -537,7 +546,7 @@ disk can, and if any of it fails the old one is where it was. Files uses them wh
 `lord.fs.write` stays for an app's own small files in the home folder. `tests/fssave_test.c` holds the rules, and
 `tests/fs_slowsave_scene` a save and a log out on a disk that takes three seconds.
 
-**A file that a helper fills (in development, after 0.8.10.4).** An export or a recording is written by a sandboxed helper that is given an
+**A file that a helper fills (since 0.8.10.5).** An export or a recording is written by a sandboxed helper that is given an
 open file. `lord.fs.createAsync(path, kind)` makes that file on a worker; the answer carries a number (`file`), and the call that starts the
 helper takes it in the place of the path (`ui/ticket.h`). In the SDK it is `fs.intoNewFile(path, kind, call, started)`, and
 `media.edit`, `transcode`, `saveImage`, `photo`, the recordings, `makePdf…().save`, `saveBlob`, `archive.create` and the exports of Mail, Passwords
@@ -656,7 +665,7 @@ Cloud → an account) are in docs/CLOUD.md section 19; Files shows every account
 Tests: `server/tests/cloud_model_test.mjs` (in `run_suites.sh`). Screenshots of every screen, light and dark, were taken
 on VM 116 with the development stand-in for `lord.cloud` (`sdk/cloudmock.js`, `"cloudDevMock": true` in settings.json).
 
-## Folders kept up to date (in development)
+## Folders kept up to date (since 0.8.10.2)
 
 A file downloaded, or made by the Terminal or another app, appears in the folder on screen without re-entering it
 (`apps/files/livewatch.js`; the rules in `apps/files/livewatchmodel.js`, tests in `server/tests/files_live_test.mjs`):
@@ -672,7 +681,7 @@ A file downloaded, or made by the Terminal or another app, appears in the folder
   `fs.listAsync` every 3 s (5 s on a share) and redrawn only when names, sizes or dates changed; each tick tries to
   watch it again. A Cloud account's folder is not polled here (its once-a-minute listing from rclone stays). Deeper
   columns and unfolded folders that don't fit are listed again only with the shown folder.
-### Refresh (in development, GitHub #602)
+### Refresh (since 0.8.10.5, GitHub #602)
 
 The ↻ next to New Folder, Refresh in the View menu and in the menu of the empty space, ❖R or Ctrl+R, and F5 (with the split view on,
 F5 copies to the other pane, as before) list the shown folder again now, with the list's unfolded folders and the column view's

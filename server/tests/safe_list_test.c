@@ -19,6 +19,7 @@ static int fails, total;
 #define check(ok, ...) do { total++; if (!(ok)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
 
 static char saved[1 << 20], root[256];
+void bgsave_flush(const char *dst) { (void)dst; }
 int bgsave_put(const char *dst, const char *tmp, const char *data, size_t len, unsigned flags) {
     check(strstr(dst, "/.config/lordos/safes.json") && !strcmp(tmp + strlen(tmp) - 4, ".tmp") && (flags & BGS_PRIVATE), "%s", dst);
     snprintf(saved, sizeof saved, "%.*s", (int)len, data);

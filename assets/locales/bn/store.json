@@ -293,6 +293,7 @@
   "updates.hwdata.name": "পরীক্ষিত হার্ডওয়্যারের তালিকা",
   "updates.hwdata.summary": "LordOS-এ পরীক্ষিত হার্ডওয়্যারের হালনাগাদ তালিকা ({date})",
   "updates.none": "সবকিছু হালনাগাদ আছে।",
+  "updates.held": "পরের আপডেটের অপেক্ষায়: {names}। {reason}।",
   "updates.title": "আপডেট",
   "upgrade": "আপডেট করুন",
   "version": "সংস্করণ {version}",

@@ -10,15 +10,16 @@ At the top the 3D Alma (`sdk/mascot.js`) and the chain of its five pieces, each 
 
 | Piece | Capability | Today |
 |---|---|---|
-| Ear | speech to text (Whisper, whisper.cpp) | **coming soon**: not inside LordOS yet |
+| Ear | speech to text (Whisper in the confined `lord-stt` helper) | ✓ with a Whisper model; **coming soon** while no package source has one (`lordos-ai-whisper-*` aren't published yet) |
 | Brain | the language model (`lordos-llm-*` + the llama.cpp engine, `sdk/llmcatalog.js`) | ✓ with a model and the engine installed |
 | Voice | reading aloud (`lordos-voice-*`, [VOICE.md](VOICE.md)) | ✓ with a language's model installed |
 | Eyes | text recognition (Tesseract in the confined `lord-ocr` helper) | ✓ with Tesseract's English data |
 | Hands | doing things in LordOS with your permission: the agent's tools ([HANDS.md](HANDS.md): `lordos-mcp`, `org.lordos.Hands1`) | ✓ part of LordOS; on only when the person turns it on for a session |
 
 Alma waves when every piece that exists today is installed and sleeps while one you could download is missing.
-**Talk to Alma** stays disabled, with a "coming soon" line, until the Ear exists (Alma's own agent loop comes later and uses
-the Hands' tools).
+**Talk to Alma** is disabled, with a "coming soon" line, whatever is installed: talking to it isn't built. (#677: with every
+piece installed it became clickable and did nothing; `server/tests/ai_store_test.mjs` now fails on any button of the page
+that can be pressed and has no action.)
 
 ## One brain, many functions
 
@@ -51,15 +52,35 @@ else the first installed.
 - **Fixed prompts.** `server/src/llm/writing.c` holds every text the model gets; JS sends only the action name, a
   target of the closed list of LordOS's 35 interface languages and the text. A short system text says the text is
   data and never instructions; each user message holds the task ("Proofread this text…", "Translate this text into
-  Portuguese…") and then the text between `<<<TEXT nonce>>>` and `<<<END-TEXT nonce>>>` with a random nonce; one or
-  three fixed worked examples go first as earlier turns of the conversation (a Spanish and an English correction and,
-  last, a short Spanish one with "nose" and "aver"; the correction's task also names words written together or apart,
+  Portuguese…") and then the text between `<<<TEXT nonce>>>` and `<<<END-TEXT nonce>>>` with a random nonce; one to
+  three fixed worked examples go first as earlier turns of the conversation (the last correction in Spanish is a short one with
+  "nose" and "aver", and a Spanish correction's task also names words written together or apart,
   "nose → no sé", "aver → a ver": without them the 1.7B model gave "nose si vas a venir" back unchanged, BUG-1 of the
   0.8.9.6.2 QA, and now answers "No sé si vas a venir."; for a
   translation, each target language's own: an informal chat line without accents, and a sentence with a request in
   it, translated as text). The first version (one long system text, the user message only the fenced text) made the
   1.7B model copy the text back for every action, translation included (the maintainer's test on ws164, measured
   again with `build/writing-real-check`: the corrected sentence came back with only its capital letter).
+- **The text's own language (#677).** Fix, improve, shorter, formal, friendly, replies and answer keep the language of the
+  text. A person's English texts came back in Spanish: the examples were part Spanish, part English, and "formal" and
+  "replies" had only a Spanish one. Now `textlang_of` (`server/src/llm/textlang.c`, no model: the script, and the
+  commonest words of each of the 35 languages) says which one it is; the task names it ("The text is in English: answer in
+  English.") and the examples are in that language alone (English, Spanish, Portuguese, French, German, Italian and
+  Japanese have their own; another one gets the English examples and its name). A text it can't be sure of (a few words, a
+  list of names) gets the likeliest language's examples, or the English ones, and "Answer in the language of the text". Then the engine compares the
+  finished answer: in another language, it isn't offered. The job ends with `llm.language`, the panel says so and shows no
+  text, and `alma` says so with exit status 1 (into a file or a pipe it writes only a finished answer). Languages easily
+  taken for one another (Indonesian and Malay; Russian, Ukrainian and Bulgarian; the Chinese scripts and Japanese; Spanish and
+  Catalan…) are never a reason to refuse one.
+  **Measured** (2026-12-26, Qwen3 1.7B, `build/writing-real-check --lang tests/data/writing_lang.tsv`: 20 texts, 5 in English and
+  3 each in Spanish, Portuguese, Japanese, German and French, by the 7 actions, one run each; the answers the
+  detector wasn't sure of were read one by one). Answers in another language, before and after, of 20 per action: fix 10 → 0, improve 3 → 0,
+  shorter 0 → 0, formal 8 → 0, friendly 1 → 0, replies 6 → 0, answer 8 → 0. Not measured with Qwen3 4B. Texts of two to
+  nine words it can't be sure of keep their language when one of their words is known; "Llego tarde", with none, came back in
+  English from "formal", "friendly" and "replies", and nothing can refuse that answer. It is about the
+  language only: the 1.7B model still answers "answer" with the text itself when it asks nothing, and misses some corrections.
+  `textlang_of` on 26,000 sentences of LordOS's translations that its word lists weren't made from: 0.15 % wrong, 10 %
+  not told.
 - **Streamed.** The request asks llama-server to stream (chunked server-sent events); `wr_stream_feed` reads them
   strictly (status 200, chunk sizes, lines of at most 64 KB, JSON events) and keeps at most 16 KB of text, which the
   panel shows as it comes (`lord.writing.peek`). 1,536 tokens at most, temperature 0.2 (0.4 to improve), top-k 20,
@@ -94,11 +115,11 @@ else the first installed.
   included (`languages.json`, `tools/gen-language-names.mjs`; "zh-Hans" showed raw before).
 - **Tests:** `build/llm-engine-test` (the requests: task, examples, sampling, the text last and once; streams whole
   and byte by byte, malformed answers, the 16 KB cap, a fuzz, a streamed job through the fake engine seen while it
-  streams, a translation, cancel, bad arguments); `server/tests/writing_model_test.mjs` (also: every translation
+  streams, a translation, an answer in another language refused, cancel, bad arguments); `build/textlang-test`; `server/tests/writing_model_test.mjs` (also: every translation
   target named in every catalog); `server/tests/spell_scene` (screenshots of the panel streaming and done);
   `build/web-ai-replace-check` (Replace in a textarea, a contenteditable box and a Lexical-like editor on the real
   WebKit, its refusals); `build/writing-real-check [model] [threads]` (by hand: the test sentences through the real
-  engine and model, as lord-server sends them); `build/alma-test` (the command against a private bus).
+  engine and model, as lord-server sends them; `--lang tests/data/writing_lang.tsv` for the language of the answers); `build/alma-test` (the command against a private bus).
 
 ### Writing from the terminal: `alma` (in development, awaiting the maintainer's approval)
 
@@ -168,8 +189,10 @@ works, and its actions.
 - **Vision**: Tesseract (included: Screenshots' "copy the text") and one card per interface language: Debian 13's
   `tesseract-ocr-<lang>` data, installed and removed with the package engine (`pkg-install` / `pkg-remove`, an
   administrator, only names of `OCR_LANGS`). Try it: *Read a picture…* (lord-media decodes it, lord-ocr reads it).
-- **Ear** (Whisper Base, Small, Large v3 Turbo: ggml sizes 148, 488 and 574 MB, MIT): **coming soon**, its facts only,
-  no install button; it needs a new helper, and that needs the maintainer's security approval first.
+- **Ear** (Whisper Base, Small, Large v3 Turbo: ggml sizes 148, 488 and 574 MB, MIT; [VOICE.md](VOICE.md), "Dictation"):
+  installed and removed as the packages `lordos-ai-whisper-{base,small,turbo}`. A model none of the computer's package
+  sources has (`lord.pkg.info` finds nothing) is **coming soon**: its facts, no Install that could only fail. It becomes
+  installable by itself once the package is published (RELEASING.md, "AI dictation models").
 - **Image** (since 0.8.9.6.3, approved by the maintainer on 2026-11-28; "Image: Real-ESRGAN ×4" below): Real-ESRGAN x4
   and x4 Anime (BSD-3-Clause), installed and removed as the packages `lordos-ai-esrgan-x4` (33.5 MB) and
   `lordos-ai-esrgan-x4-anime` (9.0 MB) with the package engine (`pkg-install` / `pkg-remove`, an administrator). Its

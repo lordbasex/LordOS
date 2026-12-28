@@ -18,5 +18,21 @@
   "exported": "Įrašyta „{name}“",
   "exportError": "Nepavyko eksportuoti",
   "renameError": "Nepavyko pervardyti (gal toks pavadinimas jau yra?)",
-  "emptyTitle": "Pasirinkite arba sukurkite įrašą"
+  "emptyTitle": "Pasirinkite arba sukurkite įrašą",
+  "set.title": "Diktofono nustatymai",
+  "set.micHint": "Kuo įrašoma",
+  "set.filesHint": "Formatas ir aplankas",
+  "set.micText": "Sistemos numatytasis mikrofonas yra tas, kuris pasirinktas Nustatymai → Garsas.",
+  "set.source": "Įrašyti naudojant",
+  "set.missing": "„{name}“ neprijungtas. Kol jo nėra, naudojamas sistemos numatytasis.",
+  "set.inUse": "Dabar naudojamas",
+  "set.noMic": "Neprijungtas joks mikrofonas",
+  "set.next": "Pasirinktas mikrofonas bus naudojamas nuo kito įrašo.",
+  "set.format": "Eksportavimo formatas",
+  "set.where": "Kur laikomi įrašai",
+  "set.open": "Atverti aplanką",
+  "set.systemNone": "Sistemos numatytoji",
+  "set.system": "Sistemos numatytoji (dabar: {name})",
+  "set.noise": "{name}. Pašalina aplinkos triukšmą, kad būtų girdimas tik jūsų balsas.",
+  "using": "Mikrofonas: {name}"
 }

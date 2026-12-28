@@ -16,6 +16,7 @@
  * sounds synthesized here (uploaded once to the server's sample cache and then played with PLAY_SAMPLE). */
 #include "snd.h"
 #include "../sec/capgate.h"
+#include "../sec/pwguard.h"
 #include "pulse.h"
 #include "sndcard.h"
 #include "spectrum.h"
@@ -101,6 +102,7 @@ static struct {
         .spec_direct = PA_INVALID_INDEX, .spec_channel = PA_INVALID_INDEX };
 
 static void disconnect(const char *why);
+static const Dev *dev_by(const DevList *l, uint32_t index, const char *name);
 #define SAMPLES 8                           /* the system sounds: pop, notify, error, chime, ping, drop, startup, trash */
 static void upload_data(int which, uint32_t channel);
 static void scheme_settle(int which);
@@ -452,6 +454,7 @@ static void disconnect(const char *why) {
     S.server_name[0] = S.default_sink[0] = S.default_source[0] = 0;
     S.dirty = 1;
     arm_timer(1);
+    snd_own_mic_refresh();                                   /* nothing of ours listens while disconnected */
 }
 
 int snd_start(void) {
@@ -602,6 +605,19 @@ static void on_packet(uint32_t channel, const uint8_t *d, size_t n) {
     /* REQUEST, STARTED, OVERFLOW...: we don't play our own streams (samples go to the cache) */
 }
 
+/* The capture indicator (sec/pwguard.c) shows LordOS's own listening to a microphone: the level meter (Settings →
+ * Sound) and the sound wave widget set to a microphone. Not a monitor of an output or an app's stream (no microphone is
+ * opened then), and not while the gate is closed (a QA desktop opens none). Called after each change of that state. */
+static int mic_source(uint32_t idx) {
+    const Dev *d = dev_by(&S.sources, idx, "");             /* a real microphone, not an output's monitor */
+    return d && d->monitor == PA_INVALID_INDEX;
+}
+void snd_own_mic_refresh(void) {
+    pwguard_own_mic(S.fd >= 0 && !capgate_closed() &&
+                    ((S.meter_source != PA_INVALID_INDEX && mic_source(S.meter_source)) ||
+                     (S.spec_kind == SND_SOURCE && S.spec_source != PA_INVALID_INDEX && mic_source(S.spec_source))));
+}
+
 void snd_dispatch(void) {
     if (S.fd < 0) {
         uint64_t x;
@@ -638,6 +654,7 @@ void snd_dispatch(void) {
         S.in_len -= off;
     }
     if (flush_out()) disconnect("write error");
+    snd_own_mic_refresh();
 }
 
 int snd_busy(SndBusy *out, int max) {
@@ -989,7 +1006,7 @@ int snd_meter(uint32_t source) {
     }
     S.meter_source = source;
     S.peak = 0;
-    if (source == PA_INVALID_INDEX) return 0;
+    if (source == PA_INVALID_INDEX) { snd_own_mic_refresh(); return 0; }
     if (capgate_closed()) { S.meter_source = PA_INVALID_INDEX; return -1; }   /* a QA desktop hears nothing (sec/capgate.h) */
     if (!S.connected) return 0;                     /* created on connect */
     if (!dev_exists(SND_SOURCE, NULL, source)) { S.meter_source = PA_INVALID_INDEX; return -1; }
@@ -1021,6 +1038,7 @@ int snd_meter(uint32_t source) {
     ts_bool(&t, 0);                                 /* muted */
     ts_bool(&t, 0); ts_bool(&t, 0); ts_bool(&t, 0); ts_bool(&t, 0);   /* volume_set, muted_set, relative, passthrough */
     S.meter_pending = 1;
+    snd_own_mic_refresh();
     return cmd_send(&t, tag, R_RECORD, PA_CMD_CREATE_RECORD_STREAM, source);
 }
 
@@ -1125,8 +1143,9 @@ int snd_spectrum(int kind, uint32_t index) {
     S.spec_kind = kind;
     S.spec_index = kind < 0 ? PA_INVALID_INDEX : index;
     S.dirty = 1;
-    if (kind < 0) { spec_close(); spectrum_init(&S.spec, 48000); return 0; }
+    if (kind < 0) { spec_close(); spectrum_init(&S.spec, 48000); snd_own_mic_refresh(); return 0; }
     spec_refresh();
+    snd_own_mic_refresh();
     return 0;
 }
 

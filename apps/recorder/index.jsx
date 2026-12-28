@@ -5,9 +5,12 @@
 // waveform, play, rename, trim and export to Opus, MP3 or WAV (lord-media, with FFmpeg).
 import {
   View, Text, Image, ScrollView, Button, TextInput, Segmented, Hairline, EmptyState, useTheme, useKeyboard, typeScale,
-  t as tr, errorText, media, usePlayer, userDirs, fs, mediaFormatTime, formatDate, formatTime, addListener, useSound, microphones, defaultSource, useNarrow, SkinHeader, appName, getApp,
+  t as tr, errorText, media, usePlayer, fs, mediaFormatTime, formatDate, formatTime, addListener, useSound, useNarrow, SkinHeader, appName, getApp,
+  useAppWindow, useSettings, settings, soundState, ToolbarButton, wm,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { recorderPrefs, micToUse, micInUse } from './micmodel.js';
+import { RecorderSettings, openSettings, recordingNow, setPrefs, micText, dir, FORMAT_NAMES } from './Settings.jsx';
 
 const APP = 'recorder';
 const AUDIO = /\.(wav|opus|ogg|mp3|m4a|flac)$/i;
@@ -26,12 +29,6 @@ export function Icon({ size: s }) {
   );
 }
 
-function dir() {
-  const d = `${userDirs().music}/${tr('recorder.folder')}`;
-  try { fs.mkdir(userDirs().music); } catch (e) { /* already there */ }
-  try { fs.mkdir(d); } catch (e) { /* already there */ }
-  return d;
-}
 function freeName(base, ext) {
   for (let n = 1; n < 1000; n++) {
     const p = `${dir()}/${base}${n > 1 ? ` ${n}` : ''}.${ext}`;
@@ -76,13 +73,19 @@ function useBoxWidth(ref, initial) {
 }
 
 // (0.8.9.6.2) app skins (docs/THEMES-GUIDE.md, "App skins → the shared shapes"): a header a theme may add above the app
-export default function Recorder() { return <SkinHeader app="recorder" title={appName(getApp('recorder'))}><RecorderMain /></SkinHeader>; }
+// args.settings: its settings, in a window of their own (Settings.jsx)
+export default function Recorder() {
+  const { args } = useAppWindow() || {};
+  if (args?.settings) return <RecorderSettings section={args.settings} />;
+  return <SkinHeader app="recorder" title={appName(getApp('recorder'))}><RecorderMain /></SkinHeader>;
+}
 
 function RecorderMain() {
   const th = useTheme();
   const snd = useSound();
-  const mics = microphones(snd);
-  const [source, setSource] = useState('');
+  const { id: winId } = useAppWindow() || {};
+  const [all] = useSettings();
+  const pr = recorderPrefs(all.recorder);
   const [rec, setRec] = useState(0);
   const [paused, setPaused] = useState(false);
   const [levels, setLevels] = useState([]);
@@ -92,7 +95,9 @@ function RecorderMain() {
   const [playId, setPlayId] = useState(0);
   const [trim, setTrim] = useState(null);           // [from, to] 0..1
   const [renaming, setRenaming] = useState(null);
-  const [format, setFormat] = useState('opus');
+  const { format } = pr;                            // the last one chosen, here or in Settings
+  const setFormat = (f) => setPrefs({ format: f });
+  const [using, setUsing] = useState(null);         // what the recording under way asked for: { app, source }
   const [msg, setMsg] = useState(null);
   const rp = usePlayer(rec);
   const pp = usePlayer(playId);
@@ -110,6 +115,16 @@ function RecorderMain() {
     if (rp.state === 'done' || rp.closed) { media.close(rec); setRec(0); setPaused(false); reload(); if (rp.done?.path) setSel(rp.done.path); }
   }, [rp.state, rp.closed]);
   useEffect(() => () => { media.close(rec); media.close(playId); }, []);
+  // told to the settings window ("In use now") while it lasts
+  useEffect(() => {
+    if (!rec || !using) return undefined;
+    recordingNow.set(using);
+    return () => recordingNow.set((x) => (x === using ? null : x));
+  }, [rec, using]);
+  useEffect(() => {
+    if (!winId) return;
+    wm.setMenus(winId, [{ label: tr('files.menu.file'), items: [{ label: tr('shell.app.settings'), hint: '❖,', onClick: openSettings }] }]);
+  });
 
   // waveform of the selected one
   useEffect(() => {
@@ -127,13 +142,18 @@ function RecorderMain() {
     if (starting.current) { starting.current.cancel?.(); return; }
     const mine = starting.current = {};
     const path = freeName(tr('recorder.name', { date: formatDate(new Date()), time: formatTime(new Date()).replace(/:/g, '.') }), 'wav');
-    let id = null, err = null;
-    try { id = await media.audioRecord(APP, path, { source, appName: tr('apps.recorder'), started: mine }); } catch (e) { err = e; }
+    const app = tr('apps.recorder');
+    let id = null, err = null, source = '';
+    try {
+      source = micToUse(soundState.get(), recorderPrefs(settings.get().recorder).mic).source;
+      id = await media.audioRecord(APP, path, { source, appName: app, started: mine });
+    } catch (e) { err = e; }
     starting.current = null;
     if (!alive.current) { if (id) media.close(id); return; }
     if (mine.off) return;
     if (!id) { setMsg(err ? errorText(err) : tr('recorder.denied')); setTimeout(() => setMsg(null), 3000); return; }
     setLevels([]);
+    setUsing({ app, source });
     setRec(id);
   };
   const pause = () => { media.control(rec, paused ? 'play' : 'pause'); setPaused(!paused); };
@@ -178,12 +198,14 @@ function RecorderMain() {
     setRenaming(null);
   };
   useKeyboard((e) => {
+    if (e.meta && (e.base || e.key) === ',') { openSettings(); return; }
     if (renaming !== null) return;
     if (e.key === ' ' && sel && !rec) play();
     if ((e.key === 'r' || e.key === 'R') && !e.ctrl && !e.meta) start();
   });
 
   const cur = list.find((x) => x.path === sel);
+  const mic = rec && using ? micInUse(snd, using.app, using.source) : null;
   const detail = useRef(null);
   // a narrow window (a Workspaces tile): the list keeps its record button, so it narrows instead of hiding, and the
   // detail tightens its padding and waveform
@@ -195,8 +217,9 @@ function RecorderMain() {
     <View style={{ flex: 1, flexDirection: 'row' }}>
       <View style={{ width: narrow ? 184 : 240, backgroundColor: th.sidebarBg }}>
         <Hairline edge="end" />
-        <View style={{ height: 44, justifyContent: 'center', paddingHorizontal: narrow ? 14 : 20 }}>
-          <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: th.text }}>{tr('recorder.all')}</Text>
+        <View style={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingStart: narrow ? 14 : 20, paddingEnd: 10 }}>
+          <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.headline, fontWeight: 600, color: th.text, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr('recorder.all')}</Text>
+          <ToolbarButton icon="⚙" iconSize={15} title={tr('recorder.set.title')} onClick={openSettings} />
         </View>
         <ScrollView style={{ flex: 1, paddingHorizontal: 10 }}>
           {!list.length && <Text style={{ fontSize: typeScale.callout, color: th.textDim, paddingHorizontal: 10, paddingVertical: 8, lineHeight: 1.4 }}>{tr('recorder.empty')}</Text>}
@@ -221,6 +244,7 @@ function RecorderMain() {
             </View>
           ) : null}
           {rec ? <Text style={{ fontSize: 22, fontWeight: 300, color: th.text, direction: 'ltr' }}>{mediaFormatTime(rp.ms)}</Text> : null}
+          {rec && mic ? <Text style={{ width: '100%', fontSize: typeScale.caption, lineHeight: 1.35, color: th.textDim, textAlign: 'center' }}>{tr('recorder.using', { name: micText(mic) })}</Text> : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             {rec ? <View onClick={pause} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: th.control, alignItems: 'center', justifyContent: 'center' }}>
               {paused ? <Text style={{ fontSize: 13, color: th.text }}>▶</Text> : (
@@ -235,10 +259,6 @@ function RecorderMain() {
               <View style={{ width: rec ? 20 : 42, height: rec ? 20 : 42, borderRadius: rec ? 5 : 21, backgroundColor: '#ff3b30' }} />
             </View>
           </View>
-          {mics.length > 1 && !rec && (
-            <Segmented small value={source || defaultSource(snd)?.name || ''} onChange={setSource}
-              options={mics.slice(0, narrow ? 2 : 3).map((m) => [m.name, m.description.length > (narrow ? 9 : 14) ? `${m.description.slice(0, narrow ? 8 : 13)}…` : m.description])} />
-          )}
         </View>
       </View>
       <View ref={detail} style={{ flex: 1, minWidth: 0, padding: PAD, gap: narrow ? 8 : 12 }}>
@@ -274,7 +294,7 @@ function RecorderMain() {
             <View style={{ height: 1, backgroundColor: th.separator, marginVertical: 4 }} />
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <Text style={{ fontSize: typeScale.body, color: th.text }}>{tr('recorder.export')}</Text>
-              <Segmented value={format} onChange={setFormat} options={[['opus', 'Opus'], ['mp3', 'MP3'], ['wav', 'WAV']]} />
+              <Segmented value={format} onChange={setFormat} options={FORMAT_NAMES} />
               <Button label={tr('recorder.exportBtn')} onClick={() => exportAs(format, false)} />
             </View>
           </>

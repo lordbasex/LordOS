@@ -11,6 +11,7 @@
   "panel.waiting": "Alma đang viết…",
   "panel.timeout": "Alma trả lời quá lâu. Hãy thử chọn ít văn bản hơn.",
   "panel.failed": "Alma không trả lời được. Văn bản của bạn không bị thay đổi.",
+  "panel.language": "Câu trả lời ở một ngôn ngữ khác nên đã bị bỏ. Hãy thử lại.",
   "panel.copied": "Đã sao chép.",
   "panel.changed": "Văn bản đã thay đổi từ lúc bạn chọn. Hãy sao chép kết quả thay vào đó.",
   "panel.local": "Trên máy tính này · không có gì được gửi lên mạng",

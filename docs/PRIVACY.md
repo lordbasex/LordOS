@@ -577,6 +577,9 @@ shown. Up to 0.8.10.4 any sound played opened the microphone too (GitHub #403), 
 always, so nothing said so; the sound reached only the local filter. The filter's file is fixed
 (`server/tests/studio_voice_test.mjs` refuses the old one), and the guard now asks PipeWire whether that stream runs: if it
 does for a second with nobody shown reading the filter, the microphone is shown in use by "The sound system (PipeWire)".
+A PipeWire that was running before the update keeps the old file until the computer restarts, also over a sign-out (linger):
+until then any sound played still opens the microphone. The Store asks for that restart; the update never restarts the
+sound by itself, which would cut a call or a recording.
 
 A camera opened directly (since 0.8.9.6.2): WebKit's web process opens the camera
 itself (docs/WEBAPPS.md, "Cameras"), and so does a Linux app using V4L2, so neither passes the PipeWire guard. lord-server
@@ -603,9 +606,8 @@ restore token) still names it from what the kernel says (`sec/appid.h`, "only to
 - **Anything else:** "An unknown program (<executable>)", from `/proc/<pid>/exe`, or "an unknown program" when not
   even that is known; shown and never hidden, with nothing to turn off from the panel.
 
-Not covered: a program that opens an ALSA capture device itself, without PipeWire, isn't seen by the indicator (one that
-opens `/dev/video*` itself is, as "A camera opened directly" above, since 0.8.9.6.2); "no camera" still blocks it through the device rules
-(docs/FIREWALL.md). A capture stream that is linked but paused counts as in use. The remote desktop's viewers keep their
+A program that opens an ALSA capture device itself, without PipeWire, is shown since 0.8.10.5 (`sec/alsacap.c`), as one that
+opens `/dev/video*` itself is since 0.8.9.6.2 ("A camera opened directly" above). A capture stream that is linked but paused counts as in use. The remote desktop's viewers keep their
 own notice (`RemoteBadge`, docs/REMOTE.md).
 
 | | |

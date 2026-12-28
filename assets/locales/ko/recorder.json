@@ -18,5 +18,21 @@
   "exported": "“{name}” 저장됨",
   "exportError": "내보낼 수 없습니다",
   "renameError": "이름을 바꿀 수 없습니다(같은 이름이 이미 있나요?)",
-  "emptyTitle": "녹음을 선택하거나 새로 녹음하세요"
+  "emptyTitle": "녹음을 선택하거나 새로 녹음하세요",
+  "set.title": "음성 녹음 설정",
+  "set.micHint": "녹음에 쓰는 마이크",
+  "set.filesHint": "형식 및 폴더",
+  "set.micText": "시스템 기본값은 설정 → 사운드에서 선택한 마이크입니다.",
+  "set.source": "녹음할 마이크",
+  "set.missing": "“{name}”이(가) 연결되어 있지 않습니다. 다시 연결될 때까지 시스템 기본값을 사용합니다.",
+  "set.inUse": "현재 사용 중",
+  "set.noMic": "연결된 마이크가 없습니다",
+  "set.next": "선택한 마이크는 다음 녹음부터 사용됩니다.",
+  "set.format": "내보내기 형식",
+  "set.where": "녹음이 저장되는 위치",
+  "set.open": "폴더 열기",
+  "set.systemNone": "시스템 기본값",
+  "set.system": "시스템 기본값 (현재: {name})",
+  "set.noise": "{name}. 주변 소음을 제거해 목소리만 들리게 합니다.",
+  "using": "마이크: {name}"
 }

@@ -668,6 +668,7 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   const src = (f) => readFileSync(`${root}${f}`, 'utf8');
   const sheets = src('sdk/safesheets.jsx'), files = src('apps/files/index.jsx');
   yes('safes: the one sheet every screen is drawn in is never an agent\'s', /<DenyView handsDeny="never" handsSurface="safes"/.test(sheets) && (sheets.match(/<WindowSheet>/g) || []).length === 1);
+  yes('safes: an agent can\'t say that a new recovery key is written down', /\(!agents\(\) && safe_noted\(id\)\) \|\| safe_cancel\(id\)/.test(src('server/src/ui/js_safe.c')));
   yes('safes: so are the menu\'s rows', /const own = \(label, onClick\) => \(\{ label, onClick, handsDeny: 'never' \}\)/.test(sheets) && (files.match(/label: tr\('safes\.menu\.new'\), handsDeny: 'never'/g) || []).length === 2);
   // a recovery key goes from its sheet, which is closed to agents, to the print dialog, which isn't: so it says that it is a secret
   const pd = src('sdk/printdialog.jsx');

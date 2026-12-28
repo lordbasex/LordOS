@@ -178,6 +178,11 @@
   "notify.signinBody": "Penyedia berhenti menerima info masuk yang tersimpan. Perubahan yang dibuat di sini menunggu di komputer ini sampai Anda masuk. Berkas yang Anda simpan tetap bisa dibuka.",
   "notify.conflictTitle": "Juga diubah di perangkat lain",
   "notify.conflictBody": "{file} juga diubah di {account}. Versi Anda tetap dengan namanya; versi lainnya ada di sebelahnya sebagai “{kept}”.",
+  "notify.recoveredTitle": "Berkas dipulihkan",
+  "notify.recoveredBody": "Beberapa perubahan mungkin belum sampai ke servernya. LordOS memindahkan berkas itu ke “{folder}”, di folder rumah Anda: {count} ({size}). Tidak ada yang diunggah atau dihapus.",
+  "notify.recoveredPart": "Yang bertanda “incomplete” tidak utuh di komputer ini.",
+  "notify.recoveredEmpty": "Yang bertanda “empty” kehilangan isinya saat komputer mati mendadak. Berkas itu tidak dikirim: server menyimpan versinya sendiri. Jika Anda sendiri yang mengosongkannya, lakukan lagi.",
+  "notify.recoveredEncrypted": "Berkas dari folder terenkripsi bisa dibaca di sini: ini bukan tempat yang aman untuknya. Kembalikan ke folder terenkripsi dan hapus dari sini.",
   "notify.showBoth": "Tampilkan Keduanya di Berkas",
   "notify.fullTitle": "“{name}” penuh",
   "notify.fullBody": {

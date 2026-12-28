@@ -190,6 +190,11 @@
   "notify.signinBody": "Provayder saxlanılmış girişi qəbul etməyi dayandırdı. Burada edilən dəyişikliklər siz daxil olana qədər bu kompüterdə gözləyir. Saxladığınız fayllar yenə açılır.",
   "notify.conflictTitle": "Başqa cihazda da dəyişdirilib",
   "notify.conflictBody": "{file} {account} hesabında da dəyişib. Sizin versiyanız adını saxladı; digəri onun yanında “{kept}” kimidir.",
+  "notify.recoveredTitle": "Fayllar bərpa edildi",
+  "notify.recoveredBody": "Bəzi dəyişikliklər öz serverinə çatmamış ola bilər. LordOS həmin faylları ev qovluğunuzdakı “{folder}” qovluğuna köçürdü: {count} ({size}). Heç nə yüklənmədi və silinmədi.",
+  "notify.recoveredPart": "“incomplete” işarəli olanlar bu kompüterdə tam deyildi.",
+  "notify.recoveredEmpty": "“empty” işarəli olanlar kompüter qəfil dayananda məzmununu itirdi. Onlar göndərilmədi: server öz versiyasını saxlayır. Birini özünüz boşaltmışdınızsa, yenidən edin.",
+  "notify.recoveredEncrypted": "Şifrələnmiş qovluğun faylları burada oxuna bilir: bura onlar üçün təhlükəsiz yer deyil. Onları şifrələnmiş qovluğa qaytarın və buradan silin.",
   "notify.showBoth": "Hər ikisini Fayllarda göstər",
   "notify.fullTitle": "“{name}” doludur",
   "notify.fullBody": {

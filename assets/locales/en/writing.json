@@ -11,6 +11,7 @@
   "panel.waiting": "Alma is writing…",
   "panel.timeout": "Alma took too long to answer. Try a shorter selection.",
   "panel.failed": "Alma couldn’t answer. Your text wasn’t changed.",
+  "panel.language": "The answer came back in another language, so it was discarded. Try again.",
   "panel.copied": "Copied.",
   "panel.changed": "The text changed since you selected it. Copy the result instead.",
   "panel.local": "On this computer · nothing goes online",

@@ -24,6 +24,7 @@
   "err.noSession": "Alma-ya LordOS sessiyanız lazımdır: onu iş masanızdakı terminalda işə salın.",
   "err.busy": "Sİ mühərriki məşğuldur. Bir azdan yenidən cəhd edin.",
   "err.timeout": "Model cavab verməyə çox gecikdi. Daha qısa mətn sınayın.",
+  "err.language": "Cavab başqa dildə gəldi, ona görə atıldı. Yenidən cəhd edin.",
   "err.failed": "Model cavab verə bilmədi.",
   "err.denied": "Bu sessiyanın Yazı funksiyasından yalnız onun istifadəçisi istifadə edə bilər.",
   "status.on": "✨ Sİ Yazı: açıq",

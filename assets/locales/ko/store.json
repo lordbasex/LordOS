@@ -285,6 +285,7 @@
   "updates.hwdata.name": "테스트된 하드웨어 목록",
   "updates.hwdata.summary": "LordOS로 테스트된 하드웨어의 업데이트된 목록({date})",
   "updates.none": "모두 최신 상태입니다.",
+  "updates.held": "다음 업데이트를 기다리는 중: {names}. {reason}.",
   "updates.title": "업데이트",
   "upgrade": "업데이트",
   "version": "버전 {version}",

@@ -3,7 +3,7 @@ title: Arquivos
 app: files
 section: apps
 order: 20
-keywords: arquivos, pastas, lixeira, gerenciador, finder, compactar, etiquetas
+keywords: arquivos, pastas, lixeira, gerenciador, finder, compactar, etiquetas, cofre, criptografado
 ---
 # Arquivos
 
@@ -37,6 +37,18 @@ O gerenciador de arquivos.
   precisa de espaço. Ao deixar de manter algo, o LordOS oferece **Liberar espaço** para as cópias que continuam aqui; o que
   ainda não subiu fica.
 - **Ocultos:** ❖⇧. mostra.
+
+## Cofres
+
+Um **cofre** é um arquivo criptografado que abre como um disco no Arquivos. Botão direito em uma pasta → **Novo cofre…**, ou
+use **Cofres** no Senhas.
+
+- Ele abre com uma senha, uma chave de segurança ou a sua **chave de recuperação**. O LordOS não guarda nenhuma cópia dessa
+  chave: anote-a. Sem nenhuma das três, ninguém consegue abrir o cofre.
+- **Ele fecha** com ⏏, quando você sai da sessão e quando o computador é suspenso. Também pode fechar quando a tela é
+  bloqueada ou depois de um tempo sem uso.
+- Enquanto está aberto, os programas que você usa podem lê-lo como qualquer outro disco.
+- Feche-o antes de um backup: um cofre aberto não é copiado.
 
 ## Atalhos
 

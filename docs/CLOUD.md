@@ -301,7 +301,7 @@ In Files every file of a cloud account has a status, as a small glyph in the ico
 |---|---|---|
 | In the cloud | cloud outline | listed, nothing on this computer |
 | Downloading | cloud with arrow down and a progress ring | coming down because it was opened or kept |
-| On this computer | check in a circle outline, grey (green until 0.8.10.6, #598) | in the cache, can be freed |
+| On this computer | check in a circle outline, grey (green until 0.8.10.5, #598) | in the cache, can be freed |
 | Kept on this computer | check in a filled circle, the only green one | pinned: never freed automatically, synced |
 | Uploading | arrow up with progress | changed here, going up |
 | Error | exclamation | the last upload or download failed, or its record can't be read; Get Info says why |
@@ -318,7 +318,8 @@ being changed at that moment (`META_UNREAD` in `cloud_files.c`); before, it was 
 is "going up" then. When the record hasn't been written for 10 s nobody will finish it (a full disk can leave it so): the file is
 "Needs attention" (`cloud.recordUnread`), Get Info says why and to save a copy elsewhere, and Free Up Space says it left it
 (`unread`). LordOS never frees it, but rclone does: when it starts again and can't read a record, it removes the copy and the
-record and takes the file from the cloud (seen with 1.75.2), so a change that hadn't gone up is lost then. The text says so.
+record and takes the file from the cloud (seen with 1.75.2). So LordOS moves such a copy to `~/Recovered Files` before rclone
+starts (below), and the text says so.
 
 A folder's glyph says what happens inside it: going up, coming down, kept, or in the cloud. A kept folder whose files are
 still coming down keeps the "coming down" glyph until all of them are here (0.8.8.7, #71): before, it showed kept each
@@ -338,6 +339,33 @@ Context menu on files and folders of an account: **Keep on This Computer** / **F
 / **Stop Sharing**, **Open on Website**, **Get Info** (where it is, size in the cloud and here, last synced, link).
 
 ### 7.2 How it is built
+
+**Before a mount: what rclone would delete, or send empty** (`cloud/vfsrescue.c`, since 0.8.10.5). As it mounts, rclone (1.75.2)
+deletes every cached file whose record in `vfsMeta` is missing, empty, cut, zeroed, garbage or not readable by its permissions, even a
+change that never went up; a new file is then nowhere. No damaged disk is needed: it writes records without waiting for them, and a
+`kill -9` while files were changing left some missing or cut. So `mount_acc` first moves those files to `~/Recovered Files/<account>/<date>/`,
+with their folders: never over another file, never sent, "(incomplete)" in the name when it has holes (not all of it had come down).
+
+rclone doesn't wait for the data either (its FUSE `fsync` does nothing). After a hard reset many files that waited had a good record and an
+empty copy, and rclone sent them so, over the server's version. When its last run didn't end by itself, `VFS_UNCLEAN` compares each copy with its record:
+
+| Copy | Record | What happens |
+|---|---|---|
+| another size, with content | any | to Recovered Files |
+| empty, one hole or all zeros | waits to go up, with a size | to Recovered Files, "(empty)"; the server keeps its version |
+| empty, without a record | – | the same |
+| empty or one hole | already up, and was here | its record goes, so it comes down again |
+| as its record says | any | goes on as always |
+
+`<cache>/ended/<id>` marks a good end: it is removed, and that is synced, before each mount, and written after rclone ended with status 0 and what
+waits was synced (`vfs_ended`, at most 3 s). An account let go with a file open gets no mark. The size in a record follows each close by an
+instant: killed while writing as fast as it could, 2 of 7,076 closed files had an old size, and most of those still open. Those are kept
+in Recovered Files instead of sent. Not covered: a copy of the right size with zeros only in part of it, and a file already up with its zeros written.
+
+The state's `recovered` tells the shell, which shows a notice with the first names. If one can't be moved the account isn't
+mounted (`cloud.recoverFailed`) and it is tried again. What comes from an encrypted folder is readable once it is
+out of the cache, so it goes apart, to `~/Recovered Files/Encrypted folders/<account>/<date>/`, and the notice says to put it back and delete it from
+there. Backups keep it for now, as it may be the only copy of a change (`LEAVE_OUT_RECOVERED_ENCRYPTED` in `backup/backup.c`, off).
 
 - rclone's VFS with `--vfs-cache-mode full` already fetches on open and keeps what was read; uploads changed files after
   `--vfs-write-back 5s`.

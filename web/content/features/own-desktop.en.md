@@ -89,7 +89,7 @@ In 0.8.9: a third desktop style, **Workspaces**. Each activity is a desktop with
 All in 0.8.7.
 
 - **Connect to a server.** Network lists each computer like a folder, and its shares unfold in place; you sign in with a user and password or as a guest, which passed against one real shared folder and one test server. Since 0.8.10.3: as a guest, a computer that refuses anonymous sessions (Windows with password-protected sharing off) is reached through its Guest account, and a slow share's folders are no longer shown read-only. Go → Connect to Server takes smb, nfs, sftp, ftp, ftps and WebDAV addresses, and all of them open as folders in Files, with SSH keys and certificates checked first.
-- **Share folders with other computers (in development, not in 0.8.10.4-beta).** Settings → Sharing → Folder sharing offers folders of your home to the local network, with a user name and a sharing password of its own. The connection is encrypted, only the folders you choose can be seen, and sharing pauses by itself on any network where you didn't turn it on. Tried with Linux computers so far, not yet with Windows, macOS, phones or televisions.
+- **Share folders with other computers (since 0.8.10.5).** Settings → Sharing → Folder sharing offers folders of your home to the local network, with a user name and a sharing password of its own. The connection is encrypted, only the folders you choose can be seen, and sharing pauses by itself on any network where you didn't turn it on. Tried with Linux computers so far, not yet with Windows, macOS, phones or televisions.
 - **Remote screens.** Remote Desk, one app for RDP and VNC, comes with the system and draws with LordOS's own engine: no client window, no X11 session, no toolkit. Both protocols were tried against a throwaway test machine; RDP to a real desktop session and RDP's shared folders are not verified yet.
 - **Disks from other systems.** Disk Formats, one Store item, opens NTFS, exFAT and FAT for reading and writing, journaled HFS+ read-only and, on amd64 as an optional part, APFS read-only. These are commercial formats; the drivers are free software at no cost. Since 0.8.8.9: with two systems on one disk, an administrator can mount the other system's partition from Files or Disks, and an NTFS volume left hibernated opens read-only.
 - **Your way of working.** Choose, reorder and resize list columns, zoom the icons and the list (the slider in the status bar, Ctrl and + or −, or Ctrl and the wheel) with each folder remembering its own size, set Files' own Settings, and open Terminal in the folder you're in.
@@ -111,7 +111,7 @@ All in 0.8.7, except the two items marked 0.8.8.
 
 ## New in 0.8.9
 
-Published in 0.8.9 Beta on 18 November 2026; the latest release is 0.8.10.4 Beta (24 December 2026).
+Published in 0.8.9 Beta on 18 November 2026; the latest release is 0.8.10.5 Beta (28 December 2026).
 
 - **Choose your desktop.** The first time a new account signs in on an installed system, LordOS shows Flow, Classic and Workspaces side by side, in a random order and with none chosen for you, lets you try the one you pick live and shows where to change it later.
 - **Desk widgets in every theme.** "Add widget" in the wallpaper's menu: a clock (with a second hand if you like), weather for the city you choose from a list that never leaves the computer, a calendar, your devices' batteries, a sound wave that follows the music, a camera or TV channel, Claude Code's limits and more. They read their data only while you can see them.
@@ -171,6 +171,8 @@ Released on 8 November 2026.
 
 The compositor drives several displays at once, extended or mirrored, and draws each one at its own scale: 100 to 200 % in 25 % steps, and since 0.8.8.6 up to 300 % for 4K laptop panels, as long as the desktop keeps at least 1024 × 600 (a 3840 × 2160 panel at 300 % is a 1280 × 720 desktop); since 0.8.9 it also offers 75 % and 80 % for more space on small screens. Text, vectors and images are rasterized at each display's real resolution, so a 4K panel at 150 % next to a 1080p one at 100 % is sharp on both. Linux apps get one `wl_output` per display and the fractional scale protocol, so GTK 4, Qt 6 and Chromium render sharp too. Since 0.8.5, Settings → Displays numbers each display, Identify shows that number big on the monitor itself, and a dragged display snaps edge to edge without overlapping. The Window menu can move a window to another display, and the Dock can assign an app to one.
 
+**Turn one display off (since 0.8.10.5).** Settings → Displays → **Use this display**: it stays dark and its windows move to another one, as if you had unplugged it. LordOS turns it on again after 15 seconds unless you keep the change, and the switch to bring it back is on the same page. The last display on can't be turned off, and the login and lock screens still use them all. Not tried with real monitors yet. (#406)
+
 [[shot:1]]
 
 ## Honest limits
@@ -181,7 +183,7 @@ The compositor drives several displays at once, extended or mirrored, and draws 
 - **The Raspberry Pi 5 has been tested with one HDMI monitor only.** Since 0.8.4.1 the image shows the login screen and the desktop on an HDMI monitor from the first boot, and LordBench measured it there; two monitors and 4K have not been tested on the board yet (`docs/RASPBERRY.md`).
 - **On the Raspberry Pi 5 a busy app still halves the desktop's frame rate:** about 31 instead of 60 frames a second in LordBench's desktop test while every core is busy. Under that load the graphics chip takes 14–16 ms per frame instead of 1.5, with no clock or thermal throttling; in 0.8.7, a measurement put the cause on memory: 28 ms a frame with four cores reading memory, 1.4 ms with four cores only spinning. How much of that the compositor can avoid is still open (`docs/GPU.md`).
 - **Moving wallpapers copy each frame on its way to the screen.** On the Raspberry Pi 5 at the login screen, at 1080p and 60 frames a second, `lord-media` took 41 % of a core and `lord-server` 147 %; a path without that copy is planned for a later release. The Pi 5's hardware decoder handles HEVC only, so H.264, VP9 and AV1 clips don't play there.
-- **Switching theme closes and reopens LordOS windows,** and unsaved text in them is lost, with no warning.
+- **Switching theme closes and reopens LordOS windows.** Since 0.8.10.2 the unsaved work in them comes back; before, it was lost with no warning.
 - **X11 apps run through Xwayland since 0.8.3** and can see each other, as on any X11 desktop. Since 0.8.8.8 they scale themselves on HiDPI (before, they were sharp only at 100 %) and take drags through XDND, both built but not yet checked on our test machine. LordOS input methods compose in Wayland apps, not in X11 ones (`docs/WAYLAND.md`).
 - **Accessibility is mostly ahead of us:** today there is a "reduce motion" setting, an on-screen keyboard and, since 0.8.8.6, reading aloud and Live Speech, and since 0.8.8.8 keyboard navigation with a focus ring; a screen reader and zoom are on the roadmap, and high contrast exists only in Workspaces, since 0.8.9.
 

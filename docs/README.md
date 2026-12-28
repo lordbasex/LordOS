@@ -65,7 +65,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [TRACKPAD.md](TRACKPAD.md) | Touchpads, gestures and touchscreens |
 | [SESSIONS.md](SESSIONS.md) | Login screen, sessions, user switching, boot splash hand-off |
 | [REMOTE.md](REMOTE.md) | Remote desktop on the LAN (off by default, port 5673), SSH and root over SSH (0.8.5, advanced) |
-| [FOLDER-SHARING.md](FOLDER-SHARING.md) | Sharing folders on the local network over SMB (Settings → Sharing): the service without root, the pause on other networks, what was tried; in development (GitHub #528) |
+| [FOLDER-SHARING.md](FOLDER-SHARING.md) | Sharing folders on the local network over SMB (Settings → Sharing): the service without root, the pause on other networks, what was tried; since 0.8.10.5 (GitHub #528) |
 | [SCREEN-SHARING.md](SCREEN-SHARING.md) | The screen-sharing API for third-party apps: its own socket, consent prompt, indicator and grants (0.8.8) |
 | [LANGUAGES.md](LANGUAGES.md) | Languages, regions, complex scripts, input methods, error messages |
 | [TRANSLATING.md](TRANSLATING.md) | Translators' guide: adding or finishing a language, from the English files to the pull request |
@@ -82,7 +82,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [PASSWORDS.md](PASSWORDS.md) | Passwords and the system keyring |
 | [PASSWORDS-KDBX.md](PASSWORDS-KDBX.md) | The Passwords vault as a KeePass file (.kdbx) in a folder the person chooses: format, saving, merging, converting |
 | [PASSWORDS-YUBIKEY-TEST.md](PASSWORDS-YUBIKEY-TEST.md) | Trying a real security key with that vault, by hand |
-| [ENCRYPTED-DISKS.md](ENCRYPTED-DISKS.md) | Safes (an encrypted file that opens as a disk): how they are built, in development; and the design, not built, of encrypted drives in Disks and of encrypting the computer from the installer |
+| [ENCRYPTED-DISKS.md](ENCRYPTED-DISKS.md) | Safes (an encrypted file that opens as a disk): how they are built, since 0.8.10.5; and the design, not built, of encrypted drives in Disks and of encrypting the computer from the installer |
 | [SAFES-YUBIKEY-TEST.md](SAFES-YUBIKEY-TEST.md) | The procedure to try a real YubiKey on a safe, in a local virtual machine (not run yet) |
 | [PASSWORDS-BROWSER.md](PASSWORDS-BROWSER.md) | Design, not approved: Passwords in the browsers, through KeePassXC's published protocol and an extension of our own |
 | [COMPLIANCE.md](COMPLIANCE.md) | Licence compliance, the SBOM, and the standards our processes align with |

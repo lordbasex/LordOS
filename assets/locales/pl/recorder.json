@@ -18,5 +18,21 @@
   "exported": "Zapisano „{name}”",
   "exportError": "Nie można wyeksportować",
   "renameError": "Nie można zmienić nazwy (czy ta nazwa już istnieje?)",
-  "emptyTitle": "Wybierz lub utwórz nagranie"
+  "emptyTitle": "Wybierz lub utwórz nagranie",
+  "set.title": "Ustawienia Dyktafonu",
+  "set.micHint": "Czym nagrywa",
+  "set.filesHint": "Format i folder",
+  "set.micText": "Domyślny mikrofon systemu to ten wybrany w Ustawienia → Dźwięk.",
+  "set.source": "Nagrywaj za pomocą",
+  "set.missing": "„{name}” nie jest podłączony. Do tego czasu używany jest domyślny mikrofon systemu.",
+  "set.inUse": "Teraz w użyciu",
+  "set.noMic": "Brak podłączonego mikrofonu",
+  "set.next": "Wybrany mikrofon będzie używany od następnego nagrania.",
+  "set.format": "Format eksportu",
+  "set.where": "Gdzie są przechowywane nagrania",
+  "set.open": "Otwórz folder",
+  "set.systemNone": "Domyślne systemu",
+  "set.system": "Domyślne systemu (teraz: {name})",
+  "set.noise": "{name}. Usuwa hałas wokół ciebie, by słychać było tylko twój głos.",
+  "using": "Mikrofon: {name}"
 }

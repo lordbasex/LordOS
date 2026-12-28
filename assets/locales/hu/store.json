@@ -293,6 +293,7 @@
   "updates.hwdata.name": "Tesztelt hardverek listája",
   "updates.hwdata.summary": "A LordOS-szel tesztelt hardverek frissített listája ({date})",
   "updates.none": "Minden naprakész.",
+  "updates.held": "Egy későbbi frissítésre vár: {names}. {reason}.",
   "updates.title": "Frissítések",
   "upgrade": "Frissítés",
   "version": "{version} verzió",

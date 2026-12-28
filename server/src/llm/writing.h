@@ -33,6 +33,11 @@ int wr_action(const char *name);
 int wr_has_target(int action);
 /* 1 when target fits the action: an interface language for wr_has_target's, "" for the rest */
 int wr_target_ok(int action, const char *target);
+/* (#677) 1 when the answer has to be in the text's own language: fix, improve, shorter, formal, friendly, replies, answer */
+int wr_keeps_language(int action);
+/* 1 when such an action's answer came in another language than its text (textlang.h; 0 when either can't be told): it
+ * isn't offered, the engine answers "llm.language" */
+int wr_wrong_language(int action, const char *text, const char *answer);
 /* A translation's target: a LordOS interface language ("es", "pt", "zh-Hans"…); its English name, or NULL. */
 const char *wr_language(const char *code);
 /* The request's JSON body (malloc'd) for an action, its target (translate only) and the text, with this nonce

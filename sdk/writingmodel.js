@@ -81,6 +81,8 @@ export function writingStep(st, ev) {
       const text = cleanOutput(r.content);
       return text ? { phase: 'done', text, error: null, truncated: !!r.truncated } : { phase: 'error', text: '', error: 'empty' };
     }
+    // an answer in another language than the text isn't shown (#677): not even what came of it
+    if (r && r.error === 'llm.language') return { phase: 'error', text: '', error: r.error };
     return { phase: 'error', text: st.text, error: (r && r.error) || 'llm.failed' };
   }
   if (ev.type === 'cancel') return { phase: 'error', text: st.text, error: 'llm.cancelled' };

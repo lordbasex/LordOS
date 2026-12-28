@@ -27,20 +27,35 @@ static int fails, total;
 #define check(ok, ...) do { total++; if (!(ok)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 
+/* ---- what is saved: on the disk only once it was waited for ---- */
+static char saving[1 << 16];
+static int to_disk;                             /* safes.json is really written (the marks' tests) */
+static char marked[4096];                       /* what the disk had when lord-vault was asked */
+int bgsave_put(const char *dst, const char *tmp, const char *data, size_t len, unsigned f) {
+    (void)tmp; (void)f;
+    snprintf(saving, sizeof saving, "%.*s", (int)len, data);
+    FILE *o = to_disk ? fopen(dst, "w") : NULL;
+    if (o) { fputs(saving, o); fclose(o); }
+    return 0;
+}
+void bgsave_flush(const char *dst) { (void)dst; const char *u = strstr(saving, "\"unnoted\":"); snprintf(marked, sizeof marked, "%s", u ? u : "none"); }
+
 /* ---- lord-vault ---- */
 #define UUID "0123abcd-0000-4000-8000-0123456789ab"
 #define OKREP(more) "{\"ok\":true,\"uuid\":\"" UUID "\",\"off\":16777216,\"len\":1056964608,\"kept\":-1" more ",\"slots\":[{\"slot\":0,\"kind\":\"password\"},{\"slot\":1,\"kind\":\"recovery\"}]}"
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static char vault_rep[8192], vault_req[8192], ctl[1024];
-static volatile int gate, in_vault, cancels;       /* gate: lord-vault is at it until it is 0 */
+static volatile int gate, in_vault, cancels, writing;      /* gate: lord-vault is at it until it is 0; writing: a cancel doesn't stop it any more */
 static void (*hook)(const char *, size_t);
 int vc_available(void) { return 1; }
 static pthread_t main_thread;
 static int started;
 int vc_start(void) { started++; check(pthread_equal(pthread_self(), main_thread), "lord-vault is started by the main thread"); return 0; }
 void vc_set_safe_hook(void (*fn)(const char *, size_t)) { hook = fn; }
+static int vault_r;                             /* what it returns: 0 answered, -1 not sent, VC_TIMEOUT */
 int vc_request_wait_fds(const char *j, size_t n, int *fds, int nfds, char **rep, size_t *rn, int ms) {
     (void)ms;
+    *rep = NULL;
     pthread_mutex_lock(&mu);
     snprintf(vault_req, sizeof vault_req, "%.*s", (int)n, j);
     pthread_mutex_unlock(&mu);
@@ -48,11 +63,12 @@ int vc_request_wait_fds(const char *j, size_t n, int *fds, int nfds, char **rep,
     while (gate) usleep(1000);
     for (int i = 0; i < nfds; i++) close(fds[i]);
     in_vault = 0;
+    if (vault_r) return vault_r;
     *rep = strdup(vault_rep);
     *rn = strlen(*rep);
     return 0;
 }
-int vc_ctl_fds(const char *j, int *fds, int nfds) { snprintf(ctl, sizeof ctl, "%s", j); if (strstr(j, "safe-cancel")) { cancels++; gate = 0; } for (int i = 0; i < nfds; i++) close(fds[i]); return 0; }
+int vc_ctl_fds(const char *j, int *fds, int nfds) { snprintf(ctl, sizeof ctl, "%s", j); if (strstr(j, "safe-cancel")) { cancels++; if (!writing) gate = 0; } for (int i = 0; i < nfds; i++) close(fds[i]); return 0; }
 int fidodev_list(FidoDev *d, int m) { (void)d; (void)m; return 0; }
 int fidodev_open(const char *p) { (void)p; return -1; }
 
@@ -120,7 +136,6 @@ int safelist_users(const SafeOpen *o, SafeUser *u, int max) { (void)o; (void)max
 static char home[128];
 const char *fsops_home(void) { return home; }
 int fsops_resolve_target(const char *p, char *out, size_t n, char *d, size_t dn, int *down) { (void)d; (void)dn; (void)down; snprintf(out, n, "%s", p); return 0; }
-int bgsave_put(const char *dst, const char *tmp, const char *data, size_t len, unsigned f) { (void)dst; (void)tmp; (void)data; (void)len; (void)f; return 0; }
 
 /* ---- the desktop ---- */
 static char log_[1 << 16], last_json[8192];
@@ -139,10 +154,13 @@ static void pump(int ms) { for (double e = now_ms() + ms; now_ms() < e;) { safe_
 #define UNTIL(c) do { for (double e_ = now_ms() + 5000; !(c) && now_ms() < e_;) { safe_dispatch(); usleep(1000); } } while (0)
 static void fresh(void) { log_[0] = last_json[0] = ctl[0] = sent[0] = 0; sent_open = sent_close = cancels = busy = 0; gate = in_vault = 0; snprintf(vault_rep, sizeof vault_rep, "%s", OKREP("")); }
 static int ask(int what) { SafeSecret s = { "password", "correct horse", 13 }; SafeReq r = { .what = what, .path = file, .way = what == SAFE_OPEN ? "password" : NULL, .secret = &s, .nsecret = 1 }; return safe_request(&r); }
+static int times(const char *s) { int n = 0; for (const char *p = log_; (p = strstr(p, s)); p += strlen(s)) n++; return n; }
+static void *let_go(void *ms) { usleep((useconds_t)(intptr_t)ms * 1000); gate = 0; return NULL; }
 static int ended(int id) { char a[32], b[32]; snprintf(a, sizeof a, "%d:done ", id); snprintf(b, sizeof b, "%d:error ", id); return saw(a) || saw(b); }
 static void close_all(void) { if (nopen) { fresh(); int i = ask(SAFE_CLOSE); UNTIL(sent_close); root_says(); UNTIL(ended(i)); } pump(10); }
 
 static const char *ino_of(const char *p) { static char t[32]; struct stat st; snprintf(t, sizeof t, ".%llu", stat(p, &st) ? 0ull : (unsigned long long)st.st_ino); return t; }
+#define REC ",\"recovery\":\"ABCDE-FGHJK-MNPQR-STVWX-YZ234-56789-ABCDE-FGHJK\""
 #define OTHER "{\"ok\":true,\"uuid\":\"99999999-0000-4000-8000-0123456789ab\",\"off\":16777216,\"len\":1056964608,\"kept\":-1,\"slots\":[{\"slot\":0,\"kind\":\"password\"},{\"slot\":1,\"kind\":\"recovery\"}]}"
 
 int main(void) {
@@ -297,7 +315,205 @@ int main(void) {
         SafeReq r = { .what = SAFE_NEWRECOVERY, .path = file, .proof = "password" };
         int id = safe_request(&r);
         UNTIL(ended(id));
-        check(strstr(last_json, "\"failed\""), "%s", last_json);
+        check(strstr(last_json, "\"unsure\"") && !strstr(last_json, "\"x\""), "%s", last_json);
+    }
+    {   /* a change that a failing disk left halfway: what lord-vault says of it arrives, and an answer that doesn't come isn't "nothing was done" */
+        enum { A = 1, R = 2, N = 4, I = 8 };
+        static const struct { const char *rep; int ops; const char *has, *hasnt; } says[] = {
+            { OKREP(""), A | R, "\"ways\":[", "\"left\"" }, { OKREP(",\"left\":\"data\""), R, "\"left\":\"data\"", "\"code\"" },
+            { OKREP(",\"left\":\"\\\",\\\"y\\\":\\\"\""), A | R, "\"left\":\"unsure\"", "\"y\"" }, { OKREP(",\"left\":\"data\""), I, "\"ways\":[", "\"left\"" },
+            { OKREP(",\"left\":\"old\""), A | R, "\"left\":\"unsure\"", "\"old\"" }, { OKREP(",\"left\":\"data\""), A, "\"left\":\"unsure\"", "\"data\"" }, { OKREP(",\"left\":\"\""), A | R, "\"ways\":[", "\"left\"" },
+            { OKREP(REC), N, "\"recovery\":\"ABCDE-", "\"left\"" }, { OKREP(REC ",\"left\":\"data\""), N, "\"left\":\"data\"", "\"code\"" },
+            { OKREP(REC ",\"left\":\"old\""), N, "\"left\":\"old\"", "\"code\"" }, { OKREP(REC ",\"left\":\"unsure\""), N, "\"left\":\"unsure\"", "\"code\"" },
+            { OKREP(REC ",\"left\":\"\\\",\\\"y\\\":\\\"\""), N, "\"left\":\"unsure\"", "\"y\"" }, { OKREP(REC ",\"left\":\"old\""), N, "\"recovery\":\"ABCDE-", "\"code\"" },
+            { "{\"error\":\"unsure\"}", A | R | N, "\"code\":\"unsure\"", "\"ways\"" }, { "{\"error\":\"failed\"}", A | R | N | I, "\"code\":\"failed\"", "\"ways\"" },
+            { "{\"error\":\"wrong\"}", A | R | N | I, "\"code\":\"wrong\"", "\"ways\"" },
+            { "{\"error\":\"crash\"}", A | R | N, "\"code\":\"unsure\"", "\"ways\"" }, { "{\"error\":\"crash\"}", I, "\"code\":\"failed\"", "\"ways\"" },
+            { "nothing", A | R | N, "\"code\":\"unsure\"", "\"ways\"" }, { "{\"ok\":true,\"uuid\":7}", A | R | N, "\"code\":\"unsure\"", "\"ways\"" } };
+        static const int whats[] = { SAFE_ADD, SAFE_REMOVE, SAFE_NEWRECOVERY, SAFE_INFO };
+        for (size_t i = 0; i < sizeof says / sizeof *says; i++) for (int w = 0; w < 4; w++) if (says[i].ops & 1 << w) {
+            fresh();
+            snprintf(vault_rep, sizeof vault_rep, "%s", says[i].rep);
+            SafeReq r = { .what = whats[w], .path = file, .proof = "password", .way = whats[w] == SAFE_ADD ? "password" : NULL, .id = whats[w] == SAFE_REMOVE ? "0" : NULL };
+            int id = safe_request(&r);
+            UNTIL(ended(id));
+            check(strstr(last_json, says[i].has) && !strstr(last_json, says[i].hasnt), "answer %zu, %d: %s", i, whats[w], last_json);
+            /* a key stays until it is noted; whose a change was is said when the desktop may have to be told of it later */
+            check(!safe_cancel(id) && safe_noted(id) == (whats[w] == SAFE_NEWRECOVERY && strstr(last_json, "\"recovery\"") != NULL) && !safe_noted(id), "noted, %zu, %d", i, whats[w]);
+            check((strstr(last_json, "/Papers.safe\"") != NULL) == (whats[w] != SAFE_INFO && (strstr(last_json, "\"ways\"") || strstr(last_json, "\"recovery\"") || strstr(last_json, "unsure"))), "whose, %zu, %d: %s", i, whats[w], last_json);
+        }
+        /* Cancel, or the lock, when lord-vault is already writing: it goes on, and what it answers arrives, a new recovery key first of all.
+         * No answer in all the time there is isn't "cancelled" nor "nothing was done"; one that never left is */
+        for (int w = 0; w < 4; w++) for (int how = 0; how < 3; how++) for (int end = 0; end < 4; end++) {
+            fresh();
+            snprintf(vault_rep, sizeof vault_rep, "%s", end == 1 ? "{\"error\":\"crash\"}" : w == 2 ? OKREP(REC ",\"left\":\"old\"") : w == 1 ? OKREP(",\"left\":\"data\"") : OKREP(""));
+            vault_r = end == 2 ? VC_TIMEOUT : end == 3 ? -1 : 0;
+            gate = 1;
+            SafeReq r = { .what = whats[w], .path = file, .proof = "password", .way = whats[w] == SAFE_ADD ? "password" : NULL, .id = whats[w] == SAFE_REMOVE ? "0" : NULL };
+            int id = safe_request(&r);
+            UNTIL(in_vault);
+            if (how == 1) safe_cancel(id);
+            if (how == 2) safe_moment("sleep");
+            gate = 0;
+            UNTIL(ended(id));
+            const char *want = !end ? w == 2 ? "\"recovery\":\"ABCDE-" : "\"ways\":[" : w < 3 && end < 3 ? "\"code\":\"unsure\"" : how == 1 && end > 1 ? "\"code\":\"cancelled\"" : "\"code\":\"";
+            check(strstr(last_json, want) && (end < 3 || !strstr(last_json, "unsure")), "%d, stopped %d, end %d: %s", whats[w], how, end, last_json);
+            if (!end && (w == 1 || w == 2)) check(strstr(last_json, w == 1 ? "\"left\":\"data\"" : "\"left\":\"old\"") != NULL, "%s", last_json);
+            vault_r = 0;
+            safe_noted(id);
+        }
+        /* the disk took one of the header's two copies: said of what was done, never of a look at it */
+        static const char *const one[] = { ",\"one\":true", ",\"one\":false", ",\"one\":\"true\"", "" };
+        for (int v = 0; v < 4; v++) for (int w = 0; w < 4; w++) {
+            fresh();
+            snprintf(vault_rep, sizeof vault_rep, OKREP("%s%s"), one[v], w == 2 ? REC : "");
+            SafeReq r = { .what = whats[w], .path = file, .proof = "password", .way = whats[w] == SAFE_ADD ? "password" : NULL, .id = whats[w] == SAFE_REMOVE ? "0" : NULL };
+            int id = safe_request(&r);
+            UNTIL(ended(id));
+            check((strstr(last_json, "\"one\":true") != NULL) == (!v && w < 3) && !strstr(last_json, "\"code\""), "one copy %d, %d: %s", v, whats[w], last_json);
+            safe_noted(id);
+        }
+        /* the desktop's style changes: its JavaScript is another one, which is told of the keys that nobody has written down, once each. One that is
+         * being made then is told when it is, and only then */
+        fresh();
+        snprintf(vault_rep, sizeof vault_rep, "%s", OKREP(REC ",\"left\":\"old\""));
+        SafeReq r = { .what = SAFE_NEWRECOVERY, .path = file, .proof = "password" };
+        int a = safe_request(&r);
+        UNTIL(ended(a));
+        gate = 1;
+        int b = safe_request(&r);
+        UNTIL(in_vault);
+        char da[32], db[32];
+        snprintf(da, sizeof da, "%d:done ", a); snprintf(db, sizeof db, "%d:done ", b);
+        log_[0] = last_json[0] = 0;
+        safe_desktop_started();
+        pump(20);
+        check(times(da) == 1 && !saw(db) && strstr(last_json, "\"recovery\":\"ABCDE-") && strstr(last_json, "\"left\":\"old\"") && strstr(last_json, "/Papers.safe\""), "told again: %s %s", log_, last_json);
+        gate = 0;
+        UNTIL(ended(b));
+        pump(20);
+        check(times(da) == 1 && times(db) == 1, "%s", log_);
+        /* a lock stops what is on its way, and only that: these are answered, and nobody has written them down */
+        safe_moment("lock");
+        log_[0] = 0;
+        safe_desktop_started();
+        pump(20);
+        check(times(da) == 1 && times(db) == 1, "after a lock too: %s", log_);
+        check(!safe_cancel(a) && safe_noted(a) == 1, "the first is noted, which stopping isn't");
+        fresh();
+        safe_desktop_started();
+        pump(20);
+        check(!saw(da) && times(db) == 1, "the other is told again: %s", log_);
+        check(safe_noted(b) == 1, "the second too");
+        fresh();
+        safe_desktop_started();
+        pump(20);
+        check(!log_[0], "and nothing more: %s", log_);
+
+        /* M2: a new recovery key that nobody wrote down goes with the session, or with this process. The safe is marked before lord-vault is asked, and
+         * whoever starts next says it, until another one is noted */
+        to_disk = 1;
+        static const struct { const char *rep; int r, crash, note, told, at; } M[] = {
+            { OKREP(REC), 0, 0, 0, 1, 0 },                              /* made, and signed out with it on the screen */
+            { OKREP(REC), 0, 1, 0, 1, 0 }, { OKREP(REC), 0, 1, 0, 1, 1 },   /* and a crash: then, or while lord-vault was at it */
+            { OKREP(REC), 0, 0, 1, 0, 0 },                              /* noted */
+            { "{\"error\":\"wrong\"}", 0, 1, 0, 0, 0 },     /* nothing was changed */
+            { "", -1, 1, 0, 0, 0 },
+            { "", VC_TIMEOUT, 1, 0, 1, 0 },                             /* it isn't known */
+        };
+        for (int had = 0; had < 2; had++) for (size_t i = 0; i < sizeof M / sizeof M[0]; i++) {
+            fresh();
+            SafeConf k = *safeconf_get(UUID);
+            snprintf(k.unnoted, sizeof k.unnoted, "%s", had ? file : "");
+            safeconf_set(&k);
+            fflush(NULL);
+            pid_t p = fork();
+            if (!p) {
+                fails = total = 0;
+                main_thread = pthread_self();
+                snprintf(vault_rep, sizeof vault_rep, "%s", OKREP(""));
+                int q = ask(SAFE_INFO);
+                UNTIL(ended(q));
+                snprintf(vault_rep, sizeof vault_rep, "%s", M[i].rep); vault_r = M[i].r; gate = M[i].at; marked[0] = 0;
+                q = safe_request(&r);
+                UNTIL(M[i].at ? in_vault : ended(q));
+                check(strstr(marked, "/Papers.safe\""), "marked before lord-vault is asked, %d, %zu: %s", had, i, marked);
+                if (M[i].note) check(safe_noted(q), "noted");
+                if (!M[i].crash) safe_stop();
+                fflush(NULL);
+                _exit(fails != 0);
+            }
+            int s = 0;
+            waitpid(p, &s, 0);
+            check(WIFEXITED(s) && !WEXITSTATUS(s), "the session before, %d, %zu", had, i);
+            safeconf_load(home);
+            for (int again = 0; again < 2; again++) {
+                fresh();
+                safe_desktop_started();
+                pump(20);
+                /* one that was marked from before stays so, but for a key that is noted */
+                const int told = M[i].told || (had && !M[i].note);
+                check(times("0:unnoted ") == told && (!told || strstr(last_json, "/Papers.safe\"")) && !strstr(last_json, "ABCDE"), "told at the start, %d, %zu, %d: %s %s", had, i, again, log_, last_json);
+            }
+            check(!strstr(saving, "ABCDE"), "and the key is written nowhere");
+        }
+        /* when its file isn't there at the start, it is told when it opens */
+        fresh();
+        char away[300];
+        snprintf(away, sizeof away, "%s.away", file);
+        safeconf_unnoted(UUID, away);
+        safe_desktop_started();
+        pump(20);
+        check(!saw("unnoted"), "not there: %s", log_);
+        int o = ask(SAFE_OPEN);
+        UNTIL(sent_open); root_says(); UNTIL(ended(o));
+        check(times("0:unnoted ") == 1, "told when it opens: %s", log_);
+        close_all();
+        check(!strcmp(safeconf_get(UUID)->unnoted, file), "and it says where it is now: %s", safeconf_get(UUID)->unnoted);
+        /* another safe is there now: nothing is said of it, and the first one is told when it is opened, wherever it is */
+        for (int k = 0; k < 2; k++) {
+            fresh();
+            snprintf(vault_rep, sizeof vault_rep, "%s", k ? OKREP("") : OTHER);
+            o = ask(SAFE_INFO);
+            UNTIL(ended(o));
+            safeconf_load(home);
+            log_[0] = 0;
+            safe_desktop_started();
+            pump(20);
+            check(!saw("unnoted") && !strcmp(safeconf_get(UUID)->unnoted, "?") && !safeconf_get("99999999-0000-4000-8000-0123456789ab")->unnoted[0], "another one there, %d: %s", k, log_);
+        }
+        fresh();
+        o = ask(SAFE_OPEN);
+        UNTIL(sent_open); root_says(); UNTIL(ended(o));
+        check(times("0:unnoted ") == 1 && !strcmp(safeconf_get(UUID)->unnoted, file), "told when it opens, after another one was there: %s", log_);
+        close_all();
+        /* another key is made and noted: nothing more to say */
+        fresh();
+        snprintf(vault_rep, sizeof vault_rep, "%s", OKREP(REC));
+        o = safe_request(&r);
+        UNTIL(ended(o));
+        check(safe_noted(o) && !safeconf_get(UUID)->unnoted[0] && !strstr(saving, "unnoted"), "the mark goes: %s", saving);
+
+        /* L2: a key that took the place of another one that nobody wrote down: only the last one is told again, unless the old one may still open it */
+        for (int v = 0; v < 4; v++) {
+            static const char *const left[] = { "", ",\"left\":\"data\"", ",\"left\":\"old\"", ",\"left\":\"unsure\"" };
+            fresh();
+            snprintf(vault_rep, sizeof vault_rep, "%s", OKREP(REC));
+            int x = safe_request(&r);
+            UNTIL(ended(x));
+            snprintf(vault_rep, sizeof vault_rep, OKREP(REC "%s"), left[v]);
+            int y = safe_request(&r);
+            UNTIL(ended(y));
+            snprintf(da, sizeof da, "%d:done ", x); snprintf(db, sizeof db, "%d:done ", y);
+            log_[0] = 0;
+            safe_desktop_started();
+            pump(20);
+            check(times(da) == (v >= 2) && times(db) == 1 && !saw("unnoted"), "replaced, %d: %s", v, log_);
+            check(safe_noted(x) == (v >= 2) && !!safeconf_get(UUID)->unnoted[0], "the mark stays with the other, %d", v);
+            check(safe_noted(y) && !safeconf_get(UUID)->unnoted[0], "and goes with it, %d", v);
+        }
+        to_disk = 0;
+        fresh();
     }
 
     check(started > 0, "started before a request needs it");
@@ -532,6 +748,37 @@ int main(void) {
     int kst = 0;
     waitpid(kid, &kst, 0);
     check(WIFEXITED(kst) && !WEXITSTATUS(kst), "the sign-out with one that waits");
+
+    /* sign-out while the ways to open one are being changed: what is being written is waited for, with one open or not, with root there or not;
+     * a disk that doesn't answer isn't. A new key that comes then is wiped */
+    for (int how = 0; how < 5; how++) {
+        fflush(NULL);
+        if (!(kid = fork())) {
+            fails = total = 0;
+            main_thread = pthread_self();
+            fresh();
+            if (how == 1) { now_open(); auto_reply = 1; }
+            if (how == 2) apipe[0] = -1;
+            snprintf(vault_rep, sizeof vault_rep, "%s", OKREP(REC));
+            gate = 1; writing = how < 4;
+            SafeReq r = { .what = how == 3 ? SAFE_REMOVE : SAFE_NEWRECOVERY, .path = file, .proof = "password", .id = how == 3 ? "0" : NULL };
+            check(safe_request(&r) > 0, "asked");
+            UNTIL(in_vault);
+            pthread_t t;
+            if (how < 3) pthread_create(&t, NULL, let_go, (void *)(intptr_t)700);
+            double s0 = now_ms();
+            safe_stop();
+            const double took = now_ms() - s0;
+            check(how == 3 ? in_vault && took > 4900 && took < 5600 : !in_vault && (how == 4 ? took < 400 : took > 600 && took < 1600), "a change at the sign-out, %d: %.0f ms", how, took);
+            check(how != 1 || !nopen, "and the open one is closed");
+            check(cancels == 1, "asked to stop: %d", cancels);
+            fflush(NULL);
+            _exit(fails != 0);
+        }
+        kst = 0;
+        waitpid(kid, &kst, 0);
+        check(WIFEXITED(kst) && !WEXITSTATUS(kst), "the sign-out with a change under way, %d", how);
+    }
 
     /* sign-out while root is opening one: waited for, and closed */
     fresh();

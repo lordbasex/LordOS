@@ -4,12 +4,14 @@
  * app's scope, a sandboxed pulse client, the sound system, an executable) from fixtures. The guard against a real
  * PipeWire: tests/fwlinux/mic.sh. */
 #include "sec/pwguard.h"
+#include "sec/alsacap.h"
 #include "sec/appid.h"
 #include "fw/rules.h"
 #include "sec/broker.h"
 #include "sec/perms.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -19,7 +21,19 @@ PermState perm_get(const char *app_id, Perm p) { (void)app_id; (void)p; return P
 static int fails, total;
 #define CHECK(c) do { total++; if (!(c)) { fails++; fprintf(stderr, "%s:%d: failed: %s\n", __FILE__, __LINE__, #c); } } while (0)
 
+#include "pwguard_fake.h"
+
 static size_t put(uint8_t *b, size_t o, uint32_t v) { memcpy(b + o, &v, 4); return o + 4; }
+
+#define PW_R_TEST 0400
+static void mkpath(const char *p) { char b[512]; snprintf(b, sizeof b, "mkdir -p '%s'", p); if (system(b)) {} }
+static void writef(const char *p, const char *t) { FILE *f = fopen(p, "we"); if (f) { fputs(t, f); fclose(f); } }
+static void rmrf(const char *p) { char b[512]; snprintf(b, sizeof b, "rm -rf '%s'", p); if (system(b)) {} }
+/* a fixture for pwguard_feed: a flat array of bits per node id */
+typedef struct { uint32_t *own, *got; } FeedFx;
+static uint32_t feed_own(void *u, uint32_t n) { return ((FeedFx *)u)->own[n]; }
+static uint32_t feed_get(void *u, uint32_t n) { return ((FeedFx *)u)->got[n]; }
+static void feed_add(void *u, uint32_t n, uint32_t bits) { ((FeedFx *)u)->got[n] |= bits; }
 
 /* ---- who a process that left its app's scope belongs to (sec/appid.h, only to show it): a fixture process table ---- */
 typedef struct { unsigned pid, ppid; const char *cg; int other_user; } FxProc;
@@ -280,7 +294,85 @@ int main(void) {
         CHECK(pwguard_sandbox_pick(NULL, 0, 1, app, sizeof app) == -1);
     }
 
+    /* the device a node the daemon made opens, from its SPA factory (pwguard_factory_flag): a microphone, a camera, or
+     * nothing (an output, a Bluetooth phone playing in) */
+    CHECK(pwguard_factory_flag("api.alsa.pcm.source") == FW_R_NO_MIC);
+    CHECK(pwguard_factory_flag("api.bluez5.sco.source") == FW_R_NO_MIC);
+    CHECK(pwguard_factory_flag("api.v4l2.source") == FW_R_NO_CAMERA);
+    CHECK(pwguard_factory_flag("api.libcamera.source") == FW_R_NO_CAMERA);
+    CHECK(pwguard_factory_flag("api.alsa.pcm.sink") == 0);          /* an output */
+    CHECK(pwguard_factory_flag("api.bluez5.media.source") == 0);    /* a phone playing into the computer, not a microphone */
+    CHECK(pwguard_factory_flag("support.null-audio-sink") == 0);
+    CHECK(pwguard_factory_flag(NULL) == 0);
+
+    /* what a restricted app keeps of a daemon global that is not a node or a client (pwguard_object_perm): no factory but
+     * client-node (its own streams), the metadata only to read */
+    {
+        uint32_t perm = 0xabc;
+        CHECK(pwguard_object_perm("PipeWire:Interface:Factory", "spa-node-factory", &perm) == 1 && perm == 0);
+        perm = 0xabc;
+        CHECK(pwguard_object_perm("PipeWire:Interface:Factory", "adapter", &perm) == 1 && perm == 0);
+        perm = 0xabc;
+        CHECK(pwguard_object_perm("PipeWire:Interface:Factory", "link-factory", &perm) == 1 && perm == 0);
+        perm = 0xabc;
+        CHECK(pwguard_object_perm("PipeWire:Interface:Factory", "spa-device-factory", &perm) == 1 && perm == 0);
+        /* client-node is the app's own streams: it keeps it */
+        CHECK(pwguard_object_perm("PipeWire:Interface:Factory", "client-node", &perm) == 0);
+        perm = 0xabc;
+        CHECK(pwguard_object_perm("PipeWire:Interface:Metadata", NULL, &perm) == 1 && perm == PW_R_TEST);
+        /* a node, a client, a link, a device: not limited here (nodes and clients have their own path) */
+        CHECK(pwguard_object_perm("PipeWire:Interface:Node", NULL, &perm) == 0);
+        CHECK(pwguard_object_perm("PipeWire:Interface:Client", NULL, &perm) == 0);
+        CHECK(pwguard_object_perm("PipeWire:Interface:Link", "link-factory", &perm) == 0);
+    }
+
+    /* pwguard_feed: what reaches each node through links, however the graph is shaped. own(node) = what it is by itself
+     * (a microphone FW_R_NO_MIC); the fixture carries the bits in an array, any order of edges, loops included. */
+    {
+        /* own: node 1 is a microphone, node 2 a camera; edges carry those forward through a chain and a loop */
+        static uint32_t own_bits[8], got_bits[8];
+        own_bits[1] = FW_R_NO_MIC; own_bits[2] = FW_R_NO_CAMERA;
+        /* 1 -> 3 -> 4 ; 2 -> 4 ; 5 -> 6 -> 5 (a loop, nothing enters it); edges given out of order */
+        PwEdge e[] = { { 3, 4 }, { 6, 5 }, { 1, 3 }, { 2, 4 }, { 5, 6 } };
+        FeedFx fx = { own_bits, got_bits };
+        pwguard_feed(e, 5, feed_own, feed_get, feed_add, &fx);
+        CHECK(got_bits[3] == FW_R_NO_MIC);                              /* down the chain */
+        CHECK(got_bits[4] == (FW_R_NO_MIC | FW_R_NO_CAMERA));          /* two sources meet */
+        CHECK(got_bits[5] == 0 && got_bits[6] == 0);                   /* a loop with no source stays empty, and ends */
+        CHECK(got_bits[1] == 0 && got_bits[2] == 0);                   /* a source's own bit isn't added to itself here */
+    }
+
+    /* alsacap: reading /proc/asound status (who holds a capture substream, is it recording) */
+    {
+        AlsaCap a;
+        const char *run = "state: RUNNING\nowner_pid   : 4321\ntrigger_time: 1\n";
+        CHECK(alsacap_parse(run, &a) == 0 && a.pid == 4321 && a.running == 1);
+        const char *setup = "state: SETUP\nowner_pid   : 99\n";
+        CHECK(alsacap_parse(setup, &a) == 0 && a.pid == 99 && a.running == 0);
+        CHECK(alsacap_parse("closed\n", &a) == -1);                   /* nobody has it */
+        CHECK(alsacap_parse("state: RUNNING\n", &a) == -1);           /* no owner */
+        CHECK(alsacap_parse("state: RUNNING\nowner_pid   : 0\n", &a) == -1);
+        CHECK(alsacap_parse("state: PREPARED\nowner_pid   : 7\n", &a) == 0 && a.pid == 7 && a.running == 0);
+    }
+    {
+        /* a fake /proc/asound tree: one running capture substream, one closed; a playback substream is ignored */
+        char root[] = "/tmp/alsacapXXXXXX";
+        CHECK(mkdtemp(root) != NULL);
+        char p[512];
+        snprintf(p, sizeof p, "%s/card0/pcm0c/sub0", root); mkpath(p);
+        snprintf(p, sizeof p, "%s/card0/pcm0c/sub0/status", root); writef(p, "state: RUNNING\nowner_pid   : 1234\n");
+        snprintf(p, sizeof p, "%s/card0/pcm1c/sub0", root); mkpath(p);
+        snprintf(p, sizeof p, "%s/card0/pcm1c/sub0/status", root); writef(p, "closed\n");
+        snprintf(p, sizeof p, "%s/card0/pcm0p/sub0", root); mkpath(p);        /* playback: not a 'c' node */
+        snprintf(p, sizeof p, "%s/card0/pcm0p/sub0/status", root); writef(p, "state: RUNNING\nowner_pid   : 5\n");
+        AlsaCap got[8];
+        int n = alsacap_scan(root, got, 8);
+        CHECK(n == 1 && got[0].pid == 1234 && got[0].running == 1);
+        rmrf(root);
+    }
+
     lineage_tests();
+    forged_tests();
     printf("pwguard-test: %d/%d passed\n", total - fails, total);
     return fails ? 1 : 0;
 }

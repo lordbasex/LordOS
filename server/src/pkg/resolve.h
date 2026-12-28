@@ -21,6 +21,7 @@ typedef struct {
     PlanItem *items;
     int n;
     char held[32][64];                  /* upgrades that can't be done now */
+    char held_why[32][240];             /* why each one is held: an errors.json line ("pkg.dependencyUninstallable …") */
     int nheld;
     uint64_t download;                  /* bytes to download */
     int64_t isize_delta;                /* KB by which what's installed changes */
@@ -42,6 +43,18 @@ typedef struct {
 int  plan_make(const Idx *x, const Status *st, const char *const *install, int ni,
                const char *const *remove, int nr, const PlanOpts *o, Plan *out);
 void plan_free(Plan *p);
+
+/* What Store → Updates lists: every installed package with a newer candidate, in dpkg's order. held: Update all can't do
+ * it now (#674: a lordos-themes published before the lordos it needs, for this architecture), and why says it with an
+ * errors.json line. When Update all itself can't be planned nothing is marked: its own error says why. One plan of
+ * everything, only when something is newer. The strings belong to st and x. 0 ok, -1 no memory. */
+typedef struct {
+    const StPkg *p;
+    long cand;
+    int held;
+    char why[240];
+} Upgrade;
+int  upgrades_list(const Idx *x, const Status *st, Upgrade **out, int *n);
 
 /* Order for dpkg: indexes of items (install/upgrade) in dependency order, split into
  * batches: each batch is installed with one dpkg --install (a Pre-Depends cuts the batch). group[i]

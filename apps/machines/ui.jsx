@@ -1,6 +1,6 @@
 // Pieces the Machines windows share: the state dot, the system marks, the three lights, bars, a context menu and the
 // surfaces of the Control Center (docs/VIRTUALIZATION.md, "The app"; the approved mocks, Main and Toolbar).
-import { View, Text, Image, Overlay, ScrollView, screen, addListener, useTheme, errorText, admin, useSettings, useStore, createStore, fs, useAppWindow, LordOSLogo, rowFinal, t as tr } from '@lordos/sdk';
+import { View, Text, Image, Overlay, ScrollView, screen, addListener, errorText, admin, useSettings, useStore, createStore, fs, useAppWindow, LordOSLogo, rowFinal, useWindowPalette, PillButton as Btn, t as tr } from '@lordos/sdk';
 import { logoFor } from './logos.js';
 import { storeRev } from './store.js';
 import { readMeta, writeMeta } from './meta.js';
@@ -56,20 +56,11 @@ export function hexOf(c) {
 }
 
 export function usePal() {
-  const t = useTheme();
-  const dark = t.mode === 'dark';
+  const w = useWindowPalette();                  // the surfaces every settings window of LordOS's apps shares (sdk/settingswindow.jsx)
+  const { dark } = w;
   return {
-    t, dark,
-    bg: dark ? '#1f1f23' : t.windowBg,
-    card: dark ? '#2b2b31' : '#ffffff',
-    raised: dark ? '#26262b' : 'rgba(0,0,0,0.035)',
-    track: dark ? '#44444c' : 'rgba(0,0,0,0.12)',
-    line: dark ? '#3b3b43' : t.separator,
-    btn: dark ? '#3b3b43' : 'rgba(0,0,0,0.07)',
-    hover: dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)',
-    text: t.text, dim: t.textDim,
-    // the accent the person chose (Settings → Appearance): selections, buttons and Machines' glyphs follow it
-    accent: t.accent || '#0a84ff', cpu: '#6cb6ff', mem: '#c79bff', disk: '#ffb340', ok: '#30d158', warn: '#ffc56e', bad: '#ff9a9a',
+    ...w,
+    cpu: '#6cb6ff', mem: '#c79bff', disk: '#ffb340', ok: '#30d158', warn: '#ffc56e', bad: '#ff9a9a',
     warnBg: dark ? '#4a3512' : '#fff1d6', badBg: dark ? '#4a2028' : '#ffe1e4',
   };
 }
@@ -141,23 +132,8 @@ export function Bar({ frac, color, height = 6 }) {
   );
 }
 
-// A button in the mocks' style: filled (accent), plain (gray) or a text link; a pill, as hypervisaur's (kit.jsx)
-// final: a delete-type action the person presses (Hands, docs/HANDS.md)
-export function Btn({ label, onClick, primary, disabled, big, link, danger, style, final }) {
-  const p = usePal();
-  const [hover, setHover] = useState(false);
-  const bg = link ? 'transparent' : primary ? (danger ? '#e5483f' : p.accent) : p.dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)';
-  const h = big ? 44 : 32;
-  return (
-    <View onClick={disabled ? undefined : onClick} handsFinal={final || undefined} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-      style={{ height: h, paddingHorizontal: big ? 22 : 16, borderRadius: h / 2, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: bg, opacity: disabled ? 0.45 : hover && !link ? 0.86 : 1,
-        border: link || primary ? 'none' : `1px solid ${p.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`, ...style }}>
-      <Text style={{ fontSize: big ? 14 : 13, fontWeight: primary || big ? 700 : 600, whiteSpace: 'nowrap',
-        color: link ? p.accent : primary ? '#fff' : danger ? '#ff453a' : p.text }}>{label}</Text>
-    </View>
-  );
-}
+// A button in the mocks' style (sdk/settingswindow.jsx)
+export { Btn };
 
 // A toolbar button with a glyph (or a drawn icon) and its name as the tooltip (the mock "Session": agent, shell, logs,
 // screenshot, record, pause, power)

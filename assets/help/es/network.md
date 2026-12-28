@@ -2,7 +2,7 @@
 title: Red y Wi-Fi
 section: system
 order: 60
-keywords: red, wifi, internet, ethernet, cable, dhcp, ip, dns
+keywords: red, wifi, internet, ethernet, cable, dhcp, ip, dns, compartir, carpetas compartidas, smb, samba
 ---
 # Red y Wi-Fi
 
@@ -22,3 +22,10 @@ ya muestra la IP del equipo.
 Conectarse a una Wi-Fi no necesita ser administrador; cambiar la configuración de una placa sí.
 Las contraseñas de las redes se guardan en el sistema y solo las lee root. Para las VPN, ver
 [VPN](help:vpn).
+
+## Compartir carpetas
+
+[Ajustes → Compartir](settings:sharing) → **Compartir carpetas** deja que otras computadoras de tu red abran las carpetas que
+elijas. Está apagado hasta que lo active un administrador. Cada persona necesita una **contraseña para compartir**, que no es la
+de inicio de sesión, y la página muestra la dirección para abrir desde la otra computadora. En una red donde no lo activaste, se
+pone en pausa solo.

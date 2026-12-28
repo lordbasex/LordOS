@@ -44,6 +44,16 @@ same('open with a password', run('open', { type: 'opened', mount: '/m' }), { sta
 same('open with a key', [run('open', 'touch').state, run('open', 'touch', 'work').state, run('open', 'touch', 'work', { type: 'opened', mount: '/m' }).state], ['touch', 'opening', 'open']);
 same('wrong: closed, and says why', run('open', { type: 'failed', code: 'wrong' }), { state: 'error', error: 'wrong' });
 same('cancelled: nothing to say', run('open', 'touch', { type: 'failed', code: 'cancelled' }), { state: 'closed' });
+// what a failing disk left undone (safenative.js `left`): a word that isn't one of that change's is never taken for nothing
+same('left: nothing', [undefined, null, ''].flatMap((x) => ['addWay', 'removeWay', 'newRecovery'].map((c) => M.leftOf(c, x))), Array(9).fill(''));
+same('left: known', [M.leftOf('removeWay', 'data'), M.leftOf('newRecovery', 'data'), M.leftOf('newRecovery', 'old'), M.leftOf('newRecovery', 'unsure')], ['data', 'data', 'old', 'unsure']);
+const KEY = '7KQ2M-XW4TB-9HRF3-C8VNZ-P5D1J-G6YSE-2TKMA-R4BXQ', SOME = [{ id: '0', kind: 'password' }];
+same('answered: what each must say', [M.answered('addWay', { ways: SOME }), M.answered('removeWay', { ways: SOME }), M.answered('newRecovery', { recovery: KEY }), M.answered('create', { recovery: KEY, mount: '/m' }), M.answered('open', {}), M.answered('close', {}), M.answered('info', {})], Array(7).fill(true));
+same('answered: anything else isn\'t an answer', [undefined, null, {}, { ways: [] }, { ways: {} }, { ways: [{ id: '0', kind: 'x' }] }, { recovery: KEY }].flatMap((r) => [M.answered('addWay', r), M.answered('removeWay', r)])
+  .concat([undefined, {}, { recovery: '' }, { recovery: 'x' }, { recovery: KEY.slice(1) }, { recovery: 1 }, { ways: SOME }].flatMap((r) => [M.answered('newRecovery', r), M.answered('create', r)])), Array(28).fill(false));
+same('left: the worst of any other', ['x', 'DATA', 0, false, {}, 7, 'old', 'unsure'].map((x) => M.leftOf('removeWay', x)).concat(M.leftOf('addWay', 'data'), M.leftOf('nothing', 'data')), Array(10).fill('unsure'));
+for (const lang of readdirSync(`${root}assets/locales`)) { let d; try { d = JSON.parse(readFileSync(`${root}assets/locales/${lang}/safes.json`, 'utf8')); } catch { continue; }
+  same(`${lang}: what was left undone has its text`, ['recovery.left.data', 'recovery.left.old', 'recovery.left.unsure', 'ways.left', 'ways.nothing', 'ways.recoveryLost', 'err.unsure'].filter((k) => !d[k] || (k === 'ways.left') !== d[k].includes('{way}')), []); }
 same('an unknown code', run('open', { type: 'failed', code: 'EIO' }).error, 'failed');
 const open = { type: 'opened', mount: '/m' }, by = [{ app: 'Writer', file: '/m/Contract.odt' }];
 same('busy keeps it open', run(open, 'close', { type: 'busy', by }), { state: 'busy', mount: '/m', by: [{ app: 'Writer', file: 'Contract.odt' }] });

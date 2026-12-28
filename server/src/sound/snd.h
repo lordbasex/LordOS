@@ -44,6 +44,8 @@ int snd_set_profile(uint32_t card, const char *profile);
 int snd_profile_adds_inputs(uint32_t card, const char *profile);
 int snd_level_from_zero(int kind, uint32_t index, const double *v, int n);                /* a card's profile, one of its own (state "cards") */
 int snd_meter(uint32_t source);         /* peak meter of an input; 0xffffffff turns it off */
+/* The capture indicator: LordOS listens to a microphone itself (the level meter, the sound wave widget). */
+void snd_own_mic_refresh(void);
 int snd_play(const char *name);
 /* A theme's sound scheme (0.8.9.6.2, docs/THEMES-GUIDE.md "Style packs"): "startup", "notify", "error" or "emptyTrash"
  * played as up to SND_SCHEME_NOTES plain notes (freq in Hz, 60–5000, or 0 for a rest; ms 10–1000 each, at most

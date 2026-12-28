@@ -18,5 +18,21 @@
   "exported": "已保存“{name}”",
   "exportError": "无法导出",
   "renameError": "无法重新命名（该名称是否已存在？）",
-  "emptyTitle": "选择或新建一段录音"
+  "emptyTitle": "选择或新建一段录音",
+  "set.title": "录音机设置",
+  "set.micHint": "用什么录音",
+  "set.filesHint": "格式和文件夹",
+  "set.micText": "系统默认是在 设置 → 声音 中选择的麦克风。",
+  "set.source": "录音使用",
+  "set.missing": "“{name}”未连接。在它重新连接之前，使用系统默认的麦克风。",
+  "set.inUse": "当前使用",
+  "set.noMic": "没有已连接的麦克风",
+  "set.next": "你选择的麦克风从下一次录音开始使用。",
+  "set.format": "导出格式",
+  "set.where": "录音的保存位置",
+  "set.open": "打开文件夹",
+  "set.systemNone": "系统默认",
+  "set.system": "系统默认（当前：{name}）",
+  "set.noise": "{name}。去除你周围的噪音，只让你的声音被听到。",
+  "using": "麦克风：{name}"
 }

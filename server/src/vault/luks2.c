@@ -8,6 +8,7 @@
 #include "../pkg/crypto.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -109,27 +110,69 @@ static int fd_sync(void *ctx) {
     return r;
 }
 
+/* Past the page cache (O_DIRECT). The descriptor's flags are the open file's, which lord-server has too and may give to root next: they are put
+ * back at once. A file system may take O_DIRECT and answer from memory all the same: one that says it has none isn't asked, and what is
+ * remembered is dropped first, as fsync has just left it clean */
+static int fd_disk(void *ctx, uint64_t off, void *buf, size_t len) {
+    const int fd = (int)(intptr_t)ctx, fl = fcntl(fd, F_GETFL);
+    uint8_t *b = NULL;
+    int r = 0;
+#ifdef STATX_DIOALIGN
+    struct statx sx;
+    if (!statx(fd, "", AT_EMPTY_PATH, STATX_DIOALIGN, &sx) && (sx.stx_mask & STATX_DIOALIGN) && !sx.stx_dio_offset_align) return 1;
+#endif
+    if (fl < 0 || posix_memalign((void **)&b, 65536, len)) return 1;
+    posix_fadvise(fd, (off_t)off, (off_t)len, POSIX_FADV_DONTNEED);
+    if (fcntl(fd, F_SETFL, fl | O_DIRECT)) r = 1;
+    else {
+        for (size_t n = 0; n < len && !r;) {
+            ssize_t k = pread(fd, b + n, len - n, (off_t)(off + n));
+            if (k > 0) n += (size_t)k;
+            else if (!k || errno != EINTR) r = k < 0 && (errno == EINVAL || errno == EOPNOTSUPP) ? 1 : -1;
+        }
+        if (fcntl(fd, F_SETFL, fl)) r = -1;
+    }
+    if (!r) memcpy(buf, b, len);
+    free(b);
+    return r;
+}
+
+/* what isn't a hole, for the file system. One that can't tell says that nothing is */
+static uint64_t fd_data(void *ctx, uint64_t off, uint64_t *to) {
+    const int fd = (int)(intptr_t)ctx;
+    *to = UINT64_MAX;
+    off_t r = lseek(fd, (off_t)off, SEEK_DATA);
+    if (r < 0) return errno == ENXIO ? UINT64_MAX : off;
+    off_t h = lseek(fd, r, SEEK_HOLE);
+    if (h > r) *to = (uint64_t)h;
+    return (uint64_t)r;
+}
+
 int luks2_io_fd(L2Io *io, int fd) {
     struct stat st;
     if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size < 0) return LUKS2_EINVAL;
-    *io = (L2Io){ (void *)(intptr_t)fd, fd_read, fd_write, fd_sync, (uint64_t)st.st_size };
+    *io = (L2Io){ .ctx = (void *)(intptr_t)fd, .read = fd_read, .write = fd_write, .sync = fd_sync, .disk = fd_disk, .data = fd_data, .size = (uint64_t)st.st_size };
     return LUKS2_OK;
 }
 
 static int in_file(const L2Io *io, uint64_t off, uint64_t len) { return off <= io->size && len <= io->size - off; }
 
-/* Overwrites with zeros what isn't zero yet (a new file keeps its holes). */
-static int zero_range(const L2Io *io, uint64_t off, uint64_t len) {
+/* Overwrites with zeros. What reads as zero is written too: a write that the disk didn't take leaves its zeros in memory, clean, the keys on
+ * the disk, and the next sync says that all is well. Only a hole is left alone: nothing of the disk is there, and on a full one it couldn't be
+ * filled. all: one that fails doesn't keep the rest from being erased */
+static int zero_range(const L2Io *io, uint64_t off, uint64_t len, int all) {
     static const uint8_t zero[65536];
-    uint8_t *b = malloc(sizeof zero);
-    int r = b ? LUKS2_OK : LUKS2_ENOMEM;
-    while (!r && len) {
-        size_t n = len < sizeof zero ? (size_t)len : sizeof zero;
-        if (io->read(io->ctx, off, b, n)) r = LUKS2_EIO;
-        else if (memcmp(b, zero, n) && io->write(io->ctx, off, zero, n)) r = LUKS2_EIO;
-        off += n; len -= n;
+    const uint64_t end = off + len;
+    int r = LUKS2_OK;
+    while (off < end && (all || !r)) {
+        uint64_t to = UINT64_MAX, at = io->data ? io->data(io->ctx, off, &to) : off;
+        if (at >= end) break;
+        if (at > off) off = at;
+        if (to > end || to <= off) to = end;
+        size_t n = to - off < sizeof zero ? (size_t)(to - off) : sizeof zero;
+        if (io->write(io->ctx, off, zero, n)) r = LUKS2_EIO;
+        off += n;
     }
-    if (b) { sm_wipe(b, sizeof zero); free(b); }
     return r;
 }
 
@@ -641,23 +684,105 @@ static int write_copy(const L2 *l, int second) {
     return r;
 }
 
+/* ---- which copies the disk has ---- */
+
+/* What is read may be only in the computer's memory: a write that was never waited for (this program ended first), or one whose sync failed,
+ * which Linux remembers as written. So the disk itself is asked, after a sync */
+enum { D_NOWAY, D_SAME, D_GOOD, D_BAD, D_LOST };       /* it can't be asked here; it has l; another good header; none that is good; it doesn't give what it has */
+typedef struct { const uint8_t *b; size_t n; uint64_t at; } Mem;
+static int mem_read(void *ctx, uint64_t off, void *buf, size_t len) {
+    const Mem *m = ctx;
+    if (off < m->at || off - m->at > m->n || len > m->n - (size_t)(off - m->at)) return -1;
+    memcpy(buf, m->b + (off - m->at), len);
+    return 0;
+}
+static int is_l(const L2 *l, const Copy *c) {
+    return c->st == C_OK && c->seq == l->seq && c->hsize == l->hsize && !memcmp(c->b + BIN, l->json, l->jlen + 1) && !memcmp(c->b + O_UUID, l->bin + O_UUID, 40);
+}
+static int disk_has(const L2 *l, int second) {
+    uint64_t off = second ? l->hsize : 0;
+    uint8_t *b = l->io.disk ? malloc(l->hsize) : NULL;
+    if (!b) return D_NOWAY;
+    int r = l->io.disk(l->io.ctx, off, b, l->hsize);
+    if (!r) {
+        Mem m = { b, l->hsize, off };
+        L2Io io = { .ctx = &m, .read = mem_read, .size = l->io.size };
+        Copy c;
+        read_copy(&io, off, second, &c);
+        /* (a good one of another size isn't all here: it counts as one that is) */
+        r = is_l(l, &c) ? D_SAME : c.st == C_OK || c.st == C_IO ? D_GOOD : D_BAD;
+        free(c.b);
+    } else r = r < 0 ? D_LOST : D_NOWAY;
+    free(b);
+    return r;
+}
+
+/* The bytes a copy has now, given again and waited for: only where the disk can't be asked. It must still be the one that was read as l: a page
+ * of it may have been dropped, and read again from a disk that has something else */
+static int rewrite(const L2 *l, int second) {
+    Copy c;
+    uint64_t off = second ? l->hsize : 0;
+    read_copy(&l->io, off, second, &c);
+    int r = !is_l(l, &c) || l->io.write(l->io.ctx, off, c.b, c.hsize) || l->io.sync(l->io.ctx) ? LUKS2_EIO : LUKS2_OK;
+    free(c.b);
+    return r;
+}
+
+/* A disk that doesn't take it keeps what it had there, which may be the header before this one: it is never cleared. */
+static int write_twice(const L2 *l, int second) {
+    int r = write_copy(l, second);
+    return r == LUKS2_EIO ? write_copy(l, second) : r;    /* what a failed sync left behind is only written if it is given again */
+}
+
 /* ================= changes ================= */
 
-/* Before a change: the file still says what l says, and both copies are good (so that one can be lost). */
+/* THE RULE, for everything that writes a header: while one of the two copies is being written, the other is good and on the disk. What a power cut
+ * leaves of the sectors being written isn't known: the old bytes, the new ones, or nothing that can be read. So a copy that may be the only
+ * good one is never written, not even with the bytes it has.
+ *
+ * Before a change both copies are made good on the disk, so that one can be lost. After a sync the disk is asked what it has at each place. A
+ * place is written only if the other one has a good header there, or if this one is known to have none: nothing is lost with it. If neither can
+ * be said, because the disk doesn't give what it has, nothing is written.
+ *
+ * Where the disk can't be asked (some file systems), the copy that was read is written again with its own bytes, waited for, and then the other
+ * one. That covers a copy that was only in memory, whatever a cut leaves half done of old and new sectors. It doesn't cover one more thing: the other
+ * copy is bad, the power goes during that write, and the disk leaves a sector with neither. The other choice, to trust the sync, would lose the header
+ * after any sync that failed before: a disk that does that is less rare than one that breaks sectors, and doesn't need a cut at that instant. */
 static int begin(L2 *l) {
     L2 *now;
     int r = luks2_load(&l->io, l->argon_kib, &now, NULL);
     if (r) return r == LUKS2_EIO || r == LUKS2_ENOMEM ? r : LUKS2_ECONFLICT;
+    const int a = now->chosen, b = !a;
     if (now->seq != l->seq || now->hsize != l->hsize || now->jlen != l->jlen || memcmp(now->json, l->json, l->jlen) ||
         memcmp(now->bin + O_UUID, l->bin + O_UUID, 40)) r = LUKS2_ECONFLICT;
-    else if (!now->synced && !(r = write_copy(now, !now->chosen))) l->synced = 1;
+    else {
+        int has[2] = { D_NOWAY, D_NOWAY };
+        if (l->io.disk && l->io.sync(l->io.ctx)) r = LUKS2_EIO;
+        else if (l->io.disk) for (int i = 0; i < 2; i++) has[i] = disk_has(now, i);
+        if (r) { /* nothing was written */ }
+        else if (has[0] == D_NOWAY || has[1] == D_NOWAY) {
+            if (!(r = rewrite(now, a))) r = !now->synced ? write_twice(now, b) : rewrite(now, b) ? write_copy(now, b) : LUKS2_OK;
+        } else for (int n = 0; n < 2 && !r && (has[a] != D_SAME || has[b] != D_SAME); n++) {
+            int i = -1;
+            for (int k = 0; k < 2 && i < 0; k++) {
+                const int p = k ? b : a, o = !p;
+                if (has[p] != D_SAME && (has[p] == D_BAD || has[o] == D_SAME || has[o] == D_GOOD)) i = p;
+            }
+            r = i < 0 ? LUKS2_EIO : write_twice(now, i);
+            if (!r) has[i] = D_SAME;
+        }
+        l->synced = !r;
+    }
     luks2_free(now);
     return r;
 }
 
 int luks2_repair(L2 *l) { return begin(l); }
 
-/* Makes `text` the header: checked with the same reader first, then one copy after the other. */
+/* Makes `text` the header, after begin() (or in a new file): checked with the same reader first, then one copy after the other. Once the
+ * first is on the disk the change is made, with the second or without it (l->synced says so, and the next begin() writes it). Until then the
+ * second is the old header, on the disk, and nothing here writes it: if the first can't be written it is put back as it was, so that what is
+ * read next is what the disk has. */
 static int commit(L2 *l, VjB *text) {
     if (text->oom) return LUKS2_ENOMEM;
     if (text->n >= l->hsize - BIN) return LUKS2_EFULL;
@@ -671,8 +796,8 @@ static int commit(L2 *l, VjB *text) {
     int r = (n->json = malloc(text->n + 1)) ? LUKS2_OK : LUKS2_ENOMEM;
     if (!r) { memcpy(n->json, text->p, text->n + 1); r = parse_json(n, NULL); }
     if (!r) r = write_copy(n, 0);
-    if (!r) r = write_copy(n, 1);
-    if (!r) { L2 t = *l; *l = *n; *n = t; l->synced = 1; l->chosen = 0; }
+    if (r == LUKS2_EIO && (r = write_copy(n, 0))) r = l->synced && !write_copy(l, 0) ? LUKS2_EIO : LUKS2_EUNSURE;
+    if (!r) { L2 t = *l; *l = *n; *n = t; l->chosen = 0; l->synced = !write_twice(l, 1); }
     luks2_free(n);
     return r;
 }
@@ -756,7 +881,7 @@ static int scrub(const L2 *l) {
         uint64_t next = end, skip = end;
         for (int i = 0; i < L2_MAX_SLOTS; i++)
             if (l->s[i].used && l->s[i].off >= at && l->s[i].off < next) { next = l->s[i].off; skip = next + l->s[i].len; }
-        r = zero_range(&l->io, at, next - at);
+        r = zero_range(&l->io, at, next - at, 0);
         at = skip;
     }
     if (!r && l->io.sync(l->io.ctx)) r = LUKS2_EIO;
@@ -997,7 +1122,20 @@ int luks2_remove(L2 *l, int slot) {
     rebuild(&b, l, slot, -1, NULL, NULL);
     r = commit(l, &b);
     vb_free(&b);
-    return r ? r : scrub(l);                   /* only once both copies have stopped naming it */
+    if (r) return r;
+    return scrub(l) ? LUKS2_ELEFT : LUKS2_OK; /* cleared only once the copy that is read has stopped naming it, on the disk */
+}
+
+int luks2_renew_recovery(L2 *l, const uint8_t vk[L2_VK_LEN], const L2Key *k, int *left) {
+    int old[L2_MAX_SLOTS], n = 0;
+    for (int i = 0; i < L2_MAX_SLOTS; i++) if (l->s[i].used && l->s[i].type == L2S_RECOVERY) old[n++] = i;
+    *left = LUKS2_OK;
+    int r = k->kind == L2K_RECOVERY ? luks2_add(l, vk, k, NULL, NULL) : LUKS2_EINVAL;
+    for (int i = 0; i < n && !r; i++) {                      /* the new one first: at no moment is the file without one */
+        int x = luks2_remove(l, old[i]);
+        if (x && *left != LUKS2_EUNSURE) *left = x == LUKS2_ELEFT ? x : LUKS2_EUNSURE;
+    }
+    return r;
 }
 
 int luks2_create(const L2Io *io, uint32_t sector_size, const L2Key *k, const L2Kdf *kdf, uint8_t vk[L2_VK_LEN], L2 **out) {
@@ -1038,8 +1176,9 @@ int luks2_create(const L2Io *io, uint32_t sector_size, const L2Key *k, const L2K
     int r = b.oom || !(l->json = malloc(b.n + 1)) ? LUKS2_ENOMEM : LUKS2_OK;
     if (!r) { memcpy(l->json, b.p, b.n + 1); l->jlen = b.n; r = parse_json(l, NULL); }
     vb_free(&b);
-    if (!r) r = zero_range(io, 0, L2_DATA_OFF);
+    if (!r) r = zero_range(io, 0, L2_DATA_OFF, 0);
     if (!r) r = add_slot(l, vk, k, kdf, NULL);
+    if (r == LUKS2_EUNSURE || (!r && !l->synced)) r = LUKS2_EIO;    /* a new file is made whole or not at all */
     if (r) { luks2_free(l); sm_wipe(vk, L2_VK_LEN); return r; }
     *out = l;
     return LUKS2_OK;

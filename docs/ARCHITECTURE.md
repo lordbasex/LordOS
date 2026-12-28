@@ -53,7 +53,7 @@ like React Native but on top of our display server.
 | `server/src/netperm/`, `server/src/fw/`, `js_fw.c` | **M8** | Per-app firewall: the root service `lord-netperm` enforces the rules with cgroup BPF in the sessions; Rule column in the Monitor and Trusted / Restricted apps in Settings (see `FIREWALL.md`) |
 | `server/src/media/hwdec.c`, `sdk/video.js`, `assets/browser/video/` | **0.8.2** | Video in the browser without hardware decoding: per-boot VP9/AV1 decoding probe, the closed admin action `video-optimize` and LordOS's own Chromium extension that asks YouTube for H.264 and offers a lower quality when video stutters (see `VIDEO.md`) |
 | `server/src/fan/`, `js_fan.c`, `sdk/cooling.jsx` | **M8** | Fans: the root service `lord-fand` drives them by temperature; Settings → Cooling and Monitor → Cooling (see `FANS.md`) |
-| `server/src/share/`, `js_fileshare.c`, `apps/settings/FolderSharing.jsx` | **in development** | Folder sharing over SMB (#528): the closed `fileshare-*` actions, Debian's `smbd` in LordOS's own unit without root, the root mount helper `lord-sharemount` and the network check `lord-sharenet` (see `FOLDER-SHARING.md`) |
+| `server/src/share/`, `js_fileshare.c`, `apps/settings/FolderSharing.jsx` | since 0.8.10.5 | Folder sharing over SMB (#528): the closed `fileshare-*` actions, Debian's `smbd` in LordOS's own unit without root, the root mount helper `lord-sharemount` and the network check `lord-sharenet` (see `FOLDER-SHARING.md`) |
 | `server/src/monitor/`, `js_monitor.c`, `apps/monitor/` | **M8** | Monitor: CPU, memory, network, disks, processes and per-app connections with a map; its own thread only while the app is open, sock_diag and country by IP from a local database (see `MONITOR.md`) |
 | `server/src/vault/`, `js_vault.c`, `sdk/vault.js`, `apps/passwords` | **M9** | Passwords and the system keyring (the Passwords UI runs as its own isolated process): the sandboxed helper `lord-vault` (Monocypher: XChaCha20-Poly1305, Argon2id), own `.lvault` format, FIDO2/CTAP2 client, session keyring opened at login, Secret Service on D-Bus with own code (see `PASSWORDS.md`) |
 | `server/src/net/netd.c`, `remote/netsup.c` | **M9** | `lord-netd`: the network belongs to the system. A root service started and supervised by `lord-sessiond` at boot, serving the `net-*` actions for every session (see `NETWORK.md`) |
@@ -63,7 +63,7 @@ like React Native but on top of our display server.
 | `server/src/sysreport/`, `server/src/app/probe.c`, `apps/sysinfo`, `apps/sysprobe` | **0.8.5** | System Information: the hardware collector behind `lordos-sysreport report` and `lordos-fetch`, the app (Overview, Hardware, Compatibility, Checks, Report) and the Sandbox Probe system package (see `BENCHMARK.md`) |
 | `server/src/testbench/` | **0.8.5** | Test Bench (`lordos-testbench`): a Wayland client that checks the display server from the outside (frame timing, presentation, keyboard, pointer, protocols, an optional GLES 3D view) (see `BENCHMARK.md`, `RESULTS.md`) |
 | `server/src/tls/`, `server/src/pkg/sources_admin.c`, `apt/catalog.json` | **0.8.5** | The package engine's HTTPS (the sandboxed relay `lord-tls`), the signed featured banner, and vendor APT repositories from LordOS's catalog added and removed by the closed `pkg-source-add`/`pkg-source-remove` actions (Store → Artificial Intelligence and Commercial; see `PACKAGES.md`, `UPDATES.md`) |
-| `server/src/safe/`, `disk/safe_*.c`, `remote/safesup.c`, `vault/safevault.c`, `vault/luks2.c`, `js_safe.c`, `sdk/safe*.js` | in development | Safes (`ENCRYPTED-DISKS.md` part A): an encrypted file that opens as a disk. `lord-vault` reads its LUKS2 header from a descriptor and hands the volume key to the root helper through a pipe; `safe-open` and `safe-close` attach it (loop device, one fixed `dm-crypt` table, ext4 with `nosuid,nodev`) and unmount it. `safe-freeze` and `safe-thaw` (`disk/safe_room.c`) hold an open safe while the disk below it is about to fill. After the session, `lord-sessiond` closes what was left open (`remote/safesup.c`), with `disk/safe_end.c`, the closing code both share: it links nothing that opens a safe. No library and no program is added: `mkfs.ext4` and `e2fsck` run in the disk tools' sandbox |
+| `server/src/safe/`, `disk/safe_*.c`, `remote/safesup.c`, `vault/safevault.c`, `vault/luks2.c`, `js_safe.c`, `sdk/safe*.js` | since 0.8.10.5 | Safes (`ENCRYPTED-DISKS.md` part A): an encrypted file that opens as a disk. `lord-vault` reads its LUKS2 header from a descriptor and hands the volume key to the root helper through a pipe; `safe-open` and `safe-close` attach it (loop device, one fixed `dm-crypt` table, ext4 with `nosuid,nodev`) and unmount it. `safe-freeze` and `safe-thaw` (`disk/safe_room.c`) hold an open safe while the disk below it is about to fill. After the session, `lord-sessiond` closes what was left open (`remote/safesup.c`), with `disk/safe_end.c`, the closing code both share: it links nothing that opens a safe. No library and no program is added: `mkfs.ext4` and `e2fsck` run in the disk tools' sandbox |
 | `server/src/lan/`, `js_lan.c`, `sdk/lan.js`, `apps/files/network.jsx` | **0.8.7** | Files → Network: a bounded pass over the LAN (mDNS, ports 445 and 2049 at most 30 connections a second) on a thread of lord-server, its answers read by the sandboxed helper `lord-lan`; SMB and NFS shares mounted by the kernel's clients through the closed `share-mount` action (see `FILES.md`) |
 | `server/src/clean/`, `js_clean.c`, `sdk/cleaner.js`, `apps/cleaner` | **0.8.7** | Cleaner: a read-only scan in the sandboxed helper `lord-clean`, then a plan the user confirms, run by lord-server (see `CLEANER-ARCHITECTURE.md`) |
 | `server/src/rdesk/`, `js_rdesk.c`, `sdk/remotedesk.jsx`, `apps/remote-desk` | **0.8.7** | Remote Desk: RDP and VNC in the sandboxed helper `lord-rdesk`, drawn by the engine as a media node (see `FILES.md`, "Remote desktop") |
@@ -129,7 +129,7 @@ program that `lord-server` starts on demand for X11 apps (`WAYLAND.md`, "X11 app
 The X window manager inside `lord-server` speaks the X11 protocol itself (`server/src/wl/xwm.c`,
 `x11wire.c`): no libxcb or libX11. Without the package, X11 apps simply don't open.
 
-**Samba** (Debian's `samba` package, in development) is not linked by anything either: Settings → Sharing → Folder sharing
+**Samba** (Debian's `samba` package) is not linked by anything either: Settings → Sharing → Folder sharing
 installs it on demand, and LordOS's own unit runs its `smbd` without root (`FOLDER-SHARING.md`).
 
 **systemd-zram-generator** (Debian's package, 1.2.1; 0.8.10.1, approved by the maintainer on 2026-12-07) is a
@@ -161,7 +161,7 @@ Besides `lord-server`, these programs and helpers run (root services, then sandb
 - **`lord-fand`** (root, `lord-fand.service`): fans by temperature from the first boot (the
   Raspberry Pi 5 fan header and motherboard PWM chips). No capabilities, no network, executes
   nothing; sessions pick a profile over `/run/lordos/fand.sock`. See `FANS.md`.
-- **`lordos-fileshare.service`** (in development; off until Settings → Sharing turns it on): Debian's `smbd` as the system
+- **`lordos-fileshare.service`** (since 0.8.10.5; off until Settings → Sharing turns it on): Debian's `smbd` as the system
   user `lordos-share`, seeing only the shared folders. Root runs only in `lord-sharemount`, which its unit starts to bring
   those folders in and take them away. **`lord-sharenet`** (`lordos-fileshare-net.service`, no privilege) keeps it stopped
   away from the networks where it was turned on. See `FOLDER-SHARING.md`.
@@ -187,7 +187,7 @@ Besides `lord-server`, these programs and helpers run (root services, then sandb
   sockets, no exec), but it lives for the whole session: it holds the decrypted vaults in an
   `mlock`/`MADV_DONTDUMP` arena, receives the vault folder, picked files, the FIDO2 hidraw device
   and the already-connected session D-Bus socket as fds, and serves the Secret Service. See
-  `PASSWORDS.md`. (In development) It also reads and writes the header of a safe, on a descriptor and never a path, on
+  `PASSWORDS.md`. (Since 0.8.10.5) It also reads and writes the header of a safe, on a descriptor and never a path, on
   a thread of its own; the safe's volume key leaves it only through a pipe to the root helper (`ENCRYPTED-DISKS.md`).
 
 - **`lord-maild`** (M9): the Mail, Calendar, Contacts and Reminders helper. Same rules as

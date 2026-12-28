@@ -18,5 +18,21 @@
   "exported": "„{name}“ gesichert",
   "exportError": "Export nicht möglich",
   "renameError": "Umbenennen nicht möglich (gibt es diesen Namen schon?)",
-  "emptyTitle": "Wähle oder erstelle eine Aufnahme"
+  "emptyTitle": "Wähle oder erstelle eine Aufnahme",
+  "set.title": "Einstellungen für Sprachaufnahme",
+  "set.micHint": "Womit aufgenommen wird",
+  "set.filesHint": "Format und Ordner",
+  "set.micText": "Der Systemstandard ist das in Einstellungen → Ton gewählte Mikrofon.",
+  "set.source": "Aufnehmen mit",
+  "set.missing": "„{name}“ ist nicht verbunden. Bis es wieder da ist, wird der Systemstandard verwendet.",
+  "set.inUse": "Jetzt in Verwendung",
+  "set.noMic": "Kein Mikrofon verbunden",
+  "set.next": "Das gewählte Mikrofon wird ab der nächsten Aufnahme verwendet.",
+  "set.format": "Exportformat",
+  "set.where": "Speicherort der Aufnahmen",
+  "set.open": "Ordner öffnen",
+  "set.systemNone": "Systemstandard",
+  "set.system": "Systemstandard (jetzt: {name})",
+  "set.noise": "{name}. Entfernt die Geräusche um dich herum, sodass nur deine Stimme zu hören ist.",
+  "using": "Mikrofon: {name}"
 }

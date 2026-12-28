@@ -9,7 +9,7 @@ Archivos es el explorador de archivos propio de LordOS. Tiene pestañas, cuatro 
 Apretá **F3**, o elegí **Visualización → Vista dividida**, y la ventana muestra dos paneles lado a lado. Cada panel tiene su propia carpeta, su propio Atrás y Adelante, su propia vista y su propia selección. Una franja sobre cada panel dice qué carpeta muestra, y el panel en el que estás trabajando queda subrayado con el color de acento.
 
 - **Tab** pasa al otro panel y vuelve. **Mayús+Tab** te lleva a los botones y campos de la ventana, y después Tab los recorre como siempre. Un clic en cualquier parte del otro panel hace lo mismo, y el elemento en el que hiciste clic queda seleccionado, listo para arrastrar.
-- **Arrastrá** archivos de un panel al otro, o a una carpeta dentro de él. Como en todo Archivos, arrastrar mueve y arrastrar con ⌥ copia. En desarrollo: a otro disco (un pendrive, una carpeta de red, la nube) arrastrar copia, y con Mayús mueve.
+- **Arrastrá** archivos de un panel al otro, o a una carpeta dentro de él. Como en todo Archivos, arrastrar mueve y arrastrar con ⌥ copia. Desde la 0.8.10.5, a otro disco (un pendrive, una carpeta de red, la nube) arrastrar copia, y con Mayús mueve.
 - **F5** copia la selección a la carpeta del otro panel y **F6** la mueve. Los dos están también en el menú Edición y en el menú del clic derecho de un archivo, junto a **Abrir en el otro panel** para una carpeta. Si un nombre ya existe, Archivos pregunta, como siempre.
 - Cada ventana recuerda su propia división.
 - En una ventana angosta, como un mosaico de Workspaces, los paneles van uno arriba del otro.
@@ -20,7 +20,7 @@ Las copias y los movimientos entre paneles usan el mismo motor de copia que un a
 
 [[shot:1]]
 
-## Una caja fuerte para lo privado (en desarrollo, no está en 0.8.10.4-beta)
+## Una caja fuerte para lo privado (desde la 0.8.10.5)
 
 Una caja fuerte es un solo archivo cifrado que se abre como un disco en Archivos. Hacé clic derecho en una carpeta y elegí **Nueva caja fuerte…**, o usá **Cajas fuertes** en Contraseñas.
 
@@ -40,7 +40,7 @@ Lo que no hace:
 
 Se probó en máquinas virtuales, con 40 cortes de luz incluidos, y con una llave de seguridad hecha por software. **Todavía no se probó con una llave de seguridad real, con una suspensión real ni en arm64.**
 
-## Copias que dicen la verdad (en desarrollo, no está en 0.8.10.4-beta)
+## Copias que dicen la verdad (desde la 0.8.10.5)
 
 - **Arrastrar a otro disco copia.** En el mismo disco mueve, como siempre. El **+** junto al puntero dice cuál de las dos va a ser; ⌥ siempre copia y Mayús siempre mueve.
 - **El progreso es real.** En un disco que enchufás, la barra sigue lo que ya está escrito, y cancelar tarda segundos en vez de minutos.
@@ -49,6 +49,13 @@ Se probó en máquinas virtuales, con 40 cortes de luz incluidos, y con una llav
 - **Mover a otro disco borra el original solo cuando la copia ya está de verdad en ese disco.** A las carpetas de red y a la nube no se las espera.
 
 **En 0.8.10.4-beta y las anteriores, copiá al pendrive en vez de mover.** Esas versiones borran el original cuando parte de la copia todavía puede estar en la memoria, así que un pendrive sacado antes de tiempo puede perder los dos. Copiá, expulsá el pendrive y recién después borrá el original.
+
+## Las teclas, Actualizar y la nube (desde la 0.8.10.5)
+
+- **Las teclas siguen lo que ves.** Las flechas, Mayús, Inicio, Fin y Mayús + clic recorren las filas de la pantalla, también adentro de una carpeta desplegada, y el elemento al que llegan queda a la vista. En 0.8.10.4-beta y las anteriores, Mayús+↓ adentro de una carpeta desplegada podía seleccionar una carpeta que no elegiste. (#600)
+- **Actualizar**, ↻ al lado de Carpeta nueva o **F5**, vuelve a listar la carpeta en el momento: sirve para lo que otra computadora acaba de poner en una carpeta de red o de la nube. Con la vista dividida, F5 sigue copiando al otro panel. Los servidores abiertos por sftp, ftp o WebDAV lo muestran en unos 15 segundos. Un caso tarda más: un archivo creado en el propio servidor de una carpeta compartida, hasta un minuto. (#602)
+- **En una cuenta de la nube, el verde quiere decir «se conserva en esta computadora».** Una copia que se puede liberar en cualquier momento tiene una marca gris. Cuando dejás de conservar algo, Archivos te dice cuánto queda acá y ofrece **Liberar espacio**. (#598)
+- **Guardar en un disco lento no frena el escritorio,** y las apps dicen «guardado» recién cuando el archivo está en el disco. Lo mismo vale para exportar una imagen, una grabación, un PDF o un correo.
 
 ## Cómo se mantiene seguro
 

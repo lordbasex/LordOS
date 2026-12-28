@@ -18,5 +18,21 @@
   "exported": "“{name}” saxlanıldı",
   "exportError": "İxrac etmək mümkün olmadı",
   "renameError": "Adını dəyişmək mümkün olmadı (bu ad artıq mövcuddurmu?)",
-  "emptyTitle": "Yazı seçin və ya yaradın"
+  "emptyTitle": "Yazı seçin və ya yaradın",
+  "set.title": "Səs yazıcısının parametrləri",
+  "set.micHint": "Nə ilə yazır",
+  "set.filesHint": "Format və qovluq",
+  "set.micText": "Sistemin standartı Parametrlər → Səs bölməsində seçilən mikrofondur.",
+  "set.source": "Bununla yaz",
+  "set.missing": "“{name}” qoşulmayıb. O qayıdana qədər sistemin standartı istifadə olunur.",
+  "set.inUse": "İndi istifadə olunur",
+  "set.noMic": "Heç bir mikrofon qoşulmayıb",
+  "set.next": "Seçdiyiniz mikrofon növbəti yazıdan etibarən istifadə olunur.",
+  "set.format": "İxrac formatı",
+  "set.where": "Yazıların saxlandığı yer",
+  "set.open": "Qovluğu aç",
+  "set.systemNone": "Sistemin standartı",
+  "set.system": "Sistemin standartı (indi: {name})",
+  "set.noise": "{name}. Yalnız səsiniz eşidilsin deyə ətrafınızdakı küyü silir.",
+  "using": "Mikrofon: {name}"
 }

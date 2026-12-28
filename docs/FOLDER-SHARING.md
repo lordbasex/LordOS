@@ -1,7 +1,6 @@
 # Sharing folders on the local network (GitHub #528)
 
-**Status: approved by the maintainer on 2026-12-22. Stages 0 to 2 are built and in development: no release has it.** It
-ships in the version after 0.8.10.4. What has been tried, and on what, is in section 4.3; Windows, macOS, phones and
+**Status: approved by the maintainer on 2026-12-22. Stages 0 to 2 are built and in LordOS since 0.8.10.5.** What has been tried, and on what, is in section 4.3; Windows, macOS, phones and
 arm64 have not. It lives in Settings → Sharing and is handled the way SSH is there today ([REMOTE.md](REMOTE.md), "Remote
 login (SSH)"). The security exception is in `AGENTS.md`, "Folder sharing (GitHub #528)"; where the two differ,
 `AGENTS.md` wins.

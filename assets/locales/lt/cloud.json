@@ -202,6 +202,11 @@
   "notify.signinBody": "Paslaugų teikėjas nebepriima išsaugoto prisijungimo. Čia atlikti pakeitimai laukia šiame kompiuteryje, kol prisijungsite. Laikomi failai vis tiek atsidaro.",
   "notify.conflictTitle": "Pakeista ir kitame įrenginyje",
   "notify.conflictBody": "{file} taip pat pakeistas paskyroje {account}. Jūsų versija išlaikė savo pavadinimą; kita yra šalia, pavadinimu „{kept}“.",
+  "notify.recoveredTitle": "Failai išgelbėti",
+  "notify.recoveredBody": "Kai kurie pakeitimai galėjo nepasiekti savo serverio. „LordOS“ perkėlė tuos failus į „{folder}“ jūsų namų aplanke: {count} ({size}). Niekas nebuvo įkelta ar ištrinta.",
+  "notify.recoveredPart": "Pažymėti „incomplete“ šiame kompiuteryje buvo ne visi.",
+  "notify.recoveredEmpty": "Pažymėti „empty“ prarado turinį, kai kompiuteris staiga išsijungė. Jie neišsiųsti: serveryje lieka jo versija. Jei kurį nors ištuštinote patys, padarykite tai dar kartą.",
+  "notify.recoveredEncrypted": "Failus iš šifruoto aplanko čia galima perskaityti: tai nėra jiems saugi vieta. Grąžinkite juos į šifruotą aplanką ir ištrinkite iš čia.",
   "notify.showBoth": "Rodyti abu programoje „Failai“",
   "notify.fullTitle": "„{name}“ pilna",
   "notify.fullBody": {

@@ -24,6 +24,7 @@
   "err.noSession": "Alma inahitaji kipindi chako cha LordOS: iendeshe kwenye terminal ya eneo-kazi lako.",
   "err.busy": "Injini ya AI ina shughuli. Jaribu tena baada ya muda mfupi.",
   "err.timeout": "Modeli imechukua muda mrefu mno kujibu. Jaribu maandishi mafupi zaidi.",
+  "err.language": "Jibu lilikuja kwa lugha nyingine, kwa hiyo limeachwa. Jaribu tena.",
   "err.failed": "Modeli haikuweza kujibu.",
   "err.denied": "Ni mtumiaji wa kipindi hiki pekee anayeweza kutumia Uandishi wake.",
   "status.on": "✨ AI Uandishi: umewashwa",

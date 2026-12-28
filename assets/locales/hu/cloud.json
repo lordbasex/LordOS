@@ -190,6 +190,11 @@
   "notify.signinBody": "A szolgáltató már nem fogadja el a mentett bejelentkezést. Az itt végzett módosítások ezen a számítógépen várnak, amíg be nem jelentkezik. A megőrzött fájlok továbbra is megnyílnak.",
   "notify.conflictTitle": "Egy másik eszközön is módosult",
   "notify.conflictBody": "A(z) {file} itt is módosult: {account}. Az Ön verziója megtartotta a nevét; a másik mellette van „{kept}” néven.",
+  "notify.recoveredTitle": "Helyreállított fájlok",
+  "notify.recoveredBody": "Előfordulhat, hogy néhány módosítás nem jutott el a kiszolgálójára. A LordOS áthelyezte ezeket a fájlokat a saját mappájában lévő „{folder}” mappába: {count} ({size}). Semmi sem lett feltöltve vagy törölve.",
+  "notify.recoveredPart": "Az „incomplete” jelölésűek nem voltak meg teljesen ezen a számítógépen.",
+  "notify.recoveredEmpty": "Az „empty” jelölésűek elvesztették a tartalmukat, amikor a számítógép váratlanul leállt. Nem lettek elküldve: a kiszolgáló megtartja a saját változatát. Ha valamelyiket Ön ürítette ki, tegye meg újra.",
+  "notify.recoveredEncrypted": "A titkosított mappából származó fájlok itt olvashatók: ez nem biztonságos hely számukra. Tegye vissza őket a titkosított mappába, és törölje őket innen.",
   "notify.showBoth": "Mindkettő megjelenítése a Fájlokban",
   "notify.fullTitle": "„{name}” megtelt",
   "notify.fullBody": {

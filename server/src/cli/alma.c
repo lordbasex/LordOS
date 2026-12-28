@@ -275,11 +275,14 @@ static int cmd_write(int verb, const char *target, int argc, char **argv) {
         if (!strcmp(st, "failed")) {
             if (!strcmp(tx, "llm.timeout")) ERR("err.timeout");
             else if (!strcmp(tx, "llm.busy")) ERR("err.busy");
+            else if (!strcmp(tx, "llm.language")) ERR("err.language");
             else ERR("err.failed");
             dbus_msg_free(&m);
             break;
         }
-        if (done || !strcmp(st, "writing")) {
+        /* into a file or another program only a finished answer goes: one in another language than the text is refused
+         * at its end (#677); a terminal shows it as it comes */
+        if (done || (!strcmp(st, "writing") && isatty(1))) {
             size_t k = alma_out_feed(&o, tx, done, out, sizeof out);
             if (k) { fwrite(out, 1, k, stdout); fflush(stdout); wrote = 1; }
         }

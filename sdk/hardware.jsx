@@ -573,14 +573,17 @@ function shotPath() {
 }
 castNames({ app: castAsker, window: windowAppName, shotPath });
 
-// lord-server's list of what Linux apps capture, named as the ScreenCast chooser names an app; with no app, the sound
-// system's own processes (sys "sound") or the program's executable (exe), '' and neither an unknown program
+// lord-server's list of what Linux apps capture, named as the ScreenCast chooser names an app; with no app, LordOS's own
+// listening (sys "lordos": the sound level meter, the sound wave), the sound system's own processes (sys "sound") or the program's executable (exe), '' and neither an unknown program
 const plainText = (s, max) => (typeof s === 'string' && s.length <= max && /^[A-Za-z0-9._+-]*$/.test(s) ? s : '');
 function captureUseList(data) {
   return (Array.isArray(data) ? data : []).filter((u) => u && typeof u.app === 'string')
     .map((u) => {
       const sys = u.app ? '' : plainText(u.sys, 15), exe = u.app || sys ? '' : plainText(u.exe, 31);
-      const name = u.app ? castAsker({ who: u.app }) : sys === 'sound' ? t('shell.capture.who.sound') : exe ? unknownAppName(exe) : '';
+      const name = u.app ? castAsker({ who: u.app })
+        : sys === 'lordos' ? t('monitor.lordos')
+        : sys === 'sound' ? t('shell.capture.who.sound')
+        : exe ? unknownAppName(exe) : '';
       return { app: u.app, sys, exe, name, mic: !!u.mic, camera: !!u.camera, screen: !!u.screen };
     });
 }

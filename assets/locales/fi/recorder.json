@@ -18,5 +18,21 @@
   "exported": "Tallennettu ”{name}”",
   "exportError": "Vienti epäonnistui",
   "renameError": "Uudelleennimeäminen epäonnistui (onko nimi jo käytössä?)",
-  "emptyTitle": "Valitse tai tee äänitys"
+  "emptyTitle": "Valitse tai tee äänitys",
+  "set.title": "Äänityksen asetukset",
+  "set.micHint": "Millä äänitetään",
+  "set.filesHint": "Muoto ja kansio",
+  "set.micText": "Järjestelmän oletus on kohdassa Asetukset → Ääni valittu mikrofoni.",
+  "set.source": "Äänitä laitteella",
+  "set.missing": "”{name}” ei ole yhdistettynä. Siihen asti käytetään järjestelmän oletusta.",
+  "set.inUse": "Käytössä nyt",
+  "set.noMic": "Mikrofonia ei ole yhdistetty",
+  "set.next": "Valitsemasi mikrofoni otetaan käyttöön seuraavasta äänityksestä alkaen.",
+  "set.format": "Vientimuoto",
+  "set.where": "Äänitysten sijainti",
+  "set.open": "Avaa kansio",
+  "set.systemNone": "Järjestelmän oletus",
+  "set.system": "Järjestelmän oletus (nyt: {name})",
+  "set.noise": "{name}. Poistaa ympäristösi melun, jotta vain äänesi kuuluu.",
+  "using": "Mikrofoni: {name}"
 }

@@ -18,5 +18,21 @@
   "exported": "“{name}” disimpan",
   "exportError": "Tidak dapat mengeksport",
   "renameError": "Tidak dapat menamakan semula (adakah nama itu sudah wujud?)",
-  "emptyTitle": "Pilih atau buat rakaman"
+  "emptyTitle": "Pilih atau buat rakaman",
+  "set.title": "Tetapan Perakam Suara",
+  "set.micHint": "Alat untuk merakam",
+  "set.filesHint": "Format dan folder",
+  "set.micText": "Lalai sistem ialah mikrofon yang dipilih dalam Tetapan → Bunyi.",
+  "set.source": "Rakam dengan",
+  "set.missing": "“{name}” tidak bersambung. Sehingga ia kembali, lalai sistem digunakan.",
+  "set.inUse": "Sedang digunakan",
+  "set.noMic": "Tiada mikrofon bersambung",
+  "set.next": "Mikrofon pilihan anda digunakan mulai rakaman seterusnya.",
+  "set.format": "Format eksport",
+  "set.where": "Tempat rakaman disimpan",
+  "set.open": "Buka folder",
+  "set.systemNone": "Lalai sistem",
+  "set.system": "Lalai sistem (sekarang: {name})",
+  "set.noise": "{name}. Membuang bunyi bising di sekeliling anda supaya hanya suara anda yang didengar.",
+  "using": "Mikrofon: {name}"
 }

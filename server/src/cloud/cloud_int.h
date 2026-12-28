@@ -37,6 +37,7 @@ typedef struct {
     Params p;                       /* non-secret options (what ~/.config/lordos/cloud/rclone.conf has) */
     /* this run of rclone */
     int configured, mounted, held;  /* held: Pause is holding its uploads back */
+    int cache_open, cache_lazy;     /* this rclone used its cache (cloud/vfsrescue.h); its folder was let go with a file open */
     int locked;                     /* 1 keyring locked, 2 no keyring */
     int sec_obscured;               /* this add's secrets are rclone's obscured form already (an imported kit, #265) */
     int fresh_tried;

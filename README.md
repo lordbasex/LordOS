@@ -36,14 +36,15 @@ been reported on (40 so far: 24 with Intel graphics, 5 with AMD, 7 with NVIDIA) 
 | **[A desktop of its own](https://lordos.org/features/own-desktop/)** | Its own display server and Wayland compositor in C and its own interface engine, on a solid Debian base. Smooth on 64-bit PCs (amd64; [what it has been run on](docs/HARDWARE-REPORT.md)), and light enough for the Raspberry Pi 5 (arm64). |
 | **[Private by design](https://lordos.org/features/private-by-design/)** | Installable LordOS apps run isolated and ask before using your camera, microphone, files or network. You decide. |
 | **[A firewall you can see](https://lordos.org/features/visible-firewall/)** | Watch every connection on a live world map, then allow or block it per app, by domain, address or network, and restrict camera, microphone, files and more. Subscribe to public blocklists of ads, trackers and malware, or deny everything a rule doesn't allow. |
-| **[Passwords built in](https://lordos.org/features/passwords/)** | A vault for passwords, 2FA codes and cards that unlocks with a password or a USB key. |
+| **[Passwords built in](https://lordos.org/features/passwords/)** | A vault for passwords, 2FA codes and cards that unlocks with a password or a USB key. Keep it in a standard `.kdbx` file, in the folder you choose, if you want other password managers to open it. |
+| **[Safes](https://lordos.org/features/files/)** | An encrypted file that opens as a disk in Files, for what nobody else should read. It closes when you sign out, and any Linux with `cryptsetup` opens it too. |
 | **[Mail, Calendar, Contacts](https://lordos.org/features/mail-calendar/)** | Native apps for your accounts, with remote images blocked until you say so. |
 | **[LordOS Web Runtime](https://lordos.org/features/web-apps/)** | Web apps installed as LordOS apps, with their own window, Dock icon and unread count. Each app and each profile runs in its own sandboxed process, and the Store offers a catalog of 37. |
 | **[Your Linux apps too](https://lordos.org/features/linux-apps/)** | Chromium, Firefox and GTK apps fit right in, with the same window frame and dark mode. |
 | **AI apps in the Store** | A curated catalog: Claude Code, Claude Desktop, Visual Studio Code, Cursor, Codex CLI, goose, opencode, and llama.cpp and whisper.cpp to run models on your own computer, each from a pinned, verified source. The Store downloads over HTTPS. |
 | **System Information** | Every piece of hardware and what LordOS makes of it, a report you can read before you copy it, and checks that try LordOS's security claims on your own computer. A Performance tab runs LordBench: quick and full tests shown against reference machines, never as one score. Community hardware reports: share yours on GitHub with your own account (LordOS sends nothing); the Compatibility panel shows the accepted ones, and [`docs/HARDWARE-REPORT.md`](docs/HARDWARE-REPORT.md) compares every machine reported so far (40). |
 | **Cleaner** | See what uses the disk and remove what can safely go. A scan only reads, and nothing changes until you review and confirm a plan. |
-| **Remote Desk** | One app for RDP and VNC, drawn by LordOS itself, with no client window or toolkit. Files connects to servers too: SMB, NFS, SFTP, FTP and WebDAV open as folders. |
+| **Remote Desk** | One app for RDP and VNC, drawn by LordOS itself, with no client window or toolkit. Files connects to servers too: SMB, NFS, SFTP, FTP and WebDAV open as folders. And other computers of your network can open the folders you choose to share, off until you turn it on. |
 | **Moving wallpapers** | Short loops behind the desktop and the login screen, for a compatible GPU with hardware decoding, with no software mode. They pause when nobody sees them. |
 | **Disk Formats** | One Store item opens NTFS, exFAT, FAT, HFS+ and APFS volumes on the desktop, with every driver's license and source shown first. HFS+ and APFS are read-only. |
 
@@ -57,8 +58,8 @@ started ([`results/0.8.5-beta/vmware-fusion`](results/0.8.5-beta/vmware-fusion))
 
 ## Get LordOS
 
-The latest release is **[0.8.10.4-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.4-beta)**
-(2026-12-24), an update of fixes with no new images: installed systems get it through Store → Updates and `apt`. To install
+The latest release is **[0.8.10.5-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.5-beta)**
+(2026-12-28), with safes, shared folders and a vault that is a standard file, many fixes, and no new images: installed systems get it through Store → Updates and `apt`. To install
 LordOS, use the images below and then update from the Store: the amd64 ones are
 [0.8.10.3-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.3-beta)'s and the arm64 ones
 [0.8.10.1-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta)'s (arm64 has nothing newer yet).
@@ -77,8 +78,8 @@ and on [lordos.org](https://lordos.org/#download). Before you download, see
 - **Android apps (beta), on x86-64 PCs with LordOS 0.8.10.3 or later:** Settings → Android → *Turn on Android apps*, then
   install them from the Store. They come as two packages of their own, about 0.6 GB to download and 2.6 GB installed, with
   no new LordOS version; if Settings still says "Soon", press Check for updates in Store → Updates. Not for arm64 or the
-  Raspberry Pi. Android draws with the processor, not the graphics card, so games and heavy 3D aren't for it; apps built only
-  for ARM don't install; and it has been tested on virtual machines only so far
+  Raspberry Pi. Drawing with the graphics card is still in development, so games and heavy 3D aren't for it; apps built only
+  for ARM don't install; and almost all its tests were on virtual machines
   ([`docs/ANDROID-IMAGE-PACKAGE.md`](docs/ANDROID-IMAGE-PACKAGE.md)).
 - **Already on Debian 13?** Install LordOS on top of your current system with one command:
 

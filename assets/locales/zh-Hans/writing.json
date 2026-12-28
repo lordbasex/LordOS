@@ -11,6 +11,7 @@
   "panel.waiting": "Alma 正在写…",
   "panel.timeout": "Alma 回答超时。请尝试选择更短的内容。",
   "panel.failed": "Alma 无法回答。你的文本没有改动。",
+  "panel.language": "回答用了另一种语言，因此已丢弃。请重试。",
   "panel.copied": "已复制。",
   "panel.changed": "选择之后文本已有变化。请改为复制结果。",
   "panel.local": "在本机运行 · 不会联网发送任何内容",

@@ -18,5 +18,21 @@
   "exported": "“{name}” kaydedildi",
   "exportError": "Dışa aktarılamadı",
   "renameError": "Yeniden adlandırılamadı (bu ad zaten var mı?)",
-  "emptyTitle": "Bir kayıt seçin veya yeni kayıt yapın"
+  "emptyTitle": "Bir kayıt seçin veya yeni kayıt yapın",
+  "set.title": "Ses Kaydedici Ayarları",
+  "set.micHint": "Neyle kaydettiği",
+  "set.filesHint": "Biçim ve klasör",
+  "set.micText": "Sistem varsayılanı, Ayarlar → Ses bölümünde seçilen mikrofondur.",
+  "set.source": "Şununla kaydet",
+  "set.missing": "“{name}” bağlı değil. Geri gelene kadar sistem varsayılanı kullanılır.",
+  "set.inUse": "Şu anda kullanılan",
+  "set.noMic": "Bağlı mikrofon yok",
+  "set.next": "Seçtiğiniz mikrofon bir sonraki kayıttan itibaren kullanılır.",
+  "set.format": "Dışa aktarma biçimi",
+  "set.where": "Kayıtların tutulduğu yer",
+  "set.open": "Klasörü aç",
+  "set.systemNone": "Sistem varsayılanı",
+  "set.system": "Sistem varsayılanı (şu an: {name})",
+  "set.noise": "{name}. Yalnızca sesinizin duyulması için çevrenizdeki gürültüyü kaldırır.",
+  "using": "Mikrofon: {name}"
 }

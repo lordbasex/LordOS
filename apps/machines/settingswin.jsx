@@ -5,7 +5,7 @@
 // https address with its SHA-256), Network (the card bridged machines join), Graphics cards (what Settings → Graphics
 // cards set up) and Keyboard and mouse. docs/VIRTUALIZATION.md "Profiles and your own systems".
 import { View, Text, TextInput, TextArea, Toggle, Segmented, Slider, ScrollView, FilePicker, ConfirmDialog, useAppWindow, useSettings, useStore, settings, fs, wm,
-  perms, useNarrow, t as tr } from '@lordos/sdk';
+  perms, SettingsWindow, SettingsHead as Head, SettingsRow as Row, t as tr } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import CATALOG from '../../assets/machines/systems.json';
 import { systemsFor, unattendedOf } from './catalog.js';
@@ -27,32 +27,6 @@ const nowIso = () => new Date().toISOString();
 // a fingerprint as projects print it: groups of four
 const fprText = (f) => String(f || '').replace(/(.{4})(?=.)/g, '$1 ');
 
-// a row of a card: label at the start, value at the end, an optional note and control under them
-function Row({ label, value, children, note, last }) {
-  const p = usePal();
-  return (
-    <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 8, borderBottomWidth: last ? 0 : 1, borderColor: p.line }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Text style={{ flex: 1, fontSize: 14, color: p.text, textAlign: 'start' }}>{label}</Text>
-        {value != null ? <Text style={{ fontSize: 14, fontWeight: 600, color: p.text, textAlign: 'end' }}>{value}</Text> : null}
-      </View>
-      {children}
-      {note ? <Text style={{ fontSize: 12, lineHeight: 1.4, color: p.dim, textAlign: 'start' }}>{note}</Text> : null}
-    </View>
-  );
-}
-function Head({ title, text, children }) {
-  const p = usePal();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 22, fontWeight: 700, color: p.text, textAlign: 'start' }}>{title}</Text>
-        {text ? <Text style={{ marginTop: 6, fontSize: 13, lineHeight: 1.4, color: p.dim, textAlign: 'start' }}>{text}</Text> : null}
-      </View>
-      {children}
-    </View>
-  );
-}
 const yesNo = (v) => tr(v ? 'machines.set.yes' : 'machines.set.no');
 // a profile's name and its tile's second line
 const profileHint = (pr, def) => (pr.id === def ? tr('machines.set.prof.default') : pr.builtin ? tr(`machines.set.prof.hint.${pr.id}`) : pr.description || pr.author || tr('machines.set.prof.yours'));
@@ -69,26 +43,12 @@ export function MachinesSettings({ section }) {
   useEffect(() => { wm.setTitle(winId, tr('machines.set.title')); }, []);
   const [host] = useState(hostOf0);
   const [gpus] = useState(readGpus);
-  const narrow = useNarrow(760);
   const g = gvtGpu(gpus);
   const hint = (k) => (k === 'gpus' ? (g ? tr('machines.set.nav.gpusFor', { name: g.name || tr('machines.set.gpus.intel') }) : tr('machines.set.nav.gpusNone')) : tr(`machines.set.nav.${k}Hint`));
   if (!host) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bg }}><Text style={{ color: p.dim }}>{tr('machines.noBackend')}</Text></View>;
   const pane = sec === 'general' ? <General host={host} /> : sec === 'profiles' ? <Profiles host={host} gpus={gpus} /> : sec === 'systems' ? <Systems host={host} />
     : sec === 'network' ? <Network host={host} /> : sec === 'gpus' ? <Gpus gpus={gpus} /> : <Input />;
-  return (
-    <View style={{ flex: 1, flexDirection: narrow ? 'column' : 'row', backgroundColor: p.bg }}>
-      <View style={{ width: narrow ? undefined : 250, flexDirection: narrow ? 'row' : 'column', flexWrap: narrow ? 'wrap' : 'nowrap', paddingHorizontal: 10, paddingVertical: narrow ? 8 : 16, gap: 2,
-        backgroundColor: p.dark ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0.025)', borderEndWidth: narrow ? 0 : 1, borderBottomWidth: narrow ? 1 : 0, borderColor: p.line }}>
-        {SECTIONS.map((k) => (
-          <View key={k} onClick={() => setSec(k)} style={{ paddingHorizontal: 12, paddingVertical: narrow ? 6 : 10, borderRadius: 10, backgroundColor: sec === k ? p.accent : 'transparent' }}>
-            <Text style={{ fontSize: 14, fontWeight: 600, color: sec === k ? '#fff' : p.text, textAlign: 'start' }}>{tr(`machines.set.nav.${k}`)}</Text>
-            {narrow ? null : <Text style={{ fontSize: 12, color: sec === k ? 'rgba(255,255,255,0.85)' : p.dim, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden' }}>{hint(k)}</Text>}
-          </View>
-        ))}
-      </View>
-      <ScrollView style={{ flex: 1, minWidth: 0 }} contentStyle={{ paddingHorizontal: narrow ? 16 : 32, paddingVertical: 24, gap: 18 }} resetKey={sec}>{pane}</ScrollView>
-    </View>
-  );
+  return <SettingsWindow sections={SECTIONS.map((k) => ({ id: k, title: tr(`machines.set.nav.${k}`), hint: hint(k) }))} value={sec} onChange={setSec}>{pane}</SettingsWindow>;
 }
 
 // ---- General ----

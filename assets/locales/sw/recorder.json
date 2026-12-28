@@ -18,5 +18,21 @@
   "exported": "Imehifadhiwa “{name}”",
   "exportError": "Imeshindwa kuhamisha",
   "renameError": "Imeshindwa kubadilisha jina (je, jina hilo tayari lipo?)",
-  "emptyTitle": "Chagua au tengeneza rekodi"
+  "emptyTitle": "Chagua au tengeneza rekodi",
+  "set.title": "Mipangilio ya Kinasa Sauti",
+  "set.micHint": "Kinachotumika kurekodi",
+  "set.filesHint": "Umbizo na folda",
+  "set.micText": "Chaguo-msingi la mfumo ni maikrofoni iliyochaguliwa katika Mipangilio → Sauti.",
+  "set.source": "Rekodi kwa",
+  "set.missing": "“{name}” haijaunganishwa. Hadi irudi, chaguo-msingi la mfumo linatumika.",
+  "set.inUse": "Inatumika sasa",
+  "set.noMic": "Hakuna maikrofoni iliyounganishwa",
+  "set.next": "Uliyochagua itatumika kuanzia rekodi inayofuata.",
+  "set.format": "Umbizo la kuhamisha",
+  "set.where": "Mahali rekodi zinapohifadhiwa",
+  "set.open": "Fungua folda",
+  "set.systemNone": "Chaguo-msingi la mfumo",
+  "set.system": "Chaguo-msingi la mfumo (sasa: {name})",
+  "set.noise": "{name}. Huondoa kelele inayokuzunguka ili sauti yako tu isikike.",
+  "using": "Maikrofoni: {name}"
 }

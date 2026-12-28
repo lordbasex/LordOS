@@ -190,6 +190,11 @@
   "notify.signinBody": "Sağlayıcı kayıtlı oturumu kabul etmeyi bıraktı. Burada yapılan değişiklikler siz oturum açana kadar bu bilgisayarda bekler. Sakladığınız dosyalar yine açılır.",
   "notify.conflictTitle": "Başka bir cihazda da değiştirildi",
   "notify.conflictBody": "{file}, {account} içinde de değişti. Sizin sürümünüz adını korudu; diğeri yanında “{kept}” olarak duruyor.",
+  "notify.recoveredTitle": "Dosyalar kurtarıldı",
+  "notify.recoveredBody": "Bazı değişiklikler sunucusuna ulaşmamış olabilir. LordOS bu dosyaları ev klasörünüzdeki “{folder}” klasörüne taşıdı: {count} ({size}). Hiçbir şey yüklenmedi veya silinmedi.",
+  "notify.recoveredPart": "“incomplete” işaretli olanların tamamı bu bilgisayarda değildi.",
+  "notify.recoveredEmpty": "“empty” işaretli olanlar, bilgisayar aniden kapanınca içeriğini kaybetti. Gönderilmediler: sunucu kendi sürümünü koruyor. Birini siz boşalttıysanız yeniden yapın.",
+  "notify.recoveredEncrypted": "Şifreli bir klasörün dosyaları burada okunabilir: burası onlar için güvenli bir yer değil. Onları şifreli klasöre geri koyun ve buradan silin.",
   "notify.showBoth": "İkisini de Dosyalar’da Göster",
   "notify.fullTitle": "“{name}” dolu",
   "notify.fullBody": {

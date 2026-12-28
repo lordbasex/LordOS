@@ -293,6 +293,7 @@
   "updates.hwdata.name": "Sınaqdan keçirilmiş aparat siyahısı",
   "updates.hwdata.summary": "LordOS ilə sınaqdan keçirilmiş aparatın yenilənmiş siyahısı ({date})",
   "updates.none": "Hər şey aktualdır.",
+  "updates.held": "Sonrakı yeniləməni gözləyir: {names}. {reason}.",
   "updates.title": "Yeniləmələr",
   "upgrade": "Yenilə",
   "version": "Versiya {version}",

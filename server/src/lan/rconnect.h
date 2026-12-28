@@ -8,7 +8,7 @@
 
 /* kind: sftp ftp ftps webdav davs, a folder under ~/.local/share/lordos/remote. 1 started, 0 busy or refused. */
 int   rconnect_start(const char *kind, const char *host, int port, const char *user, const char *domain, const char *password, const char *path);
-/* {"state":"idle|running|confirm|changed|done|failed|refused|missing","package":"…","path":"…","print":"…"} (malloc) */
+/* {"state":"idle|running|confirm|changed|done|failed|refused|missing|recover","package":"…","path":"…","print":"…"} (malloc) */
 char *rconnect_poll(void);
 void  rconnect_trust(const char *print, int yes);   /* the answer to "confirm", for the fingerprint that was shown */
 int   rconnect_unmount(const char *path);   /* 0 ok, a folder under that root only */

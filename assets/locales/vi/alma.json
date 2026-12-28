@@ -24,6 +24,7 @@
   "err.noSession": "Alma cần phiên LordOS của bạn: hãy chạy nó trong một terminal trên màn hình nền của bạn.",
   "err.busy": "Công cụ AI đang bận. Hãy thử lại sau giây lát.",
   "err.timeout": "Mô hình mất quá lâu để trả lời. Hãy thử văn bản ngắn hơn.",
+  "err.language": "Câu trả lời ở một ngôn ngữ khác nên đã bị bỏ. Hãy thử lại.",
   "err.failed": "Mô hình không thể trả lời.",
   "err.denied": "Chỉ người dùng của phiên này mới dùng được tính năng Viết của nó.",
   "status.on": "✨ AI Viết: bật",
