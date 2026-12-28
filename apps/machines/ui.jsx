@@ -1,6 +1,6 @@
 // Pieces the Machines windows share: the state dot, the system marks, the three lights, bars, a context menu and the
 // surfaces of the Control Center (docs/VIRTUALIZATION.md, "The app"; the approved mocks, Main and Toolbar).
-import { View, Text, Image, Overlay, ScrollView, screen, addListener, errorText, admin, useSettings, useStore, createStore, fs, useAppWindow, LordOSLogo, rowFinal, useWindowPalette, PillButton as Btn, t as tr } from '@lordos/sdk';
+import { View, Text, Image, Overlay, ScrollView, screen, addListener, errorText, admin, useSettings, useStore, createStore, fs, useAppWindow, LordOSLogo, rowFinal, useWindowPalette, glyphHex, PillButton as Btn, t as tr } from '@lordos/sdk';
 import { logoFor } from './logos.js';
 import { storeRev } from './store.js';
 import { readMeta, writeMeta } from './meta.js';
@@ -43,17 +43,7 @@ export const bytes = (b) => (b == null || !Number.isFinite(+b) ? '—' : b >= 1e
 export const gib = (b) => `${Math.round((b / 1073741824) * 10) / 10}`;
 
 // surfaces: dark like the mocks, light from the theme
-// a color as rrggbb for a tinted glyph ('#rgb', '#rrggbb[aa]', 'rgb(…)'); white when it isn't one
-export function hexOf(c) {
-  const s = String(c || '').trim().toLowerCase();
-  let m = /^#([0-9a-f]{3})$/.exec(s);
-  if (m) return m[1].split('').map((d) => d + d).join('');
-  m = /^#([0-9a-f]{6})/.exec(s);
-  if (m) return m[1];
-  m = /^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)/.exec(s);
-  if (m) return m.slice(1, 4).map((v) => Math.max(0, Math.min(255, Math.round(+v))).toString(16).padStart(2, '0')).join('');
-  return 'ffffff';
-}
+export const hexOf = glyphHex;
 
 export function usePal() {
   const w = useWindowPalette();                  // the surfaces every settings window of LordOS's apps shares (sdk/settingswindow.jsx)
