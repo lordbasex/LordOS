@@ -84,6 +84,9 @@ struct BkRun {
     int nincl;
     const char *const *skips;           /* more real paths never entered, besides skip_real */
     int nskips;
+    const char *const *keep;            /* as bk_thin's: for the backups deleted to make room */
+    int nkeep;
+    int thin_later;                     /* the old backups aren't thinned out at the end: bk_thin is the caller's to call */
     /* output */
     uint64_t total_files, total_bytes;  /* from the initial count */
     uint64_t files, bytes;              /* processed */
@@ -98,6 +101,17 @@ struct BkRun {
     char id[BK_ID_LEN];                 /* snapshot created */
     char error[256];
 };
+
+/* Our own folders on a destination, <dest>/LordOS-Backups/<machine>, by descriptor: one that is a link leads to whatever it says (the
+ * home itself, somebody else's files), and is refused, never followed: -1 with errno ELOOP (backup.folderIsLink). make: the two
+ * are made when they aren't there, never what is above. at: a path of that descriptor (/proc/self/fd/N), for as long as it is open:
+ * the functions below take it as `machine` too, and then a name that is changed meanwhile leads nowhere else. Given another
+ * path, each of them opens it like this by itself. Files in it are opened without following links as well */
+#define BK_AT 32
+int  bk_open(const char *machine, int make, char at[BK_AT]);
+/* Only one LordOS at a time writes there: an advisory lock (flock) on that descriptor, which goes when it is closed or its process
+ * ends, however it ends. 0; -1: another one has it. Where the file system has no locks: 0, as it always was */
+int  bk_lock(int fd);
 
 /* 0: done; 1: interrupted (.inprogress left to resume); -1: error (r->error). */
 int  bk_snapshot(BkRun *r, time_t now);
@@ -114,7 +128,14 @@ void bk_id_make(time_t t, char out[BK_ID_LEN]);
 void bk_retention(const time_t *t, int n, time_t now, long tz_off, int *keep);
 /* Applies retention and, if space is short (need bytes), deletes the oldest (never the newest). */
 int  bk_prune(const char *machine, time_t now, uint64_t need);
+/* The same, but for the last one that has each of those rels as a file or a folder of its own: it stays, whatever its age and
+ * however little room there is (a source that is a link now: nothing newer has what was in it) */
+int  bk_thin(const char *machine, time_t now, uint64_t need, const char *const *keep, int nkeep);
+/* What rel is in the newest backup that has it: 1 a folder or a file, 2 a link, 0 in none. No link is followed */
+int  bk_last_as(const char *machine, const char *rel);
 int  bk_delete(const char *machine, const char *id);
+/* Deletes what interrupted runs left (never a backup): before the folder is encrypted. 0; -1: something of it is still there */
+int  bk_drop_partial(const char *machine);
 
 #define BK_NAMED 16                     /* files named in a restore's answer */
 /* Restores rel ("" = everything) from a snapshot into base/rel (base: normally home).

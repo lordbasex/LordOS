@@ -348,6 +348,8 @@ static void test_deep(void) {
     }
     snprintf(p, sizeof p, "%s/leaf.txt", deep_rel);
     put(p, "leaf\n");
+    snprintf(deep_machine, sizeof deep_machine, "%s/deepdest", T);
+    mkdir(deep_machine, 0700);
     snprintf(deep_machine, sizeof deep_machine, "%s/deepdest/host-user", T);
     memset(&deep_run, 0, sizeof deep_run);
     deep_run.home = H; deep_run.machine = deep_machine; deep_run.min_free = 1;

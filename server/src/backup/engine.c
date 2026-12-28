@@ -81,17 +81,49 @@ int bk_dest_shared(const char *dest_real) {
     return snprintf(p, sizeof p, "%s/" BK_DIRNAME, dest_real) >= (int)sizeof p || sh_tree_served(p, 1);
 }
 
-static int mkdir_p(const char *path, mode_t mode) {
+/* ---- our own folders on a destination ---- */
+
+#define FD_PATH "/proc/self/fd/"
+int bk_open(const char *machine, int make, char at[BK_AT]) {
     char p[PATH_MAX];
-    if (pathf(p, sizeof p, "%s", path)) return -1;
-    for (char *s = p + 1; *s; s++) {
-        if (*s != '/') continue;
-        *s = 0;
-        if (mkdir(p, mode) && errno != EEXIST) return -1;
-        *s = '/';
+    int fd = -1, e;
+    at[0] = 0;
+    if (!strncmp(machine, FD_PATH, sizeof FD_PATH - 1)) fd = fcntl(atoi(machine + sizeof FD_PATH - 1), F_DUPFD_CLOEXEC, 3);
+    else {
+        /* above LordOS-Backups (or above the folder, when it isn't in one) is the place the person chose */
+        char *names[2] = { NULL, NULL };
+        int n = 0;
+        if (pathf(p, sizeof p, "%s", machine)) { errno = ENAMETOOLONG; return -1; }
+        for (char *s; n < 2 && (s = strrchr(p, '/')) && s != p; n++) {
+            if (n && strcmp(s + 1, BK_DIRNAME)) break;
+            *s = 0;
+            names[n] = s + 1;
+        }
+        fd = n ? open(p, O_RDONLY | O_DIRECTORY | O_CLOEXEC) : -1;
+        while (fd >= 0 && n--) {
+            int d = openat(fd, names[n], O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+            if (d < 0 && errno == ENOENT && make && (!mkdirat(fd, names[n], 0700) || errno == EEXIST))
+                d = openat(fd, names[n], O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+            e = errno;
+            struct stat st;
+            if (d < 0 && !fstatat(fd, names[n], &st, AT_SYMLINK_NOFOLLOW) && S_ISLNK(st.st_mode)) e = ELOOP;
+            close(fd);
+            fd = d;
+            errno = e;
+        }
     }
-    return mkdir(p, mode) && errno != EEXIST ? -1 : 0;
+    if (fd >= 0) snprintf(at, BK_AT, FD_PATH "%d", fd);
+    return fd;
 }
+
+int bk_lock(int fd) {
+    int r;
+    while ((r = flock(fd, LOCK_EX | LOCK_NB)) && errno == EINTR) {}
+    return r && errno == EWOULDBLOCK ? -1 : 0;
+}
+
+/* a folder of a snapshot, or what is left of one: a link in its place is nobody's backup */
+static int real_dir(const char *p) { struct stat st; return !lstat(p, &st) && S_ISDIR(st.st_mode); }
 
 static int rm_cb(const char *p, const struct stat *st, int flag, struct FTW *f) {
     (void)st; (void)f;
@@ -110,6 +142,7 @@ static int rm_tree(const char *p) {
 
 static void rm_cb_chmod_dirs(const char *p) {
     /* before deleting: folders stored with mode 0500 do not let their contents be removed */
+    if (!real_dir(p)) return;
     DIR *d = opendir(p);
     if (!d) { chmod(p, 0700); d = opendir(p); if (!d) return; }
     chmod(p, 0700);
@@ -139,7 +172,14 @@ int bk_id_valid(const char *id) {
     for (size_t i = 0; pat[i]; i++) {
         if (pat[i] == 'd' ? (id[i] < '0' || id[i] > '9') : id[i] != pat[i]) return 0;
     }
-    return 1;
+    /* a day and a time that there are, in any time zone. Nothing of ours has another name: a folder 9999-12-31-235959 isn't a backup,
+     * and it would be the newest one for ever */
+    struct tm tm = { 0 }, was;
+    if (sscanf(id, "%4d-%2d-%2d-%2d%2d%2d", &tm.tm_year, &tm.tm_mon, &tm.tm_mday, &tm.tm_hour, &tm.tm_min, &tm.tm_sec) != 6 || tm.tm_year < 1970 || tm.tm_year > 3000) return 0;
+    tm.tm_year -= 1900;
+    tm.tm_mon -= 1;
+    was = tm;
+    return timegm(&tm) >= 0 && tm.tm_mon == was.tm_mon && tm.tm_mday == was.tm_mday && tm.tm_hour == was.tm_hour && tm.tm_min == was.tm_min && tm.tm_sec == was.tm_sec;
 }
 
 time_t bk_id_time(const char *id) {
@@ -159,21 +199,41 @@ void bk_id_make(time_t t, char out[BK_ID_LEN]) {
              (unsigned)tm.tm_mday % 100u, (unsigned)tm.tm_hour % 100u, (unsigned)tm.tm_min % 100u, (unsigned)tm.tm_sec % 100u);
 }
 
+/* The name of a backup made right after that one, however far off a wrong clock put it. -1: there is none.
+ * (More than one second only when the clock goes back an hour: those names were already) */
+static int id_after(const char *last, char out[BK_ID_LEN]) {
+    time_t t = bk_id_time(last);
+    for (int i = 0; i < 4 * 3600; i++) {
+        bk_id_make(++t, out);
+        if (strcmp(out, last) > 0) return bk_id_valid(out) ? 0 : -1;
+    }
+    return -1;
+}
+/* the backups of a list that others can come after: one without a next name isn't the newest, nor is it deleted */
+static int with_next(char (*ids)[BK_ID_LEN], int n) {
+    char next[BK_ID_LEN];
+    for (int all = n; n > 0 && (id_after(ids[n - 1], next) || (n < all && !strcmp(next, ids[n]))); n--) {}
+    return n;
+}
+
 static int cmp_id(const void *a, const void *b) { return strcmp(a, b); }
 
 int bk_list(const char *machine, char (*ids)[BK_ID_LEN], int max) {
-    DIR *d = opendir(machine);
-    if (!d) return 0;
+    char at[BK_AT];
+    int fd = bk_open(machine, 0, at);
+    DIR *d = fd >= 0 ? opendir(at) : NULL;
+    if (!d) { if (fd >= 0) close(fd); return 0; }
     int n = 0;
     struct dirent *e;
     while ((e = readdir(d)) && n < max) {
         if (!bk_id_valid(e->d_name)) continue;
         char p[PATH_MAX];
         struct stat st;
-        if (pathf(p, sizeof p, "%s/%s", machine, e->d_name) || lstat(p, &st) || !S_ISDIR(st.st_mode)) continue;
+        if (pathf(p, sizeof p, "%s/%s", at, e->d_name) || lstat(p, &st) || !S_ISDIR(st.st_mode)) continue;
         memcpy(ids[n++], e->d_name, BK_ID_LEN);
     }
     closedir(d);
+    close(fd);
     qsort(ids, (size_t)n, BK_ID_LEN, cmp_id);
     return n;
 }
@@ -226,32 +286,41 @@ static uint64_t free_bytes(const char *p) {
 
 int bk_delete(const char *machine, const char *id) {
     if (!bk_id_valid(id)) return -1;
-    char p[PATH_MAX];
-    if (pathf(p, sizeof p, "%s/%s", machine, id)) return -1;
+    char p[PATH_MAX], at[BK_AT];
+    int fd = bk_open(machine, 0, at), r = -1;
+    if (fd < 0) return -1;
     /* first out of the list (rename is atomic), then deleted at leisure */
     char gone[PATH_MAX];
-    if (pathf(gone, sizeof gone, "%s/.deleting-%s", machine, id) || rename(p, gone)) return -1;
-    return rm_tree_force(gone);
+    if (!pathf(p, sizeof p, "%s/%s", at, id) && !pathf(gone, sizeof gone, "%s/.deleting-%s", at, id) && !rename(p, gone)) r = rm_tree_force(gone);
+    close(fd);
+    return r;
 }
 
 /* on the heap: several runs go at once, each with its own (docs/BACKUP-JOBS.md 16.5) */
 typedef struct { char ids[BK_MAX_SNAPS][BK_ID_LEN]; time_t t[BK_MAX_SNAPS]; int keep[BK_MAX_SNAPS]; } Prune;
-static int prune(const char *machine, time_t now, uint64_t need, Prune *v);
-int bk_prune(const char *machine, time_t now, uint64_t need) {
-    Prune *v = malloc(sizeof *v);
-    int gone = v ? prune(machine, now, need, v) : 0;        /* without memory nothing is deleted */
+static int prune(const char *machine, time_t now, uint64_t need, const char *const *stay, int nstay, Prune *v);
+int bk_prune(const char *machine, time_t now, uint64_t need) { return bk_thin(machine, now, need, NULL, 0); }
+int bk_thin(const char *machine, time_t now, uint64_t need, const char *const *stay, int nstay) {
+    char at[BK_AT];
+    int fd = bk_open(machine, 0, at);
+    Prune *v = fd >= 0 ? malloc(sizeof *v) : NULL;
+    int gone = v ? prune(at, now, need, stay, nstay, v) : 0;             /* without memory nothing is deleted */
     free(v);
+    if (fd >= 0) close(fd);
     return gone;
 }
-static int prune(const char *machine, time_t now, uint64_t need, Prune *v) {
+static int kind_in(const char *machine, const char *id, const char *rel);
+static int prune(const char *machine, time_t now, uint64_t need, const char *const *stay, int nstay, Prune *v) {
     char (*ids)[BK_ID_LEN] = v->ids;
     time_t *t = v->t;
     int *keep = v->keep;
-    int n = bk_list(machine, ids, BK_MAX_SNAPS), gone = 0;
+    int n = with_next(ids, bk_list(machine, ids, BK_MAX_SNAPS)), gone = 0;
     for (int i = 0; i < n; i++) t[i] = bk_id_time(ids[i]);
     struct tm tm;
     localtime_r(&now, &tm);
     bk_retention(t, n, now, tm.tm_gmtoff, keep);
+    for (int k = 0; k < nstay; k++)
+        for (int i = n - 1; i >= 0; i--) if (kind_in(machine, ids[i], stay[k]) == 1) { keep[i] = 2; break; }
     for (int i = 0; i < n; i++) if (!keep[i] && !bk_delete(machine, ids[i])) { gone++; ids[i][0] = 0; }
     /* leftovers of interrupted deletions */
     DIR *d = opendir(machine);
@@ -267,7 +336,7 @@ static int prune(const char *machine, time_t now, uint64_t need, Prune *v) {
         int left = 0;
         for (int i = 0; i < n; i++) if (ids[i][0]) left++;
         for (int i = 0; i < n && left > 1 && free_bytes(machine) < need; i++) {
-            if (!ids[i][0]) continue;
+            if (!ids[i][0] || i == n - 1 || keep[i] == 2) continue;
             if (!bk_delete(machine, ids[i])) { gone++; left--; ids[i][0] = 0; }
         }
     }
@@ -283,6 +352,8 @@ typedef struct { dev_t dev; ino_t ino; } Skip;
 
 typedef struct {
     BkRun *r;
+    int mfd;
+    char at[BK_AT];                             /* the machine folder (bk_open) */
     char src[PATH_MAX], dst[PATH_MAX];          /* roots */
     char link1[PATH_MAX], link2[PATH_MAX];      /* link sources: interrupted run, previous snapshot */
     dev_t home_dev;
@@ -521,6 +592,37 @@ static int snap_parent(const char *base, const char *rel, const char **name) {
     *name = slash ? slash + 1 : rel;
     if (pathf(dir, sizeof dir, "%.*s", (int)(slash ? slash - rel : 0), rel)) return -1;
     return snap_dir(base, dir);
+}
+/* What rel is in that backup: 1 a folder or a file, 2 a link, 0 it isn't there */
+static int kind_in(const char *machine, const char *id, const char *rel) {
+    char base[PATH_MAX];
+    const char *name;
+    struct stat st;
+    if (pathf(base, sizeof base, "%s/%s", machine, id)) return 0;
+    if (!rel[0]) return real_dir(base);
+    int d = snap_parent(base, rel, &name), r = d < 0 || fstatat(d, name, &st, AT_SYMLINK_NOFOLLOW) ? 0 : S_ISLNK(st.st_mode) ? 2 : 1;
+    if (d >= 0) close(d);
+    return r;
+}
+int bk_last_as(const char *machine, const char *rel) {
+    char at[BK_AT], (*ids)[BK_ID_LEN] = malloc(BK_MAX_SNAPS * sizeof *ids);
+    int fd = ids ? bk_open(machine, 0, at) : -1, r = 0;
+    for (int i = fd >= 0 ? bk_list(at, ids, BK_MAX_SNAPS) : 0; i-- > 0 && !r;) r = kind_in(at, ids[i], rel);
+    if (fd >= 0) close(fd);
+    free(ids);
+    return r;
+}
+int bk_drop_partial(const char *machine) {
+    char at[BK_AT], p[PATH_MAX];
+    int fd = bk_open(machine, 0, at), r = 0;
+    DIR *d = fd >= 0 ? opendir(at) : NULL;
+    for (struct dirent *e; d && (e = readdir(d));) {
+        if (strncmp(e->d_name, ".inprogress-", 12) && strncmp(e->d_name, ".resume-", 8) && strncmp(e->d_name, ".deleting-", 10)) continue;
+        if (pathf(p, sizeof p, "%s/%s", at, e->d_name) || rm_tree_force(p)) r = -1;
+    }
+    if (d) closedir(d); else r = -1;
+    if (fd >= 0) close(fd);
+    return r;
 }
 /* The last copy of rel: what an interrupted run had copied, else the previous snapshot's. An open fd, or -1 */
 static int prev_file(const Walk *w, const char *rel) {
@@ -796,7 +898,7 @@ static time_t copied_when(const Walk *w, const char *rel, int dfd, const char *n
     for (int i = w->nids - 1; i >= 0; i--) {
         char p[PATH_MAX];
         struct stat o;
-        if (pathf(p, sizeof p, "%s/%s/%s", w->r->machine, w->ids[i], rel) || lstat(p, &o)) break;
+        if (pathf(p, sizeof p, "%s/%s/%s", w->at, w->ids[i], rel) || lstat(p, &o)) break;
         if ((o.st_dev != st->st_dev || o.st_ino != st->st_ino) &&
             (o.st_size != st->st_size || o.st_mtim.tv_sec != st->st_mtim.tv_sec || o.st_mtim.tv_nsec != st->st_mtim.tv_nsec)) break;
         t = bk_id_time(w->ids[i]);
@@ -973,8 +1075,8 @@ static void entry_at(Walk *w, const char *rel, int depth, char *buf) {
          * whole size only if the destination turned out not to keep holes */
         uint64_t whole = (uint64_t)st.st_size, takes = (uint64_t)st.st_blocks * 512, room = w->r->min_free ? w->r->min_free : (512u << 20);
         if (w->r->key || takes > whole) takes = whole;
-        if (r == -2 && bk_prune(w->r->machine, time(NULL), takes + room) > 0) r = copy_file(w, rel, src, dst);
-        if (r == -2 && takes < whole && bk_prune(w->r->machine, time(NULL), whole + room) > 0) r = copy_file(w, rel, src, dst);
+        if (r == -2 && bk_thin(w->at, time(NULL), takes + room, w->r->keep, w->r->nkeep) > 0) r = copy_file(w, rel, src, dst);
+        if (r == -2 && takes < whole && bk_thin(w->at, time(NULL), whole + room, w->r->keep, w->r->nkeep) > 0) r = copy_file(w, rel, src, dst);
         if (r == -2) { w->fatal = 1; lerr_set(w->r->error, sizeof w->r->error, "backup.noSpace", NULL); return; }
         if (r == R_BUSY) { keep_safe(w, rel, &st, dst, target); return; }
         if (r == 0) w->r->copied++;
@@ -1115,8 +1217,9 @@ int bk_snapshot(BkRun *r, time_t now) {
     int rc = -1;
     if (w && ids) {
         w->r = r;
-        w->vm.lockfd = -1;
+        w->vm.lockfd = w->mfd = -1;
         rc = snapshot(w, now, ids);
+        if (w->mfd >= 0) close(w->mfd);
         free(w->skip);
         free(w->marks);
     } else lerr_set(r->error, sizeof r->error, "sys.outOfMemory", NULL);
@@ -1124,6 +1227,14 @@ int bk_snapshot(BkRun *r, time_t now) {
     free(ids);
     return rc;
 }
+/* Everything written since fd was opened is on the disk (all: of the whole file system, else the folder's own names). -1 with errno when it
+ * says it isn't; a file system that can't tell isn't a failure */
+static int flushed(int fd, int all) {
+    int r;
+    while ((r = all ? syncfs(fd) : fsync(fd)) && errno == EINTR) {}
+    return r && (errno == EIO || errno == ENOSPC || errno == EDQUOT) ? -1 : 0;
+}
+
 static int snapshot(Walk *w, time_t now, char (*ids)[BK_ID_LEN]) {
     BkRun *r = w->r;
     struct stat hs;
@@ -1139,64 +1250,71 @@ static int snapshot(Walk *w, time_t now, char (*ids)[BK_ID_LEN]) {
         if (w->stop) return 1;
         if (!marks_counted(w)) { lerr_set(r->error, sizeof r->error, "backup.sourceMissing", NULL); return -1; }
     }
-    if (mkdir_p(r->machine, 0700)) { lerr_set(r->error, sizeof r->error, "backup.createFailed", "path", r->machine, "errno", lerr_errno(errno), NULL); return -1; }
+    if ((w->mfd = bk_open(r->machine, 1, w->at)) < 0) {
+        if (errno == ELOOP) lerr_set(r->error, sizeof r->error, "backup.folderIsLink", NULL);
+        else lerr_set(r->error, sizeof r->error, "backup.createFailed", "path", r->machine, "errno", lerr_errno(errno), NULL);
+        return -1;
+    }
+    if (bk_lock(w->mfd)) { lerr_set(r->error, sizeof r->error, "backup.destBusy", NULL); return -1; }
 
     /* the last word on writing in the clear, whatever the caller believes */
     uint8_t salt[BKC_SALT], chk[16], mine[16];
-    int info = bkc_info_read(r->machine, salt, chk);
+    int info = bkc_info_read(w->at, salt, chk);
     if (r->key) bkc_check(r->key, mine);
     const char *no = info < 0 || (info > 0 && r->key) ? "backup.encUnreadable" : !info && (!r->key || memcmp(mine, chk, sizeof mine)) ? "backup.locked" : NULL;
     if (no) { lerr_set(r->error, sizeof r->error, no, NULL); return -1; }
 
-    int n = bk_list(r->machine, ids, BK_MAX_SNAPS);
+    int n = with_next(ids, bk_list(w->at, ids, BK_MAX_SNAPS));
     w->ids = ids;
     w->nids = n;
     bk_id_make(now, r->id);
-    while (n && strcmp(r->id, ids[n - 1]) <= 0) bk_id_make(++now, r->id);   /* always later than the previous one */
-    if (n) pathf(w->link2, sizeof w->link2, "%s/%s", r->machine, ids[n - 1]);
+    if (n && strcmp(r->id, ids[n - 1]) <= 0) id_after(ids[n - 1], r->id);   /* always later than the previous one */
+    if (!bk_id_valid(r->id)) { lerr_set(r->error, sizeof r->error, "backup.snapshotFailed", "errno", lerr_errno(ERANGE), NULL); r->id[0] = 0; return -1; }    /* the clock is at no date that has a name */
+    if (n) pathf(w->link2, sizeof w->link2, "%s/%s", w->at, ids[n - 1]);
 
     /* interrupted runs: the newest is a link source; the others are dropped */
     char old[PATH_MAX] = "", oldname[256] = "";
-    DIR *d = opendir(r->machine);
+    DIR *d = opendir(w->at);
     struct dirent *e;
     while (d && (e = readdir(d))) {
         if (strncmp(e->d_name, ".inprogress-", 12) || !bk_id_valid(e->d_name + 12)) continue;
         if (strcmp(e->d_name, oldname) > 0) {
-            if (oldname[0]) { char p[PATH_MAX]; if (!pathf(p, sizeof p, "%s/%s", r->machine, oldname)) rm_tree_force(p); }
+            if (oldname[0]) { char p[PATH_MAX]; if (!pathf(p, sizeof p, "%s/%s", w->at, oldname)) rm_tree_force(p); }
             snprintf(oldname, sizeof oldname, "%s", e->d_name);
         } else {
             char p[PATH_MAX];
-            if (!pathf(p, sizeof p, "%s/%s", r->machine, e->d_name)) rm_tree_force(p);
+            if (!pathf(p, sizeof p, "%s/%s", w->at, e->d_name)) rm_tree_force(p);
         }
     }
     if (d) closedir(d);
     if (oldname[0]) {
         /* renamed so it does not clash with the new one and is known to be the old one */
         char p[PATH_MAX];
-        if (!pathf(p, sizeof p, "%s/%s", r->machine, oldname) && !pathf(old, sizeof old, "%s/.resume-%s", r->machine, oldname + 12))
+        if (!pathf(p, sizeof p, "%s/%s", w->at, oldname) && !pathf(old, sizeof old, "%s/.resume-%s", w->at, oldname + 12))
             if (rename(p, old)) old[0] = 0;
     }
     {   /* also a .resume- left by an interruption during a resume */
-        d = opendir(r->machine);
+        d = opendir(w->at);
         while (d && (e = readdir(d))) {
             if (strncmp(e->d_name, ".resume-", 8)) continue;
             char p[PATH_MAX];
-            if (pathf(p, sizeof p, "%s/%s", r->machine, e->d_name) || !strcmp(p, old)) continue;
+            if (pathf(p, sizeof p, "%s/%s", w->at, e->d_name) || !strcmp(p, old)) continue;
             if (!old[0]) snprintf(old, sizeof old, "%s", p); else rm_tree_force(p);
         }
         if (d) closedir(d);
     }
+    if (old[0] && !real_dir(old)) { unlink(old); old[0] = 0; }      /* a link: what it leads to isn't ours to link from */
     if (old[0]) snprintf(w->link1, sizeof w->link1, "%s", old);
 
     /* minimum free space before starting */
     uint64_t min_free = r->min_free ? r->min_free : (512u << 20);
-    if (free_bytes(r->machine) < min_free) bk_prune(r->machine, now, min_free);
+    if (free_bytes(w->at) < min_free) bk_thin(w->at, now, min_free, r->keep, r->nkeep);
 
     /* count (for progress) */
     if (!w->marks) pass(w, 1);
     if (w->stop) return 1;
 
-    if (pathf(w->dst, sizeof w->dst, "%s/.inprogress-%s", r->machine, r->id) || mkdir(w->dst, 0700)) {
+    if (pathf(w->dst, sizeof w->dst, "%s/.inprogress-%s", w->at, r->id) || mkdir(w->dst, 0700)) {
         lerr_set(r->error, sizeof r->error, "backup.destUnwritable", "errno", lerr_errno(errno), NULL);
         return -1;
     }
@@ -1218,17 +1336,24 @@ static int snapshot(Walk *w, time_t now, char (*ids)[BK_ID_LEN]) {
         }
     }
     chmod(w->dst, (hs.st_mode & 07777) | 0700);
-    int dfd = open(w->dst, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-    if (dfd >= 0) { syncfs(dfd); close(dfd); }
     char final[PATH_MAX];
-    if (pathf(final, sizeof final, "%s/%s", r->machine, r->id) || rename(w->dst, final)) {
+    if (flushed(w->mfd, 1)) {
+        /* something of it didn't reach the disk, and nobody knows what: not a backup, nor something to link the next one from */
+        lerr_set(r->error, sizeof r->error, "backup.snapshotFailed", "errno", lerr_errno(errno), NULL);
+        if (!pathf(final, sizeof final, "%s/.deleting-%s", w->at, r->id) && !rename(w->dst, final)) rm_tree_force(final); else rm_tree_force(w->dst);
+        r->id[0] = 0;
+        return -1;
+    }
+    if (pathf(final, sizeof final, "%s/%s", w->at, r->id) || rename(w->dst, final)) {
         lerr_set(r->error, sizeof r->error, "backup.snapshotFailed", "errno", lerr_errno(errno), NULL);
         return -1;
     }
-    int mfd = open(r->machine, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-    if (mfd >= 0) { fsync(mfd); close(mfd); }
+    if (flushed(w->mfd, 0)) {           /* its name may not be on the disk: the old ones stay */
+        lerr_set(r->error, sizeof r->error, "backup.snapshotFailed", "errno", lerr_errno(errno), NULL);
+        return -1;
+    }
     if (old[0]) rm_tree_force(old);
-    bk_prune(r->machine, now, 0);
+    if (!r->thin_later) bk_thin(w->at, now, 0, r->keep, r->nkeep);
     return 0;
 }
 
@@ -1471,8 +1596,15 @@ static void restore_entry_at(Rest *x, const char *src, const char *dst, int dept
     } else if (r == 0) x->o->files++;
 }
 
+static int restore_one(const char *machine, const char *id, const char *rel, const char *base, int replace, const char *suffix, BkRestore *out);
 int bk_restore(const char *machine, const char *id, const char *rel, const char *base,
                int replace, const char *suffix, BkRestore *out) {
+    char at[BK_AT];
+    int fd = bk_open(machine, 0, at), r = restore_one(at, id, rel, base, replace, suffix, out);     /* (without it: no such backup) */
+    if (fd >= 0) close(fd);
+    return r;
+}
+static int restore_one(const char *machine, const char *id, const char *rel, const char *base, int replace, const char *suffix, BkRestore *out) {
     out->files = out->bytes = out->kept_both = out->replaced = out->skipped = out->errors = out->empty = out->links = 0;
     out->links_file[0] = 0;
     out->error[0] = 0;
@@ -1484,7 +1616,7 @@ int bk_restore(const char *machine, const char *id, const char *rel, const char 
     snprintf(mine.id, sizeof mine.id, "%s", id);
     Rest x = { .o = out, .suffix = suffix, .replace = replace, .links = out->list ? out->list : &mine };
     char snap[PATH_MAX], src[PATH_MAX], breal[PATH_MAX], dst[PATH_MAX];
-    if (pathf(snap, sizeof snap, "%s/%s", machine, id) || !realpath(snap, x.snapreal)) {
+    if (!machine[0] || pathf(snap, sizeof snap, "%s/%s", machine, id) || !real_dir(snap) || !realpath(snap, x.snapreal)) {
         lerr_set(out->error, sizeof out->error, "backup.noSuchBackup", "id", id, NULL);
         return -1;
     }
@@ -1533,7 +1665,7 @@ int bk_restore(const char *machine, const char *id, const char *rel, const char 
     if (!out->list) links_done(&mine, out);
     if (out->files) {                   /* said to be done: on the disk */
         int bfd = open(breal, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-        if (bfd >= 0) { syncfs(bfd); close(bfd); }
+        if (bfd >= 0) { if (flushed(bfd, 1)) out->errors++; close(bfd); }
     }
     if (rcancel(&x)) return 1;
     return 0;
@@ -1627,8 +1759,15 @@ static void recover_tree(Recover *c, const char *src, const char *dst, int depth
     free(s2);
 }
 
+static int recover(const char *machine, const char *id, const char *const *rels, int n, const char *home, BkRestore *out, char *folder, size_t fn);
 int bk_recover(const char *machine, const char *id, const char *const *rels, int n, const char *home, BkRestore *out,
                char *folder, size_t fn) {
+    char at[BK_AT];
+    int fd = bk_open(machine, 0, at), r = recover(at, id, rels, n, home, out, folder, fn);
+    if (fd >= 0) close(fd);
+    return r;
+}
+static int recover(const char *machine, const char *id, const char *const *rels, int n, const char *home, BkRestore *out, char *folder, size_t fn) {
     out->files = out->bytes = out->kept_both = out->replaced = out->skipped = out->errors = out->empty = out->links = 0;
     out->links_file[0] = 0;
     out->error[0] = 0;
@@ -1641,7 +1780,7 @@ int bk_recover(const char *machine, const char *id, const char *const *rels, int
     c->x.o = out;
     c->id = id;
     int r = -1;
-    if (pathf(snap, sizeof snap, "%s/%s", machine, id) || !realpath(snap, c->x.snapreal)) lerr_set(out->error, sizeof out->error, "backup.noSuchBackup", "id", id, NULL);
+    if (!machine[0] || pathf(snap, sizeof snap, "%s/%s", machine, id) || !real_dir(snap) || !realpath(snap, c->x.snapreal)) lerr_set(out->error, sizeof out->error, "backup.noSuchBackup", "id", id, NULL);
     else if (!realpath(home, hreal) || !fsops_allowed(hreal) || pathf(c->home, sizeof c->home, "%s", hreal)) lerr_set(out->error, sizeof out->error, "backup.destNotAllowed", NULL);
     else r = 0;
     for (int i = 0; !r && i < n && !rcancel(&c->x); i++) {
@@ -1663,7 +1802,7 @@ int bk_recover(const char *machine, const char *id, const char *const *rels, int
     }
     if (c->made) {
         int fd = open(c->root, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-        if (fd >= 0) { syncfs(fd); close(fd); }
+        if (fd >= 0) { if (flushed(fd, 1)) out->errors++; close(fd); }
         if (!out->files) rm_tree_force(c->root); else snprintf(folder, fn, "%s", c->root);
     }
     if (!r && rcancel(&c->x)) r = 1;
@@ -1733,7 +1872,14 @@ static int check_tree(BkCheck *c, SeenSet *s, const char *dir, BkCheckOne *one) 
     return r;
 }
 
+static int check_all(BkCheck *c, const char *machine);
 int bk_check(BkCheck *c) {
+    char at[BK_AT];
+    int fd = bk_open(c->machine, 0, at), r = check_all(c, at);      /* (without it there is nothing to look at) */
+    if (fd >= 0) close(fd);
+    return r;
+}
+static int check_all(BkCheck *c, const char *machine) {
     c->files = c->clear = c->empty = c->unknown = c->errors = 0;
     c->backups = NULL; c->wrong = NULL; c->nbackups = 0; c->nwrong = 0;
     snprintf(c->through, sizeof c->through, "%s", c->after ? c->after : "");
@@ -1741,21 +1887,21 @@ int bk_check(BkCheck *c) {
     char (*ids)[BK_ID_LEN] = malloc(BK_MAX_SNAPS * sizeof *ids), p[PATH_MAX];
     int r = ids ? 0 : -1;
     /* the interrupted ones first, then the backups, and the ones made meanwhile */
-    DIR *d = r ? NULL : opendir(c->machine);
+    DIR *d = r ? NULL : machine[0] ? opendir(machine) : NULL;
     for (struct dirent *e; d && !r && (e = readdir(d));) {
         BkCheckOne none = { .id = "" };
-        if ((!strncmp(e->d_name, ".inprogress-", 12) || !strncmp(e->d_name, ".resume-", 8)) && !pathf(p, sizeof p, "%s/%s", c->machine, e->d_name))
+        if ((!strncmp(e->d_name, ".inprogress-", 12) || !strncmp(e->d_name, ".resume-", 8)) && !pathf(p, sizeof p, "%s/%s", machine, e->d_name) && real_dir(p))
             r = check_tree(c, &s, p, &none);
     }
     if (d) closedir(d);
     for (int more = 1; !r && more;) {
         more = 0;
-        int n = bk_list(c->machine, ids, BK_MAX_SNAPS);
+        int n = machine[0] ? bk_list(machine, ids, BK_MAX_SNAPS) : 0;
         for (int i = 0; !r && i < n; i++) {
             if (strcmp(ids[i], c->through) <= 0) continue;
             BkCheckOne one = { .id = "" };
             memcpy(one.id, ids[i], BK_ID_LEN);
-            if (pathf(p, sizeof p, "%s/%s", c->machine, ids[i])) continue;
+            if (pathf(p, sizeof p, "%s/%s", machine, ids[i])) continue;
             r = check_tree(c, &s, p, &one);
             if (r) break;
             memcpy(c->through, ids[i], BK_ID_LEN);

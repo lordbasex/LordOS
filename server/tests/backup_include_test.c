@@ -77,7 +77,7 @@ static void lnk(const char *to, const char *rel) { must(symlink(to, in(H, rel)),
 static void fresh(void) {
     rm_rf(H);
     rm_rf(in(T, "disk"));
-    must(mkdir(H, 0700), H);
+    must(mkdir(H, 0700) || mkdir(in(T, "disk"), 0700), H);
     snprintf(M, sizeof M, "%s/disk/" BK_DIRNAME "/pc-ana", T);
 }
 
@@ -222,7 +222,7 @@ static void test_all_missing(void) {
     const char *const gone[] = { "gone", "Documents/b", "short/a" };
     BkRun r = run_of(gone, 3);
     CHECK(go(&r) == -1 && lerr_has(r.error, "backup.sourceMissing") && r.missing == 3 && !r.id[0], "%s, %llu missing", r.error, U(r.missing));
-    CHECK(!there(in(T, "disk")), "not even its folder");
+    CHECK(!there(in(T, "disk/LordOS-Backups")) && !there(M), "not even its folder");
 
     for (int i = 0; i < 3; i++) { r = run_of(NULL, 0); must(go(&r), r.error); }
     must(mkdir(in(M, ".inprogress-2026-01-01-000000"), 0700) || mkdir(in(M, ".deleting-2026-01-01-000001"), 0700), M);
@@ -327,7 +327,7 @@ static void test_changes(void) {
     fresh();
     put("A/1", "one"); put("B/2", "two");
     uint8_t key[BKC_KEY];
-    must(mkdir(in(T, "disk"), 0700) || mkdir(in(T, "disk/" BK_DIRNAME), 0700) || mkdir(M, 0700) || bkc_setup(M, "pass phrase", key), "encryption");
+    must(mkdir(in(T, "disk/" BK_DIRNAME), 0700) || mkdir(M, 0700) || bkc_setup(M, "pass phrase", key), "encryption");
     BkRun r = run_of(NULL, 0);
     r.key = key;
     CHECK(!go(&r) && r.copied == 2, "encrypted: %s", r.error);
