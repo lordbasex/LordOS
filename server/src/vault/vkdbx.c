@@ -1415,6 +1415,21 @@ static void forget_old(Kd *k, char (*pn)[80], int np) {
     if (!atoi(p + 7)) unlinkat(vault_dirfd, own_path(k->id, "forget", f, sizeof f), 0);      /* confirmed: only the version of now is left, so it was for all of them */
 }
 
+/* The date the file's key was last changed ("MasterKeyChanged": other programs tell from it when it is time for a new one). It goes
+ * with the key: only when what opens the file is another password or key file. *was: the text of before, for key_date_back.
+ * -1: no memory, and nothing changed. */
+static int key_date(Kd *k, const Opens *want, char **was) {
+    XNode *m = kdbxw_meta(&k->d);
+    if (!m || vc_equal(want->comp, k->o->comp, 32)) return 0;
+    if (!(*was = sm_strdup(xml_text(xml_child(m, "MasterKeyChanged"))))) return -1;
+    return kdbxw_time_set(m, "MasterKeyChanged", now_s());
+}
+static void key_date_back(Kd *k, char **was) {
+    if (*was && **was) kdbxw_child_set(kdbxw_meta(&k->d), "MasterKeyChanged", *was);
+    sm_free(*was);
+    *was = NULL;
+}
+
 /* THE way a vault's keys change (docs/PASSWORDS-KDBX.md 4.3): a password, a way added or taken off, a new recovery key, the
  * ways put right after another program changed the password. want: how it is to open; taken, whatever happens.
  *   The new file is written beside the vault, read from the disk and opened with the new state, and only then takes its
@@ -1426,12 +1441,13 @@ static int change_keys(Vault *v, Opens *want, int forget, const KWKeep *p, int n
     uint8_t *b = NULL, *disk = NULL, sum[32], got[32];
     size_t n = 0, dn = 0;
     int fd = -1, h, done = 0;
-    char rep[256];
+    char rep[256], *dated = NULL;
     snprintf(err, errn, "%s", k->ro ? "read-only" : "waiting");
     if (k->ro || k->waiting || k->dirty) goto out;
     if (k->behind && refresh(v, err, errn)) goto out;
     if (k->dirty && (kd_save(v), k->waiting || k->dirty)) { snprintf(err, errn, "waiting"); goto out; }
     if (forget && forget_mark(k)) { snprintf(err, errn, "io"); goto out; }
+    if (key_date(k, want, &dated)) { snprintf(err, errn, "memory"); goto out; }
     if (doc_write(k, want, &b, &n, err, errn)) goto out;
     h = hand("stage", 0, 0, b, n, &fd, err, errn);
     if (h > 0) goto changed;
@@ -1483,10 +1499,13 @@ static int change_keys(Vault *v, Opens *want, int forget, const KWKeep *p, int n
     done = 1;
     goto out;
 changed:                                                 /* by another program, right now: that goes first */
+    key_date_back(k, &dated);
     if (fd >= 0) { char e[64]; if (!absorb(v, fd, e, sizeof e)) vault_event("outside", V_MAIN); else vault_event("place", V_MAIN); }
     if (k->dirty && !k->waiting) kd_save(v);                 /* it had written over something of ours: in the file again */
     snprintf(err, errn, "changed-now");
 out:
+    if (!done) key_date_back(k, &dated);
+    sm_free(dated);
     if (!done && forget && !k->maybe) forget_due(k);     /* it takes the mark away: nothing changed */
     sm_free(b);
     free(disk);

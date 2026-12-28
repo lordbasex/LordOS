@@ -203,6 +203,23 @@ static void vault_up(void) {
     server_up();
     V->exists = 0;
 }
+/* when the vault's file says that its key was last changed */
+#define KEY_DATE 1600000000
+static int64_t file_key_date(void) {
+    int64_t r = -1;
+    int fd = open(P(FILE_), O_RDONLY);
+    size_t n = 0;
+    uint8_t *f = fd >= 0 ? read_all(fd, &n) : NULL, c[32];
+    if (fd >= 0) close(fd);
+    for (int i = 0; f && r < 0 && i < 2; i++) {
+        KdbxDoc d;
+        char e[64];
+        kdbx_composite(i ? "new" : "old", NULL, 0, c, e, sizeof e);
+        if (!kdbxw_open(&d, f, n, c, e, sizeof e)) { r = kdbxw_time(kdbxw_meta(&d), "MasterKeyChanged"); kdbxw_free(&d); }
+    }
+    free(f);
+    return r;
+}
 static void make_template(void) {
     char j[2048];
     unsigned w;
@@ -214,6 +231,7 @@ static void make_template(void) {
     ok(t && good_(askf("{\"op\":\"prepare\",\"what\":\"create\",\"to\":%u,\"title\":\"T\"}", t)), "prepared");
     ok(good_(ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"old\"}")) && field(last, "recovery", rec_old, sizeof rec_old), "created");
     if (V->k) memcpy(vid, V->k->id, 33);
+    if (V->k) kdbxw_time_set(kdbxw_meta(&V->k->d), "MasterKeyChanged", KEY_DATE);
     ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"one\",\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"s\"}]}}")), "an item");
     char id[40];
     field(last, "id", id, sizeof id);
@@ -287,6 +305,7 @@ static void goes_on(int who) {
     ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"after\",\"f\":[]}}")), "and it goes on saving");
     int w = who_file(P(FILE_), t, sizeof t, NULL, NULL);
     ok(w == who && strstr(t, "one;") && strstr(t, "after;"), "for the same people, with everything in it");
+    ok((w & OLD_PW) ? file_key_date() == KEY_DATE : file_key_date() > KEY_DATE, "and the key's date is still the one of its last change");
     if (w != who) printf("    %s-> %s\n", who_s(who), who_s(w));
     if (V->k) ok(!V->k->waiting && !V->k->behind, "with nothing waiting");
 }
@@ -346,6 +365,8 @@ static void after(const Change *c, const char *r, int maybe) {
     ok(w == want, g ? "done: the new ways, and only those" : "not done: the old ones, all of them");
     if (w != want) printf("    want %s, have %s (%s) at %s\n", who_s(want), who_s(w), r, where);
     ok(strstr(t, "one;") != NULL, "with its items");
+    int64_t kd = file_key_date();
+    ok((c->was ^ w) & OLD_PW ? kd > KEY_DATE : kd == KEY_DATE, "the date of the key goes with the key, and only with it");
     same_everywhere(want, g, forget);
     goes_on(w);
 }
