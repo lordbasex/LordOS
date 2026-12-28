@@ -529,6 +529,8 @@ static void test_copy_engine(void) {
 
 /* ---- 2026-12-24: files with holes, room, FAT32's limit, a plugged-in disk's pace, what a stopped move leaves ---- */
 extern int fsops_test_holes, fsops_test_fat32, fsops_test_slow, fsops_test_cloud;
+static int waits_for_any(const char *real) { return real[0] == '/'; }
+static double grows_by(const char *real) { (void)real; return 1ll << 30; }
 extern int64_t fsops_test_free;
 extern void (*fsops_test_begin)(void);
 extern ssize_t (*fsops_test_write)(int, const void *, size_t);
@@ -734,8 +736,17 @@ static void test_copy_sparse(void) {
     int w0[3]; memcpy(w0, fsops_test_ways, sizeof w0);
     CHECK(job_end_counts(fsjob_start(s, d, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 0);
     CHECK(!strncmp(err, "fs.noRoom ", 10) && lerr_param(err, "need", ne, sizeof ne) && atoll(ne) == L[1].size && lerr_param(err, "free", fr, sizeof fr) && atoll(fr) == 2 << 20);
+    /* in a safe whose disk has errors it isn't for want of space, and that is what is said */
+    fsops_set_broken(waits_for_any);
+    CHECK(job_end_counts(fsjob_start(s, d, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 0 && !strcmp(err, "fs.safeDiskErrors"));
+    fsops_set_broken(NULL);
     CHECK(by == 0 && full_calls == 0 && !memcmp(w0, fsops_test_ways, sizeof w0) && lstat(d, &b) && errno == ENOENT);
     fsops_test_write = write;
+    /* and a safe that grows has room for what it can still get longer by, not only for what is free inside now */
+    fsops_set_growing(grows_by, NULL);
+    CHECK(job_end_counts(fsjob_start(s, d, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 1 && !err[0]);
+    unlink(d);
+    fsops_set_growing(NULL, NULL);
     fsops_test_holes = 1;
     CHECK(data <= 2 << 20 && job_end_counts(fsjob_start(s, d, 0, err, sizeof err), 20000, err, sizeof err, &by, &to, &fi) == 1);
     unlink(d);
@@ -988,6 +999,9 @@ static void vault_placed(void) {
  * ~/.local/state/lordos/hands, the Japanese input method's learned words, and the X cookie (wl/xauth.h). Reading already
  * refused them; a copy must too, with the vault's semantics -- the one secret entry is left out and the rest of the tree is
  * still copied, a copy whose whole source is a secret is EPERM, and fsops_resolve_copy_source returns -3 for it. */
+static uint64_t sc_grew;
+static double sc_grows(const char *real) { (void)real; return 1e9; }
+static void sc_room(const char *real, uint64_t bytes, int (*stop)(const void *), const void *ud) { (void)real; (void)stop; (void)ud; __atomic_fetch_add(&sc_grew, bytes, __ATOMIC_RELAXED); }
 static void secret_copy(void) {
     char a[600], b[600], t[1024], err[256];
     int down;
@@ -1013,6 +1027,14 @@ static void secret_copy(void) {
     path(a, ".local/share/lordos/ime"); path(b, "sc-ime");
     CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.protectedLeftOut", 19) &&
           exists("sc-ime/SKK-JISYO.L") && exists("sc-ime/learned-notes") && !exists("sc-ime/learned") && !exists("sc-ime/learned.tmp"));
+    /* into a safe that grows (safe/safegrow.h): the same is left out, and no room is made for it */
+    sc_grew = 0;
+    fsops_set_growing(sc_grows, sc_room);
+    path(a, ".local/share/lordos/ime"); path(b, "sc-grows");
+    CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.protectedLeftOut", 19) &&
+          exists("sc-grows/SKK-JISYO.L") && exists("sc-grows/learned-notes") && !exists("sc-grows/learned") && !exists("sc-grows/learned.tmp") && sc_grew == 4 + 5);
+    path(a, ".local/share/lordos/ime/learned"); path(b, "sc-grows-one"); CHECK(job(a, b, err, sizeof err) == 1 && !exists("sc-grows-one") && sc_grew == 4 + 5);
+    fsops_set_growing(NULL, NULL);
     /* a copy whose whole source is a secret: nothing is made */
     path(a, ".local/state/lordos/hands"); path(b, "sc-hands"); CHECK(job(a, b, err, sizeof err) == 1 && !exists("sc-hands"));
     path(a, ".local/share/lordos/ime/learned"); path(b, "sc-learned"); CHECK(job(a, b, err, sizeof err) == 1 && !exists("sc-learned"));
@@ -1145,6 +1167,10 @@ static void vault_quick_child(void) {
     if (!p) { checks = fails = 0; vault_quick(); fflush(NULL); _exit(fails ? 1 : 0); }
     CHECK(p > 0 && waitpid(p, &st, 0) == p && WIFEXITED(st) && !WEXITSTATUS(st));
 }
+
+static int wait_kind;
+static int waits_for(const char *real) { (void)real; return wait_kind; }
+static void *worker_target(void *p) { char out[PATH_MAX * 2]; return (void *)(intptr_t)fsops_resolve_target(p, out, sizeof out, NULL, 0, NULL); }
 
 int main(void) {
     test_remote_child();
@@ -1632,6 +1658,20 @@ int main(void) {
         CHECK(fsops_readable(out) && fsops_protected(lex));                         /* cleared; the written path still holds */
         snprintf(out, sizeof out, "rm -rf '%s'", away);
         if (system(out)) {}
+    }
+
+    /* a safe whose disk is full refuses everybody; one that grows, only the desktop's own thread */
+    {
+        char p[PATH_MAX + 32], out[PATH_MAX * 2];
+        snprintf(p, sizeof p, "%s/new-file", H);
+        fsops_set_waiting(waits_for);
+        pthread_t w; void *r;
+        for (wait_kind = 0; wait_kind < 3; wait_kind++) {
+            CHECK(fsops_resolve_target(p, out, sizeof out, NULL, 0, NULL) == (wait_kind == 2 ? -4 : wait_kind ? -3 : 0));
+            pthread_create(&w, NULL, worker_target, p); pthread_join(w, &r);
+            CHECK((intptr_t)r == (wait_kind == 1 ? -3 : 0));
+        }
+        fsops_set_waiting(NULL);
     }
 
     char cmd[300];

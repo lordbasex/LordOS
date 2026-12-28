@@ -91,6 +91,23 @@ static int submit(int op, const char *rel) {
     return r;
 }
 
+/* a safe: 1 its disk is full, 2 its file is being made longer (safe/safe.c waits) */
+static int wait_kind;
+static int waits_for(const char *real) { return strstr(real, "/safe") ? wait_kind : 0; }
+static char ended[160];
+static int ended_req;
+static void on_end(void *ud, FsaResult *r) {
+    (void)ud;
+    snprintf(ended, sizeof ended, "%s", r->json);
+    if (r->made) { ssize_t n = write(r->made->fd, "made", 4); (void)n; close(r->made->fd); r->made->fd = -1; }       /* taken: it stays */
+    ended_req = r->req;
+}
+static const char *wait_end(int req) {
+    if (req <= 0) return "not taken";
+    for (int k = 0; k < 600 && ended_req != req; k++) { fsasync_dispatch(reply, NULL); usleep(5000); }
+    return ended_req == req ? ended : "no answer";
+}
+
 int main(void) {
     snprintf(H, sizeof H, "/tmp/fsasync-test-%d", (int)getpid());
     mkdir(H, 0755);
@@ -364,6 +381,64 @@ int main(void) {
         t1 = now_ms();
         fsasync_wait_write(path);                      /* nothing on a worker: at once */
         CHECK(now_ms() - t1 < 50 * test_time_scale());
+    }
+
+    /* a safe that grows: everything that is done by a worker is taken, and done; only one whose disk is full refuses it. And a folder that
+     * went meanwhile is said to be gone, which has another number since a growing one has the one it had */
+    {
+        char path[512], to[512], err[256] = "";
+        fsops_set_waiting(waits_for);
+        open_gate();
+        snprintf(path, sizeof path, "%s/safe", H); mkdir(path, 0755);
+        for (wait_kind = 2; wait_kind > 0; wait_kind--) {
+            const int ok = wait_kind == 2;
+            const char *want = ok ? "\"ok\":true" : "fs.waiting";
+            put("safe/a", "a"); put("safe/b", "b"); put("safe/x.part", "part"); put("fast/in", "in");
+            for (const char *const *n = (const char *const[]){ "c", "d", "m", "r", "in", "whole", "x", NULL }; *n; n++) { snprintf(path, sizeof path, "%s/safe/%s", H, *n); remove(path); }
+#define TAKEN(call) do { err[0] = 0; int q_ = (call); CHECK((q_ > 0) == ok); if (ok) CHECK(has(wait_for(q_, 3000), want)); else CHECK(strstr(err, want)); } while (0)
+#define ENDED(call) do { err[0] = 0; int q_ = (call); CHECK((q_ > 0) == ok); if (ok) CHECK(has(wait_end(q_), want)); else CHECK(strstr(err, want)); } while (0)
+            snprintf(path, sizeof path, "%s/safe/c", H);
+            TAKEN(fsasync_submit_write(path, "saved", 5, err, sizeof err));
+            snprintf(path, sizeof path, "%s/safe/m", H);
+            ENDED(fsasync_submit_make(path, FSO_NEW, 0, on_end, NULL, err, sizeof err));
+            snprintf(path, sizeof path, "%s/fast/in", H);
+            int src = open(path, O_RDONLY | O_CLOEXEC);
+            snprintf(path, sizeof path, "%s/safe/whole", H);
+            ENDED(fsasync_submit_fill(path, src, 2, 0, on_end, NULL, err, sizeof err));
+            snprintf(path, sizeof path, "%s/safe/x.part", H); snprintf(to, sizeof to, "%s/safe/x", H);
+            ENDED(fsasync_submit_keep(path, to, 1, 0, on_end, NULL, err, sizeof err));
+            CHECK(exists("safe/x") == ok && exists("safe/x.part") == !ok && exists("safe/m") == ok && exists("safe/whole") == ok && exists("safe/c") == ok);
+            /* these are looked at on the worker: refused in the answer */
+            snprintf(path, sizeof path, "%s/safe/d", H);
+            CHECK(has(wait_for(fsasync_submit(FSA_MKDIR, path, err, sizeof err), 3000), want));
+            snprintf(path, sizeof path, "%s/safe/a", H); snprintf(to, sizeof to, "%s/safe/r", H);
+            CHECK(has(wait_for(fsasync_submit2(FSA_RENAME, path, to, err, sizeof err), 3000), want));
+            if (ok) put("safe/a", "new");
+            snprintf(to, sizeof to, "%s/safe/b", H);
+            const char *r = wait_for(fsasync_submit2(FSA_REPLACE, path, to, err, sizeof err), 3000);
+            CHECK(ok ? !has(r, "fs.growing") && !has(r, "fs.waiting") : has(r, want));      /* (there may be no Trash in a disk of its own) */
+#undef TAKEN
+#undef ENDED
+        }
+        wait_kind = 2;
+        /* the desktop's own thread is refused, before it could wait */
+        snprintf(path, sizeof path, "%s/safe/c", H);
+        CHECK(fsops_resolve_target(path, to, sizeof to, NULL, 0, NULL) == -4);
+        wait_kind = 0;
+        fsops_set_waiting(NULL);
+        /* its folder goes while the request waits for its turn: write and make say the same */
+        for (int make = 0; make < 2; make++) {
+            pthread_mutex_lock(&gmu); gate_open = 0; pthread_mutex_unlock(&gmu);
+            snprintf(path, sizeof path, "%s/slow/goes", H); mkdir(path, 0755);
+            snprintf(path, sizeof path, "%s/slow/goes/f", H);
+            int q = make ? fsasync_submit_make(path, FSO_NEW, 0, on_end, NULL, err, sizeof err) : fsasync_submit_write(path, "x", 1, err, sizeof err);
+            for (int k = 0; k < 200 && held_now() < 1; k++) usleep(5000);
+            snprintf(path, sizeof path, "%s/slow/goes", H);
+            CHECK(!rmdir(path));
+            open_gate();
+            const char *a = make ? wait_end(q) : wait_for(q, 3000);
+            CHECK(has(a, "ENODEV") && !has(a, "outsideHome"));
+        }
     }
 
     char cmd[600];

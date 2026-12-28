@@ -140,7 +140,7 @@ static char *errno_json(int e) { char l[128]; lerr_set(l, sizeof l, "sys.errno",
 /* the same answers lord.fs's synchronous calls throw (js_sys.c fs_path_error) */
 static char *path_error(int r, int down, const char *path) {
     if (r == -1 && !down && fsops_name_too_long(path)) return error_json("fs.nameTooLong max=255");
-    return error_json(r == -3 ? "fs.waiting" : r == -2 ? "fs.protected" : down ? "share.notResponding" : "fs.outsideHome");
+    return error_json(r == -4 ? "fs.growing" : r == -3 ? "fs.waiting" : r == -2 ? "fs.protected" : down ? "share.notResponding" : "fs.outsideHome");
 }
 
 /* ---- the operations ---- */
@@ -239,7 +239,7 @@ static int open_at(const char *path, char *real, size_t n, const char **name, in
     if (r) { *json = path_error(r, down, path); return -1; }
     if ((*fd = fsops_open_dir(dir)) < 0) { *json = errno_json(errno); return -1; }
     r = fsops_target_at(*fd, strrchr(target, '/') + 1, real, n);
-    if (r) { *json = r == -4 ? errno_json(ENOENT) : path_error(r, 0, path); close(*fd); *fd = -1; return -1; }
+    if (r) { *json = r == -5 ? errno_json(ENOENT) : path_error(r, 0, path); close(*fd); *fd = -1; return -1; }
     *name = strrchr(real, '/') + 1;
     return 0;
 }
@@ -261,7 +261,8 @@ static char *op_free(const char *path) {
     struct statvfs vs;
     if (statvfs(real, &vs)) return errno_json(errno);
     char b[128];
-    snprintf(b, sizeof b, "{\"total\":%.17g,\"free\":%.17g}", (double)vs.f_blocks * vs.f_frsize, (double)vs.f_bavail * vs.f_frsize);
+    double more = fsops_more(real);
+    snprintf(b, sizeof b, "{\"total\":%.17g,\"free\":%.17g}", (double)vs.f_blocks * vs.f_frsize + more, (double)vs.f_bavail * vs.f_frsize + more);
     return strdup(b);
 }
 
@@ -313,7 +314,7 @@ static const char *in_folder(Req *r, char *real, size_t n, char **json) {
         return name;
     }
     int t = fsops_target_at(r->dirfd, strrchr(r->path2, '/') + 1, real, n);
-    if (t) { *json = t == -4 ? errno_json(ENODEV) : path_error(t, 0, r->path); return NULL; }
+    if (t) { *json = t == -5 ? errno_json(ENODEV) : path_error(t, 0, r->path); return NULL; }
     return strrchr(real, '/') + 1;
 }
 
@@ -738,7 +739,10 @@ static int bind_to(const char *path, char *target, size_t n, Req *w, char *err, 
     fsasync_lexical(path, target, n);
     if (!strcmp(target, "/")) r = -1;
     else if (fsops_remote_path(target)) w->mount = fsops_mount_id(target);
-    else if (!(r = fsops_resolve_target(path, target, n, dir, sizeof dir, &down))) {
+    /* -4: a safe that grows. What is asked here is done by a worker, which waits as any other program does; only looking is done here.
+     * Refused, whoever asked would have to do it on this thread, which is what mustn't wait (media.c keep) */
+    else if (!(r = fsops_resolve_target(path, target, n, dir, sizeof dir, &down)) || r == -4) {
+        r = 0;
         w->dirfd = fsops_open_dir(dir);
         if (w->dirfd < 0) { lerr_set(err, errlen, "sys.errno", "errno", lerr_errno(errno), NULL); return -1; }
     }

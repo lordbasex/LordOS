@@ -1393,7 +1393,7 @@ static JSValue fs_path_error(JSContext *c, int r) {
     int long_name = name_long;
     name_long = 0;                      /* told once: a later refusal by another check isn't taken for this one */
     if (r == -1 && long_name) return js_throw_code(c, "fs.nameTooLong", "max", "255", NULL);
-    return js_throw_code(c, r == -3 ? "fs.waiting" : r == -2 ? "fs.protected" : share_down ? "share.notResponding" : "fs.outsideHome", NULL);
+    return js_throw_code(c, r == -4 ? "fs.growing" : r == -3 ? "fs.waiting" : r == -2 ? "fs.protected" : share_down ? "share.notResponding" : "fs.outsideHome", NULL);
 }
 
 /* lord.fs.write(path, text | ArrayBuffer): creates or replaces the file atomically. */
@@ -1428,7 +1428,7 @@ static JSValue f_fs_write(JSContext *c, JSValueConst this_val, int argc, JSValue
     else if (!fsops_write_at(dfd, strrchr(real, '/') + 1, data, len, 0, err, sizeof err)) bgsave_sync_later(real);
     if (dfd >= 0) close(dfd);
     if (text) JS_FreeCString(c, text);
-    if (bad == -4) return js_throw_code(c, "sys.errno", "errno", lerr_errno(ENOENT), NULL);
+    if (bad == -5) return js_throw_code(c, "sys.errno", "errno", lerr_errno(ENOENT), NULL);
     if (bad) return fs_path_error(c, bad);
     if (err[0]) return js_throw_line(c, err);
     return JS_TRUE;
@@ -1549,7 +1549,7 @@ static JSValue f_fs_copy(JSContext *c, JSValueConst this_val, int argc, JSValueC
      * (fsops_secret: the Passwords vault, Hands' state, the Japanese IME's learned words) */
     int r = !a || !b ? -1 : move ? resolve_target(a, from, sizeof from, NULL, 0) : fsops_resolve_copy_source(a, from, sizeof from, &share_down);
     if (!move && r == -1) name_long = !share_down && fsops_name_too_long(a);
-    if (!move && (r == -2 || r == -3 || r == 1)) r = 0;
+    if (!move && (r == -2 || r == -3 || r == -4 || r == 1)) r = 0;         /* -4: a safe that grows is read as ever */
     if (!r) r = resolve_target(b, to, sizeof to, NULL, 0);
     if (a) JS_FreeCString(c, a);
     if (b) JS_FreeCString(c, b);
@@ -1753,9 +1753,10 @@ static JSValue f_fs_free(JSContext *c, JSValueConst this_val, int argc, JSValueC
     if (bad) return fs_path_error(c, -1);
     struct statvfs vs;
     if (statvfs(path, &vs)) return js_throw_code(c, "sys.errno", "errno", lerr_errno(errno), NULL);
+    double more = fsops_more(path);
     JSValue o = JS_NewObject(c);
-    JS_SetPropertyStr(c, o, "total", JS_NewFloat64(c, (double)vs.f_blocks * vs.f_frsize));
-    JS_SetPropertyStr(c, o, "free", JS_NewFloat64(c, (double)vs.f_bavail * vs.f_frsize));
+    JS_SetPropertyStr(c, o, "total", JS_NewFloat64(c, (double)vs.f_blocks * vs.f_frsize + more));
+    JS_SetPropertyStr(c, o, "free", JS_NewFloat64(c, (double)vs.f_bavail * vs.f_frsize + more));
     return o;
 }
 

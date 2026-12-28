@@ -9,7 +9,9 @@
 
 #include <stddef.h>
 
-enum { SAFE_INFO = 1, SAFE_CREATE, SAFE_OPEN, SAFE_CLOSE, SAFE_ADD, SAFE_REMOVE, SAFE_NEWRECOVERY };
+enum { SAFE_INFO = 1, SAFE_CREATE, SAFE_OPEN, SAFE_CLOSE, SAFE_ADD, SAFE_REMOVE, SAFE_NEWRECOVERY, SAFE_SHRINK, SAFE_RESCUE, SAFE_DROP };
+/* two that take as long as a copy does, and stop when they are told to */
+#define LONG(o) ((o)->what == SAFE_SHRINK || (o)->what == SAFE_RESCUE)
 
 /* A request's secret texts, straight from the secret fields (secret/secfield.h): what isn't used is NULL */
 typedef struct { const char *name, *text; size_t n; } SafeSecret;
@@ -18,7 +20,9 @@ typedef struct {
     const char *path;
     double size;                            /* create */
     int password, key, keep;                /* create: which ways; keep: its password in Passwords */
-    const char *way;                        /* open: password, key, recovery, passwords; add: password, key */
+    const char *to;                         /* shrink: the new file, beside it; rescue: the new folder */
+    int cloud, unknown;                     /* rescue: also into a folder of a cloud or of the network, or one that may be shared: the files aren't encrypted there */
+    const char *way;                        /* open, shrink and rescue: password, key, recovery, passwords; add: password, key */
     const char *proof;                      /* add, remove, new recovery key: password, key, recovery */
     const char *label;                      /* add */
     const char *id;                         /* remove: one of info's */
@@ -34,6 +38,7 @@ int    safe_noted(int id);                  /* of a create or a new recovery key
 /* its JavaScript is new (the session's start, a change of style): the recovery keys nobody has written down are told again, and the safes whose key
  * was changed in an earlier session, or in one that ended by itself, and nobody has written down */
 void   safe_desktop_started(void);
+int    safe_cancel_person(int id);          /* the person pressed Cancel in the sheet: a rescue then deletes what it had copied out. safe_cancel only stops it */
 int    safe_set_closing(const char *path, int sleep, int lock, double idle);    /* 1 done: the safe has to be known (info, open) */
 char  *safe_list_json(void);                /* malloc: [{path, mount, readOnly}] */
 

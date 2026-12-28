@@ -10,6 +10,27 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Added
+
+- **Safes grow with what they hold, and can be made smaller or rescued** (docs/ENCRYPTED-DISKS.md). In 0.8.10.5-beta a safe's file has its whole maximum length from the start,
+  and on FAT32 and exFAT, as most USB sticks come, it also takes all of that space.
+  - **The file is as small as what it holds, and grows.** Until now a safe of up to 100 GB was a file 100 GB long with holes, and any program that doesn't know about them
+    copied, or uploaded, all of it. A new one is a few hundred MB long and gets longer while it is filled, up to the maximum chosen, on any disk, also on exFAT and FAT32. Nothing asks for the password
+    again, and it is still LUKS2 with ext4, which any Linux opens. A program that writes faster than it grows waits a moment and gets no error; Files asks for the room before it copies (on a stick, for a first piece of it). What it had
+    ahead when it closes stays in it, a few hundred MB, and never more than an eighth of what it holds once that is more. The safes there are go on opening as they are.
+    When closing leaves a large free end (a gigabyte, and a fifth of its file) that is said once for that safe, with how much it is and a button for Make It Smaller. When programs wait because its file is being
+    made longer, which on a slow stick takes seconds, the desktop goes on and says so ("Making room in …"). On exFAT, FAT32 and NTFS every byte is written twice as it grows, so filling it takes about twice as long as filling the stick.
+    If the disk it is on has errors, or a stick is pulled out while it grows, that is said as errors of the disk and not as a lack of space, and a copy or Make It Smaller that was waiting for room ends
+    at once. A kernel too old to hold back who writes (before 6.2) may stop a large copy into a safe on a stick with "no space": that is said once, when the safe opens there.
+    For the power cuts by hand (`tests/powercut/`), a virtual stick that loses what it wasn't told to flush, and a script that starts again after a stop that was cut short.
+  - **A stick pulled out with a safe open on it:** the safe closes by itself, so its key doesn't stay in memory, and a program that was writing in it isn't held back by the limit on what waits. A notice says which safe it was. With a file open it stays open and that is said once.
+  - **A damaged safe is left alone:** what a check can't repair without losing something isn't repaired, and later openings don't change a byte of it.
+  - **Its files can be copied out** when a check can't repair it: after that answer, "Rescue Its Files…" asks where to and copies them to a new folder, without opening or mounting the safe, and without changing it. They aren't encrypted there, and
+    the screen says so, with how many came out, how many things couldn't be read, and that some may be damaged without a sign. Cancel deletes what it had copied; whatever else ends it, what was saved stays and is told, at the next sign-in too, with
+    a button to delete it. Never into a safe or a folder shared on the network; into a Cloud folder only after a yes. A program with none of root's powers does the reading (docs/ENCRYPTED-DISKS.md 6.3).
+  - **Make It Smaller,** in the menu of a closed safe: a new one beside it with the same password and keys, as long as what it holds, and every file compared. The old one is only read, and
+    only the person deletes it. Cancel, a sleep or a sign-out stops it at any moment, and nothing half made is left.
+
 ### Fixed
 
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
