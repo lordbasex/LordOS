@@ -3,7 +3,7 @@
  * t1test.c: drives lordos-mac-touchbar's module on a throwaway VM with a fake T1 (faket1.c) and a made-up internal
  * keyboard and trackpad (uinput). Every result starts with "ok" or "FAIL". server/tests/macdrv/touchbar.sh runs it.
  *   t1test <hid-touchbar-mac.ko> <faket1.ko> <group> ...
- * Groups: basic-v basic-c (the form of the request the model takes first) stall malformed unplug autosuspend sleep
+ * Groups: basic-v basic-c (the form of the request the model takes first) latency stall malformed unplug autosuspend sleep
  * variants impostor fail other alone, and "installed", where the module must come by itself, from the installed package, and the fake T1
  * is there already ("none" for both files).
  * NOSENSOR=1 in the environment: a fake T1 without the light sensor, whose driver in the kernel has a locking bug of its own.
@@ -110,6 +110,16 @@ static void param(const char *module, const char *name, const char *v)
 	wr(p, v);
 }
 
+static long now(void)
+{
+	struct timespec t;
+
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+static const int usages[13] = { 0x29, 0x3a, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45 };
+
 /* ---- the fake T1 ---- */
 
 /* the last mode asked for; how (v: vendor request, c: HID's own) and how many requests were taken and refused */
@@ -152,10 +162,10 @@ static void clearlog(void) { wr(FAKE "log", "0"); }
 /* 0, or 1 + the milliseconds it took */
 static int waitmode(int m, int t)
 {
-	for (int i = 0; i < t; i += 10, ms(10))
+	for (long from = now(); now() - from < t; ms(10))
 		if (lastmode(0, 0, 0) == m)
-			return i + 1;
-	return 0;
+			return now() - from + 1;
+	return lastmode(0, 0, 0) == m ? t : 0;
 }
 
 static void plug(int on) { wr(FAKE "plug", on ? "1" : "0"); }
@@ -265,14 +275,6 @@ static void drain(int f)
 		;
 }
 
-static long now(void)
-{
-	struct timespec t;
-
-	clock_gettime(CLOCK_MONOTONIC, &t);
-	return t.tv_sec * 1000 + t.tv_nsec / 1000000;
-}
-
 /* the key events of the next t ms, each as code * 10 + value */
 static int events(int f, int *o, int max, int t)
 {
@@ -322,7 +324,6 @@ static int touch(int f, int usage)
 	return -(na * 10 + nb) - 1;
 }
 
-static const int usages[13] = { 0x29, 0x3a, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45 };
 static const int fkeys[13] = { KEY_ESC, KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9,
 			       KEY_F10, KEY_F11, KEY_F12 };
 static const int special[13] = { KEY_ESC, KEY_BRIGHTNESSDOWN, KEY_BRIGHTNESSUP, KEY_F3, KEY_F4, KEY_KBDILLUMDOWN,
@@ -575,6 +576,48 @@ static void t_basic(char form)
 	ok(lastmode(0, 0, 0) == OFF, "the bar is left dark");
 	ok(waitdrv(2, "hid-generic"), "hid-generic has the interface back");
 	ok(barkeys(fkeys), "and the bar's keys are F1-F12, as before the driver");
+}
+
+/*
+ * Fn at 300 random moments, some while the driver is still talking to the T1. A slow answer counts when the VM itself
+ * wasn't late: "late" is how much longer than asked for its sleeps took meanwhile.
+ */
+static void t_latency(void)
+{
+	int slow = 0, worst = 0, on = 0;
+	long from, t, late, s;
+
+	start();
+	srand(11);
+	for (int i = 0; i < 300; i++) {
+		usleep(rand() % (i % 3 ? 5000 : 300000));
+		if (i & 1) {	/* the bar was touched just before */
+			bar(usages[i % 13]);
+			usleep(rand() % 3000);
+			bar(0);
+		}
+		clearlog();
+		on = !on;
+		from = now();
+		fn(on);
+		late = 0;
+		while (lastmode(0, 0, 0) != (on ? FN : SPECIAL) && now() - from < 3000) {
+			s = now();
+			usleep(1000);
+			if (now() - s - 1 > late)
+				late = now() - s - 1;
+		}
+		t = now() - from;
+		if (t > worst)
+			worst = t;
+		if (t > 60)
+			printf("     change %d took %ld ms; the VM was up to %ld ms late\n", i, t, late);
+		if (t > 60 && late < t / 3)
+			slow++;
+	}
+	fn(0);
+	ok(!slow, "Fn 300 times at random moments: %d slow answers of the driver's (longest %d ms)", slow, worst);
+	stop();
 }
 
 static void t_stall(void)
@@ -1017,6 +1060,8 @@ int main(int c, char **v)
 			t_basic('v');
 		else if (!strcmp(v[i], "basic-c"))
 			t_basic('c');
+		else if (!strcmp(v[i], "latency"))
+			t_latency();
 		else if (!strcmp(v[i], "stall"))
 			t_stall();
 		else if (!strcmp(v[i], "malformed"))

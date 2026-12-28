@@ -57,9 +57,14 @@ driver)
 usbmuxd)
     i=0; while ! apt-get -qq update 2>/tmp/o && [ $i -lt 5 ]; do sleep 3; i=$((i + 1)); done
     is "Debian's usbmuxd installs" sh -c 'DEBIAN_FRONTEND=noninteractive apt-get -y install --no-install-recommends usbmuxd > /tmp/o 2>&1' || tail -20 /tmp/o
+    # without our rule: usbmuxd's switches the T1 off, and then its daemon chooses a configuration. The real T1 has three
+    # and the fake one only one, so here the daemon gives the bar back; a real one may be left in another.
     mv $RULE /root/rule; udevadm control --reload
-    fake
+    systemctl mask --runtime usbmuxd; fake
     is "without our rule, usbmuxd's switches the T1 off (so the test sees it)" [ -z "$(drv 2)" ]
+    systemctl unmask --runtime usbmuxd; replug
+    echo "     without our rule, with its daemon: $(systemctl is-active usbmuxd), interface 2: $(drv 2)"
+    journalctl -b -u usbmuxd --no-pager | grep -iE 'config|driver|open|connect' | tail -5 | sed 's/^/     /'
     mv /root/rule $RULE; udevadm control --reload; systemctl stop usbmuxd
     replug
     is "with our rule the bar works" has 2 hid-touchbar-mac
