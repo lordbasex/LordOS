@@ -49,6 +49,11 @@ destino está en el mismo disco que tus archivos.
 
 **Quitar tarea…** y **Quitar destino…** dejan de copiar. Las copias que ya están hechas quedan en sus discos: no se borra nada.
 
+**Si un disco ya tiene copias**, de una tarea que quitaste o de otra computadora, su destino lo dice: tocá **Verlas…**, elegí cuáles y tocá
+**Seguir con ellas**. Después podés restaurar desde ellas en **Restaurar**, y las nuevas se suman. Si tienen contraseña, hace falta la que tenían cuando se
+hicieron. Si no tienen, seguí con ellas solo si sabés de dónde vienen: cualquiera que haya tenido el disco pudo cambiarlas. En una computadora nueva,
+creá una tarea, agregá ese disco como destino y hacé lo mismo.
+
 ## Restaurar
 
 En **Restaurar** elegí la tarea, el destino y la fecha, y navegá como en Archivos. Podés **restaurar** un archivo, una carpeta, varios a
@@ -62,7 +67,7 @@ Al terminar, un [aviso](help:notifications) te cuenta cómo fue.
 ## Con contraseña
 
 - Se elige al agregar el destino, o después en **Protección**, mientras todavía no tenga copias. Cada destino tiene la suya. Si uno ya
-  tiene copias sin contraseña, agregá otra carpeta de ese disco como destino.
+  tiene copias sin contraseña, dejalo sin contraseña o agregá otra carpeta de ese disco como destino.
 - Se escribe **una vez por sesión**. Hasta entonces, ahí no se copia nada.
 - **Si la perdés, nadie puede abrir esas copias**, tampoco LordOS. Anotala en un lugar seguro.
 - Se cifra lo que hay dentro de los archivos. Los nombres de los archivos y las carpetas se pueden leer igual.

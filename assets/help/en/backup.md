@@ -48,6 +48,11 @@ about a destination on the same disk as your files.
 
 **Remove Job…** and **Remove Destination…** stop the backups. The ones already made stay on their disks: nothing is deleted.
 
+**If a disk already has backups**, of a job you removed or of another computer, its destination says so: press **See Them…**, choose them and press
+**Go On With Them**. Then you can restore from them in **Restore**, and the new ones are added. If they have a passphrase, you need the one they were made
+with. If they don't, go on with them only if you know where they come from: anybody who has had the disk could have changed them. On a new
+computer, make a job, add that disk as its destination and do the same.
+
 ## Restoring
 
 In **Restore** choose the job, the destination and the date, and browse as in Files. You can **restore** a file, a folder, several at
@@ -61,7 +66,7 @@ When it finishes, a [notification](help:notifications) tells you how it went.
 ## With a passphrase
 
 - It is chosen when you add the destination, or later in **Protection**, while it has no backups yet. Each destination has its own. If one
-  already has backups without a passphrase, add another folder of that disk as a destination.
+  already has backups without a passphrase, leave it without one, or add another folder of that disk as a destination.
 - You type it **once per session**. Until then, nothing is copied there.
 - **If you lose it, nobody can open those backups**, not even LordOS. Write it down somewhere safe.
 - What is inside the files is encrypted. The names of files and folders can still be read.

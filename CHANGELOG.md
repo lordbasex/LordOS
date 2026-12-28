@@ -119,6 +119,20 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     same schedule, same folder, and nothing is copied again. Up to 16.
   - Each job has one or more **destinations**, up to 8: a disk or a folder of one. Each keeps everything of the job or only what you
     tick, and has its own schedule, with a time for the daily and weekly ones, its own passphrase and its own state.
+  - **Backups that are already on a disk are found.** Removing a job, a damaged list of jobs, or a new computer left them on the disk with no way to
+    open them from LordOS. A destination now says that there are others, whose they are, when the last one was made and whether they have a
+    passphrase, and can go on with them or restore from them. The last backup there was is never thinned out.
+  - Changing what a job copies keeps the old folders until the new ones are accepted, in memory and in the file, also if the power goes. Replacing
+    all of them with one that was refused removed the job.
+  - A folder to copy that became a link, or is on another disk now, is told by name and the backup doesn't count as good. It was
+    told as done, with nothing of it copied, and the older backups that had it were thinned out.
+  - Asking for a passphrase stops the backup that is running, which went on without one. Where there are backups without a passphrase already, it says so
+    and can be left without one; it was a dead end.
+  - Once a destination was encrypted, backups without a passphrase that somebody puts on its disk are never restored as if they were yours.
+  - A `LordOS-Backups` folder that is a link isn't followed. It could send the backups anywhere, the home folder itself included.
+    A folder with an impossible date on the disk no longer holds Backups. An error of the disk at the very end makes the
+    backup fail. Two sessions don't write in the same folder at once. These four are in 0.8.10.4 too.
+  - After a damaged list of jobs with Backups turned off, the schedule comes back; it stayed by hand. No damaged file that was kept is written over.
   - A disk that isn't connected, is full, is locked or fails doesn't hold the others. They are copied one at a time, so one that stops
     answering in the middle of a copy does hold them, and Backups says which.
   - The window is new: Jobs, Restore and Settings. It says when a job has a single destination, or one on the same disk as

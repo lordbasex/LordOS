@@ -49,6 +49,11 @@ destino está no mesmo disco que os seus arquivos.
 
 **Remover tarefa…** e **Remover destino…** param de copiar. As cópias já feitas ficam nos seus discos: nada é apagado.
 
+**Se um disco já tem cópias**, de uma tarefa que você removeu ou de outro computador, o destino avisa: clique em **Ver…**, escolha-as e clique em
+**Continuar com elas**. Depois você pode restaurar a partir delas em **Restaurar**, e as novas se somam. Se têm senha, é preciso a que tinham quando
+foram feitas. Se não têm, continue com elas só se souber de onde vêm: qualquer pessoa que tenha tido o disco pode tê-las alterado. Em um computador
+novo, crie uma tarefa, adicione esse disco como destino e faça o mesmo.
+
 ## Restaurar
 
 Em **Restaurar** escolha a tarefa, o destino e a data, e navegue como no Arquivos. Você pode **restaurar** um arquivo, uma pasta, vários
@@ -62,7 +67,7 @@ Ao terminar, um [aviso](help:notifications) conta como foi.
 ## Com senha
 
 - Ela é escolhida ao adicionar o destino, ou depois em **Proteção**, enquanto ele ainda não tem cópias. Cada destino tem a sua. Se um já
-  tem cópias sem senha, adicione outra pasta desse disco como destino.
+  tem cópias sem senha, deixe sem senha ou adicione outra pasta desse disco como destino.
 - Ela é digitada **uma vez por sessão**. Até lá, nada é copiado ali.
 - **Se você a perder, ninguém consegue abrir essas cópias**, nem o LordOS. Anote-a em um lugar seguro.
 - O que está dentro dos arquivos é criptografado. Os nomes dos arquivos e das pastas ainda podem ser lidos.

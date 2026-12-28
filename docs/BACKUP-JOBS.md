@@ -62,6 +62,11 @@ that aren't yours", and isn't a failure.
 into the new backup (17.4). A source that is there and empty when the last backup had thousands of files isn't copied without asking: "It is
 empty. Has it moved?".
 
+**In stage 1:** each source is checked before and after each run (`bkj_source_check`). One that became a link, or is another disk now, isn't
+copied: that backup counts as failed, with `backup.sourceChanged` and its name, `lastOk` stays, and thinning keeps the last backup that has it.
+If all of them did, no backup is made and none is thinned. That the last backup lacks one is remembered only for the session: after
+signing in again and until the next run, `lastOk` can be that backup's.
+
 ### 3.2 In the backup
 
 The top of a backup is the home, as today, and only the branches that were chosen are in it. Each source outside of the home goes in
@@ -132,7 +137,8 @@ A code folder has more files than a home, and most can be made again.
 └── <host>-<user>~<job id>.v2/   encrypted: section 6. Nothing with a name in clear
 ```
 
-An id, and not a number, so that two computers with one disk never meet, as they don't today.
+An id, and not a number, so that two computers with one disk never meet, as they don't today. The id is only in the settings, so a folder that no
+job here has is found by looking at the disk, and a job can go on with it (16.3).
 
 ## 5. Settings
 
@@ -335,6 +341,9 @@ names. The home's files go into the new home, whatever the user is called now. A
 job from this computer**, which adds this computer to the ones that may sign, makes the index from the list and doesn't copy again what is
 the same. The other computer, if there still is one, keeps its own folder.
 
+**In stage 1**, for a disk: a new job with a destination on it, and the backups that are found there (16.3). There is no "only restore" apart: by
+hand is that.
+
 What is needed for that is on the recovery key's page: "the disk or the account, and this key". For whoever keeps the account's own password
 only in the vault that is in the backup, that is a circle: the page says to keep it out of there.
 
@@ -497,10 +506,13 @@ section 17 says so. "Today" in this section is what Backups did before it (0.8.1
 | `sources` | rels; one inside another is dropped when saving. An item that isn't text is refused, `backup.sourceOutside`: stage 1b has an object there (17.1), and `BkjSource` already has room for it. **One in the home that is really another disk** mounted there, or that is behind a link, would be silently empty, because the walk never leaves the home's file system: `backup.sourceOutside` too. Only the disk knows that, so a new source is checked as a new destination is (16.5) |
 | `include` | `null`: everything of the job. A list: only that. What isn't under a source is refused, `backup.badPath`; what is excluded stays out. A mark on another disk counts as one that isn't there (`missing`). **An empty list is never "everything"**: a destination gets one when all it had was under a source that was refused (16.5). It stays, copies nothing (`backup.sourceMissing`), and goes back in a `configure` as it came. Any other empty list, of a new destination or of one that had marks, is refused, `backup.badConfig` |
 | `interval`, `at` | `hourly`, `daily`, `weekly`, `manual`. `at`, "HH:MM" of the local clock, only for the two in the middle |
-| `encrypt` | As in `backup.json`: once seen encrypted, it stays |
+| `encrypt` | It is asked for. Once `sealed`, it stays |
+| `sealed` | `true`: this destination **has been seen encrypted**, or its passphrase was set or opened here. Written by lord-server only, never taken from a `configure`, and never taken back, whatever its disk holds now. Not there in settings of before: then, where `encrypt` is asked for and what is on the disk isn't encrypted, nothing is copied nor restored until the person decides (`backup.encAsked`) |
+| `folder` | The folder under `LordOS-Backups` whose backups this destination goes on with (16.3). Not there: the job's own. Of one destination only, `backup.folderInUse` |
+| `from` | With `folder`: the newest backup there was when it was chosen. Thinning never takes it. Written by lord-server only |
 
 **Reading it.** Unknown fields are ignored. An id twice, a value out of its set, a path that isn't absolute: the file is damaged. **A
-damaged one is never taken as "no jobs"**: it is renamed `backup-jobs.json.bad`, the first job is made again from `backup.json`, and the
+damaged one is never taken as "no jobs"**: it is renamed `backup-jobs.json.bad` (`.bad-2`… when there is one: none is written over), the first job is made again from `backup.json`, and the
 window says it. With a `version` this LordOS doesn't know, the file isn't touched and only the first job works, from `backup.json`, as in a
 LordOS from before. Then `settings` is `newer` and, until a LordOS that knows it is back:
 
@@ -508,7 +520,12 @@ LordOS from before. Then `settings` is `newer` and, until a LordOS that knows it
 - a `configure` with a list `jobs` is refused, `backup.saveFailed`, and so is turning Backups off. Pause works, as it is never saved;
 - a `configure` in the old form works, and writes `backup.json` without `jobs`: the newer LordOS will take it as an older one's change.
 
-A file that is there and can't be read (its permissions, the disk) isn't renamed: it is told as `damaged`, and nothing is saved over it.
+A file that is there and can't be read (its permissions, the disk) isn't renamed: it is told as `damaged`, and nothing is saved over it, nor by a
+`configure` in the old form when it is `backup.json` (`backup.saveFailed`). A `backup.json` that can't be read while the jobs can is put aside
+as `.bad` before a new one is written.
+
+**A job never is in the file with less than it had while something new is checked.** New sources and new marks are beside the old ones until all are
+taken; then the old ones that were taken out go, in the same save. If one is refused, that job stays as it was, and `choices` says which.
 
 **`backup.json` is written after it, each time,** with what an older LordOS can do, and one more field:
 
@@ -518,7 +535,9 @@ A file that is there and can't be read (its permissions, the disk) isn't renamed
 
 - It is the first job's first destination, if the job covers the whole home and that destination takes everything. Otherwise **there is no
   `dest`**, and an older LordOS makes no backup rather than another one. (Not `"dest": ""`: those versions refuse the whole file for it, and save
-  it again without the exclusions.) With `off`, `interval` is `manual`.
+  it again without the exclusions.) With `off`, `interval` is `manual`, and two more fields that only this version reads say it: `"off": true` and
+  `"every"`, the schedule. So the first job made again from this file is off, with its schedule. One with a `folder` has no `dest` here either: that LordOS
+  would write in its own.
 - **It only names a destination in today's format.** With one in another (stage 3) there is no `dest` either: an older LordOS doesn't know that
   format and would start a series in the clear beside the encrypted one.
 - **`jobs` says who wrote it.** An older LordOS drops the field when it saves (Known: `config_text` writes five fields, `parse_config`
@@ -549,8 +568,27 @@ backups.
 change, and `job.json` (`{"v":1,"id","name"}`) in the second kind, for whoever finds the disk. The top of a backup is always the home, with
 only what the job covers under it, so adding a source or a mark never makes the rest be copied again.
 
-A folder that is there already, because the job was removed and made again or the disk comes from another installation, goes on. **Removing
-a job or a destination never deletes a backup.**
+**Removing a job or a destination never deletes a backup.** But a job that is made again has another id, and so another folder. The same after the list
+of jobs was damaged or lost, and on another computer, whose name is in the folder's. So each look at a destination's disk also lists the
+other folders of ours that are there (`bkj_found`), the status tells them (`found`, 16.5), and a destination can go on with one, by its
+`folder`: its next backup is linked with the last one there, Restore shows what there is, and an encrypted one asks for the passphrase it was
+made with.
+
+- **What a disk says is somebody else's word.** Only names of the form above, that aren't links; at most 16 for each destination, 4096 entries
+  looked at; `job.json` opened with `O_NOFOLLOW | O_NONBLOCK`, a plain file under 2 KB, its `id` that of the folder, its name 64 characters without
+  control ones. Otherwise the folder is told without a name. It is asked again when one is taken: `backup.folderGone`, `backup.folderIsLink`.
+- **Whose they are is the person's to decide.** Taking one is a final button, and for one without a passphrase the sheet says that anybody who has
+  had the disk could have changed it. An encrypted one brings `encrypt` and `sealed` with it.
+- Two computers with one disk see each other's. So it is said in full only when a destination has no backups of its own, or began in the last day, or
+  the list of jobs was just damaged; else it is a line, "Other backups on this disk…".
+- The last backup of what there was is never thinned out by those that come after (`from`). `job.json` keeps the folder's id.
+- An older LordOS, with the same home, has no `dest` while the first job's first destination has a `folder`.
+
+**Nothing under the destination is reached through a link.** `LordOS-Backups` and the job's folder are opened one from the other by descriptor, with
+`O_NOFOLLOW`; one that is a link is `refused`, `backup.folderIsLink`, and nothing is written, thinned nor restored. The destination's own path may
+have links, as always. A name counts as a backup only with a date that exists, from 1970 to 3000. While a run, a deletion or a setup writes there it holds
+a `flock` on the job's folder: another session's is `backup.destBusy`. It goes with whoever holds it, so none is left behind.
+**A backup is one only after `syncfs`, `fsync` and the rename answered well**; an I/O error there fails the run, and that backup is deleted, not linked from.
 
 ### 16.4 One thread for all
 
@@ -670,13 +708,15 @@ more than any limit of 16.1, `backup.tooManyJobs` (exclusions: today's `backup.t
 anything else, `backup.badConfig`. An exclusion that covers everything a destination takes isn't refused, as a change of the sources can undo it: that
 destination fails, `backup.allExcluded`.
 
-A refused source takes with it the marks that were under it. A destination that had no others is left with `include: []` (16.2).
+A refused source takes with it the marks that were under it. A destination that had no others is left with `include: []` (16.2). A job that had sources
+keeps all it had (16.2).
 
 **`status()`** has all of today's fields, with what they said, and:
 
 ```json
 "rev": 12, "off": false, "settings": "ok",
 "now": [ { "kind": "backup", "job": "00000000", "dest": "3f0a91c2", "silent": false } ],
+"found": [ { "dest": "3f0a91c2", "folder": "old-laptop-ana~5c20e1aa", "name": "Photos", "count": 31, "last": 1790000000, "encrypted": true } ],
 "choices": [ { "job": "9b1d22f7", "path": "/media/ana/Travel", "source": false, "pending": false, "ok": false, "error": "backup.destUnwritable" } ],
 "jobs": [ { "id": "00000000", "dests": [ {
     "id": "3f0a91c2", "state": "idle", "why": "", "available": true, "checking": false, "free": 3900000000000, "total": 8000000000000,
@@ -691,6 +731,8 @@ A refused source takes with it the marks that were under it. A destination that 
 | `settings` | `ok`, `damaged` or `newer` (16.2) |
 | `state`, `dest`… at the top | today's, about the first destination of the first job. **With no destination `state` is `idle`**, `dest` is `""`, `destAvailable` false, `destFree` and `destTotal` -1: it is `dest` that says it. `nodest` is a disk that isn't there |
 | `now` | What is being done, **a list**: empty when nothing is, at most one in stage 1, up to three in stage 1b, never two on one destination. `kind`: `backup`, `restore`, `delete`. `silent`: the disk hasn't answered for a minute, and in stage 1 the others wait for it |
+| `found` | The backups on the disk of `dest` that no destination of these settings writes (16.3): `name` `""` when it isn't known, `last` the newest one's time. 32 at most |
+| `encrypted` | It **is**: the disk says so, or `sealed`. One where it was only asked for has it `false`, with `encrypt` in the settings |
 | `choices` | Of the last `configure`: each new destination, and each new source (`source`, and `path` as it was sent), being checked, taken or refused |
 | `state` | `idle`, `waiting` (due or asked for, and another one is running), `running`, `paused`, `nodest`, `locked`, `unlocking`, `restoring`, `deleting`, `failed` (`last.error`), `refused` (`why` is the code). With `paused`, `why` is `battery` when it isn't the person's pause |
 | `progress` | as today's, only in one that is copying, also when it is paused halfway |
@@ -704,7 +746,12 @@ Times are in seconds. The whole text is at most 256 KB; names of files are only 
 those of `last` are left out first.
 
 **New error codes** (in `errors.json`): `backup.changedMeanwhile`, `backup.noSuchJob`, `backup.sourceOutside`, `backup.sourceMissing`,
-`backup.destTwice`, `backup.tooManyJobs`, `backup.badName`, `backup.allExcluded`.
+`backup.destTwice`, `backup.tooManyJobs`, `backup.badName`, `backup.allExcluded`, `backup.folderIsLink`, `backup.folderGone`, `backup.folderInUse`,
+`backup.destBusy`, `backup.encAsked`, `backup.sourceChanged` (with `path`).
+
+**Encryption asked for while a backup runs** stops that run: nothing more is written in the clear. With backups without a passphrase there, none can be set
+(`backup.plainBackupsExist`), and turning it off is the way out: `encrypt` goes back to false as long as it isn't `sealed`. **No answer about
+protection comes from what the disk holds now:** whoever has it could empty it and put others.
 
 ### 16.6 Who builds what
 
