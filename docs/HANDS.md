@@ -624,6 +624,12 @@ the other:
   un-muting and refused too; lowering it is never refused. Muting, a profile with
   outputs only, "off", and everything of an output, is never refused. Choosing another camera in the Camera
   is `media.camera` again, refused by name.
+- **Which microphone or camera an app uses** (after 0.8.10.5): the choice in the settings of Voice Recorder, Camera, Screenshots and
+  LordOS Studio and in Personal Voice's sheet, "Record with the microphone", Mic Mode and the camera for every app. An agent
+  that saved one would have the person's own next recording listen. Two layers: the shared cards (`sdk/sourcepicker.jsx`) are in a
+  `<DenyView handsDeny="never">`, whatever window they are in, and every write goes through `capturePatch` (`sdk/handsdeny.js`), which
+  drops only that change and refuses the input as `person-only`. So Screenshots' Options menu, which an agent may use for the rest,
+  can't turn the microphone on. Turning it off is let through. Tests: `tests/source_settings_scene.mjs`, `tests/hands_deny_test.mjs`.
 - **A web app's question** for the camera, the microphone, the screen, the location or notifications is drawn in the
   system band, and the native under it (`lord.webapps.answer`) is on the closed list too.
 

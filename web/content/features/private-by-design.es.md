@@ -59,6 +59,8 @@ Permisos que una app puede declarar: archivos, portapapeles, notificaciones, red
 
 [[shot:4]]
 
+**En desarrollo, para la próxima versión:** cada app que usa el micrófono o la cámara tiene la elección en su propia ventana de Ajustes, con el nombre del que está en uso y un nivel en vivo. El nivel escucha solo mientras esa ventana está abierta y con el permiso de esa app; no se graba nada. Un agente de IA no puede cambiar cuál se usa, ni activar que se grabe con el micrófono.
+
 ## Las preguntas del lector escéptico
 
 **¿Se puede saltear el aviso?** La app aislada no. El aviso lo dibuja la sesión, fuera de la ventana de la app. La respuesta llega directo a `lord-server`, y el broker lee en C la decisión guardada en cada pedido. El archivo de decisiones está fuera de lo que Landlock le deja ver a la app, y `lord.fs` se niega a escribirlo. Una app podría dibujar un diálogo falso dentro de su propia ventana, pero tocarlo no cambia nada. El hueco honesto: una app de Linux, que de forma predeterminada no está en caja de arena y corre como vos, podría editar `permisos.json` como cualquier otro archivo de tu carpeta personal, salvo que esté restringida con "sin acceso a tus archivos".

@@ -59,6 +59,8 @@ Permissions an app can declare: files, clipboard, notifications, network, camera
 
 [[shot:4]]
 
+**In development, for the next version:** each app that uses the microphone or the camera has the choice in its own Settings window, with the name of the one in use and a live level. The level listens only while that window is open and with that app's permission; nothing is recorded. An AI agent can't change which one is used, nor turn on recording with the microphone.
+
 ## The skeptical reader's questions
 
 **Can the prompt be bypassed?** Not by the isolated app. The prompt is drawn by the session, outside the app's window. The answer reaches `lord-server` directly, and the broker reads the stored decision in C on every request. The decisions file is outside what Landlock lets the app see, and `lord.fs` refuses to write it. An app could draw a fake dialog inside its own window, but clicking it changes nothing. The honest gap: a Linux app, which isn't sandboxed by default and runs as you, could edit `permisos.json` like any other file in your home, unless it is restricted with "no access to your files".
