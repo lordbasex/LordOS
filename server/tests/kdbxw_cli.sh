@@ -24,7 +24,7 @@ echo "keepassxc-cli $(keepassxc-cli --version)"
 
 # 1. our files, opened by KeePassXC: every cipher, KDF and compression, with and without a key file
 head -c 64 /dev/urandom >key.bin
-for c in aes chacha; do for z in gzip plain; do for k in aes argon2d argon2id; do for kf in '' key.bin; do
+for c in aes chacha twofish; do for z in gzip plain; do for k in aes argon2d argon2id; do for kf in '' key.bin; do
     f=o-$c-$z-$k-${kf:-nokey}.kdbx
     KF=${kf:+-k $kf}
     yes "make $f" "$TOOL" make "$f" "$PW" $c $z $k $kf
