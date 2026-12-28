@@ -962,6 +962,19 @@
           }
         },
         {
+          "id": "backups",
+          "q": {
+            "en": "Can LordOS back up my files?",
+            "es": "¿LordOS puede hacer copias de seguridad de mis archivos?",
+            "pt": "O LordOS pode fazer backup dos meus arquivos?"
+          },
+          "a": {
+            "en": "Yes. Backups copies your home folder to an external disk every hour, day or week, keeps older versions, and can encrypt them with a passphrase. Each backup only takes the space of what changed. In the latest release (0.8.10.4-beta) there is one destination. Several jobs, each with its own folders, disks and schedules, are in development. A cloud account can't be a destination.",
+            "es": "Sí. Copias de seguridad copia tu carpeta personal a un disco externo cada hora, cada día o cada semana, guarda versiones anteriores y puede cifrarlas con una contraseña. Cada copia solo ocupa lo que cambió. En la última versión (0.8.10.4-beta) hay un solo destino. Varias tareas, cada una con sus carpetas, discos y horarios, están en desarrollo. Una cuenta en la nube no puede ser un destino.",
+            "pt": "Sim. O Backups copia a sua pasta pessoal para um disco externo a cada hora, dia ou semana, guarda versões anteriores e pode criptografá-las com uma senha. Cada cópia só ocupa o que mudou. Na última versão (0.8.10.4-beta) há um só destino. Várias tarefas, cada uma com as suas pastas, discos e horários, estão em desenvolvimento. Uma conta na nuvem não pode ser um destino."
+          }
+        },
+        {
           "id": "cleaner",
           "q": {
             "en": "Does LordOS have a disk cleaner?",

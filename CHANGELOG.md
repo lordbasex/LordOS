@@ -114,6 +114,25 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Backups: several jobs, each with several disks (#200; stage 1 of docs/BACKUP-JOBS.md).** In development for 0.8.10.6.
+  - A **job** says what is copied: your whole home folder, or the folders and files of it you choose. *Personal* is the one you had: same disk,
+    same schedule, same folder, and nothing is copied again. Up to 16.
+  - Each job has one or more **destinations**, up to 8: a disk or a folder of one. Each keeps everything of the job or only what you
+    tick, and has its own schedule, with a time for the daily and weekly ones, its own passphrase and its own state.
+  - A disk that isn't connected, is full, is locked or fails doesn't hold the others. They are copied one at a time, so one that stops
+    answering in the middle of a copy does hold them, and Backups says which.
+  - The window is new: Jobs, Restore and Settings. It says when a job has a single destination, or one on the same disk as
+    your files. Removing a job or a destination never deletes a backup.
+  - The menu bar item shows each job's disks and what is wrong, and a notification says when a disk hasn't been connected for 7 days.
+  - A restore makes a backup that is running step aside; it was refused before.
+  - Going back to an older LordOS, it goes on with the first job. What you change there comes back with you, except turning a
+    destination's encryption off, which is only done here.
+  - `lordos-backup` still works on the first job's first destination only.
+  - In all languages. In Spanish and Portuguese a passphrase is now "contraseña" and "senha" everywhere in Backups, and Help's page is about the new
+    window.
+  - *Not yet:* clouds, security keys and folders outside the home folder. *Not verified:* days of use on real disks, and the security
+    review.
+
 - **Cloud: Google Drive is a verified provider (#693).** A person's Check This Account report on 0.8.10.4 (x86-64, rclone v1.75.2) passed its
   10 steps, links included, so Add Account lists it with the verified ones (`assets/cloud/providers.json`, docs/CLOUD.md 19.1). As
   with every verified provider, Add Account no longer asks which app signs in; your own app stays in the account's Advanced.
