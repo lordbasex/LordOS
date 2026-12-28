@@ -82,7 +82,7 @@ static void hostile(KdbxDoc *d, In *in, int steps) {
         XNode *g = pick(d, a, "Group"), *e = pick(d, a, "Entry"), *n = c & 1 && e ? e : g;
         uint8_t u[16];
         if (!g || count(kdbxw_top(d), "Entry") + count(kdbxw_top(d), "Group") > 60) return;
-        switch (op % 16) {
+        switch (op % 17) {
         case 0: case 1: { pool_id(b, u); char *t = b64_encode(u, 16); kdbxw_child_set(n, "UUID", t); sm_free(t); break; }
         case 2: { XNode *to = pick(d, b, "Group"); XNode *up = to; while (up && up != n) up = up->parent; if (!up) kdbxw_copy_into(d, to, d, n); break; }
         case 3: kdbxw_move(n, pick(d, b, "Group"), NOW + (int)c); break;
@@ -96,6 +96,11 @@ static void hostile(KdbxDoc *d, In *in, int steps) {
         case 12: if (e) kdbxw_attach(d, e, PICK(texts, b), &in->p[0], in->n < 8 ? in->n : 8, 0); break;
         case 13: { pool_id(b, u); char *t = b64_encode(u, 16); kdbxw_child_set(kdbxw_meta(d), "RecycleBinUUID", t); sm_free(t); break; }
         case 14: kdbxw_delete(d, n, NOW); break;
+        case 16: {                                           /* something a program may leave out of the file's own part */
+            XNode *m = c & 1 ? xml_child(d->root, "Root") : kdbxw_meta(d), *k = m && m->nkids ? m->kids[b % (unsigned)m->nkids] : NULL;
+            if (k && k != kdbxw_top(d)) kdbxw_drop(k);
+            break;
+        }
         case 15: { XNode *k = n->nkids ? n->kids[b % (unsigned)n->nkids] : NULL; if (k && strcmp(k->name, "Group") && strcmp(k->name, "Entry")) kdbxw_drop(k); break; }
         }
     }
@@ -147,9 +152,21 @@ static void sound(KdbxDoc *d) {
     kdbxw_free(&f);
 }
 
+/* the file read again, perhaps from a program that doesn't write Meta */
+static void again(KdbxDoc *d, int bare) {
+    uint8_t *b;
+    size_t n;
+    char err[64];
+    if (bare) kdbxw_drop(kdbxw_meta(d));
+    NEED(!kdbxw_write(d, COMP, &b, &n, err, sizeof err));
+    kdbxw_free(d);
+    NEED(!kdbxw_open(d, b, n, COMP, err, sizeof err) && kdbxw_meta(d));
+    sm_free(b);
+}
+
 static void one(const uint8_t *p, size_t n) {
     In in = { p, n };
-    unsigned how = take(&in), k = take(&in);
+    unsigned how = take(&in), k = take(&in), bare = take(&in);
     KdbxDoc o, t;
     KSnap s = { 0 };
     KMerge r;
@@ -173,6 +190,8 @@ static void one(const uint8_t *p, size_t n) {
         sm_free(txt);
     }
     hostile(&t, &in, (int)(k >> 4));
+    if (bare & 1) again(&o, 1);
+    if (bare & 2) again(&t, 1);
     person(&o, &in, (int)(how >> 3 & 7));
     if (how & 64) hostile(&o, &in, 6);
     NEED(!kmap_merge(&t, &o, s.v ? &s : NULL, NULL, 0, NOW + 3, &r));
@@ -214,7 +233,7 @@ int main(int argc, char **argv) {
     signal(SIGABRT, on_abort);
     __sanitizer_set_death_callback(on_death);
     unsigned long runs = 0, places = 0;
-    for (int i = 0; i < 40; i++) { uint8_t b[160]; for (size_t k = 0; k < sizeof b; k++) b[k] = (uint8_t)rnd(); add_seed(b, sizeof b); }
+    for (int i = 0; i < 40; i++) { uint8_t b[160]; for (size_t k = 0; k < sizeof b; k++) b[k] = (uint8_t)rnd(); b[2] = (uint8_t)i; add_seed(b, sizeof b); }
     for (int i = 0; i < nseeds; i++) { memcpy(cur, seeds[i].p, curn = seeds[i].n); runs_new(cur, curn); }
     for (time_t end = time(NULL) + secs; time(NULL) < end;) for (int q = 0; q < 16; q++, runs++) {
         int s = (int)(rnd() % (uint32_t)nseeds);

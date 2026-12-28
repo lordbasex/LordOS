@@ -814,6 +814,10 @@ static int open_known(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t
     if (!d->tk) bad = 1;
     if (bad) { bad = room.big || d->nbins >= MAX_BINS; kdbxw_free(d); return fail(err, errn, bad ? "too-big" : "memory"); }
     if (!kdbxw_top(d)) { kdbxw_free(d); return fail(err, errn, "corrupt"); }
+    if (!kdbxw_meta(d)) {                                   /* a program may leave it out. From here on there is always one */
+        XNode *m = node_new("Meta");
+        if (!m || insert_at(d->root, m, 0)) { xml_free(m); kdbxw_free(d); return fail(err, errn, "memory"); }
+    }
     long nodes = 0;
     if (check(d->root, 1, &nodes)) d->notes |= KDBXW_CANT_WRITE;
     return 0;
