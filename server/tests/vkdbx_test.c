@@ -146,9 +146,9 @@ static const char KF[] = "a key file of more than thirty-two bytes, as any of th
 static int opens_with(const uint8_t *b, size_t n, const KWays *w, int type, const VFactors *f) {
     Tries t;
     KdbxDoc d;
-    int main = -1, r = 0;
+    int r = 0;
     char e[64];
-    tries_of(&t, w, type, f, &main);
+    tries_of(&t, w, type, f);
     for (int i = 0; i < t.n && !r; i++) if (!kdbxw_open(&d, b, n, t.c[i], e, sizeof e)) { r = 1; kdbxw_free(&d); }
     return r;
 }
@@ -1395,7 +1395,7 @@ static int attack(const char *copy, int type, const VFactors *f) {
     if (x) kways_parse(&wt, x, bn);
     x = kdbxw_public_of(now, nn, KWAYS_ITEM, &bn);
     if (x) kways_parse(&wn, x, bn);
-    tries_of(&t, &wt, type, f, &main);
+    tries_of(&t, &wt, type, f);
     if (open_with(&d, then, cn, &t, comp, &main, err, sizeof err)) { ok(0, "the earlier copy opens with it"); free(then); free(now); return 0; }
     if (!kdbxw_open(&e, now, nn, comp, err, sizeof err)) { hit = 1; kdbxw_free(&e); }       /* the file's key of that day */
     const char *s = kdbxw_custom(kdbxw_meta(&d), M_WAYS);
@@ -2514,9 +2514,56 @@ static void test_v3(void) {
     }
 }
 
+/* a vault whose password is an empty one, alone or with a key file, and one with the key file alone */
+static void test_blank(void) {
+    for (int which = 0; which < 3; which++) {
+        static const char *const how[] = { "the key file alone", "a key file and an empty password", "an empty password" };
+        KdbxDoc d;
+        uint8_t c[32], *b = NULL, *kf = NULL;
+        size_t n = 0, kn = 0;
+        char e[64], f[PATH_MAX + 64];
+        snprintf(ctx, sizeof ctx, "%s", how[which]);
+        vault_up();
+        snprintf(f, sizeof f, "%s", P("Docs/i.kdbx"));
+        int fd = file_fd(KF);
+        kf = read_all(fd, &kn);
+        close(fd);
+        ok(kf && !kdbx_composite(which ? "" : NULL, which < 2 ? kf : NULL, which < 2 ? kn : 0, c, e, sizeof e) && !kdbxw_new(&d, "T", 1700000000), "a file");
+        free(kf);
+        d.kdf = (KdbxKdf){ KDBX_KDF_AES, 100, 0, 1 };
+        kdbxw_str_set(kdbxw_entry_add(kdbxw_top(&d), NULL, 1700000000), "Title", "one", 0);
+        ok(!kdbxw_write(&d, c, &b, &n, e, sizeof e), "made");
+        kdbxw_free(&d);
+        fd = open(f, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+        if (write(fd, b, n) < 0) _exit(6);
+        close(fd);
+        sm_free(b);
+        for (int turn = 0; turn < 2; turn++) {
+            char j[2048];
+            const char *why = "";
+            unsigned t = turn ? 1 : vplace_candidate(f, 1, &why, j, sizeof j);
+            if (!turn) ok(t && good_(askf("{\"op\":\"prepare\",\"what\":\"open\",\"to\":%u,\"leave\":true}", t)), "chosen");
+            const char *r = which == 2 ? ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"\"}") : ask_fd("{\"op\":\"unlock\",\"method\":\"keyfile\"}", file_fd(KF));
+            ok(good_(r) && has_title("one"), turn ? "opened again after a save" : "nothing typed opens it");
+            ok(V->k && V->k->o->main == (which == 0 ? KM_KEYFILE : which == 1 ? KM_BOTH : KM_PASSWORD), "it knows what its key is made of");
+            ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"more\",\"f\":[]}}")), "it is saved");
+            vault_lock(V);
+        }
+        if (which == 1) { ok(good_(ask_fd("{\"op\":\"unlock\",\"method\":\"passkey\",\"password\":\"\"}", file_fd(KF))), "the same, asked for as both"); vault_lock(V); }
+        if (which < 2) ok(!good_(ask_fd("{\"op\":\"unlock\",\"method\":\"passkey\",\"password\":\"x\"}", file_fd(KF))), "something typed doesn't open it");
+        clear(f);
+    }
+    /* but a vault isn't made with one, nor changed to one */
+    snprintf(ctx, sizeof ctx, "an empty password, to set");
+    vault_up(); unlock_old(); p_prove(); ask("{\"op\":\"prepare\",\"what\":\"change\"}");
+    ok(!good_(ask("{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"\"}")) && !good_(ask_fd("{\"op\":\"slot-add\",\"method\":\"passkey\",\"password\":\"\"}", file_fd(KF))) &&
+       (who_file(P(FILE_), NULL, 0, NULL, NULL) & OLD_PW), "refused");
+    vault_lock(V);
+}
+
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -2558,6 +2605,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "clean")) test_clean();
     if (!strcmp(argv[1], "bare")) test_bare();
     if (!strcmp(argv[1], "v3")) test_v3();
+    if (!strcmp(argv[1], "blank")) test_blank();
     if (!strncmp(argv[1], "lvault", 6)) test_lvault(argc > 2 ? atoi(argv[2]) : argv[1][6] ? argv[1][6] - '0' : 1, argc > 3 ? atoi(argv[3]) : 60);
     vault_lock(V);
     free(theirs);

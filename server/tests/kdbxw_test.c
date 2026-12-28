@@ -412,6 +412,37 @@ static void test_v3_lies(void) {
     }
 }
 
+/* A key file alone, and the same key file with an empty password, are two keys. Nothing typed opens both; and with no key file it is
+ * the empty password */
+static void test_blank(void) {
+    static const uint8_t kf[] = "a key file of any kind";
+    for (int which = 0; which < 3; which++) for (int v = 3; v < 5; v++) {
+        uint8_t c[32], other[32], *o;
+        size_t n;
+        char err[64];
+        KdbxDoc d;
+        ImpList l;
+        ok(!kdbx_composite(which ? "" : NULL, which < 2 ? kf : NULL, which < 2 ? sizeof kf : 0, c, err, sizeof err) &&
+           !kdbx_composite(which ? NULL : "", kf, sizeof kf, other, err, sizeof err) && memcmp(c, other, 32), "two keys");
+        kdbxw_new(&d, "T", 1700000000);
+        d.kdf = FAST;
+        d.major = v;
+        kdbxw_str_set(kdbxw_entry_add(kdbxw_top(&d), NULL, 1700000000), "Title", "t", 0);
+        ok(!kdbxw_write(&d, c, &o, &n, err, sizeof err), "a file");
+        memset(&l, 0, sizeof l);
+        ok(!kdbx_parse(o, n, "", which < 2 ? kf : NULL, which < 2 ? sizeof kf : 0, &l) && l.n == 1 && !l.err[0], "nothing typed opens it");
+        imp_free(&l);
+        memset(&l, 0, sizeof l);
+        ok(kdbx_parse(o, n, "x", which < 2 ? kf : NULL, which < 2 ? sizeof kf : 0, &l) && eq(l.err, "bad-password"), "something typed doesn't");
+        imp_free(&l);
+        memset(&l, 0, sizeof l);
+        ok(kdbx_parse(o, n, "", (const uint8_t *)"another", 7, &l) && eq(l.err, "bad-password"), "nor another key file");
+        imp_free(&l);
+        sm_free(o);
+        kdbxw_free(&d);
+    }
+}
+
 /* 4.0 stays 4.0, until an entry remembers the group it came from */
 static void test_v40(void) {
     KdbxDoc d, b;
@@ -774,6 +805,7 @@ int main(void) {
     test_v3();
     test_v3_stays();
     test_v40();
+    test_blank();
     test_v3_lies();
     test_floods();
     test_tamper();
