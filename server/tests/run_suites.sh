@@ -2124,6 +2124,14 @@ EOF
 
 full() {
     echo "== slow and environment-dependent suites (tests/run_suites.sh full)"
+    # a snapshot QEMU hangs over or never begins: it ends by itself, the machine as it was, its data hashed; and 30 rounds
+    # of the conditions that hung it (tests/vm_snap_hang_test.sh; SNAP_CYCLES for more)
+    bash tests/vm_snap_hang_test.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "vm-snap-hang (tests/vm_snap_hang_test.sh, a snapshot QEMU hangs over)" ;;
+        77) skip "vm-snap-hang" "build/lord-vm-testpaths, KVM, QEMU (qemu-img, qemu-io), OVMF and python3" ;;
+        *) bad "vm-snap-hang (tests/vm_snap_hang_test.sh, a snapshot QEMU hangs over)"; tail -20 "$T/out" ;;
+    esac
     # (docs/WEBAPPS.md "Cameras") a web app's camera inside WebKit's sandbox: every capture device listed, each opened for
     # a few frames, and the capture indicator's "camera-use" while it is held. Opens this computer's real cameras for a
     # few seconds, so only here; without a camera it says so

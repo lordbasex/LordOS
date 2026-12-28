@@ -410,6 +410,8 @@ static int run_lordvm(char **args, Run *r) {
             if (k <= 0) { close(pf[i].fd); pf[i].fd = -1; open_n--; continue; }
             char *dst = i ? r->err : r->out;
             size_t *n = i ? &r->ne : &r->no, cap = i ? sizeof r->err : sizeof r->out;
+            /* a long job's progress lines: the newest are kept, its last line says how it ended */
+            if (i && *n + (size_t)k > cap - 1) { size_t keep = cap - 1 - (size_t)k; if (keep > *n) keep = *n; memmove(dst, dst + *n - keep, keep); *n = keep; }
             size_t c = (size_t)k < cap - 1 - *n ? (size_t)k : cap - 1 - *n;
             memcpy(dst + *n, tmp, c);
             *n += c;
@@ -788,6 +790,13 @@ static int cmd_start_snapshot(Machine *x, const char *tag) {
     return 0;
 }
 
+/* lord-vm's exit 5 (QEMU hung over the snapshot and was ended) and 6 (it never began it), in the person's words. 1 said */
+static int snap_said(Machine *x, int st, const char *hung) {
+    if (st != 5 && st != 6) return 0;
+    ERR(st == 5 ? hung : "snapNotBegun", "name", x->m.name, NULL);
+    return 1;
+}
+
 static int cmd_snapshot(Machine *x, int argc, char **argv) {
     if (argc < 1) { ERR("missing", "what", "list|take|revert|delete", NULL); return VMCLI_USAGE; }
     const char *what = argv[0];
@@ -829,6 +838,7 @@ static int cmd_snapshot(Machine *x, int argc, char **argv) {
     if (!strcmp(what, "take")) {
         char *a[] = { NULL, "--snapshot", x->dir, "take", argv[1], NULL };
         int st = run_lordvm(a, &r);
+        if (snap_said(x, st, "snapHungTake")) return VMCLI_FAILED;
         if (st) { if (st > 0) ERR("opFailed", "name", x->m.name, "why", why_of(&r), NULL); return st < 0 ? VMCLI_FAILED : our_rc(st); }
         JDoc o;
         char tag[40] = "";
@@ -849,6 +859,7 @@ static int cmd_snapshot(Machine *x, int argc, char **argv) {
     if (n != 1) { ERR("noSnap", "name", x->m.name, "tag", argv[1], NULL); return VMCLI_FAILED; }
     char *a[] = { NULL, "--snapshot", x->dir, (char *)what, tag, NULL };
     int st = run_lordvm(a, &r);
+    if (snap_said(x, st, !strcmp(what, "revert") ? "snapHungRevert" : "snapHungDelete")) return VMCLI_FAILED;
     if (st) { if (st > 0) ERR("opFailed", "name", x->m.name, "why", why_of(&r), NULL); return st < 0 ? VMCLI_FAILED : our_rc(st); }
     SAY(!strcmp(what, "revert") ? "snapReverted" : "snapDeleted", "name", x->m.name, "tag", tag, NULL);
     return 0;
