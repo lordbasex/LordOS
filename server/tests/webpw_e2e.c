@@ -14,10 +14,12 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -41,6 +43,27 @@ static double skew;                         /* the test's own hurry */
 static double now(void) { struct timespec t; __extension__ extern int __real_clock_gettime(clockid_t, struct timespec *); __real_clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
 int __real_clock_gettime(clockid_t c, struct timespec *t);
 int __wrap_clock_gettime(clockid_t c, struct timespec *t) { int r = __real_clock_gettime(c, t); if (c == CLOCK_MONOTONIC) t->tv_sec += (time_t)skew; return r; }
+
+/* a public suffix list, invented but for its first lines: whether this machine has it or not */
+static int list_fd = -1;
+int __real_open(const char *p, int fl, ...);
+int __wrap_open(const char *p, int fl, ...) {
+    va_list v;
+    va_start(v, fl);
+    int mode = fl & (O_CREAT | O_TMPFILE) ? va_arg(v, int) : 0;
+    va_end(v);
+    if (strcmp(p, "/usr/share/publicsuffix/public_suffix_list.dat")) return __real_open(p, fl, mode);
+    list_fd = memfd_create("list", MFD_CLOEXEC);
+    FILE *f = list_fd >= 0 ? fdopen(dup(list_fd), "w") : NULL;
+    if (!f) return -1;
+    fputs("// ===BEGIN ICANN DOMAINS===\ncom\nnet\norg\ntest\n", f);
+    for (int i = 0; i < 1200; i++) fprintf(f, "x%d.test\n", i);
+    fputs("// ===END ICANN DOMAINS===\n", f);
+    fclose(f);
+    return list_fd;
+}
+int __real_fstat(int fd, struct stat *st);
+int __wrap_fstat(int fd, struct stat *st) { int r = __real_fstat(fd, st); if (!r && fd == list_fd) { st->st_uid = 0; st->st_mode &= (mode_t)~S_IWOTH; list_fd = -1; } return r; }
 
 /* one turn of lord-server's loop */
 static void turn(void) {
@@ -133,6 +156,16 @@ static void item(const char *title, const char *user, const char *pw, const char
     own("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"%s\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"%s\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"%s\"},{\"k\":\"url\",\"t\":\"url\",\"v\":\"%s\"}%s]}}", title, user, pw, url, more);
     if (id) grab(L, "id", id, 40);
     if (!fine(L)) { printf("  %.300s\n", L); OK("an item", 0); }
+}
+
+static int open_fds(void) { int k = 0; for (int i = 0; i < 1024; i++) k += fcntl(i, F_GETFD) >= 0; return k; }
+static int vault_pid(void) {
+    char p[80], t[32] = "";
+    snprintf(p, sizeof p, "/proc/self/task/%d/children", (int)getpid());
+    int f = __real_open(p, O_RDONLY | O_CLOEXEC);
+    ssize_t r = f >= 0 ? read(f, t, sizeof t - 1) : -1;
+    if (f >= 0) close(f);
+    return r > 0 ? atoi(t) : -1;
 }
 
 /* the browser is allowed: its key */
@@ -342,7 +375,89 @@ int main(int argc, char **argv) {
     OK("once", is("canario-dos"));
     FILL(key, id2, "ana.trabajo@example.com", "www.example.com", "login");
     OK("and asked again", is("\"error\":\"ask\""));
+    SAY(CRED("check", "ana.trabajo@example.com", "canario-dos"));
+    OK("a yes already used up doesn't say if a password is right either", is("\"ask\"") && !is("\"same\""));
+    SAY(CRED("check", "ana.trabajo@example.com", "otra"));
+    OK("nor wrong", is("\"ask\"") && !is("\"changed\""));
     own("{\"op\":\"web-set\",\"id\":\"%s\",\"each\":false}", b1);
+
+    /* another address of the same site */
+#define SHOP "\"v\":2,\"key\":\"%s\",\"origin\":\"https://tienda.example.com\""
+#define SFILL(w) SAY("{" SHOP ",\"op\":\"fill\",\"id\":\"%s\",\"user\":\"ana.trabajo@example.com\",\"host\":\"www.example.com\",\"what\":\"login\"}", key, id2); OK(w, is("canario-dos"))
+#define SNO(w) SAY("{" SHOP ",\"op\":\"fill\",\"id\":\"%s\",\"user\":\"ana.trabajo@example.com\",\"host\":\"www.example.com\",\"what\":\"login\"}", key, id2); OK(w, is("\"error\":\"ask\"") && !is("canario"))
+    s = ask("{" SHOP ",\"op\":\"pick\",\"what\":\"login\"}", key);
+    OK("its other address is said", wait_sheet() && sheet_is("\"kind\":\"site\"") && !answer("pick", id2, "", 0) && (hear(s, 20), is(id2)));
+    s = ask("{" SHOP ",\"op\":\"save\",\"user\":\"ana.trabajo@example.com\",\"password\":\"canario-dos-bis\"}", key);
+    wait_sheet();
+    grab(webpw_sheet(), "rev", rev, sizeof rev);
+    OK("its password is changed from there", !answer("save", id2, rev, 0) && (hear(s, 30), is("\"saved\":true")));
+    SFILL("used once");
+    SNO("and only once: changing the password didn't make the yes a lasting one");
+    s = ask("{" SHOP ",\"op\":\"save\",\"user\":\"ana.trabajo@example.com\",\"password\":\"canario-dos\"}", key);
+    wait_sheet();
+    grab(webpw_sheet(), "rev", rev, sizeof rev);
+    OK("changed back", !answer("save", id2, rev, 0) && (hear(s, 30), is("\"saved\":true")));
+    SNO("nor gave a new one");
+    s = ask("{" SHOP ",\"op\":\"pick\",\"what\":\"login\"}", key);
+    wait_sheet(); answer("pick", id2, "", 1); hear(s, 20);
+    OK("always here: it is of that address too", is("\"kind\":\"exact\""));
+    SAY("{" SHOP ",\"op\":\"logins\"}", key);
+    grab(A, "host", got, sizeof got);
+    for (int i = 0; i < 2; i++) { SAY("{" SHOP ",\"op\":\"fill\",\"id\":\"%s\",\"user\":\"ana.trabajo@example.com\",\"host\":\"%s\",\"what\":\"login\"}", key, id2, got); OK("as often as needed", is("canario-dos")); }
+    own("{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"Tienda, trabajo\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana.trabajo@example.com\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"canario-dos\"},{\"k\":\"url\",\"t\":\"url\",\"v\":\"" SITE "\"}]}}", id2);
+    SNO("until that address is taken off it in Passwords");
+    skew += 700;
+
+    /* refusals in a row are the person's: what a browser was allowed before doesn't wipe them */
+    for (int i = 0; i < 2; i++) { s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key); wait_sheet(); answer("pick", id2, "", 0); hear(s, 20); }
+    for (int i = 0; i < 3; i++) {
+        s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key); wait_sheet(); answer("cancel", "", "", 0); hear(s, 20);
+        FILL(key, id2, "ana.trabajo@example.com", "www.example.com", "login");
+    }
+    OK("turned off all the same", is("\"error\":\"off\""));
+    own("{\"op\":\"web-set\",\"id\":\"%s\",\"off\":false}", b1);
+    skew += 700;
+
+    /* a browser can't put the lock off */
+    own("{\"op\":\"set-meta\",\"meta\":{\"autolock\":12,\"clip\":30}}");
+    s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key);
+    wait_sheet();
+    run(5);
+    answer("pick", id2, "", 0); hear(s, 20);
+    double t0 = now();
+    run(8);
+    SAY("{\"v\":2,\"op\":\"hello\",\"key\":\"%s\"}", key);
+    OK("the person's yes counts as use", is("ready"));
+    for (int i = 0; now() - t0 < 17; i++) {
+        switch (i % 6) {
+        case 0: FILL(key, id2, "ana.trabajo@example.com", "www.example.com", "login"); break;
+        case 1: SAY(CRED("check", "ana.trabajo@example.com", "canario-dos")); break;
+        case 2: SAY("{" KO ",\"op\":\"logins\"}", key); break;
+        case 3: SAY("{\"v\":2,\"op\":\"generate\",\"key\":\"%s\"}", key); break;
+        case 4: SAY("{" KO ",\"op\":\"copy\",\"id\":\"%s\",\"user\":\"ana.trabajo@example.com\",\"host\":\"www.example.com\"}", key, id2); break;
+        default: own("{\"op\":\"web-list\"}"); own("{\"op\":\"list\",\"quiet\":true}"); OK("a quiet list", fine(L) || strstr(L, "locked")); own("{\"op\":\"report\",\"quiet\":true}");
+        }
+        run(0.2);
+    }
+    SAY("{\"v\":2,\"op\":\"hello\"}");
+    OK("asking all the time doesn't: it locks on time", is("locked"));
+    open_vault();
+    own("{\"op\":\"set-meta\",\"meta\":{\"autolock\":300,\"clip\":30}}");
+    skew += 700;
+
+    /* a lord-vault that doesn't answer: what is asked of it has an end, and the connections named to it are closed */
+    int vp = vault_pid(), fds0 = open_fds();
+    OK("stopped", vp > 1 && !kill(vp, SIGSTOP));
+    for (int i = 0; i < 40; i++) { close(ask("{" KO ",\"op\":\"fill\",\"id\":\"%s\",\"user\":\"x\",\"host\":\"x\",\"what\":\"login\"}", key, id2)); run(0.02); }
+    OK("sixteen at most, of those that left too", vc_private_pending() == 16);
+    int more = 0;
+    for (int i = 0; i < 70; i++) { int d = dup(0); if (vc_request_own("{\"op\":\"web-hello\"}", 18, &d, 1) > 0) more++; }
+    OK("the rest of lord-server has its own room", more == 48);
+    OK("and no connection is left open", open_fds() == fds0);
+    kill(vp, SIGCONT);
+    run(2);
+    SAY("{\"v\":2,\"op\":\"hello\",\"key\":\"%s\"}", key);
+    OK("and all is well when it answers", is("ready") && vc_private_pending() == 0);
 
     /* locking */
     s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key);

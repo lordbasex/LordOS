@@ -311,7 +311,11 @@ int vc_start(void) {
 static int send_kind_p(uint32_t kind, const char *json, size_t len, int *fds, int nfds, int priv) {
     if (vc_start()) { for (int i = 0; i < nfds; i++) if (fds[i] >= 0) close(fds[i]); return -1; }
     pthread_mutex_lock(&mu);
-    if (priv && npriv >= VC_PRIV_MAX) { pthread_mutex_unlock(&mu); return -1; }
+    if (priv && npriv >= VC_PRIV_MAX) {
+        pthread_mutex_unlock(&mu);
+        for (int i = 0; i < nfds; i++) if (fds[i] >= 0) close(fds[i]);          /* they are ours whatever happens */
+        return -1;
+    }
     uint32_t id = next_id++;
     if (next_id > 0x7fffffff) next_id = 1;
     int s = sock;

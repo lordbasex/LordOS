@@ -1663,6 +1663,10 @@ static void handle_request(Chan *c, VMsg *m, int own) {
     else if (safevault_handle(c, id, op, &j, m, own)) { /* safe-* */ }
     else if (webfill_handle(c, id, op, &j, m, own)) { /* web-* */ }
     else if (!strcmp(op, "qr")) op_qr(c, id, v, &j);
+    /* the window drawing itself, which a browser can bring up ("open Passwords", docs/PASSWORDS-BROWSER.md): not the person using
+     * the vault, so its auto-lock goes on */
+    else if (!strcmp(op, "list") && v->unlocked && vj_getb(&j, 0, "quiet", 0)) op_list(c, id, v);
+    else if (!strcmp(op, "report") && v->unlocked && vj_getb(&j, 0, "quiet", 0)) op_report(c, id, v, m);
     else if (!need_unlocked(c, id, v)) { /* replied "locked" */ }
     else if (!strcmp(op, "list")) op_list(c, id, v);
     else if (!strcmp(op, "get")) {

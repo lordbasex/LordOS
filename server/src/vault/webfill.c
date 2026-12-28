@@ -257,19 +257,31 @@ static void login_json(VjB *b, const VEntry *e, int kind, const char *host, int 
     vb_close(b, '}');
 }
 
-static Allowed *allowed(const Browser *b, const char *origin, const char *eid) {
+/* the place of a yes, given or already used up: only granted() says if it is worth something */
+static Allowed *slot(const Browser *b, const char *origin, const char *eid) {
     for (int i = 0; i < S.na; i++) if (!strcmp(S.a[i].br, b->id) && !strcmp(S.a[i].origin, origin) && !strcmp(S.a[i].entry, eid)) return &S.a[i];
     return NULL;
 }
 
 static void allow(const Browser *b, const char *origin, const char *eid, int once) {
-    Allowed *a = allowed(b, origin, eid);
+    Allowed *a = slot(b, origin, eid);
     if (!a) a = S.na < WF_ALLOWED ? &S.a[S.na++] : &S.a[S.turn++ % WF_ALLOWED];
     snprintf(a->br, sizeof a->br, "%s", b->id);
     snprintf(a->entry, sizeof a->entry, "%s", eid);
     snprintf(a->origin, sizeof a->origin, "%s", origin);
     a->left = once || b->each ? 1 : -1;
     a->at = (int64_t)time(NULL);
+}
+
+/* the item, when this browser may have it on this page now, and the yes it has for that: one that lasts, while the page is one
+ * of the item's own addresses; one for a single time (another address of its site, or a browser that asks every time), until it
+ * is used. Every question about what is allowed comes here */
+static VEntry *granted(const Browser *b, const WebAddr *page, const char *origin, const char *eid, int *kind, char *host, Allowed **al) {
+    Allowed *a = slot(b, origin, eid);
+    VEntry *e = a && a->left ? match(eid, page, kind, host) : NULL;
+    if (!e || (a->left < 0 && *kind != WM_EXACT)) return NULL;
+    if (al) *al = a;
+    return e;
 }
 
 static void drop_allowed(const char *br, const char *origin) {
@@ -288,7 +300,16 @@ static int too_many(Browser *b) {
     return 0;
 }
 
-/* the person did something with the vault: its auto-lock counts from now. A page that only asks isn't that */
+/* the person answered yes in LordOS's own window: the vault's auto-lock counts from now, and the browser isn't one that is only
+ * refused. Nothing a browser does by itself comes here, a fill of what was allowed included: it could keep the vault open */
+static void person(Browser *b) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    V->last_use = (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
+    b->refused = 0;
+}
+
+/* for Passwords' page: what was given (NULL: only that the browser is in use) */
 static void used(Browser *b, const char *what, const char *origin, const char *eid) {
     if (what) {
         Done *d = &S.d[S.nd++ % WF_LOG];
@@ -299,9 +320,6 @@ static void used(Browser *b, const char *what, const char *origin, const char *e
         snprintf(d->origin, sizeof d->origin, "%s", origin);
         vault_event("browsers", V_MAIN);
     }
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    V->last_use = (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
     int64_t now = (int64_t)time(NULL);
     if (now - b->used > 3600 || now < b->used) { b->used = now; store(); }      /* (once an hour is enough to know if it is used) */
 }
@@ -438,8 +456,7 @@ static int logins(VjB *o, const Browser *b, const WebAddr *page, const char *ori
             const VEntry *e = V->m.e[i];
             int kind;
             char host[WEB_ORIGIN];
-            const Allowed *a = all ? NULL : allowed(b, origin, e->id);
-            if ((!all && (!a || !a->left)) || !match(e->id, page, &kind, host) || kind != k) continue;
+            if (!(all ? match(e->id, page, &kind, host) : granted(b, page, origin, e->id, &kind, host, NULL)) || kind != k) continue;
             vb_sep(o);
             login_json(o, e, kind, host, 0);
             n++;
@@ -470,7 +487,7 @@ static int any_allowed(const Browser *b, const WebAddr *page, const char *origin
     int kind;
     char host[WEB_ORIGIN];
     for (int i = 0; i < S.na; i++)
-        if (S.a[i].left && !strcmp(S.a[i].br, b->id) && !strcmp(S.a[i].origin, origin) && match(S.a[i].entry, page, &kind, host)) return 1;
+        if (!strcmp(S.a[i].br, b->id) && !strcmp(S.a[i].origin, origin) && granted(b, page, origin, S.a[i].entry, &kind, host, NULL)) return 1;
     return 0;
 }
 
@@ -480,15 +497,13 @@ static VEntry *asked(Chan *c, uint32_t id, const Vj *j, Browser *b, const WebAdd
     int kind;
     vj_getsbuf(j, 0, "id", eid, sizeof eid);
     vj_getsbuf(j, 0, "host", shost, sizeof shost);
-    Allowed *a = allowed(b, origin, eid);
-    if (!a || !a->left) { reply_err(c, id, "ask"); return NULL; }
-    VEntry *e = match(eid, page, &kind, host);
+    VEntry *e = granted(b, page, origin, eid, &kind, host, al);
+    if (!e) { reply_err(c, id, "ask"); return NULL; }
     char *suser = vj_gets(j, 0, "user");
-    int same = e && suser && !strcmp(suser, text(vm_field(e, "username"))) && !strcmp(shost, host);
+    int same = suser && !strcmp(suser, text(vm_field(e, "username"))) && !strcmp(shost, host);
     sm_free(suser);
     if (!same) { reply_err(c, id, "mismatch"); return NULL; }
     if (too_many(b)) { reply_err(c, id, "too-many"); return NULL; }
-    *al = a;
     return e;
 }
 
@@ -518,7 +533,6 @@ static void op_fill(Chan *c, uint32_t id, const Vj *j, VMsg *m, Browser *b, cons
     vb_free(&o);
     if (!ok) { reply_err(c, id, "io"); return; }
     if (a->left > 0) a->left--;
-    b->refused = 0;
     used(b, code ? "code" : "fill", origin, e->id);
     reply_ok(c, id);
 }
@@ -533,7 +547,6 @@ static void op_copy(Chan *c, uint32_t id, const Vj *j, Browser *b, const WebAddr
     if (V->m.meta && !vj_parse(&mj, V->m.meta, strlen(V->m.meta))) { secs = vj_getn(&mj, 0, "clip", 30); vj_free(&mj); }
     if (!(secs >= 5 && secs <= 600)) secs = 30;             /* it always goes */
     if (a->left > 0) a->left--;
-    b->refused = 0;
     used(b, "copy", origin, e->id);
     VjB o;
     begin(&o);
@@ -543,11 +556,13 @@ static void op_copy(Chan *c, uint32_t id, const Vj *j, Browser *b, const WebAddr
 }
 
 /* what the person typed, against what is kept. all: every login of the page (LordOS's prompt); else only those allowed there */
-static void op_look(Chan *c, uint32_t id, const Vj *j, const Browser *b, const WebAddr *page, const char *origin, int all) {
+static void op_look(Chan *c, uint32_t id, const Vj *j, Browser *b, const WebAddr *page, const char *origin, int all) {
     char *user = vj_gets(j, 0, "user"), *pw = vj_gets(j, 0, "password");
     if (!user || !pw || !pw[0]) { sm_free(user); sm_free(pw); reply_err(c, id, "bad-json"); return; }
     int same = 0, n = 0;
     VjB o;
+    /* it says if a password is the right one: as few times a minute as the password itself is given */
+    if (!all && too_many(b)) { sm_free(user); sm_free(pw); reply_err(c, id, "too-many"); return; }
     begin(&o);
     if (all) { vb_ks(&o, "browser", b->name); vb_kb(&o, "never", is_never(origin) > 0); }
     vb_key(&o, all ? "matches" : "of");
@@ -557,7 +572,7 @@ static void op_look(Chan *c, uint32_t id, const Vj *j, const Browser *b, const W
             const VEntry *e = V->m.e[i];
             int kind;
             char host[WEB_ORIGIN];
-            if ((!all && !allowed(b, origin, e->id)) || !match(e->id, page, &kind, host) || kind != k) continue;
+            if (!(all ? match(e->id, page, &kind, host) : granted(b, page, origin, e->id, &kind, host, NULL)) || kind != k) continue;
             const char *u = text(vm_field(e, "username"));
             /* no user in the form (the second page of a sign-in): any of the page's */
             if (user[0] && strcmp(u, user)) continue;
@@ -590,8 +605,10 @@ static void op_save(Chan *c, uint32_t id, const Vj *j, Browser *b, const WebAddr
     sm_free(user);
     sm_free(pw);
     if (!e) { reply_err(c, id, err); return; }
-    b->refused = 0;
-    if (!b->each) allow(b, origin, e->id, 0);              /* they typed it here themselves a moment ago */
+    person(b);
+    /* a new one is of this very address, and they typed it here a moment ago. Changing the password of one that was there says
+     * nothing about who may have it: what was allowed stays as it was, one time or none included */
+    if (!eid[0] && !b->each) allow(b, origin, e->id, 0);
     used(b, "save", origin, e->id);
     say(c, id, "id", e->id);
 }
@@ -750,7 +767,7 @@ int webfill_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, i
             e = change(e, NULL, origin, err, sizeof err);
             if (!e || !(e = match(eid, &page, &kind, host))) { reply_err(c, id, err[0] ? err : "mismatch"); return 1; }
         }
-        b->refused = 0;
+        person(b);
         allow(b, origin, eid, kind == WM_SITE);         /* another address of the site: this time only, unless it was added above */
         used(b, NULL, NULL, NULL);
         vault_event("browsers", V_MAIN);

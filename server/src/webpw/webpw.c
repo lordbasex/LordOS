@@ -48,6 +48,20 @@ static struct {
     char *json;
 } Q;
 
+/* what lord-vault hasn't answered yet, of browsers that left too: they can't fill the list the rest of lord-server uses */
+#define PENDING 16
+static int pend[PENDING], npend;
+static int vault_ask(const char *json, size_t n, int *fd) {
+    if (npend >= PENDING) { if (fd) close(*fd); return -1; }
+    int id = vc_request_own(json, n, fd, fd ? 1 : 0);
+    if (id > 0) pend[npend++] = id;
+    return id;
+}
+static int answered(int id) {
+    for (int i = 0; i < npend; i++) if (pend[i] == id) { pend[i] = pend[--npend]; return 1; }
+    return 0;
+}
+
 static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
 
 static void tell(void) { if (H.event) H.event("{\"ev\":\"sheet\"}"); }
@@ -95,7 +109,7 @@ static void fail(Peer *p, const char *code) {
 static void ask_fd(Peer *p, int what, const char *verb, const char *with, const char *more, int *fd) {
     char b[WP_MAX];
     size_t n = wp_vault(p->r, verb, with, more, b, sizeof b);
-    int id = n ? vc_request_own(b, n, fd, fd ? 1 : 0) : -1;
+    int id = n ? vault_ask(b, n, fd) : -1;
     if (!n && fd) close(*fd);
     explicit_bzero(b, sizeof b);
     if (id <= 0) { fail(p, "failed"); return; }
@@ -193,6 +207,7 @@ static int copied(const char *a) {
 }
 
 int webpw_reply(uint32_t id, char *rep, size_t len) {
+    if (!answered((int)id)) return 0;
     if (Q.vid && Q.vid == (int)id) {            /* is the vault still open, while something of it is on the screen */
         Q.vid = 0;
         if (Q.kind && !has(rep, "\"state\":\"pair\"")) { if (Q.p) fail(Q.p, "locked"); else close_sheet(); }
@@ -200,7 +215,7 @@ int webpw_reply(uint32_t id, char *rep, size_t len) {
     }
     Peer *p = NULL;
     for (int i = 0; i < WEBPW_PEERS; i++) if (peers[i].st == VAULT && peers[i].vid == (int)id) p = &peers[i];
-    if (!p) return 0;
+    if (!p) return 1;                           /* the browser that asked has gone */
     p->vid = 0;
     char err[48];
     int what = p->ask;
@@ -351,12 +366,11 @@ static void read_peer(Peer *p) {
 }
 
 int webpw_pollfds(struct pollfd *pf, int max) {
-    int n = 0, waits = Q.vid;
+    int n = 0, waits = npend;
     if (lfd < 0 || max < WEBPW_FDS) return 0;
     pf[n++] = (struct pollfd){ lfd, POLLIN, 0 };
     for (int i = 0; i < WEBPW_PEERS; i++) {
         if (!peers[i].st) continue;
-        if (peers[i].st == VAULT) waits = 1;
         pf[n++] = (struct pollfd){ peers[i].fd, peers[i].st == READING ? POLLIN : 0, 0 };
     }
     if (waits) pf[n++] = (struct pollfd){ vc_private_fd(), POLLIN, 0 };     /* read by brokerkr_tick, in every turn of the loop */
@@ -386,7 +400,7 @@ void webpw_dispatch(const struct pollfd *pf, int n) {
     if (Q.kind == Q_PAIR && !wg_live(&G, now)) close_sheet();
     if (Q.kind && !Q.vid && now - Q.look >= 1) {
         static const char hello[] = "{\"op\":\"web-hello\",\"v\":\"main\"}";
-        int id = vc_request_own(hello, sizeof hello - 1, NULL, 0);
+        int id = vault_ask(hello, sizeof hello - 1, NULL);
         Q.look = now;
         if (id > 0) Q.vid = id; else if (Q.p) fail(Q.p, "failed"); else close_sheet();
     }

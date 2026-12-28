@@ -26,7 +26,7 @@ build/webpw-test: tests/webpw_test.c src/webpw/wpwire.c src/webpw/wpgate.c src/w
 # from the socket to a real lord-vault, with a made-up vault (run by tests/run_suites.sh)
 test: build/webpw-e2e
 build/webpw-e2e: tests/webpw_e2e.c src/webpw/webpw.c src/webpw/wpwire.c src/webpw/wpgate.c $(VC_SRC) $(WEBPW_HDR) $(VAULT_HDR) build/lord-vault
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -Wl,--wrap=clock_gettime -o $@ $(filter %.c,$^) -lpthread
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -Wl,--wrap=clock_gettime,--wrap=open,--wrap=fstat -o $@ $(filter %.c,$^) -lpthread
 
 # programs of the same account at the socket, and one that stands in for it (run by tests/run_suites.sh)
 test: build/webpw-t/webpw-who

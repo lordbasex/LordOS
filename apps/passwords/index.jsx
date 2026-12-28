@@ -197,7 +197,7 @@ export default function Passwords() {
   useEffect(() => { wireEvents(); refreshStatus(); }, []);
   useEffect(() => {
     if (st.phase !== 'unlocked') return;
-    req('report').then((r) => setIssues(r.weak.length + r.reused.reduce((a, g) => a + g.length, 0) + r.old.length)).catch(() => {});
+    req('report', { quiet: true }).then((r) => setIssues(r.weak.length + r.reused.reduce((a, g) => a + g.length, 0) + r.old.length)).catch(() => {});
   }, [st.phase, st.entries.length]);
   useEffect(() => { if (st.phase !== 'unlocked') { setCur(null); setEditing(null); setSheet(null); } }, [st.phase]);
   useEffect(() => {
