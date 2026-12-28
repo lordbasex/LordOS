@@ -30,7 +30,7 @@ typedef struct {
 static Tok toks[XACT_MAX];
 
 #define SERIALS 32
-static struct { uint32_t serial; const void *client; double at; } serials[SERIALS];
+static struct { uint32_t serial; const void *client; double at; int real; } serials[SERIALS];
 static int next_serial;
 
 double xact_now(void) {
@@ -119,11 +119,12 @@ int xact_take_launch(double now_ms, int within_ms, int (*is_app)(const char *app
     return 1;
 }
 
-void xact_note_serial(uint32_t serial, const void *client, double now_ms) {
+void xact_note_serial(uint32_t serial, const void *client, double now_ms, int real_input) {
     if (!client) return;
     serials[next_serial].serial = serial;
     serials[next_serial].client = client;
     serials[next_serial].at = now_ms;
+    serials[next_serial].real = real_input != 0;
     next_serial = (next_serial + 1) % SERIALS;
 }
 
@@ -131,6 +132,13 @@ int xact_serial_recent(uint32_t serial, const void *client, double now_ms) {
     if (!client) return 0;
     for (int i = 0; i < SERIALS; i++)
         if (serials[i].client == client && serials[i].serial == serial && now_ms - serials[i].at <= XACT_SERIAL_MS) return 1;
+    return 0;
+}
+
+int xact_input_recent(const void *client, double now_ms) {
+    if (!client) return 0;
+    for (int i = 0; i < SERIALS; i++)
+        if (serials[i].client == client && serials[i].real && now_ms - serials[i].at <= XACT_SERIAL_MS) return 1;
     return 0;
 }
 

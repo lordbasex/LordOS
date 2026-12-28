@@ -78,7 +78,7 @@ watching, it goes back to the GPU on its own. It was like that in M7 too.
 - **Language:** it comes from `/etc/default/locale`. If the user has `~/.config/locale.conf`,
   that one is used, as before.
 
-**The runtime folder is held** (after 0.8.10.5; approved by the maintainer on 2026-12-25). `lord-sessiond` starts `user@<uid>`, but
+**The runtime folder is held** (since 0.8.10.5; approved by the maintainer on 2026-12-25). `lord-sessiond` starts `user@<uid>`, but
 the session isn't one of logind's: logind only sees that manager, which doesn't keep the account there. So 10 s after the
 account's last sign-in elsewhere ended (SSH, a text console, `su`, `sudo -iu` or `runuser -l` to it; not cron), logind stopped
 `user@<uid>` and removed `/run/user/<uid>` with the session still on, unless the account had linger (the installer's, the

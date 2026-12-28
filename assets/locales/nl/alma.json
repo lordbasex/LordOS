@@ -24,6 +24,7 @@
   "err.noSession": "Alma heeft je LordOS-sessie nodig: start haar in een terminal op je bureaublad.",
   "err.busy": "De AI-engine is bezig. Probeer het zo meteen opnieuw.",
   "err.timeout": "Het model deed er te lang over om te antwoorden. Probeer een kortere tekst.",
+  "err.language": "Het antwoord kwam in een andere taal en is weggegooid. Probeer het opnieuw.",
   "err.failed": "Het model kon niet antwoorden.",
   "err.denied": "Alleen de gebruiker van deze sessie kan het Schrijven ervan gebruiken.",
   "status.on": "✨ AI Schrijven: aan",

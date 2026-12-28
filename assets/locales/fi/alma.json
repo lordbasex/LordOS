@@ -24,6 +24,7 @@
   "err.noSession": "Alma tarvitsee LordOS-istuntosi: suorita se työpöytäsi päätteessä.",
   "err.busy": "Tekoälymoottori on varattu. Yritä hetken päästä uudelleen.",
   "err.timeout": "Mallin vastaus kesti liian kauan. Kokeile lyhyempää tekstiä.",
+  "err.language": "Vastaus tuli toisella kielellä, joten se hylättiin. Yritä uudelleen.",
   "err.failed": "Malli ei pystynyt vastaamaan.",
   "err.denied": "Vain tämän istunnon käyttäjä voi käyttää sen Kirjoittamista.",
   "status.on": "✨ Tekoäly – Kirjoittaminen: päällä",

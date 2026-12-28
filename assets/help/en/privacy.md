@@ -2,7 +2,7 @@
 title: Privacy and permissions
 section: system
 order: 64
-keywords: privacy, permissions, camera, microphone, screen, sandbox, security
+keywords: privacy, permissions, camera, microphone, screen, sandbox, security, passwords, kdbx
 ---
 # Privacy and permissions
 
@@ -18,3 +18,10 @@ keywords: privacy, permissions, camera, microphone, screen, sandbox, security
   remote desktop.
 
 [Monitor](help:monitor) shows who each app connects to and which apps used the camera or microphone.
+
+## Your passwords in a file of yours
+
+Passwords keeps your vault in LordOS's own folder. If you want other password managers to open it, choose **Settings → File →
+Convert…** in Passwords: it makes a standard `.kdbx` file in the folder you choose and compares every item. The vault from before
+stays until you delete it. If another program or another computer changes the file, Passwords joins the changes, and asks you when
+both sides changed the same item.

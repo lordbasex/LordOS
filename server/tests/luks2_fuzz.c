@@ -69,7 +69,7 @@ static char *sub(char *s, const char *a, const char *b) {
 }
 
 static void setup(void) {
-    L2Io io = { NULL, r_base, w_base, s_disk, sizeof base };
+    L2Io io = { .read = r_base, .write = w_base, .sync = s_disk, .size = sizeof base };
     L2 *l;
     L2Fido f = { .cred = { 9, 8, 7 }, .cred_len = 20, .salt = { 4 }, .salt_len = 32, .rp = L2_FIDO_RP, .up = 1 };
     L2Key pw = { L2K_PASSWORD, "pw", 2, NULL }, rec = { L2K_RECOVERY, REC, sizeof REC - 1, NULL }, fk = { L2K_FIDO2, S1, 32, &f };
@@ -104,7 +104,7 @@ static size_t edit(const uint8_t *in, size_t len, uint8_t *out, size_t cap) {
 }
 
 static L2 *load(int *err) {
-    L2Io io = { NULL, r_disk, w_disk, s_disk, claimed };
+    L2Io io = { .read = r_disk, .write = w_disk, .sync = s_disk, .size = claimed };
     L2 *l;
     const char *why = NULL;
     int r = luks2_load(&io, 0, &l, &why);

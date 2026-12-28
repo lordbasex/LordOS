@@ -759,7 +759,11 @@ The effort is for one developer with the existing patterns. These are **estimate
   the default output, with the same result. Now the playback isn't linked (`node.autoconnect = false`) and the reference
   is an internal stream, not a sink (`media.class = "Stream/Input/Audio/Internal"`, `node.autoconnect = false`). The
   microphone opens only while something records Noise Reduction, the speaker isn't opened by recording it, and what it
-  records is the same.
+  records is the same. **2026-12-28:** a running PipeWire keeps the file it started with, also over a sign-out (LordOS's
+  accounts have linger), so an updated computer has the new one only after a restart, which the Store asks for. PipeWire
+  follows links back from a speaker only while another device drives the graph; a real microphone does (`priority.driver`
+  2009, a speaker 1009), and `server/tests/voice_idle_test.sh` keeps those priorities, because with others the old file
+  passes too.
 - **The background catalog** (section 6, E-S4): `assets/studio/backgrounds.json` (the shape of `motion.json`, plus
   `kind`, `category`, `builtin` and `credit`), thumbnails in `assets/studio/backgrounds/`, one built-in picture per
   category, the full files staged for the `LordOS-wallpapers` repository's `studio/` folder (not in this repository).

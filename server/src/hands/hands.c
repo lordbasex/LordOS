@@ -504,7 +504,8 @@ int hands_native_guard(const char *name) {
         "webapps.answer",
         /* (2026-12-23) safes: making one, opening and closing it, how it opens, its recovery key and when it closes by itself are
          * the person's alone, as Passwords is; info reads a safe's header. list and publish say nothing a listing of /media
-         * doesn't, and cancel only stops waiting. ui/js_safe.c refuses them again */
+         * doesn't, and cancel stops what is being waited for. The other thing cancel says, that a new recovery key is written down, isn't
+         * an agent's to say: ui/js_safe.c leaves the key where it is then, and refuses these again */
         "safe.info", "safe.create", "safe.open", "safe.close", "safe.addWay", "safe.removeWay", "safe.newRecovery", "safe.setClosing",
         "safe.ask",
     };

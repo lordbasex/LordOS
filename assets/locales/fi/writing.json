@@ -11,6 +11,7 @@
   "panel.waiting": "Alma kirjoittaa…",
   "panel.timeout": "Almalla kesti liian kauan vastata. Kokeile lyhyempää valintaa.",
   "panel.failed": "Alma ei pystynyt vastaamaan. Tekstiäsi ei muutettu.",
+  "panel.language": "Vastaus tuli toisella kielellä, joten se hylättiin. Yritä uudelleen.",
   "panel.copied": "Kopioitu.",
   "panel.changed": "Teksti on muuttunut valintasi jälkeen. Kopioi tulos sen sijaan.",
   "panel.local": "Tällä tietokoneella · mitään ei lähetetä verkkoon",

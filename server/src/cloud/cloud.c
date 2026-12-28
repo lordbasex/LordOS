@@ -16,6 +16,7 @@
  * with config/create over the socket; rclone keeps its configuration in memory only (--config ""). A token rclone
  * changed (a refreshed token, a provider's session) is read back with config/get every 5 minutes and before rclone
  * stops, and saved in the keyring. */
+#include "vfsrescue.h"
 #include "cloud_int.h"
 #include "../doc/wire.h"
 #include "../errcode.h"
@@ -667,7 +668,7 @@ static void daemon_gone(void) {
     pthread_mutex_lock(&cl_mu);
     cl_running = 0;
     dmn.pid = 0;
-    for (int i = 0; i < ACC_MAX; i++) if (cl_acc[i].used) { cl_acc[i].configured = cl_acc[i].mounted = cl_acc[i].held = 0; acc_free_live(&cl_acc[i]); }
+    for (int i = 0; i < ACC_MAX; i++) if (cl_acc[i].used) { cl_acc[i].configured = cl_acc[i].mounted = cl_acc[i].held = cl_acc[i].cache_open = cl_acc[i].cache_lazy = 0; acc_free_live(&cl_acc[i]); }
     pthread_mutex_unlock(&cl_mu);
     for (int i = 0; i < ACC_MAX; i++) if (cl_acc[i].used) { char d[PATH_MAX]; mount_dir(&cl_acc[i], d, sizeof d); clear_stale(d); }
 }
@@ -792,7 +793,7 @@ static void unmount_acc(Acc *a) {
     }
     jb_free(&j);
     a->mounted = 0;
-    if (is_mounted(d)) { fprintf(stderr, "cloud: %s is busy: unmounted lazily\n", d); fusermount_u(d); }
+    if (is_mounted(d)) { fprintf(stderr, "cloud: %s is busy: unmounted lazily\n", d); a->cache_lazy = 1; fusermount_u(d); }
     clear_stale(d);
 }
 
@@ -805,12 +806,16 @@ static void daemon_stop(void) {
     for (int i = 0; i < ACC_MAX; i++) if (cl_acc[i].used && cl_acc[i].mounted) unmount_acc(&cl_acc[i]);
     rcs(RCM_QUIT, "{}", NULL, 0, 2000);
     pid_t p = dmn.pid;
+    int st = 1;
     for (int i = 0; p > 0 && i < 50; i++) {
         struct timespec ts = { 0, 100 * 1000 * 1000 };
         nanosleep(&ts, NULL);
-        if (waitpid(p, NULL, WNOHANG) == p) { p = 0; break; }
+        if (waitpid(p, &st, WNOHANG) == p) { p = 0; break; }
     }
     if (p > 0) { kill(p, SIGKILL); waitpid(p, NULL, 0); }
+    /* it ended by itself: its cache needs no close look the next time (a file left open in a folder does) */
+    else if (WIFEXITED(st) && !WEXITSTATUS(st))
+        for (int i = 0; i < ACC_MAX; i++) if (cl_acc[i].used && cl_acc[i].cache_open && !cl_acc[i].cache_lazy) vfs_ended(cl_cache, cl_acc[i].id);
     daemon_gone();
 }
 
@@ -1356,6 +1361,23 @@ static int mount_acc(Acc *a) {
     mkdirs(cl_root, 0700);
     mount_dir(a, dir, sizeof dir);
     clear_stale(dir);
+    /* rclone deletes, as it mounts, every cached file whose record doesn't read, a change that never went up too: those go to
+     * the person's own folder first, and if one can't be moved there is no mount until it can */
+    char dest[PATH_MAX];
+    VfsRescue vr = { 0 };
+    int look = !a->cache_open && vfs_unclean(cl_cache, a->id) ? VFS_UNCLEAN : 0;     /* cache_open: this rclone mounted it before */
+    int lost = vfs_rescue_dest(cl_home, a->name, is_crypt(a), dest, sizeof dest) || vfs_rescue(cl_cache, a->id, dest, look, &vr) || vfs_begin(cl_cache, a->id);
+    if (is_crypt(a)) vr.crypt = vr.files;
+    vfs_rescue_note(cl_home, &vr);
+    if (lost) {
+        pthread_mutex_lock(&cl_mu);
+        a->mounted = 0;
+        cpy(a->err, sizeof a->err, "cloud.recoverFailed");
+        pthread_mutex_unlock(&cl_mu);
+        cl_changed();
+        return -1;
+    }
+    a->cache_open = 1;
     mkdir(dir, 0700);
     JBuf b;
     jb_init(&b);
@@ -1944,6 +1966,7 @@ static void remove_acc_files(Acc *a) {
     cf_rm_tree(p);
     cl_pf(p, sizeof p, "%s/vfsMeta/%s", cl_cache, a->id);
     cf_rm_tree(p);
+    vfs_begin(cl_cache, a->id);
     mount_dir(a, p, sizeof p);
     rmdir(p);
 }
@@ -2879,6 +2902,16 @@ static char *state_json(int light) {
         jb_printf(&b, ",\"at\":%lld}", conflicts[i].at);
     }
     jb_raw(&b, "]");
+    VfsRescue vr;
+    char vd[PATH_MAX];
+    long long vat;
+    if (vfs_rescue_noted(&vr, vd, sizeof vd, &vat)) {
+        jb_printf(&b, ",\"recovered\":{\"files\":%d,\"incomplete\":%d,\"empty\":%d,\"encrypted\":%d,\"bytes\":%lld,\"at\":%lld,\"path\":", vr.files, vr.partial, vr.empty, vr.crypt, vr.bytes, vat);
+        jb_str(&b, vd);
+        jb_raw(&b, ",\"names\":[");
+        for (int i = 0; i < VFS_NAMES && i < vr.files; i++) { if (i) jb_raw(&b, ","); jb_str(&b, vr.names[i]); }
+        jb_raw(&b, "]}");
+    }
     jb_raw(&b, ",\"recent\":[");
     for (int i = 0; i < nrecent; i++) {
         jb_raw(&b, i ? ",{\"path\":" : "{\"path\":");
@@ -3220,6 +3253,7 @@ int cloud_start(const char *home_dir, const CloudSecrets *sec) {
     efd_push = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     efd_job = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     if (efd_push < 0 || efd_job < 0) return -1;
+    vfs_rescue_told = cl_changed;
     on_batt = on_battery();
     pthread_t th;
     pthread_attr_t at;

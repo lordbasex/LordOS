@@ -293,6 +293,7 @@
   "updates.hwdata.name": "جانچے گئے ہارڈ ویئر کی فہرست",
   "updates.hwdata.summary": "LordOS کے ساتھ جانچے گئے ہارڈ ویئر کی تازہ فہرست ({date})",
   "updates.none": "سب کچھ تازہ ترین ہے۔",
+  "updates.held": "اگلی اپ ڈیٹ کا انتظار: {names}۔ {reason}۔",
   "updates.title": "اپ ڈیٹس",
   "upgrade": "اپ ڈیٹ کریں",
   "version": "ورژن {version}",

@@ -156,7 +156,8 @@
  *     VM_FILE_CANCEL a = a VM_FILE's seq: the person cancelled that drop (a waiting one is dropped at once; the one being
  *                   copied stops at its next step) → that VM_FILE's VM_REPLY, VME_DENIED "cancelled"
  *   from lord-vm (events and replies)
- *     VM_REPLY      seq of the request; a = VME_* (0 ok); text = reason in English, for the log
+ *     VM_REPLY      seq of the request; a = VME_* (0 ok); text = reason in English, for the log.
+ *                   VME_HUNG: b = 1 when the machine ran before, so it's to be started again
  *     VM_STATE      a = VS_*, b = VR_* (why), c = QEMU's exit status or signal, d = QEMU's pid; text = detail.
  *                   Sent to every client on each change and in answer to VM_STATUS.
  *     VM_INFO       a = vCPUs, b = memory MB, c = VMS_* bits (what the sandbox applied), d = VMC_* (cgroups);
@@ -202,7 +203,8 @@
  *                   offers' rate. lord-server answers VM_RECV within 10 s, else the guest is told no
  *     VM_RECV_STATE a = the transfer's id, b = VRS_*, c = KiB written so far, d = AGSD_* with VRS_FAILED. Sent every 250 ms
  *                   while it runs, and at its end: VRS_DONE once every byte is written and its SHA-256 is the guest's
- *     VM_JOB        progress of a long request: a = VJ_* (suspend, resume, snapshot), b = VJS_* (running, done,
+ *     VM_JOB        progress of a long request (a snapshot's: every 5 s, text = "working|still|disk SECONDS STILL"):
+ *                   a = VJ_* (suspend, resume, snapshot), b = VJS_* (running, done,
  *                   failed), c = percent (0..100, -1 unknown), text = detail
  *     VM_NOTICE     something the person should know that isn't a state: a = VMN_* (VMN_NET_LOST: passt ended while
  *                   the machine runs, a new one is being attached, or, after 5 in a minute, the machine has no network
@@ -405,6 +407,9 @@ enum {
 /* VM_REPLY codes */
 enum {
     VME_OK = 0, VME_BAD_REQUEST, VME_WRONG_STATE, VME_QMP, VME_NO_DISPLAY, VME_BUSY, VME_DENIED, VME_INTERNAL,
+    VME_HUNG,       /* VM_SNAPSHOT: QEMU hung over it and was ended; a machine that ran starts again */
+    VME_NOT_BEGUN,  /* VM_SNAPSHOT: QEMU took it and never began it; the machine goes on as it was */
+    VME_COUNT
 };
 /* VM_INFO c: what the sandbox applied to QEMU */
 enum {
@@ -619,7 +624,7 @@ static inline int vm_msg_valid(const VmMsg *m, int to_vm) {
                       (m->type != VM_RECV || (m->a > 0 && m->b >= 0 && m->b <= 4)) &&
                       (m->type != VM_RECV_CANCEL || m->a > 0) && (m->type != VM_FILE_CANCEL || m->a > 0);
     switch (m->type) {
-    case VM_REPLY: return m->a >= VME_OK && m->a <= VME_INTERNAL;
+    case VM_REPLY: return m->a >= VME_OK && m->a < VME_COUNT;
     case VM_STATE: return m->a >= 0 && m->a < VS_COUNT && m->b >= 0 && m->b < VR_COUNT;
     case VM_INFO: return m->a > 0 && m->b > 0;
     case VM_DISPLAY_FD: return m->a >= 0 && m->b >= 0 && (uint32_t)m->a <= VD_MAX_DIM && (uint32_t)m->b <= VD_MAX_DIM;

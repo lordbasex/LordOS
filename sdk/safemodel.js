@@ -319,8 +319,15 @@ export const recoveryPlace = (file, { path, mount }) => (mount && within(String(
 // ---- errors: a closed list ----
 // Every code safenative.js's calls may answer with, and only these; each has its text (errorKey). An unknown one is
 // 'failed'. SILENT: the person's own Cancel, and an agent's refused input (docs/HANDS.md): nothing to say.
-export const ERRORS = Object.freeze(['wrong', 'other-key', 'pin', 'pin-needed', 'pin-locked', 'no-key', 'no-touch', 'key-unsupported', 'vault-locked', 'not-kept', 'busy',
+export const ERRORS = Object.freeze(['unsure', 'wrong', 'other-key', 'pin', 'pin-needed', 'pin-locked', 'no-key', 'no-touch', 'key-unsupported', 'vault-locked', 'not-kept', 'busy',
   'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'last-way', 'mismatch', 'short', 'missing', 'failed']);
 export const SILENT = Object.freeze(['cancelled', 'refused']);
 export const errorCode = (code) => (ERRORS.includes(code) ? code : 'failed');
+// what a disk that fails left undone in a change that was answered as made (safenative.js `left`): 'data', 'old', 'unsure', or '' nothing.
+// Any other word is the worst one: it is never taken for a change that went well
+const LEFT = Object.freeze({ addWay: [], removeWay: ['data'], newRecovery: ['data', 'old'] });
+// the answer of a change that doesn't say what it must (the ways there are now, the new recovery key) isn't one: what was done isn't known, and it
+// is never taken for a change that went well
+export const answered = (call, r) => (call === 'addWay' || call === 'removeWay' ? waysOf(r?.ways).length > 0 : call === 'create' || call === 'newRecovery' ? isRecoveryCode(r?.recovery) : true);
+export const leftOf = (call, left) => (left == null || left === '' ? '' : LEFT[call]?.includes(left) ? left : 'unsure');
 export const errorKey = (code) => (!code || SILENT.includes(code) ? null : code === 'last-way' ? 'safes.ways.last' : `safes.err.${errorCode(code)}`);

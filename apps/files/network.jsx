@@ -2,7 +2,7 @@
 // does one bounded pass while this page is open; a share is mounted by the closed share-mount
 // action and then browsed like any disk. See docs/FILES.md, "Network".
 import { View, FormFields, Text, Button, ScrollView, TextInput, PasswordField, useLoginSecret, Toggle, useTheme, lan, settings, spacing, typeScale, t as tr, CloudGlyph,
-  AutofillButton, SaveLoginOffer, loginHosts, shareHosts } from '@lordos/sdk';
+  AutofillButton, errorText, SaveLoginOffer, loginHosts, shareHosts } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { FolderGlyph, DriveGlyph } from './glyphs.jsx';
 import { WAY_ORDER as ORDER, isShareFs, foundHosts, shareKind, withHostName, shareParts } from './netplaces.js';
@@ -209,6 +209,7 @@ export function RemoteSheet({ ask, onClose, onMounted, onStore, onTerminal }) {
     if (r.state === 'refused') return;
     if (r.state === 'tlsname') { setError(tr('files.connect.err.tlsName', { name: ask.host })); return; }
     if (r.state === 'missing') { setPkg(r.package); setError(tr('files.connect.err.package', { name: r.package })); return; }
+    if (r.state === 'recover') { setError(errorText('cloud.recoverFailed')); return; }
     if (r.state !== 'done') { setError(tr('files.connect.err.failed')); return; }
     if (user.trim()) { if (remember) sec.remember('files', { service: lan.service(ask.kind, key, ''), account: user.trim(), label: tr('files.net.keyringLabel', { name: ask.kind, addr: ask.host }) }).catch(() => {}); else lan.forget(ask.kind, key, '', user.trim()); }
     const login = sec.offer({ kind: ask.kind, host: ask.host, port: ask.port, user: user.trim() });

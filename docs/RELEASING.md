@@ -163,6 +163,11 @@ The releases page is the project's public changelog: every release is documented
    (0.8.8.5) It refuses a `lordos` that depends on `lordos-rclone` while the pool has none of its architecture.
    (0.8.9.6.3) It refuses a `lordos-themes` whose code manifest's signature doesn't verify with `lordos-release.pub.pem`,
    that isn't Architecture: all with one exact `lordos (= …)`, or whose `lordos` isn't in the pool.
+   (#674) An `Architecture: all` package that needs an exact version is listed only for the architectures that version is
+   published for: releasing amd64 first leaves arm64's index as it was, `build` says each package it leaves out, and it
+   is listed there by itself when arm64's `lordos` is added. `build` (before signing) and `publish` (before uploading) stop
+   when an index lists a package that can't be installed from it (`tools/release/apt-index.py`,
+   `server/tests/apt_index_test.sh`).
    (0.8.7) The script also refuses a `lordos` that depends on `lordos-hwdata` while the pool has none, and a
    `lordos-hwdata` whose snapshot signature doesn't verify with `lordos-release.pub.pem`. When the snapshot didn't
    change since it was last published, passing the same `lordos-hwdata` again is fine (same bytes).
@@ -383,7 +388,7 @@ tools/release/apt-repo.sh publish staging && tools/release/apt-repo.sh verify st
 `build-model-debs.sh` downloads from huggingface.co/ggerganov/whisper.cpp at a pinned revision, refuses a file whose size
 or SHA-256 isn't the pinned one, runs each through the real lord-stt on whisper.cpp's sample (it must hear "ask not what
 your country"), and builds reproducibly. It needs `curl` and `dpkg-deb`. Until the packages are in the live repository,
-Settings → AI → Ear's Install says the package isn't available.
+Settings → AI → Ear says "Coming soon" for each model and offers no Install (#677); after a check for updates it does.
 
 ## WPE WebKit (LordOS's backport)
 

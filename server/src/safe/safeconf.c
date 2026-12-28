@@ -53,6 +53,8 @@ void safeconf_load(const char *home) {
                 c->kept = json_bool(v, "kept", 0);
                 double m = json_num(v, "idle", 0);
                 c->idle = safeconf_idle_ok(m) ? (int)m : 0;
+                const char *un = json_str(v, "unnoted");
+                if (un && (un[0] == '/' || !strcmp(un, "?")) && strlen(un) < sizeof c->unnoted) snprintf(c->unnoted, sizeof c->unnoted, "%s", un);
                 const JVal *w = json_get(v, "ways");
                 for (w = w && w->type == J_OBJ ? w->kid : NULL; w; w = w->next) {
                     int s = w->key[0] >= '0' && w->key[0] <= '9' ? atoi(w->key) : -1;
@@ -78,6 +80,7 @@ const SafeConf *safeconf_get(const char *uuid) {
 
 static void save(void) {
     size_t cap = 4096 + (size_t)n * (256 + SAFECONF_WAYS * (64 * 6 + 64)), o = 0;
+    for (int i = 0; i < n; i++) if (list[i].unnoted[0]) cap += strlen(list[i].unnoted) * 6 + 32;
     char *t = file[0] ? malloc(cap) : NULL, q[64 * 6 + 8], tmp[PATH_MAX + 8];
     if (!t) return;
     /* o stops at cap: one step past it and what is left would be a huge number */
@@ -92,12 +95,15 @@ static void save(void) {
             json_quote(q, sizeof q, c->way[s].label);
             P("%s\"%d\":{\"label\":%s,\"added\":%.0f}", k++ ? "," : "", s, q, date_ok(c->way[s].added));
         }
-        P("}}");
+        P("}");
+        char *u = c->unnoted[0] ? malloc(strlen(c->unnoted) * 6 + 8) : NULL;
+        if (u) { json_quote(u, strlen(c->unnoted) * 6 + 8, c->unnoted); P(",\"unnoted\":%s", u); free(u); }
+        P("}");
     }
     P("\n}\n");
 #undef P
     snprintf(tmp, sizeof tmp, "%s.tmp", file);
-    if (o < cap) bgsave_put(file, tmp, t, o, BGS_PRIVATE | BGS_FSYNC);
+    if (o < cap) bgsave_put(file, tmp, t, o, BGS_PRIVATE | BGS_FSYNC | BGS_SYNCDIR);
     free(t);
 }
 
@@ -108,8 +114,27 @@ void safeconf_set(const SafeConf *c) {
     while (i < n && strcmp(list[i].uuid, v.uuid)) i++;
     if (i < n) list[i] = v;
     else {
-        if (n == SAFECONF_MAX) memmove(list, list + 1, (size_t)(--n) * sizeof *list);
+        if (n == SAFECONF_MAX) {                     /* the oldest goes, but not one the person has yet to be told of */
+            int k = 0;
+            while (k < n - 1 && list[k].unnoted[0]) k++;
+            memmove(list + k, list + k + 1, (size_t)(--n - k) * sizeof *list);
+        }
         list[n++] = v;
     }
     save();
 }
+
+void safeconf_unnoted(const char *uuid, const char *path) {
+    SafeConf c = *safeconf_get(uuid);
+    if (!strcmp(c.unnoted, path) || strlen(path) >= sizeof c.unnoted) return;
+    memset(c.unnoted, 0, sizeof c.unnoted);
+    memcpy(c.unnoted, path, strlen(path));
+    safeconf_set(&c);
+}
+void safeconf_is_at(const char *uuid, const char *path) {
+    int moved = 0;
+    for (int i = 0; i < n; i++) if (!strcmp(list[i].unnoted, path) && strcmp(list[i].uuid, uuid)) { memset(list[i].unnoted, 0, sizeof list[i].unnoted); list[i].unnoted[0] = '?'; moved = 1; }
+    if (moved) save();
+}
+const SafeConf *safeconf_at(int i) { return i >= 0 && i < n ? &list[i] : NULL; }
+void safeconf_wait(void) { if (file[0]) bgsave_flush(file); }

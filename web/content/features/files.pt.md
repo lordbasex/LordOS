@@ -9,7 +9,7 @@ Arquivos é o navegador de arquivos próprio do LordOS. Tem abas, quatro visuali
 Aperte **F3**, ou escolha **Visualizar → Visualização dividida**, e a janela mostra dois painéis lado a lado. Cada painel tem sua própria pasta, seu próprio Voltar e Avançar, sua própria visualização e sua própria seleção. Uma faixa sobre cada painel diz qual pasta ele mostra, e o painel em que você está trabalhando fica sublinhado com a cor de destaque.
 
 - **Tab** passa para o outro painel e volta. **Shift+Tab** leva você aos botões e campos da janela, e depois Tab os percorre como sempre. Um clique em qualquer lugar do outro painel faz o mesmo, e o item clicado fica selecionado, pronto para arrastar.
-- **Arraste** arquivos de um painel para o outro, ou para uma pasta dentro dele. Como em todo o Arquivos, arrastar move e arrastar com ⌥ copia. Em desenvolvimento: para outro disco (um pendrive, uma pasta de rede, a nuvem) arrastar copia, e com Shift move.
+- **Arraste** arquivos de um painel para o outro, ou para uma pasta dentro dele. Como em todo o Arquivos, arrastar move e arrastar com ⌥ copia. Desde a 0.8.10.5, para outro disco (um pendrive, uma pasta de rede, a nuvem) arrastar copia, e com Shift move.
 - **F5** copia a seleção para a pasta do outro painel e **F6** a move. Os dois também estão no menu Editar e no menu do clique direito de um arquivo, ao lado de **Abrir no outro painel** para uma pasta. Se um nome já existe, o Arquivos pergunta, como sempre.
 - Cada janela lembra sua própria divisão.
 - Numa janela estreita, como um bloco do Workspaces, os painéis ficam um acima do outro.
@@ -20,7 +20,7 @@ As cópias e movimentações entre painéis usam o mesmo motor de cópia que um 
 
 [[shot:1]]
 
-## Um cofre para o que é privado (em desenvolvimento, não está na 0.8.10.4-beta)
+## Um cofre para o que é privado (desde a 0.8.10.5)
 
 Um cofre é um único arquivo criptografado que abre como um disco no Arquivos. Clique com o botão direito em uma pasta e escolha **Novo cofre…**, ou use **Cofres** no Senhas.
 
@@ -40,7 +40,7 @@ O que ele não faz:
 
 Foi testado em máquinas virtuais, com 40 quedas de energia incluídas, e com uma chave de segurança feita por software. **Ainda não foi testado com uma chave de segurança real, com uma suspensão real nem em arm64.**
 
-## Cópias que dizem a verdade (em desenvolvimento, não está na 0.8.10.4-beta)
+## Cópias que dizem a verdade (desde a 0.8.10.5)
 
 - **Arrastar para outro disco copia.** No mesmo disco move, como sempre. O **+** junto ao ponteiro diz qual das duas será; ⌥ sempre copia e Shift sempre move.
 - **O progresso é real.** Em um disco conectado, a barra acompanha o que já foi gravado, e cancelar leva segundos em vez de minutos.
@@ -49,6 +49,13 @@ Foi testado em máquinas virtuais, com 40 quedas de energia incluídas, e com um
 - **Mover para outro disco apaga o original só quando a cópia já está mesmo nesse disco.** Pastas de rede e a nuvem não são esperadas.
 
 **Na 0.8.10.4-beta e nas anteriores, copie para o pendrive em vez de mover.** Essas versões apagam o original quando parte da cópia ainda pode estar na memória, então um pendrive retirado cedo demais pode perder os dois. Copie, ejete o pendrive e só depois apague o original.
+
+## As teclas, Atualizar e a nuvem (desde a 0.8.10.5)
+
+- **As teclas seguem o que você vê.** As setas, Shift, Home, End e Shift + clique percorrem as linhas da tela, também dentro de uma pasta desdobrada, e o item a que chegam fica à vista. Na 0.8.10.4-beta e nas anteriores, Shift+↓ dentro de uma pasta desdobrada podia selecionar uma pasta que você não escolheu. (#600)
+- **Atualizar**, ↻ ao lado de Nova pasta ou **F5**, lista a pasta de novo na hora: serve para o que outro computador acabou de pôr em uma pasta de rede ou da nuvem. Com a visualização dividida, F5 continua copiando para o outro painel. Os servidores abertos por sftp, ftp ou WebDAV mostram isso em cerca de 15 segundos. Um caso demora mais: um arquivo criado no próprio servidor de uma pasta compartilhada, até um minuto. (#602)
+- **Em uma conta da nuvem, verde quer dizer “mantido neste computador”.** Uma cópia que pode ser liberada a qualquer momento tem uma marca cinza. Quando você deixa de manter algo, o Arquivos diz quanto ainda está aqui e oferece **Liberar espaço**. (#598)
+- **Salvar em um disco lento não trava a área de trabalho,** e os apps dizem “salvo” só quando o arquivo está no disco. O mesmo vale para exportar uma imagem, uma gravação, um PDF ou um e-mail.
 
 ## Como continua seguro
 

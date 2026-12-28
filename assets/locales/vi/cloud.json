@@ -178,6 +178,11 @@
   "notify.signinBody": "Nhà cung cấp đã ngừng chấp nhận thông tin đăng nhập đã lưu. Các thay đổi thực hiện ở đây sẽ chờ trên máy tính này cho đến khi bạn đăng nhập. Các tệp bạn đã giữ vẫn mở được.",
   "notify.conflictTitle": "Cũng đã bị thay đổi trên thiết bị khác",
   "notify.conflictBody": "{file} cũng đã thay đổi trong {account}. Phiên bản của bạn giữ nguyên tên; phiên bản kia nằm bên cạnh với tên “{kept}”.",
+  "notify.recoveredTitle": "Đã cứu các tệp",
+  "notify.recoveredBody": "Một số thay đổi có thể chưa đến được máy chủ. LordOS đã chuyển các tệp đó vào “{folder}” trong thư mục chính của bạn: {count} ({size}). Không có gì được tải lên hay bị xóa.",
+  "notify.recoveredPart": "Những tệp có ghi “incomplete” không có đầy đủ trên máy tính này.",
+  "notify.recoveredEmpty": "Những tệp có ghi “empty” đã mất nội dung khi máy tính dừng đột ngột. Chúng không được gửi đi: máy chủ vẫn giữ phiên bản của nó. Nếu chính bạn đã xóa nội dung tệp nào, hãy làm lại.",
+  "notify.recoveredEncrypted": "Các tệp từ thư mục mã hóa có thể đọc được ở đây: đây không phải nơi an toàn cho chúng. Hãy đưa chúng trở lại thư mục mã hóa rồi xóa khỏi đây.",
   "notify.showBoth": "Hiện cả hai trong Tệp",
   "notify.fullTitle": "“{name}” đã đầy",
   "notify.fullBody": {

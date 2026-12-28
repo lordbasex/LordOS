@@ -11,6 +11,7 @@
   "panel.waiting": "Nagsusulat si Alma…",
   "panel.timeout": "Masyadong natagalan si Alma sa pagsagot. Subukan ang mas maikling napili.",
   "panel.failed": "Hindi nakasagot si Alma. Hindi binago ang iyong teksto.",
+  "panel.language": "Dumating ang sagot sa ibang wika, kaya hindi ito ginamit. Subukan ulit.",
   "panel.copied": "Nakopya.",
   "panel.changed": "Nagbago ang teksto mula nang piliin mo ito. Kopyahin na lang ang resulta.",
   "panel.local": "Sa computer na ito · walang lumalabas online",

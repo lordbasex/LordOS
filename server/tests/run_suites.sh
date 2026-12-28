@@ -544,6 +544,13 @@ EOF
         77) skip "focus-back" "build/lord-server and the default theme (make, npm run build)" ;;
         *) bad "focus-back (tests/focusback_client.c, headless lord-server: keyboard, menu, clipboard)" ;;
     esac
+    # Android's Settings → Connected devices opens LordOS's Bluetooth page, only after a click there (src/droid/droidlink.h)
+    sh tests/droidlink_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "droidlink (src/droid/droidlink.h, headless lord-server)" ;;
+        77) skip "droidlink" "build/lord-server-test and the default theme (make, npm run build)" ;;
+        *) bad "droidlink (src/droid/droidlink.h, headless lord-server)"; cat "$T/out" ;;
+    esac
     # files Android apps share with LordOS: told once by name with Show in Files, never the old ones or temporaries
     sh tests/android_received_headless.sh >"$T/out" 2>&1
     case $? in
@@ -709,6 +716,14 @@ EOF
         77) skip "droidbuf" "build/lord-server-test, build/droidbuf-client and the default theme (make, npm run build)" ;;
         *) bad "droidbuf (tests/droidbuf_headless.sh)"; cat "$T/out" ;;
     esac
+    # the clipboard rule for Android (src/wl/wl.c X29, docs/ANDROID.md): a set_selection from a lordos.android client is
+    # taken only while its window has the keyboard; an ordinary client's is taken without focus
+    sh tests/droidclip_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "droid-clipboard (tests/droidclip_headless.sh: an Android selection needs the keyboard, an ordinary one does not)" ;;
+        77) skip "droid-clipboard" "build/lord-server-test, build/droidclip-client and the default theme (make, npm run build)" ;;
+        *) bad "droid-clipboard (tests/droidclip_headless.sh)"; cat "$T/out" ;;
+    esac
     # a new window's place and size (an Android app's own size, unless the person placed it; ordinary Linux apps as
     # before) and its configure at once with nothing painted (sdk/windowmemory.js, wl.c wl_sync_sizes)
     sh tests/droidplace_headless.sh >"$T/out" 2>&1
@@ -780,6 +795,7 @@ EOF
         77) skip "themes-split" "build/lord-server (make)" ;;
         *) bad "themes-split (tests/themes_split_headless.sh, headless lord-server)"; cat "$T/out" ;;
     esac
+    run "apt-index-test (tools/release/apt-index.py: nothing in an architecture's index that it can't install, #674)" sh tests/apt_index_test.sh
     # (0.8.9.6.3) lordos and lordos-themes built from this tree: no file in both, the control fields, dpkg's upgrade
     sh tests/mkdeb_themes_test.sh >"$T/out" 2>&1
     case $? in
@@ -1146,6 +1162,7 @@ EOF
     run "studio-bg-admin-test (studio-bg-get, studio-bg-remove, the catalog)" build/studio-bg-admin-test
     run "mok-admin-test (dkms-mok-enroll with fake firmware variables and a fake mokutil)" build/mok-admin-test
     if have node; then run "studio-voice-test (the lordos-voice.conf drop-in, Mic Mode)" node tests/studio_voice_test.mjs; else skip "studio-voice-test" node; fi
+    run "voice-idle-test (the microphone opens only while something records; a private PipeWire)" bash tests/voice_idle_test.sh
     # phase 2's package, built and inspected (never installed; the device itself is checked on a VM)
     if have dpkg-deb; then run "studio-package-test (lordos-studio-camera)" sh tests/studio_package_test.sh; else skip "studio-package-test" dpkg-deb; fi
     # the drivers for Intel Macs: packages built and inspected, the module compiled when the headers are there (never loaded)
@@ -1756,8 +1773,9 @@ EOF
     # (0.8.10.3, #498) a package job's progress lines redraw the Store's progress box, not the whole Store
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "store-progress-scene (apps/store/debian.js: a progress line doesn't redraw the Store, #498)" node tests/menubar_test.mjs store_progress_scene.mjs
+        run "store-held-scene (apps/store/debian.js: an update that can't be installed yet isn't counted or offered, and a line says why, #674)" node tests/menubar_test.mjs store_held_scene.mjs
         run "power-updating-scene (sdk/power.jsx: Restart and Shut Down while updates are installed)" node tests/menubar_test.mjs power_updating_scene.mjs
-    else skip "store-progress-scene, power-updating-scene" "node and the repository's node_modules (npm install)"; fi
+    else skip "store-progress-scene, store-held-scene, power-updating-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) Notes with every region a theme may draw stubbed (tests/app_skin_helpers.js)
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "notes-skin-scene (apps/notes regions)" node tests/menubar_test.mjs notes_skin_scene.mjs
@@ -1838,6 +1856,10 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "recorder-skin-scene (apps/recorder regions)" node tests/menubar_test.mjs recorder_skin_scene.mjs
     else skip "recorder-skin-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.10.5) Voice Recorder's microphone: its settings window, the source a recording asks for, the one in use
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "recorder-mic-scene (apps/recorder/Settings.jsx, micmodel.js)" node tests/menubar_test.mjs recorder_mic_scene.mjs
+    else skip "recorder-mic-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) Camera with every region a theme may draw stubbed (tests/app_skin_helpers.js)
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "camera-skin-scene (apps/camera regions)" node tests/menubar_test.mjs camera_skin_scene.mjs
@@ -2111,6 +2133,14 @@ EOF
 
 full() {
     echo "== slow and environment-dependent suites (tests/run_suites.sh full)"
+    # a snapshot QEMU hangs over or never begins: it ends by itself, the machine as it was, its data hashed; and 30 rounds
+    # of the conditions that hung it (tests/vm_snap_hang_test.sh; SNAP_CYCLES for more)
+    bash tests/vm_snap_hang_test.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "vm-snap-hang (tests/vm_snap_hang_test.sh, a snapshot QEMU hangs over)" ;;
+        77) skip "vm-snap-hang" "build/lord-vm-testpaths, KVM, QEMU (qemu-img, qemu-io), OVMF and python3" ;;
+        *) bad "vm-snap-hang (tests/vm_snap_hang_test.sh, a snapshot QEMU hangs over)"; tail -20 "$T/out" ;;
+    esac
     # (docs/WEBAPPS.md "Cameras") a web app's camera inside WebKit's sandbox: every capture device listed, each opened for
     # a few frames, and the capture indicator's "camera-use" while it is held. Opens this computer's real cameras for a
     # few seconds, so only here; without a camera it says so
@@ -2375,6 +2405,13 @@ case $? in
     0) ok "safe-vault-e2e" ;;
     77) skip "safe-vault-e2e" "build/lord-vault" ;;
     *) bad "safe-vault-e2e"; tail -20 "$T/out" ;;
+esac
+# and on a disk that fails: each write and each sync of each change of its ways (about a minute and a half)
+timeout -k 5 600 build/failing/safe-vault-fail >"$T/out" 2>&1
+case $? in
+    0) ok "safe-vault-fail" ;;
+    77) skip "safe-vault-fail" "build/failing/lord-vault" ;;
+    *) bad "safe-vault-fail"; grep FAIL "$T/out" | head -20; tail -6 "$T/out" ;;
 esac
 if have node; then
     node tests/safe_native_test.mjs >"$T/out" 2>&1

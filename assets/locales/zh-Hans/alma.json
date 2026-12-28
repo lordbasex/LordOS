@@ -24,6 +24,7 @@
   "err.noSession": "Alma 需要你的 LordOS 会话：请在桌面上的终端中运行它。",
   "err.busy": "AI 引擎正忙。请稍后再试。",
   "err.timeout": "模型回答耗时过长。请试试更短的文本。",
+  "err.language": "回答用了另一种语言，因此已丢弃。请重试。",
   "err.failed": "模型无法回答。",
   "err.denied": "只有此会话的用户可以使用它的写作功能。",
   "status.on": "✨ AI 写作：开启",

@@ -1,6 +1,6 @@
 // Settings → Artificial intelligence (0.8.9.6.2): a store around Alma (docs/AI.md). At the top Alma with the chain of
 // its pieces (Ear → Brain → Voice → Eyes → Hands, each ✓ when installed; the Hands when they are turned on) and "Talk
-// to Alma", disabled until the Ear and Alma's own agent exist (Hands serves outside agents such as Claude Code); then a
+// to Alma", disabled until talking to Alma exists, whatever is installed (Hands serves outside agents such as Claude Code); then a
 // search with the filters All, Installed and one per capability (each with its count); "What Alma can do": the
 // functions of the one brain with their level (✨ Writing, Sentinela and Hands work today and open their own pages; the
 // others are "coming soon"); the capabilities as cards (Brain, Ear, Voice, Vision, Image; Vision counts its reading
@@ -73,6 +73,11 @@ const removeImage = (list) => admin.run('pkg-remove', imageNames(list));
 const earNames = (list) => { if (!list.length || !list.every(earPackageOk)) throw new Error('not a dictation model package'); return list.join(' '); };
 const installEar = (list, onP) => admin.run('pkg-install', earNames(list), (l) => { const p = progressOf(l); if (p && onP) onP(p); });
 const removeEar = (list) => admin.run('pkg-remove', earNames(list));
+
+// Does any of this computer's package sources carry it? Yes too while there is no package list to ask yet.
+const packageOffered = (name) => {
+  try { return typeof lord.pkg === 'undefined' || !lord.pkg.available() || !!lord.pkg.info(name, {}); } catch (e) { return true; }
+};
 
 // The width of a box after layout (the page column narrows with the window), as the wallpaper gallery does.
 function useWidth(ref, fallback) {
@@ -244,8 +249,9 @@ function AlmaHero({ st, width }) {
         </View>
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('settings.aiStore.alma.ready', { ready: st.ready, total: st.total })}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.s, marginTop: 2 }}>
-          <Button primary small disabled={!st.canTalk} label={tr('settings.aiStore.alma.talk')} onClick={() => {}} />
-          {!st.canTalk ? <Text style={{ flex: 1, minWidth: 200, fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35, textAlign: 'start' }}>{tr('settings.aiStore.alma.talkSoon')}</Text> : null}
+          {/* disabled until talking to Alma exists, whatever is installed (#677: it became clickable and did nothing) */}
+          <Button primary small disabled label={tr('settings.aiStore.alma.talk')} />
+          <Text style={{ flex: 1, minWidth: 200, fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35, textAlign: 'start' }}>{tr('settings.aiStore.alma.talkSoon')}</Text>
         </View>
       </View>
     </View>
@@ -865,7 +871,7 @@ export function AISettings({ alert }) {
 
   const entries = [
     ...brainEntries(LLM_MODELS, eng, chosen),
-    ...earEntries(ears),
+    ...earEntries(ears, packageOffered),
     ...voiceEntries(VOICE_LANGS, scan, conf.voices || {}),
     ...eyeEntries(tess.ready, tess.codes),
     ...imageEntries(ups),

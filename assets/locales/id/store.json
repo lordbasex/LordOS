@@ -285,6 +285,7 @@
   "updates.hwdata.name": "Daftar perangkat keras yang diuji",
   "updates.hwdata.summary": "Daftar terbaru perangkat keras yang diuji dengan LordOS ({date})",
   "updates.none": "Semuanya sudah terbaru.",
+  "updates.held": "Menunggu pembaruan berikutnya: {names}. {reason}.",
   "updates.title": "Pembaruan",
   "upgrade": "Perbarui",
   "version": "Versi {version}",

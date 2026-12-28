@@ -57,7 +57,7 @@ int main(void) {
     /* serials: only the client that got it, only for a while, and not after it left */
     xact_reset();
     int a, b;
-    xact_note_serial(42, &a, 1000);
+    xact_note_serial(42, &a, 1000, 1);
     CHECK(xact_serial_recent(42, &a, 1000 + XACT_SERIAL_MS));
     CHECK(!xact_serial_recent(42, &a, 1001 + XACT_SERIAL_MS));
     CHECK(!xact_serial_recent(42, &b, 1000));
@@ -66,9 +66,25 @@ int main(void) {
     xact_client_gone(&a);
     CHECK(!xact_serial_recent(42, &a, 1000));
     /* the ring forgets the oldest */
-    for (uint32_t i = 0; i < 40; i++) xact_note_serial(100 + i, &b, 2000);
+    for (uint32_t i = 0; i < 40; i++) xact_note_serial(100 + i, &b, 2000, 1);
     CHECK(!xact_serial_recent(100, &b, 2000));
     CHECK(xact_serial_recent(139, &b, 2000));
+
+    /* xact_input_recent: real input delivered to a client lately, whatever serial it reports back, but not a
+     * focus enter (real_input 0): a focus change alone must not count as the person pressing a key */
+    xact_reset();
+    xact_note_serial(7, &a, 1000, 1);                          /* a real press */
+    CHECK(xact_input_recent(&a, 1000 + XACT_SERIAL_MS));        /* within the window */
+    CHECK(!xact_input_recent(&a, 1001 + XACT_SERIAL_MS));       /* past it */
+    CHECK(!xact_input_recent(&b, 1000));                        /* a client that got no input */
+    CHECK(!xact_input_recent(NULL, 1000));
+    CHECK(xact_serial_recent(7, &a, 1000));                     /* serial_recent still matches it */
+    xact_client_gone(&a);
+    CHECK(!xact_input_recent(&a, 1000));
+    /* a focus enter (real_input 0) is remembered as a serial but is not "input" */
+    xact_note_serial(8, &b, 1000, 0);
+    CHECK(!xact_input_recent(&b, 1000));                        /* an enter alone does not count */
+    CHECK(xact_serial_recent(8, &b, 1000));                    /* but the activation serial still matches */
 
     /* an app's token: revoked when the keyboard moves to another app, kept while it stays */
     xact_reset();

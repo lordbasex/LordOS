@@ -11,6 +11,7 @@
   "panel.waiting": "Alma pisze…",
   "panel.timeout": "Alma odpowiadała zbyt długo. Spróbuj krótszego zaznaczenia.",
   "panel.failed": "Alma nie mogła odpowiedzieć. Twój tekst nie został zmieniony.",
+  "panel.language": "Odpowiedź przyszła w innym języku i została odrzucona. Spróbuj ponownie.",
   "panel.copied": "Skopiowano.",
   "panel.changed": "Tekst zmienił się od czasu zaznaczenia. Zamiast tego skopiuj wynik.",
   "panel.local": "Na tym komputerze · nic nie trafia do sieci",

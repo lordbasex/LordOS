@@ -11,6 +11,7 @@
   "panel.waiting": "Alma rašo…",
   "panel.timeout": "Alma per ilgai neatsakė. Pabandykite trumpesnį žymėjimą.",
   "panel.failed": "Alma nepavyko atsakyti. Jūsų tekstas nepakeistas.",
+  "panel.language": "Atsakymas gautas kita kalba, todėl jis atmestas. Bandykite dar kartą.",
   "panel.copied": "Nukopijuota.",
   "panel.changed": "Tekstas pasikeitė nuo tada, kai jį pažymėjote. Verčiau nukopijuokite rezultatą.",
   "panel.local": "Šiame kompiuteryje · niekas nesiunčiama į internetą",

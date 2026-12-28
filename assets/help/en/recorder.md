@@ -13,5 +13,6 @@ Voice memos with the microphone.
 - The list keeps every recording: rename, play or **trim** them.
 - **Export** to Opus, MP3 or WAV.
 
-The first time it asks for **microphone** permission. The microphone is chosen in
-[Settings → Sound](settings:sound).
+The first time it asks for **microphone** permission. It records with the microphone chosen in
+[Settings → Sound](settings:sound), or with another one if you pick it in the Recorder's own settings: the gear above the list, or
+**Settings…** in the app's menu (❖,). The format to export in and the folder of the recordings are there too.

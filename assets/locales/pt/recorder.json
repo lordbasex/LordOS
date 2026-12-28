@@ -18,5 +18,21 @@
   "exported": "“{name}” foi salvo",
   "exportError": "Não foi possível exportar",
   "renameError": "Não foi possível renomear (esse nome já existe?)",
-  "emptyTitle": "Escolha ou faça uma gravação"
+  "emptyTitle": "Escolha ou faça uma gravação",
+  "set.title": "Ajustes do Gravador",
+  "set.micHint": "Com o que grava",
+  "set.filesHint": "Formato e pasta",
+  "set.micText": "“O do sistema” é o escolhido em Ajustes → Som.",
+  "set.source": "Gravar com",
+  "set.missing": "“{name}” não está conectado. Enquanto isso, usa-se o do sistema.",
+  "set.inUse": "Em uso agora",
+  "set.noMic": "Nenhum microfone conectado",
+  "set.next": "O que você escolheu é usado a partir da próxima gravação.",
+  "set.format": "Formato para exportar",
+  "set.where": "Onde ficam as gravações",
+  "set.open": "Abrir pasta",
+  "set.systemNone": "O do sistema",
+  "set.system": "O do sistema (agora: {name})",
+  "set.noise": "{name}. Remove o ruído ao seu redor para que só a sua voz seja ouvida.",
+  "using": "Microfone: {name}"
 }

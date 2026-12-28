@@ -80,7 +80,7 @@ function upgradesNow() {
 // the Store's root: the updates' count, read again when the generation changes (never on a progress line)
 export const useDebian = () => {
   const gen = useGen();
-  const upgrades = ready() ? upgradesNow() : [];
+  const upgrades = ready() ? upgradesNow().filter((u) => !u.held) : [];   // the held ones aren't counted (#674)
   return { gen, upgrades };
 };
 
@@ -182,9 +182,10 @@ function Details({ name, look = null, onBack, onRemoved, extras: given = [], wit
   // the matching installed desktop app (for "Open")
   const desk = app && launcher.find((a) => a.kind === 'linux' && (`${a.desktopId}.desktop` === app.id || a.desktopId === app.id));
   const ask = (p) => setPlan(p);
+  const canUpgrade = info.upgradable && !info.held;
   const missing = info.installed ? extras.filter((p) => !lord.pkg.info(p, {})?.installed) : [];
   const doInstall = () => {
-    const names = info.installed && !info.upgradable ? missing : [name, ...extras];
+    const names = info.installed && !canUpgrade ? missing : [name, ...extras];
     ask({ kind: 'install', names, p: lord.pkg.plan({ install: names }) });
   };
   const alsoRemove = withRemove.filter((p) => !!lord.pkg.info(p, {})?.installed);
@@ -215,10 +216,11 @@ function Details({ name, look = null, onBack, onRemoved, extras: given = [], wit
         h(Text, { style: { fontSize: typeScale.body, color: th.textDim, lineHeight: 1.35, textAlign: 'start' } }, (look && look.summary) || app?.summary || info.summary),
         h(View, { style: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.s, marginTop: spacing.s } },
           primary,
-          (info.upgradable || missing.length > 0) && h(Button, { label: t('store.upgrade'), disabled: !isAdmin, busy, pending: true, onClick: () => isAdmin && !job && doInstall() }),
+          (canUpgrade || missing.length > 0) && h(Button, { label: t('store.upgrade'), disabled: !isAdmin, busy, pending: true, onClick: () => isAdmin && !job && doInstall() }),
           info.installed && !info.essential && h(Button, { label: t('store.remove'), disabled: !isAdmin || !!blocked, busy, pending: true, onClick: () => isAdmin && !job && !blocked && doRemove() }),
           info.installed ? h(Text, { style: { fontSize: typeScale.caption, fontWeight: 500, color: '#30d158', marginLeft: spacing.xs } }, t('store.installedBadge')) : null))),
     !isAdmin && h(Text, { style: { fontSize: typeScale.caption, color: '#ff9f0a', textAlign: 'start' } }, t('store.debian.needAdmin')),
+    info.held ? h(HeldLine, { held: [{ name, held: info.held }] }) : null,
     info.installed && blocked ? h(Text, { style: { fontSize: typeScale.caption, color: '#ff9f0a', textAlign: 'start' } }, blocked) : null,
     h(Facts, { items: [
       [t('store.info.version'), info.version],
@@ -472,7 +474,8 @@ function Updates() {
   const [plan, setPlan] = useState(null);
   const [prefs, setPrefs] = useState(updatePrefs);
   void gen;
-  const ups = ready() ? upgradesNow() : [];
+  const all = ready() ? upgradesNow() : [];
+  const ups = all.filter((u) => !u.held), held = all.filter((u) => u.held);
   const others = ups.filter((u) => u.name !== 'lordos');
   // machines suspended while QEMU itself is updated: their saved sessions may not load in the new build (Machines then
   // offers Resume anyway or Discard saved state)
@@ -509,7 +512,8 @@ function Updates() {
     own?.available ? h(LordOSCard, { up: own }) : null,
     own && !own.available && !ups.length ? h(Text, { style: { fontSize: typeScale.callout, color: th.textDim, textAlign: 'start' } },
       t('store.system.current', { version: own.installed })) : null,
-    ups.length === 0 && !unfinished ? h(EmptyState, { mascot: 'celebrate', title: t('store.updates.none'), style: { minHeight: 260 } }) : null,
+    held.length ? h(HeldLine, { held }) : null,
+    ups.length === 0 && !held.length && !unfinished ? h(EmptyState, { mascot: 'celebrate', title: t('store.updates.none'), style: { minHeight: 260 } }) : null,
     others.length ? h(View, { style: { marginTop: spacing.s } },
       h(Header, { th }, t('store.updates.debian', { count: others.length })),
       h(GroupBox, null, ...others.slice(0, limit).map((u) => h(UpdateRow, { key: u.name, name: u.name, from: u.from, to: u.to, summary: u.summary, size: u.size, lang: locale.get().lang }))),
@@ -519,6 +523,15 @@ function Updates() {
         h(Text, { style: { fontSize: typeScale.body, color: th.text, textAlign: 'start' } }, t('store.updates.auto')),
         h(Text, { style: { fontSize: typeScale.caption, color: th.textDim, lineHeight: 1.4, textAlign: 'start' } }, t('store.updates.autoHint'))),
       h(Toggle, { on: prefs.autoCheck, onChange: auto })));
+}
+
+// The updates Update all can't do now (#674: a package published before the one it needs, for this kind of computer):
+// neither counted nor offered, only this line, with the engine's reason for the first one.
+const HELD_NAMES = 6;
+export function HeldLine({ held }) {
+  const th = useTheme();
+  const names = held.slice(0, HELD_NAMES).map((u) => pkgLabel(u.name)).join(', ') + (held.length > HELD_NAMES ? ` ${t('store.plan.more', { count: held.length - HELD_NAMES })}` : '');
+  return h(Text, { style: { fontSize: typeScale.callout, color: th.textDim, lineHeight: 1.4, textAlign: 'start' } }, t('store.updates.held', { names, reason: errorText(held[0].held) }));
 }
 
 // Sidebar footer: when the list was last checked.

@@ -3,7 +3,7 @@ title: Archivos
 app: files
 section: apps
 order: 20
-keywords: archivos, carpetas, papelera, explorador, finder, comprimir, etiquetas
+keywords: archivos, carpetas, papelera, explorador, finder, comprimir, etiquetas, caja fuerte, cifrado
 ---
 # Archivos
 
@@ -38,6 +38,18 @@ El explorador de archivos.
   quitar cuando necesita lugar. Al dejar de conservar algo, LordOS ofrece **Liberar espacio** con las copias que siguen
   en el equipo; lo que todavía no subió se queda.
 - **Ocultos:** ❖⇧. los muestra.
+
+## Cajas fuertes
+
+Una **caja fuerte** es un archivo cifrado que se abre como un disco en Archivos. Clic derecho en una carpeta → **Nueva caja
+fuerte…**, o entrá en **Cajas fuertes**, en Contraseñas.
+
+- Se abre con una contraseña, una llave de seguridad o su **clave de recuperación**. LordOS no guarda ninguna copia de esa
+  clave: anotala. Sin ninguna de las tres, nadie puede abrir la caja.
+- **Se cierra** con ⏏, al cerrar la sesión y cuando el equipo se suspende. También podés hacer que se cierre al bloquear la
+  pantalla o después de un tiempo sin uso.
+- Mientras está abierta, los programas que usás la pueden leer como a cualquier otro disco.
+- Cerrala antes de una copia de seguridad: una caja abierta no se copia.
 
 ## Atajos
 

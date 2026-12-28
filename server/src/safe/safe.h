@@ -30,6 +30,10 @@ typedef struct {
 int    safe_start(void (*say)(int id, const char *what, const char *json));
 int    safe_request(const SafeReq *r);      /* its id, or 0 */
 int    safe_cancel(int id);
+int    safe_noted(int id);                  /* of a create or a new recovery key that was answered: the person has written the key down. 1 it was kept */
+/* its JavaScript is new (the session's start, a change of style): the recovery keys nobody has written down are told again, and the safes whose key
+ * was changed in an earlier session, or in one that ended by itself, and nobody has written down */
+void   safe_desktop_started(void);
 int    safe_set_closing(const char *path, int sleep, int lock, double idle);    /* 1 done: the safe has to be known (info, open) */
 char  *safe_list_json(void);                /* malloc: [{path, mount, readOnly}] */
 
@@ -39,7 +43,7 @@ int    safe_closing(void);
 /* on a thread of its own, before a safe is asked to close: waits for what is being written in it, so long at most */
 void   safe_set_before_close(int (*fn)(const char *mount, double ms));
 void   safe_ending(void);                   /* the session is going to end: before its programs are asked to */
-void   safe_stop(void);                     /* sign-out: every one closed, waited for; after the apps and JavaScript are gone */
+void   safe_stop(void);                     /* sign-out: every one closed, waited for, and a change of how one opens; after the apps and JavaScript are gone */
 
 int    safe_fd(void);                       /* poll for reading, then safe_dispatch */
 void   safe_dispatch(void);

@@ -9,7 +9,8 @@
 //            broker): [{ app, kind: 'camera'|'microphone', media?, detail? }]; detail: what of the app (a machine's name)
 //   linux    what Linux and Flatpak apps capture through PipeWire, as lord-server's PipeWire guard sees it
 //            (server/src/sec/pwguard.c, hw event "capture-use"): [{ app, name, sys?, exe?, mic, camera, screen }], app ''
-//            with sys 'sound' the sound system's own processes, with exe a program known only by its executable, with
+//            with sys 'sound' the sound system's own processes, with sys 'lordos' LordOS itself listening to a microphone
+//            (Settings' sound level meter, the sound wave widget set to a microphone), with exe a program known only by its executable, with
 //            neither an unknown program
 //   studio   the Linux apps reading LordOS Studio's camera device (/dev/video50; server/src/media/mstudio.c, hw event
 //            "studio-use", sdk/studiomodel.js studioUseOf): { apps: [id], camera, effects } | null; each is a camera row

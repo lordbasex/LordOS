@@ -18,5 +18,21 @@
   "exported": "S-a salvat „{name}”",
   "exportError": "Nu s-a putut exporta",
   "renameError": "Nu s-a putut redenumi (există deja acest nume?)",
-  "emptyTitle": "Alegeți sau faceți o înregistrare"
+  "emptyTitle": "Alegeți sau faceți o înregistrare",
+  "set.title": "Setări Reportofon",
+  "set.micHint": "Cu ce înregistrează",
+  "set.filesHint": "Format și dosar",
+  "set.micText": "Microfonul implicit al sistemului este cel ales în Setări → Sunet.",
+  "set.source": "Înregistrează cu",
+  "set.missing": "„{name}” nu este conectat. Până revine, se folosește cel implicit al sistemului.",
+  "set.inUse": "În uz acum",
+  "set.noMic": "Niciun microfon conectat",
+  "set.next": "Cel ales se folosește începând cu următoarea înregistrare.",
+  "set.format": "Format de export",
+  "set.where": "Unde se păstrează înregistrările",
+  "set.open": "Deschide dosarul",
+  "set.systemNone": "Implicit sistem",
+  "set.system": "Implicit sistem (acum: {name})",
+  "set.noise": "{name}. Elimină zgomotul din jurul tău, ca să se audă doar vocea ta.",
+  "using": "Microfon: {name}"
 }

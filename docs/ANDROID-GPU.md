@@ -1,6 +1,6 @@
 # Android on the graphics card
 
-*In development, not in any release. Tried on one real graphics card, an AMD RX 580 ("Tests").* Android apps (LordOS-bridge) drew with the
+*In development. Its code is already in 0.8.10.5 and in use there, but it isn't finished: Settings → Android → Graphics goes back to the processor. Tried on one real graphics card, an AMD RX 580 ("Tests").* Android apps (LordOS-bridge) drew with the
 processor on every computer: `lord-droid` takes `--gpu`, the root action `android-start` takes `gpu=renderD<n>` (AGENTS.md,
 X3), and nothing sent it. Now the desktop does.
 

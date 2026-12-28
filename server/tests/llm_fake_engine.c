@@ -156,6 +156,7 @@ static void stream(int c, const char *req) {
     const char **parts = parts3;
     int n = 3, slow = 0;
     if (strstr(req, "into Spanish")) { parts = es; n = 2; }
+    if (strstr(req, "STUB_SPANISH")) { es[0] = "Hola Mark, ¿me puedes enviar"; es[1] = " la factura del mes pasado?"; parts = es; n = 2; }
     if (strstr(req, "STUB_SLOW")) slow = 1;
     if (!strstr(req, "<<<TEXT ") || !strstr(req, "<<<END-TEXT ")) { parts3[0] = "UNFENCED"; n = 1; }
     const char *head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n";

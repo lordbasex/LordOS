@@ -18,5 +18,21 @@
   "exported": "Saved “{name}”",
   "exportError": "Could not export",
   "renameError": "Could not rename (does that name exist already?)",
-  "emptyTitle": "Pick or make a recording"
+  "emptyTitle": "Pick or make a recording",
+  "set.title": "Voice Recorder Settings",
+  "set.micHint": "What it records with",
+  "set.filesHint": "Format and folder",
+  "set.micText": "“The system’s” is the one chosen in Settings → Sound.",
+  "set.source": "Record with",
+  "set.missing": "“{name}” isn’t connected. Until it is back, the system’s is used.",
+  "set.inUse": "In use now",
+  "set.noMic": "No microphone is connected",
+  "set.next": "The one you chose is used from the next recording on.",
+  "set.format": "Format to export in",
+  "set.where": "Where recordings are kept",
+  "set.open": "Open folder",
+  "set.systemNone": "The system’s",
+  "set.system": "The system’s (now: {name})",
+  "set.noise": "{name}. Removes the noise around you so only your voice is heard.",
+  "using": "Microphone: {name}"
 }

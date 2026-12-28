@@ -4,6 +4,7 @@
   "errors.fileshare.passwordFailed": [["ponela", "ponla"]],
   "safes.left.sleep": [["está suspendida", "está suspendido"]],
   "safes.place.network": [["conectado a ella", "conectado a él"]],
+  "safes.recovery.left.old": [["Anotá", "Apunta"], ["prueba reemplazarla", "prueba a reemplazarla"]],
   "disks.apply.confirmDetail": [["el ordenador enchufada y no la apagues", "el ordenador enchufado y no lo apagues"]],
   "imager.tip.device.text": [["el ordenador para la que es", "el ordenador para el que es"]],
   "machines.cfg.keepAwake": [["despierta", "despierto"]],

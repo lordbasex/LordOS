@@ -78,7 +78,7 @@ enum { XA_PRIMARY = 1, XA_ATOM = 4, XA_CARDINAL = 6, XA_RESOURCE_MANAGER = 23, X
     X(NET_CLIENT_LIST, "_NET_CLIENT_LIST") X(NET_FRAME_EXTENTS, "_NET_FRAME_EXTENTS") X(MOTIF_WM_HINTS, "_MOTIF_WM_HINTS") \
     X(WL_SURFACE_ID, "WL_SURFACE_ID") X(CLIPBOARD, "CLIPBOARD") X(TARGETS, "TARGETS") X(TIMESTAMP, "TIMESTAMP") X(INCR, "INCR") \
     X(TEXT, "TEXT") X(MIME_UTF8, "text/plain;charset=utf-8") X(MIME_TEXT, "text/plain") X(MIME_PNG, "image/png") X(MIME_HTML, "text/html") \
-    X(MIME_URIS, "text/uri-list") X(GNOME_FILES, "x-special/gnome-copied-files") \
+    X(MIME_URIS, "text/uri-list") X(GNOME_FILES, "x-special/gnome-copied-files") X(KDE_PW_HINT, "x-kde-passwordManagerHint") \
     X(LORD_SEL_CLIPBOARD, "_LORD_SEL_CLIPBOARD") X(LORD_SEL_PRIMARY, "_LORD_SEL_PRIMARY") X(LORD_SEL_XDND, "_LORD_SEL_XDND") \
     X(XdndAware, "XdndAware") X(XdndSelection, "XdndSelection") X(XdndTypeList, "XdndTypeList") X(XdndEnter, "XdndEnter") \
     X(XdndPosition, "XdndPosition") X(XdndStatus, "XdndStatus") X(XdndLeave, "XdndLeave") X(XdndDrop, "XdndDrop") \
@@ -146,7 +146,7 @@ typedef struct {
     unsigned x_gen;                     /* LordOS generation that belongs to an X app's copy */
     int stage;                          /* import: 0 idle, 1 TARGETS, 2 data, 3 INCR chunks */
     uint32_t owner, target;
-    int image, latin1;
+    int image, latin1, sensitive;       /* the X source offered x-kde-passwordManagerHint (a password manager) */
     uint8_t *buf;
     size_t len, cap;
 } Sel;
@@ -696,8 +696,8 @@ static void sel_finish(int k) {
             if (u) { free(s->buf); s->buf = u; s->len = o; s->cap = s->len * 2 + 1; }
         }
         if (k == SEL_PRIM) wlx_primary_text((const char *)s->buf, s->len);
-        else if (s->image) wlx_clip_png(s->buf, s->len, origin);
-        else wlx_clip_text((const char *)s->buf, s->len, origin);
+        else if (s->image) wlx_clip_png(s->buf, s->len, origin, s->sensitive);
+        else wlx_clip_text((const char *)s->buf, s->len, origin, s->sensitive);
         s->x_gen = lord_gen(k);             /* this one is the X app's: not offered back */
         if (X.debug) fprintf(stderr, "xwm: %s copied %zu bytes (%s) from %s\n", k ? "PRIMARY" : "CLIPBOARD", s->len,
                              s->image ? "image/png" : "text", origin);
@@ -725,6 +725,7 @@ static void sel_reply(const uint8_t *r, size_t n, uint32_t k, uint32_t stage) {
             int rk = a == AT(UTF8_STRING) ? 5 : a == AT(MIME_UTF8) ? 4 : a == XA_STRING ? 3 : a == AT(MIME_TEXT) ? 2 : a == AT(TEXT) ? 1 : 0;
             if (rk > rank) { rank = rk; best = a; }
             if (a == AT(MIME_PNG)) png = 1;
+            if (a == AT(KDE_PW_HINT)) s->sensitive = 1;     /* a password manager's selection: mark it secret */
         }
         if (!best && png && k == SEL_CLIP) { best = AT(MIME_PNG); s->image = 1; }
         if (!best) { sel_reset(s); return; }
@@ -743,7 +744,7 @@ static void sel_start(int k, uint32_t owner) {
     Sel *s = &X.sel[k];
     sel_reset(s);
     s->owner = owner;
-    s->image = s->latin1 = 0;
+    s->image = s->latin1 = s->sensitive = 0;
     s->stage = 1;
     convert(sel_atom(k), AT(TARGETS), sel_prop(k), 0);
 }

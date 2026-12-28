@@ -12,9 +12,10 @@ signed release build 26) and `lordos-bridge-android` 0.0.5 (0.0.4 at first; 0.0.
   b25b's, measured before build 26.
 - **Limits:**
   - x86-64 PCs only: nothing for arm64 or the Raspberry Pi.
-  - Android draws with the processor. LordOS doesn't pass it the graphics card, so games and heavy 3D aren't for it.
+  - Up to 0.8.10.4 Android draws with the processor, so games and heavy 3D aren't for it. The graphics card is in development;
+    its code is already in 0.8.10.5 (ANDROID-GPU.md).
   - Apps built only for ARM don't install. The camera and the location don't reach Android.
-  - Tested on virtual machines only, not yet on a real computer with a graphics card.
+  - Tested on virtual machines and, for the graphics card, once on one computer with an AMD Radeon RX 580.
   - If an app crashes several times in a row, the window of another Android app can sometimes come to the front.
 
 ## The decision

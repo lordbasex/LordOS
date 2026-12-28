@@ -293,6 +293,7 @@
   "updates.hwdata.name": "Списък с тестван хардуер",
   "updates.hwdata.summary": "Обновен списък с хардуер, тестван с LordOS ({date})",
   "updates.none": "Всичко е актуално.",
+  "updates.held": "Изчаква следваща актуализация: {names}. {reason}.",
   "updates.title": "Актуализации",
   "upgrade": "Актуализирай",
   "version": "Версия {version}",

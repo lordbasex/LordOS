@@ -190,6 +190,11 @@
   "notify.signinBody": "Il fornitore non accetta più l’accesso salvato. Le modifiche fatte qui aspettano su questo computer finché non accedi. I file mantenuti si aprono ancora.",
   "notify.conflictTitle": "Modificato anche su un altro dispositivo",
   "notify.conflictBody": "{file} è cambiato anche in {account}. La tua versione ha mantenuto il nome; l’altra è accanto come «{kept}».",
+  "notify.recoveredTitle": "File recuperati",
+  "notify.recoveredBody": "Alcune modifiche potrebbero non essere arrivate al loro server. LordOS ha spostato quei file in “{folder}”, nella tua cartella personale: {count} ({size}). Non è stato caricato né eliminato nulla.",
+  "notify.recoveredPart": "Quelli contrassegnati “incomplete” non erano interi su questo computer.",
+  "notify.recoveredEmpty": "Quelli contrassegnati “empty” hanno perso il contenuto quando il computer si è spento all’improvviso. Non sono stati inviati: il server conserva la sua versione. Se ne avevi svuotato uno tu, rifallo.",
+  "notify.recoveredEncrypted": "I file di una cartella cifrata qui sono leggibili: non è un posto sicuro per loro. Rimettili nella cartella cifrata ed eliminali da qui.",
   "notify.showBoth": "Mostra entrambi in File",
   "notify.fullTitle": "«{name}» è pieno",
   "notify.fullBody": {

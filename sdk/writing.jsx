@@ -135,7 +135,7 @@ export function WritingPanel({ anchor, at, bounds, job, onReplace, onClose }) {
   const title = job.action === 'translate'
     ? tr('writing.action.translateTo', { language: tOptional(`languages.${job.target}`) || job.target }) : tr(TITLE[job.action]);
   const busy = st.phase === 'waiting' || st.phase === 'writing';
-  const errText = st.phase === 'error' ? (st.error === 'llm.timeout' ? tr('writing.panel.timeout') : tr('writing.panel.failed')) : '';
+  const errText = st.phase === 'error' ? (st.error === 'llm.timeout' ? tr('writing.panel.timeout') : st.error === 'llm.language' ? tr('writing.panel.language') : tr('writing.panel.failed')) : '';
   const box = (
       <View keepFocus style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' }}>
         <View onMouseDown={(e) => e?.stopPropagation?.()} style={{ position: 'absolute', left, top, width: W, padding: 12, gap: 10, borderRadius: 12,

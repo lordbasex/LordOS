@@ -178,6 +178,11 @@
   "notify.signinBody": "服务商不再接受已保存的登录信息。在你登录之前，这里所做的更改会保留在这台电脑上等待。你保留的文件仍可打开。",
   "notify.conflictTitle": "在另一台设备上也被更改",
   "notify.conflictBody": "{file} 在 {account} 中也被更改了。你的版本保留了原名；另一个版本以“{kept}”的名称放在旁边。",
+  "notify.recoveredTitle": "已恢复文件",
+  "notify.recoveredBody": "有些更改可能没有送达服务器。LordOS 已将这些文件移到个人文件夹中的“{folder}”：{count}（{size}）。没有上传或删除任何内容。",
+  "notify.recoveredPart": "标有“incomplete”的文件在这台电脑上并不完整。",
+  "notify.recoveredEmpty": "标有“empty”的文件在电脑突然停止时丢失了内容。它们没有被发送：服务器保留着自己的版本。如果是您自己清空的，请再做一次。",
+  "notify.recoveredEncrypted": "来自加密文件夹的文件在这里可以被读取：这里对它们来说并不安全。请把它们放回加密文件夹，并从这里删除。",
   "notify.showBoth": "在“文件”中显示两者",
   "notify.fullTitle": "“{name}”已满",
   "notify.fullBody": {

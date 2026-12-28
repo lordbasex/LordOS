@@ -221,6 +221,11 @@ eq('labels', M.statusGlyph({ st: 'kept' }).key, 'cloud.status.kept');
 // ---- notifications ----
 {
   const a = (extra) => acc('1', 'Home NAS', extra);
+  const rec = { files: 2, incomplete: 0, bytes: 10, at: 5, path: '/home/u/Recovered Files' };
+  eq('recovered files: told', M.newRecovered({ recovered: rec }, 0), rec);
+  eq('recovered files: once', M.newRecovered({ recovered: rec }, 5), null);
+  eq('their names', [M.recoveredNames({ files: 2, names: ['a.txt', 'b.txt'] }), M.recoveredNames({ files: 5, names: ['a', 'b', 'c'] }), M.recoveredNames({ files: 2 })], ['a.txt, b.txt', 'a, b, c, +2', '+2']);
+  eq('nothing recovered', [M.newRecovered({ accounts: [] }, 0), M.newRecovered(null, 0)], [null, null]);
   eq('sign-in expired once', M.transitions({ accounts: [a()] }, { accounts: [a({ state: 'signin' })] }), [{ type: 'signin', id: '1', name: 'Home NAS' }]);
   eq('still expired: quiet', M.transitions({ accounts: [a({ state: 'signin' })] }, { accounts: [a({ state: 'signin' })] }), []);
   const full = { total: 2, used: 2, free: 0 };

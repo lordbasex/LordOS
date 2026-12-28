@@ -46,9 +46,14 @@ int xact_take(const char *token, double now_ms, char *app_id, size_t n);
 int xact_take_launch(double now_ms, int within_ms, int (*is_app)(const char *app_id, void *ctx), void *ctx);
 
 /* Input serials (wl_pointer.button, wl_keyboard.key and enter): which client got each one, for the
- * set_serial an app sends with its request. client is only compared, never used. */
-void xact_note_serial(uint32_t serial, const void *client, double now_ms);
+ * set_serial an app sends with its request. client is only compared, never used. real_input is 1 for a
+ * real press (key, button, touch down), 0 for a focus enter: a focus change alone is not "input". */
+void xact_note_serial(uint32_t serial, const void *client, double now_ms, int real_input);
 int  xact_serial_recent(uint32_t serial, const void *client, double now_ms);
+/* Whether lord-server delivered real input (a key, button or touch down, not a focus enter) to client
+ * within XACT_SERIAL_MS, by its own record and not a serial the client echoes back: for a client whose
+ * reported serial can't be trusted. */
+int  xact_input_recent(const void *client, double now_ms);
 void xact_client_gone(const void *client);     /* its serials and tokens no longer count (the pointer may be reused) */
 
 void xact_reset(void);                         /* tests */

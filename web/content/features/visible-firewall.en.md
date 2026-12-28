@@ -20,6 +20,8 @@ Picture a building with a guard at every apartment door instead of one at the st
 
 [[shot:2]]
 
+**You are told when your rules aren't in force (since 0.8.10.5).** If you have saved rules and the kernel or the service can't apply them, one notification per session says so and opens Settings → Privacy, which says why. (#636)
+
 ## How it works
 
 **1. Every app has a name the kernel can see.** When you open a Linux app from the app launcher, `lord-server` asks root to place it in its own cgroup, `app-lordos-<id>.scope`. Installed `.lpk` apps get `app-lordos-lpk-<id>.scope`. These scopes are created and owned by root, so an app can't move itself to another one.

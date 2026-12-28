@@ -190,6 +190,11 @@
   "notify.signinBody": "Mtoa huduma ameacha kukubali kuingia kulikohifadhiwa. Mabadiliko yaliyofanywa hapa yanasubiri kwenye kompyuta hii hadi uingie. Faili ulizoweka bado zinafunguka.",
   "notify.conflictTitle": "Imebadilishwa pia kwenye kifaa kingine",
   "notify.conflictBody": "{file} pia imebadilika katika {account}. Toleo lako limebaki na jina lake; lile lingine liko kando yake kama “{kept}”.",
+  "notify.recoveredTitle": "Faili zimeokolewa",
+  "notify.recoveredBody": "Huenda baadhi ya mabadiliko hayakufika kwenye seva yake. LordOS imehamisha faili hizo kwenye “{folder}”, katika folda yako ya nyumbani: {count} ({size}). Hakuna kilichopakiwa wala kufutwa.",
+  "notify.recoveredPart": "Zilizo na alama “incomplete” hazikuwa kamili kwenye kompyuta hii.",
+  "notify.recoveredEmpty": "Zilizo na alama “empty” zilipoteza yaliyomo kompyuta ilipozimika ghafla. Hazikutumwa: seva inabaki na toleo lake. Ikiwa uliondoa yaliyomo wewe mwenyewe, fanya hivyo tena.",
+  "notify.recoveredEncrypted": "Faili za folda iliyosimbwa zinaweza kusomwa hapa: hapa si mahali salama kwazo. Zirudishe kwenye folda iliyosimbwa kisha uzifute hapa.",
   "notify.showBoth": "Onyesha Zote Mbili katika Faili",
   "notify.fullTitle": "“{name}” imejaa",
   "notify.fullBody": {

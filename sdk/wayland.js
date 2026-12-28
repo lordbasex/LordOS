@@ -251,6 +251,9 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
   if (sid === 0 && type === 'importrefused') { importRefused(d); return; }
   // files dropped on an Android app's window: lord-server copies them for the app, or says why not (sdk/androidshare.js)
   if (sid === 0 && type === 'androidshare') { androidShareEvent(d); return; }
+  // a click on "Connected devices" in Android's Settings: LordOS's own Bluetooth page, and only it (lord-server checked the
+  // click and the rate: server/src/droid/droidlink.h). Nothing from Android comes with it
+  if (sid === 0 && type === 'androidbt') { wm.open('settings', { args: { section: 'bluetooth', nonce: Date.now() } }); return; }
   if (sid === 0 && type === 'filesdrop') {
     const tk = dropTaker;
     dropTaker = null;

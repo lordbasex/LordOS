@@ -46,9 +46,9 @@ Vários métodos podem conviver. Por padrão, o cofre se tranca sozinho depois d
 
 [[shot:2]]
 
-## Seu cofre em um arquivo seu (em desenvolvimento)
+## Seu cofre em um arquivo seu (desde a 0.8.10.5)
 
-A próxima versão pode guardar o cofre em um arquivo `.kdbx` padrão, na pasta que você escolher, em vez da pasta do LordOS. A última publicada, a 0.8.10.4, não tem isso.
+O Senhas pode guardar o cofre em um arquivo `.kdbx` padrão, na pasta que você escolher, em vez da pasta do LordOS.
 
 - **Outros gerenciadores de senhas o abrem** com a sua senha. Uma chave de segurança, um arquivo-chave e a chave de recuperação continuam abrindo no LordOS.
 - **As mudanças de outro programa ou de outro computador são unidas,** na hora se o Senhas estiver aberto e ao desbloqueá-lo se estava bloqueado. Se os dois lados mudaram o mesmo item, você escolhe, e a outra versão fica no histórico. Nenhum relógio decide, então um computador com a data errada não desfaz nada.

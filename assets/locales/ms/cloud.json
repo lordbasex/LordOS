@@ -178,6 +178,11 @@
   "notify.signinBody": "Pembekal berhenti menerima log masuk yang disimpan. Perubahan yang dibuat di sini menunggu pada komputer ini sehingga anda log masuk. Fail yang anda simpan masih boleh dibuka.",
   "notify.conflictTitle": "Turut diubah pada peranti lain",
   "notify.conflictBody": "{file} turut berubah dalam {account}. Versi anda mengekalkan namanya; versi lain berada di sebelahnya sebagai “{kept}”.",
+  "notify.recoveredTitle": "Fail dipulihkan",
+  "notify.recoveredBody": "Sesetengah perubahan mungkin tidak sampai ke pelayannya. LordOS memindahkan fail itu ke “{folder}”, dalam folder rumah anda: {count} ({size}). Tiada apa-apa yang dimuat naik atau dipadam.",
+  "notify.recoveredPart": "Yang bertanda “incomplete” tidak lengkap pada komputer ini.",
+  "notify.recoveredEmpty": "Yang bertanda “empty” kehilangan kandungannya apabila komputer terhenti secara tiba-tiba. Fail itu tidak dihantar: pelayan mengekalkan versinya. Jika anda sendiri yang mengosongkannya, lakukan sekali lagi.",
+  "notify.recoveredEncrypted": "Fail daripada folder yang disulitkan boleh dibaca di sini: ini bukan tempat yang selamat untuknya. Letakkan semula dalam folder yang disulitkan dan padamkannya dari sini.",
   "notify.showBoth": "Tunjukkan Kedua-duanya dalam Fail",
   "notify.fullTitle": "“{name}” penuh",
   "notify.fullBody": {

@@ -10,7 +10,7 @@ import { settings } from '../../sdk/settings.js';
 import { kindOf } from '../../sdk/filekinds.js';
 import { extractEntry } from '../../apps/files/archive.js';
 import * as S from '../../sdk/safe.js';
-import { notifications } from '../../sdk/notify.js';
+import { notifications, dismissNotification } from '../../sdk/notify.js';
 import { SafeSheets, SafePrompt } from '../../sdk/safesheets.jsx';
 import { createSafeStandin } from './safes_scene/standin.js';
 import { SafesView } from '../../apps/passwords/Safes.jsx';
@@ -211,7 +211,13 @@ await click('passwords.recovery.done');
 check('Done waits for the group typed back', ask?.kind === 'recovery' && opened === null);
 
 // ---- 6. Passwords' list and the desktop's prompt ----
-mount(h('view', null, h(SafesView, { onOpenItem: () => {} }), h(SafePrompt)));
+// (and a window with a safe's sheets, that can be closed: win)
+let win = null;
+const Closable = () => { const [a, setA] = React.useState(null); win = setA; return a ? h(SafeSheets, { ask: a, onAsk: setA, onOpened: () => {}, onClosed: () => {}, onMade: () => {} }) : null; };
+// (the desktop's prompt, that can be drawn anew, as a change of language does: remount)
+let remount = null;
+const Prompt = () => { const [n, setN] = React.useState(0); remount = () => setN((x) => x + 1); return h(SafePrompt, { key: n }); };
+mount(h('view', null, h(SafesView, { onOpenItem: () => {} }), h(Prompt), h(Closable)));
 S.startSafes();
 await flush();
 check('Passwords lists it', shown().includes('Papers') && shown().includes('safes.menu.new') && S.safesListed(), JSON.stringify(shown()));
@@ -237,6 +243,197 @@ await click('passwords.set.remove');
 check('removing a password or a key: older copies still open with it', says('safes.ways.removeTitle') && says('safes.ways.oldCopies'), JSON.stringify(shown().slice(-10)));
 await click('files.menu.back');
 await click('files.close');
+
+// a disk that fails in the middle of a change of its ways: what each answer says, and never a plain success (safenative.js `left`)
+{
+  const CODES = ['7KQ2M', 'XW4TB', '9HRF3', 'C8VNZ', 'P5D1J', 'G6YSE', '2TKMA', 'R4BXQ'];
+  // (render() leaves the trees before the last one as they were: only what was drawn since then counts)
+  S.safeAsked.set(null); await flush();
+  const since = Math.max(...texts.keys());
+  const shown = () => [...texts].filter(([id]) => id > since && inTree(id)).map(([, x]) => x);
+  const says = (k) => shown().some((x) => String(x).includes(k));
+  const click = async (label) => { const n = parents.get([...texts].filter(([id, x]) => id > since && x === label && inTree(id)).pop()?.[0]); if (!n) { check(`press ${label}`, false, JSON.stringify(shown().slice(-20))); return; } for (const e of ['down', 'up']) globalThis.__lordEvent(e, n, 40, 150, 0); await flush(); };
+  const key = async (name, chr = '') => { globalThis.__lordKey(0, 1, name, chr, (chr || name).toLowerCase(), 0); globalThis.__lordKey(0, 0, name, '', '', 0); await flush(); };
+  const keyOnScreen = () => shown().filter((x) => CODES.includes(x)).join('-');
+  // the person writes it down: the group that is asked for is one of the eight
+  const writeDown = async () => { await click('XXXXX'); for (const g of CODES) { for (const c of g) await key(c, c); if (shown().includes('✓')) break; for (let i = 0; i < 5; i++) await key('Backspace'); } await click('passwords.recovery.done'); await flush(); };
+  const NOTES = ['safes.ways.left', 'safes.err.unsure', 'safes.ways.nothing', 'safes.ways.recoveryLost', 'safes.recovery.left.data', 'safes.recovery.left.old', 'safes.recovery.left.unsure'];
+  const notes = () => NOTES.filter((n) => shown().some((x) => x === n || String(x).startsWith(`${n} `))).join();
+  const reads = () => asked.filter((a) => a[0] === 'info').length;
+  const ways = async () => { S.safeAsked.set(null); await flush(); S.askSafe('ways', DOC); await flush(); await flush(); };
+  const enough = async () => { while ((await S.safes.info(DOC)).ways.filter((w) => w.kind === 'password').length < 3) await S.safes.addWay(DOC, { kind: 'password', label: '', proof: 'password' }, { password: field(12), repeat: field(12), proofPassword: field(12) }); };
+  // one change from its button to its answer; what it says, whether the list was read again, and where the person is left
+  const change = async (what, set) => {
+    await enough(); await ways();
+    await click({ remove: 'passwords.set.remove', recovery: 'safes.ways.replace', add: 'safes.ways.addPassword' }[what]);
+    if (what === 'add') { await type(12); await click('safes.repeat'); await type(12); await click('passwords.method.password'); }
+    await type(12);
+    const before = reads();
+    control.set(set);
+    await click({ remove: 'passwords.set.remove', recovery: 'cloud.crypt.create', add: 'passwords.edit.addField' }[what]);
+    await flush(); await flush();
+    const at = shown().includes('safes.recovery.nobody') ? 'key' : shown().includes('safes.ways.proof') ? 'form' : 'list';
+    return [notes(), reads() > before ? 'read again' : '', at].join('|');
+  };
+  const is = (name, got, want) => check(name, got === want, JSON.stringify([got, want, shown().slice(-14), asked.slice(-2)]));
+  is('removed, and nothing failed: the list', await change('remove', {}), '||list');
+  is('removed, its area not cleared', await change('remove', { left: 'data' }), 'safes.ways.left||list');
+  for (const left of ['unsure', 'old', 'x"y', 7]) is(`removed, and an answer that isn't known (${left}): not known`, await change('remove', { left }), 'safes.err.unsure|read again|list');
+  is('removing: not known', await change('remove', { fail: 'unsure' }), 'safes.err.unsure|read again|list');
+  is('removing failed: nothing changed', await change('remove', { fail: 'failed' }), 'safes.ways.nothing|read again|form');
+  is('added, and nothing failed', await change('add', {}), '||list');
+  for (const left of ['data', 'unsure', 'x']) is(`added, and an answer that isn't known (${left}): not known`, await change('add', { left }), 'safes.err.unsure|read again|list');
+  is('adding: not known', await change('add', { fail: 'unsure' }), 'safes.err.unsure|read again|list');
+  is('adding failed: nothing changed', await change('add', { fail: 'failed' }), 'safes.ways.nothing|read again|form');
+  for (const [left, says_] of [[null, ''], ['data', 'safes.recovery.left.data'], ['old', 'safes.recovery.left.old'], ['unsure', 'safes.recovery.left.unsure'], ['x"y', 'safes.recovery.left.unsure'], [3, 'safes.recovery.left.unsure']]) {
+    is(`a new recovery key, left ${left}`, await change('recovery', { left }), `${says_}||key`);
+    check('the key is there to be written down', keyOnScreen().length === 47 && says('safes.recovery.why') === (says_ !== 'safes.recovery.left.unsure'), keyOnScreen());
+    await writeDown();
+    check('and then it goes', S.safeAsked.get() === null, JSON.stringify(S.safeAsked.get()));
+  }
+  is('a new recovery key: no answer', await change('recovery', { fail: 'unsure' }), 'safes.ways.recoveryLost|read again|list');
+  is('a new recovery key failed: nothing changed', await change('recovery', { fail: 'failed' }), 'safes.ways.nothing|read again|form');
+  is('the next change starts without the last one\'s notice', await change('remove', {}), '||list');
+  // an answer that doesn't say what it must is never a change that went well
+  for (const bare of [{}, { ways: [] }, { ways: 'x' }, { ways: [{ id: 'p0', kind: 'x' }] }, { recovery: CODES.join('-') }]) for (const what of ['remove', 'add'])
+    is(`${what}, answered ${JSON.stringify(bare)}: not known`, await change(what, { bare }), 'safes.err.unsure|read again|list');
+  S.recoveryNoted(CODES.join('-'));
+  for (const bare of [{}, { recovery: '' }, { recovery: 7 }, { recovery: 'ABCDE-FGHJK' }, { ways: [{ id: 'p0', kind: 'password' }] }])
+    is(`a new recovery key, answered ${JSON.stringify(bare)}: not known`, await change('recovery', { bare }), 'safes.ways.recoveryLost|read again|list');
+  // the disk took one of the header's two copies: a notice that stays, once for a safe, whatever was being done
+  {
+    const about = () => notifications.get().filter((n) => n.title === 'safes.disk.title');
+    check('no notice of the disk until now', !about().length);
+    for (const what of ['remove', 'add', 'recovery']) {
+      is(`${what}, and one copy: it is done`, await change(what, { one: true }), what === 'recovery' ? '||key' : '||list');
+      if (what === 'recovery') await writeDown();
+      check(`${what}, and one copy: it is told, once`, about().length === 1 && about()[0].sticky && String(about()[0].body).startsWith('safes.disk.body'), JSON.stringify(about()));
+    }
+    for (const n of about()) dismissNotification(n.id);
+    S.safeAsked.set(null); await flush();
+    if (S.safesState.get()[DOC]) { await S.safes.close(DOC); await flush(); }
+    control.set({ one: true }); await S.safes.open(DOC, { way: 'recovery' }, { recovery: field(47) }); await flush();
+    check('opened, and one copy: it is open, and it is told', S.safesState.get()[DOC]?.state === 'open' && about().length === 1, JSON.stringify([S.safesState.get()[DOC], about()]));
+    for (const n of about()) dismissNotification(n.id);
+    await S.safes.close(DOC); await flush();
+    await S.safes.open(DOC, { way: 'recovery' }, { recovery: field(47) }); await flush();
+    check('opened well: nothing is told', !about().length);
+    await S.safes.close(DOC); await flush();
+  }
+  // the desktop's style changed: this JavaScript is told of the keys of the one before, with ids it never got (safe/safe.c)
+  {
+    const told = (id, data, what = 'done') => globalThis.__lordSafe(id, what, JSON.stringify(data));
+    const A = { path: DOC, recovery: CODES.join('-'), left: 'old' }, B = { path: `${HOME}/Other.safe`, recovery: [...CODES].reverse().join('-'), mount: '/media/test/Other' };
+    const cancels = () => asked.filter((a) => a[0] === 'cancel').map((a) => a[1]).join();
+    asked.length = 0;
+    S.safeAsked.set(null); await flush();
+    told(9001, A); told(9002, B); told(9001, A); await flush();
+    check('a key it never asked for is shown', keyOnScreen() === A.recovery && notes() === 'safes.recovery.left.old', JSON.stringify([keyOnScreen(), notes(), S.safeAsked.get()]));
+    // the language changes: everything is drawn again, and the key is shown again, not one more time after it
+    remount(); await flush();
+    check('after a change of language it is still there', keyOnScreen() === A.recovery, keyOnScreen());
+    check('and none is noted yet', cancels() === '', cancels());
+    await writeDown();
+    check('noted: lord-server forgets that one, and the other is shown', cancels() === '9001' && keyOnScreen() === B.recovery && S.safeAsked.get()?.mount === '/media/test/Other', JSON.stringify([cancels(), keyOnScreen(), S.safeAsked.get()]));
+    remount(); await flush();
+    await writeDown();
+    check('each was shown once', cancels() === '9001,9002' && !keyOnScreen() && S.safeAsked.get() === null, JSON.stringify([cancels(), keyOnScreen(), S.safeAsked.get()]));
+    // what isn't a key, or whose it is isn't said: nothing to show, and nothing breaks
+    for (const x of [{ ...A, recovery: 'no' }, { recovery: A.recovery }, { path: 7, recovery: B.recovery }, {}, null, { ways: [] }]) told(9003, x);
+    await flush();
+    check('nothing else is shown', S.safeAsked.get() === null && !keyOnScreen(), JSON.stringify(S.safeAsked.get()));
+    S.recoveryNoted(A.recovery); S.recoveryNoted(B.recovery);
+    const before = notifications.get().length;
+    told(9004, { code: 'unsure', path: DOC }, 'error'); told(9005, { code: 'wrong', path: DOC }, 'error'); told(9006, { code: 'unsure' }, 'error'); await flush();
+    check('a change of the one before that isn\'t known is told, and only that', notifications.get().length === before + 1 && notifications.get().some((n) => n.title === 'Papers' && n.body === 'safes.err.unsure'), JSON.stringify(notifications.get().slice(-3)));
+    told(9007, { ways: [{ id: 'p0', kind: 'password' }], left: 'data', path: DOC }); await flush();
+    check('and that its disk failed', notifications.get().some((n) => n.title === 'safes.disk.title'));
+    for (const n of notifications.get()) dismissNotification(n.id);
+    // an earlier session ended before its key was noted: a notice that stays, once for a safe, until another key is noted
+    const said = () => notifications.get().filter((n) => n.title === 'safes.recovery.title');
+    for (let i = 0; i < 2; i++) globalThis.__lordSafe(0, 'unnoted', JSON.stringify({ path: DOC }));
+    globalThis.__lordSafe(0, 'unnoted', '{}'); await flush();
+    check('a key that was never noted is told', said().length === 1 && said()[0].sticky && said()[0].body === 'safes.unnoted.body', JSON.stringify(said()));
+    told(9010, { ...A, left: null }); await flush();
+    check('it stays while the new one is on screen', keyOnScreen() === A.recovery && said().length === 1);
+    await writeDown();
+    check('and goes with it', !said().length && S.safeAsked.get() === null, JSON.stringify(said()));
+    // a new key takes the place of one that nobody wrote down: that one isn't shown any more, for it opens nothing
+    for (const left of [null, 'data', 'old', 'unsure']) {
+      const Z = { path: DOC, recovery: B.recovery };
+      told(9020, Z); await flush();
+      check('the first is on screen', keyOnScreen() === B.recovery);
+      control.set({ left });
+      const p = S.safes.newRecovery(DOC, { proof: 'password' }, { proofPassword: field(12) }).catch((e) => e);
+      await flush(); await p; await flush();
+      check(`replaced, left ${left}`, (keyOnScreen() === B.recovery) === ['old', 'unsure'].includes(left) && (S.safeAsked.get() === null) === !['old', 'unsure'].includes(left), JSON.stringify([keyOnScreen(), S.safeAsked.get()]));
+      S.recoveryNoted(B.recovery); S.recoveryNoted((await p).recovery);
+      S.safeAsked.set(null); await flush();
+    }
+    control.set({ left: null });
+    for (const n of notifications.get()) dismissNotification(n.id);
+  }
+
+  // the window goes while the key is being made: it is shown all the same, with what is known of it, after what the desktop is asking
+  for (const left of [null, 'old', 'unsure']) for (const busy of [false, true]) {
+    S.safeAsked.set(null);
+    win({ kind: 'ways', path: DOC }); await flush(); await flush();
+    await click('safes.ways.replace'); await type(12);
+    const real = lord.safe.cancel;
+    lord.safe.cancel = () => false;                      // it came too late: the disk is being written
+    control.set({ left, speed: 1 });
+    await click('cloud.crypt.create');
+    if (busy) S.askSafe('closing', DOC);
+    win(null); await flush();
+    check('closed meanwhile: nothing yet', !shown().includes('safes.recovery.nobody'));
+    await new Promise((r) => setTimeout(r, 500)); await flush();
+    if (busy) { check('what the desktop asks stays', S.safeAsked.get()?.kind === 'closing', JSON.stringify(S.safeAsked.get())); S.safeAsked.set(null); await flush(); }
+    check(`closed while it was made (${left}, ${busy}): the desktop shows it`, keyOnScreen().length === 47 && notes() === (left ? `safes.recovery.left.${left}` : ''), JSON.stringify([notes(), S.safeAsked.get()]));
+    // the desktop goes on to something else: it comes back
+    S.safeAsked.set({ kind: 'busy', path: DOC }); await flush(); S.safeAsked.set(null); await flush();
+    check('and again if something takes its place', keyOnScreen().length === 47, JSON.stringify(S.safeAsked.get()));
+    await writeDown();
+    check('until it is written down', S.safeAsked.get() === null && !shown().includes('safes.recovery.nobody'), JSON.stringify(S.safeAsked.get()));
+    lord.safe.cancel = real; control.set({ speed: 0 });
+  }
+  // the window goes and then the answer is "not known": it is told
+  for (const [what, text] of [['safes.ways.replace', 'safes.ways.recoveryLost'], ['passwords.set.remove', 'safes.err.unsure']]) {
+    await enough(); win({ kind: 'ways', path: DOC }); await flush(); await flush();
+    await click(what); await type(12);
+    const real = lord.safe.cancel; lord.safe.cancel = () => false; control.set({ fail: 'unsure', speed: 1 });
+    await click(what === 'passwords.set.remove' ? what : 'cloud.crypt.create'); win(null);
+    await new Promise((r) => setTimeout(r, 500)); await flush();
+    const last = notifications.get().filter((n) => n.body === text);
+    check(`closed, and it isn't known (${text}): a notice`, last.length === 1 && last[0].title === 'Papers', JSON.stringify(notifications.get().slice(-2)));
+    lord.safe.cancel = real; control.set({ speed: 0 });
+  }
+  // it was on screen in the window: the same; and written down there, the desktop has nothing to show
+  for (const noted of [false, true]) {
+    win({ kind: 'ways', path: DOC }); await flush(); await flush();
+    await click('safes.ways.replace'); await type(12); control.set({ left: 'data' }); await click('cloud.crypt.create'); await flush();
+    check('in the window', keyOnScreen().length === 47 && S.safeAsked.get() === null);
+    const before = asked.length;
+    if (noted) await writeDown(); else win(null);
+    await flush();
+    // (lord-server forgets the key when it is told so: a window that closes doesn't tell it)
+    const forgets = () => asked.slice(before).filter((a) => a[0] === 'cancel').length;
+    check(`lord-server ${noted ? 'forgets the key' : 'still has it'}`, forgets() === (noted ? 1 : 0), JSON.stringify(asked.slice(before)));
+    check(`closed ${noted ? 'after' : 'before'} it was written down`, noted ? S.safeAsked.get() === null && !keyOnScreen() : keyOnScreen().length === 47 && notes() === 'safes.recovery.left.data', JSON.stringify([keyOnScreen(), S.safeAsked.get()]));
+    if (!noted) { await writeDown(); check('and forgets it once it is noted', forgets() === 1, JSON.stringify(asked.slice(before))); }
+  }
+  // a new safe, closed while it is being made: it is there, and so is its key
+  {
+    files.delete(`${HOME}/safes.new.defaultName.safe`);
+    win({ kind: 'new', dir: HOME }); await flush();
+    await click('safes.repeat'); await type(10); await click('passwords.method.password'); await type(10);
+    const real = lord.safe.cancel; lord.safe.cancel = () => false; control.set({ speed: 0.3 });
+    await click('cloud.crypt.create'); win(null); await new Promise((r) => setTimeout(r, 700)); await flush();
+    check('a new safe whose window closed while it was made: its key is shown', keyOnScreen().length === 47 && S.safeAsked.get()?.mount?.startsWith('/media/test/'), JSON.stringify([S.safeAsked.get(), shown().slice(-8)]));
+    lord.safe.cancel = real; control.set({ speed: 0 });
+    S.safeAsked.set({ mount: '' }); await flush(); await writeDown();
+    check('and then nothing is left to show', S.safeAsked.get() === null && !keyOnScreen(), JSON.stringify(S.safeAsked.get()));
+  }
+}
 
 // its disk fills: a notice that stays while programs wait, and goes when there is room
 const notices = () => notifications.get().filter((n) => String(n.title).startsWith('safes.room.')).map((n) => [n.title, !!n.sticky]);

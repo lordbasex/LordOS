@@ -222,6 +222,33 @@ static int arg_name(JSContext *c, JSValueConst v, char *out, size_t n) {
     return ok ? 0 : -1;
 }
 
+/* the updates (resolve.h upgrades_list), planned once for each state of the index and of dpkg: the plan of a whole
+ * upgrade isn't made again for every reading (the Store asks every few seconds, info() for one package) */
+static Upgrade *UP;
+static int NUP;
+static struct { long idx_mtime, idx_ino, dpkg_mtime, dpkg_size; unsigned long pins; } up_key;
+static const Upgrade *upgrades_now(int *n) {
+    if (!UP || up_key.idx_mtime != X.mtime || up_key.idx_ino != X.ino || up_key.pins != X.pin_stamp ||
+        up_key.dpkg_mtime != ST.mtime || up_key.dpkg_size != ST.size) {
+        free(UP);
+        UP = NULL;
+        NUP = 0;
+        if (X.map && !upgrades_list(&X, &ST, &UP, &NUP)) {
+            up_key.idx_mtime = X.mtime; up_key.idx_ino = X.ino; up_key.pins = X.pin_stamp;
+            up_key.dpkg_mtime = ST.mtime; up_key.dpkg_size = ST.size;
+        }
+    }
+    *n = UP ? NUP : 0;
+    return UP;
+}
+/* why the update of an installed package is held back, or NULL */
+static const char *held_why(const StPkg *inst) {
+    int n;
+    const Upgrade *u = upgrades_now(&n);
+    for (int i = 0; i < n; i++) if (u[i].p == inst) return u[i].held ? u[i].why : NULL;
+    return NULL;
+}
+
 static JSValue f_info(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
     char name[129], lang[16];
@@ -259,6 +286,7 @@ static JSValue f_info(JSContext *c, JSValueConst this_val, int argc, JSValueCons
         set_s(c, o, "depends", inst->depends);
         set_s(c, o, "arch", inst->arch);
     }
+    set_s(c, o, "held", inst && cand >= 0 && ver_cmp(idx_s(&X, X.pkg[cand].version), inst->version) > 0 ? held_why(inst) : NULL);
     JSValue vers = JS_NewArray(c);
     uint32_t nv = 0;
     for (long i = rec; i >= 0 && i < (long)X.h->npkg && X.pkg[i].name == X.pkg[rec].name; i++) {
@@ -287,23 +315,25 @@ static JSValue f_installed(JSContext *c, JSValueConst this_val, int argc, JSValu
     return arr;
 }
 
+/* upgrades() -> [{ name, from, to, summary, suite, size, held }]: held is null, or why Update all can't do it now (an
+ * errors.json line, #674): the Store neither counts it nor offers it, and says why. */
 static JSValue f_upgrades(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
     refresh();
     JSValue arr = JS_NewArray(c);
-    uint32_t n = 0;
-    for (int i = 0; X.map && i < ST.n; i++) {
-        const StPkg *p = &ST.p[i];
-        long cand = pkg_candidate(&X, p->key, strlen(p->key), p);
-        if (cand < 0 || ver_cmp(idx_s(&X, X.pkg[cand].version), p->version) <= 0) continue;
+    int n;
+    const Upgrade *u = upgrades_now(&n);
+    for (int i = 0; i < n; i++) {
+        const IdxPkg *k = &X.pkg[u[i].cand];
         JSValue o = JS_NewObject(c);
-        set_s(c, o, "name", p->key);                /* "libc6:i386" for an i386 package (multiarch) */
-        set_s(c, o, "from", p->version);
-        set_s(c, o, "to", idx_s(&X, X.pkg[cand].version));
-        set_s(c, o, "summary", idx_s(&X, X.pkg[cand].summary));
-        set_s(c, o, "suite", idx_s(&X, X.src[X.pkg[cand].src < X.h->nsrc ? X.pkg[cand].src : 0].suite));
-        JS_SetPropertyStr(c, o, "size", JS_NewFloat64(c, X.pkg[cand].size));
-        JS_SetPropertyUint32(c, arr, n++, o);
+        set_s(c, o, "name", u[i].p->key);           /* "libc6:i386" for an i386 package (multiarch) */
+        set_s(c, o, "from", u[i].p->version);
+        set_s(c, o, "to", idx_s(&X, k->version));
+        set_s(c, o, "summary", idx_s(&X, k->summary));
+        set_s(c, o, "suite", idx_s(&X, X.src[k->src < X.h->nsrc ? k->src : 0].suite));
+        JS_SetPropertyStr(c, o, "size", JS_NewFloat64(c, k->size));
+        set_s(c, o, "held", u[i].held ? u[i].why : NULL);
+        JS_SetPropertyUint32(c, arr, (uint32_t)i, o);
     }
     return arr;
 }
@@ -312,7 +342,9 @@ static JSValue f_upgrades(JSContext *c, JSValueConst this_val, int argc, JSValue
  * fsasync.c worker with its own index and dpkg status (nothing of this file's X/ST is touched there), answered as
  * __lordFsReply(req, { count }). The crown menu's Store item and the Updates widget (sdk/appcontrol.js storeUpdates):
  * upgrades() on this thread opened the index and dpkg's status and resolved every package, 650 ms on the Raspberry
- * Pi (QA 0.8.9.6.2). arg: the native architecture, read here (pkg_native_arch caches it without a lock). */
+ * Pi (QA 0.8.9.6.2). arg: the native architecture, read here (pkg_native_arch caches it without a lock).
+ * (#674) An update held back is counted here: finding that out takes the resolver, which is recursive and never runs on
+ * these workers (256 KB of stack, shared with saves). The Store and Settings, which list them, leave it out. */
 static char *upgrade_count_job(const char *arch) {
     Idx x;
     Status st;

@@ -11,6 +11,7 @@
   "panel.waiting": "Alma està escrivint…",
   "panel.timeout": "Alma ha trigat massa a respondre. Prova amb una selecció més curta.",
   "panel.failed": "Alma no ha pogut respondre. El teu text no ha canviat.",
+  "panel.language": "La resposta ha arribat en un altre idioma i s’ha descartat. Torna-ho a provar.",
   "panel.copied": "Copiat.",
   "panel.changed": "El text ha canviat des que l’has seleccionat. Copia’n el resultat.",
   "panel.local": "En aquest ordinador · res no surt a internet",

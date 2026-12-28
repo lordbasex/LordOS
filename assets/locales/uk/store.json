@@ -301,6 +301,7 @@
   "updates.hwdata.name": "Список перевіреного обладнання",
   "updates.hwdata.summary": "Оновлений список обладнання, перевіреного з LordOS ({date})",
   "updates.none": "Усе актуально.",
+  "updates.held": "Очікує на наступне оновлення: {names}. {reason}.",
   "updates.title": "Оновлення",
   "upgrade": "Оновити",
   "version": "Версія {version}",

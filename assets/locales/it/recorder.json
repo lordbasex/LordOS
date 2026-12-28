@@ -18,5 +18,21 @@
   "exported": "«{name}» salvato",
   "exportError": "Impossibile esportare",
   "renameError": "Impossibile rinominare (esiste già quel nome?)",
-  "emptyTitle": "Scegli o crea una registrazione"
+  "emptyTitle": "Scegli o crea una registrazione",
+  "set.title": "Impostazioni di Registratore vocale",
+  "set.micHint": "Con cosa registra",
+  "set.filesHint": "Formato e cartella",
+  "set.micText": "Il predefinito di sistema è il microfono scelto in Impostazioni → Suono.",
+  "set.source": "Registra con",
+  "set.missing": "“{name}” non è collegato. Nel frattempo si usa quello di sistema.",
+  "set.inUse": "In uso ora",
+  "set.noMic": "Nessun microfono collegato",
+  "set.next": "Quello che hai scelto si usa dalla prossima registrazione.",
+  "set.format": "Formato di esportazione",
+  "set.where": "Dove si trovano le registrazioni",
+  "set.open": "Apri cartella",
+  "set.systemNone": "Predefinito di sistema",
+  "set.system": "Predefinito di sistema (ora: {name})",
+  "set.noise": "{name}. Elimina il rumore intorno a te così si sente solo la tua voce.",
+  "using": "Microfono: {name}"
 }

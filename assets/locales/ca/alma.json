@@ -24,6 +24,7 @@
   "err.noSession": "Alma necessita la teva sessió de LordOS: executa-la en un terminal del teu escriptori.",
   "err.busy": "El motor d’IA està ocupat. Torna-ho a provar d’aquí a una estona.",
   "err.timeout": "El model ha trigat massa a respondre. Prova amb un text més curt.",
+  "err.language": "La resposta ha arribat en un altre idioma i s’ha descartat. Torna-ho a provar.",
   "err.failed": "El model no ha pogut respondre.",
   "err.denied": "Només l’usuari d’aquesta sessió pot fer servir la seva Escriptura.",
   "status.on": "✨ IA Escriptura: activada",

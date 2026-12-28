@@ -10,7 +10,27 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
-### In development, not in any release
+### Fixed
+
+- **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
+  open files 0.3 s after any program opens or closes one, and every 3 s while it is in use, a video call for example. It did so on the thread that
+  draws: 26 ms each time on a fast desktop with some 800 processes. It has a thread of its own now; what the indicator shows is the
+  same. Found because `wltiming` failed for it. Tests: `build/camuse-test` (new). *0.8.10.5-beta's notes already list this fix, but its code didn't
+  go into that version.*
+- **Machines: a snapshot of a running machine no longer hangs.** Taking one or going back to one hung about 1 time in 40 while the
+  system inside was starting, and the machine stayed stuck with it. The cause is in QEMU, which can do the snapshot's work on the
+  wrong thread when the machine writes its firmware's settings at that moment (docs/VIRTUALIZATION.md 6.2). LordOS now pauses the
+  machine first and lets it go on after, if it was running.
+  - **Never 30 silent minutes.** The work is watched every second. One that goes on is never cut, however long it takes, and the
+    Snapshots window says how long it has been and when it's this computer's disk that is slow. If nothing moves for 2 minutes with a
+    disk that answers, it ends by itself.
+  - **What's left then:** the disk and the earlier snapshots are whole. A machine that was running starts again: from its disk as after a
+    power cut, because a hung QEMU's memory can't be saved, or from the snapshot it was going back to. One that was paused stays off.
+  - If QEMU never begins the snapshot, the machine goes on as it was.
+  - The Snapshots window and `machines snapshot` say which of these happened, in every language.
+  - A running machine's first snapshot taken from the terminal now keeps the machine's settings with it.
+
+### In development
 
 - **Drivers for Intel Macs that Debian doesn't have** (docs/MAC-DRIVERS.md). Not tested on a real Mac yet.
   - `lordos-mac-audio`: sound for the MacBook Pro of 2016 and 2017 and the iMac of 2017 and 2019 (CS8409 chip, 11 models),
@@ -19,6 +39,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - It is built only for kernels whose private sound structures are known to be the ones it was written for; with any other it is
     not built, a message says so, and everything else goes on as before.
   - `lordos-mac` installs every package of this family.
+- **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
+  says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
+  Android has a "Network" row with the same advice.
+  - **When it isn't said:** while Android is starting or paused, while the computer itself is offline, and while the person blocks
+    Android in the firewall (Settings → Privacy). In the last two the row says "Offline" or "Blocked in Settings → Privacy".
+  - It needs `lordos-bridge-android` 0.0.6, not published yet; with an older one there is no row and no notice. The word (`on`,
+    `starting` or `off`, nothing else) comes from the state file `lord-droid` writes (`lord.android.state().net`). Tests:
+    `build/droid-admin-test`, `tests/android_sys_model_test.mjs`, `tests/android_net_scene.mjs`.
 - **Game controllers for Android games** (docs/ANDROID-CONTROLLERS.md). LordOS's side is built; it does nothing until an Android
   image with its half of it, after build 27.
   - LordOS reads the controllers and tells Android's input reader what they do, only while an Android window is in front, the screen is
@@ -30,6 +58,123 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     lends one that a program made with `uinput`. Linux games and Steam go on reading them.
   - Settings → Android → Game controllers: a switch, on by default, and "Swap A/B and X/Y" for each model connected. The
     section shows only with a `lord-droid` that knows them.
+- **Android on the graphics card** (docs/ANDROID-GPU.md). *Not finished, although its code is already in 0.8.10.5 and in use there: see that
+  version's known issues.* Android drew with the processor on every computer, because LordOS never
+  told it which card to use. Now it starts on the card the desktop itself renders on. *Tried on one real card,
+  an AMD RX 580: a game that took about nine processor cores took under 5 % of one. Not on Intel yet.*
+  - **Which cards:** AMD (`amdgpu`), Intel (`i915`, `xe`) and a virtio-gpu with 3D, the ones Android's image has a driver for. Not
+    NVIDIA. With no such card, or a desktop drawn by the processor, Android uses the processor as before.
+  - **If it doesn't work:** when Android doesn't finish starting with the card, or the desktop can't read its pictures, it is
+    started once more without it, a notification says so, and that card isn't tried again until Android is updated or the person
+    asks. The same after two starts that hung the computer.
+  - **The choice:** Settings → Android → Graphics has the graphics card (the default) or the processor, and shows which one is in use.
+  - **Frames:** a video's layer is shown (its colour planes come in one piece), and a layer in a format that can't be shown stays
+    empty instead of closing every Android window.
+  - Nothing new for root: `android-start` already took the card's name, and `lord-droid` checks it as before.
+- **Android's "Connected devices" opens LordOS's Bluetooth settings** (approved by the maintainer on 2026-12-24;
+  docs/ANDROID-BLUETOOTH.md, part 1). A click on that row in Android's Settings opens Settings → Bluetooth. It needs an Android
+  image that asks for it, and none does yet (b27 or later).
+  - **How it travels:** Android's composer asks over the Wayland connection it already has, with an `xdg_activation_v1` token
+    whose app id is always `org.lordos.open.bluetooth`. There is no argument and no other page, and the answer is always
+    `none`: Android can't tell whether the page opened.
+  - **What it takes** (`server/src/droid/droidlink.h`, with lord-server's own facts): the Android connection, the window of
+    Android's Settings with the keyboard, and a click or a tap the person made in that window at most 3 s before, which
+    counts once. Never an AI agent's click. At most once every 3 s and five times a minute. Each refusal is one line in
+    `compositor.log`.
+  - **Tests:** `build/droidlink-test` (each limit refuses on its own) and `tests/droidlink_headless.sh` (a real lord-server,
+    asked as Android does and as an ordinary program does).
+
+## [0.8.10.5-beta] - 2026-12-28
+
+Safes, a password vault that can be a standard file, shared folders and copies that say what they do, for 64-bit PCs. It also closes two holes
+in signing in, encrypted backups are never written unencrypted, and the desktop no longer freezes after signing in while the backup disk is busy.
+Playing a sound no longer opens the microphone, and what waits to go up to a server or a cloud account is no longer lost or sent to another server.
+**There are no new images**: 0.8.10.3-beta's ISO and OVA install LordOS, and Store → Updates brings this version. arm64 stays
+at 0.8.10.1-beta. Android's new things aren't in this version. The paper's edition of 2026-12-28 ("0.8.10.5 Beta") and the FAQ describe it.
+
+### Upgrading
+
+- **From any older version, copy to a USB stick; don't move.** Up to 0.8.10.4 Files deleted the original while part of the copy
+  could still be in memory, so a stick pulled out too soon lost both. Copy, eject the stick, and only then delete the original.
+  Since this version a move waits for the disk.
+- Store → Updates, or `sudo apt update && sudo apt upgrade` in the Terminal. **Then restart the computer; signing out isn't enough.** The fixes to
+  signing in and to the microphone, and the session that LordOS keeps for you, start with the computer.
+- **Nothing new turns itself on.** Folder sharing is off, there are no safes until you make one, and your vault stays as it is
+  until you press Convert. The update adds one system account, `lordos-share`, for folder sharing (migration 020).
+- **A drag onto another disk now copies.** Hold Shift to move, as before.
+- **From 0.8.10.2 or older, the desktop can look frozen for a while** while the Store updates. Wait, and don't turn off or restart the
+  computer: it comes back by itself.
+- **If you use encrypted backups, look at them once:** open Backups, unlock them and wait for the check. What to do if it names any is
+  under Security.
+- **If you use Connect to Server,** look at your servers for files that belong to another one, and at "Recovered Files" in your home folder if a notice names it.
+- **Two things change by themselves.** The recent apps that LordOS wrote down while no style showed them are deleted at the first
+  sign-in (Classic keeps them, unless "Show recent apps" was turned off in the Dock's settings: its Start menu follows that switch now).
+  `settings.json` becomes readable by its owner only with the first change of a setting. No other setting is touched.
+- 0.8.10.4 and older open neither a safe nor a vault in a `.kdbx`: the files stay as they are and open again after updating. Going back was tried on a
+  virtual machine and lost nothing. Turn folder sharing off before.
+
+### Security
+
+- **Signing in could hand the typed password, the screen and the keyboard to another program of the same account.** It needed a program
+  already running in that account on this computer when its owner signed in on the monitor. It could then get that account's password as typed,
+  and the graphics card and input devices for as long as it had the screen. It didn't give one account another's password by itself, and it couldn't be
+  done from the network without an account. Now `lord-sessiond` only signs people in to the session it started itself, and never waits for a program of theirs.
+  Every version up to 0.8.10.4 has the bug (`server/src/remote/adopt.c`; `build/adopt-test`).
+- **Encrypted backups are never written unencrypted.** Since 0.8.0, when `encryption.json` on the backup disk couldn't be read, was
+  empty or was missing, a backup could be copied in the clear next to the encrypted ones, even with them unlocked.
+  - In any doubt no backup is made and nothing is restored, and Backups says why. A disk whose backups are encrypted is remembered
+    as such.
+  - Pressing Lock, or choosing another destination, while an encrypted backup was being made wiped the key it was using: the
+    files still to be copied were encrypted with an empty key, so they couldn't be restored and weren't protected. A backup now
+    keeps its key to the end.
+  - **If you use encrypted backups, look at them once.** Open Backups, unlock them, and wait for the check that runs by itself; or
+    run `lordos-backup check`. If it says that all is right, there is nothing to do. If it names backups with files that aren't
+    protected, press Back Up Now: the new backup has right copies of everything you still have. Look at what is only in the
+    named backups, bring it back as the next point says, and delete them. Until then, whoever has that disk can read those files. Backups that
+    were never encrypted aren't affected.
+  - **Files encrypted with the empty key can be recovered**, but not by a normal restore: that key is no secret, so LordOS can't tell
+    whether somebody with the disk changed them. A restore leaves them out, says how many and which, and offers Recover…
+    (`lordos-backup restore … --recover`), which puts them in a new folder of their own in your home folder
+    (`LordOS-Recovered-…`), never at their places and with nothing there that opens by itself. Look at them before you use them.
+    Files that weren't encrypted at all aren't restored either: Open in Files shows them as they are.
+  - Links aren't encrypted, so a restore from an encrypted backup makes none of them: it says so before, and leaves the whole list, with
+    where each one led, in a text file in your home folder (`LordOS-Links-….txt`). Backups that aren't encrypted restore their links
+    as always. Nothing is restored when the `encryption.json` of the disk is missing.
+- **A user's program could stop everybody from signing in when `lord-sessiond` started, or pass for a session.** After a restart (an update
+  of LordOS, for one) `lord-sessiond` looks for the sessions that are still open. A user's program could hold it up for good, before the login screen came up, or be taken
+  for that user's session. Now it asks the kernel, and nothing that a user's program can answer or hold up: sessions that were open are taken back as before, and the ones of
+  user ids past 1099, which it didn't look for, are too. Every version up to 0.8.10.4 has the bug (`server/src/remote/adopt.c`; `build/adopt-test`).
+- **The Passwords vaults' folder is protected also when it is reached through a link.** With `~/.local`, `~/.local/share` or
+  the folder itself moved to another disk and a link left in its place, Files and the other apps could rename, move or
+  delete the encrypted vault there, or write over it: the check compared the path with the link's name. They couldn't read
+  what is in it without its password. Now the folder is
+  recognised by what it is (device and inode) wherever the link leads at that moment, so a disk connected later or a link
+  changed while running count too, and the folder the Passwords helper has open stays protected (`server/src/fsops.c`,
+  `vault/vclient.c`; `build/fsops-test`).
+- **What comes out of an archive that a machine sent keeps its mark, or isn't opened.** The mark that stops Files from opening a program from a machine
+  was put on by path, and a failure went unnoticed. lord-server now puts it on the folder it opened, and extracting fails when it can't.
+- **Playing any sound opened the microphone, with nobody using Noise Reduction (since 0.8.9.5-beta).** LordOS Studio's
+  Noise Reduction is a filter that waits until something uses it, and each sound that played woke it, and with it the
+  microphone. **What the microphone heard went only into that filter, in this
+  computer: it wasn't recorded, saved or sent.** But the microphone was open, and the capture indicator didn't say so.
+  - **Now it opens only while something records "LordOS Noise Reduction"**, and closes a few seconds after, as any
+    microphone. Choosing Noise Reduction works as before for LordOS's and Linux apps, with the same sound, and recording with it no longer
+    opens the speaker.
+  - **The indicator checks it:** if that filter ever runs with no app shown reading it, the microphone is shown in use by "The
+    sound system (PipeWire)".
+  - **After updating, restart the computer**, as the Store asks ("Restart required"). Signing out is not enough: PipeWire reads the
+    file only when it starts, and it goes on running after a sign-out. **Until the restart the old behaviour stays: any sound
+    played opens the microphone**; after a sign-out the indicator already shows it, as "The sound system (PipeWire)". The update
+    doesn't restart the sound by itself, which would cut a call or a recording. A copy of the old file made by hand in
+    `~/.config/pipewire` or `/etc/pipewire` isn't changed.
+  - `tests/voice_idle_test.sh` checks it with a PipeWire of its own and no sound card: the old file opens the microphone, the new
+    one only with a recorder.
+  - **Sound cards that can't play and record at the same time** gave no sound at all because of this, on a card made to behave so
+    in a virtual machine. It may be what happened on the Cherry Trail tablets of GitHub #403, where taking the file away
+    brought the sound back; *not tried on one yet.*
+
+### Added
+
 - **Safes ("Caja fuerte", "Cofre").** An encrypted file that opens as a disk in Files (docs/ENCRYPTED-DISKS.md, part A), and
   that any Linux with `cryptsetup` opens too: a LUKS2 image with AES-256-XTS and ext4 inside.
   - **Opening one:** a password (Argon2id), a FIDO2 security key (systemd's `systemd-fido2` token, with its PIN if it has one),
@@ -47,15 +192,22 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     A safe that root opened and whose answer was lost on the way is known too, and closes at the same moments.
   - **Space:** what is deleted inside goes back to the disk when the safe closes. When the disk that holds it is about to fill, LordOS
     says so; and before it is full the safe waits, so that nothing a program saves is lost, until there is room.
-  - **How much is used:** Files no longer shows a safe of up to 100 GB as 100 GB. Its list, sorting and groups use what the file takes; Get Info, the preview and the
+  - **How much is used:** Files' list, sorting and groups use what the safe's file takes, not the most it can hold; Get Info, the preview and the
     status bar say "7.1 GB of up to 100 GB". Each safe has a bar with its percentage in Passwords → Safes and in Get Info, and an open one a thin bar in Files'
     sidebar. It warns, with words, when a safe is nearly full or its disk has less room than it may still take. New Safe explains "Up to", marks a
     suggested size and says when the one chosen is more than half of the free space. For this, `lord.fs.stat`, `statAsync`, `list` and `listAsync` also give `disk`,
     what a file takes on its disk. On FAT32 and exFAT, as most USB sticks come, the file takes its whole maximum from the start.
+  - **A disk that fails while the ways to open a safe change.** What LordOS says is what is on the disk. A new recovery key that is in the
+    safe, or may be, is always shown, and the sheet says if the old one may still open it. A password or a key that was removed is said to be removed also when its old data couldn't be cleared. If it can't be
+    known whether a change was made, the sheet says so, and after any error it reads again how the safe opens. A header that a failed write
+    left halfway is written again, and before any change LordOS asks the disk itself, and writes no copy of the header unless the other one is known to be good. If the disk takes only one of the header's two copies,
+    a notice says that it is failing and to copy the files out. A new recovery key whose window closed before it was written down is shown by the desktop, also after a
+    change of style. If the session ends before a new recovery key is confirmed as written down, the next start says so, and to make another one. A key that another new one replaced is no longer shown, and an AI agent can't say that one is written down. Signing out waits a few seconds for a change that is being written (docs/ENCRYPTED-DISKS.md section 6.3b).
   - **Removing a password or a key** says what it can't do: older copies of the file still open with it, and after a loss the safe
     thing is a new safe (docs/ENCRYPTED-DISKS.md section 7).
   - **What is inside stays inside:** no thumbnails, Recents, tags, favourites or saved windows of its files, and no names of them in
-    the logs: once a safe has been open, a session writes down only the paths it knows to be outside; what is copied once a safe has been open in the session isn't saved with the clipboard's history; what is looked at inside an archive in it stays on its own disk; what is printed doesn't stay in CUPS; deleting uses the safe's own Trash. Also for
+    the logs: once a safe has been open, a session writes down only the paths it knows to be outside; what is copied once a safe has been open in the session isn't saved with the clipboard's history; what is looked at inside an archive in it stays on its own disk; deleting uses the safe's own Trash. A document printed once a safe has been open is taken out of the printing system when it has been printed, where it would stay for a
+    day (`sdk/printforget.js`). Also for
     every other file: the unsaved text a window keeps over a change of style no longer goes through a file in `~/.cache`.
   - **Files, Passwords:** New Safe and the safes in the sidebar; Passwords has a Safes section, and the desktop draws the sheets.
     Passwords, PINs and recovery keys are typed only into secret fields, and all of it is the person's alone for Hands. In all 36
@@ -67,60 +219,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **An open safe's file isn't copied, moved, renamed nor sent to the Trash:** close it first. A copy of a disk in use may be broken.
   - Refused: a network, cloud or FUSE mount, a file inside another safe, another person's file, a link, more than 8 open at once,
     and files with other settings (512-byte sectors, another cipher, over 512 MiB of Argon2 memory).
-
-- **Android on the graphics card** (docs/ANDROID-GPU.md). Android drew with the processor on every computer, because LordOS never
-  told it which card to use. Now it starts on the card the desktop itself renders on. *Tried on one real card,
-  an AMD RX 580: a game that took about nine processor cores took under 5 % of one. Not on Intel yet.*
-  - **Which cards:** AMD (`amdgpu`), Intel (`i915`, `xe`) and a virtio-gpu with 3D, the ones Android's image has a driver for. Not
-    NVIDIA. With no such card, or a desktop drawn by the processor, Android uses the processor as before.
-  - **If it doesn't work:** when Android doesn't finish starting with the card, or the desktop can't read its pictures, it is
-    started once more without it, a notification says so, and that card isn't tried again until Android is updated or the person
-    asks. The same after two starts that hung the computer.
-  - **The choice:** Settings → Android → Graphics has the graphics card (the default) or the processor, and shows which one is in use.
-  - **Frames:** a video's layer is shown (its colour planes come in one piece), and a layer in a format that can't be shown stays
-    empty instead of closing every Android window.
-  - Nothing new for root: `android-start` already took the card's name, and `lord-droid` checks it as before.
-
-- **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
-  says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
-  Android has a "Network" row with the same advice.
-  - **When it isn't said:** while Android is starting or paused, while the computer itself is offline, and while the person blocks
-    Android in the firewall (Settings → Privacy). In the last two the row says "Offline" or "Blocked in Settings → Privacy".
-  - It needs `lordos-bridge-android` 0.0.6, not published yet; with an older one there is no row and no notice. The word (`on`,
-    `starting` or `off`, nothing else) comes from the state file `lord-droid` writes (`lord.android.state().net`). Tests:
-    `build/droid-admin-test`, `tests/android_sys_model_test.mjs`, `tests/android_net_scene.mjs`.
-
-### Android has a network where AppArmor is on (`lordos-bridge-android` 0.0.5, no new LordOS version)
-
-- **Fixed: Android had no network at all where Debian's AppArmor profiles are loaded.** That is a Debian 13 with LordOS added by
-  `install.sh`, and a LordOS installed from its ISO once `apt` has updated the kernel, which brings the `apparmor` package.
-  AppArmor stopped `pasta`, the program that gives Android its network, from opening a file where the launcher had put it. The
-  launcher now uses the place Debian's own profile allows; AppArmor's rules don't change. The update arrives in Store → Updates;
-  if Android is running, stop it and start it again.
-
-### Android apps are available (two packages, no new LordOS version)
-
-- **Android apps can be turned on, as a beta, on 64-bit PCs (x86-64) with LordOS 0.8.10.3 or later.** Their two packages are
-  in LordOS's signed APT repository: `lordos-android-image` 17.0+b26 (LordOS's own Android 17, based on LineageOS 24.0, build
-  26, the first signed release build) and `lordos-bridge-android` 0.0.4 (its launcher, made in LordBridge, a separate project). LordOS
-  itself doesn't change: 0.8.10.4-beta is still the latest release, and what its notes and 0.8.10.3-beta's say about Android
-  not being available was true until these packages came out.
-  - *Turning them on:* update to 0.8.10.3 or later (Store → Updates), then Settings → Android → "Turn on Android apps". It
-    needs an administrator, downloads about 0.6 GB and takes about 2.6 GB on the disk; the switch shows the exact sizes. The
-    switch and the Store's Android apps appear by themselves after LordOS's next check for updates, once a day; if Settings
-    still says "Soon", press Check for updates in Store → Updates. New images and launchers arrive there too. "Remove Android
-    Completely" takes it all away and leaves `~/Android`.
-  - *Its limits:* x86-64 PCs only, not arm64 nor the Raspberry Pi. Android draws with the processor, because LordOS doesn't pass
-    it the graphics card, so games and heavy 3D aren't for it. Apps built only for ARM don't install. The camera and the
-    location don't reach it. If an app crashes several times in a row, the window of another Android app can sometimes come
-    to the front.
-  - *What was tested:* virtual machines only. The project hasn't tried it on a real computer with a graphics card yet.
-- **README, the site and the paper say so:** the FAQ's two questions on Android, the Desktops and Private by design pages, the
-  licenses page, the paper (abstract, §5.1, §10.1, §10.2 and §10.3), `docs/PAPER-VALIDATION.md`, `docs/ROADMAP.md`,
-  `docs/LORDBRIDGE.md` and `docs/ANDROID-IMAGE-PACKAGE.md`.
-
-### Added
-
+- **Printing a recovery key is the person's alone.** The print dialog is closed to agents (Hands) and out of every capture, as the window with the key
+  is. It doesn't offer "Save as PDF", which would leave the key in Documents, needs a printer to be chosen, and the key doesn't stay in the printing
+  system after it is printed (`sdk/printdialog.jsx`, `sdk/printforget.js`).
 - **Cloud: Google Drive is a verified provider (#693).** A person's Check This Account report on 0.8.10.4 (x86-64, rclone v1.75.2) passed its
   10 steps, links included, so Add Account lists it with the verified ones (`assets/cloud/providers.json`, docs/CLOUD.md 19.1). As
   with every verified provider, Add Account no longer asks which app signs in; your own app stays in the account's Advanced.
@@ -135,406 +236,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Settings → Disk Space**, new: what each account and each of its folders takes on this computer.
   - In all 36 languages. Not in this change: a local archive, and choosing what to sync on the accounts that don't offer it yet.
     There is no "unsubscribe from everything": each press contacts one server.
-
-### Privacy and safety (#635, #636, #638)
-
-- **History you can clear and turn off (#638).** Settings → Privacy → History:
-  - What you open from Search, which puts it higher next time, can be cleared or turned off. Turned off, the saved list is emptied.
-  - One switch for recent apps, in the Dock and in Classic's Start menu. Off, they are no longer written down and the saved list is
-    emptied. Until now they were written down even when the Dock didn't show them. Until you choose, it is on in Classic and off
-    in the other styles.
-  - Settings → Battery can delete the battery's history, with LordOS's own count of cycles.
-- **The settings file is private from the start (#638).** The installer, the live session, the Raspberry Pi's first start and the virtual machine
-  image created it readable by the computer's other accounts, until the first change of a setting.
-- **You are told when your firewall rules aren't in force (#636).** With saved rules and a kernel or service that can't apply them, one
-  notification per session says so and opens Settings → Privacy, which says why.
-- **Release images for the Raspberry Pi 5 need LordOS's kernel (#636).** The build stops when it is missing or lacks Landlock, BPF, the BPF LSM or
-  BTF. It only warned before. The Raspberry Pi 4 keeps the warning.
-- **Fixed versions for what is downloaded to build LordOS (#635).** The voices have their SHA-256 and their revision in
-  `sdk/voicecatalog.js`, checked on download and again when the packages are made; before, the sums came from the same site as the
-  files. The Imager's build uses a fixed Debian image, `rustup`, Rust and `cargo-xwin`.
-
-### Changed
-
-- **Japanese: the word you chose comes first the next time** (#537). The input method remembers the word last chosen for each
-  reading, also with other endings: after 描く, 描き comes first too. Particles and endings stay in hiragana, with the word chosen right
-  after. The list stays on this computer (a file only you can read, at most 4,096 words, not in Backups), and apps can't change it through
-  LordOS. Nothing is remembered from password fields, from a program asking for a password in the Terminal, from a Linux app's
-  private fields, or from an AI agent's typing. Once a safe has been open, new words last until you sign out. Settings → Keyboard has a
-  switch and Forget Learned Words.
-
-- **Cloud: a copy that is just here is no longer marked in green (#598).** A folder no longer kept on this computer went on with green checks on its files,
-  as if they were still in sync. Green is now only for what is kept; a copy that can be freed at any time has a grey check.
-  - When you stop keeping a file or a folder, LordOS says that its copies are still here, with their size, and offers Free Up Space
-    or Not Now: in Files' menu, in Get Info and in Settings → Cloud. Nothing is freed unless you say so.
-  - "Keep on This Computer" stays checked while something in a kept folder goes up or comes down. It looked unchecked, and a click
-    kept the folder again instead of letting it go.
-  - Stop keeping something that is inside a kept folder did nothing and said nothing. LordOS now says that the folder keeps it, and
-    offers to stop keeping the folder.
-  - A file whose local record can't be read isn't freed by LordOS, and it says so: "Needs attention" instead of "In the cloud", and Get Info
-    says why and what to do: save a copy elsewhere if you changed it, since this one can be lost when the computer restarts.
-
-- **Files: Refresh (#602).** A ↻ next to New Folder, Refresh in the View menu and in the menu of the empty space, ❖R, Ctrl+R and F5 list
-  the folder again now, with the unfolded ones; the selection and the scroll stay. For what another computer has just put in a network
-  or cloud folder, which showed by itself after 5 seconds on a network share and up to 5 minutes later with some cloud
-  providers. A cloud provider is asked at most once every 5 seconds per folder. Servers opened with sftp, ftp or WebDAV show it within
-  about 15 seconds now, instead of 5 minutes. One case still takes longer: a file made on a network share (SMB) server itself, not
-  through the share, up to a minute.
-  With the split view on, F5 still copies to the other pane.
-
-- **The Imager's GitHub workflow pins its actions by commit**, as the hardware report's already did (#635). No published download has
-  come from that workflow: they are built in the container of docs/IMAGER.md.
-
-- **Files: a drag onto another disk copies; it used to move.** On the same disk a drag still moves. Onto a USB stick, a network
-  share, a Cloud account or an open safe it copies, so the original stays. ⌥ always copies and Shift always moves. The + by the
-  pointer shows what a release there will do, and changes with the folder under it and with the keys. If one of several items is
-  on another disk, all are copied. The same everywhere a drag lands: folders, the sidebar, tabs, the other pane and the desktop's
-  icons, both ways. Undo works for both (docs/FILES.md, "Drag and drop").
-
-### Fixed
-
-- **No gap between a Linux app's window frame and its content (GitHub #691; all themes, displays composed by the GPU).** At 125, 150 or
-  175 %, and at any scale when a window wasn't on whole pixels, a line one pixel wide could open between the frame and the app, on any
-  side, with the window behind showing through it. It came and went as the window moved, and stayed if it was let go there. LordOS
-  leaves a hole in its own picture for the app and the GPU draws the app under it: the hole was rounded outwards and the app was
-  not, so the hole's last row or column could be left empty. Both now take the same whole pixels, also while the window is dragged and
-  with several displays, and so does a machine's picture drawn by the GPU. Screenshots and recordings never had the line, as they
-  are made another way. Apps also look sharper at fractional scales, as their pixels no longer fall between the display's: in a
-  pattern of one-pixel dots, 60 to 69 % of the contrast stays at 125 to 250 %, where a quarter did. `build/winhole-test` composes these
-  windows on the GPU, offscreen, at every display scale.
-- **Copying files never carries out lord-server's own secrets.** `lord.fs` already refused to *read* the Passwords vault, Hands'
-  activity log and grant (`~/.local/state/lordos/hands`), the Japanese input method's learned words
-  (`~/.local/share/lordos/ime/learned`) and the X cookie; a `lord.fs` *copy*, though, only left the vault out, and would have
-  copied the others in the clear when they fell inside a copied tree. (A *move* of a folder holding one was already refused
-  outright.) The places the vault was already refused — the per-entry skip that still copies the rest of the folder, the refusal
-  of a whole secret source, and the check that stops a secret being picked as a source — now share one gate that covers all of
-  them, and the size estimate no longer counts bytes that are never copied. A `lord.fs` copy can no longer carry them out. The
-  "some files were left out" message that follows such a copy no longer names the Passwords vault, since it now also covers Hands'
-  state, the learned words and the X cookie. Found by an automated security review.
-- **The desktop downloads of the LordOS Imager can be built from the repository again.** Its window lacked six names the Imager's
-  screens had come to use since 26 November 2026 (password fields, the app's name, a theme's header), so its build stopped; no published
-  download was affected. A test in `make test` now builds that window and fails when a name or a text is missing. It
-  also speaks Español (España), which it offered but showed in English, and the languages fit in its options.
-- **A new account's settings file is private from the start.** Settings → Users created `~/.config/lordos/settings.json` with mode
-  0644 until the first change of a setting; now 0600. The home folder, which only its owner can open, already kept others out (#638).
-- **Lord Flow: the magnifier of the menu bar is as big as the icons beside it (#589).** It was a letter of the font, about a third
-  smaller than the Wi-Fi, battery and Quick Settings icons, which are drawn. It is drawn now too, in their size and stroke, at
-  every scale. Cube's bar had the same letter and has the same icon now.
-- **The Screenshots toolbar no longer takes the keys of the window in use** (#554, since 0.8.9.5). With the toolbar open, ← and →
-  moved along its icons instead of the caret of the name being typed in Files, and Enter, instead of keeping that name, could take a
-  screenshot or start a recording. Its keys are now its own only while it has the keyboard: right after it opens, until you press
-  outside it, another window comes to the front or a text field takes the focus. A press on the toolbar gives them back
-  (`tests/screenshots_keys_scene.mjs`).
-- **Japanese: a large dictionary of your own no longer loses words** (#646). LordOS read only the first 262,144 entries of
-  `~/.local/share/lordos/ime/SKK-JISYO.L` and dropped the rest without saying so. The dictionaries SKK recommends, merged,
-  have 302,364: 横浜, 和歌山市 and 稚内 were among the ones lost. All of the file is read now, up to 64 MB. The same for a
-  Pinyin dictionary of over 131,072 entries. Settings → Keyboard now says when a dictionary isn't used (too large, not
-  readable, another format) or when some of its words can't be found (entries out of order or repeated). If yours can't be
-  used, the computer's is, instead of none. The dictionary LordOS installs was always read whole.
-- **Web apps: a page's password field is a password field for LordOS too.** `lord-web` presented it as ordinary text, so with the
-  Japanese, Chinese or Korean input method on, a password was composed and its candidates were shown in the clear. Now its keys go
-  straight to the page. LordOS's rule that an AI agent doesn't type in a field that says it is a password one applies there too.
-- **A text field that turns into a password one while it has the focus leaves the input method at once**, not the next time it is used.
-- **A password field that was already waiting for the password takes it from the remote desktop** (#364). With the caret in a
-  password field of LordOS (connecting to a shared folder in Files, Passwords, Settings) before someone connected, what they typed
-  was ignored until they clicked the field. Now the field notices within about half a second; what was typed at the computer until
-  then is emptied. The administrator prompt still takes only this computer's own keyboard, and the remote picture still covers
-  password fields with a dark box and a padlock, without dots: the password is being typed all the same.
-
-- **Cloud: Free Up Space leaves a copy whose record it can't read.** rclone writes that record again each time a file changes; read at that
-  moment it looked empty, and the copy could be taken for one with nothing left to upload. Found while working on #598.
-- **Files: inside an unfolded folder, Shift and the arrows selected something else, and Delete took it (#600).** In the list view, with a
-  folder unfolded and a file of it selected, Shift+↓ added the first folder of the list, one more with each press; Shift + click on
-  another file of it selected nothing. Whatever was selected there is what Delete, Cut or Copy then took, though nobody had chosen it. The
-  arrows, Shift, Home, End, typing a name and Shift + click now go over the rows on the screen, in every view:
-  - In the list, an unfolded folder's items count like any other row. In the column view the keys stay in the column of the
-    selected item, and what they land on opens beside it.
-  - Shift selects exactly what is between where it started and where you are, so the opposite arrow takes items back. Before, it only added.
-  - A click on one of several selected items leaves only that one. Before, all stayed selected.
-  - A folder selected together with items inside it is copied, moved, duplicated, compressed or sent to the Trash once.
-  - In the icon view ↑ and ↓ follow the real lines, with groups and a shorter last line too. In the gallery every selected item is marked.
-- **Files: ↓ seemed to stop working at the last visible row (the Files part of #484).** The selection went on, but the list didn't scroll
-  with it. The arrows, Home, End and typing a name now keep the item in sight in the list, icon and column views, with a key held
-  down and in folders of any size too. The rest of #484, ↓ in web browsers, isn't part of this.
-  - A held arrow also no longer blocks a slow computer. Files drew the whole list for each repeat of the key; where that takes longer than
-    the repeat (33 ms), nothing was drawn while the key was down, and after 10 s LordOS stopped Files' work and drew the desktop again. The
-    repeats are now counted and applied once a frame: 100 waiting repeats held the screen for 5.9 s, now for 6 ms. If another key comes before
-    they are drawn they are dropped, so Delete takes what you see selected.
-  - For styles that draw Files' items themselves: the view model's `follow` says where the keys went (`docs/THEMES-GUIDE.md`).
-  - The Luna style, which draws Files itself, has the ↻ Refresh button too, and keeps the item in sight.
-- **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
-  sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
-  Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty
-  desktop: what was open couldn't be reached. Now LordOS keeps a login session of its own for each person whose desktop is on
-  (`lordos-keep@<uid>.service`, a process that sleeps), until the computer restarts. It takes effect after restarting.
-- **Passwords, and any app that can't open its window, say why.** If that folder is gone all the same, a notice explains it, and to
-  save, log out and sign in again before the screen is locked. Before, nothing was said.
-- **Raspberry Pi image build: the archive key is checked whole.** `tools/rpi/build-img.sh` uses the copy of Raspberry Pi's key in the
-  repository instead of downloading it, and it and `tools/release/apt-repo.sh` stop unless that file holds exactly that one key
-  (`tools/release/pgp-one-key.sh`). `RPI_KEY_URL` and `RPI_KEY_NOCHECK` are gone; `RPI_KEY_FILE` with `RPI_KEY_FPR` uses another key.
-  Nothing changes in an installed system. Reported in #634 (`tests/pgp_one_key_test.sh`).
-- **The volume and player keys of some keyboards and USB sound cards did nothing** (#640, a Redragon Dyaus 2 K509RGB). Their
-  "Consumer Control" device also declares one numbered button, so since 0.8.9.5 LordOS took it for a graphics tablet's button pad.
-  It now tells them apart by their volume and player keys. A tablet's own buttons work as before (`server/src/tablet.c`;
-  `build/tablet-test`, with a real sound card's device as the kernel describes it).
-- **`settings.json` is readable by its owner only (0600).** It names the apps, files and servers used lately and was written with the
-  usual mode, 0644: with Debian's private home folder (0700) nobody else could reach it, but in a home opened to others they could.
-  The first change of a setting after the update puts it right. Reported in #638 (`build/bgsave-test`, `tests/exit_speed.sh`).
-- **Privacy: playing any sound opened the microphone, with nobody using Noise Reduction (since 0.8.9.5-beta).** LordOS Studio's
-  Noise Reduction is a filter that waits inside PipeWire. It was also linked to the speaker, so each sound that played woke the
-  whole filter, and with it the microphone; so did the desktop's sound wave widget. With no speaker or headphones at all, the filter's
-  internal output was the default one, with the same result. **What the microphone heard went only into that filter, in this
-  computer: it wasn't recorded, saved or sent.** But the microphone was open, and the capture indicator didn't say so.
-  - **Now it opens only while something records "LordOS Noise Reduction"**, and closes a few seconds after, as any
-    microphone. Choosing Noise Reduction works as before for LordOS's and Linux apps, with the same sound, and recording with it no longer
-    opens the speaker.
-  - **The indicator checks it:** if that filter ever runs with no app shown reading it, the microphone is shown in use by "The
-    sound system (PipeWire)".
-  - **After updating, sign out and in again** (or restart): PipeWire reads the file when it starts. A copy of the old file made by
-    hand in `~/.config/pipewire` or `/etc/pipewire` isn't changed.
-  - **Sound cards that can't play and record at the same time** gave no sound at all because of this, on a card made to behave so
-    in a virtual machine. It may be what happened on the Cherry Trail tablets of GitHub #403, where taking the file away
-    brought the sound back; *not tried on one yet.*
-- **The desktop no longer freezes after signing in while the backup disk is busy.** It stood still for 16 to 28 seconds with
-  Backups on a mechanical disk that something else was reading. It could happen since 0.8.0 to anybody with a backup disk.
-  - Everything the desktop asks Backups is answered at once from what is already known; the disk is read apart, and the
-    page changes when it answers. This covers the state, the list of backups, their folders, choosing a destination and
-    starting a restore, also from `lordos-backup`. A disk that never answers no longer holds anything else, and another one can be
-    chosen meanwhile.
-  - Until the disk answers, Backups, its item in the bar and `lordos-backup status` say "Checking the disk…", not "not
-    connected" nor "No backups yet".
-  - A backup asked for with Back Up Now that hasn't begun is dropped when another disk is chosen. It ran on the new one.
-  - A backup disk that is plugged in and wasn't opened since the computer started is said to be not connected. Backups said
-    "No backups yet" and offered to make the first one. Nothing was written anywhere: open the disk in Files and they are there.
-  - Changing the schedule or an exclusion works with the backup disk unplugged; it was refused.
-  - Choosing another destination, or Stop Using, while a backup copies stops that backup. It went on, and the new destination
-    was then said to have it, which put off its first backup.
-- **Encrypted backups are never written unencrypted.** Since 0.8.0, when `encryption.json` on the backup disk couldn't be read, was
-  empty or was missing, a backup could be copied in the clear next to the encrypted ones, even with them unlocked.
-  - In any doubt no backup is made and nothing is restored, and Backups says why. A disk whose backups are encrypted is remembered
-    as such.
-  - Pressing Lock, or choosing another destination, while an encrypted backup was being made wiped the key it was using: the
-    files still to be copied were encrypted with an empty key, so they couldn't be restored and weren't protected. A backup now
-    keeps its key to the end.
-  - **If you use encrypted backups, look at them once.** Open Backups, unlock them, and wait for the check that runs by itself; or
-    run `lordos-backup check`. If it says that all is right, there is nothing to do. If it names backups with files that aren't
-    protected, press Back Up Now: the new backup has right copies of everything you still have. Then recover from the named
-    backups any old file you need, and delete them. Until then, whoever has that disk can read those files. Backups that
-    were never encrypted aren't affected.
-  - **Files encrypted with the empty key can be recovered**, but not by a normal restore: that key is no secret, so LordOS can't tell
-    whether somebody with the disk changed them. A restore leaves them out, says how many and which, and offers Recover…
-    (`lordos-backup restore … --recover`), which puts them in a new folder of their own in your home folder
-    (`LordOS-Recovered-…`), never at their places and with nothing there that opens by itself. Look at them before you use them.
-    Files that weren't encrypted at all aren't restored either: Open in Files shows them as they are.
-  - Links aren't encrypted, so a restore from an encrypted backup makes none of them: it says so before, and leaves the whole list, with
-    where each one led, in a text file in your home folder (`LordOS-Links-….txt`). Backups that aren't encrypted restore their links
-    as always. Nothing is restored when the `encryption.json` of the disk is missing.
-- **A machine whose `lord-vm` ended abruptly could stay "running" in the list and in the Dock.** lord-server is told once
-  that the process ended, and looked at that moment whether it was still there by its name alone: a process that ended but
-  that its parent had not collected yet (a zombie, more likely on a busy computer) still has its name, so the machine was
-  taken for active until its next change. Its state is read now too. `vm-list-cache` failed now and then for this ("no state
-  event for the lord-vm's end"); it now ends that process with a parent that never collects it, and fails without the fix.
-- **Tests: `vmdisplay-fuzz` and `vm-list-cache` no longer fail because the computer is busy, and still fail when what they
-  measure is slow.** A `vmdisplay-fuzz` run with a call past QEMU's 1000 ms is made again, the same calls from the same seed,
-  in a quiet moment, up to five times; `vm-list-cache` times 200 more cached lists, up to ten times, a second apart. Slow
-  every time is a failure: checked with a deliberate delay of 1.2 s in one `UpdateMap` of 20 and of 2 ms in `lord.vm.list()`.
-- **Opening a window no longer draws the whole desktop again twice.** About three quarters of a second after any window opens, LordOS
-  notes its place and the session's list in the settings, and every bar item, the menu bar and the theme's root rendered again for each
-  of those, though none of them shows either: 6 to 18 ms each on a fast computer, just as the new window starts drawing. With other
-  programs using the processor, that made one of the window's frames late, by 44 ms where it was measured. `useSettings` and
-  `useTrackedSettings` no longer render for those two settings, and the Dock and the bar items use them. Tests:
-  `settings_quiet_scene.mjs` (new).
-- **Tests: `wltiming` tells a late frame of lord-server's from a computer with no processor to spare, and proves it.** It counts, from the
-  kernel, the time lord-server was ready to run and wasn't let; its own work and its waits still count. A new part blocks
-  `lord-server-test` for 50 ms at each frame's time, asleep and then busy, and every one of those frames must be found late. vkcube's
-  stalls are told apart the same way, from vkcube's own slow frames too.
-- **Tests: `fsub` waits for the desktop instead of being skipped.** With little processor to spare the theme took longer to come up than
-  the first question waited, and the suite said it needed files that were there (45 of 143 logged runs were
-  skipped; how many of them for this reason isn't known). No answer in a minute is now a failure.
-- **Tests: three more that looked before what they check was there.** `mail-compose-scene` waits for the answers Mail has pending instead of a fixed 30 ms (so do the other Mail scenes), and
-  `guest-fuzz` runs on, up to five times as long, until the helper has come to every side.
-  `files-splitscroll-scene` waits up to 5 s for a list to reach its spot (on a busy computer about one run in three looked too soon).
-  A failed suite's own FAIL lines are printed even when they aren't among its last 30.
-- **Tests: five more that a busy computer made fail, each for a reason of its own.** `apps-term-test` ended in a segmentation
-  fault: it kept an entry of the launcher's list after asking for the list again, which frees the old one when the folder
-  changed less than 50 ms ago; it keeps copies now and runs under AddressSanitizer. `llm-engine-test` asked things of a
-  restarted engine that had already been stopped for idling 1.5 s, and gave the blocklist 5 s for work that reads the disk; it
-  waits for what must happen, not for how fast. `vkdbx-test` could stop for two minutes at a time in a child forked while
-  another thread held a lock of AddressSanitizer's; it forks when the other threads sleep. `idle-rerender` compared a
-  quiet phase in which the desktop was still starting; one that draws too much is counted again, up to five times. `safe-moments-test`
-  asked for a safe's choices before the thread that reads them had a CPU (56 of its 1848 cases fail when that takes 30 ms; now none).
-- **Local AI: the engine's process number was written without its lock** when the engine was stopped, or died while starting, and
-  read at the same moment by the state that Settings shows (found with ThreadSanitizer).
-- **Monitor takes a fraction of the processor.** With 20 threads and Monitor on its CPU tab, `lord-server` drew the whole tab again four times a second.
-  - **A number is drawn again only when it changes, and a chart adds the new sample to the picture it has**, instead of being
-    drawn from nothing. A refresh of the CPU tab takes 7 ms of the main thread instead of 23 (measured headless on a 10-core PC; maximized, 11 instead of 43). The look is the same, pixel by pixel, in the five styles and in Arabic; only a moving curve may be up to a pixel away.
-  - **Processes, Memory and Network** draw again only the cells, rows and sections that changed. The row of a process that ended is used for the next one.
-  - **Out of sight** (minimized, on another desktop or covered) Network is still too, as the charts already were. Its history of the last minute goes on.
-  - **A process's proportional memory** is read less often when reading it is slow (a build's 2 GB interpreters took 18 ms each, every second), at most every 10 s;
-    in between it follows the resident memory.
-- **Sentinela no longer stops the desktop for a moment every ten seconds.** With a few hundred processes its rules often took more than 50 ms of the main thread. The rules are the same.
-- **The session's log says when the main thread stays busy, and with what:** one line at most every five minutes when it takes over 40 % of a core for ten seconds
-  (docs/MAIN-THREAD.md, "Busy for long"). Many short repaints left no trace before.
-
-- **Files: copying to a slow USB stick.** The bar ran ahead of the disk and then stood still, and its ✕ seemed to do nothing for minutes.
-  - The bar says how much is written of how much, and that a slow disk is still writing. The ✕ says "Cancelling…" at once, and
-    what it waits for if that takes long. A style's own bar says the same.
-  - On a disk that is plugged in, a copy stays within a few megabytes of it, so a cancel takes seconds. The computer's own disks work as before.
-  - **Files with holes** (safes, raw disk images) keep them where the disk can: 100 GB that hold 7 are 7 to write, not 100.
-  - **A copy that can't work is refused before it starts**, saying why: a file of 4 GB or more on a FAT32 disk, by its name, or not
-    enough room, with the sizes. It used to fail in the middle, minutes later.
-  - **An error stays on screen until you put it away.** It was one line for 4 seconds, and none at all while another copy ran.
-  - **Moving to another disk deletes the original only when the copy is really on that disk.** It could still be in memory: a stick
-    pulled out then lost both. The bar says that the disk is still writing, ✕ still works, and if the disk fails the original
-    stays. Network and Cloud folders aren't waited for (docs/FILES.md).
-  - A copy that fails because something else took its name meanwhile no longer deletes what took it.
-- **What is sent to the Trash while it is being emptied is no longer lost.** Emptying deleted whatever it found as it went, and at the end every
-  record of where things came from. So a file sent there meanwhile was deleted with the rest, or stayed without Put Back. It happened with
-  Cleaner's Empty Trash, and with Files' and the Dock's when another program used the Trash meanwhile.
-  Now only what was there when you asked goes, on every disk, whatever another program does meanwhile, and what can't be deleted
-  keeps its Put Back.
-- **Signing out while a picture is saved over itself no longer leaves it without its name.** Screenshots' Save and Files' Rotate sent the original
-  to the Trash and then, apart, gave its name to the new picture. It is one step now, and if it fails the original is where it was.
-- **Passwords: some thirty reasons that showed as "Error: too-many" and the like have their text**, in the 36 languages: no room for another way to
-  unlock, a way that is no longer there, a password or a key file missing, a file too large,
-  a security key that doesn't answer. One of them, a key that
-  can't be used for encryption, had its text and never showed it. `tools/native-err-check.mjs`, part of the language check, now fails on a reason without one.
-- **Displays: a resolution or a scale chosen for a display that was then turned off, with one Keep for both, is kept.** It was forgotten at the next
-  sign-in.
-- **Saving to a slow disk no longer stops the desktop.** While a big copy filled a slow disk (a virtual machine's, held to 14 MB/s), saving a
-  small file there held the whole desktop, pointer included, for up to 7.2 s; renaming, making a folder or sending to the Trash on an
-  ext4 one, up to 5.9 s; emptying a big file from the Trash, 4.4 s. These are done apart from the drawing now (docs/MAIN-THREAD.md,
-  "Saving on a slow disk").
-  - Exporting a picture, a recording, a PDF, an archive, a mail or Passwords to such a disk no longer stops it either: the file is made apart
-    too (the worst pause measured in the same virtual machine went from 15 s, saving a PDF, to 0.05 s). Pressing the button again in Camera or Recorder while the disk
-    answers calls the recording off.
-  - The Text Editor, Photos and Files' preview open files without holding the desktop on a disk or server that takes its time.
-  - The Text Editor and everything that saves where you choose (reports, exports, recovery keys, Databases' console) say "saved" once the
-    file is on the disk, not before. What you type meanwhile stays unsaved, and closing the tab asks.
-  - Ejecting a disk, closing a safe, changing the desktop style and logging out wait for files being written, for a limited time. Logging out
-    says so. If a disk doesn't finish, you are told at the next sign-in that some files weren't saved.
-  - One slow disk no longer keeps the other folders waiting: at most two changes run at once on each disk.
-  - A theme that calls `lord.fs.write` still works as before; docs/FILES.md, "Saving", says what to use instead.
-- **Files: a copy to a Cloud account could fill this computer's disk.** What goes up waits, whole, in a cache on the home folder's
-  disk, and only what is already uploaded can be freed. Now that disk's room is looked at first: a copy over 256 MB that wouldn't
-  leave 10 GB free (a tenth on a smaller disk) is refused, with the sizes. A safe that is mostly empty isn't sent for now: all of
-  its size would be uploaded.
-- **`lord.fs.read` no longer reads what the Japanese keyboard has learned.** `~/.local/share/lordos/ime/learned` holds words that you
-  chose. Apps couldn't write it; now they can't open it either. A copy of it, or of its folder, can still be made, as of LordOS's other
-  protected files except the Passwords vault.
-- **The Passwords vaults' folder is protected also when it is reached through a link.** With `~/.local`, `~/.local/share` or
-  the folder itself moved to another disk and a link left in its place, Files and the other apps could rename, move or
-  delete the encrypted vault there, or write over it: the check compared the path with the link's name. They couldn't read
-  what is in it without its password. Now the folder is
-  recognised by what it is (device and inode) wherever the link leads at that moment, so a disk connected later or a link
-  changed while running count too, and the folder the Passwords helper has open stays protected (`server/src/fsops.c`,
-  `vault/vclient.c`; `build/fsops-test`).
-- **What was looked at inside an archive stayed in the home folder for good.** Files takes a file out of an archive to show or open it, into
-  `~/.cache/lordos/archives`, and nothing deleted it. That folder is now emptied when a session starts, with what older versions left in it.
-- **What comes out of an archive that a machine sent keeps its mark, or isn't opened.** The mark that stops Files from opening a program from a machine
-  was put on by path, and a failure went unnoticed. lord-server now puts it on the folder it opened, and extracting fails when it can't.
-- **A document printed once a safe has been open, and a recovery key always, doesn't stay in the printing system.** CUPS keeps each one for a day; now it is taken out
-  when it has been printed (`sdk/printforget.js`).
-- **Backups: files with holes no longer take their full size.** Safes, virtual machines' raw disks, databases and other sparse files were
-  copied, and restored, with their holes filled: 2 GB that held 50 MB became 2 GB each time they changed. Now 50 MB, both ways. An encrypted
-  destination still stores the full size (its format has no holes), but what is restored from it has them again.
-- **Backups: only the blocks that changed, on Btrfs and XFS.** On a backup disk with one of those, not encrypted, a changed file of 1 MiB or more shares
-  what didn't change with the previous backup: 10 MB changed inside a safe take 10 MB, not all of it. What is stored is a plain file as before,
-  and existing backups aren't touched. On ext4 a changed file is still stored whole; `docs/BACKUP-CHANGES.md` has a proposal, with numbers.
-- **Backups: a full disk no longer makes a file with holes delete more old backups than it needs**, and after a power cut in the middle of a restore no
-  large file has its name without all its data.
-- **Help said that backups can't be encrypted, and named their folder wrongly.** They can (Settings → Encryption), and it is `LordOS-Backups`.
-- **Files → Network: an account whose user name is an e-mail address signs in to a shared folder.** Listing the folders took the
-  address and mounting one refused it. The remote user name may have "@" and "+" now; the domain, and everything else on the
-  root side, keeps its strict set. Not tried against the real server it was reported on. By ffabiomc (#390, #397; `build/lan-test`).
-- **Japanese input: katakana comes before hiragana for a reading the dictionary doesn't have, or one with a long-vowel
-  mark**, which is most likely a loanword. By yokotato (#537, #586).
-- **Turkish: clearer texts for the browsers' tabs in the title bar.** By Alphan Özcan (#393).
-- **An app just installed always shows in the launcher.** The list of apps was read again only when its folder's time had
-  changed, and that time advances in steps of up to 10 ms: an entry written as the list was being read stayed out of the
-  launcher, the search and the Store until something else changed there ("android.noLauncherEntry" when opening an Android
-  app just installed). A list read less than 50 ms after a change is no longer kept (`server/src/apps.c`; test in
-  `build/apps-actions-test`). `lordos-bridge-android` 0.0.4 avoids it on 0.8.10.3 and 0.8.10.4.
-- **A recovery key's print dialog is the person's alone.** The window with Passwords' recovery key is closed to agents (Hands) and out of every
-  capture; its Print button passed the key to the system's print dialog, which wasn't. Now that dialog is too, and it doesn't offer "Save as PDF", which left
-  the key in Documents. With no printer chosen it can't be sent. In the released versions Passwords runs in its own process, where that button isn't shown (`sdk/printdialog.jsx`).
-- **A user's program could stop everybody from signing in when `lord-sessiond` started, or pass for a session.** After a restart (an update
-  of LordOS, for one) `lord-sessiond` looks for the sessions that are still open. It did so by connecting to each user's own session
-  socket and waiting. A program of a user's listening there without accepting held it for good, before the login screen came up; and one that
-  answered was listed as that user's session. Now it asks the kernel: a session is the child of the process with which `lord-sessiond`
-  itself waits for it. Nothing that a user can answer or hold up is asked, sessions that were open are taken back as before, and the ones of
-  user ids past 1099, which it didn't look for, are too. Every version up to 0.8.10.4 has the bug (`server/src/remote/adopt.c`; `build/adopt-test`).
-- **Security: signing in could hand the typed password, the screen and the keyboard to another program of the same account.** It needed a program
-  already running in that account on this computer when its owner signed in on the monitor. It could then get that account's password as typed,
-  and the graphics card and input devices for as long as it had the screen. It didn't give one account another's password by itself, and it couldn't be
-  done from the network without an account. Now `lord-sessiond` only signs people in to the session it started itself, and never waits for a program of theirs.
-  Every version up to 0.8.10.4 has the bug (`server/src/remote/adopt.c`; `build/adopt-test`).
-- **Logs: a line written while a helper writes too stays whole and in its own file.** lord-server sent each line to its log
-  as its first letter and then the rest, and a helper process writing between the two (they share the log's pipe) made
-  two wrong lines: "jsandbox-helper..." and, in `compositor.log` instead of `shell.log`, "s: theme ... loaded". Nothing
-  else was affected. Lines now go out in one write (`server/src/lordlog.c`), and so does the helpers' line about their
-  sandbox (`server/src/sec/sandbox.c`), which was cut at 128 bytes. Test: `build/lordlog-test` with a helper writing
-  beside the shell; without the change about 250 of 700 lines went to the wrong file.
-- **Monitor → GPU said that NVIDIA's driver isn't loaded when it is** (#688, an RTX 3060 on Debian's 550.163.01). It repeated the
-  answer of NVIDIA's monitoring library, although the same report showed the module loaded and driving the card. Now it says that
-  the driver is loaded but its monitoring couldn't reach it, in all 36 languages, and the copied report asks for
-  `ls -l /dev/nvidia*`. **The card's numbers still don't come:** the likely cause (the driver's device files not made yet, which
-  LordOS's sandboxed reader can't have made) and what was measured are in docs/MONITOR.md, "NVIDIA". The paper no longer says that the
-  reader never ran on NVIDIA hardware: two people ran it and got no numbers (#273, #688). Test: `server/tests/nv_report_test.mjs`.
-
-### Documentation
-
-- **Why Chromium and Brave froze with the remote desktop on** (#398, fixed in 0.8.10.3), now reproduced on 0.8.10.1: Settings → Sharing
-  left open was enough, because its relay password field moves the session to the CPU while someone watches (docs/REMOTE.md,
-  docs/GPU.md).
-- **The site and the paper tell what is coming, still marked "in development"** (en, es, pt): safes and copies in Files' page,
-  the FAQ ("Can I keep files in an encrypted safe?", "Should I copy or move files to a USB stick?") and the paper's §5; the
-  vault's `.kdbx` format and what opened it; what folder sharing hasn't been tried with. `docs/PAPER-VALIDATION.md` has a row
-  for each claim.
-- **Passwords in the browsers: the design, and an extension of our own against a stand-in (`docs/PASSWORDS-BROWSER.md`,
-  `assets/browser/passwords/`). In development: not approved, not in the package, connected to nothing.** The design compares
-  answering the published protocol of an existing open-source extension with an extension of LordOS's, and proposes one program for both; it
-  lists how each browser can get the extension on Linux, what the stores ask for and the approvals it needs. The
-  extension (Manifest V3, one source for Chromium and Firefox, no library, no network, en/es/pt) finds sign-in fields,
-  shows the menu, fills one login after a click (in Firefox confirmed in the toolbar's popup), offers to save and update, suggests passwords and writes 2FA codes, talking
-  only to a stand-in with invented logins. Tests: `pwext_match_test`, `pwext_detect_test`, `pwext_background_test` and `pwext_approval_test` in
-  `make test`, and `tests/pwext/browser.mjs` in a real Chromium and Firefox on a test VM.
-- **Designs and a study for Android, nothing of them in the package:** running apps built only for ARM on a PC, LordOS Bridge's roadmap, and
-  game controllers for Android games (`docs/README.md` lists them).
-- `docs/VIDEO.md`: Debian's Firefox ESR does take an unsigned extension from its system folder; what refused ours was the
-  policy.
-- **Hardware catalog: eight community reports (#317, #400, #406, #559, #566, #607, #616, #658; `docs/HARDWARE-REPORT.md`, updated
-  2026-12-25).** Three report files join `web/content/hardware/reports` byte for byte (`index.json`):
-  - **#658, TUXEDO InfinityBook Pro AMD Gen10** (0.8.10.4-beta): Ryzen AI 9 HX 370, Radeon 890M (Strix, `1002:150e`) composing on the
-    GPU, a 2880×1800 panel at 200 %; everything present works, toolkits at 100 %.
-  - **#559, FUTOPIA NU14U8** (0.8.10.1-beta; its graphics card report is #560): Ryzen 5 5500U, Lucienne (`1002:164c`) composing on the
-    GPU; everything present works. Toolkits 95.5 %: window size and fullscreen checks failed under Xwayland. With #658, the first AMD
-    integrated graphics in the catalog.
-  - **#406, ASUS ZenBook UX434FAC** (0.8.10.1-beta, installed on a USB drive): i5-10210U, Comet Lake UHD (`8086:9b41`), the first
-    ScreenPad. Composed on the CPU because a display was rotated (GPU *limits*). Open: Chromium with the ScreenPad rotated, and
-    turning the ScreenPad off.
-  Without a report file: **#616**, a Radeon HD 4200 (RS880) on `radeon`, composed on the GPU and smooth; **#566**, a third Gemini Lake
-  UHD 600, whose text is less clear at 75 and 80 %; **#317**, a hybrid laptop's RTX 3060 Mobile with no driver bound; and **#400**, a
-  hybrid laptop with an AMD Radeon R5 (followed in #652). **#607** is #366's virtual machine again and its report file didn't come, so only its
-  row says so. `assets/hwreport/snapshot.json` is rebuilt (25 reports, 153 device entries; not signed here) and
-  `tests/hwreport_test.mjs` expects it. Counts: 47 physical machines, 5 virtual machines, 47 people; 27 Intel, 8 AMD and 7 NVIDIA GPUs;
-  26 Intel and 6 AMD CPUs; 22 laptops and 7 desktops. The paper (en, es, pt, `docs/PAPER.md`), own-desktop, the FAQ and `docs/GPU.md` follow.
-- **Hardware catalog: a 13-inch laptop of 2011 (#694, 0.8.10.4-beta; `docs/HARDWARE-REPORT.md`).** Core i5-2557M, HD Graphics 3000
-  (`8086:0116`) composing on the GPU, a 1440×900 panel, Broadcom BCM43224 Wi-Fi; everything present works, suspend unchecked. Its report
-  file joins `web/content/hardware/reports` byte for byte, and `assets/hwreport/snapshot.json` is rebuilt (26 reports, 159 device
-  entries; not signed here). Counts: 48 physical machines and 48 people; 28 Intel GPUs, 27 Intel CPUs, 23 laptops. The paper (en, es,
-  pt, `docs/PAPER.md`), own-desktop, the FAQ and `docs/GPU.md` follow. Test: `tests/hwreport_test.mjs`.
-
-### Added
-
 - **Settings → Displays: a switch to stop using one display (#406).** "Use this display", with two displays on or more. Turned
   off, a display stays dark, its windows move to another one, and the desktop, the pointer and screenshots go on without it, as
   if it were unplugged. LordOS asks whether to keep it and turns it on again after 15 seconds without an answer.
   - It is remembered by the connector, so it stays off after unplugging it, a sleep, closing the lid, locking or signing in again.
+  - A resolution or a scale chosen in the same change is kept with it.
   - There is always a display on: the last one can't be turned off, and if the only one connected was, it is used.
   - One that is off has its switch in the same page, just below, and comes back at once.
   - The login and lock screens still show on every display.
-- **Folder sharing: other computers open folders of this one (GitHub #528, in development; ships after 0.8.10.4).**
+- **Folder sharing: other computers open folders of this one (GitHub #528).**
   Settings → Sharing gains **Folder sharing**, under Remote login. An administrator turns it on, picks a folder of their
   home, says who may read or write it, and sets a sharing password; the page then shows the address other computers open.
   Off by default. How it is built (`docs/FOLDER-SHARING.md`; the exception was approved by the maintainer on 2026-12-22):
@@ -614,9 +324,363 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **The vault's file is KDBX 4.1**, with AES-256 (with the processor's own instructions where it has them) and Argon2id for
   the password. Tried with another password manager's command-line tool: it opened, changed and merged our files, for an hour in turns with Passwords
   and nothing was lost. Not tried: that program's window, other programs, apps for phones (`docs/PASSWORDS-KDBX.md` section 13).
+- **Japanese: the word you chose comes first the next time** (#537). The input method remembers the word last chosen for each
+  reading, also with other endings: after 描く, 描き comes first too. Particles and endings stay in hiragana, with the word chosen right
+  after. The list stays on this computer (a file only you can read, at most 4,096 words, not in Backups), and apps can't read or change it through
+  LordOS. Nothing is remembered from password fields, from a program asking for a password in the Terminal, from a Linux app's
+  private fields, or from an AI agent's typing. Once a safe has been open, new words last until you sign out. Settings → Keyboard has a
+  switch and Forget Learned Words.
+- **Files: Refresh (#602).** A ↻ next to New Folder, Refresh in the View menu and in the menu of the empty space, ❖R, Ctrl+R and F5 list
+  the folder again now, with the unfolded ones; the selection and the scroll stay. For what another computer has just put in a network
+  or cloud folder, which showed by itself after 5 seconds on a network share and up to 5 minutes later with some cloud
+  providers. A cloud provider is asked at most once every 5 seconds per folder. Servers opened with sftp, ftp or WebDAV show it within
+  about 15 seconds now, instead of 5 minutes. One case still takes longer: a file made on a network share (SMB) server itself, not
+  through the share, up to a minute.
+  With the split view on, F5 still copies to the other pane.
+- **History you can clear and turn off (#638).** Settings → Privacy → History:
+  - What you open from Search, which puts it higher next time, can be cleared or turned off. Turned off, the saved list is emptied.
+  - One switch for recent apps, in the Dock and in Classic's Start menu. Off, they are no longer written down and the saved list is
+    emptied. Until now they were written down even when the Dock didn't show them. Until you choose, it is on in Classic and off
+    in the other styles.
+  - Settings → Battery can delete the battery's history, with LordOS's own count of cycles.
+- **You are told when your firewall rules aren't in force (#636).** With saved rules and a kernel or service that can't apply them, one
+  notification per session says so and opens Settings → Privacy, which says why.
 
-### lordos.org (not tied to a version of LordOS)
+### Changed
 
+- **The Voice Recorder has its own settings**, in a window like Machines Settings: **Settings…** in the app's menu (❖,), or the gear over the list.
+  - **Microphone:** a menu with every one by its full name. The first, "The system's", follows Settings → Sound and is the default. It says what
+    Noise Reduction does and which microphone is in use now. The choice is remembered; while that microphone isn't connected the system's
+    records, and the window says so.
+  - **Recordings:** the format to export in, remembered now, and the folder of the recordings with a button that opens it.
+  - The strip with the names cut at the foot of the sidebar is gone: it stuck out of the window and left the fourth microphone out. While
+    recording, the microphone in use shows under the time. With no microphone known as the system's, the first of the list is no longer shown
+    as if it were.
+  - For apps: `SettingsWindow`, `SettingsHead`, `SettingsCard`, `SettingsRow` and `PillButton` in the SDK (`sdk/settingswindow.jsx`), taken out of
+    Machines, which uses them too.
+- **Cloud: a copy that is just here is no longer marked in green (#598).** A folder no longer kept on this computer went on with green checks on its files,
+  as if they were still in sync. Green is now only for what is kept; a copy that can be freed at any time has a grey check.
+  - When you stop keeping a file or a folder, LordOS says that its copies are still here, with their size, and offers Free Up Space
+    or Not Now: in Files' menu, in Get Info and in Settings → Cloud. Nothing is freed unless you say so.
+  - "Keep on This Computer" stays checked while something in a kept folder goes up or comes down. It looked unchecked, and a click
+    kept the folder again instead of letting it go.
+  - Stop keeping something that is inside a kept folder did nothing and said nothing. LordOS now says that the folder keeps it, and
+    offers to stop keeping the folder.
+  - A file whose local record can't be read isn't freed by LordOS, and it says so: "Needs attention" instead of "In the cloud", and Get Info
+    says why and what to do: save a copy elsewhere if you changed it. When the computer restarts, LordOS moves this one to "Recovered
+    Files" in your home folder.
+- **Files: a drag onto another disk copies; it used to move.** On the same disk a drag still moves. Onto a USB stick, a network
+  share, a Cloud account or an open safe it copies, so the original stays. ⌥ always copies and Shift always moves. The + by the
+  pointer shows what a release there will do, and changes with the folder under it and with the keys. If one of several items is
+  on another disk, all are copied. The same everywhere a drag lands: folders, the sidebar, tabs, the other pane and the desktop's
+  icons, both ways. Undo works for both (docs/FILES.md, "Drag and drop").
+- **Copy and paste with Android.** Android uses the computer's clipboard only while you are using one of its windows. What you copy as a secret,
+  such as a password from Passwords, isn't offered to Android. Ordinary copy and paste, both ways, and dragging files work as before
+  (`tests/droidclip_headless.sh`).
+
+### Fixed
+
+- **What is sent to the Trash while it is being emptied is no longer lost.** Emptying deleted whatever it found as it went, and at the end every
+  record of where things came from. So a file sent there meanwhile was deleted with the rest, or stayed without Put Back. It happened with
+  Cleaner's Empty Trash, and with Files' and the Dock's when another program used the Trash meanwhile.
+  Now only what was there when you asked goes, on every disk, whatever another program does meanwhile, and what can't be deleted
+  keeps its Put Back.
+- **Connect to Server: a change meant for one server could go up to another (since 0.8.7-beta).** It could happen with sftp, ftp, ftps and WebDAV
+  servers, when one went away or was ejected before a change had gone up and another one was opened after it, or with two open at once. SMB, NFS and
+  the accounts in Settings → Cloud weren't affected. Now what waits for a server goes only to that server.
+  - What was still waiting from before isn't sent anywhere, as nothing says which server it was for. The first time you connect to a
+    server, LordOS moves it to "Recovered Files" in your home folder and tells you.
+  - If you use these connections, check on your servers for files that belong to another one.
+- **Cloud and Connect to Server: a change that hadn't gone up could be lost, or replaced by an empty file, after a power cut** or when the program that
+  sends the files ended suddenly.
+  - Now LordOS looks before it opens an account or a server. A change that can't be sent safely goes to "Recovered Files" in your home folder, and
+    a file left empty by the power cut isn't sent over the good one on the server.
+  - Files from an encrypted folder go to "Encrypted folders" inside it, and the notice says that they can be read there: put them
+    back in the encrypted folder and delete them from there. Backups include them.
+  - A notice says it, with the files' names. If something can't be moved, that account or server isn't opened until it can.
+- **Files: inside an unfolded folder, Shift and the arrows selected something else, and Delete took it (#600).** In the list view, with a
+  folder unfolded and a file of it selected, Shift+↓ added the first folder of the list, one more with each press; Shift + click on
+  another file of it selected nothing. Whatever was selected there is what Delete, Cut or Copy then took, though nobody had chosen it. The
+  arrows, Shift, Home, End, typing a name and Shift + click now go over the rows on the screen, in every view:
+  - In the list, an unfolded folder's items count like any other row. In the column view the keys stay in the column of the
+    selected item, and what they land on opens beside it.
+  - Shift selects exactly what is between where it started and where you are, so the opposite arrow takes items back. Before, it only added.
+  - A click on one of several selected items leaves only that one. Before, all stayed selected.
+  - A folder selected together with items inside it is copied, moved, duplicated, compressed or sent to the Trash once.
+  - In the icon view ↑ and ↓ follow the real lines, with groups and a shorter last line too. In the gallery every selected item is marked.
+- **A session is no longer lost when another sign-in to the same account ends.** With an account made in Settings → Users, when the last
+  sign-in by SSH, `su` or a text console ended, the system removed the session's folder with the desktop still on. Passwords and
+  Linux apps stopped opening, sound and backups stopped answering, and after locking the screen, signing in opened an empty
+  desktop: what was open couldn't be reached. Now LordOS keeps a login session of its own for each person whose desktop is on
+  (`lordos-keep@<uid>.service`, a process that sleeps), until the computer restarts. It takes effect after restarting.
+- **Passwords, and any app that can't open its window, say why.** If the session's folder (`/run/user/<uid>`) is gone all the same, a notice explains it, and to
+  save, log out and sign in again before the screen is locked. Before, nothing was said.
+- **The desktop no longer freezes after signing in while the backup disk is busy.** It stood still for 16 to 28 seconds with
+  Backups on a mechanical disk that something else was reading. It could happen since 0.8.0 to anybody with a backup disk.
+  - Everything the desktop asks Backups is answered at once from what is already known; the disk is read apart, and the
+    page changes when it answers. This covers the state, the list of backups, their folders, choosing a destination and
+    starting a restore, also from `lordos-backup`. A disk that never answers no longer holds anything else, and another one can be
+    chosen meanwhile.
+  - Until the disk answers, Backups, its item in the bar and `lordos-backup status` say "Checking the disk…", not "not
+    connected" nor "No backups yet".
+  - A backup asked for with Back Up Now that hasn't begun is dropped when another disk is chosen. It ran on the new one.
+  - A backup disk that is plugged in and wasn't opened since the computer started is said to be not connected. Backups said
+    "No backups yet" and offered to make the first one. Nothing was written anywhere: open the disk in Files and they are there.
+  - Changing the schedule or an exclusion works with the backup disk unplugged; it was refused.
+  - Choosing another destination, or Stop Using, while a backup copies stops that backup. It went on, and the new destination
+    was then said to have it, which put off its first backup.
+- **Files: copying to a slow USB stick.** The bar ran ahead of the disk and then stood still, and its ✕ seemed to do nothing for minutes.
+  - The bar says how much is written of how much, and that a slow disk is still writing. The ✕ says "Cancelling…" at once, and
+    what it waits for if that takes long. A style's own bar says the same.
+  - On a disk that is plugged in, a copy stays within a few megabytes of it, so a cancel takes seconds. The computer's own disks work as before.
+  - **Files with holes** (safes, raw disk images) keep them where the disk can: 100 GB that hold 7 are 7 to write, not 100.
+  - **A copy that can't work is refused before it starts**, saying why: a file of 4 GB or more on a FAT32 disk, by its name, or not
+    enough room, with the sizes. It used to fail in the middle, minutes later.
+  - **An error stays on screen until you put it away.** It was one line for 4 seconds, and none at all while another copy ran.
+  - **Moving to another disk deletes the original only when the copy is really on that disk.** It could still be in memory: a stick
+    pulled out then lost both. The bar says that the disk is still writing, ✕ still works, and if the disk fails the original
+    stays. Network and Cloud folders aren't waited for (docs/FILES.md).
+  - A copy that fails because something else took its name meanwhile no longer deletes what took it.
+- **Saving to a slow disk no longer stops the desktop.** While a big copy filled a slow disk (a virtual machine's, held to 14 MB/s), saving a
+  small file there held the whole desktop, pointer included, for up to 7.2 s; renaming, making a folder or sending to the Trash on an
+  ext4 one, up to 5.9 s; emptying a big file from the Trash, 4.4 s. These are done apart from the drawing now (docs/MAIN-THREAD.md,
+  "Saving on a slow disk").
+  - Exporting a picture, a recording, a PDF, an archive, a mail or Passwords to such a disk no longer stops it either: the file is made apart
+    too (the worst pause measured in the same virtual machine went from 15 s, saving a PDF, to 0.05 s). Pressing the button again in Camera or Recorder while the disk
+    answers calls the recording off.
+  - The Text Editor, Photos and Files' preview open files without holding the desktop on a disk or server that takes its time. Photos says when a picture can't be opened.
+  - The Text Editor and everything that saves where you choose (reports, exports, recovery keys, Databases' console) say "saved" once the
+    file is on the disk, not before. What you type meanwhile stays unsaved, and closing the tab asks.
+  - Ejecting a disk, closing a safe, changing the desktop style and logging out wait for files being written, for a limited time. Logging out
+    says so. If a disk doesn't finish, you are told at the next sign-in that some files weren't saved.
+  - One slow disk no longer keeps the other folders waiting: at most two changes run at once on each disk.
+  - A theme that calls `lord.fs.write` still works as before; docs/FILES.md, "Saving", says what to use instead.
+- **Files: a copy to a Cloud account could fill this computer's disk.** What goes up waits, whole, in a cache on the home folder's
+  disk, and only what is already uploaded can be freed. Now that disk's room is looked at first: a copy over 256 MB that wouldn't
+  leave 10 GB free (a tenth on a smaller disk) is refused, with the sizes. A safe that is mostly empty isn't sent for now: all of
+  its size would be uploaded.
+- **A password field that was already waiting for the password takes it from the remote desktop** (#364). With the caret in a
+  password field of LordOS (connecting to a shared folder in Files, Passwords, Settings) before someone connected, what they typed
+  was ignored until they clicked the field. Now the field notices within about half a second; what was typed at the computer until
+  then is emptied. The administrator prompt still takes only this computer's own keyboard, and the remote picture still covers
+  password fields with a dark box and a padlock, without dots: the password is being typed all the same.
+- **Web apps: a page's password field is a password field for LordOS too.** `lord-web` presented it as ordinary text, so with the
+  Japanese, Chinese or Korean input method on, a password was composed and its candidates were shown in the clear. Now its keys go
+  straight to the page. LordOS's rule that an AI agent doesn't type in a field that says it is a password one applies there too.
+- **`settings.json` is readable by its owner only (0600), from the start** (#638). It names the apps, files and servers used lately and was written with the
+  usual mode, 0644: with Debian's private home folder (0700) nobody else could reach it, but in a home opened to others they could. The installer, the
+  live session, the Raspberry Pi's first start, the virtual machine image and Settings → Users create it private now; one that is already there is put
+  right by the first change of a setting after the update (`build/bgsave-test`, `tests/users_home_test.c`, `tests/exit_speed.sh`).
+- **The volume and player keys of some keyboards and USB sound cards did nothing** (#640, a Redragon Dyaus 2 K509RGB). Their
+  "Consumer Control" device also declares one numbered button, so since 0.8.9.5 LordOS took it for a graphics tablet's button pad.
+  It now tells them apart by their volume and player keys. A tablet's own buttons work as before (`server/src/tablet.c`;
+  `build/tablet-test`, with a real sound card's device as the kernel describes it).
+- **The Screenshots toolbar no longer takes the keys of the window in use** (#554, since 0.8.9.5). With the toolbar open, ← and →
+  moved along its icons instead of the caret of the name being typed in Files, and Enter, instead of keeping that name, could take a
+  screenshot or start a recording. Its keys are now its own only while it has the keyboard: right after it opens, until you press
+  outside it, another window comes to the front or a text field takes the focus. A press on the toolbar gives them back
+  (`tests/screenshots_keys_scene.mjs`).
+- **Files: ↓ seemed to stop working at the last visible row (the Files part of #484).** The selection went on, but the list didn't scroll
+  with it. The arrows, Home, End and typing a name now keep the item in sight in the list, icon and column views, with a key held
+  down and in folders of any size too. The rest of #484, ↓ in web browsers, isn't part of this.
+  - A held arrow also no longer blocks a slow computer. Files drew the whole list for each repeat of the key; where that takes longer than
+    the repeat (33 ms), nothing was drawn while the key was down, and after 10 s LordOS stopped Files' work and drew the desktop again. The
+    repeats are now counted and applied once a frame: 100 waiting repeats held the screen for 5.9 s, now for 6 ms. If another key comes before
+    they are drawn they are dropped, so Delete takes what you see selected.
+  - For styles that draw Files' items themselves: the view model's `follow` says where the keys went (`docs/THEMES-GUIDE.md`).
+  - The Luna style, which draws Files itself, has the ↻ Refresh button too, and keeps the item in sight.
+- **No gap between a Linux app's window frame and its content (GitHub #691; all themes, displays composed by the GPU).** At 125, 150 or
+  175 %, and at any scale when a window wasn't on whole pixels, a line one pixel wide could open between the frame and the app, on any
+  side, with the window behind showing through it. It came and went as the window moved, and stayed if it was let go there. LordOS
+  leaves a hole in its own picture for the app and the GPU draws the app under it: the hole was rounded outwards and the app was
+  not, so the hole's last row or column could be left empty. Both now take the same whole pixels, also while the window is dragged and
+  with several displays, and so does a machine's picture drawn by the GPU. Screenshots and recordings never had the line, as they
+  are made another way. Apps also look sharper at fractional scales, as their pixels no longer fall between the display's: in a
+  pattern of one-pixel dots, 60 to 69 % of the contrast stays at 125 to 250 %, where a quarter did. `build/winhole-test` composes these
+  windows on the GPU, offscreen, at every display scale.
+- **A copied folder leaves out what LordOS keeps to itself.** The Passwords vault was already left out. The list of what an AI agent did,
+  the words that the Japanese input method remembers and the graphical session's key are left out too now, and the message that some files
+  were left out covers all of them. The copy's size no longer counts them.
+- **The microphone, camera and screen indicator shows more of what is in use.** A program that opens the sound card directly is shown too, and so is
+  LordOS itself while Settings' sound level meter or the sound wave widget listens to a microphone. What it can't name is shown as an unknown program.
+- **"No microphone", "no camera" and "no screen" for Linux apps are applied more strictly**, also to a recording that was already running, which stops
+  about a second after the restriction. The app goes on playing sound (`build/pwguard-test`, `tests/fwlinux/mic.sh`).
+- **A Raspberry Pi (arm64) no longer has an update it can never install (#674).** Releases 0.8.10.2, 0.8.10.3 and 0.8.10.4 came out
+  for PCs only, but their `lordos-themes`, one package for every computer, was listed for arm64 too, and each needs the LordOS
+  of its own version. A Pi on 0.8.10.1 saw it as an update for ever; on one with 0.8.10 or 0.8.9.6.3 the Store couldn't
+  update LordOS, and `apt full-upgrade` in a terminal updated it by removing `lordos-themes` (`apt install lordos-themes` brings it back
+  once the repository is corrected).
+  - The repository's build leaves such a package out of an architecture's index until the version it needs is published for it,
+    and says so; building and publishing stop if an index lists a package that can't be installed (`tools/release/apt-index.py`).
+    This changes the repository when it is next published, with no update needed on the Pi.
+  - The Store, Settings and the update notice don't count or offer an update that can't be installed yet.
+    The Store says which ones wait, and why.
+- **✨ AI Writing answers in the language of your text (#677).** An English text could come back in Spanish, most of all with "Make it more
+  formal". The model now gets the text's language by name and examples only in that language. On Qwen3 1.7B, 20 texts in six
+  languages by seven actions: answers in another language went from 36 of 140 to none. When the text's language
+  can be told and an answer still comes in another, it isn't shown and Alma says so. `alma` in a terminal and Mail use the same.
+- **"Talk to Alma" can't be pressed until it does something (#677).** With all of Alma's pieces installed it looked ready and did nothing.
+- **The Ear says "Coming soon" while its Whisper models aren't published (#677)**, instead of an Install that failed. The site said dictation
+  could be used: it can't until the models are published, and it now says so.
+- **Japanese: a large dictionary of your own no longer loses words** (#646). LordOS read only the first 262,144 entries of
+  `~/.local/share/lordos/ime/SKK-JISYO.L` and dropped the rest without saying so. The dictionaries SKK recommends, merged,
+  have 302,364: 横浜, 和歌山市 and 稚内 were among the ones lost. All of the file is read now, up to 64 MB. The same for a
+  Pinyin dictionary of over 131,072 entries. Settings → Keyboard now says when a dictionary isn't used (too large, not
+  readable, another format) or when some of its words can't be found (entries out of order or repeated). If yours can't be
+  used, the computer's is, instead of none. The dictionary LordOS installs was always read whole.
+- **A text field that turns into a password one while it has the focus leaves the input method at once**, not the next time it is used.
+- **A machine whose `lord-vm` ended abruptly could stay "running" in the list and in the Dock.** lord-server is told once
+  that the process ended, and looked at that moment whether it was still there by its name alone: a process that ended but
+  that its parent had not collected yet (a zombie, more likely on a busy computer) still has its name, so the machine was
+  taken for active until its next change. Its state is read now too. `vm-list-cache` failed now and then for this ("no state
+  event for the lord-vm's end"); it now ends that process with a parent that never collects it, and fails without the fix.
+- **Opening a window no longer draws the whole desktop again twice.** About three quarters of a second after any window opens, LordOS
+  notes its place and the session's list in the settings, and every bar item, the menu bar and the theme's root rendered again for each
+  of those, though none of them shows either: 6 to 18 ms each on a fast computer, just as the new window starts drawing. With other
+  programs using the processor, that made one of the window's frames late, by 44 ms where it was measured. `useSettings` and
+  `useTrackedSettings` no longer render for those two settings, and the Dock and the bar items use them. Tests:
+  `settings_quiet_scene.mjs` (new).
+- **Local AI: the engine's process number was written without its lock** when the engine was stopped, or died while starting, and
+  read at the same moment by the state that Settings shows (found with ThreadSanitizer).
+- **Monitor takes a fraction of the processor.** With 20 threads and Monitor on its CPU tab, `lord-server` drew the whole tab again four times a second.
+  - **A number is drawn again only when it changes, and a chart adds the new sample to the picture it has**, instead of being
+    drawn from nothing. A refresh of the CPU tab takes 7 ms of the main thread instead of 23 (measured headless on a 10-core PC; maximized, 11 instead of 43). The look is the same, pixel by pixel, in the five styles and in Arabic; only a moving curve may be up to a pixel away.
+  - **Processes, Memory and Network** draw again only the cells, rows and sections that changed. The row of a process that ended is used for the next one.
+  - **Out of sight** (minimized, on another desktop or covered) Network is still too, as the charts already were. Its history of the last minute goes on.
+  - **A process's proportional memory** is read less often when reading it is slow (a build's 2 GB interpreters took 18 ms each, every second), at most every 10 s;
+    in between it follows the resident memory.
+- **Sentinela no longer stops the desktop for a moment every ten seconds.** With a few hundred processes its rules often took more than 50 ms of the main thread. The rules are the same.
+- **Signing out while a picture is saved over itself no longer leaves it without its name.** Screenshots' Save and Files' Rotate sent the original
+  to the Trash and then, apart, gave its name to the new picture. It is one step now, and if it fails the original is where it was.
+- **Passwords: some thirty reasons that showed as "Error: too-many" and the like have their text**, in the 36 languages: no room for another way to
+  unlock, a way that is no longer there, a password or a key file missing, a file too large,
+  a security key that doesn't answer. One of them, a key that
+  can't be used for encryption, had its text and never showed it. `tools/native-err-check.mjs`, part of the language check, now fails on a reason without one.
+- **What was looked at inside an archive stayed in the home folder for good.** Files takes a file out of an archive to show or open it, into
+  `~/.cache/lordos/archives`, and nothing deleted it. That folder is now emptied when a session starts, with what older versions left in it.
+- **Backups: files with holes no longer take their full size.** Safes, virtual machines' raw disks, databases and other sparse files were
+  copied, and restored, with their holes filled: 2 GB that held 50 MB became 2 GB each time they changed. Now 50 MB, both ways. An encrypted
+  destination still stores the full size (its format has no holes), but what is restored from it has them again.
+- **Backups: only the blocks that changed, on Btrfs and XFS.** On a backup disk with one of those, not encrypted, a changed file of 1 MiB or more shares
+  what didn't change with the previous backup: 10 MB changed inside a safe take 10 MB, not all of it. What is stored is a plain file as before,
+  and existing backups aren't touched. On ext4 a changed file is still stored whole; `docs/BACKUP-CHANGES.md` has a proposal, with numbers.
+- **Backups: a full disk no longer makes a file with holes delete more old backups than it needs**, and after a power cut in the middle of a restore no
+  large file has its name without all its data.
+- **Files → Network: an account whose user name is an e-mail address signs in to a shared folder.** Listing the folders took the
+  address and mounting one refused it. The remote user name may have "@" and "+" now; the domain, and everything else on the
+  root side, keeps its strict set. Not tried against the real server it was reported on. By ffabiomc (#390, #397; `build/lan-test`).
+- **Japanese input: katakana comes before hiragana for a reading the dictionary doesn't have, or one with a long-vowel
+  mark**, which is most likely a loanword. By yokotato (#537, #586).
+- **An app just installed always shows in the launcher.** The list of apps was read again only when its folder's time had
+  changed, and that time advances in steps of up to 10 ms: an entry written as the list was being read stayed out of the
+  launcher, the search and the Store until something else changed there ("android.noLauncherEntry" when opening an Android
+  app just installed). A list read less than 50 ms after a change is no longer kept (`server/src/apps.c`; test in
+  `build/apps-actions-test`). `lordos-bridge-android` 0.0.4 avoids it on 0.8.10.3 and 0.8.10.4.
+- **Logs: a line written while a helper writes too stays whole and in its own file.** lord-server sent each line to its log
+  as its first letter and then the rest, and a helper process writing between the two (they share the log's pipe) made
+  two wrong lines: "jsandbox-helper..." and, in `compositor.log` instead of `shell.log`, "s: theme ... loaded". Nothing
+  else was affected. Lines now go out in one write (`server/src/lordlog.c`), and so does the helpers' line about their
+  sandbox (`server/src/sec/sandbox.c`), which was cut at 128 bytes. Test: `build/lordlog-test` with a helper writing
+  beside the shell; without the change about 250 of 700 lines went to the wrong file.
+- **Monitor → GPU said that NVIDIA's driver isn't loaded when it is** (#688, an RTX 3060 on Debian's 550.163.01). It repeated the
+  answer of NVIDIA's monitoring library, although the same report showed the module loaded and driving the card. Now it says that
+  the driver is loaded but its monitoring couldn't reach it, in all 36 languages, and the copied report asks for
+  `ls -l /dev/nvidia*`. **The card's numbers still don't come:** the likely cause (the driver's device files not made yet, which
+  LordOS's sandboxed reader can't have made) and what was measured are in docs/MONITOR.md, "NVIDIA". The paper no longer says that the
+  reader never ran on NVIDIA hardware: two people ran it and got no numbers (#273, #688). Test: `server/tests/nv_report_test.mjs`.
+- **Lord Flow: the magnifier of the menu bar is as big as the icons beside it (#589).** It was a letter of the font, about a third
+  smaller than the Wi-Fi, battery and Quick Settings icons, which are drawn. It is drawn now too, in their size and stroke, at
+  every scale. Cube's bar had the same letter and has the same icon now.
+- **The session's log says when the main thread stays busy, and with what:** one line at most every five minutes when it takes over 40 % of a core for ten seconds
+  (docs/MAIN-THREAD.md, "Busy for long"). Many short repaints left no trace before.
+- **Help said that backups can't be encrypted, and named their folder wrongly.** They can (Settings → Encryption), and it is `LordOS-Backups`.
+- **Turkish: clearer texts for the browsers' tabs in the title bar.** By Alphan Özcan (#393).
+
+### Android packages published after 0.8.10.4-beta, apart from this version
+
+- **Android apps can be turned on, as a beta, on 64-bit PCs (x86-64) with LordOS 0.8.10.3 or later.** Their two packages are
+  in LordOS's signed APT repository: `lordos-android-image` 17.0+b26 (LordOS's own Android 17, based on LineageOS 24.0, build
+  26, the first signed release build) and `lordos-bridge-android` 0.0.4 (its launcher, made in LordBridge, a separate project). They
+  came out between 0.8.10.4-beta and this version, with no new LordOS; what its notes and 0.8.10.3-beta's say about Android
+  not being available was true until these packages came out.
+  - *Turning them on:* update to 0.8.10.3 or later (Store → Updates), then Settings → Android → "Turn on Android apps". It
+    needs an administrator, downloads about 0.6 GB and takes about 2.6 GB on the disk; the switch shows the exact sizes. The
+    switch and the Store's Android apps appear by themselves after LordOS's next check for updates, once a day; if Settings
+    still says "Soon", press Check for updates in Store → Updates. New images and launchers arrive there too. "Remove Android
+    Completely" takes it all away and leaves `~/Android`.
+  - *Its limits:* x86-64 PCs only, not arm64 nor the Raspberry Pi. Android draws with the processor (up to 0.8.10.4;
+    the graphics card is in development), so games and heavy 3D aren't for it. Apps built only for ARM don't install. The camera and the
+    location don't reach it. If an app crashes several times in a row, the window of another Android app can sometimes come
+    to the front.
+  - *What was tested:* virtual machines only. The project hasn't tried it on a real computer with a graphics card yet.
+- **README, the site and the paper say so:** the FAQ's two questions on Android, the Desktops and Private by design pages, the
+  licenses page, the paper (abstract, §5.1, §10.1, §10.2 and §10.3), `docs/PAPER-VALIDATION.md`, `docs/ROADMAP.md`,
+  `docs/LORDBRIDGE.md` and `docs/ANDROID-IMAGE-PACKAGE.md`.
+- **Fixed: Android had no network at all where Debian's AppArmor profiles are loaded.** That is a Debian 13 with LordOS added by
+  `install.sh`, and a LordOS installed from its ISO once `apt` has updated the kernel, which brings the `apparmor` package.
+  AppArmor stopped `pasta`, the program that gives Android its network, from opening a file where the launcher had put it. The
+  launcher now uses the place Debian's own profile allows; AppArmor's rules don't change. The update arrives in Store → Updates;
+  if Android is running, stop it and start it again.
+
+### Known issues and limitations
+
+- **No real security key was tried,** with safes nor with the `.kdbx` vault: only one made in software.
+- **Safes** weren't tried with a real sleep, on arm64 or with hundreds of gigabytes. The 40 power cuts were in virtual machines,
+  with earlier code; what a failing disk does was tried with imitated ones. On FAT32 and exFAT a safe takes its whole maximum from the start.
+- **Folder sharing** was tried with Linux clients on virtual machines: not with other systems, phones, televisions, a real
+  access point or arm64. There are no guests and no "Share" in Files' menu yet.
+- **The `.kdbx` vault** was tried with one other password manager's command-line tool: not with its window, other programs or apps for phones.
+- **A move to a network share or a Cloud account** doesn't wait for the other side. Copies and moves to a slow removable disk were tried on a virtual machine.
+- **Turning one display off** wasn't tried with real monitors; **Mail's Delete Mail…** only with test servers; **the keyboard of #640** isn't ours; **the
+  microphone's fix** wasn't tried on the tablets of #403.
+- **NVIDIA cards with NVIDIA's own driver can still show no numbers in Monitor** (#688). Only the message is right now.
+- **Notes:** while a note is open, a change that another program makes to its file can be written over. Close the note before changing it elsewhere.
+- **Dictation can't be used yet:** its models aren't published (#677). "Talk to Alma" isn't built either.
+- **Android on the graphics card is still in development, but its code is in this version and Android uses it** where it finds an AMD or Intel card.
+  It was tried on one AMD card. If Android doesn't look right, choose the processor in Settings → Android → Graphics (docs/ANDROID-GPU.md).
+- **arm64 and the Raspberry Pi 5 stay at 0.8.10.1-beta**, without these fixes: the two holes in signing in and the lost Mail keys
+  are still there.
+
+### Documentation
+
+- **The site and the paper describe this version** (en, es, pt; the paper's edition of 2026-12-28, "0.8.10.5 Beta"): safes and copies in
+  Files' page and the FAQ, the vault as a `.kdbx` file, folder sharing, and what was not tried of each. `docs/PAPER-VALIDATION.md`
+  has a row for each claim.
+- **Why Chromium and Brave froze with the remote desktop on** (#398, fixed in 0.8.10.3), now reproduced on 0.8.10.1: Settings → Sharing
+  left open was enough, because its relay password field moves the session to the CPU while someone watches (docs/REMOTE.md,
+  docs/GPU.md).
+- **Two old sentences of the site are corrected:** unsaved work has come back after a change of style since 0.8.10.2, and Flathub's apps have
+  been supported since 0.8.9.4.
+- **Passwords in the browsers: the design, and an extension of our own against a stand-in (`docs/PASSWORDS-BROWSER.md`,
+  `assets/browser/passwords/`). In development: not approved, not in the package, connected to nothing.** The design compares
+  answering the published protocol of an existing open-source extension with an extension of LordOS's, and proposes one program for both; it
+  lists how each browser can get the extension on Linux, what the stores ask for and the approvals it needs. The
+  extension (Manifest V3, one source for Chromium and Firefox, no library, no network, en/es/pt) finds sign-in fields,
+  shows the menu, fills one login after a click (in Firefox confirmed in the toolbar's popup), offers to save and update, suggests passwords and writes 2FA codes, talking
+  only to a stand-in with invented logins. Tests: `pwext_match_test`, `pwext_detect_test`, `pwext_background_test` and `pwext_approval_test` in
+  `make test`, and `tests/pwext/browser.mjs` in a real Chromium and Firefox on a test VM.
+- **Designs and a study for Android, nothing of them in the package:** running apps built only for ARM on a PC, LordOS Bridge's roadmap, and
+  game controllers for Android games (`docs/README.md` lists them).
+- `docs/VIDEO.md`: Debian's Firefox ESR does take an unsigned extension from its system folder; what refused ours was the
+  policy.
+- **Hardware catalog: nine community reports (#317, #400, #406, #559, #566, #607, #616, #658, #694; `docs/HARDWARE-REPORT.md`, updated
+  2026-12-28).** Four report files join `web/content/hardware/reports` byte for byte (`index.json`):
+  - **#658, TUXEDO InfinityBook Pro AMD Gen10** (0.8.10.4-beta): Ryzen AI 9 HX 370, Radeon 890M (Strix, `1002:150e`) composing on the
+    GPU, a 2880×1800 panel at 200 %; everything present works, toolkits at 100 %.
+  - **#559, FUTOPIA NU14U8** (0.8.10.1-beta; its graphics card report is #560): Ryzen 5 5500U, Lucienne (`1002:164c`) composing on the
+    GPU; everything present works. Toolkits 95.5 %: window size and fullscreen checks failed under Xwayland. With #658, the first AMD
+    integrated graphics in the catalog.
+  - **#406, ASUS ZenBook UX434FAC** (0.8.10.1-beta, installed on a USB drive): i5-10210U, Comet Lake UHD (`8086:9b41`), the first
+    ScreenPad. Composed on the CPU because a display was rotated (GPU *limits*). Open: Chromium with the ScreenPad rotated, and
+    turning the ScreenPad off.
+  - **#694, a 13-inch laptop of 2011** (0.8.10.4-beta): Core i5-2557M, HD Graphics 3000 (`8086:0116`) composing on the GPU, a 1440×900 panel,
+    Broadcom BCM43224 Wi-Fi; everything present works, suspend unchecked.
+  Without a report file: **#616**, a Radeon HD 4200 (RS880) on `radeon`, composed on the GPU and smooth; **#566**, a third Gemini Lake
+  UHD 600, whose text is less clear at 75 and 80 %; **#317**, a hybrid laptop's RTX 3060 Mobile with no driver bound; and **#400**, a
+  hybrid laptop with an AMD Radeon R5 (followed in #652). **#607** is #366's virtual machine again and its report file didn't come, so only its
+  row says so. `assets/hwreport/snapshot.json` is rebuilt (26 reports, 159 device entries) and
+  `tests/hwreport_test.mjs` expects it. Counts: 48 physical machines, 5 virtual machines, 48 people; 28 Intel, 8 AMD and 7 NVIDIA GPUs;
+  27 Intel and 6 AMD CPUs; 23 laptops and 7 desktops. The paper (en, es, pt, `docs/PAPER.md`), own-desktop, the FAQ and `docs/GPU.md` follow.
 - **The site's access logs, prepared to be kept for less time (#639).** Nothing has changed in the logs yet: the maintainer chooses
   the days and runs the tool.
   - `tools/web/totals.mjs` first saves totals per day, week and month without IP addresses (visits, visitors, countries, systems,
@@ -626,7 +690,47 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     longer lowers the retention of logs that exist.
   - The pages "Privacy" and "Cookies and statistics" (en, es, pt) say so, and that the number of different visitors in a year is lost:
     it can't be worked out from totals. They also said that no statistics are published, while the languages page shows the visitors
-    per country: now they say so. They must not be published before the retention is changed.
+    per country: now they say so.
+
+### Internal
+
+- **The desktop downloads of the LordOS Imager can be built from the repository again.** Its window lacked six names the Imager's
+  screens had come to use since 26 November 2026 (password fields, the app's name, a theme's header), so its build stopped; no published
+  download was affected. A test in `make test` now builds that window and fails when a name or a text is missing. It
+  also speaks Español (España), which it offered but showed in English, and the languages fit in its options.
+- **Raspberry Pi image build: the archive key is checked whole.** `tools/rpi/build-img.sh` uses the copy of Raspberry Pi's key in the
+  repository instead of downloading it, and it and `tools/release/apt-repo.sh` stop unless that file holds exactly that one key
+  (`tools/release/pgp-one-key.sh`). `RPI_KEY_URL` and `RPI_KEY_NOCHECK` are gone; `RPI_KEY_FILE` with `RPI_KEY_FPR` uses another key.
+  Nothing changes in an installed system. Reported in #634 (`tests/pgp_one_key_test.sh`).
+- **Tests: `vmdisplay-fuzz` and `vm-list-cache` no longer fail because the computer is busy, and still fail when what they
+  measure is slow.** A `vmdisplay-fuzz` run with a call past QEMU's 1000 ms is made again, the same calls from the same seed,
+  in a quiet moment, up to five times; `vm-list-cache` times 200 more cached lists, up to ten times, a second apart. Slow
+  every time is a failure: checked with a deliberate delay of 1.2 s in one `UpdateMap` of 20 and of 2 ms in `lord.vm.list()`.
+- **Tests: `wltiming` tells a late frame of lord-server's from a computer with no processor to spare, and proves it.** It counts, from the
+  kernel, the time lord-server was ready to run and wasn't let; its own work and its waits still count. A new part blocks
+  `lord-server-test` for 50 ms at each frame's time, asleep and then busy, and every one of those frames must be found late. vkcube's
+  stalls are told apart the same way, from vkcube's own slow frames too.
+- **Tests: `fsub` waits for the desktop instead of being skipped.** With little processor to spare the theme took longer to come up than
+  the first question waited, and the suite said it needed files that were there (45 of 143 logged runs were
+  skipped; how many of them for this reason isn't known). No answer in a minute is now a failure.
+- **Tests: three more that looked before what they check was there.** `mail-compose-scene` waits for the answers Mail has pending instead of a fixed 30 ms (so do the other Mail scenes), and
+  `guest-fuzz` runs on, up to five times as long, until the helper has come to every side.
+  `files-splitscroll-scene` waits up to 5 s for a list to reach its spot (on a busy computer about one run in three looked too soon).
+  A failed suite's own FAIL lines are printed even when they aren't among its last 30.
+- **Tests: five more that a busy computer made fail, each for a reason of its own.** `apps-term-test` ended in a segmentation
+  fault: it kept an entry of the launcher's list after asking for the list again, which frees the old one when the folder
+  changed less than 50 ms ago; it keeps copies now and runs under AddressSanitizer. `llm-engine-test` asked things of a
+  restarted engine that had already been stopped for idling 1.5 s, and gave the blocklist 5 s for work that reads the disk; it
+  waits for what must happen, not for how fast. `vkdbx-test` could stop for two minutes at a time in a child forked while
+  another thread held a lock of AddressSanitizer's; it forks when the other threads sleep. `idle-rerender` compared a
+  quiet phase in which the desktop was still starting; one that draws too much is counted again, up to five times. `safe-moments-test`
+  asked for a safe's choices before the thread that reads them had a CPU (56 of its 1848 cases fail when that takes 30 ms; now none).
+- **Release images for the Raspberry Pi 5 need LordOS's kernel (#636).** The build stops when it is missing or lacks Landlock, BPF, the BPF LSM or
+  BTF. It only warned before. The Raspberry Pi 4 keeps the warning.
+- **Fixed versions for what is downloaded to build LordOS (#635).** The voices have their SHA-256 and their revision in
+  `sdk/voicecatalog.js`, checked on download and again when the packages are made; before, the sums came from the same site as the
+  files. The Imager's build uses a fixed Debian image, `rustup`, Rust and `cargo-xwin`, and its GitHub workflow pins its
+  actions by commit; no published download has come from that workflow (docs/IMAGER.md).
 
 ## [0.8.10.4-beta] - 2026-12-24
 
@@ -25962,7 +26066,8 @@ we published. See [docs/SIGNING.md](docs/SIGNING.md).
 
 Never published; superseded by 0.8.0-beta.
 
-[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.4-beta...HEAD
+[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.5-beta...HEAD
+[0.8.10.5-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.4-beta...v0.8.10.5-beta
 [0.8.10.4-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.3-beta...v0.8.10.4-beta
 [0.8.10.3-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.2-beta...v0.8.10.3-beta
 [0.8.10.2-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.1-beta...v0.8.10.2-beta

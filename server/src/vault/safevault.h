@@ -9,6 +9,12 @@
  *   safe-recovery  [file]            a proof
  * proof: password | key | recovery, with proofPassword, proofPin or proofRecovery: a way that stays is opened first, which is
  * also where the volume key comes from. rid: the caller's name for the request in the events below.
+ * A disk that fails in the middle of one of these three. "left" in an answer that isn't an error: "data" (remove, recovery) what was
+ * taken away no longer opens the file, its old area isn't cleared; "old" (recovery) the new key opens it, and the old one may still;
+ * "unsure" (recovery) the new key may open it or not, and the old one does. The error "unsure" (add, remove): whether it was made
+ * can't be known. Any other error: nothing changed. A recovery key that may be in the file is always in the answer.
+ * "one": true (create, open, add, remove, recovery): it is done, and the disk took only one of the header's two copies. Never said by info: a
+ * copy that a cut left behind is written again the next time the safe opens.
  *
  * The file is a descriptor, never a path ("where" is only the text an item of Passwords shows). The volume key is written to
  * the key pipe, whose other end only the root helper reads, and is in no answer. Each request runs on a thread of its own,

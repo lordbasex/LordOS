@@ -293,6 +293,7 @@
   "updates.hwdata.name": "Test edilmiş donanım listesi",
   "updates.hwdata.summary": "LordOS ile test edilmiş donanımın güncel listesi ({date})",
   "updates.none": "Her şey güncel.",
+  "updates.held": "Sonraki bir güncellemeyi bekliyor: {names}. {reason}.",
   "updates.title": "Güncellemeler",
   "upgrade": "Güncelle",
   "version": "Sürüm {version}",

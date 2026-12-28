@@ -1,7 +1,7 @@
 # Encrypted disks and safes (design)
 
-**Status: part A (safes) goes first, decided by the maintainer on 2026-12-23, and is in development: it is
-written, and section 17 says how, with what was tried. Parts B and C are a proposal. No release has any of it.** Where this file and `AGENTS.md` differ, `AGENTS.md` wins; none of the exceptions of
+**Status: part A (safes) goes first, decided by the maintainer on 2026-12-23, and is in
+LordOS since 0.8.10.5: section 17 says how it is built, with what was tried. Parts B and C are a proposal, in no release.** Where this file and `AGENTS.md` differ, `AGENTS.md` wins; none of the exceptions of
 section 12 exists until it is approved and recorded there. Stage 0 was run on 2026-12-23: section 16 has the numbers.
 
 Three things, in this order, on one engine:
@@ -121,7 +121,7 @@ A safe says what it takes and its maximum apart, never its maximum as if it were
 - It is measured without holding the desktop, every 10 s while the safe is open. A disk that doesn't answer leaves the last number.
 - Passwords runs isolated: with each row it gets three numbers (used, maximum, free) and nothing else from inside.
 
-### 4.5 The screens, as written (in development, shown by no release)
+### 4.5 The screens, as written (since 0.8.10.5)
 
 They need `lord.safe` (section 17), which a session has when its lord-server has `lord-vault` and its root helper. Without it
 none of it shows.
@@ -222,7 +222,7 @@ Part C uses Debian's `cryptsetup` at start, because that is what Debian's boot k
 - The file must be a regular file of the user, on a local disk: not on a network share, a cloud mount or inside another
   safe.
 - At most 8 open safes per user.
-- Folder sharing over the network (in development, [FOLDER-SHARING.md](FOLDER-SHARING.md) section 7) never shares an open
+- Folder sharing over the network ([FOLDER-SHARING.md](FOLDER-SHARING.md) section 7) never shares an open
   safe, never keeps one from closing, and leaves out every `*.safe` file of a shared folder.
 
 ### 6.3 A risk that stays
@@ -232,11 +232,81 @@ stick has the same risk today: any signed-in user can mount one. `e2fsck` first,
 smaller, not zero. The owner can also write to the file while it is open; Files doesn't move, rename or
 trash an open safe's file, nor copy it (`fsops_set_in_use`), but nothing stops another program from writing to it.
 
+### 6.3b A disk that fails while the ways to open change (since 0.8.10.5)
+
+Adding a way, removing one and replacing the recovery key write the slot, then the two copies of the header, then zeros where a slot
+was. Any of those writes can fail, and so can the wait for the disk (`fsync`). After an `fsync` that fails, Linux can go on showing the
+new bytes while the disk has the old ones, and the next `fsync` says that all is well. So nothing is taken as done because it reads
+back, and what failed is written again, not only waited for again.
+
+**The rule `luks2.c` keeps:** while one of the two header copies is being written, the other one is good and on the disk. What a power cut
+leaves of the sectors that were being written isn't known: the old bytes, the new ones, or a sector that can't be read. So a copy that may be the
+only good one is never written, not even with the bytes it already has.
+
+What is read may be only in the computer's memory: if `lord-vault` ended between a write and its `fsync`, or an `fsync` failed, the copy that
+reads best may never have reached the disk, and the other one may be the only good one there. So before any change (`begin()`), also when the two
+look equal, the disk itself is asked what it has in both places, after an `fsync`, with a read that goes past the computer's memory (`O_DIRECT`):
+
+1. If both have the header, nothing is written.
+2. A place that has something else is written, and waited for, only if the other place has a good header on the disk, or if this one is known to
+   have none: nothing can be lost with it.
+3. If neither can be said, because the disk doesn't give what it has, the answer is an error and nothing was written.
+
+The descriptor is shared with `lord-server`, so its flags are put back as soon as that read ends. The sandbox didn't change.
+
+**Where the disk can't be asked** (a file system without `O_DIRECT`), the copy that was read is written again with its own bytes and
+waited for, and then the other one. A copy that was only in memory is then covered, and a cut that leaves old or new sectors. One case isn't: the other
+copy is already bad, the power goes during that write, and the disk leaves a sector that is neither. Trusting the `fsync` instead would lose
+the header after any earlier `fsync` that failed, with no such coincidence.
+
+Then the change: the first copy is written while the second one is known to be on the disk, and the second one only after the first one's
+`fsync` went well. A header copy that fails is written once more. If the first copy still can't be written, the old one is put back in its
+place. **Once the first copy is on the disk the change is made**, with the second copy or without it. A new recovery key is always added
+before the old one is removed.
+
+Opening a safe writes to its header only when the two copies differ, with the same steps. If that fails the safe opens all the same.
+When only one of the two copies could be written, in a change or in opening (`one: true`), a notice that stays says that the disk is
+failing and to copy the files out of the safe. After it, the copy that failed may read well until the computer restarts, so another
+opening may say nothing.
+
+| What the disk did | What opens the safe | What the person reads |
+|---|---|---|
+| It took the change | as asked | nothing more |
+| It didn't take it, and the first header is the old one | the ways there were | nothing was changed |
+| A way was removed, and its old area isn't cleared (`left: data`) | that way no longer | that, and that its old data couldn't be cleared. The next way that is removed clears it too |
+| The new recovery key is in, and the old one couldn't be removed (`left: old`) | the new one, and perhaps the old one | the new key, and that the old one may still open it |
+| Neither the new header nor the old one could be written (`unsure`) | every way that is no part of the change; the one that is, perhaps | that it isn't known, and to look at the list again after restarting. For a recovery key: the new key is shown, and both are to be kept, as the old one does open it |
+| No answer from `lord-vault`: it ended, or ten minutes went by | the same | that it isn't known. A new recovery key can't be shown then: the old one may have gone, so another is to be made |
+
+A word that nobody knows in `left` is taken for `unsure`, in `safe.c` and again in `sdk/safemodel.js` (`leftOf`): it never becomes a change
+that went well. After any error the sheet reads the ways in the file again.
+
+**A new recovery key isn't lost with its window.** If the sheet or the window closes while the key is being made, or before a part of it
+was typed back, the desktop shows it (`oweRecovery`, `SafePrompt`), after what it is asking at that moment. A change of the desktop's style,
+or a style that fails, ends that JavaScript with whatever is on screen: `lord-server` keeps the key, in locked memory only, until the person
+has noted it (`cancel` of that same request; an AI agent's never counts as that), and tells it to the desktop that starts then. When another new key takes its
+place and the old one is known to be gone, the earlier one is wiped and no longer shown. An answer that doesn't bring what it must, the
+ways there are or the new key, is taken as not known.
+
+**Signing out in the middle of a change.** `lord-server` waits up to five seconds for it to finish before it stops `lord-vault`. That only
+makes it rarer: the rule above holds also if `lord-vault` is ended at any point.
+
+**A new recovery key that nobody wrote down is told at the next start.** The key itself is never on the disk. Before the change starts,
+`lord-server` marks the safe in `safes.json` (`unnoted`: where the file is, by the safe's id; nothing secret) and waits for the mark to be on the disk. It goes when
+the person has noted the new key, or when nothing was changed. If the session ended first, or `lord-server` did, each start says that the
+recovery key wasn't confirmed as written down, and to make another one; a safe whose file isn't there at that moment, or where another one is now, is told when it opens.
+
+**What stays.** If the power goes, or the session ends, after the old recovery key was removed and before the new one was noted, the
+person has neither: signing out with a key on screen still loses it, and the next start says so. A password or a security key still opens the safe, because the last one can't be removed, and with it another
+recovery key can be made. The rule can't hold on a disk that says that something is written when it isn't, or on one that loses what it already
+had. If another program changes the same file at the same moment, one of the two changes may be lost.
+
 ### 6.4 The format library
 
-`server/src/vault/luks2.{c,h}` (in development; only `lord-vault` links it) is the reader and writer of 6.1. It works on a
+`server/src/vault/luks2.{c,h}` (since 0.8.10.5; only `lord-vault` links it) is the reader and writer of 6.1. It works on a
 descriptor or on callbacks, and never on a path. Tests: `build/luks2-test` (vectors, damaged and unsupported headers, a
-cut at every write), `tests/luks2_cryptsetup.sh` (both ways against `cryptsetup`), `build/luks2-sandbox-test` (under
+cut at every write; the process ended or the disk failing at each step and then a cut at each step of what comes next, with the blocks
+reaching the disk in any order, over one model of a disk and of the memory in front of it), `tests/luks2_cryptsetup.sh` (both ways against `cryptsetup`), `build/luks2-sandbox-test` (under
 `lord-vault`'s sandbox: no new system call) and `build/luks2-fuzz`.
 
 Tried by hand on 2026-12-23 in a Debian 13 VM (cryptsetup 2.7.5, systemd 257): a file of ours, with 512 and with 4096-byte
@@ -711,7 +781,7 @@ A real security key; NVMe, mechanical and USB disks; a computer without AES inst
 isn't ext4; real sleep on real hardware; memory limits of `lord-vault` for Argon2id at 1 GiB; and a safe made with one user id
 opened by a person with another (ext4 keeps the numbers, so on another Linux the files may belong to someone else).
 
-## 17. As built (in development)
+## 17. As built (since 0.8.10.5)
 
 ### 17.1 The pieces
 
@@ -849,10 +919,11 @@ agent's input at every level, by name (`hands_native_guard`) and again in the na
 | Test | What |
 |---|---|
 | `build/safe-admin-test` | the root actions over a pretend kernel: the order, every call failing, killed at every step, the certain close, the keeper and its death, refusals |
-| `build/safe-srv-test` | lord-server's side: hostile answers; the lock, sleep and sign-out in the middle of a request; the disk below filling |
+| `build/safe-srv-test` | lord-server's side: hostile answers; the lock, sleep and sign-out in the middle of a request, or of a change; a recovery key told again until it is noted, or, if the session or the process ended first, a notice at each start until another one is; the disk below filling |
 | `build/safe-moments-test` | the whole table: opening, making, ⏏ or one an earlier session left open; at each of its steps; done, an error, an error with the safe open, or in use; and a lock, a sleep, both, Cancel, ⏏, a time without use, a sign-out or lord-server killed. 1,848 cases |
 | `build/safesup-test` | when `lord-sessiond` closes, with a clock and sessions of its own |
 | `build/safe-vault-e2e` | the real `lord-vault`, in its sandbox, with the software security key |
+| `build/failing/safe-vault-fail` | the same process on a disk that fails (6.3b): a build for the tests, whose writes and `fsync` fail where they are told, and whose reads past the memory give what that disk has. Each one fails, alone, in a row and all from there on, in adding, removing and replacing; then only what the disk has is opened with what the person was told; and opening with one bad copy. The disk that fails is the tests' own: no real one has been tried |
 | `build/safe-list-test`, `build/brokersafe-test`, `tests/safe_native_test.mjs` | what is open and what is hidden in logs; Passwords' calls; the contract of `sdk/safenative.js` |
 | `tests/safe_e2e.sh` | all of it with a real kernel. As root, **only in a throwaway virtual machine**: `make -C server build/safe-e2e` first |
 | `build/backup-safes-test` | Backups: holes; a safe open before, opened during and at the very end of its copy; restoring over an open one; killed at every step |

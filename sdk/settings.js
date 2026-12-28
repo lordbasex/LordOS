@@ -64,6 +64,7 @@ const DEFAULTS = {
   logs: null,                 // 0.8.9.1 (#199), Logs: { collapsed } the sidebar groups folded (sdk/logfile.js toggleGroup); new key, no migration
   mailView: null,             // Mail roadmap stage 1: Mail's view choices when it runs in the theme's process (a test scene; apps/mail/prefs.js);
                               // isolated, Mail keeps them in its own data folder instead; new key, no migration
+  recorder: null,             // 0.8.10.5, Voice Recorder: { mic, micName, format } its microphone ('' the system's) and export format (apps/recorder/micmodel.js); new key, no migration
   editor: null,               // 0.8.8.8 (#113), Text Editor: { recent } File → Open Recent (apps/editor/recent.js); new key, no migration
   machinesView: null,         // 0.8.8.7, Machines' library: { view, sort, show } (apps/machines/model.js libView)
   machinesSeen: null,         // after 0.8.9.5, what that library showed last: { count, shown } (model.js libSeen): its first frame's placeholders

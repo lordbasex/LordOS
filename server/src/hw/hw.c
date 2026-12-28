@@ -8,6 +8,7 @@
 #include "mpris.h"
 #include "gtkact.h"
 #include "notifyd.h"
+#include "../sec/alsacap.h"
 #include "../sec/pwguard.h"
 #include "../sec/memguard.h"
 #include "../media/mstudio.h"
@@ -113,6 +114,7 @@ void hw_start(const DisplayHost *h, int with_bus) {
     pwguard_on_use(hw_emit);                       /* the capture indicator: what Linux apps capture (sdk/capturestatus.jsx) */
     mstudio_on_use(hw_emit);                       /* the same, for the apps reading LordOS Studio's camera (media/mstudio.c) */
     camuse_start(hw_emit);                         /* and for what opens a camera itself: a web app's web process (camuse.h) */
+    if (with_bus && alsacap_start()) fprintf(stderr, "hw: no inotify (a program that opens the sound card itself isn't shown in the capture indicator)\n");
     if (with_bus && pwguard_start()) fprintf(stderr, "hw: PipeWire not reachable yet (the microphone and camera restrictions of Linux apps apply once it is)\n");
     if (with_bus && sysbus_start() == 0) {
         bt_start(hw_emit);
@@ -140,6 +142,7 @@ int hw_pollfds(struct pollfd *p, int max) {
     if (n < max && sysbus_fd() >= 0) p[n++] = (struct pollfd){ sysbus_fd(), (short)(POLLIN | (sysbus_wants_write() ? POLLOUT : 0)), 0 };
     if (n < max && fpspawn_fd() >= 0) p[n++] = (struct pollfd){ fpspawn_fd(), (short)(POLLIN | (fpspawn_wants_write() ? POLLOUT : 0)), 0 };
     if (n < max && camuse_fd() >= 0) p[n++] = (struct pollfd){ camuse_fd(), POLLIN, 0 };
+    if (n < max && alsacap_fd() >= 0) p[n++] = (struct pollfd){ alsacap_fd(), POLLIN, 0 };
     if (n < max && fplent_fd() >= 0) p[n++] = (struct pollfd){ fplent_fd(), POLLIN, 0 };
     if (n < max && resumewatch_fd() >= 0) p[n++] = (struct pollfd){ resumewatch_fd(), POLLIN, 0 };
     /* the security-critical fds first: pwguard enforces each app's microphone, camera and screen restrictions and the
@@ -171,6 +174,7 @@ void hw_dispatch(const struct pollfd *p, int n) {
         else if (p[i].fd == pwguard_fd()) pwguard_dispatch();
         else if (p[i].fd == fpspawn_fd()) fpspawn_dispatch();
         else if (p[i].fd == camuse_fd()) camuse_dispatch();
+        else if (p[i].fd == alsacap_fd()) alsacap_dispatch();
         else if (p[i].fd == fplent_fd()) fplent_dispatch();
         else if (p[i].fd == resumewatch_fd()) resumewatch_read();
     }

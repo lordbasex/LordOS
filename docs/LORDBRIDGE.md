@@ -39,8 +39,8 @@ Direction approved on 2026-12-06, replacing the 2026-11-22/24 decision that left
 - **Google Play** is installed only on the person's decision, from its publisher; LordOS never hosts or ships it.
 
 How to turn it on, its sizes and its limits: [ANDROID-IMAGE-PACKAGE.md](ANDROID-IMAGE-PACKAGE.md), "Status". Every check so
-far was on virtual machines without a graphics card: nothing has been tried on real hardware yet, and
-Android draws with the processor (LordOS passes it no graphics card). The stages, hook tables and estimates are in
+far was on virtual machines without a graphics card: on real hardware only the graphics
+card was tried, once, on an AMD Radeon RX 580 (in development, [ANDROID-GPU.md](ANDROID-GPU.md)). The stages, hook tables and estimates are in
 LordBridge's `docs/PHASES.md`; what is left on LordOS's side is the row "Android apps" in `docs/ROADMAP.md`.
 
 ## What LordOS already gives it

@@ -18,5 +18,21 @@
   "exported": "“{name}” bewaard",
   "exportError": "Kon niet exporteren",
   "renameError": "Kon de naam niet wijzigen (bestaat die naam al?)",
-  "emptyTitle": "Kies of maak een opname"
+  "emptyTitle": "Kies of maak een opname",
+  "set.title": "Spraakrecorder-instellingen",
+  "set.micHint": "Waarmee wordt opgenomen",
+  "set.filesHint": "Formaat en map",
+  "set.micText": "De systeemstandaard is de microfoon die is gekozen in Instellingen → Geluid.",
+  "set.source": "Opnemen met",
+  "set.missing": "‘{name}’ is niet verbonden. Tot die terug is, wordt de systeemstandaard gebruikt.",
+  "set.inUse": "Nu in gebruik",
+  "set.noMic": "Geen microfoon verbonden",
+  "set.next": "De gekozen microfoon wordt vanaf de volgende opname gebruikt.",
+  "set.format": "Exportformaat",
+  "set.where": "Waar opnamen worden bewaard",
+  "set.open": "Map openen",
+  "set.systemNone": "Systeemstandaard",
+  "set.system": "Systeemstandaard (nu: {name})",
+  "set.noise": "{name}. Verwijdert het geluid om je heen zodat alleen je stem te horen is.",
+  "using": "Microfoon: {name}"
 }

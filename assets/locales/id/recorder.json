@@ -18,5 +18,21 @@
   "exported": "“{name}” disimpan",
   "exportError": "Tidak dapat mengekspor",
   "renameError": "Tidak dapat mengganti nama (apakah nama itu sudah ada?)",
-  "emptyTitle": "Pilih atau buat rekaman"
+  "emptyTitle": "Pilih atau buat rekaman",
+  "set.title": "Pengaturan Perekam Suara",
+  "set.micHint": "Alat untuk merekam",
+  "set.filesHint": "Format dan folder",
+  "set.micText": "Bawaan sistem adalah mikrofon yang dipilih di Pengaturan → Suara.",
+  "set.source": "Rekam dengan",
+  "set.missing": "“{name}” tidak terhubung. Sampai terhubung lagi, bawaan sistem yang dipakai.",
+  "set.inUse": "Sedang dipakai",
+  "set.noMic": "Tidak ada mikrofon yang terhubung",
+  "set.next": "Mikrofon pilihan Anda dipakai mulai rekaman berikutnya.",
+  "set.format": "Format ekspor",
+  "set.where": "Tempat menyimpan rekaman",
+  "set.open": "Buka folder",
+  "set.systemNone": "Bawaan sistem",
+  "set.system": "Bawaan sistem (sekarang: {name})",
+  "set.noise": "{name}. Menghilangkan kebisingan di sekitar Anda sehingga hanya suara Anda yang terdengar.",
+  "using": "Mikrofon: {name}"
 }

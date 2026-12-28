@@ -82,6 +82,7 @@
 #include "urilist.h"
 #include "../droid/droidshare.h"
 #include "../droid/droid_admin.h"
+#include "../droid/droidlink.h"
 #include "tiutf8.h"
 #include "xdg-foreign-unstable-v2-protocol.h"
 #include "xdg-dialog-v1-protocol.h"
@@ -3042,12 +3043,19 @@ static int launch_was_for(const char *id, void *ctx) {
  * menus), or the serial it names is a click or key LordOS sent it a moment ago, or the person just launched it and
  * this copy took the launch over (launch_was_for); otherwise the token exists but only asks for attention. The grant
  * ends when the keyboard leaves that app (wl_set_focus) or after XACT_CLIENT_MS. */
+static int droid_client(struct wl_client *c);
+static void droid_link_ask(const ActReq *q, Surf *asker);
 static void tok_commit(struct wl_client *c, struct wl_resource *r) {
     ActReq *q = wl_resource_get_user_data(r);
     if (q->committed) { wl_resource_post_error(r, XDG_ACTIVATION_TOKEN_V1_ERROR_ALREADY_USED, "token already committed"); return; }
     q->committed = 1;
     double now = xact_now();
     Surf *asker = q->surf > 0 ? find(q->surf) : NULL;
+    if (!strcmp(q->app_id, DLNK_APP) && droid_client(c)) {     /* Android's Settings asks for LordOS's Bluetooth page: never a token */
+        droid_link_ask(q, asker && asker->client == c ? asker : NULL);
+        xdg_activation_token_v1_send_done(r, "none");
+        return;
+    }
     int focused = key_focus && key_focus->client == c && (!q->surf || (asker && toplevel_of(asker) == key_focus));
     int granted = focused || (q->has_serial && xact_serial_recent(q->serial, c, now));
     /* the person launched this app a moment ago and the copy already running took the launch over: Google Chrome's
@@ -3084,12 +3092,16 @@ static void bind_activation(struct wl_client *c, void *data, uint32_t ver, uint3
     if (!r) { wl_client_post_no_memory(c); return; }
     wl_resource_set_implementation(r, &act_impl, NULL, NULL);
 }
-/* An input serial for this client: remembered so its activation requests can name it. */
-static uint32_t input_serial(struct wl_client *c) {
+/* An input serial for this client: remembered so its activation requests can name it. real_input is 1 for a
+ * real press (key or button), 0 for a focus enter; only real input lets the clipboard rule (xact_input_recent)
+ * count it, so a focus change alone never stands in for the person pressing a key. */
+static uint32_t input_serial(struct wl_client *c, int real_input) {
     uint32_t s = wl_display_next_serial(dpy);
-    xact_note_serial(s, c, xact_now());
+    xact_note_serial(s, c, xact_now(), real_input);
     return s;
 }
+/* a real touch-down press, noted for wl_input.c (the touch focus client) */
+void wl__note_real_input(struct wl_client *c, uint32_t serial) { xact_note_serial(serial, c, xact_now(), 1); }
 /* A client that left: its serials stop counting (another one may get the same address). What is known of a
  * client from its connection, looked at once, while its pid is still the one that connected: sandboxed
  * (dndg_pid_sandboxed), and who it is for the keyboard shortcuts (kbi_identity: "" when it can't be told). */
@@ -3102,6 +3114,7 @@ typedef struct { struct wl_listener gone; int sandboxed; char who[KBI_ID_MAX]; i
 static struct wl_listener client_created;
 static void dnd_client_gone(struct wl_client *c);
 static pid_t client_pid(struct wl_client *c);
+static int droid_client(struct wl_client *c);
 static void droid_client_gone(struct wl_client *c);
 static void droid_window_gone(Surf *s);
 static int droid_pkg(Surf *t, char *pkg, size_t n);
@@ -3174,7 +3187,7 @@ static void send_keymap(struct wl_resource *kb) {
 static void send_enter_keyboard(struct wl_resource *kb, Surf *s) {
     struct wl_array keys;
     wl_array_init(&keys);
-    wl_keyboard_send_enter(kb, input_serial(s->client), s->res, &keys);
+    wl_keyboard_send_enter(kb, input_serial(s->client, 0), s->res, &keys);
     wl_array_release(&keys);
     uint32_t d, l, k, g;
     kb_mods(&d, &l, &k, &g);
@@ -3387,6 +3400,9 @@ typedef struct {
     size_t len, cap;
     char origin[128], name[256];    /* name: the app's app_id or window title, for Files' question ("" if none) */
     uint64_t owner;                 /* the app read (fifo_key: READERS_EACH); kept after its connection goes */
+    struct wl_client *droid;        /* set when the source is an Android (sandboxed) client: its read is good only
+                                     * while that client still holds the keyboard, and only for a short while (TOCTOU) */
+    struct wl_event_source *deadline;   /* a droid read that doesn't finish in time is dropped */
 } Reader;
 static void prim_store(const char *t, size_t n, pid_t pid);
 static unsigned prim_req;           /* bumped by each new primary selection: a slower, older read is dropped */
@@ -3407,9 +3423,19 @@ static void reader_free(Reader *rd) {
     for (int i = 0; i < nreaders; i++)
         if (readers[i] == rd) { memmove(readers + i, readers + i + 1, (size_t)(nreaders - i - 1) * sizeof *readers); nreaders--; break; }
     if (rd->ev) wl_event_source_remove(rd->ev);
+    if (rd->deadline) wl_event_source_remove(rd->deadline);
     close(rd->fd);
     free(rd->buf);
     free(rd);
+}
+/* an Android source's read that took too long: dropped rather than trusted (the window may have lost the keyboard,
+ * or a background Android app may have changed the image's one clipboard string meanwhile) */
+static int reader_deadline(void *data) { reader_free((Reader *)data); return 0; }
+/* the keyboard moved: drop any pending Android read whose window no longer holds it, so its data never lands */
+static void drop_stale_droid_readers(void) {
+    struct wl_client *f = key_focus && key_focus->mapped ? key_focus->client : NULL;
+    for (int i = nreaders - 1; i >= 0; i--)
+        if (readers[i]->droid && readers[i]->droid != f) reader_free(readers[i]);
 }
 
 static int reader_ready(int fd, uint32_t mask, void *data) {
@@ -3430,6 +3456,9 @@ static int reader_ready(int fd, uint32_t mask, void *data) {
         if (n < 0) rd->full = 1;            /* an error: what came may be cut short (a file list is then dropped) */
         break;                              /* end (or error): done */
     }
+    /* (TOCTOU) an Android source's data is taken only if that window still holds the keyboard right now: the read was
+     * started while it was focused, but the keyboard may have moved before the client answered. */
+    if (rd->droid && !(key_focus && key_focus->client == rd->droid && key_focus->mapped)) { reader_free(rd); return 0; }
     if (rd->primary) {
         if (rd->len && rd->offer == prim_req) prim_store(rd->buf, rd->len, rd->pid);   /* a newer selection wins */
     } else if (rd->html) {
@@ -3526,6 +3555,10 @@ static int reader_watch(Reader *rd) {
     if (v >= 0) reader_free(readers[v]);
     rd->ev = wl_event_loop_add_fd(loop, rd->fd, WL_EVENT_READABLE, reader_ready, rd);
     if (!rd->ev) { reader_free(rd); return 0; }
+    if (rd->droid && loop) {        /* a droid read has a short deadline: past it, the data is dropped, not trusted */
+        rd->deadline = wl_event_loop_add_timer(loop, reader_deadline, rd);
+        if (rd->deadline) wl_event_source_timer_update(rd->deadline, 1000);
+    }
     readers[nreaders++] = rd;
     return 1;
 }
@@ -3544,6 +3577,7 @@ static void read_beside(Source *s, const char *mime, int files, const Reader *ma
     rd->files = files;
     rd->from = main->from;
     rd->owner = main->owner;
+    rd->droid = main->droid;        /* the text/html beside an Android source is as untrusted as its text */
     snprintf(rd->name, sizeof rd->name, "%s", main->name);
     rd->offer = clip_offer_gen;
     rd->sel = clip_sel_gen;
@@ -3580,6 +3614,7 @@ static void read_selection(Source *s) {
     /* origin: the app_id of a window of that app; sensitive if it is a password manager
      * (KDE/GNOME convention: offers x-kde-passwordManagerHint = secret) */
     struct wl_client *cl = wl_resource_get_client(s->res);
+    rd->droid = droid_client(cl) ? cl : NULL;       /* an Android source's read is time- and focus-bounded (TOCTOU) */
     for (int i = 0; i < MAX_SURF && !rd->origin[0]; i++)
         if (surfs[i] && surfs[i]->client == cl && surfs[i]->app_id[0]) snprintf(rd->origin, sizeof rd->origin, "%s", surfs[i]->app_id);
     if (!rd->origin[0]) snprintf(rd->origin, sizeof rd->origin, "linux");
@@ -3659,6 +3694,18 @@ static Writer *send_bytes_to(struct wl_client *to, int fd, const void *data, siz
 }
 static void send_bytes(int fd, const void *data, size_t n) { send_bytes_to(NULL, fd, data, n); }
 
+/* A source marked secret (KDE/GNOME convention: it offers x-kde-passwordManagerHint, as a password manager does). */
+static int source_sensitive(const Source *s) {
+    for (int i = 0; s && i < s->nmimes; i++) if (!strcmp(s->mimes[i], "x-kde-passwordManagerHint")) return 1;
+    return 0;
+}
+/* Whether the current selection is marked secret: an app's source that carries the hint, or, when LordOS owns the
+ * clipboard, a text or image copied secret (Passwords, password fields). Used to keep secrets out of Android. */
+static int clip_sensitive_now(void) {
+    if (selection) return source_sensitive(selection);
+    return clip_is_image ? clip_img_sensitive : term_clipboard_sensitive();
+}
+
 /* offers: from another app (forwarded) or from the LordOS clipboard (written) */
 static void ofr_accept(struct wl_client *c, struct wl_resource *r, uint32_t serial, const char *mime) {
     (void)c; (void)r; (void)serial; (void)mime;
@@ -3686,8 +3733,21 @@ static void ofr_serve(struct wl_client *c, OfferRef *ref, const char *mime, int3
     Source *src = ref->src;
     /* LordOS's clipboard holding a secret (Passwords' copy) never goes to an app an AI agent's input is driving (Hands) */
     if (!src && term_clipboard_sensitive() && hands_active()) { close(fd); return; }
+    /* (X30) a secret selection is never served to an Android client, even if the sensitive mark landed after the offer
+     * was made: a password copied in LordOS stays out of Android. */
+    if (clip_sensitive_now() && droid_client(c)) { close(fd); return; }
     if (ref->nofiles && dndg_file_mime(mime)) { close(fd); return; }
-    if (src && src == selection) { wl_data_source_send_send(src->res, mime, fd); close(fd); return; }
+    if (src && src == selection) {
+        /* A selection owned by an Android (sandboxed) client is served to any OTHER client from the text lord-server
+         * read when the client set it, never by asking the Android client again: so a later Android write can't change
+         * what another app pastes. If that copy is not ready, the other client gets nothing rather than live data.
+         * The Android owner reading its own offer still goes to its own source. */
+        if (droid_client(wl_resource_get_client(src->res)) && wl_resource_get_client(src->res) != c) {
+            if (!clip_is_image && text_mime(mime) && clip_text_offer == ref->gen) { const char *t = term_clipboard(); send_bytes_to(c, fd, t, strlen(t)); return; }
+            close(fd); return;
+        }
+        wl_data_source_send_send(src->res, mime, fd); close(fd); return;
+    }
     if (!src && clip_is_image && clip_png && !strcmp(mime, "image/png")) { send_bytes_to(c, fd, clip_png, clip_png_len); return; }
     if (!src && !clip_is_image && text_mime(mime)) { const char *t = term_clipboard(); send_bytes_to(c, fd, t, strlen(t)); return; }
     size_t hn = 0;
@@ -3724,6 +3784,8 @@ static int dnd_relays_files(struct wl_client *c);
  * drag, DOffer.nofiles), so such a copy pastes there as text only. */
 static void offer_selection(struct wl_resource *dev) {
     struct wl_client *c = wl_resource_get_client(dev);
+    /* (X30) a selection marked secret is not offered to an Android client at all */
+    if (clip_sensitive_now() && droid_client(c)) { wl_data_device_send_selection(dev, NULL); return; }
     /* the focused client gets every new selection, its own included (the protocol says so; its receive is
      * forwarded to its own source) */
     const char *t = term_clipboard();
@@ -3854,7 +3916,20 @@ static void offer_to_focus(void) {
 static void dev_drag(struct wl_client *c, struct wl_resource *r, struct wl_resource *src, struct wl_resource *origin_,
                      struct wl_resource *icon, uint32_t serial);
 static void dev_set_selection(struct wl_client *c, struct wl_resource *r, struct wl_resource *src, uint32_t serial) {
-    (void)c; (void)serial;
+    (void)serial;
+    /* (X29) a clipboard change from an Android (sandboxed) client is taken only while that client's own window holds
+     * the keyboard and lord-server delivered real input to it recently, as for the primary selection
+     * (pdev_set_selection). The serial the Android composer echoes is not trusted: recency is lord-server's own record
+     * of input it sent that client. So nothing is taken while no Android window has the keyboard. Placed first so a
+     * NULL source (clearing) is covered too; the rejected source is cancelled so the client frees it. Ordinary Linux
+     * clients are unchanged (clipboard managers set the selection without the keyboard). */
+    if (droid_client(c)) {
+        int focused = key_focus && key_focus->client == c && key_focus->mapped;
+        if (!focused || !xact_input_recent(c, xact_now())) {
+            if (src) wl_data_source_send_cancelled(src);
+            return;
+        }
+    }
     Source *s = src ? wl_resource_get_user_data(src) : NULL;
     if (s && s->used == 2) { wl_resource_post_error(r, WL_DATA_DEVICE_ERROR_USED_SOURCE, "the source started a drag"); return; }
     /* wl_data_source.set_actions makes it a drag-and-drop source: never the selection (invalid_source, as Mutter) */
@@ -4085,6 +4160,11 @@ static void bind_pdm(struct wl_client *c, void *data, uint32_t ver, uint32_t id)
     struct wl_resource *r = wl_resource_create(c, &zwp_primary_selection_device_manager_v1_interface, (int)ver, id);
     if (!r) { wl_client_post_no_memory(c); return; }
     wl_resource_set_implementation(r, &pdm_impl, NULL, NULL);
+}
+/* Android has no primary selection, and a LordOS secret must never ride one to it: the primary-selection manager
+ * global is hidden (secctx_set_gate) from every client in the lordos.android security context. */
+static int pdm_gate(struct wl_client *c, const char *iface) {
+    return strcmp(iface, zwp_primary_selection_device_manager_v1_interface.name) || !droid_client(c);
 }
 
 /* ---- xdg_positioner ---- */
@@ -6724,6 +6804,33 @@ static void droid_note_press(Surf *t, const char *how) {
     t->droid_pressed = 1;
     fprintf(stderr, "wayland: android %s: first press %s, %.0f ms after its window showed\n", pkg, how, droid_mono_ms() - t->droid_map_ms);
 }
+/* Android's Settings → "Connected devices" (droidlink.h). The clicks are the ones lord-server sent to that window itself. */
+static DroidLink droid_link;
+static Surf *droid_settings(Surf *s) {
+    char pkg[DSH_PKG_MAX + 1];
+    Surf *top = s ? toplevel_of(s) : NULL;
+    return top && top->role == R_TOPLEVEL && top->mapped && !droid_pkg(top, pkg, sizeof pkg) && !strcmp(pkg, DLNK_PKG) ? top : NULL;
+}
+static void droid_link_click(Surf *target, uint32_t serial) {
+    Surf *top = hands_injecting() ? NULL : droid_settings(target);
+    if (top) dlnk_click(&droid_link, serial, top->id, droid_mono_ms());
+}
+static void droid_link_ask(const ActReq *q, Surf *asker) {
+    Surf *top = droid_settings(asker);
+    DlnkAsk a = { .settings = top != NULL, .focused = top && key_focus == top, .agent = hands_injecting(),
+        .has_serial = q->has_serial, .serial = q->serial, .surf = top ? top->id : q->surf };
+    int r = dlnk_ask(&droid_link, &a, droid_mono_ms());
+    if (r != DLNK_E_PROBE) fprintf(stderr, "wayland: android: Bluetooth settings: %s\n", dlnk_word(r));
+    if (r == DLNK_OPEN) emit_id(0, "androidbt", "{}");
+}
+/* a finger let go of an app's surface (wl_input.c) */
+int wl__surf_id(struct wl_resource *surface) {
+    Surf *s = surface ? wl_resource_get_user_data(surface) : NULL;
+    return s ? s->id : 0;
+}
+void wl__touch_click(int surf, uint32_t serial) {
+    if (surf > 0) droid_link_click(find(surf), serial);
+}
 static void droid_resize_note(Surf *s) {
     char pkg[DSH_PKG_MAX + 1];
     if (!s || s->role != R_TOPLEVEL || !s->mapped || droid_pkg(s, pkg, sizeof pkg)) return;
@@ -7113,9 +7220,10 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
         for (int i = 0; i < nbuttons; i++) {
             if (held && down[i]) continue;
             uint32_t b = input_evdev_button(button[i]);     /* back and forward too (issue #159) */
-            uint32_t serial = input_serial(target->client);
+            uint32_t serial = input_serial(target->client, down[i]);   /* a press is input; a release is not */
             if (down[i] && npress < (int)(sizeof press_serials / sizeof *press_serials)) press_serials[npress++] = serial;
             wl_pointer_send_button(p, serial, t, b, down[i] ? WL_POINTER_BUTTON_STATE_PRESSED : WL_POINTER_BUTTON_STATE_RELEASED);
+            if (!down[i] && button[i] == 0) droid_link_click(target, serial);
         }
         if (wheel) wl_input_wheel(p, t, wheel);      /* axis + axis_source wheel + value120 (wl_input.c) */
         if (wl_resource_get_version(p) >= 5) wl_pointer_send_frame(p);
@@ -7466,7 +7574,7 @@ static void send_key_to_focus(int code, int value) {
     if (value == 1) note_paste(code, d);
     struct wl_resource *kb;
     FOR_CLIENT(&keyboards, key_focus->client, kb) {
-        wl_keyboard_send_key(kb, input_serial(key_focus->client), t, (uint32_t)code,
+        wl_keyboard_send_key(kb, input_serial(key_focus->client, value != 0), t, (uint32_t)code,
                              value ? WL_KEYBOARD_KEY_STATE_PRESSED : WL_KEYBOARD_KEY_STATE_RELEASED);
         if (d != mods_sent[0] || l != mods_sent[1] || lk != mods_sent[2] || g != mods_sent[3])
             wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), d, l, lk, g);
@@ -7543,7 +7651,7 @@ static void send_remapped(int code, int press) {
     FOR_CLIENT(&keyboards, key_focus->client, kb) {
         if (ctrl_down) wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t, KEY_LEFTCTRL, WL_KEYBOARD_KEY_STATE_PRESSED);
         if (press) wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), held, l, lk, g);
-        wl_keyboard_send_key(kb, input_serial(key_focus->client), t, (uint32_t)code,
+        wl_keyboard_send_key(kb, input_serial(key_focus->client, press), t, (uint32_t)code,
                              press ? WL_KEYBOARD_KEY_STATE_PRESSED : WL_KEYBOARD_KEY_STATE_RELEASED);
         if (ctrl_up) wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t, KEY_LEFTCTRL, WL_KEYBOARD_KEY_STATE_RELEASED);
         if (!press) wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), after, l, lk, g);
@@ -8735,6 +8843,7 @@ static void key_focus_gone(Surf *s) {
     if (s->id == prev_focus_id) prev_focus_id = 0;
     if (key_focus != s) return;
     key_focus = NULL;
+    drop_stale_droid_readers();          /* a pending Android clipboard read whose window is gone is not trusted */
     brokersecret_wl_focus(0);           /* an isolated app's secret field has the keys only while its window has the keyboard */
     wl_textinput_gone();
     if (prev_focus_id && loop) wl_event_loop_add_idle(loop, focus_back, NULL);   /* after this surface is gone */
@@ -8760,6 +8869,7 @@ void wl_set_focus(int id) {
     }
     wl_textinput_focus(NULL, NULL);                    /* the field's "off" goes to the window that had it */
     key_focus = s;
+    drop_stale_droid_readers();          /* the keyboard moved: Android reads for a window that no longer has it are dropped */
     brokersecret_wl_focus(s ? (int)client_pid(s->client) : 0);   /* a secret field of the app left behind gives the keys back */
     xact_focus_moved(s ? s->client : NULL);           /* tokens other apps asked for stop granting */
     if (s) wl_textinput_focus(s->client, s->res);
@@ -9071,6 +9181,7 @@ int wl_start(void) {
     wl_list_init(&prim_devices);
     wl_list_init(&inhibitors);
     wl_global_create(dpy, &zwp_primary_selection_device_manager_v1_interface, 1, NULL, bind_pdm);   /* middle-click paste */
+    secctx_set_gate(pdm_gate);          /* never offered to lordos.android clients (no primary selection for Android) */
     paint_surface_takes = node_surface_takes;  /* the UI's hit test follows input regions (paint.c) */
     wl_global_create(dpy, &xdg_wm_base_interface, 7, NULL, bind_wm_base);   /* 7: constrained_* states */
     wl_global_create(dpy, &zxdg_decoration_manager_v1_interface, 1, NULL, bind_decm);
@@ -9619,19 +9730,19 @@ void wlx_send_bytes(int fd, const void *data, size_t n) { send_bytes(fd, data, n
 
 /* What an X11 app copied: LordOS's clipboard (the next wl_flush offers it to the focused Wayland app
  * and cancels a Wayland app's selection). */
-void wlx_clip_text(const char *t, size_t n, const char *origin) {
+void wlx_clip_text(const char *t, size_t n, const char *origin, int sensitive) {
     term_set_clipboard(t, n);
-    term_clipboard_mark(origin && origin[0] ? origin : "x11", 0);
+    term_clipboard_mark(origin && origin[0] ? origin : "x11", sensitive != 0);
 }
 
-void wlx_clip_png(const unsigned char *png, size_t n, const char *origin) {
+void wlx_clip_png(const unsigned char *png, size_t n, const char *origin, int sensitive) {
     if (n < 8 || memcmp(png, "\x89PNG\r\n\x1a\n", 8)) return;
     if (selection) { wl_data_source_send_cancelled(selection->res); selection = NULL; }
     clip_offer_gen++;
     clip_sel_gen++;
     store_png(png, n);
     snprintf(clip_img_origin, sizeof clip_img_origin, "%s", origin && origin[0] ? origin : "x11");
-    clip_img_sensitive = 0;
+    clip_img_sensitive = sensitive != 0;
     offer_to_focus();
 }
 

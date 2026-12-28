@@ -24,6 +24,7 @@
   "err.noSession": "Alma needs your LordOS session: run it in a terminal on your desktop.",
   "err.busy": "The AI engine is busy. Try again in a moment.",
   "err.timeout": "The model took too long to answer. Try a shorter text.",
+  "err.language": "The answer came back in another language, so it was discarded. Try again.",
   "err.failed": "The model couldn’t answer.",
   "err.denied": "Only the user of this session can use its Writing.",
   "status.on": "✨ AI Writing: on",

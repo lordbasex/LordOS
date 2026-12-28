@@ -190,6 +190,11 @@
   "notify.signinBody": "Le fournisseur n’accepte plus la connexion enregistrée. Les modifications faites ici attendent sur cet ordinateur jusqu’à votre reconnexion. Les fichiers conservés s’ouvrent toujours.",
   "notify.conflictTitle": "Modifié aussi sur un autre appareil",
   "notify.conflictBody": "{file} a aussi changé dans {account}. Votre version garde son nom ; l’autre est à côté, sous le nom « {kept} ».",
+  "notify.recoveredTitle": "Fichiers récupérés",
+  "notify.recoveredBody": "Certaines modifications ne sont peut-être pas arrivées sur leur serveur. LordOS a déplacé ces fichiers dans « {folder} », dans votre dossier personnel : {count} ({size}). Rien n’a été envoyé ni supprimé.",
+  "notify.recoveredPart": "Ceux marqués « incomplete » n’étaient pas entiers sur cet ordinateur.",
+  "notify.recoveredEmpty": "Ceux marqués « empty » ont perdu leur contenu quand l’ordinateur s’est arrêté brusquement. Ils n’ont pas été envoyés : le serveur garde sa version. Si vous en aviez vidé un vous-même, recommencez.",
+  "notify.recoveredEncrypted": "Les fichiers d’un dossier chiffré sont lisibles ici : ce n’est pas un endroit sûr pour eux. Remettez-les dans le dossier chiffré et supprimez-les d’ici.",
   "notify.showBoth": "Afficher les deux dans Fichiers",
   "notify.fullTitle": "« {name} » est plein",
   "notify.fullBody": {

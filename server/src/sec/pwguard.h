@@ -13,7 +13,16 @@
  *     Video/Source, media.role Screen) for "no screen capture", and their ports (permission 0, so it
  *     can neither see nor link them), and every other client (so it can't change anyone's permissions);
  *   - destroys every capture stream that client creates (Stream/Input/Audio, Stream/Input/Video),
- *     as soon as it appears.
+ *     as soon as it appears;
+ *   - hides every other node a hidden one reaches, through any number of them (pwguard_feed): a node left behind by an
+ *     app that is gone, a virtual device linked to the microphone. Real outputs stay (an app still plays): a node of
+ *     the app that hears a device the app may not use, that way or any other, is closed;
+ *   - leaves it no factory but client-node (its own streams), so the daemon makes no node, device or link for it: one it
+ *     makes with object.linger is nobody's, and PipeWire lets nobody's node be linked to a node hidden from the app;
+ *   - leaves it only the reading of the metadata (the default devices, where each stream goes).
+ * Whose a node is: the client.id PipeWire writes; with object.linger the maker leaves the one the program wrote, so that
+ * node is nobody known's. When a fixed table is full, what goes is taken from whoever holds most of it, never from the
+ * sound system; a node described by a message too long to read is destroyed. Neither is ever let through unchecked.
  * The rules are lord.fw's store (the one Settings edits), read every second: a restriction set or
  * lifted on a running app applies within a second, without restarting it. Nothing is written to a
  * file the apps could change.
@@ -33,11 +42,13 @@ int  pwguard_fd(void);          /* -1 if not connected */
 int  pwguard_wants_write(void);
 void pwguard_dispatch(void);
 void pwguard_tick(void);        /* every pass of the main loop; does work once a second */
-double pwguard_timeout(double now_ms);  /* ms until the loop must wake for the capture indicator, -1 for nothing */
+double pwguard_timeout(double now_ms);  /* ms until the loop must wake: for the capture indicator, or to connect again; -1 for nothing */
 /* The capture indicator (sdk/capturestatus.jsx): emit("capture-use", json) whenever what Linux apps capture through
- * PipeWire changes. A capture stream counts once a microphone, a camera or a shared screen is linked into it; its owner
+ * PipeWire changes. Whatever a microphone, a camera or a shared screen is linked into counts, whatever class it says: a
+ * capture stream at once, any other node while it runs; so does a program that opens the sound card itself (alsacap.h).
+ * The sound system's own relays count when nobody shown reads what they give. The owner
  * is worked out as for the restrictions, a pulse client's own word always checked; "" an unknown program. lord-server's
- * own streams are left out (the shell shows them under the app they are for). With no verified app, it is still named
+ * own streams are left out (the shell shows them under the app they are for), but those for no app ("sys":"lordos"). With no verified app, it is still named
  * when the kernel can tell, only for the indicator (appid.h, appid_of_lineage; sandbox_owner): a process that left its
  * app's scope (Chrome's browser and audio service move into the user's manager), a pulse client in a sandbox of its own
  * (WebKit's in LordOS's web apps), the sound system's own processes ("sys":"sound"); else its executable ("exe"). */
@@ -65,6 +76,19 @@ uint32_t pwguard_node_flag(const char *media_class, const char *media_role, cons
 int pwguard_voice_capture(const char *media_class, const char *node_name);
 /* 1 for the microphone that filter makes ("LordOS Noise Reduction"): whoever reads it is its use. */
 int pwguard_voice_source(const char *media_class, const char *node_name);
+/* The same from the SPA factory of a node the daemon made for a client (node.info's factory.name): the device it opens,
+ * whatever class it was given. */
+uint32_t pwguard_factory_flag(const char *factory);
+/* What a restricted app keeps of a global of the daemon that isn't a node or a client: 1 and the PipeWire permissions it
+ * keeps in *perm (0 none), or 0 when the global isn't limited. type: its interface; factory: a factory's name. */
+int pwguard_object_perm(const char *type, const char *factory, uint32_t *perm);
+/* What reaches each node through links: own(node), what it is by itself; get, add: what reaches it so far. Any order of
+ * links, any loop; 1 when something was added. */
+typedef struct { uint32_t out, in; } PwEdge;
+int pwguard_feed(const PwEdge *e, int n, uint32_t (*own)(void *u, uint32_t node), uint32_t (*get)(void *u, uint32_t node),
+                 void (*add)(void *u, uint32_t node, uint32_t bits), void *u);
+/* LordOS itself listens to a microphone, for nobody else: Settings' level meter, the sound wave widget (snd_own_mic). */
+void pwguard_own_mic(int on);
 /* A PipeWire node.info event (Struct: id, …, state): is it running? 0, or -1 when it isn't one. */
 int pwguard_node_running(PwPod info, int *running);
 /* Must the filter's own capture be shown as the sound system's use of the microphone? 1 once it has run for

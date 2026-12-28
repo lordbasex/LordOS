@@ -11,6 +11,7 @@
   "panel.waiting": "Alma sedang menulis…",
   "panel.timeout": "Alma mengambil masa terlalu lama untuk menjawab. Cuba pilihan yang lebih pendek.",
   "panel.failed": "Alma tidak dapat menjawab. Teks anda tidak diubah.",
+  "panel.language": "Jawapan datang dalam bahasa lain, jadi ia dibuang. Cuba lagi.",
   "panel.copied": "Disalin.",
   "panel.changed": "Teks telah berubah sejak anda memilihnya. Salin hasilnya sahaja.",
   "panel.local": "Pada komputer ini · tiada apa-apa dihantar ke Internet",

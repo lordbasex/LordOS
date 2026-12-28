@@ -190,6 +190,11 @@
   "notify.signinBody": "Hindi na tinatanggap ng provider ang naka-save na sign-in. Maghihintay sa computer na ito ang mga pagbabagong ginawa rito hanggang mag-sign in ka. Nabubuksan pa rin ang mga file na itinabi mo.",
   "notify.conflictTitle": "Binago rin sa ibang device",
   "notify.conflictBody": "Nagbago rin ang {file} sa {account}. Napanatili ng bersyon mo ang pangalan nito; nasa tabi nito ang isa pa bilang “{kept}”.",
+  "notify.recoveredTitle": "Na-recover ang mga file",
+  "notify.recoveredBody": "Maaaring hindi nakarating sa server ang ilang pagbabago. Inilipat ng LordOS ang mga file na iyon sa “{folder}”, sa iyong home folder: {count} ({size}). Walang na-upload o binura.",
+  "notify.recoveredPart": "Ang mga may markang “incomplete” ay hindi buo sa computer na ito.",
+  "notify.recoveredEmpty": "Ang mga may markang “empty” ay nawalan ng laman nang biglang huminto ang computer. Hindi ipinadala ang mga ito: nasa server pa rin ang bersyon nito. Kung ikaw mismo ang nag-alis ng laman, gawin itong muli.",
+  "notify.recoveredEncrypted": "Nababasa rito ang mga file mula sa naka-encrypt na folder: hindi ito ligtas na lugar para sa mga ito. Ibalik ang mga ito sa naka-encrypt na folder at burahin dito.",
   "notify.showBoth": "Ipakita ang Dalawa sa Mga File",
   "notify.fullTitle": "Puno na ang “{name}”",
   "notify.fullBody": {

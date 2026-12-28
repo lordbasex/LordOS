@@ -293,6 +293,7 @@
   "updates.hwdata.name": "فهرست سخت‌افزارهای آزموده",
   "updates.hwdata.summary": "فهرست به‌روزشدهٔ سخت‌افزارهای آزموده با LordOS ({date})",
   "updates.none": "همه چیز به‌روز است.",
+  "updates.held": "در انتظار به‌روزرسانی بعدی: {names}. {reason}.",
   "updates.title": "به‌روزرسانی‌ها",
   "upgrade": "به‌روزرسانی",
   "version": "نسخهٔ {version}",

@@ -11,6 +11,7 @@
   "panel.waiting": "Alma yazıyor…",
   "panel.timeout": "Alma’nın yanıtı çok uzun sürdü. Daha kısa bir seçim deneyin.",
   "panel.failed": "Alma yanıt veremedi. Metniniz değiştirilmedi.",
+  "panel.language": "Yanıt başka bir dilde geldi, bu yüzden atıldı. Tekrar deneyin.",
   "panel.copied": "Kopyalandı.",
   "panel.changed": "Metin, siz seçtikten sonra değişti. Bunun yerine sonucu kopyalayın.",
   "panel.local": "Bu bilgisayarda · hiçbir şey internete gitmez",

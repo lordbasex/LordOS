@@ -165,12 +165,14 @@ export function eyeEntries(ocrReady, installed) {
   ];
 }
 
-// installed: the model ids lord-stt finds (lord.voice.dictateModels(): their files in /usr/share/lordos/ai/whisper)
-export const earEntries = (installed = []) => {
+// installed: the model ids lord-stt finds (lord.voice.dictateModels(): their files in /usr/share/lordos/ai/whisper);
+// offered(package): whether a package source has it. One that none has is 'soon', with no Install that can only fail
+// (#677: the lordos-ai-whisper-* packages weren't published); it turns into 'cloud' by itself once they are.
+export const earEntries = (installed = [], offered = () => true) => {
   const have = new Set(installed || []);
   const using = earInUse(installed);
   return EAR_MODELS.map((m) => ({ id: `ear:${m.id}`, cap: 'ear', kind: 'stt', name: m.name, model: m.id, package: m.package, bytes: m.bytes,
-    ramMb: m.ramMb, license: m.license, source: m.source, state: have.has(m.id) ? 'installed' : 'cloud', recommended: !!m.recommended, inUse: using === m.id }));
+    ramMb: m.ramMb, license: m.license, source: m.source, state: have.has(m.id) ? 'installed' : offered(m.package) ? 'cloud' : 'soon', recommended: !!m.recommended, inUse: using === m.id }));
 };
 // installed: the model ids lord-upscale finds (upscaleModels(): their files in /usr/share/lordos/ai/esrgan)
 export const imageEntries = (installed = []) => {
@@ -193,13 +195,13 @@ export function pieceReady(id, entries, opts = {}) {
   return !!cap && of(cap).some((e) => e.state === 'installed');
 }
 export function almaState(entries, opts = {}) {
-  const pieces = PIECES.map((p) => ({ ...p, ready: pieceReady(p.id, entries, opts), soon: false }));
+  // soon: nothing of it can be installed yet (every model of its capability is 'soon')
+  const soon = (p) => { const mine = (entries || []).filter((e) => e.cap === p.cap); return !!p.cap && mine.length > 0 && mine.every((e) => e.state === 'soon'); };
+  const pieces = PIECES.map((p) => ({ ...p, ready: pieceReady(p.id, entries, opts), soon: soon(p) }));
   const ready = pieces.filter((p) => p.ready).length;
   // waving when every piece that exists today is installed; asleep while one you could download is missing
   const missing = pieces.filter((p) => !p.ready && !p.soon).map((p) => p.id);
-  // talking needs the Ear, the Brain, the Voice and the Hands
-  const canTalk = pieces.filter((p) => ['ear', 'brain', 'voice', 'hands'].includes(p.id)).every((p) => p.ready);
-  return { pieces, ready, total: pieces.length, missing, pose: missing.length ? 'sleep' : 'wave', canTalk };
+  return { pieces, ready, total: pieces.length, missing, pose: missing.length ? 'sleep' : 'wave' };
 }
 
 // ---- search and filters ----

@@ -190,6 +190,11 @@
   "notify.signinBody": "Palveluntarjoaja lakkasi hyväksymästä tallennettua kirjautumista. Täällä tehdyt muutokset odottavat tällä tietokoneella, kunnes kirjaudut. Säilyttämäsi tiedostot aukeavat edelleen.",
   "notify.conflictTitle": "Muutettu myös toisella laitteella",
   "notify.conflictBody": "{file} muuttui myös tilillä {account}. Sinun versiosi säilytti nimensä; toinen on sen vieressä nimellä ”{kept}”.",
+  "notify.recoveredTitle": "Tiedostoja pelastettu",
+  "notify.recoveredBody": "Osa muutoksista ei ehkä päässyt palvelimelleen. LordOS siirsi nuo tiedostot kotikansiosi kansioon ”{folder}”: {count} ({size}). Mitään ei lähetetty eikä poistettu.",
+  "notify.recoveredPart": "Merkinnällä ”incomplete” olevat eivät olleet kokonaan tällä tietokoneella.",
+  "notify.recoveredEmpty": "Merkinnällä ”empty” olevat menettivät sisältönsä, kun tietokone sammui yllättäen. Niitä ei lähetetty: palvelin säilyttää oman versionsa. Jos tyhjensit jonkin itse, tee se uudelleen.",
+  "notify.recoveredEncrypted": "Salatun kansion tiedostot ovat täällä luettavissa: tämä ei ole niille turvallinen paikka. Siirrä ne takaisin salattuun kansioon ja poista ne täältä.",
   "notify.showBoth": "Näytä molemmat Tiedostoissa",
   "notify.fullTitle": "”{name}” on täynnä",
   "notify.fullBody": {

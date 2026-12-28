@@ -124,6 +124,9 @@ const live = (src) => captureRows(src, real);
   eq('the sound system: named, marked, nothing to turn off', [snd.name, snd.sys, rowStops(snd).off], ['The sound system (PipeWire)', 'sound', null]);
   eq('an executable: its name', r.find((x) => x.key === 'exe:arecord').name, 'An unknown program (arecord)');
   eq('nothing at all: still an unknown program', r.find((x) => x.key === 'unknown').name, '');
+  const own = live({ linux: [{ app: '', sys: 'lordos', name: 'LordOS', mic: 1 }, { app: '', sys: 'sound', name: 'The sound system (PipeWire)', mic: 1 }] });
+  eq('LordOS listening itself: a row of its own, nothing to turn off', own.map((x) => [x.key, x.name, x.mic, rowStops(x).off]).sort(),
+    [['sys:lordos', 'LordOS', true, null], ['sys:sound', 'The sound system (PipeWire)', true, null]]);
   eq('an app\'s entry ignores sys and exe', live({ linux: [{ app: 'desktop:google-chrome', sys: 'sound', exe: 'chrome', mic: 1 }] }).map((x) => [x.key, x.sys]), [['desktop:google-chrome', '']]);
 }
 {

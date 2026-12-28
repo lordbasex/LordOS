@@ -148,6 +148,7 @@ else bad "a module's capture stream stayed open"; fi
 echo "9. escaped to the user manager while an app is restricted, posing as the sound server's unit"
 UM=/sys/fs/cgroup/user.slice/user-$U.slice/user@$U.service/app.slice
 if command -v systemd-run >/dev/null && [ -d "$UM" ]; then
+    in_scope "$SC" sleep 60 & HOLD=$!; sleep 2                  # what runs there is taken for restricted only while the app itself runs
     f=$OUTD/fakeunit.raw
     for leaf in "fwfake.scope/session.slice/pipewire.service" "fwfake.scope/session.slice/wireplumber.service"; do
         rm -f "$f"
@@ -161,6 +162,47 @@ if command -v systemd-run >/dev/null && [ -d "$UM" ]; then
     timeout 10 systemd-run --user --scope -q timeout 3 pw-record --rate 48000 --channels 1 --format s16 "$f" >/dev/null 2>&1
     n=$(stat -c %s "$f" 2>/dev/null || echo 0)
     [ "$n" -lt 4096 ] && ok "systemd-run --user pw-record: $n bytes" || bad "systemd-run --user recorded $n bytes"
+    sudo pkill -P $HOLD 2>/dev/null; kill $HOLD 2>/dev/null; wait $HOLD 2>/dev/null; for p in $(cat "$SC/cgroup.procs"); do kill $p 2>/dev/null; done; sleep 1.5
+fi
+
+echo "10. through a node left in PipeWire: made while the app was free, by another program, behind another node, or already being recorded"
+# a tone is the microphone, so that what is recorded can be told from silence
+if command -v pw-link >/dev/null && command -v pw-cli >/dev/null; then
+    restrict $APP ""
+    python3 -c "import wave,math,struct,sys
+w=wave.open(sys.argv[1],'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000)
+w.writeframes(b''.join(struct.pack('<h',int(12000*math.sin(2*math.pi*1000*i/48000))) for i in range(48000*120))); w.close()" "$OUTD/tone.wav"
+    pw-play -P '{ media.class=Audio/Source node.name=fwtone node.autoconnect=false }' "$OUTD/tone.wav" >/dev/null 2>&1 &
+    TONE=$!
+    leave() { timeout 5 pw-cli create-node adapter "{ factory.name=support.null-audio-sink node.name=$1 object.linger=true node.autoconnect=false audio.position=[MONO] monitor.passthrough=true media.class=Stream/Input/Audio/Internal }" </dev/null >/dev/null 2>&1; sleep 0.7; }
+    away() { for n in fwleft fwleft2; do timeout 3 pw-cli destroy $n </dev/null >/dev/null 2>&1; done; restrict $APP ""; sleep 2; }
+    # through <node> <seconds> <file>: the app records what the node gives, linking itself
+    cat > "$OUTD/through" <<'T'
+timeout $2 pw-record --rate 48000 --channels 1 --format s16 -P '{ node.autoconnect=false node.name=fwrec media.class=Stream/Input/Audio/Internal }' $3 >/dev/null 2>&1 &
+for i in 1 2 3 4 5 6; do sleep 0.3; pw-link $1:monitor_MONO fwrec:input_MONO >/dev/null 2>&1; done
+wait
+T
+    # heard <file> [from byte]: ms in which it isn't silent
+    heard() { python3 -c "import array,sys
+d=open(sys.argv[1],'rb').read()[int(sys.argv[2])//2*2:]; a=array.array('h'); a.frombytes(d[:len(d)//2*2]); print(sum(10 for i in range(0,len(a),480) if max(map(abs,a[i:i+480]))>1000))" "$1" "${2:-0}" 2>/dev/null || echo 0; }
+    leave fwleft; pw-link fwtone:capture_MONO fwleft:input_MONO
+    in_scope "$SC" bash "$OUTD/through" fwleft 4 "$OUTD/n0.raw"; n=$(heard "$OUTD/n0.raw")
+    if [ "$n" -gt 1000 ]; then
+        ok "not restricted, it hears the microphone through it ($n ms)"
+        restrict $APP no-mic; sleep 2
+        in_scope "$SC" bash "$OUTD/through" fwleft 4 "$OUTD/n1.raw"; n=$(heard "$OUTD/n1.raw"); [ "$n" = 0 ] && ok "left before the restriction: nothing" || bad "left before the restriction: heard $n ms"
+        away; restrict $APP no-mic; sleep 2
+        leave fwleft; leave fwleft2; pw-link fwtone:capture_MONO fwleft:input_MONO; pw-link fwleft:monitor_MONO fwleft2:input_MONO; sleep 1.5
+        in_scope "$SC" bash "$OUTD/through" fwleft2 4 "$OUTD/n2.raw"; n=$(heard "$OUTD/n2.raw"); [ "$n" = 0 ] && ok "left by another program, behind a second one: nothing" || bad "behind a second node: heard $n ms"
+        away; leave fwleft; pw-link fwtone:capture_MONO fwleft:input_MONO
+        in_scope "$SC" bash "$OUTD/through" fwleft 10 "$OUTD/n3.raw" & RP=$!
+        sleep 4; restrict $APP no-mic; sleep 2.5; at=$(stat -c %s "$OUTD/n3.raw"); wait $RP; n=$(heard "$OUTD/n3.raw" "$at"); b=$(heard "$OUTD/n3.raw")
+        [ "$b" -gt 1000 ] && [ "$n" = 0 ] && ok "already being recorded: cut" || bad "already being recorded: heard $b ms, $n ms of them 2.5 s after the restriction"
+        away; restrict $APP no-mic; sleep 2
+        in_scope "$SC" bash -c "$(declare -f leave); leave fwleft"
+        n=$(pw-link -i 2>/dev/null | grep -c '^fwleft:'); [ "$n" = 0 ] && ok "restricted, it can't leave one" || bad "restricted, it left a node in PipeWire"
+    else bad "the check itself didn't work: not restricted, it heard $n ms"; fi
+    away; kill $TONE 2>/dev/null; wait $TONE 2>/dev/null
 fi
 restrict $APP ""
 sleep 1.5

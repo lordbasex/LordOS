@@ -190,6 +190,11 @@
   "notify.signinBody": "O provedor deixou de aceitar o acesso salvo. As alterações feitas aqui esperam neste computador até você entrar. Os arquivos mantidos continuam abrindo.",
   "notify.conflictTitle": "Alterado também em outro dispositivo",
   "notify.conflictBody": "{file} também mudou em {account}. A sua versão ficou com o nome; a outra está ao lado como “{kept}”.",
+  "notify.recoveredTitle": "Arquivos recuperados",
+  "notify.recoveredBody": "Algumas alterações podem não ter chegado ao servidor. O LordOS moveu esses arquivos para “{folder}”, na sua pasta pessoal: {count} ({size}). Nada foi enviado nem apagado.",
+  "notify.recoveredPart": "Os marcados “incomplete” não estavam inteiros neste computador.",
+  "notify.recoveredEmpty": "Os marcados “empty” perderam o conteúdo quando o computador parou de repente. Não foram enviados: o servidor mantém a versão dele. Se foi você quem esvaziou algum, faça de novo.",
+  "notify.recoveredEncrypted": "Os arquivos de uma pasta criptografada podem ser lidos aqui: este não é um lugar seguro para eles. Coloque-os de volta na pasta criptografada e apague-os daqui.",
   "notify.showBoth": "Mostrar os dois em Arquivos",
   "notify.fullTitle": "“{name}” está cheio",
   "notify.fullBody": {
