@@ -101,7 +101,8 @@ ENV = {"PATH": "/usr/bin:/bin", "HOME": HOME, "XDG_RUNTIME_DIR": RUN, "LANG": "C
 
 # the namespace's holder: root of a user namespace only to mount, then this account again in a nested one; the paths
 # are sh's positional parameters, never part of the script's text
-inner = ('mount --bind "$1" "$2" && mount -t tmpfs -o mode=755 tmpfs /run && mkdir -p "$3" /run/lordos-fileshare/s/1 && '
+# (nor its cameras: a lord-server that finds the loopback of LordOS Studio opens it)
+inner = ('for v in /dev/video*; do [ ! -e "$v" ] || mount --bind /dev/null "$v" || exit 1; done; mount --bind "$1" "$2" && mount -t tmpfs -o mode=755 tmpfs /run && mkdir -p "$3" /run/lordos-fileshare/s/1 && '
          'mount -t tmpfs -o mode=700,size=256m tmpfs "$4" && mount -t tmpfs -o mode=700,size=256m tmpfs "$5" && '
          'mount -t tmpfs -o mode=700,size=256m tmpfs "$6" && mkdir "$6/Pub" && mount --bind "$6/Pub" /run/lordos-fileshare/s/1 && shift 6 && exec unshare --user --map-user=%d --map-group=%d "$@"') % (UID, GID)
 holder = subprocess.Popen(["unshare", "-Urm", "sh", "-c", inner, "ns", FAKE, REALHOME, "/run/user/%d" % UID, DISK, DISK2, DISK3, "sleep", "100000"],

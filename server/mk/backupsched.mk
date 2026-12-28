@@ -27,3 +27,8 @@ build/backup-sched-asan: $(BKSCHED_DEPS)
 .PHONY: e2e-backup-jobs
 e2e-backup-jobs: build/lord-server-test
 	python3 tests/backup_jobs_e2e.py
+
+# back to an older LordOS and here again, with that one's own lord-server: OLD=<its server folder, built> (the script says how)
+.PHONY: e2e-backup-downgrade
+e2e-backup-downgrade: build/lord-server-test
+	python3 tests/backup_downgrade_e2e.py

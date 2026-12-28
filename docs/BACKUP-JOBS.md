@@ -746,8 +746,9 @@ it, A to E go at once, each in its own files (and `engine.h` is A's, `jobs.h` B'
 
 ### 16.7 It is done when
 
-Built and tested by itself: 4's suites, and 1's return with made-up backups. **Left before a release: 1 on real old backups, 2, 3 and the security
-review.**
+Built and tested by itself: 4's suites, and 1 with made-up homes and disks and 0.8.10.4's own `lord-server`
+(`tests/backup_downgrade_e2e.py`: there, here, there and here, plain and encrypted; each of the person's files is stored once). **Left before a release: 1 on a real old
+backup on ext4, 2, 3 and the security review.**
 
 1. A backup folder made by the released version, plain and encrypted, on ext4: the first run after updating copies 0 files that didn't
    change. Then the released version again, on the same home: it goes on, and so does this one after it.

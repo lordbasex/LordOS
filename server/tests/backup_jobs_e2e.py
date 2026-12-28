@@ -175,7 +175,8 @@ with open(THEME, "w") as f:
 
 env = {"PATH": "/usr/bin:/bin", "HOME": HOME, "XDG_RUNTIME_DIR": RUN, "LANG": "C.UTF-8", "LORD_GPU": "0", "LORD_BACKUP_NOPRIO": "1"}
 # the paths are sh's positional parameters, never part of its text; then this account again, in a nested namespace
-inner = ('mount --bind "$1" "$2" && mount -t tmpfs -o mode=755 tmpfs /run && shift 2 && for d in "$1" "$2" "$3" "$4"; do '
+# (nor its cameras: a lord-server that finds the loopback of LordOS Studio opens it)
+inner = ('for v in /dev/video*; do [ ! -e "$v" ] || mount --bind /dev/null "$v" || exit 1; done; mount --bind "$1" "$2" && mount -t tmpfs -o mode=755 tmpfs /run && shift 2 && for d in "$1" "$2" "$3" "$4"; do '
          'mount -t tmpfs -o mode=700,size=64m tmpfs "$d" || exit 1; done && shift 4 && exec unshare --user --map-user=%d --map-group=%d "$@"') % (UID, GID)
 logp = os.path.join(D, "server.log")
 with open(logp, "w") as log:
