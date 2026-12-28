@@ -17,6 +17,7 @@ static void released(void);
 #undef pthread_mutex_unlock
 #pragma GCC diagnostic ignored "-Wformat-truncation"
 #include <ftw.h>
+#include "fd_path.h"
 
 static int fails, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { fails++; if (fails < 40) { fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } } while (0)
@@ -28,6 +29,8 @@ static const char SECRET[] = "THE-TEXT-NOBODY-MAY-READ";
 
 static int on(const char *p, const char *root) { size_t n = strlen(root); return p && !strncmp(p, root, n) && (!p[n] || p[n] == '/'); }
 static int cut(const char *p) {
+    char real[PATH_MAX];
+    p = fd_path(p, real);
     if ((disk_out && on(p, D)) || (info_eio && p && !strcmp(p, INFO))) { errno = EIO; return 1; }
     return 0;
 }

@@ -163,7 +163,7 @@ typedef struct Dest {
     double beat, last_emit, batt_at;
     BkRun run;                              /* the thread's own, without mu; what others see is prog */
     Progress prog;
-    char cur_file[512], last_error[256], del[BK_ID_LEN];
+    char cur_file[512], last_error[256], del[BK_ID_LEN], partial[BK_ID_LEN];    /* partial: a backup without one of its sources */
     Last last;
     /* are its encrypted backups encrypted as they should be? (check_run: once per unlock; docs/SYSTEM.md, "Backups made wrong
      * before 0.8.10.5") */
@@ -308,6 +308,16 @@ static Dest *first(void) {
     return j && j->ndests ? dest_of(j->id, j->d[0].id) : NULL;
 }
 static int want_enc(const Dest *d) { return d->enc || d->cf->encrypt; }
+/* are its backups encrypted, as far as is known? Not when it was only asked for (16.6 C): nothing is copied then, but what is there
+ * in the clear is the person's, and is restored. Without `asked` it may have been, and an encryption.json that is gone is a doubt */
+static int is_enc(const Dest *d) { return d->enc || (d->cf->encrypt && !d->cf->asked); }
+/* encrypt is asked for in the settings (with mu held): from here on nothing more is written there in the clear, what is being
+ * copied included */
+static void enc_asked(Dest *d, BkjDest *c) {
+    if (!c->encrypt || want_enc(d)) return;
+    c->asked = 1;
+    if (working == d && work == W_BACKUP && !d->cancel) d->cancel = d->aside = 1;
+}
 
 /* an id nobody has */
 static void new_id(char out[BKJ_ID]) {
@@ -822,8 +832,12 @@ static void *look_main(void *arg) {
         if (usable) why = fsops_cloud_path(dreal) ? "backup.destCloud" : bk_dest_shared(d->path) ? "fileshare.placeShared" :
                           bk_dest_in_source(dreal, home) ? "backup.destInHome" : NULL;
         int same = avail && !was_there ? bkj_same_disk(home, d->path) > 0 : -1;     /* asked when a disk comes */
+        /* everything of ours is read by this descriptor: a folder that is a link isn't ours, and nothing is read nor written there */
+        char at[BK_AT] = "";
+        int mfd = avail ? bk_open(d->machine, 0, at) : -1, link = mfd < 0 && avail && errno == ELOOP, none = mfd < 0 && errno == ENOENT;
+        if (link && usable && !why) why = "backup.folderIsLink";
         pthread_mutex_lock(&mu);
-        if (d->gone) break;
+        if (d->gone) { if (mfd >= 0) close(mfd); break; }
         int news = !d->disk.known || d->disk.avail != avail || d->disk.freeb != freeb || d->disk.totalb != totalb || d->disk.why != why;
         d->disk.avail = avail;
         d->disk.usable = usable;
@@ -836,29 +850,33 @@ static void *look_main(void *arg) {
         if (news) emit();
         pthread_mutex_unlock(&mu);
         uint8_t salt[BKC_SALT], chk[16];
-        int enc = avail ? bkc_info_read(d->machine, salt, chk) : 1, n = 0;    /* 0 encrypted, 1 not, -1 in doubt */
-        char (*ids)[BK_ID_LEN] = avail ? list_of(d->machine, &n) : NULL;
-        if (n && !realpath(d->machine, real)) real[0] = 0;
+        int enc = mfd >= 0 ? bkc_info_read(at, salt, chk) : !avail || link || none ? 1 : -1, n = 0;    /* 0 encrypted, 1 not, -1 in doubt */
+        char (*ids)[BK_ID_LEN] = mfd >= 0 ? list_of(at, &n) : NULL;
+        if (n && !realpath(at, real)) real[0] = 0;
+        if (mfd >= 0) close(mfd);
         pthread_mutex_lock(&mu);
         if (d->gone) { free(ids); break; }
         if (seq < d->look_min) { free(ids); continue; }        /* the thread changed the disk meanwhile: once more */
         /* only an answer changes what is known: a disk that isn't there, or can't be read, doesn't make its backups
          * unencrypted. Once seen encrypted it is saved (encrypt), so that it isn't forgotten either */
         int was = d->enc, doubt = enc < 0, save = 0;
-        if (avail && enc >= 0) d->enc = !enc;
-        if (d->enc && !d->cf->encrypt) { d->cf->encrypt = save = 1; set.rev++; }
+        if (avail && !link && enc >= 0) d->enc = !enc;
+        if (d->enc && (!d->cf->encrypt || d->cf->asked)) { d->cf->encrypt = save = 1; d->cf->asked = 0; set.rev++; }
         if (avail && !enc && d->have_key) {
             uint8_t its[16];
             bkc_check(d->sec->key, its);
             if (memcmp(its, chk, sizeof its)) key_wipe(d);      /* another disk in its place */
         }
+        /* (one saved by an LordOS that doesn't write `asked`: without a backup there nothing can be in doubt) */
+        else if (usable && !why && enc == 1 && !n && d->cf->encrypt && !d->cf->asked && !d->was.count) d->cf->asked = save = 1;
         news = d->disk.known < 2 || d->enc != was || d->disk.doubt != doubt || save;
         if (d->disk.known < 2) reads++;
         d->disk.known = 2;
         d->disk.doubt = doubt;
         snprintf(d->disk.real, sizeof d->disk.real, "%s", real);
         news |= put_list(d, ids, n);
-        time_t newest = n ? bk_id_time(d->disk.ids[n - 1]) : 0;
+        int whole = n && !strcmp(d->disk.ids[n - 1], d->partial) ? n - 1 : n;       /* the last good one */
+        time_t newest = whole ? bk_id_time(d->disk.ids[whole - 1]) : 0;
         if (!d->last_ok && newest > 0) d->last_ok = newest;
         /* the failure of another session (state_load), and a backup made since then by another LordOS */
         if (!d->last_try && !d->last.ok && newest > d->last.when) { d->last.ok = 1; d->last.when = 0; d->last_error[0] = 0; news = 1; }
@@ -1071,7 +1089,7 @@ static const char *dest_taken(BkjJob *j, Pend *p, const char *real) {
         const BkjDest *o = at >= 0 ? &j->d[at] : NULL;
         p->d.interval = o ? o->interval : first_def.interval;
         p->d.at = o ? o->at : -1;
-        p->d.encrypt = o ? o->encrypt : first_def.encrypt;
+        p->d.encrypt = p->d.asked = o ? o->encrypt : first_def.encrypt;         /* another place: it was never seen */
         if (o && o->incl) {
             if (!(p->d.incl = rels_copy((const char *const *)o->incl, o->nincl))) return "backup.busy";
             p->d.nincl = o->nincl;
@@ -1141,7 +1159,8 @@ static void opened(Dest *d, int no, int r, const uint8_t *k) {
         check_go();
         d->look_min = look(d);
     } else snprintf(d->ures.error, sizeof d->ures.error, "%s", r == -1 ? "backup.wrongPassphrase" : r == -2 ? "backup.notEncrypted" :
-                    r == -3 ? "backup.plainBackupsExist" : r == -5 ? "backup.interrupted" : r == -6 ? "backup.encUnreadable" : "backup.setupFailed");   /* code lines: the UI translates them */
+                    r == -3 ? "backup.plainBackupsExist" : r == -5 ? "backup.interrupted" : r == -6 ? "backup.encUnreadable" :
+                    r == -7 ? "backup.destBusy" : r == -8 ? "backup.folderIsLink" : "backup.setupFailed");   /* code lines: the UI translates them */
     if (d->state == S_LOCKED && r == 0) d->state = S_IDLE;
     wake();
     emit();
@@ -1160,7 +1179,9 @@ static void *open_main(void *arg) {
     memcpy(pass, d->sec->pass, sizeof pass);
     bkc_wipe(d->sec->pass, sizeof d->sec->pass);
     pthread_mutex_unlock(&mu);
-    int info = pass[0] ? bkc_info_read(d->machine, salt, chk) : -1;
+    char at[BK_AT];
+    int fd = pass[0] ? bk_open(d->machine, 0, at) : -1, info = fd >= 0 ? bkc_info_read(at, salt, chk) : errno == ENOENT ? 1 : -1;
+    if (fd >= 0) close(fd);
     if (!pass[0]) r = -5;                       /* Lock was first */
     else if (info) r = info < 0 ? -6 : -2;
     else {
@@ -1245,11 +1266,15 @@ static void *check_run(void *arg) {
     int ok = !d->gone && !d->chk.stop;
     memcpy(k, d->sec->chk, sizeof k);
     pthread_mutex_unlock(&mu);
-    if (ok && (bkc_checked_read(d->machine, after, sizeof after, k) || !bk_id_valid(after))) after[0] = 0;
-    BkCheck c = { .machine = d->machine, .after = after, .key = k, .between = check_between };
+    char at[BK_AT];
+    int fd = ok ? bk_open(d->machine, 0, at) : -1;
+    ok = ok && fd >= 0;
+    if (ok && (bkc_checked_read(at, after, sizeof after, k) || !bk_id_valid(after))) after[0] = 0;
+    BkCheck c = { .machine = at, .after = after, .key = k, .between = check_between };
     int r = ok ? bk_check(&c) : 1;
     /* all right: the next session only looks at what came after. (Found wrong, it is looked for again: they may be deleted) */
-    if (!r && !c.nwrong && !c.errors && c.through[0] && strcmp(c.through, after)) bkc_checked_write(d->machine, c.through, k);
+    if (!r && !c.nwrong && !c.errors && c.through[0] && strcmp(c.through, after)) bkc_checked_write(at, c.through, k);
+    if (fd >= 0) close(fd);
     bkc_wipe(k, sizeof k);
     pthread_mutex_lock(&mu);
     bkc_wipe(d->sec->chk, sizeof d->sec->chk);
@@ -1516,6 +1541,42 @@ static void job_file(const char *machine, const char *id, const char *name) {
     if (!ok || rename(tmp, p)) unlink(tmp);
 }
 
+/* The sources of a run that can't be copied as what they were chosen for: one that is a link now, is behind one or on another disk, or
+ * can't be told. They go to the end of v, and how many is answered. (One that isn't there is the engine's to say.) A mark inside a source may
+ * be a link that was always one: only when what was copied of it last isn't. after: once more, and those of v that were right before */
+static int sources_changed(const char *at, char **v, char *strict, int n, int after) {
+    int bad = 0;
+    char why[160];
+    for (int i = n; i-- > 0;) {
+        if (!bkj_source_check(home, v[i], why, sizeof why) || lerr_has(why, "backup.sourceMissing") || lerr_has(why, "backup.badPath")) { if (!after) strict[i] |= 2; continue; }
+        if (after ? !(strict[i] & 2) : !(strict[i] & 1) && bk_last_as(at, v[i]) != 1) continue;
+        char *t = v[i], s = strict[i];
+        memmove(&v[i], &v[i + 1], (size_t)(n - 1 - i) * sizeof *v);
+        memmove(&strict[i], &strict[i + 1], (size_t)(n - 1 - i));
+        v[n - 1] = t;
+        strict[n - 1] = s;
+        n--;
+        bad++;
+    }
+    return bad;
+}
+/* which ones, as far as they fit */
+static void changed_text(char *out, size_t n, char *const *v, int nv) {
+    char names[150] = "";
+    size_t o = 0;
+    for (int i = 0; i < nv; i++) {
+        size_t k = strlen(v[i]), sep = o ? 2 : 0;
+        if (o + sep + k + 4 > sizeof names) {
+            if (!o) { for (k = sizeof names - 5; k && ((unsigned char)v[i][k] & 0xc0) == 0x80; k--) {} o = (size_t)snprintf(names, sizeof names, "%.*s", (int)k, v[i]); }
+            snprintf(names + o, sizeof names - o, "…");
+            break;
+        }
+        o += (size_t)snprintf(names + o, sizeof names - o, "%s%s", sep ? ", " : "", v[i]);
+    }
+    lerr_set(out, n, "backup.sourceChanged", "path", names, NULL);
+    if (!strstr(out, " path=")) lerr_set(out, n, "backup.sourceChanged", "path", "…", NULL);
+}
+
 /* with the mutex held, right after a look (run_look). asked: the turn it had, for when it steps aside */
 static void do_snapshot(Dest *d, long asked) {
     char backups_dir[PATH_MAX], id[BKJ_ID], name[sizeof d->cj->name];
@@ -1534,9 +1595,12 @@ static void do_snapshot(Dest *d, long asked) {
     int nexcl = d->cj->nexcl;
     free(marks);
     int out = all_excluded(d->cj, d->cf);
-    if (what || out || (nmarks && !incl) || !excl) {        /* without memory for the marks: never the engine's "no marks", which is the whole home */
+    char *strict = incl ? calloc((size_t)nmarks, 1) : NULL;                 /* the ones that are a source itself */
+    for (int i = 0; strict && i < nmarks; i++) for (int k = 0; k < d->cj->nsrc; k++) strict[i] |= d->cj->src[k].rel && !strcmp(d->cj->src[k].rel, incl[i]);
+    if (what || out || (nmarks && (!incl || !strict)) || !excl) {        /* without memory for the marks: never the engine's "no marks", which is the whole home */
         rels_free(incl, nmarks);
         rels_free(excl, nexcl);
+        free(strict);
         failed(d, out ? "backup.allExcluded" : what ? "backup.sourceMissing" : "sys.unknown");
         emit();
         return;
@@ -1572,21 +1636,46 @@ static void do_snapshot(Dest *d, long asked) {
 
     char skip[PATH_MAX];
     double t0 = now_s();
-    int r = -1, n = 0;
+    int r = -1, n = 0, fd = -1, nbad = 0;
+    char at[BK_AT] = "";
     if (bk_dest_shared(d->path)) snprintf(run->error, sizeof run->error, "fileshare.placeShared");     /* asked again at the copy itself */
     else {
-        mkdir(backups_dir, 0700);
-        run->skip_real = realpath(backups_dir, skip) ? skip : NULL;
-        r = bk_snapshot(run, time(NULL));
+        /* all of it by one descriptor, which has the lock too (bk_snapshot takes it), until the list is read again */
+        if ((fd = bk_open(d->machine, 1, at)) >= 0) {
+            run->machine = at;
+            run->skip_real = realpath(backups_dir, skip) ? skip : NULL;
+            /* what the source was when it was chosen is asked again (docs/BACKUP-JOBS.md 3.1), and once more at the end: it may have
+             * changed in the hours a copy takes. Without it the rest is copied, and no old backup that still has it goes */
+            nbad = incl ? sources_changed(at, incl, strict, run->nincl, 0) : 0;
+            run->nincl -= nbad;
+            run->keep = (const char *const *)(incl ? incl + run->nincl : NULL);
+            run->nkeep = nbad;
+            run->thin_later = 1;
+            time_t t = time(NULL);
+            r = nbad && !run->nincl ? -1 : bk_snapshot(run, t);
+            if (!r && incl) {
+                int more = sources_changed(at, incl, strict, run->nincl, 1);
+                nbad += more;
+                run->keep = (const char *const *)incl + nmarks - nbad;
+            }
+            if (nbad && r <= 0 && !run->error[0]) changed_text(run->error, sizeof run->error, incl + nmarks - nbad, nbad);
+            if (!r) bk_thin(at, t, 0, run->keep, nbad);
+        } else if (errno == ELOOP) snprintf(run->error, sizeof run->error, "backup.folderIsLink");
+        else lerr_set(run->error, sizeof run->error, "backup.createFailed", "path", d->machine, "errno", lerr_errno(errno), NULL);
     }
     /* there, but not to be copied now (a running machine's): not "they aren't there" */
-    if (r < 0 && lerr_has(run->error, "backup.sourceMissing") && run->missing < (uint64_t)run->nincl) snprintf(run->error, sizeof run->error, "backup.sourceUnreadable");
+    if (r < 0 && !nbad && lerr_has(run->error, "backup.sourceMissing") && run->missing < (uint64_t)run->nincl) snprintf(run->error, sizeof run->error, "backup.sourceUnreadable");
     double secs = now_s() - t0;
-    if (!r && clean) bkc_checked_write(d->machine, run->id, d->sec->run);       /* what came before it is right, and so is this one */
-    if (!r && strcmp(id, BKJ_FIRST)) job_file(d->machine, id, name);
-    char (*ids)[BK_ID_LEN] = list_of(d->machine, &n);
+    if (!r && clean) bkc_checked_write(at, run->id, d->sec->run);       /* what came before it is right, and so is this one */
+    if (!r && strcmp(id, BKJ_FIRST)) job_file(at, id, name);
+    char (*ids)[BK_ID_LEN] = list_of(fd >= 0 ? at : d->machine, &n);
+    if (fd >= 0) close(fd);
+    run->machine = d->machine;
     rels_free(incl, nmarks);
     rels_free(excl, nexcl);
+    free(strict);
+    run->keep = NULL;
+    run->nkeep = 0;
 
     pthread_mutex_lock(&mu);
     mine = NULL;
@@ -1604,9 +1693,12 @@ static void do_snapshot(Dest *d, long asked) {
         if (aside) { if (!d->asked) d->asked = asked; }      /* it goes on, linking, when it is its turn again; nobody is told */
         else {
             memset(l, 0, sizeof *l);
-            l->ok = r == 0 ? 1 : r < 0 ? 0 : -1;             /* -1: interrupted: resumed next time */
-            snprintf(d->last_error, sizeof d->last_error, "%s", !r ? "" : r > 0 ? "backup.interrupted" : run->error[0] ? run->error : "sys.unknown");
-            if (!r) { d->last_ok = time(NULL); d->stopped = 0; }
+            int part = !r && nbad;                           /* made, but without one of its sources: it isn't a good one */
+            l->ok = part ? 0 : r == 0 ? 1 : r < 0 ? 0 : -1;  /* -1: interrupted: resumed next time */
+            snprintf(d->last_error, sizeof d->last_error, "%s", part ? run->error : !r ? "" : r > 0 ? "backup.interrupted" : run->error[0] ? run->error : "sys.unknown");
+            snprintf(d->partial, sizeof d->partial, "%s", part ? run->id : "");
+            if (part) d->stopped = time(NULL);               /* the next one is at its time, not at once */
+            else if (!r) { d->last_ok = time(NULL); d->stopped = 0; }
             l->files = run->files;
             l->copied = run->copied;
             l->linked = run->linked;
@@ -1625,12 +1717,12 @@ static void do_snapshot(Dest *d, long asked) {
             }
             l->nmissing = run->missing < BK_MISSING ? (int)run->missing : BK_MISSING;
             memcpy(l->missing, run->missing_names, sizeof l->missing);
-            snprintf(l->id, sizeof l->id, "%s", r == 0 ? run->id : "");
+            snprintf(l->id, sizeof l->id, "%s", r == 0 && !part ? run->id : "");
         }
         snprintf(why, sizeof why, "%s", d->last_error);
     } else if (r < 0) snprintf(why, sizeof why, "%s", run->error);
     relisted(d, ids, n);
-    int tell = !d->gone && (remember(d) || r < 0);
+    int tell = !d->gone && (remember(d) || r < 0 || nbad);
     unsigned long long c[5] = { run->files, run->copied, run->copied_bytes >> 20, run->linked, run->errors };
     work_end();                             /* the last use of d */
     emit();
@@ -1640,8 +1732,8 @@ static void do_snapshot(Dest *d, long asked) {
     char errs[48] = "";
     if (c[4]) snprintf(errs, sizeof errs, ", %llu errors", c[4]);
     fprintf(stderr, "backup: %s in %.1f s: %llu files, %llu copied (%llu MB), %llu linked%s%s%s\n",
-            r == 0 ? "done" : stopped ? "interrupted" : r > 0 ? "stepped aside" : "failed", secs, c[0], c[1], c[2], c[3], errs,
-            r < 0 ? ": " : "", r < 0 ? why : "");
+            r == 0 && nbad ? "done without all of its sources" : r == 0 ? "done" : stopped ? "interrupted" : r > 0 ? "stepped aside" : "failed", secs, c[0], c[1], c[2], c[3], errs,
+            r < 0 || (!r && nbad) ? ": " : "", r < 0 || (!r && nbad) ? why : "");
     if (tell) state_save();
     pthread_mutex_lock(&mu);
 }
@@ -1683,7 +1775,7 @@ static void do_restore(void) {
         work_begin(d, W_RESTORE, S_RESTORING);
     }
     const uint8_t *k = same ? take_key(d) : NULL;
-    int was_enc = same && want_enc(d);
+    int was_enc = same && is_enc(d);
     rres.recover = replace == BACKUP_RECOVER;
     emit();
     pthread_mutex_unlock(&mu);
@@ -1694,8 +1786,11 @@ static void do_restore(void) {
     const char *no = !items ? "backup.restoreStartFailed" : !same ? "backup.noDestination" : stop ? "backup.interrupted" :
                      bk_dest_shared(d->path) ? "fileshare.placeShared" : NULL;
     if (!no && to[0] && (!realpath(to, real) || !fsops_allowed(real) || fsops_protected(real))) no = "backup.destNotAllowed";
+    char at[BK_AT] = "";
+    int fd = no ? -1 : bk_open(d->machine, 0, at);
+    if (!no && fd < 0) no = errno == ELOOP ? "backup.folderIsLink" : "backup.noSuchBackup";
     if (!no) {
-        int info = bkc_info_read(d->machine, salt, chk);
+        int info = bkc_info_read(at, salt, chk);
         enc = !info;
         /* encrypted files are never put back as if they were the person's own; and where backups are encrypted, one that says
          * it isn't, with encryption.json gone, is anybody's (until the person says Don't Encrypt) */
@@ -1704,9 +1799,10 @@ static void do_restore(void) {
     }
     BkRestore o = { .cancel = cancel, .key = enc ? k : NULL };
     char folder[PATH_MAX] = "";
-    int r = no ? -1 : replace == BACKUP_RECOVER ? bk_recover(d->machine, id, (const char *const *)rels, n, home, &o, folder, sizeof folder) :
-            bk_restore_list(d->machine, id, (const char *const *)rels, n, to[0] ? real : home, replace, suffix, &o, items, restore_step, rels);
+    int r = no ? -1 : replace == BACKUP_RECOVER ? bk_recover(at, id, (const char *const *)rels, n, home, &o, folder, sizeof folder) :
+            bk_restore_list(at, id, (const char *const *)rels, n, to[0] ? real : home, replace, suffix, &o, items, restore_step, rels);
     if (no) snprintf(o.error, sizeof o.error, "%s", no);
+    if (fd >= 0) close(fd);
     pthread_mutex_lock(&mu);
     if (d) bkc_wipe(d->sec->run, sizeof d->sec->run);
     rres.done = 1;
@@ -1781,28 +1877,28 @@ static void do_setup(Dest *d) {
     emit();
     pthread_mutex_unlock(&mu);
     uint8_t salt[BKC_SALT], chk[16], k[BKC_KEY];
-    int info = bkc_info_read(d->machine, salt, chk), r;
-    char ids[4][BK_ID_LEN];
-    DIR *md = info > 0 ? opendir(d->machine) : NULL;
-    int unseen = info > 0 && !md && errno != ENOENT;
+    char ids[4][BK_ID_LEN], at[BK_AT] = "";
+    /* the folder is made now, and nobody else writes there meanwhile */
+    int fd = bk_open(d->machine, 1, at), e = errno, r;
+    int info = fd >= 0 ? bkc_info_read(at, salt, chk) : -1;
+    DIR *md = info > 0 ? opendir(at) : NULL;
+    int unseen = info > 0 && !md;
     if (md) closedir(md);
-    if (info < 0 || unseen) r = -6;                       /* never a new encryption.json over one that can't be read */
-    else if (!info) { r = bkc_unlock(d->machine, pass, k); if (r == -3) r = -6; }
-    else if (bk_list(d->machine, ids, 4) > 0) r = -3;           /* unencrypted backups already exist here */
-    else {
-        char m2[PATH_MAX + 4];
-        snprintf(m2, sizeof m2, "%s", d->machine);
-        for (char *p = m2 + 1; *p; p++) if (*p == '/') { *p = 0; mkdir(m2, 0700); *p = '/'; }
-        mkdir(m2, 0700);
-        r = bkc_setup(d->machine, pass, k);
-    }
+    if (fd < 0) r = e == ELOOP ? -8 : -4;
+    else if (bk_lock(fd)) r = -7;
+    else if (info < 0 || unseen) r = -6;                  /* never a new encryption.json over one that can't be read */
+    else if (!info) { r = bkc_unlock(at, pass, k); if (r == -3) r = -6; }
+    else if (bk_list(at, ids, 4) > 0) r = -3;             /* unencrypted backups already exist here */
+    else if (bk_drop_partial(at)) r = -4;                 /* one that was interrupted isn't a backup, and it is in the clear */
+    else r = bkc_setup(at, pass, k) ? -4 : 0;
+    if (fd >= 0) close(fd);
     bkc_wipe(pass, sizeof pass);
     pthread_mutex_lock(&mu);
     int save = 0;
     if (d->gone) d->open.going = 0;
     else {
         opened(d, no, r, k);
-        if (!r && !d->cf->encrypt) { d->cf->encrypt = save = 1; set.rev++; }     /* also when it was locked meanwhile: it is encrypted */
+        if (!r && (!d->cf->encrypt || d->cf->asked)) { d->cf->encrypt = save = 1; d->cf->asked = 0; set.rev++; }     /* also when it was locked meanwhile: it is encrypted */
     }
     bkc_wipe(k, sizeof k);
     let_go(d);
@@ -2044,7 +2140,7 @@ static void add_dest(Text *t, const Dest *d, time_t now, int names) {
     add(t, "{\"id\":\"%s\",\"state\":\"%s\",\"why\":\"%s\",\"available\":%s,\"checking\":%s,\"free\":%.0f,\"total\":%.0f,"
            "\"encrypted\":%s,\"locked\":%s,\"unreadable\":%s,\"sameDisk\":%s,\"next\":%lld,\"lastOk\":%lld,\"seen\":%lld,\"late\":%s,\"count\":%d,\"oldest\":%lld,\"progress\":",
         d->id, st, why, k ? tf(d->disk.avail) : "null", tf(checking(d)), d->disk.freeb, d->disk.totalb,
-        tf(want_enc(d)), tf(is_locked(d)), tf(k == 2 && d->disk.doubt), tf(d->disk.same), (long long)d->next, (long long)ok, (long long)d->was.seen, tf(late(d, now, ok)),
+        tf(is_enc(d)), tf(is_locked(d)), tf(k == 2 && d->disk.doubt), tf(d->disk.same), (long long)d->next, (long long)ok, (long long)d->was.seen, tf(late(d, now, ok)),
         here ? d->disk.n : d->was.count, (long long)(here ? d->disk.n ? bk_id_time(d->disk.ids[0]) : 0 : d->was.oldest));
     if (working == d && work == W_BACKUP) add_progress(t, d); else add(t, "null");
     add(t, ",\"last\":");
@@ -2253,7 +2349,10 @@ int backup_configure(const char *json, char *err, size_t n) {
     if (f) {
         f->cf->interval = c->interval;
         if (c->interval < 86400) f->cf->at = -1;
-        f->cf->encrypt = c->encrypt || f->enc;      /* backups that are encrypted stay so */
+        BkjDest now = { .encrypt = c->encrypt || f->enc };      /* backups that are encrypted stay so */
+        enc_asked(f, &now);
+        f->cf->asked = now.asked || (now.encrypt && f->cf->asked);
+        f->cf->encrypt = now.encrypt;
         first_def.encrypt = 0;
     } else first_def.encrypt = c->encrypt;
     first_def.interval = c->interval;
@@ -2450,7 +2549,15 @@ int backup_settings_set(const char *json, char *err, size_t n) {
         for (int k = 0, at = 0; k < j->ndests; at++) {
             BkjDest *c = &j->d[k];
             Dest *d = dest_of(j->id, c->id);
-            if (d && !strcmp(d->path, c->path)) { c->encrypt |= d->enc; d->pos = at; lost |= edit && edit_begin(j, c, d->cf); k++; continue; }
+            if (d && !strcmp(d->path, c->path)) {
+                c->encrypt |= d->enc;
+                c->asked = c->encrypt && d->cf->asked;
+                enc_asked(d, c);
+                d->pos = at;
+                lost |= edit && edit_begin(j, c, d->cf);
+                k++;
+                continue;
+            }
             Pend *p = KEEP(!p->source && !strcmp(p->job, j->id) && !strcmp(p->d.id, c->id) && !strcmp(p->sent, c->path));
             if (p) {
                 marks_free(&p->d);
@@ -2462,6 +2569,7 @@ int backup_settings_set(const char *json, char *err, size_t n) {
             }
             if (p) {
                 p->d = *c;
+                p->d.asked = c->encrypt;
                 p->pos = at;
                 c->incl = NULL;
                 c->nincl = 0;
@@ -2703,7 +2811,8 @@ static int ent_cmp(const void *a, const void *b) {
 /* a folder of a backup, read from the disk (ls_main's thread) */
 static char *ls_read(const char *machine, const char *id, const char *rel, int enc, char *err, size_t en) {
     char p0[PATH_MAX], snap[PATH_MAX], dir[PATH_MAX], real[PATH_MAX];
-    if (pathf(p0, sizeof p0, "%s/%s", machine, id) || !realpath(p0, snap)) { lerr_set(err, en, "backup.noSuchBackup", NULL); return NULL; }
+    struct stat sst;
+    if (!machine[0] || pathf(p0, sizeof p0, "%s/%s", machine, id) || lstat(p0, &sst) || !S_ISDIR(sst.st_mode) || !realpath(p0, snap)) { lerr_set(err, en, "backup.noSuchBackup", NULL); return NULL; }
     if (pathf(dir, sizeof dir, "%s%s%s", snap, rel[0] ? "/" : "", rel)) { lerr_set(err, en, "backup.badPath", NULL); return NULL; }
     size_t sl = strlen(snap);
     if (!realpath(dir, real) || strncmp(real, snap, sl) || (real[sl] && real[sl] != '/')) { lerr_set(err, en, "backup.badPath", NULL); return NULL; }
@@ -2750,7 +2859,10 @@ static char *ls_read(const char *machine, const char *id, const char *rel, int e
 static void *ls_main(void *arg) {
     struct Ls *l = arg;                     /* nobody else writes a slot being read */
     quiet_thread();
-    char err[160] = "", *j = ls_read(l->machine, l->id, l->rel, l->enc, err, sizeof err);
+    char err[160] = "", at[BK_AT];
+    int fd = bk_open(l->machine, 0, at);
+    char *j = ls_read(at, l->id, l->rel, l->enc, err, sizeof err);
+    if (fd >= 0) close(fd);
     pthread_mutex_lock(&mu);
     l->json = j;
     snprintf(l->err, sizeof l->err, "%s", err);
@@ -2886,7 +2998,9 @@ int backup_unlock_at(const BkAt *at, const char *pass, int create, char *err, si
     for (int i = 0; !r && i < w.n; i++) {
         Dest *d = w.d[i];
         if (all && !(is_locked(d) && d->disk.known == 2 && d->disk.avail)) continue;
-        if (working == d || opening(d)) { busy = 1; continue; }        /* the key of what is copying isn't changed */
+        /* the key of what is copying isn't changed. (One in the clear that stops because encryption was asked for: it is set up next) */
+        int stops = working == d && work == W_BACKUP && d->cancel && create && !is_enc(d);
+        if ((working == d && !stops) || opening(d)) { busy = 1; continue; }
         snprintf(d->sec->pass, sizeof d->sec->pass, "%s", pass);
         d->open.create = create != 0;
         d->open.want = 1;

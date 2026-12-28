@@ -24,6 +24,7 @@ static int log_held;
 #undef pthread_mutex_unlock
 #pragma GCC diagnostic ignored "-Wformat-truncation"
 #include <poll.h>
+#include "fd_path.h"
 
 static int fails, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
@@ -45,6 +46,8 @@ static int on_disk(const char *p) { size_t n = strlen(D); return p && !strncmp(p
 
 /* a call that reads a disk (or /sys, /proc) is about to run. -1: the disk was unplugged */
 static int touch(const char *what, const char *path) {
+    char real[PATH_MAX];
+    path = fd_path(path, real);
     int mine = pthread_equal(pthread_self(), interface_thread);
     if (!armed && mine) return 0;           /* the test's own calls; Backups' threads always go through the disk */
     if (mine) {
@@ -98,6 +101,19 @@ int __wrap_open(const char *p, int f, ...) {
     va_end(ap);
     return touch("open", p) ? -1 : __real_open(p, f, m);
 }
+int __real_openat(int d, const char *p, int f, ...);
+int __wrap_openat(int d, const char *p, int f, ...);
+int __wrap_openat(int d, const char *p, int f, ...) {
+    va_list ap;
+    char b[PATH_MAX];
+    va_start(ap, f);
+    mode_t m = f & O_CREAT ? (mode_t)va_arg(ap, int) : 0;
+    va_end(ap);
+    return touch("openat", fd_name(d, p, b)) ? -1 : __real_openat(d, p, f, m);
+}
+int __real_mkdirat(int d, const char *p, mode_t m);
+int __wrap_mkdirat(int d, const char *p, mode_t m);
+int __wrap_mkdirat(int d, const char *p, mode_t m) { char b[PATH_MAX]; return touch("mkdirat", fd_name(d, p, b)) ? -1 : __real_mkdirat(d, p, m); }
 /* the test's disk is an ordinary folder outside the test's home */
 int __real_fsops_allowed(const char *p);
 int __wrap_fsops_allowed(const char *p);

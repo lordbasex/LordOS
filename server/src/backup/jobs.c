@@ -133,6 +133,7 @@ static int id_read(const JVal *o, int wire, char id[BKJ_ID]) {
 
 static int dest_read(const JVal *o, int wire, const BkjJob *j, BkjDest *d, char *err, size_t en) {
     if (o->type != J_OBJ || id_read(o, wire, d->id) || bool_read(o, "encrypt", &d->encrypt)) return refuse(err, en, "backup.badConfig");
+    if (!wire) d->asked = d->encrypt && json_bool(o, "asked", 0);        /* not the window's to say */
     const char *p = json_str(o, "path");
     if (!p || !path_ok(p)) return refuse(err, en, "backup.badDest");
     memcpy(d->path, p, strlen(p) + 1);
@@ -323,7 +324,7 @@ static char *text_of(const BkjSet *s, size_t *len) {
             put(&o, ", \"interval\": "); quoted(&o, interval_word(d->interval));
             snprintf(at, sizeof at, d->at < 0 ? "null" : "\"%02d:%02d\"", d->at / 60, d->at % 60);
             put(&o, ", \"at\": "); put(&o, at);
-            put(&o, ", \"encrypt\": "); put(&o, yes(d->encrypt)); put(&o, " }");
+            put(&o, ", \"encrypt\": "); put(&o, yes(d->encrypt)); put(&o, d->encrypt && d->asked ? ", \"asked\": true }" : " }");
         }
         put(&o, "] }");
     }
@@ -500,7 +501,7 @@ static int adopt_dest(BkjSet *s, BkjJob *j, const Old *o, int had) {
             changed = 1;
         }
         if (k) { dest_to_front(j, k); changed = 1; }
-        if (o->encrypt) changed |= set_int(&j->d[0].encrypt, 1);
+        if (o->encrypt && !j->d[0].encrypt) { j->d[0].encrypt = 1; changed = 1; }      /* (not asked: that LordOS may have set it up) */
         if (!keep) changed |= set_interval(&j->d[0], o->interval);
     } else {
         BkjDest d = { .at = -1, .interval = 3600, .encrypt = o->encrypt };

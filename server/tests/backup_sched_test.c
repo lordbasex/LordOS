@@ -38,6 +38,7 @@ static char *strdup_(const char *s) { return __atomic_load_n(&no_memory, __ATOMI
 #include <ftw.h>
 #include <poll.h>
 #include <sys/wait.h>
+#include "fd_path.h"
 static int is_mu(pthread_mutex_t *m) { return m == &mu; }
 static int max_looks;                       /* with mu held */
 static void count_looks(void) { if (nlooks > max_looks) max_looks = nlooks; }
@@ -121,6 +122,8 @@ static int disk_of(const char *p) {
 }
 #define MODE(d) __atomic_load_n(&mode[d], __ATOMIC_SEQ_CST)
 static int touch(const char *what, const char *p, int writes) {
+    char real[PATH_MAX];
+    p = fd_path(p, real);
     if (in_api && !__atomic_fetch_add(&on_interface, 1, __ATOMIC_RELAXED)) snprintf(first_bad, sizeof first_bad, "%s %.200s by a call of the interface", what, p ? p : "?");
     if (held && !in_hook && !__atomic_fetch_add(&with_mu, 1, __ATOMIC_RELAXED)) snprintf(first_bad, sizeof first_bad, "%s %.200s with mu held", what, p ? p : "?");
     int d = disk_of(p);
@@ -166,6 +169,19 @@ int __wrap_open(const char *p, int f, ...) {
     if (f & O_CREAT && cut()) _exit(42);
     return touch("open", p, (f & (O_CREAT | O_WRONLY | O_RDWR)) != 0) ? -1 : __real_open(p, f, m);
 }
+int __real_openat(int d, const char *p, int f, ...);
+int __wrap_openat(int d, const char *p, int f, ...);
+int __wrap_openat(int d, const char *p, int f, ...) {
+    va_list ap;
+    char b[PATH_MAX];
+    va_start(ap, f);
+    mode_t m = f & O_CREAT ? (mode_t)va_arg(ap, int) : 0;
+    va_end(ap);
+    return touch("openat", fd_name(d, p, b), (f & (O_CREAT | O_WRONLY | O_RDWR)) != 0) ? -1 : __real_openat(d, p, f, m);
+}
+int __real_mkdirat(int d, const char *p, mode_t m);
+int __wrap_mkdirat(int d, const char *p, mode_t m);
+int __wrap_mkdirat(int d, const char *p, mode_t m) { char b[PATH_MAX]; return touch("mkdirat", fd_name(d, p, b), 1) ? -1 : __real_mkdirat(d, p, m); }
 int __real_fsops_allowed(const char *p);
 int __wrap_fsops_allowed(const char *p);
 int __wrap_fsops_allowed(const char *p) { (void)touch("fsops_allowed", p, 0); return disk_of(p) >= 0 || __real_fsops_allowed(p); }
@@ -176,13 +192,15 @@ int __real_bkj_source_check(const char *home_, const char *rel, char *e, size_t 
 int __wrap_bkj_source_check(const char *home_, const char *rel, char *e, size_t n);
 int __wrap_bkj_source_check(const char *home_, const char *rel, char *e, size_t n) {
     CHECK(!held && !in_api, "a source is asked about by the interface, or with mu held");
-    while (__atomic_load_n(&slow_source, __ATOMIC_SEQ_CST)) usleep(500);
+    while (!mine && __atomic_load_n(&slow_source, __ATOMIC_SEQ_CST)) usleep(500);          /* (a run asks too: that one isn't held up) */
     return __real_bkj_source_check(home_, rel, e, n);
 }
 
 /* ---- the interface ---- */
-static double worst;
-#define API(x) ({ double t_ = now_s(); in_api = 1; __auto_type r_ = (x); in_api = 0; t_ = now_s() - t_; if (t_ > worst) worst = t_; r_; })
+static double worst;                        /* (several threads call the interface: the harness's own lock) */
+static pthread_mutex_t worst_mu = PTHREAD_MUTEX_INITIALIZER;
+static void took(double t) { pthread_mutex_lock(&worst_mu); if (t > worst) worst = t; pthread_mutex_unlock(&worst_mu); }
+#define API(x) ({ double t_ = now_s(); in_api = 1; __auto_type r_ = (x); in_api = 0; took(now_s() - t_); r_; })
 static void quiet_unlock(void) { int was = in_hook; in_hook = 1; unlock_(&mu); in_hook = was; }
 #define IN(x) ({ lock_(&mu); __auto_type v_ = (x); quiet_unlock(); v_; })
 
@@ -196,7 +214,8 @@ int __wrap_bk_snapshot(BkRun *r, time_t t);
 int __wrap_bk_snapshot(BkRun *r, time_t t) {
     static const uint8_t zero[BKC_KEY];
     Dest *d = r->ud;
-    int disk = disk_of(r->machine), job = -1, all = 0, enc = 0;
+    char mreal[PATH_MAX];
+    int disk = disk_of(fd_path(r->machine, mreal)), job = -1, all = 0, enc = 0;
     lock_(&mu);
     for (int i = 0; i < set.njobs; i++) if (!strcmp(set.j[i].id, d->job)) job = i;
     int here = d->cf != NULL;
@@ -209,7 +228,7 @@ int __wrap_bk_snapshot(BkRun *r, time_t t) {
     CHECK(r->incl || !r->nincl, "the engine is given marks that aren't there: it would copy the whole home");
     /* (the settings may have changed since they were read; the "points" case does that) */
     if (here && !at_point) CHECK(all == !r->incl, "job %d on disk %d: %s", job, disk, all ? "marks where it is everything" : "everything where there are marks");
-    if (here) CHECK(!enc || r->key, "job %d on disk %d: encrypted, and without a key", job, disk);
+    if (here) CHECK(!enc || r->key || d->cancel, "job %d on disk %d: encrypted, and without a key", job, disk);
     if (r->key) CHECK(memcmp(r->key, zero, sizeof zero), "a key of zeros");
     if (r->key && memcmp(keys[disk], zero, sizeof zero)) CHECK(!memcmp(r->key, keys[disk], BKC_KEY), "disk %d is written with the key of another", disk);
     most_excl = r->nexcl;
@@ -1095,6 +1114,132 @@ static void c_edited(void) {
 }
 
 /* the marks, when there is no memory for them; what an exclusion leaves out; and as many exclusions as there can be */
+/* A folder that was chosen and is something else at the time of the backup: a link, or behind one. It isn't a good backup, the person is
+ * told which one, the rest is copied, and what there was of it stays however old it is */
+static int with_file(int d, const char *what) {
+    char c[4096], o[32] = "";
+    snprintf(c, sizeof c, "ls -d '%s/d%d/LordOS-Backups/'*-ana*/2*/%s 2>/dev/null | wc -l", T, d, what);
+    FILE *f = popen(c, "r");
+    if (f) { if (!fgets(o, sizeof o, f)) o[0] = 0; pclose(f); }
+    return atoi(o);
+}
+static void c_source_link(void) {
+    start();
+    sh("mkdir -p '%s/other/Pics/in' '%s/Pics/in' '%s/Docs/in'; echo old > '%s/Pics/in/i'; echo old > '%s/Docs/in/i'; ln -s '%s/other' '%s/Docs/always'", T, H, H, H, H, T, H);
+    CHECK(!set_jobs("[" JOB("Photos", "\"Pics\"", DEST("@0", "manual", "false")) "," JOB("Two", "\"Pics\",\"Docs\"", DEST("@1", "manual", "false"))
+                    "," JOB("Marks", "\"Docs\"", "{\"path\":\"@2\",\"include\":[\"Docs/in\",\"Docs/always\",\"Docs/a.txt\"],\"interval\":\"manual\",\"at\":null,\"encrypt\":false}") "]")
+          && WAIT(!pending() && ndests == 3 && !busy(), 5) && !run_all(), "%s", err);
+    char one[BKJ_ID], two[BKJ_ID], three[BKJ_ID];
+    snprintf(one, sizeof one, "%s", id_of(0, 0));
+    snprintf(two, sizeof two, "%s", id_of(1, 0));
+    snprintf(three, sizeof three, "%s", id_of(2, 0));
+    CHECK(says(one, "\"ok\":1") && says(two, "\"ok\":1") && says(three, "\"ok\":1") && with_file(0, "Pics/b.txt") == 1 && with_file(1, "Pics/b.txt") == 1 && with_file(2, "Docs/in/i") == 1 && with_file(2, "Docs/always") == 1,
+          "a mark that always was a link is copied as one: %.900s", about(three));
+    long ok0 = IN(DD(0, 0)->last_ok), ok1 = IN(DD(1, 0)->last_ok);
+
+    sh("mv '%s/Pics/b.txt' '%s/other/Pics/'; rm -r '%s/Pics' '%s/Docs/in'; ln -s '%s/other/Pics' '%s/Pics'; ln -s '%s/other' '%s/Docs/in'; echo new > '%s/other/Pics/new'; echo new > '%s/Docs/n'", H, T, H, H, T, H, T, H, T, H);
+    /* sixty days, with a backup each: only the newest is kept of what is older than that, but for the last with the photos */
+    for (int i = 0; i < 6; i++) { LATER(12 * 86400); CHECK(!run_all(), "%s", err); }
+    CHECK(says(one, "\"ok\":0") && says(one, "\"error\":\"backup.sourceChanged path=Pics\"") && says(one, "\"state\":\"failed\""), "nothing was copied, and it says why: %.900s", about(one));
+    CHECK(with_file(0, "") == 1 && with_file(0, "Pics/b.txt") == 1 && !is_there(0, "*/.inprogress-*") && IN(DD(0, 0)->last_ok) == ok0, "none was made, and the one there is stays");
+    CHECK(says(two, "\"ok\":0") && says(two, "\"error\":\"backup.sourceChanged path=Pics\"") && says(two, "\"state\":\"failed\""), "one of two: %.900s", about(two));
+    CHECK(with_file(1, "Docs/n") >= 2 && with_file(1, "Pics/b.txt") == 1 && with_file(1, "Pics") == 1, "the other is copied: %d; the photos stay: %d", with_file(1, "Docs/n"), with_file(1, "Pics/b.txt"));
+    CHECK(IN(DD(1, 0)->last_ok) == ok1 && !IN(DD(1, 0)->last.id[0]), "the last good one is the first");
+    CHECK(says(three, "\"error\":\"backup.sourceChanged path=Docs/in\"") && with_file(2, "Docs/in/i") == 1, "a mark inside a source that is a link now, and wasn't: %.900s", about(three));
+    /* without room, neither: the one with the photos isn't the one that goes */
+    lock_(&mu); char at[600]; snprintf(at, sizeof at, "%s", DD(1, 0)->machine); quiet_unlock();
+    const char *const stay[] = { "Pics" };
+    in_hook = 1;
+    bk_thin(at, time(NULL), UINT64_MAX, stay, 1);
+    in_hook = 0;
+    CHECK(with_file(1, "") == 2 && with_file(1, "Pics/b.txt") == 1, "the newest and the last with the photos: %d, %d", with_file(1, ""), with_file(1, "Pics/b.txt"));
+
+    /* the real folder again: a good one, and nothing is left of all that */
+    sh("rm '%s/Pics' '%s/Docs/in'; cp -r '%s/other/Pics' '%s/Pics'; mkdir '%s/Docs/in'", H, H, T, H, H);
+    LATER(5);
+    CHECK(!run_all() && says(one, "\"ok\":1") && says(two, "\"ok\":1") && says(three, "\"ok\":1") && with_file(0, "Pics/new") == 1, "%.900s", about(two));
+}
+
+/* Our own folder on a disk is a link, or there is a name that isn't a date: nothing is written where the link leads, the others go on, and
+ * the person is told */
+static void c_odd_disk(void) {
+    char host_[200], *n = NULL;
+    start();
+    CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@0", "manual", "false") "," DEST("@1", "manual", "false") "," DEST("@2", "manual", "false") "," DEST("@3", "manual", "false")) "]") && WAIT(!pending() && !busy(), 5), "%s", err);
+    lock_(&mu); snprintf(host_, sizeof host_, "%s", (n = strrchr(DD(0, 0)->machine, '/')) ? n + 1 : ""); quiet_unlock();
+    sh("mkdir -p '%s/Pics/sub' '%s/d0/LordOS-Backups' '%s/elsewhere'; ln -s '%s/Pics' '%s/d0/LordOS-Backups/%s'; ln -s '%s/elsewhere' '%s/d1/LordOS-Backups'", H, T, T, H, T, host_, T, T);
+    sh("mkdir -p '%s/d2/LordOS-Backups/%s/9999-12-31-235959/x' '%s/d2/LordOS-Backups/%s/2026-13-45-996199'; cd '%s' && find . | sort > ../before", T, host_, T, host_, H);
+    double t0 = now_s();
+    CHECK(!run_all(), "everything ends: %s", err);
+    CHECK(now_s() - t0 < 10 * slower, "at once");
+    for (int i = 0; i < 2; i++) CHECK(says(id_of(0, i), "\"state\":\"refused\",\"why\":\"backup.folderIsLink\"") && says(id_of(0, i), "\"count\":0"), "%.900s", about(id_of(0, i)));
+    sh("cd '%s' && find . | grep -v .config | grep -v .local | sort > ../after; grep -v .config ../before | grep -v .local | cmp - ../after; [ -z \"$(ls -A '%s/elsewhere')\" ]", H, T);
+    for (int i = 2; i < 4; i++) CHECK(says(id_of(0, i), "\"ok\":1") && says(id_of(0, i), "\"count\":1"), "the names that aren't of a backup don't count: %.900s", about(id_of(0, i)));
+    CHECK(is_there(2, "*/9999-12-31-235959/x") && is_there(2, "*/2026-13-45-996199"), "nor are they deleted: they aren't ours");
+    /* it is a folder again */
+    sh("rm '%s/d0/LordOS-Backups/%s'", T, host_);
+    LATER(5);
+    CHECK(!run_all() && SAYS(id_of(0, 0), "\"ok\":1", 5), "%.900s", about(id_of(0, 0)));
+}
+
+/* Encryption is asked for while it copies in the clear, and where there are backups in the clear */
+static void c_ask_encrypt(void) {
+    const char *one[] = { "Docs/a.txt" };
+    char id[BK_ID_LEN], a[BKJ_ID], b[BKJ_ID];
+    start();
+    sh("printf '%s work' > '%s/Docs/a.txt'; printf '%s photo' > '%s/Pics/b.txt'", SECRET, H, SECRET, H);
+    CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@0", "manual", "false") "," DEST("@1", "manual", "false")) "]") && WAIT(!pending() && !busy(), 5), "%s", err);
+    snprintf(a, sizeof a, "%s", id_of(0, 0));
+    snprintf(b, sizeof b, "%s", id_of(0, 1));
+#define ENC(id, was, now) ({ char k_[24]; snprintf(k_, sizeof k_, "\"id\":\"%s\"", id); char *t_ = strdup(now_text()), *p_ = strstr(t_, k_), *q_ = p_ ? strstr(p_, "\"encrypt\":" was) : NULL; \
+        static char o_[1 << 19]; snprintf(o_, sizeof o_, "%.*s\"encrypt\":" now "%s", (int)(q_ - t_), t_, q_ + strlen("\"encrypt\":" was)); free(t_); send_text(o_); })
+    /* before a byte is written (its folder is being made) */
+    set_mode(0, SILENT_WRITING);
+    CHECK(!API(backup_run_now_at(AT(0, 0), err, sizeof err)) && WAIT(work == W_BACKUP && waits(0), 5), "%s", err);
+    CHECK(!ENC(a, "false", "true") && IN(DD(0, 0)->cancel), "it is stopped at once: %s", err);
+    CHECK(!API(backup_unlock_at(AT(0, 0), "a passphrase of mine", 1, err, sizeof err)), "and its passphrase is taken: %s", err);
+    set_mode(0, FINE);
+    CHECK(SAYS(a, "\"unlock\":{\"done\":true,\"ok\":true", 10) && WAIT(!busy() && DD(0, 0)->last.id[0], 10), "set up, and it goes on by itself: %.900s", about(a));
+    CHECK(!in_the_clear(0) && nfiles && says(a, "\"encrypted\":true") && says(a, "\"ok\":1"), "not one file in the clear: %s", found);
+    CHECK(!strstr(saved(), "asked"), "%s", saved());
+
+    /* there are backups in the clear: it can't be set up there, they go on being restored, and it can be left without */
+    CHECK(!API(backup_run_now_at(AT(0, 1), err, sizeof err)) && WAIT(!busy() && DD(0, 1)->last.id[0], 10), "%s", err);
+    snprintf(id, sizeof id, "%s", IN(DD(0, 1)->last.id));
+    CHECK(!ENC(b, "false", "true") && says(b, "\"state\":\"locked\"") && says(b, "\"encrypted\":false") && says(b, "\"count\":1"), "asked for, and not so: %.900s", about(b));
+    CHECK(strstr(saved(), "\"encrypt\": true, \"asked\": true"), "%s", saved());
+    LATER(5);
+    (void)API(backup_run_now_at(AT(0, 1), err, sizeof err));
+    turn(100);
+    CHECK(WAIT(work == W_NONE, 5) && IN(DD(0, 1)->disk.n) == 1, "nothing more is written in the clear");
+    CHECK(!API(backup_unlock_at(AT(0, 1), "a passphrase of mine", 1, err, sizeof err)) && SAYS(b, "\"ok\":false,\"error\":\"backup.plainBackupsExist\"", 10), "%.900s", about(b));
+    sh("echo mine > '%s/Docs/a.txt'", H);
+    CHECK(!API(backup_restore_list_at(AT(0, 1), id, one, 1, 1, " (r)", NULL, err, sizeof err)) && WAIT(rres.done && work == W_NONE, 10) && IN(rres.ok) == 1, "they are restored: %s %s", err, rres.error);
+    sh("grep -q '%s' '%s/Docs/a.txt'", SECRET, H);
+    CHECK(!ENC(b, "true", "false") && !IN(DD(0, 1)->cf->encrypt) && !strstr(saved(), "asked"), "left without one: %s", err);
+    LATER(5);
+    CHECK(!API(backup_run_now_at(AT(0, 1), err, sizeof err)) && WAIT(!busy() && DD(0, 1)->disk.n == 2, 10) && says(b, "\"ok\":1"), "and it goes on: %.900s", about(b));
+
+    /* a disk that was encrypted isn't one that was only asked for: without its encryption.json it is a doubt, as before */
+    sh("rm '%s/d0/LordOS-Backups/'*/encryption.json", T);
+    CHECK(!API(backup_lock_at(NULL, err, sizeof err)), "%s", err);
+    snprintf(id, sizeof id, "%s", IN(DD(0, 0)->disk.ids[0]));
+    LATER(5);
+    CHECK(!API(backup_restore_list_at(AT(0, 0), id, one, 1, 0, " (r)", NULL, err, sizeof err)) && WAIT(rres.done && work == W_NONE, 10) && !IN(rres.ok) && strstr(rres.error, "encUnreadable"), "%s %s", err, rres.error);
+}
+/* the same, and the computer goes off before the passphrase is there: what an interrupted copy left in the clear isn't kept beside the
+ * encrypted ones */
+static void c_ask_left(void) {
+    start();
+    sh("printf '%s work' > '%s/Docs/a.txt'", SECRET, H);
+    CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@0", "manual", "true")) "]") && WAIT(!pending() && !busy(), 5), "%s", err);
+    CHECK(says(id_of(0, 0), "\"encrypted\":false") && strstr(saved(), "\"asked\": true"), "%.900s", about(id_of(0, 0)));
+    lock_(&mu); char at[600]; snprintf(at, sizeof at, "%s", DD(0, 0)->machine); quiet_unlock();
+    sh("mkdir -p '%s/.inprogress-2026-01-01-000000/Docs' '%s/.resume-2026-01-01-000001'; cp '%s/Docs/a.txt' '%s/.inprogress-2026-01-01-000000/Docs/'; cp '%s/Docs/a.txt' '%s/.resume-2026-01-01-000001/'", at, at, H, at, H, at);
+    CHECK(in_the_clear(0) == 2, "%d", nclear);
+    CHECK(!API(backup_unlock_at(AT(0, 0), "a passphrase of mine", 1, err, sizeof err)) && SAYS(id_of(0, 0), "\"unlock\":{\"done\":true,\"ok\":true", 10) && !in_the_clear(0), "%s", found);
+}
+
 static void c_marks(void) {
     start();
     CHECK(!set_jobs("[{\"name\":\"\",\"icon\":\"home\",\"sources\":[\"\"],\"exclude\":[],\"dests\":[{\"path\":\"@0\",\"include\":[\"Docs\"],\"interval\":\"manual\",\"at\":null,\"encrypt\":false}]}]"), "%s", err);
@@ -1447,7 +1592,7 @@ static void c_cut(void) {
 
 static const struct { const char *name; void (*fn)(void); int same; } cases[] = {       /* same: in the home of the one before */
     { "fields", c_fields, 0 }, { "at", c_at, 0 }, { "order", c_order, 0 }, { "one-bad", c_one_bad, 0 }, { "late", c_late, 0 }, { "removed", c_removed, 0 }, { "aside", c_aside, 0 },
-    { "encrypted", c_encrypted, 0 }, { "choices", c_choices, 0 }, { "edited", c_edited, 0 }, { "marks", c_marks, 0 }, { "points", c_points, 0 }, { "saving", c_saving, 0 }, { "many", c_many, 0 }, { "cut", c_cut, 0 },
+    { "encrypted", c_encrypted, 0 }, { "choices", c_choices, 0 }, { "edited", c_edited, 0 }, { "source-link", c_source_link, 0 }, { "odd-disk", c_odd_disk, 0 }, { "ask-encrypt", c_ask_encrypt, 0 }, { "ask-left", c_ask_left, 0 }, { "marks", c_marks, 0 }, { "points", c_points, 0 }, { "saving", c_saving, 0 }, { "many", c_many, 0 }, { "cut", c_cut, 0 },
     { "start-first", s_first, 0 }, { "start-again", s_again, 1 }, { "start-older", s_older, 1 }, { "start-damaged", s_damaged, 1 }, { "start-newer", s_newer, 1 }, { "start-unread", s_unread, 1 },
 };
 
