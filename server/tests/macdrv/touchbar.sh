@@ -8,7 +8,7 @@ set -eu
 H=$(cd "$(dirname "$0")" && pwd)
 VM=${1:?which VM folder?} DATA=${2:?which data folder?}
 shift 2
-[ $# -gt 0 ] || set -- install pc othermac mac driver usbmuxd broken boot-7.3 upgrade pc-7.3 mac-7.3 driver-7.3 remove
+[ $# -gt 0 ] || set -- install pc othermac mac driver usbmuxd broken boot-7.3 upgrade pc-7.3 mac-7.3 driver-7.3 remove removed
 fails=0
 PATH=$PATH:/usr/sbin
 for p in "$@"; do

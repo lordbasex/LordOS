@@ -63,6 +63,10 @@ static bool wake_after_sleep = true;
 module_param(wake_after_sleep, bool, 0644);
 MODULE_PARM_DESC(wake_after_sleep, "After suspend to RAM, tell the T1 through ACPI that the computer is awake; without it the bar stays dark until a restart (default: on)");
 
+static int request;
+module_param(request, int, 0444);
+MODULE_PARM_DESC(request, "How to ask for a mode (0: what is known for the model, 1: vendor request, 2: HID's own; default 0)");
+
 struct touchbar {
 	struct hid_device *hdev;
 	unsigned int report_id;		/* of the mode field */
@@ -518,10 +522,18 @@ static struct hid_field *find_mode_field(struct hid_device *hdev)
 {
 	struct hid_field *field = hid_find_field(hdev, HID_OUTPUT_REPORT, HID_GD_KEYBOARD, USAGE_MODE);
 
-	/* alone in a numbered report, one byte: what send_mode() writes */
-	if (!field || !field->report->id || field->report->maxfield != 1 || field->report_offset ||
-	    field->report_size != 8 || field->report_count != 1)
+	if (!field) {
+		hid_warn(hdev, "no Touch Bar mode in the T1's keyboard: left as a plain keyboard. Please tell LordOS\n");
 		return NULL;
+	}
+	/* alone in a numbered report, one byte: what send_mode() writes */
+	if (!field->report->id || field->report->maxfield != 1 || field->report_offset || field->report_size != 8 ||
+	    field->report_count != 1) {
+		hid_warn(hdev, "unknown Touch Bar mode (report %u, %u fields, offset %u, %u bits, %u values): left as a plain keyboard. Please tell LordOS\n",
+			 field->report->id, field->report->maxfield, field->report_offset, field->report_size,
+			 field->report_count);
+		return NULL;
+	}
 
 	return field;
 }
@@ -550,7 +562,7 @@ static int touchbar_probe(struct hid_device *hdev, const struct hid_device_id *i
 		return -ENOMEM;
 	tb->hdev = hdev;
 	tb->report_id = field->report->id;
-	tb->vendor_request = mac->driver_data;
+	tb->vendor_request = request ? request == 1 : !!mac->driver_data;
 	tb->mode = MODE_UNKNOWN;
 	tb->last_used = jiffies;
 	spin_lock_init(&tb->lock);
@@ -560,6 +572,10 @@ static int touchbar_probe(struct hid_device *hdev, const struct hid_device_id *i
 	ret = hid_hw_start(hdev, HID_CONNECT_HIDINPUT | HID_CONNECT_HIDRAW);
 	if (ret)
 		return ret;
+	if (!(hdev->claimed & HID_CLAIMED_INPUT)) {	/* it also starts with hidraw alone */
+		ret = -ENODEV;
+		goto stop;
+	}
 	ret = hid_hw_open(hdev);
 	if (ret)
 		goto stop;
@@ -580,6 +596,8 @@ static int touchbar_probe(struct hid_device *hdev, const struct hid_device_id *i
 	spin_lock_irq(&tb->lock);
 	work_soon(tb);
 	spin_unlock_irq(&tb->lock);
+	hid_info(hdev, "Touch Bar of the %s, %s request (LordOS's driver, not tested on a real Mac yet)\n", mac->matches[1].substr,
+		 tb->vendor_request ? "vendor" : "HID");
 
 	return 0;
 

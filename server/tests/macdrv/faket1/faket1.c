@@ -18,6 +18,7 @@
 
 static int variant; module_param(variant, int, 0644); /* 0 T1; 1 no mode field; 2 mode as 16 bit; 3 mode after another field; 4 no report id; 5 broken descriptor */
 static int pid = 0x8600; module_param(pid, int, 0444);
+static bool nosensor; module_param(nosensor, bool, 0444); /* leave out the light sensor's interface: its driver has a locking bug of its own, and lockdep stops looking after the first */
 static int stall_vendor; module_param(stall_vendor, int, 0644); /* -1 always, n: the next n */
 static int stall_class; module_param(stall_class, int, 0644);
 
@@ -187,7 +188,7 @@ static int do_config(struct usb_configuration *c)
 	int i, r;
 	for (i = 0; i < 4; i++) {
 		memset(&fn[i], 0, sizeof fn[i]);
-		fn[i].dummy = i < 2; fn[i].sensor = i == 3;
+		fn[i].dummy = i < 2 || (i == 3 && nosensor); fn[i].sensor = i == 3 && !nosensor;
 		fn[i].f.name = "t1"; fn[i].f.bind = t1_bind; fn[i].f.unbind = t1_unbind; fn[i].f.set_alt = t1_alt;
 		fn[i].f.disable = t1_disable; fn[i].f.setup = t1_setup;
 		r = usb_add_function(c, &fn[i].f);

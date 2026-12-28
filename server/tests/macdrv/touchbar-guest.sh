@@ -43,6 +43,8 @@ mac)
     /data/t1test none none installed | grep -vE 'plugged in|RESULT'
     replug
     is "again after unplugging it" has 2 hid-touchbar-mac
+    rmmod $M; sleep 1; udevadm trigger -c add -s hid; udevadm settle; sleep 1
+    is "and when it was there before udev started, as at boot" has 2 hid-touchbar-mac
     is "loaded, and hid_generic too" sh -c "grep -q '^$M ' /proc/modules && grep -q '^hid_generic ' /proc/modules"
     ;;
 driver)
@@ -104,13 +106,16 @@ upgrade)
 remove)
     fake
     is "the package is removed" dpkg -P $P
-    rmmod $M; sleep 2
-    is "the keyboard is the kernel's own driver's again" has 2 hid-generic
     is "DKMS has nothing of it" sh -c "! dkms status | grep -q $P"
     not "no module is left" sh -c "find /lib/modules -name '*touchbar-mac*' | grep -q ."
     not "no file is left" sh -c "ls -d /usr/src/$P* $RULE /var/lib/dkms/$P 2>/dev/null | grep -q ."
     find /lib/modules/$K -name '*.ko*' ! -path '*/updates/*' -exec sha256sum {} + | sort > /root/after
     is "Debian's modules are as they were" cmp /root/before /root/after
+    ;;
+removed)
+    fake
+    is "after a restart, the keyboard is the kernel's own driver's again" has 2 hid-generic
+    not "ours isn't loaded" loaded $M
     ;;
 esac
 if trouble; then bad "the kernel's log has no trouble"; else ok "the kernel's log has no trouble"; fi

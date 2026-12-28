@@ -4,8 +4,9 @@
  * keyboard and trackpad (uinput). Every result starts with "ok" or "FAIL". server/tests/macdrv/touchbar.sh runs it.
  *   t1test <hid-touchbar-mac.ko> <faket1.ko> <group> ...
  * Groups: basic-v basic-c (the form of the request the model takes first) stall malformed unplug autosuspend sleep
- * variants impostor fail other, and "installed", where the module must come by itself, from the installed package, and the fake T1
+ * variants impostor fail other alone, and "installed", where the module must come by itself, from the installed package, and the fake T1
  * is there already ("none" for both files).
+ * NOSENSOR=1 in the environment: a fake T1 without the light sensor, whose driver in the kernel has a locking bug of its own.
  * The VM needs an ACPI device APP7777 for "sleep" to reach the driver's ACPI call; without it the driver only warns.
  */
 #define _GNU_SOURCE
@@ -36,6 +37,7 @@ enum { FN = 1, SPECIAL = 2, OFF = 3 };
 
 static int bad, good;
 static const char *driver_ko, *fake_ko;
+static int nosensor;
 static int kbd = -1, tpd = -1;
 
 static void ok(int c, const char *f, ...)
@@ -86,6 +88,14 @@ static int insmod(const char *ko, const char *arg)
 
 	close(f);
 	return r;
+}
+
+static int plug_fake(int variant)
+{
+	char a[40];
+
+	snprintf(a, sizeof a, "variant=%d nosensor=%d", variant, nosensor);
+	return insmod(fake_ko, a);
 }
 
 static int rmmod(const char *n) { return syscall(SYS_delete_module, n, O_NONBLOCK) ? -errno : 0; }
@@ -457,6 +467,8 @@ static void t_light(void)
 {
 	char p[200], b[64];
 
+	if (nosensor)
+		return;
 	for (int i = 0; i < 9; i++) {
 		snprintf(p, sizeof p, "/sys/bus/iio/devices/iio:device%d/name", i);
 		if (rd(p, b, sizeof b) <= 0 || strcmp(b, "als"))
@@ -478,12 +490,12 @@ static void t_basic(char form)
 	char how;
 
 	ok(waitdrv(2, "hid-generic"), "without the driver, the keyboard interface is hid-generic's");
-	ok(waitdrv(3, "hid-sensor-hub"), "without the driver, the light sensor's is hid-sensor-hub's");
+	ok(nosensor || waitdrv(3, "hid-sensor-hub"), "without the driver, the light sensor's is hid-sensor-hub's");
 	clearlog();
 	r = load();
 	ok(r == 0, "the driver loads (%d)", r);
 	ok(waitdrv(2, OURS), "it takes the keyboard interface at once, without unplugging");
-	ok(!strcmp(drvof(3), "hid-sensor-hub"), "it leaves the light sensor's alone (%s)", drvof(3));
+	ok(nosensor || !strcmp(drvof(3), "hid-sensor-hub"), "it leaves the light sensor's alone (%s)", drvof(3));
 	ok(waitmode(SPECIAL, 5000), "the bar shows the special keys");
 	lastmode(&how, &n, 0);
 	ok(how == form && n == 1, "with one request, form %c (%d)", how, n);
@@ -497,9 +509,11 @@ static void t_basic(char form)
 	drain(f);
 	report(mods, 9);
 	bar(0);
+	settle();
 	ok(events(f, o, 64, 80) == 0, "modifiers nobody pressed are dropped");
 	report(letters, 9);
 	bar(0);
+	settle();
 	ok(events(f, o, 64, 80) == 0, "letters from the bar are dropped");
 
 	t = fnto(1, FN, 1500);
@@ -863,14 +877,12 @@ static void t_variants(void)
 	static const char *what[] = { "", "no mode field", "a 16-bit mode", "the mode not first", "no report number",
 				      "a broken descriptor" };
 	int f, key;
-	char a[20];
 
 	rmmod("faket1");
 	ms(200);
 	load();
 	for (int v = 1; v <= 5; v++) {
-		snprintf(a, sizeof a, "variant=%d", v);
-		insmod(fake_ko, a);
+		plug_fake(v);
 		ms(1200);
 		f = evopen(NAME);
 		key = f >= 0 && v == 1 ? touch(f, 0x29) : KEY_ESC;
@@ -895,8 +907,22 @@ static void t_variants(void)
 
 	t_impostor();
 	ok(unload() == 0, "it unloads");
-	insmod(fake_ko, "");
+	plug_fake(0);
 	waitdrv(2, "hid-generic");
+}
+
+/* the kernel's own drivers alone, to see what they do without ours */
+static void t_alone(void)
+{
+	ok(waitdrv(3, "hid-sensor-hub"), "the light sensor's interface is hid-sensor-hub's");
+	t_light();
+	plug(0);
+	ms(500);
+	plug(1);
+	ok(waitdrv(3, "hid-sensor-hub"), "and after unplugging it");
+	rmmod("faket1");
+	ms(500);
+	plug_fake(0);
 }
 
 /* the n-th memory request of loading fails, for each n */
@@ -913,6 +939,7 @@ static void t_fail(void)
 	wr("/sys/kernel/debug/failslab/ignore-gfp-wait", "0");
 	wr("/sys/kernel/debug/failslab/verbose", "0");
 	for (int i = 1; i <= 220; i++) {
+		clearlog();
 		p = fork();
 		if (!p) {
 			f = open("/proc/thread-self/fail-nth", O_WRONLY);
@@ -926,6 +953,10 @@ static void t_fail(void)
 			refused++;
 		} else {
 			loaded++;
+			/* a volume key reaches the input device, or there is none to reach */
+			if (waitmode(SPECIAL, 300))
+				bar(0x45);
+			bar(0);
 			ms(20);
 			if (unload())
 				printf("     unload %d refused\n", i);
@@ -973,8 +1004,9 @@ int main(int c, char **v)
 	fake_ko = v[2];
 	kbd = internal(1);
 	tpd = internal(0);
+	nosensor = !!getenv("NOSENSOR");
 	if (strcmp(fake_ko, "none")) {
-		r = insmod(fake_ko, "");
+		r = plug_fake(0);
 		ok(r == 0, "the fake T1 is plugged in (%d)", r);
 	}
 	ms(1000);
@@ -1003,6 +1035,8 @@ int main(int c, char **v)
 			t_other();
 		else if (!strcmp(v[i], "impostor"))
 			t_impostor();
+		else if (!strcmp(v[i], "alone"))
+			t_alone();
 		else if (!strcmp(v[i], "installed"))
 			t_installed();
 		else
