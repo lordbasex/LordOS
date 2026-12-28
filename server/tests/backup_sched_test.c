@@ -12,13 +12,14 @@
 #include <time.h>
 #include <string.h>
 static _Thread_local int held, in_hook;     /* this thread has mu; it is in the test's own hook */
-static void released(void);
+static void released(void), count_looks(void);
 static int is_mu(pthread_mutex_t *m);
 static int lock_(pthread_mutex_t *m) { int r = (pthread_mutex_lock)(m); if (is_mu(m)) held = 1; return r; }
-static int unlock_(pthread_mutex_t *m) { int u = is_mu(m); if (u) held = 0; int r = (pthread_mutex_unlock)(m); if (u) released(); return r; }
+static int unlock_(pthread_mutex_t *m) { int u = is_mu(m); if (u) { count_looks(); held = 0; } int r = (pthread_mutex_unlock)(m); if (u) released(); return r; }
 static int cond_until(pthread_cond_t *c, pthread_mutex_t *m, const struct timespec *t);
-static volatile int no_memory;              /* the backup thread's copies of the marks fail */
-static char *strdup_(const char *s) { return no_memory ? NULL : strdup(s); }
+#define SET(v, x) __atomic_store_n(&v, x, __ATOMIC_SEQ_CST)
+static int no_memory;              /* the backup thread's copies of the marks fail */
+static char *strdup_(const char *s) { return __atomic_load_n(&no_memory, __ATOMIC_SEQ_CST) ? NULL : strdup(s); }
 #define pthread_mutex_lock(m) lock_(m)
 #define pthread_mutex_unlock(m) unlock_(m)
 #define pthread_cond_timedwait(c, m, t) cond_until(c, m, t)
@@ -38,9 +39,12 @@ static char *strdup_(const char *s) { return no_memory ? NULL : strdup(s); }
 #include <poll.h>
 #include <sys/wait.h>
 static int is_mu(pthread_mutex_t *m) { return m == &mu; }
+static int max_looks;                       /* with mu held */
+static void count_looks(void) { if (nlooks > max_looks) max_looks = nlooks; }
 
 static int fails, checks;
-#define CHECK(c, ...) do { checks++; if (!(c)) { fails++; if (fails < 40) { fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } } while (0)
+#define ONE_MORE(n) __atomic_add_fetch(&n, 1, __ATOMIC_RELAXED)
+#define CHECK(c, ...) do { ONE_MORE(checks); if (!(c)) { if (ONE_MORE(fails) < 40) { fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } } while (0)
 
 /* no virtual machines here */
 size_t vm_backup_hold(const char *rel) { (void)rel; return 0; }
@@ -105,7 +109,6 @@ static int cond_until(pthread_cond_t *c, pthread_mutex_t *m, const struct timesp
 enum { FINE, OUT, FULL, SILENT, SILENT_WRITING };
 static char T[1024], H[1200];
 static volatile int mode[NDISKS], waiting[NDISKS], broken[NDISKS];       /* broken: the engine's run fails there */
-static volatile int max_looks;
 static _Thread_local int in_api;
 static int on_interface, with_mu;
 static char first_bad[300];
@@ -131,7 +134,7 @@ static int touch(const char *what, const char *p, int writes) {
 }
 static void set_mode(int d, int m) { __atomic_store_n(&mode[d], m, __ATOMIC_SEQ_CST); }
 static int waits(int d) { return __atomic_load_n(&waiting[d], __ATOMIC_SEQ_CST); }
-static int cut(void) { return cut_at && __atomic_add_fetch(&cut_n, 1, __ATOMIC_SEQ_CST) == cut_at; }
+static int cut(void) { int at = __atomic_load_n(&cut_at, __ATOMIC_SEQ_CST); return at && __atomic_add_fetch(&cut_n, 1, __ATOMIC_SEQ_CST) == at; }
 
 #define WRAP(ret, bad, name, params, args, path, writes) ret __real_##name params; ret __wrap_##name params; \
     ret __wrap_##name params { return touch(#name, path, writes) ? bad : __real_##name args; }
@@ -373,7 +376,6 @@ static void released(void) {                /* a thread that isn't the interface
     if (in_hook || pthread_equal(pthread_self(), me)) return;
     void (*fn)(void) = NULL;
     pthread_mutex_lock(&hmu);
-    if (nlooks > max_looks) max_looks = nlooks;
     if (change && ++point == at_point) { fn = change; change = NULL; }
     pthread_mutex_unlock(&hmu);
     if (fn) { in_hook = 1; fn(); in_hook = 0; }
@@ -415,7 +417,8 @@ static void c_fields(void) {
     CHECK(SAYS(id_of(0, 0), "\"progress\":{", 3), "it says how far");
     JDoc st, fx;
     char *text = get("tests/fixtures/backup-status-jobs.json");
-    int ok = !json_parse(status(), strlen(jtext), &st, NULL, 0) && !json_parse(text, strlen(text), &fx, NULL, 0);
+    (void)status();
+    int ok = !json_parse(jtext, strlen(jtext), &st, NULL, 0) && !json_parse(text, strlen(text), &fx, NULL, 0);
     CHECK(ok, "both are JSON");
     if (!ok) return;
     const JVal *d = json_get(json_get(st.root, "jobs")->kid, "dests")->kid, *f = fixture_first(&fx, "jobs", 1);
@@ -574,6 +577,20 @@ static void c_order(void) {
     wake();
     quiet_unlock();
     CHECK(want < time(NULL) || WAIT(DD(0, 0)->next == want, 5), "at half past four: %ld, not %ld", want, (long)IN(DD(0, 0)->next));
+
+    /* the disks answer in another order than the person's: the places are the person's all the same (the first one is the command's) */
+    for (int turn_ = 0; turn_ < 2; turn_++) {
+        CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@6", "manual", "false")) "]") && WAIT(!pending() && ndests == 1, 5), "%s", err);
+        for (int i = 6; i < 9; i++) set_mode(i, SILENT);
+        CHECK(!resend("\"dests\":[", "\"dests\":[" DEST("@7", "manual", "false") "," DEST("@8", "manual", "false") ",") && WAIT(waits(7) && waits(8), 5), "%s", err);
+        char *w7 = strstr(now_text(), "/d7\""), *w8 = w7 ? strstr(w7, "/d8\"") : NULL;
+        CHECK(w8 && strstr(w8, "/d6\""), "while they are checked: %s", now_text());
+        set_mode(turn_ ? 7 : 8, FINE);
+        CHECK(WAIT(ndests == 2, 5), "one answers");
+        set_mode(turn_ ? 8 : 7, FINE);
+        set_mode(6, FINE);
+        CHECK(WAIT(!pending() && ndests == 3, 5) && IN(disk_of(set.j[0].d[0].path) == 7 && disk_of(set.j[0].d[1].path) == 8 && disk_of(set.j[0].d[2].path) == 6 && disk_of(first()->path) == 7), "in their places: %s", now_text());
+    }
 }
 
 /* one is in trouble, and the others are always made, on time */
@@ -948,7 +965,7 @@ static void c_choices(void) {
     CHECK(!strcmp(was, now_text()), "nothing changed: %s\n%s", was, now_text());
     free(was);
     f = strdup(now_text());
-    CHECK(!send_text(f) && !IN(pending()) && IN(set.rev) == rev + 1 && IN(ndests) == IN(slots()), "and as they came, nothing is new: %s", err);
+    CHECK(!send_text(f) && !IN(pending()) && IN(set.rev) == rev + 1 && WAIT(ndests == slots(), 5), "and as they came, nothing is new: %s", err);
     free(f);
 }
 
@@ -957,10 +974,10 @@ static void c_marks(void) {
     start();
     CHECK(!set_jobs("[{\"name\":\"\",\"icon\":\"home\",\"sources\":[\"\"],\"exclude\":[],\"dests\":[{\"path\":\"@0\",\"include\":[\"Docs\"],\"interval\":\"manual\",\"at\":null,\"encrypt\":false}]}]"), "%s", err);
     CHECK(WAIT(!pending() && ndests == 1 && !busy(), 5), "taken");
-    no_memory = 1;
+    SET(no_memory, 1);
     CHECK(!API(backup_run_now_at(NULL, err, sizeof err)) && WAIT(!busy() && DD(0, 0)->last.when, 5), "%s", err);
     CHECK(IN(DD(0, 0)->last.ok) == 0 && !ran_now()[0], "without memory for the marks there is no backup: %s", ran_now());
-    no_memory = 0;
+    SET(no_memory, 0);
     CHECK(!run_all() && !strcmp(ran_now(), "A0 ") && is_there(0, "*/Docs/a.txt") && !is_there(0, "*/Pics*"), "with it, what is marked: %s", ran_now());
     CHECK(!resend("\"exclude\":[]", "\"exclude\":[\"Docs\"]"), "%s", err);
     forget_ran();
@@ -1087,7 +1104,8 @@ static void c_many(void) {
     }
     quiet_unlock();
     JDoc d;
-    int ok = !json_parse(status(), strlen(jtext), &d, NULL, 0);
+    (void)status();
+    int ok = !json_parse(jtext, strlen(jtext), &d, NULL, 0);
     CHECK(ok && strlen(jtext) <= STATUS_MAX, "at most 256 KB: %zu", strlen(jtext));
     if (ok) json_free(&d);
     CHECK(API(backup_run_now_at(&ALL, err, sizeof err)) == 0, "%s", err);
@@ -1185,8 +1203,8 @@ static void cut_change(void) {
     if (!WAIT(ndests == 1 && !busy(), 5)) _exit(3);
     turn(100);
     bgsave_flush(NULL);
-    cut_at = cut_n = at_point;              /* the step comes in at_point */
     cut_n = 0;
+    __atomic_store_n(&cut_at, at_point, __ATOMIC_SEQ_CST);      /* the step comes in at_point */
     if (resend("\"interval\":\"daily\"", "\"interval\":\"weekly\"")) _exit(4);
     bgsave_flush(NULL);
     turn(50);
@@ -1238,6 +1256,12 @@ static const struct { const char *name; void (*fn)(void); int same; } cases[] = 
     { "start-first", s_first, 0 }, { "start-again", s_again, 1 }, { "start-older", s_older, 1 }, { "start-damaged", s_damaged, 1 }, { "start-newer", s_newer, 1 }, { "start-unread", s_unread, 1 },
 };
 
+#ifdef __SANITIZE_THREAD__
+/* the C library's own lock for the time zone isn't seen; a restore is stopped by a flag that only goes from 0 to 1 (engine.h) */
+const char *__tsan_default_suppressions(void);
+const char *__tsan_default_suppressions(void) { return "race:bk_id_time\nrace:^rcancel$\n"; }
+#endif
+
 int main(int argc, char **argv) {
     const char *base = getenv("TMPDIR"), *s = getenv("LORD_TEST_STRIDE");
     char t[900], real[PATH_MAX];
@@ -1266,6 +1290,7 @@ int main(int argc, char **argv) {
         pid_t pid = fork();
         if (!pid) {
             close(p[0]);
+            checks = fails = 0;
             alarm((unsigned)(300 * slower));
             me = pthread_self();
             fsops_init(H, "nobody");

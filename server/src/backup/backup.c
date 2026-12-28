@@ -121,6 +121,7 @@ static char secret_used[DESTS_MAX + 32];
 /* A destination: a job on a disk */
 typedef struct Dest {
     int refs, gone;                         /* gone: removed. Whoever holds it drops what it was doing */
+    int pos;                                /* its place in its job, as the person sent it: the disks answer in any order */
     long no;                                /* never used again: a listing knows whose it is */
     char job[BKJ_ID], id[BKJ_ID], path[PATH_MAX], machine[PATH_MAX];
     BkjJob *cj;                             /* its settings, in `set`: with mu held and only while it isn't gone */
@@ -670,7 +671,7 @@ static int load_config(void) {
     }
     free(jt);
     free(ot);
-    for (int i = 0; i < set.njobs; i++) for (int k = 0; k < set.j[i].ndests; k++) dest_new(&set.j[i], &set.j[i].d[k]);
+    for (int i = 0; i < set.njobs; i++) for (int k = 0; k < set.j[i].ndests; k++) { Dest *d = dest_new(&set.j[i], &set.j[i].d[k]); if (d) d->pos = k; }
     dests_order();
     state_load();
     return save;
@@ -967,10 +968,10 @@ static const char *dest_taken(BkjJob *j, Pend *p, const char *real) {
         }
     }
     snprintf(p->d.path, sizeof p->d.path, "%s", real);
-    int pause = old && old->pause;
+    int pause = old && old->pause, pos = old && p->legacy ? old->pos : p->pos;
     if (old) dest_drop(old);                    /* first, so that there is room for this one */
     if (at >= 0) dest_conf_remove(j, at);
-    else at = p->pos < j->ndests ? p->pos : j->ndests;
+    else for (at = 0; at < j->ndests; at++) { const Dest *o = dest_of(j->id, j->d[at].id); if (o && o->pos > p->pos) break; }
     Dest *d = dest_new(j, &p->d);
     if (!d) { dests_order(); return "backup.busy"; }
     memmove(&j->d[at + 1], &j->d[at], (size_t)(j->ndests++ - at) * sizeof *j->d);
@@ -979,6 +980,7 @@ static const char *dest_taken(BkjJob *j, Pend *p, const char *real) {
     p->d.nincl = 0;
     dests_order();
     d->pause = pause;
+    d->pos = pos;
     if (p->run) d->asked = ++ask_no;
     look(d);
     return NULL;
@@ -1441,7 +1443,7 @@ static void do_snapshot(Dest *d, long asked) {
     for (int i = 0; i < nexcl && run->nexcl < BK_MAX_EXCL; i++) run->excl[run->nexcl++] = excl[i];
     run->incl = (const char *const *)incl;
     run->nincl = incl ? nmarks : 0;
-    run->cancel = &d->cancel;
+    run->cancel = NULL;                     /* checkpoint says it, with mu: asked at the same places */
     run->key = how == RUN_ENCRYPTED ? take_key(d) : NULL;
     int clean = run->key && d->chk.st == CHK_DONE && !d->chk.r.nwrong && !d->chk.r.errors;
     run->checkpoint = checkpoint;
@@ -2222,10 +2224,13 @@ char *backup_settings_json(void) {
         for (int k = 0; k < j->nexcl; k++) { if (k) add(t, ","); quote(t, j->excl[k]); }
         add(t, "],\"dests\":[");
         n = 0;
-        for (int k = 0; k <= j->ndests; k++) {          /* each where it will be */
+        for (int k = 0, from = 0; k <= j->ndests; k++) {        /* each where it will be */
+            const Dest *d = k < j->ndests ? dest_of(j->id, j->d[k].id) : NULL;
+            int to = d ? d->pos : INT_MAX;
             for (const Pend *p = pends; p; p = p->next)
-                if (!p->source && p->st <= P_CHECKING && !strcmp(p->job, j->id) && (p->pos == k || (k == j->ndests && p->pos > k))) add_conf(t, &p->d, 1, &n);
+                if (!p->source && p->st <= P_CHECKING && !strcmp(p->job, j->id) && p->pos >= from && p->pos < to) add_conf(t, &p->d, 1, &n);
             if (k < j->ndests) add_conf(t, &j->d[k], 0, &n);
+            from = to;
         }
         add(t, "]}");
     }
@@ -2334,7 +2339,7 @@ int backup_settings_set(const char *json, char *err, size_t n) {
         for (int k = 0, at = 0; k < j->ndests; at++) {
             BkjDest *c = &j->d[k];
             Dest *d = dest_of(j->id, c->id);
-            if (d && !strcmp(d->path, c->path)) { c->encrypt |= d->enc; k++; continue; }
+            if (d && !strcmp(d->path, c->path)) { c->encrypt |= d->enc; d->pos = at; k++; continue; }
             Pend *p = KEEP(!p->source && !strcmp(p->job, j->id) && !strcmp(p->d.id, c->id) && !strcmp(p->sent, c->path));
             if (p) {
                 for (int m = 0; m < p->d.nincl; m++) free(p->d.incl[m]);
