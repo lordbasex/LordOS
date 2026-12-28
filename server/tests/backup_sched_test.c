@@ -287,6 +287,7 @@ static char *get(const char *path) {
     o[n] = 0;
     return o;
 }
+static char *in_home(const char *name) { static char p[PATH_MAX]; snprintf(p, sizeof p, "%s/%s", H, name); return p; }
 static char *conf(const char *name) { static char p[4][PATH_MAX]; static int k; char *o = p[k++ % 4]; snprintf(o, PATH_MAX, "%s/.config/lordos/%s", H, name); return o; }
 static char *saved(void) { bgsave_flush(NULL); return get(conf("backup-jobs.json")); }
 
@@ -1201,24 +1202,27 @@ static void c_ask_encrypt(void) {
     set_mode(0, FINE);
     CHECK(SAYS(a, "\"unlock\":{\"done\":true,\"ok\":true", 10) && WAIT(!busy() && DD(0, 0)->last.id[0], 10), "set up, and it goes on by itself: %.900s", about(a));
     CHECK(!in_the_clear(0) && nfiles && says(a, "\"encrypted\":true") && says(a, "\"ok\":1"), "not one file in the clear: %s", found);
-    CHECK(!strstr(saved(), "asked"), "%s", saved());
+    CHECK(strstr(saved(), "\"encrypt\": true, \"sealed\": true"), "%s", saved());
+    CHECK(!ENC(a, "true", "false") && IN(DD(0, 0)->cf->encrypt && DD(0, 0)->cf->sealed), "and it stays so: %s", err);
 
-    /* there are backups in the clear: it can't be set up there, they go on being restored, and it can be left without */
+    /* there are backups in the clear: it can't be set up there. Left without one, which only the person says, they are restored and it goes on */
     CHECK(!API(backup_run_now_at(AT(0, 1), err, sizeof err)) && WAIT(!busy() && DD(0, 1)->last.id[0], 10), "%s", err);
     snprintf(id, sizeof id, "%s", IN(DD(0, 1)->last.id));
     CHECK(!ENC(b, "false", "true") && says(b, "\"state\":\"locked\"") && says(b, "\"encrypted\":false") && says(b, "\"count\":1"), "asked for, and not so: %.900s", about(b));
-    CHECK(strstr(saved(), "\"encrypt\": true, \"asked\": true"), "%s", saved());
+    CHECK(strstr(strstr(saved(), b), "\"encrypt\": true }"), "it isn't sealed: %s", saved());
     LATER(5);
     (void)API(backup_run_now_at(AT(0, 1), err, sizeof err));
     turn(100);
     CHECK(WAIT(work == W_NONE, 5) && IN(DD(0, 1)->disk.n) == 1, "nothing more is written in the clear");
     CHECK(!API(backup_unlock_at(AT(0, 1), "a passphrase of mine", 1, err, sizeof err)) && SAYS(b, "\"ok\":false,\"error\":\"backup.plainBackupsExist\"", 10), "%.900s", about(b));
     sh("echo mine > '%s/Docs/a.txt'", H);
+    CHECK(!API(backup_restore_list_at(AT(0, 1), id, one, 1, 1, " (r)", NULL, err, sizeof err)) && WAIT(rres.done && work == W_NONE, 10) && !IN(rres.ok) && !strcmp(rres.error, "backup.encAsked"), "what to do is said: %s %s", err, rres.error);
+    CHECK(!ENC(b, "true", "false") && !IN(DD(0, 1)->cf->encrypt), "left without one: %s", err);
+    LATER(5);
     CHECK(!API(backup_restore_list_at(AT(0, 1), id, one, 1, 1, " (r)", NULL, err, sizeof err)) && WAIT(rres.done && work == W_NONE, 10) && IN(rres.ok) == 1, "they are restored: %s %s", err, rres.error);
     sh("grep -q '%s' '%s/Docs/a.txt'", SECRET, H);
-    CHECK(!ENC(b, "true", "false") && !IN(DD(0, 1)->cf->encrypt) && !strstr(saved(), "asked"), "left without one: %s", err);
     LATER(5);
-    CHECK(!API(backup_run_now_at(AT(0, 1), err, sizeof err)) && WAIT(!busy() && DD(0, 1)->disk.n == 2, 10) && says(b, "\"ok\":1"), "and it goes on: %.900s", about(b));
+    CHECK(!API(backup_run_now_at(AT(0, 1), err, sizeof err)) && WAIT(!busy() && DD(0, 1)->disk.n == 3, 10) && says(b, "\"ok\":1"), "and it goes on, with the one that waited: %.900s", about(b));
 
     /* a disk that was encrypted isn't one that was only asked for: without its encryption.json it is a doubt, as before */
     sh("rm '%s/d0/LordOS-Backups/'*/encryption.json", T);
@@ -1233,12 +1237,55 @@ static void c_ask_left(void) {
     start();
     sh("printf '%s work' > '%s/Docs/a.txt'", SECRET, H);
     CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@0", "manual", "true")) "]") && WAIT(!pending() && !busy(), 5), "%s", err);
-    CHECK(says(id_of(0, 0), "\"encrypted\":false") && strstr(saved(), "\"asked\": true"), "%.900s", about(id_of(0, 0)));
+    CHECK(says(id_of(0, 0), "\"encrypted\":false") && !strstr(saved(), "sealed"), "%.900s", about(id_of(0, 0)));
     lock_(&mu); char at[600]; snprintf(at, sizeof at, "%s", DD(0, 0)->machine); quiet_unlock();
     sh("mkdir -p '%s/.inprogress-2026-01-01-000000/Docs' '%s/.resume-2026-01-01-000001'; cp '%s/Docs/a.txt' '%s/.inprogress-2026-01-01-000000/Docs/'; cp '%s/Docs/a.txt' '%s/.resume-2026-01-01-000001/'", at, at, H, at, H, at);
     CHECK(in_the_clear(0) == 2, "%d", nclear);
     CHECK(!API(backup_unlock_at(AT(0, 0), "a passphrase of mine", 1, err, sizeof err)) && SAYS(id_of(0, 0), "\"unlock\":{\"done\":true,\"ok\":true", 10) && !in_the_clear(0), "%s", found);
 }
+
+/* Whoever has the disk empties an encrypted destination, lets it be looked at, and leaves backups in the clear there: they are never
+ * restored as the person's, whatever became of the settings meanwhile. What a disk holds says nothing about what it should be */
+static int looks_twice(void) {
+    for (int i = 0; i < 2; i++) { long l = API(backup_look_at(AT(0, 0), err, sizeof err)); if (l <= 0 || !WAIT(DD(0, 0)->disk.seq >= l, 5)) return 0; }
+    return 1;
+}
+static void emptied_and_planted(const char *when) {
+    char at[600];
+    const char *one[] = { "Docs/a.txt" };
+    lock_(&mu); snprintf(at, sizeof at, "%s", DD(0, 0)->machine); quiet_unlock();
+    sh("rm -rf '%s'; mkdir '%s'; echo mine > '%s/Docs/a.txt'", at, at, H);
+    CHECK(looks_twice(), "%s: %s", when, err);
+    sh("mkdir -p '%s/2026-01-01-000000/Docs'; echo planted > '%s/2026-01-01-000000/Docs/a.txt'", at, at);
+    CHECK(looks_twice() && IN(DD(0, 0)->disk.n) == 1, "%s: it is there", when);
+    LATER(5);
+    lock_(&mu); memset(&rres, 0, sizeof rres); quiet_unlock();
+    int x = API(backup_restore_list_at(AT(0, 0), "2026-01-01-000000", one, 1, 1, " (r)", NULL, err, sizeof err));
+    CHECK(x || (WAIT(rres.done && work == W_NONE, 10) && !IN(rres.ok) && rres.error[0]), "%s: it is restored", when);
+    sh("grep -qx mine '%s/Docs/a.txt' || touch '%s/planted'", H, H);
+    CHECK(access(in_home("planted"), F_OK), "%s: a file of whoever has the disk is in the home", when);
+    int n = IN(DD(0, 0)->disk.n);
+    (void)API(backup_run_now_at(AT(0, 0), err, sizeof err));
+    turn(50);
+    CHECK(WAIT(work == W_NONE, 5) && IN(DD(0, 0)->disk.n) == n, "%s: nor is anything written there in the clear", when);
+}
+static void set_up(void) {
+    CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@0", "manual", "true")) "]") && WAIT(!pending() && !busy(), 5), "%s", err);
+    CHECK(!API(backup_unlock_at(AT(0, 0), "a passphrase of mine", 1, err, sizeof err)) && SAYS(id_of(0, 0), "\"unlock\":{\"done\":true,\"ok\":true", 10) && !run_all(), "%s", err);
+}
+static void c_planted(void) { start(); set_up(); emptied_and_planted("the same session"); CHECK(!API(backup_lock_at(NULL, err, sizeof err)), "%s", err); emptied_and_planted("locked"); }
+static void c_planted_again(void) { start(); CHECK(WAIT(!busy(), 5), "answered"); emptied_and_planted("the next session"); }
+/* what an older LordOS leaves of backup.json: its five fields */
+static void c_planted_older(void) {
+    char t[PATH_MAX + 200];
+    snprintf(t, sizeof t, "{\n  \"dest\": \"%s/d0\",\n  \"interval\": \"daily\",\n  \"pauseOnBattery\": true,\n  \"encrypt\": false,\n  \"exclude\": []\n}\n", T);
+    put(conf("backup.json"), t);
+    start();
+    CHECK(WAIT(!busy(), 5) && IN(DD(0, 0)->cf->encrypt), "encryption isn't turned off by an older one");
+    emptied_and_planted("after an older LordOS");
+}
+static void c_planted_damaged(void) { put(conf("backup-jobs.json"), "{\"version\":1,"); start(); CHECK(WAIT(!busy(), 5) && IN(ndests) == 1, "from backup.json"); emptied_and_planted("the jobs' file was damaged"); }
+static void c_planted_lost(void) { unlink(conf("backup-jobs.json")); start(); CHECK(WAIT(!busy(), 5) && IN(ndests) == 1, "from backup.json"); emptied_and_planted("the jobs' file was lost"); }
 
 static void c_marks(void) {
     start();
@@ -1592,7 +1639,8 @@ static void c_cut(void) {
 
 static const struct { const char *name; void (*fn)(void); int same; } cases[] = {       /* same: in the home of the one before */
     { "fields", c_fields, 0 }, { "at", c_at, 0 }, { "order", c_order, 0 }, { "one-bad", c_one_bad, 0 }, { "late", c_late, 0 }, { "removed", c_removed, 0 }, { "aside", c_aside, 0 },
-    { "encrypted", c_encrypted, 0 }, { "choices", c_choices, 0 }, { "edited", c_edited, 0 }, { "source-link", c_source_link, 0 }, { "odd-disk", c_odd_disk, 0 }, { "ask-encrypt", c_ask_encrypt, 0 }, { "ask-left", c_ask_left, 0 }, { "marks", c_marks, 0 }, { "points", c_points, 0 }, { "saving", c_saving, 0 }, { "many", c_many, 0 }, { "cut", c_cut, 0 },
+    { "encrypted", c_encrypted, 0 }, { "choices", c_choices, 0 }, { "edited", c_edited, 0 }, { "source-link", c_source_link, 0 }, { "odd-disk", c_odd_disk, 0 }, { "ask-encrypt", c_ask_encrypt, 0 }, { "ask-left", c_ask_left, 0 },
+    { "planted", c_planted, 0 }, { "planted-again", c_planted_again, 1 }, { "planted-older", c_planted_older, 1 }, { "planted-damaged", c_planted_damaged, 1 }, { "planted-lost", c_planted_lost, 1 }, { "marks", c_marks, 0 }, { "points", c_points, 0 }, { "saving", c_saving, 0 }, { "many", c_many, 0 }, { "cut", c_cut, 0 },
     { "start-first", s_first, 0 }, { "start-again", s_again, 1 }, { "start-older", s_older, 1 }, { "start-damaged", s_damaged, 1 }, { "start-newer", s_newer, 1 }, { "start-unread", s_unread, 1 },
 };
 

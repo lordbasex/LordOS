@@ -308,14 +308,20 @@ static Dest *first(void) {
     return j && j->ndests ? dest_of(j->id, j->d[0].id) : NULL;
 }
 static int want_enc(const Dest *d) { return d->enc || d->cf->encrypt; }
-/* are its backups encrypted, as far as is known? Not when it was only asked for (16.6 C): nothing is copied then, but what is there
- * in the clear is the person's, and is restored. Without `asked` it may have been, and an encryption.json that is gone is a doubt */
-static int is_enc(const Dest *d) { return d->enc || (d->cf->encrypt && !d->cf->asked); }
+/* Are they encrypted, or was it only asked for? For what is shown and what can be done about it, never for what may be written or
+ * restored: that is want_enc, which only the person takes back, and only where they were never seen encrypted (sealed) */
+static int is_enc(const Dest *d) { return d->enc || d->cf->sealed; }
+/* they are (with mu held): from here on, whatever becomes of the disk. 1: to be saved */
+static int seal(Dest *d) {
+    if (d->cf->sealed && d->cf->encrypt) return 0;
+    d->cf->sealed = d->cf->encrypt = 1;
+    set.rev++;
+    return 1;
+}
 /* encrypt is asked for in the settings (with mu held): from here on nothing more is written there in the clear, what is being
  * copied included */
-static void enc_asked(Dest *d, BkjDest *c) {
+static void enc_asked(Dest *d, const BkjDest *c) {
     if (!c->encrypt || want_enc(d)) return;
-    c->asked = 1;
     if (working == d && work == W_BACKUP && !d->cancel) d->cancel = d->aside = 1;
 }
 
@@ -861,14 +867,12 @@ static void *look_main(void *arg) {
          * unencrypted. Once seen encrypted it is saved (encrypt), so that it isn't forgotten either */
         int was = d->enc, doubt = enc < 0, save = 0;
         if (avail && !link && enc >= 0) d->enc = !enc;
-        if (d->enc && (!d->cf->encrypt || d->cf->asked)) { d->cf->encrypt = save = 1; d->cf->asked = 0; set.rev++; }
+        if (d->enc) save = seal(d);
         if (avail && !enc && d->have_key) {
             uint8_t its[16];
             bkc_check(d->sec->key, its);
             if (memcmp(its, chk, sizeof its)) key_wipe(d);      /* another disk in its place */
         }
-        /* (one saved by an LordOS that doesn't write `asked`: without a backup there nothing can be in doubt) */
-        else if (usable && !why && enc == 1 && !n && d->cf->encrypt && !d->cf->asked && !d->was.count) d->cf->asked = save = 1;
         news = d->disk.known < 2 || d->enc != was || d->disk.doubt != doubt || save;
         if (d->disk.known < 2) reads++;
         d->disk.known = 2;
@@ -1089,7 +1093,7 @@ static const char *dest_taken(BkjJob *j, Pend *p, const char *real) {
         const BkjDest *o = at >= 0 ? &j->d[at] : NULL;
         p->d.interval = o ? o->interval : first_def.interval;
         p->d.at = o ? o->at : -1;
-        p->d.encrypt = p->d.asked = o ? o->encrypt : first_def.encrypt;         /* another place: it was never seen */
+        p->d.encrypt = o ? o->encrypt : first_def.encrypt;
         if (o && o->incl) {
             if (!(p->d.incl = rels_copy((const char *const *)o->incl, o->nincl))) return "backup.busy";
             p->d.nincl = o->nincl;
@@ -1197,12 +1201,14 @@ static void *open_main(void *arg) {
     }
     bkc_wipe(pass, sizeof pass);
     pthread_mutex_lock(&mu);
+    int save = 0;
     if (d->gone) d->open.going = 0;
-    else opened(d, no, r, k);
+    else { opened(d, no, r, k); save = !r && seal(d); }
     bkc_wipe(k, sizeof k);
     let_go(d);
     thread_ends();
     pthread_mutex_unlock(&mu);
+    if (save) save_config();
     return NULL;
 }
 
@@ -1775,7 +1781,7 @@ static void do_restore(void) {
         work_begin(d, W_RESTORE, S_RESTORING);
     }
     const uint8_t *k = same ? take_key(d) : NULL;
-    int was_enc = same && is_enc(d);
+    int was_enc = same && want_enc(d), sealed = same && is_enc(d);
     rres.recover = replace == BACKUP_RECOVER;
     emit();
     pthread_mutex_unlock(&mu);
@@ -1793,8 +1799,8 @@ static void do_restore(void) {
         int info = bkc_info_read(at, salt, chk);
         enc = !info;
         /* encrypted files are never put back as if they were the person's own; and where backups are encrypted, one that says
-         * it isn't, with encryption.json gone, is anybody's (until the person says Don't Encrypt) */
-        if (info < 0 || (info > 0 && was_enc)) no = "backup.encUnreadable";
+         * it isn't, with encryption.json gone, is anybody's. Where it was only asked for, the person says first (Leave It Without One) */
+        if (info < 0 || (info > 0 && was_enc)) no = info < 0 || sealed ? "backup.encUnreadable" : "backup.encAsked";
         else if (enc && !k) no = "backup.locked";
     }
     BkRestore o = { .cancel = cancel, .key = enc ? k : NULL };
@@ -1898,7 +1904,7 @@ static void do_setup(Dest *d) {
     if (d->gone) d->open.going = 0;
     else {
         opened(d, no, r, k);
-        if (!r && (!d->cf->encrypt || d->cf->asked)) { d->cf->encrypt = save = 1; d->cf->asked = 0; set.rev++; }     /* also when it was locked meanwhile: it is encrypted */
+        if (!r) save = seal(d);             /* also when it was locked meanwhile: it is encrypted */
     }
     bkc_wipe(k, sizeof k);
     let_go(d);
@@ -2349,9 +2355,8 @@ int backup_configure(const char *json, char *err, size_t n) {
     if (f) {
         f->cf->interval = c->interval;
         if (c->interval < 86400) f->cf->at = -1;
-        BkjDest now = { .encrypt = c->encrypt || f->enc };      /* backups that are encrypted stay so */
+        BkjDest now = { .encrypt = c->encrypt || is_enc(f) };   /* backups that are encrypted stay so */
         enc_asked(f, &now);
-        f->cf->asked = now.asked || (now.encrypt && f->cf->asked);
         f->cf->encrypt = now.encrypt;
         first_def.encrypt = 0;
     } else first_def.encrypt = c->encrypt;
@@ -2550,8 +2555,8 @@ int backup_settings_set(const char *json, char *err, size_t n) {
             BkjDest *c = &j->d[k];
             Dest *d = dest_of(j->id, c->id);
             if (d && !strcmp(d->path, c->path)) {
-                c->encrypt |= d->enc;
-                c->asked = c->encrypt && d->cf->asked;
+                c->encrypt |= is_enc(d);
+                c->sealed = d->cf->sealed;
                 enc_asked(d, c);
                 d->pos = at;
                 lost |= edit && edit_begin(j, c, d->cf);
@@ -2569,7 +2574,6 @@ int backup_settings_set(const char *json, char *err, size_t n) {
             }
             if (p) {
                 p->d = *c;
-                p->d.asked = c->encrypt;
                 p->pos = at;
                 c->incl = NULL;
                 c->nincl = 0;

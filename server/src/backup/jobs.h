@@ -31,7 +31,8 @@ typedef struct {
     char uuid[64];                      /* its file system's, only outside of /media and /run/media (17.1); "" in stage 1 */
     char **incl;                        /* rels of the backup's tree, so also inside a place; NULL: everything of the job */
     int nincl, interval, at, encrypt;   /* interval in seconds, 0 by hand; at: minutes of the day, or -1 */
-    int asked;                          /* encrypt was asked for, and its folder was never seen encrypted: nothing of it can be in doubt */
+    int sealed;                         /* its backups were seen encrypted, or were set up so: it only goes to 1, and encrypt stays with it.
+                                         * Never worked out from what the disk holds now, which whoever has the disk decides */
     char **want;                        /* only backup.c's ("an edit of the sources"): incl when the sources are answered */
     int nwant, edit;
 } BkjDest;
@@ -47,7 +48,7 @@ typedef struct { int version, rev, battery, off, njobs; BkjJob *j; } BkjSet;
 
 /* 0; -1: not valid (err: the code); -2: a version this LordOS doesn't know. out is empty after a failure, and bkj_free is for
  * whoever got a 0.
- * Every field of 16.2 must be there, but for icon and "asked". wire: from the window, so a job's or a destination's "id" may be missing (not
+ * Every field of 16.2 must be there, but for icon and "sealed". wire: from the window, so a job's or a destination's "id" may be missing (not
  * empty) and "version" too, a job's "pending" is more sources, and what the file may have and only does nothing is refused: a job
  * without sources, a new destination with an empty "include" (whether another had it is backup.c's to say), a mark under no source (backup.badPath), a path twice in a job (backup.destTwice) */
 int    bkj_parse(const char *text, size_t n, int wire, BkjSet *out, char *err, size_t en);
