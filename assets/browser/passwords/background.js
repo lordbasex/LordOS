@@ -173,11 +173,20 @@ const shownIn = (page) => {
 // { list: [{ head, note, rows: [{ button?, name, detail, tools: [{ button?, text }] }], empty }], foot: [{ button, text }] }, or
 // { say: [text, …], buttons }, or { code, left, who, buttons }. A tool without a button copies the row's name.
 
-async function framesOf(tab) {
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+// want: the frame there is no answer without. A computer with a lot to do may take longer than the others are given: it is waited
+// for, two seconds at most, unless the browser says that nobody is there (a page of its own, one without https)
+async function framesOf(tab, want = 0) {
   const list = [];
+  let nobody = false;
   reports.set(tab, list);
-  Promise.resolve(api.tabs.sendMessage(tab, { t: 'report' })).catch(() => {});
-  await new Promise((r) => setTimeout(r, 180));
+  Promise.resolve(api.tabs.sendMessage(tab, { t: 'report' })).catch((e) => { nobody = /receiving end/i.test(e?.message); });
+  await pause(180);
+  const here = () => list.some((f) => f.frame === want);
+  if (!here()) {
+    for (let k = 0; k < 30 && !nobody && !here(); k++) await pause(60);
+    if (here()) await pause(180);                            // the ones inside it are as late
+  }
   reports.delete(tab);
   // the page itself, then the frames that have a form to fill
   return list.sort((a, b) => a.frame - b.frame).filter((f) => f.frame === 0 || f.form !== 'none').slice(0, 6);
@@ -204,7 +213,7 @@ const pairScreen = (tab) => put(tab, { say: ['pairFirst'], buttons: [{ button: '
 
 async function sheet(tab) {
   const pick = table.asked(tab);
-  const [frames, hello] = await Promise.all([framesOf(tab), ask(api, 'hello')]);
+  const [frames, hello] = await Promise.all([framesOf(tab, pick ? pick.frame : 0), ask(api, 'hello')]);
   const state = hello.error || hello.state;
   if (state === 'pair') return pairScreen(tab);
   if (state === 'off') return put(tab, { say: ['errOff'], buttons: [{ button: 'open', text: 'openPasswords', main: true }] }, { open: { do: 'open' } });

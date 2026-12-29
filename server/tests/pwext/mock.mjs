@@ -49,7 +49,9 @@ export async function browser({ firefox = false, tag = '', clock = null } = {}) 
   b.page = (origin = WWW, more = {}) => ({ id: ID, origin, url: `${origin}/login`, frameId: 0, tab: { id: 1, incognito: false }, ...more });
   b.closeTab = () => onRemoved(1);
   // a frame with a form in it, as content.js answers
-  b.frame = (frame, page, { form = 'login', actions = [], ancestors, got = () => {} } = {}) => ({ frame, on: async (m) => {
+  b.frame = (frame, page, { form = 'login', actions = [], ancestors, late = 0, got = () => {} } = {}) => ({ frame, on: async (m) => {
+    // late: so many waits of the extension's after it was asked (nobody waits for its answer: the browser says it was given)
+    if (m.t === 'report' && late) { (async () => { for (let k = 0; k < late; k++) await new Promise((r) => setTimeout(r, 0)); await b.call({ t: 'here', form, actions, ancestors }, page); })(); return undefined; }
     if (m.t === 'report') { await b.call({ t: 'here', form, actions, ancestors }, page); return undefined; }
     const r = await b.call({ t: 'picked', nonce: m.nonce, actions, ancestors }, page);
     got(r);

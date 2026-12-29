@@ -313,10 +313,43 @@ const mg = await f.call({ t: 'menu', actions: [] }, f.page());
 eq('no password for a click in the page', [await f.call({ t: 'fill', sheet: mg.sheet, button: 'l0', actions: [] }, f.page()), f.opened], [{ outside: true, opened: true }, 1]);
 let gf;
 f.frames = [f.frame(0, f.page(), { got: (r) => { gf = r; } })];
-const sf = await f.popup.open();
+let sf = await f.popup.open();
 eq('the popup asks about that one', [sf.ask, sf.who[0]], [['confirmFill', 'www.example.com'], 'ana@example.com']);
 await f.popup.press('fill');
 eq('confirmed there, it is filled', gf.password, 'demo-One-1');
 eq('asked once', !!(await f.popup.open()).list, true);
+
+// a page that takes long to say what is in it (a computer with a lot to do): it is waited for, and it isn't said that its form changed
+const quiet = async () => { for (let k = 0; k < 260; k++) await new Promise((r) => setTimeout(r, 0)); };      // nothing of the one before is on its way
+const slowly = async (late, own = {}) => {
+  await quiet();
+  gf = null;
+  f.frames = [f.frame(0, f.page(), { late, got: (r) => { gf = r; }, ...own })];
+  const mm = await f.call({ t: 'menu', actions: [] }, f.page());
+  await f.call({ t: 'fill', sheet: mm.sheet, button: 'l0', actions: [] }, f.page());
+  return f.popup.open();
+};
+for (const late of [2, 10, 25]) {
+  sf = await slowly(late);
+  eq(`late by ${late}: the question`, sf.ask, ['confirmFill', 'www.example.com']);
+  await f.popup.press('fill');
+  eq(`late by ${late}: and it is filled`, gf?.password, 'demo-One-1');
+}
+sf = await slowly(200);
+eq('one that never says it: not for ever', [sf.ask, sf.say, gf], [undefined, ['errMoved'], null]);
+f.popup.close();
+await quiet();
+f.frames = [f.frame(0, f.page(), { late: 5 }), f.frame(7, f.page(WWW, { frameId: 7 }), { late: 5 })];
+eq('the list: with the frames inside it, as late', (await f.popup.open()).list.map((g) => g.head[0]), ['thisPage', 'insidePage']);
+f.popup.close();
+await quiet();
+const deaf = globalThis.chrome.tabs.sendMessage;
+let waits = 0;
+const timer = globalThis.setTimeout;
+globalThis.chrome.tabs.sendMessage = async () => { throw new Error('Could not establish connection. Receiving end does not exist.'); };
+globalThis.setTimeout = (g, ms, ...a) => { if (ms <= 200) waits++; return timer(g, ms, ...a); };
+eq('nobody in that page: no longer than before', [(await f.popup.open()).list[0].empty, waits], [['noPage'], 1]);
+globalThis.setTimeout = timer;
+globalThis.chrome.tabs.sendMessage = deaf;
 
 end('pwext-background');

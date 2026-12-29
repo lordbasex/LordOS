@@ -426,6 +426,10 @@ page can do this much and no more:
 
 If the browser doesn't open the popup, the page says to press the button in the toolbar.
 
+The popup asks the page what is in it now. On a computer with a lot to do that answer takes longer: it is waited for, two seconds at most, and only
+then does it say that the form changed. (It gave it 0.18 s until 2026-12-29: with the processor full, sometimes nothing was filled and the popup
+said so for no reason. A field was never emptied.)
+
 **Why Chromium may fill and Firefox may not.** Any site can lay something over an extension's menu, or make it transparent, and get a
 click meant for something else ("DOM-based extension clickjacking",
 [Marek Tóth](https://marektoth.com/blog/dom-based-extension-clickjacking/), 2025, against eleven password managers). Our menu is
@@ -934,8 +938,8 @@ that fails, one that ended.
 
 **Without a machine:** what a browser may write, the limits and who is calling, 14,855 checks with random messages (ASan, UBSan);
 the matching, 508,032 pairs compared with the extension's own rules in JavaScript; the whole path with a real `lord-vault`,
-NL checks with an `.lvault` and NK with a `.kdbx`; ten impostors at the socket; the extension's own, 3,238 on detection and texts,
-164 on who may ask for what, 110 addresses and 70,573 random events on what a yes covers; LordOS's questions, 56. The vault's own
+237 checks with an `.lvault` and 244 with a `.kdbx`; ten impostors at the socket; the extension's own, 3,238 on detection and texts,
+173 on who may ask for what, 110 addresses and 70,573 random events on what a yes covers; LordOS's questions, 56. The vault's own
 suites pass as before.
 
 **Not tried, or known not to work:**
