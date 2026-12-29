@@ -960,7 +960,10 @@ beside another system, configuring both packages again also brought the option b
   `build/efifallback-test`, `build/pkg-test` (the package engine's rules, on both firmwares), `build/autoinstall-test`,
   `server/tests/installer_disk_model_test.mjs`, and `server/tests/pkg_local_ia32_test.sh` (the real action for a `.deb` file, with a pretend `dpkg`). Each new rule was broken on purpose, and a test noticed every time.
 - **Not run end to end:** no ISO has come out of a whole `build.sh` with this. The package engine's rules have only their tests; in the virtual machine the
-  updates were done with `dpkg`. The wizard's refusal was tested in the installer's root side, which the unattended install shares, not seen on the wizard's screen.
+  updates were done with `dpkg`.
+- **On the wizard's screen** (29 December 2026, a virtual machine with a 32-bit UEFI, in Spanish): beside another system whose files are in `EFI/BOOT`, the
+  Summary shows the refusal, Install stays off, and the disk's partitions and those files were as before. The Disk step and the list of changes of Advanced
+  say nothing of the boot order there.
 - **Only a real one can tell:** whether its firmware shows the stick and then starts the installed disk by itself, whether its graphics card gives a picture when started through EFI, its Wi-Fi, sound,
   camera, trackpad and sleep, and whether it really is as slow as expected.
 
