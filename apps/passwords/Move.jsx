@@ -5,7 +5,7 @@ import { View, Text, useTheme, useStore, Button, RadioGroup, t } from '@lordos/s
 import { useEffect, useState } from 'react';
 import { app, reqOf, vaultOf, ordered, moveItems, withVault, loadVaults, reload, refreshStatus, toast, errorText } from './api.js';
 import { Sheet, Hint, Warning, Group, RED } from './ui.jsx';
-import { Tile } from './glyphs.jsx';
+import { VaultTile as Tile } from '@lordos/sdk';
 import { UnlockForm } from './Lock.jsx';
 import { State, RowLine, titleOf } from './Vaults.jsx';
 import { isMailKey } from './MailKeys.jsx';

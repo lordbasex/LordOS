@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { app, reqOf, reqSecretOf, PLAIN, vaultCall, vaultOf, several, goTo, choose, ordered, lockAll, vsheet, nextOffer, loadVaults, askPlace, attachKey, errorText, toast, refreshStatus, withVault } from './api.js';
 import { COLORS, vaultNames } from './templates.js';
 import { Sheet, Hint, Warning, Group, StrengthBar, Check, FilePicker, RED, fileReq, fileName } from './ui.jsx';
-import { Glyph, Tile } from './glyphs.jsx';
+import { VaultGlyph as Glyph, VaultTile as Tile } from '@lordos/sdk';
 import { UnlockForm, RecoveryView } from './Lock.jsx';
 import { MoveSheet, CopySheet } from './Move.jsx';
 
