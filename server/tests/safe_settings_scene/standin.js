@@ -1,7 +1,11 @@
 // standin.js — goes before the theme bundle in tests/app_scene_headless.sh safe_settings_scene (a test tool, never shipped): safes_scene's stand-in
 // for lord.safe, its keyboard and its made-up disks, and with them backups that don't exist. IT ENCRYPTS NOTHING.
 import '../safes_scene/pre.js';
-export { installSafeStandin } from '../safes_scene/standin.js';
+import { installSafeStandin as install } from '../safes_scene/standin.js';
+import { withNextCalls } from './nextcalls.js';
+// SAFE_CALLS=next (setup.sh): with the optional calls too. Without, only the ones of 0.8.10.5, and nothing that needs the others is to be seen
+const NEXT = (() => { try { return !!lord.fs.stat(`${lord.fs.home()}/.scene-next`); } catch (e) { return false; } })();
+export const installSafeStandin = () => install(NEXT ? withNextCalls : undefined);
 
 const H = lord.fs.home(), DAY = 86400;
 // a development tree draws only the glyphs of the system's folders and of this home (setup.sh put them there); installed, asset: is one of them

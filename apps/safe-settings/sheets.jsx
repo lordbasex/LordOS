@@ -1,7 +1,7 @@
 // sheets.jsx — the small sheets of a safe's settings: another key, a new password, one key's own, asking for its PIN too, taking a way off and a new
 // recovery key. Each request takes one confirmation, as in 0.8.10.5: `docs/SAFE-SETTINGS.md` 7.2 has why.
-import { useState } from 'react';
-import { TextInput, usePassword, samePasswords, formatDate, useNarrow, safeModel as M, safeSettingsModel as S, t as tr } from '@lordos/sdk';
+import { useEffect, useState } from 'react';
+import { View, TextInput, usePassword, samePasswords, formatDate, formatTime, useNarrow, safes, safeCan, RecoveryReason, safeModel as M, safeSettingsModel as S, t as tr } from '@lordos/sdk';
 import { Sheet, Card, Item, Note, Pill, Btn, T, Choice } from './ui.jsx';
 import { useChange, wayName, Secret, NewPassword, Unlock, useUnlock, Step, Problem } from './change.jsx';
 
@@ -92,16 +92,34 @@ export function ChangePassword({ ctx, way, onClose }) {
   );
 }
 
-// ---- one key ----
-export function KeySheet({ ctx, way, locked, onClose, onPin, onRemove }) {
+// ---- one key, or one password: its name, and what is known of it ----
+export const usedOn = (w) => (w.used ? tr('safes.cfg.used', { date: day(w.used) }) : '');
+export const asksPin = (w) => (w.pin === undefined ? '' : tr(w.pin ? 'safes.cfg.key.asks' : 'safes.cfg.key.touch'));
+export function KeySheet({ ctx, way, locked, onClose, onPin, onRemove, onKeyPin }) {
   const why = S.whyStays(ctx.all, way.id), narrow = useNarrow(640);
+  const isKey = way.kind !== 'password', named = safeCan('rename') && !locked;
+  const [name, setName] = useState(wayName(way)), [error, setError] = useState('');
+  const changed = named && name.trim() && name.trim() !== wayName(way);
+  const save = () => {
+    if (!changed) return;
+    if (!safes.rename(ctx.path, way.id, name.trim())) { setError(tr('safes.err.failed')); return; }
+    ctx.reread(); onClose();
+  };
+  const own = { password: 'safes.cfg.password.remove', key: 'safes.cfg.key.remove', both: 'safes.cfg.key.remove' }[way.kind];
   return (
-    <Sheet title={wayName(way)} subtitle={tr('safes.cfg.key.of', { name: ctx.name })} onClose={onClose} footer={<Pill primary label={tr('files.close')} onClick={onClose} />}>
+    <Sheet title={wayName(way)} subtitle={tr(isKey ? 'safes.cfg.key.of' : 'safes.cfg.password.of', { name: ctx.name })} onClose={onClose}
+      footer={changed ? <><Pill label={tr('files.cancel')} onClick={onClose} /><Pill primary label={tr('safes.cfg.save')} onClick={save} /></> : <Pill primary label={tr('files.close')} onClick={onClose} />}>
       <Card>
+        {named ? <Item stack={narrow} title={tr('safes.cfg.name')} sub={tr('safes.cfg.name.why')}><View style={{ width: 230 }}><TextInput value={name} spellCheck={false} onChange={(v) => { setName(M.fitLabel(v)); setError(''); }} onSubmit={save} onCancel={onClose} accessibilityLabel={tr('safes.cfg.name')} /></View></Item> : null}
         <Item title={tr('safes.cfg.key.added')} sub={way.added ? day(way.added) : tr('safes.cfg.addedElsewhere')} />
-        <Item stack={narrow} title={tr('safes.cfg.key.pin')} sub={tr('safes.cfg.key.pinWhy')}><Btn label={tr('safes.cfg.key.askPin')} disabled={locked} onClick={onPin} /></Item>
-        <Item stack={narrow} title={tr('safes.cfg.key.remove')} sub={why ? tr('safes.cfg.key.only') : tr('safes.cfg.key.removeWhy')} last><Btn danger label={tr('safes.cfg.remove')} disabled={locked || !!why} onClick={onRemove} /></Item>
+        {safeCan('rename') ? <Item title={tr('safes.cfg.key.used')} sub={way.used ? tr('safes.cfg.key.usedHere', { date: day(way.used), time: formatTime(new Date(way.used)) }) : tr('safes.cfg.key.unused')} /> : null}
+        {isKey ? <Item stack={narrow || safeCan('keyPin')} title={tr('safes.cfg.key.pin')} sub={way.pin === true ? tr('safes.cfg.key.asksWhy') : way.pin === false ? tr('safes.cfg.key.touchWhy') : tr('safes.cfg.key.pinWhy')}>
+          {way.pin === true ? null : <Btn label={tr('safes.cfg.key.askPin')} disabled={locked} onClick={onPin} />}
+          {safeCan('keyPin') ? <Btn label={tr('safes.cfg.keyPin.open')} disabled={locked} onClick={onKeyPin} /> : null}
+        </Item> : null}
+        <Item stack={narrow} title={tr(own)} sub={why ? tr('safes.cfg.key.only') : tr(isKey ? 'safes.cfg.key.removeWhy' : 'safes.cfg.password.removeWhy')} last><Btn danger label={tr('safes.cfg.remove')} disabled={locked || !!why} onClick={onRemove} /></Item>
       </Card>
+      <Problem>{error}</Problem>
     </Sheet>
   );
 }
@@ -152,17 +170,33 @@ export function RemoveWay({ ctx, way, onClose }) {
 }
 
 // ---- another recovery key ----
-// The new one is shown by the desktop's own sheet (sdk/safesheets.jsx), which doesn't close until a part of it is typed back
-export function NewRecovery({ ctx, onClose }) {
-  const u = useUnlock(ctx.all), c = useChange(ctx, onClose);
+// Who asks, then why. The new one is shown by the desktop's own sheet (sdk/safesheets.jsx), which doesn't close until a part of it is typed back. Where somebody may have
+// the old one, that isn't enough: it opens an old copy of the file, and with what is in that copy, today's too. Then everything goes to a new safe (onRenew), where
+// lord-server can; else what to do is said
+export function NewRecovery({ ctx, open, onClose, onRenew }) {
+  const [page, setPage] = useState(0), [why, setWhy] = useState('lost');            // page: 0 who, 1 why, 2 made, and somebody may have the old one
+  const u = useUnlock(ctx.all), c = useChange(ctx, onClose), renews = safeCan('renew');
   const close = () => { c.cancel(); onClose(); };
-  const go = () => { if (!c.busy && u.ready) c.recovery(u.way, u.fields(true), (r) => { ctx.ask({ kind: 'recovery', path: ctx.path, code: r.recovery, left: r.left, mount: '' }); onClose(); }); };
+  const go = () => {
+    if (c.busy || (page < 2 && !u.ready)) return;
+    if (!page) { c.clear(); setPage(1); return; }
+    c.recovery(u.way, u.fields(true), (r) => { ctx.reread(); ctx.ask({ kind: 'recovery', path: ctx.path, code: r.recovery, left: r.left, mount: '' }); if (why === 'seen') setPage(2); else onClose(); });
+  };
+  // the way in is typed again: what was typed is spent
+  useEffect(() => { if (c.code && page === 1) setPage(0); }, [c.code]);
+  const copies = tr(renews ? 'safes.cfg.recovery.seenRenew' : 'safes.cfg.recovery.seenAlone');
   return (
-    <Sheet title={tr('safes.ways.newRecovery')} subtitle={ctx.name} onClose={close} footer={<Buttons c={c} onClose={close} onGo={go} ready={u.ready} label={tr('cloud.crypt.create')} />}>
-      {c.busy ? <Working c={c} /> : <>
+    <Sheet title={tr('safes.cfg.recovery.new.title')} subtitle={ctx.name} onClose={close} footer={page === 2 ? <><Pill primary={!renews} label={tr('files.close')} onClick={onClose} />{renews && !open ? <Pill primary label={tr('safes.cfg.renew.open')} onClick={onRenew} /> : null}</>
+      : <Buttons c={c} onClose={close} onGo={go} ready={u.ready} label={tr(page ? 'cloud.crypt.create' : 'safes.cfg.next')} />}>
+      {c.busy ? <Working c={c} /> : page === 2 ? <>
+        <Note warn icon="copies" title={tr('safes.cfg.recovery.seenTitle')}>{copies}</Note>
+        {renews && open ? <T dim>{tr('safes.cfg.recovery.seenOpen')}</T> : null}
+      </> : page ? <>
+        <RecoveryReason value={why} onChange={setWhy} texts={{ title: tr('safes.cfg.recovery.why'), lost: tr('safes.cfg.recovery.lostIt'), lostWhat: tr('safes.cfg.recovery.lostWhat'), seen: tr('safes.cfg.recovery.seen'), seenWhat: tr(renews ? 'safes.cfg.recovery.seenWhat' : 'safes.cfg.recovery.seenWhatAlone') }} />
         <T dim>{tr('safes.ways.recoveryNote')}</T>
+      </> : <>
+        <T dim>{tr('safes.cfg.recovery.who')}</T>
         <Proof ways={ctx.all} u={u} autoFocus onSubmit={go} onCancel={close} />
-        <Note icon="copies">{tr('safes.ways.oldCopies')}</Note>
       </>}
       <Problem>{c.problem}</Problem>
     </Sheet>

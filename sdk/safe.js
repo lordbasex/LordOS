@@ -14,12 +14,12 @@ import { sectionOf } from './safesettingsmodel.js';
 import { windows, wm } from './windows.js';
 import * as fs from './fs.js';
 import { formatBytes } from './system.js';
-import { errorKey, GROWING_MS, GROWN_MS, spaceOf, worthOffering, spaceFrom, samePlaces, safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, leftOf, answered, isRecoveryCode, closingOf, leftOpenNotice, roomNotice, usersOf } from './safemodel.js';
+import { errorKey, GROWING_MS, GROWN_MS, spaceOf, worthOffering, spaceFrom, samePlaces, safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, leftOf, answered, fitLabel, isRecoveryCode, closingOf, leftOpenNotice, roomNotice, usersOf } from './safemodel.js';
 import { addKind } from './filekinds.js';
 import { userDirs } from './fileparts.jsx';
 import { namesSafe } from './insafe.js';
 import { under } from './savesmodel.js';
-import { CALLS, ASKS, safeApi, safeAppApi, safesAvailable, safesGrow } from './safenative.js';
+import { CALLS, ASKS, safeApi, safeAppApi, safesAvailable, safesGrow, safeCan } from './safenative.js';
 
 if (safesAvailable()) addKind('safe', 'safe');        // Files' Kind column and groups; without safes it is any file
 
@@ -33,13 +33,13 @@ function mine() {
 export const safeRefusesAgent = () => !mine();
 // What opens a safe, and when it closes by itself, is changed only at this computer: not while somebody is at the remote desktop or an app shares the
 // session, nor without a keyboard of its own. The same answer as a secret field's. Opening, closing and using one aren't in the list
-export const CHANGES = Object.freeze(['addWay', 'removeWay', 'newRecovery', 'setClosing']);
+export const CHANGES = Object.freeze(['addWay', 'removeWay', 'newRecovery', 'setClosing', 'begin', 'step', 'finish', 'rename', 'tryWay', 'keep', 'forget', 'keyPin', 'renew']);
 export const safeChangeable = () => secretUsable();
 
-export { CALLS, ASKS, safesAvailable, safesGrow };
+export { CALLS, ASKS, safesAvailable, safesGrow, safeCan };
 
 export class SafeError extends Error {
-  constructor(code, by) { super(`safe: ${code}`); this.code = SILENT.includes(code) ? code : errorCode(code); this.by = usersOf(by); }
+  constructor(code, by, tries) { super(`safe: ${code}`); this.tries = Number(tries) || 0; this.code = SILENT.includes(code) ? code : errorCode(code); this.by = usersOf(by); }
 }
 
 // only handles go to the native: a number over 0 each, only the fields the call has
@@ -77,14 +77,14 @@ globalThis.__lordSafe = (id, what, json) => {
     if (what === 'done') {
       if (isRecoveryCode(data.recovery) && !unnoted.has(data.recovery) && (w || typeof data.path === 'string')) {
         if (w?.name === 'newRecovery' && ['', 'data'].includes(leftOf('newRecovery', data.left))) replacedKeys(w.path);
-        unnoted.set(data.recovery, { id, path: w?.path || data.path });
+        unnoted.set(data.recovery, { id, path: (w && w.name !== 'renew' && w.path) || data.path });
         if (!w) oweRecovery(data.path, { code: data.recovery, left: leftOf('newRecovery', data.left), mount: String(data.mount || '') });
       }
       if (data.one || (!w && data.left)) tellDisk(w?.path || data.path);
     } else if (what === 'error' && !w && data.code === 'unsure' && typeof data.path === 'string') notify({ app: 'files', title: safeName(data.path), body: t('safes.err.unsure') });
     if (!w) return;
     if (what === 'done') { waiting.delete(id); if (answered(w.name, data)) w.resolve(data); else w.reject(new SafeError('unsure')); }
-    else if (what === 'error') { waiting.delete(id); w.reject(new SafeError(data.code, data.by)); }
+    else if (what === 'error') { waiting.delete(id); w.reject(new SafeError(data.code, data.by, data.tries)); }
     else if (['insert', 'touch', 'work', 'progress'].includes(what)) w.step(what, data);
     return;
   }
@@ -184,10 +184,11 @@ function ask(name, path, { args, fields, step } = {}) {
     const a = safeApi();
     if (!a) { reject(new SafeError('failed')); return; }
     if (!mine()) { reject(new SafeError('refused')); return; }
+    if (typeof a[name] !== 'function') { reject(new SafeError('failed')); return; }
     if (CHANGES.includes(name) && !safeChangeable()) { reject(new SafeError('afar')); return; }
     try {
       const c = CALLS[name];
-      const list = [path, ...(c.json ? [membersOf(name, args)] : []), ...(c.fields ? [secretsOf(name, fields)] : [])];
+      const list = [...(c.path ? [path] : []), ...(c.json ? [membersOf(name, args)] : []), ...(c.fields ? [secretsOf(name, fields)] : [])];
       id = Number(a[name](...list)) || 0;
     } catch (e) { reject(e instanceof TypeError ? e : new SafeError('failed')); return; }
     if (!(id > 0)) { reject(new SafeError('failed')); return; }
@@ -201,6 +202,9 @@ function ask(name, path, { args, fields, step } = {}) {
 // keep .cancel() on what a then() makes
 const chain = (p, ok, bad) => { const q = p.then(ok, bad); q.cancel = p.cancel; q.discard = p.discard; return q; };
 
+const idsOf = (l) => (Array.isArray(l) ? l.filter((x) => typeof x === 'string' || typeof x === 'number') : []);
+const codes = new Map();                              // a change → the recovery key it made
+
 export const safes = {
   available: safesAvailable,
   // what lord-server says is open (once, when Files starts): the states after that come by themselves
@@ -211,7 +215,7 @@ export const safes = {
     for (const p of Object.keys(safesState.get())) if (safesState.get()[p].state === 'open' && !open.has(p)) move(p, { type: 'closed' });
     for (const [p, x] of open) if (!safesState.get()[p]) move(p, { type: 'opened', mount: x.mount });
   },
-  info: (path) => chain(ask('info', path), (r) => ({ size: Number(r.size) || 0, used: Number(r.used) || 0, kept: !!r.kept, ways: waysOf(r.ways), closing: closingOf(r.closing) })),
+  info: (path) => chain(ask('info', path), (r) => ({ size: Number(r.size) || 0, used: Number(r.used) || 0, kept: !!r.kept, opened: r.opened ?? '', recoveryChecked: Number(r.recoveryChecked) || 0, checked: Number(r.checked) || 0, ways: waysOf(r.ways), closing: closingOf(r.closing) })),
   create: (path, args, fields, step) => chain(ask('create', path, { args, fields, step }), (r) => {
     move(path, { type: 'opened', mount: r.mount });
     rememberSafe(path);
@@ -249,6 +253,33 @@ export const safes = {
   addWay: (path, args, fields, step) => chain(ask('addWay', path, { args, fields, step }), (r) => ({ ways: waysOf(r.ways), left: leftOf('addWay', r.left) })),
   removeWay: (path, args, fields, step) => chain(ask('removeWay', path, { args, fields, step }), (r) => ({ ways: waysOf(r.ways), left: leftOf('removeWay', r.left) })),
   newRecovery: (path, args, fields, step) => chain(ask('newRecovery', path, { args, fields, step }), (r) => ({ recovery: String(r.recovery || ''), left: leftOf('newRecovery', r.left) })),
+  // ---- one change of how it opens, confirmed once (safesettingsmodel.js guidedSteps) ----
+  begin: (path, args, fields, step) => chain(ask('begin', path, { args, fields, step }), (r) => ({ change: r.change, ways: waysOf(r.ways), goes: idsOf(r.goes), bring: idsOf(r.bring), before: idsOf(r.before), until: Number(r.until) || 0 })),
+  step: (path, args, fields, step) => chain(ask('step', path, { args, fields, step }), (r) => {
+    // the answer to a new recovery key without the key: it may be in the file, and nobody saw it
+    if (args.kind === 'recovery' && !isRecoveryCode(r.recovery)) throw new SafeError('unsure');
+    if (r.recovery) codes.set(args.change, r.recovery);
+    return { ways: waysOf(r.ways), made: idsOf(r.made), bring: idsOf(r.bring), recovery: String(r.recovery || ''), noPin: r.noPin === true, left: leftOf('step', r.left) };
+  }),
+  finish: (path, args, fields, step) => chain(ask('finish', path, { args, fields, step }), (r) => { codes.delete(args.change); return { ways: waysOf(r.ways), kept: r.kept, left: leftOf('finish', r.left) }; }),
+  // → { ways, code }: code, the new recovery key it had made, which opens nothing now
+  undo: (path, change) => chain(ask('undo', path, { args: { change } }), (r) => {
+    const code = codes.get(change) || '';
+    codes.delete(change);
+    if (code) forgetKey(code);
+    return { ways: waysOf(r.ways), code, left: leftOf('undo', r.left) };
+  }),
+  rename: (path, id, label) => { if (!mine() || !safeChangeable() || !safeCan('rename')) return false; try { return !!safeApi().rename(path, membersOf('rename', { id, label: fitLabel(label) })); } catch (e) { return false; } },
+  tryWay: (path, args, fields, step) => ask('tryWay', path, { args, fields, step }),
+  keep: (path, args, fields, step) => ask('keep', path, { args, fields, step }),
+  forget: (path) => ask('forget', path),
+  check: (path, args, fields, step) => chain(ask('check', path, { args, fields, step }), (r) => ({ ok: r.ok === true, header: r.header === 'one' ? 'one' : 'both' })),
+  keyState: (step) => chain(ask('keyState', '', { step }), (r) => ({ pin: r.pin === true, tries: Number(r.tries) || 0, min: Number(r.min) || 4, always: r.always === true })),
+  keyPin: (fields, step) => ask('keyPin', '', { fields, step }),
+  renew: (path, args, fields, step) => chain(ask('renew', path, { args, fields, step }), (r) => {
+    rememberSafe(String(r.path || ''));
+    return { path: String(r.path || ''), recovery: String(r.recovery || ''), files: Number(r.files) || 0 };
+  }),
   // a smaller copy beside it, compared; this one stays closed and as it is. to: the new file. step(what, data): also 'progress'
   shrink: (path, args, fields, step) => chain(ask('shrink', path, { args, fields, step }), (r) => {
     rememberSafe(String(r.path || ''));
@@ -412,6 +443,12 @@ function replacedKeys(path) {
   for (let i = owed.length; i-- > 0;) if (owed[i].path === path) owed.splice(i, 1);
   const now = safeAsked.get();
   if (now?.kind === 'recovery' && now.path === path) safeAsked.set(null);
+}
+// a change that made one was undone: that one opens nothing
+function forgetKey(code) {
+  unnoted.delete(code);
+  for (let i = owed.length; i-- > 0;) if (owed[i].code === code) owed.splice(i, 1);
+  if (safeAsked.get()?.kind === 'recovery' && safeAsked.get().code === code) safeAsked.set(null);
 }
 const showOwed = () => { if (owed.length && !safeAsked.get()) safeAsked.set({ kind: 'recovery', ...owed.shift() }); };
 safeAsked.subscribe(showOwed);

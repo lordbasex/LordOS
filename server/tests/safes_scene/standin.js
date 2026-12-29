@@ -43,7 +43,7 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
     running.set(id, job);
     const end = (what, data) => { if (job.over) return; job.over = true; running.delete(id); if (touched?.id === id) touched = null; send(id, what, data); };
     job.cancel = () => end('error', { code: 'cancelled' });
-    const fail = (code, by) => end('error', { code, by });
+    const fail = (code, by) => end('error', { code, by, ...(code === 'pin' && k.tries ? { tries: k.tries } : null) });
     later(350, () => { if (job.over) return; if (bad) fail(bad); else work({ done: (d) => end('done', d), fail, id, job }); });
     return id;
   }
@@ -208,14 +208,16 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
       }
     },
   };
-  return { safe, control };
+  // for another stand-in over this one (tests/safe_settings_scene/nextcalls.js)
+  return { safe, control, inner: { made, open, k, need, run, key, half, recovery, stop, chars, send, later, files, enter, secret: () => secret() } };
 }
 
 // the headless scene: over the real lord.fs and lord.secret; the "disks" are folders in ~/.cache/lordos-safe-standin
-export function installSafeStandin() {
+// more(safe, control, inner): what another one adds or puts in the place of these
+export function installSafeStandin(more) {
   if (typeof lord === 'undefined' || lord.safe || typeof lord.appId === 'string') return;
   const there = (p) => { try { return lord.fs.stat(p); } catch (e) { return null; } };
-  const { safe, control } = createSafeStandin({
+  const { safe, control, inner } = createSafeStandin({
     say: (id, what, json) => globalThis.__lordSafe?.(id, what, json),
     secret: () => lord.secret,
     root: () => `${lord.fs.home()}/.cache/lordos-safe-standin`,
@@ -226,6 +228,7 @@ export function installSafeStandin() {
       folder: (p) => { if (!there(p)) { const up = p.slice(0, p.lastIndexOf('/')); if (!there(up)) lord.fs.mkdir(up); lord.fs.mkdir(p); } },
     },
   });
+  if (typeof more === 'function') more(safe, control, inner);
   lord.safe = safe;
   globalThis.__safeStandin = control;
   console.warn('safes: the stand-in is on: nothing is encrypted');

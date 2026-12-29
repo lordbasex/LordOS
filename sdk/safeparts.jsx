@@ -16,7 +16,8 @@ import * as fs from './fs.js';
 import * as M from './safemodel.js';
 
 export const RED = '#ff453a';
-export const errText = (code) => { const k = M.errorKey(code); return k ? tr(k, { count: M.PASSWORD_MIN }) : ''; };
+// tries: how many the security key still takes, with a wrong PIN and only when lord-server says it
+export const errText = (code, tries) => { const k = M.errorKey(code); return !k ? '' : `${tr(k, { count: M.PASSWORD_MIN })}${code === 'pin' && tries > 0 ? ` ${tr('safes.pinLeft', { n: tries })}` : ''}`; };
 // a sentence that begins with a safe's or a program's name still reads in the language's direction
 export const lead = (s) => (direction() === 'rtl' ? `\u200f${s}` : s);
 export const shortPath = (p) => { const h = fs.home(); return p === h ? '~' : p.startsWith(`${h}/`) ? `~${p.slice(h.length)}` : p; };
@@ -95,7 +96,7 @@ export function NewPassword({ pw, again, placeholder, onSubmit, onCancel, autoFo
   );
 }
 
-export const WAY_LABEL = { password: 'passwords.method.password', key: 'passwords.method.fido', recovery: 'passwords.method.recovery' };
+export const WAY_LABEL = { password: 'passwords.method.password', key: 'passwords.method.fido', recovery: 'passwords.method.recovery', both: 'safes.cfg.mode.both' };
 // Showing one of a safe's ways: which, and its field. fields(proof): the handles for the native, which spends them.
 export function useUnlock(ways) {
   const pw = usePassword(), rec = usePassword(), pin = usePassword();
@@ -105,12 +106,16 @@ export function useUnlock(ways) {
   return {
     pw, rec, pin, way, clear,
     pick: (w) => { clear(); setPicked(w); },
-    ready: way === 'key' || (way === 'password' ? pw.native && pw.filled : rec.native && rec.filled),
+    ready: way === 'key' || (way === 'password' || way === 'both' ? pw.native && pw.filled : rec.native && rec.filled),
+    // with the password from Passwords: of a way that needs both, the key's PIN is what is typed
+    pinOnly: () => { const h = way === 'both' && pin.native && pin.filled ? pin.take() : 0; return h > 0 ? { pin: h } : {}; },
     fields: (proof) => {
-      const f = way === 'password' ? pw : way === 'recovery' ? rec : pin;
-      const name = { password: 'password', recovery: 'recovery', key: 'pin' }[way];
-      const handle = f.native && f.filled ? f.take() : 0;
-      return handle > 0 ? { [proof ? `proof${name[0].toUpperCase()}${name.slice(1)}` : name]: handle } : {};
+      const out = {};
+      const put = (name, f) => { const h = f.native && f.filled ? f.take() : 0; if (h > 0) out[proof ? `proof${name[0].toUpperCase()}${name.slice(1)}` : name] = h; };
+      if (way === 'password' || way === 'both') put('password', pw);
+      if (way === 'recovery') put('recovery', rec);
+      if (way === 'key' || way === 'both') put('pin', pin);
+      return out;
     },
   };
 }
@@ -121,12 +126,13 @@ export function Unlock({ ways, u, onSubmit, onCancel, autoFocus, quiet }) {
   return (
     <View style={{ gap: spacing.m }}>
       {kinds.length > 1 ? <Segmented appearance="neutral" fill value={u.way} onChange={u.pick} options={kinds.map((k) => [k, tr(WAY_LABEL[k])])} /> : null}
-      {u.way === 'password' ? <Secret key="p" quiet={quiet} field={u.pw} autoFocus={autoFocus} placeholder={tr('passwords.method.password')} onSubmit={onSubmit} onCancel={onCancel} /> : null}
+      {u.way === 'password' || u.way === 'both' ? <Secret key="p" quiet={quiet} field={u.pw} autoFocus={autoFocus} placeholder={tr('passwords.method.password')} onSubmit={onSubmit} onCancel={onCancel} /> : null}
       {u.way === 'recovery' ? <Secret key="r" quiet={quiet} field={u.rec} autoFocus={autoFocus} placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" onSubmit={onSubmit} onCancel={onCancel} /> : null}
-      {u.way === 'key' ? (
+      {u.way === 'key' || u.way === 'both' ? (
         <>
-          <Note glyph={<KeyGlyph color={t.accent} />}>{tr('safes.key.how')}</Note>
-          <Secret key="k" field={u.pin} quiet placeholder={tr('passwords.fido.pinOptional')} onSubmit={onSubmit} onCancel={onCancel} />
+          <Note glyph={<KeyGlyph color={t.accent} />}>{tr(u.way === 'both' ? 'safes.key.after' : 'safes.key.how')}</Note>
+          {/* no PIN is asked for where the safe says that none of its keys wants one */}
+          {ways.some((w) => (w.kind === 'key' || w.kind === 'both') && w.pin !== false) ? <Secret key="k" field={u.pin} quiet placeholder={tr('passwords.fido.pinOptional')} onSubmit={onSubmit} onCancel={onCancel} /> : null}
         </>
       ) : null}
     </View>
@@ -139,7 +145,7 @@ export const Step = ({ step, idle }) => (step === 'touch' || step === 'insert' ?
 // one native request at a time: { busy, step, error, run(fn, ok, more) }. fn(step) returns the promise; closing the sheet cancels it. more:
 // late(r), what was made all the same once the sheet had gone; bad(code, here), it failed, with the sheet still here or not
 export function useWork() {
-  const [st, setSt] = useState({ busy: false, step: '', error: '' });
+  const [st, setSt] = useState({ busy: false, step: '', error: '', tries: 0 });
   const now = useRef(null), alive = useRef(true);
   useEffect(() => () => { alive.current = false; now.current?.cancel?.(); }, []);
   const put = (x) => { if (alive.current) setSt((s) => ({ ...s, ...x })); };
@@ -156,7 +162,7 @@ export function useWork() {
       const p = fn((step) => put({ step }));
       now.current = p;
       p.then((r) => { now.current = null; put({ busy: false, step: '' }); if (!alive.current) late?.(r); else if (ok) ok(r); },
-        (e) => { now.current = null; put({ busy: false, step: '', error: e?.code || 'failed' }); bad?.(e?.code || 'failed', alive.current); });
+        (e) => { now.current = null; put({ busy: false, step: '', error: e?.code || 'failed', tries: e?.tries || 0 }); bad?.(e?.code || 'failed', alive.current); });
     },
   };
 }

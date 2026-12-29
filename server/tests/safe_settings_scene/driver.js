@@ -21,7 +21,9 @@
     }
     return out.sort((a, b) => a - b);
   };
-  const last = (label, all) => ids(label, all).pop() || null;
+  // the one that can be pressed, and the lowest of two (a field is under the choice with its name): what is in more boxes as large as the window is in a sheet over it
+  const over = (i) => { const f = win && frame(); let c = 0; if (f) for (let k = i; k; k = P.parent.get(k)) { const b = box(k); if (b && b[2] >= f.w - 4 && b[3] >= f.h - 60) c++; } return c; };
+  const last = (label, all) => { const l = ids(label, all).map((i) => [over(i), i]), top = Math.max(0, ...l.map((x) => x[0])); return l.filter((x) => x[0] === top).map((x) => x[1]).sort((a, b) => box(a)[1] - box(b)[1]).pop() || null; };
   const shown = (label, all) => ids(label, all).length > 0;
   const press = async (id, b = 0, wait = 450) => { if (!id) { log('nothing to press missing'); return false; } const l = box(id), x = l[0] + l[2] / 2, y = l[1] + l[3] / 2; for (const e of ['move', 'down', 'up']) globalThis.__lordEvent(e, id, x, y, b); await sleep(wait); return true; };
   const click = async (key, v, wait) => { const id = last(T(key, v)); if (!id) log(`${key} missing`); return id ? press(id, 0, wait) : false; };
@@ -65,7 +67,254 @@
   const settingsWindows = () => sdk.windows.get().filter((w) => w.app === 'safe-settings');
   const goTo = async (s) => { page = s; await press(ids(T(`safes.cfg.${s}`))[0], 0, 500); };
   const reset = (safe) => S.add(F, { size: 100 * GB, used: 7.1 * GB, at: Date.now() - 86400e3 * 20, ...safe });
-  const reopen = async (section = 'ways') => { for (const w of settingsWindows()) sdk.wm.close(w.id, true); await sleep(300); win = null; sdk.openSafeSettings(F, section); await sleep(900); win = settingsWindows()[0]?.id || null; page = section; if (win) at(win, 980, 800); await sleep(500); };
+  const reopen = async (section = 'ways') => { for (const w of settingsWindows()) sdk.wm.close(w.id, true); await sleep(300); win = null; sdk.openSafeSettings(F, section); await sleep(900); win = settingsWindows()[0]?.id || null; page = section; if (win) at(win, 980, S.next ? 980 : 800); await sleep(500); };
+
+  // the new recovery key written down: the group it asks for, typed back. turn: how many were made before (the stand-in's go round)
+  let keysMade = 0;
+  const there = (p) => { try { lord.fs.stat(p); return true; } catch (e) { return false; } };
+  const noted = async () => {
+    const C = ['7KQ2M', 'XW4TB', '9HRF3', 'C8VNZ', 'P5D1J', 'G6YSE', '2TKMA', 'R4BXQ'], asked = [...P.texts.values()].map((x) => [1, 2, 3, 4, 5, 6, 7, 8].find((k) => x === T('safes.recovery.type', { n: k }))).find(Boolean) || 1;
+    await press(last('XXXXX', true)); await typeText(C[(asked - 1 + keysMade++) % 8]);
+    await sleep(300);
+    await press(last(T('passwords.recovery.done'), true), 0, 700);
+  };
+  const why = async (p) => { try { const r = await p; return r === false ? 'false' : 'went'; } catch (e) { return e.code; } };
+
+  // ---- with the optional calls (nextcalls.js) ----
+  const next = async () => {
+    const X = S.next, D = 'YubiKey 5C NFC', set = (...w) => { reset({}); X.set(F, [...w, { id: 'r', kind: 'recovery', added: Date.now() - 86400e3 * 20 }]); };
+    const PW = () => T('passwords.method.password'), NEW = () => T('safes.cfg.password.new'), REC = 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX';
+    X.keys = { [D]: { pin: 0, tries: 8 }, 'Spare key': { pin: 6, tries: 8 } };
+    X.fail('begin', null);
+
+    // the key alone → both together
+    set({ id: 'k', kind: 'key', label: D, dev: D, pin: false });
+    await reopen();
+    step('what each opens with is said', shown(`${T('safes.cfg.added', { date: sdk.formatDate(new Date(), 'numeric') })} · ${T('safes.cfg.key.touch')}`));
+    await shot('n-ways');
+    await press(ids(T('safes.cfg.mode.both'))[0]);
+    step('the two together can be chosen', shown(T('safes.cfg.recovery.aloneBoth')));
+    await shot('n-pick');
+    await click('safes.cfg.continue', null, 700);
+    step('it is confirmed once, at the start', shown(T('safes.cfg.prove.why')));
+    await shot('n-prove', true);
+    await click('safes.cfg.next', null, 900);
+    await type(REC, 12);
+    await click('safes.cfg.next', null, 700);
+    step('a wrong recovery key is said, and it stays there', shown(T('safes.err.wrong')) && shown(T('safes.cfg.recovery.type')));
+    await type(REC, 47);
+    await shot('n-recovery', true);
+    await click('safes.cfg.next', null, 700);
+    await type(NEW(), 16); await type(T('safes.repeat'), 16);
+    await shot('n-join', true);
+    await click('safes.cfg.next', null, 900);
+    step('what is new is beside what there was', (await kinds()) === 'both key recovery', await kinds());
+    await type(PW(), 15);
+    await click('safes.cfg.finish', null, 800);
+    step('a wrong password takes nothing off', shown(T('safes.err.wrong')) && (await kinds()) === 'both key recovery');
+    await type(PW(), 16);
+    await shot('n-finish', true);
+    await click('safes.cfg.finish', null, 900);
+    step('then only the two together open it', (await kinds()) === 'both recovery', await kinds());
+    step('a key without a PIN is said', shown(T('safes.cfg.noPin')));
+    await shot('n-both');
+    await click('files.close', null, 300);
+
+    // one key more: the password isn't chosen again
+    X.plugged = 'Spare key';
+    await click('safes.cfg.addKey', null, 600);
+    X.plugged = D;
+    await type(PW(), 16); await click('safes.cfg.next', null, 900);
+    step('it joins the password that was typed', shown(T('safes.cfg.joins.same')));
+    await click('safes.cfg.next', null, 800);
+    step('the key that is there already isn\'t taken for a new one by its name', (await info()).ways.filter((w) => w.kind === 'both').length === 2 || shown(T('safes.err.same-key')));
+    await click('files.cancel', null, 1200);
+    step('Cancel takes off what was added', (await info()).ways.filter((w) => w.kind === 'both').length === 1, String((await info()).ways.length));
+    await click('safes.cfg.addKey', null, 600);
+    await type(PW(), 16); await click('safes.cfg.next', null, 900);
+    X.plugged = 'Spare key';
+    await press(last(T('safes.cfg.name.hint'))); await typeText('Spare key');
+    await type(T('safes.cfg.pin.if'), 5);
+    await click('safes.cfg.next', null, 900);
+    step('a wrong PIN says how many tries are left', shown(`${T('safes.err.pin')} ${T('safes.pinLeft', { n: 7 })}`));
+    await type(T('safes.cfg.pin.if'), 6);
+    await shot('n-more', true);
+    await click('safes.cfg.next', null, 900);
+    await type(PW(), 16); await type(T('passwords.fido.pinOptional'), 6);
+    await click('safes.cfg.finish', null, 900);
+    step('two keys, each with the password', (await kinds()) === 'both both recovery' && shown('Spare key'), await kinds());
+    await shot('n-two');
+
+    // another password: no spare has to be there
+    X.plugged = D;
+    await click('safes.new.change', null, 600);
+    await type(PW(), 16); await type(NEW(), 18); await type(T('safes.repeat'), 18);
+    await shot('n-password', true);
+    await click('safes.cfg.next', null, 1100);
+    await type(PW(), 18);
+    await shot('n-password-again', true);
+    await click('safes.cfg.password.go', null, 900);
+    step('both keys go on with the new one', X.ways(F).filter((w) => w.kind === 'both').map((w) => w.len).join(' ') === '18 18', JSON.stringify(X.ways(F).map((w) => [w.kind, w.len])));
+
+    // a key's own sheet, and its name
+    await press(ids(T('safes.cfg.look'))[0], 0, 600);
+    await shot('n-key', true);
+    await press(ids(D).pop(), 0, 300);
+    globalThis.__lordKey(107, 1, 'End', '', 'End', 0); globalThis.__lordKey(107, 0, 'End', '', 'End', 0);
+    await typeText(' 2');
+    await click('safes.cfg.save', null, 600);
+    step('it has its new name', shown(`${D} 2`));
+
+    // kept in Passwords, and what that costs
+    if (sdk.getApp('passwords')) {
+      const toggle = async () => { const id = last(T('safes.cfg.keep')), l = id && box(P.parent.get(P.parent.get(id))); if (!l) return; const rtl = sdk.direction() === 'rtl', x = rtl ? l[0] + 36 : l[0] + l[2] - 36, y = l[1] + l[3] / 2; const hit = [...new Set([...P.parent.keys()])].filter((i) => { const b = box(i); return b && b[2] < 60 && b[2] > 20 && b[3] < 36 && x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3]; })[0]; await press(hit, 0, 700); };
+      await toggle();
+      step('it says what it costs', ids(T('safes.cfg.keep.both')).length > 1);
+      await type(PW(), 18);
+      await shot('n-keep', true);
+      await click('safes.cfg.keep.go', null, 900);
+      step('kept', (await info()).kept === true);
+      await toggle();
+      step('and taken out, with nothing asked', (await info()).kept === false);
+    }
+
+    // both → either: weaker, and said; one of the keys isn't here
+    await press(ids(T('safes.cfg.mode.either'))[0]);
+    step('less will be needed: said', [...P.texts.values()].some((x) => String(x).includes(T('safes.cfg.will.weaker'))));
+    await click('safes.cfg.continue', null, 600);
+    await type(PW(), 18); await click('safes.cfg.next', null, 900);
+    await type(REC, 47); await click('safes.cfg.next', null, 700);
+    await type(NEW(), 20); await type(T('safes.repeat'), 20); await click('safes.cfg.next', null, 700);
+    step('each key is asked for by its name', shown(T('safes.cfg.bring', { key: `${D} 2` })));
+    await shot('n-bring', true);
+    await click('safes.cfg.next', null, 900);
+    await click('safes.cfg.bring.skip', null, 500);
+    step('the one that isn\'t here is said by its name before the end', shown(T('safes.cfg.bring.gone', { key: 'Spare key' })));
+    await shot('n-skipped', true);
+    await type(PW(), 20); await click('safes.cfg.finish', null, 900);
+    step('either one opens it', (await kinds()) === 'key password recovery' && shown(`${D} 2`), await kinds());
+
+    // a key that got its PIN later
+    set({ id: 'k', kind: 'key', label: 'Key at home', dev: D, pin: false, known: true }, { id: 'p', kind: 'password', len: 14 });
+    X.keys[D] = { pin: 0, tries: 8 };
+    await reopen();
+    step('nothing is said of a key without a PIN', !shown(T('safes.cfg.hasPinWhy')));
+    await click('safes.cfg.look', null, 500);
+    await click('files.close', null, 300);
+    await press(ids(T('safes.cfg.look'))[1], 0, 600);
+    await click('safes.cfg.key.askPin', null, 600);
+    await type(T('safes.cfg.pin.field'), 6); await type(PW(), 14);
+    await click('safes.cfg.next', null, 1100);
+    step('the key has no PIN: said, with how to give it one', shown(T('safes.err.no-pin-set')) && shown(T('safes.cfg.keyPin.set')));
+    await click('safes.cfg.keyPin.set', null, 1200);
+    step('nothing was left behind', (await kinds()) === 'key password recovery', await kinds());
+    step('the PIN is the key\'s own: said', shown(T('safes.cfg.keyPin.every')) && shown(T('safes.cfg.keyPin.none')));
+    await type(T('safes.cfg.keyPin.new'), 6); await type(T('safes.cfg.keyPin.again'), 6);
+    await shot('n-keypin', true);
+    await click('safes.cfg.keyPin.go', null, 900);
+    step('it has one', X.keys[D].pin === 6 && shown(T('safes.cfg.keyPin.ok')));
+    await click('files.close', null, 700);
+    step('and the window says that this safe doesn\'t ask for it', shown(T('safes.cfg.hasPin', { key: 'Key at home' })));
+    await shot('n-notice');
+    await click('safes.cfg.key.askPin', null, 600);
+    await type(T('safes.cfg.pin.field'), 6);
+    await press(last(T('passwords.method.fido')), 0, 300);                       // confirmed with the same key, with a touch
+    await shot('n-pin', true);
+    await click('safes.cfg.next', null, 1300);
+    await press(last(T('passwords.fido.pinOptional')), 0, 200); P.type(6);
+    await click('safes.cfg.pin.go', null, 1000);
+    step('the same key, now with its PIN, and only that', (await info()).ways.filter((w) => w.kind === 'key').map((w) => w.pin).join() === 'true' && !shown(T('safes.cfg.hasPin', { key: 'Key at home' })), JSON.stringify((await info()).ways));
+
+    // the recovery key
+    await click('safes.cfg.check', null, 600);
+    await type(REC, 47); await click('safes.cfg.check.go', null, 800);
+    step('the one on paper works', shown(T('safes.cfg.check.ok')));
+    await shot('n-check', true);
+    await click('files.close', null, 500);
+    step('and its day is remembered', !shown(T('safes.cfg.recovery.untried')) && shown(T('safes.cfg.recovery.tried')));
+    await click('safes.cfg.recovery.new', null, 600);
+    await type(PW(), 14); await click('safes.cfg.next', null, 500);
+    await press(last(T('safes.cfg.recovery.seen')), 0, 300);
+    await shot('n-why', true);
+    await click('cloud.crypt.create', null, 900);
+    await noted();
+    step('somebody may have it: everything can go to a new safe', shown(T('safes.cfg.recovery.seenRenew')) && shown(T('safes.cfg.renew.open')));
+    await shot('n-seen', true);
+    await click('safes.cfg.renew.open', null, 700);
+    await press(last(T('safes.cfg.mode.both')), 0, 300);
+    await type(NEW(), 16); await type(T('safes.repeat'), 16);
+    await shot('n-renew', true);
+    await click('safes.cfg.next', null, 500);
+    await type(PW(), 14);
+    S.set({ shrinkMs: 400 });
+    await click('safes.cfg.renew.go', null, 900);
+    await shot('n-renewing', true);
+    S.set({ shrinkMs: 10 });
+    for (let i = 0; i < 40 && !shown(T('safes.recovery.nobody'), true); i++) await sleep(200);
+    await noted();
+    step('the new one is there, and the old one stays', shown(T('safes.cfg.renew.keep', { name: 'Papers' })) && there(F));
+    await click('files.close', null, 500);
+
+    // when it closes, and its care
+    await reopen('closing');
+    step('taking the key out can close it', shown(T('safes.closing.key')));
+    await shot('n-closing');
+    await reopen('care');
+    await click('safes.cfg.look.now', null, 600);
+    await type(PW(), 14); await click('safes.cfg.look.go', null, 800);
+    step('it was looked at', shown(T('safes.cfg.look.ok')));
+    await shot('n-look', true);
+    await click('files.close', null, 500);
+    await shot('n-care');
+
+    // a change that was cut
+    set({ id: 'k', kind: 'key', label: D, dev: D, pin: false }, { id: 'b', kind: 'both', label: D, dev: D, len: 16, pin: false });
+    X.keys[D] = { pin: 0, tries: 8 };
+    X.cut[F] = ['b'];
+    await reopen();
+    step('a change that wasn\'t finished is said', shown(T('safes.cfg.unfinished')));
+    await shot('n-unfinished');
+    await click('safes.cfg.undo', null, 600);
+    await click('safes.cfg.undo', null, 1100);
+    step('undone, it opens as before', (await kinds()) === 'key recovery', await kinds());
+    // the time went by
+    X.until = 900;
+    await press(ids(T('safes.cfg.mode.either'))[0]);
+    await click('safes.cfg.continue', null, 600);
+    await click('safes.cfg.next', null, 1900);
+    step('its last minute is said', shown(T('safes.cfg.soon')));
+    await type(NEW(), 12); await type(T('safes.repeat'), 12);
+    await click('safes.cfg.next', null, 800);
+    step('it ended: said, and nothing is left on the screen', shown(T('safes.err.change-gone')) && !shown(T('safes.cfg.soon')));
+    X.until = 300000;
+
+    // a new one that needs both
+    sdk.askSafe('new');
+    await sleep(900);
+    const w = win; win = null;
+    await click('passwords.method.fido', null, 400);
+    await click('safes.new.both', null, 400);
+    step('a new safe can need both', shown(T('safes.cfg.mode.both.what')));
+    await shot('n-new', true);
+    await click('files.cancel', null, 500);
+    win = w;
+
+    // refused: from a remote desktop, and to an agent
+    const ask = { begin: () => sdk.safes.begin(F, { goal: 'both', proof: 'key' }, {}), step: () => sdk.safes.step(F, { change: 'c', kind: 'key' }, {}), finish: () => sdk.safes.finish(F, { change: 'c', proof: 'key' }, {}), rename: () => sdk.safes.rename(F, 'k', 'x'),
+      tryWay: () => sdk.safes.tryWay(F, { way: 'key' }, {}), keep: () => sdk.safes.keep(F, { way: 'password' }, {}), forget: () => sdk.safes.forget(F), keyPin: () => sdk.safes.keyPin({}), renew: () => sdk.safes.renew(F, { way: 'key', to: `${H}/x.safe`, key: true }, {}) };
+    globalThis.SCENE_NO_KEYBOARD = true;
+    await sleep(1800);
+    await shot('n-afar');
+    for (const c of Object.keys(ask)) step(`${c} is refused from there`, ['afar', 'false'].includes(await why(ask[c]())));
+    globalThis.SCENE_NO_KEYBOARD = false;
+    if (lord.hands) {
+      const was = lord.hands.injecting;
+      lord.hands.injecting = () => true;
+      for (const c of [...Object.keys(ask), 'check', 'undo', 'keyState']) step(`${c} is refused to an agent`, ['refused', 'false'].includes(await why((ask[c] || { check: () => sdk.safes.check(F, { way: 'key' }, {}), undo: () => sdk.safes.undo(F, 'c'), keyState: () => sdk.safes.keyState() }[c])())));
+      lord.hands.injecting = was;
+    }
+    step('nothing of that was made', (await kinds()) === 'key recovery' && !there(`${H}/x.safe`), await kinds());
+  };
 
   (async () => {
     await sleep(2500);
@@ -74,6 +323,7 @@
     S.set({ speed: 0.15, touchMs: 10 });
     reset({ key: 'YubiKey 5C NFC' });
     sdk.settings.set({ safes: { known: [F] } });
+    if (S.next) { await next(); log('done'); return; }
 
     // ---- from Files: one entry in its menu, and the i of the status bar ----
     S.openNow(F);
@@ -175,16 +425,21 @@
     await click('safes.cfg.pin.go', null, 900);
     step('and the way of before went', (await info()).ways.filter((w) => w.kind === 'key').length === 1);
     // the recovery key
-    await click('safes.ways.replace', null, 600);
+    await click('safes.cfg.recovery.new', null, 600);
     await type(T('passwords.method.password'), 14);
+    await click('safes.cfg.next', null, 500);
+    step('it asks why', shown(T('safes.cfg.recovery.why')) && shown(T('safes.cfg.recovery.seenWhatAlone')));
+    await press(last(T('safes.cfg.recovery.seen')), 0, 300);
+    await shot('recovery-why', true);
     await click('cloud.crypt.create', null, 900);
     step('the new recovery key is shown', shown(T('safes.recovery.nobody')));
     await shot('recovery', true);
-    const code = ['7KQ2M', 'XW4TB', '9HRF3', 'C8VNZ', 'P5D1J', 'G6YSE', '2TKMA', 'R4BXQ'], asked = [...P.texts.values()].map((x) => [1, 2, 3, 4, 5, 6, 7, 8].find((k) => x === T('safes.recovery.type', { n: k }))).find(Boolean);
-    await press(last('XXXXX')); await typeText(code[(asked || 1) - 1]);
-    await sleep(300);
-    await click('passwords.recovery.done', null, 700);
+    await noted();
     step('written down, it goes', !shown(T('safes.recovery.nobody')));
+    step('somebody may have the old one: what else to do is said, with no button for what can\'t be done', shown(T('safes.cfg.recovery.seenAlone')) && !shown(T('safes.cfg.renew.open')));
+    await shot('recovery-seen', true);
+    await click('files.close', null, 400);
+    for (const c of ['safes.cfg.check', 'safes.closing.key', 'safes.cfg.keep']) step(`${c} isn't there without its call`, !shown(T(c)));
 
     // ---- when it closes ----
     await reopen('closing');
@@ -208,7 +463,6 @@
     await sleep(300);
     await shot('file-closed');
     await click('safes.cfg.file.rename', null, 900);
-    const there = (p) => { try { lord.fs.stat(p); return true; } catch (e) { return false; } };
     step('its file has the new name', there(`${H}/Documents/Papers2.safe`) && !there(F), sdk.settings.get().safes.known.join(' '));
     step('and the list of safes follows', sdk.settings.get().safes.known.includes(`${H}/Documents/Papers2.safe`));
     step('and so does the window', shown('Papers2'));
@@ -254,7 +508,6 @@
     await click('safes.ways.addPassword', null, 500);
     step('and a button of a change rests', !shown(T('safes.cfg.after')));
     await shot('afar');
-    const why = async (p) => { try { const r = await p; return r === false ? 'false' : 'went'; } catch (e) { return e.code; } };
     const ask = { addWay: () => sdk.safes.addWay(F, { kind: 'password', proof: 'key' }, {}), removeWay: () => sdk.safes.removeWay(F, { id: 'k0', proof: 'recovery' }, {}),
       newRecovery: () => sdk.safes.newRecovery(F, { proof: 'key' }, {}), setClosing: () => sdk.safes.setClosing(F, { sleep: false, lock: false, idle: 0 }) };
     for (const c of Object.keys(ask)) step(`${c} is refused there`, ['afar', 'false'].includes(await why(ask[c]())));

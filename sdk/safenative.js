@@ -46,11 +46,26 @@
 //                                       ways and everything in this one, as long as what it holds, and compares every file; this one is only read.
 //                                       done: { path, size, was, files }. Meanwhile 'progress' { part: 'copy' | 'compare', done, total } (bytes).
 //                                       cancel(id) stops it, also in the middle, and nothing of the new one is left
-//   setClosing(path, json)        → bool; json { sleep, lock, idle }: kept by lord-server for this safe, out of
+//
+// Optional: without one of these, what needs it isn't shown (safeCan). What each is for: docs/SAFE-SETTINGS.md
+//   begin(path, json, fields)     → id; json { goal: 'password' | 'key' | 'either' | 'both' | 'newpassword' | 'pin', id, proof }: one change of how it opens, confirmed once.
+//                                       done: { change, ways, goes: [ids], bring: [ids], before: [ids], until }. bring: keys that have to be there once, or they stop opening it;
+//                                       before: what a change that was cut had added; until: ms, 5 minutes at most. It ends one that was going on, and leaves what that one added
+//   step(path, json, fields)      → id; json { change, kind: 'password' | 'key' | 'both' | 'recovery', label }: one new way, tried. done: { ways, made: [ids], bring: [ids], recovery, noPin }
+//   finish(path, json, fields)    → id; json { change, proof, keep }: confirmed again, with what is new; then all that goes leaves in one write. done: { ways, kept }
+//   undo(path, json)              → id; json { change }: what it added is taken off, and what `before` says
+//   rename(path, json)            → bool; json { id, label }
+//   tryWay(path, json, fields)    → id; json { way }: does it open it? Nothing is written in the safe
+//   keep(path, json, fields)      → id; json { way: 'password' | 'both' }: its password goes to Passwords, tried first   forget(path) → id: it is taken out of there
+//   check(path, json, fields)     → id; json { way }: a closed one is looked at, read only. done: { ok, header: 'both' | 'one' }
+//   keyState()                    → id; the security key that is plugged in: done { pin, tries, min, always }
+//   keyPin(json, fields)          → id; json {}: gives that key its PIN, or another one. done: { tries }
+//   renew(path, json, fields)     → id; json { way, to, password, key, both, keep }: everything goes to a new safe. 'progress' as shrink; done: { path, recovery, files }
+//   setClosing(path, json)        → bool; json { sleep, lock, idle, key }: kept by lord-server for this safe, out of
 //                                       lord.fs's reach (fsops_protected)
 //
 // proof: one of the ways that stays ('password', 'key', 'recovery'), with its field proofPassword, proofRecovery or
-// proofPin: the volume key of an open safe is only in the kernel, so changing how one opens needs a slot opened again.
+// proofPin ('both', the password and the key together, takes proofPassword and proofPin): the volume key of an open safe is only in the kernel, so changing how one opens needs a slot opened again.
 //
 // left: also in what addWay, removeWay and newRecovery answer, only when the disk failed in the middle (safemodel.js leftOf). 'data': what
 // was taken away no longer opens the safe, but its old area isn't cleared. 'old' (newRecovery): the old key may still open it. 'unsure':
@@ -79,7 +94,7 @@
 //   'nolimit' { path }     it opened on a stick and this kernel is too old to hold back who writes: a large copy may stop with "no space". As it opens
 //   'goes' { path }        there is room again, and they went on
 //
-// Hands: create, open, close, addWay, removeWay, newRecovery, shrink, rescue, cancelRescue, dropRescued, keepRescued and setClosing are the person's only: they belong on
+// Hands: create, open, close, addWay, removeWay, newRecovery, shrink, rescue, cancelRescue, dropRescued, keepRescued and setClosing, and every optional one, are the person's only: they belong on
 // hands_native_guard's refused list and refuse again in the native while an agent's input is delivered (docs/HANDS.md).
 // This side refuses them too, before asking (mine). list and info say nothing a listing of the folder and of /media doesn't,
 // but info reads a header: refused as well.
@@ -114,7 +129,7 @@ export const CALLS = Object.freeze({
   mountOf: { sync: true },
   seen: { sync: true },
   info: { path: true },
-  create: { path: true, json: ['size', 'password', 'key', 'keep'], fields: ['password', 'repeat', 'pin'], person: true },
+  create: { path: true, json: ['size', 'password', 'key', 'both', 'keep'], fields: ['password', 'repeat', 'pin'], person: true },
   open: { path: true, json: ['way'], fields: ['password', 'recovery', 'pin'], person: true },
   close: { path: true, person: true },
   cancel: { sync: true },
@@ -127,7 +142,19 @@ export const CALLS = Object.freeze({
   keepRescued: { path: true, sync: true, person: true },
   shrink: { path: true, json: ['way', 'to'], fields: ['password', 'recovery', 'pin'], person: true },
   rescue: { path: true, json: ['way', 'to', 'cloud', 'unknown'], fields: ['password', 'recovery', 'pin'], person: true },
-  setClosing: { path: true, sync: true, json: ['sleep', 'lock', 'idle'], person: true },
+  setClosing: { path: true, sync: true, json: ['sleep', 'lock', 'idle', 'key'], person: true },
+  begin: { optional: true, path: true, json: ['goal', 'id', 'proof'], fields: PROOF, person: true },
+  step: { optional: true, path: true, json: ['change', 'kind', 'label'], fields: ['password', 'repeat', 'pin'], person: true },
+  finish: { optional: true, path: true, json: ['change', 'proof', 'keep'], fields: PROOF, person: true },
+  undo: { optional: true, path: true, json: ['change'], person: true },
+  rename: { optional: true, path: true, sync: true, json: ['id', 'label'], person: true },
+  tryWay: { optional: true, path: true, json: ['way'], fields: ['password', 'recovery', 'pin'], person: true },
+  keep: { optional: true, path: true, json: ['way'], fields: ['password', 'pin'], person: true },
+  forget: { optional: true, path: true, person: true },
+  check: { optional: true, path: true, json: ['way'], fields: ['password', 'recovery', 'pin'], person: true },
+  keyState: { optional: true, person: true },
+  keyPin: { optional: true, json: [], fields: ['pin', 'newPin', 'repeat'], person: true },
+  renew: { optional: true, path: true, json: ['way', 'to', 'password', 'key', 'both', 'keep'], fields: ['password', 'recovery', 'pin', 'newPassword', 'repeat', 'newPin'], person: true },
   publish: { sync: true },
 });
 export const APP_CALLS = Object.freeze(['rows', 'ask']);
@@ -137,8 +164,10 @@ export const ASKS = Object.freeze(['new', 'open', 'close', 'show', 'ways', 'clos
 export const safeApi = () => {
   if (typeof lord === 'undefined' || typeof lord.appId === 'string') return null;       // an isolated app has none
   const s = lord.safe;
-  return s && Object.keys(CALLS).every((k) => typeof s[k] === 'function') ? s : null;
+  return s && Object.keys(CALLS).every((k) => CALLS[k].optional || typeof s[k] === 'function') ? s : null;
 };
+// one of the optional calls: what needs it isn't shown where this lord-server doesn't have it
+export const safeCan = (name) => { try { return typeof safeApi()?.[name] === 'function'; } catch (e) { return false; } };
 // does this lord-server make safes that grow, and smaller copies? (server/src/safe/safe.h SAFE_GROWS). Those that grow already open either way
 export const safesGrow = () => { try { return safeApi()?.grows === true; } catch (e) { return false; } };
 export const safesAvailable = () => { try { return !!safeApi(); } catch (e) { return false; } };

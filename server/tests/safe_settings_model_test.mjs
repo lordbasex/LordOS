@@ -18,9 +18,15 @@ same('but a safe that has it says it', S.modesFor({}, 'both'), ['password', 'key
 same('and one that can does', S.modesFor({ both: true }, 'key').length, 4);
 
 // ---- every change, from every safe, step by step ----
+// guided: the keys of before that the new kind needs have to be brought once, as lord-vault says in `bring`; nothing to do is nothing to begin
+const steps0 = (ways, plan, to, guided) => {
+  if (!guided) return S.stepsOf(plan);
+  if (!plan.add.length && !plan.remove.length) return [];
+  return S.guidedSteps(S.toAdd(ways, to, plan.add.filter((a) => a.key).map((a) => a.key.id)), plan.remove.length > 0);
+};
 const FROM = [['password'], ['password', 'password'], ['key'], ['key', 'key'], ['password', 'key'], ['password', 'key', 'key'], ['both'], ['both', 'both'], ['both', 'key'], ['both', 'password', 'key']];
 for (const from of FROM) for (const to of S.MODES) for (const guided of [false, true]) {
-  const start = make(...from), plan = S.planOf(start, to), steps = S.stepsOf(plan, { guided }), name = `${from} → ${to}${guided ? ', guided' : ''}`;
+  const start = make(...from), plan = S.planOf(start, to), steps = steps0(start, plan, to, guided), name = `${from} → ${to}${guided ? ', guided' : ''}`;
   let ways = start, i = 0;
   ok(`${name}: the recovery key isn't in it`, !plan.remove.some((w) => w.kind === 'recovery'));
   if (!steps.length) { same(`${name}: nothing to do only when it is so`, S.modeOf(start), { mode: to, unfinished: false }); continue; }
@@ -31,12 +37,13 @@ for (const from of FROM) for (const to of S.MODES) for (const guided of [false, 
       ok(`${name}: step ${at} isn't confirmed with what goes`, s.id !== 'remove' || !proofs.some((w) => w.id === s.way.id));
       ok(`${name}: step ${at} tries what stays, not the recovery key`, s.id !== 'remove' || proofs.every((w) => w.kind !== 'recovery' && !plan.remove.includes(w)));
     }
+    if (s.id === 'finish') ok(`${name}: the end is confirmed with what opens it afterwards`, S.finishProofs(ways, plan.remove.map((w) => w.id), []).every((w) => w.kind !== 'recovery' && !plan.remove.includes(w)) && S.finishProofs(ways, plan.remove.map((w) => w.id), []).length > 0);
     ways = s.id === 'finish' ? ways.filter((w) => !plan.remove.includes(w)) : S.after(ways, s, `new${i++}`);
     ok(`${name}: after step ${at} (${s.id}) it opens`, ways.some((w) => w.kind !== 'recovery') && ways.some((w) => w.kind === 'recovery'), JSON.stringify(ways));
     ok(`${name}: step ${at} says what a power cut leaves`, ['before', 'more', 'also', 'one'].includes(S.cutIn(steps, at)));
   }
   same(`${name}: it ends there`, S.modeOf(ways), { mode: to, unfinished: false });
-  const firstOff = steps.findIndex((s) => s.id === 'remove' || s.id === 'finish'), lastOn = steps.map((s) => s.id).lastIndexOf('add');
+  const firstOff = steps.findIndex((s) => s.id === 'remove' || (s.id === 'finish' && s.goes)), lastOn = steps.map((s) => s.id).lastIndexOf('add');
   ok(`${name}: everything is added before anything goes`, firstOff < 0 || lastOn < firstOff);
   same(`${name}: and nothing goes without the recovery key at hand`, firstOff >= 0, steps.some((s) => s.id === 'recovery'));
 }
@@ -46,7 +53,36 @@ same('two keys to both: each one is joined', S.planOf(make('key', 'key'), 'both'
 same('both to either: each key again, alone, and the password', S.planOf(make('both', 'both'), 'either').add.map((a) => a.kind), ['password', 'key', 'key']);
 same('weaker, said once', [['both', 'either'], ['both', 'key'], ['key', 'either'], ['key', 'password'], ['either', 'key'], ['key', 'both']].map(([a, b]) => S.planOf(make(...(a === 'either' ? ['password', 'key'] : [a])), b).weaker), [true, true, true, false, false, false]);
 same('nowhere', S.planOf(make('key'), 'x'), { add: [], remove: [], weaker: false });
-{ const steps = S.stepsOf(S.planOf(make('key'), 'both'), { guided: true }); same('the five of the drawings', steps.map((s) => s.id), ['prove', 'recovery', 'add', 'try', 'finish']); same('and what a cut leaves in each', steps.map((_, i) => S.cutIn(steps, i)), ['before', 'before', 'more', 'also', 'one']); }
+{
+  const w = make('key'), steps = S.guidedSteps(S.toAdd(w, 'both', [w[0].id]), true);
+  same('the four of it, one less than drawn: trying it is what finishes it', steps.map((s) => s.id), ['prove', 'recovery', 'add', 'finish']);
+  same('and what a cut leaves in each', steps.map((_, i) => S.cutIn(steps, i)), ['before', 'before', 'more', 'one']);
+  const only = S.guidedSteps(S.toAdd(w, 'either', []), false);
+  same('nothing goes: the recovery key isn\'t asked for, and the end is only the test', [only.map((s) => s.id), S.cutIn(only, 2)], [['prove', 'add', 'finish'], 'also']);
+}
+
+// ---- one confirmation for a whole change ----
+{
+  const [k1, k2, p, r] = make('key', 'key', 'password'), all = [k1, k2, p, r];
+  const list = S.toAdd(all, 'both', [k1.id, k2.id]);
+  same('each key is joined', list.map((a) => [a.kind, a.key?.id]), [['both', k1.id], ['both', k2.id]]);
+  same('any of them may come first', S.leftToAdd(list, [k1.id], [], 0).map((a) => a.key.id), [k1.id]);
+  same('one isn\'t here', [S.leftToAdd(list, [k1.id, k2.id], [k2.id], 0).length, S.leftToAdd(list, [k2.id], [k2.id], 0).length], [1, 0]);
+  const b = way('both');
+  same('a key may be left out only when another opens it', [S.maySkip(list, list[0], all, 'both'), S.maySkip([list[0]], list[0], all, 'both'), S.maySkip([list[0]], list[0], [...all, b], 'both'), S.maySkip(list, null, all, 'both'), S.maySkip([{ kind: 'both', key: null }], { kind: 'both', key: null }, all, 'both')], [true, false, true, false, false]);
+  same('the end is confirmed with what was made', S.finishProofs([...all, b], [k1.id, k2.id, p.id], [b.id]).map((w) => w.id), [b.id]);
+  same('or with what stays, never with the recovery key', S.finishProofs(all, [k1.id, k2.id], []).map((w) => w.id), [p.id]);
+  same('a new password and then the keys, in that order', S.toAdd([b, r], 'either', [b.id]).map((a) => a.kind), ['password', 'key']);
+  const two = [{ kind: 'password', key: null }, { kind: 'key', key: null }];
+  same('without a key of before, by how many are done', [0, 1, 2].map((n) => S.leftToAdd(two, [], [], n).length), [2, 1, 0]);
+  same('one key more where both are needed', S.toAdd([b, r], 'both', [], { kind: 'both' }), [{ kind: 'both', key: null }]);
+  same('a cut one: the key that isn\'t joined yet', S.toAdd([b, k2, r], 'both', [k2.id]).map((a) => a.key.id), [k2.id]);
+  same('where both are needed, a change begins with both', S.beginProofs([b, r], 'pin').map((w) => w.kind), ['both']);
+  same('and else with anything', S.beginProofs([k1, r], 'pin').map((w) => w.kind), ['key', 'recovery']);
+  same('its last minute', [S.nearlyOver(100000, 30000), S.nearlyOver(100000, 50000), S.nearlyOver(0, 1)], [false, true, false]);
+  const old = { ...k1, pin: false, hasPin: true };
+  same('a key with a PIN that isn\'t asked for is said once', [S.pinNotice('/a', [k1, r], []), S.pinNotice('/a', [old, r], [])?.id, S.pinNotice('/a', [old, r], [S.leaveKey('/a', old)]), S.pinNotice('/b', [old, r], [S.leaveKey('/a', old)])?.id, S.pinNotice('/a', [{ ...old, pin: true }], [])], [null, k1.id, null, k1.id, null]);
+}
 
 // ---- one way ----
 {

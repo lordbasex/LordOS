@@ -15,6 +15,7 @@ import { usePassword, samePasswords } from './passwordfield.jsx';
 import { DenyView } from './handsscope.js';
 import { WindowSheet, OverlayLayer } from './layers.js';
 import { FilePicker } from './filepicker.jsx';
+import { RecoveryKeyView } from './recoverykey.jsx';
 import { useTheme, ThemeContext, DEFAULT_TOKENS, shellTokens } from './theme.js';
 import { useStore } from './store.js';
 import { print } from './print.js';
@@ -25,7 +26,7 @@ import { notify } from './notify.js';
 import * as fs from './fs.js';
 import { fileshare } from './fileshare.js';
 import { safes, safesAvailable, useSafes, safeAsked, oweRecovery, recoveryNoted, tellRescued, openSafeSettings } from './safe.js';
-import { safesGrow } from './safenative.js';
+import { safesGrow, safeCan } from './safenative.js';
 import * as M from './safemodel.js';
 import { RED, errText, lead, shortPath, Dim, Head, Problem, Note, Secret, NewPassword, useUnlock, Unlock, Step, useWork, useInfo, Waiting } from './safeparts.jsx';
 import { SafeIcon } from './fileglyphs.jsx';
@@ -102,6 +103,7 @@ function NewSafe({ dir: from, mounts, onClose, onMade }) {
   const [password, setPassword] = useState(true);
   const [key, setKey] = useState(false);
   const [keep, setKeep] = useState(false);
+  const [both, setBoth] = useState(false);                // the two together, always
   const [picking, setPicking] = useState(false);
   const pw = usePassword(), again = usePassword(), pin = usePassword();
   const w = useWork();
@@ -110,6 +112,7 @@ function NewSafe({ dir: from, mounts, onClose, onMade }) {
   const choices = M.sizeChoices(free, place);
   const chosen = size && choices.includes(size) ? size : M.usualSize(free, place);
   const whole = place.full && !safesGrow();               // no holes on that disk, and its file isn't made to grow
+  const together = both && password && key && safeCan('begin');
   const close = () => { if (w.busy) w.cancel(); onClose(); };
   useEffect(() => { if (w.error) w.clear(); }, [name, dir, password, key, pw.chars, again.chars]);
   const go = () => {
@@ -123,11 +126,11 @@ function NewSafe({ dir: from, mounts, onClose, onMade }) {
     const fields = {};
     if (password) { fields.password = pw.take(); fields.repeat = again.take(); }
     if (key && pin.native && pin.filled) fields.pin = pin.take();
-    w.run((step) => safes.create(path, { size: chosen, password, key, keep: password && keep }, fields, step), (r) => onMade({ path, mount: r.mount, code: r.recovery }), { late: (r) => oweRecovery(path, { code: r.recovery, mount: r.mount }) });
+    w.run((step) => safes.create(path, together ? { size: chosen, both: true, keep } : { size: chosen, password, key, keep: password && keep }, fields, step), (r) => onMade({ path, mount: r.mount, code: r.recovery }), { late: (r) => oweRecovery(path, { code: r.recovery, mount: r.mount }) });
   };
   const nameBad = name.trim() ? M.nameProblem(name) : null;
   const said = nameBad ? tr(`safes.name.${nameBad}`) : !place.ok ? tr(`safes.place.${place.why}`) : !choices.length ? errText('space')
-    : w.error === 'no-way' || w.error === 'name-empty' ? tr(`safes.new.${w.error}`) : errText(w.error);
+    : w.error === 'no-way' || w.error === 'name-empty' ? tr(`safes.new.${w.error}`) : errText(w.error, w.tries);
   return (
     <Sheet title={tr('safes.new.title')} sub={tr('safes.new.what')} icon={<SafeIcon size={44} />} onClose={close}
       over={picking ? <FilePicker mode="folder" title={tr('safes.new.pick')} start={dir} cloud={false} finalPick onClose={() => setPicking(false)} onPick={(p) => { setPicking(false); setDir(Array.isArray(p) ? p[0] : p); }} /> : null}
@@ -166,6 +169,7 @@ function NewSafe({ dir: from, mounts, onClose, onMade }) {
               <Secret field={pin} quiet placeholder={tr('passwords.fido.pinOptional')} onSubmit={go} onCancel={close} />
             </View>
           ) : null}
+          {password && key && safeCan('begin') ? <View style={{ gap: 4 }}><Checkbox checked={both} onChange={setBoth} label={tr('safes.new.both')} /><View style={{ paddingInlineStart: 20 }}><Dim>{tr(both ? 'safes.cfg.mode.both.what' : 'safes.cfg.mode.either.what')}</Dim></View></View> : null}
           {getApp('passwords') ? <Checkbox checked={password && keep} disabled={!password} onChange={setKeep} label={tr('safes.new.keep')} /> : null}
         </View>
       </FormFields>
@@ -180,14 +184,10 @@ function NewSafe({ dir: from, mounts, onClose, onMade }) {
 // Shown once. Done waits for one of its groups typed back; there is no other way out, so it can't be closed by mistake.
 // left: what a failing disk left undone (safemodel.js leftOf). A sheet that goes before the person has written the key down hands it to the desktop
 function RecoveryKey({ path, mount, code, left, onDone }) {
-  const t = useTheme();
   const name = M.safeName(path);
-  const groups = M.recoveryGroups(code);
-  const [asked] = useState(() => M.askedGroup(code));
-  const [typed, setTyped] = useState('');
+  const [ok, setOk] = useState(false);                    // one of its groups was typed back
   const [saving, setSaving] = useState(false);
   const [said, setSaid] = useState('');
-  const ok = M.groupMatches(code, asked, typed);
   const failed = left ? tr(`safes.recovery.left.${left}`) : '';
   const text = `${tr('safes.recovery.paperTitle', { name })}\n\n${code}\n\n${left === 'unsure' ? failed : tr('safes.recovery.paperBody')}\n`;
   const noted = useRef(false);
@@ -200,38 +200,14 @@ function RecoveryKey({ path, mount, code, left, onDone }) {
     if (at === 'inside') { setSaid(tr('safes.recovery.inside')); return; }
     write(file, text).then(() => setSaid(tr(at === 'beside' ? 'safes.recovery.beside' : 'passwords.recovery.saved')), (e) => setSaid(String(e?.message || e)));
   };
-  const lines = [groups.slice(0, 4), groups.slice(4)];
   return (
     <Sheet title={tr('safes.recovery.title', { name })} sub={left === 'unsure' ? undefined : tr('safes.recovery.why')} icon={<SafeIcon size={44} open />}
       over={saving ? <FilePicker mode="save" name={`${name} - ${tr('passwords.method.recovery')}.txt`} title={tr('passwords.recovery.save')} finalPick onClose={() => setSaving(false)} onPick={(p) => save(Array.isArray(p) ? p[0] : p)} /> : null}
       footer={<Button primary label={tr('passwords.recovery.done')} disabled={!ok} onClick={done} />}>
       {failed ? <Note tone="warn">{failed}</Note> : null}
-      {/* the digits read left to right in every language; out of every capture, as a password is */}
-      <View protected style={{ paddingVertical: 14, borderRadius: 10, gap: 6, border: `1px solid ${t.separator}`, backgroundColor: t.control, alignItems: 'center', direction: 'ltr' }}>
-        {lines.map((l, i) => (
-          <View key={i} style={{ flexDirection: 'row', gap: 14 }}>
-            {l.map((g, j) => (
-              <View key={g} style={{ alignItems: 'center', gap: 1 }}>
-                <Text style={{ fontSize: 9, fontWeight: 600, color: t.textDim }}>{String(i * 4 + j + 1)}</Text>
-                <Text style={{ fontSize: 17, fontWeight: 600, color: t.text, fontFamily: 'monospace' }}>{g}</Text>
-              </View>
-            ))}
-          </View>
-        ))}
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.s }}>
-        {print.available() ? <Button label={tr('passwords.recovery.print')} onClick={() => print.open({ title: tr('safes.recovery.paperTitle', { name }), text, mono: true, secret: true })} /> : null}
-        <Button label={tr('passwords.recovery.save')} onClick={() => setSaving(true)} />
-      </View>
-      {said ? <Dim style={{ textAlign: 'center' }}>{said}</Dim> : null}
-      <Note tone="warn">{tr('safes.recovery.nobody')}</Note>
-      <View style={{ gap: 6 }}>
-        <Text style={{ fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('safes.recovery.type', { n: asked + 1 })}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s }}>
-          <View protected style={{ width: 130 }}><TextInput secret spellCheck={false} writing={false} value={typed} onChange={(v) => setTyped(v.slice(0, 12))} placeholder="XXXXX" onSubmit={done} accessibilityLabel={tr('safes.recovery.type', { n: asked + 1 })} style={{ direction: 'ltr' }} /></View>
-          {typed.trim().length >= 5 ? <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: ok ? '#30a14e' : RED }}>{ok ? '✓' : tr('safes.recovery.notIt')}</Text> : null}
-        </View>
-      </View>
+      <RecoveryKeyView code={code} onOk={setOk} onEnter={done} onSave={() => setSaving(true)} said={said} note={<Note tone="warn">{tr('safes.recovery.nobody')}</Note>}
+        onPrint={print.available() ? () => print.open({ title: tr('safes.recovery.paperTitle', { name }), text, mono: true, secret: true }) : null}
+        texts={{ print: tr('passwords.recovery.print'), save: tr('passwords.recovery.save'), type: (n) => tr('safes.recovery.type', { n }), wrong: tr('safes.recovery.notIt') }} />
     </Sheet>
   );
 }
@@ -248,7 +224,8 @@ function OpenSafe({ path, onClose, onOpened, onRescue }) {
   const close = () => { if (w.busy) w.cancel(); u.clear(); safes.settle(path); onClose(); };
   const go = (way = u.way) => {
     if (w.busy || (way !== 'passwords' && !u.ready)) return;
-    const fields = way === 'passwords' ? {} : u.fields(false);
+    // (kept in Passwords and with the key: the key is still asked for, and its PIN is the one thing typed here)
+    const fields = way === 'passwords' ? u.pinOnly() : u.fields(false);
     w.run((step) => safes.open(path, { way }, fields, step), (r) => onOpened(path, r.mount));
   };
   const error = failed || w.error;
@@ -265,7 +242,7 @@ function OpenSafe({ path, onClose, onOpened, onRescue }) {
       {!info && !failed ? <Waiting /> : null}
       {info && !w.busy ? <Unlock ways={ways} u={u} autoFocus onSubmit={() => go()} onCancel={close} /> : null}
       {w.busy ? <Step step={w.step} idle={tr('safes.open.opening')} /> : null}
-      <Problem>{errText(error)}</Problem>
+      <Problem>{errText(error, w.tries)}</Problem>
       {w.error === 'check' && onRescue ? <View style={{ alignItems: 'flex-start' }}><Button small label={tr('safes.rescue.ask')} onClick={() => { close(); onRescue(path); }} /></View> : null}
       {error === 'vault-locked' ? <View style={{ alignItems: 'flex-start' }}><Button small label={tr('safes.open.unlockPasswords')} onClick={() => { wm.open('passwords'); if (desktop) close(); }} /></View> : null}
     </Sheet>
@@ -320,7 +297,7 @@ function MakeSmaller({ path, onClose, onMade }) {
   const go = (way = u.way) => {
     if (w.busy || (way !== 'passwords' && !u.ready)) return;
     const to = M.smallerFile(path, tr('safes.smaller.name', { name }), (f) => { try { fs.stat(f); return true; } catch (e) { return false; } });
-    const fields = way === 'passwords' ? {} : u.fields(false);
+    const fields = way === 'passwords' ? u.pinOnly() : u.fields(false);
     setAt(null);
     w.run((step) => safes.shrink(path, { way, to }, fields, (what, data) => { if (what === 'progress') setAt(data); else step(what); }), (r) => { setMade(r); onMade?.(r.path); });
   };
@@ -358,7 +335,7 @@ function MakeSmaller({ path, onClose, onMade }) {
           <Dim>{tr(at.part === 'compare' ? 'safes.smaller.comparing' : 'safes.smaller.copying', { done: formatBytes(at.done), total: formatBytes(at.total) })}</Dim>
         </View>
       ) : null}
-      <Problem>{errText(error)}</Problem>
+      <Problem>{errText(error, w.tries)}</Problem>
     </Sheet>
   );
 }
@@ -398,7 +375,7 @@ function RescueFiles({ path, mounts, onClose, onMade }) {
   const go = (way = u.way) => {
     if (w.busy || !ready || (way !== 'passwords' && !u.ready)) return;
     const to = M.rescueFolder(dir, tr('safes.rescue.name', { name }), (f) => { try { fs.stat(f); return true; } catch (e) { return false; } });
-    const fields = way === 'passwords' ? {} : u.fields(false);
+    const fields = way === 'passwords' ? u.pinOnly() : u.fields(false);
     setDone(0);
     w.run((step) => {
       const p = safes.rescue(path, { way, to, cloud: why === 'cloud' && yes, unknown: why === 'unknown' && yes }, fields, (what, data) => { if (what === 'progress') setDone(Number(data?.done) || 0); else step(what); });
@@ -447,7 +424,7 @@ function RescueFiles({ path, mounts, onClose, onMade }) {
       {!info && !failed ? <Waiting /> : null}
       {info && !w.busy ? <Unlock ways={ways} u={u} autoFocus onSubmit={() => go()} onCancel={close} /> : null}
       {w.busy ? <Step step={w.step} idle={done ? tr('safes.rescue.copied', { size: formatBytes(done) }) : tr('safes.rescue.checking')} /> : null}
-      <Problem>{why === 'inside' || why === 'shared' ? (why === 'shared' ? errText('shared') : tr('safes.rescue.not.inside')) : said ? '' : errText(failed || w.error)}</Problem>
+      <Problem>{why === 'inside' || why === 'shared' ? (why === 'shared' ? errText('shared') : tr('safes.rescue.not.inside')) : said ? '' : errText(failed || w.error, w.tries)}</Problem>
     </Sheet>
   );
 }

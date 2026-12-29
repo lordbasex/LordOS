@@ -1,6 +1,6 @@
 // care.jsx — "Copies and care": whether Backups has it, and which copies open with what opened it before (docs/SAFE-SETTINGS.md 10).
 import { useMemo } from 'react';
-import { backup, useBackup, getApp, wm, formatDate, formatTime, fs, useNarrow, safeSettingsModel as S, t as tr } from '@lordos/sdk';
+import { backup, useBackup, getApp, wm, formatDate, formatTime, fs, useNarrow, safeCan, safeSettingsModel as S, t as tr } from '@lordos/sdk';
 import { Card, Item, Note, Btn, T } from './ui.jsx';
 import { day } from './sheets.jsx';
 
@@ -24,7 +24,7 @@ export function copyOf(path, info, st, api = backup) {
   return last ? { state: 'copied', time: last.time, before: before ? newest : 0 } : { state: 'never' };
 }
 
-export function Care({ ctx }) {
+export function Care({ ctx, open, locked, onCloseSafe, closing, onSheet }) {
   const st = useBackup(), narrow = useNarrow(640);
   const c = useMemo(() => (getApp('backup') ? copyOf(ctx.path, ctx.info, st) : { state: 'none' }), [ctx.path, ctx.info, st]);
   const when = c.time ? new Date(c.time * 1000) : null;
@@ -36,6 +36,13 @@ export function Care({ ctx }) {
       </Item>
     </Card>
     {c.before ? <Note icon="copies" title={tr('safes.cfg.copies.old')}>{tr('safes.cfg.copies.oldWhy', { date: day(c.before) })}</Note> : null}
-    <T s={12} dim>{tr('safes.cfg.copies.lost')}</T>
+    {safeCan('check') || safeCan('renew') ? <Card title={tr('safes.cfg.care.title')}>
+      {safeCan('check') ? <Item icon="care" stack={narrow} title={tr('safes.cfg.look.title')} last={!safeCan('renew')} sub={[tr('safes.cfg.look.each'), ctx.info?.checked ? tr('safes.cfg.look.last', { date: day(ctx.info.checked), time: formatTime(new Date(ctx.info.checked)) }) : ''].filter(Boolean).join(' ')}>
+        <Btn label={tr('safes.cfg.look.now')} disabled={open} onClick={() => onSheet({ kind: 'look' })} />
+      </Item> : null}
+      {safeCan('renew') ? <Item icon="lock" stack={narrow} title={tr('safes.cfg.renew.title')} sub={tr('safes.cfg.renew.why')} last><Btn label={tr('safes.cfg.renew.make')} disabled={open || locked} onClick={() => onSheet({ kind: 'renew' })} /></Item> : null}
+    </Card> : null}
+    {open && (safeCan('check') || safeCan('renew')) ? <Note icon="lock" actions={<Btn label={tr('safes.cfg.closeNow')} disabled={closing} onClick={onCloseSafe} />}>{tr('safes.cfg.care.openWhy')}</Note> : null}
+    {safeCan('renew') ? null : <T s={12} dim>{tr('safes.cfg.copies.lost')}</T>}
   </>;
 }

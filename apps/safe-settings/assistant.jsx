@@ -6,16 +6,16 @@ import { Sheet, Note, Pill, T, Link } from './ui.jsx';
 import { useChange, wayName, Secret, NewPassword, useUnlock, Problem } from './change.jsx';
 import { Proof, Working, NewRecovery } from './sheets.jsx';
 
-const stepName = (s) => (s.id === 'add' ? tr(`safes.cfg.step.add.${s.add.kind}`) : s.id === 'remove' ? tr('safes.cfg.step.remove', { way: wayName(s.way) }) : tr(`safes.cfg.step.${s.id}`));
+export const stepName = (s) => (s.id === 'add' ? (s.add.key && !s.first ? wayName(s.add.key) : tr(`safes.cfg.step.add.${s.add.kind}`)) : s.id === 'remove' ? tr('safes.cfg.step.remove', { way: wayName(s.way) }) : s.id === 'finish' && !s.goes ? tr('safes.cfg.step.try') : tr(`safes.cfg.step.${s.id}`));
 
-function Steps({ steps, at }) {
+export function Steps({ steps, at }) {
   const p = useWindowPalette();
   return (
     <View style={{ width: 210, gap: 4 }}>
       {steps.map((s, i) => (
         <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: i === at ? (p.dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.05)') : 'transparent' }}>
-          <View style={{ width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: i < at ? '#30a14e' : i === at ? p.accent : p.btn }}>
-            <Text style={{ fontSize: 11, fontWeight: 700, color: i <= at ? '#fff' : p.dim }}>{i < at ? '✓' : String(i + 1)}</Text>
+          <View style={{ width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: s.skipped ? p.btn : i < at ? '#30a14e' : i === at ? p.accent : p.btn }}>
+            <Text style={{ fontSize: 11, fontWeight: 700, color: i <= at && !s.skipped ? '#fff' : p.dim }}>{s.skipped ? '–' : i < at ? '✓' : String(i + 1)}</Text>
           </View>
           <T s={12.5} b={i === at} dim={i !== at} style={{ flex: 1 }}>{stepName(s)}</T>
         </View>
@@ -55,7 +55,7 @@ export function Assistant({ ctx, to, onClose }) {
   };
   const body = c.busy ? <Working c={c} /> : step.id === 'recovery' ? <>
     <T s={15} b>{tr('safes.cfg.recovery.have')}</T>
-    <T dim>{tr('safes.cfg.recovery.why')}</T>
+    <T dim>{tr('safes.cfg.recovery.haveWhy')}</T>
     <Link label={tr('safes.cfg.recovery.lost')} onClick={() => setAnother(true)} />
   </> : step.id === 'add' ? <>
     <T s={15} b>{stepName(step)}</T>
@@ -84,6 +84,6 @@ export function Assistant({ ctx, to, onClose }) {
         </View>
       </View>
     </Sheet>
-    {another ? <NewRecovery ctx={ctx} onClose={() => setAnother(false)} /> : null}
+    {another ? <NewRecovery ctx={ctx} onRenew={null} onClose={() => setAnother(false)} /> : null}
   </>;
 }

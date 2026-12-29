@@ -1,11 +1,12 @@
 // ui.jsx — the pieces of a safe's settings (docs/SAFE-SETTINGS.md): a machine's settings' kit (sdk/settingskit.jsx) with this window's glyphs,
 // rows with their buttons, boxes that say something, the choices and the sheets.
-import { View, Text, ScrollView, FormFields, addListener, settingsKit, useWindowPalette, SettingsCard, PillButton } from '@lordos/sdk';
+import { View, Text, ScrollView, FormFields, addListener, settingsKit, useWindowPalette, SettingsCard, SettingsChoice, PillButton } from '@lordos/sdk';
 import { useEffect, useRef } from 'react';
 
 export const { Sym, SideRow, PaneHeader, Pill, SheetHeader } = settingsKit('safes/symbols');
 export const Card = SettingsCard;
 export const Btn = PillButton;
+export const Choice = SettingsChoice;
 
 export const T = ({ s = 13, b, dim, c, children, style }) => {
   const p = useWindowPalette();
@@ -37,24 +38,9 @@ export function Item({ icon, title, sub, children, last, stack }) {
       {icon ? <Sym name={icon} size={20} /> : null}
       <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: stack ? 220 : 0, minWidth: 0 }}>
         <T s={14}>{title}</T>
-        {sub ? <T s={12} dim>{sub}</T> : null}
+        {typeof sub === 'string' ? sub ? <T s={12} dim>{sub}</T> : null : sub}
       </View>
       {children}
-    </View>
-  );
-}
-
-// one of several; was: it is how it is now, and another one is chosen
-export function Choice({ on, title, sub, was, last, disabled, onClick }) {
-  const p = useWindowPalette();
-  return (
-    <View onClick={disabled ? undefined : onClick} accessibilityRole="radio" accessibilityLabel={title} accessibilityState={{ checked: !!on, disabled: !!disabled }}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderColor: p.line, opacity: disabled && !on ? 0.55 : 1 }}>
-      <View style={{ width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? p.accent : 'transparent', border: `1.5px solid ${on ? p.accent : p.dim}` }}>
-        {on ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#fff' }} /> : null}
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}><T s={14} b={on}>{title}</T><T s={12} dim>{sub}</T></View>
-      {was ? <T s={12} dim>{was}</T> : null}
     </View>
   );
 }

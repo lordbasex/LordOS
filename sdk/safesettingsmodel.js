@@ -42,21 +42,47 @@ export function planOf(ways, to) {
   return { add, remove, weaker: to !== now.mode && rank[to] < rank[now.mode] };
 }
 
-// The steps of that change. guided: lord-vault keeps one confirmation for all of them, and tries a way without changing anything (W3, W4).
-// Without it each request is confirmed by itself: what is added first, and what is taken off last, each with one that stays.
-//   'recovery'   have the recovery key at hand            'prove'   one that opens it today
-//   'add'        { add }                                  'try'     the new one, nothing written
-//   'remove'     { way }: one that no longer opens it      'finish'  guided: all of them in one write
-export function stepsOf(plan, { guided = false } = {}) {
+// The steps of that change with one confirmation for each: what is added first, what is taken off last, each confirmed with one that stays.
+//   'recovery'   have the recovery key at hand        'add'   { add }        'remove'   { way }: one that no longer opens it
+export function stepsOf(plan) {
   if (!plan.add.length && !plan.remove.length) return [];
-  if (!guided) return [...(plan.remove.length ? [{ id: 'recovery' }] : []), ...plan.add.map((add) => ({ id: 'add', add })), ...plan.remove.map((way) => ({ id: 'remove', way }))];
-  return [{ id: 'prove' }, ...(plan.remove.length ? [{ id: 'recovery' }] : []), ...plan.add.map((add) => ({ id: 'add', add })), { id: 'try' }, ...(plan.remove.length ? [{ id: 'finish' }] : [])];
+  return [...(plan.remove.length ? [{ id: 'recovery' }] : []), ...plan.add.map((add) => ({ id: 'add', add })), ...plan.remove.map((way) => ({ id: 'remove', way }))];
 }
+
+// ---- where lord-vault keeps one confirmation for a whole change (safenative.js begin, step, finish, undo) ----
+// What is to be added, once it was begun: the plan's, and for each key the safe says has to be there (bring), its new way. A key the plan doesn't name is one
+// that a change that was cut left behind. more: { kind }, one more besides, for a new key where both are needed
+export function toAdd(ways, goal, bring, more = null) {
+  const kind = goal === 'both' ? 'both' : 'key', plan = planOf(ways, goal);
+  const keys = (bring || []).map((id) => (ways || []).find((w) => w.id === id)).filter(Boolean);
+  return [...plan.add.filter((a) => !a.key), ...keys.map((key) => ({ kind, key })), ...(more ? [{ ...more, key: null }] : [])];
+}
+// what is left of that: bring as the last answer said; skipped, the keys the person doesn't have here; made: how many without a key of before are done
+export const leftToAdd = (list, bring, skipped, made) => { let n = made; return list.filter((a) => (a.key ? bring.includes(a.key.id) && !skipped.includes(a.key.id) : n-- <= 0)); };
+// May this key be left out? Not when nothing of its kind would open the safe then
+export const maySkip = (left, add, ways, kind) => !!add?.key && (left.filter((a) => a.kind === kind).length > 1 || (ways || []).some((w) => w.kind === kind));
+// The steps as they are shown: 'prove' one that opens it today, 'recovery' only when something goes, 'add' each, 'finish' confirmed with what is new, and then the rest goes
+export const guidedSteps = (list, goes) => [{ id: 'prove' }, ...(goes ? [{ id: 'recovery' }] : []), ...list.map((add) => ({ id: 'add', add })), { id: 'finish', goes: !!goes }];
+// With what the last step is confirmed: what was made now, or what stays when nothing was. Never the recovery key, nor what goes
+export function finishProofs(ways, goes, made) {
+  const stay = (ways || []).filter((w) => w.kind !== 'recovery' && !(goes || []).includes(w.id)), fresh = stay.filter((w) => (made || []).includes(w.id));
+  return fresh.length ? fresh : stay;
+}
+// With what it is begun. another password, or the PIN, of a safe that needs both: with both, so that the password it goes on with is known
+export const beginProofs = (ways, goal) => (goal === 'pin' || goal === 'more' ? (of(ways, 'both').length ? of(ways, 'both') : ways) : ways) || [];
+// does what was typed to begin serve as the password of what is joined?
+export const typedPassword = (proof) => proof === 'password' || proof === 'both';
+// how long is left of it is said only in its last minute
+export const nearlyOver = (until, now) => until > 0 && until - now < 60000;
+// A key that has its PIN now, for a safe that doesn't ask for it, and the person hasn't said that it is fine: the notice's. leave: `leaveKey` of each
+export const leaveKey = (path, w) => `${path}|${w.id}|${w.added}`;
+export const pinNotice = (path, ways, leave) => keysOf(ways).find((w) => w.hasPin && w.pin === false && !(leave || []).includes(leaveKey(path, w))) || null;
+
 // what opens the safe if the power goes in a step: 'before' as until now; 'more' as until now, and maybe with the new one too; 'also' in both ways;
 // 'one' in one of the two, the old or the new. Never in none
 export function cutIn(steps, i) {
   const s = steps[i], added = steps.slice(0, i).some((x) => x.id === 'add');
-  return !s ? 'before' : s.id === 'add' ? 'more' : s.id === 'remove' || s.id === 'finish' ? 'one' : added ? 'also' : 'before';
+  return !s ? 'before' : s.id === 'add' ? 'more' : s.id === 'remove' || (s.id === 'finish' && s.goes) ? 'one' : added ? 'also' : 'before';
 }
 // the ways after one step went well (the tests go through every change with it)
 export function after(ways, step, id = 'new') {

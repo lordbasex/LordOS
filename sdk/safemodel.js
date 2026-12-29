@@ -259,6 +259,7 @@ export function closingOf(o) {
     sleep: typeof o?.sleep === 'boolean' ? o.sleep : CLOSING_DEFAULT.sleep,
     lock: typeof o?.lock === 'boolean' ? o.lock : CLOSING_DEFAULT.lock,
     idle: IDLE_CHOICES.includes(o?.idle) ? o.idle : CLOSING_DEFAULT.idle,
+    ...(typeof o?.key === 'boolean' ? { key: o.key } : null),       // only where lord-server can close it when the key is taken out
   };
 }
 export const CLOSE_EVENTS = Object.freeze(['signout', 'poweroff', 'sleep', 'lock', 'idle', 'gone']);       // gone: its disk was pulled out
@@ -282,14 +283,15 @@ const ROOM = Object.freeze({ low: { text: 'low', stays: false }, waiting: { text
 export const roomNotice = (what) => (Object.hasOwn(ROOM, what) ? ROOM[what] : null);
 
 // ---- ways to open ----
-export const WAY_KINDS = Object.freeze(['password', 'key', 'recovery']);
+export const WAY_KINDS = Object.freeze(['password', 'key', 'both', 'recovery']);       // both: one way that needs the password and the key together
 // what a way may be called: 60 bytes, which is what lord-server keeps (safe/safeconf.h), cut between letters
 export function fitLabel(s) { let out = ''; for (const c of String(s ?? '')) { if (bytes(out + c) > 60) break; out += c; } return out; }
 export function waysOf(list) {
   const out = [];
   for (const w of Array.isArray(list) ? list : []) {
     if (!w || !WAY_KINDS.includes(w.kind) || (typeof w.id !== 'string' && typeof w.id !== 'number')) continue;
-    out.push({ id: w.id, kind: w.kind, label: typeof w.label === 'string' ? w.label.slice(0, 60) : '', added: Number(w.added) || 0 });
+    out.push({ id: w.id, kind: w.kind, label: typeof w.label === 'string' ? w.label.slice(0, 60) : '', added: Number(w.added) || 0,
+      ...(Number(w.used) > 0 ? { used: Number(w.used) } : null), ...(typeof w.pin === 'boolean' ? { pin: w.pin } : null), ...(w.hasPin === true ? { hasPin: true } : null), ...(w.back === true ? { back: true } : null) });
   }
   const at = (w) => WAY_KINDS.indexOf(w.kind);
   return out.sort((a, b) => at(a) - at(b));
@@ -305,7 +307,7 @@ export function canRemove(ways, id) {
 // The ways that may prove it is the person's safe before one of them changes: any that stays afterwards
 export const proofWays = (ways, removing) => (ways || []).filter((w) => w.id !== removing);
 // which one a sheet offers first
-export const firstWay = (ways) => (hasWay(ways, 'password') ? 'password' : hasWay(ways, 'key') ? 'key' : 'recovery');
+export const firstWay = (ways) => (hasWay(ways, 'both') ? 'both' : hasWay(ways, 'password') ? 'password' : hasWay(ways, 'key') ? 'key' : 'recovery');
 
 // ---- a new safe's form ----
 export const PASSWORD_MIN = 8;
@@ -347,15 +349,16 @@ export const rescueFolder = (dir, words, taken) => { for (let i = 1; ; i++) { co
 // Every code safenative.js's calls may answer with, and only these; each has its text (errorKey). An unknown one is
 // 'failed'. SILENT: the person's own Cancel, and an agent's refused input (docs/HANDS.md): nothing to say.
 export const ERRORS = Object.freeze(['unsure', 'wrong', 'other-key', 'pin', 'pin-needed', 'pin-locked', 'no-key', 'no-touch', 'key-unsupported', 'vault-locked', 'not-kept', 'busy',
-  'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'norescue', 'cloud', 'shared', 'share-unknown', 'last-way', 'mismatch', 'short', 'missing', 'unreadable', 'differs', 'afar', 'failed']);
+  'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'norescue', 'cloud', 'shared', 'share-unknown', 'last-way', 'mismatch', 'short', 'missing', 'unreadable', 'differs', 'afar',
+  'other-answer', 'always-pin', 'no-pin-set', 'bring-key', 'full', 'change-gone', 'pin-replug', 'pin-short', 'same-key', 'other-way', 'no-recovery', 'unnoted', 'not-ready', 'failed']);
 // afar: how it opens and when it closes are changed only at this computer (safe.js CHANGES), never from a remote desktop
 export const SILENT = Object.freeze(['cancelled', 'refused']);
 export const errorCode = (code) => (ERRORS.includes(code) ? code : 'failed');
 // what a disk that fails left undone in a change that was answered as made (safenative.js `left`): 'data', 'old', 'unsure', or '' nothing.
 // Any other word is the worst one: it is never taken for a change that went well
-const LEFT = Object.freeze({ addWay: [], removeWay: ['data'], newRecovery: ['data', 'old'] });
+const LEFT = Object.freeze({ addWay: [], removeWay: ['data'], newRecovery: ['data', 'old'], finish: ['data', 'old'], undo: ['data'] });
 // the answer of a change that doesn't say what it must (the ways there are now, the new recovery key) isn't one: what was done isn't known, and it
 // is never taken for a change that went well
-export const answered = (call, r) => (call === 'addWay' || call === 'removeWay' ? waysOf(r?.ways).length > 0 : call === 'create' || call === 'newRecovery' ? isRecoveryCode(r?.recovery) : true);
+export const answered = (call, r) => (['addWay', 'removeWay', 'begin', 'step', 'finish', 'undo'].includes(call) ? waysOf(r?.ways).length > 0 && (call !== 'begin' || !!r.change) : call === 'create' || call === 'newRecovery' || call === 'renew' ? isRecoveryCode(r?.recovery) : true);
 export const leftOf = (call, left) => (left == null || left === '' ? '' : LEFT[call]?.includes(left) ? left : 'unsure');
 export const errorKey = (code) => (!code || SILENT.includes(code) ? null : code === 'last-way' ? 'safes.ways.last' : `safes.err.${errorCode(code)}`);
