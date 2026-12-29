@@ -710,7 +710,7 @@ Component icons and app skins stay an official theme's: they would draw inside L
 
 What a pack can't do, by design: a theme brings no audio file, no cursor image and no font file for lord-server to
 parse. Sounds are notes, pointers are two colours, and a font is one that is already installed (a Debian package, so its
-licence is a free one: Luna names DejaVu Sans of `fonts-dejavu-core`, which LordOS recommends). Anything the
+licence is a free one: Luna names DejaVu Sans of `fonts-dejavu-core`, which LordOS needs). Anything the
 checks don't accept is dropped, and the rest of the pack still applies.
 
 ### Level 2: app skins
