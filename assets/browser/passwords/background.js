@@ -301,7 +301,12 @@ const fromPair = {
   async start() {
     const h = await ask(api, 'hello');
     if (h.error || h.state === 'ready' || h.state === 'off') return h;
-    if (h.state === 'locked') { const u = await ask(api, 'unlock'); if (u.error || u.state !== 'open') return u.error ? u : { error: 'none' }; }
+    if (h.state === 'locked') {
+      const u = await ask(api, 'unlock');
+      if (u.error || u.state !== 'open') return u.error ? u : { error: 'none' };
+      const now = await ask(api, 'hello');               // it may be linked already: with the vault locked that couldn't be said
+      if (now.error || now.state !== 'pair') return now;
+    }
     return ask(api, 'pair');
   },
   async code(m) {

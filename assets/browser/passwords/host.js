@@ -20,8 +20,8 @@ const named = (q) => at(q) && hex(q.id) && str(q.user) && str(q.host, 271);
 // seconds it may take: LordOS waits for the person up to 170]
 const OPS = {
   hello: [true, () => true, (r) => ['ready', 'locked', 'none', 'off', 'pair'].includes(r.state), 15],
-  unlock: [false, (q) => q.origin === undefined || at(q), (r) => ['open', 'none'].includes(r.state), 200],
-  pair: [false, () => true, (r) => hex(r.pair), 30],
+  unlock: [true, (q) => q.origin === undefined || at(q), (r) => ['open', 'none'].includes(r.state), 200],
+  pair: [false, () => true, (r) => hex(r.pair), 360],        // two answers of the person's: which vault, and opening it
   code: [false, (q) => hex(q.pair) && /^\d{6}$/.test(q.code), (r) => hex(r.key, 64), 30],
   logins: [true, at, (r) => r.state === 'ask' || (r.state === 'allowed' && Array.isArray(r.logins) && r.logins.length <= 256 && r.logins.every(login)), 15],
   // LordOS's own question: which login, if any
@@ -42,7 +42,7 @@ export async function ask(api, op, args = {}) {
   const rule = OPS[op];
   if (!rule || !rule[1](args)) return { error: 'bad-request' };
   const key = rule[0] ? await getKey() : null;
-  if (rule[0] && !key && op !== 'hello') return { error: 'pair' };
+  if (rule[0] && !key && op !== 'hello' && op !== 'unlock') return { error: 'pair' };
   let timer;
   try {
     const answer = await Promise.race([

@@ -32,6 +32,7 @@ static int blank(void) { static const WpReq z; return !memcmp(&R, &z, sizeof z);
 static void wire(void) {
     OK("hello alone", !P("{\"v\":2,\"op\":\"hello\"}") && R.op == WP_HELLO && !R.key[0] && !strcmp(R.vault, "main"));
     OK("hello with a key", !P(" { \"op\" : \"hello\" , \"key\":\"" K64 "\",\"v\":2 } ") && !strcmp(R.key, K64));
+    OK("unlock: with the browser's key when it has one", !P("{\"v\":2,\"op\":\"unlock\",\"key\":\"" K64 "\",\"origin\":\"https://a.test\"}") && !strcmp(R.key, K64) && !P("{\"v\":2,\"op\":\"unlock\"}") && !R.key[0]);
     OK("another vault's id is kept", !P("{\"v\":2,\"op\":\"hello\",\"vault\":\"" I32 "\"}") && !strcmp(R.vault, I32));
     OK("fill", !P("{\"v\":2,\"op\":\"fill\",\"key\":\"" K64 "\",\"origin\":\"https://www.example.com\",\"id\":\"" I32 "\",\"user\":\"ana\\u00f1\\ud83d\\ude00\",\"host\":\"www.example.com\",\"what\":\"login\"}") &&
         R.op == WP_FILL && !strcmp(R.user, "anañ😀") && !strcmp(R.what, "login"));

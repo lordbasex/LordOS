@@ -9,7 +9,7 @@ enum { K_KEY, K_ORIGIN, K_ID, K_USER, K_HOST, K_WHAT, K_PASSWORD, K_ON, K_PAIR, 
 static const char *const names[K_N] = { "key", "origin", "id", "user", "host", "what", "password", "on", "pair", "code", "vault", "v", "op" };
 static const char letters[] = "koiuhwpnrc";
 static const struct { const char *name, *takes; } ops[] = {
-    { "", "" }, { "hello", "K" }, { "unlock", "O" }, { "pair", "" }, { "code", "rc" }, { "site", "ko" }, { "logins", "ko" }, { "pick", "kow" },
+    { "", "" }, { "hello", "K" }, { "unlock", "KO" }, { "pair", "" }, { "code", "rc" }, { "site", "ko" }, { "logins", "ko" }, { "pick", "kow" },
     { "fill", "koiuhw" }, { "check", "koup" }, { "save", "koup" }, { "never", "kon" }, { "generate", "k" }, { "open", "" }, { "copy", "koiuh" }, { "lock", "k" },
 };
 #define OPS ((int)(sizeof ops / sizeof *ops))
