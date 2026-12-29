@@ -7,18 +7,19 @@
 // AI agent's (handsDeny, and refused there too), a timer's or a remote viewer's. Nothing here is a password: the vault gives
 // titles, user names and addresses, and a new password is only ever dots. Protected: not in captures, recordings or the
 // remote desktop.
-import { createElement as h, useEffect, useState } from 'react';
+import { createElement as h, useEffect, useRef, useState } from 'react';
 import { View, Text, mainBox, addListener } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { useLocale, direction } from './i18n.js';
-import { useTheme } from './theme.js';
+import { useTheme, ThemeContext, DEFAULT_TOKENS, shellTokens } from './theme.js';
 import { Button, ScrollView } from './components.jsx';
 import { LordOSLogo } from './logo.js';
 import { launchApp } from './apps.js';
 import { wm, windows } from './windows.js';
 import { isolatedAppOf, appOfWindow } from './handsmodel.js';
 import { onVaultEvent, vaultRequest } from './vault.js';
-import { oneLine, extraOf, loginRows } from './webpwmodel.js';
+import { oneLine, extraOf, loginRows, catRows } from './webpwmodel.js';
+import { Tile, iconKind } from './vaultglyphs.jsx';
 
 const sheet = createStore(null);         // lord-server's question
 const blamed = createStore(null);        // { browser, n }: nothing was given, because an agent used the mouse or the keyboard
@@ -70,9 +71,12 @@ function Header({ browser }) {
 const boxStyle = (th, width) => ({ width, maxWidth: '94%', maxHeight: '90%', borderRadius: 14, overflow: 'hidden', backgroundColor: th.windowBg, border: `1px solid ${th.separator}`, boxShadow: '0 20px 60px rgba(0,0,0,0.5)' });
 
 // over everything, and nothing under it is pressed. Escape is a no; no key is a yes
-function Modal({ q, browser, children }) {
+// (escape: something open in the question takes that key first: true when it did)
+function Modal({ q, browser, escape, children }) {
   const th = useTheme();
-  useEffect(() => addListener('keydown', (e) => { if (e.key === 'Escape') answer(q, 'cancel'); }), [q.n]);
+  const esc = useRef(null);
+  esc.current = escape;
+  useEffect(() => addListener('keydown', (e) => { if (e.key === 'Escape' && !esc.current?.()) answer(q, 'cancel'); }), [q.n]);
   return h(View, { handsDeny: 'never', style: { position: 'absolute', ...mainBox(), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)', zIndex: 100000 } },
     h(View, { protected: true, style: boxStyle(th, 480) }, h(Header, { browser }), h(View, { style: { padding: 20, gap: 12 } }, children)));
 }
@@ -100,9 +104,42 @@ function Face({ name }) {
     h(Text, { style: { fontSize: 15, fontWeight: 700, color: '#fff' } }, ([...String(name || '?')][0] || '?').toUpperCase()));
 }
 
-// a login as the person knows it. onClick: one of several
+const useCats = (q) => { const { t } = useLocale(); return catRows(q.cats, (id) => t(`passwords.cat.${id}`)); };
+const CatName = ({ c, bold }) => { const th = useTheme(); return h(Text, { style: { flex: 1, minWidth: 0, fontSize: 13, fontWeight: bold ? 600 : 400, color: th.text, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, c.name); };
+
+// The category a new account goes to: "Internet" unless the person opens the list, which is inside the question (LordOS's own
+// window, protected). One Tab stop: ↓ ↑ Home End go through it, Enter and Space choose, Escape closes it. Nothing here saves
+const CAT_ROW = 32;
+function CatPick({ cats, value, onValue, open, onOpen }) {
+  const th = useTheme();
+  const { t } = useLocale();
+  const at = Math.max(0, cats.findIndex((c) => c.id === value));
+  const [lit, setLit] = useState(at);
+  const scroll = useRef(null), high = CAT_ROW * (Math.max(2, Math.min(6, Math.floor((mainBox().height - 460) / CAT_ROW))) + 0.5);     // half of one more: the list goes on
+  const see = (i) => { const sc = scroll.current, y = sc?.offset(); if (sc) sc.scrollTo(i * CAT_ROW < y ? i * CAT_ROW : Math.max(y, (i + 1) * CAT_ROW - high)); };
+  useEffect(() => { if (open) { setLit(at); scroll.current?.scrollTo(Math.max(0, at * CAT_ROW - (high - CAT_ROW) / 2)); } }, [open]);
+  const pick = (i) => { onOpen(false); if (cats[i]) onValue(cats[i].id); };
+  const keys = (e) => {
+    const n = cats.length - 1, to = { ArrowDown: open ? lit + 1 : at, ArrowUp: open ? lit - 1 : at, Home: open ? 0 : null, End: open ? n : null }[e.key];
+    if (to != null) { const i = Math.max(0, Math.min(n, to)); if (!open) onOpen(true); setLit(i); see(i); return true; }
+    if (open && (e.key === 'Enter' || e.key === ' ')) { pick(lit); return true; }
+    if (open && e.key === 'Escape') { onOpen(false); return true; }
+    return false;
+  };
+  const cur = cats[at];
+  return h(View, { style: { gap: 6 } }, h(Note, null, t('passwords.web.save.category')),
+    h(View, { style: { borderRadius: 10, backgroundColor: th.control, overflow: 'hidden' } },
+      h(View, { onClick: () => onOpen(!open), handsDeny: 'never', focusable: true, focusOnPress: true, onKeyDown: keys, onBlur: () => onOpen(false), accessibilityRole: 'button', accessibilityLabel: `${t('passwords.web.save.category')}: ${cur.name}`, accessibilityState: { expanded: open },
+        style: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 40, paddingHorizontal: 10 } },
+      h(Tile, { kind: iconKind(cur.icon), color: cur.color, size: 22 }), h(CatName, { c: cur, bold: true }), h(Text, { style: { fontSize: 10, color: th.textDim } }, open ? '▲' : '▼')),
+      open ? h(ScrollView, { scrollRef: scroll, focusable: false, gutter: true, style: { height: high, borderTopWidth: 1, borderTopColor: th.separator } }, h(View, { accessibilityRole: 'radiogroup' }, cats.map((c, i) => h(View, { key: c.id, onClick: () => pick(i), onMouseEnter: () => setLit(i), handsDeny: 'never', accessibilityRole: 'radio', accessibilityState: { checked: i === at },
+        style: { flexDirection: 'row', alignItems: 'center', gap: 10, height: CAT_ROW, paddingInlineStart: 12 + c.depth * 16, paddingInlineEnd: 12, backgroundColor: i === lit ? th.hover : 'transparent' } },
+      h(Tile, { kind: iconKind(c.icon), color: c.color, size: 18 }), h(CatName, { c }), i === at ? h(Text, { style: { fontSize: 13, fontWeight: 700, color: th.accent } }, '✓') : null)))) : null));
+}
+
+// a login as the person knows it. onClick: one of several. cat: the category it is in, when the question says it
 // go: it leads to another question instead of being chosen here
-function Login({ l, on, go, onClick }) {
+function Login({ l, on, go, onClick, cat }) {
   const th = useTheme();
   const { t } = useLocale();
   return h(View, { onClick, handsDeny: 'never', accessibilityRole: go ? 'button' : onClick ? 'radio' : undefined, accessibilityState: onClick && !go ? { checked: !!on } : undefined, focusable: !!onClick,
@@ -113,6 +150,8 @@ function Login({ l, on, go, onClick }) {
   h(View, { style: { flex: 1, minWidth: 0, gap: 1 } },
     h(Text, { style: { fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, l.user || t('passwords.web.noUser')),
     h(Text, { style: { fontSize: 12, color: th.textDim, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, l.other && !l.title.includes(l.host) ? `${l.title} · ${l.host}` : l.title)),
+  cat ? h(View, { accessibilityLabel: `${t('passwords.web.save.category')}: ${cat.name}`, style: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: 150 } }, h(Tile, { kind: iconKind(cat.icon), color: cat.color, size: 16 }),
+    h(Text, { style: { flexShrink: 1, fontSize: 12, color: th.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, cat.name)) : null,
   go ? h(Text, { style: { fontSize: 16, color: th.textDim } }, direction() === 'rtl' ? '‹' : '›') : null);
 }
 
@@ -199,28 +238,35 @@ function Save({ q }) {
   const list = loginRows({ logins: q.matches });
   const [sel, setSel] = useState(list.find((l) => !l.other)?.id || '');   // never one of another address by itself
   const cur = list.find((l) => l.id === sel);
-  const user = oneLine(q.user);
+  const user = oneLine(q.user), cats = useCats(q);
+  const [cat, setCat] = useState('internet'), [open, setOpen] = useState(false);
+  const [fresh, setFresh] = useState(false);           // "Save as new" beside one that is there: the first question, for this one
+  const escape = () => { if (open) setOpen(false); return open; };
+  const where = h(CatPick, { cats, value: cat, onValue: setCat, open, onOpen: setOpen });
   const later = h(Btn, { label: t('passwords.web.save.later'), onClick: () => answer(q, 'cancel') });
   const never = h(Btn, { plain: true, label: t('passwords.web.save.never'), onClick: () => answer(q, 'never') });
-  const anew = (primary, others) => h(Btn, { primary, final: true, label: t(others ? 'passwords.web.save.anew' : 'passwords.web.save.save'), onClick: () => answer(q, 'save') });
+  const anew = (primary, others) => h(Btn, { primary, final: true, label: t(others ? 'passwords.web.save.anew' : 'passwords.web.save.save'), onClick: () => answer(q, 'save', { cat }) });
   if (q.status === 'same') {
     return h(Modal, { q, browser }, h(Title, { sub: t('passwords.web.save.sameBody') }, t('passwords.web.save.same')),
       h(Row, null, h(Btn, { primary: true, label: t('passwords.close'), onClick: () => answer(q, 'cancel') })));
   }
-  if (!list.length) {
-    return h(Modal, { q, browser },
+  if (!list.length || fresh) {
+    return h(Modal, { q, browser, escape },
       h(Title, { sub: t('passwords.web.save.body', { browser }) }, t('passwords.web.save.title')),
       h(Login, { l: { user, title: host } }),
-      h(Row, null, never, later, anew(true)));
+      where,
+      h(Row, null, fresh ? h(Btn, { label: t('passwords.web.back'), onClick: () => { setFresh(false); setOpen(false); } }) : never, fresh ? null : later, anew(true)));
   }
   const which = list.length > 1 || list[0].other;
   // the browser isn't told that it is there (not before a yes here): the person is
   const changed = t(which ? 'passwords.web.save.whichBody' : 'passwords.web.save.changeBody', { browser, host });
-  return h(Modal, { q, browser },
+  // one that is there stays in its category: said in its row, and changed in Passwords
+  return h(Modal, { q, browser, escape },
     h(Title, { sub: user && !list[0].other ? `${t('passwords.web.save.have')} ${changed}` : changed }, t(cur ? 'passwords.web.save.change' : 'passwords.web.save.title')),
-    h(ScrollView, { style: { maxHeight: 260 } }, h(View, { style: { gap: 8 } }, list.map((l) => h(Login, { key: l.id, l, on: which && l.id === sel, onClick: which ? () => setSel(l.id) : undefined })))),
-    cur ? h(Note, null, t('passwords.web.save.past')) : null,
-    h(Row, null, cur ? null : never, later, user ? anew(!cur, true) : null,
+    h(ScrollView, { style: { maxHeight: 260 } }, h(View, { style: { gap: 8 } }, list.map((l) => h(Login, { key: l.id, l, cat: cats.find((c) => c.id === l.cat), on: which && l.id === sel, onClick: which ? () => setSel(l.id) : undefined })))),
+    cur ? h(Note, null, t('passwords.web.save.past')) : user ? where : null,
+    h(Row, null, cur ? null : never, later,
+      !user ? null : cur ? h(Btn, { label: t('passwords.web.save.anew'), onClick: () => setFresh(true) }) : anew(true, true),
       cur ? h(Btn, { primary: true, final: true, label: t('passwords.web.save.update'), onClick: () => answer(q, 'save', { id: cur.id, rev: cur.rev }) }) : null));
 }
 
@@ -254,12 +300,15 @@ function Blamed({ browser }) {
     h(Row, null, h(Btn, { label: t('passwords.close'), onClick: closeBlamed })));
 }
 
+// the shell draws these outside the theme's tree: the colours are the ones it publishes (light or dark)
+const Themed = ({ children }) => h(ThemeContext.Provider, { value: useStore(shellTokens) || DEFAULT_TOKENS }, children);
+
 // Mounted in the shell with the other system prompts: the questions
 export function WebPwPrompt() {
   const q = useStore(sheet);
   useEffect(() => { refresh(); }, []);
   const K = q ? { pick: Pick, save: Save }[q.kind] : null;
-  return K ? h(K, { q, key: q.n }) : null;
+  return K ? h(Themed, null, h(K, { q, key: q.n })) : null;
 }
 
 // Mounted in the `agent` layer: like the others in the system band, but it leaves the keyboard where it is. The code is
@@ -267,7 +316,6 @@ export function WebPwPrompt() {
 export function WebPwCard() {
   const q = useStore(sheet), o = useStore(opening), b = useStore(blamed);
   useEffect(() => (o ? watchOpening(o) : undefined), [o]);           // here: LordOS's next question may come before the vault's word
-  if (q) return q.kind === 'pair' ? h(Pair, { q, key: q.n }) : null;
-  if (b) return h(Blamed, { browser: b.browser });
-  return o ? h(Opening, { o, key: `${o.browser} ${o.host}` }) : null;
+  const card = q ? (q.kind === 'pair' ? h(Pair, { q, key: q.n }) : null) : b ? h(Blamed, { browser: b.browser }) : o ? h(Opening, { o, key: `${o.browser} ${o.host}` }) : null;
+  return card ? h(Themed, null, card) : null;
 }

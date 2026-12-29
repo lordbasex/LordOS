@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { app, req, refreshStatus, wireEvents, reload, reloadLogin, keepCopy, toast, errorText } from './api.js';
 import { allCategories, builtinById, catName } from './templates.js';
 import { CatIcon, EntryIcon, Overlays } from './ui.jsx';
-import { Glyph } from './glyphs.jsx';
+import { VaultGlyph as Glyph } from '@lordos/sdk';
 import { UnlockView, CreateView } from './Lock.jsx';
 import { EntryView, EntryEditor, tagColor, copyMenuItems } from './Detail.jsx';
 import { SecurityView, CodesView } from './Security.jsx';

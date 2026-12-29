@@ -1,11 +1,11 @@
 // ui.jsx — small pieces of Passwords: category and item icons, sheets (dialogs), the strength
 // bar, a QR code image, a multi-line field, a file picker and pop-up menus. Spacing, type and
-// controls follow docs/DESIGN.md; icons are drawn (glyphs.jsx), never color emoji.
+// controls follow docs/DESIGN.md; icons are drawn (sdk/vaultglyphs.jsx), never color emoji.
 import { View, Text, Image, useTheme, useStore, createStore, Button, ScrollView, TextInput, ToolbarButton, takeTextFocus, releaseTextFocus, fs, t, Overlay, FilePicker as SysFilePicker } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { builtinById } from './templates.js';
 import { appMode } from './api.js';
-import { Glyph, Tile, iconKind, tint } from './glyphs.jsx';
+import { VaultGlyph as Glyph, VaultTile as Tile, vaultGlyphOf as iconKind, vaultTint as tint } from '@lordos/sdk';
 
 // A picked file is a path (shell: lord-server opens it, validated like lord.fs) or { fd, name }
 // (app process: the system dialog opened it). fileReq builds the request options for either.

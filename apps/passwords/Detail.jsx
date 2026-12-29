@@ -11,7 +11,7 @@ import { builtinById, fieldLabel, templateFields, allCategories, catName, FIELD_
 import {
   EntryIcon, Sheet, b64ToBytes, fileReq, fileName, Label, Hint, Warning, QrImage, TextArea, FilePicker, Choice, IconButton, Chip, StrengthBar, Group, RED,
 } from './ui.jsx';
-import { Glyph } from './glyphs.jsx';
+import { VaultGlyph as Glyph } from '@lordos/sdk';
 import { GeneratorSheet } from './Generator.jsx';
 import { MailKeyPanel, isMailKey } from './MailKeys.jsx';
 import { isSafeItem } from './Safes.jsx';

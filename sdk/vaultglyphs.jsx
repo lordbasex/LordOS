@@ -1,9 +1,10 @@
-// glyphs.jsx — the icons of Passwords, drawn with views (no color emoji, see docs/DESIGN.md):
+// vaultglyphs.jsx — the icons of Passwords (and of LordOS's own questions about it, webpwprompt.jsx), drawn with views (no color emoji, see docs/DESIGN.md):
 // source-list glyphs in the accent color, white glyphs on the colored category tiles, and the
 // eye / clip / clock / shield shapes used by the detail pane and the dialogs.
 // A category stores the name of its glyph ("globe", "key"…); categories saved by older versions
 // stored an emoji, which iconKind() maps to the closest glyph.
-import { View, Text, useTheme } from '@lordos/sdk';
+import { View, Text } from '@lordos/runtime';
+import { useTheme } from './theme.js';
 
 // The glyphs a user category can pick (Settings → New category), in picker order.
 export const GLYPH_KINDS = ['folder', 'globe', 'mail', 'bank', 'card', 'network', 'wifi', 'terminal', 'database', 'apps', 'key', 'braces',

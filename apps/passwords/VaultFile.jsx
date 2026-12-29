@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { app, req, reqSecret, PLAIN, refreshStatus, errorText, toast, askPlace, attachKey, isKdbx, placesOk } from './api.js';
 import { vaultNames } from './templates.js';
 import { Sheet, Hint, Warning, FilePicker, Group, RED, ORANGE, GREEN, Check, fileReq, fileName } from './ui.jsx';
-import { Glyph } from './glyphs.jsx';
+import { VaultGlyph as Glyph } from '@lordos/sdk';
 import { RecoveryView, UnlockForm } from './Lock.jsx';
 
 const suggestedName = () => `${t('passwords.file.name')}.kdbx`;

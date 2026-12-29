@@ -6,7 +6,7 @@ import { View, Text, useTheme, useStore, Button, ScrollView, EmptyState, Toggle,
 import { useEffect, useState } from 'react';
 import { app, req, toast, errorText } from './api.js';
 import { Group, Hint } from './ui.jsx';
-import { Glyph } from './glyphs.jsx';
+import { VaultGlyph as Glyph } from '@lordos/sdk';
 
 const DONE = { fill: 'passwords.web.done.fill', code: 'passwords.web.done.code', copy: 'passwords.web.done.copy', save: 'passwords.web.done.save' };
 const day = (s) => formatDate(new Date(s * 1000));

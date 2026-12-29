@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { app, req, errorText, toast, copySecret } from './api.js';
 import { allCategories, builtinById } from './templates.js';
 import { EntryIcon, Hint, FilePicker, strengthColor, strengthLabel, RED, ORANGE, YELLOW, GREEN, IconButton, fileReq } from './ui.jsx';
-import { Glyph } from './glyphs.jsx';
+import { VaultGlyph as Glyph } from '@lordos/sdk';
 import { Center } from './Detail.jsx';
 
 // One finding: a colored dot, the title and the count, a hint line and the items, in an inset box.
