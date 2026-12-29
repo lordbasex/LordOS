@@ -90,6 +90,8 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, enc, be
     onCancel();
   };
 
+  const pieces = old ? K.hasKeys(old, statusOf(st, job, dest)) : secret && keyed;      // what didn't change isn't copied again, whatever the disk's format
+  const format = (v) => [NO_LINKS.includes(v.fs) && !pieces ? tr('backup.sheet.noLinks') : '', v.fs === 'exfat' ? tr('backup.sheet.exfat') : ''].filter(Boolean).join('\n') || null;
   const vol = vols.find((v) => path === v.path || path.startsWith(`${v.path}/`));
   const total = totalOf(some ? marks : owner.sources, sizes);
   const free = vol?.free;
@@ -109,7 +111,7 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, enc, be
       <Box>{[...vols.map((v) => (
         <Pick key={v.path} disabled={taken(v.path)} on={path === v.path} onClick={() => { setErr(''); setPath(v.path); }} icon={<DriveGlyph />} title={v.name || v.path}
           detail={taken(v.path) ? tr('backup.sheet.taken') : tr('backup.free', { free: formatBytes(v.free || 0), total: formatBytes(v.total || 0) })}
-          warn={v.homeDisk ? tr('backup.sheet.sameDisk') : NO_LINKS.includes(v.fs) ? tr('backup.sheet.noLinks') : null} />
+          warn={v.homeDisk ? tr('backup.sheet.sameDisk') : format(v)} />
       )),
       other ? <Pick key={other} on={path === other} onClick={() => { setErr(''); setPath(other); }} icon={<FolderGlyph />} title={apart(destName(other, vols, home))} detail={apart(other)} /> : null,
       !vols.length && !other ? <Row key="0" style={{ minHeight: 44, paddingHorizontal: 14 }}><Label dim size={12}>{tr('backup.sheet.noDisks')}</Label></Row> : null,

@@ -19,6 +19,9 @@ export const hasKeys = (c, d) => !!(c?.keys || d?.keys);
 export const isOpen = (s) => !!s && s.open > 0;
 export const minutesLeft = (s) => (isOpen(s) ? Math.max(1, Math.ceil(s.open / 60)) : 0);
 
+// a disk's set that asks for less than the one this computer has under that name: both together before, and now one of them. It is said before anything is typed: whoever knows the
+// password can write such a set, and lord-vault refuses it only after it was opened (docs/BACKUP-KEYS.md 9)
+export const asksLess = (own, s) => !!own && !!s && own !== s && own.id === s.id && own.mode === 'both' && (s.mode === 'password' || s.mode === 'key');
 export const needsPassword = (mode) => mode === 'password' || mode === 'both';
 export const needsKey = (mode) => mode === 'key' || mode === 'both';
 // what a way of opening it is called in the native's words: its own mode, or the recovery key

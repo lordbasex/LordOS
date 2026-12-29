@@ -111,5 +111,6 @@
   "backup.keys.sub.open": [["adentro", "dentro"]],
   "backupcli.enc.keysClosed": [["adentro", "dentro"]],
   "backupcli.keysWindow": [["Abrilas en Copias de seguridad, que te avisa en la pantalla", "Ábrelas en Copias de seguridad, que te avisa en la pantalla de"]],
-  "errors.backup.openFirst": [["abrilas", "ábrelas"]]
+  "errors.backup.openFirst": [["abrilas", "ábrelas"]],
+  "backup.card.noMore": [["Desconectalo", "Desconéctalo"], ["Si sigue de todos modos", "Si sigue igual"]]
 }

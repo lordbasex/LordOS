@@ -12,6 +12,9 @@ export function openSafes(last) {
     .map((s) => ({ key: s.copied > 0 ? 'backup.safeOpen' : 'backup.safeOpenNever', name: s.name, copied: s.copied > 0 ? s.copied : 0 }));
 }
 
+// The disk itself refused to write: exFAT after a power cut (docs/BACKUP-KEYS.md 8), a disk that fails or one that only lets itself be read. What it has can still be read
+export const takesNoMore = (line) => /^backup\.\S+ (.* )?errno=(EROFS|EIO)( |$)/.test(String(line || ''));
+
 // What the check of the encrypted backups found (status.check, docs/SYSTEM.md "Backups made wrong before 0.8.10.5") → null when
 // there is nothing to say, else { running } or { lines: [{ key, count }], ids (the backups, newest first), more }
 export function wrongFiles(check) {

@@ -171,6 +171,7 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, 
     what === 'recovery' ? <View key="r" style={{ gap: 8 }}><Caption>{tr('safes.cfg.recovery.why')}</Caption>
       <Columns cols={area.w >= 600 ? 2 : 1} gap={10}>{['lost', 'seen'].map((k) => <Card key={k} style={{ flex: area.w >= 600 ? 1 : undefined }} on={seen === k} onClick={() => setSeen(k)} title={tr(k === 'lost' ? 'safes.cfg.recovery.lostIt' : 'safes.cfg.recovery.seen')} detail={x(`rec.${k}`)} />)}</Columns></View> : null,
     what === 'remove' ? <Note key="x" tone="warn">{x('do.removeWhy')}</Note> : null,
+    what !== 'make' && K.asksLess(K.setById(st, s?.id), s) ? <Note key="l" tone="warn">{x('less', { what: modeLine(s.mode) })}</Note> : null,
     what === 'open' && path ? <Note key="o" tone="busy">{x('do.openOther')}</Note> : null,
     what === 'join' ? <Note key="j" tone="busy">{x('do.joinWhy')}</Note> : null,
     proving ? <View key="p" style={{ gap: 8 }}>{what === 'open' || what === 'join' ? null : <Caption>{x('prove')}</Caption>}<Proof p={p} onSubmit={go} /></View> : null,

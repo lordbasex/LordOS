@@ -25,7 +25,7 @@
   // a button of the sheet's own row: the one nearest to its Cancel, whatever else in the screen says the same (a notice, a card behind)
   const foot = async (label) => {
     await until(label);
-    const mid = (id) => { const r = box(id); return r[1] + r[3] / 2; }, c = all(t('backup.cancel')).pop(), row = c ? all(label).filter((id) => Math.abs(mid(id) - mid(c)) < 6 && box(id)[0] > box(c)[0]) : [];
+    const mid = (id) => { const r = box(id); return r[1] + r[3] / 2; }, c = all(t('backup.cancel')).pop(), row = c ? all(label).filter((id) => Math.abs(mid(id) - mid(c)) < 6 && (sdk.direction() === 'rtl' ? box(id)[0] < box(c)[0] : box(id)[0] > box(c)[0])) : [];
     if (row.length) await press(row.pop()); else log(`"${label}" beside Cancel missing (${JSON.stringify([c && box(c), all(label).map(box)])})`);
   };
   const type = async (label, n) => { if (await click(label, -1, 200)) { P.type(n); await sleep(150); } };
@@ -158,6 +158,8 @@
     async later() {
       b.key({ pin: true }); b.keyed('password', {}, { later: { mode: 'both', ways: [{ kind: 'both', pin: true }, { kind: 'recovery' }] } }); await sleep(400); await shot('a later set that this computer does not know');
       await click(x('do.openIt'), 0); await shot('to open that one'); await click(t('backup.cancel'));
+      b.key(null); b.keyed('both', {}, { later: { mode: 'password', ways: [{ kind: 'password' }, { kind: 'recovery' }] } }); await sleep(400); await click(x('do.openIt'), 0); await shot('one that asks for less than before');
+      step('it is said before anything is typed', shown(x('less', { what: x('mode.password.line') }))); await click(t('backup.cancel'));
       b.key({ pin: true, tries: 0 }); b.keyed('bare'); await sleep(300); await tab('Restore'); await click(x('do.openIt')); await shot('a key whose PIN is locked, and that opens with a touch');
       await foot(x('ok.open')); step('a locked PIN stops nobody who opens with a touch', last()?.q.proof === 'key' && last().fields.length === 0 && b.api.keysOp().st === 'work', JSON.stringify(last()));
       await click(t('backup.cancel')); await tab('Jobs');
@@ -169,6 +171,17 @@
       b.keyed('both'); await sleep(300); await click(t('backup.dests.add')); await click('Travel'); await click(t('backup.sheet.crypt')); await shot('a new destination, encrypted: as the others');
       await click(t('backup.sheet.add')); const d = b.cfg.jobs[0].dests; step('it opens as the others', d.length === 2 && d[1].keys === b.ID && d[1].encrypt, JSON.stringify(d));
     },
+  };
+  // a disk whose format doesn't stand a power cut: said where it is picked, and what to do when it takes no more
+  flows.exfat = async () => {
+    b.key(null); b.load('one'); b.patch({ keySets: [] }); b.keyed('both'); await sleep(400);
+    await click(t('backup.dests.add')); await click('Stick'); await click(t('backup.sheet.plain')); await shot('an exFAT disk');
+    step('it is said where it is picked, with the space that it takes', shown(`${t('backup.sheet.noLinks')}\n${t('backup.sheet.exfat')}`));
+    await click(t('backup.sheet.crypt')); await shot('an exFAT disk, encrypted'); step('encrypted, what did not change is not copied again', shown(t('backup.sheet.exfat')));
+    await click(t('backup.cancel'));
+    const l = b.st.jobs[0].dests[0].last;
+    b.set('3f0a91c2', { state: 'failed', last: { ...l, when: l.when + 60, ok: 0, error: 'backup.destUnwritable errno=EIO' } }); await sleep(400); await shot('the disk takes no more');
+    step('and what to do', [...P.texts.values()].some((x) => bare(x).endsWith(t('backup.card.noMore'))));
   };
   (async () => {
     await sleep(2500);

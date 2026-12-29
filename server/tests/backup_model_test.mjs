@@ -26,6 +26,11 @@ assert.deepEqual(exclusionFor('/x', ''), { error: 'backup.excludeOutside' });
 for (const p of ['/home/u', '/home/u/', '~', '~/'])
   assert.deepEqual(exclusionFor(p, H), { error: 'backup.excludeHome' }, p);
 
+// the disk itself refused to write: what to do is said (backup.card.noMore), and not for what has another reason
+for (const [line, want] of [['backup.destUnwritable errno=EROFS', true], ['backup.destUnwritable errno=EIO', true], ['backup.createFailed path=/media/u/D%20x errno=EIO', true], ['backup.snapshotFailed errno=EROFS', true],
+  ['backup.destUnwritable', false], ['backup.destUnwritable errno=EACCES', false], ['backup.noSpace', false], ['backup.createFailed path=errno=EIO errno=EPERM', false], ['fs.x errno=EIO', false], ['', false], [undefined, false]])
+  assert.equal(M.takesNoMore(line), want, String(line));
+
 // adding: once, in order; garbage in the saved list dropped
 assert.deepEqual(addExclusion(['A'], 'B'), ['A', 'B']);
 assert.deepEqual(addExclusion(['A', 'B'], 'A'), ['A', 'B']);

@@ -17,6 +17,8 @@ eq(K.ownSet({}), null);
 eq(K.setOf({ keySets: [both] }, { keys: ID }, null), both);
 eq(K.setOf({ keySets: [] }, { keys: ID }, { later: { n: 5, mode: 'key', ways: [way('key')] } }).mode, 'key');
 eq(K.setOf({ keySets: [] }, { keys: ID }, { later: null }), null);
+{ const own = { id: ID, mode: 'both' }, less = (mode, o = own) => K.asksLess(o, K.laterOf(o || { id: ID }, { later: { n: 5, mode, ways: [] } }));
+  eq([less('password'), less('key'), less('both'), less(''), less('password', { id: ID, mode: 'key' }), less('password', null), K.asksLess(own, own), K.asksLess(own, { id: 'x', mode: 'key' })], [true, true, false, false, false, false, false, false]); }
 eq(K.setOf({ keySets: [both] }, { encrypt: true }, { encrypted: true }), null, 'the ones of before have none');
 
 // what opens it is asked for, and nothing else

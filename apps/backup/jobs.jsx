@@ -2,7 +2,7 @@
 // what is copied, where to and how it is protected (docs/BACKUP-JOBS.md section 2). What a destination says comes from
 // model.js destView.
 import { View, Text, ScrollView, Button, Dropdown, MenuButton, ProgressBar, LockGlyph, useTheme, backup, formatBytes, formatDate, formatNumber, t as tr } from '@lordos/sdk';
-import { destView, onlyRestores, statusOf, jobRisk, openSafes, wrongFiles, needsSetup, asksPlain, foundAt, foundFirst, dropJob, LIMITS } from './model.js';
+import { destView, onlyRestores, statusOf, jobRisk, openSafes, wrongFiles, needsSetup, asksPlain, foundAt, foundFirst, dropJob, takesNoMore, LIMITS } from './model.js';
 import * as K from './keysmodel.js';
 import { modeLine } from './keys.jsx';
 import {
@@ -52,7 +52,7 @@ function DestCard({ job, c, st, vols, home, onSheet, act }) {
   const notes = [];
   const add = (tone, text, title, action) => notes.push({ tone, text, title, action });
   if (v.key === 'refused') add('bad', errText(d.unreadable ? 'backup.encUnreadable' : d.why || last?.error));
-  if (v.key === 'failed' || v.key === 'full') add('bad', errText(last?.error) || tr('backup.card.failed'));
+  if (v.key === 'failed' || v.key === 'full') add('bad', [errText(last?.error) || tr('backup.card.failed'), takesNoMore(last?.error) ? tr('backup.card.noMore') : ''].filter(Boolean).join('\n'));
   if (v.key === 'silent') add('bad', tr('backup.card.silent'));
   if (v.key === 'locked') add('warn', tr('backup.card.locked'));
   const plain = asksPlain(c, d), first = foundFirst(c, d, st, nowSec());
