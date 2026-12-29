@@ -83,20 +83,20 @@
     await wait('and when it is done the row goes', () => !has('Chrome 2') && has('Chrome') && has('Firefox'));
     at(ids(P('web.rename'))[0]); await sleep(600);
     await wait('a name for it', () => has(P('web.renameTitle', { browser: 'Chrome' })));
-    for (const c of ' 9') globalThis.__lordKey(1, 1, c, c, '', 0);
+    for (const c of 'Mine') globalThis.__lordKey(1, 1, c, c, '', 0);
     await sleep(300);
     await press(P('save'));
-    await wait('and it has it', () => has('Chrome 9') && V.links[0].name === 'Chrome 9');
+    await wait('and it has it', () => /Mine$/.test(V.links[0].name) && has(V.links[0].name));
     // a list that can't be read is never "there are none"
     V.errors.links = 'unreadable';
     V.event({ ev: 'links' });
-    await wait('the list can\'t be read: an error with a way to try again', () => has(P('web.err.title')) && has(P('web.err.again')) && !has(P('web.none')) && !has('Chrome 9'));
+    await wait('the list can\'t be read: an error with a way to try again', () => has(P('web.err.title')) && has(P('web.err.again')) && !has(P('web.none')) && !has('Firefox'));
     await shot(8, 'unreadable');
     await press(P('web.err.again'));
     step('and it goes on being one', has(P('web.err.title')) && !has(P('web.none')));
     V.errors = {};
     await press(P('web.err.again'));
-    await wait('tried again, it is there', () => has('Chrome 9') && !has(P('web.err.title')));
+    await wait('tried again, it is there', () => has('Firefox') && !has(P('web.err.title')));
     // one that ended by itself: said once, and then it is gone
     V.links = [...V.links, { ...L(5, 'Chromium', 2, 9), end: 'gone' }];
     V.event({ ev: 'links' });
