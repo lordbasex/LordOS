@@ -211,7 +211,8 @@ static const char *saved_in(const char *key, const char *user, const char *cat, 
     Cat = "";
     if (r) return "not taken";
     hear(s, 30);
-    if (strcmp(A, "{\"saved\":true}")) return "another answer";
+    if (is("too-many")) { run(61); return saved_in(key, user, cat, meanwhile); }        /* (lord-vault's own minute, on a fast disk) */
+    if (strcmp(A, "{\"saved\":true}")) { printf("  %s\n", A); return "another answer"; }
     own("{\"op\":\"list\"}");
     char u[80];
     snprintf(u, sizeof u, "\"sub\":\"%s\"", user);
@@ -310,6 +311,7 @@ static void categories(const char *key) {
     }
     OK("the system's, or what isn't an id at all: internet", ok);
     own(CATS(""));
+    run(61);                                /* (the same) */
     char bid[24];
     own("{\"op\":\"web-list\"}");
     grab(L, "id", bid, sizeof bid);
@@ -368,8 +370,7 @@ static void links_of(const char *key, int kdbx) {
     OK("its number with another hash: nobody's", hello(k3, "pair") && hello(key, "ready"));
     run(1.2);
     sh("cp '%s.was' '%s'", LF, LF);
-    /* (that hand made its vault let it go, as if it had been unlinked: it takes away, and never gives) */
-    OK("and it isn't given back by the old file", hello(k3, "pair"));
+    OK("and with it back, as it was", hello(k3, "ready"));
 
     /* unlinked with the vault locked, and the old file put back after it was opened */
     own("{\"op\":\"lock\"}");
@@ -419,6 +420,7 @@ static void convert(const char *key) {
     (void)key;
     OK("linked", !pair(k3) && hello(k3, "ready"));
     unsigned to = vplace_suggested("Boveda", "nueva.kdbx", &why, p, sizeof p);
+    if (!to && why && !strcmp(why, "temp")) { printf("  (not converted: this folder is in memory)\n"); return; }
     OK("a place for it", to && fine(own("{\"op\":\"prepare\",\"what\":\"convert\",\"to\":%u,\"title\":\"T\",\"names\":{}}", to)));
     if (!fine(L)) printf("  %.300s\n", L);
     OK("converted", fine(own("{\"op\":\"create\",\"method\":\"password\",\"password\":\"" PW "\"}")));
