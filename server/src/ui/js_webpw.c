@@ -1,6 +1,6 @@
 /* js_webpw.c — see js_webpw.h.
  *   lord.webpw.sheet()                                → the question on the screen (webpw/webpw.h), or null
- *   lord.webpw.answer(n, what, { id, rev, always, cat })   → true; false: that question is over, it had just appeared, or it isn't
+ *   lord.webpw.answer(n, what, { id, rev, always, cat, no })   → true; false: that question is over, it had just appeared, or it isn't
  *                                                       the person's own click or key on this computer
  *   __lordWebpw({ ev: 'sheet' | 'open' | 'agent', … })  the question changed; open Passwords; nothing was given because of an agent
  * An agent's input never answers (hands_native_guard, HANDS_GUARD), and a yes counts only inside the run of a real press on
