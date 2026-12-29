@@ -437,7 +437,7 @@ static int room_made(Walk *w, uint64_t need) {
 }
 
 /* Hard-links dst to base/rel if it is the same file. 1: linked. */
-static int try_link(const char *base, const char *rel, const struct stat *st, const char *dst, const BkRun *r) {
+__attribute__((noinline)) static int try_link(const char *base, const char *rel, const struct stat *st, const char *dst, const BkRun *r) {
     if (!base[0]) return 0;
     char p[PATH_MAX];
     struct stat o;
@@ -900,7 +900,7 @@ static void carry_file(Walk *w, int sfd, const char *name, const struct stat *st
 
 /* When a snapshot's copy of rel was made (st: its lstat; name in the folder dfd): the date of the oldest snapshot with that
  * same copy, or of the file itself when it is older (that snapshot may have been deleted since) */
-static time_t copied_when(const Walk *w, const char *rel, int dfd, const char *name, const struct stat *st) {
+__attribute__((noinline)) static time_t copied_when(const Walk *w, const char *rel, int dfd, const char *name, const struct stat *st) {
     time_t t = 0;
     for (int i = w->nids - 1; i >= 0; i--) {
         char p[PATH_MAX];
@@ -1122,8 +1122,8 @@ static void vm_prev_disks(Walk *w, const char *rel, const char *dst, int depth, 
     if (old) { rm_tree(aside); w->resumed = 1; }
 }
 
-/* In an interrupted run's folder: rel isn't in this backup */
-static void drop(Walk *w, const char *rel) {
+/* In an interrupted run's folder: rel isn't in this backup. (Never inside the walk's own frames, which are one for each folder level) */
+__attribute__((noinline)) static void drop(Walk *w, const char *rel) {
     char p[PATH_MAX];
     if (w->resumed && !w->stop && !w->fatal && (pathf(p, sizeof p, "%s/%s", w->dst, rel) || rm_tree(p) < 0)) w->r->errors++;
 }

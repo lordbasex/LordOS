@@ -3228,6 +3228,7 @@ void backup_cancel(void) {
     if (!started) return;
     pthread_mutex_lock(&mu);
     if (first()) cancel_one(first());
+    if (working && working != first()) cancel_one(working);         /* what is going on, whose ever it is */
     choice.run = 0;
     for (Pend *p = pends; p; p = p->next) if (p->legacy) p->run = 0;
     wake();
