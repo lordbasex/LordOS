@@ -4180,13 +4180,13 @@ static void test_cloud_ways(void) {
         if (!side) { cl_put(); pc_use(0); unlock_old(); ok(item("with"), "the other one saves"); }
         else { pc_keep(1); pc_use(0); unlock_old(); ok(item("with"), "the other one saves"); cl_put(); pc_use(1); ok(cl_unlock("old"), "here again"); }
         cl_go(0);
-        printf("side %d: %s %s\n", side, cl_res, who_s(who_file(P(FILE_), NULL, 0, NULL, NULL)));
         ok(!strcmp(cl_res, "joined") && has_title("with") && has_title("without"), "all of both");
         ok(!(who_file(P(FILE_), NULL, 0, NULL, NULL) & KEY_A) && V->k->o->w.n == 2, "and the key that was taken off doesn't come back");
     }
     /* the password: changed there, or here, or on both */
     for (int k = 0; k < 6; k++) {
         const char *stay = k & 1 ? "there" : "here";
+        const char *there = k / 2 == 1 ? "old" : "new";
         int both = k / 2;                                    /* 0: changed there; 1: changed here; 2: on both */
         snprintf(ctx, sizeof ctx, "cloud, password %d, stays %s", both, stay);
         vault_up(); vplace_set_cloud(&cl_hooks); unlock_old(); pc_keep(0); unlock_old();
@@ -4202,23 +4202,22 @@ static void test_cloud_ways(void) {
         }
         ok(item("here"), "saved here");
         cl_go(0);
-        printf("password %d: %s\n", both, cl_res);
-        if (both == 1) { ok(!strcmp(cl_res, "joined") && has_title("there") && has_title("here") && opens_now() != 0, "the one of before opens it: joined, as ours"); continue; }
         ok(!strcmp(cl_res, "key") && !has_title("there"), "it doesn't open: it is asked");
         ok(bad_(askf("{\"op\":\"cloud-stay\",\"stay\":\"%s\"}", stay), "bad-request"), "nothing without the password");
         ask("{\"op\":\"prepare\",\"what\":\"cloud\"}");
         ok(bad_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"wrong\"}"), "bad-key"), "a wrong one");
-        if (!strstr(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}"), "\"choose\":true")) {
+        if (!strstr(askf("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"%s\"}", there), "\"choose\":true")) {
             ok(bad_(last, "ways-ask"), "somebody changed its password: was it them?");
             char mark[80]; field(ask("{\"op\":\"status\"}"), "lessMark", mark, sizeof mark);
             askf("{\"op\":\"prepare\",\"what\":\"cloud\",\"sure\":\"%s\"}", mark);
-            ok(strstr(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}"), "\"choose\":true"), "typed");
+            ok(strstr(askf("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"%s\"}", there), "\"choose\":true"), "typed");
         }
+        ok(strstr(last, both == 1 ? "\"later\":\"here\"" : both ? "\"later\":\"" : "\"later\":\"there\"") != NULL, "which was changed last");
         ok(!has_title("there") && !in_file("there;"), "and nothing is done yet");
         ok(good_(askf("{\"op\":\"cloud-stay\",\"stay\":\"%s\"}", stay)) && !strcmp(cl_res, "joined"), "chosen");
         ok(has_title("there") && has_title("here"), "all of both");
         vault_lock(V);
-        const char *stays = k & 1 ? "new" : both ? "newer" : "old", *goes = k & 1 ? (both ? "newer" : "old") : "new";
+        const char *ours = both == 1 ? "new" : both ? "newer" : "old", *stays = k & 1 ? there : ours, *goes = k & 1 ? ours : there;
         ok(!cl_unlock(goes) && cl_unlock(stays) && has_title("there") && has_title("here"), "one opens it from now on, and it is the one chosen");
     }
     vault_lock(V);
@@ -4239,7 +4238,7 @@ static void test_cloud_fail(void) {
         kd_place_event("place-state", "ok");
         ok(V->unlocked && (!c || has_title("of two")) && has_title("one"), "what was here is here");
         ok(strcmp(cl_res, "joined") || (has_title("of one") && (in_file("of one;") || V->k->waiting)), "it says joined only when it is");
-        for (int i = 0; i < 3 && strcmp(cl_go(0), "joined"); i++) kd_place_event("place-changed", "");
+        for (int i = 0; i < 3 && strcmp(cl_res, "joined"); i++) { kd_place_event("place-changed", ""); cl_go(0); }
         ok(!strcmp(cl_res, "joined") && has_title("of one") && in_file("of one;") && (!c || in_file("of two;")), "and the next time it goes in");
         vault_lock(V);
         ok(good_(unlock_old()) && has_title("of one") && (!c || has_title("of two")), "opened again");

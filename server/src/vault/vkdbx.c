@@ -3263,9 +3263,23 @@ static int cloud_read(CloudIn *in) {
     return 0;
 }
 static int cloud_done(const char *result, const char *sum) {
-    char j[160], rep[128], err[64];
+    char j[160], rep[128], err[64], p[80];
     snprintf(j, sizeof j, "{\"op\":\"cloud-done\",\"result\":\"%s\",\"sum\":\"%s\"}", result, sum);
-    return rpc(j, NULL, rep, sizeof rep, err, sizeof err);
+    int r = rpc(j, NULL, rep, sizeof rep, err, sizeof err);
+    Kd *k = vaults[V_MAIN].k;
+    if (!r && k && !strcmp(result, "joined")) unlinkat(vault_dirfd, own_path(k->id, "joining", p, sizeof p), 0);
+    return r;
+}
+/* Which one is being joined, written before anything else is: if it is cut, or the disk isn't there, the next time what is in the account
+ * comes before what is here only because it is already in, and nobody is asked about "an earlier version" */
+static int cloud_mark(const char *id, const char *sum) { char p[80]; return own_write(own_path(id, "joining", p, sizeof p), (const uint8_t *)sum, 64); }
+static int cloud_marked(const char *id, const char *sum) {
+    size_t n = 0;
+    char p[80];
+    uint8_t *b = own_read(own_path(id, "joining", p, sizeof p), &n);
+    int r = b && n == 64 && !memcmp(b, sum, 64);
+    free(b);
+    return r;
 }
 
 /* All of ours goes in what came, and that is the vault from now on, saved here. whose: the block of ways that stays, with comp. in->p is taken.
@@ -3323,11 +3337,11 @@ static const char *cloud_in(Vault *v, int use, char sum[65]) {
     if (!same_vault(k, &in.p)) { r = "other"; goto out; }
     if (ksnap_take(&in.s, &in.p) || ksnap_take(&mine, &k->d)) goto out;
     int old = !k->base.ext && earlier(&in.s, &in.p, &k->d, k->base.rev);
-    if (old && !use) { r = "older"; goto out; }
+    if (old && !use) { r = cloud_marked(k->id, in.sum) ? "joined" : "older"; goto out; }
     if (k->d.major == 3 && in.p.major > 3) {                 /* it would become one that older programs don't open: asked. Said that no: joined, and this one goes there as it is */
         int some = 0, ask = 0;
         r = "format";
-        if (use) { in.have = 0; r = join_file(v, &in.p, &some, &ask, err, sizeof err) ? "io" : "joined"; if (some) vault_event("outside", V_MAIN); }
+        if (use && !cloud_mark(k->id, in.sum)) { in.have = 0; r = join_file(v, &in.p, &some, &ask, err, sizeof err) ? "io" : "joined"; if (some) vault_event("outside", V_MAIN); }
         goto out;
     }
     int whose = ways_whose(k, &in.p), less = easier(&in.p, &k->d), said = !kdbxw_custom(kdbxw_meta(&in.p), M_VAULT);
@@ -3348,6 +3362,7 @@ static const char *cloud_in(Vault *v, int use, char sum[65]) {
         goto out;
     }
     if (!adds && !news) { kmerge_free(&g); r = "weaker"; goto out; }      /* nothing new, and not as well closed: ours stays, and goes there once */
+    if (cloud_mark(k->id, in.sum)) { kmerge_free(&g); goto out; }
     r = cloud_take(v, &in, whose, k->o->comp, k->o->main, &g) ? "io" : "joined";
     vault_event("outside", V_MAIN);
 out:
@@ -3416,7 +3431,7 @@ static void cloud_stay(Chan *c, uint32_t id, Vault *v, const char *stay) {
     int r = doc_open(&in.p, in.b, in.n, arm->ccomp, err, sizeof err);
     in.have = !r;
     va_disarm();
-    r = r || ksnap_take(&in.s, &in.p) || take_in(k, &in.p, &k->base, &k->d, &g) || cloud_take(v, &in, there ? WB_THEIRS : WB_OURS, comp, main, &g) ? -1 : 0;
+    r = r || ksnap_take(&in.s, &in.p) || cloud_mark(k->id, in.sum) || take_in(k, &in.p, &k->base, &k->d, &g) || cloud_take(v, &in, there ? WB_THEIRS : WB_OURS, comp, main, &g) ? -1 : 0;
     sm_wipe(comp, sizeof comp);
     if (!r && there) { known_write(k, NULL); renew(v); }
     char sum[65];
