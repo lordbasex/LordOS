@@ -2426,13 +2426,23 @@ EOF
     # (#484) a Linux app that takes seconds to show its window is in the Dock or the taskbar at once, under a turning ring
     for th in default classic luna cube; do
         [ -x build/deco-client ] || { skip "dock-opening-scene $th" "build/deco-client (make build/deco-client)"; continue; }
-        SCENE_TIMEOUT=110 sh tests/app_scene_headless.sh dock_opening_scene "$T/scene" "$th" en >"$T/out" 2>&1
+        SCENE_TIMEOUT=150 sh tests/app_scene_headless.sh dock_opening_scene "$T/scene" "$th" en >"$T/out" 2>&1
         case $? in
             0) ok "dock-opening-scene $th (tests/dock_opening_scene, headless lord-server + deco-client)" ;;
             77) skip "dock-opening-scene $th" "build/lord-server and themes/$th/theme.bundle.js (make, npm run build)" ;;
             *) bad "dock-opening-scene $th (tests/dock_opening_scene, headless lord-server + deco-client)" ;;
         esac
     done
+    # a long name over an app near the end of a full Dock isn't cut by the display's side
+    if [ -x build/lord-server-test ] && have python3; then
+        SCENE_SERVER=build/lord-server-test SCENE_ARGS=--test-hooks SCENE_TIMEOUT=110 \
+            sh tests/app_scene_headless.sh dock_tooltip_scene "$T/scene" default es >"$T/out" 2>&1
+        case $? in
+            0) ok "dock-tooltip-scene (tests/dock_tooltip_scene, headless lord-server-test)" ;;
+            77) skip "dock-tooltip-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
+            *) bad "dock-tooltip-scene (tests/dock_tooltip_scene, headless lord-server-test)" ;;
+        esac
+    else skip "dock-tooltip-scene" "build/lord-server-test (make build/lord-server-test) and python3"; fi
     # Cube's shell, and its reef that gives way to a window over it
     SCENE_TIMEOUT=110 sh tests/app_scene_headless.sh cube_shell_scene "$T/scene" cube en >"$T/out" 2>&1
     case $? in

@@ -183,7 +183,7 @@ eq('cover: zero-size window', dockCovered([win({ y: 1010, w: 0 })], 1, R), false
 eq('cover: junk entries', dockCovered([null, 3, win({ y: 500 })], 1, R), true);
 
 // ---- icon sizes (issue #128: the minimum went from 36 to 20 px) ----
-const { dockSizes, dockBadgeMetrics, DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX } = M;
+const { dockSizes, dockBadgeMetrics, dockTipLeft, DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX } = M;
 eq('size: limits', [DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX], [20, 80, 128]);
 eq('size: defaults', dockSizes(undefined, undefined), { dockSize: 54, dockMagnifySize: 86 });
 eq('size: the new minimum', dockSizes(20, 40), { dockSize: 20, dockMagnifySize: 40 });
@@ -287,6 +287,13 @@ eq('badge: never more than 60 % of the icon at the minimum', dockBadgeMetrics(20
   for (const bad of [null, '', 'chromium', 'lordos-web.desktop', '../x.desktop', 'a b.desktop', 'lpk-notes.desktop', 42])
     eq(`no browser for ${JSON.stringify(bad)}`, withDefaultBrowser(d, bad), d);
 }
+
+// the name over an icon (a Dock at the bottom): centred, and never past the display's sides (another display may be there)
+eq('a tooltip in the middle is centred', dockTipLeft(640, 100, 0, 1280), 590);
+eq('one by the right side is whole', dockTipLeft(1178, 334, 0, 1280), 940);
+eq('one by the left side is whole', dockTipLeft(40, 334, 0, 1280), 6);
+eq('on a display that starts at 1280', dockTipLeft(1300, 100, 1280, 2560), 1286);
+eq('one wider than the display starts at its side', dockTipLeft(640, 2000, 0, 1280), 6);
 
 console.log(bad ? `dock-model: ${bad} of ${n} failed` : `dock-model: ${n}/${n} ok`);
 process.exit(bad ? 1 : 0);

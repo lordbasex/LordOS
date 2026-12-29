@@ -4,8 +4,9 @@
 // A map is { launcher id: when it was started (ms) }, with the launcher's ids ("desktop:chromium", "flatpak:org.x.Y",
 // "web:mail"). It ends with the app's first window. A window that names no installed app ("linux:…": its app_id isn't its
 // .desktop's) ends the oldest one, as nothing else tells whose it is. An app that never opens a window (it only has a tray
-// icon, it closed, it refused) stops being shown after OPENING_MS: a cold start from a hard disk takes 10 to 20 s.
-export const OPENING_MS = 30000;
+// icon, it closed, it refused) stops being shown after OPENING_MS: a cold start from a hard disk takes 10 to 20 s, and 36 s were
+// measured with a slow one (120 reads a second).
+export const OPENING_MS = 60000;
 const LINUX = /^(desktop|flatpak|web):/;
 const UNNAMED = /^linux:/;
 

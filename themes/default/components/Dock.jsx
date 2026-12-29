@@ -9,7 +9,7 @@
 // this file only draws it and says where things are. The Trash is always the last item.
 import {
   View, Text, Image, screen, appName, useLocale, addListener, t as tr, useStore, settings, dockDrag, dockPoof, beginDockDrag,
-  registerDockTarget, dockDragJustEnded, refreshTrash, Layer, useDockCovered, dockBadgeMetrics, useEdgeReveal, useFullscreenBars,
+  registerDockTarget, dockDragJustEnded, refreshTrash, Layer, useDockCovered, dockBadgeMetrics, dockTipLeft, useEdgeReveal, useFullscreenBars,
 } from '@lordos/sdk';
 import { memo, useEffect, useRef, useState } from 'react';
 
@@ -313,6 +313,7 @@ export function Dock({ t, items: list, running, onOpen, onContext, onTrash, onTr
       <Text style={{ fontSize: 12, fontWeight: 500, color: t.text, whiteSpace: 'nowrap' }}>{label}</Text>
     </View>
   );
+  const tipW = showTip ? Math.min(AR - AX - 12, Math.ceil(lord.measureText(String(label ?? ''), 12, 500)) + 24) : 0;      // the pill's paddings and border
   // separators: halfway between the icons around them
   const sepLines = [];
   {
@@ -405,7 +406,7 @@ export function Dock({ t, items: list, running, onOpen, onContext, onTrash, onTr
       {/* the name tooltip (not while the icon's menu is open: the menu takes that place) */}
       <Layer name="tooltip">
         {showTip && position === 'bottom' && (
-          <View style={{ position: 'absolute', left: start + iconC[hovered] - 90, width: 180, bottom: screen.height - (AB - MARGIN + hide) + sizes[hovered] + PAD + 12,
+          <View style={{ position: 'absolute', left: dockTipLeft(start + iconC[hovered], tipW, AX, AR), width: tipW, bottom: screen.height - (AB - MARGIN + hide) + sizes[hovered] + PAD + 12,
             alignItems: 'center', pointerEvents: 'none', direction: 'ltr' }}>{tip}</View>
         )}
         {showTip && vert && (

@@ -82,10 +82,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 - **An app that takes long to open says so** (GitHub #484). A browser or an office suite takes 10 to 20 seconds the first time after the computer starts from a hard
   disk, and until its window came nothing on the screen said that the click had been taken. Now its icon is in the Dock or the taskbar at once, dimmed under a turning
-  ring, also when it isn't pinned there, until its first window. With Reduce motion the ring is still. An app that opens no window stops showing it after 30 seconds.
+  ring, also when it isn't pinned there, until its first window. With Reduce motion the ring is still. An app that opens no window stops showing it after a minute.
   - Linux, Flatpak and web apps, in Flow, Classic, Luna and Cube, and in a community style that uses the Dock's entries (`entry.opening` says it to one that wants to draw
     it its own way). Workspaces has no Dock and doesn't show it yet. A file opened with an app from Files doesn't show it yet either.
     Tests: `launching_model_test.mjs`, `dock_opening_scene`.
+- **A long name over an app near the end of a full Dock is whole.** In Flow, with the Dock at the bottom, it went past the side of the screen and was cut
+  (`dock_tooltip_scene`).
 - **Cube's row of apps gives way to a window placed over it**, as it was meant to and as Cube's bar does: it stayed in front of it. It comes back when the window leaves or
   the pointer rests on the bottom edge (`cube_shell_scene`).
 - **The Dock no longer shows up on the other monitor.** With two monitors side by side, the Dock on the edge between them and a window full screen, the whole Dock

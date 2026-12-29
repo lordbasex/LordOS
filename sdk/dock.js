@@ -52,11 +52,11 @@ import { trashMenuItems } from './trashmenumodel.js';
 import { defaultOpenerId } from './defaults.js';
 import {
   parseDockId, toTypedId, normalizePinned, ensureItems, moveItem, pinItem, unpinItem, isLocked, isMovable, cleanActions,
-  LAUNCHER, LOCKED, FIRST, withDefaultBrowser, dockClickAction, dockHideMode, dockHideSettings, dockCovered, DOCK_HIDE_MODES, dockSizes, dockBadgeMetrics,
+  LAUNCHER, LOCKED, FIRST, withDefaultBrowser, dockClickAction, dockHideMode, dockHideSettings, dockCovered, DOCK_HIDE_MODES, dockSizes, dockBadgeMetrics, dockTipLeft,
   DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, withoutLoginApp, recentsOn, nextRecents,
 } from './dockmodel.js';
 
-export { LAUNCHER as DOCK_LAUNCHER, dockHideSettings, DOCK_HIDE_MODES, DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, dockBadgeMetrics };
+export { LAUNCHER as DOCK_LAUNCHER, dockHideSettings, DOCK_HIDE_MODES, DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, dockBadgeMetrics, dockTipLeft };
 
 const menuProviders = new Map();
 export function registerDockMenu(appId, fn) { menuProviders.set(appId, fn); return () => menuProviders.delete(appId); }

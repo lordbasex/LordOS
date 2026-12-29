@@ -181,6 +181,12 @@ export function dockBadgeMetrics(size) {
   return { height: h, font: h >= 16 ? 11 : h >= 14 ? 10 : 9, pad: h >= 16 ? 5 : 3 };
 }
 
+// Where the name over an icon of a Dock at the bottom starts: centred on the icon, and whole between the display's sides
+// lo and hi with a small margin. One wider than the display starts at its left side.
+export function dockTipLeft(center, width, lo, hi, margin = 6) {
+  return Math.max(lo + margin, Math.min(hi - margin - width, center - width / 2));
+}
+
 // ---- Hiding (Settings → Desktop & Dock; issue #46) ----
 // Three modes, stored as two booleans so that a settings file read by an older LordOS still means
 // something close (it doesn't know dockIntellihide: the Dock just hides, as with 'always'):

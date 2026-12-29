@@ -49,8 +49,8 @@
       const t0 = Date.now();
       step('an app with no window is started', sdk.launchApp('desktop:no-window') === true);
       step('it shows as opening', await until(() => dimmed().length === 1, 2000));
-      const gone = await until(() => dimmed().length === 0, 40000);
-      step('and not for ever', gone && Date.now() - t0 > 25000, `${Math.round((Date.now() - t0) / 1000)} s`);
+      const gone = await until(() => dimmed().length === 0, 75000);
+      step('and not for ever', gone && Date.now() - t0 > 50000, `${Math.round((Date.now() - t0) / 1000)} s`);
     } catch (e) { log(`error missing (${e && e.message})`); }
     log('done');
   })();
