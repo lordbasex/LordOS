@@ -39,6 +39,7 @@ void hw_emit(const char *kind, const char *json) {
 static const char *fake_app = "linux:org.gnome.Epiphany";
 static int fake_focus = 1;              /* the pid with the keyboard */
 int wl_focus_pid(void) { return fake_focus; }
+double wl_press_ms(unsigned pid) { (void)pid; return 0; }
 int wl_foreign_surface(const char *h) { (void)h; return 0; }
 int appid_of_pid(unsigned pid, char *out, size_t n) {
     if (pid == 1 || (int)pid == fake_focus) { snprintf(out, n, "linux:org.gnome.Epiphany"); return 0; }

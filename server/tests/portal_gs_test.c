@@ -28,6 +28,7 @@ void hw_emit(const char *kind, const char *json) {
     snprintf(last_json, sizeof last_json, "%s", json);
 }
 int wl_focus_pid(void) { return 0; }
+double wl_press_ms(unsigned pid) { (void)pid; return 0; }
 int wl_foreign_surface(const char *h) { (void)h; return 0; }
 static const char *fake_app = "desktop:com.example.Talk";
 int appid_of_pid(unsigned pid, char *out, size_t n) { (void)pid; if (!fake_app) return 1; snprintf(out, n, "%s", fake_app); return 0; }

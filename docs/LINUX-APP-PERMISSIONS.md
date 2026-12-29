@@ -340,7 +340,9 @@ work with its own review.
   itself), what was shared has ended and a program can ask again.
 - **Insisting:** one question at a time; after *Don't Allow* there are no more. After three choosers cancelled in a minute (screenshots count too) LordOS answers "cancelled" alone for
   a minute, and says so once. The count is each program's own; all the ones that can't be told apart share one: after three choosers of one of them are cancelled, another one has to wait that minute too, because LordOS can't tell that
-  it is another. Only a cancel on the chooser counts there (the person's, a remote viewer's or an agent's), and choosing something starts it again. A program that takes its own request away
+  it is another. Only a cancel on the chooser counts there (the person's, a remote viewer's or an agent's), and choosing something starts it again.
+  A chooser the person opened with their own press in that program's window weighs a third: nine in a minute, not three. Chrome opens one for each tab of its dialog that is clicked, so passing over them and
+  cancelling isn't insisting. One press is good for one chooser, at most 3 seconds later, and only in a program told apart for sure; an agent's press isn't one. A program that takes its own request away
   while the chooser is up, or leaves the bus with it, doesn't add to that count, or it could shut the others out; it alone waits, 2 seconds, and a minute after the third time in a minute, said with the same notice.
 - **In line:** the answer to who asks may need the packages' lists. A thread reads them (0.3 s at most on that PC); the thread that draws never does. Meanwhile the request waits, up to 15 seconds, and whoever
   asks next waits behind it, first come, first served (four screenshots, and as many shares as there are sessions). Only once a chooser is on screen is a new request told that another app is asking. If the lists don't

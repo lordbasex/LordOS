@@ -1517,7 +1517,7 @@ static int cast_away;                       /* the session is locked, switched a
 /* per session (the same index as csm.s): who asked (the app LordOS verified, "" when it can't tell: never the name a
  * process gives itself in /proc/<pid>/comm, which any process sets), who its restore token is for (the same app, or
  * csm_conn_key when it can't tell), and the bus's answer we wait for */
-static struct { char who[128], grant[CSM_WHO_MAX]; uint32_t serial; CastSource src[CSM_MAX_SOURCES]; int nsrc; char seen[128], exe[32]; int first, sure, pidfd1; unsigned pid; uint64_t wait, turn; } cast_app[CSM_MAX];     /* pidfd1: a pidfd of pid, plus one; wait, turn: portal_tick */
+static struct { char who[128], grant[CSM_WHO_MAX]; uint32_t serial; CastSource src[CSM_MAX_SOURCES]; int nsrc; char seen[128], exe[32]; int first, asked, sure, pidfd1; unsigned pid; uint64_t wait, turn; } cast_app[CSM_MAX];     /* pidfd1: a pidfd of pid, plus one; wait, turn: portal_tick */
 
 /* When who is "": only to name it in the indicator (sec/appid.h, "only to show it"), the app a process that left its
  * scope comes from (Chrome's browser process moves into the user's service manager), else its executable. Never for the
@@ -1576,6 +1576,14 @@ static int insist_wait(const char *who, const char *named, unsigned pid) {
     if (tell || too) cast_refused(named, 1);
     return r;
 }
+/* The person pressed something in that process's own window just now, and after the last chooser went: this one they asked
+ * for. One press is good for one chooser. Only for a program told apart for sure. */
+#define PRESS_MS 3000
+static uint64_t chooser_over;           /* when the last one went from the screen */
+static int press_of(unsigned pid, int sure) {
+    double at = sure ? wl_press_ms(pid) : 0;
+    return at > 0 && at > (double)chooser_over && (double)ms_now() - at < PRESS_MS;
+}
 /* the program ends its own request, or goes from the bus with it: counted when the person had the chooser in front */
 static void took_away(const CsSess *s) { if (chooser_up(s)) csm_insist_closed(&closes, closes_key(cast_app[cast_idx(s)].pid), ms_now()); }
 static void insist_picked(const char *who, unsigned pid) { csm_insist_picked(&insist, who); csm_insist_picked(&closes, closes_key(pid)); }
@@ -1593,7 +1601,7 @@ static int lists_wait(uint64_t *wait) {
 }
 /* the Screenshot portal's one request (below) */
 enum { SH_FREE, SH_ASKING, SH_CHOOSING, SH_SAVING };
-static struct { int id, color, st, sure, pidfd1; uint32_t serial; unsigned pid; uint64_t wait, turn; char who[128], sender[256], handle[400]; } shot;
+static struct { int id, color, st, asked, sure, pidfd1; uint32_t serial; unsigned pid; uint64_t wait, turn; char who[128], sender[256], handle[400]; } shot;
 #define SHOT_LINE 4
 static struct { int id, color; char sender[256], handle[400]; } shot_line[SHOT_LINE];     /* asked for while that one was only in line: the next */
 static int nshot_line;
@@ -1678,6 +1686,7 @@ static void casts_changed(void) {
 }
 
 static void chooser_gone(int id) {
+    chooser_over = ms_now();
     char j[32];
     snprintf(j, sizeof j, "{\"id\":%d}", id);
     hw_emit("portal-cast-gone", j);
@@ -1931,6 +1940,7 @@ static void cast_ask(CsSess *s, unsigned pid, int pidfd) {
     hb_str(&j, named);
     hb_printf(&j, "%s}", cast_app[i].first ? ",\"first\":true" : "");
     char *json = hb_take(&j);
+    cast_app[i].asked = press_of(pid, sure);
     if (json) hw_emit("portal-cast", json);
     else { respond(s->sender, s->req, 2); csm_chosen(&csm, s, NULL, 0); }
     free(json);
@@ -1998,6 +2008,7 @@ static void sc_prop(DBuf *b, const char *name) {
 void portal_cast_chosen(int id, const CastSource *src, int n) {
     CsSess *s = csm_by_id(&csm, id);
     if (!s || !chooser_up(s)) return;
+    chooser_over = ms_now();
     char req[CSM_PATH_MAX];
     snprintf(req, sizeof req, "%s", s->req);
     uint32_t kinds[CSM_MAX_SOURCES];
@@ -2005,7 +2016,7 @@ void portal_cast_chosen(int id, const CastSource *src, int n) {
     for (int i = 0; i < n && i < CSM_MAX_SOURCES; i++) kinds[i] = (uint32_t)src[i].kind;
     int e = csm_chosen(&csm, s, kinds, n);
     if (e) { respond(s->sender, req, 2); csm_chosen(&csm, s, NULL, 0); return; }
-    if (n == 0) { csm_insist_cancel(&insist, cast_app[cast_idx(s)].who, ms_now()); respond(s->sender, req, 1); return; }        /* Cancel */
+    if (n == 0) { csm_insist_cancel(&insist, cast_app[cast_idx(s)].who, cast_app[cast_idx(s)].asked, ms_now()); respond(s->sender, req, 1); return; }        /* Cancel */
     insist_picked(cast_app[cast_idx(s)].who, cast_app[cast_idx(s)].pid);
     memcpy(cast_app[cast_idx(s)].src, src, sizeof src[0] * (size_t)n);   /* for a restore token (portal_cast_streams) */
     cast_app[cast_idx(s)].nsrc = n;
@@ -2216,6 +2227,7 @@ static void shot_gone(int tell) {
         snprintf(j, sizeof j, "{\"id\":%d}", shot.id);
         hw_emit("portal-shot-gone", j);
     }
+    if (shot.st == SH_CHOOSING) chooser_over = ms_now();
     if (shot.pidfd1 > 0) close(shot.pidfd1 - 1);
     memset(&shot, 0, sizeof shot);
 }
@@ -2307,6 +2319,7 @@ static void shot_ask(unsigned pid, int pidfd) {
     char *json = hb_take(&j);
     if (!json) { respond(shot.sender, shot.handle, 2); shot_gone(0); return; }
     shot.st = SH_CHOOSING;
+    shot.asked = press_of(pid, sure);
     hw_emit("portal-shot", json);
     free(json);
 }
@@ -2329,7 +2342,7 @@ static void shot_taken(void) {
 
 void portal_shot_chosen(int id, const CastSource *src, const int *area, const char *path) {
     if (shot.st != SH_CHOOSING || shot.id != id || shot.color) return;
-    if (!src) { csm_insist_cancel(&insist, shot.who, ms_now()); respond(shot.sender, shot.handle, 1); shot_gone(0); return; }
+    if (!src) { csm_insist_cancel(&insist, shot.who, shot.asked, ms_now()); respond(shot.sender, shot.handle, 1); shot_gone(0); return; }
     insist_picked(shot.who, shot.pid);
     if (src->kind != CAST_SRC_MONITOR && (area || src->kind != CAST_SRC_WINDOW)) { respond(shot.sender, shot.handle, 2); shot_gone(0); return; }
     shot.st = SH_SAVING;
@@ -2376,7 +2389,7 @@ void portal_shot_saved(int tag, int ok, const char *path) {
 void portal_color_chosen(int id, const CastSource *src, int x, int y) {
     if (shot.st != SH_CHOOSING || shot.id != id || !shot.color) return;
     double rgb[3];
-    if (!src) { csm_insist_cancel(&insist, shot.who, ms_now()); respond(shot.sender, shot.handle, 1); shot_gone(0); return; }
+    if (!src) { csm_insist_cancel(&insist, shot.who, shot.asked, ms_now()); respond(shot.sender, shot.handle, 1); shot_gone(0); return; }
     insist_picked(shot.who, shot.pid);
     if (src->kind != CAST_SRC_MONITOR || portal_shot_pixel(src, x, y, rgb)) { respond(shot.sender, shot.handle, 2); shot_gone(0); return; }
     if (up) {

@@ -41,6 +41,8 @@ void hw_emit(const char *kind, const char *json) {
     emits_taken += !strcmp(kind, "portal-shot-taken");
 }
 int wl_focus_pid(void) { return 0; }
+static double pressed;                      /* the person's last press in the asking program, by the clock of ms_now */
+double wl_press_ms(unsigned pid) { return pid ? pressed : 0; }
 int wl_foreign_surface(const char *h) { (void)h; return 0; }
 static const char *fake_app = "flatpak:org.chromium.Chromium";
 static int screen_blocked;
@@ -496,6 +498,26 @@ static void test_insist(void) {
     CHECK(emits_cast == 1);
     portal_cast_chosen(json_id(), NULL, 0);
     session_close(s);
+    /* the person passes over the tabs of the program's own dialog and cancels each one's chooser: they aren't shut out */
+    fake_app = "flatpak:org.example.Tabs";
+    for (int k = 0; k < 2; k++) {                               /* k: one press only, good for one chooser */
+        int shown = 0;
+        skew_s += 61;
+        for (int i = 0; i < 12; i++) {
+            struct timespec t;
+            clock_gettime(CLOCK_MONOTONIC, &t);
+            if (!k || !i) pressed = (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
+            emits_cast = emits_shot = 0;
+            if (i == 1) shot_call("Screenshot"); else cast_start("i5", NULL, s);
+            shown += emits_cast + emits_shot;
+            if (emits_shot) portal_shot_chosen(json_id(), NULL, NULL, NULL);
+            else if (emits_cast) portal_cast_chosen(json_id(), NULL, 0);
+            if (i != 1) session_close(s);
+        }
+        CHECK(shown == (k ? 4 : 9));                            /* a third each; and not without end */
+    }
+    pressed = 0;
+    skew_s += 61;
     for (int i = 0; i < 5; i++) {                               /* choosing in between: no limit */
         emits_cast = 0;
         cast_start("i4", NULL, s);

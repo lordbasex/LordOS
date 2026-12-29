@@ -137,21 +137,23 @@ int csm_gate(int identified, int restricted, int restricted_running);
 
 /* ---- a program that insists ---- after CSM_INSIST_N choosers the person cancelled in CSM_INSIST_MS, the next ones are
  * answered "cancelled" with nothing on screen for CSM_INSIST_MS. By the app (who); every program that can't be told apart
- * ("") counts as one. A choice of the person's starts its count again. */
+ * ("") counts as one. A choice of the person's starts its count again. asked: the chooser came with the person's own press in
+ * that program (Chrome opens one for each tab of its dialog that is clicked), and that many of those weigh as one. */
 #define CSM_INSIST_N 3
+#define CSM_INSIST_ASKED 3
 #define CSM_INSIST_MS 60000.0
 #define CSM_INSIST_MAX 16
-typedef struct { char who[CSM_WHO_MAX]; double at[CSM_INSIST_N], until; int n, told; } CsInsistOne;
+typedef struct { char who[CSM_WHO_MAX]; double at[CSM_INSIST_N * CSM_INSIST_ASKED], until; int n, told; } CsInsistOne;
 typedef struct { CsInsistOne o[CSM_INSIST_MAX]; int n; } CsInsist;
 /* May this Start go on with no chooser? Only a program told apart for sure, allowed, with "the whole screen without asking"
  * turned on for it; that asks for the whole screen and nothing else; with one display and nobody but the person at the
  * computer there (alone: ui/portal.h portal_cast_alone). */
 int  csm_whole(const CsSess *s, int sure, int turned_on, int alone);
-void csm_insist_cancel(CsInsist *c, const char *who, double now);
+void csm_insist_cancel(CsInsist *c, const char *who, int asked, double now);
 void csm_insist_picked(CsInsist *c, const char *who);
-/* It took away itself a chooser that was on screen: as a cancel, told only when it is a minute (as the third cancel), and with CSM_CLOSED_MS at least before
- * the next one, so that one that does it all the time isn't a nuisance. who: that program alone, never "" (the others that
- * can't be told apart did nothing). */
+/* It took away itself a chooser that was on screen: as a cancel nobody asked for, and with CSM_CLOSED_MS at least before the
+ * next one, so that one that does it all the time isn't a nuisance; only a whole minute is told. who: that program alone,
+ * never "" (the others that can't be told apart did nothing). */
 #define CSM_CLOSED_MS 2000.0
 void csm_insist_closed(CsInsist *c, const char *who, double now);
 /* 1 while it must wait; tell is 1 the first time of each wait (the person is told once). */
