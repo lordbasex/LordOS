@@ -281,6 +281,7 @@
   "cfg.halfway": "A mudança não foi concluída. Você pode continuar quando quiser.",
   "cfg.halfway.now": "O que abre o cofre agora: {ways}.",
   "cfg.halfway.gone": "O que não o abre mais: {ways}.",
+  "cfg.halfway.both": "{key} junto com a senha",
   "cfg.lastKnown": "Abaixo está o que foi lido por último. Nada pode ser mudado até que ele possa ser lido de novo.",
   "cfg.cut.before": "Se faltar energia agora: nada mudou ainda.",
   "cfg.cut.more": "Se faltar energia agora: o cofre abre como até agora.",

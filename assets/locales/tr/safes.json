@@ -281,6 +281,7 @@
   "cfg.halfway": "Değişiklik tamamlanmadı. İstediğiniz zaman devam edebilirsiniz.",
   "cfg.halfway.now": "Kasayı şimdi açanlar: {ways}.",
   "cfg.halfway.gone": "Artık açmayanlar: {ways}.",
+  "cfg.halfway.both": "{key} parolayla birlikte",
   "cfg.lastKnown": "Aşağıda en son okunanlar var. Yeniden okunabilene kadar hiçbir şey değiştirilemez.",
   "cfg.cut.before": "Şimdi elektrik kesilirse: henüz hiçbir şey değişmedi.",
   "cfg.cut.more": "Şimdi elektrik kesilirse: şimdiye kadarki gibi açılır.",

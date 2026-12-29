@@ -281,6 +281,7 @@
   "cfg.halfway": "Ändringen slutfördes inte. Du kan fortsätta när som helst.",
   "cfg.halfway.now": "Det som öppnar kassaskåpet nu: {ways}.",
   "cfg.halfway.gone": "Det som inte längre öppnar det: {ways}.",
+  "cfg.halfway.both": "{key} tillsammans med lösenordet",
   "cfg.lastKnown": "Nedan står det som lästes senast. Inget kan ändras förrän det går att läsa igen.",
   "cfg.cut.before": "Om strömmen går nu: ingenting har ändrats än.",
   "cfg.cut.more": "Om strömmen går nu: det öppnas som hittills.",

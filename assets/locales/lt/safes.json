@@ -281,6 +281,7 @@
   "cfg.halfway": "Pakeitimas nebaigtas. Tęsti galite bet kada.",
   "cfg.halfway.now": "Kas seifą atidaro dabar: {ways}.",
   "cfg.halfway.gone": "Kas jo nebeatidaro: {ways}.",
+  "cfg.halfway.both": "{key} kartu su slaptažodžiu",
   "cfg.lastKnown": "Toliau rodoma, kas perskaityta paskutinį kartą. Nieko negalima keisti, kol nepavyks perskaityti iš naujo.",
   "cfg.cut.before": "Jei dabar dingtų elektra: dar niekas nepakeista.",
   "cfg.cut.more": "Jei dabar dingtų elektra: seifas atsidarys kaip iki šiol.",

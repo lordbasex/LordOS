@@ -281,6 +281,7 @@
   "cfg.halfway": "A módosítás nem fejeződött be. Bármikor folytathatod.",
   "cfg.halfway.now": "Ami most nyitja a széfet: {ways}.",
   "cfg.halfway.gone": "Ami már nem nyitja: {ways}.",
+  "cfg.halfway.both": "{key} a jelszóval együtt",
   "cfg.lastKnown": "Alább az látható, ami utoljára beolvasható volt. Semmi sem módosítható, amíg újra be nem olvasható.",
   "cfg.cut.before": "Ha most elmegy az áram: még semmi sem változott.",
   "cfg.cut.more": "Ha most elmegy az áram: úgy nyílik, ahogy eddig.",

@@ -281,6 +281,7 @@
   "cfg.halfway": "Zmiana nie została dokończona. Możesz kontynuować w dowolnej chwili.",
   "cfg.halfway.now": "Co teraz otwiera sejf: {ways}.",
   "cfg.halfway.gone": "Co już go nie otwiera: {ways}.",
+  "cfg.halfway.both": "{key} razem z hasłem",
   "cfg.lastKnown": "Poniżej jest to, co odczytano ostatnio. Nic nie można zmienić, dopóki nie da się go znowu odczytać.",
   "cfg.cut.before": "Jeśli teraz zabraknie prądu: nic się jeszcze nie zmieniło.",
   "cfg.cut.more": "Jeśli teraz zabraknie prądu: sejf otworzy się tak jak dotąd.",

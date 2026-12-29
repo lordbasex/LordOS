@@ -281,6 +281,7 @@
   "cfg.halfway": "El cambio no se terminó. Podés seguir cuando quieras.",
   "cfg.halfway.now": "Lo que abre la caja fuerte ahora: {ways}.",
   "cfg.halfway.gone": "Lo que ya no la abre: {ways}.",
+  "cfg.halfway.both": "{key} junto con la contraseña",
   "cfg.lastKnown": "Abajo está lo último que se leyó. No se puede cambiar nada hasta que se pueda leer de nuevo.",
   "cfg.cut.before": "Si se corta la luz ahora: no se cambió nada todavía.",
   "cfg.cut.more": "Si se corta la luz ahora: se abre como hasta ahora.",

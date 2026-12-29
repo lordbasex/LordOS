@@ -281,6 +281,7 @@
   "cfg.halfway": "Hindi natapos ang pagbabago. Puwede kang magpatuloy anumang oras.",
   "cfg.halfway.now": "Ang nagbubukas sa kaha ngayon: {ways}.",
   "cfg.halfway.gone": "Ang hindi na nagbubukas dito: {ways}.",
+  "cfg.halfway.both": "{key} kasama ng password",
   "cfg.lastKnown": "Nasa ibaba ang huling nabasa. Walang mababago hangga’t hindi ito nababasang muli.",
   "cfg.cut.before": "Kung mawalan ng kuryente ngayon: wala pang nabago.",
   "cfg.cut.more": "Kung mawalan ng kuryente ngayon: bubukas ito gaya ng dati.",

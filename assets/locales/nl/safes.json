@@ -281,6 +281,7 @@
   "cfg.halfway": "De wijziging is niet afgerond. Je kunt op elk moment verdergaan.",
   "cfg.halfway.now": "Wat de kluis nu opent: {ways}.",
   "cfg.halfway.gone": "Wat hem niet meer opent: {ways}.",
+  "cfg.halfway.both": "{key} samen met het wachtwoord",
   "cfg.lastKnown": "Hieronder staat wat het laatst is gelezen. Er kan niets worden gewijzigd tot hij weer gelezen kan worden.",
   "cfg.cut.before": "Als nu de stroom uitvalt: er is nog niets veranderd.",
   "cfg.cut.more": "Als nu de stroom uitvalt: hij gaat open zoals tot nu toe.",

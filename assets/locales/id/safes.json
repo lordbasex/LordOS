@@ -281,6 +281,7 @@
   "cfg.halfway": "Perubahan belum selesai. Anda dapat melanjutkan kapan saja.",
   "cfg.halfway.now": "Yang membuka brankas sekarang: {ways}.",
   "cfg.halfway.gone": "Yang tidak lagi membukanya: {ways}.",
+  "cfg.halfway.both": "{key} bersama kata sandi",
   "cfg.lastKnown": "Di bawah ini yang terakhir terbaca. Tidak ada yang dapat diubah sampai brankas dapat dibaca lagi.",
   "cfg.cut.before": "Jika listrik padam sekarang: belum ada yang berubah.",
   "cfg.cut.more": "Jika listrik padam sekarang: brankas terbuka seperti selama ini.",

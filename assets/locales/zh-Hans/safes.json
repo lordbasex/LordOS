@@ -281,6 +281,7 @@
   "cfg.halfway": "更改没有完成。您可以随时继续。",
   "cfg.halfway.now": "现在能打开保险箱的方式：{ways}。",
   "cfg.halfway.gone": "不再能打开它的方式：{ways}。",
+  "cfg.halfway.both": "{key}（需与密码一起）",
   "cfg.lastKnown": "下面是上次读取到的内容。在能再次读取之前，无法更改任何内容。",
   "cfg.cut.before": "如果现在断电：还没有任何更改。",
   "cfg.cut.more": "如果现在断电：仍按原来的方式打开。",

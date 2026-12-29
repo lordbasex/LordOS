@@ -281,6 +281,7 @@
   "cfg.halfway": "Die Änderung wurde nicht abgeschlossen. Du kannst jederzeit weitermachen.",
   "cfg.halfway.now": "Was den Tresor jetzt öffnet: {ways}.",
   "cfg.halfway.gone": "Was ihn nicht mehr öffnet: {ways}.",
+  "cfg.halfway.both": "{key} zusammen mit dem Passwort",
   "cfg.lastKnown": "Unten steht, was zuletzt gelesen wurde. Es kann nichts geändert werden, bis er wieder gelesen werden kann.",
   "cfg.cut.before": "Wenn jetzt der Strom ausfällt: Es hat sich noch nichts geändert.",
   "cfg.cut.more": "Wenn jetzt der Strom ausfällt: Er öffnet sich wie bisher.",

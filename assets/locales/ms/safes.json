@@ -281,6 +281,7 @@
   "cfg.halfway": "Perubahan belum selesai. Anda boleh meneruskannya pada bila-bila masa.",
   "cfg.halfway.now": "Yang membuka peti besi sekarang: {ways}.",
   "cfg.halfway.gone": "Yang tidak lagi membukanya: {ways}.",
+  "cfg.halfway.both": "{key} bersama kata laluan",
   "cfg.lastKnown": "Di bawah ialah apa yang dibaca kali terakhir. Tiada apa yang boleh diubah sehingga ia dapat dibaca semula.",
   "cfg.cut.before": "Jika bekalan elektrik terputus sekarang: belum ada apa-apa yang berubah.",
   "cfg.cut.more": "Jika bekalan elektrik terputus sekarang: ia dibuka seperti selama ini.",

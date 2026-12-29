@@ -317,12 +317,12 @@
     await both(); await joining(); await click('safes.cfg.next', null, 900);
     X.fail('undo', 'failed');
     await click('files.cancel', null, 1300);
-    step('it couldn\'t be taken off: every way that opens it now is named, with its date where two have one name', says(`${starts('safes.cfg.halfway.now')}${D} (`) && !says(starts('safes.cfg.halfway.gone')));
+    step('it couldn\'t be taken off: every way that opens it now is named, and which one needs the password too', says(`${starts('safes.cfg.halfway.now')}${D}`) && says(T('safes.cfg.halfway.both', { key: D })) && !says(starts('safes.cfg.halfway.gone')));
     await shot('n-halfway');
     X.set(F, X.ways(F).filter((w) => w.kind !== 'key'));
     sdk.safeMoved(F, `${F}.x`);                                      // it looks where it went, and reads this one again
     await sleep(900);
-    step('and what doesn\'t any more, as the list changes', says(starts('safes.cfg.halfway.now')) && says(`${starts('safes.cfg.halfway.gone')}${D} (`));
+    step('and what doesn\'t any more, as the list changes', says(`${starts('safes.cfg.halfway.now')}${T('safes.cfg.halfway.both', { key: D })}`) && says(T('safes.cfg.halfway.gone', { ways: D })));
     await shot('n-halfway-gone');
 
     // a change that was cut

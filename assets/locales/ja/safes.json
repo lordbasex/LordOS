@@ -281,6 +281,7 @@
   "cfg.halfway": "変更は完了していません。いつでも続けられます。",
   "cfg.halfway.now": "現在金庫を開けられるもの：{ways}。",
   "cfg.halfway.gone": "もう開けられないもの：{ways}。",
+  "cfg.halfway.both": "{key}（パスワードと一緒に）",
   "cfg.lastKnown": "以下は最後に読み取った内容です。もう一度読み取れるまで、何も変更できません。",
   "cfg.cut.before": "今電源が切れた場合：まだ何も変更されていません。",
   "cfg.cut.more": "今電源が切れた場合：これまでどおり開けます。",

@@ -281,6 +281,7 @@
   "cfg.halfway": "Modificarea nu a fost finalizată. Puteți continua oricând.",
   "cfg.halfway.now": "Ce deschide seiful acum: {ways}.",
   "cfg.halfway.gone": "Ce nu îl mai deschide: {ways}.",
+  "cfg.halfway.both": "{key} împreună cu parola",
   "cfg.lastKnown": "Mai jos este ce s-a citit ultima dată. Nu se poate modifica nimic până când nu poate fi citit din nou.",
   "cfg.cut.before": "Dacă se oprește curentul acum: încă nu s-a schimbat nimic.",
   "cfg.cut.more": "Dacă se oprește curentul acum: seiful se deschide ca până acum.",

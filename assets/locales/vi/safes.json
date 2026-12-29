@@ -281,6 +281,7 @@
   "cfg.halfway": "Thay đổi chưa hoàn tất. Bạn có thể tiếp tục bất cứ lúc nào.",
   "cfg.halfway.now": "Những gì hiện mở được két: {ways}.",
   "cfg.halfway.gone": "Những gì không còn mở được két: {ways}.",
+  "cfg.halfway.both": "{key} cùng với mật khẩu",
   "cfg.lastKnown": "Dưới đây là nội dung đọc được lần cuối. Không thể thay đổi gì cho đến khi đọc lại được.",
   "cfg.cut.before": "Nếu mất điện lúc này: chưa có gì thay đổi.",
   "cfg.cut.more": "Nếu mất điện lúc này: két vẫn mở như từ trước đến nay.",

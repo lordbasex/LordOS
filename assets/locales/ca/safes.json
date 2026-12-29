@@ -281,6 +281,7 @@
   "cfg.halfway": "El canvi no s’ha acabat. Pots continuar quan vulguis.",
   "cfg.halfway.now": "El que obre la caixa forta ara: {ways}.",
   "cfg.halfway.gone": "El que ja no l’obre: {ways}.",
+  "cfg.halfway.both": "{key} juntament amb la contrasenya",
   "cfg.lastKnown": "A sota hi ha l’últim que s’ha llegit. No es pot canviar res fins que es pugui tornar a llegir.",
   "cfg.cut.before": "Si ara es talla el corrent: encara no ha canviat res.",
   "cfg.cut.more": "Si ara es talla el corrent: s’obre com fins ara.",

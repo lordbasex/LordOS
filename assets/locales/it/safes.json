@@ -281,6 +281,7 @@
   "cfg.halfway": "La modifica non è stata completata. Puoi continuare quando vuoi.",
   "cfg.halfway.now": "Ciò che apre la cassaforte adesso: {ways}.",
   "cfg.halfway.gone": "Ciò che non la apre più: {ways}.",
+  "cfg.halfway.both": "{key} insieme alla password",
   "cfg.lastKnown": "Qui sotto c’è l’ultima cosa letta. Non si può modificare nulla finché non sarà di nuovo leggibile.",
   "cfg.cut.before": "Se manca la corrente ora: non è ancora cambiato nulla.",
   "cfg.cut.more": "Se manca la corrente ora: si apre come finora.",

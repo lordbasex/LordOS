@@ -281,6 +281,7 @@
   "cfg.halfway": "Dəyişiklik tamamlanmadı. İstədiyiniz vaxt davam edə bilərsiniz.",
   "cfg.halfway.now": "Seyfi indi açanlar: {ways}.",
   "cfg.halfway.gone": "Seyfi artıq açmayanlar: {ways}.",
+  "cfg.halfway.both": "{key} parolla birlikdə",
   "cfg.lastKnown": "Aşağıda ən son oxunanlar göstərilir. Yenidən oxuna bilənədək heç nəyi dəyişmək olmaz.",
   "cfg.cut.before": "İndi işıq kəsilsə: hələ heç nə dəyişməyib.",
   "cfg.cut.more": "İndi işıq kəsilsə: indiyədək olduğu kimi açılır.",

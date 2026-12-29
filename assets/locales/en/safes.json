@@ -281,6 +281,7 @@
   "cfg.halfway": "The change wasn't finished. You can go on at any time.",
   "cfg.halfway.now": "What opens the safe now: {ways}.",
   "cfg.halfway.gone": "What no longer opens it: {ways}.",
+  "cfg.halfway.both": "{key} together with the password",
   "cfg.lastKnown": "Below is what was read last. Nothing can be changed until it can be read again.",
   "cfg.cut.before": "If the power goes now: nothing has changed yet.",
   "cfg.cut.more": "If the power goes now: it opens as until now.",

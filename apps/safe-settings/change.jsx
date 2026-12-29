@@ -15,8 +15,9 @@ export const halfway = (was) => ({ was });
 export function halfwayText({ was }, all) {
   if (!all) return tr('safes.cfg.halfway');
   const { now, gone } = S.sinceThen(was, all), both = [...now, ...gone], date = (w) => (w.added ? new Date(w.added) : null);
-  // two with the same name are told apart by when they were added
-  const name = (w) => { const n = wayName(w), d = date(w); return d && both.filter((x) => wayName(x) === n).length > 1 ? `${n} (${formatDate(d, 'numeric')} ${formatTime(d)})` : n; };
+  // a key that needs the password too says it, or it would read as one that opens alone. Two with the same name are told apart by when they were added
+  const called = (w) => (w.kind === 'both' && w.label ? tr('safes.cfg.halfway.both', { key: w.label }) : wayName(w));
+  const name = (w) => { const n = called(w), d = date(w); return d && both.filter((x) => called(x) === n).length > 1 ? `${n} (${formatDate(d, 'numeric')} ${formatTime(d)})` : n; };
   const list = (l) => l.map(name).join(direction() === 'rtl' ? '، ' : ', ');
   return [tr('safes.cfg.halfway'), now.length ? tr('safes.cfg.halfway.now', { ways: list(now) }) : '', gone.length ? tr('safes.cfg.halfway.gone', { ways: list(gone) }) : ''].filter(Boolean).join(' ');
 }

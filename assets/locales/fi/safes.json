@@ -281,6 +281,7 @@
   "cfg.halfway": "Muutos jäi kesken. Voit jatkaa milloin tahansa.",
   "cfg.halfway.now": "Kassakaapin avaa nyt: {ways}.",
   "cfg.halfway.gone": "Sitä ei enää avaa: {ways}.",
+  "cfg.halfway.both": "{key} yhdessä salasanan kanssa",
   "cfg.lastKnown": "Alla on viimeksi luettu tieto. Mitään ei voi muuttaa, ennen kuin sen voi taas lukea.",
   "cfg.cut.before": "Jos sähköt katkeavat nyt: mikään ei ole vielä muuttunut.",
   "cfg.cut.more": "Jos sähköt katkeavat nyt: se avautuu kuten tähän asti.",

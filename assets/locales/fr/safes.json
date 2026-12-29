@@ -281,6 +281,7 @@
   "cfg.halfway": "La modification n’est pas terminée. Vous pouvez continuer quand vous voulez.",
   "cfg.halfway.now": "Ce qui ouvre le coffre maintenant : {ways}.",
   "cfg.halfway.gone": "Ce qui ne l’ouvre plus : {ways}.",
+  "cfg.halfway.both": "{key} avec le mot de passe",
   "cfg.lastKnown": "Ci-dessous, ce qui a été lu en dernier. Rien ne peut être modifié tant qu’il ne peut pas être relu.",
   "cfg.cut.before": "Si le courant est coupé maintenant : rien n’a encore changé.",
   "cfg.cut.more": "Si le courant est coupé maintenant : le coffre s’ouvre comme jusqu’ici.",

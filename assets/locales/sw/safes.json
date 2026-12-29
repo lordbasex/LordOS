@@ -281,6 +281,7 @@
   "cfg.halfway": "Badiliko halikukamilika. Unaweza kuendelea wakati wowote.",
   "cfg.halfway.now": "Kinachofungua sefu sasa: {ways}.",
   "cfg.halfway.gone": "Kisichoifungua tena: {ways}.",
+  "cfg.halfway.both": "{key} pamoja na nenosiri",
   "cfg.lastKnown": "Hapa chini ni kilichosomwa mara ya mwisho. Hakuna kinachoweza kubadilishwa hadi iweze kusomwa tena.",
   "cfg.cut.before": "Umeme ukikatika sasa: bado hakuna kilichobadilika.",
   "cfg.cut.more": "Umeme ukikatika sasa: inafunguka kama ilivyokuwa hadi sasa.",
