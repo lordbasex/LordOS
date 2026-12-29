@@ -193,7 +193,7 @@ static double round_(Vc *v, char why[16]) {
         snprintf(side, sizeof side, "%s", v->side);
         snprintf(late, sizeof late, "%s", v->late);
         if (memcmp(v->late_sum, r.brought, 32)) late[0] = 0;      /* it was about one that isn't the one that waits */
-        if (force[0]) memcpy(said, v->force_sum, 32);
+        if (!strcmp(force, "send") || !strcmp(force, "use")) memcpy(said, v->force_sum, 32);
         v->force[0] = v->side[0] = v->late[0] = 0;
         pthread_mutex_unlock(&mu);
         if (stop) return 0;

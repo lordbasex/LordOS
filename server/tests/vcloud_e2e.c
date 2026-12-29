@@ -165,7 +165,6 @@ static void *lv_job(void *u) {
     char b[300];
     Doc d;
     pthread_mutex_lock(&lv);
-    const char *say = LV.say;
     if (!LV.open) lv_done("locked");
     else if (!ask("{\"op\":\"read\",\"cloud\":true}") || out < 0) lv_done("io");
     else {
@@ -174,6 +173,7 @@ static void *lv_job(void *u) {
         void (*slow)(void) = LV.slow;
         LV.slow = NULL;
         if (slow) slow();
+        const char *say = LV.say;
         if (say) lv_done(say);
         else if (n < 0 || doc_of(&d, b, (size_t)n)) lv_done("damaged");
         else if (d.vault != LV.vault) lv_done("other");
@@ -211,7 +211,7 @@ static int say(const char *what) { return vcloud_do(0, what, which()) != NULL; }
 static void state_out(void) { Doc a = { .has = "?" }, b = { .has = "?" }; doc_read(HERE, &a); doc_read(A(OBJ), &b); const char *l = list_now(), *c = strstr(l, "\"cloud\""); printf("  here %c %s/%u there %c %s/%u sent %d last %s %s\n", a.vault ? a.vault : '?', a.has, a.rev, b.vault ? b.vault : '?', b.has, b.rev, F.sent, LV.last, c ? c : ""); }
 
 /* an answer of before, that comes now */
-static void lv_stale(void) { char j[200], h[65]; uint8_t x[32]; sha256("before", 6, x); hex_encode(x, 32, h); snprintf(j, sizeof j, "{\"op\":\"cloud-done\",\"result\":\"joined\",\"sum\":\"%s\"}", h); ask(j); usleep(100000); }
+static void lv_stale(void) { char j[200], h[65]; uint8_t x[32]; sha256("before", 6, x); hex_encode(x, 32, h); snprintf(j, sizeof j, "{\"op\":\"cloud-done\",\"result\":\"joined\",\"sum\":\"%s\"}", h); ask(j); usleep(100000); LV.say = "locked"; }
 static char planted[PATH_MAX + 300];
 /* somebody who can write in the vault's own folder, and is quick */
 static void plant_out(const char *src, const char *dst) { (void)dst; snprintf(planted, sizeof planted, "%s", src); }
@@ -330,7 +330,9 @@ static void test_all(void) {
     ok(!say("use") && rest() && is("ok") && strchr(LV.has, 'R'), "and this one is");
     /* lord-vault's answer is about the file it was given */
     LV.slow = lv_stale; doc_put(A(OBJ), 'V', "ab8", 0); nudge();
-    ok(rest() && is("ok") && strchr(LV.has, '8') && same(HERE, A(OBJ)), "an answer about another file is nobody's: what came is joined");
+    ok(rest() && !is("ok") && !strchr(LV.has, '8'), "an answer about another file is nobody's: what came still waits");
+    LV.say = NULL; lv_open();
+    ok(rest() && is("ok") && strchr(LV.has, '8') && same(HERE, A(OBJ)), "and is joined when the vault says so of that one");
     mkdir(A("d.kdbx"), 0700);
     vcloud_off(0);
     ok(!vcloud_on(0, "c0000000a", "d.kdbx") && rest() && is("wait") && files_in(A("d.kdbx")) == 0, "a folder with that name isn't a vault");
