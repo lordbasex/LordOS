@@ -153,6 +153,7 @@
   "err.other-key": "Kunci keamanan ini tidak membuka brankas ini.",
   "err.pin": "PIN kunci keamanan salah.",
   "err.pin-needed": "Kunci keamanan ini memiliki PIN. Ketik lalu coba lagi.",
+  "err.pin-unset": "Kunci keamanan ini belum memiliki PIN. Kosongkan PIN, atau atur PIN di kunci terlebih dahulu.",
   "err.pin-locked": "Kunci keamanan terkunci setelah terlalu banyak PIN salah. Buka brankas dengan cara lain.",
   "err.no-key": "Tidak ada kunci keamanan yang dicolokkan.",
   "err.no-touch": "Kunci keamanan tidak disentuh tepat waktu. Coba lagi.",

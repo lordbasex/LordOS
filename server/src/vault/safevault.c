@@ -127,10 +127,18 @@ static void on_status(void *ud, int st) {
     if (st == FIDO_ST_TOUCH && !*said) { *said = 1; tell('t'); }
 }
 
-/* the PIN to use with the key that is plugged in: none for a key that has none */
-static const char *pin_for(int dev, const char *typed) {
+/* The PIN to use with the key that is plugged in, or j->err. A key that doesn't say what it is isn't taken for one without a PIN. making: a new way. Who types a PIN
+ * for a key that has none is told, before any touch: without a word they would have a way that opens with a touch, and think that it asks for a PIN. To open it
+ * is only a PIN too many */
+static int pin_for(SJob *j, const char *typed, int making, const char **p) {
     FidoInfo fi;
-    return typed && typed[0] && fido_get_info(dev, &fi) == FIDO_OK && fi.client_pin == 1 ? typed : NULL;
+    *p = NULL;
+    if (!typed || !typed[0]) return 0;                       /* (a key that has one refuses to make a credential without it: ctap2.c) */
+    int r = fido_get_info(j->dev, &fi);
+    if (r != FIDO_OK) { j->err = fido_word(r); return -1; }
+    if (fi.client_pin == 1) *p = typed;
+    else if (making) { j->err = "pin-unset"; return -1; }
+    return 0;
 }
 
 /* the volume key by a security key, from any slot but `except` */
@@ -144,7 +152,8 @@ static int open_by_key(SJob *j, const L2 *l, const char *pin, int except, uint8_
     int ok = 0;
     for (int want = SAFE_DEV_ANY; !ok; want = SAFE_DEV_OTHER) {
         if (get_device(j, want)) { if (!cancelled(j)) j->err = want == SAFE_DEV_ANY ? "no-key" : j->err ? j->err : "other-key"; break; }
-        const char *p = pin_for(j->dev, pin), *why = "other-key";
+        const char *p, *why = "other-key";
+        if (pin_for(j, pin, 0, &p)) break;
         for (int i = 0; i < n && !ok; i++) {
             L2Fido f;
             if (s[i].type != L2S_FIDO2 || !s[i].usable || s[i].slot == except || luks2_slot_fido(l, s[i].slot, &f)) continue;
@@ -200,7 +209,8 @@ static int open_way(SJob *j, const L2 *l, int except, uint8_t vk[L2_VK_LEN]) {
 /* a new credential on a security key, and the secret it gives for a new salt */
 static int new_key(SJob *j, const char *typed, L2Fido *f, uint8_t *secret) {
     if (get_device(j, SAFE_DEV_NEW)) { if (!cancelled(j)) j->err = "no-key"; return -1; }
-    const char *p = pin_for(j->dev, typed);
+    const char *p;
+    if (pin_for(j, typed, 1, &p)) return -1;
     memset(f, 0, sizeof *f);
     snprintf(f->rp, sizeof f->rp, "%s", L2_FIDO_RP);
     uint8_t cred[FIDO_CRED_MAX];

@@ -153,6 +153,7 @@
   "err.other-key": "Ten klucz bezpieczeństwa nie otwiera tego sejfu.",
   "err.pin": "PIN klucza bezpieczeństwa jest nieprawidłowy.",
   "err.pin-needed": "Ten klucz bezpieczeństwa ma PIN. Wpisz go i spróbuj ponownie.",
+  "err.pin-unset": "Ten klucz bezpieczeństwa nie ma jeszcze kodu PIN. Zostaw puste pole PIN albo najpierw ustaw PIN na kluczu.",
   "err.pin-locked": "Klucz bezpieczeństwa zablokował się po zbyt wielu błędnych kodach PIN. Otwórz sejf w inny sposób.",
   "err.no-key": "Nie podłączono klucza bezpieczeństwa.",
   "err.no-touch": "Nie dotknięto klucza bezpieczeństwa na czas. Spróbuj ponownie.",

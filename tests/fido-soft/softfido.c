@@ -41,6 +41,7 @@ static volatile sig_atomic_t quit;
 static uint8_t master[32], aaguid[16] = { 0x4c, 0x6f, 0x72, 0x64, 0x4f, 0x53, 0x2d, 0x53, 0x6f, 0x66, 0x74, 0x46, 0x49, 0x44, 0x4f, 0x32 };
 static uint8_t ka_priv[32], ka_x[32], ka_y[32], pin_token[32];
 static char pin[64];
+static int no_info;                            /* one that fails when it is asked what it is */
 static int pin_set, retries = 8, touches = 3, mode;   /* mode: 0 normal, 1 sin toque, 2 rechazar */
 static uint32_t next_cid = 1;
 static unsigned counter;
@@ -366,7 +367,7 @@ static void handle_msg(uint32_t cid, uint8_t cmd, const uint8_t *d, size_t n) {
     if (n > 1 && cb_parse(&c, d + 1, n - 1, it, 256, 0)) { ctap_reply(cid, 0x12, NULL, 0); return; }   /* INVALID_CBOR */
     if (n == 1) { c.it = it; c.n = 0; }
     switch (d[0]) {
-    case 0x04: do_get_info(cid); break;
+    case 0x04: if (no_info) ctap_reply(cid, 0x7f, NULL, 0); else do_get_info(cid); break;
     case 0x06: do_client_pin(cid, &c); break;
     case 0x01: do_make(cid, &c); break;
     case 0x02: do_assert(cid, &c); break;
@@ -444,6 +445,7 @@ int main(int argc, char **argv) {
     vc_random(master, 32);
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--pin") && i + 1 < argc) { snprintf(pin, sizeof pin, "%s", argv[++i]); pin_set = 1; }
+        else if (!strcmp(argv[i], "--no-info")) no_info = 1;
         else if (!strcmp(argv[i], "--touches") && i + 1 < argc) touches = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--seed") && i + 1 < argc) {
             const char *h = argv[++i];

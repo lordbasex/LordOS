@@ -265,7 +265,7 @@ static const char *ask_vault(Op *o, int *fds, int nfds) {
     JDoc d;
     const char *why = lost;
     if (!json_parse(rep, rn, &d, NULL, 0)) {
-        static const char *const codes[] = { "failed", "unsure", "wrong", "other-key", "pin", "pin-needed", "pin-locked", "no-key", "no-touch", "key-unsupported", "vault-locked",
+        static const char *const codes[] = { "failed", "unsure", "wrong", "other-key", "pin", "pin-needed", "pin-unset", "pin-locked", "no-key", "no-touch", "key-unsupported", "vault-locked",
                                              "not-kept", "in-use", "not-safe", "settings", "last-way", "short", "cancelled" };
         const char *e = json_str(d.root, "error");
         if (!e) { if (d.root && d.root->type == J_OBJ && (why = read_answer(o, d.root, &o->ans)) && lost[0] == 'u') why = lost; }

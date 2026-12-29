@@ -153,6 +153,7 @@
   "err.other-key": "Šis saugos raktas šio seifo neatidaro.",
   "err.pin": "Saugos rakto PIN neteisingas.",
   "err.pin-needed": "Šis saugos raktas turi PIN. Įveskite jį ir bandykite dar kartą.",
+  "err.pin-unset": "Šis saugos raktas dar neturi PIN. Palikite PIN lauką tuščią arba pirmiausia nustatykite rakto PIN.",
   "err.pin-locked": "Saugos raktas užsirakino po per daug neteisingų PIN. Atidarykite seifą kitu būdu.",
   "err.no-key": "Saugos raktas neprijungtas.",
   "err.no-touch": "Saugos raktas nebuvo paliestas laiku. Bandykite dar kartą.",

@@ -153,6 +153,7 @@
   "err.other-key": "Ufunguo huu wa usalama haufungui sefu hii.",
   "err.pin": "PIN ya ufunguo wa usalama si sahihi.",
   "err.pin-needed": "Ufunguo huu wa usalama una PIN. Iandike kisha ujaribu tena.",
+  "err.pin-unset": "Ufunguo huu wa usalama bado hauna PIN. Acha PIN wazi, au kwanza weka PIN kwenye ufunguo.",
   "err.pin-locked": "Ufunguo wa usalama umejifunga baada ya PIN nyingi zisizo sahihi. Fungua sefu kwa njia nyingine.",
   "err.no-key": "Hakuna ufunguo wa usalama uliochomekwa.",
   "err.no-touch": "Ufunguo wa usalama haukuguswa kwa wakati. Jaribu tena.",

@@ -122,7 +122,7 @@ int main(void) {
     signal(SIGCHLD, SIG_IGN);
     if (!vc_available()) { printf("safe-vault-fail: skipped: needs build/failing/lord-vault\n"); return 77; }
     vc_set_safe_hook(on_safe);
-    keys[0] = (Key){ NULL, K1, 0 };
+    keys[0] = (Key){ NULL, K1, 0, NULL };
     nkeys = 1;
     make();
     opening();

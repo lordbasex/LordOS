@@ -153,6 +153,7 @@
   "err.other-key": "Cette clé de sécurité n’ouvre pas ce coffre.",
   "err.pin": "Le code PIN de la clé de sécurité est incorrect.",
   "err.pin-needed": "Cette clé de sécurité a un code PIN. Saisissez-le et réessayez.",
+  "err.pin-unset": "Cette clé de sécurité n’a pas encore de code PIN. Laissez le code PIN vide ou définissez d’abord un code PIN sur la clé.",
   "err.pin-locked": "La clé de sécurité s’est bloquée après trop de codes PIN incorrects. Ouvrez le coffre d’une autre façon.",
   "err.no-key": "Aucune clé de sécurité n’est branchée.",
   "err.no-touch": "La clé de sécurité n’a pas été touchée à temps. Réessayez.",

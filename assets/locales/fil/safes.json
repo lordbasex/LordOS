@@ -153,6 +153,7 @@
   "err.other-key": "Hindi binubuksan ng security key na ito ang kahang ito.",
   "err.pin": "Mali ang PIN ng security key.",
   "err.pin-needed": "May PIN ang security key na ito. I-type ito at subukan ulit.",
+  "err.pin-unset": "Wala pang PIN ang security key na ito. Iwanang blangko ang PIN, o maglagay muna ng PIN sa key.",
   "err.pin-locked": "Nag-lock ang security key pagkatapos ng napakaraming maling PIN. Buksan ang kaha sa ibang paraan.",
   "err.no-key": "Walang nakasaksak na security key.",
   "err.no-touch": "Hindi nahawakan sa oras ang security key. Subukan ulit.",
