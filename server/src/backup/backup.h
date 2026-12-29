@@ -88,6 +88,24 @@ int   backup_restore_list_at(const BkAt *at, const char *id, const char *const *
 int   backup_delete_at(const BkAt *at, const char *id, char *err, size_t n);
 /* all: each locked one whose disk is there is tried with it; the status of each says whether it opened */
 int   backup_unlock_at(const BkAt *at, const char *pass, int create, char *err, size_t n);
+/* ---- Encrypted backups that open with a password, a security key, both or a recovery key (docs/BACKUP-KEYS.md; bkopen.h) ----
+ * The status has the sets ("keySets"), and each destination which one it has ("keys"). What is typed comes from secret fields and is copied to
+ * locked memory at once. Only the person at this computer asks these (js_backup.c). */
+typedef struct {
+    const char *what;                                     /* make, open, change, join */
+    const char *change, *mode, *proof, *set, *key_name;   /* as bkopen.h BkoAsk */
+    const char *job, *dest;                               /* whose disk: open and join */
+    const char *path, *folder;                            /* or a folder that backup_keys_look found */
+    int way, with_key;
+    const char *password, *pin, *proof_password, *proof_pin, *proof_recovery;
+} BackupKeysAsk;
+int   backup_keys_ask(const BackupKeysAsk *q, char *err, size_t n);     /* its number, or -1 */
+int   backup_keys_look(const char *const *paths, int n, char *err, size_t en);  /* the backups on those disks: the answer is the status "look" */
+int   backup_keys_noted(int id);
+void  backup_keys_cancel(int id);
+char *backup_keys_op(void);                               /* it may have a new recovery key: whoever frees it wipes it, and it goes nowhere else */
+void  backup_away(void);                                  /* the screen locks, the user is switched or the computer sleeps: what opens them is wiped */
+
 int   backup_snapshot_path_at(const BkAt *at, const char *id, char *out, size_t n, char *err, size_t en);    /* -1 with err empty: no such backup */
 
 #endif

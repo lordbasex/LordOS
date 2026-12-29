@@ -141,6 +141,7 @@ export function destView(c, d, st, now) {
     const days = d.seen > 0 ? Math.floor((now - d.seen) / 86400) : 0;
     return v('away', d.late ? 'warn' : 'off', { days: days >= 1 ? days : null });
   }
+  if (c?.restoreOnly) return v('only', 'off');
   if (needsSetup(c, d)) return v('setup', 'warn', { setup: true });
   if (d.state === 'locked' || d.locked) return v('locked', 'warn');
   if (d.state === 'failed') return FULL.includes(d.last?.error) ? v('full', 'bad') : v('failed', 'bad');
@@ -152,10 +153,10 @@ export function destView(c, d, st, now) {
 
 // It has to be encrypted, and there is no passphrase there yet. (lord-server answers backup.notEncrypted to a passphrase
 // that has nothing to open.)
-export const needsSetup = (c, d) => !!(c && c.encrypt && !c.keys && d && (!d.encrypted || d.unlock?.error === 'backup.notEncrypted'));
+export const needsSetup = (c, d) => !!(c && !c.restoreOnly && c.encrypt && !c.keys && d && (!d.encrypted || d.unlock?.error === 'backup.notEncrypted'));
 
 // …and there are backups without one there, so none can be set: nothing is copied nor restored until the person says which
-export const asksPlain = (c, d) => !!(c && c.encrypt && !c.keys && d && !d.encrypted && !d.unreadable && d.count > 0);
+export const asksPlain = (c, d) => !!(c && !c.restoreOnly && c.encrypt && !c.keys && d && !d.encrypted && !d.unreadable && d.count > 0);
 
 // ---- the backups on a disk that no job here makes (16.3) ----
 export const foundAt = (st, dest) => (Array.isArray(st?.found) ? st.found : []).filter((f) => f.dest === dest);
@@ -166,16 +167,20 @@ export const foundFirst = (c, d, st, now) => !!d && !d.checking && !c?.pending &
 // "old-laptop-ana~9b1d22f7" → "old-laptop-ana": the computer and the person they are of
 export const folderOwner = (folder) => String(folder || '').split('~')[0];
 
+// Backups that a disk brought, to restore them (rescue.jsx): lord-server never writes among them nor deletes one, whoever asks. A job of only those copies nothing
+export const onlyRestores = (job) => !!job?.dests?.length && job.dests.every((c) => c.restoreOnly);
+
 // What is said once for the whole window: { jobs, dests, running, waiting, paused (by the person), next, silent }
 export function summary(cfg, st) {
-  const jobs = cfg?.jobs || [];
-  const all = jobs.flatMap((j) => (j.dests || []).map((c) => ({ job: j.id, c, d: statusOf(st, j.id, c.id) })));
+  const jobs = (cfg?.jobs || []).filter((j) => !onlyRestores(j));
+  const only = (cfg?.jobs || []).filter(onlyRestores).flatMap((j) => j.dests.map((c) => statusOf(st, j.id, c.id))).filter(Boolean);
+  const all = jobs.flatMap((j) => (j.dests || []).filter((c) => !c.restoreOnly).map((c) => ({ job: j.id, c, d: statusOf(st, j.id, c.id) })));
   const known = all.filter((x) => x.d);
   const is = (...s) => known.filter((x) => s.includes(x.d.state));
   const next = known.map((x) => x.d.next).filter((n) => n > 0);
   const hang = (Array.isArray(st?.now) ? st.now : []).find((n) => n.silent) || null;
   return {
-    jobs: jobs.length, dests: all.length, running: is('running').length, waiting: is('waiting').length, restoring: is('restoring').length,
+    jobs: jobs.length, dests: all.length, running: is('running').length, waiting: is('waiting').length, restoring: is('restoring').length + only.filter((d) => d.state === 'restoring').length,
     paused: is('paused').filter((x) => x.d.why !== 'battery').length, battery: is('paused').filter((x) => x.d.why === 'battery').length,
     trouble: known.filter((x) => ['failed', 'refused'].includes(x.d.state) || x.d.unreadable).length,
     next: next.length ? Math.min(...next) : 0, silent: hang,
@@ -185,7 +190,7 @@ export function summary(cfg, st) {
 // The warning of a job about where it is kept: 'none' (no destination), 'same' (all of them on the disk of the source), 'one'
 // (a single one), or null. What the disk said, never a guess.
 export function jobRisk(job, st) {
-  const dests = job?.dests || [];
+  const dests = (job?.dests || []).filter((c) => !c.restoreOnly);       // (what is only restored from keeps nothing of this computer)
   if (!dests.length) return 'none';
   if (dests.every((c) => statusOf(st, job.id, c.id)?.sameDisk)) return 'same';
   return dests.length === 1 ? 'one' : null;

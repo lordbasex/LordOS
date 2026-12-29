@@ -201,7 +201,7 @@ assert.equal(baseName(''), '');
 
 // ---- final for an agent (Hands): what saves, copies, pauses, stops, removes, locks or restores; the rest says that it isn't ----
 {
-  const src = Object.fromEntries(['index', 'jobs', 'jobsheet', 'destsheet', 'protect', 'foundsheet', 'restore', 'settings'].map((f) => [f, readFileSync(new URL(`../../apps/backup/${f}.jsx`, import.meta.url), 'utf8')]));
+  const src = Object.fromEntries(['index', 'jobs', 'jobsheet', 'destsheet', 'protect', 'foundsheet', 'restore', 'settings', 'keys', 'rescue'].map((f) => [f, readFileSync(new URL(`../../apps/backup/${f}.jsx`, import.meta.url), 'utf8')]));
   const buttons = Object.entries(src).flatMap(([f, s]) => [...s.matchAll(/<(?:Button|BigButton|Toggle) [^\n]*?(?=\/>)/g)].map((m) => [f, m[0]]));
   assert.ok(buttons.length > 35, String(buttons.length));
   const ACTS = /backup\.(?:runNow|pause|cancel|lock|unlock|configure|remove|restore)\(|onClick=\{(?:unlock|turnOn)\}|restore\(target\)/;
@@ -209,7 +209,10 @@ assert.equal(baseName(''), '');
     assert.match(b, / final(?:[ =]|$)/, `${f}: ${b}`);
     if (ACTS.test(b)) assert.doesNotMatch(b, / final=\{false\}/, `${f}: ${b}`);
   }
-  assert.match(src.destsheet, /<BigButton key="s" primary final label/);
+  // it isn't the final one only when what comes next is the sheet that asks for the keys, which is never an agent's (keys.jsx)
+  assert.match(src.destsheet, /<BigButton key="s" primary final=\{!secret \|\| !!mine \|\| !keyed\} label/);
+  assert.match(src.keys, /<DenyView handsDeny="never"/);
+  assert.match(src.rescue, /<BigButton key="s" primary final=\{!chosen\?\.keys\} label/);
   assert.match(src.jobsheet, /<BigButton key="s" primary final label/);
   assert.match(src.foundsheet, /<BigButton key="s" primary final label/);
   // the passphrase is the person's: not in a lent window either

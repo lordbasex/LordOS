@@ -511,6 +511,9 @@ int hands_native_guard(const char *name) {
          * thing cancel says, that a new recovery key is written down, isn't an agent's to say: ui/js_safe.c leaves the key where it is then, and refuses these again */
         "safe.info", "safe.create", "safe.open", "safe.close", "safe.addWay", "safe.removeWay", "safe.newRecovery", "safe.setClosing", "safe.shrink", "safe.rescue", "safe.cancelRescue", "safe.dropRescued", "safe.keepRescued",
         "safe.ask",
+        /* (2026-12-29) encrypted backups: opening them, how they open, their recovery key and joining another computer's are the person's alone (AGENTS.md U4).
+         * What only closes or stops, and what tells how a question goes, isn't refused */
+        "backup.keysAsk", "backup.keysNoted", "backup.keysLook",
     };
     if (!name) return HANDS_G_NONE;
     if (!strcmp(name, "clipboard.get")) return HANDS_G_CLIP;

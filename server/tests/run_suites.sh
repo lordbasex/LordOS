@@ -438,6 +438,7 @@ EOF
     if have node; then run "editor-wrap-test (apps/editor/wrapmodel.js, View → Wrap Long Lines, #264)" node tests/editor_wrap_test.mjs; fi
     if have node; then run "backup-model-test (apps/backup/model.js exclusions, FilePicker cloud={false}, #200)" node tests/backup_model_test.mjs; fi
     if have node; then run "backup-status-model-test (sdk/backupstatusmodel.js: the bar item idle, running, error; its menu)" node tests/backup_status_model_test.mjs; fi
+    if have node; then run "backup-keys-model-test (apps/backup/keysmodel.js: how encrypted backups open; what is only restored from)" node tests/backup_keys_model_test.mjs; fi
     if have node; then run "backup-fixture-test (tests/fixtures/backup-status-jobs.json: every state of the jobs, docs/BACKUP-JOBS.md 16.5)" node tests/backup_fixture_test.mjs; fi
     if have node; then run "mem-figure-test (sdk/memfigure.js)" node tests/mem_figure_test.mjs; fi
     if have node; then run "openwith-model-test (sdk/openwithmodel.js, Files' Open with providers)" node tests/openwith_model_test.mjs; fi
@@ -2432,6 +2433,12 @@ timeout -k 5 400 build/bkopen-test >"$T/out" 2>&1
 case $? in
     0) ok "bkopen-test" ;;
     *) bad "bkopen-test"; tail -20 "$T/out" ;;
+esac
+# from Backups' settings to the files that come back, on a new computer too; what is only restored from stays the same, byte for byte
+timeout -k 5 600 build/backup-keys-test >"$T/out" 2>&1
+case $? in
+    0) ok "backup-keys-test" ;;
+    *) bad "backup-keys-test"; grep -v '^backup: ' "$T/out" | tail -20 ;;
 esac
 # a safe's requests against the real lord-vault, with the software security key (the pretend root and kernel: build/safe-admin-test
 # and build/safe-srv-test, in their own rules; the real ones: tests/safe_e2e.sh, in a virtual machine)

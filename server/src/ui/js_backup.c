@@ -23,12 +23,21 @@
  * cancel(at), list(at), ls(id, rel, at), path(id, at), remove(id, at), unlock(pass, create, at),
  * unlockSecret(h, repeat, create, at), lock(at); in restore, the options job and dest. config({ jobs: true }) and configure of
  * an object with a list of jobs are the settings of them all (config: null while they aren't known).
+ *
+ * How encrypted backups open (docs/BACKUP-KEYS.md, backup.h BackupKeysAsk). What is typed is a secret field's handle, never a text, and is wiped and closed
+ * whatever happens; an AI agent's input can't ask any of these (docs/HANDS.md), nor can a remote viewer type into one:
+ *   keysAsk({ what, change, mode, proof, set, job, dest | path, folder, way, withKey, keyName },
+ *           { password, repeat, pin, proofPassword, proofPin, proofRecovery })            its number; how it goes: keysOp() at each status
+ *   keysOp()                         { id, st, left, code, recovery, set } | null: a new recovery key is told only here, until keysNoted
+ *   keysNoted(id) / keysCancel(id) / keysLock()
+ *   keysLook([path, …])              the backups on those disks: status().look
  * Errors are thrown as exceptions carrying the reason. */
 #include "js_backup.h"
 #include "js_err.h"
 #include "../backup/backup.h"
 #include "../secret/secfield.h"
 #include "../hw/pkfield.h"
+#include "../hands/hands.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -305,6 +314,128 @@ static JSValue f_lock(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     return r ? fail(c, err) : JS_TRUE;
 }
 
+/* ---- how encrypted backups open ---- */
+
+/* the person's own call? An agent's is refused at every level */
+static int agents(void) { return hands_delivering() || hands_agent_owns_input(); }
+static JSValue refused(JSContext *c) { return js_throw_code(c, "hands.refused", NULL); }
+
+enum { F_PASSWORD, F_REPEAT, F_PIN, F_PROOF_PASSWORD, F_PROOF_PIN, F_PROOF_RECOVERY, NFIELDS };
+static const char *const FIELD[NFIELDS] = { "password", "repeat", "pin", "proofPassword", "proofPin", "proofRecovery" };
+typedef struct { BackupKeysAsk q; int which[NFIELDS], n, id; char *err; size_t errn; } KeysTake;
+
+static void keys_use(const char *const *text, const size_t *bytes, void *ctx) {
+    KeysTake *k = ctx;
+    struct { char s[NFIELDS][PKF_MAX + 1]; } v;
+    const char **to[NFIELDS] = { &k->q.password, NULL, &k->q.pin, &k->q.proof_password, &k->q.proof_pin, &k->q.proof_recovery };
+    int rep = -1, pw = -1, bad = 0;
+    for (int i = 0; i < k->n; i++) {
+        int f = k->which[i];
+        if (bytes[i] > PKF_MAX || memchr(text[i], 0, bytes[i])) { bad = 1; continue; }
+        if (f == F_REPEAT) { rep = i; continue; }       /* compared, never handed on */
+        if (f == F_PASSWORD) pw = i;
+        memcpy(v.s[f], text[i], bytes[i]);
+        v.s[f][bytes[i]] = 0;
+        if (bytes[i]) *to[f] = v.s[f];
+    }
+    /* a new password is typed twice: the page looked at both, and this is what decides */
+    if (!bad && pw >= 0 && (rep < 0 || bytes[rep] != bytes[pw] || memcmp(text[rep], text[pw], bytes[pw]))) snprintf(k->err, k->errn, "backup.keys.mismatch");
+    else if (!bad) k->id = backup_keys_ask(&k->q, k->err, k->errn);
+    for (int i = 0; i < NFIELDS; i++) if (to[i]) *to[i] = NULL;
+    explicit_bzero(&v, sizeof v);
+}
+
+static JSValue f_keys_ask(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    char err[256] = "";
+    KeysTake k = { .id = -1, .err = err, .errn = sizeof err };
+    int32_t h[NFIELDS];
+    int bad = 0;
+    /* the fields first: whatever else is wrong, they end wiped and closed */
+    JSValueConst f = arg(argc, argv, 1), o = arg(argc, argv, 0);
+    for (int i = 0; i < NFIELDS && JS_IsObject(f); i++) {
+        JSValue v = JS_GetPropertyStr(c, f, FIELD[i]);
+        int32_t x = 0;
+        if (JS_IsNumber(v) && !JS_ToInt32(c, &x, v) && x > 0) { h[k.n] = x; k.which[k.n++] = i; }
+        else if (!JS_IsUndefined(v)) bad = 1;           /* a text is never a password here */
+        JS_FreeValue(c, v);
+    }
+    static const char *const names[] = { "what", "change", "mode", "proof", "set", "job", "dest", "path", "folder", "keyName" };
+    const char **to[] = { &k.q.what, &k.q.change, &k.q.mode, &k.q.proof, &k.q.set, &k.q.job, &k.q.dest, &k.q.path, &k.q.folder, &k.q.key_name };
+    enum { N = sizeof names / sizeof *names };
+    for (int i = 0; i < N && JS_IsObject(o); i++) {
+        JSValue v = JS_GetPropertyStr(c, o, names[i]);
+        size_t len = 0;
+        if (JS_IsString(v)) *to[i] = JS_ToCStringLen(c, &len, v);
+        if (*to[i] ? strlen(*to[i]) != len : !JS_IsUndefined(v) && !JS_IsNull(v)) bad = 1;
+        JS_FreeValue(c, v);
+    }
+    if (JS_IsObject(o)) {
+        JSValue v = JS_GetPropertyStr(c, o, "way");
+        int32_t way = -1;
+        if (!JS_IsUndefined(v) && !JS_IsNull(v) && (!JS_IsNumber(v) || JS_ToInt32(c, &way, v) || way < 0)) bad = 1;
+        if (way < 0 && k.q.change && !strcmp(k.q.change, "remove")) bad = 1;
+        k.q.way = way < 0 ? 0 : way;
+        JS_FreeValue(c, v);
+        v = JS_GetPropertyStr(c, o, "withKey");
+        k.q.with_key = JS_ToBool(c, v) > 0;
+        JS_FreeValue(c, v);
+    } else bad = 1;
+    int agent = agents();
+    if (bad || agent) for (int i = 0; i < k.n; i++) secfield_close(h[i]);
+    else if (!k.n) k.id = backup_keys_ask(&k.q, err, sizeof err);
+    else if (secfield_take_all(h, k.n, keys_use, &k)) snprintf(err, sizeof err, "backup.keys.wrong");     /* lord-server had wiped one (its five minutes, the lock) */
+    for (int i = 0; i < N; i++) if (*to[i]) JS_FreeCString(c, *to[i]);
+    if (agent) return refused(c);
+    if (bad) return js_throw_code(c, "sys.badArgument", NULL);
+    return k.id < 0 ? fail(c, err) : JS_NewInt32(c, k.id);
+}
+static JSValue f_keys_op(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    char *j = backup_keys_op();
+    size_t n = j ? strlen(j) : 0;
+    JSValue v = j ? JS_ParseJSON(c, j, n, "<backup.keys>") : JS_NULL;
+    if (j) explicit_bzero(j, n);
+    free(j);
+    return v;
+}
+static JSValue f_keys_noted(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t id = 0;
+    if (agents()) return refused(c);            /* that a recovery key is written down is the person's to say */
+    if (argc > 0) JS_ToInt32(c, &id, argv[0]);
+    return JS_NewBool(c, id > 0 && !backup_keys_noted(id));
+}
+static JSValue f_keys_cancel(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t id = 0;
+    if (argc > 0) JS_ToInt32(c, &id, argv[0]);
+    if (id > 0) backup_keys_cancel(id);
+    return JS_UNDEFINED;
+}
+static JSValue f_keys_lock(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)c; (void)t; (void)argc; (void)argv; backup_away(); return JS_UNDEFINED; }
+static JSValue f_keys_look(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    enum { MOST = 16 };
+    const char *v[MOST] = { 0 };
+    char err[256] = "";
+    uint32_t len = 0;
+    int n = 0, bad = argc < 1 || !JS_IsArray(c, argv[0]);
+    if (agents()) return refused(c);
+    if (!bad) { JSValue l = JS_GetPropertyStr(c, argv[0], "length"); if (JS_ToUint32(c, &len, l)) len = 0; JS_FreeValue(c, l); }
+    for (uint32_t i = 0; i < len && i < MOST && !bad; i++) {
+        JSValue p = JS_GetPropertyUint32(c, argv[0], i);
+        size_t k = 0;
+        if (JS_IsString(p)) v[n] = JS_ToCStringLen(c, &k, p);
+        if (!v[n]) bad = 1; else bad = strlen(v[n++]) != k;
+        JS_FreeValue(c, p);
+    }
+    int r = bad ? -1 : backup_keys_look(v, n, err, sizeof err);
+    for (int i = 0; i < n; i++) JS_FreeCString(c, v[i]);
+    if (bad) return js_throw_code(c, "sys.badArgument", NULL);
+    return r ? fail(c, err) : JS_TRUE;
+}
+
 static const JSCFunctionListEntry fns[] = {
     JS_CFUNC_DEF("status", 0, f_status),
     JS_CFUNC_DEF("config", 0, f_config),
@@ -320,6 +451,12 @@ static const JSCFunctionListEntry fns[] = {
     JS_CFUNC_DEF("unlock", 2, f_unlock),
     JS_CFUNC_DEF("unlockSecret", 3, f_unlock_secret),
     JS_CFUNC_DEF("lock", 0, f_lock),
+    JS_CFUNC_DEF("keysAsk", 2, f_keys_ask),
+    JS_CFUNC_DEF("keysOp", 0, f_keys_op),
+    JS_CFUNC_DEF("keysNoted", 1, f_keys_noted),
+    JS_CFUNC_DEF("keysCancel", 1, f_keys_cancel),
+    JS_CFUNC_DEF("keysLock", 0, f_keys_lock),
+    JS_CFUNC_DEF("keysLook", 1, f_keys_look),
 };
 
 void js_backup_register(JSContext *c, JSValue lord) {

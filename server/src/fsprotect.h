@@ -34,6 +34,7 @@ static const char *const fsprotect_paths[] = { "/.local/share/applications", "/.
                                            "/.config/lordos/safes.json.tmp", /* and the file it is written to first */
                                            "/.config/lordos/backup.json",   /* Backups: decides where the data goes */
                                            "/.config/lordos/backup.json.new", /* and the file it is written to first */
+                                           "/.local/share/lordos/backup",   /* (0.8.10.6) encrypted backups: this computer's signing keys and its copies of the key sets (backup/bkopen.h) */
                                            "/.config/lordos/backup-jobs.json",     /* (0.8.10.6) Backups' jobs: what is copied and where it goes, only lord-server (backup/jobs.h) */
                                            "/.config/lordos/backup-jobs.json.new", /* and the file it is written to first */
                                            "/.config/lordos/backup-jobs.json.bad", /* one that couldn't be read, kept */

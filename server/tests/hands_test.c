@@ -2043,10 +2043,13 @@ static void native_guard(void) {
                               "android.store.install", "android.store.remove", "android.store.setRepo",
                               /* (2026-12-23) safes */
                               "safe.info", "safe.create", "safe.open", "safe.close", "safe.addWay", "safe.removeWay", "safe.newRecovery", "safe.shrink",
-                              "safe.setClosing", "safe.ask" };
+                              "safe.setClosing", "safe.ask",
+                              /* (2026-12-29) how encrypted backups open, and opening them */
+                              "backup.keysAsk", "backup.keysNoted", "backup.keysLook" };
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) CHECK(hands_native_guard(refused[i]) == HANDS_G_REFUSE, "lord.%s refused to an agent", refused[i]);
     CHECK(hands_native_guard("clipboard.get") == HANDS_G_CLIP, "lord.clipboard.get: empty while a secret");
     const char *free_[] = { "android.store.catalog", "android.store.refresh", "android.store.take", "android.store.installx", "fs.list", "term.write", "fw.status", "fw.rules", "perms.get", "vaultx.y", "vault.poll", "vault.available", "admin.available", "hands.status", "themes.list", "term.fillx",
+                            "backup.status", "backup.keysOp", "backup.keysCancel", "backup.keysLock",
                             "media.saveImage", "media.copyImage", "media.crop", "media.screenshotx",
                             "mail.config", "mail.request", "mail.saveConfigx", "cloud.status", "cloud.list", "cloud.links", "cloud.unlink",
                             "cloud.cancelSignIn", "cloud.rename", "cloud.pause", "cloud.keep", "cloud.free", "cloud.setOptions",
