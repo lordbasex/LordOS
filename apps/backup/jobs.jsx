@@ -106,11 +106,11 @@ function DestCard({ job, c, st, vols, home, onSheet, onAsk, act }) {
       bad.exposed ? tr('backup.check.what') : ''].filter(Boolean).join('\n'), bad.exposed ? tr('backup.check.title') : errText('backup.verifyFailed'));
   }
   if (d?.later && d.why !== 'backup.keysLost') add('warn', tr('backup.keys.later.body'), tr('backup.keys.later.title'), openIt({ what: 'open', later: true, set: set?.id }));
-  for (const n of keyed ? K.folderNotes(d) : []) {
+  for (const n of keyed ? K.folderNotes(d, K.isOpen(set)) : []) {
     const day = n.id ? when(idTime(n.id)) : '';
     const askDelete = () => onAsk({ title: tr('backup.deleteTitle'), ok: tr('backup.delete'), detail: tr('backup.deleteBody', { when: day }), run: () => backup.remove(n.id, at) });
     add('warn', [n.first ? tr(`backup.keys.${n.first}`) : '', tr(`backup.keys.${n.body || `${n.key}.body`}`, { count: formatNumber(n.count || 0, 0) })].filter(Boolean).join('\n'), tr(`backup.keys.${n.key}.title`, { when: n.id ? whenFull(idTime(n.id)) : '' }), n.deletes && !c.restoreOnly
-      ? <Button small final={false} label={tr('backup.delete')} onClick={askDelete} /> : null);
+      ? <Button small final={false} label={tr('backup.delete')} onClick={askDelete} /> : n.opens ? openIt({ what: 'open', set: set?.id }) : null);
   }
   return (
     <View style={{ flex: 1, borderRadius: th.groupRadius, padding: 16, gap: 8, backgroundColor: th.mode === 'dark' ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.028)', border: `1px solid ${th.separator}` }}>

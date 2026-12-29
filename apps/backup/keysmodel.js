@@ -18,12 +18,12 @@ export const setOf = (st, c, d) => setById(st, c?.keys || d?.keys) || (c?.keys |
 // "refused" for what opening them mends: 'join' when this computer lost its copy, 'open' when another one changed them and left it out. '': nothing of that
 export const mends = (d) => (d?.why === 'backup.keysLeftOut' ? 'open' : d?.why === 'backup.keysLost' && d.later ? 'join' : '');
 // What a destination's folder has that the person has to know, first what stops something → [{ key, first?, count?, id?, more? }]: key is a text of backup.keys.<key>, and first the one that goes before it
-export function folderNotes(d) {
+export function folderNotes(d, open = true) {
   const r = [], bad = Array.isArray(d?.damaged) ? d.damaged : [];
   // Delete only beside one that is broken for everybody, or whose good part is restored here. Any other may still be somebody's, or be read again tomorrow
   const goes = bad.filter((x) => x.left === 'some' || x.left === 'none'), stays = bad.filter((x) => !goes.includes(x));
   if (goes.length) r.push({ key: 'damaged', id: goes[0].id, first: `damaged.${goes[0].left}`, body: 'damaged.body', more: goes.length - 1, deletes: true });
-  if (stays.length) r.push({ key: 'damaged', id: stays[0].id, first: stays[0].left === 'elsewhere' ? 'damaged.elsewhere' : 'damaged.unknown', body: 'damaged.stays', more: stays.length - 1 });
+  if (stays.length) r.push({ key: 'damaged', id: stays[0].id, first: stays[0].left === 'elsewhere' ? 'damaged.elsewhere' : 'damaged.unknown', body: 'damaged.stays', more: stays.length - 1, ...(stays[0].left !== 'elsewhere' && !open ? { opens: true } : {}) });   // opened, it can be told
   if (d?.unread > 0) r.push({ key: 'unread', count: d.unread });    // the disk fails, or there is no permission: nobody says whose they are, nor that they are lost
   if (d?.newer > 0) r.push({ key: 'newer' });                       // made by a newer LordOS: good, and nobody is told to delete them
   if (d?.older) r.push({ key: 'older' });

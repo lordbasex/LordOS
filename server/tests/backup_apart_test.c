@@ -275,17 +275,37 @@ static void somebodys_cut(void) {
         fclose(fopen(note, "w"));
         backs_up();
         looked();
-        const JVal *l = json_get(dest_st(own), "damaged");
-        const char *left = l && l->kid ? json_str(l->kid, "left") : "", *who = l && l->kid ? json_str(l->kid, "id") : "";
-        CHECK(!strcmp(who, id) && (!strcmp(left, "some") || !strcmp(left, "elsewhere")), "%c, of %c's with its end cut: '%s' '%s'", me, names[i], who, left);
-        printf("    %c, of %c's with its end cut: %s\n", me, names[i], left);
-        if (!strcmp(left, "elsewhere")) {
+        /* shut, and then open: only one that opens here is said to be restored here, and can be deleted */
+        for (int open = 0; open < 2; open++) {
+            if (open) {
+                char *sid = load("set");
+                const char *a = opens_with_any((BackupKeysAsk){ .what = "open", .set = sid, .job = job_id("Own"), .dest = own });
+                CHECK(!strcmp(a, "done"), "%c opens its own: %s", me, a);
+                free(sid);
+                looked();
+            }
+            const JVal *l = json_get(dest_st(own), "damaged");
+            char left[20], who[BK_ID_LEN];
+            snprintf(left, sizeof left, "%s", l && l->kid ? json_str(l->kid, "left") : "");
+            snprintf(who, sizeof who, "%s", l && l->kid ? json_str(l->kid, "id") : "");
+            const char *no = restore_one("Own", own, id);
+            int whole = !no[0];
+            CHECK(!strcmp(who, id) && (!strcmp(left, "elsewhere") || !strcmp(left, open ? "some" : "unknown")), "%c, open %d, of %c's with its end cut: '%s' '%s'", me, open, names[i], who, left);
+            CHECK(whole == !strcmp(left, "some"), "%c, open %d: what is said of %c's is what happens: '%s', '%s'", me, open, names[i], left, no);
+            printf("    %c, open %d, of %c's with its end cut: %s\n", me, open, names[i], left);
+            if (whole) continue;
             char e[256] = "";
             BkAt at = at_of("Own", own);
-            CHECK(backup_delete_at(&at, id, e, sizeof e) && strstr(e, "deleteNotKnown"), "%c doesn't delete it: %s", me, e);
+            CHECK(backup_delete_at(&at, id, e, sizeof e) && strstr(e, !strcmp(left, "unknown") ? "openFirst" : "deleteNotKnown"), "%c doesn't delete it: %s", me, e);
+            pthread_mutex_lock(&mu);            /* nor when it is asked of the disk */
+            snprintf(((Dest *)dest_of(NULL, own))->del, BK_ID_LEN, "%s", id);
+            wake();
+            pthread_mutex_unlock(&mu);
             quiet_(20);
             CHECK(!access(f, F_OK), "it is there");
         }
+        free(sh("find '%s' -name '* (r)*' -delete", H));
+        backup_away();
         free(sh("cp -p '%s/kept.use' '%s'", T, f));
         looked();
         CHECK(!json_get(dest_st(own), "damaged")->kid, "%c: whole again, it isn't told", me);

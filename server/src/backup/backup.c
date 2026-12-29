@@ -921,7 +921,7 @@ static char (*list_of(const char *machine, int *n))[BK_ID_LEN] {
 static char (*list_sealed(const Dest *d, int fd, int *n, int *others, int *ndam, char (*dam)[BK_ID_LEN], uint8_t *left, int *newer, int *unread))[BK_ID_LEN] {
     char (*ids)[BK_ID_LEN] = malloc(BK_MAX_SNAPS * sizeof *ids);
     BkoUse *u = bko_use(d->keys, d->folder, NULL, BKO_TO_LIST);
-    if (!u) u = bko_use(d->keys, d->folder, NULL, BKO_OPENED);
+    if (!u) u = bko_use(d->keys, d->folder, NULL, BKO_TO_LOOK);
     BstOne *all = u ? malloc(BK_MAX_SNAPS * sizeof *all) : NULL;
     *others = 0;
     *n = !ids || (u && !all) ? -1 : u ? bst_list(fd, &u->k, all, BK_MAX_SNAPS, others) : bst_names(fd, ids, BK_MAX_SNAPS);
@@ -930,7 +930,10 @@ static char (*list_sealed(const Dest *d, int fd, int *n, int *others, int *ndam,
         const BkSealed any = { .state = d->kstate };
         int in_others;
         *ndam = bst_damaged(fd, &any, dam, DAMAGED_SHOWN, newer, unread, &in_others);
-        for (int i = 0; i < *ndam; i++) left[i] = (uint8_t)bst_left(fd, u ? &u->k : NULL, dam[i]);
+        /* (open, it is tried; shut, nobody says that it can be restored here) */
+        BkoUse *o = *ndam ? bko_use(d->keys, d->folder, NULL, BKO_TO_LOOK) : NULL;
+        for (int i = 0; i < *ndam; i++) left[i] = (uint8_t)bst_left(fd, o ? &o->k : u ? &u->k : NULL, dam[i]);
+        bko_done(o);
         if (u) *others -= in_others < *others ? in_others : *others;
     }
     free(all);
@@ -2274,7 +2277,8 @@ static void do_delete(Dest *d) {
     emit();
     pthread_mutex_unlock(&mu);
     char at[BK_AT];
-    BkoUse *use = keyed(d) && !no ? bko_use(d->keys, d->folder, d->kstate, BKO_TO_LIST) : NULL;
+    BkoUse *use = keyed(d) && !no ? bko_use(d->keys, d->folder, d->kstate, BKO_TO_LIST) : NULL, *open = use ? bko_use(d->keys, d->folder, d->kstate, BKO_OPENED) : NULL;
+    if (open) { bko_done(use); use = open; }     /* (what isn't whole may have to be opened to know what it is) */
     int fd = use ? bk_open(d->machine, 0, at) : -1;
     gate_with(d, delete_stop, d);
     if (fd >= 0 && !bk_lock(fd) && !bst_delete(fd, &use->k, id)) bst_sweep(fd, &use->k);
@@ -2603,6 +2607,8 @@ static void add_ways(Text *t, const BkjFound *f) {
     add(t, "]}");
 }
 
+/* what is left of its damaged backup i, as far as it can be said now: that it opens here is only so while they are open */
+static int left_of(const Dest *d, int i) { int l = d->disk.left[i]; return l == BST_SOME && !bko_is_open(d->keys) ? BST_UNKNOWN : l; }
 static const char *const what_left[] = { [BST_NONE] = "none", [BST_SOME] = "some", [BST_ELSEWHERE] = "elsewhere", [BST_UNKNOWN] = "unknown" };
 static void add_dest(Text *t, const Dest *d, time_t now, int names) {
     const char *why, *st = shown(d, now, &why);
@@ -2618,7 +2624,7 @@ static void add_dest(Text *t, const Dest *d, time_t now, int names) {
     if (keyed(d)) {
         const BkjFound *l = &d->disk.later;
         add(t, ",\"keys\":\"%s\",\"used\":%.0f,\"others\":%d,\"newer\":%d,\"unread\":%d,\"replaced\":%s,\"older\":%s,\"damaged\":[", d->keys, here ? d->disk.used : -1, here ? d->disk.nothers : 0, here ? d->disk.newer : 0, here ? d->disk.unread : 0, tf(here && d->disk.replaced), tf(here && d->disk.older));
-        for (int i = 0; here && i < d->disk.ndamaged; i++) add(t, "%s{\"id\":\"%s\",\"left\":\"%s\"}", i ? "," : "", d->disk.damaged[i], what_left[d->disk.left[i]]);
+        for (int i = 0; here && i < d->disk.ndamaged; i++) add(t, "%s{\"id\":\"%s\",\"left\":\"%s\"}", i ? "," : "", d->disk.damaged[i], what_left[left_of(d, i)]);
         add(t, "],\"later\":");
         if (!here || !l->set[0]) add(t, "null");
         else add_ways(t, l);
@@ -3546,9 +3552,12 @@ int backup_delete(const char *id, char *err, size_t n) { return backup_delete_at
  * one that is broken for everybody: not one of a newer LordOS, nor another computer's, nor one that can't be read now. (bst_delete looks at it again) */
 static const char *not_deleted(const Dest *d, const char *id) {
     if (!keyed(d) || d->disk.known < 2 || !d->disk.avail) return NULL;
+    /* (first those: one with its head right is in the list too) */
+    for (int i = 0; i < d->disk.ndamaged; i++) if (!strcmp(d->disk.damaged[i], id)) {
+        int left = left_of(d, i);
+        return left == BST_NONE || left == BST_SOME ? NULL : left == BST_UNKNOWN && !bko_is_open(d->keys) ? "backup.openFirst" : "backup.deleteNotKnown";
+    }
     for (int i = 0; i < d->disk.n; i++) if (!strcmp(d->disk.ids[i], id)) return NULL;
-    for (int i = 0; i < d->disk.ndamaged; i++)
-        if (!strcmp(d->disk.damaged[i], id)) return d->disk.left[i] == BST_NONE || d->disk.left[i] == BST_SOME ? NULL : "backup.deleteNotKnown";
     return d->disk.newer || d->disk.nothers || d->disk.unread ? "backup.deleteNotKnown" : "backup.noSuchBackup";
 }
 int backup_delete_at(const BkAt *at, const char *id, char *err, size_t n) {

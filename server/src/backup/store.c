@@ -1394,7 +1394,10 @@ int bst_delete(int mfd, const BkSealed *k, const char *id) {
     /* one of the set's, or one that isn't whole. Not another's, nor one that can't be told: of a newer LordOS, or not to be read now */
     int in = bk_id_valid(id) ? sub(mfd, "backups", 0) : -1;
     Use *u = malloc(sizeof *u);
-    int may = u && in >= 0 && !use_peek(in, id, k, u) && u->trusted;
+    size_t n;
+    char *b = u && in >= 0 ? use_file(in, id, k, u, &n) : NULL;
+    int may = b && u->trusted;          /* (one that isn't whole has to be shown to be lost, or to open here, whoever signed its head) */
+    free(b);
     free(u);
     if (in >= 0) close(in);
     if (!may && (may = bst_left(mfd, k, id)) != BST_NONE && may != BST_SOME) { errno = EPERM; return -1; }
@@ -1535,11 +1538,13 @@ int bst_left(int mfd, const BkSealed *k, const char *id) {
     else {
         sha256(b, n, h);
         /* (a head that nobody signed as it is, or a list that isn't the signed one: no computer opens that) */
-        r = n != u->list_size || memcmp(h, u->list_sha, 32) || !word ? BST_NONE : ours ? BST_SOME : k && word > 0 ? BST_ELSEWHERE : BST_UNKNOWN;
-        if (r == BST_SOME && k->nkeys) {                /* one of the set may have made it with keys that this one hasn't: 5, "both took something off" */
+        r = n != u->list_size || memcmp(h, u->list_sha, 32) || !word ? BST_NONE : !ours && k && word > 0 ? BST_ELSEWHERE : BST_UNKNOWN;
+        /* one of the set may have made it with keys that this one hasn't (5, "both took something off"), this one itself too, before it lost its copy: only opening it shows it */
+        if (r == BST_UNKNOWN && ours && k->nkeys) {
             Mem m = { b, n };
             Buf t = { 0 };
-            if (age_open(k->keys, k->nkeys, mem_from, &m, mem_to, &t) == AGE_ENOKEY) r = BST_ELSEWHERE;
+            int no = age_open(k->keys, k->nkeys, mem_from, &m, mem_to, &t);
+            r = no == AGE_ENOKEY ? BST_ELSEWHERE : no || t.bad ? BST_UNKNOWN : BST_SOME;
             free(t.p);
         }
     }

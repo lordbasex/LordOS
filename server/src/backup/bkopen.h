@@ -42,7 +42,8 @@ int   bko_unread(const char *hex);
 /* For one run, one restore or one look: in locked memory of its own but for what opens them, which is the set's and is wiped under it by bko_lock: then *stop
  * is 1. job and state: as store.h, and they have to last. NULL: errno EIO bko_unread, ENOENT this computer has no such set, EACCES it isn't open and BKO_OPENED was asked,
  * EKEYREJECTED for BKO_TO_MAKE: this computer isn't among those that may sign, so nobody would list what it makes. Opening them puts it there again */
-enum { BKO_TO_MAKE = 0, BKO_OPENED, BKO_TO_LIST };
+/* BKO_TO_LOOK: as BKO_OPENED, for what nobody asked for: they don't stay open longer for it */
+enum { BKO_TO_MAKE = 0, BKO_OPENED, BKO_TO_LIST, BKO_TO_LOOK };
 typedef struct BkoUse { BkSealed k; volatile int *stop; } BkoUse;
 BkoUse *bko_use(const char *hex, const char *job, const char *state, int open);
 void    bko_done(BkoUse *u);

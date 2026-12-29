@@ -581,7 +581,8 @@ static void damaged(void) {
         const BkSealed o_ = key(0, 1);
         BkView *v = bst_view(d, &o_, id[1], e_, sizeof e_);
         int left = bst_left(d, &k, id[1]);
-        CHECK(left == (v ? BST_SOME : C[i].newer ? BST_UNKNOWN : BST_NONE) && !!v == (C[i].bad && !C[i].un), "%zu: opens %d, said %d: %s", i, !!v, left, v ? "" : e_);
+        CHECK(left == (v || C[i].newer ? BST_UNKNOWN : BST_NONE) && !!v == (C[i].bad && !C[i].un), "%zu: opens %d, said %d: %s", i, !!v, left, v ? "" : e_);
+        CHECK(bst_left(d, &o_, id[1]) == (v ? BST_SOME : left), "%zu: open, it is tried: %d", i, bst_left(d, &o_, id[1]));
         bst_view_free(v);
         if (v) {
             char then[900];
@@ -593,7 +594,11 @@ static void damaged(void) {
             BkSealed w_ = key(0, 1);
             w_.keys = (const uint8_t (*)[32])others_;
             w_.nkeys = 1;
-            CHECK(bst_left(d, &w_, id[1]) == BST_ELSEWHERE && bst_left(d, &o_, id[1]) == BST_SOME, "%zu: with other keys: %d", i, bst_left(d, &w_, id[1]));
+            CHECK(bst_left(d, &w_, id[1]) == BST_ELSEWHERE, "%zu: with other keys: %d", i, bst_left(d, &w_, id[1]));
+            CHECK(bst_delete(d, &w_, id[1]) && bst_delete(d, &k, id[1]) && count_use() == 4, "%zu: nobody deletes it with other keys, nor while they are shut", i);
+            sh("cp -a $M/backups old/cut");
+            CHECK(!bst_delete(d, &o_, id[1]) && count_use() == 3, "%zu: open, and it was tried: it can go", i);
+            sh("chmod -R u+rw $M/backups; cp -a old/cut/. $M/backups/; chmod -R u+rw old/cut; find old/cut -delete; find state -name sweep -delete");
             CHECK(!bst_view(d, &w_, id[1], e_, sizeof e_) && strstr(e_, "keysOther"), "%zu: %s", i, e_);
             CHECK(!bst_view(d, &k, id[1], e_, sizeof e_) && strstr(e_, "backup.locked"), "%zu: shut: %s", i, e_);
             sh("L=$M/backups/%s.list; chmod u+w $L; printf X | dd of=$L bs=1 seek=60 conv=notrunc status=none", id[1]);

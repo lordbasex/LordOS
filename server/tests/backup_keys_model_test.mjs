@@ -92,6 +92,9 @@ eq(K.folderNotes({ damaged: [{ id: '2026-12-01-100000', left: 'some' }, { id: '2
 for (const [left, first] of [['elsewhere', 'damaged.elsewhere'], ['unknown', 'damaged.unknown'], ['something new', 'damaged.unknown'], [undefined, 'damaged.unknown']])
   eq(K.folderNotes({ damaged: [{ id: 'a', left }, { id: 'b', left: 'none' }, { id: 'c', left }] }),
     [{ key: 'damaged', id: 'b', first: 'damaged.none', body: 'damaged.body', more: 0, deletes: true }, { key: 'damaged', id: 'a', first, body: 'damaged.stays', more: 1 }], String(left));
+// shut, one that can't be told asks for opening them; another computer's doesn't, for that wouldn't tell more
+eq(['unknown', 'elsewhere', 'none'].map((left) => !!K.folderNotes({ damaged: [{ id: 'a', left }] }, false)[0].opens), [true, false, false]);
+eq(K.folderNotes({ damaged: [{ id: 'a', left: 'unknown' }] }, true)[0].opens, undefined);
 eq(K.folderNotes({ unread: 2, others: 1 }), [{ key: 'unread', count: 2 }, { key: 'unsigned', count: 1 }]);
 eq(K.folderNotes({ newer: 1 }).some((x) => x.id), false, 'one of a newer LordOS is never offered to be deleted');
 eq([K.mends({ why: 'backup.keysLeftOut' }), K.mends({ why: 'backup.keysLost', later: {} }), K.mends({ why: 'backup.keysLost', later: null }), K.mends({ why: 'backup.keysUnread' }), K.mends(null)], ['open', 'join', '', '', '']);

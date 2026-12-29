@@ -92,13 +92,14 @@ int  bst_list(int mfd, const BkSealed *k, BstOne *out, int max, int *others);
  * LordOS doesn't know, and *unread, how many can't be read now (the disk fails, no permission): nobody knows whose those are.
  * *unsigned_: how many of the three bst_list counts in *others */
 int  bst_damaged(int mfd, const BkSealed *k, char (*out)[BK_ID_LEN], int max, int *newer, int *unread, int *unsigned_);
-/* What is left of one that isn't whole. NONE only when it is shown that no computer can open it: its head is broken, or its list is. SOME: its head and its list are right, and what can be
- * read of it can be restored here. ELSEWHERE: the same, for the computer that made it, which k doesn't know. UNKNOWN: anything else, a disk that fails too. k: who may have signed it; NULL: not known */
+/* What is left of one that isn't whole. NONE only when it is shown that no computer can open it: its head is broken, or its list is. SOME: its head and its list are right, and it was
+ * opened with k's keys: what can be read of it can be restored here. ELSEWHERE: the same, for the computer that made it: k doesn't know it, or hasn't the keys it was made with. UNKNOWN: anything else, also
+ * one of the set's while k has no keys, and a disk that fails. k: who may have signed it; NULL: not known */
 enum { BST_NONE, BST_SOME, BST_ELSEWHERE, BST_UNKNOWN };
 int  bst_left(int mfd, const BkSealed *k, const char *id);
 int  bst_names(int mfd, char (*ids)[BK_ID_LEN], int max);                   /* the names there are, oldest first, whoever made them: nothing is trusted because of it. -1 */
 int  bst_last_id(int mfd, char id[BK_ID_LEN]);      /* the newest name there is, whoever signed it: the next one is after it. 0: none */
-/* One that a computer of the set signed, or one that is damaged for everybody (bst_left: NONE, SOME). Any other stays: -1, EPERM. Its pieces go with the next bst_thin */
+/* One that a computer of the set signed and that is whole; and of the others, those of which it was shown what they are (bst_left: NONE, SOME). Any other stays: -1, EPERM. Its pieces go with the next bst_thin */
 int  bst_delete(int mfd, const BkSealed *k, const char *id);
 int  bst_sweep(int mfd, const BkSealed *k);         /* those pieces, now, and nothing else. 0, -1 as bst_thin */
 /* retention as bk_thin, and the pieces nobody uses. How many went; -1: a .use can't be read, and nothing was deleted */

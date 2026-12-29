@@ -151,10 +151,12 @@ It also says whether something of it can still be restored (`damaged[].left`). N
 
 | `left` | When | Deleted here |
 |---|---|---|
-| `some` | its head and its list are right, and signed by a computer that this one knows: it opens as any other, and only what is damaged fails | yes |
+| `some` | its head and its list are right, signed by a computer that this one knows, **and it was opened here**: it opens as any other, and only what is damaged fails | yes |
 | `none` | it was shown that no computer can open it: its head is broken or isn't signed by who it says, or its list is missing or isn't the one that was signed | yes |
 | `elsewhere` | its head and its list are right, and a computer that this one doesn't know made it, or one made it with keys that this one hasn't (section 5): it is restored from there | no |
-| `unknown` | anything else: an error of the disk, or no keys to look with | no |
+| `unknown` | anything else: an error of the disk, or the backups are closed, for only opening one shows with which keys it was made (`age` doesn't say it, and its signature doesn't either). The window offers to open them, and looks again by itself | no |
+
+Such a look isn't a use: they don't stay open longer for it.
 
 One that **can't be read now** (an error of the disk, no permission) isn't another computer's nor damaged: `unread` counts them, it is said that no room is freed meanwhile,
 and every look tries again.

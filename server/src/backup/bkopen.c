@@ -47,9 +47,9 @@ static void unlocked(void *v) {
     munmap(p, all);
 }
 
-typedef struct { volatile int stop; int refs, n; unsigned untold; double until; uint8_t k[KEYS_MAX][32]; } Keys;
+typedef struct { volatile int stop; int refs, looks, n; unsigned untold; double until; uint8_t k[KEYS_MAX][32]; } Keys;
 typedef struct { int used, mine; char hex[33]; BkfMine m; Keys *keys; } Set;          /* neither mine nor open: one that waits (Op.wait) */
-typedef struct { BkoUse u; Keys *keys; uint8_t seed[32], signers[BKF_SIGNERS][32]; } Use;
+typedef struct { BkoUse u; Keys *keys; int look; uint8_t seed[32], signers[BKF_SIGNERS][32]; } Use;
 
 /* what was typed, in locked memory */
 typedef struct { char proof_password[TEXT_MAX], proof_pin[TEXT_MAX], proof_recovery[TEXT_MAX], password[TEXT_MAX], pin[TEXT_MAX]; char req[BKF_MAX * 2 + TEXT_MAX * 14 + BKF_SIGNERS * (BKF_NAME * 6 + 100)]; } Typed;
@@ -226,7 +226,8 @@ BkoUse *bko_use(const char *hex, const char *job, const char *state, int open) {
     if (!u) return NULL;
     pthread_mutex_lock(&mu);
     Set *s = set_of(hex);
-    int e = !s || (open != BKO_OPENED && !s->mine) ? ENOENT : open == BKO_OPENED && !s->keys ? EACCES : open == BKO_TO_MAKE && outside(&s->m) ? EKEYREJECTED : 0;
+    int opened = open == BKO_OPENED || open == BKO_TO_LOOK;
+    int e = !s || (!opened && !s->mine) ? ENOENT : opened && !s->keys ? EACCES : open == BKO_TO_MAKE && outside(&s->m) ? EKEYREJECTED : 0;
     if (!e) {
         BkSealed *k = &u->u.k;
         k->job = job;
@@ -239,9 +240,10 @@ BkoUse *bko_use(const char *hex, const char *job, const char *state, int open) {
         for (int i = 0; i < s->m.nsigners; i++) memcpy(u->signers[i], s->m.signer[i].pub, 32);
         k->signers = (const uint8_t (*)[32])u->signers;
         k->nsigners = s->m.nsigners;
-        if (open == BKO_OPENED) {
+        if (opened) {
             u->keys = s->keys;
             u->keys->refs++;
+            u->keys->looks += u->look = open == BKO_TO_LOOK;
             k->keys = (const uint8_t (*)[32])u->keys->k;
             k->nkeys = u->keys->n;
             u->u.stop = &u->keys->stop;
@@ -256,7 +258,8 @@ void bko_done(BkoUse *b) {
     if (!u) return;
     pthread_mutex_lock(&mu);
     if (u->keys) {
-        if (!u->keys->untold) u->keys->until = now_s() + BKO_OPEN_S;        /* the time is from the last use */
+        if (u->look) u->keys->looks--;
+        else if (!u->keys->untold) u->keys->until = now_s() + BKO_OPEN_S;        /* the time is from the last use */
         keys_let(u->keys);
         pthread_cond_broadcast(&cv);
     }
@@ -1054,7 +1057,7 @@ char *bko_sets_json(void) {
         const Set *t = &sets[i];
         const BkfMine *m = &t->m;
         if (!t->used) continue;
-        double left = !t->keys ? 0 : t->keys->refs > 1 ? BKO_OPEN_S : t->keys->until - now;
+        double left = !t->keys ? 0 : t->keys->refs - t->keys->looks > 1 ? BKO_OPEN_S : t->keys->until - now;
         uint8_t pub[32];
         own_pub(m->seed, pub);
         char sha[65];

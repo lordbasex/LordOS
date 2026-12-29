@@ -1063,6 +1063,47 @@ static void folder_wrong(void) {
     for (int i = 0; i < 6; i++) turn(50);
     quiet_(20);
     CHECK(!num_("unread") && count_of(enc_) == n + 1, "read again, by itself: unread %d, count %d of %d", num_("unread"), count_of(enc_), n + 1);
+    /* its end is cut, and its head and its list are right: what is left of it is only known by opening it. Shut, it isn't deleted; open, it is */
+    free(sh("truncate -s -40 '%s/backups/%s.use'; cp -a '%s/backups' '%s/cut'", at_disk, id, at_disk, T));
+    look_again();
+    backup_away();
+    quiet_(20);
+    e[0] = 0;
+    CHECK(!strcmp(bad_(), id) && !strcmp(bad_left(), "unknown"), "shut: damaged '%s', '%s'", bad_(), bad_left());
+    CHECK(backup_delete_at(&at, id, e, sizeof e) && strstr(e, "openFirst"), "shut, it isn't deleted: %s", e);
+    pthread_mutex_lock(&mu);                    /* nor when it is asked of the disk */
+    snprintf(((Dest *)dest_of(NULL, enc_))->del, BK_ID_LEN, "%s", id);
+    wake();
+    pthread_mutex_unlock(&mu);
+    quiet_(30);
+    still = sh("ls '%s/backups' | grep -c '%s'", at_disk, id);
+    CHECK(!strcmp(still, "2"), "shut, it is there: %s", still);
+    free(still);
+    ASK("done", .what = "open", .set = setid, .job = job_id("Personal"), .dest = enc_, .proof = "password", .proof_password = PW);
+    look_again();
+    CHECK(!strcmp(bad_(), id) && !strcmp(bad_left(), "some"), "open, it is looked at again by itself: damaged '%s', '%s'", bad_(), bad_left());
+    double until0 = -1, until1 = -2;            /* and that doesn't keep them open longer */
+    const JVal *ks = json_get(status(), "keySets");
+    if (ks && ks->kid) until0 = json_num(ks->kid, "open", -1);
+    sleep(2);
+    look_again();
+    ks = json_get(status(), "keySets");
+    if (ks && ks->kid) until1 = json_num(ks->kid, "open", -2);
+    CHECK(until0 > 0 && until1 > 0 && until1 <= until0 - 1, "a look doesn't count as a use: %.0f, %.0f", until0, until1);
+    backup_lock();
+    CHECK(!strcmp(bad_left(), "unknown"), "locked, it isn't said any more, at once: '%s'", bad_left());
+    e[0] = 0;
+    CHECK(backup_delete_at(&at, id, e, sizeof e) && strstr(e, "openFirst"), "nor deleted: %s", e);
+    quiet_(20);
+    ASK("done", .what = "open", .set = setid, .job = job_id("Personal"), .dest = enc_, .proof = "password", .proof_password = PW);
+    look_again();
+    CHECK(!backup_delete_at(&at, id, e, sizeof e), "open, it can be deleted: %s", e);
+    quiet_(30);
+    still = sh("ls '%s/backups' | grep -c '%s'", at_disk, id);
+    CHECK(!strcmp(still, "0"), "and it goes: %s", still);
+    free(still);
+    free(sh("cp -a '%s'/cut/%s.* '%s/backups/'", T, id, at_disk));
+    backup_away();
     /* damaged */
     free(sh("cp '%s/kept' '%s/backups/%s.use'; truncate -s 20 '%s/backups/%s.use'", T, at_disk, id, at_disk, id));
     look_again();
