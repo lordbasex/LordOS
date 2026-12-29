@@ -510,6 +510,7 @@
     clean();
     S.set({ busy: {} });
     // two with the same key
+    lord.fs.write(G, lord.fs.read(F, 'text').split('\n')[0] + '\n');               // (its file, that isn't Papers: it gets a number of its own)
     S.add(G, { size: 100 * GB, used: 7.1 * GB, at: Date.now() });
     X.set(G, [{ id: 'k', kind: 'key', label: D, dev: D, pin: false }, { id: 'r', kind: 'recovery' }]);
     await sdk.safes.open(G, { way: 'key' }, {});
