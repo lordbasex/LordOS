@@ -98,6 +98,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   went to the running desktop. The tests that speak on a session bus now start one of their own whatever they are given; the tools that need the bus they are given stop at once when it is the
   session's or a desktop already serves it; what needs a real session runs only in a virtual machine; and `make` and `tests/run_suites.sh` drop the session from the environment. Nothing turns it
   off (`tests/privbus.h`, `tests/privbus.sh`); `tests/privbus_test.sh` checks each one against a stand-in for the desktop, and that no new test comes without it.
+- **Files no longer shows `lost+found` at the top of an open safe.** A safe is an ext4 volume of its own, and that is the folder ext4 keeps for its repairs: it is
+  root's and nobody else can open it. It is still there with the hidden items. Only at the top of a safe, and only when it is root's: a folder of your own with that name is
+  shown, and so is the one of any other disk (`apps/files/lostfound.js`; tests in `safes_files_scene`).
+
 - **Half a second after a window opens, what moves no longer skips frames.** A video or an animation could stop for an instant then, more on a slow
   computer: a frame came 47 ms late in one of eight tries on a test computer. LordOS was noting down where the window was and what was open, and told
   some 90 parts of the desktop (the menus, the cube, the keyboard, the widgets…) that the settings had changed, though none of them shows either. Now they aren't told.

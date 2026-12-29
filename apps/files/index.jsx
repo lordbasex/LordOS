@@ -46,6 +46,7 @@ import { createRemoteDirs, cappedNotice } from './remotedirs.js';
 import { createLocalSearch, searchNotice } from './localsearch.js';
 import { createDnd, DropHot, DropSideItem, FavDropSlot, DragGhost } from './dnd.jsx';
 import { imageMenuItems } from './imageactions.js';
+import { isHidden, isSafeTop, noteRoots } from './lostfound.js';
 import { splitToggle, swapPanes, paneOrder, splitStacked, otherDir, transferPlan, transferCheck, otherNavigate, cleanSplit, splitKey } from './splitmodel.js';
 import { PaneStrip, OtherPane } from './splitpane.jsx';
 import { createUndo } from './undo.js';
@@ -294,7 +295,7 @@ export default function Files() {
         if (i) await new Promise((r) => setTimeout(r, 0));
         for (let k = i; k < Math.min(list.length, i + 4000); k++) { const e = list[k]; e.path = `${pre}/${e.name}`; e.sortKey = nameSortKey(e.name); }
       }
-      return list;
+      return noteRoots(list);
     }),
     onChange: () => setRemoteVer((n) => n + 1),
   }), []);
@@ -371,6 +372,7 @@ export default function Files() {
     if (first ? rdirs.has(loc.path) && !rdirs.busy(loc.path) : true) rdirs.refresh(loc.path);
   }, [asyncDir, loc.path, remoteDir ? version : 0, listAcc ? listAcc.listed : 0, listAcc ? cloudTick : 0, listAcc ? null : volumes]);
   const shownList = useRef({ raw: null, hidden: null, out: null });
+  const atTop = withSafes && loc.type === 'dir' && isSafeTop(safeMap, loc.path);     // the top of an open safe (lostfound.js)
   const [entries, error] = useMemo(() => {
     if (loc.type === 'network') {
       // the places this person is connected to first, then what was found (netplaces.js, issue #59)
@@ -395,8 +397,8 @@ export default function Files() {
       const raw = r.entries || [];
       // the same listing drawn again keeps its array (so it isn't sorted again: a folder of 100 000 files)
       const c = shownList.current;
-      const out = c.raw === raw && c.hidden === hidden ? c.out : raw.filter((e) => hidden || e.name.charCodeAt(0) !== 46);    // (46: ".")
-      shownList.current = { raw, hidden, out };
+      const out = c.raw === raw && c.hidden === hidden && c.top === atTop ? c.out : raw.filter((e) => hidden || !isHidden(e, atTop));
+      shownList.current = { raw, hidden, top: atTop, out };
       // the folder had more than were listed (50 000, or less on a huge listing): Files says so (capAt: how many)
       out.capped = !!r.truncated;
       out.capAt = raw.length;
@@ -404,8 +406,8 @@ export default function Files() {
       out.busy = r.busy;
       return [out, r.error && !raw.length ? r.error : null];
     }
-    try { return [loadEntries(loc, { hidden, launcherApps }), null]; } catch (e) { return [[], e.message]; }
-  }, [netState, listAcc ? null : volumes, listAcc ? listAcc.listed : 0, listAcc ? cloudTick : 0, loc.type, loc.path, loc.color, loc.query, loc.root, loc.inner, hidden, version, tags, launcherApps, arcVer, cs, !!searchAcc, asyncDir, remoteVer, ls,
+    try { return [loadEntries(loc, { hidden, launcherApps, safeTop: atTop }), null]; } catch (e) { return [[], e.message]; }
+  }, [netState, listAcc ? null : volumes, listAcc ? listAcc.listed : 0, listAcc ? cloudTick : 0, loc.type, loc.path, loc.color, loc.query, loc.root, loc.inner, hidden, version, tags, launcherApps, arcVer, cs, !!searchAcc, asyncDir, remoteVer, ls, atTop,
     loc.type === 'network' ? prefs.pins : null, loc.type === 'network' ? !!prefs.netAllDevices : null, loc.type === 'network' ? cloudSt : null, loc.type === 'network' ? userSettings.cloudHidden : null]);
   // a slow folder still being listed: the status bar says so once it takes longer than a blink (no flicker on a fast one)
   const listBusy = !!entries.busy;
@@ -568,7 +570,8 @@ export default function Files() {
     let raw;
     try { raw = listOf(dir); } catch (e) { return []; }
     let c = shownOf.current.get(raw);
-    if (!c || c.hidden !== hidden) { c = { hidden, out: raw.filter((x) => hidden || x.name.charCodeAt(0) !== 46) }; shownOf.current.set(raw, c); }
+    const top = withSafes && isSafeTop(safeMap, dir);
+    if (!c || c.hidden !== hidden || c.top !== top) { c = { hidden, top, out: raw.filter((x) => hidden || !isHidden(x, top)) }; shownOf.current.set(raw, c); }
     return c.out;
   };
   // the column view shows the folders down its chain too: what is picked in a deeper column is part of the selection
@@ -578,12 +581,12 @@ export default function Files() {
   const colView = ownItems && tab.view === 'columns' && loc.type === 'dir';
   const shownView = tab.view === 'columns' && loc.type !== 'dir' ? 'list' : tab.view;
   const colItems = useMemo(() => (colView ? columnEntries(curDir || fs.home(), tab.chain, (d) => sortEntries(entriesOf(d), tab.sort, sortOpts)) : null),
-    [colView, curDir, tab.chain, tab.sort.by, tab.sort.desc, prefs.foldersFirst, hidden, version, remoteVer]);
+    [colView, curDir, tab.chain, tab.sort.by, tab.sort.desc, prefs.foldersFirst, hidden, version, remoteVer, safeMap]);
   // the list shows the unfolded folders' items too: what is selected in one is part of the selection (GitHub #134)
   // (and, on the Network page, an unfolded computer's folders)
   const listItems = useMemo(() => (ownItems && shownView === 'list' && expanded.size
     ? listEntries(flat, expanded, (e) => (e.netHost ? netKids(e) : e.trash || e.app || e.arc ? null : sortEntries(entriesOf(e.path), sortBy, sortOpts))) : null),
-  [ownItems, shownView, flat, expanded, loc.type, hidden, version, remoteVer, sortBy.by, sortBy.desc, prefs.foldersFirst]);
+  [ownItems, shownView, flat, expanded, loc.type, hidden, version, remoteVer, safeMap, sortBy.by, sortBy.desc, prefs.foldersFirst]);
   // changed outside Files (a download, the Terminal, another app): the folders on screen are watched, the shown one listed
   // on a timer when it can't be (livewatch.js); a rename in progress ends only if its file went away
   const liveDirs = loc.type === 'dir' ? [remoteDir ? null : loc.path, ...[...(colView ? tab.chain || [] : []), ...(shownView === 'list' ? expanded : [])].filter((d) => !fs.isRemote(d))] : [];
@@ -2017,7 +2020,7 @@ export default function Files() {
               <View key="other" style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
                 <Hairline edge={stacked ? (order[0] === 'other' ? 'bottom' : 'top') : (order[0] === 'other' ? 'end' : 'start')} />
                 <PaneStrip title={otherTitle} active={false} onPress={() => activatePane()} />
-                <OtherPane pane={split.other} sel={split.sel} dnd={dnd} hidden={hidden} launcherApps={launcherApps} foldersFirst={prefs.foldersFirst}
+                <OtherPane pane={split.other} sel={split.sel} dnd={dnd} hidden={hidden} safeTop={withSafes && split.other.loc.type === 'dir' && isSafeTop(safeMap, split.other.loc.path)} launcherApps={launcherApps} foldersFirst={prefs.foldersFirst}
                   showExtensions={prefs.showExtensions} columns={columns} contentW={paneW} cut={cut} statOf={statOf} onActivate={activatePane}
                   remote={(dir) => (fs.isRemote(dir) ? rdirs.get(dir) : null)}
                   side={split.side} scrollAt={scrollFor(scrollMemo.current, OTHER, placeKey(split.other.loc))}

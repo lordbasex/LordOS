@@ -15,6 +15,8 @@ import { SafeSheets, SafePrompt, safeMenu } from '../../sdk/safesheets.jsx';
 import { createSafeStandin } from './safes_scene/standin.js';
 import { SafesView } from '../../apps/passwords/Safes.jsx';
 import Files from '../../apps/files/index.jsx';
+import { loadEntries } from '../../apps/files/locations.js';
+import { isSafeTop } from '../../apps/files/lostfound.js';
 
 const { texts, parents, removed } = globalThis.__lordTest;
 const h = React.createElement;
@@ -136,6 +138,46 @@ check('and what it holds isn\'t kept in Recent folders', !(settings.get().files?
 control.event('signout');
 await flush();
 check('it closed by itself: the window leaves the folder that is gone', !shown().includes('safes.open.title') && !S.safesState.get()[DOC]);
+
+// ---- 4a. ext4's own folder at the top of a safe (apps/files/lostfound.js) ----
+{
+  const TOP = '/media/test/Papers', disk0 = lord.fs, LOST = 'lost+found';
+  let owner = 'root', broken = false, n = 8e8;
+  const later = (f) => { const req = ++n; setImmediate(() => { let r; try { r = f(); } catch (e) { r = { error: 'sys.errno errno=ENOENT' }; } globalThis.__lordFsReply(req, r); }); return req; };
+  const items = (p) => [{ name: LOST, link: false, dir: true, size: 0, mtime: 1 }, { name: '.hid', link: false, dir: false, size: 1, mtime: 1 }, { name: `in ${p.split('/').pop()}`, link: false, dir: true, size: 0, mtime: 1 }];
+  const stat = (p) => { if (broken) throw new Error('ENOENT'); return { name: p.split('/').pop(), path: p, dir: true, size: 0, mtime: 1, user: owner }; };
+  lord.fs = new Proxy(disk0, { get: (o, k) => (k === 'stat' ? stat : k === 'statAsync' ? (p) => later(() => ({ stat: stat(p) })) : k === 'listAsync' ? (p) => later(() => ({ entries: items(p) })) : k === 'list' ? items : o[k]) });
+  const see = async (dir, view = 'icons') => {
+    settings.set({ files: { ...settings.get().files, view, viewDefault: view } });
+    mount(h('view', { style: {} })); await flush();
+    const from = Math.max(0, ...texts.keys());
+    rt.render(h(rt.View, { style: { width: 1100, height: 700 } }, h(AppWindowContext.Provider, { value: { id: `files-${n}`, args: { path: dir }, overlayHost: null } }, h(Files))));
+    for (let i = 0; i < 4; i++) await flush();
+    return [...texts].filter(([id]) => id > from && inTree(id)).map(([, x]) => String(x));
+  };
+  await S.safes.open(DOC, { way: 'recovery' }, { recovery: field(47) }); await flush();
+  let on = await see(TOP);
+  check('the top of a safe: what it holds, without ext4\'s own folder', on.includes('in Papers') && !on.includes(LOST), JSON.stringify(on.slice(-12)));
+  on = await see(`${TOP}/Letters`);
+  check('in a folder of the safe it is shown: ext4 has none there', on.includes('in Letters') && on.includes(LOST), JSON.stringify(on.slice(-12)));
+  on = await see('/media/test/Papers2');
+  check('and on another disk, as always', on.includes('in Papers2') && on.includes(LOST), JSON.stringify(on.slice(-12)));
+  owner = 'test';
+  on = await see(TOP);
+  check('one that the person made is shown', on.includes(LOST), JSON.stringify(on.slice(-12)));
+  owner = 'root'; broken = true;
+  on = await see(TOP);
+  check('and one whose owner can\'t be asked', on.includes(LOST), JSON.stringify(on.slice(-12)));
+  broken = false;
+  // the split view's other pane lists by itself (locations.js), and the hidden items bring it back
+  const names = (o) => loadEntries({ type: 'dir', path: TOP }, { launcherApps: [], ...o }).map((e) => e.name);
+  check('the other pane: the same', JSON.stringify([names({ safeTop: true }), names({ safeTop: false }), names({ safeTop: true, hidden: true })]) === JSON.stringify([['in Papers'], [LOST, 'in Papers'], [LOST, '.hid', 'in Papers']]));
+  check('which folders are the top of an open one', isSafeTop(S.safesState.get(), TOP) && !isSafeTop(S.safesState.get(), `${TOP}/Letters`) && !isSafeTop(S.safesState.get(), '/media/test'));
+  await S.safes.close(DOC); await flush();
+  check('closed: nothing is its top', !isSafeTop(S.safesState.get(), TOP));
+  lord.fs = disk0;
+  mount(h('view', { style: {} })); await flush();
+}
 
 // ---- 4b. what it takes, and how much of it is used ----
 {
