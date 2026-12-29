@@ -119,7 +119,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   machines, **not on a real one of these computers**: the document has a guide for their owners, with what to send us.
   - **A kernel option, on these computers only.** In a virtual machine with a 32-bit UEFI and more than 2 GB of memory, many starts of Debian's kernel stopped with
     a panic in its first call to the firmware (31 of 77 with 3 GB). The cause is two faults in Linux, not fixed yet in 6.12.122, 7.3.8 or 7.4-rc7 (docs/ISO.md, "Starts that stop").
-    The ISO's menu and the installed system start it there with `efi=noruntime`, so it never calls the firmware: 319 of 320 counted starts reached the desktop, live and installed, with 2, 3 and 4 GB, none with a panic.
+    The ISO's menu and the installed system start it there with `efi=noruntime`, so it never calls the firmware: 319 of 320 counted starts reached the desktop, live and installed, with 2, 3 and 4 GB, none with a panic
+    (the other was cut by the test while it loaded slowly; repeated with more time, 112 of 112 arrived).
     Any other computer doesn't get the option. Its price: no boot entry of LordOS's in the firmware, so it starts from `EFI/BOOT` alone.
   - **It is not 32-bit support.** The processor has to be 64-bit, and the system is the same 64-bit one. LordOS has no version for 32-bit
     processors and no 32-bit programs of its own. What is new on the ISO is GRUB's 32-bit loader from Debian, which those computers'

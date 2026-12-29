@@ -847,7 +847,7 @@ a shell on the serial port:
 | as before, limit of 450 seconds | 40 of 40 | 16 to 34 s |
 | as it is | 60 of 60 | 15 to 84 s |
 | the disk held at 0.3 MB/s for 30 to 90 seconds, at a random moment | 40 of 40 | 15 to 126 s |
-| both processors at 22 % of one core, the disk at 2.5 MB/s | @@CRAWL@@ |
+| both processors at 22 % of one core, the disk at 2.5 MB/s | 12 of 12 | 156 to 183 s |
 
 In the last row, every start that wasn't there after 150 seconds showed the same picture as that one: the bar near its end and the clock in the corner stopped. That clock stops when LordOS
 takes the screen over; the serial log says that the desktop was still being read from the disk, and it came.
