@@ -1181,6 +1181,7 @@
   "macwifi.nothingChanged": "No cambió nada más",
   "macwifi.notHere": "Esto solo se puede hacer en esta computadora, con su propio teclado o mouse",
   "macwifi.watched": "Esto no se puede hacer mientras alguien esté conectado a esta computadora desde otro equipo o se comparta su pantalla. Terminá eso y probá de nuevo",
+  "macwifi.askFirst": "Para preparar el controlador hay que instalar algo, y LordOS te pregunta antes. No se cambió nada: probá de nuevo",
   "macwifi.conflict": "Instalar el controlador quitaría otros programas, así que no se instaló nada",
   "install.appleEfiNotAcknowledged": "La Touch Bar, la cámara y el sensor de luz de esta computadora arrancan con unos archivos de la partición EFI de su propio disco. Volvé a Disco, leé y aceptá el aviso para seguir. No se cambió nada"
 }

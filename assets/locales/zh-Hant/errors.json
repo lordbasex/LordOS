@@ -1180,6 +1180,7 @@
   "macwifi.nothingChanged": "其他內容沒有改變",
   "macwifi.notHere": "只能在這台電腦前，用它自己的鍵盤或滑鼠進行此操作",
   "macwifi.watched": "有人從另一台電腦連線到這台電腦，或其螢幕正在分享時，無法進行此操作。請先結束，然後再試一次",
+  "macwifi.askFirst": "準備驅動程式需要先安裝一些內容，LordOS 會在此之前詢問你。沒有任何變更：請再試一次",
   "macwifi.conflict": "安裝該驅動程式會移除其他程式，因此沒有安裝任何內容",
   "install.appleEfiNotAcknowledged": "這台電腦的觸控列、攝影機和光線感測器依靠它自己磁碟的 EFI 分割區中的檔案啟動。請返回「磁碟」，閱讀警告並勾選後再繼續。未做任何變更"
 }

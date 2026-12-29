@@ -21,7 +21,8 @@ export function macWifiState(raw, dkms = null, gone = false) {
 }
 
 // What the Store's card says and offers: { lines: keys of the shell catalog, vars, act: 'install' | 'rebuild' | 'prepare' | '', remove }
-// rebuild: only what is there is built again; prepare: a package has to be installed for it, so it is asked first
+// rebuild: only what is there is built, with a word of its own that can't install anything ("build"); prepare: a package has to be
+// installed for it, so it is asked first ("install")
 export function cardOf(st) {
   const vars = { model: st.model, chip: st.chip, kernel: kernelNumber(st.kernel), old: kernelNumber(st.other) };
   const say = (lines, act, remove) => ({ lines, vars, act, remove });
@@ -47,6 +48,9 @@ export function questionLines(st) {
 // cut short had left to do. Then something may still have to be downloaded, or nothing: only root knows.
 export const prepareLines = (st) => (st.unfinished ? ['shell.macwifi.finishWhat', st.store ? 'shell.macwifi.offline' : 'shell.macwifi.finishOnline']
   : ['shell.macwifi.prepareWhat', st.store ? 'shell.macwifi.offline' : 'shell.macwifi.online']);
+
+// Root's answer to "build" when something would have to be installed: the question comes then, not an error
+export const asksFirst = (e) => !!e && e.code === 'macwifi.askFirst';
 
 // Every text the panels show, by step: [title, detail]. A key of the catalog that isn't there shows its own name, so
 // tests/macwifi_model_test.mjs looks each of them up.

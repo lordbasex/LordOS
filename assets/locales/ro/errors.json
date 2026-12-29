@@ -1182,6 +1182,7 @@
   "macwifi.nothingChanged": "Nimic altceva nu s-a schimbat",
   "macwifi.notHere": "Acest lucru se poate face doar la acest computer, cu tastatura sau mausul lui",
   "macwifi.watched": "Acest lucru nu se poate face cât timp cineva este conectat la acest computer de pe altul sau ecranul lui este partajat. Încheie asta și încearcă din nou",
+  "macwifi.askFirst": "Trebuie instalat ceva pentru a pregăti driverul, iar LordOS te întreabă înainte. Nu s-a schimbat nimic: încearcă din nou",
   "macwifi.conflict": "Instalarea driverului ar elimina alte programe, așa că nu s-a instalat nimic",
   "install.appleEfiNotAcknowledged": "Touch Bar, camera și senzorul de lumină ale acestui computer pornesc cu fișiere de pe partiția EFI a propriului disc. Reveniți la Disc, citiți avertismentul și bifați-l pentru a continua. Nu s-a modificat nimic"
 }

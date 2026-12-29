@@ -9,7 +9,7 @@
  *   pkg-upgrade [--allow-remove]
  *   pkg-install-file <path.deb in the user's folder> [--allow-remove]
  *   pkg-foreign-arch i386           (0.8.8.9) dpkg --add-architecture i386, on amd64 only
- *   mac-wifi-driver install         (0.8.10.6) Broadcom's Wi-Fi driver, only on a Mac that needs it (hw/macwifi.h)
+ *   mac-wifi-driver install|build   (0.8.10.6) Broadcom's Wi-Fi driver, only on a Mac that needs it (hw/macwifi.h)
  *
  * Install = resolve (resolve.c), download the .debs (http.c, as nobody) to /var/cache/lordos/pkg,
  * verify their SHA-256 against the signed index and only then hand the files to dpkg (the only
@@ -1832,8 +1832,46 @@ out:
     return ok ? 0 : -1;
 }
 
-/* mac-wifi-driver install: Debian's broadcom-sta-dkms, the running kernel's headers and linux-headers-amd64 (the headers of
- * the kernels to come), and what they depend on; no other word is taken and nothing else can be asked for. Only on a Mac
+/* The word "build": the driver is only built, for the running kernel, by the fixed dkms-try. No package is planned, downloaded,
+ * installed or removed here, and dpkg isn't started, not even to finish what it has waiting. When something would have to be
+ * installed (dpkg doesn't have the driver whole, this kernel's headers aren't there, or an installation of it was cut short)
+ * it does nothing and says so: the desktop asks then, and the yes sends "install". 0 it is built; else -1, after saying why not. */
+static int macwifi_build(const char *kernel) {
+    int lk = lock_pkg(), ok = 0;
+    if (lk == -2) { admin_err("pkg.busy", NULL); return -1; }
+    if (lk < 0) { admin_err("pkg.prepareFailed", "path", PKG_DIR, NULL); return -1; }
+    int dl = lock_dpkg();
+    if (dl < 0) { admin_err(dl == -2 ? "pkg.dpkgBusy" : "pkg.dpkgLockFailed", NULL); close(lk); return -1; }
+    char make[300], as[64] = "", mb[16];
+    struct stat st;
+    long room = macwifi_room();
+    snprintf(make, sizeof make, PKG_SYS "/lib/modules/%.120s/build/Makefile", kernel);
+    snprintf(mb, sizeof mb, "%d", MACWIFI_NEED_MB / 4);
+    if (dpkg_state(MACWIFI_PKG) != DS_WHOLE || access(make, F_OK) || !lstat(MACWIFI_JOURNAL, &st)) admin_err("macwifi.askFirst", NULL);
+    else if (macwifi_built(kernel)) ok = 1;
+    else if (room >= 0 && room < MACWIFI_NEED_MB / 4) admin_err("macwifi.space", "mb", mb, NULL);
+    else {
+        const char *const a[] = { "/usr/lib/lordos/dkms-try", kernel, NULL };
+        int had = macwifi_built(NULL);
+        macwifi_notes_drop(kernel, 0);                          /* what couldn't be built before is tried again */
+        admin_run_quiet(a);
+        ok = macwifi_built(kernel);
+        room = macwifi_room();
+        if (had <= macwifi_built(NULL)) lerr_set(as, sizeof as, "macwifi.asBefore", NULL);        /* else a kernel lost it meanwhile */
+        if (ok) admin_event("pkg changed");
+        else if (macwifi_noted(kernel) == 2) admin_err("macwifi.buildFailed", "kernel", kernel, "reason", as, NULL);
+        else if (room >= 0 && room < MACWIFI_LOW_MB) admin_err("macwifi.diskFull", "reason", as, NULL);
+        else admin_err("macwifi.buildCut", "kernel", kernel, "reason", as, NULL);
+    }
+    close(dl);
+    close(lk);
+    return ok ? 0 : -1;
+}
+
+/* mac-wifi-driver, with one of two words, compared whole; no other is taken and nothing else can be asked for. "build" only
+ * builds (macwifi_build). Root can't know whether the person was asked: the word says what may happen, so that the button that
+ * doesn't ask can't install anything. "install", the yes of a question: Debian's broadcom-sta-dkms, the running kernel's headers and
+ * linux-headers-amd64 (the headers of the kernels to come), and what they depend on. Both only on a Mac
  * of the list, read here again from the real /sys (hw/macwifi.h). From the packages the ISO brought when they are for this
  * kernel, or from Debian's repository. It never removes a package that was there, nor puts an older one in its place. With
  * the driver's package there and no module for this kernel, only the headers are installed, when they are missing, and
@@ -1842,7 +1880,8 @@ out:
  * is pkg-remove's (with --purge: its blacklist is a configuration file). */
 void pkg_act_mac_wifi(const AdminReq *r, const char *arg, size_t len) {
     (void)r;
-    if (len != 7 || memcmp(arg, "install", 7)) { admin_err("admin.invalidArgument", NULL); return; }
+    int build = len == 5 && !memcmp(arg, "build", 5);
+    if (!build && (len != 7 || memcmp(arg, "install", 7))) { admin_err("admin.invalidArgument", NULL); return; }
     MacWifi m;
     struct stat ls;
     if (lstat(PKG_SYS MACWIFI_LIST, &ls) || !S_ISREG(ls.st_mode) || ls.st_uid != PKG_ROOT_UID || (ls.st_mode & 022) || !macwifi_match(PKG_SYS, PKG_SYS MACWIFI_LIST, &m)) {
@@ -1855,7 +1894,9 @@ void pkg_act_mac_wifi(const AdminReq *r, const char *arg, size_t len) {
         admin_err("macwifi.kernel", "kernel", "?", NULL);
         return;
     }
-    if (macwifi_built(u.release)) {                             /* also after a cut: that one was finished */
+    if (build) {
+        if (macwifi_build(u.release)) return;
+    } else if (macwifi_built(u.release)) {                             /* also after a cut: that one was finished */
         int lk = lock_pkg();
         if (lk >= 0) { macwifi_recover(); close(lk); }
     } else if (macwifi_install(u.release, hdr)) return;

@@ -1181,6 +1181,7 @@
   "macwifi.nothingChanged": "Semmi más nem változott",
   "macwifi.notHere": "Ez csak ennél a számítógépnél végezhető el, a saját billentyűzetével vagy egerével",
   "macwifi.watched": "Ez nem végezhető el, amíg valaki egy másik számítógépről csatlakozik ehhez, vagy amíg a képernyője meg van osztva. Fejezd be azt, és próbáld újra",
+  "macwifi.askFirst": "Az illesztőprogram előkészítéséhez telepíteni kell valamit, és a LordOS előtte megkérdez. Semmi sem változott: próbáld újra",
   "macwifi.conflict": "Az illesztőprogram telepítése más programokat távolítana el, ezért semmi sem települt",
   "install.appleEfiNotAcknowledged": "A számítógép Touch Bar sávja, kamerája és fényérzékelője a saját lemezének EFI-partícióján lévő fájlokkal indul el. Menjen vissza a Lemez lépéshez, olvassa el a figyelmeztetést, és jelölje be a folytatáshoz. Semmi sem változott"
 }

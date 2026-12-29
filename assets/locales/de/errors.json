@@ -1181,6 +1181,7 @@
   "macwifi.nothingChanged": "Sonst hat sich nichts geändert",
   "macwifi.notHere": "Das geht nur an diesem Computer, mit seiner eigenen Tastatur oder Maus",
   "macwifi.watched": "Das geht nicht, solange jemand von einem anderen Computer aus mit diesem verbunden ist oder sein Bildschirm geteilt wird. Beende das und versuche es noch einmal",
+  "macwifi.askFirst": "Um den Treiber vorzubereiten, muss etwas installiert werden, und LordOS fragt dich vorher. Es wurde nichts geändert: Versuche es noch einmal",
   "macwifi.conflict": "Der Treiber würde andere Programme entfernen, deshalb wurde nichts installiert",
   "install.appleEfiNotAcknowledged": "Die Touch Bar, die Kamera und der Lichtsensor dieses Computers starten mit Dateien auf der EFI-Partition seines eigenen Datenträgers. Geh zurück zu Datenträger, lies die Warnung und bestätige sie, um fortzufahren. Es wurde nichts geändert"
 }

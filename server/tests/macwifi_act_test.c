@@ -305,6 +305,8 @@ static const char *act(const char *arg) {
     return said;
 }
 #define SAYS(want) CHECK(!strcmp(act("install"), want "\n"), "wanted: %s", want)
+/* the button that doesn't ask: never dpkg, never the network, whatever it finds */
+#define BUILDS(want, ...) do { CHECK(!strcmp(act("build"), want "\n"), "wanted: %s", want); CHECK(!ran_dpkg() && !fetches, __VA_ARGS__); } while (0)
 /* the action in a process of its own, for a power cut in the middle */
 static int ran_dpkg(void);
 static void act_cut(void) {
@@ -348,12 +350,13 @@ int main(void) {
         if (acts[i].fn == pkg_act_mac_wifi) { seen++; CHECK(acts[i].flags == A_FORK && !strcmp(acts[i].name, "mac-wifi-driver"), "administrators only"); }
     CHECK(seen == 1, "once in the table");
     fresh();
-    static const char *const bad[] = { "", "install ", "Install", "install\n", "installX", "remove", "install broadcom-sta-dkms", "force", "/etc", "-install", "instal\x01" };
+    static const char *const bad[] = { "", "install ", "Install", "install\n", "installX", "remove", "install broadcom-sta-dkms", "force", "/etc", "-install", "instal\x01", "build ", "build\n", "Build", "builds", "buil", "build install", "install build", "build " K };
     for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) CHECK(!strcmp(act(bad[i]), "ERR admin.invalidArgument\n") && !ran_dpkg() && !ran[0], "the word \"%s\"", bad[i]);
 
     /* ---- only on this Mac, with root's list ---- */
     fresh(); put(PKG_SYS "/sys/class/dmi/id/product_name", "MacBookPro8,3\n");
     SAYS("ERR macwifi.notThisMac"); CHECK(!ran_dpkg() && !ran[0], "another Mac: nothing is run");
+    BUILDS("ERR macwifi.notThisMac", "nor with the other word"); CHECK(!ran[0], "nothing is built either");
     fresh(); put(PKG_SYS "/sys/bus/pci/devices/0000:03:00.0/device", "0x43ba\n");
     SAYS("ERR macwifi.notThisMac");
     fresh(); chmod(PKG_SYS MACWIFI_LIST, 0666);
@@ -422,7 +425,7 @@ int main(void) {
     fresh();
     { int fd = open(PKG_DIR "/lock", O_RDWR | O_CREAT, 0600);
       CHECK(!flock(fd, LOCK_EX | LOCK_NB), "the lock");
-      SAYS("ERR pkg.busy"); CHECK(!ran_dpkg(), "another installation is running"); close(fd); }
+      SAYS("ERR pkg.busy"); CHECK(!ran_dpkg(), "another installation is running"); BUILDS("ERR pkg.busy", "it waits too"); CHECK(!ran[0], "and builds nothing"); close(fd); }
     fresh();
     { int up[2];
       if (pipe(up)) return 2;
@@ -436,6 +439,7 @@ int main(void) {
       }
       char x;
       CHECK(read(up[0], &x, 1) == 1, "the other program");
+      BUILDS("ERR pkg.dpkgBusy", "with apt running"); CHECK(!ran[0], "nothing is built");
       SAYS("ERR pkg.dpkgBusy"); CHECK(!ran_dpkg() && !listed("dkms") && !count(MACWIFI_NOTES "/*"), "apt is running"); tidy("dpkg busy");
       kill(c, SIGKILL); waitpid(c, NULL, 0); close(up[0]); close(up[1]); }
 
@@ -519,6 +523,42 @@ int main(void) {
     CHECK(!strncmp(said, "ERR macwifi.buildCut", 20) && !strstr(said, "asBefore"), "a kernel lost it: not \"as it was\"");
     THERE(); room_mb = 300; SAYS("OK macwifi.restart");
     THERE(); room_mb = 100; SAYS("ERR macwifi.space mb=175");
+
+    /* ---- the word "build" ---- */
+#define STATE_OF(pkg, state) (void)!system("sed -i '/^Package: " pkg "$/{n;s/^Status: .*/Status: " state "/}' " DPKG_STATUS)
+#define NOTED() (count(MACWIFI_NOTES "/broadcom-sta--*") == 2)
+    THERE(); BUILDS("OK macwifi.restart", "everything whole: it is only built");
+    CHECK(!strncmp(ran, TRY "/usr/sbin/modprobe", sizeof TRY + 17) && !access(ELSEWHERE, F_OK) && count(MACWIFI_NOTES "/broadcom-sta--*--" NEWER) == 1 && !strcmp(auto_list(), "other\n"), "by the same fixed path, for this kernel only");
+    THERE(); gone(PKG_SYS MACWIFI_STORE); BUILDS("OK macwifi.restart", "nor needs any package");
+    THERE(); driver_wakes = 1; BUILDS("OK macwifi.ready", "and it works at once");
+    THERE(); put(PKG_SYS "/lib/modules/" K "/updates/dkms/wl.ko.xz", "ko"); BUILDS("OK macwifi.restart", "it was built"); CHECK(!strstr(ran, "dkms-try"), "and isn't built twice");
+    THERE(); STATE_OF("gcc", "install ok unpacked"); BUILDS("OK macwifi.restart", "what others left waiting in dpkg isn't its business");
+    static const char *const waits[] = { "triggers-awaited", "triggers-pending" };
+    for (size_t i = 0; i < 2; i++) { char c[300]; THERE(); snprintf(c, sizeof c, "sed -i '/^Package: " MACWIFI_PKG "$/{n;s/^Status: .*/Status: install ok %s/}' " DPKG_STATUS, waits[i]); (void)!system(c); BUILDS("OK macwifi.restart", "%s is configured", waits[i]); }
+    THERE(); mode("refused"); BUILDS("ERR macwifi.buildFailed kernel=6.12.122+deb13-amd64 reason=macwifi.asBefore", "it can't be built: nothing is taken out");
+    CHECK(!strcmp(ran, TRY) && count(MACWIFI_NOTES "/broadcom-sta--*--" K) == 1 && !access(ELSEWHERE, F_OK), "and why stays written down");
+    THERE(); mode("cut"); BUILDS("ERR macwifi.buildCut kernel=6.12.122+deb13-amd64 reason=macwifi.asBefore", "cut short");
+    THERE(); mode("loses"); act("build"); CHECK(!strncmp(said, "ERR macwifi.buildCut", 20) && !strstr(said, "asBefore") && !ran_dpkg(), "a kernel lost it: not \"as it was\"");
+    THERE(); room_mb = 100; BUILDS("ERR macwifi.space mb=175", "no room"); CHECK(!ran[0] && NOTED(), "nothing is started");
+    /* anything missing or half done: it isn't its own to install, so the question has to come first */
+    static const char *const half[] = { "install ok unpacked", "install ok half-configured", "install reinstreq half-installed", "install reinstreq installed", "deinstall ok config-files", "deinstall ok not-installed" };
+    for (size_t i = 0; i <= sizeof half / sizeof *half + 4; i++) {
+        char c[300];
+        THERE();
+        if (i < sizeof half / sizeof *half) { snprintf(c, sizeof c, "sed -i '/^Package: " MACWIFI_PKG "$/{n;s/^Status: .*/Status: %s/}' " DPKG_STATUS, half[i]); CHECK(!system(c), "sed"); }
+        else switch (i - sizeof half / sizeof *half) {
+        case 0: gone(PKG_SYS "/lib/modules/" K "/build"); snprintf(c, sizeof c, "no headers"); break;
+        case 1: put(JOURNAL, "n dkms\nn " MACWIFI_PKG "\n"); chmod(JOURNAL, 0600); snprintf(c, sizeof c, "the journal"); break;
+        case 2: put(JOURNAL, "x\n"); chmod(JOURNAL, 0666); snprintf(c, sizeof c, "a journal that isn't followed"); break;
+        case 3: put(JOURNAL, "n " MACWIFI_PKG "\n"); chmod(JOURNAL, 0600); put(PKG_SYS "/lib/modules/" K "/updates/dkms/wl.ko.xz", "ko"); snprintf(c, sizeof c, "the journal, and built"); break;
+        default: installed(base, 2); gone(PKG_SYS "/var/lib/dpkg/info/" MACWIFI_PKG ".list"); snprintf(c, sizeof c, "no driver at all");
+        }
+        char *was = strdup(slurp(DPKG_STATUS));
+        int j = !access(JOURNAL, F_OK);
+        BUILDS("ERR macwifi.askFirst", "%zu, %s: it never installs", i, c);
+        CHECK(!ran[0] && NOTED() && !strcmp(was, slurp(DPKG_STATUS)) && j == !access(JOURNAL, F_OK) && !strcmp(auto_list(), "other\n"), "%zu, %s: nothing is run, written or deleted", i, c);
+        free(was);
+    }
 
     /* its headers are missing: only they are installed, as a dependency */
     P noh[2 + NALL];

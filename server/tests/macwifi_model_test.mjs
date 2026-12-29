@@ -1,7 +1,7 @@
 // macwifi_model_test.mjs — when Broadcom's Wi-Fi driver is offered and what the question says (sdk/macwifimodel.js)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { macWifiState, shouldAsk, questionLines, prepareLines, outcome, progressOf, cardOf, PANELS } from '../../sdk/macwifimodel.js';
+import { macWifiState, shouldAsk, questionLines, prepareLines, outcome, progressOf, cardOf, asksFirst, PANELS } from '../../sdk/macwifimodel.js';
 
 const mac = macWifiState({ match: true, model: 'MacBookPro11,1', chip: 'BCM4360', installed: false, active: false, store: true });
 assert.equal(shouldAsk(mac, undefined, true), true);
@@ -51,6 +51,10 @@ assert.deepEqual(prepareLines({ headers: false, unfinished: true, store: false }
 assert.equal(prepareLines({ headers: false, unfinished: false, store: true })[0], 'shell.macwifi.prepareWhat');
 assert.deepEqual(card({}, [], '', true).slice(0, 3), ['macwifi.notBuilt', 'rebuild', true], 'no matter, when it is there');
 assert.deepEqual([prepareLines({ store: true })[1], prepareLines({ store: false })[1]], ['shell.macwifi.offline', 'shell.macwifi.online'], 'and it says whether it needs the Internet');
+assert.deepEqual([{ code: 'macwifi.askFirst' }, { code: 'macwifi.needsInternet' }, new Error('macwifi.askFirst'), null].map(asksFirst), [true, false, false, false], 'root would have to install something: that is asked');
+const ui = fs.readFileSync(new URL('../../sdk/macwifi.jsx', import.meta.url), 'utf8');
+assert.deepEqual([...ui.matchAll(/'mac-wifi-driver', ('\w+')/g)].map((m) => m[1]), ["'install'", "'build'"], 'the two words, each in one place');
+assert.equal([...ui.matchAll(/onOk=\{install\}|onOk=\{build\}|: (build|install)\} \/>/g)].map((m) => m[0]).join(' '), 'onOk={install} onOk={install} : build} />', '"install" only from a question, "build" from the button that doesn\'t ask');
 assert.equal(shouldAsk({ ...mac, gone: true }, {}, true), false, 'nothing is asked that can\'t be done yet');
 
 // every text these can show is in the English catalog, with the variables that are given

@@ -1181,6 +1181,7 @@
   "macwifi.nothingChanged": "Başqa heç nə dəyişmədi",
   "macwifi.notHere": "Bunu yalnız bu kompüterdə, onun öz klaviaturası və ya siçanı ilə etmək olar",
   "macwifi.watched": "Kimsə bu kompüterə başqa kompüterdən qoşulu olduqda və ya onun ekranı paylaşıldıqda bunu etmək olmaz. Onu bitirib yenidən cəhd edin",
+  "macwifi.askFirst": "Drayveri hazırlamaq üçün nəsə quraşdırılmalıdır və LordOS bundan əvvəl sizdən soruşur. Heç nə dəyişmədi: yenidən cəhd edin",
   "macwifi.conflict": "Drayverin quraşdırılması başqa proqramları siləcəkdi, ona görə heç nə quraşdırılmadı",
   "install.appleEfiNotAcknowledged": "Bu kompüterin Touch Bar paneli, kamerası və işıq sensoru onun öz diskinin EFI bölməsindəki fayllarla işə düşür. Disk addımına qayıdın, xəbərdarlığı oxuyun və davam etmək üçün onu işarələyin. Heç nə dəyişdirilməyib"
 }

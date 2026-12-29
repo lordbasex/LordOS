@@ -680,7 +680,17 @@ installed (the headers; or what is missing of the driver, of what builds it and 
 `/usr/lib/lordos/mac-wifi/store` holds Debian's packages, unmodified, and `Packages` with each one's SHA-256; next to it is
 `LICENSE.broadcom-sta`, Broadcom's agreement. All of it is inside the live image, under the ISO's own checksum and signature.
 
-**`mac-wifi-driver`** (argument `install`, nothing else; administrators only; `pkg_act_mac_wifi`):
+**`mac-wifi-driver`** (argument `install` or `build`, compared whole, nothing else; administrators only; `pkg_act_mac_wifi`).
+
+**`build`** is what "Prepare Driver" sends when it doesn't ask. After reading the Mac again as in step 1 below, it runs
+`/usr/lib/lordos/dkms-try <running kernel>`, unless the driver is built already, and goes on with step 6. It never plans, downloads, installs or
+removes a package, and never starts `dpkg`, not even to finish what is waiting (`dkms-try` and DKMS
+only read its database and compare versions). If something would have to be installed (dpkg
+doesn't have the driver whole, this kernel's headers aren't there, or `mac-wifi.new` is), it changes nothing and answers
+`macwifi.askFirst`, and the desktop shows the question. Root can't know whether the question was shown: who can send `build` can
+send `install`. What the two words give is that the button that doesn't ask can't install anything.
+
+**`install`** is sent by the yes of a question:
 
 1. Reads the real `/sys` again and matches the Mac against the root-owned list. Any other computer: `macwifi.notThisMac`.
 2. Finishes what dpkg had left waiting, an earlier run of its own that was cut short too (below).

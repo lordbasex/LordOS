@@ -1181,6 +1181,7 @@
   "macwifi.nothingChanged": "Rien d’autre n’a changé",
   "macwifi.notHere": "Cela ne peut se faire que sur cet ordinateur, avec son propre clavier ou sa souris",
   "macwifi.watched": "Cela ne peut pas se faire tant que quelqu’un est connecté à cet ordinateur depuis un autre ou que son écran est partagé. Mettez-y fin et réessayez",
+  "macwifi.askFirst": "Il faut installer quelque chose pour préparer le pilote, et LordOS vous le demande avant. Rien n’a été modifié : réessayez",
   "macwifi.conflict": "Installer le pilote supprimerait d’autres programmes : rien n’a été installé",
   "install.appleEfiNotAcknowledged": "La Touch Bar, la caméra et le capteur de lumière de cet ordinateur démarrent avec des fichiers de la partition EFI de son propre disque. Revenez à Disque, lisez l’avertissement et cochez-le pour continuer. Rien n’a été modifié"
 }

@@ -1181,6 +1181,7 @@
   "macwifi.nothingChanged": "Nient’altro è cambiato",
   "macwifi.notHere": "Si può fare solo su questo computer, con la sua tastiera o il suo mouse",
   "macwifi.watched": "Non si può fare finché qualcuno è connesso a questo computer da un altro o il suo schermo è condiviso. Interrompi e riprova",
+  "macwifi.askFirst": "Per preparare il driver bisogna installare qualcosa, e LordOS te lo chiede prima. Non è cambiato nulla: riprova",
   "macwifi.conflict": "Installare il driver rimuoverebbe altri programmi, quindi non è stato installato nulla",
   "install.appleEfiNotAcknowledged": "La Touch Bar, la fotocamera e il sensore di luce di questo computer si avviano con file della partizione EFI del suo disco. Torna a Disco, leggi l’avviso e spuntalo per continuare. Non è stato modificato nulla"
 }

@@ -1180,6 +1180,7 @@
   "macwifi.nothingChanged": "Không có gì khác thay đổi",
   "macwifi.notHere": "Việc này chỉ làm được tại chính máy tính này, bằng bàn phím hoặc chuột của nó",
   "macwifi.watched": "Không thể làm việc này khi có người đang kết nối tới máy tính này từ máy khác hoặc màn hình đang được chia sẻ. Hãy kết thúc việc đó rồi thử lại",
+  "macwifi.askFirst": "Cần cài một thứ gì đó để chuẩn bị trình điều khiển, và LordOS hỏi bạn trước khi làm. Chưa có gì thay đổi: hãy thử lại",
   "macwifi.conflict": "Cài trình điều khiển sẽ gỡ các chương trình khác, nên không có gì được cài",
   "install.appleEfiNotAcknowledged": "Touch Bar, camera và cảm biến ánh sáng của máy tính này khởi động nhờ các tệp trên phân vùng EFI của ổ đĩa của chính nó. Hãy quay lại bước Ổ đĩa, đọc cảnh báo và đánh dấu để tiếp tục. Chưa có gì bị thay đổi"
 }

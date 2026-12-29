@@ -1181,6 +1181,7 @@
   "macwifi.nothingChanged": "Verder is er niets veranderd",
   "macwifi.notHere": "Dit kan alleen op deze computer, met zijn eigen toetsenbord of muis",
   "macwifi.watched": "Dit kan niet zolang iemand vanaf een andere computer met deze is verbonden of het scherm wordt gedeeld. Beëindig dat en probeer het opnieuw",
+  "macwifi.askFirst": "Er moet iets worden geïnstalleerd om de driver voor te bereiden, en LordOS vraagt je dat eerst. Er is niets gewijzigd: probeer het opnieuw",
   "macwifi.conflict": "De driver zou andere programma’s verwijderen, dus er is niets geïnstalleerd",
   "install.appleEfiNotAcknowledged": "De Touch Bar, de camera en de lichtsensor van deze computer starten met bestanden op de EFI-partitie van zijn eigen schijf. Ga terug naar Schijf, lees de waarschuwing en vink die aan om door te gaan. Er is niets gewijzigd"
 }

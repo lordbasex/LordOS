@@ -1182,6 +1182,7 @@
   "macwifi.nothingChanged": "Nic więcej się nie zmieniło",
   "macwifi.notHere": "Można to zrobić tylko na tym komputerze, jego własną klawiaturą lub myszą",
   "macwifi.watched": "Nie można tego zrobić, dopóki ktoś jest połączony z tym komputerem z innego lub jego ekran jest udostępniany. Zakończ to i spróbuj ponownie",
+  "macwifi.askFirst": "Aby przygotować sterownik, trzeba coś zainstalować, a LordOS najpierw o to pyta. Nic nie zostało zmienione: spróbuj ponownie",
   "macwifi.conflict": "Instalacja sterownika usunęłaby inne programy, więc niczego nie zainstalowano",
   "install.appleEfiNotAcknowledged": "Touch Bar, kamera i czujnik światła tego komputera uruchamiają się dzięki plikom na partycji EFI jego własnego dysku. Wróć do kroku Dysk, przeczytaj ostrzeżenie i zaznacz je, aby kontynuować. Nic nie zostało zmienione"
 }

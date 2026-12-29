@@ -1180,6 +1180,7 @@
   "macwifi.nothingChanged": "Tidak ada hal lain yang berubah",
   "macwifi.notHere": "Ini hanya bisa dilakukan di komputer ini, dengan papan ketik atau tetikusnya sendiri",
   "macwifi.watched": "Ini tidak bisa dilakukan selama seseorang terhubung ke komputer ini dari komputer lain atau layarnya dibagikan. Akhiri dulu, lalu coba lagi",
+  "macwifi.askFirst": "Ada yang harus dipasang untuk menyiapkan driver, dan LordOS bertanya kepada Anda sebelum itu. Tidak ada yang diubah: coba lagi",
   "macwifi.conflict": "Memasang driver akan menghapus program lain, jadi tidak ada yang dipasang",
   "install.appleEfiNotAcknowledged": "Touch Bar, kamera, dan sensor cahaya komputer ini menyala dengan berkas di partisi EFI pada disknya sendiri. Kembali ke Disk, baca peringatannya, dan centang untuk melanjutkan. Tidak ada yang diubah"
 }

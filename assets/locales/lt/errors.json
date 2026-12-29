@@ -1182,6 +1182,7 @@
   "macwifi.nothingChanged": "Daugiau niekas nepasikeitė",
   "macwifi.notHere": "Tai galima padaryti tik šiame kompiuteryje, jo paties klaviatūra ar pele",
   "macwifi.watched": "To negalima padaryti, kol kas nors prisijungęs prie šio kompiuterio iš kito arba bendrinamas jo ekranas. Baik tai ir bandyk dar kartą",
+  "macwifi.askFirst": "Kad tvarkyklė būtų paruošta, reikia kai ką įdiegti, o LordOS prieš tai tavęs paklausia. Niekas nepakeista: bandyk dar kartą",
   "macwifi.conflict": "Įdiegus tvarkyklę būtų pašalintos kitos programos, todėl nieko neįdiegta",
   "install.appleEfiNotAcknowledged": "Šio kompiuterio „Touch Bar“, kamera ir šviesos jutiklis paleidžiami iš failų, esančių jo paties disko EFI skaidinyje. Grįžkite į žingsnį „Diskas“, perskaitykite įspėjimą ir pažymėkite jį, kad tęstumėte. Niekas nepakeista"
 }

@@ -1,6 +1,7 @@
 // macwifi.jsx — Broadcom's own Wi-Fi driver, only on the Macs that need it and only after their person says yes
 // (docs/PACKAGES.md, "Broadcom Wi-Fi on Macs"). lord.hwinfo.macWifi() recognises the Mac by its model and its card; the
-// root action mac-wifi-driver checks both again and takes nothing but "install".
+// root action mac-wifi-driver checks both again and takes only "install", the yes of a question, or
+// "build", which installs nothing.
 //
 //   startMacWifi()   startShell: a few seconds into the session, asks once. "Not Now" is the default and is remembered
 //                    (settings.macWifi.asked); the installer hands it on to the new system.
@@ -18,7 +19,7 @@ import { ConfirmDialog, ProgressBar, typeScale, spacing } from './controls.jsx';
 import { Button } from './components.jsx';
 import { isLiveSystem } from './windows.js';
 import { useFirstStartOpen } from './firststart.jsx';
-import { macWifiState, shouldAsk, questionLines, prepareLines, outcome, progressOf, cardOf, PANELS } from './macwifimodel.js';
+import { macWifiState, shouldAsk, questionLines, prepareLines, outcome, progressOf, cardOf, asksFirst, PANELS } from './macwifimodel.js';
 
 const PKG = 'broadcom-sta-dkms';
 export const macWifi = createStore(macWifiState(null));
@@ -46,9 +47,11 @@ export const askMacWifi = () => step.set({ at: 'ask' });
 function run(at, action, arg, done) {
   step.set({ at, progress: 0 });
   admin.run(action, arg, (line) => step.set((s) => (s && s.at === at ? { ...s, progress: progressOf(line, s.progress) } : s)))
-    .then((line) => { refreshMacWifi(); step.set({ at: done(line) }); }, (e) => { refreshMacWifi(); step.set({ at: 'failed', error: e.message }); });
+    .then((line) => { refreshMacWifi(); step.set({ at: done(line) }); }, (e) => { refreshMacWifi(); step.set(asksFirst(e) ? { at: 'prepare', finish: true } : { at: 'failed', error: e.message }); });
 }
 const install = () => { remember(); run('work', 'mac-wifi-driver', 'install', (line) => outcome(line, isLiveSystem())); };
+// what "Prepare Driver" does when it doesn't ask
+const build = () => run('work', 'mac-wifi-driver', 'build', (line) => outcome(line, isLiveSystem()));
 // purge: the driver's file that keeps the free drivers from loading is a configuration file
 const remove = () => run('removing', 'pkg-remove', `${PKG} --purge`, () => 'removed');
 
@@ -69,7 +72,7 @@ function Steps({ s, st, th }) {
     const c = cardOf(st);
     return (
       <ConfirmDialog width={440} cautious handsDeny="never" final title={t('shell.macwifi.prepareTitle')} okLabel={t('shell.macwifi.rebuild')} cancelLabel={t('shell.macwifi.no')} onOk={install} onCancel={close}>
-        <View style={{ gap: spacing.s }}>{prepareLines(st).map((k) => <Line key={k} th={th}>{t(k, c.vars)}</Line>)}</View>
+        <View style={{ gap: spacing.s }}>{prepareLines(s.finish ? { ...st, unfinished: true } : st).map((k) => <Line key={k} th={th}>{t(k, c.vars)}</Line>)}</View>
       </ConfirmDialog>
     );
   }
@@ -122,7 +125,7 @@ export function MacWifiCard({ glyph, boxStyle }) {
         </View>
         <View style={{ gap: spacing.s, alignItems: 'stretch' }}>
           {card.act === 'rebuild' || card.act === 'prepare'
-            ? <Button handsDeny="never" disabled={!isAdmin} label={t('shell.macwifi.rebuild')} onClick={card.act === 'prepare' ? () => step.set({ at: 'prepare' }) : install} /> : null}
+            ? <Button handsDeny="never" disabled={!isAdmin} label={t('shell.macwifi.rebuild')} onClick={card.act === 'prepare' ? () => step.set({ at: 'prepare' }) : build} /> : null}
           {card.remove ? <Button disabled={!isAdmin} label={t('shell.macwifi.removeYes')} onClick={() => step.set({ at: 'remove' })} />
             : <Button disabled={!isAdmin || card.act !== 'install'} label={t('shell.macwifi.yes')} onClick={() => step.set({ at: 'ask' })} />}
         </View>

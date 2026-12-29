@@ -1181,6 +1181,7 @@
   "macwifi.nothingChanged": "Inget annat har ändrats",
   "macwifi.notHere": "Det här går bara att göra vid den här datorn, med dess eget tangentbord eller mus",
   "macwifi.watched": "Det här går inte att göra medan någon är ansluten till den här datorn från en annan eller dess skärm delas. Avsluta det och försök igen",
+  "macwifi.askFirst": "Något måste installeras för att förbereda drivrutinen, och LordOS frågar dig innan. Inget ändrades: försök igen",
   "macwifi.conflict": "Drivrutinen skulle ta bort andra program, så inget installerades",
   "install.appleEfiNotAcknowledged": "Datorns Touch Bar, kamera och ljussensor startar med filer på EFI-partitionen på dess egen skiva. Gå tillbaka till Skiva, läs varningen och kryssa för den för att fortsätta. Inget ändrades"
 }

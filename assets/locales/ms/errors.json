@@ -1180,6 +1180,7 @@
   "macwifi.nothingChanged": "Tiada apa-apa lagi yang berubah",
   "macwifi.notHere": "Ini hanya boleh dilakukan pada komputer ini, dengan papan kekunci atau tetikusnya sendiri",
   "macwifi.watched": "Ini tidak boleh dilakukan semasa seseorang bersambung ke komputer ini dari komputer lain atau skrinnya dikongsi. Tamatkannya dan cuba lagi",
+  "macwifi.askFirst": "Sesuatu perlu dipasang untuk menyediakan pemacu, dan LordOS bertanya kepada anda sebelum itu. Tiada apa-apa yang diubah: cuba lagi",
   "macwifi.conflict": "Memasang pemacu akan mengalih keluar program lain, jadi tiada apa-apa dipasang",
   "install.appleEfiNotAcknowledged": "Touch Bar, kamera dan penderia cahaya komputer ini bermula dengan fail pada partition EFI cakeranya sendiri. Kembali ke Cakera, baca amaran itu dan tandakannya untuk meneruskan. Tiada apa yang diubah"
 }

@@ -107,7 +107,22 @@
     closed('building it again', t('shell.macwifi.rebuild'));
     click(t('shell.macwifi.rebuild'));
     await sleep(500);
-    step('it is built again by the same action', JSON.stringify(P.sent[P.sent.length - 1]) === '["mac-wifi-driver","install"]' && P.sent.length === 4, JSON.stringify(P.sent));
+    step('it is built again with the word that installs nothing', JSON.stringify(P.sent[P.sent.length - 1]) === '["mac-wifi-driver","build"]' && P.sent.length === 4, JSON.stringify(P.sent));
+    P.plan.answer('OK', 'macwifi.restart');
+    await sleep(500);
+    click(t('network.close'));
+    // something would have to be installed and the desktop didn't know: root says so, and the question comes
+    await state('installed and not built, once more', { built: [], why: {} }, {}, 'shell.macwifi.notBuilt', true);
+    click(t('shell.macwifi.rebuild'));
+    await sleep(400);
+    P.plan.answer('ERR', 'macwifi.askFirst');
+    await sleep(800);
+    step('root would have to install something: it is asked, not failed', shows(t('shell.macwifi.prepareTitle')) && shows(t('shell.macwifi.finishWhat')) && !shows(t('shell.macwifi.failed')) && P.sent.length === 5);
+    closed('the question that root asked for', t('shell.macwifi.prepareTitle'));
+    await shot('ask-first');
+    click(t('shell.macwifi.rebuild'));
+    await sleep(400);
+    step('and its yes is the word that installs', JSON.stringify(P.sent[5]) === '["mac-wifi-driver","install"]' && P.sent.length === 6, JSON.stringify(P.sent));
     P.plan.answer('OK', 'macwifi.restart');
     await sleep(500);
     click(t('network.close'));
@@ -122,7 +137,7 @@
     await sleep(600);
     step('and Enter is no', !shows(t('shell.macwifi.prepareTitle')) && P.sent.length === before);
     click(t('shell.macwifi.rebuild')); await sleep(600); click(t('shell.macwifi.rebuild')); await sleep(400);
-    step('a yes sends it', P.sent.length === before + 1, JSON.stringify(P.sent));
+    step('a yes sends it', P.sent.length === before + 1 && P.sent[before][1] === 'install', JSON.stringify(P.sent));
     P.plan.answer('OK', 'macwifi.restart');
     await sleep(500);
     click(t('network.close'));
