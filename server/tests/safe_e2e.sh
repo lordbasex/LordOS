@@ -220,6 +220,10 @@ B2=$(du -m $S | cut -f1)
 
 echo "== closed for certain: only lord-sessiond, once the session has ended"
 sign_out() { "$B/safe-e2e" end $U certain 2>>$ERR; }
+# how many there are once the kernel has freed the last one, which it does by itself after a sign-out with a file open: at most 70 ms in 110 times, with that program
+# still there. The I/O errors that it logs when the program lets go are ext4 closing its journal with the key gone, after everything was saved: no loss of data
+# (docs/ENCRYPTED-DISKS.md 17.8)
+loops_soon() { for i in $(seq 200); do [ "$(loops)" = "$LOOPS0" ] && break; sleep 0.01; done; loops; }
 e $U "open|$S|password|$P" die >/dev/null
 su $U -c "head -c 8M /dev/urandom > $M/random; sync"; echo 3 > /proc/sys/vm/drop_caches
 cat > /tmp/holder.py <<'EOF'
@@ -240,7 +244,7 @@ su $U -c "echo \$\$ > /tmp/e2e-holder.pid; exec python3 -I /tmp/holder.py $M" & 
 is "a program has two files open; every mapping is one with its key" "$(maps) $(live) $(copies "$KEY")" "1 1 1 1"
 T0=$(date +%s%N); o=$(sign_out); T1=$(date +%s%N)
 is "closed" "$o" "left 0"; echo "      in $(((T1 - T0) / 1000000)) ms"
-is "no key's mapping, no loop device, no folder" "$(live) $(loops) $(findmnt -rno TARGET | grep -c "^/media/$U/")" "0 $LOOPS0 0"
+is "no key's mapping, no loop device, no folder" "$(live) $(loops_soon) $(findmnt -rno TARGET | grep -c "^/media/$U/")" "0 $LOOPS0 0"
 none_left "no key in all the memory, with that program running" "$KEY"
 is "it runs" "$(runs holder && echo yes)" yes
 touch /tmp/holder.go; sleep 1.5
@@ -358,10 +362,7 @@ if [ -n "${SAFE_E2E_DISK:-}" ]; then for FS in ext4 btrfs; do
     has "$FS: ⏏ with a file open: said to be in use" "$(cat /tmp/full.out)" '"code":"busy"'; echo "      in $((($(date +%s%N) - T0) / 1000000)) ms"
     for i in $(seq 200); do runs lsv || break; sleep 0.1; done
     is "$FS: sign-out, in use and with a full disk" "$(sign_out) $(live)" "left 0 0"
-    # the kernel frees the loop device by itself, at most 70 ms after in 30 times, with the program still there. The I/O errors that it logs when that program
-    # lets go are ext4 closing its journal with the key gone, after everything was saved: no loss of data (docs/ENCRYPTED-DISKS.md 17.8)
-    for i in $(seq 200); do [ "$(loops)" = "$LOOPS0" ] && break; sleep 0.01; done
-    is "$FS: and its loop device goes, with the file still open" "$(loops) $(runs reader && echo open)" "$LOOPS0 open"
+    is "$FS: and its loop device goes, with the file still open" "$(loops_soon) $(runs reader && echo open)" "$LOOPS0 open"
     stop reader; sleep 1; room
     has "$FS: whole" "$(e $U "open|$F|password|$P" "close|$F")" 'done {"path"'
     gone "$FS"; for i in $(seq 50); do umount /media/$U/host 2>/dev/null && break; sleep 0.2; done; rmdir /media/$U/host

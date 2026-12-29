@@ -989,7 +989,8 @@ On 2026-12-23, in throwaway virtual machines (Debian 13, kernel `6.12.122+deb13-
 - **Signing out with a file open and the disk below full**, again and again (2026-12-29, a virtual machine; a program waiting to write each time). Two things there look like a
   fault and aren't one:
   - *The loop device can last a moment longer than the sign-out.* The kernel frees it by itself. With safes as LordOS makes them, 58 times (33 on ext4, 25 on btrfs): gone at
-    once in all. With safes that grow (18), 30 times: at once in 25, and within 70 ms in 5, with the file still open. None was left. The script waits for it.
+    once in all. With safes that grow (18), 30 times: at once in 25, and within 70 ms in 5, with the file still open; and 80 times with room on the disk, at once in 52 and within
+    22 ms in 28. None was left. The script waits for it.
   - *The kernel logs I/O errors when the last program lets go of its file*: "Aborting journal", "lost sync page write", "I/O error while writing superblock". By then the key is
     gone and nothing under the mapping answers, and ext4 is closing its journal. Everything was saved before that: 8 of 8 files that were waiting for
     room at that moment were there afterwards, whole, and the safe opened again. **They aren't a loss of data.** What a program writes to that file after the sign-out isn't saved.
