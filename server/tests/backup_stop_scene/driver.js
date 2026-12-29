@@ -44,13 +44,16 @@
     ['save', `6000 ${DISK} syncfs`, (p) => p.phase === 'save', 'saving'],
   ];
   let runs = 0;
+
   const begin = async (phase, line, there) => {
     if (phase === 'large') { put('Fotos/video.mov', 'x'.repeat(8e6 + ++runs).repeat(4)); await sleep(1200); }
+    if (phase === 'clean') await command('plant');          // what another run left
     slow(line);
     await sleep(120);
     if (dest().state !== 'running') press(all(t('backup.nowAll'))[0]);
     const ok = await until(() => { const d = dest(); return d.state === 'running' && there(d.progress); }, 25000);
-    step(`${phase}: in the middle of it`, ok >= 0, `${JSON.stringify(dest().progress)} ${dest().state}`);
+    step(`${phase}: in the middle of it`, ok >= 0, `${JSON.stringify(dest().progress)} ${dest().state} ${dest().why}`);
+    if (ok < 0) await shot(`${phase}: not in it`);
     return ok >= 0;
   };
   const over = () => dest().state !== 'running' && !dest().stopping;
@@ -58,15 +61,14 @@
   (async () => {
     await sleep(2500);
     sdk.settings.set(sdk.menuBarPatch(sdk.settings.get(), 'backup', true));
-    // overdue by hours: it begins by itself, and it is caught as it counts
-    slow(PHASES[0][1]);
     sdk.wm.open('backup', { new: true });
     await sleep(1500);
     const w = (sdk.windows.get() || []).filter((x) => String(x.app || x.id).startsWith('backup')).pop();
     if (w) { sdk.wm.resize(w.id, 1040, 700); sdk.wm.center(w.id); sdk.wm.focus(w.id); }
     await sleep(600);
-    const auto = await until(() => dest().state === 'running', 40000);
-    step('overdue by five hours: it begins by itself', auto >= 0, JSON.stringify([dest().state, dest().why, dest().lastOk, dest().next]));
+    // (overdue by five hours: it would begin by itself five minutes after the session does. backup-sched-test does that part, with its own clock)
+    await until(() => dest().lastOk > 0, 5000);
+    step('it is overdue by hours', dest().lastOk > 0 && dest().lastOk < Date.now() / 1000 - 4 * 3600, JSON.stringify([dest().state, dest().why, dest().lastOk, dest().next]));
     for (const how of ['window', 'bar', 'command']) {
       for (const [phase, line, there, key] of PHASES) {
         if (!await begin(phase, line, there)) { slow(''); await until(over, 20000); continue; }
