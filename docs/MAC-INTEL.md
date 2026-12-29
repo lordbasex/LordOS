@@ -68,6 +68,7 @@ Each model is counted once, in the year it came out and in one column: the one t
 | 2019 | 7 | — | 2 | — | — | 5 |
 | 2020 | 6 | — | — | — | — | 6 |
 | **All** | **115** | **23** | **64** | **1** | **11** | **16** |
+
 "Nothing more needed" means that no optional package is needed for what is in the tables. `Xserve2,1` is there by similarity with the other two: there is
 no public report of it. Three laptops counted under "optional package" also have an old camera that needs something [by hand](#by-hand).
 

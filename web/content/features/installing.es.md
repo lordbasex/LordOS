@@ -28,6 +28,14 @@ Desde la 0.8.10.1, un **disco en blanco** (un disco nuevo, o el de una máquina 
 
 También desde la 0.8.10.1 se aceptan los discos particionados con **cfdisk, fdisk o sfdisk** (GitHub [#361](https://github.com/lordbasex/LordOS/issues/361)): antes se rechazaban con "la tabla de particiones tiene problemas". En todo lo demás la comprobación es igual de estricta, y cuando una tabla de verdad no está sana el instalador ahora dice qué comprobación falló: el disco no se puede leer, una cabecera está dañada, el disco se agrandó después de particionarlo, etc. Una partición FAT a la que le quedó el tipo "Linux filesystem" (el que cfdisk pone por defecto) se señala como el problema: cambiá su tipo a **EFI System** en tu herramienta de particiones y abrí el instalador de nuevo.
 
+## Qué Mac con Intel (en desarrollo)
+
+La próxima versión, después de la 0.8.10.5-beta, busca andar en la mayoría de las Mac con Intel y procesador de 64 bits, de 2006 a 2020 y sin chip T2. **La mayoría no la probó nadie.** De 115 modelos, nosotros no probamos ninguno en una Mac real; hubo quienes informaron que LordOS anda en tres (MacBookAir4,2, MacBookPro11,4 y MacBookPro12,1), y un informe dice que un cuarto, MacBookPro7,1, se congela al arrancar desde el pendrive. El resto debería andar en parte o del todo, según sus chips.
+
+- Para arrancar: mantené apretada **Option** al encender la Mac y elegí el pendrive.
+- Las Mac con **chip T2** (la iMac Pro y casi todas desde 2018) están planeadas para más adelante. Las que tienen un Core Solo o un Core Duo, de 2006, no pueden usar LordOS.
+- Si tenés una Mac con Intel, necesitamos que la pruebes y nos cuentes. [La lista, modelo por modelo](https://github.com/lordbasex/LordOS/blob/main/docs/MAC-INTEL.md) (en inglés), dice qué esperar, cómo arrancar en cada grupo y qué mandarnos.
+
 ## Computadoras de 64 bits con un EFI de 32 bits (en desarrollo)
 
 Algunas computadoras tienen un procesador de 64 bits y un EFI de 32 bits, el firmware que las arranca: once Mac con Intel de 2006 a 2008 (iMac5,1, 5,2 y 6,1, MacBook2,1, MacBookPro2,1 y 2,2, MacPro1,1 y 2,1, Macmini2,1, MacBookAir1,1 y Xserve1,1) y algunas PC y tablets. La ISO actual no arranca en ellas.

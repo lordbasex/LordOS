@@ -28,6 +28,14 @@ Since 0.8.10.1, a **blank disk** (a new disk, or a new virtual machine's, shown 
 
 Also since 0.8.10.1, disks partitioned with **cfdisk, fdisk or sfdisk** are accepted (GitHub [#361](https://github.com/lordbasex/LordOS/issues/361)): they were refused as "the partition table has problems". The check is as strict as before for everything else, and when a table really isn't sound the installer now says which check failed: the disk can't be read, a header is damaged, the disk was enlarged after partitioning, and so on. A FAT partition whose type was left as "Linux filesystem" (cfdisk's default) is named as the problem: change its type to **EFI System** in your partitioning tool and open the installer again.
 
+## Which Intel Macs (in development)
+
+The next version, after 0.8.10.5-beta, aims to work on most Intel Macs with a 64-bit processor, from 2006 to 2020 and without a T2 chip. **Nobody has tried most of them.** Of 115 models, we have tried none on a real Mac, users reported that LordOS works on three (MacBookAir4,2, MacBookPro11,4 and MacBookPro12,1), and one reported that a fourth, MacBookPro7,1, freezes when starting from the USB stick. The rest should work in part or in whole, going by their chips.
+
+- To start: hold **Option** when you turn the Mac on and choose the USB stick.
+- Macs with a **T2 chip** (iMac Pro, and most models from 2018 on) are planned for later. Those with a Core Solo or Core Duo, of 2006, can't run LordOS.
+- If you have an Intel Mac, we need you to try it and tell us. [The list, model by model](https://github.com/lordbasex/LordOS/blob/main/docs/MAC-INTEL.md), says what to expect, how to start on each group and what to send us.
+
 ## 64-bit computers with a 32-bit EFI (in development)
 
 Some computers have a 64-bit processor and a 32-bit EFI, the firmware that starts them: eleven Intel Macs from 2006 to 2008 (iMac5,1, 5,2 and 6,1, MacBook2,1, MacBookPro2,1 and 2,2, MacPro1,1 and 2,1, Macmini2,1, MacBookAir1,1 and Xserve1,1) and some PCs and tablets. The current ISO doesn't start on them.
