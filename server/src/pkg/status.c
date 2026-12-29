@@ -362,29 +362,45 @@ static int own_build(OwnTab *o, const char *info) {
     return 0;
 }
 
-static int own_load(const char *info) {
+static time_t keep_until;                   /* a worker's table is good for a moment even if dpkg is writing its lists */
+static time_t own_take(void) {              /* the worker's table, if there is one; the time now */
     pthread_mutex_lock(&own_lk);
     OwnTab *w = own_new;
     own_new = NULL;
     pthread_mutex_unlock(&own_lk);
-    static time_t keep_until;               /* a worker's table is good for a moment even if dpkg is writing its lists */
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     if (w) { own_free(&own); own = *w; free(w); keep_until = t.tv_sec + 3; }
-    if (own.loaded && t.tv_sec < keep_until && !strcmp(own.info, info)) return 0;
+    return t.tv_sec;
+}
+
+static int own_load(const char *info) {
+    time_t now = own_take();
+    if (now < keep_until && own.loaded && !strcmp(own.info, info)) return 0;
     keep_until = 0;
     return own_build(&own, info);           /* nothing to do when it is of the folder as it is now */
 }
 
-void dpkg_owner_warm(const char *info) {
+int dpkg_owner_ready(const char *info) {
+    time_t now = own_take();
+    struct stat st;
+    if (!info || !own.loaded || strcmp(own.info, info)) return 0;
+    if (now < keep_until) return 1;
+    if (stat(info, &st) || own.mtime != st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec) return 0;
+    keep_until = now + 3;                   /* what follows asks without reading, though dpkg starts now */
+    return 1;
+}
+
+int dpkg_owner_warm(const char *info) {
     OwnTab *w = calloc(1, sizeof *w);
-    if (!w) return;
-    if (!info || own_build(w, info)) { own_free(w); free(w); return; }
+    if (!w) return -1;
+    if (!info || own_build(w, info)) { own_free(w); free(w); return -1; }
     pthread_mutex_lock(&own_lk);
     OwnTab *old = own_new;
     own_new = w;
     pthread_mutex_unlock(&own_lk);
     if (old) { own_free(old); free(old); }
+    return 0;
 }
 
 int dpkg_owner(const char *info, const char *path, char *out, size_t n) {

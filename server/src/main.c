@@ -4847,6 +4847,9 @@ int main(int argc, char **argv) {
         /* sharing a screen or a window with a Linux app (the ScreenCast portal): its frames, after this render's damage */
         cast_pointer(s.cx, s.cy);
         cast_tick();
+        portal_tick();
+        double ptd = portal_timeout();
+        if (ptd >= 0 && (delay < 0 || ptd < delay)) delay = ptd;
         double cad = cast_timeout();
         if (cad >= 0 && (delay < 0 || cad < delay)) delay = cad;
         int bcw = bkclisrv_timeout_ms();                /* a lordos-backup peer whose time runs out */

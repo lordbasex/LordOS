@@ -20,9 +20,10 @@ int  castperm_get(const char *who);
 /* 0, or -1 when it couldn't be written down: it holds all the same until the session ends (a no for any name; the rest only
  * for one castperm_name_ok takes). */
 int  castperm_set(const char *who, int state);
-/* Reads which package brought what, on a thread of its own and only when it changed: ahead of the calls above and
- * launchid_of, that need it (a start script, a program not told apart while some app is refused: castperm_any_no). */
-void castperm_ready(void);
+/* Which package brought what, that the calls above and launchid_of may need (a start script, a program not told apart while
+ * some app is refused: castperm_any_no). Reading it is up to a second of a busy disk, so a thread does it, and only when
+ * it changed: 1 it is in hand (or can't be had), 0 it is being read: ask again in a moment (ui/portal.c waits, portal_tick). */
+int  castperm_ready(void);
 int  castperm_any_no(void);
 /* Refused by the person. who: the name known ("" none); sure: castperm_tell said it. 1 and the refused app in out (for the
  * notice), or 0. A no goes further than the name: with sure, every entry that starts the same program (Chrome's package

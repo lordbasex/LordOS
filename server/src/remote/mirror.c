@@ -593,7 +593,9 @@ void mirror_session(const char *json) {
      * drawing behind the lock (docs/SESSIONS.md) */
     /* a text console (Ctrl+Alt+Fn) locks the session too (lord-sessiond, vt_away) */
     /* and every AI agent stops (Hands, hands.h): the lock screen is never an agent's */
-    if (strstr(json, "\"lock\"") || strstr(json, "\"vt\"")) { share_session(SHARE_S_LOCK); portal_cast_away(1); cast_end_all(); vc_lock_all("screen"); safe_moment("lock"); hands_away(); secfield_wipe_all(); seckeep_wipe_all(); }
+    /* a console is only asked for here and may not come (Ctrl+Alt+F1 is this very desktop): the shares end, and the
+     * portal knows the session is away when the monitor goes (RP_UNDISPLAY), or it would refuse everybody until the next lock */
+    if (strstr(json, "\"lock\"") || strstr(json, "\"vt\"")) { share_session(SHARE_S_LOCK); if (strstr(json, "\"lock\"")) portal_cast_away(1); cast_end_all(); vc_lock_all("screen"); safe_moment("lock"); hands_away(); secfield_wipe_all(); seckeep_wipe_all(); }
     else if (strstr(json, "\"switch\"")) { share_session(SHARE_S_SWITCH); portal_cast_away(1); cast_end_all(); vc_lock_all("switch"); safe_moment("lock"); hands_away(); secfield_wipe_all(); seckeep_wipe_all(); }
     cube_guard_session(json);          /* the cube closes and its snapshots are freed (cube/guard.h) */
     send_json(RP_SESSION, json, 0);

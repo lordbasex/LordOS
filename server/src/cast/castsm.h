@@ -140,6 +140,11 @@ typedef struct { char who[CSM_WHO_MAX]; double at[CSM_INSIST_N], until; int n, t
 typedef struct { CsInsistOne o[CSM_INSIST_MAX]; int n; } CsInsist;
 void csm_insist_cancel(CsInsist *c, const char *who, double now);
 void csm_insist_picked(CsInsist *c, const char *who);
+/* It took away itself a chooser that was on screen: as a cancel, but told to nobody and with CSM_CLOSED_MS at least before
+ * the next one, so that one that does it all the time isn't a nuisance. who: that program alone, never "" (the others that
+ * can't be told apart did nothing). */
+#define CSM_CLOSED_MS 2000.0
+void csm_insist_closed(CsInsist *c, const char *who, double now);
 /* 1 while it must wait; tell is 1 the first time of each wait (the person is told once). */
 int  csm_insist_wait(CsInsist *c, const char *who, double now, int *tell);
 

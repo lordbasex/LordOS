@@ -131,7 +131,9 @@ int main(void) {
 
     /* ---- the lists read ahead, on another thread: the same answers ---- */
     CHECK(castperm_set("desktop:chrome", CASTPERM_DENY) == 0);
-    castperm_ready();
+    int ready = 0;
+    for (int i = 0; i < 2000 && !(ready = castperm_ready()); i++) usleep(1000);       /* 0 while the thread reads: asked again */
+    CHECK(ready == 1);
     for (int i = 0; i < 50; i++) { CHECK(denied("", 0, other) && !denied("", 0, tl)); usleep(1000); }
     CHECK(castperm_set("desktop:chrome", CASTPERM_ASK) == 0);
 

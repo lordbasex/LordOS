@@ -1517,7 +1517,7 @@ static int cast_away;                       /* the session is locked, switched a
 /* per session (the same index as csm.s): who asked (the app LordOS verified, "" when it can't tell: never the name a
  * process gives itself in /proc/<pid>/comm, which any process sets), who its restore token is for (the same app, or
  * csm_conn_key when it can't tell), and the bus's answer we wait for */
-static struct { char who[128], grant[CSM_WHO_MAX]; uint32_t serial; CastSource src[CSM_MAX_SOURCES]; int nsrc; char seen[128], exe[32]; int first, sure, pidfd1; unsigned pid; } cast_app[CSM_MAX];     /* pidfd1: a pidfd of pid, plus one */
+static struct { char who[128], grant[CSM_WHO_MAX]; uint32_t serial; CastSource src[CSM_MAX_SOURCES]; int nsrc; char seen[128], exe[32]; int first, sure, pidfd1; unsigned pid; uint64_t wait; } cast_app[CSM_MAX];     /* pidfd1: a pidfd of pid, plus one; wait: portal_tick */
 
 /* When who is "": only to name it in the indicator (sec/appid.h, "only to show it"), the app a process that left its
  * scope comes from (Chrome's browser process moves into the user's service manager), else its executable. Never for the
@@ -1535,6 +1535,8 @@ static int nrcalls;
 static uint32_t rcall_seq;
 
 static int cast_idx(const CsSess *s) { return (int)(s - csm.s); }
+/* on screen: the bus said who asks, and the lists were in hand */
+static int chooser_up(const CsSess *s) { return s->st == CS_CHOOSING && !cast_app[cast_idx(s)].serial && !cast_app[cast_idx(s)].wait; }
 static void cast_app_clear(int i) {
     if (cast_app[i].pidfd1 > 0) close(cast_app[i].pidfd1 - 1);
     memset(&cast_app[i], 0, sizeof cast_app[0]);
@@ -1561,16 +1563,32 @@ static int screen_who(unsigned *pid, int pidfd, char *who, size_t n, int *scoped
 static const char *screen_named(const char *who, int sure) { return sure || !strncmp(who, "desktop:lordos-web-", 19) ? who : ""; }
 
 /* One that insists (castsm.h): 1 not now; the shell says so the first time */
-static CsInsist insist;
+static CsInsist insist, closes;             /* closes: one that takes its own chooser away, by its process (closes_key) */
 static void cast_refused(const char *app, int many);
-static int insist_wait(const char *who, const char *named) {
+static const char *closes_key(unsigned pid) {
+    static char key[24];
+    if (pid) snprintf(key, sizeof key, "pid:%u", pid); else key[0] = 0;
+    return key;
+}
+static int insist_wait(const char *who, const char *named, unsigned pid) {
     int tell = 0, r = csm_insist_wait(&insist, who, ms_now(), &tell);
     if (tell) cast_refused(named, 1);
-    return r;
+    return r || csm_insist_wait(&closes, closes_key(pid), ms_now(), &tell);
+}
+static void insist_picked(const char *who, unsigned pid) { csm_insist_picked(&insist, who); csm_insist_picked(&closes, closes_key(pid)); }
+
+/* The answer to who asks may need the packages' lists (castperm_ready). While a thread reads them the request waits, and
+ * portal_tick looks again; past LISTS_WAIT_MS it goes on without them, reading what it needs. */
+#define LISTS_WAIT_MS 15000
+#define LISTS_LOOK_MS 20
+static int lists_wait(uint64_t *wait) {
+    if (*wait ? ms_now() >= *wait : castperm_ready()) { *wait = 0; return 0; }
+    if (!*wait) *wait = ms_now() + LISTS_WAIT_MS;
+    return !castperm_ready() || (*wait = 0);
 }
 /* the Screenshot portal's one request (below) */
 enum { SH_FREE, SH_ASKING, SH_CHOOSING, SH_SAVING };
-static struct { int id, color, st, sure, pidfd1; uint32_t serial; unsigned pid; char who[128], sender[256], handle[400]; } shot;
+static struct { int id, color, st, sure, pidfd1; uint32_t serial; unsigned pid; uint64_t wait; char who[128], sender[256], handle[400]; } shot;
 static int shot_seq;
 static int shot_busy(void);             /* a Screenshot request is being answered */
 static void shot_gone(int tell);
@@ -1719,7 +1737,7 @@ static void sc_create(const DMsg *m) {
     int e = csm_create(&csm, m->sender, o.session_token, &s);
     if (e) { cast_error(m, e); return; }
     if (gs_has_path(s->path)) { csm_end(s); cast_error(m, CSM_E_ARGS); return; }    /* a shortcuts session's object */
-    if (castperm_any_no()) castperm_ready();       /* a no reaches one that can't be told apart by its package */
+    castperm_ready();                       /* for its Start (cast_ask) */
     cast_app_clear(cast_idx(s));
     char handle[400];
     request_path(m->sender, o.token, s->id, handle, sizeof handle);
@@ -1814,6 +1832,12 @@ static void cast_refused(const char *app, int many) {
 static void cast_ask(CsSess *s, unsigned pid, int pidfd) {
     int i = cast_idx(s);
     cast_app[i].serial = 0;
+    if (lists_wait(&cast_app[i].wait)) {    /* again from portal_tick, with the pidfd kept meanwhile */
+        cast_app[i].pid = pid;
+        if (cast_app[i].pidfd1 > 0) close(cast_app[i].pidfd1 - 1);
+        cast_app[i].pidfd1 = pidfd >= 0 ? fcntl(pidfd, F_DUPFD_CLOEXEC, 3) + 1 : 0;
+        return;
+    }
     char *who = cast_app[i].who;
     who[0] = 0;
     char refused[sizeof cast_app[i].who];
@@ -1865,7 +1889,7 @@ static void cast_ask(CsSess *s, unsigned pid, int pidfd) {
         }
     }
     const char *named = screen_named(who, sure);
-    if (insist_wait(who, named)) {
+    if (insist_wait(who, named, pid)) {
         fprintf(stderr, "portal: %s asked for the screen too often: cancelled\n", known ? who : "an unknown program");
         respond(s->sender, s->req, 1);
         csm_chosen(&csm, s, NULL, 0);
@@ -1904,6 +1928,7 @@ static void sc_session_call(const DMsg *m) {
     CsSess *s = csm_find(&csm, m->sender, m->path);
     if (!s) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.UnknownObject", "no such session"); return; }
     if ((!strcmp(iface, SESS_IFACE) || !iface[0]) && !strcmp(mem, "Close")) {
+        if (chooser_up(s)) csm_insist_closed(&closes, closes_key(cast_app[cast_idx(s)].pid), ms_now());
         cast_close(s, 0);
         dbus_reply(&conn, m, NULL, NULL);
         return;
@@ -1942,7 +1967,7 @@ static void sc_prop(DBuf *b, const char *name) {
 
 void portal_cast_chosen(int id, const CastSource *src, int n) {
     CsSess *s = csm_by_id(&csm, id);
-    if (!s || s->st != CS_CHOOSING) return;
+    if (!s || !chooser_up(s)) return;
     char req[CSM_PATH_MAX];
     snprintf(req, sizeof req, "%s", s->req);
     uint32_t kinds[CSM_MAX_SOURCES];
@@ -1951,7 +1976,7 @@ void portal_cast_chosen(int id, const CastSource *src, int n) {
     int e = csm_chosen(&csm, s, kinds, n);
     if (e) { respond(s->sender, req, 2); csm_chosen(&csm, s, NULL, 0); return; }
     if (n == 0) { csm_insist_cancel(&insist, cast_app[cast_idx(s)].who, ms_now()); respond(s->sender, req, 1); return; }        /* Cancel */
-    csm_insist_picked(&insist, cast_app[cast_idx(s)].who);
+    insist_picked(cast_app[cast_idx(s)].who, cast_app[cast_idx(s)].pid);
     memcpy(cast_app[cast_idx(s)].src, src, sizeof src[0] * (size_t)n);   /* for a restore token (portal_cast_streams) */
     cast_app[cast_idx(s)].nsrc = n;
     if (cast_begin(id, src, n, s->cursor == CSM_CURSOR_EMBEDDED)) { respond(s->sender, req, 2); csm_failed(s); }
@@ -1961,7 +1986,7 @@ static void cast_perm(const char *app, int no);
 
 int portal_cast_allow(int id, int allow) {
     CsSess *s = csm_by_id(&csm, id);
-    if (!s || s->st != CS_CHOOSING || !cast_app[cast_idx(s)].first) return 1;
+    if (!s || !chooser_up(s) || !cast_app[cast_idx(s)].first) return 1;
     int i = cast_idx(s);
     int saved = !castperm_set(cast_app[i].who, allow ? CASTPERM_ALLOW : CASTPERM_DENY);
     if (!saved) fprintf(stderr, "portal: the choice about %s can't be saved: it holds until the session ends\n", cast_app[i].who);
@@ -2111,7 +2136,7 @@ int portal_cast_thumb(int id, const CastSource *src) {
     /* a Screenshot request's chooser (only one chooser is ever up: shot_busy, csm_choosing) */
     if (shot_busy() && shot.st == SH_CHOOSING && shot.id == id && !csm_choosing(&csm)) return cast_thumb(src, THUMB_W);
     CsSess *s = csm_by_id(&csm, id);
-    return s && s->st == CS_CHOOSING && !cast_app[cast_idx(s)].first ? cast_thumb(src, THUMB_W) : 0;
+    return s && chooser_up(s) && !cast_app[cast_idx(s)].first ? cast_thumb(src, THUMB_W) : 0;
 }
 
 /* ---- org.freedesktop.portal.Screenshot (approved by the maintainer 2026-11-22) ----
@@ -2153,7 +2178,7 @@ static void shot_request(const DMsg *m, int color) {
     request_path(m->sender, token, shot.id, shot.handle, sizeof shot.handle);
     reply_handle(m, shot.handle);
     if (cast_away) { respond(shot.sender, shot.handle, 2); shot_gone(0); return; }      /* as a share (sc_start) */
-    if (castperm_any_no()) castperm_ready();
+    castperm_ready();                       /* for shot_ask */
     DBuf b;
     dw_init(&b);
     dw_str(&b, m->sender);
@@ -2167,6 +2192,11 @@ static void shot_request(const DMsg *m, int color) {
 /* the bus said who asked: the chooser, unless the gate refuses (as cast_ask) */
 static void shot_ask(unsigned pid, int pidfd) {
     shot.serial = 0;
+    if (lists_wait(&shot.wait)) {
+        shot.pid = pid;
+        shot.pidfd1 = pidfd >= 0 ? fcntl(pidfd, F_DUPFD_CLOEXEC, 3) + 1 : 0;
+        return;
+    }
     int scoped, sure, known = screen_who(&pid, pidfd, shot.who, sizeof shot.who, &scoped, &sure);
     shot.pid = pid;
     shot.sure = sure;
@@ -2188,7 +2218,7 @@ static void shot_ask(unsigned pid, int pidfd) {
         return;
     }
     const char *named = screen_named(shot.who, sure);
-    if (insist_wait(shot.who, named)) {
+    if (insist_wait(shot.who, named, pid)) {
         fprintf(stderr, "portal: %s asked for the screen too often: cancelled\n", known ? shot.who : "an unknown program");
         respond(shot.sender, shot.handle, 1);
         shot_gone(0);
@@ -2225,7 +2255,7 @@ static void shot_taken(void) {
 void portal_shot_chosen(int id, const CastSource *src, const int *area, const char *path) {
     if (shot.st != SH_CHOOSING || shot.id != id || shot.color) return;
     if (!src) { csm_insist_cancel(&insist, shot.who, ms_now()); respond(shot.sender, shot.handle, 1); shot_gone(0); return; }
-    csm_insist_picked(&insist, shot.who);
+    insist_picked(shot.who, shot.pid);
     if (src->kind != CAST_SRC_MONITOR && (area || src->kind != CAST_SRC_WINDOW)) { respond(shot.sender, shot.handle, 2); shot_gone(0); return; }
     shot.st = SH_SAVING;
     if (!path || portal_shot_capture(id, src, area, path)) {
@@ -2272,7 +2302,7 @@ void portal_color_chosen(int id, const CastSource *src, int x, int y) {
     if (shot.st != SH_CHOOSING || shot.id != id || !shot.color) return;
     double rgb[3];
     if (!src) { csm_insist_cancel(&insist, shot.who, ms_now()); respond(shot.sender, shot.handle, 1); shot_gone(0); return; }
-    csm_insist_picked(&insist, shot.who);
+    insist_picked(shot.who, shot.pid);
     if (src->kind != CAST_SRC_MONITOR || portal_shot_pixel(src, x, y, rgb)) { respond(shot.sender, shot.handle, 2); shot_gone(0); return; }
     if (up) {
         DBuf b;
@@ -2653,7 +2683,11 @@ static void request_close(const DMsg *m) {
         if (!strcmp(picks[i].handle, m->path) && !strcmp(picks[i].sender, m->sender)) { pick_drop(i); found = 1; }
     for (int i = 0; m->sender && !found && i < nopens; i++)
         if (!strcmp(opens[i].handle, m->path) && !strcmp(opens[i].sender, m->sender)) { open_drop(i, 1); found = 1; }
-    if (m->sender && !found && shot.st != SH_FREE && !strcmp(shot.handle, m->path) && !strcmp(shot.sender, m->sender)) { shot_gone(1); found = 1; }
+    if (m->sender && !found && shot.st != SH_FREE && !strcmp(shot.handle, m->path) && !strcmp(shot.sender, m->sender)) {
+        if (shot.st == SH_CHOOSING) csm_insist_closed(&closes, closes_key(shot.pid), ms_now());
+        shot_gone(1);
+        found = 1;
+    }
     for (int i = 0; m->sender && !found && i < nholds; i++)
         if (!strcmp(holds[i].handle, m->path) && !strcmp(holds[i].sender, m->sender)) { hold_drop(i); found = 1; }
     for (int i = 0; m->sender && !found && i < ngsess; i++)
@@ -2665,7 +2699,12 @@ static void request_close(const DMsg *m) {
     /* a screen cast's Start: no Response, and the session stays as it was before Start */
     int was_choosing = 0;
     for (int i = 0; m->sender && i < CSM_MAX; i++)
-        if (csm.s[i].st == CS_CHOOSING && !strcmp(csm.s[i].req, m->path) && !strcmp(csm.s[i].sender, m->sender)) was_choosing = 1;
+        if (csm.s[i].st == CS_CHOOSING && !strcmp(csm.s[i].req, m->path) && !strcmp(csm.s[i].sender, m->sender)) {
+            was_choosing = 1;
+            if (chooser_up(&csm.s[i])) csm_insist_closed(&closes, closes_key(cast_app[i].pid), ms_now());
+            cast_app[i].serial = 0;
+            cast_app[i].wait = 0;
+        }
     CsSess *cs = NULL;
     if (!found && csm_request_close(&csm, m->sender, m->path, &cs) == CSM_OK) {
         if (was_choosing) chooser_gone(cs->id);
@@ -2892,6 +2931,26 @@ void portal_dispatch(void) {
         csm_token_drop(&csm, NULL);         /* another bus gives the same unique names again */
         nrcalls = 0;
     }
+}
+
+/* The requests that waited for the packages' lists (lists_wait), once they are there. */
+void portal_tick(void) {
+    for (int i = 0; up && i < CSM_MAX; i++)
+        if (cast_app[i].wait && csm.s[i].st == CS_CHOOSING) {
+            int fd = cast_app[i].pidfd1 > 0 ? fcntl(cast_app[i].pidfd1 - 1, F_DUPFD_CLOEXEC, 3) : -1;
+            cast_ask(&csm.s[i], cast_app[i].pid, fd);
+            if (fd >= 0) close(fd);
+        }
+    if (up && shot.wait && shot.st == SH_ASKING) {
+        int fd = shot.pidfd1 > 0 ? shot.pidfd1 - 1 : -1;
+        shot.pidfd1 = 0;
+        shot_ask(shot.pid, fd);
+        if (fd >= 0) close(fd);
+    }
+}
+double portal_timeout(void) {
+    for (int i = 0; up && i < CSM_MAX; i++) if (cast_app[i].wait && csm.s[i].st == CS_CHOOSING) return LISTS_LOOK_MS;
+    return up && shot.wait ? LISTS_LOOK_MS : -1;
 }
 
 static void changed(int i) {

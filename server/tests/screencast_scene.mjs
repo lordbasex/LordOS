@@ -136,6 +136,16 @@ await click(textId('Whole screen'));
 check('a click right after the pictures came, long after the request, shares nothing', calls.cast.length === before60 && shows('Whole screen'));
 castEvent('portal-cast-gone', { id: 60 });
 await flush();
+// the same with a frame drawn before they are: the chooser is up by then, but with nothing in it to click
+const raf = globalThis.requestAnimationFrame;
+globalThis.requestAnimationFrame = (fn) => { fn(); return 0; };
+castEvent('portal-cast', { id: 61, monitor: true, window: false, multiple: false, who: 'desktop:meetclient' });
+await flush();
+await click(textId('Whole screen'));
+check('nor does one after a first frame that had no pictures yet', calls.cast.length === before60 && shows('Whole screen'));
+castEvent('portal-cast-gone', { id: 61 });
+await flush();
+globalThis.requestAnimationFrame = raf;
 lord.portal.castThumb = thumb;
 
 // ---- a no that couldn't be saved ----
