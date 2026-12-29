@@ -36,11 +36,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
-- **Opening a window no longer makes everything look at all the settings again.** About half a second after a window opened, LordOS noted down where
-  it was and what was open, and told some 90 parts of the desktop (the menus, the cube, the keyboard, the widgets…) that the settings had changed: none of them draws
-  either. On a slow or a busy computer the frame in between came 40 to 50 ms late. Now nobody is told of what LordOS notes down by itself. Each save also looked for the paths of a
-  safe in every text of the settings, although no safe had been open since signing in: that is now done only once one has, and takes about half as long. With 100 KB of settings
-  it was 11 to 19 ms at each window on a fast computer. In every theme.
+- **Half a second after a window opens, what moves no longer skips frames.** A video or an animation could stop for an instant then, more on a slow
+  computer: a frame came 47 ms late in one of eight tries on a test computer. LordOS was noting down where the window was and what was open, and told
+  some 90 parts of the desktop (the menus, the cube, the keyboard, the widgets…) that the settings had changed, though none of them shows either. Now they aren't told.
+  - Saving the settings is lighter too: they were searched for paths of a safe each time, even with no safe opened since signing in. With 100 KB of settings that took
+    11 to 19 ms on a fast computer. Now it is done only once a safe has been opened, and takes about half as long.
+  - In every theme. Not measured on a Raspberry Pi or on an old laptop.
 - **Passwords: a change of how a vault opens that can't be saved is undone.** With the disk full or read only, a new recovery key, a new password or a way added or taken off was told as
   failed and stayed in memory, so a later save could write it. It is now put back as it was. And a vault with every place taken says so when there is none for a recovery key.
 - **Passwords: a key is never made without random bytes.** If the system couldn't give any, a recovery key, a generated password, a key file or a vault would have been made with
