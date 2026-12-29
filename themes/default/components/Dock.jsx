@@ -61,10 +61,11 @@ export function TrashIcon({ size: s, full }) {
 function useAutohide(mode, position, rectRef, keepOpen, areaRef, force, covered, full) {
   return useEdgeReveal({
     enabled: mode !== 'never' || !!full, may: mode === 'always' || !!covered || !!full, key: position, dwell: 120, hold: keepOpen, force,
-    // the edge of the display the Dock is on (the main one: docs/DISPLAYS.md)
+    // the edge of the display the Dock is on (the main one: docs/DISPLAYS.md), on its own side only: past it there may be
+    // another monitor, and the pointer over there brings nothing
     atEdge: (x, y) => {
       const A = areaRef.current, inX = x >= A.x && x < A.x + A.w, inY = y >= A.y && y < A.y + A.h;
-      return position === 'bottom' ? inX && y >= A.y + A.h - 2 : position === 'left' ? inY && x <= A.x + 1 : inY && x >= A.x + A.w - 2;
+      return inX && inY && (position === 'bottom' ? y >= A.y + A.h - 2 : position === 'left' ? x <= A.x + 1 : x >= A.x + A.w - 2);
     },
     isOver: (x, y) => { const r = rectRef.current; return !!r && x >= r.x0 - 8 && x < r.x1 + 8 && y >= r.y0 - 8 && y < r.y1 + 8; },
   });
@@ -283,14 +284,17 @@ export function Dock({ t, items: list, running, onOpen, onContext, onTrash, onTr
     return () => { a(); b(); };
   }, []);
 
-  if (hideMode !== 'never' && shown <= 0 && !dragging) return <Layer name="drag"><Poof poof={poof} size={BASE} reduce={reduce} /></Layer>;
+  // wholly out it isn't drawn, whatever hid it: also with the mode 'never', under a full-screen desktop
+  if (shown <= 0 && !dragging) return <Layer name="drag"><Poof poof={poof} size={BASE} reduce={reduce} /></Layer>;
 
   // The hit box covers only the bar until the pointer is on it; then it grows to fit the magnified
   // icons and the tooltip. A full-height box at rest would swallow clicks on windows just above the Dock.
+  // Its place is inside a box of its display's size that cuts what falls out of it, so while it slides nothing of it shows
+  // on a monitor beside its own. The tooltip, the dragged icon and the «poof» are in layers of their own, outside that box.
   const BH = m != null ? MAX + PAD * 2 + 34 : bar, BW = m != null ? MAX + PAD * 2 : bar;
-  const box = position === 'bottom' ? { left: start, top: AB - (MARGIN - hide) - BH, width: glen, height: BH }
-    : position === 'left' ? { left: AX + MARGIN - hide, top: start, width: BW, height: glen }
-      : { left: AR - (MARGIN - hide) - BW, top: start, width: BW, height: glen };
+  const box = position === 'bottom' ? { left: start - AX, top: area.h - (MARGIN - hide) - BH, width: glen, height: BH }
+    : position === 'left' ? { left: MARGIN - hide, top: start - AY, width: BW, height: glen }
+      : { left: area.w - (MARGIN - hide) - BW, top: start - AY, width: BW, height: glen };
   const back = position === 'bottom' ? { left: 0, right: 0, bottom: 0, height: bar }
     : position === 'left' ? { left: 0, top: 0, bottom: 0, width: bar } : { right: 0, top: 0, bottom: 0, width: bar };
   const place = (i) => (position === 'bottom' ? { left: iconC[i] - sizes[i] / 2, bottom: PAD }
@@ -343,6 +347,7 @@ export function Dock({ t, items: list, running, onOpen, onContext, onTrash, onTr
 
   return (
     <>
+      <View style={{ position: 'absolute', left: AX, top: AY, width: area.w, height: area.h, overflow: 'hidden', pointerEvents: 'box-none' }}>
       <View onMouseMove={(e) => setM(vert ? e.y : e.x)} onMouseLeave={() => setM(null)}
         style={{ position: 'absolute', ...box, direction: 'ltr' }}>
         <View style={{ position: 'absolute', ...back, borderRadius: Math.min(20, Math.floor(bar / 2)),
@@ -395,6 +400,7 @@ export function Dock({ t, items: list, running, onOpen, onContext, onTrash, onTr
             )}
           </View>
         )))}
+      </View>
       </View>
       {/* the name tooltip (not while the icon's menu is open: the menu takes that place) */}
       <Layer name="tooltip">

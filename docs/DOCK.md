@@ -271,6 +271,14 @@ The state only changes when crossing those limits. Moving the mouse over the res
 doesn't redraw anything, and the animation redraws only the Dock, not the desktop. Magnification
 already worked this way: its state belongs to the Dock component.
 
+**Only on its own display.** The Dock is drawn inside a box the size of its display that cuts what falls out of it, so
+while it slides nothing of it shows on a monitor beside its edge, and once out it isn't drawn at all, whatever hid it: also
+with **Hide the Dock: Never**, under a window full screen in its own desktop. Only the edge of its own display brings it
+back; the pointer on the other monitor doesn't. The name tooltip, a dragged icon and the «poof» are in layers of their own
+and aren't cut. Cube's reef works the same way, and Classic's and Luna's taskbars do it with `FullscreenEdge`
+(`sdk/fullscreenedge.jsx`). Tests: `server/tests/bars_own_display_scene.mjs` (every theme and edge, frame by frame) and
+`server/tests/dock_other_display_scene` (the other monitor's pixels, in a headless session).
+
 ### Only when a window covers it (0.8.8.6, issue #46)
 
 Settings → Desktop & Dock → **Hide the Dock** has three choices: **Never**, **When covered** and

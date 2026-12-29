@@ -63,8 +63,8 @@
     },
     {
      "path": "components/Dock.jsx",
-     "size": 25497,
-     "sha256": "0749763888b3ab8b3f5601b171e52116c9427e03b6a61b09c3e5617465aa39c3"
+     "size": 26109,
+     "sha256": "0311090514e4a851ede70e106c1bb57e0bdd78823fef10ace83b3d56be46dc8e"
     },
     {
      "path": "components/Launchpad.jsx",
@@ -1213,8 +1213,8 @@
     },
     {
      "path": "components/Reef.jsx",
-     "size": 8142,
-     "sha256": "6005a9636188ef9250f990727f0d92cdc58f164de25c9beb623410f173630b0e"
+     "size": 8429,
+     "sha256": "79fc8a6d99aecb6201f2097abdbdabfcae492f277a1caf7316fa8c13c093eba0"
     },
     {
      "path": "components/TideBar.jsx",

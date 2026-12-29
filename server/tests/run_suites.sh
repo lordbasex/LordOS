@@ -1993,6 +1993,13 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "workspaces-test (themes/workspaces on three displays)" node tests/workspaces_test.mjs
     else skip "workspaces-test" "node and the repository's node_modules (npm install)"; fi
+    # a Dock, a menu bar or a taskbar that hides never shows on the monitor beside its own: every theme, a monitor past each
+    # edge, each way of hiding, every frame of the slide
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic luna cube workspaces; do
+            run "bars-own-display-scene-$th (sdk/barreveal.js, sdk/fullscreenedge.jsx over themes/$th)" node tests/workspaces_test.mjs bars_own_display_scene.mjs "$th"
+        done
+    else skip "bars-own-display-scene" "node and the repository's node_modules (npm install)"; fi
     if have node; then run "workspaces-model-test (themes/workspaces/model, tokens.js, sdk/thememeta.js)" node tests/workspaces_model_test.mjs; fi
     # (0.8.9) the first-start desktop chooser: who sees it, the random order, the steps across the live theme switch,
     # and the whole wizard drawn over each theme (sdk/firststart.jsx)
@@ -2373,6 +2380,17 @@ EOF
             *) bad "dock-click-scene $th (tests/dock_click_scene, headless lord-server + deco-client)" ;;
         esac
     done
+    # Flow's Dock with a monitor beside it, full screen and sliding: the other monitor's picture doesn't change by a pixel, and
+    # clicks go through the Dock's layer (the test hooks' real pointer and picture)
+    if [ -x build/lord-server-test ] && have python3; then
+        SCENE_SERVER=build/lord-server-test SCENE_ARGS=--test-hooks SCENE_SIZE=2560x800 SCENE_TIMEOUT=170 \
+            sh tests/app_scene_headless.sh dock_other_display_scene "$T/scene" default es >"$T/out" 2>&1
+        case $? in
+            0) ok "dock-other-display-scene (tests/dock_other_display_scene, headless lord-server-test)" ;;
+            77) skip "dock-other-display-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
+            *) bad "dock-other-display-scene (tests/dock_other_display_scene, headless lord-server-test)"; cat "$T/out" ;;
+        esac
+    else skip "dock-other-display-scene" "build/lord-server-test (make build/lord-server-test) and python3"; fi
     # (0.8.10.3, GitHub #481) the optional Style colours: the accent border on the active window (a LordOS window and two
     # Linux windows, client.sh), a colour of one's own, the widgets' colour; none of it in a theme that doesn't list them
     for c in "default en dark" "classic ar light" "workspaces en dark"; do
