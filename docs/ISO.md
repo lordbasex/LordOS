@@ -793,7 +793,10 @@ and 7.4-rc7. The first fault is in the three too: none of their `kaslr.c` has a 
 
 **Is it only the virtual machine?** Nothing in either fault is about the firmware's own code. Debian's 32-bit UEFI of 2020 and of 2022 stop too (5 of 16 and 7 of 19), but
 they are older versions of the same firmware. A [published memory map](https://lkml.iu.edu/hypermail/linux/kernel/0906.1/01926.html) of a MacBook with a Core 2 T7400 and 4 GB has the shape the second fault needs: one stretch from 1 MB to 3.04 GB, and
-nothing above 4 GB. That map is the BIOS one, not the EFI's own list, so it shows that the fault is likely there, not that it happens. **Whether a real Mac stops, nobody has seen.** The first fault needs
+nothing above 4 GB. That map is the BIOS one, not the EFI's own list, so it shows that the fault is likely there, not that it happens. **We haven't seen a real Mac stop this way.** But owners of a Mac Pro
+1,1 or 2,1, whose EFI is 32-bit, start Linux with `noefi`, which is the same switch as `efi=noruntime` in Linux's code (`disable_runtime` in `drivers/firmware/efi/efi.c`): one
+[wrote in 2019](https://blog.sergem.net/boot-ubuntu-18-04-1-live-usb-on-macpro-11/) that without it the screen stays black, while that page's author no longer needed it, and a
+[guide](https://wiki.ponovo.rs/wiki/Linux_on_Mac_Pro_1.1/2.1) says that without it the installer doesn't start. None of them says why, so it isn't proof of these two faults. The first fault needs
 memory above 4 GB, which among these Macs, as far as we know, only the Mac Pro and the Xserve can have.
 
 **What LordOS does: `efi=noruntime`, on a 32-bit EFI only.** Linux then never calls the firmware once it runs, so neither fault can act.
