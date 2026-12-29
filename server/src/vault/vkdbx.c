@@ -728,6 +728,9 @@ static int ways_of_file(const char *id, const uint8_t *f, size_t n, KWays *w, in
     return -1;
 }
 
+/* How many ways a vault has besides the file's own: what its list has room for, so that every one of them is seen, is asked for, and can be taken off */
+#define WAYS_ROOM (VF_MAX_SLOTS - 1)
+_Static_assert(WAYS_ROOM <= KWAYS_MAX, "WAYS_ROOM");
 /* The ways as slots: what the status shows and the security key's thread reads. */
 static void slots_of(Vault *v, const Opens *o, const KWays *w, int main, const KdbxKdf *kdf) {
     static const uint8_t mt[] = { VS_PASSWORD, VS_PASSKEY, VS_KEYFILE, VS_RECOVERY };
@@ -1029,7 +1032,7 @@ static int take_in(const Kd *k, KdbxDoc *nd, const KSnap *s, const KdbxDoc *ours
 static int ways_join(Opens *o, const Opens *mine) {
     int more = 0;
     if (!o->has_ring || !mine->has_ring || memcmp(o->ring, mine->ring, 32) || memcmp(o->w.id, mine->w.id, 16) || memcmp(o->comp, mine->comp, 32)) return 0;
-    for (int i = 0; i < mine->w.n && o->w.n < KWAYS_MAX; i++) {
+    for (int i = 0; i < mine->w.n && o->w.n < WAYS_ROOM; i++) {
         int have = 0;
         for (int q = 0; q < o->w.n; q++) have |= !memcmp(o->w.w[q].salt, mine->w.w[i].salt, 32);
         if (have) continue;
@@ -2338,6 +2341,8 @@ static int rotated(Opens *o, int main, const VFactors *f, char rec[48], KWKeep *
         (*ng)++;
         if (f && composite(main, f, o->comp, err, errn)) return -1;
     }
+    snprintf(err, errn, "too-many");
+    if (*ng > WAYS_ROOM) return -1;
     snprintf(err, errn, "memory");
     o->main = main;
     if (kways_rotate(&o->w, o->ring, o->comp, g, *ng)) return -1;
@@ -2405,8 +2410,8 @@ static int rotated_both(const char *o_id, Opens *o, const KWPw *pw, const BothKe
     }
     snprintf(err, errn, "keys-away");
     if (*left) return -1;
-    snprintf(err, errn, "missing-factor");
-    if (!*ng) return -1;
+    snprintf(err, errn, *ng ? "too-many" : "missing-factor");
+    if (!*ng || *ng > WAYS_ROOM) return -1;
     snprintf(err, errn, "memory");
     int bad = recovery_keep(rec, &r);
     sm_wipe(&r, sizeof r);
@@ -2701,12 +2706,26 @@ void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
     reply(c, id, &b);
 }
 
+/* 1: there is a place for one key more, in a vault that needs both or is to: the ones that were touched or made for the change, and the ones that stay without it */
+int kd_room(const Vault *v) {
+    const Opens *o = v->k->o;
+    char id[17];
+    int n = 0;
+    if (!va_both()) return o->w.n < WAYS_ROOM;
+    for (int i = 0; i < arm->ng; i++) n += !out_is((hexs(arm->g[i].salt, 8, id), id));
+    for (int i = 0; kways_is_both(&o->w) && !v->k->stale && i < o->w.n; i++) {
+        int in = goes(&o->w.w[i], arm->slot);
+        for (int q = 0; q < arm->ng && !in; q++) in = !memcmp(arm->g[q].salt, o->w.w[i].salt, 32);
+        n += !in;
+    }
+    return n < WAYS_ROOM && arm->ng < KWAYS_MAX;
+}
 /* a key the vault doesn't have, made for a vault that is to need both: it goes in with the change, not before */
 void kd_gather_new(Chan *c, uint32_t id, Vault *v, const VFactors *f, const char *label, const VSlot *fido) {
     char ids[17];
     if (!va_both() || !v->unlocked || !v->k) { reply_err(c, id, "cancelled"); return; }
     if (!kd_proved(v)) { reply_err(c, id, "prove"); return; }
-    if (arm->ng >= KWAYS_MAX - 1) { reply_err(c, id, "too-many"); return; }
+    if (!kd_room(v)) { reply_err(c, id, "too-many"); return; }
     if (key_keep(&arm->g[arm->ng], fido, f->fido, 1)) { reply_err(c, id, "memory"); return; }
     memcpy(arm->gid[arm->ng], fido->hmac_salt, 8);
     snprintf(arm->gl[arm->ng++], sizeof arm->gl[0], "%s", label ? label : "");
@@ -2824,7 +2843,7 @@ static void kd_slot_both(Chan *c, uint32_t id, Vault *v, const char *op, const V
     }
     if (add) {
         snprintf(err, sizeof err, "too-many");
-        if (o->w.n >= KWAYS_MAX) goto no;
+        if (o->w.n >= WAYS_ROOM) goto no;
         snprintf(err, sizeof err, "memory");
         if (key_keep(g, fido, f->fido, 1) || kways_add_both(&o->w, o->ring, g, b->pwkey) < 0) goto no;
         way_id(&o->w.w[o->w.n - 1], w);

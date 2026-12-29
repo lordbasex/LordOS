@@ -1806,11 +1806,13 @@ static void op_slot(Chan *c, uint32_t id, Vault *v, const char *op, const Vj *j,
     int type = slot_type_of(method);
     if (!strcmp(op, "password-change")) type = VS_PASSWORD;
     if (!type || type == VS_RECOVERY || type == VS_BOTH) { reply_err(c, id, "bad-method"); return; }
-    if (v->h.nslots >= VF_MAX_SLOTS) { reply_err(c, id, "too-many"); return; }
+    int both = v->k && kd_for_both(v);
+    if (!both && v->h.nslots >= VF_MAX_SLOTS) { reply_err(c, id, "too-many"); return; }
     /* a key the vault already has, touched to go on opening it: a conversion, or the others when one is taken off */
     int keep = v == &vaults[V_MAIN] && !strcmp(op, "slot-add") && (va_armed() == VA_CONVERT || va_armed() == VA_CHANGE);
     if (keep && type == VS_FIDO2 && va_both() && vj_getb(j, 0, "new", 0)) keep = 0;      /* one the vault doesn't have, for a vault that is to need both (kd_gather_new) */
     if (v->k && !keep && type == VS_FIDO2 && !kd_proved(v)) { reply_err(c, id, "prove"); return; }      /* before asking for a touch */
+    if (both && !keep && type == VS_FIDO2 && !kd_room(v)) { reply_err(c, id, "too-many"); return; }     /* the same: only a key more takes a place */
     if (type == VS_FIDO2) { fido_start(c, id, keep ? FJ_KEEP : FJ_ADD, VS_FIDO2, (int)(v - vaults), j, 0); return; }
     if (!strcmp(op, "password-change") && !v->k) {
         /* ask for the current password (even if it is unlocked) */

@@ -969,6 +969,50 @@ static void test_untouched(void) {
     ok(!heard_of(rec_old, &no, V->k->o), "nor is it, when a key that is here doesn't open it");
     vault_lock(V);
 }
+/* As many ways as the list of a vault shows, and not one more: every key that opens it is there, and can be taken off */
+static int listed(void) { return V->h.nslots == V->k->o->w.n + 1; }
+static void all_open(const char *pw, int n, const char *what) {
+    int bad = 0;
+    vault_lock(V);
+    for (int key = 1; key <= n; key++) { if (!good_(both_open(pw, key))) { printf("    key %d doesn't open it: %s\n", key, last); bad = 1; } vault_lock(V); }
+    ok(!bad, what);
+    ok(good_(both_open(pw, 1)) && listed(), "all of them are in the list");
+}
+static void test_room(void) {
+    uint8_t a[32], b[32];
+    snprintf(ctx, sizeof ctx, "as many keys as there is room for");
+    vault_up(); unlock_old(); who_now(1);
+    int more = 0;
+    for (plugged = 3; plugged <= 13; plugged++) more += good_(ask("{\"op\":\"slot-add\",\"method\":\"fido\"}"));
+    ok(more == 11 && V->k->o->w.n == 13, "thirteen");
+    who_now(1); now_both(1);
+    ok(touch_new(14) && touch_new(15), "two more, made with another password");
+    sum_of(P(FILE_), a);
+    int was = touches;
+    ok(!touch_new(16) && bad_(last, "too-many") && touches == was, "a third: there is no room, and it isn't touched for nothing");
+    sum_of(P(FILE_), b);
+    ok(!memcmp(a, b, 32), "nothing is written");
+    ok(good_(ask(PW_NEW "}")) && V->k->o->w.n == 15, "with those, it is changed");
+    all_open("new", 15, "each of the fifteen opens it");
+    /* full: a key more has no place. What doesn't add one is done as ever */
+    who_new(2); plugged = 16;
+    ok(bad_(ask("{\"op\":\"slot-add\",\"method\":\"fido\"}"), "too-many"), "full: not one more");
+    ask("{\"op\":\"prepare\",\"what\":\"change\"}");
+    ok(touch(15), "one it has is touched to stay");
+    ok(good_(ask("{\"op\":\"password-change\",\"password\":\"old\"}")) && V->k->o->w.n == 15, "another password");
+    all_open("old", 15, "and the fifteen open it");
+    /* one in the place of another */
+    who_now(2);
+    find_slot(7);
+    now_both(1);
+    plugged = 16;
+    ok(good_(askf("{\"op\":\"slot-add\",\"method\":\"fido\",\"new\":true,\"out\":\"%s\"}", slotA)), "a new one, with one left out");
+    ok(bad_(ask(PW_NEW "}"), "too-many"), "without leaving it out after all: no");
+    ok(good_(askf(PW_NEW ",\"out\":\"%s\"}", slotA)) && V->k->o->w.n == 15 && listed(), "leaving it out: it is done");
+    vault_lock(V);
+    ok(good_(both_open("new", 16)) && (vault_lock(V), !good_(both_open("new", 7))), "the new one opens it, and the other doesn't");
+    vault_up();
+}
 static void test_stay(void) {
     char k1[17], k2[17], p[80], wid[33];
     uint8_t a[32], b[32];
@@ -4223,7 +4267,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "rules")) test_rules();
     if (!strcmp(argv[1], "key")) test_key();
     if (!strcmp(argv[1], "both")) test_both();
-    if (!strcmp(argv[1], "proof")) { use_both(1); test_proof(); test_untouched(); use_both(0); }
+    if (!strcmp(argv[1], "proof")) { use_both(1); test_proof(); test_untouched(); test_room(); use_both(0); }
     if (!strcmp(argv[1], "lastway")) { test_lastway(); use_both(1); lastway_both(); }
     if (!strcmp(argv[1], "ways")) test_ways();
     for (size_t i = 0; i < sizeof changes / sizeof *changes; i++) if ((argv[1][0] >= '0' && argv[1][0] <= '9' && atoi(argv[1]) == (int)i)) test_change(&changes[i]);
