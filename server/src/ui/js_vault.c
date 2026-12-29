@@ -204,7 +204,25 @@ static JSValue f_prompt_done(JSContext *c, JSValueConst t, int argc, JSValueCons
     return JS_UNDEFINED;
 }
 
+/* offer(path) → what the file is, to ask the person about it in Passwords (vplace.h vplace_offer). The shell's only: an isolated or a
+ * Linux app can ask for a file to be opened, as with any other. Never on an agent's input, nor with a remote viewer here */
+static int (*alone_fn)(void);
+void js_vault_set_alone(int (*fn)(void)) { alone_fn = fn; }
+static JSValue f_offer(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    HANDS_GUARD(c);
+    (void)t;
+    if (alone_fn && !alone_fn()) return JS_ParseJSON(c, "{\"why\":\"remote\"}", 16, "<offer>");
+    size_t n = 0;
+    const char *p = argc > 0 && JS_IsString(argv[0]) ? JS_ToCStringLen(c, &n, argv[0]) : NULL;
+    if (!p || strlen(p) != n) { JS_FreeCString(c, p); return js_throw_code(c, "sys.badArgument", NULL); }
+    static char j[3 * PATH_MAX];
+    vplace_offer(p, j, sizeof j);
+    JS_FreeCString(c, p);
+    return JS_ParseJSON(c, j, strlen(j), "<offer>");
+}
+
 static const JSCFunctionListEntry vault_funcs[] = {
+    JS_CFUNC_DEF("offer", 1, f_offer),
     JS_CFUNC_DEF("available", 0, f_available),
     JS_CFUNC_DEF("request", 2, f_request),
     JS_CFUNC_DEF("poll", 0, f_poll),

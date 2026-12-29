@@ -30,7 +30,7 @@ static int out = -1;
 #define C "cccccccccccccccccccccccccccccccc"
 #define ROOT(x) x x x x x x x x x x x x x x x x
 
-static const char *P(const char *rel) { static char b[12][PATH_MAX + 200]; static int i; i = (i + 1) % 12; snprintf(b[i], sizeof b[i], "%s/%s", home, rel); return b[i]; }
+static __attribute__((noinline)) const char *P(const char *rel) { static char b[12][PATH_MAX + 200]; static int i; i = (i + 1) % 12; snprintf(b[i], sizeof b[i], "%s/%s", home, rel); return b[i]; }
 static void put(const char *rel, const char *t, size_t n) { FILE *f = fopen(P(rel), "w"); if (f) { fwrite(t, 1, n, f); fclose(f); } else printf("  can't write %s\n", rel); }
 static char *get(const char *rel) { static char b[4][30000]; static int i; i = (i + 1) % 4; FILE *f = fopen(P(rel), "r"); size_t n = f ? fread(b[i], 1, sizeof b[i] - 1, f) : 0; if (f) fclose(f); b[i][n] = 0; return b[i]; }
 static int there(const char *rel) { struct stat st; return !lstat(P(rel), &st); }
@@ -46,6 +46,8 @@ static void wipe(void) { char c[PATH_MAX + 64]; snprintf(c, sizeof c, "find '%s'
 static void note(const char *j) { (void)j; }
 static void again(void) { fsops_init(home, "tester"); vplace_test_again(); ok(!vplace_init(home, "tester", note), "starts"); }
 static void place(const char *rel, const char *id) { char b[PATH_MAX + 200]; int n = snprintf(b, sizeof b, "lordos-vault-place 1\nkind kdbx\npath %s\nvault %s\n", P(rel), id); put(VD "/place", b, (size_t)n); }
+
+static const char *offered(const char *rel) { static char j[9000]; vplace_offer(rel[0] == '/' ? rel : P(rel), j, sizeof j); return j; }
 
 /* the vault of somebody who has one, Docs/P.kdbx */
 static void one(void) {
@@ -84,6 +86,7 @@ static void test_add(void) {
     ok(vplace_count() == 2 && there(VD "/vaults") && !vplace_is_fresh(1), "two");
     ok(!strcmp(was, get(VD "/place")) && !strcmp(get("Docs/P.kdbx"), body("personal")) && !strcmp(get("Work/T.kdbx"), body("work")), "neither file, nor place, changed by a byte");
     ok(there(VD "/others/1/v-" B) && !there(VD "/v-" B), "each has its folder");
+    ok(!strcmp(offered("Work/T.kdbx"), "{\"listed\":1}"), "and opened from outside, it is that one");
     ok(strstr(listing(), "\"title\":\"Trabajo\"") && strstr(listing(), "\"title\":\"P\"") && strstr(listing(), "\"file\":\"T.kdbx\",\"folder\":\"~/Work\""), "listed");
     for (int i = 0; i < 100 && !strstr(listing(), "\"state\":\"ok\""); i++) usleep(20000);
     ok(strstr(listing(), "\"state\":\"ok\"") != NULL, "and its place is looked at, by another thread");
@@ -538,10 +541,40 @@ static void test_fds(void) {
     }
 }
 
+/* a file opened from outside Passwords (V7): told what it is, and nothing else happens */
+static int refused(const char *rel, const char *why, const char *name) { char w[300]; snprintf(w, sizeof w, "{\"why\":\"%s\",\"name\":\"%s\"}", why, name); return !strcmp(offered(rel), w); }
+static char *tree(void) { static char b[2][60000]; static int i; i ^= 1; char c[PATH_MAX + 200]; snprintf(c, sizeof c, "cd '%s' && find . -printf '%%p %%s %%T@ %%i %%m\\n' | sort", home); FILE *f = popen(c, "r"); size_t n = f ? fread(b[i], 1, sizeof b[i] - 1, f) : 0; if (f) pclose(f); b[i][n] = 0; return b[i]; }
+static void test_offer(void) {
+    static const char OLD[] = "\x03\xd9\xa2\x9a\x65\xfb\x4b\xb5 KeePass 1", OTHER[] = "\x03\xd9\xa2\x9a\x66\xfb\x4b\xb5 what";
+    one();
+    put("Docs/empty.kdbx", "", 0); put("Docs/text.kdbx", "just some text here", 19); put("Docs/short.kdbx", "\x03\xd9\xa2\x9a\x67\xfb\x4b\xb5", 8);
+    put("Docs/old.kdb", OLD, sizeof OLD - 1); put("Docs/pre.kdbx", OTHER, sizeof OTHER - 1);
+    vault("Docs/we \"ird\".kdbx", "w"); vault("Docs/no extension", "n"); vault("loose.kdbx", "l"); vault(".local/hidden.kdbx", "h");
+    mkdir(P("Docs/folder.kdbx"), 0700); mkfifo(P("Docs/pipe.kdbx"), 0600); mkdir(P("Cloud"), 0700); vault("Cloud/c.kdbx", "c");
+    if (symlink(P("Work/T.kdbx"), P("Docs/link.kdbx")) || link(P("Docs/P.kdbx"), P("Work/same.kdbx")) || symlink(P("Docs/nothing"), P("Docs/broken.kdbx"))) ok(0, "links");
+    char *was = strdup(tree());
+    const char *r = offered("Work/T.kdbx");
+    unsigned t = 0;
+    ok(sscanf(r, "{\"token\":%u,\"name\":\"T.kdbx\",\"folder\":\"~/Work\"", &t) == 1 && t && !strstr(r, home), "one that isn't in the list: its name and folder, a token and no path");
+    ok(vplace_same(t) == -1, "the token is that file's");
+    ok(strstr(offered("Docs/link.kdbx"), "\"name\":\"T.kdbx\",\"folder\":\"~/Work\"") != NULL, "a link: the file it leads to");
+    ok(strstr(offered("Docs/no extension"), "\"token\"") && strstr(offered("Docs/we \"ird\".kdbx"), "we \\\"ird\\\".kdbx"), "by what it is, not by its name");
+    ok(!strcmp(offered("Docs/P.kdbx"), "{\"listed\":0}") && !strcmp(offered("Work/same.kdbx"), "{\"listed\":0}"), "the one there is, by any of its names");
+    ok(refused("Docs/empty.kdbx", "empty", "empty.kdbx") && refused("Docs/text.kdbx", "notvault", "text.kdbx") && refused("Docs/short.kdbx", "notvault", "short.kdbx") && refused("Docs/pre.kdbx", "notvault", "pre.kdbx"), "what isn't one");
+    ok(refused("Docs/old.kdb", "kdb1", "old.kdb"), "KeePass 1");
+    ok(refused("Docs/gone.kdbx", "gone", "gone.kdbx") && refused("Docs/broken.kdbx", "gone", "broken.kdbx") && refused("Docs/folder.kdbx", "notfile", "folder.kdbx") && refused("Docs/pipe.kdbx", "notfile", "pipe.kdbx"), "what isn't a file, without waiting for it");
+    ok(refused("Cloud/c.kdbx", "cloud", "c.kdbx") && refused("loose.kdbx", "home", "loose.kdbx") && refused(".local/hidden.kdbx", "hidden", "hidden.kdbx"), "the places where one can't be");
+    ok(refused("", "gone", "") || strstr(offered(""), "\"why\""), "the home itself");
+    vplace_offer("relative.kdbx", rep, sizeof rep); ok(strstr(rep, "\"why\":\"name\"") != NULL, "a path that isn't one");
+    ok(!strcmp(was, tree()), "nothing was written, nor any date changed");
+    free(was);
+}
+
 int main(void) {
     const char *t = test_home("vplaces-test");
     if (!t || !realpath(t, home)) return 1;
     test_fds();                                              /* first: no place of the table was used yet */
+    test_offer();
     test_add();
     test_look();
     test_remove();

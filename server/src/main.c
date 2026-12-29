@@ -136,6 +136,7 @@
 #include "secret/secfield.h"
 #include "secret/seckeep.h"
 #include "ui/js_secfield.h"
+#include "ui/js_vault.h"
 #include "fsops.h"
 #include "hands/handscur.h"
 #include "ui/js_hands.h"
@@ -863,7 +864,8 @@ static const SecFieldHost secfield_host_impl = { secfield_event, secfield_now, s
 /* can a secret field be typed into now (lord.secret.usable)? Only this computer's keyboards type into one: not without
  * one, not while a remote-desktop viewer is connected, not while the screen-sharing API holds the session. The SDK's
  * password field is an ordinary TextInput then, as before (sdk/passwordfield.jsx). */
-static int secfield_usable(void) { return secfield_local_keyboard && !mirror_viewers() && !share_holder(); }
+static int viewers_none(void) { return !mirror_viewers() && !share_holder(); }
+static int secfield_usable(void) { return secfield_local_keyboard && viewers_none(); }
 
 static void remote_key(int code, int value) {
     Server *s = remote_server;
@@ -4408,6 +4410,7 @@ int main(int argc, char **argv) {
     secfield_init(&secfield_host_impl);     /* password fields typed outside JavaScript (secret/secfield.h) */
     seckeep_init(secfield_now);             /* passwords kept for more than one use (secret/seckeep.h) */
     js_secfield_set_usable(secfield_usable);
+    js_vault_set_alone(viewers_none);
     brokersafe_init(js_safe_ask);
     sleeplock_set_wait(safe_sleep, safe_closing);
     brokersecret_set_usable(secfield_usable);   /* and an isolated system app's (sec/brokersecret.c) */

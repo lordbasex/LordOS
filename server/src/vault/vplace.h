@@ -74,6 +74,10 @@ void vplace_set_safe(int (*fn)(const char *dir));
 void vplace_set_shared(int (*fn)(const char *dir));
 /* The place the person just chose, checked: its number (> 0), or 0 with *why. It is good for 15 minutes and one use. */
 unsigned vplace_candidate(const char *path, int existing, const char **why, char *json, size_t jn);
+/* A file opened from outside Passwords (double click, xdg-open; V7 of docs/PASSWORDS-VAULTS.md 11): what it is, for a question that only
+ * the person answers. One of: {"listed":n}; {"token":…,"name":…,"folder":…,…} as vplace_candidate, for a file that begins as a .kdbx in
+ * a place one can be; or {"why":code,"name":…}. No more than its first 12 bytes are read, nothing is written and nothing is logged. */
+void vplace_offer(const char *path, char *json, size_t jn);
 /* <home>/<folder>/<name>: the suggested place. Both are plain names; the folder is made when it is used. */
 unsigned vplace_bring(const char *folder, const char **why, char *json, size_t jn);    /* the last file refused for being loose in the home, moved to that folder of it */
 unsigned vplace_suggested(const char *folder, const char *name, const char **why, char *json, size_t jn);

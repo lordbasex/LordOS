@@ -415,7 +415,7 @@ int hands_chords(const char *s, HandsChord *c, int max, int *n) {
  * only a change under the agent's input (hands_motion_allowed, js_hands.c). */
 int hands_native_guard(const char *name) {
     static const char *const refuse[] = {
-        "vault.request", "vault.fidoAttach", "vault.promptDone", "vault.vaults", "keyring.request", "admin.request", "term.fill", "term.saveSecret", "term.dropSecret", "perms.set",
+        "vault.request", "vault.fidoAttach", "vault.promptDone", "vault.vaults", "vault.offer", "keyring.request", "admin.request", "term.fill", "term.saveSecret", "term.dropSecret", "perms.set",
         "fw.setList", "fw.addList", "fw.removeList", "fw.setAppRule", "fw.setTrusted", "fw.setRestricted", "fw.setMode",
         "fw.addRule", "fw.removeRule", "fw.updateRule", "sentinela.block", "sentinela.unblock",
         "themes.trust", "themes.remove",

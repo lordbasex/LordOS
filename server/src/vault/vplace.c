@@ -1661,6 +1661,41 @@ char *vplace_list_json(void (*more)(unsigned no, char *out, size_t n)) {
     return b;
 }
 
+/* what it is, by its first bytes: NULL when it begins as a .kdbx */
+static const char *begins(const char *path) {
+    uint8_t b[12];
+    struct stat st;
+    int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY);
+    if (fd < 0) return errno == ENOENT ? "gone" : "io";
+    ssize_t n = fstat(fd, &st) || !S_ISREG(st.st_mode) ? -1 : pread(fd, b, sizeof b, 0);
+    close(fd);
+    if (n < 0) return "io";
+    if (!n) return "empty";
+    if (n < (ssize_t)sizeof b || memcmp(b, "\x03\xd9\xa2\x9a", 4)) return "notvault";
+    if (!memcmp(b + 4, "\x65\xfb\x4b\xb5", 4)) return "kdb1";
+    return memcmp(b + 4, "\x67\xfb\x4b\xb5", 4) ? "notvault" : NULL;
+}
+void vplace_offer(const char *path, char *json, size_t jn) {
+    char real[PATH_MAX], nm[600];
+    const char *why = NULL;
+    if (!ready || !path || !path_ok(path)) why = "name";
+    else if (!realpath(path, real)) why = "gone";
+    else {
+        pthread_mutex_lock(&lmu);
+        int n = listed(real, NULL, 0, NULL, VPLACE_NONE);
+        pthread_mutex_unlock(&lmu);
+        if (n >= 0) { snprintf(json, jn, "{\"listed\":%d}", n); return; }
+        /* the place first: a file that is only in the cloud isn't brought here to look at it. One loose in the home is told so, and can be moved */
+        unsigned w = 0;
+        char to[PATH_MAX];
+        why = vplace_check(real, 1, to, sizeof to, &w);
+        const char *is = !why || !strcmp(why, "home") ? begins(real) : NULL;
+        if (is) why = is;
+        else if (vplace_candidate(real, 1, &why, json, jn)) return;
+    }
+    jstr(nm, sizeof nm, path && path_ok(path) ? base_of(path) : "");
+    snprintf(json, jn, "{\"why\":\"%s\",\"name\":\"%s\"}", why ? why : "io", nm);
+}
 int vplace_same(unsigned token) {
     Cand c;
     if (!cand_get(token, &c)) return -1;
