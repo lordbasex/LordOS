@@ -320,6 +320,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     - Up to 15 keys for each vault. Two of the same model can be told apart: the second one is added as *YubiKey 5C NFC (2)*, rows that would read the same show the time too, and the one
       that is plugged in says *connected now*, without its PIN or a touch.
     - Esc closes the sheets that change how a vault opens, as *Cancel* does, and what was typed goes.
+    - Before a change, a key that can't confirm it isn't offered, and its PIN isn't asked for: one that was added in this session, or the one that is being removed.
+    - A security key that answers with something else than what the vault expects is said in words.
   - **Passwords says when a vault asks for less than it did.** If this computer knew it as asking for both and now one is enough, or somebody added a key, it says so
     before you type anything. If it wasn't you, close it; you can also open the last copy this computer keeps. Until you answer you can look, and nothing is saved in it.
   - **Passwords knows your security key.** The sheets say to plug it in, that it has a PIN, or that it has none, with a button to give it one there. They say

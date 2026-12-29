@@ -63,13 +63,14 @@ export const wantsPin = (slots, type) => securityKeyModel.wantsPin((slots || [])
 const Field = ({ quiet, ...p }) => <PasswordField {...p} />;
 const code = (c) => (/^fido-/.test(c) || ['mismatch', 'not-here'].includes(c) ? c : c === 'pins-differ' ? 'mismatch' : `fido-${c}`);
 // k: useVaultKey's. both: it opens only with the password. busy: it is being used
-export function VaultKey({ k, both, busy, autoFocus, onSubmit }) {
+// otherWhy: why the one that is plugged in isn't of use, when it isn't that it was used already
+export function VaultKey({ k, both, otherWhy, busy, autoFocus, onSubmit }) {
   const th = useTheme(), st = useStore(app);
   const x = (n) => t(`safes.sk.${n}`), v = (n) => t(`passwords.key.${n}`);
   if (busy) return <KeyTouch again={st.touch === 'again'} stay={k.e.use === 'make'} />;
   const says = (c) => (c === 'pins-differ' || c === 'mismatch' ? t('safes.cfg.keyPin.differ') : errorText(code(c)));
   const texts = {
-    looking: x('looking'), insert: x('insert'), insertWhy: x('insertWhy'), other: x('other'), otherWhy: x('otherWhy'), here: x('here'), pin: t('safes.cfg.pin.field'), pinWhy: v('pinWhy'), pinMaybe: v('pinMaybe'),
+    looking: x('looking'), insert: x('insert'), insertWhy: x('insertWhy'), other: x('other'), otherWhy: otherWhy || x('otherWhy'), here: x('here'), pin: t('safes.cfg.pin.field'), pinWhy: v('pinWhy'), pinMaybe: v('pinMaybe'),
     optional: t('passwords.fido.pinOptional'), touch: x('touch'), bare: x('bare'), bareWhy: both ? x('bareBoth') : v('bareWhy'), bareMust: t('safes.err.no-pin-set'), noPinModel: x('noPinModel'), set: x('set'),
     recommended: x('recommended'), without: x('without'), withoutOn: x('withoutOn'), back: t('passwords.cancel'), fresh: t('safes.cfg.keyPin.new'), again: t('safes.cfg.keyPin.again'), every: t('safes.cfg.keyPin.every'),
     save: x('save'), saving: t('passwords.saving'), given: x('given'), locked: t('passwords.err.fido-pin-blocked'), lockedWhy: (use, go) => (use === 'open' && go ? x('lockedTouch') : v(use === 'make' ? 'lockedMake' : 'lockedOpen')), error: says,

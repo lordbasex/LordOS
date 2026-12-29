@@ -45,6 +45,7 @@ export const ERROR_TEXTS = Object.freeze({
   'other-key': 'passwords.file.err.ways-stale',              // the file's password is another one now
   prepare: 'passwords.file.err.prove',                       // what was shown is too old, or was for something else
   damaged: 'passwords.err.corrupt',
+  'not-key': 'passwords.err.fido-no-credential',             // it answered, and with none of the vault's keys (vkdbx.c try_both)
   empty: 'passwords.err.unknown-format',
   'bad-kdf': 'passwords.err.unsupported-kdf',
   'no-password': 'passwords.err.no-password',

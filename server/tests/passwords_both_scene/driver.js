@@ -397,6 +397,36 @@
     await wait('shown with another one', () => has(P('both.delWith')) && has(P('file.takeOff')));
     await shot(22, 'a key taken off');
 
+    // what can't confirm a change isn't what is asked for, nor is a PIN asked for it
+    V.plug({ ...K, rows: ['ab'] });
+    await wait('the one that is taken off is plugged in: another one, and no PIN', () => has(Z('sk.other')) && has(P('file.err.that-key')) && !has(Z('cfg.pin.field')));
+    await shot(54, 'the key that is taken off, plugged in');
+    V.plug({ ...K, rows: ['aa'] });
+    await wait('the other one is', () => has(Z('cfg.pin.field')) && !has(Z('sk.other')));
+    const old = V.slots;
+    V.slots = { ...old, both: old.both.map((s) => (s.id === 'aa' ? { ...s, fresh: true } : s)) };
+    await again(both);
+    await settings();
+    await press(P('set.remove'));
+    await wait('the other one was added in this session: nothing is asked for, and how to do it is said', () => has(P('both.noneProves')) && !has(P('unlock.password')) && !has(Z('cfg.pin.field')));
+    await shot(55, 'none that can confirm it');
+    V.slots = { ...old, one: old.one.map((s) => (s.id === 'aa' ? { ...s, fresh: true } : s)) };
+    await again({ exists: true, open: true, key: K, main: { last: 'fido' } });
+    await settings();
+    await press(P('set.change'));
+    await wait('the last one used is a key added in this session: the password is what is asked for', () => has(P('file.proveHint')) && has(P('unlock.password')) && !has(Z('cfg.pin.field')) && !has(Z('sk.here')));
+    await press(Z('how.more'));
+    await wait('and it isn’t in the list', () => has(P('method.recovery')) && !has(P('method.fido')));
+    V.slots = old;
+    await again({ exists: true, open: true, key: K, main: { last: 'fido' } });
+    await settings();
+    await press(P('set.remove'));
+    await wait('the last one used is the one that is taken off: the password first', () => has(P('file.proveHint')) && has(P('unlock.password')) && !has(Z('cfg.pin.field')));
+    V.errors.unlock = 'not-key';
+    await fill(P('unlock.password'), 9);
+    await press(P('file.continue'));
+    await wait('a key that answers with something else: said with its text', () => has(P('err.fido-no-credential')));
+
     // one that isn't theirs, and a file changed while it is open
     await again({ ...both, main: { unknownKeys: 1 } });
     await wait('a key that isn’t theirs: how it goes', () => has(P('both.unknown', { remove: P('file.others.out') })) && has(P('set.change')));

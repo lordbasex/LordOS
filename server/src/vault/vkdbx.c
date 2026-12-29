@@ -2652,6 +2652,14 @@ uint32_t kd_stays(Vault *v) {
     sm_wipe(&g, sizeof g);
     return r;
 }
+static int doesnt_prove(const KWay *w);
+/* they open it, and don't show who is there: added in this session (proves) */
+uint32_t kd_new_ways(const Vault *v) {
+    uint32_t r = 0;
+    if (!v->unlocked || !v->k) return 0;
+    for (int i = 0; i < v->k->o->w.n && i + 1 < 32; i++) if (doesnt_prove(&v->k->o->w.w[i])) r |= 1u << (i + 1);
+    return r;
+}
 static int from_answer(KWKeep *g, const KWay *w, const uint8_t hs[32]) {
     g->type = KW_BOTH;
     g->flags = w->flags;
@@ -2896,14 +2904,15 @@ void vkdbx_test_since(int n) { nsince = n; since_lost = 0; }              /* ano
 static int was_added(const uint8_t salt[32]) { for (int i = 0; i < nsince; i++) if (!memcmp(since[i], salt, 8)) return 1; return 0; }
 static int is_since(const uint8_t salt[32]) { return was_added(salt) || since_lost; }
 static void since_add(const uint8_t salt[32]) { if (nsince < 64) memcpy(since[nsince++], salt, 8); else since_lost = 1; }
+/* a password goes with every key of a vault that needs both: with those, only a key that is known to be new is left out */
+static int doesnt_prove(const KWay *w) { return w->type == KW_BOTH ? was_added(w->salt) : is_since(w->salt); }
 /* these factors open comp with what the file's key is made from, or with a way that was there before */
 static int proves(const KWays *all, int type, const VFactors *f, const uint8_t comp[32], BothKey **both) {
     KWays w = *all;
     Tries t;
     int ok = 0;
     w.n = 0;
-    /* a password goes with every key of a vault that needs both: with those, only a key that is known to be new is left out */
-    for (int i = 0; i < all->n; i++) if (!(all->w[i].type == KW_BOTH ? was_added(all->w[i].salt) : is_since(all->w[i].salt))) w.w[w.n++] = all->w[i];
+    for (int i = 0; i < all->n; i++) if (!doesnt_prove(&all->w[i])) w.w[w.n++] = all->w[i];
     tries_of(&t, &w, type, f);
     for (int i = 0; i < t.n; i++) ok |= vc_equal(t.c[i], comp, 32);
     if (ok && both) { sm_free(*both); *both = t.both; t.both = NULL; }

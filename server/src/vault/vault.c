@@ -876,7 +876,7 @@ static void status_json(VjB *b) {
         vb_kb(b, "unlocked", v->unlocked);
         if (v->unlocked) vb_ki(b, "count", v->m.n);
         vb_ki(b, "autolock", v->autolock_s);
-        uint32_t stay = i == V_MAIN ? kd_stays(v) : 0;
+        uint32_t stay = i == V_MAIN ? kd_stays(v) : 0, fresh = i == V_MAIN ? kd_new_ways(v) : 0;
         vb_key(b, "slots");
         vb_open(b, '[');
         for (int s = 0; s < v->h.nslots; s++) {
@@ -893,6 +893,7 @@ static void status_json(VjB *b) {
             if (sl->kdf == VK_ARGON2ID) { vb_ki(b, "m", sl->p.m_kib); vb_ki(b, "t", sl->p.t_cost); }
             if (sl->type == VS_FIDO2 || sl->type == VS_BOTH) vb_kb(b, "pin", sl->fido_pin);
             if (sl->type == VS_BOTH && v->k) vb_kb(b, "stays", stay >> s & 1);
+            if (fresh >> s & 1) vb_kb(b, "fresh", 1);        /* it opens it, and doesn't confirm a change in this session */
             vb_close(b, '}');
         }
         vb_close(b, ']');
