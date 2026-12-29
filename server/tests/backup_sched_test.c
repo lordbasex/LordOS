@@ -743,7 +743,7 @@ static void slow(const char *call, int us, int in_the_home) { slow_home = in_the
 static void stops(int enc) {
     const struct { const char *name, *call; int us, home, phase, files; } P[] = {
         { "count", "lstat openat opendir", 4000, 1, BKP_COUNT, 0 }, { "copy", enc ? "openat lstat" : "link", 8000, 0, BKP_COPY, 20 },
-        { "a large file", enc ? "none" : "copy_file_range", 60000, 0, BKP_COPY, 0 }, { "clean", "unlinkat", 8000, 0, BKP_CLEAN, 0 }, { "save", "syncfs", 2500000, 0, BKP_SAVE, 0 },
+        { "a large file", enc ? "none" : "copy_file_range", 60000, 0, BKP_COPY, 0 }, { "clean", enc ? "unlinkat openat opendir" : "unlinkat", 8000, 0, BKP_CLEAN, 0 }, { "save", "syncfs", 2500000, 0, BKP_SAVE, 0 },
     };
     static const char *const hows[] = { "the window", "the menu bar item", "the command" };
     start();
