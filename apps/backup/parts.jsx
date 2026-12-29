@@ -325,18 +325,18 @@ export function Sheet({ title, sub, subWraps, pinned, width = 860, area, onCance
         <ScrollView scrollRef={roll} onScroll={under} style={{ flex: 1, minHeight: 0 }}>
           <View ref={body} style={{ paddingHorizontal: 24, paddingTop: 4, paddingBottom: 14, gap: 16 }}>{children}</View>
         </ScrollView>
-        {more ? (
-          <View style={{ height: 0, flexShrink: 0, alignItems: 'center', zIndex: 2 }}>
-            <View onClick={() => roll.current?.scrollTo(roll.current.offset() + lord.getLayout(roll.current.outer.current.id)[3] * 0.8)} title={tr('backup.sheet.more')}
-              style={{ position: 'absolute', bottom: 8, height: 26, paddingHorizontal: 12, borderRadius: 13, justifyContent: 'center', backgroundColor: th.mode === 'dark' ? '#4b4b55' : '#ffffff', border: `1px solid ${th.separator}`, boxShadow: '0 2px 8px rgba(0,0,0,0.35)', cursor: 'pointer' }}>
-              <Label size={12} weight={600} one>{`↓ ${tr('backup.sheet.more')}`}</Label>
-            </View>
-          </View>
-        ) : null}
         {problem ? <View style={{ paddingHorizontal: 24, paddingVertical: 10, borderTopWidth: 1, borderTopColor: th.separator }}><Problem>{problem}</Problem></View> : null}
         <Row style={{ height: low ? 50 : 64, flexShrink: 0, paddingHorizontal: 24, gap: spacing.s, borderTopWidth: 1, borderTopColor: th.separator }}>
           {left || null}
-          <View style={{ flex: 1 }} />
+          <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
+            {/* (beside the buttons, where it covers nothing) */}
+            {more ? (
+              <View onClick={() => roll.current?.scrollTo(roll.current.offset() + lord.getLayout(roll.current.outer.current.id)[3] * 0.8)} title={tr('backup.sheet.more')}
+                style={{ height: 26, paddingHorizontal: small ? 9 : 12, borderRadius: 13, justifyContent: 'center', backgroundColor: th.mode === 'dark' ? '#4b4b55' : '#ffffff', border: `1px solid ${th.separator}`, cursor: 'pointer' }}>
+                <Label size={12} weight={600} one>{small ? '↓' : `↓ ${tr('backup.sheet.more')}`}</Label>
+              </View>
+            ) : null}
+          </View>
           {foot}
         </Row>
       </View>
