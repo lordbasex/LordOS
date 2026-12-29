@@ -1396,7 +1396,7 @@ int bst_delete(int mfd, const BkSealed *k, const char *id) {
     Use *u = malloc(sizeof *u);
     size_t n;
     char *b = u && in >= 0 ? use_file(in, id, k, u, &n) : NULL;
-    int may = b && u->trusted;          /* (one that isn't whole has to be shown to be lost, or to open here, whoever signed its head) */
+    int may = b && u->trusted && !use_pieces(b, n, u, NULL, NULL);      /* (use_file looks at its head. One that isn't whole has to be shown to be lost, or to open here, whoever signed its head) */
     free(b);
     free(u);
     if (in >= 0) close(in);

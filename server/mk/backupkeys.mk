@@ -47,7 +47,7 @@ build/backup-apart-test: tests/backup_apart_test.c build/backup-keys-test
 	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=gnu11 $(BKKEYS_DEF) -Wno-unused-function -Wl,--wrap=fsops_allowed -o $@ $< $(filter-out tests/backup_keys_test.c,$(BKKEYS_SRC)) $(BKT_OBJ) -lpthread -lm
 	./$@ || { rm -f $@; exit 1; }
 test: build/backup-apart-test
-BKKEYS_DEF = -DBKJ_MOUNTS='"/there/is/none"' -DBKO_TEST -DBC_OPEN_MS=1500
+BKKEYS_DEF = -DBKJ_MOUNTS='"/there/is/none"' -DBKO_TEST
 # a destination that only restores, or is removed, from the middle of a job: its folder doesn't change any more; and everything at once
 # (tests/backup_gate_test.c; tests/run_suites.sh runs it)
 BKGATE_DEPS = $(BKKEYS_SRC) tests/backup_gate_test.c ../tests/fido-soft/softfido.c src/backup/backup.c $(wildcard src/backup/*.h) $(BKT_OBJ) build/lord-vault

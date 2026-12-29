@@ -46,6 +46,10 @@
 #define BC_DISK_MS  50000           /* what only the disk knows (list, ls, a new destination): then it failed */
 #define BC_FIRST_MS 2000            /* status: for the destination's first look; then it is said as it is, "checking" */
 
+#ifdef BKO_TEST
+int bc_open_ms = 30000;             /* as bko_told_s: short only where silence is what is looked at */
+#define BC_OPEN_MS bc_open_ms
+#endif
 #ifndef BC_OPEN_MS
 #define BC_OPEN_MS  6000            /* `open` goes on while its command asks how it goes */
 #endif

@@ -92,6 +92,7 @@ static const char *opens_with_any(BackupKeysAsk q) {
         const char *a = asks(q);
         if (!strcmp(a, "done")) return "done";
         if (strcmp(a, "wrong")) snprintf(r, sizeof r, "%.60s", a);
+        if (!strcmp(a, "not-ours")) save("went-apart", "1");
     }
     return r;
 }

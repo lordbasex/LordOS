@@ -872,7 +872,7 @@ static void orders(void) {
         switch (what) {
         case CANCEL: raw(stop); break;
         case CANCEL_STATE: raw(stop); raw(state); break;
-        case SILENCE: usleep((BC_OPEN_MS + 100) * 1000); break;
+        case SILENCE: bc_open_ms = 1500; usleep((useconds_t)(bc_open_ms + 100) * 1000); break;
         case SECOND: a = raw(ask_); CHECK(a[0] == '1' || pt >= 4, "one at a time: %s", a); if (a[0] == '0') { times = 2; sscanf(a, "0 {\"id\":%d}", &id); snprintf(state, sizeof state, "open-state\t%d\n", id); } break;
         case STATE: raw(state); break;
         case STATE_AGENT: who_types = 2; raw(state); break;
@@ -882,6 +882,7 @@ static void orders(void) {
         if (pt != 6) sem_post(&on_pt);
         for (int k = 0; k < 600; k++) { snprintf(last, sizeof last, "%s", raw(state)); if (!strstr(last, "work")) break; serve(10); }
         who_types = 0;
+        bc_open_ms = 30000;
         for (int k = 0; k < 40; k++) serve(3);
         int open = is_open_now(sid), n = (int)json_num(status(), "fromTerminal", -1) - before, did = strstr(last, "\"done\"") != NULL, refused = what == CANCEL || what == CANCEL_STATE || what == SILENCE || what == STATE_AGENT || what == VIEWER || what == LOCK;
         CHECK(n == (open ? times : 0) && tellings - said == n, "%s at %d: open %d, told %d, said %d", names[what], pt, open, n, tellings - said);
