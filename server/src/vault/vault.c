@@ -413,6 +413,7 @@ typedef struct {
 } FidoJob;
 
 static FidoJob fj;
+int vault_uses_key(void) { return fj.busy; }
 static int place_due;                  /* the vault's file changed while a key was being touched */
 static int fpipe[2] = { -1, -1 };
 static volatile int fido_touch_note;

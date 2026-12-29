@@ -237,7 +237,14 @@ int main(void) {
     in[0] = (Key){ NULL, K3 }; in[1] = (Key){ PIN, K1 }; nin = 2;
     IS("ok", "open", 1, BOTH_PROOF);
     check(strstr(steps, "device2"), "the other one that is plugged in: %s", steps);
+    check(strstr(steps, "touch/0") && !strstr(strstr(steps, "device"), "touch/0 device"), "the one that isn't ours isn't touched: %s", steps);
+    /* a stranger with a PIN of its own: it isn't asked for anything, and it is told nothing */
+    in[0] = (Key){ "qw-another-PIN", K3 };
+    IS("ok", "open", 1, BOTH_PROOF);
     nin = 1;
+    IS("other-key", "open", 1, BOTH_PROOF);
+    check(!strstr(steps, "touch"), "it was asked for a touch: %s", steps);
+    in[0] = (Key){ NULL, K3 };
     IS("other-key", "open", 1, BOTH_PROOF);
     /* the password of both, with one key there: the other goes on */
     in[0] = (Key){ PIN, K1 };

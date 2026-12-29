@@ -20,7 +20,7 @@
  *
  * The new file is opened with what it was made for before it is answered. A new security key is asked twice more after it is made, and both answers have to be the
  * same. rid: the caller's name for the request in the events, only for lord-server: {"ev":"backup-keys","rid":N,"st":"device","want":W} asks for a security key
- * (answered with the control message backup-keys-device, with its descriptor or without one), "touch" (with "left", how many more after this one) and "work".
+ * (answered with the control message backup-keys-device, with its descriptor and its maker's name, or without them), "touch" (with "left", how many more after this one) and "work".
  * backup-keys-cancel stops waiting. One request at a time, on a thread of its own. */
 #ifndef LORD_VAULT_BKWAYS_H
 #define LORD_VAULT_BKWAYS_H

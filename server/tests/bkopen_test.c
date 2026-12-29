@@ -9,6 +9,8 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
+#include <semaphore.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -38,7 +40,11 @@ int fidodev_list(FidoDev *d, int max) {
     }
     return n;
 }
-int fidodev_open(const char *p) { pid_t q[2]; return softfido_pair(p[12] == '0' ? PIN : NULL, seeds[p[12] - '0'], q); }
+/* the software key ends with the thread that made it, and the one that looks for keys is short: one that stays makes them */
+static sem_t want_key, have_key;
+static volatile int key_no, key_fd;
+static void *plugger(void *arg) { for (;;) { pid_t q[2]; sem_wait(&want_key); key_fd = softfido_pair(key_no ? NULL : PIN, seeds[key_no], q); sem_post(&have_key); } return arg; }
+int fidodev_open(const char *p) { key_no = p[12] - '0'; sem_post(&want_key); sem_wait(&have_key); return key_fd; }
 
 static volatile int told;
 static void news(void) { told++; }
@@ -175,7 +181,8 @@ static void first(const char *T, const char *disk) {
     for (int i = 0; i < 1000 && strcmp(op_st(), "insert"); i++) usleep(10000);
     CHECK(!strcmp(op_st(), "insert"), "it waits for one: %s", J);
     plugged = 1;
-    CHECK(!strcmp(wait_op(), "recovery") && strstr(seen, "touch"), "with the key: %s", seen);
+    const char *how = wait_op();
+    CHECK(!strcmp(how, "recovery") && strstr(seen, "touch"), "with the key: %s (%s)", how, seen);
     CHECK(strstr(sets_(), "\"n\":1,") != NULL, "not saved yet");
     CHECK(!bko_noted(id) && !strcmp(wait_op(), "done") && strstr(sets_(), "\"mode\":\"both\"") && strstr(sets_(), "\"name\":\"Test key 1\"") && strstr(sets_(), "\"n\":2,"), "saved: %s", sets_());
     to_disk(disk, 0, 0);
@@ -275,6 +282,10 @@ int main(int argc, char **argv) {
     if (argc == 4) {
         static void (*const parts[])(const char *, const char *) = { first, second, third, fourth };
         signal(SIGPIPE, SIG_IGN);
+        pthread_t t;
+        sem_init(&want_key, 0, 0);
+        sem_init(&have_key, 0, 0);
+        if (pthread_create(&t, NULL, plugger, NULL)) return 2;
         parts[argv[1][0] - '1'](argv[2], argv[3]);
         printf("  part %s: %d checks, %d failed\n", argv[1], total, fails);
         return fails != 0;

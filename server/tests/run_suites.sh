@@ -2425,6 +2425,12 @@ case $? in
     0) ok "bkways-e2e" ;;
     *) bad "bkways-e2e"; tail -20 "$T/out" ;;
 esac
+# and the key sets in lord-server: what is kept open, for how long, Lock, and a disk that goes between two computers
+timeout -k 5 400 build/bkopen-test >"$T/out" 2>&1
+case $? in
+    0) ok "bkopen-test" ;;
+    *) bad "bkopen-test"; tail -20 "$T/out" ;;
+esac
 # a safe's requests against the real lord-vault, with the software security key (the pretend root and kernel: build/safe-admin-test
 # and build/safe-srv-test, in their own rules; the real ones: tests/safe_e2e.sh, in a virtual machine)
 timeout -k 5 300 build/safe-vault-e2e >"$T/out" 2>&1

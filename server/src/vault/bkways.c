@@ -2,6 +2,7 @@
 #include "bkways.h"
 #include "bkset.h"
 #include "ctap2.h"
+#include "safevault.h"
 #include "luks2.h"
 #include "smem.h"
 #include "vcrypto.h"
@@ -33,7 +34,7 @@ typedef struct BJob {
     char name[BKS_NAME * 4 + 1];
     BksSigner signer; int has_signer;
     /* with mu */
-    int want, dev, dev_answer, cancelled;
+    int want, dev, dev_answer, cancelled, busy;
     int out, nout;                      /* the pipe for what opens the backups */
     /* the answer */
     const char *err;
@@ -111,6 +112,7 @@ static int get_device(BJob *j, int want) {
     while (!j->dev_answer && !j->cancelled) pthread_cond_wait(&cv, &mu);
     j->want = 0;
     int ok = !j->cancelled && j->dev >= 0;
+    if (j->busy) j->err = "busy";
     pthread_mutex_unlock(&mu);
     return ok ? 0 : -1;
 }
@@ -126,13 +128,18 @@ static int open_by_key(BJob *j, const BkSet *s, const uint8_t *pwk, uint8_t sk[3
     for (int want = BKW_DEV_ANY; mine && !ok; want = BKW_DEV_OTHER) {
         FidoInfo fi;
         const char *why = "other-key";
-        if (get_device(j, want)) { if (!cancelled(j)) j->err = want == BKW_DEV_ANY ? "no-key" : j->err ? j->err : "other-key"; goto out; }
+        if (get_device(j, want)) { if (!cancelled(j) && !j->busy) j->err = want == BKW_DEV_ANY ? "no-key" : j->err ? j->err : "other-key"; goto out; }
         int pin = j->pin && j->pin[0], has = fido_get_info(j->dev, &fi) == FIDO_OK && fi.client_pin == 1;
         for (int i = 0; i < s->nw && !ok; i++) {
             const BksWay *w = &s->w[i];
             Say said = { 0, '0' };
             if (w->kind != BKW_KEY && w->kind != BKW_BOTH) continue;
             if (w->ncred > FIDO_CRED_MAX) { why = "key-unsupported"; continue; }
+            /* is it this key's? Without a touch and without the PIN: another key would take a PIN that isn't its own as a wrong one, and lose a try */
+            int its = fido_has_credential(j->dev, BOTH_RP, w->cred, w->ncred);
+            if (cancelled(j)) goto out;
+            if (!its) continue;
+            if (!w->pin && fi.always_uv) { why = "always-pin"; break; }         /* it was set to always ask since then: its answer is another one now */
             /* asked as it was when the way was made: with its PIN and without it a key may give two answers. (One that has no PIN any more was reset) */
             int r = w->pin && has && !pin ? FIDO_ERR_PIN_REQUIRED
                   : w->pin && !has ? FIDO_ERR_NO_CREDENTIAL : fido_hmac_secret(j->dev, BOTH_RP, w->pin ? j->pin : NULL, w->cred, w->ncred, w->salt, hs, TOUCH_MS, on_status, &said);
@@ -192,7 +199,7 @@ static int new_key(BJob *j, const char *typed, NewKey *k, uint8_t *hs) {
     const char *p;
     memset(k, 0, sizeof *k);
     if (!again) { j->err = "failed"; return -1; }
-    if (get_device(j, BKW_DEV_NEW)) { if (!cancelled(j)) j->err = "no-key"; goto out; }
+    if (get_device(j, BKW_DEV_NEW)) { if (!cancelled(j) && !j->busy) j->err = "no-key"; goto out; }
     if ((r = fido_get_info(j->dev, &fi)) != FIDO_OK) { j->err = fido_word(r); goto out; }
     has = fi.client_pin == 1;
     r = FIDO_ERR_IO;
@@ -403,6 +410,13 @@ void bkways_dispatch(void) {
         char ev[112];
         if (!j) continue;
         if (buf[i] == 'd') { finish(j); continue; }
+        if (buf[i] == 'k' && (vault_uses_key() || safevault_uses_key())) {        /* one at a time talks to a security key */
+            pthread_mutex_lock(&mu);
+            j->busy = j->dev_answer = 1;
+            pthread_cond_broadcast(&cv);
+            pthread_mutex_unlock(&mu);
+            continue;
+        }
         if (buf[i] == 'k') { on_key = 1; snprintf(ev, sizeof ev, "{\"ev\":\"backup-keys\",\"rid\":%u,\"st\":\"device\",\"want\":%d}", j->rid, j->want); }
         else if (buf[i] == 'w') { on_key = 0; snprintf(ev, sizeof ev, "{\"ev\":\"backup-keys\",\"rid\":%u,\"st\":\"work\"}", j->rid); }
         else snprintf(ev, sizeof ev, "{\"ev\":\"backup-keys\",\"rid\":%u,\"st\":\"touch\",\"left\":%c}", j->rid, buf[i]);
@@ -475,6 +489,7 @@ int bkways_ctl(const char *op, const Vj *j, VMsg *m) {
     pthread_mutex_lock(&mu);
     if (run && run->want && !run->dev_answer && run->rid == (unsigned)vj_getn(j, 0, "rid", 0)) {
         if (m->nfds > 0) { run->dev = m->fds[0]; m->fds[0] = -1; }
+        if (run->want == BKW_DEV_NEW && !run->name[0]) vj_getsbuf(j, 0, "name", run->name, sizeof run->name);       /* the person gave it none: the maker's */
         run->dev_answer = 1;
         pthread_cond_broadcast(&cv);
     }

@@ -255,6 +255,7 @@ int bko_sha(const char *hex, uint8_t sha[32]) {
 /* finds the one lord-vault asked for, or waits for it to be plugged in, and hands it over (as safe/safe.c does) */
 static void *finder(void *arg) {
     int id = (int)(intptr_t)arg, fd = -1, over = 0;
+    char name[64] = "";
     double since = now_s();
     pthread_mutex_lock(&mu);
     while (op && op->id == id && op->want && !op->cancelled) {
@@ -285,7 +286,7 @@ static void *finder(void *arg) {
         if (fd >= 0) {
             if (op->used_n < 4) snprintf(op->used[op->used_n++], sizeof op->used[0], "%s", d[pick].path);
             snprintf(op->last, sizeof op->last, "%s", d[pick].path);
-            if (want == 3 && !op->key_name[0]) snprintf(op->key_name, sizeof op->key_name, "%.60s", d[pick].name);
+            snprintf(name, sizeof name, "%.60s", d[pick].name);
             over = 1;
             break;
         }
@@ -300,8 +301,9 @@ static void *finder(void *arg) {
     if (op && op->id == id) { op->want = 0; op->finding = 0; }
     pthread_mutex_unlock(&mu);
     if (over) {
-        char j[80];
-        snprintf(j, sizeof j, "{\"op\":\"backup-keys-device\",\"rid\":%d}", id);
+        char q[6 * sizeof name + 4], j[sizeof q + 64];
+        json_quote(q, sizeof q, name);
+        snprintf(j, sizeof j, "{\"op\":\"backup-keys-device\",\"rid\":%d,\"name\":%s}", id, q);
         vc_ctl_fds(j, &fd, fd >= 0 ? 1 : 0);
     } else if (fd >= 0) close(fd);
     return NULL;
@@ -341,7 +343,7 @@ static void add(Typed *t, const char *k, const char *v) {
 /* An answer, parsed, or the reason. pipe: what opens the backups goes into keys, in locked memory from the beginning */
 static const char *ask(Op *o, const char *verb, const char *file, Keys *keys, JDoc *d) {
     static const char *const codes[] = { "wrong", "other-key", "other-way", "pin", "pin-needed", "pin-unset", "pin-locked", "no-key", "no-touch", "key-unsupported", "key-needed", "password-needed",
-                                         "not-set", "newer", "full", "last-way", "no-recovery", "cancelled" };
+                                         "not-set", "newer", "full", "last-way", "no-recovery", "always-pin", "busy", "cancelled" };
     Typed *t = o->t;
     int change = !strcmp(verb, "change"), p[2] = { -1, -1 };
     char *rep = NULL;
@@ -684,6 +686,8 @@ int bko_ask(const BkoAsk *a) {
               (o->what == BKO_JOIN && !a->folder) || (o->what == BKO_OPEN && !o->set[0] && !a->folder);
     if (!bad && a->folder) snprintf(o->folder, sizeof o->folder, "%s", a->folder);
     o->st = "work";
+    /* from here, which is a thread that stays: lord-vault ends with the thread that started it (PR_SET_PDEATHSIG), and it holds the person's passwords too */
+    if (!bad && vc_start()) { op_free(o); errno = EIO; return -1; }
     pthread_mutex_lock(&mu);
     /* one that nobody is answering any more gives its place; one that is at work, no */
     int e = bad ? EINVAL : running ? EBUSY : o->what == BKO_CHANGE && !set_of(o->set) ? ENOENT : 0, id = -1;

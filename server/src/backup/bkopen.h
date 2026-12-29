@@ -48,7 +48,7 @@ typedef struct {
     const char *key_name;
     const char *proof_password, *proof_pin, *proof_recovery, *password, *pin;       /* what was typed, or NULL. Copied to locked memory at once */
 } BkoAsk;
-int   bko_ask(const BkoAsk *a);         /* its number, > 0; -1: errno EBUSY one is being saved, EINVAL, ENOENT there is no such set */
+int   bko_ask(const BkoAsk *a);         /* its number, > 0; -1: errno EBUSY one is going on, EINVAL, ENOENT there is no such set, EIO no lord-vault. From lord-server's main thread */
 int   bko_noted(int id);                /* the new recovery key is written down: now it is saved. 0 */
 void  bko_cancel(int id);               /* nothing changes; one that is being saved goes on */
 /* { "id", "st", "left", "code", "recovery", "set" } or "null"; new memory, to be wiped by who frees it. st: work, insert, touch (left: how many more after this
