@@ -3715,6 +3715,423 @@ static void test_blank(void) {
     vault_lock(V);
 }
 
+/* ---- a .kdbx that needs a password and a YubiKey, as KeePassXC makes it (docs/PASSWORDS-COMPAT.md 3) ----
+ * The key is tests/otpsoft.h's, behind the two ioctls, and this side does lord-server's part: it lends it when it is asked for. */
+#include "otpsoft.h"
+#include <linux/hidraw.h>
+#include <sys/ioctl.h>
+void vault_test_system(int fd);
+void vault_test_look(void);
+extern void (*vault_test_idle)(void);
+static OtpSoft yk;
+static int yk_in, wants, dones, lends, yk_sys = -1, others_ioctl, yk_late;
+static const char *yk_why = "none";
+static void (*yk_meanwhile)(void);
+int __real_ioctl(int fd, unsigned long req, ...);
+int __wrap_ioctl(int fd, unsigned long req, ...);
+int __wrap_ioctl(int fd, unsigned long req, ...) {
+    va_list a;
+    va_start(a, req);
+    void *p = va_arg(a, void *);
+    va_end(a);
+    if (req == HIDIOCSFEATURE(9)) return otpsoft_set(&yk, p) ? (errno = ENODEV, -1) : 9;
+    if (req == HIDIOCGFEATURE(9)) { yk.t += 60; return otpsoft_get(&yk, p) ? (errno = ENODEV, -1) : 9; }
+    if (_IOC_TYPE(req) == 'H') others_ioctl++;
+    return __real_ioctl(fd, req, p);
+}
+static void yk_lend(unsigned n) {
+    char j[96];
+    snprintf(j, sizeof j, "{\"op\":\"otp-key\",\"n\":%u,\"why\":\"%s\"}", n, yk_in ? "" : yk_why);
+    VMsg m = { .kind = VW_CTL, .json = j, .len = strlen(j), .nfds = yk_in };
+    m.fds[0] = yk_in ? open("/dev/null", O_WRONLY | O_CLOEXEC) : -1;
+    vault_test_ctl(&m);
+    if (yk_in && m.fds[0] >= 0) { close(m.fds[0]); yk_late++; } else lends += yk_in;      /* or it wasn't taken */
+}
+static void yk_hear(void) {
+    for (struct pollfd p = { yk_sys, POLLIN, 0 }; poll(&p, 1, 0) > 0;) {
+        VMsg r;
+        unsigned n;
+        if (vw_recv(yk_sys, &r, &vw_malloc)) break;
+        if (r.kind == VW_EVT && sscanf(r.json, "{\"ev\":\"otp-want\",\"n\":%u}", &n) == 1) { wants++; if (yk_meanwhile) yk_meanwhile(); yk_lend(n); }
+        if (r.kind == VW_EVT && !strncmp(r.json, "{\"ev\":\"otp-done\"", 16)) dones++;
+        vw_msg_free(&r, &vw_malloc);
+    }
+}
+static int yk_n(void) { int n = yk.asked[0] + yk.asked[1]; yk.asked[0] = yk.asked[1] = 0; return n; }
+static int lent(void) { yk_hear(); int n = wants; ok(lends == dones, "each one lent is given back"); wants = dones = lends = 0; return n; }
+static void yk_plug(int slot, const char *secret) {
+    memset(&yk, 0, sizeof yk);
+    yk.kind[slot - 1] = SOFT_HMAC_LT64;
+    yk.touch[slot - 1] = 1;
+    yk.touch_ms = 200;
+    memcpy(yk.secret[slot - 1], secret, 20);
+    yk_in = 1;
+}
+#define YS "twenty bytes, secret"
+#define YS2 "twenty bytes, anothe"
+#define YF "Docs/yk.kdbx"
+static void yk_comp(const char *pw, int kf, const char *secret, const uint8_t salt[32], uint8_t c[32]) {
+    uint8_t a[20];
+    char e[64];
+    if (secret) otpsoft_answer(SOFT_HMAC_LT64, (const uint8_t *)secret, salt, a);
+    if (kdbx_composite_key(pw, kf ? (const uint8_t *)KF : NULL, kf ? strlen(KF) : 0, secret ? a : NULL, c, e, sizeof e)) _exit(6);
+}
+static void salt_of(const char *path, uint8_t s[32]) {
+    size_t n = 0;
+    int fd = open(path, O_RDONLY);
+    uint8_t *b = read_all(fd, &n);
+    close(fd);
+    const uint8_t *c = b ? kdbx_challenge(b, n) : NULL;
+    memset(s, 0, 32);
+    if (c) memcpy(s, c, 32);
+    free(b);
+}
+/* the document, as another program saves it: with another salt, and so another answer of the key */
+static void yk_put(KdbxDoc *d, const char *path, const char *pw, int kf, const char *secret) {
+    uint8_t c[32] = { 1 }, *b, s[32], o[32];
+    size_t n;
+    char e[64] = "", tmp[1500];
+    sm_free(d->kept);
+    d->kept = NULL;
+    if (kdbxw_write(d, c, &b, &n, e, sizeof e)) { printf("%s\n", e); _exit(6); }
+    memcpy(s, kdbx_challenge(b, n), 32);
+    sm_free(b);
+    yk_comp(pw, kf, secret, s, c);
+    d->kept = sm_alloc(sizeof *d->kept);
+    d->kept->kdf = d->kdf;
+    memcpy(d->kept->comp, c, 32);
+    memcpy(d->kept->salt, s, 32);
+    kdbx_aes_kdf(c, s, d->kdf.iter, o);
+    memcpy(d->kept->tk, o, 32);
+    if (kdbxw_write(d, c, &b, &n, e, sizeof e)) { printf("%s\n", e); _exit(6); }
+    snprintf(tmp, sizeof tmp, "%s~", path);
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    if (write(fd, b, n) != (ssize_t)n || close(fd) || rename(tmp, path)) _exit(6);
+    sm_free(b);
+}
+static void yk_new(const char *path, const char *pw, int kf, const char *secret, const char *title) {
+    KdbxDoc d;
+    kdbxw_new(&d, "Phone", 1);
+    d.kdf = (KdbxKdf){ KDBX_KDF_AES, 50, 0, 1 };
+    kdbxw_str_set(kdbxw_entry_add(kdbxw_top(&d), NULL, 5), "Title", title, 0);
+    kdbxw_time_set(kdbxw_meta(&d), "MasterKeyChanged", KEY_DATE);
+    yk_put(&d, path, pw, kf, secret);
+    kdbxw_free(&d);
+}
+static int yk_read(KdbxDoc *d, const char *path, const char *pw, int kf, const char *secret) {
+    uint8_t s[32], c[32];
+    size_t n = 0;
+    char e[64];
+    int fd = open(path, O_RDONLY);
+    uint8_t *b = read_all(fd, &n);
+    close(fd);
+    salt_of(path, s);
+    yk_comp(pw, kf, secret, s, c);
+    int r = b ? kdbxw_open(d, b, n, c, e, sizeof e) : -1;
+    free(b);
+    return r;
+}
+/* and with an item more, and another password or secret if it is so */
+static void yk_elsewhere(const char *title, const char *pw, const char *secret, const char *pw2, const char *secret2) {
+    KdbxDoc d;
+    if (yk_read(&d, P(YF), pw, 0, secret)) { ok(0, "the file opens elsewhere"); return; }
+    kdbxw_str_set(kdbxw_entry_add(kdbxw_top(&d), NULL, time(NULL)), "Title", title, 0);
+    if (strcmp(pw, pw2) || secret != secret2) kdbxw_time_set(kdbxw_meta(&d), "MasterKeyChanged", KEY_DATE + 999);
+    yk_put(&d, P(YF), pw2, 0, secret2);
+    kdbxw_free(&d);
+}
+static int titles_in(const XNode *t, const char *title) {
+    int n = 0;
+    for (int i = 0; i < t->nkids; i++) {
+        if (!strcmp(t->kids[i]->name, "Entry")) { const char *s = kdbxw_str(t->kids[i], "Title", NULL); n += s && !strcmp(s, title); }
+        else if (!strcmp(t->kids[i]->name, "Group")) n += titles_in(t->kids[i], title);
+    }
+    return n;
+}
+static int elsewhere_has(const char *title, const char *pw, int kf, const char *secret) {      /* a phone program: with its password and the key, and what it finds */
+    KdbxDoc d;
+    int n = 0;
+    if (yk_read(&d, P(YF), pw, kf, secret)) return -1;
+    n = titles_in(kdbxw_top(&d), title);
+    kdbxw_free(&d);
+    return n;
+}
+static int yk_type(const char *pw) { return good_(askf("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"%s\"}", pw)); }
+static int yk_open(const char *pw) {
+    char j[2048];
+    const char *why = "";
+    unsigned t = vplace_candidate(P(YF), 1, &why, j, sizeof j);
+    ok(t && good_(askf("{\"op\":\"prepare\",\"what\":\"open\",\"to\":%u,\"leave\":true}", t)), "it is chosen");
+    return yk_type(pw);
+}
+static void yk_home(void) {
+    vault_up();
+    clear(P(YF));
+    yk_plug(2, YS);
+    yk_why = "none";
+    yk_meanwhile = NULL;
+    if (yk_sys < 0) { int s[2]; if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, s)) _exit(7); yk_sys = s[0]; vault_test_system(s[1]); vault_test_idle = yk_hear; }
+    yk_hear();
+    wants = dones = lends = 0;
+}
+static int is_open(const char *what) { return strstr(strstr(ask("{\"op\":\"status\"}"), "\"main\"") ? strstr(last, "\"main\"") : "", what) != NULL; }
+static void yk_locks(void) { vault_lock(V); }
+static void yk_saves(void) { yk_elsewhere("at that moment", "pw", YS, "pw", YS); }
+static double clock_(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6; }
+
+static void test_yk(void) {
+    uint8_t s1[32], s2[32];
+    char e1[64];
+    KdbxDoc d;
+    yk_home();
+    snprintf(ctx, sizeof ctx, "yk: a file of another program");
+    yk_new(P(YF), "pw", 0, YS, "theirs");
+    ok(elsewhere_has("theirs", "pw", 0, YS) == 1 && elsewhere_has("theirs", "pw", 0, NULL) == -1, "it needs both");
+    yk_in = 0;
+    ok(!yk_open("pw") && bad_(last, "bad-key") && lent() == 1, "never opened here, and no key: it isn't known what is missing");
+    yk_in = 1;
+    ok(!yk_open("wrong") && bad_(last, "bad-key") && lent() == 1 && yk_n() == 1, "another password");
+    ok(yk_open("pw") && has_title("theirs") && lent() == 1 && yk_n() == 1, "the password and one touch");
+    char id[33];
+    snprintf(id, sizeof id, "%s", V->k->id);
+    ok(is_open("\"last\":\"password\"") && !is_open("\"readOnly\"") && !is_open("waysStale"), "nothing else is said");
+    salt_of(P(YF), s1);
+    for (int i = 0; i < 3; i++) ok(save_t("ours"), "saved");
+    salt_of(P(YF), s2);
+    ok(!memcmp(s1, s2, 32) && !lent() && !yk_n() && elsewhere_has("ours", "pw", 0, YS) == 3, "with the salt it had, without the key, and it opens elsewhere");
+    vault_lock(V);
+    ok(yk_type("pw") && lent() == 1 && yk_n() == 1 && has_title("ours"), "opened again: a touch");
+    vault_lock(V);
+    snprintf(ctx, sizeof ctx, "yk: known, and what is missing");
+    yk_in = 0;
+    ok(!yk_type("pw") && bad_(last, "no-device") && lent() == 1, "the key is said to be missing");
+    ok(!yk_type("wrong") && bad_(last, "no-device") && lent() == 1, "and never that the password is wrong");
+    yk_why = "denied";
+    ok(!yk_type("pw") && bad_(last, "fido-denied"), "not allowed");
+    yk_why = "restricted";
+    ok(!yk_type("pw") && bad_(last, "fido-restricted"), "restricted");
+    yk_why = "away";
+    ok(!yk_type("pw") && bad_(last, "not-here"), "not in front");
+    lent();
+    yk_in = 1;
+    person(0);
+    ok(!yk_type("pw") && bad_(last, "not-here") && !lent() && !yk_n(), "nobody is here: no key is asked for");
+    person(1);
+    yk.never = 1;
+    ok(!yk_type("pw") && bad_(last, "error") + bad_(last, "fido-error") && lent() == 1, "nobody touches it");
+    yk.never = 0;
+    yk.lie = LIE_CRC;
+    ok(!yk_type("pw") && bad_(last, "fido-error") && lent() == 1, "it lies");
+    yk.lie = 0;
+    yk.gone_after = yk.nset + yk.nget + 14;
+    ok(!yk_type("pw") && bad_(last, "fido-error") && lent() == 1, "taken out half way");
+    yk.gone_after = 0;
+    yk.kind[1] = SOFT_NONE;
+    ok(!yk_type("pw") && bad_(last, "fido-no-credential") && lent() == 1, "a key with nothing in its slots");
+    yk.kind[1] = SOFT_OTHER;
+    ok(!yk_type("pw") && bad_(last, "fido-no-credential") && lent() == 1, "or something else");
+    yk_plug(2, YS2);
+    ok(!yk_type("pw") && bad_(last, "bad-key") && lent() == 1, "another key: it may be either");
+    yk_plug(1, YS);
+    yk_n();
+    int once = yk_type("pw");
+    if (!once) once = yk_type("pw");
+    ok(once, "the same secret in the other slot, the second time at most");
+    lent(); yk_n();
+    vault_lock(V);
+    ok(yk_type("pw") && yk.asked[0] == 1 && !yk.asked[1], "and it is remembered");
+    lent(); yk_n();
+    yk_plug(2, YS);
+    vault_lock(V);
+    for (int i = 0; i < 2 && !V->unlocked; i++) yk_type("pw");
+    ok(V->unlocked, "back");
+    lent(); yk_n();
+
+    snprintf(ctx, sizeof ctx, "yk: what isn't done with it");
+    size_t n0 = 0;
+    char *before = malloc(1 << 20), *now = malloc(1 << 20);
+    n0 = get(P(YF), before, 1 << 20);
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    ok(yk_type("pw") && lent() == 1 && yk_n() == 1, "who it is, with the password and the key");
+    ask("{\"op\":\"prepare\",\"what\":\"change\"}");
+    ok(bad_(ask("{\"op\":\"password-change\",\"old\":\"pw\",\"password\":\"new\"}"), "missing-factor"), "another password");
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); yk_type("pw");
+    ask("{\"op\":\"prepare\",\"what\":\"change\",\"both\":true}"); touch(1);
+    ok(!good_(ask("{\"op\":\"password-change\",\"old\":\"pw\",\"password\":\"new\"}")), "LordOS's own password and key");
+    ask("{\"op\":\"prepare\",\"what\":\"\"}");
+    ok(bad_(ask("{\"op\":\"vault-kdf\",\"level\":\"phones\"}"), "missing-factor"), "another cost");
+    ok(V->unlocked && get(P(YF), now, 1 << 20) == n0 && !memcmp(before, now, n0), "nothing changed");
+    free(before); free(now);
+    lent(); yk_n();
+
+    snprintf(ctx, sizeof ctx, "yk: LordOS's keys beside it");
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); ok(yk_type("pw"), "who it is");
+    lent(); yk_n();
+    ok(touch(1), "a FIDO2 key is added");
+    ok(!lent(), "with no other touch of the YubiKey's");
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); yk_type("pw"); lent();
+    ask("{\"op\":\"prepare\",\"what\":\"change\"}"); touch(1);
+    int rec = good_(ask("{\"op\":\"recovery-new\"}")) && field(last, "recovery", rec_new, sizeof rec_new);
+    ok(rec, "and a recovery key"); if (!rec) printf("  %s\n", last);
+    ok(elsewhere_has("ours", "pw", 0, YS) == 3, "elsewhere, as before");
+    vault_lock(V);
+    lent(); yk_n();
+    plugged = 1; touches = 0;
+    ok(good_(ask("{\"op\":\"unlock\",\"method\":\"fido\"}")) && !lent() && !yk_n(), "opened with it alone");
+    ok(save_t("by fido") && elsewhere_has("by fido", "pw", 0, YS) == 1, "and saved, with the YubiKey's answer kept");
+    vault_lock(V);
+    ok(good_(askf("{\"op\":\"unlock\",\"method\":\"recovery\",\"recovery\":\"%s\"}", rec_new)) && !lent() && save_t("by recovery") && elsewhere_has("by recovery", "pw", 0, YS) == 1, "and with the recovery key");
+    vault_lock(V);
+
+    snprintf(ctx, sizeof ctx, "yk: saved on the phone");
+    yk_elsewhere("phone 1", "pw", YS, "pw", YS);
+    V->exists = 0;
+    vault_probe(V);
+    ok(is_open("\"last\":\"password\""), "the password is what is offered");
+    touches = 0;
+    ok(!good_(ask("{\"op\":\"unlock\",\"method\":\"fido\"}")) && bad_(last, "ways-stale"), "the FIDO2 key has the key of before");
+    ok(yk_type("pw") && lent() == 1 && yk_n() == 1 && has_title("phone 1") && has_title("by fido"), "the password and a touch");
+    ok(!is_open("\"waysStale\":true"), "and the other ways are made again");
+    vault_lock(V);
+    ok(good_(ask("{\"op\":\"unlock\",\"method\":\"fido\"}")) && has_title("phone 1") && !lent(), "with the FIDO2 key alone, again");
+    vault_lock(V);
+    ok(good_(askf("{\"op\":\"unlock\",\"method\":\"recovery\",\"recovery\":\"%s\"}", rec_new)), "and the recovery key");
+    ok(elsewhere_has("phone 1", "pw", 0, YS) == 1, "and elsewhere");
+
+    snprintf(ctx, sizeof ctx, "yk: saved on the phone, open here");
+    yk_elsewhere("phone 2", "pw", YS, "pw", YS);
+    ok(save_t("waits") && is_open("\"otherKey\":true"), "ours waits");
+    ask("{\"op\":\"prepare\",\"what\":\"rekey\"}");
+    ok(yk_type("pw") && lent() == 1 && yk_n() == 1, "the password and a touch");
+    ok(has_title("phone 2") && has_title("waits") && elsewhere_has("waits", "pw", 0, YS) == 1 && elsewhere_has("phone 2", "pw", 0, YS) == 1, "all of it, in the file");
+    ok(!is_open("\"waysStale\":true") && !is_open("\"otherKey\":true"), "nothing is left to do");
+    vault_lock(V);
+    ok(good_(ask("{\"op\":\"unlock\",\"method\":\"fido\"}")) && has_title("waits"), "and the FIDO2 key opens it");
+
+    snprintf(ctx, sizeof ctx, "yk: ours waited, and the phone saved");
+    yk_elsewhere("phone 3", "pw", YS, "pw", YS);
+    ok(save_t("waited"), "a change that waits");
+    vault_lock(V);
+    ok(yk_type("pw") && has_title("waited") && has_title("phone 3") && elsewhere_has("waited", "pw", 0, YS) == 1, "joined when it is opened");
+    vault_lock(V);
+    lent(); yk_n();
+
+    snprintf(ctx, sizeof ctx, "yk: another password on the phone");
+    yk_elsewhere("phone 4", "pw", YS, "pw2", YS);
+    ok(!yk_type("pw") && bad_(last, "bad-key"), "not with the one of before");
+    ok(yk_type("pw2") && has_title("phone 4") && is_open("\"waysStale\":true"), "the ways of before aren't made again for it");
+    vault_lock(V);
+    ok(!good_(ask("{\"op\":\"unlock\",\"method\":\"fido\"}")), "nor open it");
+    ok(yk_type("pw2") && has_title("waited"), "it does");
+    vault_lock(V);
+    yk_elsewhere("phone 5", "pw2", YS, "pw2", NULL);
+    lent(); yk_n();
+    ok(yk_type("pw2") && !lent() && has_title("phone 5"), "without a YubiKey any more: with the password alone");
+    ok(save_t("plain") && elsewhere_has("plain", "pw2", 0, NULL) == 1, "and saved so");
+    salt_of(P(YF), s1); save_t("plain 2"); salt_of(P(YF), s2);
+    ok(memcmp(s1, s2, 32), "with another salt each time, as any");
+    vault_lock(V);
+    ok(!yk_type("mistyped") && bad_(last, "bad-key") && !lent(), "a wrong password is a wrong password again");
+    yk_elsewhere("phone 6", "pw2", NULL, "pw2", YS);
+    ok(!yk_type("mistyped") && bad_(last, "bad-key") && !lent(), "and after somebody saved it");
+    ok(yk_type("pw2") && lent() == 1 && has_title("phone 6"), "a YubiKey put on the phone: the right password asks for it");
+    vault_lock(V);
+
+    snprintf(ctx, sizeof ctx, "yk: while it is being touched");
+    lent();
+    yk_meanwhile = yk_locks;
+    ok(yk_type("pw2") && lent() == 1, "locked already: nothing to lock");
+    vault_lock(V);
+    yk_meanwhile = NULL;
+    yk_home();
+    yk_new(P(YF), "pw", 0, YS, "theirs");
+    yk_meanwhile = yk_saves;
+    ok(!yk_open("pw") && bad_(last, "changed-now") && lent() == 1, "another program saved it: nothing is opened");
+    yk_meanwhile = NULL;
+    ok(yk_type("pw") && has_title("at that moment"), "and the next time, it is");
+    lent();
+    yk_meanwhile = yk_locks;
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    ok(!yk_type("pw") && bad_(last, "cancelled") && !V->unlocked && lent() == 1, "locked meanwhile: cancelled");
+    yk_meanwhile = NULL;
+
+    static const struct { const char *pw; int kf, type; const char *what; } made[] = {
+        { NULL, 0, 0, "the key alone" }, { "", 0, 0, "the key and an empty password" }, { NULL, 1, 1, "the key and a key file" }, { "", 1, 1, "the key, a key file and an empty password" }, { "pw", 1, 2, "all three" } };
+    for (size_t i = 0; i < sizeof made / sizeof *made; i++) {
+        snprintf(ctx, sizeof ctx, "yk: %s", made[i].what);
+        yk_home();
+        yk_new(P(YF), made[i].pw, made[i].kf, YS, "theirs");
+        for (int turn = 0; turn < 3; turn++) {
+            char j[2048];
+            const char *why = "";
+            unsigned t = turn ? 1 : vplace_candidate(P(YF), 1, &why, j, sizeof j);
+            if (!turn) ok(t && good_(askf("{\"op\":\"prepare\",\"what\":\"open\",\"to\":%u,\"leave\":true}", t)), "chosen");
+            const char *r = made[i].type == 0 ? ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"\"}") : made[i].type == 1 ? ask_fd("{\"op\":\"unlock\",\"method\":\"keyfile\"}", file_fd(KF)) :
+                            ask_fd("{\"op\":\"unlock\",\"method\":\"passkey\",\"password\":\"pw\"}", file_fd(KF));
+            ok(good_(r) && lent() == 1 && yk_n() == 1, "it opens with one touch");
+            ok(save_t("more") && elsewhere_has("more", made[i].pw, made[i].kf, YS) == turn + 1, "saved, and it opens elsewhere");
+            vault_lock(V);
+        }
+    }
+
+    snprintf(ctx, sizeof ctx, "yk: chosen as a password and a key");
+    yk_home();
+    yk_new(P(YF), "pw", 0, YS, "theirs");
+    {
+        char j[2048];
+        const char *why = "";
+        unsigned t = vplace_candidate(P(YF), 1, &why, j, sizeof j);
+        ok(t && good_(askf("{\"op\":\"prepare\",\"what\":\"open\",\"to\":%u,\"leave\":true}", t)), "chosen");
+        plugged = 1;
+        yk_in = 0;
+        ok(bad_(ask("{\"op\":\"unlock\",\"method\":\"both\",\"password\":\"pw\"}"), "no-device"), "no such key");
+        yk_in = 1;
+        ok(good_(ask("{\"op\":\"unlock\",\"method\":\"both\",\"password\":\"pw\"}")) && has_title("theirs"), "it is this kind");
+        vault_lock(V);
+        ok(good_(ask("{\"op\":\"unlock\",\"method\":\"both\",\"password\":\"pw\"}")), "and later");
+        vault_lock(V);
+    }
+    lent(); yk_n();
+
+    /* the vaults that never had one: nothing of this happens to them */
+    snprintf(ctx, sizeof ctx, "yk: an ordinary vault");
+    yk_home();
+    ok(!yk_type("mistyped") && bad_(last, "bad-key") && !lent() && !yk_n(), "a wrong password, at once, before it was ever opened here");
+    ok(good_(unlock_old()), "opens");
+    vault_lock(V);
+    int nk = 0;
+    double t0 = clock_();
+    for (; nk < 40; nk++) yk_type("mistyped");
+    double each = (clock_() - t0) / nk;
+    ok(!lent() && !yk_n(), "and forty more");
+    printf("  a wrong password in an ordinary vault: %.1f ms each, no key asked for\n", each);
+    outside_write();
+    ok(!yk_type("mistyped") && bad_(last, "bad-key") && !lent(), "saved elsewhere since");
+    ok(good_(unlock_old()), "opens");
+    vault_lock(V);
+    ok(!own_read(own("answer"), &n0) && !lent(), "no note is left");
+
+    /* a file whose challenge isn't one of 32 bytes: it isn't sent */
+    snprintf(ctx, sizeof ctx, "yk: 3.1");
+    yk_home();
+    kdbxw_new(&d, "Old", 1);
+    d.major = 3;
+    d.kdf = (KdbxKdf){ KDBX_KDF_AES, 50, 0, 1 };
+    uint8_t c[32], *b;
+    size_t n;
+    kdbx_composite("pw", NULL, 0, c, e1, sizeof e1);
+    ok(!kdbxw_write(&d, c, &b, &n, e1, sizeof e1), "a 3.1 file");
+    put(P(YF), b, n);
+    sm_free(b);
+    kdbxw_free(&d);
+    ok(!yk_open("wrong") && bad_(last, "bad-key") && lent() == 1 && yk_n() == 1, "not known: the key is asked its own challenge");
+    ok(yk_open("pw") && !lent(), "it opens with its password");
+    vault_lock(V);
+    ok(!yk_type("wrong") && !lent(), "and it is known now");
+    ok(!others_ioctl, "no other ioctl was ever used");
+    vault_test_idle = NULL;
+}
+
 /* its name, colour and icon, in the file (docs/PASSWORDS-VAULTS.md 4), failing at every step too */
 #define LOOK(t, c, i) "{\"op\":\"vault-look\",\"title\":\"" t "\",\"color\":\"" c "\",\"icon\":\"" i "\"}"
 static int looks(const char *t, const char *c, const char *i) {
@@ -4277,7 +4694,7 @@ static void test_whole(void) {
 
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "both", "proof", "lastway", "ways", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "move", "whole", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3", "lv-outside", "key" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "both", "proof", "lastway", "ways", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "yk", "blank", "look", "move", "whole", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3", "lv-outside", "key" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -4327,6 +4744,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "v3")) test_v3();
     if (!strcmp(argv[1], "blank")) test_blank();
     if (!strcmp(argv[1], "look")) test_look();
+    if (!strcmp(argv[1], "yk")) test_yk();
     if (!strcmp(argv[1], "move")) test_move();
     if (!strcmp(argv[1], "whole")) test_whole();
     if (!strcmp(argv[1], "same-name")) test_same_name();

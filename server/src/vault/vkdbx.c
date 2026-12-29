@@ -24,6 +24,8 @@
 #define M_VAULT "LordOS_Vault"
 #define M_WAYS "LordOS_Ways"
 #define M_BASE "LordOS_Base"
+/* v-<id>/answer: "1" or "2", the slot of the YubiKey that opened it the last time. That there is one says that the vault needs it */
+#define ANSWER "answer"
 #define PROOF_MS 180000
 
 int vault_place_fd = -1;
@@ -1549,7 +1551,7 @@ static int carry_own(const Kd *k, const char *from, char (*pn)[80], int np) {
         unlinkat(vault_dirfd, c[i].from, 0);
     }
     free(c);
-    static const char *const rest[] = { "forget", "mail", "last", LASTWAY, "swap", "name", KNOWN, KNOWN_NEXT };
+    static const char *const rest[] = { "forget", "mail", "last", LASTWAY, "swap", "name", KNOWN, KNOWN_NEXT, ANSWER };
     for (size_t i = 0; i < sizeof rest / sizeof *rest; i++) unlinkat(vault_dirfd, own_path(from, rest[i], p, sizeof p), 0);
     return 0;
 }
@@ -2049,8 +2051,6 @@ static int pending_in(Kd *k, const char *name, KdbxDoc *nd, const uint8_t comp[3
 
 /* ================= a password and a YubiKey, as KeePassXC does it ================= */
 
-/* v-<id>/answer: "1" or "2", the slot of the YubiKey that opened it the last time. That there is one says that the vault needs it */
-#define ANSWER "answer"
 static int slot_noted(const char *id) {
     char p[80];
     size_t n = 0;
@@ -3169,7 +3169,7 @@ void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFa
     int add = !strcmp(op, "slot-add") && (type == VS_FIDO2 || type == VS_KEYFILE), del = !strcmp(op, "slot-del"), pw = !add && !del && strcmp(op, "recovery-new");
     int ng = 0, others = 0, kept = 0, at = -1, lost = k->lost_ways;
     /* the password is one part of the file's key, and the YubiKey's answer another, which LordOS never makes nor takes off: it is changed in the program that made it */
-    if (k->o->answer && ((pw && type != VS_RECOVERY) || (arm && arm->what == VA_CHANGE && arm->both == 1))) { reply_err(c, id, "missing-factor"); return; }
+    if (k->o->answer && (pw || (arm && arm->what == VA_CHANGE && arm->both == 1))) { reply_err(c, id, "missing-factor"); return; }
     int was = kways_is_both(&k->o->w), to = arm && arm->what == VA_CHANGE && arm->both >= 0 ? arm->both : was && !k->stale;
     if (nouts && (!to || !was || add)) { reply_err(c, id, "bad-request"); return; }      /* only what rotates a vault that needed both leaves one out */
     if (to) { kd_slot_both(c, id, v, op, f, old, label, fido, slot_id); return; }

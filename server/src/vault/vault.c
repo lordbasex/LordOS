@@ -2318,7 +2318,10 @@ static void handle_ctl(Chan *c, VMsg *m) {
 /* tests/vkdbx_test.c: a request as if it had come from the app, the security key's thread included */
 void vault_test_open(int fd) { chans[0].fd = -1; chans[0].role = ROLE_SYSTEM; chans[1].fd = fd; chans[1].role = ROLE_APP; chans[1].serial = next_serial++; nchans = 2; if (fpipe[0] < 0 && pipe2(fpipe, O_CLOEXEC)) _exit(9); fido_fd = 0; }
 int vault_test_async;                  /* the key isn't touched yet: vault_test_wait ends it */
-void vault_test_wait(void) { char b = 0; while (fj.busy) if (read(fpipe[0], &b, 1) == 1 && b == 'd') fido_done(); }
+void (*vault_test_idle)(void);         /* lord-server's part, for a test that has one */
+void vault_test_system(int fd) { chans[0].fd = fd; }
+void vault_test_look(void) { answer_look(); }
+void vault_test_wait(void) { char b = 0; if (fj.busy && vault_test_idle) vault_test_idle(); while (fj.busy) if (read(fpipe[0], &b, 1) == 1 && b == 'd') fido_done(); }
 int vault_test_busy(void) { return fj.busy; }
 void vault_test_request(VMsg *m) {
     if (nchans < 2) return;
