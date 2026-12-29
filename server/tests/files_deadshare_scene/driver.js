@@ -71,12 +71,13 @@
     await sleep(1500);
     await shot('back');
 
-    // a Linux app's Save dialog: on a link of the home folder that leads there, and on the share itself (what its own page
-    // says has the name of the folder: Files behind it is on this computer)
+    // a Linux app's Save dialog: on a link of the home folder that leads there (it offers no share: filepickermodel.js startFolder), and in a folder
+    // below it. What its own page says has the name of the folder: Files behind it is on this computer
     click('Home');
     await sleep(1500);
-    const t = sdk.t, chosen = []; { const real = lord.portal.chosen; lord.portal.chosen = (id, paths) => { if (id === 98) { chosen.push(paths); return true; } return real(id, paths); }; }
-    const dialog = async (folder) => { globalThis.__lordHw('portal-file', { id: 98, app: 'test', mode: 'save', title: 'Save here', name: 'pic-1.png', folder, patterns: [] }); await sleep(2000); };
+    const t = sdk.t, chosen = []; { const real = lord.portal.chosen; lord.portal.chosen = (id, paths) => { if (id >= 98) { chosen.push(paths); setTimeout(() => globalThis.__lordHw('portal-file', null), 0); return true; } return real(id, paths); }; }
+    let nth = 97;
+    const dialog = async (folder) => { globalThis.__lordHw('portal-file', { id: ++nth, app: 'test', mode: 'save', title: 'Save here', name: 'pic-1.png', folder, patterns: [] }); await sleep(2000); };
     const none = () => !chosen.some((p) => p && p.length);
     const SAVE = t('shell.picker.save'), named = (k, name) => t(`files.reach.${k}`, { name });
     await dialog(`${fs.home()}/far`);
@@ -97,14 +98,15 @@
     step('the dialog comes back by itself', await until(() => has('pic-2.png'), 30000) >= 0);
     click(SAVE);
     step('once it answers it asks before replacing', await until(() => has(t('shell.picker.replace')), 4000) >= 0 && none());
-    globalThis.__lordHw('portal-file', null);
+    click(t('shell.picker.cancel'));
     await sleep(800);
+    step('Cancel closes the dialog', !has(SAVE) && none());
 
-    await dialog(M);
-    step('the dialog lists the share', has('pic-2.png') && has('Trips'));
+    await dialog(`${fs.home()}/far`);
+    step('the dialog lists the link again', has('pic-2.png') && has('Trips'));
     fs.write(CTL, '12000');
     await sleep(1500);
-    await measure('a folder of the share in the dialog', 1500, () => { click('Trips'); click('Trips'); });
+    await measure('a folder of the share in the dialog', 1500, () => { click('Trips'); click('Trips'); }, 700);
     step('the dialog says at once that it is trying', has(named('trying', 'Trips')) || has(named('gone', 'Trips')));
     step("and then that it can't be reached", await until(() => has(named('gone', 'Trips')), 9000) >= 0);
     await measure('Save there, and then Cancel', 700, () => { click(SAVE); setTimeout(() => click(t('shell.picker.cancel')), 100); });

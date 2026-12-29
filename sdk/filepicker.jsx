@@ -150,12 +150,16 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
   const remote = fs.isRemote(dir) || slow === dir;
   const [far, setFar] = useState(null);
   const [tries, setTries] = useState(0);
+  const clicked = useRef(0);                         // when Try Again was
   const here = far && far.dir === dir ? far : null;
   useEffect(() => {
     if (!remote) return undefined;
     let live = true;
+    const again = clicked.current;
+    clicked.current = 0;
     fs.listAsync(dir).then((list) => { if (live) setFar({ dir, list: list.filter((e) => !e.name.startsWith('.')), away: false }); },
-      (e) => { if (live) setFar({ dir, list: [], away: fs.awayError(e) }); });
+      // after Try Again "Trying to reach…" is seen, however soon the answer comes
+      (e) => setTimeout(() => { if (live) setFar({ dir, list: [], away: fs.awayError(e) }); }, Math.max(0, again + 600 - Date.now())));
     return () => { live = false; };
   }, [dir, remote, tries]);
   useEffect(() => {
@@ -173,7 +177,7 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
   const none = !remote || (here && !here.away) ? <EmptyState title={t('shell.picker.empty')} style={{ minHeight: 180, flex: 1 }} />
     : !here ? <EmptyState title={t('files.reach.trying', { name: farName })} style={{ minHeight: 180, flex: 1 }} />
     : <EmptyState title={t('files.reach.gone', { name: farName })} hint={t('files.reach.hint')} style={{ minHeight: 180, flex: 1 }}
-        action={<Button label={t('files.reach.again')} onClick={() => { setFar(null); setTries((n) => n + 1); }} />} />;
+        action={<Button label={t('files.reach.again')} onClick={() => { clicked.current = Date.now(); setFar(null); setTries((n) => n + 1); }} />} />;
   const [saveErr, setSaveErr] = useState('');
   const asked = useRef(0);
   useEffect(() => () => { asked.current++; }, []);
