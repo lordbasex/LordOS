@@ -321,8 +321,14 @@ box of *Stop Using the Cloud…*, which waits for that call to be approved there
   place                 today's record of the vault: the principal's. Same format, not touched
   v-<identity>/ …       today's folders of the principal, not touched
   vaults                new, only from the second vault on: name, colour, icon, and for the others the file, the disk and the identity
-  others/<number>/      one folder for each of the others, with its own v-<identity>/ and its cloud copies
+  others/<number>/      one folder for each of the others, with its own v-<identity>/
+~/.local/share/lordos/vault-cloud/
+  <identity>/           only for a vault that is in step with an account (section 8): which account and file, what was last known to
+                        be there, and the encrypted file while it is on its way
 ```
+
+- `vault-cloud/` is `lord-server`'s own (0700). No `lord-vault` has it, so none can put a link or another file where one is about to be
+  sent or brought, and it is on the `lord.fs` deny list like the vaults' folder, by its path and by what it is (`fsops_vault`).
 
 - `vaults` is a short text, read strictly, written whole and with one rename, with the one from before beside it. If neither
   can be read, the principal opens as always and the others have to be added again: their files are where they were. It holds
@@ -459,14 +465,18 @@ clock and *Lock All*.
 >     to other apps, except the vault's name beside an item the person is offered to fill or save (V6).
 >   - **V4:** an item moves or is copied between two open vaults only by the person's own action, through a pipe `lord-server`
 >     makes and never reads. The source deletes it only after the destination has saved it and read it back.
->   - **V5, the copy in an account:** per vault, off until the person chooses the account. `lord-server` sends and brings that
->     one object with `operations/stat`, `operations/list` (that folder, names only) and `operations/copyfile` of the closed
->     table: until now only inside one account, now also between `others/<number>/cloud/` (the principal's: `cloud/`) and that
->     object, both paths built in C. Never through the mount, never another local path, never a key file, and never knowingly
->     replacing a version it hasn't read: it looks right before sending (the limit is in 8.2). What is brought is given to that
->     vault's `lord-vault` as bytes and joined only if it is the same vault. It doesn't delete in the account. For choosing,
->     Passwords gets each account's name, address and state, by one more closed operation: never a token, a folder's list or a
->     path.
+>   - **V5, the copy in an account:** per vault, off until the person chooses the account. `lord-server` sends and
+>     brings that one object with `operations/stat`, `operations/list` (that folder, names only) and
+>     `operations/copyfile` of the closed table: until now only inside one account, now also between
+>     `~/.local/share/lordos/vault-cloud/<vault's identity>/` and that object, both paths built in C. That folder is
+>     `lord-server`'s own (0700; approved by the maintainer in chat 2026-12-29 in place of `others/<number>/cloud/`,
+>     which `lord-vault` can write): no `lord-vault`, app or `lord.fs` reaches it. It holds the encrypted `.kdbx` only
+>     while it is sent or brought, opened with O_NOFOLLOW and copied through descriptors, and the record of which
+>     account and file each vault uses, with no secret. Never through the mount, never another local path, never a key
+>     file, and never knowingly replacing a version it hasn't read: it looks right before sending (the limit is in
+>     8.2). What is brought is given to that vault's `lord-vault` as bytes and joined only if it is the same vault. It
+>     doesn't delete in the account. For choosing, Passwords gets each account's name, address and state, by one more
+>     closed operation: never a token, a folder's list or a path.
 >   - **V6:** the Terminal's bars and `AutofillButton` list matches of the open vaults, without secrets, with the vault's
 >     name; filling and saving are what they are today. A locked vault is neither opened nor mentioned.
 >   - **V7:** besides K2's dialog, a file may be offered to Passwords by opening it while Passwords is the default app for `.kdbx`.
