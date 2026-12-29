@@ -37,6 +37,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 - **Programs ask once to share the screen.** The first time Google Chrome, or another Linux program, wants to share the screen, LordOS asks only about the program:
   "Allow Google Chrome to share your screen?", yes or no, with its name and icon. After that the person only chooses what to show.
+  - **The whole name.** The question and the chooser say "OBS Studio", and the menu bar no longer calls OBS "Studio" (it says "OBS"). A web app has its own name and icon there.
   - **One click to choose.** "Which screen do you want to show?", with a picture of each: a click shares it, with no second button. Two monitors side by side are called left and right.
     A click in the first moments isn't taken, because it was meant for what was under it. A program that asks for several things at once keeps the Share button.
   - **"Don't allow" is kept, and said.** The program is refused from then on, also its screenshots, however it was started, and what it was sharing ends. A notice says why it can't share, with a button to change it.

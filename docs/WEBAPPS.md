@@ -1049,7 +1049,13 @@ Studio): passes; before the fix the same page listed no camera.
   `SaveFile` and go to the file the person chose (in the home folder, not hidden, not a launcher).
 - **Notifications:** `org.freedesktop.Notifications` (`notifyd`). A click tells the page, then opens that app's window.
 - **Links outside `scope`:** OpenURI, so they open in the person's browser.
-- **Screen sharing:** the ScreenCast portal (`docs/WAYLAND.md`).
+- **Screen sharing:** the ScreenCast portal (`docs/WAYLAND.md`). **It doesn't work yet**, *measured* 2026-12-29 in a VM with
+  0.8.10.5 and WPE WebKit 2.54.3: (1) no LordOS package brings `gstreamer1.0-pipewire`; without its `pipewiresrc` the web
+  process crashes after the person allows it, and the page loads again; (2) with it installed, WebKit now and then waits for ever
+  for the portal's answer to `CreateSession` or `SelectSources`: lord-server had sent it already, WebKit seems to listen only
+  once its call returned; (3) when it gets through, `pipewiresrc` and `lord-screencast` agree on no video format ("no more
+  input formats") and the share ends without a picture. The order is wrong too: WebKit opens the chooser first and asks
+  lord-web for the app's permission afterwards.
 - **Background:** a StatusNotifierItem tray icon with Open and Quit when `background` and `tray` are on.
 - **The clipboard and the keyboard:** a normal Wayland client; the person's page selection is also the session's
   primary selection (`zwp_primary_selection_v1`), which LordOS's Speech reads aloud.

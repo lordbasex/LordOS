@@ -112,3 +112,11 @@ check('de theme launcher: "passworter" shows Passwords (Passwörter)', inThemeGr
 sdk.setLanguage('ja');
 check('ja: "メール" finds Mail first', firstApp('メール'), 'app:mail');
 check('ja: "設定" finds Settings first', firstApp('設定'), 'app:settings');
+
+// a Linux app's short label (menu bar, Dock): never the last word of a reverse-DNS id when the window class names it
+const short = (name, desktopId, wmClass = '', nameC = name) => sdk.shortAppName({ name, nameC, desktopId, wmClass });
+check('short name: OBS Studio is not "Studio"', short('OBS Studio', 'com.obsproject.Studio', 'obs'), 'OBS');
+check('short name: Chromium without its description', short('Navegador web Chromium', 'chromium', 'chromium', 'Chromium Web Browser'), 'Chromium');
+check('short name: Chrome, by either of its entries', [short('Google Chrome', 'google-chrome', 'Google-chrome'), short('Google Chrome', 'com.google.Chrome', 'Google-chrome')], ['Google Chrome', 'Google Chrome']);
+check('short name: a reverse-DNS id with no class', short('Firefox Web Browser', 'org.mozilla.firefox'), 'Firefox');
+check('short name: a real translation stays', short('Archivos', 'org.gnome.Nautilus', '', 'Files'), 'Archivos');

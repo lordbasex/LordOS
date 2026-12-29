@@ -411,4 +411,8 @@ table of 1.2 and sections 3.4 and 3.5 say it does.
 - Any program's behaviour with a held microphone (3.4), and which programs use the Camera portal by default.
 - Flatpak refusals one by one (1.2).
 - A Raspberry Pi: nothing here was run on one.
-- Firefox, OBS and Zoom sharing a screen with the fix; only Chrome 159, Chromium 156 and a real Google Meet call were.
+- Zoom. Firefox ESR 153 and OBS 30.2.3 were tried in the VM (2026-12-29), started from the launcher: each is told apart, the
+  first question comes once, and after that one click shares. OBS asks for a choice that lasts (`persist_mode` 2) and gets the
+  same token as the others (30 s, at most 5 s after it closes the session), so opening it again shows the chooser, never the
+  first question.
+- A LordOS web app, tried in the same VM, **can't share the screen, with or without this change**: `docs/WEBAPPS.md`.

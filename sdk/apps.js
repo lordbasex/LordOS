@@ -398,17 +398,22 @@ export function linuxAppFor(appId) {
     a.desktopId.toLowerCase().endsWith(`.${want}`)) || null;
 }
 
+// The installed app with exactly this .desktop id, for a permission: linuxAppFor also matches a window class, which any
+// entry may claim, so there it is only the second choice.
+export const linuxAppOf = (id) => linuxAppFor(id) && (linux.get().find((a) => a.desktopId === id) || linuxAppFor(id));
+
 // Short label of a Linux app, for the shell (menu bar, Dock, notifications). If the (translated)
 // Name contains, as whole words, the untranslated Name or the app's id, only those words:
 // "Navegador web Chromium" and "Chromium Web Browser" (chromium.desktop) → "Chromium". Otherwise
-// the translated Name as is, so a real translation ("Archivos") still shows.
+// the translated Name as is, so a real translation ("Archivos") still shows. The window class counts before a reverse-DNS
+// id's last word, which can be a word of any app's name: "OBS Studio" (com.obsproject.Studio, class obs) is "OBS", not "Studio".
 export function shortAppName(app) {
   if (!app) return '';
   const name = String(app.name || app.nameC || '');
   const id = String(app.desktopId || '');
   // a reverse-DNS id ("org.gnome.TextEditor") is named by its last part; "python3.13" is not one
   const idName = /^[a-z]{2,}\.[^.]+\./i.test(id) ? id.slice(id.lastIndexOf('.') + 1) : id;
-  for (const c of [app.nameC, idName, app.wmClass]) {
+  for (const c of idName === id ? [app.nameC, id, app.wmClass] : [app.nameC, app.wmClass, idName]) {
     const want = String(c || '').trim();
     if (want.length < 3 || !/\p{L}/u.test(want) || want.toLowerCase() === name.toLowerCase()) continue;
     const pat = want.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[-_\s]+/g, '[-_\\s]+');

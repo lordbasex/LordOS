@@ -34,7 +34,7 @@ import { t, formatDate, formatTime, weekdayName, appName } from './i18n.js';
 import { monitor } from './monitor.js';
 import { componentLabel } from './netmodel.js';
 import { notify, dismissNotification } from './notify.js';
-import { linuxAppFor, flatpakAppFor, shortAppName, windowAppName } from './apps.js';
+import { linuxAppFor, linuxAppOf, flatpakAppFor, shortAppName, windowAppName, webAppIcon } from './apps.js';
 import { admin } from './admin.js';
 import { registerStatusItem, statusPanelAt } from './statusitems.js';
 import { Overlay } from './layers.js';
@@ -550,9 +550,11 @@ function asker(p) {
 
 // the ScreenCast chooser and its pill (sdk/screencast.jsx) name only the app lord-server verified (its launcher's
 // scope), never the name a process gives itself: with none they say it is an unknown program
+const webOf = (id) => (id.startsWith('lordos-web-') ? webAppEntry(id.slice(11)) : null);
 function castAsker(p) {
   return castAskerName(p?.who, {
-    linux: (id) => { const app = linuxAppFor(id); return app ? shortAppName(app) : ''; },
+    // the whole name: a question about a permission; a web app's (its scope is lordos-web-<id>) is its own
+    linux: (id) => linuxAppOf(id)?.name || webOf(id)?.name || '',
     // by the verified Flatpak id only (flatpakAppFor also matches a window class the app chooses)
     flatpak: (id) => { const a = flatpakAppFor(id); return a && a.flatpakId === id ? a.name : ''; },
     // a running machine: "Machines — Windows 11 Pro" (its QEMU runs in the machine's own scope)
@@ -584,7 +586,9 @@ function castRefused(who) {
 }
 function castIcon(who) {
   const w = String(who || '');
-  return (w.startsWith('desktop:') ? linuxAppFor(w.slice(8)) : w.startsWith('flatpak:') ? flatpakAppFor(w.slice(8)) : null)?.Icon || null;
+  const web = w.startsWith('desktop:') && !linuxAppOf(w.slice(8)) ? webOf(w.slice(8)) : null;
+  if (web) return webAppIcon(web);
+  return (w.startsWith('desktop:') ? linuxAppOf(w.slice(8)) : w.startsWith('flatpak:') ? flatpakAppFor(w.slice(8)) : null)?.Icon || null;
 }
 castNames({ app: castAsker, window: windowAppName, shotPath, icon: castIcon, refused: castRefused });
 
