@@ -43,8 +43,8 @@ typedef enum {
     RCM_JOB_STOP,       /* job/stop: cancel a Measure */
     RCM_LIST,           /* operations/list of an account's top folder only: a new account is checked before it counts */
     RCM_STAT,           /* operations/stat of one file about to go up: the conflict rule (7.2) */
-    RCM_COPYFILE,       /* operations/copyfile, inside one account: the cloud's version kept before ours replaces it (7.2); and between a vault's
-                         * own "cloud" folder and its one object of an account (cloud_object.h) */
+    RCM_COPYFILE,       /* operations/copyfile, inside one account: the cloud's version kept before ours replaces it (7.2); and between the folder
+                         * that lord-server has for a vault on its way and its one object of an account (cloud_object.h) */
     RCM_FSCACHE_CLEAR,  /* fscache/clear: FTP and SMB keep a dead connection after the server restarts (B18) */
     RCM_VFS_POLL,       /* vfs/poll-interval: a paused mount stops asking the provider for its changes (#194) */
     RCM_HASHSUMFILE,    /* operations/hashsumfile with download, of one file of an encrypted folder being opened: its key

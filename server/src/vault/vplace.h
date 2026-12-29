@@ -87,6 +87,25 @@ void vplace_set_alone(int yes);
 unsigned vplace_bring(const char *folder, const char **why, char *json, size_t jn);    /* the last file refused for being loose in the home, moved to that folder of it */
 unsigned vplace_suggested(const char *folder, const char *name, const char **why, char *json, size_t jn);
 
+/* ---- a vault in step with an account (vcloud.c; docs/PASSWORDS-VAULTS.md 8) ----
+ * By its identity, which is inside its file: the number may change. What lord-vault says of it is about that vault only. */
+enum { VPC_OPENED, VPC_SAVED, VPC_CLOSED };
+typedef struct {
+    int  (*open)(const char *vault);                      /* what came from the account, to read (lord-vault's {"op":"read","cloud":true}); -1 */
+    void (*done)(const char *vault, const char *result, int choose);     /* and what it did with it ("cloud-done"). choose: 1 the password of there is the later one, 0 ours is */
+    void (*event)(const char *vault, int what);
+    void (*json)(const char *vault, char *out, size_t n);     /* ,"cloud":{…} for the list, or "" */
+} VPlaceCloud;
+void vplace_set_cloud(const VPlaceCloud *h);
+/* whose it is: 0. "lvault", "unsaved" (its file doesn't say who it is yet: the next save writes it), "none" */
+const char *vplace_identity(unsigned no, char id[33]);
+unsigned vplace_with(const char *id);                     /* its number in the list; VPLACE_NONE */
+/* its file, to read, and its sum. ours: lord-vault opened or wrote that version. -1: it isn't there, or its disk */
+int  vplace_file(const char *id, uint8_t sha[32], int *ours);
+int  vplace_tell(const char *id, const char *json);       /* to its lord-vault: 0; -1 it has none */
+/* a file that came from an account, as if it had been chosen in the dialog: put in that folder with that name, never over another. As vplace_candidate */
+unsigned vplace_came(int fd, const char *folder, const char *name, const char **why, char *json, size_t jn);
+
 #ifdef VPLACE_TEST
 extern void (*vplace_step)(const char *where);          /* called between every two things that touch the disk */
 extern const char *vplace_test_fs;                      /* the file system name to believe */

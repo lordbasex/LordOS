@@ -477,7 +477,7 @@ static void test_protect(void) {
     ok(!fsops_allowed(v) && !fsops_readable(v) && fsops_protected(v), "nobody else reads or writes it");
     ok(!fsops_allowed(P("Docs/v.kdbx.lordos-tmp")) && !fsops_readable(P("Docs/v.kdbx.bak")), "nor what is written beside it");
     ok(fsops_protected_resolved(P("Docs")) && fsops_protected_below(P("Docs")) && !fsops_protected(P("Docs")) && fsops_allowed(P("Docs/other.txt")), "its folder can't be lent; the other files are as always");
-    ok(!fsops_readable(P(".local/share/lordos/vault/contrasenas.lvault")) && !fsops_readable(P(".local/share/lordos/vault/kept/x")) && !fsops_allowed(P(".local/share/lordos/vault")), "nor our own folder");
+    ok(!fsops_readable(P(".local/share/lordos/vault/contrasenas.lvault")) && !fsops_readable(P(".local/share/lordos/vault/kept/x")) && !fsops_allowed(P(".local/share/lordos/vault")) && !fsops_readable(P(".local/share/lordos/vault-cloud/x/out.kdbx")) && !fsops_allowed(P(".local/share/lordos/vault-cloud/x")) && fsops_protected(P(".local/share/lordos/vault-cloud")), "nor our own folder");
     char e[200], o[PATH_MAX], d[PATH_MAX];
     int down;
     ok(fsops_rename(P("Docs"), P("Docs2"), e, sizeof e) == -1 && fsops_rename(v, P("x"), e, sizeof e) == -1 && there(v), "nor is it renamed, nor its folder");

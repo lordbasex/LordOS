@@ -447,6 +447,8 @@ int fsops_vault(const char *real) {
     static _Thread_local Id last_id;
     char p[PATH_MAX + 64];
     if (!real || !home[0]) return 0;
+    pathf(p, sizeof p, "%s%s", home, VAULT_CLOUD_DIR);
+    if (fsprotect_under(real, p)) return 1;
     pathf(p, sizeof p, "%s%s", home, VAULT_DIR);
     if (fsprotect_under(real, p)) return 1;
     int nf = nvf;

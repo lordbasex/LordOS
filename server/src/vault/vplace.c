@@ -101,6 +101,8 @@ static VList list;
 static pthread_mutex_t lmu = PTHREAD_MUTEX_INITIALIZER;
 static char list_home[PATH_MAX];                                 /* whose it is: read once for each home */
 static void (*list_fn)(void);
+static VPlaceCloud cloud;                                        /* a vault in step with an account (vcloud.c); set once, before any lord-vault */
+static void cloud_event(int what) { if (cloud.event && R.now.vault[0]) cloud.event(R.now.vault, what); }
 
 typedef struct { unsigned token; int existing, made, suggested, offered; unsigned long nth; time_t at; char path[PATH_MAX]; uint8_t sha[32]; } Cand;
 static Cand cands[6];
@@ -1411,6 +1413,17 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
     }
     if (!strcmp(op, "where")) { where_json(rep, rn); return; }
     if (!strcmp(op, "who")) { op_who(d, rep, rn); return; }
+    if (!strcmp(op, "read") && json_get(d->root, "cloud")) { /* what came from its account: this vault's, and only once it is known which it is */
+        *outfd = cloud.open && R.now.vault[0] && !V->alien ? cloud.open(R.now.vault) : -1;
+        answer(rep, rn, *outfd >= 0 ? NULL : "gone");
+        return;
+    }
+    if (!strcmp(op, "cloud-done")) {
+        const JVal *ch = json_get(d->root, "theirs");
+        if (cloud.done && R.now.vault[0]) cloud.done(R.now.vault, str(d, "result"), ch && ch->type == J_BOOL && ch->num != 0);
+        answer(rep, rn, NULL);
+        return;
+    }
     if (!strcmp(op, "read")) {
         /* the vault, or the one before ("old") */
         const Where *w = json_get(d->root, "old") ? &R.old : &R.now;
@@ -1455,6 +1468,7 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         if (fd >= 0) close(fd);
         if (dfd >= 0) close(dfd);
         answer(rep, rn, fresh < 0 ? "io" : NULL);
+        if (fresh >= 0) cloud_event(VPC_OPENED);
         return;
     }
     if (!strcmp(op, "forget")) {
@@ -1493,6 +1507,7 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
             return;
         }
         answer(rep, rn, r ? (why ? why : "io") : NULL);
+        if (!r) cloud_event(VPC_SAVED);
         return;
     }
     if (!strcmp(op, "stage") || !strcmp(op, "commit") || !strcmp(op, "unstage")) {
@@ -1515,6 +1530,7 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         }
         *outfd = r ? -1 : theirs;
         answer(rep, rn, r ? (why ? why : "io") : NULL);
+        if (!r && op[0] == 'c') cloud_event(VPC_SAVED);
         return;
     }
     static _Thread_local Cand cc;
@@ -1754,7 +1770,7 @@ static void *serve(void *arg) {
     close(s);
     pthread_mutex_lock(&V->mu);
     /* the next lord-vault may have its thread already: what is there is that one's */
-    if (!--V->serving) { if (V->buf_fd >= 0) close(V->buf_fd); V->buf_fd = -1; }
+    if (!--V->serving) { if (V->buf_fd >= 0) close(V->buf_fd); V->buf_fd = -1; cloud_event(VPC_CLOSED); }
     pthread_mutex_unlock(&V->mu);
     return NULL;
 }
@@ -1842,11 +1858,12 @@ void vplace_told(void) {
     if (had && list_fn) list_fn();
 }
 
+#define CLOUD_TEXT 6144
 /* "more" says what else goes with each: whether it is open (vclient.c) */
 char *vplace_list_json(void (*more)(unsigned no, char *out, size_t n)) {
-    size_t cap = VLIST_MAX * (4 * PATH_MAX + 2048) + 128, o = 0;
+    size_t cap = VLIST_MAX * (4 * PATH_MAX + 2048 + CLOUD_TEXT) + 128, o = 0;
     char *b = malloc(cap);
-    static char nm[2 * PATH_MAX], dk[PATH_MAX], na[6 * VLIST_NAME];
+    static char nm[2 * PATH_MAX], dk[PATH_MAX], na[6 * VLIST_NAME], cl[CLOUD_TEXT];
     if (!b) return NULL;
     look_soon();
     pthread_mutex_lock(&lmu);
@@ -1863,9 +1880,11 @@ char *vplace_list_json(void (*more)(unsigned no, char *out, size_t n)) {
         memcpy(nm, "\"file\"", 6);                           /* names_json says "name", which here is the vault's */
         snprintf(m1, sizeof m1, "/media/%s", g_user);
         if (more) more(v->no, m, sizeof m);
-        o += (size_t)snprintf(b + o, cap - o, "%s{\"no\":%u,\"title\":\"%s\",\"color\":\"%s\",\"icon\":\"%s\",\"typed\":%s,\"used\":%lld,\"kind\":\"%s\",\"state\":\"%s\",\"disk\":\"%s\",\"removable\":%s,%s%s}",
+        cl[0] = 0;
+        if (cloud.json) cloud.json(v->vault, cl, sizeof cl);
+        o += (size_t)snprintf(b + o, cap - o, "%s{\"no\":%u,\"title\":\"%s\",\"color\":\"%s\",\"icon\":\"%s\",\"typed\":%s,\"used\":%lld,\"kind\":\"%s\",\"state\":\"%s\",\"disk\":\"%s\",\"removable\":%s,%s%s%s}",
                               i ? "," : "", v->no, na, v->color, v->icon, v->typed ? "true" : "false", v->used, v->kind, p ? states[p - vps] : "", dk,
-                              under(v->path, m1) || !strncmp(v->path, "/run/media/", 11) ? "true" : "false", nm, m);
+                              under(v->path, m1) || !strncmp(v->path, "/run/media/", 11) ? "true" : "false", nm, m, cl);
     }
     pthread_mutex_unlock(&lmu);
     snprintf(b + o, cap - o, "]}");
@@ -2147,6 +2166,88 @@ int vplace_folder(unsigned no) {
     int fd = no && vp_of(no) ? vault_dir(no, 1) : -1;
     pthread_mutex_unlock(&lmu);
     return fd;
+}
+
+/* ---- a vault in step with an account (vcloud.c), by its identity ---- */
+
+void vplace_set_cloud(const VPlaceCloud *h) { cloud = *h; }
+static Vp *vp_with(const char *id) {                         /* lmu held. The list says whose each is; one alone isn't in it on the disk, but it is here */
+    for (int i = 0; vault_ok(id) && i < list.n; i++) if (!strcmp(list.v[i].vault, id)) return vp_of(list.v[i].no);
+    return NULL;
+}
+unsigned vplace_with(const char *id) { pthread_mutex_lock(&lmu); Vp *v = vp_with(id); unsigned n = v ? v->no : VPLACE_NONE; pthread_mutex_unlock(&lmu); return n; }
+const char *vplace_identity(unsigned no, char id[33]) {
+    char kind[8] = "";
+    int in = 0, is = 0;
+    uint8_t root[16];
+    pthread_mutex_lock(&lmu);
+    const VItem *it = vlist_find(&list, no);
+    if (it) { snprintf(kind, sizeof kind, "%s", it->kind); snprintf(id, 33, "%s", it->vault); in = it->in; }
+    pthread_mutex_unlock(&lmu);
+    if (!it) return "none";
+    if (strcmp(kind, "kdbx")) return "lvault";
+    return vault_ok(id) && (in || (!ways_head(no, id, &is, root) && is)) ? NULL : "unsaved";
+}
+int vplace_file(const char *id, uint8_t sha[32], int *ours) {
+    Where w;
+    uint8_t h[32];
+    pthread_mutex_lock(&lmu);
+    Vp *v = vp_with(id), *me = V;
+    pthread_mutex_unlock(&lmu);
+    if (!v) return -1;
+    V = v;
+    pthread_mutex_lock(&v->mu);
+    w = R.now;
+    int dfd = !strcmp(w.vault, id) && w.path[0] && !disk_state(&w)[0] ? open_parent(w.path) : -1, fd = dfd >= 0 ? open_file(dfd, base_of(w.path)) : -1;
+    if (dfd >= 0) close(dfd);
+    if (fd >= 0 && sha_fd(fd, sha)) { close(fd); fd = -1; }
+    int k = fd >= 0 ? kept_newest(&w) : -1;
+    *ours = k >= 0 && !sha_fd(k, h) && !memcmp(h, sha, 32);
+    if (k >= 0) close(k);
+    pthread_mutex_unlock(&v->mu);
+    V = me;
+    if (fd >= 0) lseek(fd, 0, SEEK_SET);
+    return fd;
+}
+int vplace_tell(const char *id, const char *json) {
+    pthread_mutex_lock(&lmu);
+    Vp *v = vp_with(id), *me = V;
+    pthread_mutex_unlock(&lmu);
+    if (!v) return -1;
+    pthread_mutex_lock(&v->mu);
+    int on = v->serving > 0;
+    pthread_mutex_unlock(&v->mu);
+    if (!on) return -1;
+    V = v;
+    tell(json);
+    V = me;
+    return 0;
+}
+unsigned vplace_came(int fd, const char *folder, const char *name, const char **why, char *json, size_t jn) {
+    char dir[PATH_MAX], p[PATH_MAX], real[PATH_MAX], tmp[300], b[65536];
+    unsigned w = 0;
+    *why = "name";
+    if (!ready || !plain(folder) || !plain(name) || joined(dir, sizeof dir, g_home, folder) || joined(p, sizeof p, dir, name)) return 0;
+    *why = "io";
+    if (mkdir(dir, 0700) && errno != EEXIST) return 0;
+    if ((*why = vplace_check(p, 0, real, sizeof real, &w))) return 0;
+    *why = "io";
+    int dfd = open_parent(real), bad = 1;
+    if (dfd < 0) return 0;
+    snprintf(tmp, sizeof tmp, "%.255s" TMP_SUFFIX, base_of(real));
+    int to = openat(dfd, tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (to < 0) { if (errno == EEXIST) *why = "exists"; close(dfd); return 0; }
+    ssize_t n;
+    while ((n = read(fd, b, sizeof b)) > 0 && !write_all(to, b, (size_t)n)) {}
+    bad = n != 0 || fsync(to);
+    close(to);
+    if (!bad && syscall(SYS_renameat2, dfd, tmp, dfd, base_of(real), RENAME_NOREPLACE)) {
+        struct stat st;
+        bad = errno == EEXIST ? 2 : fstatat(dfd, base_of(real), &st, AT_SYMLINK_NOFOLLOW) && !renameat(dfd, tmp, dfd, base_of(real)) ? 0 : 1;      /* FAT has no such rename */
+    }
+    if (bad) { *why = bad == 2 ? "exists" : io_word(errno); unlinkat(dfd, tmp, 0); } else name_synced(dfd, base_of(real));
+    close(dfd);
+    return bad ? 0 : vplace_candidate(real, 1, why, json, jn);
 }
 
 /* With V->mu and lmu held, before any lord-vault of this session: the list, and "place" against it (vlist_settle) */

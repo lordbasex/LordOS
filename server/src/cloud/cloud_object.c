@@ -2,6 +2,7 @@
 #include "cloud_object.h"
 #include "cloud_int.h"
 #include "../doc/wire.h"
+#include "../pkg/crypto.h"
 #include "../sec/json.h"
 
 #include <errno.h>
@@ -16,7 +17,7 @@
 #define MOVE_MS 300000
 
 static int id_ok(const char *id) { return id && id[0] == 'c' && strlen(id) == 9 && strspn(id + 1, "0123456789abcdef") == 8; }
-static int rel_ok(const char *rel) { return rel && rel[0] && strlen(rel) <= CLOUD_REL_MAX && cloud_rel_ok(rel); }
+int co_rel_ok(const char *rel) { return rel && rel[0] && strlen(rel) <= CLOUD_REL_MAX && cloud_rel_ok(rel); }
 
 const char *co_why(const char *m) {
     static const char *const full[] = { "quota", "Quota", "nsufficient storage", "InsufficientStorage", "insufficient_space", "507", "no space left", "storage limit", NULL };
@@ -152,7 +153,7 @@ int co_look(const char *id, const char *rel, CoStat *s, char why[16]) {
     s->there = -1;
     co_account(id, why);
     if (why[0]) return -1;
-    if (!rel_ok(rel)) { snprintf(why, 16, "error"); return -1; }
+    if (!co_rel_ok(rel)) { snprintf(why, 16, "error"); return -1; }
     JBuf b;
     JDoc d;
     jb_init(&b);
@@ -202,53 +203,100 @@ static void copy_body(JBuf *b, const char *from, const char *fr, const char *to,
     jb_raw(b, ",\"dstRemote\":"); jb_str(b, tr);
     jb_raw(b, ",\"_config\":{\"IgnoreTimes\":true}}");       /* always sent: never "it has the same size and date, so it is the same" */
 }
-static int (*folder_fn)(unsigned, char *, size_t);
-void co_set_folder(int (*fn)(unsigned no, char *out, size_t n)) { folder_fn = fn; }
-const char *co_file(int which) { static const char *const f[] = { "out.kdbx", "in.kdbx", "back.kdbx" }; return which >= CO_OUT && which <= CO_BACK ? f[which] : NULL; }
+static int (*folder_fn)(const char *, char *, size_t);
+void co_set_folder(int (*fn)(const char *vault, char *out, size_t n)) { folder_fn = fn; }
+static const char *const files[] = { "out.kdbx", "in.kdbx", "back.kdbx" };
+#define PART(w, o) snprintf(o, 32, "%s.part", files[w])
 
-/* the vault's folder, open, and its path for rclone, which is the same one, and no link is followed. That vault's lord-vault
- * can write in it too, and all it has is that vault's: what comes is checked again by its bytes, and what goes is read back from the account */
-static int folder(unsigned no, char *dir, size_t n) {
+/* the vault's folder, open, and its path for rclone, which is the same one: nobody but this account's own programs that aren't isolated can write in it */
+static int folder(const char *vault, char *dir, size_t n) {
     struct stat a, b;
-    if (!folder_fn || folder_fn(no, dir, n) || dir[0] != '/') return -1;
+    if (!folder_fn || folder_fn(vault, dir, n) || dir[0] != '/') return -1;
     int d = open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-    if (d >= 0 && (fstat(d, &a) || lstat(dir, &b) || a.st_ino != b.st_ino || a.st_dev != b.st_dev || a.st_uid != getuid() || (a.st_mode & 022))) { close(d); return -1; }
+    if (d >= 0 && (fstat(d, &a) || lstat(dir, &b) || a.st_ino != b.st_ino || a.st_dev != b.st_dev || a.st_uid != getuid() || (a.st_mode & 077))) { close(d); return -1; }
     return d;
 }
-int co_bring(const char *id, const char *rel, unsigned no, int which, long long max, char why[16]) {
+static int plain_file(int fd, long long max, struct stat *st) { return !fstat(fd, st) && S_ISREG(st->st_mode) && st->st_nlink == 1 && st->st_size <= max ? 0 : -1; }
+/* fd's bytes, and to `to` if it isn't -1: exactly the size it had. 0 */
+static int through(int fd, int to, long long size, uint8_t sha[32]) {
+    Sha256 h;
+    char b[65536];
+    long long at = 0;
+    sha256_init(&h);
+    for (ssize_t r; (r = pread(fd, b, sizeof b, at)) != 0; at += r) {
+        if (r < 0 && errno == EINTR) { r = 0; continue; }
+        if (r < 0 || at + r > size) return -1;
+        sha256_update(&h, b, (size_t)r);
+        for (ssize_t w = 0, k; to >= 0 && w < r; w += k) if ((k = write(to, b + w, (size_t)(r - w))) < 0) { if (errno != EINTR) return -1; k = 0; }
+    }
+    sha256_final(&h, sha);
+    return at == size ? 0 : -1;
+}
+int co_put(const char *vault, int from, long long max, uint8_t sha[32]) {
+    char dir[PATH_MAX], tmp[32];
+    struct stat st;
+    int d = from < 0 || plain_file(from, max, &st) ? -1 : folder(vault, dir, sizeof dir), r = -1;
+    if (d < 0) return -1;
+    PART(CO_OUT, tmp);
+    unlinkat(d, tmp, 0);
+    int f = openat(d, tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (f >= 0) { r = through(from, f, st.st_size, sha) || fsync(f) ? -1 : 0; close(f); }
+    if (!r) r = renameat(d, tmp, d, files[CO_OUT]);
+    if (r) unlinkat(d, tmp, 0);
+    close(d);
+    return r;
+}
+int co_open(const char *vault, int which, long long max, uint8_t sha[32]) {
+    char dir[PATH_MAX];
+    struct stat st;
+    int d = which < CO_OUT || which > CO_BACK ? -1 : folder(vault, dir, sizeof dir);
+    if (d < 0) return -1;
+    int f = openat(d, files[which], O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+    close(d);
+    if (f >= 0 && (plain_file(f, max, &st) || through(f, -1, st.st_size, sha))) { close(f); f = -1; }
+    return f;
+}
+void co_drop(const char *vault, int which) {
+    char dir[PATH_MAX], tmp[32];
+    int d = folder(vault, dir, sizeof dir);
+    for (int i = 0; d >= 0 && i <= CO_BACK; i++) if (which < 0 || i == which) { unlinkat(d, files[i], 0); PART(i, tmp); unlinkat(d, tmp, 0); }
+    if (d >= 0) close(d);
+}
+int co_bring(const char *id, const char *rel, const char *vault, int which, long long max, char why[16]) {
     CoStat s;
     if (co_look(id, rel, &s, why)) return -1;
     if (!s.there) { snprintf(why, 16, "gone"); return -1; }
     if (s.size > max) { snprintf(why, 16, "big"); return -1; }
     char dir[PATH_MAX], fs[20], tmp[32];
-    int d = which == CO_IN || which == CO_BACK ? folder(no, dir, sizeof dir) : -1;
+    int d = which == CO_IN || which == CO_BACK ? folder(vault, dir, sizeof dir) : -1;
     if (d < 0) { snprintf(why, 16, "error"); return -1; }
     snprintf(fs, sizeof fs, "%s:", id);
-    snprintf(tmp, sizeof tmp, "%s.part", co_file(which));
+    PART(which, tmp);
     unlinkat(d, tmp, 0);
     JBuf b;
     copy_body(&b, fs, rel, dir, tmp);
     int r = ask(RCM_COPYFILE, &b, NULL, MOVE_MS, why);
     struct stat st;
     int f = r ? -1 : openat(d, tmp, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
-    if (!r && (f < 0 || fstat(f, &st) || !S_ISREG(st.st_mode) || st.st_size > max || fsync(f) || renameat(d, tmp, d, co_file(which)))) { r = -1; snprintf(why, 16, "error"); }
+    if (!r && (f < 0 || plain_file(f, max, &st) || fchmod(f, 0600) || fsync(f) || renameat(d, tmp, d, files[which]))) { r = -1; snprintf(why, 16, "error"); }
     if (f >= 0) close(f);
     if (r) unlinkat(d, tmp, 0);
     fsync(d);
     close(d);
     return r;
 }
-int co_send(const char *id, unsigned no, const char *rel, char why[16]) {
+int co_send(const char *id, const char *vault, const char *rel, char why[16]) {
     char dir[PATH_MAX], fs[20];
     struct stat st;
     co_account(id, why);
     if (why[0]) return -1;
-    int d = rel_ok(rel) ? folder(no, dir, sizeof dir) : -1;
-    int bad = d < 0 || fstatat(d, co_file(CO_OUT), &st, AT_SYMLINK_NOFOLLOW) || !S_ISREG(st.st_mode) || st.st_nlink != 1;
+    int d = co_rel_ok(rel) ? folder(vault, dir, sizeof dir) : -1;
+    int f = d >= 0 ? openat(d, files[CO_OUT], O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK) : -1, bad = f < 0 || plain_file(f, 1LL << 40, &st);
+    if (f >= 0) close(f);
     if (d >= 0) close(d);
     if (bad) { snprintf(why, 16, "error"); return -1; }
     snprintf(fs, sizeof fs, "%s:", id);
     JBuf b;
-    copy_body(&b, dir, co_file(CO_OUT), fs, rel);
+    copy_body(&b, dir, files[CO_OUT], fs, rel);
     return ask(RCM_COPYFILE, &b, NULL, MOVE_MS, why);
 }
