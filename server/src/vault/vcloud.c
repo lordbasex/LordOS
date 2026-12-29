@@ -567,6 +567,7 @@ int vcloud_init(const char *home, void (*changed)(void)) {
     return 0;
 }
 #ifdef VPLACE_TEST
+int vcloud_test_state(const char *vault) { VcRec r; return state_read(vault, &r); }
 int vcloud_test_rest(unsigned no) {
     char id[33] = "";
     vplace_identity(no, id);

@@ -896,6 +896,30 @@ static void vault_links(void) {
     usleep(80000);
     CHECK(PROT("/anywhere/lordos/vault/x") && HOLD("/anywhere/lordos") && !PROT("/anywhere/vault/x"));
     CHECK(PROT("/anywhere/lordos/vault-cloud/x") && PROT("/anywhere/lordos/vault-cloud") && !PROT("/anywhere/lordos/vault-cloudy"));
+    /* ~/.local itself is a link: both folders, by their own path, by the link's, and by a second link */
+    static const char *const whole[] = { "/whole", "/whole/loc", "/whole/loc/share", "/whole/loc/share/lordos", "/whole/loc/share/lordos/vault", "/whole/loc/share/lordos/vault-cloud", "/whole/loc/share/lordos/vault-cloud/ab", NULL };
+    for (int i = 0; whole[i]; i++) mkdir(IN(whole[i]), 0700);
+    snprintf(b, sizeof b, "%s/.local/share", h2);
+    unlink(b);
+    CHECK(!rmdir(IN("/.local")));
+    snprintf(b, sizeof b, "%s/.local", h2);
+    CHECK(!symlink(IN("/whole/loc"), b));
+    snprintf(b, sizeof b, "%s/second", h2);
+    CHECK(!symlink(IN("/whole/loc/share"), b));
+    usleep(80000);
+    static const char *const by[] = { "/.local/share", "/whole/loc/share", "/second", NULL };
+    for (int i = 0; by[i]; i++) {
+        char f[128];
+        snprintf(f, sizeof f, "%s/lordos/vault-cloud/ab/state", by[i]); CHECK(PROT(f)); CHECK(!fsops_readable(IN(f)));
+        snprintf(f, sizeof f, "%s/lordos/vault-cloud/ab/out.kdbx", by[i]); CHECK(PROT(f));
+        snprintf(f, sizeof f, "%s/lordos/vault-cloud", by[i]); CHECK(PROT(f));
+        snprintf(f, sizeof f, "%s/lordos/vault/x", by[i]); CHECK(PROT(f));
+        snprintf(f, sizeof f, "%s/lordos/vault-cloud2", by[i]); CHECK(!PROT(f));
+    }
+    CHECK(HOLD("/whole/loc") && HOLD("/whole") && HOLD("/second/lordos"));
+    snprintf(b, sizeof b, "%s/whole/other", h2);
+    CHECK(fsops_rename(IN("/whole/loc/share/lordos"), b, err, sizeof err) == -1 && !strncmp(err, "fs.protected", 12));
+    CHECK(fsops_rename(IN("/whole/loc/share/lordos/vault-cloud/ab"), b, err, sizeof err) == -1 && !strncmp(err, "fs.protected", 12));
     __atomic_store_n(&stop, 1, __ATOMIC_RELEASE);
     for (int i = 0; i < 3; i++) pthread_join(w[i], NULL);
     fsops_init(keep, "nadie");

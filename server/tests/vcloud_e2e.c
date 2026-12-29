@@ -328,6 +328,21 @@ static void test_all(void) {
     vcloud_do(0, "use", w0);
     ok(rest() && is("need") && why("older") && !strchr(LV.has, 'Q') && !strchr(LV.has, 'R'), "nor an older one that nobody was asked about used");
     ok(!say("use") && rest() && is("ok") && strchr(LV.has, 'R'), "and this one is");
+    /* the other password: said later, without being asked, and of the file that it opened */
+    LV.say = "key"; doc_put(A(OBJ), 'V', "ab5", 0); nudge();
+    ok(rest() && is("need") && why("key"), "it has another password there");
+    char k0[65];
+    snprintf(k0, sizeof k0, "%s", which());
+    doc_put(A(OBJ), 'V', "ab56", 0); nudge();                 /* and before the person gives it, somebody saves there again */
+    ok(rest() && why("key") && strcmp(k0, which()), "another one came");
+    snprintf(lv_sum, sizeof lv_sum, "%s", k0);
+    lv_done("joined"); nudge();
+    ok(rest() && is("need") && why("key") && !strchr(LV.has, '6'), "the answer about the one before doesn't make this one joined");
+    snprintf(lv_sum, sizeof lv_sum, "%s", which());
+    lv_done("joined"); nudge();                              /* what a vault that lies would say of itself: it only loses its own */
+    ok(rest() && !why("key"), "and the one about this one does");
+    LV.say = NULL; doc_put(A(OBJ), 'V', "ab56", 0); nudge();
+    ok(rest() && is("ok") && strchr(LV.has, '6'), "with its password known, it is joined");
     /* lord-vault's answer is about the file it was given */
     LV.slow = lv_stale; doc_put(A(OBJ), 'V', "ab8", 0); nudge();
     ok(rest() && !is("ok") && !strchr(LV.has, '8'), "an answer about another file is nobody's: what came still waits");
@@ -497,6 +512,15 @@ int main(int argc, char **argv) {
     vcloud_test_pace = 25;
     begin();
     ok(!vcloud_init(home, NULL), "ready");
+    /* a record that says another place than one a person can choose is no record */
+    static const char *const odd[] = { "Passwords/Personal.kdbx", "../Personal.kdbx", "a/../../x.kdbx", "/etc/x.kdbx", "a//b.kdbx", "Passwords/notes.txt", ".kdbx", "a/.kdbx", "./x.kdbx", "Passwords/", NULL };
+    mkdir(P(".local/share/lordos/vault-cloud"), 0700);
+    mkdir(P(".local/share/lordos/vault-cloud/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), 0700);
+    for (int i = 0; odd[i]; i++) {
+        FILE *f = fopen(P(".local/share/lordos/vault-cloud/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/state"), "w");
+        if (f) { fprintf(f, "lordos-vault-cloud 1\naccount c0000000a\nobject %s\nend\n", odd[i]); fclose(f); }
+        ok(!vcloud_test_state("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") == !i, odd[i]);
+    }
     if (real_rclone) {
         ok(!vcloud_on(0, "c0000000a", OBJ) && rest() && is("ok") && same(HERE, A(OBJ)), "rclone: sent");
         ok(lv_add("c") && rest() && same(HERE, A(OBJ)), "rclone: a change");

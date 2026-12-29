@@ -32,6 +32,7 @@ void  vcloud_fetch(const char *account, const char *object, const char *folder, 
 extern double vcloud_test_pace;                           /* the waits are this many times shorter */
 int   vcloud_test_rest(unsigned no);                      /* 1: nothing to do now */
 void  vcloud_test_end(void);
+int   vcloud_test_state(const char *vault);            /* 0: its record on the disk is taken */
 #endif
 
 #endif
