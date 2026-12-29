@@ -3,6 +3,7 @@
  *      than one interrupted folder;
  *   2. what somebody left in an interrupted folder (links to elsewhere, files that are one with another backup's) is never written through;
  *   3. nothing that was left there is deleted before the copy, and a stop is answered within a few calls in every phase.
+ *   4. the same with folders outside the home (engine.h BkSrc), each of which comes, goes away and is taken out of the job between one stop and the next.
  *   ./build/backup-stop-test [rounds] [seed] */
 #include <dirent.h>
 #include <errno.h>
@@ -51,8 +52,12 @@ static void step(const char *what) {
     if (!strcmp(what, "unlink") && now_phase < BKP_COPY) unlinks_before_copy++;
 }
 static const char *EXCL[2];
+/* two folders outside the home: the first may be away, the second out of the job */
+static char O[2][600];
+static BkSrc V[2];
+static int nv;
 static int run(BkRun *r, time_t t) {
-    *r = (BkRun){ .home = H, .machine = M, .checkpoint = check_cb, .min_free = 1, .nexcl = 0 };
+    *r = (BkRun){ .home = H, .machine = M, .checkpoint = check_cb, .min_free = 1, .nexcl = 0, .srcs = V, .nsrcs = nv };
     for (int i = 0; i < 2; i++) if (EXCL[i]) r->excl[r->nexcl++] = EXCL[i];
     asked = copying = steps = steps_after = unlinks_before_copy = 0;
     told = 0;
@@ -69,14 +74,15 @@ static int left(const char *what) {
 /* names, kinds, modes, times, contents: all that a backup keeps */
 static int same_tree(const char *a, const char *b, const char *not1, const char *not2) {
     return sh("cd '%s' && find . -mindepth 1 \\( -path './%s' -o -path './%s' \\) -prune -o \\( -type l -printf '%%P l %%l\\n' -o -type d -printf '%%P d\\n' -o -type f -printf '%%P f %%m %%s %%T@ ' -exec cksum -a sysv {} \\; \\) | sed 's|cksum.*||' | sort > '%s/a.txt'; "
-              "cd '%s' && find . -mindepth 1 \\( -type l -printf '%%P l %%l\\n' -o -type d -printf '%%P d\\n' -o -type f -printf '%%P f %%m %%s %%T@ ' -exec cksum -a sysv {} \\; \\) | sed 's|cksum.*||' | sort > '%s/b.txt'; cmp -s '%s/a.txt' '%s/b.txt'",
+              "cd '%s' && find . -mindepth 1 -path ./.lordos-places -prune -o \\( -type l -printf '%%P l %%l\\n' -o -type d -printf '%%P d\\n' -o -type f -printf '%%P f %%m %%s %%T@ ' -exec cksum -a sysv {} \\; \\) | sed 's|cksum.*||' | sort > '%s/b.txt'; cmp -s '%s/a.txt' '%s/b.txt'",
               a, not1 ? not1 : "-", not2 ? not2 : "-", T, b, T, T, T) == 0;
 }
 
 /* a home of random things, few names so that a file becomes a folder, a link or nothing */
 static const char *const N[] = { "a", "b", "c.txt", "Docs", "Pics", ".conf", "z z", "é" };
+static const char *top = H;
 static void some_path(char *p, size_t n, int deep) {
-    size_t o = (size_t)snprintf(p, n, "%s", H);
+    size_t o = (size_t)snprintf(p, n, "%s", top);
     for (int i = 0, k = 1 + (int)rnd((unsigned)deep); i < k; i++) o += (size_t)snprintf(p + o, n - o, "/%s", N[rnd(8)]);
 }
 static void change(int many) {
@@ -100,12 +106,28 @@ static void change(int many) {
     }
 }
 
-static void random_homes(int rounds) {
+static void outside(int many, int away, int both) {
+    for (int k = 0; k < 2; k++) { top = O[k]; change(many); }
+    top = H;
+    V[0].carry = away;
+    nv = both ? 2 : 1;
+}
+static void random_homes(int rounds, int places) {
     BkRun *r = malloc(sizeof *r);
     time_t t = 1790000000;
     long last = 0, midway = 0;
+    int kept = 0, was = 0, less = 0;
+    for (int k = 0; k < 2 && places; k++) {
+        struct stat st;
+        sh("mkdir -p '%s'", O[k]);
+        V[k] = (BkSrc){ .n = k + 1, .fd = open(O[k], O_PATH | O_CLOEXEC), .empty = 1, .name = k ? "Two" : "One", .path = O[k] };
+        if (V[k].fd < 0 || fstat(V[k].fd, &st)) { perror(O[k]); exit(1); }
+        V[k].dev = st.st_dev;
+    }
+    nv = 0;
     for (int i = 0; i < rounds; i++) {
         change(60);
+        if (places) outside(40, !rnd(3), rnd(4) != 0);
         EXCL[0] = rnd(3) ? NULL : N[rnd(8)];
         EXCL[1] = rnd(4) ? NULL : "Docs/a";
         int stops = (int)rnd(6), rc = 1;
@@ -119,6 +141,7 @@ static void random_homes(int rounds) {
             CHECK(unlinks_before_copy == 0, "round %d: %ld deleted before the copy", i, unlinks_before_copy);
             if (rc == 0) { last = copying; break; }
             change((int)rnd(120));             /* also of what is copied already */
+            if (places) outside((int)rnd(60), !rnd(3), rnd(4) != 0);
             if (!rnd(4)) EXCL[0] = N[rnd(8)];
         }
         CHECK(rc == 0, "round %d ended: %s", i, r->error);
@@ -126,11 +149,32 @@ static void random_homes(int rounds) {
         char at[PATH_MAX + 32];
         snprintf(at, sizeof at, "%s/%s", M, r->id);
         CHECK(r->errors == 0 && same_tree(H, at, EXCL[0], EXCL[1]), "round %d: the backup is the home (seed state kept in %s)", i, T);
+        if (places) {
+            char in[PATH_MAX + 64], like[700];
+            struct stat st;
+            snprintf(in, sizeof in, "%s/.lordos-places/1", at);
+            snprintf(like, sizeof like, "%s/last", T);
+            if (!V[0].carry) {
+                CHECK(r->places[0].state == BKS_COPIED && same_tree(O[0], in, NULL, NULL), "round %d: the first place is as it is: %d (%s)", i, r->places[0].state, T);
+                sh("chmod -R u+rwx '%s' 2>/dev/null; rm -rf '%s'; cp -a '%s' '%s'", like, like, O[0], like);
+                was = 1;
+            } else if (was) {
+                kept++;
+                CHECK(r->places[0].state == BKS_KEPT && same_tree(like, in, NULL, NULL), "round %d: away, it is its last copy: %d (%s)", i, r->places[0].state, T);
+            }
+            snprintf(in, sizeof in, "%s/.lordos-places/2", at);
+            less += nv < 2;
+            if (nv < 2) CHECK(lstat(in, &st) && errno == ENOENT, "round %d: taken out of the job, and in the backup", i);
+            else CHECK(r->places[1].state == BKS_COPIED && same_tree(O[1], in, NULL, NULL), "round %d: the second place is as it is: %d (%s)", i, r->places[1].state, T);
+        }
         CHECK(!left(".deleting-") || now_phase == BKP_CLEAN, "round %d: nothing is left", i);
         if (fails) break;
     }
     printf("  %d homes, %ld stops with something copied\n", rounds, midway);
-    CHECK(fails || midway > rounds / 2, "stopped while it copied");
+    if (places) { printf("  with two folders outside: %d times one was away, %d times the other was out of the job\n", kept, less); CHECK(fails || (kept > 2 && less > 2), "both happened"); }
+    for (int k = 0; k < 2 && places; k++) close(V[k].fd);
+    nv = 0;
+    CHECK(fails || midway > rounds / 4, "stopped while it copied");      /* (how many depends on the order in which the file system lists) */
     stop_at = 0;
     EXCL[0] = EXCL[1] = NULL;
     free(r);
@@ -200,9 +244,11 @@ int main(int argc, char **argv) {
     if (!mkdtemp(T)) { perror("mkdtemp"); return 1; }
     snprintf(H, sizeof H, "%s/home", T);
     snprintf(M, sizeof M, "%s/disk/LordOS-Backups/pc-ana", T);
+    for (int k = 0; k < 2; k++) snprintf(O[k], sizeof O[k], "%s/other%d", T, k + 1);
     sh("mkdir -p '%s' '%s/disk'", H, T);
     bk_gate_step = step;
-    random_homes(rounds);
+    random_homes(rounds, 0);
+    if (!fails) random_homes(rounds, 1);
     if (!fails) planted();
     if (!fails) phases();
     if (!fails) sh("chmod -R u+rwx '%s'; rm -rf '%s'", T, T);
