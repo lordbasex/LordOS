@@ -34,6 +34,10 @@ Em quatro modelos (MacBookPro13,2, 13,3, 14,2 e 14,3, de 2016 e 2017), a Touch B
 
 Na próxima versão, o instalador avisa isso antes de apagar qualquer coisa nesses computadores, oferece primeiro **Ao lado do que existe**, que não mexe nessa partição, e só continua depois de uma confirmação própria. Ainda não foi testado num desses computadores de verdade, então faça um backup antes.
 
+## Som, Bluetooth e Touch Bar em Macs com Intel (em desenvolvimento)
+
+O Debian não tem um driver para o som de vários Macs com Intel de 2015 a 2019, nem para as teclas da Touch Bar de quatro deles, nem um que sempre inicie o Bluetooth em outros quatro. Estamos fazendo pacotes opcionais para isso. Eles ainda não estão em nenhuma versão publicada e **não os testamos num Mac de verdade**, só numa máquina virtual com hardware simulado: quem instalar um estará testando, então faça um backup antes e conte para nós como foi. Em qualquer outro computador eles não fazem nada. Os modelos estão em [docs/MAC-DRIVERS.md](https://github.com/lordbasex/LordOS/blob/main/docs/MAC-DRIVERS.md).
+
 ## Windows no mesmo disco
 
 Antes de você escolher, o instalador lê o disco, sem escrever nele, e avisa sobre o que poderia custar dados ou impedir o Windows de iniciar:

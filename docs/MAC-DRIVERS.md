@@ -9,6 +9,7 @@ Macs: none of this has been tested on a real Mac yet.** "Builds" and "loads" bel
 | Package | What it is for | Macs | State |
 |---|---|---|---|
 | `lordos-mac-audio` | Speakers, headphones and microphone (Cirrus Logic CS8409) | `MacBookPro13,1` `13,2` `13,3` `14,1` `14,2` `14,3`, `iMac18,1` `18,2` `18,3` `19,1` `19,2` | Builds and loads in a virtual machine. Not tested on a real Mac |
+| `lordos-mac-audio12` | Headphones and internal microphone; on `MacBook8,1` also the speakers (Cirrus Logic CS4208) | `MacBook8,1` `9,1` `10,1` | Builds and loads in a virtual machine. Not tested on a real Mac by us yet; two owners of an `8,1` report that the kernel patch it builds on works |
 | `lordos-mac-bluetooth` | Bluetooth, when it is missing after many starts (Broadcom chip on a serial port) | `MacBook9,1` `MacBook10,1` `MacBookPro13,1` `MacBookPro14,1` | Builds, loads and starts an emulated chip in a virtual machine. Not tested on a real Mac |
 | `lordos-mac-touchbar` | The keys of the Touch Bar: Escape, F1-F12, brightness, keyboard light, player, volume (T1 chip) | `MacBookPro13,2` `13,3` `14,2` `14,3` | Builds, loads and drives a made-up T1 in a virtual machine. Not tested on a real Mac |
 
@@ -168,6 +169,93 @@ sudo dmesg | grep -i touchbar                # "Touch Bar of the MacBookPro..."
 Tell us the model, what the bar shows, each key with and without Fn, and whether it comes back after the 5 minutes and after sleep. To
 take it off: `sudo apt purge lordos-mac-touchbar`, then restart.
 
+## `lordos-mac-audio12`
+
+For the 12-inch MacBooks. The `MacBook8,1`'s speakers come from Shih-Yuan Lee's
+[kernel patch](https://lore.kernel.org/linux-sound/20261218151231.8617-2-fourdollars@debian.org/) (GPL-2.0 or later, not merged in the kernel).
+The other two models, the protection of the speakers and the desktop's part are LordOS's. **Not tested on a real Mac by us yet.**
+
+| Mac | Speakers | Headphones, internal microphone |
+|---|---|---|
+| `MacBook8,1` | Yes, held to half of full scale | Yes |
+| `MacBook9,1`, `MacBook10,1` | **Off** | Yes |
+
+The `9,1` and `10,1` have other amplifiers, with registers that their firmware may set at start. Nobody has published what happens to
+those when they are turned off and on: they might come back louder, and then the cut below would no longer protect the speakers. So this
+version keeps them off. The rest is written and tested on the imitation chip, behind one switch (`speakers` in `cs4208-mac.h`). What is
+missing is written down in `drivers/mac/audio12/SOURCES`, 12 and 13.
+
+### How it protects the speakers
+
+These speakers have no volume of their own, and macOS protects them with software that Linux doesn't have.
+
+| Measure | Where |
+|---|---|
+| No sample above half of full scale, whatever a program or the volume says. Programs can't write to the sound card's memory directly | driver |
+| Only 44.1 kHz, 16 bit, 4 channels | driver |
+| The amplifiers are on only while a stream plays that has been set up and read back. Off at start, end, sleep, shutdown, removal and any error; "off" is read back and repeated. If it still fails, nothing new plays, but the stream that was playing is taken away with them on: turn the Mac off | driver |
+| The clocks change only with the amplifiers off for 2 ms: a clock that stops can leave a steady voltage on a speaker | driver |
+| Under 180 Hz the sound is cut by 12 dB per octave (50 Hz: 22 dB), without the desktop too | driver |
+| A steeper cut of the bass, a limiter, no bass boost | desktop, `speakers.conf` |
+| The first volume is 20 dB under the driver's most | driver and desktop |
+| No register whose meaning isn't known, no list recorded from macOS | driver |
+
+The numbers are cautious choices, not measurements of these speakers. Root can still write to the chip directly (`hda-verb`): don't.
+
+The driver is loaded only on these three Macs. On any other computer that has the package WirePlumber reads one more small script,
+which acts only on the output that this driver makes: no sound changes there.
+
+### What is known not to work
+
+- The speakers of `MacBook9,1` and `10,1`, see above. With no headphones in, the desktop shows no output there, only the microphone.
+- A headset's microphone, on all three.
+- The first 30 ms of a sound may be lost. It is quieter than macOS, on purpose.
+- One owner of an `8,1` reports speakers that stay silent after a light sleep until the next restart, with other software.
+- A screen's sound over USB-C on `9,1` and `10,1` has not been tried even in the virtual machine.
+
+### Test it on a Mac
+
+Only on one of the three. Make a backup first. Use speech or music, not test tones.
+
+```sh
+cat /sys/class/dmi/id/product_name                    # the model
+sudo apt install ./lordos-mac-audio12_*_amd64.deb     # builds the driver; takes a minute
+dkms status                                           # lordos-mac-audio12 ... installed
+# restart, then:
+lsmod | grep cs4208                                   # snd_hda_codec_cs4208_mac must be there
+wpctl status                                          # MacBook8,1: "Speakers" must be the default output (*)
+wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.10            # 10 %: probably silent, that is normal
+```
+
+On a `MacBook9,1` or `10,1` skip to step 4: nothing must come out of the speakers.
+
+1. Always play through the desktop's **default output**. Never straight to the device (`hw:0,1`): that goes around the desktop's half of
+   the protection.
+2. Play something and go up slowly: `0.20`, `0.30`, `0.40`. **Stop at `0.46` the first day.**
+3. **Stop at once** if there is buzzing, crackling, a loud pop, heat or a burning smell: `wpctl set-mute @DEFAULT_AUDIO_SINK@ 1`, then
+   turn the Mac off. **If the Mac freezes while it plays, hold the power button** until it turns off: a frozen Mac can't turn the
+   amplifiers off by itself.
+4. Check left and right, headphones in and out while playing, the internal microphone, and sound after sleep.
+5. Tell us, in an issue: the model, each result, and `sudo dmesg | grep -iE 'cs4208|lordos|BUG|Oops'`. On a `9,1` or `10,1` that output is
+   what we need most: it has the values that the Mac's firmware leaves, to confirm the ones we know. On an `8,1`, tell us above all if it says that the amplifiers "don't turn off": the driver
+   reads that from the chip, and nobody has tried that reading on a real one. The speakers then stay off.
+
+### Take it off
+
+```sh
+sudo apt purge lordos-mac-audio12     # then restart
+```
+
+If the Mac doesn't start with it, press `e` in the boot menu, add this to the kernel's line, start, and purge it:
+
+| Kernel | Add |
+|---|---|
+| Any | `modprobe.blacklist=snd_hda_codec_cs4208_mac` |
+| Debian 13's 6.12, if that isn't enough | `modprobe.blacklist=snd_hda_codec_cs4208_mac,snd_hda_codec_cirrus` |
+| Backports' 7.3, if that isn't enough | `modprobe.blacklist=snd_hda_codec_cs4208_mac,snd_hda_codec_cs420x` |
+
+The first leaves the chip to Debian's driver, which is what the Mac had before. The other two leave out that one too.
+
 ## What has no package
 
 - **5 GHz Wi-Fi on `MacBookPro13,2`, `13,3`, `14,2` and `14,3`: not possible for us.** The kernel's driver needs a file with that
@@ -194,5 +282,15 @@ take it off: `sudo apt purge lordos-mac-touchbar`, then restart.
   device made to look like a T1. Both were written from the kernel's code and the reports, not recorded on a Mac.
 - The `control` phase of `audio.sh` builds the driver with issue 193's mistake and expects the crash. If it passes unnoticed, the
   other phases prove nothing.
+- `lordos-mac-audio12`: `server/tests/macdrv/audio12.sh` runs it in the virtual machine. `fakecs4208/` imitates the chip, keeps its
+  registers and counts every violation of the rules above; its `control` phase takes six protections out, one at a time, and expects each to be
+  caught. `mac9-on` and `mac10-on` build the driver with those Macs' speakers switched on, so that the code stays tested.
+  `mac_audio12_test.c` checks the samples' arithmetic and `mac_audio12_profile_test.py` the desktop's filter, in a PipeWire of its own.
+  If the kernel takes Lee's patch, look again at what the `8,1` still needs from here.
+- Debian's kernels don't look for memory or locking mistakes. After a change to either in a driver, build Debian's `linux-source-6.12` with
+  `KASAN`, `PROVE_LOCKING`, `DEBUG_ATOMIC_SLEEP` and `LOCALVERSION=+deb13.9-amd64`, put it with its headers in a copy of the disk, and run
+  `audio12.sh` there: DKMS builds the driver for it, and the run fails if lockdep or KASAN say anything or stop watching.
+- **To switch on the speakers of the `9,1` or `10,1`** two things are needed first: what GPIO0 does to their amplifiers' registers, from a source
+  that can be used, and an owner who tests it from the lowest volume.
 - **A new 7.3 kernel:** unpack Debian's `linux-source-7.3`, compare its private headers with `kernel-7.3/` and update them if they
   changed, compare the layout as the test does, run `audio.sh` with it, and add the release to `verified-kernels`.

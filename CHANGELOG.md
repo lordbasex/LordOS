@@ -193,10 +193,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - In all 36 languages. Not in this change: a local archive, and choosing what to sync on the accounts that don't offer it yet.
     There is no "unsubscribe from everything": each press contacts one server.
 
-- **Drivers that Debian doesn't have for some Intel laptops and all-in-ones of 2016 to 2019** (docs/MAC-DRIVERS.md has the models).
+- **Drivers that Debian doesn't have for some Intel laptops and all-in-ones of 2015 to 2019** (docs/MAC-DRIVERS.md has the models).
   Nobody has tested them on one of those computers yet.
   - `lordos-mac-audio`: sound on 11 models (CS8409 chip), from the snd_hda_macbookpro project. It is built only for kernels whose
     private sound structures are known to be the ones it was written for.
+  - `lordos-mac-audio12`: sound for the 12-inch MacBooks (`MacBook8,1`, `9,1`, `10,1`; CS4208 chip). Headphones and internal microphone on
+    the three; speakers on the `8,1` only, from Shih-Yuan Lee's kernel patch, which two owners report working. The driver holds them to half
+    of full scale, cuts what is under 180 Hz, keeps the amplifiers off unless something plays and checks that they went off; the desktop adds
+    a limiter and a low first volume. The speakers of the `9,1` and `10,1` stay off until somebody knows how their amplifiers behave. Not
+    tested on a real Mac by us yet. No other computer's sound changes.
   - `lordos-mac-bluetooth`: Bluetooth on 4 models where it is missing after many starts. It starts the chip in another order, and
     tries again when it doesn't answer.
   - `lordos-mac-touchbar`: the keys of the touch strip above the keyboard on 4 models: Escape, F1-F12, brightness, keyboard light,
