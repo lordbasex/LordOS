@@ -113,6 +113,8 @@ await flush(); await wait(60); await flush();
 const inTree = (id) => { for (let n = id; n; n = parents.get(n)) if (removed.has(n)) return false; return true; };
 const nodes = (s) => [...texts].filter(([id, x]) => String(x) === s && inTree(id)).map(([id]) => id);
 const shown = (s) => nodes(s).length > 0;
+// a recovery key: whole in one text, or its groups in order, one text each (sdk's RecoveryKeyView)
+const shownKey = (s) => shown(s) || s.split('-').every((g) => shown(g));
 const anyText = (re) => [...texts].some(([id, x]) => inTree(id) && re.test(String(x)));
 const click = async (id) => { __lordEvent('down', id, 2, 2, 0); __lordEvent('up', id, 2, 2, 0); await flush(); };
 const clickText = async (s, done, k = 0) => { const all = nodes(s); let n = all[k < 0 ? all.length + k : k]; for (let i = 0; n && i < 6 && !done(); i++, n = parents.get(n)) await click(n); };
@@ -168,7 +170,7 @@ await settle();
 {
   const c = calls.requestSecret.find((x) => x.verb === 'vault.create');
   check('Create: the password and its repeat as fields, the method plain', !!c && c.got.password === 'nueva 12' && c.got.repeat === 'nueva 12' && JSON.stringify(c.args) === '{"method":"password"}', JSON.stringify(c));
-  check('the recovery key lord-vault made is shown (that is its purpose), and no plain create was sent', shown('RRRRR-SSSSS') && plainOps('create').length === 0);
+  check('the recovery key lord-vault made is shown (that is its purpose), and no plain create was sent', shownKey('RRRRR-SSSSS') && plainOps('create').length === 0);
 }
 // short: said before anything is used
 await show(null); await show('create');
@@ -200,7 +202,7 @@ await settle();
   await settle();
   const c = made();
   check('converting: the password goes with its repeat, as the session asks', !!c && !c.mismatch && c.got.password === 'maestra 123' && c.got.repeat === 'maestra 123', JSON.stringify(c));
-  check('…and the new recovery key is shown', shown('RRRRR-SSSSS') && plainOps('create').length === 0 && !leaked());
+  check('…and the new recovery key is shown', shownKey('RRRRR-SSSSS') && plainOps('create').length === 0 && !leaked());
   await show(null);
   sec.fields.clear(); sec.keys = 0;
 }
