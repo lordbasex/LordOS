@@ -40,6 +40,7 @@ lord.fs = { ...(lord.fs || {}),
   stat: (p) => (TREE[p] ? { dir: true, writable: true, size: 0, mtime: 0 } : null),
   mkdir: (p) => { made.push(p); TREE[p] = []; const at = p.slice(0, p.lastIndexOf('/')); TREE[at] = [...(TREE[at] || []), p.slice(at.length + 1)]; return true; },
 };
+lord.hands = { injecting: () => false };        // the person's presses: with nobody to say so they are taken as an agent's
 const b = makeBackup(cases, 'one', { push: (st) => globalThis.__lordBackup(st) });
 lord.backup = b.api;
 const sent = () => b.calls.filter((c) => c[0] === 'configure');

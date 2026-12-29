@@ -39,6 +39,8 @@ const THUMB_KINDS = ['image', 'video', 'audio'];
 const SIDE_W = 176, DATE_W = 150, SIZE_W = 84;
 const COL_TITLE = { name: 'files.col.name', date: 'files.col.date', size: 'files.col.size' };
 
+// an AI agent's input is being delivered; when that can't be known, it is taken as one
+const agentPress = () => { try { return lord.hands.injecting() !== false; } catch (e) { return true; } };
 const statOf = (path) => { try { return fs.stat(path); } catch (e) { return null; } };
 
 
@@ -92,8 +94,9 @@ function Tile({ e, on, live, th, m, onDown, onOpen }) {
 // finalPick (Hands, docs/HANDS.md "Preparing a window"): choosing applies at once (Backups' destination): its Choose is a
 // final control and an AI agent's input never picks (a double click, Enter), only the person's
 export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = '', multiple = false, start = '', mode = 'open', name = '', accept = '', modal = false, askReplace = true, computer = false, cloud = true, finalPick = false }) {
-  const onPick = (x) => {
-    if (finalPick && typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && lord.hands.injecting()) return;
+  // agent: whose press it was, for a pick that comes after its event (save): injecting() is only true while it is delivered
+  const onPick = (x, agent = false) => {
+    if (finalPick && (agent || agentPress())) return;
     onPickRaw(x);
   };
   const th = useTheme();
@@ -203,17 +206,28 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
   const goForward = () => { if (nav.fwd.length) go(nav.fwd[0], 'fwd'); };
 
   const save = (fileName = saveName) => {
+    const agent = agentPress();                        // before anything that answers later
+    if (agent && finalPick) return;
     if (!writable || !validName(fileName)) return;
     const target = `${dir === '/' ? '' : dir}/${fileName.trim()}`;
     const known = (st) => {
       if (st?.dir) { setSaveName(''); go(target); return; }
       if (st && !replacing && askReplace) { setReplacing(true); return; }
-      onPick(target);
+      onPick(target, agent);
     };
     setSaveErr('');
     const mine = ++asked.current;                      // the person may leave, close or type another name before it answers
     // no answer isn't "there is no such file": nothing is replaced without asking
-    fs.statAsync(target).then((st) => { if (mine === asked.current) known(st); }, (e) => mine === asked.current && (e.code === 'sys.errno' && e.params?.errno === 'ENOENT' ? known(null) : setSaveErr(e.message)));
+    const failed = (e) => (e.code === 'sys.errno' && e.params?.errno === 'ENOENT' ? known(null) : setSaveErr(e.message));
+    if (agent) {
+      // an agent's is asked and answered inside its event (lord-server waits 400 ms at the most): what onPick calls,
+      // here and in lord-server, still sees whose input it is
+      let st;
+      try { st = fs.stat(target); } catch (e) { failed(e); return; }
+      known(st);
+      return;
+    }
+    fs.statAsync(target).then((st) => { if (mine === asked.current) known(st); }, (e) => { if (mine === asked.current) failed(e); });
   };
   // New Folder: made in the folder in view (lord.fs.mkdir, only in the home folder and the user's disks), then opened
   const startFolderName = () => { setFolderErr(''); setNaming(freeFolderName(new Set(rows.map((r) => r.name)), t('files.newFolder'))); };

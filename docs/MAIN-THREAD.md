@@ -403,6 +403,10 @@ So the main thread doesn't touch such a path by itself (what is left: "What rema
   once it is open, never by opening it. What the server had already been asked for can't be called back.
 - **No answer is never a yes.** A check of a path (is it protected, is it in a shared folder, does it exist) that gets no answer refuses. Only
   "there is nothing by that name" (`fsfar_nothing_there`) lets a path go on as it was given.
+- **Whose press it was is decided before the wait.** An answer that comes later comes outside its event: `lord.hands.injecting()` is
+  false then, whoever pressed. A question moved off the event reads it first and carries it to the end (`sdk/filepicker.jsx` `save`), an
+  unknown counts as an AI agent's, and an agent's press is answered inside its event (400 ms at the most), so that every check after it still
+  sees whose it is (`tests/hands_filepicker_scene.mjs`).
 - **The Passwords vaults** are looked at in the same way: a place on another disk by a thread, 400 ms for all of them on the main thread. What was
   known of a place goes on counting, and of one never seen there everything on its disk is refused until it answers.
 - **Ending the session** doesn't wait for them (`fsfar_end`). A process with a thread inside a FUSE request can't end, not even killed, so for a
