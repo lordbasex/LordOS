@@ -647,6 +647,10 @@ opened; then its key in the toolbar links it. Nothing is installed by updating L
   from the caller.
 - **Only our link is ever removed:** `off` takes away a symbolic link with that exact target. A file, a folder or somebody else's link
   there is left alone, and the page says where it is. No folder on the way is followed through a link; root's must be root's alone.
+- **Nothing else of LordOS writes where a browser looks:** `lord.fs` refuses to write in the person's own folders from which Chromium, Chrome or
+  Firefox take an extension, a program for one, or a library (`fsprotect.h`; `docs/FILES.md`). Which ones they are was seen with each
+  browser's own system calls: Firefox ESR 153 looks in `~/.mozilla` also when its profiles are in `~/.config/mozilla`, and Chrome
+  takes no extension from the person's folder. Its beta and unstable folders are there by their names, not tried. The browsers go on as always.
 - **Updates come with LordOS:** the link is the same, its target changes. A system that never pressed Install gets nothing, and there
   is nothing to migrate.
 - **Removing LordOS** removes the two system links (the package's `postrm`, never on an upgrade). A link left in somebody's own folder

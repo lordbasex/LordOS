@@ -65,6 +65,14 @@ static const char *const fsprotect_paths[] = { "/.local/share/applications", "/.
                                            "/.local/state/lordos/hands",    /* (step 2 of the Hands plan) the action log of what AI agents did: only lord-server writes it (hands/handslog.h) */
                                            "/Android/From LordOS",          /* (S2, 2026-12-07) the copies of files shared with Android apps: only lord-server writes them (droid/droidshare.h) */
                                            "/.local/share/lordos/android",  /* (X12, 2026-12-07) Android: the Store's pinned repository keys and verified caches, the app icons LordOS shows: only lord-server and LordOS's Android helpers (AGENTS.md "Android") */
+                                           "/.config/chromium/External Extensions",   /* (0.8.10.6) what a browser installs or starts because a file of the person's says so, as its own programs read it (docs/PASSWORDS-BROWSER.md): extensions in Chromium */
+                                           "/.config/chromium/NativeMessagingHosts",   /* the programs an extension may start */
+                                           "/.config/google-chrome/NativeMessagingHosts",
+                                           "/.config/google-chrome-beta/NativeMessagingHosts",
+                                           "/.config/google-chrome-unstable/NativeMessagingHosts",
+                                           "/.mozilla/native-messaging-hosts",   /* Firefox's, also when its profiles are in ~/.config/mozilla */
+                                           "/.mozilla/extensions",
+                                           "/.mozilla/pkcs11-modules",   /* libraries it loads */
                                            NULL };
 
 /* p with its longest existing prefix resolved and the rest added back as written: a protected file that doesn't exist

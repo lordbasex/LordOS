@@ -966,6 +966,7 @@ static void vault_placed(void) {
     {
         char l[600], n[600], b0[600], like[600];
         path(b0, ".local/share/lordos"); path(like, ".local/share/lordos/vaults-of-mine");
+        path(a, ".local/share/lordos/vaults"); mkdir(a, 0700);
         put(".local/share/lordos/vaults/links", "l1"); put("other", "l2");
         path(l, ".local/share/lordos/vaults/links"); path(n, "other");
         CHECK(!fsops_readable(l) && !fsops_allowed(l) && fsops_protected(l) && !fsops_readable(".local/share/lordos/vaults/links") && fsops_rename(n, l, err, sizeof err) == -1 && fsops_rename(l, n, err, sizeof err) == -1);
@@ -982,6 +983,34 @@ static void vault_placed(void) {
         path(a, ".local"); path(b, "lcopy");
         CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.protectedLeftOut", 19) && exists("lcopy/share/lordos") && !exists("lcopy/share/lordos/vaults"));
         unlink(l); unlink(n);
+        CHECK(!exists(".local/share/lordos/vaults/links"));
+    }
+    /* the person's folders where a browser finds what it installs or starts: read as any other, never written, nor put there with their parent */
+    {
+        static const char *const f[] = { ".config/chromium/External Extensions", ".config/chromium/NativeMessagingHosts", ".config/google-chrome/NativeMessagingHosts", ".config/google-chrome-beta/NativeMessagingHosts",
+                                         ".config/google-chrome-unstable/NativeMessagingHosts", ".mozilla/native-messaging-hosts", ".mozilla/extensions", ".mozilla/pkcs11-modules" };
+        char d[600], j[700], own[600], up[600];
+        put("own.json", "{}"); path(own, "own.json"); path(up, ".config"); mkdir(up, 0700);
+        for (size_t i = 0; i < sizeof f / sizeof *f; i++) {
+            /* not there yet: a folder made by hand with it inside doesn't arrive */
+            path(d, f[i]); snprintf(up, sizeof up, "%s", d); *strrchr(up, '/') = 0;
+            mkdir(up, 0700); path(b, "made"); mkdir(b, 0700);
+            CHECK(fsops_protected(d) && fsops_rename(b, d, err, sizeof err) == -1 && !exists(f[i]));
+            rmdir(up); CHECK(access(up, F_OK) == 0 || fsops_rename(b, up, err, sizeof err) == -1);
+            rmdir(b); mkdir(up, 0700); mkdir(d, 0700);
+            snprintf(j, sizeof j, "%s/x.json", d);
+            char at[4096];
+            CHECK(fsops_protected(j) && fsops_rename(own, j, err, sizeof err) == -1 && access(j, F_OK));
+            CHECK(fsops_resolve_target(j, at, sizeof at, err, sizeof err, NULL) == -2);       /* what lord.fs asks before it writes, copies there, deletes or moves */
+            int w = open(j, O_CREAT | O_WRONLY | O_CLOEXEC, 0600);      /* one that a browser's own installer put */
+            if (w >= 0) close(w);
+            snprintf(t, sizeof t, "%s/copy%d.json", H, (int)i);
+            CHECK(fsops_readable(j) && fsops_readable(d) && fsops_allowed(j) && job(j, t, err, sizeof err) == 0 && !access(t, F_OK));
+            CHECK(fsops_rename(j, own, err, sizeof err) == -1 && fstrash_put(up, err, sizeof err) == -1 && fsops_rename(d, b, err, sizeof err) == -1 && fsops_rename(up, b, err, sizeof err) == -1 && !access(j, F_OK));
+            snprintf(j, sizeof j, "%s/Default", up);                    /* the rest of the browser's folder is as it was */
+            CHECK(!fsops_protected(j) && !fsops_protected_below(j));
+        }
+        unlink(own);
     }
     /* not moved, trashed nor renamed, nor what holds it */
     path(b, "vmoved");
