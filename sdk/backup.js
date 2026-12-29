@@ -154,6 +154,8 @@ export const backup = {
     available: () => typeof lord !== 'undefined' && !!lord.backup?.keysAsk,
     ask: (q, fields = {}) => lord.backup.keysAsk(q, fields),
     op: () => { try { return lord.backup.keysOp() || null; } catch (e) { return null; } },
+    // the backups on these disks, for a computer that has no job for them: the answer is status.look { busy, list: [{ path, folder, name, count, last, encrypted, keys: { id, n, mode, ways } | absent }] }
+    look: (paths) => lord.backup.keysLook(paths),
     noted: (id) => lord.backup.keysNoted(id),
     cancel: (id) => lord.backup.keysCancel(id),
     lock: () => lord.backup.keysLock(),

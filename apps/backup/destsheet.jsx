@@ -13,7 +13,7 @@ import { Tree, useSizes, totalText } from './tree.jsx';
 const bare = (p) => (p.length > 1 ? p.replace(/\/+$/, '') || '/' : p);      // a folder's path without the / at its end
 const NO_LINKS = ['vfat', 'exfat', 'msdos', 'ntfs', 'ntfs3', 'fuseblk'];
 
-export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, covered, onPick, onAsk, onKeys, onBack, onDone, onCancel }) {
+export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, enc, covered, onPick, onAsk, onKeys, onBack, onDone, onCancel }) {
   const owner = draft || jobOf(cfg, job) || { sources: [], exclude: [], dests: [], name: '' };
   const old = dest ? owner.dests.find((d) => d.id === dest) || null : null;
   const kept = draft?.dest || old;                            // what was chosen already (the way back from the first sheet)
@@ -24,7 +24,7 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, covered
   const [at, setAt] = useState(kept?.at || '');
   const [some, setSome] = useState(!!kept?.include);
   const [marks, setMarks] = useState(kept?.include ? keepMarks(kept.include, owner.sources) : []);
-  const [secret, setSecret] = useState(false);
+  const [secret, setSecret] = useState(!!enc);
   const a = usePassword(), b = usePassword();
   const keyed = backup.keys.available(), mine = K.ownSet(st);     // how encrypted backups open: with a key set. Without one yet, it is made first
   const [err, setErr] = useState('');

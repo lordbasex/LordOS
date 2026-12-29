@@ -120,21 +120,13 @@ function ModeCards({ value, onChange, area, was }) {
   );
 }
 
-// The new recovery key, until one of its groups was typed back. Nothing is saved before
-function Recovery({ op, onOk, onEnter, replaced }) {
-  return (
-    <View style={{ gap: 14 }}>
-      <Note tone="warn" title={x('rec.once')}>{x('rec.why')}</Note>
-      <RecoveryKeyView code={op.recovery} onOk={onOk} onEnter={onEnter} texts={{ type: (n) => tr('safes.recovery.type', { n }), wrong: tr('safes.recovery.notIt') }}
-        note={replaced ? <Note tone="busy">{x('rec.old')}</Note> : null} />
-    </View>
-  );
-}
+// The new recovery key, until one of its groups was typed back. Nothing is saved before. It is the sheet's pinned part: whole, and with its field, in the smallest window
+const Recovery = ({ op, onOk, onEnter }) => <RecoveryKeyView code={op.recovery} onOk={onOk} onEnter={onEnter} texts={{ type: (n) => tr('safes.recovery.type', { n }), wrong: tr('safes.recovery.notIt') }} />;
 
 // ---- the sheets ----
 // what: 'make' | 'open' | 'join' | 'add' | 'remove' | 'password' | 'mode' | 'recovery'. s: the set (none to make one; the disk's to open another computer's).
 // job, dest: whose disk is looked at too. onDone(set id)
-export function KeysAsk({ st, area, what, set: s, way, job, dest, name, covered, onDone, onCancel }) {
+export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, name, covered, onDone, onCancel }) {
   const q = useKeyOp(st);
   const [to, setTo] = useState(what === 'mode' ? '' : 'password');
   const [seen, setSeen] = useState('');                             // why another recovery key: 'lost' or 'seen'
@@ -159,7 +151,7 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, name, covered,
     setErr('');
     const pin = wants.key && !second ? fresh.take() : 0;
     const fields = { ...(proving ? p.fields() : null), ...(wants.password ? { password: a.take(), repeat: b.take() } : null), ...(pin > 0 ? { pin } : null) };
-    const ask = { what: ['make', 'open', 'join'].includes(what) ? what : 'change', set: s?.id || '', ...(job ? { job, dest } : null), ...(proving ? { proof: p.way } : null) };
+    const ask = { what: ['make', 'open', 'join'].includes(what) ? what : 'change', set: s?.id || '', ...(job ? { job, dest } : path ? { path, folder } : null), ...(proving ? { proof: p.way } : null) };
     if (ask.what === 'change') Object.assign(ask, { change: what, ...(what === 'remove' ? { way } : null), ...(what === 'mode' ? { mode: to, withKey: wants.key } : null) });
     if (what === 'make') ask.mode = to;
     try { q.ask(ask, fields); } catch (e) { setErr(keyErr(String(e?.message || e).replace(/^backup\.keys\./, '')) || thrown(e)); }
@@ -168,12 +160,14 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, name, covered,
   const problem = err || (step === 'error' ? keyErr(q.code) : '');
   const cancel = () => { q.stop(); onCancel(); };
   const title = done ? x('rec.title') : x(`do.${what}`, { name: apart(name || '') });
-  const body = q.busy ? <Waiting op={q.op} step={step} /> : done ? <Recovery op={q.op} onOk={setTyped} onEnter={() => q.noted()} replaced={what !== 'make'} /> : [
+  const body = q.busy ? <Waiting op={q.op} step={step} /> : done ? [
+    <Note key="w" tone="warn">{x('rec.why')}</Note>, what !== 'make' ? <Note key="o" tone="busy">{x('rec.old')}</Note> : null,
+  ] : [
     what === 'make' || what === 'mode' ? <View key="m" style={{ gap: 8 }}><Caption>{x('mode.title')}</Caption><ModeCards value={to} onChange={(m) => { setTo(m); setErr(''); a.clear(); b.clear(); fresh.clear(); }} area={area} was={what === 'mode' ? s?.mode : ''} /></View> : null,
     what === 'recovery' ? <View key="r" style={{ gap: 8 }}><Caption>{tr('safes.cfg.recovery.why')}</Caption>
       <Columns cols={area.w >= 600 ? 2 : 1} gap={10}>{['lost', 'seen'].map((k) => <Card key={k} style={{ flex: area.w >= 600 ? 1 : undefined }} on={seen === k} onClick={() => setSeen(k)} title={tr(k === 'lost' ? 'safes.cfg.recovery.lostIt' : 'safes.cfg.recovery.seen')} detail={x(`rec.${k}`)} />)}</Columns></View> : null,
     what === 'remove' ? <Note key="x" tone="warn">{x('do.removeWhy')}</Note> : null,
-    what === 'open' && !s ? <Note key="o" tone="busy">{x('do.openOther')}</Note> : null,
+    what === 'open' && path ? <Note key="o" tone="busy">{x('do.openOther')}</Note> : null,
     what === 'join' ? <Note key="j" tone="busy">{x('do.joinWhy')}</Note> : null,
     proving ? <View key="p" style={{ gap: 8 }}>{what === 'open' || what === 'join' ? null : <Caption>{x('prove')}</Caption>}<Proof p={p} onSubmit={go} /></View> : null,
     wants.password ? <View key="n" style={{ gap: 8 }}><Caption>{x('newPassword')}</Caption><NewPassword a={a} b={b} onSubmit={go} autoFocus={what === 'make'} /></View> : null,
@@ -182,7 +176,7 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, name, covered,
   ];
   return (
     <DenyView handsDeny="never" handsSurface="backup-pass" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 62 }}>
-      <Sheet area={area} width={what === 'make' || what === 'mode' ? 760 : 560} covered={covered} title={title} sub={done ? '' : x(`sub.${what}`)} subWraps problem={problem} onCancel={cancel}
+      <Sheet area={area} width={what === 'make' || what === 'mode' ? 760 : 560} covered={covered} title={title} sub={x(done ? 'rec.once' : `sub.${what}`)} subWraps pinned={done ? <Recovery op={q.op} onOk={setTyped} onEnter={() => q.noted()} /> : null} problem={problem} onCancel={cancel}
         foot={[<BigButton key="c" final={false} label={tr('backup.cancel')} disabled={step === 'saving'} onClick={cancel} />,
           q.busy ? null : done ? <BigButton key="s" primary final label={x('rec.done')} disabled={!typed} onClick={() => q.noted()} />
             : <BigButton key="s" primary final label={x(`ok.${what}`)} disabled={!ready} onClick={go} />]}>
@@ -233,7 +227,7 @@ export function KeysSheet({ st, area, set: s, covered, later, onDo, onDone }) {
 }
 
 // From the encryption with a passphrase for each session, or none, to this one: what it costs, and what is left as it is
-export function MoveSheet({ st, cfg, vols, home, area, job: id, dest, covered, problem, busy, onGo, onCancel }) {
+export function MoveSheet({ st, cfg, vols, home, area, job: id, dest, covered, problem, busy, onGo, onOther, onLess, onOld, onCancel }) {
   const job = jobOf(cfg, id), c = job?.dests.find((d) => d.id === dest), d = statusOf(st, id, dest);
   const list = c?.include || job?.sources || [];
   const sizes = useSizes(home, useMemo(() => [...list], [list.join('\n')]));
@@ -248,9 +242,17 @@ export function MoveSheet({ st, cfg, vols, home, area, job: id, dest, covered, p
         <Item key="1" title={x('move.once')} detail={x('move.onceWhy')} end={<Label weight={600}>{total ? totalText(total) : tr('backup.sheet.measuring')}</Label>} />,
         <Item key="2" title={x('move.free', { name: apart(vol?.name || destName(c.path, vols, home)) })} detail={cost.room === 'yes' ? x('move.fits') : cost.room === 'no' ? '' : total ? x('move.notSure') : ''} end={<Label weight={600}>{formatBytes(free)}</Label>} />,
       ]}</Box>
-      {cost.room === 'no' ? <Problem>{x('move.noRoom')}</Problem> : null}
+      {cost.room === 'no' ? (
+        <Note tone="bad" title={x('move.noRoom', { size: formatBytes(total.size - free) })} action={(
+          <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 4 }}>
+            <Button small final={false} label={x('move.other')} onClick={onOther} />
+            <Button small final={false} label={x('move.less')} onClick={onLess} />
+            {d?.count > 0 ? <Button small final={false} label={x('move.old')} onClick={onOld} /> : null}
+          </View>
+        )}>{x('move.noRoomWhy')}</Note>
+      ) : null}
       <Note tone="busy" title={x('move.oldTitle')}>{x(d?.encrypted ? 'move.oldPass' : 'move.oldPlain')}</Note>
-      <Note tone="busy" title={x('move.aloneTitle')}>{own ? x('move.aloneOwn', { how: modeLine(own.mode) }) : x('move.alone')}</Note>
+      {cost.room === 'no' ? null : <Note tone="busy" title={x('move.aloneTitle')}>{own ? x('move.aloneOwn', { how: modeLine(own.mode) }) : x('move.alone')}</Note>}
     </Sheet>
   );
 }

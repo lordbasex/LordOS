@@ -36,10 +36,11 @@ export function installSafeStandin() {
     keysOp: () => (op ? { ...op } : null),
     keysNoted: (id) => { if (op?.id === id) { op = { ...op, st: 'done', recovery: '', set: ID }; b.patch({ keySets: b.st.keySets?.length ? b.st.keySets : [set('password')] }); } },
     keysCancel: (id) => { if (op?.id === id) op = { ...op, st: 'error', code: 'cancelled', recovery: '' }; },
+    keysLook: (paths) => { asked.push({ look: paths }); b.patch({ look: { busy: !b.disk, list: b.disk || [] } }); },
     keysLock: () => { b.patch({ keySets: (b.st.keySets || []).map((s) => ({ ...s, open: 0 })) }); },
   });
   Object.assign(b, {
-    ID, asked, RECOVERY,
+    ID, asked, RECOVERY, disk: null, WAYS: (k) => ({ id: ID, n: 3, mode: MODE[k] || k, ways: [...SETS[k], way('recovery')].map(({ kind, pin }) => ({ kind, pin })) }),
     // what lord-server would say next
     op: (o) => { op = { ...op, left: 0, code: '', ...o }; b.patch({}); },
     // a job whose destination has them

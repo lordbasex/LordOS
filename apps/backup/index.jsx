@@ -7,7 +7,7 @@ import {
   SkinRegion, useSkinned, commandBar, pickCommand,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { summary, jobOf, statusOf, moveDest } from './model.js';
+import { summary, jobOf, statusOf, moveDest, putDest } from './model.js';
 import { setById, laterOf } from './keysmodel.js';
 import { Label, Row, Note, Problem, when, thrown, count, useWidth, useVolumes, destName, apart } from './parts.jsx';
 import { Jobs } from './jobs.jsx';
@@ -17,6 +17,7 @@ import { JobSheet, RenameSheet } from './jobsheet.jsx';
 import { DestSheet } from './destsheet.jsx';
 import { ProtectSheet } from './protect.jsx';
 import { FoundSheet } from './foundsheet.jsx';
+import { RescueSheet } from './rescue.jsx';
 import { KeysAsk, KeysSheet, MoveSheet } from './keys.jsx';
 
 // ---- icon: a clock with a returning arrow (drawn with View) ----
@@ -127,6 +128,8 @@ export default function Backup() {
     setErr('');
     try { backup.configure(moveDest(backup.config({ jobs: true }), sheet.job, sheet.dest, id)); close(); } catch (e) { setErr(thrown(e)); }
   };
+  // backups of another computer that this one joins: from now on it makes its own there too
+  const join = (at, set) => setKeys({ what: 'join', set, ...at, then: () => { try { backup.configure(putDest(backup.config({ jobs: true }), at.job, at.dest, { interval: 'daily' })); refresh(); } catch (e) { setErr(thrown(e)); } } });
   const picked = (p) => { const { onPick } = picker; setPicker(null); if (p && (typeof p === 'string' ? p : p.length)) onPick(Array.isArray(p) ? p : [p]); };
 
   // (0.8.9.6.2) app skins (docs/THEMES-GUIDE.md, "App skins → the shared shapes"): the pages as a command bar; the jobs,
@@ -158,7 +161,7 @@ export default function Backup() {
       ) : null}
       {!st || !cfg ? <EmptyState icon={<Icon size={56} />} title={tr(st ? 'backup.reading' : 'backup.unavailable')} />
         : tab === 'jobs' ? <Jobs {...shared} job={job} onChoose={setChosen} onSheet={setSheet} onAsk={setAsk} onError={setErr} icon={<Icon size={56} />} />
-          : tab === 'restore' ? <Restore {...shared} job={job} onChoose={setChosen} onSheet={setSheet} onAsk={setAsk} icon={<Icon size={56} />} />
+          : tab === 'restore' ? <Restore {...shared} job={job} onChoose={setChosen} onJoin={join} onSheet={setSheet} onAsk={setAsk} icon={<Icon size={56} />} />
             : <Settings {...shared} onSaved={refresh} />}
       {sheet?.kind === 'job' ? <JobSheet {...shared} {...sheet} covered={!!picker} onNext={(draft) => setSheet({ kind: 'dest', draft })} onDone={close} onCancel={close} /> : null}
       {sheet?.kind === 'rename' ? <RenameSheet {...shared} {...sheet} onDone={close} onCancel={close} /> : null}
@@ -168,9 +171,12 @@ export default function Backup() {
       {sheet?.kind === 'protect' ? <ProtectSheet {...shared} {...sheet} onSheet={setSheet} onDone={close} /> : null}
       {sheet?.kind === 'keys' && !sheet.ask ? <KeysSheet st={st} area={size} set={setById(st, sheet.set)} covered={!!sheet.over} later={!!statusOf(st, sheet.job, sheet.dest)?.later}
         onDo={(what, more) => setSheet({ ...sheet, over: { what, ...more } })} onDone={close} /> : null}
-      {sheet?.kind === 'move' ? <MoveSheet {...shared} {...sheet} covered={!!keys} problem={err} onGo={(own) => (own ? move(own.id) : setKeys({ what: 'make', then: move }))} onCancel={close} /> : null}
+      {sheet?.kind === 'move' ? <MoveSheet {...shared} {...sheet} covered={!!keys} problem={err} onGo={(own) => (own ? move(own.id) : setKeys({ what: 'make', then: move }))} onCancel={close}
+        onOther={() => setSheet({ kind: 'dest', job: sheet.job, enc: true })} onLess={() => setSheet({ kind: 'dest', job: sheet.job, dest: sheet.dest })} onOld={() => { setChosen(sheet.job); setTab('restore'); close(); }} /> : null}
+      {sheet?.kind === 'rescue' ? <RescueSheet {...shared} covered={!!picker || !!keys} onKeys={setKeys} onCancel={close}
+        onDone={(m) => { setChosen(m.job); setTab('restore'); close(); if (m.pass) setSheet({ kind: 'protect', job: m.job, dest: m.dest }); }} /> : null}
       {/* what is asked for the keys, over the sheet that wanted it */}
-      {over ? <KeysAsk key={over.what} st={st} area={size} what={over.what} way={over.way} name={over.name} set={over.later ? laterOf(setById(st, over.set || sheet?.set), statusOf(st, over.job || sheet?.job, over.dest || sheet?.dest)) : setById(st, over.set || sheet?.set)} job={over.job || sheet?.job} dest={over.dest || sheet?.dest}
+      {over ? <KeysAsk key={over.what} st={st} area={size} what={over.what} way={over.way} name={over.name} path={over.path} folder={over.folder} set={over.disk || over.later ? over.disk || laterOf(setById(st, over.set || sheet?.set), statusOf(st, over.job || sheet?.job, over.dest || sheet?.dest)) : typeof over.set === 'object' ? over.set : setById(st, over.set || sheet?.set)} job={over.job || sheet?.job} dest={over.dest || sheet?.dest}
         onDone={(id) => { const then = over.then; setKeys(null); if (sheet?.over) setSheet({ ...sheet, over: null }); else if (sheet?.ask) close(); then?.(id); }}
         onCancel={() => { setKeys(null); if (sheet?.over) setSheet({ ...sheet, over: null }); else if (sheet?.ask) close(); }} /> : null}
       {ask ? (

@@ -11,9 +11,10 @@ export const setById = (st, id) => (id ? sets(st).find((s) => s.id === id) || nu
 // the one new backups are made with: there is one for all the jobs of this computer
 export const ownSet = (st) => sets(st).find((s) => s.mine) || null;
 // a destination of the kind that has them. c: it in the settings, d: in the status
-export const setOf = (st, c, d) => setById(st, c?.keys || d?.keys);
 // a set on a disk that this computer doesn't know, with what it says it opens with (nobody signed it: it only tells what to ask for)
 export const laterOf = (s, d) => (d?.later && typeof d.later === 'object' ? { id: s?.id || '', open: 0, computers: [], ways: [], ...d.later } : null);
+// (one of another computer's is known by its disk until it is opened)
+export const setOf = (st, c, d) => setById(st, c?.keys || d?.keys) || (c?.keys || d?.keys ? laterOf({ id: c?.keys || d.keys }, d) : null);
 export const hasKeys = (c, d) => !!(c?.keys || d?.keys);
 export const isOpen = (s) => !!s && s.open > 0;
 export const minutesLeft = (s) => (isOpen(s) ? Math.max(1, Math.ceil(s.open / 60)) : 0);

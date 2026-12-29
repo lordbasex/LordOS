@@ -7,7 +7,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { statusOf, restoreTarget, baseName, wrongIn, needsSetup, asksPlain, foundAt, MAX_RESTORE } from './model.js';
 import * as K from './keysmodel.js';
-import { Row, Label, Note, Problem, RED, FolderGlyph, FileGlyph, when, cap, apart, errText, thrown, count, jobName, destName, destTitle } from './parts.jsx';
+import { Row, Label, Note, Problem, RED, FolderGlyph, FileGlyph, when, cap, apart, errText, thrown, count, jobName, destName, destTitle, LinkButton } from './parts.jsx';
 
 const join = (rel, n) => (rel ? `${rel}/${n}` : n);
 const clip = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
@@ -25,14 +25,15 @@ function Choose({ label, value, options, onChange, room }) {
   );
 }
 
-export function Restore({ st, cfg, vols, home, width, job, onChoose, onSheet, onAsk, icon }) {
+export function Restore({ st, cfg, vols, home, width, job, onChoose, onSheet, onAsk, onJoin, icon }) {
   const [from, setFrom] = useState({});                        // job → the destination last looked at
   const saved = (job?.dests || []).filter((c) => !c.pending);
   const there = saved.find((c) => { const d = statusOf(st, job.id, c.id); return d?.available && d.count > 0; });
   const dest = saved.find((c) => c.id === from[job.id]) || there || saved[0] || null;
   // the one shown stays the one shown: a disk that is connected later doesn't take its place under the person's hands
   useEffect(() => { if (there && dest && !from[job.id]) setFrom((f) => ({ ...f, [job.id]: dest.id })); }, [job?.id, dest?.id, !!there]);
-  if (!job) return <EmptyState icon={icon} title={tr('backup.noJobs.title')} hint={tr('backup.noJobs.body')} />;
+  const rescue = backup.keys.available() ? <LinkButton label={tr('backup.keys.rescue.button')} onClick={() => onSheet({ kind: 'rescue' })} /> : null;
+  if (!job) return <EmptyState icon={icon} title={tr('backup.noJobs.title')} hint={tr('backup.noJobs.body')} action={rescue} />;
   const small = width < 760;
   const label = (c) => { const n = statusOf(st, job.id, c.id)?.count; return tr('backup.restore.dest', { name: apart(destTitle(job, c, vols, home)), what: n > 0 ? tr('backup.count', { count: n }) : tr('backup.restore.none') }); };
   const picks = [
@@ -41,14 +42,14 @@ export function Restore({ st, cfg, vols, home, width, job, onChoose, onSheet, on
   ];
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: small ? 14 : 22, paddingVertical: 10, gap: small ? 8 : 26, flexDirection: small ? 'column' : 'row' }}>{picks}<Hairline edge="bottom" /></View>
-      {dest ? <Files key={`${job.id}|${dest.id}|${dest.folder || ''}`} st={st} job={job} c={dest} vols={vols} home={home} onSheet={onSheet} onAsk={onAsk} icon={icon} />
+      <View style={{ paddingHorizontal: small ? 14 : 22, paddingVertical: 10, gap: small ? 8 : 26, flexDirection: small ? 'column' : 'row' }}>{picks}<View style={{ flex: 1 }} />{small ? null : rescue}<Hairline edge="bottom" /></View>
+      {dest ? <Files key={`${job.id}|${dest.id}|${dest.folder || ''}`} st={st} job={job} c={dest} vols={vols} home={home} onSheet={onSheet} onAsk={onAsk} onJoin={onJoin} icon={icon} />
         : <EmptyState icon={icon} title={tr('backup.emptyTitle')} hint={tr('backup.risk.none')} />}
     </View>
   );
 }
 
-function Files({ st, job, c, vols, home, onSheet, onAsk, icon }) {
+function Files({ st, job, c, vols, home, onSheet, onAsk, onJoin, icon }) {
   const th = useTheme();
   const at = useMemo(() => ({ job: job.id, dest: c.id }), [job.id, c.id]);
   const d = statusOf(st, job.id, c.id);
@@ -155,6 +156,7 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, icon }) {
           {d?.checking || d?.available === false ? <Note tone={d.checking ? 'busy' : 'warn'}>{tr(d.checking ? 'backup.checking' : 'backup.destMissing')}</Note> : null}
           {d?.unreadable ? <Note tone="bad">{errText('backup.encUnreadable')}</Note>
             : asksPlain(c, d) ? <Note tone="warn" action={<Button small final={false} label={tr('backup.change')} onClick={() => onSheet({ kind: 'protect', job: job.id, dest: c.id })} />}>{tr('backup.protect.at.plainAsked')}</Note>
+            : set && !set.mine ? <Note tone="busy" action={shut ? null : <Button small final={false} label={tr('backup.keys.rescue.join')} onClick={() => onJoin(at, set)} />}>{tr('backup.keys.rescue.only')}</Note>
             : shut ? null
             : locked ? <Note tone="warn" action={<Button small final={false} label={tr('backup.card.unlock')} onClick={() => onSheet({ kind: 'protect', job: job.id, dest: c.id })} />}>{tr('backup.restore.locked')}</Note> : null}
           {c.include ? <Note>{full ? tr('backup.restore.some', { name: apart(destName(c.path, vols, home)), other: apart(destName(full.path, vols, home)) }) : tr('backup.restore.partial', { name: apart(destName(c.path, vols, home)) })}</Note> : null}

@@ -65,7 +65,7 @@ export function makeBackup(cases, name, { push = () => {}, now = FIXTURE_NOW, fi
   const has = (d) => { const f = (st.found || []).find((x) => x.dest === d.id && x.folder === d.folder); return f ? { ...fresh(d), count: f.count, lastOk: f.last, oldest: f.last - 86400 * f.count, encrypted: f.encrypted, locked: f.encrypted } : fresh(d); };
   const known = (at) => { if (!at?.all) dest(at); };
   const id = () => (0xe0000000 + ++n).toString(16);
-  const fresh = (d) => ({ id: d.id, state: 'idle', why: '', available: true, checking: false, free: 5e11, total: 1e12, encrypted: false, locked: false, unreadable: false, sameDisk: false,
+  const fresh = (d) => ({ id: d.id, state: 'idle', why: '', available: true, checking: false, free: VOLUMES.find((v) => v.path === d.path)?.free || 5e11, total: VOLUMES.find((v) => v.path === d.path)?.total || 1e12, encrypted: false, locked: false, unreadable: false, sameDisk: false,
     next: 0, lastOk: 0, seen: Math.round(now), late: false, count: 0, oldest: 0, progress: null, last: null, unlock: null, check: null });
   const pad = (x) => String(x).padStart(2, '0');
   const snaps = (d) => {

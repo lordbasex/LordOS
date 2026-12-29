@@ -13,12 +13,20 @@
   const shown = (label) => all(label).length > 0;
   const press = async (id, ms = 350) => { const r = box(id), p = [r[0] + r[2] / 2, r[1] + r[3] / 2]; for (const e of ['move', 'down', 'up']) globalThis.__lordEvent(e, id, ...p, 0); await sleep(ms); };
   // the one made last is the one over the others
-  const click = async (label, at = -1, ms) => { const l = all(label), id = at < 0 ? l[l.length + at] : l[at]; if (!id) { log(`"${label}" missing`); return false; } await press(id, ms); return true; };
+  const until = async (label) => { for (let i = 0; i < 20 && !all(label).length; i++) await sleep(150); };      // a computer that is busy
+  const click = async (label, at = -1, ms) => { await until(label); const l = all(label), id = at < 0 ? l[l.length + at] : l[at]; if (!id) { log(`"${label}" missing`); return false; } await press(id, ms); return true; };
   // the button of a row of the sheet: the row is the one nearest to the heading `under`
   const beside = async (by, label, under) => {
+    await until(label); await until(under);
     const at = (id) => { const r = box(id); return [r[0], r[1] + r[3] / 2]; }, near = (l, [X, Y]) => l.sort((p, q) => Math.hypot(at(p)[0] - X, (at(p)[1] - Y) * 4) - Math.hypot(at(q)[0] - X, (at(q)[1] - Y) * 4))[0];
     const head = all(under).pop(), row = head && near(all(by), at(head)), b_ = row && near(all(label), at(row));
     if (b_) await press(b_); else log(`"${label}" of "${by}" missing`);
+  };
+  // a button of the sheet's own row: the one nearest to its Cancel, whatever else in the screen says the same (a notice, a card behind)
+  const foot = async (label) => {
+    await until(label);
+    const mid = (id) => { const r = box(id); return r[1] + r[3] / 2; }, c = all(t('backup.cancel')).pop(), row = c ? all(label).filter((id) => Math.abs(mid(id) - mid(c)) < 6 && box(id)[0] > box(c)[0]) : [];
+    if (row.length) await press(row.pop()); else log(`"${label}" beside Cancel missing (${JSON.stringify([c && box(c), all(label).map(box)])})`);
   };
   const type = async (label, n) => { if (await click(label, -1, 200)) { P.type(n); await sleep(150); } };
   let n = 0;
@@ -27,13 +35,20 @@
     const id = await sdk.media.screenshot('screenshots'), r = id ? await sdk.media.saveImage(id, `${lord.fs.home()}/shot-${++n}.png`, { format: 'png' }) : null;
     log(`shot ${n} ${what} ${r && r.ok !== false ? 'saved' : 'missing'}`);
   };
-  const last = () => b.asked[b.asked.length - 1];
+  const last = () => b.asked.filter((a) => a.q).pop();
   const typeBack = async () => {                              // the group of the recovery key that is asked for
     const groups = b.RECOVERY.split('-'), n_ = groups.findIndex((g, i) => shown(t('safes.recovery.type', { n: i + 1 })));
     if (n_ < 0) { log('the group to type back missing'); return; }
     await click('XXXXX', -1, 200);
     for (const c of groups[n_]) { globalThis.__lordKey(30, 1, c, c, c.toLowerCase(), 0); globalThis.__lordKey(30, 0, c, '', c.toLowerCase(), 0); await sleep(25); }
     await sleep(200);
+  };
+  // every group of the key, its number and the field to type one are inside the sheet, over its buttons, and none is drawn over another
+  const whole = (what) => {
+    const w = (sdk.windows.get() || []).filter((v) => String(v.app || v.id).startsWith('backup')).pop(), foot = Math.min(...all(x('rec.done')).map((id) => box(id)[1]));
+    const own = [...b.RECOVERY.split('-'), 'XXXXX'].map((g) => all(g).map(box).pop());
+    const cut = own.filter((r) => !r || r[1] + r[3] > foot + 1 || (w && (r[0] < w.x || r[0] + r[2] > w.x + w.w || r[1] < w.y)));
+    step(`${what} is seen whole`, own.length === 9 && !cut.length && foot < Infinity, JSON.stringify({ foot, own, w: w && [w.x, w.y, w.w, w.h] }));
   };
   const tab = (k) => click(t(`backup.tab${k}`), 0), pass = t('backup.pass.ask'), fresh = t('backup.pass.new'), again = t('backup.pass.again'), pin = t('safes.cfg.pin.field');
   const flows = {
@@ -42,33 +57,69 @@
       b.key(null); b.load('one'); b.set('3f0a91c2', { encrypted: true, locked: false }); await sleep(400);
       await click(t('backup.change'), -1); await click(x('card.better')); await sleep(700);
       await shot('what the new encryption costs');
-      await click(x('move.next')); await shot('how they open: a password');
+      await foot(x('move.next')); await shot('how they open: a password');
       await click(x('mode.both')); await shot('both together: no key yet');
       b.key({ pin: false }); await sleep(300); await shot('both together: a key without a PIN');
       b.key({ pin: true }); await sleep(300); await type(fresh, 16); await type(again, 16); await type(pin, 6); await shot('both together: everything is there');
-      await click(x('ok.make'));
+      await foot(x('ok.make'));
       step('asked to make it with both', last()?.q.what === 'make' && last().q.mode === 'both' && last().fields.join() === 'password,pin,repeat', JSON.stringify(last()));
       b.op({ st: 'insert' }); await shot('it waits for the key');
       b.op({ st: 'touch', left: 1 }); await shot('a touch, and one more after it');
       b.op({ st: 'work' }); await shot('one moment');
       b.op({ st: 'recovery', recovery: b.RECOVERY }); await shot('the recovery key');
       const before = b.asked.length;
-      await click(x('rec.done')); step('it cannot be skipped', shown(x('rec.title')) && b.api.keysOp().st === 'recovery');
+      whole('the recovery key'); await click(x('rec.done')); step('it cannot be skipped', shown(x('rec.title')) && b.api.keysOp().st === 'recovery');
       await typeBack(); await shot('the recovery key, typed back');
       await click(x('rec.done')); await sleep(300);
       const d = b.cfg.jobs[0].dests;
       step('a second destination in the same place, and the one before by hand', b.asked.length === before && d.length === 2 && d[0].keys === b.ID && d[0].encrypt && d[1].interval === 'manual' && !d[1].keys && d[0].path === d[1].path, JSON.stringify(d));
       b.answer(); b.set(d[0].id, { encrypted: true, keys: b.ID }); await sleep(300); await shot('the job with both');
     },
+    // it doesn't fit beside the old ones: said before anything is asked, and what can be done instead
+    async noroom() {
+      b.key(null); b.load('one'); b.set('3f0a91c2', { encrypted: true, locked: false, free: 9e10, total: 1e12 }); b.patch({ keySets: [] }); await sleep(400);
+      await click(t('backup.change'), -1); await click(x('card.better')); await sleep(700);
+      await shot('it does not fit beside the old ones'); const k = b.asked.length; await foot(x('move.next')); step('without room it does not go on', !shown(x('mode.title')) && b.asked.length === k);
+      await click(x('move.other')); await shot('another disk, encrypted'); await click(t('backup.cancel'));
+    },
+    // a new LordOS, after this computer was lost: the disk is plugged in, and nothing else is there
+    async rescue() {
+      const day = 86400, now = Math.round(Date.now() / 1000), found = (k) => [{ path: '/media/ana/Backup', folder: 'notebook-ana~9b1d22f7.v2', name: '', count: 48, last: now - 3 * day, encrypted: true, keys: b.WAYS(k) }];
+      for (const how of ['recovery', 'both']) {
+        b.key(how === 'both' ? { pin: true } : null); b.load('new'); b.patch({ keySets: [], look: null }); b.disk = null; await sleep(400);
+        if (how === 'recovery') await shot('a new LordOS: no backups yet');
+        await click(x('rescue.button')); if (how === 'recovery') await shot('looking at the disks');
+        b.disk = found('both'); b.patch({ look: { busy: false, list: b.disk } }); await sleep(300); if (how === 'recovery') await shot('the disk has backups of the lost computer');
+        await foot(x('rescue.ok'));
+        if (how === 'recovery') { await shot('they open with both'); await click(x('useRecovery')); await type(x('recovery'), 47); await shot('the recovery key alone'); } else { await type(pass, 12); await type(pin, 6); await shot('the password and the key'); }
+        await foot(x('ok.open')); const q = last();
+        step(`${how}: asked to open what is on the disk`, q?.q.what === 'open' && q.q.proof === how && q.q.path === '/media/ana/Backup' && q.q.folder === 'notebook-ana~9b1d22f7.v2' && !q.q.job, JSON.stringify(q));
+        if (how === 'both') { b.op({ st: 'touch', left: 0 }); await shot('one touch'); }
+        b.patch({ keySets: [{ ...b.WAYS('both'), mine: false, open: 600, made: 0, computers: [{ name: 'notebook-ana', added: 0, this: false }] }] }); b.op({ st: 'done', set: b.ID }); await sleep(400);
+        const j = b.cfg.jobs[b.cfg.jobs.length - 1], d = j.dests[0];
+        step(`${how}: a job that only restores`, j.name === 'notebook-ana' && d?.interval === 'manual' && d.keys === b.ID && d.folder === 'notebook-ana~9b1d22f7.v2', JSON.stringify(j));
+        b.answer(); b.set(d.id, { encrypted: true, keys: b.ID, count: 48, lastOk: now - 3 * day, oldest: now - 90 * day }); await sleep(600);
+        if (how === 'recovery') {
+          await shot('open: everything that was on the lost computer'); await click(t('backup.restoreAll')); await shot('restore everything?'); await click(t('backup.restoreAll'), -1);
+          const r = b.calls.filter((c) => c[0] === 'restore').pop(); step('everything is asked for', r && r[2] === '' && r[3].job === j.id && r[3].dest === d.id, JSON.stringify(r));
+          b.patch({ restore: { job: j.id, dest: d.id, id: r[1], count: 1, index: 1, current: '', files: 121840, keptBoth: 0, replaced: 0, errors: 0, links: 0, emptyKey: 0, failed: [], done: true, ok: true } }); await sleep(300); await shot('everything is back');
+        } else {
+          await click(x('rescue.join')); await shot('to go on copying there'); await type(pass, 12); await type(pin, 6); await foot(x('ok.join'));
+          step('asked to join', last()?.q.what === 'join' && last().q.job === j.id && last().q.proof === 'both', JSON.stringify(last()));
+          b.patch({ keySets: b.st.keySets.map((s) => ({ ...s, mine: true })) }); b.op({ st: 'done', set: b.ID }); await sleep(300); step('and from now on, each day', b.cfg.jobs[b.cfg.jobs.length - 1].dests[0].interval === 'daily');
+        }
+        b.patch({ restore: null }); await tab('Jobs');
+      }
+    },
     async open() {
       b.key({ pin: true }); b.keyed('both'); await sleep(400); await shot('a destination that is encrypted');
       await tab('Restore'); await shot('restore: closed');
       await click(x('do.openIt')); await shot('to open them: the password and the key');
-      await type(pass, 12); await type(pin, 6); await click(x('ok.open'), -1);
+      await type(pass, 12); await type(pin, 6); await foot(x('ok.open'));
       step('asked to open it', last()?.q.what === 'open' && last().q.proof === 'both' && last().fields.join() === 'proofPassword,proofPin', JSON.stringify(last()));
       b.op({ st: 'error', code: 'wrong' }); await shot('that is not it');
       await click(x('useRecovery')); await type(x('recovery'), 47); await shot('with the recovery key');
-      await click(x('ok.open'), -1); step('with the recovery key alone', last()?.q.proof === 'recovery' && last().fields.join() === 'proofRecovery', JSON.stringify(last()));
+      await foot(x('ok.open')); step('with the recovery key alone', last()?.q.proof === 'recovery' && last().fields.join() === 'proofRecovery', JSON.stringify(last()));
       b.patch({ keySets: b.st.keySets.map((s) => ({ ...s, open: 594 })) }); b.op({ st: 'done', set: b.ID }); await sleep(300); await shot('restore: open');
       await tab('Jobs');
     },
@@ -81,7 +132,7 @@
       await click(x('addKey')); await shot('one more key'); await click(t('backup.cancel'));
       await click(x('remove')); await shot('a key less'); await click(t('backup.cancel'));
       await click(x('replace')); await click(t('safes.cfg.recovery.seen')); await type(pass, 12); await type(pin, 6); await shot('another recovery key');
-      await click(x('ok.recovery'), -1); b.op({ st: 'recovery', recovery: b.RECOVERY }); await shot('another recovery key: what it does not undo'); await click(t('backup.cancel'));
+      await foot(x('ok.recovery')); b.op({ st: 'recovery', recovery: b.RECOVERY }); await shot('another recovery key: what it does not undo'); whole('another recovery key'); await click(t('backup.cancel'));
       step('given up: nothing changed', b.api.keysOp().code === 'cancelled');
       await beside(x('mode.both'), t('backup.change'), x('opensWith')); await click(x('mode.password')); await type(pass, 12); await shot('from both to a password'); await click(t('backup.cancel')); await click(t('backup.protect.done'));
     },
@@ -89,13 +140,13 @@
       b.key({ pin: true }); b.keyed('password', {}, { later: { mode: 'both', ways: [{ kind: 'both', pin: true }, { kind: 'recovery' }] } }); await sleep(400); await shot('a later set that this computer does not know');
       await click(x('do.openIt'), 0); await shot('to open that one'); await click(t('backup.cancel'));
       b.key({ pin: true, tries: 0 }); b.keyed('bare'); await sleep(300); await tab('Restore'); await click(x('do.openIt')); await shot('a key whose PIN is locked, and that opens with a touch');
-      await click(x('ok.open'), -1); step('a locked PIN stops nobody who opens with a touch', last()?.q.proof === 'key' && last().fields.length === 0 && b.api.keysOp().st === 'work', JSON.stringify(last()));
+      await foot(x('ok.open')); step('a locked PIN stops nobody who opens with a touch', last()?.q.proof === 'key' && last().fields.length === 0 && b.api.keysOp().st === 'work', JSON.stringify(last()));
       await click(t('backup.cancel')); await tab('Jobs');
     },
     async dest() {
       b.key(null); b.load('one'); b.patch({ keySets: [] }); await sleep(400);
       await click(t('backup.dests.add')); await click('Travel'); await click(t('backup.sheet.crypt')); await shot('a new destination, encrypted: the first');
-      await click(x('ok.make'), -1); await click(x('mode.key')); await shot('a security key alone'); await click(t('backup.cancel')); await click(t('backup.cancel'));
+      await foot(x('ok.make')); await click(x('mode.key')); await shot('a security key alone'); await click(t('backup.cancel')); await click(t('backup.cancel'));
       b.keyed('both'); await sleep(300); await click(t('backup.dests.add')); await click('Travel'); await click(t('backup.sheet.crypt')); await shot('a new destination, encrypted: as the others');
       await click(t('backup.sheet.add')); const d = b.cfg.jobs[0].dests; step('it opens as the others', d.length === 2 && d[1].keys === b.ID && d[1].encrypt, JSON.stringify(d));
     },
@@ -107,7 +158,8 @@
     const w = (sdk.windows.get() || []).filter((v) => v.app === 'backup' || String(v.id).startsWith('backup')).pop();
     if (w) { sdk.wm.resize(w.id, W, H); sdk.wm.center(w.id); sdk.wm.focus(w.id); }
     await sleep(800);
-    for (const [k, fn] of Object.entries(flows)) try { await fn(); } catch (e) { log(`${k} ended: ${e.message} missing`); }
+    const only = JSON.parse(String(lord.fs.read(`${lord.fs.home()}/scene.json`, 'text'))).only;
+    for (const [k, fn] of Object.entries(flows).filter(([k]) => !only || only.split(',').includes(k))) try { await fn(); } catch (e) { log(`${k} ended: ${e.message} missing`); }
     log('done');
   })();
 })();

@@ -97,7 +97,7 @@ function DestCard({ job, c, st, vols, home, onSheet, act }) {
         </Field>
       ) : null}
       {d ? <Field name={tr('backup.card.last')}>{d.lastOk ? cap(when(d.lastOk)) + (last?.ok && last.when === d.lastOk ? ` · ${tr('backup.card.new', { size: formatBytes(last.bytes) })}` : '') : tr('backup.card.noneYet')}</Field> : null}
-      {d?.next > nowSec() && !going && !st.off ? <Field name={tr('backup.card.next')}>{cap(when(d.next))}</Field> : null}
+      {d?.next > nowSec() && c.interval !== 'manual' && !going && !st.off ? <Field name={tr('backup.card.next')}>{cap(when(d.next))}</Field> : null}
       {d?.count > 0 ? <Field name={tr('backup.card.versions')}>{d.oldest ? tr('backup.card.since', { count: formatNumber(d.count, 0), when: formatDate(new Date(d.oldest * 1000), 'short') }) : formatNumber(d.count, 0)}</Field> : null}
       <Field name={tr('backup.card.encrypted')}>{keyed ? tr('backup.keys.card.yes', { how: set ? modeLine(set.mode) : '' }) : enc && !plain ? tr(needsSetup(c, d) ? 'backup.card.encSetup' : 'backup.card.encYes') : d?.checking ? tr('backup.checking') : tr('backup.card.encNo')}</Field>
       {notes.map((n, i) => <Note key={i} tone={n.tone} title={n.title} action={n.action}>{n.text}</Note>)}
@@ -159,7 +159,7 @@ function JobPage({ job, cfg, st, vols, home, cols, onSheet, onAsk, onError }) {
       <View style={{ gap: 7 }}>
         <Caption>{tr('backup.dests.title')}</Caption>
         {job.dests.length ? <Columns cols={cols}>{job.dests.map((c) => <DestCard key={c.id} job={job} c={c} st={st} vols={vols} home={home} onSheet={onSheet} act={act} />)}</Columns>
-          : <Note tone="warn" title={tr('backup.risk.noneTitle')}>{tr('backup.risk.none')}</Note>}
+          : <Note tone="warn" title={tr('backup.risk.noneTitle')} action={backup.keys.available() ? <LinkButton label={tr('backup.keys.rescue.button')} onClick={() => onSheet({ kind: 'rescue' })} /> : null}>{tr('backup.risk.none')}</Note>}
         {risk === 'one' || risk === 'same' ? <Note tone="warn">{tr(`backup.risk.${risk}`)}</Note> : null}
         <Row style={{ gap: 12, paddingTop: 4 }}>
           <Button final={false} primary={!job.dests.length} label={tr('backup.dests.add')} disabled={full} onClick={() => onSheet({ kind: 'dest', job: job.id })} />
@@ -180,6 +180,7 @@ export function Jobs({ st, cfg, vols, home, width, job, onChoose, onSheet, onAsk
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
       {icon}<Label size={16} weight={600}>{tr('backup.noJobs.title')}</Label><Label dim style={{ textAlign: 'center' }}>{tr('backup.noJobs.body')}</Label>
       <Button primary final={false} label={tr('backup.newJob')} onClick={add} />
+      {backup.keys.available() ? <LinkButton label={tr('backup.keys.rescue.button')} onClick={() => onSheet({ kind: 'rescue' })} /> : null}
     </View>
   );
   const page = (

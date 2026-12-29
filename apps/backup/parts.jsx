@@ -285,17 +285,20 @@ export function useVolumes(isCloud) {
 
 // ---- the sheets ----
 // title, sub: at the top; children scroll; problem: what is wrong, always in sight over the buttons; foot: the buttons, left: what goes at the other end. width: what it wants.
-export function Sheet({ title, sub, subWraps, width = 860, area, onCancel, covered, problem, left, foot, children }) {
+// pinned: what has to be seen whole at any size, over what scrolls (the recovery key: with half of it hidden, half of it would be written down)
+export function Sheet({ title, sub, subWraps, pinned, width = 860, area, onCancel, covered, problem, left, foot, children }) {
   const th = useTheme();
   const focused = useAppFocused();
-  const body = useRef(null), panel = useRef(null), esc = useRef(null);
+  const body = useRef(null), pin = useRef(null), panel = useRef(null), esc = useRef(null);
   const [h, setH] = useState(420);
   esc.current = focused && !covered ? onCancel : null;
   useEffect(() => addListener('keydown', (e) => { if (e.key === 'Escape' && esc.current && !hasTextFocus()) { e.preventDefault?.(); esc.current(); } }), []);
   // as high as what it holds, while it fits
   useEffect(() => {
-    const id = setTimeout(() => { if (!body.current) return; const n = Math.ceil(lord.getLayout(body.current.id)[3]); if (n > 0 && Math.abs(n - h) > 1) setH(n); }, 16);
-    return () => clearTimeout(id);
+    // (more than once: the first look can come before what is new was laid out, and nothing else would make it look again)
+    const look = () => { if (!body.current) return; const n = Math.ceil(lord.getLayout(body.current.id)[3]) + (pin.current ? Math.ceil(lord.getLayout(pin.current.id)[3]) : 0); if (n > 0 && Math.abs(n - h) > 1) setH(n); };
+    const ids = [16, 60, 200, 600, 1500].map((ms) => setTimeout(look, ms));
+    return () => ids.forEach(clearTimeout);
   });
   const chrome = 62 + (sub ? 20 * (subWraps ? Math.max(1, Math.ceil(sub.length / ((Math.min(width, area.w) - 48) / 6.6))) : 1) : 0) + 64 + (problem ? 24 + 18 * Math.max(String(problem).split('\n').length, Math.ceil(String(problem).length / Math.max(30, Math.min(width, area.w) / 8))) : 0);
   const small = area.w < 560;
@@ -306,6 +309,7 @@ export function Sheet({ title, sub, subWraps, width = 860, area, onCancel, cover
           <Label size={18} weight={600} one>{title}</Label>
           {sub ? <Label dim size={13} one={!subWraps}>{sub}</Label> : null}
         </View>
+        {pinned ? <View ref={pin} style={{ flexShrink: 0, paddingHorizontal: 24, paddingTop: 4, paddingBottom: 12, gap: 10 }}>{pinned}</View> : null}
         <ScrollView style={{ flex: 1, minHeight: 0 }}>
           <View ref={body} style={{ paddingHorizontal: 24, paddingTop: 4, paddingBottom: 14, gap: 16 }}>{children}</View>
         </ScrollView>
