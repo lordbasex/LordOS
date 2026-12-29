@@ -702,7 +702,9 @@ agent; the default changed and back), `tests/passwords_vaults_scene` (31 to 35),
 
 **Its tests.** `build/vcloud-test` (every row of 8.1's table and the record, spoiled too), `build/vcloud-e2e` (the thread, a real vault's
 file and a pretend rclone: no network, signed out, full, cut in half, removed, another vault, an earlier version, changed between looking and sending, links put in the
-way; with `--rclone` and the path of a real one, the same over accounts that are folders of this computer), `vkdbx-test cloud`, `cloud-ways` and `cloud-fail` (what is joined, whose
+way; with `--rclone` and the path of a real one, the same over accounts that are folders of this computer), `build/vcloud-two-e2e` (two computers, each
+with its home and the real `lord-vault`, and `keepassxc-cli` as the phone, over one file at once: items added, changed and deleted, vaults locked, processes killed, uploads cut
+in half; at the end the three files are the same, with everything that was saved, and nobody sends any more), `vkdbx-test cloud`, `cloud-ways` and `cloud-fail` (what is joined, whose
 keys stay, and a failure or a disk that goes at every step), `build/broker-restrict-test`, `build/fsops-test`, `tests/passwords_cloud_scene`.
 
 **Not tried:** a real account of any provider. Their limits, the names they give to conflict copies and which hash each one tells weren't checked against a real one.
