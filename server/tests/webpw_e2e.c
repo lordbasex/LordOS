@@ -180,7 +180,7 @@ static const char *own(const char *f, ...) {
     as_always(slow);
     /* lord-server hears of it by another channel, a moment before or after the answer: it is waited for, or the next question is of before */
     const int un = strstr(b, "\"op\":\"unlock\"") != NULL, lk = strstr(b, "\"op\":\"lock\"") != NULL;
-    if ((un || lk) && strstr(L, "\"ok\":true")) (void)UNTIL(!vc_vault_open(at_vault) == lk);
+    if ((un || lk) && strstr(L, "\"ok\":true")) (void)UNTIL((!vc_vault_open(at_vault)) == lk);
     return L;
 }
 static int fine(const char *r) { return strstr(r, "\"ok\":true") != NULL; }
