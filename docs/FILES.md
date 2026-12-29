@@ -830,10 +830,11 @@ F3 or View → Split View shows two panes side by side in one window (`apps/file
   `~/.config` leads to, down to two folders below it, counts as `~/.config`. The name counts in upper and lower case. What can't be told is
   refused (`fs.protected`): a folder with more than five million names, one that takes more than two minutes to look at (three seconds on the
   interface's thread, which Files doesn't use for this), one that can't be read, a link to a network folder,
-  or one that leads out of the home to a folder where another account can write (`/tmp`, a FAT disk mounted for everybody). To a file, a
-  socket or nothing there it goes, as Chromium and Electron programs keep in their folder while they are open and after a crash
-  (`SingletonSocket`): a folder made there later is out of where `lord.fs` writes. To the system's folders, or to a folder of the person's on
-  another disk, it goes too. An ordinary folder, links included, goes as always. Limits: a
+  or one that leads out of the home to where another account can write (`/tmp`, a FAT disk mounted for everybody) or to nothing yet in a
+  folder of the person's: the browser would follow it later. One such link goes, the one that Chromium and Electron programs keep in their
+  folder while they are open and after a crash: it is called `SingletonSocket`, exactly, what it leads to is called so too, and that is a
+  socket or isn't there. The name it has once it is there counts, so renaming it is looked at again. To the system's folders, or to a folder of
+  the person's on another disk, a link goes. An ordinary folder, links included, goes as always. Limits: a
   program outside LordOS isn't stopped by this, and a folder shared with a Linux app or a machine is that app's to write in.
   Tests: `build/fsops-test` (`test_browser_parent`), `tests/doc_evil.sh`.
 - There is no general `remove`.

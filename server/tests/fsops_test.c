@@ -1348,7 +1348,7 @@ static void test_browser_parent(void) {
     CHECK(trash_back("Down/good", ".config/nuevo", err, sizeof err) == 0 && exists(".config/nuevo/one/f"));
     path(a, ".config/nuevo"); path(b, "Down/good"); CHECK(!fsops_rename(a, b, err, sizeof err));
     /* across disks */
-    char shm[128], c[256];
+    char shm[128], c[700];
     struct stat s1, s2;
     snprintf(shm, sizeof shm, "/dev/shm/fsops-browser-%d", (int)getpid());
     if (!mkdir(shm, 0700) && !lstat(shm, &s1) && !lstat(H, &s2) && s1.st_dev != s2.st_dev) {
@@ -1396,13 +1396,13 @@ static void test_browser_parent(void) {
     CHECK(!symlink("/usr/share", a)); WAYS("Down/link", ".config/nuevo", 1, NULL); unlink(a);
     CHECK(!symlink("/usr/share/lordos-nothing-here", a)); WAYS("Down/link", ".config/nuevo", 1, NULL); unlink(a);
     snprintf(b, sizeof b, "/tmp/fsops-out-%d", (int)getpid());
-    CHECK(!symlink(b, a)); WAYS("Down/link", ".config/nuevo", 1, NULL);                  /* nothing there: a program's socket that is gone */
-    CHECK(!mkdir(b, 0700)); WAYS("Down/link", ".config/nuevo", 0, NO); rmdir(b);         /* a folder where anybody can write */
-    /* one that is made there once the link is in: nothing is written through it, and the link isn't let in again */
-    path(c, ".config/nuevo"); CHECK(!fsops_rename(a, c, err, sizeof err) && !mkdir(b, 0700));
-    static const char *const through[] = { ".config/nuevo/NativeMessagingHosts", ".config/nuevo/Maker", ".config/nuevo/x.json" };
-    for (int i = 0; i < 3; i++) { char in[PATH_MAX * 2]; path(a, through[i]); CHECK(fsops_resolve_target(a, in, sizeof in, NULL, 0, NULL) < 0); }
-    WAYS(".config/nuevo", ".config/otro", 0, NO); rmdir(b); unlink(c);
+    CHECK(!symlink(b, a)); WAYS("Down/link", ".config/nuevo", 0, NO);                    /* nothing there, and anybody can make it */
+    CHECK(!mkdir(b, 0700)); WAYS("Down/link", ".config/nuevo", 0, NO); rmdir(b);
+    int plain = open(b, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600); CHECK(plain >= 0); WAYS("Down/link", ".config/nuevo", 0, NO); close(plain); unlink(b);
+    path(c, ".config/nuevo"); CHECK(!symlink(b, c) && fsops_link_browser(c)); unlink(c);
+    CHECK(trash_back("Down/link", ".config/nuevo", err, sizeof err) == -1 && !strcmp(err, NO) && !exists(".config/nuevo")); (void)!symlink(b, a);
+    mk("Down/Vendor"); path(c, "Down/Vendor/Brave-Browser"); CHECK(!symlink(b, c)); WAYS("Down/Vendor", ".config/Vendor", 0, NO);
+    CHECK(trash_back("Down/Vendor", ".config/Vendor", err, sizeof err) == -1 && !strcmp(err, NO) && !exists(".config/Vendor")); wipe("Down/Vendor");
     /* a Chromium or Electron program's own folder, open and after a crash: renamed, duplicated, moved, and back from the Trash */
     for (int running = 0; running < 2; running++) {
         struct sockaddr_un un = { .sun_family = AF_UNIX };
@@ -1415,8 +1415,19 @@ static void test_browser_parent(void) {
         path(a, "Down/Code"); path(c, ".config/Code"); CHECK(!fsops_rename(a, c, err, sizeof err));
         WAYS(".config/Code", ".config/Code (copy)", 1, NULL);
         CHECK(!rename(c, a) && trash_back("Down/Code", ".config/Code", err, sizeof err) == 0 && exists(".config/Code/Default/Cookies") && exists(".config/Code/SingletonSocket"));
+        /* that link by any other name, one that leads to it, and one of that name that leads to something else: looked at as any link */
+        WAYS(".config/Code/SingletonSocket", ".config/Code/Profile", 0, NO); WAYS(".config/Code/SingletonSocket", ".config/Code/Brave", 0, NO);
+        WAYS(".config/Code/SingletonSocket", ".config/chrome2", 0, NO); WAYS(".config/Code/SingletonSocket", ".config/Code/singletonsocket", 0, NO);
+        path(a, ".config/Code/SingletonSocket"); CHECK(!fsops_link_browser(a));
+        path(b, "Down/link"); unlink(b); CHECK(!symlink(a, b)); WAYS("Down/link", ".config/Other", 0, NO); unlink(b);
+        CHECK(!symlink("Code/SingletonSocket", b)); WAYS("Down/link", ".config/Other", 0, NO); unlink(b);
+        mk("Down/as"); path(b, "Down/as/SingletonSocket");
+        snprintf(c, sizeof c, "/tmp/fsops-out-%d", (int)getpid()); CHECK(!symlink(c, b)); mk(".config/Code2"); WAYS("Down/as/SingletonSocket", ".config/Code2/SingletonSocket", 0, NO); unlink(b); wipe(".config/Code2");
+        snprintf(c, sizeof c, "/tmp/fsops-out-%d/SingletonSocket", (int)getpid()); CHECK(!symlink(c, b)); WAYS("Down/as", ".config/Code2", 1, NULL);
+        { char up[64]; snprintf(up, sizeof up, "/tmp/fsops-out-%d", (int)getpid()); CHECK(!mkdir(up, 0700) && !mkdir(c, 0700)); WAYS("Down/as", ".config/Code2", 0, NO); rmdir(c); rmdir(up); }      /* it leads to a folder */
+        wipe("Down/as"); wipe(".config/Code2");
         wipe(".config/Code"); wipe("Down/Code");
-        if (s >= 0) { close(s); unlink(un.sun_path); rmdir(b); }
+        if (s >= 0) { close(s); unlink(un.sun_path); *strrchr(un.sun_path, '/') = 0; rmdir(un.sun_path); }
     }
     path(a, "Down/link"); unlink(a);
     const char *own = getenv("XDG_RUNTIME_DIR");
@@ -1425,7 +1436,7 @@ static void test_browser_parent(void) {
         CHECK(!symlink(b, a)); WAYS("Down/link", ".config/nuevo", 1, NULL);
         CHECK(!mkdir(c, 0700)); WAYS("Down/link", ".config/nuevo", 0, BR); rmdir(c);
         CHECK(!chmod(b, 0777)); WAYS("Down/link", ".config/nuevo", 0, NO);
-        rmdir(b); WAYS("Down/link", ".config/nuevo", 1, NULL); unlink(a);
+        rmdir(b); WAYS("Down/link", ".config/nuevo", 0, NO); unlink(a);
     } else printf("fsops-test: a link to the person's own folder out of the home skipped: needs XDG_RUNTIME_DIR and not root\n");
     /* ~/.config itself a link elsewhere: it is where it really is */
     path(a, ".config"); path(b, "dots"); CHECK(!rename(a, b) && !symlink(b, a));

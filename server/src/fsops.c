@@ -777,18 +777,19 @@ static int holds_hosts(int at, const char *name, int deep, int whole, Look *k) {
 }
 static int filling(const char *real);
 /* who can write at to (no link on its way) or make it, by who has each folder down to it: the system alone, the person too, or somebody
- * else */
+ * else. missing: it isn't there */
 enum { BY_SYSTEM, BY_PERSON, BY_OTHERS };
-static int writers(const char *to) {
+static int writers(const char *to, int *missing) {
     char p[PATH_MAX];
     int r = BY_SYSTEM;
+    *missing = 0;
     pathf(p, sizeof p, "%s", to);
     for (char *s = p;; s++) {
         s += strcspn(s, "/");
         const char c = *s;
         *s = 0;
         struct stat st;
-        if (lstat(p[0] ? p : "/", &st)) return errno == ENOENT ? r : BY_OTHERS;
+        if (lstat(p[0] ? p : "/", &st)) { *missing = errno == ENOENT; return *missing ? r : BY_OTHERS; }
         *s = c;
         if (st.st_uid && st.st_uid != geteuid()) return BY_OTHERS;
         /* (the person's own group, Debian's one for each account, is the person) */
@@ -796,6 +797,16 @@ static int writers(const char *to) {
         if (st.st_uid || ((st.st_mode & S_IWGRP) && st.st_gid)) r = BY_PERSON;
         if (!c || !s[1]) return r;
     }
+}
+/* the one link out of the home that programs keep in their folder: Chromium's and Electron's, to their socket in a folder of theirs in /tmp,
+ * which may be gone by now. By that name alone, on both ends: no browser takes a SingletonSocket for its folder or for what it starts.
+ * (Their SingletonLock and SingletonCookie lead to a word, so to nothing in the same folder.) */
+static int socket_link(const char *name, const char *to) {
+    static const char own[] = "SingletonSocket";
+    struct stat st;
+    const char *b = strrchr(to, '/');
+    if (strcmp(name, own) || !b || strcmp(b + 1, own)) return 0;
+    return lstat(to, &st) ? errno == ENOENT : S_ISSOCK(st.st_mode);
 }
 /* the link dir/name, level folders below ~/.config: does it lead to a browser's folder that has one? One that is made there later is
  * refused by fsops_protected, which follows the same links */
@@ -806,12 +817,11 @@ static int link_holds(const char *dir, const char *name, int level, Look *k) {
     if (server_path(to)) return HOLDS_MAYBE;
     if (!fsops_allowed(to)) {
         /* out of where lord.fs writes: the system's is as the system left it; the person's (another disk) is looked at as one in the home,
-         * and where somebody else writes, what is in a folder now says nothing. A folder: programs keep links to their sockets in /tmp there
-         * (Chromium's SingletonSocket), also after they end. What is made later isn't lord.fs's, which writes nothing in those places */
-        const int by = writers(to);
+         * but what isn't there yet would be made unseen; and where somebody else writes, what is there now says nothing */
+        int missing, by = writers(to, &missing);
         if (by == BY_SYSTEM) return HOLDS_NO;
-        if (lstat(to, &st)) return errno == ENOENT || errno == ENOTDIR ? HOLDS_NO : HOLDS_MAYBE;
-        if (by == BY_OTHERS && S_ISDIR(st.st_mode)) return HOLDS_MAYBE;
+        if ((by == BY_OTHERS || missing) && socket_link(name, to)) return HOLDS_NO;
+        if (by == BY_OTHERS || missing) return HOLDS_MAYBE;
     }
     if (lstat(to, &st) || !S_ISDIR(st.st_mode)) return HOLDS_NO;        /* a file, or nothing yet, and fsops_protected follows this link */
     if (filling(to)) return HOLDS_MAYBE;

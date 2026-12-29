@@ -79,9 +79,12 @@ fi
 # extracted where a browser looks for what it starts: without the folders that say it, and the rest as always
 mkdir -p "$T/br/src/Brow/NativeMessagingHosts" "$T/br/src/Low/nativemessaginghosts" "$T/br/src/Brow/Default" "$T/br/in" "$T/br/out"
 echo j > "$T/br/src/Brow/NativeMessagingHosts/h.json"; echo j > "$T/br/src/Low/nativemessaginghosts/h.json"; echo d > "$T/br/src/Brow/Default/f"
+ln -s "/tmp/lord-doc-nothing-$$" "$T/br/src/Brow/Beta"; ln -s "/tmp/lord-doc-nothing-$$/SingletonSocket" "$T/br/src/Brow/SingletonSocket"
 tar -C "$T/br/src" -cf "$T/br/a.tar" .
 build/doc-test build/lord-doc extract "$T/br/a.tar" "$T/br/in" nohosts > "$T/br/in.out" 2>&1
 check "a browser's folder: not what it starts" '[ -z "$(find "$T/br/in" -iname nativemessaginghosts)" ] && [ -f "$T/br/in/Brow/Default/f" ] && grep -q "\"why\":\"protected\"" "$T/br/in.out"'
+check "a browser's folder: no link out of it, also to nothing yet" '[ -z "$(find "$T/br/in" -type l)" ] && [ "$(grep -o unsafe-link "$T/br/in.out" | wc -l)" = 2 ]'
+rm "$T/br/src/Brow/Beta" "$T/br/src/Brow/SingletonSocket"; tar -C "$T/br/src" -cf "$T/br/a.tar" .
 build/doc-test build/lord-doc extract "$T/br/a.tar" "$T/br/out" > "$T/br/out.out" 2>&1
 check "anywhere else: all of it" '[ -f "$T/br/out/Brow/NativeMessagingHosts/h.json" ] && grep -q "\"skipped\":0" "$T/br/out.out"'
 # save a copy of a PDF with annotations (the helper is still alive when the file is checked)
