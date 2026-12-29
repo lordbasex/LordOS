@@ -1836,7 +1836,9 @@ hint does), and LordOS doesn't set the connector's HDMI content type. Errors: a 
   host took, `/proc/stat`). lord-server's own work, and its waits for a disk, a lock or a helper, do count;
 - `canfail` (since 0.8.10.5): the same against `lord-server-test` with its main loop blocked for 50 ms at each target
   (the test hooks' `stall`), first asleep and then using the processor: each of those frames must be found late;
-  since 0.8.10.6 also `fifo` with 50 ms blocked every two frames, which must be found under 45 a second;
+  since 0.8.10.6 also `fifo` with 50 ms blocked every two frames, which must be found under 45 a second. On a
+  computer so busy that lord-server had no processor for a tenth of the time (or a fifth of the 50 ms), what isn't
+  found is said to be skipped, with the number; with less it is a failure;
 - every protocol error above; a surface destroyed with updates held (behind the barrier, and 10 s ahead): their
   feedback discarded, no error; a surface with no role using the barrier 30 times: no stall; both hints set, changed,
   destroyed and made again: no error;

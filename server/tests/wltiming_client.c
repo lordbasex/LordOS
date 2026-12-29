@@ -16,7 +16,8 @@
  *                sent, when this client had no CPU to send it in time), without the time the computer gave lord-server's
  *                main thread no CPU (below); a commit with no target behind one is not presented first. sleep, spin:
  *                lord-server-test's main loop is blocked for 50 ms at each target (testhooks.h "stall"), asleep or busy:
- *                the control that shows the check can fail; every commit must be found late
+ *                the control that shows the check can fail; every commit must be found late, but for one in whose wait
+ *                lord-server had no CPU for 10 ms or more: that is said, "skipped: this computer has no processor to spare"
  *   errors K     one protocol error, K: fifo-twice, timer-twice, tearing-twice, ctype-twice, timestamp-twice,
  *                bad-nsec, fifo-destroyed, timer-destroyed; must end with that error
  *   destroy      updates held (a barrier, a target 10 s ahead) when the surface is destroyed: their feedback is
@@ -510,7 +511,8 @@ static int run_timing(const char *stall) {
         while (waiting > 0 && now_ns() < drain) dispatch_until(now_ns() + 2000000ull);
     }
     cpu_done();                         /* a sample from after the last frame, however late: until then its wait isn't whole */
-    int late = 0;
+    int late = 0, unsure = 0;           /* unsure: the 50 ms weren't seen, and lord-server had no CPU for a fifth of them or more */
+    double most = 0;
     for (int i = 0; i < nrec; i++) {
         Fb *b = rec[i];
         uint64_t r = b->refresh ? b->refresh : 16666667u;
@@ -525,10 +527,11 @@ static int run_timing(const char *stall) {
         if (b->ns > due + none + 2 * r + 4000000ull) {
             late++;
             if (!stall) { printf("FAIL commit %d presented %.2f ms after its target\n", i, d); fails++; }
-        }
+        } else if (stall && none >= 10000000ull) { unsure++; if (none / 1e6 > most) most = none / 1e6; }
     }
     if (stall) printf("timing (lord-server blocked 50 ms at each target, %s): %d of %d commits found late\n", stall, late, nrec);
-    if (stall && late < nrec) { printf("FAIL a frame 50 ms late passed\n"); fails++; }
+    if (stall && unsure) printf("skipped: this computer has no processor to spare: lord-server had none for up to %.0f ms of a wait of 50, so %d of them can't be judged\n", most, unsure);
+    if (stall && late + unsure < nrec) { printf("FAIL a frame 50 ms late passed\n"); fails++; }
     wp_commit_timer_v1_destroy(timer);
     if (wl_display_get_error(dpy)) { printf("FAIL protocol error\n"); return 1; }
     return fails ? 1 : 0;

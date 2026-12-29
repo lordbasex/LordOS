@@ -877,7 +877,7 @@ EOF
     # installed (docs/WAYLAND.md, "Frame timing")
     sh tests/wltiming_headless.sh >"$T/out" 2>&1
     case $? in
-        0) ok "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing and a blocked loop found late, errors, vkcube)" ;;
+        0) ok "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing and a blocked loop found late, errors, vkcube)$(sed -n 's/^skipped: this computer has no/; a control skipped: this computer has no/p' "$T/out" | head -1)" ;;
         77) skip "wltiming" "build/lord-server and the default theme (make, npm run build)" ;;
         *) bad "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing, errors, vkcube)" ;;
     esac

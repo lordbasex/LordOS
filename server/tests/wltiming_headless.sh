@@ -8,7 +8,9 @@
 #   timing    targets 17–400 ms ahead: none presented before its target, none more than two refreshes after it, but for
 #             the time lord-server's main thread had no processor (the kernel's count: tests/wltiming_client.c)
 #   canfail   both with build/lord-server-test's main loop blocked for 50 ms, every two frames and at each target, asleep and
-#             then busy: fewer than 45 a second, and every one of those frames late, must be found; skipped without build/lord-server-test
+#             then busy: fewer than 45 a second, and every one of those frames late, must be found. Where lord-server had no
+#             processor for 200 ms of the 2 s, or 10 ms of the 50, what isn't found is "skipped: this computer has no
+#             processor to spare", with the number; skipped without build/lord-server-test
 #   errors    each protocol error the four protocols define
 #   destroy   a surface destroyed with updates held; nomap: a surface never on screen never stalls; hints: no error
 #   vkcube    if vkcube and Mesa's lavapipe are installed: vkcube in FIFO mode binds fifo and commit timing, runs at about
@@ -108,7 +110,10 @@ if want canfail; then
             out=$(client fifo 2 $k) || fail "fifo $k: the client"
             echo "$out"
             own=$(echo "$out" | sed -n 's/.* per second, \([0-9]*\)\.[0-9] without the .*/\1/p')
-            [ -n "$own" ] && [ "$own" -lt 45 ] || { fail "fifo $k: the check can't fail"; said; }
+            none=$(echo "$out" | sed -n 's/.* without the \([0-9]*\) ms of .*/\1/p')
+            if [ -n "$own" ] && [ "$own" -ge 45 ] && [ "${none:-0}" -ge 200 ]; then
+                echo "skipped: this computer has no processor to spare: lord-server had none for $none ms of 2 s, so $own a second can't be judged"
+            else [ -n "$own" ] && [ "$own" -lt 45 ]; fi || { fail "fifo $k: the check can't fail"; said; }
             client timing $k || { fail "timing $k: the check can't fail"; said; }
         done
     else echo "canfail: skipped: needs build/lord-server-test"; fi
