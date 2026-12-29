@@ -132,6 +132,8 @@ int    kdbxw_delete(KdbxDoc *d, XNode *n, int64_t now);
 const uint8_t *kdbxw_public(const KdbxDoc *d, const char *name, size_t *len);
 /* the same from a file's own bytes, before it is opened (nothing of it is authenticated yet) */
 const uint8_t *kdbxw_public_of(const uint8_t *file, size_t n, const char *name, size_t *len);
+/* how long its header is, with its end; 0: it has none that can be read */
+size_t kdbxw_header_len(const uint8_t *file, size_t n);
 int    kdbxw_public_set(KdbxDoc *d, const char *name, const uint8_t *v, size_t len);
 
 #endif

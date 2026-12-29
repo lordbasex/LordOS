@@ -2410,6 +2410,10 @@ else run "pim persist scenario (local calendars survive a late cache key)" pytho
 if python3 -c 'import argon2, cryptography' >/dev/null 2>&1; then
     if python3 tests/both_vectors.py --check tests/both_vectors.json >"$T/out" 2>&1; then ok "both-vectors (tests/both_vectors.py)"; else bad "both-vectors (tests/both_vectors.py)"; fi
 else skip "both-vectors" "python3-argon2 and python3-cryptography"; fi
+# the same two together in a .kdbx: a block made by a program that has no code of ours, from what kways.h says (build/kways-test reads it)
+if python3 -c 'import cryptography' >/dev/null 2>&1 && openssl kdf -keylen 32 -kdfopt pass:x -kdfopt salt:12345678 -kdfopt memcost:64 -kdfopt iter:1 -kdfopt lanes:1 ARGON2ID >/dev/null 2>&1; then
+    if python3 -I tests/kways_vectors.py --check tests/kways_vectors.h >"$T/out" 2>&1; then ok "kways-vectors (tests/kways_vectors.py)"; else bad "kways-vectors (tests/kways_vectors.py)"; fi
+else skip "kways-vectors" "python3-cryptography and openssl with Argon2"; fi
 
 # safes: LordOS's LUKS2 headers against Debian's cryptsetup, both ways (files only, no root), and the same library under
 # lord-vault's sandbox (build/luks2-test and build/luks2-fuzz run inside their own rules)

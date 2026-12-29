@@ -29,6 +29,14 @@ int fido_hmac_secret(int fd, const char *rp, const char *pin, const uint8_t *cre
     crypto_blake2b_keyed(out, 32, made, 32, salt, 32);
     return FIDO_OK;
 }
+static int keeps = FIDO_PIN_KEPT, kept_asked;             /* does it want the PIN by itself? (ctap2.h) */
+int fido_pin_kept(int fd, const char *rp, const uint8_t *cred, size_t cl, const uint8_t salt[32], const uint8_t with[32], int ms, FidoStatusCb cb, void *ud) {
+    (void)fd; (void)rp; (void)ms; (void)cb; (void)ud;
+    uint8_t h[32];
+    crypto_blake2b_keyed(h, 32, made, 32, salt, 32);
+    kept_asked += cl == sizeof made && !memcmp(cred, made, cl) && !memcmp(h, with, 32);      /* of the credential just made, and against its answer */
+    return keeps;
+}
 int fido_has_credential(int fd, const char *rp, const uint8_t *cred, size_t cl) {
     (void)fd;
     asked++;
@@ -48,11 +56,11 @@ void fido_cancel(int fd) { (void)fd; }
 const char *fido_strerror(int e) { return e == FIDO_ERR_NO_CREDENTIAL ? "no-credential" : e == FIDO_ERR_PIN_INVALID ? "pin-invalid" : "error"; }
 
 static int peer;
-static char last[8192];
+static char last[8192], events[2048];
 static void start(const char *json) { VMsg m = { .kind = VW_REQ, .id = 1, .json = (char *)json, .len = strlen(json) }; handle_request(&chans[0], &m, 0); }
 static const char *answer(void) {
-    last[0] = 0;
-    for (struct pollfd p = { peer, POLLIN, 0 }; poll(&p, 1, 0) > 0;) { VMsg r; if (vw_recv(peer, &r, &vw_malloc)) break; if (r.kind == VW_REP) snprintf(last, sizeof last, "%s", r.json); vw_msg_free(&r, &vw_malloc); }
+    last[0] = events[0] = 0;
+    for (struct pollfd p = { peer, POLLIN, 0 }; poll(&p, 1, 0) > 0;) { VMsg r; if (vw_recv(peer, &r, &vw_malloc)) break; if (r.kind == VW_REP) snprintf(last, sizeof last, "%s", r.json); if (r.kind == VW_EVT) snprintf(events + strlen(events), sizeof events - strlen(events), "%s;", r.json); vw_msg_free(&r, &vw_malloc); }
     return last;
 }
 static const char *ask(const char *json) { start(json); return answer(); }
@@ -129,10 +137,11 @@ int main(void) {
     int s[2];
     if (!mkdtemp(d) || socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, s) || pipe2(fpipe, O_CLOEXEC)) return 1;
     vault_no_place = 1; vault_dirfd = open(d, O_RDONLY | O_DIRECTORY);
+    elsewhere = 0;                                       /* the person is at this computer (op "here") */
     chans[0].fd = s[0]; chans[0].role = ROLE_APP; chans[0].serial = next_serial++; nchans = 1; peer = s[1]; fido_fd = 0;
     /* a vault with only a key */
     start("{\"op\":\"create\",\"method\":\"fido\"}");
-    ok(good(touch()), "a vault made with a security key");
+    ok(good(touch()) && !kept_asked && !strstr(events, "key-pin-kept"), "a vault made with a security key: with no PIN, nothing to ask of it");
     ok(good(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"one\",\"f\":[]}}")), "an item");
     vault_lock(&vaults[V_MAIN]);
     start("{\"op\":\"unlock\",\"method\":\"fido\"}");
@@ -144,6 +153,7 @@ int main(void) {
     key_pin = "4821";
     start("{\"op\":\"create\",\"method\":\"fido\",\"pin\":\"4821\"}");
     ok(good(touch()), "a vault made with a key and its PIN");
+    ok(kept_asked == 1 && strstr(events, "{\"ev\":\"key-pin-kept\",\"kept\":\"yes\"}"), "and it is asked whether it wants its PIN by itself");
     vault_lock(&vaults[V_MAIN]);
     uint8_t mine[32];
     memcpy(mine, made, 32);
@@ -165,6 +175,22 @@ int main(void) {
     vault_lock(&vaults[V_MAIN]);
     unlinkat(vault_dirfd, "contrasenas.lvault", 0);
     unlinkat(vault_dirfd, "contrasenas.lvault.bak", 0);
+    /* one that answers the same without its PIN, and one that can't be asked: said, and never a reason to stop */
+    key_pin = "4821";
+    for (int i = 0; i < 3; i++) {
+        static const struct { int k; const char *say; } is[] = { { FIDO_PIN_NOT_KEPT, "\"kept\":\"no\"" }, { FIDO_ERR_TIMEOUT, "\"kept\":\"unknown\"" }, { FIDO_PIN_KEPT, "\"kept\":\"yes\"" } };
+        keeps = is[i].k;
+        start("{\"op\":\"create\",\"method\":\"fido\",\"pin\":\"4821\"}");
+        ok(good(touch()) && strstr(events, is[i].say), "the vault is made, and what its key does is said");
+        vault_lock(&vaults[V_MAIN]);
+        kept_asked = 0;
+        start("{\"op\":\"unlock\",\"method\":\"fido\",\"pin\":\"4821\"}");
+        ok(good(touch()) && !kept_asked && !strstr(events, "key-pin-kept"), "and it isn't asked again when it opens");
+        vault_lock(&vaults[V_MAIN]);
+        unlinkat(vault_dirfd, "contrasenas.lvault", 0);
+        unlinkat(vault_dirfd, "contrasenas.lvault.bak", 0);
+    }
+    key_pin = NULL;
     /* started with a key, given up, made with a password; and then the key is touched */
     start("{\"op\":\"create\",\"method\":\"fido\"}");
     ok(good(ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"mine\",\"targetMs\":100}")), "made with a password meanwhile");

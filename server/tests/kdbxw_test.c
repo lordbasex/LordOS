@@ -739,7 +739,7 @@ static void test_limits(void) {
     d.kdf = (KdbxKdf){ KDBX_KDF_ARGON2ID, 1, 8, 4 };
     ok(kdbxw_write(&d, COMP, &f, &n, err, sizeof err) == -1 && eq(err, "bad-kdf"), "bad-kdf");
     d.kdf = (KdbxKdf){ KDBX_KDF_ARGON2ID, 1, 0x7fffffff, 1 };
-    ok(kdbxw_write(&d, COMP, &f, &n, err, sizeof err) == -1 && eq(err, "too-big"), "too much memory");
+    ok(kdbxw_write(&d, COMP, &f, &n, err, sizeof err) == -1 && eq(err, "kdf-memory"), "too much memory");
     kdbxw_free(&d);
     free(big);
 }

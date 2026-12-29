@@ -38,6 +38,9 @@ void va_disarm(void);
 int  vp_source(Vault *v, int *fd, int *kdbx, char *err, size_t errn);
 int  vp_peek(void);                                        /* the vault's file as it is now, only to look: its descriptor or -1 */
 void kd_probe(Vault *v);                                   /* locked: what is there and the ways to open it, without the key */
+void kd_anyway(const char *mark);              /* the next unlock: the person was told that the file asks for less than this computer knows ("asks-less"), and wants it open: that file, by the mark
+                                                * the status gave with it (lessMark), and no other. "": nobody said so. Only to look at (op ways-mine) */
+int  vp_swapped(void);                         /* a file of another kind is where the vault was: never opened as it */
 int  kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t errn);
 void kd_lock(Vault *v);
 int  kd_save(Vault *v);

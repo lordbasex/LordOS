@@ -179,7 +179,7 @@ int main(void) {
     {
         /* the verbs, each for its one app; nothing else is there */
         static const char *const pw[] = { "vault.unlock", "vault.create", "vault.password-change", "vault.slot-add", "vault.key-pin", "vault.import", "vault.import-vault", "vault.mailkey-backup", "vault.mailkey-import" };
-        CHECK(sua_count() == 10);
+        CHECK(sua_count() == 11);
         for (size_t i = 0; i < sizeof pw / sizeof pw[0]; i++) CHECK(sua_find(pw[i], "passwords") && sua_find(pw[i], "passwords")->dest == SUA_VAULT && !sua_find(pw[i], "mail") && !sua_find(pw[i], "game"));
         CHECK(sua_find("mail.auth", "mail") && sua_find("mail.reauth", "mail") && !sua_find("mail.auth", "passwords") && !sua_find("mail.auth", "calendar"));
         CHECK(!sua_find("vault.reveal", "passwords") && !sua_find("vault.save", "passwords") && !sua_find("vault.unlock ", "passwords") && !sua_find("", "passwords") && !sua_find(NULL, "mail") && !sua_find("mail.auth", NULL));
@@ -210,6 +210,8 @@ int main(void) {
         CHECK(ARGS(un, "{\"method\":\"password\",\"method\":\"fido\"}") == -1);                                    /* twice */
         CHECK(ARGS(un, "{\"method\":\"Pass word\"}") == -1 && ARGS(un, "{\"method\":\"\"}") == -1 && ARGS(un, "{\"method\":7}") == -1 && ARGS(un, "{\"method\":null}") == -1);
         CHECK(ARGS(sl, "{\"newkey\":\"true\"}") == -1 && ARGS(sl, "{\"newkey\":1}") == -1 && ARGS(sl, "{\"label\":\"a\\nb\"}") == -1 && ARGS(sl, "{\"label\":[\"a\"]}") == -1);
+        { char m[160]; snprintf(m, sizeof m, "{\"method\":\"both\",\"anyway\":\"%064d\"}", 7); CHECK(!ARGS(un, m) && strlen(sua_arg(&a, "anyway")) == 64); }      /* the mark of the file they were told about */
+        CHECK(ARGS(un, "{\"method\":\"both\",\"anyway\":true}") == -1 && ARGS(sl, "{\"anyway\":\"00\"}") == -1);
         CHECK(ARGS(un, "[]") == -1 && ARGS(un, "\"x\"") == -1 && ARGS(un, "") == -1 && ARGS(un, "{\"method\":\"password\"} x") == -1 && ARGS(un, "{\"method\":{\"a\":1}}") == -1);
         { char lab[512]; int o = snprintf(lab, sizeof lab, "{\"label\":\""); memset(lab + o, 'x', 128); snprintf(lab + o + 128, 8, "\"}"); CHECK(!ARGS(sl, lab));
           memset(lab + o, 'x', 129); snprintf(lab + o + 129, 8, "\"}"); CHECK(ARGS(sl, lab) == -1); }                                        /* a size */

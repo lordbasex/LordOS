@@ -217,7 +217,8 @@ u8 count (at most 16), then for each way:
 | A key file as an alternative to the password | One more way in `LordOS_Slots`. In KeePassXC, the password |
 | **A security key is lost or stolen** | *Remove*: 4.3 |
 
-The security key is *another* way in, not a second lock. Requiring both is what a password with a key file does.
+The security key is *another* way in, not a second lock, except in the mode of 4.4, where the vault needs its password and one of its keys. A password with
+a key file, both, is the file's own.
 
 ### 4.3 Changing how it opens
 
@@ -277,24 +278,31 @@ u8 version = 2 | id[16] | wrap of the file's key by the ring key: nonce[24], 32 
 u64 change | the password's Argon2id: u32 KiB, u8 passes, u8 lanes, salt[32]                           numbers with the highest byte first
 u8 count (1 to 16), then for each key:
    u16 length | token | wrap of the ring key: nonce[24], 32 bytes, mac[16]                             bound to "LordOS ring key2" || id || KiB .. salt || token
-token = u8 1 | u8 PIN used | u64 change | pk[32] | E[32] | check[32] | salt[32] | credential id (1 to 255 bytes)
+token = u8 2 | u8 PIN used | u64 change | pk[32] | E[32] | check[32] | salt[32] | keep[32] | credential id (1 to 255 bytes)
 
 hs      what the key answers (hmac-secret, 32 bytes) to the token's credential and salt, for Passwords' own relying party
-sk      BLAKE2b-256(key hs, "LordOS safe both 1 x25519\0");  pk is its public half
+sk      BLAKE2b-256(key hs, "LordOS safe both 2 x25519\0");  pk is its public half
+a       BLAKE2b-256(key hs, "LordOS safe both 2 auth\0"), its secret half
 e, E    an X25519 pair made each time the way is locked. e is forgotten at once
-K       BLAKE2b-256(key S, "LordOS safe both 1\0" || E || pk), S = X25519(e, pk) = X25519(sk, E). An S of zeros is refused
+K       BLAKE2b-256(key S || a, "LordOS safe both 2\0" || E || pk), S = X25519(e, pk) = X25519(sk, E). An S of zeros is refused
 P       Argon2id version 0x13 (password as UTF-8, salt, KiB, passes, lanes), 32 bytes. One for the whole block
 s       BLAKE2b-256("LordOS way both 1\0" || base64(K) || P)
 wrap    of the ring key: with BLAKE2b-256(key s, "LordOS way both\0" || the token's salt)
-v       BLAKE2b-512(key the ring key, "LordOS vault both 1 check\0")
-c       BLAKE2b-256(key v, "LordOS safe both 1 check\0")
-check   BLAKE2b-256(key c, "kdbx" || id in hexadecimal || u8 0 || the password's salt || the token without its check)
+v       BLAKE2b-512(key the ring key, "LordOS vault both 2 check\0")
+c       BLAKE2b-256(key v, "LordOS safe both 2 check\0")
+check   BLAKE2b-256(key c, "kdbx" || id in hexadecimal || u8 0 || the password's salt || the token up to E || salt || a || credential)
+keep    a XOR BLAKE2b-256(key BLAKE2b-256(key v, "LordOS safe both 2 keep\0"), check)
 ```
 
 Every wrap is XChaCha20-Poly1305 with a random nonce. `\0` is a byte of zero.
 
 **Rules of the block.** All its ways are of this kind and of one `change`. No two have the same credential or the same `pk`. The cost is at least
-8 KiB for each lane, and at most 1 GiB, 16 passes and 8 lanes. Anything else isn't a block, and neither is one with something after its end.
+8 KiB for each lane, and at most 512 MiB, 16 passes, 8 lanes, and 4 GiB of memory times passes. Anything else isn't a block, and neither is one with
+something after its end. A new way is never locked at less than 19 MiB and 38 MiB times passes: a file that says less opens, and asks for a new password
+before a key is added or taken off. A block never goes from this kind to the other by losing its ways: it is only made whole.
+
+**Opening a way** is three things: the wrap gives a ring key, that ring key made this token (`check`), and the `a` in it is this key's. The second is there
+because the wrap's cipher doesn't commit to its key: one wrap can be made that several passwords open.
 
 **What is made again, and when:**
 
@@ -305,23 +313,48 @@ Every wrap is XChaCha20-Poly1305 with a random nonce. `\0` is a byte of zero.
 | A new recovery key | yes | yes | no |
 | A key is added | no | no | no |
 
-A key that isn't at hand is kept through its `pk`, and only after its `check` is good with the ring key the vault was opened with. One whose check is
-bad is told to the person, and never locked again.
+A key's salt and `pk` stay the same through all of it, so one answer of the key, had by somebody who could read it (a device between the key and the
+computer), goes on being that key's until it is taken off and added again.
+
+**Each key they want to keep is touched**, or goes, after it is said. The code can also keep one that isn't at hand, through its `pk` and `a`: that is off
+(`KEEP_ABSENT`) until the maintainer says so. Only a key this computer knows would be kept (below), and only with a good `check`.
+
+**The password is another** when the mode begins. A copy of before opens with the old one alone, so it would say whether a guess is right.
+
+**What this computer remembers.** The check says that whoever made a token had opened the vault once. It can't say that they are its owner: it may be somebody
+it was taken away from since. So `v-<id>/known` keeps, for a vault of this mode only, the block's id, a hash of the file's own key (made from a recovery key:
+200 bits, never a password), and a hash of each way (PIN, salt, `pk`, credential). It is written when this computer makes a change, the first time the vault
+is opened here, and when the person says that a change was theirs. Then:
+
+- **Before anything is typed**, a file that no longer asks for both (`both`), whose block is another (`another`) or that has a way never seen here (`added`) is
+  told, and `unlock` refuses with `asks-less` unless the person says to open it anyway. Their yes is for that file: the status gives `lessMark`, a hash
+  of what was said and of the file's whole header, and `unlock` takes it back as `anyway`. It is made again of the bytes that are being opened, and any
+  other file is asked about again. `prepare` with `rekey` takes it the same way, as `sure`.
+- **Once open**, that file, or one whose own key is another although its block looks right, can only be looked at. Nothing of this computer goes in it: no
+  save, no waiting change, no joining with the version kept here. "It was me" (`ways-mine`, only a person who is at the computer) makes it known, and the
+  vault is opened again. "It wasn't me" closes it. If all there was is a key more, the vault is still theirs: it opens as ever, and the next change of how it
+  opens leaves that key out.
+- **While it is open here**, a file with another key isn't joined until they say that it was them (`ways-ask`).
+- A file of the other kind (`.lvault`) in that place is never opened as the vault.
+- **A change made here** is noted before its file takes the vault's place (`known-next`: a hash of that file's header, and what is to be remembered with it),
+  so that a power cut right after it isn't taken for somebody else's change.
+
+With nothing remembered, as on a computer that sees the vault for the first time, nothing is said: it can't be known.
 
 **What it has to resist.** Somebody who has:
 
 | | Must not get | Why |
 |---|---|---|
-| **A.** the file, and guesses passwords | whether one is right | `K` is 256 bits that only the key or `e` give. Nothing else in the file may depend on the password: no other way, no copy of the block of before, no check value of `P`. In this mode the file's own key has nothing to do with the password |
+| **A.** the file, and guesses passwords | whether one is right | `K` is 256 bits that only the key or `e` give. Nothing else in the file may depend on the password: no other way, no copy of the block of before, no check value of `P`. In this mode the file's own key has nothing to do with the password. The exception is an older copy that the same password opens alone: that is why it has to be another |
 | **B.** the file and the password | the vault | the same |
-| **C.** the file and a key (with no PIN, or its PIN known) | the vault, except by guessing the password at one Argon2id for each guess | nothing can make it dearer than that |
-| **D.** an earlier copy, a key that was taken off, and the password | anything saved later | each taking off makes a new ring key and a new file's key. The earlier copy still opens |
+| **C.** the file and a key (with no PIN, or its PIN known) | the vault, except by guessing the password at one Argon2id for each guess | nothing can make it dearer than that. One answer of the key is enough for all the guesses, and it lasts until that key is taken off |
+| **D.** an earlier copy, a key that was taken off, and the password | anything saved later | each taking off makes a new ring key and a new file's key. The earlier copy still opens. Who opened the vault once knows each key's `a`, and can put in the file a way of theirs or a whole vault of theirs: F |
 | **E.** a copy from before this mode, with what opened it then | anything saved later | the same. That copy opens as it did, and the sheet says so. The older copies kept on this computer are removed, as in 4.3 |
-| **F.** a way to change the file, to put a public half of theirs in it | that the next change of password locks a way for them | its `check` needs the ring key. And to open the file KDBX's own HMAC has to be right, which covers the block |
+| **F.** a way to change the file, to put a public half or a whole vault of theirs in it | that the next change locks a way for them, or that the person saves in a file they can read | who never opened the vault doesn't know `a`: nothing they lock opens with that key, not even to try one password. Who did can make all of it, KDBX's own HMAC too: this computer says that it isn't the vault it knew, and nothing goes in it until the person answers. On a computer that never saw the vault this isn't noticed |
 | **G.** the same, with a token, a salt or a cost of another moment or another vault | that it opens, or that it is locked again | the check covers the id, the salt and the token; the wrap covers those and the cost. A whole earlier file, untouched, can't be told by the block: `vkdbx.c` tells it by its version |
-| **H.** a file of theirs that the person opens | the password or the key's answer; more than 1 GiB of memory; a crash | nothing made from them leaves the process; the bounds are looked at before anything slow; the reader is tried with garbage |
+| **H.** a file of theirs that the person opens | the password or the key's answer; more memory than lord-vault has; a crash | nothing made from them leaves the process; the bounds are looked at before anything slow; the reader is tried with garbage |
 | **I.** an open vault left alone | to add a key of theirs, or take the others off | 4.3, step 1: a proof of who is there. A key added in this session isn't one |
-| **J.** a large quantum computer | more than in C | X25519 falls, and the password with its Argon2id is what is left. A way of a password alone or a key alone doesn't rest on X25519 |
+| **J.** a large quantum computer | more than in C | X25519 falls. With the file alone `a` is still missing; for somebody who opened the vault once, the password with its Argon2id is what is left. A way of a password alone or a key alone doesn't rest on X25519 |
 
 **The order when opening.** The key first: its answer says at once whether it is one of this vault's, and nothing about the password. Then Argon2id. So
 that a password is wrong is only ever told to somebody who has the key.

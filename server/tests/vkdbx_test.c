@@ -66,6 +66,12 @@ static pid_t fork_still(void) {
 static int held, released;                                 /* waiting for the finger */
 static void finger(void) { pthread_mutex_lock(&tmu); while (vault_test_async && !released) { held = 1; pthread_cond_wait(&tcv, &tmu); } held = 0; pthread_mutex_unlock(&tmu); }
 static void secret_of(int key, const uint8_t salt[32], uint8_t out[32]) { uint8_t k[32] = { (uint8_t)key, 77 }; crypto_blake2b_keyed(out, 32, k, 32, salt, 32); }
+static int pin_kept = 1, kept_asked;
+int fido_pin_kept(int fd, const char *rp, const uint8_t *cred, size_t cl, const uint8_t salt[32], const uint8_t with[32], int ms, FidoStatusCb cb, void *ud) {
+    (void)fd; (void)ms; (void)cb; (void)ud; (void)with; (void)salt;
+    kept_asked++;
+    return strcmp(rp, FIDO_RP_ID) || !cl || cred[0] != plugged ? FIDO_ERR_IO : pin_kept;
+}
 int fido_hmac_secret(int fd, const char *rp, const char *pin, const uint8_t *cred, size_t cl, const uint8_t salt[32], uint8_t out[32], int ms, FidoStatusCb cb, void *ud) {
     (void)fd; (void)pin; (void)ms; (void)cb; (void)ud;
     if (strcmp(rp, FIDO_RP_ID)) return FIDO_ERR_IO;          /* Passwords' keys, never a safe's */
@@ -204,6 +210,7 @@ static char *who_s(int w) { static char b[4][120]; static int i; char *o = b[i++
 
 /* ---- a vault like anybody's: a password, two security keys, a recovery key, an item with an attachment ---- */
 void vkdbx_test_since(int n);
+extern int vkdbx_test_absent;
 static char tpl_now[1024];                                 /* the vault each case starts from; "": the one of make_template */
 static void vault_up(void) {
     vault_lock(V);
@@ -254,6 +261,8 @@ static void make_template(void) {
 static const char *both_open(const char *pw, int key) { plugged = key; return askf("{\"op\":\"unlock\",\"method\":\"both\",\"password\":\"%s\"}", pw); }
 static const char *unlock_old(void) { return tpl_now[0] ? both_open("old", 1) : ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"old\"}"); }
 
+static char told[65];                                      /* what the person was told about: lessMark of the last look */
+static const char *look_told(void) { told[0] = 0; field(ask("{\"op\":\"status\"}"), "lessMark", told, sizeof told); return told; }
 /* ---- the changes ---- */
 static char slotA[17];
 static void find_slot(int key) { slotA[0] = 0; for (int i = 0; V->k && i < V->k->o->w.n; i++) if (V->k->o->w.w[i].cred[0] == key) way_id(&V->k->o->w.w[i], slotA); }
@@ -291,7 +300,7 @@ static const Change changes[] = {
     { "a password added in the place of the one there, after proving who it is", ALL0, NEW_PW | KEY_A | KEY_B | REC_NEW, 1, p_main, "{\"op\":\"slot-add\",\"method\":\"password\",\"password\":\"new\"}", 0 },
     { "more work to try a password", ALL0, ALL0, 0, p_none, "{\"op\":\"vault-kdf\",\"level\":\"computers\"}", 0 },
     /* a password and a key, both (docs/PASSWORDS-KDBX.md 4.4) */
-    { "from now on it needs both", ALL0, BOTH_A | BOTH_B | REC_NEW, 1, p_to_both, "{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"old\"}", 0 },
+    { "from now on it needs both", ALL0, NEXT_A | NEXT_B | REC_NEW, 1, p_to_both, "{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"new\"}", 0 },
     { "it needs both, with another password and a key made for it", ALL0, NEXT_B | NEXT_C | REC_NEW, 1, p_to_both_new, "{\"op\":\"password-change\",\"password\":\"new\"}", 0 },
     { "both: another password, with one of the keys", BOTH0, NEXT_A | NEXT_B | REC_NEW, 1, p_both_proof, "{\"op\":\"password-change\",\"password\":\"new\"}", 0 },
     { "both: one more key", BOTH0, BOTH0 | BOTH_C, 0, p_both_add, "{\"op\":\"slot-add\",\"method\":\"fido\",\"label\":\"Three\"}", 0 },
@@ -411,7 +420,11 @@ static void use_both(int on) {
     if (!made[0]) {
         tpl_now[0] = 0;
         vault_up(); unlock_old(); p_to_both();
-        ok(good_(ask("{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"old\"}")) && field(last, "recovery", rec_old, sizeof rec_old), "a vault that needs both");
+        ok(good_(ask("{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"mid\"}")), "a vault that needs both");
+        ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+        both_open("mid", 1);
+        ask("{\"op\":\"prepare\",\"what\":\"change\"}"); touch(2);
+        ok(good_(ask("{\"op\":\"password-change\",\"password\":\"old\"}")) && !strstr(last, "dropped") && field(last, "recovery", rec_old, sizeof rec_old), "with the password the tests type");
         ok(good_(ask("{\"op\":\"recovery-seen\"}")), "its recovery key kept");
         if (V->k) { kdbxw_time_set(kdbxw_meta(&V->k->d), "MasterKeyChanged", KEY_DATE); V->k->dirty = 1; kd_save(V); }
         vault_lock(V);
@@ -428,6 +441,7 @@ static void use_both(int on) {
 }
 
 static int test_change(const Change *c) {
+    vkdbx_test_absent = FROM_BOTH(c);                      /* (test_ways has the other way) */
     use_both(FROM_BOTH(c));
     int n1 = 0, n2 = 0, n3 = 0, n4 = 0, n5 = 0, refused = 0, again = 0;
     /* it works */
@@ -492,7 +506,13 @@ static int test_change(const Change *c) {
             ok(good_(r), "only over one that was in place");
             ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"held\",\"f\":[]}}")) && V->k->waiting, "meanwhile what is changed waits");
             ask("{\"op\":\"prepare\",\"what\":\"rekey\"}");
-            ok(good_(unlock_old()), "typed once");
+            const char *u = unlock_old();
+            if (c->now & ANY_BOTH) {                     /* it isn't what this computer knows any more: only when they say that it was them */
+                ok(bad_(u, "ways-ask"), "it is asked about");
+                look_told();
+                u = (askf("{\"op\":\"prepare\",\"what\":\"rekey\",\"sure\":\"%s\"}", told), unlock_old());
+            }
+            ok(good_(u), "typed once");
         }
         ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"after\",\"f\":[]}}")), "and it goes on saving");
         int w = who_file(P(FILE_), t, sizeof t, NULL, NULL);
@@ -549,6 +569,7 @@ static int opens_alone(void) { alone_n = 0; nftw(home, alone_at, 16, FTW_PHYS); 
 static int slot_types(const char *t) { int n = 0; char b[40]; snprintf(b, sizeof b, "\"type\":\"%s\"", t); for (const char *q = ask("{\"op\":\"status\"}"); (q = strstr(q, b)); q++) n++; return n; }
 static void now_both(int on) { askf("{\"op\":\"prepare\",\"what\":\"change\",\"both\":%s}", on ? "true" : "false"); }
 static void test_both(void) {
+    vkdbx_test_absent = 1;                                  /* a key that isn't here is kept: as it is when the maintainer says so. The other way is in test_ways */
     static char copy[PATH_MAX + 64];
     char o[64], u[600];
     snprintf(ctx, sizeof ctx, "a password and a key");
@@ -560,7 +581,8 @@ static void test_both(void) {
     sh("cp '%s' '%s'", P(FILE_), copy);
     p_to_both();
     ok(opens_alone() > 0, "before, the password opens it alone");
-    ok(good_(ask("{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"old\"}")) && field(last, "recovery", rec_new, sizeof rec_new), "from now on, both");
+    ok(bad_(ask("{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"old\"}"), "same-password"), "not with the password that opens alone the copies of before");
+    ok(good_(ask("{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"new\"}")) && field(last, "recovery", rec_new, sizeof rec_new), "from now on, both");
     ok(!strstr(last, "dropped") && !strstr(last, "leftover") && !opens_alone(), "and nothing in this home opens with one of them alone");
     ok(!attack(copy, VS_PASSWORD, &(VFactors){ .password = "old" }), "nor with a copy of before and its password");
     ok(V->k->o->main == KM_RECOVERY && slot_types("both") == 2 && slot_types("password") == 0 && slot_types("fido") == 0 && strstr(last, "\"both\":true"), "it says so");
@@ -668,12 +690,19 @@ static void test_both(void) {
     vault_lock(V);
     outside_with_password("rec");
     ok(bad_(both_open("old", 1), "ways-stale"), "the keys lead to the key of before, and it is said");
-    ok(good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}")) && V->k->stale && V->k->o->main == KM_PASSWORD && kd_proved(V), "the password it put opens it");
+    ok(good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}")) && V->k->stale && V->k->o->main == KM_PASSWORD && V->k->ro && strstr(ask("{\"op\":\"status\"}"), "\"readOnly\":\"ways\""), "the password it put opens it, to look at: this computer knew another way");
+    now_both(1); touch(1);
+    ok(bad_(ask("{\"op\":\"password-change\",\"password\":\"old\"}"), "read-only") || bad_(last, "prove"), "and nothing is changed until the person says that it was them");
+    person(0);
+    ok(bad_(ask("{\"op\":\"ways-mine\"}"), "not-here"), "who is somewhere else doesn't say it");
+    person(1);
+    ok(good_(ask("{\"op\":\"ways-mine\"}")) && !V->unlocked && good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}")) && V->k->stale && !V->k->ro && kd_proved(V), "it was: opened again, to stay");
     plugged = 3;
     ok(bad_(ask("{\"op\":\"slot-add\",\"method\":\"fido\"}"), "ways-renew"), "a key isn't added to those");
     now_both(1);
-    ok(touch(1) && good_(ask("{\"op\":\"password-change\",\"password\":\"new\"}")) && field(last, "recovery", rec_new, sizeof rec_new) && strstr(last, "\"dropped\":1"), "both again, with the key that was touched; the other is said");
-    ok(!V->k->stale && who_file(P(FILE_), NULL, 0, NULL, NULL) == (NEXT_A | REC_NEW), "and only so");
+    ok(touch(1) && bad_(ask("{\"op\":\"password-change\",\"password\":\"new\"}"), "same-password"), "not with that one, which opens it alone");
+    ok(good_(ask("{\"op\":\"password-change\",\"password\":\"old\"}")) && field(last, "recovery", rec_new, sizeof rec_new) && strstr(last, "\"dropped\":1"), "both again, with the key that was touched; the other is said");
+    ok(!V->k->stale && who_file(P(FILE_), NULL, 0, NULL, NULL) == (BOTH_A | REC_NEW), "and only so");
     ok(!opens_alone(), "nothing kept opens with less");
     /* from nothing */
     vault_lock(V);
@@ -714,6 +743,207 @@ static void test_both(void) {
     vault_lock(V);
     ok(!V->k, "locked: nothing is left");
     (void)o;
+    use_both(0);
+}
+/* What this computer knows of a vault that needs both, when somebody who opened it once, or the person on another computer, changes how it opens */
+static void sum_of(const char *path, uint8_t h[32]);
+static int less_is(const char *w) {
+    char q[40];
+    snprintf(q, sizeof q, "\"less\":\"%s\"", w ? w : "");
+    const char *s = ask("{\"op\":\"status\"}");
+    return w ? strstr(s, q) != NULL : !strstr(s, "\"less\"");
+}
+static const char *open_told(int key, const char *pw) {
+    plugged = key;
+    return askf("{\"op\":\"unlock\",\"method\":\"%s\",\"password\":\"%s\",\"anyway\":\"%s\"}", key ? "both" : "password", pw, told);
+}
+static const char *both_anyway(const char *pw, int key) { look_told(); return open_told(key, pw); }
+static void to_file(const char *name) { sh("cp '%s/%s' '%s'", root, name, P(FILE_)); }
+static void from_file(const char *name) { sh("cp '%s' '%s/%s'", P(FILE_), root, name); }
+static void test_ways(void) {
+    uint8_t a[32], b[32];
+    char t[600], x[17];
+    snprintf(ctx, sizeof ctx, "what this computer knows");
+    vault_up(); unlock_old();
+    ok(access(own("known"), F_OK), "nothing is remembered of a vault that a password opens: it would be a way to try them");
+    use_both(1);
+    /* another computer: the same vault, and nothing known */
+    unsigned to; const char *why; static char j[2048];
+    char was[65] = "";
+    static const struct { const char *file, *less, *pw; int key, who; } far[] = { { "pw.kdbx", "another", "new", 1, NEXT_A | NEXT_B | REC_NEW }, { "key.kdbx", "added", "old", 1, BOTH0 | BOTH_C }, { "less.kdbx", "both", "new", 0, NEW_PW | KEY_B | REC_NEW } };
+    for (int i = 0; i < 3; i++) {
+        vault_up();
+        clear(P(".local"));
+        sh("mkdir -p '%s'", P(VDIR));
+        server_up();
+        V->exists = 0;
+        to = vplace_candidate(P(FILE_), 1, &why, j, sizeof j);
+        ok(to && good_(askf("{\"op\":\"prepare\",\"what\":\"open\",\"to\":%u}", to)) && good_(both_open("old", 1)) && !V->k->ro, "another computer opens it: the first time nothing is asked");
+        ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); both_open("old", 1);
+        const char *r;
+        if (!i) { ask("{\"op\":\"prepare\",\"what\":\"change\"}"); touch(2); r = ask("{\"op\":\"password-change\",\"password\":\"new\"}"); }
+        else if (i == 1) { plugged = 3; r = ask("{\"op\":\"slot-add\",\"method\":\"fido\"}"); }
+        else { now_both(0); touch(2); r = ask("{\"op\":\"password-change\",\"password\":\"new\"}"); }
+        ok(good_(r), "and changes how it opens");
+        field(r, "recovery", rec_new, sizeof rec_new);
+        ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"there\",\"f\":[]}}")), "and saves");
+        vault_lock(V);
+        from_file(far[i].file);
+        /* here */
+        snprintf(ctx, sizeof ctx, "what this computer knows: %s", far[i].less);
+        vault_up(); unlock_old();
+        ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"here\",\"f\":[]}}")), "something of ours that the other version hasn't");
+        vault_lock(V);
+        ok(less_is(NULL), "as it was: nothing is said");
+        to_file(far[i].file);
+        sum_of(P(FILE_), a);
+        ok(less_is(far[i].less), "it is said before anything is typed");
+        for (int m = 0; m < 2; m++) ok(bad_(m && far[i].key ? both_open(far[i].pw, 2) : askf("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"%s\"}", far[i].pw), "asks-less") && !V->unlocked, "and it isn't opened by who doesn't know");
+        /* another one that asks for less gets there after they were told */
+        if (i) {
+            look_told();
+            to_file(far[0].file);
+            ok(bad_(open_told(far[0].key, far[0].pw), "asks-less") && !V->unlocked, "their yes is for the file they were told about");
+            snprintf(was, sizeof was, "%s", told);
+            ok(strlen(look_told()) == 64 && strcmp(told, was), "which has another mark");
+            to_file(far[i].file);
+        }
+        was[0] = 0;
+        person(0);
+        ok(bad_(both_anyway(far[i].pw, 1), "not-here"), "nor by who isn't at this computer");
+        person(1);
+        for (int turn = 0; turn < 2; turn++) {
+            ok(bad_(askf("{\"op\":\"unlock\",\"method\":\"%s\",\"password\":\"%s\",\"anyway\":true}", far[i].key ? "both" : "password", far[i].pw), "asks-less") && !V->unlocked, "a yes in general isn't one");
+            ok(strlen(look_told()) == 64 && !!strcmp(told, was) == !turn, turn ? "the same file, the same mark" : "a mark");
+            snprintf(was, sizeof was, "%s", told);
+            ok(good_(open_told(far[i].key, far[i].pw)) && has_title("there"), "all the same: it opens");
+            ok(V->k->ro && !strcmp(V->k->why_ro, "ways") && !good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"no\",\"f\":[]}}")), "to look at");
+            kd_place_event("place-changed", "");
+            sum_of(P(FILE_), b);
+            ok(!memcmp(a, b, 32) && !has_title("here"), "nothing of ours goes in it");
+            if (turn) break;
+            vault_lock(V);
+            ok(less_is(far[i].less), "locked and nothing answered: it is said again");
+        }
+        if (i == 1) {                                        /* a key somebody put in it */
+            ok(good_(ask("{\"op\":\"ways-mine\",\"mine\":false}")) && good_(both_open("old", 1)) && !V->k->ro && has_title("here"), "it wasn't them: the vault is still theirs");
+            ok(!!strstr(ask("{\"op\":\"status\"}"), "\"unknownKeys\":1"), "and the key goes on being said");
+            vault_lock(V);
+            ok(less_is(NULL) && good_(both_open("old", 1)) && !V->k->ro, "locked again: they aren't asked what they have answered");
+            vault_lock(V);
+            not_mine[0][0] ^= 1;
+            ok(less_is("added") && bad_(both_open("old", 1), "asks-less"), "but of any other key they are");
+            not_mine[0][0] ^= 1;
+            ok(good_(both_open("old", 1)), "open");
+            ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); both_open("old", 1);
+            vkdbx_test_absent = 1;
+            ask("{\"op\":\"prepare\",\"what\":\"change\"}");
+            ok(good_(ask("{\"op\":\"password-change\",\"password\":\"new\"}")) && strstr(last, "\"dropped\":1"), "the password changed");
+            vkdbx_test_absent = 0;
+            field(last, "recovery", rec_new, sizeof rec_new);
+            ok(who_file(P(FILE_), NULL, 0, NULL, NULL) == (NEXT_A | NEXT_B | REC_NEW), "it doesn't go on, and the ones that were theirs do");
+            continue;
+        }
+        ok(bad_(ask("{\"op\":\"ways-mine\",\"mine\":false}"), "read-only"), "it wasn't them: it stays as it is, to look at");
+        ok(good_(ask("{\"op\":\"ways-mine\"}")) && !V->unlocked && less_is(NULL), "it was them: known from now on");
+        ok(good_(far[i].key ? both_open(far[i].pw, 1) : askf("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"%s\"}", far[i].pw)) && !V->k->ro && has_title("there") && V->k->unseen, "opened again, to stay; ours, that the key of now doesn't open, is kept apart and said, as whenever the password changes elsewhere");
+        ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"after\",\"f\":[]}}")) && who_file(P(FILE_), t, sizeof t, NULL, NULL) == far[i].who && strstr(t, "after;") && strstr(t, "there;"), "and what is saved goes in the file");
+        ok(!access(own("known"), F_OK) == (far[i].key != 0), "nothing is remembered of one that a password opens");
+    }
+    /* the same change, seen while it is open here */
+    snprintf(ctx, sizeof ctx, "what this computer knows: while it is open");
+    vault_up(); unlock_old();
+    to_file("pw.kdbx");
+    kd_place_event("place-changed", "");
+    ok(V->k->otherkey && good_(ask("{\"op\":\"prepare\",\"what\":\"rekey\"}")) && bad_(both_open("new", 1), "ways-ask") && !has_title("there"), "another key: it is asked before what is here goes in it");
+    sum_of(P(FILE_), b);
+    ok(good_(ask("{\"op\":\"prepare\",\"what\":\"rekey\",\"sure\":true}")) && bad_(both_open("new", 1), "ways-ask"), "a yes in general isn't one");
+    /* the one they were told about, and then another version of it */
+    look_told();
+    memset(b, 0, sizeof b);
+    {
+        size_t n = 0;
+        int f = open(P(FILE_), O_RDWR | O_CLOEXEC);
+        uint8_t *h = f >= 0 ? read_all(f, &n) : NULL;
+        ok(h && kdbxw_header_len(h, n) > 100 && kdbxw_header_len(h, n) < n && !kdbxw_header_len(h, 40) && !kdbxw_header_len((const uint8_t *)"PK", 2), "the header's length");
+        char m1[65], m2[65], m3[65];
+        file_mark("both", h, n, m1);
+        h[n - 1] ^= 1; file_mark("both", h, n, m2);
+        ok(!strcmp(m1, m2), "the mark is of the header");
+        file_mark("added", h, n, m2);
+        h[60] ^= 1; file_mark("both", h, n, m3);
+        ok(strcmp(m1, m2) && strcmp(m1, m3), "and of what was said");
+        free(h);
+        close(f);
+    }
+    snprintf(was, sizeof was, "%s", told);
+    told[5] = told[5] == 'a' ? 'b' : 'a';
+    ok(strlen(was) == 64 && good_(askf("{\"op\":\"prepare\",\"what\":\"rekey\",\"sure\":\"%s\"}", told)) && bad_(both_open("new", 1), "ways-ask") && !has_title("there"), "nor for another file");
+    ok(good_(askf("{\"op\":\"prepare\",\"what\":\"rekey\",\"sure\":\"%s\"}", was)) && good_(both_open("new", 1)) && has_title("there") && !V->k->otherkey, "it was them");
+    vault_lock(V);
+    ok(less_is(NULL) && good_(both_open("new", 1)) && !V->k->ro, "and it is known");
+    /* a file of the other kind in its place */
+    snprintf(ctx, sizeof ctx, "what this computer knows: an .lvault in its place");
+    vault_up();
+    vault_lock(V);
+    {
+        VHeader h;
+        VSlot s;
+        uint8_t vk[32] = { 9 };
+        VKdf k = { 64, 1, 1 };
+        int d = open(P("Docs"), O_RDONLY | O_DIRECTORY);
+        memset(&s, 0, sizeof s);
+        vf_header_new(&h);
+        ok(vf_make_slot(&h, &s, VS_PASSWORD, &(VFactors){ .password = "old" }, vk, &k, "") == VF_OK && (h.slots[h.nslots++] = s, 1) && vf_save(d, strrchr(FILE_, '/') + 1, &h, vk, (const uint8_t *)"{\"v\":1,\"entries\":[]}", 20, NULL, 0) == VF_OK, "one, that the password opens");
+        close(d);
+        vf_header_free(&h);
+    }
+    ok(!good_(unlock_old()) && !good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"old\",\"anyway\":\"\"}")) && !V->unlocked, "isn't opened as the vault");
+    /* the public half of one of their keys changed for another, with its name and its credential, by somebody who had the ring key */
+    snprintf(ctx, sizeof ctx, "what this computer knows: a public half that isn't their key's");
+    for (int on = 0; on < 2; on++) {
+        vkdbx_test_absent = 1;
+        vault_up(); unlock_old();
+        ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); both_open("old", 1);
+        KWays *w = &V->k->o->w;
+        int at = w->w[0].cred[0] == 2 ? 0 : 1;
+        KWKeep g;
+        uint8_t hs[32] = { 0x77 };
+        ok(!kways_keep(w, at, V->k->o->ring, &g), "their second key");
+        if (on) { ok(!kways_halves(hs, &g), "another's"); }
+        memmove(&w->w[at], &w->w[at + 1], sizeof w->w[0] * (size_t)(w->n - at - 1));
+        w->n--;
+        ok(kways_add_both(w, V->k->o->ring, &g, V->k->both->pwkey) >= 0 && !kways_keep(w, w->n - 1, V->k->o->ring, &g), "its check is right");
+        ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"x\",\"f\":[]}}")), "in the file");
+        ask("{\"op\":\"prepare\",\"what\":\"change\"}");
+        ok(good_(ask("{\"op\":\"recovery-new\"}")) && !!strstr(last, "\"dropped\":1") == on && V->k->o->w.n == 2 - on, on ? "it isn't kept" : "their own is");
+    }
+    /* without keeping what isn't here: each key is touched, or it is said that it goes */
+    snprintf(ctx, sizeof ctx, "a key that isn't here isn't kept");
+    vkdbx_test_absent = 0;
+    vault_up(); unlock_old();
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    find_slot(1);
+    snprintf(x, sizeof x, "%s", slotA);
+    ok(good_(both_open("old", 1)) && strstr(last, x), "shown who it is, and with which key");
+    plugged = 0;
+    ok(bad_(ask("{\"op\":\"recovery-new\"}"), "prepare") && bad_(ask("{\"op\":\"password-change\",\"password\":\"new\"}"), "prepare"), "not without having been told");
+    find_slot(2);
+    ok(good_(askf("{\"op\":\"slot-del\",\"slot\":\"%s\"}", slotA)) && !strstr(last, "dropped"), "taken off: that is the one that isn't here, and there is no other");
+    vault_up(); unlock_old();
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); both_open("old", 1);
+    ask("{\"op\":\"prepare\",\"what\":\"change\"}");
+    ok(good_(ask("{\"op\":\"password-change\",\"password\":\"new\"}")) && strstr(last, "\"dropped\":1") && field(last, "recovery", rec_new, sizeof rec_new) && who_file(P(FILE_), NULL, 0, NULL, NULL) == (NEXT_A | REC_NEW), "told: only the one that is here goes on");
+    vault_up(); unlock_old();
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); both_open("old", 1);
+    ask("{\"op\":\"prepare\",\"what\":\"change\"}"); touch(2);
+    ok(good_(ask("{\"op\":\"password-change\",\"password\":\"new\"}")) && !strstr(last, "dropped") && field(last, "recovery", rec_new, sizeof rec_new) && who_file(P(FILE_), NULL, 0, NULL, NULL) == (NEXT_A | NEXT_B | REC_NEW), "the other one touched: both");
+    vault_up(); unlock_old();
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); both_open("old", 1);
+    V->k->o->w.pw.kib = 8; V->k->o->w.pw.passes = 1;
+    plugged = 3;
+    ok(bad_(ask("{\"op\":\"slot-add\",\"method\":\"fido\"}"), "weak-cost"), "a cost that is too little isn't given to a new way");
+    vault_lock(V);
     use_both(0);
 }
 /* what the key that is plugged in is like, and its first PIN: with the vault locked too, and nothing of the vault moves */
@@ -2127,17 +2357,24 @@ static void test_lv_outside(void) {
 }
 
 /* The same for a .kdbx, with each change: the other computer took a key off, and that is what stays */
-static void test_key_off_outside(void) {
-    snprintf(ctx, sizeof ctx, "a key taken off elsewhere");
+static void test_key_off_outside(int both) {
+    static const char *const nm[] = { "a security key taken off", "both: a key taken off, that isn't here" };
+    const Change *off = NULL;
+    for (size_t i = 0; i < sizeof changes / sizeof *changes; i++) if (!strcmp(changes[i].name, nm[both])) off = &changes[i];
+    use_both(both);
+    vkdbx_test_absent = both;
+    snprintf(ctx, sizeof ctx, "a key taken off elsewhere%s", both ? ", of a vault that needs both" : "");
     vault_up(); unlock_old();
-    p_del();
-    ok(good_(run(&changes[3])), "the other computer takes a key off");
+    off->prep();
+    ok(good_(run(off)), "the other computer takes a key off");
     vault_lock(V);
     int less = who_file(P(FILE_), NULL, 0, NULL, NULL);
-    ok(!(less & (KEY_A | REC_OLD)) && (less & OLD_PW) && (less & KEY_B), "it doesn't open its file any more, nor does the recovery key of before");
+    if (both) ok(!(less & (BOTH_B | REC_OLD)) && (less & BOTH_A), "it doesn't open its file any more, nor does the recovery key of before");
+    else ok(!(less & (KEY_A | REC_OLD)) && (less & OLD_PW) && (less & KEY_B), "it doesn't open its file any more, nor does the recovery key of before");
     sh("cp '%s' '%s/less.kdbx'", P(FILE_), root);
     for (size_t i = 0; i < sizeof changes / sizeof *changes; i++) {
         char t[600];
+        if (FROM_BOTH(&changes[i]) != both) continue;
         snprintf(ctx, sizeof ctx, "%s, while a key is taken off elsewhere", changes[i].name);
         vault_up(); unlock_old(); changes[i].prep();
         sh("cp '%s/less.kdbx' '%s'", root, P(FILE_));
@@ -2145,10 +2382,13 @@ static void test_key_off_outside(void) {
         ok(r[0] && !good_(r) && !strstr(r, "recovery\""), "it isn't done, it is said, and no recovery key is shown");
         ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"later\",\"f\":[]}}")), "a later change is saved");
         int w = who_file(P(FILE_), t, sizeof t, NULL, NULL);
-        ok(w == less && strstr(t, "later;"), "what was taken off there stays off, and what was asked for here isn't there");
+        /* one that needs both isn't the vault this computer knew until the person says so: what is new waits here, and doesn't go in it */
+        ok(w == less && !!strstr(t, "later;") == !both && !!V->k->waiting == both, "what was taken off there stays off, and what was asked for here isn't there");
         if (w != less) printf("    %s\n", who_s(w));
     }
     vault_lock(V);
+    use_both(0);
+    vkdbx_test_absent = 0;
 }
 
 static void test_lvault(int seed, int runs) {
@@ -3372,7 +3612,7 @@ static void test_whole(void) {
 
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "both", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "move", "whole", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3", "lv-outside", "key" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "both", "ways", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "move", "whole", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3", "lv-outside", "key" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -3403,6 +3643,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "rules")) test_rules();
     if (!strcmp(argv[1], "key")) test_key();
     if (!strcmp(argv[1], "both")) test_both();
+    if (!strcmp(argv[1], "ways")) test_ways();
     for (size_t i = 0; i < sizeof changes / sizeof *changes; i++) if ((argv[1][0] >= '0' && argv[1][0] <= '9' && atoi(argv[1]) == (int)i)) test_change(&changes[i]);
     if (!strcmp(argv[1], "outside")) test_outside();
     if (!strcmp(argv[1], "convert")) test_convert();
@@ -3422,7 +3663,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "move")) test_move();
     if (!strcmp(argv[1], "whole")) test_whole();
     if (!strcmp(argv[1], "same-name")) test_same_name();
-    if (!strcmp(argv[1], "lv-outside")) { test_lv_outside(); test_key_off_outside(); }
+    if (!strcmp(argv[1], "lv-outside")) { test_lv_outside(); test_key_off_outside(0); test_key_off_outside(1); }
     if (!strncmp(argv[1], "lvault", 6)) test_lvault(argc > 2 ? atoi(argv[2]) : argv[1][6] ? argv[1][6] - '0' : 1, argc > 3 ? atoi(argv[3]) : 60);
     vault_lock(V);
     free(theirs);

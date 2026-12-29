@@ -319,6 +319,7 @@ int main(void) {
     setsockopt(s[0], SOL_SOCKET, SO_SNDBUF, &big, sizeof big);
     vault_no_place = 1;
     vault_dirfd = open(d, O_RDONLY | O_DIRECTORY);
+    elsewhere = 0;                                       /* the person is at this computer (op "here") */
     chans[0].fd = s[0]; chans[0].role = ROLE_APP; nchans = 1; peer = s[1];
     Vault *v = &vaults[V_MAIN];
     VjB b;

@@ -68,7 +68,7 @@ static Key key_new(int n, int pin) {
     memset(k.g.salt, 0x80 + n, 32);
     memset(k.g.cred, 0xa0 + n, 48);
     k.g.ncred = 48;
-    ok(!kways_public(k.hs, k.g.secret), "its public half");
+    ok(!kways_halves(k.hs, &k.g), "its two halves");
     return k;
 }
 /* password and key → the file's key, as opening does it; NULL: the key's answer alone isn't enough to know anything */
@@ -76,6 +76,111 @@ static int opens(const KWays *k, const char *pw, const uint8_t hs[32], uint8_t c
     uint8_t pk[32];
     int at = kways_answers(k, hs);
     return at >= 0 && !kways_pw_key(&k->pw, pw, pk) && !kways_open_both(k, at, hs, pk, ring) && !kways_file_key(k, ring, comp);
+}
+/* what a block can never be, and what never goes in one */
+static void rules(const KWays *k0, const uint8_t ring[32], const uint8_t comp[32], const KWPw *pw, const uint8_t pwkey[32], const KWKeep *two, const Key *a, const Key *other) {
+    static uint8_t b[2 * KWAYS_BYTES], c[2 * KWAYS_BYTES];
+    static KWays k, p;
+    uint8_t r[32], r0[32];
+    KWPw low = *pw;
+    k = *k0;
+    /* 17 ways, all right but for how many they are */
+    KWKeep many[KWAYS_MAX];
+    for (int i = 0; i < KWAYS_MAX; i++) many[i] = key_new(40 + i, 0).g;
+    memcpy(r, ring, 32);
+    ok(!kways_rotate_both(&k, r, comp, many, KWAYS_MAX, pw, pwkey), "sixteen");
+    size_t n = kways_write(&k, b), at = 1 + 16 + 72 + 8 + 38, one = (n - at - 1) / KWAYS_MAX;
+    ok(b[at] == KWAYS_MAX && at + 1 + KWAYS_MAX * one == n, "each in its place");
+    memcpy(b + n, b + n - one, one);
+    b[at] = KWAYS_MAX + 1;
+    b[n + 12] ^= 1; b[n + 2 + 138 + 32] ^= 1;             /* another public half and another credential: not refused for being the same key */
+    ok(kways_parse(&p, b, n + one), "seventeen are no block");
+    b[at] = 0;
+    ok(kways_parse(&p, b, n) && kways_parse(&p, b, at + 1), "nor none");
+    /* a credential of more than 255 bytes: its token is one that both_read takes */
+    k = *k0;
+    n = kways_write(&k, b);
+    at++;
+    size_t len = (size_t)b[at] << 8 | b[at + 1], big = 170 + 256;
+    memcpy(c, b, n);
+    memset(c + at + 2 + len, 7, big - len);
+    memcpy(c + at + 2 + big, b + at + 2 + len, n - at - 2 - len);
+    c[at] = (uint8_t)(big >> 8); c[at + 1] = (uint8_t)big;
+    ok(!kways_parse(&p, b, n) && kways_parse(&p, c, n + big - len), "nor one with a credential longer than what fits");
+    /* what doesn't go in */
+    KWKeep g = other->g;
+    g.type = KW_FIDO2;
+    ok(kways_add_both(&k, ring, &g, pwkey) == -1, "a way of another kind: its secret would be told as if it were public");
+    g = other->g; g.ncred = 0;
+    ok(kways_add_both(&k, ring, &g, pwkey) == -1, "nor a key that couldn't be asked");
+    p = k;
+    memcpy(r0, r, 32);
+    ok(kways_rotate_both(&k, r, comp, two, 0, pw, pwkey) == -1 && !memcmp(&p, &k, sizeof k) && !memcmp(r, r0, 32), "changed to no way at all: as it was");
+    low.kib = 4;                                             /* less than what Argon2id takes */
+    ok(kways_rotate_both(&k, r, comp, two, 2, &low, pwkey) == -1, "a cost out of bounds locks nothing");
+    low.kib = 2 * KW_KIB_MAX;
+    ok(kways_rotate_both(&k, r, comp, two, 2, &low, pwkey) == -1, "nor one that is too much");
+    low = *pw; low.kib = KW_KIB_MIN; low.passes = 1;
+    ok(KW_KIB_MIN >= KW_WORK_MIN || (kways_pw_weak(&low) && kways_rotate_both(&k, r, comp, two, 2, &low, pwkey) == -1), "nor one that is too little");
+    ok(!kways_pw_new(&low, 1, 0, 0) && low.kib >= KW_KIB_MIN && !kways_pw_weak(&low), "a new one is never that little");
+    ok(!kways_pw_new(&low, 0xffffffffu, 200, 200) && low.kib == KW_KIB_MAX && (uint64_t)low.kib * low.passes <= KW_WORK_MAX && low.lanes == 8, "nor so much that opening it can't end");
+    low = *pw; low.kib = KW_KIB_MAX; low.passes = KW_PASSES_MAX;
+    k.pw = low;
+    ok(kways_parse(&p, b, kways_write(&k, b)) && kways_pw_key(&low, "x", r0), "nor does a file ask for it");
+    /* it stays what it is: with no ways it isn't one of the other kind, which one key alone opens */
+    k = *k0;
+    ok(kways_del(&k, 0) == -1 && k.n == k0->n, "none is only taken out of it");
+    k.n = 0;
+    ok(kways_is_both(&k) && kways_add(&k, ring, KW_FIDO2, 0, NULL, a->g.cred, 48, a->hs) == -1 && !kways_write(&k, b), "with no ways it is still one, that can't be written");
+    /* what is left in memory: none of what was asked for when it failed */
+    uint8_t pk[32];
+    k = *k0;
+    memset(r0, 0x55, 32);
+    memcpy(pk, pwkey, 32);
+    pk[0] ^= 1;
+    ok(kways_open_both(&k, kways_answers(&k, a->hs), a->hs, pk, r0) && memcmp(r0, ring, 32), "the wrong password leaves no key");
+}
+
+/* Somebody who knows the password and can write the file, and never had the key. What is in the block of the person's is all they have: the public half, the
+ * credential, the salt. They make a whole block of their own, with a file's key they know, every rule followed but the half they can't know */
+static void forged(const KWPw *pw, const uint8_t pwkey[32], const Key *a) {
+    static KWays k;
+    static uint8_t mine[32] = { 0x66 }, ring[32], r[32];
+    KWKeep g = a->g;
+    int opened = 0;
+    for (int m = 0; m < 4; m++) {
+        if (m == 0) memset(g.secret, 0, 32);
+        if (m == 1) memcpy(g.secret, a->g.pk, 32);
+        if (m == 2) vc_random(g.secret, 32);
+        if (m == 3) { memcpy(g.secret, a->g.secret, 32); g.secret[31] ^= 0x80; }
+        memset(&k, 0, sizeof k);
+        ok(!kways_rotate_both(&k, ring, mine, &g, 1, pw, pwkey), "a block of theirs, for the person's key");
+        opened += !kways_open_both(&k, 0, a->hs, pwkey, r) || !memcmp(r, ring, 32);
+    }
+    ok(!opened, "the password and the key don't open it: nothing goes in it, and it doesn't tell whether the password was right");
+    g = a->g;
+    memset(&k, 0, sizeof k);
+    ok(!kways_rotate_both(&k, ring, mine, &g, 1, pw, pwkey) && !kways_open_both(&k, 0, a->hs, pwkey, r), "with that half it does: only who opened the vault once has it (what vkdbx.c looks at: known)");
+    /* the token of one block with the wrap of another, for the same key and ring key: a way has to be the one its ring key made */
+    KWays q = k;
+    q.w[0].keep[0] ^= 1;
+    ok(kways_open_both(&q, 0, a->hs, pwkey, r), "and a token that was touched");
+}
+/* A cipher like this one can be made to open with several passwords (it doesn't commit to its key), each giving another ring key: a file that somebody made
+ * would try them all at once. Here the wrap is put over another ring key, which is what each of the others gives: the cipher takes it, the way doesn't, since
+ * that ring key didn't make its token */
+extern int kways_test_wrap(KWays *k, int i, const uint8_t hs[32], const uint8_t pwkey[32], const uint8_t ring[32]);
+static void two_passwords(const uint8_t comp[32]) {
+    static KWays k;
+    Key a = key_new(60, 0);
+    uint8_t pk[32], ring[32], other[32], r[32];
+    KWPw cost;
+    ok(!kways_pw_new(&cost, KIB, 2, 1) && !kways_pw_key(&cost, "one", pk), "a password");
+    memset(&k, 0, sizeof k);
+    ok(!kways_rotate_both(&k, ring, comp, &a.g, 1, &cost, pk) && !vc_random(other, 32), "a block");
+    ok(!kways_test_wrap(&k, 0, a.hs, pk, ring) && !kways_open_both(&k, 0, a.hs, pk, r) && !memcmp(r, ring, 32), "its wrap made again: the same");
+    memset(r, 0x55, 32);
+    ok(!kways_test_wrap(&k, 0, a.hs, pk, other) && kways_open_both(&k, 0, a.hs, pk, r) && memcmp(r, other, 32), "over another ring key: refused, and that one isn't left behind");
 }
 static void test_both(void) {
     static uint8_t b[KWAYS_BYTES], comp[32] = { 1, 2 }, comp2[32] = { 3 }, ring[32], ring0[32], r[32], c[32], pk[32], pk2[32];
@@ -89,7 +194,7 @@ static void test_both(void) {
     ok(!kways_rotate_both(&k, ring, comp, two, 2, &pw, pk) && k.n == 2 && k.change == 1 && kways_is_both(&k), "two keys");
     size_t n = kways_write(&k, b);
     ok(b[0] == 2 && !kways_parse(&p, b, n) && !memcmp(&p, &k, sizeof k), "written and read");
-    ok(!memmem(b, n, ring, 32) && !memmem(b, n, comp, 32) && !memmem(b, n, pk, 32) && !memmem(b, n, a.hs, 32) && !memmem(b, n, "the password", 12), "no secret in the clear");
+    ok(!memmem(b, n, a.g.secret, 32) && !memmem(b, n, z.g.secret, 32) && !memmem(b, n, ring, 32) && !memmem(b, n, comp, 32) && !memmem(b, n, pk, 32) && !memmem(b, n, a.hs, 32) && !memmem(b, n, "the password", 12), "no secret in the clear");
     ok(opens(&p, "the password", a.hs, c, r) && !memcmp(c, comp, 32) && !memcmp(r, ring, 32) && opens(&p, "the password", z.hs, c, r) && !memcmp(c, comp, 32), "the password with either key");
     ok(!opens(&p, "another", a.hs, c, r) && !opens(&p, "the password ", a.hs, c, r) && !opens(&p, "the password", other.hs, c, r), "and nothing else");
     ok(kways_answers(&p, a.hs) == 0 && kways_answers(&p, z.hs) == 1 && kways_answers(&p, other.hs) == -1, "whose key it is, without the password");
@@ -106,7 +211,7 @@ static void test_both(void) {
     ok(kways_add_both(&k, ring, &a.g, pk) == -1, "nor the same key twice");
     g = other.g; memcpy(g.cred, a.g.cred, 48);
     ok(kways_add_both(&k, ring, &g, pk) == -1, "nor another with its credential");
-    g = other.g; memcpy(g.secret, a.g.secret, 32);
+    g = other.g; memcpy(g.pk, a.g.pk, 32);
     ok(kways_add_both(&k, ring, &g, pk) == -1 && k.n == 2, "nor with its public half");
     KWays v1;
     kways_new(&v1, r, comp);
@@ -132,18 +237,19 @@ static void test_both(void) {
     was = k;
     ok(!kways_rotate_both(&k, ring, comp2, left, 2, &pw2, pk2) && k.n == 2 && !opens(&k, "new one", z.hs, c, r) && kways_file_key(&k, ring0, c) && opens(&k, "new one", other.hs, c, r), "one taken away");
     /* a token of before doesn't go in the block of now: not its way, and its public half is never used */
-    static const char *const what[] = { "its token", "the whole way", "the public half", "the check", "the PIN's mark", "the ephemeral half", "the salt", "the credential" };
-    for (int m = 0; m < 8; m++) {
+    static const char *const what[] = { "its token", "the whole way", "the public half", "the check", "the PIN's mark", "the ephemeral half", "the salt", "the credential", "the secret half" };
+    for (int m = 0; m < 9; m++) {
         p = k;
         KWay *w = &p.w[0], *o = &was.w[0];
-        if (m == 0) { memcpy(w->pk, o->pk, 32); memcpy(w->eph, o->eph, 32); memcpy(w->check, o->check, 32); }
+        if (m == 0) { memcpy(w->pk, o->pk, 32); memcpy(w->eph, o->eph, 32); memcpy(w->check, o->check, 32); memcpy(w->keep, o->keep, 32); }
         if (m == 1) { *w = *o; w->change = p.change; }
-        if (m == 2) memcpy(w->pk, z.g.secret, 32);
+        if (m == 2) memcpy(w->pk, z.g.pk, 32);
         if (m == 3) w->check[0] ^= 1;
         if (m == 4) w->flags ^= 1;
         if (m == 5) w->eph[5] ^= 1;
         if (m == 6) w->salt[31] ^= 1;
         if (m == 7) w->cred[0] ^= 1;
+        if (m == 8) w->keep[9] ^= 1;
         ok(kways_open_both(&p, 0, a.hs, pk2, r) && kways_keep(&p, 0, ring, &g), what[m]);
     }
     p = k; p.pw.salt[0] ^= 1;
@@ -208,6 +314,10 @@ static void test_both(void) {
         if (!done && (memcmp(&k, &was, sizeof k) || memcmp(ring, ring0, 32))) left_whole = 0;
     }
     ok(done && left_whole, "no memory: as it was");
+    ok(memcmp(k.w[0].nonce, k.w[1].nonce, 24) && memcmp(k.nonce, was.nonce, 24) && memcmp(k.w[0].eph, k.w[1].eph, 32), "nothing random twice");
+    rules(&k, ring, comp, &pw, pk, two, &a, &other);
+    forged(&pw, pk, &a);
+    two_passwords(comp);
     /* garbage */
     srand(5);
     int taken = 0;

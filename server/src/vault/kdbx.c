@@ -18,7 +18,9 @@
 #include <strings.h>
 
 uint64_t kdbx_max_aes_rounds = 500000000ull;
-uint64_t kdbx_max_argon_kib = 2ull * 1024 * 1024;
+/* what a file may ask for to be opened. lord-vault has 1 GB for everything, all of it locked, and over 768 MB the system holds it back: measured, 760 MiB take 1.2 s
+ * and 860 don't end in 25 s, nor did they before this limit. Said, better than a window that never answers */
+uint64_t kdbx_max_argon_kib = 744ull * 1024, kdbx_max_argon_work = 128ull * 1024 * 1024;
 
 size_t kdbx_max_payload = 512u * 1024 * 1024;
 
@@ -379,7 +381,8 @@ static int transform_v4(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32
     if (!k.salt || k.saltlen < 8 || k.saltlen > 0xffffffffu || k.par < 1 || k.par > 0xffffff || k.iter < 1 || k.iter > 0xffffffffu)
         return fail(l, "corrupt");
     uint64_t kib = k.mem / 1024;
-    if (kib > kdbx_max_argon_kib || k.iter * kib > kdbx_max_argon_kib * 64) return fail(l, "too-big");
+    if (kib > kdbx_max_argon_kib) return fail(l, "kdf-memory");
+    if (k.iter > kdbx_max_argon_work || k.iter * kib > kdbx_max_argon_work) return fail(l, "too-big");
     if (kib < 8ull * k.par) return fail(l, "corrupt");
     void *work = sm_alloc((size_t)kib * 1024);
     if (!work) return fail(l, "memory");

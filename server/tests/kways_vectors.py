@@ -61,15 +61,16 @@ def block():
     n = of("nonce", 24)
     ct, mac = seal(ring, n, b"LordOS file key1" + ident, comp)
     out = bytes([2]) + ident + n + ct + mac + struct.pack(">Q", CHANGE) + cost + bytes([2])
-    vk = b2(b"LordOS vault both 1 check\0", 64, ring)
+    vk = b2(b"LordOS vault both 2 check\0", 64, ring)
     for i, (pin, clen) in enumerate(((1, 64), (0, 200))):
         hs, e, salt, cred, wn = (of(f"{what} {i}", size) for what, size in (("answer", 32), ("e", 32), ("salt", 32), ("credential", clen), ("way's nonce", 24)))
-        pk, eph = public(b2(b"LordOS safe both 1 x25519\0", 32, hs)), public(e)
+        pk, eph, auth = public(b2(b"LordOS safe both 2 x25519\0", 32, hs)), public(e), b2(b"LordOS safe both 2 auth\0", 32, hs)
         s = X25519PrivateKey.from_private_bytes(e).exchange(X25519PublicKey.from_public_bytes(pk))
-        k = b2(b"LordOS safe both 1\0" + eph + pk, 32, s)
-        head = bytes([1, pin]) + struct.pack(">Q", CHANGE)
-        check = b2(b"kdbx" + ident.hex().encode() + b"\0" + pwsalt + head + pk + eph + salt + cred, 32, b2(b"LordOS safe both 1 check\0", 32, vk))
-        token = head + pk + eph + check + salt + cred
+        k = b2(b"LordOS safe both 2\0" + eph + pk, 32, s + auth)
+        head = bytes([2, pin]) + struct.pack(">Q", CHANGE)
+        check = b2(b"kdbx" + ident.hex().encode() + b"\0" + pwsalt + head + pk + eph + salt + auth + cred, 32, b2(b"LordOS safe both 2 check\0", 32, vk))
+        keep = bytes(m ^ n for m, n in zip(auth, b2(check, 32, b2(b"LordOS safe both 2 keep\0", 32, vk))))
+        token = head + pk + eph + check + salt + keep + cred
         secret = b2(b"LordOS way both 1\0" + base64.b64encode(k) + pwkey)
         kek = b2(b"LordOS way both\0" + salt, 32, secret)
         c, m = seal(kek, wn, b"LordOS ring key2" + ident + cost + token, ring)

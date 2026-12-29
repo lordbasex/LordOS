@@ -716,6 +716,19 @@ const uint8_t *kdbxw_public_of(const uint8_t *f, size_t n, const char *name, siz
     return NULL;
 }
 
+size_t kdbxw_header_len(const uint8_t *f, size_t n) {
+    if (n < 12 || memcmp(f, SIG, 8) || f[10] != 4 || f[11]) return 0;
+    for (size_t p = 12; n - p >= 5;) {
+        uint8_t id = f[p];
+        size_t sz = rd32(f + p + 1);
+        p += 5;
+        if (sz > n - p) return 0;
+        p += sz;
+        if (!id) return p;
+    }
+    return 0;
+}
+
 int kdbxw_public_set(KdbxDoc *d, const char *name, const uint8_t *v, size_t len) {
     KdbxFld *f = public_field(d);
     Buf b = { .max = 1u << 20 };
@@ -1559,7 +1572,7 @@ static const char *seal(const KdbxDoc *d, const uint8_t comp[32], Buf *plain, Bu
     const uint8_t *seed = NULL, *iv = NULL;
     struct { uint8_t tk[32], mk[32], hk[64], bk[64], mac[32]; Sha512 s5; Sha256 s2; } *k = sm_alloc(sizeof *k);
     char err[32] = "";
-    static const char *const known[] = { "memory", "too-big", NULL };
+    static const char *const known[] = { "memory", "too-big", "kdf-memory", NULL };
     KdbxReady *rd = d->ready;
     int use = rd && rd->ok && !d->kdfxlen && rd->kdf.alg == d->kdf.alg && rd->kdf.iter == d->kdf.iter && rd->kdf.mem_kib == d->kdf.mem_kib &&
               rd->kdf.lanes == d->kdf.lanes && vc_equal(rd->comp, comp, 32);

@@ -407,6 +407,7 @@ int main(void) {
     /* small caps: mutations can't ask for huge KDFs */
     kdbx_max_aes_rounds = 200000;
     kdbx_max_argon_kib = 8192;
+    kdbx_max_argon_work = 8192 * 64;
     test_csv_reader();
     test_formats();
     test_roundtrip();
@@ -418,7 +419,8 @@ int main(void) {
     const char *b = getenv("KDBX_BENCH");
     if (b) {
         kdbx_max_aes_rounds = 500000000ull;
-        kdbx_max_argon_kib = 2ull * 1024 * 1024;
+        kdbx_max_argon_kib = 744ull * 1024;
+        kdbx_max_argon_work = 128ull * 1024 * 1024;
         if (getenv("KDBX_TTABLE")) kdbx_aes_kdf_mode = 1;
         FILE *f = fopen(b, "rb");
         if (f) {

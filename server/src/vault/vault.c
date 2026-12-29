@@ -255,6 +255,7 @@ int vault_unlock_with(Vault *v, int type, const VFactors *f, char *err, size_t e
         return r;
     }
     if (vault_other) { close(fd); snprintf(err, errn, "lvault-main"); return -1; }
+    if (v == &vaults[V_MAIN] && v->placed && vp_swapped()) { close(fd); snprintf(err, errn, "corrupt"); return -1; }
     if (vault_load_lvault(v, fd, type, f, err, errn)) return -1;
     if (v == &vaults[V_MAIN] && vp_opened(v, err, errn)) { vault_release(v); return -1; }
     if (v == &vaults[V_MAIN]) vp_good(v);
@@ -463,6 +464,7 @@ typedef struct {
     uint8_t cred[FIDO_CRED_MAX]; size_t cred_len;
     uint8_t hmac_salt[32];
     int slot_tried;
+    const char *kept;                  /* whether a key added with its PIN wants it: "yes", "no", or "unknown"; NULL: it wasn't looked at */
     FidoInfo info;
     int type;                          /* VS_FIDO2, or VS_BOTH: a key that opens it with the password */
     VSlot slots[VF_MAX_SLOTS];         /* the ways of what is about to be opened, as its file has them now; or of what is open */
@@ -473,11 +475,11 @@ typedef struct {
 static FidoJob fj;
 static int place_due;                  /* the vault's file changed while a key was being touched */
 static int fpipe[2] = { -1, -1 };
-static volatile int fido_touch_note;
+static volatile int fido_touch_note, fido_again;      /* again: it is asked once more, without its PIN */
 
 static void fido_status(void *ud, int st) {
     (void)ud;
-    if (st == FIDO_ST_TOUCH && !fido_touch_note) { fido_touch_note = 1; char b = 't'; if (write(fpipe[1], &b, 1) < 0) { /* */ } }
+    if (st == FIDO_ST_TOUCH && !fido_touch_note) { fido_touch_note = 1; char b = fido_again ? 'a' : 't'; if (write(fpipe[1], &b, 1) < 0) { /* */ } }
 }
 
 #define FJ_HAS (-1001)                   /* it has a PIN already */
@@ -515,6 +517,14 @@ static void *fido_thread(void *arg) {
         if (fj.err == FIDO_OK) {
             fido_touch_note = 0;
             fj.err = vc_random(fj.hmac_salt, 32) ? FIDO_ERR_IO : fido_hmac_secret(fj.fd, FIDO_RP_ID, pin, fj.cred, fj.cred_len, fj.hmac_salt, fj.secret, 30000, fido_status, NULL);
+            /* does the key ask for the PIN by itself, or only we do? (ctap2.h fido_pin_kept). Before anything is made with it, and said: never a reason to stop */
+            if (fj.err == FIDO_OK && pin) {
+                fido_touch_note = 0;
+                fido_again = 1;
+                int k = fido_pin_kept(fj.fd, FIDO_RP_ID, fj.cred, fj.cred_len, fj.hmac_salt, fj.secret, 30000, fido_status, NULL);
+                fido_again = 0;
+                fj.kept = k == FIDO_PIN_KEPT ? "yes" : k == FIDO_PIN_NOT_KEPT ? "no" : "unknown";
+            }
         }
     }
     flock(fj.fd, LOCK_UN);
@@ -585,6 +595,7 @@ static void fido_done(void) {
     } else if (fj.kind == FJ_KEEP) kd_gather(c, fj.id, v, VS_FIDO2, &f);
     else {
         VSlot s;
+        if (fj.kept) { char ev[64]; snprintf(ev, sizeof ev, "{\"ev\":\"key-pin-kept\",\"kept\":\"%s\"}", fj.kept); broadcast_event(ev); }
         memset(&s, 0, sizeof s);
         memcpy(s.cred, fj.cred, fj.cred_len);
         s.cred_len = (uint8_t)fj.cred_len;
@@ -1845,8 +1856,9 @@ static void op_slot(Chan *c, uint32_t id, Vault *v, const char *op, const Vj *j,
 static int only_here(const char *op, const Vj *j, const Vault *v) {
     char how[12] = "";
     vj_getsbuf(j, 0, "method", how, sizeof how);
-    if (!strcmp(op, "key-pin") || !strcmp(op, "recovery-new")) return 1;
+    if (!strcmp(op, "key-pin") || !strcmp(op, "recovery-new") || !strcmp(op, "ways-mine")) return 1;
     if (!strcmp(op, "create")) return !strcmp(how, "both");
+    if (!strcmp(op, "unlock")) return vj_get(j, 0, "anyway") >= 0;
     if (!strcmp(op, "prepare")) return vj_get(j, 0, "both") >= 0 || kd_for_both(v);
     return (!strcmp(op, "slot-add") || !strcmp(op, "slot-del") || !strcmp(op, "password-change")) && kd_for_both(v);
 }
@@ -1894,7 +1906,12 @@ static void handle_request(Chan *c, VMsg *m, int own) {
     else if (!strcmp(op, "key-state")) fido_start(c, id, FJ_INFO, 0, vi, &j, 0);
     else if (!strcmp(op, "key-pin")) fido_start(c, id, FJ_PIN, 0, vi, &j, 0);
     else if (!strcmp(op, "create")) op_create(c, id, &j, m);
-    else if (!strcmp(op, "unlock")) op_unlock(c, id, &j, m);
+    else if (!strcmp(op, "unlock")) {
+        char mark[65] = "";
+        vj_getsbuf(&j, 0, "anyway", mark, sizeof mark);
+        kd_anyway(mark);
+        op_unlock(c, id, &j, m);
+    }
     else if (!strcmp(op, "lock")) { vault_lock(v); reply_ok(c, id); }
     else if (!strcmp(op, "generate")) op_generate(c, id, &j);
     else if (!strcmp(op, "strength")) op_strength(c, id, &j);
@@ -2248,6 +2265,7 @@ int main(void) {
             ssize_t got = read(fpipe[0], buf, sizeof buf);
             for (ssize_t i = 0; i < got; i++) {
                 if (buf[i] == 't') broadcast_event("{\"ev\":\"touch\"}");
+                else if (buf[i] == 'a') broadcast_event("{\"ev\":\"touch\",\"again\":true}");
                 else if (buf[i] == 'd') { fido_done(); if (place_due) { place_due = 0; kd_place_event("place-changed", ""); } }
             }
         }

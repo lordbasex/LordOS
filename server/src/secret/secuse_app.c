@@ -13,7 +13,7 @@
 /* THE table. Passwords' are lord-vault's own requests of the same name (vault/vault.c handle_request), with the
  * members apps/passwords sent before; Mail's is the keyring item and lord-maild's "auth" sdk/mail.js sent before. */
 static const SuaVerb verbs[] = {
-    { "vault.unlock", "passwords", SUA_VAULT, "unlock", { { "password", NULL, 0 }, { "recovery", NULL, 0 }, { "pin", NULL, 0 } }, { W("method"), W("v") }, 1, NULL },
+    { "vault.unlock", "passwords", SUA_VAULT, "unlock", { { "password", NULL, 0 }, { "recovery", NULL, 0 }, { "pin", NULL, 0 } }, { W("method"), W("v"), W("anyway") }, 1, NULL },
     { "vault.create", "passwords", SUA_VAULT, "create", { { "password", NULL, 0 }, { "repeat", "password", 0 }, { "pin", NULL, 0 } }, { W("method"), B("newkey") }, 1, NULL },
     { "vault.password-change", "passwords", SUA_VAULT, "password-change", { { "old", NULL, 0 }, { "password", NULL, 0 }, { "repeat", "password", 0 } }, { { 0 } }, 0, NULL },
     { "vault.key-pin", "passwords", SUA_VAULT, "key-pin", { { "newPin", NULL, 0 }, { "repeat", "newPin", 0 } }, { { 0 } }, 0, NULL },

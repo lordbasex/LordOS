@@ -32,7 +32,7 @@ static void again(KdbxDoc *d) {
     KdbxDoc b;
     int r = kdbxw_write(d, COMP, &f, &n, err, sizeof err);
     if (d->notes & KDBXW_CANT_WRITE) { NEED(r); return; }
-    if (r && (!strcmp(err, "too-big") || !strcmp(err, "bad-kdf"))) return;
+    if (r && (!strcmp(err, "too-big") || !strcmp(err, "kdf-memory") || !strcmp(err, "bad-kdf"))) return;
     if (r) fprintf(stderr, "write: %s\n", err);
     NEED(!r);
     aes_hw_off = !aes_hw_off;                                /* written one way, read the other */
@@ -131,6 +131,7 @@ static void one(const uint8_t *p, size_t n) {
     kdbxw_max_plain = 4u << 20;
     kdbx_max_aes_rounds = 1000;
     kdbx_max_argon_kib = 256;
+    kdbx_max_argon_work = 256 * 64;
     kdbx_max_payload = 8u << 20;
     if (!n) return;
     In in = { p + 1, n - 1 };

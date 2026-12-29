@@ -25,7 +25,7 @@ int kdbx_keyfile_key(const uint8_t *kf, size_t n, uint8_t out[32]);
 /* Limits against files requesting an excessive KDF (rejected with "too-big").
  * Default: 500 million AES-KDF rounds and 2 GiB of memory for Argon2. */
 extern uint64_t kdbx_max_aes_rounds;
-extern uint64_t kdbx_max_argon_kib;
+extern uint64_t kdbx_max_argon_kib, kdbx_max_argon_work;
 /* What a file's contents may come to once inflated, and, apart, what is copied out of them when importing: attachments
  * compressed on their own (3.1), one attachment named by many entries, the path of every group. 512 MiB ("too-big"). */
 extern size_t kdbx_max_payload;

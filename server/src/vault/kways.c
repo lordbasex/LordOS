@@ -7,7 +7,7 @@
 
 #include <string.h>
 
-_Static_assert(KWAYS_BYTES >= 1 + 16 + 72 + 1 + KWAYS_MAX * (1 + 1 + 32 + 1 + 255 + 72) && BOTH_HEAD == 138, "KWAYS_BYTES");
+_Static_assert(KWAYS_BYTES >= 1 + 16 + 72 + 1 + KWAYS_MAX * (1 + 1 + 32 + 1 + 255 + 72) && BOTH_HEAD == 170, "KWAYS_BYTES");
 
 static void kek(const KWay *w, const uint8_t secret[32], uint8_t out[32]) {
     static const char *const label[] = { "", "LordOS way fido2", "LordOS way recovery", "LordOS way keyfile", "LordOS way both" };
@@ -44,6 +44,7 @@ static int kways_wrap(KWays *k, const uint8_t ring[32], const uint8_t comp[32]) 
 
 int kways_new(KWays *k, uint8_t ring[32], const uint8_t comp[32]) {
     memset(k, 0, sizeof *k);
+    k->v = 1;
     if (vc_random(k->id, 16) || vc_random(ring, 32)) return -1;
     return kways_wrap(k, ring, comp);
 }
@@ -74,10 +75,11 @@ int kways_add(KWays *k, const uint8_t ring[32], int type, int flags, const uint8
     return k->n++;
 }
 
-void kways_del(KWays *k, int i) {
-    if (i < 0 || i >= k->n) return;
+int kways_del(KWays *k, int i) {
+    if (i < 0 || i >= k->n || k->v == 2) return -1;
     memmove(&k->w[i], &k->w[i + 1], sizeof k->w[0] * (size_t)(k->n - i - 1));
     memset(&k->w[--k->n], 0, sizeof k->w[0]);
+    return 0;
 }
 
 int kways_rotate(KWays *k, uint8_t ring[32], const uint8_t comp[32], const KWKeep *keep, int n) {
@@ -106,14 +108,14 @@ static void both_of(const KWay *w, Both *t) {
     memset(t, 0, sizeof *t);
     t->pin = w->flags & 1;
     t->change = w->change;
-    memcpy(t->pk, w->pk, 32); memcpy(t->eph, w->eph, 32); memcpy(t->check, w->check, 32); memcpy(t->salt, w->salt, 32);
+    memcpy(t->pk, w->pk, 32); memcpy(t->eph, w->eph, 32); memcpy(t->check, w->check, 32); memcpy(t->salt, w->salt, 32); memcpy(t->keep, w->keep, 32);
     memcpy(t->cred, w->cred, w->ncred);
     t->cred_len = w->ncred;
 }
 
 /* what both.c calls the volume key and the safe's id */
 static void both_vk(const uint8_t ring[32], uint8_t vk[64]) {
-    static const char l[] = "LordOS vault both 1 check";
+    static const char l[] = "LordOS vault both 2 check";
     crypto_blake2b_keyed(vk, 64, ring, 32, (const uint8_t *)l, sizeof l);
 }
 _Static_assert(BOTH_ID == 4 + 32, "BOTH_ID");
@@ -129,7 +131,10 @@ static size_t pw_put(const KWPw *p, uint8_t o[38]) {
     memcpy(o + 6, p->salt, 32);
     return 38;
 }
-static int pw_ok(const KWPw *p) { return p->lanes >= 1 && p->lanes <= 8 && p->kib >= 8u * p->lanes && p->kib <= KW_KIB_MAX && p->passes >= 1 && p->passes <= KW_PASSES_MAX; }
+static int pw_ok(const KWPw *p) {
+    return p->lanes >= 1 && p->lanes <= 8 && p->kib >= 8u * p->lanes && p->kib <= KW_KIB_MAX && p->passes >= 1 && p->passes <= KW_PASSES_MAX && (uint64_t)p->kib * p->passes <= KW_WORK_MAX;
+}
+int kways_pw_weak(const KWPw *p) { return p->kib < KW_KIB_MIN || (uint64_t)p->kib * p->passes < KW_WORK_MIN; }
 
 #define BOTH_AD (16 + 16 + 38 + BOTH_BLOB_MAX)
 static size_t both_ad(const KWays *k, const Both *t, uint8_t ad[BOTH_AD]) {
@@ -154,10 +159,14 @@ static void both_kek(const KWay *w, const uint8_t mix[BOTH_PRE + 32], uint8_t ke
     sm_wipe(&c, sizeof c);
 }
 
-int kways_is_both(const KWays *k) { return k->n > 0 && k->w[0].type == KW_BOTH; }
+int kways_is_both(const KWays *k) { return k->v == 2; }
 
 int kways_pw_new(KWPw *p, uint32_t kib, uint32_t passes, uint32_t lanes) {
-    *p = (KWPw){ .kib = kib > KW_KIB_MAX ? KW_KIB_MAX : kib, .passes = (uint8_t)(passes > KW_PASSES_MAX ? KW_PASSES_MAX : passes), .lanes = (uint8_t)(lanes < 1 ? 1 : lanes > 8 ? 8 : lanes) };
+    kib = kib < KW_KIB_MIN ? KW_KIB_MIN : kib > KW_KIB_MAX ? KW_KIB_MAX : kib;
+    passes = passes < 1 ? 1 : passes > KW_PASSES_MAX ? KW_PASSES_MAX : passes;
+    while (passes < KW_PASSES_MAX && (uint64_t)kib * passes < KW_WORK_MIN) passes++;
+    while (passes > 1 && (uint64_t)kib * passes > KW_WORK_MAX) passes--;
+    *p = (KWPw){ .kib = kib, .passes = (uint8_t)passes, .lanes = (uint8_t)(lanes < 1 ? 1 : lanes > 8 ? 8 : lanes) };
     return !pw_ok(p) || vc_random(p->salt, 32) ? -1 : 0;
 }
 
@@ -172,27 +181,38 @@ int kways_pw_key(const KWPw *p, const char *password, uint8_t pwkey[32]) {
     return 0;
 }
 
-int kways_public(const uint8_t hs[32], uint8_t pk[32]) { return both_public(hs, pk) == BOTH_OK ? 0 : -1; }
+int kways_halves(const uint8_t hs[32], KWKeep *g) { return both_halves(hs, g->pk, g->secret) == BOTH_OK ? 0 : -1; }
 
 int kways_answers(const KWays *k, const uint8_t hs[32]) {
-    uint8_t pk[32];
-    if (!kways_is_both(k) || kways_public(hs, pk)) return -1;
-    for (int i = 0; i < k->n; i++) if (vc_equal(k->w[i].pk, pk, 32)) return i;
-    return -1;
+    int at = -1;
+    KWKeep *g = sm_alloc(sizeof *g);
+    if (g && kways_is_both(k) && !kways_halves(hs, g)) for (int i = 0; i < k->n && at < 0; i++) if (vc_equal(k->w[i].pk, g->pk, 32)) at = i;
+    sm_free(g);
+    return at;
 }
 
 int kways_open_both(const KWays *k, int i, const uint8_t hs[32], const uint8_t pwkey[32], uint8_t ring[32]) {
     if (i < 0 || i >= k->n || k->w[i].type != KW_BOTH) return -1;
     const KWay *w = &k->w[i];
-    uint8_t ad[BOTH_AD], *b = sm_alloc(BOTH_PRE + 32 + 32);
+    uint8_t ad[BOTH_AD], vk[64], *b = sm_alloc(BOTH_PRE + 32 + 32 + 32);
+    char id[BOTH_ID];
     Both t;
-    if (!b) return -1;
+    KWKeep *g = sm_alloc(sizeof *g);
+    if (!b || !g) { sm_free(b); sm_free(g); return -1; }
     both_of(w, &t);
     int bad = both_unlock(&t, hs, pwkey, 32, b) != BOTH_OK;
     if (!bad) {
         both_kek(w, b, b + BOTH_PRE + 32);
         bad = crypto_aead_unlock(ring, w->mac, b + BOTH_PRE + 32, w->nonce, ad, both_ad(k, &t, ad), w->ct, 32) != 0;
     }
+    if (!bad) {                                              /* and that ring key made this token, for this key */
+        both_vk(ring, vk);
+        both_id(k, id);
+        bad = !both_signed(&t, vk, id, 0, k->pw.salt, b + BOTH_PRE + 64) || kways_halves(hs, g) || !vc_equal(b + BOTH_PRE + 64, g->secret, 32);
+        sm_wipe(vk, sizeof vk);
+        if (bad) sm_wipe(ring, 32);
+    }
+    sm_free(g);
     sm_free(b);
     return bad ? -1 : 0;
 }
@@ -207,7 +227,7 @@ int kways_keep(const KWays *k, int i, const uint8_t ring[32], KWKeep *g) {
     both_of(w, &t);
     both_vk(ring, vk);
     both_id(k, id);
-    int ok = both_signed(&t, vk, id, 0, k->pw.salt);
+    int ok = both_signed(&t, vk, id, 0, k->pw.salt, g->secret);
     sm_wipe(vk, sizeof vk);
     if (!ok) return -1;
     g->type = KW_BOTH;
@@ -215,7 +235,7 @@ int kways_keep(const KWays *k, int i, const uint8_t ring[32], KWKeep *g) {
     memcpy(g->salt, w->salt, 32);
     memcpy(g->cred, w->cred, w->ncred);
     g->ncred = w->ncred;
-    memcpy(g->secret, w->pk, 32);
+    memcpy(g->pk, w->pk, 32);
     return 0;
 }
 
@@ -225,8 +245,8 @@ int kways_add_both(KWays *k, const uint8_t ring[32], const KWKeep *g, const uint
     uint8_t ad[BOTH_AD], vk[64], *b;
     char id[BOTH_ID];
     Both t;
-    if (k->n >= KWAYS_MAX || g->type != KW_BOTH || !g->ncred || (k->n && !kways_is_both(k)) || !pw_ok(&k->pw)) return -1;
-    for (int i = 0; i < k->n; i++) if (same_key(&k->w[i], g->cred, g->ncred, g->secret)) return -1;      /* that key is in already */
+    if (k->n >= KWAYS_MAX || g->type != KW_BOTH || !g->ncred || !kways_is_both(k) || !pw_ok(&k->pw) || kways_pw_weak(&k->pw)) return -1;
+    for (int i = 0; i < k->n; i++) if (same_key(&k->w[i], g->cred, g->ncred, g->pk)) return -1;      /* that key is in already */
     KWay *w = &k->w[k->n];
     memset(w, 0, sizeof *w);
     w->type = KW_BOTH;
@@ -235,17 +255,20 @@ int kways_add_both(KWays *k, const uint8_t ring[32], const KWKeep *g, const uint
     memcpy(w->salt, g->salt, 32);
     memcpy(w->cred, g->cred, g->ncred);
     w->ncred = g->ncred;
-    memcpy(w->pk, g->secret, 32);
+    memcpy(w->pk, g->pk, 32);
     both_of(w, &t);
     b = sm_alloc(BOTH_PRE + 32 + 32);
-    int bad = !b || vc_random(w->nonce, 24) || both_lock(&t, pwkey, 32, b) != BOTH_OK;
+    int bad = !b || vc_random(w->nonce, 24) || both_lock(&t, g->secret, pwkey, 32, b) != BOTH_OK;
     if (!bad) {
         both_vk(ring, vk);
         both_id(k, id);
-        both_sign(&t, vk, id, 0, k->pw.salt);
+        bad = both_sign(&t, vk, id, 0, k->pw.salt, g->secret) != BOTH_OK;
         sm_wipe(vk, sizeof vk);
+    }
+    if (!bad) {
         memcpy(w->eph, t.eph, 32);
         memcpy(w->check, t.check, 32);
+        memcpy(w->keep, t.keep, 32);
         both_kek(w, b, b + BOTH_PRE + 32);
         crypto_aead_lock(w->ct, w->mac, b + BOTH_PRE + 32, w->nonce, ad, both_ad(k, &t, ad), ring, 32);
     } else memset(w, 0, sizeof *w);
@@ -253,11 +276,23 @@ int kways_add_both(KWays *k, const uint8_t ring[32], const KWKeep *g, const uint
     return bad ? -1 : k->n++;
 }
 
+#ifdef KWAYS_TEST                                          /* the wrap over a ring key that didn't make the token (tests/kways_test.c). Never in what is installed */
+int kways_test_wrap(KWays *k, int i, const uint8_t hs[32], const uint8_t pwkey[32], const uint8_t ring[32]) {
+    uint8_t ad[BOTH_AD], b[BOTH_PRE + 32 + 32];
+    Both t;
+    KWay *w = &k->w[i];
+    both_of(w, &t);
+    if (both_unlock(&t, hs, pwkey, 32, b) != BOTH_OK) return -1;
+    both_kek(w, b, b + BOTH_PRE + 32);
+    crypto_aead_lock(w->ct, w->mac, b + BOTH_PRE + 32, w->nonce, ad, both_ad(k, &t, ad), ring, 32);
+    return 0;
+}
+#endif
 int kways_rotate_both(KWays *k, uint8_t ring[32], const uint8_t comp[32], const KWKeep *keep, int n, const KWPw *pw, const uint8_t pwkey[32]) {
     KWays w;
     uint8_t r[32];
     int bad = n < 1 || kways_new(&w, r, comp);
-    if (!bad) { w.pw = *pw; w.change = k->change + 1; }
+    if (!bad) { w.v = 2; w.pw = *pw; w.change = k->change + 1; }
     for (int i = 0; i < n && !bad; i++) bad = kways_add_both(&w, r, &keep[i], pwkey) < 0;
     if (!bad) { *k = w; memcpy(ring, r, 32); }
     sm_wipe(r, sizeof r);
@@ -267,6 +302,7 @@ int kways_rotate_both(KWays *k, uint8_t ring[32], const uint8_t comp[32], const 
 #define PUT(p, l) do { memcpy(o + n, p, l); n += l; } while (0)
 static size_t write_both(const KWays *k, uint8_t *o) {
     size_t n = 0;
+    if (k->n < 1) return 0;                                  /* there is no such block without a way in */
     o[n++] = 2;
     PUT(k->id, 16); PUT(k->nonce, 24); PUT(k->ct, 32); PUT(k->mac, 16);
     for (int i = 0; i < 8; i++) o[n++] = (uint8_t)(k->change >> (56 - 8 * i));
@@ -290,6 +326,7 @@ static int parse_both(KWays *k, const uint8_t *p, size_t n) {
     size_t q = 1;
     uint8_t b[8];
     Both t;
+    k->v = 2;
 #define GET(to, l) do { if (n - q < (size_t)(l)) goto bad; memcpy(to, p + q, l); q += (size_t)(l); } while (0)
     GET(k->id, 16); GET(k->nonce, 24); GET(k->ct, 32); GET(k->mac, 16);
     GET(b, 8);
@@ -312,7 +349,7 @@ static int parse_both(KWays *k, const uint8_t *p, size_t n) {
         w->type = KW_BOTH;
         w->flags = (uint8_t)t.pin;
         w->change = t.change;
-        memcpy(w->pk, t.pk, 32); memcpy(w->eph, t.eph, 32); memcpy(w->check, t.check, 32); memcpy(w->salt, t.salt, 32);
+        memcpy(w->pk, t.pk, 32); memcpy(w->eph, t.eph, 32); memcpy(w->check, t.check, 32); memcpy(w->salt, t.salt, 32); memcpy(w->keep, t.keep, 32);
         memcpy(w->cred, t.cred, t.cred_len);
         w->ncred = (uint8_t)t.cred_len;
         GET(w->nonce, 24); GET(w->ct, 32); GET(w->mac, 16);
@@ -355,6 +392,7 @@ int kways_parse(KWays *k, const uint8_t *p, size_t n) {
     GET(b, 1);
     if (b[0] == 2) return parse_both(k, p, n);
     if (b[0] != 1) goto bad;
+    k->v = 1;
     GET(k->id, 16); GET(k->nonce, 24); GET(k->ct, 32); GET(k->mac, 16);
     GET(b, 1);
     if (b[0] > KWAYS_MAX) goto bad;

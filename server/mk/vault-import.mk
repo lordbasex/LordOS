@@ -72,10 +72,11 @@ build/kdbxmap-fuzz: tests/kdbxmap_fuzz.c tests/covfuzz.h tests/import_smem_shim.
 	$(KDBXW_CC) $(KDBXW_SAN) -fsanitize-coverage=trace-pc -o $@ tests/kdbxmap_fuzz.c tests/import_smem_shim.c src/vault/kdbxmap.c src/vault/kdbxw.c src/vault/vmodel.c src/vault/totp.c $(KDBXW_DEP) -lm
 	./$@ 5 || { rm -f $@; exit 1; }
 test: build/kdbxmap-fuzz
-# the security key's and the recovery key's ways into a .kdbx (src/vault/kways.c)
+# the security key's and the recovery key's ways into a .kdbx (src/vault/kways.c). KW_LOW: a password's cost that thousands of tries can pay, only in the tests
+KW_LOW := -DKW_KIB_MIN=8 -DKW_WORK_MIN=16
 build/kways-test: tests/kways_test.c tests/kways_vectors.h tests/import_smem_shim.c src/vault/kways.c src/vault/both.c src/vault/both.h src/vault/kways.h src/vault/kdbxw.c $(KDBXW_DEP) $(KDBXW_HDR)
 	@mkdir -p build
-	$(KDBXW_CC) $(KDBXW_SAN) -o $@ tests/kways_test.c tests/import_smem_shim.c src/vault/kways.c src/vault/both.c src/vault/kdbxw.c $(KDBXW_DEP) -lm
+	$(KDBXW_CC) $(KDBXW_SAN) $(KW_LOW) -DKWAYS_TEST -o $@ tests/kways_test.c tests/import_smem_shim.c src/vault/kways.c src/vault/both.c src/vault/kdbxw.c $(KDBXW_DEP) -lm
 	./$@ || { rm -f $@; exit 1; }
 test: build/kways-test
 # changing how a .kdbx vault opens, with a failure at every step (src/vault/vkdbx.c change_keys, with vplace.c)
@@ -85,7 +86,7 @@ VKT_SRC := tests/vkdbx_test.c tests/import_smem_shim.c src/vault/vault.c src/vau
   src/sec/sandbox.c src/sec/cgroup.c src/pkg/crypto.c
 build/vkdbx-test: $(VKT_SRC) src/vault/vkdbx.c build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o $(wildcard src/vault/*.h) src/fsops.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -DVKDBX_TEST -DVPLACE_TEST -Dmain=vault_test_main_ -c -o build/vkt_vault.o src/vault/vault.c
-	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 $(KDBXW_SAN) -DVKDBX_TEST -DVPLACE_TEST $(foreach f,fsync unlink unlinkat rename renameat syscall,-Wl$(comma)--wrap=$(f)) -o $@ $(filter-out src/vault/vault.c,$(VKT_SRC)) build/vkt_vault.o build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -DVKDBX_TEST -DVPLACE_TEST $(KW_LOW) -Dmain=vault_test_main_ -c -o build/vkt_vault.o src/vault/vault.c
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 $(KDBXW_SAN) -DVKDBX_TEST -DVPLACE_TEST $(KW_LOW) $(foreach f,fsync unlink unlinkat rename renameat syscall,-Wl$(comma)--wrap=$(f)) -o $@ $(filter-out src/vault/vault.c,$(VKT_SRC)) build/vkt_vault.o build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
 	./$@ || { rm -f $@; exit 1; }
 test: build/vkdbx-test

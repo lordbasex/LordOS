@@ -129,7 +129,7 @@ are secret fields all the same, **for the system apps only** (never a third-part
 
 | Verb | App | Fields → members | Plain members | Where it goes (as before) |
 |---|---|---|---|---|
-| `vault.unlock` | Passwords | `password`, `recovery`, `pin` | `method`, `v` | lord-vault's `unlock` |
+| `vault.unlock` | Passwords | `password`, `recovery`, `pin` | `method`, `v`, `anyway` (the mark of the file the person was told about, docs/PASSWORDS-KDBX.md 4.4) | lord-vault's `unlock` |
 | `vault.create` | Passwords | `password`, `repeat` (compared, not sent), `pin` | `method`, `newkey` | `create` |
 | `vault.password-change` | Passwords | `old`, `password`, `repeat` | | `password-change` |
 | `vault.slot-add` | Passwords | `password`, `repeat`, `pin` | `method`, `label`, `newkey` | `slot-add` |
