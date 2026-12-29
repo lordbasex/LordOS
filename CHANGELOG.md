@@ -150,7 +150,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - *Not yet:* clouds, security keys and folders outside the home folder. *Not verified:* days of use on real disks, and the security
     review.
 
-  - **Folders and files on other disks, in the engine** (stage 1b, docs/BACKUP-JOBS.md 17). In development: the settings and the window don't offer it yet.
+  - **Folders and files on other disks, in the engine and in the settings' file** (stage 1b, docs/BACKUP-JOBS.md 17). In development: the window doesn't offer
+    it yet. Each one is known by its disk (its UUID) and not only by its path, and its number in the job is never given to another folder.
     A job can have folders and files that aren't in the home, in the three kinds of backup. They are only read: nothing is ever made or changed there.
     - When one's disk isn't there, or is taken out in the middle, the new backup has its last copy, whole, and says from which day it is. It is
       never a mix of two days. A backup never says that it copied something that it didn't.

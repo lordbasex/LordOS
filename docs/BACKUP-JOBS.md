@@ -520,8 +520,8 @@ section 17 says so. "Today" in this section is what Backups did before it (0.8.1
 | `off` | Backups turned off in Settings → Apps: nothing starts by itself. It takes the place of changing the schedule to by hand (`appsoffactions.js`), which would now have to remember one for each destination |
 | `name` | `""`: the window shows its own word for *Personal*, in the language of the day |
 | `icon` | `home`, `code`, `pictures`, `folder`; anything else is `folder` |
-| `sources` | rels; one inside another is dropped when saving. An item that isn't text is refused, `backup.sourceOutside`: stage 1b has an object there (17.1), and `BkjSource` already has room for it. **One in the home that is really another disk** mounted there, or that is behind a link, would be silently empty, because the walk never leaves the home's file system: `backup.sourceOutside` too. Only the disk knows that, so a new source is checked as a new destination is (16.5) |
-| `include` | `null`: everything of the job. A list: only that. What isn't under a source is refused, `backup.badPath`; what is excluded stays out. A mark on another disk counts as one that isn't there (`missing`). **An empty list is never "everything"**: a destination gets one when all it had was under a source that was refused (16.5). It stays, copies nothing (`backup.sourceMissing`), and goes back in a `configure` as it came. Any other empty list, of a new destination or of one that had marks, is refused, `backup.badConfig` |
+| `sources` | rels; one inside another is dropped when saving. An object is a folder or a file outside of the home (17.1). **One in the home that is really another disk** mounted there, or that is behind a link, would be silently empty, because the walk never leaves the home's file system: `backup.sourceOutside` too. Only the disk knows that, so a new source is checked as a new destination is (16.5) |
+| `include` | `null`: everything of the job, with what is outside of the home. `""` in a list is the whole home and nothing else, when the job has something outside. A list: only that. What isn't under a source is refused, `backup.badPath`; what is excluded stays out. A mark on another disk counts as one that isn't there (`missing`). **An empty list is never "everything"**: a destination gets one when all it had was under a source that was refused (16.5). It stays, copies nothing (`backup.sourceMissing`), and goes back in a `configure` as it came. Any other empty list, of a new destination or of one that had marks, is refused, `backup.badConfig` |
 | `interval`, `at` | `hourly`, `daily`, `weekly`, `manual`. `at`, "HH:MM" of the local clock, only for the two in the middle |
 | `encrypt` | It is asked for. Once `sealed`, it stays |
 | `sealed` | `true`: this destination **has been seen encrypted**, or its passphrase was set or opened here. Written by lord-server only, never taken from a `configure`, and never taken back, whatever its disk holds now. Not there in settings of before: then, where `encrypt` is asked for and what is on the disk isn't encrypted, nothing is copied nor restored until the person decides (`backup.encAsked`) |
@@ -848,21 +848,34 @@ An item of `sources` is a rel, as in 16.2, or an object:
 "places": 2,
 "sources": [ "Documents/Clients",
   { "n": 1, "path": "/media/ana/Data/Code", "uuid": "0f3c2a1e-5b77-4c1d-9a51-2f6c1e0b7d42", "sub": "Code" },
-  { "n": 2, "path": "/srv/projects/plan.ods", "uuid": "77AC-21F0", "sub": "projects/plan.ods" } ]
+  { "n": 2, "path": "/srv/projects/plan.ods", "uuid": "77AC-21F0", "sub": "projects/plan.ods", "file": true } ]
 ```
 
 | Field | |
 |---|---|
 | `path` | Where it was when it was chosen, already without links. For showing it, and the first place to look |
 | `uuid` | The file system's, as `/dev/disk/by-uuid` has it. **lord-server fills it in** from the folder it opened, and what the window sends there is ignored |
-| `sub` | The path inside that file system |
+| `sub` | The path inside that file system. lord-server's too |
+| `file` | `true`: it is a file and not a folder. lord-server's too: a folder in the place of the file, or the other way round, isn't what was chosen |
+| `empty` | `true`: the person said that it is right for it to have nothing (17.4) |
 | `n` | 1 and up, inside the job. **Never used again**, and `places` is the last one given: a file is linked with the one before by its path, size, date and permissions, so another folder in the same `n` could keep the files of the first |
 
-A destination outside of `/media` and `/run/media` (J2b) has a `uuid` too. A `uuid` that isn't there or can't be told (a disk without one)
+**What the window sends** of one is `{ "n", "path", "empty" }`; anything else there isn't read. One that the job has already is known by its `n`, and all the
+rest of it comes from this computer's settings (`bkj_fill`), also its path. **A new one has the next `n` after `places`,** given by the window, so that its marks
+and its exclusions can go with it in the same `configure`. An `n` that was another one's is refused, `backup.badConfig`. If it is refused, or taken
+out, its number is spent.
+
+**A file that doesn't have what it should is a damaged one** (16.2): an `n` over `places`, or `places` missing. Going on without it would give an old number to
+another folder.
+
+**Two sources, one inside the other,** both stay, unlike two rels: in the folder of one there may be another disk, or a Btrfs subvolume, where its own walk never
+enters. The same folder twice, by whatever path, is refused (`bkj_place_find`).
+
+A destination outside of `/media` and `/run/media` (J2b) has a `uuid` and a `sub` too, both or none; and the same folder of a disk by two paths is the same
+destination (`bkj_same`). A `uuid` that isn't there or can't be told (a disk without one)
 refuses the choice, `backup.diskNoId`: without it, a folder left by a disk that isn't there can't be told from the disk.
 
-**An older LordOS:** `backup.json` gets `"dest": ""` if the first destination is outside of `/media` and `/run/media`, which that version
-refuses. Outside sources don't change what it is given: the home and its folder.
+**An older LordOS:** `backup.json` has no `dest` if the first destination is outside of `/media` and `/run/media` (16.2): that version makes no backup then. Outside sources don't change what it is given: the home and its folder.
 
 ### 17.2 In the backup
 

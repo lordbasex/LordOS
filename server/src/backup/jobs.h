@@ -25,13 +25,15 @@
 #define BKJ_TEXT      (512u << 10)      /* bytes of the file, and of what configure is given */
 
 /* What a job copies. In the home, a text in the file: rel ("" is all of it), n 0 and the rest NULL. Outside of it, an object
- * (17.1): rel NULL, n its number in the job and in .lordos-places/<n>/, and its four fields. Stage 1 refuses an object
- * (backup.sourceOutside), so there n is always 0 */
-typedef struct { char *rel; int n, empty; char *path, *uuid, *sub; int st; } BkjSource;
+ * (17.1): rel NULL, n its number in the job and in .lordos-places/<n>/, never given to another; path, uuid and sub as place.h's
+ * BkpPlace; file: it is one, and not a folder; empty: the person said that it is right for it to have nothing. uuid NULL: just
+ * chosen in the window, and nobody has looked at it yet (bkj_fill) */
+typedef struct { char *rel; int n, empty, file; char *path, *uuid, *sub; int st; } BkjSource;
 enum { BKJ_SRC, BKJ_SRC_LEAVING, BKJ_SRC_NEW };    /* st, only backup.c's: see its "an edit of the sources" */
 typedef struct {
     char id[BKJ_ID], path[PATH_MAX];    /* id "": it has none yet (bkj_ids) */
-    char uuid[64];                      /* its file system's, only outside of /media and /run/media (17.1); "" in stage 1 */
+    char uuid[64], sub[PATH_MAX];       /* its file system's and the path in it, as place.h's BkpPlace: only of one outside of /media and /run/media (17.1). "" both: there, or
+                                         * just chosen and not looked at yet (bkj_fill) */
     char **incl;                        /* rels of the backup's tree, so also inside a place; NULL: everything of the job */
     int nincl, interval, at, encrypt;   /* interval in seconds, 0 by hand; at: minutes of the day, or -1 */
     char folder[BKJ_FOLDER];            /* the folder of LordOS-Backups it goes on with; "": its job's own (bkj_folder) */
@@ -48,7 +50,7 @@ typedef struct {
     char id[BKJ_ID], name[260], icon[12];
     BkjSource *src;
     char **excl;                        /* rels of the backup's tree */
-    int nsrc, nexcl, ndests, places;    /* places: the last n given to an outside source (17.1); 0 in stage 1 */
+    int nsrc, nexcl, ndests, places;    /* places: the last n given to an outside source (17.1). It never goes down */
     int refused;                        /* only backup.c's: one of its sources being checked was refused */
     BkjDest d[BKJ_DESTS];
 } BkjJob;
@@ -58,8 +60,22 @@ typedef struct { int version, rev, battery, off, njobs; BkjJob *j; } BkjSet;
  * whoever got a 0.
  * Every field of 16.2 must be there, but for icon, "folder", "from" and "sealed". wire: from the window, so a job's or a destination's "id" may be missing (not
  * empty) and "version" too, a job's "pending" is more sources, and what the file may have and only does nothing is refused: a job
- * without sources, a new destination with an empty "include" (whether another had it is backup.c's to say), a mark under no source (backup.badPath), a folder of a disk twice in a job (backup.destTwice) */
+ * without sources, a new destination with an empty "include" (whether another had it is backup.c's to say), a mark under no source (backup.badPath), a folder of a disk twice in a job (backup.destTwice).
+ * Of an outside source, wire takes n, path and empty: the rest is for bkj_fill */
 int    bkj_parse(const char *text, size_t n, int wire, BkjSet *out, char *err, size_t en);
+/* What only lord-server knows, after a wire bkj_parse and before anything else is done with s. old: as for bkj_ids. What was there already (a source by its n, a destination by its id and its
+ * path) gets path, uuid, sub and file from old, whatever the window said of them, and each job its `places`. A source with an n over
+ * old's `places` is a new one, and that n is its own from now on: its marks and exclusions come with it. An n that was another
+ * one's is refused (backup.badConfig), and s is only to be freed then. Also without memory */
+int    bkj_fill(BkjSet *s, const BkjSet *old, char *err, size_t en);
+/* a new source was looked at (place.h bkp_choose). -1: no memory, or the file can't have it (a control character): backup.badPath, and it is as it was */
+int    bkj_place_set(BkjSource *s, const char *path, const char *uuid, const char *sub, int file);
+/* has the job that folder already, by whatever path? Its place in src, or -1 */
+int    bkj_place_find(const BkjJob *j, const char *uuid, const char *sub);
+/* where a source is in the backup's tree: rel, or ".lordos-places/<n>" in b. Never NULL */
+const char *bkj_at(const BkjSource *s, char b[32]);
+/* is rel of that source? "" is the home, and no place is in it */
+int    bkj_covers(const BkjSource *s, const char *rel);
 /* new memory. NULL without it, and also when bkj_parse wouldn't take the text as the file: an id is missing, a path that realpath
  * gave has a control character, it is over BKJ_TEXT. Nothing is to be written then (backup.saveFailed) */
 char  *bkj_text(const BkjSet *s);
@@ -90,12 +106,12 @@ int    bkj_start(const char *jobs, size_t jn, const char *old, size_t on, BkjSet
 
 /* "<host>-<user>[~<id>]", from bkcli_host_part and bkcli_user_part. -1: no room, or a job without an id. Of a destination with a key set, BKJ_V2 goes after it */
 int    bkj_folder(const BkjJob *j, const char *host, const char *user, char *out, size_t n);
-/* are they the same place of a disk, in one job? A folder that isn't named is each kind's own, so old backups and new ones can be beside each other */
+/* are they the same place of a disk, in one job, also by two paths? A folder that isn't named is each kind's own, so old backups and new ones can be beside each other */
 int    bkj_same(const BkjDest *a, const BkjDest *b);
 int    bkj_is_v2(const char *folder);
 /* can that be such a folder's name, of any computer? Nothing else is ever opened by a name that a disk or a file gives */
 int    bkj_folder_ok(const char *s);
-/* what the engine gets (BkRun incl): *incl is new memory with pointers into j and d, NULL with *n 0 for all of the home. -1:
+/* what the engine gets (BkRun incl): *incl is new memory (free: only it) with pointers into j and d, NULL with *n 0 for all of the home and every place. -1:
  * nothing is left to copy, or no memory: no backup is made then (nincl 0 would be all of the home) */
 int    bkj_effective(const BkjJob *j, const BkjDest *d, const char ***incl, int *n);
 /* when it is due (0: never by itself). last_ok: the last good backup, 0 for none; failed: the last try did; nodest: its disk wasn't

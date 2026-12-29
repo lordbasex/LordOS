@@ -15,6 +15,7 @@
 #define WIRE_ROOM (64u << 10)           /* of BKJ_TEXT, left free by configure: for the ids, and for what bkj_adopt may add */
 #define EXCL_MAX  255                   /* bytes of an exclusion: what an older LordOS takes */
 #define DAY       86400
+#define PLACE_MAX 100000000             /* an n: as the engine's */
 
 static int refuse(char *err, size_t en, const char *code) { lerr_set(err, en, code, NULL); return -1; }
 
@@ -26,6 +27,19 @@ static int within(const char *a, const char *b) {
 static int id_ok(const char *s) { return s && strlen(s) == BKJ_ID - 1 && strspn(s, "0123456789abcdef") == BKJ_ID - 1; }
 static int excl_ok(const char *s) { return s[0] && strlen(s) <= EXCL_MAX && bk_rel_valid(s); }
 static int path_ok(const char *s) { return s[0] == '/' && strlen(s) < PATH_MAX && bk_rel_valid(s + 1); }     /* as an older LordOS reads it */
+/* the same of a job's paths: ".lordos-places/…" isn't in the home, though it goes beside what is of it */
+static int covers(const char *of, const char *rel) { return within(rel, of) && (of[0] || !within(rel, BK_PLACES_DIR)); }
+const char *bkj_at(const BkjSource *s, char b[32]) {
+    if (s->rel) return s->rel;
+    bk_place_rel(s->n, b);
+    return b;
+}
+int bkj_covers(const BkjSource *s, const char *rel) { char b[32]; return covers(bkj_at(s, b), rel); }
+static int uuid_ok(const char *s) {     /* a name of /dev/disk/by-uuid */
+    size_t n = strlen(s);
+    for (size_t i = 0; i < n; i++) if ((unsigned char)s[i] <= 0x20 || s[i] == 0x7f || s[i] == '/') return 0;
+    return n && n < sizeof ((BkjDest *)0)->uuid && s[0] != '.';
+}
 static int whole_home(const BkjJob *j) {
     for (int i = 0; i < j->nsrc; i++) if (j->src[i].rel && !j->src[i].rel[0]) return 1;
     return 0;
@@ -42,7 +56,8 @@ int bkj_folder_ok(const char *name) {
     const char *dash = strchr(s, '-');
     return dash && dash > s && dash + 1 < s + k && (!s[k] || (s[k] == '~' && id_ok(s + k + 1)));
 }
-int bkj_same(const BkjDest *a, const BkjDest *b) { return !strcmp(a->path, b->path) && !strcmp(a->folder, b->folder) && !a->keys[0] == !b->keys[0]; }
+static int same_place(const BkjDest *a, const BkjDest *b) { return !strcmp(a->path, b->path) || (a->uuid[0] && !strcmp(a->uuid, b->uuid) && !strcmp(a->sub, b->sub)); }
+int bkj_same(const BkjDest *a, const BkjDest *b) { return same_place(a, b) && !strcmp(a->folder, b->folder) && !a->keys[0] == !b->keys[0]; }
 static int keys_ok(const char *s) { return strlen(s) == 32 && strspn(s, "0123456789abcdef") == 32; }
 
 /* characters of a name: UTF-8 as it must be, without control characters. -1: it isn't */
@@ -78,8 +93,9 @@ static void list_free(char **v, int n) {
     for (int i = 0; v && i < n; i++) free(v[i]);
     free(v);
 }
+static void src_free(BkjSource *s) { free(s->rel); free(s->path); free(s->uuid); free(s->sub); }
 static void job_free(BkjJob *j) {
-    for (int i = 0; i < j->nsrc; i++) { free(j->src[i].rel); free(j->src[i].path); free(j->src[i].uuid); free(j->src[i].sub); }
+    for (int i = 0; i < j->nsrc; i++) src_free(&j->src[i]);
     free(j->src);
     list_free(j->excl, j->nexcl);
     for (int i = 0; i < j->ndests; i++) { list_free(j->d[i].incl, j->d[i].nincl); list_free(j->d[i].want, j->d[i].nwant); }
@@ -104,25 +120,51 @@ static int list_read(const JVal *a, int max, int (*ok)(const char *), char ***ou
     }
     return 0;
 }
-static int sources_read(const JVal *a, BkjJob *j, char *err, size_t en) {
+static int bool_read(const JVal *o, const char *key, int *out);
+/* a whole number from 0 to PLACE_MAX. -1: it isn't one */
+static int number_read(const JVal *v) { return v && v->type == J_NUM && v->num >= 0 && v->num <= PLACE_MAX && v->num == (int)v->num ? (int)v->num : -1; }
+/* an outside source (17.1) */
+static int place_read(const JVal *e, int wire, BkjSource *s, char *err, size_t en) {
+    const JVal *p = json_get(e, "path");
+    const char *id = json_str(e, "uuid"), *sub = json_str(e, "sub");
+    if ((s->n = number_read(json_get(e, "n"))) < 1) return refuse(err, en, "backup.badConfig");
+    if ((json_get(e, "empty") && bool_read(e, "empty", &s->empty)) || (!wire && json_get(e, "file") && bool_read(e, "file", &s->file))) return refuse(err, en, "backup.badConfig");
+    if (p || !wire) {
+        if (!p || p->type != J_STR || !path_ok(p->str)) return refuse(err, en, "backup.badPath");
+        if (!(s->path = strdup(p->str))) return refuse(err, en, "backup.badConfig");
+    }
+    if (wire) return 0;                 /* the rest isn't the window's to say (bkj_fill) */
+    if (!id || !uuid_ok(id) || !sub || !bk_rel_valid(sub)) return refuse(err, en, "backup.badConfig");
+    s->uuid = strdup(id);
+    s->sub = strdup(sub);
+    return s->uuid && s->sub ? 0 : refuse(err, en, "backup.badConfig");
+}
+static int sources_read(const JVal *a, int wire, BkjJob *j, char *err, size_t en) {
     if (!a || a->type != J_ARR) return refuse(err, en, "backup.badConfig");
     if (a->len + (size_t)j->nsrc > BKJ_SOURCES) return refuse(err, en, "backup.tooManyJobs");
     if (!j->src && !(j->src = calloc(BKJ_SOURCES, sizeof *j->src))) return refuse(err, en, "backup.badConfig");
     for (const JVal *e = a->kid; e; e = e->next) {
-        if (e->type != J_STR) return refuse(err, en, "backup.sourceOutside");
-        if (!bk_rel_valid(e->str)) return refuse(err, en, "backup.badPath");
+        if (e->type == J_OBJ) {
+            BkjSource *s = &j->src[j->nsrc++];
+            if (place_read(e, wire, s, err, en)) return -1;
+            for (int i = 0; i < j->nsrc - 1; i++) if (j->src[i].n == s->n) return refuse(err, en, "backup.badConfig");
+            continue;
+        }
+        if (e->type != J_STR) return refuse(err, en, "backup.badConfig");
+        if (!bk_rel_valid(e->str) || within(e->str, BK_PLACES_DIR)) return refuse(err, en, "backup.badPath");
         if (!(j->src[j->nsrc].rel = strdup(e->str))) return refuse(err, en, "backup.badConfig");
         j->nsrc++;
     }
     return 0;
 }
-/* one inside another, or twice, is dropped */
+/* one of the home inside another, or twice, is dropped. (Not an outside one: inside the folder of another there may be a disk, or a Btrfs subvolume, which the walk of that
+ * one never enters) */
 static void sources_tidy(BkjJob *j) {
     char gone[BKJ_SOURCES] = "";
     int n = 0;
     for (int i = 0; i < j->nsrc; i++)
         for (int k = 0; k < j->nsrc && !gone[i]; k++)
-            gone[i] = k != i && !gone[k] && within(j->src[i].rel, j->src[k].rel);
+            gone[i] = k != i && !gone[k] && j->src[i].rel && j->src[k].rel && within(j->src[i].rel, j->src[k].rel);
     for (int i = 0; i < j->nsrc; i++) {
         if (gone[i]) free(j->src[i].rel);
         else j->src[n++] = j->src[i];
@@ -151,6 +193,12 @@ static int dest_read(const JVal *o, int wire, const BkjJob *j, BkjDest *d, char 
     const char *p = json_str(o, "path");
     if (!p || !path_ok(p)) return refuse(err, en, "backup.badDest");
     memcpy(d->path, p, strlen(p) + 1);
+    const char *id = wire ? NULL : json_str(o, "uuid"), *sub = wire ? NULL : json_str(o, "sub");
+    if (!wire && (json_get(o, "uuid") || json_get(o, "sub"))) {         /* both, or none: without one of them the disk can't be told from the folder it leaves */
+        if (!id || !uuid_ok(id) || !sub || !bk_rel_valid(sub)) return refuse(err, en, "backup.badConfig");
+        memcpy(d->uuid, id, strlen(id) + 1);
+        memcpy(d->sub, sub, strlen(sub) + 1);
+    }
     const JVal *f = json_get(o, "folder");
     if (f && (f->type != J_STR || (f->str[0] && !bkj_folder_ok(f->str)))) return refuse(err, en, "backup.badConfig");
     if (f) memcpy(d->folder, f->str, strlen(f->str) + 1);
@@ -181,15 +229,16 @@ static int dest_read(const JVal *o, int wire, const BkjJob *j, BkjDest *d, char 
     if (in->type == J_NULL) return 0;
     if (list_read(in, BKJ_MARKS, bk_rel_valid, &d->incl, &d->nincl, "backup.badPath", "backup.tooManyJobs", err, en)) return -1;
     if (wire && !d->nincl && !d->id[0]) return refuse(err, en, "backup.badConfig");
-    int all = 0;
+    int all = 0, outside = 0;
+    for (int k = 0; k < j->nsrc; k++) outside |= !j->src[k].rel;
     for (int i = 0; i < d->nincl; i++) {
         int under = 0;
-        for (int k = 0; k < j->nsrc && !under; k++) under = within(d->incl[i], j->src[k].rel);
+        for (int k = 0; k < j->nsrc && !under; k++) under = bkj_covers(&j->src[k], d->incl[i]);
         /* in the file it only does nothing: the source it was under may be one that is still being checked */
         if (wire && !under) return refuse(err, en, "backup.badPath");
         all |= under && !d->incl[i][0];
     }
-    if (all) { list_free(d->incl, d->nincl); d->incl = NULL; d->nincl = 0; }          /* the whole home, of the whole home */
+    if (all && !outside) { list_free(d->incl, d->nincl); d->incl = NULL; d->nincl = 0; }          /* the whole home, of the whole home (and of nothing else: "everything" is also each place) */
     return 0;
 }
 
@@ -204,7 +253,11 @@ static int job_read(const JVal *o, int wire, BkjJob *j, char *err, size_t en) {
     for (size_t i = 0; icon && i < sizeof icons / sizeof *icons; i++) if (!strcmp(icon, icons[i])) snprintf(j->icon, sizeof j->icon, "%s", icon);
 
     const JVal *more = wire ? json_get(o, "pending") : NULL;
-    if (sources_read(json_get(o, "sources"), j, err, en) || (more && sources_read(more, j, err, en))) return -1;
+    if (sources_read(json_get(o, "sources"), wire, j, err, en) || (more && sources_read(more, wire, j, err, en))) return -1;
+    /* A file that doesn't say which numbers were given is a damaged one: with the number of a folder that was taken out, another one would go on with its files */
+    const JVal *given = wire ? NULL : json_get(o, "places");
+    if (given && (j->places = number_read(given)) < 0) return refuse(err, en, "backup.badConfig");
+    for (int i = 0; i < j->nsrc && !wire; i++) if (j->src[i].n > j->places) return refuse(err, en, "backup.badConfig");
     /* one without any copies nothing (bkj_effective). It isn't saved like that, and if it is there, it isn't the others' end */
     if (wire && !j->nsrc) return refuse(err, en, "backup.badConfig");
     sources_tidy(j);
@@ -334,17 +387,27 @@ static char *text_of(const BkjSet *s, size_t *len) {
         put(&o, ", \"icon\": "); quoted(&o, j->icon);
         put(&o, ",\n      \"sources\": [");
         for (int k = 0; k < j->nsrc; k++) {
-            if (!j->src[k].rel) o.bad = 1;                      /* 17.1's, which this can't write: never without it */
+            const BkjSource *q = &j->src[k];
             if (k) put(&o, ", ");
-            quoted(&o, j->src[k].rel ? j->src[k].rel : "");
+            if (q->rel) { quoted(&o, q->rel); continue; }
+            /* (one that nobody looked at yet isn't taken for a good file: bkj_text reads it back) */
+            put(&o, "\n        { \"n\": "); number(&o, q->n);
+            put(&o, ", \"path\": "); quoted(&o, q->path ? q->path : "");
+            put(&o, ", \"uuid\": "); quoted(&o, q->uuid ? q->uuid : "");
+            put(&o, ", \"sub\": "); quoted(&o, q->sub ? q->sub : "");
+            if (q->file) put(&o, ", \"file\": true");
+            put(&o, q->empty ? ", \"empty\": true }" : " }");
         }
-        put(&o, "],\n      \"exclude\": "); quoted_list(&o, j->excl, j->nexcl);
+        put(&o, "]");
+        if (j->places) { put(&o, ",\n      \"places\": "); number(&o, j->places); }
+        put(&o, ",\n      \"exclude\": "); quoted_list(&o, j->excl, j->nexcl);
         put(&o, ",\n      \"dests\": [");
         for (int k = 0; k < j->ndests; k++) {
             const BkjDest *d = &j->d[k];
             char at[16];
             put(&o, k ? ",\n        { \"id\": " : "\n        { \"id\": "); quoted(&o, d->id);
             put(&o, ", \"path\": "); quoted(&o, d->path);
+            if (d->uuid[0]) { put(&o, ", \"uuid\": "); quoted(&o, d->uuid); put(&o, ", \"sub\": "); quoted(&o, d->sub); }
             if (d->folder[0]) { put(&o, ", \"folder\": "); quoted(&o, d->folder); }
             if (d->folder[0] && d->from[0]) { put(&o, ", \"from\": "); quoted(&o, d->from); }
             if (d->keys[0]) { put(&o, ", \"keys\": "); quoted(&o, d->keys); }
@@ -410,6 +473,47 @@ int bkj_ids(BkjSet *s, const BkjSet *old) {
     for (int i = 0; i < s->njobs; i++) {
         if (!s->j[i].id[0] && id_new(s, old, s->j[i].id)) return -1;
         for (int k = 0; k < s->j[i].ndests; k++) if (!s->j[i].d[k].id[0] && id_new(s, old, s->j[i].d[k].id)) return -1;
+    }
+    return 0;
+}
+
+/* ---- what isn't in the home ---- */
+
+int bkj_place_set(BkjSource *s, const char *path, const char *uuid, const char *sub, int file) {
+    char *p = strdup(path), *u = strdup(uuid), *b = strdup(sub);
+    if (!p || !u || !b || !path_ok(p) || !uuid_ok(u) || !bk_rel_valid(b)) { free(p); free(u); free(b); return -1; }
+    free(s->path); free(s->uuid); free(s->sub);
+    s->path = p; s->uuid = u; s->sub = b;
+    s->file = file != 0;
+    return 0;
+}
+int bkj_place_find(const BkjJob *j, const char *uuid, const char *sub) {
+    for (int i = 0; i < j->nsrc; i++) if (j->src[i].uuid && j->src[i].sub && !strcmp(j->src[i].uuid, uuid) && !strcmp(j->src[i].sub, sub)) return i;
+    return -1;
+}
+int bkj_fill(BkjSet *s, const BkjSet *old, char *err, size_t en) {
+    for (int i = 0; i < s->njobs; i++) {
+        BkjJob *j = &s->j[i];
+        const BkjJob *was = j->id[0] ? job_by(old, j->id) : NULL;
+        int given = was ? was->places : 0;
+        j->places = given;
+        for (int k = 0; k < j->nsrc; k++) {
+            BkjSource *q = &j->src[k];
+            const BkjSource *o = NULL;
+            if (q->rel) continue;
+            for (int m = 0; was && m < was->nsrc && !o; m++) if (!was->src[m].rel && was->src[m].n == q->n) o = &was->src[m];
+            if (o && o->uuid) { if (bkj_place_set(q, o->path, o->uuid, o->sub, o->file)) return refuse(err, en, "backup.badConfig"); }
+            else if ((!o && (q->n <= given || q->n - given > BKJ_SOURCES)) || !q->path) return refuse(err, en, "backup.badConfig");
+            if (q->n > j->places) j->places = q->n;
+        }
+        for (int k = 0; k < j->ndests; k++) {
+            BkjDest *d = &j->d[k];
+            d->uuid[0] = d->sub[0] = 0;
+            for (int m = 0; was && d->id[0] && m < was->ndests; m++) if (!strcmp(was->d[m].id, d->id) && !strcmp(was->d[m].path, d->path)) {
+                memcpy(d->uuid, was->d[m].uuid, sizeof d->uuid);
+                memcpy(d->sub, was->d[m].sub, sizeof d->sub);
+            }
+        }
     }
     return 0;
 }
@@ -636,28 +740,32 @@ int bkj_folder(const BkjJob *j, const char *host, const char *user, char *out, s
 static void add(const char **v, int *n, const BkjJob *j, const char *rel) {
     int k = 0;
     for (int i = 0; i < j->nexcl; i++) if (within(rel, j->excl[i])) return;
-    for (int i = 0; i < *n; i++) if (within(rel, v[i])) return;
-    for (int i = 0; i < *n; i++) if (!within(v[i], rel)) v[k++] = v[i];
+    for (int i = 0; i < *n; i++) if (covers(v[i], rel)) return;
+    for (int i = 0; i < *n; i++) if (!covers(rel, v[i])) v[k++] = v[i];
     v[k++] = rel;
     *n = k;
 }
 int bkj_effective(const BkjJob *j, const BkjDest *d, const char ***incl, int *n) {
-    const char **v = calloc((size_t)(j->nsrc + d->nincl + 1), sizeof *v);
-    int k = 0;
+    size_t most = (size_t)(j->nsrc + d->nincl + 1);
+    const char **v = calloc(1, most * sizeof *v + (size_t)j->nsrc * 32);     /* the paths of the places are after the list */
+    char (*at)[32] = v ? (char (*)[32])(v + most) : NULL;
+    int k = 0, out = 0;
     *incl = NULL;
     *n = 0;
     if (!v) return -1;
     for (int i = 0; i < j->nsrc; i++) {
-        const char *s = j->src[i].rel;
-        if (!s) { free(v); return -1; }                         /* 17.1's: never the rest as if it were all */
+        const char *s = bkj_at(&j->src[i], at[i]);
+        out |= !j->src[i].rel;
         if (!d->incl) add(v, &k, j, s);
         for (int m = 0; m < d->nincl; m++) {
-            if (within(d->incl[m], s)) add(v, &k, j, d->incl[m]);
-            else if (within(s, d->incl[m])) add(v, &k, j, s);
+            if (covers(s, d->incl[m])) add(v, &k, j, d->incl[m]);
+            else if (covers(d->incl[m], s)) add(v, &k, j, s);
         }
     }
     if (!k) { free(v); return -1; }
-    if (!v[0][0]) { free(v); return 0; }                        /* all of the home */
+    int home = 0;
+    for (int i = 0; i < k; i++) home |= !v[i][0];
+    if (home && (!out || !d->incl)) { free(v); return 0; }      /* all of it, and every place that there is */
     *incl = v;
     *n = k;
     return 0;
