@@ -149,7 +149,14 @@
 # fs_export_scene (what apps export and record to a disk that takes its time to make a file, too; its driver.js says how).
 #   SCENE_SERVER (default build/lord-server): build/lord-server-test has the hooks some scenes ask for.
 #   SCENE_PRELOAD (a library): LD_PRELOAD for the server. SCENE_END (seconds): the first session ends by itself, waited for so long.
+#   SCENE_HERE=1: with this computer's processes and sound cards in sight. Otherwise a scene doesn't see them: the bar says who uses the
+#   microphone (/proc/asound) and the camera (every process's open files), and a call of whoever works here was in the pictures.
 cd "$(dirname "$0")/.." || exit 1
+unset PIPEWIRE_RUNTIME_DIR PULSE_SERVER PULSE_RUNTIME_PATH
+export PIPEWIRE_REMOTE=none-in-a-scene
+if [ -z "$SCENE_HERE" ] && command -v bwrap >/dev/null 2>&1 && bwrap --dev-bind / / --unshare-pid --proc /proc --tmpfs /proc/asound true 2>/dev/null; then
+    SCENE_HERE=1 exec bwrap --die-with-parent --dev-bind / / --unshare-pid --proc /proc --tmpfs /proc/asound sh tests/app_scene_headless.sh "$@"
+fi
 SCENE=${1:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}
 OUT=${2:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}
 THEME=${3:-default}
