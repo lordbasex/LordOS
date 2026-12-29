@@ -541,6 +541,12 @@ What was tried with each program: [PASSWORDS-COMPAT.md](PASSWORDS-COMPAT.md). Ex
 and needs an explicit confirmation; export to `.lvault` writes an encrypted copy with the same
 slots.
 
+**What an import leaves out is said** (`left_add` in `vault.c`, `LeftOut` in `apps/passwords/Settings.jsx`). An item takes 256 fields, texts of
+1 MB, a title of 1024 bytes and 64 attachments of up to 64 MB. What is over a limit stays out, the rest of the item comes in, and the answer has `left`:
+up to 100 lines with the item's name, what (`item`, `fields`, `files`), how many and why (`many`, `big`, `long`, `broken`, or `own`: a secret or a key
+of Mail's, only useful in the vault it is in), and the totals of all of them. Bitwarden's *linked* fields hold no value of their own (they point to another
+field) and aren't counted. Deleted items and earlier versions are never imported, from any format, and the sheet says it beforehand.
+
 ## Templates and categories
 
 Built-in categories, each with a field template (`apps/passwords/templates.js`): General,

@@ -1329,7 +1329,47 @@ static void add_field(VjB *b, const char *k, const char *t, const char *l, const
     vb_close(b, '}');
 }
 
-static int import_list(Vault *v, ImpList *L, int *cats_added) {
+/* What an import leaves out, told to the person: by the item's name, how many and why. what: "item", "fields" or "files"; why: "many" (it holds
+ * no more), "big" (over VF_MAX_ATT), "long" (a text over what an item takes), "broken" (couldn't be read), "own" (an item that is only of use to the
+ * vault it is in). The first LEFT_MAX by name; all of them in the counts. */
+#define LEFT_MAX 100
+#define IMP_FIELDS 256                       /* what vm_upsert takes in an item */
+#define IMP_TEXT (1u << 20)
+#define IMP_TITLE 1024
+typedef struct { VjB b; int n, more, items, fields, files, same; } Left;
+static void left_init(Left *l) { memset(l, 0, sizeof *l); vb_init(&l->b); vb_open(&l->b, '['); }
+static void left_add(Left *l, const char *name, const char *what, const char *why, int n) {
+    if (n < 1) return;
+    *(what[0] == 'i' ? &l->items : !strcmp(what, "files") ? &l->files : &l->fields) += n;
+    if (l->n >= LEFT_MAX) { l->more++; return; }
+    char t[200];
+    size_t k = name ? strlen(name) : 0;
+    if (k >= sizeof t) for (k = sizeof t - 1; k && ((unsigned char)name[k] & 0xc0) == 0x80; k--) {}
+    memcpy(t, name ? name : "", k);
+    t[k] = 0;
+    l->n++;
+    vb_sep(&l->b);
+    vb_open(&l->b, '{');
+    vb_ks(&l->b, "name", t);
+    vb_ks(&l->b, "what", what);
+    vb_ks(&l->b, "why", why);
+    vb_ki(&l->b, "n", n);
+    vb_close(&l->b, '}');
+}
+static void left_put(VjB *b, Left *l) {
+    vb_close(&l->b, ']');
+    if (l->n) {
+        vb_ki(b, "leftItems", l->items); vb_ki(b, "leftFields", l->fields); vb_ki(b, "leftFiles", l->files); vb_ki(b, "leftMore", l->more);
+        if (!l->b.oom) { vb_key(b, "left"); vb_raw(b, l->b.p); }
+    }
+    if (l->same) vb_ki(b, "same", l->same);
+    vb_free(&l->b);
+}
+static void left_file(Left *l, const char *name, const VEntry *e, uint64_t len, int bad) {
+    if (bad) left_add(l, name, "files", len > VF_MAX_ATT ? "big" : e->natt >= 64 ? "many" : "broken", 1);
+}
+
+static int import_list(Vault *v, ImpList *L, int *cats_added, Left *left) {
     GroupMap *gm = NULL;
     int ngm = 0, count = 0;
     for (int i = 0; i < L->ngroups; i++) group_cat(v, &gm, &ngm, L->groups[i], cats_added);
@@ -1337,12 +1377,16 @@ static int import_list(Vault *v, ImpList *L, int *cats_added) {
         ImpEntry *ie = &L->v[i];
         const char *cat = group_cat(v, &gm, &ngm, ie->group, cats_added);
         if (!cat) cat = kind_cat(ie);
+        const char *name = ie->title && ie->title[0] ? ie->title : (ie->url ? ie->url : "");
+        int nf = 0, many = 0, lng = 0;
         VjB b;
+        if (strlen(name) > IMP_TITLE) { left_add(left, name, "item", "long", 1); continue; }
         vb_init(&b);
         vb_open(&b, '{');
         vb_ks(&b, "cat", cat);
-        vb_ks(&b, "title", ie->title && ie->title[0] ? ie->title : (ie->url ? ie->url : ""));
-        if (ie->notes) vb_ks(&b, "notes", ie->notes);
+        vb_ks(&b, "title", name);
+        if (ie->notes && strlen(ie->notes) > IMP_TEXT) lng++;
+        else if (ie->notes) vb_ks(&b, "notes", ie->notes);
         vb_kb(&b, "fav", ie->favorite);
         if (ie->created) vb_kn(&b, "created", (double)ie->created);
         if (ie->modified) vb_kn(&b, "modified", (double)ie->modified);
@@ -1352,11 +1396,15 @@ static int import_list(Vault *v, ImpList *L, int *cats_added) {
         vb_close(&b, ']');
         vb_key(&b, "f");
         vb_open(&b, '[');
-        add_field(&b, "username", "text", NULL, ie->username);
-        add_field(&b, "password", "hidden", NULL, ie->password);
-        add_field(&b, "url", "url", NULL, ie->url);
-        for (int u = 0; u < ie->nurls; u++) add_field(&b, "url", "url", NULL, ie->urls[u]);
-        add_field(&b, "totp", "totp", NULL, ie->otp);
+#define FIELD(k, t, l, val) do { const char *x_ = val; if (x_ && x_[0]) { if (strlen(x_) > IMP_TEXT) lng++; else if (nf >= IMP_FIELDS) many++; else { nf++; add_field(&b, k, t, l, x_); } } } while (0)
+        FIELD("username", "text", NULL, ie->username);
+        FIELD("password", "hidden", NULL, ie->password);
+        FIELD("url", "url", NULL, ie->url);
+        int code = ie->otp && ie->otp[0];                    /* its place is kept: of what an item has, it is what can't be typed again */
+        nf += code;
+        for (int u = 0; u < ie->nurls; u++) FIELD("url", "url", NULL, ie->urls[u]);
+        nf -= code;
+        FIELD("totp", "totp", NULL, ie->otp);
         for (int f = 0; f < ie->nfields; f++) {
             static const char *tn[] = { "text", "hidden", "url", "date", "number", "totp" };
             const ImpField *fi = &ie->fields[f];
@@ -1368,8 +1416,9 @@ static int import_list(Vault *v, ImpList *L, int *cats_added) {
             static const char *keys[] = { "holder", "number", "expiry", "cvv", "pin", "brand", "email", "phone", "address", "ssid", "security",
                                           "host", "port", "server", "account", "service", "product", "license", "document", NULL };
             for (int q = 0; keys[q]; q++) if (fi->key && !strcmp(fi->key, keys[q])) known = keys[q];
-            add_field(&b, known ? known : key, tn[ty], known ? NULL : fi->key, fi->value);
+            FIELD(known ? known : key, tn[ty], known ? NULL : fi->key, fi->value);
         }
+#undef FIELD
         vb_close(&b, ']');
         vb_close(&b, '}');
         Vj j;
@@ -1380,7 +1429,14 @@ static int import_list(Vault *v, ImpList *L, int *cats_added) {
             vj_free(&j);
         }
         vb_free(&b);
-        for (int a = 0; e && a < ie->natts; a++) att_add_bytes(v, e, ie->atts[a].name, NULL, ie->atts[a].data, ie->atts[a].len);
+        if (!e) { left_add(left, name, "item", "broken", 1); continue; }
+        left_add(left, name, "fields", "many", many);
+        left_add(left, name, "fields", "long", lng);
+        int big = 0, over = 0, bad = 0;
+        for (int a = 0; a < ie->natts; a++) if (att_add_bytes(v, e, ie->atts[a].name, NULL, ie->atts[a].data, ie->atts[a].len)) *(ie->atts[a].len > VF_MAX_ATT ? &big : e->natt >= 64 ? &over : &bad) += 1;
+        left_add(left, name, "files", "big", big);
+        left_add(left, name, "files", "many", over);
+        left_add(left, name, "files", "broken", bad);
     }
     free(gm);
     return count;
@@ -1413,10 +1469,12 @@ static void op_import(Chan *c, uint32_t id, Vault *v, const Vj *j, const VMsg *m
     for (int i = 0; i < L.n; i++) for (int a = 0; a < L.v[i].natts; a++) more += L.v[i].atts[a].len;
     if (more && !vault_room(v, more)) { imp_free(&L); reply_err(c, id, "too-big"); return; }
     int added = 0;
-    int count = import_list(v, &L, &added);
+    Left left;
+    left_init(&left);
+    int count = import_list(v, &L, &added, &left);
     imp_free(&L);
     int sr = vault_save(v);
-    if (sr != VF_OK) { reply_err(c, id, vf_strerror(sr)); return; }
+    if (sr != VF_OK) { vb_free(&left.b); reply_err(c, id, vf_strerror(sr)); return; }
     static const char *kn[] = { "unknown", "kdbx", "keepassxc-csv", "bitwarden-json", "bitwarden-csv", "chrome-csv", "firefox-csv", "apple-csv", "lordos-csv" };
     VjB b;
     vb_init(&b);
@@ -1426,6 +1484,7 @@ static void op_import(Chan *c, uint32_t id, Vault *v, const Vj *j, const VMsg *m
     vb_ki(&b, "cats", added);
     vb_ks(&b, "format", kind >= 0 && kind <= IMP_LORD_CSV ? kn[kind] : "?");
     vb_kn(&b, "ms", round(ms));
+    left_put(&b, &left);
     vb_close(&b, '}');
     reply(c, id, &b);
     vault_event("changed", (int)(v - vaults));
@@ -1536,33 +1595,41 @@ static void op_import_vault(Chan *c, uint32_t id, Vault *v, const Vj *j, const V
     sm_free(plain);
     if (r != VF_OK) { sm_wipe(vk, 32); sm_free(d); vf_header_free(&h); reply_err(c, id, r == VF_EBADKEY || r == VF_ENOSLOT ? "bad-key" : vf_strerror(r)); return; }
     int count = 0;
+    Left left;
     uint64_t more = 0;
     for (int i = 0; i < om.n; i++) if (!vm_find(&v->m, om.e[i]->id)) for (int a = 0; a < om.e[i]->natt; a++) more += om.e[i]->att[a].size;
     if (more && !vault_room(v, more)) { vm_free(&om); sm_wipe(vk, 32); sm_free(d); vf_header_free(&h); reply_err(c, id, "too-big"); return; }
+    left_init(&left);
     for (int i = 0; i < om.n; i++) {
         VEntry *e = om.e[i];
-        if (vm_find(&v->m, e->id) || e->sealed || e->mailkey) continue;  /* already there (same entry), a sealed item, a Mail key */
+        if (e->trash) continue;                                          /* deleted: as from every other format */
+        if (vm_find(&v->m, e->id)) { left.same++; continue; }            /* already there (same entry) */
+        if (e->sealed || e->mailkey) { left_add(&left, e->title, "item", "own", 1); continue; }
         VjB b; vb_init(&b);
         vm_entry_json(&b, e, 1, 0);
         Vj ej; VEntry *ne = NULL; char err[64];
         if (!b.oom && !vj_parse(&ej, b.p, b.n)) { if (!vm_upsert(&v->m, &ej, 0, &ne, err, sizeof err)) count++; vj_free(&ej); }
         vb_free(&b);
-        for (int a = 0; ne && a < e->natt; a++)
-            for (int p = 0; p < h.natts; p++) {
+        if (!ne) { left_add(&left, e->title, "item", "broken", 1); continue; }
+        for (int a = 0; a < e->natt; a++) {
+            int bad = 1;
+            for (int p = 0; p < h.natts && bad; p++) {
                 if (memcmp(h.atts[p].id, e->att[a].id, 16) || h.atts[p].off + h.atts[p].len > len) continue;
                 uint8_t *pt = sm_alloc(h.atts[p].len + 1);
                 if (pt && vf_att_open(vk, h.vault_id, e->att[a].id, d + h.atts[p].off, h.atts[p].len, e->att[a].nonce, e->att[a].mac, pt) == VF_OK)
-                    att_add_bytes(v, ne, e->att[a].name, e->att[a].mime, pt, h.atts[p].len);
+                    bad = att_add_bytes(v, ne, e->att[a].name, e->att[a].mime, pt, h.atts[p].len) != 0;
                 sm_free(pt);
             }
+            left_file(&left, e->title, ne, e->att[a].size, bad);
+        }
     }
     vm_free(&om);
     sm_wipe(vk, 32);
     sm_free(d);
     vf_header_free(&h);
     r = vault_save(v);
-    if (r != VF_OK) { reply_err(c, id, vf_strerror(r)); return; }
-    VjB b; vb_init(&b); vb_open(&b, '{'); vb_kb(&b, "ok", 1); vb_ki(&b, "count", count); vb_close(&b, '}');
+    if (r != VF_OK) { vb_free(&left.b); reply_err(c, id, vf_strerror(r)); return; }
+    VjB b; vb_init(&b); vb_open(&b, '{'); vb_kb(&b, "ok", 1); vb_ki(&b, "count", count); left_put(&b, &left); vb_close(&b, '}');
     reply(c, id, &b);
     vault_event("changed", (int)(v - vaults));
 }

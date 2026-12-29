@@ -14,6 +14,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 - **Passwords opened twice while it was starting is one window.** Opening it again before its window was there, as two files at once do, started
   a second one. And in its first screen, in a window narrower than 720 points, the ways to open a file no longer go beyond the edges.
+- **Passwords: importing says what it left out.** An item takes up to 256 fields, 64 attachments of up to 64 MB each, and texts of up to 1 MB. Until now an
+  item with more fields than that, and any attachment over the limits, didn't come in and nothing said so. Now the item comes in with what fits,
+  its one-time code always among it, and the sheet lists what stayed out: each item's name, how many fields or attachments, and why. The same when joining a
+  copy of a vault (`.lvault`), which also says how many items were already there. Items that were in that copy's trash no longer come back as if
+  they hadn't been deleted. And the sheet says before starting that deleted items and earlier versions of an item aren't imported.
 - **Passwords: a vault with too many attachments no longer stops opening.** In LordOS's earlier format (`.lvault`), each attachment has a limit but
   all of them together had none when saving. With more than about 768 MB of them the vault was saved, and after it was locked it didn't open
   again. Now the attachments of one vault can add up to 512 MB. One more says it is too big and isn't added, and everything else goes on being saved.

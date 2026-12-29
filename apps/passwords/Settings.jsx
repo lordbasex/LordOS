@@ -1,9 +1,9 @@
 // Settings.jsx — vault settings (ways to unlock, recovery key, auto-lock, clipboard, Argon2id),
 // import and export, and editing categories and tags. Each sheet is built from inset groups
 // (Group) with the one primary action in the footer (docs/DESIGN.md).
-import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, usePassword, samePasswords, Segmented, t, formatDate } from '@lordos/sdk';
+import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, ScrollView, usePassword, samePasswords, Segmented, t, formatDate } from '@lordos/sdk';
 import { useState } from 'react';
-import { app, req, reqSecret, PLAIN, refreshStatus, reload, errorText, toast, isKdbx, placesOk, setMeta, setCats, setTags, attachKey, curVault } from './api.js';
+import { app, req, reqSecret, PLAIN, refreshStatus, reload, errorText, toast, isKdbx, placesOk, setMeta, setCats, setTags, attachKey, curVault, shown } from './api.js';
 import { allCategories, BUILTIN, ICONS, COLORS, FIELD_TYPES, catName, builtinById } from './templates.js';
 import { Sheet, Label, Hint, Warning, FilePicker, Choice, CatIcon, StrengthBar, Group, Check, RED, GREEN, fileReq, fileName } from './ui.jsx';
 import { Glyph, iconKind } from './glyphs.jsx';
@@ -161,6 +161,31 @@ function Row({ label, hint, children }) {
 
 // ---- import ----
 
+// what didn't come in, by the item's name: how many and why (vault.c left_add). The names come from the file: shown as text, without marks that reorder it
+const LEFT_KINDS = { item: 'leftItems', fields: 'leftFields', files: 'leftFiles' };
+function LeftOut({ res }) {
+  const th = useTheme();
+  const total = Object.values(LEFT_KINDS).filter((k) => res[k] > 0).map((k) => t(`passwords.imp.${k}`, { count: res[k] })).join(' · ');
+  return (
+    <View accessibilityRole="alert" style={{ gap: 6, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: 'rgba(255,159,10,0.12)', border: '1px solid rgba(255,159,10,0.4)' }}>
+      <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, lineHeight: 18, textAlign: 'start' }}>{t('passwords.imp.left')}</Text>
+      <Text style={{ fontSize: 12, color: th.text, lineHeight: 17, textAlign: 'start' }}>{total}</Text>
+      <ScrollView style={{ maxHeight: 150 }}>
+        <View style={{ gap: 6, paddingInlineEnd: 10 }}>
+          {res.left.map((x, i) => (
+            <View key={i} style={{ gap: 1 }}>
+              <Text style={{ fontSize: 12, fontWeight: 600, color: th.text, whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{shown(x.name) || '—'}</Text>
+              <Text style={{ fontSize: 12, color: th.textDim, lineHeight: 16, textAlign: 'start' }}>{x.what === 'item' ? t(`passwords.imp.why.${x.why}`) : `${t(`passwords.imp.${LEFT_KINDS[x.what]}`, { count: x.n })} · ${t(`passwords.imp.why.${x.why}`)}`}</Text>
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+      {res.leftMore ? <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('passwords.imp.leftMore', { count: res.leftMore })}</Text> : null}
+      <Text style={{ fontSize: 12, color: th.textDim, lineHeight: 17, textAlign: 'start' }}>{t('passwords.imp.leftStay')}</Text>
+    </View>
+  );
+}
+
 export function ImportSheet({ onClose }) {
   const th = useTheme();
   const [file, setFile] = useState('');
@@ -209,6 +234,7 @@ export function ImportSheet({ onClose }) {
         </View>
       )}
       {isKdbx && <Hint>{t('passwords.imp.kdbxHint')}</Hint>}
+      {res ? null : <Hint>{t('passwords.imp.notBrought')}</Hint>}
       {err ? <Text style={{ fontSize: 12, color: RED }}>{err}</Text> : null}
       {res && (
         <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: 'rgba(48,209,88,0.12)',
@@ -218,9 +244,11 @@ export function ImportSheet({ onClose }) {
           <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, lineHeight: 18 }}>{t('passwords.imp.done', { count: res.count })}</Text>
           {res.format && <Text style={{ fontSize: 12, color: th.textDim }}>{t('passwords.imp.detected', { format: t(`passwords.fmt.${res.format}`) })}</Text>}
           {res.cats ? <Text style={{ fontSize: 12, color: th.textDim }}>{t('passwords.imp.cats', { count: res.cats })}</Text> : null}
+          {res.same ? <Text style={{ fontSize: 12, color: th.textDim }}>{t('passwords.imp.same', { count: res.same })}</Text> : null}
           </View>
         </View>
       )}
+      {res?.left?.length ? <LeftOut res={res} /> : null}
       {picking && <FilePicker title={picking === 'file' ? t('passwords.imp.choose') : t('passwords.imp.chooseKey')} onClose={() => setPicking(null)}
         filter={picking === 'file' ? (n) => /\.(csv|json|kdbx|lvault)$/i.test(n) : null}
         onPick={(p) => { if (picking === 'file') setFile(p); else setKey(p); setPicking(null); }} />}
