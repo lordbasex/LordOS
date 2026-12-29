@@ -160,6 +160,7 @@ static int thread_go(void *(*fn)(void *), void *arg) {
 }
 
 #ifdef BKO_TEST
+double bko_told_s = 15;
 int bko_idle(void);
 int bko_idle(void) { pthread_mutex_lock(&mu); int r = !running; pthread_mutex_unlock(&mu); return r; }
 void bko_point(int n);                                              /* the test's: a question's thread waits there while something else happens */

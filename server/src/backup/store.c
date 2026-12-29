@@ -1536,6 +1536,12 @@ int bst_left(int mfd, const BkSealed *k, const char *id) {
         sha256(b, n, h);
         /* (a head that nobody signed as it is, or a list that isn't the signed one: no computer opens that) */
         r = n != u->list_size || memcmp(h, u->list_sha, 32) || !word ? BST_NONE : ours ? BST_SOME : k && word > 0 ? BST_ELSEWHERE : BST_UNKNOWN;
+        if (r == BST_SOME && k->nkeys) {                /* one of the set may have made it with keys that this one hasn't: 5, "both took something off" */
+            Mem m = { b, n };
+            Buf t = { 0 };
+            if (age_open(k->keys, k->nkeys, mem_from, &m, mem_to, &t) == AGE_ENOKEY) r = BST_ELSEWHERE;
+            free(t.p);
+        }
     }
     free(b);
 out:
@@ -1942,7 +1948,7 @@ BkView *bst_view(int mfd, const BkSealed *k, const char *id, char *err, size_t e
         if ((b = whole(bdir, name, FILE_READ, &n)) && n == u->list_size && (sha256(b, n, h), !memcmp(h, u->list_sha, 32))) {
             Mem m = { b, n };
             int r = age_open(k->keys, k->nkeys, mem_from, &m, mem_to, &t);
-            if (r == AGE_ENOKEY) why = "backup.locked";
+            if (r == AGE_ENOKEY) why = k->nkeys ? "backup.keysOther" : "backup.locked";      /* (another computer of the set made it after both changed how they open) */
             snprintf(head, sizeof head, "LordOS list 2\nid %s\n", id);
             In i = { t.p, t.p + t.n };
             ok = !r && !t.bad && t.p && !lit(&i, head);

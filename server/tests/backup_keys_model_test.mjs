@@ -85,9 +85,14 @@ eq([K.minutesLeft({ open: 0 }), K.minutesLeft({ open: 1 }), K.minutesLeft({ open
 
 // what a destination's folder has that is told, and what of it can be deleted
 eq(K.folderNotes(null), []);
-eq(K.folderNotes({ damaged: [{ id: '2026-12-02-100000', readable: false }] })[0].first, 'damaged.none');
-eq(K.folderNotes({ damaged: [], others: 0, newer: 0, older: false }), []);
-eq(K.folderNotes({ damaged: [{ id: '2026-12-01-100000', readable: true }, { id: '2026-12-02-100000', readable: false }], others: 3, newer: 2, older: true }), [{ key: 'damaged', id: '2026-12-01-100000', first: 'damaged.some', more: 1 }, { key: 'newer' }, { key: 'older' }, { key: 'unsigned', count: 3 }]);
+eq(K.folderNotes({ damaged: [{ id: '2026-12-02-100000', left: 'none' }] }), [{ key: 'damaged', id: '2026-12-02-100000', first: 'damaged.none', body: 'damaged.body', more: 0, deletes: true }]);
+eq(K.folderNotes({ damaged: [], others: 0, newer: 0, unread: 0, older: false }), []);
+eq(K.folderNotes({ damaged: [{ id: '2026-12-01-100000', left: 'some' }, { id: '2026-12-02-100000', left: 'none' }], others: 3, newer: 2, older: true }), [{ key: 'damaged', id: '2026-12-01-100000', first: 'damaged.some', body: 'damaged.body', more: 1, deletes: true }, { key: 'newer' }, { key: 'older' }, { key: 'unsigned', count: 3 }]);
+// what another computer can restore, or what can't be told now, is never said to be lost nor offered to be deleted, whatever is beside it; an answer that isn't known counts as not told
+for (const [left, first] of [['elsewhere', 'damaged.elsewhere'], ['unknown', 'damaged.unknown'], ['something new', 'damaged.unknown'], [undefined, 'damaged.unknown']])
+  eq(K.folderNotes({ damaged: [{ id: 'a', left }, { id: 'b', left: 'none' }, { id: 'c', left }] }),
+    [{ key: 'damaged', id: 'b', first: 'damaged.none', body: 'damaged.body', more: 0, deletes: true }, { key: 'damaged', id: 'a', first, body: 'damaged.stays', more: 1 }], String(left));
+eq(K.folderNotes({ unread: 2, others: 1 }), [{ key: 'unread', count: 2 }, { key: 'unsigned', count: 1 }]);
 eq(K.folderNotes({ newer: 1 }).some((x) => x.id), false, 'one of a newer LordOS is never offered to be deleted');
 eq([K.mends({ why: 'backup.keysLeftOut' }), K.mends({ why: 'backup.keysLost', later: {} }), K.mends({ why: 'backup.keysLost', later: null }), K.mends({ why: 'backup.keysUnread' }), K.mends(null)], ['open', 'join', '', '', '']);
 eq(K.laterOf({ id: ID }, { later: { n: 5, mode: 'key', ways: [] }, replaced: true }).replaced, true);

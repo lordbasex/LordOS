@@ -60,7 +60,7 @@ static void backs_up(void) {
     snprintf(t, sizeof t, "what %c wrote before backup %d", me, keep_n("made", 0) + 1);
     put("letter.txt", t, 3000);
     const char *no = run_at("Own", own);
-    if (!no[0]) { keep_n("made", 1); snprintf(t, sizeof t, "what %c wrote before backup %d", me, keep_n("made", 0)); save(one_folder() ? "last" : (char[]){ me, '-', 'l', 'a', 's', 't', 0 }, t); }
+    if (!no[0]) { keep_n("made", 1); snprintf(t, sizeof t, "what %c wrote before backup %d", me, keep_n("made", 0)); keep_("last", t); char id[BK_ID_LEN]; taken("Own", 0); looked(); last_id_of("Own", own, id); keep_("id", id); }
     CHECK(!no[0], "%c: a backup: %s", me, no);
     free(own);
 }
@@ -180,25 +180,34 @@ static void changes(int in) {
     backs_up();
     free(sid);
 }
-static void all_there(const char *job, const char *dest, const char *of) {
-    int made = made_by(*of);
-    char want[100], got[200] = "", id[BK_ID_LEN], p[700];
-    CHECK(count_of(dest) == made, "%c: every backup of %s is in the list: %d of %d (%d that nobody known signed), %s", me, of, count_of(dest), made, (int)json_num(dest_st(dest), "others", -1), json_str(dest_st(dest), "why"));
-    last_id_of(job, dest, id);
-    char *l = load(one_folder() ? "last" : (char[]){ *of, '-', 'l', 'a', 's', 't', 0 });
-    snprintf(want, sizeof want, "%s", l ? l : "?");
-    free(l);
-    put("letter.txt", "something else now", 0);
-    const char *no = restore_all(job, dest);
-    char *f = sh("cat '%s/letter.txt' '%s/letter (r).txt' 2>/dev/null | tr -d '\\0' | head -c 120", H, H);
-    CHECK(!no[0] && memmem(f, strlen(f), want, strlen(want)), "%c: the last one of %s is restored: '%s' (%.60s)", me, of, no, f);
-    (void)got; (void)p;
-    free(f);
-    snprintf(p, sizeof p, "%s/letter (r).txt", H);
-    unlink(p);
+/* job: of's folder. The last backup that `of` made is restored whole. And the others' of that folder, when it is everybody's: they are in the list and are restored, or it is
+ * told that they are there. seen: each has opened by now what the rest changed, so nothing is left to be told, but when two took something off without seeing the other's
+ * (docs/BACKUP-KEYS.md 5): then what the other one made may open only there, and it says that. One's own are always in the list, and open */
+static void all_there(const char *job, const char *dest, char of, int seen) {
+    int made = made_by(of), n = count_of(dest), others = (int)json_num(dest_st(dest), "others", -1);
+    char *apart = load("went-apart");
+    int all = !one_folder() || (seen && !*apart);
+    CHECK(n + others == made && n >= keep_n("made", 0) && (!all || !others), "%c: every backup of %c is in the list: %d of %d (%d that nobody known signed), %s", me, of, n, made, others, json_str(dest_st(dest), "why"));
+    for (const char *x = one_folder() ? "ABC" : (char[]){ of, 0 }; *x; x++) {
+        char f[40], p[700];
+        snprintf(f, sizeof f, "%c-id", *x);
+        char *id = load(f), *listed;
+        snprintf(f, sizeof f, "%c-last", *x);
+        char *want = load(f);
+        put("letter.txt", "something else now", 0);
+        const char *no = *id ? restore_one(job, dest, id) : "";
+        listed = sh("cat '%s/letter.txt' '%s/letter (r).txt' 2>/dev/null | tr -d '\\0' | head -c 120", H, H);
+        int whole = !no[0] && memmem(listed, strlen(listed), want, strlen(want)), told = strstr(no, "keysOther") || strstr(no, "noSuchBackup");
+        CHECK(!*id || whole || (told && *x != me && !all), "%c: the last one of %c is restored: '%s' (%.60s)", me, *x, no, listed);
+        if (*id && !whole) printf("    %c, the last one of %c: %s\n", me, *x, no);
+        free(id); free(want); free(listed);
+        snprintf(p, sizeof p, "%s/letter (r).txt", H);
+        unlink(p);
+    }
+    free(apart);
 }
 /* the window is opened: whatever it says that another computer changed is opened, and then this one's backups are all there and go on */
-static void at_the_end(void) {
+static void at_the_end(int seen) {
     on();
     char *own = keep("own"), *sid = load("set");
     for (const char *x = "ABC"; *x; x++) {
@@ -214,13 +223,21 @@ static void at_the_end(void) {
         snprintf(d, sizeof d, "%s", dest_id);
         const JVal *l = json_get(dest_st(d), "later");
         if (l && l->type == J_OBJ) {
-            const char *a = opens_with_any((BackupKeysAsk){ .what = "open", .set = sid, .job = job_id(job), .dest = d });
+            /* the newest password may open only its own, and then the window asks still: the person goes on with the ones of before */
+            char a[64] = "wrong";
+            int still = 1;
+            for (int i = npw(); i >= 1 && still; i--) {
+                const char *r = asks((BackupKeysAsk){ .what = "open", .set = sid, .job = job_id(job), .dest = d, .proof = "password", .proof_password = pw(i) });
+                if (strcmp(r, "wrong")) snprintf(a, sizeof a, "%s", r);
+                int out = !strcmp(r, "done") && bko_outside(sid);
+                CHECK(!out, "%c took up %c's, and is out of it", me, *x);
+                looked();
+                still = (l = json_get(dest_st(d), "later")) && l->type == J_OBJ;
+            }
             CHECK(!strcmp(a, "done") || !strcmp(a, "not-ours"), "%c opens %c's, which was changed: %s", me, *x, a);
+            if (!strcmp(a, "not-ours")) save("went-apart", "1");
             printf("    %c takes up %c's: %s\n", me, *x, a);
-            /* before anything else is opened, which would mend it by itself: it isn't left out of what it took up, and nothing asks for the same again */
-            CHECK(strcmp(a, "done") || !bko_outside(sid), "%c took up %c's, and is out of it", me, *x);
-            looked();
-            CHECK(json_get(dest_st(d), "later")->type == J_NULL, "%c: it is still told to open %c's after %s", me, *x, a);
+            CHECK(!still, "%c: with every password there has been, it is still told to open %c's: %s", me, *x, a);
         }
         free(folder);
     }
@@ -229,10 +246,9 @@ static void at_the_end(void) {
     const char *a = opens_with_any((BackupKeysAsk){ .what = "open", .set = sid, .job = job_id("Own"), .dest = own });
     CHECK(!strcmp(a, "done"), "%c opens its own: %s", me, a);
     looked();
-    char name[2] = { me, 0 };
-    all_there("Own", own, name);
+    all_there("Own", own, me, seen);
     backs_up();
-    all_there("Own", own, name);
+    all_there("Own", own, me, seen);
     free(own); free(sid);
 }
 /* in one folder: the end of the last backup of another computer is cut, and this one frees room. (dest_st: what the window is told) */
@@ -282,7 +298,7 @@ static void a_new_one(void) {
     on();
     char *r = load("rec");
     for (const char *x = "ABC"; *x; x++) {
-        char f[20], job[20], name[2] = { *x, 0 }, d[40];
+        char f[20], job[20], d[40];
         snprintf(f, sizeof f, "%c-folder", *x);
         char *folder = load(f);
         if (!folder || !folder[0] || (one_folder() && *x != 'A')) { free(folder); continue; }
@@ -291,7 +307,7 @@ static void a_new_one(void) {
         snprintf(d, sizeof d, "%s", dest_id);
         ASK("done", .what = "open", .job = job_id(job), .dest = d, .proof = "recovery", .proof_recovery = r);
         looked();
-        all_there(job, d, name);
+        all_there(job, d, *x, 0);
         free(folder);
         backup_away();
         looked();
@@ -329,7 +345,7 @@ static int order(const char *all) {
     for (; *w; w++) if (*w != 'C' || three) bad |= step("end", *w, "", t);
     bad |= step("new", 'Z', "", t);
     /* and once more, now that each has seen what the others did */
-    for (w = "AB"; *w; w++) bad |= step("end", *w, "", t);
+    for (w = "AB"; *w; w++) bad |= step("end", *w, "seen", t);
     printf("  %-14s %s\n", all, bad ? "FAILED" : "right");
     fflush(stdout);
     if (!bad || !getenv("KEEP")) { snprintf(c, sizeof c, "chmod -R u+w '%s'; find '%s' -delete", t, t); if (system(c)) { } } else printf("  kept: %s\n", t);
@@ -354,7 +370,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(w, "join")) { joins(argv[4]); says_folder(); }
         else if (!strcmp(w, "change")) changes(!strcmp(argv[4], "in"));
         else if (!strcmp(w, "cut")) somebodys_cut();
-        else if (!strcmp(w, "end")) at_the_end();
+        else if (!strcmp(w, "end")) at_the_end(!strcmp(argv[4], "seen"));
         else if (!strcmp(w, "new")) a_new_one();
         else return 2;
         fflush(stdout);

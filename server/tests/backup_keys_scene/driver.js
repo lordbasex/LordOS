@@ -239,8 +239,11 @@
     b.set(id, { why: 'backup.keysUnread', later: null, replaced: false }); await sleep(300); await shot('its copy cannot be read now');
     // the folder
     const bad = '2026-11-03-100000';
-    b.keyed('password', {}, { why: '', state: 'idle', damaged: [{ id: bad, readable: true }], older: true, others: 2 }); await sleep(400); await shot('a damaged one, an earlier way and others');
+    b.keyed('password', {}, { why: '', state: 'idle', damaged: [{ id: bad, left: 'some' }], older: true, others: 2 }); await sleep(400); await shot('a damaged one, an earlier way and others');
     await click(t('backup.delete')); await shot('the damaged one is deleted: asked first'); step('it is asked', shown(t('backup.deleteTitle'))); await click(t('backup.cancel'));
+    b.keyed('password', {}, { damaged: [{ id: bad, left: 'elsewhere' }], older: false, others: 0, unread: 2 }); await sleep(400); await shot('one that another computer can restore, and two that cannot be read now');
+    step('it is said where it is restored, and nothing offers to delete it', shown(x('damaged.elsewhere')) && shown(x('damaged.stays')) && shown(x('unread.title')) && !shown(t('backup.delete')));
+    b.keyed('password', {}, { damaged: [{ id: bad, left: 'unknown' }], unread: 0 }); await sleep(400); await shot('one that cannot be told now'); step('nor this one', shown(x('damaged.unknown')) && !shown(t('backup.delete')));
     b.keyed('password', {}, { damaged: [], older: false, others: 0, newer: 1 }); await sleep(400); await shot('one of a newer LordOS'); step('nothing offers to delete it', shown(x('newer.title')) && !shown(t('backup.delete')));
   };
   // opened with lordos-backup (the end of the flows above, for its notice stays over the window)

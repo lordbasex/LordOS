@@ -134,9 +134,19 @@ At most 256 MB in one backup, and only when the disk has twice that and 1 GB mor
 Which backups stay is as before ([SYSTEM.md](SYSTEM.md)), counting only the signed ones. A piece is deleted when no `.use` in the folder names it,
 **whoever signed it**: another computer of the set may go on with the job before this one knows of it. While one `.use` can't be read, nothing is deleted,
 because it may name any piece. The window says which one it is, and deletes it when the person says so; the next backup frees the room.
-It also says whether something of it can still be restored: when its head and its list are right it opens as any other, and only what is damaged fails; when either is damaged, nothing of it can be opened.
+It also says whether something of it can still be restored (`damaged[].left`). Nothing is said to be lost in a doubt, and only the first two can be deleted, also with `lordos-backup`:
 
-One that a **newer LordOS** made (its first line has a version that this one doesn't know) stops it the same, and isn't damaged: it is told apart, and nothing offers to delete it.
+| `left` | When | Deleted here |
+|---|---|---|
+| `some` | its head and its list are right, and signed by a computer that this one knows: it opens as any other, and only what is damaged fails | yes |
+| `none` | it was shown that no computer can open it: its head is broken or isn't signed by who it says, or its list is missing or isn't the one that was signed | yes |
+| `elsewhere` | its head and its list are right, and a computer that this one doesn't know made it: it is restored from there | no |
+| `unknown` | anything else: an error of the disk, or no keys to look with | no |
+
+One that **can't be read now** (an error of the disk, no permission) isn't another computer's nor damaged: `unread` counts them, it is said that no room is freed meanwhile,
+and every look tries again.
+
+One that a **newer LordOS** made (its first line has a version that this one doesn't know) stops it the same, and isn't damaged: it is told apart, and it isn't deleted, by the window nor by the command (`backup.deleteNotKnown`).
 
 A run that is cut leaves pieces that nobody names. Before its first piece it notes on this computer that something may be left; the note goes when the run ends, and
 while it is there the next thinning looks for them. They take room until then, and nothing reads them.

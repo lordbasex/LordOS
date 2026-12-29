@@ -370,10 +370,8 @@ static void last_id_of(const char *job, const char *dest, char id[BK_ID_LEN]) {
     for (const char *q = l; q && (q = strstr(q, "\"id\":\"")); q += 6) snprintf(id, BK_ID_LEN, "%.*s", BK_ID_LEN - 1, q + 6);
     free(l);
 }
-static const char *restore_all(const char *job, const char *dest) {
+static const char *restore_one(const char *job, const char *dest, const char *id) {
     static char e[256];
-    char id[BK_ID_LEN];
-    last_id_of(job, dest, id);
     BkAt at = at_of(job, dest);
     const char *all[] = { "" };
     e[0] = 0;
@@ -383,6 +381,7 @@ static const char *restore_all(const char *job, const char *dest) {
     snprintf(e, sizeof e, "%s", json_get(r, "ok")->num ? "" : json_get(r, "error") && json_get(r, "error")->type == J_STR && json_str(r, "error")[0] ? json_str(r, "error") : "failed");
     return e;
 }
+static const char *restore_all(const char *job, const char *dest) { char id[BK_ID_LEN]; last_id_of(job, dest, id); return restore_one(job, dest, id); }
 static const char *names_of(const char *job, const char *dest) {
     static char *j;
     char e[256] = "", id[BK_ID_LEN];
@@ -935,7 +934,9 @@ static void orders(void) {
     }
     /* nobody can be told: they close by themselves, also while something is looked at */
     deaf = 1;
+    bko_told_s = 6;
     backup_away();
+    double t0 = now_s();
     char *a = raw(ask_);
     int id = 0;
     CHECK(sscanf(a, "0 {\"id\":%d}", &id) == 1, "asked: %s", a);
@@ -943,10 +944,9 @@ static void orders(void) {
     for (int k = 0; k < 600 && strstr(raw(state), "work"); k++) serve(10);
     CHECK(is_open_now(sid), "open");
     BkoUse *u = bko_use(sid, "job", "state", 1);
-    for (int k = 0; k < 20; k++) { usleep(100000); serve(1); }
-    CHECK(is_open_now(sid), "for a moment");
-    for (int k = 0; k < 40; k++) { usleep(100000); serve(1); }
-    CHECK(!is_open_now(sid) && u && *u->stop, "and then shut");
+    for (int k = 0; k < 600 && is_open_now(sid); k++) { usleep(100000); serve(1); }
+    CHECK(now_s() - t0 >= bko_told_s, "for a moment: %.1f s", now_s() - t0);
+    CHECK(!is_open_now(sid) && u && *u->stop, "and then shut: %.1f s", now_s() - t0);
     bko_done(u);
     deaf = 0;
     /* told: as long as always */
@@ -954,8 +954,9 @@ static void orders(void) {
     CHECK(sscanf(a, "0 {\"id\":%d}", &id) == 1, "asked: %s", a);
     snprintf(state, sizeof state, "open-state\t%d\n", id);
     for (int k = 0; k < 600 && strstr(raw(state), "work"); k++) serve(10);
-    for (int k = 0; k < 60; k++) { usleep(100000); serve(1); }
+    for (int k = 0; k < (int)(bko_told_s * 10) + 20; k++) { usleep(100000); serve(1); }
     CHECK(is_open_now(sid), "open, and stays");
+    bko_told_s = 15;
     backup_away();
 }
 

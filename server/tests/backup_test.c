@@ -376,6 +376,59 @@ static void test_deep(void) {
 
 static void count_step(void *ud, int i) { (void)i; (*(int *)ud)++; }
 
+/* What counts as unchanged (docs/BACKUP-KEYS.md 3.4): the same size and date aren't enough when the file was touched since the last backup began. Read then, and
+ * copied only if it is another; key: the encrypted ones of before */
+static void same_dates(const char *file, const char *text, const char *how) {
+    char c[3 * PATH_MAX];
+    snprintf(c, sizeof c, "cd '%s'/dates && touch -r '%s' ../../mark && %s '%s' '%s' && touch -r ../../mark '%s'", H, file, how, text, file, file);
+    CHECK(!system(c), "%s", c);
+}
+static void test_dates(int enc, const char *what) {
+    uint8_t keys[BKC_KEY], *key = enc ? keys : NULL;
+    char M3[PATH_MAX], c[3 * PATH_MAX], p[PATH_MAX], buf[64], was[BK_ID_LEN];
+    snprintf(M3, sizeof M3, "%s/dates-%s/" BK_DIRNAME "/host-user", T, what);
+    snprintf(c, sizeof c, "mkdir -p '%s/dates'; cd '%s/dates'; echo one1 > small; head -c 3000000 /dev/urandom > big; truncate -s 20M holes; echo aa | dd of=holes bs=1 seek=9000000 conv=notrunc status=none; echo x > other", H, H);
+    CHECK(!system(c), "made");
+    snprintf(c, sizeof c, "mkdir -p '%s'", M3);
+    CHECK(!system(c) && (!enc || !bkc_setup(M3, "a long test passphrase", keys)), "%s", c);
+    static const char w1[] = "w1() { echo \"$1\" > \"$2\"; }; w1", at[] = "w2() { echo \"$1\" | dd of=\"$2\" bs=1 seek=2000000 conv=notrunc status=none; }; w2";
+#define DATED(...) do { memset(&r, 0, sizeof r); r.home = H; r.machine = M3; r.key = key; r.min_free = 1; for (const char *const *x = (const char *const[]){ "dest", "Excluded", ".cache", NULL }; *x; x++) r.excl[r.nexcl++] = *x; \
+        CHECK(!bk_snapshot(&r, time(NULL)), "%s: %s", what, r.error); sleep(3); } while (0)
+    BkRun r;
+    DATED();
+    DATED();
+    CHECK(!r.copied && r.linked > 3, "%s: nothing changed: %llu copied", what, (unsigned long long)r.copied);
+    snprintf(was, sizeof was, "%s", r.id);
+    same_dates("small", "two2", w1);
+    same_dates("big", "changed", at);
+    same_dates("holes", "changed", at);
+    DATED();
+    CHECK(r.copied == 3, "%s: changed with the size and the date of before: %llu copied", what, (unsigned long long)r.copied);
+    static const char *const three[] = { "dates/small", "dates/big", "dates/holes" };
+    for (int i = 0; i < 3; i++) {
+        snprintf(c, sizeof c, "cp '%s/%s' '%s/kept'; rm -f '%s/%s'", H, three[i], T, H, three[i]);
+        CHECK(!system(c), "kept");
+        BkRestore o = { .key = key };
+        CHECK(!bk_restore(M3, r.id, three[i], H, 0, " (r)", &o), "%s: %s", what, o.error);
+        snprintf(c, sizeof c, "cmp '%s/%s' '%s/kept'", H, three[i], T);
+        CHECK(!system(c), "%s: what %s is now is what is restored", what, three[i]);
+    }
+    BkRestore o = { .key = key };
+    snprintf(c, sizeof c, "rm -f '%s/dates/small'", H);
+    CHECK(!system(c) && !bk_restore(M3, was, "dates/small", H, 0, " (r)", &o), "%s", o.error);
+    snprintf(p, sizeof p, "%s/dates/small", H);
+    CHECK(!slurp(p, buf, sizeof buf) && !strcmp(buf, "one1\n"), "%s: and the earlier one has what it had: %s", what, buf);
+    DATED();
+    /* what moves only the ctime: read, and linked */
+    snprintf(c, sizeof c, "cd '%s/dates'; for f in small big holes; do ln $f y; rm -f y; done; mv other z; mv z other", H);
+    CHECK(!system(c), "only the ctime");
+    DATED();
+    CHECK(!r.copied && r.linked > 3, "%s: only their ctime moved: %llu copied", what, (unsigned long long)r.copied);
+    snprintf(c, sizeof c, "rm -r '%s/dates'", H);
+    CHECK(!system(c), "%s", c);
+#undef DATED
+}
+
 int main(void) {
     test_retention();
     test_rel();
@@ -652,6 +705,8 @@ int main(void) {
     CHECK(bk_delete(M, "../../x") != 0, "delete with an invalid name");
 
     test_crypt();
+    test_dates(0, "plain");
+    test_dates(1, "encrypted");
     test_dest_in_source();
     test_dest_shared();
     test_deep();

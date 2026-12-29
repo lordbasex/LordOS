@@ -20,6 +20,10 @@
 #define BKO_OPEN_S 600.0                /* open that long after its last use */
 #endif
 
+#ifdef BKO_TEST
+extern double bko_told_s;               /* the tests shorten it where they look at it, and only there: a loaded machine takes its time */
+#define BKO_TOLD_S bko_told_s
+#endif
 #ifndef BKO_TOLD_S
 #define BKO_TOLD_S 15.0                 /* opened from a terminal, and the person can't be told: they close by themselves */
 #endif
