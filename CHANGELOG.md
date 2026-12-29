@@ -190,7 +190,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   an extension starts and for security modules, of Chromium, Google Chrome, Brave, Edge, Vivaldi and Firefox (`External Extensions`, `NativeMessagingHosts`,
   and `extensions`, `native-messaging-hosts` and `pkcs11-modules` in `~/.mozilla`), are on `lord.fs`'s deny list. The beta, developer and nightly
   versions of those browsers and Opera too, and any other `NativeMessagingHosts` in a browser's folder under `~/.config`. Nor does a folder
-  prepared elsewhere arrive there with one inside, whether it is moved, renamed, copied, extracted, taken from the Trash or reached by a link. They can be read and copied; the
+  prepared elsewhere arrive there with one inside, whether it is moved, renamed, copied, extracted, taken from the Trash or reached by a link; a program's
+  ordinary folder, with the link to its socket in `/tmp` that Chromium and Electron programs keep, does. They can be read and copied; the
   browsers, and their own installers, write there as always. Files doesn't delete, move or rename a folder that has one inside, such as
   `~/.mozilla`; it says why, and that the browser's profile inside it can be moved, over the path bar until it is put away: docs/FILES.md.
 - **Each app's microphone and camera, chosen in its Settings window.** Voice Recorder had one; Camera, Screenshots and LordOS Studio

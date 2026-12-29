@@ -16,9 +16,11 @@
 #include <string.h>
 #include <sched.h>
 #include <sys/mount.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <sys/xattr.h>
+#include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
 #include "timescale.h"
@@ -1394,15 +1396,36 @@ static void test_browser_parent(void) {
     CHECK(!symlink("/usr/share", a)); WAYS("Down/link", ".config/nuevo", 1, NULL); unlink(a);
     CHECK(!symlink("/usr/share/lordos-nothing-here", a)); WAYS("Down/link", ".config/nuevo", 1, NULL); unlink(a);
     snprintf(b, sizeof b, "/tmp/fsops-out-%d", (int)getpid());
-    CHECK(!symlink(b, a)); WAYS("Down/link", ".config/nuevo", 0, NO);                    /* nothing there, and anybody can make it */
-    CHECK(!mkdir(b, 0700)); WAYS("Down/link", ".config/nuevo", 0, NO); rmdir(b); unlink(a);
+    CHECK(!symlink(b, a)); WAYS("Down/link", ".config/nuevo", 1, NULL);                  /* nothing there: a program's socket that is gone */
+    CHECK(!mkdir(b, 0700)); WAYS("Down/link", ".config/nuevo", 0, NO); rmdir(b);         /* a folder where anybody can write */
+    /* one that is made there once the link is in: nothing is written through it, and the link isn't let in again */
+    path(c, ".config/nuevo"); CHECK(!fsops_rename(a, c, err, sizeof err) && !mkdir(b, 0700));
+    static const char *const through[] = { ".config/nuevo/NativeMessagingHosts", ".config/nuevo/Maker", ".config/nuevo/x.json" };
+    for (int i = 0; i < 3; i++) { char in[PATH_MAX * 2]; path(a, through[i]); CHECK(fsops_resolve_target(a, in, sizeof in, NULL, 0, NULL) < 0); }
+    WAYS(".config/nuevo", ".config/otro", 0, NO); rmdir(b); unlink(c);
+    /* a Chromium or Electron program's own folder, open and after a crash: renamed, duplicated, moved, and back from the Trash */
+    for (int running = 0; running < 2; running++) {
+        struct sockaddr_un un = { .sun_family = AF_UNIX };
+        mk("Down/Code/Default"); put("Down/Code/Preferences", "{}"); put("Down/Code/Default/Cookies", "c");
+        snprintf(b, sizeof b, "/tmp/.org.chromium.t%d", (int)getpid()); snprintf(un.sun_path, sizeof un.sun_path, "/tmp/.org.chromium.t%d/SingletonSocket", (int)getpid());
+        path(a, "Down/Code/SingletonSocket"); CHECK(!symlink(un.sun_path, a)); path(a, "Down/Code/SingletonLock"); CHECK(!symlink("host-1234", a)); path(a, "Down/Code/SingletonCookie"); CHECK(!symlink("1234567890", a));
+        int s = running ? socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0) : -1;
+        if (running) CHECK(!mkdir(b, 0700) && !bind(s, (struct sockaddr *)&un, sizeof un) && !listen(s, 1));
+        WAYS("Down/Code", ".config/Code", 1, NULL);
+        path(a, "Down/Code"); path(c, ".config/Code"); CHECK(!fsops_rename(a, c, err, sizeof err));
+        WAYS(".config/Code", ".config/Code (copy)", 1, NULL);
+        CHECK(!rename(c, a) && trash_back("Down/Code", ".config/Code", err, sizeof err) == 0 && exists(".config/Code/Default/Cookies") && exists(".config/Code/SingletonSocket"));
+        wipe(".config/Code"); wipe("Down/Code");
+        if (s >= 0) { close(s); unlink(un.sun_path); rmdir(b); }
+    }
+    path(a, "Down/link"); unlink(a);
     const char *own = getenv("XDG_RUNTIME_DIR");
     if (geteuid() && own && !strncmp(own, "/run/user/", 10) && snprintf(b, sizeof b, "%s/fsops-own-%d", own, (int)getpid()) < (int)sizeof b && !mkdir(b, 0700)) {
         snprintf(c, sizeof c, "%.200s/NativeMessagingHosts", b);
         CHECK(!symlink(b, a)); WAYS("Down/link", ".config/nuevo", 1, NULL);
         CHECK(!mkdir(c, 0700)); WAYS("Down/link", ".config/nuevo", 0, BR); rmdir(c);
         CHECK(!chmod(b, 0777)); WAYS("Down/link", ".config/nuevo", 0, NO);
-        rmdir(b); WAYS("Down/link", ".config/nuevo", 0, NO); unlink(a);
+        rmdir(b); WAYS("Down/link", ".config/nuevo", 1, NULL); unlink(a);
     } else printf("fsops-test: a link to the person's own folder out of the home skipped: needs XDG_RUNTIME_DIR and not root\n");
     /* ~/.config itself a link elsewhere: it is where it really is */
     path(a, ".config"); path(b, "dots"); CHECK(!rename(a, b) && !symlink(b, a));
