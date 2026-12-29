@@ -88,10 +88,13 @@ for A in amd64 arm64; do
     check "maintainer scripts parse" 'sh -n "$X/DEBIAN/postinst" && sh -n "$X/DEBIAN/postrm"'
     check "postinst runs nothing but modprobe" '! grep -Eq "mokutil|dkms |apt|curl|wget|rmmod|insmod|v4l2loopback-ctl|/dev/v4l2loopback" "$X/DEBIAN/postinst"'
     if [ "$A" = amd64 ]; then
-        # the limit, read as DKMS reads it, with a dpkg-query that answers the version of Debian's driver
+        # the limit while the lordos package's hook isn't there to try it first, read as DKMS reads it, with a dpkg-query that answers the version of Debian's driver
         lim() { ( mkdir -p "$T/q"; printf '#!/bin/sh\necho "%s"\n' "$1" > "$T/q/dpkg-query"; chmod 755 "$T/q/dpkg-query"
-                  PATH="$T/q:$PATH" kernelver=7.3.8+deb13-amd64 module_version=${2:-0.15.0} bash -c 'BUILD_EXCLUSIVE_KERNEL_MAX=; . "$1"; echo "$BUILD_EXCLUSIVE_KERNEL_MAX"' x "$X/etc/dkms/v4l2loopback.conf" ); }
-        check "Debian 13's driver is limited to the kernels it builds on" '[ "$(lim 0.15.0-2)" = 6.12.999 ]'
+                  PATH="$T/q:$PATH" kernelver=7.3.8+deb13-amd64 module_version=${2:-0.15.0} bash -c 'BUILD_EXCLUSIVE_KERNEL_MAX=; . "$1"; echo "$BUILD_EXCLUSIVE_KERNEL_MAX"' x "$T/q/conf" ); }
+        mkdir -p "$T/q"; sed "s#/etc/kernel/#$T/q/kernel/#" "$X/etc/dkms/v4l2loopback.conf" > "$T/q/conf"
+        check "without the hook, Debian 13's driver is limited to the kernels it builds on" '[ "$(lim 0.15.0-2)" = 6.15.999 ]'
+        mkdir -p "$T/q/kernel/postinst.d"; : > "$T/q/kernel/postinst.d/aa-lordos-dkms"; chmod 755 "$T/q/kernel/postinst.d/aa-lordos-dkms"
+        check "with it, no kernel is ruled out" '[ -z "$(lim 0.15.0-2)" ]'; rm -r "${T:?}/q/kernel"
         check "a newer driver has no limit" '[ -z "$(lim 0.15.0-3)" ] && [ -z "$(lim 0.15.4-2)" ]'
         # the preinst puts it there before the driver is configured, once, and never over the person's own
         R="$T/pre"; rm -rf "$R"; mkdir -p "$R"

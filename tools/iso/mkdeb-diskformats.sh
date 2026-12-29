@@ -37,7 +37,7 @@ Description: disk formats for LordOS Files and Disks
  the optional apfs-dkms driver.
 C
 [ -z "$SUGGESTS" ] || sed -i "/^Depends:/a $SUGGESTS" "$T/DEBIAN/control"
-# the kernels Debian's APFS driver builds on: a conffile (packaging/dkms, dkms-limit.sh)
+# Debian's APFS driver is left out of a kernel it doesn't build on: a conffile (packaging/dkms, dkms-limit.sh)
 . tools/iso/dkms-limit.sh
 [ "$ARCH" != amd64 ] || add_dkms_limit "$T" lordos-disk-formats linux-apfs-rw
 dpkg-deb --root-owner-group --build "$T" "$OUTDIR/lordos-disk-formats_${V}_$ARCH.deb" >/dev/null

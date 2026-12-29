@@ -14,10 +14,13 @@
 #           building and taken away when all went well, so that work that is cut short leaves it
 #   no      not left out by the note: the driver's own files or the limit say that it isn't for this kernel. lord-server
 #           reads it to say the right thing (hw/dkmsinfo.c)
+# A run takes an hour at most, however many drivers and kernels there are; what it doesn't get to is "again", not counted.
 # An empty note, and <module>--<kernel> without a version (pkg.c mac-wifi-driver), count as "again".
+# A line comes before each build, which says nothing itself: the Store shows it (pkg.c dpkg_line).
 # It always ends well: its failure must not become the kernel's.
 R='' U=0 # the system's root folder and its owner
 D=/var/lib/lordos/dkms T=/var/lib/dkms S=/usr/src
+J=/var/lib/lordos/pkg/mac-wifi.new           # what mac-wifi-driver has brought and not finished (pkg.c): it is, once its driver is built or gone
 M=$(readlink -e /lib/modules) || exit 0
 K=${1:-}
 case "$K" in *[!A-Za-z0-9.+~_-]*|.*) exit 0 ;; esac
@@ -26,6 +29,8 @@ umask 022
 export LC_ALL=C                              # the compiler's messages are read below
 export lordos_try=1                          # the notes are for DKMS's own runs: /etc/dkms/<module>.conf doesn't look at them in this one
 los=$(dpkg-query -W -f '${Version}' lordos 2>/dev/null) || los=
+now() { u=0; read -r u _ 2>/dev/null < /proc/uptime; echo "${u%%.*}"; }
+end=$(($(now) + 3600))
 
 # Root runs what is in these folders, so they must be root's alone: $1 is really in one of the system's two places for them,
 # and nobody else owns or can write it or any folder it is in.
@@ -46,6 +51,11 @@ refused() {
     grep -Eq '(:[0-9]+){1,2}: (fatal )?[Ee]rror: |^ERROR: modpost: ' "$2" 2>/dev/null
 }
 
+finished() { [ "$1" != broadcom-sta ] || rm -f "$J"; }          # the driver $1 is built, or was removed
+
+# $2 can't be trusted to build the driver $1 with (ours). Said, because then only DKMS builds it, and may fail.
+odd() { echo "LordOS: it doesn't prepare the driver $1, because $2 leads out of /usr/src and /usr/lib/modules, or somebody else than root can write there."; }
+
 note() {                                     # $1 the note, $2 what it says; an empty one when there is no room to write
     [ -f "$1" ] || rm -f "$1"
     mkdir -p "$D" && true > "$1" && echo "$2" > "$1"    # not ":", whose failed redirection would end this script
@@ -54,17 +64,27 @@ note() {                                     # $1 the note, $2 what it says; an 
 # the driver $1, version $2, on the kernel $3; $4 is the version of Debian's package
 try() {
     n=$D/$1--$2--$3 was= c= with=
-    if dkms status -m "$1" -v "$2" -k "$3" 2>/dev/null | grep -q ': installed'; then rm -f "$n"; return; fi
+    if dkms status -m "$1" -v "$2" -k "$3" 2>/dev/null | grep -q ': installed'; then rm -f "$n"; finished "$1"; return; fi
     if [ -f "$n" ]; then { read -r was; read -r c with; } < "$n"; fi
     [ "$was" != "$4 build" ] || return
     case "$was|$with|$c" in "$4 again|$los|"[0-9]) ;; *) c=0 ;; esac
     [ "$c" -lt 3 ] || return
+    left=$((end - $(now)))
+    if [ "$left" -lt 60 ]; then
+        note "$n" "$4 again
+$c $los"
+        echo "LordOS: the driver $1 $2 isn't prepared for Linux $3 now, because the others took too long; LordOS tries it later."
+        return
+    fi
     note "$n" "$4 again
 $((c + 1)) $los"
     r=0
-    timeout -k 30 2700 dkms install -m "$1" -v "$2" -k "$3" > /dev/null 2>&1 || r=$?       # it builds first; 45 minutes for the slowest computers
+    echo "LordOS: preparing the driver $1 $2 for Linux $3; it can take several minutes."
+    [ "$left" -lt 2700 ] || left=2700
+    timeout -k 30 "$left" dkms install -m "$1" -v "$2" -k "$3" > /dev/null 2>&1 || r=$?       # it builds first; 45 minutes for the slowest computers
     if [ "$r" = 0 ]; then
         rm -f "$n"
+        finished "$1"
     elif [ "$r" = 77 ]; then
         note "$n" "$4 no"
     elif refused "$r" "$T/$1/$2/build/make.log"; then
@@ -85,16 +105,18 @@ for pair in broadcom-sta:broadcom-sta-dkms v4l2loopback:v4l2loopback-dkms linux-
     m=${pair%%:*}
     st=$(dpkg-query -W -f '${db:Status-Status} ${Version}' "${pair#*:}" 2>/dev/null) || st=
     case "$st" in ''|not-installed*|config-files*)
-        [ -n "$K" ] || rm -f "$D/$m"--*      # it was removed; in a kernel's hook it may only be waiting for its turn (mac-wifi-driver)
+        [ -n "$K" ] || { rm -f "$D/$m"--*; finished "$m"; }     # it was removed; in a kernel's hook it may only be waiting for its turn (mac-wifi-driver)
         continue ;;
     esac
     # the newest version, as DKMS's hook. None while its package waits to be configured: its notes stay for that
     v=$(for s in "$T/$m"/*/source; do [ -e "$s" ] && s=${s%/source} && echo "${s##*/}"; done | sort -V | tail -n 1)
-    [ -n "$v" ] && [ -e "/etc/dkms/$m.conf" ] && ours "$T/$m/$v/source" || continue
+    [ -n "$v" ] && [ -e "/etc/dkms/$m.conf" ] || continue
+    ours "$T/$m/$v/source" || { odd "$m $v" "$T/$m/$v/source"; continue; }
     for d in "$M"/${K:-*}/build; do
         k=${d#"$M"/}; k=${k%/build}
         case "$k" in *[!A-Za-z0-9.+~_-]*) continue ;; esac
-        [ -f "$d/Makefile" ] && ours "$d/Makefile" || continue
+        [ -f "$d/Makefile" ] || continue
+        ours "$d/Makefile" || { odd "$m $v" "$d"; continue; }
         try "$m" "$v" "$k" "${st#* }"
         rm -f "$D/$m--$k"
     done

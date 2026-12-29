@@ -37,21 +37,21 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ### Fixed
 
 - **A newer kernel no longer stops updates on a computer with LordOS Studio's camera.** The camera that Linux apps see uses Debian's
-  `v4l2loopback-dkms`, which is built again for each kernel. Debian 13's version builds on Linux 6.12 but not on 6.16 or later. Installing
+  `v4l2loopback-dkms`, which is built again for each kernel. Debian 13's version builds up to Linux 6.15 but not on 6.16 or later. Installing
   Debian's backports kernel (7.3 now) ended half done, and then no update could be installed. This affected every version of
   `lordos-studio-camera` until 0.8.10.5, only with a kernel from backports.
-  - Now the driver is left out of a kernel it doesn't build on, and the update goes on. Debian's package isn't changed: the limit is
-    in `/etc/dkms/v4l2loopback.conf`, and it ends by itself when Debian brings a newer driver.
+  - Now LordOS builds the driver just before Debian's own step, and one that fails is left out of that kernel, so the update goes on.
+    Debian's package isn't changed, and no kernel is ruled out beforehand: what builds today still does.
   - A computer already stopped halfway finishes the kernel's installation with this update.
-  - The same for `apfs-dkms` (disks in APFS), with its limit in `lordos-disk-formats`. For a kernel nobody has tried, LordOS builds these
-    drivers just before Debian's own step, and one that fails is left out of that kernel.
+  - The same for `apfs-dkms` (disks in APFS). While one is built, a terminal and the Store say so; an update spends an hour on it at most.
   - One that couldn't be built for another reason (a full disk, no memory, a power cut) isn't given up: it is tried again with the next
     LordOS update and when its package is installed again, up to three times with the same versions. LordOS says which of the two it was.
-  - It uses only kernel and driver files that belong to the system, never those of a kernel installed from somebody's own folder.
+  - It uses only kernel and driver files that belong to the system, never those of a kernel installed from somebody's own folder; when it
+    doesn't prepare a driver for that reason, it says so.
   - LordOS says what stops working and which kernel to choose in the boot menu to keep it, before the restart. The same notice covers
     Wi-Fi with Broadcom's driver and disks in APFS, whose drivers are built the same way.
   - Tested in a Debian 13 system with dkms 3.2.2 and the kernels 6.12.122 and 7.3.8: installing, updating from 0.8.10.5, the driver's
-    newer version, removing. Tests: `tests/dkms_try_test.sh`, `tests/studio_package_test.sh`, `build/dkmsinfo-test`,
+    newer version, removing. With the headers of 6.13, 6.14 and 6.15 it was only built: the camera's builds on the three, the others up to 6.14. Tests: `tests/dkms_try_test.sh`, `tests/studio_package_test.sh`, `build/dkmsinfo-test`,
     `tests/driver_kernels_test.mjs`.
 
 - **Cleaning up packages no longer removes the previous kernel, or the one in use.** After an update brought a new kernel, removing any
@@ -96,7 +96,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     computer. While somebody is connected, or the screen is shared, it waits.
   - "Prepare Driver", for a version of Linux it wasn't built for, never touches the driver of the other versions. If a package has to be
     installed for that, it asks first.
-  - After a power cut in the middle of the installation, the next try takes out what was left and starts again.
+  - After a power cut in the middle of the installation, the next try goes on from what is there, without Internet when nothing is missing. If
+    it can't be built in the end, only the driver is taken out: the packages that came with it may be in use for something else by then, so
+    they stay and that is said. A package that was there before, or that somebody installs meanwhile, is never taken out.
   - Installing LordOS on the disk takes the driver along.
   - *Not tried on a real computer of the list yet.* Tests: `build/macwifi-test` (112 models), `build/macwifi-act-test`,
     `build/macwifi-carry-test`, `tests/macwifi_model_test.mjs`, `tests/mac_wifi_scene`. See docs/PACKAGES.md.

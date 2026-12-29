@@ -7,8 +7,8 @@
 #                                           camera; nothing in LordOS writes it), and Android's (below), all with exclusive_caps (browsers list
 #                                           a loopback only while it announces capture)
 #   /etc/modules-load.d/lordos-studio.conf  loads v4l2loopback at boot
-# and on amd64 a third, /etc/dkms/v4l2loopback.conf (packaging/dkms, dkms-limit.sh): the kernels Debian's module builds on,
-# so that a newer kernel's installation doesn't fail with it.
+# and on amd64 a third, /etc/dkms/v4l2loopback.conf (packaging/dkms, dkms-limit.sh): Debian's module is left out of
+# a kernel it doesn't build on, so that a newer kernel's installation doesn't fail with it.
 # On amd64 it depends on Debian's v4l2loopback-dkms (main, GPL-2.0) and the kernel headers: DKMS builds the module for
 # the running kernel (with Secure Boot its key must be enrolled at the next restart, as for any DKMS module). On arm64
 # the module ships prebuilt in the LordOS Raspberry Pi kernel (tools/rpi/build-kernel.sh, E-S3), so nothing else.

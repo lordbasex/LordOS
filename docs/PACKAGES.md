@@ -568,36 +568,43 @@ installed. Every later update then stops with "dependency problems". Measured on
 
 | Driver (DKMS name) | Debian 13's version | Builds on | Doesn't build on | First Debian version that builds on 7.3.8 |
 |---|---|---|---|---|
-| LordOS Studio's camera (`v4l2loopback`) | 0.15.0-2 | 6.12.122 | 6.16.12, 6.17.13, 6.18.15, 6.19.14, 7.0.13, 7.1.13, 7.2.12, 7.3.8 | 0.15.2-1 |
-| Broadcom's Wi-Fi (`broadcom-sta`) | 6.30.223.271-26 | 6.12.122 | the same eight | 6.30.223.271-31 |
-| Apple disks (`linux-apfs-rw`, package `apfs-dkms`) | 0.3.13-1 | 6.12.122 | the same eight | 0.3.22-1 |
+| LordOS Studio's camera (`v4l2loopback`) | 0.15.0-2 | 6.12.122, 6.13.11, 6.14.6, 6.15.6 | 6.16.12, 6.17.13, 6.18.15, 6.19.14, 7.0.13, 7.1.13, 7.2.12, 7.3.8 | 0.15.2-1 |
+| Broadcom's Wi-Fi (`broadcom-sta`) | 6.30.223.271-26 | 6.12.122, 6.13.11, 6.14.6 | 6.15.6 and the same eight | 6.30.223.271-31 |
+| Apple disks (`linux-apfs-rw`, package `apfs-dkms`) | 0.3.13-1 | 6.12.122, 6.13.11, 6.14.6 | 6.15.6 and the same eight | 0.3.22-1 |
 
-LordOS never changes the driver's package. DKMS reads `/etc/dkms/<module>.conf` after the driver's own `dkms.conf`, and
-that file belongs to the administrator: LordOS's package puts there `BUILD_EXCLUSIVE_KERNEL_MAX`, the last kernel series
-the driver is known to build on. DKMS then skips the driver on a newer kernel (`dkms` ends with 77, which its hook takes as
-right), and the update goes on.
+"Builds" is all that was measured but for 6.12.122: nobody loaded the modules on the others. Debian 13 never had 6.13 to 6.15 (its backports
+start at 6.16); their headers are those of Debian's experimental.
 
-- The limit applies to Debian 13's version only: the file asks `dpkg-query` for the installed one. A newer version of the
-  driver has no limit, and it is built for the newer kernel as soon as it arrives.
-- It is a conffile of the package that brings the driver: `lordos-studio-camera` (amd64; on the Raspberry Pi the module
+LordOS never changes the driver's package, and rules out no kernel beforehand: neither do the drivers' own files, and somebody may
+have changed the source to build on a newer one. Each driver is tried on each kernel, once, before DKMS's own step (`dkms-try`, below),
+and only where it fails is it left out. DKMS reads `/etc/dkms/<module>.conf` after the driver's own `dkms.conf`, and that file belongs to
+the administrator: LordOS's package puts one there that makes DKMS skip the driver on a kernel with a note (`dkms` ends with 77, which its
+hook takes as right), and the update goes on.
+
+- There is one case with nothing to try it first: LordOS and a kernel arrive in one update, and dpkg configures the kernel before it
+  puts LordOS's hook in place. Only while the hook isn't there, the file has a limit for Debian 13's version of the driver
+  (`BUILD_EXCLUSIVE_KERNEL_MAX`), the last series of the table it builds on; `dkms-try` then tries it all the same at the end of that update.
+- The file is a conffile of the package that brings the driver: `lordos-studio-camera` (amd64; on the Raspberry Pi the module
   is in LordOS's own kernel), `lordos-disk-formats` for `apfs-dkms`, and `lordos` for Broadcom's. `tools/iso/dkms-limit.sh`
   also writes it in the preinst, because dpkg puts a conffile in place only when its package is configured, after Debian's
   driver. A file of the person's own there is kept, one they deleted stays deleted, and purging the package removes it. To
   choose other kernels, write `/etc/dkms/<module>-<version>.conf`, which DKMS reads last.
-  A person who replaces `/etc/dkms/<module>.conf` itself takes the limit and the notes below away with it: their file has
-  to keep its last lines, or a driver that doesn't build stops the update again, as on Debian.
-- **For a kernel nobody has tried yet**, `/etc/kernel/postinst.d/aa-lordos-dkms` (and `header_postinst.d`) runs
+  A person who replaces `/etc/dkms/<module>.conf` itself takes the notes below away with it: their file has to keep its last lines, or a driver that doesn't build stops the update again, as on Debian.
+- **The attempt:** `/etc/kernel/postinst.d/aa-lordos-dkms` (and `header_postinst.d`) runs
   `/usr/lib/lordos/dkms-try` before DKMS's own step. It builds and installs each of the three drivers for the new kernel; when one
   can't be, it leaves a note in `/var/lib/lordos/dkms/<module>--<DKMS's version>--<kernel>`, and the file in `/etc/dkms`
   then leaves that version of the driver out of that kernel. It always ends well. Only these three drivers are covered: any
   other DKMS package that doesn't build still stops the update, as on Debian.
+- **It says what it is doing.** A build says nothing for minutes, so a line comes before each one ("LordOS: preparing the driver…"),
+  and the Store says that a driver is being prepared and that it can take several minutes. A build has 45 minutes, and the whole run an hour,
+  however many drivers and kernels there are: what it doesn't get to is left out for now, as `again`, without spending one of its tries.
 - **A note says why**, after the version of Debian's package:
 
   | Note | When | What happens next |
   |---|---|---|
   | `build` | the compiler or the linker of modules refused it (`<file>:<line>: error:`, `ERROR: modpost:`) | not tried again until its package changes or is installed again |
-  | `again`, or an empty note | anything else: a full disk, no memory, a compiler that was killed, crashed or isn't there, a module that was built and couldn't be installed, more than 45 minutes, DKMS itself failed | tried again when that kernel's packages are configured, at the next LordOS update and when its package is installed again. Three times at most with the same LordOS and the same package |
-  | `no` | the driver's own files, or the limit above, say it isn't for that kernel | nothing is left out by it: it is there for the notice |
+  | `again`, or an empty note | anything else: a full disk, no memory, a compiler that was killed, crashed or isn't there, a module that was built and couldn't be installed, no time left, DKMS itself failed | tried again when that kernel's packages are configured, at the next LordOS update and when its package is installed again. Three times at most with the same LordOS and the same package |
+  | `no` | the driver's own files, or a limit of the person's, say it isn't for that kernel | nothing is left out by it: it is there for the notice |
 
   `again` is written before building and taken away at the end, so a power cut or a killed build leaves it, and DKMS's own step
   doesn't fail with that driver afterwards. In `dkms-try`'s own run (`lordos_try` in its environment) the files in `/etc/dkms`
@@ -611,9 +618,10 @@ right), and the update goes on.
   package's configuration, as on Debian.
 - **What root builds with** is root's: the kernel's tree (`/lib/modules/<kernel>/build`) and the driver's source count only when
   they are really under `/usr/src` or `/usr/lib/modules`, and they and every folder above belong to root and nobody else can write in
-  them. A kernel installed from somebody's own folder is skipped; DKMS's own step still builds for it, as on Debian.
+  them. A kernel installed from somebody's own folder is skipped, and so is everything when `/usr/src` leads to another disk or a group can
+  write in it. A line says so; DKMS's own step still builds there, and a failure stops the update, as on Debian.
 - With two versions of a driver in DKMS's tree only the newest is tried, as DKMS does.
-- A computer that already has the half-installed kernel gets out of it with this update: once the limit is there, the
+- A computer that already has the half-installed kernel gets out of it with this update: once the file is there, the
   kernel's installation finishes.
 
 **The person is told.** `lord.hwinfo.driverKernels()` (`server/src/hw/dkmsinfo.c`) lists the installed kernels and those each
@@ -674,29 +682,37 @@ whether they are on this disk or are downloaded.
 **`mac-wifi-driver`** (argument `install`, nothing else; administrators only; `pkg_act_mac_wifi`):
 
 1. Reads the real `/sys` again and matches the Mac against the root-owned list. Any other computer: `macwifi.notThisMac`.
-2. If an earlier run was cut short, puts that right first (below). Then finishes what dpkg had left waiting.
+2. Finishes what dpkg had left waiting, an earlier run of its own that was cut short too (below).
 3. **The driver isn't there:** plans three fixed names, `broadcom-sta-dkms`, `linux-headers-<running kernel>` and
    `linux-headers-amd64`, from the store or, when that can't do it, from Debian's index. **It is there, but not built for this
-   kernel:** its package is never installed again, because that would take its module away from every kernel first; only
-   `linux-headers-<running kernel>` is planned, and only when it is missing. A plan that would remove a package, or put an older
+   kernel:** its package isn't installed again, because that would take its module away from every kernel first; only
+   `linux-headers-<running kernel>` is planned, and only when it is missing. **An update of it was cut short:** it is installed again,
+   which is all that dpkg accepts. A plan that would remove a package, or put an older
    version of one in the place of a newer one (an APT pin of 1000 or more asks for that), is refused.
 4. Checks each file's SHA-256 and installs with `dpkg`, like any other package. In a first installation an empty note for each kernel keeps
    DKMS from building inside the package's own configuration, where a failure would leave it half installed; `dkms-try`, which the
    trigger runs at the end of the same `dpkg`, builds it. With the driver already there, this kernel's notes are deleted and the action
    runs `/usr/lib/lordos/dkms-try <running kernel>` itself, holding dpkg's lock, unless the headers' own hook has just tried.
-5. If the driver isn't there for the running kernel at the end, takes out again what it installed, configuration too. A package
-   that had to be updated stays updated and keeps its mark as a dependency; a driver that was there before stays. The
+5. If the driver isn't there for the running kernel at the end, takes out again what it installed. What is new is decided with
+   dpkg's lock held, just before dpkg starts: a package that dpkg knows by then, even cut short, isn't. If somebody installed or
+   updated one of them during the download, nothing is done and it says that dpkg is in use. A configuration that was there stays. A
+   package that had to be updated stays updated and keeps its mark as a dependency; a driver that was there before stays. One that
+   dpkg refuses to take out, because something else needs it by now, stays, marked as wanted (dpkg would leave it marked for removal).
+   Nothing is taken out when it doesn't get as far as dpkg: without Internet, for one. The
    message says why (no Internet, the server, a damaged file, dpkg in use, no room, the kernel gone from Debian, dpkg's error,
    a build cut short, no driver for this kernel) and what was undone, or that it couldn't be. "As it was" is said only when no
    kernel lost the driver and no package was updated.
 6. Unloads the free drivers and loads `wl`. When that isn't possible it says to restart.
 
 **After a power cut.** Just before `dpkg` starts, the names of the packages that are new go to `/var/lib/lordos/pkg/mac-wifi.new` (root's,
-0600), which is deleted when the action ends, and to the list of dependencies, so that removing the driver takes them whatever happens.
-The next run reads the first: when the installation was cut and left no `wl` on any kernel, the packages of it that are still
-dependencies are taken out before starting afresh (with dpkg's `--force-remove-reinstreq`: the one that was being unpacked when the power went is
-one dpkg refuses to remove otherwise). One that the person asked for by its name since then stays. If the driver works on some
-kernel, all of it stays. A file that isn't root's alone, or has anything but package names, is ignored.
+0600) and to the list of dependencies, so that removing the driver takes them whatever happens. The file goes when the driver is built
+or taken out: the action does it, and so do `dkms-try`, when it builds the driver, finds it built or doesn't find its package any more,
+and any other installation or removal of the driver by LordOS. While it is there and no kernel has `wl`, the installation is
+unfinished. The next run goes on with it: what is unpacked is configured, what was cut is installed again, and it is built,
+without Internet when nothing is missing. If that fails, **only the driver** is taken out (with dpkg's
+`--force-remove-reinstreq`, which one that was being unpacked needs), because it has never worked and it keeps the free drivers off. What came
+with it stays, as a dependency, and that is said with how many they are: since the cut somebody may have come to need one, with apt for
+example, which leaves no trace of it. A file that isn't root's alone, or has anything but these lines, is deleted and not followed.
 
 Removing it is `pkg-remove broadcom-sta-dkms --purge`: the file that turns the free drivers off is a configuration file, so
 only a purge brings them back. DKMS goes with it when nothing else uses it. The kernel's headers and the compiler stay (about

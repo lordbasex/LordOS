@@ -500,7 +500,7 @@ install -m 755 packaging/migrations/migrate "$L/migrate"
 install -d "$L/migrations"
 install -m 644 packaging/migrations/[0-9][0-9][0-9]-*.sh "$L/migrations/"
 install -D -m 755 packaging/kernel/zz-lordos-reboot-required "$PKG/etc/kernel/postinst.d/zz-lordos-reboot-required"
-# a DKMS driver that doesn't build on a new kernel is left out of it instead of stopping the update; Broadcom's limit below,
+# a DKMS driver that doesn't build on a new kernel is left out of it instead of stopping the update; Broadcom's conf below,
 # v4l2loopback's in lordos-studio-camera, linux-apfs-rw's in lordos-disk-formats (docs/PACKAGES.md)
 install -D -m 755 packaging/dkms/dkms-try "$L/dkms-try"
 for d in postinst.d header_postinst.d; do install -D -m 755 packaging/dkms/aa-lordos-dkms "$PKG/etc/kernel/$d/aa-lordos-dkms"; done
@@ -964,7 +964,7 @@ chmod 755 "$PKG/DEBIAN/postrm"
 # files under /etc are conffiles (lintian: file-in-etc-not-marked-as-conffile)
 ( cd "$PKG" && find etc -type f | sed 's|^|/|' ) > "$PKG/DEBIAN/conffiles"
 chmod 644 "$PKG/DEBIAN/conffiles"
-# Broadcom's Wi-Fi: only on the kernels it builds on (a conffile that the preinst puts in place first)
+# Broadcom's Wi-Fi: left out of the kernels it doesn't build on (a conffile that the preinst puts in place first)
 . tools/iso/dkms-limit.sh
 [ "${DEB_ARCH:-$(dpkg --print-architecture)}" != amd64 ] || add_dkms_limit "$PKG" lordos broadcom-sta
 dpkg-deb --root-owner-group --build "$PKG" "$OUT" >/dev/null

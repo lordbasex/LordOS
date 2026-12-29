@@ -13,10 +13,11 @@ fails=0 n=0
 check() { n=$((n + 1)); [ "$2" = "$3" ] && return; fails=$((fails + 1)); printf 'FAIL %s\n  wanted: %s\n  got:    %s\n' "$1" "$3" "$2"; }
 N=$T/var/lib/lordos/dkms
 A=6.12.122+deb13-amd64 B=7.3.8+deb13-amd64
+echo "100.25 200" > "$T/uptime"
 mkdir -p "$T/bin" "$T/usr/lib/lordos" "$T/etc/dkms" "$T/log"
 # the scripts, with every absolute path of theirs inside the folder
 # and its owner in root's place. A build may take a second here
-here() { sed "s#^R='' U=0 #R='$T' U=$(id -u) #; s#timeout -k 30 2700 #timeout -k 1 1 #; s#/var/lib/#$T/var/lib/#g; s#/lib/modules#$T/lib/modules#g; s#/usr/src#$T/usr/src#g; s#/etc/dkms/#$T/etc/dkms/#g; s#/usr/sbin/dkms#$T/bin/dkms#g; s#/usr/lib/lordos/#$T/usr/lib/lordos/#g" "$1" > "$2"; }
+here() { sed "s#^R='' U=0 #R='$T' U=$(id -u) #; s#-lt 2700 \] || left=2700#-lt 1 ] || left=1#; s#timeout -k 30 #timeout -k 1 #; s#/proc/uptime#$T/uptime#; s#/var/lib/#$T/var/lib/#g; s#/lib/modules#$T/lib/modules#g; s#/usr/src#$T/usr/src#g; s#/etc/dkms/#$T/etc/dkms/#g; s#/etc/kernel/#$T/etc/kernel/#g; s#/usr/sbin/dkms#$T/bin/dkms#g; s#/usr/lib/lordos/#$T/usr/lib/lordos/#g" "$1" > "$2"; }
 here packaging/dkms/dkms-try "$T/usr/lib/lordos/dkms-try"
 here packaging/dkms/aa-lordos-dkms "$T/hook"
 for m in broadcom-sta v4l2loopback linux-apfs-rw; do here packaging/dkms/$m.conf "$T/etc/dkms/$m.conf"; done
@@ -155,7 +156,31 @@ for c in "chmod 775 \$H" "chmod 757 \$H" "chmod 666 \$H/Makefile" "chmod 777 \$T
     try "$B"; check "not built: $c" "$rc $(did)" "0 "; try; check "nor from the package: $c" "$rc $(did | grep -c 7.3.8)" "0 0"
     chmod 755 "$T/usr/src"
 done
-sed "s/U=$(id -u) /U=$(($(id -u) + 1)) /" "$T/usr/lib/lordos/dkms-try" > "$T/other"; fresh; : > "$T/dkms.log"; sh "$T/other"; check "nor with somebody else's files" "$(did)" ""
+sed "s/U=$(id -u) /U=$(($(id -u) + 1)) /" "$T/usr/lib/lordos/dkms-try" > "$T/other"; fresh; : > "$T/dkms.log"; sh "$T/other" > /dev/null; check "nor with somebody else's files" "$(did)" ""
+
+fresh; chmod 777 "$T/usr/src"; try "$B"; check "and that is said" "$(grep -c "it doesn't prepare the driver v4l2loopback 0.15.4, because" "$T/out")" 1; chmod 755 "$T/usr/src"
+fresh; mkdir -p "$T/home"; mv "$T/usr/src" "$T/home/src"; ln -s "$T/home/src" "$T/usr/src"; try "$B"; check "/usr/src on another disk: said too" "$rc $(did)$(grep -c "it doesn't prepare" "$T/out")" "0 1"; rm "$T/usr/src"
+fresh; chmod 777 "$T/usr/src/linux-headers-$B"; try; check "one kernel's headers: the others go on" "$(did)$(grep -c "it doesn't prepare" "$T/out")" "install v4l2loopback/0.15.4 6.12.122;1"
+
+# ---- it says what it is doing, and a run has an end ----
+fresh; echo hang > "$T/how/all"; try "$B"; check "a line before each build" "$(head -n 1 "$T/out")" "LordOS: preparing the driver v4l2loopback 0.15.4 for Linux $B; it can take several minutes."
+fresh; try "$B"; try "$B"; check "and none when there is nothing to build" "$(cat "$T/out")" ""
+# the clock of the made-up dkms: each build takes 50 minutes
+sed 's#^build|install)#&\n  echo "$(($(cut -d. -f1 '"$T"'/uptime) + 3000)).10 1" > '"$T"'/uptime#' "$T/bin/dkms" > "$T/slow"; mv "$T/bin/dkms" "$T/fast"; mv "$T/slow" "$T/bin/dkms"; chmod 755 "$T/bin/dkms"
+fresh; C2=7.4.1+deb13-amd64; kernel $C2; echo "100.25 200" > "$T/uptime"; try; check "an hour for all of it: the third build isn't started" "$rc $(did)" "0 install v4l2loopback/0.15.4 6.12.122;install v4l2loopback/0.15.4 7.3.8;"
+check "it is left out of that kernel, and none of its three tries is spent" "$(cat "$N/v4l2loopback--0.15.4--$C2" | tr '\n' ';') $(out $C2)" "0.15.4-2 again;0 0.8.10.6; out"
+grep -q "isn't prepared for Linux $C2 now" "$T/out"; check "and that is said" "$?" 0
+try; check "the next run does it" "$(did)$(notes)" "install v4l2loopback/0.15.4 7.4.1;"
+mv "$T/fast" "$T/bin/dkms"; echo "100.25 200" > "$T/uptime"
+
+# ---- what mac-wifi-driver had left unfinished is finished once its driver is built or gone ----
+J=$T/var/lib/lordos/pkg/mac-wifi.new
+bcm() { fresh; mkdir -p "${J%/*}"; echo "n broadcom-sta-dkms" > "$J"; driver broadcom-sta 6.30.223.271; echo 6.30.223.271-26 > "$T/pkg/broadcom-sta-dkms"; }
+left() { [ -e "$J" ] && echo there || echo gone; }
+bcm; try "$A"; check "built" "$(left)" gone
+bcm; echo installed > "$T/state/broadcom-sta-6.30.223.271-$A"; try "$A"; check "found built" "$(left)" gone
+bcm; echo "10 error" > "$T/how/all"; echo ok > "$T/how/v4l2loopback-0.15.4-$A"; try "$A"; check "another driver built, this one not" "$(left)" there
+bcm; rm "$T/pkg/broadcom-sta-dkms"; try "$A"; check "a kernel's hook, with the driver not there yet" "$(left)" there; try; check "removed, whoever did it" "$(left)" gone
 
 # ---- a second version in DKMS's tree: the newest, as DKMS does ----
 fresh; driver v4l2loopback 0.15.10; echo "10 error" > "$T/how/v4l2loopback-0.15.10-$B"; try "$B"
@@ -169,7 +194,7 @@ fresh; X=6.1.0--mine; kernel $X; echo "0.15.4-2 build" > "$N/v4l2loopback--0.15.
 fresh; echo "0.15.4-2 build" > "$N/$V"; rm "$T/pkg/v4l2loopback-dkms"; try; check "the driver was removed: so are its notes" "$(notes)" ""
 fresh; echo "0.15.4-2 build" > "$N/$V"; echo config-files > "$T/pkg/v4l2loopback-dkms.state"; try; check "removed with its configuration kept: too" "$(notes)" ""
 fresh; : > "$N/broadcom-sta--$B"; try "$B"; check "a kernel's hook leaves the note of a driver not configured yet (mac-wifi-driver)" "$(notes)" "broadcom-sta--$B= "
-fresh; mkfifo "$N/$V" "$N/v4l2loopback--$B"; timeout 5 sh "$T/usr/lib/lordos/dkms-try" "$B"; check "a pipe as a note doesn't stop it" "$? $(did)$(notes)" "0 $one"
+fresh; mkfifo "$N/$V" "$N/v4l2loopback--$B"; timeout 5 sh "$T/usr/lib/lordos/dkms-try" "$B" > /dev/null; check "a pipe as a note doesn't stop it" "$? $(did)$(notes)" "0 $one"
 fresh; mkdir -p "$N/$V/x"; try; check "nor a folder" "$rc $(did | grep -o "$one")" "0 $one"
 
 # ---- the lordos package: configured, or told of one of those drivers ----
@@ -216,19 +241,24 @@ real -i "$D2" "$G/lordos-1.deb"; check "the driver first" "$rc $(states)$(notes)
 echo ok > "$T/how/v4l2loopback-0.15.4-$B"; real -i "$G/lordos-2.deb"; check "the next LordOS alone: a note of the compiler's stays" "$rc $(notes)" "0 $V=0.15.4-2 build "
 real -i "$D2"; check "the driver alone, installed again: its trigger clears the note, and it is built" "$rc $(states)$(notes)$(cat "$T/state/v4l2loopback-0.15.4-$B")" "0 installed installed installed"
 
-# ---- the confs: Debian 13's version up to 6.12, any other as far as it goes ----
-for c in "broadcom-sta broadcom-sta-dkms 6.30.223.271 -26 -33" "v4l2loopback v4l2loopback-dkms 0.15.0 -2 -3" "linux-apfs-rw apfs-dkms 0.3.13 -1 -2"; do
+# ---- the confs: nothing is ruled out beforehand ----
+K1=$T/etc/kernel/postinst.d/aa-lordos-dkms
+for c in "broadcom-sta broadcom-sta-dkms 6.30.223.271 -26 -33 6.14 6.15" "v4l2loopback v4l2loopback-dkms 0.15.0 -2 -3 6.15 6.16" "linux-apfs-rw apfs-dkms 0.3.13 -1 -2 6.14 6.15"; do
     set -- $c
-    fresh; echo "$3$4" > "$T/pkg/$2"
-    check "$1 $3$4: Linux 6.12" "$(dkms out -m "$1" -v "$3" -k "$A")" in
-    check "$1 $3$4: a newer one" "$(dkms out -m "$1" -v "$3" -k "$B") $(dkms out -m "$1" -v "$3" -k 6.16.0-1-amd64)" "out out"
-    echo "$3$5" > "$T/pkg/$2"; check "$1 $3$5, a later package, on a newer one" "$(dkms out -m "$1" -v "$3" -k "$B")" in
-    echo "9.9-1" > "$T/pkg/$2"; check "$1 9.9 on a newer one" "$(dkms out -m "$1" -v 9.9 -k "$B")" in
-    echo "9.9-1 build" > "$N/$1--9.9--$B"; check "$1 9.9 with a note: left out of that kernel" "$(dkms out -m "$1" -v 9.9 -k "$B") $(dkms out -m "$1" -v 9.9 -k "$A")" "out in"
-    echo "9.9-1 no" > "$N/$1--9.9--$B"; check "$1: \"no\" is only for the desktop" "$(dkms out -m "$1" -v 9.9 -k "$B")" in
-    echo "9.8-1 build" > "$N/$1--9.9--$B"; check "$1: a note of the package before" "$(dkms out -m "$1" -v 9.9 -k "$B")" in
-    fresh; rm "$T/pkg/v4l2loopback-dkms"; echo "$3$4" > "$T/pkg/$2"; [ "$1" = v4l2loopback ] || driver "$1" "$3"; [ "$1" != v4l2loopback ] || { rm -rf "${T:?}/var/lib/dkms/$1"; driver "$1" "$3"; }; try "$B"
-    check "$1: the limit is written down, for the desktop" "$(notes)" "$1--$3--$B=$3$4 no "
+    ask() { dkms out -m "$1" -v "$2" -k "$3"; }
+    fresh; mkdir -p "${K1%/*}"; : > "$K1"; chmod 755 "$K1"; echo "$3$4" > "$T/pkg/$2"
+    check "$1 $3$4: any kernel is tried" "$(ask "$1" "$3" "$A") $(ask "$1" "$3" "$6-amd64") $(ask "$1" "$3" "$7-amd64") $(ask "$1" "$3" "$B")" "in in in in"
+    # LordOS and a kernel in one update, the kernel first: dkms-try's hook isn't there yet
+    rm "$K1"; check "$1 $3$4, before dkms-try's hook: up to Linux $6" "$(ask "$1" "$3" "$A") $(ask "$1" "$3" "$6-amd64") $(ask "$1" "$3" "$6.13+deb14-amd64") $(ask "$1" "$3" "$7-amd64") $(ask "$1" "$3" "$7.1-1-amd64") $(ask "$1" "$3" "$B")" "in in in out out out"
+    echo "$3$5" > "$T/pkg/$2"; check "$1 $3$5, a later package, on a newer one" "$(ask "$1" "$3" "$B")" in
+    echo "9.9-1" > "$T/pkg/$2"; check "$1 9.9 on a newer one" "$(ask "$1" 9.9 "$B")" in
+    echo "9.9-1 build" > "$N/$1--9.9--$B"; check "$1 9.9 with a note: left out of that kernel" "$(ask "$1" 9.9 "$B") $(ask "$1" 9.9 "$A")" "out in"
+    echo "9.9-1 no" > "$N/$1--9.9--$B"; check "$1: \"no\" is only for the desktop" "$(ask "$1" 9.9 "$B")" in
+    echo "9.8-1 build" > "$N/$1--9.9--$B"; check "$1: a note of the package before" "$(ask "$1" 9.9 "$B")" in
+    fresh; : > "$K1"; chmod 755 "$K1"; rm "$T/pkg/v4l2loopback-dkms"; rm -rf "${T:?}/var/lib/dkms/v4l2loopback"; echo "$3$4" > "$T/pkg/$2"; driver "$1" "$3"; kernel "$6.1-amd64"; echo "10 error" > "$T/how/$1-$3-$B"; try
+    check "$1: built where it builds, and left out of the kernel that it refuses" "$(ls "$T/state" | tr '\n' ' ')$(notes)$(ask "$1" "$3" "$B")" "$1-$3-$A $1-$3-$6.1-amd64 $1--$3--$B=$3$4 build out"
+    fresh; rm "$K1" "$T/pkg/v4l2loopback-dkms"; rm -rf "${T:?}/var/lib/dkms/v4l2loopback"; echo "$3$4" > "$T/pkg/$2"; driver "$1" "$3"; try "$B"
+    check "$1: a limit is written down, for the desktop" "$(notes)" "$1--$3--$B=$3$4 no "
 done
 
 echo "dkms_try_test: $((n - fails))/$n passed"

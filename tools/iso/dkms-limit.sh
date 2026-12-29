@@ -1,5 +1,5 @@
-# dkms-limit.sh — sourced by the mkdeb scripts: puts a limit for one of Debian's DKMS drivers (packaging/dkms/<module>.conf)
-# into a package (docs/PACKAGES.md, "Drivers that don't build on a newer kernel").
+# dkms-limit.sh — sourced by the mkdeb scripts: puts what makes DKMS leave one of Debian's drivers out of a kernel it doesn't build
+# on (packaging/dkms/<module>.conf) into a package (docs/PACKAGES.md, "Drivers that don't build on a newer kernel").
 #
 #   add_dkms_limit <package tree> <package> <module>
 #
