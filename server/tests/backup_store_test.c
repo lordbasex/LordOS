@@ -158,6 +158,16 @@ static void trip(void) {
     CHECK(R.copied == 3 && R.copied_bytes < 60000, "two changed: %llu copied, %llu written", (unsigned long long)R.copied, (unsigned long long)R.copied_bytes);
     back(R.id, H, "with two changed");
     tidy("three backups");
+    /* one deleted by hand: its pieces go though no other backup does */
+    sh("rm -f -- $H/big/chunk");
+    good("one more");
+    {
+        BkSealed k = key(0, 0);
+        int d = dirfd_();
+        CHECK(!bst_delete(d, &k, R.id) && bst_thin(d, &k, now_, 0, NULL, 0, NULL) == 0, "deleted by hand");
+        close(d);
+    }
+    tidy("one deleted by hand");
 
     /* one file, one folder; next to what is there; what is there already */
     sh("cp -a $H old/h");
@@ -317,7 +327,7 @@ static void forged(void) {
     sh("find disk -delete; cp -a was disk; echo x > $M/backups/2020-01-01-000000.use");
     d = dirfd_();
     CHECK(bst_thin(d, &mine, now_ + 86400 * 400, UINT64_MAX, NULL, 0, NULL) == -1 && list(o, 8, &others) == 2 && others == 1, "one that can't be read: nothing goes");
-    CHECK(!bst_delete(d, "2020-01-01-000000") && bst_thin(d, &mine, now_ + 86400 * 400, 0, NULL, 0, NULL) == 1, "without it, the old one does");
+    CHECK(!bst_delete(d, &mine, "2020-01-01-000000") && bst_thin(d, &mine, now_ + 86400 * 400, 0, NULL, 0, NULL) == 1, "without it, the old one does");
     close(d);
     tidy("after that");
     /* something else's folder */

@@ -1,0 +1,20 @@
+# The key set of encrypted backups (src/vault/bkset.c, in lord-vault; docs/BACKUP-KEYS.md section 4), against vectors that another program made
+# (tests/bkset_vectors.py), and hostile sets
+BKSET_SRC := src/vault/both.c src/vault/vfile.c src/vault/vjson.c src/vault/vcrypto.c src/pkg/crypto.c
+BKSET_CC = $(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined
+build/bkset-test: tests/bkset_test.c tests/bkset_vectors.json tests/import_smem_shim.c src/vault/bkset.c src/vault/bkset.h src/vault/both.h $(BKSET_SRC) build/obj/vault/monocypher.o
+	@mkdir -p build
+	$(BKSET_CC) -o $@ tests/bkset_test.c tests/import_smem_shim.c src/vault/bkset.c $(BKSET_SRC) build/obj/vault/monocypher.o -lm -lpthread
+	./$@ || { rm -f $@; exit 1; }
+# 5 s here; by hand, build/bkset-fuzz SECONDS [SEED]
+build/bkset-fuzz: tests/bkset_fuzz.c tests/covfuzz.h tests/import_smem_shim.c src/vault/bkset.c src/vault/bkset.h src/vault/both.h $(BKSET_SRC) build/obj/vault/monocypher.o
+	@mkdir -p build
+	$(BKSET_CC) -DBKS_LOOSE -fsanitize-coverage=trace-pc -o $@ tests/bkset_fuzz.c tests/import_smem_shim.c $(BKSET_SRC) build/obj/vault/monocypher.o -lm -lpthread
+	./$@ 5 || { rm -f $@; exit 1; }
+test: build/bkset-test build/bkset-fuzz
+# the same through the real lord-vault, with the software security key at the other end of a socket (tests/run_suites.sh runs it)
+BKW_E2E_SRC := tests/bkways_e2e.c tests/softfido_pair.c src/vault/vclient.c src/vault/vplace.c src/vault/vwire.c src/vault/fidodev.c src/fsops.c src/sec/json.c src/pkg/crypto.c src/vault/smem.c src/vault/vcrypto.c src/vault/p256.c src/vault/cbor.c
+build/bkways-e2e: $(BKW_E2E_SRC) ../tests/fido-soft/softfido.c src/vault/vclient.h build/obj/vault/monocypher.o build/lord-vault
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -o $@ $(BKW_E2E_SRC) build/obj/vault/monocypher.o -lpthread -lm
+test: build/bkways-e2e

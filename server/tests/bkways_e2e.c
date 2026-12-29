@@ -1,0 +1,292 @@
+/* bkways_e2e.c — the key set of encrypted backups (src/vault/bkways.c) against the real lord-vault, in its sandbox, through the client lord-server uses: made and
+ * opened with a password, a security key (the repository's software one), both and the recovery key; every change; and what is refused. No root, no device. */
+#include "vault/vclient.h"
+#include "sec/json.h"
+
+#include <pthread.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+int softfido_pair(const char *pin, const char *seed, pid_t pid[2]);
+
+static int fails, total;
+#define check(ok, ...) do { total++; if (!(ok)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
+#define PW "correct horse 1"
+#define PW2 "otra cosa ñandú 2"
+#define PIN "yz-PIN-one"
+#define BAD_PIN "yz-PIN-bad"
+static const char *const typed[] = { PW, PW2, PIN, BAD_PIN, "zz never this" };
+static void look(const char *json, size_t len) { int n = 0; for (size_t i = 0; i < sizeof typed / sizeof *typed; i++) n += memmem(json, len, typed[i], strlen(typed[i])) != NULL; check(!n, "something that was typed is in an answer"); }
+
+/* ---- the security keys ---- */
+typedef struct { const char *pin, *seed; } Key;
+#define K1 "1111111111111111111111111111111111111111111111111111111111111111"
+#define K2 "2222222222222222222222222222222222222222222222222222222222222222"
+#define K3 "3333333333333333333333333333333333333333333333333333333333333333"
+static Key in[3], fresh;                /* what is plugged in when one is asked for to open; the one that is new */
+static int nin, nused, on_touch;        /* on_touch: 1 cancel, 2 the key is taken out */
+static char steps[512];
+static pid_t last[2];
+static void on_ev(const char *json, size_t n) {
+    JDoc d;
+    char j[96];
+    if (json_parse(json, n, &d, NULL, 0) || strcmp(json_str(d.root, "ev"), "backup-keys")) return;
+    const char *st = json_str(d.root, "st");
+    int rid = (int)json_num(d.root, "rid", 0), want = (int)json_num(d.root, "want", 0);
+    look(json, n);
+    if (strlen(steps) < 480) sprintf(steps + strlen(steps), "%s%.0d%s ", st, want, strcmp(st, "touch") ? "" : json_num(d.root, "left", 0) == 2 ? "/2" : json_num(d.root, "left", 0) == 1 ? "/1" : "/0");
+    if (!strcmp(st, "device")) {
+        int fd = -1;
+        if (want == 1) nused = 0;
+        if (want == 3) fd = fresh.seed ? softfido_pair(fresh.pin, fresh.seed, last) : -1;
+        else if (nused < nin) { fd = softfido_pair(in[nused].pin, in[nused].seed, last); nused++; }
+        snprintf(j, sizeof j, "{\"op\":\"backup-keys-device\",\"rid\":%d}", rid);
+        vc_ctl_fds(j, &fd, fd >= 0 ? 1 : 0);
+    } else if (!strcmp(st, "touch") && on_touch == 1) {
+        snprintf(j, sizeof j, "{\"op\":\"backup-keys-cancel\",\"rid\":%d}", rid);
+        vc_ctl_fds(j, NULL, 0);
+    } else if (!strcmp(st, "touch") && on_touch == 2) kill(last[1], SIGKILL), kill(last[0], SIGKILL);
+    json_free(&d);
+}
+
+static char *ans;
+static JDoc doc;
+static char set[40000], rec[64];        /* the set of now, as it goes in a request, and its recovery key */
+#define SIGNER "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+#define SIGNER2 "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+static const char *ask(const char *op, int file, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+static const char *ask(const char *op, int file, const char *fmt, ...) {
+    static int rid;
+    static char body[2048], j[sizeof set + 4096];
+    size_t rn = 0;
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(body, sizeof body, fmt, ap);
+    va_end(ap);
+    int n = snprintf(j, sizeof j, "{\"op\":\"backup-keys-%s\",\"rid\":%d%s%s%s%s}", op, ++rid, file ? ",\"file\":" : "", file ? set : "", body[0] ? "," : "", body);
+    steps[0] = 0;
+    json_free(&doc);
+    memset(&doc, 0, sizeof doc);
+    free(ans);
+    ans = NULL;
+    if (vc_request_wait(j, (size_t)n, &ans, &rn, 120000) || !ans) return "none";
+    look(ans, rn);
+    if (json_parse(ans, rn, &doc, NULL, 0)) return "bad";
+    const char *e = json_str(doc.root, "error");
+    return e ? e : "ok";
+}
+#define IS(want, ...) do { const char *a_ = ask(__VA_ARGS__); check(!strcmp(a_, want), "wanted %s, got %s (%s)", want, a_, steps); } while (0)
+/* the answer's file is the set from now on */
+static void take(void) {
+    const char *f = json_str(doc.root, "file"), *r = json_str(doc.root, "recovery");
+    if (!f || !*f) { check(0, "no file in the answer"); return; }
+    json_quote(set, sizeof set, f);
+    if (r && *r) snprintf(rec, sizeof rec, "%s", r);
+}
+static int count(const char *k) { const JVal *a = json_get(doc.root, k); return a && a->type == J_ARR ? (int)a->len : -1; }
+static int kinds(const char *kind) { const JVal *a = json_get(doc.root, "ways"); int n = 0; for (a = a ? a->kid : NULL; a; a = a->next) n += !strcmp(json_str(a, "kind"), kind); return n; }
+static const char *text(const char *k) { const char *s = json_str(doc.root, k); return s ? s : ""; }
+static const char *first_key(void) { const JVal *a = json_get(doc.root, "keys"); return a && a->kid && a->kid->type == J_STR ? a->kid->str : "-"; }
+
+static void *asker(void *a) {           /* two at once */
+    char *rep = NULL, *j = a;
+    size_t n = 0;
+    int r = vc_request_wait(j, strlen(j), &rep, &n, 120000);
+    void *ok = !r && rep && strstr(rep, "\"keys\"") ? a : NULL;
+    free(rep);
+    return ok;
+}
+
+int main(void) {
+    char dir[] = "/tmp/lordos-bkways-XXXXXX", k1[64], k2[64], old[sizeof set], oldrec[64], pub[64];
+    if (!mkdtemp(dir)) return 2;
+    setenv("HOME", dir, 1);
+    unsetenv("XDG_DATA_HOME");
+    unsetenv("DBUS_SESSION_BUS_ADDRESS");
+    setenv("XDG_RUNTIME_DIR", dir, 1);        /* never the session's own bus */
+    signal(SIGPIPE, SIG_IGN);
+    vc_set_backup_hook(on_ev);
+    if (vc_start()) { puts("lord-vault didn't start"); return 2; }
+
+    /* a password */
+    IS("ok", "make", 0, "\"mode\":\"password\",\"password\":\"" PW "\",\"signer\":\"" SIGNER "\",\"signerName\":\"pc\"");
+    take();
+    check(strlen(rec) == 47 && kinds("password") == 1 && kinds("recovery") == 1 && count("ways") == 2 && !json_get(doc.root, "keys"), "made: %s", rec);
+    check(json_num(doc.root, "n", 0) == 1 && count("signers") == 1 && strlen(text("set")) == 32 && strlen(text("public")) == 44, "what it is");
+    IS("ok", "open", 1, "\"proof\":\"password\",\"proofPassword\":\"" PW "\"");
+    snprintf(k1, sizeof k1, "%s", first_key());
+    check(count("keys") == 1 && strlen(k1) == 44 && !json_get(doc.root, "file") && !json_get(doc.root, "recovery"), "opened");
+    IS("wrong", "open", 1, "\"proof\":\"password\",\"proofPassword\":\"" PW2 "\"");
+    IS("wrong", "open", 1, "\"proof\":\"password\",\"proofPassword\":\"\"");
+    IS("ok", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", rec);
+    check(!strcmp(first_key(), k1), "the same key with the recovery key");
+    IS("wrong", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH\"");
+    IS("wrong", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"nothing\"");
+    IS("other-way", "open", 1, "\"proof\":\"key\"");
+
+    /* a new password: the old one doesn't open it, what is copied from then on has another key, and the old copies' key is kept */
+    memcpy(old, set, sizeof set);
+    IS("wrong", "change", 1, "\"what\":\"password\",\"proof\":\"password\",\"proofPassword\":\"no\",\"password\":\"" PW2 "\"");
+    IS("ok", "change", 1, "\"what\":\"password\",\"proof\":\"password\",\"proofPassword\":\"" PW "\",\"password\":\"" PW2 "\"");
+    check(!json_get(doc.root, "recovery") && json_num(doc.root, "n", 0) == 2, "no new recovery key");
+    take();
+    IS("wrong", "open", 1, "\"proof\":\"password\",\"proofPassword\":\"" PW "\"");
+    IS("ok", "open", 1, "\"proof\":\"password\",\"proofPassword\":\"" PW2 "\"");
+    snprintf(k2, sizeof k2, "%s", first_key());
+    check(count("keys") == 2 && strcmp(k1, k2) && strstr(ans, k1), "both keys, the new one first");
+    IS("ok", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", rec);
+    /* the password was forgotten: with the recovery key, a new one */
+    IS("password-needed", "change", 1, "\"what\":\"recovery\",\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", rec);
+    snprintf(oldrec, sizeof oldrec, "%s", rec);
+    IS("ok", "change", 1, "\"what\":\"recovery\",\"proof\":\"password\",\"proofPassword\":\"" PW2 "\"");
+    take();
+    check(strcmp(rec, oldrec) != 0, "a new recovery key");
+    IS("wrong", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", oldrec);
+    IS("ok", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", rec);
+    check(count("keys") == 3, "three keys");
+    IS("ok", "change", 1, "\"what\":\"password\",\"proof\":\"recovery\",\"proofRecovery\":\"%s\",\"password\":\"" PW "\"", rec);
+    take();
+    /* one more computer: the same pair */
+    snprintf(pub, sizeof pub, "%s", text("public"));
+    IS("ok", "change", 1, "\"what\":\"signer\",\"proof\":\"password\",\"proofPassword\":\"" PW "\",\"signer\":\"" SIGNER2 "\",\"signerName\":\"nueva ñ\"");
+    take();
+    check(count("signers") == 2 && !strcmp(pub, text("public")), "the same pair, two computers");
+
+    /* no key plugged in; one without a PIN and one typed; one with a PIN and none typed */
+    memcpy(old, set, sizeof set);
+#define TO_BOTH "\"what\":\"mode\",\"mode\":\"both\",\"key\":true,\"keyName\":\"Azul\",\"proof\":\"password\",\"proofPassword\":\"" PW "\""
+    fresh = (Key){ NULL, NULL };
+    IS("no-key", "change", 1, TO_BOTH);
+    fresh = (Key){ NULL, K1 };
+    IS("pin-unset", "change", 1, TO_BOTH ",\"pin\":\"" PIN "\"");
+    fresh = (Key){ PIN, K1 };
+    IS("pin-needed", "change", 1, TO_BOTH);
+    IS("pin", "change", 1, TO_BOTH ",\"pin\":\"" BAD_PIN "\"");
+    on_touch = 1;
+    IS("cancelled", "change", 1, TO_BOTH ",\"pin\":\"" PIN "\"");
+    on_touch = 2;
+    { const char *a = ask("change", 1, TO_BOTH ",\"pin\":\"" PIN "\""); check(!strcmp(a, "no-key") || !strcmp(a, "no-touch") || !strcmp(a, "failed"), "taken out while it is made: %s", a); printf("  taken out while it is made: %s\n", a); }
+    on_touch = 0;
+    IS("key-needed", "change", 1, "\"what\":\"mode\",\"mode\":\"both\",\"proof\":\"password\",\"proofPassword\":\"" PW "\"");
+    IS("ok", "open", 1, "\"proof\":\"password\",\"proofPassword\":\"" PW "\"");
+
+    /* both */
+    snprintf(oldrec, sizeof oldrec, "%s", rec);
+    IS("ok", "change", 1, TO_BOTH ",\"pin\":\"" PIN "\"");
+    printf("  a key added: %s\n", steps);
+    check(strstr(steps, "touch/2") && strstr(steps, "touch/1") && strstr(steps, "touch/0"), "three touches: %s", steps);
+    take();
+    check(kinds("both") == 1 && kinds("password") == 0 && kinds("recovery") == 1 && strcmp(rec, oldrec), "both and a new recovery key");
+    in[0] = (Key){ PIN, K1 };
+    nin = 1;
+    IS("ok", "open", 1, "\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"" PIN "\"");
+    check(count("keys") == 5, "%d keys", count("keys"));
+    IS("wrong", "open", 1, "\"proof\":\"both\",\"proofPassword\":\"" PW2 "\",\"proofPin\":\"" PIN "\"");
+    IS("pin", "open", 1, "\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"" BAD_PIN "\"");
+    IS("pin-needed", "open", 1, "\"proof\":\"both\",\"proofPassword\":\"" PW "\"");
+    IS("other-way", "open", 1, "\"proof\":\"password\",\"proofPassword\":\"" PW "\"");
+    IS("other-way", "open", 1, "\"proof\":\"key\",\"proofPin\":\"" PIN "\"");
+    IS("wrong", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", oldrec);
+    IS("ok", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", rec);
+    IS("last-way", "change", 1, "\"what\":\"remove\",\"way\":0,\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"" PIN "\"");
+    IS("failed", "change", 1, "\"what\":\"remove\",\"way\":1,\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"" PIN "\"");
+    on_touch = 1;
+    IS("cancelled", "open", 1, "\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"" PIN "\"");
+    on_touch = 0;
+    nin = 0;
+    IS("no-key", "open", 1, "\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"" PIN "\"");
+    /* a second key, without a PIN. The first one proves who it is */
+    nin = 1;
+    fresh = (Key){ NULL, K2 };
+#define BOTH_PROOF "\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"" PIN "\""
+    IS("ok", "change", 1, "\"what\":\"add\",\"keyName\":\"Verde\"," BOTH_PROOF);
+    take();
+    check(kinds("both") == 2, "two keys");
+    in[0] = (Key){ NULL, K2 };
+    IS("ok", "open", 1, "\"proof\":\"both\",\"proofPassword\":\"" PW "\"");
+    in[0] = (Key){ NULL, K3 }; in[1] = (Key){ PIN, K1 }; nin = 2;
+    IS("ok", "open", 1, BOTH_PROOF);
+    check(strstr(steps, "device2"), "the other one that is plugged in: %s", steps);
+    nin = 1;
+    IS("other-key", "open", 1, BOTH_PROOF);
+    /* the password of both, with one key there: the other goes on */
+    in[0] = (Key){ PIN, K1 };
+    IS("ok", "change", 1, "\"what\":\"password\",\"password\":\"" PW2 "\"," BOTH_PROOF);
+    take();
+    in[0] = (Key){ NULL, K2 };
+    IS("wrong", "open", 1, "\"proof\":\"both\",\"proofPassword\":\"" PW "\"");
+    IS("ok", "open", 1, "\"proof\":\"both\",\"proofPassword\":\"" PW2 "\"");
+    /* the first key is taken off, with the second */
+    memcpy(old, set, sizeof set);
+    IS("ok", "change", 1, "\"what\":\"remove\",\"way\":0,\"proof\":\"both\",\"proofPassword\":\"" PW2 "\"");
+    take();
+    check(kinds("both") == 1, "one is left");
+    in[0] = (Key){ PIN, K1 };
+    IS("other-key", "open", 1, "\"proof\":\"both\",\"proofPassword\":\"" PW2 "\",\"proofPin\":\"" PIN "\"");
+    in[0] = (Key){ NULL, K2 };
+
+    /* the key alone, and back to a password */
+    IS("ok", "change", 1, "\"what\":\"mode\",\"mode\":\"key\",\"proof\":\"both\",\"proofPassword\":\"" PW2 "\"");
+    take();
+    check(kinds("key") == 1 && kinds("both") == 0 && count("ways") == 2, "the key alone");
+    IS("ok", "open", 1, "\"proof\":\"key\"");
+    int nkeys = count("keys");
+    on_touch = 2;
+    { const char *a = ask("open", 1, "\"proof\":\"key\""); check(strcmp(a, "ok"), "taken out while it opens"); printf("  taken out while it opens: %s\n", a); }
+    on_touch = 0;
+    IS("password-needed", "change", 1, "\"what\":\"mode\",\"mode\":\"password\",\"proof\":\"key\"");
+    IS("ok", "change", 1, "\"what\":\"mode\",\"mode\":\"password\",\"password\":\"" PW "\",\"proof\":\"key\"");
+    take();
+    IS("ok", "open", 1, "\"proof\":\"password\",\"proofPassword\":\"" PW "\"");
+    check(count("keys") == nkeys + 1 && strstr(ans, k1), "every earlier key is still inside");
+
+    /* a set with keys from the start */
+    fresh = (Key){ NULL, K3 };
+    IS("ok", "make", 0, "\"mode\":\"key\",\"keyName\":\"Roja\",\"signer\":\"" SIGNER "\",\"signerName\":\"pc\"");
+    take();
+    in[0] = fresh;
+    IS("ok", "open", 1, "\"proof\":\"key\"");
+    IS("ok", "make", 0, "\"mode\":\"both\",\"password\":\"" PW "\",\"keyName\":\"Roja\",\"signer\":\"" SIGNER "\"");
+    IS("password-needed", "make", 0, "\"mode\":\"both\",\"keyName\":\"Roja\",\"signer\":\"" SIGNER "\"");
+
+    /* two at once: one after the other. And what isn't a request */
+    static char q[2][sizeof set + 200];
+    IS("ok", "make", 0, "\"mode\":\"password\",\"password\":\"" PW "\",\"signer\":\"" SIGNER "\"");
+    take();
+    pthread_t t[2];
+    for (int i = 0; i < 2; i++) { snprintf(q[i], sizeof q[i], "{\"op\":\"backup-keys-open\",\"rid\":%d,\"file\":%s,\"proof\":\"password\",\"proofPassword\":\"" PW "\"}", 900 + i, set); pthread_create(&t[i], NULL, asker, q[i]); }
+    for (int i = 0; i < 2; i++) { void *r; pthread_join(t[i], &r); check(r != NULL, "two at once: %d", i); }
+    IS("failed", "make", 0, "\"mode\":\"password\",\"password\":\"" PW "\"");
+    IS("failed", "make", 0, "\"mode\":\"recovery\",\"password\":\"" PW "\",\"signer\":\"" SIGNER "\"");
+    IS("failed", "make", 0, "\"mode\":\"password\",\"password\":\"" PW "\",\"signer\":\"AAAA\"");
+    IS("failed", "open", 0, "\"proof\":\"password\",\"proofPassword\":\"" PW "\"");
+    IS("failed", "open", 1, "\"proofPassword\":\"" PW "\"");
+    IS("failed", "change", 1, "\"what\":\"nothing\",\"proof\":\"password\",\"proofPassword\":\"" PW "\"");
+    IS("unknown-op", "nothing", 1, "\"proof\":\"password\"");
+    char *at = strstr(set, "sealed");
+    at[16] = at[16] == 'A' ? 'B' : 'A';
+    IS("not-set", "open", 1, "\"proof\":\"password\",\"proofPassword\":\"" PW "\"");
+    IS("not-set", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", rec);
+    snprintf(set, sizeof set, "\"{}\"");
+    IS("not-set", "open", 1, "\"proof\":\"password\",\"proofPassword\":\"" PW "\"");
+    /* neither JavaScript's channel nor an app's */
+    static const char js[] = "{\"op\":\"backup-keys-open\",\"rid\":1,\"file\":\"x\",\"proof\":\"password\"}";
+    int id = vc_request(js, sizeof js - 1, NULL, 0);
+    char *p = NULL;
+    for (int i = 0; id > 0 && i < 200 && !(p && strstr(p, "unknown-op")); i++) { vc_poll_free(p); usleep(20000); p = vc_poll(); }
+    check(p && strstr(p, "unknown-op"), "from the queue JavaScript uses: %.300s", p ? p : "-");
+    check(!p || !strstr(p, "backup-keys"), "an event of these is in the queue JavaScript reads");
+    vc_poll_free(p);
+    json_free(&doc);
+    char cmd[128];
+    snprintf(cmd, sizeof cmd, "find '%s' -delete", dir);
+    if (!fails && system(cmd)) {}
+    printf("bkways-e2e: %d checks, %d failed\n", total, fails);
+    return fails != 0;
+}

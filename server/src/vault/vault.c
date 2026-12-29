@@ -22,6 +22,7 @@
 #include "qr.h"
 #include "ctap2.h"
 #include "safevault.h"
+#include "bkways.h"
 #include "../sec/sandbox.h"
 #include "monocypher.h"
 
@@ -506,7 +507,7 @@ out:
 
 static int fido_start(Chan *c, uint32_t id, int kind, int vi, const Vj *j, int o) {
     if (fido_fd < 0) { reply_err(c, id, "no-device"); return 0; }
-    if (fj.busy || safevault_uses_key()) { reply_err(c, id, "busy"); return 0; }
+    if (fj.busy || safevault_uses_key() || bkways_uses_key()) { reply_err(c, id, "busy"); return 0; }
     memset(&fj, 0, sizeof fj);
     fj.busy = 1; fj.kind = kind; fj.v = vi; fj.chan = c->serial; fj.id = id; fj.fd = fido_fd;
     int a = vi == V_MAIN ? va_armed() : VA_NONE;
@@ -1659,6 +1660,7 @@ static void handle_request(Chan *c, VMsg *m, int own) {
     else if (mailkeys_handle(c, id, op, &j, m, own)) { /* mailkey-* */ }
     else if (kd_handle(c, id, op, &j, v)) { /* the vault's file (vkdbx.c) */ }
     else if (safevault_handle(c, id, op, &j, m, own)) { /* safe-* */ }
+    else if (bkways_handle(c, id, op, &j, own)) { /* backup-keys-* */ }
     else if (!strcmp(op, "qr")) op_qr(c, id, v, &j);
     else if (!need_unlocked(c, id, v)) { /* replied "locked" */ }
     else if (!strcmp(op, "list")) op_list(c, id, v);
@@ -1826,7 +1828,7 @@ static void handle_ctl(Chan *c, VMsg *m) {
         keyring_start_bus(m->fds[0]);
         m->fds[0] = -1;
         reply_ok(c, m->id);
-    } else if (safevault_ctl(op, &j, m)) {
+    } else if (safevault_ctl(op, &j, m) || bkways_ctl(op, &j, m)) {
         reply_ok(c, m->id);
     } else if (!strcmp(op, "mailpriv-done")) {
         mailkeys_done(&j, m);
@@ -1908,7 +1910,7 @@ int main(void) {
     reply_ok(&chans[0], init_id);
     /* 3) loop */
     for (;;) {
-        struct pollfd pf[MAX_CHANS + 3];
+        struct pollfd pf[MAX_CHANS + 4];
         int n = 0;
         for (int i = 0; i < nchans; i++) { pf[n].fd = chans[i].fd; pf[n].events = POLLIN; n++; }
         pf[n].fd = fpipe[0]; pf[n].events = POLLIN; n++;
@@ -1916,6 +1918,8 @@ int main(void) {
         if (bfd >= 0) { pf[n].fd = bfd; pf[n].events = POLLIN | (keyring_bus_wants_out() ? POLLOUT : 0); n++; }
         int sfi = safevault_fd() >= 0 ? n : -1;
         if (sfi >= 0) { pf[n].fd = safevault_fd(); pf[n].events = POLLIN; n++; }
+        int bki = bkways_fd() >= 0 ? n : -1;
+        if (bki >= 0) { pf[n].fd = bkways_fd(); pf[n].events = POLLIN; n++; }
         int r = poll(pf, (nfds_t)n, 1000);
         if (r < 0 && errno != EINTR) break;
         /* auto-lock */
@@ -1926,6 +1930,7 @@ int main(void) {
         }
         if (r <= 0) continue;
         if (sfi >= 0 && (pf[sfi].revents & POLLIN)) safevault_dispatch();
+        if (bki >= 0 && (pf[bki].revents & POLLIN)) bkways_dispatch();
         int k = 0;
         for (int i = 0; i < nchans; i++, k++) {
             if (!(pf[k].revents & (POLLIN | POLLHUP | POLLERR))) continue;

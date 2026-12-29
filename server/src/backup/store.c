@@ -1336,7 +1336,9 @@ static int delete_in(int bdir, const char *id) {
     snprintf(name, sizeof name, "%s.list", id);
     return del(bdir, name);
 }
-int bst_delete(int mfd, const char *id) {
+int bst_delete(int mfd, const BkSealed *k, const char *id) {
+    int st = k->state ? open(k->state, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) : -1;
+    if (st >= 0) { file_put(st, "sweep", "", 0); close(st); }       /* its pieces stay until bst_thin: this is what tells it to look */
     int bdir = bk_id_valid(id) ? sub(mfd, "backups", 0) : -1, r = bdir < 0 ? -1 : delete_in(bdir, id);
     if (bdir >= 0) close(bdir);
     return r;
@@ -1361,6 +1363,19 @@ static void pieces_sweep(int data, const Table *t, const Table *hold) {
         }
         if (q) closedir(q);
         if (fd >= 0) close(fd);
+    }
+    closedir(d);
+}
+/* the lists of backups that aren't there: a deletion that was cut after the first of its two files, or a backup before the second */
+static void lists_sweep(int bdir) {
+    DIR *d = dir_of(bdir);
+    if (!d) return;
+    for (struct dirent *e; (e = readdir(d));) {
+        char id[BK_ID_LEN], name[BK_ID_LEN + 8];
+        if (strlen(e->d_name) != BK_ID_LEN + 4 || strcmp(e->d_name + BK_ID_LEN - 1, ".list")) continue;
+        snprintf(id, sizeof id, "%.*s", BK_ID_LEN - 1, e->d_name);
+        snprintf(name, sizeof name, "%s.use", id);
+        if (bk_id_valid(id) && faccessat(bdir, name, F_OK, AT_SYMLINK_NOFOLLOW) && errno == ENOENT) del(bdir, e->d_name);
     }
     closedir(d);
 }
@@ -1419,6 +1434,7 @@ static int thin(int mfd, int bdir, int data, const BkSealed *k, time_t now, uint
     if (st >= 0) file_put(st, "sweep", "", 0);      /* if this is cut, there is something to look for */
     for (int i = 0; i < n; i++) if (!v->keep[i] && !thin_one(bdir, data, v->ids[v->at[i]], hold, v)) { gone++; v->keep[i] = -1; }
     pieces_sweep(data, &v->t2, hold);
+    lists_sweep(bdir);
     for (int i = 0; need && i < n - 1 && room(mfd) < need; i++)
         if (v->keep[i] >= 0 && v->keep[i] != 2 && !thin_one(bdir, data, v->ids[v->at[i]], hold, v)) gone++;
     return gone;

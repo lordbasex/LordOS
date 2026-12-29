@@ -56,6 +56,8 @@ int   vc_ctl_fds(const char *json, int *fds, int nfds);
 void  vc_set_job_hook(int (*fn)(const char *json, size_t len, int *fds, int nfds));
 /* fn(event) on lord-vault's reader thread for {"ev":"safe",…} (safe/safe.c); such an event never reaches JS */
 void  vc_set_safe_hook(void (*fn)(const char *json, size_t len));
+/* the same for {"ev":"backup-keys",…} (backup/bkopen.c) */
+void  vc_set_backup_hook(void (*fn)(const char *json, size_t len));
 /* fn() first on every vc_lock_all: lord-server wipes secrets it holds itself (Machines' keys, vm/vmkeysrv.c) */
 void  vc_set_lock_hook(void (*fn)(void));
 /* fn(event JSON) on lord-vault's reader thread for every event ({"ev":"unlocked","v":"login"}…), before JS gets it */

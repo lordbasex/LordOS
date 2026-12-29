@@ -126,6 +126,9 @@ void vc_set_job_hook(int (*fn)(const char *json, size_t len, int *fds, int nfds)
 /* what a safe is waiting for (vault/safevault.c): only for safe/safe.c */
 static void (*safe_hook)(const char *json, size_t len);
 void vc_set_safe_hook(void (*fn)(const char *json, size_t len)) { safe_hook = fn; }
+/* and the key set of encrypted backups (vault/bkways.c): only for backup/bkopen.c */
+static void (*backup_hook)(const char *json, size_t len);
+void vc_set_backup_hook(void (*fn)(const char *json, size_t len)) { backup_hook = fn; }
 
 static void *read_loop(void *arg) {
     int s = (int)(intptr_t)arg;
@@ -142,6 +145,11 @@ static void *read_loop(void *arg) {
         for (int i = 0; i < m.nfds; i++) close(m.fds[i]);
         if (m.kind == VW_EVT && m.json && !strncmp(m.json, "{\"ev\":\"safe\",", 13)) {
             if (safe_hook) safe_hook(m.json, m.len);
+            free(m.json);
+            continue;
+        }
+        if (m.kind == VW_EVT && m.json && !strncmp(m.json, "{\"ev\":\"backup-keys\",", 20)) {
+            if (backup_hook) backup_hook(m.json, m.len);
             free(m.json);
             continue;
         }
