@@ -43,7 +43,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Now LordOS builds the driver just before Debian's own step, and one that fails is left out of that kernel, so the update goes on.
     Debian's package isn't changed, and no kernel is ruled out beforehand: what builds today still does.
   - A computer already stopped halfway finishes the kernel's installation with this update.
-  - The same for `apfs-dkms` (disks in APFS). While one is built, a terminal and the Store say so; an update spends an hour on it at most.
+  - The same for `apfs-dkms` (disks in APFS). While one is built, a terminal and the Store say so, and each step of an update that builds
+    them spends an hour on it at most.
   - One that couldn't be built for another reason (a full disk, no memory, a power cut) isn't given up: it is tried again with the next
     LordOS update and when its package is installed again, up to three times with the same versions. LordOS says which of the two it was.
   - It uses only kernel and driver files that belong to the system, never those of a kernel installed from somebody's own folder; when it

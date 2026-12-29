@@ -697,7 +697,8 @@ whether they are on this disk or are downloaded.
    dpkg's lock held, just before dpkg starts: a package that dpkg knows by then, even cut short, isn't. If somebody installed or
    updated one of them during the download, nothing is done and it says that dpkg is in use. A configuration that was there stays. A
    package that had to be updated stays updated and keeps its mark as a dependency; a driver that was there before stays. One that
-   dpkg refuses to take out, because something else needs it by now, stays, marked as wanted (dpkg would leave it marked for removal).
+   dpkg refuses to take out, because something else needs it by now, stays, marked as wanted (dpkg would leave it marked for removal);
+   when that one is the driver, which goes first, what builds it stays too.
    Nothing is taken out when it doesn't get as far as dpkg: without Internet, for one. The
    message says why (no Internet, the server, a damaged file, dpkg in use, no room, the kernel gone from Debian, dpkg's error,
    a build cut short, no driver for this kernel) and what was undone, or that it couldn't be. "As it was" is said only when no
@@ -709,7 +710,8 @@ whether they are on this disk or are downloaded.
 whatever happens. The file goes when the driver is built or taken out: the action does it, and so do `dkms-try`, when it
 builds the driver, finds it built or doesn't find its package any more, and any other installation or removal of the driver
 by LordOS. While it is there and no kernel has `wl`, the installation is unfinished. The next run goes on with it: what is
-unpacked is configured, what was cut is installed again, and it is built, without Internet when nothing is missing. If that
+unpacked is configured, what was cut is installed again, and it is built, without Internet when nothing is missing. When only
+`linux-headers-amd64` is missing, it is brought if it can be and the driver is built all the same if it can't. If the build
 fails, **the driver** is taken out, with what this run itself brought (and with dpkg's `--force-remove-reinstreq`, which one
 that was being unpacked needs): it has never worked and it keeps the free drivers off. What the run that was cut had brought
 stays, as a dependency, and that is said with how many they are: since the cut somebody may have come to need one, with apt

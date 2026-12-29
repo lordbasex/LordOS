@@ -208,8 +208,8 @@ static int test_fetch(FetchItem *it, int n) {
 /* dpkg, made up. <system>/mode says how the driver's build goes, once its package is configured:
  *   ok; refused, cut (dkms-try's two notes); silent (no module and no note); fails; full (dpkg says the disk is full);
  *   other (built, and another package fails); busy (refused, and the lock can't be taken again afterwards); stuck (refused, and
- *   it takes nothing out); needed (refused, and something else needs gcc by now); power, power2 (a power cut while the driver
- *   is unpacked, or before anything is configured: the action and dpkg end at once); hook (the headers' own hook tried it and left its note)
+ *   it takes nothing out); needed (refused, and something else needs gcc by now); wanted (the same, the driver itself); power, power2
+ *   (a power cut while the driver is unpacked, or before anything is configured: the action and dpkg end at once); hook (the headers' own hook tried it and left its note)
  * <system>/conf: the packages that have a configuration, which --remove leaves */
 static const char fake_dpkg[] =
     "#!/bin/sh\nset -u\nR=${0%/usr/bin/dpkg}; I=$R/var/lib/dpkg/info; S=$R/var/lib/dpkg/status; M=$(cat $R/mode); echo \"${0##*/} $*\" >> $R/dpkg.log; rc=0\n"
@@ -228,13 +228,13 @@ static const char fake_dpkg[] =
     "    case $p in linux-headers-[0-9]*) mkdir -p $R/lib/modules/${p#linux-headers-}/build; echo > $R/lib/modules/${p#linux-headers-}/build/Makefile\n"
     "      [ $M != hook ] || echo '6.30.223.271-26 again' > $N/broadcom-sta--6.30.223.271--" K ";; esac\n"
     "    [ $p$M != " MACWIFI_PKG "power ] || { is $p 'install reinstreq half-installed'; kill -9 $PPID; exit 1; };;\n"
-    "  --purge|--remove) case $M-$a in stuck-*|needed-gcc) is $a \"purge ok installed\"; rc=1; continue;; esac\n"
+    "  --purge|--remove) case $M-$a in stuck-*|needed-gcc|wanted-" MACWIFI_PKG ") is $a \"purge ok installed\"; rc=1; continue;; esac\n"
     "    [ $what = --remove ] && grep -qsx $a $R/conf && { is $a 'deinstall ok config-files'; continue; }; drop $a; unlink $I/$a.list;; esac\ndone\n"
     "[ $M != power2 ] || [ \"$what\" != --install ] || { kill -9 $PPID; exit 1; }\n"
     "case \"$what $(st " MACWIFI_PKG ")\" in --install*ok\\ unpacked|--configure*ok\\ unpacked)\n"
     "    for n in $N/broadcom-sta--*; do [ -e \"$n\" ] || continue; echo \"${n##*/}\" >> $R/notes.log; unlink \"$n\"; done\n"
     "    case $M in ok|other) mkdir -p $W; echo ko > $W/wl.ko.xz; [ $M = ok ] || { is " MACWIFI_PKG " 'install ok installed'; rc=1; };;\n"
-    "    refused|busy|stuck|needed) echo '6.30.223.271-26 build' > $N/broadcom-sta--6.30.223.271--" K ";;\n"
+    "    refused|busy|stuck|needed|wanted) echo '6.30.223.271-26 build' > $N/broadcom-sta--6.30.223.271--" K ";;\n"
     "    cut) echo '6.30.223.271-26 again' > $N/broadcom-sta--6.30.223.271--" K ";;\n"
     "    fails) rc=1;; full) echo \"cp: error writing 'x': No space left on device\"; rc=1;; esac\n"
     "    [ $M != busy ] || { unlink $R/var/lib/dpkg/lock-frontend; mkdir $R/var/lib/dpkg/lock-frontend; };; esac\n"
@@ -559,6 +559,16 @@ int main(void) {
     CUT_AT("power2"); SAYS("OK macwifi.restart");
     CHECK(strstr(dpkg_log(), "--configure -a") && !strstr(dpkg_log(), "--install") && NO_PURGE() && access(JOURNAL, F_OK), "unpacked and not configured: only finished");
     CHECK(strstr(slurp(PKG_SYS "/notes.log"), "broadcom-sta--" K "\n"), "with nothing built while it is configured");
+    /* cut between the driver and the headers of the kernels to come, which are the last: they are brought, and the driver isn't
+     * installed again; without the packages, or without Internet, it is built all the same */
+    for (int i = 0; i < 4; i++) {
+        CUT_AT("power2"); (void)!system("sed -i '/^Package: linux-headers-amd64$/,/^$/d' " DPKG_STATUS); gone(PKG_SYS "/var/lib/dpkg/info/linux-headers-amd64.list");
+        if (i) { gone(PKG_SYS MACWIFI_STORE); NO_CACHE(); }
+        if (i > 1) { debian(all, NALL); net = i == 3 ? NET_OK : net; }
+        CHECK(!listed("linux-headers-amd64"), "cut before them");
+        SAYS("OK macwifi.restart");
+        CHECK(listed("linux-headers-amd64") == (i == 0 || i == 3) && !strstr(dpkg_log(), "/" MACWIFI_PKG "_") && NO_PURGE() && access(JOURNAL, F_OK), "(%d) the headers of the kernels to come: %s", i, dpkg_log());
+    }
     for (int i = 0; i < 2; i++) {
         CUT_AT(i ? "power2" : "power"); mode("refused");
         act("install"); CHECK(!strcmp(said, i ? "ERR macwifi.buildFailed kernel=6.12.122+deb13-amd64 reason=macwifi.undoneSome%20count%3D5\n" : "ERR macwifi.buildFailed kernel=6.12.122+deb13-amd64 reason=macwifi.undoneSome%20count%3D3\n"), "what is left is counted");
@@ -648,6 +658,9 @@ int main(void) {
     /* dpkg refuses one: it isn't left marked to be taken out later */
     fresh(); mode("needed"); SAYS("ERR macwifi.buildFailed kernel=6.12.122+deb13-amd64 reason=macwifi.undoneSome%20count%3D1");
     CHECK(listed("gcc") && !listed("dkms") && strstr(slurp(DPKG_STATUS), "Package: gcc\nStatus: install ok installed") && access(JOURNAL, F_OK) && strstr(auto_list(), "\ngcc\n"), "still wanted: %s", slurp(DPKG_STATUS));
+    /* something else needs the driver itself by now: what builds it isn't taken from it either */
+    fresh(); mode("wanted"); SAYS("ERR macwifi.buildFailed kernel=6.12.122+deb13-amd64 reason=macwifi.notUndone");
+    CHECK(listed(MACWIFI_PKG) && CAME() && OTHERS() && !access(JOURNAL, F_OK) && strstr(slurp(DPKG_STATUS), "Package: " MACWIFI_PKG "\nStatus: install ok installed"), "all of it is still there, as the answer says: %s", slurp(DPKG_STATUS));
     /* another package's failure isn't the driver's */
     fresh(); mode("other"); SAYS("OK macwifi.restart"); CHECK(listed(MACWIFI_PKG) && NO_PURGE() && access(JOURNAL, F_OK) && strstr(auto_list(), "\ngcc\n"), "a driver that was built isn't taken out"); tidy("another's failure");
 

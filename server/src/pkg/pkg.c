@@ -1565,22 +1565,31 @@ static int macwifi_journal_read(void) {
     return driver;
 }
 
-/* Takes what this brought out again; dpkg's lock is held. The driver's configuration goes too (it turns the free drivers off),
- * unless it was there before. dpkg refuses what something else needs by now, and that is marked as wanted again, or a later
- * dpkg --pending would take it. One that was being unpacked when the power went is "very bad" to dpkg, which takes neither it
- * nor what it needs out without that option. */
-static void macwifi_purge(void) {
-    int conf = 0, fd;
-    for (int i = 0; i < macwifi_nnew; i++) conf |= macwifi_new[i].how == 'c';
+/* The driver alone, or the rest of what this brought. One that was being unpacked when the power went is "very bad" to dpkg,
+ * which takes neither it nor what it needs out without that option. */
+static void macwifi_take_out(int driver) {
+    int conf = 0;
+    for (int i = 0; i < macwifi_nnew; i++) conf |= macwifi_new[i].how == 'c' && driver == !strcmp(macwifi_new[i].name, MACWIFI_PKG);
     for (int purge = !conf; purge < 2; purge++) {                /* one that keeps its configuration needs its own words, and all of them go at once */
         const char *argv[sizeof macwifi_new / sizeof *macwifi_new + 4] = { PKG_SYS "/usr/bin/dpkg", "--force-remove-reinstreq", purge ? "--purge" : "--remove" };
         int a = 3;
-        for (int i = 0; i < macwifi_nnew; i++)
+        for (int i = 0; i < macwifi_nnew; i++) {
+            if (driver != !strcmp(macwifi_new[i].name, MACWIFI_PKG)) continue;
             if (macwifi_new[i].how == 'n' ? dpkg_state(macwifi_new[i].name) != DS_NONE : !purge && macwifi_new[i].how == 'c' && dpkg_state(macwifi_new[i].name) != DS_CONF) argv[a++] = macwifi_new[i].name;
+        }
         DpkgProgress rp = { 0, 0, 0, a - 3 };
         if (a > 3) run_dpkg(argv, &rp);
     }
-    int left = 0;
+}
+
+/* Takes what this brought out again; dpkg's lock is held. The driver goes first, with its configuration (it turns the free
+ * drivers off) unless that was there before. When dpkg refuses, because something else needs it by now, what builds it stays too.
+ * What dpkg refused is marked as wanted again, or a later dpkg --pending would take it. */
+static void macwifi_purge(void) {
+    int left = 0, fd;
+    macwifi_take_out(1);
+    for (int i = 0; i < macwifi_nnew; i++) if (!strcmp(macwifi_new[i].name, MACWIFI_PKG) && dpkg_state(MACWIFI_PKG) >= DS_CUT) left = 1;
+    if (!left) macwifi_take_out(0);
     if ((fd = memfd_create("selections", MFD_CLOEXEC)) < 0) return;
     for (int i = 0; i < macwifi_nnew; i++)
         if (macwifi_new[i].how != 'w' && dpkg_state(macwifi_new[i].name) >= DS_CUT) { left = 1; dprintf(fd, "%s install\n", macwifi_new[i].name); }
@@ -1715,11 +1724,13 @@ static int macwifi_install(const char *kernel, const char *hdr) {
     if (status_load(&st, DPKG_STATUS, pkg_native_arch())) { admin_err("pkg.dpkgStatusUnreadable", NULL); auto_free(&al); close(lk); return -1; }
     /* Installed, but not built for this kernel: the driver's package is left alone (installing it again would take its module
      * away from every kernel first). Only this kernel's headers are installed, when they are missing. One that dpkg was cut
-     * short with is repaired, and so is what this action had left like that. */
+     * short with is repaired, and so is what this action had left like that. In a first installation that was cut, the headers of the
+     * kernels to come may be missing too: they are brought when they can be, and nothing waits for them. */
     int had = known && !first ? macwifi_built(NULL) : -1;
     snprintf(make, sizeof make, PKG_SYS "/lib/modules/%.120s/build/Makefile", kernel);
     const char *names[3 + 64] = { hdr, MACWIFI_PKG, "linux-headers-amd64" };
-    int nn = whole ? access(make, F_OK) != 0 : had < 0 ? 3 : 2;
+    int ready = whole && !access(make, F_OK), nn = whole ? !ready : had < 0 ? 3 : 2;
+    if (whole && first && !status_find(&st, "linux-headers-amd64", 19)) names[nn++] = "linux-headers-amd64";
     for (int i = 0; first && !whole && i < nh; i++) {           /* the driver doesn't bring what it needs once it is unpacked itself */
         int ours = 0;
         for (int j = 0; j < macwifi_nnew; j++) ours |= !strcmp(macwifi_new[j].name, half[i]);
@@ -1739,7 +1750,11 @@ static int macwifi_install(const char *kernel, const char *hdr) {
             idx_close(&x);
         }
     }
-    if (nn && !have) {
+    if (nn && !have && ready && !idx_open(&x, PKG_DIR)) {
+        plan_make(&x, &st, names, nn, NULL, 0, &o, &p);
+        if (!p.ok || macwifi_older(&p)) plan_free(&p);
+    }
+    if (nn && !have && !ready) {
         if (idx_open(&x, PKG_DIR)) { admin_err("macwifi.needsInternet", NULL); goto out; }
         /* Debian keeps the headers of its newest kernels only */
         if (!status_find(&st, hdr, strlen(hdr)) && pkg_candidate(&x, hdr, strlen(hdr), NULL) < 0) {
@@ -1766,6 +1781,7 @@ static int macwifi_install(const char *kernel, const char *hdr) {
     bad = p.n && apply_plan(&x, &st, &p, 0, NULL, NULL);
     plan_starts = NULL;
     plan_quiet = 0;
+    if (bad && ready && plan_fail.why >= PF_NET && plan_fail.why <= PF_ROOM) bad = upgraded = 0;       /* it can be built without what couldn't be downloaded */
     /* the driver was there: the headers' own hook has just tried it, or it is tried now */
     if (known && !bad && !macwifi_built(kernel) && !macwifi_noted(kernel) && (dl = lock_dpkg()) >= 0) {
         const char *const a[] = { "/usr/lib/lordos/dkms-try", kernel, NULL };
