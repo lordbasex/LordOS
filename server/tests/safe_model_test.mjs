@@ -67,6 +67,7 @@ same('a program can\'t write on the sheet', M.usersOf([{ app: 'A‮\nB', file: '
 
 // the sidebar
 const P = `${H}/Papers.safe`, K = `${H}/Keys.safe`, X = `${H}/old/Papers.safe`;
+same('where a file is after a move', ['/a/P.safe', '/a', '/a/d/P.safe', '/ab/P.safe'].map((x) => M.movedTo(x, '/a', '/b')), ['/b/P.safe', '/b', '/b/d/P.safe', '/ab/P.safe']);
 same('known: added once, taken out, renamed with its folder', [M.knownWith([P], P), M.knownWith([P], K), M.knownWith([P], '/x.txt'), M.knownWithout([P, K], P), M.knownMoved([X, P], `${H}/old`, `${H}/new`), M.knownMoved([P], P, K)],
   [[P], [P, K], [P], [K], [`${H}/new/Papers.safe`, P], [K]]);
 same('known: only paths of safes, no more than 32', [M.cleanKnown([1, 'x.safe', '/a.txt', P, P]), M.cleanKnown(Array.from({ length: 50 }, (_, i) => `/s${i}.safe`)).length], [[P], 32]);

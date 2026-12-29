@@ -22,7 +22,7 @@ const CODE = ['7KQ2M', 'XW4TB', '9HRF3', 'C8VNZ', 'P5D1J', 'G6YSE', '2TKMA', 'R4
 export function createSafeStandin({ say, secret, files, root, timer = setTimeout } = {}) {
   const made = new Map(), open = new Map(), running = new Map(), ever = new Set();
   const k = { speed: 1, touchMs: 1500, busy: {}, vaultLocked: false, fail: null, left: null, one: false, bare: null, plugged: true };
-  let next = 1, turn = 0, touched = null;
+  let next = 1, turn = 0, touched = null, ids = 0;
   // one change's answer, with what the disk left undone
   const half = (d) => { const { left, one, bare } = k; Object.assign(k, { left: null, one: false, bare: null }); return bare || { ...d, ...(left == null ? null : { left }), ...(one ? { one } : null) }; };
   const send = (id, what, data) => say(id, what, data ? JSON.stringify(data) : undefined);
@@ -57,7 +57,19 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
     if (k.touchMs != null) later(k.touchMs, go);
   }
   const rescued = [], dropped = [];
-  const need = (path) => made.get(path) || (files.isSafe(path) ? (made.set(path, { passwords: [12], keys: [], kept: false, size: 20 * 1024 ** 3, used: 3 * 1024 ** 3, at: 0, closing: closingOf() }), made.get(path)) : null);
+  // whose file it is: its uuid is in the file (files.id), as LUKS's is, so a safe that was moved is still itself, and another one in its old place is another
+  const need = (path) => {
+    if (!files.exists(path)) return null;
+    const id = files.id?.(path) || '';
+    let s = made.get(path);
+    if (id && s?.uuid !== id) s = [...made.values()].find((x) => x.uuid === id);
+    if (!s && files.isSafe(path)) s = { passwords: [12], keys: [], kept: false, size: 20 * 1024 ** 3, used: 3 * 1024 ** 3, at: 0, closing: closingOf() };
+    if (!s) return null;
+    s.uuid = s.uuid || id || `5afe0000-0000-4000-8000-${String(++ids).padStart(12, '0')}`;
+    if (!id) files.id?.(path, s.uuid);
+    made.set(path, s);
+    return s;
+  };
   // the way that proves it: a password of the right length, the recovery key (47 or 40 characters), the key
   const right = (s, way, h) => (way === 'password' ? s.passwords.includes(chars(h)) : way === 'recovery' ? [47, 40].includes(chars(h)) : way === 'key' ? s.keys.length > 0 : false);
   const mountOf = (path) => `${root()}/${safeName(path)}`;
@@ -70,7 +82,7 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
     mountOf: (p) => [...open.values()].find((m) => p === m || p.startsWith(`${m}/`)) || '',
     seen: (a, n) => { const m = [...open.values()].find((x) => a.startsWith(`${x}/`)); return m ? `${m}/.lordos-archives/${n}` : ''; },
     outside: (p) => files.exists(p) && ![...open.values()].some((m) => p === m || p.startsWith(`${m}/`)),
-    info: (path) => run(null, () => { if (!need(path)) stop('not-safe'); }, (c) => { const s = need(path); c.done({ size: s.size, used: s.used, kept: s.kept, closing: s.closing, ways: waysOf(s) }); }),
+    info: (path) => run(null, () => { if (!need(path)) stop(files.exists(path) ? 'not-safe' : 'missing'); }, (c) => { const s = need(path); if (!s) { c.fail('missing'); return; } c.done({ uuid: s.uuid, size: s.size, used: s.used, kept: s.kept, closing: s.closing, ways: waysOf(s) }); }),
     create: (path, json, fields) => {
       const a = JSON.parse(json);
       let len = 0;
@@ -157,7 +169,7 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
         const s = need(path), total = s.used;
         const at = (part, n) => {
           if (c.job.over) return;
-          if (n > 10) { if (part === 'copy') at('compare', 0); else { files.write(to, `${STANDIN_MARK}\n`); made.set(to, { ...s, passwords: [...s.passwords], keys: [...s.keys] }); c.done({ path: to, size: Math.round(s.used * 1.03), was: s.size, files: 1221 }); } return; }
+          if (n > 10) { if (part === 'copy') at('compare', 0); else { files.write(to, `${STANDIN_MARK}\n`); made.set(to, { ...s, uuid: '', passwords: [...s.passwords], keys: [...s.keys] }); c.done({ path: to, size: Math.round(s.used * 1.03), was: s.size, files: 1221 }); } return; }
           send(c.id, 'progress', { part, done: Math.round(total * n / 10), total });
           later(k.shrinkMs ?? 60, () => at(part, n + 1));
         };
@@ -197,7 +209,8 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
     touch: () => { if (touched) touched.go(); },
     plug: (on) => { k.plugged = !!on; },
     set: (o) => Object.assign(k, o),
-    add: (path, s = {}) => made.set(path, { passwords: s.length ? [s.length] : [], keys: s.key ? [s.key] : [], kept: !!s.kept, size: s.size || 20 * 1024 ** 3, used: s.used || 0, at: s.at || 0, closing: closingOf(s.closing) }),
+    // (a file that is there already stays the same safe: anew, another one)
+    add: (path, s = {}) => made.set(path, { uuid: (!s.anew && files.id?.(path)) || '', passwords: s.length ? [s.length] : [], keys: s.key ? [s.key] : [], kept: !!s.kept, size: s.size || 20 * 1024 ** 3, used: s.used || 0, at: s.at || 0, closing: closingOf(s.closing) }),
     openNow: (path) => { const mount = enter(path); send(0, 'opened', { path, mount }); return mount; },
     event: (why, minutes = 0) => {
       for (const path of [...open.keys()]) {
@@ -225,6 +238,7 @@ export function installSafeStandin(more) {
       exists: (p) => !!there(p),
       isSafe: (p) => { try { return String(lord.fs.read(p, 'text')).startsWith(STANDIN_MARK); } catch (e) { return false; } },
       write: (p, text) => lord.fs.write(p, text),
+      id: (p, id) => { if (id) { lord.fs.write(p, `${STANDIN_MARK}\n${id}\n`); return id; } try { return String(lord.fs.read(p, 'text')).split('\n')[1] || ''; } catch (e) { return ''; } },
       folder: (p) => { if (!there(p)) { const up = p.slice(0, p.lastIndexOf('/')); if (!there(up)) lord.fs.mkdir(up); lord.fs.mkdir(p); } },
     },
   });

@@ -26,6 +26,8 @@ same('and one that can does', S.modesFor({ both: true }, 'key').length, 4);
   same('made again with its key, and taken off at the end', [plan.add.map((a) => [a.kind, a.key?.id]), plan.remove.map((w) => w.id ?? w).sort()], [[['both', u.id]], [u.id, p.id].sort()]);
   const q = way('password', { unverified: true });
   same('another kind can\'t be brought, only named', [S.unsure([q, u, R]).map((w) => w.id), S.toAdd([q, u, R], 'both', [q.id, u.id]).filter((a) => a.key).map((a) => a.key.id)], [[q.id], [u.id]]);
+  const made = way('both', { added: 2 });
+  same('the one that goes doesn\'t prove its own going', S.proofsFor([u, made, R], { id: 'remove', way: u }, 'both').map((w) => w.id), [made.id]);
   same('waysOf keeps it', waysOf([{ id: 1, kind: 'both', unverified: true }, { id: 2, kind: 'key' }]).map((w) => w.unverified === true).sort(), [false, true]);
 }
 
@@ -113,6 +115,36 @@ same('where its file can go', [go({}), go({ to: '/a/P.safe' }), go({ taken: true
   const snaps = [{ id: 3, time: 30 }, { id: 2, time: 20 }, { id: 1, time: 10 }], has = (...l) => (id) => (l.includes(id) ? [{ name: 'P.safe' }] : []);
   same('its last copy', [S.lastCopy(snaps, 'P.safe', has(3, 2)), S.lastCopy(snaps, 'P.safe', has(1)), S.lastCopy(snaps, 'P.safe', has()), S.lastCopy([], 'P.safe', has())], [{ time: 30, newest: true }, { time: 10, newest: false }, null, null]);
   same('still being read', [S.lastCopy(snaps, 'P.safe', () => null) === undefined, S.lastCopy(snaps, 'P.safe', (id) => (id === 3 ? [{ name: 'P.safe', dir: true }] : null)) === undefined], [true, true]);
+}
+// a change left in the middle: what opens it now and what doesn't any more
+{
+  const [p, k, r] = make('password', 'key'), n1 = way('both'), ids = (x) => [x.now.map((w) => w.id), x.gone.map((w) => w.id)];
+  same('it had only added', ids(S.sinceThen([p, k, r], [p, k, n1, r])), [[p.id, k.id, n1.id, r.id], []]);
+  same('it had taken one off', ids(S.sinceThen([p, k, r], [k, n1, r])), [[k.id, n1.id, r.id], [p.id]]);
+  same('the same number, added later, is another way', S.sinceThen([p, r], [{ ...p, added: 9 }, r]).gone, [p]);
+  same('nothing to compare', S.sinceThen(null, null), { now: [], gone: [] });
+}
+// Backups, with several places: "it isn't there" only when every one of them was read
+{
+  const err = (code) => Object.assign(new Error(code), { code }), D = (id, more) => ({ id, include: null, ...more }), ok1 = { available: true };
+  const copies = (x) => S.copiesOf({ rel: 'Documents/P.safe', jobs: [{ id: 'j', sources: [''], exclude: [], dests: [D('a'), D('b')] }], now: (j, d) => ({ ...ok1, ...x[d.id].is }), sets: [{ id: 's1', open: 0 }, { id: 's2', open: 1 }],
+    list: (at) => { if (x[at.dest].bad) throw err('backup.readFailed'); return x[at.dest].snaps ?? [{ id: 2, time: 20 }, { id: 1, time: 10 }]; },
+    ls: (id, dir, at) => { const f = x[at.dest].ls; const l = typeof f === 'function' ? f(id) : f; if (typeof l === 'string') throw err(l); return l; }, ...x.more });
+  const no = { ls: [] }, yes = { ls: [{ name: 'P.safe' }] };
+  same('in neither', copies({ a: no, b: no }), { state: 'never' });
+  same('in the second one, from before the change', copies({ a: no, b: yes, more: { changed: 15000 } }), { state: 'copied', time: 20, before: true });
+  same('and not from before', copies({ a: yes, b: no, more: { changed: 5000 } }), { state: 'copied', time: 20, before: false });
+  same('keys that aren\'t open: they aren\'t even asked', copies({ a: no, b: { is: { keys: 's1' }, ls: 'backup.noSuchBackup' } }), { state: 'unknown', why: 'locked' });
+  same('open ones are', copies({ a: no, b: { ...no, is: { keys: 's2' } } }), { state: 'never' });
+  same('locked, told by Backups', copies({ a: no, b: { ls: 'backup.openFirst' } }), { state: 'unknown', why: 'locked' });
+  same('found in one, though another is locked', copies({ a: yes, b: { ls: 'backup.openFirst' } }).state, 'copied');
+  same('it wasn\'t in that backup', copies({ a: no, b: { ls: 'backup.badPath' } }), { state: 'never' });
+  for (const [what, b] of [['can\'t be read', { ls: 'backup.readFailed' }], ['can\'t be listed', { ...no, bad: true }], ['others that aren\'t of this one', { ...no, is: { others: 1 } }], ['a damaged one', { ...no, is: { damaged: [{}] } }], ['its keys are lost', { ...no, is: { why: 'backup.keysLost' } }], ['by a newer LordOS', { ...no, is: { newer: 1 } }]])
+    same(`not known: ${what}`, copies({ a: no, b }), { state: 'unknown', why: '' });
+  same('its disk isn\'t here', copies({ a: no, b: { ...no, is: { available: false } } }), { state: 'away' });
+  same('not looked at yet', [copies({ a: no, b: { ...no, is: { available: null } } }), copies({ a: no, b: { ls: null } })], [{ state: 'reading' }, { state: 'reading' }]);
+  const only = (rel, job) => S.copiesOf({ rel, jobs: [{ id: 'j', sources: ['Documents'], exclude: ['Documents/tmp'], dests: [D('a', { include: ['Documents/work'] })], ...job }], now: () => ok1, list: () => [], ls: () => [] }).state;
+  same('what is copied', [only('Documents/work/P.safe'), only('Documents/P.safe'), only('Documents/tmp/P.safe'), only('Documents2/P.safe'), only(''), only('Documents/work/P.safe', { dests: [] })], ['never', 'outside', 'outside', 'outside', 'outside', 'none']);
 }
 same('a section', ['ways', 'closing', 'file', 'care', 'x', undefined].map(S.sectionOf), ['ways', 'closing', 'file', 'care', 'ways', 'ways']);
 same('a name of 60 bytes at most, whole letters', [fitLabel('Llave de casa'), fitLabel('ñ'.repeat(40)).length, fitLabel('🔑'.repeat(20)), fitLabel(null)], ['Llave de casa', 30, '🔑'.repeat(15), '']);

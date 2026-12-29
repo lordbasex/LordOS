@@ -48,7 +48,7 @@ export function withNextCalls(safe, control, inner) {
   const newPassword = (fields) => { const len = chars(fields.password); if (len < PASSWORD_MIN) stop('short'); if (!inner.secret().same(fields.password, fields.repeat)) stop('mismatch'); return len; };
 
   // ---- today's, over ways with an id ----
-  safe.info = (path) => run(null, () => { if (!need(path)) stop('not-safe'); }, (c) => { const s = need(path); c.done({ size: s.size, used: s.used, kept: s.kept, closing: { key: 'ask', ...s.closing }, ways: seen(s), opened: s.opened || '', ...(s.neededBoth ? { neededBoth: true } : null), recoveryChecked: s.recoveryChecked || 0, checked: s.checked || 0 }); });
+  safe.info = (path) => run(null, () => { say('info'); if (!need(path)) stop(inner.files.exists(path) ? 'not-safe' : 'missing'); }, (c) => { const s = need(path); if (!s) { c.fail('missing'); return; } c.done({ uuid: s.uuid, size: s.size, used: s.used, kept: s.kept, closing: { key: 'ask', ...s.closing }, ways: seen(s), opened: s.opened || '', ...(s.neededBoth ? { neededBoth: true } : null), recoveryChecked: s.recoveryChecked || 0, checked: s.checked || 0 }); });
   safe.setClosing = (path, json) => { const s = need(path); if (!s) return false; s.closing = closingOf(JSON.parse(json)); return true; };
   // the key that opened them is taken out (or put back). apart: the 2 s are over already. ms: how long they wait for an answer
   const out = new Map();                              // path → the timer that closes it
@@ -169,7 +169,7 @@ export function withNextCalls(safe, control, inner) {
     return run(fields, () => { if (open.has(path)) stop('in-use'); if (inner.files.exists(a.to)) stop('exists'); got = read(fields); pin = chars(fields.newPin); if (a.password || a.both) len = chars(fields.newPassword); if (a.way === 'password' || a.way === 'recovery') opens(s, a.way, got); },
       (c) => touch(a.way, c, () => late(c, () => {
         opens(s, a.way, got);
-        const made = () => { inner.files.write(a.to, 'LordOS safe stand-in: nothing in it is encrypted\n'); inner.made.set(a.to, { ...s, kept: !!a.keep, at: Date.now(), recoveryChecked: 0, ways: [{ id: 'n', kind: a.both ? 'both' : a.key ? 'key' : 'password', label: a.password ? '' : next.plugged, len, added: Date.now(), ...(a.password ? null : { dev: next.plugged, pin: pin > 0 }) }, { id: 'r', kind: 'recovery', label: '', added: Date.now() }] }); c.done({ path: a.to, recovery: recovery(), files: 1221 }); };
+        const made = () => { inner.files.write(a.to, 'LordOS safe stand-in: nothing in it is encrypted\n'); inner.made.set(a.to, { ...s, uuid: '', kept: !!a.keep, at: Date.now(), recoveryChecked: 0, ways: [{ id: 'n', kind: a.both ? 'both' : a.key ? 'key' : 'password', label: a.password ? '' : next.plugged, len, added: Date.now(), ...(a.password ? null : { dev: next.plugged, pin: pin > 0 }) }, { id: 'r', kind: 'recovery', label: '', added: Date.now() }] }); c.done({ path: a.to, recovery: recovery(), files: 1221 }); };
         const at = (part, i) => { if (c.job.over) return; if (i > 5) { if (part === 'copy') at('compare', 0); else made(); return; } send(c.id, 'progress', { part, done: Math.round(s.used * i / 5), total: s.used }); later(k.shrinkMs ?? 60, () => at(part, i + 1)); };
         if (a.key || a.both) key(c, () => at('copy', 0)); else at('copy', 0);
       })));

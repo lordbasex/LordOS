@@ -33,6 +33,7 @@ function useSame({ path, setPath, args, reread, onOther }) {
   const [uuid, setUuid] = useWindowState('uuid', '');
   const [going, setGoing] = useState(false);
   const who = useRef(uuid), where = useRef(path), other = useRef(onOther), asked = useRef(args), afresh = useRef(false), again = useRef(reread);
+  const to = useRef('');                                      // where it was said to go, until something of its own is read
   where.current = path; other.current = onOther;
   const own = (i) => {
     if (i.uuid && i.uuid !== who.current) {
@@ -42,6 +43,7 @@ function useSame({ path, setPath, args, reread, onOther }) {
       setUuid(i.uuid);
     }
     afresh.current = false;
+    to.current = '';
     return true;
   };
   // asked for again by the person: the safe that is at that path now, whichever it is
@@ -49,22 +51,22 @@ function useSame({ path, setPath, args, reread, onOther }) {
   // Its file, or a folder above it, was renamed or moved: the window goes with it only when what is there is this safe. Only from now on: a move of before the
   // window opened says nothing of the file that is there today
   useEffect(() => {
-    let to = '', turn = 0, timer = 0;
+    let turn = 0, timer = 0;
     const look = () => {
-      const n = ++turn, at = to;
+      const n = ++turn, at = to.current;
       clearTimeout(timer);
       setGoing(true);
-      const end = (then) => { if (n !== turn) return; to = ''; setGoing(false); then(); };
+      const end = (then) => { if (n !== turn) return; to.current = ''; setGoing(false); then(); };
       safes.info(at).then((i) => end(() => { if (who.current && i.uuid === who.current) setPath(at); else reread(); }), (e) => {
         if (n !== turn) return;
         if (e?.code === 'refused') timer = setTimeout(look, 400);            // while an agent's input was being handled: the window is the person's
         else { setGoing(false); reread(); }                                  // it stays to be looked at (again)
       });
     };
-    again.current = () => { if (to) look(); else reread(); };
+    again.current = () => { if (to.current) look(); else reread(); };
     const stop = safeMoves.subscribe(() => {
-      const m = safeMoves.get(), from = to || where.current, next = m ? M.movedTo(from, m.from, m.to) : from;
-      if (next !== from) { to = next; look(); }
+      const m = safeMoves.get(), from = to.current || where.current, next = m ? M.movedTo(from, m.from, m.to) : from;
+      if (next !== from) { to.current = next; look(); }
     });
     return () => { turn = -1; clearTimeout(timer); stop(); };
   }, []);

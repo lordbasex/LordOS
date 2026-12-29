@@ -35,7 +35,7 @@ function Win({ children }) {
 const mount = (el) => rt.render(h(Win, null, el));
 
 // the folder has a .safe file
-const files = new Set([DOC]);
+const files = new Set([DOC]), uuids = new Map();
 const realStat = lord.fs.stat;
 const fsApi = { list: lord.fs.list, stat: (p) => (files.has(p) ? { name: p.split('/').pop(), path: p, dir: false, size: 48, mtime: 1 } : realStat(p)) };
 { const base = lord.fs; lord.fs = new Proxy(base, { get: (o, k) => (k in fsApi ? fsApi[k] : k === 'statAsync' || k === 'freeAsync' ? (p) => { const req = Math.floor(Math.random() * 1e9); setImmediate(() => { let r; try { r = k === 'statAsync' ? { stat: lord.fs.stat(p) } : lord.fs.free(p); } catch (e) { r = { error: 'sys.errno errno=ENOENT' }; } globalThis.__lordFsReply(req, r); }); return req; } : k === 'listAsync' ? (p) => { const req = Math.floor(Math.random() * 1e9); setTimeout(() => globalThis.__lordFsReply(req, { entries: p === HOME ? [...o.list(p), { name: 'Papers.safe', dir: false, size: 48, mtime: 1 }] : [] }), 0); return req; } : o[k]) }); }
@@ -71,7 +71,7 @@ const type = async (n) => { if (!keys) return false; fields.set(keys, fields.get
 const field = (n) => { fields.set(next, n); return next++; };
 const written = [];
 const { safe, control } = createSafeStandin({ say: (id, what, json) => globalThis.__lordSafe(id, what, json), secret: () => lord.secret, root: () => '/media/test',
-  files: { exists: (p) => files.has(p), isSafe: (p) => files.has(p), write: (p) => { files.add(p); written.push(p); }, folder: () => {} } });
+  files: { exists: (p) => files.has(p), isSafe: (p) => files.has(p), write: (p) => { files.add(p); written.push(p); }, folder: () => {}, id: (p, id) => { if (id) uuids.set(p, id); return uuids.get(p) || ''; } } });
 control.set({ speed: 0, touchMs: null });
 const asked = [];
 lord.safe = Object.fromEntries(Object.keys(safe).map((k) => [k, typeof safe[k] !== 'function' ? safe[k] : (...a) => { asked.push([k, ...a]); return safe[k](...a); }]));
@@ -366,6 +366,72 @@ await click('safes.cfg.remove');
 check('removing a password or a key: older copies still open with it', says('safes.ways.removeTitle') && says('safes.ways.oldCopies'), JSON.stringify(shown().slice(-10)));
 await click('files.cancel');
 win(null); await flush();
+
+// A safe's settings go with their own safe, by the uuid in it, and never with a path or a name (docs/SAFE-SETTINGS.md): Papers, that was renamed Old papers
+// before there was another Papers
+{
+  const OLD = `${HOME}/Old papers.safe`, A = `${HOME}/A/In/Papers.safe`, B = `${HOME}/B/In/Papers.safe`;
+  let since = 0;
+  const now = () => [...texts].filter(([id]) => id > since && inTree(id)).map(([, x]) => String(x)), says = (k) => now().some((x) => x.includes(k));
+  const settle = async () => { for (let i = 0; i < 4; i++) await flush(); }, asks = (p) => asked.filter((a) => a[0] === 'info' && a[1] === p).length;
+  const move = async (from, to) => { files.delete(from); files.add(to); uuids.set(to, uuids.get(from) || ''); uuids.delete(from); S.safeMoved(from, to); await settle(); };
+  const open = async () => { win(null); await flush(); since = Math.max(...texts.keys()); win({ kind: 'ways', path: DOC }); await settle(); };
+  const press = async (label) => { const n = parents.get([...texts].filter(([id, x]) => id > since && x === label && inTree(id)).pop()?.[0]); check(`there is ${label}`, !!n, JSON.stringify(now())); if (n) for (const e of ['down', 'up', 'click']) globalThis.__lordEvent(e, n, 40, 150, 0, 0); await settle(); };
+  const before = [...files], ids = new Map(uuids);
+  await S.safes.info(DOC);
+  await move(DOC, OLD);
+  files.add(DOC); control.add(DOC, { length: 12, key: 'The new one', anew: true });
+  await open();
+  check('a move of before the window opened isn\'t of the safe that is there now', says('The new one') && !says('Old papers'), JSON.stringify(now()));
+  const n = asks(OLD);
+  S.safeMoved(DOC, OLD); await settle();
+  check('nor one whose other end is another safe: it was looked at, and the window stayed', asks(OLD) === n + 1 && says('The new one') && !says('Old papers'), `${asks(OLD) - n} ${JSON.stringify(now())}`);
+  await move(DOC, A);
+  check('its own move is followed', says('The new one') && asks(A) > 0 && !says('remotedesk.tryAgain'), JSON.stringify(now()));
+  files.delete(A); files.add(B); uuids.set(B, uuids.get(A)); uuids.delete(A);
+  S.safeMoved(`${HOME}/A`, `${HOME}/B`); await settle();
+  check('and that of a folder above it', asks(B) > 0 && says('The new one') && !says('remotedesk.tryAgain'), JSON.stringify(now()));
+  // two in a row: the second one says where it went from the place of the first
+  files.delete(B); files.add(DOC); uuids.set(DOC, uuids.get(B)); uuids.delete(B);
+  S.safeMoved(B, A); S.safeMoved(A, DOC); await settle();
+  check('two moves in a row', says('The new one') && !says('remotedesk.tryAgain'), JSON.stringify(now()));
+
+  // it can't be read any more: what was read last stays, with why
+  files.delete(DOC);
+  win({ kind: 'ways', path: DOC }); await settle();
+  check('a file that isn\'t there, and was never read: that, and nothing else', says('safes.err.missing') && !says('safes.cfg.ways'), JSON.stringify(now()));
+  files.add(DOC); await open();
+  const gone = async () => { files.delete(DOC); S.safeMoved(DOC, `${HOME}/nowhere.safe`); await settle(); };
+  await gone();
+  check('one that was: its list stays, and says why it can\'t be read', says('The new one') && says('safes.err.missing') && says('safes.cfg.lastKnown') && says('remotedesk.tryAgain'), JSON.stringify(now()));
+  files.add(DOC); uuids.set(DOC, uuids.get(OLD));
+  S.safeMoved(`${HOME}/nowhere.safe`, DOC); await settle();
+  check('another safe in its place isn\'t taken for it', says('The new one') && says('remotedesk.tryAgain'), JSON.stringify(now()));
+
+  uuids.set(DOC, uuids.get(A) || ''); control.add(DOC, { length: 12, key: 'The new one', anew: true }); await open();
+  await gone(); files.add(DOC); await press('remotedesk.tryAgain');
+  check('back where it was, Try Again reads it', says('The new one') && !now().slice(-60).includes('safes.cfg.lastKnown'), JSON.stringify(now()));
+  const m = asks(B);
+  await move(DOC, B);
+  check('and it is followed as before', asks(B) === m + 2 && !now().slice(-40).includes('safes.cfg.lastKnown'), JSON.stringify(now()));
+  await move(B, DOC);
+
+  // an agent's input is being handled while its file is read
+  const hands = lord.hands;
+  uuids.set(DOC, ''); control.add(DOC, { length: 12, key: 'The new one', anew: true });
+  let agent = true;
+  lord.hands = { ...(hands || {}), injecting: () => agent };
+  since = Math.max(...texts.keys());
+  win({ kind: 'closing', path: DOC }); await settle();
+  check('nothing is read for an agent', !says('The new one') && !says('safes.err.refused'), JSON.stringify(now()));
+  agent = false; await new Promise((r) => setTimeout(r, 500)); await settle();
+  check('and the person\'s window reads it when that is over', says('safes.closing.lock'), JSON.stringify(now()));
+  lord.hands = hands;
+  win(null); await flush();
+  files.clear(); for (const f of before) files.add(f);
+  uuids.clear(); for (const [k, v] of ids) uuids.set(k, v);
+  control.add(DOC, { length: 12 }); S.forgetSafe(OLD); await flush();
+}
 
 // a disk that fails in the middle of a change of its ways: what each answer says, and never a plain success (safenative.js `left`)
 {
