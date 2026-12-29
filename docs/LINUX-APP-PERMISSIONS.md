@@ -256,7 +256,10 @@ The page of the call gets it only after *Share* in Chrome.
 
 Its limits, as built (`csm_whole`, `castperm_whole`, `portal_cast_alone`):
 
-- only with the session unlocked and in front, and never while an AI agent (Hands) has the input, or with a remote viewer connected or an app sharing the session through the API: the chooser then;
+- only with the session unlocked and in front, and never while an AI agent (Hands) is connected, whoever pressed last, or with a remote viewer connected or an app sharing the session through the API: the chooser then;
+- it is for what was installed when the person turned it on, not for a name: the Debian package that brought the program's entry, or the Flatpak app's ref, its origin and which installation
+  it is in, are written with it (`of`). When the program is uninstalled it ends (`castperm_sweep`), and another package's program, or a Flatpak from another origin, under the same id doesn't have it. An entry no
+  package brought can't have it. What says it for a Flatpak app in the person's own installation is in files of the home folder;
 - the displays are counted at every request: exactly one, and a request for the whole screen. More displays (mirrored ones too), a window or
   remote control still show the chooser;
 - a display plugged in while sharing doesn't widen it: the share is tied to the connector of the display it began with, and its area is
@@ -265,8 +268,8 @@ Its limits, as built (`csm_whole`, `castperm_whole`, `portal_cast_alone`):
 - a session with no monitor at all shows the chooser;
 - proposed, not in the approved text: only within 5 s of a real click or key of the person in that program's own window (lord-server knows it from the hardware, and
   injected input doesn't count);
-- the green indicator, plus a notice each time it is used, "Google Chrome sees your whole screen", with *Stop sharing*. It stays 10 seconds, or until the share ends, and then in the notification
-  centre without the button once the share is over. A browser that begins twice for one share (its own dialog's picture first) leaves one entry there. With Do Not Disturb it goes straight to the centre, and the indicator is what is left on screen; protected windows (Passwords, prompts) stay covered, as today;
+- the green indicator, plus a notice each time it is used, "Google Chrome sees your whole screen", with *Stop sharing*. It stays 10 seconds, or until the share ends but 5 at least, and then in the notification
+  centre, without the button once the share is over. Other programs' notifications never take its place, on screen or there. The centre has one entry for each share going on, and one for a program's shares that are over, with how many. With Do Not Disturb it goes straight to the centre, and the indicator is what is left on screen; protected windows (Passwords, prompts) stay covered, as today;
 - proposed, not in the approved text: a reminder every 30 days, "Google Chrome can see your screen without asking. Keep it?"; no answer returns it to asking;
 - only for a program recognised as in 2.3. Never one that can't be told apart, nor a web app;
 - choosing it in Privacy opens what it means under the row, and only *Allow* there turns it on. Changing the row to anything else turns it off: the next share shows the chooser, and one already running goes on (*Don't allow* ends it).
@@ -327,7 +330,8 @@ work with its own review.
 
 - **What is stored:** the same file, `permisos.json`, under the app id the restrictions already use. No list of windows, titles or pictures. The
   file is already in `fsops_protected` and hidden from Flatpak and restricted programs. A Linux program without restrictions **can**
-  write it, today as well as after this (section 5, Full Disk Access): it could then give itself "without asking".
+  write it, today as well as after this (section 5, Full Disk Access). **So a program of the person's own that isn't restricted could turn "without asking" on by writing that file**, for itself or for another. A program
+  that already reads the whole home folder has no need of it to read files, but this gives it the screen. The next step is to keep this one permission in a file only root writes, given and taken back only by the person in Privacy.
 - **Precedence:** a restriction always wins over an *allow*. *Don't allow* is checked before anything is drawn.
 - **Agents:** the first question, the chooser and Privacy's values are the person's only (`handsFinal`, and the shell's dialogs already
   refuse injected input). An agent's click never counts as the recent click of 3.3.
@@ -370,8 +374,8 @@ work with its own review.
 >   (its profile, a library named in a file of the home folder).
 > - **The whole screen without asking** (`screen-whole`, LINUX-APP-PERMISSIONS.md 3.3). Off, never offered by the question or the chooser. Only the person turns it on, in Settings → Privacy, after reading
 >   there what it gives away; `lord.perms.set` refuses it to an agent (`HANDS_GUARD`) and to a remote viewer. A `Start` goes on with no chooser only if all of this holds at that moment: a program told apart for
->   sure, allowed, with it on; a request for monitors and nothing else; exactly one display lit, not a mirror; nobody watching from another place, and no agent or viewer with the input. In every other case, the chooser.
->   It gives no restore token. Each use is said in a notice with *Stop sharing*, besides the indicator, and protected windows stay covered. Any new answer for the program turns it off.
+>   sure, allowed, with it on; a request for monitors and nothing else; exactly one display lit, not a mirror; nobody watching from another place, no agent connected and no viewer with the input. In every other case, the chooser.
+>   It is tied to what was installed when it was turned on (the Debian package of the entry, or the Flatpak ref with its origin), never to the id alone, and ends when that is uninstalled. It gives no restore token. Each use is said in a notice with *Stop sharing*, 5 s on screen at least, which other programs' notifications can't push out, besides the indicator, and protected windows stay covered. Any new answer for the program turns it off.
 
 ## 5. macOS 26's list, one by one
 

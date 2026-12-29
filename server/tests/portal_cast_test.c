@@ -91,6 +91,8 @@ int castperm_get(const char *who) { return who && !strncmp(who, "flatpak:", 8) ?
 int castperm_set(const char *who, int state) { (void)who; perm_sets++; if (perm_unsaved) return -1; perm_state = state; return 0; }
 int castperm_any_no(void) { return 0; }
 static int whole_on;                        /* "the whole screen without asking" */
+static int sweeps, sweep_waits;
+int castperm_sweep(void) { sweeps++; return sweep_waits; }
 int castperm_whole(const char *who) { return whole_on && castperm_get(who) == CASTPERM_ALLOW; }
 static int lists_slow;                      /* the packages' lists are being read */
 int castperm_ready(void) { return !lists_slow; }
@@ -469,14 +471,10 @@ static void test_ended(void) {
 }
 
 /* Three choosers cancelled in a minute: a minute of "cancelled" with nothing on screen, said once. */
-static void nap(int ms) { nanosleep(&(struct timespec){ 0, ms * 1000000L }, NULL); }
-/* apart from what is before and after it by more than ms_now's millisecond */
 static void press_now(void) {
     struct timespec t;
-    nap(2);
     clock_gettime(CLOCK_MONOTONIC, &t);
     pressed = (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
-    nap(2);
 }
 
 static void test_insist(void) {
@@ -768,6 +766,8 @@ static void test_line(void) {
     char s[400], s2[400], err[128], req[400], one_req[400];
     const CastSource mon = { .kind = CAST_SRC_MONITOR, .display = 51 };
     DConn other;                            /* the one that isn't talking */
+    DBuf b;
+    size_t a;
     fake_app = "flatpak:org.example.App";
     told_app = NULL;
     CHECK(connect_as_helper(&other) == 0);
@@ -778,17 +778,26 @@ static void test_line(void) {
     add_match();
     shot_call("Screenshot");
     CHECK(!last_response());                                    /* neither refused nor answered */
-    shot_call("PickColor");
-    CHECK(!last_response());
+    dw_init(&b);                                                /* one waiting for each program: another of its own isn't taken */
+    dw_str(&b, "");
+    a = dw_arr_begin(&b, 8);
+    dw_arr_end(&b, a);
+    call("org.freedesktop.portal.Screenshot", "PickColor", "sa{sv}", &b, req, err);
+    dw_free(&b);
+    CHECK(!strcmp(err, "org.freedesktop.portal.Error.Failed"));
     cast_start("n2", NULL, s2);
+    swap(&other);
+    shot_call("PickColor");                                     /* the other's is */
+    CHECK(!last_response());
+    swap(&other);
     CHECK(!last_response() && emits_cast == 0 && emits_shot == 0);
     lists_slow = 0;
     pump(100);
     CHECK(emits_cast == 1 && emits_shot == 0 && !strcmp(last_kind, "portal-cast") && portal_timeout() > 50);
     int one = json_id(), was = begun;
-    DBuf b; dw_init(&b);
+    dw_init(&b);
     dw_str(&b, "");
-    size_t a = dw_arr_begin(&b, 8);
+    a = dw_arr_begin(&b, 8);
     dw_arr_end(&b, a);
     call("org.freedesktop.portal.Screenshot", "Screenshot", "sa{sv}", &b, req, err);     /* now one is on screen */
     dw_free(&b);
@@ -830,7 +839,8 @@ static void test_line(void) {
         swap(&other);
         session_close(s2);
         ngot = 0;
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < (k < 2 ? 2 : 1); i++) {
+            if (i) swap(&other);                               /* a color for the first one */
             dw_init(&b);
             dw_str(&b, "");
             a = dw_arr_begin(&b, 8);
@@ -838,17 +848,20 @@ static void test_line(void) {
             dw_arr_end(&b, a);
             call("org.freedesktop.portal.Screenshot", i ? "PickColor" : "Screenshot", "sa{sv}", &b, i ? req : one_req, err);
             dw_free(&b);
+            CHECK(!err[0]);
+            if (i && k == 0) request_away(req);
+            if (i) swap(&other);
         }
         cast_start("n5", NULL, s2);
         ngot = 0;
-        if (k == 0) { request_away(req); request_away(one_req); session_close(s2); }
+        if (k == 0) { request_away(one_req); session_close(s2); }
         else if (k == 1) {
             portal_cast_away(1);
             pump(100);
             portal_cast_away(0);
             int refused = 0;
             for (int i = 0; i < ngot; i++) refused += got[i].code == 2;
-            CHECK(refused == 3);                                /* the first one's went to its own connection */
+            CHECK(refused == 2);                                /* the first one's went to its own connection */
         } else { helper_leaves(&app); app = other; pump(100); }
         emits_cast = emits_shot = 0;
         lists_slow = 0;
@@ -860,6 +873,35 @@ static void test_line(void) {
     }
     session_close(s);                                           /* the second one has gone */
     helper_end();
+    /* one process with two connections has one waiting all the same, behind another's or not */
+    for (int k = 0; k < 2; k++) {
+        DConn one2, two, first = app;
+        CHECK(helper_connects(&one2, 2) == 0 && helper_again(&two) == 0);
+        lists_slow = 1;
+        emits_shot = 0;
+        if (k) shot_call("Screenshot");
+        app = one2;
+        add_match();
+        shot_call("Screenshot");
+        CHECK(!last_response());
+        one2 = app;
+        app = two;
+        add_match();
+        shot_call("PickColor");
+        Got *g = last_response();
+        CHECK(g && g->code == 2);
+        helper_leaves(&app);
+        app = one2;
+        helper_leaves(&app);
+        app = first;
+        pump(100);
+        if (k) portal_cast_away(1);
+        portal_cast_away(0);
+        lists_slow = 0;
+        pump(100);
+        CHECK(emits_shot == 0 && portal_timeout() < 0);
+        helper_end();
+    }
 }
 
 /* The lists never come: after a while the request goes on without them, as nobody known; and what only they could say about

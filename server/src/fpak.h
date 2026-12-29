@@ -29,6 +29,9 @@ int fpak_branch_ok(const char *b);
  * gets the file's text (up to mn - 1 bytes). */
 int fpak_installed(const char *root, const char *id, char *arch, size_t an, char *branch, size_t bn,
                    char *metadata, size_t mn);
+/* Where that installed one came from: its remote's name, from the first field of <root>/app/<id>/<arch>/<branch>/active/deploy
+ * (Flatpak's deploy data). 0, or -1. */
+int fpak_origin(const char *root, const char *id, const char *arch, const char *branch, char *out, size_t n);
 
 typedef struct {
     const char *id, *arch, *branch;

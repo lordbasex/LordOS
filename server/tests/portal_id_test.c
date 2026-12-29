@@ -16,6 +16,8 @@
 /* the installed entries: "asker" is that program's; "script" starts a script whose package brought it; "script2" is of
  * another package */
 int apps_system_program(const char *id, char *out, size_t n) { if (strcmp(id, "asker")) return -1; snprintf(out, n, "%s", PROXY); return 0; }
+int apps_flatpak_ref(const char *id, char *out, size_t n) { (void)id; (void)out; (void)n; return -1; }
+unsigned apps_changes(void) { return 0; }
 int apps_system_file(const char *id, char *out, size_t n) { snprintf(out, n, "/usr/share/applications/%s.desktop", id); return 0; }
 
 static char dir[] = "/tmp/portal-id-XXXXXX";

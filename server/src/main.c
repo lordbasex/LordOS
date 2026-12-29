@@ -880,11 +880,11 @@ static int test_watched;                /* "watched 1" (testhooks.h): as if a vi
 static int session_watched(void) { return test_watched || mirror_viewers() || share_holder(); }
 static int secfield_usable(void) { return secfield_local_keyboard && !session_watched(); }
 
-/* One display lit and nobody but the person at this computer there: the only time a program with "the whole screen without
+/* One display lit and nobody but the person at this computer there, no AI agent connected either: the only time a program with "the whole screen without
  * asking" goes on with no chooser (ui/portal.h). */
 int portal_cast_alone(uint32_t *display) {
     const DisplayPlan *p = display_current();
-    if (p->n != 1 || p->mirror || mirror_viewers() || share_holder() || viewer_owns_input() || hands_agent_owns_input()) return 0;
+    if (p->n != 1 || p->mirror || mirror_viewers() || share_holder() || viewer_owns_input() || hands_agent_owns_input() || hands_active()) return 0;
     *display = p->o[0].conn;
     return 1;
 }
@@ -2225,6 +2225,48 @@ int __real_hands_injecting(void);
 int __wrap_hands_injecting(void);
 int __wrap_hands_injecting(void) { return test_as_agent || __real_hands_injecting(); }
 static void test_agent(int on) { test_as_agent = on; }
+/* "touch": a computer with a touchscreen from the first one on */
+static int test_screen;
+int __real_tp_count(int kind);
+int __wrap_tp_count(int kind);
+int __wrap_tp_count(int kind) { return __real_tp_count(kind) + (kind == TP_KIND_TOUCHSCREEN && test_screen); }
+static void test_touch(int x, int y, int down) {
+    if (!test_screen) { test_screen = 1; wl_input_devices_changed(); }
+    wl_input_touch(down ? TP_BEGIN : TP_END, 1, x, y);
+    wl_input_touch_frame();
+}
+/* "alone" asks portal_cast_alone; "say", what each thing it looks at answers it, and nobody else */
+static int asking;
+static struct { int screens, mirror, viewers, holder, on, input; } said;
+const DisplayPlan *__real_display_current(void);
+const DisplayPlan *__wrap_display_current(void);
+const DisplayPlan *__wrap_display_current(void) {
+    static DisplayPlan p;
+    if (!asking || !said.screens) return __real_display_current();
+    p = *__real_display_current();
+    p.n = said.screens;
+    p.mirror = said.mirror;
+    return &p;
+}
+int __real_mirror_viewers(void);
+int __wrap_mirror_viewers(void);
+int __wrap_mirror_viewers(void) { return asking && said.viewers ? said.viewers : __real_mirror_viewers(); }
+const char *__real_share_holder(void);
+const char *__wrap_share_holder(void);
+const char *__wrap_share_holder(void) { return asking && said.holder ? "lpk:test" : __real_share_holder(); }
+int __real_hands_active(void);
+int __wrap_hands_active(void);
+int __wrap_hands_active(void) { return (asking && said.on) || __real_hands_active(); }
+int __real_hands_agent_owns_input(void);
+int __wrap_hands_agent_owns_input(void);
+int __wrap_hands_agent_owns_input(void) { return (asking && said.input) || __real_hands_agent_owns_input(); }
+static int test_say(const char *what, int n) {
+    static const struct { const char *name; int *v; } t[] = { { "screens", &said.screens }, { "mirror", &said.mirror }, { "viewers", &said.viewers },
+        { "holder", &said.holder }, { "agent-on", &said.on }, { "agent-input", &said.input } };
+    for (size_t i = 0; i < sizeof t / sizeof t[0]; i++) if (!strcmp(t[i].name, what)) { *t[i].v = n; return 0; }
+    return -1;
+}
+static int test_alone(void) { uint32_t d; asking = 1; int r = portal_cast_alone(&d); asking = 0; return r; }
 /* "displays N" (testhooks.h): the headless frame split into N displays side by side, as N monitors would be for the
  * Wayland apps (one wl_output each) and the theme (lord.screen.displays); one frame is still painted, so each display's
  * key is 0 (out[0] presents them all). Several monitors without a monitor: the full-screen keyboard test. */
@@ -4507,7 +4549,7 @@ int main(int argc, char **argv) {
     if (ok && !s.greeter && share_start(&share_host)) fprintf(stderr, "lord-server: no screen-sharing API (socket)\n");
 #ifdef LORD_TEST_HOOKS
     static const TestHooks test_host = { test_pointer, test_button, remote_wheel, test_tablet, test_tablet_event, wl_test_xwl, drmlease_fake_card, test_key,
-                                         test_frame, test_painted, test_where, test_displays, test_theme, wl_test_droid, test_own, test_watch, remote_button, wl_press_ms, test_agent };
+                                         test_frame, test_painted, test_where, test_displays, test_theme, wl_test_droid, test_own, test_watch, remote_button, wl_press_ms, test_agent, test_touch, test_alone, test_say };
     if (ok && test_hooks && testhooks_start(&test_host)) fprintf(stderr, "lord-server: no test hooks socket\n");
 #endif
     char current[sizeof ui.theme_request];

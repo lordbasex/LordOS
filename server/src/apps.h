@@ -82,6 +82,10 @@ typedef struct {
 void apps_set_lent_hooks(const AppsLentHooks *h);
 int apps_launch_flatpak_with(const char *id, const char *path);
 int apps_flatpak_installed(const char *id);
+/* What is installed under that id, the one that would start: "<user|system>/<arch>/<branch>@<origin>". 0, or -1. */
+int apps_flatpak_ref(const char *id, char *out, size_t n);
+/* A number that is another one once the installed programs, Flatpak's included, were seen to change (as the lists above are asked for). */
+unsigned apps_changes(void);
 /* Files' "Open with" sheet (fpfolders.h): 0 no lent copy, 1 a copy and its folder (in folder) may be allowed, 2 a copy and
  * the folder can't be, -1 refused */
 int apps_flatpak_open_folder(const char *id, const char *path, char *folder, size_t n);

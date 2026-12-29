@@ -50,6 +50,11 @@ PermState perm_builtin_default(const char *app_id, Perm p);
 PermState perm_get_builtin(const char *app_id, Perm p);
 /* Saves a decision (and persists it in permisos.json). Revoking = PERM_ASK or PERM_DENY. */
 int perm_set(const char *app_id, Perm p, PermState state);
+/* The same, and what the decision is about besides the id: "of" is kept with it (sec/castperm.c: the installed package, for
+ * "screen-whole", the only one that has it). perm_of: "" without one. Any perm_set of it drops it. */
+#define PERM_OF_MAX 256
+int perm_set_of(const char *app_id, Perm p, PermState state, const char *of);
+const char *perm_of(const char *app_id, Perm p);
 /* Forgets all of an app's permissions (on uninstall). */
 void perm_forget(const char *app_id);
 

@@ -599,9 +599,16 @@ EOF
     # which presses count as the person's in a program's own window (a chooser they opened themselves, ui/portal.c)
     python3 tests/lastpress_headless.py >"$T/out" 2>&1
     case $? in
-        0) ok "lastpress (tests/lastpress_client.c, headless lord-server-test: the window pressed, another's, an agent's press)" ;;
+        0) ok "lastpress (tests/lastpress_client.c, headless lord-server-test: the window pressed, another's, an agent's, a viewer's, a finger)" ;;
         77) skip "lastpress" "build/lord-server-test, build/lastpress-client and the default theme (make, npm run build)" ;;
         *) bad "lastpress (tests/lastpress_client.c, headless lord-server-test)"; cat "$T/out" ;;
+    esac
+    # who is at the computer when a program sees the whole screen without asking (src/main.c portal_cast_alone)
+    python3 tests/alone_headless.py >"$T/out" 2>&1
+    case $? in
+        0) ok "alone (headless lord-server-test: displays, a mirror, viewers, an agent)" ;;
+        77) skip "alone" "build/lord-server-test and the default theme (make, npm run build)" ;;
+        *) bad "alone (tests/alone_headless.py, headless lord-server-test)"; cat "$T/out" ;;
     esac
     # a client that goes on committing while lord-server is stopped for 2 s, four times, and reads its answers late: it
     # stays connected (libwayland's 4096-byte buffer per client closed it); one that never reads is closed at our limit

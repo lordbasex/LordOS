@@ -4,7 +4,7 @@ chooser the person opened themselves from one that a program brings up on its ow
 
 Two processes with a window each (tests/lastpress_client.c) on a headless build/lord-server-test with --test-hooks, in a
 private runtime folder and home. A press or a key counts for the program it went to, and only for the last one. Going over
-a window, a button let go, the focus coming and an agent's press or key count for nobody. Run from server/
+a window, a button or a finger let go, the focus coming, and what an agent or a remote viewer presses count for nobody. Run from server/
 (tests/run_suites.sh). Exit 77 when something it needs is missing."""
 import json, os, shutil, signal, socket, subprocess, sys, tempfile, time
 
@@ -31,7 +31,7 @@ def check(what, ok, detail=''):
 
 def hook(cmd):
     with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as s:
-        s.settimeout(5)
+        s.settimeout(20)               # a busy computer
         s.connect(d + '/lordos-test-hooks.sock')
         s.send(cmd.encode())
         r = s.recv(200).decode()
@@ -114,6 +114,7 @@ try:
     if not display or not until(lambda: os.path.exists(d + '/lordos-test-hooks.sock')):
         raise RuntimeError('lord-server did not start')
     time.sleep(2.5)                         # the theme is up
+    hook('touch 0 0 0')                     # a touchscreen, before they look for one
     a = Win('a', 760, 160)                  # one wide and one tall: each shows where the other isn't
     time.sleep(0.6)
     b = Win('b', 160, 560)
@@ -149,6 +150,30 @@ try:
     hook('agent 0')
     check('an agent\'s key is no press', reached and b.press() == tb, (reached, tb, b.press()))
     check('the person\'s key is', key(b) and b.press() > tb, (tb, b.press()))
+    tb = b.press()
+    n = b.said().count('press')
+    hook('vbtn 0 1')
+    hook('vbtn 0 0')
+    check('a remote viewer\'s press reaches the window and is no press of the person\'s', b.has('press', n) and b.press() == tb, (tb, b.press()))
+    n = b.said().count('touch')
+    hook(f'touch {pb[0]} {pb[1]} 1')
+    reached, held = b.has('touch', n), b.press()
+    hook(f'touch {pb[0]} {pb[1]} 0')
+    check('nor a finger while the last press is the viewer\'s', reached and held == tb, (reached, tb, held))
+    check('the person\'s again is', click(b) and b.press() > tb, (tb, b.press()))
+    tb = b.press()
+    hook('agent 1')
+    n = b.said().count('touch')
+    hook(f'touch {pb[0]} {pb[1]} 1')
+    reached = b.has('touch', n)
+    hook(f'touch {pb[0]} {pb[1]} 0')
+    hook('agent 0')
+    check('an agent\'s finger is no press', reached and b.press() == tb, (reached, tb, b.press()))
+    n = b.said().count('touch')
+    hook(f'touch {pb[0]} {pb[1]} 1')
+    reached, tt = b.has('touch', n), b.press()
+    hook(f'touch {pb[0]} {pb[1]} 0')
+    check('a finger down is', reached and tt > tb and b.has('lift', 0) and b.press() == tt, (reached, tb, tt, b.press()))
     check('no process: no press', float(hook('press 1')) == 0)
     check('lord-server is still there', srv.poll() is None)
 finally:

@@ -51,16 +51,60 @@ int castperm_get(const char *who) {
     return s == PERM_ALLOW ? CASTPERM_ALLOW : s == PERM_DENY ? CASTPERM_DENY : CASTPERM_ASK;
 }
 
+/* What is installed under that name now: 1 and "deb:<package>" or "flatpak:<installation>/<arch>/<branch>@<origin>" in out,
+ * 0 nothing (or nothing that says where it came from), -1 the packages' lists aren't in hand. */
+static int installed(const char *who, char *out, size_t n) {
+    char file[PATH_MAX], pkg[128], ref[PERM_OF_MAX - 16];
+    int w;
+    if (!strncmp(who, "flatpak:", 8)) {
+        if (apps_flatpak_ref(who + 8, ref, sizeof ref)) return 0;
+        w = snprintf(out, n, "flatpak:%s", ref);
+    } else {
+        if (apps_system_file(who + 8, file, sizeof file)) return 0;
+        if (!dpkg_owner_ready(DPKG_INFO)) return -1;
+        if (dpkg_owner(DPKG_INFO, file, pkg, sizeof pkg)) return 0;
+        w = snprintf(out, n, "deb:%s", pkg);
+    }
+    return w > 0 && (size_t)w < n;
+}
+
 int castperm_whole(const char *who) {
-    return castperm_get(who) == CASTPERM_ALLOW && castperm_name_ok(who) && held_find(who) < 0 && perm_get(who, PERM_SCREEN_WHOLE) == PERM_ALLOW;
+    char now[PERM_OF_MAX];
+    return castperm_get(who) == CASTPERM_ALLOW && castperm_name_ok(who) && held_find(who) < 0 && perm_get(who, PERM_SCREEN_WHOLE) == PERM_ALLOW &&
+           installed(who, now, sizeof now) == 1 && !strcmp(now, perm_of(who, PERM_SCREEN_WHOLE));
 }
 int castperm_whole_set(const char *who, int on) {
     if (!castperm_name_ok(who)) return -1;
     if (!on) return perm_get(who, PERM_SCREEN_WHOLE) == PERM_ASK ? 0 : perm_set(who, PERM_SCREEN_WHOLE, PERM_ASK);
     if (castperm_get(who) != CASTPERM_ALLOW || held_find(who) >= 0) return -1;
-    if (!perm_set(who, PERM_SCREEN_WHOLE, PERM_ALLOW)) return 0;
+    char now[PERM_OF_MAX];
+    if (installed(who, now, sizeof now) != 1) return -1;
+    if (!perm_set_of(who, PERM_SCREEN_WHOLE, PERM_ALLOW, now)) return 0;
     perm_set(who, PERM_SCREEN_WHOLE, PERM_ASK);
     return -1;
+}
+
+static int swept_once;
+static unsigned swept_at;
+int castperm_sweep(void) {
+    unsigned at = apps_changes();
+    if (swept_once && at == swept_at) return 0;
+    static PermEntry all[512];
+    int m = perm_list(all, 512), any = 0;
+    for (int i = 0; i < m; i++) any |= all[i].perm == PERM_SCREEN_WHOLE;
+    if (any && !castperm_ready()) return 1;
+    for (int i = 0; any && i < m; i++) {
+        char now[PERM_OF_MAX];
+        if (all[i].perm != PERM_SCREEN_WHOLE) continue;
+        int r = castperm_name_ok(all[i].app) ? installed(all[i].app, now, sizeof now) : 0;
+        if (r == 0 || (r == 1 && strcmp(now, perm_of(all[i].app, PERM_SCREEN_WHOLE)))) {
+            fprintf(stderr, "portal: %s isn't the program that could see the whole screen without asking: turned off\n", all[i].app);
+            perm_set(all[i].app, PERM_SCREEN_WHOLE, PERM_ASK);
+        }
+    }
+    swept_once = 1;
+    swept_at = at;
+    return 0;
 }
 
 int castperm_set(const char *who, int state) {

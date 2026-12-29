@@ -88,6 +88,9 @@ static void command(int fd, char *line) {
         reply(fd, r, -1);
         return;
     }
+    if (n >= 4 && !strcmp(verb, "touch") && a >= 0 && b >= 0 && a < 16384 && b < 16384 && (c == 0 || c == 1)) { host.touch((int)a, (int)b, (int)c); reply(fd, "ok", -1); return; }
+    if (!strcmp(line, "alone")) { reply(fd, host.alone() ? "ok 1" : "ok 0", -1); return; }
+    if (!strcmp(verb, "say") && sscanf(line, "%15s %15s %ld", verb, arg, &a) == 3 && a >= 0 && a <= 4) { reply(fd, host.say(arg, (int)a) ? "err say" : "ok", -1); return; }
     if (n >= 2 && !strcmp(verb, "agent") && (a == 0 || a == 1)) { host.agent((int)a); reply(fd, "ok", -1); return; }
     if (n >= 2 && !strcmp(verb, "wheel") && a >= -100 && a <= 100) { host.wheel((int)a); reply(fd, "ok", -1); return; }
     if (n >= 3 && !strcmp(verb, "key") && a > 0 && a < 0x300 && (b == 0 || b == 1) && host.key) {

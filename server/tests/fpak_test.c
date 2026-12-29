@@ -26,6 +26,13 @@ static int idx(char **argv, const char *s) { for (int i = 0; argv[i]; i++) if (!
 
 #define C64 "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
+static void putn(const char *rel, const char *b, size_t n) {
+    char p[512];
+    snprintf(p, sizeof p, "%s/%s", root, rel);
+    FILE *f = fopen(p, "we");
+    if (f) { fwrite(b, 1, n, f); fclose(f); }
+}
+
 int main(void) {
     /* ids */
     CHECK(fpak_id_ok("org.gnome.Calculator"));
@@ -62,6 +69,19 @@ int main(void) {
     CHECK(fpak_installed(root, "org.gnome.Calculator", arch, sizeof arch, branch, sizeof branch, md, sizeof md) == 0);
     CHECK(!strcmp(arch, "x86_64") && !strcmp(branch, "stable") && strstr(md, "[Context]"));
     CHECK(fpak_installed(root, "org.gnome.Nothing", arch, sizeof arch, branch, sizeof branch, NULL, 0) < 0);
+    /* where it came from: the first text of Flatpak's deploy file */
+    char from[32];
+    const char *dep = "app/org.gnome.Calculator/x86_64/stable/" C64 "/deploy";
+    CHECK(fpak_origin(root, "org.gnome.Calculator", "x86_64", "stable", from, sizeof from) < 0);
+    putn(dep, "flathub\0" C64 "\0", 8 + 65);
+    CHECK(fpak_origin(root, "org.gnome.Calculator", "x86_64", "stable", from, sizeof from) == 0 && !strcmp(from, "flathub"));
+    CHECK(fpak_origin(root, "org.gnome.Calculator", "x86_64", "stable", from, 7) < 0 && fpak_origin(root, "org.gnome.Calculator", "x86_64", "../stable", from, sizeof from) < 0);
+    putn(dep, "\0x", 2);
+    CHECK(fpak_origin(root, "org.gnome.Calculator", "x86_64", "stable", from, sizeof from) < 0);
+    putn(dep, "flat/hub\0", 9);
+    CHECK(fpak_origin(root, "org.gnome.Calculator", "x86_64", "stable", from, sizeof from) < 0);
+    putn(dep, "flathub", 7);                                    /* no end */
+    CHECK(fpak_origin(root, "org.gnome.Calculator", "x86_64", "stable", from, sizeof from) < 0);
     /* links that leave the app's folder are refused */
     ln("../../../etc", "app/org.gnome.Calculator/current");
     CHECK(fpak_installed(root, "org.gnome.Calculator", arch, sizeof arch, branch, sizeof branch, NULL, 0) < 0);

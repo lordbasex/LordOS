@@ -64,6 +64,22 @@ static int sub(int dir, const char *name) {
     return openat(dir, name, O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 }
 
+int fpak_origin(const char *root, const char *id, const char *arch, const char *branch, char *out, size_t n) {
+    char p[PATH_MAX], b[128];
+    if (!root || root[0] != '/' || !fpak_id_ok(id) || !arch_ok(arch) || !fpak_branch_ok(branch) ||
+        snprintf(p, sizeof p, "%s/app/%s/%s/%s/active/deploy", root, id, arch, branch) >= (int)sizeof p) return -1;
+    int fd = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+    if (fd < 0) return -1;
+    struct stat st;
+    ssize_t l = fstat(fd, &st) || !S_ISREG(st.st_mode) ? -1 : read(fd, b, sizeof b);
+    close(fd);
+    size_t k = 0;
+    while (l > 0 && k < (size_t)l && (isalnum((unsigned char)b[k]) || (b[k] && strchr("._-", b[k])))) k++;
+    if (!k || k >= (size_t)(l > 0 ? l : 0) || b[k] || k >= n) return -1;
+    memcpy(out, b, k + 1);
+    return 0;
+}
+
 int fpak_installed(const char *root, const char *id, char *arch, size_t an, char *branch, size_t bn,
                    char *metadata, size_t mn) {
     if (!root || root[0] != '/' || !fpak_id_ok(id)) return -1;

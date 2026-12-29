@@ -25,6 +25,7 @@
  * see the globals only trusted clients get. */
 #include "../hands/hands.h"
 #include "wl.h"
+#include "../sec/viewerinput.h"
 #include "keygrab.h"
 #include "secctx.h"
 #include "kbinhibit.h"
@@ -3100,7 +3101,7 @@ static void bind_activation(struct wl_client *c, void *data, uint32_t ver, uint3
  * count it, so a focus change alone never stands in for the person pressing a key. */
 static pid_t client_pid(struct wl_client *c);
 static struct { pid_t pid; double at; } last_press;     /* the last one of the person's, and to whose window (wl_press_ms) */
-static void press_note(struct wl_client *c) { if (!hands_injecting()) { last_press.pid = client_pid(c); last_press.at = xact_now(); } }
+static void press_note(struct wl_client *c) { if (!hands_injecting() && !viewer_owns_input()) { last_press.pid = client_pid(c); last_press.at = xact_now(); } }
 static uint32_t input_serial(struct wl_client *c, int real_input) {
     uint32_t s = wl_display_next_serial(dpy);
     if (real_input) press_note(c);
