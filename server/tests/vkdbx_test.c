@@ -2368,7 +2368,10 @@ static void test_bare(void) {
             if (locked || turn) { vault_lock(V); ok(good_(unlock_old()), "it opens again"); }
             ok(has_title("t0") && has_title("theirs") && (!ours || has_title("ours")), "with what each side wrote");
         }
-        ok(save_t("later") && !V->k->waiting && who_file(path, t, sizeof t, NULL, NULL) && strstr(t, "t0;") && strstr(t, "theirs;") && strstr(t, "later;") && (!ours || strstr(t, "ours;")), "and so has the file");
+        int put = save_t("later"), left = V->k->waiting, read = who_file(path, t, sizeof t, NULL, NULL);
+        int all = put && !left && read && strstr(t, "t0;") && strstr(t, "theirs;") && strstr(t, "later;") && (!ours || strstr(t, "ours;"));
+        ok(all, "and so has the file");
+        if (!all) printf("    saved %d, waiting %d (%s), read %d: %s\n", put, left, V->k->why, read, read ? t : "");
         vault_lock(V);
     }
 }
