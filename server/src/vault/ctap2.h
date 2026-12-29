@@ -33,6 +33,7 @@ enum {
     FIDO_ERR_NO_CREDENTIAL = -8,/* the credential is not from this key (another key) */
     FIDO_ERR_CANCELLED = -9,
     FIDO_ERR_DENIED = -10,     /* the key refused (CTAP2_ERR_OPERATION_DENIED…) */
+    FIDO_ERR_PIN_UNSET = -13,  /* a PIN was given, and the key has none: nothing is asked of it */
 };
 
 typedef struct {

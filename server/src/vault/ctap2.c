@@ -498,7 +498,7 @@ static int prepare(int fd, Dev *d, const char *pin, int need_pin_for_make) {
     rc = get_info(d, &info);
     if (rc) return rc;
     if (!info.hmac_secret) return FIDO_ERR_NO_HMAC;
-    if (pin && info.client_pin != 1) return FIDO_ERR_PIN_INVALID;   /* extra PIN: the key has none */
+    if (pin && info.client_pin != 1) return FIDO_ERR_PIN_UNSET;     /* not a wrong PIN, and never as if none had been given: who typed it thinks that it counts */
     if (need_pin_for_make && info.client_pin == 1 && !pin) return FIDO_ERR_PIN_REQUIRED;
     return 0;
 }
@@ -628,6 +628,7 @@ const char *fido_strerror(int err) {
     case FIDO_ERR_PIN_REQUIRED: return "pin-required";
     case FIDO_ERR_PIN_INVALID: return "pin-invalid";
     case FIDO_ERR_PIN_BLOCKED: return "pin-blocked";
+    case FIDO_ERR_PIN_UNSET: return "pin-unset";
     case FIDO_ERR_NO_CREDENTIAL: return "no-credential";
     case FIDO_ERR_CANCELLED: return "cancelled";
     case FIDO_ERR_DENIED: return "denied";
