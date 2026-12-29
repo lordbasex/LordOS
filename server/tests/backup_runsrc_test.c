@@ -83,7 +83,7 @@ int bkp_dest_folder(const BkpOpen *d, const char *name, int make, char *err, siz
     if (make) { mkdirat(d->fd, BK_DIRNAME, 0700); }
     int top = openat(d->fd, BK_DIRNAME, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), fd = -1;
     if (top >= 0) { if (make) mkdirat(top, name, 0700); fd = openat(top, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); close(top); }
-    if (fd < 0) lerr_set(err, en, "backup.placeAway", NULL);
+    if (fd < 0) lerr_set(err, en, errno == ENOENT ? "backup.destMissing" : "backup.destNotYours", NULL);
     return fd;
 }
 int __real_fsops_allowed(const char *real);
@@ -355,38 +355,63 @@ static void restoring(void) {
 
 static void dests(void) {
     BkuDest o;
-    BkjDest d = { .path = "/srv/copies", .uuid = "bbbb", .sub = "mine" };
-    char err[160], before[8];
+    char gone[600];
     fresh();
     int n = open_fds();
-    (void)before;
+#define DEST(path, make) bku_dest(path, "bbbb", "mine", "pc-ana", make, &o)
     sh("mkdir -m 700 b/mine; mkdir -p srv/copies");
-    CHECK(bku_dest(&d, "pc-ana", 0, &o, err, sizeof err) && o.top >= 0 && o.fd < 0, "there, with no backup in it yet");
+    CHECK(DEST("/srv/copies", 0) && o.top >= 0 && o.fd < 0 && errno == ENOENT && !o.why[0] && !o.refused, "there, with no backup in it yet");
     bku_shut(&o);
     CHECK(!there("b/mine/LordOS-Backups"), "looking makes nothing");
-    CHECK(!bku_dest(&d, "pc-ana", 1, &o, err, sizeof err) && there("b/mine/LordOS-Backups/pc-ana") && !access(o.at, W_OK) && !access(o.path, W_OK), "made: %s", err);
+    CHECK(!DEST("/srv/copies", 1) && there("b/mine/LordOS-Backups/pc-ana") && !access(o.at, W_OK) && !access(o.path, W_OK), "made: %s", o.why);
     CHECK(!sh("test \"$(find b -mindepth 1 | LC_ALL=C sort | tr '\\n' ' ')\" = 'b/Code b/Code/x b/mine b/mine/LordOS-Backups b/mine/LordOS-Backups/pc-ana b/plan.ods '"), "and nothing else on that disk");
     bku_shut(&o);
     disks[1].in = NULL;
-    snprintf(d.path, sizeof d.path, "%s/srv/copies", T);        /* the folder that the disk left */
-    CHECK(bku_dest(&d, "pc-ana", 1, &o, err, sizeof err) && o.top < 0 && o.fd < 0 && errno == ENOENT && err[0], "its disk isn't there: nothing is opened");
+    snprintf(gone, sizeof gone, "%s/srv/copies", T);        /* the folder that the disk left */
+    CHECK(DEST(gone, 1) && o.top < 0 && o.fd < 0 && errno == ENOENT && o.why[0] && !o.refused, "its disk isn't there: nothing is opened");
     bku_shut(&o);
     CHECK(!there("srv/copies/LordOS-Backups"), "nor written in the folder it left");
     disks[1].in = "b";
     sh("chmod 770 b/mine");
-    CHECK(bku_dest(&d, "pc-ana", 1, &o, err, sizeof err) && o.fd < 0 && lerr_has(err, "backup.destNotYours"), "others can write there: %s", err);
+    CHECK(DEST("/srv/copies", 1) && o.fd < 0 && o.refused && lerr_has(o.why, "backup.destNotYours"), "others can write there: %s", o.why);
     bku_shut(&o);
-    /* one where lord.fs may write, as it always was */
-    BkjDest m = { .path = "" };
-    snprintf(m.path, sizeof m.path, "%s/c", T);
-    CHECK(bku_dest(&m, "pc-ana", 0, &o, err, sizeof err) && o.top >= 0 && errno == ENOENT, "none yet");
-    bku_shut(&o);
-    CHECK(!bku_dest(&m, "pc-ana", 1, &o, err, sizeof err) && !strcmp(o.path, m.path) && there("c/LordOS-Backups/pc-ana"), "made there");
-    bku_shut(&o);
-    sh("mv c/LordOS-Backups d/x; ln -s ../d/x c/LordOS-Backups");
-    CHECK(bku_dest(&m, "pc-ana", 1, &o, err, sizeof err) && errno == ELOOP, "a link isn't followed");
+    sh("chmod 700 b/mine; mv b/mine/LordOS-Backups d/x; ln -s ../../d/x b/mine/LordOS-Backups");
+    CHECK(DEST("/srv/copies", 1) && o.fd < 0 && o.refused, "a link isn't followed");
     bku_shut(&o);
     CHECK(open_fds() == n, "nothing is left open: %d, %d", open_fds(), n);
+}
+
+static int look(void *ud, const char *rel, struct stat *st) { char p[PATH_MAX]; snprintf(p, sizeof p, "%s/%s/%s", M, (const char *)ud, rel); return lstat(p, st); }
+/* what the window lists of a backup, and what has a running machine */
+static void listed(void) {
+    int r;
+    BkSaid said[8];
+    char err[96], as[200], top[32];
+    size_t cut;
+    JDoc d;
+    fresh();
+    sh("mkdir -p a/Code/disks");
+    job("\"\"," S1 "," S2 "," S3, "null", "");
+    disks[1].in = NULL;
+    back_up(&r);
+    CHECK(!bku_as(U, ".lordos-places/" N1 "/disks", as, sizeof as, top, &cut) && !strcmp(as, "Code/disks") && cut == 4 && !strncmp(top, "/proc/self/fd/", 14), "by its name: %s", as);
+    CHECK(bku_as(U, ".lordos-places/" N2 "/disks", as, sizeof as, top, &cut) && bku_as(U, "Code/disks", as, sizeof as, top, &cut) && bku_as(U, ".lordos-places/" N3, as, sizeof as, top, &cut), "one that isn't open, the home's and a file have none");
+    done();
+    int n = bk_places_said(M, R.id, NULL, NULL, said, 8);
+    BkuTo *t = bku_to_take(&set.j[0], (const char *const[]){ "" }, 1);
+    bku_to_open(t, NULL, NULL, 0, NULL, NULL);
+    for (int k = 0; k < 2; k++) {       /* and when the disk says nothing of them */
+        char *l = bku_entries(t, said, k ? 0 : n, look, R.id);
+        CHECK(l && l[0] == ',' && (l[0] = '[') && (l = realloc(l, strlen(l) + 2)) && strcat(l, "]") && !json_parse(l, strlen(l), &d, err, sizeof err), "a list: %s", l);
+        const JVal *a = d.root->kid, *b = a->next, *c = k ? b : b->next;
+        CHECK(!strcmp(json_str(a, "name"), ".lordos-places/" N1) && json_bool(a, "dir", 0) && !strcmp(json_str(json_get(a, "place"), "name"), "Code") && !json_bool(json_get(a, "place"), "away", 1), "%d: a folder", k);
+        CHECK(!strcmp(json_str(json_get(a, "place"), "path"), "/media/ana/Data/Code") && !strcmp(json_str(json_get(a, "place"), "state"), k ? "part" : "copied"), "%d: where it was, and how it is", k);
+        CHECK(k || (!strcmp(json_str(json_get(b, "place"), "state"), "none") && json_bool(json_get(b, "place"), "away", 0)), "%d: one that isn't there", k);
+        CHECK(!json_bool(c, "dir", 1) && json_num(c, "size", 0) == 3, "%d: a file, with its size", k);
+        json_free(&d);
+        free(l);
+    }
+    bku_to_free(t);
 }
 
 int main(void) {
@@ -395,7 +420,7 @@ int main(void) {
     snprintf(H, sizeof H, "%s/home", T);
     snprintf(M, sizeof M, "%s/disk/LordOS-Backups/pc-ana", T);
     sh("mkdir -p home");
-    static const struct { const char *name; void (*f)(void); } all[] = { { "which", which_ones }, { "away", away }, { "empty", empty }, { "alone", alone }, { "remembered", remembered }, { "restoring", restoring }, { "dests", dests } };
+    static const struct { const char *name; void (*f)(void); } all[] = { { "which", which_ones }, { "away", away }, { "empty", empty }, { "alone", alone }, { "remembered", remembered }, { "restoring", restoring }, { "dests", dests }, { "listed", listed } };
     for (size_t i = 0; i < sizeof all / sizeof *all; i++) { int c = checks, f = fails; all[i].f(); printf("%-11s %4d checks, %d failed\n", all[i].name, checks - c, fails - f); }
     if (set.j) bkj_free(&set);
     sh("find . -mindepth 1 -delete");

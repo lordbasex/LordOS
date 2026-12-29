@@ -13,6 +13,8 @@
 #include "place.h"
 #include "../sec/json.h"
 
+#include <sys/stat.h>
+
 /* ---- a run ---- */
 
 typedef struct BkuRun BkuRun;
@@ -31,7 +33,10 @@ int     bku_open(BkuRun *u);
 void    bku_give(const BkuRun *u, BkRun *r);
 /* BkRun.src_there. Waits for disks: is it still the folder that was opened, with its disk there? */
 int     bku_there(const BkuRun *u, int i);
-void    bku_free(BkuRun *u);            /* closes them all */
+void    bku_free(BkuRun *u);            /* closes them all; NULL too */
+/* rel of the backup's tree, of a place (".lordos-places/<n>/…"), as whoever goes by names has to see it: "Work.lordvm/disks", with the name of its folder first, in as;
+ * and in top the folder that was opened, which the first *cut bytes of as stand for. 0; -1: it is of no place that is open */
+int     bku_as(const BkuRun *u, const char *rel, char *as, size_t an, char top[32], size_t *cut);
 /* what came of them, for the window: at most BK_PLACES. Those that this destination doesn't take aren't in it. How many */
 int     bku_told(const BkuRun *u, const BkRun *r, BkuTold *out);
 /* …when none was there and the engine wasn't called: what was known of each (was) goes on, with why it isn't copied now */
@@ -50,12 +55,12 @@ time_t  bku_last_whole(const char *at, char (*ids)[BK_ID_LEN], int n, const uint
 
 /* ---- a destination ---- */
 
-/* Waits for disks. A destination of the settings: `top` is a path of the folder the person chose and `at` one of its LordOS-Backups/<name>, both good while
- * the descriptors are open (bku_shut). One with a uuid is looked for by it, so an empty folder left where its disk was is never written; the rest are opened by
- * their path, as always. make: the two folders are made. 0; -1: top.fd is -1 when the disk isn't there or is refused (err: the code), and only
- * at.fd when its folder isn't there (errno as bk_open's: ENOENT, ELOOP) */
-typedef struct { int top, fd; char path[PATH_MAX], at[BK_AT]; } BkuDest;
-int     bku_dest(const BkjDest *d, const char *name, int make, BkuDest *out, char *err, size_t en);
+/* Waits for disks. A destination of the settings with a uuid, looked for by it: an empty folder left where its disk was is never written. `path` is one of the folder
+ * the person chose and `at` one of its LordOS-Backups/<name>, both good while the descriptors are open (bku_shut); real: where it is now. make: the two folders are
+ * made. 0; -1: fd is -1, with errno ENOENT and `why` empty when there is only no such folder (top is open); else why is the code: refused, it is there and can't be used
+ * (and errno is EACCES), or its disk isn't there (ENOENT) */
+typedef struct { int top, fd, refused; char path[32], real[PATH_MAX], at[BK_AT], why[160]; } BkuDest;
+int     bku_dest(const char *path, const char *uuid, const char *sub, const char *name, int make, BkuDest *out);
 void    bku_shut(BkuDest *d);
 
 /* ---- a restore ---- */
@@ -68,6 +73,10 @@ BkuTo  *bku_to_take(const BkjJob *j, const char *const *rels, int nrels);
  * said: what the backup calls the places that the settings don't have, only used with into. in_home: is there something with that name among what else is restored? */
 void    bku_to_open(BkuTo *t, const char *into, const BkSaid *said, int nsaid, int (*in_home)(void *ud, const char *name), void *ud);
 void    bku_to_give(const BkuTo *t, BkRestore *r);
-void    bku_to_free(BkuTo *t);
+void    bku_to_free(BkuTo *t);          /* NULL too */
+/* The places of a backup as entries of its top folder's list, in JSON, one after the other with a comma before each (malloc; NULL: no memory): the ones that it says it
+ * has, and those of t that are in it although it says nothing. t: of bku_to_take for "", opened without a folder: away is whether it can't go back where it was.
+ * look: 0 and what is at rel in the backup */
+char   *bku_entries(const BkuTo *t, const BkSaid *said, int nsaid, int (*look)(void *ud, const char *rel, struct stat *st), void *ud);
 
 #endif

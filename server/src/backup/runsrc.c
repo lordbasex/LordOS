@@ -36,6 +36,15 @@ static void place_of_source(const BkjSource *s, BkpPlace *p) {
     snprintf(p->sub, sizeof p->sub, "%s", s->sub ? s->sub : "");
 }
 
+/* ".lordos-places/<n>…" → n; 0: of the home */
+static int number_of(const char *rel) {
+    size_t k = strlen(BK_PLACES_DIR);
+    char *e;
+    if (strncmp(rel, BK_PLACES_DIR "/", k + 1)) return 0;
+    long n = strtol(rel + k + 1, &e, 10);
+    return n > 0 && n <= BKJ_PLACE_MAX && (!*e || *e == '/') ? (int)n : 0;
+}
+
 /* ---- a run ---- */
 
 BkuRun *bku_take(const BkjJob *j, const BkjDest *d) {
@@ -106,6 +115,19 @@ int bku_there(const BkuRun *u, int i) {
     int same = !fstat(now.fd, &st) && st.st_dev == o->o.dev && st.st_ino == o->ino;
     close(now.fd);
     return same;
+}
+int bku_as(const BkuRun *u, const char *rel, char *as, size_t an, char top[32], size_t *cut) {
+    int n = number_of(rel);
+    for (int i = 0; u && n && i < u->n; i++) {
+        const One *o = &u->v[i];
+        char at[32];
+        if (o->p.n != n || o->r != BKP_OK || o->p.file) continue;
+        bk_place_rel(n, at);
+        *cut = strlen(o->name);
+        snprintf(top, 32, "/proc/self/fd/%d", o->o.fd);
+        return (size_t)snprintf(as, an, "%s%s", o->name, rel + strlen(at)) < an ? 0 : -1;
+    }
+    return -1;
 }
 void bku_free(BkuRun *u) {
     if (!u) return;
@@ -215,26 +237,24 @@ time_t bku_last_whole(const char *at, char (*ids)[BK_ID_LEN], int n, const uint8
 
 /* ---- a destination ---- */
 
-int bku_dest(const BkjDest *d, const char *name, int make, BkuDest *out, char *err, size_t en) {
-    *out = (BkuDest){ .top = -1, .fd = -1 };
-    if (en) err[0] = 0;
-    if (!d->uuid[0]) {                  /* where lord.fs may write: as it always was */
-        char m[PATH_MAX];
-        if ((size_t)snprintf(m, sizeof m, "%s/" BK_DIRNAME "/%s", d->path, name) >= sizeof m) { errno = ENAMETOOLONG; return -1; }
-        snprintf(out->path, sizeof out->path, "%s", d->path);
-        out->top = open(d->path, O_PATH | O_DIRECTORY | O_CLOEXEC);
-        out->fd = bk_open(m, make, out->at);
-        return out->fd < 0 ? -1 : 0;
-    }
+int bku_dest(const char *path, const char *uuid, const char *sub, const char *name, int make, BkuDest *out) {
     BkpPlace p = { .n = 0 };
     BkpOpen o;
-    snprintf(p.path, sizeof p.path, "%s", d->path);
-    snprintf(p.uuid, sizeof p.uuid, "%s", d->uuid);
-    snprintf(p.sub, sizeof p.sub, "%s", d->sub);
-    if (bkp_open(&p, 1, &o, err, en) != BKP_OK) { errno = ENOENT; return -1; }
+    *out = (BkuDest){ .top = -1, .fd = -1 };
+    snprintf(p.path, sizeof p.path, "%s", path);
+    snprintf(p.uuid, sizeof p.uuid, "%s", uuid);
+    snprintf(p.sub, sizeof p.sub, "%s", sub);
+    int r = bkp_open(&p, 1, &o, out->why, sizeof out->why);
+    if (r != BKP_OK) { out->refused = r == BKP_REFUSED; errno = out->refused ? EACCES : ENOENT; return -1; }
     out->top = o.fd;
     snprintf(out->path, sizeof out->path, "/proc/self/fd/%d", o.fd);
-    if ((out->fd = bkp_dest_folder(&o, name, make, err, en)) < 0) return -1;
+    snprintf(out->real, sizeof out->real, "%s", o.real);
+    if ((out->fd = bkp_dest_folder(&o, name, make, out->why, sizeof out->why)) < 0) {
+        out->refused = !lerr_has(out->why, "backup.destMissing");
+        if (!out->refused) out->why[0] = 0;
+        errno = out->refused ? EACCES : ENOENT;
+        return -1;
+    }
     snprintf(out->at, sizeof out->at, "/proc/self/fd/%d", out->fd);
     return 0;
 }
@@ -249,14 +269,6 @@ void bku_shut(BkuDest *d) {
 typedef struct { BkpPlace p; int fd; dev_t dev; ino_t ino; char base[PATH_MAX], as[256 + 16], file[256]; } Where;
 struct BkuTo { int n, all, nw, asked[BK_PLACES], nasked; BkPlaceTo to[BK_PLACES]; Where w[BK_PLACES]; };
 
-/* ".lordos-places/<n>…" → n; 0: of the home */
-static int number_of(const char *rel) {
-    size_t k = strlen(BK_PLACES_DIR);
-    char *e;
-    if (strncmp(rel, BK_PLACES_DIR "/", k + 1)) return 0;
-    long n = strtol(rel + k + 1, &e, 10);
-    return n > 0 && n <= BKJ_PLACE_MAX && (!*e || *e == '/') ? (int)n : 0;
-}
 BkuTo *bku_to_take(const BkjJob *j, const char *const *rels, int nrels) {
     BkuTo *t = calloc(1, sizeof *t);
     if (!t) return NULL;
@@ -351,4 +363,39 @@ void bku_to_free(BkuTo *t) {
     if (!t) return;
     for (int i = 0; i < t->n; i++) if (t->w[i].fd >= 0) close(t->w[i].fd);
     free(t);
+}
+
+/* ---- the list of a backup ---- */
+
+char *bku_entries(const BkuTo *t, const BkSaid *said, int nsaid, int (*look)(void *, const char *, struct stat *), void *ud) {
+    size_t most = 1, o = 0;
+    for (int i = 0; i < nsaid; i++) most += (strlen(said[i].name) + strlen(said[i].path)) * 6 + 300;
+    for (int i = 0; t && i < t->n; i++) most += strlen(t->w[i].p.path) * 12 + 300;
+    char *s = malloc(most), *q = malloc(most);
+    if (!s || !q) { free(s); free(q); return NULL; }
+    s[0] = 0;
+    for (int i = 0; i < nsaid + (t ? t->n : 0); i++) {
+        const BkSaid *b = i < nsaid ? &said[i] : NULL;
+        const Where *w = b ? NULL : &t->w[i - nsaid];
+        int n = b ? b->n : w->p.n, away = 1, had = 0;
+        for (int k = 0; b && t && k < t->n; k++) if (t->w[k].p.n == n) w = &t->w[k];
+        for (int k = 0; !b && k < nsaid; k++) had |= said[k].n == n;
+        for (int k = 0; t && k < t->nw; k++) if (t->to[k].n == n) away = 0;
+        if (had) continue;
+        /* one that isn't in the backup: told when it says so itself, for there it is why */
+        struct stat st = { .st_mode = S_IFDIR };
+        char rel[32], in[PATH_MAX + 40];
+        bk_place_rel(n, rel);
+        if (look(ud, rel, &st) && !b) continue;
+        int file = w && w->p.file;
+        if (file) { snprintf(in, sizeof in, "%s/%s", rel, last_of(w->p.path)); if (look(ud, in, &st)) file = 0; }
+        const char *path = w ? w->p.path : b->path;             /* where these settings say, before what the disk does */
+        json_quote(q, most, w ? last_of(path) : b->name);
+        o += (size_t)snprintf(s + o, most - o, ",{\"name\":\"%s\",\"dir\":%s,\"link\":false,\"size\":%.0f,\"mtime\":%lld,\"place\":{\"n\":%d,\"name\":%s", rel, file ? "false" : "true",
+                              (double)st.st_size, (long long)st.st_mtim.tv_sec, n, q);
+        json_quote(q, most, path);
+        o += (size_t)snprintf(s + o, most - o, ",\"path\":%s,\"state\":\"%s\",\"copied\":%lld,\"away\":%s}}", q, states[b ? b->state : BKS_PART], (long long)(b ? b->copied : 0), away ? "true" : "false");
+    }
+    free(q);
+    return s;
 }
