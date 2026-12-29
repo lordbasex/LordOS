@@ -75,6 +75,7 @@ int fido_hmac_secret(int fd, const char *rp, const char *pin, const uint8_t *cre
     secret_of(plugged, salt, out);
     return FIDO_OK;
 }
+int fido_has_credential(int fd, const char *rp, const uint8_t *cred, size_t cl) { (void)fd; return strcmp(rp, FIDO_RP_ID) || !plugged ? FIDO_ERR_IO : cl && cred[0] == plugged; }
 int fido_make_credential(int fd, const char *rp, const char *pin, uint8_t *cred, size_t *cl, int ms, FidoStatusCb cb, void *ud) {
     (void)fd; (void)pin; (void)ms; (void)cb; (void)ud;
     if (strcmp(rp, FIDO_RP_ID)) return FIDO_ERR_IO;

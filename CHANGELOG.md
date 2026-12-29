@@ -12,6 +12,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Passwords: the wrong security key no longer loses a try of its PIN.** In a vault that opens with a key and its PIN, plugging in another
+  key sent it that PIN. The key took it for a wrong one of its own and used up one of its eight tries. Now the key is asked first
+  whether it is this vault's, which needs no touch and no PIN, and if it isn't it is never given the PIN.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
   open files 0.3 s after any program opens or closes one, and every 3 s while it is in use, a video call for example. It did so on the thread that
   draws: 26 ms each time on a fast desktop with some 800 processes. It has a thread of its own now; what the indicator shows is the

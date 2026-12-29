@@ -460,6 +460,9 @@ static void *fido_thread(void *arg) {
             VSlot *s = &v->h.slots[i];
             if (s->type != VS_FIDO2) continue;
             fj.slot_tried = i;
+            /* A PIN is only for the key it was typed for: another one takes it for a wrong one of its own, and has eight tries. One that
+             * always wants its PIN doesn't say whose it is: that one goes on */
+            if (s->fido_pin && pin && !fido_has_credential(fj.fd, FIDO_RP_ID, s->cred, s->cred_len)) { fj.err = FIDO_ERR_NO_CREDENTIAL; continue; }
             fj.err = fido_hmac_secret(fj.fd, FIDO_RP_ID, s->fido_pin ? pin : NULL, s->cred, s->cred_len, s->hmac_salt, fj.secret, 30000, fido_status, NULL);
             if (fj.err == FIDO_OK || (fj.err != FIDO_ERR_NO_CREDENTIAL)) break;
         }

@@ -199,7 +199,9 @@ and a table of every operation that removes or overwrites a file. In short:
    own client (`src/vault/ctap2.c`: CTAPHID framing, CBOR, getInfo, clientPIN protocol 1 with our
    own P-256 ECDH, makeCredential and getAssertion with hmac-secret). Enrolling asks for two
    touches (create the credential, then derive). If the key has a PIN, the slot remembers that a
-   PIN was used (CTAP 2.1 keys return different secrets with and without user verification).
+   PIN was used (CTAP 2.1 keys return different secrets with and without user verification). Before
+   a PIN is sent, the key is asked whether the credential is its own (`fido_has_credential`, no touch and no PIN): another
+   key would take it for a wrong PIN of its own and lose one of its eight tries.
 3. **Key file**: 64 random bytes written to a path the user picks, typically a USB stick under
    `/media/$USER`; any existing file of at least 32 bytes also works (hashed with BLAKE2b).
 4. **Password + key file** (two factors). Adding it removes the password-only slot (the UI warns).

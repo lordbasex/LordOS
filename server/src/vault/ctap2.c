@@ -618,6 +618,28 @@ out:
     return rc;
 }
 
+int fido_has_credential(int fd, const char *rp, const uint8_t *cred, size_t cred_len) {
+    if (!cred_len || cred_len > FIDO_CRED_MAX || !rp || !rp[0] || strlen(rp) > FIDO_RP_MAX) return 0;
+    Dev d;
+    uint8_t cdh[32], req[1024], resp[2048];
+    size_t len = 0;
+    int rc = dev_open(&d, fd);
+    if (rc) return rc;
+    if (vc_random(cdh, 32)) return FIDO_ERR_IO;
+    CbW w;
+    cbw_init(&w, req, sizeof req);
+    cbw_map(&w, 4);
+    cbw_uint(&w, 1); cbw_text(&w, rp);
+    cbw_uint(&w, 2); cbw_bytes(&w, cdh, 32);
+    cbw_uint(&w, 3); cbw_array(&w, 1); cbw_map(&w, 2);
+    cbw_text(&w, "id"); cbw_bytes(&w, cred, cred_len);
+    cbw_text(&w, "type"); cbw_text(&w, "public-key");
+    cbw_uint(&w, 5); cbw_map(&w, 1); cbw_text(&w, "up"); cbw_bool(&w, 0);
+    if (w.err) return FIDO_ERR_PROTOCOL;
+    rc = ctap_cmd(&d, CMD_GET_ASSERT, req, w.n, resp, sizeof resp, &len, 5000, NULL, NULL);
+    return rc == FIDO_OK ? 1 : rc == FIDO_ERR_NO_CREDENTIAL ? 0 : rc;
+}
+
 const char *fido_strerror(int err) {
     switch (err) {
     case FIDO_OK: return "ok";
