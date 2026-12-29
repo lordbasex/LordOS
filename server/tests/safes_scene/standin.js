@@ -129,7 +129,9 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
         const s = need(path);
         if (!s) stop('not-safe');
         if (!canRemove(waysOf(s), a.id)) stop('last-way');
-        proof(s, a.proof, fields);
+        // one that stays has to open it: never the one that goes (safevault.c)
+        const n = Number(String(a.id).slice(1)), rest = (kind, l) => l.filter((_, i) => a.id !== `${kind}${n}` || i !== n);
+        proof({ ...s, passwords: rest('p', s.passwords), keys: rest('k', s.keys) }, a.proof, fields);
       }, (c) => {
         const s = need(path), i = Number(String(a.id).slice(1));
         const go = () => { (String(a.id)[0] === 'p' ? s.passwords : s.keys).splice(i, 1); c.done(half({ ways: waysOf(s) })); };

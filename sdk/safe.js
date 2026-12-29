@@ -8,6 +8,9 @@ import { settings, useSettings } from './settings.js';
 import { notify, dismissNotification } from './notify.js';
 import { t } from './i18n.js';
 import { refuseAgentInput } from './handsdeny.js';
+import { secretUsable } from './secretfield.jsx';
+import { onFileMoved } from './fileops.js';
+import { sectionOf } from './safesettingsmodel.js';
 import { windows, wm } from './windows.js';
 import * as fs from './fs.js';
 import { formatBytes } from './system.js';
@@ -28,8 +31,12 @@ function mine() {
   return !agent;
 }
 export const safeRefusesAgent = () => !mine();
+// What opens a safe, and when it closes by itself, is changed only at this computer: not while somebody is at the remote desktop or an app shares the
+// session, nor without a keyboard of its own. The same answer as a secret field's. Opening, closing and using one aren't in the list
+export const CHANGES = Object.freeze(['addWay', 'removeWay', 'newRecovery', 'setClosing']);
+export const safeChangeable = () => secretUsable();
 
-export { CALLS, ASKS, safesAvailable };
+export { CALLS, ASKS, safesAvailable, safesGrow };
 
 export class SafeError extends Error {
   constructor(code, by) { super(`safe: ${code}`); this.code = SILENT.includes(code) ? code : errorCode(code); this.by = usersOf(by); }
@@ -177,6 +184,7 @@ function ask(name, path, { args, fields, step } = {}) {
     const a = safeApi();
     if (!a) { reject(new SafeError('failed')); return; }
     if (!mine()) { reject(new SafeError('refused')); return; }
+    if (CHANGES.includes(name) && !safeChangeable()) { reject(new SafeError('afar')); return; }
     try {
       const c = CALLS[name];
       const list = [path, ...(c.json ? [membersOf(name, args)] : []), ...(c.fields ? [secretsOf(name, fields)] : [])];
@@ -251,7 +259,7 @@ export const safes = {
   // what came out of a damaged one stays, not encrypted, until the person says what to do with it: deleted, or theirs from now on
   dropRescued: (path) => ask('dropRescued', path),
   keepRescued: (path) => { if (mine()) { saidRescued.delete(path); try { safeApi()?.keepRescued(path); } catch (e) { /* it is told again */ } } },
-  setClosing: (path, options) => { if (!mine()) return false; try { return !!safeApi()?.setClosing(path, membersOf('setClosing', closingOf(options))); } catch (e) { return false; } },
+  setClosing: (path, options) => { if (!mine() || !safeChangeable()) return false; try { return !!safeApi()?.setClosing(path, membersOf('setClosing', closingOf(options))); } catch (e) { return false; } },
 };
 export const useSafes = () => useStore(safesState);
 
@@ -314,7 +322,21 @@ const setKnown = (known) => { if (JSON.stringify(known) !== JSON.stringify(known
 export const rememberSafe = (path) => setKnown(knownWith(knownSafes(), path));
 export const forgetSafe = (path) => setKnown(knownWithout(knownSafes(), path));
 export const forgetSafes = () => setKnown(knownSafes().filter((p) => safesState.get()[p]));
-export const safeMoved = (from, to) => { if (safesAvailable()) setKnown(knownMoved(knownSafes(), from, to)); };
+export const safeMoves = createStore(null);          // { from, to }: the last one, for a window that shows that safe
+export const safeMoved = (from, to) => { if (!safesAvailable()) return; setKnown(knownMoved(knownSafes(), from, to)); if (from !== to) safeMoves.set({ from, to }); };
+
+// ---- its settings (docs/SAFE-SETTINGS.md): a window of its own for each safe, apps/safe-settings ----
+export const SETTINGS_APP = 'safe-settings';
+const settingsOf = new Map();                         // window id → the safe it shows now: its file may have been renamed since it opened
+export const settingsShows = (win, path) => { if (path) settingsOf.set(win, path); else settingsOf.delete(win); };
+let opened = 0;
+export function openSafeSettings(path, section = 'ways') {
+  if (!safesAvailable() || typeof path !== 'string' || !path || !mine()) return false;
+  const args = { path, section: sectionOf(section) };
+  const at = (windows.get() || []).find((w) => w.app === SETTINGS_APP && settingsOf.get(w.id) === path);
+  // (the name of a window isn't the safe's: windows are listed in places that don't hide what a safe is called)
+  return !!wm.open(SETTINGS_APP, { instance: at ? at.id.slice(SETTINGS_APP.length + 1) : `s${++opened}`, args });
+}
 
 // ---- the list, for Passwords ----
 const isFile = (p) => { try { return !fs.stat(p).dir; } catch (e) { return false; } };
@@ -345,6 +367,7 @@ export function startSafes() {                        // startShell, once
   if (watching || !safesAvailable()) return;
   watching = true;
   safes.refresh();
+  onFileMoved(safeMoved);                             // moved by anybody: a drag, a paste, its settings
   tellRescued();
   publish();
   safesState.subscribe(publish);
@@ -410,6 +433,7 @@ function askDesktop(kind, path) {
   if (safeAsked.get()) return false;                    // one at a time: the sheet on screen is answered first
   if (kind === 'new') { safeAsked.set({ kind, dir: newDir() }); return true; }
   if (!rowsNow().some((r) => r.path === path)) return false;
+  if (kind === 'ways' || kind === 'closing') return openSafeSettings(path, kind);
   safeAsked.set({ kind, path });
   return true;
 }

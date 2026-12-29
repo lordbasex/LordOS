@@ -10,11 +10,13 @@ import { settings } from '../../sdk/settings.js';
 import { kindOf } from '../../sdk/filekinds.js';
 import { extractEntry } from '../../apps/files/archive.js';
 import * as S from '../../sdk/safe.js';
+import { windows, wm, registerBuiltinApp } from '../../sdk/windows.js';
 import { notifications, dismissNotification } from '../../sdk/notify.js';
 import { SafeSheets, SafePrompt, safeMenu } from '../../sdk/safesheets.jsx';
 import { createSafeStandin } from './safes_scene/standin.js';
 import { SafesView } from '../../apps/passwords/Safes.jsx';
 import Files from '../../apps/files/index.jsx';
+import SafeSettings from '../../apps/safe-settings/index.jsx';
 
 const { texts, parents, removed } = globalThis.__lordTest;
 const h = React.createElement;
@@ -198,7 +200,7 @@ check('it closed by itself: the window leaves the folder that is gone', !shown()
   const row = { kind: 'smaller', path: DOC };
   let made = '';
   const Sheet = () => { const [ask, onAsk] = React.useState(row); return h(SafeSheets, { ask, onAsk, onMade: (p) => { made = p; }, onOpened: () => {}, onClosed: () => {} }); };
-  check('the menu has it only for one that is closed', safeMenu(DOC, false, {}).some((m) => m.label === 'safes.menu.smaller' && m.handsDeny === 'never') && !safeMenu(DOC, true, {}).some((m) => m.label === 'safes.menu.smaller'));
+  check('the menu has one entry for its settings, open or closed, and Close for an open one', [false, true].map((o) => safeMenu(DOC, o, {}).map((m) => `${m.label} ${m.handsDeny}`).join()).join('|') === 'safes.menu.settings never|safes.menu.close never,safes.menu.settings never');
   control.set({ shrinkMs: 0 });
   mount(h('view', { style: {} })); await flush(); mount(h(Sheet)); await flush(); await flush();
   check('it says what it does, and how it is now', shown().some((x) => String(x).startsWith('safes.smaller.how')) && shown().some((x) => String(x).startsWith('safes.smaller.now')), JSON.stringify(shown()));
@@ -324,9 +326,12 @@ await click('passwords.recovery.done');
 check('Done waits for the group typed back', ask?.kind === 'recovery' && opened === null);
 
 // ---- 6. Passwords' list and the desktop's prompt ----
-// (and a window with a safe's sheets, that can be closed: win)
+// (and a window with a safe's sheets, or its settings, that can be closed: win)
+let nth = 0;
 let win = null;
-const Closable = () => { const [a, setA] = React.useState(null); win = setA; return a ? h(SafeSheets, { ask: a, onAsk: setA, onOpened: () => {}, onClosed: () => {}, onMade: () => {} }) : null; };
+const Closable = () => { const [a, setA] = React.useState(null), up = React.useContext(AppWindowContext); win = (x) => setA(x && { ...x, n: ++nth });
+  if (a?.kind === 'ways' || a?.kind === 'closing') return h(AppWindowContext.Provider, { key: a.n, value: { ...up, id: `safe-settings#${a.n}`, args: { path: a.path, section: a.kind } } }, h(SafeSettings));
+  return a ? h(SafeSheets, { ask: a, onAsk: setA, onOpened: () => {}, onClosed: () => {}, onMade: () => {} }) : null; };
 // (the desktop's prompt, that can be drawn anew, as a change of language does: remount)
 let remount = null;
 const Prompt = () => { const [n, setN] = React.useState(0); remount = () => setN((x) => x + 1); return h(SafePrompt, { key: n }); };
@@ -346,16 +351,20 @@ check('Cancel closes it', S.safeAsked.get() === null && !shown().includes('safes
 // removing a way isn't a new lock (docs/ENCRYPTED-DISKS.md section 7): both sheets that take one away say it
 const says = (k) => shown().some((x) => String(x).includes(k));
 check('a second password, so that one can go', await code(S.safes.addWay(DOC, { kind: 'password', label: '', proof: 'password' }, { password: field(12), repeat: field(12), proofPassword: field(12) })) === 'ok');
-check('its ways', globalThis.__lordSafeAsk('ways', DOC) === true);
-await flush(); await flush();
+registerBuiltinApp({ id: 'safe-settings', name: 'Safe Settings', size: [900, 660], hidden: true, system: true, component: () => null });
+const settingsOpen = () => windows.get().filter((w) => w.app === 'safe-settings');
+check('Passwords\' ask opens its settings, once', globalThis.__lordSafeAsk('ways', DOC) === true && settingsOpen().length === 1 && settingsOpen()[0].args?.section === 'ways', JSON.stringify(settingsOpen()));
+check('and no sheet', S.safeAsked.get() === null);
+for (const w of settingsOpen()) wm.close(w.id, true);
+win({ kind: 'ways', path: DOC }); await flush(); await flush();
 check('the list of ways says nothing of it', !says('safes.ways.oldCopies') && shown().includes('safes.ways.replace'), JSON.stringify(shown().slice(-14)));
 await click('safes.ways.replace');
 check('a new recovery key: older copies open with the old one', says('safes.ways.recoveryNote') && says('safes.ways.oldCopies'), JSON.stringify(shown().slice(-10)));
-await click('files.menu.back');
-await click('passwords.set.remove');
+await click('files.cancel');
+await click('safes.cfg.remove');
 check('removing a password or a key: older copies still open with it', says('safes.ways.removeTitle') && says('safes.ways.oldCopies'), JSON.stringify(shown().slice(-10)));
-await click('files.menu.back');
-await click('files.close');
+await click('files.cancel');
+win(null); await flush();
 
 // a disk that fails in the middle of a change of its ways: what each answer says, and never a plain success (safenative.js `left`)
 {
@@ -373,18 +382,20 @@ await click('files.close');
   const NOTES = ['safes.ways.left', 'safes.err.unsure', 'safes.ways.nothing', 'safes.ways.recoveryLost', 'safes.recovery.left.data', 'safes.recovery.left.old', 'safes.recovery.left.unsure'];
   const notes = () => NOTES.filter((n) => shown().some((x) => x === n || String(x).startsWith(`${n} `))).join();
   const reads = () => asked.filter((a) => a[0] === 'info').length;
-  const ways = async () => { S.safeAsked.set(null); await flush(); S.askSafe('ways', DOC); await flush(); await flush(); };
+  const ways = async () => { S.safeAsked.set(null); win(null); await flush(); win({ kind: 'ways', path: DOC }); await flush(); await flush(); };
+  control.set({ touchMs: 0 });
+  await S.safes.addWay(DOC, { kind: 'key', label: '', proof: 'password' }, { proofPassword: field(12) });
   const enough = async () => { while ((await S.safes.info(DOC)).ways.filter((w) => w.kind === 'password').length < 3) await S.safes.addWay(DOC, { kind: 'password', label: '', proof: 'password' }, { password: field(12), repeat: field(12), proofPassword: field(12) }); };
   // one change from its button to its answer; what it says, whether the list was read again, and where the person is left
   const change = async (what, set) => {
     await enough(); await ways();
-    await click({ remove: 'passwords.set.remove', recovery: 'safes.ways.replace', add: 'safes.ways.addPassword' }[what]);
-    if (what === 'add') { await type(12); await click('safes.repeat'); await type(12); await click('passwords.method.password'); }
+    await click({ remove: 'safes.cfg.remove', recovery: 'safes.ways.replace', add: 'safes.cfg.addKey' }[what]);
+    if (what === 'add') await click('passwords.method.password');
     await type(12);
     const before = reads();
     control.set(set);
-    await click({ remove: 'passwords.set.remove', recovery: 'cloud.crypt.create', add: 'passwords.edit.addField' }[what]);
-    await flush(); await flush();
+    await click({ remove: 'passwords.set.remove', recovery: 'cloud.crypt.create', add: 'safes.cfg.addKey.go' }[what]);
+    await flush(); await flush(); await flush();
     const at = shown().includes('safes.recovery.nobody') ? 'key' : shown().includes('safes.ways.proof') ? 'form' : 'list';
     return [notes(), reads() > before ? 'read again' : '', at].join('|');
   };
@@ -496,11 +507,11 @@ await click('files.close');
     lord.safe.cancel = () => false;                      // it came too late: the disk is being written
     control.set({ left, speed: 1 });
     await click('cloud.crypt.create');
-    if (busy) S.askSafe('closing', DOC);
+    if (busy) S.askSafe('open', DOC);
     win(null); await flush();
     check('closed meanwhile: nothing yet', !shown().includes('safes.recovery.nobody'));
     await new Promise((r) => setTimeout(r, 500)); await flush();
-    if (busy) { check('what the desktop asks stays', S.safeAsked.get()?.kind === 'closing', JSON.stringify(S.safeAsked.get())); S.safeAsked.set(null); await flush(); }
+    if (busy) { check('what the desktop asks stays', S.safeAsked.get()?.kind === 'open', JSON.stringify(S.safeAsked.get())); S.safeAsked.set(null); await flush(); }
     check(`closed while it was made (${left}, ${busy}): the desktop shows it`, keyOnScreen().length === 47 && notes() === (left ? `safes.recovery.left.${left}` : ''), JSON.stringify([notes(), S.safeAsked.get()]));
     // the desktop goes on to something else: it comes back
     S.safeAsked.set({ kind: 'busy', path: DOC }); await flush(); S.safeAsked.set(null); await flush();
@@ -512,7 +523,7 @@ await click('files.close');
   // the window goes and then the answer is "not known": it is told
   for (const [what, text] of [['safes.ways.replace', 'safes.ways.recoveryLost'], ['passwords.set.remove', 'safes.err.unsure']]) {
     await enough(); win({ kind: 'ways', path: DOC }); await flush(); await flush();
-    await click(what); await type(12);
+    await click(what === 'passwords.set.remove' ? 'safes.cfg.remove' : what); await type(12);
     const real = lord.safe.cancel; lord.safe.cancel = () => false; control.set({ fail: 'unsure', speed: 1 });
     await click(what === 'passwords.set.remove' ? what : 'cloud.crypt.create'); win(null);
     await new Promise((r) => setTimeout(r, 500)); await flush();
@@ -658,13 +669,13 @@ check('closed: nothing left on the screen', !notices().length, JSON.stringify(no
     settings.set({ safes: { known: [DOC] } }); control.add(DOC, { length: 12 }); control.set({ spare: 5 * GB });
     await S.safes.open(DOC, { way: 'password' }, { password: field(12) }); await S.safes.close(DOC); await flush(); await flush();
     check(`safes that grow ${on ? 'on' : 'off'}: closing one with a lot free offers ${on ? 'a smaller copy' : 'nothing'}`, told().length === (on ? 1 : 0) && S.offered().includes(DOC) === on, JSON.stringify(told()));
-    check(`safes that grow ${on ? 'on' : 'off'}: its menu`, JSON.stringify(labels()) === JSON.stringify(['safes.menu.ways', 'safes.menu.closing', ...(on ? ['safes.menu.smaller'] : [])]), JSON.stringify(labels()));
+    check(`safes that grow ${on ? 'on' : 'off'}: its menu`, JSON.stringify(labels()) === JSON.stringify(['safes.menu.settings']), JSON.stringify(labels()));
     const from = Math.max(0, ...texts.keys());
     mount(h(Sheet)); await flush(); await flush();
     check(`safes that grow ${on ? 'on' : 'off'}: its sheet`, [...texts].some(([id, x]) => id > from && String(x).startsWith('safes.smaller')) === on);
     mount(h('view', { style: {} })); await flush();
   }
-  lord.safe.grows = undefined; check('one that doesn\'t say is one that doesn\'t', labels().length === 2);
+  lord.safe.grows = undefined; check('one that doesn\'t say is one that doesn\'t', labels().length === 1 && !S.safesGrow());
   lord.safe.grows = true; control.set({ spare: 0 }); lord.fs = before;
 }
 // what New Safe says of the size on a disk whose files can't have holes: the whole of it, unless its file is made to grow (safe.h SAFE_GROWS)

@@ -283,6 +283,8 @@ export const roomNotice = (what) => (Object.hasOwn(ROOM, what) ? ROOM[what] : nu
 
 // ---- ways to open ----
 export const WAY_KINDS = Object.freeze(['password', 'key', 'recovery']);
+// what a way may be called: 60 bytes, which is what lord-server keeps (safe/safeconf.h), cut between letters
+export function fitLabel(s) { let out = ''; for (const c of String(s ?? '')) { if (bytes(out + c) > 60) break; out += c; } return out; }
 export function waysOf(list) {
   const out = [];
   for (const w of Array.isArray(list) ? list : []) {
@@ -345,7 +347,8 @@ export const rescueFolder = (dir, words, taken) => { for (let i = 1; ; i++) { co
 // Every code safenative.js's calls may answer with, and only these; each has its text (errorKey). An unknown one is
 // 'failed'. SILENT: the person's own Cancel, and an agent's refused input (docs/HANDS.md): nothing to say.
 export const ERRORS = Object.freeze(['unsure', 'wrong', 'other-key', 'pin', 'pin-needed', 'pin-locked', 'no-key', 'no-touch', 'key-unsupported', 'vault-locked', 'not-kept', 'busy',
-  'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'norescue', 'cloud', 'shared', 'share-unknown', 'last-way', 'mismatch', 'short', 'missing', 'unreadable', 'differs', 'failed']);
+  'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'norescue', 'cloud', 'shared', 'share-unknown', 'last-way', 'mismatch', 'short', 'missing', 'unreadable', 'differs', 'afar', 'failed']);
+// afar: how it opens and when it closes are changed only at this computer (safe.js CHANGES), never from a remote desktop
 export const SILENT = Object.freeze(['cancelled', 'refused']);
 export const errorCode = (code) => (ERRORS.includes(code) ? code : 'failed');
 // what a disk that fails left undone in a change that was answered as made (safenative.js `left`): 'data', 'old', 'unsure', or '' nothing.

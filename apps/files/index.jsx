@@ -10,7 +10,7 @@ import {
   wayland, linuxAppFor, shortAppName, unmountedDisks, diskRelease, statusText, useSidebar, SidebarToggle, SidebarOverlay,
   ConfirmDialog, Checkbox, Spinner, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned, useSkinDraws,
   keyFocused, FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, nameSortKey, canShareWithAndroid, AndroidShareSheet, trashMenuItems, countTrash, handsEvent, handsNews, handsForget,
-  DenyView, unkeptText, keptWithText, freeUp, safes, safesAvailable, safeRefusesAgent, useSafes, useKnownSafes, forgetSafe, forgetSafes, safeMoved, safeModel, useSafeSpace, SafeSheets, SafeSideMeter, fileSizeText, spaceText, safeMenu,
+  DenyView, unkeptText, keptWithText, freeUp, safes, safesAvailable, safeRefusesAgent, useSafes, useKnownSafes, forgetSafe, forgetSafes, safeMoved, openSafeSettings, safeModel, useSafeSpace, SafeSheets, SafeSideMeter, fileSizeText, spaceText, safeMenu,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TAG_COLORS, TrashGlyph, DriveGlyph, LockGlyph, SafeGlyph, EntryIcon, NewFolderGlyph, PlaceIcon, folderKindAt } from './glyphs.jsx';
@@ -174,6 +174,7 @@ function ScopeChip({ label, on, onClick, t }) {
 
 // The status bar's zoom (issue #33) is the SDK's ZoomControl (sdk/fileparts.jsx), shared with the file dialog's
 // thumbnails. Narrow windows keep only the glyphs.
+const INFO_AT = { position: 'absolute', top: 0, bottom: 0, insetInlineStart: spacing.m, justifyContent: 'center' };
 const ZOOM_AT = { position: 'absolute', top: 0, bottom: 0, insetInlineEnd: spacing.m };
 
 // ---- the window ----
@@ -914,7 +915,8 @@ export default function Files() {
   };
   const newSafe = () => { if (!safeRefusesAgent()) setSafeAsk({ kind: 'new', dir: wDir || dirs.find((d) => d.label === 'documents')?.path || fs.home() }); };
   const safeActs = { close: closeSafe, ask: (a) => { if (!safeRefusesAgent()) setSafeAsk(a); } };
-  const inSafe = useSafeSpace(withSafes ? safeModel.safeAt(safeMap, loc.type === 'dir' ? loc.path : '') : null);     // looking inside one: the status bar says how much is used
+  const safeHere = withSafes ? safeModel.safeAt(safeMap, loc.type === 'dir' ? loc.path : '') : null;                // looking inside one: the status bar says how much is used, and
+  const inSafe = useSafeSpace(safeHere);                                                                             // its i opens the safe's settings
   // a safe that closed, here, in another window or by itself: this window doesn't stay in a folder that is gone
   const openMounts = Object.values(safeMap).filter((s) => safeModel.isOpenState(s) && s.mount).map((s) => s.mount);
   const hadMounts = useRef([]);
@@ -2052,6 +2054,14 @@ export default function Files() {
         <View style={{ height: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: spacing.m,
           backgroundColor: t.mode === 'dark' ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0.025)' }}>
           <Hairline edge="top" />
+          {safeHere ? (
+            <DenyView handsDeny="never" handsSurface="safes" style={INFO_AT}>
+              <View title={tr('safes.menu.settings')} accessibilityRole="button" accessibilityLabel={tr('safes.menu.settings')} onClick={() => openSafeSettings(safeHere)}
+                style={{ width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center', border: `1.3px solid ${t.textDim}` }}>
+                <Text style={{ fontSize: 10, lineHeight: 1, fontWeight: 700, color: t.textDim }}>i</Text>
+              </View>
+            </DenyView>
+          ) : null}
           {zoomable && (
             <ZoomControl t={t} zoom={zoom} slider={!narrow} onStep={zoomStep} onSet={setZoom} style={ZOOM_AT} />
           )}
@@ -2068,7 +2078,7 @@ export default function Files() {
           ) : (
             <Text style={{ flexShrink: 1, minWidth: 0, fontSize: typeScale.caption, color: msg ? t.accent : t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
               // kept clear of the zoom control at the bar's end (both sides, so the text stays centred)
-              marginHorizontal: zoomable ? (narrow ? 40 : 128) + spacing.s : 0 }}>
+              marginHorizontal: zoomable ? (narrow ? 40 : 128) + spacing.s : safeHere ? 32 : 0 }}>
               {statusText}
             </Text>
           )}

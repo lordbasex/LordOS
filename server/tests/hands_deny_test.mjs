@@ -93,8 +93,8 @@ yes('Passwords is never an agent\'s, at any level', appDeny('passwords') === 'ne
   // every LordOS app whose manifest asks for the camera is one of them (a new camera app must be decided here)
   const camApps = readdirSync(`${root}apps`).filter((id) => { try { return (JSON.parse(readFileSync(`${root}apps/${id}/manifest.json`, 'utf8')).permissions || []).includes('camera'); } catch (e) { return false; } });
   yes(`an app that asks for the camera is a capture app (${camApps.join(', ')})`, camApps.length >= 2 && camApps.every((id) => CAPTURE_APPS.includes(id)));
-  yes('no other app is never: full opens them', PERSON_ONLY_APPS.filter((id) => id !== 'passwords' && !CAPTURE_APPS.includes(id)).every((id) => !appNever(id) && appDeny(id) !== 'never'));
-  yes('what no level opens', [...NEVER_APPS].sort().join() === 'camera,passwords,recorder,studio');
+  yes('no other app is never: full opens them', PERSON_ONLY_APPS.filter((id) => !['passwords', 'safe-settings'].includes(id) && !CAPTURE_APPS.includes(id)).every((id) => !appNever(id) && appDeny(id) !== 'never'));
+  yes('what no level opens', [...NEVER_APPS].sort().join() === 'camera,passwords,recorder,safe-settings,studio');
   const hc = readFileSync(`${root}server/src/hands/hands.c`, 'utf8'), jm = readFileSync(`${root}server/src/ui/js_media.c`, 'utf8'), jv = readFileSync(`${root}server/src/ui/js_voice.c`, 'utf8');
   yes('the capture natives are on the closed list an agent\'s input never sets off', /"media\.camera", "media\.photo", "media\.audioRecord", "studio\.preview",/.test(hc) && /"media\.screenshot", "media\.screenRecord",/.test(hc));
   yes('a video\'s start is refused in the native, its end never',
@@ -691,6 +691,12 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('a secret print is the person\'s alone, and out of every capture', /if \(src\.secret\) return <DenyView handsDeny="never" handsSurface="print"/.test(pd) && /<View protected=\{secret\}/.test(pd));
   yes('and it isn\'t offered as a PDF in a folder', /\.\.\.\(secret \? \[\] : \[\{ id: PDF_DEST/.test(pd) && /if \(dest === PDF_DEST && !secret\)/.test(pd));
   yes('every recovery key is printed as one', ['sdk/safesheets.jsx', 'apps/passwords/Lock.jsx'].every((f) => { const l = src(f).split('\n').filter((x) => /print\.open\(/.test(x)); return l.length === 1 && /secret: true/.test(l[0]); }));
+  // its settings: a window of its own, never an agent's, and every change refused before it is asked, to an agent and to whoever isn't at this computer
+  const safe = src('sdk/safe.js'), win = src('apps/safe-settings/index.jsx');
+  yes('a safe\'s settings are never an agent\'s', appDeny('safe-settings') === 'never' && appDeny('safe-settings#s1') === 'never');
+  yes('nothing opens them for one', /export function openSafeSettings\(path, section = 'ways'\) \{\n  if \(!safesAvailable\(\) \|\| typeof path !== 'string' \|\| !path \|\| !mine\(\)\) return false;/.test(safe) && /if \(safeRefusesAgent\(\)\) return </.test(win));
+  yes('the i of Files\' status bar neither', /<DenyView handsDeny="never" handsSurface="safes" style=\{INFO_AT\}>\s+<View title=\{tr\('safes\.menu\.settings'\)\}/.test(files));
+  yes('what changes how it opens or closes is refused away from this computer', /CHANGES = Object\.freeze\(\['addWay', 'removeWay', 'newRecovery', 'setClosing'/.test(safe) && /if \(CHANGES\.includes\(name\) && !safeChangeable\(\)\) \{ reject\(new SafeError\('afar'\)\); return; \}/.test(safe) && /setClosing: \(path, options\) => \{ if \(!mine\(\) \|\| !safeChangeable\(\)\) return false;/.test(safe));
   yes('safes: a closed row and ⏏ too', /<DenyView key=\{r\.path\} handsDeny=\{r\.open \? undefined : 'never'\}>/.test(files) && /onClick: \(\) => closeSafe\(r\.path\), handsDeny: 'never'/.test(files));
 }
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
