@@ -18,8 +18,10 @@ int  castperm_tell(int pid, int pidfd, const char *scope, char *out, size_t n);
 int  castperm_name_ok(const char *who);
 int  castperm_get(const char *who);
 int  castperm_set(const char *who, int state);
-/* Refused by the person: who ("" when nobody could tell) or, by its file, a program a refused app's Debian package
- * brought. 1 and the refused app in out (for the notice), or 0. */
-int  castperm_denied(const char *who, int pid, char *out, size_t n);
+/* Refused by the person. who: the name known ("" none); sure: castperm_tell said it. 1 and the refused app in out (for the
+ * notice), or 0. A no goes further than the name: with sure, every entry that starts the same program (Chrome's package
+ * brings two); without it, whatever name the process has, by the file it runs: the refused app's own program, or one its
+ * Debian package brought. */
+int  castperm_denied(const char *who, int sure, int pid, char *out, size_t n);
 
 #endif

@@ -53,9 +53,10 @@ int castperm_tell(int pid, int pidfd, const char *scope, char *out, size_t n) {
 }
 int castperm_get(const char *who) { return told_app && who && !strcmp(who, told_app) ? perm_state : 0; }
 int castperm_set(const char *who, int state) { (void)who; perm_sets++; perm_state = state; return 0; }
-int castperm_denied(const char *who, int pid, char *out, size_t n) {
-    (void)pid;
-    const char *w = who && who[0] ? (castperm_get(who) == CASTPERM_DENY ? who : NULL) : by_file;
+static int denied_pid;
+int castperm_denied(const char *who, int sure, int pid, char *out, size_t n) {
+    denied_pid = pid;
+    const char *w = castperm_get(who) == CASTPERM_DENY ? who : !sure && pid > 0 ? by_file : NULL;
     snprintf(out, n, "%s", w ? w : "");
     return w != NULL;
 }
@@ -518,6 +519,61 @@ static void test_permission(void) {
     perm_state = CASTPERM_DENY;
     portal_cast_perm("desktop:google-chrome");
     CHECK(!strcmp(last_kind, "portal-casts") && !strcmp(last_json, "[]"));
+
+    /* a share that is on, of the same program started another way: LordOS had no name for it, its process is enough */
+    told_app = NULL;
+    run = shared("pc", s, t);
+    CHECK(run > 0 && strstr(last_json, "\"who\":\"\"") != NULL);
+    told_app = "desktop:google-chrome";                         /* (castperm_get answers for it) */
+    perm_state = CASTPERM_ALLOW;
+    portal_cast_perm("desktop:google-chrome");                  /* a yes ends nothing */
+    CHECK(strstr(last_json, "\"id\"") != NULL);
+    perm_state = CASTPERM_DENY;
+    portal_cast_perm("desktop:google-chrome");                  /* a no to a program whose file it doesn't run */
+    CHECK(denied_pid == (int)getpid() && strstr(last_json, "\"id\"") != NULL);
+    by_file = "desktop:google-chrome";
+    portal_cast_perm("desktop:google-chrome");
+    CHECK(!strcmp(last_kind, "portal-casts") && !strcmp(last_json, "[]"));
+    /* the same when the no is the answer to the question itself */
+    by_file = NULL;
+    told_app = NULL;
+    run = shared("pd", s, t);
+    CHECK(run > 0);
+    told_app = "desktop:google-chrome";
+    perm_state = CASTPERM_ASK;
+    char s2[400];
+    cast_start("pe", NULL, s2);
+    CHECK(strstr(last_json, "\"first\":true") != NULL);
+    by_file = "desktop:google-chrome";
+    portal_cast_allow(json_id(), 0);
+    pump(100);
+    CHECK(perm_state == CASTPERM_DENY && !strcmp(last_kind, "portal-casts") && !strcmp(last_json, "[]"));
+    session_close(s2);
+
+    /* a screenshot is the screen: the same caller, the same no */
+    int shots = emits_shot;
+    char req[400], err[128];
+    for (int k = 0; k < 3; k++) {                               /* told apart; started another way; under another name */
+        told_app = k == 0 ? "desktop:google-chrome" : NULL;
+        by_file = k ? "desktop:google-chrome" : NULL;
+        fake_app = k == 2 ? "desktop:my-own-entry" : NULL;
+        last_kind[0] = 0;
+        ngot = 0;
+        DBuf b;
+        dw_init(&b);
+        dw_str(&b, "");
+        size_t a = dw_arr_begin(&b, 8);
+        opt_s(&b, "handle_token", "sh1");
+        dw_arr_end(&b, a);
+        call("org.freedesktop.portal.Screenshot", "Screenshot", "sa{sv}", &b, req, err);
+        dw_free(&b);
+        pump(200);
+        g = last_response();
+        CHECK(emits_shot == shots && g && g->code == 2 && !strcmp(last_kind, "portal-cast-refused"));
+    }
+    fake_app = NULL;
+    by_file = NULL;
+    told_app = "desktop:google-chrome";
 
     /* the firewall's "no screen capture" reaches it too, though it left its scope */
     perm_state = CASTPERM_ALLOW;

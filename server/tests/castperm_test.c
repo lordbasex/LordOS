@@ -1,0 +1,101 @@
+/* castperm_test.c — sec/castperm.c: who gets a yes, and how far a "Don't Allow" goes. Real processes; the installed entries
+ * and the packages that brought them are the test's. */
+#include "../src/sec/castperm.h"
+#include "../src/sec/launchid.h"
+#include "../src/sec/perms.h"
+
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+static int checks, fails;
+#define CHECK(x) do { checks++; if (!(x)) { fails++; printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #x); } } while (0)
+
+/* "chrome" starts a script (its program is another file, sleep, of the same package); "chrome2" starts the same script;
+ * "tail" and "tail2" are one package with two programs; "home" is no system entry */
+static const struct { const char *id, *prog, *pkg; } apps[] = {
+    { "chrome", "/usr/bin/chrome-start", "chrome-pkg" }, { "chrome2", "/usr/bin/chrome-start", "chrome-pkg" },
+    { "tail", "/usr/bin/tail", "tails" }, { "tail2", "/usr/bin/tail2", "tails" }, { "alone", "/usr/bin/yes", "" } };
+#define NAPPS ((int)(sizeof apps / sizeof apps[0]))
+int apps_system_program(const char *id, char *out, size_t n) {
+    for (int i = 0; i < NAPPS; i++) if (!strcmp(apps[i].id, id)) { snprintf(out, n, "%s", apps[i].prog); return 0; }
+    return -1;
+}
+int apps_system_file(const char *id, char *out, size_t n) {
+    for (int i = 0; i < NAPPS; i++) if (!strcmp(apps[i].id, id)) { snprintf(out, n, "/usr/share/applications/%s.desktop", id); return 0; }
+    return -1;
+}
+int dpkg_owner(const char *info, const char *path, char *out, size_t n) {
+    (void)info;
+    const char *pkg = !strcmp(path, "/usr/bin/sleep") ? "chrome-pkg" : !strcmp(path, "/usr/bin/tail") ? "tails" : "";
+    char f[256];
+    for (int i = 0; i < NAPPS; i++) { snprintf(f, sizeof f, "/usr/share/applications/%s.desktop", apps[i].id); if (!strcmp(f, path)) pkg = apps[i].pkg; }
+    snprintf(out, n, "%s", pkg);
+    return pkg[0] ? 0 : -1;
+}
+
+static int run(const char *prog, const char *a, const char *b) {
+    int pid = fork();
+    if (pid == 0) { execl(prog, prog, a, b, (char *)NULL); _exit(127); }
+    usleep(150000);
+    return pid;
+}
+static char out[128];
+static int denied(const char *who, int sure, int pid) { return castperm_denied(who, sure, pid, out, sizeof out); }
+
+int main(void) {
+    char home[] = "/tmp/castperm-XXXXXX", p[256];
+    if (!mkdtemp(home)) return 1;
+    snprintf(p, sizeof p, "%s/.config", home); mkdir(p, 0700);
+    snprintf(p, sizeof p, "%s/.config/lordos", home); mkdir(p, 0700);
+    perm_init(home);
+
+    /* ---- the names a decision is kept under ---- */
+    CHECK(castperm_name_ok("desktop:google-chrome") && castperm_name_ok("flatpak:org.mozilla.firefox"));
+    static const char *const bad[] = { "", "desktop:", "program:/usr/bin/x", "lpk:x", "google-chrome", "desktop:../x", "desktop:.x", "desktop:a/b", "desktop:a b", "bus::1.7/3", NULL };
+    for (int i = 0; bad[i]; i++) CHECK(!castperm_name_ok(bad[i]) && castperm_set(bad[i], CASTPERM_ALLOW) && castperm_get(bad[i]) == CASTPERM_ASK);
+    CHECK(!castperm_name_ok(NULL) && castperm_get(NULL) == CASTPERM_ASK);
+
+    int sl = run("/usr/bin/sleep", "30", NULL), other = run("/usr/bin/sleep", "30", NULL), tl = run("/usr/bin/tail", "-f", "/dev/null"), ye = run("/usr/bin/bash", "-c", "read x; read y");
+    int fd = (int)syscall(SYS_pidfd_open, sl, 0), fo = (int)syscall(SYS_pidfd_open, other, 0);
+    launchid_add((int)syscall(SYS_pidfd_open, sl, 0), "chrome", "/usr/bin/sleep");
+
+    /* ---- who can be told apart ---- */
+    CHECK(castperm_tell(sl, fd, "", out, sizeof out) == 1 && !strcmp(out, "desktop:chrome"));
+    CHECK(castperm_tell(sl, fd, "desktop:chrome", out, sizeof out) == 1);
+    CHECK(castperm_tell(sl, fd, "desktop:tail", out, sizeof out) == 0 && !out[0]);           /* its scope says another: nobody */
+    CHECK(castperm_tell(other, fo, "", out, sizeof out) == 0 && castperm_tell(other, fo, "desktop:chrome", out, sizeof out) == 0);
+    CHECK(castperm_tell(other, fo, "flatpak:org.x.Y", out, sizeof out) == 1 && !strcmp(out, "flatpak:org.x.Y"));
+
+    /* ---- nothing refused ---- */
+    CHECK(!denied("desktop:chrome", 1, sl) && !denied("", 0, other) && !denied(NULL, 0, 0));
+    CHECK(castperm_set("desktop:chrome", CASTPERM_ALLOW) == 0 && castperm_get("desktop:chrome") == CASTPERM_ALLOW && !denied("", 0, other));
+
+    /* ---- "Don't Allow" ---- */
+    CHECK(castperm_set("desktop:chrome", CASTPERM_DENY) == 0);
+    CHECK(denied("desktop:chrome", 1, sl) && !strcmp(out, "desktop:chrome"));
+    CHECK(denied("", 0, other) && !strcmp(out, "desktop:chrome"));                          /* started another way: by its file */
+    CHECK(denied("desktop:my-own-entry", 0, other) && !strcmp(out, "desktop:chrome"));      /* under another name: by its file too */
+    CHECK(denied("desktop:tail", 0, other));                                                /* another app's scope, not told apart */
+    CHECK(denied("desktop:chrome2", 1, sl) && !strcmp(out, "desktop:chrome"));              /* the package's other entry, the same program */
+    CHECK(!denied("desktop:tail", 1, tl) && !denied("", 0, tl) && !denied("", 0, 0));       /* other programs aren't touched */
+    CHECK(!denied("flatpak:org.x.Y", 1, other));                                            /* a Flatpak app is its scope's */
+    CHECK(!denied("", 0, ye));                                                              /* an interpreter says nothing of the program */
+    CHECK(castperm_set("desktop:chrome", CASTPERM_ASK) == 0 && !denied("", 0, other));
+    /* one package, two programs: told apart, only the refused one; not told apart, the file's package */
+    CHECK(castperm_set("desktop:tail2", CASTPERM_DENY) == 0 && !denied("desktop:tail", 1, tl) && denied("", 0, tl) && denied("desktop:tail2", 1, tl));
+
+    close(fd); close(fo);
+    kill(sl, SIGKILL); kill(other, SIGKILL); kill(tl, SIGKILL); kill(ye, SIGKILL);
+    while (wait(NULL) > 0) {}
+    snprintf(p, sizeof p, "%s/.config/lordos/permisos.json", home); unlink(p);
+    snprintf(p, sizeof p, "%s/.config/lordos", home); rmdir(p);
+    snprintf(p, sizeof p, "%s/.config", home); rmdir(p); rmdir(home);
+    printf("castperm-test: %d/%d\n", checks - fails, checks);
+    return fails != 0;
+}

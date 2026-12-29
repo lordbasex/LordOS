@@ -843,6 +843,21 @@ int apps_system_file(const char *id, char *out, size_t n) {
     return 0;
 }
 
+int apps_system_program(const char *id, char *out, size_t n) {
+    const DesktopApp *a = id && out && n ? find_app(id) : NULL;
+    if (!a || a->user) return -1;
+    Entry *e = malloc(sizeof *e);
+    char *buf = malloc(4096), *argv[MAX_ARGS], prog[PATH_MAX], real[PATH_MAX];
+    int used = 0;
+    int ok = e && buf && !parse_desktop(a->file, cached_lang[0] ? cached_lang : "en", e) && e->is_app &&
+             split_exec(e->exec, e, argv, buf, 4096, NULL, &used) > 0 && !find_program(argv[0], 0, prog, sizeof prog) &&
+             realpath(prog, real) && strlen(real) < n;
+    if (ok) snprintf(out, n, "%s", real);
+    free(e);
+    free(buf);
+    return ok ? 0 : -1;
+}
+
 int apps_actions(const char *id, const char *lang, AppAction *out, int max) {
     const DesktopApp *a = find_app(id);
     if (!a || a->terminal || max <= 0) return 0;        /* a terminal app's actions would need a shell too */

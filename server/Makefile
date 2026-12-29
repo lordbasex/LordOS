@@ -618,6 +618,13 @@ build/busywatch-test: tests/busywatch_test.c src/busywatch.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -Isrc -o $@ tests/busywatch_test.c
 	./$@ || { rm -f $@; exit 1; }
 
+# a Linux program's permission to share the screen, and how far a no goes (sec/castperm.h)
+test: build/castperm-test
+build/castperm-test: tests/castperm_test.c src/sec/castperm.c src/sec/castperm.h src/sec/launchid.c src/sec/launchid.h src/sec/perms.c src/sec/json.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/castperm_test.c src/sec/castperm.c src/sec/launchid.c src/sec/perms.c src/sec/json.c
+	./$@ < /dev/zero || { rm -f $@; exit 1; }
+
 # the process lord-server started for an app, and what may be recorded (sec/launchid.h): real processes and files of root's
 test: build/launchid-test
 build/launchid-test: tests/launchid_test.c src/sec/launchid.c src/sec/launchid.h
