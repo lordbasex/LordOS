@@ -33,12 +33,14 @@ static int sh(const char *fmt, ...) {
     return system(c);
 }
 /* what the engine asks: how many times, and where it is told to stop */
-static long asked, stop_at, steps, steps_after, unlinks_before_copy;
+static long asked, stop_at, copying, steps, steps_after, unlinks_before_copy;
 static int stop_phase = -1, now_phase, told;
 static int check_cb(BkRun *r) {
     now_phase = r->phase;
     asked++;
-    if ((stop_at && asked >= stop_at) || (stop_phase >= 0 && r->phase == stop_phase && (r->phase != BKP_COPY || r->files > 40))) told = 1;
+    if (r->phase == BKP_COPY) copying++;
+    /* below 0: so many times after it began to copy */
+    if ((stop_at > 0 && asked >= stop_at) || (stop_at < 0 && copying >= -stop_at) || (stop_phase >= 0 && r->phase == stop_phase && (r->phase != BKP_COPY || r->files > 40))) told = 1;
     return told;
 }
 void (*bk_gate_step)(const char *what);
@@ -52,7 +54,7 @@ static const char *EXCL[2];
 static int run(BkRun *r, time_t t) {
     *r = (BkRun){ .home = H, .machine = M, .checkpoint = check_cb, .min_free = 1, .nexcl = 0 };
     for (int i = 0; i < 2; i++) if (EXCL[i]) r->excl[r->nexcl++] = EXCL[i];
-    asked = steps = steps_after = unlinks_before_copy = 0;
+    asked = copying = steps = steps_after = unlinks_before_copy = 0;
     told = 0;
     return bk_snapshot(r, t);
 }
@@ -101,19 +103,21 @@ static void change(int many) {
 static void random_homes(int rounds) {
     BkRun *r = malloc(sizeof *r);
     time_t t = 1790000000;
+    long last = 0, midway = 0;
     for (int i = 0; i < rounds; i++) {
         change(60);
         EXCL[0] = rnd(3) ? NULL : N[rnd(8)];
         EXCL[1] = rnd(4) ? NULL : "Docs/a";
         int stops = (int)rnd(6), rc = 1;
         for (int k = 0; k <= stops; k++) {
-            stop_at = k < stops ? 1 + (long)rnd(400) : 0;
+            stop_at = k == stops ? 0 : rnd(4) ? -1 - (long)rnd((unsigned)(last > 1 ? last : 100)) : 1 + (long)rnd(300);
             rc = run(r, t += 60);
             CHECK(rc >= 0, "round %d: %s", i, r->error);
+            if (rc == 1 && r->copied) midway++;
             CHECK(steps_after <= 12, "round %d: %ld calls after it was told to stop, in phase %d", i, steps_after, now_phase);
             CHECK(left(".inprogress-") + left(".resume-") <= (rc == 1), "round %d: only one folder to go on from", i);
             CHECK(unlinks_before_copy == 0, "round %d: %ld deleted before the copy", i, unlinks_before_copy);
-            if (rc == 0) break;
+            if (rc == 0) { last = copying; break; }
             change((int)rnd(120));             /* also of what is copied already */
             if (!rnd(4)) EXCL[0] = N[rnd(8)];
         }
@@ -125,6 +129,8 @@ static void random_homes(int rounds) {
         CHECK(!left(".deleting-") || now_phase == BKP_CLEAN, "round %d: nothing is left", i);
         if (fails) break;
     }
+    printf("  %d homes, %ld stops with something copied\n", rounds, midway);
+    CHECK(fails || midway > rounds / 2, "stopped while it copied");
     stop_at = 0;
     EXCL[0] = EXCL[1] = NULL;
     free(r);
