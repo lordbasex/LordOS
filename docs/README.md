@@ -17,6 +17,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [ROADMAP.md](ROADMAP.md) | Milestones, what is done and what comes next |
 | [DESKTOP-PARITY.md](DESKTOP-PARITY.md) | What KDE Plasma and GNOME have that LordOS still lacks, in phases by priority, with what needs approval |
 | [DESIGN.md](DESIGN.md) | Design guide for LordOS apps |
+| [SETTINGS-MENUS.md](SETTINGS-MENUS.md) | One menu, with icons and groups, for the pages inside Settings (Privacy, AI, Cloud, Network, Sharing): the rows, how to add one, AI agents, the tests. In development, for 0.8.10.6 |
 | [LORDOS-BRAND.md](LORDOS-BRAND.md) | Logo, colours, typography and the Alma mascot |
 
 ## Install and build

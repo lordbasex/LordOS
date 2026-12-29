@@ -103,7 +103,9 @@ function PasswordForm({ user, busy, onCancel, onSave }) {
   );
 }
 
-export function FolderSharingSection({ isAdmin, ips, user, hostname }) {
+// view: the row of Sharing's menu it is under: 'folders' (the switch, the folders, the devices) or 'passwords'. While there
+// is no password to set yet, 'passwords' shows the switch too.
+export function FolderSharingSection({ view = 'folders', isAdmin, ips, user, hostname }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const [live, setLive] = useState(() => fileshare.live());      // read without root: installed, on, who is connected
@@ -180,10 +182,11 @@ export function FolderSharingSection({ isAdmin, ips, user, hostname }) {
   const hint = busy === 'install' ? tr('settings.sharing.fs.installing') : busy ? tr('settings.sharing.working')
     : tr(live.installed ? 'settings.sharing.fs.hint' : 'settings.sharing.fs.hintInstall');
   const shows = isAdmin && (live.on || st.shares.length > 0 || turning);
+  const main = view === 'folders' || !shows || !live.installed;
   const accessText = (s) => [tr(s.access === 'rw' ? 'settings.sharing.fs.readWrite' : 'settings.sharing.fs.readOnly'), ...Object.keys(s.people)].join(' · ');
   return (
     <>
-      <Section title={tr('settings.sharing.fs.title')} footer={tr('settings.sharing.fs.footer')}>
+      {main ? <Section title={tr('settings.sharing.fs.title')} footer={tr('settings.sharing.fs.footer')}>
         <SettingRow label={tr('settings.sharing.fs.toggle')} hint={hint}>
           <Toggle small pending on={on} onChange={turn} />
         </SettingRow>
@@ -197,7 +200,7 @@ export function FolderSharingSection({ isAdmin, ips, user, hostname }) {
         ) : null}
         {draft ? <FolderForm key={draft.path} draft={draft} people={others} busy={!!busy} onCancel={cancel} onSave={saveFolder} /> : null}
         {pwFor ? <PasswordForm key={pwFor} user={pwFor} busy={!!busy} onCancel={cancel} onSave={savePassword} /> : null}
-      </Section>
+      </Section> : null}
       {paused ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.m }}>
           <Note tone="warn" style={{ flex: 1 }}>{`${paused.name ? tr('settings.sharing.fs.pausedOn', { name: paused.name }) : tr('settings.sharing.fs.paused')} ${tr('settings.sharing.fs.pausesElsewhere')}`}</Note>
@@ -206,7 +209,7 @@ export function FolderSharingSection({ isAdmin, ips, user, hostname }) {
       ) : null}
       {live.on && !live.listening && !paused && !busy && (!live.net || live.net.here) && <Note tone="warn">{tr('settings.sharing.fs.notRunning')}</Note>}
       <Message msg={msg} />
-      {shows ? (
+      {shows && view === 'folders' ? (
         <Section title={tr('settings.sharing.fs.folders')}>
           {!st.shares.length ? <SettingRow label={tr('settings.sharing.listEmpty')} labelStyle={{ color: t.textDim }} /> : null}
           {st.shares.map((s) => (
@@ -222,8 +225,9 @@ export function FolderSharingSection({ isAdmin, ips, user, hostname }) {
           </SettingRow>
         </Section>
       ) : null}
-      {shows && live.installed ? (
+      {shows && live.installed && view === 'passwords' ? (
         <Section title={tr('settings.sharing.fs.passwords')} footer={tr('settings.sharing.fs.passwordsFooter')}>
+          {!main && pwFor ? <PasswordForm key={pwFor} user={pwFor} busy={!!busy} onCancel={cancel} onSave={savePassword} /> : null}
           {named.map((u) => (
             <SettingRow key={u.name} label={u.full || u.name} hint={tr(st.passwords.includes(u.name) ? 'settings.sharing.fs.passwordSet' : 'settings.sharing.fs.passwordUnset')}>
               {st.passwords.includes(u.name) ? <Button small label={tr('settings.sharing.remove')} disabled={!!busy} onClick={() => act(() => admin.run('fileshare-password', `remove\n${u.name}`))} /> : null}
@@ -232,9 +236,9 @@ export function FolderSharingSection({ isAdmin, ips, user, hostname }) {
           ))}
         </Section>
       ) : null}
-      {shows && live.installed ? (
+      {shows && live.installed && view === 'folders' ? (
         <Section>
-          <SettingRow label={tr('settings.sharing.fs.devices')} hint={tr(st.devices === 'older' ? 'settings.sharing.fs.olderHint' : 'settings.sharing.fs.recentHint')}>
+          <SettingRow wrap label={tr('settings.sharing.fs.devices')} hint={tr(st.devices === 'older' ? 'settings.sharing.fs.olderHint' : 'settings.sharing.fs.recentHint')}>
             <Segmented small value={st.devices} onChange={(v) => !busy && v !== st.devices && act(() => admin.run('fileshare-devices', v))}
               options={[['recent', tr('settings.sharing.fs.recent')], ['older', tr('settings.sharing.fs.older')]]} />
           </SettingRow>

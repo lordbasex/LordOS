@@ -766,7 +766,7 @@ eq('labels', M.statusGlyph({ st: 'kept' }).key, 'cloud.status.kept');
     eq(`${f}: no one-sided physical edge`, bad.map(([, n]) => n), []);
   }
   const settings = fs.readFileSync(path.join(root, 'apps/settings/Cloud.jsx'), 'utf8');
-  eq('chevron and back turn in RTL', [/direction\(\) === 'rtl' \? '‹' : '›'/.test(settings), /direction\(\) === 'rtl' \? '›' : '‹'/.test(settings)], [true, true]);
+  eq('chevron and back turn in RTL', [/direction\(\) === 'rtl' \? '‹' : '›'/.test(settings), /direction\(\) === 'rtl' \? '‹' : '›'/.test(fs.readFileSync(path.join(root, 'sdk/settingsmenu.jsx'), 'utf8'))], [true, true]);
 }
 
 // ---- browsing (7.3, issue #71): the same statuses don't draw Files again; a cloud folder isn't listed on the volumes tick ----

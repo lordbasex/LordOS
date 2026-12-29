@@ -217,7 +217,10 @@ export function useIndicators() {
 
 
 // ---- Privacy page slots (e.g. the Monitor adds its own) ----
-export const privacySections = createStore([]);   // [{ id, order, Component }]
+// row: the row of Settings → Privacy's menu that draws it (apps/settings/menumodel.js MENUS.privacy: 'network', 'activity'…),
+// after what is there already. Without one, the section gets a row of its own: label (a text key) and icon (a name of
+// assets/symbols) say what it is called, and group (a group's id there) where it goes; at the end of the last one otherwise.
+export const privacySections = createStore([]);   // [{ id, order, Component, row?, group?, icon?, label? }]
 export function registerPrivacySection(section) {
   if (!section || !section.id || typeof section.Component !== 'function') return;
   privacySections.set((list) => [...list.filter((s) => s.id !== section.id), section].sort((a, b) => (a.order || 50) - (b.order || 50)));

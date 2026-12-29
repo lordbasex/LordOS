@@ -38,6 +38,8 @@
 # Trash's right-click menus, Settings → Sidebar; run it with every official theme, dark and light, and in ar).
 # backup_multirestore_scene (QA ws188: Backups restores a folder and two files picked together in a subfolder, with the
 # real backup thread; a one-letter folder name is listed; run it with SUDO_USER=scene, as Backups need a session user).
+# mac_wifi_scene (Broadcom's Wi-Fi driver on a made-up Mac: the question, the Store's card, installing, removing, a failure;
+# every official theme and ar).
 # launcher_terminal_scene (0.8.10: Flow's launcher without terminal programs, then with Settings → Desktop & Dock →
 # App launcher's switch on; the System chip and a search for "term" both ways, and the switch; SCENE_SIZE=1920x1080).
 # menus_scene (0.8.10: the Terminal's six menus and the Text Editor's, one at a time, with 70 profiles in 16 tags and a
@@ -54,6 +56,10 @@
 # source_shots_scene (the microphone and the camera in the settings of Voice Recorder, Camera, Screenshots, LordOS Studio and
 # Personal Voice, whole and narrow, with one unplugged, denied and none, over a made-up sound server and camera; nothing real is
 # opened; SCENE_SIZE=1280x1040, SOURCE_STILLS=a folder with pictures for the camera, optional; es and ar too).
+# settings_menus_scene (docs/SETTINGS-MENUS.md: Settings' menus: every row of AI, Privacy, Cloud, Network and Sharing by a
+# click in a wide, a small and a narrow window, with every text in its room; the links to each row, the keyboard, what an AI
+# agent reaches and reads, over a made-up network, cloud and sharing; SCENE_SIZE=1400x1000, SCENE_ONLY=the parts; es, de, el,
+# fil and ar too; the part "empty" goes last).
 # settings_hands_scene (2026-12-04: Settings → AI → Hands, its column and every page over a made-up status: each control,
 # the links, the page remembered, a search, the chips, and that an agent reads none of it; SCENE_SIZE=1440x900, every
 # style, dark and light, ar too).

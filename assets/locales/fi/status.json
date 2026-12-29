@@ -222,5 +222,9 @@
   "users.shareLeftovers": "Jotain aiemman tilin {name} kansioiden jakamisesta ei voitu poistaa, joten kansioiden jakaminen on pois päältä",
   "fileshare.onWifi": "Kansioiden jakaminen on päällä: {name}",
   "fileshare.onWired": "Kansioiden jakaminen on päällä: langallinen verkko",
-  "fileshare.onBoth": "Kansioiden jakaminen on päällä: {name}, langallinen verkko"
+  "fileshare.onBoth": "Kansioiden jakaminen on päällä: {name}, langallinen verkko",
+  "macwifi.planFailed": "Ajuria ei voi asentaa näiden pakettien kanssa: {reason}",
+  "macwifi.ready": "Wi-Fi-ajuri on asennettu ja käytössä",
+  "macwifi.restart": "Wi-Fi-ajuri on asennettu; se otetaan käyttöön uudelleenkäynnistyksen jälkeen",
+  "install.macWifiWarning": "Broadcomin Wi-Fi-ajuria ei voitu lisätä uuteen järjestelmään; voit asentaa sen Kaupasta"
 }

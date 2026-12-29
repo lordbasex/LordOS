@@ -82,12 +82,14 @@ static WpDisk v_wp;                         /* the disk's warnings as install-ru
 #include "../localename.h"
 #include "../pkg/grubmeta.h"
 #include "../pkg/efifallback.h"
+#include "../hw/macwifi.h"
 
 #include <crypt.h>
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <glob.h>
 #include <libgen.h>
 #include <limits.h>
 #include <pwd.h>
@@ -101,12 +103,16 @@ static WpDisk v_wp;                         /* the disk's warnings as install-ru
 #include <signal.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+#include <sys/utsname.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 #define LIVE_MEDIUM "/run/live/medium"
 #define SQUASHFS    LIVE_MEDIUM "/live/filesystem.squashfs"
+#ifndef MACWIFI_CARRY_TEST                   /* tests/macwifi_carry_test.c: a made-up live system and disk; no rule of the build sets it for lord-sessiond */
 #define TARGET      "/run/lordos-install/target"
+#define MW_LIVE     ""                       /* the live system's root, for mac_wifi_carry */
+#endif
 #define MIN_DISK    FSP_MIN_BYTES              /* 8 GiB */
 /* The OVA's first boot: pending, then done (lordos-live-prep removes the setup account and this file) */
 #define FIRST_ACCOUNT       "/etc/lordos/first-account"
@@ -465,6 +471,7 @@ typedef struct { char mode[16], disk[32], user[33], fullname[128], password[257]
                  /* every mode: the firmware the wizard saw ("uefi"/"bios"), a dry run, the warnings the person
                   * acknowledged ("W1,W3", from the JSON array), and the names typed for erased partitions */
                  char boot[8], acks[32]; int dry_run, nacks;
+                 int mac_wifi_asked;    /* "Not now" to Broadcom's driver in the live session: only a note in the new settings */
                  int erase_apple_efi;     /* -1 absent; 1: "I know what erasing the EFI partition of this T1 Mac turns off" */
                  struct { char part[40], typed[40]; } typed[PLAN_TYPED_MAX]; int ntyped; } Plan;
 
@@ -641,6 +648,7 @@ static int parse_plan(const char *s, Plan *pl) {
             if (!strcmp(key, "homeFormat")) pl->home_format = p[0] == 't';
             if (!strcmp(key, "espFormat")) pl->esp_format = p[0] == 't';
             if (!strcmp(key, "dryRun")) pl->dry_run = p[0] == 't';
+            if (!strcmp(key, "macWifiAsked")) pl->mac_wifi_asked = p[0] == 't';
             p += 4;
         } else if (!strncmp(p, "false", 5)) { if (!strcmp(key, "autologin")) pl->has_extra = 1; p += 5; }
         else return -1;
@@ -985,6 +993,12 @@ static void free_abort(void) {
 
 #define FAIL(...) do { free_abort(); admin_err(__VA_ARGS__, NULL); umount_target(); explicit_bzero(&pl, sizeof pl); return; } while (0)
 
+/* The person's settings before the first start: what the wizard already asked */
+static void first_settings(const char *path, const Plan *pl) {
+    writef(path, 0600, "{\n  \"language\": \"%s\",\n  \"keyboards\": [{ \"layout\": \"%s\", \"variant\": \"%s\" }],\n  \"keyboardIndex\": 0%s\n}\n", pl->lang, pl->kblayout, pl->kbvariant,
+           pl->mac_wifi_asked ? ",\n  \"macWifi\": { \"asked\": true }" : "");
+}
+
 /* The steps both ways of making the person's account share, under TARGET: the new system in
  * install-run, the running one (a bind mount) in install-account. Returns an error code or NULL. */
 static const char *setup_person(Plan *pl, int *step, int steps) {
@@ -1074,7 +1088,7 @@ static const char *setup_person(Plan *pl, int *step, int steps) {
       if (may && lchown(p, uid, gid)) admin_log("install.chownWarning", NULL);
       snprintf(p, sizeof p, TARGET "/home/%s/.config/lordos/settings.json", pl->user);
       if (may && (!had_home || access(p, F_OK))) {
-          writef(p, 0600, "{\n  \"language\": \"%s\",\n  \"keyboards\": [{ \"layout\": \"%s\", \"variant\": \"%s\" }],\n  \"keyboardIndex\": 0\n}\n", pl->lang, pl->kblayout, pl->kbvariant);
+          first_settings(p, pl);
           if (lchown(p, uid, gid)) admin_log("install.chownWarning", NULL);
       }
       snprintf(p, sizeof p, TARGET "/home/%s/.config/locale.conf", pl->user);
@@ -1285,6 +1299,85 @@ static void drop_grub_debs(void) {
     rmdir(TARGET "/usr/lib/lordos/installer");
 }
 
+/* ---- Broadcom's Wi-Fi driver on a Mac (hw/macwifi.h, docs/PACKAGES.md "Broadcom Wi-Fi on Macs") ---- */
+
+/* The names in the store's Packages file, one per line in names; the count */
+static int mac_wifi_names(char names[][64], int max) {
+    FILE *f = fopen(TARGET MACWIFI_STORE "/Packages", "re");
+    char line[2048];
+    int n = 0;
+    while (f && fgets(line, sizeof line, f)) {
+        if (strncmp(line, "Package: ", 9) || n == max) continue;
+        line[strcspn(line, "\n")] = 0;
+        const char *v = line + 9;
+        if (!*v || strlen(v) > 63 || strspn(v, "abcdefghijklmnopqrstuvwxyz0123456789+-.") != strlen(v)) continue;
+        snprintf(names[n++], 64, "%s", v);
+    }
+    if (f) fclose(f);
+    return n;
+}
+
+static int target_has(const char *pkg) {
+    char p[PATH_MAX];
+    snprintf(p, sizeof p, TARGET "/var/lib/dpkg/info/%s.list", pkg);
+    if (!access(p, F_OK)) return 1;
+    snprintf(p, sizeof p, TARGET "/var/lib/dpkg/info/%s:amd64.list", pkg);
+    return !access(p, F_OK);
+}
+
+/* Before the initramfs is made. The packages the ISO keeps for the Macs that need the driver stay on such a Mac (the Store
+ * offers it later, without Internet) and go from any other computer. The person said yes in the live session when the
+ * driver is installed there: then it is installed in the new system from those same files, whose hashes are in the image.
+ * The new system copies the live medium, not the live session, so nothing carries over by itself. A failure is logged,
+ * what was put in is purged, and the installation goes on: the Store still offers it. */
+static void mac_wifi_carry(void) {
+    MacWifi m;
+    if (!macwifi_match(MW_LIVE, MW_LIVE MACWIFI_LIST, &m)) {
+        DIR *d = opendir(TARGET MACWIFI_STORE);
+        struct dirent *e;
+        while (d && (e = readdir(d))) {
+            char p[PATH_MAX];
+            if (e->d_name[0] != '.' && snprintf(p, sizeof p, TARGET MACWIFI_STORE "/%s", e->d_name) < (int)sizeof p) unlink(p);
+        }
+        if (d) closedir(d);
+        rmdir(TARGET MACWIFI_STORE);
+        unlink(TARGET MACWIFI_DIR "/LICENSE.broadcom-sta");
+        return;
+    }
+    if (access(MW_LIVE "/var/lib/dkms/broadcom-sta", F_OK) || access(TARGET MACWIFI_STORE "/Packages", F_OK)) return;
+    static char names[96][64], fresh[96][64];
+    int n = mac_wifi_names(names, 96), nf = 0;
+    for (int i = 0; i < n; i++) if (!target_has(names[i])) memcpy(fresh[nf++], names[i], 64);
+    const char *const a[] = { "/usr/bin/env", "DEBIAN_FRONTEND=noninteractive", "/usr/bin/dpkg", "--force-confdef", "--force-confold",
+                              "--install", "--recursive", MACWIFI_STORE, NULL };
+    struct utsname u;
+    char ko[PATH_MAX] = "";
+    glob_t g;
+    int bad = in_target(a), built = 0;
+    if (!bad && !uname(&u) && snprintf(ko, sizeof ko, TARGET "/lib/modules/%.100s/updates/dkms/wl.ko*", u.release) > 0 && !glob(ko, GLOB_NOSORT, NULL, &g)) {
+        built = g.gl_pathc > 0;
+        globfree(&g);
+    }
+    if (bad || !built) {
+        for (int i = 0; i < nf; i += 16) {              /* in_target takes few arguments: in pieces */
+            const char *b[20] = { "/usr/bin/dpkg", "--force-depends", "--purge" };
+            int k = 3;
+            for (int j = i; j < nf && j < i + 16; j++) if (target_has(fresh[j])) b[k++] = fresh[j];
+            b[k] = NULL;
+            if (k > 3) in_target(b);
+        }
+        admin_log("install.macWifiWarning", NULL);
+        return;
+    }
+    /* what came only as a dependency, so that taking the driver away takes it too (pkg.c auto_update's list) */
+    mkdir(TARGET "/var/lib/lordos", 0755);
+    mkdir(TARGET "/var/lib/lordos/pkg", 0755);
+    FILE *f = fopen(TARGET "/var/lib/lordos/pkg/auto", "ae");
+    for (int i = 0; f && i < nf; i++)
+        if (strcmp(fresh[i], MACWIFI_PKG) && strcmp(fresh[i], "linux-headers-amd64")) fprintf(f, "%s\n", fresh[i]);
+    if (f) fclose(f);
+}
+
 /* fstab options and pass of / for its file system */
 static void root_opts(const char *fs, const char **opts, int *pass) {
     if (!strcmp(fs, "ext4")) { *opts = "errors=remount-ro"; *pass = 1; }
@@ -1491,6 +1584,7 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
            gop_only ? "GRUB_VIDEO_BACKEND=efi_gop\n" : "",
            theme ? "GRUB_TERMINAL_OUTPUT=gfxterm\nGRUB_THEME=/usr/share/grub/themes/lordos/theme.txt\n" : "");
     progress("configure", ++step, steps);
+    mac_wifi_carry();
     { const char *const a[] = { "/usr/sbin/update-initramfs", "-u", "-k", "all", NULL }; if (in_target(a)) FAIL("install.initramfsFailed"); }
     progress("configure", ++step, steps);
     progress("configure", steps, steps);

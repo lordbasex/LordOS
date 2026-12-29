@@ -98,9 +98,9 @@ there: the scope and the socket are the boundary.
 - **Configuration**: rclone's is in memory only (`--config ""`). `~/.config/lordos/cloud/rclone.conf` (0600) is LordOS's own
   record of each account's type and non-secret options, with **no secrets in it**: tokens and passwords are in the keyring
   (section 6) and given to rclone per account through `config/create` at each start, kept in its memory.
-- **Restart**: Settings → Cloud → Service → **Restart** (and automatically after a crash, at most 5 times a minute, as Machines'
+- **Restart**: Settings → Cloud → Service and rclone → **Restart** (and automatically after a crash, at most 5 times a minute, as Machines'
   passt). A restart remounts every account; open files show "Reconnecting…" in Files for the few seconds it takes.
-- **Resources**: `--use-mmap`, `--buffer-size 16M`, transfers 4, checkers 8 by default; Settings → Cloud → **Bandwidth** limits
+- **Resources**: `--use-mmap`, `--buffer-size 16M`, transfers 4, checkers 8 by default; Settings → Cloud → **Speed and pauses** limits
   upload and download (`core/bwlimit`). The unit has `MemoryHigh=` and `CPUWeight=` low, `Nice=10`, `IOSchedulingClass=idle`, so
   syncing never slows the desktop ("must not slow the OS").
 

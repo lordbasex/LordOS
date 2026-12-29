@@ -147,6 +147,7 @@
   },
   "phase.configure": "konfigūruojama",
   "phase.download": "atsisiunčiama",
+  "phase.driver": "ruošiama tvarkyklė, tai gali užtrukti kelias minutes",
   "phase.index": "kuriamas indeksas",
   "phase.lists": "atsisiunčiami sąrašai",
   "phase.remove": "šalinama",

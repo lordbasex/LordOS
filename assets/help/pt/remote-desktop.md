@@ -8,7 +8,7 @@ keywords: remoto, acesso remoto, navegador, compartilhar tela, lan
 
 De outro computador da sua rede você pode usar o LordOS com um navegador, sem instalar nada.
 
-1. Ligue em [Ajustes → Compartilhar](settings:sharing) → “Permitir o acesso pela rede”. Vem
+1. Ligue em [Ajustes → Compartilhar](settings:sharing/access) → “Permitir o acesso pela rede”. Vem
    **desligado**.
 2. No outro computador abra o endereço que os Ajustes mostram (`https://<IP>:5673`).
 3. O navegador avisa que o certificado é próprio: compare a **impressão digital** com a que os

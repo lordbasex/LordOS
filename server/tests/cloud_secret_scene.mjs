@@ -105,7 +105,7 @@ const pressIn = async (label, k = 0, up = 2) => {
 };
 
 // ======== a server's credentials: the provider's secret field ========
-cloudView.set({ page: null, sheet: { kind: 'cred', provider: PROVIDER, name: 'Nube 2', vals: { url: 'https://dav.example/', user: 'ana' } } });
+cloudView.set({ sheet: { kind: 'cred', provider: PROVIDER, name: 'Nube 2', vals: { url: 'https://dav.example/', user: 'ana' } } });
 await settle();
 check('the form shows', shown(C('connect')) && shown('Password'), all());
 // Connect with nothing typed: the required secret is missing
@@ -141,9 +141,9 @@ await settle();
 }
 
 // ======== a new encrypted folder: the passphrase and its repeat ========
-cloudView.set({ page: null, sheet: null });
+cloudView.set({ sheet: null });
 await settle();
-cloudView.set({ page: null, sheet: { kind: 'encrypt', id: 'a1' } });
+cloudView.set({ sheet: { kind: 'encrypt', id: 'a1' } });
 await settle();
 await clickText(C('crypt.keyOwn'), () => shown(C('crypt.passAgain')), -1);
 await settle();

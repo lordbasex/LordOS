@@ -222,5 +222,9 @@
   "users.shareLeftovers": "Önceki bir {name} hesabının klasör paylaşımından kalan bir şey kaldırılamadı, bu yüzden klasör paylaşımı kapalı",
   "fileshare.onWifi": "Klasör paylaşımı açık: {name}",
   "fileshare.onWired": "Klasör paylaşımı açık: kablolu ağ",
-  "fileshare.onBoth": "Klasör paylaşımı açık: {name}, kablolu ağ"
+  "fileshare.onBoth": "Klasör paylaşımı açık: {name}, kablolu ağ",
+  "macwifi.planFailed": "Sürücü şu paketlerle yüklenemiyor: {reason}",
+  "macwifi.ready": "Wi-Fi sürücüsü yüklü ve kullanımda",
+  "macwifi.restart": "Wi-Fi sürücüsü yüklendi; yeniden başlattıktan sonra kullanılacak",
+  "install.macWifiWarning": "Broadcom'un Wi-Fi sürücüsü yeni sisteme konamadı; Mağaza'dan yükleyebilirsiniz"
 }

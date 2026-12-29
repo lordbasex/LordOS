@@ -45,6 +45,8 @@ const verified = (p) => (typeof p?.who === 'string' && p.who ? names.app(p) : ''
 // The chooser names only `who` (verified); the indicator (castAppName) also what lord-server told from the kernel without a
 // verified scope (`seen`: Chrome's browser process leaves its scope) or, failing that, the program's executable (`exe`)
 export const unknownAppName = (exe) => (exe ? t('shell.cast.unknownExe', { exe }) : t('shell.cast.unknownApp'));
+// the icon of an app lord-server told apart, or null
+export const castAppIcon = (who) => names.icon(who);
 export const castAppName = (p) => castWhoName(p, { app: (who) => names.app({ who }), unknown: unknownAppName });
 
 // hw events from portal.c (sdk/hardware.jsx passes them on)

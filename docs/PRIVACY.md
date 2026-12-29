@@ -517,10 +517,14 @@ own windows (`share_key_protected`), as for any protected window. See "Protected
 
 ### Settings → Privacy
 
-A page in the TangoOS-style groups, "Privacy & Security": it lists each permission
-with its apps and an Allow / Ask / Deny control (`apps/settings/Privacy.jsx`). The **Monitor** adds
-its own section (see connections per app, locate them on the map) through
-`registerPrivacySection({ id, order, Component })` from `@lordos/sdk`, without touching the page.
+A menu with a row per thing an app can reach (docs/SETTINGS-MENUS.md): Screen, Camera, Microphone, Files and folders,
+Clipboard, Remote control, Keyboard shortcuts, Open other apps, USB devices, Bluetooth, Virtual reality (once a program
+asked), Network, Network rules, Blocklists, Network activity, Notifications, Icon by the clock, When you're away and
+History. A row says how many apps it lists, and has an orange dot while the camera or the microphone is in use; its page
+lists those apps with an Allow / Ask / Deny control (`apps/settings/Privacy.jsx`). Another app or notice opens a row with
+`wm.open('settings', { args: { section: 'privacy', page: 'camera' } })`. The **Monitor** puts its sections in Network,
+Network rules, Blocklists and Network activity through `registerPrivacySection({ id, row, Component })` from
+`@lordos/sdk`, without touching the page; without `row`, a section gets a row of its own (`group`, `icon`, `label`).
 
 ![Settings → Privacy](privacy-settings.png)
 

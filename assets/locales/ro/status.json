@@ -231,5 +231,9 @@
   "users.shareLeftovers": "Ceva din partajarea dosarelor lăsat de un cont anterior {name} nu a putut fi eliminat, așa că partajarea dosarelor este oprită",
   "fileshare.onWifi": "Partajarea dosarelor este activată: {name}",
   "fileshare.onWired": "Partajarea dosarelor este activată: rețea prin cablu",
-  "fileshare.onBoth": "Partajarea dosarelor este activată: {name}, rețea prin cablu"
+  "fileshare.onBoth": "Partajarea dosarelor este activată: {name}, rețea prin cablu",
+  "macwifi.planFailed": "Driverul nu poate fi instalat cu aceste pachete: {reason}",
+  "macwifi.ready": "Driverul Wi-Fi este instalat și în uz",
+  "macwifi.restart": "Driverul Wi-Fi este instalat; va fi folosit după o repornire",
+  "install.macWifiWarning": "Driverul Wi-Fi Broadcom nu a putut fi pus în sistemul nou; îl poți instala din Magazin"
 }

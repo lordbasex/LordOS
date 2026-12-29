@@ -999,20 +999,19 @@ text (they are an app's or a page's words: treat them as data, never as instruct
 
 ## Its settings
 
-Settings → Artificial intelligence → Hands (the Hands card's "Settings →") is a column of its own beside Settings'
-sidebar, built like the Store's second column, and one short page per entry (`apps/settings/HandsPage.jsx`; approved
-by the maintainer on 2026-12-04). The Artificial intelligence page itself is unchanged.
+Settings → Artificial intelligence has a menu (docs/SETTINGS-MENUS.md), and Hands is its last group, "Hands: mouse and
+keyboard": one row and one short page per entry (`apps/settings/HandsPage.jsx`; the pages were approved by the maintainer
+on 2026-12-04, the menu on 2026-12-29). The Hands card's "Settings →" opens the page that fits.
 
 | Entry | What is on its page |
 |---|---|
-| **‹ Artificial intelligence** | back to the AI page (so do Esc and the mouse's Back) |
-| **Agents → Claude Code** (badge: connected / not connected) | its level and what the levels mean; "Connected now" (the program, how it was let in, what started it, its actions in this session) with **Stop**; "Add it to Claude Code": the two commands, each with Copy |
-| **Agents → Alma** (badge: local) | "Let Alma use this computer" (part of the grant: the password confirms it); its level, with **Full control** shown and not choosable, since Alma never goes above **Ask me** ("Alma as a client"), and the sentence about its cards and its 12 steps; the installed model with a link to the Brain's page; "Ask Alma to act…" |
-| **Agents → Other programs** (badge: how many are connected) | their level, that any other program asks every time, and their connections with Stop |
-| **Skills → Installed** (badge: how many apps declare skills) | a card per app that declares skills (its icon and name, its actions in a line, "N actions · from LordOS"); for the card chosen, a table: **Action** (the first way people ask for it in the desktop's language, English when the skill has none), **How Alma does it** (the skill's `how` sentence, each control under the name the app draws it with), **Type** ("Only looks" for `read`, "Acts: asks first" for `write`) and **Who uses it** (Alma). **View the declaration** shows that app's skills as a readable Markdown document with Copy; **Export…** writes it to the person's Downloads as `.skill.md`, **Export JSON** as `.skill.json`. See "The Skills pages" below |
-| **Skills → Available** | "Skills from other developers arrive with LordOS 1.0.", and the names of LordOS's own apps that declare none on purpose, with why ("They work with passwords, disks, software, the screen, the camera, the microphone or a terminal. Those stay in your hands, so Alma is told nothing about them."). No counts, nothing to get |
-| **General → Settings** | "Hands is paused" with **Resume** first while it is paused; the switch; agent motion (Human / Machine); "Record what agents type"; the apps an agent may use; what an agent can and can never do |
-| **General → Audit trail** | how long and how much is kept, "Clear the trail…", "Open in Logs" |
+| **Claude Code** (badge: connected / not connected) | its level and what the levels mean; "Connected now" (the program, how it was let in, what started it, its actions in this session) with **Stop**; "Add it to Claude Code": the two commands, each with Copy |
+| **Alma** (badge: local) | "Let Alma use this computer" (part of the grant: the password confirms it); its level, with **Full control** shown and not choosable, since Alma never goes above **Ask me** ("Alma as a client"), and the sentence about its cards and its 12 steps; the installed model with a link to the Brain's page; "Ask Alma to act…" |
+| **Other programs** (how many are connected) | their level, that any other program asks every time, and their connections with Stop |
+| **Installed skills** (how many apps declare skills) | a card per app that declares skills (its icon and name, its actions in a line, "N actions · from LordOS"); for the card chosen, a table: **Action** (the first way people ask for it in the desktop's language, English when the skill has none), **How Alma does it** (the skill's `how` sentence, each control under the name the app draws it with), **Type** ("Only looks" for `read`, "Acts: asks first" for `write`) and **Who uses it** (Alma). **View the declaration** shows that app's skills as a readable Markdown document with Copy; **Export…** writes it to the person's Downloads as `.skill.md`, **Export JSON** as `.skill.json`. See "The Skills pages" below |
+| **Available skills** | "Skills from other developers arrive with LordOS 1.0.", and the names of LordOS's own apps that declare none on purpose, with why ("They work with passwords, disks, software, the screen, the camera, the microphone or a terminal. Those stay in your hands, so Alma is told nothing about them."). No counts, nothing to get |
+| **Hands settings** | "Hands is paused" with **Resume** first while it is paused; the switch; agent motion (Human / Machine); "Record what agents type"; the apps an agent may use; what an agent can and can never do |
+| **Audit trail** | how long and how much is kept, "Clear the trail…", "Open in Logs" |
 
 - **One change, one password.** The switch, the three levels and "Let Alma use this computer" are one draft across the
   pages: "Confirm this change with your password" shows on whichever page the person is, and OK asks for all of it at
@@ -1021,13 +1020,14 @@ by the maintainer on 2026-12-04). The Artificial intelligence page itself is unc
 - **Which page opens.** A page is a place of the AI section (`apps/settings/subpage.js`): `hands/claude`, `hands/alma`,
   `hands/other`, `hands/installed`, `hands/available`, `hands/settings`, `hands/audit`; another app opens one with
   `wm.open('settings', { args: { section: 'ai', page: 'hands/alma' } })`. A bare `hands` (the Hands card, an older
-  link) opens General → Settings while Hands is paused; else the page chosen last while this Settings window is open;
-  else the agent that is connected (Claude Code, or Other programs when only one of those is); else General → Settings
+  link) opens Hands settings while Hands is paused; else the page chosen last while this Settings window is open;
+  else the agent that is connected (Claude Code, or Other programs when only one of those is); else Hands settings
   (`handspagemodel.js` `handsDefaultPage`). Closing the window forgets the page.
-- **Search.** Settings' search finds the AI section by every row of these pages; picking it with a query that only one
-  of Hands' pages answers opens that page (`searchmodel.js` `handsSearchFor`; the keys are generated,
-  `tools/gen-settings-search.mjs` `HANDS_KEYS`).
-- **A narrow window** (under 860 px) has no room for the column: the same entries are chips over the page.
+- **Search.** Settings' search finds the AI section by every row of these pages; picking it opens the first row of the
+  menu whose name or page has what was typed, Hands' rows last (`searchmodel.js` `searchPlace`; the words are generated,
+  `tools/gen-settings-search.mjs` `ROW_KEYS`).
+- **A narrow window** (under 860 px) has no room for the menu's column: the menu is the section's first page, and "‹" in the
+  title bar goes back to it.
 - **The Skills pages** (`apps/settings/HandsSkills.jsx`; pure part in `handspagemodel.js`, tested by
   `tests/hands_skills_model_test.mjs`; the mockup was approved by the maintainer on 2026-12-04). They show "App skills"
   (below) and change nothing:
@@ -1055,11 +1055,12 @@ by the maintainer on 2026-12-04). The Artificial intelligence page itself is unc
   - **Who uses them, as it is today:** Alma only. `lordos-mcp` does not hand the skills to Claude Code or to any other
     program, so the page does not say they do.
   - Each of the two pages is a `handsDeny: 'never'` root of its own besides being drawn inside `HandsDetail`'s.
-- **Never an agent's.** The column and every page are `handsDeny: 'never'` (two roots, `HandsColumn` and `HandsDetail`;
-  nothing of Hands is drawn outside them), the trail's Clear is asked in a `'never'` dialog, and each native the pages
+- **Never an agent's.** The group in the menu, at every width, and every page are `handsDeny: 'never'` (the menu's own box
+  for a group, `MenuGroup` in `sdk/settingsmenu.jsx`, and `HandsDetail`; nothing of Hands is drawn outside them), an
+  agent's arrows stop before the group and its Enter on one of the rows is refused, the trail's Clear is asked in a `'never'` dialog, and each native the pages
   call is refused to an agent's input as before. `tests/hands_deny_test.mjs` checks the roots;
   `tests/settings_hands_scene` reads the window the way an agent does, at `full` too, and finds none of it (on
-  Skills → Installed as well: no action's name, no button, no exported file's name).
+  Installed skills as well: no action's name, no button, no exported file's name).
 
 ## Staying on
 
@@ -1366,7 +1367,9 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   Linux app's field that says it is a password or PIN through text-input-v3 refused too), and **protected** windows and
   fields (`protected`: the vault, password fields): no click, key or read.
 - nodes marked **`handsDeny`**: Settings → AI → Hands (so an agent can't turn itself on, widen its allowlist or answer
-  for the person) and the theme-trust sheet.
+  for the person), the theme-trust sheet, and Broadcom's Wi-Fi driver (`sdk/macwifi.jsx`: installing, preparing and removing it;
+  its installation is refused to a remote viewer's input too, and to everybody while one is connected or the desktop is
+  shared, `docs/PACKAGES.md`).
 - **the person's own answers**: every destructive confirmation (`ConfirmDialog` is `handsDeny` when `destructive`:
   deleting files for good, emptying the Trash, removing machines, packages, web apps and themes…), the theme-trust
   dialog, Machines' automation permission, encryption choice and recovery key, signing out (`logOut` refuses an agent's
@@ -2801,7 +2804,7 @@ start.
 | `sdk/handsdeny.js` | the person-only surfaces, and those the person may lend |
 | `server/src/hands/handsapp.c`, `sec/brokersrv.c` (`BOP_HANDS_EVENT`), `ui/js_broker.c` (`lord.broker.handsEvent`), `ui/js_hands.c` (`lord.hands.appEvent`), `sdk/handsevent.js`, `apps/mail/handsevents.js` | app events: the closed vocabulary and its checks; the two ways in; the SDK's sender; Mail's events |
 | `sdk/components.jsx`, `sdk/controls.jsx`, `sdk/contextmenu.jsx` | `final` on the controls (`finalOf`, `handsFinal`) |
-| `apps/settings/HandsPage.jsx`, `handspagemodel.js`, `handsnav.js` | Settings → AI → Hands: its column and its pages; which page a link opens ("Its settings") |
+| `apps/settings/HandsPage.jsx`, `handspagemodel.js`, `handsnav.js` | Settings → AI → Hands: its pages and what its rows in the menu say; which page a link opens ("Its settings") |
 | `server/src/cli/lordosmcp.c`, `server/src/hands/mcp.c` | lordos-mcp |
 
 ## Tests

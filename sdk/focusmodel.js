@@ -13,6 +13,9 @@ export const isHidden = (n) => !!n && (!!n.hidden || n.style?.display === 'none'
 
 // A Tab stop: a node with the focusable prop that is not disabled and still mounted.
 export const canFocus = (n) => !!n?.props?.focusable && !n.props.disabled && !n.deleted;
+// A list that is one Tab stop and whose rows take the focus themselves (sdk/settingsmenu.jsx): the row Tab lands on has
+// focusable, every other one focusable="keys": the arrows reach it (focus.js focusTo), Tab passes it by.
+export const canTab = (n) => canFocus(n) && n.props.focusable !== 'keys';
 
 // The node a press on n gives the focus to without the ring: the nearest one from n up to root (n's own ones too)
 // with the focusOnPress prop that can take the focus. null when there is none.
@@ -58,7 +61,7 @@ export function behindModal(n, root) {
 }
 
 // The Tab stops under root, in tree order.
-export const tabStops = (root) => treeOrder(tabArea(root)).filter(canFocus);
+export const tabStops = (root) => treeOrder(tabArea(root)).filter(canTab);
 
 // Where Tab (Shift+Tab: back) goes from `from`: the next stop after it in tree order, round to the first one (the last
 // one going back). from may be a node that is not a stop (where the pointer last pressed): the stop after it then.
@@ -67,14 +70,14 @@ export const tabStops = (root) => treeOrder(tabArea(root)).filter(canFocus);
 export function nextStop(root, from, back) {
   const area = tabArea(root);
   const list = treeOrder(area);
-  const stops = list.filter(canFocus);
+  const stops = list.filter(canTab);
   if (!stops.length) return null;
   const at = from ? list.indexOf(from) : -1;
   if (at < 0) return back ? stops[stops.length - 1] : stops[0];
   const d = back ? -1 : 1;
   for (let k = 1; k <= list.length; k++) {
     const n = list[(at + d * k + list.length * 2) % list.length];
-    if (canFocus(n)) return n;
+    if (canTab(n)) return n;
   }
   return null;
 }
@@ -147,6 +150,19 @@ export function menuStep(count, index, d, skip = () => false) {
     if (!skip(i)) return i;
   }
   return -1;
+}
+
+// A list whose rows take the focus one by one (a menu of pages): the index after key e among n rows, or null. ↓ ↑ stop at
+// the ends; Home and End go to them. ← and → stay the page's.
+export function rowKey(e, { index, count }) {
+  if (!plain(e) || !(count > 0)) return null;
+  switch (e.key) {
+    case 'ArrowDown': return Math.min(count - 1, index + 1);
+    case 'ArrowUp': return Math.max(0, index < 0 ? 0 : index - 1);
+    case 'Home': return 0;
+    case 'End': return count - 1;
+    default: return null;
+  }
 }
 
 // A scroll view: the offset after key e, or null. view and content are its length and its content's, along the axis

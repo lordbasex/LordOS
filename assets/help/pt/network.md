@@ -6,7 +6,7 @@ keywords: rede, wifi, internet, ethernet, cabo, dhcp, ip, dns, compartilhar, pas
 ---
 # Rede e Wi-Fi
 
-A rede é gerenciada em [Ajustes → Rede](settings:network). No alto há uma linha por conexão
+A rede é gerenciada em [Ajustes → Rede](settings:network). O menu tem uma linha por conexão
 (cabo, Wi-Fi e VPN); a Central de controle mostra a principal.
 
 - **Cabo:** conecta sozinha por DHCP. Também dá para definir um **IP fixo** (endereço, gateway e
@@ -24,6 +24,6 @@ das redes são guardadas pelo sistema e só o root as lê. Para VPN, veja [VPN](
 
 ## Compartilhar pastas
 
-[Ajustes → Compartilhar](settings:sharing) → **Compartilhamento de pastas** deixa outros computadores da sua rede abrirem as
+[Ajustes → Compartilhar](settings:sharing/folders) → **Compartilhamento de pastas** deixa outros computadores da sua rede abrirem as
 pastas que você escolher. Fica desligado até um administrador ligar. Cada pessoa precisa de uma **senha de compartilhamento**, que
 não é a de login, e a página mostra o endereço para abrir no outro computador. Em uma rede onde você não o ligou, ele pausa sozinho.

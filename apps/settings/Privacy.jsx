@@ -1,47 +1,10 @@
-// Settings → Privacy — per-app permissions («Privacy & Security»). Lists each
-// permission with the apps that requested it and lets you revoke it. The Monitor adds its own section
-// through registerPrivacySection (see sdk/privacy.js); this page does not know about the Monitor.
-import { View, Text, useTheme, useLocale, Segmented, useStore, perms, permsRev, privacySections, useIndicators, share, shareRev, packages, appName, getApp, listApps, spacing, typeScale, shortcutsWho, shortcutsWhoText, castAppName } from '@lordos/sdk';
-import { Stack, Section, SettingRow, Badge, Note, StatusDot, tint } from './ui.jsx';
+// Settings → Privacy — per-app permissions («Privacy & Security»), one row of the menu per thing an app can reach
+// (menumodel.js; docs/SETTINGS-MENUS.md): the apps that asked for it or have it, and the choice for each. The Monitor adds
+// its own sections through registerPrivacySection (sdk/privacy.js); this page does not know about the Monitor.
+import { View, t, useLocale, useTheme, Segmented, useStore, perms, permsRev, privacySections, useIndicators, share, shareRev, packages, appName, getApp, listApps, shortcutsWho, shortcutsWhoText, castAppName, castAppIcon } from '@lordos/sdk';
+import { Stack, Section, SettingRow, Note, StatusDot, tint } from './ui.jsx';
 import { HistorySection } from './History.jsx';
-import { privacyApps, rowChoices, isLinuxScreen } from './privacymodel.js';
-
-// Small monochrome pictures for the permissions whose usual symbols are color emoji.
-function CameraGlyph() {
-  return (
-    <View style={{ width: 13, height: 10, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ position: 'absolute', top: 0, width: 5, height: 3, borderRadius: 1, backgroundColor: '#fff' }} />
-      <View style={{ position: 'absolute', top: 2, width: 13, height: 8, borderRadius: 2, backgroundColor: '#fff' }} />
-      <View style={{ position: 'absolute', top: 4, width: 5, height: 5, borderRadius: 3, backgroundColor: '#30d158' }} />
-    </View>
-  );
-}
-function MicGlyph() {
-  return (
-    <View style={{ width: 10, height: 13, alignItems: 'center' }}>
-      <View style={{ width: 5, height: 8, borderRadius: 3, backgroundColor: '#fff' }} />
-      <View style={{ width: 2, height: 3, backgroundColor: '#fff' }} />
-      <View style={{ width: 7, height: 2, borderRadius: 1, backgroundColor: '#fff' }} />
-    </View>
-  );
-}
-function FolderGlyph() {
-  return (
-    <View style={{ width: 13, height: 10 }}>
-      <View style={{ position: 'absolute', left: 0, top: 0, width: 6, height: 3, borderRadius: 1, backgroundColor: '#fff' }} />
-      <View style={{ position: 'absolute', left: 0, top: 2, width: 13, height: 8, borderRadius: 2, backgroundColor: '#fff' }} />
-    </View>
-  );
-}
-
-// Permissions shown with their symbol (a glyph or a drawing) and color (the order is the page order).
-const SHOWN = [
-  ['camera', CameraGlyph, '#30d158'], ['microphone', MicGlyph, '#ff9f0a'], ['screen', '▭', '#0a84ff'],
-  ['files', FolderGlyph, '#30b0c7'], ['network', '⇅', '#0a84ff'], ['clipboard', '⎘', '#5e5ce6'],
-  ['notifications', '◉', '#ff375f'], ['apps', '▦', '#8e8e93'], ['listen', '⇄', '#34c759'],
-  ['usb', '⇆', '#8e8e93'], ['bluetooth', 'ᛒ', '#0a84ff'], ['status-item', '◔', '#8e8e93'], ['shortcuts', '❖', '#5e5ce6'],
-  ['idle', '☾', '#8e8e93'], ['vr', '◎', '#bf5af2'],
-];
+import { privacyApps, rowChoices, isLinuxScreen, privacyRow, privacySlots } from './privacymodel.js';
 
 // A Linux app's "shortcuts" name: the installed app's whose .desktop entry runs the program (or Flatpak app)
 // lord-server checked it is (lord.wayland.shortcutsName reads the entries once per key), else the identity's short
@@ -73,75 +36,105 @@ function nameOf(id, perm) {
 // "desktop:<app_id>" and "exe:<path>" were never released and are ignored)
 const listed = (d) => !BY_IDENTITY.has(d.perm) || !!shortcutsWho(d.app);
 
-const PermBadge = ({ glyph: G, color }) => (typeof G === 'string' ? <Badge glyph={G} color={color} size={22} /> : <Badge color={color} size={22}><G /></Badge>);
-
 // Apps that declared a permission (a package's or a built-in app's manifest) or already have a saved decision
 // (privacymodel.js; a built-in app is listed before it ever asked, GitHub #219).
 const appsFor = (perm, decisions) => privacyApps(perm, { packages: packages.list(), systemApps: listApps(), decisions, listed, nameOf });
 
-function PermSection({ perm, glyph, color }) {
+const shareList = (perm) => share.grants().filter((g) => g.perm === perm);
+
+// How many apps a row lists, for the menu.
+export function privacyCount(id) {
+  const r = privacyRow(id);
+  if (!r) return 0;
+  const decisions = r.perms.length ? perms.list() : [];
+  return new Set([...r.perms.flatMap((p) => appsFor(p, decisions).map(([app]) => app)), ...(r.share ? shareList(r.share).map((g) => g.id) : [])]).size;
+}
+
+// One app of a permission's list: its icon, its name, what kind of program it is or where it is (hint) and its choice
+// at the end; where the page is too narrow for both, the choice goes under the name (SettingRow wrap).
+function PermRow({ app, name, hint, children }) {
+  const th = useTheme();
+  const Icon = app ? getApp(app)?.Icon || castAppIcon(app) : null;
+  return (
+    <SettingRow wrap label={name} hint={hint} icon={Icon ? <Icon size={24} /> : <View style={{ width: 24, height: 24, borderRadius: 6, backgroundColor: th.control }} />}>
+      {children}
+    </SettingRow>
+  );
+}
+
+// title: only where the row of the menu has more than one list (Network and incoming connections)
+function PermSection({ perm, title }) {
   const { t: tr } = useLocale();
   useStore(permsRev);
-  const decisions = perms.list();
-  const apps = appsFor(perm, decisions);
+  const apps = appsFor(perm, perms.list());
   if (!apps.length) return null;
   return (
-    <Section icon={<PermBadge glyph={glyph} color={color} />} title={tr(`privacy.perm.${perm}`)} footer={tr(`privacy.permHint.${perm}`)}>
+    <Section title={title ? tr(`privacy.perm.${perm}`) : undefined} footer={title ? tr(`privacy.permHint.${perm}`) : undefined}>
       {apps.map(([id, name]) => (
-        <SettingRow key={id} label={name} hint={BY_IDENTITY.has(perm) ? shortcutsWhoText(id) || undefined : undefined}>
+        <PermRow key={id} app={id} name={name} hint={BY_IDENTITY.has(perm) ? shortcutsWhoText(id) || undefined : undefined}>
           <Segmented small final value={perms.get(id, perm)} onChange={(s) => perms.set(id, perm, s)}
             options={rowChoices(id, perm, perms.builtinDefault(id, perm)).map(([k, label]) => [k, tr(label)])} />
-        </SettingRow>
+          </PermRow>
       ))}
     </Section>
   );
 }
 
-// What is using the camera or the microphone right now.
-function InUse() {
+// What is using the camera or the microphone right now, on its own row's page.
+function InUse({ row }) {
   const { t: tr } = useLocale();
-  const list = useIndicators();
+  const list = useIndicators().filter((d) => d.kind === row);
   if (!list.length) return null;
   return (
     <Section>
       {list.map((d) => (
-        <SettingRow key={d.kind} icon={<StatusDot color={d.kind === 'camera' ? tint.ok : tint.warn} />} label={`${tr(`privacy.inUse.${d.kind}`)}: ${d.apps.join(', ')}`} />
+        <SettingRow key={d.kind} icon={<StatusDot color={tint.warn} />} label={`${tr(`privacy.inUse.${d.kind}`)}: ${d.apps.join(', ')}`} />
       ))}
     </Section>
   );
 }
 
 // The screen-sharing API's two permissions: decisions in a root-owned file (sdk/share.js), so they aren't in perms.
-function ShareSection({ perm }) {
+function ShareSection({ perm, title }) {
   const { t: tr } = useLocale();
   useStore(shareRev);
-  const list = share.grants().filter((g) => g.perm === perm);
+  const list = shareList(perm);
   if (!list.length) return null;
   return (
-    <Section icon={<PermBadge glyph="▣" color="#ff453a" />} title={tr(`privacy.perm.${perm}`)} footer={tr(`privacy.permHint.${perm}`)}>
-      {list.map((g) => (
-        <SettingRow key={g.id} label={g.id.replace(/^(desktop|lpk|flatpak):/, '')} hint={g.exe}>
-          <Segmented final value={g.state} onChange={(v) => share.set(g.id, perm, v, g.exe)}
-            options={[['allow', tr('privacy.allowShort')], ['ask', tr('privacy.askShort')], ['deny', tr('privacy.denyShort')]]} />
-        </SettingRow>
-      ))}
+    <Section title={title ? tr(`privacy.perm.${perm}`) : undefined} footer={title ? tr(`privacy.permHint.${perm}`) : undefined}>
+      {list.map((g) => {
+        const app = g.id.replace(/^(desktop|lpk|flatpak):/, '');
+        return (
+          <PermRow key={g.id} app={g.id.startsWith('lpk:') ? app : null} name={app} hint={g.exe}>
+            <Segmented small final value={g.state} onChange={(v) => share.set(g.id, perm, v, g.exe)}
+              options={[['allow', tr('privacy.allowShort')], ['ask', tr('privacy.askShort')], ['deny', tr('privacy.denyShort')]]} />
+          </PermRow>
+        );
+      })}
     </Section>
   );
 }
 
-export function PrivacySettings() {
+// row: the menu's (menus.jsx). First what it is about, in a line; then its apps, or that there are none; then what other
+// parts registered for it.
+export function PrivacySettings({ row }) {
   const { t: tr } = useLocale();
-  const sections = useStore(privacySections);
+  useStore(permsRev);
+  useStore(shareRev);
+  const slots = privacySlots(useStore(privacySections), row);
+  if (row === 'history') return <Stack><HistorySection /></Stack>;
+  const r = privacyRow(row) || { perms: [] };
+  const own = r.perms.length || r.share;
+  const main = r.perms[0] || r.share;
   return (
     <Stack>
-      <Note style={{ fontSize: typeScale.callout }}>{tr('privacy.intro')}</Note>
-      <InUse />
-      {/* slots registered by other parts (e.g. the Monitor: its on/off switch and the apps' network) */}
-      {sections.map((s) => <s.Component key={s.id} />)}
-      <HistorySection />
-      {SHOWN.map(([perm, glyph, color]) => <PermSection key={perm} perm={perm} glyph={glyph} color={color} />)}
-      <ShareSection perm="screen-share" />
-      <ShareSection perm="remote-input" />
+      {own ? <Note>{tr(`privacy.permHint.${main}`)}</Note> : null}
+      <InUse row={row} />
+      {own && !privacyCount(row) ? <Note>{tr('settings.menu.none')}</Note> : null}
+      {r.perms.map((perm) => <PermSection key={perm} perm={perm} title={perm !== main} />)}
+      {r.share ? <ShareSection perm={r.share} title={r.share !== main} /> : null}
+      {slots.map((s) => <s.Component key={s.id} />)}
+      {own ? <Note>{tr('privacy.intro')}</Note> : null}
     </Stack>
   );
 }

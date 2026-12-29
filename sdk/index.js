@@ -241,6 +241,9 @@ export { help } from './help.js';
 import { NotificationBanner } from './notify.js';
 import { startAlarms } from './alarms.js';
 import { startDiskWatch } from './diskwatch.js';
+import { startDriverKernels } from './driverkernels.js';
+import { startMacWifi, MacWifiPrompt } from './macwifi.jsx';
+export { MacWifiCard, macWifi, macWifiAsked } from './macwifi.jsx';   // Broadcom's driver on the Macs that need it (docs/PACKAGES.md)
 import { startFileshareNotice } from './fileshare.js';
 import { startSoundCards } from './soundcards.js';
 import { startSentinela } from './sentinela.js';
@@ -290,14 +293,14 @@ export { deskTheme, deskIconsPrefs, useDeskIconsPrefs, setDeskIconsPrefs, deskFo
 export { ICON_SIZES as DESK_ICON_SIZES, SIZE_ORDER as DESK_ICON_SIZE_ORDER, SORT_KEYS as DESK_ICON_SORT_KEYS, PLACES as DESK_ICON_PLACES, MAX_LAUNCHERS as DESK_MAX_LAUNCHERS } from './deskiconsmodel.js';
 import { FloatingWindows } from './components.jsx';
 // One stacking order for the desktop: <Layer name>, <Overlay anchor> (docs/LAYERS.md)
-export { LAYERS, Layer, Overlay, WindowSheet, Portal, useWindowSheetArea, shellLayers } from './layers.js';
+export { LAYERS, Layer, Overlay, WindowSheet, Portal, useWindowSheetArea, windowSheetCount, shellLayers } from './layers.js';
 export { useNavigateButtons, useVisitHistory, navFor, visitNote, visitStep } from './navbuttons.js';   // a mouse's back and forward buttons (#234)
 // where a small floating bar goes and comes back (the reading-aloud player's rule; Screenshots' toolbar uses it too)
 export { placePlayer as placeFloatingBar, rememberPlace as rememberFloatingBar } from './voiceplayermodel.js';
 import { Layer, enableShellLayers } from './layers.js';
 export {
   ToolbarButton, ToolbarGroup, Toolbar, ToolbarSpacer, ToolbarDivider, Hairline, MenuButton, SearchField, EmptyState, GroupBox, FormRow, spacing, typeScale, controlSize, ConfirmDialog, ChoiceDialog,
-  Dropdown, Checkbox, RadioGroup, Tabs, Popover, Tooltip, ProgressBar, Disclosure, DisclosureGlyph, SearchGlyph,
+  Dropdown, Checkbox, RadioGroup, Tabs, Popover, Tooltip, ProgressBar, Disclosure, DisclosureGlyph, SearchGlyph, popupOpen,
 } from './controls.jsx';
 // an app's settings in a window of their own: Machines', the Voice Recorder's
 // the microphone or camera an app uses (0.8.10.6), chosen the same way in each app's settings
@@ -367,7 +370,7 @@ export { saveErrorKey as pimSaveErrorKey } from './pimlockmodel.js';   // QA RC2
 export { FilePicker } from './filepicker.jsx';
 import { PortalFilePrompt } from './filepicker.jsx';
 import { ScreenCastPrompt, ShotOverlay } from './screencast.jsx';
-export { castAppName } from './screencast.jsx';
+export { castAppName, castAppIcon } from './screencast.jsx';
 import { VoicePlayer, VoiceSavePrompt } from './voiceplayer.jsx';
 import { LiveSpeechPanel } from './livespeech.jsx';
 export { openFileWithApps, openUrl, revealPath, openFolder, openCalendarApp, openGuidePage } from './sysopen.js';   // opening files/apps for the isolated system apps
@@ -701,6 +704,8 @@ export function startShell(element) {
   startTray();                          // the tray icons of Linux apps next to the status items (trayitems.jsx)
   startFirewallNotice();                // once per session: saved firewall rules that aren't in force (firewallnotice.js, #636)
   startFileshareNotice();               // folder sharing paused on another network (fileshare.js, docs/FOLDER-SHARING.md)
+  startMacWifi();                       // asks once, on a Mac whose Wi-Fi needs Broadcom's own driver (macwifi.jsx)
+  startDriverKernels();                 // a DKMS driver that isn't there for a newer kernel (driverkernels.js)
   startDiskWatch();                     // notices when a disk gets too hot or its health gets worse
   startSoundCards();                    // (#332) a sound card found on "pro-audio" or "off", a default output with nothing connected
   startSentinela();                     // the process guard, once the person turns it on (docs/SENTINELA.md)
@@ -790,7 +795,7 @@ export function LocaleRoot({ children }) {
     at('floating', FloatingWindows),
     at('overlay', SpotlightPanel, LiveSpeechPanel),
     at('popover', ClipboardPanel, EmojiPanel, WindowMenuFallback, KeyMoveOverlay, MaximizeMenu),
-    at('modal', SafePrompt, PrintDialog, RestorePrompt, FirstStart),
+    at('modal', SafePrompt, PrintDialog, RestorePrompt, MacWifiPrompt, FirstStart),
     at('notification', NotificationBanner, ClipboardToast, RemoteBadge, CaptureCorner, DisplayIdentify, VoicePlayer),
     at('system', HandsPrompt, HandsApprove, HandsConfirm, PermissionPrompt, SharePrompt, Powerbox, MailPickPrompt, KeyringPrompt, BluetoothPrompt, PolkitPrompt, PortalFilePrompt, PortalOpenPrompt, GlobalShortcutsPrompt, ScreenCastPrompt, ShotOverlay, WebAppAskPrompt, WebAppInspectPrompt, WebAppRestartPrompt, VoiceSavePrompt, DisplayConfirm, WebAppMenu),
     at('agent', HandsBanner, HandsCursor, AlmaPanel),
@@ -815,6 +820,8 @@ export { cubeOn, cubeSupported, CubeBackground, liveBackgroundOn, cubeAvailable,
 export { cubeFaces, cubeWhyKey, cubeRowsShown, cubePrefs, cubePatch, CUBE_WHY, CUBE_QUALITY, DESKTOP_EFFECTS } from './cubemodel.js';
 // Apps in a small window (a Workspaces tile): the window's width, a breakpoint and a sidebar that hides (sdk/narrow.jsx)
 export { useWindowWidth, useWindowHeight, useNarrow, useSidebar, SidebarToggle, SidebarOverlay, NARROW, MIN_W, MIN_H } from './narrow.jsx';
+// Settings' menu: named groups of rows with a one-colour icon, as a column or as a narrow window's first page (docs/SETTINGS-MENUS.md)
+export { SymbolIcon, SettingsMenu, SettingsMenuRows, SettingsMenuPage, SettingsMenuBack, useSettingsMenuColumn, SETTINGS_MENU_W, SETTINGS_MENU_AT } from './settingsmenu.jsx';
 // Network streams: cameras, IPTV and the Player's addresses through lord-stream (sdk/streams.jsx, sdk/streammodel.js)
 export { useStream, saveStreamPassword, STREAM_KEYRING_APP } from './streams.jsx';
 export { streamUrlOk, splitCredentials, withCredentials, shownAddress, typedAddress, protocolOf, lowQuality, parseM3U, hostKey } from './streammodel.js';

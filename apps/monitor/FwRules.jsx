@@ -117,12 +117,12 @@ function AppRules({ id, apps, open, onToggle }) {
         <View style={{ gap: spacing.m, paddingBottom: spacing.m, paddingInlineStart: 32 }}>
           {!can ? <Text style={{ fontSize: typeScale.caption, color: '#ff9f0a', lineHeight: 1.35, textAlign: 'start' }}>{tr('fwrules.notEnforceable')}</Text> : null}
           {netModel.vmIdOf(id) ? <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35, textAlign: 'start' }}>{tr('fwrules.machineInherits')}</Text> : null}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.m }}>
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <View style={{ gap: spacing.s }}>
+            <View style={{ gap: 2 }}>
               <Text style={{ fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('fwrules.default')}</Text>
               <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35, textAlign: 'start' }}>{tr(blocked ? 'fwrules.default.denyHint' : 'fwrules.default.allowHint')}</Text>
             </View>
-            <Segmented small value={blocked ? 'deny' : 'allow'} onChange={(v) => firewall.setAppRule(id, v === 'deny' ? 'deny' : null)}
+            <Segmented small fill value={blocked ? 'deny' : 'allow'} onChange={(v) => firewall.setAppRule(id, v === 'deny' ? 'deny' : null)}
               options={[['allow', tr('fwrules.default.allow')], ['deny', tr('fwrules.default.deny')]]} />
           </View>
           <View style={{ borderRadius: 8, border: `1px solid ${t.separator}`, paddingHorizontal: spacing.m }}>

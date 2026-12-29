@@ -62,7 +62,7 @@ if (build) {
   run(600000);
   eq('rules and no BPF: one notification', w.notes.map((x) => [x.title, x.body]), [['firewall.notice.title', 'firewall.notice.body']]);
   w.notes[0].actions[0].run();
-  eq('its button opens Settings → Privacy', w.opened, [['settings', { args: { section: 'privacy' } }]]);
+  eq('its button opens Settings → Privacy → Network, where the status is', w.opened, [['settings', { args: { section: 'privacy', page: 'network' } }]]);
   w.bump(); run(600000);
   eq('a rule more: not said again', w.notes.length, 1);
   w = await boot({ status: off, rules: ['desktop:x'], session: w.session });

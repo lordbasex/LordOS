@@ -234,19 +234,19 @@ yes('every app window uses appDeny', /handsDeny=\{appDeny\(app\.id\)\}/.test(rea
 yes('the trust dialog is handsDeny', /ConfirmDialog cautious handsDeny="never"/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')));
 yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root}sdk/power.jsx`, 'utf8')));
 {
-  // (2026-12-04) Hands' settings are a column and one page per entry (apps/settings/HandsPage.jsx): every one of them is
-  // drawn under one of two roots, the column's and the pages', both handsDeny never; nothing of Hands is drawn elsewhere
+  // (2026-12-29) Hands' settings are a group of the AI section's menu (sdk/settingsmenu.jsx, checked below) and one page
+  // per row (apps/settings/HandsPage.jsx): every page is drawn under one root, handsDeny never; nothing of Hands is drawn
+  // elsewhere
   const hp = readFileSync(`${root}apps/settings/HandsPage.jsx`, 'utf8'), ai = readFileSync(`${root}apps/settings/AI.jsx`, 'utf8');
   const fn = (name) => { const at = hp.search(new RegExp(`^(?:export )?function ${name}\\(`, 'm')); return at < 0 ? '' : hp.slice(at, hp.indexOf('\n}\n', at)); };
   const root1 = (name) => /\n  return \(\n    <DenyView handsDeny="never" style=/.test(fn(name));
   yes('Settings → AI → Hands is handsDeny never (its levels and its log too)', root1('HandsDetail') && !/handsDeny(=\{true\}| style|="person")/.test(hp) && !/handsDeny/.test(ai.replace(/^\s*\/\/.*$/gm, '')));
-  yes('Hands\' column is handsDeny never too', root1('HandsColumn'));
-  const pages = ['HandsClaude', 'HandsAlma', 'HandsOther', 'HandsGeneral', 'HandsAudit', 'HandsChips', 'HandsConfirmBox', 'HandsLevel', 'HandsClients'];
-  yes('every Hands page, the chips and the confirm box exist', pages.every((n) => fn(n).length > 0));
-  // only HandsDetail and HandsColumn are exported components: a page can't be drawn outside the never root
-  yes('only the two never roots are exported', (hp.match(/^export function (\w+)/gm) || []).map((x) => x.slice(16)).sort().join() === 'HandsColumn,HandsDetail');
-  for (const n of pages) yes(`${n} is drawn only inside HandsDetail's tree`, !new RegExp(`<${n}\\b`).test(ai) && !new RegExp(`<${n}\\b`).test(settingsSrc) && !new RegExp(`<${n}\\b`).test(fn('HandsColumn')));
-  yes('Settings draws the column itself and the AI page draws the pages', /\{handsColumn \? <HandsColumn \/> : null\}/.test(settingsSrc) && /body = <HandsDetail place=\{handsPlaceFor\(view\)\}/.test(ai) && (ai.match(/<HandsDetail\b/g) || []).length === 1);
+  const pages = ['HandsClaude', 'HandsAlma', 'HandsOther', 'HandsGeneral', 'HandsAudit', 'HandsConfirmBox', 'HandsLevel', 'HandsClients'];
+  yes('every Hands page and the confirm box exist', pages.every((n) => fn(n).length > 0));
+  // only HandsDetail is an exported component (handsNavDetail is a menu row's word): a page can't be drawn outside it
+  yes('only the never root is exported', (hp.match(/^export function (\w+)/gm) || []).map((x) => x.slice(16)).sort().join() === 'HandsDetail,handsNavDetail');
+  for (const n of pages) yes(`${n} is drawn only inside HandsDetail's tree`, !new RegExp(`<${n}\\b`).test(ai) && !new RegExp(`<${n}\\b`).test(settingsSrc));
+  yes('the AI page draws the pages, in one place', /body = <HandsDetail place=\{handsPlaceFor\(view\)\}/.test(ai) && (ai.match(/<HandsDetail\b/g) || []).length === 1);
   // Skills' two pages are in a file of their own (HandsSkills.jsx): drawn by HandsDetail only, and each a never root
   // itself, so neither could be read by an agent wherever it were drawn; nothing in them is a weaker deny
   const hs = readFileSync(`${root}apps/settings/HandsSkills.jsx`, 'utf8');
@@ -719,6 +719,40 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('the microphone and camera cards are never an agent\'s, in any window', (cards.match(/<DenyView handsDeny="never"/g) || []).length === 3);
   for (const f of ['apps/screenshots/state.js', 'apps/recorder/Settings.jsx', 'apps/camera/source.js', 'apps/settings/PersonalVoice.jsx', 'sdk/studio.jsx'])
     yes(`${f}: its write goes through capturePatch`, /capturePatch\(/.test(src(f)));
+}
+{
+  // (docs/SETTINGS-MENUS.md) Settings' menus: the column of a wide window and the first page of a narrow one draw every
+  // group in one box, never for the person's own (Hands), inside a box with the page's own handsDeny and surface
+  const mj = readFileSync(`${root}sdk/settingsmenu.jsx`, 'utf8'), ms = readFileSync(`${root}apps/settings/menus.jsx`, 'utf8');
+  const part = (name) => { const at = mj.search(new RegExp(`^(?:export )?function ${name}\\(`, 'm')); return at < 0 ? '' : mj.slice(at, mj.indexOf('\n}\n', at) + 3); };
+  yes('menu: a never group is a never box', /return never \? <DenyView handsDeny="never">\{children\}<\/DenyView> : <View>/.test(part('MenuGroup')));
+  const rows = part('SettingsMenuRows');
+  yes('menu: both widths draw every group through that box, with its never', (rows.match(/groups\.map\(\(g\) => \(\s*<MenuGroup key=\{g\.id\} never=\{g\.never\}>/g) || []).length === 2 && (rows.match(/groups\.map\(/g) || []).length === 2);
+  yes('menu: no other place draws a row', (mj.match(/<MenuRow\b/g) || []).length === 1 && /const row = \(r\) => <MenuRow /.test(rows) && !/<MenuRow\b/.test(settingsSrc + ms));
+  for (const n of ['SettingsMenu', 'SettingsMenuPage']) yes(`menu: ${n} is a box with the page's handsDeny and surface`, /return \(\s*<DenyView handsDeny=\{handsDeny\} handsSurface=\{handsSurface\}/.test(part(n)) && /<SettingsMenuRows /.test(part(n)));
+  yes('menu, wide window: Settings gives it the page\'s own', /<SettingsMenu key=\{section\} [^>]*handsDeny=\{denied\} handsSurface=\{denied \? `settings:\$\{section\}` : undefined\} \/>/.test(settingsSrc));
+  // narrow: the menu is the page, inside the content column's DenyView (the 'whole content column' case above)
+  yes('menu, narrow window: it is drawn inside the page\'s box', /<DenyView handsDeny=\{denied\} handsSurface=[^>]*maxWidth[^>]*>\s*\{menuFirst \? \(/.test(settingsSrc) && (settingsSrc.match(/<SettingsMenuPage\b/g) || []).length === 1);
+  yes('menu, narrow window: the way back from a never row is never too', /<MenuGroup never=\{never\}>/.test(part('SettingsMenuBack')) && /<SettingsMenuBack never=\{rowNever\}/.test(settingsSrc) && /const rowNever = !!menu && !menuFirst && menu\.never\(row\);/.test(settingsSrc));
+  yes('menu: a group\'s never goes from the model to what is drawn', /never: !!g\.never,/.test(ms));
+  const { MENUS, rowNever } = await import('../../apps/settings/menumodel.js');
+  yes('menu: Hands\' group is the never one, with every Hands row', MENUS.ai.groups.filter((g) => g.never).length === 1 && MENUS.ai.groups.every((g) => !!g.never === g.rows.some((x) => x.id.startsWith('hands/')) && (!g.never || g.rows.length === 7)));
+  // the keyboard: the row itself has the focus, so an agent's key on it is refused as a click on it is (focus.js before(),
+  // lord-server's gate on the focused node); the arrows never put the focus on a row out of its reach
+  yes('menu: the focus is the row\'s, never the list\'s', /focusable=\{stop \? true : 'keys'\}/.test(part('MenuRow')) && !/focusable(?!=\{false\})/.test(rows + part('SettingsMenu') + part('SettingsMenuPage')));
+  const fj = readFileSync(`${root}sdk/focus.js`, 'utf8');
+  yes('focusTo asks agentRefused before it moves the focus', /export function focusTo\(n\) \{\s*if \(!n \|\| !canFocus\(n\) \|\| hiddenUp\(n\) \|\| agentRefused\(n\)\) return false;/.test(fj) && !/setState\(/.test(rows));
+  // what focus.js asks (deniedUp: reachUp), on a tree like the drawn one, for each level: a Hands row is out of reach at
+  // every one, the row above it isn't
+  const { reachUp, setOpen } = await import('../../sdk/handsmodel.js');
+  const box = (props, parent) => ({ props, parent, host: parent, type: 'view' });
+  for (const [section, below, full] of [['ai', '', ''], ['sound', '', ''], ['privacy', 'never', 'never'], ['sharing', 'never', 'never'], ['network', 'never', ''], ['cloud', 'never', '']]) {
+    const page = box({ handsDeny: settingsPageDeny(section), handsSurface: `settings:${section}` }, null);
+    const reach = (g, open) => { setOpen(open); try { return reachUp(box({ focusable: 'keys', onClick() {} }, box(g.never ? { handsDeny: 'never' } : {}, page)), null, null).reach; } finally { setOpen(false); } };
+    yes(`menu of ${section}: its rows are ${below || 'open'} below full control, ${full || 'open'} at it, as its page`, reach({}, false) === below && reach({}, true) === full);
+    yes(`menu of ${section}: a never row is never at both`, reach({ never: true }, false) === 'never' && reach({ never: true }, true) === 'never');
+  }
+  yes('Settings: a visit or a link to a Hands row shows a page that is never itself (HandsDetail), as before the menus', rowNever(MENUS.ai.groups, 'hands/audit') && !rowNever(MENUS.ai.groups, 'voice'));
 }
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -72,4 +72,5 @@ As mesmas opções funcionam sem ninguém no teclado, a partir de um arquivo `lo
 - O Btrfs é instalado sem subvolumes, e ainda não há criptografia do sistema instalado.
 - O redimensionamento do Discos é uma primeira fase: só discos GPT (MBR está planejado), só o fim de uma partição se move, XFS não pode diminuir e FAT não é redimensionado.
 - Por enquanto o Secure Boot precisa estar desligado.
+- Alguns Macs de 2007 a 2015 têm uma placa Wi-Fi Broadcom que precisa do driver fechado da Broadcom. Em desenvolvimento: a ISO vai trazê-lo e o LordOS vai perguntar antes de instalá-lo, só nesses Macs; ainda não foi testado em um Mac real.
 - O aviso para os MacBook Pro com Touch Bar está em desenvolvimento: ainda não está em nenhuma versão lançada e não foi testado num de verdade.

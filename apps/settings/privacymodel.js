@@ -29,3 +29,23 @@ export function rowChoices(id, perm, builtinDefault) {
   const label = { allow: 'privacy.allowShort', ask: 'privacy.askShort', deny: 'privacy.denyShort' };
   return permChoices(builtinDefault).map((k) => [k, label[k]]);
 }
+
+// ---- the menu's rows (menumodel.js MENUS.privacy) ----
+// What each row shows: the permissions kept in perms (perms), and the one of the screen-sharing API kept in root's file
+// (share). A row with neither shows what another part of LordOS registered for it (sdk/privacy.js), or its own page (history).
+export const PRIVACY_ROWS = Object.freeze({
+  screen: { perms: ['screen'], share: 'screen-share' }, camera: { perms: ['camera'] }, microphone: { perms: ['microphone'] },
+  files: { perms: ['files'] }, clipboard: { perms: ['clipboard'] },
+  remote: { perms: [], share: 'remote-input' }, shortcuts: { perms: ['shortcuts'] }, apps: { perms: ['apps'] }, usb: { perms: ['usb'] }, bluetooth: { perms: ['bluetooth'] }, vr: { perms: ['vr'] },
+  network: { perms: ['network', 'listen'] }, rules: { perms: [] }, blocklists: { perms: [] }, activity: { perms: [] },
+  notifications: { perms: ['notifications'] }, baritem: { perms: ['status-item'] }, idle: { perms: ['idle'] },
+  history: { perms: [] },
+});
+export const privacyRow = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(PRIVACY_ROWS, id) ? PRIVACY_ROWS[id] : null);
+
+// What other parts registered (registerPrivacySection) that names none of the rows above: each is a row of its own, so
+// nothing registered ever goes unseen. [{ id, group, icon, label, Component }]
+export const privacyExtras = (sections) => (sections || []).filter((s) => !privacyRow(s.row) && !privacyRow(s.id))
+  .map((s) => ({ id: s.id, group: s.group, icon: s.icon || 'info', label: s.label, Component: s.Component }));
+// the registered sections a row draws, in their order
+export const privacySlots = (sections, id) => (sections || []).filter((s) => (privacyRow(s.row) ? s.row === id : s.id === id));
