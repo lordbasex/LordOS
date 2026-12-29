@@ -279,6 +279,19 @@
           }
         },
         {
+          "id": "macbook-touch-bar",
+          "q": {
+            "en": "I have a MacBook Pro with a Touch Bar. What should I know before installing?",
+            "es": "Tengo una MacBook Pro con Touch Bar. ¿Qué tengo que saber antes de instalar?",
+            "pt": "Tenho um MacBook Pro com Touch Bar. O que preciso saber antes de instalar?"
+          },
+          "a": {
+            "en": "Don't erase the whole disk if you want to keep the Touch Bar. On MacBookPro13,2, 13,3, 14,2 and 14,3 (2016 and 2017) the Touch Bar, with Escape and F1 to F12, the camera and the light sensor start from files on the disk's EFI partition. If it's erased they stop working until macOS is installed again and started once, and that can erase LordOS. Make room from macOS (at least 8 GB, better about 20 GB) and choose **Beside what is there**, which leaves that partition alone. The released installer doesn't warn about this. The warning is in development, and it hasn't been tried on a real one of these computers, and neither has LordOS's support for the Touch Bar itself. See [Install it your way](/features/installing/).",
+            "es": "No borres el disco entero si querés conservar la Touch Bar. En las MacBookPro13,2, 13,3, 14,2 y 14,3 (2016 y 2017), la Touch Bar, con Escape y F1 a F12, la cámara y el sensor de luz arrancan con unos archivos de la partición EFI del disco. Si se borra, dejan de funcionar hasta que se vuelva a instalar macOS y se inicie una vez, y eso puede borrar LordOS. Hacé lugar desde macOS (al menos 8 GB, mejor unos 20 GB) y elegí **Junto a lo que hay**, que no toca esa partición. El instalador publicado no avisa de esto. El aviso está en desarrollo y no se probó en una de estas computadoras real; tampoco se probó en una el soporte de LordOS para la Touch Bar. Mirá [Instalalo a tu manera](/features/installing/).",
+            "pt": "Não apague o disco inteiro se quiser manter a Touch Bar. Nos MacBookPro13,2, 13,3, 14,2 e 14,3 (2016 e 2017), a Touch Bar, com Escape e F1 a F12, a câmera e o sensor de luz iniciam com arquivos da partição EFI do disco. Se ela for apagada, eles param de funcionar até que o macOS seja instalado de novo e iniciado uma vez, e isso pode apagar o LordOS. Abra espaço a partir do macOS (pelo menos 8 GB, melhor cerca de 20 GB) e escolha **Ao lado do que existe**, que não mexe nessa partição. O instalador lançado não avisa sobre isso. O aviso está em desenvolvimento e não foi testado num desses computadores de verdade; o suporte do LordOS à Touch Bar também não. Veja [Instale do seu jeito](/features/installing/)."
+          }
+        },
+        {
           "id": "resize-partitions",
           "q": {
             "en": "Can I shrink a partition to make room for LordOS?",
