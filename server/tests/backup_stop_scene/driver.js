@@ -60,6 +60,7 @@
 
   (async () => {
     await sleep(2500);
+    sdk.settings.set((s) => ({ ...s, notifications: { ...(s.notifications || {}), dnd: true } }));     // the notices would cover the menu
     sdk.settings.set(sdk.menuBarPatch(sdk.settings.get(), 'backup', true));
     sdk.wm.open('backup', { new: true });
     await sleep(1500);
@@ -118,12 +119,14 @@
     // Pause, and going on, in what takes long
     for (const [phase, line, there] of PHASES.slice(0, 4)) {
       if (!await begin(phase, line, there)) { slow(''); await until(over, 20000); continue; }
+      await until(() => all(t('backup.pause')).length > 0, 2000);         // the window looks once a second
       const t0 = Date.now();
       press(all(t('backup.pause'))[0]);
       await until(() => dest().state === 'paused', 8000);
       step(`${phase}: paused`, Date.now() - t0 < 1000 && dest().state === 'paused', `${Date.now() - t0} ms`);
       await sleep(400);
-      if (phase === 'count') await shot('count: paused');
+      if (phase === 'count' || phase === 'copy') await shot(`${phase}: paused`);
+      if (phase === 'count') step('count: paused, and no percentage of what was counted', !has(' %') && !has(sdk.formatBytes(0)));
       const files = dest().progress.files;
       await sleep(600);
       step(`${phase}: nothing goes on`, dest().progress.files === files);

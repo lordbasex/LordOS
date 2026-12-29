@@ -3,8 +3,8 @@
 // folder chosen in the file dialog, or typed, becomes as a source or an exclusion. Jobs copy from the home folder only (16),
 // so each is kept relative to it ("Videos/Large"), as lord-server stores it (bk_rel_valid: no empty, "." or ".." element).
 // node server/tests/backup_model_test.mjs
-import { phaseOf, wasStopped } from '../../sdk/backupstatusmodel.js';
-export { phaseOf };
+import { isCopying, phaseOf, wasStopped } from '../../sdk/backupstatusmodel.js';
+export { isCopying, phaseOf };
 
 // The safes the last backup didn't copy because they were open (status.last.safesOpen, docs/ENCRYPTED-DISKS.md section 9)
 // → [{ key, name, copied }], key a backup.* text: safeOpen has {name} and {when} (copied, in seconds), safeOpenNever {name}
@@ -130,7 +130,7 @@ export function destView(c, d, st, now) {
   if (!d || c?.pending) return v('checking', 'off');
   if (d.unreadable) return v('refused', 'bad');
   const work = workOf(st, d.id), p = d.progress;
-  const pct = p && p.totalBytes > 0 ? Math.max(0, Math.min(100, Math.floor((p.bytes * 100) / p.totalBytes))) : null;
+  const pct = p && p.totalBytes > 0 && isCopying(d) ? Math.max(0, Math.min(100, Math.floor((p.bytes * 100) / p.totalBytes))) : null;
   const silent = !!(work && work.silent);
   const phase = silent ? null : phaseOf(d);
   if (phase) return v(phase, phase === 'stopping' ? 'warn' : 'busy');

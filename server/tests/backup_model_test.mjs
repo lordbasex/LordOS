@@ -128,6 +128,8 @@ assert.equal(baseName(''), '');
     const d = { id: 'x', state: 'running', available: true, progress: { phase, stopping: false, bytes: 1, totalBytes: 4 } };
     assert.deepEqual([M.destView({ id: 'x' }, d, null, NOW).key, M.destView({ id: 'x' }, d, null, NOW).pct], [key, phase === 'copy' ? 25 : null]);
     assert.equal(M.destView({ id: 'x' }, { ...d, stopping: true }, null, NOW).key, 'stopping');
+    for (const phase of ['count', 'clean', 'save']) assert.equal(M.destView({ id: 'x' }, { ...d, state: 'paused', progress: { phase, bytes: 0, totalBytes: 4992, totalFiles: 62 } }, null, NOW).pct, null);   // paused then: no '0 %'
+    assert.equal(M.destView({ id: 'x' }, { ...d, state: 'paused', progress: { phase: 'copy', bytes: 25, totalBytes: 100 } }, null, NOW).pct, 25);
     assert.equal(M.destView({ id: 'x' }, { ...d, stopping: true }, { now: [{ dest: 'x', silent: true }] }, NOW).key, 'silent');
   }
   const cut = { id: 'x', state: 'idle', available: true, lastOk: NOW - 90000, late: true, last: { ok: -1, when: NOW - 5 } };

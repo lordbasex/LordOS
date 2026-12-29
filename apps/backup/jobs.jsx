@@ -3,7 +3,7 @@
 // model.js destView.
 import { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Button, Dropdown, MenuButton, ProgressBar, LockGlyph, useTheme, backup, formatBytes, formatDate, formatNumber, t as tr } from '@lordos/sdk';
-import { destView, phaseOf, onlyRestores, statusOf, jobRisk, openSafes, wrongFiles, needsSetup, asksPlain, foundAt, foundFirst, dropJob, takesNoMore, LIMITS } from './model.js';
+import { destView, isCopying, phaseOf, onlyRestores, statusOf, jobRisk, openSafes, wrongFiles, needsSetup, asksPlain, foundAt, foundFirst, dropJob, takesNoMore, LIMITS } from './model.js';
 import * as K from './keysmodel.js';
 import { modeLine } from './keys.jsx';
 import {
@@ -26,7 +26,7 @@ function JobCard({ job, st, vols, home, on, onClick }) {
       <Row style={{ gap: 9 }}><JobGlyph icon={job.icon} /><Label size={14} weight={600} one style={{ flex: 1, minWidth: 0 }}>{jobName(job)}</Label></Row>
       {job.dests.map((c) => {
         const d = statusOf(st, job.id, c.id), v = destView(c, d, st, nowSec());
-        return <Row key={c.id} style={{ gap: 8 }}><Dot tone={v.tone} /><Label size={12} one style={{ flex: 1, minWidth: 0 }}>{tr('backup.line.of', { name: apart(destTitle(job, c, vols, home)), what: lineOf(v, d) })}</Label></Row>;
+        return <Row key={c.id} style={{ gap: 8 }}><Dot tone={v.tone} /><Label size={12} one={v.key !== 'stopped'} style={{ flex: 1, minWidth: 0 }}>{tr('backup.line.of', { name: apart(destTitle(job, c, vols, home)), what: lineOf(v, d) })}</Label></Row>;
       })}
       {risk === 'none' || risk === 'one' ? <Row style={{ gap: 8 }}><Dot tone="off" /><Label dim size={12} one style={{ flex: 1, minWidth: 0 }}>{tr(`backup.risk.${risk}Line`)}</Label></Row> : null}
     </View>
@@ -47,7 +47,7 @@ function Field({ name, children, strong }) {
 // and why it isn't over yet: at once when the disk saves (nobody can cut that), or when it takes long to answer
 const SLOW_MS = 1500;
 function Now({ d, v }) {
-  const phase = phaseOf(d), p = d.progress || {}, stopping = phase === 'stopping';
+  const phase = phaseOf(d), p = d.progress || {}, stopping = phase === 'stopping', held = !phase && !isCopying(d);      // held: paused, and not while it copied
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     setSlow(false);
@@ -55,14 +55,14 @@ function Now({ d, v }) {
     const id = setTimeout(() => setSlow(true), SLOW_MS);
     return () => clearTimeout(id);
   }, [stopping]);
-  const what = phase === 'checking' ? tr('backup.checking') : phase ? tr(`backup.card.${phase}`)
+  const what = phase === 'checking' ? tr('backup.checking') : phase ? tr(`backup.card.${phase}`) : held ? tr('backup.paused')
     : p.totalBytes > 0 ? tr('backup.bytes', { done: formatBytes(p.bytes), total: formatBytes(p.totalBytes) }) : tr('backup.card.counting');
   const why = !stopping ? '' : p.phase === 'save' ? tr('backup.card.stoppingSave') : slow ? tr('backup.card.stoppingDisk') : '';
-  const under = why || (phase === 'counting' && p.totalFiles > 0 ? count('backup.source.files', p.totalFiles) : !phase && p.file ? apart(p.file) : '');
+  const under = why || ((phase === 'counting' || (held && p.phase === 'count')) && p.totalFiles > 0 ? count('backup.source.files', p.totalFiles) : !phase && !held && p.file ? apart(p.file) : '');
   return (
     <Field name={tr('backup.card.now')}>
       <Label>{what}</Label>
-      <ProgressBar value={phase || v.pct === null ? null : v.pct / 100} />
+      {held ? null : <ProgressBar value={phase || v.pct === null ? null : v.pct / 100} />}
       {under ? <Label dim size={why ? 12 : 11} one={!why}>{under}</Label> : null}
     </Field>
   );
@@ -181,7 +181,7 @@ function OnlyPage({ job, st, vols, home, onAsk, onBeside, onRestore }) {
 function JobPage({ job, cfg, st, vols, home, cols, onSheet, onAsk, onError }) {
   const act = (fn) => { onError(''); try { fn(); } catch (e) { onError(thrown(e)); } };
   const whole = job.sources.includes(''), risk = jobRisk(job, st);
-  const files = Math.max(0, ...job.dests.filter((c) => !c.include).map((c) => { const l = statusOf(st, job.id, c.id)?.last; return l?.when && l.ok ? l.files : 0; }));
+  const files = Math.max(0, ...job.dests.filter((c) => !c.include).map((c) => { const l = statusOf(st, job.id, c.id)?.last; return l?.when && l.ok === 1 ? l.files : 0; }));
   const out = job.exclude.length ? tr('backup.source.without', { list: listOf(job.exclude.map((x) => apart(relName(x)))) }) : whole ? tr('backup.source.noCache') : '';
   const edit = <Button final={false} label={tr('backup.change')} onClick={() => onSheet({ kind: 'job', job: job.id })} />;
   const full = job.dests.length >= LIMITS.dests;

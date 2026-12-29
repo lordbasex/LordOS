@@ -920,8 +920,8 @@ static int wait_backup(double when0) {
             double tf = json_num(pr, "totalFiles", 0), f = json_num(pr, "files", 0);
             snprintf(pc, sizeof pc, "%.0f%%", tf > 0 ? 100.0 * f / tf : 0.0);
             const char *phase = phase_text(d.root);
-            if (phase) snprintf(line, sizeof line, "%s", phase);
-            else if (!strcmp(state, "paused")) snprintf(line, sizeof line, "%s", json_bool(d.root, "battery", 0) ? TB("pausedBattery") : state_text("paused"));
+            if (!strcmp(state, "paused")) snprintf(line, sizeof line, "%s", json_bool(d.root, "battery", 0) ? TB("pausedBattery") : state_text("paused"));
+            else if (phase) snprintf(line, sizeof line, "%s", phase);
             else {
                 const char *file = json_str(pr, "file");
                 snprintf(line, sizeof line, "%s%s%.200s", say("progress", "percent", pc, "files", num_text(f, a, sizeof a), "total", num_text(tf, b, sizeof b), NULL),
