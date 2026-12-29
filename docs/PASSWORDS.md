@@ -194,7 +194,7 @@ and a table of every operation that removes or overwrites a file. In short:
   bytes and nothing else. Up to 16 in the list (`vlist.c`), 8 open.
 - Passwords asks with `lord.vault.vaults(verb, …)` (`BOP_VAULTS`, `sec/brokervaults.c`) and gets a channel for each; every request, answer and
   event says which vault it is for (`{ vault: no }`, left out for the first one).
-- One key derivation at a time among all of them, and one of them with the security key at a time.
+- One save at a time derives its key among all of them (an opening doesn't wait), and one of them with the security key at a time.
 
 ## Unlocking
 
@@ -281,7 +281,7 @@ and the sandbox. What touches Passwords:
 - The request JSON is received straight into the arena (`vw_feed` with the arena allocator) and
   the in-arena JSON reader (`vjson.c`) tokenises in place; stb_image (for QR images and photo
   previews) and the KDBX gzip inflate also allocate from the arena (`vstb.c`).
-- Argon2's work area (64–256 MiB) cannot be locked under the default limit; it is `DONTDUMP`
+- Argon2's work area (64–256 MiB, or what a file made elsewhere asks for: `docs/PASSWORDS-KDBX.md` 3.6) cannot be locked under the default limit; it is `DONTDUMP`
   and wiped after each derivation. The test VM has no swap.
 
 ## Clipboard

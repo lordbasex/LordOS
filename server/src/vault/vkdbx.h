@@ -31,6 +31,11 @@ int  kd_for_both(const Vault *v);                          /* 1: it needs a pass
 void kd_forget(Vault *v);                                  /* what was proved, and a change that was prepared: not any more */
 int  va_both(void);                                         /* 1: a change after which it needs the password and a key */
 unsigned va_gen(void);                                     /* it changes with everything prepared or given up */
+/* the ways that a change leaves out, as this request says ("out": their ids); each request of a change says them again. va_out: 1, this one is; 2, it is the one
+ * being taken off. A key that is left out is never the one that confirms, nor asked for its PIN or a touch */
+const char *va_outs(const Vault *v, const Vj *j);           /* why not, or NULL: an id that isn't one of its ways any more is refused, never passed over */
+int  va_out(const uint8_t id[8]);
+uint32_t kd_stays(Vault *v);                                /* the slots that go on opening it after a change without being touched, one bit each */
 void va_tick(void);                                        /* one prepared a long time ago is forgotten */
 void va_disarm(void);
 

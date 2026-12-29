@@ -148,6 +148,29 @@ previous group, or something else only 4 has, and then changes it without a word
 
 A 4.0 file stays 4.0 unless it needs something of 4.1.
 
+### 3.6 How much a file may ask for
+
+A `.kdbx` says how much memory and how many passes its derivation takes, and whoever made the file chose them. Passwords accepts what 0.8.10.5
+did: up to 2 GiB for Argon2 (`kdf-memory` over that) and 500 million rounds of the older derivation. One that asks for more than 512 MiB, or
+for more than 4 GiB of memory times passes, says so before anything is typed, with how much it asks for (`asks`).
+
+Measured with the installed 0.8.10.5, the password typed in Passwords, in a virtual machine with 2 processors, 2 GB of memory and 1 GB of swap:
+
+| The file | It opened in | Least memory left |
+|---|---|---|
+| Argon2, 64 MiB, 9 passes (what LordOS writes) | 0.6 s | |
+| 512 MiB, 2 passes | 2.1 s | |
+| 768 MiB, 2 passes | 6.1 s | 627 MB |
+| 900 MiB, 2 passes | 10.2 s | 486 MB |
+| 1 GiB, 2 passes | 12.7 s | 325 MB |
+| 1 GiB, 10 passes | 74.8 s | 304 MB |
+| 1.5 GiB, 2 passes | 40.1 s | 39 MB |
+| 2 GiB, 1 pass | no: after ten minutes the kernel ended `lord-vault`, and only it | none |
+| 227 million rounds of the older derivation (5 s in the program that chose them) | 4.1 s | |
+
+**For later:** stopping an opening that is under way (closing the window doesn't stop it); offering to lower a file's memory from Passwords; and
+looking at the memory that is free before starting, which matters most with several heavy vaults opened at once, or on a computer with little memory and no swap.
+
 **A safe's password** (`docs/ENCRYPTED-DISKS.md` 4.4), when the person chose to keep it in Passwords, is an ordinary item of the
 category *Safe*, with the safe's file and its identity as fields. It is converted, moved and taken back like the rest, and
 "Open with Passwords" works with either kind of vault (`build/safe-vault-e2e`). Nothing the safe needs is only there: its header, with
@@ -235,7 +258,7 @@ password, more work per try, and converting all go through one function each sid
    another program put on the file counts only if the file has really stopped opening with the one it had. The file read this way
    must be this same vault (7.4); a different vault that happens to open with the typed key is refused, not merged.
 2. If something is taken away, each security key they want to keep is touched. The ones that aren't at hand are dropped,
-   and the sheet says which before going on. There is always a new recovery key.
+   and the sheet says which before going on. There is always a new recovery key. (In a vault that needs both, the ones that aren't at hand go on: 4.4.)
 3. The new file is written beside, read back from the disk, opened with the new password and with each way, and
    compared. Then it takes the vault's place in one rename.
 4. Only then is the answer given and the recovery key shown. If it was never seen (a power cut), the next unlock says so
@@ -320,8 +343,18 @@ because the wrap's cipher doesn't commit to its key: one wrap can be made that s
 A key's salt and `pk` stay the same through all of it, so one answer of the key, had by somebody who could read it (a device between the key and the
 computer), goes on being that key's until it is taken off and added again.
 
-**Each key they want to keep is touched**, or goes, after it is said. The code can also keep one that isn't at hand, through its `pk` and `a`: that is off
-(`KEEP_ABSENT`) until the maintainer says so. Only a key this computer knows would be kept (below), and only with a good `check`.
+**A key that isn't at hand goes on opening it** when the vault needed both and goes on needing both (docs/UNLOCK-METHODS.md, U3). The new wrap for it is made with its
+`pk` and its `a`, so nothing is asked of it. Two conditions, and both are needed: it is one this computer knows (below), and its `check` is good. The window
+lists every key with *Goes on working* or *Remove this key*:
+
+- **One that is removed** isn't among the new ways: `lord-vault` looks for its credential and its `pk` in what it made before writing it. It can't be the one that
+  confirms the change either (`key-out`). It is asked whether it is the one plugged in without its PIN and without a touch.
+- **One that this computer can't check** (it doesn't know it, or what it knew is gone or damaged) has to be touched, or removed. If neither is said, nothing is made, and the answer
+  names it (`keys-away`). None is dropped in silence.
+- **What was chosen is about the keys that were on the screen.** An id that isn't one of the vault's any more is refused (`changed-now`), never passed over.
+
+Where it doesn't apply, each key is touched, or goes, after it is said: when the mode begins or ends, when the password was changed by another program, and in a vault that opens
+with the key alone or with either, whose ways have nothing public that a new wrap could be made with.
 
 **The password is another** when the mode begins. A copy of before opens with the old one alone, so it would say whether a guess is right.
 
@@ -331,17 +364,23 @@ it was taken away from since. So `v-<id>/known` keeps, for a vault of this mode 
 is opened here, and when the person says that a change was theirs. Then:
 
 - **Before anything is typed**, a file that no longer asks for both (`both`), whose block is another (`another`) or that has a way never seen here (`added`) is
-  told, and `unlock` refuses with `asks-less` unless the person says to open it anyway. Their yes is for that file: the status gives `lessMark`, a hash
+  told. One that says nothing of its ways, or nothing that can be read, is `another` too: a file with a password and no more is the easiest to put
+  there. `unlock` refuses with `asks-less` unless the person says to open it anyway. Their yes is for that file: the status gives `lessMark`, a hash
   of what was said and of the file's whole header, and `unlock` takes it back as `anyway`. It is made again of the bytes that are being opened, and any
   other file is asked about again. `prepare` with `rekey` takes it the same way, as `sure`.
 - **Once open**, that file, or one whose own key is another although its block looks right, can only be looked at. Nothing of this computer goes in it: no
   save, no waiting change, no joining with the version kept here. "It was me" (`ways-mine`, only a person who is at the computer) makes it known, and the
   vault is opened again. "It wasn't me" closes it. If all there was is a key more, the vault is still theirs: it opens as ever, and the next change of how it
   opens leaves that key out.
+  If another program had only dropped the block, its own key is the one that is known: the vault opens to stay, and the block is put back.
+- **The recovery key is always one of the ways offered** for such a file, whatever the file says of itself.
 - **While it is open here**, a file with another key isn't joined until they say that it was them (`ways-ask`).
 - A file of the other kind (`.lvault`) in that place is never opened as the vault.
 - **A change made here** is noted before its file takes the vault's place (`known-next`: a hash of that file's header, and what is to be remembered with it),
-  so that a power cut right after it isn't taken for somebody else's change.
+  so that a power cut right after it isn't taken for somebody else's change. It is taken only for the file with that very header, and it goes only once what it says has
+  been written in `known`.
+- **A new recovery key that nobody saw**, because the power went after its file took its place and before it was shown, is said the next time the vault is
+  open, with a button to make another. The one from before no longer opens it.
 
 With nothing remembered, as on a computer that sees the vault for the first time, nothing is said: it can't be known.
 

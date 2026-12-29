@@ -14,7 +14,7 @@
 
 #define SUA_FIELDS 4            /* fields of one request (a password, its repeat, the old one, a PIN) */
 #define SUA_PLAIN  8            /* plain members of one request */
-#define SUA_STR    256          /* a plain member's text, bytes with its NUL */
+#define SUA_STR    288          /* a plain member's text, bytes with its NUL */
 #define SUA_REQ_MAX 8192        /* a request built here */
 #define SUA_ARGS_MAX 2048       /* the app's plain members, as JSON */
 

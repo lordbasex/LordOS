@@ -38,7 +38,7 @@
   const event = (e) => out.push({ id: 0, kind: 'evt', data: e });
   V.plug = (k) => { V.key = k; out.push({ id: 0, kind: 'key' }); };
   const status = () => ({ ok: true, main: { exists: V.exists, unlocked: V.open, count: items.length, autolock: 300, places: true, format: 'kdbx', mainKey: V.both ? 'recovery' : 'password', both: V.both || undefined, kdf: { alg: 'argon2', mib: 64, passes: 9 },
-    slots: V.exists ? V.slots[V.both ? 'both' : 'one'] : [], place: { ok: true, state: 'ok', kind: 'kdbx', name: 'Passwords.kdbx', folder: '~/Passwords' }, ...V.main }, login: { exists: true, unlocked: true, slots: [] } });
+    slots: V.exists ? V.slots[V.both ? 'both' : 'one'].filter((s) => !(V.gone || []).includes(s.id)).map((s) => (s.type === 'both' && !(V.odd || []).includes(s.id) ? { ...s, stays: true } : s)) : [], place: { ok: true, state: 'ok', kind: 'kdbx', name: 'Passwords.kdbx', folder: '~/Passwords' }, ...V.main }, login: { exists: true, unlocked: true, slots: [] } });
   // → [answer, does it need a touch]
   const answer = (op, q) => {
     if (V.errors[op]) { const e = V.errors[op]; delete V.errors[op]; return [{ ok: false, error: e }]; }
@@ -53,6 +53,7 @@
     }
     if (op === 'create') { V.exists = V.open = true; V.both = q.method === 'both'; return [{ ok: true, recovery: code }, V.both || q.method === 'fido', V.both || q.method === 'fido']; }
     if (op === 'slot-add') return [{ ok: true, slot: q.new ? 'dd' : V.touches || 'aa' }, q.method === 'fido', !!q.new];
+    if ((op === 'password-change' || op === 'recovery-new') && q.out) V.gone = q.out.split(',');
     if (op === 'password-change' || op === 'recovery-new') return [{ ok: true, recovery: code }];
     if (op === 'ways-mine') { if (q.mine === false && V.main.readOnly && V.theirs) return [{ ok: false, error: 'read-only' }]; V.main = {}; V.open = false; return [{ ok: true }]; }
     if (op === 'lock') { if (V.lockFails) return [{ ok: false, error: V.lockFails }]; V.open = false; return [{ ok: true }, false, false, V.lockSlow]; }

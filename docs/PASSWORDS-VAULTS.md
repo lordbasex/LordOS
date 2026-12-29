@@ -372,7 +372,7 @@ Why not all in one process: `vault.c`, `vkdbx.c`, `safevault.c` and `mailkeys.c`
 of places, and changing them is the way to break the vault of somebody who only has one. And a `.kdbx` that comes from
 somebody else (a shared one, from work) is read by our parser: in a process of its own, a mistake there finds only that
 vault's keys. The cost is a few megabytes for each open vault, and up to 8 MiB of locked memory each. At most 8 open at once,
-and only one derives a key at a time.
+and a save waits for its turn to derive a key; an opening doesn't, as in 0.8.10.5.
 
 `lord-server` has a table of vaults instead of one record (`vplace.c`), sends each request to its process (`vclient.c`), and
 never has a key. Passwords gets one channel for each open vault, asked with a closed operation that only that package has. Its
@@ -487,7 +487,7 @@ of 2026-12-28 (compatible, always) those two can't be what is offered first, and
 |---|---|
 | The list: read strictly, written whole, with the one from before | `vlist.c` |
 | Each vault's place, record and folder; the list against `place` at each start | `vplace.c` |
-| A process for each open vault, the eight, the lock clocks, one key derivation at a time | `vclient.c`, `vault.c` |
+| A process for each open vault, the eight, the lock clocks, a turn for the derivation of a save | `vclient.c`, `vault.c` |
 | What Passwords can ask for them | `brokervaults.c`: one operation, `BOP_VAULTS`, with fixed verbs |
 | Every vault's folder kept from other apps | `fsops.c`, `apps.c` |
 | What is on the screen | `apps/passwords/Vaults.jsx` |

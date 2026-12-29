@@ -160,12 +160,20 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     settings, with *Ask for Both…*. It is never what is offered first. Before you choose, Passwords says what it costs: other password programs, and phones, will open that
     vault only with the recovery key, so don't lose it. Each vault has its own way, and going back asks for another password, because older copies of the
     file open with today's.
+    - **Your other keys go on working when you change something.** A new password or a new recovery key doesn't ask you to touch the key you keep somewhere else. If one was
+      lost or stolen, *Remove this key* leaves it out, by its name. A key that this computer can't check has to be touched or removed, and Passwords says which.
   - **Passwords says when a vault asks for less than it did.** If this computer knew it as asking for both and now one is enough, or somebody added a key, it says so
     before you type anything. If it wasn't you, close it; you can also open the last copy this computer keeps. Until you answer you can look, and nothing is saved in it.
   - **Passwords knows your security key.** The sheets say to plug it in, that it has a PIN, or that it has none, with a button to give it one there. They say
     that the PIN is the key's and not the vault's password, when the PIN is locked, and when a key also answers without its PIN. No serial number is read.
   - **A new recovery key whenever you want.** *Make a New One…*, in the vault's settings, beside the date of the one there is. It asks why and says what the old one
     still opens. A new recovery key asks for one of its groups back, to be sure that you wrote it down.
+  - **A file that asks for a lot of memory says so before you type.** Another password program can make a vault that takes a gigabyte to open. It
+    opens as before, and Passwords says how much it asks for and that it may take a minute or more.
+  - **A file is in the place of your vault and says nothing of how it opens:** if this computer knew the vault as asking for both, it says so before you type
+    anything in it. The recovery key is always offered there.
+  - **An old list of vaults can't mix them up.** If you put your folder back from a copy, a new vault never gets the folder where an earlier one's versions
+    are, and removing a vault with its versions deletes only its own.
   - **A file that is a copy of a vault in the list** is recognised when adding it, and Passwords offers to join it instead.
   - A real security key in two vaults hasn't been tried.
 - **A double click on a `.kdbx` opens it in Passwords.** From Files, the desktop, a search, *Open With* or a Linux program. If that vault is

@@ -134,6 +134,8 @@ const uint8_t *kdbxw_public(const KdbxDoc *d, const char *name, size_t *len);
 const uint8_t *kdbxw_public_of(const uint8_t *file, size_t n, const char *name, size_t *len);
 /* how long its header is, with its end; 0: it has none that can be read */
 size_t kdbxw_header_len(const uint8_t *file, size_t n);
+/* what its header says its derivation is, before anything is typed: only to say it. 0, or -1 */
+int kdbxw_kdf_of(const uint8_t *file, size_t n, KdbxKdf *k);
 int    kdbxw_public_set(KdbxDoc *d, const char *name, const uint8_t *v, size_t len);
 
 #endif

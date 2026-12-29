@@ -716,6 +716,28 @@ const uint8_t *kdbxw_public_of(const uint8_t *f, size_t n, const char *name, siz
     return NULL;
 }
 
+int kdbxw_kdf_of(const uint8_t *f, size_t n, KdbxKdf *k) {
+    if (n < 12 || memcmp(f, SIG, 8) || (f[10] != 4 && f[10] != 3) || f[11]) return -1;
+    const size_t hd = f[10] == 4 ? 5 : 3;
+    for (size_t p = 12; n - p >= hd;) {
+        uint8_t id = f[p];
+        size_t sz = hd == 5 ? rd32(f + p + 1) : (size_t)f[p + 1] | (size_t)f[p + 2] << 8;
+        p += hd;
+        if (!id || sz > n - p) return -1;
+        if (hd == 3 && id == 6 && sz == 8) { *k = (KdbxKdf){ KDBX_KDF_AES, rd64(f + p), 0, 1 }; return 0; }
+        if (hd == 5 && id == 11) {
+            KdbxDoc d;
+            memset(&d, 0, sizeof d);
+            int r = sz < 2 ? -1 : split_kdf(&d, f + p, sz);
+            sm_free(d.kdfx);
+            *k = d.kdf;
+            return r;
+        }
+        p += sz;
+    }
+    return -1;
+}
+
 size_t kdbxw_header_len(const uint8_t *f, size_t n) {
     if (n < 12 || memcmp(f, SIG, 8) || f[10] != 4 || f[11]) return 0;
     for (size_t p = 12; n - p >= 5;) {

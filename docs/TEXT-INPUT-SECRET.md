@@ -131,8 +131,8 @@ are secret fields all the same, **for the system apps only** (never a third-part
 |---|---|---|---|---|
 | `vault.unlock` | Passwords | `password`, `recovery`, `pin` | `method`, `v`, `anyway` (the mark of the file the person was told about, docs/PASSWORDS-KDBX.md 4.4) | lord-vault's `unlock` |
 | `vault.create` | Passwords | `password`, `repeat` (compared, not sent), `pin` | `method`, `newkey` | `create` |
-| `vault.password-change` | Passwords | `old`, `password`, `repeat` | | `password-change` |
-| `vault.slot-add` | Passwords | `password`, `repeat`, `pin` | `method`, `label`, `newkey` | `slot-add` |
+| `vault.password-change` | Passwords | `old`, `password`, `repeat` | `out` | `password-change` |
+| `vault.slot-add` | Passwords | `password`, `repeat`, `pin` | `method`, `label`, `newkey`, `new`, `out` | `slot-add` |
 | `vault.import`, `vault.import-vault` | Passwords | `password` | `name` | `import`, `import-vault` |
 | `vault.mailkey-backup`, `vault.mailkey-import` | Passwords | `pass`, `repeat` | `eid` / `kind` | the same requests |
 | `mail.auth` | Mail | `password` | `acct`, `user`, `label`, `strip` (`spaces`), `alsoAcct`, `alsoUser`, `alsoLabel` | the keyring item (owner `mail`, service `mail:<acct>`) and lord-maild's `auth`; with `also`, the same for the provider's other account |

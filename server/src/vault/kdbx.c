@@ -18,9 +18,9 @@
 #include <strings.h>
 
 uint64_t kdbx_max_aes_rounds = 500000000ull;
-/* what a file may ask for to be opened. lord-vault has 1 GB for everything, all of it locked, and over 768 MB the system holds it back: measured, 760 MiB take 1.2 s
- * and 860 don't end in 25 s, nor did they before this limit. Said, better than a window that never answers */
-uint64_t kdbx_max_argon_kib = 744ull * 1024, kdbx_max_argon_work = 128ull * 1024 * 1024;
+/* What a file may ask for to be opened. lord-vault has 1 GB, and what doesn't go in it goes to swap: slow, and it opens. No less than in 0.8.10.5,
+ * which opened files of 1.5 GiB on a computer with 2 GB (docs/PASSWORDS-KDBX.md 3.6): nobody loses a vault by updating */
+uint64_t kdbx_max_argon_kib = 2ull * 1024 * 1024, kdbx_max_argon_work = 128ull * 1024 * 1024;
 
 size_t kdbx_max_payload = 512u * 1024 * 1024;
 

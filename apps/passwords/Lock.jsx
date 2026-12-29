@@ -5,7 +5,7 @@
 // The passwords, the security key's PIN and the recovery key are typed into secret fields in the app's own process
 // (PasswordField, docs/TEXT-INPUT-SECRET.md "Isolated apps"): the session takes the keys and builds the request for
 // lord-vault from the fields; this code holds a count and a handle.
-import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, Segmented, Dropdown, print, fs, useNarrow, AskLess, LessWas, lessTitle, lessText, RecoveryKeyView, ScrollView, useMoreBelow, MoreBelow, useKeyboard, hasTextFocus, useAppWindow, wm, t } from '@lordos/sdk';
+import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, Segmented, Dropdown, print, fs, useNarrow, AskLess, LessWas, lessTitle, lessText, RecoveryKeyView, ScrollView, useMoreBelow, MoreBelow, useKeyboard, hasTextFocus, useAppWindow, wm, formatBytes, t } from '@lordos/sdk';
 import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { app, req, reqSecret, reqOf, reqSecretOf, PLAIN, refreshStatus, errorText, toast, appMode, placesOk, askPlace, curVault, vsheet, nextOffer, several, vaultOf, choose, shutVault } from './api.js';
@@ -93,8 +93,9 @@ export function UnlockForm({ prep, methods, button, onDone, onCancel, onCopy, sh
   const [seen, setSeen] = useState(null);          // another vault's status, asked again
   const main = seen || of || st.status?.main || {};
   const slots = main.slots || [], needsBoth = slots.some((s) => s.type === 'both');
-  // a .kdbx doesn't say from outside whether its password goes with a key file
-  const has = (type) => (methods ? methods.includes(type) : slots.some((s) => s.type === type) || (main.format === 'kdbx' && !needsBoth && !main.unlocked && ['password', 'passkey', 'keyfile'].includes(type)));
+  // a .kdbx doesn't say from outside whether its password goes with a key file. The recovery key is always a way in to one that asks for less than it did,
+  // whatever the file says of itself
+  const has = (type) => (methods ? methods.includes(type) : slots.some((s) => s.type === type) || (type === 'recovery' && !!main.less) || (main.format === 'kdbx' && !needsBoth && !main.unlocked && ['password', 'passkey', 'keyfile'].includes(type)));
   const main0 = !methods && (needsBoth ? 'both' : slots[0]?.type);
   const first = main0 && has(main0) ? main0 : ['password', 'passkey', 'keyfile', 'both', 'fido', 'recovery'].find(has) || 'password';
   const [method, setMethod] = useState(first);
@@ -169,6 +170,7 @@ export function UnlockForm({ prep, methods, button, onDone, onCancel, onCopy, sh
         <PasswordField field={rec} autoFocus placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" onSubmit={go} style={{ direction: 'ltr' }} />
       )}
       {err ? <Text style={{ fontSize: 12, color: RED, textAlign: 'center', lineHeight: 17 }}>{err}</Text> : null}
+      {!prep && !main.unlocked && main.asks ? <Hint>{t('passwords.unlock.asks', { size: formatBytes(main.asks * 1048576) })}</Hint> : null}
       <Button primary disabled={!busy && needKey && !k.ready} label={busy ? (st.touch ? t('passwords.fido.touchShort') : t('passwords.unlock.working')) : button || t('passwords.unlock.button')} onClick={busy ? undefined : go} />
       {ms != null && <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'center' }}>{t('passwords.unlock.took', { ms })}</Text>}
       {picking && <FilePicker title={t('passwords.unlock.chooseKeyfile')} onClose={() => setPicking(false)} onPick={(p) => { setKeyfile(p); setPicking(false); }} />}
@@ -399,7 +401,9 @@ export function BothNote() {
 // ---- recovery key ----
 
 // It goes on only when one of its groups has been typed back: the paper is there, and it says what it should
-export function RecoveryView({ code, both, onDone }) {
+// now: the names of the keys that open it after the change, when some weren't here
+export function RecoveryView({ code, both, now, onDone }) {
+  const th = useTheme();
   const [saving, setSaving] = useState(false);
   const [ok, setOk] = useState(false);
   const write = fs.useWrite();
@@ -416,7 +420,7 @@ export function RecoveryView({ code, both, onDone }) {
         }} />}>
       <Head pic={<View style={{ width: 56, height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(180deg, #38c6d4, #1f6fd1)' }}>
         <Glyph kind="key" size={32} color="#fff" /></View>} title={t('passwords.recovery.title')} sub={t(both ? 'passwords.both.recoveryBody' : 'passwords.recovery.body')} />
-      <RecoveryKeyView code={code} onOk={setOk} onEnter={() => ok && onDone()} onSave={() => setSaving(true)} note={<KeyKept />}
+      <RecoveryKeyView code={code} onOk={setOk} onEnter={() => ok && onDone()} onSave={() => setSaving(true)} note={now?.length ? <><KeyKept /><Text style={{ fontSize: 12, color: th.textDim, lineHeight: 16 }}>{t('passwords.file.others.now', { names: now.join(', ') })}</Text></> : <KeyKept />}
         onPrint={appMode ? null : () => print.open({ title: t('passwords.recovery.printTitle'), text, secret: true })}
         texts={{ print: t('passwords.recovery.print'), save: t('passwords.recovery.save'), type: (n) => t('safes.recovery.type', { n }), wrong: t('safes.recovery.notIt') }} />
       <Button primary disabled={!ok} label={t('passwords.recovery.done')} onClick={() => ok && onDone()} />

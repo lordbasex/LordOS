@@ -228,6 +228,27 @@ void va_tick(void) { if (arm && mono() - arm->at > 900000) va_disarm(); }
 int va_armed(void) { return arm ? arm->what : VA_NONE; }
 int va_both(void) { return arm && arm->what == VA_CHANGE && arm->both == 1; }
 unsigned va_gen(void) { return arm_gen; }
+static char outs[KWAYS_MAX][17];
+static int nouts;
+const char *va_outs(const Vault *v, const Vj *j) {
+    int t = v->k ? vj_get(j, 0, "out") : -1;
+    char *s = t >= 0 ? vj_str(j, t) : NULL, w[17];           /* "id,id", from the closed table of secret/secuse_app.c */
+    size_t n = s ? strlen(s) : 0;
+    const char *err = t >= 0 && (!s || !v->k->o || (n && n % 17 != 16) || n > 17 * KWAYS_MAX) ? "bad-request" : NULL;
+    nouts = 0;
+    for (size_t at = 0; !err && at < n; at += 17) {
+        int is = 0;
+        for (int k = 0; k < v->k->o->w.n; k++) { hexs(v->k->o->w.w[k].salt, 8, w); is |= v->k->o->w.w[k].type == KW_BOTH && !memcmp(s + at, w, 16); }
+        if (s[at + 16] && s[at + 16] != ',') err = "bad-request";
+        else if (!is) err = "changed-now";                   /* the ways changed while the window was open: they choose again, from what there is */
+        else snprintf(outs[nouts++], 17, "%.16s", s + at);
+    }
+    sm_free(s);
+    if (err) nouts = 0;
+    return err;
+}
+static int out_is(const char *id) { for (int i = 0; i < nouts; i++) if (!strcmp(outs[i], id)) return 1; return 0; }
+int va_out(const uint8_t id[8]) { char s[17]; hexs(id, 8, s); return arm && arm->what == VA_CHANGE && !strcmp(arm->slot, s) ? 2 : out_is(s); }
 void va_disarm(void) {
     if (!arm) return;
     arm_gen++;
@@ -533,7 +554,7 @@ static int known_has(const Known *w, const KWay *y) {
 static size_t known_make(const char *id, const Opens *o, const KWKeep *only, uint8_t b[KNOWN_MAX]) {
     Known w;
     if (!kways_is_both(&o->w)) return 0;
-    if (only && (known_read(id, &w) || w.bad)) only = NULL;
+    if (only && known_read(id, &w)) only = NULL;         /* (what was known and can't be read isn't taken for all of them: only this one) */
     memcpy(b, "LORDKNW1", 8);
     memcpy(b + 8, o->w.id, 16);
     known_key(o->comp, b + 24);
@@ -545,10 +566,10 @@ static size_t known_make(const char *id, const Opens *o, const KWKeep *only, uin
     b[56] = (uint8_t)n;
     return 57u + 32u * (size_t)n;
 }
-static void known_put(const char *id, const uint8_t *b, size_t n) {
+static int known_put(const char *id, const uint8_t *b, size_t n) {
     char p[80];
     own_path(id, KNOWN, p, sizeof p);
-    if (n) own_write(p, b, n); else unlinkat(vault_dirfd, p, 0);
+    return n ? own_write(p, b, n) : unlinkat(vault_dirfd, p, 0) && errno != ENOENT ? -1 : 0;
 }
 /* the vault as it is open now */
 static void known_write(const Kd *k, const KWKeep *only) {
@@ -570,7 +591,7 @@ static int next_note(const char *id, const Opens *o, const KWKeep *only, const u
     size_t m = known_make(id, o, only, b + 32);
     return own_write(own_path(id, KNOWN_NEXT, p, sizeof p), b, 32 + m);
 }
-/* the vault's file is that one: from now on it is what is known. 1: it was */
+/* the vault's file is that one, and not another that came in its place: from now on it is what is known. The note goes only once that is written. 1: it was */
 static int next_take(const char *id, const uint8_t *f, size_t n) {
     char p[80];
     uint8_t h[32];
@@ -578,9 +599,21 @@ static int next_take(const char *id, const uint8_t *f, size_t n) {
     uint8_t *b = id[0] ? own_read(own_path(id, KNOWN_NEXT, p, sizeof p), &m) : NULL;
     int r = 0;
     if (b && m >= 32 && m <= 32 + KNOWN_MAX) { header_hash(f, n, h); r = !memcmp(h, b, 32); }
-    if (r) { known_put(id, b + 32, m - 32); next_drop(id); }
+    if (r && known_put(id, b + 32, m - 32)) r = 0;          /* no room: noted still, for the next time */
+    if (r) next_drop(id);
     free(b);
     return r;
+}
+/* A change of ours that nobody had confirmed did reach the file: this is its key. What is known is what was going to be, and not what is in the file by now:
+ * somebody may have saved over it, with a way more */
+static void next_keep(const char *id, const uint8_t comp[32]) {
+    char p[80];
+    uint8_t h[32];
+    size_t m = 0;
+    uint8_t *b = own_read(own_path(id, KNOWN_NEXT, p, sizeof p), &m);
+    known_key(comp, h);
+    if (b && (m == 32 || (m >= 32 + 57 && m <= 32 + KNOWN_MAX && !memcmp(b + 32 + 24, h, 32))) && !known_put(id, b + 32, m - 32)) next_drop(id);
+    free(b);
 }
 /* 1: it opens in another way than this computer knows, and the person has to say whether it was them. comp opened it, and w are its ways */
 static int ways_new(const char *id, const uint8_t comp[32], const KWays *w) {
@@ -592,25 +625,30 @@ static int ways_new(const char *id, const uint8_t comp[32], const KWays *w) {
 }
 
 /* The same before it is open, by what the file says to anyone: "both", it doesn't ask for both any more; "another", they are other ways; "added", there is one
- * that this computer never saw. NULL: as it was, or nothing is known of it here. A file whose block was dropped by another program has none: it is opened with
- * ours, or in a way that ways_new sees */
+ * that this computer never saw. NULL: as it was, or nothing is known of it here. there 0: it says nothing of its ways, or nothing that can be read. Another
+ * program may have dropped them, and then ours open it; or it is a file that somebody put there, the easiest one to make: "another" too, before a password is typed in it */
 static const char *ways_less(const char *id, const KWays *w, int there) {
     Known k;
-    if (known_read(id, &k) || !there) return NULL;
-    if (k.bad) return "another";
+    if (known_read(id, &k)) return NULL;
+    if (k.bad || !there) return "another";
     if (!kways_is_both(w)) return "both";
     if (memcmp(w->id, k.id, 16)) return "another";
     for (int i = 0; i < w->n; i++) if (!known_has(&k, &w->w[i]) && !not_theirs(&w->w[i])) return "added";
     return NULL;
 }
 
+/* the ways that a file says it has, before it is open. 0: it says nothing of them, or nothing that can be read */
+static int says_ways(const uint8_t *f, size_t n, KWays *w) {
+    size_t bn = 0;
+    const uint8_t *b = kdbxw_public_of(f, n, KWAYS_ITEM, &bn);
+    return b && !kways_parse(w, b, bn);
+}
 /* of a file as it is on the disk */
 static const char *file_less(const char *id, const uint8_t *f, size_t n) {
     KWays w;
-    size_t bn = 0;
+    if (!kdbx_is(f, n) || (n > 10 && f[10] == 4 && !kdbxw_header_len(f, n))) return NULL;      /* cut short, or not one: nothing opens it, and that is what is said */
     next_take(id, f, n);
-    const uint8_t *b = kdbxw_public_of(f, n, KWAYS_ITEM, &bn);
-    return ways_less(id, &w, b && !kways_parse(&w, b, bn));
+    return ways_less(id, &w, says_ways(f, n, &w));
 }
 /* what the person was told about, so that their yes is for that file and not for another one that came after: of what it says of itself (its whole header, which
  * is another at each save) and of what they were told */
@@ -622,6 +660,13 @@ static void file_mark(const char *kind, const uint8_t *f, size_t n, char o[65]) 
     sha256(b, sizeof b, h);
     hexs(h, 32, o);
 }
+/* It says so before anything is typed: over half a GiB, or 4 GiB of memory times passes, it may take minutes */
+static uint64_t asks_a_lot(const uint8_t *f, size_t n) {
+    KdbxKdf k;
+    if (kdbxw_kdf_of(f, n, &k) || k.alg == KDBX_KDF_AES || !k.mem_kib) return 0;
+    return k.mem_kib > 512 * 1024 || k.iter > (4ull << 20) / k.mem_kib ? k.mem_kib : 0;
+}
+static uint64_t asks_kib;                                  /* a file that asks for a lot to be opened: how much memory. 0: it doesn't, or not known */
 static const char *less_now;                               /* of the vault that is locked, as it was when it was looked at (kd_probe) */
 static char less_mark[65];                                 /* and what the yes is for (file_mark) */
 static char ask_mark[65];                                  /* the same, of the one that is open here and that somebody gave another key ("ways-ask") */
@@ -1125,12 +1170,13 @@ void kd_probe(Vault *v) {
     v->exists = 1;                                       /* there is one, even if it can't be reached now */
     where_vault(id);
     less_now = NULL;
+    asks_kib = 0;
     less_mark[0] = 0;
     if (vp_source(v, &fd, &kdbx, err, sizeof err)) { memset(&w, 0, sizeof w); if (copy_read(id, &w, &cp)) w.n = 0; main = cp.main; slots_of(v, NULL, &w, main, NULL); return; }
     uint8_t *b = read_all(fd, &n);
     close(fd);
     if (!b) v->exists = -1;
-    else if (kdbx) { ways_of_file(id, b, n, &w, &main); less_now = file_less(id, b, n); if (less_now) file_mark(less_now, b, n, less_mark); slots_of(v, NULL, &w, main, NULL); }
+    else if (kdbx) { ways_of_file(id, b, n, &w, &main); less_now = file_less(id, b, n); asks_kib = asks_a_lot(b, n); if (less_now) file_mark(less_now, b, n, less_mark); slots_of(v, NULL, &w, main, NULL); }
     else if (vf_parse(b, n, &v->h) != VF_OK) v->exists = -1;
     free(b);
 }
@@ -1457,7 +1503,7 @@ static int absorb(Vault *v, int fd, char *err, size_t errn) {
     sm_wipe(comp, sizeof comp);
     if (r) return -1;
     k->behind = 0;
-    if (mine) known_write(k, NULL);                      /* our own change, that nobody had confirmed */
+    if (mine) next_keep(k->id, k->o->comp);
     if (k->older && !k->ro && mail_missing(k, &k->d)) k->dirty = 1;      /* an earlier save, but the files of Mail's keys are the ones of now */
     sm_free(k->maybe);
     k->maybe = NULL;
@@ -1893,6 +1939,10 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
         else if (vc_random(x, 16)) r = -1;
         else hexs(x, 16, k->id);
     }
+    /* one that said nothing of its ways, and it is the very key that is known: another program dropped them from the person's own file, and it stays open.
+     * Whoever had that key once could have written in the file as it was, without a word */
+    KWays said;
+    if (less && !says_ways(b, n, &said)) less = NULL;
     /* a vault that needs both, and that opens in another way than this computer knows: it opens to look at, and nothing of ours goes in it */
     int ask = !r && armed != VA_COPY && (less || ways_new(wid, comp, &w) || (strcmp(wid, k->id) && ways_new(k->id, comp, &w)));
     /* one of several: lord-server says whether it is one of the list already (a copy, which isn't opened as another vault), and brings
@@ -2233,15 +2283,22 @@ static int rotated(Opens *o, int main, const VFactors *f, char rec[48], KWKeep *
 }
 
 /* The same for a vault that needs its password and a key: pw and both, the password's cost and salt and its key; the keys that were touched or
- * made now (arm), the ones of the vault that answered when the person showed who they are (both), and, when it already needed both (keep) and
- * KEEP_ABSENT says so, the rest it has, which aren't here. Of those, only the ones this computer knows (known), and only if the block says that who put them
- * there had the ring key (kways_keep). drop: the one taken off. *left: how many are left out */
-#if defined VKDBX_TEST
-int vkdbx_test_absent;
-#define KEEP_ABSENT vkdbx_test_absent
-#else
-#define KEEP_ABSENT 0      /* a key that isn't at hand is kept by its public half: not until the maintainer says so (docs/UNLOCK-METHODS.md, U3). So far each one is touched, or left out */
-#endif
+ * made now (arm), the ones of the vault that answered when the person showed who they are (both), and, when it already needed both (keep), the rest it
+ * has, which aren't here: they go on opening it, by their halves (docs/UNLOCK-METHODS.md, U3). Of those, only the ones this computer knows (known), and only if
+ * the block says that who put them there had the ring key (kways_keep). What the person leaves out goes first, touched or not: drop, the one taken off; outs, a
+ * lost or a stolen one; and one they said wasn't theirs. One that can't be kept and of which nothing was said: "keys-away", *left of them in away, and nothing is made */
+static int goes(const KWay *y, const char *drop) { char id[17]; way_id(y, id); return !strcmp(id, drop) || out_is(id) || not_theirs(y); }
+/* by itself, without being touched: it is known here, and it is as who had the ring key put it */
+static int stays(const Known *kn, const Opens *o, int i, KWKeep *g) { return known_has(kn, &o->w.w[i]) && !kways_keep(&o->w, i, o->ring, g); }
+uint32_t kd_stays(Vault *v) {
+    Known kn;
+    KWKeep g;
+    uint32_t r = 0;
+    if (!v->unlocked || !v->k || !kways_is_both(&v->k->o->w) || !v->k->o->has_ring || v->k->stale || known_read(v->k->id, &kn) || kn.bad) return 0;
+    for (int i = 0; i < v->k->o->w.n && i + 1 < 32; i++) if (!not_theirs(&v->k->o->w.w[i]) && stays(&kn, v->k->o, i, &g)) r |= 1u << (i + 1);      /* after the file's own (slots_of) */
+    sm_wipe(&g, sizeof g);
+    return r;
+}
 static int from_answer(KWKeep *g, const KWay *w, const uint8_t hs[32]) {
     g->type = KW_BOTH;
     g->flags = w->flags;
@@ -2250,17 +2307,20 @@ static int from_answer(KWKeep *g, const KWay *w, const uint8_t hs[32]) {
     g->ncred = w->ncred;
     return kways_halves(hs, g);
 }
-static int rotated_both(const char *o_id, Opens *o, const KWPw *pw, const BothKey *both, int keep, const char *drop, char rec[48], KWKeep *g, int *ng, int *left, char *err, size_t errn) {
+static int rotated_both(const char *o_id, Opens *o, const KWPw *pw, const BothKey *both, int keep, const char *drop, char rec[48], KWKeep *g, int *ng, int *left, char away[KWAYS_MAX][17], char *err, size_t errn) {
     char id[17];
     KWKeep r;
     Known kn;
-    int seen = keep && KEEP_ABSENT && !known_read(o_id, &kn) && !kn.bad;
+    int seen = keep && !known_read(o_id, &kn) && !kn.bad;
     *ng = *left = 0;
-    for (int i = 0; arm && i < arm->ng; i++) if (arm->g[i].type == KW_BOTH) g[(*ng)++] = arm->g[i];
+    for (int i = 0; arm && i < arm->ng; i++) {
+        hexs(arm->g[i].salt, 8, id);
+        if (arm->g[i].type == KW_BOTH && !out_is(id)) g[(*ng)++] = arm->g[i];
+    }
     for (int i = 0; keep && i < o->w.n; i++) {
         int have = 0;
         way_id(&o->w.w[i], id);
-        if (!strcmp(id, drop)) continue;
+        if (goes(&o->w.w[i], drop)) continue;
         for (int q = 0; q < *ng; q++) have |= !memcmp(g[q].pk, o->w.w[i].pk, 32);
         if (have) continue;
         snprintf(err, errn, "too-many");
@@ -2268,8 +2328,10 @@ static int rotated_both(const char *o_id, Opens *o, const KWPw *pw, const BothKe
         int at = -1;
         for (int q = 0; q < both->n && at < 0; q++) if (kways_answers(&o->w, both->hs[q]) == i) at = q;
         memset(&g[*ng], 0, sizeof g[*ng]);
-        if (at >= 0 ? from_answer(&g[*ng], &o->w.w[i], both->hs[at]) : !seen || !known_has(&kn, &o->w.w[i]) || kways_keep(&o->w, i, o->ring, &g[*ng])) (*left)++; else (*ng)++;
+        if (at >= 0 ? from_answer(&g[*ng], &o->w.w[i], both->hs[at]) : !seen || !stays(&kn, o, i, &g[*ng])) memcpy(away[(*left)++], id, 17); else (*ng)++;
     }
+    snprintf(err, errn, "keys-away");
+    if (*left) return -1;
     snprintf(err, errn, "missing-factor");
     if (!*ng) return -1;
     snprintf(err, errn, "memory");
@@ -2279,7 +2341,11 @@ static int rotated_both(const char *o_id, Opens *o, const KWPw *pw, const BothKe
     if (bad || composite(KM_RECOVERY, &rf, o->comp, err, errn)) return -1;
     snprintf(err, errn, "memory");
     o->main = KM_RECOVERY;
+    KWay gone[KWAYS_MAX];
+    int ngone = 0;
+    for (int i = 0; keep && i < o->w.n; i++) if (goes(&o->w.w[i], drop)) gone[ngone++] = o->w.w[i];
     if (kways_rotate_both(&o->w, o->ring, o->comp, g, *ng, pw, both->pwkey)) return -1;
+    for (int i = 0; i < o->w.n; i++) for (int q = 0; q < ngone; q++) if ((o->w.w[i].ncred == gone[q].ncred && !memcmp(o->w.w[i].cred, gone[q].cred, gone[q].ncred)) || !memcmp(o->w.w[i].pk, gone[q].pk, 32)) return -1;      /* whatever was asked for, none of them is in it */
     o->has_ring = o->rec_new = 1;
     for (int i = 0; arm && i < arm->ng; i++) {
         char l[64];
@@ -2356,9 +2422,10 @@ void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, cons
     if (type == VS_BOTH) {
         KWPw pw;
         int left;
+        char away[KWAYS_MAX][17];
         if (!(both = sm_alloc(sizeof *both)) || both_new(both, &pw, f->password, err, sizeof err)) goto fail;
         memcpy(both->hs[both->n++], f->fido, 32);
-        if (rotated_both(k->id, k->o, &pw, both, 0, "", rec, g, &ng, &left, err, sizeof err)) goto fail;
+        if (rotated_both(k->id, k->o, &pw, both, 0, "", rec, g, &ng, &left, away, err, sizeof err)) goto fail;
     } else if (rotated(k->o, type == VS_PASSKEY ? KM_BOTH : type == VS_KEYFILE ? KM_KEYFILE : type == VS_FIDO2 ? KM_RECOVERY : KM_PASSWORD, f, rec, g, &ng, err, sizeof err)) goto fail;
     if (!fido && label && label[0] && label_set(k->o, "main", label)) goto fail;
     /* the items: today's, or none */
@@ -2539,7 +2606,7 @@ void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
     sm_wipe(x, sizeof x);
     if (!hit) { reply_err(c, id, "bad-key"); return; }
     hexs(sid, 8, ids);
-    if (!strcmp(ids, arm->slot)) { sm_wipe(&g, sizeof g); reply_err(c, id, "that-key"); return; }      /* the one being taken off */
+    if (va_out(sid)) { sm_wipe(&g, sizeof g); reply_err(c, id, va_out(sid) == 2 ? "that-key" : "key-out"); return; }      /* the one being taken off, or left out */
     if (!to) memcpy(g.secret, secret, 32);
     else { g.type = KW_BOTH; if (kways_halves(secret, &g)) { reply_err(c, id, "memory"); return; } }
     int at = arm->ng;
@@ -2619,9 +2686,21 @@ static int same_as_today(const Kd *k, const char *password) {
  *   slot-del, recovery-new: with the same password, a new recovery key and ring key.
  * All but the first need the password's key, so who is there has shown it with the password and a key, not with the recovery key. Every one but
  * slot-add changes the file's own key and removes the copies of before kept here: some open with the password alone. */
+static void keys_away(Chan *c, uint32_t id, char away[KWAYS_MAX][17], int n) {
+    VjB e;
+    vb_init(&e);
+    vb_open(&e, '{');
+    vb_ks(&e, "error", "keys-away");
+    vb_key(&e, "keys");                                  /* which ones it is about */
+    vb_open(&e, '[');
+    for (int i = 0; i < n; i++) { vb_sep(&e); vb_str(&e, away[i]); }
+    vb_close(&e, ']');
+    vb_close(&e, '}');
+    reply(c, id, &e);
+}
 static void kd_slot_both(Chan *c, uint32_t id, Vault *v, const char *op, const VFactors *f, const char *old, const char *label, const VSlot *fido, const char *slot_id) {
     Kd *k = v->k;
-    char rec[48] = "", err[64] = "memory", w[17];
+    char rec[48] = "", err[64] = "memory", w[17], away[KWAYS_MAX][17];
     int was = kways_is_both(&k->o->w), add = !strcmp(op, "slot-add"), del = !strcmp(op, "slot-del"), pw = !strcmp(op, "password-change");
     int ng = 0, left = 0, had = 0, stay = 0, r = -1;
     const char *drop = del ? slot_id : arm && pw ? arm->slot : "";
@@ -2663,10 +2742,12 @@ static void kd_slot_both(Chan *c, uint32_t id, Vault *v, const char *op, const V
     snprintf(err, sizeof err, "last-slot");
     if (del && !had) goto no;
     snprintf(err, sizeof err, "that-key");               /* shown with the one being taken off: with another, so that it is known that one of the rest opens it */
-    if (stay && !add) {
-        int other = arm && pw ? arm->nhs : 0;
-        for (int i = 0; was && k->both && i < k->both->n; i++) { int q = kways_answers(&k->o->w, k->both->hs[i]); if (q >= 0) { way_id(&k->o->w.w[q], w); other |= strcmp(w, drop) != 0; } }
-        if (!other) goto no;
+    if ((stay || nouts) && !add) {
+        int other = 0, shown = was && k->both && k->both->n;
+        for (int i = 0; arm && pw && i < arm->ng; i++) { hexs(arm->g[i].salt, 8, w); other |= arm->g[i].type == KW_BOTH && !out_is(w); }
+        for (int i = 0; was && k->both && i < k->both->n; i++) { int q = kways_answers(&k->o->w, k->both->hs[i]); if (q >= 0) other |= !goes(&k->o->w.w[q], drop); }
+        if (!stay) snprintf(err, sizeof err, "key-out");
+        if (!other && (stay || shown)) goto no;
     }
     if (add) {
         snprintf(err, sizeof err, "too-many");
@@ -2677,9 +2758,7 @@ static void kd_slot_both(Chan *c, uint32_t id, Vault *v, const char *op, const V
         if (label_set(o, w, label ? label : "")) goto no;
         if (b->n < KWAYS_MAX) memcpy(b->hs[b->n++], f->fido, 32);
         ng = 1;
-    } else if (rotated_both(k->id, o, &cost, b, was && !k->stale, drop, rec, g, &ng, &left, err, sizeof err)) goto no;
-    snprintf(err, sizeof err, "prepare");                /* some would be left out: the person is told first, or touches them */
-    if (left && va_armed() != VA_CHANGE) goto no;
+    } else if (rotated_both(k->id, o, &cost, b, was && !k->stale, drop, rec, g, &ng, &left, away, err, sizeof err)) goto no;
     snprintf(err, sizeof err, "memory");
     if (answer_room(&a)) goto no;
     if (add) since_add(g->salt);                         /* before, as in kd_slot */
@@ -2703,10 +2782,11 @@ static void kd_slot_both(Chan *c, uint32_t id, Vault *v, const char *op, const V
     return;
 no:                                                      /* everything is as it was, and no recovery key is told */
     sm_wipe(rec, sizeof rec);
+    if (g && !strcmp(err, "keys-away")) keys_away(c, id, away, left);
+    else reply_err(c, id, code(err));
     sm_free(g);
     sm_free(b);
     opens_free(o);
-    reply_err(c, id, code(err));
 }
 
 /* slot-add, slot-del, password-change and recovery-new: what is wanted is built apart, and change_keys does the rest. */
@@ -2716,6 +2796,7 @@ void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFa
     int add = !strcmp(op, "slot-add") && (type == VS_FIDO2 || type == VS_KEYFILE), del = !strcmp(op, "slot-del"), pw = !add && !del && strcmp(op, "recovery-new");
     int ng = 0, others = 0, kept = 0, at = -1, lost = k->lost_ways;
     int was = kways_is_both(&k->o->w), to = arm && arm->what == VA_CHANGE && arm->both >= 0 ? arm->both : was && !k->stale;
+    if (nouts && (!to || !was || add)) { reply_err(c, id, "bad-request"); return; }      /* only what rotates a vault that needed both leaves one out */
     if (to) { kd_slot_both(c, id, v, op, f, old, label, fido, slot_id); return; }
     if (was && !k->stale && (strcmp(op, "password-change") || type != VS_PASSWORD)) { reply_err(c, id, "prepare"); return; }      /* it stops asking for both only with the password it has from then on */
     KWKeep *g = sm_alloc(sizeof *g * (KWAYS_MAX + 2));
@@ -3308,7 +3389,7 @@ void kd_status(VjB *b, Vault *v) {
     where_vault(wv);
     strays(b, v->k ? v->k->id : wv);
     vb_ks(b, "format", w && strstr(w, "\"kind\":\"kdbx\"") ? "kdbx" : "lvault");
-    if (!k) { if (less_now) { vb_ks(b, "less", less_now); vb_ks(b, "lessMark", less_mark); } return; }
+    if (!k) { if (asks_kib) vb_ki(b, "asks", (long long)((asks_kib + 1023) / 1024)); if (less_now) { vb_ks(b, "less", less_now); vb_ks(b, "lessMark", less_mark); } return; }
     if (ask_mark[0]) vb_ks(b, "lessMark", ask_mark);
     static const char *const mn[] = { "password", "passkey", "keyfile", "recovery" };
     vb_ks(b, "mainKey", mn[k->o->main]);

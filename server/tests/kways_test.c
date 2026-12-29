@@ -32,6 +32,39 @@ static void take_off(KWays *k, uint8_t ring[32], const uint8_t comp[32], const u
     ok(!kways_rotate(k, ring, comp, keep, 2), "rotated");
 #endif
 }
+/* What a call left on the stack, below whoever called it: nobody's array any more, and it is only read */
+const char *__asan_default_options(void);
+const char *__asan_default_options(void) { return "detect_stack_use_after_return=0"; }      /* with it, what a function keeps isn't on the stack */
+__attribute__((noinline, no_sanitize("address"), no_sanitize("undefined"))) static int on_stack(const uint8_t x[32]) {
+    volatile const uint8_t *top = __builtin_frame_address(0);
+    int found = 0;
+    for (volatile const uint8_t *p = top - 64 * 1024; p < top - 32; p++) {
+        int i = 0;
+        while (i < 32 && p[i] == x[i]) i++;
+        found += i == 32;
+    }
+    return found;
+}
+__attribute__((noinline)) static void leave_there(const uint8_t *x) {      /* deep enough that looking for it doesn't write over it */
+    volatile uint8_t b[4096];
+    for (int i = 0; i < 32; i++) b[64 + i] = x[i];
+    __asm__ volatile("" : : "r"(b) : "memory");
+}
+/* The ring key opens everything: what made one keeps none */
+static void left_over(void) {
+    KWKeep *g = sm_alloc(sizeof *g);
+    KWays *k = sm_alloc(sizeof *k);
+    uint8_t *ring = sm_alloc(32), *comp = sm_alloc(32), *pk = sm_alloc(32), hs[32];
+    KWPw pw = { .kib = KW_KIB_MIN, .passes = 2, .lanes = 1 };
+    vc_random(ring, 32); vc_random(comp, 32); vc_random(pk, 32); vc_random(hs, 32); vc_random(pw.salt, 32);
+    leave_there(ring);
+    ok(on_stack(ring), "what is left there is seen");
+    g->type = KW_BOTH; g->flags = 1; g->ncred = 16;
+    vc_random(g->salt, 32);
+    ok(!kways_halves(hs, g), "a key");
+    ok(!kways_rotate_both(k, ring, comp, g, 1, &pw, pk) && !on_stack(ring), "the ring key isn't left on the stack");
+    sm_free(g); sm_free(k); sm_free(ring); sm_free(comp); sm_free(pk);
+}
 static void test_lost_key(void) {
     static uint8_t comp[32] = { 1 }, newcomp[32] = { 2 }, ring[32], was[32], r[32], c[32], lost[32] = { 5 }, yk2[32] = { 6 }, rec[32] = { 7 }, rec2[32] = { 8 }, cred[16] = { 1 }, cred2[16] = { 2 };
     KWays k, old;
@@ -423,6 +456,7 @@ int main(void) {
     }
     ok(!wrong, "garbage");
     printf("  300,000 changed blocks: %d still blocks, none opened wrong\n", taken);
+    left_over();
     printf("kways-test: %d/%d\n", total - fails, total);
     return fails ? 1 : 0;
 }

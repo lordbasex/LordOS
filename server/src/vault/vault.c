@@ -63,7 +63,7 @@ static unsigned next_serial = 1;
 static int fido_fd = -1;
 int vault_other;                       /* vkdbx.h */
 
-/* One lord-vault derives a key at a time (docs/PASSWORDS-VAULTS.md 10): each takes hundreds of MiB, and several could start at once.
+/* One lord-vault derives a key for a save at a time (docs/PASSWORDS-VAULTS.md 10): each takes hundreds of MiB, and several could start at once. An opening doesn't wait.
  * The turn is the kernel's lock on an empty file that nobody can write, open here on its own: when a process ends, its turn does.
  * One that keeps it is waited for 15 s and no more: a vault's process can't stop another's. */
 static int turn_fd = -1;
@@ -469,6 +469,7 @@ typedef struct {
     int type;                          /* VS_FIDO2, or VS_BOTH: a key that opens it with the password */
     VSlot slots[VF_MAX_SLOTS];         /* the ways of what is about to be opened, as its file has them now; or of what is open */
     int nslots;
+    uint8_t out[VF_MAX_SLOTS];         /* FJ_KEEP: the ones this change leaves out (va_out) */
     char *password;                    /* VS_BOTH, in the secrets arena until the key has answered */
 } FidoJob;
 
@@ -483,6 +484,7 @@ static void fido_status(void *ud, int st) {
 }
 
 #define FJ_HAS (-1001)                   /* it has a PIN already */
+#define FJ_OUT (-1002)                   /* the key that is plugged in is the one being left out, or taken off */
 #define FJ_HELD (-1000)                  /* another vault's process is asking the key something */
 static void *fido_thread(void *arg) {
     (void)arg;
@@ -501,9 +503,11 @@ static void *fido_thread(void *arg) {
     }
     if (fj.kind == FJ_UNLOCK || fj.kind == FJ_KEEP) {
         fj.err = FIDO_ERR_NO_CREDENTIAL;
-        for (int i = 0; i < fj.nslots; i++) {
+        for (int i = 0; i < fj.nslots; i++)              /* one that is left out: asked first, without its PIN and without a touch */
+            if (fj.out[i] && fido_has_credential(fj.fd, FIDO_RP_ID, fj.slots[i].cred, fj.slots[i].cred_len) == 1) { fj.err = FJ_OUT; fj.slot_tried = i; }
+        for (int i = 0; fj.err != FJ_OUT && i < fj.nslots; i++) {
             VSlot *s = &fj.slots[i];
-            if (s->type != fj.type && !(fj.kind == FJ_KEEP && s->type == VS_BOTH)) continue;
+            if (fj.out[i] || (s->type != fj.type && !(fj.kind == FJ_KEEP && s->type == VS_BOTH))) continue;
             fj.slot_tried = i;
             /* A PIN is only for the key it was typed for: another one takes it for a wrong one of its own, and has eight tries. One that
              * always wants its PIN doesn't say whose it is: that one goes on */
@@ -582,6 +586,7 @@ static void fido_done(void) {
     if (!c) goto out;                                       /* the app that asked was closed */
     if (v->gen != fj.vgen || va_gen() != fj.agen) { reply_err(c, fj.id, "cancelled"); goto out; }
     if (fj.err == FJ_HELD) { reply_err(c, fj.id, "busy"); goto out; }
+    if (fj.err == FJ_OUT) { reply_err(c, fj.id, fj.out[fj.slot_tried] == 2 ? "that-key" : "key-out"); goto out; }
     if (fj.kind == FJ_PIN && fj.err == FIDO_ERR_PIN_POLICY) { reply_err(c, fj.id, "fido-pin-short"); goto out; }      /* the key's own word on a new PIN */
     if (fj.err == FJ_HAS) { reply_err(c, fj.id, "fido-pin-has"); goto out; }
     if (fj.err != FIDO_OK) { char e[64]; snprintf(e, sizeof e, "fido-%s", fido_code(fj.err)); reply_err(c, fj.id, e); goto out; }
@@ -660,6 +665,7 @@ static int fido_start(Chan *c, uint32_t id, int kind, int type, int vi, const Vj
             if (kind == FJ_UNLOCK && !v->unlocked) vault_probe(v);       /* another computer may have changed it since it was looked at */
             fj.nslots = v->h.nslots;
             memcpy(fj.slots, v->h.slots, sizeof fj.slots);
+            for (int i = 0; kind == FJ_KEEP && v->k && i < fj.nslots; i++) fj.out[i] = (uint8_t)va_out(fj.slots[i].id);
         }
     }
     vj_getsbuf(j, o, kind == FJ_PIN ? "newPin" : "pin", fj.pin, sizeof fj.pin);
@@ -701,6 +707,7 @@ static void status_json(VjB *b) {
         vb_kb(b, "unlocked", v->unlocked);
         if (v->unlocked) vb_ki(b, "count", v->m.n);
         vb_ki(b, "autolock", v->autolock_s);
+        uint32_t stay = i == V_MAIN ? kd_stays(v) : 0;
         vb_key(b, "slots");
         vb_open(b, '[');
         for (int s = 0; s < v->h.nslots; s++) {
@@ -716,6 +723,7 @@ static void status_json(VjB *b) {
             vb_kn(b, "created", (double)sl->created);
             if (sl->kdf == VK_ARGON2ID) { vb_ki(b, "m", sl->p.m_kib); vb_ki(b, "t", sl->p.t_cost); }
             if (sl->type == VS_FIDO2 || sl->type == VS_BOTH) vb_kb(b, "pin", sl->fido_pin);
+            if (sl->type == VS_BOTH && v->k) vb_kb(b, "stays", stay >> s & 1);
             vb_close(b, '}');
         }
         vb_close(b, ']');
@@ -1742,6 +1750,8 @@ static int slot_index(Vault *v, const char *hid) {
 }
 
 static void op_slot(Chan *c, uint32_t id, Vault *v, const char *op, const Vj *j, const VMsg *m) {
+    const char *no = va_outs(v, j);
+    if (no) { reply_err(c, id, no); return; }
     if (!strcmp(op, "slot-del")) {
         char sid[40] = "";
         vj_getsbuf(j, 0, "slot", sid, sizeof sid);
