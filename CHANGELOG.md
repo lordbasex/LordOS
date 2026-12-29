@@ -299,6 +299,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - The page now says what "Default" is: LordOS's usual sound, the same in every app. Another one is chosen for all or per app.
   - "Show on lock screen" is shown but can't be changed, as in each app: the lock screen doesn't show notifications yet.
   - Tests: `tests/notify_all_test.mjs`, and `tests/settings_notify_all_scene` in every official theme, in Spanish, German and Arabic.
+- **Debian's packages come over HTTPS** (GitHub #637, reported by a user). The signatures already decided what is installed; HTTPS keeps
+  anyone on the network from reading which packages a computer downloads.
+  - **New systems:** the PC ISO, the systems installed from it and the Raspberry Pi image have Debian's sources as `https://`, and
+    Raspberry Pi's own too.
+  - **Systems already installed:** the update changes only the files that are, whole, what LordOS wrote, only if every list answers over HTTPS at
+    that moment, and keeps the old ones in `/var/lib/lordos/sources-http/`. A mirror, a cache, a line of yours or a proxy set up in apt:
+    nothing changes. If HTTPS doesn't answer during the update, the sources stay on HTTP and go on working; it isn't tried again later
+    (docs/UPDATES.md, "Debian's sources over HTTPS", says how to do it by hand).
+  - **A wrong clock is said.** With the wrong date no certificate can be checked (a Raspberry Pi has no clock battery). The Store now says what
+    time the clock shows and where to set it, instead of only "No package source could be verified". The daily check tries again five
+    minutes later, then says so once, and goes on trying every hour.
+- **The first start says that LordOS looks for updates every day,** that it only tells you, and where to turn it off: a notification with
+  a button to Store → Updates (GitHub #637).
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
   Android has a "Network" row with the same advice.

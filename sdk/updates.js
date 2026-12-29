@@ -3,6 +3,7 @@
 //   lordosUpdate(lang)   { installed, version, available, size, notes } of the lordos package, or null
 //   lordosUpdateWaiting() true when the last check found a newer lordos package
 //   restartNeeded()      null, or { packages: [...] } when an installed update needs a restart
+//   tellDailyCheck()     once, at a person's first start: a notification saying the daily check exists and how to turn it off
 //   updatePrefs()        { autoCheck } (settings.json "updates"); setUpdatePrefs({ autoCheck })
 //
 // The packages come from the signed LordOS repository on lordos.org (and Debian's), through our own
@@ -11,7 +12,7 @@
 import { settings } from './settings.js';
 import { admin } from './admin.js';
 import { notify } from './notify.js';
-import { t } from './i18n.js';
+import { t, direction } from './i18n.js';
 import { wm } from './windows.js';
 import { lordosVersion } from './system.js';
 
@@ -80,12 +81,38 @@ function maybeNotify() {
   if (!key || key === updatePrefs().notified) return;
   setUpdatePrefs({ notified: key });
   const own = ups.find((u) => u.name === 'lordos');
-  const open = [{ id: 'open', label: t('store.notify.open'), run: () => wm.open('store', { args: { page: 'updates' } }) }];
   notify({
     app: 'store',
     title: own ? t('store.notify.lordosTitle', { version: own.to }) : t('store.notify.title', { count: ups.length }),
     body: own ? t('store.notify.lordosBody') : t('store.notify.body'),
-    actions: open,
+    actions: [openUpdates()],
+  });
+}
+
+const openUpdates = () => ({ id: 'open', label: t('store.notify.open'), run: () => wm.open('store', { args: { page: 'updates' } }) });
+
+export function tellDailyCheck() {
+  if (!has() || !updatePrefs().autoCheck) return;
+  const path = [t('apps.store'), t('store.page.updates')].join(direction() === 'rtl' ? ' ← ' : ' → ');
+  notify({ app: 'store', title: t('store.notify.dailyTitle'), body: `${t('store.updates.autoHint')} ${t('store.notify.dailyOff', { path })}`, actions: [openUpdates()], sound: false, whole: true, sticky: true });   // stays until answered: the tour opens at the same time
+}
+
+// A wrong clock (a Raspberry Pi has no battery for it): no certificate can be checked and the lists don't arrive. It usually
+// sets itself from the network in a moment, so the first time only tries again soon; still wrong then, it is said, once,
+// with where to set it. The hourly tries go on: once the clock is right, updates come back by themselves.
+const CLOCK_AGAIN = 5 * 60 * 1000;
+let clockFails = 0;
+function clockWrong(e) {
+  if (e?.code !== 'pkg.clockWrong') return;
+  clockFails += 1;
+  if (clockFails === 1) setTimeout(check, CLOCK_AGAIN);
+  if (clockFails !== 2) return;
+  notify({
+    app: 'store',
+    title: t('store.notify.clockTitle'),
+    body: e.message,
+    actions: [{ id: 'clock', label: t('settings.section.datetime'), run: () => wm.open('settings', { args: { section: 'datetime' } }) }],
+    whole: true,
   });
 }
 
@@ -99,7 +126,7 @@ function check() {
   if (Date.now() / 1000 - last < DAY - 600) return;
   checking = true;
   admin.run('pkg-update', '', null, { quiet: true })
-    .then(maybeNotify, () => { /* offline or busy: the next hour tries again */ })
+    .then(maybeNotify, clockWrong)      // offline or busy: the next hour tries again
     .finally(() => { checking = false; });
 }
 

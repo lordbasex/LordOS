@@ -557,6 +557,7 @@
   "pkg.busy": "È in corso un’altra operazione sui pacchetti",
   "pkg.catalogBad": "Il catalogo delle app di LordOS contiene una voce non valida",
   "pkg.catalogMissing": "Il catalogo delle app di LordOS non è installato",
+  "pkg.clockWrong": "Non è stato possibile verificare alcuna sorgente dei pacchetti. L’orologio di questo computer segna {now}: se è sbagliato, regolalo in Impostazioni → Data e ora e riprova.",
   "pkg.conflict": "{name} e {other} non possono essere installati insieme",
   "pkg.conflictInstalled": "{name} è in conflitto con {other}, che è installato",
   "pkg.deb.badControl": "Il file control del .deb non è valido",

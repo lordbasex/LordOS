@@ -557,6 +557,7 @@
   "pkg.busy": "Operasi pakej lain sedang berjalan",
   "pkg.catalogBad": "Katalog apl LordOS mempunyai entri yang tidak sah",
   "pkg.catalogMissing": "Katalog apl LordOS tidak dipasang",
+  "pkg.clockWrong": "Tiada sumber pakej yang dapat disahkan. Jam komputer ini menunjukkan {now}: jika salah, tetapkannya di Tetapan → Tarikh & Masa dan cuba lagi.",
   "pkg.conflict": "{name} dan {other} tidak boleh dipasang bersama",
   "pkg.conflictInstalled": "{name} bercanggah dengan {other}, yang telah dipasang",
   "pkg.deb.badControl": "Fail control .deb tidak sah",

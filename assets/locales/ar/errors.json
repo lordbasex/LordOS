@@ -557,6 +557,7 @@
   "pkg.busy": "هناك عملية حزم أخرى قيد التنفيذ",
   "pkg.catalogBad": "يحتوي كتالوج تطبيقات LordOS على إدخال غير صالح",
   "pkg.catalogMissing": "كتالوج تطبيقات LordOS غير مثبّت",
+  "pkg.clockWrong": "تعذّر التحقق من أي مصدر حزم. تشير ساعة هذا الحاسوب إلى ⁦{now}⁩: إن كانت خاطئة فاضبطها من الإعدادات ← التاريخ والوقت ثم حاول مجددًا.",
   "pkg.conflict": "لا يمكن تثبيت {name} و{other} معًا",
   "pkg.conflictInstalled": "يتعارض {name} مع {other} المثبّت",
   "pkg.deb.badControl": "ملف control في حزمة ‎.deb غير صالح",

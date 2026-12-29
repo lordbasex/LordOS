@@ -557,6 +557,7 @@
   "pkg.busy": "Toinen pakettitoiminto on käynnissä",
   "pkg.catalogBad": "LordOS:n sovellusluettelossa on virheellinen merkintä",
   "pkg.catalogMissing": "LordOS:n sovellusluetteloa ei ole asennettu",
+  "pkg.clockWrong": "Yhtään pakettilähdettä ei voitu varmentaa. Tämän tietokoneen kello näyttää {now}: jos se on väärässä, aseta se kohdassa Asetukset → Päivämäärä ja aika ja yritä uudelleen.",
   "pkg.conflict": "Paketteja {name} ja {other} ei voi asentaa yhdessä",
   "pkg.conflictInstalled": "{name} on ristiriidassa asennetun paketin {other} kanssa",
   "pkg.deb.badControl": ".deb-paketin control-tiedosto on virheellinen",

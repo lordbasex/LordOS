@@ -557,6 +557,7 @@
   "pkg.busy": "May ibang operasyon sa package na isinasagawa",
   "pkg.catalogBad": "May di-wastong entry ang catalog ng mga app ng LordOS",
   "pkg.catalogMissing": "Hindi naka-install ang catalog ng mga app ng LordOS",
+  "pkg.clockWrong": "Walang source ng package na na-verify. {now} ang nasa orasan ng computer na ito: kung mali, itakda ito sa Mga Setting → Petsa at Oras at subukang muli.",
   "pkg.conflict": "Hindi mai-install nang magkasama ang {name} at {other}",
   "pkg.conflictInstalled": "Sumasalungat ang {name} sa {other}, na naka-install",
   "pkg.deb.badControl": "Di-wasto ang control file ng .deb",

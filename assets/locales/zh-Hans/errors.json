@@ -557,6 +557,7 @@
   "pkg.busy": "另一个软件包操作正在进行",
   "pkg.catalogBad": "LordOS 的应用目录中有一个无效条目",
   "pkg.catalogMissing": "未安装 LordOS 的应用目录",
+  "pkg.clockWrong": "无法验证任何软件源。这台电脑的时钟显示 {now}：如果不对，请在 设置 → 日期与时间 中调整后重试。",
   "pkg.conflict": "{name} 和 {other} 不能同时安装",
   "pkg.conflictInstalled": "{name} 与已安装的 {other} 冲突",
   "pkg.deb.badControl": ".deb 的 control 文件无效",

@@ -557,6 +557,7 @@
   "pkg.busy": "Başqa paket əməliyyatı icra olunur",
   "pkg.catalogBad": "LordOS tətbiq kataloqunda yararsız qeyd var",
   "pkg.catalogMissing": "LordOS tətbiq kataloqu quraşdırılmayıb",
+  "pkg.clockWrong": "Heç bir paket mənbəyini yoxlamaq mümkün olmadı. Bu kompüterin saatı {now} göstərir: səhvdirsə, onu Parametrlər → Tarix və vaxt bölməsində düzəldin və yenidən cəhd edin.",
   "pkg.conflict": "{name} və {other} birlikdə quraşdırıla bilməz",
   "pkg.conflictInstalled": "{name} quraşdırılmış {other} ilə ziddiyyət təşkil edir",
   "pkg.deb.badControl": ".deb paketinin control faylı yararsızdır",

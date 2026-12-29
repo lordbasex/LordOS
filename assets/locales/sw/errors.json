@@ -557,6 +557,7 @@
   "pkg.busy": "Operesheni nyingine ya kifurushi inaendelea",
   "pkg.catalogBad": "Katalogi ya programu ya LordOS ina ingizo lisilo sahihi",
   "pkg.catalogMissing": "Katalogi ya programu ya LordOS haijasakinishwa",
+  "pkg.clockWrong": "Hakuna chanzo cha vifurushi kilichoweza kuthibitishwa. Saa ya kompyuta hii inaonyesha {now}: ikiwa si sahihi, irekebishe katika Mipangilio → Tarehe na Saa kisha ujaribu tena.",
   "pkg.conflict": "{name} na {other} haviwezi kusakinishwa pamoja",
   "pkg.conflictInstalled": "{name} kinakinzana na {other}, ambacho kimesakinishwa",
   "pkg.deb.badControl": "Faili ya control ya .deb si sahihi",

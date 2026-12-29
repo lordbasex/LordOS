@@ -557,6 +557,7 @@
   "pkg.busy": "Trwa inna operacja na pakietach",
   "pkg.catalogBad": "Katalog aplikacji LordOS zawiera nieprawidłowy wpis",
   "pkg.catalogMissing": "Katalog aplikacji LordOS nie jest zainstalowany",
+  "pkg.clockWrong": "Nie udało się zweryfikować żadnego źródła pakietów. Zegar tego komputera wskazuje {now}: jeśli to nieprawda, ustaw go w Ustawienia → Data i czas i spróbuj ponownie.",
   "pkg.conflict": "{name} i {other} nie mogą być zainstalowane razem",
   "pkg.conflictInstalled": "{name} koliduje z {other}, który jest zainstalowany",
   "pkg.deb.badControl": "Plik control pakietu .deb jest nieprawidłowy",

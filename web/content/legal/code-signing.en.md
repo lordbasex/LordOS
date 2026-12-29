@@ -54,7 +54,7 @@ The base system and every package in the Store's Debian section come from Debian
 - Every package list and every `.deb` is checked against the SHA-256 in that signed index before it is stored or passed to `dpkg`.
 - LordOS does these checks with its own package engine, and `apt` keeps working alongside it with the same keys.
 
-Downloads use HTTPS when the source's address is `https://` (never downgraded to HTTP, even by a redirect), and HTTP otherwise, as with `apt` and `deb.debian.org`: security comes from the signatures and hashes, so on plain HTTP someone on the network can see which packages you download but cannot change them.
+Downloads use HTTPS when the source's address is `https://` (never downgraded to HTTP, even by a redirect), and HTTP otherwise, as with `apt` and `deb.debian.org`: security comes from the signatures and hashes, so on plain HTTP someone on the network can see which packages you download but cannot change them. Debian's sources are `https://` on systems installed from images made since 0.8.10.6 (*in development*), and an update moves the ones LordOS wrote before.
 
 ## LordOS's update repository
 

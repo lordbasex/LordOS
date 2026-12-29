@@ -557,6 +557,7 @@
   "pkg.busy": "Another package operation is in progress",
   "pkg.catalogBad": "LordOS's app catalog has an invalid entry",
   "pkg.catalogMissing": "LordOS's app catalog isn't installed",
+  "pkg.clockWrong": "No package source could be verified. This computer’s clock says {now}: if it is wrong, set it in Settings → Date & Time and try again.",
   "pkg.conflict": "{name} and {other} cannot be installed together",
   "pkg.conflictInstalled": "{name} conflicts with {other}, which is installed",
   "pkg.deb.badControl": "The .deb's control file is invalid",

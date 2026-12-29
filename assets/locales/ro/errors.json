@@ -557,6 +557,7 @@
   "pkg.busy": "O altă operație cu pachete este în curs",
   "pkg.catalogBad": "Catalogul de aplicații LordOS are o intrare nevalidă",
   "pkg.catalogMissing": "Catalogul de aplicații LordOS nu este instalat",
+  "pkg.clockWrong": "Nicio sursă de pachete nu a putut fi verificată. Ceasul acestui computer arată {now}: dacă este greșit, potriviți-l din Setări → Dată și oră și încercați din nou.",
   "pkg.conflict": "{name} și {other} nu pot fi instalate împreună",
   "pkg.conflictInstalled": "{name} intră în conflict cu {other}, care este instalat",
   "pkg.deb.badControl": "Fișierul control al .deb-ului este nevalid",
