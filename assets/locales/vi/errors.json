@@ -1149,5 +1149,19 @@
   "macwifi.kernel": "Không thể biên dịch trình điều khiển này cho nhân đang dùng ({kernel}). Hãy khởi động lại máy tính rồi thử lại",
   "macwifi.space": "Không đủ dung lượng trống trên ổ đĩa: cần {mb} MB",
   "macwifi.needsInternet": "Trình điều khiển không có trên máy tính này và không tìm thấy trong kho của Debian. Hãy cắm cáp mạng, làm mới danh sách gói trong Cửa hàng rồi thử lại",
-  "macwifi.buildFailed": "Không biên dịch được trình điều khiển cho Linux {kernel}. Mọi thứ đã cài cho nó đã được gỡ và không có gì khác thay đổi"
+  "macwifi.buildFailed": "Chưa có trình điều khiển cho Linux {kernel}. {reason}",
+  "macwifi.noInternet": "Không tải được trình điều khiển: không có kết nối Internet hoặc kết nối bị ngắt. Hãy cắm cáp mạng, hoặc điện thoại qua USB, rồi thử lại",
+  "macwifi.serverRefused": "Máy chủ của Debian không cung cấp {name} (trả lời {status}). Hãy làm mới danh sách gói trong Cửa hàng rồi thử lại",
+  "macwifi.damaged": "{name} bị hỏng khi tải về, hoặc không phải tệp của Debian, nên không có gì được cài. Hãy thử lại",
+  "macwifi.kernelGone": "Kho của Debian không còn những gì cần cho Linux {kernel}. Hãy cập nhật hệ thống trong Cửa hàng, khởi động lại máy tính rồi thử lại",
+  "macwifi.diskFull": "Ổ đĩa không còn dung lượng trống. {reason}",
+  "macwifi.dpkgFailed": "Trình quản lý gói của Debian không cài được trình điều khiển (mã {code}). {reason}",
+  "macwifi.buildCut": "Không chuẩn bị được trình điều khiển cho Linux {kernel}: công việc bị gián đoạn. Hãy chắc chắn rằng ổ đĩa còn dung lượng trống rồi thử lại. {reason}",
+  "macwifi.undone": "Những gì đã cài cho nó đã được gỡ",
+  "macwifi.undoneKept": "Những gì đã cài cho nó đã được gỡ; các gói phải cập nhật vẫn ở bản mới ({count})",
+  "macwifi.notUndone": "Những gì đã cài cho nó không gỡ được và vẫn còn trên máy tính này",
+  "macwifi.asBefore": "Trình điều khiển vẫn được cài như trước",
+  "macwifi.nothingChanged": "Không có gì khác thay đổi",
+  "macwifi.notHere": "Việc này chỉ làm được tại chính máy tính này, bằng bàn phím hoặc chuột của nó",
+  "macwifi.conflict": "Cài trình điều khiển sẽ gỡ các chương trình khác, nên không có gì được cài"
 }

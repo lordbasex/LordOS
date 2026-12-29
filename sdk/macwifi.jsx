@@ -18,16 +18,22 @@ import { ConfirmDialog, ProgressBar, typeScale, spacing } from './controls.jsx';
 import { Button } from './components.jsx';
 import { isLiveSystem } from './windows.js';
 import { useFirstStartOpen } from './firststart.jsx';
-import { macWifiState, shouldAsk, questionLines, outcome, progressOf } from './macwifimodel.js';
+import { macWifiState, shouldAsk, questionLines, outcome, progressOf, cardOf, PANELS } from './macwifimodel.js';
 
 const PKG = 'broadcom-sta-dkms';
 export const macWifi = createStore(macWifiState(null));
 const step = createStore(null);          // null, or { at: 'ask' | 'work' | 'ready' | 'restart' | 'install' | 'failed' | 'remove' | 'removing' | 'removed', progress, error }
 
 export function refreshMacWifi() {
-  let raw = null;
+  let raw = null, dkms = null, gone = false;
   try { raw = lord.hwinfo.macWifi(); } catch (e) { raw = null; }
-  const st = macWifiState(raw);
+  if (raw && raw.match) {
+    try {
+      dkms = lord.hwinfo.driverKernels();
+      gone = !raw.store && lord.pkg.available() && !lord.pkg.info(`linux-headers-${dkms.running}`);
+    } catch (e) { /* as if there were nothing to say */ }
+  }
+  const st = macWifiState(raw, dkms, gone);
   if (JSON.stringify(st) !== JSON.stringify(macWifi.get())) macWifi.set(st);
   return st;
 }
@@ -53,20 +59,19 @@ function Steps({ s, st, th }) {
   const vars = { model: st.model, chip: st.chip, page: t('store.page.suggested') };
   if (s.at === 'ask') {
     return (
-      <ConfirmDialog width={480} cautious handsDeny final title={t('shell.macwifi.title')} okLabel={t('shell.macwifi.yes')} cancelLabel={t('shell.macwifi.no')}
+      <ConfirmDialog width={480} cautious handsDeny="never" final title={t('shell.macwifi.title')} okLabel={t('shell.macwifi.yes')} cancelLabel={t('shell.macwifi.no')}
         onOk={install} onCancel={() => { remember(); close(); }}>
         <View style={{ gap: spacing.s }}>{questionLines(st).map((k) => <Line key={k} th={th}>{t(k, vars)}</Line>)}</View>
       </ConfirmDialog>
     );
   }
   if (s.at === 'remove') {
-    return <ConfirmDialog width={420} cautious handsDeny final title={t('shell.macwifi.removeTitle')} detail={t('shell.macwifi.removeDetail')} okLabel={t('shell.macwifi.removeYes')} onOk={remove} onCancel={close} />;
+    return <ConfirmDialog width={420} cautious handsDeny="never" final title={t('shell.macwifi.removeTitle')} detail={t('shell.macwifi.removeDetail')} okLabel={t('shell.macwifi.removeYes')} onOk={remove} onCancel={close} />;
   }
   const busy = s.at === 'work' || s.at === 'removing';
-  const title = { work: 'shell.macwifi.work', removing: 'shell.macwifi.removing', ready: 'shell.macwifi.ready', restart: 'shell.macwifi.installed', install: 'shell.macwifi.installed', removed: 'shell.macwifi.removed', failed: 'shell.macwifi.failed' }[s.at];
-  const detail = { work: 'shell.macwifi.workDetail', ready: 'shell.macwifi.readyDetail', restart: 'shell.macwifi.restart', install: 'shell.macwifi.liveInstall', removed: 'shell.macwifi.removedDetail' }[s.at];
+  const [title, detail] = PANELS[s.at];
   return (
-    <View handsDeny onClick={busy ? undefined : close} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center' }}>
+    <View handsDeny="never" onClick={busy ? undefined : close} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center' }}>
       <View onClick={(e) => e.stopPropagation()} style={{ width: 420, padding: spacing.xl, gap: spacing.m, borderRadius: th.groupRadius + 2, backgroundColor: th.windowBg, border: `1px solid ${th.separator}`, boxShadow: '0 14px 36px rgba(0,0,0,0.45)' }}>
         <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: th.text, textAlign: 'start' }}>{t(title)}</Text>
         {detail ? <Line th={th}>{t(detail)}</Line> : null}
@@ -97,17 +102,21 @@ export function MacWifiCard({ glyph, boxStyle }) {
   useEffect(() => { refreshMacWifi(); }, []);
   if (!st.match) return null;
   const isAdmin = admin.available();
-  const text = st.installed ? (st.active ? 'shell.macwifi.inUse' : 'shell.macwifi.restart') : 'shell.macwifi.what';
+  const card = cardOf(st);
   return (
     <View style={boxStyle(th, { gap: spacing.s, padding: spacing.l })}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.m }}>
         {glyph}
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
           <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: th.text, textAlign: 'start' }}>{t('shell.macwifi.card')}</Text>
-          <Text style={{ fontSize: typeScale.callout, color: th.text, lineHeight: 1.4, textAlign: 'start' }}>{t(text, { model: st.model, chip: st.chip })}</Text>
+          {card.lines.map((k) => <Text key={k} style={{ fontSize: typeScale.callout, color: th.text, lineHeight: 1.4, textAlign: 'start' }}>{t(k, card.vars)}</Text>)}
           <Text style={{ fontSize: typeScale.callout, color: th.textDim, lineHeight: 1.4, textAlign: 'start' }}>{t('shell.macwifi.flaws')}</Text>
         </View>
-        <Button disabled={!isAdmin} label={t(st.installed ? 'shell.macwifi.removeYes' : 'shell.macwifi.yes')} onClick={() => step.set({ at: st.installed ? 'remove' : 'ask' })} />
+        <View style={{ gap: spacing.s, alignItems: 'stretch' }}>
+          {card.act === 'rebuild' ? <Button handsDeny="never" disabled={!isAdmin} label={t('shell.macwifi.rebuild')} onClick={install} /> : null}
+          {card.remove ? <Button disabled={!isAdmin} label={t('shell.macwifi.removeYes')} onClick={() => step.set({ at: 'remove' })} />
+            : <Button disabled={!isAdmin || card.act !== 'install'} label={t('shell.macwifi.yes')} onClick={() => step.set({ at: 'ask' })} />}
+        </View>
       </View>
     </View>
   );

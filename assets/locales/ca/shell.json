@@ -1176,5 +1176,13 @@
   "macwifi.removeTitle": "Vols treure el controlador de Wi-Fi de Broadcom?",
   "macwifi.removeDetail": "El Wi-Fi deixarà de funcionar en aquest ordinador. Els controladors lliures que no deixava carregar es podran tornar a carregar després de reiniciar.",
   "macwifi.removing": "S’està traient el controlador…",
-  "macwifi.removed": "S’ha tret el controlador"
+  "macwifi.removed": "S’ha tret el controlador",
+  "drivers.nextAgain": "Aquesta vegada no s’ha pogut preparar el controlador per a Linux {kernel}. LordOS ho torna a provar amb la pròxima actualització. Per continuar fent-lo servir, tria Linux {old} en engegar l’ordinador, a «Opcions avançades». La resta de l’actualització queda instal·lada.",
+  "drivers.nowAgain": "Aquesta vegada no s’ha pogut preparar el controlador per a Linux {kernel}. LordOS ho torna a provar amb la pròxima actualització. Per fer-lo servir, reinicia i tria Linux {old} en engegar l’ordinador, a «Opcions avançades».",
+  "drivers.nowhereAgain": "Aquesta vegada no s’ha pogut preparar el controlador per a Linux {kernel}. LordOS ho torna a provar amb la pròxima actualització.",
+  "macwifi.removedDetail": "Reinicia l’ordinador perquè els controladors lliures es puguin tornar a carregar.",
+  "macwifi.updateFirst": "La versió de Linux en ús ({kernel}) ja no és a l’arxiu de Debian. Primer actualitza el sistema a la Botiga i reinicia l’ordinador; després es podrà instal·lar el controlador.",
+  "macwifi.notBuilt": "Està instal·lat, però no s’ha preparat per a Linux {kernel}, la versió en ús.",
+  "macwifi.notBuiltBut": "Està instal·lat, però no s’ha preparat per a Linux {kernel}, la versió en ús. Per fer-lo servir, reinicia i tria Linux {old} en engegar l’ordinador, a «Opcions avançades».",
+  "macwifi.rebuild": "Prepara el controlador"
 }

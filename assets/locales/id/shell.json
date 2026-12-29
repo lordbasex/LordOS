@@ -1169,5 +1169,13 @@
   "macwifi.removeTitle": "Hapus driver Wi-Fi Broadcom?",
   "macwifi.removeDetail": "Wi-Fi akan berhenti berfungsi di komputer ini. Driver bebas yang dicegahnya untuk dimuat bisa dimuat lagi setelah dimulai ulang.",
   "macwifi.removing": "Menghapus driver…",
-  "macwifi.removed": "Driver telah dihapus"
+  "macwifi.removed": "Driver telah dihapus",
+  "drivers.nextAgain": "Kali ini driver-nya tidak dapat disiapkan untuk Linux {kernel}. LordOS mencobanya lagi pada pembaruan berikutnya. Untuk tetap memakainya, pilih Linux {old} saat komputer dinyalakan, di “Opsi lanjutan”. Sisa pembaruan sudah terpasang.",
+  "drivers.nowAgain": "Kali ini driver-nya tidak dapat disiapkan untuk Linux {kernel}. LordOS mencobanya lagi pada pembaruan berikutnya. Untuk memakainya, mulai ulang dan pilih Linux {old} saat komputer dinyalakan, di “Opsi lanjutan”.",
+  "drivers.nowhereAgain": "Kali ini driver-nya tidak dapat disiapkan untuk Linux {kernel}. LordOS mencobanya lagi pada pembaruan berikutnya.",
+  "macwifi.removedDetail": "Mulai ulang komputer agar driver bebas bisa dimuat lagi.",
+  "macwifi.updateFirst": "Versi Linux yang dipakai ({kernel}) sudah tidak ada di arsip Debian. Perbarui dulu sistem di Toko dan mulai ulang komputer; setelah itu driver bisa dipasang.",
+  "macwifi.notBuilt": "Sudah terpasang, tetapi belum disiapkan untuk Linux {kernel}, versi yang dipakai.",
+  "macwifi.notBuiltBut": "Sudah terpasang, tetapi belum disiapkan untuk Linux {kernel}, versi yang dipakai. Untuk memakainya, mulai ulang dan pilih Linux {old} saat komputer dinyalakan, di “Opsi lanjutan”.",
+  "macwifi.rebuild": "Siapkan Driver"
 }

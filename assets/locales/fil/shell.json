@@ -1176,5 +1176,13 @@
   "macwifi.removeTitle": "Alisin ang Wi-Fi driver ng Broadcom?",
   "macwifi.removeDetail": "Hindi na gagana ang Wi-Fi sa computer na ito. Ang mga libreng driver na pinigilan nitong mag-load ay makakapag-load ulit pagkatapos mag-restart.",
   "macwifi.removing": "Inaalis ang driver…",
-  "macwifi.removed": "Inalis na ang driver"
+  "macwifi.removed": "Inalis na ang driver",
+  "drivers.nextAgain": "Hindi naihanda ang driver nito para sa Linux {kernel} sa pagkakataong ito. Susubukan ulit ito ng LordOS sa susunod na update. Para patuloy itong magamit, piliin ang Linux {old} pagbukas ng computer, sa ilalim ng “Mga advanced na opsyon”. Naka-install na ang iba pang bahagi ng update.",
+  "drivers.nowAgain": "Hindi naihanda ang driver nito para sa Linux {kernel} sa pagkakataong ito. Susubukan ulit ito ng LordOS sa susunod na update. Para magamit ito, mag-restart at piliin ang Linux {old} pagbukas ng computer, sa ilalim ng “Mga advanced na opsyon”.",
+  "drivers.nowhereAgain": "Hindi naihanda ang driver nito para sa Linux {kernel} sa pagkakataong ito. Susubukan ulit ito ng LordOS sa susunod na update.",
+  "macwifi.removedDetail": "I-restart ang computer para makapag-load ulit ang mga libreng driver.",
+  "macwifi.updateFirst": "Wala na sa archive ng Debian ang ginagamit na bersyon ng Linux ({kernel}). I-update muna ang system sa Store at i-restart ang computer; pagkatapos ay puwede nang i-install ang driver.",
+  "macwifi.notBuilt": "Naka-install ito, pero hindi ito naihanda para sa Linux {kernel}, ang ginagamit na bersyon.",
+  "macwifi.notBuiltBut": "Naka-install ito, pero hindi ito naihanda para sa Linux {kernel}, ang ginagamit na bersyon. Para magamit ito, mag-restart at piliin ang Linux {old} pagbukas ng computer, sa ilalim ng “Mga advanced na opsyon”.",
+  "macwifi.rebuild": "Ihanda ang Driver"
 }

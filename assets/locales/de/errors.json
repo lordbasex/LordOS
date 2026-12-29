@@ -1150,5 +1150,19 @@
   "macwifi.kernel": "Dieser Treiber kann für den laufenden Kernel ({kernel}) nicht gebaut werden. Starte den Computer neu und versuche es noch einmal",
   "macwifi.space": "Auf dem Laufwerk ist nicht genug Platz frei: {mb} MB werden benötigt",
   "macwifi.needsInternet": "Der Treiber ist nicht auf diesem Computer und wurde im Debian-Archiv nicht gefunden. Schließe ein Netzwerkkabel an, aktualisiere die Paketliste im Store und versuche es noch einmal",
-  "macwifi.buildFailed": "Der Treiber konnte für Linux {kernel} nicht gebaut werden. Alles, was dafür installiert wurde, ist wieder entfernt, und sonst hat sich nichts geändert"
+  "macwifi.buildFailed": "Für Linux {kernel} gibt es noch keinen Treiber dafür. {reason}",
+  "macwifi.noInternet": "Der Treiber konnte nicht geladen werden: Es gibt keine Internetverbindung, oder sie wurde unterbrochen. Schließe ein Netzwerkkabel oder ein Telefon per USB an und versuche es noch einmal",
+  "macwifi.serverRefused": "Der Debian-Server hat {name} nicht geliefert (Antwort {status}). Aktualisiere die Paketliste im Store und versuche es noch einmal",
+  "macwifi.damaged": "{name} kam beschädigt an oder ist nicht die Datei von Debian, deshalb wurde nichts installiert. Versuche es noch einmal",
+  "macwifi.kernelGone": "Das Debian-Archiv hat nicht mehr, was für Linux {kernel} nötig ist. Aktualisiere das System im Store, starte den Computer neu und versuche es noch einmal",
+  "macwifi.diskFull": "Auf dem Datenträger ist kein Platz mehr frei. {reason}",
+  "macwifi.dpkgFailed": "Die Debian-Paketverwaltung konnte den Treiber nicht installieren (Code {code}). {reason}",
+  "macwifi.buildCut": "Der Treiber konnte nicht für Linux {kernel} vorbereitet werden: Die Arbeit wurde abgebrochen. Prüfe, ob auf dem Datenträger Platz frei ist, und versuche es noch einmal. {reason}",
+  "macwifi.undone": "Was dafür installiert wurde, ist wieder entfernt",
+  "macwifi.undoneKept": "Was dafür installiert wurde, ist wieder entfernt; die Pakete, die aktualisiert werden mussten, bleiben aktualisiert ({count})",
+  "macwifi.notUndone": "Was dafür installiert wurde, konnte nicht entfernt werden und ist noch auf diesem Computer",
+  "macwifi.asBefore": "Der Treiber ist weiterhin installiert, wie zuvor",
+  "macwifi.nothingChanged": "Sonst hat sich nichts geändert",
+  "macwifi.notHere": "Das geht nur an diesem Computer, mit seiner eigenen Tastatur oder Maus",
+  "macwifi.conflict": "Der Treiber würde andere Programme entfernen, deshalb wurde nichts installiert"
 }

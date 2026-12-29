@@ -1150,5 +1150,19 @@
   "macwifi.kernel": "This driver can't be built for the kernel in use ({kernel}). Restart the computer and try again",
   "macwifi.space": "There isn't enough free space on the disk: {mb} MB are needed",
   "macwifi.needsInternet": "The driver isn't on this computer and couldn't be found in Debian's archive. Connect a network cable, refresh the list of packages in the Store and try again",
-  "macwifi.buildFailed": "The driver couldn't be built for Linux {kernel}. Everything that was installed for it was removed, and nothing else changed"
+  "macwifi.buildFailed": "Its driver isn't available for Linux {kernel} yet. {reason}",
+  "macwifi.noInternet": "The driver couldn't be downloaded: there is no Internet connection, or it was cut off. Connect a network cable, or a phone by USB, and try again",
+  "macwifi.serverRefused": "Debian's server didn't deliver {name} (answer {status}). Refresh the list of packages in the Store and try again",
+  "macwifi.damaged": "{name} arrived damaged, or it isn't Debian's file, so nothing was installed. Try again",
+  "macwifi.kernelGone": "Debian's archive no longer has what is needed for Linux {kernel}. Update the system in the Store, restart the computer and try again",
+  "macwifi.diskFull": "There is no free space left on the disk. {reason}",
+  "macwifi.dpkgFailed": "Debian's package manager couldn't install the driver (code {code}). {reason}",
+  "macwifi.buildCut": "The driver couldn't be prepared for Linux {kernel}: the work was cut short. Make sure that there is free space on the disk and try again. {reason}",
+  "macwifi.undone": "What had been installed for it was removed",
+  "macwifi.undoneKept": "What had been installed for it was removed; the packages that had to be updated stay updated ({count})",
+  "macwifi.notUndone": "What was installed for it couldn't be removed and is still on this computer",
+  "macwifi.asBefore": "The driver is still installed, as it was",
+  "macwifi.nothingChanged": "Nothing else changed",
+  "macwifi.notHere": "This can only be done at this computer, with its own keyboard or mouse",
+  "macwifi.conflict": "Installing the driver would remove other programs, so nothing was installed"
 }

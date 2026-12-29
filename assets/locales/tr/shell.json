@@ -1176,5 +1176,13 @@
   "macwifi.removeTitle": "Broadcom'un Wi-Fi sürücüsü kaldırılsın mı?",
   "macwifi.removeDetail": "Wi-Fi bu bilgisayarda çalışmayı bırakacak. Yüklenmesini engellediği özgür sürücüler yeniden başlattıktan sonra tekrar yüklenebilir.",
   "macwifi.removing": "Sürücü kaldırılıyor…",
-  "macwifi.removed": "Sürücü kaldırıldı"
+  "macwifi.removed": "Sürücü kaldırıldı",
+  "drivers.nextAgain": "Sürücüsü bu kez Linux {kernel} için hazırlanamadı. LordOS bir sonraki güncellemede yeniden dener. Kullanmaya devam etmek için bilgisayar açılırken “Gelişmiş seçenekler” altında Linux {old} sürümünü seçin. Güncellemenin geri kalanı yüklendi.",
+  "drivers.nowAgain": "Sürücüsü bu kez Linux {kernel} için hazırlanamadı. LordOS bir sonraki güncellemede yeniden dener. Kullanmak için yeniden başlatın ve bilgisayar açılırken “Gelişmiş seçenekler” altında Linux {old} sürümünü seçin.",
+  "drivers.nowhereAgain": "Sürücüsü bu kez Linux {kernel} için hazırlanamadı. LordOS bir sonraki güncellemede yeniden dener.",
+  "macwifi.removedDetail": "Özgür sürücülerin yeniden yüklenebilmesi için bilgisayarı yeniden başlatın.",
+  "macwifi.updateFirst": "Kullanılan Linux sürümü ({kernel}) artık Debian arşivinde yok. Önce Mağaza'da sistemi güncelleyin ve bilgisayarı yeniden başlatın; sonra sürücü yüklenebilir.",
+  "macwifi.notBuilt": "Yüklü, ancak kullanılan sürüm olan Linux {kernel} için hazırlanmadı.",
+  "macwifi.notBuiltBut": "Yüklü, ancak kullanılan sürüm olan Linux {kernel} için hazırlanmadı. Kullanmak için yeniden başlatın ve bilgisayar açılırken “Gelişmiş seçenekler” altında Linux {old} sürümünü seçin.",
+  "macwifi.rebuild": "Sürücüyü Hazırla"
 }

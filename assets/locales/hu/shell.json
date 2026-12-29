@@ -1176,5 +1176,13 @@
   "macwifi.removeTitle": "Eltávolítod a Broadcom Wi-Fi-illesztőprogramját?",
   "macwifi.removeDetail": "A Wi-Fi nem fog működni ezen a számítógépen. Azok a szabad illesztőprogramok, amelyeknek a betöltését megakadályozta, újraindítás után ismét betöltődhetnek.",
   "macwifi.removing": "Az illesztőprogram eltávolítása…",
-  "macwifi.removed": "Az illesztőprogram eltávolítva"
+  "macwifi.removed": "Az illesztőprogram eltávolítva",
+  "drivers.nextAgain": "Az illesztőprogramot most nem sikerült előkészíteni a Linux {kernel} verzióhoz. A LordOS a következő frissítéskor újra megpróbálja. Ha tovább szeretnéd használni, a számítógép indításakor a „Speciális lehetőségek” között válaszd a Linux {old} verziót. A frissítés többi része települt.",
+  "drivers.nowAgain": "Az illesztőprogramot most nem sikerült előkészíteni a Linux {kernel} verzióhoz. A LordOS a következő frissítéskor újra megpróbálja. A használatához indítsd újra a gépet, és induláskor a „Speciális lehetőségek” között válaszd a Linux {old} verziót.",
+  "drivers.nowhereAgain": "Az illesztőprogramot most nem sikerült előkészíteni a Linux {kernel} verzióhoz. A LordOS a következő frissítéskor újra megpróbálja.",
+  "macwifi.removedDetail": "Indítsd újra a számítógépet, hogy a szabad illesztőprogramok ismét betöltődhessenek.",
+  "macwifi.updateFirst": "A használt Linux-verzió ({kernel}) már nincs a Debian archívumában. Előbb frissítsd a rendszert az Áruházban, és indítsd újra a számítógépet; utána telepíthető az illesztőprogram.",
+  "macwifi.notBuilt": "Telepítve van, de nincs előkészítve a használt Linux {kernel} verzióhoz.",
+  "macwifi.notBuiltBut": "Telepítve van, de nincs előkészítve a használt Linux {kernel} verzióhoz. A használatához indítsd újra a gépet, és induláskor a „Speciális lehetőségek” között válaszd a Linux {old} verziót.",
+  "macwifi.rebuild": "Illesztőprogram előkészítése"
 }

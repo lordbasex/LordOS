@@ -1,20 +1,56 @@
 // macwifimodel.js — the pure part of Broadcom's Wi-Fi driver on a Mac (sdk/macwifi.jsx, server/src/hw/macwifi.h):
 // when to ask, and what each step shows. server/tests/macwifi_model_test.mjs.
+import { notForIt, kernelNumber } from './driverkernelsmodel.js';
 
-// what lord.hwinfo.macWifi() says, safe to read
-export function macWifiState(raw) {
+const ID = 'broadcom-sta';               // DKMS's name for it
+
+// What lord.hwinfo.macWifi() says, and on which kernels it is built (lord.hwinfo.driverKernels()), safe to read. kernel: the
+// one in use; built: for it; other: the newest other kernel that has it, '' for none; never: there is no driver for this
+// kernel yet, so trying again is of no use. gone: to install it from Debian the kernel in use has to be a newer one (its
+// headers aren't in the archive any more).
+export function macWifiState(raw, dkms = null, gone = false) {
   const o = raw && typeof raw === 'object' ? raw : {};
-  return { match: o.match === true, model: String(o.model || ''), chip: String(o.chip || ''), installed: o.installed === true, active: o.active === true, store: o.store === true };
+  const running = String(dkms?.running || '');
+  const d = (Array.isArray(dkms?.drivers) ? dkms.drivers : []).find((x) => x && x.id === ID);
+  const built = Array.isArray(d?.built) ? d.built : [];
+  return {
+    match: o.match === true, model: String(o.model || ''), chip: String(o.chip || ''), installed: o.installed === true, active: o.active === true, store: o.store === true,
+    kernel: running, built: o.built === true, other: built.filter((k) => k !== running).pop() || '', never: notForIt((d?.why || {})[running]),
+    gone: gone === true && o.store !== true,
+  };
 }
 
-// asked by itself once: only on such a Mac, without the driver, to an administrator, and never again after an answer
-export const shouldAsk = (st, prefs, admin) => !!(st.match && !st.installed && admin && !(prefs && prefs.asked));
+// What the Store's card says and offers: { lines: keys of the shell catalog, vars, act: 'install' | 'rebuild' | '', remove }
+export function cardOf(st) {
+  const vars = { model: st.model, chip: st.chip, kernel: kernelNumber(st.kernel), old: kernelNumber(st.other) };
+  const say = (lines, act, remove) => ({ lines, vars, act, remove });
+  if (!st.installed) return say(['shell.macwifi.what', ...(st.gone ? ['shell.macwifi.updateFirst'] : [])], st.gone ? '' : 'install', false);
+  if (st.active) return say(['shell.macwifi.inUse'], '', true);
+  if (st.built) return say(['shell.macwifi.restart'], '', true);
+  if (st.never) return say([st.other ? 'shell.drivers.now' : 'shell.drivers.nowhere'], '', true);
+  return say([st.other ? 'shell.macwifi.notBuiltBut' : 'shell.macwifi.notBuilt'], 'rebuild', true);
+}
+
+// asked by itself once: only on such a Mac, without the driver, to an administrator, when it can be installed, and never again after an answer
+export const shouldAsk = (st, prefs, admin) => !!(st.match && !st.installed && !st.gone && admin && !(prefs && prefs.asked));
 
 // The paragraphs of the question, as keys of the shell catalog. b43, the free driver, exists for the older chips only.
 export function questionLines(st) {
   return ['shell.macwifi.what', st.store ? 'shell.macwifi.offline' : 'shell.macwifi.online', 'shell.macwifi.closed', 'shell.macwifi.flaws',
     ...(st.chip === 'BCM4360' ? [] : ['shell.macwifi.free']), 'shell.macwifi.remove'];
 }
+
+// Every text the panels show, by step: [title, detail]. A key of the catalog that isn't there shows its own name, so
+// tests/macwifi_model_test.mjs looks each of them up.
+export const PANELS = {
+  work: ['shell.macwifi.work', 'shell.macwifi.workDetail'],
+  removing: ['shell.macwifi.removing', ''],
+  ready: ['shell.macwifi.ready', 'shell.macwifi.readyDetail'],
+  restart: ['shell.macwifi.installed', 'shell.macwifi.restart'],
+  install: ['shell.macwifi.installed', 'shell.macwifi.liveInstall'],
+  removed: ['shell.macwifi.removed', 'shell.macwifi.removedDetail'],
+  failed: ['shell.macwifi.failed', ''],
+};
 
 // The end of the action: 'ready' (it works now), 'restart' (after a restart) or 'install' (the live session: a restart
 // would start it again from the medium, without the driver; installing LordOS carries it).

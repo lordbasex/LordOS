@@ -1150,5 +1150,19 @@
   "macwifi.kernel": "Aquest controlador no es pot compilar per al nucli en ús ({kernel}). Reinicia l’ordinador i torna-ho a provar",
   "macwifi.space": "No hi ha prou espai lliure al disc: calen {mb} MB",
   "macwifi.needsInternet": "El controlador no és en aquest ordinador i no s’ha trobat a l’arxiu de Debian. Connecta un cable de xarxa, actualitza la llista de paquets a la Botiga i torna-ho a provar",
-  "macwifi.buildFailed": "No s’ha pogut compilar el controlador per a Linux {kernel}. S’ha tret tot el que s’hi havia instal·lat i no ha canviat res més"
+  "macwifi.buildFailed": "Encara no hi ha controlador per a Linux {kernel}. {reason}",
+  "macwifi.noInternet": "No s’ha pogut baixar el controlador: no hi ha connexió a Internet o s’ha tallat. Connecta un cable de xarxa, o un telèfon per USB, i torna-ho a provar",
+  "macwifi.serverRefused": "El servidor de Debian no ha lliurat {name} (resposta {status}). Actualitza la llista de paquets a la Botiga i torna-ho a provar",
+  "macwifi.damaged": "{name} ha arribat malmès, o no és el fitxer de Debian, i no s’ha instal·lat res. Torna-ho a provar",
+  "macwifi.kernelGone": "L’arxiu de Debian ja no té el que cal per a Linux {kernel}. Actualitza el sistema a la Botiga, reinicia l’ordinador i torna-ho a provar",
+  "macwifi.diskFull": "No queda espai lliure al disc. {reason}",
+  "macwifi.dpkgFailed": "El gestor de paquets de Debian no ha pogut instal·lar el controlador (codi {code}). {reason}",
+  "macwifi.buildCut": "No s’ha pogut preparar el controlador per a Linux {kernel}: la feina s’ha interromput. Comprova que hi hagi espai lliure al disc i torna-ho a provar. {reason}",
+  "macwifi.undone": "S’ha tret el que s’hi havia instal·lat",
+  "macwifi.undoneKept": "S’ha tret el que s’hi havia instal·lat; els paquets que ha calgut actualitzar es queden actualitzats ({count})",
+  "macwifi.notUndone": "El que s’hi ha instal·lat no s’ha pogut treure i encara és en aquest ordinador",
+  "macwifi.asBefore": "El controlador continua instal·lat, com estava",
+  "macwifi.nothingChanged": "No ha canviat res més",
+  "macwifi.notHere": "Això només es pot fer en aquest ordinador, amb el seu teclat o ratolí",
+  "macwifi.conflict": "Instal·lar el controlador trauria altres programes, i no s’ha instal·lat res"
 }

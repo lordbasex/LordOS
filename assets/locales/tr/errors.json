@@ -1150,5 +1150,19 @@
   "macwifi.kernel": "Bu sürücü kullanılan çekirdek ({kernel}) için derlenemiyor. Bilgisayarı yeniden başlatıp tekrar deneyin",
   "macwifi.space": "Diskte yeterli boş yer yok: {mb} MB gerekiyor",
   "macwifi.needsInternet": "Sürücü bu bilgisayarda yok ve Debian arşivinde bulunamadı. Bir ağ kablosu bağlayın, Mağaza'da paket listesini yenileyin ve tekrar deneyin",
-  "macwifi.buildFailed": "Sürücü Linux {kernel} için derlenemedi. Onun için yüklenen her şey kaldırıldı ve başka hiçbir şey değişmedi"
+  "macwifi.buildFailed": "Linux {kernel} için sürücüsü henüz yok. {reason}",
+  "macwifi.noInternet": "Sürücü indirilemedi: İnternet bağlantısı yok veya kesildi. Bir ağ kablosu ya da USB ile bir telefon bağlayın ve tekrar deneyin",
+  "macwifi.serverRefused": "Debian sunucusu {name} paketini vermedi (yanıt {status}). Mağaza'da paket listesini yenileyin ve tekrar deneyin",
+  "macwifi.damaged": "{name} bozuk geldi veya Debian'ın dosyası değil, bu yüzden hiçbir şey yüklenmedi. Tekrar deneyin",
+  "macwifi.kernelGone": "Debian arşivinde Linux {kernel} için gerekenler artık yok. Mağaza'da sistemi güncelleyin, bilgisayarı yeniden başlatın ve tekrar deneyin",
+  "macwifi.diskFull": "Diskte boş alan kalmadı. {reason}",
+  "macwifi.dpkgFailed": "Debian'ın paket yöneticisi sürücüyü yükleyemedi (kod {code}). {reason}",
+  "macwifi.buildCut": "Sürücü Linux {kernel} için hazırlanamadı: iş yarıda kesildi. Diskte boş alan olduğundan emin olun ve tekrar deneyin. {reason}",
+  "macwifi.undone": "Onun için yüklenenler kaldırıldı",
+  "macwifi.undoneKept": "Onun için yüklenenler kaldırıldı; güncellenmesi gereken paketler güncel kalır ({count})",
+  "macwifi.notUndone": "Onun için yüklenenler kaldırılamadı ve hâlâ bu bilgisayarda",
+  "macwifi.asBefore": "Sürücü olduğu gibi yüklü duruyor",
+  "macwifi.nothingChanged": "Başka hiçbir şey değişmedi",
+  "macwifi.notHere": "Bu yalnızca bu bilgisayarın başında, kendi klavyesi veya faresiyle yapılabilir",
+  "macwifi.conflict": "Sürücüyü yüklemek başka programları kaldıracaktı, bu yüzden hiçbir şey yüklenmedi"
 }

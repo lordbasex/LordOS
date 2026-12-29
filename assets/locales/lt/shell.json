@@ -1183,5 +1183,13 @@
   "macwifi.removeTitle": "Pašalinti „Broadcom“ „Wi-Fi“ tvarkyklę?",
   "macwifi.removeDetail": "„Wi-Fi“ šiame kompiuteryje nustos veikti. Laisvos tvarkyklės, kurioms ji neleido įsikelti, galės vėl įsikelti paleidus iš naujo.",
   "macwifi.removing": "Šalinama tvarkyklė…",
-  "macwifi.removed": "Tvarkyklė pašalinta"
+  "macwifi.removed": "Tvarkyklė pašalinta",
+  "drivers.nextAgain": "Šį kartą nepavyko paruošti tvarkyklės „Linux“ {kernel}. „LordOS“ bandys dar kartą per kitą atnaujinimą. Jei nori toliau naudoti, įjungdamas kompiuterį pasirink „Linux“ {old} dalyje „Išplėstinės parinktys“. Likusi atnaujinimo dalis įdiegta.",
+  "drivers.nowAgain": "Šį kartą nepavyko paruošti tvarkyklės „Linux“ {kernel}. „LordOS“ bandys dar kartą per kitą atnaujinimą. Jei nori naudoti, paleisk iš naujo ir įjungdamas kompiuterį pasirink „Linux“ {old} dalyje „Išplėstinės parinktys“.",
+  "drivers.nowhereAgain": "Šį kartą nepavyko paruošti tvarkyklės „Linux“ {kernel}. „LordOS“ bandys dar kartą per kitą atnaujinimą.",
+  "macwifi.removedDetail": "Paleisk kompiuterį iš naujo, kad laisvos tvarkyklės galėtų vėl įsikelti.",
+  "macwifi.updateFirst": "Naudojamos „Linux“ versijos ({kernel}) „Debian“ archyve nebėra. Pirmiausia atnaujink sistemą Parduotuvėje ir paleisk kompiuterį iš naujo; tada bus galima įdiegti tvarkyklę.",
+  "macwifi.notBuilt": "Ji įdiegta, bet neparengta naudojamai versijai „Linux“ {kernel}.",
+  "macwifi.notBuiltBut": "Ji įdiegta, bet neparengta naudojamai versijai „Linux“ {kernel}. Jei nori naudoti, paleisk iš naujo ir įjungdamas kompiuterį pasirink „Linux“ {old} dalyje „Išplėstinės parinktys“.",
+  "macwifi.rebuild": "Paruošti tvarkyklę"
 }

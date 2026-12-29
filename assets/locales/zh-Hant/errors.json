@@ -1149,5 +1149,19 @@
   "macwifi.kernel": "無法為使用中的核心（{kernel}）編譯此驅動程式。請重新啟動電腦，然後再試一次",
   "macwifi.space": "磁碟可用空間不足：需要 {mb} MB",
   "macwifi.needsInternet": "這台電腦上沒有該驅動程式，在 Debian 的套件庫中也找不到。請連接網路線，在商店中重新整理套件清單，然後再試一次",
-  "macwifi.buildFailed": "無法為 Linux {kernel} 編譯驅動程式。為它安裝的所有內容都已移除，其他內容沒有改變"
+  "macwifi.buildFailed": "它還沒有適用於 Linux {kernel} 的驅動程式。{reason}",
+  "macwifi.noInternet": "無法下載驅動程式：沒有網際網路連線，或連線已中斷。請連接網路線，或透過 USB 連接手機，然後再試一次",
+  "macwifi.serverRefused": "Debian 的伺服器沒有提供 {name}（回應 {status}）。請在商店中重新整理套件清單，然後再試一次",
+  "macwifi.damaged": "{name} 已損毀，或不是 Debian 的檔案，因此沒有安裝任何內容。請再試一次",
+  "macwifi.kernelGone": "Debian 的套件庫中已沒有 Linux {kernel} 所需的內容。請在商店中更新系統，重新啟動電腦，然後再試一次",
+  "macwifi.diskFull": "磁碟上沒有可用空間了。{reason}",
+  "macwifi.dpkgFailed": "Debian 的套件管理員無法安裝驅動程式（代碼 {code}）。{reason}",
+  "macwifi.buildCut": "無法為 Linux {kernel} 準備驅動程式：工作被中斷。請確認磁碟上有可用空間，然後再試一次。{reason}",
+  "macwifi.undone": "為它安裝的內容已移除",
+  "macwifi.undoneKept": "為它安裝的內容已移除；必須更新的套件保持更新後的版本（{count}）",
+  "macwifi.notUndone": "為它安裝的內容無法移除，仍在這台電腦上",
+  "macwifi.asBefore": "驅動程式仍照原樣安裝",
+  "macwifi.nothingChanged": "其他內容沒有改變",
+  "macwifi.notHere": "只能在這台電腦前，用它自己的鍵盤或滑鼠進行此操作",
+  "macwifi.conflict": "安裝該驅動程式會移除其他程式，因此沒有安裝任何內容"
 }

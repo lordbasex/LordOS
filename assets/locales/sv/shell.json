@@ -1176,5 +1176,13 @@
   "macwifi.removeTitle": "Ta bort Broadcoms Wi-Fi-drivrutin?",
   "macwifi.removeDetail": "Wi-Fi slutar fungera på den här datorn. De fria drivrutinerna som den hindrade från att laddas kan laddas igen efter en omstart.",
   "macwifi.removing": "Tar bort drivrutinen…",
-  "macwifi.removed": "Drivrutinen har tagits bort"
+  "macwifi.removed": "Drivrutinen har tagits bort",
+  "drivers.nextAgain": "Drivrutinen kunde inte förberedas för Linux {kernel} den här gången. LordOS försöker igen vid nästa uppdatering. Välj Linux {old} under ”Avancerade alternativ” när datorn startar för att fortsätta använda det. Resten av uppdateringen är installerad.",
+  "drivers.nowAgain": "Drivrutinen kunde inte förberedas för Linux {kernel} den här gången. LordOS försöker igen vid nästa uppdatering. Starta om och välj Linux {old} under ”Avancerade alternativ” när datorn startar för att använda det.",
+  "drivers.nowhereAgain": "Drivrutinen kunde inte förberedas för Linux {kernel} den här gången. LordOS försöker igen vid nästa uppdatering.",
+  "macwifi.removedDetail": "Starta om datorn så att de fria drivrutinerna kan laddas igen.",
+  "macwifi.updateFirst": "Linuxversionen som används ({kernel}) finns inte längre i Debians arkiv. Uppdatera först systemet i Butik och starta om datorn; sedan kan drivrutinen installeras.",
+  "macwifi.notBuilt": "Den är installerad, men den har inte förberetts för Linux {kernel}, versionen som används.",
+  "macwifi.notBuiltBut": "Den är installerad, men den har inte förberetts för Linux {kernel}, versionen som används. Starta om och välj Linux {old} under ”Avancerade alternativ” när datorn startar för att använda det.",
+  "macwifi.rebuild": "Förbered drivrutinen"
 }

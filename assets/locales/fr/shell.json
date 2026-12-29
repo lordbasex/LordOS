@@ -1176,5 +1176,13 @@
   "macwifi.removeTitle": "Supprimer le pilote Wi-Fi de Broadcom ?",
   "macwifi.removeDetail": "Le Wi-Fi ne fonctionnera plus sur cet ordinateur. Les pilotes libres qu’il empêchait de se charger pourront se charger de nouveau après un redémarrage.",
   "macwifi.removing": "Suppression du pilote…",
-  "macwifi.removed": "Le pilote a été supprimé"
+  "macwifi.removed": "Le pilote a été supprimé",
+  "drivers.nextAgain": "Cette fois, son pilote n’a pas pu être préparé pour Linux {kernel}. LordOS réessaie à la prochaine mise à jour. Pour continuer à l’utiliser, choisissez Linux {old} au démarrage de l’ordinateur, dans « Options avancées ». Le reste de la mise à jour est installé.",
+  "drivers.nowAgain": "Cette fois, son pilote n’a pas pu être préparé pour Linux {kernel}. LordOS réessaie à la prochaine mise à jour. Pour l’utiliser, redémarrez et choisissez Linux {old} au démarrage de l’ordinateur, dans « Options avancées ».",
+  "drivers.nowhereAgain": "Cette fois, son pilote n’a pas pu être préparé pour Linux {kernel}. LordOS réessaie à la prochaine mise à jour.",
+  "macwifi.removedDetail": "Redémarrez l’ordinateur pour que les pilotes libres puissent se charger de nouveau.",
+  "macwifi.updateFirst": "La version de Linux utilisée ({kernel}) n’est plus dans l’archive de Debian. Mettez d’abord le système à jour dans la Boutique et redémarrez l’ordinateur ; le pilote pourra ensuite être installé.",
+  "macwifi.notBuilt": "Il est installé, mais il n’a pas été préparé pour Linux {kernel}, la version utilisée.",
+  "macwifi.notBuiltBut": "Il est installé, mais il n’a pas été préparé pour Linux {kernel}, la version utilisée. Pour l’utiliser, redémarrez et choisissez Linux {old} au démarrage de l’ordinateur, dans « Options avancées ».",
+  "macwifi.rebuild": "Préparer le pilote"
 }

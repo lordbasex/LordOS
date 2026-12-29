@@ -2,16 +2,26 @@
 // that needs Broadcom's own Wi-Fi driver, made up, and a made-up root helper: nothing is installed or read from this
 // computer. The first installation waits for driver.js, the second fails. It keeps which text each node shows.
 (function () {
-  const texts = new Map(), parent = new Map();
+  const texts = new Map(), parent = new Map(), deny = new Map();
   const wrap = (name, fn) => { const real = lord[name]; lord[name] = (...a) => { fn(...a); return real(...a); }; };
   wrap('setText', (id, s) => texts.set(id, String(s)));
   wrap('appendChild', (p, c) => parent.set(c, p));
   wrap('insertBefore', (p, c) => parent.set(c, p));
-  wrap('destroy', (id) => { texts.delete(id); parent.delete(id); });
-  const mac = { match: true, model: 'MacBookPro8,2', chip: 'BCM4331', installed: false, active: false, store: true };
+  // what is under a node goes with it, and its id is given to the next one made
+  const forget = (id) => { texts.delete(id); parent.delete(id); deny.delete(id); for (const [c, p] of [...parent]) if (p === id) forget(c); };
+  wrap('destroy', forget);
+  const make = lord.createNode;
+  lord.createNode = (...a) => { const id = make(...a); forget(id); return id; };
+  wrap('setProp', (id, k, v) => { if (k === 'handsDeny') { if (v) deny.set(id, String(v)); else deny.delete(id); } });
+  const mac = { match: true, model: 'MacBookPro8,2', chip: 'BCM4331', installed: false, built: false, active: false, store: true };
+  const OLD = '6.12.122+deb13-amd64', NOW = '7.3.8+deb13-amd64';
+  const dkms = { running: NOW, built: [], why: {} };
   const sent = [];
   const plan = { answer: null };
-  lord.hwinfo = { ...lord.hwinfo, macWifi: () => JSON.parse(JSON.stringify(mac)), driverKernels: () => ({ running: '', kernels: [], drivers: [] }) };
+  lord.hwinfo = { ...lord.hwinfo, macWifi: () => JSON.parse(JSON.stringify(mac)), driverKernels: () => ({ running: dkms.running, kernels: [OLD, NOW], drivers: mac.installed ? [{ id: 'broadcom-sta', built: [...dkms.built], why: { ...dkms.why } }] : [] }) };
+  const info = lord.pkg.info;
+  lord.pkg.info = (name, o) => (String(name).startsWith('linux-headers-') ? (globalThis.__appScene.gone ? null : { name }) : info(name, o));
+  lord.pkg.available = () => true;
   let next = 1;
   const real = lord.admin;
   lord.admin = {
@@ -28,5 +38,5 @@
       return id;
     },
   };
-  globalThis.__appScene = { texts, parent, mac, sent, plan };
+  globalThis.__appScene = { texts, parent, deny, mac, dkms, OLD, NOW, gone: false, real, sent, plan };
 })();

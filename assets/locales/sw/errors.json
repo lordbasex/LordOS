@@ -1150,5 +1150,19 @@
   "macwifi.kernel": "Kiendeshi hiki hakiwezi kujengwa kwa kernel inayotumika ({kernel}). Washa kompyuta upya na ujaribu tena",
   "macwifi.space": "Hakuna nafasi ya kutosha kwenye diski: MB {mb} zinahitajika",
   "macwifi.needsInternet": "Kiendeshi hakipo kwenye kompyuta hii na hakikupatikana kwenye hifadhi ya Debian. Unganisha kebo ya mtandao, onyesha upya orodha ya vifurushi katika Duka na ujaribu tena",
-  "macwifi.buildFailed": "Kiendeshi hakikuweza kujengwa kwa Linux {kernel}. Kila kitu kilichosakinishwa kwa ajili yake kimeondolewa na hakuna kingine kilichobadilika"
+  "macwifi.buildFailed": "Bado hakuna kiendeshi chake cha Linux {kernel}. {reason}",
+  "macwifi.noInternet": "Kiendeshi hakikuweza kupakuliwa: hakuna muunganisho wa Intaneti, au ulikatika. Unganisha kebo ya mtandao, au simu kwa USB, na ujaribu tena",
+  "macwifi.serverRefused": "Seva ya Debian haikutoa {name} (jibu {status}). Onyesha upya orodha ya vifurushi katika Duka na ujaribu tena",
+  "macwifi.damaged": "{name} ilifika ikiwa imeharibika, au si faili ya Debian, hivyo hakuna kilichosakinishwa. Jaribu tena",
+  "macwifi.kernelGone": "Hifadhi ya Debian haina tena kinachohitajika kwa Linux {kernel}. Sasisha mfumo katika Duka, washa kompyuta upya na ujaribu tena",
+  "macwifi.diskFull": "Hakuna nafasi iliyobaki kwenye diski. {reason}",
+  "macwifi.dpkgFailed": "Kidhibiti cha vifurushi cha Debian hakikuweza kusakinisha kiendeshi (msimbo {code}). {reason}",
+  "macwifi.buildCut": "Kiendeshi hakikuweza kuandaliwa kwa Linux {kernel}: kazi ilikatizwa. Hakikisha kuna nafasi kwenye diski na ujaribu tena. {reason}",
+  "macwifi.undone": "Kilichosakinishwa kwa ajili yake kimeondolewa",
+  "macwifi.undoneKept": "Kilichosakinishwa kwa ajili yake kimeondolewa; vifurushi vilivyohitaji kusasishwa vinabaki vimesasishwa ({count})",
+  "macwifi.notUndone": "Kilichosakinishwa kwa ajili yake hakikuweza kuondolewa na bado kipo kwenye kompyuta hii",
+  "macwifi.asBefore": "Kiendeshi bado kimesakinishwa, kama kilivyokuwa",
+  "macwifi.nothingChanged": "Hakuna kingine kilichobadilika",
+  "macwifi.notHere": "Hili linaweza kufanywa kwenye kompyuta hii pekee, kwa kibodi au kipanya chake",
+  "macwifi.conflict": "Kusakinisha kiendeshi kungeondoa programu nyingine, hivyo hakuna kilichosakinishwa"
 }

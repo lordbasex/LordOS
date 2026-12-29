@@ -1151,5 +1151,19 @@
   "macwifi.kernel": "Driverul nu poate fi compilat pentru nucleul în uz ({kernel}). Repornește computerul și încearcă din nou",
   "macwifi.space": "Nu este destul spațiu liber pe disc: sunt necesari {mb} MB",
   "macwifi.needsInternet": "Driverul nu este pe acest computer și nu a fost găsit în arhiva Debian. Conectează un cablu de rețea, reîmprospătează lista de pachete din Magazin și încearcă din nou",
-  "macwifi.buildFailed": "Driverul nu a putut fi compilat pentru Linux {kernel}. Tot ce fusese instalat pentru el a fost eliminat și nimic altceva nu s-a schimbat"
+  "macwifi.buildFailed": "Driverul nu este încă disponibil pentru Linux {kernel}. {reason}",
+  "macwifi.noInternet": "Driverul nu a putut fi descărcat: nu există conexiune la internet sau s-a întrerupt. Conectează un cablu de rețea sau un telefon prin USB și încearcă din nou",
+  "macwifi.serverRefused": "Serverul Debian nu a livrat {name} (răspuns {status}). Reîmprospătează lista de pachete din Magazin și încearcă din nou",
+  "macwifi.damaged": "{name} a ajuns deteriorat sau nu este fișierul Debian, așa că nu s-a instalat nimic. Încearcă din nou",
+  "macwifi.kernelGone": "Arhiva Debian nu mai are ce este necesar pentru Linux {kernel}. Actualizează sistemul din Magazin, repornește computerul și încearcă din nou",
+  "macwifi.diskFull": "Nu mai este spațiu liber pe disc. {reason}",
+  "macwifi.dpkgFailed": "Managerul de pachete Debian nu a putut instala driverul (cod {code}). {reason}",
+  "macwifi.buildCut": "Driverul nu a putut fi pregătit pentru Linux {kernel}: lucrul s-a întrerupt. Verifică dacă există spațiu liber pe disc și încearcă din nou. {reason}",
+  "macwifi.undone": "Ce fusese instalat pentru el a fost eliminat",
+  "macwifi.undoneKept": "Ce fusese instalat pentru el a fost eliminat; pachetele care au trebuit actualizate rămân actualizate ({count})",
+  "macwifi.notUndone": "Ce s-a instalat pentru el nu a putut fi eliminat și este încă pe acest computer",
+  "macwifi.asBefore": "Driverul este instalat în continuare, ca înainte",
+  "macwifi.nothingChanged": "Nimic altceva nu s-a schimbat",
+  "macwifi.notHere": "Acest lucru se poate face doar la acest computer, cu tastatura sau mausul lui",
+  "macwifi.conflict": "Instalarea driverului ar elimina alte programe, așa că nu s-a instalat nimic"
 }

@@ -1149,5 +1149,19 @@
   "macwifi.kernel": "Driver ini tidak dapat dibangun untuk kernel yang sedang digunakan ({kernel}). Mulai ulang komputer lalu coba lagi",
   "macwifi.space": "Ruang kosong di disk tidak cukup: diperlukan {mb} MB",
   "macwifi.needsInternet": "Driver tidak ada di komputer ini dan tidak ditemukan di arsip Debian. Sambungkan kabel jaringan, segarkan daftar paket di Toko, lalu coba lagi",
-  "macwifi.buildFailed": "Driver tidak dapat dibangun untuk Linux {kernel}. Semua yang dipasang untuknya telah dihapus dan tidak ada hal lain yang berubah"
+  "macwifi.buildFailed": "Driver-nya belum tersedia untuk Linux {kernel}. {reason}",
+  "macwifi.noInternet": "Driver tidak dapat diunduh: tidak ada koneksi Internet, atau terputus. Sambungkan kabel jaringan, atau ponsel lewat USB, lalu coba lagi",
+  "macwifi.serverRefused": "Server Debian tidak memberikan {name} (jawaban {status}). Segarkan daftar paket di Toko, lalu coba lagi",
+  "macwifi.damaged": "{name} tiba dalam keadaan rusak, atau bukan berkas Debian, jadi tidak ada yang dipasang. Coba lagi",
+  "macwifi.kernelGone": "Arsip Debian tidak lagi memiliki yang diperlukan untuk Linux {kernel}. Perbarui sistem di Toko, mulai ulang komputer, lalu coba lagi",
+  "macwifi.diskFull": "Tidak ada lagi ruang kosong di disk. {reason}",
+  "macwifi.dpkgFailed": "Pengelola paket Debian tidak dapat memasang driver (kode {code}). {reason}",
+  "macwifi.buildCut": "Driver tidak dapat disiapkan untuk Linux {kernel}: pekerjaannya terputus. Pastikan ada ruang kosong di disk, lalu coba lagi. {reason}",
+  "macwifi.undone": "Yang dipasang untuknya telah dihapus",
+  "macwifi.undoneKept": "Yang dipasang untuknya telah dihapus; paket yang harus diperbarui tetap diperbarui ({count})",
+  "macwifi.notUndone": "Yang dipasang untuknya tidak dapat dihapus dan masih ada di komputer ini",
+  "macwifi.asBefore": "Driver masih terpasang, seperti sebelumnya",
+  "macwifi.nothingChanged": "Tidak ada hal lain yang berubah",
+  "macwifi.notHere": "Ini hanya bisa dilakukan di komputer ini, dengan papan ketik atau tetikusnya sendiri",
+  "macwifi.conflict": "Memasang driver akan menghapus program lain, jadi tidak ada yang dipasang"
 }

@@ -1169,5 +1169,13 @@
   "macwifi.removeTitle": "Broadcom의 Wi-Fi 드라이버를 제거할까요?",
   "macwifi.removeDetail": "이 컴퓨터에서 Wi-Fi가 작동하지 않게 됩니다. 이 드라이버가 막고 있던 자유 드라이버는 다시 시작한 후 불러올 수 있습니다.",
   "macwifi.removing": "드라이버 제거 중…",
-  "macwifi.removed": "드라이버를 제거했습니다"
+  "macwifi.removed": "드라이버를 제거했습니다",
+  "drivers.nextAgain": "이번에는 Linux {kernel}용 드라이버를 준비하지 못했습니다. LordOS가 다음 업데이트 때 다시 시도합니다. 계속 사용하려면 컴퓨터를 켤 때 ‘고급 옵션’에서 Linux {old}을(를) 선택하세요. 업데이트의 나머지는 설치되었습니다.",
+  "drivers.nowAgain": "이번에는 Linux {kernel}용 드라이버를 준비하지 못했습니다. LordOS가 다음 업데이트 때 다시 시도합니다. 사용하려면 다시 시작하고 컴퓨터를 켤 때 ‘고급 옵션’에서 Linux {old}을(를) 선택하세요.",
+  "drivers.nowhereAgain": "이번에는 Linux {kernel}용 드라이버를 준비하지 못했습니다. LordOS가 다음 업데이트 때 다시 시도합니다.",
+  "macwifi.removedDetail": "자유 드라이버를 다시 불러올 수 있도록 컴퓨터를 다시 시작하세요.",
+  "macwifi.updateFirst": "사용 중인 Linux 버전({kernel})이 더 이상 Debian 저장소에 없습니다. 먼저 스토어에서 시스템을 업데이트하고 컴퓨터를 다시 시작하세요. 그런 다음 드라이버를 설치할 수 있습니다.",
+  "macwifi.notBuilt": "설치되어 있지만 사용 중인 버전인 Linux {kernel}용으로 준비되지 않았습니다.",
+  "macwifi.notBuiltBut": "설치되어 있지만 사용 중인 버전인 Linux {kernel}용으로 준비되지 않았습니다. 사용하려면 다시 시작하고 컴퓨터를 켤 때 ‘고급 옵션’에서 Linux {old}을(를) 선택하세요.",
+  "macwifi.rebuild": "드라이버 준비"
 }

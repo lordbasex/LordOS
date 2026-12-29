@@ -1176,5 +1176,13 @@
   "macwifi.removeTitle": "Broadcom-un Wi-Fi drayveri silinsin?",
   "macwifi.removeDetail": "Wi-Fi bu kompüterdə işləməyəcək. Yüklənməsinə mane olduğu azad drayverlər yenidən başlatdıqdan sonra yenə yüklənə bilər.",
   "macwifi.removing": "Drayver silinir…",
-  "macwifi.removed": "Drayver silindi"
+  "macwifi.removed": "Drayver silindi",
+  "drivers.nextAgain": "Bu dəfə drayveri Linux {kernel} üçün hazırlamaq olmadı. LordOS növbəti yeniləmədə yenə yoxlayır. İstifadəyə davam etmək üçün kompüter açılanda “Qabaqcıl seçimlər” bölməsində Linux {old} seçin. Yeniləmənin qalan hissəsi quraşdırılıb.",
+  "drivers.nowAgain": "Bu dəfə drayveri Linux {kernel} üçün hazırlamaq olmadı. LordOS növbəti yeniləmədə yenə yoxlayır. İstifadə etmək üçün yenidən başladın və kompüter açılanda “Qabaqcıl seçimlər” bölməsində Linux {old} seçin.",
+  "drivers.nowhereAgain": "Bu dəfə drayveri Linux {kernel} üçün hazırlamaq olmadı. LordOS növbəti yeniləmədə yenə yoxlayır.",
+  "macwifi.removedDetail": "Azad drayverlərin yenidən yüklənə bilməsi üçün kompüteri yenidən başladın.",
+  "macwifi.updateFirst": "İstifadə olunan Linux versiyası ({kernel}) artıq Debian arxivində yoxdur. Əvvəlcə Mağazada sistemi yeniləyin və kompüteri yenidən başladın; sonra drayveri quraşdırmaq olar.",
+  "macwifi.notBuilt": "Quraşdırılıb, amma istifadə olunan versiya, Linux {kernel} üçün hazırlanmayıb.",
+  "macwifi.notBuiltBut": "Quraşdırılıb, amma istifadə olunan versiya, Linux {kernel} üçün hazırlanmayıb. İstifadə etmək üçün yenidən başladın və kompüter açılanda “Qabaqcıl seçimlər” bölməsində Linux {old} seçin.",
+  "macwifi.rebuild": "Drayveri hazırla"
 }

@@ -1149,5 +1149,19 @@
   "macwifi.kernel": "无法为正在使用的内核（{kernel}）编译此驱动程序。请重新启动电脑，然后重试",
   "macwifi.space": "磁盘可用空间不足：需要 {mb} MB",
   "macwifi.needsInternet": "这台电脑上没有该驱动程序，在 Debian 的软件仓库中也找不到。请连接网线，在商店中刷新软件包列表，然后重试",
-  "macwifi.buildFailed": "无法为 Linux {kernel} 编译驱动程序。为它安装的所有内容都已移除，其他内容没有改变"
+  "macwifi.buildFailed": "它还没有适用于 Linux {kernel} 的驱动程序。{reason}",
+  "macwifi.noInternet": "无法下载驱动程序：没有互联网连接，或连接已中断。请连接网线，或通过 USB 连接手机，然后重试",
+  "macwifi.serverRefused": "Debian 的服务器没有提供 {name}（响应 {status}）。请在商店中刷新软件包列表，然后重试",
+  "macwifi.damaged": "{name} 已损坏，或不是 Debian 的文件，因此没有安装任何内容。请重试",
+  "macwifi.kernelGone": "Debian 的软件仓库中已没有 Linux {kernel} 所需的内容。请在商店中更新系统，重新启动电脑，然后重试",
+  "macwifi.diskFull": "磁盘上没有可用空间了。{reason}",
+  "macwifi.dpkgFailed": "Debian 的软件包管理器无法安装驱动程序（代码 {code}）。{reason}",
+  "macwifi.buildCut": "无法为 Linux {kernel} 准备驱动程序：工作被中断。请确认磁盘上有可用空间，然后重试。{reason}",
+  "macwifi.undone": "为它安装的内容已移除",
+  "macwifi.undoneKept": "为它安装的内容已移除；必须更新的软件包保持更新后的版本（{count}）",
+  "macwifi.notUndone": "为它安装的内容无法移除，仍在这台电脑上",
+  "macwifi.asBefore": "驱动程序仍按原样安装",
+  "macwifi.nothingChanged": "其他内容没有改变",
+  "macwifi.notHere": "只能在这台电脑前，用它自己的键盘或鼠标进行此操作",
+  "macwifi.conflict": "安装该驱动程序会移除其他程序，因此没有安装任何内容"
 }

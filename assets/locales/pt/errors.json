@@ -1150,5 +1150,19 @@
   "macwifi.kernel": "Este driver não pode ser compilado para o kernel em uso ({kernel}). Reinicie o computador e tente de novo",
   "macwifi.space": "Não há espaço livre suficiente no disco: são necessários {mb} MB",
   "macwifi.needsInternet": "O driver não está neste computador e não foi encontrado no arquivo do Debian. Conecte um cabo de rede, atualize a lista de pacotes na Loja e tente de novo",
-  "macwifi.buildFailed": "Não foi possível compilar o driver para o Linux {kernel}. Tudo o que tinha sido instalado para ele foi removido, e nada mais mudou"
+  "macwifi.buildFailed": "Ainda não há driver para o Linux {kernel}. {reason}",
+  "macwifi.noInternet": "Não foi possível baixar o driver: não há conexão com a Internet ou ela caiu. Conecte um cabo de rede, ou um telefone por USB, e tente de novo",
+  "macwifi.serverRefused": "O servidor do Debian não entregou {name} (resposta {status}). Atualize a lista de pacotes na Loja e tente de novo",
+  "macwifi.damaged": "{name} chegou danificado, ou não é o arquivo do Debian, por isso nada foi instalado. Tente de novo",
+  "macwifi.kernelGone": "O arquivo do Debian não tem mais o que é preciso para o Linux {kernel}. Atualize o sistema na Loja, reinicie o computador e tente de novo",
+  "macwifi.diskFull": "Não há mais espaço livre no disco. {reason}",
+  "macwifi.dpkgFailed": "O gerenciador de pacotes do Debian não conseguiu instalar o driver (código {code}). {reason}",
+  "macwifi.buildCut": "Não foi possível preparar o driver para o Linux {kernel}: o trabalho foi interrompido. Verifique se há espaço livre no disco e tente de novo. {reason}",
+  "macwifi.undone": "O que tinha sido instalado para ele foi removido",
+  "macwifi.undoneKept": "O que tinha sido instalado para ele foi removido; os pacotes que precisaram ser atualizados continuam atualizados ({count})",
+  "macwifi.notUndone": "O que foi instalado para ele não pôde ser removido e continua neste computador",
+  "macwifi.asBefore": "O driver continua instalado, como estava",
+  "macwifi.nothingChanged": "Nada mais mudou",
+  "macwifi.notHere": "Isto só pode ser feito neste computador, com o teclado ou o mouse dele",
+  "macwifi.conflict": "Instalar o driver removeria outros programas, por isso nada foi instalado"
 }

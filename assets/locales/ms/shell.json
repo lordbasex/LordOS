@@ -1169,5 +1169,13 @@
   "macwifi.removeTitle": "Alih keluar pemacu Wi-Fi Broadcom?",
   "macwifi.removeDetail": "Wi-Fi akan berhenti berfungsi pada komputer ini. Pemacu bebas yang dihalangnya daripada dimuatkan boleh dimuatkan semula selepas dimulakan semula.",
   "macwifi.removing": "Mengalih keluar pemacu…",
-  "macwifi.removed": "Pemacu telah dialih keluar"
+  "macwifi.removed": "Pemacu telah dialih keluar",
+  "drivers.nextAgain": "Kali ini pemacunya tidak dapat disediakan untuk Linux {kernel}. LordOS mencubanya lagi pada kemas kini seterusnya. Untuk terus menggunakannya, pilih Linux {old} semasa komputer dihidupkan, di bawah “Pilihan lanjutan”. Bahagian lain kemas kini telah dipasang.",
+  "drivers.nowAgain": "Kali ini pemacunya tidak dapat disediakan untuk Linux {kernel}. LordOS mencubanya lagi pada kemas kini seterusnya. Untuk menggunakannya, mulakan semula dan pilih Linux {old} semasa komputer dihidupkan, di bawah “Pilihan lanjutan”.",
+  "drivers.nowhereAgain": "Kali ini pemacunya tidak dapat disediakan untuk Linux {kernel}. LordOS mencubanya lagi pada kemas kini seterusnya.",
+  "macwifi.removedDetail": "Mulakan semula komputer supaya pemacu bebas boleh dimuatkan semula.",
+  "macwifi.updateFirst": "Versi Linux yang digunakan ({kernel}) tiada lagi dalam arkib Debian. Kemas kini sistem di Kedai dahulu dan mulakan semula komputer; selepas itu pemacu boleh dipasang.",
+  "macwifi.notBuilt": "Ia telah dipasang, tetapi belum disediakan untuk Linux {kernel}, versi yang digunakan.",
+  "macwifi.notBuiltBut": "Ia telah dipasang, tetapi belum disediakan untuk Linux {kernel}, versi yang digunakan. Untuk menggunakannya, mulakan semula dan pilih Linux {old} semasa komputer dihidupkan, di bawah “Pilihan lanjutan”.",
+  "macwifi.rebuild": "Sediakan Pemacu"
 }

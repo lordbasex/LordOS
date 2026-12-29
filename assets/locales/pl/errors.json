@@ -1151,5 +1151,19 @@
   "macwifi.kernel": "Tego sterownika nie można zbudować dla używanego jądra ({kernel}). Uruchom komputer ponownie i spróbuj jeszcze raz",
   "macwifi.space": "Za mało wolnego miejsca na dysku: potrzeba {mb} MB",
   "macwifi.needsInternet": "Sterownika nie ma na tym komputerze i nie znaleziono go w archiwum Debiana. Podłącz kabel sieciowy, odśwież listę pakietów w Sklepie i spróbuj ponownie",
-  "macwifi.buildFailed": "Nie udało się zbudować sterownika dla Linuksa {kernel}. Wszystko, co dla niego zainstalowano, zostało usunięte i nic więcej się nie zmieniło"
+  "macwifi.buildFailed": "Nie ma jeszcze sterownika dla Linuksa {kernel}. {reason}",
+  "macwifi.noInternet": "Nie udało się pobrać sterownika: nie ma połączenia z Internetem albo zostało przerwane. Podłącz kabel sieciowy lub telefon przez USB i spróbuj ponownie",
+  "macwifi.serverRefused": "Serwer Debiana nie dostarczył {name} (odpowiedź {status}). Odśwież listę pakietów w Sklepie i spróbuj ponownie",
+  "macwifi.damaged": "Plik {name} dotarł uszkodzony albo nie pochodzi z Debiana, więc niczego nie zainstalowano. Spróbuj ponownie",
+  "macwifi.kernelGone": "W archiwum Debiana nie ma już tego, co jest potrzebne dla Linuksa {kernel}. Zaktualizuj system w Sklepie, uruchom komputer ponownie i spróbuj jeszcze raz",
+  "macwifi.diskFull": "Na dysku nie ma już wolnego miejsca. {reason}",
+  "macwifi.dpkgFailed": "Menedżer pakietów Debiana nie mógł zainstalować sterownika (kod {code}). {reason}",
+  "macwifi.buildCut": "Nie udało się przygotować sterownika dla Linuksa {kernel}: praca została przerwana. Sprawdź, czy na dysku jest wolne miejsce, i spróbuj ponownie. {reason}",
+  "macwifi.undone": "To, co dla niego zainstalowano, zostało usunięte",
+  "macwifi.undoneKept": "To, co dla niego zainstalowano, zostało usunięte; pakiety, które trzeba było zaktualizować, pozostają zaktualizowane ({count})",
+  "macwifi.notUndone": "Tego, co dla niego zainstalowano, nie udało się usunąć i nadal jest na tym komputerze",
+  "macwifi.asBefore": "Sterownik jest nadal zainstalowany, tak jak był",
+  "macwifi.nothingChanged": "Nic więcej się nie zmieniło",
+  "macwifi.notHere": "Można to zrobić tylko na tym komputerze, jego własną klawiaturą lub myszą",
+  "macwifi.conflict": "Instalacja sterownika usunęłaby inne programy, więc niczego nie zainstalowano"
 }

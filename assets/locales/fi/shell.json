@@ -1176,5 +1176,13 @@
   "macwifi.removeTitle": "Poistetaanko Broadcomin Wi-Fi-ajuri?",
   "macwifi.removeDetail": "Wi-Fi lakkaa toimimasta tässä tietokoneessa. Vapaat ajurit, joiden latautumisen se esti, voivat latautua taas uudelleenkäynnistyksen jälkeen.",
   "macwifi.removing": "Poistetaan ajuria…",
-  "macwifi.removed": "Ajuri poistettiin"
+  "macwifi.removed": "Ajuri poistettiin",
+  "drivers.nextAgain": "Sen ajuria ei tällä kertaa voitu valmistella versiolle Linux {kernel}. LordOS yrittää uudestaan seuraavassa päivityksessä. Jos haluat jatkaa sen käyttöä, valitse Linux {old} tietokoneen käynnistyessä kohdasta ”Lisäasetukset”. Muu päivitys on asennettu.",
+  "drivers.nowAgain": "Sen ajuria ei tällä kertaa voitu valmistella versiolle Linux {kernel}. LordOS yrittää uudestaan seuraavassa päivityksessä. Jos haluat käyttää sitä, käynnistä uudelleen ja valitse Linux {old} tietokoneen käynnistyessä kohdasta ”Lisäasetukset”.",
+  "drivers.nowhereAgain": "Sen ajuria ei tällä kertaa voitu valmistella versiolle Linux {kernel}. LordOS yrittää uudestaan seuraavassa päivityksessä.",
+  "macwifi.removedDetail": "Käynnistä tietokone uudelleen, jotta vapaat ajurit voivat taas latautua.",
+  "macwifi.updateFirst": "Käytössä oleva Linux-versio ({kernel}) ei ole enää Debianin arkistossa. Päivitä ensin järjestelmä Kaupassa ja käynnistä tietokone uudelleen; sen jälkeen ajurin voi asentaa.",
+  "macwifi.notBuilt": "Se on asennettu, mutta sitä ei ole valmisteltu käytössä olevalle versiolle Linux {kernel}.",
+  "macwifi.notBuiltBut": "Se on asennettu, mutta sitä ei ole valmisteltu käytössä olevalle versiolle Linux {kernel}. Jos haluat käyttää sitä, käynnistä uudelleen ja valitse Linux {old} tietokoneen käynnistyessä kohdasta ”Lisäasetukset”.",
+  "macwifi.rebuild": "Valmistele ajuri"
 }

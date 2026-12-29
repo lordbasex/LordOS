@@ -1150,5 +1150,19 @@
   "macwifi.kernel": "Deze driver kan niet worden gebouwd voor de kernel die in gebruik is ({kernel}). Start de computer opnieuw en probeer het nog eens",
   "macwifi.space": "Er is niet genoeg vrije ruimte op de schijf: er is {mb} MB nodig",
   "macwifi.needsInternet": "De driver staat niet op deze computer en is niet gevonden in het archief van Debian. Sluit een netwerkkabel aan, vernieuw de pakketlijst in de Store en probeer het opnieuw",
-  "macwifi.buildFailed": "De driver kon niet worden gebouwd voor Linux {kernel}. Alles wat ervoor was geïnstalleerd, is verwijderd en verder is er niets veranderd"
+  "macwifi.buildFailed": "Er is nog geen driver voor Linux {kernel}. {reason}",
+  "macwifi.noInternet": "De driver kon niet worden gedownload: er is geen internetverbinding of die werd verbroken. Sluit een netwerkkabel aan, of een telefoon via USB, en probeer het opnieuw",
+  "macwifi.serverRefused": "De server van Debian leverde {name} niet (antwoord {status}). Vernieuw de pakketlijst in de Store en probeer het opnieuw",
+  "macwifi.damaged": "{name} kwam beschadigd aan of is niet het bestand van Debian, dus er is niets geïnstalleerd. Probeer het opnieuw",
+  "macwifi.kernelGone": "Het archief van Debian heeft niet meer wat nodig is voor Linux {kernel}. Werk het systeem bij in de Store, start de computer opnieuw en probeer het nog eens",
+  "macwifi.diskFull": "Er is geen vrije ruimte meer op de schijf. {reason}",
+  "macwifi.dpkgFailed": "De pakketbeheerder van Debian kon de driver niet installeren (code {code}). {reason}",
+  "macwifi.buildCut": "De driver kon niet worden voorbereid voor Linux {kernel}: het werk werd afgebroken. Controleer of er vrije ruimte op de schijf is en probeer het opnieuw. {reason}",
+  "macwifi.undone": "Wat ervoor was geïnstalleerd, is verwijderd",
+  "macwifi.undoneKept": "Wat ervoor was geïnstalleerd, is verwijderd; de pakketten die moesten worden bijgewerkt, blijven bijgewerkt ({count})",
+  "macwifi.notUndone": "Wat ervoor is geïnstalleerd, kon niet worden verwijderd en staat nog op deze computer",
+  "macwifi.asBefore": "De driver is nog geïnstalleerd, zoals hij was",
+  "macwifi.nothingChanged": "Verder is er niets veranderd",
+  "macwifi.notHere": "Dit kan alleen op deze computer, met zijn eigen toetsenbord of muis",
+  "macwifi.conflict": "De driver zou andere programma’s verwijderen, dus er is niets geïnstalleerd"
 }

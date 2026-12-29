@@ -1176,5 +1176,13 @@
   "macwifi.removeTitle": "Remove Broadcom's Wi-Fi driver?",
   "macwifi.removeDetail": "Wi-Fi will stop working on this computer. The free drivers that it kept from loading can load again after a restart.",
   "macwifi.removing": "Removing the driver…",
-  "macwifi.removed": "The driver was removed"
+  "macwifi.removed": "The driver was removed",
+  "drivers.nextAgain": "Its driver couldn't be prepared for Linux {kernel} this time. LordOS tries it again with the next update. To keep using it, choose Linux {old} when the computer starts, under Advanced options. The rest of the update is installed.",
+  "drivers.nowAgain": "Its driver couldn't be prepared for Linux {kernel} this time. LordOS tries it again with the next update. To use it, restart and choose Linux {old} when the computer starts, under Advanced options.",
+  "drivers.nowhereAgain": "Its driver couldn't be prepared for Linux {kernel} this time. LordOS tries it again with the next update.",
+  "macwifi.removedDetail": "Restart the computer so that the free drivers can load again.",
+  "macwifi.updateFirst": "The version of Linux in use ({kernel}) is no longer in Debian's archive. First update the system in the Store and restart the computer; then the driver can be installed.",
+  "macwifi.notBuilt": "It is installed, but it wasn't prepared for Linux {kernel}, the version in use.",
+  "macwifi.notBuiltBut": "It is installed, but it wasn't prepared for Linux {kernel}, the version in use. To use it, restart and choose Linux {old} when the computer starts, under Advanced options.",
+  "macwifi.rebuild": "Prepare Driver"
 }

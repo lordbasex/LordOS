@@ -1176,5 +1176,13 @@
   "macwifi.removeTitle": "Uondoe kiendeshi cha Wi-Fi cha Broadcom?",
   "macwifi.removeDetail": "Wi-Fi itaacha kufanya kazi kwenye kompyuta hii. Viendeshi huria ilivyovizuia kupakiwa vinaweza kupakiwa tena baada ya kuwasha upya.",
   "macwifi.removing": "Inaondoa kiendeshi…",
-  "macwifi.removed": "Kiendeshi kimeondolewa"
+  "macwifi.removed": "Kiendeshi kimeondolewa",
+  "drivers.nextAgain": "Mara hii kiendeshi chake hakikuweza kuandaliwa kwa Linux {kernel}. LordOS itajaribu tena katika sasisho lijalo. Ili kuendelea kuitumia, chagua Linux {old} kompyuta inapowaka, chini ya “Chaguo za kina”. Sehemu nyingine ya sasisho imesakinishwa.",
+  "drivers.nowAgain": "Mara hii kiendeshi chake hakikuweza kuandaliwa kwa Linux {kernel}. LordOS itajaribu tena katika sasisho lijalo. Ili kuitumia, washa upya na uchague Linux {old} kompyuta inapowaka, chini ya “Chaguo za kina”.",
+  "drivers.nowhereAgain": "Mara hii kiendeshi chake hakikuweza kuandaliwa kwa Linux {kernel}. LordOS itajaribu tena katika sasisho lijalo.",
+  "macwifi.removedDetail": "Washa kompyuta upya ili viendeshi huria viweze kupakiwa tena.",
+  "macwifi.updateFirst": "Toleo la Linux linalotumika ({kernel}) halipo tena kwenye hifadhi ya Debian. Kwanza sasisha mfumo katika Duka na uwashe kompyuta upya; kisha kiendeshi kinaweza kusakinishwa.",
+  "macwifi.notBuilt": "Kimesakinishwa, lakini hakikuandaliwa kwa Linux {kernel}, toleo linalotumika.",
+  "macwifi.notBuiltBut": "Kimesakinishwa, lakini hakikuandaliwa kwa Linux {kernel}, toleo linalotumika. Ili kuitumia, washa upya na uchague Linux {old} kompyuta inapowaka, chini ya “Chaguo za kina”.",
+  "macwifi.rebuild": "Andaa Kiendeshi"
 }

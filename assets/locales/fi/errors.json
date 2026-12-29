@@ -1150,5 +1150,19 @@
   "macwifi.kernel": "Tätä ajuria ei voi kääntää käytössä olevalle ytimelle ({kernel}). Käynnistä tietokone uudelleen ja yritä uudestaan",
   "macwifi.space": "Levyllä ei ole tarpeeksi vapaata tilaa: tarvitaan {mb} Mt",
   "macwifi.needsInternet": "Ajuri ei ole tällä tietokoneella eikä sitä löytynyt Debianin arkistosta. Liitä verkkokaapeli, päivitä Kaupan pakettiluettelo ja yritä uudestaan",
-  "macwifi.buildFailed": "Ajuria ei voitu kääntää Linux {kernel} -versiolle. Kaikki sitä varten asennettu poistettiin, eikä mikään muu muuttunut"
+  "macwifi.buildFailed": "Sille ei ole vielä ajuria Linux {kernel} -versioon. {reason}",
+  "macwifi.noInternet": "Ajuria ei voitu ladata: Internet-yhteyttä ei ole tai se katkesi. Liitä verkkokaapeli tai puhelin USB:llä ja yritä uudestaan",
+  "macwifi.serverRefused": "Debianin palvelin ei toimittanut pakettia {name} (vastaus {status}). Päivitä Kaupan pakettiluettelo ja yritä uudestaan",
+  "macwifi.damaged": "{name} saapui vioittuneena tai se ei ole Debianin tiedosto, joten mitään ei asennettu. Yritä uudestaan",
+  "macwifi.kernelGone": "Debianin arkistossa ei ole enää sitä, mitä Linux {kernel} tarvitsee. Päivitä järjestelmä Kaupassa, käynnistä tietokone uudelleen ja yritä uudestaan",
+  "macwifi.diskFull": "Levyllä ei ole enää vapaata tilaa. {reason}",
+  "macwifi.dpkgFailed": "Debianin paketinhallinta ei voinut asentaa ajuria (koodi {code}). {reason}",
+  "macwifi.buildCut": "Ajuria ei voitu valmistella versiolle Linux {kernel}: työ keskeytyi. Varmista, että levyllä on vapaata tilaa, ja yritä uudestaan. {reason}",
+  "macwifi.undone": "Sitä varten asennettu poistettiin",
+  "macwifi.undoneKept": "Sitä varten asennettu poistettiin; paketit, jotka piti päivittää, jäävät päivitetyiksi ({count})",
+  "macwifi.notUndone": "Sitä varten asennettua ei voitu poistaa, ja se on yhä tällä tietokoneella",
+  "macwifi.asBefore": "Ajuri on yhä asennettuna, kuten ennenkin",
+  "macwifi.nothingChanged": "Mikään muu ei muuttunut",
+  "macwifi.notHere": "Tämän voi tehdä vain tällä tietokoneella, sen omalla näppäimistöllä tai hiirellä",
+  "macwifi.conflict": "Ajurin asentaminen poistaisi muita ohjelmia, joten mitään ei asennettu"
 }

@@ -1174,6 +1174,7 @@ EOF
     if have node; then run "studio-voice-test (the lordos-voice.conf drop-in, Mic Mode)" node tests/studio_voice_test.mjs; else skip "studio-voice-test" node; fi
     run "voice-idle-test (the microphone opens only while something records; a private PipeWire)" bash tests/voice_idle_test.sh
     # phase 2's package, built and inspected (never installed; the device itself is checked on a VM)
+    if have dpkg && have bash; then run "dkms-try-test (packaging/dkms: a driver that doesn't build never stops an update)" sh tests/dkms_try_test.sh; else skip "dkms-try-test" "dpkg, bash"; fi
     if have dpkg-deb; then run "studio-package-test (lordos-studio-camera)" sh tests/studio_package_test.sh; else skip "studio-package-test" dpkg-deb; fi
     if have node; then run "studio-model-test (sdk/studiomodel.js)" node tests/studio_model_test.mjs; else skip "studio-model-test" node; fi
     # the background catalog at 4K: every entry, license, size, hash and resolution (the publish folder with LORDOS_STUDIO_STAGE)
@@ -2308,6 +2309,15 @@ EOF
         77) skip "files-keyscroll-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
         *) bad "files-keyscroll-scene (tests/files_keyscroll_scene, headless lord-server)" ;;
     esac
+    # Broadcom's Wi-Fi driver on a made-up Mac: the question ("no" by default, closed to an AI agent), the card by kernel, the ends
+    for c in "default en dark" "classic ar light"; do
+        SCENE_TIMEOUT=90 sh tests/app_scene_headless.sh mac_wifi_scene "$T/scene" $c >"$T/out" 2>&1
+        case $? in
+            0) ok "mac-wifi-scene $c (tests/mac_wifi_scene, headless lord-server)" ;;
+            77) skip "mac-wifi-scene $c" "build/lord-server and themes/${c%% *}/theme.bundle.js (make, npm run build)" ;;
+            *) bad "mac-wifi-scene $c (tests/mac_wifi_scene, headless lord-server)"; grep missing "$T/out" ;;
+        esac
+    done
     # Luna, the demo of app skins and style packs: Files, Settings and its parts, Terminal, Text Editor, Store. Its last step looks
     # for this computer's own names (disks too) on screen: it guards screenshots meant to be published, so it doesn't count here
     SCENE_TIMEOUT=260 sh tests/app_scene_headless.sh luna_scene "$T/scene" luna en light >"$T/out" 2>&1; rc=$?

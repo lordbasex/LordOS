@@ -1151,5 +1151,19 @@
   "macwifi.kernel": "Šios tvarkyklės negalima sukompiliuoti naudojamam branduoliui ({kernel}). Paleisk kompiuterį iš naujo ir bandyk dar kartą",
   "macwifi.space": "Diske nepakanka laisvos vietos: reikia {mb} MB",
   "macwifi.needsInternet": "Tvarkyklės šiame kompiuteryje nėra ir jos nepavyko rasti „Debian“ archyve. Prijunk tinklo kabelį, atnaujink paketų sąrašą Parduotuvėje ir bandyk dar kartą",
-  "macwifi.buildFailed": "Nepavyko sukompiliuoti tvarkyklės „Linux“ {kernel}. Viskas, kas jai buvo įdiegta, pašalinta, ir daugiau niekas nepasikeitė"
+  "macwifi.buildFailed": "„Linux“ {kernel} tvarkyklės tam dar nėra. {reason}",
+  "macwifi.noInternet": "Nepavyko atsisiųsti tvarkyklės: nėra interneto ryšio arba jis nutrūko. Prijunk tinklo kabelį arba telefoną per USB ir bandyk dar kartą",
+  "macwifi.serverRefused": "„Debian“ serveris nepateikė {name} (atsakymas {status}). Atnaujink paketų sąrašą Parduotuvėje ir bandyk dar kartą",
+  "macwifi.damaged": "{name} atkeliavo sugadintas arba tai ne „Debian“ failas, todėl nieko neįdiegta. Bandyk dar kartą",
+  "macwifi.kernelGone": "„Debian“ archyve nebėra to, ko reikia „Linux“ {kernel}. Atnaujink sistemą Parduotuvėje, paleisk kompiuterį iš naujo ir bandyk dar kartą",
+  "macwifi.diskFull": "Diske nebeliko laisvos vietos. {reason}",
+  "macwifi.dpkgFailed": "„Debian“ paketų tvarkytuvė negalėjo įdiegti tvarkyklės (kodas {code}). {reason}",
+  "macwifi.buildCut": "Nepavyko paruošti tvarkyklės „Linux“ {kernel}: darbas nutrūko. Patikrink, ar diske yra laisvos vietos, ir bandyk dar kartą. {reason}",
+  "macwifi.undone": "Tai, kas jai buvo įdiegta, pašalinta",
+  "macwifi.undoneKept": "Tai, kas jai buvo įdiegta, pašalinta; paketai, kuriuos reikėjo atnaujinti, lieka atnaujinti ({count})",
+  "macwifi.notUndone": "To, kas jai buvo įdiegta, nepavyko pašalinti ir tai tebėra šiame kompiuteryje",
+  "macwifi.asBefore": "Tvarkyklė tebėra įdiegta, kaip buvo",
+  "macwifi.nothingChanged": "Daugiau niekas nepasikeitė",
+  "macwifi.notHere": "Tai galima padaryti tik šiame kompiuteryje, jo paties klaviatūra ar pele",
+  "macwifi.conflict": "Įdiegus tvarkyklę būtų pašalintos kitos programos, todėl nieko neįdiegta"
 }

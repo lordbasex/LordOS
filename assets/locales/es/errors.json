@@ -1150,5 +1150,19 @@
   "macwifi.kernel": "Este controlador no se puede compilar para el kernel en uso ({kernel}). Reiniciá la computadora y probá de nuevo",
   "macwifi.space": "No hay espacio libre suficiente en el disco: hacen falta {mb} MB",
   "macwifi.needsInternet": "El controlador no está en esta computadora y no se encontró en el archivo de Debian. Conectá un cable de red, actualizá la lista de paquetes en la Tienda y probá de nuevo",
-  "macwifi.buildFailed": "No se pudo compilar el controlador para Linux {kernel}. Se quitó todo lo que se había instalado para eso y no cambió nada más"
+  "macwifi.buildFailed": "Todavía no hay controlador para Linux {kernel}. {reason}",
+  "macwifi.noInternet": "No se pudo descargar el controlador: no hay conexión a Internet o se cortó. Conectá un cable de red, o un teléfono por USB, y probá de nuevo",
+  "macwifi.serverRefused": "El servidor de Debian no entregó {name} (respuesta {status}). Actualizá la lista de paquetes en la Tienda y probá de nuevo",
+  "macwifi.damaged": "{name} llegó dañado, o no es el archivo de Debian, así que no se instaló nada. Probá de nuevo",
+  "macwifi.kernelGone": "El archivo de Debian ya no tiene lo que hace falta para Linux {kernel}. Actualizá el sistema en la Tienda, reiniciá la computadora y probá de nuevo",
+  "macwifi.diskFull": "No queda espacio libre en el disco. {reason}",
+  "macwifi.dpkgFailed": "El gestor de paquetes de Debian no pudo instalar el controlador (código {code}). {reason}",
+  "macwifi.buildCut": "No se pudo preparar el controlador para Linux {kernel}: el trabajo se cortó. Fijate que haya espacio libre en el disco y probá de nuevo. {reason}",
+  "macwifi.undone": "Se quitó lo que se había instalado para eso",
+  "macwifi.undoneKept": "Se quitó lo que se había instalado para eso; los paquetes que hubo que actualizar quedan actualizados ({count})",
+  "macwifi.notUndone": "Lo que se instaló para eso no se pudo quitar y sigue en esta computadora",
+  "macwifi.asBefore": "El controlador sigue instalado, como estaba",
+  "macwifi.nothingChanged": "No cambió nada más",
+  "macwifi.notHere": "Esto solo se puede hacer en esta computadora, con su propio teclado o mouse",
+  "macwifi.conflict": "Instalar el controlador quitaría otros programas, así que no se instaló nada"
 }
