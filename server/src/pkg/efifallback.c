@@ -187,6 +187,36 @@ int efifb_refresh(const char *esp, const char *src) {
     return rc;
 }
 
+int efifb_ours(const char *esp, const char *src) {
+    int e = open_dir(AT_FDCWD, esp);
+    if (e < 0) return 0;
+    int b = open_dir(e, EFIFB_DIR);
+    uint8_t cur[32];
+    int ours = b >= 0 && is_ours(b, loader_of(src), cur);
+    if (b >= 0) close(b);
+    close(e);
+    return ours;
+}
+
+int efifb_has(const char *esp, const char *src) {
+    int e = open_dir(AT_FDCWD, esp);
+    if (e < 0) return 0;
+    int b = open_dir(e, EFIFB_DIR);
+    uint8_t cur[32], want[32];
+    int has = b >= 0 && is_ours(b, loader_of(src), cur) && !hash_file(e, src, want) && !memcmp(cur, want, 32);
+    if (b >= 0) close(b);
+    close(e);
+    return has;
+}
+
+int efifb_follow(const char *esp) {
+    int r = efifb_refresh(esp, EFIFB_SOURCE);
+#if defined(__x86_64__)
+    if (r > 0) r = efifb_refresh(esp, EFIFB_SOURCE_IA32);
+#endif
+    return r;
+}
+
 int efifb_remove(const char *esp) {
     int e = open_dir(AT_FDCWD, esp);
     if (e < 0) return 1;

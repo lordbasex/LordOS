@@ -51,6 +51,13 @@ int efifb_write(const char *esp, const char *src);
 /* Brings our copy in line with esp/src. 0 refreshed; 1 nothing to do (not ours, already the same, no src); -1 failed
  * (the copy left is still ours, the old or the new one). */
 int efifb_refresh(const char *esp, const char *src);
+/* Is EFI/BOOT ours with the loader named after src (efifb_state doesn't say which one)? The copy may be an older one. */
+int efifb_ours(const char *esp, const char *src);
+/* Is esp/src's GRUB what the computer finds in EFI/BOOT: our marked copy, under src's own name, the same as src now? */
+int efifb_has(const char *esp, const char *src);
+/* The package engine's step after dpkg: our copy follows EFI/LordOS's GRUB, the native one or, on a computer with a 32-bit
+ * EFI (only there does it exist), the 32-bit one. As efifb_refresh. */
+int efifb_follow(const char *esp);
 /* Removes EFI/BOOT when it is ours and holds nothing else. 0 removed, 1 left (not ours, or other files in it). */
 int efifb_remove(const char *esp);
 

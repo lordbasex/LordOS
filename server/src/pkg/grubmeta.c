@@ -33,6 +33,11 @@ int grubmeta_name_ok(const char *name) {
     return name && (!strcmp(name, "grub-pc") || !strcmp(name, "grub-efi-amd64") || !strcmp(name, "grub-efi-arm64"));
 }
 
+const char *grubmeta_firmware_pkg(int i) {
+    static const char *const all[] = { "grub-pc", "grub-efi-amd64", "grub-efi-arm64", GRUBMETA_IA32 };
+    return i >= 0 && i < (int)(sizeof all / sizeof *all) ? all[i] : NULL;
+}
+
 static int prefix_rank(const char *name) {
     static const char *const pre[] = { "ata-", "nvme-", "scsi-", "virtio-", "usb-", "mmc-" };
     if (!strncmp(name, "nvme-eui.", 9) || !strncmp(name, "nvme-nvme.", 10)) return 6;

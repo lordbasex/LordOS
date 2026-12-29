@@ -51,6 +51,16 @@ int main(void) {
     CHECK(grubmeta_disk_id(dir, "../sda", out, sizeof out) == -1, "a path is refused");
     CHECK(grubmeta_disk_id(dir, "sda", out, 10) == -1, "too small");
 
+    /* any firmware's GRUB package installed drops the request of migration 014, the 32-bit EFI's too */
+    { int n = 0, ia32 = 0, both[2] = { 0, 0 };
+      const char *g;
+      for (; (g = grubmeta_firmware_pkg(n)); n++) {
+          if (!strcmp(g, GRUBMETA_IA32)) ia32++;
+          for (int e = 0; e < 2; e++) if (grubmeta_pkg(e) && !strcmp(g, grubmeta_pkg(e))) both[e]++;
+          CHECK(grubmeta_name_ok(g) == !!strcmp(g, GRUBMETA_IA32), "only the installer's isn't one the migration may ask for");
+      }
+      CHECK(n == 4 && ia32 == 1 && both[1] == 1 && both[0] == (grubmeta_pkg(0) != NULL) && !grubmeta_firmware_pkg(-1), "every firmware's GRUB package, once each"); }
+
     /* the debconf answers */
     char s[512];
     CHECK(grubmeta_seed(s, sizeof s, "grub-pc", "/dev/disk/by-id/ata-WDC_WD10EZEX_WD-ABC123", 0) > 0 &&

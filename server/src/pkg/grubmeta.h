@@ -35,6 +35,9 @@ const char *grubmeta_pkg(int efi);
 /* Is name grub-pc, grub-efi-amd64 or grub-efi-arm64 (and nothing else)? What migration 014 may ask for: never
  * grub-efi-ia32, which only the installer installs. */
 int grubmeta_name_ok(const char *name);
+/* Every package that is a firmware's GRUB, one by one (they conflict: a system has one at most); NULL past the last.
+ * When one is installed, whatever GRUBMETA_WANT asks for is dropped. */
+const char *grubmeta_firmware_pkg(int i);
 /* The /dev/disk/by-id name of the whole disk "sda" (or "nvme0n1"): a link in byid (normally /dev/disk/by-id) without
  * "-part" that resolves to /dev/<disk>; ata-, nvme-, scsi-, virtio-, usb-, mmc- names first, then the rest (wwn-,
  * nvme-eui.). out gets "/dev/disk/by-id/<name>". 0 found, -1 none. */

@@ -286,6 +286,9 @@ EOF
     # (0.8.8.9) lordos + lordos-web updated together: the engine's dpkg order against a real dpkg in a throwaway root
     if have dpkg && have dpkg-deb; then run "pkg-breaks-dpkg-test (lordos + lordos-web, dpkg --root)" sh tests/pkg_breaks_dpkg_test.sh
     else skip "pkg-breaks-dpkg-test" "dpkg and dpkg-deb"; fi
+    # a .deb file that conflicts with grub-efi-ia32 on a computer with a 32-bit EFI: refused before dpkg (docs/ISO.md)
+    if have dpkg-deb && unshare -rm true 2>/dev/null; then run "pkg-local-ia32-test (a private namespace)" sh tests/pkg_local_ia32_test.sh
+    else skip "pkg-local-ia32-test" "dpkg-deb and unshare with user namespaces"; fi
     # the key a Raspberry Pi image trusts for apt is exactly the expected one (tools/release/pgp-one-key.sh)
     if have gpg; then run "pgp-one-key (tests/pgp_one_key_test.sh)" sh tests/pgp_one_key_test.sh
     else skip "pgp-one-key" "gpg"; fi
