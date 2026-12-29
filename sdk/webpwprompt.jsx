@@ -27,7 +27,7 @@ const opening = createStore(null);       // { browser, host }: a browser asked t
 const api = () => (typeof lord !== 'undefined' && lord.webpw && typeof lord.webpw.sheet === 'function' ? lord.webpw : null);
 const refresh = () => { let q = null; try { q = api()?.sheet() || null; } catch (e) { q = null; } sheet.set(q); };
 
-let timer = null, blamedTimer = null;
+let timer = null, blamedTimer = null, asks = 0;
 const closeBlamed = () => { clearTimeout(blamedTimer); blamedTimer = null; blamed.set(null); };
 const closeOpening = () => { clearTimeout(timer); timer = null; opening.set(null); };
 
@@ -45,7 +45,9 @@ if (typeof globalThis !== 'undefined') {
     if (m.ev !== 'open') return;
     // Passwords' own window, where the vault is opened with the password or the security key: the browser has no part in it
     const from = wm.focused();
-    launchApp('passwords');
+    // …at the vault that browser uses, by the number lord-server gives it. The browser says nothing about vaults
+    if (m.browser && Number.isInteger(m.vault)) wm.open('passwords', { args: { asked: { no: m.vault, browser: oneLine(m.browser), nonce: `${Date.now()}-${++asks}` } } });
+    else launchApp('passwords');
     if (!m.browser) return;
     opening.set({ from, browser: oneLine(m.browser), host: oneLine(String(m.origin || '').replace(/^https:\/\//, '')), vaults: m.vaults });
     clearTimeout(timer);

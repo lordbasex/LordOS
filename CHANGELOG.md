@@ -168,7 +168,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     offers to update it.
   - **It fills, saves and updates passwords, suggests new ones, and writes 2FA codes.** "Copy Password" goes to LordOS's secret
     clipboard and the browser never has it. "Lock" locks. With the vault locked, Passwords comes to the front to be opened as
-    always, security key and PIN included, and the browser comes back.
+    always, security key and PIN included, and the browser comes back. With several vaults it opens at the one that browser uses, with its
+    name, never over something you are writing; if that one isn't in the list any more, it says so and offers no other. The vault you used
+    last stays the same.
   - **A page can't ask by itself.** A form that a page sends over and over with a script brings nothing to LordOS: each key or click of
     yours is worth one question about keeping a password, and what a site causes is counted apart from the accounts filled in others.
   - **Only https pages.** On any other the extension isn't there, and LordOS's side takes no other address. `publicsuffix`, Debian's list of public suffixes, is a new dependency.

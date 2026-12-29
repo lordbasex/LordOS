@@ -66,6 +66,7 @@ static int ready;
 typedef struct {
     int used, serving;                                           /* serving: threads that still use it */
     int fresh;                                                   /* being added: not in the list until it is used */
+    time_t asked;                                                /* until when opening it is for a browser that waits (vplace_asked) */
     unsigned no;
     pthread_mutex_t mu;
     Record r;
@@ -1938,9 +1939,16 @@ void vplace_used(unsigned no) {
     pthread_mutex_lock(&lmu);
     VItem *v = vlist_find(&list, no);
     long long now = (long long)time(NULL);
-    if (v && list.n > 1 && v->used != now) { for (int i = 0; i < list.n; i++) if (list.v[i].used >= now) now = list.v[i].used + 1; v->used = now; list_write(); }
+    Vp *p = vp_of(no);
+    int own = !p || p->asked < now;                          /* opened because a browser asked: the one the person used last stays as it was */
+    if (p) p->asked = 0;
+    if (own && v && list.n > 1) {
+        for (int i = 0; i < list.n; i++) if (&list.v[i] != v && list.v[i].used >= now) now = list.v[i].used + 1;      /* two in the same second */
+        if (v->used != now) { v->used = now; list_write(); }
+    }
     pthread_mutex_unlock(&lmu);
 }
+void vplace_asked(unsigned no, int secs) { pthread_mutex_lock(&lmu); Vp *v = vp_of(no); if (v) v->asked = time(NULL) + secs; pthread_mutex_unlock(&lmu); }
 int vplace_known(unsigned no) { pthread_mutex_lock(&lmu); Vp *v = vp_of(no); int r = v != NULL; pthread_mutex_unlock(&lmu); return r; }
 int vplace_is_fresh(unsigned no) { pthread_mutex_lock(&lmu); Vp *v = vp_of(no); int r = v && v->fresh; pthread_mutex_unlock(&lmu); return r; }
 int vplace_copy_of(unsigned no) { pthread_mutex_lock(&lmu); Vp *v = vp_of(no); int r = v ? v->same : -1; pthread_mutex_unlock(&lmu); return r; }

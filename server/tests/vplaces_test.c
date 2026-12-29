@@ -70,6 +70,13 @@ static int add(const char *rel, const char *id) {
     return r ? n : -1;
 }
 static char *listing(void) { static char *j; free(j); j = vplace_list_json(NULL); return j ? j : (char *)""; }
+static long long used(int no) {
+    char k[20];
+    snprintf(k, sizeof k, "\"no\":%d,", no);
+    const char *p = strstr(listing(), k);
+    p = p ? strstr(p, "\"used\":") : NULL;
+    return p ? atoll(p + 7) : -1;
+}
 
 static void test_add(void) {
     one();
@@ -143,8 +150,16 @@ static void test_look(void) {
     again();
     char *l = listing(), *p = strstr(l, "\"no\":0"), *q = strstr(l, "\"no\":1");
     ok(p && q && strstr(p, "\"title\":\"Personal\",\"color\":\"#ff9f0a\",\"icon\":\"person\",\"typed\":true") && strstr(q, "\"title\":\"Oficina\",\"color\":\"#30d158\",\"icon\":\"bank\",\"typed\":false"), "kept");
-    p = p ? strstr(p, "\"used\":") : NULL; q = q ? strstr(q, "\"used\":") : NULL;
-    ok(p && q && atoll(p + 7) > atoll(q + 7), "and which was used last");
+    ok(used(0) > used(1) && used(1) > 0, "and which was used last");
+    /* opened because a browser waited for it: that isn't the person choosing it. Once, and only while it waits */
+    long long was = used(1);
+    vplace_asked(9, 60);
+    vplace_asked(1, 60); vplace_used(1);
+    ok(used(1) == was && used(0) > was, "one a browser asked for doesn't count as used");
+    vplace_used(1);
+    ok(used(1) > used(0), "opened by the person afterwards, it does");
+    vplace_asked(0, -1); vplace_used(0);
+    ok(used(0) > used(1), "and so does one the browser stopped waiting for");
 }
 
 static void test_remove(void) {

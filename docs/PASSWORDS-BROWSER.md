@@ -308,7 +308,10 @@ linked again, with six new digits. Each profile of a browser is a browser of its
   good. A locked one can be chosen: it is opened in Passwords first. The question and the digits are the person's: an AI agent sees neither.
 - **Only that vault is asked.** Its `lord-vault`, by its own channel, never two, and never another one because that one is locked. Its
   yeses, its lock, "Ask on every fill" and its auto-lock are its own.
-- **Locked,** LordOS's card says which vault that browser uses and for which site it is wanted, and the person opens it in Passwords. LordOS
+- **Locked,** LordOS's card says which vault that browser uses and for which site it is wanted, and the person opens it in Passwords, whose
+  window goes to that vault, with its name. `lord-server` says which one, by its number; the browser has no word for it. Something half
+  written there isn't taken away: the window goes when that is saved or closed, if the browser still waits. A vault that isn't in the list
+  any more: Passwords says so, and offers no other. An opening asked for like this doesn't count as the vault used last. LordOS
   never opens one by itself. When that one is open the browser goes on; another one opening doesn't count.
 - **The browser isn't told about vaults:** not how many, not their names, not which one it uses. All it hears is the name LordOS gave it.
 - **"Browsers and sites"** has every browser with the vault it uses, whichever vault is in the window. Any can be unlinked or given another
@@ -931,8 +934,17 @@ lists they were imported from.
 Not tried there with several vaults: a save in Chromium or Chrome, one sent with a click or by the page's own script (seen with the
 stand-in only), a list of links of the earlier format and the notice that a link couldn't be ended (their own tests only).
 
-Two things seen there that aren't solved: Firefox's own list of what was typed before in a field covers part of the extension's list, and
-when a browser asks for a locked vault, Passwords opens at the vault used last, which may be another one (LordOS's card names the right one).
+**The vault that the card names,** the same day, the package built again: "Personal" open in Passwords' window, and Chromium, linked with
+"Trabajo", asked for its vault. The window went to "Trabajo", with its name on the lock screen. Unlocked, Chromium came back to the front.
+Passwords closed and opened again started at "Personal", the one the person had used last.
+
+**Known: Firefox's own list of what was typed before.** With the field already in use, a click on it opens Firefox's list, and it covers the
+top of the extension's. Firefox draws it over the page, where no extension reaches. What the person can do, tried there:
+
+- **Esc, and then the key in the field again.** Esc closes both lists, and the key opens only the extension's.
+- **Make Firefox forget that entry:** go to it with the down arrow and press Shift+Delete.
+
+Firefox's settings have a switch for all of it, "Remember search and form history" (Privacy & Security, History), not tried there.
 
 **The package that goes away** (`dpkg` on that machine): the same package again changes no link; removed, Chrome's and Firefox's links
 go, and other people's links beside them, or in their very places, stay. Chromium's, in the person's folder, stays and names nothing: at its

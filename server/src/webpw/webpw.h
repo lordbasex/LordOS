@@ -27,7 +27,7 @@ typedef struct {
     int  (*pressed)(void);              /* the person clicked or typed in the last seconds: they are waiting for an answer */
     /* {"ev":"sheet"}: what webpw_sheet says changed; {"ev":"open","browser":…,"origin":…}: open Passwords, to unlock it for
      * that browser (origin: what it says, when it says one) or, with no browser, because it was asked for;
-     * vaults: which one, when there are several; {"ev":"opened"}: it is open now;
+     * vault: its number, which Passwords' window opens at; vaults: which one, when there are several; {"ev":"opened"}: it is open now;
      * {"ev":"agent","browser":…}: nothing was given because of an agent's input, and the person may be waiting for it */
     void (*event)(const char *json);
     /* a secret for the session's clipboard: out of its history, and taken out after secs (sec/brokersrv.c). text is len bytes */

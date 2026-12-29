@@ -64,6 +64,8 @@ int   vplace_folder(unsigned no);                            /* its folder, open
 int   vplace_serve_of(unsigned no, int sock);
 int   vplace_set(unsigned no, const char *name, const char *color, const char *icon, int typed);
 void  vplace_used(unsigned no);
+/* a browser waits for that vault: if it is opened within secs, that opening doesn't make it the one used last */
+void  vplace_asked(unsigned no, int secs);
 const char *vplace_remove(unsigned no, int versions);        /* NULL, or why not: "main", "waiting", "io", "not-found" */
 
 /* Why a place can't be used, as a code for the interface (place.<code> in the catalogs), or NULL when it can. existing:

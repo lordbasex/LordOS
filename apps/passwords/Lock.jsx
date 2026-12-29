@@ -185,6 +185,16 @@ export function UnlockView() {
   );
 }
 
+// The vault a browser asked for isn't in the list any more: that is said, and no other is offered in its place
+export function AskedGone({ browser, onClose }) {
+  return (
+    <Shell>
+      <Head pic={<Padlock size={64} />} title={t('passwords.web.ended.removed', { browser: browser || '?' })} sub={t('passwords.web.ended.again')} />
+      <Button primary label={t('passwords.close')} onClick={onClose} />
+    </Shell>
+  );
+}
+
 // The vault isn't where it was: a disk that isn't connected, or a file that somebody moved. A new one is never made for that.
 function Missing({ place, v, onOther }) {
   const [err, setErr] = useState('');

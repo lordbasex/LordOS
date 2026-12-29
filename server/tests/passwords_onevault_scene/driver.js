@@ -2,6 +2,7 @@
 // linking it (sdk/webpwprompt.jsx, apps/passwords/Browsers.jsx, docs/PASSWORDS-BROWSER.md), over made-up ones:
 //   1 which vault    2 the same, a locked one chosen    3 the six digits    4 the browsers and their vaults    5 unlinking one whose vault is locked
 //   6 a browser asks and its vault is locked    7 a new password for a vault with a browser linked
+//   10 that vault isn't in the list any more
 //   8 what lord-server says of the browsers can't be read    9 one stopped being linked by itself
 // And without a picture: an unlinking that fails leaves the row and says so; one that is done takes it; a new name
 (function () {
@@ -123,11 +124,34 @@
     V.lock(work); V.lock(main); await sleep(400);
     w = sdk.wm.open('passwords'); await sleep(1200); await frame(860);
     sdk.wm.setFrame(w, { x: 40, y: 60, w: 760, h: 600 }); await sleep(500);
-    if (has(work.title)) await press(work.title);
-    await sleep(700);
-    globalThis.__lordWebpw({ ev: 'open', browser: 'Chrome', origin: 'https://www.example.com', vaults: [face(work)] });
+    // the window is at another vault: it goes to the one lord-server names, and only when nothing is half done
+    const at1 = (v) => has(P('vaults.openIt', { name: v.title }));
+    const asks = (vault, vaults) => globalThis.__lordWebpw({ ev: 'open', browser: 'Chrome', vault, origin: 'https://www.example.com', vaults });
+    await press(main.title);
+    await wait('at another vault', () => at1(main) && !at1(work));
+    asks(1, [face(work)]);
     await wait('its vault is locked', () => has(P('web.open.locked', { browser: 'Chrome', vault: work.title })));
+    await wait('and Passwords is at that one', () => at1(work) && !at1(main));
     await shot(6, 'locked');
+    globalThis.__lordWebpw({ ev: 'opened' });
+    asks(7);
+    await wait('one that is not in the list: said, and no other is offered', () => has(P('web.ended.removed', { browser: 'Chrome' })) && !at1(work) && !at1(main) && !has(P('vaults.choose')));
+    globalThis.__lordWebpw({ ev: 'opened' });
+    await shot(10, 'not in the list');
+    await press(P('close'));
+    await sleep(600);
+    step('closed, and the next time it starts as always', !sdk.windows.get().some((x) => x.id === w));
+    w = 0; main.open = true; V.changed(); await again();
+    if (!has(P('side.browsers'))) await press(main.title, true);
+    await wait('the one used last', () => has(P('side.browsers')));
+    globalThis.__lordKey(49, 1, 'n', '', 'n', 16); globalThis.__lordKey(49, 0, 'n', '', '', 0); await sleep(700);
+    if (!has(P('edit.save')) && !has(P('save'))) step('writing a new one', false);
+    asks(1, [face(work)]);
+    await sleep(1200);
+    step('what is being written stays', !at1(work) && has(P('cancel')));
+    globalThis.__lordWebpw({ ev: 'opened' });
+    await press(P('cancel'));
+    await wait('and when it is closed the window goes there', () => at1(work));
     log('done');
   })().catch((e) => step(`the scene ended with ${e && e.message}\n${e && e.stack}`, false));
 })();

@@ -7,6 +7,7 @@
 #define WEBPW_LIB
 #include "webpw_e2e.c"
 #include "../src/vault/vlist.h"
+#include "../src/sec/json.h"
 
 static int chan[8];                         /* Passwords' channel to each */
 static unsigned tag[8];
@@ -100,6 +101,18 @@ static const char *yes_to(const char *k, const char *user) {
     return t;
 }
 static void lift(void) { skew += 700; }     /* (the limits of ten minutes) */
+static double used_at(int no) {
+    char *j = vc_vaults_json();
+    JDoc d;
+    double r = -1;
+    if (j && !json_parse(j, strlen(j), &d, NULL, 0)) {
+        const JVal *l = json_get(d.root, "vaults");
+        for (const JVal *e = l && l->type == J_ARR ? l->kid : NULL; e; e = e->next) if ((int)json_num(e, "no", -1) == no) r = json_num(e, "used", 0);
+        json_free(&d);
+    }
+    free(j);
+    return r;
+}
 static void wait_locked(unsigned no) { for (double t = now(); now() - t < 10 && vc_vault_open(no);) turn(); }
 
 static int safes, jobs;
@@ -392,8 +405,11 @@ int main(int argc, char **argv) {
     OK("it hears that it is locked, and nothing of the other", hello(k2, "locked") && hello(key, "ready"));
     LOGINS(k2); OK("nothing of it", !strcmp(A, "{\"error\":\"locked\"}"));
     FILL_(k2, id2, "ana.trabajo@example.com"); OK("nor filled", !strcmp(A, "{\"error\":\"locked\"}"));
+    double last = used_at(no);
     s = ask("{" KO ",\"op\":\"unlock\"}", k2);
     run(0.6);
+    snprintf(c, sizeof c, "\"browser\":\"Firefox\",\"vault\":%d,", no);
+    OK("and its number, for Passwords to open there", strstr(ev, c));
     snprintf(c, sizeof c, "\"vaults\":[{\"no\":%d,\"title\":\"Trabajo\"", no);
     OK("LordOS says which one it waits for", strstr(ev, c) && strstr(ev, "\"ev\":\"open\""));
     AT(2); own("{\"op\":\"list\"}"); run(0.6);
@@ -402,6 +418,7 @@ int main(int argc, char **argv) {
     OK("the browser knows", !strcmp(hear(s, 5), "{\"state\":\"open\"}"));
     run(0.6);
     OK("and LordOS's word about it goes", !strcmp(ev, "{\"ev\":\"opened\"}"));
+    OK("the one the person used last stays as it was", last > 0 && used_at(no) == last);
     FILL_(k2, id2, "ana.trabajo@example.com"); OK("each yes was for as long as it was open", is("\"error\":\"ask\""));
     FILL_(key, id1, "ana@example.com"); OK("the first one's stays", is(SECRET));
     lift();

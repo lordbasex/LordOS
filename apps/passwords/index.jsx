@@ -10,11 +10,11 @@ import {
   hasTextFocus, direction, wm, t, vaultAvailable, ContextMenu, useSidebar, useNarrow, SidebarToggle, SidebarOverlay, safesListed, useSafeRows, SafeGlyph,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { app, req, refreshStatus, wireEvents, reload, reloadLogin, keepCopy, toast, errorText, start, several, curVault, vaultsOk, vsheet, offers, lockAll } from './api.js';
+import { app, req, refreshStatus, wireEvents, reload, reloadLogin, keepCopy, toast, errorText, start, several, curVault, vaultsOk, vsheet, offers, askedFor, goToAsked, lockAll } from './api.js';
 import { allCategories, builtinById, catName } from './templates.js';
 import { CatIcon, EntryIcon, Overlays } from './ui.jsx';
 import { VaultGlyph as Glyph } from '@lordos/sdk';
-import { UnlockView, CreateView } from './Lock.jsx';
+import { UnlockView, CreateView, AskedGone } from './Lock.jsx';
 import { EntryView, EntryEditor, tagColor, copyMenuItems } from './Detail.jsx';
 import { SecurityView, CodesView } from './Security.jsx';
 import { GeneratorSheet } from './Generator.jsx';
@@ -205,6 +205,9 @@ function Passwords() {
   useEffect(() => { if (win?.id) wm.setProtected(win.id, true); }, [win?.id]);
   useEffect(() => { wireEvents(); start(); }, []);
   useEffect(() => { offers(win?.args?.offers); }, [win?.args?.offers]);      // a file opened from outside: it is asked about (Vaults.jsx)
+  useEffect(() => { askedFor(win?.args?.asked); }, [win?.args?.asked]);      // a browser waits for its vault
+  const busy = !!(editing || sheet || st.vsheet || st.hold);
+  useEffect(() => { if (st.asked && st.view !== 'gone' && !busy) goToAsked(); }, [st.asked, busy]);
   useEffect(() => {
     if (st.phase !== 'unlocked') return;
     req('report', { quiet: true }).then((r) => setIssues(r.weak.length + r.reused.reduce((a, g) => a + g.length, 0) + r.old.length)).catch(() => {});
@@ -305,6 +308,7 @@ function Passwords() {
   const cats = useMemo(() => allCategories(st.cats), [st.cats]);
   const wrap = (el) => <View ref={rootRef} style={{ flex: 1 }}>{el}<Overlays />{st.view && st.toast ? <Toast toast={st.toast} /> : null}</View>;
   if (!vaultAvailable() || st.phase === 'unavailable') return <EmptyState icon={<Glyph kind="lock" size={40} color={th.textDim} />} title={t('passwords.unavailable')} />;
+  if (st.view === 'gone') return wrap(<AskedGone browser={st.asked?.browser} onClose={() => { app.set((s) => ({ ...s, view: null, asked: null })); if (st.phase !== 'unlocked') wm.close(win.id); }} />);
   if (st.view === 'choose' && many) return wrap(<Chooser />);
   if (st.phase === 'loading') return <View style={{ flex: 1, backgroundColor: th.windowBg }}><Overlays /></View>;
   if (st.phase === 'none') return wrap(<CreateView />);

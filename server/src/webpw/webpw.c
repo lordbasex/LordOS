@@ -278,9 +278,10 @@ static void wait_open(Peer *p, int what) {
     double now = now_s();
     if (agent()) { fail(p, "refused"); return; }
     if (!wg_take(&G, WG_UNLOCK, now)) { fail(p, "too-many"); return; }
-    int n = snprintf(more, sizeof more, ",\"ev\":\"open\",\"browser\":\"%s\"", p->browser);
+    int n = snprintf(more, sizeof more, ",\"ev\":\"open\",\"browser\":\"%s\",\"vault\":%u", p->browser, p->no);
     faces((int)p->no, more + n, sizeof more - (size_t)n);
     if (wp_vault(p->r, "open", p->r->origin[0] ? "o" : "", more, b, sizeof b)) event(b);
+    vplace_asked(p->no, PERSON_S);
     Card.on = 1;
     Card.no = p->no;
     Card.until = now + PERSON_S;
