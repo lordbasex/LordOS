@@ -123,3 +123,19 @@ build/vault-roundtrip-test: tests/vault_roundtrip_test.c $(LV_SRC) build/obj/vau
 	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/vault_roundtrip_test.c $(VRT_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
 	./$@ || { rm -f $@; exit 1; }
 test: build/vault-roundtrip-test
+# a vault in step with one object of an account: what comes next, with several computers and a phone over one account (docs/PASSWORDS-VAULTS.md 8)
+test: build/vcloud-test
+VCLOUDP_SRC := src/vault/vcloudp.c src/cloud/cloud_object.c src/pkg/crypto.c
+build/vcloud-test: tests/vcloud_test.c $(VCLOUDP_SRC) $(CLOUD_CORE_SRC) src/vault/vcloudp.h $(wildcard src/cloud/*.h)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -DCLOUD_TEST $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=c11 -o $@ tests/vcloud_test.c $(VCLOUDP_SRC) $(CLOUD_CORE_SRC) -lpthread -lcrypt -lm
+	./$@ || { rm -f $@; exit 1; }
+
+# …and the rest of it: its threads, its record and the files on their way, against a pretend rclone service. With a real one (its accounts are folders):
+# ./build/vcloud-e2e --rclone <program>
+test: build/vcloud-e2e
+VCLOUD_SRC := src/vault/vcloud.c $(filter-out src/pkg/crypto.c,$(VCLOUDP_SRC)) $(filter-out $(CLOUD_CORE_SRC),$(VPLACE_SRC)) $(CLOUD_CORE_SRC)
+build/vcloud-e2e: tests/vcloud_e2e.c tests/test_home.h $(VCLOUD_SRC) src/vault/vcloudp.h src/vault/vcloud.h src/vault/vplace.h $(wildcard src/cloud/*.h)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -DCLOUD_TEST -DVPLACE_TEST $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=c11 -o $@ tests/vcloud_e2e.c $(VCLOUD_SRC) -lpthread -lcrypt -lm
+	ASAN_OPTIONS=detect_leaks=0 ./$@ || { rm -f $@; exit 1; }

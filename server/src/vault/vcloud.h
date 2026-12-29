@@ -18,13 +18,14 @@ int   vcloud_init(const char *home, void (*changed)(void));       /* after vplac
 /* NULL, or why: "none", "lvault", "unsaved", "removed" (no such account), "name" (the object must be a .kdbx), "taken" (another vault's), "io" */
 const char *vcloud_on(unsigned no, const char *account, const char *object);
 const char *vcloud_off(unsigned no);                      /* what is in the account stays there */
-/* "now": look; "send": ours, over the one that waits for the person; "again": it was deleted there; "use": the one that waits, an older version of
- * this vault; "join": the file beside it with that name. NULL, or "off" / "bad" */
+/* "now": look; "again": it was deleted there; "send": ours, over the one that waits for the person; "use": that one, an older version of this vault.
+ * For these two name is its "which", from the list: what they were told about, and nothing is done if another came since. "join": the file beside it
+ * with that name. NULL, or "off" / "bad" */
 const char *vcloud_do(unsigned no, const char *what, const char *name);
-/* How each is, is told in the list of vaults (vplace_list_json): "cloud":{"account","object","state","why","checked","theirs","beside"} */
+/* How each is, is told in the list of vaults (vplace_list_json): "cloud":{"account","object","state","why","which","checked","theirs","beside"} */
 char *vcloud_accounts(void);                              /* [{"id","name","kind","provider","address","why"}]; to free */
 /* a vault that another computer sends: brought to that folder of the home, as if it had been chosen in the dialog (vplace_came). It waits for the network, so
- * never from lord-server's own thread. done(u, json): {"to":…} or {"error":…} */
+ * never from lord-server's own thread. done(u, json): {"token":…} or {"error":…} */
 void  vcloud_fetch(const char *account, const char *object, const char *folder, void (*done)(void *u, const char *json), void *u);
 
 #ifdef VPLACE_TEST

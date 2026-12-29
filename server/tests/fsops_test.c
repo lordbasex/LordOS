@@ -877,19 +877,25 @@ static void vault_links(void) {
     CHECK(!symlink(IN("/later/disk/share"), b));
     fsops_init(h2, "x");
     CHECK(PROT("/later/disk/share/lordos/vault/x") && HOLD("/later/disk") && !PROT("/later/disk/share/x"));
+    CHECK(PROT("/later/disk/share/lordos/vault-cloud/1/state") && PROT("/later/disk/share/lordos/vault-cloud") && !PROT("/later/disk/share/lordos/vault-cloudy/x"));
     static const char *const late[] = { "/later", "/later/disk", "/later/disk/share", "/later/disk/share/lordos", "/later/disk/share/lordos/vault", NULL };
     for (int i = 0; late[i]; i++) mkdir(IN(late[i]), 0700);
     CHECK(PROT("/later/disk/share/lordos/vault/x") && HOLD("/later/disk/share"));
+    mkdir(IN("/later/disk/share/lordos/vault-cloud"), 0700);
+    usleep(80000);
+    CHECK(PROT("/later/disk/share/lordos/vault-cloud/1/state") && !fsops_readable(IN("/later/disk/share/lordos/vault-cloud/1/out.kdbx")));
     /* …and reached by another name of that disk (a bind mount can't be made here: a second link) */
     snprintf(b, sizeof b, "%s/again", h2);
     usleep(80000);                                           /* by another name, from the next look on; by its own, at once (above) */
     CHECK(!symlink(IN("/later/disk"), b) && PROT("/again/share/lordos/vault/x") && HOLD("/again/share"));
+    CHECK(PROT("/again/share/lordos/vault-cloud/x") && PROT("/again/share/lordos/vault-cloud"));
     /* a link that goes round: nobody can say where it is, so every such name is protected */
     snprintf(b, sizeof b, "%s/.local/share", h2);
     unlink(b);
     CHECK(!symlink(b, b));
     usleep(80000);
     CHECK(PROT("/anywhere/lordos/vault/x") && HOLD("/anywhere/lordos") && !PROT("/anywhere/vault/x"));
+    CHECK(PROT("/anywhere/lordos/vault-cloud/x") && PROT("/anywhere/lordos/vault-cloud") && !PROT("/anywhere/lordos/vault-cloudy"));
     __atomic_store_n(&stop, 1, __ATOMIC_RELEASE);
     for (int i = 0; i < 3; i++) pthread_join(w[i], NULL);
     fsops_init(keep, "nadie");
@@ -1095,7 +1101,7 @@ static void vault_quick(void) {
     snprintf(q, sizeof q, "%s/quick", H);
 #define Q(s) (snprintf(a, sizeof a, "%s%s", q, s), a)
 #define Q2(s) (snprintf(b, sizeof b, "%s%s", q, s), b)
-    static const char *const dirs[] = { "", "/.local", "/share", "/share/lordos", "/share/lordos/vault", "/share/lordos/vault/in", "/docs", "/docs/k", "/docs/k/deep", "/other", "/other/lordos", "/other/lordos/vault", "/b1", "/b2", "/b3", NULL };
+    static const char *const dirs[] = { "", "/.local", "/share", "/share/lordos", "/share/lordos/vault", "/share/lordos/vault/in", "/share/lordos/vault-cloud", "/share/lordos/vault-cloud/in", "/docs", "/docs/k", "/docs/k/deep", "/other", "/other/lordos", "/other/lordos/vault", "/b1", "/b2", "/b3", NULL };
     for (int i = 0; dirs[i]; i++) mkdir(Q(dirs[i]), 0700);
     static const char *const files[] = { "/share/lordos/vault/x", "/share/lordos/vault/in/x", "/docs/k/v.kdbx", "/docs/k/x", "/docs/k/deep/x", "/other/lordos/vault/x", "/x", NULL };
     for (int i = 0; files[i]; i++) { int f = open(Q(files[i]), O_CREAT | O_WRONLY, 0600); if (f >= 0) close(f); }
@@ -1118,7 +1124,7 @@ static void vault_quick(void) {
         CHECK(fsops_vault(Q("/b1/lordos/vault/x")) && fsops_vault(Q("/b1/lordos/vault/new")) && fsops_vault(Q("/b3/in/x")) && fsops_vault(Q("/b3")) && fsops_vault(Q("/b2/v.kdbx")) && fsops_vault(Q("/b2/v.kdbx.lordos-tmp")));
         CHECK(!fsops_vault(Q("/b1/lordos")) && fsops_vault_holds(Q("/b1/lordos")) && fsops_vault_holds(Q("/b1")) && fsops_vault_holds(Q("/b2")) && fsops_vault_file_in(Q("/b2")) && !fsops_vault(Q("/b2/x")) && !fsops_vault(Q("/b2/deep/x")));
     }
-    static const char *const part[] = { "share", "lordos", "vault", "in", "x", "docs", "k", "deep", "v.kdbx", "V.KDBX", "v.kdbx.old", "other", "ln", "hard", "b1", "b2", "b3", ".local", "new", "..", "." };
+    static const char *const part[] = { "share", "lordos", "vault", "vault-cloud", "in", "x", "docs", "k", "deep", "v.kdbx", "V.KDBX", "v.kdbx.old", "other", "ln", "hard", "b1", "b2", "b3", ".local", "new", "..", "." };
     int open_fd = -1, yes = 0, differ = 0, n = 0;
     for (int i = 0; i < 60000; i++) {
         if (i % 1000 == 999) {                               /* something moves; what is known is looked at again */

@@ -1420,7 +1420,9 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
     }
     if (!strcmp(op, "cloud-done")) {
         const JVal *ch = json_get(d->root, "theirs");
-        if (cloud.done && R.now.vault[0]) cloud.done(R.now.vault, str(d, "result"), ch && ch->type == J_BOOL && ch->num != 0);
+        memset(sha, 0, 32);
+        if (hex_decode(str(d, "sum"), sha, 32) || strlen(str(d, "sum")) != 64) memset(sha, 0, 32);
+        if (cloud.done && R.now.vault[0]) cloud.done(R.now.vault, str(d, "result"), sha, ch && ch->type == J_BOOL && ch->num != 0);
         answer(rep, rn, NULL);
         return;
     }

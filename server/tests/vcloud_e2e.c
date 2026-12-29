@@ -25,35 +25,36 @@
 #include <unistd.h>
 
 static int fails, total, real_rclone;
-static void ok_(int c, const char *w, int line) { total++; if (!c) { fails++; printf("FAIL line %d: %s\n", line, w); fflush(stdout); } }
+static void state_out(void);
+static void ok_(int c, const char *w, int line) { total++; if (!c) { fails++; printf("FAIL line %d: %s\n", line, w); state_out(); } }
 #define ok(c, w) ok_(!!(c), w, __LINE__)
-static char home[PATH_MAX], acct[PATH_MAX], other_dir[PATH_MAX];
+static char home[PATH_MAX], adir[PATH_MAX];
 #define SIG "\x03\xd9\xa2\x9a\x67\xfb\x4b\xb5"
 #define VID "00112233445566778899aabbccddeeff"
 static const char *P(const char *rel) { static char b[8][PATH_MAX + 200]; static int i; i = (i + 1) % 8; snprintf(b[i], sizeof b[i], "%s/%s", home, rel); return b[i]; }
-static const char *A(const char *rel) { static char b[8][PATH_MAX + 200]; static int i; i = (i + 1) % 8; snprintf(b[i], sizeof b[i], "%s/%s", acct, rel); return b[i]; }
+static const char *A(const char *rel) { static char b[8][PATH_MAX + 200]; static int i; i = (i + 1) % 8; snprintf(b[i], sizeof b[i], "%s/%s", adir, rel); return b[i]; }
 
 /* ---- the documents: SIG, the vault, what it has, how strong it is made, and a number that no two saves share ---- */
 static _Atomic unsigned nth = 1;
-typedef struct { char vault, has[40]; int weak; unsigned rev; } Doc;
+typedef struct { char vault, has[80]; int weak; unsigned rev; } Doc;
 static int doc_text(const Doc *d, char *o, size_t n) { return snprintf(o, n, SIG "%c %s %d %08u\n%-100s", d->vault, d->has[0] ? d->has : "-", d->weak, d->rev, ""); }
 static int doc_of(Doc *d, const char *t, size_t n) {
     char b[300];
     if (n < 60 || n >= sizeof b || memcmp(t, SIG, 8)) return -1;
     memcpy(b, t, n); b[n] = 0;
-    if (n < 115 || sscanf(b + 8, "%c %39s %d %u", &d->vault, d->has, &d->weak, &d->rev) != 4) return -1;
+    if (n < 115 || sscanf(b + 8, "%c %79s %d %u", &d->vault, d->has, &d->weak, &d->rev) != 4) return -1;
     if (d->has[0] == '-') d->has[0] = 0;
     return 0;
 }
 static int doc_read(const char *path, Doc *d) { char b[300]; int f = open(path, O_RDONLY); ssize_t n = f >= 0 ? read(f, b, sizeof b) : -1; if (f >= 0) close(f); return n < 0 ? -1 : doc_of(d, b, (size_t)n); }
 static void put(const char *path, const char *t, size_t n) { char tmp[PATH_MAX + 300]; snprintf(tmp, sizeof tmp, "%s.w", path); int f = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0600); if (f >= 0) { if (write(f, t, n) != (ssize_t)n) { /* */ } close(f); rename(tmp, path); } }
 static void doc_put(const char *path, char vault, const char *has, int weak) { Doc d = { .vault = vault, .weak = weak, .rev = nth++ }; char b[300]; snprintf(d.has, sizeof d.has, "%s", has); int n = doc_text(&d, b, sizeof b); put(path, b, (size_t)n); }
-static int both(char *o, const char *a, const char *b) { char s[80] = ""; int more = 0; snprintf(s, 40, "%s", a); for (; *b; b++) if (!strchr(s, *b)) { size_t l = strlen(s); s[l] = *b; s[l + 1] = 0; more = 1; } snprintf(o, 40, "%s", s); return more; }
+static int both(char *o, const char *a, const char *b) { char s[80] = ""; int more = 0; snprintf(s, 79, "%.78s", a); for (; *b; b++) if (!strchr(s, *b)) { size_t l = strlen(s); s[l] = *b; s[l + 1] = 0; more = 1; } snprintf(o, 79, "%.78s", s); return more; }
 
 /* ---- the pretend service ---- */
 static struct { _Atomic int offline, full, cut, nohash, forget_dir, refuse, slow; _Atomic int sent, brought, blind; void (*_Atomic before_copy)(const char *src, const char *dst); } F;
 static void fs_path(char *o, size_t n, const char *fs, const char *rem) {
-    if (!strcmp(fs, "c0000000a:")) snprintf(o, n, "%s/%s", acct, rem);
+    if (!strcmp(fs, "c0000000a:")) snprintf(o, n, "%s/%s", adir, rem);
     else snprintf(o, n, "%s/%s", fs, rem);
 }
 static void sum_file(const char *p, char hex[65], struct stat *st) {
@@ -68,7 +69,7 @@ static void sum_file(const char *p, char hex[65], struct stat *st) {
 }
 static int serve_one(const char *path, const JVal *j, char *o, size_t n) {
     struct stat st;
-    char p[PATH_MAX], q[PATH_MAX], hex[65];
+    char p[PATH_MAX], q[PATH_MAX + 300], hex[65];
     if (F.refuse) { snprintf(o, n, "{\"error\":\"couldn't fetch token: invalid_grant\",\"status\":500}"); return 500; }
     if (!strcmp(path, "/operations/stat")) {
         fs_path(p, sizeof p, json_str(j, "fs"), json_str(j, "remote"));
@@ -97,7 +98,7 @@ static int serve_one(const char *path, const JVal *j, char *o, size_t n) {
         void (*bc)(const char *, const char *) = F.before_copy;
         if (bc) { F.before_copy = NULL; bc(p, q); }
         if (up && F.full) { snprintf(o, n, "{\"error\":\"googleapi: Error 403: The user's Drive storage quota has been exceeded., storageQuotaExceeded\"}"); return 500; }
-        for (char *s = q + strlen(df[0] == '/' ? df : acct) + 1; up && (s = strchr(s, '/')); s++) { *s = 0; mkdir(q, 0700); *s = '/'; }
+        for (char *s = q + strlen(df[0] == '/' ? df : adir) + 1; up && (s = strchr(s, '/')); s++) { *s = 0; mkdir(q, 0700); *s = '/'; }
         char b[400];
         int f = open(p, O_RDONLY);                           /* follows a link, as rclone would */
         ssize_t r = f >= 0 ? read(f, b, sizeof b) : -1;
@@ -140,7 +141,7 @@ static void *service(void *arg) {
 }
 
 /* ---- the pretend lord-vault: what it is told, and what it asks of vplace.c ---- */
-static struct { _Atomic int open, jobs, use; char has[40]; char last[16]; char vault; const char *_Atomic say; } LV = { .vault = 'V' };
+static struct { _Atomic int open, jobs, use; char has[80]; char last[16]; char vault; const char *_Atomic say; void (*_Atomic slow)(void); } LV = { .vault = 'V' };
 static pthread_mutex_t lv = PTHREAD_MUTEX_INITIALIZER;
 static char rep[40000];
 static int out = -1;
@@ -154,9 +155,11 @@ static int lv_with(const char *op, unsigned to, const char *t, size_t n) {
 }
 static int lv_save_raw(const char *t, size_t n) { return lv_with("save", 0, t, n) && !strstr(rep, "changed"); }
 static int lv_save(void) { Doc d = { .vault = LV.vault, .rev = nth++ }; char b[300]; snprintf(d.has, sizeof d.has, "%s", LV.has); int n = doc_text(&d, b, sizeof b); return lv_save_raw(b, (size_t)n); }
-static int lv_open(void) { char b[300]; Doc d; ssize_t n; pthread_mutex_lock(&lv); int r = ask("{\"op\":\"read\"}") && out >= 0 && (n = pread(out, b, sizeof b, 0)) > 0 && !doc_of(&d, b, (size_t)n) && ask("{\"op\":\"good\",\"vault\":\"" VID "\",\"in\":true}"); if (r) { snprintf(LV.has, 40, "%s", d.has); LV.open = 1; } pthread_mutex_unlock(&lv); return r; }
+static int lv_open(void) { char b[300]; Doc d; ssize_t n; pthread_mutex_lock(&lv); int r = ask("{\"op\":\"read\"}") && out >= 0 && (n = pread(out, b, sizeof b, 0)) > 0 && !doc_of(&d, b, (size_t)n) && ask("{\"op\":\"good\",\"vault\":\"" VID "\",\"in\":true}"); if (r) { snprintf(LV.has, 80, "%s", d.has); LV.open = 1; } pthread_mutex_unlock(&lv); return r; }
 static int lv_add(const char *letters) { pthread_mutex_lock(&lv); both(LV.has, LV.has, letters); int r = lv_save(); pthread_mutex_unlock(&lv); return r; }
-static void lv_done(const char *res) { char j[80]; snprintf(LV.last, sizeof LV.last, "%s", res); snprintf(j, sizeof j, "{\"op\":\"cloud-done\",\"result\":\"%s\"}", res); ask(j); }
+static char lv_sum[65];                                      /* of what it was given: it says it back */
+static void lv_done(const char *res) { char j[200]; snprintf(LV.last, sizeof LV.last, "%s", res); snprintf(j, sizeof j, "{\"op\":\"cloud-done\",\"result\":\"%s\",\"sum\":\"%s\"}", res, lv_sum); ask(j); }
+static void lv_took(const char *b, ssize_t n) { uint8_t h[32]; sha256(b, n > 0 ? (size_t)n : 0, h); hex_encode(h, 32, lv_sum); }
 static void *lv_job(void *u) {
     (void)u;
     char b[300];
@@ -164,19 +167,23 @@ static void *lv_job(void *u) {
     pthread_mutex_lock(&lv);
     const char *say = LV.say;
     if (!LV.open) lv_done("locked");
-    else if (say) lv_done(say);
     else if (!ask("{\"op\":\"read\",\"cloud\":true}") || out < 0) lv_done("io");
     else {
         ssize_t n = pread(out, b, sizeof b, 0);
-        if (n < 0 || doc_of(&d, b, (size_t)n)) lv_done("damaged");
+        lv_took(b, n);
+        void (*slow)(void) = LV.slow;
+        LV.slow = NULL;
+        if (slow) slow();
+        if (say) lv_done(say);
+        else if (n < 0 || doc_of(&d, b, (size_t)n)) lv_done("damaged");
         else if (d.vault != LV.vault) lv_done("other");
-        else if (strchr(d.has, '!') && !LV.use) lv_done("older");      /* an old one, that somebody put back */
+        else if (d.weak == 2 && !LV.use) lv_done("older");      /* an old one, that somebody put back */
         else {
-            char all[40];
+            char all[80];
             int mine = both(all, d.has, LV.has), news = both(all, LV.has, d.has);
-            if (!mine && !d.weak) { snprintf(LV.has, 40, "%s", d.has); lv_done(lv_save_raw(b, (size_t)n) ? "joined" : "io"); }
+            if (!mine && !d.weak) { snprintf(LV.has, 80, "%s", d.has); lv_done(lv_save_raw(b, (size_t)n) ? "joined" : "io"); }
             else if (!news && d.weak && !mine) lv_done("weaker");
-            else { snprintf(LV.has, 40, "%s", all); lv_done(!news || lv_save() ? "joined" : "io"); }
+            else { snprintf(LV.has, 80, "%s", all); lv_done(!news || lv_save() ? "joined" : "io"); }
         }
     }
     pthread_mutex_unlock(&lv);
@@ -191,18 +198,23 @@ static const char *list_now(void) { char *l = vplace_list_json(NULL); snprintf(n
 static int is(const char *state) { char w[60]; snprintf(w, sizeof w, "\"state\":\"%s\",\"why\"", state); return strstr(list_now(), w) != NULL; }
 static int why(const char *s) { char w[60]; snprintf(w, sizeof w, "\"why\":\"%s\"", s); return strstr(list_now(), w) != NULL; }
 static int rest(void) { for (int i = 0, k = 0; i < 3000; i++) { usleep(5000); k = vcloud_test_rest(0) && !LV.jobs ? k + 1 : 0; if (k > 6) return 1; } printf("  no rest: %s\n", list_now()); return 0; }
-static int has(const char *path, const char *letters) { Doc d; char x[40]; return !doc_read(path, &d) && d.vault == 'V' && !both(x, d.has, letters) && !both(x, letters, d.has); }
+static int has(const char *path, const char *letters) { Doc d; char x[80]; return !doc_read(path, &d) && d.vault == 'V' && !both(x, d.has, letters) && !both(x, letters, d.has); }
+static int has_all(const char *l) { for (; *l; l++) if (!strchr(LV.has, *l)) return 0; return has(P("Docs/Personal.kdbx"), LV.has); }
 static int same(const char *a, const char *b) { char x[400], y[400]; int f = open(a, O_RDONLY), g = open(b, O_RDONLY); ssize_t n = read(f, x, 400), m = read(g, y, 400); close(f); close(g); return n > 0 && n == m && !memcmp(x, y, (size_t)n); }
 static int files_in(const char *dir) { DIR *d = opendir(dir); int n = 0; for (struct dirent *e; d && (e = readdir(d));) n += e->d_name[0] != '.'; if (d) closedir(d); return n; }
 static void nudge(void) { vcloud_do(0, "now", NULL); }
+static const char *which(void) { static char h[65]; const char *w = strstr(list_now(), "\"which\":\""); h[0] = 0; if (w) { snprintf(h, 65, "%s", w + 9); h[strcspn(h, "\"")] = 0; } return h; }
+static int say(const char *what) { return vcloud_do(0, what, which()) != NULL; }
 
 #define OBJ "Passwords/Personal.kdbx"
 #define HERE P("Docs/Personal.kdbx")
+static void state_out(void) { Doc a = { .has = "?" }, b = { .has = "?" }; doc_read(HERE, &a); doc_read(A(OBJ), &b); const char *l = list_now(), *c = strstr(l, "\"cloud\""); printf("  here %c %s/%u there %c %s/%u sent %d last %s %s\n", a.vault ? a.vault : '?', a.has, a.rev, b.vault ? b.vault : '?', b.has, b.rev, F.sent, LV.last, c ? c : ""); }
 
+/* an answer of before, that comes now */
+static void lv_stale(void) { char j[200], h[65]; uint8_t x[32]; sha256("before", 6, x); hex_encode(x, 32, h); snprintf(j, sizeof j, "{\"op\":\"cloud-done\",\"result\":\"joined\",\"sum\":\"%s\"}", h); ask(j); usleep(100000); }
 static char planted[PATH_MAX + 300];
 /* somebody who can write in the vault's own folder, and is quick */
 static void plant_out(const char *src, const char *dst) { (void)dst; snprintf(planted, sizeof planted, "%s", src); }
-static void plant_write(const char *src, const char *dst) { (void)src; (void)dst; doc_put(A(OBJ), 'V', "abcwz", 0); }
 
 static void begin(void) {
     char j[2000];
@@ -217,7 +229,7 @@ static void begin(void) {
     socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv);
     vplace_serve(sv[0]);
     unsigned to = vplace_candidate(HERE, 0, &e, j, sizeof j);
-    snprintf(LV.has, 40, "ab");
+    snprintf(LV.has, 80, "ab");
     char b[300], u[200];
     Doc d = { .vault = 'V', .has = "ab", .rev = nth++ };
     int n = doc_text(&d, b, sizeof b);
@@ -227,7 +239,6 @@ static void begin(void) {
 }
 
 static void test_all(void) {
-    char w[16];
     struct stat st;
     ok(!strstr(list_now(), "\"cloud\""), "off until the person chooses");
     ok(vcloud_do(0, "now", NULL) && vcloud_off(0), "nothing to do on one that is off");
@@ -235,7 +246,7 @@ static void test_all(void) {
     for (int i = 0; bad[i]; i++) { const char *e = vcloud_on(0, "c0000000a", bad[i]); ok(e && !strcmp(e, "name"), bad[i]); }
     ok(!strcmp(vcloud_on(0, "c0000000b", OBJ), "removed") && !strcmp(vcloud_on(0, "../x", OBJ), "removed") && !strcmp(vcloud_on(9, "c0000000a", OBJ), "none"), "an account, and a vault, that there are");
     char *ac = vcloud_accounts();
-    ok(ac && strstr(ac, "\"id\":\"c0000000a\"") && strstr(ac, "me@example.org") && !strstr(ac, "SECRET") && !strstr(ac, acct), "the accounts: name, provider and address; no token, no path");
+    ok(ac && strstr(ac, "\"id\":\"c0000000a\"") && strstr(ac, "me@example.org") && !strstr(ac, "SECRET") && !strstr(ac, adir), "the accounts: name, provider and address; no token, no path");
     free(ac);
 
     ok(!vcloud_on(0, "c0000000a", OBJ) && rest() && is("ok"), "on");
@@ -261,7 +272,7 @@ static void test_all(void) {
     doc_put(A(OBJ), 'V', "abcdefghi", 1);
     nudge();
     ok(rest() && is("need") && why("again") && F.sent == s + 1, "it came back: the person is told, and it isn't for ever");
-    ok(!vcloud_do(0, "send", NULL) && rest() && is("ok") && same(HERE, A(OBJ)), "and says so");
+    ok(!say("send") && rest() && is("ok") && same(HERE, A(OBJ)), "and says so");
 
     LV.open = 0;
     doc_put(A(OBJ), 'V', "abcdefghij", 0);
@@ -284,7 +295,7 @@ static void test_all(void) {
     LV.say = "damaged"; nudge();
     ok(rest() && is("need") && why("damaged") && has(HERE, "abcdefghijklm"), "the half isn't joined");
     LV.say = NULL;
-    ok(!vcloud_do(0, "send", NULL) && rest() && is("ok") && same(HERE, A(OBJ)), "and ours goes over it when the person says");
+    ok(!say("send") && rest() && is("ok") && same(HERE, A(OBJ)), "and ours goes over it when the person says");
 
     unlink(A(OBJ)); nudge(); s = F.sent;
     ok(rest() && is("need") && why("gone") && F.sent == s && has(HERE, "abcdefghijklm"), "deleted there: the one here stays, and it isn't sent again by itself");
@@ -301,9 +312,25 @@ static void test_all(void) {
     ok(rest() && is("need") && why("other") && F.sent == s && has(HERE, "abcdefghijklmn"), "another vault with that name: not joined, not replaced");
     lv_add("o"); nudge();
     ok(rest() && why("other") && F.sent == s, "nor when this one changes");
-    doc_put(A(OBJ), 'V', "ab!", 0); nudge();
+    doc_put(A(OBJ), 'V', "ab!", 2); nudge();
     ok(rest() && is("need") && why("older"), "an old version that somebody put back is told");
-    ok(!vcloud_do(0, "use", NULL) && rest() && has(HERE, "abcdefghijklmno!"), "use that one: its vault's to do");
+    ok(!say("use") && rest() && has(HERE, "abcdefghijklmno!"), "use that one: its vault's to do");
+    /* what the person said was about the one they were told of */
+    doc_put(A(OBJ), 'X', "zzz", 0); nudge(); rest();
+    char w0[65];
+    snprintf(w0, sizeof w0, "%s", which());
+    doc_put(A(OBJ), 'V', "abQ!", 2); s = F.sent;
+    vcloud_do(0, "send", w0);
+    ok(rest() && F.sent == s && has(A(OBJ), "abQ!") && is("need") && why("older"), "another one came after the yes: nothing goes over it");
+    ok(vcloud_do(0, "send", w0) && vcloud_do(0, "use", w0) && vcloud_do(0, "use", NULL), "nor is a yes of before taken");
+    snprintf(w0, sizeof w0, "%s", which());
+    doc_put(A(OBJ), 'V', "abR!", 2);
+    vcloud_do(0, "use", w0);
+    ok(rest() && is("need") && why("older") && !strchr(LV.has, 'Q') && !strchr(LV.has, 'R'), "nor an older one that nobody was asked about used");
+    ok(!say("use") && rest() && is("ok") && strchr(LV.has, 'R'), "and this one is");
+    /* lord-vault's answer is about the file it was given */
+    LV.slow = lv_stale; doc_put(A(OBJ), 'V', "ab8", 0); nudge();
+    ok(rest() && is("ok") && strchr(LV.has, '8') && same(HERE, A(OBJ)), "an answer about another file is nobody's: what came is joined");
     mkdir(A("d.kdbx"), 0700);
     vcloud_off(0);
     ok(!vcloud_on(0, "c0000000a", "d.kdbx") && rest() && is("wait") && files_in(A("d.kdbx")) == 0, "a folder with that name isn't a vault");
@@ -311,20 +338,20 @@ static void test_all(void) {
 
     /* the first time, with one there already */
     vcloud_off(0);
-    ok(!strstr(list_now(), "\"cloud\"") && access(P(".local/share/lordos/vault-cloud/" VID), F_OK) && has(A(OBJ), "abcdefghijklmno!"), "off: what is in the account stays, and nothing of it here");
+    ok(!strstr(list_now(), "\"cloud\"") && access(P(".local/share/lordos/vault-cloud/" VID), F_OK) && !access(A(OBJ), F_OK), "off: what is in the account stays, and nothing of it here");
     doc_put(A("Otra/Casa.kdbx"), 'X', "zz", 0); mkdir(A("Otra"), 0700); doc_put(A("Otra/Casa.kdbx"), 'X', "zz", 0);
     s = F.sent;
     ok(!vcloud_on(0, "c0000000a", "Otra/Casa.kdbx") && rest() && is("need") && why("other") && F.sent == s, "another's file is never replaced");
     vcloud_off(0);
     doc_put(A("Otra/Mia.kdbx"), 'V', "pq", 0);
-    ok(!vcloud_on(0, "c0000000a", "Otra/Mia.kdbx") && rest() && is("ok") && has(HERE, "abcdefghijklmno!pq") && same(HERE, A("Otra/Mia.kdbx")), "the same vault from another computer is joined");
+    ok(!vcloud_on(0, "c0000000a", "Otra/Mia.kdbx") && rest() && is("ok") && strchr(LV.has, 'q') && same(HERE, A("Otra/Mia.kdbx")), "the same vault from another computer is joined");
     vcloud_off(0);
 
     /* an account without hashes, whose dates are of one second */
     F.nohash = 1;
     ok(!vcloud_on(0, "c0000000a", OBJ) && rest() && is("ok"), "no hashes");
     for (int i = 0; i < 6; i++) {
-        char l[2] = { (char)('A' + i), 0 }, m[2] = { (char)('0' + i), 0 }, all[40];
+        char l[2] = { (char)('A' + i), 0 }, m[2] = { (char)('0' + i), 0 }, all[80];
         lv_add(l); rest();
         Doc d;
         doc_read(A(OBJ), &d);
@@ -334,12 +361,9 @@ static void test_all(void) {
         ok(has(HERE, all) || !doc_read(HERE, &d), "read");
     }
     nudge();
-    ok(rest() && is("ok") && has(HERE, "abcdefghijklmno!pqABCDEF012345") && same(HERE, A(OBJ)), "changes of the same second aren't lost");
+    ok(rest() && is("ok") && has_all("abcdefghijklmno!pqABCDEF012345") && same(HERE, A(OBJ)), "changes of the same second aren't lost");
     F.nohash = 0;
 
-    /* somebody writes there between the look and the upload */
-    F.before_copy = NULL;
-    snprintf(w, sizeof w, "x");
 
     /* a copy that a service left beside it */
     doc_put(A("Passwords/Personal (conflicted copy).kdbx"), 'V', "ab7", 0);
@@ -347,7 +371,7 @@ static void test_all(void) {
     nudge(); rest();
     ok(strstr(list_now(), "Personal (conflicted copy).kdbx") && !strstr(now_j, "Another"), "a copy beside it is told; nothing else of the folder is");
     ok(vcloud_do(0, "join", "Another.kdbx") && vcloud_do(0, "join", "../x") && !vcloud_do(0, "join", "Personal (conflicted copy).kdbx"), "only one that was told can be joined");
-    ok(rest() && has(HERE, "abcdefghijklmno!pqABCDEF0123457") && same(HERE, A(OBJ)) && has(A("Passwords/Personal (conflicted copy).kdbx"), "ab7"), "joined, and the copy stays");
+    ok(rest() && has_all("abcdefghijklmno!pqABCDEF0123457") && same(HERE, A(OBJ)) && has(A("Passwords/Personal (conflicted copy).kdbx"), "ab7"), "joined, and the copy stays");
 
     /* the folder of the way isn't the vault's: a link put where lord-vault can write changes nothing */
     put(P("secret.txt"), "not a vault, and nobody else's business", 39);
@@ -389,21 +413,19 @@ static void test_all(void) {
         if (k == 3) LV.open = 0;
         if (k == 4) lv_open();
         Doc d;
-        char l[2] = { (char)("stuvwxyzGHIJKLM"[rand() % 15]), 0 }, all[40];
+        char l[2] = { (char)("stuvwxyzGHIJKLM"[rand() % 15]), 0 }, all[80];
         if (rand() % 2 && LV.open) lv_add(l);
         else if (!doc_read(A(OBJ), &d)) { both(all, d.has, l); doc_put(A(OBJ), 'V', all, rand() % 3 == 0); }
         if (rand() % 3) { nudge(); usleep(20000); }
-        if (is("need") && !why("gone")) vcloud_do(0, "send", NULL);
+        if (is("need") && !why("gone")) say("send");
     }
     F.offline = F.cut = F.full = F.nohash = 0;
     lv_open();
-    for (int i = 0; i < 8; i++) { nudge(); rest(); if (is("need")) vcloud_do(0, why("gone") ? "again" : "send", NULL); rest(); }
+    for (int i = 0; i < 8; i++) { nudge(); rest(); if (is("need")) say(why("gone") ? "again" : "send"); rest(); }
     ok(is("ok") && same(HERE, A(OBJ)), "it ends in step");
-    { Doc d; char x[40]; ok(!doc_read(HERE, &d) && !both(x, d.has, "abcdefghijklmno!pqABCDEF0123457r"), "and nothing of before is lost"); }
+    { Doc d; char x[80]; ok(!doc_read(HERE, &d) && !both(x, d.has, "abcdefghijklmno!pqABCDEF0123457r"), "and nothing of before is lost"); }
     ok(!F.blind, "nothing was asked of rclone but to look, to list and to copy");
 
-    /* a second computer: brought to a folder of the home, as if it had been chosen */
-    F.before_copy = plant_write; F.before_copy = NULL;
 }
 static char came[8000];
 static _Atomic int came_n;
@@ -412,7 +434,7 @@ static void wait_came(int n) { for (int i = 0; i < 2000 && came_n < n; i++) usle
 static void test_fetch(void) {
     doc_put(A("Passwords/Work.kdbx"), 'V', "ab", 0);
     vcloud_fetch("c0000000a", "Passwords/Work.kdbx", "Passwords", on_came, NULL); wait_came(1);
-    ok(strstr(came, "\"to\":") && same(P("Passwords/Work.kdbx"), A("Passwords/Work.kdbx")), "brought, and it is one to open");
+    ok(strstr(came, "\"token\":") && same(P("Passwords/Work.kdbx"), A("Passwords/Work.kdbx")), "brought, and it is one to open");
     doc_put(A("Passwords/Work.kdbx"), 'V', "abc", 0);
     vcloud_fetch("c0000000a", "Passwords/Work.kdbx", "Passwords", on_came, NULL); wait_came(2);
     ok(strstr(came, "\"exists\"") && has(P("Passwords/Work.kdbx"), "ab"), "never over one that is there");
@@ -433,11 +455,10 @@ int main(int argc, char **argv) {
     const char *h = test_home("vcloud-e2e");
     if (!h || !mkdtemp(sock) || !realpath(h, home)) return 1;
     char hh[PATH_MAX];
-    snprintf(hh, sizeof hh, "%s", home);
-    snprintf(acct, sizeof acct, "%s/acct", hh);
-    snprintf(other_dir, sizeof other_dir, "%s", hh);
-    mkdir(acct, 0700);
-    snprintf(home, sizeof home, "%s/home", hh);
+    snprintf(hh, sizeof hh, "%.4000s", home);
+    snprintf(adir, sizeof adir, "%.4000s/account", hh);
+    mkdir(adir, 0700);
+    snprintf(home, sizeof home, "%.4000s/home", hh);
     mkdir(home, 0700);
     fsops_init(home, "p");
     snprintf(sp, sizeof sp, "%s/rc", sock);
@@ -447,7 +468,7 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[1], "--rclone")) {          /* a real one: the account is a folder */
         real_rclone = 1;
         if (!(rp = fork())) {
-            setenv("RCLONE_CONFIG_C0000000A_TYPE", "alias", 1); setenv("RCLONE_CONFIG_C0000000A_REMOTE", acct, 1);
+            setenv("RCLONE_CONFIG_C0000000A_TYPE", "alias", 1); setenv("RCLONE_CONFIG_C0000000A_REMOTE", adir, 1);
             setenv("RCLONE_CONFIG", "/dev/null", 1); setenv("HOME", home, 1);
             char ad[80]; snprintf(ad, sizeof ad, "unix://%s", sp);
             execl(argv[2], "rclone", "rcd", "--rc-addr", ad, "--rc-user", "x", "--rc-pass", "y", "-q", (char *)NULL);
@@ -470,7 +491,8 @@ int main(int argc, char **argv) {
     snprintf(a->p.kv[0].key, 65, "user"); a->p.kv[0].val = strdup("me@example.org");
     snprintf(a->p.kv[1].key, 65, "token"); a->p.kv[1].val = strdup("SECRET");
     a->p.n = 2;
-    vcloud_test_pace = 100;
+    vplace_test_fs = "ext4";                                 /* where the test runs may be memory */
+    vcloud_test_pace = 25;
     begin();
     ok(!vcloud_init(home, NULL), "ready");
     if (real_rclone) {

@@ -172,7 +172,7 @@ typedef struct { dev_t dev; ino_t ino; } Id;
 typedef struct { char path[PATH_MAX]; Id up[VAULT_UP]; int n, there, fold; uint64_t mnt; } Place;
 /* the file, and the one from before: itself (file), the folder it is in and the ones above (in) */
 typedef struct { Place in; Id file; int has; char name[NAME_MAX + 1]; } Filed;
-static struct { Place now, open; Filed f[FSOPS_VAULTS]; int lost, openfd, looked; unsigned tick; double at; } vault = { .openfd = -1 };
+static struct { Place now, open, cloud; Filed f[FSOPS_VAULTS]; int lost, openfd, looked; unsigned tick; double at; } vault = { .openfd = -1 };
 static pthread_mutex_t vmu = PTHREAD_MUTEX_INITIALIZER;
 /* the mounts that decide whether a path is on a server: every network one, and what is mounted under them. Read again only
  * when the kernel says that the mounts changed */
@@ -352,6 +352,11 @@ static void vault_look(void) {
     vault.lost = home[0] && follow(p, vault.now.path, sizeof vault.now.path);
     if (!home[0] || vault.lost) vault.now.path[0] = 0;
     place_look(&vault.now);
+    pathf(p, sizeof p, "%s%s", home, VAULT_CLOUD_DIR);
+    int lost = home[0] && follow(p, vault.cloud.path, sizeof vault.cloud.path);
+    vault.lost |= lost;
+    if (!home[0] || lost) vault.cloud.path[0] = 0;
+    place_look(&vault.cloud);
     if (vault.openfd >= 0) {                                 /* moved while it was open: where it is now */
         char l[64], r[PATH_MAX];
         snprintf(l, sizeof l, "/proc/self/fd/%d", vault.openfd);
@@ -409,21 +414,23 @@ void fsops_vault_open(int dirfd) {
 /* Is a folder the vault's, or in it? *id: what it is (zeros: it isn't there). Its text already said no. With no link on its
  * way, on the same mount as the vault and names that tell case apart, two different texts are two different folders and that
  * is the answer. Otherwise (a link, the same disk mounted twice or bound elsewhere, a FAT disk) every folder above it is
- * compared. w: the vault's folder by its path, and the one that is open. */
+ * compared. w: the vault's folder by its path, the one that is open, and
+ * lord-server's own for what goes to an account. */
 typedef struct { Id id; uint64_t mnt; int there, fold; } Spot;
+#define VPLACES 3                                          /* the vaults' folder, the one that is open, and lord-server's own beside it (VAULT_CLOUD_DIR) */
 /* no "//", "." nor "..": a path as realpath gives it */
 static int plain(const char *p) {
     for (const char *s = p; (s = strchr(s, '/')); s++)
         if (s[1] == '/' || (s[1] == '.' && (!s[2] || s[2] == '/' || (s[2] == '.' && (!s[3] || s[3] == '/'))))) return 0;
     return 1;
 }
-static int dir_in_vault(const char *d, const Spot w[2], Id *id) {
+static int dir_in_vault(const char *d, const Spot w[VPLACES], Id *id) {
     struct open_how how = { .flags = O_PATH | O_DIRECTORY | O_CLOEXEC, .resolve = RESOLVE_NO_SYMLINKS };
     uint64_t mnt = 0;
     int fd = (int)syscall(SYS_openat2, AT_FDCWD, d, &how, sizeof how);
     int walk = TEST_MODE == 2 || fd < 0 || look_at(fd, "", id, &mnt) || !mnt || !plain(d);
     if (fd >= 0) close(fd);
-    for (int k = 0; k < 2 && !walk; k++) {
+    for (int k = 0; k < VPLACES && !walk; k++) {
         if (!w[k].there) continue;
         if (id_same(id, &w[k].id)) return 1;
         walk = id->dev == w[k].id.dev && (mnt != w[k].mnt || w[k].fold);
@@ -432,7 +439,7 @@ static int dir_in_vault(const char *d, const Spot w[2], Id *id) {
     Id up[VAULT_UP];
     int there, n = ids_up(d, up, VAULT_UP, &there);
     if (there) *id = up[0]; else memset(id, 0, sizeof *id);
-    for (int i = 0; i < n; i++) for (int k = 0; k < 2; k++) if (w[k].there && id_same(&up[i], &w[k].id)) return 1;
+    for (int i = 0; i < n; i++) for (int k = 0; k < VPLACES; k++) if (w[k].there && id_same(&up[i], &w[k].id)) return 1;
     return 0;
 }
 
@@ -455,13 +462,13 @@ int fsops_vault(const char *real) {
     for (int k = 0; k < nf; k++) if (family_match(real, VFILE(k))) return 1;
     if (TEST_MODE == 1) return 0;
 
-    Spot w[2], file[FSOPS_VAULTS], in[FSOPS_VAULTS];
+    Spot w[VPLACES], file[FSOPS_VAULTS], in[FSOPS_VAULTS];
     pthread_mutex_lock(&vmu);
     vault_look();
     unsigned now = vault.tick;
     int hit = 0, any = 0, remote = on_server(real);
-    for (int k = 0; k < 2; k++) {
-        const Place *v = k ? &vault.open : &vault.now;
+    for (int k = 0; k < VPLACES; k++) {
+        const Place *v = k == 2 ? &vault.cloud : k ? &vault.open : &vault.now;
         hit |= v->path[0] && fsprotect_under(real, v->path);
         w[k] = (Spot){ v->up[0], v->mnt, v->there, v->fold };
         any |= v->there;
@@ -472,13 +479,13 @@ int fsops_vault(const char *real) {
         in[k] = (Spot){ .id = f->in.up[0], .there = f->in.there };
         any |= f->has || f->in.there;
     }
-    for (const char *s = real; vault.lost && !hit && (s = strstr(s, "/lordos/vault")); s++) hit = !s[13] || s[13] == '/';
+    for (const char *s = real; vault.lost && !hit && (s = strstr(s, "/lordos/vault")); s++) { const char *e = s + (strncmp(s + 13, "-cloud", 6) ? 13 : 19); hit = !*e || *e == '/'; }
     pthread_mutex_unlock(&vmu);
     if (hit || remote || !any) return hit;
 
     Id me;
     int there = !look_at(AT_FDCWD, real, &me, NULL);
-    for (int k = 0; k < 2 && there; k++) if (w[k].there && id_same(&me, &w[k].id)) return 1;
+    for (int k = 0; k < VPLACES && there; k++) if (w[k].there && id_same(&me, &w[k].id)) return 1;
     for (int k = 0; k < nf && there; k++) if (file[k].there && id_same(&me, &file[k].id)) return 1;
     const char *b = strrchr(real, '/');
     size_t l = b ? (size_t)(b - real) : 0;
@@ -514,14 +521,14 @@ int fsops_vault_holds(const char *real) {
     char p[PATH_MAX + 64];
     Id me;
     if (!real || !home[0]) return 0;
-    pathf(p, sizeof p, "%s%s", home, VAULT_DIR);
+    pathf(p, sizeof p, "%s%s", home, VAULT_DIR);              /* the other one is beside it: what holds one holds both */
     int nf = nvf;
     for (int i = -1; i < nf; i++) { const char *t = i < 0 ? p : VFILE(i); if (t[0] && strcmp(t, real) && (fsprotect_under(t, real) || !strcmp(real, "/"))) return 1; }
     if (TEST_MODE == 1) return 0;
     int there, hit = 0;
     what_is(real, &me, &there);
-    const Place *w[2] = { &vault.now, &vault.open };
-    for (int k = 0; k < 2 && !hit; k++) {
+    const Place *w[VPLACES] = { &vault.now, &vault.open, &vault.cloud };
+    for (int k = 0; k < VPLACES && !hit; k++) {
         hit = w[k]->path[0] && strcmp(w[k]->path, real) && fsprotect_under(w[k]->path, real);
         for (int i = w[k]->there; i < w[k]->n && !hit && there; i++) hit = id_same(&me, &w[k]->up[i]);
     }

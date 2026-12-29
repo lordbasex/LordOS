@@ -92,7 +92,8 @@ unsigned vplace_suggested(const char *folder, const char *name, const char **why
 enum { VPC_OPENED, VPC_SAVED, VPC_CLOSED };
 typedef struct {
     int  (*open)(const char *vault);                      /* what came from the account, to read (lord-vault's {"op":"read","cloud":true}); -1 */
-    void (*done)(const char *vault, const char *result, int choose);     /* and what it did with it ("cloud-done"). choose: 1 the password of there is the later one, 0 ours is */
+    void (*done)(const char *vault, const char *result, const uint8_t sum[32], int choose);     /* and what it did with the file that has that sum ("cloud-done").
+                                                            * choose: 1 the password of there is the later one, 0 ours is */
     void (*event)(const char *vault, int what);
     void (*json)(const char *vault, char *out, size_t n);     /* ,"cloud":{…} for the list, or "" */
 } VPlaceCloud;

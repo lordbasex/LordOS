@@ -3,6 +3,7 @@
 #include "vcloudp.h"
 #include "vlist.h"
 #include "vplace.h"
+#include "../pkg/crypto.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -39,11 +40,12 @@ typedef struct {
     int fails, acc_bad;
     const char *state;                                    /* "ok" "look" "send" "bring" "join" "wait" "open" "need" "away" */
     char why[16];                                         /* of "wait" */
-    char force[8];
+    char force[8]; uint8_t force_sum[32];                 /* what the person said, and of which file: the one that waited when they were told */
     char beside[BESIDE][256]; int nbeside;                /* copies that a service left in the same folder: their names */
     char side[256];                                       /* the one the person said to join */
-    int asked, answered, use;                             /* lord-vault has something to join, and has said what it did; use: take it as it is */
-    char result[12], late[12];                            /* late: said without being asked, after the person gave the other password */
+    int asked, answered;                                  /* lord-vault has something to join (asked_sum), and has said what it did with that very file */
+    uint8_t asked_sum[32];
+    char result[12], late[12]; uint8_t late_sum[32];      /* late: said without being asked, after the person gave the other password */
     int theirs;
 } Vc;
 static Vc vcs[VLIST_MAX];
@@ -66,6 +68,11 @@ static int folder(const char *vault, char *out, size_t n) {
     if (snprintf(out, n, "%s%s/%s", g_home, up[3], vault) >= (int)n) return -1;
     return mkdir(out, 0700) && errno != EEXIST ? -1 : 0;
 }
+static int object_ok(const char *o) {
+    size_t n = o ? strlen(o) : 0;
+    for (size_t i = 0; i < n; i++) if ((unsigned char)o[i] < 0x20 || o[i] == 0x7f) return 0;
+    return n > 5 && n < VC_OBJECT && !strcasecmp(o + n - 5, ".kdbx") && o[n - 6] != '/' && co_rel_ok(o);
+}
 static int state_write(const char *vault, const VcRec *r) {
     char dir[PATH_MAX], t[VC_TEXT];
     int n = vc_text(r, t, sizeof t), bad = 1;
@@ -85,7 +92,7 @@ static int state_read(const char *vault, VcRec *r) {
     int f = open(p, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     ssize_t n = f >= 0 ? read(f, t, sizeof t) : -1;
     if (f >= 0) close(f);
-    return n <= 0 ? -1 : vc_parse(r, t, (size_t)n);
+    return n <= 0 || vc_parse(r, t, (size_t)n) || !object_ok(r->object) ? -1 : 0;
 }
 
 /* ---- the work, in each one's own thread; mu isn't held while something is waited for ---- */
@@ -108,14 +115,16 @@ static void state(Vc *v, const char *s, const char *why) {
     pthread_mutex_unlock(&mu);
     if (was) told();
 }
-/* lord-vault joins what came; its answer, or "locked" */
-static void ask_vault(Vc *v, char result[12]) {
+/* lord-vault joins what came, the file with that sum; its answer about that one, or "locked". use: an older version of this vault that the person wants.
+ * An answer that comes late, or about another file, is nobody's */
+static void ask_vault(Vc *v, const uint8_t sum[32], int use, char result[12]) {
     struct timespec t;
     pthread_mutex_lock(&mu);
     v->asked = 1;
     v->answered = 0;
+    memcpy(v->asked_sum, sum, 32);
     pthread_mutex_unlock(&mu);
-    int none = vplace_tell(v->vault, v->use ? "{\"op\":\"place-cloud\",\"use\":true}" : "{\"op\":\"place-cloud\"}");
+    int none = vplace_tell(v->vault, use ? "{\"op\":\"place-cloud\",\"use\":true}" : "{\"op\":\"place-cloud\"}");
     clock_gettime(CLOCK_MONOTONIC, &t);
     t.tv_sec += 180;
     pthread_mutex_lock(&mu);
@@ -150,8 +159,12 @@ static const char *join_side(Vc *v, const VcRec *r, const char *name, char why[1
     const char *sl = strrchr(r->object, '/');
     int n = snprintf(rel, sizeof rel, "%.*s%s", sl ? (int)(sl + 1 - r->object) : 0, r->object, name);
     if (n < 0 || n >= VC_OBJECT || !same_name(name, sl ? sl + 1 : r->object, strlen(sl ? sl + 1 : r->object) - 5)) return "error";
+    uint8_t sum[32];
     if (co_bring(r->account, rel, v->vault, CO_IN, OBJ_MAX, why)) return why;
-    ask_vault(v, res);
+    int f = co_open(v->vault, CO_IN, OBJ_MAX, sum);
+    if (f < 0) return "error";
+    close(f);
+    ask_vault(v, sum, 0, res);
     co_drop(v->vault, CO_IN);
     if (strcmp(res, "joined") && strcmp(res, "weaker")) { snprintf(why, 16, "%s", res); return why; }
     return "";
@@ -163,13 +176,14 @@ static double round_(Vc *v, char why[16]) {
     CoStat s, s2;
     VcHere h = { 0 };
     char force[8], side[256], res[12], late[12];
-    uint8_t sum[32];
+    uint8_t sum[32], said[32] = { 0 };
+    int use = 0;
     why[0] = 0;
     pthread_mutex_lock(&mu);
     int other = 0;
     for (int i = 0; i < VLIST_MAX; i++) other |= &vcs[i] != v && vcs[i].used && !strcmp(vcs[i].vault, v->vault);
     pthread_mutex_unlock(&mu);
-    if (other) return 1;                                  /* the one before is still finishing what it was at */
+    if (other) return 0.1;                                  /* the one before is still finishing what it was at */
     for (int turn = 0; turn < 10; turn++) {
         pthread_mutex_lock(&mu);
         r = v->r;
@@ -178,6 +192,8 @@ static double round_(Vc *v, char why[16]) {
         snprintf(force, sizeof force, "%s", v->force);
         snprintf(side, sizeof side, "%s", v->side);
         snprintf(late, sizeof late, "%s", v->late);
+        if (memcmp(v->late_sum, r.brought, 32)) late[0] = 0;      /* it was about one that isn't the one that waits */
+        if (force[0]) memcpy(said, v->force_sum, 32);
         v->force[0] = v->side[0] = v->late[0] = 0;
         pthread_mutex_unlock(&mu);
         if (stop) return 0;
@@ -189,9 +205,10 @@ static double round_(Vc *v, char why[16]) {
         h.have = fd >= 0;
         h.ours = ours;
         h.doubt = doubt;
+        if ((!strcmp(force, "send") || !strcmp(force, "use")) && (!r.have_brought || memcmp(said, r.brought, 32))) force[0] = 0;      /* they were told about another one */
         if (force[0] && strcmp(force, "now") && strcmp(force, "use") && !vc_force(&r, force, &s) && keep(v, &r)) { if (fd >= 0) close(fd); snprintf(why, 16, "error"); return 0; }
         if (!strcmp(force, "now") && r.need[0] && strcmp(r.need, "gone")) r.need[0] = 0;      /* looked at again: something here may have changed */
-        if (!strcmp(force, "use") && !strcmp(r.need, "older")) { r.need[0] = 0; pthread_mutex_lock(&mu); v->use = 1; pthread_mutex_unlock(&mu); }
+        if (!strcmp(force, "use") && !strcmp(r.need, "older")) { r.need[0] = 0; use = 1; }
         int next = vc_next(&r, &h, &s, open);
         if (next == VC_BRING) {
             if (fd >= 0) close(fd);
@@ -208,6 +225,9 @@ static double round_(Vc *v, char why[16]) {
             if (f >= 0) close(f);
             if (f < 0) { snprintf(why, 16, "error"); return 0; }
             if (!co_same(&s, &s2) && (s.hash[0] || s.when[0])) continue;      /* another one was put there meanwhile */
+            pthread_mutex_lock(&mu);
+            v->late[0] = 0;                               /* what was said was about the one before */
+            pthread_mutex_unlock(&mu);
             if (!vc_came(&r, &h, &s2, sum)) { co_drop(v->vault, CO_IN); pthread_mutex_lock(&mu); v->doubt = 0; pthread_mutex_unlock(&mu); }
             if (keep(v, &r)) { snprintf(why, 16, "error"); return 0; }
             continue;
@@ -218,14 +238,10 @@ static double round_(Vc *v, char why[16]) {
             if (f >= 0) close(f);
             if (f < 0 || memcmp(sum, r.brought, 32)) { r.have_brought = 0; memset(&r.brought_at, 0, sizeof r.brought_at); if (keep(v, &r)) { snprintf(why, 16, "error"); return 0; } continue; }      /* it isn't here any more: again */
             state(v, "join", "");
-            ask_vault(v, res);
-            pthread_mutex_lock(&mu);
-            r = v->r;                                     /* lord-vault may have been slow: what is known now */
-            v->use = 0;
-            pthread_mutex_unlock(&mu);
+            ask_vault(v, r.brought, use && !memcmp(said, r.brought, 32), res);
             if (!strcmp(res, "locked")) continue;
             if (vc_done(&r, res)) { snprintf(why, 16, "later"); return 0; }
-            if (!r.need[0]) co_drop(v->vault, CO_IN);
+            if (strcmp(r.need, "key")) co_drop(v->vault, CO_IN);      /* it is there while it comes; one that waits for the person is brought again */
             if (keep(v, &r)) { snprintf(why, 16, "error"); return 0; }
             continue;
         }
@@ -268,7 +284,7 @@ static double round_(Vc *v, char why[16]) {
         if (next == VC_AWAY) { state(v, "away", ""); return PACE(60); }
         r.checked = (long long)time(NULL);
         keep(v, &r);
-        if (doubt || !turn) look_beside(v, &r);
+        look_beside(v, &r);
         pthread_mutex_lock(&mu);
         v->doubt = 0;
         pthread_mutex_unlock(&mu);
@@ -337,13 +353,13 @@ static int on_open(const char *vault) {
     pthread_mutex_unlock(&mu);
     return is ? co_open(vault, CO_IN, OBJ_MAX, sum) : -1;
 }
-static void on_done(const char *vault, const char *result, int theirs) {
+static void on_done(const char *vault, const char *result, const uint8_t sum[32], int theirs) {
     pthread_mutex_lock(&mu);
     Vc *v = of(vault);
     if (v && strlen(result) < sizeof v->result) {
         v->theirs = theirs;
-        if (v->asked) { snprintf(v->result, sizeof v->result, "%s", result); v->answered = 1; pthread_cond_broadcast(&cv); }
-        else if (!strcmp(v->r.need, "key")) { snprintf(v->late, sizeof v->late, "%s", result); v->due = 0; pthread_cond_broadcast(&cv); }
+        if (v->asked && (!memcmp(sum, v->asked_sum, 32) || !strcmp(result, "locked") || !strcmp(result, "io"))) { snprintf(v->result, sizeof v->result, "%s", result); v->answered = 1; pthread_cond_broadcast(&cv); }
+        else if (!v->asked && !strcmp(v->r.need, "key") && !memcmp(sum, v->r.brought, 32)) { memcpy(v->late_sum, sum, 32); snprintf(v->late, sizeof v->late, "%s", result); v->due = 0; pthread_cond_broadcast(&cv); }
     }
     pthread_mutex_unlock(&mu);
 }
@@ -362,11 +378,6 @@ static void on_event(const char *vault, int what) {
 
 /* ---- for the person ---- */
 
-static int object_ok(const char *o) {
-    size_t n = o ? strlen(o) : 0;
-    for (size_t i = 0; i < n; i++) if ((unsigned char)o[i] < 0x20 || o[i] == 0x7f) return 0;
-    return n > 5 && n < VC_OBJECT && !strcasecmp(o + n - 5, ".kdbx") && o[n - 6] != '/' && co_rel_ok(o);
-}
 const char *vcloud_on(unsigned no, const char *account, const char *object) {
     char id[33], why[16];
     VcRec r = { 0 };
@@ -436,7 +447,12 @@ const char *vcloud_do(unsigned no, const char *what, const char *name) {
         int hit = 0;
         for (int i = 0; i < v->nbeside; i++) hit |= !strcmp(v->beside[i], name ? name : "");
         if (!hit) e = "bad"; else snprintf(v->side, sizeof v->side, "%s", name);
-    } else if (v) snprintf(v->force, sizeof v->force, "%s", what);
+    } else if (v) {
+        char h[65];
+        hex_encode(v->r.brought, 32, h);
+        if ((k == 1 || k == 3) && (!v->r.have_brought || !name || strcmp(h, name))) e = "bad";      /* it is another one by now */
+        else { snprintf(v->force, sizeof v->force, "%s", what); memcpy(v->force_sum, v->r.brought, 32); }
+    }
     if (!e) { v->due = 0; v->doubt = 1; pthread_cond_broadcast(&cv); }
     pthread_mutex_unlock(&mu);
     return e;
@@ -454,15 +470,16 @@ static size_t jesc(char *out, size_t n, const char *s) {
     return o;
 }
 static void on_json(const char *vault, char *out, size_t n) {
-    char ob[2 * VC_OBJECT], b[600];
+    char ob[2 * VC_OBJECT], b[600], h[65];
     size_t o = 0;
     out[0] = 0;
     pthread_mutex_lock(&mu);
     const Vc *v = vault[0] ? of(vault) : NULL;
     if (v) {
         jesc(ob, sizeof ob, v->r.object);
-        int k = snprintf(out, n, ",\"cloud\":{\"account\":\"%s\",\"object\":\"%s\",\"state\":\"%s\",\"why\":\"%s\",\"checked\":%lld,\"theirs\":%s,\"beside\":[",
-                         v->r.account, ob, v->state, v->why, v->r.checked, v->theirs ? "true" : "false");
+        hex_encode(v->r.brought, 32, h);
+        int k = snprintf(out, n, ",\"cloud\":{\"account\":\"%s\",\"object\":\"%s\",\"state\":\"%s\",\"why\":\"%s\",\"which\":\"%s\",\"checked\":%lld,\"theirs\":%s,\"beside\":[",
+                         v->r.account, ob, v->state, v->why, v->r.have_brought ? h : "", v->r.checked, v->theirs ? "true" : "false");
         o = k > 0 ? (size_t)k : n;
         for (int i = 0; i < v->nbeside && o + 8 < n; i++) {
             jesc(b, sizeof b, v->beside[i]);
@@ -555,7 +572,7 @@ int vcloud_test_rest(unsigned no) {
     vplace_identity(no, id);
     pthread_mutex_lock(&mu);
     Vc *v = of(id);
-    int r = !v || (v->due > mono() + 0.2 && v->due < mono() + 1e8 && !v->here_moved);
+    int r = !v || (strcmp(v->state, "look") && v->due > mono() + 0.2 && v->due < mono() + 1e8 && !v->here_moved);
     pthread_mutex_unlock(&mu);
     return r;
 }
