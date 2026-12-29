@@ -3,7 +3,7 @@
  * no protege nada (la clave maestra vive en la memoria de este proceso) y firma con una firma
  * falsa (nuestro cliente no verifica firmas). Necesita root (crear un dispositivo uhid).
  *
- *   sudo build/softfido [--pin 1234] [--touches 3] [--seed hex32] [--one-secret] [--always-uv] [--bio] [--cred-len N] [--retries N]
+ *   sudo build/softfido [--pin 1234] [--touches 3] [--seed hex32] [--one-secret] [--protect] [--always-uv] [--bio] [--cred-len N] [--retries N]
  *
  * Crea un dispositivo HID «LordOS Soft FIDO2» (página 0xF1D0) que aparece como /dev/hidrawN.
  * Habla CTAPHID (INIT, PING, CBOR, CANCEL, KEEPALIVE, ERROR) y CTAP2: getInfo, clientPIN
@@ -11,7 +11,8 @@
  * getAssertion con hmac-secret.
  * As a real key of CTAP 2.1 (its section 12.5), each credential has two secrets: one for answers in which the key verified
  * the person (the PIN, or --bio, a fingerprint of its own) and another for those by a touch alone. --one-secret: the same for both, as CTAP
- * 2.0 allowed. --always-uv: set to always ask for its PIN, so a request without one is refused (6.1.2 and 6.2.2, step 5). --cred-len: how
+ * 2.0 allowed. --protect: every credential as if made with credProtect level 3 (6.2.2, step 7.4).
+ * --always-uv: set to always ask for its PIN, so a request without one is refused (6.1.2 and 6.2.2, step 5). --cred-len: how
  * long its credential ids are, from 72 to 255. Three wrong PINs in a row and it answers nothing about the PIN until it is started again, as unplugged.
  * El toque se simula mandando KEEPALIVE «UPNEEDED» --touches veces cada 100 ms.
  * Comando del fabricante 0xC1 (pruebas): dato 0 = normal, 1 = nunca tocan (hasta CANCEL o 30 s),
@@ -45,7 +46,7 @@ static volatile sig_atomic_t quit;
 static uint8_t master[32], aaguid[16] = { 0x4c, 0x6f, 0x72, 0x64, 0x4f, 0x53, 0x2d, 0x53, 0x6f, 0x66, 0x74, 0x46, 0x49, 0x44, 0x4f, 0x32 };
 static uint8_t ka_priv[32], ka_x[32], ka_y[32], pin_token[32];
 static char pin[64];
-static int one_secret, always_uv, bio, no_silent, no_info, cred_len = 72, wrong_in_a_row;
+static int one_secret, protect, always_uv, bio, no_silent, no_info, cred_len = 72, wrong_in_a_row;
 static int pin_set, retries = 8, touches = 3, mode;   /* mode: 0 normal, 1 sin toque, 2 rechazar */
 static uint32_t next_cid = 1;
 static unsigned counter;
@@ -374,6 +375,7 @@ static void do_assert(uint32_t cid, const Cb *c) {
     if (found < 0) { ctap_reply(cid, 0x2e, NULL, 0); return; }
     int uv = bio && always_uv;                                 /* it asks for the finger by itself */
     if (auth >= 0) { int e = check_pin_auth(c, auth, c->it[cdh].ptr); if (e) { ctap_reply(cid, (uint8_t)e, NULL, 0); return; } uv = 1; }
+    if (protect && !uv) { ctap_reply(cid, 0x2e, NULL, 0); return; }        /* it doesn't even say that it has it */
     int st = silent ? 0 : wait_touch(cid);
     if (st) { ctap_reply(cid, (uint8_t)st, NULL, 0); return; }
     finish_assert(cid, c, rph, cr, c->it[found].ptr, c->it[found].len, uv);
@@ -483,6 +485,7 @@ int main(int argc, char **argv) {
             const char *h = argv[++i];
             for (int k = 0; k < 32 && h[2 * k] && h[2 * k + 1]; k++) { unsigned v; sscanf(h + 2 * k, "%2x", &v); master[k] = (uint8_t)v; }
         } else if (!strcmp(argv[i], "--one-secret")) one_secret = 1;
+        else if (!strcmp(argv[i], "--protect")) protect = 1;
         else if (!strcmp(argv[i], "--always-uv")) always_uv = 1;
         else if (!strcmp(argv[i], "--bio")) bio = 1;
         else if (!strcmp(argv[i], "--no-info")) no_info = 1;           /* one that fails when it is asked what it is */

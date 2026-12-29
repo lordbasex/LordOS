@@ -1,6 +1,6 @@
 /* softkey_test.c — our FIDO2 client (src/vault/ctap2.c) and the software security key of the tests, over a socket: no root, no device.
  * What a real key of CTAP 2.1 does and every way in counts on: two secrets for each credential, by whether the key verified the person; a PIN
- * that is set afterwards; one that always asks for its PIN; its PIN changed, and wrong ones counted. */
+ * that is set afterwards; whether a key is what asks for it, or only we are; one that always asks for its PIN; its PIN changed, and wrong ones counted. */
 #include "vault/ctap2.h"
 
 #include <fcntl.h>
@@ -52,6 +52,28 @@ int main(void) {
     for (int i = 0; i < 3; i++) check(fido_change_pin(k, "wrong-pin", "x-second") == (i == 2 ? FIDO_ERR_PIN_REPLUG : FIDO_ERR_PIN_INVALID), "wrong one %d", i + 1);
     check(fido_change_pin(k, "second-pin", "x-second") == FIDO_ERR_PIN_REPLUG && !fido_get_info(k, &fi) && fi.pin_retries == 5 && fi.replug, "the right one isn't taken either: %d left", fi.pin_retries);
     check(!ask(k, NULL, cred, n, b, &uv) && !memcmp(b, a, 32), "a touch alone goes on");
+    close(k);
+
+    /* does the key itself ask for the PIN? One with two secrets does; one with a single secret answers the same without it; and what can't be known isn't yes */
+    #define KEPT(ms) fido_pin_kept(k, RP, cred, n, SALT, c, ms, NULL, NULL)
+    k = plug("first-pin", "");
+    check(!make(k, "first-pin", cred, &n) && !ask(k, "first-pin", cred, n, c, &uv) && KEPT(5000) == FIDO_PIN_KEPT, "two secrets");
+    check(!fido_get_info(k, &fi) && fi.pin_retries == 8, "asking without it isn't a wrong one");
+    close(k);
+    k = plug("first-pin", "--one-secret");
+    check(!ask(k, "first-pin", cred, n, c, &uv) && KEPT(5000) == FIDO_PIN_NOT_KEPT, "a single one");
+    close(k);
+    k = plug("first-pin", "--always-uv --one-secret"); check(KEPT(5000) == FIDO_PIN_KEPT, "it refuses a touch alone"); close(k);
+    k = plug(NULL, "--always-uv --bio"); check(KEPT(5000) == FIDO_PIN_KEPT, "a finger is no touch"); close(k);
+    k = plug("first-pin", "--touches 1000000"); check(KEPT(400) == FIDO_ERR_TIMEOUT, "nobody touches it: not known"); close(k);
+    k = plug("first-pin", ""); close(k); check(KEPT(400) < 0, "taken out: not known");
+    /* credProtect level 3, which isn't asked for: the right key would say that the credential isn't its own */
+    k = plug("first-pin", "--one-secret --protect");
+    check(!ask(k, "first-pin", cred, n, b, &uv) && !memcmp(b, c, 32) && KEPT(5000) == FIDO_PIN_KEPT && !fido_has_credential(k, RP, cred, n), "why level 3 isn't used");
+    close(k);
+    n = 0;
+    k = plug("first-pin", "");
+    check(!make(k, "first-pin", cred, &n) && !ask(k, NULL, cred, n, a, &uv) && !ask(k, "first-pin", cred, n, c, &uv), "made with its PIN");
     close(k);
 
     /* whose credential it is, with nobody touching it and nothing asked: also for one that always asks for its PIN */

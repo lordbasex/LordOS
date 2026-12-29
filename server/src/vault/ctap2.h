@@ -86,6 +86,15 @@ int  fido_change_pin(int fd, const char *old, const char *pin);
 /* fido_hmac_secret, and in *uv whether the key verified the person for this answer: which of its two secrets it is */
 int  fido_hmac_secret_uv(int fd, const char *rp, const char *pin, const uint8_t *cred, size_t cred_len,
                          const uint8_t salt[32], uint8_t out[32], int timeout_ms, FidoStatusCb cb, void *ud, int *uv);
+/* Whether the PIN is asked for by the key itself, for that credential, and not only by us: the key is asked again without it, and with[32] is what it answered
+ * with it. FIDO_PIN_KEPT: it refuses, or answers something else, as every key of CTAP 2.1 has to. FIDO_PIN_NOT_KEPT: it answers the same (one of CTAP 2.0
+ * may), so whoever has the key can do without its PIN, and the person is told. A FIDO_ERR_*: not known, which isn't the same as kept. For a new way, right
+ * after its answer. It may ask for one more touch.
+ * credProtect level 3 would make such a key ask for it, and isn't used: with it a key says that the credential isn't its own to who asks without the PIN
+ * (CTAP 2.1, 6.2.2, step 7.4), and so does fido_has_credential, which is how no PIN is given to a key that isn't the right one */
+enum { FIDO_PIN_NOT_KEPT = 0, FIDO_PIN_KEPT = 1 };
+int  fido_pin_kept(int fd, const char *rp, const uint8_t *cred, size_t cred_len, const uint8_t salt[32], const uint8_t with[32],
+                   int timeout_ms, FidoStatusCb cb, void *ud);
 /* Whether that credential is this key's, with no touch and no PIN ("up": false): 1, 0, or a FIDO_ERR_* when it doesn't say */
 int  fido_has_credential(int fd, const char *rp, const uint8_t *cred, size_t cred_len);
 /* Raw transport: CTAPHID_INIT and a command (cmd with the 0x80 bit) with its response. For
