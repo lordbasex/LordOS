@@ -128,7 +128,15 @@ static WpDisk v_wp;                         /* the disk's warnings as install-ru
 
 static const char *dmi_root;              /* NULL: this computer (the tests point t1mac() at a made-up one) */
 
-static int is_live(void) { return access(SQUASHFS, R_OK) == 0; }
+#ifdef FP_TEST
+static int test_live;                     /* the tests' live system, and the one disk it lists (install_plan_test.c) */
+#endif
+static int is_live(void) {
+#ifdef FP_TEST
+    if (test_live) return 1;
+#endif
+    return access(SQUASHFS, R_OK) == 0;
+}
 static int is_first_account(void) { return access(FIRST_ACCOUNT, F_OK) == 0; }
 
 /* ---- utilities ---- */
@@ -253,8 +261,15 @@ static int disk_name_ok(const char *d) {
 
 typedef struct { char name[32], model[96], vendor[64], transport[16]; unsigned long long size; int removable; } Disk;
 
+#ifdef FP_TEST
+static Disk test_disk;
+#endif
+
 /* Installable disks, with the live medium left out. */
 static int list_disks(Disk *out, int max) {
+#ifdef FP_TEST
+    if (test_live) { out[0] = test_disk; return 1; }
+#endif
     char live[32];
     live_disk(live, sizeof live);
     DIR *d = opendir("/sys/block");

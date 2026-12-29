@@ -1,7 +1,22 @@
 /* install_plan_test.c — install-run's plan parser: what must never become an erase by accident. It
  * includes install.c for the static parse_plan; the helper is stubbed, nothing here runs a program. */
+/* what validate() and install-disks see of the disk, made up (t1_disk); everything else is the real code */
+#define fp_probe  test_fp_probe
+#define mpp_probe test_mpp_probe
+#define mpp_check test_mpp_check
 #include "install/install.c"
+#undef fp_probe
+#undef mpp_probe
+#undef mpp_check
 #include "fake_dmi.h"
+
+static MppProbe t1_disk;
+void test_fp_probe(const char *disk, FpProbe *p) { (void)disk; *p = t1_disk.fp; }
+void test_mpp_probe(const char *disk, MppProbe *p) { (void)disk; *p = t1_disk; p->facts.table = &p->fp.table; }
+const char *test_mpp_check(const char *disk, const char *tag, MpPlan *pl, MppProbe *p) {
+    test_mpp_probe(disk, p);
+    return strcmp(tag, p->tag) ? "install.manual.diskChanged" : mp_decide(&p->facts, pl);
+}
 
 #include <stdarg.h>
 /* every line an action says, for the dry run's golden lists */
@@ -241,6 +256,69 @@ int main(void) {
           p.erase_apple_efi = -1;
           T(c[i].refused || apple_efi_check(&p, 1, &m, &t) == NULL);
       }
+    }
+
+    /* ---- the same through validate() and install-disks, as the wizard and lord-autoinstall reach them ---- */
+    if (access("/usr/share/i18n/SUPPORTED", R_OK) || access("/usr/share/zoneinfo/UTC", R_OK) || access("/usr/share/X11/xkb/symbols/us", R_OK))
+        printf("install-plan-test: the T1 plans through validate() skipped: needs locales, tzdata and xkb-data\n");
+    else {
+      const uint64_t M = 2048, G = 2097152;
+      FspTable *t = &t1_disk.fp.table;
+      t->lsec = 512; t->max_entries = 128; t->total = 256 * G; t->first = 34; t->last = t->total - 34; t->n = 2;
+      t->p[0] = (FspPart){ 1, M, 301 * M - 1, 1, 0 };
+      t->p[1] = (FspPart){ 2, 301 * M, 301 * M + 200 * G - 1, 0, 0 };
+      t1_disk.fp.esps = 1;
+      t1_disk.fp.facts.mbr = FSP_MBR_PROTECTIVE;
+      t1_disk.fp.choice.region.start = 301 * M + 200 * G; t1_disk.fp.choice.region.end = 301 * M + 240 * G - 1;
+      MpFacts *f = &t1_disk.facts;
+      f->uefi = 1; f->boot_tool = 1; f->mbr = FSP_MBR_PROTECTIVE; f->table_ok = 1; f->fs_avail = 1; f->esp_fat = f->esp_read = 1; f->esp_free = 64ull << 20;
+      strcpy(f->fstype[2], "apfs");
+      strcpy(t1_disk.tag, "scene");
+      strcpy(test_disk.name, "t1disk0"); strcpy(test_disk.transport, "nvme"); test_disk.size = 256ull << 30;
+      test_live = 1;
+      fp_test_uefi = 1;
+      char region[128], newroot[160];
+      snprintf(region, sizeof region, "\"mode\":\"free\",\"freeStart\":%llu,\"freeEnd\":%llu", (unsigned long long)(301 * M + 200 * G), (unsigned long long)(301 * M + 240 * G - 1));
+      snprintf(newroot, sizeof newroot, "\"mode\":\"manual\",\"tableTag\":\"scene\",\"create\":\"root:%llu:%llu\"", (unsigned long long)(301 * M + 200 * G), (unsigned long long)(301 * M + 240 * G - 1));
+      char fmt[256], keep[256], del[320];
+      snprintf(keep, sizeof keep, "%s,\"espPart\":1", newroot);
+      snprintf(fmt, sizeof fmt, "%s,\"espPart\":1,\"espFormat\":true,\"typed\":{\"t1disk0p1\":\"t1disk0p1\"}", newroot);
+      /* the EFI partition deleted, a new one in its place */
+      snprintf(del, sizeof del, "\"mode\":\"manual\",\"tableTag\":\"scene\",\"delete\":\"1\",\"create\":\"esp:%llu:%llu,root:%llu:%llu\",\"typed\":{\"t1disk0p1\":\"t1disk0p1\"}",
+               (unsigned long long)M, (unsigned long long)(301 * M - 1), (unsigned long long)(301 * M + 200 * G), (unsigned long long)(301 * M + 240 * G - 1));
+      const struct { const char *plan; int asks; } c[] = { { "\"mode\":\"erase\"", 1 }, { "\"swap\":0", 1 }, { region, 0 }, { keep, 0 }, { fmt, 1 }, { del, 1 } };
+      static const char *const field[] = { "", ",\"eraseAppleEfi\":false", ",\"eraseAppleEfi\":true" };
+      static const struct { const char *vendor, *product; int t1; } pc[] = {
+          { "Apple Inc.\n", "MacBookPro13,2\n", 1 }, { "Apple Inc.\n", "MacBookPro14,3\n", 1 },
+          { "Apple Inc.\n", "MacBookPro14,1\n", 0 }, { "Apple Inc.\n", "MacBookPro15,1\n", 0 }, { "QEMU\n", "Standard PC\n", 0 },
+      };
+      static char disks[sizeof pc / sizeof *pc][sizeof said];
+      for (size_t i = 0; i < sizeof pc / sizeof *pc; i++) {
+          dmi_root = fake_dmi(pc[i].vendor, pc[i].product);
+          for (size_t k = 0; k < sizeof c / sizeof *c; k++)
+              for (int a = 0; a < 3; a++) {
+                  char js[1024];
+                  snprintf(js, sizeof js, "{%s,\"boot\":\"uefi\",\"dryRun\":true,\"disk\":\"t1disk0\",\"user\":\"ana\",\"fullname\":\"Ana\",\"hostname\":\"ana-pc\",\"lang\":\"en\","
+                           "\"locale\":\"en_US.UTF-8\",\"timezone\":\"UTC\",\"kblayout\":\"us\",\"kbvariant\":\"\"%s}", c[k].plan, field[a]);
+                  T(parse_plan(js, &p) == 0);
+                  const char *w = validate(&p), *want = pc[i].t1 ? (c[k].asks && a != 2 ? "install.appleEfiNotAcknowledged" : NULL) : a == 2 ? "install.badPlan" : NULL;
+                  T(want ? w && !strcmp(w, want) : !w);
+                  if (want ? !w || strcmp(w, want) : !!w) printf("  computer %zu, plan %zu, field %d: %s\n", i, k, a, w ? w : "accepted");
+              }
+          said[0] = 0;
+          static AdminReq rq;
+          install_act_disks(&rq, "", 0);
+          strcpy(disks[i], said);
+          T(strstr(said, "\"name\":\"t1disk0\"") != NULL);
+          T((strstr(said, ",\"appleEfi\":true,\"parts\":[") != NULL) == pc[i].t1 && (pc[i].t1 || !strstr(said, "appleEfi")));
+      }
+      /* on any other computer the disk is told exactly as on every other, and here with that one field more */
+      T(!strcmp(disks[2], disks[3]) && !strcmp(disks[2], disks[4]));
+      T(strlen(disks[0]) == strlen(disks[2]) + strlen(",\"appleEfi\":true"));
+      fake_dmi(NULL, NULL);
+      dmi_root = NULL;
+      test_live = 0;
+      fp_test_uefi = 0;
     }
 
 #if !HAVE_WINPROBE
