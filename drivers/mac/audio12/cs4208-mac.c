@@ -6,6 +6,7 @@
  * Copyright (c) 2009 Takashi Iwai <tiwai@suse.de>		(Debian's cs420x.c, where the CS4208 half comes from)
  * Copyright (c) 2026 Shih-Yuan Lee <fourdollars@debian.org>	(the MacBook8,1's speakers: upstream/, Signed-off-by there)
  * Copyright (c) 2026 LordOS contributors			(the other two models and everything marked "LordOS")
+ * Taken from there and changed by the LordOS contributors, 2026-12-28 and 2026-12-29.
  *
  * The speakers hang from digital converter 0x0a through pin 0x1d, four channels at 44.1 kHz and 16 bit, and are silent
  * until the converter's channel count register says 3 (four channels). GPIO0 turns the amplifiers on. That, the pin

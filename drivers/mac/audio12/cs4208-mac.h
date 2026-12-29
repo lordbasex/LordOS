@@ -3,6 +3,7 @@
  * cs4208-mac.h: the parts of cs4208-mac.c that need no hardware: which Mac, which coefficients, and the samples'
  * arithmetic. server/tests/mac_audio12_test.c compiles this same file in user space and checks it.
  *
+ * The MacBook8,1's values are Shih-Yuan Lee's (upstream/). Written by the LordOS contributors, 2026-12-28 and 2026-12-29.
  * Where each fact comes from is in SOURCES, one by one for the MacBook9,1 and 10,1. LordOS has not tested any of it on a
  * real Mac yet.
  */

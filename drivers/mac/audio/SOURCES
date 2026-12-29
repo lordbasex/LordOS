@@ -2,8 +2,9 @@
 # of each one before it builds the package (drivers/mac/mkdeb-common.sh, mac_sources).
 #
 # snd_hda_macbookpro, GPL-2.0 (its LICENSE is COPYING here), https://github.com/davidjo/snd_hda_macbookpro
-# commit 1931615d723899f64b352e9e7ed2368c21c49728 (2026-11-14), folder patch_cirrus/, unmodified;
-# patches/0001-lordos-mac-module.patch is applied when the package is built. cs8409-mac.h also has its Apple fields.
+# commit 1931615d723899f64b352e9e7ed2368c21c49728 (2026-11-14), folder patch_cirrus/. In LordOS's repository upstream/ has
+# them unmodified, and these are their SHA-256. In the package they are beside this file with patches/ applied, which is
+# there too: cirrus_apple.h is changed, and says so; the others are as they were. cs8409-mac.h also has its Apple fields.
 50b36d087896a72a2fe90e8f5b0422fd2971cd2ca334343ee2fa6cd46695998f  upstream/cirrus_apple.h
 c5efdcec9cdf9cfc5b4975b4d238cdad98e2c4302e0c4067c70b73234b185fb9  upstream/patch_cirrus_boot84.h
 f405aa473b5aa0bfccb139a05e632dabe73af6aeb5757ab33d990c7571a3c281  upstream/patch_cirrus_hda_generic_copy.h

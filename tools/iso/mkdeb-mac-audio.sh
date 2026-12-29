@@ -17,7 +17,7 @@ D=$T/usr/src/$P-$V
 mkdir -p "$T/DEBIAN" "$D" "$T/usr/lib/udev/rules.d" "$T/usr/share/doc/$P"
 cp "$SRC"/cs8409-mac.[ch] "$SRC"/abi-*.c "$SRC/Kbuild" "$SRC/build.sh" "$SRC/verified-kernels" "$SRC/SOURCES" "$SRC/COPYING" "$SRC"/upstream/*.h "$D/"
 cp -r "$SRC/kernel-6.12" "$SRC/kernel-7.3" "$D/"
-patch -s -d "$D" -p1 < "$SRC/patches/0001-lordos-mac-module.patch"
+mac_patches "$SRC" "$D"
 sed "s/@VERSION@/$V/" "$SRC/dkms.conf" > "$D/dkms.conf"
 cp "$SRC/$P.rules" "$T/usr/lib/udev/rules.d/79-$P.rules"
 cp "$SRC/copyright" "$T/usr/share/doc/$P/copyright"

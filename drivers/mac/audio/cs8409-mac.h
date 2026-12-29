@@ -3,7 +3,7 @@
  * cs8409-mac.h: the registers and the codec structure of LordOS's Mac-only CS8409 driver.
  * From Debian's linux 6.12.122-1 sound/pci/hda/patch_cs8409.h (below) with the Apple fields that
  * snd_hda_macbookpro adds (GPL-2.0, https://github.com/davidjo/snd_hda_macbookpro, see SOURCES).
- * Changed for LordOS: only this module uses it, so the declarations of Debian's own CS8409 driver are gone,
+ * Changed by the LordOS contributors, 2026-12-28: only this module uses it, so the declarations of Debian's own CS8409 driver are gone,
  * and the kernel's private sound headers come from kernel-6.12/ or kernel-7.3/ (see Kbuild).
  *
  * HD audio interface patch for Cirrus Logic CS8409 HDA bridge chip
