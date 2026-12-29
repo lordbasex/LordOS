@@ -77,6 +77,7 @@ static int remote_folder(const char *real) {
 int fswatch_add(const char *path, char *err, size_t errlen) {
     if (!path || !path[0] || strlen(path) >= PATH_MAX) { lerr_set(err, errlen, "sys.badArgument", NULL); return -1; }
     if (fswatch_count() >= FSWATCH_MAX) { lerr_set(err, errlen, "fs.tooManyWatches", "max", "16", NULL); return -1; }
+    if (fsfar_mount(path, NULL, 0)) { lerr_set(err, errlen, "fs.watchRemote", NULL); return -1; }       /* before anything of it is asked */
     char real[PATH_MAX];
     int down = 0, r = fsops_resolve_readable(path, real, &down);
     if (r == -2) { lerr_set(err, errlen, "fs.systemFolder", NULL); return -1; }

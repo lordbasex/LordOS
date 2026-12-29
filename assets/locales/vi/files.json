@@ -1,4 +1,9 @@
 {
+  "reach.trying": "Đang thử kết nối tới {name}…",
+  "reach.gone": "Không thể kết nối tới “{name}”",
+  "reach.hint": "Máy tính chia sẻ thư mục này có thể đang ngủ, đã tắt hoặc ở mạng khác. Tệp tiếp tục thử và sẽ hiện thư mục ngay khi máy đó trả lời.",
+  "reach.hintStopped": "Máy tính chia sẻ thư mục này không trả lời.",
+  "reach.again": "Thử lại",
   "actions": "Tác vụ",
   "cancel": "Hủy",
   "close": "Đóng",

@@ -1,4 +1,9 @@
 {
+  "reach.trying": "{name} ilə əlaqə qurulmağa çalışılır…",
+  "reach.gone": "“{name}” əlçatan deyil",
+  "reach.hint": "Qovluğu paylaşan kompüter yuxu rejimində, sönülü və ya başqa şəbəkədə ola bilər. Fayllar cəhd etməyə davam edir və cavab gələn kimi qovluğu göstərir.",
+  "reach.hintStopped": "Qovluğu paylaşan kompüter cavab vermədi.",
+  "reach.again": "Yenidən cəhd et",
   "actions": "Əməliyyatlar",
   "cancel": "Ləğv et",
   "close": "Bağla",

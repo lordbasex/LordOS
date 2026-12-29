@@ -1,4 +1,9 @@
 {
+  "reach.trying": "S'està intentant arribar a {name}…",
+  "reach.gone": "No es pot arribar a «{name}»",
+  "reach.hint": "Pot ser que l'ordinador que la comparteix estigui en repòs, apagat o en una altra xarxa. Fitxers ho continua intentant i mostra la carpeta tan bon punt respon.",
+  "reach.hintStopped": "L'ordinador que la comparteix no ha respost.",
+  "reach.again": "Torna-ho a provar",
   "actions": "Accions",
   "cancel": "Cancel·la",
   "close": "Tanca",

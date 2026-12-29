@@ -318,12 +318,12 @@ int media_open_input(const char *path, char *real, size_t n) {
     if (!path || !*path || strlen(path) >= PATH_MAX) return -1;
     if (path[0] == '/') snprintf(full, sizeof full, "%s", path);
     else snprintf(full, sizeof full, "%s/%s", media_home(), path);
-    if (!realpath(full, r)) return -1;
+    if (!fsfar_realpath(full, r)) return -1;
     /* the system's moving wallpapers are readable by anyone, the login screen too (docs/WALLPAPERS.md) */
     if (strncmp(r, "/var/lib/lordos/wallpapers/", 27) && strncmp(r, "/usr/share/backgrounds/lordos/motion/", 37) && !fsops_allowed(r)) return -1;
-    int fd = open(r, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    int fd = fsfar_open(r, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
     struct stat st;
-    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode)) { if (fd >= 0) close(fd); return -1; }
+    if (fd < 0 || fsfar_fstat(fd, &st) || !S_ISREG(st.st_mode)) { if (fd >= 0) fsfar_close(fd); return -1; }
     fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) & ~O_NONBLOCK);
     if (real) snprintf(real, n, "%s", r);
     return fd;
@@ -332,7 +332,7 @@ int media_open_input(const char *path, char *real, size_t n) {
 int media_open_output(const char *path, char *tmp, size_t tn, char *dst, size_t dn) {
     if (!path || js_sys_resolve_target(path, dst, dn)) return -1;
     struct stat st;
-    if (!lstat(dst, &st)) { errno = EEXIST; return -2; }          /* a file is never overwritten */
+    if (!fsfar_lstat(dst, &st)) { errno = EEXIST; return -2; }          /* a file is never overwritten */
     char dir[PATH_MAX];
     snprintf(dir, sizeof dir, "%s", dst);
     char *slash = strrchr(dir, '/');
@@ -341,15 +341,30 @@ int media_open_output(const char *path, char *tmp, size_t tn, char *dst, size_t 
     static unsigned seq;
     for (int i = 0; i < 20; i++) {
         snprintf(tmp, tn, "%s/.lordos-media-%d-%u.part", dir, (int)getpid(), ++seq);
-        int fd = open(tmp, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0644);
+        int fd = fsfar_open(tmp, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0644);
         if (fd >= 0) return fd;
         if (errno != EEXIST) return -1;
     }
     return -1;
 }
 
+typedef struct { int ok, r; char tmp[PATH_MAX + 64], dst[PATH_MAX]; } Finish;
+static int finish(const char *tmp, const char *dst, int ok);
+static void finish_far(void *arg) { Finish *f = arg; f->r = finish(f->tmp, f->dst, f->ok); }
 int media_finish_output(const char *tmp, const char *dst, int ok) {
     if (!tmp || !tmp[0]) return -1;
+    if (!fsfar_mount(tmp, NULL, 0)) return finish(tmp, dst, ok);
+    Finish *f = calloc(1, sizeof *f);
+    if (!f) return -1;
+    f->ok = ok;
+    snprintf(f->tmp, sizeof f->tmp, "%s", tmp);
+    snprintf(f->dst, sizeof f->dst, "%s", dst ? dst : "");
+    if (fsfar_call(tmp, finish_far, f, free)) return -1;
+    int r = f->r;
+    free(f);
+    return r;
+}
+static int finish(const char *tmp, const char *dst, int ok) {
     if (!ok) { unlink(tmp); return -1; }
     if (syscall(SYS_renameat2, AT_FDCWD, tmp, AT_FDCWD, dst, 1 /* RENAME_NOREPLACE */)) {
         if (errno == EINVAL && link(tmp, dst) == 0) { unlink(tmp); return 0; }     /* fs without renameat2 */
@@ -838,7 +853,7 @@ typedef struct { int job, w, h; uint8_t *rgba; double at; } Pixels;
 static Pixels pix[16];
 
 static void job_free(Job *j) {
-    for (int i = 0; i < j->nfds; i++) if (j->fds[i] >= 0) close(j->fds[i]);
+    for (int i = 0; i < j->nfds; i++) fsfar_close(j->fds[i]);
     free(j->params);
     free(j->tmp);
     free(j->dst);
@@ -1002,7 +1017,7 @@ static void worker_kick(int bg) {
         return;
     }
     /* the helper already has the fds */
-    for (int i = 0; i < j->nfds; i++) if (j->fds[i] >= 0) { close(j->fds[i]); j->fds[i] = -1; }
+    for (int i = 0; i < j->nfds; i++) { fsfar_close(j->fds[i]); j->fds[i] = -1; }
     wk->cur = j;
     wk->deadline = j->purpose == JP_SVG || j->purpose == JP_DROIDICON ? now_ms() + SVG_JOB_MS : 0;
 }
@@ -1061,9 +1076,9 @@ double media_reap_timeout(void) {
 int media_job(int bg, int kind, int purpose, const int *fds, int nfds, int64_t a, int64_t b, const char *params,
               const char *tmp, const char *dst, int src) {
     bg = bg ? 1 : 0;
-    if (queued[bg] > 600) { for (int i = 0; i < nfds; i++) if (fds[i] >= 0) close(fds[i]); return -1; }
+    if (queued[bg] > 600) { for (int i = 0; i < nfds; i++) fsfar_close(fds[i]); return -1; }
     Job *j = calloc(1, sizeof *j);
-    if (!j) { for (int i = 0; i < nfds; i++) if (fds[i] >= 0) close(fds[i]); return -1; }
+    if (!j) { for (int i = 0; i < nfds; i++) fsfar_close(fds[i]); return -1; }
     j->id = next_job++;
     j->bg = bg;
     j->kind = kind;
@@ -1140,6 +1155,45 @@ static void mkdirs(const char *path) {
     mkdir(p, 0700);
 }
 
+/* fd: the file, already open and looked at (real, st), or -1 to open it here. src: what the event names it by */
+static const char *thumb_of(const char *real, const struct stat *st, int size, int fd, const char *src, char *out, size_t n);
+
+/* A file on another computer (GitHub #698) is opened and looked at by a worker (fsasync.c), and its thumbnail, or that there is none,
+ * always comes with the event */
+typedef struct { int size; char path[]; } FarThumb;
+/* where each one's thumbnail goes, known from the last time: whoever shows it asks again and again (sdk/thumbcache.js), and has it at
+ * once, while the file is looked at again every FAR_AGAIN_MS at the most */
+#define FAR_KNOWN 1024
+#define FAR_AGAIN_MS 30000
+static struct { uint64_t key; double at; char *out; } far_known[FAR_KNOWN];
+static uint64_t far_key(const char *path, int size) { return (key64(path) ^ (uint64_t)size) * 1099511628211ull | 1; }
+static void thumb_event(const char *src, const char *thumb) {
+    char a[PATH_MAX * 2 + 8], b[PATH_MAX * 2 + 8];
+    media_json_str(a, sizeof a, src);
+    media_json_str(b, sizeof b, thumb);
+    media_event(0, "thumb", "{\"src\":%s,\"thumb\":%s}", a, b);
+}
+static void far_thumb(void *ud, FsaResult *r) {
+    FarThumb *t = ud;
+    struct stat st;
+    char out[PATH_MAX];
+    const char *have = NULL;
+    int fd = r->made ? r->made->fd : -1;
+    if (fd >= 0 && r->made->real && fsops_allowed(r->made->real) && !fsfar_fstat(fd, &st)) {
+        r->made->fd = -1;
+        out[0] = 0;
+        have = thumb_of(r->made->real, &st, t->size, fd, t->path, out, sizeof out);
+        uint64_t k = far_key(t->path, t->size);
+        free(far_known[k % FAR_KNOWN].out);
+        far_known[k % FAR_KNOWN].out = out[0] ? strdup(out) : NULL;
+        far_known[k % FAR_KNOWN].key = k;
+        far_known[k % FAR_KNOWN].at = now_ms();
+    }
+    /* one that didn't answer isn't a file without a thumbnail: it's asked again */
+    if (have || (fd < 0 && !(r->json && strstr(r->json, "share.notResponding")))) thumb_event(t->path, have ? have : "");
+    free(t);
+}
+
 const char *media_thumb(const char *path, int size, char *out, size_t n) {
     char real[PATH_MAX];
     struct stat st;
@@ -1148,8 +1202,32 @@ const char *media_thumb(const char *path, int size, char *out, size_t n) {
     char full[PATH_MAX * 2];
     if (!path || !*path) return NULL;
     if (path[0] == '/') snprintf(full, sizeof full, "%s", path); else snprintf(full, sizeof full, "%s/%s", media_home(), path);
+    if (fsfar_mount(full, NULL, 0)) {
+        char err[256];
+        uint64_t k = far_key(path, size), i = k % FAR_KNOWN;
+        const char *have = NULL;
+        if (far_known[i].key == k && far_known[i].out) {
+            snprintf(out, n, "%s", far_known[i].out);
+            have = access(out, R_OK) ? NULL : out;
+            if (now_ms() - far_known[i].at < FAR_AGAIN_MS) return have;
+            far_known[i].at = now_ms();
+        }
+        if (fsfar_refused(full)) return have;
+        FarThumb *t = malloc(sizeof *t + strlen(path) + 1);
+        if (!t) return have;
+        t->size = size;
+        strcpy(t->path, path);
+        if (fsasync_submit_read(full, FSR_FILE, 0, far_thumb, t, err, sizeof err) < 0) free(t);
+        return have;
+    }
     if (!realpath(full, real) || !fsops_allowed(real) || stat(real, &st) || !S_ISREG(st.st_mode)) return NULL;
-    if (safelist_dev(st.st_dev)) return NULL;       /* a picture of what is in a safe is never written outside it */
+    return thumb_of(real, &st, size, -1, real, out, n);
+}
+
+static const char *thumb_of(const char *real, const struct stat *is, int size, int in, const char *src, char *out, size_t n) {
+    const struct stat st = *is;
+#define NO_THUMB(v) do { fsfar_close(in); return v; } while (0)
+    if (safelist_dev(st.st_dev)) NO_THUMB(NULL);       /* a picture of what is in a safe is never written outside it */
     char key[PATH_MAX + 64];
     snprintf(key, sizeof key, "%s\n%lld\n%lld\n%d", real, (long long)st.st_mtime, (long long)st.st_size, size);
     uint8_t h[32];
@@ -1159,21 +1237,21 @@ const char *media_thumb(const char *path, int size, char *out, size_t n) {
     char hex[33];
     for (int i = 0; i < 16; i++) snprintf(hex + i * 2, 3, "%02x", h[i]);
     snprintf(out, n, "%s/%s.png", dir, hex);
-    if (!access(out, R_OK)) return out;
+    if (!access(out, R_OK)) NO_THUMB(out);
     uint64_t k = key64(out);
-    for (int i = 0; i < thumb_n; i++) if (thumb_keys[i] == k) return NULL;     /* requested or failed */
-    if (thumb_n >= THUMB_TRACK) return NULL;
+    for (int i = 0; i < thumb_n; i++) if (thumb_keys[i] == k) NO_THUMB(NULL);  /* requested or failed */
+    if (thumb_n >= THUMB_TRACK) NO_THUMB(NULL);
     mkdirs(dir);
-    int in = media_open_input(real, NULL, 0);
-    if (in < 0) return NULL;
+    if (in < 0 && (in = media_open_input(real, NULL, 0)) < 0) return NULL;
     char tmp[PATH_MAX + 64];
     snprintf(tmp, sizeof tmp, "%.*s/.%s.%d.part", PATH_MAX - 64, dir, hex, (int)getpid());
     int o = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
-    if (o < 0) { close(in); return NULL; }
+    if (o < 0) NO_THUMB(NULL);
+#undef NO_THUMB
     thumb_keys[thumb_n++] = k;
     int fds[2] = { in, o };
     /* params carries the source path only for the event (it's not sent to the helper) */
-    media_job(1, MW_THUMB, JP_THUMB, fds, 2, size, 0, real, tmp, out, 0);
+    media_job(1, MW_THUMB, JP_THUMB, fds, 2, size, 0, src, tmp, out, 0);
     return NULL;
 }
 

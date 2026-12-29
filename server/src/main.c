@@ -5187,6 +5187,7 @@ int main(int argc, char **argv) {
     js_exit();
     safe_stop();                          /* the apps, the shells and JavaScript are gone: what used a safe has let go of it */
     bgsave_flush(NULL);
+    fsfar_end();                          /* a shared folder whose computer is asleep doesn't keep this process, and the screen with it */
     /* a slow log out or shutdown says where the time went (#500) */
     fprintf(stderr, "lord-server: the session closed in %.0f ms (apps %.0f, cloud folders %.0f, JavaScript %.0f)\n",
             now_ms() - end_t0, end_apps, end_cloud, now_ms() - end_js);

@@ -1,4 +1,9 @@
 {
+  "reach.trying": "Proberen {name} te bereiken…",
+  "reach.gone": "‘{name}’ is niet bereikbaar",
+  "reach.hint": "De computer die de map deelt, staat misschien in de slaapstand, is uitgeschakeld of zit op een ander netwerk. Bestanden blijft het proberen en toont de map zodra die computer antwoordt.",
+  "reach.hintStopped": "De computer die de map deelt, heeft niet geantwoord.",
+  "reach.again": "Probeer opnieuw",
   "actions": "Acties",
   "cancel": "Annuleer",
   "close": "Sluit",

@@ -3,6 +3,7 @@
 #include "media_int.h"
 #include "helper/lm_svg.h"
 #include "../iconfind.h"
+#include "../fsops.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -34,7 +35,7 @@ static double mono_ms(void) {
  * open: it may have changed since the stat. */
 static void ask(const char *key, const char *real, int side, long color) {
     struct stat st;
-    int fd = open(real, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    int fd = fsfar_open(real, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0);
     if (fd < 0 && (errno == EMFILE || errno == ENFILE || errno == ENOMEM || errno == EINTR)) { svgicon_late(key, mono_ms()); return; }
     if (fd >= 0 && (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size > LM_SVG_MAX_BYTES)) { close(fd); fd = -1; }
     if (fd < 0) { image_ext_done(key, 0, 0, NULL); return; }
@@ -48,8 +49,8 @@ void svgicon_enable(void) { enabled = 1; }
 Image *svgicon_get(const char *path, int side, long color) {
     char real[PATH_MAX];
     struct stat st;
-    if (!enabled || !path || path[0] != '/' || !realpath(path, real) || !iconfind_svg_allowed(real, getenv("HOME"))) return NULL;
-    if (stat(real, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > LM_SVG_MAX_BYTES) return NULL;
+    if (!enabled || !path || path[0] != '/' || !fsfar_realpath(path, real) || !iconfind_svg_allowed(real, getenv("HOME"))) return NULL;
+    if (fsfar_stat(real, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > LM_SVG_MAX_BYTES) return NULL;
     if (side < LM_SVG_MIN_SIDE) side = LM_SVG_MIN_SIDE;
     if (side > LM_SVG_MAX_SIDE) side = LM_SVG_MAX_SIDE;
     if (color > 0xffffff) color = -1;
@@ -102,7 +103,7 @@ void svgicon_tick(double now, int busy) {
     if (!again) return;
     snprintf(key, sizeof key, "%s", again);
     if (sscanf(key, "svg:%d:%7[^:]:%*[^:]:%*[^:]:%n", &side, hex, &at) != 2 || !at
-        || !realpath(key + at, real) || strcmp(real, key + at) || !iconfind_svg_allowed(real, getenv("HOME"))) { image_ext_done(key, 0, 0, NULL); return; }
+        || !fsfar_realpath(key + at, real) || strcmp(real, key + at) || !iconfind_svg_allowed(real, getenv("HOME"))) { image_ext_done(key, 0, 0, NULL); return; }
     ask(key, real, side, hex[0] == '-' ? -1 : strtol(hex, NULL, 16));
 }
 

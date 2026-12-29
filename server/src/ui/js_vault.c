@@ -51,11 +51,11 @@ static int open_read(const char *path) {
     if (path[0] == '/') snprintf(full, sizeof full, "%s", path);
     else if (home) snprintf(full, sizeof full, "%s/%s", home, path);
     else return -1;
-    if (!realpath(full, real) || !fsops_allowed(real)) return -1;
-    int fd = open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
+    if (!fsfar_realpath(full, real) || !fsops_allowed(real)) return -1;
+    int fd = fsfar_open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
     struct stat st;
     if (fd < 0) return -1;
-    if (fstat(fd, &st) || !S_ISREG(st.st_mode)) { close(fd); return -1; }
+    if (fsfar_fstat(fd, &st) || !S_ISREG(st.st_mode)) { fsfar_close(fd); return -1; }
     fcntl(fd, F_SETFL, 0);
     return fd;
 }
@@ -63,7 +63,7 @@ static int open_read(const char *path) {
 static int open_write(const char *path) {
     char target[PATH_MAX + 300];
     if (!path || js_sys_resolve_target(path, target, sizeof target)) return -1;
-    return open(target, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    return fsfar_open(target, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
 }
 
 static JSValue f_available(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {

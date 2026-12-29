@@ -36,7 +36,7 @@ const noop = () => {};
 // remote(dir): the last listing of a slow folder (Files' rdirs), or null for a local one. side: the active pane's side
 // (splitmodel.js), in the scroll key so a swap takes the kept offset again. scrollAt / onScrollAt: the offset its list
 // opens at and the callback for a scroll (scrollmemo.js, slot OTHER, #407).
-export function OtherPane({ pane, sel, dnd, hidden, safeTop = false, launcherApps, foldersFirst, showExtensions, columns, contentW, cut, remote, emptyText, onActivate, statOf, side, scrollAt, onScrollAt }) {
+export function OtherPane({ pane, sel, dnd, hidden, safeTop = false, launcherApps, foldersFirst, showExtensions, columns, contentW, cut, remote, placeName, emptyText, onActivate, statOf, side, scrollAt, onScrollAt }) {
   const version = useStore(fsVersion);
   const tags = useStore(tagStore);
   const arcVer = useStore(archiveVersion);
@@ -45,11 +45,11 @@ export function OtherPane({ pane, sel, dnd, hidden, safeTop = false, launcherApp
   const sortOpts = { statOf, foldersFirst };
   const r = loc.type === 'dir' ? remote(loc.path) : null;
   const entries = useMemo(() => {
-    if (r) return (r.entries || []).filter((e) => hidden || !e.name.startsWith('.')).map((e) => ({ ...e, path: `${loc.path === '/' ? '' : loc.path}/${e.name}` }));
+    if (r) return (r.away ? [] : r.entries || []).filter((e) => hidden || !e.name.startsWith('.')).map((e) => ({ ...e, path: `${loc.path === '/' ? '' : loc.path}/${e.name}` }));
     // the Network page and a search are the active pane's own: shown empty here, with their name above
     if (loc.type === 'network' || loc.type === 'search') return [];
     try { return loadEntries(loc, { hidden, launcherApps, safeTop }); } catch (e) { return []; }
-  }, [loc.type, loc.path, loc.color, loc.inner, hidden, safeTop, version, tags, arcVer, r && r.entries, launcherApps]);
+  }, [loc.type, loc.path, loc.color, loc.inner, hidden, safeTop, version, tags, arcVer, r && r.entries, r && r.away, launcherApps]);
   const groups = useMemo(() => groupEntries(sortEntries(entries, sort, sortOpts), pane.group || 'none', tr), [entries, sort.by, sort.desc, foldersFirst, pane.group]);
   const selected = useMemo(() => new Set(sel || []), [sel]);
   const ctx = {
@@ -57,7 +57,7 @@ export function OtherPane({ pane, sel, dnd, hidden, safeTop = false, launcherApp
     // where this pane's list was left (scrollmemo.js, slot OTHER, #407): it comes back after a swap of the panes
     scrollAt: scrollAt || 0, onScrollAt,
     selected, cut: cut || NO_SET, renaming: null, dnd, hidden, expanded: NO_SET, showFolder: loc.type === 'recent' || loc.type === 'tag',
-    emptyText: r && !r.entries ? tr('files.loading') : emptyText,
+    emptyText: r && r.away ? tr('files.reach.gone', { name: placeName }) : r && !r.entries ? tr('files.loading') : emptyText,
     // a right press waits for its context menu event (fired on release over the same node: runtime/events.js)
     onItemDown: (e, ev) => { if (!ev.button) onActivate({ select: e.path, ev }); },
     onOpen: (e) => onActivate({ select: e.path, open: true }),

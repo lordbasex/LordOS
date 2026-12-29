@@ -1,4 +1,9 @@
 {
+  "reach.trying": "Trying to reach {name}…",
+  "reach.gone": "“{name}” can't be reached",
+  "reach.hint": "The computer that shares it may be asleep, turned off or on another network. Files keeps trying, and shows the folder as soon as it answers.",
+  "reach.hintStopped": "The computer that shares it hasn't answered.",
+  "reach.again": "Try Again",
   "actions": "Actions",
   "cancel": "Cancel",
   "close": "Close",

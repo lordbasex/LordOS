@@ -76,11 +76,11 @@ static JSValue f_submit(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
         else if (p && home) snprintf(full, sizeof full, "%s/%s", home, p);
         else full[0] = 0;
         if (p) JS_FreeCString(c, p);
-        if (full[0] && realpath(full, real) && fsops_allowed(real)) {
-            fd = open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
+        if (full[0] && fsfar_realpath(full, real) && fsops_allowed(real)) {
+            fd = fsfar_open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
             struct stat st;
             char magic[5] = "";
-            if (fd >= 0 && (fstat(fd, &st) || !S_ISREG(st.st_mode) || pread(fd, magic, 5, 0) != 5 || memcmp(magic, "%PDF-", 5))) { close(fd); fd = -1; }
+            if (fd >= 0 && (fsfar_fstat(fd, &st) || !S_ISREG(st.st_mode) || pread(fd, magic, 5, 0) != 5 || memcmp(magic, "%PDF-", 5))) { close(fd); fd = -1; }
             else if (fd >= 0) { len = (size_t)st.st_size; fcntl(fd, F_SETFL, 0); }
         }
     }

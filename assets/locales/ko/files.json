@@ -1,4 +1,9 @@
 {
+  "reach.trying": "{name}에 연결하는 중…",
+  "reach.gone": "‘{name}’에 연결할 수 없음",
+  "reach.hint": "폴더를 공유하는 컴퓨터가 잠자기 상태이거나 꺼져 있거나 다른 네트워크에 있을 수 있습니다. 파일 앱이 계속 시도하며 응답하는 즉시 폴더를 표시합니다.",
+  "reach.hintStopped": "폴더를 공유하는 컴퓨터가 응답하지 않았습니다.",
+  "reach.again": "다시 시도",
   "actions": "동작",
   "cancel": "취소",
   "close": "닫기",

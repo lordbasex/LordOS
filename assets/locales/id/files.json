@@ -1,4 +1,9 @@
 {
+  "reach.trying": "Mencoba menjangkau {name}…",
+  "reach.gone": "“{name}” tidak dapat dijangkau",
+  "reach.hint": "Komputer yang membagikannya mungkin sedang tidur, mati, atau di jaringan lain. Berkas terus mencoba dan menampilkan folder segera setelah komputer itu menjawab.",
+  "reach.hintStopped": "Komputer yang membagikannya tidak menjawab.",
+  "reach.again": "Coba Lagi",
   "actions": "Tindakan",
   "cancel": "Batal",
   "close": "Tutup",

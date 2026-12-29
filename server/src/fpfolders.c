@@ -3,6 +3,7 @@
 #define _GNU_SOURCE
 #endif
 #include "fpfolders.h"
+#include "fsops.h"
 #include "fpak.h"
 #include "fsops.h"
 #include "sec/json.h"
@@ -51,9 +52,9 @@ int fpf_folder_ok(const char *path) {
     if (!shape_ok(path)) return FPF_E_PATH;
     char real[PATH_MAX];
     struct stat st;
-    if (!realpath(path, real)) return errno == ENOENT || errno == ENOTDIR ? FPF_E_NOTDIR : FPF_E_PATH;
+    if (!fsfar_realpath(path, real)) return errno == ENOENT || errno == ENOTDIR ? FPF_E_NOTDIR : FPF_E_PATH;
     if (strcmp(real, path)) return FPF_E_PATH;                      /* a link on its way */
-    if (lstat(path, &st) || !S_ISDIR(st.st_mode)) return FPF_E_NOTDIR;
+    if (fsfar_lstat(path, &st) || !S_ISDIR(st.st_mode)) return FPF_E_NOTDIR;
     if (!fsops_allowed(path)) return FPF_E_OUTSIDE;
     const char *home = fsops_home();
     if ((home && !strcmp(path, home)) || is_mounts_root(path)) return FPF_E_ROOT;

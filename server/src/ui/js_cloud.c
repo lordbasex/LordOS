@@ -500,9 +500,9 @@ static int kit_open(const char *path, const char **why) {
     snprintf(cloud_root, sizeof cloud_root, "%s/Cloud", fsops_home());
     size_t cl = strlen(cloud_root);
     if ((!strncmp(dir, cloud_root, cl) && (!dir[cl] || dir[cl] == '/')) || fsops_remote_path(dir) || fsops_cloud_path(dir)) { *why = "cloud.kitInCloud"; return -1; }
-    int fd = open(target, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+    int fd = fsfar_open(target, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
     struct stat st;
-    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode)) { if (fd >= 0) close(fd); *why = "cloud.kitFailed"; return -1; }
+    if (fd < 0 || fsfar_fstat(fd, &st) || !S_ISREG(st.st_mode)) { if (fd >= 0) fsfar_close(fd); *why = "cloud.kitFailed"; return -1; }
     return fd;
 }
 
@@ -561,12 +561,12 @@ static JSValue f_kit_read(JSContext *c, JSValueConst t, int argc, JSValueConst *
     int down = 0, r = fsops_resolve_readable(path, real, &down);
     fr(c, path);
     if (r) return err(c, "cloud.kitBad");
-    int fd = open(real, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    int fd = fsfar_open(real, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
     struct stat st;
-    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode)) { if (fd >= 0) close(fd); return err(c, "cloud.kitBad"); }
-    if (st.st_size > CLOUD_KIT_MAX) { close(fd); return err(c, "cloud.kitTooBig"); }
+    if (fd < 0 || fsfar_fstat(fd, &st) || !S_ISREG(st.st_mode)) { if (fd >= 0) fsfar_close(fd); return err(c, "cloud.kitBad"); }
+    if (st.st_size > CLOUD_KIT_MAX) { fsfar_close(fd); return err(c, "cloud.kitTooBig"); }
     char *buf = malloc(CLOUD_KIT_MAX + 1);
-    if (!buf) { close(fd); return err(c, "cloud.failed"); }
+    if (!buf) { fsfar_close(fd); return err(c, "cloud.failed"); }
     size_t n = 0;
     for (;;) {
         ssize_t got = read(fd, buf + n, CLOUD_KIT_MAX + 1 - n);
@@ -574,7 +574,7 @@ static JSValue f_kit_read(JSContext *c, JSValueConst t, int argc, JSValueConst *
         n += (size_t)got;
         if (n > CLOUD_KIT_MAX) break;
     }
-    close(fd);
+    fsfar_close(fd);
     JSValue res = n > CLOUD_KIT_MAX ? err(c, "cloud.kitTooBig") : parsed(c, cloud_kit_load(buf, n, real, st.st_dev, st.st_ino));
     explicit_bzero(buf, CLOUD_KIT_MAX + 1);
     free(buf);

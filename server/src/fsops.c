@@ -1703,7 +1703,7 @@ static void vol_dir_cb(void *ud, const char *path, const char *fs, double total,
     (void)total; (void)avail;
     TrashDirs *t = ud;
     /* the Dock asks for the Trash on the interface's thread: a share that doesn't answer is left out */
-    if (fsops_share_fs(fs) && fsops_share_down(path)) return;
+    if (fsops_remote_type(fs) && fsops_share_down(path)) return;
     if (t->n < 17) pathf(t->dirs[t->n++], PATH_MAX, "%s/.Trash-%u", path, (unsigned)getuid());
 }
 /* the caller's, to free: the Trash is asked for on the interface's thread, fsasync.c's workers and the Cleaner's at once. NULL: no memory */
@@ -1763,27 +1763,56 @@ static int read_info(const char *dir, const char *name, char *orig, size_t on, c
     return 0;
 }
 
+/* One trash, read whole before anybody is told: one on another computer is read on a thread that may be left behind (fsfar_call) */
+typedef struct { char *id, *orig, date[64]; int dir; double size; } TrashItem;
+typedef struct { char dir[PATH_MAX]; TrashItem *it; int n, cap, truncated; } TrashRead;
+static void trash_read(void *arg) {
+    TrashRead *t = arg;
+    char files[PATH_MAX + 8];
+    pathf(files, sizeof files, "%s/files", t->dir);
+    DIR *d = opendir(files);
+    struct dirent *e;
+    while (d && (e = readdir(d))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        /* one more item than listed: the caller says the list is cut (it used to stop without a word) */
+        if (t->n >= FSTRASH_LIST_MAX) { t->truncated = 1; break; }
+        char id[PATH_MAX * 2], orig[PATH_MAX * 2], date[64];
+        pathf(id, sizeof id, "%s/%s", files, e->d_name);
+        if (read_info(t->dir, e->d_name, orig, sizeof orig, date, sizeof date)) { orig[0] = 0; date[0] = 0; }
+        struct stat st = { 0 };
+        int dir = !lstat(id, &st) && S_ISDIR(st.st_mode);
+        if (t->n == t->cap) {
+            TrashItem *q = realloc(t->it, sizeof *q * (size_t)(t->cap ? t->cap * 2 : 32));
+            if (!q) break;
+            t->it = q;
+            t->cap = t->cap ? t->cap * 2 : 32;
+        }
+        TrashItem *x = &t->it[t->n];
+        *x = (TrashItem){ .id = strdup(id), .orig = strdup(orig), .dir = dir, .size = dir ? tree_size(id, 0) : (double)st.st_size };
+        snprintf(x->date, sizeof x->date, "%s", date);
+        t->n++;
+        if (!x->id || !x->orig) { free(x->id); free(x->orig); t->n--; break; }
+    }
+    if (d) closedir(d);
+}
+static void trash_read_free(void *arg) {
+    TrashRead *t = arg;
+    for (int i = 0; i < t->n; i++) { free(t->it[i].id); free(t->it[i].orig); }
+    free(t->it);
+    free(t);
+}
+
 int fstrash_list(FsTrashFn fn, void *ud) {
     TrashDirs *t = trash_dirs();
     int truncated = 0;
     for (int i = 0; t && i < t->n; i++) {
-        char files[PATH_MAX + 8];
-        pathf(files, sizeof files, "%s/files", t->dirs[i]);
-        DIR *d = opendir(files);
-        struct dirent *e;
-        int count = 0;
-        while (d && (e = readdir(d))) {
-            if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-            /* one more item than listed: the caller says the list is cut (it used to stop without a word) */
-            if (count++ >= FSTRASH_LIST_MAX) { truncated = 1; break; }
-            char id[PATH_MAX * 2], orig[PATH_MAX * 2], date[64];
-            pathf(id, sizeof id, "%s/%s", files, e->d_name);
-            if (read_info(t->dirs[i], e->d_name, orig, sizeof orig, date, sizeof date)) { orig[0] = 0; date[0] = 0; }
-            struct stat st;
-            int dir = !lstat(id, &st) && S_ISDIR(st.st_mode);
-            fn(ud, id, e->d_name, orig, date, dir, dir ? tree_size(id, 0) : (double)st.st_size);
-        }
-        if (d) closedir(d);
+        TrashRead *r = calloc(1, sizeof *r);
+        if (!r) break;
+        memcpy(r->dir, t->dirs[i], sizeof r->dir);
+        if (fsfar_call(t->dirs[i], trash_read, r, trash_read_free)) continue;
+        for (int k = 0; k < r->n; k++) fn(ud, r->it[k].id, strrchr(r->it[k].id, '/') + 1, r->it[k].orig, r->it[k].date, r->it[k].dir, r->it[k].size);
+        truncated |= r->truncated;
+        trash_read_free(r);
     }
     free(t);
     return truncated;
@@ -1792,18 +1821,30 @@ int fstrash_list(FsTrashFn fn, void *ud) {
 /* Whether any trash holds something: the first name of each one's files/ folder, no sizes and no walk (the Dock's full
  * or empty icon, issue #291: fstrash_list's sizes walked every trashed folder whole, 13.7 s on the interface's thread on
  * one computer). Thread-safe (its own list of trashes), so it runs on an fsasync.c worker. */
+typedef struct { int n; double asked; char dir[PATH_MAX + 8]; } TrashOne;
+static void any_one(void *arg) {
+    TrashOne *o = arg;
+    DIR *d = opendir(o->dir);
+    struct dirent *e;
+    while (d && !o->n && (e = readdir(d))) o->n = strcmp(e->d_name, ".") && strcmp(e->d_name, "..");
+    if (d) closedir(d);
+}
+/* fn on one trash, on a thread if it is on another computer: its n, 0 when that one doesn't answer */
+static int trash_one(const char *dir, const char *sub, double asked, void (*fn)(void *)) {
+    TrashOne *o = calloc(1, sizeof *o);
+    if (!o) return 0;
+    o->asked = asked;
+    pathf(o->dir, sizeof o->dir, "%s%s", dir, sub);
+    if (fsfar_call(dir, fn, o, free)) return 0;
+    int n = o->n;
+    free(o);
+    return n;
+}
 int fstrash_any(void) {
     TrashDirs *t = trash_dirs();
     if (!t) return 0;
     int any = 0;
-    for (int i = 0; i < t->n && !any; i++) {
-        char files[PATH_MAX + 8];
-        pathf(files, sizeof files, "%s/files", t->dirs[i]);
-        DIR *d = opendir(files);
-        struct dirent *e;
-        while (d && !any && (e = readdir(d))) any = strcmp(e->d_name, ".") && strcmp(e->d_name, "..");
-        if (d) closedir(d);
-    }
+    for (int i = 0; i < t->n && !any; i++) any = trash_one(t->dirs[i], "/files", 0, any_one);
     free(t);
     return any;
 }
@@ -1838,12 +1879,12 @@ int fstrash_restore(const char *id, char *err, size_t errlen) {
     char *sl = strrchr(parent, '/');
     if (!sl) { seterr(err, errlen, "fs.trashBadOrigin"); return -1; }
     *sl = 0;
-    if (!realpath(parent[0] ? parent : "/", rparent) || !fsops_allowed(rparent)) { seterr(err, errlen, "fs.trashOriginGone"); return -1; }
+    if (!fsfar_realpath(parent[0] ? parent : "/", rparent) || !fsops_allowed(rparent)) { seterr(err, errlen, "fs.trashOriginGone"); return -1; }
     char dest[PATH_MAX * 2];
     pathf(dest, sizeof dest, "%s/%s", rparent, sl + 1);
     if (fsops_protected(dest) || fsops_protected_below(dest)) { seterr(err, errlen, "fs.protected"); return -1; }
     struct stat st;
-    if (!lstat(dest, &st)) { seterr(err, errlen, "fs.trashRestoreExists"); return -1; }
+    if (!fsfar_lstat(dest, &st)) { seterr(err, errlen, "fs.trashRestoreExists"); return -1; }
     const char *wait = waiting_code(dest);
     if (wait || (wait = waiting_code(id))) { seterr(err, errlen, wait); return -1; }
     if (rename(id, dest)) { seterrno(err, errlen, errno); return -1; }
@@ -1930,7 +1971,7 @@ static void trash_sweep(const char *trash) {
 }
 void fstrash_sweep(void) {
     TrashDirs *t = trash_dirs();
-    for (int i = 0; t && i < t->n; i++) if (!fsops_waiting(t->dirs[i]) && !fsops_remote_path(t->dirs[i])) trash_sweep(t->dirs[i]);
+    for (int i = 0; t && i < t->n; i++) if (!fsops_waiting(t->dirs[i]) && !fsfar_mount(t->dirs[i], NULL, 0)) trash_sweep(t->dirs[i]);
     free(t);
 }
 
@@ -1981,13 +2022,14 @@ static int empty_one(const char *trash, double asked) {
     return gone;
 }
 
+static void empty_far(void *arg) { TrashOne *o = arg; o->n = empty_one(o->dir, o->asked); }
 int fstrash_empty_asked(double asked) {
     TrashDirs *t = trash_dirs();
     int n = 0;
     for (int i = 0; t && i < t->n; i++) {
         if (fsops_waiting(t->dirs[i])) continue;
-        n += empty_one(t->dirs[i], asked);
-        if (!fsops_remote_path(t->dirs[i])) trash_sweep(t->dirs[i]);
+        n += trash_one(t->dirs[i], "", asked, empty_far);
+        if (!fsfar_mount(t->dirs[i], NULL, 0)) trash_sweep(t->dirs[i]);
     }
     free(t);
     return n;
@@ -2173,7 +2215,7 @@ int fsops_remote_type(const char *ty) { return ty && remote_type(ty); }
  * lord.fs never writes, the links on its way followed (a Desktop folder that is a link to ~/.config/autostart) */
 int fsops_stat_protected(int r, const char *target) {
     char real[PATH_MAX];
-    return r == -2 || fsops_protected(target) || (realpath(target, real) && fsops_protected(real));
+    return r == -2 || fsops_protected(target) || (fsfar_realpath(target, real) && fsops_protected(real));
 }
 
 int fsops_remote_path(const char *real) {
@@ -2280,11 +2322,11 @@ int fsops_share_fs(const char *t) { return !strcmp(t, "fuse.rclone") || !strcmp(
 #define FSFAR_FRESH_MS 1000             /* an answer this old is still good for fsops_share_down */
 #define FSFAR_HOSTS 32
 
-typedef struct { uint64_t id; char *path; size_t len; int far, fuse; } FarMount;
+typedef struct { uint64_t id; char *path; size_t len; int far, fuse; unsigned minor; } FarMount;
 static struct { FarMount *m; int n, fd, looked; } far = { .fd = -1 };       /* no mount on another computer: empty */
 /* what is known of each one that was asked something. down: it didn't answer. balk: lord-server's thread gave up on a call of its
  * own and nothing has come back since */
-typedef struct { uint64_t id; char mnt[PATH_MAX]; int fuse, down, balk, asking, calls; double since, ended, good; } FarHost;
+typedef struct { uint64_t id; char mnt[PATH_MAX]; unsigned minor; int fuse, down, balk, asking, calls; double since, ended, good; } FarHost;
 static FarHost hosts[FSFAR_HOSTS];
 typedef struct { void (*fn)(void *), (*late)(void *), *arg; uint64_t id; int done, left; } FarCall;
 static pthread_mutex_t far_mu = PTHREAD_MUTEX_INITIALIZER;
@@ -2321,14 +2363,15 @@ static void far_look(void) {
     size_t cap = 0;
     while (getline(&line, &cap, f) > 0) {
         unsigned long long id;
+        unsigned minor;
         const char *sep = strstr(line, " - ");
-        if (!sep || sscanf(line, "%llu %*s %*s %*s %4095s", &id, mnt) != 2 || sscanf(sep + 3, "%63s", ty) != 1) continue;
+        if (!sep || sscanf(line, "%llu %*s %*u:%u %*s %4095s", &id, &minor, mnt) != 3 || sscanf(sep + 3, "%63s", ty) != 1) continue;
         unescape_mount(mnt);
         FarMount *q = realloc(far.m, sizeof *q * (size_t)(far.n + 1));
         char *p = q ? strdup(mnt) : NULL;
         if (q) far.m = q;
         if (!p) continue;
-        q[far.n++] = (FarMount){ id, p, strcmp(p, "/") ? strlen(p) : 0, remote_type(ty), !strncmp(ty, "fuse", 4) };
+        q[far.n++] = (FarMount){ id, p, strcmp(p, "/") ? strlen(p) : 0, remote_type(ty), !strncmp(ty, "fuse", 4), minor };
         some |= remote_type(ty);
     }
     free(line);
@@ -2410,6 +2453,7 @@ static FarHost *far_host_new(const FarMount *m, const char *mnt) {
     memset(spare, 0, sizeof *spare);
     spare->id = m->id;
     spare->fuse = m->fuse;
+    spare->minor = m->minor;
     pathf(spare->mnt, sizeof spare->mnt, "%s", mnt);
     return spare;
 }
@@ -2519,25 +2563,31 @@ static void *far_main(void *arg) {
     return NULL;
 }
 
-int fsfar_call(const char *path, void (*fn)(void *), void *arg, void (*late)(void *)) {
+static int far_call(const FarMount *m, const char *mnt, double ms, void (*fn)(void *), void *arg, void (*late)(void *));
+int fsfar_call(const char *path, void (*fn)(void *), void *arg, void (*late)(void *)) { return fsfar_call_ms(path, FSFAR_UI_MS, fn, arg, late); }
+int fsfar_call_ms(const char *path, double ms, void (*fn)(void *), void *arg, void (*late)(void *)) {
     FarMount m;
     char mnt[PATH_MAX];
-    if (far_in || !far_of(path, &m, mnt, sizeof mnt)) { fn(arg); return 0; }
+    if (!far_in && far_of(path, &m, mnt, sizeof mnt)) return far_call(&m, mnt, ms, fn, arg, late);
+    fn(arg);
+    return 0;
+}
+static int far_call(const FarMount *m, const char *mnt, double ms, void (*fn)(void *), void *arg, void (*late)(void *)) {
     pthread_once(&far_once, far_init);
     const int ui = on_ui();
     FarCall *c = malloc(sizeof *c);
     pthread_mutex_lock(&far_mu);
-    FarHost *h = c ? far_host_new(&m, mnt) : NULL;
+    FarHost *h = c ? far_host_new(m, mnt) : NULL;
     if (!h || far_silent(h, ui)) { pthread_mutex_unlock(&far_mu); free(c); late(arg); errno = EHOSTDOWN; return -1; }
-    *c = (FarCall){ .fn = fn, .late = late, .arg = arg, .id = m.id };
+    *c = (FarCall){ .fn = fn, .late = late, .arg = arg, .id = m->id };
     h->calls++;
     if (far_thread(far_main, c)) { h->calls--; pthread_mutex_unlock(&far_mu); free(c); late(arg); errno = EAGAIN; return -1; }
     const double t0 = now_ms();
     double seen = t0;                                   /* when it was last known to be there */
     for (;;) {
         if (c->done) { pthread_mutex_unlock(&far_mu); free(c); return 0; }
-        double t = now_ms(), until = ui ? t0 + FSFAR_UI_MS : t + 250;
-        if (!(h = far_host(m.id)) || (ui ? t >= until : 0)) break;
+        double t = now_ms(), until = ui ? t0 + ms : t + 250;
+        if (!(h = far_host(m->id)) || (ui ? t >= until : 0)) break;
         if (h->good > seen) seen = h->good;
         if (t - seen >= FSFAR_ASK_MS) far_ask(h);
         if (!ui && far_silent(h, 0)) break;
@@ -2549,6 +2599,30 @@ int fsfar_call(const char *path, void (*fn)(void *), void *arg, void (*late)(voi
     pthread_mutex_unlock(&far_mu);
     errno = EHOSTDOWN;
     return -1;
+}
+
+/* The end of the session: a thread that waits for a FUSE server can't be killed, and this process, with the screen it holds, wouldn't
+ * end until that server answers. What such a mount still owes is given up (its connection is the person's to abort; what rclone had
+ * to send stays in its cache). cifs and nfs let go of a process that ends */
+void fsfar_end(void) {
+    if (!far.looked) return;
+    for (int t = 0; t < 10; t++) {
+        int calls = 0;
+        pthread_mutex_lock(&far_mu);
+        for (int i = 0; i < FSFAR_HOSTS; i++) if (hosts[i].id && hosts[i].fuse) calls += hosts[i].calls + hosts[i].asking;
+        pthread_mutex_unlock(&far_mu);
+        if (!calls) return;
+        usleep(30000);
+    }
+    for (int i = 0; i < FSFAR_HOSTS; i++) {
+        char p[80];
+        if (!hosts[i].id || !hosts[i].fuse || !(hosts[i].calls + hosts[i].asking)) continue;
+        snprintf(p, sizeof p, "/sys/fs/fuse/connections/%u/abort", hosts[i].minor);
+        int fd = open(p, O_WRONLY | O_CLOEXEC);
+        int ok = fd >= 0 && write(fd, "1", 1) == 1;
+        if (fd >= 0) close(fd);
+        fprintf(stderr, "lord-server: %s doesn't answer; %s\n", hosts[i].mnt, ok ? "what waited for it was given up" : "it couldn't be let go");
+    }
 }
 
 /* is the share path is on known not to answer? With no news of it, it is asked: lord-server's thread waits FSFAR_UI_MS for that */
@@ -2579,7 +2653,7 @@ int fsops_share_down(const char *path) {
 /* ---- the system's calls, for whoever may be lord-server's own thread ----
  * As the ones they are named after. On another computer's file system they are made on a thread, and with no answer they fail
  * with EHOSTDOWN. */
-enum { FAR_REAL, FAR_STAT, FAR_LSTAT, FAR_ACCESS, FAR_OPEN, FAR_FILE };
+enum { FAR_REAL, FAR_STAT, FAR_LSTAT, FAR_ACCESS, FAR_OPEN, FAR_FILE, FAR_MKDIR };
 typedef struct { int op, flags, fd, r, e; mode_t mode; struct stat st; char path[PATH_MAX], real[PATH_MAX]; } FarSys;
 static void far_sys(void *arg) {
     FarSys *s = arg;
@@ -2590,6 +2664,7 @@ static void far_sys(void *arg) {
     case FAR_LSTAT: s->r = lstat(s->path, &s->st); break;
     case FAR_ACCESS: s->r = access(s->path, s->flags); break;
     case FAR_OPEN: s->r = s->fd = open(s->path, s->flags, s->mode); break;
+    case FAR_MKDIR: s->r = mkdir(s->path, s->mode); break;
     case FAR_FILE:
         s->r = -1;
         if (!realpath(s->path, s->real) || (s->fd = open(s->real, s->flags)) < 0) break;
@@ -2634,7 +2709,12 @@ static int far_simple(int op, const char *path, int flags, mode_t mode, struct s
 int fsfar_stat(const char *path, struct stat *st) { return fsfar_mount(path, NULL, 0) ? far_simple(FAR_STAT, path, 0, 0, st) : stat(path, st); }
 int fsfar_lstat(const char *path, struct stat *st) { return fsfar_mount(path, NULL, 0) ? far_simple(FAR_LSTAT, path, 0, 0, st) : lstat(path, st); }
 int fsfar_access(const char *path, int how) { return fsfar_mount(path, NULL, 0) ? far_simple(FAR_ACCESS, path, how, 0, NULL) : access(path, how); }
-int fsfar_open(const char *path, int flags, mode_t mode) { return fsfar_mount(path, NULL, 0) ? far_simple(FAR_OPEN, path, flags, mode, NULL) : open(path, flags, mode); }
+int fsfar_mkdir(const char *path, mode_t mode) { return fsfar_mount(path, NULL, 0) ? far_simple(FAR_MKDIR, path, 0, mode, NULL) : mkdir(path, mode); }
+int fsfar_open(const char *path, int flags, ...) {
+    mode_t mode = 0;
+    if (flags & O_CREAT) { va_list ap; va_start(ap, flags); mode = va_arg(ap, mode_t); va_end(ap); }
+    return fsfar_mount(path, NULL, 0) ? far_simple(FAR_OPEN, path, flags, mode, NULL) : open(path, flags, mode);
+}
 char *fsfar_realpath(const char *path, char *out) {
     if (!path || !fsfar_mount(path, NULL, 0)) return realpath(path, out);
     FarSys *s = far_sys_of(FAR_REAL, path);
@@ -2658,31 +2738,57 @@ int fsfar_file(const char *path, int flags, char *real, struct stat *st) {
     return fd;
 }
 
-/* close() waits too: a FUSE mount is told of each one, and what was written goes up first */
-static void *far_close_main(void *arg) { close((int)(intptr_t)arg); return NULL; }
-void fsfar_close(int fd) {
+/* the mount an open file is on, as the kernel says it without asking the server: 1 when it is on another computer */
+static int far_fd(int fd, FarMount *out, char *mnt, size_t n) {
     char p[64], b[512];
     unsigned long long id = 0;
-    if (fd < 0) return;
     pthread_mutex_lock(&far_mu);
     far_look();
     int is = far.n > 0;
     pthread_mutex_unlock(&far_mu);
-    if (is) {                               /* its mount, as the kernel says it without asking the server */
-        snprintf(p, sizeof p, "/proc/self/fdinfo/%d", fd);
-        int f = open(p, O_RDONLY | O_CLOEXEC);
-        ssize_t k = f >= 0 ? read(f, b, sizeof b - 1) : -1;
-        if (f >= 0) close(f);
-        b[k > 0 ? k : 0] = 0;
-        const char *s = strstr(b, "mnt_id:");
-        is = s && sscanf(s + 7, "%llu", &id) == 1;
-        pthread_mutex_lock(&far_mu);
-        int found = 0;
-        for (int i = 0; is && i < far.n; i++) found |= far.m[i].id == id && far.m[i].far;
-        pthread_mutex_unlock(&far_mu);
-        is = found;
+    if (!is || fd < 0) return 0;
+    snprintf(p, sizeof p, "/proc/self/fdinfo/%d", fd);
+    int f = open(p, O_RDONLY | O_CLOEXEC);
+    ssize_t k = f >= 0 ? read(f, b, sizeof b - 1) : -1;
+    if (f >= 0) close(f);
+    b[k > 0 ? k : 0] = 0;
+    const char *s = strstr(b, "mnt_id:");
+    if (!s || sscanf(s + 7, "%llu", &id) != 1) return 0;
+    is = 0;
+    pthread_mutex_lock(&far_mu);
+    for (int i = 0; !is && i < far.n; i++) if (far.m[i].id == id && far.m[i].far) {
+        is = 1;
+        *out = far.m[i];
+        out->path = NULL;
+        pathf(mnt, n, "%s", far.m[i].path);
     }
-    if (!is || far_thread(far_close_main, (void *)(intptr_t)fd)) close(fd);
+    pthread_mutex_unlock(&far_mu);
+    return is;
+}
+typedef struct { int fd, r, e; struct stat st; } FarFstat;
+static void far_fstat(void *arg) { FarFstat *f = arg; f->r = fstat(f->fd, &f->st); f->e = errno; close(f->fd); }
+int fsfar_fstat(int fd, struct stat *st) {
+    FarMount m;
+    char mnt[PATH_MAX];
+    if (far_in || !far_fd(fd, &m, mnt, sizeof mnt)) return fstat(fd, st);
+    FarFstat *f = malloc(sizeof *f);
+    if (!f || (f->fd = fcntl(fd, F_DUPFD_CLOEXEC, 0)) < 0) { free(f); return -1; }
+    f->r = 1;
+    if (far_call(&m, mnt, FSFAR_UI_MS, far_fstat, f, free)) return -1;
+    int r = f->r, e = f->e;
+    *st = f->st;
+    free(f);
+    errno = e;
+    return r;
+}
+
+/* close() waits too: a FUSE mount is told of each one, and what was written goes up first */
+static void *far_close_main(void *arg) { close((int)(intptr_t)arg); return NULL; }
+void fsfar_close(int fd) {
+    FarMount m;
+    char mnt[PATH_MAX];
+    if (fd < 0) return;
+    if (far_in || !far_fd(fd, &m, mnt, sizeof mnt) || far_thread(far_close_main, (void *)(intptr_t)fd)) close(fd);
 }
 
 void fs_volumes(FsVolFn fn, void *ud) {
@@ -2721,9 +2827,10 @@ int fsops_resolve_readable(const char *path, char *out, int *down) {
     if (down) *down = 0;
     full_of(path, full, sizeof full);
     if (!full[0]) return -1;
-    int d = fsops_share_down(full);
+    int d = fsops_share_down(full), ok = !d && fsfar_realpath(full, out);
+    if (!ok && errno == EHOSTDOWN) d = 1;
     if (down) *down = d;
-    if (d || !realpath(full, out)) return -1;
+    if (!ok) return -1;
     return fsops_readable(out) ? 0 : -2;      /* -2: exists, but one of the folders not read */
 }
 
@@ -2752,9 +2859,10 @@ int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_
     if (!base[0] || !strcmp(base, ".") || !strcmp(base, "..") || strlen(base) > 255) return -1;
     *slash = 0;
     char rdir[PATH_MAX];
-    int d = fsops_share_down(full);
+    int d = fsops_share_down(full), ok = !d && fsfar_realpath(full[0] ? full : "/", rdir);
+    if (!ok && errno == EHOSTDOWN) d = 1;
     if (down) *down = d;
-    if (d || !realpath(full[0] ? full : "/", rdir)) return -1;
+    if (!ok) return -1;
     int r = judge_target(rdir, base, out, n);
     if (r != -1 && dir && (size_t)snprintf(dir, dn, "%s", rdir) >= dn) {
         if (n) out[0] = 0;
@@ -2881,7 +2989,7 @@ int fsops_resolve_stat(const char *path, char *target, size_t n, int *down) {
     if (slash && !strcmp(full, "/")) { if (fsops_readable("/")) { pathf(target, n, "/"); return 1; } }
     else if (slash && base[0] && strcmp(base, ".") && strcmp(base, "..")) {
         *slash = 0;
-        if (realpath(full[0] ? full : "/", rdir) && fsops_readable(rdir) &&
+        if (fsfar_realpath(full[0] ? full : "/", rdir) && fsops_readable(rdir) &&
             (size_t)snprintf(target, n, "%s%s%s", rdir, strcmp(rdir, "/") ? "/" : "", base) < n &&
             fsops_readable(target)) return 1;
     }
@@ -2976,13 +3084,14 @@ int fsops_list(const char *dir, int max, FsListFn fn, void *ud) {
         struct stat st, lst;
         if (pathf(fp, sizeof fp, "%s/%s", dir, e->d_name) < 0) continue;
         int link = !lstat(fp, &lst) && S_ISLNK(lst.st_mode);
-        if (stat(fp, &st)) { if (!link) continue; st = lst; }     /* broken link: shown anyway */
+        /* broken link: shown anyway, and so is one to a computer that doesn't answer */
+        if (link ? fsfar_stat(fp, &st) : stat(fp, &st)) { if (!link) continue; st = lst; }
         FsEntry x;
         memset(&x, 0, sizeof x);
         x.name = e->d_name;
         x.link = link;
         x.dir = S_ISDIR(st.st_mode);
-        x.locked = x.dir && dir_locked(fp);      /* a folder this user can't open (shown with a lock in This computer) */
+        x.locked = x.dir && !(link && fsfar_mount(fp, NULL, 0)) && dir_locked(fp);      /* a folder this user can't open (shown with a lock in This computer) */
         x.size = (double)st.st_size;
         x.disk = (double)st.st_blocks * 512;
         x.mtime = (double)st.st_mtime * 1000;

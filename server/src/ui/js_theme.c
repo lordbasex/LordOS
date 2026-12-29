@@ -557,11 +557,11 @@ static int helper_path(char *out, size_t n) {
 /* the zip the person chose: a readable regular file lord.fs could read, opened without following a link */
 static int open_zip(const char *path) {
     char real[PATH_MAX];
-    if (!path || path[0] != '/' || !realpath(path, real) || !fsops_readable(real)) return -1;
-    int fd = open(real, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+    if (!path || path[0] != '/' || !fsfar_realpath(path, real) || !fsops_readable(real)) return -1;
+    int fd = fsfar_open(real, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
     if (fd < 0) return -1;
     struct stat st;
-    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 || (size_t)st.st_size > ZIP_MAX) { close(fd); return -1; }
+    if (fsfar_fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 || (size_t)st.st_size > ZIP_MAX) { fsfar_close(fd); return -1; }
     fcntl(fd, F_SETFL, 0);
     return fd;
 }

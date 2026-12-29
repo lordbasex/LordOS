@@ -11,6 +11,8 @@
   "prefs.display.turnedOff": [["la apagaste tú", "la has apagado tú"]],
   "settings.sharing.fs.passwordHint": [["piden las otros", "piden los otros"]],
   "errors.fileshare.passwordFailed": [["ponela", "ponla"]],
+  "files.reach.hint": [["en reposo, apagada", "en reposo, apagado"]],
+  "files.reach.hintStopped": [["no respondió", "no ha respondido"]],
   "safes.left.sleep": [["está suspendida", "está suspendido"]],
   "safes.place.network": [["conectado a ella", "conectado a él"]],
   "safes.recovery.left.old": [["Anotá", "Apunta"], ["prueba reemplazarla", "prueba a reemplazarla"]],

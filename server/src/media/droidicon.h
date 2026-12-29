@@ -30,5 +30,8 @@ void droidicon_done(int tag, int ok, const char *tmp, const char *dst);
 /* 1 when path (any spelling, links followed) is in lord-droid-wm's icon folder: js.c refuses such a path as a plain
  * <Image> src or thumbnail, so the exported file is never decoded by lord-server; only "android:<package>" shows it. */
 int droidicon_path_refused(const char *path);
+/* the same of a file already open, by where it really is: for a picture on another computer, whose path is never looked at on
+ * the interface's thread (GitHub #698). Any thread. */
+int droidicon_fd_refused(int fd);
 
 #endif

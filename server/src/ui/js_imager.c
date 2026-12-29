@@ -137,14 +137,14 @@ static JSValue f_image_info(JSContext *c, JSValueConst t, int argc, JSValueConst
     if (!p) return JS_NULL;
     char real[PATH_MAX];
     JSValue r = JS_NULL;
-    int ok = p[0] == '/' && strlen(p) < PATH_MAX && realpath(p, real) && fsops_allowed(real);
+    int ok = p[0] == '/' && strlen(p) < PATH_MAX && fsfar_realpath(p, real) && fsops_allowed(real);
     JS_FreeCString(c, p);
     if (!ok) return r;
     const char *base = strrchr(real, '/') + 1;
     int kind = img_kind(base);
-    int fd = kind ? open(real, O_RDONLY | O_NOFOLLOW | O_CLOEXEC) : -1;
+    int fd = kind ? fsfar_open(real, O_RDONLY | O_NOFOLLOW | O_CLOEXEC) : -1;
     struct stat st;
-    if (fd >= 0 && !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size > 0) {
+    if (fd >= 0 && !fsfar_fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size > 0) {
         uint64_t raw = (uint64_t)st.st_size;
         Fd f = { fd };
         int good = kind == 1 || img_xz_size(fd_read, &f, (uint64_t)st.st_size, &raw) == 0;
@@ -155,7 +155,7 @@ static JSValue f_image_info(JSContext *c, JSValueConst t, int argc, JSValueConst
         JS_SetPropertyStr(c, r, "name", JS_NewString(c, base));
         JS_SetPropertyStr(c, r, "path", JS_NewString(c, real));
     }
-    if (fd >= 0) close(fd);
+    if (fd >= 0) fsfar_close(fd);
     return r;
 }
 

@@ -1,4 +1,9 @@
 {
+  "reach.trying": "{name} wird gesucht …",
+  "reach.gone": "„{name}“ ist nicht erreichbar",
+  "reach.hint": "Der Computer, der den Ordner freigibt, ist vielleicht im Ruhezustand, ausgeschaltet oder in einem anderen Netzwerk. Dateien versucht es weiter und zeigt den Ordner, sobald er antwortet.",
+  "reach.hintStopped": "Der Computer, der den Ordner freigibt, hat nicht geantwortet.",
+  "reach.again": "Erneut versuchen",
   "actions": "Aktionen",
   "cancel": "Abbrechen",
   "close": "Schließen",

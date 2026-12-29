@@ -1,4 +1,9 @@
 {
+  "reach.trying": "Försöker nå {name}…",
+  "reach.gone": "”{name}” kan inte nås",
+  "reach.hint": "Datorn som delar mappen kan vara i viloläge, avstängd eller på ett annat nätverk. Filer fortsätter försöka och visar mappen så snart den svarar.",
+  "reach.hintStopped": "Datorn som delar mappen har inte svarat.",
+  "reach.again": "Försök igen",
   "actions": "Åtgärder",
   "cancel": "Avbryt",
   "close": "Stäng",

@@ -129,6 +129,7 @@ static void android_shared_now(char *out, size_t n) {
 void js_sys_init(void) {
     const char *h = getenv("HOME");
     if (!h || !realpath(h, home)) snprintf(home, sizeof home, "/nonexistent");
+    fsfar_ui_thread();                /* this one: it never waits long for another computer's file system */
     fsops_init(home, getenv("USER"));
     droidshare_init(home, DSH_PROG);  /* files shared with Android apps: the folder and its clean-up (S2) */
     droidshare_set_shared_reader(android_shared_now);
@@ -147,7 +148,8 @@ static int resolve_in_home(const char *path, char *out) {
     char full[PATH_MAX * 2];
     if (path[0] == '/') snprintf(full, sizeof full, "%s", path);
     else snprintf(full, sizeof full, "%s/%s", home, path);
-    if (gone(full) || !realpath(full, out)) return -1;
+    errno = 0;
+    if (gone(full) || !fsfar_realpath(full, out)) { share_down |= errno == EHOSTDOWN; return -1; }
     return fsops_allowed(out) ? 0 : -1;
 }
 
@@ -190,6 +192,46 @@ static int field(const char *text, const char *key, char *out, size_t size) {
 
 /* ---- lord.fs ---- */
 
+/* whose request it is: kept with it, so that its answer is never more than whoever asked (js.c js_fs_end) */
+static int asker(void) { return hands_origin_refused(js_run_origin()) ? HANDS_ORIGIN_AGENT : js_run_origin(); }
+
+/* The synchronous calls on another computer's file system (GitHub #698): asked of a worker (fsasync.c), and waited for here only
+ * FSFAR_UI_MS (a change, of a server that has just answered: FSFAR_CHANGE_MS, because one that is given up on may still be made). With no
+ * answer it's share.notResponding, and until that computer answers again no call waits at all. */
+static int far_no(const char *p, int change) { return change ? fsops_share_down(p) : fsfar_refused(p); }
+/* req: the request, or -1 with why in err. The answer's member k, or true when it's NULL; data: an FSA_READ's bytes */
+static JSValue far_answer(JSContext *c, const char *p, int req, const char *err, int change, const char *k, char **data, size_t *len) {
+    char *json = NULL;
+    if (req < 0) return js_throw_line(c, err);
+    if (fsasync_claim(req, change ? FSFAR_CHANGE_MS : FSFAR_UI_MS, &json, data, len)) {
+        fsfar_gave_up(p);
+        return js_throw_code(c, "share.notResponding", NULL);
+    }
+    JSValue o = json ? JS_ParseJSON(c, json, strlen(json), "<fs>") : JS_ThrowOutOfMemory(c);
+    free(json);
+    if (JS_IsException(o)) return o;
+    JSValue bad = JS_GetPropertyStr(c, o, "error");
+    const char *line = JS_IsString(bad) ? JS_ToCString(c, bad) : NULL;
+    JSValue v = line ? js_throw_line(c, line) : !k ? JS_TRUE : *k ? JS_GetPropertyStr(c, o, k) : JS_DupValue(c, o);
+    if (line) JS_FreeCString(c, line);
+    JS_FreeValue(c, bad);
+    if (k && !strcmp(k, "entries") && JS_IsObject(v)) {
+        JSValue t = JS_GetPropertyStr(c, o, "truncated");
+        if (JS_ToBool(c, t)) JS_SetPropertyStr(c, v, "truncated", JS_TRUE);
+        JS_FreeValue(c, t);
+    }
+    JS_FreeValue(c, o);
+    return v;
+}
+static JSValue far_call(JSContext *c, int op, const char *p, const char *p2, int change, const char *k) {
+    char err[256] = "";
+    if (far_no(p, change) || (p2 && far_no(p2, change))) return js_throw_code(c, "share.notResponding", NULL);
+    int req = p2 ? fsasync_submit2(op, p, p2, err, sizeof err) : fsasync_submit(op, p, err, sizeof err);
+    return far_answer(c, fsfar_mount(p, NULL, 0) ? p : p2, req, err, change, k, NULL, NULL);
+}
+/* the first lines of a call: a path on another computer has its answer from here */
+#define FAR_CALL(c, p, op, change, k) do { if (fsfar_mount(p, NULL, 0)) { JSValue v_ = far_call(c, op, p, NULL, change, k); JS_FreeCString(c, p); return v_; } } while (0)
+
 static JSValue f_fs_home(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
     return JS_NewString(c, home);
@@ -219,6 +261,7 @@ static JSValue f_fs_list(JSContext *c, JSValueConst this_val, int argc, JSValueC
     (void)this_val; (void)argc;
     const char *p = JS_ToCString(c, argv[0]);
     if (!p) return JS_EXCEPTION;
+    FAR_CALL(c, p, FSA_LIST, 0, "entries");
     char dir[PATH_MAX];
     int bad = resolve_readable(p, dir);
     JS_FreeCString(c, p);
@@ -244,6 +287,19 @@ static JSValue f_fs_read(JSContext *c, JSValueConst this_val, int argc, JSValueC
     int binary = mode && !strcmp(mode, "binary");
     if (mode) JS_FreeCString(c, mode);
     char path[PATH_MAX];
+    if (fsfar_mount(p, NULL, 0)) {
+        char err[256] = "", at[PATH_MAX * 2], *data = NULL;
+        size_t n = 0;
+        JSValue v;
+        fsasync_lexical(p, at, sizeof at);
+        if (cloud_read_would_block(at)) v = js_throw_code(c, "cloud.offline", NULL);
+        else if (far_no(p, 0)) v = js_throw_code(c, "share.notResponding", NULL);
+        else v = far_answer(c, p, fsasync_submit_read(p, binary ? FSR_BINARY : FSR_TEXT, asker(), js_fs_end, (void *)(intptr_t)TK_NONE, err, sizeof err), err, 0, NULL, &data, &n);
+        JS_FreeCString(c, p);
+        if (!JS_IsException(v)) v = binary ? JS_NewArrayBufferCopy(c, (uint8_t *)data, n) : JS_NewStringLen(c, data ? data : "", n);
+        free(data);
+        return v;
+    }
     int bad = resolve_readable(p, path);
     JS_FreeCString(c, p);
     if (bad) return js_throw_code(c, share_down ? "share.notResponding" : "fs.outsideHome", NULL);
@@ -1358,7 +1414,7 @@ static JSValue f_image_size(JSContext *c, JSValueConst this_val, int argc, JSVal
     const char *p = JS_ToCString(c, argv[0]);
     if (!p) return JS_EXCEPTION;
     char path[PATH_MAX];
-    int bad = resolve_in_home(p, path);
+    int bad = fsfar_mount(p, NULL, 0) || resolve_in_home(p, path);       /* on another computer: not known, never waited for */
     JS_FreeCString(c, p);
     Image *img = bad || droidicon_path_refused(path) ? NULL : image_get(path);   /* never an exported Android icon */
     if (!img) return JS_NULL;
@@ -1411,12 +1467,21 @@ static JSValue fs_path_error(JSContext *c, int r) {
     return js_throw_code(c, r == -4 ? "fs.growing" : r == -3 ? "fs.waiting" : r == -2 ? "fs.protected" : share_down ? "share.notResponding" : "fs.outsideHome", NULL);
 }
 
+static JSValue f_fs_write_async(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv);
 /* lord.fs.write(path, text | ArrayBuffer): creates or replaces the file atomically. */
 static JSValue f_fs_write(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc;
     const char *p = JS_ToCString(c, argv[0]);
     if (!p) return JS_EXCEPTION;
     char target[PATH_MAX + 300], dir[PATH_MAX];
+    if (fsfar_mount(p, NULL, 0)) {
+        char err[256] = "";
+        JSValue q = far_no(p, 1) ? js_throw_code(c, "share.notResponding", NULL) : f_fs_write_async(c, this_val, argc, argv), v = q;
+        int32_t req = 0;
+        if (!JS_IsException(q)) { JS_ToInt32(c, &req, q); v = far_answer(c, p, req, err, 1, NULL, NULL, NULL); }
+        JS_FreeCString(c, p);
+        return v;
+    }
     int r = resolve_target(p, target, sizeof target, dir, sizeof dir);
     JS_FreeCString(c, p);
     if (r) return fs_path_error(c, r);
@@ -1473,9 +1538,6 @@ static JSValue f_fs_write_async(JSContext *c, JSValueConst this_val, int argc, J
     return JS_NewInt32(c, req);
 }
 
-/* whose request it is: kept with it, so that its answer is never more than whoever asked (js.c js_fs_end) */
-static int asker(void) { return hands_origin_refused(js_run_origin()) ? HANDS_ORIGIN_AGENT : js_run_origin(); }
-
 /* lord.fs.createAsync(path, kind) → req: the file that a helper then fills, made on an fsasync.c worker with writeAsync's checks and in
  * its order. Answered { ok, file } | { error }: file goes in the path's place in the call for that kind (ticket.h), while the answer
  * is delivered; not used then, the file is gone again. Kinds: media, doc, vault, mail, kit, speech. */
@@ -1527,6 +1589,7 @@ static JSValue f_fs_mkdir(JSContext *c, JSValueConst this_val, int argc, JSValue
     const char *p = JS_ToCString(c, argv[0]);
     if (!p) return JS_EXCEPTION;
     char target[PATH_MAX + 300];
+    FAR_CALL(c, p, FSA_MKDIR, 1, NULL);
     int r = resolve_target(p, target, sizeof target, NULL, 0);
     JS_FreeCString(c, p);
     if (r) return fs_path_error(c, r);
@@ -1540,6 +1603,12 @@ static JSValue f_fs_rename(JSContext *c, JSValueConst this_val, int argc, JSValu
     (void)this_val; (void)argc;
     const char *a = JS_ToCString(c, argv[0]), *b = JS_ToCString(c, argv[1]);
     char from[PATH_MAX + 300], to[PATH_MAX + 300];
+    if (a && b && (fsfar_mount(a, NULL, 0) || fsfar_mount(b, NULL, 0))) {
+        JSValue v = far_call(c, FSA_RENAME, a, b, 1, NULL);
+        JS_FreeCString(c, a);
+        JS_FreeCString(c, b);
+        return v;
+    }
     int r = !a || !b ? -1 : resolve_target(a, from, sizeof from, NULL, 0);
     if (!r) r = resolve_target(b, to, sizeof to, NULL, 0);
     if (a) JS_FreeCString(c, a);
@@ -1623,6 +1692,7 @@ static JSValue f_fs_trash(JSContext *c, JSValueConst this_val, int argc, JSValue
     const char *p = JS_ToCString(c, argv[0]);
     if (!p) return JS_EXCEPTION;
     char target[PATH_MAX + 300], err[256] = "";
+    FAR_CALL(c, p, FSA_TRASH, 1, NULL);
     int r = resolve_target(p, target, sizeof target, NULL, 0);
     JS_FreeCString(c, p);
     if (r) return fs_path_error(c, r);
@@ -1675,6 +1745,7 @@ static JSValue trash_id_op(JSContext *c, JSValueConst arg, int (*op)(const char 
     const char *id = JS_ToCString(c, arg);
     if (!id) return JS_EXCEPTION;
     char err[256] = "";
+    FAR_CALL(c, id, op == fstrash_restore ? FSA_RESTORE : FSA_REMOVE, 1, NULL);
     int r = op(id, err, sizeof err);
     JS_FreeCString(c, id);
     if (r) return js_throw_line(c, err);
@@ -1699,6 +1770,7 @@ static JSValue f_fs_stat(JSContext *c, JSValueConst this_val, int argc, JSValueC
     const char *p = JS_ToCString(c, argv[0]);
     if (!p) return JS_EXCEPTION;
     char target[PATH_MAX + 300];
+    FAR_CALL(c, p, FSA_STAT, 0, "stat");
     int down = 0, r = fsops_resolve_stat(p, target, sizeof target, &down);    /* fsops.c: shared with fsasync.c */
     share_down = down;
     JS_FreeCString(c, p);
@@ -1744,7 +1816,7 @@ static JSValue f_fs_du(JSContext *c, JSValueConst this_val, int argc, JSValueCon
     JS_FreeCString(c, p);
     if (bad) return fs_path_error(c, -1);
     FsDu d = { 0 };
-    int remote = fsops_remote_path(path);
+    int remote = fsfar_mount(path, NULL, 0) != 0;
     /* a cloud or network folder isn't walked on this thread (a server that stopped answering would freeze the desktop):
      * its size is the provider's (Cloud's about) or not known */
     if (!remote) fs_du(path, ms, &d);
@@ -1762,6 +1834,7 @@ static JSValue f_fs_free(JSContext *c, JSValueConst this_val, int argc, JSValueC
     (void)this_val; (void)argc;
     const char *p = JS_ToCString(c, argv[0]);
     if (!p) return JS_EXCEPTION;
+    FAR_CALL(c, p, FSA_FREE, 0, "");
     char path[PATH_MAX];
     int bad = resolve_readable(p, path);
     JS_FreeCString(c, p);
@@ -1804,7 +1877,7 @@ static JSValue f_fs_search(JSContext *c, JSValueConst this_val, int argc, JSValu
     char path[PATH_MAX];
     int bad = !p || !q || resolve_readable(p, path);
     Acc a = { c, JS_NewArray(c), 0 };
-    if (!bad && !fsops_remote_path(path)) fs_search(path, q, opt_int(c, argc > 2 ? argv[2] : JS_UNDEFINED, "limit", 200, 1000),
+    if (!bad && !fsfar_mount(path, NULL, 0)) fs_search(path, q, opt_int(c, argc > 2 ? argv[2] : JS_UNDEFINED, "limit", 200, 1000),
                         opt_int(c, argc > 2 ? argv[2] : JS_UNDEFINED, "depth", 8, 16), hit_cb, &a);
     if (p) JS_FreeCString(c, p);
     if (q) JS_FreeCString(c, q);
@@ -2426,7 +2499,7 @@ static JSValue f_wl_drag_files(JSContext *c, JSValueConst this_val, int argc, JS
         const char *p = JS_IsString(v) ? JS_ToCStringLen(c, &len, v) : NULL;
         JS_FreeValue(c, v);
         struct stat st;
-        ok = p && uril_path_ok(p, len) && lstat(p, &st) == 0;
+        ok = p && uril_path_ok(p, len) && fsfar_lstat(p, &st) == 0;
         if (p) paths[got++] = p;
     }
     ok = ok && wl_drag_files(paths, got);

@@ -437,6 +437,8 @@ const char *vplace_check(const char *path, int existing, char *real, size_t n, u
     struct stat st;
     if (warn) *warn = 0;
     if (!path || !path_ok(path) || !name[0] || name[0] == '.' || strlen(name) > 200) return "name";
+    /* on another computer: said without looking at it, since it may not answer (GitHub #698; fsops.h fsfar_mount) */
+    if (fsfar_mount(path, rdir, sizeof rdir)) return mount_of(rdir, point, sizeof point, fs, sizeof fs) || strncmp(fs, "fuse.rclone", 11) ? "network" : "cloud";
     if (existing) {                                          /* the file itself, a link followed: that is what is kept and swapped */
         if (!realpath(path, real) || stat(real, &st)) return "gone";
         if (!S_ISREG(st.st_mode)) return "notfile";

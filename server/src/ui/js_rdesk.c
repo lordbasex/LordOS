@@ -7,6 +7,7 @@
  *   snapshot(id, device) → bool   the session's picture as the device's card picture (rdesk/thumb.c)
  *   forgetSnapshot(device)         removes it (the device was removed) */
 #include "js_rdesk.h"
+#include "../fsops.h"
 #include "js_secsrc.h"
 #include "../media/media_int.h"
 #include "../rdesk/proto.h"
@@ -78,8 +79,8 @@ static void add_view(JSContext *c, JBuf *b, int argc, JSValueConst *argv) {
         int ro = JS_ToBool(c, vr);
         char real[PATH_MAX];
         struct stat st;
-        int ok = name && path && name[0] && strlen(name) < 32 && realpath(path, real) && !strncmp(real, root, rl) && real[rl] == '/' &&
-                 !strstr(real + rl, "/.") && !stat(real, &st) && S_ISDIR(st.st_mode);
+        int ok = name && path && name[0] && strlen(name) < 32 && fsfar_realpath(path, real) && !strncmp(real, root, rl) && real[rl] == '/' &&
+                 !strstr(real + rl, "/.") && !fsfar_stat(real, &st) && S_ISDIR(st.st_mode);
         for (const char *p = name; ok && *p; p++) if (!(((unsigned char)*p >= '0' && (unsigned char)*p <= '9') || ((*p | 32) >= 'a' && (*p | 32) <= 'z') || *p == ' ' || *p == '-' || *p == '_')) ok = 0;
         if (ok) {
             jb_printf(b, ",\"drive%dname\":", n); jb_str(b, name);

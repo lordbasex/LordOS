@@ -1,4 +1,9 @@
 {
+  "reach.trying": "Bandoma pasiekti {name}…",
+  "reach.gone": "„{name}“ nepasiekiamas",
+  "reach.hint": "Aplanką bendrinantis kompiuteris gali miegoti, būti išjungtas arba kitame tinkle. „Failai“ bando toliau ir parodys aplanką, kai tik jis atsakys.",
+  "reach.hintStopped": "Aplanką bendrinantis kompiuteris neatsakė.",
+  "reach.again": "Bandyti dar kartą",
   "actions": "Veiksmai",
   "cancel": "Atšaukti",
   "close": "Uždaryti",

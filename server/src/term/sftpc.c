@@ -469,19 +469,19 @@ static int local_fd(const char *path, int put, int replace, long long *size, con
     char real[PATH_MAX];
     if (put) {
         if (fsops_resolve_readable(path, real, NULL)) { *why = "denied"; return -1; }
-        int fd = open(real, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NOCTTY | O_NONBLOCK);
+        int fd = fsfar_open(real, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NOCTTY | O_NONBLOCK);
         struct stat st;
-        if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode)) { if (fd >= 0) close(fd); *why = "nofile"; return -1; }
+        if (fd < 0 || fsfar_fstat(fd, &st) || !S_ISREG(st.st_mode)) { if (fd >= 0) fsfar_close(fd); *why = "nofile"; return -1; }
         fcntl(fd, F_SETFL, 0);
         *size = st.st_size;
         return fd;
     }
     int r = fsops_resolve_target(path, real, sizeof real, NULL, 0, NULL);
     if (r) { *why = r == -2 ? "protected" : "denied"; return -1; }
-    int fd = open(real, O_WRONLY | O_CREAT | O_CLOEXEC | O_NOFOLLOW | O_NOCTTY | (replace ? O_TRUNC : O_EXCL), 0644);
+    int fd = fsfar_open(real, O_WRONLY | O_CREAT | O_CLOEXEC | O_NOFOLLOW | O_NOCTTY | (replace ? O_TRUNC : O_EXCL), 0644);
     if (fd < 0) { *why = errno == EEXIST ? "exists" : "denied"; return -1; }
     struct stat st;
-    if (fstat(fd, &st) || !S_ISREG(st.st_mode)) { close(fd); *why = "denied"; return -1; }
+    if (fsfar_fstat(fd, &st) || !S_ISREG(st.st_mode)) { fsfar_close(fd); *why = "denied"; return -1; }
     return fd;
 }
 

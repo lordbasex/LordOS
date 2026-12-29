@@ -1,4 +1,9 @@
 {
+  "reach.trying": "Tentando acessar {name}…",
+  "reach.gone": "Não é possível acessar “{name}”",
+  "reach.hint": "O computador que a compartilha pode estar em repouso, desligado ou em outra rede. Arquivos continua tentando e mostra a pasta assim que ele responder.",
+  "reach.hintStopped": "O computador que a compartilha não respondeu.",
+  "reach.again": "Tentar novamente",
   "actions": "Ações",
   "cancel": "Cancelar",
   "close": "Fechar",

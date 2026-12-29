@@ -1,4 +1,9 @@
 {
+  "reach.trying": "{name} konumuna ulaşılmaya çalışılıyor…",
+  "reach.gone": "“{name}” konumuna ulaşılamıyor",
+  "reach.hint": "Klasörü paylaşan bilgisayar uykuda, kapalı veya başka bir ağda olabilir. Dosyalar denemeyi sürdürür ve yanıt verir vermez klasörü gösterir.",
+  "reach.hintStopped": "Klasörü paylaşan bilgisayar yanıt vermedi.",
+  "reach.again": "Yeniden Dene",
   "actions": "Eylemler",
   "cancel": "Vazgeç",
   "close": "Kapat",

@@ -349,19 +349,34 @@ char *rconnect_poll(void) {
     return b.p;
 }
 
-int rconnect_unmount(const char *path) {
-    char root[PATH_MAX];
-    size_t n = strlen(remote_root(root, sizeof root));
-    if (strncmp(path, root, n) || path[n] != '/' || strchr(path + n + 1, '/') || strstr(path, "..")) return -1;
+/* fusermount3, waited for at most UNMOUNT_MS (this is lord-server's own thread, and with a server that doesn't answer it may take
+ * for ever, GitHub #698): it goes on by itself, and a thread collects it */
+#define UNMOUNT_MS 1000
+static void *collect(void *arg) { waitpid((pid_t)(intptr_t)arg, NULL, 0); return NULL; }
+static int unmount_run(const char *path, const char *how) {
     pid_t p = fork();
     if (!p) {
         child_fds(-1, -1);
-        char *argv[] = { "fusermount3", "-u", (char *)path, NULL };
+        char *argv[] = { "fusermount3", (char *)how, (char *)path, NULL };
         execve(FUSERMOUNT, argv, environ);
         _exit(127);
     }
     if (p < 0) return -1;
-    int st = 0;
+    int st = 0, fd = (int)syscall(SYS_pidfd_open, p, 0);
+    struct pollfd pf = { .fd = fd, .events = POLLIN };
+    int done = fd < 0 || poll(&pf, 1, UNMOUNT_MS) > 0;
+    if (fd >= 0) close(fd);
+    pthread_t th;
+    if (!done && !pthread_create(&th, NULL, collect, (void *)(intptr_t)p)) { pthread_detach(th); return -1; }
     waitpid(p, &st, 0);
     return WIFEXITED(st) && !WEXITSTATUS(st) ? 0 : -1;
+}
+
+int rconnect_unmount(const char *path) {
+    char root[PATH_MAX];
+    size_t n = strlen(remote_root(root, sizeof root));
+    if (strncmp(path, root, n) || path[n] != '/' || strchr(path + n + 1, '/') || strstr(path, "..")) return -1;
+    if (!unmount_run(path, "-u")) return 0;
+    /* the calls that wait for a server that doesn't answer hold the mount: taken out of the folders now, gone when they end */
+    return fsfar_down(path) ? unmount_run(path, "-uz") : -1;
 }

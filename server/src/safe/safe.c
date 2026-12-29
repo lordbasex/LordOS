@@ -158,12 +158,12 @@ static const char *place_of(const char *path, char *real, size_t n) {
 /* the safe's file, checked as root will check it again: a regular one of the person's, on a local disk, not inside a safe */
 static int open_file(Op *o, int how, SafeId *id, struct stat *st, const char **why) {
     if ((*why = place_of(o->path, o->real, sizeof o->real))) return -1;
-    int fd = open(o->real, how | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
+    int fd = fsfar_open(o->real, how | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
     if (fd < 0) { *why = errno == ENOENT ? "missing" : "place"; return -1; }
     struct statfs fs;
-    if (fstat(fd, st) || !S_ISREG(st->st_mode)) *why = "not-safe";
+    if (fsfar_fstat(fd, st) || !S_ISREG(st->st_mode)) *why = "not-safe";
     else if (st->st_uid != getuid() || fstatfs(fd, &fs) || !LOCAL(fs) || safelist_inside(o->real)) *why = "place";
-    if (*why) { close(fd); return -1; }
+    if (*why) { fsfar_close(fd); return -1; }
     *id = (SafeId){ major(st->st_dev), minor(st->st_dev), st->st_ino };
     return fd;
 }

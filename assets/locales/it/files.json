@@ -1,4 +1,9 @@
 {
+  "reach.trying": "Tentativo di raggiungere {name}…",
+  "reach.gone": "Impossibile raggiungere “{name}”",
+  "reach.hint": "Il computer che la condivide potrebbe essere in stop, spento o su un'altra rete. File continua a provare e mostra la cartella appena risponde.",
+  "reach.hintStopped": "Il computer che la condivide non ha risposto.",
+  "reach.again": "Riprova",
   "actions": "Azioni",
   "cancel": "Annulla",
   "close": "Chiudi",

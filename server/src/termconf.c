@@ -70,7 +70,7 @@ int termconf_set_custom(const char *path, char *err, size_t n) {
     char dir[PATH_MAX], real[PATH_MAX], full[PATH_MAX];
     snprintf(dir, sizeof dir, "%.*s", (int)(base - 1 - path), path);
     if (!dir[0]) { seterr(err, n, "termconf.badPath"); return -1; }
-    if (realpath(dir, real)) {
+    if (fsfar_realpath(dir, real)) {
         if (snprintf(full, sizeof full, "%s/%s", real, base) >= (int)sizeof full) { seterr(err, n, "termconf.badPath"); return -1; }
     } else snprintf(full, sizeof full, "%s", path);
     if (!fsops_allowed(full)) { seterr(err, n, "fs.outsideHome"); return -1; }
@@ -102,8 +102,7 @@ static int dir_of(const char *path, char *out, size_t n) {
     return snprintf(out, n, "%.*s", (int)(s - path), path) < (int)n ? 0 : -1;
 }
 
-char *termconf_read(const char *path, size_t *len, double *mtime, char *err, size_t n) {
-    if (!path || !path[0]) { seterr(err, n, "termconf.badPath"); return NULL; }
+static char *do_read(const char *path, size_t *len, double *mtime, char *err, size_t n) {
     int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
     if (fd < 0) {
         int e = errno;
@@ -134,6 +133,31 @@ char *termconf_read(const char *path, size_t *len, double *mtime, char *err, siz
     if (len) *len = got;
     if (mtime) *mtime = st.st_mtim.tv_sec + st.st_mtim.tv_nsec / 1e9;
     return buf;
+}
+
+/* A file on another computer (the person may keep it in Cloud) is read and written on a thread (fsops.h): lord-server's own is
+ * the one that asks, and that computer may be asleep (GitHub #698) */
+typedef struct { char path[PATH_MAX], err[160]; char *txt; size_t len; double mtime; int backups, r; } FarConf;
+static void far_free(void *arg) { FarConf *f = arg; free(f->txt); free(f); }
+static void far_read(void *arg) { FarConf *f = arg; f->txt = do_read(f->path, &f->len, &f->mtime, f->err, sizeof f->err); }
+static FarConf *far_conf(const char *path) {
+    FarConf *f = strlen(path) < PATH_MAX ? calloc(1, sizeof *f) : NULL;
+    if (f) strcpy(f->path, path);
+    return f;
+}
+
+char *termconf_read(const char *path, size_t *len, double *mtime, char *err, size_t n) {
+    if (!path || !path[0]) { seterr(err, n, "termconf.badPath"); return NULL; }
+    if (!fsfar_mount(path, NULL, 0)) return do_read(path, len, mtime, err, n);
+    FarConf *f = far_conf(path);
+    if (!f || fsfar_call(path, far_read, f, far_free)) { seterr(err, n, "termconf.unavailable"); return NULL; }
+    char *txt = f->txt;
+    f->txt = NULL;
+    if (txt && len) *len = f->len;
+    if (txt && mtime) *mtime = f->mtime;
+    if (!txt) seterr(err, n, f->err);
+    far_free(f);
+    return txt;
 }
 
 static int write_all(int fd, const char *p, size_t len) {
@@ -199,7 +223,7 @@ static int write_in(int d, const char *path, const char *txt, size_t len, int ba
     return 0;
 }
 
-static int do_write(const char *path, const char *txt, size_t len, int backups, double *mtime, char *err, size_t n) {
+static int write_here(const char *path, const char *txt, size_t len, int backups, double *mtime, char *err, size_t n) {
     if (!path || !path[0]) { seterr(err, n, "termconf.badPath"); return -1; }
     if (len > TERMCONF_MAX) { seterr(err, n, "termconf.tooLarge"); return -1; }
     char dir[PATH_MAX];
@@ -222,6 +246,26 @@ static int do_write(const char *path, const char *txt, size_t len, int backups, 
     return r;
 }
 
+static void far_write(void *arg) { FarConf *f = arg; f->r = write_here(f->path, f->txt, f->len, f->backups, &f->mtime, f->err, sizeof f->err); }
+static int do_write(const char *path, const char *txt, size_t len, int backups, double *mtime, char *err, size_t n) {
+    if (!path || !path[0] || len > TERMCONF_MAX || !fsfar_mount(path, NULL, 0)) return write_here(path, txt, len, backups, mtime, err, n);
+    FarConf *f = fsops_share_down(path) ? NULL : far_conf(path);
+    if (f && (f->txt = malloc(len + 1))) {
+        memcpy(f->txt, txt, len);
+        f->len = len;
+        f->backups = backups;
+        if (!fsfar_call_ms(path, FSFAR_CHANGE_MS, far_write, f, far_free)) {
+            int r = f->r;
+            if (r) seterr(err, n, f->err);
+            else if (mtime) *mtime = f->mtime;
+            far_free(f);
+            return r;
+        }
+    } else free(f);
+    seterr(err, n, "termconf.unavailable");
+    return -1;
+}
+
 int termconf_write(const char *path, const char *txt, size_t len, double *mtime, char *err, size_t n) {
     return do_write(path, txt, len, 1, mtime, err, n);
 }
@@ -231,7 +275,7 @@ int termconf_export(const char *path, const char *txt, size_t len, char *err, si
     if (!l || l >= PATH_MAX - 32 || !clean_path(path)) { seterr(err, n, "termconf.badPath"); return -1; }
     char dir[PATH_MAX], real[PATH_MAX], full[PATH_MAX];
     const char *base = strrchr(path, '/') + 1;
-    if (!base[0] || dir_of(path, dir, sizeof dir) || !realpath(dir, real)
+    if (!base[0] || dir_of(path, dir, sizeof dir) || !fsfar_realpath(dir, real)
         || snprintf(full, sizeof full, "%s/%s", real, base) >= (int)sizeof full) { seterr(err, n, "termconf.unavailable"); return -1; }
     if (!fsops_allowed(full)) { seterr(err, n, "fs.outsideHome"); return -1; }
     if (fsops_protected(full) || fsops_protected_below(full)) { seterr(err, n, "fs.protected"); return -1; }

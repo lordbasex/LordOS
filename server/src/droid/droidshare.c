@@ -578,18 +578,18 @@ int dsh_verb_why(int code) {
 static int open_source(const char *path, int *fd, struct stat *st) {
     char real[PATH_MAX];
     *fd = -1;
-    if (!path || path[0] != '/' || !realpath(path, real)) return DSH_E_PLACE;
+    if (!path || path[0] != '/' || !fsfar_realpath(path, real)) return DSH_E_PLACE;
     if (!fsops_allowed(real) || fsops_protected(real)) return DSH_E_PLACE;
-    int f = open(real, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
+    int f = fsfar_open(real, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
     if (f < 0) return errno == ELOOP ? DSH_E_PLACE : errno == EISDIR ? DSH_E_FOLDER : DSH_E_PLACE;
-    if (fstat(f, st)) { close(f); return DSH_E_FAILED; }
-    if (S_ISDIR(st->st_mode)) { close(f); return DSH_E_FOLDER; }
-    if (!S_ISREG(st->st_mode)) { close(f); return DSH_E_FOLDER; }
+    if (fsfar_fstat(f, st)) { fsfar_close(f); return DSH_E_FAILED; }
+    if (S_ISDIR(st->st_mode)) { fsfar_close(f); return DSH_E_FOLDER; }
+    if (!S_ISREG(st->st_mode)) { fsfar_close(f); return DSH_E_FOLDER; }
     /* what was opened is what was checked: a folder on the way swapped for a link after realpath is refused */
     char link[64], back[PATH_MAX];
     snprintf(link, sizeof link, "/proc/self/fd/%d", f);
     ssize_t l = readlink(link, back, sizeof back - 1);
-    if (l < 0 || (back[l] = 0, strcmp(back, real))) { close(f); return DSH_E_PLACE; }
+    if (l < 0 || (back[l] = 0, strcmp(back, real))) { fsfar_close(f); return DSH_E_PLACE; }
     int fl = fcntl(f, F_GETFL);
     if (fl >= 0) fcntl(f, F_SETFL, fl & ~O_NONBLOCK);
     *fd = f;

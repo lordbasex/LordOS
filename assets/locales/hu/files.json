@@ -1,4 +1,9 @@
 {
+  "reach.trying": "{name} elérése…",
+  "reach.gone": "„{name}” nem érhető el",
+  "reach.hint": "A mappát megosztó számítógép alhat, ki lehet kapcsolva vagy másik hálózaton lehet. A Fájlok tovább próbálkozik, és megjeleníti a mappát, amint válaszol.",
+  "reach.hintStopped": "A mappát megosztó számítógép nem válaszolt.",
+  "reach.again": "Újra",
   "actions": "Műveletek",
   "cancel": "Mégse",
   "close": "Bezárás",

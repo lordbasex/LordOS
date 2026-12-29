@@ -1,4 +1,9 @@
 {
+  "reach.trying": "Yritetään tavoittaa {name}…",
+  "reach.gone": "”{name}” ei ole tavoitettavissa",
+  "reach.hint": "Kansion jakava tietokone voi olla lepotilassa, sammutettu tai toisessa verkossa. Tiedostot yrittää edelleen ja näyttää kansion heti, kun se vastaa.",
+  "reach.hintStopped": "Kansion jakava tietokone ei vastannut.",
+  "reach.again": "Yritä uudelleen",
   "actions": "Toiminnot",
   "cancel": "Peruuta",
   "close": "Sulje",

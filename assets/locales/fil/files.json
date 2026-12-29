@@ -1,4 +1,9 @@
 {
+  "reach.trying": "Sinusubukang maabot ang {name}…",
+  "reach.gone": "Hindi maabot ang “{name}”",
+  "reach.hint": "Maaaring naka-sleep, nakapatay o nasa ibang network ang computer na nagbabahagi nito. Patuloy na sumusubok ang Mga File at ipapakita ang folder sa sandaling sumagot ito.",
+  "reach.hintStopped": "Hindi sumagot ang computer na nagbabahagi nito.",
+  "reach.again": "Subukang Muli",
   "actions": "Mga Aksyon",
   "cancel": "Kanselahin",
   "close": "Isara",

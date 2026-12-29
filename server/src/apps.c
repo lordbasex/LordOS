@@ -32,6 +32,7 @@
  * (Google Chrome asks for one of its own) is granted once by that unused launch token (wl/xdgact.h
  * xact_take_launch, wl.c launch_was_for, apps_window_names below). */
 #include "apps.h"
+#include "fsops.h"
 #include "hw/pkclient.h"
 #include "lordlog.h"
 #include "nofile.h"
@@ -988,7 +989,7 @@ int apps_window_names(const char *desktop_id, const char *app_id) {
 int apps_launch_with(const char *id, const char *path) {
     char real[PATH_MAX];
     struct stat st;
-    if (!path || !realpath(path, real) || !fsops_allowed(real) || stat(real, &st) || !(S_ISREG(st.st_mode) || S_ISDIR(st.st_mode))) return -1;
+    if (!path || !fsfar_realpath(path, real) || !fsops_allowed(real) || fsfar_stat(real, &st) || !(S_ISREG(st.st_mode) || S_ISDIR(st.st_mode))) return -1;
     /* id "" = the default app for the file's type (apps_default_for: the user's choice in Settings →
      * Default Apps, else the system's default, else the first installed app that declares the type);
      * -1 if that is one of LordOS's own apps (the theme opens those) or there is none */
@@ -1542,11 +1543,11 @@ int apps_launch_flatpak_with(const char *id, const char *path) {
     char name[sizeof l[0].name] = "";
     for (int i = 0; i < n && id; i++) if (!strcmp(l[i].id, id)) { opens = l[i].mime[0] != 0; snprintf(name, sizeof name, "%s", l[i].name); }
     if (!opens) return -1;
-    if (!path || !realpath(path, real) || !fsops_allowed(real) || stat(real, &st) || !(S_ISREG(st.st_mode) || S_ISDIR(st.st_mode))) return -1;
+    if (!path || !fsfar_realpath(path, real) || !fsops_allowed(real) || fsfar_stat(real, &st) || !(S_ISREG(st.st_mode) || S_ISDIR(st.st_mode))) return -1;
     /* never the home folder itself, nor a folder holding a protected one: the grant would reach it whole */
     const char *h = getenv("HOME");
     char home[PATH_MAX];
-    if (fsops_protected(real) || fsops_protected_below(real) || (h && realpath(h, home) && !strcmp(real, home))) return -1;
+    if (fsops_protected(real) || fsops_protected_below(real) || (h && fsfar_realpath(h, home) && !strcmp(real, home))) return -1;
 #if defined(__x86_64__)
     /* a file whose folder is read-only in the app's view: a lent copy, made off the main thread; the app starts when it
      * is ready (lent_ready) */
@@ -1573,7 +1574,7 @@ int apps_launch_flatpak_with(const char *id, const char *path) {
 int apps_flatpak_open_folder(const char *id, const char *path, char *folder, size_t n) {
     char real[PATH_MAX];
     struct stat st;
-    if (!id || !fpak_id_ok(id) || !path || !realpath(path, real) || !fsops_allowed(real) || stat(real, &st)) return -1;
+    if (!id || !fpak_id_ok(id) || !path || !fsfar_realpath(path, real) || !fsops_allowed(real) || fsfar_stat(real, &st)) return -1;
     if (folder && n) folder[0] = 0;
 #if defined(__x86_64__)
     if (!S_ISREG(st.st_mode)) return 0;

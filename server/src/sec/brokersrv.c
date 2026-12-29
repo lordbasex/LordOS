@@ -144,7 +144,7 @@ typedef struct { int used, save, place; uint32_t ui, reqid; int fd; char id[48];
 static Pick picks[MAX_PENDING];
 
 int brokersrv_pick_reads(uint32_t ui) { for (int i = 0; i < MAX_PENDING; i++) if (picks[i].used && picks[i].ui == ui) return !picks[i].save; return 0; }
-int brokersrv_open_picked(const char *path, int save) {
+static int open_picked(const char *path, int save) {
     char full[PATH_MAX], real[PATH_MAX], at[64], now[PATH_MAX];
     struct stat st;
     if (!path || path[0] != '/' || snprintf(full, sizeof full, "%s", path) >= (int)sizeof full) return -1;
@@ -170,6 +170,24 @@ int brokersrv_open_picked(const char *path, int save) {
     if (n > 0) now[n] = 0;
     if (n <= 0 || strcmp(now, real) || fsops_vault(at) || fsops_vault(now) || fstat(f, &st) || !S_ISREG(st.st_mode) || (save && ftruncate(f, 0)) || fcntl(f, F_SETFL, 0)) { close(f); return -1; }
     return f;
+}
+
+/* the same, waited for only so long when it is on another computer (fsops.h; GitHub #698) */
+typedef struct { int save, fd; char path[PATH_MAX]; } Picked;
+static void picked_open(void *arg) { Picked *p = arg; p->fd = open_picked(p->path, p->save); }
+static void picked_late(void *arg) { Picked *p = arg; if (p->fd >= 0) close(p->fd); free(p); }
+int brokersrv_open_picked(const char *path, int save) {
+    if (!path || !fsfar_mount(path, NULL, 0)) return open_picked(path, save);
+    if (strlen(path) >= PATH_MAX || (save && fsops_share_down(path))) return -1;
+    Picked *p = malloc(sizeof *p);
+    if (!p) return -1;
+    p->save = save;
+    p->fd = -1;
+    strcpy(p->path, path);
+    if (fsfar_call_ms(path, save ? FSFAR_CHANGE_MS : FSFAR_UI_MS, picked_open, p, picked_late)) return -1;
+    int fd = p->fd;
+    free(p);
+    return fd;
 }
 
 /* the vault's place (BOP_VAULT_PLACE): checked, and told as a number */

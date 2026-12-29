@@ -9,10 +9,15 @@
  * Thumbnails (src "thumb:<px>[:<stamp>]:<path>", image_get_thumb) are decoded off the interface's thread by IMG_THREADS workers,
  * straight down to fit <px> x <px>, so a folder on a slow file system (a Cloud mount) never blocks the desktop and a
  * picture costs at most px * px * 4 bytes. Until one is ready the node draws nothing; image_async_dispatch (main
- * loop, image_async_fd) puts the pixels in and repaints the nodes that show it. */
+ * loop, image_async_fd) puts the pixels in and repaints the nodes that show it.
+ *
+ * A picture on another computer (image_get_far: a network share, a Cloud account) is always made like that, whatever its
+ * size, by one worker at the most, so that a server that doesn't answer never keeps this computer's pictures waiting. One
+ * that failed because of it is asked for again when it's shown again (GitHub #698). */
 #include "ui.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <math.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -34,6 +39,7 @@ struct Image {
     unsigned job;                   /* IMG_PENDING: its request */
     int late;                       /* image_ext_late: how many times its maker gave no answer */
     double due;                     /* IMG_LATER: when it may be asked for again (ms) */
+    int away;                       /* IMG_FAILED because the computer it is on didn't answer */
     int fresh;                      /* image_async_dispatch: just got its pixels */
     unsigned long used;             /* when it last went idle (LRU) */
     int w, h, opaque;
@@ -142,9 +148,9 @@ Image *image_get(const char *spec) {
 
 typedef struct Job {
     unsigned id;
-    int max;
+    int max, far;                   /* far: read with image_far_read */
     char *path;
-    int ok, w, h, opaque;           /* the answer */
+    int ok, away, w, h, opaque;     /* the answer */
     uint32_t *px;
     struct Job *next;
 } Job;
@@ -152,7 +158,8 @@ typedef struct Job {
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
 static Job *todo, *todo_tail, *done;
-static int ntodo, nthreads, efd = -1;
+static int ntodo, nthreads, far_busy, efd = -1;
+unsigned char *(*image_far_read)(const char *path, size_t *len, int *away);
 static unsigned next_job = 1;
 
 /* box-filters straight RGBA (sw x sh) down to tw x th, premultiplied ARGB */
@@ -194,10 +201,25 @@ void image_thumb_size(int w, int h, int max, int *tw, int *th) {
     if (*th < 1) *th = 1;
 }
 
+/* the bytes of one on another computer, already here */
+static unsigned char *decode_far(Job *j, int *w, int *h) {
+    size_t len = 0;
+    int ch;
+    unsigned char *b = image_far_read ? image_far_read(j->path, &len, &j->away) : NULL, *rgba = NULL;
+    if (b && len <= INT_MAX && png_ok_for_stb(b, len) && stbi_info_from_memory(b, (int)len, w, h, &ch) && *w > 0 && *h > 0 &&
+        (long long)*w * *h <= IMG_MAX_PIXELS) rgba = stbi_load_from_memory(b, (int)len, w, h, &ch, 4);
+    free(b);
+    return rgba;
+}
+
 static void decode(Job *j) {
     int w, h, ch;
-    if (!png_file_ok_for_stb(j->path) || !stbi_info(j->path, &w, &h, &ch) || w <= 0 || h <= 0 || (long long)w * h > IMG_MAX_PIXELS) return;
-    unsigned char *rgba = stbi_load(j->path, &w, &h, &ch, 4);
+    unsigned char *rgba;
+    if (j->far) rgba = decode_far(j, &w, &h);
+    else {
+        if (!png_file_ok_for_stb(j->path) || !stbi_info(j->path, &w, &h, &ch) || w <= 0 || h <= 0 || (long long)w * h > IMG_MAX_PIXELS) return;
+        rgba = stbi_load(j->path, &w, &h, &ch, 4);
+    }
     if (!rgba) return;
     int tw, th;
     image_thumb_size(w, h, j->max, &tw, &th);
@@ -210,14 +232,17 @@ static void *worker(void *arg) {
     (void)arg;
     pthread_mutex_lock(&mu);
     for (;;) {
-        while (!todo) pthread_cond_wait(&cv, &mu);
-        Job *j = todo;
-        todo = j->next;
-        if (!todo) todo_tail = NULL;
+        Job *j, *prev = NULL;
+        for (j = todo; j && j->far && far_busy; j = j->next) prev = j;
+        if (!j) { pthread_cond_wait(&cv, &mu); continue; }
+        if (prev) prev->next = j->next; else todo = j->next;
+        if (todo_tail == j) todo_tail = prev;
         ntodo--;
+        far_busy += j->far;
         pthread_mutex_unlock(&mu);
         decode(j);
         pthread_mutex_lock(&mu);
+        if (j->far) { far_busy = 0; pthread_cond_signal(&cv); }
         j->next = done;
         done = j;
         uint64_t one = 1;
@@ -229,7 +254,7 @@ static void *worker(void *arg) {
 static void job_free(Job *j) { free(j->path); free(j->px); free(j); }
 
 /* queues a decode; 0 when it can't (IMG_QUEUE_MAX waiting, no thread) */
-static unsigned submit(const char *path, int max) {
+static unsigned submit(const char *path, int max, int far) {
     pthread_mutex_lock(&mu);
     if (efd < 0) efd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     while (efd >= 0 && nthreads < IMG_THREADS) {
@@ -248,6 +273,7 @@ static unsigned submit(const char *path, int max) {
         if (!next_job) next_job = 1;
         id = j->id = next_job++;
         j->max = max;
+        j->far = far;
         if (todo_tail) todo_tail->next = j; else todo = j;
         todo_tail = j;
         ntodo++;
@@ -277,13 +303,17 @@ static void cancel(unsigned id) {
  * kept by path, size and stamp, so a picture replaced by another one under the same name (deleted and downloaded
  * again) is decoded again; until 0.8.8.10 the old one was shown until lord-server restarted (GitHub #180). The
  * stamp comes from the caller because a stat here could wait on a slow file system. */
-Image *image_get_thumb(const char *path, int max, const char *stamp) {
+static Image *get_thumb(const char *path, int max, const char *stamp, int far) {
     if (!path || path[0] != '/') return NULL;
     if (!stamp || strlen(stamp) > IMG_STAMP_MAX) stamp = "";
     if (max < 16) max = 16;
     if (max > IMG_THUMB_MAX) max = IMG_THUMB_MAX;
     for (Image *i = images; i; i = i->next)
-        if (i->max == max && !strcmp(i->path, path) && !strcmp(i->stamp, stamp)) { i->refs++; return i; }
+        if (i->max == max && !strcmp(i->path, path) && !strcmp(i->stamp, stamp)) {
+            i->refs++;
+            if (i->away && (i->job = submit(path, max, far))) { i->state = IMG_PENDING; i->away = 0; }
+            return i;
+        }
     /* the same file's thumbnails of another version that nobody shows are stale: dropped now, not left to the LRU */
     if (*stamp) {
         for (Image **pp = &images; *pp;) {
@@ -300,12 +330,24 @@ Image *image_get_thumb(const char *path, int max, const char *stamp) {
     img->max = max;
     img->refs = 1;
     img->opaque = 1;
-    img->job = submit(path, max);
+    img->job = submit(path, max, far);
     img->state = img->job ? IMG_PENDING : IMG_FAILED;
     img->next = images;
     images = img;
     trim();
     return img;
+}
+
+Image *image_get_thumb(const char *path, int max, const char *stamp) { return get_thumb(path, max, stamp, 0); }
+
+/* max 0: the picture itself (a path as image_get's, "#<digits>" included), no larger than IMG_THUMB_MAX */
+Image *image_get_far(const char *spec, int max, const char *stamp) {
+    char path[4096];
+    const char *hash = max ? NULL : strrchr(spec, '#');
+    size_t dl = hash ? strspn(hash + 1, "0123456789") : 0;
+    if (!dl || hash[1 + dl] || dl > 18) return get_thumb(spec, max ? max : IMG_THUMB_MAX, stamp, 1);
+    if ((size_t)snprintf(path, sizeof path, "%.*s", (int)(hash - spec), spec) >= sizeof path) return NULL;
+    return get_thumb(path, IMG_THUMB_MAX, hash + 1, 1);
 }
 
 /* ---- images another part of lord-server makes (SVG icons from lord-media, media/svgicon.c) ---- */
@@ -403,6 +445,7 @@ int image_async_dispatch(void) {
         for (Image *i = images; i; i = i->next) {
             if (i->state != IMG_PENDING || i->job != j->id) continue;
             i->state = j->ok ? IMG_READY : IMG_FAILED;
+            i->away = !j->ok && j->away;
             i->job = 0;
             if (j->ok) { i->px = j->px; j->px = NULL; i->w = j->w; i->h = j->h; i->opaque = j->opaque; i->fresh = 1; n++; }
             break;

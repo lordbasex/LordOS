@@ -918,7 +918,7 @@ static int user_file(JSContext *c, JSValueConst v, char *out, size_t n) {
     if (!s) return -1;
     char r[PATH_MAX];
     struct stat st;
-    int ok = s[0] == '/' && realpath(s, r) && !stat(r, &st) && S_ISREG(st.st_mode) && !access(r, R_OK) && strlen(r) < n;
+    int ok = s[0] == '/' && fsfar_realpath(s, r) && !fsfar_stat(r, &st) && S_ISREG(st.st_mode) && !fsfar_access(r, R_OK) && strlen(r) < n;
     JS_FreeCString(c, s);
     if (!ok) return -1;
     for (const unsigned char *p = (const unsigned char *)r; *p; p++) if (*p < 0x20 || *p == 0x7f) return -1;
@@ -1462,17 +1462,19 @@ static JSValue f_group_repair(JSContext *c, JSValueConst t, int argc, JSValueCon
 static char refusal[48];
 static int share_writable_ok(const char *path) {
     char real[PATH_MAX];
-    if (!realpath(path, real)) return 1;            /* not there: lord-vm refuses the share itself */
+    if (!fsfar_realpath(path, real)) return errno != EHOSTDOWN;            /* not there: lord-vm refuses the share itself */
     return !fsops_protected_resolved(real);
 }
 /* the Passwords vault's file isn't shared with a machine in any way, not to read either (AGENTS.md "Passwords on a .kdbx", K3) */
-static int share_vault(const char *path) { char real[PATH_MAX]; return realpath(path, real) && fsops_vault_file_in(real); }
+static int share_vault(const char *path) { char real[PATH_MAX]; return fsfar_realpath(path, real) ? fsops_vault_file_in(real) : errno == EHOSTDOWN; }
 /* and the vault isn't put in a folder a machine has, nor in one other computers have open (vplace_check asks, from any thread) */
 static int vault_shared(const char *dir) { char lib[PATH_MAX]; if (sh_dir_served(dir)) return 1; return !library(lib, sizeof lib, 0) && vm_dir_shared(lib, dir); }
 static int machine_shares_ok(const char *dir) {
     VmMachine m;
     char err[256];
     if (vm_machine_load(dir, &m, err, sizeof err) != VM_OK) return 1;   /* a bad machine.json is lord-vm's to report */
+    /* one on a computer that is asleep (GitHub #698): what it leads to can't be told, and the machine would wait for it */
+    for (int i = 0; i < m.n_shares; i++) if (fsops_share_down(m.share_path[i])) { snprintf(refusal, sizeof refusal, "share.notResponding"); return 0; }
     for (int i = 0; i < m.n_shares; i++) if (share_vault(m.share_path[i])) { snprintf(refusal, sizeof refusal, "vm.shareVault"); return 0; }
     for (int i = 0; i < m.n_shares; i++)
         if (m.share_rw[i] && !share_writable_ok(m.share_path[i])) { snprintf(refusal, sizeof refusal, "vm.shareProtected"); return 0; }
@@ -4583,11 +4585,11 @@ static JSValue f_send_file(JSContext *c, JSValueConst t, int argc, JSValueConst 
     else if (want_open && p) {
         /* opened in the guest: only the person's own files (home, their mounts), the resolved path, no last link */
         char real[PATH_MAX];
-        if (p[0] == '/' && slot >= 0 && s->vm >= 0 && realpath(p, real) && fsops_allowed(real))
-            fd = open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK | O_NOFOLLOW);
-    } else if (p && p[0] == '/' && slot >= 0 && s->vm >= 0) fd = open(p, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
+        if (p[0] == '/' && slot >= 0 && s->vm >= 0 && fsfar_realpath(p, real) && fsops_allowed(real))
+            fd = fsfar_open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK | O_NOFOLLOW);
+    } else if (p && p[0] == '/' && slot >= 0 && s->vm >= 0) fd = fsfar_open(p, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
     struct stat st;
-    if (fd >= 0 && !fstat(fd, &st) && S_ISREG(st.st_mode)) {
+    if (fd >= 0 && !fsfar_fstat(fd, &st) && S_ISREG(st.st_mode)) {
         /* the name, at most VM_TEXT_MAX - 1 bytes: a long one keeps its start (on a character) and its extension;
          * lord-vm makes it safe for the guest */
         const char *base = strrchr(p, '/') + 1;
@@ -6588,7 +6590,7 @@ static int user_path(JSContext *c, JSValueConst v, char *out, size_t n) {
     if (!s) return -1;
     char r[PATH_MAX];
     struct stat st;
-    int ok = s[0] == '/' && realpath(s, r) && !stat(r, &st) && (S_ISREG(st.st_mode) || S_ISDIR(st.st_mode)) && !access(r, R_OK) && strlen(r) < n;
+    int ok = s[0] == '/' && fsfar_realpath(s, r) && !fsfar_stat(r, &st) && (S_ISREG(st.st_mode) || S_ISDIR(st.st_mode)) && !fsfar_access(r, R_OK) && strlen(r) < n;
     JS_FreeCString(c, s);
     if (!ok) return -1;
     for (const unsigned char *p = (const unsigned char *)r; *p; p++) if (*p < 0x20 || *p == 0x7f) return -1;
@@ -6769,7 +6771,7 @@ static int user_dir(JSContext *c, JSValueConst v, int write, char *out, size_t n
     if (!s) return -1;
     char r[PATH_MAX], lib[PATH_MAX];
     struct stat st;
-    int ok = s[0] == '/' && realpath(s, r) && !stat(r, &st) && S_ISDIR(st.st_mode) && !access(r, write ? R_OK | W_OK | X_OK : R_OK | X_OK) && strlen(r) < n;
+    int ok = s[0] == '/' && fsfar_realpath(s, r) && !fsfar_stat(r, &st) && S_ISDIR(st.st_mode) && !fsfar_access(r, write ? R_OK | W_OK | X_OK : R_OK | X_OK) && strlen(r) < n;
     JS_FreeCString(c, s);
     if (!ok) return -1;
     for (const unsigned char *p = (const unsigned char *)r; *p; p++) if (*p < 0x20 || *p == 0x7f) return -1;

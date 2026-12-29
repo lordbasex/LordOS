@@ -42,7 +42,7 @@ import { pathCrumbs } from '../../sdk/filepickermodel.js';
 import { pasteAsk } from './clipfiles.js';
 import { revealedPath } from './reveal.js';
 import { useCloudFiles, CloudSection, TransfersPill, footerLine, cloudMenuItems, ShareSheet, CloudInfo, OfflineDialog } from './cloud.jsx';
-import { createRemoteDirs, cappedNotice } from './remotedirs.js';
+import { createRemoteDirs, cappedNotice, reachOf, RETRY_AWAY_MS } from './remotedirs.js';
 import { createLocalSearch, searchNotice } from './localsearch.js';
 import { createDnd, DropHot, DropSideItem, FavDropSlot, DragGhost } from './dnd.jsx';
 import { imageMenuItems } from './imageactions.js';
@@ -402,8 +402,9 @@ export default function Files() {
       // the folder had more than were listed (50 000, or less on a huge listing): Files says so (capAt: how many)
       out.capped = !!r.truncated;
       out.capAt = raw.length;
-      out.loading = !r.entries;
+      out.loading = !r.entries && !r.away;
       out.busy = r.busy;
+      if (r.away && remoteDir) { const none = []; none.busy = r.busy; none.away = true; return [none, null]; }      // its last listing opens nothing
       return [out, r.error && !raw.length ? r.error : null];
     }
     try { return [loadEntries(loc, { hidden, launcherApps, safeTop: atTop }), null]; } catch (e) { return [[], e.message]; }
@@ -429,6 +430,24 @@ export default function Files() {
     const id = setTimeout(() => setWaitShown(true), 400);
     return () => clearTimeout(id);
   }, [listBusy, loc.path]);
+  // a share whose computer is asleep (GitHub #698; remotedirs.js reachOf): said at once, Try Again, and tried again by itself
+  const [again, setAgain] = useState(0);                  // when Try Again was clicked
+  const [stopped, setStopped] = useState(null);           // the folder Cancel was clicked on, with nowhere to go back to
+  const reachNow = remoteDir ? rdirs.reach(loc.path) : null;
+  const reach = reachOf(reachNow, { late: waitShown, again: !!again, stopped: stopped === loc.path });
+  useEffect(() => { setAgain(0); setStopped(null); }, [loc.path]);
+  useEffect(() => {
+    if (!again || listBusy) return undefined;
+    const id = setTimeout(() => setAgain(0), Math.max(0, 600 - (Date.now() - again)));       // seen, however soon the answer comes
+    return () => clearTimeout(id);
+  }, [again, listBusy]);
+  useEffect(() => {
+    if (reach !== 'gone' || stopped === loc.path) return undefined;
+    const id = setInterval(() => rdirs.refresh(loc.path), RETRY_AWAY_MS);
+    return () => clearInterval(id);
+  }, [reach, stopped, loc.path]);
+  const tryAgain = () => { setStopped(null); setAgain(Date.now()); rdirs.refresh(loc.path); };
+  const stopTrying = () => { if (tab.back.length) goBack(); else { setAgain(0); setStopped(loc.path); } };
   // Recents and the Trash go by date (newest first), unless another order is chosen
   const sortBy = (loc.type === 'recent' || loc.type === 'trash') && !tab.sortChosen ? { by: 'date', desc: true } : tab.sort;
   // what the list's extra columns need, asked once per file until something changes
@@ -479,7 +498,7 @@ export default function Files() {
     // not in a cloud account: its status bar tells its own space, and statfs there waits for the provider
     if (!curAcc && !dir.includes('/.local/share/lordos/remote/')) fs.freeAsync(dir).then((f) => put({ free: f }), () => {});
     return () => { live = false; };
-  }, [curRemote ? curDir : null, version, !!curAcc]);
+  }, [curRemote ? curDir : null, version, !!curAcc, !!reachNow && reachNow.away]);
   const readOnly = useMemo(() => {
     if (!curDir) return false;
     if (curRemote) return !!remoteInfo && remoteInfo.path === curDir && remoteInfo.writable === false;
@@ -1585,6 +1604,14 @@ export default function Files() {
   // a cloud account waiting for a new sign-in is not tried again by itself: its folder says so instead of "empty", with
   // the way to Sign In Again in Settings and, for a provider with a known problem in rclone, why and rclone's issue
   const waitAcc = curAcc && loc.type === 'dir' && curAcc.state === 'signin' ? curAcc : null;
+  // whose computer it is: the share by its own name, a Cloud account's folder by the account's
+  const reachVol = reach ? volumes.find((v) => loc.path === v.path || loc.path.startsWith(`${v.path}/`)) : null;
+  const reachName = !reach ? '' : reachVol ? placeTitle({ type: 'dir', path: reachVol.path }) : listAcc ? listAcc.name : title;
+  const reachText = !reach || waitAcc ? null : tr(reach === 'gone' ? 'files.reach.gone' : 'files.reach.trying', { name: reachName });
+  const reachPage = reachText && (reach === 'gone' || !entries.length) ? (
+    <EmptyState title={reachText} hint={reach === 'gone' ? tr(stopped === loc.path ? 'files.reach.hintStopped' : 'files.reach.hint') : null}
+      action={reach === 'gone' ? <Button primary label={tr('files.reach.again')} onClick={tryAgain} /> : <Button label={tr('files.cancel')} onClick={stopTrying} />} />
+  ) : null;
   const known = waitAcc ? cloudModel.knownIssue(waitAcc.kind) : null;
   // #407: each tab's list opens where it was left (scrollmemo.js), a new place at the top
   const placeK = placeKey(loc);
@@ -1596,7 +1623,7 @@ export default function Files() {
     scrollKey: `${tab.id}|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}|${loc.root || ''}|${loc.query || ''}|${split ? split.side : ''}`,
     reveal: revealed, follow, gridNode,
     selected, lead: lead.current, cut, renaming, dnd, hidden, expanded, showFolder: loc.type === 'search' || loc.type === 'recent' || loc.type === 'tag',
-    emptyText: waitAcc ? tr('cloud.files.signin', { name: waitAcc.name }) : (error === 'archive-invalid' ? tr('docs.err.invalid') : error) || (entries.loading ? (loc.type === 'search' ? tr('files.searching') : waitShown ? tr('files.loading') : ' ') : null) || (loc.type === 'archive' && archiveState(loc.path)?.state === 'loading' ? tr('docs.loading') : null) || (loc.type === 'network' && netState.running ? lanStatus(netState, 0) : null) || (loc.type === 'trash' ? tr('files.trashEmpty') : loc.type === 'search' ? tr('files.noResults') : tr('files.empty')),
+    emptyText: waitAcc ? tr('cloud.files.signin', { name: waitAcc.name }) : reachText || (error === 'archive-invalid' ? tr('docs.err.invalid') : error) || (entries.loading ? (loc.type === 'search' ? tr('files.searching') : waitShown ? tr('files.loading') : ' ') : null) || (loc.type === 'archive' && archiveState(loc.path)?.state === 'loading' ? tr('docs.loading') : null) || (loc.type === 'network' && netState.running ? lanStatus(netState, 0) : null) || (loc.type === 'trash' ? tr('files.trashEmpty') : loc.type === 'search' ? tr('files.noResults') : tr('files.empty')),
     emptyHint: known ? tr(known.key) : null,
     emptyAction: waitAcc ? (
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -1797,8 +1824,8 @@ export default function Files() {
   const cappedText = cappedNotice(entries, loc.type, tr, formatNumber);
   // (the cap notice has its own bar over the items, outside every skin region: in the status bar it ran into the zoom
   // slider mid-sentence, RC1-02)
-  const statusText = msg || (loc.type === 'network' ? netStatus(netState, entries.foundCount || 0, entries.hiddenDevices || 0) : [sel.length ? tr('files.status.selected', { count: formatNumber(sel.length), total: formatNumber(shownItems.length), plural: sel.length }) : tr('files.items', { count: formatNumber(flat.length), plural: flat.length }),
-    waitShown && loc.type !== 'search' ? tr('files.status.waiting') : '',
+  const statusText = msg || (loc.type === 'network' ? netStatus(netState, entries.foundCount || 0, entries.hiddenDevices || 0) : [sel.length ? tr('files.status.selected', { count: formatNumber(sel.length), total: formatNumber(shownItems.length), plural: sel.length }) : reachPage ? '' : tr('files.items', { count: formatNumber(flat.length), plural: flat.length }),
+    waitShown && loc.type !== 'search' && !reach ? tr('files.status.waiting') : '',
     sel.length === 1 && withSafes && safeModel.isSafeEntry(sel[0]) ? fileSizeText(sel[0]) : '',
     curAcc ? footerLine(curAcc) : inSafe ? spaceText(inSafe) : freeSpace ? tr('files.status.free', { free: formatBytes(freeSpace.free) }) : ''].filter(Boolean).join(curAcc ? ' · ' : ', '));
   const skinned = useSkinned('files');
@@ -1968,6 +1995,15 @@ export default function Files() {
             <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.callout, color: t.text, textAlign: 'start' }}>{cappedText}</Text>
           </View>
         ) : null}
+        {/* a share that hasn't answered yet, over what was in it the last time */}
+        {reachText && !reachPage ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingHorizontal: spacing.m, paddingVertical: 5, minHeight: 32,
+            backgroundColor: t.mode === 'dark' ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.035)' }}>
+            <Hairline edge="bottom" />
+            <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.callout, color: t.text, textAlign: 'start' }}>{reachText}</Text>
+            <Button small label={tr('files.cancel')} onClick={stopTrying} />
+          </View>
+        ) : null}
         {/* tabs */}
         {tabs.length > 1 && (
           <View style={{ flexDirection: 'row', height: 28, backgroundColor: t.mode === 'dark' ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.045)' }}>
@@ -1998,11 +2034,12 @@ export default function Files() {
             <View key="active-body" style={{ flex: 1 }} onMouseDown={() => { if (renaming) commitRename(); setSelected(new Set()); }} onContextMenu={onBgContext}
               {...(curDir ? { dropPath: curDir } : {})}>
               <SkinRegion app="files" region="itemView" model={vm}>
-                {view === 'icons' && <IconView groups={groups} ctx={viewCtx} />}
-                {view === 'list' && <ListView groups={groups} ctx={viewCtx} sort={sortBy} onSort={setSort} />}
-                {view === 'columns' && <ColumnView root={curDir || fs.home()} chain={tab.chain} setChain={(chain) => patchTab((x) => chainStep(x, chain, viewCtx.isDir))} entriesOf={entriesOf} ctx={viewCtx} sort={tab.sort}
+                {reachPage}
+                {!reachPage && view === 'icons' && <IconView groups={groups} ctx={viewCtx} />}
+                {!reachPage && view === 'list' && <ListView groups={groups} ctx={viewCtx} sort={sortBy} onSort={setSort} />}
+                {!reachPage && view === 'columns' && <ColumnView root={curDir || fs.home()} chain={tab.chain} setChain={(chain) => patchTab((x) => chainStep(x, chain, viewCtx.isDir))} entriesOf={entriesOf} ctx={viewCtx} sort={tab.sort}
                   widths={prefs.colWidths} onWidth={onColWidth} />}
-                {view === 'gallery' && <GalleryView entries={flat} ctx={viewCtx} />}
+                {!reachPage && view === 'gallery' && <GalleryView entries={flat} ctx={viewCtx} />}
               </SkinRegion>
             </View>
           );
@@ -2022,7 +2059,7 @@ export default function Files() {
                 <PaneStrip title={otherTitle} active={false} onPress={() => activatePane()} />
                 <OtherPane pane={split.other} sel={split.sel} dnd={dnd} hidden={hidden} safeTop={withSafes && split.other.loc.type === 'dir' && isSafeTop(safeMap, split.other.loc.path)} launcherApps={launcherApps} foldersFirst={prefs.foldersFirst}
                   showExtensions={prefs.showExtensions} columns={columns} contentW={paneW} cut={cut} statOf={statOf} onActivate={activatePane}
-                  remote={(dir) => (fs.isRemote(dir) ? rdirs.get(dir) : null)}
+                  remote={(dir) => (fs.isRemote(dir) ? rdirs.get(dir) : null)} placeName={otherTitle}
                   side={split.side} scrollAt={scrollFor(scrollMemo.current, OTHER, placeKey(split.other.loc))}
                   onScrollAt={(y) => noteScroll(scrollMemo.current, OTHER, placeKey(split.other.loc), y)}
                   emptyText={split.other.loc.type === 'network' || split.other.loc.type === 'search' ? tr('files.split.clickToShow') : split.other.loc.type === 'trash' ? tr('files.trashEmpty') : tr('files.empty')} />

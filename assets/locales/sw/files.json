@@ -1,4 +1,9 @@
 {
+  "reach.trying": "Inajaribu kufikia {name}…",
+  "reach.gone": "“{name}” haifikiki",
+  "reach.hint": "Huenda kompyuta inayoshiriki folda hii imelala, imezimwa au iko kwenye mtandao mwingine. Faili inaendelea kujaribu na itaonyesha folda mara tu itakapojibu.",
+  "reach.hintStopped": "Kompyuta inayoshiriki folda hii haikujibu.",
+  "reach.again": "Jaribu Tena",
   "actions": "Vitendo",
   "cancel": "Ghairi",
   "close": "Funga",

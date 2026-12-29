@@ -63,7 +63,7 @@ static int resolve_read(const char *path, char *out) {
     if (path[0] == '/') snprintf(full, sizeof full, "%s", path);
     else if (!home_real(home)) snprintf(full, sizeof full, "%s/%s", home, path);
     else return -1;
-    if (!realpath(full, out)) return -1;
+    if (!fsfar_realpath(full, out)) return -1;
     return fsops_allowed(out) ? 0 : -1;
 }
 
@@ -71,7 +71,7 @@ static int resolve_read(const char *path, char *out) {
 static int resolve_font(const char *path, char *out) {
     if (!resolve_read(path, out)) return 0;
     char full[PATH_MAX];
-    if (!path || path[0] != '/' || !realpath(path, full)) return -1;
+    if (!path || path[0] != '/' || !fsfar_realpath(path, full)) return -1;
     static const char *const roots[] = { "/usr/share/fonts/", "/usr/local/share/fonts/", NULL };
     for (int i = 0; roots[i]; i++)
         if (!strncmp(full, roots[i], strlen(roots[i]))) { snprintf(out, PATH_MAX, "%s", full); return 0; }
@@ -80,16 +80,16 @@ static int resolve_font(const char *path, char *out) {
         char a[PATH_MAX];
         snprintf(a, sizeof a, "%s/fonts/", assets);
         char ra[PATH_MAX];
-        if (realpath(a, ra) && !strncmp(full, ra, strlen(ra)) && full[strlen(ra)] == '/') { snprintf(out, PATH_MAX, "%s", full); return 0; }
+        if (fsfar_realpath(a, ra) && !strncmp(full, ra, strlen(ra)) && full[strlen(ra)] == '/') { snprintf(out, PATH_MAX, "%s", full); return 0; }
     }
     return -1;
 }
 
 static int open_file(const char *real) {
-    int fd = open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
+    int fd = fsfar_open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
     struct stat st;
     if (fd < 0) return -1;
-    if (fstat(fd, &st) || !S_ISREG(st.st_mode)) { close(fd); errno = EINVAL; return -1; }
+    if (fsfar_fstat(fd, &st) || !S_ISREG(st.st_mode)) { fsfar_close(fd); errno = EINVAL; return -1; }
     fcntl(fd, F_SETFL, 0);
     return fd;
 }
@@ -98,7 +98,7 @@ static int open_file(const char *real) {
 static int open_new(const char *path) {
     char target[PATH_MAX + 300];
     if (!path || js_sys_resolve_target(path, target, sizeof target)) return -1;
-    return open(target, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
+    return fsfar_open(target, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
 }
 
 /* the output of a call: a file made on a worker (ticket.h), or a path, made here */
@@ -163,7 +163,7 @@ static struct { int sid; char id[48]; } pdf_ids[PDF_IDS];
 static void file_id(int fd, char *out, size_t cap) {
     struct stat st;
     out[0] = 0;
-    if (fd >= 0 && !fstat(fd, &st)) snprintf(out, cap, "%llx:%llx", (unsigned long long)st.st_dev, (unsigned long long)st.st_ino);
+    if (fd >= 0 && !fsfar_fstat(fd, &st)) snprintf(out, cap, "%llx:%llx", (unsigned long long)st.st_dev, (unsigned long long)st.st_ino);
 }
 static void pdf_id_set(int sid, const char *id) {
     int k = -1;
@@ -205,7 +205,7 @@ static JSValue f_keep_password(JSContext *c, JSValueConst t, int argc, JSValueCo
     if (hands_delivering() || hands_agent_owns_input()) { if (h > 0) secfield_close(h); return js_throw_code(c, "hands.refused", NULL); }
     const char *p = arg_str(c, argc, argv, 0);
     char real[PATH_MAX], id[48] = "";
-    if (p && !resolve_read(p, real)) { int fd = open_file(real); file_id(fd, id, sizeof id); if (fd >= 0) close(fd); }
+    if (p && !resolve_read(p, real)) { int fd = open_file(real); file_id(fd, id, sizeof id); fsfar_close(fd); }
     if (p) JS_FreeCString(c, p);
     DocKeep k = { id, -1 };
     if (h > 0 && id[0]) secfield_take(h, doc_keep_use, &k);
@@ -296,7 +296,7 @@ static int open_volumes(JSContext *c, JSValueConst v, DocInitFd *init, JSValue *
         int fd = bad ? -1 : open_file(real);
         if (fd < 0) {
             int e = errno;
-            for (int k = 0; k < i; k++) close(init[k].fd);
+            for (int k = 0; k < i; k++) fsfar_close(init[k].fd);
             *exc = bad ? throw_path(c) : js_throw_code(c, "fs.openFailed", "errno", lerr_errno(e), NULL);
             return -1;
         }
@@ -384,10 +384,10 @@ static JSValue f_arc_extract(JSContext *c, JSValueConst t, int argc, JSValueCons
     int existing = argc > 3 && JS_ToBool(c, argv[3]) > 0;
     int dfd = sfd, e = 0;
     if (dfd >= 0) { /* the folder that was opened, and not its path again */ }
-    else if (!existing && mkdir(target, 0755)) e = errno;
-    else if ((dfd = open(target, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)) < 0) e = errno;
+    else if (!existing && fsfar_mkdir(target, 0755)) e = errno;
+    else if ((dfd = fsfar_open(target, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)) < 0) e = errno;
     if (dfd < 0) {
-        for (int i = 0; i < n; i++) close(init[i].fd);
+        for (int i = 0; i < n; i++) fsfar_close(init[i].fd);
         free(init);
         return e == EEXIST ? js_throw_code(c, "fs.exists", NULL) : js_throw_code(c, "sys.errno", "errno", lerr_errno(e), NULL);
     }
@@ -398,7 +398,7 @@ static JSValue f_arc_extract(JSContext *c, JSValueConst t, int argc, JSValueCons
     for (int i = 0; i < n && !marked; i++) marked = fsops_marks_read(init[i].fd, &am->m);
     if (marked > 0 && (fsops_marks_one(dfd, &am->m) || (am->fd = fcntl(dfd, F_DUPFD_CLOEXEC, 3)) < 0)) marked = -1;
     if (marked < 0) {
-        for (int i = 0; i < n; i++) close(init[i].fd);
+        for (int i = 0; i < n; i++) fsfar_close(init[i].fd);
         close(dfd);
         free(init); free(am);
         if (!existing) rmdir(target);
@@ -452,9 +452,9 @@ static JSValue f_arc_create(JSContext *c, JSValueConst t, int argc, JSValueConst
         bad = !p || resolve_read(p, real);
         if (p) JS_FreeCString(c, p);
         if (bad) break;
-        int fd = open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
+        int fd = fsfar_open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
         struct stat st;
-        if (fd < 0 || fstat(fd, &st) || !(S_ISREG(st.st_mode) || S_ISDIR(st.st_mode))) { if (fd >= 0) close(fd); bad = 1; break; }
+        if (fd < 0 || fsfar_fstat(fd, &st) || !(S_ISREG(st.st_mode) || S_ISDIR(st.st_mode))) { fsfar_close(fd); bad = 1; break; }
         const char *base = strrchr(real, '/');
         base = base && base[1] ? base + 1 : "x";
         /* slot k: the fds go in this order (doc.c keeps the order when sending them) */
@@ -468,7 +468,7 @@ static JSValue f_arc_create(JSContext *c, JSValueConst t, int argc, JSValueConst
     int ofd = bad ? -1 : output(c, argv[1]);
     int eexist = errno == EEXIST;
     if (bad || ofd < 0) {
-        for (int i = 0; i < k; i++) close(init[i].fd);
+        for (int i = 0; i < k; i++) fsfar_close(init[i].fd);
         free(init);
         jb_free(&items);
         return !bad && eexist ? js_throw_code(c, "fs.exists", NULL) : throw_path(c);

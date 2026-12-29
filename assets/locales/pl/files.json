@@ -1,4 +1,9 @@
 {
+  "reach.trying": "Próba połączenia z {name}…",
+  "reach.gone": "Nie można połączyć się z „{name}”",
+  "reach.hint": "Komputer, który udostępnia ten folder, może być uśpiony, wyłączony lub w innej sieci. Pliki próbuje dalej i pokaże folder, gdy tylko komputer odpowie.",
+  "reach.hintStopped": "Komputer, który udostępnia ten folder, nie odpowiedział.",
+  "reach.again": "Spróbuj ponownie",
   "actions": "Czynności",
   "cancel": "Anuluj",
   "close": "Zamknij",

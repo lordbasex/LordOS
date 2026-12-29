@@ -465,11 +465,11 @@ static int connect_tcp(const char *host, int port, const char **why) {
  * mounted disk (fsops_allowed); a regular file of at most 4 MB. */
 static int open_user_file(const char *path) {
     char full[PATH_MAX * 2], real[PATH_MAX];
-    if (user_path(path, full, sizeof full) || !realpath(full, real) || !fsops_allowed(real)) return -1;
-    int fd = open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
+    if (user_path(path, full, sizeof full) || !fsfar_realpath(full, real) || !fsops_allowed(real)) return -1;
+    int fd = fsfar_open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
     if (fd < 0) return -1;
     struct stat st;
-    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size > (off_t)(4 << 20)) { close(fd); return -1; }
+    if (fsfar_fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size > (off_t)(4 << 20)) { fsfar_close(fd); return -1; }
     fcntl(fd, F_SETFL, 0);
     return fd;
 }
@@ -482,7 +482,7 @@ int sql_open_ca(const char *path, const char **why) {
     *why = "tls";
     if (fd < 0 || user_path(path, full, sizeof full)) return -1;
     if (!sh_file_served(full) && !sh_fd_served(fd)) return fd;
-    close(fd);
+    fsfar_close(fd);
     *why = "caserved";
     return -1;
 }
@@ -500,7 +500,7 @@ static int ssh_key_real(const char *path, char *real) {
     else if (h) snprintf(full, sizeof full, "%s/%s", h, path);
     else return -1;
     struct stat st;
-    if (!realpath(full, real) || !fsops_allowed(real) || stat(real, &st) || !S_ISREG(st.st_mode) ||
+    if (!fsfar_realpath(full, real) || !fsops_allowed(real) || fsfar_stat(real, &st) || !S_ISREG(st.st_mode) ||
         st.st_uid != getuid() || (st.st_mode & 077) || st.st_size > (off_t)(64 << 10)) return -1;
     return 0;
 }

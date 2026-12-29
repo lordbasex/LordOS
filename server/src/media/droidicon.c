@@ -67,6 +67,18 @@ int droidicon_path_refused(const char *path) {
     return !strncmp(r, d, dl) && (r[dl] == '/' || !r[dl]);
 }
 
+int droidicon_fd_refused(int fd) {
+    char dir[PATH_MAX], rdir[PATH_MAX], link[64], at[PATH_MAX];
+    if (icon_dir(dir, sizeof dir)) return 0;
+    const char *d = realpath(dir, rdir) ? rdir : dir;
+    snprintf(link, sizeof link, "/proc/self/fd/%d", fd);
+    ssize_t n = readlink(link, at, sizeof at - 1);
+    if (n <= 0) return 1;
+    at[n] = 0;
+    size_t dl = strlen(d);
+    return !strncmp(at, d, dl) && (at[dl] == '/' || !at[dl]);
+}
+
 static Image *droidicon_get(const char *pkg) {
     if (!enabled || !droidicon_pkg_ok(pkg)) return NULL;
     char dir[PATH_MAX], name[DROIDICON_PKG_MAX + 8], key[DROIDICON_PKG_MAX + 64];

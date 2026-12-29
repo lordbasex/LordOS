@@ -211,13 +211,13 @@ static int check_background(const char *path, char *real, size_t n, int *video) 
     if (wall) snprintf(full, sizeof full, "%s/wallpapers/%s", js_sys_assets(), path + 17);
     else if (cat) snprintf(full, sizeof full, "%s/studio/backgrounds/%s", js_sys_assets(), path + 25);
     else snprintf(full, sizeof full, "%s", path);
-    if (!realpath(full, r)) return -1;
+    if (!fsfar_realpath(full, r)) return -1;
     if (wall || cat) {
         snprintf(dir, sizeof dir, wall ? "%s/wallpapers" : "%s/studio/backgrounds", js_sys_assets());
         if (!inside(r, dir)) return -1;
     } else if (store) {
         struct stat st;
-        if (!inside(r, BG_STORE) || stat(r, &st) || !S_ISREG(st.st_mode) || st.st_uid != 0) return -1;
+        if (!inside(r, BG_STORE) || fsfar_stat(r, &st) || !S_ISREG(st.st_mode) || st.st_uid != 0) return -1;
     } else if (!fsops_allowed(r)) return -1;
     const char *dot = strrchr(r, '.');
     char ext[8] = "";

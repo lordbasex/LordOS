@@ -1,5 +1,6 @@
 /* doc.c — lord-doc sessions on the lord-server side (see doc.h and proto.h). */
 #include "doc.h"
+#include "../fsops.h"
 #include "proto.h"
 #include "wire.h"
 #include "../sec/json.h"
@@ -159,7 +160,7 @@ static void ev_simple(int sid, int req, const char *type, const char *data) {
 
 static void req_free(Req *r) {
     if (!r) return;
-    for (int i = 0; i < r->nfds; i++) if (r->fds[i] >= 0) close(r->fds[i]);
+    for (int i = 0; i < r->nfds; i++) fsfar_close(r->fds[i]);
     free(r->json);
     free(r);
 }

@@ -1,4 +1,9 @@
 {
+  "reach.trying": "正在嘗試連接「{name}」…",
+  "reach.gone": "無法連接「{name}」",
+  "reach.hint": "共享此資料夾的電腦可能正在睡眠、已關機或在另一個網路上。「檔案」會繼續嘗試，並在它回應後立即顯示資料夾。",
+  "reach.hintStopped": "共享此資料夾的電腦沒有回應。",
+  "reach.again": "再試一次",
   "actions": "動作",
   "cancel": "取消",
   "close": "關閉",

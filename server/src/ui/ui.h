@@ -346,6 +346,9 @@ int   text_direction(const char *s);                       /* 1 if the first str
 Image *image_get(const char *path);          /* adds a holder: image_release when done */
 #define IMG_STAMP_MAX 40                    /* a thumbnail's file version ("<mtime>.<size>") */
 Image *image_get_thumb(const char *path, int max, const char *stamp);   /* decoded off this thread, to fit max x max; empty until then */
+/* one on another computer's file system, read by a worker with image_far_read (js.c), which gives its bytes, or NULL (*away: that computer doesn't answer) */
+Image *image_get_far(const char *path, int max, const char *stamp);
+extern unsigned char *(*image_far_read)(const char *path, size_t *len, int *away);
 int    image_async_fd(void);                 /* readable when thumbnails are ready (-1 before the first) */
 int    image_async_dispatch(void);           /* puts them in; repaints their nodes; how many */
 void   image_thumb_size(int w, int h, int max, int *tw, int *th);

@@ -74,11 +74,11 @@ static int open_user_file(const char *path) {
     if (path[0] == '/') snprintf(full, sizeof full, "%s", path);
     else if (h) snprintf(full, sizeof full, "%s/%s", h, path);
     else return -1;
-    if (!realpath(full, real) || !fsops_allowed(real)) return -1;
-    int fd = open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
+    if (!fsfar_realpath(full, real) || !fsops_allowed(real)) return -1;
+    int fd = fsfar_open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
     if (fd < 0) return -1;
     struct stat st;
-    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size > (off_t)(64 << 20)) { close(fd); return -1; }
+    if (fsfar_fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size > (off_t)(64 << 20)) { fsfar_close(fd); return -1; }
     fcntl(fd, F_SETFL, 0);
     return fd;
 }
@@ -89,20 +89,20 @@ static int open_user_file(const char *path) {
 static int open_import_file(const char *path) {
     char real[PATH_MAX];
     if (!path || !path[0] || fsops_resolve_readable(path, real, NULL) || !fsops_allowed(real)) return -1;
-    int fd = open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
+    int fd = fsfar_open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
     if (fd < 0) return -1;
     struct stat st;
-    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size > IMPORT_MAX) { close(fd); return -1; }
+    if (fsfar_fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size > IMPORT_MAX) { fsfar_close(fd); return -1; }
     fcntl(fd, F_SETFL, 0);
     return fd;
 }
 static int open_export_file(const char *path) {
     char real[PATH_MAX];
     if (!path || !path[0] || fsops_resolve_target(path, real, sizeof real, NULL, 0, NULL)) return -1;
-    int fd = open(real, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOCTTY | O_NOFOLLOW, 0600);
+    int fd = fsfar_open(real, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOCTTY | O_NOFOLLOW, 0600);
     if (fd < 0) return -1;
     struct stat st;
-    if (fstat(fd, &st) || !S_ISREG(st.st_mode)) { close(fd); return -1; }
+    if (fsfar_fstat(fd, &st) || !S_ISREG(st.st_mode)) { fsfar_close(fd); return -1; }
     return fd;
 }
 
@@ -402,7 +402,7 @@ static int x_open_ro(const char *path, int att) {
         return f;
     }
     char real[PATH_MAX], got[PATH_MAX];
-    if (!realpath(path, real) || real[0] != '/' || !real[1]) return -1;
+    if (!fsfar_realpath(path, real) || real[0] != '/' || !real[1]) return -1;
     int root = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (root < 0) return -1;
     int f = mx_open_beneath(root, real + 1);     /* a part swapped for a link since realpath: refused */

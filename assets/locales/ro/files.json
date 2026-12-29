@@ -1,4 +1,9 @@
 {
+  "reach.trying": "Se încearcă accesarea {name}…",
+  "reach.gone": "„{name}” nu poate fi accesat",
+  "reach.hint": "Computerul care îl partajează poate fi în repaus, oprit sau în altă rețea. Fișiere continuă să încerce și afișează dosarul imediat ce răspunde.",
+  "reach.hintStopped": "Computerul care îl partajează nu a răspuns.",
+  "reach.again": "Încearcă din nou",
   "actions": "Acțiuni",
   "cancel": "Anulează",
   "close": "Închide",

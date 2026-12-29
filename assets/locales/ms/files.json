@@ -1,4 +1,9 @@
 {
+  "reach.trying": "Cuba mencapai {name}…",
+  "reach.gone": "“{name}” tidak dapat dicapai",
+  "reach.hint": "Komputer yang berkongsi folder ini mungkin sedang tidur, dimatikan atau berada di rangkaian lain. Fail terus mencuba dan memaparkan folder sebaik sahaja komputer itu menjawab.",
+  "reach.hintStopped": "Komputer yang berkongsi folder ini tidak menjawab.",
+  "reach.again": "Cuba Lagi",
   "actions": "Tindakan",
   "cancel": "Batal",
   "close": "Tutup",

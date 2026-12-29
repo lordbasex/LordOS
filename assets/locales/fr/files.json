@@ -1,4 +1,9 @@
 {
+  "reach.trying": "Tentative d'accès à {name}…",
+  "reach.gone": "Impossible d'accéder à « {name} »",
+  "reach.hint": "L'ordinateur qui le partage est peut-être en veille, éteint ou sur un autre réseau. Fichiers continue d'essayer et affiche le dossier dès qu'il répond.",
+  "reach.hintStopped": "L'ordinateur qui le partage n'a pas répondu.",
+  "reach.again": "Réessayer",
   "actions": "Actions",
   "cancel": "Annuler",
   "close": "Fermer",

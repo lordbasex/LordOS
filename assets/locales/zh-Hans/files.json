@@ -1,4 +1,9 @@
 {
+  "reach.trying": "正在尝试连接“{name}”…",
+  "reach.gone": "无法连接“{name}”",
+  "reach.hint": "共享此文件夹的电脑可能正在睡眠、已关机或在另一个网络上。“文件”会继续尝试，并在它响应后立即显示文件夹。",
+  "reach.hintStopped": "共享此文件夹的电脑没有响应。",
+  "reach.again": "重试",
   "actions": "操作",
   "cancel": "取消",
   "close": "关闭",

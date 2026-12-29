@@ -154,7 +154,7 @@ static int output(JSContext *c, JSValueConst v, char *tmp, size_t tn, char *dst,
     if (ticket_take(c, v, TK_MEDIA, &m)) return -3;
     if (snprintf(tmp, tn, "%s", m.tmp) >= (int)tn || snprintf(dst, dn, "%s", m.real) >= (int)dn) { tmp[0] = 0; fsasync_drop(&m); return -1; }
     int fd = m.fd;
-    if (m.dirfd >= 0) close(m.dirfd);
+    fsfar_close(m.dirfd);
     free(m.tmp);
     free(m.real);
     return fd;
@@ -173,7 +173,7 @@ static int input(JSContext *c, JSValueConst v, char *real, size_t n) {
     int ok = m.real && fsops_allowed(m.real);       /* media_open_input's places, not all that lord.fs reads */
     if (ok && real) snprintf(real, n, "%s", m.real);
     free(m.real);
-    if (!ok) { close(m.fd); return -1; }
+    if (!ok) { fsfar_close(m.fd); return -1; }
     return m.fd;
 }
 
@@ -193,7 +193,7 @@ static JSValue f_play(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     int in = input(c, argv[1], real, sizeof real);
     if (in < 0) { ret = path_error(c, -1); goto out; }
     MediaSrc *s = media_src_new(SK_PLAYER, app);
-    if (!s) { close(in); ret = js_throw_code(c, "media.tooMany", NULL); goto out; }
+    if (!s) { fsfar_close(in); ret = js_throw_code(c, "media.tooMany", NULL); goto out; }
     int ring = -1, render = -1;
     char appname[64];
     opt_str(c, o, "appName", appname, sizeof appname);
@@ -218,7 +218,7 @@ static JSValue f_play(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     if (ambient) media_ambient_new(s, real, opt_int(c, o, "cacheMb", 1024, 0, 65536), fpscap);
     int fds[3] = { in, ring, render };
     s->sock = media_spawn(MK_PLAY, params, fds, 3, &s->pid);
-    close(in);
+    fsfar_close(in);
     if (render >= 0) close(render);
     if (s->sock < 0) { media_src_close(s); ret = js_throw_code(c, "media.noHelper", NULL); goto out; }
     ret = JS_NewInt32(c, s->id);
@@ -417,7 +417,7 @@ static JSValue f_image(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     if (in < 0) ret = path_error(c, -1);
     else {
         MediaSrc *s = media_src_new(SK_IMAGE, app);
-        if (!s) { close(in); ret = js_throw_code(c, "media.tooMany", NULL); }
+        if (!s) { fsfar_close(in); ret = js_throw_code(c, "media.tooMany", NULL); }
         else {
             s->job = media_job(0, MW_IMAGE, JP_IMAGE, &in, 1, 0, 0, NULL, NULL, NULL, s->id);
             ret = JS_NewInt32(c, s->id);
@@ -476,7 +476,7 @@ static JSValue file_job(JSContext *c, int argc, JSValueConst *argv, int kind, co
     char tmp[PATH_MAX + 64], dst[PATH_MAX];
     int in = app && path && argc > 2 ? media_open_input(path, NULL, 0) : -1;
     int o = in >= 0 ? output(c, argv[2], tmp, sizeof tmp, dst, sizeof dst) : -1;
-    if (in < 0 || o < 0) { if (in >= 0) close(in); ret = path_error(c, in < 0 ? -1 : o); }
+    if (in < 0 || o < 0) { if (in >= 0) fsfar_close(in); ret = path_error(c, in < 0 ? -1 : o); }
     else {
         int fds[2] = { in, o };
         int id = media_job(0, kind, JP_FILE, fds, 2, 0, 0, params, tmp, dst, 0);

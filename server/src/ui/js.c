@@ -64,6 +64,7 @@
 #include "js_wm.h"
 #include "js_disk.h"
 #include "../fsasync.h"
+#include "../fsops.h"
 #include "../fswatch.h"
 #include "js_login.h"
 #include "js_imager.h"
@@ -87,7 +88,10 @@
 #include "../term/term.h"
 #include "lord_version.h"           /* build/gen: version, channel and build (Makefile) */
 
+#include <errno.h>
+#include <fcntl.h>
 #include <libgen.h>
+#include <sys/stat.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -567,6 +571,34 @@ static JSValue f_set_style(JSContext *c, JSValueConst this_val, int argc, JSValu
     return JS_UNDEFINED;
 }
 
+/* A picture on another computer's file system, whole (image_far_read, on the thumbnails' worker): the image cache decodes it from
+ * memory. An Android app's exported icon isn't one, by any path (media/droidicon.h) */
+#define FAR_PICTURE_MAX (128u << 20)
+typedef struct { unsigned char *b; size_t len; char path[]; } FarPicture;
+static void far_picture_read(void *arg) {
+    FarPicture *f = arg;
+    struct stat st;
+    int fd = open(f->path, O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+    if (fd < 0) return;
+    if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size > 0 && st.st_size <= FAR_PICTURE_MAX && !droidicon_fd_refused(fd) &&
+        (f->b = malloc((size_t)st.st_size))) {
+        ssize_t r;
+        while (f->len < (size_t)st.st_size && ((r = read(fd, f->b + f->len, (size_t)st.st_size - f->len)) > 0 || (r < 0 && errno == EINTR))) if (r > 0) f->len += (size_t)r;
+    }
+    close(fd);
+}
+static void far_picture_free(void *arg) { FarPicture *f = arg; free(f->b); free(f); }
+static unsigned char *far_picture(const char *path, size_t *len, int *away) {
+    FarPicture *f = calloc(1, sizeof *f + strlen(path) + 1);
+    if (!f) return NULL;
+    strcpy(f->path, path);
+    if (fsfar_call(path, far_picture_read, f, far_picture_free)) { *away = 1; return NULL; }
+    unsigned char *b = f->b;
+    *len = f->len;
+    free(f);
+    return b;
+}
+
 static JSValue f_set_prop(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc;
     const char *key = JS_ToCString(c, argv[1]);         /* before the node: see f_set_style */
@@ -608,7 +640,8 @@ static JSValue f_set_prop(JSContext *c, JSValueConst this_val, int argc, JSValue
                 }
                 /* the path may also be an "asset:" one (0.8.9: Workspaces' wallpaper slideshow decodes the next picture
                  * off this thread, sdk/slideshow.jsx) */
-                if (rest && rest[0] == '/') n->img = droidicon_path_refused(rest) ? NULL : image_get_thumb(rest, atoi(num), stamp);
+                if (rest && rest[0] == '/') n->img = fsfar_mount(rest, NULL, 0) ? image_get_far(rest, atoi(num), stamp)
+                                                      : droidicon_path_refused(rest) ? NULL : image_get_thumb(rest, atoi(num), stamp);
                 else if (rest && !strncmp(rest, "asset:", 6) && !strstr(rest, "..")) {
                     snprintf(path, sizeof path, "%s/%s", js_sys_assets(), rest + 6);
                     n->img = image_get_thumb(path, atoi(num), stamp);
@@ -620,6 +653,8 @@ static JSValue f_set_prop(JSContext *c, JSValueConst this_val, int argc, JSValue
              * file itself is never a picture here, by any path */
             int droid = !num && !svg && !strncmp(src, "android:", 8);
             if (droid) n->img = droidicon_get_spec(src);
+            else if (!num && !svg && fsfar_mount(path, NULL, 0))        /* the same check, once a worker has it open (far_picture) */
+                n->img = sl > 4 && !strcmp(src + sl - 4, ".svg") ? NULL : image_get_far(path, 0, NULL);
             else if (!num && !svg && !droidicon_path_refused(path))
                 n->img = sl > 4 && !strcmp(src + sl - 4, ".svg") ? svgicon_get(path, SVGICON_DEFAULT_SIDE, -1) : image_get(path);
             JS_FreeCString(c, src);
@@ -1154,6 +1189,7 @@ static void session_context(void) {
     JS_SetPropertyStr(ctx, lord, "screen", screen);
     JS_SetPropertyStr(ctx, lord, "version", JS_NewString(ctx, LORD_VERSION));
     js_sys_init();
+    image_far_read = far_picture;
     js_sys_register(ctx, lord);
     js_login_register(ctx, lord);      /* lord.login: what starts with the session starts once (loginonce.h) */
     js_term_register(ctx, lord);

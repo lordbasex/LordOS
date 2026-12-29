@@ -1,4 +1,9 @@
 {
+  "reach.trying": "Intentando llegar a {name}…",
+  "reach.gone": "No se puede llegar a «{name}»",
+  "reach.hint": "Puede que el ordenador que la comparte esté en reposo, apagado o en otra red. Archivos sigue intentándolo y muestra la carpeta en cuanto responda.",
+  "reach.hintStopped": "El ordenador que la comparte no ha respondido.",
+  "reach.again": "Reintentar",
   "actions": "Acciones",
   "cancel": "Cancelar",
   "close": "Cerrar",

@@ -8,6 +8,7 @@
  * rclone's vfs/stats "inUse" is not a count of open files: it is the VFS's reference count, 1 for as long as the mount
  * exists (#146), so the open files are always looked up in /proc. */
 #include "cloud_int.h"
+#include "../fsops.h"
 #include "../doc/wire.h"
 #include "../sec/json.h"
 #include "../errcode.h"
@@ -1000,7 +1001,7 @@ char *cf_delete(const char *const *paths, int n, int *req) {
         char *sl = strrchr(parent, '/');
         if (!sl) return bad_path("cloud.badPath", paths[i]);
         *sl = 0;
-        if (!realpath(parent, real) || strcmp(real, parent)) return bad_path("cloud.badPath", paths[i]);
+        if (!fsfar_realpath(parent, real) || strcmp(real, parent)) return bad_path("cloud.badPath", paths[i]);
     }
     DelJob *j = calloc(1, sizeof *j);
     if (!j || !(j->paths = calloc((size_t)n, sizeof *j->paths))) { free(j); return bad_path("cloud.failed", ""); }
