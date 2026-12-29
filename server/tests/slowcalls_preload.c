@@ -1,5 +1,5 @@
 /* slowcalls_preload.c — a test tool, never installed: a disk that takes its time for some calls (LD_PRELOAD in tests/backup_stop_scene.sh). What is slow is
- * said, and changed while it runs, in the file SLOW_CALLS: a line "MS PART-OF-THE-PATH call call …"; an empty file: nothing is. The program's first thread
+ * said, and changed while it runs, in ~/slow.txt: a line "MS PART-OF-THE-PATH call call …"; an empty file: nothing is. The program's first thread
  * is never made to wait: what is looked at is what the desktop does while others do. */
 #define _GNU_SOURCE
 #include <dirent.h>
@@ -23,8 +23,9 @@ static double rule_at;
 
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + t.tv_nsec / 1e9; }
 static void drag(const char *call, int dir, const char *path) {
-    const char *f = getenv("SLOW_CALLS");
-    if (!f || syscall(SYS_gettid) == getpid()) return;
+    const char *home = getenv("HOME");
+    char f[4096];
+    if (!home || snprintf(f, sizeof f, "%s/slow.txt", home) >= (int)sizeof f || syscall(SYS_gettid) == getpid()) return;
     int e = errno, ms = 0;
     char r[1024], part[256] = "", full[8192] = "", w[40];
     pthread_mutex_lock(&m);

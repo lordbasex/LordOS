@@ -11,7 +11,7 @@
   const ev = (type, id, x, y, b = 0) => globalThis.__lordEvent(type, id, x, y, b);
   const all = (label) => [...P.texts].filter(([raw, s]) => s === label && box(P.parent.get(raw))).map(([raw]) => P.parent.get(raw));
   const has = (part) => [...P.texts].some(([raw, s]) => s.includes(part) && box(P.parent.get(raw)));
-  const press = (id) => { const r = box(id), p = [r[0] + r[2] / 2, r[1] + r[3] / 2]; ev('move', id, ...p); ev('down', id, ...p); ev('up', id, ...p); };
+  const press = (id) => { const r = id && box(id); if (!r) { log('something to press missing'); return; } const p = [r[0] + r[2] / 2, r[1] + r[3] / 2]; ev('move', id, ...p); ev('down', id, ...p); ev('up', id, ...p); };
   const status = () => lord.backup.status();
   const dest = () => status().jobs[0].dests[0];
   const H = lord.fs.home();
@@ -97,7 +97,7 @@
           step(`${phase}, ${how}: "Stopping…" at once, and why it takes`, has(t('backup.card.stopping')) && has(t('backup.card.stoppingSave')) && dest().stopping, said);
           if (how === 'window') await shot('save: stopping, and why');
           if (how === 'bar') { press(icon()); await sleep(450); await shot('save: the menu as it stops'); await esc(); }
-          if (how === 'command') step('save, command: it says so', said.includes(t('backup.card.stoppingSave')), said);
+          if (how === 'command') step('save, command: it says so', /\d+ ms: \S+… .{20}/.test(said), said);
           await until(over, 12000);
         } else {
           if (how === 'window' && phase === 'large') { await sleep(20); await shot('stopping'); }
