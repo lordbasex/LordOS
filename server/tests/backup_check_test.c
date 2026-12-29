@@ -91,12 +91,14 @@ int main(void) {
     old_snapshot(t0, 0, s1);
     for (int i = 0; i < N; i++) put(name(i), 201900 + (size_t)i, i);         /* all new: nothing is linked from the first */
     put("big", 300099, 4);
-    old_snapshot(t0 + 1800, -1, s4);                                      /* encryption.json couldn't be read */
+    sleep(3);                                   /* they are from before the next ones begin, as nearly all are: their dates are believed (engine.h bk_doubt) */
+    time_t t1 = time(NULL);
+    old_snapshot(t1, -1, s4);                                      /* encryption.json couldn't be read */
     /* the key goes at every point: those files, from there on */
     struct stat st, st2;
     int mixed = 0;
     for (int at = 2; at < 200 && !mixed; at++) {
-        old_snapshot(t0 + 3600, at, s2);
+        old_snapshot(t1 + 1, at, s2);
         int wrong = 0, half = -1;
         uint8_t zero[BKC_KEY] = { 0 };
         for (int i = 0; i < N; i++) {
@@ -117,7 +119,7 @@ int main(void) {
         if (!mixed) { snprintf(c, sizeof c, "rm -rf '%s/%s'", M, s2); if (system(c)) return 2; }
     }
     CHECK(mixed, "a file whose key went halfway");
-    old_snapshot(t0 + 7200, 0, s3);                                       /* the next one, right, links them all again */
+    old_snapshot(t1 + 2, 0, s3);                                       /* the next one, right, links them all again */
     int e2 = 0, e3 = 0, c4 = 0, shared = 0;
     for (int i = 0; i <= N; i++) {
         const char *rel = i == N ? "big" : name(i);
@@ -129,6 +131,7 @@ int main(void) {
     CHECK(e2 > 0 && e3 == e2 && shared == e2, "wrong files go on by hard link: %d, %d, %d shared", e2, e3, shared);
     CHECK(c4 == N + 1, "all of that one is in the clear (%d)", c4);
 
+    sleep(3);
     snprintf(p, sizeof p, "%s/.config/lordos/backup.json", H);
     FILE *f = fopen(p, "w");
     if (!f) return 2;

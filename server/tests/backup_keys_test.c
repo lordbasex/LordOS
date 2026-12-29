@@ -1124,6 +1124,19 @@ static void folder_wrong(void) {
     char *left = sh("ls '%s/backups' | grep -c '%s'", at_disk, id);
     CHECK(!strcmp(left, "0"), "it is gone: %s", left);
     free(left); free(mid);
+    /* one that this computer hasn't joined, found out when its turn came: nothing is written, and the next session knows why */
+    pthread_mutex_lock(&mu);
+    Dest *d = (Dest *)dest_of(NULL, enc_);
+    int ours = d->ours;
+    d->ours = 0;
+    do_snapshot(d, 0);
+    d->ours = ours;
+    pthread_mutex_unlock(&mu);
+    bgsave_flush(NULL);
+    char *kept = sh("grep '%s' '%s'", enc_, state_path);
+    CHECK(strstr(kept, "\"error\":\"backup.notJoined\""), "remembered: %s", kept);
+    free(kept);
+    CHECK(!*(no = run_at("Personal", enc_)), "and it goes on: %s", no);
     free(sh("cp -a '%s' '%s/mine-kept'", mine_at, T));
 }
 /* this computer lost its copy of the set */
