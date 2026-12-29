@@ -2173,6 +2173,7 @@ export function CloudSettings({ row = 'overview', page, sheet, nonce }) {
   const { t: tr } = useLocale();
   const st = useCloud();
   const v = useStore(cloudView);
+  useStore(providerCache);
   useHere();
   // another app opened an account's page (wm.open('settings', { args: { section: 'cloud', page: id } }), index.jsx) with, or
   // without, Files' "New Encrypted Folder…" on it (#265): { page: id, sheet: 'encrypt' }. Once per link: not again when the
