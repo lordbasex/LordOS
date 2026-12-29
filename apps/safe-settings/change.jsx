@@ -81,7 +81,7 @@ export function useGuided(ctx, onClose) {
   const ways = (r) => { now.current.ways(r.ways); return r; };
   // said over the list, or in a notice where the window has gone
   const tell = (text) => { if (now.current.live()) now.current.note(text); else notify({ app: 'files', title: now.current.name, body: text }); };
-  const undo = (change) => safes.undo(ctx.path, change).then((r) => {
+  const undo = (change) => safes.undo(now.current.path, change).then((r) => {
     now.current.ways(r.ways);
     if (r.left) tell(tr(r.left === 'data' ? 'safes.cfg.undone.data' : 'safes.err.unsure'));
     else if (r.back) tell(tr('safes.cfg.recovery.undone'));
@@ -100,7 +100,7 @@ export function useGuided(ctx, onClose) {
     let said = false;
     const leave = () => {
       if (now.current.live()) { now.current.note(mine); now.current.reread(); return; }
-      safes.info(ctx.path).then((i) => tell(halfwayText(mine, i.ways)), () => tell(tr('safes.cfg.halfway')));
+      safes.info(now.current.path).then((i) => tell(halfwayText(mine, i.ways)), () => tell(tr('safes.cfg.halfway')));
     };
     const go = () => undo(change).then(() => { if (said && now.current.live()) now.current.note((n) => (n === mine ? '' : n)); }, (e) => {
       if (['afar', 'refused'].includes(e?.code) && Date.now() < end) { if (!said && now.current.live()) { said = true; now.current.note(mine); } setTimeout(go, 1500); } else leave();
