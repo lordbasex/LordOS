@@ -20,3 +20,6 @@ int     bko_ask(const BkoAsk *a) { (void)a; errno = EIO; return -1; }
 int     bko_noted(int id) { (void)id; return -1; }
 void    bko_cancel(int id) { (void)id; }
 char   *bko_op_json(void) { return strdup("null"); }
+int      bko_accept(int id) { (void)id; return -1; }
+unsigned bko_from_terminal(void) { return 0; }
+void     bko_told(unsigned n) { (void)n; }

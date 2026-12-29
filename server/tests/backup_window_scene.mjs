@@ -229,7 +229,7 @@ check('the list of jobs was lost: it says that they are found, and the first job
 b.set('6d2a9f38', { count: 0, oldest: 0, lastOk: 0, last: null }); await flush();
 check('…and a destination with none of its own says it whole', inCard('found.title', { name: 'Backup' }) && inCard('found.note') && !shown(E('found.other')));
 await press(E('found.see'));
-check('…which, by the name of their job, or by the computer', shown('Work') && shown('old-laptop-ana') && all().some((x) => /^lordos-ana · 31 backups · the last one /.test(x)), all().slice(-24).join(' | '));
+check('…which, by the name of their job, or by the computer', shown('Work') && shown('old-laptop-ana') && all().some((x) => /^lordos-ana · 31 backups · the last one, /.test(x)), all().slice(-24).join(' | '));
 n = b.calls.length;
 await press(E('found.use')); check('nothing chosen: nothing sent', b.calls.length === n);
 await press('old-laptop-ana'); check('without a passphrase: who could have changed them', shown(E('found.open')) && shown(E('found.adds')));
