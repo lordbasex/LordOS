@@ -357,7 +357,10 @@ if [ -n "${SAFE_E2E_DISK:-}" ]; then for FS in ext4 btrfs; do
     for i in $(seq 200); do grep -q '"code":"busy"' /tmp/full.out && break; sleep 0.1; done
     has "$FS: ⏏ with a file open: said to be in use" "$(cat /tmp/full.out)" '"code":"busy"'; echo "      in $((($(date +%s%N) - T0) / 1000000)) ms"
     for i in $(seq 200); do runs lsv || break; sleep 0.1; done
-    is "$FS: sign-out, in use and with a full disk" "$(sign_out) $(live) $(loops)" "left 0 0 $LOOPS0"
+    is "$FS: sign-out, in use and with a full disk" "$(sign_out) $(live)" "left 0 0"
+    # the kernel frees the loop device by itself, a few thousandths of a second after (at most 70 in 30 times): with the program still there
+    for i in $(seq 200); do [ "$(loops)" = "$LOOPS0" ] && break; sleep 0.01; done
+    is "$FS: and its loop device goes, with the file still open" "$(loops) $(runs reader && echo open)" "$LOOPS0 open"
     stop reader; sleep 1; room
     has "$FS: whole" "$(e $U "open|$F|password|$P" "close|$F")" 'done {"path"'
     gone "$FS"; for i in $(seq 50); do umount /media/$U/host 2>/dev/null && break; sleep 0.2; done; rmdir /media/$U/host
