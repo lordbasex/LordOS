@@ -8,7 +8,7 @@
 #       VM_APPEND: more for the kernel's command line.
 #       <DMI product>: PC, or a Mac's name such as MacBookPro14,3. The disk keeps its changes between runs.
 #   vm.sh fresh <folder>                                   back to the disk as "make" left it
-# Needs mmdebstrap, qemu-system-x86, e2fsprogs and /dev/kvm; about 6 GB in <folder>; 2 CPUs, 2 GB, user-mode network.
+# Needs mmdebstrap, qemu-system-x86, e2fsprogs, libarchive13t64 and /dev/kvm; about 6 GB in <folder>; 2 CPUs, 2 GB, user-mode network.
 set -eu
 CMD=${1:?usage: vm.sh make|run|fresh <folder> ...}
 F=$(cd "${2:?which folder?}" && pwd)

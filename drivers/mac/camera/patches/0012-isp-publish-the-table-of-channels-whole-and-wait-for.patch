@@ -1,0 +1,243 @@
+From: LordOS
+Subject: isp: publish the table of channels whole, and wait for the interrupt
+ before freeing it
+
+The interrupt handler is installed before the firmware starts. The number of channels was set before there was any of them,
+so an interrupt in between made its work use a NULL entry; and an error in the table, or later in the start, freed it without
+waiting for that work. An early interrupt also cleared the status that isp_init() was waiting to see.
+
+Now the table is built apart, its rings are made ready, and it is published with one store. Taking it away goes in the other
+order: the pointer, the handler, the work, and then the memory.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_drv.c |  15 ++++++-
+ fthd_isp.c | 119 +++++++++++++++++++++++++++++++++++------------------
+ 2 files changed, 92 insertions(+), 42 deletions(-)
+
+diff --git a/fthd_drv.c b/fthd_drv.c
+index 3f61a62..4e8320b 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -223,10 +223,15 @@ static void fthd_irq_work(struct work_struct *work)
+ 	struct fthd_private *dev_priv = container_of(work, struct fthd_private, irq_work);
+ 	struct fw_channel *chan;
+ 
++	/* Pairs with smp_store_release() in isp_fill_channel_info() */
++	struct fw_channel **channels = smp_load_acquire(&dev_priv->channels);
+ 	unsigned long end = jiffies + HZ;
+ 	u32 pending;
+ 	int i;
+ 
++	if (!channels)
++		return;
++
+ 	for (;;) {
+ 		spin_lock_irq(&dev_priv->io_lock);
+ 		pending = FTHD_ISP_REG_READ(ISP_IRQ_STATUS);
+@@ -242,7 +247,7 @@ static void fthd_irq_work(struct work_struct *work)
+ 		pci_write_config_dword(dev_priv->pdev, 0x90, 0x200);
+ 
+ 		for(i = 0; i < dev_priv->num_channels; i++) {
+-			chan = dev_priv->channels[i];
++			chan = channels[i];
+ 			if (!((0x10 << chan->source) & pending))
+ 				continue;
+ 			fthd_handle_irq(dev_priv, chan);
+@@ -268,6 +273,14 @@ static irqreturn_t fthd_irq_handler(int irq, void *arg)
+ 	u32 pending;
+ 	unsigned long flags;
+ 
++	/*
++	 * Installed before the firmware is started and until after it is gone.
++	 * Without the table there is nobody to hand anything to, and isp_init()
++	 * is reading the same status: clearing it would hide it from there.
++	 */
++	if (!smp_load_acquire(&dev_priv->channels))
++		return IRQ_NONE;
++
+ 	spin_lock_irqsave(&dev_priv->io_lock, flags);
+ 	pending = FTHD_ISP_REG_READ(ISP_IRQ_STATUS);
+ 	spin_unlock_irqrestore(&dev_priv->io_lock, flags);
+diff --git a/fthd_isp.c b/fthd_isp.c
+index c4ffc73..5c2e48b 100644
+--- a/fthd_isp.c
++++ b/fthd_isp.c
+@@ -203,50 +203,77 @@ static int isp_load_firmware(struct fthd_private *dev_priv)
+ 	return ret;
+ }
+ 
+-static void isp_free_channel_info(struct fthd_private *priv)
++static void isp_free_channel_table(struct fw_channel **channels, int num_channels)
+ {
+-	struct fw_channel *chan;
+ 	int i;
+-	for(i = 0; i < priv->num_channels; i++) {
+-		chan = priv->channels[i];
+-		if (!chan)
+-			continue;
+ 
+-		kfree(chan->name);
+-		kfree(chan);
+-		priv->channels[i] = NULL;
++	for (i = 0; i < num_channels; i++) {
++		if (!channels[i])
++			continue;
++		kfree(channels[i]->name);
++		kfree(channels[i]);
+ 	}
+-	kfree(priv->channels);
+-	priv->channels = NULL;
+-	priv->num_channels = 0;
++	kfree(channels);
++}
++
++static void isp_forget_channels(struct fthd_private *dev_priv)
++{
++	dev_priv->channel_terminal = NULL;
++	dev_priv->channel_debug = NULL;
++	dev_priv->channel_shared_malloc = NULL;
++	dev_priv->channel_io = NULL;
++	dev_priv->channel_buf_h2t = NULL;
++	dev_priv->channel_buf_t2h = NULL;
++	dev_priv->channel_io_t2h = NULL;
++}
++
++static void isp_free_channel_info(struct fthd_private *dev_priv)
++{
++	struct fw_channel **channels = dev_priv->channels;
++
++	if (!channels)
++		return;
++
++	/*
++	 * The interrupt handler asks for the work only while there is a table,
++	 * and the work uses it. Take the table away, wait for a handler that saw
++	 * it, and then for the work that it may have asked for.
++	 */
++	WRITE_ONCE(dev_priv->channels, NULL);
++	synchronize_irq(dev_priv->pdev->irq);
++	cancel_work_sync(&dev_priv->irq_work);
++
++	isp_forget_channels(dev_priv);
++
++	isp_free_channel_table(channels, dev_priv->num_channels);
++	dev_priv->num_channels = 0;
+ }
+ 
+-static struct fw_channel *isp_get_chan_index(struct fthd_private *priv, const char *name)
++static struct fw_channel *isp_get_chan_index(struct fw_channel **channels, int num_channels,
++					     const char *name)
+ {
+ 	int i;
+-	for(i = 0; i < priv->num_channels; i++) {
+-		if (!strcasecmp(priv->channels[i]->name, name))
+-			return priv->channels[i];
+-	}
++
++	for (i = 0; i < num_channels; i++)
++		if (!strcasecmp(channels[i]->name, name))
++			return channels[i];
+ 	return NULL;
+ }
+ 
+ static int isp_fill_channel_info(struct fthd_private *dev_priv, u32 offset, int num_channels)
+ {
+ 	struct isp_channel_info info;
+-	struct fw_channel *chan;
++	struct fw_channel **channels, *chan;
+ 	int i, ret = -ENOMEM;
+ 
+ 	if (num_channels <= 0 || !fthd_s2_mem_ok(dev_priv, offset, num_channels * 256))
+ 		return -EINVAL;
+ 
+-	dev_priv->channels = kcalloc(num_channels, sizeof(struct fw_channel *), GFP_KERNEL);
+-	if (!dev_priv->channels)
+-		goto out;
+-
+-	dev_priv->num_channels = num_channels;
++	channels = kcalloc(num_channels, sizeof(struct fw_channel *), GFP_KERNEL);
++	if (!channels)
++		return -ENOMEM;
+ 
+-	for(i = 0; i < num_channels; i++) {
++	for (i = 0; i < num_channels; i++) {
+ 		FTHD_S2_MEMCPY_FROMIO(&info, offset + i * 256, sizeof(info));
+ 
+ 		pr_debug("Channel %d: %.*s, type %u, source %u, size %u, offset %x\n",
+@@ -268,7 +295,7 @@ static int isp_fill_channel_info(struct fthd_private *dev_priv, u32 offset, int
+ 		if (!chan)
+ 			goto out;
+ 
+-		dev_priv->channels[i] = chan;
++		channels[i] = chan;
+ 
+ 		chan->name = kstrndup(info.name, sizeof(info.name), GFP_KERNEL);
+ 		if (!chan->name)
+@@ -282,25 +309,43 @@ static int isp_fill_channel_info(struct fthd_private *dev_priv, u32 offset, int
+ 		init_waitqueue_head(&chan->wq);
+ 	}
+ 
+-	dev_priv->channel_terminal = isp_get_chan_index(dev_priv, "TERMINAL");
+-	dev_priv->channel_debug = isp_get_chan_index(dev_priv, "DEBUG");
+-	dev_priv->channel_shared_malloc = isp_get_chan_index(dev_priv, "SHAREDMALLOC");
+-	dev_priv->channel_io = isp_get_chan_index(dev_priv, "IO");
+-	dev_priv->channel_buf_h2t = isp_get_chan_index(dev_priv, "BUF_H2T");
+-	dev_priv->channel_buf_t2h = isp_get_chan_index(dev_priv, "BUF_T2H");
+-	dev_priv->channel_io_t2h = isp_get_chan_index(dev_priv, "IO_T2H");
++	dev_priv->channel_terminal = isp_get_chan_index(channels, num_channels, "TERMINAL");
++	dev_priv->channel_debug = isp_get_chan_index(channels, num_channels, "DEBUG");
++	dev_priv->channel_shared_malloc = isp_get_chan_index(channels, num_channels, "SHAREDMALLOC");
++	dev_priv->channel_io = isp_get_chan_index(channels, num_channels, "IO");
++	dev_priv->channel_buf_h2t = isp_get_chan_index(channels, num_channels, "BUF_H2T");
++	dev_priv->channel_buf_t2h = isp_get_chan_index(channels, num_channels, "BUF_T2H");
++	dev_priv->channel_io_t2h = isp_get_chan_index(channels, num_channels, "IO_T2H");
+ 
+ 	if (!dev_priv->channel_terminal || !dev_priv->channel_debug
+ 	    || !dev_priv->channel_shared_malloc || !dev_priv->channel_io
+ 	    || !dev_priv->channel_buf_h2t || !dev_priv->channel_buf_t2h
+ 	    || !dev_priv->channel_io_t2h) {
+ 		dev_err(&dev_priv->pdev->dev, "did not find all of the required channels\n");
++		isp_forget_channels(dev_priv);
+ 		ret = -ENODEV;
+ 		goto out;
+ 	}
++
++	fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_terminal);
++	fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_io);
++	fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_debug);
++	fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_buf_h2t);
++	fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_buf_t2h);
++	fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_shared_malloc);
++	fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_io_t2h);
++
++	dev_priv->num_channels = num_channels;
++
++	/*
++	 * Whole or not at all: the interrupt handler has been installed for a
++	 * while. From here on it and its work may use everything written above;
++	 * pairs with smp_load_acquire() in both.
++	 */
++	smp_store_release(&dev_priv->channels, channels);
+ 	return 0;
+ out:
+-	isp_free_channel_info(dev_priv);
++	isp_free_channel_table(channels, num_channels);
+ 	return ret;
+ }
+ 
+@@ -1547,14 +1592,6 @@ int isp_init(struct fthd_private *dev_priv)
+ 		if (ret)
+ 			return ret;
+ 
+-		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_terminal);
+-		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_io);
+-		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_debug);
+-		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_buf_h2t);
+-		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_buf_t2h);
+-		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_shared_malloc);
+-		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_io_t2h);
+-
+ 		FTHD_ISP_REG_WRITE(0x8042006, ISP_FW_HEAP_SIZE);
+ 
+ 		for (retries = 0; retries < 1000; retries++) {

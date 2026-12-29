@@ -1,0 +1,76 @@
+From: LordOS
+Subject: isp: limit the sensor's size and count, and return a value when there
+ is no sensor
+
+fthd_isp_cmd_channel_camera_config() returned an uninitialized variable with no sensor, which is what the older firmware says
+on the 12-inch MacBook. The size came from the firmware without a limit: 65535 x 65535 x 2 wraps, and the picture was larger
+than its buffer. A sensor whose width isn't a multiple of 8 was advertised with a width S_FMT didn't give.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_isp.c  | 11 ++++++++---
+ fthd_v4l2.c |  5 +++--
+ 2 files changed, 11 insertions(+), 5 deletions(-)
+
+diff --git a/fthd_isp.c b/fthd_isp.c
+index 83bb4c5..1299f8e 100644
+--- a/fthd_isp.c
++++ b/fthd_isp.c
+@@ -706,12 +706,12 @@ int fthd_isp_cmd_camera_config(struct fthd_private *dev_priv)
+ int fthd_isp_cmd_channel_camera_config(struct fthd_private *dev_priv)
+ {
+ 	struct isp_cmd_channel_camera_config cmd;
+-	int ret, len, i;
++	int ret = 0, len, i;
+ 	char prefix[16];
+ 	pr_debug("sending ch camera config\n");
+ 
+ 	memset(&cmd, 0, sizeof(cmd));
+-	for(i = 0; i < dev_priv->sensor_count; i++) {
++	for(i = 0; i < min(dev_priv->sensor_count, 4); i++) {
+ 		cmd.channel = i;
+ 
+ 		len = sizeof(cmd);
+@@ -730,7 +730,12 @@ int fthd_isp_cmd_channel_camera_config(struct fthd_private *dev_priv)
+ 			unsigned int w = cmd.data[0] | (cmd.data[1] << 8);
+ 			unsigned int h = cmd.data[2] | (cmd.data[3] << 8);
+ 
+-			if (w && h) {
++			/* Two pictures must fit in what the driver lets the
++			 * buffers take (16 MB, fthd_buffer_queue_setup). */
++			if (w < 320 || h < 240 || w * h * 2 > 8 * 1024 * 1024) {
++				dev_warn(&dev_priv->pdev->dev,
++					 "the sensor says that it is %ux%u, ignoring it\n", w, h);
++			} else {
+ 				dev_priv->sensor_width = w;
+ 				dev_priv->sensor_height = h;
+ 				pr_debug("sensor native resolution: %ux%u\n", w, h);
+diff --git a/fthd_v4l2.c b/fthd_v4l2.c
+index 4931b51..16e3e32 100644
+--- a/fthd_v4l2.c
++++ b/fthd_v4l2.c
+@@ -566,6 +566,7 @@ static int fthd_v4l2_adjust_format(struct fthd_private *dev_priv,
+ 	if (pix->pixelformat != V4L2_PIX_FMT_YUYV)
+ 		pix->pixelformat = V4L2_PIX_FMT_YUYV;
+ 
++	max_w = rounddown(max_w, 8);
+ 	if (pix->width < FTHD_MIN_WIDTH)
+ 		pix->width = FTHD_MIN_WIDTH;
+ 	if (pix->width > max_w)
+@@ -753,14 +754,14 @@ static int fthd_v4l2_ioctl_enum_framesizes(struct file *filp, void *priv,
+ 	 */
+ 	if (!sizes->index) {
+ 		sizes->type = V4L2_FRMSIZE_TYPE_DISCRETE;
+-		sizes->discrete.width  = dev_priv->sensor_width  ? : FTHD_MAX_WIDTH;
++		sizes->discrete.width  = rounddown(dev_priv->sensor_width  ? : FTHD_MAX_WIDTH, 8);
+ 		sizes->discrete.height = dev_priv->sensor_height ? : FTHD_MAX_HEIGHT;
+ 		return 0;
+ 	}
+ 
+ 	sizes->type = V4L2_FRMSIZE_TYPE_STEPWISE;
+ 	sizes->stepwise.min_width  = FTHD_MIN_WIDTH;
+-	sizes->stepwise.max_width  = dev_priv->sensor_width  ? : FTHD_MAX_WIDTH;
++	sizes->stepwise.max_width  = rounddown(dev_priv->sensor_width  ? : FTHD_MAX_WIDTH, 8);
+ 	sizes->stepwise.step_width = 8;
+ 	sizes->stepwise.min_height  = FTHD_MIN_HEIGHT;
+ 	sizes->stepwise.max_height  = dev_priv->sensor_height ? : FTHD_MAX_HEIGHT;

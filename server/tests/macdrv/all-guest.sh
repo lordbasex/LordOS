@@ -2,7 +2,7 @@
 # all-guest.sh — what the VM runs (as /data/run.sh) with every lordos-mac-* package installed; /data/phase says which part.
 # The hardware is there in every phase: a sound card, the Bluetooth chip (bt-chip.py) and a T1 or a keyboard with its id.
 # Every line of the result starts with "ok" or "FAIL". server/tests/macdrv/all.sh drives it.
-A=snd_hda_codec_cs8409_mac B=hci_bcm_mac T=hid_touchbar_mac
+A=snd_hda_codec_cs8409_mac B=hci_bcm_mac T=hid_touchbar_mac C=facetimehd_mac
 K=$(uname -r) N=$(cat /sys/class/dmi/id/product_name)
 ok() { echo "ok   $*"; }
 bad() { echo "FAIL $*"; }
@@ -30,9 +30,9 @@ newkernel)
 pc)
     settled
     modprobe uhid; modprobe uinput; modprobe evdev; /data/t1test none none impostor | grep -E '^(ok|FAIL)' | grep -v RESULT
-    for m in $A $B $T; do not "$m is not loaded" loaded $m; done
+    for m in $A $B $T $C; do not "$m is not loaded" loaded $m; done
     is "the kernel isn't tainted ($(cat /proc/sys/kernel/tainted))" [ "$(cat /proc/sys/kernel/tainted)" = 0 ]
-    is "nothing of ours in the kernel's log" sh -c '! dmesg | grep -iE "lordos-mac|cs8409|hci_bcm_mac|touchbar"'
+    is "nothing of ours in the kernel's log" sh -c '! dmesg | grep -iE "lordos-mac|cs8409|hci_bcm_mac|touchbar|facetimehd"'
     # without a serial address in its resources the kernel makes the chip's serial device only on Apple's computers
     is "the Bluetooth chip is there, for the udev rule to see" sh -c 'cat /sys/bus/acpi/devices/BCM2E7C:*/modalias | grep -q "^acpi:BCM2E7C:"'
     is "the sound card plays" timeout 20 aplay -q -d 1 -D hw:0,0 -f S16_LE -r 48000 -c 2 /dev/zero ;;
@@ -55,11 +55,12 @@ mac)
         d=$(basename "$(readlink /sys/bus/hdaudio/devices/*/driver)"); is "our sound driver took the chip ($d)" [ "$d" = $A ]
         is "it plays" timeout 60 aplay -q -d 1 -D hw:0,0 -f S24_LE -r 44100 -c 2 /dev/zero
     fi
-    is "Bluetooth is still up" /data/bt-echo up ;;
+    is "Bluetooth is still up" /data/bt-echo up
+    not "the camera's driver isn't loaded: Apple's file isn't there (camera.sh has the camera)" loaded $C ;;
 remove)
     is "lordos-mac and what it brought are removed" sh -c 'apt-get -y purge --autoremove lordos-mac > /tmp/o 2>&1'; tail -3 /tmp/o
     for p in $P; do not "$p is gone" dpkg-query -W $p; done
-    not "no module is left" sh -c "find /lib/modules -name '*cs8409-mac*' -o -name 'hci-bcm-mac*' -o -name '*touchbar-mac*' | grep -q ."
+    not "no module is left" sh -c "find /lib/modules -name '*cs8409-mac*' -o -name 'hci-bcm-mac*' -o -name '*touchbar-mac*' -o -name 'facetimehd*' | grep -q ."
     files > /root/after
     is "every file is as before the packages" cmp /root/before /root/after || diff /root/before /root/after | head ;;
 esac

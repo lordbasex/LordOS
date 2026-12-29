@@ -57,6 +57,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `cryptsetup`) added to the same safe meanwhile could be lost, or the new one could, while both had said that all went well; the recovery key still opened it. Now the file is locked while it is changed, the header is
   looked at again right before each write, and a new way is read once more before anything is removed. If another program has it, nothing is changed and LordOS says "Another program is using the file."
   Tests: `luks2-test` (each step of a change with another program in it), `safe-srv-test`.
+- **Camera says so when the camera goes away.** With a camera that was taken off, or whose driver gave it up, Camera could stay on the last
+  picture and keep a processor busy. It now says that the camera stopped working. LordOS Studio and the camera for Android go back to their
+  card, as they did with one that was unplugged. Found with a made-up camera in a virtual machine.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
   open files 0.3 s after any program opens or closes one, and every 3 s while it is in use, a video call for example. It did so on the thread that
   draws: 26 ms each time on a fast desktop with some 800 processes. It has a thread of its own now; what the indicator shows is the
@@ -204,7 +207,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - In all 36 languages. Not in this change: a local archive, and choosing what to sync on the accounts that don't offer it yet.
     There is no "unsubscribe from everything": each press contacts one server.
 
-- **Drivers that Debian doesn't have for some Intel laptops and all-in-ones of 2015 to 2019** (docs/MAC-DRIVERS.md has the models).
+- **Drivers that Debian doesn't have for some Intel laptops and all-in-ones of 2013 to 2019** (docs/MAC-DRIVERS.md has the models).
   Nobody has tested them on one of those computers yet.
   - `lordos-mac-audio`: sound on 11 models (CS8409 chip), from the snd_hda_macbookpro project. It is built only for kernels whose
     private sound structures are known to be the ones it was written for.
@@ -217,6 +220,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     tries again when it doesn't answer.
   - `lordos-mac-touchbar`: the keys of the touch strip above the keyboard on 4 models: Escape, F1-F12, brightness, keyboard light,
     player and volume. No fingerprint reader. It needs the EFI partition the computer came with.
+  - `lordos-mac-camera`: the camera of 15 laptops of 2013 to 2017, from the facetimehd project, with 24 corrections. The camera can no
+    longer write in memory that was given back to the computer, what it sends is checked, and it may go away or fail after sleep without
+    taking the computer along. It works only with the maker's own firmware, which LordOS doesn't have and doesn't download: without that
+    file nothing is loaded. `apple-file.sh` checks and unpacks one that you already have. Tested with a made-up camera in a virtual
+    machine: `tests/macdrv/camera.sh`, `tests/mac_camera_file_test.sh`.
   - `lordos-mac` installs them all. DKMS builds them from what is in the packages; nothing is downloaded.
   - Each driver is loaded only on the models in its list. On any other computer it isn't even tried, and none of Debian's drivers is
     replaced. If one can't be built for a new kernel, the kernel is installed all the same.

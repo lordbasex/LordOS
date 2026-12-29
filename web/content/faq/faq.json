@@ -1398,6 +1398,19 @@
           }
         },
         {
+          "id": "mac-drivers",
+          "q": {
+            "en": "Do the sound, Bluetooth, Touch Bar and camera work on Intel MacBooks?",
+            "es": "¿Funcionan el sonido, el Bluetooth, la Touch Bar y la cámara en las MacBook con Intel?",
+            "pt": "O som, o Bluetooth, a Touch Bar e a câmera funcionam nos MacBooks com Intel?"
+          },
+          "a": {
+            "en": "It depends on the model. Many work with the drivers Linux already has, a camera connected inside by USB for example. Debian has none for the sound of several models of 2015 to 2019, the Touch Bar's keys on four of them, or the FaceTime HD camera of 15 models of 2013 to 2017, and on four models Bluetooth is often missing after a start. In development, not in any release yet: optional packages for that, each only for the models in its list. The camera also needs its firmware, a file that belongs to Apple: LordOS doesn't have it, share it or download it, and without it the driver isn't loaded. We haven't tried any of them on a real Mac, only in a virtual machine with made-up hardware: whoever installs one will be testing it. The models, how to try each one and how to undo it are in docs/MAC-DRIVERS.md.",
+            "es": "Depende del modelo. Muchas cosas funcionan con los controladores que Linux ya trae, por ejemplo una cámara conectada por dentro por USB. Debian no tiene ninguno para el sonido de varios modelos de 2015 a 2019, las teclas de la Touch Bar de cuatro de ellos ni la cámara FaceTime HD de 15 modelos de 2013 a 2017, y en cuatro modelos el Bluetooth muchas veces falta después de arrancar. En desarrollo, todavía en ninguna versión: paquetes opcionales para eso, cada uno solo para los modelos de su lista. La cámara necesita además su firmware, un archivo que es de Apple: LordOS no lo tiene, no lo comparte ni lo descarga, y sin él el controlador no se carga. No probamos ninguno en una Mac real, solo en una máquina virtual con hardware simulado: quien instale uno lo va a estar probando. Los modelos, cómo probar cada uno y cómo deshacerlo están en docs/MAC-DRIVERS.md.",
+            "pt": "Depende do modelo. Muita coisa funciona com os drivers que o Linux já traz, por exemplo uma câmera ligada por dentro por USB. O Debian não tem nenhum para o som de vários modelos de 2015 a 2019, as teclas da Touch Bar de quatro deles nem a câmera FaceTime HD de 15 modelos de 2013 a 2017, e em quatro modelos o Bluetooth muitas vezes falta depois de iniciar. Em desenvolvimento, ainda em nenhuma versão: pacotes opcionais para isso, cada um só para os modelos da sua lista. A câmera também precisa do seu firmware, um arquivo que é da Apple: o LordOS não o tem, não o compartilha nem o baixa, e sem ele o driver não é carregado. Não testamos nenhum num Mac de verdade, só numa máquina virtual com hardware simulado: quem instalar um estará testando. Os modelos, como testar cada um e como desfazer estão em docs/MAC-DRIVERS.md."
+          }
+        },
+        {
           "id": "bluetooth",
           "q": {
             "en": "Does Bluetooth work?",

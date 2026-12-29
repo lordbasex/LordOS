@@ -1,0 +1,149 @@
+From: LordOS
+Subject: drv: look for the firmware before touching the camera, and check its
+ size
+
+Without the file, which is the usual case for a new installation, the memory controller was already started and the interrupt
+installed when it was missed. Its size was not checked against the 8 MB there are for it, and it was leaked on two errors.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_drv.c | 25 ++++++++++++++++++++++++-
+ fthd_drv.h |  2 ++
+ fthd_isp.c | 21 ++++-----------------
+ fthd_isp.h |  1 +
+ 4 files changed, 31 insertions(+), 18 deletions(-)
+
+diff --git a/fthd_drv.c b/fthd_drv.c
+index 84e95c9..0f7115b 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -8,6 +8,7 @@
+  */
+ 
+ #include <linux/delay.h>
++#include <linux/firmware.h>
+ #include <linux/kernel.h>
+ #include <linux/module.h>
+ #include <linux/pci.h>
+@@ -546,6 +547,24 @@ static int fthd_pci_probe(struct pci_dev *pdev,
+ 
+ 	dev_priv->pdev = pdev;
+ 
++	/*
++	 * The firmware is not part of the driver and is often not there. Look
++	 * for it before touching the camera, so that without it the computer
++	 * stays exactly as it was.
++	 */
++	ret = request_firmware(&dev_priv->fw, FTHD_FIRMWARE, &pdev->dev);
++	if (ret) {
++		dev_err(&pdev->dev,
++			"Apple's firmware is needed in /lib/firmware/" FTHD_FIRMWARE " (%d)\n", ret);
++		goto fail_free;
++	}
++	if (dev_priv->fw->size > FTHD_MEM_FW_SIZE) {
++		dev_err(&pdev->dev, FTHD_FIRMWARE " is too large to be the camera's: %zu bytes\n",
++			dev_priv->fw->size);
++		ret = -EFBIG;
++		goto fail_free;
++	}
++
+ 	ret = fthd_pci_init(dev_priv);
+ 	if (ret)
+ 		goto fail_free;
+@@ -572,6 +591,9 @@ static int fthd_pci_probe(struct pci_dev *pdev,
+ 	/* From here on it is freed by the last one that lets go of it */
+ 	dev_priv->v4l2_dev.release = fthd_release;
+ 
++	release_firmware(dev_priv->fw);
++	dev_priv->fw = NULL;
++
+ 	/* Only for looking inside: the camera works without it */
+ 	fthd_debugfs_init(dev_priv);
+ 	return 0;
+@@ -587,6 +609,7 @@ fail_pci:
+ fail_free:
+ 	/* remove, suspend and shutdown are also called after a resume that failed */
+ 	pci_set_drvdata(pdev, NULL);
++	release_firmware(dev_priv->fw);
+ 	kfree(dev_priv);
+ 	return ret;
+ }
+@@ -629,7 +652,7 @@ static struct pci_driver fthd_pci_driver = {
+ 
+ module_pci_driver(fthd_pci_driver);
+ 
+-MODULE_FIRMWARE("facetimehd/firmware.bin");
++MODULE_FIRMWARE(FTHD_FIRMWARE);
+ MODULE_FIRMWARE("facetimehd/1222_01XX.dat");
+ MODULE_FIRMWARE("facetimehd/1571_01XX.dat");
+ MODULE_FIRMWARE("facetimehd/1575_01XX.dat");
+diff --git a/fthd_drv.h b/fthd_drv.h
+index fce45fc..9522e44 100644
+--- a/fthd_drv.h
++++ b/fthd_drv.h
+@@ -91,6 +91,8 @@ struct fthd_private {
+ 	/* Every ISP memory object there is, so that none is left behind */
+ 	struct list_head mem_objs;
+ 	spinlock_t mem_lock;
++	/* Apple's file, only while the camera is started */
++	const struct firmware *fw;
+ 	/* ISP memory objects */
+ 	struct isp_mem_obj *firmware;
+ 	struct isp_mem_obj *set_file;
+diff --git a/fthd_isp.c b/fthd_isp.c
+index d7abb87..860a3da 100644
+--- a/fthd_isp.c
++++ b/fthd_isp.c
+@@ -171,23 +171,13 @@ static int isp_enable_sensor(struct fthd_private *dev_priv)
+ 
+ static int isp_load_firmware(struct fthd_private *dev_priv)
+ {
+-	const struct firmware *fw;
+-	int ret = 0;
+-
+-	ret = request_firmware(&fw, "facetimehd/firmware.bin", &dev_priv->pdev->dev);
+-	if (ret)
+-		return ret;
+-
+-	/* Firmware memory is preallocated at init time */
+-	if (!dev_priv->firmware)
+-		return -ENOMEM;
++	const struct firmware *fw = dev_priv->fw;
+ 
++	/* It goes at the start of the chip's memory, preallocated by isp_mem_init() */
+ 	if (dev_priv->firmware->base.start != dev_priv->mem->start) {
+ 		dev_err(&dev_priv->pdev->dev,
+ 			"Misaligned firmware memory object (offset: %lu)\n",
+ 			dev_priv->firmware->offset);
+-		isp_mem_destroy(dev_priv->firmware);
+-		dev_priv->firmware = NULL;
+ 		return -EBUSY;
+ 	}
+ 
+@@ -195,12 +185,9 @@ static int isp_load_firmware(struct fthd_private *dev_priv)
+ 
+ 	/* Might need a flush here if we map ISP memory cached */
+ 
+-	dev_info(&dev_priv->pdev->dev, "Loaded firmware, size: %lukb\n",
++	dev_info(&dev_priv->pdev->dev, "Loaded firmware, size: %zukb\n",
+ 		 fw->size / 1024);
+-
+-	release_firmware(fw);
+-
+-	return ret;
++	return 0;
+ }
+ 
+ static void isp_free_channel_table(struct fw_channel **channels, int num_channels)
+diff --git a/fthd_isp.h b/fthd_isp.h
+index eca16a5..652bdd4 100644
+--- a/fthd_isp.h
++++ b/fthd_isp.h
+@@ -21,6 +21,7 @@
+ #define FTHD_MEM_BUFFER         8
+ 
+ #define FTHD_MEM_SIZE		0x8000000	/* 128mb */
++#define FTHD_FIRMWARE		"facetimehd/firmware.bin"
+ #define FTHD_MEM_FW_SIZE	0x800000	/* 8mb */
+ 
+ enum fthd_isp_cmds {
