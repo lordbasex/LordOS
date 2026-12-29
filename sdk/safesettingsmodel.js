@@ -13,9 +13,12 @@ export const keysOf = (ways) => (ways || []).filter((w) => w.kind === 'key' || w
 
 // ---- what is needed to open it ----
 export const MODES = Object.freeze(['password', 'key', 'either', 'both']);
+// A way that needs both and that LordOS didn't make as it is now: it isn't counted as one, because it may open the safe with less. What is made of it is a new one
+export const doubtful = (ways) => of(ways, 'both').filter((w) => w.unverified);
+const sure = (ways) => of(ways, 'both').filter((w) => !w.unverified);
 // 'both' next to one that opens it alone is a change that didn't finish: that one still opens it
 export function modeOf(ways) {
-  const p = of(ways, 'password').length > 0, k = of(ways, 'key').length > 0, b = of(ways, 'both').length > 0;
+  const p = of(ways, 'password').length > 0, k = of(ways, 'key').length > 0, b = sure(ways).length > 0 || (!p && !k && doubtful(ways).length > 0);
   return { mode: b ? 'both' : p && k ? 'either' : k ? 'key' : 'password', unfinished: b && (p || k) };
 }
 // the choices this lord-server can make; one that it can't isn't shown, unless the safe has it already
@@ -31,8 +34,10 @@ export function planOf(ways, to) {
   if (wantP && !P.length) add.push({ kind: 'password', key: null });
   if (wantK && !K.length) add.push(...(B.length ? B.map((w) => ({ kind: 'key', key: w })) : [{ kind: 'key', key: null }]));
   if (to === 'both') {
-    if (!B.length) add.push(...(K.length ? K.map((w) => ({ kind: 'both', key: w })) : [{ kind: 'both', key: null }]));
-    remove.push(...P, ...K);
+    const U = doubtful(ways), keys = [...(sure(ways).length ? [] : K), ...U];
+    add.push(...keys.map((w) => ({ kind: 'both', key: w })));
+    if (!add.length && !sure(ways).length) add.push({ kind: 'both', key: null });
+    remove.push(...P, ...K, ...U);
   } else {
     remove.push(...B);
     if (!wantP) remove.push(...P);

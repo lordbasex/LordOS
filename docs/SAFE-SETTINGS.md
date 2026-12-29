@@ -227,7 +227,7 @@ and into every copy. If a proof served for five minutes for anything, the five m
 
 ## 8. The other sections
 
-**Cuándo se cierra.** Today's four, and *Al sacar la llave de seguridad* (W9): only the key that opened it, and off at first. If something is using the safe it stays
+**Cuándo se cierra.** Today's four, and *Al sacar la llave de seguridad* (W9, section 8.1): only the key that opened it. If something is using the safe it stays
 open and says so, like the others.
 
 **Archivo y espacio.** The bar of today. The name and the place, renamed and moved with Files' own code, so that undo, the list and its rules follow. A place where
@@ -242,6 +242,23 @@ a safe can't be is refused with its reason (`placeFor`). *Achicar…* (#633) and
 - *Rescatar sus archivos…* (#633), only when a check couldn't repair it.
 - *Pasar todo a una caja fuerte nueva…* (U5): what to do after a loss.
 - *Destruir…* (`feat/safe-destroy`), last, in a card of its own.
+
+### 8.1 When the key is taken out
+
+It is wanted, as long as LordOS asks. So *Al sacar la llave de seguridad* has three choices for each safe: **Preguntarme** (at first), **Cerrarla** and **No hacer nada**. It is about a safe that was opened
+with a key; one opened with its password or its recovery key isn't touched.
+
+- **The question** is a small notice, which doesn't take the keyboard: *Sacaste la llave*, *¿Cerrar la caja fuerte "Papeles"?*, with **Cerrar**, *Dejarla abierta* and *Hacer siempre lo mismo con esta caja*, which writes the choice. With
+  several safes opened by that key it is one notice, with how many. It is shown under Do Not Disturb too, and isn't kept in the history, where it couldn't be answered.
+- **Nobody answers in 30 seconds: it closes.** Whoever walked away with the key is who this is for. The seconds are on the notice; `lord-server` counts them, so it closes also if the desktop ends in the middle.
+- **Never by force.** With a file of its own open it stays open, and it says which app has it, as when it closes for any other reason.
+- **The key is back** in the same USB port before that: the notice goes and nothing is done. In another port, or with another model, it can't be known that it is the same one, and the time goes on.
+- It isn't believed until it has been gone for 2 seconds: a sleep, or a USB hub that lets go for a moment, isn't somebody taking it out.
+- **On a locked screen nothing is asked:** *Preguntarme* closes it, with the same rule about open files.
+- Not while the safe is being opened, nor in the middle of a change, which may ask for another key.
+- **Only the person at this computer answers:** an AI agent is refused, and from a remote desktop the notice says so and has no buttons. Unanswered, it closes.
+
+`lord-server`'s part is `key` in `setClosing`, `keepOpen`, and the events `keyout` and `keyback` (`sdk/safenative.js`). Until it has them, the choice isn't shown.
 
 ## 9. What else a person may expect
 
@@ -288,6 +305,25 @@ From what VeraCrypt, macOS's disk images, BitLocker and 1Password offer. Ideas o
 | Turning the encryption off | It is copying the files out and destroying it: the window doesn't pretend that it is a switch |
 | Opening by phone, fingerprint or NFC | The FIDO2 client doesn't ask for them |
 
+### 9.1 The security key in a sheet
+
+The first person who used a key with a PIN was left in doubt: the field was always there, with *si tiene*, so it read as optional, and nothing said whether that key needed it. Wherever a safe asks for a
+key (the sheet that makes one, the one that opens it and this window), it looks first at the key that is plugged in:
+
+| The key | Making a way | Opening |
+|---|---|---|
+| None | *Enchufá tu llave de seguridad*, and the button waits | the same |
+| It has a PIN | *Llave conectada*, the field, what that PIN is, and the button waits for it | the field only if **the way** needs it (`pin`): one that was added without a PIN asks for the touch alone |
+| It has none | *Llave conectada, sin PIN*, what that means, **Ponerle un PIN** (recommended) and *Seguir sin PIN*: one of the two is chosen | the touch alone |
+| It is the one that was just used to confirm | *Enchufá la otra llave* | |
+| Several, or not known | the field with *si tiene*, as in 0.8.10.5 | the same, unless no way needs a PIN |
+
+- **It isn't watched by the clock.** It is asked when a key is wanted in an open sheet, and again when `lord-server` says that one was plugged in or taken out (`'keys'`). Never while the key is at work.
+- **A wrong PIN** says how many tries are left and, from three, what happens when they run out. After three in a row the key has to be taken out and plugged in again: that is said, with no number.
+- **The PIN is the key's own.** Giving it one says that every site and program that asks for that key's PIN will ask for this one. The key's name is its product's, never its serial number.
+- It says nothing to a program, an agent or a remote viewer: for them `keyState` is refused, and the sheet is the one of 0.8.10.5.
+- One component, `sdk/securitykey.jsx`, with its texts as arguments, so that Passwords can use the same one ("the vault's password"). Its rules are `sdk/securitykeymodel.js`.
+
 ## 10. The same in a vault and in the backups
 
 The same window, header, section, rows, sheets, words and rules of asking. **What is needed to open it** is what differs, because it comes from each format:
@@ -327,7 +363,7 @@ and "both" for vaults. This document follows the later rule (compatible, always)
 | **W6** | Keep the password in Passwords whenever you like | So that it can be kept or taken out later, and is updated when you change it | lord-vault makes, updates or deletes the safe's own item, by its id, with the vault unlocked | It is kept only while making the safe, and goes stale in silence |
 | **W7** | Check a safe when you ask | To find a damaged safe before it is needed, without changing anything in it | `safe-open`'s read-only word, approved only to compare a smaller copy, used also for this; `e2fsck -n` | It is checked each time it opens |
 | **W8** | Make a safe bigger than its maximum | So that a safe that got short doesn't mean making another and moving everything | lord-vault writes a new maximum in the header. It changes G1's "the maximum chosen when it was made". **To test first:** ext4 keeps room for its first maximum only | A new, larger one |
-| **W9** | Close when the key is taken out | So that taking your key with you leaves the safe closed | One more choice in `setClosing`; lord-server looks at whether that key's device is still there. Never which other keys there are | One of the other four |
+| **W9** | Close when the key is taken out | So that taking your key with you leaves the safe closed | One more choice in `setClosing`; ask, close or nothing (8.1). lord-server looks at whether that key's device is still there. Never which other keys there are | One of the other four |
 | **W10** | Set or change a key's PIN | So that you don't need another program to protect the key | `fido_set_pin` exists and only tests use it. A sheet of its own, that says it is the key's PIN **in every site and program**. Never a reset. `UNLOCK-METHODS.md` says today that LordOS doesn't do it | The maker's program, or a browser's settings |
 | **U3** | Change the password without the spare key | So that the key you keep somewhere else goes on working | `UNLOCK-METHODS.md` 5.2 | The spare is added again |
 | **U5** | Move everything to a new safe | So that a lost key or a known password, with an old copy, no longer opens what you have now | `UNLOCK-METHODS.md` 8 | Only the warning |
@@ -408,10 +444,13 @@ which encrypts nothing. Every name, date and number is made up. Off screen, Span
 | The look | `sdk/settingskit.jsx`, which Machines uses too |
 | Its glyphs | `assets/safes/symbols/`, drawn for LordOS |
 | The recovery key's pieces | `sdk/recoverykey.jsx` |
+| The security key in a sheet (9.1) | `sdk/securitykey.jsx`, `sdk/securitykeymodel.js` (`tests/securitykey_model_test.mjs`) |
 
 - **Two paths.** Without `begin`, each request takes its own confirmation, and the choice *Las dos juntas* isn't there. With it, one confirmation serves for the whole change, 5 minutes at most; only
   its last minute is said. Closing the sheet or the window in the middle takes off what the change had added.
 - **A recovery key made in a change that is then cancelled opens nothing.** The window says so, or the person would keep a paper that is no use.
+- **What `lord-server` can't be sure of is said.** A way that needs both and that another program may have changed (`unverified`) isn't counted as one: the window names its key, to set it up again or take it off.
+  A safe that needed both and no longer does, without a change made at this computer (`neededBoth`), says so at the top.
 - **Only at this computer.** While somebody is at the remote desktop or the session is shared, the window opens, says why and lets nothing of sections 4 and 5, nor the closing rules, be
   changed. Opening, closing and using a safe stay as they were. This is refused in the desktop's code; `lord-server` refuses it too from the version that has the optional calls.
 - **Its file** is renamed and moved with Files' code, never over another one. After a rename, Passwords still opens the safe but its own list doesn't find the item by the row (section 2.5).
@@ -419,5 +458,5 @@ which encrypts nothing. Every name, date and number is made up. Off screen, Span
 - *Achicar…* is there only where safes grow (`safesGrow`), and *Destruir…* isn't there yet.
 
 **Checked over a stand-in that encrypts nothing** (`tests/app_scene_headless.sh safe_settings_scene`): every change made from the window with the calls of 0.8.10.5, and with the optional ones
-(`SAFE_CALLS=next`), each change refused to a remote viewer and to an AI agent, and every text whole. **Not checked:** the optional calls with the real `lord-server`, which is being written, and a
+(`SAFE_CALLS=next`), each change refused to a remote viewer and to an AI agent, and every text whole. `SAFE_CALLS=keys` goes through every state of 9.1. **Not checked:** the optional calls with the real `lord-server`, which is being written, and a
 real security key.

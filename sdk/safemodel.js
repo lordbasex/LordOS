@@ -253,28 +253,46 @@ export function pathTexts(v) { const s = new Set(); eachPath(v, (p, text) => { s
 // ---- when it closes by itself (section 4.3) ----
 // signout and turning off always; sleep on at first; the screen's lock and a time without use, a choice per safe.
 export const IDLE_CHOICES = Object.freeze([0, 5, 15, 60]);      // minutes; 0: never
+// when the security key that opened it is taken out: the person is asked, it closes, or nothing
+export const KEY_OUT = Object.freeze(['ask', 'close', 'stay']);
+export const KEY_ASK_MS = 30000;
 export const CLOSING_DEFAULT = Object.freeze({ sleep: true, lock: false, idle: 0 });
 export function closingOf(o) {
   return {
     sleep: typeof o?.sleep === 'boolean' ? o.sleep : CLOSING_DEFAULT.sleep,
     lock: typeof o?.lock === 'boolean' ? o.lock : CLOSING_DEFAULT.lock,
     idle: IDLE_CHOICES.includes(o?.idle) ? o.idle : CLOSING_DEFAULT.idle,
-    ...(typeof o?.key === 'boolean' ? { key: o.key } : null),       // only where lord-server can close it when the key is taken out
+    ...(KEY_OUT.includes(o?.key) ? { key: o.key } : null),       // only where lord-server knows that the key was taken out
   };
 }
-export const CLOSE_EVENTS = Object.freeze(['signout', 'poweroff', 'sleep', 'lock', 'idle', 'gone']);       // gone: its disk was pulled out
+export const CLOSE_EVENTS = Object.freeze(['signout', 'poweroff', 'sleep', 'lock', 'idle', 'gone', 'key']);       // gone: its disk was pulled out; key: the key that opened it was
 // does this event close a safe with these choices? minutes: how long it hasn't been used ('idle')
 export function closesOn(options, event, minutes = 0) {
   const o = closingOf(options);
   if (event === 'signout' || event === 'poweroff' || event === 'gone') return true;
   if (event === 'sleep') return o.sleep;
   if (event === 'lock') return o.lock;
+  if (event === 'key') return o.key === 'close';
   if (event === 'idle') return o.idle > 0 && minutes >= o.idle;
   return false;
 }
 // A file open at that moment: the safe stays open and the person is told, once per reason. Which notice: 'sleep' says
 // the key stays in memory meanwhile, 'gone' that nothing more is saved in it. null: nothing to tell (it closed, or it wasn't going to).
 export const leftOpenNotice = (event, by) => (!CLOSE_EVENTS.includes(event) || !usersOf(by).length ? null : event === 'sleep' || event === 'gone' ? event : 'plain');
+
+// Taken out, and the person is asked. lord-server counts the time and closes them; this is what is on the screen. m: path → until (ms)
+export function keyOutNext(m, what, { paths = [], left = 0 } = {}, now = 0) {
+  const list = (Array.isArray(paths) ? paths : []).filter((p) => typeof p === 'string' && p), out = { ...m };
+  for (const p of list) if (what === 'keyout') out[p] = now + Math.min(KEY_ASK_MS, Math.max(0, Number(left) || 0)); else delete out[p];
+  return out;
+}
+// one notice for all of them: { paths, left: seconds, share: of the whole time }, or null
+export function keyOutNotice(m, now) {
+  const paths = Object.keys(m);
+  if (!paths.length) return null;
+  const ms = Math.max(0, Math.min(...paths.map((p) => m[p])) - now);
+  return { paths, left: Math.ceil(ms / 1000), share: Math.min(1, ms / KEY_ASK_MS) };
+}
 
 // a safe that grows: after how long the person is told that who writes in it waits, and how long after the last wait that goes away
 export const GROWING_MS = 1500, GROWN_MS = 4000;
@@ -291,7 +309,7 @@ export function waysOf(list) {
   for (const w of Array.isArray(list) ? list : []) {
     if (!w || !WAY_KINDS.includes(w.kind) || (typeof w.id !== 'string' && typeof w.id !== 'number')) continue;
     out.push({ id: w.id, kind: w.kind, label: typeof w.label === 'string' ? w.label.slice(0, 60) : '', added: Number(w.added) || 0,
-      ...(Number(w.used) > 0 ? { used: Number(w.used) } : null), ...(typeof w.pin === 'boolean' ? { pin: w.pin } : null), ...(w.hasPin === true ? { hasPin: true } : null), ...(w.back === true ? { back: true } : null) });
+      ...(Number(w.used) > 0 ? { used: Number(w.used) } : null), ...(typeof w.pin === 'boolean' ? { pin: w.pin } : null), ...(w.hasPin === true ? { hasPin: true } : null), ...(w.back === true ? { back: true } : null), ...(w.unverified === true && w.kind === 'both' ? { unverified: true } : null) });
   }
   const at = (w) => WAY_KINDS.indexOf(w.kind);
   return out.sort((a, b) => at(a) - at(b));

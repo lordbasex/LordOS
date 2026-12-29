@@ -28,7 +28,7 @@ import { fileshare } from './fileshare.js';
 import { safes, safesAvailable, useSafes, safeAsked, oweRecovery, recoveryNoted, tellRescued, openSafeSettings } from './safe.js';
 import { safesGrow, safeCan } from './safenative.js';
 import * as M from './safemodel.js';
-import { RED, errText, lead, shortPath, Dim, Head, Problem, Note, Secret, NewPassword, useUnlock, Unlock, Step, useWork, useInfo, Waiting } from './safeparts.jsx';
+import { useSafeKey, useKeyEntry, SafeKey, RED, errText, lead, shortPath, Dim, Head, Problem, Note, Secret, NewPassword, useUnlock, Unlock, Step, useWork, useInfo, Waiting } from './safeparts.jsx';
 import { SafeIcon } from './fileglyphs.jsx';
 
 const LABEL_W = 112;
@@ -105,8 +105,9 @@ function NewSafe({ dir: from, mounts, onClose, onMade }) {
   const [keep, setKeep] = useState(false);
   const [both, setBoth] = useState(false);                // the two together, always
   const [picking, setPicking] = useState(false);
-  const pw = usePassword(), again = usePassword(), pin = usePassword();
+  const pw = usePassword(), again = usePassword();
   const w = useWork();
+  const e = useKeyEntry({ key: useSafeKey(key, w.busy), use: 'make' });
   const place = M.placeFor({ dir, home: fs.home(), volumes: fs.volumes(), mounts, remote: fs.isRemote(dir) });
   const free = place.ok ? freeIn(dir) : 0;
   const choices = M.sizeChoices(free, place);
@@ -116,7 +117,7 @@ function NewSafe({ dir: from, mounts, onClose, onMade }) {
   const close = () => { if (w.busy) w.cancel(); onClose(); };
   useEffect(() => { if (w.error) w.clear(); }, [name, dir, password, key, pw.chars, again.chars]);
   const go = () => {
-    if (w.busy) return;
+    if (w.busy || (key && !e.ready)) return;
     const bad = M.formProblem({ name, place, size: chosen, password, key, chars: pw.chars, same: password && pw.native && samePasswords(pw, again) });
     if (bad) { w.fail(bad); return; }
     const path = M.safeFile(dir, name);
@@ -125,7 +126,8 @@ function NewSafe({ dir: from, mounts, onClose, onMade }) {
     if (taken) { w.fail('exists'); return; }
     const fields = {};
     if (password) { fields.password = pw.take(); fields.repeat = again.take(); }
-    if (key && pin.native && pin.filled) fields.pin = pin.take();
+    const pin = key ? e.take() : 0;
+    if (pin > 0) fields.pin = pin;
     w.run((step) => safes.create(path, together ? { size: chosen, both: true, keep } : { size: chosen, password, key, keep: password && keep }, fields, step), (r) => onMade({ path, mount: r.mount, code: r.recovery }), { late: (r) => oweRecovery(path, { code: r.recovery, mount: r.mount }) });
   };
   const nameBad = name.trim() ? M.nameProblem(name) : null;
@@ -135,7 +137,7 @@ function NewSafe({ dir: from, mounts, onClose, onMade }) {
     <Sheet title={tr('safes.new.title')} sub={tr('safes.new.what')} icon={<SafeIcon size={44} />} onClose={close}
       over={picking ? <FilePicker mode="folder" title={tr('safes.new.pick')} start={dir} cloud={false} finalPick onClose={() => setPicking(false)} onPick={(p) => { setPicking(false); setDir(Array.isArray(p) ? p[0] : p); }} /> : null}
       footer={<><Button label={tr('files.cancel')} onClick={close} />
-        <Button primary busy={w.busy} label={tr(w.busy ? 'safes.new.making' : 'cloud.crypt.create')} onClick={go} disabled={!!nameBad || !place.ok || !choices.length} /></>}>
+        <Button primary busy={w.busy} label={tr(w.busy ? 'safes.new.making' : 'cloud.crypt.create')} onClick={go} disabled={!!nameBad || !place.ok || !choices.length || (key && !w.busy && !e.ready)} /></>}>
       <FormFields>
         <View style={{ gap: spacing.m, opacity: w.busy ? 0.5 : 1, pointerEvents: w.busy ? 'none' : undefined }}>
           <Row label={tr('passwords.cats.name')}><TextInput autoFocus selectAll spellCheck={false} value={name} onChange={setName} onSubmit={go} onCancel={close} accessibilityLabel={tr('passwords.cats.name')} /></Row>
@@ -161,12 +163,11 @@ function NewSafe({ dir: from, mounts, onClose, onMade }) {
           <Head>{tr('safes.new.ways')}</Head>
           <Checkbox checked={password} onChange={(v) => { setPassword(v); pw.clear(); again.clear(); if (!v) setKeep(false); }} label={tr('passwords.method.password')} />
           {password && !w.busy ? <View style={{ paddingInlineStart: 20 }}><NewPassword pw={pw} again={again} onSubmit={go} onCancel={close} /></View> : null}
-          <Checkbox checked={key} onChange={(v) => { setKey(v); pin.clear(); }} label={tr('passwords.method.fido')} />
+          <Checkbox checked={key} onChange={(v) => { setKey(v); e.clear(); }} label={tr('passwords.method.fido')} />
           {/* (while it works the fields are gone: lord-server took what was in them) */}
           {key && !w.busy ? (
             <View style={{ gap: spacing.s, paddingInlineStart: 20 }}>
-              <Dim>{tr('safes.key.create')}</Dim>
-              <Secret field={pin} quiet placeholder={tr('passwords.fido.pinOptional')} onSubmit={go} onCancel={close} />
+              <SafeKey e={e} both={together} onSubmit={go} onCancel={close} plain={<><Dim>{tr('safes.key.create')}</Dim><Secret field={e.pin} quiet placeholder={tr('passwords.fido.pinOptional')} onSubmit={go} onCancel={close} /></>} />
             </View>
           ) : null}
           {password && key && safeCan('begin') ? <View style={{ gap: 4 }}><Checkbox checked={both} onChange={setBoth} label={tr('safes.new.both')} /><View style={{ paddingInlineStart: 20 }}><Dim>{tr(both ? 'safes.cfg.mode.both.what' : 'safes.cfg.mode.either.what')}</Dim></View></View> : null}
@@ -219,8 +220,8 @@ function OpenSafe({ path, onClose, onOpened, onRescue }) {
   const name = M.safeName(path);
   const [info, failed] = useInfo(path);
   const ways = info?.ways || [];
-  const u = useUnlock(ways);
   const w = useWork();
+  const u = useUnlock(ways, { hold: w.busy });
   const close = () => { if (w.busy) w.cancel(); u.clear(); safes.settle(path); onClose(); };
   const go = (way = u.way) => {
     if (w.busy || (way !== 'passwords' && !u.ready)) return;
@@ -233,7 +234,7 @@ function OpenSafe({ path, onClose, onOpened, onRescue }) {
     <Sheet title={tr('safes.open.title', { name })} sub={shortPath(fs.parent(path))} icon={<SafeIcon size={44} />} width={440} onClose={close}
       footer={failed ? <Button label={tr('files.close')} onClick={close} /> : (
         <>
-          {info?.kept ? <Button label={tr('safes.open.withPasswords')} disabled={w.busy} onClick={() => go('passwords')} /> : null}
+          {info?.kept ? <Button label={tr('safes.open.withPasswords')} disabled={w.busy || !u.keyReady} onClick={() => go('passwords')} /> : null}
           {info?.kept ? <View style={{ flexGrow: 1 }} /> : null}
           <Button label={tr('files.cancel')} onClick={close} />
           <Button primary busy={w.busy} label={tr(w.busy ? 'safes.open.opening' : 'files.menu.open')} disabled={!info || !u.ready} onClick={() => go()} />
@@ -288,8 +289,8 @@ function MakeSmaller({ path, onClose, onMade }) {
   const name = M.safeName(path);
   const [info, failed] = useInfo(path);
   const ways = info?.ways || [];
-  const u = useUnlock(ways);
   const w = useWork();
+  const u = useUnlock(ways, { hold: w.busy });
   const [at, setAt] = useState(null);                     // { part, done, total }
   const [made, setMade] = useState(null);
   const [size] = useState(() => { try { return fs.stat(path); } catch (e) { return null; } });
@@ -319,7 +320,7 @@ function MakeSmaller({ path, onClose, onMade }) {
     <Sheet title={tr('safes.smaller.title', { name })} sub={size ? tr('safes.smaller.now', { size: formatBytes(size.size), used: formatBytes(M.shownSize({ ...size, name: `${name}.safe` })) }) : ''} icon={<SafeIcon size={44} />} width={460} onClose={close}
       footer={failed ? <Button label={tr('files.close')} onClick={close} /> : (
         <>
-          {info?.kept ? <Button label={tr('safes.open.withPasswords')} disabled={w.busy} onClick={() => go('passwords')} /> : null}
+          {info?.kept ? <Button label={tr('safes.open.withPasswords')} disabled={w.busy || !u.keyReady} onClick={() => go('passwords')} /> : null}
           {info?.kept ? <View style={{ flexGrow: 1 }} /> : null}
           <Button label={tr('files.cancel')} onClick={close} />
           <Button primary busy={w.busy} label={tr('safes.smaller.go')} disabled={!info || !u.ready} onClick={() => go()} />
@@ -347,8 +348,8 @@ function RescueFiles({ path, mounts, onClose, onMade }) {
   const name = M.safeName(path);
   const [info, failed] = useInfo(path);
   const ways = info?.ways || [];
-  const u = useUnlock(ways);
   const w = useWork();
+  const u = useUnlock(ways, { hold: w.busy });
   // beside a safe of the home, and in the home for one on a disk that may be failing
   const [dir, setDir] = useState(() => { const p = fs.parent(path); return p === fs.home() || p.startsWith(`${fs.home()}/`) ? p : fs.home(); });
   const [picking, setPicking] = useState(false);

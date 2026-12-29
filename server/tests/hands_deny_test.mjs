@@ -697,6 +697,7 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('nothing opens them for one', /export function openSafeSettings\(path, section = 'ways'\) \{\n  if \(!safesAvailable\(\) \|\| typeof path !== 'string' \|\| !path \|\| !mine\(\)\) return false;/.test(safe) && /if \(safeRefusesAgent\(\)\) return </.test(win));
   yes('the i of Files\' status bar neither', /<DenyView handsDeny="never" handsSurface="safes" style=\{INFO_AT\}>\s+<View title=\{tr\('safes\.menu\.settings'\)\}/.test(files));
   yes('what changes how it opens or closes is refused away from this computer', /CHANGES = Object\.freeze\(\['addWay', 'removeWay', 'newRecovery', 'setClosing'/.test(safe) && /if \(CHANGES\.includes\(name\) && !safeChangeable\(\)\) \{ reject\(new SafeError\('afar'\)\); return; \}/.test(safe) && /setClosing: \(path, options\) => \{ if \(!mine\(\) \|\| !safeChangeable\(\)\) return false;/.test(safe));
+  yes('nobody else answers whether to close it when the key is taken out', /function answerKey\(stay\) \{\n  if \(!mine\(\)\) return;\n  if \(!safeChangeable\(\)\)/.test(safe) && /keepOpen: \(path\) => \{ if \(!mine\(\) \|\| !safeChangeable\(\)/.test(safe));
   yes('safes: a closed row and ⏏ too', /<DenyView key=\{r\.path\} handsDeny=\{r\.open \? undefined : 'never'\}>/.test(files) && /onClick: \(\) => closeSafe\(r\.path\), handsDeny: 'never'/.test(files));
 }
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);

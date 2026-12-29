@@ -33,8 +33,7 @@ export function Assistant({ ctx, to, onClose }) {
   const pw = usePassword(), again = usePassword(), pin = usePassword();
   const step = steps[at] || { id: '' };
   const proofs = S.proofsFor(ctx.all, step, to);
-  const u = useUnlock(proofs);
-  const c = useChange(ctx, onClose);
+  const c = useChange(ctx, onClose), u = useUnlock(proofs, { hold: c.busy });
   const began = steps.slice(0, at).some((s) => s.id === 'add' || s.id === 'remove');
   // left in the middle: what was added stays, and what was there too. The list and the choices say it, and so does this
   const close = () => { c.cancel(); if (began) ctx.note(tr('safes.cfg.halfway')); onClose(); };

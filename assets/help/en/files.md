@@ -55,7 +55,7 @@ Passwords.
   have it, that isn't enough: it still opens older copies of the file, so move everything to a new safe.
 - What opens a safe is changed only at the computer itself, not from a remote desktop.
 - A key that you gave a PIN later still opens the safe with a touch alone. To change that: Safe Settings → the key → **Ask for Its
-  PIN Too…**. If a program resets a key, it is another key: it no longer opens anything from before.
+  PIN Too…**. That PIN is the key's own, not the safe's password. If a program resets a key, it is another key: it no longer opens anything from before.
 
 ## Shortcuts
 

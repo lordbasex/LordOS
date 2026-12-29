@@ -23,8 +23,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     whether there are some from before the last change, which open with what opened it then.
   - **Only the person, and only at this computer:** what opens a safe and when it closes can't be changed by an AI agent, from a remote desktop or while the session is shared. The window says why. Opening, closing and using a safe
     from a remote desktop are as before.
-  - **Written, and not shown until `lord-server` has the calls:** the password and the key together, one confirmation for a whole change, trying the recovery key, naming a key later, keeping the password in Passwords at any time, closing when the key is
-    taken out, checking a safe, moving everything to a new one, and the key's own PIN. Tried only over a stand-in.
+  - **Written, and not shown until `lord-server` has the calls:** the password and the key together, one confirmation for a whole change, trying the recovery key, naming a key later, keeping the password in Passwords at any time, checking a safe, moving everything to a new one, and the key's own PIN. Tried only over a stand-in.
+  - **The PIN of a security key is asked for only when it is needed** (docs/SAFE-SETTINGS.md 9.1), in the sheets that make and open a safe and in this window. It says to plug the key in, that a key has a PIN and which one it is, or that it has none, with
+    **Give It a PIN** and *Go On Without a PIN*. A way that was added without a PIN asks for a touch alone. This also waits for `lord-server`'s part (`keyState`): without it, the field is there with *if it has one*, as in 0.8.10.5-beta.
+  - **Taking the key out can close the safe, and LordOS asks first** (docs/SAFE-SETTINGS.md 8.1): a small notice with *Close*, *Leave It Open* and *Always do the same with this safe*. If nobody answers in 30 seconds it closes, never with a file of its own
+    open. Each safe has its choice: ask me, close it, or do nothing. It waits for `lord-server`'s part, and isn't shown until then.
+  - A wrong PIN says how many tries are left and, from three, what happens when they run out.
 - **Safes grow with what they hold, and can be made smaller or rescued** (docs/ENCRYPTED-DISKS.md). In 0.8.10.5-beta a safe's file has its whole maximum length from the start,
   and on FAT32 and exFAT, as most USB sticks come, it also takes all of that space.
   - **Growing and Make It Smaller are built and turned off.** Until the forty power cuts by hand of docs/ENCRYPTED-DISKS.md 18.10 are done, a new safe is made as in 0.8.10.5-beta, with its whole length from the start, and

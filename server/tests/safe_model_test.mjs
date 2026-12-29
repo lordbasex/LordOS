@@ -84,6 +84,17 @@ same('only its choices', M.closingOf({ sleep: 'no', lock: true, idle: 7 }), { sl
 same('signing out and turning off, always', ['signout', 'poweroff'].map((e) => M.closesOn({ sleep: false, lock: false, idle: 0 }, e)), [true, true]);
 same('sleep and lock', [M.closesOn({}, 'sleep'), M.closesOn({ sleep: false }, 'sleep'), M.closesOn({}, 'lock'), M.closesOn({ lock: true }, 'lock')], [true, false, false, true]);
 same('not used', [M.closesOn({ idle: 15 }, 'idle', 14), M.closesOn({ idle: 15 }, 'idle', 15), M.closesOn({ idle: 0 }, 'idle', 999), M.closesOn({}, 'other')], [false, true, false, false]);
+// the security key that opened it is taken out
+same('its choice, only where it is known', [M.closingOf({ key: 'close' }).key, M.closingOf({ key: true }).key, 'key' in M.closingOf({})], ['close', undefined, false]);
+same('closes with nothing asked', M.KEY_OUT.map((key) => M.closesOn({ key }, 'key')), [false, true, false]);
+{
+  let m = M.keyOutNext({}, 'keyout', { paths: ['/a.safe', '/b.safe', 3, ''], left: 30000 }, 1000);
+  same('one notice for all, with its seconds', M.keyOutNotice(m, 11000), { paths: ['/a.safe', '/b.safe'], left: 20, share: 20000 / 30000 });
+  m = M.keyOutNext(m, 'closed', { paths: ['/a.safe'] }, 0);
+  same('one is closed: the other goes on', M.keyOutNotice(m, 31000), { paths: ['/b.safe'], left: 0, share: 0 });
+  same('its key is back', M.keyOutNotice(M.keyOutNext(m, 'keyback', { paths: ['/b.safe'] }, 0), 0), null);
+  same('a time that isn\'t one', [M.keyOutNotice(M.keyOutNext({}, 'keyout', { paths: ['/a'], left: 1e9 }, 0), 0).left, M.keyOutNotice(M.keyOutNext({}, 'keyout', { paths: ['/a'], left: 'x' }, 0), 0).left, M.keyOutNotice(M.keyOutNext({}, 'keyout', { paths: '/a' }, 0), 0)], [30, 0, null]);
+}
 same('left open: told, and sleep says the key stays in memory', [M.leftOpenNotice('sleep', by), M.leftOpenNotice('lock', by), M.leftOpenNotice('sleep', []), M.leftOpenNotice('x', by), M.leftOpenNotice('gone', by)], ['sleep', 'plain', null, null, 'gone']);
 
 same('its disk: the one that waits stays on the screen', ['low', 'waiting', 'goes', 'broken', 'nolimit', 'closed', 'toString'].map((w) => { const n = M.roomNotice(w); return n && [n.text, n.stays]; }), [['low', false], ['wait', true], ['goes', false], ['broken', true], ['nolimit', true], null, null]);

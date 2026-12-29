@@ -18,6 +18,7 @@ export function Ways({ ctx, pick, onPick, locked, onSheet, modes, leave, onLeave
   const { mode: now, unfinished } = S.modeOf(all), to = pick || now, both = now === 'both';
   const keys = S.keysOf(all), passwords = all.filter((w) => w.kind === 'password'), recovery = all.filter((w) => w.kind === 'recovery');
   const notice = S.pinNotice(ctx.path, all, leave), look = safeCan('rename');
+  const doubtful = S.doubtful(all), bothAgain = () => onSheet({ kind: 'to', to: 'both' });
   const [error, setError] = useState('');
   const choices = (
     <Card title={tr('safes.cfg.needed')}>
@@ -30,6 +31,8 @@ export function Ways({ ctx, pick, onPick, locked, onSheet, modes, leave, onLeave
   const forget = () => { setError(''); safes.forget(ctx.path).then(ctx.reread, (e) => { if (e?.code !== 'cancelled') setError(safeParts.errText(e?.code)); }); };
   const kept = safeCan('keep') && getApp('passwords') && (now !== 'key' || info.kept);
   return <>
+    {info.neededBoth && !going ? <Note warn title={tr('safes.cfg.lessNow')} actions={safeCan('begin') ? [<Btn key="a" primary label={tr('safes.cfg.lessNow.go')} disabled={locked} onClick={bothAgain} />] : undefined}>{tr('safes.cfg.lessNowWhy')}</Note> : null}
+    {doubtful.length && !going ? <Note warn icon="usbkey" title={tr('safes.cfg.doubt', { key: wayName(doubtful[0]) })} actions={[<Btn key="a" primary label={tr('safes.cfg.doubt.go')} disabled={locked} onClick={bothAgain} />, ...(S.whyStays(all, doubtful[0].id) ? [] : [<Btn key="b" label={tr('safes.cfg.remove')} disabled={locked} onClick={() => onSheet({ kind: 'remove', way: doubtful[0] })} />])]}>{tr('safes.cfg.doubtWhy')}</Note> : null}
     {unfinished && !going && safeCan('begin') ? <Note warn title={tr('safes.cfg.unfinished')} actions={[<Btn key="a" primary label={tr('safes.cfg.finish')} disabled={locked} onClick={() => onSheet({ kind: 'to', to: 'both' })} />, <Btn key="b" label={tr('safes.cfg.undo')} disabled={locked} onClick={() => onSheet({ kind: 'undo' })} />]}>{tr('safes.cfg.unfinishedWhy')}</Note> : null}
     {notice && !going ? <Note warn icon="usbkey" title={tr('safes.cfg.hasPin', { key: wayName(notice) })} actions={[<Btn key="a" primary label={tr('safes.cfg.key.askPin')} disabled={locked} onClick={() => onSheet({ kind: 'pin', way: notice })} />, <Btn key="b" label={tr('safes.cfg.hasPin.leave')} onClick={() => onLeave(notice)} />]}>{tr('safes.cfg.hasPinWhy')}</Note> : null}
     {choices}

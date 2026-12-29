@@ -11,13 +11,19 @@ import { spacing, typeScale } from './controls.jsx';
 import { PasswordField, usePassword, refreshPasswordKind } from './passwordfield.jsx';
 import { useTheme } from './theme.js';
 import { direction, t as tr } from './i18n.js';
-import { safes } from './safe.js';
+import { safes, safeCan, safeChangeable, watchKeys } from './safe.js';
+import { SecurityKey, KeyGlyph, useSecurityKey, useKeyEntry } from './securitykey.jsx';
+import { wantsPin, fewTries } from './securitykeymodel.js';
 import * as fs from './fs.js';
 import * as M from './safemodel.js';
 
 export const RED = '#ff453a';
 // tries: how many the security key still takes, with a wrong PIN and only when lord-server says it
-export const errText = (code, tries) => { const k = M.errorKey(code); return !k ? '' : `${tr(k, { count: M.PASSWORD_MIN })}${code === 'pin' && tries > 0 ? ` ${tr('safes.pinLeft', { n: tries })}` : ''}`; };
+export const errText = (code, tries) => {
+  const k = M.errorKey(code);
+  if (!k) return '';
+  return [tr(k, { count: M.PASSWORD_MIN }), code === 'pin' && tries > 0 ? tr('safes.pinLeft', { count: tries }) : '', code === 'pin' && fewTries(tries) ? tr('safes.pinFew') : ''].filter(Boolean).join(' ');
+};
 // a sentence that begins with a safe's or a program's name still reads in the language's direction
 export const lead = (s) => (direction() === 'rtl' ? `\u200f${s}` : s);
 export const shortPath = (p) => { const h = fs.home(); return p === h ? '~' : p.startsWith(`${h}/`) ? `~${p.slice(h.length)}` : p; };
@@ -36,19 +42,6 @@ export function Note({ children, spin, glyph, tone }) {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.m, paddingHorizontal: spacing.m, paddingVertical: 10, borderRadius: 8, backgroundColor: t.control }}>
       {spin ? <Spinner size={16} color={c} /> : glyph ? <View style={{ width: 16, alignItems: 'center' }}>{glyph}</View> : <Text style={{ width: 16, fontSize: 13, fontWeight: 700, color: c, textAlign: 'center' }}>!</Text>}
       <Text style={{ flex: 1, fontSize: typeScale.callout, lineHeight: 1.4, color: t.text, textAlign: 'start' }}>{children}</Text>
-    </View>
-  );
-}
-
-// A security key seen from the front, for the notes about it: drawn, one color
-export function KeyGlyph({ color, size = 16 }) {
-  const s = size;
-  return (
-    <View style={{ width: s, height: s, alignItems: 'center', direction: 'ltr' }}>
-      <View style={{ width: s * 0.3, height: s * 0.24, border: `1.5px solid ${color}`, borderBottomWidth: 0 }} />
-      <View style={{ width: s * 0.56, height: s * 0.74, borderRadius: s * 0.14, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: s * 0.26, height: s * 0.26, borderRadius: s * 0.13, backgroundColor: 'rgba(255,255,255,0.9)' }} />
-      </View>
     </View>
   );
 }
@@ -96,25 +89,45 @@ export function NewPassword({ pw, again, placeholder, onSubmit, onCancel, autoFo
   );
 }
 
+// ---- the security key that is plugged in (securitykey.jsx), with the words of safes ----
+export { KeyGlyph, useKeyEntry };
+// on: this sheet uses one; hold: a request of its own is using it. Where lord-server can't say, the fields are as always
+export const useSafeKey = (on, hold) => useSecurityKey({ on, hold, ask: safeCan('keyState') ? safes.keyState : null, watch: watchKeys });
+// both: it opens the safe only together with the password. plain: what is shown when nothing is known of the key
+export function SafeKey({ e, both, ...props }) {
+  const x = (k) => tr(`safes.sk.${k}`);
+  const texts = {
+    looking: x('looking'), insert: x('insert'), insertWhy: x('insertWhy'), other: x('other'), otherWhy: x('otherWhy'), here: x('here'), pin: tr('safes.cfg.pin.field'), pinWhy: x('pinWhy'), pinMaybe: x('pinMaybe'),
+    optional: tr('passwords.fido.pinOptional'), touch: x('touch'), bare: x('bare'), bareWhy: x(both ? 'bareBoth' : 'bareWhy'), bareMust: tr('safes.err.no-pin-set'), set: x('set'), recommended: x('recommended'),
+    without: x('without'), withoutOn: x('withoutOn'), back: tr('files.cancel'), fresh: tr('safes.cfg.keyPin.new'), again: tr('safes.cfg.keyPin.again'), every: tr('safes.cfg.keyPin.every'), save: x('save'), saving: tr('safes.cfg.working'),
+    given: x('given'), error: (code, tries) => (code === 'pins-differ' ? tr('safes.cfg.keyPin.differ') : errText(code, tries)),
+  };
+  return <SecurityKey e={e} texts={texts} Field={Secret} setPin={safeCan('keyPin') && safeChangeable() ? safes.keyPin : null} {...props} />;
+}
+
 export const WAY_LABEL = { password: 'passwords.method.password', key: 'passwords.method.fido', recovery: 'passwords.method.recovery', both: 'safes.cfg.mode.both' };
 // Showing one of a safe's ways: which, and its field. fields(proof): the handles for the native, which spends them.
-export function useUnlock(ways) {
-  const pw = usePassword(), rec = usePassword(), pin = usePassword();
+// key: useSafeKey's, of a sheet that has another use for it too; hold: as there
+export function useUnlock(ways, { key, hold } = {}) {
+  const pw = usePassword(), rec = usePassword();
   const [picked, setPicked] = useState(null);
   const way = picked && M.hasWay(ways, picked) ? picked : M.firstWay(ways);
-  const clear = () => { pw.clear(); rec.clear(); pin.clear(); };
+  const own = useSafeKey(!key && (M.hasWay(ways, 'key') || M.hasWay(ways, 'both')), hold);
+  const e = useKeyEntry({ key: key || own, use: 'open', wants: wantsPin((ways || []).filter((w) => w.kind === way)) }), pin = e.pin;
+  const clear = () => { pw.clear(); rec.clear(); e.clear(); };
   return {
-    pw, rec, pin, way, clear,
+    pw, rec, pin, e, way, clear,
     pick: (w) => { clear(); setPicked(w); },
-    ready: way === 'key' || (way === 'password' || way === 'both' ? pw.native && pw.filled : rec.native && rec.filled),
+    ready: way === 'key' ? e.ready : way === 'both' ? e.ready && pw.native && pw.filled : way === 'password' ? pw.native && pw.filled : rec.native && rec.filled,
+    keyReady: way !== 'both' || e.ready,
     // with the password from Passwords: of a way that needs both, the key's PIN is what is typed
-    pinOnly: () => { const h = way === 'both' && pin.native && pin.filled ? pin.take() : 0; return h > 0 ? { pin: h } : {}; },
+    pinOnly: () => { const h = way === 'both' ? e.take() : 0; return h > 0 ? { pin: h } : {}; },
     fields: (proof) => {
       const out = {};
       const put = (name, f) => { const h = f.native && f.filled ? f.take() : 0; if (h > 0) out[proof ? `proof${name[0].toUpperCase()}${name.slice(1)}` : name] = h; };
       if (way === 'password' || way === 'both') put('password', pw);
       if (way === 'recovery') put('recovery', rec);
-      if (way === 'key' || way === 'both') put('pin', pin);
+      if (way === 'key' || way === 'both') { const h = e.take(); if (h > 0) out[proof ? 'proofPin' : 'pin'] = h; }
       return out;
     },
   };
@@ -129,11 +142,11 @@ export function Unlock({ ways, u, onSubmit, onCancel, autoFocus, quiet }) {
       {u.way === 'password' || u.way === 'both' ? <Secret key="p" quiet={quiet} field={u.pw} autoFocus={autoFocus} placeholder={tr('passwords.method.password')} onSubmit={onSubmit} onCancel={onCancel} /> : null}
       {u.way === 'recovery' ? <Secret key="r" quiet={quiet} field={u.rec} autoFocus={autoFocus} placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" onSubmit={onSubmit} onCancel={onCancel} /> : null}
       {u.way === 'key' || u.way === 'both' ? (
-        <>
+        <SafeKey e={u.e} both={u.way === 'both'} autoFocus={autoFocus && u.way === 'key'} onSubmit={onSubmit} onCancel={onCancel} plain={<>
           <Note glyph={<KeyGlyph color={t.accent} />}>{tr(u.way === 'both' ? 'safes.key.after' : 'safes.key.how')}</Note>
           {/* no PIN is asked for where the safe says that none of its keys wants one */}
-          {ways.some((w) => (w.kind === 'key' || w.kind === 'both') && w.pin !== false) ? <Secret key="k" field={u.pin} quiet placeholder={tr('passwords.fido.pinOptional')} onSubmit={onSubmit} onCancel={onCancel} /> : null}
-        </>
+          {u.e.need.field ? <Secret key="k" field={u.pin} quiet placeholder={tr('passwords.fido.pinOptional')} onSubmit={onSubmit} onCancel={onCancel} /> : null}
+        </>} />
       ) : null}
     </View>
   );

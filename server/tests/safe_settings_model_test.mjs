@@ -17,6 +17,16 @@ same('a lord-server that can\'t join them doesn\'t offer it', S.modesFor({}, 'ke
 same('but a safe that has it says it', S.modesFor({}, 'both'), ['password', 'key', 'either', 'both']);
 same('and one that can does', S.modesFor({ both: true }, 'key').length, 4);
 
+// a way that needs both and that lord-server can't be sure of isn't counted as one
+{
+  const u = way('both', { unverified: true }), b = way('both'), p = way('password'), k = way('key'), is = (mode) => ({ mode, unfinished: false });
+  same('not counted', [[u, p, R], [u, k, R], [u, p, k, R], [u, b, R], [u, R]].map((l) => S.modeOf(l)), [is('password'), is('key'), is('either'), is('both'), is('both')]);
+  same('which', S.doubtful([u, b, p, R]).map((w) => w.id), [u.id]);
+  const plan = S.planOf([u, p, R], 'both');
+  same('made again with its key, and taken off at the end', [plan.add.map((a) => [a.kind, a.key?.id]), plan.remove.map((w) => w.id ?? w).sort()], [[['both', u.id]], [u.id, p.id].sort()]);
+  same('waysOf keeps it only for both', waysOf([{ id: 1, kind: 'both', unverified: true }, { id: 2, kind: 'key', unverified: true }]).map((w) => [w.kind, w.unverified === true]).sort(), [['both', true], ['key', false]]);
+}
+
 // ---- every change, from every safe, step by step ----
 // guided: the keys of before that the new kind needs have to be brought once, as lord-vault says in `bring`; nothing to do is nothing to begin
 const steps0 = (ways, plan, to, guided) => {

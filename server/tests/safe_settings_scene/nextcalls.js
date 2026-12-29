@@ -8,7 +8,10 @@ import { canRemove, closingOf, PASSWORD_MIN, waysOf } from '../../../sdk/safemod
 export function withNextCalls(safe, control, inner) {
   const { need, run, key, recovery, stop, chars, send, later, open, k, half } = inner;
   let n = 0, turn = 0;
-  const next = { keys: { 'YubiKey 5C NFC': { pin: 0, tries: 8 } }, plugged: 'YubiKey 5C NFC', until: 300000, at: null, vault: false, cut: {} };
+  const next = { keys: { 'YubiKey 5C NFC': { pin: 0, tries: 8 } }, asks: 0, until: 300000, at: null, vault: false, cut: {} };
+  // which keys are plugged in: a name, a list, or null. The one that is touched is the last; and the desktop is told, as lord-server does
+  let here = ['YubiKey 5C NFC'];
+  Object.defineProperty(next, 'plugged', { get: () => here[here.length - 1] || '', set: (v) => { here = [].concat(v || []); globalThis.__lordSafe?.(0, 'keys', '{}'); } });
   const fails = {};
   next.fail = (call, code) => { fails[call] = code; };
   const say = (call) => { const c = fails[call]; if (c) { delete fails[call]; stop(c); } };
@@ -19,6 +22,7 @@ export function withNextCalls(safe, control, inner) {
   };
   next.ways = (path) => list(need(path));
   next.set = (path, ways) => { need(path).ways = ways.map((w) => ({ id: id(w.kind), label: '', added: Date.now(), ...w })); };
+  next.mark = (path, x) => Object.assign(need(path), x);
   const seen = (s) => list(s).map(({ len, dev, ...w }) => ({ ...w, ...(dev && !w.pin && next.keys[dev]?.pin && w.known ? { hasPin: true } : null) })).map(({ known, ...w }) => w);
   const f = (fields, name, proof) => fields[proof ? `proof${name[0].toUpperCase()}${name.slice(1)}` : name];
   // what is read of the fields while they are there: how many characters each has
@@ -33,7 +37,7 @@ export function withNextCalls(safe, control, inner) {
     if (!mine.length) stop('other-key');
     const w = mine.find((x) => way === 'key' || x.len === got.password);
     if (!w) stop('wrong');
-    if (w.pin) { if (!got.pin) stop('pin-needed'); if (got.pin !== dev.pin) { k.tries = --dev.tries; stop('pin'); } dev.tries = 8; }
+    if (w.pin) { if (!got.pin) stop('pin-needed'); if (got.pin !== dev.pin) { k.tries = --dev.tries; stop(next.replug ? 'pin-replug' : 'pin'); } dev.tries = 8; }
     w.known = true;
     return w;
   };
@@ -44,8 +48,21 @@ export function withNextCalls(safe, control, inner) {
   const newPassword = (fields) => { const len = chars(fields.password); if (len < PASSWORD_MIN) stop('short'); if (!inner.secret().same(fields.password, fields.repeat)) stop('mismatch'); return len; };
 
   // ---- today's, over ways with an id ----
-  safe.info = (path) => run(null, () => { if (!need(path)) stop('not-safe'); }, (c) => { const s = need(path); c.done({ size: s.size, used: s.used, kept: s.kept, closing: { key: false, ...s.closing }, ways: seen(s), opened: s.opened || '', recoveryChecked: s.recoveryChecked || 0, checked: s.checked || 0 }); });
+  safe.info = (path) => run(null, () => { if (!need(path)) stop('not-safe'); }, (c) => { const s = need(path); c.done({ size: s.size, used: s.used, kept: s.kept, closing: { key: 'ask', ...s.closing }, ways: seen(s), opened: s.opened || '', ...(s.neededBoth ? { neededBoth: true } : null), recoveryChecked: s.recoveryChecked || 0, checked: s.checked || 0 }); });
   safe.setClosing = (path, json) => { const s = need(path); if (!s) return false; s.closing = closingOf(JSON.parse(json)); return true; };
+  // the key that opened them is taken out (or put back). apart: the 2 s are over already. ms: how long they wait for an answer
+  const out = new Map();                              // path → the timer that closes it
+  const shut = (path) => { out.delete(path); const by = k.busy[path]; globalThis.__lordSafe(0, by?.length ? 'left' : 'closed', JSON.stringify({ path, why: 'key', ...(by?.length ? { by } : null) })); if (!by?.length) open.delete(path); };
+  next.keyOut = (paths, ms = 30000) => {
+    const ask = paths.filter((p) => open.has(p) && (need(p).closing?.key || 'ask') === 'ask');
+    for (const p of paths) if (open.has(p) && need(p).closing?.key === 'close') shut(p);
+    for (const p of ask) { const me = {}; out.set(p, me); setTimeout(() => { if (out.get(p) === me) shut(p); }, ms); }
+    if (ask.length) globalThis.__lordSafe(0, 'keyout', JSON.stringify({ paths: ask, left: ms }));
+  };
+  next.keyBack = () => { const paths = [...out.keys()]; out.clear(); globalThis.__lordSafe(0, 'keyback', JSON.stringify({ paths })); };
+  safe.keepOpen = (path) => out.delete(path);
+  const plainClose = safe.close;
+  safe.close = (path) => { out.delete(path); return plainClose(path); };
   const plainOpen = safe.open;
   safe.open = (path, json, fields) => {
     const { way } = JSON.parse(json), s = need(path);
@@ -110,7 +127,7 @@ export function withNextCalls(safe, control, inner) {
       else if (a.kind === 'password') { all.push({ id: id('password'), kind: 'password', label: '', len, added: Date.now() }); made.push(all[all.length - 1].id); }
       else {
         if (pin && !dev.pin) stop('no-pin-set');
-        if (pin && pin !== dev.pin) { k.tries = --dev.tries; stop('pin'); }
+        if (pin && pin !== dev.pin) { k.tries = --dev.tries; stop(next.replug ? 'pin-replug' : 'pin'); }
         const both = at.goal === 'newpassword', old = all.find((w) => (at.goal === 'pin' ? at.goes.includes(w.id) : at.bring.includes(w.id)) && w.dev === next.plugged);
         if (at.made.some((i) => all.find((w) => w.id === i)?.dev === next.plugged)) stop('same-key');
         if (!old && a.label == null && !both) stop('other-key');
@@ -126,7 +143,7 @@ export function withNextCalls(safe, control, inner) {
   safe.finish = (path, json, fields) => {
     const a = JSON.parse(json), s = need(path);
     let at, got;
-    return run(fields, () => { say('finish'); at = change(path, a.change); got = read(fields, true); if (at.code && !at.noted) stop('unnoted'); if (a.proof === 'password' || a.proof === 'recovery') opens(s, a.proof, got, at.goes); },
+    return run(fields, () => { say('finish'); at = change(path, a.change); got = read(fields, true); if (at.code && !at.noted) stop('unnoted'); if (at.bring.some((i) => !(a.drop || []).includes(i))) stop('bring-key'); if (a.proof === 'password' || a.proof === 'recovery') opens(s, a.proof, got, at.goes); },
       (c) => touch(a.proof, c, () => late(c, () => {
         used(opens(s, a.proof, got, at.goes));
         s.ways = list(s).filter((w) => !at.goes.includes(w.id)); next.at = null;
@@ -134,7 +151,7 @@ export function withNextCalls(safe, control, inner) {
         c.done({ ways: seen(s), ...(a.keep ? { kept: next.vault ? 'old' : true } : null) });
       })));
   };
-  safe.undo = (path, json) => run(null, () => { say('undo'); const a = change(path, JSON.parse(json).change); if (a.before.includes(a.by?.id)) stop('other-way'); }, (c) => { const s = need(path), a = next.at; s.ways = list(s).filter((w) => !a.made.includes(w.id) && !a.before.includes(w.id)); next.at = null; c.done({ ways: seen(s) }); });
+  safe.undo = (path, json) => run(null, () => { say('undo'); const a = change(path, JSON.parse(json).change); if (a.before.includes(a.by?.id)) stop('other-way'); }, (c) => { const s = need(path), a = next.at; s.ways = list(s).filter((w) => !a.made.includes(w.id) && !a.before.includes(w.id)); next.at = null; c.done({ ways: seen(s), recovery: a.code ? 'before' : 'same' }); });
   const cancel = safe.cancel;
   safe.cancel = (i) => { if (next.at?.code) next.at.noted = true; return cancel(i); };
 
@@ -144,8 +161,8 @@ export function withNextCalls(safe, control, inner) {
   safe.keep = (path, json, fields) => { const { way } = JSON.parse(json), s = need(path); let got; return run(fields, () => { if (next.vault) stop('vault-locked'); got = read(fields); if (way === 'password') opens(s, way, got); }, (c) => touch(way, c, () => late(c, () => { opens(s, way, got); s.kept = true; c.done({ kept: true }); }))); };
   safe.forget = (path) => run(null, () => { if (next.vault) stop('vault-locked'); }, (c) => { need(path).kept = false; c.done({ kept: false }); });
   safe.check = (path, json, fields) => { const { way } = JSON.parse(json), s = need(path); let got; return run(fields, () => { if (open.has(path)) stop('in-use'); got = read(fields); if (way === 'password' || way === 'recovery') opens(s, way, got); }, (c) => touch(way, c, () => late(c, () => { opens(s, way, got); const ok = !(k.damaged || []).includes(path); if (ok) s.checked = Date.now(); c.done({ ok, header: next.header || 'both' }); }))); };
-  safe.keyState = () => run(null, () => { if (!next.plugged) stop('no-key'); }, (c) => { const d = next.keys[next.plugged]; c.done({ pin: d.pin > 0, tries: d.tries, min: 4, always: !!d.always }); });
-  safe.keyPin = (json, fields) => { let old, pin; return run(fields, () => { const d = next.keys[next.plugged]; old = chars(fields.pin); pin = chars(fields.newPin); if (d.pin && !old) stop('pin-needed'); if (pin < 4) stop('pin-short'); if (d.pin && old !== d.pin) { k.tries = --d.tries; stop('pin'); } }, (c) => { const d = next.keys[next.plugged]; d.pin = pin; d.tries = 8; c.done({ tries: 8 }); }); };
+  safe.keyState = () => { next.asks++; return run(null, () => say('keyState'), (c) => { const d = next.keys[next.plugged]; c.done(here.length !== 1 ? { keys: here.length } : { keys: 1, name: next.plugged, pin: d.pin > 0, tries: d.tries, min: 4, always: !!d.always }); }); };
+  safe.keyPin = (json, fields) => { let old, pin; return run(fields, () => { const d = next.keys[next.plugged]; old = chars(fields.pin); pin = chars(fields.newPin); if (d.pin && !old) stop('pin-needed'); if (pin < 4) stop('pin-short'); if (d.pin && old !== d.pin) { k.tries = --d.tries; stop('pin'); } if (!inner.secret().same(fields.newPin, fields.repeat)) stop('mismatch'); }, (c) => { const d = next.keys[next.plugged]; d.pin = pin; d.tries = 8; c.done({ tries: 8 }); }); };
   safe.renew = (path, json, fields) => {
     const a = JSON.parse(json), s = need(path);
     let got, len = 0, pin = 0;

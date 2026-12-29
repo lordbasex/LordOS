@@ -301,6 +301,8 @@ export {
 } from './controls.jsx';
 // an app's settings in a window of their own: Machines', the Voice Recorder's
 export { SettingsWindow, SettingsHead, SettingsCard, SettingsRow, PillButton, useWindowPalette } from './settingswindow.jsx';
+export { useSecurityKey, useKeyEntry, SecurityKey } from './securitykey.jsx';
+export * as securityKeyModel from './securitykeymodel.js';
 export { SettingsChoice, RecoveryReason, RecoveryDates, RecoveryKeyView } from './recoverykey.jsx';
 export { settingsKit, glyphHex } from './settingskit.jsx';      // a machine's settings' look: glyphs, side rows, pills, sheets
 // the language lists' search (0.8.10): the login screen, the installer, Settings → Add language…

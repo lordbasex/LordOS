@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { safes, safeParts, safeModel as M, safeSettingsModel as S, notify, oweRecovery, t as tr } from '@lordos/sdk';
 
-export const { Secret, NewPassword, Unlock, useUnlock, Step, Problem, Waiting } = safeParts;
+export const { Secret, NewPassword, Unlock, useUnlock, useSafeKey, useKeyEntry, SafeKey, Step, Problem, Waiting } = safeParts;
 export const wayName = (w) => (w?.label ? w.label : tr(safeParts.WAY_LABEL[w?.kind] || safeParts.WAY_LABEL.key));
 
 // → { busy, step, problem, add(args, fields, ok), remove(way, proof, fields, ok), recovery(proof, fields, ok), fail(code), clear(), cancel() }
@@ -64,7 +64,7 @@ export function useGuided(ctx, onClose) {
   const undo = (change) => safes.undo(ctx.path, change).then((r) => {
     now.current.ways(r.ways);
     if (r.left) now.current.note(tr(r.left === 'data' ? 'safes.cfg.undone.data' : 'safes.err.unsure'));
-    else if (r.code) now.current.note(tr('safes.cfg.recovery.undone'));
+    else if (r.back) now.current.note(tr('safes.cfg.recovery.undone'));
     return r;
   });
   useEffect(() => () => {
@@ -89,7 +89,7 @@ export function useGuided(ctx, onClose) {
       const o = { ...live.current, bring: r.bring, made: [...live.current.made, ...r.made], warn: live.current.warn || r.noPin };
       live.current = o; setOn(o); ok?.(r, o);
     }),
-    finish: (args, fields, ok) => run((step) => safes.finish(ctx.path, { change: live.current.change, ...args }, fields, step), (r) => {
+    finish: (args, fields, ok) => run((step) => safes.finish(ctx.path, { change: live.current.change, ...args, ...(live.current.bring.length ? { drop: live.current.bring } : null) }, fields, step), (r) => {
       const warn = live.current.warn;
       live.current = null;
       ways(r);

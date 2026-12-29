@@ -106,6 +106,9 @@
     await shot('n-recovery', true);
     await click('safes.cfg.next', null, 700);
     await type(NEW(), 16); await type(T('safes.repeat'), 16);
+    step('a key without a PIN: said, and one is offered', shown(T('safes.sk.bare')) && shown(T('safes.sk.bareBoth')) && shown(T('safes.sk.set')));
+    await shot('n-bare', true);
+    await click('safes.sk.without', null, 300);
     await shot('n-join', true);
     await click('safes.cfg.next', null, 900);
     step('what is new is beside what there was', (await kinds()) === 'both key recovery', await kinds());
@@ -126,21 +129,23 @@
     X.plugged = D;
     await type(PW(), 16); await click('safes.cfg.next', null, 900);
     step('it joins the password that was typed', shown(T('safes.cfg.joins.same')));
-    await click('safes.cfg.next', null, 800);
-    step('the key that is there already isn\'t taken for a new one by its name', (await info()).ways.filter((w) => w.kind === 'both').length === 2 || shown(T('safes.err.same-key')));
+    step('the key that was just used isn\'t taken for the new one: the other one is asked for', shown(T('safes.sk.other')) && !shown(T('safes.sk.bare')));
+    await shot('n-other', true);
     await click('files.cancel', null, 1200);
     step('Cancel takes off what was added', (await info()).ways.filter((w) => w.kind === 'both').length === 1, String((await info()).ways.length));
     await click('safes.cfg.addKey', null, 600);
     await type(PW(), 16); await click('safes.cfg.next', null, 900);
     X.plugged = 'Spare key';
+    await sleep(500);
+    step('the other one is there, and it has a PIN: it has to be typed', shown(T('safes.sk.here')) && shown(T('safes.sk.pinWhy')));
     await press(last(T('safes.cfg.name.hint'))); await typeText('Spare key');
-    await type(T('safes.cfg.pin.if'), 5);
+    await type(T('safes.cfg.pin.field'), 5);
     await click('safes.cfg.next', null, 900);
-    step('a wrong PIN says how many tries are left', shown(`${T('safes.err.pin')} ${T('safes.pinLeft', { n: 7 })}`));
-    await type(T('safes.cfg.pin.if'), 6);
+    step('a wrong PIN says how many tries are left', shown(`${T('safes.err.pin')} ${T('safes.pinLeft', { count: 7 })}`));
+    await type(T('safes.cfg.pin.field'), 6);
     await shot('n-more', true);
     await click('safes.cfg.next', null, 900);
-    await type(PW(), 16); await type(T('passwords.fido.pinOptional'), 6);
+    await type(PW(), 16); await type(T('safes.cfg.pin.field'), 6);
     await click('safes.cfg.finish', null, 900);
     step('two keys, each with the password', (await kinds()) === 'both both recovery' && shown('Spare key'), await kinds());
     await shot('n-two');
@@ -187,6 +192,7 @@
     await type(NEW(), 20); await type(T('safes.repeat'), 20); await click('safes.cfg.next', null, 700);
     step('each key is asked for by its name', shown(T('safes.cfg.bring', { key: `${D} 2` })));
     await shot('n-bring', true);
+    await click('safes.sk.without', null, 300);
     await click('safes.cfg.next', null, 900);
     await click('safes.cfg.bring.skip', null, 500);
     step('the one that isn\'t here is said by its name before the end', shown(T('safes.cfg.bring.gone', { key: 'Spare key' })));
@@ -203,25 +209,31 @@
     await click('files.close', null, 300);
     await press(ids(T('safes.cfg.look'))[1], 0, 600);
     await click('safes.cfg.key.askPin', null, 600);
-    await type(T('safes.cfg.pin.field'), 6); await type(PW(), 14);
-    await click('safes.cfg.next', null, 1100);
-    step('the key has no PIN: said, with how to give it one', shown(T('safes.err.no-pin-set')) && shown(T('safes.cfg.keyPin.set')));
-    await click('safes.cfg.keyPin.set', null, 1200);
-    step('nothing was left behind', (await kinds()) === 'key password recovery', await kinds());
-    step('the PIN is the key\'s own: said', shown(T('safes.cfg.keyPin.every')) && shown(T('safes.cfg.keyPin.none')));
+    step('the key has no PIN: said, with how to give it one, and no field for it', shown(T('safes.err.no-pin-set')) && shown(T('safes.sk.set')) && !shown(T('safes.cfg.pin.field')) && !shown(T('safes.sk.without')));
+    await click('safes.sk.set', null, 400);
+    step('the PIN is the key\'s own: said', shown(T('safes.cfg.keyPin.every')));
     await type(T('safes.cfg.keyPin.new'), 6); await type(T('safes.cfg.keyPin.again'), 6);
+    await shot('n-setpin', true);
+    await click('safes.sk.save', null, 900);
+    step('it has one, and it is asked for', X.keys[D].pin === 6 && shown(T('safes.sk.given')) && shown(T('safes.cfg.pin.field')));
+    await click('files.cancel', null, 900);
+    step('nothing was left behind', (await kinds()) === 'key password recovery', await kinds());
+    await press(ids(T('safes.cfg.look'))[1], 0, 600);
+    await click('safes.cfg.keyPin.open', null, 900);
+    step('another PIN for the key: the one of now first', shown(T('safes.cfg.keyPin.has')));
+    await type(T('safes.cfg.keyPin.old'), 6); await type(T('safes.cfg.keyPin.new'), 7); await type(T('safes.cfg.keyPin.again'), 7);
     await shot('n-keypin', true);
-    await click('safes.cfg.keyPin.go', null, 900);
-    step('it has one', X.keys[D].pin === 6 && shown(T('safes.cfg.keyPin.ok')));
+    await click('safes.cfg.password.go', null, 900);
+    step('it has another', X.keys[D].pin === 7 && shown(T('safes.cfg.keyPin.ok')));
     await click('files.close', null, 700);
     step('and the window says that this safe doesn\'t ask for it', shown(T('safes.cfg.hasPin', { key: 'Key at home' })));
     await shot('n-notice');
     await click('safes.cfg.key.askPin', null, 600);
-    await type(T('safes.cfg.pin.field'), 6);
+    await type(T('safes.cfg.pin.field'), 7);
     await press(last(T('passwords.method.fido')), 0, 300);                       // confirmed with the same key, with a touch
     await shot('n-pin', true);
     await click('safes.cfg.next', null, 1300);
-    await press(last(T('passwords.fido.pinOptional')), 0, 200); P.type(6);
+    await type(T('safes.cfg.pin.field'), 7);
     await click('safes.cfg.pin.go', null, 1000);
     step('the same key, now with its PIN, and only that', (await info()).ways.filter((w) => w.kind === 'key').map((w) => w.pin).join() === 'true' && !shown(T('safes.cfg.hasPin', { key: 'Key at home' })), JSON.stringify((await info()).ways));
 
@@ -242,7 +254,7 @@
     await shot('n-seen', true);
     await click('safes.cfg.renew.open', null, 700);
     await press(last(T('safes.cfg.mode.both')), 0, 300);
-    await type(NEW(), 16); await type(T('safes.repeat'), 16);
+    await type(NEW(), 16); await type(T('safes.repeat'), 16); await type(T('safes.cfg.pin.field'), 7);
     await shot('n-renew', true);
     await click('safes.cfg.next', null, 500);
     await type(PW(), 14);
@@ -288,6 +300,17 @@
     step('it ended: said, and nothing is left on the screen', shown(T('safes.err.change-gone')) && !shown(T('safes.cfg.soon')));
     X.until = 300000;
 
+    // said by lord-server: it asked for both before, or a way was changed by another program
+    reset({});
+    X.mark(F, { neededBoth: true });
+    X.set(F, [{ id: 'p', kind: 'password', len: 14 }, { id: 'b', kind: 'both', label: 'Key at home', dev: D, len: 14, pin: false, unverified: true }, { id: 'r', kind: 'recovery' }]);
+    await reopen();
+    step('less is needed than before: said', shown(T('safes.cfg.lessNow')) && shown(T('safes.cfg.lessNow.go')));
+    step('a way LordOS didn\'t make as it is isn\'t counted as both', shown(T('safes.cfg.doubt', { key: 'Key at home' })) && shown(T('safes.cfg.mode.password.line')));
+    await shot('n-doubt');
+    set({ id: 'k', kind: 'key', label: D, dev: D, pin: false });
+    await reopen();
+
     // a new one that needs both
     sdk.askSafe('new');
     await sleep(900);
@@ -316,6 +339,162 @@
     step('nothing of that was made', (await kinds()) === 'key recovery' && !there(`${H}/x.safe`), await kinds());
   };
 
+  // ---- what a sheet says of the security key that is plugged in, in each of its states: a new safe, and opening one ----
+  const keys = async () => {
+    const X = S.next, D = 'YubiKey 5C NFC', PIN = () => T('safes.cfg.pin.field'), MAYBE = () => T('passwords.fido.pinOptional');
+    const set = (pin) => { reset({}); X.set(F, [{ id: 'k', kind: 'key', label: D, dev: D, pin }, { id: 'r', kind: 'recovery' }]); };
+    const plug = async (v) => { X.plugged = v; await sleep(500); };
+    X.keys = { [D]: { pin: 6, tries: 8 }, 'Spare key': { pin: 0, tries: 8 } };
+    X.plugged = null;
+    set(true);
+    const from = X.asks;
+    sdk.askSafe('new');
+    await sleep(900);
+    step('nothing is asked of a key before one is wanted', X.asks === from);
+    await click('passwords.method.password', null, 300); await click('passwords.method.fido', null, 600);
+    step('no key: to plug it in, and no field', shown(T('safes.sk.insert')) && !shown(PIN()) && !shown(MAYBE()));
+    await shot('k1-none', true);
+    await click('cloud.crypt.create', null, 500);
+    step('and it doesn\'t go on', shown(T('safes.sk.insert')) && !shown(T('safes.new.making')));
+    await plug(D);
+    step('a key with a PIN: the field, and what it is', shown(T('safes.sk.here')) && shown(D) && shown(PIN()) && shown(T('safes.sk.pinWhy')));
+    await click('cloud.crypt.create', null, 500);
+    step('and it waits for it', shown(PIN()) && !shown(T('safes.new.making')));
+    await shot('k2-pin', true);
+    await plug('Spare key');
+    step('a key without one: said, with both ways to go on', shown(T('safes.sk.bare')) && shown(T('safes.sk.bareWhy')) && shown(T('safes.sk.set')) && shown(T('safes.sk.without')) && !shown(PIN()));
+    await shot('k3-bare', true);
+    await click('safes.sk.without', null, 400);
+    step('without it: said', shown(T('safes.sk.withoutOn')));
+    await shot('k3-without', true);
+    await click('safes.sk.set', null, 400);
+    await type(T('safes.cfg.keyPin.new'), 3); await type(T('safes.cfg.keyPin.again'), 3); await click('safes.sk.save', null, 500);
+    step('too short for that key: said', shown(T('safes.err.pin-short')));
+    await more(3, 3); await sleep(100);
+    await shot('k3-set', true);
+    await plug([D, 'Spare key']);
+    step('two of them: the field, for the one that has it', shown(MAYBE()) && !shown(PIN()));
+    await shot('k-many', true);
+    const asked = X.asks;
+    await sleep(2500);
+    step('and it isn\'t asked by the clock', X.asks === asked && asked - from === 4, String(asked - from));
+    X.fail('keyState', 'failed');
+    await plug(D);
+    step('one that can\'t be read: as when there are two', shown(MAYBE()));
+    await click('files.cancel', null, 500);
+
+    const open = async () => { sdk.askSafe('open', F); await sleep(900); };
+    X.plugged = null;
+    await open();
+    step('opening, with no key: to plug it in', shown(T('safes.sk.insert')) && !shown(PIN()) && !shown(MAYBE()));
+    await shot('k5-none', true);
+    await plug(D);
+    step('this way needs its PIN', shown(PIN()));
+    await shot('k5-pin', true);
+    await type(PIN(), 5); await click('files.menu.open', null, 800);
+    step('a wrong one: how many tries are left', shown(`${T('safes.err.pin')} ${T('safes.pinLeft', { count: 7 })}`));
+    await shot('k4-wrong', true);
+    X.keys[D].tries = 4;
+    await type(PIN(), 5); await click('files.menu.open', null, 800);
+    step('few: and what happens after them', shown(`${T('safes.err.pin')} ${T('safes.pinLeft', { count: 3 })} ${T('safes.pinFew')}`));
+    await shot('k4-few', true);
+    X.replug = true;
+    await type(PIN(), 5); await click('files.menu.open', null, 800);
+    step('three in a row: to take it out and plug it in again, and no number', shown(T('safes.err.pin-replug')));
+    await shot('k4-replug', true);
+    X.replug = false;
+    await click('files.cancel', null, 500);
+    set(false);
+    await open();
+    step('a way that was added without it: only the touch', shown(T('safes.sk.touch')) && !shown(PIN()) && !shown(MAYBE()));
+    await shot('k5-touch', true);
+    await click('files.menu.open', null, 900);
+    step('and it opens', sdk.safes.mountOf(F) !== '');
+
+    // the key that opened it is taken out
+    const G = `${H}/Documents/Photos.safe`, isOpen = (p) => sdk.safes.mountOf(p) !== '', K = (n, o) => T(`safes.keyout.${n}`, o), said = (x) => [...P.texts.values()].some((y) => String(y).includes(x));
+    const again = async () => { if (!isOpen(F)) { await sdk.safes.open(F, { way: 'key' }, {}); await sleep(200); } };
+    const rule = async (p = F) => (await sdk.safes.info(p)).closing.key;
+    const clean = () => { for (const n of sdk.notifications.get()) sdk.dismissNotification(n.id); };
+    step('at first it asks', (await rule()) === 'ask');
+    X.keyOut([F]);
+    await sleep(900);
+    step('taken out: it asks, and says how long it waits', shown(K('title')) && said(K('which', { name: 'Papers' })));
+    await shot('o1-ask');
+    X.keyBack();
+    await sleep(300);
+    step('put back: the notice goes and nothing is done', !shown(K('title')) && isOpen(F));
+    X.keyOut([F]);
+    await sleep(400);
+    await press(last(K('title')), 0, 300);
+    step('a click on the notice itself answers nothing', shown(K('title')) && isOpen(F));
+    await press(last(K('stay')), 0, 400);
+    step('left open: only this time', !shown(K('title')) && isOpen(F) && (await rule()) === 'ask');
+    X.keyOut([F], 1500);
+    await sleep(2300);
+    step('nobody answers: it closes', !shown(K('title')) && !isOpen(F));
+    await again();
+    S.set({ busy: { [F]: [{ app: 'Text Editor' }] } });
+    X.keyOut([F], 1200);
+    await sleep(2000);
+    step('with a file open it stays, and which app has it is said', isOpen(F) && shown(T('safes.left.title', { name: 'Papers' })) && said(T('safes.left.body', { app: 'Text Editor' })));
+    await shot('o2-busy');
+    clean();
+    X.keyOut([F]);
+    await sleep(400);
+    await press(last(K('close')), 0, 900);
+    step('closed by hand: the same', isOpen(F) && shown(T('safes.left.title', { name: 'Papers' })) && !shown(K('title')));
+    clean();
+    S.set({ busy: {} });
+    // two with the same key
+    S.add(G, { size: 100 * GB, used: 7.1 * GB, at: Date.now() });
+    X.set(G, [{ id: 'k', kind: 'key', label: D, dev: D, pin: false }, { id: 'r', kind: 'recovery' }]);
+    await sdk.safes.open(G, { way: 'key' }, {});
+    X.keyOut([F, G]);
+    await sleep(500);
+    step('two of them: one notice, with how many', said(K('whichMany', { count: 2 })) && ids(K('title')).length === 1);
+    await press(last(K('alwaysMany')), 0, 300);
+    await shot('o3-two');
+    // refused: to an agent, and away from this computer
+    if (lord.hands) {
+      const was = lord.hands.injecting;
+      lord.hands.injecting = () => true;
+      await press(last(K('closeMany')), 0, 400);
+      step('an agent doesn\'t answer it', isOpen(F) && isOpen(G) && shown(K('title')));
+      step('nor keeps it open', sdk.safes.keepOpen(F) === false);
+      lord.hands.injecting = was;
+    }
+    globalThis.SCENE_NO_KEYBOARD = true;
+    await sleep(1800);
+    step('from a remote desktop: said, with nothing to press', said(K('afar')) && !shown(K('closeMany')) && sdk.safes.keepOpen(F) === false);
+    globalThis.SCENE_NO_KEYBOARD = false;
+    await sleep(1800);
+    await press(last(K('closeMany')), 0, 900);
+    step('closed, and kept for the next times', !isOpen(F) && !isOpen(G) && (await rule()) === 'close' && (await rule(G)) === 'close');
+    await again();
+    X.keyOut([F]);
+    await sleep(500);
+    step('then it closes with nothing asked', !isOpen(F) && !shown(K('title')));
+    // Do Not Disturb doesn't hide a question
+    await sdk.safes.setClosing(F, { sleep: true, lock: false, idle: 0, key: 'ask' });
+    await again();
+    sdk.settings.set((s) => ({ ...s, notifications: { ...(s.notifications || {}), dnd: true } }));
+    X.keyOut([F]);
+    await sleep(500);
+    step('shown under Do Not Disturb too, and in no history', shown(K('title')) && !sdk.notifyHistory.get().some((n) => n.title === K('title')));
+    X.keyBack();
+    sdk.settings.set((s) => ({ ...s, notifications: { ...(s.notifications || {}), dnd: false } }));
+    // the setting
+    await reopen('closing');
+    step('its setting, with the three', shown(T('safes.closing.key')) && shown(T('safes.closing.key_ask')));
+    await shot('o4-setting');
+    await press(last(T('safes.closing.key_ask')), 0, 500);
+    await shot('o5-choices');
+    await press(last(T('safes.closing.key_stay')), 0, 400);
+    await click('safes.cfg.save', null, 500);
+    step('saved', (await rule()) === 'stay');
+  };
+
   (async () => {
     await sleep(2500);
     step('the stand-in is in this build', !!S && sdk.safesAvailable());
@@ -323,6 +502,7 @@
     S.set({ speed: 0.15, touchMs: 10 });
     reset({ key: 'YubiKey 5C NFC' });
     sdk.settings.set({ safes: { known: [F] } });
+    if (there(`${H}/.scene-keys`)) { await keys(); log('done'); return; }
     if (S.next) { await next(); log('done'); return; }
 
     // ---- from Files: one entry in its menu, and the i of the status bar ----

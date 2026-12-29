@@ -79,5 +79,8 @@
   "safes.cfg.recovery.seenRenew": [["un respaldo", "una copia de seguridad"]],
   "safes.cfg.recovery.seenAlone": [["un respaldo", "una copia de seguridad"]],
   "safes.err.full": [["no hay lugar para", "no hay sitio para"]],
-  "safes.cfg.finish.why": [["recién cuando lo nuevo abrió", "solo cuando lo nuevo ha abierto"]]
+  "safes.cfg.finish.why": [["recién cuando lo nuevo abrió", "solo cuando lo nuevo ha abierto"]],
+  "safes.cfg.lessNowWhy": [["en otra,", "en otro,"]],
+  "safes.sk.withoutOn": [["va a alcanzar con tocarla", "bastará con tocarla"]],
+  "safes.keyout.title": [["Sacaste la llave", "Has sacado la llave"]]
 }

@@ -57,7 +57,7 @@ fuerte…**, o entra en **Cajas fuertes**, en Contraseñas.
   funcionar. Si alguien puede tenerla, falta algo más: todavía abre copias anteriores del archivo, así que pasa todo a una caja nueva.
 - Con qué se abre una caja se cambia solo en este ordenador, no desde un escritorio remoto.
 - Una llave a la que le pusiste un PIN después sigue abriendo la caja con solo tocarla. Para cambiarlo: Ajustes de la caja fuerte →
-  la llave → **Pedir también su PIN…**. Si un programa borra una llave, pasa a ser otra: ya no abre nada de lo de antes.
+  la llave → **Pedir también su PIN…**. Ese PIN es el de la llave, no la contraseña de la caja. Si un programa borra una llave, pasa a ser otra: ya no abre nada de lo de antes.
 
 ## Atajos
 

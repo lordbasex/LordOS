@@ -18,8 +18,8 @@ function Buttons({ c, onClose, onGo, label, ready, danger }) {
 // ---- another key, beside what opens it today ----
 export function AddKey({ ctx, onClose }) {
   const [label, setLabel] = useState('');
-  const pin = usePassword(), u = useUnlock(ctx.all);
-  const c = useChange(ctx, onClose);
+  const pin = usePassword();
+  const c = useChange(ctx, onClose), u = useUnlock(ctx.all, { hold: c.busy });
   const close = () => { c.cancel(); onClose(); };
   const go = () => {
     if (c.busy || !u.ready) return;
@@ -59,8 +59,8 @@ export function WhatFor({ ctx, kind, modes, onClose, onPick }) {
 // The new one is added first. The one of before goes only when the new one, typed again, has opened the safe
 export function ChangePassword({ ctx, way, onClose }) {
   const [made, setMade] = useState(null);                  // the new one's id: then only the second step is left
-  const pw = usePassword(), again = usePassword(), once = usePassword(), u = useUnlock(ctx.all);
-  const c = useChange(ctx, onClose);
+  const pw = usePassword(), again = usePassword(), once = usePassword();
+  const c = useChange(ctx, onClose), u = useUnlock(ctx.all, { hold: c.busy });
   const close = () => { c.cancel(); if (made) ctx.note(tr('safes.cfg.password.both')); onClose(); };
   const add = () => {
     if (c.busy || !u.ready) return;
@@ -128,8 +128,8 @@ export function KeySheet({ ctx, way, locked, onClose, onPin, onRemove, onKeyPin 
 export function AskPin({ ctx, way, onClose }) {
   const [made, setMade] = useState(false);
   const proofs = S.pinProofs(ctx.all);
-  const pin = usePassword(), once = usePassword(), u = useUnlock(proofs);
-  const c = useChange(ctx, onClose);
+  const pin = usePassword(), once = usePassword();
+  const c = useChange(ctx, onClose), u = useUnlock(proofs, { hold: c.busy });
   const close = () => { c.cancel(); if (made) ctx.note(tr('safes.cfg.pin.both')); onClose(); };
   const add = () => { if (!c.busy && u.ready && pin.filled) c.add({ kind: 'key', label: way.label, proof: u.way }, { ...u.fields(true), pin: pin.take() }, () => setMade(true)); };
   const finish = () => { if (!c.busy && once.filled) c.remove(way, 'key', { proofPin: once.take() }, onClose); };
@@ -154,8 +154,8 @@ export function AskPin({ ctx, way, onClose }) {
 
 // ---- a way taken off ----
 export function RemoveWay({ ctx, way, onClose }) {
-  const proofs = M.proofWays(ctx.all, way.id), u = useUnlock(proofs);
-  const c = useChange(ctx, onClose);
+  const proofs = M.proofWays(ctx.all, way.id);
+  const c = useChange(ctx, onClose), u = useUnlock(proofs, { hold: c.busy });
   const close = () => { c.cancel(); onClose(); };
   const go = () => { if (!c.busy && u.ready) c.remove(way, u.way, u.fields(true), onClose); };
   return (
@@ -175,7 +175,7 @@ export function RemoveWay({ ctx, way, onClose }) {
 // lord-server can; else what to do is said
 export function NewRecovery({ ctx, open, onClose, onRenew }) {
   const [page, setPage] = useState(0), [why, setWhy] = useState('lost');            // page: 0 who, 1 why, 2 made, and somebody may have the old one
-  const u = useUnlock(ctx.all), c = useChange(ctx, onClose), renews = safeCan('renew');
+  const c = useChange(ctx, onClose), u = useUnlock(ctx.all, { hold: c.busy }), renews = safeCan('renew');
   const close = () => { c.cancel(); onClose(); };
   const go = () => {
     if (c.busy || (page < 2 && !u.ready)) return;
