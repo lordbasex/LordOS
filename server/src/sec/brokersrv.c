@@ -49,6 +49,7 @@
 
 typedef struct {
     int fd, pid, used, resync; char id[48]; MAudio *mic; int mic_ringfd; int vault, sys;
+    int keys_on;                    /* it asked which security key is plugged in: it is told when one comes or goes */
     unsigned vault_tag;             /* its lord-vault channel's name (vc_attach_app), for a request built from a secret field */
     int packaged, comp_pid, comp_starts, status_on, comp_link;
     double status_at;
@@ -118,6 +119,10 @@ static int send_event(AppConn *a, const char *kind, const char *json, size_t len
     struct msghdr m = { .msg_iov = iov, .msg_iovlen = 3 };
     if (sendmsg(a->fd, &m, MSG_NOSIGNAL | MSG_DONTWAIT) < 0) { a->resync = 1; return -1; }
     return 0;
+}
+
+void brokersrv_keys_changed(void) {
+    for (int i = 0; i < MAX_APPS; i++) if (apps[i].used && apps[i].vault && apps[i].keys_on) send_event(&apps[i], "vault-key", "{}", 2);
 }
 
 int brokersrv_publish(const char *kind, const char *json, size_t len) {
@@ -898,8 +903,21 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
         if (deny_restricted(fd, h->reqid, a->id, FW_R_NO_USB)) break;
         if (perm_get(a->id, PERM_USB) != PERM_ALLOW) { send_reply(fd, h->reqid, BST_DENIED, NULL, 0); break; }
         char name[128] = "", *end = NULL;
-        unsigned long no = h->len ? strtoul(payload, &end, 10) : 0;       /* another vault: only one whose channel it was given */
-        if (h->len && (*end || !brokervaults_has((int)(a - apps), (unsigned)no, NULL))) { send_reply(fd, h->reqid, BST_DENIED, NULL, 0); break; }
+        int state = !strcmp(payload, "state") || !strncmp(payload, "state ", 6);
+        const char *of = state ? payload + 5 + (payload[5] == ' ') : payload;
+        unsigned long no = *of ? strtoul(of, &end, 10) : 0;               /* another vault: only one whose channel it was given */
+        if (*of && (*end || !brokervaults_has((int)(a - apps), (unsigned)no, NULL))) { send_reply(fd, h->reqid, BST_DENIED, NULL, 0); break; }
+        if (state) {
+            if (!vplace_here()) { send_reply(fd, h->reqid, BST_DENIED, NULL, 0); break; }
+            char q[300], j[340];
+            int keys = vc_fido_state_of((unsigned)no, name, sizeof name);
+            a->keys_on = 1;
+            if (keys < 0) { send_reply(fd, h->reqid, BST_ERROR, "no-access", 9); break; }
+            json_quote(q, sizeof q, name);
+            int n = keys == 1 ? snprintf(j, sizeof j, "{\"keys\":1,\"name\":%s}", q) : snprintf(j, sizeof j, "{\"keys\":%d}", keys);
+            send_reply(fd, h->reqid, BST_OK, j, (uint32_t)n);
+            break;
+        }
         int r = vc_fido_attach_of((unsigned)no, name, sizeof name);
         if (r) send_reply(fd, h->reqid, BST_ERROR, r == -1 ? "no-device" : "no-access", r == -1 ? 9 : 9);
         else send_reply(fd, h->reqid, BST_OK, name, (uint32_t)strlen(name));

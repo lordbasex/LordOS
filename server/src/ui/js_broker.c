@@ -370,6 +370,16 @@ static JSValue f_clip_status(JSContext *c, JSValueConst t, int argc, JSValueCons
 
 /* For js_vault.c (Passwords in app mode): lord-server opens the FIDO2 key for lord-vault after the
  * `usb` permission. 0 and the device name, or -1 with err ("denied", "no-device"…). */
+int js_broker_vault_fido_state(unsigned vault, char **json, char *err, size_t en) {
+    int st = BST_ERROR; char v[24]; uint32_t len = 0;
+    int vn = vault ? snprintf(v, sizeof v, "state %u", vault) : snprintf(v, sizeof v, "state");
+    *json = NULL;
+    if (!rpc(BOP_VAULT_FIDO, v, (uint32_t)vn, &st, json, &len) && st == BST_OK && *json) return 0;
+    snprintf(err, en, "%s", st == BST_DENIED ? "fido-denied" : "no-device");
+    free(*json);
+    *json = NULL;
+    return -1;
+}
 int js_broker_vault_fido(unsigned vault, char *name, size_t n, char *err, size_t en) {
     int st = BST_ERROR; char *out = NULL, v[16]; uint32_t len = 0;
     snprintf(v, sizeof v, "%u", vault);

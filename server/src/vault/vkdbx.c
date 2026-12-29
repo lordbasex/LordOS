@@ -49,6 +49,10 @@ typedef struct {
     char *labels;                               /* {"<8 bytes of the way's salt, hex>":{"l":label,"c":created}} */
 } Opens;
 
+/* A vault that needs its password and a key (kways.h, version 2), while it is being changed: the password's key and what the keys that are here
+ * answered. In smem, and only while what the person showed lasts (PROOF_MS): with it the other keys, which aren't here, go on opening it. */
+typedef struct { uint8_t pwkey[32], hs[KWAYS_MAX][32]; int n; } BothKey;
+
 /* Mail's private keys: each computer has a file of its own, and the vault has the key of every one of those files. id: the
  * file's, mail-<id>.lvault; here: it is on this computer; was: what it had when it was read or saved */
 #define MAIL_MAX 64
@@ -80,6 +84,7 @@ typedef struct Kd {
     int unmerged;                               /* changes of this vault kept here that couldn't be opened, or joined yet: how many */
     int ro; const char *why_ro;
     double proved;                              /* the person showed again who they are, to change how it opens */
+    BothKey *both;                              /* and with what, when it was a password and a key */
     int leftover;                               /* copies here that a key taken away still opens, and couldn't be removed */
     KConflict *cf; int ncf;
     KdbxReady *ready; pthread_t th; int th_on;
@@ -208,6 +213,8 @@ typedef struct {
     char *names, *title;
     KLook look;
     char slot[17];                                       /* VA_CHANGE: the way being taken off, or "" */
+    int both;                                            /* VA_CHANGE: 1, it is to need the password and a key; 0, it isn't any more; -1, as it was */
+    uint8_t hs[KWAYS_MAX][32]; int nhs, made;            /* both == 1: what the keys that were touched answered; how many were made for this */
     KWKeep g[KWAYS_MAX]; uint8_t gid[KWAYS_MAX][8]; char gl[KWAYS_MAX][64]; int ng;     /* the ways that were proved, to keep */
 } Armed;
 static Armed *arm;
@@ -217,6 +224,7 @@ static unsigned arm_gen = 1;                             /* another number each 
 /* only between requests (vault.c): while one is handled, what was prepared doesn't go away by itself */
 void va_tick(void) { if (arm && mono() - arm->at > 900000) va_disarm(); }
 int va_armed(void) { return arm ? arm->what : VA_NONE; }
+int va_both(void) { return arm && arm->what == VA_CHANGE && arm->both == 1; }
 unsigned va_gen(void) { return arm_gen; }
 void va_disarm(void) {
     if (!arm) return;
@@ -354,6 +362,7 @@ static int opens_read(Kd *k, const KdbxDoc *d, const uint8_t comp[32], int main,
         else if (!have && !copy_ways(k->id, &mine) && !kways_file_key(&mine, o->ring, c)) { o->w = mine; flags |= OR_COPY; }
         else flags |= OR_LOST;
         if (!(flags & OR_LOST) && memcmp(c, comp, 32)) flags |= OR_STALE;
+        if (!flags && kways_is_both(&o->w)) o->main = KM_RECOVERY;      /* always: there is no password to such a file */
         sm_wipe(c, sizeof c);
     }
     /* a 3.1 file has no place for them: another program made it from ours */
@@ -491,7 +500,11 @@ static int ways_of_file(const char *id, const uint8_t *f, size_t n, KWays *w, in
     const uint8_t *b = kdbxw_public_of(f, n, KWAYS_ITEM, &bn);
     int have = !copy_read(id, &mine, &c);
     *main = c.main;
-    if (b && !kways_parse(w, b, bn)) return 0;
+    if (b && !kways_parse(w, b, bn)) {
+        if (kways_is_both(w)) *main = KM_RECOVERY;
+        else if (have && w->n && kways_is_both(&mine)) *main = KM_PASSWORD;      /* another computer stopped asking for both: what it has then is a password. With no way at all it was a LordOS that doesn't know them, and the recovery key is still its own */
+        return 0;
+    }
     if (have) { *w = mine; return 0; }
     memset(w, 0, sizeof *w);
     return -1;
@@ -512,8 +525,9 @@ static void slots_of(Vault *v, const Opens *o, const KWays *w, int main, const K
         const KWay *y = &w->w[i];
         char id[17];
         s = &v->h.slots[v->h.nslots++];
-        s->type = y->type == KW_FIDO2 ? VS_FIDO2 : y->type == KW_RECOVERY ? VS_RECOVERY : VS_KEYFILE;
-        s->kdf = VK_BLAKE2B;
+        s->type = y->type == KW_BOTH ? VS_BOTH : y->type == KW_FIDO2 ? VS_FIDO2 : y->type == KW_RECOVERY ? VS_RECOVERY : VS_KEYFILE;
+        s->kdf = y->type == KW_BOTH ? VK_ARGON2ID : VK_BLAKE2B;
+        if (y->type == KW_BOTH) { s->p.m_kib = w->pw.kib; s->p.t_cost = w->pw.passes; s->p.lanes = w->pw.lanes; }
         memcpy(s->id, y->salt, 8);
         memcpy(s->cred, y->cred, y->ncred);
         s->cred_len = y->ncred;
@@ -732,6 +746,7 @@ static void kd_free(Kd *k) {
     for (int i = 0; i < k->nring; i++) ksnap_free(&k->ring[i]);
     opens_free(k->o);
     sm_free(k->maybe);
+    sm_free(k->both);
     for (int i = 0; i < k->nmf; i++) sm_free(k->mf[i].was);
     sm_free(k->ready);
     sm_free(k->cf);
@@ -841,7 +856,8 @@ static int take_doc(Vault *v, KdbxDoc *nd, const uint8_t comp[32], int main, Bas
 }
 
 /* keys to try: the password's own, and what each way that opens leads to. m: what it is made from (KM_), -1 for a way's */
-typedef struct { uint8_t c[4][32]; int m[4], n, ring; } Tries;
+typedef struct { uint8_t c[4][32]; int m[4], n, ring; const char *why; BothKey *both; } Tries;      /* why: nothing to try, and what to say */
+static void tries_end(Tries *t) { sm_free(t->both); sm_wipe(t, sizeof *t); }
 static void try_add(Tries *t, const uint8_t c[32], int m) {
     for (int i = 0; i < t->n; i++) if (!memcmp(t->c[i], c, 32)) return;
     if (t->n < 4) { memcpy(t->c[t->n], c, 32); t->m[t->n++] = m; }
@@ -849,6 +865,21 @@ static void try_add(Tries *t, const uint8_t c[32], int m) {
 static void try_ways(Tries *t, const KWays *w, int type, const uint8_t secret[32]) {
     uint8_t ring[32], c[32];
     for (int i = 0; i < w->n; i++) if (w->w[i].type == type && !kways_open(w, i, secret, ring)) { t->ring = 1; if (!kways_file_key(w, ring, c)) try_add(t, c, -1); }
+    sm_wipe(ring, sizeof ring);
+    sm_wipe(c, sizeof c);
+}
+
+/* A password and a key. The key first: one that isn't this vault's is said before the password's slow part, and never as a wrong password */
+static void try_both(Tries *t, const KWays *w, const VFactors *f) {
+    uint8_t ring[32], c[32];
+    int i = f->fido && f->password ? kways_answers(w, f->fido) : -1;
+    if (i < 0) { t->why = "not-key"; return; }
+    if (!(t->both = sm_alloc(sizeof *t->both))) { t->why = "memory"; return; }
+    if (kways_pw_key(&w->pw, f->password, t->both->pwkey)) { t->why = f->password[0] ? "memory" : "bad-key"; return; }
+    if (kways_open_both(w, i, f->fido, t->both->pwkey, ring)) return;
+    memcpy(t->both->hs[t->both->n++], f->fido, 32);
+    t->ring = 1;
+    if (!kways_file_key(w, ring, c)) try_add(t, c, -1);
     sm_wipe(ring, sizeof ring);
     sm_wipe(c, sizeof c);
 }
@@ -873,6 +904,7 @@ static int tries_of(Tries *t, const KWays *w, int type, const VFactors *f) {
     memset(t, 0, sizeof *t);
     if (!f->password) blank.password = "";
     if (!type) type = f->fido ? VS_FIDO2 : f->recovery ? VS_RECOVERY : f->keyfile ? (f->password ? VS_PASSKEY : VS_KEYFILE) : VS_PASSWORD;
+    if (type == VS_BOTH) try_both(t, w, f);
     if (type == VS_FIDO2 && f->fido) try_ways(t, w, KW_FIDO2, f->fido);
     if (type == VS_KEYFILE && f->keyfile) try_ways(t, w, KW_KEYFILE, f->keyfile);
     if (type == VS_RECOVERY && !vf_recovery_secret(f->recovery, s)) try_ways(t, w, KW_RECOVERY, s);
@@ -892,6 +924,7 @@ static const char *code(const char *e) {                 /* kdbx.c's words, as t
 static int open_with(KdbxDoc *d, const uint8_t *f, size_t n, const Tries *t, uint8_t comp[32], int *main, char *err, size_t errn) {
     char e[64] = "bad-key";
     *main = -1;
+    if (!t->n && t->why) snprintf(e, sizeof e, "%s", t->why);
     for (int i = 0; i < t->n; i++) {
         if (!kdbxw_open(d, f, n, t->c[i], e, sizeof e)) { memcpy(comp, t->c[i], 32); *main = t->m[i]; return 0; }
         if (strcmp(e, "bad-password")) break;
@@ -1363,7 +1396,7 @@ int kd_save(Vault *v) { return save_ex(v, 0); }
 /* ================= changing how it opens ================= */
 
 /* The new file, opened as anyone would with the new key, holds the same as the document, and each way in p leads to it. */
-static int opens_right(const uint8_t *f, size_t n, const Opens *o, const KdbxDoc *d, const KWKeep *p, int np) {
+static int opens_right(const uint8_t *f, size_t n, const Opens *o, const KdbxDoc *d, const KWKeep *p, int np, const BothKey *both) {
     KdbxDoc t;
     KWays w;
     uint8_t ring[32], c[32];
@@ -1376,8 +1409,24 @@ static int opens_right(const uint8_t *f, size_t n, const Opens *o, const KdbxDoc
     if (o->has_ring) ok = ok && r64 && s && strstr(s, r64) && b && !kways_parse(&w, b, bn) && w.n == o->w.n && !kways_file_key(&w, o->ring, c) && !memcmp(c, o->comp, 32);
     for (int i = 0; ok && i < np; i++) {
         int hit = 0;
+        if (p[i].type == KW_BOTH) {                      /* a key that may not be here: the block has it, and says that whoever had the ring key put it there */
+            KWKeep z;
+            for (int q = 0; q < w.n && !hit; q++) hit = !kways_keep(&w, q, o->ring, &z) && !memcmp(z.secret, p[i].secret, 32) && z.ncred == p[i].ncred && !memcmp(z.cred, p[i].cred, z.ncred);
+            ok = hit;
+            continue;
+        }
         for (int q = 0; q < w.n && !hit; q++) hit = w.w[q].type == p[i].type && !kways_open(&w, q, p[i].secret, ring) && !kways_file_key(&w, ring, c) && !memcmp(c, o->comp, 32);
         ok = hit;
+    }
+    if (o->has_ring && kways_is_both(&o->w)) {           /* and the ones that are here open it, with the password: one at least, always */
+        int here = 0;
+        for (int i = 0; ok && both && i < both->n; i++) {
+            int q = kways_answers(&w, both->hs[i]);
+            if (q < 0) continue;                         /* the one being taken off */
+            ok = !kways_open_both(&w, q, both->hs[i], both->pwkey, ring) && !kways_file_key(&w, ring, c) && !memcmp(c, o->comp, 32);
+            here++;
+        }
+        ok = ok && (here || !np);
     }
     sm_wipe(ring, sizeof ring);
     sm_wipe(c, sizeof c);
@@ -1444,7 +1493,7 @@ static void key_date_back(Kd *k, char **was) {
  * place, in one rename. Until that moment the vault, our copy of the ways and what is in memory are the ones of before, and
  * a failure leaves them so. It never waits: with the disk missing, or changes from outside to take in first, it is refused.
  * forget: something was taken away, so the older copies kept here, which it still opens, go too. */
-static int change_keys(Vault *v, Opens *want, int forget, const KWKeep *p, int np, char *err, size_t errn) {
+static int change_keys(Vault *v, Opens *want, int forget, const KWKeep *p, int np, const BothKey *both, char *err, size_t errn) {
     Kd *k = v->k;
     uint8_t *b = NULL, *disk = NULL, sum[32], got[32];
     size_t n = 0, dn = 0;
@@ -1465,7 +1514,7 @@ static int change_keys(Vault *v, Opens *want, int forget, const KWKeep *p, int n
     disk = read_all(fd, &dn);
     if (fd >= 0) close(fd);
     fd = -1;
-    if (!disk || dn != n || memcmp(disk, b, n) || !opens_right(disk, dn, want, &k->d, p, np)) {
+    if (!disk || dn != n || memcmp(disk, b, n) || !opens_right(disk, dn, want, &k->d, p, np, both)) {
         char e[64];
         rpc("{\"op\":\"unstage\"}", NULL, rep, sizeof rep, e, sizeof e);
         snprintf(err, errn, "read-back");
@@ -1538,7 +1587,7 @@ static int renew(Vault *v) {
     Opens *o = opens_dup(k->o);
     if (!o) return -1;
     if (kways_new(&o->w, o->ring, o->comp)) { opens_free(o); return -1; }
-    int r = change_keys(v, o, 0, NULL, 0, err, sizeof err);
+    int r = change_keys(v, o, 0, NULL, 0, NULL, err, sizeof err);
     k->lost_ways = 1;                                    /* said until the person adds them again */
     return r;
 }
@@ -1653,7 +1702,7 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
     if (armed == VA_OPEN) saved_main = KM_PASSWORD;
     tries_of(&t, &w, type, f);
     r = open_with(&nd, b, n, &t, comp, &main, err, errn);
-    sm_wipe(&t, sizeof t);
+    tries_end(&t);
     if (r) { free(b); return -1; }
     snprintf(err, errn, "memory");
     Kd *k = kd_new();
@@ -1942,7 +1991,7 @@ static const uint8_t *get_doc(void *ctx, const VAtt *a, size_t *len, void **drop
 }
 
 /* reads the new file from the disk, opens it as anyone would, and compares it with what was meant */
-static int read_back(unsigned to, const uint8_t *b, size_t n, const Kd *k, const VModel *want, const KWKeep *p, int np, char *err, size_t errn, char *where, size_t wn) {
+static int read_back(unsigned to, const uint8_t *b, size_t n, const Kd *k, const VModel *want, const KWKeep *p, int np, const BothKey *both, char *err, size_t errn, char *where, size_t wn) {
     char rep[256];
     int fd = -1;
     size_t dn = 0;
@@ -1951,7 +2000,7 @@ static int read_back(unsigned to, const uint8_t *b, size_t n, const Kd *k, const
     close(fd);
     KdbxDoc d;
     VModel m;
-    int r = !disk || dn != n || memcmp(disk, b, n) || !opens_right(disk, dn, k->o, &k->d, p, np) || kdbxw_open(&d, disk, dn, k->o->comp, err, errn);
+    int r = !disk || dn != n || memcmp(disk, b, n) || !opens_right(disk, dn, k->o, &k->d, p, np, both) || kdbxw_open(&d, disk, dn, k->o->comp, err, errn);
     free(disk);
     if (r) { snprintf(err, errn, "read-back"); return -1; }
     r = kmap_load(&m, &d);
@@ -1995,7 +2044,75 @@ static int rotated(Opens *o, int main, const VFactors *f, char rec[48], KWKeep *
         label_get(o, id, l, sizeof l, &c);
         if (!l[0] && arm->gl[i][0] && label_set(o, id, arm->gl[i])) return -1;
     }
-    return label_set(o, "", "");                         /* the names of the ones that are gone go */
+    /* the names of the ones that are gone go; and the day of the new recovery key, which its window says */
+    if (main == KM_RECOVERY) return label_set(o, "main", "");
+    way_id(&o->w.w[o->w.n - 1], id);
+    return label_set(o, id, "");
+}
+
+/* The same for a vault that needs its password and a key: pw and both, the password's cost and salt and its key; the keys that were touched or
+ * made now (arm) and, when it already needed both, the ones it has (keep), which don't have to be here. drop: the one taken off. *left: how many
+ * of those can't be kept, because nothing says that they were put there by who had the ring key: they are never locked again (kways_keep) */
+static int rotated_both(Opens *o, const KWPw *pw, const BothKey *both, int keep, const char *drop, char rec[48], KWKeep *g, int *ng, int *left, char *err, size_t errn) {
+    char id[17];
+    KWKeep r;
+    *ng = *left = 0;
+    for (int i = 0; arm && i < arm->ng; i++) if (arm->g[i].type == KW_BOTH) g[(*ng)++] = arm->g[i];
+    for (int i = 0; keep && i < o->w.n; i++) {
+        int have = 0;
+        way_id(&o->w.w[i], id);
+        if (!strcmp(id, drop)) continue;
+        for (int q = 0; q < *ng; q++) have |= !memcmp(g[q].secret, o->w.w[i].pk, 32);
+        if (have) continue;
+        snprintf(err, errn, "too-many");
+        if (*ng >= KWAYS_MAX) return -1;
+        if (kways_keep(&o->w, i, o->ring, &g[*ng])) (*left)++; else (*ng)++;
+    }
+    snprintf(err, errn, "missing-factor");
+    if (!*ng) return -1;
+    snprintf(err, errn, "memory");
+    int bad = recovery_keep(rec, &r);
+    sm_wipe(&r, sizeof r);
+    VFactors rf = { .recovery = rec };                   /* the file's own key, always: who doesn't know this block opens it with that one */
+    if (bad || composite(KM_RECOVERY, &rf, o->comp, err, errn)) return -1;
+    snprintf(err, errn, "memory");
+    o->main = KM_RECOVERY;
+    if (kways_rotate_both(&o->w, o->ring, o->comp, g, *ng, pw, both->pwkey)) return -1;
+    o->has_ring = o->rec_new = 1;
+    for (int i = 0; arm && i < arm->ng; i++) {
+        char l[64];
+        uint64_t c;
+        hexs(arm->g[i].salt, 8, id);
+        label_get(o, id, l, sizeof l, &c);
+        if (!l[0] && arm->gl[i][0] && label_set(o, id, arm->gl[i])) return -1;
+    }
+    return label_set(o, "main", "");
+}
+/* the password's key, with a new salt and what this computer can take: never the cost a file says */
+static int both_new(BothKey *b, KWPw *pw, const char *password, char *err, size_t errn) {
+    VKdf c;
+    snprintf(err, errn, "missing-factor");
+    if (!password || !password[0]) return -1;
+#if defined VKDBX_TEST                                     /* never in what is installed */
+    c = (VKdf){ 64, 1, 1 };
+#else
+    vf_calibrate(700, &c, NULL);
+#endif
+    snprintf(err, errn, "memory");
+    return kways_pw_new(pw, c.m_kib, c.t_cost, c.lanes) || kways_pw_key(pw, password, b->pwkey);
+}
+
+/* a key made now, as one to keep. both: only its public half goes in g, and what it answered beside it. 0, or -1 */
+static int key_keep(KWKeep *g, const VSlot *s, const uint8_t hs[32], int both) {
+    memset(g, 0, sizeof *g);
+    g->type = both ? KW_BOTH : KW_FIDO2;
+    g->flags = s->fido_pin;
+    memcpy(g->salt, s->hmac_salt, 32);
+    memcpy(g->cred, s->cred, s->cred_len);
+    g->ncred = s->cred_len;
+    if (both) return kways_public(hs, g->secret);
+    memcpy(g->secret, hs, 32);
+    return 0;
 }
 
 void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, const char *label, const VSlot *fido) {
@@ -2006,6 +2123,7 @@ void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, cons
     VModel m, view;
     Base base;
     KWKeep *g = sm_alloc(sizeof *g * (KWAYS_MAX + 2));
+    BothKey *both = NULL;
     memset(&m, 0, sizeof m);
     memset(&base, 0, sizeof base);
     if (!g) { reply_err(c, id, "memory"); return; }
@@ -2030,17 +2148,16 @@ void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, cons
     kdf_for(&k->d.kdf, 500, 64);
     if (arm->names) kmap_names(&k->d, arm->names);
     if (fido && arm->ng < KWAYS_MAX - 1) {               /* the key just made */
-        KWKeep *w = &arm->g[arm->ng];
-        memset(w, 0, sizeof *w);
-        w->type = KW_FIDO2;
-        w->flags = fido->fido_pin;
-        memcpy(w->salt, fido->hmac_salt, 32);
-        memcpy(w->cred, fido->cred, fido->cred_len);
-        w->ncred = fido->cred_len;
-        memcpy(w->secret, f->fido, 32);
+        if (key_keep(&arm->g[arm->ng], fido, f->fido, type == VS_BOTH)) goto fail;
         snprintf(arm->gl[arm->ng++], 64, "%s", label ? label : "");
     }
-    if (rotated(k->o, type == VS_PASSKEY ? KM_BOTH : type == VS_KEYFILE ? KM_KEYFILE : type == VS_FIDO2 ? KM_RECOVERY : KM_PASSWORD, f, rec, g, &ng, err, sizeof err)) goto fail;
+    if (type == VS_BOTH) {
+        KWPw pw;
+        int left;
+        if (!(both = sm_alloc(sizeof *both)) || both_new(both, &pw, f->password, err, sizeof err)) goto fail;
+        memcpy(both->hs[both->n++], f->fido, 32);
+        if (rotated_both(k->o, &pw, both, 0, "", rec, g, &ng, &left, err, sizeof err)) goto fail;
+    } else if (rotated(k->o, type == VS_PASSKEY ? KM_BOTH : type == VS_KEYFILE ? KM_KEYFILE : type == VS_FIDO2 ? KM_RECOVERY : KM_PASSWORD, f, rec, g, &ng, err, sizeof err)) goto fail;
     if (!fido && label && label[0] && label_set(k->o, "main", label)) goto fail;
     /* the items: today's, or none */
     if (conv) {
@@ -2074,7 +2191,7 @@ void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, cons
     if (kmap_store(&k->d, &m, now_s()) || doc_write(k, k->o, &b, &n, err, sizeof err)) goto fail;
     if (hand("new", arm->to, 0, b, n, NULL, err, sizeof err)) { made = rpc_lost; goto fail; }
     made = 1;
-    if (read_back(arm->to, b, n, k, &m, g, ng, err, sizeof err, where, sizeof where)) goto fail;
+    if (read_back(arm->to, b, n, k, &m, g, ng, both, err, sizeof err, where, sizeof where)) goto fail;
     snprintf(err, sizeof err, "memory");
     if (model_of(k, &k->d, &view)) goto fail;            /* made before the change, so that nothing after it can fail */
     if (conv && !fits && !kmap_same(&v->m, get_ours, v, &view, get_doc, &k->d, where, sizeof where)) {      /* against the open vault itself, not our copy of it */
@@ -2101,6 +2218,7 @@ void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, cons
     copy_write(k);
     v->gen++;
     k->proved = mono();                                  /* they have just typed it */
+    k->both = both;
     v->k = k;
     v->m = view;
     v->vk = NULL;
@@ -2127,6 +2245,7 @@ fail:
     if (fido && arm->ng) arm->ng--;
     sm_free(b);
     sm_free(g);
+    sm_free(both);
     vm_free(&m);
     base_free(&base);
     kd_free(k);
@@ -2151,21 +2270,30 @@ void kd_not_first(void) { since_lost = 1; }
 #ifdef VKDBX_TEST
 void vkdbx_test_since(int n) { nsince = n; since_lost = 0; }              /* another session; or a full one */
 #endif
-static int is_since(const uint8_t salt[32]) { for (int i = 0; i < nsince; i++) if (!memcmp(since[i], salt, 8)) return 1; return since_lost; }
+static int was_added(const uint8_t salt[32]) { for (int i = 0; i < nsince; i++) if (!memcmp(since[i], salt, 8)) return 1; return 0; }
+static int is_since(const uint8_t salt[32]) { return was_added(salt) || since_lost; }
 static void since_add(const uint8_t salt[32]) { if (nsince < 64) memcpy(since[nsince++], salt, 8); else since_lost = 1; }
 /* these factors open comp with what the file's key is made from, or with a way that was there before */
-static int proves(const KWays *all, int type, const VFactors *f, const uint8_t comp[32]) {
+static int proves(const KWays *all, int type, const VFactors *f, const uint8_t comp[32], BothKey **both) {
     KWays w = *all;
     Tries t;
     int ok = 0;
     w.n = 0;
-    for (int i = 0; i < all->n; i++) if (!is_since(all->w[i].salt)) w.w[w.n++] = all->w[i];
+    /* a password goes with every key of a vault that needs both: with those, only a key that is known to be new is left out */
+    for (int i = 0; i < all->n; i++) if (!(all->w[i].type == KW_BOTH ? was_added(all->w[i].salt) : is_since(all->w[i].salt))) w.w[w.n++] = all->w[i];
     tries_of(&t, &w, type, f);
     for (int i = 0; i < t.n; i++) ok |= vc_equal(t.c[i], comp, 32);
-    sm_wipe(&t, sizeof t);
+    if (ok && both) { sm_free(*both); *both = t.both; t.both = NULL; }
+    tries_end(&t);
     return ok;
 }
+int kd_for_both(const Vault *v) { return v->k && (kways_is_both(&v->k->o->w) || (arm && arm->what == VA_CHANGE && arm->both >= 0)); }
 int kd_proved(Vault *v) { return v->k && v->k->proved && mono() - v->k->proved < PROOF_MS; }
+void kd_forget(Vault *v) {
+    if (va_armed() == VA_CHANGE) va_disarm();
+    if (v->k) { v->k->proved = 0; kd_tick(v); }
+}
+void kd_tick(Vault *v) { if (v->k && v->k->both && !kd_proved(v)) { sm_free(v->k->both); v->k->both = NULL; } }
 /* A way to keep, proved: the key was touched, or its file given. In a conversion, by opening today's vault with it; in a
  * change of keys, by opening the ring key. */
 void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
@@ -2177,18 +2305,20 @@ void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
     if (what != VA_CONVERT && what != VA_CHANGE) { reply_err(c, id, "cancelled"); return; }
     if (!v->unlocked || (what == VA_CONVERT) == (v->k != NULL)) { reply_err(c, id, "locked"); return; }
     const uint8_t *secret = type == VS_FIDO2 ? f->fido : f->keyfile;
+    int wb = v->k && kways_is_both(&v->k->o->w), to = !v->k || !secret ? 0 : arm->both < 0 ? wb && !v->k->stale : arm->both;
+    if (to && type != VS_FIDO2) { reply_err(c, id, "bad-method"); return; }      /* a key file isn't one of the two */
     g.type = type == VS_FIDO2 ? KW_FIDO2 : KW_KEYFILE;
     if (v->k) {
         const KWays *w = &v->k->o->w;
         for (int i = 0; i < w->n && !hit && secret; i++) {
-            if (w->w[i].type != g.type || kways_open(w, i, secret, x)) continue;
+            if (wb ? type != VS_FIDO2 || kways_answers(w, secret) != i : w->w[i].type != g.type || kways_open(w, i, secret, x)) continue;
             hit = 1;
             g.flags = w->w[i].flags;
             memcpy(g.salt, w->w[i].salt, 32);
             memcpy(g.cred, w->w[i].cred, w->w[i].ncred);
             g.ncred = w->w[i].ncred;
             memcpy(sid, w->w[i].salt, 8);
-            if (strcmp((hexs(sid, 8, ids), ids), arm->slot) && !is_since(g.salt)) v->k->proved = mono();     /* one of its keys, touched: it is them */
+            if (strcmp((hexs(sid, 8, ids), ids), arm->slot) && !wb && !is_since(g.salt)) v->k->proved = mono();     /* one of its keys, touched: it is them. Where both are needed the key is only half of it */
         }
     } else {
         int s = -1;
@@ -2207,16 +2337,40 @@ void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
     if (!hit) { reply_err(c, id, "bad-key"); return; }
     hexs(sid, 8, ids);
     if (!strcmp(ids, arm->slot)) { sm_wipe(&g, sizeof g); reply_err(c, id, "that-key"); return; }      /* the one being taken off */
-    memcpy(g.secret, secret, 32);
+    if (!to) memcpy(g.secret, secret, 32);
+    else { g.type = KW_BOTH; if (kways_public(secret, g.secret)) { reply_err(c, id, "memory"); return; } }
     int at = arm->ng;
     for (int i = 0; i < arm->ng; i++) if (!memcmp(arm->gid[i], sid, 8)) at = i;
     if (at >= KWAYS_MAX - 1) { sm_wipe(&g, sizeof g); reply_err(c, id, "too-many"); return; }
+    if (to && at == arm->ng) memcpy(arm->hs[arm->nhs++], secret, 32);
     arm->g[at] = g;
     memcpy(arm->gid[at], sid, 8);
     snprintf(arm->gl[at], sizeof arm->gl[at], "%s", label);
     if (at == arm->ng) arm->ng++;
     arm->at = mono();
     sm_wipe(&g, sizeof g);
+    VjB b;
+    vb_init(&b);
+    vb_open(&b, '{');
+    vb_kb(&b, "ok", 1);
+    vb_ks(&b, "slot", ids);
+    vb_close(&b, '}');
+    reply(c, id, &b);
+}
+
+/* a key the vault doesn't have, made for a vault that is to need both: it goes in with the change, not before */
+void kd_gather_new(Chan *c, uint32_t id, Vault *v, const VFactors *f, const char *label, const VSlot *fido) {
+    char ids[17];
+    if (!va_both() || !v->unlocked || !v->k) { reply_err(c, id, "cancelled"); return; }
+    if (!kd_proved(v)) { reply_err(c, id, "prove"); return; }
+    if (arm->ng >= KWAYS_MAX - 1) { reply_err(c, id, "too-many"); return; }
+    if (key_keep(&arm->g[arm->ng], fido, f->fido, 1)) { reply_err(c, id, "memory"); return; }
+    memcpy(arm->gid[arm->ng], fido->hmac_salt, 8);
+    snprintf(arm->gl[arm->ng++], sizeof arm->gl[0], "%s", label ? label : "");
+    memcpy(arm->hs[arm->nhs++], f->fido, 32);
+    arm->made++;
+    arm->at = mono();
+    hexs(fido->hmac_salt, 8, ids);
     VjB b;
     vb_init(&b);
     vb_open(&b, '{');
@@ -2245,12 +2399,106 @@ static int answer_room(VjB *b) {
     return b->p ? 0 : -1;
 }
 
+/* The same four for a vault that needs its password and a key, or that is to need them from now on (va_both):
+ *   password-change  the password from now on, and that both are needed. It takes the keys touched or made for it, and the ones it had;
+ *   slot-add         one more key, with the same password;
+ *   slot-del, recovery-new: with the same password, a new recovery key and ring key.
+ * All but the first need the password's key, so who is there has shown it with the password and a key, not with the recovery key. Every one but
+ * slot-add changes the file's own key and removes the copies of before kept here: some open with the password alone. */
+static void kd_slot_both(Chan *c, uint32_t id, Vault *v, const char *op, const VFactors *f, const char *old, const char *label, const VSlot *fido, const char *slot_id) {
+    Kd *k = v->k;
+    char rec[48] = "", err[64] = "memory", w[17];
+    int was = kways_is_both(&k->o->w), add = !strcmp(op, "slot-add"), del = !strcmp(op, "slot-del"), pw = !strcmp(op, "password-change");
+    int ng = 0, left = 0, had = 0, stay = 0, r = -1;
+    const char *drop = del ? slot_id : arm && pw ? arm->slot : "";
+    KWPw cost = k->o->w.pw;
+    KWKeep *g = sm_alloc(sizeof *g * (KWAYS_MAX + 2));
+    BothKey *b = sm_alloc(sizeof *b);
+    Opens *o = opens_dup(k->o);
+    VjB a;
+    if (!g || !b || !o) goto no;
+    snprintf(err, sizeof err, "old-format");
+    if (k->d.major == 3) goto no;
+    if (!proved(k, pw ? old : NULL, err, sizeof err)) goto no;
+    snprintf(err, sizeof err, "ways-renew");             /* another program put a password of its own: what it has leads nowhere, and is made again */
+    if (k->stale && !(pw && va_both())) goto no;
+    snprintf(err, sizeof err, "prepare");
+    if (!pw && !was) goto no;
+    snprintf(err, sizeof err, "bad-method");             /* a key file, or a password, on its own */
+    if (add && !fido) goto no;
+    if (arm && arm->what == VA_CHANGE && strcmp(arm->slot, drop)) goto no;
+    if (!pw) {
+        snprintf(err, sizeof err, "need-both");
+        if (!k->both || !k->both->n) goto no;
+        *b = *k->both;
+    } else {
+        if (both_new(b, &cost, f->password, err, sizeof err)) goto no;
+        if (arm) for (int i = 0; i < arm->nhs; i++) memcpy(b->hs[b->n++], arm->hs[i], 32);
+        for (int i = 0; was && k->both && i < k->both->n && b->n < KWAYS_MAX; i++) memcpy(b->hs[b->n++], k->both->hs[i], 32);
+    }
+    for (int i = 0; i < k->o->w.n; i++) {
+        way_id(&k->o->w.w[i], w);
+        if (!strcmp(w, drop)) stay = 1; else had += k->o->w.w[i].type != KW_RECOVERY;
+    }
+    snprintf(err, sizeof err, "%s", !strcmp(drop, "0000006d61696e00") ? "last-slot" : "no-slot");
+    if (del && !stay) goto no;
+    snprintf(err, sizeof err, "last-slot");
+    if (del && !had) goto no;
+    snprintf(err, sizeof err, "that-key");               /* shown with the one being taken off: with another, so that it is known that one of the rest opens it */
+    if (stay && !add) {
+        int other = arm && pw ? arm->nhs : 0;
+        for (int i = 0; was && k->both && i < k->both->n; i++) { int q = kways_answers(&k->o->w, k->both->hs[i]); if (q >= 0) { way_id(&k->o->w.w[q], w); other |= strcmp(w, drop) != 0; } }
+        if (!other) goto no;
+    }
+    if (add) {
+        snprintf(err, sizeof err, "too-many");
+        if (o->w.n >= KWAYS_MAX) goto no;
+        snprintf(err, sizeof err, "memory");
+        if (key_keep(g, fido, f->fido, 1) || kways_add_both(&o->w, o->ring, g, b->pwkey) < 0) goto no;
+        way_id(&o->w.w[o->w.n - 1], w);
+        if (label_set(o, w, label ? label : "")) goto no;
+        if (b->n < KWAYS_MAX) memcpy(b->hs[b->n++], f->fido, 32);
+        ng = 1;
+    } else if (rotated_both(o, &cost, b, was && !k->stale, drop, rec, g, &ng, &left, err, sizeof err)) goto no;
+    snprintf(err, sizeof err, "memory");
+    if (answer_room(&a)) goto no;
+    if (add) since_add(g->salt);                         /* before, as in kd_slot */
+    int mine = 0;                                        /* of the ones it had, how many go on */
+    for (int i = 0; i < ng; i++) for (int q = 0; q < k->o->w.n; q++) mine += k->o->w.w[q].type != KW_KEYFILE && !memcmp(k->o->w.w[q].salt, g[i].salt, 32);
+    r = change_keys(v, o, !add, g, ng, b, err, sizeof err);
+    o = NULL;
+    if (r) { vb_free(&a); goto no; }
+    sm_free(k->both);                                    /* for the next thing they do, while it is still them */
+    k->both = b;
+    if (!add) va_disarm();
+    vb_open(&a, '{');
+    vb_kb(&a, "ok", 1);
+    if (rec[0]) vb_ks(&a, "recovery", rec);
+    if (!add && had > mine) vb_ki(&a, "dropped", had - mine);
+    if (left) vb_ki(&a, "unsigned", left);
+    if (!add && k->leftover) vb_ki(&a, "leftover", k->leftover);
+    vb_close(&a, '}');
+    reply(c, id, &a);
+    sm_wipe(rec, sizeof rec);
+    sm_free(g);
+    return;
+no:                                                      /* everything is as it was, and no recovery key is told */
+    sm_wipe(rec, sizeof rec);
+    sm_free(g);
+    sm_free(b);
+    opens_free(o);
+    reply_err(c, id, code(err));
+}
+
 /* slot-add, slot-del, password-change and recovery-new: what is wanted is built apart, and change_keys does the rest. */
 void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFactors *f, const char *old, const char *label, const VSlot *fido, const char *slot_id) {
     Kd *k = v->k;
     char rec[48] = "", err[64] = "memory", w[17];
     int add = !strcmp(op, "slot-add") && (type == VS_FIDO2 || type == VS_KEYFILE), del = !strcmp(op, "slot-del"), pw = !add && !del && strcmp(op, "recovery-new");
     int ng = 0, others = 0, kept = 0, at = -1, lost = k->lost_ways;
+    int was = kways_is_both(&k->o->w), to = arm && arm->what == VA_CHANGE && arm->both >= 0 ? arm->both : was && !k->stale;
+    if (to) { kd_slot_both(c, id, v, op, f, old, label, fido, slot_id); return; }
+    if (was && !k->stale && (strcmp(op, "password-change") || type != VS_PASSWORD)) { reply_err(c, id, "prepare"); return; }      /* it stops asking for both only with the password it has from then on */
     KWKeep *g = sm_alloc(sizeof *g * (KWAYS_MAX + 2));
     Opens *o = opens_dup(k->o);
     if (!g || !o) goto no;
@@ -2301,7 +2549,7 @@ void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFa
     if (answer_room(&b)) goto no;
     /* the key added, or the new recovery key. Before: a change that fails, or isn't confirmed, may be in the file all the same */
     if (add) since_add(g->salt); else if (o->main != KM_RECOVERY) since_add(g[ng - 1].salt);
-    int r = change_keys(v, o, !add, g, ng, err, sizeof err);
+    int r = change_keys(v, o, !add, g, ng, NULL, err, sizeof err);
     o = NULL;
     k->lost_ways = lost && (r || add);
     if (r) { vb_free(&b); goto no; }
@@ -2536,6 +2784,7 @@ static void op_prepare(Chan *c, uint32_t id, const Vj *j, Vault *v) {
     if (!vlist_color_ok(arm->look.color)) arm->look.color[0] = 0;
     if (!vlist_icon_ok(arm->look.icon)) arm->look.icon[0] = 0;
     vj_getsbuf(j, 0, "slot", arm->slot, sizeof arm->slot);
+    arm->both = k == VA_CHANGE ? vj_getb(j, 0, "both", -1) : -1;
     VjB b;
     vb_init(&b);
     vb_open(&b, '{');
@@ -2574,17 +2823,17 @@ static void rekey(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
     uint8_t *b = read_all(fd, &n);
     close(fd);
     int r = -1;
-    if (b && kdbx) { ways_of_file(k->id, b, n, &w, &old); tries_of(&t, &w, type, f); r = open_with(&nd, b, n, &t, comp, &main, err, sizeof err); sm_wipe(&t, sizeof t); }
+    if (b && kdbx) { ways_of_file(k->id, b, n, &w, &old); tries_of(&t, &w, type, f); r = open_with(&nd, b, n, &t, comp, &main, err, sizeof err); tries_end(&t); }
     free(b);
     if (r) { reply_err(c, id, err); return; }
     /* the file opens with the key it had: nothing to type again, and it isn't a way to prove who is there */
     if (vc_equal(comp, k->o->comp, 32)) { kdbxw_free(&nd); sm_wipe(comp, sizeof comp); va_disarm(); reply_err(c, id, "changed-now"); return; }
     if (!same_vault(k, &nd)) { kdbxw_free(&nd); sm_wipe(comp, sizeof comp); va_disarm(); reply_err(c, id, "join-other"); return; }   /* a different vault that opens with the typed key: never merged in */
-    int shown = doc_is(&nd, k->id) && proves(&w, type, f, comp);       /* this vault, with its new password or a way that isn't of this session */
+    int shown = doc_is(&nd, k->id) && proves(&w, type, f, comp, NULL);       /* this vault, with its new password or a way that isn't of this session */
     if (adopt_id(k, &nd)) { kdbxw_free(&nd); sm_wipe(comp, sizeof comp); reply_err(c, id, "io"); return; }      /* the same vault under another id (we only minted ours): take the file's */
     if (base_of_doc(&base, &nd)) { kdbxw_free(&nd); r = -1; }
     else if (take_in(k, &nd, &k->base, &k->d, &g)) { kdbxw_free(&nd); base_free(&base); r = -1; }
-    else r = take_doc(v, &nd, comp, main >= 0 ? main : k->o->main, &base, &g);
+    else r = take_doc(v, &nd, comp, main >= 0 ? main : kways_is_both(&k->o->w) ? KM_PASSWORD : k->o->main, &base, &g);      /* no longer both: a password (opens_read says when it still is) */
     sm_wipe(comp, sizeof comp);
     if (r) { reply_err(c, id, "memory"); return; }       /* all as it was */
     k->otherkey = k->damaged = k->behind = 0;
@@ -2600,13 +2849,15 @@ static void rekey(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
 
 /* VA_PROVE: the person opens the vault that is open, before changing its key */
 static void prove(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
-    if (!proves(&v->k->o->w, type, f, v->k->o->comp)) {
+    sm_free(v->k->both);
+    v->k->both = NULL;
+    if (!proves(&v->k->o->w, type, f, v->k->o->comp, &v->k->both)) {
         Tries t;                                         /* a key added here is right, and doesn't count: it is said */
         int mine = 0;
         tries_of(&t, &v->k->o->w, type, f);
         for (int i = 0; i < t.n; i++) mine |= vc_equal(t.c[i], v->k->o->comp, 32);
-        sm_wipe(&t, sizeof t);
-        reply_err(c, id, mine ? "new-key" : "bad-key");
+        reply_err(c, id, mine ? "new-key" : t.why ? t.why : "bad-key");
+        tries_end(&t);
         return;
     }
     v->k->proved = mono();
@@ -2668,7 +2919,7 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
         k->d.kdfxlen = 0;
         ready_drop(k);
         Opens *o = opens_dup(k->o);                      /* the same keys, another cost: it goes the same way */
-        int r = o ? change_keys(v, o, 0, NULL, 0, err, sizeof err) : -1;
+        int r = o ? change_keys(v, o, 0, NULL, 0, NULL, err, sizeof err) : -1;
         if (!o) snprintf(err, sizeof err, "memory");
         if (r && k->d.kdfx == NULL) { k->d.kdf = was; k->d.kdfx = x; k->d.kdfxlen = xn; } else sm_free(x);
         ready_start(k);
@@ -2680,7 +2931,7 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
         Opens *o = opens_dup(k->o);
         snprintf(err, sizeof err, "memory");
         if (o) o->to4 = 1;
-        int r = o ? change_keys(v, o, 0, NULL, 0, err, sizeof err) : -1;
+        int r = o ? change_keys(v, o, 0, NULL, 0, NULL, err, sizeof err) : -1;
         slots_now(v);
         if (r) reply_err(c, id, err); else reply_ok(c, id);
     } else if (!strcmp(op, "vault-look")) {              /* its name, colour and icon, in the file (docs/PASSWORDS-VAULTS.md 4) */
@@ -2816,6 +3067,7 @@ void kd_status(VjB *b, Vault *v) {
     if (k->leftover) vb_ki(b, "leftover", k->leftover);
     if (k->lost_ways) vb_kb(b, "waysLost", 1);
     if (k->stale) { vb_kb(b, "waysStale", 1); vb_kb(b, "proved", kd_proved(v)); }
+    if (kways_is_both(&k->o->w)) vb_kb(b, "both", 1);
     if (k->o->rec_new) vb_kb(b, "recoveryNew", 1);
     if (k->mail_bad) vb_kb(b, "mailkeysBad", 1);
     if (k->mail_lost) vb_kb(b, "mailkeysLost", 1);

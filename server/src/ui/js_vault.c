@@ -396,6 +396,22 @@ static JSValue fa_fido_attach(JSContext *c, JSValueConst t, int argc, JSValueCon
     return o;
 }
 
+/* lord.vault.keyState([number]) → { keys, name } of the security keys that are plugged in, or { error }; with one, lord-vault has it for "key-state" and "key-pin" */
+static JSValue fa_key_state(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    uint32_t no = 0;
+    char err[64] = "", *j = NULL;
+    if (argc > 0 && JS_IsNumber(argv[0])) JS_ToUint32(c, &no, argv[0]);
+    if (!js_broker_vault_fido_state(no, &j, err, sizeof err)) {
+        JSValue v = JS_ParseJSON(c, j, strlen(j), "<key>");
+        free(j);
+        return v;
+    }
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "error", JS_NewString(c, err));
+    return o;
+}
+
 /* lord.vault.place('suggested', folder, name) | ('save', name) | ('open') → { to, … } | null when the person cancels; or
  * { error }: why the vault can't be there. The system's dialog is drawn by lord-server (BOP_VAULT_PLACE) */
 static JSValue fa_place(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -468,6 +484,7 @@ static const JSCFunctionListEntry vault_app_funcs[] = {
     JS_CFUNC_DEF("pending", 0, fa_pending),
     JS_CFUNC_DEF("lock", 1, fa_lock),
     JS_CFUNC_DEF("fidoAttach", 1, fa_fido_attach),
+    JS_CFUNC_DEF("keyState", 1, fa_key_state),
     JS_CFUNC_DEF("place", 3, fa_place),
     JS_CFUNC_DEF("vaults", 6, fa_vaults),
     JS_CFUNC_DEF("promptDone", 2, fa_noop),

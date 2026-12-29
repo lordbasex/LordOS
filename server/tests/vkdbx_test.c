@@ -84,7 +84,9 @@ int fido_make_credential(int fd, const char *rp, const char *pin, uint8_t *cred,
     memset(cred, 0, 32); cred[0] = (uint8_t)plugged; vc_random(cred + 1, 31); *cl = 32;
     return FIDO_OK;
 }
-int fido_get_info(int fd, FidoInfo *info) { (void)fd; (void)info; return FIDO_ERR_IO; }      /* (these two: only safevault.c) */
+static int has_pin[4], alone_pin = 0;                      /* key-state, key-pin */
+int fido_get_info(int fd, FidoInfo *info) { (void)fd; if (!plugged) return FIDO_ERR_IO; memset(info, 0, sizeof *info); info->hmac_secret = 1; info->client_pin = alone_pin < 0 ? -1 : has_pin[plugged & 3]; info->pin_retries = info->client_pin == 1 ? 8 : -1; info->pin_min = 6; return FIDO_OK; }
+int fido_set_pin(int fd, const char *pin) { (void)fd; if (!plugged) return FIDO_ERR_IO; if (strlen(pin) < 6) return FIDO_ERR_PIN_POLICY; has_pin[plugged & 3] = 1; return FIDO_OK; }
 void fido_cancel(int fd) { (void)fd; }
 const char *fido_strerror(int e) { return e ? "error" : "ok"; }
 
@@ -135,6 +137,7 @@ static const char *ask_fd(const char *json, int fd) {
     return last;
 }
 static const char *ask(const char *json) { return ask_fd(json, -1); }
+static void person(int yes) { char j[40]; snprintf(j, sizeof j, "{\"op\":\"here\",\"yes\":%s}", yes ? "true" : "false"); VMsg m = { .kind = VW_CTL, .json = j, .len = strlen(j) }; vault_test_ctl(&m); }
 static const char *askf(const char *f, ...) { static char b[8192]; va_list a; va_start(a, f); vsnprintf(b, sizeof b, f, a); va_end(a); return ask(b); }
 static int good_(const char *r) { return strstr(r, "\"ok\":true") != NULL; }
 static int bad_(const char *r, const char *c) { char b[80]; snprintf(b, sizeof b, "\"error\":\"%s\"", c); return strstr(r, b) != NULL; }
@@ -142,7 +145,9 @@ static int field(const char *r, const char *k, char *o, size_t n) { char b[64]; 
 static int file_fd(const char *text) { int fd = memfd_create("kf", 0); if (write(fd, text, strlen(text)) < 0) return -1; lseek(fd, 0, SEEK_SET); return fd; }
 
 /* ---- who opens a file: a bit for each ---- */
-enum { OLD_PW = 1, NEW_PW = 2, KEY_A = 4, KEY_B = 8, KEY_C = 16, REC_OLD = 32, REC_NEW = 64, FILE_K = 128 };
+enum { OLD_PW = 1, NEW_PW = 2, KEY_A = 4, KEY_B = 8, KEY_C = 16, REC_OLD = 32, REC_NEW = 64, FILE_K = 128, BOTH_A = 256, BOTH_B = 512, BOTH_C = 1024, NEXT_A = 2048, NEXT_B = 4096, NEXT_C = 8192 };      /* BOTH_: the old password and that key; NEXT_: the new one and it */
+#define ANY_BOTH (BOTH_A | BOTH_B | BOTH_C | NEXT_A | NEXT_B | NEXT_C)
+static uint8_t opened[32];                                /* what opened it the last time */
 static char rec_old[48], rec_new[48];
 static const char KF[] = "a key file of more than thirty-two bytes, as any of them";
 static int opens_with(const uint8_t *b, size_t n, const KWays *w, int type, const VFactors *f) {
@@ -151,7 +156,8 @@ static int opens_with(const uint8_t *b, size_t n, const KWays *w, int type, cons
     int r = 0;
     char e[64];
     tries_of(&t, w, type, f);
-    for (int i = 0; i < t.n && !r; i++) if (!kdbxw_open(&d, b, n, t.c[i], e, sizeof e)) { r = 1; kdbxw_free(&d); }
+    for (int i = 0; i < t.n && !r; i++) if (!kdbxw_open(&d, b, n, t.c[i], e, sizeof e)) { r = 1; memcpy(opened, t.c[i], 32); kdbxw_free(&d); }
+    tries_end(&t);
     return r;
 }
 static int who_file(const char *path, char *title, size_t tn, uint8_t *block, size_t *bn) {
@@ -176,15 +182,17 @@ static int who_file(const char *path, char *title, size_t tn, uint8_t *block, si
         secret_of(k, w.w[i].salt, s);
         if (opens_with(b, n, &w, VS_FIDO2, &(VFactors){ .fido = s })) r |= KEY_A << (k - 1);
     }
-    if (title) {
-        const char *const pw[2] = { "old", "new" };
-        for (int i = 0; i < 2 && !title[0]; i++) {
-            KdbxDoc d;
-            uint8_t c[32];
-            char e[64];
-            VModel m;
-            kdbx_composite(pw[i], NULL, 0, c, e, sizeof e);
-            if (kdbxw_open(&d, b, n, c, e, sizeof e)) continue;
+    for (int k = 1; k <= 3; k++) for (int i = 0; i < w.n; i++) if (w.w[i].type == KW_BOTH && w.w[i].cred[0] == k) {
+        secret_of(k, w.w[i].salt, s);
+        if (opens_with(b, n, &w, VS_BOTH, &(VFactors){ .fido = s, .password = "old" })) r |= BOTH_A << (k - 1);
+        if (opens_with(b, n, &w, VS_BOTH, &(VFactors){ .fido = s, .password = "new" })) r |= NEXT_A << (k - 1);
+        if (opens_with(b, n, &w, VS_FIDO2, &(VFactors){ .fido = s }) || opens_with(b, n, &w, VS_BOTH, &(VFactors){ .fido = s, .password = "" })) r |= KEY_A << (k - 1);      /* never */
+    }
+    if (title && r) {
+        KdbxDoc d;
+        char e[64];
+        VModel m;
+        if (!kdbxw_open(&d, b, n, opened, e, sizeof e)) {
             if (!kmap_load(&m, &d)) { for (int q = 0; q < m.n; q++) { size_t l = strlen(title); snprintf(title + l, tn - l, "%s;", m.e[q]->title); } vm_free(&m); }
             kdbxw_free(&d);
         }
@@ -192,16 +200,17 @@ static int who_file(const char *path, char *title, size_t tn, uint8_t *block, si
     free(b);
     return r;
 }
-static char *who_s(int w) { static char b[4][80]; static int i; char *o = b[i++ & 3]; snprintf(o, 80, "%s%s%s%s%s%s%s%s", w & OLD_PW ? "old " : "", w & NEW_PW ? "new " : "", w & KEY_A ? "A " : "", w & KEY_B ? "B " : "", w & KEY_C ? "C " : "", w & REC_OLD ? "rec " : "", w & REC_NEW ? "rec' " : "", w & FILE_K ? "file " : ""); return o; }
+static char *who_s(int w) { static char b[4][120]; static int i; char *o = b[i++ & 3]; snprintf(o, 120, "%s%s%s%s%s%s%s%s%s%s%s%s%s%s", w & BOTH_A ? "old+A " : "", w & BOTH_B ? "old+B " : "", w & BOTH_C ? "old+C " : "", w & NEXT_A ? "new+A " : "", w & NEXT_B ? "new+B " : "", w & NEXT_C ? "new+C " : "", w & OLD_PW ? "old " : "", w & NEW_PW ? "new " : "", w & KEY_A ? "A " : "", w & KEY_B ? "B " : "", w & KEY_C ? "C " : "", w & REC_OLD ? "rec " : "", w & REC_NEW ? "rec' " : "", w & FILE_K ? "file " : ""); return o; }
 
 /* ---- a vault like anybody's: a password, two security keys, a recovery key, an item with an attachment ---- */
 void vkdbx_test_since(int n);
+static char tpl_now[1024];                                 /* the vault each case starts from; "": the one of make_template */
 static void vault_up(void) {
     vault_lock(V);
     vkdbx_test_since(0);
     clear(P("Docs"));
     clear(P(".local"));
-    sh("cp -a '%s/.' '%s/'", tpl, home);
+    sh("cp -a '%s/.' '%s/'", tpl_now[0] ? tpl_now : tpl, home);
     server_up();
     V->exists = 0;
 }
@@ -211,13 +220,12 @@ static int64_t file_key_date(void) {
     int64_t r = -1;
     int fd = open(P(FILE_), O_RDONLY);
     size_t n = 0;
-    uint8_t *f = fd >= 0 ? read_all(fd, &n) : NULL, c[32];
+    uint8_t *f = fd >= 0 ? read_all(fd, &n) : NULL;
     if (fd >= 0) close(fd);
-    for (int i = 0; f && r < 0 && i < 2; i++) {
+    if (f && who_file(P(FILE_), NULL, 0, NULL, NULL) > 0) {
         KdbxDoc d;
         char e[64];
-        kdbx_composite(i ? "new" : "old", NULL, 0, c, e, sizeof e);
-        if (!kdbxw_open(&d, f, n, c, e, sizeof e)) { r = kdbxw_time(kdbxw_meta(&d), "MasterKeyChanged"); kdbxw_free(&d); }
+        if (!kdbxw_open(&d, f, n, opened, e, sizeof e)) { r = kdbxw_time(kdbxw_meta(&d), "MasterKeyChanged"); kdbxw_free(&d); }
     }
     free(f);
     return r;
@@ -243,7 +251,8 @@ static void make_template(void) {
     ok(who_file(P(FILE_), NULL, 0, NULL, NULL) == (OLD_PW | KEY_A | KEY_B | REC_OLD), "all four open it");
     sh("mkdir -p '%s'; cp -a '%s/Docs' '%s/.local' '%s/'", tpl, home, home, tpl);
 }
-static const char *unlock_old(void) { return ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"old\"}"); }
+static const char *both_open(const char *pw, int key) { plugged = key; return askf("{\"op\":\"unlock\",\"method\":\"both\",\"password\":\"%s\"}", pw); }
+static const char *unlock_old(void) { return tpl_now[0] ? both_open("old", 1) : ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"old\"}"); }
 
 /* ---- the changes ---- */
 static char slotA[17];
@@ -265,6 +274,14 @@ static void p_main(void) {
 }
 static void p_none(void) {}
 #define ALL0 (OLD_PW | KEY_A | KEY_B | REC_OLD)
+#define BOTH0 (BOTH_A | BOTH_B | REC_OLD)
+static void p_to_both(void) { ask("{\"op\":\"prepare\",\"what\":\"change\",\"both\":true}"); touch(1); touch(2); }
+static int touch_new(int key) { plugged = key; return good_(ask("{\"op\":\"slot-add\",\"method\":\"fido\",\"new\":true,\"label\":\"Three\"}")); }
+static void p_to_both_new(void) { p_prove(); ask("{\"op\":\"prepare\",\"what\":\"change\",\"both\":true}"); touch(2); touch_new(3); }
+static void p_both_proof(void) { ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); ok(good_(both_open("old", 1)), "shown who it is, with the password and a key"); plugged = 0; }
+static void p_both_add(void) { p_both_proof(); plugged = 3; }
+static void p_both_del(void) { p_both_proof(); find_slot(2); }
+static void p_from_both(void) { p_both_proof(); ask("{\"op\":\"prepare\",\"what\":\"change\",\"both\":false}"); touch(2); }
 static const Change changes[] = {
     { "a new password, one key touched and one not", ALL0, NEW_PW | KEY_B | REC_NEW, 1, p_pw, "{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"new\"}", 0 },
     { "a security key added", ALL0, ALL0 | KEY_C, 0, p_add, "{\"op\":\"slot-add\",\"method\":\"fido\",\"label\":\"Three\"}", 0 },
@@ -273,7 +290,17 @@ static const Change changes[] = {
     { "a new recovery key", ALL0, OLD_PW | KEY_A | KEY_B | REC_NEW, 1, p_rec, "{\"op\":\"recovery-new\"}", 0 },
     { "a password added in the place of the one there, after proving who it is", ALL0, NEW_PW | KEY_A | KEY_B | REC_NEW, 1, p_main, "{\"op\":\"slot-add\",\"method\":\"password\",\"password\":\"new\"}", 0 },
     { "more work to try a password", ALL0, ALL0, 0, p_none, "{\"op\":\"vault-kdf\",\"level\":\"computers\"}", 0 },
+    /* a password and a key, both (docs/PASSWORDS-KDBX.md 4.4) */
+    { "from now on it needs both", ALL0, BOTH_A | BOTH_B | REC_NEW, 1, p_to_both, "{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"old\"}", 0 },
+    { "it needs both, with another password and a key made for it", ALL0, NEXT_B | NEXT_C | REC_NEW, 1, p_to_both_new, "{\"op\":\"password-change\",\"password\":\"new\"}", 0 },
+    { "both: another password, with one of the keys", BOTH0, NEXT_A | NEXT_B | REC_NEW, 1, p_both_proof, "{\"op\":\"password-change\",\"password\":\"new\"}", 0 },
+    { "both: one more key", BOTH0, BOTH0 | BOTH_C, 0, p_both_add, "{\"op\":\"slot-add\",\"method\":\"fido\",\"label\":\"Three\"}", 0 },
+    { "both: a key taken off, that isn't here", BOTH0, BOTH_A | REC_NEW, 1, p_both_del, NULL, 0 },
+    { "both: a new recovery key", BOTH0, BOTH_A | BOTH_B | REC_NEW, 1, p_both_proof, "{\"op\":\"recovery-new\"}", 0 },
+    { "it doesn't need both any more", BOTH0, NEW_PW | KEY_B | REC_NEW, 1, p_from_both, "{\"op\":\"password-change\",\"password\":\"new\"}", 0 },
+    { "both: more work to try the recovery key", BOTH0, BOTH0, 0, p_none, "{\"op\":\"vault-kdf\",\"level\":\"computers\"}", 0 },
 };
+#define FROM_BOTH(c) ((c)->was == BOTH0)
 static const char *run(const Change *c) {
     static char del[100];
     if (!c->req) { snprintf(del, sizeof del, "{\"op\":\"slot-del\",\"slot\":\"%s\"}", slotA); return ask(del); }
@@ -300,6 +327,8 @@ static void same_everywhere(int who, int after_ok, int forget) {
         if (d) closedir(d);
     }
 }
+/* the file's own key is the one of the template */
+static int same_key_as(int w) { return (w & (tpl_now[0] ? REC_OLD : OLD_PW)) != 0; }
 /* the vault goes on: an item is saved, and the same people open it */
 static void goes_on(int who) {
     char t[600];
@@ -307,7 +336,7 @@ static void goes_on(int who) {
     ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"after\",\"f\":[]}}")), "and it goes on saving");
     int w = who_file(P(FILE_), t, sizeof t, NULL, NULL);
     ok(w == who && strstr(t, "one;") && strstr(t, "after;"), "for the same people, with everything in it");
-    ok((w & OLD_PW) ? file_key_date() == KEY_DATE : file_key_date() > KEY_DATE, "and the key's date is still the one of its last change");
+    ok(same_key_as(w) ? file_key_date() == KEY_DATE : file_key_date() > KEY_DATE, "and the key's date is still the one of its last change");
     if (w != who) printf("    %s-> %s\n", who_s(who), who_s(w));
     if (V->k && (V->k->waiting || V->k->behind)) printf("    waiting %d (%s) behind %d; %s; in the file: %s\n", V->k->waiting, V->k->why, V->k->behind, last, t);
     if (V->k) ok(!V->k->waiting && !V->k->behind, "with nothing waiting");
@@ -342,7 +371,8 @@ static void outside_make(void) {
     int fd = open(P(FILE_), O_RDONLY);
     uint8_t *f = read_all(fd, &n);
     close(fd);
-    kdbx_composite("old", NULL, 0, c, e, sizeof e);
+    if (who_file(P(FILE_), NULL, 0, NULL, NULL) < 1) _exit(6);
+    memcpy(c, opened, 32);
     if (kdbxw_open(&d, f, n, c, e, sizeof e)) _exit(6);
     free(f);
     XNode *x = kdbxw_entry_add(kdbxw_top(&d), NULL, time(NULL));
@@ -369,12 +399,36 @@ static void after(const Change *c, const char *r, int maybe) {
     if (w != want) printf("    want %s, have %s (%s) at %s\n", who_s(want), who_s(w), r, where);
     ok(strstr(t, "one;") != NULL, "with its items");
     int64_t kd = file_key_date();
-    ok((c->was ^ w) & OLD_PW ? kd > KEY_DATE : kd == KEY_DATE, "the date of the key goes with the key, and only with it");
+    ok(same_key_as(w) ? kd == KEY_DATE : kd > KEY_DATE, "the date of the key goes with the key, and only with it");
     same_everywhere(want, g, forget);
     goes_on(w);
 }
 
+/* the same vault, needing its password and either key */
+static void use_both(int on) {
+    static char made[1024];
+    if (!on) { tpl_now[0] = 0; return; }
+    if (!made[0]) {
+        tpl_now[0] = 0;
+        vault_up(); unlock_old(); p_to_both();
+        ok(good_(ask("{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"old\"}")) && field(last, "recovery", rec_old, sizeof rec_old), "a vault that needs both");
+        ok(good_(ask("{\"op\":\"recovery-seen\"}")), "its recovery key kept");
+        if (V->k) { kdbxw_time_set(kdbxw_meta(&V->k->d), "MasterKeyChanged", KEY_DATE); V->k->dirty = 1; kd_save(V); }
+        vault_lock(V);
+        rec_new[0] = 0;
+        int w = who_file(P(FILE_), NULL, 0, NULL, NULL);
+        ok(w == BOTH0, "either key with the password, or the recovery key, and nothing else");
+        if (w != BOTH0) printf("    %s\n", who_s(w));
+        snprintf(made, sizeof made, "%.1000s/tplb", root);
+        sh("mkdir -p '%s'; cp -a '%s/Docs' '%s/.local' '%s/'", made, home, home, made);
+    }
+    snprintf(tpl_now, sizeof tpl_now, "%s", made);
+    vault_up();
+    outside_make();
+}
+
 static int test_change(const Change *c) {
+    use_both(FROM_BOTH(c));
     int n1 = 0, n2 = 0, n3 = 0, n4 = 0, n5 = 0, refused = 0, again = 0;
     /* it works */
     snprintf(ctx, sizeof ctx, "%s", c->name);
@@ -466,7 +520,7 @@ static int test_change(const Change *c) {
         ok(w == c->was || w == (c->now & ~REC_NEW), "killed: one state or the other, whole");
         if (w != c->was && w != (c->now & ~REC_NEW)) printf("    %s\n", who_s(w));
         ok(strstr(t, "one;") != NULL, "with its items");
-        const char *u = askf("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"%s\"}", w & OLD_PW ? "old" : "new");
+        const char *u = w & ANY_BOTH ? both_open(w & (BOTH_A | BOTH_B | BOTH_C) ? "old" : "new", w & (BOTH_A | NEXT_A) ? 1 : 2) : askf("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"%s\"}", w & OLD_PW ? "old" : "new");
         ok(good_(u), "and it opens");
         if (w != c->was && (c->now & REC_NEW)) ok(V->k && V->k->o->rec_new, "saying that there is a recovery key nobody has seen");
         same_everywhere(w, w != c->was, c->drops);       /* and what the key taken away opened is gone by then, if it was done */
@@ -477,6 +531,216 @@ static int test_change(const Change *c) {
 }
 
 /* ---- what isn't a failure of the machine ---- */
+static int attack(const char *copy, int type, const VFactors *f);
+static int has_title(const char *t);
+static void outside_with_password(const char *was);
+/* every .kdbx in this home, wherever it is: how many open with the password of before and nothing else */
+static int alone_n;
+static int alone_at(const char *p, const struct stat *st, int f, struct FTW *w) {
+    (void)st; (void)w;
+    if (f != FTW_F) return 0;
+    uint8_t h[8];
+    int fd = open(p, O_RDONLY), is = fd >= 0 && read(fd, h, 8) == 8 && kdbx_is(h, 8);
+    if (fd >= 0) close(fd);
+    if (is && who_file(p, NULL, 0, NULL, NULL) & (OLD_PW | KEY_A | KEY_B)) { alone_n++; printf("    %s\n", p); }
+    return 0;
+}
+static int opens_alone(void) { alone_n = 0; nftw(home, alone_at, 16, FTW_PHYS); return alone_n; }
+static int slot_types(const char *t) { int n = 0; char b[40]; snprintf(b, sizeof b, "\"type\":\"%s\"", t); for (const char *q = ask("{\"op\":\"status\"}"); (q = strstr(q, b)); q++) n++; return n; }
+static void now_both(int on) { askf("{\"op\":\"prepare\",\"what\":\"change\",\"both\":%s}", on ? "true" : "false"); }
+static void test_both(void) {
+    static char copy[PATH_MAX + 64];
+    char o[64], u[600];
+    snprintf(ctx, sizeof ctx, "a password and a key");
+    snprintf(copy, sizeof copy, "%s/of-before.kdbx", root);
+    use_both(0);
+    /* before: a copy the vault keeps opens with the password alone. After: none does, anywhere in this home */
+    vault_up(); unlock_old();
+    for (int i = 0; i < 3; i++) askf("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"n%d\",\"f\":[]}}", i);
+    sh("cp '%s' '%s'", P(FILE_), copy);
+    p_to_both();
+    ok(opens_alone() > 0, "before, the password opens it alone");
+    ok(good_(ask("{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"old\"}")) && field(last, "recovery", rec_new, sizeof rec_new), "from now on, both");
+    ok(!strstr(last, "dropped") && !strstr(last, "leftover") && !opens_alone(), "and nothing in this home opens with one of them alone");
+    ok(!attack(copy, VS_PASSWORD, &(VFactors){ .password = "old" }), "nor with a copy of before and its password");
+    ok(V->k->o->main == KM_RECOVERY && slot_types("both") == 2 && slot_types("password") == 0 && slot_types("fido") == 0 && strstr(last, "\"both\":true"), "it says so");
+    vault_lock(V);
+    ok(slot_types("both") == 2 && slot_types("password") == 0 && slot_types("recovery") == 1, "also when it is locked");
+    use_both(1);
+    /* opening */
+    vault_up();
+    ok(bad_(both_open("wrong", 1), "bad-key"), "a wrong password with a right key");
+    ok(!good_(both_open("old", 3)), "another key");
+    ok(bad_(ask("{\"op\":\"unlock\",\"method\":\"both\"}"), "no-password") && bad_(both_open("", 1), "no-password"), "no password isn't asked to the key");
+    plugged = 1;
+    ok(bad_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"old\"}"), "bad-key") && !good_(ask("{\"op\":\"unlock\",\"method\":\"fido\"}")) && !V->unlocked, "neither of them alone");
+    ok(good_(both_open("old", 2)) && !V->k->both && !kd_proved(V), "both: open, and nothing kept, nor proved");
+    /* nothing without showing who it is */
+    plugged = 3;
+    ok(bad_(ask("{\"op\":\"slot-add\",\"method\":\"fido\"}"), "prove") && bad_(ask("{\"op\":\"recovery-new\"}"), "prove") && bad_(ask("{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"new\"}"), "prove"), "nothing is changed for whoever finds it open");
+    now_both(0); touch(1);
+    ok(bad_(ask("{\"op\":\"password-change\",\"password\":\"new\"}"), "prove"), "nor with a key alone");
+    ask("{\"op\":\"prepare\"}");
+    find_slot(2);
+    ok(bad_(askf("{\"op\":\"slot-del\",\"slot\":\"%s\"}", slotA), "prove"), "nor is a key taken off");
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    ok(bad_(both_open("wrong", 1), "bad-key") && !kd_proved(V) && !V->k->both, "a wrong password proves nothing");
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    ok(good_(both_open("old", 1)) && kd_proved(V) && V->k->both, "both do");
+    person(0);
+    ok(!V->k->both && !kd_proved(V), "somebody else comes to use the computer: what was proved is forgotten, and the key's answer wiped");
+    static const char *const only[] = { "{\"op\":\"prepare\",\"what\":\"change\",\"both\":false}", "{\"op\":\"prepare\",\"what\":\"change\"}", "{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"new\"}",
+        "{\"op\":\"slot-add\",\"method\":\"fido\"}", "{\"op\":\"slot-add\",\"method\":\"fido\",\"new\":true}", "{\"op\":\"slot-del\",\"slot\":\"0011223344556677\"}", "{\"op\":\"recovery-new\"}",
+        "{\"op\":\"key-pin\",\"newPin\":\"123456\"}", "{\"op\":\"create\",\"method\":\"both\",\"password\":\"x\"}" };
+    for (unsigned i = 0; i < sizeof only / sizeof *only; i++) ok(bad_(ask(only[i]), "not-here"), only[i]);
+    ok(!!strstr(ask("{\"op\":\"list\"}"), "\"ok\":true"), "the rest goes on: it is only what opens it that isn't touched");
+    person(1);
+    ok(!kd_proved(V) && bad_(ask("{\"op\":\"recovery-new\"}"), "prove"), "alone again: it has to be proved again");
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    ok(good_(both_open("old", 1)) && kd_proved(V), "and it is");
+    find_slot(1);
+    ok(bad_(askf("{\"op\":\"slot-del\",\"slot\":\"%s\"}", slotA), "that-key"), "the key taken off isn't the one it is shown with");
+    ok(bad_(ask("{\"op\":\"slot-del\",\"slot\":\"0000006d61696e00\"}"), "last-slot"), "the recovery key isn't taken off");
+    ok(bad_(ask_fd("{\"op\":\"slot-add\",\"method\":\"keyfile\"}", file_fd(KF)), "bad-method") && !good_(ask("{\"op\":\"slot-add\",\"method\":\"password\",\"password\":\"new\"}")), "no way that needs less goes in");
+    now_both(1);
+    ok(bad_(ask_fd("{\"op\":\"slot-add\",\"method\":\"keyfile\"}", file_fd(KF)), "bad-method"), "nor through the change");
+    now_both(0);
+    ok(bad_(ask("{\"op\":\"recovery-new\"}"), "prepare") && !good_(ask("{\"op\":\"password-change\"}")) && !good_(ask("{\"op\":\"password-change\",\"password\":\"\"}")), "it stops needing both only with a password to put");
+    ask("{\"op\":\"prepare\"}");
+    /* a key added now isn't a proof later, as anywhere; and the others are */
+    plugged = 3;
+    ok(good_(ask("{\"op\":\"slot-add\",\"method\":\"fido\"}")), "one more");
+    ok(who_file(P(FILE_), NULL, 0, NULL, NULL) == (BOTH0 | BOTH_C), "opens it with the password");
+    plugged = 3;
+    V->k->proved -= PROOF_MS;
+    kd_tick(V);
+    ok(!V->k->both && !kd_proved(V), "what was kept to change it goes when the proof does");
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    ok(bad_(both_open("old", 3), "new-key"), "the new one, with the password, isn't who was there");
+    kd_not_first();
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    ok(good_(both_open("old", 2)), "one that was there is, also when this isn't the session's first lord-vault");
+    vkdbx_test_since(0);
+    /* what is remade, and the cost */
+    KWPw was = V->k->o->w.pw;
+    uint8_t ring[32], comp[32];
+    memcpy(ring, V->k->o->ring, 32); memcpy(comp, V->k->o->comp, 32);
+    uint64_t change = V->k->o->w.change;
+    sh("cp '%s' '%s'", P(FILE_), copy);
+    find_slot(3);
+    ok(good_(askf("{\"op\":\"slot-del\",\"slot\":\"%s\"}", slotA)) && !memcmp(&was, &V->k->o->w.pw, sizeof was), "a key taken off: the password goes on as it was");
+    ok(memcmp(ring, V->k->o->ring, 32) && memcmp(comp, V->k->o->comp, 32) && V->k->o->w.change == change + 1, "and the ring key and the file's own are new");
+    uint8_t salt[32], s[32];
+    KWays w;
+    size_t bn = 0, n = 0;
+    int fd = open(copy, O_RDONLY);
+    uint8_t *b = read_all(fd, &n);
+    close(fd);
+    const uint8_t *block = kdbxw_public_of(b, n, KWAYS_ITEM, &bn);
+    ok(!kways_parse(&w, block, bn), "the ways of before");
+    memset(salt, 0, 32);
+    for (int i = 0; i < w.n; i++) if (w.w[i].cred[0] == 3) memcpy(salt, w.w[i].salt, 32);
+    free(b);
+    secret_of(3, salt, s);
+    ok(!attack(copy, VS_BOTH, &(VFactors){ .fido = s, .password = "old" }), "who has it, the password and a copy of before opens nothing of now");
+    V->k->o->w.pw.passes = 9;
+    ok(good_(ask("{\"op\":\"password-change\",\"password\":\"new\"}")) && memcmp(was.salt, V->k->o->w.pw.salt, 32) && V->k->o->w.pw.passes == 1, "another password: another salt, and this computer's cost, not the file's");
+    find_slot(1);
+    ok(good_(ask("{\"op\":\"prepare\",\"what\":\"prove\"}")) && good_(both_open("new", 2)) && good_(askf("{\"op\":\"slot-del\",\"slot\":\"%s\"}", slotA)), "one is left");
+    find_slot(2);
+    ok(bad_(askf("{\"op\":\"slot-del\",\"slot\":\"%s\"}", slotA), "last-slot"), "that can't be taken off");
+    /* every key lost: the recovery key, another password, another key */
+    vault_up();
+    ok(good_(askf("{\"op\":\"unlock\",\"method\":\"recovery\",\"recovery\":\"%s\"}", rec_old)), "the recovery key opens it alone");
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    ok(good_(askf("{\"op\":\"unlock\",\"method\":\"recovery\",\"recovery\":\"%s\"}", rec_old)) && kd_proved(V), "and says who it is");
+    plugged = 3;
+    ok(bad_(ask("{\"op\":\"slot-add\",\"method\":\"fido\"}"), "need-both") && bad_(ask("{\"op\":\"recovery-new\"}"), "need-both"), "what goes with the password of now asks for it");
+    now_both(1);
+    ok(touch_new(3) && good_(ask("{\"op\":\"password-change\",\"password\":\"new\"}")) && field(last, "recovery", rec_new, sizeof rec_new), "a new password and a new key");
+    ok(who_file(P(FILE_), NULL, 0, NULL, NULL) == (NEXT_A | NEXT_B | NEXT_C | REC_NEW), "with the ones it had, that weren't here");
+    /* another program: it opens it with the recovery key, and keeps what it doesn't know */
+    vault_up(); unlock_old();
+    outside_write();
+    kd_place_event("place-changed", "");
+    ok(has_title("theirs") && !V->k->waiting && kways_is_both(&V->k->o->w) && who_file(P(FILE_), u, sizeof u, NULL, NULL) == BOTH0, "changed elsewhere with the recovery key: taken in, and it goes on needing both");
+    /* and if it puts a password of its own, it is said, and set right in one step */
+    vault_lock(V);
+    outside_with_password("rec");
+    ok(bad_(both_open("old", 1), "ways-stale"), "the keys lead to the key of before, and it is said");
+    ok(good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}")) && V->k->stale && V->k->o->main == KM_PASSWORD && kd_proved(V), "the password it put opens it");
+    plugged = 3;
+    ok(bad_(ask("{\"op\":\"slot-add\",\"method\":\"fido\"}"), "ways-renew"), "a key isn't added to those");
+    now_both(1);
+    ok(touch(1) && good_(ask("{\"op\":\"password-change\",\"password\":\"new\"}")) && field(last, "recovery", rec_new, sizeof rec_new) && strstr(last, "\"dropped\":1"), "both again, with the key that was touched; the other is said");
+    ok(!V->k->stale && who_file(P(FILE_), NULL, 0, NULL, NULL) == (NEXT_A | REC_NEW), "and only so");
+    ok(!opens_alone(), "nothing kept opens with less");
+    /* from nothing */
+    vault_lock(V);
+    unsigned t;
+    const char *why;
+    static char j[2048];
+    t = vplace_candidate(P("Docs/another.kdbx"), 0, &why, j, sizeof j);
+    clear(P(".local")); sh("mkdir -p '%s'", P(VDIR)); server_up(); V->exists = 0;
+    t = vplace_candidate(P("Docs/another.kdbx"), 0, &why, j, sizeof j);
+    ok(t && good_(askf("{\"op\":\"prepare\",\"what\":\"create\",\"to\":%u,\"title\":\"T\"}", t)), "a new one, prepared");
+    plugged = 2;
+    ok(bad_(ask("{\"op\":\"create\",\"method\":\"both\"}"), "no-password"), "with no password, no");
+    ok(good_(ask("{\"op\":\"create\",\"method\":\"both\",\"password\":\"old\",\"label\":\"Mine\"}")) && field(last, "recovery", rec_new, sizeof rec_new), "created needing both");
+    ok(who_file(P("Docs/another.kdbx"), NULL, 0, NULL, NULL) == (BOTH_B | REC_NEW) && slot_types("both") == 1 && strstr(last, "Mine"), "from its first moment");
+    vault_lock(V);
+    ok(good_(both_open("old", 2)), "and it opens");
+    /* another file, opened as this vault with its key: the keys looked for are that file's, not the ones of what is open */
+    use_both(1);
+    vault_up(); unlock_old();
+    vault_lock(V);
+    sh("cp '%s' '%s'", P(FILE_), P("Docs/theirs.kdbx"));
+    use_both(0);
+    sh("mkdir -p '%s/keep' && cp '%s' '%s/keep/x.kdbx'", root, P("Docs/theirs.kdbx"), root);
+    vault_up(); unlock_old();
+    sh("cp '%s/keep/x.kdbx' '%s'", root, P("Docs/theirs.kdbx"));
+    t = vplace_candidate(P("Docs/theirs.kdbx"), 1, &why, j, sizeof j);
+    ok(t && good_(askf("{\"op\":\"prepare\",\"what\":\"open\",\"to\":%u,\"leave\":true}", t)), "another file, that needs both");
+    ok(good_(both_open("old", 2)) && V->k && kways_is_both(&V->k->o->w) && V->k->o->main == KM_RECOVERY, "opens with its password and its key");
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    ok(good_(both_open("old", 1)), "and who it is is shown with them");
+    vault_lock(V);
+    vault_up(); vault_lock(V);
+    ok(good_(both_open("old", 1)) == 0 && good_(ask("{\"op\":\"unlock\",\"method\":\"fido\"}")), "and the one there was, with its own way");
+    use_both(1); vault_up(); unlock_old();
+    /* what is kept of it is wiped with it */
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    ok(good_(both_open("old", 2)) && V->k->both, "shown");
+    vault_lock(V);
+    ok(!V->k, "locked: nothing is left");
+    (void)o;
+    use_both(0);
+}
+/* what the key that is plugged in is like, and its first PIN: with the vault locked too, and nothing of the vault moves */
+static void test_key(void) {
+    plugged = 0;
+    ok(bad_(ask("{\"op\":\"key-state\"}"), "no-device") || strstr(last, "\"error\":\"fido-"), last);
+    plugged = 1;
+    alone_pin = 0;
+    memset(has_pin, 0, sizeof has_pin);
+    const char *a = ask("{\"op\":\"key-state\"}");
+    ok(strstr(a, "\"pin\":false") && strstr(a, "\"min\":6") && !strstr(a, "tries") && !strstr(a, "canPin"), "one without a PIN");
+    ok(bad_(ask("{\"op\":\"key-pin\",\"newPin\":\"1234\"}"), "fido-pin-short") && !has_pin[1], "a PIN shorter than what it takes");
+    person(0);
+    ok(bad_(ask("{\"op\":\"key-pin\",\"newPin\":\"123456\"}"), "not-here") && !has_pin[1], "not while somebody else is using the computer");
+    ok(!!strstr(ask("{\"op\":\"key-state\"}"), "\"ok\":true"), "looking is another thing: lord-server gives the key, and it doesn't then");
+    person(1);
+    a = ask("{\"op\":\"key-pin\",\"newPin\":\"123456\"}");
+    ok(good_(a) && has_pin[1] == 1 && strstr(last, "\"pin\":true") && strstr(last, "\"tries\":8"), "its first PIN, and what it is like now");
+    ok(bad_(ask("{\"op\":\"key-pin\",\"newPin\":\"654321\"}"), "fido-pin-has"), "one that has a PIN isn't given another");
+    alone_pin = -1;
+    a = ask("{\"op\":\"key-state\"}");
+    ok(!!strstr(a, "\"canPin\":false") && !good_(ask("{\"op\":\"key-pin\",\"newPin\":\"123456\"}")), "one whose model has none");
+    alone_pin = 0;
+    memset(has_pin, 0, sizeof has_pin);
+    plugged = 0;
+}
+
 static int lose, forgetting;
 static int lose_forget(const char *w) { if (strstr(w, "\"forget\"")) { forgetting = 1; return 0; } if (!strcmp(w, "no-answer") && forgetting) { forgetting = 0; return lose-- > 0; } return 0; }
 static long size_of(const char *p) { struct stat st; return stat(p, &st) ? -1 : (long)st.st_size; }
@@ -665,6 +929,23 @@ static void test_rules(void) {
 
 /* another program: its password, and dropping our ways */
 static int no_ring;                                          /* and with what LordOS keeps in it taken out: our copy of before can't be opened from it */
+static void outside_with_password(const char *was) {
+    KdbxDoc d;
+    uint8_t c[32], *b;
+    size_t n = 0;
+    char e[64];
+    int fd = open(P(FILE_), O_RDWR);
+    uint8_t *f = read_all(fd, &n);
+    if (who_file(P(FILE_), NULL, 0, NULL, NULL) < 1 || !was) _exit(6);
+    memcpy(c, opened, 32);
+    if (kdbxw_open(&d, f, n, c, e, sizeof e)) _exit(6);
+    free(f);
+    kdbx_composite("new", NULL, 0, c, e, sizeof e);
+    if (kdbxw_write(&d, c, &b, &n, e, sizeof e) || ftruncate(fd, 0) || pwrite(fd, b, n, 0) != (ssize_t)n) _exit(6);
+    close(fd);
+    sm_free(b);
+    kdbxw_free(&d);
+}
 static void outside_password(void) {
     KdbxDoc d;
     uint8_t c[32], *b;
@@ -1399,7 +1680,9 @@ static int attack(const char *copy, int type, const VFactors *f) {
     x = kdbxw_public_of(now, nn, KWAYS_ITEM, &bn);
     if (x) kways_parse(&wn, x, bn);
     tries_of(&t, &wt, type, f);
-    if (open_with(&d, then, cn, &t, comp, &main, err, sizeof err)) { ok(0, "the earlier copy opens with it"); free(then); free(now); return 0; }
+    int shut = open_with(&d, then, cn, &t, comp, &main, err, sizeof err);
+    tries_end(&t);
+    if (shut) { ok(0, "the earlier copy opens with it"); free(then); free(now); return 0; }
     if (!kdbxw_open(&e, now, nn, comp, err, sizeof err)) { hit = 1; kdbxw_free(&e); }       /* the file's key of that day */
     const char *s = kdbxw_custom(kdbxw_meta(&d), M_WAYS);
     Vj j;
@@ -2976,7 +3259,7 @@ static void test_whole(void) {
 
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "move", "whole", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "both", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "move", "whole", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -2990,6 +3273,7 @@ static int all(const char *self) {
 }
 
 int main(int argc, char **argv) {
+    person(1);
     if (argc < 2) return all(argv[0]);
     char d[] = "build/vkdbx-test-XXXXXX", ram[] = "/dev/shm/vkdbx-test-XXXXXX";
     setvbuf(stdout, NULL, _IOLBF, 0);
@@ -3004,6 +3288,8 @@ int main(int argc, char **argv) {
     vault_up();
     outside_make();
     if (!strcmp(argv[1], "rules")) test_rules();
+    if (!strcmp(argv[1], "key")) test_key();
+    if (!strcmp(argv[1], "both")) test_both();
     for (size_t i = 0; i < sizeof changes / sizeof *changes; i++) if ((argv[1][0] >= '0' && argv[1][0] <= '9' && atoi(argv[1]) == (int)i)) test_change(&changes[i]);
     if (!strcmp(argv[1], "outside")) test_outside();
     if (!strcmp(argv[1], "convert")) test_convert();

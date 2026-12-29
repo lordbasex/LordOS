@@ -266,7 +266,20 @@ static int turn_open(void) {
 static void others_told(unsigned no, const char *json);
 static void others_lock(void);
 static void others_no_key(unsigned but);
+static void others_all(const char *json, unsigned but);
 static int other_ctl(unsigned no, const char *json, int *fds, int nfds);
+
+static _Atomic int here;
+static const char *here_json(void) { return here ? "{\"op\":\"here\",\"yes\":true}" : "{\"op\":\"here\"}"; }
+void vc_person(int yes) {
+    if (here == !!yes) return;
+    here = !!yes;
+    pthread_mutex_lock(&mu);
+    int running = sock >= 0;
+    pthread_mutex_unlock(&mu);
+    others_all(here_json(), 0);
+    if (running) ctl(here_json(), NULL, 0);
+}
 
 int vc_start(void) {
     pthread_mutex_lock(&mu);
@@ -309,6 +322,7 @@ int vc_start(void) {
     snprintf(init, sizeof init, "{\"op\":\"init\",\"bus\":%s,\"place\":true,\"turn\":%s,\"first\":%s}", bus ? "true" : "false", turn >= 0 ? "true" : "false", before ? "false" : "true");
     before = 1;
     int sr = vw_send(sv[0], VW_CTL, 0, init, strlen(init), fds, nf);
+    if (!sr) sr = vw_send(sv[0], VW_CTL, 0, here_json(), strlen(here_json()), NULL, 0);
     for (int i = 0; i < nf; i++) close(fds[i]);
     if (sr) { close(sv[0]); close(ps[0]); return -1; }
     if (vplace_serve(ps[0])) { close(sv[0]); return -1; }     /* its end closed: lord-vault ends too */
@@ -316,6 +330,7 @@ int vc_start(void) {
     pthread_mutex_lock(&mu);
     sock = sv[0];
     pthread_mutex_unlock(&mu);
+    ctl(here_json(), NULL, 0);                   /* again: it may have changed meanwhile, and only one that runs is told */
     if (pthread_create(&reader, NULL, read_loop, (void *)(intptr_t)sv[0]) == 0) { pthread_detach(reader); reader_on = 1; }
     fprintf(stderr, "lord-server: lord-vault started (pid %d)\n", (int)p);
     if (pending_pass) {
@@ -517,6 +532,11 @@ void vc_session_password(const char *pass) {
     explicit_bzero(j, sizeof j);
 }
 
+int vc_fido_state_of(unsigned no, char *name, size_t n) {
+    FidoDev d[4];
+    int k = fidodev_list(d, 4);
+    return k == 1 ? vc_fido_attach_of(no, name, n) ? -1 : 1 : k < 0 ? 0 : k;
+}
 int vc_fido_attach(char *name, size_t n) { return vc_fido_attach_of(0, name, n); }
 int vc_fido_attach_of(unsigned no, char *name, size_t n) {
     FidoDev d[4];
@@ -629,6 +649,7 @@ static int other_start(unsigned no) {
     int fds[3] = { dfd, ps[1], turn };
     snprintf(init, sizeof init, "{\"op\":\"init\",\"bus\":false,\"place\":true,\"other\":%d,\"turn\":%s,\"first\":%s}", (int)(o - others) + 1, turn >= 0 ? "true" : "false", first ? "true" : "false");
     r = vw_send(sv[0], VW_CTL, 0, init, strlen(init), fds, turn >= 0 ? 3 : 2);
+    if (!r) r = vw_send(sv[0], VW_CTL, 0, here_json(), strlen(here_json()), NULL, 0);
     close(dfd);
     close(ps[1]);
     if (turn >= 0) close(turn);

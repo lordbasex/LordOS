@@ -157,8 +157,8 @@ int hw_pollfds(struct pollfd *p, int max) {
     return n;
 }
 
-static void (*hidraw_changed)(void);
-void hw_on_hidraw(void (*fn)(void)) { hidraw_changed = fn; }
+static void (*hidraw_changed[4])(void);
+void hw_on_hidraw(void (*fn)(void)) { for (int i = 0; i < 4; i++) if (!hidraw_changed[i] || hidraw_changed[i] == fn) { hidraw_changed[i] = fn; return; } }
 
 void hw_dispatch(const struct pollfd *p, int n) {
     for (int i = 0; i < n; i++) {
@@ -171,7 +171,7 @@ void hw_dispatch(const struct pollfd *p, int n) {
             if (disp == UEV_DISPLAYS_PROBE) display_hotplug();
             else if (disp == UEV_DISPLAYS_LIST) display_backlight_changed();
             if (m & UEV_POWER) { power_changed(); hidpp_kick(); }   /* a Logitech device woke up: ask lord-hidpp again */
-            if ((m & UEV_HIDRAW) && hidraw_changed) hidraw_changed();       /* a security key, perhaps */
+            for (int k = 0; k < 4 && (m & UEV_HIDRAW) && hidraw_changed[k]; k++) hidraw_changed[k]();       /* a security key, perhaps */
             if (m & UEV_VIDEO) { hw_emit("cameras", "{}"); camuse_rewatch(); }   /* a camera came or went: sdk/cameras.js lists them again */
         } else if (p[i].fd == sysbus_fd()) sysbus_dispatch();
         else if (p[i].fd == notifyd_fd()) notifyd_dispatch();

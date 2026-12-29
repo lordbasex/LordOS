@@ -596,6 +596,7 @@ unsigned vplace_suggested(const char *folder, const char *name, const char **why
 /* a copy of the place with this number; cand_put writes back what a request changed (token 0: it was used) */
 static _Atomic int away;                                   /* vplace_set_alone */
 void vplace_set_alone(int yes) { away = !yes; }
+int vplace_here(void) { return !away; }
 static int cand_get(double token, Cand *out) {
     int hit = 0;
     pthread_mutex_lock(&cmu);

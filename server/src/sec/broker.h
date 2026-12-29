@@ -36,7 +36,9 @@ enum BrokerOp {
                          * "size sid w h" | "photo sid mirror name" | "record sid mirror mic name" |
                          * "recstop sid" | "close sid". See brokercam.c */
     BOP_VAULT_FIDO = 40,/* (Passwords only; payload: the number of another vault whose channel it has, or nothing) open the FIDO2 key for lord-vault after the `usb` permission →
-                         * "name"; the app never gets the device (docs/PASSWORDS.md) */
+                         * "name"; the app never gets the device (docs/PASSWORDS.md). Payload "state" or "state <number>": what is plugged in, for its sheets, and the same
+                         * for lord-vault when it is one → {"keys":0} | {"keys":2} | {"keys":1,"name":…}: the product's name, never a serial number. Only for the person at
+                         * this computer. From then on that app is told when a device comes or goes (event "vault-key", with nothing in it), as the kernel says it */
     BOP_CLIP_SECRET,    /* payload "seconds\0text": a secret to the clipboard, marked sensitive (out of
                          * the history, x-kde-passwordManagerHint) and cleared after `seconds` if unchanged */
     BOP_KEYRING,        /* payload "op\0service\0account\0label\0secret" (op: get | set | delete | list) → the
@@ -228,6 +230,7 @@ int  brokersrv_is_app_pid(int pid);
 /* The theme publishes its state (type "theme" or "locale", JSON) and it's forwarded live to every
  * isolated app; it's also kept for the ones that start later (BOP_STATE). */
 int  brokersrv_publish(const char *kind, const char *json, size_t len);
+void brokersrv_keys_changed(void);                         /* a HID device came or went (hw.h hw_on_hidraw): Passwords asks again, if it had asked */
 /* On every loop iteration: forwards the keyboard layout if it changed and retries the sends
  * that didn't fit (the server never blocks waiting on an app). */
 void brokersrv_tick(void);

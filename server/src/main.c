@@ -4427,6 +4427,7 @@ int main(int argc, char **argv) {
     js_vault_set_alone(viewers_none);
     brokersafe_init(js_safe_ask);
     sleeplock_set_wait(safe_sleep, safe_closing);
+    hw_on_hidraw(brokersrv_keys_changed);   /* a security key plugged in or taken out, while Passwords asks for one */
     brokersecret_set_usable(secfield_usable);   /* and an isolated system app's (sec/brokersecret.c) */
     cube_start();                           /* the cube (cube/, docs/CUBE.md): closed, inert without a theme that opens it */
     hands_init(&hands_host_impl);           /* Hands (hands/hands.h): off until the person turns it on, or --hands-qa */
@@ -4926,6 +4927,7 @@ int main(int argc, char **argv) {
         n += npad;
         wdog_idle();
         vplace_set_alone(person_here());        /* a file opened from outside is only added by the person, here */
+        vc_person(person_here());               /* and what opens a vault that needs its password and a key is only changed by them */
         int ready = poll(pfd, n, wait);
         if (ready < 0 && errno != EINTR) { perror("poll"); end_why = "poll() failed"; break; }
         loop_wake = mono_ns();                  /* LordBench's frame phases: the next frame starts from here */

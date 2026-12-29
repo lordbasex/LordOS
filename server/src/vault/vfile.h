@@ -31,7 +31,7 @@
 extern uint64_t vf_max_atts;       /* all the attachments of a vault together: 512 MiB. More isn't written (vault_save) */
 extern uint64_t vf_max_read;       /* the largest file that is opened: 2 GiB. Until 0.8.10.5 nothing limited what was written, and one over 768 MiB wasn't opened again */
 
-enum { VS_PASSWORD = 1, VS_KEYFILE, VS_PASSKEY, VS_FIDO2, VS_RECOVERY, VS_SESSION };
+enum { VS_PASSWORD = 1, VS_KEYFILE, VS_PASSKEY, VS_FIDO2, VS_RECOVERY, VS_SESSION, VS_BOTH /* a password and a security key: only in a .kdbx (kways.h) */ };
 enum { VK_ARGON2ID = 1, VK_BLAKE2B = 2 };
 enum {
     VF_OK = 0, VF_EIO = -1, VF_EFORMAT = -2, VF_EVERSION = -3, VF_ETRUNC = -4,

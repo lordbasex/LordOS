@@ -27,6 +27,9 @@ int  vp_kdbx(const Vault *v);                              /* it is open, and is
  * a password, are built by lord-server from a secret field, and take no more members (secret/secuse_app.c). */
 enum { VA_NONE = 0, VA_CREATE, VA_CONVERT, VA_OPEN, VA_COPY, VA_BACK, VA_CHANGE, VA_REKEY, VA_PROVE };
 int  va_armed(void);
+int  kd_for_both(const Vault *v);                          /* 1: it needs a password and a key, or a change of that is prepared */
+void kd_forget(Vault *v);                                  /* what was proved, and a change that was prepared: not any more */
+int  va_both(void);                                         /* 1: a change after which it needs the password and a key */
 unsigned va_gen(void);                                     /* it changes with everything prepared or given up */
 void va_tick(void);                                        /* one prepared a long time ago is forgotten */
 void va_disarm(void);
@@ -60,6 +63,8 @@ void kd_not_first(void);                                   /* another lord-vault
 int  kd_proved(Vault *v);                                  /* the person showed a moment ago who they are ("prove") */
 /* a way to keep, proved: of today's vault, for the new one (VA_CONVERT), or through a change of keys (VA_CHANGE) */
 void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f);
+void kd_gather_new(Chan *c, uint32_t id, Vault *v, const VFactors *f, const char *label, const VSlot *fido);      /* a key just made, for a vault that is to need both (va_both) */
+void kd_tick(Vault *v);                                    /* what was kept of a proof goes when the proof does */
 /* unlock while it is open: another vault, another program's password, or going back to the one before. 1: answered */
 int  kd_unlock_armed(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f);
 void vp_good(Vault *v);                                    /* an .lvault in a place of the person's, opened: whose it is */

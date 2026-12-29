@@ -80,6 +80,7 @@ unsigned vplace_candidate(const char *path, int existing, const char **why, char
 void vplace_offer(const char *path, char *json, size_t jn);
 /* the main loop says each time around whether the person is the one at this computer (no viewer, no screen share, no agent acting): only then is
  * anything done with a file offered. Read by each vault's thread */
+int  vplace_here(void);                                     /* what vplace_set_alone last said */
 void vplace_set_alone(int yes);
 /* <home>/<folder>/<name>: the suggested place. Both are plain names; the folder is made when it is used. */
 unsigned vplace_bring(const char *folder, const char **why, char *json, size_t jn);    /* the last file refused for being loose in the home, moved to that folder of it */
