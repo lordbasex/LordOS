@@ -1,7 +1,9 @@
 /* sgrant_admin.c — "share-grant <id> <perm> <allow|deny|ask> [exe]" and "share-forget <id>", as root, for the session
- * user only (docs/SCREEN-SHARING.md). The file is replaced whole: a new file in the same folder, then rename. */
+ * user only (docs/SCREEN-SHARING.md). "share-grant <id> screen-whole <allow|ask> [tie]" (docs/LINUX-APP-PERMISSIONS.md 3.3): what a
+ * "desktop:" program is tied to is found here, never told; a Flatpak app's is told and only looked at as text. The file is replaced whole: a new file in the same folder, then rename. */
 #include "sgrant_admin.h"
 #include "sharegrant.h"
+#include "../pkg/status.h"               /* DPKG_INFO */
 
 #include <errno.h>
 #include <fcntl.h>
@@ -39,7 +41,15 @@ void sgrant_act(const AdminReq *r, const char *arg, size_t len) {
     a[len] = 0;
     int k = sscanf(a, "%127s %15s %7s %255s %1s", id, perm, state, exe, extra);
     int p = sg_perm_of(perm), s = sg_state_of(state);
-    if (k < 3 || k > 4 || !sg_id_valid(id) || p < 0 || s < 0 || (k == 4 && !sg_exe_valid(exe)) ||
+    if (k >= 3 && k <= 4 && p == SG_WHOLE) {
+        int deb = !strncmp(id, "desktop:", 8);
+        if (!sg_whole_id_valid(id) || (s != SG_ALLOW && s != SG_ASK) || (k == 4) != (s == SG_ALLOW && !deb) ||
+            (s == SG_ALLOW && deb && sg_deb_of(DPKG_INFO, "/usr/share/applications", 0, id + 8, exe, sizeof exe)) ||
+            (s == SG_ALLOW && !sg_whole_tie_valid(id, exe))) {
+            admin_err("share.badGrant", NULL);
+            return;
+        }
+    } else if (k < 3 || k > 4 || !sg_id_valid(id) || p < 0 || s < 0 || (k == 4 && !sg_exe_valid(exe)) ||
         (s == SG_ALLOW && !strncmp(id, "desktop:", 8) && k != 4)) {          /* a Linux app's grant names its program */
         admin_err("share.badGrant", NULL);
         return;
@@ -56,7 +66,7 @@ void sgrant_act_forget(const AdminReq *r, const char *arg, size_t len) {
     if (len >= sizeof id) { admin_err("share.badGrant", NULL); return; }
     memcpy(id, arg, len);
     id[len] = 0;
-    if (!sg_id_valid(id)) { admin_err("share.badGrant", NULL); return; }
+    if (!sg_id_valid(id) && !sg_whole_id_valid(id)) { admin_err("share.badGrant", NULL); return; }
     char path[96];
     sg_path(r->uid, path, sizeof path);
     sg_load(path, &st);

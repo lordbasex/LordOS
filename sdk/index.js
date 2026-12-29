@@ -119,7 +119,7 @@ export * as FS from './filesharemodel.js';
 export { remote, remoteViewers, sshLogin, remoteCidr, remoteMinutesLeft, remoteAccess, remoteVideo, remoteIceServer, remoteFingerprint } from './remote.js';
 export { inhibitShortcuts } from './kbinhibit.js';
 export { shortcutsWho } from './kbinhibitmodel.js';
-export { perms, permsRev, requestPermission, markDeviceUse, useIndicators, PermissionPrompt, registerPrivacySection, privacySections, PERMISSIONS, onPermissionRevoked, micStart, micStop, micLevel, shortcutsWhoText } from './privacy.js';
+export { perms, permsRev, permWhole, requestPermission, markDeviceUse, useIndicators, PermissionPrompt, registerPrivacySection, privacySections, PERMISSIONS, onPermissionRevoked, micStart, micStop, micLevel, shortcutsWhoText } from './privacy.js';
 // the capture indicator by the clock (screen, camera, microphone): themes draw it as <PrivacyIndicators />
 export { PrivacyIndicators, CaptureGlyph, useCaptureRows, setBarInView, useBarInView, useCapturePanelOpen } from './capturestatus.jsx';
 export { useEdgeReveal, holdBars, useBarHold, useBarsHeld } from './barreveal.js';   // a bar or Dock that hides and comes back at its edge

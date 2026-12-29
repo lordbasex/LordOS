@@ -8,6 +8,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
@@ -341,7 +343,74 @@ static void test_grants(void) {
     CHECK(!strcmp(sw_reason_name(999), "unknown"));
 }
 
+/* "the whole screen without asking" (docs/LINUX-APP-PERMISSIONS.md 3.3): whose, and what it is tied to */
+static void put(const char *dir, const char *name, const char *text) {
+    char p[300];
+    snprintf(p, sizeof p, "%s/%s", dir, name);
+    FILE *f = fopen(p, "we");
+    if (f) { fputs(text, f); fclose(f); }
+}
+static void test_whole(void) {
+    static const char *const ids[] = { "desktop:google-chrome", "flatpak:org.x.Y" }, *const no_ids[] = { "lpk:x", "desktop:", "flatpak:", "flatpak:.x", "desktop:a/b", "flatpak:a b", "desktop:a..b", "program:/x", "", NULL };
+    for (int i = 0; i < 2; i++) CHECK(sg_whole_id_valid(ids[i]));
+    for (int i = 0; no_ids[i]; i++) CHECK(!sg_whole_id_valid(no_ids[i]));
+    CHECK(!sg_whole_id_valid(NULL) && !sg_id_valid("flatpak:org.x.Y"));       /* not for the API's own two */
+    const char *d = ids[0], *f = ids[1];
+    CHECK(sg_whole_tie_valid(d, "deb:google-chrome-stable") && sg_whole_tie_valid(f, "flatpak:user/x86_64/stable@flathub") && sg_whole_tie_valid(f, "flatpak:system/aarch64/24.08@my-remote"));
+    static const char *const no_f[] = { "deb:x", "flatpak:other/x86_64/stable@flathub", "flatpak:user/x86_64/stable", "flatpak:user/x86_64/stable@", "flatpak:user//stable@flathub", "flatpak:user/x86_64/@flathub",
+        "flatpak:user/x86_64/a/b@flathub", "flatpak:user/x86_64/stable@flathub@x", "flatpak:user/x86_64/stable@fl/hub", "flatpak:user/../stable@flathub", "", NULL };
+    for (int i = 0; no_f[i]; i++) CHECK(!sg_whole_tie_valid(f, no_f[i]));
+    CHECK(!sg_whole_tie_valid(d, "deb:") && !sg_whole_tie_valid(d, "deb:a/b") && !sg_whole_tie_valid(d, "/usr/bin/x") && !sg_whole_tie_valid(d, "flatpak:user/x86_64/stable@flathub") && !sg_whole_tie_valid(d, NULL));
+    static SgStore s, r;
+    char t[2000];
+    s.n = 0;
+    CHECK(!sg_set(&s, d, "deb:c", SG_WHOLE, SG_ALLOW) && !sg_set(&s, f, "flatpak:user/x86_64/stable@flathub", SG_WHOLE, SG_ALLOW) && !sg_set(&s, d, "/usr/bin/c", SG_SCREEN, SG_ALLOW));
+    int n = sg_write(&s, t, sizeof t);
+    CHECK(n > 0 && !sg_parse(t, (size_t)n, &r) && r.n == 3 && sg_get(&r, d, "deb:c", SG_WHOLE) == SG_ALLOW && sg_get(&r, d, "deb:other", SG_WHOLE) == SG_ASK && sg_get(&r, f, "flatpak:user/x86_64/stable@mine", SG_WHOLE) == SG_ASK);
+    CHECK(sg_get(&r, d, "/usr/bin/c", SG_SCREEN) == SG_ALLOW);
+    sg_forget(&r, f);
+    CHECK(r.n == 2 && sg_get(&r, f, "flatpak:user/x86_64/stable@flathub", SG_WHOLE) == SG_ASK);
+    static const char *const bad[] = { "{\"id\":\"desktop:c\",\"exe\":\"\",\"perm\":\"screen-whole\",\"state\":\"allow\"}", "{\"id\":\"desktop:c\",\"exe\":\"deb:c\",\"perm\":\"screen-whole\",\"state\":\"deny\"}",
+        "{\"id\":\"lpk:c\",\"exe\":\"deb:c\",\"perm\":\"screen-whole\",\"state\":\"allow\"}", "{\"id\":\"flatpak:c\",\"exe\":\"\",\"perm\":\"screen-share\",\"state\":\"allow\"}", NULL };
+    for (int i = 0; bad[i]; i++) {
+        snprintf(t, sizeof t, "{\"v\":1,\"grants\":[%s]}", bad[i]);
+        CHECK(sg_parse(t, strlen(t), &r) && r.n == 0);
+    }
+    /* what brought an entry: one package's list, and a file nobody else writes */
+    char info[] = "/tmp/share-info-XXXXXX", apps[] = "/tmp/share-apps-XXXXXX", line[400], got[256], p[300];
+    CHECK(mkdtemp(info) && mkdtemp(apps));
+    put(apps, "c.desktop", "x");
+    put(apps, "none.desktop", "x");
+    snprintf(line, sizeof line, "/.\n%s/c.desktop\n/usr/bin/c\n", apps);
+    put(info, "chrome:amd64.list", line);
+    snprintf(line, sizeof line, "%s/c.desktop.old\n%s/c.desktopx\n", apps, apps);
+    put(info, "near.list", line);
+    snprintf(line, sizeof line, "%s/c.desktop\n", apps);
+    put(info, "notalist.md5sums", line);
+#define DEB(name) sg_deb_of(info, apps, getuid(), name, got, sizeof got)
+    snprintf(p, sizeof p, "%s/c.desktop", apps);
+    CHECK(!chmod(p, 0644) && !DEB("c") && !strcmp(got, "deb:chrome"));
+    CHECK(DEB("none") && DEB("gone") && DEB("../c") && sg_deb_of(info, apps, getuid() + 1, "c", got, sizeof got) && sg_deb_of("/nonexistent", apps, getuid(), "c", got, sizeof got) && sg_deb_of(info, apps, getuid(), "c", got, 5));
+    snprintf(p, sizeof p, "%s/c.desktop", apps);
+    CHECK(!chmod(p, 0664) && DEB("c") && !chmod(p, 0644) && !DEB("c"));
+    put(info, "other.list", line);
+    CHECK(DEB("c"));                                                    /* two say it is theirs */
+    snprintf(line, sizeof line, "%s/other.list", info);
+    CHECK(!unlink(line) && !DEB("c") && !symlink("/etc/passwd", line) && DEB("c") && !unlink(line));        /* a list that can't be read: nothing is said */
+    snprintf(line, sizeof line, "%s/l.desktop", apps);
+    CHECK(!symlink(p, line));
+    snprintf(t, sizeof t, "%s\n", line);
+    put(info, "links.list", t);
+    CHECK(DEB("l"));
+    unlink(line); unlink(p);
+    snprintf(p, sizeof p, "%s/none.desktop", apps); unlink(p); rmdir(apps);
+    static const char *const made[] = { "chrome:amd64.list", "near.list", "notalist.md5sums", "links.list" };
+    for (int i = 0; i < 4; i++) { snprintf(p, sizeof p, "%s/%s", info, made[i]); unlink(p); }
+    rmdir(info);
+}
+
 int main(void) {
+    test_whole();
     test_framing();
     test_messages();
     test_displays();

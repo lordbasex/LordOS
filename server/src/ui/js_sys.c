@@ -688,7 +688,7 @@ static JSValue f_admin_request(JSContext *c, JSValueConst this_val, int argc, JS
             return js_throw_code(c, no, NULL);
         }
     }
-    int id = a && arg && admin_known(a) && !admin_js_refused(a) ? admin_send(a, arg, len) : -1;
+    int id = a && arg && admin_known(a) && !admin_js_refused(a) && !admin_js_refused_arg(a, arg) ? admin_send(a, arg, len) : -1;
     if (a) JS_FreeCString(c, a);
     if (arg) JS_FreeCString(c, arg);
     return JS_NewInt32(c, id > 0 ? id : 0);

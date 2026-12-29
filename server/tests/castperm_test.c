@@ -4,6 +4,8 @@
 #include "../src/sec/launchid.h"
 #include "../src/sec/perms.h"
 #include "../src/pkg/status.h"
+#include "../src/admin.h"
+#include "../src/remote/sharegrant.h"
 
 #include <fcntl.h>
 #include <signal.h>
@@ -54,6 +56,31 @@ static void lists(int make) {
     if (!make) rmdir(DPKG_INFO);
 }
 
+/* root's side: its own file, and share-grant answered when the test says (the action's own checks: share_test.c) */
+static SgStore root;
+static int sent, answered, refuse, whole_told = -1, no_admin;
+static char req[8][400];
+int __wrap_sg_load(const char *path, SgStore *s);
+int __wrap_sg_load(const char *path, SgStore *s) { (void)path; *s = root; return 0; }
+int admin_send(const char *action, const char *arg, size_t len) {
+    if (no_admin || strcmp(action, "share-grant") || len >= sizeof req[0]) return -1;
+    snprintf(req[++sent % 8], sizeof req[0], "%.*s", (int)len, arg);
+    return sent;
+}
+static void told(const char *who, int ok) { (void)who; whole_told = ok; }
+static void answer(void) {
+    while (answered < sent) {
+        char id[128] = "", perm[16] = "", st[8] = "", tie[256] = "";
+        int k = sscanf(req[++answered % 8], "%127s %15s %7s %255s", id, perm, st, tie), on = !strcmp(st, "allow");
+        CHECK(k == (on && !strncmp(id, "flatpak:", 8) ? 4 : 3) && !strcmp(perm, "screen-whole"));
+        if (on && k == 3) snprintf(tie, sizeof tie, "%s", !strcmp(id, "desktop:tail") ? "deb:tails" : "deb:chrome-pkg");
+        if (!refuse) sg_set(&root, id, tie, SG_WHOLE, on ? SG_ALLOW : SG_ASK);
+        CHECK(castperm_admin_reply(answered, "LOG") == 1 && castperm_admin_reply(answered, refuse ? "ERR" : "OK") == 1 && castperm_admin_reply(answered, "OK") == 0);
+    }
+}
+static int whole_set(const char *who, int on) { int r = castperm_whole_set(who, on); answer(); return r; }
+static int set(const char *who, int state) { int r = castperm_set(who, state); answer(); return r; }
+
 static int run(const char *prog, const char *a, const char *b) {
     int pid = fork();
     if (pid == 0) { execl(prog, prog, a, b, (char *)NULL); _exit(127); }
@@ -69,14 +96,45 @@ static int lists_come(void) {               /* 0 while the thread reads: asked a
 static int denied(const char *who, int sure, int pid) { return castperm_denied(who, sure, pid, out, sizeof out); }
 
 int main(int argc, char **argv) {
-    if (argc == 3) { perm_init(argv[2]); ref = "user/x86_64/stable@flathub"; return !castperm_whole("flatpak:org.x.Y"); }
+    if (argc == 3) {                        /* permisos.json as somebody else could write it */
+        char f[300], b[2000] = "";
+        snprintf(f, sizeof f, "%s/.config/lordos/permisos.json", argv[2]);
+        FILE *o = fopen(f, "re");
+        size_t n = o ? fread(b, 1, sizeof b - 1, o) : 0;
+        if (o) fclose(o);
+        char *at = strstr(b, "\"screen\": {");
+        o = fopen(f, "we");
+        if (!n || !at || !o) return 2;
+        fprintf(o, "%.*s\"screen-whole\": { \"state\": \"allow\", \"when\": 1, \"of\": \"deb:chrome-pkg\" },\n%s", (int)(at - b), b, at);
+        fclose(o);
+        perm_init(argv[2]);
+        if (castperm_get("desktop:chrome") != CASTPERM_ALLOW || castperm_whole("desktop:chrome") || perm_get("desktop:chrome", PERM_SCREEN_WHOLE) == PERM_ALLOW) return 3;
+        perm_set("lordos.x", PERM_CAMERA, PERM_ALLOW);          /* the next thing saved: it is gone */
+        o = fopen(f, "re");
+        n = o ? fread(b, 1, sizeof b - 1, o) : 0;
+        b[n] = 0;
+        return !n || strstr(b, "screen-whole") ? 4 : 0;
+    }
     char home[] = "/tmp/castperm-XXXXXX", p[256];
     if (!mkdtemp(home)) return 1;
     snprintf(p, sizeof p, "%s/.config", home); mkdir(p, 0700);
     snprintf(p, sizeof p, "%s/.config/lordos", home); mkdir(p, 0700);
     perm_init(home);
     lists(1);
-    CHECK(!launchid_own("chrome", "/usr/bin/sleep") && lists_come() == 1);         /* nothing is read by asking */
+    CHECK(!launchid_own("chrome", "/usr/bin/sleep"));                               /* nothing is read by asking */
+    /* turned on when nobody has read the lists yet: it waits for them, and an answer meanwhile ends that */
+    castperm_on_whole(told);
+    CHECK(set("desktop:chrome", CASTPERM_ALLOW) == 0 && castperm_whole_set("desktop:chrome", 1) == 0 && !sent && !castperm_whole("desktop:chrome"));
+    CHECK(set("desktop:tail", CASTPERM_ALLOW) == 0 && castperm_whole_set("desktop:tail", 1) == 0 && castperm_whole_set("desktop:tail", 0) == 0 && !sent);
+    int looks = 0;
+    while (castperm_sweep() && ++looks < 2000) usleep(1000);
+    CHECK(looks < 2000 && sent == 1);
+    answer();
+    CHECK(whole_told == 1 && castperm_whole("desktop:chrome") && !castperm_whole("desktop:tail"));
+    CHECK(set("desktop:chrome", CASTPERM_ASK) == 0 && set("desktop:tail", CASTPERM_ASK) == 0 && root.n == 0);
+    whole_told = -1;
+    castperm_on_whole(NULL);
+    CHECK(lists_come() == 1);
 
     /* ---- the names a decision is kept under ---- */
     CHECK(castperm_name_ok("desktop:google-chrome") && castperm_name_ok("flatpak:org.mozilla.firefox"));
@@ -116,42 +174,65 @@ int main(int argc, char **argv) {
     CHECK(castperm_set("desktop:tail2", CASTPERM_ASK) == 0 && !castperm_any_no());
 
     /* ---- the whole screen without asking ---- */
-    CHECK(!castperm_whole("desktop:chrome") && castperm_whole_set("desktop:chrome", 1) == -1 && !castperm_whole("desktop:chrome"));    /* not without a yes */
-    CHECK(castperm_set("desktop:chrome", CASTPERM_ALLOW) == 0 && !castperm_whole("desktop:chrome"));            /* a yes isn't it */
-    CHECK(castperm_whole_set("desktop:chrome", 1) == 0 && castperm_whole("desktop:chrome") && !castperm_whole("desktop:chrome2") && !castperm_whole("") && !castperm_whole(NULL));
-    CHECK(castperm_set("desktop:chrome", CASTPERM_ALLOW) == 0 && !castperm_whole("desktop:chrome"));            /* any answer turns it off */
-    CHECK(castperm_whole_set("desktop:chrome", 1) == 0 && castperm_set("desktop:chrome", CASTPERM_DENY) == 0 && !castperm_whole("desktop:chrome"));
-    CHECK(castperm_set("desktop:chrome", CASTPERM_ALLOW) == 0 && !castperm_whole("desktop:chrome"));            /* and it doesn't come back with a yes */
-    CHECK(castperm_whole_set("desktop:chrome", 1) == 0 && castperm_whole_set("desktop:chrome", 0) == 0 && !castperm_whole("desktop:chrome") && castperm_get("desktop:chrome") == CASTPERM_ALLOW);
-    CHECK(castperm_whole_set("desktop:-odd", 1) == -1 && castperm_whole_set("program:/usr/bin/x", 1) == -1 && castperm_whole_set(NULL, 1) == -1);
+    CHECK(!castperm_whole("desktop:chrome") && whole_set("desktop:chrome", 1) == -1 && !castperm_whole("desktop:chrome"));    /* not without a yes */
+    CHECK(set("desktop:chrome", CASTPERM_ALLOW) == 0 && !castperm_whole("desktop:chrome"));            /* a yes isn't it */
+    CHECK(whole_set("desktop:chrome", 1) == 0 && castperm_whole("desktop:chrome") && !castperm_whole("desktop:chrome2") && !castperm_whole("") && !castperm_whole(NULL));
+    CHECK(set("desktop:chrome", CASTPERM_ALLOW) == 0 && !castperm_whole("desktop:chrome"));            /* any answer turns it off */
+    CHECK(whole_set("desktop:chrome", 1) == 0 && set("desktop:chrome", CASTPERM_DENY) == 0 && !castperm_whole("desktop:chrome"));
+    CHECK(set("desktop:chrome", CASTPERM_ALLOW) == 0 && !castperm_whole("desktop:chrome"));            /* and it doesn't come back with a yes */
+    CHECK(whole_set("desktop:chrome", 1) == 0 && whole_set("desktop:chrome", 0) == 0 && !castperm_whole("desktop:chrome") && castperm_get("desktop:chrome") == CASTPERM_ALLOW);
+    CHECK(whole_set("desktop:-odd", 1) == -1 && whole_set("program:/usr/bin/x", 1) == -1 && whole_set(NULL, 1) == -1);
     /* it is for what was installed then: another package's, another Flatpak ref or origin, or none doesn't have it */
-#define ALLOWED(who) (castperm_set(who, CASTPERM_ALLOW) == 0 && castperm_whole_set(who, 1) == 0 && castperm_whole(who))
-    CHECK(castperm_set("desktop:alone", CASTPERM_ALLOW) == 0 && castperm_whole_set("desktop:alone", 1) == -1 && !castperm_whole("desktop:alone") && castperm_set("desktop:alone", CASTPERM_ASK) == 0);    /* no package's */
-    CHECK(ALLOWED("desktop:chrome") && !strcmp(perm_of("desktop:chrome", PERM_SCREEN_WHOLE), "deb:chrome-pkg"));
+#define ALLOWED(who) (set(who, CASTPERM_ALLOW) == 0 && whole_set(who, 1) == 0 && castperm_whole(who))
+    CHECK(set("desktop:alone", CASTPERM_ALLOW) == 0 && whole_set("desktop:alone", 1) == -1 && !castperm_whole("desktop:alone") && set("desktop:alone", CASTPERM_ASK) == 0);    /* no package's */
+    CHECK(ALLOWED("desktop:chrome") && root.n == 1 && !strcmp(root.e[0].exe, "deb:chrome-pkg"));
     CHECK(castperm_sweep() == 0 && castperm_whole("desktop:chrome"));                                           /* still there: nothing changes */
     gone = "chrome";
-    CHECK(!castperm_whole("desktop:chrome") && castperm_sweep() == 0 && perm_get("desktop:chrome", PERM_SCREEN_WHOLE) == PERM_ALLOW);   /* nothing said that the programs changed: not looked at */
+    CHECK(!castperm_whole("desktop:chrome") && castperm_sweep() == 0 && castperm_whole_saved("desktop:chrome"));   /* nothing said that the programs changed: not looked at */
     changes++;
-    CHECK(castperm_sweep() == 0 && perm_get("desktop:chrome", PERM_SCREEN_WHOLE) == PERM_ASK && castperm_get("desktop:chrome") == CASTPERM_ALLOW);
+    CHECK(castperm_sweep() == 0 && !castperm_whole_saved("desktop:chrome") && (answer(), root.n == 0) && castperm_get("desktop:chrome") == CASTPERM_ALLOW);
     gone = "";
     CHECK(!castperm_whole("desktop:chrome"));                                                                   /* it is back: not this */
-    CHECK(perm_set_of("desktop:chrome", PERM_SCREEN_WHOLE, PERM_ALLOW, "deb:other-pkg") == 0 && !castperm_whole("desktop:chrome"));     /* another package brought that entry */
-    CHECK(perm_set("desktop:chrome", PERM_SCREEN_WHOLE, PERM_ALLOW) == 0 && !castperm_whole("desktop:chrome"));                        /* written with no package */
+    CHECK(sg_set(&root, "desktop:chrome", "deb:other-pkg", SG_WHOLE, SG_ALLOW) == 0 && !castperm_whole("desktop:chrome"));     /* another package brought that entry */
     changes++;
-    CHECK(castperm_sweep() == 0 && perm_get("desktop:chrome", PERM_SCREEN_WHOLE) == PERM_ASK);
-    CHECK(castperm_set("flatpak:org.x.Y", CASTPERM_ALLOW) == 0 && castperm_whole_set("flatpak:org.x.Y", 1) == -1);
+    CHECK(castperm_sweep() == 0 && !castperm_whole_saved("desktop:chrome") && (answer(), root.n == 0));
+    CHECK(set("flatpak:org.x.Y", CASTPERM_ALLOW) == 0 && whole_set("flatpak:org.x.Y", 1) == -1);
     ref = "user/x86_64/stable@flathub";
     CHECK(ALLOWED("flatpak:org.x.Y"));
-    int next = run("/proc/self/exe", "read", home), how = -1;                                                    /* the next session reads it from the file */
-    CHECK(waitpid(next, &how, 0) == next && WIFEXITED(how) && WEXITSTATUS(how) == 0);
     static const char *const other_ref[] = { "user/x86_64/stable@mine", "user/x86_64/beta@flathub", "system/x86_64/stable@flathub" };
     for (int i = 0; i < 3; i++) { ref = other_ref[i]; CHECK(!castperm_whole("flatpak:org.x.Y")); }
     changes++;
-    CHECK(castperm_sweep() == 0 && perm_get("flatpak:org.x.Y", PERM_SCREEN_WHOLE) == PERM_ASK);
+    CHECK(castperm_sweep() == 0 && !castperm_whole_saved("flatpak:org.x.Y") && (answer(), root.n == 0));
     ref = NULL;
-    CHECK(castperm_set("flatpak:org.x.Y", CASTPERM_ASK) == 0 && castperm_set("desktop:chrome", CASTPERM_ASK) == 0);
+    CHECK(set("flatpak:org.x.Y", CASTPERM_ASK) == 0 && set("desktop:chrome", CASTPERM_ASK) == 0);
+    CHECK(admin_js_refused_arg("share-grant", "desktop:x screen-whole allow") && !admin_js_refused_arg("share-grant", "desktop:x screen-share allow /usr/bin/x") && !admin_js_refused_arg("share-forget", "desktop:x"));     /* lord.admin.request: never this one */
     CHECK(!perm_declarable("screen-whole") && perm_from_name("screen-whole") == PERM_SCREEN_WHOLE);
 
+    /* root's file alone counts: what the person's own says is worth nothing, and isn't kept */
+    CHECK(set("desktop:chrome", CASTPERM_ALLOW) == 0 && perm_set("desktop:chrome", PERM_SCREEN_WHOLE, PERM_ALLOW) != 0 && !castperm_whole("desktop:chrome") && !castperm_whole_saved("desktop:chrome"));
+    int next = run("/proc/self/exe", "read", home), how = -1;                                                   /* another session, with it in the file */
+    CHECK(waitpid(next, &how, 0) == next && WIFEXITED(how) && WEXITSTATUS(how) == 0);
+    /* on only once root wrote it; off from the moment it is said, and it stays so if root can't write it */
+    castperm_on_whole(told);
+    CHECK(castperm_whole_set("desktop:chrome", 1) == 0 && !castperm_whole("desktop:chrome") && whole_told == -1);
+    answer();
+    CHECK(castperm_whole("desktop:chrome") && whole_told == 1);
+    CHECK(castperm_whole_set("desktop:chrome", 0) == 0 && !castperm_whole("desktop:chrome") && root.n == 1);
+    CHECK(castperm_whole_set("desktop:chrome", 1) == 0 && castperm_whole_set("desktop:chrome", 0) == 0);        /* the last one counts */
+    answer();
+    CHECK(!castperm_whole("desktop:chrome") && root.n == 0);
+    CHECK(castperm_whole_set("desktop:chrome", 0) == 0 && castperm_whole_set("desktop:chrome", 1) == 0 && !castperm_whole("desktop:chrome"));
+    answer();
+    CHECK(castperm_whole("desktop:chrome"));
+    refuse = 1;
+    CHECK(whole_set("desktop:chrome", 0) == 0 && whole_told == 0 && root.n == 1 && !castperm_whole("desktop:chrome") && !castperm_whole_saved("desktop:chrome"));
+    refuse = 0;
+    CHECK(whole_set("desktop:chrome", 1) == 0 && castperm_whole("desktop:chrome"));
+    no_admin = 1;                                                                                               /* no helper of root's: off all the same */
+    CHECK(castperm_whole_set("desktop:chrome", 0) == -1 && !castperm_whole("desktop:chrome") && castperm_whole_set("desktop:chrome", 1) == -1);
+    no_admin = 0;
+    CHECK(set("desktop:chrome", CASTPERM_DENY) == 0 && root.n == 0 && castperm_admin_reply(0, "OK") == 0 && castperm_admin_reply(999, "OK") == 0);
+    CHECK(set("desktop:chrome", CASTPERM_ASK) == 0);
     /* ---- the app's own package, for a start script that became a program (launchid.c asks) ---- */
     CHECK(launchid_own("chrome", "/usr/bin/sleep") && launchid_own("chrome2", "/usr/bin/sleep") && !launchid_own("chrome", "/usr/bin/tail") && !launchid_own("tail", "/usr/bin/sleep"));
     CHECK(!launchid_own("alone", "/usr/bin/yes") && !launchid_own("home", "/usr/bin/sleep") && !launchid_own("", "/usr/bin/sleep"));   /* no package's, no system entry */
@@ -163,9 +244,9 @@ int main(int argc, char **argv) {
         CHECK(castperm_set("desktop:chrome", CASTPERM_DENY) == -1 && castperm_get("desktop:chrome") == CASTPERM_DENY && castperm_any_no());
         CHECK(denied("desktop:chrome", 1, sl) && denied("", 0, other) && !strcmp(out, "desktop:chrome") && denied("desktop:chrome2", 1, sl));
         CHECK(castperm_set("desktop:chrome", CASTPERM_ALLOW) == -1 && castperm_get("desktop:chrome") == CASTPERM_ALLOW && !denied("", 0, other));
-        CHECK(castperm_whole_set("desktop:chrome", 1) == -1 && !castperm_whole("desktop:chrome"));      /* never one that isn't kept */
-        CHECK(chmod(p, 0700) == 0 && castperm_set("desktop:chrome", CASTPERM_ALLOW) == 0 && castperm_whole_set("desktop:chrome", 1) == 0 && chmod(p, 0500) == 0);
-        CHECK(castperm_whole_set("desktop:chrome", 0) == -1 && !castperm_whole("desktop:chrome"));      /* off at once, written down or not */
+        CHECK(whole_set("desktop:chrome", 1) == -1 && !castperm_whole("desktop:chrome"));      /* never one whose yes isn't kept */
+        CHECK(chmod(p, 0700) == 0 && castperm_set("desktop:chrome", CASTPERM_ALLOW) == 0 && whole_set("desktop:chrome", 1) == 0 && chmod(p, 0500) == 0);
+        CHECK(whole_set("desktop:chrome", 0) == 0 && !castperm_whole("desktop:chrome"));
     }
     CHECK(chmod(p, 0700) == 0);
     CHECK(castperm_set("desktop:chrome", CASTPERM_ASK) == 0 && castperm_get("desktop:chrome") == CASTPERM_ASK && !castperm_any_no());      /* written now: nothing is held */
@@ -191,7 +272,7 @@ int main(int argc, char **argv) {
     CHECK(denied("desktop:chrome", 1, sl) == 1 && denied("desktop:chrome", 0, other) == 1);        /* its own name needs none */
     CHECK(denied("", 0, 0) == 0 && denied("flatpak:org.x.Y", 1, other) == 0);        /* and nor does who isn't looked at by its file */
     changes++;
-    CHECK(!castperm_whole("desktop:tail") && castperm_whole_set("desktop:tail", 1) == -1);      /* nor is it known to be the same one */
+    CHECK(!castperm_whole("desktop:tail") && castperm_whole_set("desktop:tail", 1) == 0 && castperm_whole_set("desktop:tail", 0) == 0);      /* nor is it known to be the same one */
     CHECK(!launchid_own("chrome", "/usr/bin/sleep"));
     CHECK(denied("", 0, other) == -1);                                              /* asking read nothing */
     CHECK(castperm_set("desktop:chrome", CASTPERM_ASK) == 0 && denied("", 0, other) == 0 && castperm_set("desktop:chrome", CASTPERM_DENY) == 0);

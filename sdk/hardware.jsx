@@ -63,7 +63,7 @@ import { globalShortcutsEvent } from './globalshortcuts.jsx';
 import { castEvent, castNames, castRuns, castStop, unknownAppName } from './screencast.jsx';
 import { castAskerName, castNoticeDue, shotFreeName, shotStamp } from './screencastmodel.js';
 import { mkdir as fsMkdir, stat as fsStat } from './fs.js';
-import { linuxCapture, studioUse, cameraUse } from './privacy.js';
+import { permWholeSaid, linuxCapture, studioUse, cameraUse } from './privacy.js';
 import { studioUseOf } from './studiomodel.js';
 import { cameraUseOf } from './capturemodel.js';
 import { androidCameraEvent, androidMicAgent } from './androidcam.js';
@@ -600,7 +600,7 @@ function castWhole(id, who) {
     notifyHistory.set((l) => l.filter((x) => x.id !== w.n));
   }
   const app = castAsker({ who }), title = t('shell.cast.wholeTitle', { app });
-  castWholes.set(id, { who, at: Date.now(), count, ended: false, n: notify({ label: app, icon: castIcon(who), title: count > 1 ? `${title} (${formatNumber(count)})` : title, body: t('shell.cast.wholeBody'), timeout: 10000, hold: true,
+  castWholes.set(id, { who, at: Date.now(), count, ended: false, n: notify({ label: app, icon: castIcon(who), title: count > 1 ? `${title} (${formatNumber(count)})` : title, body: t('shell.cast.wholeBody'), timeout: 10000, hold: who,
     actions: [{ id: 'stop', label: t('shell.capture.stopSharing'), run: () => castStop(id) }] }) });
 }
 castRuns.subscribe(() => {
@@ -1017,6 +1017,7 @@ globalThis.__lordHw = (kind, data) => {
     case 'portal-open': portalOpen(data); break;
     case 'portal-open-gone': portalOpens.set(portalOpens.get().filter((x) => x.id !== data?.id)); break;
     case 'portal-shortcuts': case 'portal-shortcuts-gone': case 'portal-shortcuts-changed': globalShortcutsEvent(kind, data); break;
+    case 'perm-whole': permWholeSaid(data); break;
     case 'portal-cast': case 'portal-cast-gone': case 'portal-casts': case 'portal-cast-refused': case 'portal-cast-whole': castEvent(kind, data); break;   // ScreenCast (screencast.jsx)
     case 'portal-shot': case 'portal-shot-gone': case 'portal-shot-taken': castEvent(kind, data); break;   // Screenshot (screencast.jsx)
     // what Linux apps capture through PipeWire (server/src/sec/pwguard.c): the capture indicator (capturestatus.jsx)

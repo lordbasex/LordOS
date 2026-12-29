@@ -24,6 +24,10 @@ const api = () => (typeof lord !== 'undefined' && lord.perms) || null;
 export const PERMISSIONS = (() => { try { return api() ? lord.perms.names() : []; } catch (e) { return []; } })();
 
 // ---- permission state ----
+// "The whole screen without asking" is kept by root: perms.set only asks for it, and this is how it went ({ id, ok }).
+export const permWhole = createStore(null);
+export function permWholeSaid(d) { if (d && typeof d.id === 'string') { permWhole.set({ id: d.id, ok: !!d.ok }); permsRev.set((v) => v + 1); } }
+
 export const perms = {
   names: () => PERMISSIONS,
   get: (app, perm) => { try { return api() ? lord.perms.get(app, perm) : 'ask'; } catch (e) { return 'ask'; } },

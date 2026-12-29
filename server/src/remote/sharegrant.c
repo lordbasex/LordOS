@@ -2,6 +2,7 @@
 #include "sharegrant.h"
 #include "../sec/json.h"
 
+#include <dirent.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +26,32 @@ int sg_id_valid(const char *id) {
     return 1;
 }
 
+int sg_whole_id_valid(const char *id) {
+    char as[SG_ID_MAX];
+    if (!id || strlen(id) >= SG_ID_MAX || strstr(id, "..")) return 0;
+    if (!strncmp(id, "flatpak:", 8)) snprintf(as, sizeof as, "desktop:%s", id + 8);     /* the same characters */
+    else if (!strncmp(id, "desktop:", 8)) snprintf(as, sizeof as, "%s", id);
+    else return 0;
+    return sg_id_valid(as);
+}
+/* one part of a tie, up to end (0: the text's): how long it is, 0 no good */
+static size_t part(const char *p, char end) {
+    size_t l = 0;
+    if (*p == '.' || *p == '-') return 0;
+    while (id_char((unsigned char)p[l]) && p[l] != '@' && p[l] != '~') l++;
+    return p[l] == end ? l : 0;
+}
+int sg_whole_tie_valid(const char *id, const char *tie) {
+    size_t l;
+    if (!sg_whole_id_valid(id) || !tie || strlen(tie) >= SG_EXE_MAX || strstr(tie, "..")) return 0;
+    if (id[0] == 'd') return !strncmp(tie, "deb:", 4) && part(tie + 4, 0);
+    const char *p = !strncmp(tie, "flatpak:user/", 13) ? tie + 13 : !strncmp(tie, "flatpak:system/", 15) ? tie + 15 : NULL;
+    if (!p || !(l = part(p, '/'))) return 0;
+    p += l + 1;
+    if (!(l = part(p, '@'))) return 0;
+    return part(p + l + 1, 0) > 0;
+}
+
 /* Only what a path needs: the action's argument is split on spaces, and this text goes into JSON and in front
  * of the person in a prompt. A program elsewhere has no valid path, so it gets no stored grant. */
 int sg_exe_valid(const char *e) {
@@ -34,7 +61,7 @@ int sg_exe_valid(const char *e) {
     return 1;
 }
 
-static const char *const perm_names[SG_PERMS] = { "screen-share", "remote-input" };
+static const char *const perm_names[SG_PERMS] = { "screen-share", "remote-input", "screen-whole" };
 static const char *const state_names[] = { "ask", "allow", "deny" };
 int sg_perm_of(const char *s) { for (int i = 0; s && i < SG_PERMS; i++) if (!strcmp(s, perm_names[i])) return i; return -1; }
 int sg_state_of(const char *s) { for (int i = 0; s && i < 3; i++) if (!strcmp(s, state_names[i])) return i; return -1; }
@@ -52,7 +79,8 @@ int sg_parse(const char *text, size_t len, SgStore *s) {
         for (const JVal *k = g->kid; k; k = k->next) {
             const char *id = json_str(k, "id"), *exe = json_str(k, "exe");
             int perm = sg_perm_of(json_str(k, "perm")), st = sg_state_of(json_str(k, "state"));
-            if (!sg_id_valid(id) || perm < 0 || (st != SG_ALLOW && st != SG_DENY) || (exe && exe[0] && !sg_exe_valid(exe))) { r = -1; break; }
+            if (perm < 0 || (st != SG_ALLOW && st != SG_DENY) ||
+                (perm == SG_WHOLE ? st != SG_ALLOW || !sg_whole_tie_valid(id, exe) : !sg_id_valid(id) || (exe && exe[0] && !sg_exe_valid(exe)))) { r = -1; break; }
             SgEntry *e = &s->e[s->n++];
             snprintf(e->id, sizeof e->id, "%s", id);
             snprintf(e->exe, sizeof e->exe, "%s", exe ? exe : "");
@@ -88,7 +116,7 @@ SgState sg_get(const SgStore *s, const char *id, const char *exe, int perm) {
     const SgEntry *e = find(s, id, perm);
     if (!e) return SG_ASK;
     if (e->state == SG_DENY) return SG_DENY;           /* a denial doesn't depend on the path */
-    if (!strncmp(id, "desktop:", 8) && (!e->exe[0] || !exe || strcmp(e->exe, exe))) return SG_ASK;
+    if ((perm == SG_WHOLE || !strncmp(id, "desktop:", 8)) && (!e->exe[0] || !exe || strcmp(e->exe, exe))) return SG_ASK;
     return (SgState)e->state;
 }
 
@@ -130,4 +158,50 @@ int sg_load(const char *path, SgStore *s) {
     free(b);
     close(fd);
     return r;
+}
+
+/* 1 that list has the line, 0 not, -1 it can't be read (then nothing is said of who else has it) */
+static int list_has(int dir, const char *list, const char *line) {
+    int fd = openat(dir, list, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+    if (fd < 0) return -1;
+    struct stat st;
+    FILE *f = !fstat(fd, &st) && S_ISREG(st.st_mode) ? fdopen(fd, "re") : NULL;
+    if (!f) { close(fd); return -1; }
+    char *b = NULL;
+    size_t cap = 0;
+    ssize_t l;
+    int has = 0;
+    while (!has && (l = getline(&b, &cap, f)) > 0) {
+        if (b[l - 1] == '\n') b[l - 1] = 0;
+        has = !strcmp(b, line);
+    }
+    if (ferror(f)) has = -1;
+    free(b);
+    fclose(f);
+    return has;
+}
+
+int sg_deb_of(const char *info, const char *apps, uid_t owner, const char *name, char *out, size_t n) {
+    char file[512], got[SG_EXE_MAX] = "";
+    struct stat st;
+    if (snprintf(file, sizeof file, "%s/%s.desktop", apps, name) >= (int)sizeof file || strchr(name, '/') ||
+        lstat(file, &st) || !S_ISREG(st.st_mode) || st.st_uid != owner || (st.st_mode & 022)) return -1;
+    DIR *d = opendir(info);
+    if (!d) return -1;
+    struct dirent *e;
+    int found = 0, bad = 0;
+    while (!bad && (e = readdir(d))) {
+        size_t l = strlen(e->d_name);
+        if (l <= 5 || strcmp(e->d_name + l - 5, ".list")) continue;
+        int has = list_has(dirfd(d), e->d_name, file);
+        if (has < 0) bad = 1;
+        if (has <= 0) continue;
+        size_t k = strcspn(e->d_name, ":");
+        if (k > l - 5) k = l - 5;
+        if (++found > 1 || snprintf(got, sizeof got, "deb:%.*s", (int)k, e->d_name) >= (int)sizeof got) bad = 1;
+    }
+    closedir(d);
+    if (bad || found != 1 || strlen(got) >= n) return -1;
+    snprintf(out, n, "%s", got);
+    return 0;
 }

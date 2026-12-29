@@ -1,7 +1,9 @@
-/* adminjs.h — the admin actions lord.admin.request (ui/js_sys.c) never sends for JavaScript (no other dependency, for the
+/* adminjs.h — the admin actions lord.admin.request (ui/js_sys.c) never sends for JavaScript (nothing of ours, for the
  * tests). */
 #ifndef LORD_ADMINJS_H
 #define LORD_ADMINJS_H
+
+#include <string.h>
 
 /* The actions lord.admin.request never sends for JavaScript (1 = refused): user-verify (only lord.hands.confirmPassword,
  * js_hands.c) and the Store's android-app-install / android-app-remove (only the Store's own jobs, droidstore/asjobs.c
@@ -19,5 +21,9 @@ static inline int admin_js_refused(const char *action) {
     }
     return 0;
 }
+
+/* The same by what it is asked for: "the whole screen without asking" of share-grant is lord.perms.set's alone (js_sec.c),
+ * which knows whose click it is. */
+static inline int admin_js_refused_arg(const char *action, const char *arg) { return !strcmp(action, "share-grant") && strstr(arg, "screen-whole") != NULL; }
 
 #endif

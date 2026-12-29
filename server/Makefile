@@ -630,9 +630,9 @@ build/busywatch-test: tests/busywatch_test.c src/busywatch.h
 # a Linux program's permission to share the screen, and how far a no goes (sec/castperm.h)
 test: build/castperm-test
 CASTPERM_PKG := src/pkg/status.c src/pkg/deb.c src/pkg/idx.c src/pkg/pin.c src/pkg/crypto.c src/pkg/xz.c build/obj/ui/stb.o
-build/castperm-test: tests/castperm_test.c src/sec/castperm.c src/sec/castperm.h src/sec/launchid.c src/sec/launchid.h src/sec/perms.c src/sec/json.c $(CASTPERM_PKG) src/pkg/status.h
+build/castperm-test: tests/castperm_test.c src/sec/castperm.c src/remote/sharegrant.c src/sec/castperm.h src/sec/launchid.c src/sec/launchid.h src/sec/perms.c src/sec/json.c $(CASTPERM_PKG) src/pkg/status.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) -DDPKG_INFO='"build/castperm-info"' $(CFLAGS) $(WARN) -std=c11 -o $@ tests/castperm_test.c src/sec/castperm.c src/sec/launchid.c src/sec/perms.c src/sec/json.c $(CASTPERM_PKG) -lm
+	$(CC) $(CPPFLAGS) -DDPKG_INFO='"build/castperm-info"' $(CFLAGS) $(WARN) -std=c11 -Wl,--wrap=sg_load -o $@ tests/castperm_test.c src/sec/castperm.c src/remote/sharegrant.c src/sec/launchid.c src/sec/perms.c src/sec/json.c $(CASTPERM_PKG) -lm
 	./$@ < /dev/zero || { rm -f $@; exit 1; }
 
 # the process lord-server started for an app, and what may be recorded (sec/launchid.h): real processes and files of root's
@@ -785,9 +785,9 @@ build/portal-cast-test: tests/portal_cast_test.c tests/privbus.h src/ui/portal.c
 
 # the same requests with the real identity and permission (sec/launchid.c, sec/castperm.c) and real processes that ask
 test: build/portal-id-test
-build/portal-id-test: tests/portal_id_test.c tests/portal_cast_test.c tests/privbus.h src/ui/portal.c src/ui/portal.h src/ui/gshort.c src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/cast/castsm.h src/bgsave.c src/sec/castperm.c src/sec/castperm.h src/sec/launchid.c src/sec/launchid.h src/sec/perms.c $(CASTPERM_PKG)
+build/portal-id-test: tests/portal_id_test.c tests/portal_cast_test.c tests/privbus.h src/ui/portal.c src/ui/portal.h src/ui/gshort.c src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/cast/castsm.h src/bgsave.c src/sec/castperm.c src/remote/sharegrant.c src/sec/castperm.h src/sec/launchid.c src/sec/launchid.h src/sec/perms.c $(CASTPERM_PKG)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) -DDPKG_INFO='"build/portal-id-info"' $(CFLAGS) $(WARN) -std=c11 -Wl,--wrap=csm_insist_closed -Wl,--wrap=csm_insist_wait -o $@ tests/portal_id_test.c src/ui/portal.c src/ui/gshort.c src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/bgsave.c src/sec/castperm.c src/sec/launchid.c src/sec/perms.c $(CASTPERM_PKG) -lm -lpthread
+	$(CC) $(CPPFLAGS) -DDPKG_INFO='"build/portal-id-info"' $(CFLAGS) $(WARN) -std=c11 -Wl,--wrap=csm_insist_closed -Wl,--wrap=csm_insist_wait -o $@ tests/portal_id_test.c src/ui/portal.c src/ui/gshort.c src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/bgsave.c src/sec/castperm.c src/remote/sharegrant.c src/sec/launchid.c src/sec/perms.c $(CASTPERM_PKG) -lm -lpthread
 
 # the same requests, and the sharing API's (remote/share.c), with the session's own lock, console and monitor code (remote/mirror.c)
 test: build/portal-away-test

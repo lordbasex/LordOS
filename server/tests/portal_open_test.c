@@ -11,6 +11,7 @@
 #include "../src/fsops.h"
 #include "../src/fplend.h"
 #include "../src/cast/castproto.h"
+#include <ftw.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <poll.h>
@@ -282,6 +283,7 @@ static int serve(int secs) {
     return 0;
 }
 
+static int gone(const char *p, const struct stat *st, int how, struct FTW *w) { (void)st; (void)how; (void)w; return remove(p); }
 int main(int argc, char **argv) {
     if (argc == 3 && !strcmp(argv[1], "--serve")) {
         privbus_only("portal-open-test --serve", 0);
@@ -546,6 +548,7 @@ int main(int argc, char **argv) {
     if (me >= 0) close(me);
     fake_app = "linux:org.gnome.Epiphany";
 
+    if (!strncmp(home, "/tmp/portal-open-", 17)) nftw(home, gone, 16, FTW_DEPTH | FTW_PHYS);
     printf("portal-open-test: %d passed, %d failed\n", passes, fails);
     return fails ? 1 : 0;
 }

@@ -29,6 +29,7 @@
 #include "js_brokersafe.h"
 #include "js_safe.h"
 #include "../safe/safe.h"
+#include "../sec/castperm.h"
 #include "../secret/secfield.h"
 #include "../secret/seckeep.h"
 #include "../droid/droidagent.h"
@@ -2057,6 +2058,7 @@ void js_hw_event(const char *kind, const char *json) {
 void js_admin_event(int id, const char *kind, const char *text) {
     if (js_vm_admin_reply(id, kind, text)) return;
     if (js_hands_admin_reply(id, kind, text)) return;   /* user-verify's answer: Hands' grant (js_hands.c), never JS's */      /* Machines' vm-usb-allow: its descriptor is lord-vm's, not JS's */
+    if (castperm_admin_reply(id, kind)) return;         /* share-grant screen-whole, asked by lord.perms.set */
     if (safe_admin_reply(id, kind, text)) return;       /* safe-open and safe-close: the safe's own request (safe/safe.c) */
     if (js_androidstore_admin_reply(id, kind, text)) return;   /* android-app-install/-remove: the Store's job finishes in C */
     if (!ctx) return;

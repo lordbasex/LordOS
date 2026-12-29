@@ -258,7 +258,7 @@ Its limits, as built (`csm_whole`, `castperm_whole`, `portal_cast_alone`):
 
 - only with the session unlocked and in front, and never while an AI agent (Hands) is connected, whoever pressed last, or with a remote viewer connected or an app sharing the session through the API: the chooser then;
 - it is for what was installed when the person turned it on, not for a name: the Debian package that brought the program's entry, or the Flatpak app's ref, its origin and which installation
-  it is in, are written with it (`of`). When the program is uninstalled it ends (`castperm_sweep`), and another package's program, or a Flatpak from another origin, under the same id doesn't have it. An entry no
+  it is in, are written with it. When the program is uninstalled it ends (`castperm_sweep`), and another package's program, or a Flatpak from another origin, under the same id doesn't have it. An entry no
   package brought can't have it. What says it for a Flatpak app in the person's own installation is in files of the home folder;
 - the displays are counted at every request: exactly one, and a request for the whole screen. More displays (mirrored ones too), a window or
   remote control still show the chooser;
@@ -269,7 +269,7 @@ Its limits, as built (`csm_whole`, `castperm_whole`, `portal_cast_alone`):
 - proposed, not in the approved text: only within 5 s of a real click or key of the person in that program's own window (lord-server knows it from the hardware, and
   injected input doesn't count);
 - the green indicator, plus a notice each time it is used, "Google Chrome sees your whole screen", with *Stop sharing*. It stays 10 seconds, or until the share ends but 5 at least, and then in the notification
-  centre, without the button once the share is over. Other programs' notifications never take its place, on screen or there. The centre has one entry for each share going on, and one for a program's shares that are over, with how many. With Do Not Disturb it goes straight to the centre, and the indicator is what is left on screen; protected windows (Passwords, prompts) stay covered, as today;
+  centre, without the button once the share is over. Other programs' notifications never take its place, on screen or there; on screen there is one for each program, and always a place for the others'. The centre has one entry for each share going on, and one for a program's shares that are over, with how many. With Do Not Disturb it goes straight to the centre, and the indicator is what is left on screen; protected windows (Passwords, prompts) stay covered, as today;
 - proposed, not in the approved text: a reminder every 30 days, "Google Chrome can see your screen without asking. Keep it?"; no answer returns it to asking;
 - only for a program recognised as in 2.3. Never one that can't be told apart, nor a web app;
 - choosing it in Privacy opens what it means under the row, and only *Allow* there turns it on. Changing the row to anything else turns it off: the next share shows the chooser, and one already running goes on (*Don't allow* ends it).
@@ -285,7 +285,7 @@ They stop a program acting alone in the background. They don't stop one that wai
 | Don't allow | refused, with the note |
 
 **The first is the default.** It costs one click per call and keeps the protection that works against a program that lies. The maintainer
-chose, with the picture, that the second exists too: off, turned on only by the person in Privacy, with a notice at every use. In `permisos.json` it is a permission of its own, `screen-whole`, that
+chose, with the picture, that the second exists too: off, turned on only by the person in Privacy, with a notice at every use. It is a permission of its own, `screen-whole`, kept by root (section 4), that
 means nothing without the *allow* of `screen`; an isolated app can't ask for it or declare it.
 
 ### 3.4 The microphone
@@ -330,8 +330,9 @@ work with its own review.
 
 - **What is stored:** the same file, `permisos.json`, under the app id the restrictions already use. No list of windows, titles or pictures. The
   file is already in `fsops_protected` and hidden from Flatpak and restricted programs. A Linux program without restrictions **can**
-  write it, today as well as after this (section 5, Full Disk Access). **So a program of the person's own that isn't restricted could turn "without asking" on by writing that file**, for itself or for another. A program
-  that already reads the whole home folder has no need of it to read files, but this gives it the screen. The next step is to keep this one permission in a file only root writes, given and taken back only by the person in Privacy.
+  write it, today as well as after this (section 5, Full Disk Access). It could then write the *allow* of the screen, and all
+  that gives is the chooser. "Without asking" isn't there: root keeps it in `/var/lib/lordos/share/<uid>.json`, with what it is tied to, and what `permisos.json` says of it is ignored and dropped. Only `lord.perms.set`
+  asks root for it (`share-grant <id> screen-whole allow|ask`), after refusing an agent and a remote viewer; root finds the Debian package by itself. Turned off, it is off from that moment, even if root couldn't write it; the row says so then.
 - **Precedence:** a restriction always wins over an *allow*. *Don't allow* is checked before anything is drawn.
 - **Agents:** the first question, the chooser and Privacy's values are the person's only (`handsFinal`, and the shell's dialogs already
   refuse injected input). An agent's click never counts as the recent click of 3.3.

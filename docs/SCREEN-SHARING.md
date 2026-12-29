@@ -52,6 +52,9 @@ actions `share-grant <id> <perm> allow|deny|ask [exe]` and `share-forget <id>` w
 from `lord-server`, and `lord.admin` exists only in the shell's context. `lord-server` reads the file and accepts it only if root owns it and
 neither group nor others can write it. A damaged file grants nothing.
 
+The same file keeps a third one, `screen-whole`, that isn't this API's: a Linux program or a Flatpak app that may see the whole screen without
+the chooser (docs/LINUX-APP-PERMISSIONS.md 3.3). `lord.admin.request` refuses it; only `lord.perms.set` asks root for it.
+
 A Linux app's grant is tied to its program: another path asks again. A path may hold letters, digits and `/._-+@~`, with no `..`; a program
 elsewhere can't hold a grant. Every string in the file and in the events to the shell goes through `json_quote`.
 
