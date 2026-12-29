@@ -323,9 +323,9 @@ static void give_done(Move *x) {
 /* ---- what arrives ---- */
 
 /* the id it gets here: the same one each time the same thing is moved here, so that a move that was cut and is asked for again finds
- * it. A copy, a new one for each press, and the same one if that press is tried again */
-static void new_id(const char *into, const Id from, const uint8_t what[16], int copy, const char *again, Id out) {
-    if (copy && !again[0]) { vc_random(out, 16); return; }
+ * it. A copy, a new one for each press, and the same one if that press is tried again. -1: no random bytes for it */
+static int new_id(const char *into, const Id from, const uint8_t what[16], int copy, const char *again, Id out) {
+    if (copy && !again[0]) return vc_random(out, 16);
     const char *of = copy ? "LordOS: an item that was copied" : "LordOS: an item that was moved";
     crypto_blake2b_ctx h;
     crypto_blake2b_keyed_init(&h, 16, (const uint8_t *)of, strlen(of));
@@ -334,6 +334,7 @@ static void new_id(const char *into, const Id from, const uint8_t what[16], int 
     crypto_blake2b_update(&h, what, 16);
     if (copy) crypto_blake2b_update(&h, (const uint8_t *)again, strlen(again));
     crypto_blake2b_final(&h, out);
+    return 0;
 }
 
 /* the category an item of the parcel gets in an .lvault: kmap_bring's rule (kdbxmap.c cat_like) */
@@ -514,11 +515,12 @@ static void take_done(Move *x) {
         if (vault_hex(e->id, from[i], 16) || kmap_rest(&d, from[i], rest, &w)) { why = "corrupt"; break; }
         if (!v->k) { lost |= w; if (w && x->part) left = NULL; }        /* an .lvault has no place for that: nothing is saved, and it is said */
         if (kmap_sum(nokey, e, left, of_doc, &d, what) || kmap_sum(head, e, left, of_doc, &d, want[i])) { why = "corrupt"; break; }
-        new_id(into, from[i], what, copy, x->again, as[i]);
+        if (new_id(into, from[i], what, copy, x->again, as[i])) { why = "random"; break; }
         hexs(as[i], h);
         const VEntry *have = vm_find(&v->m, h);
         if (have && !have->trash && !(v->k ? sum_doc(nokey, kd_doc(v), have, here) : kmap_sum(nokey, have, NULL, of_vault, v, here)) && !memcmp(here, what, 16)) { cnt++; continue; }    /* it had arrived */
-        if (have || (v->k && kdbxw_find(kd_doc(v), "Entry", as[i]))) vc_random(as[i], 16);      /* it had, and was changed since: both */
+        /* it had, and was changed since: both. Never with the id of the one that is here: it would be brought over it */
+        if ((have || (v->k && kdbxw_find(kd_doc(v), "Entry", as[i]))) && vc_random(as[i], 16)) { why = "random"; break; }
         memcpy(nf[nn], from[i], 16);
         memcpy(na[nn++], as[i], 16);
         cnt++;
