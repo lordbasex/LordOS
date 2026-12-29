@@ -500,8 +500,8 @@ static void seventh(const char *T, const char *disk) {
             int both = k & 1, known = k / 2;                   /* known.json: whole, cut short after `had`, and cut before it */
             static const char *const damage[] = { "true", "sed -i 's/\"of\":\"../\"of\":\"zz/' \"$D/known.json\"", "truncate -s 30 \"$D/known.json\"" };
             setenv("D", dir, 1); setenv("K", T, 1); setenv("O", own, 1);
-            snprintf(c, sizeof c, "rm -f \"$D\"/* \"$O\"/*; cp -a \"$K\"/good/. \"$D\"/ && truncate -s 60 \"$D\"/keys-2.json && %s && cp \"$K\"/old \"$O\"/keys-%d.json && %s",
-                     damage[known], both ? 7 : 1, both ? "cp \"$K\"/new \"$O\"/keys-2.json" : "true");
+            snprintf(c, sizeof c, "rm -f \"$D\"/* \"$O\"/*; cp -a \"$K\"/good/. \"$D\"/ && truncate -s 60 \"$D\"/keys-2.json && %s && cp \"$K\"/old \"$O\"/keys-1.json && %s",
+                     damage[known], both ? "cp \"$K\"/new \"$O\"/keys-2.json" : "true");
             CHECK(!system(c), "as it would be");
             snprintf(h, sizeof h, "%s/seven", T);
             execl("/proc/self/exe", "bkopen-test", both ? "9" : "8", T, own, known == 2 ? "blind" : "", (char *)NULL);
@@ -533,24 +533,26 @@ static void only_old(const char *T, const char *own) {
     for (int i = 0; i < n; i++) bkf_free(&v[i]);
     close(d);
 }
-/* the replaced one has the higher number: the one to go on with is under it */
+/* the one that it had last is there too: that is the one to go on with, whatever number the replaced one has */
 static void old_and_new(const char *T, const char *own) {
     char h[200], hex[33];
-    BkfSet v[BKF_FILES];
+    BkfSet v[BKF_FILES], w[2];
     int old = -1, d = open(own, O_RDONLY | O_DIRECTORY), n = bkf_list(d, v, BKF_FILES);
     home(h, sizeof h, T, "seven");
     bko_start(h, "pc-siete", news);
     CHECK(n == 2, "two on the disk: %d", n);
+    if (n != 2) return;
     bkf_hex(v[0].set, hex);
-    int at = bko_pick(hex, v, n, &old), good = !strcmp(v[0].name, "keys-2.json") ? 0 : 1;
-    if (!blind) {
-        CHECK(at == good && !old, "the one that wasn't replaced: %d (%s)", at, v[at < 0 ? 0 : at].name);
-        ASK("wrong", .what = BKO_JOIN, .folder = own, .proof = "password", .proof_password = PW);
-        CHECK(!bko_is(hex), "the password that was changed opens nothing");
-    } else CHECK(at == 0 && !old, "nothing says which one: the highest");
-    ASK("done", .what = BKO_JOIN, .folder = own, .proof = "password", .proof_password = v[at < 0 ? 0 : at].n == v[good].n && at == good ? PW2 : PW);
-    CHECK(bko_is(hex), "and it goes on");
+    CHECK(!strcmp(v[0].name, "keys-2.json") && !bko_pick(hex, v, n, &old) && !old, "the one that wasn't replaced");
+    w[0] = v[1]; w[1] = v[0];
+    CHECK(bko_pick(hex, w, n, &old) == !blind && !old, "also when the replaced one goes before");
+    ASK("wrong", .what = BKO_JOIN, .folder = own, .proof = "password", .proof_password = PW);
+    CHECK(!bko_is(hex), "the password that was changed opens nothing");
+    ASK("done", .what = BKO_JOIN, .folder = own, .proof = "password", .proof_password = PW2);
+    CHECK(bko_is(hex) && strstr(sets_(), "\"n\":3,"), "and it goes on: %s", sets_());
+    /* (what is known of before goes from the disk; with no record, the earlier one may be another computer's) */
     to_disk(own, 0, blind);
+    CHECK(count("ls '%s'", own) == 1 + blind, "on the disk");
     for (int i = 0; i < n; i++) bkf_free(&v[i]);
     close(d);
 }
