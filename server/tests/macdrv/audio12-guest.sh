@@ -36,7 +36,8 @@ card_on() { udevadm trigger -c add "$PCI"; udevadm settle; i=0; while [ ! -e /sy
 fake() { insmod /data/fakecs4208-$K.ko "$@"; }
 nosave() { echo 0 > /sys/module/snd_hda_intel/parameters/power_save; }	# the chip stays awake
 save() { echo 1 > /sys/module/snd_hda_intel/parameters/power_save; }
-jack() { amixer -c0 cget iface=CARD,name="Headphone Jack" | grep -q ": values=$1"; }
+# the kernel tells ALSA about the headphones just after the driver has turned the amplifiers off: up to 2 s for it
+jack() { i=0; while [ $i -lt 10 ]; do amixer -c0 cget iface=CARD,name="Headphone Jack" | grep -q ": values=$1" && return 0; sleep 0.2; i=$((i + 1)); done; return 1; }
 # the driver's source changed with sed, built in /tmp/c
 source_() { rm -rf /tmp/c; cp -r /usr/src/$P-* /tmp/c; cp /tmp/c/kernel-$S/*.h /tmp/c/; }
 variant() {
