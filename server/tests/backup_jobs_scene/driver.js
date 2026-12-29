@@ -148,7 +148,7 @@
       Object.assign(b.files, { '': [D('Documentos'), was(CODE, 'Código'), was(PHOTOS, 'Fotos', { state: 'kept', copied: now - 3 * day, away: true }), was(BOOK, 'contabilidad.ods')],
         [`.lordos-places/${CODE.n}`]: [D('app'), D('sitio'), F('LEEME.md', 2048)] });
       await load([full({ lastOk: now - 3 * day, places: [has(CODE), has(PHOTOS, gone), has(BOOK)] }), second]);
-      await tab('Restore'); await job('Trabajo'); await sleep(500); await shot('restore: the home first'); await click(`${t('backup.restore.outside')} (3)`, 'new'); await click('Fotos', 'new'); await shot('restore: what was on other disks');
+      await tab('Restore'); await job('Trabajo'); await sleep(500); await shot('restore: the home first'); await click(`${t('backup.restore.outside')} (${sdk.formatNumber(3, 0)})`, 'new'); await click('Fotos', 'new'); await shot('restore: what was on other disks');
       await click(t('backup.restoreItem', { name: 'Fotos' })); await shot('restore: its disk is not connected');
       await click(t('shell.dialog.cancel'), 'new');
     },

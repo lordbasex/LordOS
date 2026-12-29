@@ -145,7 +145,7 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, onPick, onBeside, icon 
     <View style={{ width: 230, ...(side.narrow ? { flex: 1 } : null), backgroundColor: th.sidebarBg }}>
       <ScrollView style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 10, paddingVertical: 10, gap: 2 }}>
-          {list.map((s) => <SidebarItem key={s.id} label={cap(when(s.time))} selected={sel === s.id} onClick={() => { setSel(s.id); setRel(''); if (side.narrow) side.close(); }} />)}
+          {list.map((s) => <SidebarItem key={s.id} label={cap(when(s.time))} selected={sel === s.id} onClick={() => { setSel(s.id); show('home'); if (side.narrow) side.close(); }} />)}
         </View>
       </ScrollView>
       <Hairline edge="end" />
@@ -189,14 +189,16 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, onPick, onBeside, icon 
                   return [first ? <View key="places" style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6 }}><Caption>{tr('backup.restore.outside')}</Caption></View> : null,
                     <View key={it.name} onClick={(e) => setPick(clickSelect(pick, keys, it.name, { shift: !!e?.shift, toggle: !!(e?.ctrl || e?.meta), multiple: true }))}
                       onDoubleClick={() => it.dir && setRel(join(rel, it.name))}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: it.place ? 54 : 38, paddingHorizontal: 14, backgroundColor: on ? th.accent : 'transparent', borderBottomWidth: 1, borderBottomColor: th.separator }}>
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, ...(it.place?.state === 'kept' ? { minHeight: 72, paddingVertical: 9 } : { height: it.place ? 54 : 38 }), paddingHorizontal: 14, backgroundColor: on ? th.accent : 'transparent', borderBottomWidth: 1, borderBottomColor: th.separator }}>
                       <View style={{ width: 20, alignItems: 'center' }}>
                         {it.dir ? <FolderGlyph size={18} color={on ? '#ffffff' : undefined} /> : it.link ? <Text style={{ fontSize: 13, color: dimFg }}>↪</Text> : <FileGlyph color={dimFg} />}
                       </View>
                       {it.place ? (
                         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                           <Text style={{ fontSize: 13, color: on ? '#fff' : th.text, textAlign: 'start', ...clip }}>{apart(it.place.name)}</Text>
-                          <Text style={{ fontSize: 12, color: dimFg, textAlign: 'start', ...clip }}>{[tr('backup.restore.placeOf', { path: apart(it.place.path) }), it.place.state === 'kept' ? tr('backup.restore.placeKept', { when: whenFull(it.place.copied) }) : ''].filter(Boolean).join(' · ')}</Text>
+                          <Text style={{ fontSize: 12, color: dimFg, textAlign: 'start', ...clip }}>{tr('backup.restore.placeOf', { path: apart(it.place.path) })}</Text>
+                          {/* the date that it is really of is never cut */}
+                          {it.place.state === 'kept' ? <Text style={{ fontSize: 12, color: dimFg, textAlign: 'start' }}>{tr('backup.restore.placeKept', { when: whenFull(it.place.copied) })}</Text> : null}
                         </View>
                       ) : <Text style={{ flex: 1, minWidth: 0, fontSize: 13, color: on ? '#fff' : th.text, textAlign: 'start', ...clip }}>{it.name}</Text>}
                       <Text style={{ width: 80, fontSize: 12, color: dimFg, whiteSpace: 'nowrap', textAlign: 'end' }}>{it.dir ? '' : formatBytes(it.size)}</Text>

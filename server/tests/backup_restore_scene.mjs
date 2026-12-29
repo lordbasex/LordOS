@@ -255,6 +255,12 @@ for (let n = named(only), i = 0; n && i < 5 && !restored.length; i++, n = parent
 check('one of them is restored', JSON.stringify(restored) === '[["s1",".lordos-places/41870001",false]]' || JSON.stringify(restored) === '[["s1",[".lordos-places/41870001"],false]]', JSON.stringify(restored));
 await clickText(backupEn.home, () => shown('Soft'));
 check('and back to the home, with nothing picked', shown('Soft') && !shown('Code') && shown(backupEn.restorePick));
+lord.backup.list = (at) => { asks.push(at); return [{ id: 's0', time: 1763800000 }, { id: 's1', time: 1763900000 }]; };
+await again([D('Soft'), place(41870001, 'Code'), place(41870002, 'Plans')]);
+await clickText(others, () => shown('Code'));
+const days = [...texts].filter(([id, x]) => inTree(id) && /\d:\d\d/.test(String(x))).map(([id]) => id);
+for (let n = days[1], i = 0; n && i < 5 && !shown('Soft'); i++, n = parents.get(n)) await click(n);
+check('another date begins at its home', shown('Soft') && !shown('Code'));
 await again([place(41870001, 'Code'), place(41870002, 'Plans')]);
 check('a backup with nothing of the home shows them at once', shown('Code') && shown('Plans') && !shown(others));
 process.exit(0);

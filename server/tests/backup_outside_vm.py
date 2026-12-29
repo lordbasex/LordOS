@@ -451,7 +451,7 @@ def t_window():
         r = js("return W.shot('%s')" % what)
         ok(r is True, "a picture of %s: %s" % (what, r))
     ok(js("return W.open()") is True, "the window opens")
-    see("again", "'backup.job.personal'", "'backup.place.away', { name: 'photos' }")          # signed in again, and nothing was copied since
+    see("again", "'backup.job.personal'", "'backup.place.away', { name: 'photos' }", "'backup.card.lastFull'")          # signed in again, and nothing was copied since
     s = js("return run({ job: '00000000', dest: '%s' })" % state["d"])
     ok(place(s, state["photos"]).get("why") == "away", "one is away: %s" % s)
     see("away", "'backup.place.away', { name: 'photos' }")

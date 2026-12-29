@@ -1162,8 +1162,10 @@ destination and for `to`. What is checked is who asks and the folder itself.
 | `build/backup-keys-outside-test` | Two computers with one key set, and only one of them has a folder of another disk: it is sealed, the other one sees it with its date and never writes it where it has a folder at the same path |
 | `tests/backup_outside_vm.sh` | In a throwaway virtual machine, by hand: the real `lord.backup`, the command and the window, with ext4, Btrfs, exFAT and NFS on loop devices behind device-mapper. Pulled out in the middle (a source, and the destination), another disk at the same path, mounted elsewhere, the empty folder left with the person's own name, ejected a moment after *Stop*, signed in again. It compares names, dates, permissions and owners of the sources before and after, and what is new on the destination's disk |
 
-That the interface waits for no disk was looked at with every disk call of a session with the window open written down (statvfs, realpath, open and the like, by thread, and
-with `mu` held or not): Backups makes none with `mu` held, and none on the interface's thread. The system's file dialog and the list of volumes do, as in every app.
+**That the interface waits for no disk** (17.9, 4) was looked at in two ways: by `build/backup-outside-test`, and in one whole run of `tests/backup_outside_vm.sh` with each disk
+call written down (open, stat, statvfs, realpath and the like, made with `mu` held, or by the interface's thread on a path of another disk). None was made with `mu`
+held. The interface's thread made some only for `lord.fs` (the test's own attempts to write there, the file dialog) and the list of volumes, as in every app, and none on the disks that the
+system opens while the window was used. **How long it waited wasn't measured in the machine:** the computer that ran it was busy, and the test then doesn't look at it.
 
 **Not tried:**
 - A whole day (17.9, 1), a real USB disk and a real cable, a disk that sleeps, and one that hangs (instead of failing) while three destinations are copying.
