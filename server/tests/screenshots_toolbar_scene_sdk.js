@@ -7,6 +7,7 @@ export { useAppWindow } from '../../sdk/components.jsx';
 export { Tooltip, Popover, DisclosureGlyph } from '../../sdk/controls.jsx';
 export { useTheme } from '../../sdk/theme.js';
 export { createStore, useStore } from '../../sdk/store.js';
+export { capturePatch } from '../../sdk/handsdeny.js';
 export { settings, useSettings } from '../../sdk/settings.js';
 export { windows, wm, workAreaOf } from '../../sdk/windows.js';
 export { t, direction } from '../../sdk/i18n.js';
