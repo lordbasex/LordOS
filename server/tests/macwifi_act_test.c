@@ -26,10 +26,12 @@ static uid_t test_root;
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/utsname.h>
+#include <unistd.h>
 #define fetch_batch(i, n, cb, ud) ((void)(cb), test_fetch(i, n))
 #define uname(u) test_uname(u)
 #define statvfs(p, v) test_statvfs(p, v)
 #define lstat(p, s) test_lstat(p, s)
+#define usleep(us) ((void)(us))                  /* the wait for the card to take its driver: nothing changes here meanwhile */
 static int test_fetch(FetchItem *it, int n);
 static int test_uname(struct utsname *u);
 static int test_statvfs(const char *p, struct statvfs *v);
