@@ -2218,6 +2218,13 @@ static void test_own(unsigned type, unsigned code, int value) {
     on_input(remote_server, &d, &ev);
 }
 static void test_watch(int on) { test_watched = on; }
+/* "agent 1": what is delivered counts as an agent's, for everyone who asks hands_injecting (the linker's --wrap, only in
+ * build/lord-server-test) */
+static int test_as_agent;
+int __real_hands_injecting(void);
+int __wrap_hands_injecting(void);
+int __wrap_hands_injecting(void) { return test_as_agent || __real_hands_injecting(); }
+static void test_agent(int on) { test_as_agent = on; }
 /* "displays N" (testhooks.h): the headless frame split into N displays side by side, as N monitors would be for the
  * Wayland apps (one wl_output each) and the theme (lord.screen.displays); one frame is still painted, so each display's
  * key is 0 (out[0] presents them all). Several monitors without a monitor: the full-screen keyboard test. */
@@ -4500,7 +4507,7 @@ int main(int argc, char **argv) {
     if (ok && !s.greeter && share_start(&share_host)) fprintf(stderr, "lord-server: no screen-sharing API (socket)\n");
 #ifdef LORD_TEST_HOOKS
     static const TestHooks test_host = { test_pointer, test_button, remote_wheel, test_tablet, test_tablet_event, wl_test_xwl, drmlease_fake_card, test_key,
-                                         test_frame, test_painted, test_where, test_displays, test_theme, wl_test_droid, test_own, test_watch, remote_button };
+                                         test_frame, test_painted, test_where, test_displays, test_theme, wl_test_droid, test_own, test_watch, remote_button, wl_press_ms, test_agent };
     if (ok && test_hooks && testhooks_start(&test_host)) fprintf(stderr, "lord-server: no test hooks socket\n");
 #endif
     char current[sizeof ui.theme_request];

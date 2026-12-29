@@ -596,6 +596,13 @@ EOF
         77) skip "hitregion" "build/lord-server-test, build/hitregion-client and the default theme (make, npm run build)" ;;
         *) bad "hitregion (tests/hitregion_client.c, headless lord-server-test)"; cat "$T/out" ;;
     esac
+    # which presses count as the person's in a program's own window (a chooser they opened themselves, ui/portal.c)
+    python3 tests/lastpress_headless.py >"$T/out" 2>&1
+    case $? in
+        0) ok "lastpress (tests/lastpress_client.c, headless lord-server-test: the window pressed, another's, an agent's press)" ;;
+        77) skip "lastpress" "build/lord-server-test, build/lastpress-client and the default theme (make, npm run build)" ;;
+        *) bad "lastpress (tests/lastpress_client.c, headless lord-server-test)"; cat "$T/out" ;;
+    esac
     # a client that goes on committing while lord-server is stopped for 2 s, four times, and reads its answers late: it
     # stays connected (libwayland's 4096-byte buffer per client closed it); one that never reads is closed at our limit
     sh tests/wlstall_headless.sh >"$T/out" 2>&1

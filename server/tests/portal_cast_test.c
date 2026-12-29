@@ -42,7 +42,8 @@ void hw_emit(const char *kind, const char *json) {
 }
 int wl_focus_pid(void) { return 0; }
 static double pressed;                      /* the person's last press in the asking program, by the clock of ms_now */
-double wl_press_ms(unsigned pid) { return pid ? pressed : 0; }
+static int press_elsewhere;                 /* it went to another program's window */
+double wl_press_ms(unsigned pid) { return pid && !press_elsewhere ? pressed : 0; }
 int wl_foreign_surface(const char *h) { (void)h; return 0; }
 static const char *fake_app = "flatpak:org.chromium.Chromium";
 static int screen_blocked;
@@ -468,6 +469,16 @@ static void test_ended(void) {
 }
 
 /* Three choosers cancelled in a minute: a minute of "cancelled" with nothing on screen, said once. */
+static void nap(int ms) { nanosleep(&(struct timespec){ 0, ms * 1000000L }, NULL); }
+/* apart from what is before and after it by more than ms_now's millisecond */
+static void press_now(void) {
+    struct timespec t;
+    nap(2);
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    pressed = (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
+    nap(2);
+}
+
 static void test_insist(void) {
     char s[400];
     fake_app = told_app = NULL;
@@ -504,9 +515,7 @@ static void test_insist(void) {
         int shown = 0;
         skew_s += 61;
         for (int i = 0; i < 12; i++) {
-            struct timespec t;
-            clock_gettime(CLOCK_MONOTONIC, &t);
-            if (!k || !i) pressed = (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
+            if (!k || !i) press_now();
             emits_cast = emits_shot = 0;
             if (i == 1) shot_call("Screenshot"); else cast_start("i5", NULL, s);
             shown += emits_cast + emits_shot;
@@ -516,6 +525,30 @@ static void test_insist(void) {
         }
         CHECK(shown == (k ? 4 : 9));                            /* a third each; and not without end */
     }
+    /* what doesn't count as the person opening it: three cancels and a minute, as ever */
+    for (int k = 0; k < 6; k++) {
+        int shown = 0;
+        skew_s += 61;
+        pressed = 0;
+        fake_app = k == 2 ? NULL : "flatpak:org.example.Tabs";  /* 2: a program that can't be told apart */
+        press_elsewhere = k == 1;                               /* 1: in another program's window */
+        for (int i = 0; i < 7; i++) {
+            if (k < 3) press_now();
+            if (k == 0) skew_s += 4;                            /* 0: too long ago */
+            emits_cast = emits_shot = 0;
+            if (k == 4) shot_call("Screenshot"); else cast_start("i6", NULL, s);
+            shown += emits_cast + emits_shot;
+            if (k >= 3 && !(k == 5 && i)) press_now();      /* 3, 4, 5: on the chooser before, not after it went */
+            if (k == 5 && !i) { session_close(s); skew_s += 2; continue; }      /* 5: that one the program closed itself */
+            if (emits_shot) portal_shot_chosen(json_id(), NULL, NULL, NULL);
+            else if (emits_cast) portal_cast_chosen(json_id(), NULL, 0);
+            if (k != 4) session_close(s);
+        }
+        if (shown != (k == 5 ? 4 : 3)) fprintf(stderr, "a press that doesn't count, %d: %d choosers\n", k, shown);
+        CHECK(shown == (k == 5 ? 4 : 3));
+    }
+    press_elsewhere = 0;
+    fake_app = "flatpak:org.example.Tabs";
     pressed = 0;
     skew_s += 61;
     for (int i = 0; i < 5; i++) {                               /* choosing in between: no limit */
