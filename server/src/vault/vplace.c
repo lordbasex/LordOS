@@ -95,7 +95,7 @@ static pthread_mutex_t lmu = PTHREAD_MUTEX_INITIALIZER;
 static char list_home[PATH_MAX];                                 /* whose it is: read once for each home */
 static void (*list_fn)(void);
 
-typedef struct { unsigned token; int existing, made, suggested, offered; time_t at; char path[PATH_MAX]; uint8_t sha[32]; } Cand;
+typedef struct { unsigned token; int existing, made, suggested, offered; unsigned long nth; time_t at; char path[PATH_MAX]; uint8_t sha[32]; } Cand;
 static Cand cands[6];
 static pthread_mutex_t cmu = PTHREAD_MUTEX_INITIALIZER;            /* cands alone: the desktop adds one while the thread waits for a disk */
 
@@ -493,13 +493,21 @@ static unsigned cand_new(const char *real, int existing, int suggested, unsigned
     unsigned t = 0;
     while (!t) { if (getrandom(&t, sizeof t, 0) != sizeof t) return 0; t &= 0x3fffffff; }
     pthread_mutex_lock(&cmu);
-    Cand *c = &cands[0];
-    for (int i = 0; i < 6; i++) if (!cands[i].token || cands[i].at < c->at) { c = &cands[i]; if (!c->token) break; }
+    /* a free one; else the oldest proposed while a name is typed (one for each letter); else the oldest */
+    static unsigned long nth;
+    Cand *c = NULL;
+    for (int i = 0; i < 6; i++) {
+        Cand *k = &cands[i];
+        if (!k->token) { c = k; break; }
+        int mere = k->suggested && !k->made, was = c && c->suggested && !c->made;
+        if (!c || mere > was || (mere == was && k->nth < c->nth)) c = k;
+    }
     memset(c, 0, sizeof *c);
     c->token = t;
     c->existing = existing;
     c->suggested = suggested;
     c->at = time(NULL);
+    c->nth = ++nth;
     snprintf(c->path, sizeof c->path, "%s", real);
     pthread_mutex_unlock(&cmu);
     if (json) {
@@ -510,6 +518,7 @@ static unsigned cand_new(const char *real, int existing, int suggested, unsigned
     return t;
 }
 
+static unsigned candidate(const char *path, int existing, int offered, const char **why, char *json, size_t jn);
 static char loose[PATH_MAX];                               /* the last one refused for being loose in the home (vplace_bring) */
 static int plain(const char *s) {
     if (!s || !s[0] || s[0] == '.' || strlen(s) > 120 || strchr(s, '/')) return 0;
@@ -517,15 +526,20 @@ static int plain(const char *s) {
     return 1;
 }
 
-unsigned vplace_candidate(const char *path, int existing, const char **why, char *json, size_t jn) {
+unsigned vplace_candidate(const char *path, int existing, const char **why, char *json, size_t jn) { return candidate(path, existing, 0, why, json, jn); }
+/* offered: opened from outside. The dialog's loose file isn't forgotten because of it */
+static unsigned candidate(const char *path, int existing, int offered, const char **why, char *json, size_t jn) {
     char real[PATH_MAX];
     unsigned w = 0;
     const char *e = ready ? vplace_check(path, existing, real, sizeof real, &w) : "io";
     pthread_mutex_lock(&cmu);
-    snprintf(loose, sizeof loose, "%s", e && existing && !strcmp(e, "home") ? path : "");
+    if (!offered) snprintf(loose, sizeof loose, "%s", e && existing && !strcmp(e, "home") ? path : "");
     pthread_mutex_unlock(&cmu);
     if (e) { *why = e; return 0; }
     unsigned t = cand_new(real, existing, 0, w, json, jn);
+    pthread_mutex_lock(&cmu);
+    for (int i = 0; i < 6; i++) if (t && cands[i].token == t) cands[i].offered = offered;
+    pthread_mutex_unlock(&cmu);
     *why = t ? NULL : "io";
     return t;
 }
@@ -580,7 +594,8 @@ unsigned vplace_suggested(const char *folder, const char *name, const char **why
 }
 
 /* a copy of the place with this number; cand_put writes back what a request changed (token 0: it was used) */
-static int (*alone_fn)(void);                              /* vplace_set_alone */
+static _Atomic int away;                                   /* vplace_set_alone */
+void vplace_set_alone(int yes) { away = !yes; }
 static int cand_get(double token, Cand *out) {
     int hit = 0;
     pthread_mutex_lock(&cmu);
@@ -1328,13 +1343,13 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
     static _Thread_local Cand cc;
     Cand *c = cand_get(num(d, "to"), &cc) ? &cc : NULL;
     unsigned tok = c ? c->token : 0;
+    if (c && c->offered && away) { answer(rep, rn, "remote"); return; }       /* a file opened from outside: nothing is done with it but by the person, here */
     if (!strcmp(op, "new")) {
         if (!c || c->existing || c->made) why = "gone";
         else if (!(why = take_buf(d, &size, sha)) && !make_new(c, size, sha, &why)) cand_put(tok, c);
         answer(rep, rn, why);
         return;
     }
-    if (!strcmp(op, "check") && c && c->offered && alone_fn && !alone_fn()) { answer(rep, rn, "remote"); return; }       /* a file opened from outside: only the person, here */
     if (!strcmp(op, "check")) {                              /* the chosen file's bytes, from the disk */
         int dfd = c && (c->existing || c->made) ? open_parent(c->path) : -1, fd = dfd >= 0 ? open_file(dfd, base_of(c->path)) : -1;
         if (dfd >= 0) close(dfd);
@@ -1663,7 +1678,6 @@ char *vplace_list_json(void (*more)(unsigned no, char *out, size_t n)) {
     return b;
 }
 
-void vplace_set_alone(int (*fn)(void)) { alone_fn = fn; }
 /* what it is, by its first bytes: NULL when it begins as a .kdbx */
 static const char *begins(const char *path) {
     uint8_t b[12];
@@ -1695,8 +1709,7 @@ void vplace_offer(const char *path, char *json, size_t jn) {
         const char *is = !why || !strcmp(why, "home") ? begins(real) : NULL;
         if (is) why = is;
         else if (!why) {                                     /* one loose in the home is only told so: vplace_bring is for the one chosen in the dialog */
-            unsigned t = vplace_candidate(real, 1, &why, json, jn);
-            if (t) { pthread_mutex_lock(&cmu); for (int i = 0; i < 6; i++) if (cands[i].token == t) cands[i].offered = 1; pthread_mutex_unlock(&cmu); return; }
+            if (candidate(real, 1, 1, &why, json, jn)) return;
         }
     }
     jstr(nm, sizeof nm, path && path_ok(path) ? base_of(path) : "");

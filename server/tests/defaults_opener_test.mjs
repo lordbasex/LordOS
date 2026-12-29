@@ -128,10 +128,12 @@ user.clear();
 // a file of passwords (docs/PASSWORDS-VAULTS.md V7): Passwords gets what lord-server says of it, never the path
 const K = '/h/Keys/Work.kdbx', OTHER = 'org.keepassxc.KeePassXC.desktop';
 r = run(K);
-ok(r.app === 'passwords' && offers.length === 1 && offers[0] === K && r.args.offer?.token === 5 && r.args.offer.name === 'Work.kdbx', `a .kdbx is offered to Passwords: ${JSON.stringify(r)}`);
+ok(r.app === 'passwords' && offers.length === 1 && offers[0] === K && r.args.offers?.[0].token === 5 && r.args.offers[0].name === 'Work.kdbx', `a .kdbx is offered to Passwords: ${JSON.stringify(r)}`);
 ok(!JSON.stringify(r.args).includes('/h/'), 'and its path isn\'t given');
 answer = { listed: 2 };
-ok(run(K).args.offer.listed === 2, 'one that is in the list: its number');
+r = run(K).args.offers;
+ok(r.length === 2 && r[1].listed === 2 && r[0].token === 5 && r[0].nonce !== r[1].nonce, 'one that is in the list: its number; the one from a moment ago isn\'t lost');
+ok(run('/h/Keys/Old.kdb').app === 'passwords', 'an older .kdb: Passwords says why it can\'t');
 agent = true;
 ok(run(K).app === null, 'an AI agent opens nothing with it');
 agent = false;

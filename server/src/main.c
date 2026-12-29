@@ -4413,7 +4413,6 @@ int main(int argc, char **argv) {
     seckeep_init(secfield_now);             /* passwords kept for more than one use (secret/seckeep.h) */
     js_secfield_set_usable(secfield_usable);
     js_vault_set_alone(viewers_none);
-    vplace_set_alone(person_here);
     brokersafe_init(js_safe_ask);
     sleeplock_set_wait(safe_sleep, safe_closing);
     brokersecret_set_usable(secfield_usable);   /* and an isolated system app's (sec/brokersecret.c) */
@@ -4914,6 +4913,7 @@ int main(int argc, char **argv) {
         int padbase = n, npad = pads_pollfds(pfd + n, PADS_POLL);
         n += npad;
         wdog_idle();
+        vplace_set_alone(person_here());        /* a file opened from outside is only added by the person, here */
         int ready = poll(pfd, n, wait);
         if (ready < 0 && errno != EINTR) { perror("poll"); end_why = "poll() failed"; break; }
         loop_wake = mono_ns();                  /* LordBench's frame phases: the next frame starts from here */

@@ -544,7 +544,6 @@ static void test_fds(void) {
 /* a file opened from outside Passwords (V7): told what it is, and nothing else happens */
 static int refused(const char *rel, const char *why, const char *name) { char w[300]; snprintf(w, sizeof w, "{\"why\":\"%s\",\"name\":\"%s\"}", why, name); return !strcmp(offered(rel), w); }
 static char *tree(void) { static char b[2][60000]; static int i; i ^= 1; char c[PATH_MAX + 200]; snprintf(c, sizeof c, "cd '%s' && find . -printf '%%p %%s %%T@ %%i %%m\\n' | sort", home); FILE *f = popen(c, "r"); size_t n = f ? fread(b[i], 1, sizeof b[i] - 1, f) : 0; if (f) pclose(f); b[i][n] = 0; return b[i]; }
-static int nobody_(void) { return 0; }
 static void test_offer(void) {
     static const char OLD[] = "\x03\xd9\xa2\x9a\x65\xfb\x4b\xb5 KeePass 1", OTHER[] = "\x03\xd9\xa2\x9a\x66\xfb\x4b\xb5 what";
     one();
@@ -573,19 +572,33 @@ static void test_offer(void) {
     vault("other.kdbx", "o");
     char bj[1024];
     const char *bw = NULL;
-    ok(!cand("loose.kdbx") && refused("other.kdbx", "home", "other.kdbx") && vplace_bring("Brought", &bw, bj, sizeof bj) && strstr(bj, "loose.kdbx"), "another loose file opened meanwhile isn't the one moved");
+    ok(!cand("loose.kdbx") && refused("other.kdbx", "home", "other.kdbx") && strstr(offered("Work/T.kdbx"), "token") && vplace_bring("Brought", &bw, bj, sizeof bj) && strstr(bj, "loose.kdbx"), "another loose file opened meanwhile isn't the one moved");
     ok(!access(P("other.kdbx"), F_OK) && !access(P("Brought/loose.kdbx"), F_OK), "that one stays where it was");
+    /* six opened in the same second: the last ones are kept, and a name being typed for a new vault doesn't push them out */
+    unsigned six[6];
+    const char *sw;
+    for (int i = 0; i < 6; i++) sscanf(offered("Work/T.kdbx"), "{\"token\":%u", &six[i]);
+    for (int i = 0; i < 9; i++) { char nm[20], sj[9000]; snprintf(nm, sizeof nm, "N%d.kdbx", i); vplace_suggested("Passwords", nm, &sw, sj, sizeof sj); }
+    int kept = 0;
+    for (int i = 0; i < 6; i++) { char u[80]; snprintf(u, sizeof u, "{\"op\":\"check\",\"to\":%u}", six[i]); kept += good(ask(u)); }
+    ok(kept == 5 && !good(ask("{\"op\":\"check\",\"to\":1}")), "the last five are still there");
+    sscanf(offered("Work/T.kdbx"), "{\"token\":%u", &t);
     /* the answer: only the person's, at this computer. A file they chose in the dialog has nothing to do with it */
     r = offered("Work/T.kdbx");
     char j[200];
     snprintf(j, sizeof j, "{\"op\":\"check\",\"to\":%u}", sscanf(r, "{\"token\":%u", &t) == 1 ? t : 0);
-    vplace_set_alone(nobody_);
+    vplace_set_alone(0);
     ok(err(ask(j), "remote") && out < 0, "with a remote viewer, or an agent: its contents aren't read");
+    for (const char *const *o = (const char *const[]){ "use", "undo", "new", "back", "old-delete", NULL }; *o; o++) {
+        char u[200];
+        snprintf(u, sizeof u, "{\"op\":\"%s\",\"to\":%u,\"kind\":\"kdbx\",\"before\":\"leave\",\"in\":false}", *o, t);
+        ok(err(ask(u), "remote"), "nor is anything else done with it");
+    }
     unsigned d = cand("Work/T.kdbx");
     char q[200];
     snprintf(q, sizeof q, "{\"op\":\"check\",\"to\":%u}", d);
     ok(good(ask(q)), "one chosen in the dialog, as always");
-    vplace_set_alone(NULL);
+    vplace_set_alone(1);
     ok(good(ask(j)) && out >= 0, "and with the person alone, yes");
 }
 

@@ -301,8 +301,11 @@ export function lockAll() { try { vaultCall('lock'); } catch (e) { req('lock').c
 // A .kdbx opened from outside Passwords (sdk/vaultopen.js): what lord-server says it is. One question at a time; the same file twice is
 // one question. A file's name is somebody else's text: bounded, and without what could reorder it
 const shown = (s, n) => [...String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g, '')].slice(0, n).join('');
-export function offered(o) {
-  if (!o || typeof o !== 'object') return;
+const heard = new Set();                       // each one is asked about once: the last ones come again with the next
+export const offers = (list) => { if (Array.isArray(list)) for (const o of list.slice(-5)) offered(o); };
+function offered(o) {
+  if (!o || typeof o !== 'object' || !o.nonce || heard.has(String(o.nonce))) return;
+  heard.add(String(o.nonce));
   const q = { listed: Number.isInteger(o.listed) ? o.listed : -1, token: o.token || 0, why: o.token ? '' : String(o.why || ''), name: shown(o.name, 120), folder: shown(o.folder, 300), removable: !!o.removable, key: o.nonce };
   app.set((s) => (s.offers.length >= 5 || s.offers.some((x) => x.key === q.key || (x.listed < 0 && x.name === q.name && x.folder === q.folder && x.why === q.why)) ? s : { ...s, offers: [...s.offers, q] }));
 }

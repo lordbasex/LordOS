@@ -57,7 +57,7 @@
     await wait('one vault: as always, with no name', () => has('Demo Bank') && has(P('side.login')) && !has(W('first')) && !has(P('menu.lockAll')));
     await shot(1, 'one vault');
     // a file opened from outside, with only the one of always: the file is what is asked about, not that one's name
-    sdk.wm.open('passwords', { args: { offer: { nonce: 9, token: 70, name: 'Old passwords.kdbx', folder: '~/Documents/Keys', removable: false } } });
+    sdk.wm.open('passwords', { args: { offers: [{ nonce: 9, token: 70, name: 'Old passwords.kdbx', folder: '~/Documents/Keys', removable: false }] } });
     await wait('one vault: the file is what is asked about', () => has(W('offerTitle')) && has('Old passwords.kdbx') && !has(W('nameFirst')));
     await shot(35, 'one vault, and a file from outside');
     await press(P('cancel'));
@@ -227,15 +227,15 @@
     V.same = undefined;
     // a .kdbx opened from outside (docs/PASSWORDS-VAULTS.md V7), as sdk/vaultopen.js gives it
     let nonce = 100;
-    const offer = (o) => sdk.wm.open('passwords', { args: { offer: { nonce: ++nonce, ...o } } });
+    let last = [];
+    const offer = (...l) => { last = [...last, ...l.map((o) => ({ nonce: ++nonce, ...o }))].slice(-5); sdk.wm.open('passwords', { args: { offers: last } }); };      // the last ones too, as it does
     const file = { token: 71, name: 'Old passwords.kdbx', folder: '~/Documents/Keys', removable: false };
     V.calls.length = 0; V.reqs.length = 0;
     offer(file);
     await wait('a file opened from outside is asked about: its name, where it is, that it stays there', () => has(W('offerTitle')) && has('Old passwords.kdbx') && has('~/Documents/Keys') && has(W('openHint')) && has(W('offerAdd')) && has('Old passwords'));
     step('nothing to choose but that file, and nothing done yet', !has(W('how.open')) && !has(P('file.chooseFolder')) && !called('new') && !V.reqs.some((q) => ['prepare', 'unlock', 'place-check'].includes(q.op)));
     await shot(31, 'a file from outside');
-    offer(file);
-    offer({ why: 'notvault', name: 'Damaged\u202exbdk.kdbx' });
+    offer(file, { why: 'notvault', name: 'Damaged\u202exbdk.kdbx' });
     await wait('another one waits for its turn', () => has(W('offerTitle')) && !has(W('offer_notvault')));
     click(ids('Old passwords').pop(), 20);
     await key(107, 'End');
