@@ -1521,5 +1521,15 @@ eq('boot summary', [M.bootSummary('auto'), M.bootSummary(undefined), M.bootSumma
   eq('cleaner: machines space', ['/home/a/Machines', '/home/a/Machines/x.lordvm/disks', '/media/a/d/W.lordvm', '/home/a/Videos', '/home/a/MachinesOld', '/g.lordgroup/x'].map((p) => C.machinesSpace(p, '/home/a')), [true, true, true, false, false, true]);
 }
 
+{
+  // a snapshot QEMU hung over (exit 5) or never began (6) is said in the person's words; one that takes long says so
+  eq('snapshot end: hung', ['take', 'revert', 'delete'].map((w) => M.snapEndKey(5, w)), ['machines.snap.hung.take', 'machines.snap.hung.revert', 'machines.snap.hung.delete']);
+  eq('snapshot end: never begun, others', [M.snapEndKey(6, 'take'), M.snapEndKey(1, 'take'), M.snapEndKey(4, 'revert'), M.snapEndKey(undefined, 'take')], ['machines.snap.notBegun', '', '', '']);
+  eq('snapshot progress: quiet at first', [M.snapProgress(''), M.snapProgress(undefined), M.snapProgress('progress working 5 0\n')], [null, null, null]);
+  eq('snapshot progress: the last line counts', M.snapProgress('progress working 5 0\nprogress working 10 0\nprogress disk 70 60\n'), { key: 'machines.snap.still.disk', s: 70 });
+  eq('snapshot progress: how long nothing moved', M.snapProgress('progress still 95 40\n'), { key: 'machines.snap.still.still', s: 40 });
+  eq('snapshot progress: nothing else is one', M.snapProgress('lord-vm: progress x\nprogress evil 20 1\nprogress working 20\n'), null);
+}
+
 console.log(`vm-model: ${n} checks, ${bad} failed`);
 process.exit(bad ? 1 : 0);

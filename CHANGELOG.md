@@ -10,6 +10,26 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
+  open files 0.3 s after any program opens or closes one, and every 3 s while it is in use, a video call for example. It did so on the thread that
+  draws: 26 ms each time on a fast desktop with some 800 processes. It has a thread of its own now; what the indicator shows is the
+  same. Found because `wltiming` failed for it. Tests: `build/camuse-test` (new). *0.8.10.5-beta's notes already list this fix, but its code didn't
+  go into that version.*
+- **Machines: a snapshot of a running machine no longer hangs.** Taking one or going back to one hung about 1 time in 40 while the
+  system inside was starting, and the machine stayed stuck with it. The cause is in QEMU, which can do the snapshot's work on the
+  wrong thread when the machine writes its firmware's settings at that moment (docs/VIRTUALIZATION.md 6.2). LordOS now pauses the
+  machine first and lets it go on after, if it was running.
+  - **Never 30 silent minutes.** The work is watched every second. One that goes on is never cut, however long it takes, and the
+    Snapshots window says how long it has been and when it's this computer's disk that is slow. If nothing moves for 2 minutes with a
+    disk that answers, it ends by itself.
+  - **What's left then:** the disk and the earlier snapshots are whole. A machine that was running starts again: from its disk as after a
+    power cut, because a hung QEMU's memory can't be saved, or from the snapshot it was going back to. One that was paused stays off.
+  - If QEMU never begins the snapshot, the machine goes on as it was.
+  - The Snapshots window and `machines snapshot` say which of these happened, in every language.
+  - A running machine's first snapshot taken from the terminal now keeps the machine's settings with it.
+
 ### In development
 
 - **Several vaults in Passwords** (docs/PASSWORDS-VAULTS.md). *File → Add a Vault…* makes a new one, opens a `.kdbx` there is
@@ -57,6 +77,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Frames:** a video's layer is shown (its colour planes come in one piece), and a layer in a format that can't be shown stays
     empty instead of closing every Android window.
   - Nothing new for root: `android-start` already took the card's name, and `lord-droid` checks it as before.
+- **Android's "Connected devices" opens LordOS's Bluetooth settings** (approved by the maintainer on 2026-12-24;
+  docs/ANDROID-BLUETOOTH.md, part 1). A click on that row in Android's Settings opens Settings → Bluetooth. It needs an Android
+  image that asks for it, and none does yet (b27 or later).
+  - **How it travels:** Android's composer asks over the Wayland connection it already has, with an `xdg_activation_v1` token
+    whose app id is always `org.lordos.open.bluetooth`. There is no argument and no other page, and the answer is always
+    `none`: Android can't tell whether the page opened.
+  - **What it takes** (`server/src/droid/droidlink.h`, with lord-server's own facts): the Android connection, the window of
+    Android's Settings with the keyboard, and a click or a tap the person made in that window at most 3 s before, which
+    counts once. Never an AI agent's click. At most once every 3 s and five times a minute. Each refusal is one line in
+    `compositor.log`.
+  - **Tests:** `build/droidlink-test` (each limit refuses on its own) and `tests/droidlink_headless.sh` (a real lord-server,
+    asked as Android does and as an ordinary program does).
 
 ## [0.8.10.5-beta] - 2026-12-28
 

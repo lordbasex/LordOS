@@ -140,6 +140,13 @@ build/camuse-check: tests/camuse_check.c src/hw/camuse.c src/hw/camuse.h src/med
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/camuse_check.c src/hw/camuse.c src/media/mstudiohub.c src/sec/appid.c src/fw/rules.c src/fw/fwmap.c src/sec/json.c
 test: build/camuse-check
 
+# the same with the scan of every process replaced by one that waits: the loop that draws must not wait for it
+build/camuse-test: tests/camuse_test.c src/hw/camuse.c src/hw/camuse.h src/media/mstudiohub.h src/sec/appid.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -D_GNU_SOURCE -std=c11 -o $@ tests/camuse_test.c src/hw/camuse.c -lpthread
+	./$@ || { rm -f $@; exit 1; }
+test: build/camuse-test
+
 # lord-web's watch over its page (src/web/webhang.c) on the real engine, headless: a page that answers is left alone, one
 # that hangs has its web process ended and a new one works (tests/webhang_check.c, run by tests/run_suites.sh)
 build/webhang-check: tests/webhang_check.c src/web/webhang.c src/web/webwatch.c src/web/webwatch.h src/web/web.h

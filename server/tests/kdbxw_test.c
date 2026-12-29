@@ -90,7 +90,7 @@ static void fill(KdbxDoc *d) {
 
 static void test_combinations(void) {
     static const KdbxKdf kdfs[] = { { KDBX_KDF_AES, 1000, 0, 1 }, { KDBX_KDF_ARGON2D, 2, 64, 2 }, { KDBX_KDF_ARGON2ID, 3, 1024, 4 } };
-    for (int cipher = 0; cipher < 2; cipher++) for (int gz = 0; gz < 2; gz++) for (int k = 0; k < 3; k++) {
+    for (int cipher = 0; cipher < 3; cipher++) for (int gz = 0; gz < 2; gz++) for (int k = 0; k < 3; k++) {
         KdbxDoc d, b;
         char w[64];
         snprintf(w, sizeof w, "cipher %d gzip %d kdf %d", cipher, gz, k);
@@ -251,7 +251,7 @@ static void test_real_files(void) {
         memset(&a, 0, sizeof a);
         memset(&b, 0, sizeof b);
         ok(!kdbx_parse(f, n, PW, k, kn, &a) && !kdbx_parse(out, m, PW, k, kn, &b) && a.n > 0 && same_list(&a, &b), "the importer reads the same from both");
-        ok(rd32(out + 8) == 0x00040001, "it is 4.1 now");
+        ok(rd32(out + 8) == rd32(f + 8), "of the version it was");
         ok(round_trip(&d, comp, NULL, t[i].f), "round trip");
         imp_free(&a);
         imp_free(&b);
@@ -286,7 +286,215 @@ static void test_v3(void) {
     ok(d.notes == KDBXW_LOST_REF && !xml_child(kdbxw_meta(&d), "Binaries"), "two are lost, and it says so");
     ok(kdbxw_time(e, "CreationTime") == 1709634030 && kdbxw_time(kdbxw_meta(&d), "MasterKeyChanged") == 1709634030 &&
        !strchr(xml_text(xml_child(kdbxw_meta(&d), "MasterKeyChanged")), '-'), "dates");
+    d.major = 4;
     ok(round_trip(&d, COMP, NULL, "v3"), "written as 4.1");
+    d.major = 3; d.minor = 1;
+    ok(round_trip(&d, COMP, NULL, "v3"), "and as 3.1");
+    kdbxw_free(&d);
+}
+
+/* A 3.1 file goes on being one, and what LordOS notes in its entries goes where a 3.1 file has a place for it */
+/* contents no entry uses, left there by another program: they stay, in 3.1 and in 4.1. Those LordOS lets go of don't. */
+static void test_loose(void) {
+    static const char x[] = "<KeePassFile><Meta><Binaries><Binary ID='7'>bG9vc2U=</Binary><Binary ID='1'>aGk=</Binary><Binary ID='4' Protected='True'></Binary></Binaries></Meta>"
+        "<Root><Group><UUID>AAAAAAAAAAAAAAAAAAAAAQ==</UUID><Entry><UUID>AAAAAAAAAAAAAAAAAAAAAg==</UUID><Binary><Key>f</Key><Value Ref='1'/></Binary></Entry></Group></Root></KeePassFile>";
+    for (int four = 0; four < 2; four++) {
+        KdbxDoc d, b, c;
+        Buf f = { .max = 1u << 20 };
+        char err[64] = "", where[200] = "";
+        uint8_t *o = NULL;
+        size_t n = 0;
+        ok(!seal_v3(COMP, (const uint8_t *)x, sizeof x - 1, &f) && !kdbxw_open(&d, f.p, f.n, COMP, err, sizeof err) && d.nbins == 3 && d.bins[0].loose && !d.bins[1].loose && d.bins[2].loose, "two are of nobody");
+        if (four) kdbxw_to4(&d);
+        XNode *e = xml_child(kdbxw_top(&d), "Entry");
+        ok(!kdbxw_attach(&d, e, "mine", (const uint8_t *)"mine", 4, 0) && kdbxw_detach(e, "mine") && d.nbins == 4, "one that LordOS let go of");
+        ok(!kdbxw_write(&d, COMP, &o, &n, err, sizeof err) && !kdbxw_verify(&d, o, n, COMP, err, sizeof err) && !kdbxw_open(&b, o, n, COMP, err, sizeof err), "written");
+        ok(b.major == 3 + four && b.nbins == 3 && !b.bins[0].loose && b.bins[1].loose && b.bins[1].len == 5 && !memcmp(b.bins[1].data, "loose", 5) && b.bins[2].loose && !b.bins[2].len && b.bins[2].flags == 1, "they are there, and that one isn't");
+        ok(kdbxw_equal(&d, &b, where, sizeof where), "the same");
+        /* one more, one less, one different */
+        b.bins[1].data[0] ^= 1;
+        ok(!kdbxw_equal(&d, &b, where, sizeof where) && eq(where, "attachments"), "a changed one is noticed");
+        b.bins[1].data[0] ^= 1;
+        b.nbins = 2;
+        ok(!kdbxw_equal(&d, &b, where, sizeof where) && !kdbxw_equal(&b, &d, where, sizeof where), "and a missing one");
+        b.nbins = 3;
+        /* into a document that has one of them: once */
+        ok(!kdbxw_new(&c, "c", 1) && kdbxw_bin(&c, (const uint8_t *)"loose", 5, 0) == 0 && !kdbxw_loose_into(&c, &b) && !kdbxw_loose_into(&c, &b) && c.nbins == 2 && c.bins[0].loose && c.bins[1].loose, "joined once");
+        /* an entry uses it, and later doesn't */
+        e = xml_child(kdbxw_top(&b), "Entry");
+        ok(!kdbxw_attach(&b, e, "x", (const uint8_t *)"loose", 5, 0) && b.nbins == 3 && kdbxw_detach(e, "x") && kdbxw_equal(&d, &b, NULL, 0), "used for a while");
+        sm_free(o); sm_free(f.p);
+        kdbxw_free(&d); kdbxw_free(&b); kdbxw_free(&c);
+    }
+}
+
+static void test_v3_stays(void) {
+    static const char x[] = "<KeePassFile><Meta><Generator>G</Generator><SettingsChanged>0001-01-01T00:00:00Z</SettingsChanged>"
+        "<Binaries><Binary ID='3' Protected='True'></Binary><Binary ID='1'>aGk=</Binary></Binaries>%s</Meta><Root><Group><UUID>AAAAAAAAAAAAAAAAAAAAAQ==</UUID>"
+        "<Entry><UUID>AAAAAAAAAAAAAAAAAAAAAg==</UUID><Times><CreationTime>1970-01-01T00:00:00Z</CreationTime><LastModificationTime>2024-02-29T23:59:59Z</LastModificationTime><ExpiryTime>2023-02-31T00:00:00Z</ExpiryTime>"
+        "<LastAccessTime>9999-12-31T23:59:59Z</LastAccessTime><LocationChanged>1969-07-20T20:17:40Z</LocationChanged></Times><String><Key>Title</Key><Value>t</Value></String>"
+        "<Binary><Key>f</Key><Value Ref='1'/></Binary>%s<History><Entry><UUID>AAAAAAAAAAAAAAAAAAAAAg==</UUID><Times><LastModificationTime>2024-02-28T00:00:00Z</LastModificationTime></Times></Entry>"
+        "<Entry><UUID>AAAAAAAAAAAAAAAAAAAAAg==</UUID><Times><LastModificationTime>2024-02-28T00:00:00Z</LastModificationTime></Times></Entry></History></Entry></Group></Root></KeePassFile>";
+    static const char *const meta[] = { "", "<CustomData/>", "<CustomData><Item><Key>Plugin</Key><Value>v</Value></Item></CustomData>" };
+    static const char *const own[] = { "", "<CustomData><Item><Key>Other</Key><Value>o</Value></Item></CustomData>" };
+    for (int i = 0; i < 12; i++) {
+        char t[4096], err[64] = "", where[200] = "";
+        KdbxDoc d, b;
+        Buf f = { .max = 1u << 20 };
+        uint8_t *o = NULL;
+        size_t n = 0;
+        snprintf(t, sizeof t, x, meta[i % 3], own[i / 3 % 2]);
+        ok(!seal_v3(COMP, (const uint8_t *)t, strlen(t), &f) && !kdbxw_open(&d, f.p, f.n, COMP, err, sizeof err) && d.major == 3 && (d.notes & KDBXW_WAS_V3), "open");
+        d.gzip = i / 6;
+        XNode *g = kdbxw_top(&d), *e = xml_child(g, "Entry"), *h = xml_child(e, "History");
+        ok(!kdbxw_custom_set(e, "LordOS_Item", "{\"a\":\"<&>\"}") && !kdbxw_custom_set(g, "LordOS_Category", "c") && !kdbxw_custom_set(h->kids[1], "LordOS_Item", "past") &&
+           !kdbxw_child_set(e, "PreviousParentGroup", "AAAAAAAAAAAAAAAAAAAAAQ==") && !kdbxw_str_set(e, "Password", "s3cret", 1) && !kdbxw_attach(&d, e, "hidden", (const uint8_t *)"xyz", 3, 1), "changed");
+        ok(!kdbxw_write(&d, COMP, &o, &n, err, sizeof err) && rd32(o + 8) == 0x00030001, "written as 3.1");
+        ok(!kdbxw_verify(&d, o, n, COMP, err, sizeof err), "and it is the same");
+        char *in = v3_inside(o, n, COMP);
+        ok(in && strstr(in, "<CreationTime>1970-01-01T00:00:00Z<") && strstr(in, "<LastModificationTime>2024-02-29T23:59:59Z<") && strstr(in, "<LocationChanged>1969-07-20T20:17:40Z<") &&
+           strstr(in, "<LastAccessTime>9999-12-31T23:59:59Z<") && strstr(in, "<SettingsChanged>0001-01-01T00:00:00Z<") && strstr(in, "<ExpiryTime>2023-02-31T00:00:00Z<"), "dates as text, also the odd ones");
+        const char *r = in ? strstr(in, "<Root>") : NULL;
+        ok(r && !strstr(r, "LordOS_") && !strstr(r, "PreviousParentGroup") && !strstr(r, "<CustomData") == !(i / 3 % 2) && strstr(in, "LordOS_In:AAAAAAAAAAAAAAAAAAAAAg==:now:0:LordOS_Item<") &&
+           strstr(in, "LordOS_In:AAAAAAAAAAAAAAAAAAAAAg==:1709078400:1:LordOS_Item<") && !strstr(in, "s3cret") && !strstr(in, "eHl6"), "nothing that 3.1 doesn't have in the entries");
+        sm_free(in);
+        ok(!kdbxw_open(&b, o, n, COMP, err, sizeof err) && kdbxw_equal(&d, &b, where, sizeof where), "read back");
+        if (where[0]) printf("  %d differs at %s\n", i, where);
+        XNode *e2 = xml_child(kdbxw_top(&b), "Entry");
+        ok(eq(kdbxw_custom(e2, "LordOS_Item"), "{\"a\":\"<&>\"}") && !kdbxw_custom(xml_child(e2, "History")->kids[0], "LordOS_Item") && eq(kdbxw_custom(xml_child(e2, "History")->kids[1], "LordOS_Item"), "past"), "each note in its place");
+        /* another program made it 4.0, with our notes where they were */
+        XNode *mc = child(kdbxw_meta(&b), "CustomData"), *it = add(mc, "Item", NULL);
+        kdbxw_custom_set(e2, "LordOS_Item", NULL);
+        ok(add(it, "Key", "LordOS_In:AAAAAAAAAAAAAAAAAAAAAg==:now:0:LordOS_Item") && add(it, "Value", "back"), "as it leaves them");
+        it = add(mc, "Item", NULL);
+        ok(add(it, "Key", "LordOS_In:AAAAAAAAAAAAAAAAAAAACQ==:now:0:LordOS_Item") && add(it, "Value", "of nobody"), "one of an entry that is gone");
+        it = add(mc, "Item", NULL);
+        ok(add(it, "Key", "LordOS_In:AAAAAAAAAAAAAAAAAAAAAg==:now:0:Else") && add(it, "Value", "not ours"), "one that isn't ours");
+        b.major = 4; b.minor = 0;
+        sm_free(o);
+        ok(!kdbxw_write(&b, COMP, &o, &n, err, sizeof err), "4.x");
+        kdbxw_free(&b);
+        ok(!kdbxw_open(&b, o, n, COMP, err, sizeof err) && eq(kdbxw_custom(xml_child(kdbxw_top(&b), "Entry"), "LordOS_Item"), "back") && !kdbxw_custom(xml_child(kdbxw_top(&b), "Entry"), "Else"), "they are put back");
+        XNode *cd = xml_child(kdbxw_meta(&b), "CustomData");
+        int left = 0;
+        for (int k = 0; cd && k < cd->nkids; k++) left += !strncmp(xml_text(xml_child(cd->kids[k], "Key")), "LordOS_In:", 10);
+        ok(!left, "and the lost ones gone");
+        kdbxw_free(&b);
+        sm_free(o);
+        /* what 3.1 can't hold is refused, never written as something else */
+        d.kdf.alg = KDBX_KDF_ARGON2ID;
+        ok(kdbxw_write(&d, COMP, &o, &n, err, sizeof err) && eq(err, "old-format") && !o, "Argon2 isn't for 3.1");
+        d.kdf.alg = KDBX_KDF_AES;
+        ok(!kdbxw_public_set(&d, "x", (const uint8_t *)"y", 1) && kdbxw_write(&d, COMP, &o, &n, err, sizeof err) && eq(err, "old-format"), "nor public data");
+        kdbxw_to4(&d);
+        ok(!kdbxw_write(&d, COMP, &o, &n, err, sizeof err) && rd32(o + 8) == 0x00040001 && !kdbxw_verify(&d, o, n, COMP, err, sizeof err), "unless the person asks for 4.1");
+        sm_free(o);
+        kdbxw_free(&d);
+        sm_free(f.p);
+    }
+}
+
+/* Notes that lie, in the custom data of a 3.1 file: entries inside a note, that another one names; one that names what it is in; the same
+ * twice; and entries where there shouldn't be any. Only what hangs from Root is an entry: the rest is left as it is, and the file is
+ * written as 3.1 and as 4.1 and reads the same */
+static void test_v3_lies(void) {
+#define U1 "AAAAAAAAAAAAAAAAAAAAAQ=="
+#define U2 "AAAAAAAAAAAAAAAAAAAAAg=="
+#define U3 "AAAAAAAAAAAAAAAAAAAAAw=="
+#define NOTE(u, name, v, more) "<Item><Key>LordOS_In:" u ":now:0:" name "</Key><Value>" v "</Value>" more "</Item>"
+#define ENT(u, more) "<Entry><UUID>" u "</UUID>" more "</Entry>"
+    static const struct { const char *meta, *more, *want; int left; } c[] = {
+        /* an entry inside a note, which a later one names; and an earlier one */
+        { NOTE(U2, "LordOS_Item", "a", ENT(U3, "")) NOTE(U3, "LordOS_Item", "b", ""), "", NULL, 1 },
+        { NOTE(U3, "LordOS_Item", "b", "") NOTE(U2, "LordOS_Item", "a", ENT(U3, "")), "", NULL, 1 },
+        { NOTE(U2, "LordOS_Item", "a", ENT(U3, "")) NOTE(U3, "PreviousParentGroup", U1, "") NOTE(U2, "LordOS_Item", "c", ""), "", "c", 1 },
+        /* with the id of one that is there, and again; it isn't the one that is meant */
+        { NOTE(U3, "LordOS_Item", "a", ENT(U2, "") ENT(U2, "")) NOTE(U2, "LordOS_Item", "b", ""), "", "b", 1 },
+        /* a note that names the entry it is inside of */
+        { "<Item><Key>x</Key><Value>y</Value>" ENT(U3, "<CustomData>" NOTE(U3, "LordOS_Item", "a", "") "</CustomData>") "</Item>" NOTE(U3, "LordOS_Item", "b", ""), "", NULL, 1 },
+        /* two for one: the first */
+        { NOTE(U2, "LordOS_Item", "a", "") NOTE(U2, "LordOS_Item", "b", ""), "", "a", 0 },
+        /* entries with notes of ours in Meta and beside Root */
+        { "<Item><Key>x</Key><Value>y</Value>" ENT(U2, "<PreviousParentGroup>" U1 "</PreviousParentGroup><CustomData><Item><Key>LordOS_Item</Key><Value>n</Value></Item></CustomData>") "</Item>" NOTE(U2, "LordOS_Item", "b", ""),
+          "<Other>" ENT(U2, "<CustomData><Item><Key>LordOS_Item</Key><Value>n</Value></Item></CustomData>") "</Other><Root>" ENT(U3, "<PreviousParentGroup>" U1 "</PreviousParentGroup>") "</Root>", "b", 1 },
+    };
+    for (size_t i = 0; i < sizeof c / sizeof *c; i++) for (int own = 0; own < 2; own++) {
+        char x[4096], err[64] = "", where[160] = "";
+        KdbxDoc d;
+        Buf f = { .max = 1u << 20 };
+        const uint8_t u2[16] = { [15] = 2 };
+        snprintf(x, sizeof x, "<KeePassFile><Meta>%s%s%s</Meta><Root><Group><UUID>" U1 "</UUID>" ENT(U2, "%s") "</Group></Root>%s</KeePassFile>", "<CustomData>", c[i].meta, "</CustomData>",
+                 own ? "<CustomData><Item><Key>LordOS_X</Key><Value>own</Value></Item></CustomData>" : "", c[i].more);
+        ok(!seal_v3(COMP, (const uint8_t *)x, strlen(x), &f) && !kdbxw_open(&d, f.p, f.n, COMP, err, sizeof err), "notes that lie: it opens");
+        sm_free(f.p);
+        XNode *e = kdbxw_find(&d, "Entry", u2);
+        const char *v = kdbxw_custom(e, "LordOS_Item");
+        ok(c[i].want ? eq(v, c[i].want) : !v, "what the notes of its own say");
+        ok(!own || eq(kdbxw_custom(e, "LordOS_X"), "own"), "and what it had");
+        ok(!!xml_child(kdbxw_meta(&d), "CustomData") == c[i].left, "what isn't a note of ours stays");
+        for (int four = 0; four < 2; four++) {
+            uint8_t *o = NULL;
+            size_t n = 0;
+            KdbxDoc b;
+            if (four) kdbxw_to4(&d);
+            int fine = !kdbxw_write(&d, COMP, &o, &n, err, sizeof err) && !kdbxw_open(&b, o, n, COMP, err, sizeof err);
+            ok(fine && b.major == 3 + four, "written");
+            if (fine) { ok(kdbxw_equal(&d, &b, where, sizeof where), "and it reads the same"); if (where[0]) printf("  %zu %d %d: %s\n", i, own, four, where); kdbxw_free(&b); }
+            sm_free(o);
+        }
+        kdbxw_free(&d);
+    }
+}
+
+/* A key file alone, and the same key file with an empty password, are two keys. Nothing typed opens both; and with no key file it is
+ * the empty password */
+static void test_blank(void) {
+    static const uint8_t kf[] = "a key file of any kind";
+    for (int which = 0; which < 3; which++) for (int v = 3; v < 5; v++) {
+        uint8_t c[32], other[32], *o;
+        size_t n;
+        char err[64];
+        KdbxDoc d;
+        ImpList l;
+        ok(!kdbx_composite(which ? "" : NULL, which < 2 ? kf : NULL, which < 2 ? sizeof kf : 0, c, err, sizeof err) &&
+           !kdbx_composite(which ? NULL : "", kf, sizeof kf, other, err, sizeof err) && memcmp(c, other, 32), "two keys");
+        kdbxw_new(&d, "T", 1700000000);
+        d.kdf = FAST;
+        d.major = v;
+        kdbxw_str_set(kdbxw_entry_add(kdbxw_top(&d), NULL, 1700000000), "Title", "t", 0);
+        ok(!kdbxw_write(&d, c, &o, &n, err, sizeof err), "a file");
+        memset(&l, 0, sizeof l);
+        ok(!kdbx_parse(o, n, "", which < 2 ? kf : NULL, which < 2 ? sizeof kf : 0, &l) && l.n == 1 && !l.err[0], "nothing typed opens it");
+        imp_free(&l);
+        memset(&l, 0, sizeof l);
+        ok(kdbx_parse(o, n, "x", which < 2 ? kf : NULL, which < 2 ? sizeof kf : 0, &l) && eq(l.err, "bad-password"), "something typed doesn't");
+        imp_free(&l);
+        memset(&l, 0, sizeof l);
+        ok(kdbx_parse(o, n, "", (const uint8_t *)"another", 7, &l) && eq(l.err, "bad-password"), "nor another key file");
+        imp_free(&l);
+        sm_free(o);
+        kdbxw_free(&d);
+    }
+}
+
+/* 4.0 stays 4.0, until an entry remembers the group it came from */
+static void test_v40(void) {
+    KdbxDoc d, b;
+    uint8_t *o;
+    size_t n;
+    char err[64];
+    kdbxw_new(&d, "T", 1700000000);
+    d.kdf = FAST;
+    d.minor = 0;
+    XNode *e = kdbxw_entry_add(kdbxw_top(&d), NULL, 1700000000), *g = kdbxw_group_add(kdbxw_top(&d), "G", NULL, 1700000000);
+    kdbxw_str_set(e, "Title", "t", 0);
+    kdbxw_custom_set(e, "LordOS_Item", "{}");
+    ok(!kdbxw_write(&d, COMP, &o, &n, err, sizeof err) && rd32(o + 8) == 0x00040000, "4.0");
+    ok(!kdbxw_open(&b, o, n, COMP, err, sizeof err) && b.major == 4 && b.minor == 0 && kdbxw_equal(&d, &b, NULL, 0), "the same");
+    kdbxw_free(&b);
+    sm_free(o);
+    ok(!kdbxw_move(e, g, 1700000001) && !kdbxw_write(&d, COMP, &o, &n, err, sizeof err) && rd32(o + 8) == 0x00040001, "4.1 when it has something of 4.1");
+    sm_free(o);
     kdbxw_free(&d);
 }
 
@@ -376,7 +584,7 @@ static void test_floods(void) {
         KdbxFld *a = sm_alloc(sizeof(KdbxFld) * (size_t)n);
         for (int i = 0; i < n; i++) a[i] = (KdbxFld){ 200, (uint8_t *)sm_strdup("v"), 1 };
         if (inner) { d.inner = a; d.ninner = n; } else { d.outer = a; d.nouter = n; }
-        ok(!plaintext(&d, &p) && !seal(&d, COMP, &p, &f), "a flood");
+        ok(!plaintext(&d, NULL, NULL, &p) && !seal(&d, COMP, &p, &f), "a flood");
         int r = kdbxw_open(&b, f.p, f.n, COMP, err, sizeof err);
         ok(n > KDBX_MAX_FIELDS ? r && eq(err, "too-big") : !r && kdbxw_equal(&d, &b, NULL, 0), "header fields are bounded");
         if (!r) kdbxw_free(&b);
@@ -390,7 +598,7 @@ static void test_floods(void) {
 }
 
 static void test_tamper(void) {
-    for (int cipher = 0; cipher < 2; cipher++) {
+    for (int cipher = 0; cipher < 3; cipher++) {
         KdbxDoc d, b;
         uint8_t *f;
         size_t n;
@@ -478,7 +686,7 @@ static void test_fresh(void) {
     ok(memcmp(x.kdf, y.kdf, x.kdflen), "a new KDF salt every time");
     ok(memcmp(a + 12 + 21 + 9 + 5, b + 12 + 21 + 9 + 5, 32) && memcmp(a + 12 + 21 + 9 + 37 + 5, b + 12 + 21 + 9 + 37 + 5, 12), "a new seed and nonce");
     Buf p1 = { 0 }, p2 = { 0 };
-    ok(!plaintext(&d, &p1) && !plaintext(&d, &p2) && p1.n == p2.n && memcmp(p1.p + 14, p2.p + 14, 64), "a new inner key");
+    ok(!plaintext(&d, NULL, NULL, &p1) && !plaintext(&d, NULL, NULL, &p2) && p1.n == p2.n && memcmp(p1.p + 14, p2.p + 14, 64), "a new inner key");
     sm_free(p1.p);
     sm_free(p2.p);
     kdbx_raw_free(&x);
@@ -629,6 +837,11 @@ int main(void) {
     test_unknown();
     test_real_files();
     test_v3();
+    test_v3_stays();
+    test_loose();
+    test_v40();
+    test_blank();
+    test_v3_lies();
     test_floods();
     test_tamper();
     test_ready();

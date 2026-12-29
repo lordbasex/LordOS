@@ -219,6 +219,162 @@ static void test_foreign(void) {
     kdbxw_free(&d);
 }
 
+/* the item called title, saved as its page does with one field changed (apps/passwords/Detail.jsx): what is hidden and wasn't shown is
+ * only "keep", and an empty field without a name of its own isn't sent. value NULL: that field is taken away */
+static void set_field(VModel *m, const char *title, const char *field, const char *value) {
+    VEntry *e = NULL;
+    for (int i = 0; i < m->n; i++) if (eq(m->e[i]->title, title)) e = m->e[i];
+    VjB b;
+    vb_init(&b);
+    vb_open(&b, '{');
+    vb_ks(&b, "id", e->id); vb_ks(&b, "cat", e->cat); vb_ks(&b, "title", e->title); vb_ks(&b, "notes", e->notes ? e->notes : "");
+    vb_key(&b, "f");
+    vb_open(&b, '[');
+    int hit = 0;
+    for (int i = 0; i < e->nf; i++) {
+        const VField *f = &e->f[i];
+        int mine = !hit && (eq(f->k, field) || eq(f->l, field)), hid = eq(f->t, "hidden") || eq(f->t, "totp");
+        hit |= mine;
+        if ((mine && !value) || (!mine && !f->v[0] && !f->l)) continue;
+        vb_sep(&b);
+        vb_open(&b, '{');
+        vb_ks(&b, "k", f->k); vb_ks(&b, "t", f->t);
+        if (f->l) vb_ks(&b, "l", f->l);
+        if (mine) vb_ks(&b, "v", value); else if (hid && f->v[0]) vb_kb(&b, "keep", 1); else vb_ks(&b, "v", f->v);
+        vb_close(&b, '}');
+    }
+    vb_close(&b, ']');
+    vb_close(&b, '}');
+    Vj j;
+    char err[64];
+    ok(hit && !vj_parse(&j, b.p, strlen(b.p)), "a field to change");
+    ok(!vm_upsert(m, &j, 0, NULL, err, sizeof err), "saved");
+    vj_free(&j);
+    vb_free(&b);
+}
+
+/* one field of one item changed, through the view; what is in the entry then */
+static void edit_one(KdbxDoc *d, const char *title, const char *field, const char *value) {
+    VModel m, v;
+    ok(!kmap_load(&m, d), "load");
+    set_field(&m, title, field, value);
+    ok(!kmap_store(d, &m, NOW + 5) && !kmap_load(&v, d), "store");
+    ok(m.n == v.n, "the same items");
+    vm_free(&m);
+    vm_free(&v);
+}
+
+/* An entry of another program, one field changed: everything else keeps its name, its value and whether it is protected. All of
+ * it was rewritten in 0.8.10.5, and the program that made it stopped finding its 2FA code. */
+static void test_kept(void) {
+    static const char *const forms[][9] = {
+        { "TimeOtp-Secret-Base32", "GEZDGNBVGY3TQOJQ", "TimeOtp-Period", "60", "TimeOtp-Length", "8", "TimeOtp-Algorithm", "HMAC-SHA-256" },
+        { "TOTP Seed", "GEZD GNBV GY3T QOJQ", "TOTP Settings", "60;8" }, { "TOTP Seed", "GEZDGNBVGY3TQOJQ", "TOTP Settings", "30;S" },
+        { "TimeOtp-Secret-Hex", "3132333435" }, { "HmacOtp-Secret-Base32", "GEZDGNBVGY3TQOJQ", "HmacOtp-Counter", "3" },
+        { "otp", "otpauth://totp/A:b?secret=GEZDGNBVGY3TQOJQ&period=30&digits=5&issuer=Steam&encoder=steam" },
+        { "otp", "key=GEZDGNBVGY3TQOJQ&step=60&size=8" }, { "otp", "otpauth://totp/A:b?secret=GEZDGNBVGY3TQOJQ&digits=6" }, { "otp", "what is this" } };
+    for (size_t i = 0; i < sizeof forms / sizeof *forms; i++) for (int twice = 0; twice < 2; twice++) {
+        KdbxDoc d;
+        kdbxw_new(&d, "Root", NOW);
+        XNode *e = kdbxw_entry_add(kdbxw_top(&d), NULL, NOW);
+        kdbxw_str_set(e, "Title", "one", 1); kdbxw_str_set(e, "UserName", "u", 1); kdbxw_str_set(e, "Password", "p", 1); kdbxw_str_set(e, "URL", "", 0); kdbxw_str_set(e, "Notes", "n", 1);
+        for (int k = 0; forms[i][k]; k += 2) kdbxw_str_set(e, forms[i][k], forms[i][k + 1], !k);
+        kdbxw_str_set(e, "Empty", "", 0); kdbxw_str_set(e, "Empty and hidden", "", 1); kdbxw_str_set(e, "KP2A_URL_3", "https://three", 0); kdbxw_str_set(e, "KP2A_URL_7", "https://seven", 1);
+        int n = 0, p, now = 0;
+        for (int k = 0; k < e->nkids; k++) n += eq(e->kids[k]->name, "String");
+        edit_one(&d, "one", "password", "new");
+        if (twice) edit_one(&d, "one", "password", "newer");
+        for (int k = 0; k < e->nkids; k++) now += eq(e->kids[k]->name, "String");
+        ok(now == n, "no attribute more, none less");
+        for (int k = 0; forms[i][k]; k += 2) ok(eq(kdbxw_str(e, forms[i][k], &p), forms[i][k + 1]) && p == !k, forms[i][k]);
+        ok(eq(kdbxw_str(e, "Password", &p), twice ? "newer" : "new") && p, "the change");
+        ok(eq(kdbxw_str(e, "Title", &p), "one") && p && eq(kdbxw_str(e, "UserName", &p), "u") && p && eq(kdbxw_str(e, "Notes", &p), "n") && p, "protected ones stay so");
+        ok(eq(kdbxw_str(e, "Empty", &p), "") && !p && eq(kdbxw_str(e, "Empty and hidden", &p), "") && p && kdbxw_str(e, "URL", NULL), "empty ones stay");
+        ok(eq(kdbxw_str(e, "KP2A_URL_3", &p), "https://three") && !p && eq(kdbxw_str(e, "KP2A_URL_7", &p), "https://seven") && p, "addresses keep their number");
+        kdbxw_free(&d);
+    }
+    /* the code itself changed: in the form it had */
+    static const struct { const char *was[8]; const char *value; const char *now[8]; } to[] = {
+        { { "TimeOtp-Secret-Base32", "GEZDGNBVGY3TQOJQ", "TimeOtp-Period", "60", "TimeOtp-Length", "8" }, "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&digits=7&algorithm=SHA512",
+          { "TimeOtp-Secret-Base32", "JBSWY3DPEHPK3PXP", "TimeOtp-Period", "30", "TimeOtp-Length", "7", "TimeOtp-Algorithm", "HMAC-SHA-512" } },
+        { { "TimeOtp-Secret-Base32", "GEZDGNBVGY3TQOJQ", "TimeOtp-Period", "60", "TimeOtp-Length", "8" }, "jbsw y3dp ehpk 3pxp", { "TimeOtp-Secret-Base32", "JBSWY3DPEHPK3PXP", "TimeOtp-Period", "60", "TimeOtp-Length", "8" } },
+        { { "TOTP Seed", "GEZDGNBVGY3TQOJQ", "TOTP Settings", "60;8" }, "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP", { "TOTP Seed", "JBSWY3DPEHPK3PXP", "TOTP Settings", "30;6" } },
+        { { "TOTP Seed", "GEZDGNBVGY3TQOJQ" }, "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&algorithm=SHA256", { "otp", "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&algorithm=SHA256" } },
+        { { "otp", "otpauth://totp/A:b?secret=GEZDGNBVGY3TQOJQ&digits=5&encoder=steam" }, "JBSWY3DPEHPK3PXP", { "otp", "otpauth://totp/A:b?secret=JBSWY3DPEHPK3PXP&digits=5&encoder=steam" } },
+        { { "otp", "key=GEZDGNBVGY3TQOJQ&step=60&size=8" }, "JBSWY3DPEHPK3PXP", { "otp", "key=JBSWY3DPEHPK3PXP&step=60&size=8" } },
+        { { "otp", "key=GEZDGNBVGY3TQOJQ&step=60&size=8" }, "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP", { "otp", "key=JBSWY3DPEHPK3PXP&step=30&size=6" } },
+        { { "TimeOtp-Secret-Base32", "GEZDGNBVGY3TQOJQ", "TimeOtp-Period", "60" }, NULL, { NULL } } };
+    for (size_t i = 0; i < sizeof to / sizeof *to; i++) {
+        KdbxDoc d;
+        kdbxw_new(&d, "Root", NOW);
+        XNode *e = kdbxw_entry_add(kdbxw_top(&d), NULL, NOW);
+        kdbxw_str_set(e, "Title", "one", 0); kdbxw_str_set(e, "Password", "p", 1);
+        for (int k = 0; k < 8 && to[i].was[k]; k += 2) kdbxw_str_set(e, to[i].was[k], to[i].was[k + 1], !k);
+        edit_one(&d, "one", "totp", to[i].value);
+        int n = 0, want = 0;
+        for (int k = 0; k < 8 && to[i].now[k]; k += 2, want++) if (!eq(kdbxw_str(e, to[i].now[k], NULL), to[i].now[k + 1])) printf("  %zu: %s is %s\n", i, to[i].now[k], kdbxw_str(e, to[i].now[k], NULL)), ok(0, "a new code, in the form it had");
+        for (int k = 0; k < e->nkids; k++) n += eq(e->kids[k]->name, "String");
+        ok(n == want + 2, "nothing left of the code before");
+        XNode *h = xml_child(e, "History");
+        ok(h && eq(kdbxw_str(h->kids[h->nkids - 1], to[i].was[0], NULL), to[i].was[1]), "which is in its past");
+        kdbxw_free(&d);
+    }
+}
+
+/* what 0.8.10.5 left of a 2FA code goes back to how it was, once, when the vault is next saved; and nothing the person did does */
+static void test_repair(void) {
+#define NOTE(a) "{\"v\":1,\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"a\":\"Password\"},{\"k\":\"totp\",\"t\":\"totp\",\"a\":\"" a "\"}]}"
+#define URI "otpauth://totp/?secret=GEZDGNBVGY3TQOJQ&period=60&digits=8"
+#define STEAM "otpauth://totp/A:b?secret=GEZDGNBVGY3TQOJQ&digits=5&encoder=steam"
+    static const struct { const char *past[4], *name, *value, *note; int back; } t[] = {
+        { { "TimeOtp-Secret-Base32", "GEZDGNBVGY3TQOJQ", "TimeOtp-Period", "60" }, "otp", URI, NOTE("otp"), 0 },      /* 8 digits: it wasn't that */
+        { { "TOTP Seed", "GEZD GNBV GY3T QOJQ", "TOTP Settings", "60;8" }, "otp", URI, NOTE("otp"), 1 },
+        { { "TOTP Seed", "GEZD GNBV GY3T QOJQ", "TOTP Settings", "60;8" }, "otp", URI "&issuer=x", NOTE("otp"), 0 },  /* put there by the person */
+        { { "TOTP Seed", "GEZD GNBV GY3T QOJQ", "TOTP Settings", "60;8" }, "otp", URI, NULL, 0 },                     /* not ours */
+        { { "TOTP Seed", "JBSWY3DPEHPK3PXP", "TOTP Settings", "60;8" }, "otp", URI, NOTE("otp"), 0 },                 /* another code */
+        { { NULL }, "Totp", STEAM, NOTE("Totp"), 2 }, { { NULL }, "Totp", "key=GEZDGNBVGY3TQOJQ&size=8", NOTE("Totp"), 2 },
+        { { NULL }, "Totp", "what is this", NOTE("Totp"), 0 }, { { NULL }, "Totp", STEAM, NULL, 0 },
+        { { NULL }, "Totp", STEAM, "{\"v\":1,\"f\":[{\"k\":\"c1\",\"t\":\"totp\",\"l\":\"Totp\",\"a\":\"Totp\"}]}", 0 } };
+    for (size_t i = 0; i < sizeof t / sizeof *t; i++) {
+        KdbxDoc d;
+        VModel m, v;
+        char where[200] = "";
+        kdbxw_new(&d, "Root", NOW);
+        XNode *e = kdbxw_entry_add(kdbxw_top(&d), NULL, NOW), *o = kdbxw_entry_add(kdbxw_top(&d), NULL, NOW);
+        kdbxw_str_set(o, "Title", "other", 0); kdbxw_str_set(o, "Password", "o", 1);
+        kdbxw_str_set(e, "Title", "one", 0); kdbxw_str_set(e, "Password", "p", 1);
+        for (int k = 0; k < 4 && t[i].past[k]; k += 2) kdbxw_str_set(e, t[i].past[k], t[i].past[k + 1], !k);
+        kdbxw_history_push(e, 20);
+        for (int k = 0; k < 4 && t[i].past[k]; k += 2) kdbxw_str_del(e, t[i].past[k]);
+        kdbxw_str_set(e, t[i].name, t[i].value, 1);
+        if (t[i].note) kdbxw_custom_set(e, "LordOS_Item", t[i].note);
+        kdbxw_time_set(e, "LastModificationTime", NOW + 1);
+        ok(!kmap_load(&m, &d), "load");
+        ok(eq(kdbxw_str(e, t[i].name, NULL), t[i].value), "looking changes nothing");
+        set_field(&m, "other", "password", "x");
+        ok(!kmap_store(&d, &m, NOW + 9), "another item changed");
+        if (t[i].back == 1) {
+            int p;
+            ok(!kdbxw_str(e, "otp", NULL) && eq(kdbxw_str(e, "TOTP Seed", &p), "GEZD GNBV GY3T QOJQ") && p && eq(kdbxw_str(e, "TOTP Settings", &p), "60;8") && !p, "as it was");
+        } else if (t[i].back == 2) ok(!kdbxw_str(e, "Totp", NULL) && eq(kdbxw_str(e, "otp", NULL), t[i].value), "its name again");
+        else ok(eq(kdbxw_str(e, t[i].name, NULL), t[i].value) && !kdbxw_str(e, "TOTP Seed", NULL), "the person's stays");
+        ok(xml_child(e, "History")->nkids == 1 && kdbxw_time(e, "LastModificationTime") == NOW + 1, "its past and its date");
+        ok(!kmap_load(&v, &d) && kmap_same(&m, get, &d, &v, get, &d, where, sizeof where), "the item is the same");
+        if (where[0]) printf("  %zu differs: %s\n", i, where);
+        /* and an edit after it leaves the code alone */
+        vm_free(&v);
+        char *was = sm_strdup(t[i].back == 1 ? "GEZD GNBV GY3T QOJQ" : t[i].value);
+        edit_one(&d, "one", "password", "new");
+        ok(eq(kdbxw_str(e, t[i].back == 1 ? "TOTP Seed" : t[i].back ? "otp" : t[i].name, NULL), was), "after an edit too");
+        sm_free(was);
+        vm_free(&m);
+        kdbxw_free(&d);
+    }
+#undef NOTE
+#undef URI
+#undef STEAM
+}
+
 static void test_fit(void) {
     static const char bad[] = "{\"v\":1,\"meta\":{},\"tags\":[],\"cats\":[{\"id\":\"a\",\"name\":\"A\\u0001\",\"icon\":\"x\",\"parent\":\"b\"},{\"id\":\"b\",\"name\":\"B\",\"icon\":\"x\",\"parent\":\"a\"},{\"id\":\"a\",\"name\":\"dup\"},{\"id\":\"internet\",\"name\":\"no\"},{\"id\":\"c\",\"name\":\"C\",\"icon\":\"x\",\"parent\":\"gone\"}],"
         "\"entries\":[{\"id\":\"" ID(1) "\",\"cat\":\"deleted\",\"title\":\"t\",\"f\":[],\"att\":[]}]}";
@@ -681,6 +837,8 @@ int main(int argc, char **argv) {
     test_changes();
     test_memory_ends();
     test_foreign();
+    test_kept();
+    test_repair();
     test_fit();
     test_merge();
     test_lost_write();

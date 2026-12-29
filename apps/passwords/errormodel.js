@@ -7,7 +7,7 @@ export const ERROR_TEXTS = Object.freeze({
     'keyfile-short', 'keyfile-write', 'unknown-format', 'bad-password', 'encrypted-export', 'unsupported-cipher', 'unsupported-kdf',
     'too-big', 'no-qr', 'not-an-image', 'last-slot', 'exists', 'busy', 'file', 'fido-timeout', 'fido-pin-required', 'fido-pin-invalid',
     'fido-pin-blocked', 'fido-no-credential', 'fido-no-hmac', 'fido-denied', 'fido-restricted', 'unavailable', 'bad-keyfile', 'new-key',
-    'too-many', 'missing-factor', 'no-slot']),
+    'too-many', 'missing-factor', 'no-slot', 'old-format']),
   ...same('passwords.file.err.', ['ways-stale', 'read-only', 'waiting', 'changed-now', 'unconfirmed', 'read-back', 'different', 'prove', 'that-key', 'cancelled',
     'not-saved', 'changed-outside', 'no-disk', 'missing', 'readonly', 'full', 'io', 'place-name', 'place-gone', 'place-notfile', 'place-nofolder',
     'place-exists', 'place-network', 'place-cloud', 'place-temp', 'place-outside', 'place-trash', 'place-hidden', 'place-protected', 'place-shared',
