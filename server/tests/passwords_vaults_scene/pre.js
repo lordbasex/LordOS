@@ -31,6 +31,7 @@
   const listed = () => V.vaults.filter((v) => v.no !== V.fresh).map(({ items, more, look, ...v }) => v);
   const event = (e, no) => out.push({ id: 0, kind: 'evt', data: e, ...(no ? { vault: no } : {}) });
   V.changed = () => out.push({ id: 0, kind: 'vaults', vault: 0, data: { max: 16, save: 0, gone: V.gone, vaults: listed() } });
+  V.came = (place) => out.push({ id: 0, kind: 'came', vault: 0, data: place });
   V.lock = (v) => { v.open = false; event({ ev: 'locked', v: 'main' }, v.no); V.changed(); };
   const full = (e) => ({ ...e, pwch: now - 20 * DAY, f: [{ k: 'username', t: 'text', v: e.sub }, { k: 'password', t: 'hidden', has: true }, { k: 'url', t: 'url', v: e.url }], tags: [], att: [], hist: [] });
   const answer = (op, q, no) => {
@@ -64,6 +65,10 @@
     if (verb === 'left') { if (V.fresh === a[0]) { V.vaults = V.vaults.filter((v) => v.no !== a[0]); V.fresh = -1; } return { ok: true }; }
     if (verb === 'remove') { V.vaults = V.vaults.filter((v) => v.no !== a[0]); V.changed(); return { ok: true }; }
     if (verb === 'lock') { for (const v of V.vaults) if (v.open) V.lock(v); return { ok: true }; }
+    if (verb === 'cloud-accounts') return V.accounts || [];
+    if (verb === 'cloud-on') { of(a[0]).cloud = { account: a[1], object: a[2], state: 'send', why: '', which: '', checked: 0, theirs: false, beside: [] }; V.changed(); return { ok: true }; }
+    if (verb === 'cloud-off') { delete of(a[0]).cloud; V.changed(); return { ok: true }; }
+    if (verb === 'cloud-do' || verb === 'cloud-fetch') return { ok: true };
     if (verb === 'told') { V.gone = undefined; V.changed(); return { ok: true }; }
     if (verb === 'same') return { no: V.same ?? -1 };
     if (verb === 'copy-of') return { no: V.copyOf ?? -1 };
