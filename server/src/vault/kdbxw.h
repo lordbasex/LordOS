@@ -41,6 +41,9 @@ enum {
 /* A key derivation made before it is needed, with its own fresh salt: kdbxw_ready can run in another thread, so that
  * saving doesn't wait for Argon2. It serves one write. In smem (it holds the key). */
 typedef struct { int ok; KdbxKdf kdf; uint8_t comp[32], salt[32], tk[32]; } KdbxReady;
+/* A file whose key has the answer of a security key in it (kdbx.h): that answer is to its salt. With another salt and the same key it would be a file that
+ * nobody opens again, so the salt is kept with the key it goes with, and kdbxw_write refuses ("kept-salt") any other key, or another cost, for it. */
+typedef struct { KdbxKdf kdf; uint8_t comp[32], salt[32], tk[32]; } KdbxKept;
 
 typedef struct {
     XNode *root;                        /* <KeePassFile>; protected values in the clear */
@@ -54,6 +57,7 @@ typedef struct {
     unsigned notes;
     uint8_t *tk;                        /* smem: what the KDF gave for the file last opened or written */
     KdbxReady *ready;                   /* the caller's, or NULL */
+    KdbxKept *kept;                     /* smem, the document's: written with this salt and no other */
 } KdbxDoc;
 
 extern size_t kdbxw_max_plain;          /* contents before encrypting, attachments included: 256 MiB */
@@ -65,6 +69,10 @@ int  kdbxw_new(KdbxDoc *d, const char *name, int64_t now);
 /* comp: kdbx_composite. err: kdbx_parse's codes. */
 int  kdbxw_open(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[32], char *err, size_t errn);
 void kdbxw_free(KdbxDoc *d);
+/* The same for a file that a security key's answer goes into. tk: what its derivation gives (kdbx_key_fits). mix: for a 3.1 one, and then it is never written */
+int  kdbxw_open_key(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[32], const uint8_t tk[32], const uint8_t *mix, char *err, size_t errn);
+/* d, just opened with comp from these bytes, is written from now on with the salt it has. -1: it can't be (3.1, no memory, no salt of 32 bytes) */
+int  kdbxw_keep_salt(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[32]);
 /* The file, in smem. It runs the KDF. err: "memory", "too-big", "too-deep", "bad-text", "bad-kdf", "random", "corrupt",
  * "old-format": a 3.1 file with what only 4.x can hold (Argon2, public custom data). */
 int  kdbxw_write(KdbxDoc *d, const uint8_t comp[32], uint8_t **out, size_t *outlen, char *err, size_t errn);

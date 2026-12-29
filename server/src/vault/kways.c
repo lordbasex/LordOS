@@ -49,6 +49,15 @@ int kways_new(KWays *k, uint8_t ring[32], const uint8_t comp[32]) {
     return kways_wrap(k, ring, comp);
 }
 
+int kways_again(KWays *k, const uint8_t ring[32], const uint8_t comp[32]) { return kways_is_both(k) ? -1 : kways_wrap(k, ring, comp); }
+int kways_challenge(KWays *k, const uint8_t salt[32]) {
+    if (kways_is_both(k)) return -1;
+    k->v = salt ? 3 : 1;
+    if (salt) memcpy(k->salt, salt, 32); else memset(k->salt, 0, 32);
+    return 0;
+}
+const uint8_t *kways_challenge_of(const KWays *k) { return k->v == 3 ? k->salt : NULL; }
+
 int kways_file_key(const KWays *k, const uint8_t ring[32], uint8_t comp[32]) {
     uint8_t ad[32];
     memcpy(ad, "LordOS file key1", 16);
@@ -381,8 +390,9 @@ size_t kways_write(const KWays *k, uint8_t o[KWAYS_BYTES]) {
     size_t n = 0;
 #define PUT(p, l) do { memcpy(o + n, p, l); n += l; } while (0)
     if (kways_is_both(k)) return write_both(k, o);
-    o[n++] = 1;
+    o[n++] = k->v == 3 ? 3 : 1;
     PUT(k->id, 16); PUT(k->nonce, 24); PUT(k->ct, 32); PUT(k->mac, 16);
+    if (k->v == 3) PUT(k->salt, 32);
     o[n++] = (uint8_t)k->n;
     for (int i = 0; i < k->n; i++) {
         const KWay *w = &k->w[i];
@@ -405,9 +415,10 @@ int kways_parse(KWays *k, const uint8_t *p, size_t n) {
     if (!p) return -1;
     GET(b, 1);
     if (b[0] == 2) return parse_both(k, p, n);
-    if (b[0] != 1) goto bad;
-    k->v = 1;
+    if (b[0] != 1 && b[0] != 3) goto bad;
+    k->v = b[0];
     GET(k->id, 16); GET(k->nonce, 24); GET(k->ct, 32); GET(k->mac, 16);
+    if (k->v == 3) GET(k->salt, 32);
     GET(b, 1);
     if (b[0] > KWAYS_MAX) goto bad;
     for (int i = 0; i < b[0]; i++) {

@@ -169,6 +169,7 @@ typedef struct {
     uint32_t comp, inner_id;
     uint64_t rounds;
     int have_rounds, have_inner;
+    const uint8_t *mix;                 /* 3.1: a key's answer (kdbx_answer_part) */
 } Hdr;
 
 static int read_header(const uint8_t *d, size_t len, Hdr *h, ImpList *l) {
@@ -840,13 +841,21 @@ out:
     return rc;
 }
 
+static void v3_master(const Hdr *h, const uint8_t tk[32], uint8_t mk[32], Sha256 *s) {
+    sha256_init(s);
+    sha256_update(s, h->seed, 32);
+    if (h->mix) sha256_update(s, h->mix, 32);
+    sha256_update(s, tk, 32);
+    sha256_final(s, mk);
+}
+
 static int read_v3(const uint8_t *d, size_t len, const Hdr *h, const uint8_t comp[32], const uint8_t *known, ImpList *l, KdbxRaw *raw) {
     uint8_t tk[32], mk[32];
     if (known) memcpy(tk, known, 32);
     else if (transform(h, comp, tk, l)) return -1;
     if (raw) memcpy(raw->tk, tk, 32);
     Sha256 s2;
-    sha256_init(&s2); sha256_update(&s2, h->seed, 32); sha256_update(&s2, tk, 32); sha256_final(&s2, mk);
+    v3_master(h, tk, mk, &s2);
     sm_wipe(tk, sizeof tk);
     int rc = -1, badpad;
     size_t ptn = 0;
@@ -923,6 +932,71 @@ int kdbx_composite(const char *password, const uint8_t *keyfile, size_t kflen, u
     return give_err(composite(password, keyfile, kflen, comp, &l), &l, err, errn);
 }
 
+void kdbx_answer_part(const uint8_t answer[20], uint8_t mix[32]) { sha256(answer, 20, mix); }
+
+int kdbx_composite_key(const char *password, const uint8_t *keyfile, size_t kflen, const uint8_t *answer, uint8_t comp[32], char *err, size_t errn) {
+    if (!answer) return kdbx_composite(password, keyfile, kflen, comp, err, errn);
+    ImpList l;
+    Sha256 s;
+    uint8_t h[32];
+    memset(&l, 0, sizeof l);
+    sha256_init(&s);
+    if (password) { sha256(password, strlen(password), h); sha256_update(&s, h, 32); }
+    if (keyfile) {
+        if (kdbx_keyfile_key(keyfile, kflen, h)) { sm_wipe(&s, sizeof s); sm_wipe(h, sizeof h); return give_err(fail(&l, "bad-keyfile"), &l, err, errn); }
+        sha256_update(&s, h, 32);
+    }
+    kdbx_answer_part(answer, h);
+    sha256_update(&s, h, 32);
+    sha256_final(&s, comp);
+    sm_wipe(&s, sizeof s);
+    sm_wipe(h, sizeof h);
+    return 0;
+}
+
+const uint8_t *kdbx_challenge(const uint8_t *d, size_t len) {
+    ImpList l;
+    Hdr h;
+    Kdf k;
+    memset(&l, 0, sizeof l);
+    if (read_header(d, len, &h, &l)) return NULL;
+    if (h.major == 3) return h.seed;
+    return !read_kdf(h.kdf, h.kdflen, &k) && k.salt && k.saltlen == 32 ? k.salt : NULL;
+}
+
+int kdbx_key_fits(const uint8_t *d, size_t len, const uint8_t comp[32], const uint8_t *mix, uint8_t tk[32], char *err, size_t errn) {
+    ImpList l;
+    Hdr h;
+    memset(&l, 0, sizeof l);
+    if (read_header(d, len, &h, &l)) return give_err(-1, &l, err, errn);
+    if (h.major == 4 && len - h.hdr_end < 64) return give_err(fail(&l, "truncated"), &l, err, errn);
+    if (kdbx_turn) kdbx_turn(1);
+    int r = kdbx_hurry ? fail(&l, "cancelled") : transform(&h, comp, tk, &l);
+    if (kdbx_turn) kdbx_turn(0);
+    if (r) return give_err(-1, &l, err, errn);
+    struct { uint8_t mk[32], hk[64], bk[64], idx[8], x[32]; Sha512 s5; Sha256 s2; } k;
+    int ok;
+    if (h.major == 4) {
+        uint8_t one = 1;
+        wr64(k.idx, ~0ull);
+        sha512_init(&k.s5); sha512_update(&k.s5, h.seed, 32); sha512_update(&k.s5, tk, 32); sha512_update(&k.s5, &one, 1); sha512_final(&k.s5, k.hk);
+        sha512_init(&k.s5); sha512_update(&k.s5, k.idx, 8); sha512_update(&k.s5, k.hk, 64); sha512_final(&k.s5, k.bk);
+        hmac_sha256(k.bk, 64, d, h.hdr_end, k.x);
+        ok = vc_equal(k.x, d + h.hdr_end + 32, 32);
+    } else {
+        size_t n = 0;
+        int bad;
+        h.mix = mix;
+        v3_master(&h, tk, k.mk, &k.s2);
+        uint8_t *pt = h.hdr_end < len ? decrypt(&h, k.mk, d + h.hdr_end, len - h.hdr_end, &n, &bad) : NULL;
+        ok = pt && n >= 32 && vc_equal(pt, h.start, 32);
+        sm_free(pt);
+    }
+    sm_wipe(&k, sizeof k);
+    if (!ok) { sm_wipe(tk, 32); fail(&l, "bad-password"); }
+    return give_err(ok ? 0 : -1, &l, err, errn);
+}
+
 void (*kdbx_turn)(int on);
 _Atomic int kdbx_hurry;
 int kdbx_transform(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32], uint8_t out[32], char *err, size_t errn) {
@@ -934,12 +1008,13 @@ int kdbx_transform(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32], ui
     return give_err(r, &l, err, errn);
 }
 
-int kdbx_read_raw(const uint8_t *d, size_t len, const uint8_t comp[32], const uint8_t *known, KdbxRaw *r, char *err, size_t errn) {
+int kdbx_read_raw(const uint8_t *d, size_t len, const uint8_t comp[32], const uint8_t *known, const uint8_t *mix, KdbxRaw *r, char *err, size_t errn) {
     ImpList l;
     Hdr h;
     memset(&l, 0, sizeof l);
     memset(r, 0, sizeof *r);
     if (read_header(d, len, &h, &l)) return give_err(-1, &l, err, errn);
+    h.mix = h.major == 3 ? mix : NULL;
     r->major = h.major;
     r->minor = h.minor;
     r->cipher = h.alg;

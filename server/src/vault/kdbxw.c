@@ -1066,10 +1066,10 @@ static const char *check(const XNode *n, int depth, long *nodes) {
 
 static const char *header(const KdbxDoc *d, int minor, const uint8_t *salt, Buf *b, size_t *kdf, size_t *kdflen, const uint8_t **seed, const uint8_t **iv);
 
-static int open_known(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[32], const uint8_t *known, char *err, size_t errn) {
+static int open_known(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[32], const uint8_t *known, const uint8_t *mix, char *err, size_t errn) {
     KdbxRaw r;
     memset(d, 0, sizeof *d);
-    if (kdbx_read_raw(data, len, comp, known, &r, err, errn)) return -1;
+    if (kdbx_read_raw(data, len, comp, known, mix, &r, err, errn)) return -1;
     if ((d->tk = sm_alloc(32))) memcpy(d->tk, r.tk, 32);
     sm_wipe(r.tk, sizeof r.tk);
     d->root = r.root;
@@ -1107,13 +1107,31 @@ static int open_known(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t
 }
 
 int kdbxw_open(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[32], char *err, size_t errn) {
-    return open_known(d, data, len, comp, NULL, err, errn);
+    return open_known(d, data, len, comp, NULL, NULL, err, errn);
+}
+
+int kdbxw_open_key(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[32], const uint8_t tk[32], const uint8_t *mix, char *err, size_t errn) {
+    if (open_known(d, data, len, comp, tk, mix, err, errn)) return -1;
+    if (d->major != 3 ? !kdbxw_keep_salt(d, data, len, comp) : (d->kept = sm_alloc(sizeof *d->kept)) != NULL) return 0;      /* a 3.1 one: kept, and so refused by the writer */
+    kdbxw_free(d);
+    return fail(err, errn, "memory");
+}
+
+int kdbxw_keep_salt(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[32]) {
+    const uint8_t *salt = kdbx_challenge(data, len);
+    if (d->major == 3 || !salt || !d->tk) return -1;
+    if (!d->kept && !(d->kept = sm_alloc(sizeof *d->kept))) return -1;
+    d->kept->kdf = d->kdf;
+    memcpy(d->kept->comp, comp, 32);
+    memcpy(d->kept->salt, salt, 32);
+    memcpy(d->kept->tk, d->tk, 32);
+    return 0;
 }
 
 int kdbxw_verify(const KdbxDoc *d, const uint8_t *file, size_t n, const uint8_t comp[32], char *err, size_t errn) {
     KdbxDoc b;
     char where[160] = "";
-    if (!d->tk || open_known(&b, file, n, comp, d->tk, err, errn)) return -1;
+    if (!d->tk || open_known(&b, file, n, comp, d->tk, NULL, err, errn)) return -1;
     int same = kdbxw_equal(d, &b, where, sizeof where);
     kdbxw_free(&b);
     return same ? 0 : fail(err, errn, "corrupt");
@@ -1146,10 +1164,11 @@ void kdbxw_free(KdbxDoc *d) {
     kdbx_raw_free(&r);
     sm_free(d->kdfx);
     sm_free(d->tk);
+    sm_free(d->kept);
     memset(d, 0, sizeof *d);
 }
 
-void kdbxw_to4(KdbxDoc *d) { d->major = 4; d->minor = 1; }
+void kdbxw_to4(KdbxDoc *d) { if (!d->kept) { d->major = 4; d->minor = 1; } }      /* one with a security key's answer in its key stays as it is */
 
 int kdbxw_new(KdbxDoc *d, const char *name, int64_t now) {
     static const char *const prot[] = { "ProtectTitle", "False", "ProtectUserName", "False", "ProtectPassword", "True",
@@ -1596,11 +1615,14 @@ static const char *seal(const KdbxDoc *d, const uint8_t comp[32], Buf *plain, Bu
     char err[32] = "";
     static const char *const known[] = { "memory", "too-big", "kdf-memory", NULL };
     KdbxReady *rd = d->ready;
-    int use = rd && rd->ok && !d->kdfxlen && rd->kdf.alg == d->kdf.alg && rd->kdf.iter == d->kdf.iter && rd->kdf.mem_kib == d->kdf.mem_kib &&
+    const KdbxKept *kp = d->kept;
+    int use = !kp && rd && rd->ok && !d->kdfxlen && rd->kdf.alg == d->kdf.alg && rd->kdf.iter == d->kdf.iter && rd->kdf.mem_kib == d->kdf.mem_kib &&
               rd->kdf.lanes == d->kdf.lanes && vc_equal(rd->comp, comp, 32);
-    const char *bad = k ? header(d, d->minor > 0 || needs_41(d->root), use ? rd->salt : NULL, &h, &kdf, &kdflen, &seed, &iv) : "memory";
+    if (kp && (kp->kdf.alg != d->kdf.alg || kp->kdf.iter != d->kdf.iter || kp->kdf.mem_kib != d->kdf.mem_kib || kp->kdf.lanes != d->kdf.lanes || !vc_equal(kp->comp, comp, 32))) { sm_free(k); return "kept-salt"; }
+    const char *bad = k ? header(d, d->minor > 0 || needs_41(d->root), kp ? kp->salt : use ? rd->salt : NULL, &h, &kdf, &kdflen, &seed, &iv) : "memory";
     if (bad) goto out;
-    if (use) { memcpy(k->tk, rd->tk, 32); rd->ok = 0; }
+    if (kp) memcpy(k->tk, kp->tk, 32);
+    else if (use) { memcpy(k->tk, rd->tk, 32); rd->ok = 0; }
     else if (kdbx_transform(h.p + kdf, kdflen, comp, k->tk, err, sizeof err)) {
         bad = "bad-kdf";
         for (int i = 0; known[i]; i++) if (!strcmp(err, known[i])) bad = known[i];
@@ -1650,6 +1672,7 @@ int kdbxw_write(KdbxDoc *d, const uint8_t comp[32], uint8_t **out, size_t *outle
     if (!d->root) return fail(err, errn, "corrupt");
     if (d->cipher < 0 || d->cipher > KDBX_TWOFISH || d->kdf.alg < 0 || d->kdf.alg > 2) return fail(err, errn, "bad-kdf");
     if (d->kdf.mem_kib > 0x7fffffffull || d->nouter > KDBX_MAX_FIELDS || d->ninner > KDBX_MAX_FIELDS) return fail(err, errn, "too-big");
+    if (d->major == 3 && d->kept) return fail(err, errn, "kept-salt");
     if (d->major == 3 && (d->kdf.alg != KDBX_KDF_AES || d->kdfxlen || d->nouter || d->ninner)) return fail(err, errn, "old-format");
     const char *bad = check(d->root, 1, &nodes);
     if (!bad && d->major == 3) {

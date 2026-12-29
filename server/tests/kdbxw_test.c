@@ -698,7 +698,7 @@ static void test_fresh(void) {
     d.kdf = FAST;
     ok(!kdbxw_write(&d, COMP, &a, &n, err, sizeof err) && !kdbxw_write(&d, COMP, &b, &m, err, sizeof err) && n == m, "twice");
     KdbxRaw x, y;
-    ok(!kdbx_read_raw(a, n, COMP, NULL, &x, err, sizeof err) && !kdbx_read_raw(b, m, COMP, NULL, &y, err, sizeof err), "read raw");
+    ok(!kdbx_read_raw(a, n, COMP, NULL, NULL, &x, err, sizeof err) && !kdbx_read_raw(b, m, COMP, NULL, NULL, &y, err, sizeof err), "read raw");
     ok(memcmp(x.kdf, y.kdf, x.kdflen), "a new KDF salt every time");
     ok(memcmp(a + 12 + 21 + 9 + 5, b + 12 + 21 + 9 + 5, 32) && memcmp(a + 12 + 21 + 9 + 37 + 5, b + 12 + 21 + 9 + 37 + 5, 12), "a new seed and nonce");
     Buf p1 = { 0 }, p2 = { 0 };

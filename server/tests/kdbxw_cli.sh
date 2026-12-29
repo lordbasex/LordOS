@@ -52,6 +52,16 @@ is "binary attachment" "$(od -An -tx1 bin.out | tr -d ' \n')" 000102ff
 cli show --all $f Cards/Visa >all.out 2>&1
 is "hidden fields are hidden" "$(grep -c PROTECTED all.out)" 2
 
+# 1b. saved with the salt it had, as a file with a security key's answer in its key is (docs/PASSWORDS-COMPAT.md 3): twice, and after a save of KeePassXC's
+s0=$("$TOOL" salt $f)
+yes "same salt" "$TOOL" again $f same1.kdbx "$PW" - -
+yes "same salt, twice" "$TOOL" again same1.kdbx same2.kdbx "$PW" - -
+is "the salt" "$("$TOOL" salt same2.kdbx)" "$s0"
+is "same salt, opened" "$(get same2.kdbx URL Internet/Bank)" 'https://bank.example/?a=1&b=2'
+yes "add" cli add -u new same2.kdbx Internet/Fresh
+yes "same salt, after KeePassXC" "$TOOL" again same2.kdbx same3.kdbx "$PW" - -
+is "same salt, after KeePassXC, opened" "$(get same3.kdbx UserName Internet/Fresh)" new
+
 # 2. changed by KeePassXC, opened by us: what we keep in it is still there
 cp $f k.kdbx
 yes "edit" cli edit -u bob k.kdbx Internet/Bank

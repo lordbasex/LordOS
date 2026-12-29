@@ -7,12 +7,15 @@
  *   totp SECRET                    the code of now
  *   app IN OUT PW KEYFILE|- WHAT TITLE [FIELD VALUE]    a change as the Passwords app makes it, through the items (kdbxmap.c and
  *                                  vmodel.c): set (FIELD: a field's key, its label, or notes), fav, trash, restore, purge, none
+ *   salt IN                        what a security key is asked for that file, in hexadecimal (kdbx_challenge)
+ *   again IN OUT PW|- KEYFILE|- SECRET|-    a change to every entry, saved with the salt it has. SECRET: 40 hexadecimal digits, the one of a software YubiKey
  *   items IN PW KEYFILE|-          the items as the app sees them, with what is hidden */
 #include "vault/kdbxw.h"
 #include "vault/kdbxmap.h"
 #include "vault/smem.h"
 #include "vault/totp.h"
 #include "pkg/crypto.h"
+#include "otpsoft.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -248,6 +251,38 @@ int main(int argc, char **argv) {
         key(argv[3], strcmp(argv[4], "-") ? argv[4] : NULL, comp);
         load(&d, argv[2], comp);
         items(&d);
+    } else if (!strcmp(op, "salt") && argc == 3) {
+        size_t n;
+        uint8_t *f = slurp(argv[2], &n);
+        const uint8_t *c = kdbx_challenge(f, n);
+        char h[65];
+        if (!c) die(argv[2], "no challenge");
+        hex_encode(c, 32, h);
+        puts(h);
+        free(f);
+        return 0;
+    } else if (!strcmp(op, "again") && argc == 7) {
+        size_t n, kn = 0;
+        uint8_t *f = slurp(argv[2], &n), *kf = strcmp(argv[5], "-") ? slurp(argv[5], &kn) : NULL, *b, secret[20], ans[20], mix[32], tk[32];
+        const uint8_t *c = kdbx_challenge(f, n);
+        const char *pw = strcmp(argv[4], "-") ? argv[4] : NULL;
+        int has = strcmp(argv[6], "-") != 0, v3 = f[10] == 3;
+        char err[64];
+        if (!c) die(argv[2], "no challenge");
+        if (has) {
+            if (hex_decode(argv[6], secret, 20) < 0) die("secret", "40 hexadecimal digits");
+            otpsoft_answer(SOFT_HMAC_LT64, secret, c, ans);
+            kdbx_answer_part(ans, mix);
+        }
+        if (kdbx_composite_key(pw, kf, kn, has && !v3 ? ans : NULL, comp, err, sizeof err)) die("key", err);
+        if (kdbx_key_fits(f, n, comp, has ? mix : NULL, tk, err, sizeof err)) die(argv[2], err);
+        if (kdbxw_open_key(&d, f, n, comp, tk, has && v3 ? mix : NULL, err, sizeof err)) die(argv[2], err);
+        edit(kdbxw_top(&d));
+        if (kdbxw_write(&d, comp, &b, &n, err, sizeof err)) die("write", err);
+        if (kdbxw_verify(&d, b, n, comp, err, sizeof err)) die("verify", err);
+        FILE *o = fopen(argv[3], "wb");
+        if (!o || fwrite(b, 1, n, o) != n || fclose(o)) die(argv[3], "can't write");
+        sm_free(b); free(f); free(kf);
     } else if (!strcmp(op, "totp") && argc == 3) {
         Totp t;
         char c[16];

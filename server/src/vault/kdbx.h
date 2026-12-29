@@ -66,12 +66,22 @@ typedef struct {
 /* The composite key: what the password and the key file come to, before the KDF (32 bytes). An empty password is one, NULL is none:
  * with the same key file they open different files. err as in kdbx_parse. */
 int  kdbx_composite(const char *password, const uint8_t *keyfile, size_t kflen, uint8_t comp[32], char *err, size_t errn);
+/* With the answer of a YubiKey (otpkey.h), as KeePassXC makes it: in 4.x it is one more part of the composite key, after the key file; in 3.1 the composite
+ * key hasn't it, and it goes in the last step (mix). password and keyfile NULL: the key alone. Read in kdbxweb's sources (MIT) and written again here. */
+int  kdbx_composite_key(const char *password, const uint8_t *keyfile, size_t kflen, const uint8_t *answer, uint8_t comp[32], char *err, size_t errn);
+void kdbx_answer_part(const uint8_t answer[20], uint8_t mix[32]);
+/* What the key of that file is asked: the salt of its derivation (4.x), its master seed (3.1). NULL: it isn't 32 bytes, and it isn't asked anything. */
+const uint8_t *kdbx_challenge(const uint8_t *d, size_t len);
+/* Whether comp (and mix, 3.1) is the key of the file, by its header's code alone (4.x) or its first bytes (3.1): NOTHING of what is inside is looked at.
+ * 0, and tk is what the derivation gave; -1, "bad-password" when it isn't. d: the whole file, or of a 4.x one its header and 64 bytes more. */
+int  kdbx_key_fits(const uint8_t *d, size_t len, const uint8_t comp[32], const uint8_t *mix, uint8_t tk[32], char *err, size_t errn);
 /* around each one, on (1) and off (0), when set: lord-vault waits for its turn there (vault.c kdf_turn) */
 extern void (*kdbx_turn)(int on);
 extern _Atomic int kdbx_hurry;          /* the vault is being closed: a derivation made ahead (kdbxw_ready), the only one there can be then, isn't begun */
 int  kdbx_transform(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32], uint8_t out[32], char *err, size_t errn);
 /* known: what the KDF gives for this very file, when the caller has it (a file it has just written); NULL runs the KDF. */
-int  kdbx_read_raw(const uint8_t *d, size_t len, const uint8_t comp[32], const uint8_t *known, KdbxRaw *r, char *err, size_t errn);
+/* mix: 3.1 with a key's answer (kdbx_answer_part), or NULL */
+int  kdbx_read_raw(const uint8_t *d, size_t len, const uint8_t comp[32], const uint8_t *known, const uint8_t *mix, KdbxRaw *r, char *err, size_t errn);
 void kdbx_raw_free(KdbxRaw *r);
 
 #endif

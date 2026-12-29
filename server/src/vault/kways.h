@@ -8,8 +8,14 @@
  * BLAKE2b from the hmac-secret answer, the 200 bits of the recovery key or the key file).
  *
  *   u8 version 1 | id[16] | nonce[24] file key[32] mac[16]          wrapped by the ring key; bound to id
+ *   [version 3: the salt of the file's own derivation, 32]
  *   u8 count (0..16), each: u8 type | u8 flags | salt[32] | u8 n, credential[n] | nonce[24] ring key[32] mac[16]
  *                                                                   bound to id, type, flags, salt and credential
+ *
+ * Version 3 is version 1 for a file whose own key also has the answer of a YubiKey's OTP application in it, as KeePassXC does it (otpkey.h;
+ * docs/PASSWORDS-COMPAT.md 3). That answer is to the salt of the derivation, so the file's key the ring key opens goes with that salt and with no other:
+ * who saved the file with it and another salt would make one that its password and key never open again. A LordOS from before doesn't read version 3, and so
+ * can't. With the salt in it, anyone sees without opening the file that it needs the key, and whether its ways are of the salt it has now.
  *
  * Version 2 is for a vault that needs its password AND one of its security keys (both.h; AGENTS.md "The same for Passwords and Backups", U2;
  * docs/PASSWORDS-KDBX.md 4.4). It has ways of that kind and no other, so there is nothing in it, and there must never be, that says whether a password
@@ -38,7 +44,7 @@
 
 #define KWAYS_ITEM "LordOS_Slots"
 #define KWAYS_MAX 16
-#define KWAYS_BYTES (1 + 16 + 72 + 46 + 1 + KWAYS_MAX * (2 + 170 + 255 + 72))      /* the longer of the two: version 2 */
+#define KWAYS_BYTES (1 + 32 + 16 + 72 + 46 + 1 + KWAYS_MAX * (2 + 170 + 255 + 72))      /* the longer of the two: version 2 */
 
 enum { KW_FIDO2 = 1, KW_RECOVERY = 2, KW_KEYFILE = 3, KW_BOTH = 4 };
 typedef struct {
@@ -47,7 +53,7 @@ typedef struct {
 } KWay;
 typedef struct { uint32_t kib; uint8_t passes, lanes, salt[32]; } KWPw;                      /* the password's Argon2id (KW_BOTH) */
 /* v: the block's version. It is never taken from what ways there are: one of version 2 that lost them doesn't become one of version 1 */
-typedef struct { int v; uint8_t id[16], nonce[24], ct[32], mac[16]; KWay w[KWAYS_MAX]; int n; KWPw pw; uint64_t change; } KWays;
+typedef struct { int v; uint8_t id[16], nonce[24], ct[32], mac[16]; KWay w[KWAYS_MAX]; int n; KWPw pw; uint64_t change; uint8_t salt[32]; } KWays;      /* salt: version 3 */
 
 int    kways_new(KWays *k, uint8_t ring[32], const uint8_t comp[32]);      /* no ways yet; ring: the new ring key */
 int    kways_parse(KWays *k, const uint8_t *p, size_t n);                  /* 0, or -1: not one of ours */
@@ -66,6 +72,11 @@ int    kways_del(KWays *k, int i);
  * password has that ring key, and would get the new one (review of 2026-12-24). A new password always means this. */
 typedef struct { int type, flags; uint8_t salt[32], cred[255], ncred, secret[32], pk[32]; } KWKeep;      /* KW_BOTH: secret is the key's secret half (both.h, a), and pk the public one */
 int    kways_rotate(KWays *k, uint8_t ring[32], const uint8_t comp[32], const KWKeep *keep, int n);
+/* The same ring key and the same ways, around another file key: ONLY when the file's own password and key are the ones it had, and what changed is the salt
+ * its answer is to (vkdbx.c same_factors). For a new password it is what kways_rotate's note says it must never be. -1 for version 2 */
+int    kways_again(KWays *k, const uint8_t ring[32], const uint8_t comp[32]);
+int    kways_challenge(KWays *k, const uint8_t salt[32]);                                 /* version 3 with that salt; NULL: version 1. -1 for version 2 */
+const uint8_t *kways_challenge_of(const KWays *k);                                         /* that salt, or NULL */
 int    kways_open(const KWays *k, int i, const uint8_t secret[32], uint8_t ring[32]);      /* 0: the ring key */
 int    kways_file_key(const KWays *k, const uint8_t ring[32], uint8_t comp[32]);           /* 0: what opened the file when it was last wrapped */
 
