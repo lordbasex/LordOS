@@ -37,9 +37,11 @@ case "$ARCH" in
            # firmware; the live session and the installer run before the Store could offer it. 65 MB installed, amd64
            # only: the arm64 ISO's machines rarely carry an NVIDIA card (the Store offers it there when the kernel asks)
            PKGS_FIRMWARE_ARCH="firmware-nvidia-graphics"
-           GRUB_META="grub-pc grub-efi-amd64" ;;
+           # the 32-bit EFI loader for 64-bit computers with a 32-bit EFI (docs/ISO.md): the installer's own copy of
+           # grub-efi-ia32 and its files, as .deb files only: no live or installed system has them unless it needs them
+           GRUB_META="grub-pc grub-efi-amd64 grub-efi-ia32 grub-efi-ia32-bin grub-efi-ia32-unsigned"; GRUB_DIR32=i386-efi ;;
     # UEFI only. mksquashfs has no BCJ filter for 64-bit ARM ("arm" is the 32-bit instruction set)
-    arm64) PKG_KERNEL=linux-image-arm64; PKGS_GRUB="grub-efi-arm64-bin"; GRUB_DIR=arm64-efi; SQUASHFS_BCJ=""; PKGS_MICROCODE=""; PKGS_FIRMWARE_ARCH=""; GRUB_META="grub-efi-arm64" ;;
+    arm64) PKG_KERNEL=linux-image-arm64; PKGS_GRUB="grub-efi-arm64-bin"; GRUB_DIR=arm64-efi; SQUASHFS_BCJ=""; PKGS_MICROCODE=""; PKGS_FIRMWARE_ARCH=""; GRUB_META="grub-efi-arm64"; GRUB_DIR32="" ;;
     *) echo "build.sh: LordOS builds a live ISO for amd64 and arm64, not $ARCH" >&2; exit 1 ;;
 esac
 ISO="$OUT/lordos-live-$VERSION-$ARCH.iso"
@@ -50,6 +52,9 @@ for t in debootstrap mksquashfs xorriso grub-mkrescue mformat dpkg-deb dpkg-quer
     command -v "$t" >/dev/null || { echo "build.sh: missing $t (see docs/ISO.md, build packages)" >&2; exit 1; }
 done
 [ -d "/usr/lib/grub/$GRUB_DIR" ] || { echo "build.sh: missing /usr/lib/grub/$GRUB_DIR (see docs/ISO.md, build packages)" >&2; exit 1; }
+# grub-mkrescue silently leaves out a platform it doesn't find
+[ -z "$GRUB_DIR32" ] || [ -f "/usr/lib/grub/$GRUB_DIR32/kernel.img" ] ||
+    { echo "build.sh: missing /usr/lib/grub/$GRUB_DIR32, from grub-efi-ia32-bin (see docs/ISO.md, build packages)" >&2; exit 1; }
 
 # Live system packages. LordOS does not use GNOME or KDE: only what is below (xwayland only for X11 apps).
 PKGS_BASE="$PKG_KERNEL initramfs-tools live-boot live-boot-initramfs-tools systemd-sysv udev kmod dbus dbus-user-session sudo locales tzdata
@@ -277,7 +282,8 @@ rm -f "$IMG/live/filesystem.squashfs"
 mksquashfs "$CH" "$IMG/live/filesystem.squashfs" -comp xz $SQUASHFS_BCJ -b 1M -noappend -quiet > /dev/null
 
 # 5. grub (BIOS + UEFI in the same hybrid ISO on amd64; UEFI on arm64: grub-mkrescue builds for the
-# platforms it finds in /usr/lib/grub). GRUB menus are English; the entries with a
+# platforms it finds in /usr/lib/grub). On amd64 that is also EFI/BOOT/BOOTIA32.EFI, for 64-bit computers whose EFI is
+# 32-bit: the same menu and the same 64-bit kernel (mkrescue-xorriso.sh keeps Apple's boot.efi as it was). GRUB menus are English; the entries with a
 # language name pass lordos.lang to lordos-live-prep (English is the default).
 # The LordOS boot menu theme (dark, small crown, rounded selection); "safe mode" boots
 # without the splash (text), the other entries with it.
@@ -345,7 +351,17 @@ menuentry "Install automatically · lordos-auto.conf: erases the disk it names" 
 EOF
 echo "== ISO"
 rm -f "$ISO"
-grub-mkrescue -o "$ISO" "$IMG" -- -volid LORDOS_LIVE > "$WORK/grub-mkrescue.log" 2>&1 || { tail -20 "$WORK/grub-mkrescue.log"; exit 1; }
+MKRESCUE_XORRISO=xorriso
+[ -z "$GRUB_DIR32" ] || MKRESCUE_XORRISO="$ROOT/tools/iso/mkrescue-xorriso.sh"
+grub-mkrescue --xorriso="$MKRESCUE_XORRISO" -o "$ISO" "$IMG" -- -volid LORDOS_LIVE > "$WORK/grub-mkrescue.log" 2>&1 || { tail -20 "$WORK/grub-mkrescue.log"; exit 1; }
+# the loaders have to be there: BOOTIA32.EFI too, in the ISO and on its EFI partition (efi.img)
+if [ -n "$GRUB_DIR32" ]; then
+    xorriso -osirrox on -indev "$ISO" -extract /efi.img "$WORK/efi.img" > /dev/null 2>&1
+    for f in bootx64.efi bootia32.efi; do
+        mtype -i "$WORK/efi.img" "::efi/boot/$f" 2>/dev/null | head -c 2 | grep -q MZ || { echo "build.sh: $f isn't on the ISO's EFI partition" >&2; exit 1; }
+    done
+    rm -f "$WORK/efi.img"
+fi
 (cd "$OUT" && sha256sum "$(basename "$ISO")" > "$(basename "$ISO").sha256")
 
 T1=$(date +%s)
