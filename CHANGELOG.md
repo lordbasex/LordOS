@@ -54,6 +54,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - The Snapshots window and `machines snapshot` say which of these happened, in every language.
   - A running machine's first snapshot taken from the terminal now keeps the machine's settings with it.
 
+- **Japanese: loanwords, and the words around them** (#537, #697, started by yokotato). SKK's dictionary has few loanwords, and a phrase with one was cut into pieces: めーるです gave
+  目〜縷です. Now it gives メールです.
+  - A reading with ー, ゔ or a small ぁぃぅぇぉ that the dictionary doesn't have is one word, in katakana. The particles and endings around it stay out of it: メールの名前, このメール, コピーして.
+    A whole reading nothing is known of is offered in katakana too (アプリ).
+  - Auxiliaries and endings stay in hiragana: ていく, てしまう, てほしい, なければ, ながら, たり, たら, なら, ても… Where a noun or a verb is meant they still are one: 奈良に, 鱈を, 足りない, 手も足も.
+  - A verb before て, た, ない and たい is read as a verb: 教えてください (it was 押絵てください), 食べない, 起きて (it was 起き手).
+  - A word in the dictionary, or chosen before, still comes first: 珈琲です, and 奈良 after a noun once it was chosen there.
+  - Of 481 everyday phrases written for this, 109 came out right before and 261 now, with none of the 109 lost; 1,452 of 1,574 loanwords with a particle or an ending, taken from Debian's own Japanese translations, and none
+    before. Word frequencies are still missing, so 昨日 is still 機能 first. Tests: `build/ime-phrase-test` (new), `server/tests/ime-ja.txt`.
+
 ### In development
 
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
