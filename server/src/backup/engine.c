@@ -349,6 +349,7 @@ typedef struct {
     char src[PATH_MAX], dst[PATH_MAX];          /* roots */
     char link1[PATH_MAX], link2[PATH_MAX];      /* what an interrupted run had copied (dst itself, or ""), the previous snapshot */
     time_t began1, began2;                      /* when the runs that made them began (bk_doubt) */
+    time_t carrying;                            /* the same, of the one that a running machine's disks are taken from */
     int resumed, made;                          /* the folder being written is an interrupted run's: what is there may be old. made: the entry left something there */
     dev_t home_dev;
     Skip *skip;                                 /* folders never entered: skip_real and skips */
@@ -419,6 +420,7 @@ static int same_file(const struct stat *a, const struct stat *b, const uint8_t *
            (a->st_mode & 07777) == (b->st_mode & 07777);
 }
 
+long bk_other_nsec(long n) { return n == 1 ? 2 : n ^ 1; }     /* (never 0: that is a file system that doesn't keep them) */
 int bk_doubt(const struct stat *st, time_t began) {
     /* (2 s: the clock's ticks, and the file systems that round. A date that hasn't come yet says nothing: its clock was wrong, and it would be read for ever) */
     return began > 0 && st->st_ctim.tv_sec + 2 >= began && st->st_ctim.tv_sec <= time(NULL) + 2;
@@ -466,21 +468,18 @@ static int walk_tick(void *ud, uint64_t all, uint64_t data) {
 }
 static int enc_tick(void *ud, size_t n) { return walk_tick(ud, n, n); }
 
-static int same_tick(void *ud, size_t n) { (void)n; Walk *w = ud; return check(w) || cur_busy(w, 0); }
+static int same_tick(void *ud, size_t n) { (void)n; return check(ud); }
 
-/* src has what its copy has, read from both. Nothing is written; 0 also when it can't be told, or it was stopped */
+/* src has what its copy has, read from both. Nothing is written; 0 also when it can't be told, or it was stopped. Also of a safe that is open: what is
+ * written to it from here on moves its dates again */
 __attribute__((noinline)) static int reads_same(Walk *w, const char *src, const char *copy) {
     enum { EACH = 256u << 10 };
     int in = open(src, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC), old = open(copy, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC), same = 0;
     struct stat a, b, o;
     char *p = malloc(2 * EACH);
     if (p && in >= 0 && old >= 0 && !fstat(in, &a) && !fstat(old, &o) && S_ISREG(a.st_mode) && S_ISREG(o.st_mode)) {
-        w->cur.on = a.st_size >= BK_SAFE_MIN;
-        w->cur.busy = 0;
-        w->cur.dev = a.st_dev;
-        w->cur.ino = a.st_ino;
-        same = !cur_busy(w, 1);
-        if (same && w->r->key) same = !bkc_same_fd(old, in, w->r->key, same_tick, w);
+        same = 1;
+        if (w->r->key) same = !bkc_same_fd(old, in, w->r->key, same_tick, w);
         else for (off_t at = 0; same && at < a.st_size;) {
             /* where both have a hole there is nothing to read */
             off_t x = lseek(in, at, SEEK_DATA), y = lseek(old, at, SEEK_DATA);
@@ -499,7 +498,6 @@ __attribute__((noinline)) static int reads_same(Walk *w, const char *src, const 
         same = same && !fstat(in, &b) && b.st_size == a.st_size && b.st_mtim.tv_sec == a.st_mtim.tv_sec && b.st_mtim.tv_nsec == a.st_mtim.tv_nsec;
         posix_fadvise(in, 0, 0, POSIX_FADV_DONTNEED);
         posix_fadvise(old, 0, 0, POSIX_FADV_DONTNEED);
-        w->cur.on = w->cur.busy = 0;
     }
     if (in >= 0) close(in);
     if (old >= 0) close(old);
@@ -933,6 +931,15 @@ static int vm_is_disks(const Walk *w, const char *rel) {
 
 /* The file name of the snapshot folder sfd (st: its lstat) into dst, as it is stored (already encrypted, if the destination
  * is): a hard link, or a copy where there are none (FAT). tmp: PATH_MAX of the caller's */
+/* dst is a copy that goes on in this backup without having been compared, and the file at home (st) has its size and its date: the next run would take
+ * them for the same, with the doubt of this one forgotten (bk_doubt). Its date is moved by one billionth of a second, and it will be read again */
+static void doubt_stays(const Walk *w, const struct stat *st, const char *dst, time_t began) {
+    struct stat o;
+    if (lstat(dst, &o) || !same_file(st, &o, w->r->key) || !bk_doubt(st, began)) return;
+    struct timespec ts[2] = { { .tv_nsec = UTIME_OMIT }, { st->st_mtim.tv_sec, bk_other_nsec(st->st_mtim.tv_nsec) } };
+    utimensat(AT_FDCWD, dst, ts, AT_SYMLINK_NOFOLLOW);
+}
+
 static void carry_file(Walk *w, int sfd, const char *name, const struct stat *st, const char *dst, char *tmp) {
     int ok = linkat(sfd, name, AT_FDCWD, dst, 0) == 0;
     if (!ok && errno == EEXIST) { unlink(dst); ok = linkat(sfd, name, AT_FDCWD, dst, 0) == 0; }
@@ -1041,13 +1048,8 @@ static void store_entry(Walk *w, const char *rel, const char *src, const struct 
         struct stat a;
         r = 0;
         if (in >= 0 && !fstat(in, &a) && S_ISREG(a.st_mode)) {
-            w->cur.on = a.st_size >= BK_SAFE_MIN;
-            w->cur.busy = 0;
-            w->cur.dev = a.st_dev;
-            w->cur.ino = a.st_ino;
-            r = !cur_busy(w, 1) && bst_reads_same(w->bs, rel, &a, in, same_tick, w);
+            r = bst_reads_same(w->bs, rel, &a, in, same_tick, w);
             posix_fadvise(in, 0, 0, POSIX_FADV_DONTNEED);
-            w->cur.on = w->cur.busy = 0;
         }
         if (in >= 0) close(in);
         if (w->stop) return;
@@ -1057,7 +1059,7 @@ static void store_entry(Walk *w, const char *rel, const char *src, const struct 
     while (more_room(w, r = store_file(w, rel, src), (uint64_t)st->st_blocks * 512 < (uint64_t)st->st_size ? (uint64_t)st->st_blocks * 512 : (uint64_t)st->st_size)) {}
     if (r == R_BUSY) {
         uint64_t size = 0;
-        time_t when = bst_keep(w->bs, rel, &size);          /* its last copy, as keep_safe */
+        time_t when = bst_keep(w->bs, rel, st, &size);          /* its last copy, as keep_safe */
         if (when) w->r->linked++;
         w->r->bytes += when ? size : (uint64_t)st->st_size;
         safe_told(w, rel, when);
@@ -1065,11 +1067,16 @@ static void store_entry(Walk *w, const char *rel, const char *src, const struct 
     else if (r == -1) w->r->errors++;
 }
 /* a running machine's disks: vm_carry's rules */
-static int carry_want(void *ud, const char *rel, int dir) {
+__attribute__((noinline)) static void at_home(const Walk *w, const char *rel, struct stat *st) {
+    char p[PATH_MAX];
+    if (pathf(p, sizeof p, "%s/%s", w->src, rel) || lstat(p, st)) memset(st, 0, sizeof *st);
+}
+static int carry_want(void *ud, const char *rel, int dir, struct stat *home) {
     Walk *w = ud;
     const char *n = strrchr(rel, '/');
     n = n ? n + 1 : rel;
     int way = mark_way(w, rel);
+    if (!dir) at_home(w, rel, home);
     return n[0] != '.' && !ends_with(n, ".part") && !ends_with(n, ".bkpart~") && (way == 2 || (way == 1 && dir));
 }
 static void carry_did(void *ud, const char *rel, int64_t size) {
@@ -1094,6 +1101,7 @@ static void keep_safe(Walk *w, const char *rel, const struct stat *src, const ch
             when = copied_when(w, rel, d, name, &st);
             if (i) carry_file(w, d, name, &st, dst, tmp);
             else { w->r->linked++; w->r->bytes += (uint64_t)st.st_size; }       /* it is there already */
+            doubt_stays(w, src, dst, i ? w->began2 : w->began1);
             w->made = 1;
         }
         close(d);
@@ -1172,6 +1180,7 @@ static void vm_carry_at(Walk *w, int sfd, const char *dst, const char *rel, int 
             if (w->r->progress) w->r->progress(w->r, rp);
             w->r->files++;
             carry_file(w, sfd, names[i], &st, dp, tmp);
+            if (!pathf(target, PATH_MAX, "%s/%s", w->src, rp) && !lstat(target, &st) && S_ISREG(st.st_mode)) doubt_stays(w, &st, dp, w->carrying);
         } else if (S_ISLNK(st.st_mode)) {
             ssize_t k = readlinkat(sfd, names[i], target, PATH_MAX - 1);
             w->r->files++;
@@ -1192,6 +1201,7 @@ static void vm_carry_at(Walk *w, int sfd, const char *dst, const char *rel, int 
  * Opened one folder at a time, without following links */
 static void vm_prev_disks(Walk *w, const char *rel, const char *dst, int depth, char *aside) {
     int fd = snap_dir(w->link2, rel), old = w->resumed;
+    w->carrying = fd >= 0 ? w->began2 : w->began1;
     if (old) {
         /* what is there of the interrupted run steps aside: it is taken from there, or it is in the way */
         if (pathf(aside, PATH_MAX, "%s.bkpart~", dst) || rm_tree(aside) || rename(dst, aside) || mkdir(dst, 0700)) { if (!w->stop) w->r->errors++; if (fd >= 0) close(fd); return; }

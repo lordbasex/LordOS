@@ -813,10 +813,15 @@ static int pieces_ok(const BkStore *s, const Line *l, int again) {
     }
     return !r;
 }
-static int as_it_was(BkStore *s, Old *o, const char *rel, const struct stat *st) {
-    const Line *l = &o->line;
-    return old_at(o, rel) && l->kind == 'f' && l->size == (uint64_t)st->st_size && l->sec == st->st_mtim.tv_sec && l->nsec == st->st_mtim.tv_nsec &&
-        l->mode == (st->st_mode & 07777) && pieces_ok(s, l, 1);
+static int looks_same(const Line *l, const struct stat *st) {
+    return l->kind == 'f' && l->size == (uint64_t)st->st_size && l->sec == st->st_mtim.tv_sec && l->nsec == st->st_mtim.tv_nsec && l->mode == (st->st_mode & 07777);
+}
+static int as_it_was(BkStore *s, Old *o, const char *rel, const struct stat *st) { return old_at(o, rel) && looks_same(&o->line, st) && pieces_ok(s, &o->line, 1); }
+/* goes on without having been compared: a doubt goes on with it, for the next index says a later beginning */
+static void line_kept(BkStore *s, const Old *o, const struct stat *home) {
+    Line l = o->line;
+    if (S_ISREG(home->st_mode) && looks_same(&l, home) && bk_doubt(home, (time_t)o->began)) l.nsec = bk_other_nsec(l.nsec);
+    line_again(s, &l);
 }
 int bst_same(BkStore *s, const char *rel, const struct stat *st) {
     int r = settle(s);
@@ -830,19 +835,19 @@ int bst_same(BkStore *s, const char *rel, const struct stat *st) {
     }
     return 0;
 }
-time_t bst_keep(BkStore *s, const char *rel, uint64_t *size) {
+time_t bst_keep(BkStore *s, const char *rel, const struct stat *home, uint64_t *size) {
     if (settle(s)) return 0;
     Old *o[2] = { &s->part, &s->old };
     for (int i = 0; i < 2; i++) {
         const Line *l = &o[i]->line;
         if (!old_at(o[i], rel) || l->kind != 'f' || !pieces_ok(s, l, 0)) continue;
-        line_again(s, l);
+        line_kept(s, o[i], home);
         *size = l->size;
         return l->made ? (time_t)l->made : 1;
     }
     return 0;
 }
-int bst_keep_under(BkStore *s, const char *rel, int (*want)(void *ud, const char *rel, int dir), void (*did)(void *ud, const char *rel, int64_t size), void *ud) {
+int bst_keep_under(BkStore *s, const char *rel, int (*want)(void *ud, const char *rel, int dir, struct stat *home), void (*did)(void *ud, const char *rel, int64_t size), void *ud) {
     char *out = calloc(1, PATH_MAX);
     int r = out ? settle(s) : -3;
     Old *o = &s->old;                   /* the last backup; what an interrupted run kept, it kept from there */
@@ -850,9 +855,10 @@ int bst_keep_under(BkStore *s, const char *rel, int (*want)(void *ud, const char
     for (; !r && o->on && inside(o->line.path, rel); old_next(o)) {
         const Line *l = &o->line;
         if (out[0] && inside(l->path, out)) continue;
-        if (want && !want(ud, l->path, l->kind == 'd')) { snprintf(out, PATH_MAX, "%s", l->path); continue; }
+        struct stat home = { 0 };
+        if (want && !want(ud, l->path, l->kind == 'd', &home)) { snprintf(out, PATH_MAX, "%s", l->path); continue; }
         if (!pieces_ok(s, l, 0)) continue;
-        line_again(s, l);
+        line_kept(s, o, &home);
         if (did) did(ud, l->path, l->kind == 'd' ? -1 : (int64_t)l->size);
         r = settle(s);
     }

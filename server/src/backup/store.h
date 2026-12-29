@@ -72,10 +72,11 @@ int  bst_same(BkStore *s, const char *rel, const struct stat *st);          /* 1
 int  bst_reads_same(BkStore *s, const char *rel, const struct stat *st, int fd, BstTick tick, void *ud);
 int  bst_file(BkStore *s, const char *rel, const struct stat *st, int fd, BstTick tick, void *ud);
 void bst_undo(BkStore *s);                          /* the last bst_file that answered 0 isn't in it */
-/* The last copy of rel (a file) goes on in this one. When it was made, or 0: there is none */
-time_t bst_keep(BkStore *s, const char *rel, uint64_t *size);
-/* The same for all that is under the folder rel. want: 0 leaves that one out, and what is in it; did: for each one, size -1 for a folder */
-int  bst_keep_under(BkStore *s, const char *rel, int (*want)(void *ud, const char *rel, int dir), void (*did)(void *ud, const char *rel, int64_t size), void *ud);
+/* The last copy of rel (a file) goes on in this one, without comparing it. home: what there is now; if it looks the same and that is in doubt (bk_doubt), the next run reads it.
+ * When it was made, or 0: there is none */
+time_t bst_keep(BkStore *s, const char *rel, const struct stat *home, uint64_t *size);
+/* The same for all that is under the folder rel. want: 0 leaves that one out, and what is in it; of a file, it says what there is at home (zeros: nothing); did: for each one, size -1 for a folder */
+int  bst_keep_under(BkStore *s, const char *rel, int (*want)(void *ud, const char *rel, int dir, struct stat *home), void (*did)(void *ud, const char *rel, int64_t size), void *ud);
 uint64_t bst_wrote(const BkStore *s);               /* bytes on the destination so far */
 /* Room, by deleting the oldest backups (never the newest, never what this one uses). How many went */
 int  bst_room(BkStore *s, time_t now, uint64_t need, const char *const *stay, int nstay, const char *keep_id);

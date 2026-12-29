@@ -14,6 +14,7 @@
 #include "backup/store.h"
 #include "fsops.h"
 
+#include <sys/file.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <monocypher.h>
@@ -690,6 +691,35 @@ static void dates(void) {
     sh("cd $H; ln Docs/f8 other; rm -f other; mv Docs/f9 x; mv x Docs/f9; ln big y; rm -f y; ln holes z; rm -f z");
     good("only its ctime");
     CHECK(!R.copied && R.copied_bytes < 50000, "%llu copied, %llu bytes", (unsigned long long)R.copied, (unsigned long long)R.copied_bytes);      /* (the list, for its folders have other dates) */
+    /* a safe that is open and a machine that runs, changed the same way: their last copy goes on, and the doubt goes on with it */
+    sh("mkdir -p $H/M.lordvm/disks; cd $H; echo '{}' > M.lordvm/machine.json; : > M.lordvm/lock; echo disk1 > M.lordvm/disks/d; echo same > M.lordvm/disks/same; head -c 3000000 /dev/urandom > S.safe");
+    good("a safe and a machine");
+    sleep(3);
+    good("nothing changed");
+    sh("cd $H; touch -r S.safe ../d; printf Y | dd of=S.safe bs=1 seek=2000000 conv=notrunc status=none; touch -r ../d S.safe; touch -r M.lordvm/disks/d ../d; echo disk2 > M.lordvm/disks/d; touch -r ../d M.lordvm/disks/d");
+    char p[900];
+    struct stat st;
+    snprintf(p, sizeof p, "%s/S.safe", H);
+    CHECK(!stat(p, &st), "%s", p);
+    safe_ino = st.st_ino;
+    snprintf(p, sizeof p, "%s/M.lordvm/lock", H);
+    int lock = open(p, O_RDWR | O_CLOEXEC);
+    CHECK(lock >= 0 && !flock(lock, LOCK_EX | LOCK_NB), "running");
+    for (int i = 0; i < 2; i++) {
+        BkSealed k = key(0, 0);
+        memset(&R, 0, sizeof R);
+        R.home = H; R.machine = M; R.min_free = 1; R.sealed = &k; R.in_use = is_safe;
+        CHECK(!bk_snapshot(&R, now_ += 3600) && R.safes_open == 1 && R.safes[0].copied && R.vm_busy == 1 && !R.copied, "open and running: %s %llu %llu %llu", R.error,
+              (unsigned long long)R.safes_open, (unsigned long long)R.vm_busy, (unsigned long long)R.copied);
+        sleep(3);
+    }
+    close(lock);
+    safe_ino = 0;
+    good("closed and stopped");
+    CHECK(R.copied == 2, "closed and stopped: %llu copied", (unsigned long long)R.copied);
+    sh("rm -f $H/M.lordvm/lock");
+    back(R.id, H, "what they are now");
+    sh("rm -r $H/M.lordvm");           /* (each backup leaves a lock in it, which isn't copied) */
     /* written twice at once: the second time with the date of the first, as within one tick of the clock */
     for (int i = 0; i < 5; i++) {
         sh("echo a%d > $H/twice", i);
