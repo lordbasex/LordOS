@@ -576,6 +576,16 @@ static void damaged(void) {
         d = dirfd_();
         SAID(C[i].bad, C[i].newer, C[i].un, 4);
         if (C[i].bad) CHECK(!strcmp(bad[0], id[1]), "%zu: which one: %s", i, bad[0]);
+        /* what is said of it is what happens: it opens or it doesn't */
+        char e_[256];
+        const BkSealed o_ = key(0, 1);
+        BkView *v = bst_view(d, &o_, id[1], e_, sizeof e_);
+        CHECK(bst_opens(d, &k, id[1]) == !!v && !!v == (C[i].bad && !C[i].un), "%zu: opens %d, said %d: %s", i, !!v, bst_opens(d, &k, id[1]), v ? "" : e_);
+        bst_view_free(v);
+        if (v) {
+            sh("L=$M/backups/%s.list; chmod u+w $L; printf X | dd of=$L bs=1 seek=60 conv=notrunc status=none", id[1]);
+            CHECK(!bst_opens(d, &k, id[1]) && !bst_view(d, &o_, id[1], e_, sizeof e_), "%zu: nor with its list damaged", i);
+        }
         if (fails) { fprintf(stderr, "  case %zu: %s\n", i, C[i].how); break; }
         if (!C[i].bad) continue;
         /* deleted, there is no other one, and room is made again */

@@ -28,7 +28,12 @@
     const mid = (id) => { const r = box(id); return r[1] + r[3] / 2; }, c = all(t('backup.cancel')).pop(), row = c ? all(label).filter((id) => Math.abs(mid(id) - mid(c)) < 6 && (sdk.direction() === 'rtl' ? box(id)[0] < box(c)[0] : box(id)[0] > box(c)[0])) : [];
     if (row.length) await press(row.pop()); else log(`"${label}" beside Cancel missing (${JSON.stringify([c && box(c), all(label).map(box)])})`);
   };
-  const type = async (label, n) => { if (await click(label, -1, 200)) { P.type(n); await sleep(150); } };
+  // (a field of the sheet: what is under it can say the same, and its texts may have been made later)
+  const type = async (label, n) => {
+    await until(label);
+    const c = all(t('backup.cancel')).pop(), up = c ? all(label).filter((id) => box(id)[1] < box(c)[1] && box(id)[1] > box(c)[1] - 420) : [];
+    if (up.length ? (await press(up.pop(), 200), true) : await click(label, -1, 200)) { P.type(n); await sleep(150); }
+  };
   let n = 0;
   const shot = async (what) => {
     await sleep(300);
@@ -234,7 +239,7 @@
     b.set(id, { why: 'backup.keysUnread', later: null, replaced: false }); await sleep(300); await shot('its copy cannot be read now');
     // the folder
     const bad = '2026-11-03-100000';
-    b.keyed('password', {}, { why: '', state: 'idle', damaged: [bad], older: true, others: 2 }); await sleep(400); await shot('a damaged one, an earlier way and others');
+    b.keyed('password', {}, { why: '', state: 'idle', damaged: [{ id: bad, readable: true }], older: true, others: 2 }); await sleep(400); await shot('a damaged one, an earlier way and others');
     await click(t('backup.delete')); await shot('the damaged one is deleted: asked first'); step('it is asked', shown(t('backup.deleteTitle'))); await click(t('backup.cancel'));
     b.keyed('password', {}, { damaged: [], older: false, others: 0, newer: 1 }); await sleep(400); await shot('one of a newer LordOS'); step('nothing offers to delete it', shown(x('newer.title')) && !shown(t('backup.delete')));
   };

@@ -7,7 +7,7 @@ import * as K from './keysmodel.js';
 import { modeLine } from './keys.jsx';
 import {
   Row, Label, Caption, Dot, Badge, Note, Box, Item, LinkButton, Columns, JobGlyph, FolderGlyph, DriveGlyph, tint, when, lastWas, cap, apart, errText, thrown, count, listOf,
-  jobName, relName, destName, destTitle, schedule, lineOf, nowSec,
+  whenFull, jobName, relName, destName, destTitle, schedule, lineOf, nowSec,
 } from './parts.jsx';
 
 const idTime = (id) => {
@@ -82,7 +82,7 @@ function DestCard({ job, c, st, vols, home, onSheet, onAsk, act }) {
   for (const n of keyed ? K.folderNotes(d) : []) {
     const day = n.id ? when(idTime(n.id)) : '';
     const askDelete = () => onAsk({ title: tr('backup.deleteTitle'), ok: tr('backup.delete'), detail: tr('backup.deleteBody', { when: day }), run: () => backup.remove(n.id, at) });
-    add('warn', tr(`backup.keys.${n.key}.body`, { count: formatNumber(n.count || 0, 0) }), tr(`backup.keys.${n.key}.title`, { when: day }), n.id && !c.restoreOnly
+    add('warn', [n.first ? tr(`backup.keys.${n.first}`) : '', tr(`backup.keys.${n.key}.body`, { count: formatNumber(n.count || 0, 0) })].filter(Boolean).join('\n'), tr(`backup.keys.${n.key}.title`, { when: n.id ? whenFull(idTime(n.id)) : '' }), n.id && !c.restoreOnly
       ? <Button small final={false} label={tr('backup.delete')} onClick={askDelete} /> : null);
   }
   return (

@@ -85,8 +85,9 @@ eq([K.minutesLeft({ open: 0 }), K.minutesLeft({ open: 1 }), K.minutesLeft({ open
 
 // what a destination's folder has that is told, and what of it can be deleted
 eq(K.folderNotes(null), []);
+eq(K.folderNotes({ damaged: [{ id: '2026-12-02-100000', readable: false }] })[0].first, 'damaged.none');
 eq(K.folderNotes({ damaged: [], others: 0, newer: 0, older: false }), []);
-eq(K.folderNotes({ damaged: ['2026-12-01-100000', '2026-12-02-100000'], others: 3, newer: 2, older: true }), [{ key: 'damaged', id: '2026-12-01-100000', more: 1 }, { key: 'newer' }, { key: 'older' }, { key: 'unsigned', count: 3 }]);
+eq(K.folderNotes({ damaged: [{ id: '2026-12-01-100000', readable: true }, { id: '2026-12-02-100000', readable: false }], others: 3, newer: 2, older: true }), [{ key: 'damaged', id: '2026-12-01-100000', first: 'damaged.some', more: 1 }, { key: 'newer' }, { key: 'older' }, { key: 'unsigned', count: 3 }]);
 eq(K.folderNotes({ newer: 1 }).some((x) => x.id), false, 'one of a newer LordOS is never offered to be deleted');
 eq([K.mends({ why: 'backup.keysLeftOut' }), K.mends({ why: 'backup.keysLost', later: {} }), K.mends({ why: 'backup.keysLost', later: null }), K.mends({ why: 'backup.keysUnread' }), K.mends(null)], ['open', 'join', '', '', '']);
 eq(K.laterOf({ id: ID }, { later: { n: 5, mode: 'key', ways: [] }, replaced: true }).replaced, true);
@@ -102,6 +103,7 @@ for (const l of readdirSync(L)) {
   const e = JSON.parse(readFileSync(new URL(`${l}/errors.json`, L), 'utf8')), own = { unread: e['backup.keysUnread'], replaced: t['keys.replaced.body'] };
   for (const c of K.CODES) assert.ok(own[c] || t[`keys.err.${c}`], `${l}: keys.err.${c}`), n++;
   for (const k of ['damaged', 'newer', 'older', 'unsigned']) assert.ok(t[`keys.${k}.title`] && t[`keys.${k}.body`], `${l}: keys.${k}`), n++;
+  assert.ok(t['keys.damaged.some'] && t['keys.damaged.none'], `${l}: what can still be read`);
   for (const m of K.MODES) assert.ok(t[`keys.mode.${m}`] && t[`keys.mode.${m}.what`], `${l}: keys.mode.${m}`), n++;
 }
 console.log(`backup-keys-model-test: ${n} checks, ok`);

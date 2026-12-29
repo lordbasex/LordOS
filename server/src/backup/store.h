@@ -88,6 +88,8 @@ int  bst_list(int mfd, const BkSealed *k, BstOne *out, int max, int *others);
  * away. A head that is cut is seen here; a damage after it, when bst_thin tried. *newer: how many there are of a version that this LordOS doesn't know, which aren't damaged and stop bst_thin the same.
  * *unsigned_: how many of both bst_list counts in *others */
 int  bst_damaged(int mfd, const BkSealed *k, char (*out)[BK_ID_LEN], int max, int *newer, int *unsigned_);
+/* 1: that one can still be opened, so what can be read of it can be restored: its head and its list are right. 0: nothing of it can. (k: who may have signed it, NULL: not known) */
+int  bst_opens(int mfd, const BkSealed *k, const char *id);
 int  bst_names(int mfd, char (*ids)[BK_ID_LEN], int max);                   /* the names there are, oldest first, whoever made them: nothing is trusted because of it. -1 */
 int  bst_last_id(int mfd, char id[BK_ID_LEN]);      /* the newest name there is, whoever signed it: the next one is after it. 0: none */
 int  bst_delete(int mfd, const BkSealed *k, const char *id);          /* its pieces go with the next bst_thin */

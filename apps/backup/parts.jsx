@@ -23,6 +23,11 @@ export function when(sec) {
   if (lastDays(sec, Date.now() / 1000)) return `${weekdayName(d.getDay(), false)} ${time}`;
   return `${formatDate(d, 'short')} ${time}`;
 }
+// with everything, for a title that has it in the middle: “Tuesday, November 3, 10:00 AM”, with the year when it is another one
+export function whenFull(sec) {
+  const d = new Date(sec * 1000);
+  return sec ? `${formatDate(d, d.getFullYear() === new Date().getFullYear() ? 'dayMonth' : 'long')}, ${formatTime(d)}` : '';
+}
 // the same inside a sentence: “the last one, on Saturday at 01:07”
 export function lastWas(sec) {
   if (!sec) return '';

@@ -1437,6 +1437,22 @@ int bst_damaged(int mfd, const BkSealed *k, char (*out)[BK_ID_LEN], int max, int
     if (bdir >= 0) close(bdir);
     return n;
 }
+int bst_opens(int mfd, const BkSealed *k, const char *id) {
+    int bdir = sub(mfd, "backups", 0), r = 0;
+    Use *u = malloc(sizeof *u);
+    char name[BK_ID_LEN + 8];
+    size_t n;
+    uint8_t h[32];
+    if (u && bdir >= 0 && bk_id_valid(id) && !use_peek(bdir, id, k, u) && (!k || u->trusted)) {
+        snprintf(name, sizeof name, "%s.list", id);
+        char *b = whole(bdir, name, FILE_READ, &n);
+        if (b) { sha256(b, n, h); r = n == u->list_size && !memcmp(h, u->list_sha, 32); }
+        free(b);
+    }
+    free(u);
+    if (bdir >= 0) close(bdir);
+    return r;
+}
 static int thin_one(int bdir, int data, const char *id, const Table *hold, Thin *v) {
     size_t n;
     char *b = use_file(bdir, id, NULL, &v->u, &n);

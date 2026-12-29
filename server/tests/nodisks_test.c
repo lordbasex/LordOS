@@ -41,6 +41,15 @@ int main(void) {
         snprintf(p, sizeof p, "%s/LordOS-Backups", t);
         mkdir(p, 0700);
         CHECK(!stopped(how, realpath(p, real) ? real : p), "%d: the test's own", how);
+        /* by a folder that is already open, as Backups goes on inside a disk: it's where that one is */
+        int in = open(t, O_RDONLY | O_DIRECTORY | O_CLOEXEC), top = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        snprintf(p, sizeof p, "/proc/self/fd/%d/LordOS-Backups", in);
+        CHECK(!stopped(how, p), "%d: the test's own, inside an open folder", how);
+        snprintf(p, sizeof p, "/proc/self/fd/%d/somewhere/LordOS-Backups", top);
+        CHECK(stopped(how, p), "%d: backups, inside an open folder", how);
+        snprintf(p, sizeof p, "/proc/self/fd/%d/mnt/", top);
+        CHECK(stopped(how, p), "%d: the disks, inside an open folder", how);
+        close(in); close(top);
     }
     /* the list of disks is made up, each time from its beginning */
     static const char *const lists[] = { "/proc/self/mounts", "/proc/mounts", "/etc/mtab", "/proc/self/mountinfo", "/proc/1/mountinfo" };

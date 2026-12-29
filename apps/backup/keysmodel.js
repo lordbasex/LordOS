@@ -17,10 +17,10 @@ export const laterOf = (s, d) => (d?.later && typeof d.later === 'object' ? { id
 export const setOf = (st, c, d) => setById(st, c?.keys || d?.keys) || (c?.keys || d?.keys ? laterOf({ id: c?.keys || d.keys }, d) : null);
 // "refused" for what opening them mends: 'join' when this computer lost its copy, 'open' when another one changed them and left it out. '': nothing of that
 export const mends = (d) => (d?.why === 'backup.keysLeftOut' ? 'open' : d?.why === 'backup.keysLost' && d.later ? 'join' : '');
-// What a destination's folder has that the person has to know, first what stops something → [{ key, count?, id?, more? }]: key is a text of backup.keys.<key>
+// What a destination's folder has that the person has to know, first what stops something → [{ key, first?, count?, id?, more? }]: key is a text of backup.keys.<key>, and first the one that goes before it
 export function folderNotes(d) {
   const r = [], bad = Array.isArray(d?.damaged) ? d.damaged : [];
-  if (bad.length) r.push({ key: 'damaged', id: bad[0], more: bad.length - 1 });
+  if (bad.length) r.push({ key: 'damaged', id: bad[0].id, first: bad[0].readable ? 'damaged.some' : 'damaged.none', more: bad.length - 1 });
   if (d?.newer > 0) r.push({ key: 'newer' });                       // made by a newer LordOS: good, and nobody is told to delete them
   if (d?.older) r.push({ key: 'older' });
   if (d?.others > 0) r.push({ key: 'unsigned', count: d.others });

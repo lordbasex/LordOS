@@ -171,6 +171,7 @@ typedef struct Dest {
         int nothers;                        /* keyed: backups there that no computer of the set signed */
         int ndamaged;                       /* keyed: the ones that aren't whole. While there is one no room is freed there */
         char damaged[DAMAGED_SHOWN][BK_ID_LEN];
+        uint32_t opens;                     /* of those, by their bits, the ones that something can still be restored of */
         int newer;                          /* keyed: made by a LordOS that this one doesn't know yet: no room is freed there either */
         int replaced;                       /* keyed: "later" is one that this computer replaced: its copy was damaged, and there is no other one */
         int older;                          /* keyed: a set from before that may be one that was replaced here (bko_look's doubt) */
@@ -912,7 +913,7 @@ static char (*list_of(const char *machine, int *n))[BK_ID_LEN] {
 
 /* the same of a folder whose backups open with a key set: the ones that a computer of the set signed, when this one knows which they are; else what the names say,
  * which is only shown. -1: it can't be read, and what was known stays */
-static char (*list_sealed(const Dest *d, int fd, int *n, int *others, int *ndam, char (*dam)[BK_ID_LEN], int *newer))[BK_ID_LEN] {
+static char (*list_sealed(const Dest *d, int fd, int *n, int *others, int *ndam, char (*dam)[BK_ID_LEN], uint32_t *opens, int *newer))[BK_ID_LEN] {
     char (*ids)[BK_ID_LEN] = malloc(BK_MAX_SNAPS * sizeof *ids);
     BkoUse *u = bko_use(d->keys, d->folder, NULL, BKO_TO_LIST);
     if (!u) u = bko_use(d->keys, d->folder, NULL, BKO_OPENED);
@@ -924,6 +925,8 @@ static char (*list_sealed(const Dest *d, int fd, int *n, int *others, int *ndam,
         const BkSealed any = { .state = d->kstate };
         int in_others;
         *ndam = bst_damaged(fd, &any, dam, DAMAGED_SHOWN, newer, &in_others);
+        *opens = 0;
+        for (int i = 0; i < *ndam; i++) *opens |= (uint32_t)bst_opens(fd, u ? &u->k : NULL, dam[i]) << i;
         if (u) *others -= in_others < *others ? in_others : *others;
     }
     free(all);
@@ -937,14 +940,14 @@ static char (*list_now(const Dest *d, const char *at, int *n))[BK_ID_LEN] {
     char p[BK_AT];
     if (!keyed(d)) return list_of(at, n);
     *n = 0;
-    char (*ids)[BK_ID_LEN] = (fd = bk_open(at, 0, p)) >= 0 ? list_sealed(d, fd, n, &others, NULL, NULL, NULL) : NULL;
+    char (*ids)[BK_ID_LEN] = (fd = bk_open(at, 0, p)) >= 0 ? list_sealed(d, fd, n, &others, NULL, NULL, NULL, NULL) : NULL;
     if (fd >= 0) close(fd);
     return ids;
 }
 
 /* The rest of a look at one of those: its list, what it takes, and its key set, which is put there again when it changed here since (a change of how
  * they open gets to each disk like this; never over one that another computer changed: that one is told, and only opening it says whose it is) */
-typedef struct { char (*ids)[BK_ID_LEN]; int n, others, same, older, ndamaged, newer, replaced; char damaged[DAMAGED_SHOWN][BK_ID_LEN]; double used; BkjFound later; const char *why; SealedRead read; } Sealed;
+typedef struct { char (*ids)[BK_ID_LEN]; int n, others, same, older, ndamaged, newer, replaced; char damaged[DAMAGED_SHOWN][BK_ID_LEN]; uint32_t opens; double used; BkjFound later; const char *why; SealedRead read; } Sealed;
 /* (without mu: nothing of its settings is read here. writes: this computer writes there, asked with mu right before) */
 static void look_sealed(Dest *d, int fd, int writes, const SealedRead *was, Sealed *o) {
     BkfSet v[BKF_FILES];
@@ -987,7 +990,7 @@ static void look_sealed(Dest *d, int fd, int writes, const SealedRead *was, Seal
     if (!lstat(dam, &st)) q->dam = st.st_mtim;
     o->same = q->is && was->is && was->ours == q->ours && was->open == q->open && was->dev == q->dev && was->ino == q->ino && was->t.tv_sec == q->t.tv_sec && was->t.tv_nsec == q->t.tv_nsec && was->dam.tv_sec == q->dam.tv_sec && was->dam.tv_nsec == q->dam.tv_nsec;
     if (o->same) return;
-    o->ids = list_sealed(d, fd, &o->n, &o->others, &o->ndamaged, o->damaged, &o->newer);
+    o->ids = list_sealed(d, fd, &o->n, &o->others, &o->ndamaged, o->damaged, &o->opens, &o->newer);
     o->used = (double)bst_used(fd);
     if (o->n < 0) { o->n = 0; if (!o->why) o->why = "backup.readFailed"; }
 }
@@ -1111,8 +1114,9 @@ static void *look_main(void *arg) {
             d->disk.replaced = k.replaced;
             if (keys_now(d)) { news = 1; wake(); look(d); }         /* what couldn't be read before was read by this look (bko_unread): it goes on, and it is looked at with it */
             if (!k.same) {
-                news |= d->disk.used != k.used || d->disk.nothers != k.others || d->disk.newer != k.newer || d->disk.ndamaged != k.ndamaged || memcmp(d->disk.damaged, k.damaged, sizeof k.damaged);
+                news |= d->disk.used != k.used || d->disk.nothers != k.others || d->disk.newer != k.newer || d->disk.ndamaged != k.ndamaged || d->disk.opens != k.opens || memcmp(d->disk.damaged, k.damaged, sizeof k.damaged);
                 d->disk.ndamaged = k.ndamaged;
+                d->disk.opens = k.opens;
                 d->disk.newer = k.newer;
                 memcpy(d->disk.damaged, k.damaged, sizeof k.damaged);
                 d->disk.used = k.used;
@@ -2583,7 +2587,7 @@ static void add_dest(Text *t, const Dest *d, time_t now, int names) {
     if (keyed(d)) {
         const BkjFound *l = &d->disk.later;
         add(t, ",\"keys\":\"%s\",\"used\":%.0f,\"others\":%d,\"newer\":%d,\"replaced\":%s,\"older\":%s,\"damaged\":[", d->keys, here ? d->disk.used : -1, here ? d->disk.nothers : 0, here ? d->disk.newer : 0, tf(here && d->disk.replaced), tf(here && d->disk.older));
-        for (int i = 0; here && i < d->disk.ndamaged; i++) add(t, "%s\"%s\"", i ? "," : "", d->disk.damaged[i]);
+        for (int i = 0; here && i < d->disk.ndamaged; i++) add(t, "%s{\"id\":\"%s\",\"readable\":%s}", i ? "," : "", d->disk.damaged[i], d->disk.opens >> i & 1 ? "true" : "false");
         add(t, "],\"later\":");
         if (!here || !l->set[0]) add(t, "null");
         else add_ways(t, l);

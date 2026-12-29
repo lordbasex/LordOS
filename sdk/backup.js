@@ -158,7 +158,7 @@ export const backup = {
   // withKey, keyName, out, seen, replaced }, { password, repeat, pin, proofPassword, proofPin, proofRecovery }) → its number, or throws. out: the security keys that are left out,
   // that were lost or stolen, by their ids and with commas; the others go on without being here. way: the id of the one that is taken off. seen: the set's `sha`: when it is another by now nothing is made.
   // replaced: true, joining: the person said yes to a way of opening that this computer had replaced (the answer 'replaced', and the destination's `replaced`).
-  // A destination with keys has others, newer (made by a newer LordOS), older, damaged (their ids) and later: BACKUP-KEYS.md 9.
+  // A destination with keys has others, newer (made by a newer LordOS), older, damaged ([{ id, readable }]: is there something of it that can still be restored?) and later: BACKUP-KEYS.md 9.
   // op() → { id, st, left, way, code, recovery, set, where, later } |
   // null: read it at each status. recovery is there only while a new recovery key is shown: nothing is saved until noted(id)
   keys: {

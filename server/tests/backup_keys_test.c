@@ -1014,7 +1014,8 @@ static void look_again(void) {
 static int num_(const char *k) { return (int)json_num(dest_st(enc_), k, -1); }
 static int is_(const char *k) { return json_bool(dest_st(enc_), k, -1); }
 static const char *why_(void) { const JVal *w = json_get(dest_st(enc_), "why"); return w && w->type == J_STR ? w->str : ""; }
-static const char *bad_(void) { const JVal *a = json_get(dest_st(enc_), "damaged"); return a && a->type == J_ARR && a->kid ? a->kid->str : ""; }
+static const char *bad_(void) { const JVal *a = json_get(dest_st(enc_), "damaged"); return a && a->type == J_ARR && a->kid ? json_str(a->kid, "id") : ""; }
+static int bad_reads(void) { const JVal *a = json_get(dest_st(enc_), "damaged"); return a && a->kid ? json_bool(a->kid, "readable", -1) : -1; }
 
 static void folder_wrong(void) {
     char id[BK_ID_LEN], e[256] = "";
@@ -1037,6 +1038,7 @@ static void folder_wrong(void) {
     free(sh("cp '%s/kept' '%s/backups/%s.use'; truncate -s 20 '%s/backups/%s.use'", T, at_disk, id, at_disk, id));
     look_again();
     CHECK(!num_("newer") && !strcmp(bad_(), id) && !num_("others"), "damaged: newer %d, damaged '%s' of '%s', others %d", num_("newer"), bad_(), id, num_("others"));
+    CHECK(bad_reads() == 0, "nothing of it can be read, and it is said: %d", bad_reads());
     BkAt at = at_of("Personal", enc_);
     CHECK(!backup_delete_at(&at, id, e, sizeof e), "it can be deleted: %s", e);
     quiet_(30);

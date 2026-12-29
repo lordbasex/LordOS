@@ -134,6 +134,7 @@ At most 256 MB in one backup, and only when the disk has twice that and 1 GB mor
 Which backups stay is as before ([SYSTEM.md](SYSTEM.md)), counting only the signed ones. A piece is deleted when no `.use` in the folder names it,
 **whoever signed it**: another computer of the set may go on with the job before this one knows of it. While one `.use` can't be read, nothing is deleted,
 because it may name any piece. The window says which one it is, and deletes it when the person says so; the next backup frees the room.
+It also says whether something of it can still be restored: when its head and its list are right it opens as any other, and only what is damaged fails; when either is damaged, nothing of it can be opened.
 
 One that a **newer LordOS** made (its first line has a version that this one doesn't know) stops it the same, and isn't damaged: it is told apart, and nothing offers to delete it.
 
