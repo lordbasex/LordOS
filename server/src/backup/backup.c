@@ -3638,7 +3638,7 @@ static int look_found(const char *path, const char *folder) {
 /* its number, or -1. Where the disk's own key files are looked at is only a folder of a destination, or of what a look found: never a path that is given */
 int backup_keys_ask(const BackupKeysAsk *q, char *err, size_t n) {
     static const struct { const char *word; int what; } whats[] = { { "make", BKO_MAKE }, { "open", BKO_OPEN }, { "change", BKO_CHANGE }, { "join", BKO_JOIN } };
-    BkoAsk a = { .change = q->change, .mode = q->mode, .proof = q->proof, .set = q->set, .way = q->way, .with_key = q->with_key, .out = q->out, .terminal = q->terminal, .key_name = q->key_name, .proof_password = q->proof_password,
+    BkoAsk a = { .change = q->change, .mode = q->mode, .proof = q->proof, .set = q->set, .way = q->way, .with_key = q->with_key, .out = q->out, .seen = q->seen, .terminal = q->terminal, .key_name = q->key_name, .proof_password = q->proof_password,
                  .proof_pin = q->proof_pin, .proof_recovery = q->proof_recovery, .password = q->password, .pin = q->pin };
     char folder[PATH_MAX] = "", set_[33] = "";
     int bad = 0;

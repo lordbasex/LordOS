@@ -1,7 +1,7 @@
 // keysmodel.js — how encrypted backups are opened, without drawing (docs/BACKUP-KEYS.md): the key sets lord-server tells of (status.keySets), what each way
 // needs to be typed or touched, and what is said. Pure: no lord.*, no React (tests: server/tests/backup_keys_model_test.mjs).
 //
-// A set: { id, n, mode: 'password' | 'key' | 'both', made, mine, open: seconds left or 0, ways: [{ kind: 'password' | 'key' | 'both' | 'recovery', pin, name, added }],
+// A set: { id, sha (of its file), n, mode: 'password' | 'key' | 'both', made, mine, open: seconds left or 0, ways: [{ kind: 'password' | 'key' | 'both' | 'recovery', id, pin, name, added }],
 // computers: [{ name, added, this }] }. mine: this computer makes backups with it; false: only opened, from a disk.
 export const MODES = Object.freeze(['password', 'key', 'both']);
 export const KEYS_MAX = 8;
@@ -26,12 +26,15 @@ export const needsPassword = (mode) => mode === 'password' || mode === 'both';
 export const needsKey = (mode) => mode === 'key' || mode === 'both';
 // what a way of opening it is called in the native's words: its own mode, or the recovery key
 export const proofsOf = (s) => (s ? [s.mode, ...(s.ways.some((w) => w.kind === 'recovery') ? ['recovery'] : [])] : []);
-// its security keys, with the number lord-vault takes them away by (the place among all its ways)
+// Its security keys. `id` is what each one is called to lord-vault, a hash of its own: never its place in the file, `at`, which is only for drawing
 export const keysOf = (s) => (s?.ways || []).map((w, at) => ({ ...w, at })).filter((w) => (w.kind === 'key' || w.kind === 'both') && !w.odd);
 // the names of the ones that somebody changed or took off a disk's file: they aren't kept, and it is told which ('' without a name)
 export const oddOf = (s) => [...(s?.ways || []).filter((w) => w.odd && (w.kind === 'key' || w.kind === 'both')).map((w) => w.name || ''), ...(s?.gone || [])];
-// The keys that go on working after a change without being here, when there is one to leave out. removed: the `at` of the one that is taken off. to: the new mode
-export const stayOf = (s, what, { removed, to } = {}) => (!s || what === 'make' || what === 'open' || (what === 'mode' && !needsKey(to)) || keysOf(s).length < 2 ? [] : keysOf(s).filter((k) => !(what === 'remove' && k.at === removed)));
+// more than one is called that: they are told apart by their dates
+export const twins = (s, name) => keysOf(s).filter((k) => k.name === name).length > 1;
+// The keys that go on working after a change without being here, when there is one to leave out. (Joining leaves nobody out: that is done afterwards, with this computer's
+// own copy.) removed: the id of the one that is taken off. to: the new mode
+export const stayOf = (s, what, { removed, to } = {}) => (!s || what === 'make' || what === 'open' || what === 'join' || (what === 'mode' && !needsKey(to)) || keysOf(s).length < 2 ? [] : keysOf(s).filter((k) => !(what === 'remove' && k.id === removed)));
 export const passwordOf = (s) => (s?.ways || []).find((w) => w.kind === 'password') || null;
 export const recoveryOf = (s) => (s?.ways || []).find((w) => w.kind === 'recovery') || null;
 export const oneKey = (s) => !!s && needsKey(s.mode) && keysOf(s).length === 1;

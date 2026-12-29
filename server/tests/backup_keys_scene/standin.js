@@ -24,12 +24,13 @@ export function installSafeStandin() {
   keyboard();
   const b = globalThis.__appScene.b, day = 86400, now = Math.round(Date.now() / 1000), asked = [];
   const ID = '0123456789abcdef0123456789abcdef';
-  const way = (kind, name = '', pin = false, ago = 40) => ({ kind, name, pin, added: now - ago * day });
+  const hex = (s) => [...s].reduce((h, c) => (h * 33 + c.charCodeAt(0)) >>> 0, 5381).toString(16).padStart(8, '0').repeat(4);
+  const way = (kind, name = '', pin = false, ago = 40) => ({ kind, id: kind === 'key' || kind === 'both' ? hex(`${name}${ago}`) : '', name, pin, added: now - ago * day });
   const SETS = {
-    password: [way('password')], key: [way('key', 'YubiKey 5C NFC', true)], both: [way('both', 'YubiKey 5C NFC', true)], two: [way('both', 'YubiKey 5C NFC', true), way('both', 'La del cajón', true, 3)], three: [way('both', 'YubiKey 5C NFC', true), way('both', 'La del cajón', true, 3), way('both', 'La de la oficina', false, 2)], bare: [way('key', 'YubiKey 5C NFC', false)],
+    password: [way('password')], key: [way('key', 'YubiKey 5C NFC', true)], both: [way('both', 'YubiKey 5C NFC', true)], two: [way('both', 'YubiKey 5C NFC', true), way('both', 'La del cajón', true, 3)], three: [way('both', 'YubiKey 5C NFC', true), way('both', 'La del cajón', true, 3), way('both', 'La de la oficina', false, 2)], twins: [way('both', 'YubiKey 5C NFC', true), way('both', 'YubiKey 5C NFC', true, 3)], bare: [way('key', 'YubiKey 5C NFC', false)],
   };
-  const MODE = { two: 'both', three: 'both', bare: 'key' };
-  const set = (k, more) => ({ id: ID, n: 2, mode: MODE[k] || k, made: now - 40 * day, mine: true, open: 0, ways: [...SETS[k], way('recovery')], computers: [{ name: 'pc-ana', added: now - 40 * day, this: true }], ...more });
+  const MODE = { two: 'both', three: 'both', twins: 'both', bare: 'key' };
+  const set = (k, more) => ({ id: ID, sha: hex(k).repeat(2), n: 2, mode: MODE[k] || k, made: now - 40 * day, mine: true, open: 0, ways: [...SETS[k], way('recovery')], computers: [{ name: 'pc-ana', added: now - 40 * day, this: true }], ...more });
   let op = null, n = 0;
   Object.assign(b.api, {
     keysAsk: (q, fields) => { asked.push({ q, fields: Object.keys(fields).sort() }); op = { id: ++n, st: 'work', left: 0, code: '', recovery: '', set: '' }; b.patch({}); return n; },

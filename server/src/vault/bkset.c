@@ -413,12 +413,15 @@ int bks_inside(const BkSet *s, const uint8_t sk[32], BksInside *in) {
     if (!r && (!now || !is_half(now, s->pub))) r = BKS_EBAD;
     if (r) { sm_wipe(in, sizeof *in); return r; }
     uint32_t used = 0;
+    int last = -1;
     for (int i = 0; i < s->nw; i++) {
         int at = -1;
         way_hash(&s->w[i], h);
         for (int k = 0; k < in->nw && at < 0; k++) if (!(used >> k & 1) && !memcmp(h, in->w[k].hash, 32)) at = k;
         in->at[i] = (signed char)at;
         if (at < 0) in->odd |= 1u << i; else used |= 1u << at;
+        if (at >= 0 && at < last) { sm_wipe(in, sizeof *in); return BKS_EBAD; }     /* the ones that are as they were written are in the order they were written in */
+        if (at >= 0) last = at;
     }
     for (int k = 0; k < in->nw; k++) in->missing += !(used >> k & 1);
     return BKS_OK;

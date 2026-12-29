@@ -51,10 +51,12 @@ typedef struct {
     const char *mode, *proof;           /* password, key, both; proof: also recovery */
     const char *set;                    /* CHANGE and OPEN: which one. JOIN: "" */
     const char *folder;                 /* a folder of a disk whose key files are looked at too, or NULL. JOIN: that one's */
-    int way, with_key;                  /* REMOVE: which; MODE: with one more security key */
+    int with_key;                       /* MODE: with one more security key */
     int terminal;                       /* OPEN: asked for from one. Only with a password or the recovery key, and nothing is open until bko_accept */
     const char *key_name;
-    const char *out;                    /* CHANGE and JOIN: a digit for each way that is left out, a security key that was lost or stolen (vault/bkways.h). The others go on */
+    /* CHANGE. way: REMOVE's. out: the ones that are left out, that were lost or stolen, with commas; the others go on. Each by its BkfWay.id, never by its place. seen: the
+     * SHA-256, in hexadecimal, of the file that the person was looking at (bko_sets_json "sha"): with another one here now it is "changed" and nothing is made. way and out need it */
+    const char *way, *out, *seen;
     const char *proof_password, *proof_pin, *proof_recovery, *password, *pin;       /* what was typed, or NULL. Copied to locked memory at once */
 } BkoAsk;
 int   bko_ask(const BkoAsk *a);         /* its number, > 0; -1: errno EBUSY one is going on, EINVAL, ENOENT there is no such set, EIO no lord-vault. From lord-server's main thread */
@@ -66,7 +68,7 @@ int      bko_accept(int id);
 unsigned bko_from_terminal(void);
 void     bko_told(unsigned n);          /* the person was told up to that one */
 /* { "id", "st", "left", "way", "code", "recovery", "set" } or "null"; new memory, to be wiped by who frees it. st: work, insert, touch (left: how many more after this
- * one), recovery (shown, nothing written yet), confirm (bko_accept), saving, done, error (code; way: which one "key-out" speaks of, or -1) */
+ * one), recovery (shown, nothing written yet), confirm (bko_accept), saving, done, error (code; way: which one "key-out" speaks of, by its id, or "") */
 char *bko_op_json(void);
 
 #endif

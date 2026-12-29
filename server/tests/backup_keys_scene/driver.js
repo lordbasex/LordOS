@@ -167,12 +167,15 @@
       step('without leaving any out', last()?.q.change === 'password' && last().q.out === undefined && last().fields.join() === 'password,proofPassword,proofPin,repeat', JSON.stringify(last()));
       b.op({ st: 'error', code: 'cancelled' }); await sleep(300);
       await fill(); await down(stays); await click(leave, 1); await down(stays); await shot('one of them is left out'); step('what leaving it out means is said', said('others.outWhy') && said('do.removeWhy'));
-      await foot(x('ok.password')); step('asked to leave it out, by its place', last()?.q.out === '1', JSON.stringify(last()));
-      b.op({ st: 'touch', left: 0 }); await sleep(200); b.op({ st: 'error', code: 'key-out', way: 1 }); await shot('the one that is left out was plugged in');
+      await foot(x('ok.password')); step('asked to remove it, by its own id', last()?.q.out === b.st.keySets[0].ways[1].id && last().q.seen === b.st.keySets[0].sha, JSON.stringify(last()));
+      b.op({ st: 'touch', left: 0 }); await sleep(200); b.op({ st: 'error', code: 'key-out', way: b.st.keySets[0].ways[1].id }); await shot('the one that is left out was plugged in');
       step('it is refused by its name', [...P.texts].some(([, s]) => bare(s).includes('La del cajón') && bare(s).includes(bare(keyOut))));
       await fill(); await foot(x('ok.password')); const set = b.st.keySets[0]; b.op({ st: 'work' }); await sleep(200);
-      b.patch({ keySets: [{ ...set, n: 3, ways: set.ways.filter((w) => w.name !== 'La del cajón') }] }); b.op({ st: 'done', set: b.ID }); await shot('who opens them now');
+      b.patch({ keySets: [{ ...set, n: 3, sha: `${set.sha.slice(1)}0`, ways: set.ways.filter((w) => w.name !== 'La del cajón') }] }); b.op({ st: 'done', set: b.ID }); await shot('who opens them now');
       step('who is in it is shown, from the new set', shown(x('others.now')) && !shown('La del cajón') && all('La de la oficina').length > 0); await click(t('backup.protect.done')); await sleep(300);
+      // two with the same name are told apart by their dates
+      b.keyed('twins'); await sleep(400); await click(x('change')); await sheet(); await down(stays); await shot('two with the same name'); step('each one with its date', [...P.texts].filter(([, s]) => bare(s).includes(bare(x('withPin')))).length >= 4);
+      await click(t('backup.cancel')); await sleep(300); b.patch({ keySets: [set] }); await sleep(300);
       // somebody changed a key in the disk's file, and took off another one
       b.patch({ keySets: [{ ...set, ways: set.ways.map((w) => (w.name === 'La de la oficina' ? { ...w, added: 0, odd: true } : w)), gone: ['La vieja'] }] }); await sleep(300); await down(x('opensWith')); await shot('two that cannot be checked');
       step('which ones is said', shown('La de la oficina · La vieja') && said('others.odd')); await click(t('backup.protect.done'));

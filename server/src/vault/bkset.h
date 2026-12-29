@@ -109,6 +109,7 @@ int  bks_password(const BkSet *s, const void *pw, size_t n, uint8_t pwk[32]);
 int  bks_recovery(const char *typed, uint8_t rec[32]);
 /* SK by way i. pwk: for a password and for both; hs: the security key's answer, or rec. BKS_EANSWER is known before pwk matters, and is never a wrong password */
 int  bks_open(const BkSet *s, int i, const uint8_t *pwk, const uint8_t *hs, uint8_t sk[32]);
+/* BKS_EBAD also when the ways that are as they were written are in another order: somebody changed the file */
 int  bks_inside(const BkSet *s, const uint8_t sk[32], BksInside *in);
 
 /* A new number of a set (or its first). Every way of it is in `w`; nothing is taken from anywhere else. */

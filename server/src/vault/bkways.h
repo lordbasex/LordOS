@@ -8,13 +8,15 @@
  *   backup-keys-make    mode: password | key | both, password, pin, keyName, signer, signerName     → file, recovery, and what it is
  *   backup-keys-change  file, proof, what:
  *       add        pin, keyName                         one more security key
- *       remove     way (its number in `ways`)           never the last one
+ *       remove     way                                  never the last one
  *       password   password                             a new password
  *       mode       mode, password, pin, keyName, key    key: with one more security key. It makes a new recovery key too
  *       recovery                                        a new recovery key
  *       signer     signer, signerName                   one more computer that may sign backups
- *       and with any of them, out: a digit for each way that is left out, a security key that was lost or stolen. It isn't taken as the proof either ("key-out", with
- *       its `way`), before a PIN or a touch. (backup-keys-open takes `out` too, for the same proof)
+ *       and with any of them, out: the security keys that are left out, that were lost or stolen. One isn't taken as the proof either ("key-out", with its `way`),
+ *       before a PIN or a touch.
+ *       way and out say which by a name of the key's own, never by its place: 32 hexadecimal digits, from the SHA-256 of its credential as the file has it (`credential`); out
+ *       has them with commas. They are looked for in the very file that is changed; one that isn't there is "changed", and nothing is made
  *       The other ways go on in the new number without being asked for: each security key and the recovery key by its two halves, which are only inside the
  *       set (docs/UNLOCK-METHODS.md U3, approved for Backups; bkset.h). One that doesn't match its hash there isn't kept
  *       → file, recovery when there is a new one, and what it is. Whenever something is taken off, the backups made from then on are sealed to a new pair

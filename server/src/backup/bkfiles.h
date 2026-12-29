@@ -21,7 +21,7 @@
 #define BKF_HAD     512                 /* files remembered, the last ones */
 
 enum { BKF_PASSWORD = 1, BKF_KEY, BKF_BOTH, BKF_RECOVERY };
-typedef struct { int kind, pin; } BkfWay;
+typedef struct { int kind, pin; char id[33]; } BkfWay;     /* id: which security key, by a hash of its credential (vault/bkways.h `way`); "" for the others */
 /* A file's open part. Nobody signed it: it says what to ask for, and nothing is trusted because of it */
 typedef struct {
     uint8_t set[16], pub[32], sha[32];  /* sha: of the whole text */

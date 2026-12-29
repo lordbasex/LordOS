@@ -5,7 +5,8 @@ import * as K from '../../apps/backup/keysmodel.js';
 import * as M from '../../apps/backup/model.js';
 
 const ID = '0123456789abcdef0123456789abcdef';
-const way = (kind, pin = false) => ({ kind, pin, name: '', added: 1 });
+let ids = 0;
+const way = (kind, pin = false) => ({ kind, id: kind === 'key' || kind === 'both' ? `id${ids++}` : '', pin, name: '', added: 1 });
 const set = (mode, ways, more) => ({ id: ID, n: 2, mode, mine: true, open: 0, ways, computers: [], ...more });
 const pass = set('password', [way('password'), way('recovery')]), both = set('both', [way('both', true), way('recovery')]), two = set('key', [way('key'), way('key', true), way('recovery')]);
 let n = 0;
@@ -25,7 +26,7 @@ eq(K.setOf({ keySets: [both] }, { encrypt: true }, { encrypted: true }), null, '
 eq(K.proofsOf(both), ['both', 'recovery']);
 eq(K.proofsOf(set('password', [way('password')])), ['password']);
 eq([K.needsPassword('both'), K.needsKey('both'), K.needsPassword('key'), K.needsKey('password')], [true, true, false, false]);
-// a key goes by its place among all the ways, and the last one never
+// the place among all the ways is only for drawing, and the last one never goes
 eq(K.keysOf(two).map((w) => w.at), [0, 1]);
 eq(K.keysOf(set('key', [way('recovery'), way('key')])).map((w) => w.at), [1]);
 eq([K.canRemoveKey(two), K.canRemoveKey(both), K.canAddKey(pass), K.canAddKey(both)], [true, false, false, true]);
@@ -34,12 +35,14 @@ eq([K.usesOf('make', { to: 'both' }), K.usesOf('add', { proof: 'both' }), K.uses
 eq([K.modeWants(pass, 'both'), K.modeWants(two, 'both'), K.modeWants(both, 'password')], [{ key: true, password: false }, { key: false, password: true }, { key: false, password: false }]);
 eq(['make', 'mode', 'recovery', 'add', 'password', 'open'].map(K.newRecovery), [true, true, true, false, false, false]);
 
-// after a change every key goes on, and one can be left out when there is another. By its place among all the ways, and one that somebody changed on a disk isn't one of them
+// after a change every key goes on, and one can be left out when there is another. By an id of its own, and one that somebody changed on a disk isn't one of them
 {
   const three = set('both', [way('both', true), way('recovery'), way('both'), way('both', true)]), at = (v) => v.map((k) => k.at);
-  eq([at(K.stayOf(three, 'password')), at(K.stayOf(three, 'recovery')), at(K.stayOf(three, 'add')), at(K.stayOf(three, 'join')), at(K.stayOf(three, 'mode', { to: 'key' }))], Array(5).fill([0, 2, 3]));
-  eq(at(K.stayOf(three, 'remove', { removed: 0 })), [2, 3]);
-  eq([K.stayOf(three, 'open'), K.stayOf(three, 'mode', { to: 'password' }), K.stayOf(both, 'recovery'), K.stayOf(pass, 'password'), K.stayOf(null, 'make')], [[], [], [], [], []]);
+  eq([at(K.stayOf(three, 'password')), at(K.stayOf(three, 'recovery')), at(K.stayOf(three, 'add')), at(K.stayOf(three, 'mode', { to: 'key' }))], Array(4).fill([0, 2, 3]));
+  eq(at(K.stayOf(three, 'remove', { removed: three.ways[0].id })), [2, 3]);
+  eq(at(K.stayOf({ ...three, ways: [...three.ways].reverse() }, 'remove', { removed: three.ways[0].id })), [0, 1], 'whatever its place is by now');
+  eq([K.twins(three, ''), K.twins({ ...three, ways: three.ways.map((w, i) => ({ ...w, name: i ? 'b' : 'a' })) }, 'a')], [true, false]);
+  eq([K.stayOf(three, 'open'), K.stayOf(three, 'join'), K.stayOf(three, 'mode', { to: 'password' }), K.stayOf(both, 'recovery'), K.stayOf(pass, 'password'), K.stayOf(null, 'make')], [[], [], [], [], [], []]);
   const bad = { ...three, ways: three.ways.map((w, i) => (i === 2 ? { ...w, name: 'Verde', odd: true } : w)), gone: ['Azul'] };
   eq([at(K.keysOf(bad)), K.oddOf(bad), K.oddOf(three), K.oddOf(null)], [[0, 3], ['Verde', 'Azul'], [], []]);
   eq(K.oneKey({ ...bad, ways: bad.ways.slice(0, 3) }), true);

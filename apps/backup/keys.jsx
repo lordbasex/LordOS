@@ -116,24 +116,25 @@ function Proof({ p, onSubmit, autoFocus = true }) {
 }
 
 // The keys that aren't here go on working, and nothing is asked of them. One that was lost or stolen is left out, by its name
-const keyName = (s, at) => { const k = K.keysOf(s), i = k.findIndex((w) => w.at === at); return i < 0 ? '' : apart(k[i].name || x('others.key', { n: i + 1 })); };
+const keyName = (s, id) => { const k = K.keysOf(s), i = k.findIndex((w) => w.id === id); return i < 0 ? '' : apart(k[i].name || x('others.key', { n: i + 1 })); };
+const keyDate = (k) => [x(k.pin ? 'withPin' : 'noPin'), k.added ? x('since', { when: day(k.added) }) : ''].filter(Boolean).join(' · ');
 function StayKeys({ s, stay, out, onOut }) {
-  const th = useTheme(), gone = stay.filter((k) => out.includes(k.at));
+  const th = useTheme(), gone = stay.filter((k) => out.includes(k.id));
   return (
     <View style={{ gap: 8 }}>
       <Caption>{x('others.title')}</Caption>
       <Label dim size={12.5}>{x('others.why')}</Label>
       <Box>{stay.map((k) => {
-        const no = out.includes(k.at);
+        const no = out.includes(k.id);
         return (
           <Row key={k.at} style={{ gap: 10, padding: 10 }}>
             <KeyGlyph size={18} color={no ? th.textDim : th.accent} />
-            <View style={{ flex: 1, minWidth: 0 }}><Label size={13} weight={600} dim={no}>{keyName(s, k.at)}</Label></View>
-            <Segmented options={[['k', x('others.stays')], ['l', x('others.out')]]} value={no ? 'l' : 'k'} onChange={(v) => onOut(k.at, v === 'l')} />
+            <View style={{ flex: 1, minWidth: 0 }}><Label size={13} weight={600} dim={no}>{keyName(s, k.id)}</Label>{K.twins(s, k.name) ? <Label dim size={12}>{keyDate(k)}</Label> : null}</View>
+            <Segmented options={[['k', x('others.stays')], ['l', x('others.out')]]} value={no ? 'l' : 'k'} onChange={(v) => onOut(k.id, v === 'l')} />
           </Row>
         );
       })}</Box>
-      {gone.length ? <Note tone="warn" title={gone.map((k) => keyName(s, k.at)).join(' · ')}>{`${x('others.outWhy')} ${x('do.removeWhy')}`}</Note> : null}
+      {gone.length ? <Note tone="warn" title={gone.map((k) => keyName(s, k.id)).join(' · ')}>{`${x('others.outWhy')} ${x('do.removeWhy')}`}</Note> : null}
     </View>
   );
 }
@@ -167,9 +168,9 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, 
   const key = useSecurityKey({ on: anyKey, hold: q.busy, ask: keyAsk(), watch: watchKeys });
   const p = useProof(s, key, what === 'join');
   const fresh = useKeyEntry({ key, use: 'make' });
-  const [out, setOut] = useState([]);                               // the keys that are left out, by their place in this set
-  useEffect(() => { setOut([]); }, [s?.id, s?.n]);
-  const stay = K.stayOf(s, what, { removed: way, to }), left = stay.filter((k) => out.includes(k.at)), none = stay.length > 0 && left.length === stay.length && !wants.key;
+  const [out, setOut] = useState([]);                               // the keys that are left out, by their ids
+  useEffect(() => { setOut([]); }, [s?.id, s?.sha]);
+  const stay = K.stayOf(s, what, { removed: way, to }), left = stay.filter((k) => out.includes(k.id)), none = stay.length > 0 && left.length === stay.length && !wants.key;
   // one key for both: the one that confirms goes first, and the new one is asked for when it is its turn
   const second = wants.key && proving && K.needsKey(p.way);
   const reset = p.lost && what !== 'open' && s && K.needsPassword(s.mode) && what === 'recovery';
@@ -185,18 +186,18 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, 
     const pin = wants.key && !second ? fresh.take() : 0;
     const fields = { ...(proving ? p.fields() : null), ...(wants.password ? { password: a.take(), repeat: b.take() } : null), ...(pin > 0 ? { pin } : null) };
     const ask = { what: ['make', 'open', 'join'].includes(what) ? what : 'change', set: s?.id || '', ...(job ? { job, dest } : path ? { path, folder } : null), ...(proving ? { proof: p.way } : null) };
-    if (ask.what === 'change') Object.assign(ask, { change: what, ...(what === 'remove' ? { way } : null), ...(what === 'mode' ? { mode: to, withKey: wants.key } : null) });
+    if (ask.what === 'change') Object.assign(ask, { change: what, seen: s.sha, ...(what === 'remove' ? { way } : null), ...(what === 'mode' ? { mode: to, withKey: wants.key } : null) });
     if (what === 'make') ask.mode = to;
     leaves.current = left.length > 0;
-    if (left.length) ask.out = left.map((k) => k.at).join('');
+    if (left.length) ask.out = left.map((k) => k.id).join();
     try { q.ask(ask, fields); } catch (e) { setErr(keyErr(String(e?.message || e).replace(/^backup\.keys\./, '')) || thrown(e)); }
   };
   const step = q.step, done = step === 'recovery';
-  const problem = err || (step === 'error' ? (q.code === 'key-out' && q.op?.way >= 0 ? x('others.err', { name: keyName(s, q.op.way), why: keyErr(q.code) }) : keyErr(q.code)) : '');
+  const problem = err || (step === 'error' ? (q.code === 'key-out' && q.op?.way ? x('others.err', { name: keyName(s, q.op.way), why: keyErr(q.code) }) : keyErr(q.code)) : '');
   const cancel = () => { q.stop(); onCancel(); };
   const title = done ? x('rec.title') : x(`do.${what}`, { name: apart(name || '') });
   const body = over ? [<View key="n" style={{ gap: 8 }}><Caption>{x('others.now')}</Caption>
-    <Box>{K.keysOf(now).map((k) => <Item key={k.at} icon={<KeyGlyph size={20} color={th.accent} />} title={keyName(now, k.at)} />)}</Box></View>, <OddKeys key="o" s={now} />] : q.busy ? <Waiting op={q.op} step={step} /> : done ? [
+    <Box>{K.keysOf(now).map((k) => <Item key={k.at} icon={<KeyGlyph size={20} color={th.accent} />} title={keyName(now, k.id)} detail={K.twins(now, k.name) ? keyDate(k) : ''} />)}</Box></View>, <OddKeys key="o" s={now} />] : q.busy ? <Waiting op={q.op} step={step} /> : done ? [
     <Note key="w" tone="warn">{x('rec.why')}</Note>, what !== 'make' ? <Note key="o" tone="busy">{x('rec.old')}</Note> : null,
   ] : [
     what === 'make' || what === 'mode' ? <View key="m" style={{ gap: 8 }}><Caption>{x('mode.title')}</Caption><ModeCards value={to} onChange={(m) => { setTo(m); setErr(''); a.clear(); b.clear(); fresh.clear(); }} area={area} was={what === 'mode' ? s?.mode : ''} /></View> : null,
@@ -209,7 +210,7 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, 
     proving ? <View key="p" style={{ gap: 8 }}>{what === 'open' || what === 'join' ? null : <Caption>{x('prove')}</Caption>}<Proof p={p} onSubmit={go} /></View> : null,
     wants.password ? <View key="n" style={{ gap: 8 }}><Caption>{x('newPassword')}</Caption><NewPassword a={a} b={b} onSubmit={go} autoFocus={what === 'make'} /></View> : null,
     wants.key ? <View key="k" style={{ gap: 8 }}><Caption>{x('newKey')}</Caption>{second ? <Label dim size={12}>{x('newKeyAfter')}</Label> : <BackupKey e={fresh} both={K.needsPassword(to || s?.mode)} onSubmit={go} />}</View> : null,
-    stay.length ? <StayKeys key="t" s={s} stay={stay} out={out} onOut={(at, no) => { setErr(''); setOut(no ? [...out, at] : out.filter((o) => o !== at)); }} /> : null,
+    stay.length ? <StayKeys key="t" s={s} stay={stay} out={out} onOut={(id, no) => { setErr(''); setOut(no ? [...out, id] : out.filter((o) => o !== id)); }} /> : null,
     proving && what !== 'open' ? <OddKeys key="odd" s={s} /> : null,
     K.newRecovery(what) && !reset ? <Note key="y" tone="busy">{x('rec.next')}</Note> : null,
   ];
@@ -244,8 +245,8 @@ export function KeysSheet({ st, area, set: s, covered, later, onDo, onDone }) {
           <Box>{[
             <Item key="m" title={x(`mode.${s.mode}`)} detail={x(`mode.${s.mode}.what`)} end={change('mode')} />,
             K.needsPassword(s.mode) ? <Item key="p" title={x('mode.password')} detail={s.mode === 'password' && K.passwordOf(s)?.added ? x('since', { when: day(K.passwordOf(s).added) }) : ''} end={change('password')} /> : null,
-            ...keys.map((k) => <Item key={k.at} icon={<KeyGlyph size={20} color={th.accent} />} title={apart(k.name || x('mode.key'))} detail={[x(k.pin ? 'withPin' : 'noPin'), k.added ? x('since', { when: day(k.added) }) : ''].filter(Boolean).join(' · ')}
-              end={K.canRemoveKey(s) ? <Button final={false} label={x('remove')} disabled={later} onClick={() => onDo('remove', { way: k.at, name: k.name })} /> : null} />),
+            ...keys.map((k) => <Item key={k.at} icon={<KeyGlyph size={20} color={th.accent} />} title={apart(k.name || x('mode.key'))} detail={keyDate(k)}
+              end={K.canRemoveKey(s) ? <Button final={false} label={x('remove')} disabled={later} onClick={() => onDo('remove', { way: k.id, name: k.name })} /> : null} />),
             K.canAddKey(s) ? <View key="+" style={{ padding: 8, flexDirection: 'row' }}><LinkButton label={x('addKey')} disabled={later} onClick={() => onDo('add')} /></View> : null,
           ]}</Box>
           <OddKeys s={s} />

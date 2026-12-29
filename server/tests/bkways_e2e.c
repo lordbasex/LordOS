@@ -17,6 +17,7 @@
 #include <unistd.h>
 
 extern const char *softfido_how;
+#include "../src/pkg/crypto.h"
 int softfido_pair(const char *pin, const char *seed, pid_t pid[2]);
 
 static int fails, total;
@@ -71,7 +72,7 @@ static char set[40000], rec[64];        /* the set of now, as it goes in a reque
 static const char *ask(const char *op, int file, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 static const char *ask(const char *op, int file, const char *fmt, ...) {
     static int rid;
-    static char body[2048], j[sizeof set + 4096];
+    static char body[4096], j[sizeof set + 4096];
     size_t rn = 0;
     va_list ap;
     va_start(ap, fmt);
@@ -101,6 +102,27 @@ static const char *ask(const char *op, int file, const char *fmt, ...) {
     return e ? e : "ok";
 }
 #define IS(want, ...) do { const char *a_ = ask(__VA_ARGS__); check(!strcmp(a_, want), "wanted %s, got %s (%s)", want, a_, steps); } while (0)
+/* what the way in that place of the set is called: worked out here from the file, as lord-server does it. "": it isn't a security key's */
+static const char *W(int at) {
+    static char out[4][33];
+    static int k;
+    char *id = out[k++ & 3], *q = NULL;
+    uint8_t h[32];
+    JDoc d, f;
+    id[0] = 0;
+    if (asprintf(&q, "{\"f\":%s}", set) < 0 || json_parse(q, strlen(q), &d, NULL, 0)) { free(q); return id; }
+    const char *t = json_str(d.root, "f");
+    if (t && !json_parse(t, strlen(t), &f, NULL, 0)) {
+        const JVal *w = json_get(f.root, "ways");
+        for (w = w ? w->kid : NULL; w && at > 0; at--) w = w->next;
+        const char *c = w ? json_str(w, "credential") : NULL;
+        if (c && *c) { sha256(c, strlen(c), h); for (int i = 0; i < 16; i++) sprintf(id + 2 * i, "%02x", h[i]); }
+        json_free(&f);
+    }
+    json_free(&d);
+    free(q);
+    return id;
+}
 /* the answer's file is the set from now on */
 static void take(void) {
     const char *f = json_str(doc.root, "file"), *r = json_str(doc.root, "recovery");
@@ -221,8 +243,11 @@ int main(void) {
     IS("other-way", "open", 1, "\"proof\":\"key\",\"proofPin\":\"" PIN "\"");
     IS("wrong", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", oldrec);
     IS("ok", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", rec);
-    IS("last-way", "change", 1, "\"what\":\"remove\",\"way\":0,\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"" PIN "\"");
-    IS("failed", "change", 1, "\"what\":\"remove\",\"way\":1,\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"" PIN "\"");
+    IS("last-way", "change", 1, "\"what\":\"remove\",\"way\":\"%s\",\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"" PIN "\"", W(0));
+    IS("failed", "change", 1, "\"what\":\"remove\",\"way\":\"%s\",\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"" PIN "\"", W(1));      /* the recovery key has no name */
+    IS("failed", "change", 1, "\"what\":\"remove\",\"way\":0,\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"" PIN "\"");
+    IS("changed", "change", 1, "\"what\":\"remove\",\"way\":\"0123456789abcdef0123456789abcdef\",\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"" PIN "\"");
+    check(!strstr(steps, "touch"), "before any touch: %s", steps);
     on_touch = 1;
     IS("cancelled", "open", 1, "\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"" PIN "\"");
     on_touch = 0;
@@ -298,9 +323,9 @@ int main(void) {
     in[0] = (Key){ PIN, K1 }; nin = 1;
     IS("ok", "open", 1, BOTH_PROOF);
     snprintf(pub, sizeof pub, "%s", text("public"));
-    IS("ok", "change", 1, "\"what\":\"signer\",\"signer\":\"" SIGNER2 "\",\"signerName\":\"x\",\"out\":\"2\"," BOTH_PROOF);
+    IS("ok", "change", 1, "\"what\":\"signer\",\"signer\":\"" SIGNER2 "\",\"signerName\":\"x\",\"out\":\"%s\"," BOTH_PROOF, W(2));
     check(kinds("both") == 1 && strcmp(pub, text("public")), "another pair");
-    IS("ok", "change", 1, NEW_PW ",\"out\":\"2\"");
+    IS("ok", "change", 1, NEW_PW ",\"out\":\"%s\"", W(2));
     check(kinds("both") == 1 && kinds("recovery") == 1 && !strcmp(json_str(json_get(doc.root, "ways")->kid, "name"), "Azul"), "who is in: %s", ans);
     take();
     IS("ok", "open", 1, WITH_PW2);
@@ -309,7 +334,7 @@ int main(void) {
     memcpy(set, old, sizeof set);
     /* both plugged in, and the one that is left out answers first: it isn't asked for anything, and the other one confirms */
     in[0] = (Key){ PIN, K1 }; in[1] = (Key){ NULL, K2 }; nin = 2;
-    IS("ok", "change", 1, NEW_PW ",\"out\":\"0\"");
+    IS("ok", "change", 1, NEW_PW ",\"out\":\"%s\"", W(0));
     check(strstr(steps, "device1 device2 touch/0") != NULL, "the first one wasn't touched: %s", steps);
     check(kinds("both") == 1 && !strcmp(json_str(json_get(doc.root, "ways")->kid->next, "name"), "Verde"), "who is in: %s", ans);
     take();
@@ -321,22 +346,71 @@ int main(void) {
     /* that one alone: refused, by its way, before its PIN (a wrong one costs it nothing) and before a touch. Nothing is made */
     in[0] = (Key){ PIN, K1 };
     for (int i = 0; i < 2; i++) {
-        IS("key-out", "change", 1, "\"what\":\"password\",\"password\":\"" PW2 "\",\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"%s\",\"out\":\"0\"", i ? BAD_PIN : PIN);
-        check((int)json_num(doc.root, "way", -1) == 0 && !json_str(doc.root, "file") && !strstr(steps, "touch"), "which one, and nothing else: %s (%s)", ans, steps);
+        IS("key-out", "change", 1, "\"what\":\"password\",\"password\":\"" PW2 "\",\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"%s\",\"out\":\"%s\"", i ? BAD_PIN : PIN, W(0));
+        check(!strcmp(text("way"), W(0)) && !json_str(doc.root, "file") && !strstr(steps, "touch"), "which one, and nothing else: %s (%s)", ans, steps);
     }
-    IS("key-out", "open", 1, BOTH_PROOF ",\"out\":\"0\"");
+    IS("failed", "open", 1, BOTH_PROOF ",\"out\":\"%s\"", W(0));      /* nobody is left out by opening */
     in[0] = (Key){ NULL, K3 }; in[1] = (Key){ PIN, K1 }; nin = 2;
-    IS("key-out", "change", 1, NEW_PW ",\"out\":\"0\"");
+    IS("key-out", "change", 1, NEW_PW ",\"out\":\"%s\"", W(0));
     /* with the recovery key: one left out and nobody here; all of them, which leaves none; and all of them with a new one */
     nin = 0;
 #define BY_REC "\"proof\":\"recovery\",\"proofRecovery\":\"%s\",\"password\":\"" PW "\""
-    IS("key-needed", "change", 1, "\"what\":\"password\",\"out\":\"02\"," BY_REC, rec);
+    IS("key-needed", "change", 1, "\"what\":\"password\",\"out\":\"%s,%s\"," BY_REC, W(0), W(2), rec);
     check(!json_str(doc.root, "file"), "nothing is made");
-    IS("ok", "change", 1, "\"what\":\"password\",\"out\":\"0\"," BY_REC, rec);
+    IS("ok", "change", 1, "\"what\":\"password\",\"out\":\"%s\"," BY_REC, W(0), rec);
     check(kinds("both") == 1, "one of them");
-    IS("ok", "change", 1, "\"what\":\"mode\",\"mode\":\"both\",\"key\":true,\"keyName\":\"Tercera\",\"out\":\"02\"," BY_REC, rec);
+    IS("ok", "change", 1, "\"what\":\"mode\",\"mode\":\"both\",\"key\":true,\"keyName\":\"Tercera\",\"out\":\"%s,%s\"," BY_REC, W(2), W(0), rec);
     check(kinds("both") == 1 && !strcmp(json_str(json_get(doc.root, "ways")->kid, "name"), "Tercera"), "only the new one: %s", ans);
-    for (int i = 0; i < 4; i++) IS("failed", "change", 1, "\"what\":\"password\",\"out\":\"%s\"," BY_REC, ((const char *const[]){ "1", "9", "x", "21" })[i], rec);
+    for (int i = 0; i < 5; i++) IS("failed", "change", 1, "\"what\":\"password\",\"out\":\"%s%s\"," BY_REC, i > 2 ? W(0) : "", ((const char *const[]){ "0", "02", "0123456789ABCDEF0123456789ABCDEF", ",", "0" })[i], rec);
+    IS("changed", "change", 1, "\"what\":\"password\",\"out\":\"%s,0123456789abcdef0123456789abcdef\"," BY_REC, W(0), rec);
+    /* the file is another one since it was looked at, and what was in that place isn't: by its name of its own, never the one that is there now */
+    {
+        char first[33], spare[33];
+        snprintf(first, sizeof first, "%s", W(0));
+        snprintf(spare, sizeof spare, "%s", W(2));
+        in[0] = (Key){ PIN, K1 }; nin = 1;
+        IS("ok", "change", 1, NEW_PW ",\"out\":\"%s\"", spare);
+        take();
+        IS("changed", "change", 1, "\"what\":\"recovery\",\"out\":\"%s\"," WITH_PW2, spare);
+        in[0] = (Key){ NULL, K2 };
+        memcpy(set, old, sizeof set);
+        IS("ok", "change", 1, NEW_PW ",\"out\":\"%s\"", first);
+        take();
+        check(!strcmp(W(0), spare) || !strcmp(W(1), spare), "the spare one is in another place now, with the same name of its own");
+        IS("changed", "change", 1, "\"what\":\"remove\",\"way\":\"%s\"," WITH_PW2, first);
+        /* two with the same name: the one that was said, and not the other */
+        fresh = (Key){ NULL, K3 };
+        IS("ok", "change", 1, "\"what\":\"add\",\"keyName\":\"Verde\"," WITH_PW2);
+        take();
+        int twin = 0;
+        for (int i = 0; i < 3; i++) if (W(i)[0] && strcmp(W(i), spare)) twin = i;
+        IS("ok", "change", 1, "\"what\":\"recovery\",\"out\":\"%s\"," WITH_PW2, W(twin));
+        take();
+        IS("ok", "open", 1, WITH_PW2);
+        in[0] = (Key){ NULL, K3 };
+        IS("other-key", "open", 1, WITH_PW2);
+        memcpy(set, old, sizeof set);
+        snprintf(rec, sizeof rec, "%s", oldrec);
+        nin = 0;
+    }
+    /* two ways swapped on the disk, each one whole: the set is refused, whoever asks and whatever for */
+    {
+        char *a = strstr(set, "{\\\"kind\\\":\\\"both\\\""), *b = a ? strstr(a + 1, "{\\\"kind\\\":\\\"both\\\"") : NULL, *ae = a ? strchr(a, '}') : NULL, *be = b ? strchr(b, '}') : NULL;
+        check(a && b && ae && be, "two of them");
+        if (a && b && ae && be) {
+            static char s2[sizeof set];
+            snprintf(s2, sizeof s2, "%.*s%.*s%.*s%.*s%s", (int)(a - set), set, (int)(be + 1 - b), b, (int)(b - ae - 1), ae + 1, (int)(ae + 1 - a), a, be + 1);
+            check(strlen(s2) == strlen(set) && strcmp(s2, set), "swapped");
+            memcpy(set, s2, sizeof set);
+            in[0] = (Key){ PIN, K1 }; nin = 1;
+            IS("not-set", "open", 1, BOTH_PROOF);
+            IS("not-set", "change", 1, NEW_PW);
+            IS("not-set", "change", 1, NEW_PW ",\"out\":\"%s\"", W(0));
+            nin = 0;
+            IS("not-set", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", rec);
+            memcpy(set, old, sizeof set);
+        }
+    }
     IS("ok", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", rec);
     /* somebody who has the disk changed the spare one's way, or took it off: it isn't kept, and which one it was is told */
     {
@@ -356,7 +430,7 @@ int main(void) {
             snprintf(pub, sizeof pub, "%s", text("public"));
             IS("ok", "change", 1, "\"what\":\"signer\",\"signer\":\"" SIGNER2 "\",\"signerName\":\"x\"," BOTH_PROOF);
             check(kinds("both") == 1 && strcmp(pub, text("public")), "it isn't kept, and there is another pair: %s", ans);
-            IS("ok", "change", 1, "\"what\":\"remove\",\"way\":2," BOTH_PROOF);
+            IS("ok", "change", 1, "\"what\":\"remove\",\"way\":\"%s\"," BOTH_PROOF, W(2));
             memcpy(set, old, sizeof set);
             memmove(a - 1, b + 1, strlen(b + 1) + 1);           /* (with the comma in front) */
             IS("ok", "open", 1, BOTH_PROOF);
@@ -375,7 +449,7 @@ int main(void) {
     IS("ok", "open", 1, "\"proof\":\"both\",\"proofPassword\":\"" PW2 "\"");
     /* the first key is taken off, with the second */
     memcpy(old, set, sizeof set);
-    IS("ok", "change", 1, "\"what\":\"remove\",\"way\":0,\"proof\":\"both\",\"proofPassword\":\"" PW2 "\"");
+    IS("ok", "change", 1, "\"what\":\"remove\",\"way\":\"%s\",\"proof\":\"both\",\"proofPassword\":\"" PW2 "\"", W(0));
     take();
     check(kinds("both") == 1, "one is left");
     in[0] = (Key){ PIN, K1 };

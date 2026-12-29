@@ -359,6 +359,23 @@ static void fourth(const char *T, const char *disk) {
     CHECK(!opens(), "theirs alone, asked for both: nothing is open");
 }
 
+/* what the window knows of the first set: the file it sees, and what the way in a place is called */
+static const char *sees(const char *k, int at) {
+    static char out[4][80];
+    static int n;
+    char *o = out[n++ & 3], *j = bko_sets_json();
+    JDoc d;
+    o[0] = 0;
+    if (j && !json_parse(j, strlen(j), &d, NULL, 0)) {
+        const JVal *s = d.root->kid, *w = at < 0 ? s : json_get(s, "ways")->kid;
+        for (; w && at > 0; at--) w = w->next;
+        const char *v = w ? json_str(w, k) : NULL;
+        snprintf(o, 80, "%s", v ? v : "");
+        json_free(&d);
+    }
+    free(j);
+    return o;
+}
 /* two keys: the one that isn't here goes on, and the one that is left out is out and confirms nothing */
 static void fifth(const char *T, const char *disk) {
     char h[200], own[200];
@@ -385,19 +402,42 @@ static void fifth(const char *T, const char *disk) {
     plugged = 1;
     char *was = strdup(sets_());
     for (int i = 0; i < 2; i++) {
-        ASK("key-out", .what = BKO_CHANGE, .set = s, .change = "password", .password = PW, .proof = "both", .proof_password = PW2, .proof_pin = i ? "not-its-PIN" : PIN, .out = "0");
-        CHECK((int)json_num(doc.root, "way", -1) == 0 && !strstr(seen, "touch"), "which one: %s (%s)", J, seen);
+        ASK("key-out", .what = BKO_CHANGE, .set = s, .change = "password", .password = PW, .proof = "both", .proof_password = PW2, .proof_pin = i ? "not-its-PIN" : PIN, .out = sees("id", 0), .seen = sees("sha", -1));
+        CHECK(!strcmp(json_str(doc.root, "way"), sees("id", 0)) && sees("id", 0)[0] && !strstr(seen, "touch"), "which one: %s (%s)", J, seen);
     }
     char *is = strdup(sets_());
     char *a = strstr(was, "\"ways\""), *b = strstr(is, "\"ways\"");
     CHECK(a && b && !strcmp(a, b), "nothing changed: %s", is);
     free(was); free(is);
-    CHECK(bko_ask(&(BkoAsk){ .what = BKO_CHANGE, .set = s, .change = "recovery", .proof = "both", .out = "x" }) == -1 && errno == EINVAL, "no letters");
-    CHECK(bko_ask(&(BkoAsk){ .what = BKO_OPEN, .set = s, .proof = "both", .out = "0" }) == -1 && errno == EINVAL, "nothing is left out by opening");
+    char id0[33], sha[65];
+    snprintf(id0, sizeof id0, "%s", sees("id", 0));
+    snprintf(sha, sizeof sha, "%s", sees("sha", -1));
+    CHECK(strlen(sha) == 64 && !sees("id", 1)[0] && strlen(sees("id", 2)) == 32 && strcmp(sees("id", 2), id0), "each key has its own, and the recovery key none: %s", sets_());
+#define NO(what_, ...) CHECK(bko_ask(&(BkoAsk){ .what = what_, .set = s, .proof = "both", __VA_ARGS__ }) == -1 && errno == EINVAL, "refused: %s", #__VA_ARGS__)
+    NO(BKO_CHANGE, .change = "recovery", .out = "0", .seen = sha);
+    NO(BKO_CHANGE, .change = "recovery", .out = id0);                       /* of which file? */
+    NO(BKO_CHANGE, .change = "remove", .way = id0);
+    NO(BKO_CHANGE, .change = "remove", .seen = sha);
+    NO(BKO_CHANGE, .change = "password", .way = id0, .seen = sha);
+    NO(BKO_CHANGE, .change = "recovery", .out = id0, .seen = "0");
+    NO(BKO_OPEN, .out = id0, .seen = sha);
+    NO(BKO_JOIN, .folder = own, .out = id0, .seen = sha);
+    /* the window was looking at another file: nothing is made, whoever is named */
+    plugged = 3;
+    char *before = strdup(strstr(sets_(), "\"sha\""));
+    char other[65];
+    snprintf(other, sizeof other, "%s", sha);
+    other[0] = other[0] == '0' ? '1' : '0';
+    ASK("changed", .what = BKO_CHANGE, .set = s, .change = "password", .password = PW, .proof = "both", .proof_password = PW2, .proof_pin = PIN, .out = id0, .seen = other);
+    ASK("changed", .what = BKO_CHANGE, .set = s, .change = "remove", .way = id0, .proof = "both", .proof_password = PW2, .proof_pin = PIN, .seen = other);
+    ASK("changed", .what = BKO_CHANGE, .set = s, .change = "password", .password = PW, .proof = "both", .proof_password = PW2, .proof_pin = PIN, .seen = other);
+    ASK("changed", .what = BKO_CHANGE, .set = s, .change = "remove", .way = "0123456789abcdef0123456789abcdef", .proof = "both", .proof_password = PW2, .proof_pin = PIN, .seen = sha);
+    CHECK(!strstr(seen, "touch") && !strcmp(before, strstr(sets_(), "\"sha\"")), "nothing changed: %s (%s)", sets_(), seen);
+    free(before);
     /* both are there, and that one answers first */
     plugged = 3;
-    ASK("done", .what = BKO_CHANGE, .set = s, .change = "password", .password = PW, .proof = "both", .proof_password = PW2, .proof_pin = PIN, .out = "0");
-    CHECK(!strstr(sets_(), "Test key 1") && strstr(sets_(), "Verde ñ"), "who is in it now: %s", sets_());
+    ASK("done", .what = BKO_CHANGE, .set = s, .change = "password", .password = PW, .proof = "both", .proof_password = PW2, .proof_pin = PIN, .out = id0, .seen = sha);
+    CHECK(strcmp(sha, sees("sha", -1)) && !strstr(sets_(), "Test key 1") && strstr(sets_(), "Verde ñ"), "who is in it now: %s", sets_());
     bko_lock();
     plugged = 1;
     ASK("other-key", .what = BKO_OPEN, .set = s, .proof = "both", .proof_password = PW, .proof_pin = PIN);

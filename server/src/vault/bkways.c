@@ -6,6 +6,7 @@
 #include "luks2.h"
 #include "smem.h"
 #include "vcrypto.h"
+#include "../pkg/crypto.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -29,10 +30,11 @@ typedef struct BJob {
     Chan *c;
     uint32_t id;
     unsigned rid;
-    int op, what, proof, mode, way, with_key;
+    int op, what, proof, mode, with_key;
     char *file, *text, *pin, *rec, *npass, *npin;      /* in smem. text, pin, rec: the proof's */
-    uint32_t out_ways;                  /* the ways that are left out, by their bits: security keys that were lost or stolen */
-    int refused;                        /* "key-out": which one */
+    char way[33], outs[BKS_WAYS * 33 + 1];     /* the ones that are taken off and left out, by their names of their own (way_id). lost or stolen */
+    uint32_t rm_ways, out_ways;         /* which ways of the file they are, by their bits */
+    char refused[33];                   /* "key-out": which one */
     char name[BKS_NAME * 4 + 1];
     BksSigner signer; int has_signer;
     /* with mu */
@@ -101,6 +103,33 @@ static const char *fido_word(int r) {
 }
 static int bad(BJob *j, int r) { if (r) j->err = set_word(r); return r != 0; }
 
+/* A security key's name of its own: 16 bytes of the SHA-256 of its credential, as it is written in the file. lord-server works out the same from the file that the
+ * person is looking at (backup/bkfiles.c), and the place of a way in the file, which whoever has the disk can change, is never what says which one it is */
+static void way_id(const BksWay *w, char out[33]) {
+    uint8_t h[32];
+    char *t = w->ncred ? b64_encode(w->cred, w->ncred) : NULL;
+    out[0] = 0;
+    if (!t) return;
+    sha256(t, strlen(t), h);
+    for (int i = 0; i < 16; i++) snprintf(out + 2 * i, 3, "%02x", h[i]);
+    sm_free(t);
+}
+/* the ways of this very file that the request speaks of: every one with that credential. "changed": there is none, so the person was looking at another file */
+static int which(BJob *j, const BkSet *s) {
+    j->rm_ways = j->out_ways = 0;
+    for (const char *p = j->way[0] ? j->way : j->outs; *p;) {
+        uint32_t m = 0;
+        for (int i = 0; i < s->nw; i++) {
+            char id[33];
+            way_id(&s->w[i], id);
+            if (id[0] && !strncmp(p, id, 32) && (!p[32] || p[32] == ',')) m |= 1u << i;
+        }
+        if (!m) { j->err = "changed"; return -1; }
+        if (p == j->way) { j->rm_ways = m; p = j->outs; } else { j->out_ways |= m; p += p[32] ? 33 : 32; }
+    }
+    return 0;
+}
+
 /* a security key from lord-server, which finds it (or waits for one to be plugged in) and opens it: 0 and j->dev */
 static int get_device(BJob *j, int want) {
     pthread_mutex_lock(&mu);
@@ -141,7 +170,7 @@ static int open_by_key(BJob *j, const BkSet *s, const uint8_t *pwk, uint8_t sk[3
             int its = fido_has_credential(j->dev, BOTH_RP, w->cred, w->ncred);
             if (cancelled(j)) goto out;
             if (!its) continue;
-            if (j->out_ways >> i & 1) { why = "key-out"; j->refused = i; continue; }        /* the one that is being left out confirms nothing. It is known before its PIN or a touch */
+            if (j->out_ways >> i & 1) { why = "key-out"; way_id(w, j->refused); continue; }        /* the one that is being left out confirms nothing. It is known before its PIN or a touch */
             if (!w->pin && fi.always_uv) { why = "always-pin"; break; }         /* it was set to always ask since then: its answer is another one now */
             /* asked as it was when the way was made: with its PIN and without it a key may give two answers. (One that has no PIN any more was reset) */
             int r = w->pin && has && !pin ? FIDO_ERR_PIN_REQUIRED
@@ -168,7 +197,7 @@ static int open_set(BJob *j, BkSet *s, BksInside *in) {
     uint8_t *k = sm_alloc(96), *pwk = k, *rec = k + 32, *sk = k + 64;
     int r = -1, mode;
     if (!k) { j->err = "failed"; return -1; }
-    if (bad(j, bks_parse(s, j->file, strlen(j->file)))) goto out;
+    if (bad(j, bks_parse(s, j->file, strlen(j->file))) || which(j, s)) goto out;
     mode = bks_mode(s);
     j->err = "wrong";
     if (j->proof == BKW_RECOVERY) {
@@ -252,7 +281,6 @@ static void make_set(BJob *j, const BkSet *old, const BksInside *in) {
     if (!sec || !w) { j->err = "failed"; goto out; }
     if (!p.mode) { j->err = "failed"; goto out; }
     if (j->what == WH_ADD && p.mode == BKW_PASSWORD) { j->err = "other-way"; goto out; }       /* with a password alone there are no keys: that is another mode */
-    for (int i = 0; i < 32; i++) if (j->out_ways >> i & 1 && (!old || i >= old->nw || (old->w[i].kind != BKW_KEY && old->w[i].kind != BKW_BOTH))) { j->err = "failed"; goto out; }
     memset(s, 0, sizeof s);
     if (old) memcpy(p.id, old->id, 16); else if (vc_random(p.id, 16)) { j->err = "failed"; goto out; }
     p.n = old ? old->n + 1 : 1;
@@ -261,7 +289,7 @@ static void make_set(BJob *j, const BkSet *old, const BksInside *in) {
         const BksWay *o = &old->w[i];
         int at = in->at[i];
         int key = o->kind == BKW_KEY || o->kind == BKW_BOTH;
-        if (key && j->what == WH_REMOVE && j->way == i) { removed++; continue; }
+        if (key && j->rm_ways >> i & 1) { removed++; continue; }
         if (key && j->out_ways >> i & 1) { left++; continue; }     /* before anything else: whoever confirmed */
         if (at < 0) { left++; continue; }   /* somebody else put it there, or changed it: it isn't kept */
         if ((o->kind == BKW_RECOVERY && newrec) || o->kind == BKW_PASSWORD) continue;
@@ -310,7 +338,7 @@ static void make_set(BJob *j, const BkSet *old, const BksInside *in) {
     if (cancelled(j)) goto out;
     if (bad(j, bks_make(&p, &j->set, j->in))) goto out;
     for (int i = 0; old && i < old->nw; i++) {          /* nobody that was left out or taken off is in what was made */
-        if (!(j->out_ways >> i & 1) && !(j->what == WH_REMOVE && j->way == i)) continue;
+        if (!((j->out_ways | j->rm_ways) >> i & 1)) continue;
         for (int q = 0; q < j->set.nw; q++) if (j->set.w[q].ncred == old->w[i].ncred && !memcmp(j->set.w[q].cred, old->w[i].cred, old->w[i].ncred)) { j->err = "failed"; goto out; }
     }
     cancelled(j);
@@ -380,7 +408,7 @@ static void finish(BJob *j) {
     if (!j->err && j->op != BJ_OPEN && bks_write(&j->set, &f)) j->err = "failed";
     if (j->err && !strcmp(j->err, "key-out")) {
         vb_init(&b);
-        vb_open(&b, '{'); vb_ks(&b, "error", j->err); vb_ki(&b, "way", j->refused); vb_close(&b, '}');
+        vb_open(&b, '{'); vb_ks(&b, "error", j->err); vb_ks(&b, "way", j->refused); vb_close(&b, '}');
         reply(j->c, j->id, &b);
     } else if (j->err) reply_err(j->c, j->id, j->err);
     else {
@@ -465,6 +493,16 @@ static void cancel(unsigned rid) {
     if (dev >= 0) fido_cancel(dev);
 }
 
+/* a list of way_id()s, with a comma between them, as many as fit: 1, 0 there is none, or -1 */
+static int ids(const Vj *j, const char *key, char *out, size_t n) {
+    char *t = vj_gets(j, 0, key);
+    size_t len = t ? strlen(t) : 0;
+    int ok = len < n && (!len || len % 33 == 32);
+    for (size_t i = 0; i < len && ok; i++) ok = i % 33 == 32 ? t[i] == ',' : (t[i] >= '0' && t[i] <= '9') || (t[i] >= 'a' && t[i] <= 'f');
+    if (ok) memcpy(out, len ? t : "", len + 1);
+    sm_free(t);
+    return ok ? len > 0 : -1;
+}
 int bkways_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, int own) {
     if (strncmp(op, "backup-keys-", 12)) return 0;
     const char *o = op + 12;
@@ -484,11 +522,9 @@ int bkways_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, in
     vj_getsbuf(j, 0, "mode", w, sizeof w);
     s->mode = kind_of(w);
     if (s->mode == BKW_RECOVERY) s->mode = 0;
-    s->way = (int)vj_getn(j, 0, "way", -1);
     s->with_key = vj_getb(j, 0, "key", 0);
-    char out[BKS_WAYS + 2] = "";
-    vj_getsbuf(j, 0, "out", out, sizeof out);
-    for (const char *p = out; *p; p++) s->out_ways |= *p >= '0' && *p <= '9' ? 1u << (*p - '0') : 1u << 31;       /* (that one is nobody's: refused) */
+    int named = ids(j, "way", s->way, sizeof s->way) | ids(j, "out", s->outs, sizeof s->outs) << 1;       /* -1: it isn't one */
+    if (named < 0 || (named && what != BJ_CHANGE) || (named & 1) != (s->what == WH_REMOVE)) s->op = 0;
     s->file = vj_gets(j, 0, "file");
     s->text = vj_gets(j, 0, "proofPassword");
     s->pin = vj_gets(j, 0, "proofPin");

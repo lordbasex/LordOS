@@ -187,14 +187,18 @@ A new recovery key is shown and typed back before the first of those writes.
 **What makes a new number:** a key added or taken off, another password, mode or recovery key, and another computer that joins. A backup or a new destination doesn't.
 
 **The security keys that aren't there, and the recovery key, go on** in the new number without being asked for, by their two halves, which are inside (docs/UNLOCK-METHODS.md, U3). The recovery key changes only when the way
-of opening does, or when another one is asked for. The window lists the keys by their names, each one as *Goes on working*, with *Leave it out* for one that was lost or stolen:
+of opening does, or when another one is asked for. The window lists the keys by their names, each one as *Goes on working*, with *Remove this key* for one that was lost or stolen:
 
-- a key that is left out opens none of the backups on the disks that got the new file, the earlier ones included. With an old copy of the file it still opens what was made until then; what is made later is sealed to another
+- a key that is removed opens none of the backups on the disks that got the new file, the earlier ones included. With an old copy of the file it still opens what was made until then; what is made later is sealed to another
   pair. It can be added again;
 - it can't be the one that confirms the change either. `lord-vault` passes it over before a PIN or a touch, and when it is the only one there it answers `key-out` and which one it is, and makes nothing. What was made is looked at
   at the end: if a key that was left out were in it, nothing would be answered;
+- which one it is goes to `lord-vault` as a hash of its own credential, never as its place in the list, and is looked for in the very file that is changed. The request also has the SHA-256 of the file that the window was
+  showing: with another one here by now, or without that key in it, the answer is `changed`, nothing is made, and the window shows the new list. Two keys with the same name are shown with their dates;
+- it is done with this computer's own copy. A computer that joins a disk's set leaves nobody out in that same step: that is a change of its own, afterwards;
 - afterwards the window shows the keys that open them now, from the set that was made and not from what was asked for;
 - a key whose entry in the file doesn't match its hash (somebody with the disk changed it) isn't kept, and neither is one that was taken off the file. The window says which ones, by their names, and they can be added again.
+  The ones that are as they were written have to be in the order they were written in: if two were swapped, the set is refused (`not-set`).
 
 When a disk has a number this computer doesn't know, another computer changed the set. It is taken up only when somebody opens it here and what is inside goes
 on from ours; the public key on a disk is never used just because it is there. Until then this computer goes on making backups, sealed to its own public key, and
@@ -212,7 +216,7 @@ minutes more. **Lock**, the screen's lock, sleep and the end of the session wipe
 name in the home. It is never in JavaScript, in a log or in an answer.
 
 Opening, joining and changing, and a new recovery key, are only for the person at this computer: `lord-server` refuses them to an agent and to somebody who
-watches from afar, and `keysOp` tells them that there is a recovery key, not which.
+watches from afar, and to anybody while the session is locked; `keysOp` tells them that there is a recovery key, not which.
 
 **From the terminal** (`lordos-backup unlock`), only with a password or the recovery key, typed on a terminal. **Not with a security key:** a program of the person's could
 ask for a touch that they would give believing that it is for something else, so that is done in the window. It is refused while the session is locked, somebody
@@ -242,7 +246,7 @@ New backups on that disk go in another folder, beside it. Joining the set, so th
 | Three computers and one disk | making, losing the computer, restoring all of it on another one with the recovery key, going on there, and the first one again |
 | Changes in the middle | the destination becomes only to restore, or is removed, at each point of each job: its folder is the same byte for byte from there on; all at once, under ThreadSanitizer |
 | The key pulled out | after each report that goes to it or comes from it, 40 places of an opening and 40 of a change: it says that the key isn't there, nothing opens and nothing changes, and with the key back it goes on |
-| Keys that aren't there | each kind of change with the spare one away: it opens the new set and the backups of before, and so does the recovery key. One left out opens neither; plugged in together with another, that one confirms; alone, or with a wrong PIN, it is refused by its name without a touch or a try. With the recovery key and every key left out nothing is made. An entry that was changed or taken off is told (`tests/bkways_e2e.c`, `tests/bkopen_test.c`) |
+| Keys that aren't there | each kind of change with the spare one away: it opens the new set and the backups of before, and so does the recovery key. One left out opens neither; plugged in together with another, that one confirms; alone, or with a wrong PIN, it is refused by its name without a touch or a try. With the recovery key and every key left out nothing is made. The file changed between the window and the press, a key that is in another place, two with the same name, and two swapped on the disk. An entry that was changed or taken off is told (`tests/bkways_e2e.c`, `tests/bkopen_test.c`) |
 | Who asks | an agent and a viewer, through `lord.backup` itself: refused, what was typed is wiped, and a new recovery key isn't told. A look tells nothing of a folder that Files can't open |
 | The terminal | stopping it, leaving, asking twice, an agent, a viewer and the lock, at each point of an opening: what is open was told, once, and what was refused is closed |
 

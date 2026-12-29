@@ -65,7 +65,11 @@ int bkf_peek(const char *text, size_t len, BkfSet *s) {
         for (int i = 1; k && i < 5; i++) if (!strcmp(k, kinds[i])) kind = i;
         if (!kind || s->nw == BKF_WAYS || (kind != BKF_RECOVERY && s->mode && s->mode != kind)) { r = -1; break; }
         if (kind != BKF_RECOVERY) s->mode = kind;
-        s->w[s->nw++] = (BkfWay){ kind, json_bool(a, "pin", 0) };
+        BkfWay *w = &s->w[s->nw++];
+        const char *cred = json_str(a, "credential");
+        uint8_t h[32];
+        *w = (BkfWay){ .kind = kind, .pin = json_bool(a, "pin", 0) };
+        if (cred && (kind == BKF_KEY || kind == BKF_BOTH)) { sha256(cred, strlen(cred), h); bkf_hex(h, w->id); }
     }
     json_free(&d);
     if (!r && s->nw && (s->text = malloc(len + 1))) {

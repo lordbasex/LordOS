@@ -42,7 +42,7 @@ const STATUS = {   // today's fields (tests/backup_sched_test.c asks lord-server
   state: S, battery: B, userPause: B, dest: S, destAvailable: 'boolean|null', destFree: N, destTotal: N, checking: B, reads: N, choice: { pending: B, done: B, ok: B, error: S }, next: N, lastOk: N,
   progress: PROGRESS, last: LAST, restore: RESTORE, check: CHECK, encryption: B, encryptionUnreadable: B, destEncrypted: B, encrypted: B, locked: B, unlock: UNLOCK,
   // … the encryption's (docs/BACKUP-KEYS.md 4 and 6) …
-  keySets: [{ id: S, n: N, mode: S, made: N, mine: B, open: N, ways: [{ kind: S, pin: B, name: S, added: N }] }], fromTerminal: N, look: { or: { busy: B, list: [{ path: S, folder: S, name: S, count: N, last: N, encrypted: B, keys: WAYS }] } },
+  keySets: [{ id: S, sha: S, n: N, mode: S, made: N, mine: B, open: N, ways: [{ kind: S, id: S, pin: B, name: S, added: N }] }], fromTerminal: N, look: { or: { busy: B, list: [{ path: S, folder: S, name: S, count: N, last: N, encrypted: B, keys: WAYS }] } },
   // … and the new ones
   rev: N, off: B, settings: S, now: [{ kind: S, job: S, dest: S, silent: B }], choices: [{ job: S, path: S, source: B, pending: B, ok: B, error: S }],
   found: [{ dest: S, folder: S, name: S, count: N, last: N, encrypted: B }], jobs: [{ id: S, dests: [DEST] }] };

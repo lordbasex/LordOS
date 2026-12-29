@@ -26,7 +26,7 @@
  *
  * How encrypted backups open (docs/BACKUP-KEYS.md, backup.h BackupKeysAsk). What is typed is a secret field's handle, never a text, and is wiped and closed
  * whatever happens; an AI agent's input can't ask any of these (docs/HANDS.md), nor can somebody who watches from afar:
- *   keysAsk({ what, change, mode, proof, set, job, dest | path, folder, way, withKey, keyName, out },
+ *   keysAsk({ what, change, mode, proof, set, job, dest | path, folder, way, withKey, keyName, out, seen },
  *           { password, repeat, pin, proofPassword, proofPin, proofRecovery })            its number; how it goes: keysOp() at each status
  *   keysOp()                         { id, st, left, way, code, recovery, set } | null: a new recovery key is told only here, until keysNoted, and only to who is at this
  *                                    computer ('' and hidden: true for an agent and a viewer)
@@ -363,8 +363,8 @@ static JSValue f_keys_ask(JSContext *c, JSValueConst t, int argc, JSValueConst *
         else if (!JS_IsUndefined(v)) bad = 1;           /* a text is never a password here */
         JS_FreeValue(c, v);
     }
-    static const char *const names[] = { "what", "change", "mode", "proof", "set", "job", "dest", "path", "folder", "keyName", "out" };
-    const char **to[] = { &k.q.what, &k.q.change, &k.q.mode, &k.q.proof, &k.q.set, &k.q.job, &k.q.dest, &k.q.path, &k.q.folder, &k.q.key_name, &k.q.out };
+    static const char *const names[] = { "what", "change", "mode", "proof", "set", "job", "dest", "path", "folder", "keyName", "way", "out", "seen" };
+    const char **to[] = { &k.q.what, &k.q.change, &k.q.mode, &k.q.proof, &k.q.set, &k.q.job, &k.q.dest, &k.q.path, &k.q.folder, &k.q.key_name, &k.q.way, &k.q.out, &k.q.seen };
     enum { N = sizeof names / sizeof *names };
     for (int i = 0; i < N && JS_IsObject(o); i++) {
         JSValue v = JS_GetPropertyStr(c, o, names[i]);
@@ -374,13 +374,7 @@ static JSValue f_keys_ask(JSContext *c, JSValueConst t, int argc, JSValueConst *
         JS_FreeValue(c, v);
     }
     if (JS_IsObject(o)) {
-        JSValue v = JS_GetPropertyStr(c, o, "way");
-        int32_t way = -1;
-        if (!JS_IsUndefined(v) && !JS_IsNull(v) && (!JS_IsNumber(v) || JS_ToInt32(c, &way, v) || way < 0)) bad = 1;
-        if (way < 0 && k.q.change && !strcmp(k.q.change, "remove")) bad = 1;
-        k.q.way = way < 0 ? 0 : way;
-        JS_FreeValue(c, v);
-        v = JS_GetPropertyStr(c, o, "withKey");
+        JSValue v = JS_GetPropertyStr(c, o, "withKey");
         k.q.with_key = JS_ToBool(c, v) > 0;
         JS_FreeValue(c, v);
     } else bad = 1;
