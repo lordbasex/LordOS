@@ -36,6 +36,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Passwords: a key is never made without random bytes.** If the system couldn't give any, a recovery key, a generated password, a key file or a vault would have been made with
+  what was in memory at that moment. Linux gives them from the first seconds of starting up, so nobody is known to have met this. Now nothing is made, nothing is written, and it is said; a new
+  recovery key takes the place of today's only once it exists.
 - **半角/全角 on a Japanese keyboard switches the input source (#675)**, as ⌃⌥Space does, over LordOS's apps and Linux ones, with two
   or more input sources. Not tried on a real Japanese keyboard yet.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's

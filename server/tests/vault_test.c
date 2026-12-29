@@ -15,6 +15,7 @@
 #include "vault/smem.h"
 #include "vault/vcrypto.h"
 
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -72,7 +73,7 @@ static int make_vault(VHeader *h, uint8_t vk[32], const char *path, int with_att
     s.cred_len = 3; s.cred[0] = 1; s.cred[1] = 2; s.cred[2] = 3; s.fido_pin = 1;
     check(vf_make_slot(h, &s, VS_FIDO2, &ff, vk, &fast, "YubiKey") == VF_OK, "FIDO2 slot");
     h->slots[h->nslots++] = s;
-    vf_recovery_new(recovery);
+    check(!vf_recovery_new(recovery), "a recovery key");
     VFactors fr = { .recovery = recovery };
     memset(&s, 0, sizeof s);
     check(vf_make_slot(h, &s, VS_RECOVERY, &fr, vk, &fast, "") == VF_OK, "recovery slot");
@@ -523,6 +524,49 @@ static void test_mailkey(void) {
     vm_free(&n);
 }
 
+/* The system gives no random bytes, from the n-th time it is asked on. Nothing is made of what was in memory: no key, no salt, no nonce */
+static int no_random_after = -1;
+ssize_t __real_getrandom(void *p, size_t n, unsigned f);
+ssize_t __wrap_getrandom(void *p, size_t n, unsigned f) {
+    if (no_random_after == 0) { errno = ENOSYS; return -1; }
+    if (no_random_after > 0) no_random_after--;
+    return __real_getrandom(p, n, f);
+}
+static void test_random(void) {
+    char rec[48];
+    memset(rec, 'x', sizeof rec);
+    no_random_after = 0;
+    check(vf_recovery_new(rec) == -1 && !rec[0], "no recovery key without random bytes");
+    uint8_t vk[32] = { 1 }, id[16] = { 2 }, nonce[24], mac[16], ct[4];
+    check(vf_att_seal(vk, id, id, (const uint8_t *)"abcd", 4, ct, nonce, mac) == VF_ERANDOM, "nor an attachment sealed");
+    VHeader h;
+    memset(&h, 0, sizeof h);
+    VKdf k = { 64, 1, 1 };
+    VFactors f = { .password = "x" };
+    VSlot s;
+    int fd = open("build/vault-random.tmp", O_RDWR | O_CREAT | O_TRUNC, 0600);
+    check(vf_write_fd(fd, &h, vk, (const uint8_t *)"{}", 2, NULL, 0) == VF_ERANDOM && lseek(fd, 0, SEEK_END) == 0, "nor a vault written");
+    close(fd);
+    unlink("build/vault-random.tmp");
+    for (int n = 0; n < 4; n++) {
+        memset(&s, 0, sizeof s);
+        no_random_after = n;
+        int r = vf_make_slot(&h, &s, VS_PASSWORD, &f, vk, &k, "");
+        check(n < 3 ? r == VF_ERANDOM : r == VF_OK, "nor a way in, whichever of its three it was");
+    }
+    VGenOpts o = { .length = 20, .upper = 1, .lower = 1, .digits = 1 }, w = { .words = 5, .sep = "-" };
+    char out[256];
+    double bits;
+    for (int n = 0; n < 5; n++) {
+        no_random_after = n;
+        check(vg_generate(&o, out, sizeof out, &bits) && !out[0], "nor a password");
+        no_random_after = n;
+        check(vg_generate(&w, out, sizeof out, &bits) && !out[0], "nor one of words");
+    }
+    no_random_after = -1;
+    check(!vf_recovery_new(rec) && strlen(rec) == 47, "and with them, all as always");
+}
+
 int main(void) {
     sm_harden_process();
     test_json();
@@ -533,6 +577,7 @@ int main(void) {
     test_totp();
     test_gen();
     test_wire();
+    test_random();
     test_timing();
     printf("vault-test: %d/%d\n", total - fails, total);
     return fails ? 1 : 0;

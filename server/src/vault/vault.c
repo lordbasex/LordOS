@@ -358,7 +358,7 @@ int vault_create(Vault *v, int type, const VFactors *f, const VKdf *kdf, const c
     vf_header_new(&h);
     uint8_t *vk = sm_alloc(32);
     if (!vk) return VF_ENOMEM;
-    vc_random(vk, 32);
+    if (vc_random(vk, 32)) { sm_free(vk); return VF_ERANDOM; }
     VSlot s;
     memset(&s, 0, sizeof s);
     if (type == VS_FIDO2) s = mine.slots[0];     /* the caller left cred/salt in v->h.slots[0] */
@@ -366,11 +366,12 @@ int vault_create(Vault *v, int type, const VFactors *f, const VKdf *kdf, const c
     if (r != VF_OK) { sm_free(vk); return r; }
     h.slots[h.nslots++] = s;
     if (recovery_out) {
-        vf_recovery_new(recovery_out);
         VFactors rf = { .recovery = recovery_out };
         VSlot rs;
         memset(&rs, 0, sizeof rs);
-        if (vf_make_slot(&h, &rs, VS_RECOVERY, &rf, vk, kdf, "") == VF_OK) h.slots[h.nslots++] = rs;
+        r = vf_recovery_new(recovery_out) ? VF_ERANDOM : vf_make_slot(&h, &rs, VS_RECOVERY, &rf, vk, kdf, "");
+        if (r != VF_OK) { sm_wipe(recovery_out, 48); sm_free(vk); return r; }          /* no vault, rather than one whose recovery key opens nothing */
+        h.slots[h.nslots++] = rs;
     }
     vf_header_free(&v->h);
     v->h = h;
@@ -438,9 +439,8 @@ static void *fido_thread(void *arg) {
         fj.cred_len = 0;
         fj.err = fido_make_credential(fj.fd, FIDO_RP_ID, pin, fj.cred, &fj.cred_len, 30000, fido_status, NULL);
         if (fj.err == FIDO_OK) {
-            vc_random(fj.hmac_salt, 32);
             fido_touch_note = 0;
-            fj.err = fido_hmac_secret(fj.fd, FIDO_RP_ID, pin, fj.cred, fj.cred_len, fj.hmac_salt, fj.secret, 30000, fido_status, NULL);
+            fj.err = vc_random(fj.hmac_salt, 32) ? FIDO_ERR_IO : fido_hmac_secret(fj.fd, FIDO_RP_ID, pin, fj.cred, fj.cred_len, fj.hmac_salt, fj.secret, 30000, fido_status, NULL);
         }
     }
     char b = 'd';
@@ -640,7 +640,7 @@ static void op_create(Chan *c, uint32_t id, const Vj *j, const VMsg *m) {
     uint8_t key[64];
     if ((type == VS_KEYFILE || type == VS_PASSKEY) && newkey) {
         if (m->nfds < 1) { reply_err(c, id, "no-keyfile"); return; }
-        vc_random(key, sizeof key);
+        if (vc_random(key, sizeof key)) { reply_err(c, id, "random"); return; }
         if (vault_write_all(m->fds[0], key, sizeof key) || fsync(m->fds[0]) < 0) {
             if (errno != EINVAL) { sm_wipe(key, sizeof key); reply_err(c, id, "keyfile-write"); return; }
         }
@@ -1095,7 +1095,7 @@ static int att_add_bytes(Vault *v, VEntry *e, const char *name, const char *mime
         v->m.dirty = 1;
         return 0;
     }
-    vc_random(a->id, 16);
+    if (vc_random(a->id, 16)) return -1;
     PendAtt *np = realloc(v->pend, sizeof(PendAtt) * (size_t)(v->npend + 1));
     if (!np) return -1;
     v->pend = np;
@@ -1529,18 +1529,21 @@ static void op_slot(Chan *c, uint32_t id, Vault *v, const char *op, const Vj *j,
     }
     if (v->k && !strcmp(op, "recovery-new")) { kd_slot(c, id, v, op, 0, NULL, NULL, NULL, NULL, NULL); return; }
     if (!strcmp(op, "recovery-new")) {
-        for (int i = v->h.nslots - 1; i >= 0; i--) if (v->h.slots[i].type == VS_RECOVERY) {
-            memmove(v->h.slots + i, v->h.slots + i + 1, sizeof(VSlot) * (size_t)(v->h.nslots - i - 1));
-            v->h.nslots--;
-        }
         char rec[48];
-        vf_recovery_new(rec);
+        if (vf_recovery_new(rec)) { reply_err(c, id, "random"); return; }           /* before today's is taken out */
         VFactors rf = { .recovery = rec };
         VSlot s;
         memset(&s, 0, sizeof s);
         VKdf none = { 0, 0, 0 };
         int r = vf_make_slot(&v->h, &s, VS_RECOVERY, &rf, v->vk, &none, "");
-        if (r == VF_OK) { v->h.slots[v->h.nslots++] = s; r = vault_save(v); }
+        if (r == VF_OK) {                           /* the new one is made: today's goes */
+            for (int i = v->h.nslots - 1; i >= 0; i--) if (v->h.slots[i].type == VS_RECOVERY) {
+                memmove(v->h.slots + i, v->h.slots + i + 1, sizeof(VSlot) * (size_t)(v->h.nslots - i - 1));
+                v->h.nslots--;
+            }
+            v->h.slots[v->h.nslots++] = s;
+            r = vault_save(v);
+        }
         if (r != VF_OK) { sm_wipe(rec, sizeof rec); reply_err(c, id, vf_strerror(r)); return; }
         VjB b; vb_init(&b); vb_open(&b, '{'); vb_kb(&b, "ok", 1); vb_ks(&b, "recovery", rec); vb_close(&b, '}');
         sm_wipe(rec, sizeof rec);
@@ -1575,7 +1578,7 @@ static void op_slot(Chan *c, uint32_t id, Vault *v, const char *op, const Vj *j,
     if ((type == VS_KEYFILE || type == VS_PASSKEY) && newkey) {
         uint8_t key[64];
         if (m->nfds < 1) { reply_err(c, id, "no-keyfile"); return; }
-        vc_random(key, sizeof key);
+        if (vc_random(key, sizeof key)) { reply_err(c, id, "random"); return; }
         if (vault_write_all(m->fds[0], key, sizeof key)) { sm_wipe(key, sizeof key); reply_err(c, id, "keyfile-write"); return; }
         get_factors(j, m, -1, &F);
         vf_keyfile_hash(key, sizeof key, F.kf);
