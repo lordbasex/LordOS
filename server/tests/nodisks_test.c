@@ -34,7 +34,6 @@ int main(void) {
     snprintf(t, sizeof t, "%s/lordos-nodisks-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
     if (!mkdtemp(t)) return 2;
     for (int how = 0; how < 4; how++) {
-        CHECK(stopped(how, "/proc/self/mountinfo") && stopped(how, "/proc/mounts") && stopped(how, "/proc/1/mountinfo") && stopped(how, "/etc/mtab"), "%d: the list of disks", how);
         CHECK(stopped(how, "/media") && stopped(how, "/mnt/"), "%d: where the disks are", how);
         CHECK(stopped(how, "/somewhere/LordOS-Backups") && stopped(how, "/somewhere/LordOS-Backups/pc~1.v2"), "%d: backups", how);
         for (int i = 0; pw && i < 2; i++) { snprintf(p, sizeof p, "%s/%s", pw->pw_dir, i ? ".config/lordos/settings.json" : ".local/share/lordos/backup"); CHECK(stopped(how, p), "%d: %s", how, p); }
@@ -42,6 +41,15 @@ int main(void) {
         snprintf(p, sizeof p, "%s/LordOS-Backups", t);
         mkdir(p, 0700);
         CHECK(!stopped(how, realpath(p, real) ? real : p), "%d: the test's own", how);
+    }
+    /* the list of disks is made up, each time from its beginning */
+    static const char *const lists[] = { "/proc/self/mounts", "/proc/mounts", "/etc/mtab", "/proc/self/mountinfo", "/proc/1/mountinfo" };
+    for (int i = 0; i < 10; i++) {
+        FILE *l = fopen(lists[i / 2], "re");
+        int n = 0;
+        while (l && fgets(real, sizeof real, l)) n++;
+        CHECK(l && n == 1 && strstr(real, "tmpfs") && !strncmp(real, i < 6 ? "none / " : "1 0 0:1 / / ", 7), "%s: %d lines, '%s'", lists[i / 2], n, real);
+        if (l) fclose(l);
     }
     snprintf(p, sizeof p, "%s/mounts", t);
     int fd = open(p, O_WRONLY | O_CREAT | O_CLOEXEC, 0600);

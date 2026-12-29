@@ -2,8 +2,9 @@
  * there, with what it was about to open. (On 2026-12-29 a test of a change of the keys listed the maintainer's own LordOS-Backups folders: its code looked at every
  * mounted disk, and the test's fsops let it.)
  *
- * What isn't opened: the list of mounted disks; /media, /run/media and /mnt, and what there really is in them; a LordOS-Backups folder; and ~/.local/share/lordos and
- * ~/.config/lordos of whoever runs it. All but the first are right inside the test's own folder ($TMPDIR, /tmp, /dev/shm, /var/tmp), and the repository can be read. */
+ * What isn't opened: /media, /run/media and /mnt, and what there really is in them; a LordOS-Backups folder; and ~/.local/share/lordos and ~/.config/lordos of whoever
+ * runs it. All of it is right inside the test's own folder ($TMPDIR, /tmp, /dev/shm, /var/tmp), and the repository can be read. The list of mounted disks is never this
+ * computer's: whoever reads it gets a made-up one, with a single file system for everything, or the one that the test gives. */
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <dlfcn.h>
@@ -14,18 +15,28 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
-#include <sys/syscall.h>
 #include <unistd.h>
 
-/* a test that needs such a list gives its own: whoever reads the computer's gets that one */
+/* a test that needs another list gives its own */
 const char *nodisks_mounts;
 
 static char own[6][PATH_MAX], home[PATH_MAX];
 static int nown;
+static char tables[2][40];               /* as /proc/self/mounts, and as mountinfo */
 static int under(const char *p, const char *dir) { size_t n = strlen(dir); return n && !strncmp(p, dir, n) && (p[n] == '/' || !p[n]); }
 static void mine(const char *p) { if (p && *p && nown < 6 && realpath(p, own[nown])) nown++; }
+static void made_up(char to[40], const char *text) {
+    int m = memfd_create("made up", MFD_CLOEXEC), fd = m < 0 ? -1 : fcntl(m, F_DUPFD_CLOEXEC, 700);
+    if (fd < 0) fd = m;
+    if (fd < 0 || write(fd, text, strlen(text)) != (ssize_t)strlen(text)) { fputs("NODISKS: no made-up list of disks\n", stderr); abort(); }
+    if (fd != m) close(m);
+    snprintf(to, 40, "/proc/self/fd/%d", fd);           /* (each one that opens it reads it from the beginning) */
+}
 __attribute__((constructor)) static void begin(void) {
+    made_up(tables[0], "none / tmpfs rw 0 0\n");
+    made_up(tables[1], "1 0 0:1 / / rw - tmpfs none rw\n");
     char cwd[PATH_MAX], *s;
     mine(getenv("TMPDIR")); mine("/tmp"); mine("/dev/shm"); mine("/var/tmp");
     if (getcwd(cwd, sizeof cwd)) { if ((s = strrchr(cwd, '/')) && s != cwd && !strcmp(s, "/server")) *s = 0; mine(cwd); }
@@ -47,7 +58,7 @@ static const char *look(const char *p) {
     static const char *const roots[] = { "/media", "/run/media", "/mnt" };
     static __thread char one[PATH_MAX];
     if (!p || *p != '/') return p;
-    if (table(p)) { if (!nodisks_mounts) stop(p, "this computer's list of disks"); return nodisks_mounts; }
+    if (table(p)) return nodisks_mounts ? nodisks_mounts : tables[!strcmp(strrchr(p, '/'), "/mountinfo")];
     for (int i = 0; i < nown; i++) if (under(p, own[i])) return p;
     for (int i = 0; i < 3; i++) {
         size_t n = strlen(roots[i]);
