@@ -162,11 +162,6 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     there are vaults. *Browsers and sites* has every browser with its vault, lets you name it, and unlinks it at once also with that vault locked. A
     new password set in Passwords keeps the links; when one ends by itself, the page says why. Which vault each browser uses is kept in a small
     file on this computer that isn't encrypted, with no key and no account in it: docs/PASSWORDS-BROWSER.md "One browser, one vault".
-- **Files and LordOS's apps can't write where a browser finds what to install or start.** The person's own folders for extensions, for the programs
-  an extension starts and for security modules, of Chromium, Google Chrome and Firefox (`External Extensions`, `NativeMessagingHosts`, and
-  `extensions`, `native-messaging-hosts` and `pkcs11-modules` in `~/.mozilla`), are on `lord.fs`'s deny list. They can be read and copied; the
-  browsers, and their own installers, write there as always. Files doesn't delete, move or rename a folder that has one inside, such as
-  `~/.mozilla`: docs/FILES.md.
   - **A login you type and already have:** the browser isn't told, and LordOS's question says "You already have this account" and
     offers to update it.
   - **It fills, saves and updates passwords, suggests new ones, and writes 2FA codes.** "Copy Password" goes to LordOS's secret
@@ -182,6 +177,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     `passwords-browserext-scene`, `passwords-extension-test` (the package and what removing LordOS removes),
     the extension's `pwext_*`, `tests/pwext/browser.mjs` in real browsers and `tools/vm/e2e/passwords-browser/hostile.py` (a
     hostile program of the same account).
+- **Files and LordOS's apps can't write where a browser finds what to install or start.** The person's own folders for extensions, for the programs
+  an extension starts and for security modules, of Chromium, Google Chrome and Firefox (`External Extensions`, `NativeMessagingHosts`, and
+  `extensions`, `native-messaging-hosts` and `pkcs11-modules` in `~/.mozilla`), are on `lord.fs`'s deny list. They can be read and copied; the
+  browsers, and their own installers, write there as always. Files doesn't delete, move or rename a folder that has one inside, such as
+  `~/.mozilla`: docs/FILES.md.
 - **Each app's microphone and camera, chosen in its Settings window.** Voice Recorder had one; Camera, Screenshots and LordOS Studio
   have one too now, all with the same piece (`sdk/sourcepicker.jsx`, its rules in `sdk/sourcemodel.js`), and Personal Voice shows it in
   its sheet. The first entry is the automatic one and says what it is now: "The system's (now: …)", "Automatic (now: …)".
