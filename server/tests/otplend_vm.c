@@ -79,7 +79,7 @@ static void plug_out(Dev *d) { struct uhid_event e = { .type = UHID_DESTROY }; i
 
 /* the session's end: what lord-sessiond sent. fd or -1; *why, *n */
 static int session = -1;
-static int receive(unsigned *n, int *why) {
+static __attribute__((unused)) int receive(unsigned *n, int *why) {
     unsigned char b[64];
     char cb[CMSG_SPACE(sizeof(int) * 4)];
     struct iovec v = { b, sizeof b };
@@ -102,7 +102,7 @@ static int receive(unsigned *n, int *why) {
 typedef struct { int r, st, again, rd, wr, open, other; OtpStatus s; uint8_t a[20]; } Said;
 static int no_stop(void *u) { (void)u; return 0; }
 static void touched(void *u) { (void)u; }
-static Said as_vault(int fd, const uint8_t chal[32], int hold_ms) {
+static __attribute__((unused)) Said as_vault(int fd, const uint8_t chal[32], int hold_ms) {
     static Said *s;
     if (!s) s = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     memset(s, 0, sizeof *s);
@@ -137,8 +137,9 @@ static Said as_vault(int fd, const uint8_t chal[32], int hold_ms) {
 }
 
 static void ins_mod(const char *p) { int f = open(p, O_RDONLY); if (syscall(SYS_finit_module, f, "", 0) && errno != EEXIST) printf("%s: %s\n", p, strerror(errno)); close(f); }
-int main(void) {
-    if (getpid() != 1) { fprintf(stderr, "only as process 1 of a virtual machine\n"); return 2; }
+/* a machine's first process, and the key's kernel side */
+static void machine(void) {
+    if (getpid() != 1) { fprintf(stderr, "only as process 1 of a virtual machine\n"); exit(2); }
     setvbuf(stdout, NULL, _IONBF, 0);
     mkdir("/proc", 0755); mkdir("/sys", 0755); mkdir("/dev", 0755);
     mount("p", "/proc", "proc", 0, 0); mount("s", "/sys", "sysfs", 0, 0); mount("d", "/dev", "devtmpfs", 0, 0);
@@ -146,6 +147,16 @@ int main(void) {
     if (con >= 0) { dup2(con, 0); dup2(con, 1); dup2(con, 2); }
     ins_mod("/hid.ko"); ins_mod("/hid-generic.ko"); ins_mod("/uhid.ko");
     t0 = rd_now();
+}
+static void machine_ends(const char *who) {
+    printf("%s: %d/%d\n", who, total - fails, total);
+    sync();
+    reboot(RB_POWER_OFF);
+    for (;;) pause();
+}
+#ifndef OTP_FULL                                             /* tests/otpfull_vm.c has a main of its own */
+int main(void) {
+    machine();
     int sp[2], why;
     unsigned n;
     uint8_t chal[32], want[20];
@@ -238,8 +249,6 @@ int main(void) {
     check(s.st == OTPKEY_GONE && s.r == OTPKEY_GONE, "taken out of the computer: gone");
     sd_mon_otp(300, 0);
     check(otp_fd < 0, "and there is nothing left of it");
-    printf("otplend-vm: %d/%d\n", total - fails, total);
-    sync();
-    reboot(RB_POWER_OFF);
-    for (;;) pause();
+    machine_ends("otplend-vm");
 }
+#endif
