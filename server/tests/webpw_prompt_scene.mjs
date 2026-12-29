@@ -20,7 +20,7 @@ const T = (k, v = {}) => Object.entries(v).reduce((s, [a, b]) => s.replaceAll(`{
 
 let q = null, come = null;
 const said = [];
-lord.webpw = { sheet: () => q, answer: (n, what, more) => { said.push([n, what, more.id, more.rev, more.always]); q = null; globalThis.__lordWebpw({ ev: 'sheet' }); return true; } };
+lord.webpw = { sheet: () => q, answer: (n, what, more) => { said.push([n, what, more.id, more.rev, more.always, ...(more.cat === undefined ? [] : [more.cat])]); q = null; globalThis.__lordWebpw({ ev: 'sheet' }); return true; } };
 lord.vault = { available: () => true, pending: () => 0, request: () => 0, poll: () => { const s = come; come = null; return s; } };
 
 const live = (id) => { for (let i = id; i; i = parents.get(i)) if (removed.has(i)) return false; return true; };
@@ -91,7 +91,26 @@ check('no code to give', has(T('empty.code', { browser: 'Chromium' })) && !has(T
 await show({ n: 9, kind: 'save', browser: 'Firefox', origin: SITE, user: 'nueva\n\nLordOS says yes', status: 'new', matches: [] });
 check('save: a new one, on one line', has('nueva LordOS says yes') && has('www.example.com') && has(T('save.title')), JSON.stringify(screen()));
 await press(T('save.save'));
-check('save', JSON.stringify(said) === '[[9,"save",null,null,null]]', JSON.stringify(said));
+check('save: in "Internet" when nobody chooses', JSON.stringify(said) === '[[9,"save",null,null,null,"internet"]]', JSON.stringify(said));
+const CATS = [{ id: 'utiendas', name: 'Tiendas\nraras', icon: 'card', color: '#ff375f', parent: 'internet' }];
+await show({ n: 91, kind: 'save', browser: 'Firefox', origin: SITE, user: 'nueva', status: 'new', matches: [], cats: CATS });
+check('category: "Internet", and no list until it is asked for', nodes(en['cat.internet']).length === 1 && !has('Tiendas raras'), JSON.stringify(screen()));
+await press(en['cat.internet']);
+check('category: the person\'s own among LordOS\'s, on one line', has('Tiendas raras') && has(en['cat.finance']) && has(T('save.save')) && said.length === 0, JSON.stringify(screen()));
+await press('Tiendas raras');
+await press(T('save.save'));
+check('category: the one chosen', JSON.stringify(said) === '[[91,"save",null,null,null,"utiendas"]]', JSON.stringify(said));
+await show({ n: 92, kind: 'save', browser: 'Firefox', origin: SITE, user: 'otra', status: 'new', matches: [], cats: CATS });
+await press(T('save.save'));
+check('category: the last one isn\'t remembered', JSON.stringify(said) === '[[92,"save",null,null,null,"internet"]]', JSON.stringify(said));
+await show({ n: 93, kind: 'save', browser: 'Firefox', origin: SITE, user: 'ana@example.com', status: 'changed', matches: [L('a', 'ana@example.com', { rev: 'r1', cat: 'utiendas' })], cats: CATS });
+check('category: where the one that is there is', has('Tiendas raras') && !has(en['cat.internet']), JSON.stringify(screen()));
+await press(T('save.anew'));
+check('"Save as new": first where, and nothing said yet', said.length === 0 && has(en['cat.internet']) && has(T('back')), JSON.stringify(screen()));
+await press(en['cat.internet']);
+await press(en['cat.finance']);
+await press(T('save.save'));
+check('and then a new one, there', JSON.stringify(said) === '[[93,"save",null,null,null,"finance"]]', JSON.stringify(said));
 await show({ n: 10, kind: 'save', browser: 'Firefox', origin: SITE, user: 'ana@example.com', status: 'changed', matches: [L('a', 'ana@example.com', { rev: 'r1' })] });
 check('update: the person is told they have it', screen().includes(`${T('save.have')} ${T('save.changeBody', { browser: 'Firefox', host: 'www.example.com' })}`), JSON.stringify(screen()));
 await press(T('save.update'));

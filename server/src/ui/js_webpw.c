@@ -1,6 +1,6 @@
 /* js_webpw.c — see js_webpw.h.
  *   lord.webpw.sheet()                                → the question on the screen (webpw/webpw.h), or null
- *   lord.webpw.answer(n, what, { id, rev, always })   → true; false: that question is over, it had just appeared, or it isn't
+ *   lord.webpw.answer(n, what, { id, rev, always, cat })   → true; false: that question is over, it had just appeared, or it isn't
  *                                                       the person's own click or key on this computer
  *   __lordWebpw({ ev: 'sheet' | 'open' | 'agent', … })  the question changed; open Passwords; nothing was given because of an agent
  * An agent's input never answers (hands_native_guard, HANDS_GUARD), and a yes counts only inside the run of a real press on
@@ -29,16 +29,18 @@ static JSValue f_answer(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     const char *what = JS_ToCString(c, argv[1]);
     if (!what) return JS_EXCEPTION;
     JSValue vi = argc > 2 ? JS_GetPropertyStr(c, argv[2], "id") : JS_UNDEFINED, vr = argc > 2 ? JS_GetPropertyStr(c, argv[2], "rev") : JS_UNDEFINED;
-    JSValue va = argc > 2 ? JS_GetPropertyStr(c, argv[2], "always") : JS_UNDEFINED;
-    const char *id = JS_IsString(vi) ? JS_ToCString(c, vi) : NULL, *rev = JS_IsString(vr) ? JS_ToCString(c, vr) : NULL;
+    JSValue va = argc > 2 ? JS_GetPropertyStr(c, argv[2], "always") : JS_UNDEFINED, vc = argc > 2 ? JS_GetPropertyStr(c, argv[2], "cat") : JS_UNDEFINED;
+    const char *id = JS_IsString(vi) ? JS_ToCString(c, vi) : NULL, *rev = JS_IsString(vr) ? JS_ToCString(c, vr) : NULL, *cat = JS_IsString(vc) ? JS_ToCString(c, vc) : NULL;
     int yes = !strcmp(what, "pick") || !strcmp(what, "save");
-    int r = yes && !js_androidstore_person_now() ? -1 : webpw_answer(n, what, id ? id : "", rev ? rev : "", JS_ToBool(c, va) == 1);
+    int r = yes && !js_androidstore_person_now() ? -1 : webpw_answer(n, what, id ? id : "", rev ? rev : "", JS_ToBool(c, va) == 1, cat ? cat : "");
     JS_FreeCString(c, what);
     if (id) JS_FreeCString(c, id);
     if (rev) JS_FreeCString(c, rev);
+    if (cat) JS_FreeCString(c, cat);
     JS_FreeValue(c, vi);
     JS_FreeValue(c, vr);
     JS_FreeValue(c, va);
+    JS_FreeValue(c, vc);
     return JS_NewBool(c, r == 0);
 }
 

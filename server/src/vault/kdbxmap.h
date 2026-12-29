@@ -85,4 +85,8 @@ int  kmap_swap(KdbxDoc *d, const uint8_t id[16], const uint8_t *other, int64_t n
 /* that version as JSON, without what is hidden; in smem */
 char *kmap_past(const KdbxDoc *d, const uint8_t id[16], const uint8_t other[16]);
 
+/* What an id is as a category: 0, none could have it; 1, one of the person's own, if the vault has it; 2, a built-in one; 3, one of
+ * the system's (the safes' too), where nothing is put by hand */
+int  kmap_cat(const char *id);
+
 #endif

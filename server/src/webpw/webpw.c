@@ -285,7 +285,13 @@ const char *webpw_sheet(void) { return Q.kind && Q.json ? Q.json : ""; }
 
 static int hex32(const char *s) { return strlen(s) == 32 && strspn(s, "0123456789abcdef") == 32; }
 
-int webpw_answer(unsigned n, const char *what, const char *id, const char *rev, int always) {
+/* a category's id, as lord-vault makes and checks them (vault/kdbxmap.c kmap_cat) */
+static int cat_id(const char *s) {
+    size_t n = strlen(s);
+    return n && n <= 64 && strspn(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") == n;
+}
+
+int webpw_answer(unsigned n, const char *what, const char *id, const char *rev, int always, const char *cat) {
     if (!Q.kind || n != Q.n || now_s() - Q.since < SOON_S || agent()) return -1;
     Peer *p = Q.p;
     int kind = Q.kind, empty = Q.empty, ch = 0;
@@ -305,6 +311,7 @@ int webpw_answer(unsigned n, const char *what, const char *id, const char *rev, 
         ask(p, A_ALLOW, "web-allow", "ko", more);
     } else if (ch == 's') {
         if (id[0]) snprintf(more, sizeof more, ",\"id\":\"%s\",\"rev\":\"%s\"", id, rev);
+        else if (cat_id(cat)) snprintf(more, sizeof more, ",\"cat\":\"%s\"", cat);
         ask(p, A_SAVE, "web-save", "koup", more);
     } else {
         p->r->on = 1;

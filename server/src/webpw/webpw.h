@@ -43,10 +43,11 @@ int  webpw_reply(uint32_t id, char *rep, size_t len);
  *   {"n":7,"kind":"pair","browser":"Firefox","code":"123456","seconds":120}
  *   {"n":8,"kind":"pick","browser":…,"origin":…,"what":"login"|"code","each":…,"logins":[{id,title,user,host,kind,code}…],
  *    "near":{title,host}}
- *   {"n":9,"kind":"save","browser":…,"origin":…,"user":…,"status":"new"|"same"|"changed","matches":[{…,rev}…]} */
+ *   {"n":9,"kind":"save","browser":…,"origin":…,"user":…,"status":"new"|"same"|"changed","matches":[{…,rev,cat}…],
+ *    "cats":[{id,name,icon,color,parent}…]}   the person's own categories: the browser hears nothing of them */
 const char *webpw_sheet(void);
 /* The person's answer: n, the number of the question it is for; "cancel", "pick" (id, always), "save" (id and rev, or "" for a
- * new one), "never". 0; -1: not that question any more, too soon after it appeared (500 ms), or an agent's */
-int  webpw_answer(unsigned n, const char *what, const char *id, const char *rev, int always);
+ * new one and cat, the category it goes to: "" is "internet", and so is one the vault doesn't have), "never". 0; -1: not that question any more, too soon after it appeared (500 ms), or an agent's */
+int  webpw_answer(unsigned n, const char *what, const char *id, const char *rev, int always, const char *cat);
 
 #endif
