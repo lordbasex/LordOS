@@ -1,4 +1,4 @@
-# KDBX 4 with pykeepass (other cipher/KDF/key file), same entries as sample.xml.
+# KDBX 4 with pykeepass (other cipher/KDF/key file), same entries as sample.xml. The key file's key is a random one, made for this.
 from pykeepass import PyKeePass, create_database
 import copy, datetime
 PW = 'lordos-prueba'
@@ -9,9 +9,9 @@ open('kx-keyfile2.keyx', 'w').write('''<?xml version="1.0" encoding="UTF-8"?>
         <Version>2.0</Version>
     </Meta>
     <Key>
-        <Data Hash="FE2949B8">
-            A7007945 D07D54BA 28DF6434 1B4500FC
-            9750DFB1 D36ADA2D 9C32DC19 4C7AB01B
+        <Data Hash="E5DB6D13">
+            58CC9836 0A6AA805 2F2B8854 48C80D45
+            1F2BAA79 8E689B0D BDE30B01 F5C363E5
         </Data>
     </Key>
 </KeyFile>

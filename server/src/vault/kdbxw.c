@@ -1,6 +1,7 @@
-/* kdbxw.c — KDBX 4.1 writer and its read-write document (see kdbxw.h). */
+/* kdbxw.c — KDBX writer and its read-write document (see kdbxw.h). */
 #include "kdbxw.h"
 #include "smem.h"
+#include "twofish.h"
 #include "vcrypto.h"
 #include "vjson.h"
 #include "vstb.h"
@@ -22,9 +23,10 @@ size_t kdbxw_max_plain = 256u << 20;
 #define EPOCH     62135596800ll         /* seconds from 0001-01-01 to 1970-01-01 */
 
 static const uint8_t SIG[8] = { 0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5 };
-static const uint8_t U_CIPHER[2][16] = {
+static const uint8_t U_CIPHER[3][16] = {
     { 0x31,0xc1,0xf2,0xe6,0xbf,0x71,0x43,0x50,0xbe,0x58,0x05,0x21,0x6a,0xfc,0x5a,0xff },      /* KDBX_AES256 */
-    { 0xd6,0x03,0x8a,0x2b,0x8b,0x6f,0x4c,0xb5,0xa5,0x24,0x33,0x9a,0x31,0xdb,0xb5,0x9a } };    /* KDBX_CHACHA20 */
+    { 0xd6,0x03,0x8a,0x2b,0x8b,0x6f,0x4c,0xb5,0xa5,0x24,0x33,0x9a,0x31,0xdb,0xb5,0x9a },      /* KDBX_CHACHA20 */
+    { 0xad,0x68,0xf2,0x9f,0x57,0x6f,0x4b,0xb9,0xa3,0x6a,0xd4,0x7a,0xf9,0x65,0x34,0x6c } };    /* KDBX_TWOFISH */
 static const uint8_t U_KDF[3][16] = {
     { 0xc9,0xd9,0xf3,0x9a,0x62,0x8a,0x44,0x60,0xbf,0x74,0x0d,0x08,0xc1,0x8a,0x4f,0xea },
     { 0xef,0x63,0x6d,0xdf,0x8c,0x29,0x44,0x4b,0x91,0xf7,0xa9,0xa4,0x03,0xe3,0x0a,0x0c },
@@ -358,8 +360,11 @@ static XNode *keyed(const XNode *n, const char *kind, const char *key) {
 }
 
 const char *kdbxw_str(const XNode *e, const char *key, int *prot) {
-    XNode *s = keyed(e, "String", key), *v = xml_child(s, "Value");
-    if (!s) return NULL;
+    XNode *s = keyed(e, "String", key);
+    return s ? kdbxw_str_value(s, prot) : NULL;
+}
+const char *kdbxw_str_value(const XNode *s, int *prot) {
+    const XNode *v = xml_child(s, "Value");
     if (prot) *prot = v && is_prot(v);
     return xml_text(v);
 }
@@ -435,7 +440,7 @@ static int bin_push(KdbxDoc *d, uint8_t *data, size_t len, uint8_t flags) {
     KdbxBin *b = d->nbins >= MAX_BINS ? NULL : need <= sm_size(d->bins) ? d->bins : sm_realloc(d->bins, 2 * need);
     if (!b) { sm_free(data); return -1; }
     d->bins = b;
-    b[d->nbins] = (KdbxBin){ flags, data, len };
+    b[d->nbins] = (KdbxBin){ flags, data, len, 0 };
     return d->nbins++;
 }
 /* the same, but the contents we already have aren't stored twice */
@@ -443,6 +448,67 @@ static int bin_add(KdbxDoc *d, uint8_t *data, size_t len, uint8_t flags) {
     for (int i = 0; data && i < d->nbins; i++)
         if (d->bins[i].len == len && d->bins[i].flags == flags && !memcmp(d->bins[i].data, data, len)) { sm_free(data); return i; }
     return bin_push(d, data, len, flags);
+}
+
+static void refs(const XNode *n, uint8_t *used, int nbins) {
+    int r = is_binval(n) ? bin_ref(n) : -1;
+    if (r >= 0 && r < nbins) used[r] = 1;
+    for (int i = 0; i < n->nkids; i++) refs(n->kids[i], used, nbins);
+}
+/* Contents that came in the file with no entry using them stay in it: another program left them there, and LordOS doesn't know why. */
+static int find_loose(KdbxDoc *d) {
+    uint8_t *used = d->nbins ? sm_alloc((size_t)d->nbins) : NULL;
+    if (!d->nbins) return 0;
+    if (!used) return -1;
+    memset(used, 0, (size_t)d->nbins);
+    refs(d->root, used, d->nbins);
+    for (int i = 0; i < d->nbins; i++) d->bins[i].loose = !used[i];
+    sm_free(used);
+    return 0;
+}
+static int bin_cmp(const void *a, const void *b) {
+    const KdbxBin *p = a, *q = b;
+    return p->len != q->len ? (p->len < q->len ? -1 : 1) : p->flags != q->flags ? p->flags - q->flags : memcmp(p->data, q->data, p->len);
+}
+int kdbxw_loose_into(KdbxDoc *d, const KdbxDoc *src) {
+    int n = d->nbins, any = 0, bad = 0;
+    for (int i = 0; i < src->nbins; i++) any |= src->bins[i].loose;
+    if (!any) return 0;
+    KdbxBin *have = sm_alloc(sizeof *have * (size_t)(n + 1));      /* what d has, in order: a file can bring many thousands */
+    if (!have) return -1;
+    if (n) { memcpy(have, d->bins, sizeof *have * (size_t)n); qsort(have, (size_t)n, sizeof *have, bin_cmp); }
+    for (int i = 0; i < src->nbins && !bad; i++) if (src->bins[i].loose) {
+        const KdbxBin *b = &src->bins[i];
+        if (n && bsearch(b, have, (size_t)n, sizeof *have, bin_cmp)) continue;      /* it is there, for an entry or for nobody */
+        uint8_t *c = sm_alloc(b->len ? b->len : 1);
+        if (c && b->len) memcpy(c, b->data, b->len);
+        int k = bin_push(d, c, b->len, b->flags);
+        if (k < 0) bad = 1; else d->bins[k].loose = 1;
+    }
+    sm_free(have);
+    return bad ? -1 : 0;
+}
+/* the next one no entry uses, from i on; nbins if there is none */
+static int next_loose(const KdbxDoc *d, const uint8_t *used, int i) {
+    while (i < d->nbins && (!d->bins[i].loose || used[i])) i++;
+    return i;
+}
+static int same_bin(const KdbxBin *p, const KdbxBin *q) { return p->len == q->len && p->flags == q->flags && !memcmp(p->data, q->data, p->len); }
+static int same_loose(const KdbxDoc *a, const KdbxDoc *b) {
+    size_t na = (size_t)a->nbins, nb = (size_t)b->nbins, any = 0;
+    for (size_t i = 0; i < na; i++) any |= a->bins[i].loose;
+    for (size_t i = 0; i < nb; i++) any |= b->bins[i].loose;
+    if (!any) return 1;
+    uint8_t *u = sm_alloc(na + nb);
+    if (!u) return 0;
+    memset(u, 0, na + nb);
+    refs(a->root, u, a->nbins);
+    refs(b->root, u + na, b->nbins);
+    int i = next_loose(a, u, 0), j = next_loose(b, u + na, 0);
+    while (i < a->nbins && j < b->nbins && same_bin(&a->bins[i], &b->bins[j])) { i = next_loose(a, u, i + 1); j = next_loose(b, u + na, j + 1); }
+    int same = i >= a->nbins && j >= b->nbins;
+    sm_free(u);
+    return same;
 }
 
 int kdbxw_bin(KdbxDoc *d, const uint8_t *data, size_t len, int prot) {
@@ -755,17 +821,198 @@ static int fix_refs(KdbxDoc *d, XNode *n, const int *ids, Room *room) {
     return 0;
 }
 
+static int is_date(const XNode *n) {
+    size_t l = strlen(n->name);
+    return !n->nkids && n->text && ((l > 4 && !strcmp(n->name + l - 4, "Time")) || (l > 7 && !strcmp(n->name + l - 7, "Changed")));
+}
+
+/* a date as 3.1 has it, from what 4.x has (years 1 to 9999). -1: that text isn't one */
+static int v3_date(const XNode *n, char out[24]) {
+    char back[16];
+    size_t k = 0;
+    if (n->tlen != 12 || is_prot(n)) return -1;
+    uint8_t *b = b64_decode(n->text, 12, &k);
+    uint64_t v = b && k == 8 ? rd64(b) : ~0ull;
+    sm_free(b);
+    if (v >= 315537897600ull || time_text((int64_t)v - EPOCH, back) || strcmp(back, n->text)) return -1;
+    int64_t days = (int64_t)(v / 86400), sec = (int64_t)(v % 86400);
+    int64_t z = days + 306, era = z / 146097, doe = z % 146097, yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;      /* from 0000-03-01 */
+    int64_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153, day = doy - (153 * mp + 2) / 5 + 1, mon = mp < 10 ? mp + 3 : mp - 9;
+    snprintf(out, 24, "%04d-%02d-%02dT%02d:%02d:%02dZ", (int)((yoe + era * 400 + (mon <= 2)) % 10000), (int)mon % 100, (int)day % 100, (int)(sec / 3600) % 100, (int)(sec / 60 % 60), (int)(sec % 60));
+    return 0;
+}
+
 /* a 3.1 file's dates are text; 4.x wants them as a number */
 static int v3_times(XNode *n) {
-    size_t l = strlen(n->name);
-    int date = (l > 4 && !strcmp(n->name + l - 4, "Time")) || (l > 7 && !strcmp(n->name + l - 7, "Changed"));
-    if (date && !n->nkids && n->text && strchr(n->text, '-')) {
-        int64_t t = imp_parse_iso(n->text);
-        char s[16];
-        if (t && (time_text(t, s) || set_text(n, s, strlen(s)))) return -1;
+    if (is_date(n) && strchr(n->text, '-')) {
+        int y, mo, d, h, mi, se, k = 0, whole = n->tlen == 20 && sscanf(n->text, "%4d-%2d-%2dT%2d:%2d:%2dZ%n", &y, &mo, &d, &h, &mi, &se, &k) == 6 && k == 20;
+        int64_t t = whole ? 0 : imp_parse_iso(n->text);
+        char s[16], again[24];
+        if (whole && y >= 1 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && h >= 0 && h < 24 && mi >= 0 && mi < 60 && se >= 0 && se < 60) {      /* any year: some programs write the first */
+            int64_t yy = y - (mo <= 2), era = yy / 400, yoe = yy % 400, doy = (153 * (mo > 2 ? mo - 3 : mo + 9) + 2) / 5 + d - 1;
+            t = (era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 306) * 86400 + h * 3600 + mi * 60 + se - EPOCH;
+        } else whole = 0;
+        if ((t || whole) && t >= -EPOCH) {
+            char *was = sm_strndup(n->text, n->tlen);
+            int bad = !was || time_text(t, s) || set_text(n, s, strlen(s)) || (whole && (v3_date(n, again) || strcmp(again, was)) && set_text(n, was, strlen(was)));      /* the 31st of a month without one: as it is */
+            sm_free(was);
+            if (bad) return -1;
+        }
     }
     for (int i = 0; i < n->nkids; i++) if (v3_times(n->kids[i])) return -1;
     return 0;
+}
+
+/* ---- what LordOS notes in an entry, in a 3.1 file ----
+ *
+ * 3.1 has no custom data in groups and entries, nor the group an entry came from. KeePassXC keeps them there all the same, but it
+ * writes the whole file as 4.x the next time it saves it, and whoever reads only 3.1 loses it. So there they go in the file's own custom
+ * data, which 3.1 does have, one item for each: "LordOS_In:<uuid>:<when>:<which>:<name>" (when: "now", or the date of a version
+ * of its past; which: the first with that uuid and date is 0). They are back in their place in memory when the file is opened, of
+ * whatever version: KeePass turns a 3.1 file into 4.0 and keeps them where they were. */
+
+#define IN "LordOS_In:"
+#define PREV "PreviousParentGroup"
+#define NOW_ INT64_MIN
+
+typedef struct { XNode *n; uint8_t id[16]; int64_t t; int at, which; } Place;
+typedef struct { Place *v; int n, cap; } Places;
+
+static int places_add(Places *p, XNode *n) {
+    char s[25];
+    uint8_t u[16];
+    XNode *id = named(n, "Entry") || named(n, "Group") ? xml_child(n, "UUID") : NULL;
+    if (id && !uuid_of(id, u) && !uuid_text(u, s) && !strcmp(s, xml_text(id))) {
+        if (p->n == p->cap) {
+            Place *v = sm_realloc(p->v, sizeof *v * (size_t)(p->cap ? p->cap * 2 : 64));
+            if (!v) return -1;
+            p->v = v;
+            p->cap = p->cap ? p->cap * 2 : 64;
+        }
+        Place *q = &p->v[p->n];
+        *q = (Place){ .n = n, .t = named(n->parent, "History") ? kdbxw_time(n, "LastModificationTime") : NOW_, .at = p->n };
+        memcpy(q->id, u, 16);
+        p->n++;
+    }
+    for (int i = 0; i < n->nkids; i++) if (places_add(p, n->kids[i])) return -1;
+    return 0;
+}
+static int place_same(const Place *a, const Place *b) { int c = memcmp(a->id, b->id, 16); return c ? c : a->t < b->t ? -1 : a->t > b->t; }
+static int place_cmp(const void *a, const void *b) { int c = place_same(a, b); return c ? c : ((const Place *)a)->at - ((const Place *)b)->at; }
+static int place_which(const void *a, const void *b) { int c = place_same(a, b); return c ? c : ((const Place *)a)->which - ((const Place *)b)->which; }
+static int place_at(const void *a, const void *b) { return ((const Place *)a)->at - ((const Place *)b)->at; }
+
+/* Every group, entry and version that can be named, sorted by what names it. Only what hangs from Root: an entry anywhere else isn't
+ * one, and those inside the notes themselves would go with them while they are being put back. emit() keeps to the same. */
+static XNode *tree_of(const KdbxDoc *d) { return xml_child(d->root, "Root"); }
+static int places(const KdbxDoc *d, Places *p) {
+    memset(p, 0, sizeof *p);
+    if (tree_of(d) && places_add(p, tree_of(d))) { sm_free(p->v); memset(p, 0, sizeof *p); return -1; }
+    if (p->n > 1) qsort(p->v, (size_t)p->n, sizeof *p->v, place_cmp);
+    for (int i = 1; i < p->n; i++) if (!place_same(&p->v[i], &p->v[i - 1])) p->v[i].which = p->v[i - 1].which + 1;
+    return 0;
+}
+
+static int is_plain(const XNode *n) { return !n->nattrs && !n->nkids; }
+/* an item with nothing but a name that starts like this and a value */
+static int is_note(const XNode *it, const char *start) {
+    return named(it, "Item") && !it->nattrs && it->nkids == 2 && named(it->kids[0], "Key") && named(it->kids[1], "Value") && is_plain(it->kids[0]) && is_plain(it->kids[1]) &&
+           !strncmp(xml_text(it->kids[0]), start, strlen(start)) && is_ws(it->text, it->text ? it->tlen : 0);
+}
+/* An item of ours in the custom data of an entry or a group. One of a kind: two with the same name can't be told apart later. We
+ * keep two or three there; where there are more than a few nothing is moved, and nobody makes us compare them all. */
+static int is_ours(const XNode *i) {
+    const XNode *cd = i->parent;
+    if (cd->nkids > 64) return 0;
+    for (int k = 0; k < cd->nkids; k++) if (cd->kids[k] != i && !strcmp(xml_text(xml_child(cd->kids[k], "Key")), xml_text(xml_child(i, "Key")))) return 0;
+    return is_note(i, "LordOS_");
+}
+static int count(const XNode *n, const char *name) { int c = 0; for (int i = 0; i < n->nkids; i++) c += named(n->kids[i], name); return c; }
+/* its custom data, if all of it is ours: then not even the element is in the entry */
+static XNode *all_ours(const XNode *n) {
+    XNode *cd = xml_child(n, "CustomData");
+    if (!cd || cd->nattrs || !cd->nkids || !is_ws(cd->text, cd->text ? cd->tlen : 0) || count(n, "CustomData") > 1) return NULL;
+    for (int i = 0; i < cd->nkids; i++) if (!is_ours(cd->kids[i])) return NULL;
+    return cd;
+}
+static XNode *prev_group(const XNode *n) { XNode *p = xml_child(n, PREV); return p && is_plain(p) && p->tlen && count(n, PREV) == 1 ? p : NULL; }
+
+/* The tree as it will be when it is read back: what goes apart, in the places put_back gives it. */
+static int lift_order(KdbxDoc *d, Places *p) {
+    XNode *m = kdbxw_meta(d);
+    int any = 0;
+    if (!m && !(m = node_new("Meta"))) return -1;
+    if (!m->parent && insert_at(d->root, m, 0)) { xml_free(m); return -1; }
+    if (places(d, p)) return -1;
+    if (p->n > 1) qsort(p->v, (size_t)p->n, sizeof *p->v, place_at);
+    for (int i = 0; i < p->n; i++) {
+        XNode *n = p->v[i].n, *cd = xml_child(n, "CustomData"), *whole = all_ours(n), *prev = prev_group(n);
+        for (int k = 0, left = cd ? cd->nkids : 0; left > 0; left--) {
+            XNode *it = cd->kids[k];
+            if (is_ours(it)) { any = 1; unlink_node(it); insert_at(cd, it, cd->nkids); } else k++;
+        }
+        if (whole) unlink_node(whole);
+        if (prev) { any = 1; unlink_node(prev); }
+        if (whole) insert(n, whole);                        /* there is room: they were there */
+        if (prev) insert(n, prev);
+    }
+    XNode *mc = xml_child(m, "CustomData");
+    if (any && mc && !mc->nkids) drop(mc);
+    for (int i = 0; i < d->nbins; i++) d->bins[i].flags &= 1;
+    return 0;
+}
+
+/* "<uuid>:<when>:<which>:<name>": the name, or NULL */
+static const char *in_key(const char *k, Place *p) {
+    size_t n = 0;
+    if (strlen(k) < 30 || k[24] != ':') return NULL;
+    uint8_t *b = b64_decode(k, 24, &n);
+    int ok = b && n == 16;
+    if (ok) memcpy(p->id, b, 16);
+    sm_free(b);
+    k += 25;
+    char *end = (char *)k;
+    if (!strncmp(k, "now:", 4)) { p->t = NOW_; k += 4; }
+    else { p->t = strtoll(k, &end, 10); if (end == k || *end != ':') return NULL; k = end + 1; }
+    long w = strtol(k, &end, 10);
+    if (!ok || end == k || *end != ':' || w < 0 || w > 1000000) return NULL;
+    p->which = (int)w;
+    return end + 1;
+}
+
+static int put_back(KdbxDoc *d) {
+    XNode *m = kdbxw_meta(d);
+    Places p = { 0 };
+    int any = 0, r = 0;
+    for (int c = 0; m && c < m->nkids; c++) for (int i = 0; named(m->kids[c], "CustomData") && i < m->kids[c]->nkids && !any; i++) any = is_note(m->kids[c]->kids[i], IN);
+    if (!any) return 0;
+    if (places(d, &p)) return -1;
+    /* first they are all read, and nothing is freed while the places are in use; then they go. There should be one CustomData, and
+     * nobody checks it */
+    for (int c = 0; c < m->nkids; c++) for (int i = 0; named(m->kids[c], "CustomData") && i < m->kids[c]->nkids && !r; i++) {
+        const XNode *it = m->kids[c]->kids[i];
+        Place w, *at = NULL;
+        if (!is_note(it, IN)) continue;
+        const char *name = in_key(xml_text(it->kids[0]) + strlen(IN), &w), *v = xml_text(it->kids[1]);
+        if (name && p.n) at = bsearch(&w, p.v, (size_t)p.n, sizeof *p.v, place_which);
+        if (at && !strcmp(name, PREV)) { if (!xml_child(at->n, PREV)) r = !add(at->n, PREV, v); }
+        else if (at && !strncmp(name, "LordOS_", 7) && !kdbxw_custom(at->n, name)) r = kdbxw_custom_set(at->n, name, v) != 0;
+    }
+    sm_free(p.v);
+    for (int c = m->nkids - 1; c >= 0 && !r; c--) {
+        XNode *cd = m->kids[c];
+        int kept = 0, n = named(cd, "CustomData") ? cd->nkids : 0;
+        for (int i = 0; i < n; i++) {
+            XNode *it = cd->kids[i];
+            if (!is_note(it, IN)) { cd->kids[kept++] = it; continue; }
+            it->parent = NULL;
+            xml_free(it);
+        }
+        if (kept == n) continue;
+        cd->nkids = kept;
+        if (!kept) drop(cd);
+    }
+    return r ? -1 : 0;
 }
 
 /* NULL if the tree can be written, otherwise why not. depth: of n, the root being 1. */
@@ -782,7 +1029,7 @@ static const char *check(const XNode *n, int depth, long *nodes) {
     return NULL;
 }
 
-static const char *header(const KdbxDoc *d, const uint8_t *salt, Buf *b, size_t *kdf, size_t *kdflen, const uint8_t **seed, const uint8_t **iv);
+static const char *header(const KdbxDoc *d, int minor, const uint8_t *salt, Buf *b, size_t *kdf, size_t *kdflen, const uint8_t **seed, const uint8_t **iv);
 
 static int open_known(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[32], const uint8_t *known, char *err, size_t errn) {
     KdbxRaw r;
@@ -796,6 +1043,7 @@ static int open_known(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t
     d->inner = r.inner; d->ninner = r.ninner;
     d->cipher = r.cipher;
     d->gzip = r.gzip;
+    d->major = r.major;
     d->minor = r.minor;
     int *ids = NULL, bad = 0;
     Room room = { kdbxw_max_plain, 0 };
@@ -811,7 +1059,7 @@ static int open_known(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t
     sm_free(r.kdf);
     if (!bad) bad = fix_refs(d, d->root, ids, &room);
     sm_free(ids);
-    if (!d->tk) bad = 1;
+    if (!d->tk || (!bad && (put_back(d) || find_loose(d)))) bad = 1;
     if (bad) { bad = room.big || d->nbins >= MAX_BINS; kdbxw_free(d); return fail(err, errn, bad ? "too-big" : "memory"); }
     if (!kdbxw_top(d)) { kdbxw_free(d); return fail(err, errn, "corrupt"); }
     if (!kdbxw_meta(d)) {                                   /* a program may leave it out. From here on there is always one */
@@ -847,7 +1095,7 @@ int kdbxw_ready(KdbxReady *r, const KdbxKdf *kdf, const uint8_t comp[32]) {
     if (vc_random(r->salt, 32) || kdf->alg < 0 || kdf->alg > 2) return -1;
     memcpy(r->comp, comp, 32);
     r->kdf = *kdf;
-    int bad = header(&d, r->salt, &h, &at, &len, &seed, &iv) != NULL || kdbx_transform(h.p + at, len, comp, r->tk, NULL, 0);
+    int bad = header(&d, 1, r->salt, &h, &at, &len, &seed, &iv) != NULL || kdbx_transform(h.p + at, len, comp, r->tk, NULL, 0);
     sm_free(h.p);
     r->ok = !bad;
     return bad ? -1 : 0;
@@ -866,12 +1114,15 @@ void kdbxw_free(KdbxDoc *d) {
     memset(d, 0, sizeof *d);
 }
 
+void kdbxw_to4(KdbxDoc *d) { d->major = 4; d->minor = 1; }
+
 int kdbxw_new(KdbxDoc *d, const char *name, int64_t now) {
     static const char *const prot[] = { "ProtectTitle", "False", "ProtectUserName", "False", "ProtectPassword", "True",
                                         "ProtectURL", "False", "ProtectNotes", "False", NULL };
     memset(d, 0, sizeof *d);
     d->cipher = KDBX_AES256;
     d->gzip = 1;
+    d->major = 4;
     d->minor = 1;
     d->kdf = (KdbxKdf){ KDBX_KDF_ARGON2ID, 3, 65536, 4 };
     XNode *m, *r, *p;
@@ -991,7 +1242,9 @@ static uint8_t *gz_pack(const uint8_t *in, size_t n, size_t max, size_t *outlen)
 
 /* ---- writing ---- */
 
-typedef struct { Buf b; KdbxStream st; const int *map; int nmap; } Out;
+/* v3: what a 3.1 file has elsewhere, or NULL */
+typedef struct { const KdbxDoc *d; const XNode *meta; const Places *at; const int *order; int used; const char *hash; const XNode *tree; int inside; } V3;
+typedef struct { Buf b; KdbxStream st; const int *map; int nmap; V3 *v3; } Out;
 
 static void esc(Buf *b, const char *s, size_t n, int attr) {
     size_t a = 0;
@@ -1006,10 +1259,71 @@ static void esc(Buf *b, const char *s, size_t n, int attr) {
     put(b, s + a, n - a);
 }
 
+static void emit_value(Out *o, const void *v, size_t n, int prot) {
+    uint8_t *c = prot ? sm_alloc(n + 1) : NULL;
+    if (c) { memcpy(c, v, n); kdbx_stream_xor(&o->st, c, n); }
+    char *s = !prot ? b64_encode(v, n) : c ? b64_encode(c, n) : NULL;
+    if (s) puts0(&o->b, s); else o->b.bad = "memory";
+    sm_free(s);
+    sm_free(c);
+}
+
+/* at the start of a 3.1 file's Meta: the hash that vouches for the header, and the attachments */
+static void emit_v3_head(Out *o) {
+    Buf *b = &o->b;
+    char t[48];
+    puts0(b, "<HeaderHash>"); puts0(b, o->v3->hash); puts0(b, "</HeaderHash><Binaries>");
+    for (int i = 0; i < o->v3->used && !b->bad; i++) {
+        const KdbxBin *k = &o->v3->d->bins[o->v3->order[i]];
+        snprintf(t, sizeof t, "<Binary ID=\"%d\"%s>", i, k->flags & 1 ? " Protected=\"True\"" : "");
+        puts0(b, t);
+        if (k->len) emit_value(o, k->data, k->len, k->flags & 1);
+        puts0(b, "</Binary>");
+    }
+    puts0(b, "</Binaries>");
+}
+
+static void emit_in(Out *o, const Place *p, const char *name, const char *value, size_t vlen) {
+    Buf *b = &o->b;
+    char u[25], t[64];
+    if (uuid_text(p->id, u)) { b->bad = "memory"; return; }
+    puts0(b, "<Item><Key>" IN); puts0(b, u);
+    if (p->t == NOW_) snprintf(t, sizeof t, ":now:%d:", p->which); else snprintf(t, sizeof t, ":%lld:%d:", (long long)p->t, p->which);
+    puts0(b, t);
+    esc(b, name, strlen(name), 0);
+    puts0(b, "</Key><Value>"); esc(b, value, vlen, 0); puts0(b, "</Value></Item>");
+}
+/* at the end of its custom data: what goes apart (lift_order) */
+static int emit_v3_tail(Out *o, int count_only) {
+    int c = 0;
+    for (int i = 0; i < o->v3->at->n; i++) {
+        const Place *p = &o->v3->at->v[i];
+        const XNode *cd = xml_child(p->n, "CustomData"), *prev = prev_group(p->n);
+        for (int k = 0; cd && k < cd->nkids; k++) if (is_ours(cd->kids[k])) { c++; if (!count_only) emit_in(o, p, xml_text(cd->kids[k]->kids[0]), xml_text(cd->kids[k]->kids[1]), cd->kids[k]->kids[1]->tlen); }
+        if (prev) { c++; if (!count_only) emit_in(o, p, PREV, prev->text, prev->tlen); }
+        if (count_only && c) break;
+    }
+    return c;
+}
+
+/* whether n goes apart in a 3.1 file: its entry or group has to be one that can be named */
+static int apart(const XNode *n) {
+    const XNode *p = n->parent, *owner = named(n, "Item") ? (named(p, "CustomData") ? p->parent : NULL) : named(n, "CustomData") || named(n, PREV) ? p : NULL;
+    if (!owner || !(named(owner, "Entry") || named(owner, "Group"))) return 0;
+    char s[25];
+    uint8_t u[16];
+    const XNode *id = xml_child(owner, "UUID");
+    if (!id || uuid_of(id, u) || uuid_text(u, s) || strcmp(s, xml_text(id))) return 0;
+    return named(n, "Item") ? p == xml_child(owner, "CustomData") && is_ours(n) : named(n, PREV) ? prev_group(owner) == n : all_ours(owner) == n;
+}
+
 /* n has passed check() and its attachments point into the map */
 static void emit(Out *o, const XNode *n) {
     Buf *b = &o->b;
-    int prot = is_prot(n);
+    int prot = is_prot(n), meta = o->v3 && n == o->v3->meta, data = o->v3 && n->parent == o->v3->meta && n == xml_child(o->v3->meta, "CustomData");
+    char date[24];
+    if (o->v3 && n == o->v3->tree) o->v3->inside = 1;       /* where places() looks */
+    if (o->v3 && o->v3->inside && apart(n)) return;
     put8(b, '<');
     puts0(b, n->name);
     for (int i = 0; i < n->nattrs; i++) {
@@ -1024,17 +1338,16 @@ static void emit(Out *o, const XNode *n) {
         put8(b, '"');
     }
     size_t tl = n->nkids && !prot && is_ws(n->text, n->text ? n->tlen : 0) ? 0 : n->tlen;
-    if (!tl && !n->nkids) { puts0(b, "/>"); return; }
+    if (!tl && !n->nkids && !meta && !data) { puts0(b, "/>"); if (o->v3 && n == o->v3->tree) o->v3->inside = 0; return; }
     put8(b, '>');
-    if (prot && tl) {
-        uint8_t *c = sm_alloc(tl);
-        if (c) { memcpy(c, n->text, tl); kdbx_stream_xor(&o->st, c, tl); }
-        char *s = c ? b64_encode(c, tl) : NULL;
-        if (s) puts0(b, s); else b->bad = "memory";
-        sm_free(s);
-        sm_free(c);
-    } else if (tl) esc(b, n->text, tl, 0);
+    if (prot && tl) emit_value(o, n->text, tl, 1);
+    else if (tl && o->v3 && is_date(n) && !v3_date(n, date)) puts0(b, date);
+    else if (tl) esc(b, n->text, tl, 0);
+    if (meta) emit_v3_head(o);
     for (int i = 0; i < n->nkids && !b->bad; i++) emit(o, n->kids[i]);
+    if (data) emit_v3_tail(o, 0);
+    if (meta && !xml_child(n, "CustomData") && emit_v3_tail(o, 1)) { puts0(b, "<CustomData>"); emit_v3_tail(o, 0); puts0(b, "</CustomData>"); }
+    if (o->v3 && n == o->v3->tree) o->v3->inside = 0;
     puts0(b, "</");
     puts0(b, n->name);
     put8(b, '>');
@@ -1052,16 +1365,29 @@ static int prepare(XNode *n, int *map, int nbins, int *used) {
     return 0;
 }
 
-/* The inner header and the XML, in the clear. */
-static const char *plaintext(KdbxDoc *d, Buf *out) {
+/* The inner header and the XML, in the clear. A 3.1 file has only the XML: ik is its protected values' key and hash its header's. */
+static const char *plaintext(KdbxDoc *d, const uint8_t v3key[32], const char *hash, Buf *out) {
     uint8_t *ik = sm_alloc(64);
     int *map = sm_alloc(sizeof(int) * (size_t)(d->nbins + 1)), *order = sm_alloc(sizeof(int) * (size_t)(d->nbins + 1)), used = 0;
     Out o = { .b = { .max = kdbxw_max_plain } };
+    Places at = { 0 };
     const char *bad = !ik || !map || !order ? "memory" : vc_random(ik, 64) ? "random" : NULL;
+    if (!bad && v3key && lift_order(d, &at)) bad = "memory";
     if (bad) goto out;
     for (int i = 0; i < d->nbins; i++) map[i] = -1;
     if (prepare(d->root, map, d->nbins, &used)) { bad = "corrupt"; goto out; }
+    for (int i = 0; i < d->nbins; i++) if (map[i] < 0 && d->bins[i].loose) map[i] = used++;
     for (int i = 0; i < d->nbins; i++) if (map[i] >= 0) order[map[i]] = i;
+    V3 v3 = { d, kdbxw_meta(d), &at, order, used, hash, tree_of(d), 0 };
+    if (v3key) {
+        puts0(&o.b, "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>");
+        kdbx_stream_init(&o.st, 2, v3key, 32);
+        o.map = map;
+        o.v3 = &v3;
+        emit(&o, d->root);
+        bad = o.b.bad;
+        goto out;
+    }
     uint8_t id[4];
     wr32(id, 3);
     put_field(&o.b, 1, id, 4);
@@ -1083,6 +1409,7 @@ static const char *plaintext(KdbxDoc *d, Buf *out) {
     bad = o.b.bad;
 out:
     sm_wipe(&o.st, sizeof o.st);
+    sm_free(at.v);
     sm_free(ik);
     sm_free(map);
     sm_free(order);
@@ -1091,7 +1418,7 @@ out:
 }
 
 /* The header with fresh seeds (and salt, unless one is given: kdbxw_ready's, used once). *kdf: where the KDF's dictionary is in it. */
-static const char *header(const KdbxDoc *d, const uint8_t *salt, Buf *b, size_t *kdf, size_t *kdflen, const uint8_t **seed, const uint8_t **iv) {
+static const char *header(const KdbxDoc *d, int minor, const uint8_t *salt, Buf *b, size_t *kdf, size_t *kdflen, const uint8_t **seed, const uint8_t **iv) {
     struct { uint8_t seed[32], iv[16], salt[32]; } rnd;
     if (vc_random(&rnd, sizeof rnd)) return "random";
     uint8_t v[8];
@@ -1113,7 +1440,7 @@ static const char *header(const KdbxDoc *d, const uint8_t *salt, Buf *b, size_t 
     put8(&k, 0);
     size_t ivlen = d->cipher == KDBX_CHACHA20 ? 12 : 16, at_seed, at_iv;
     put(b, SIG, 8);
-    put32(b, 0x00040001);
+    put32(b, 0x00040000 | (uint32_t)minor);
     put_field(b, 2, U_CIPHER[d->cipher], 16);
     wr32(v, d->gzip ? 1 : 0);
     put_field(b, 3, v, 4);
@@ -1132,18 +1459,111 @@ static const char *header(const KdbxDoc *d, const uint8_t *salt, Buf *b, size_t 
     return bad;
 }
 
+/* Whether something in it needs 4.1 (https://keepass.info/help/kb/kdbx_4.1.html): a 4.0 file stays one without any */
+static int needs_41(const XNode *n) {
+    const XNode *p = n->parent;
+    if (named(n, "Tags") && named(p, "Group") && n->tlen) return 1;
+    if (named(n, PREV) && n->tlen && strcmp(xml_text(n), "AAAAAAAAAAAAAAAAAAAAAA==")) return 1;
+    if (named(n, "QualityCheck") && named(p, "Entry") && n->tlen && !is_true(xml_text(n))) return 1;
+    if ((named(n, "Name") || named(n, "LastModificationTime")) && named(p, "Icon")) return 1;
+    if (named(n, "LastModificationTime") && named(p, "Item") && named(p->parent, "CustomData")) return 1;
+    for (int i = 0; i < n->nkids; i++) if (needs_41(n->kids[i])) return 1;
+    return 0;
+}
+
+/* in place */
+static const char *encrypt(int cipher, const uint8_t key[32], const uint8_t *iv, Buf *plain) {
+    if (cipher == KDBX_CHACHA20) { crypto_chacha20_ietf(plain->p, plain->p, plain->n, key, iv, 0); return NULL; }
+    uint8_t pad[16], v[16];
+    size_t m = 16 - plain->n % 16;
+    memset(pad, (int)m, 16);
+    put(plain, pad, m);
+    memcpy(v, iv, 16);
+    return plain->bad ? plain->bad : (cipher == KDBX_TWOFISH ? twofish256_cbc : aes256_cbc)(1, key, v, plain->p, plain->p, plain->n) ? "memory" : NULL;
+}
+
+/* A whole 3.1 file: https://keepass.info/help/kb/kdbx_4.html says what 4 changed of it. The header is made before the
+ * contents, which carry its hash. */
+static const char *write_v3(KdbxDoc *d, const uint8_t comp[32], Buf *out) {
+    struct { uint8_t seed[32], salt[32], iv[16], stream[32], start[32], tk[32], mk[32], h[32], n[8]; Sha256 s; } *k = sm_alloc(sizeof *k);
+    Buf h = { .max = 1024 }, xml = { 0 }, p = { 0 };
+    char *hash = NULL;
+    if (!k) return "memory";
+    const char *bad = vc_random(k, 32 + 32 + 16 + 32 + 32) ? "random" : NULL;
+    KdbxReady *rd = d->ready;
+    int use = rd && rd->ok && rd->kdf.alg == KDBX_KDF_AES && rd->kdf.iter == d->kdf.iter && vc_equal(rd->comp, comp, 32);
+    if (bad) goto out;
+    if (use) { memcpy(k->salt, rd->salt, 32); memcpy(k->tk, rd->tk, 32); rd->ok = 0; }
+    else if (d->kdf.iter > kdbx_max_aes_rounds) { bad = "too-big"; goto out; }
+    else if (kdbx_aes_kdf(comp, k->salt, d->kdf.iter, k->tk)) { bad = "memory"; goto out; }
+    if (d->tk) memcpy(d->tk, k->tk, 32);
+    put(&h, SIG, 8);
+    put32(&h, 0x00030000 | (uint32_t)(d->minor > 0));
+#define F(id, v, len) do { put8(&h, id); put8(&h, len); put8(&h, 0); put(&h, v, len); } while (0)
+    F(2, U_CIPHER[d->cipher], 16);
+    wr32(k->n, d->gzip ? 1 : 0);
+    F(3, k->n, 4);
+    F(4, k->seed, 32); F(5, k->salt, 32);
+    wr64(k->n, d->kdf.iter);
+    F(6, k->n, 8);
+    F(7, k->iv, d->cipher == KDBX_CHACHA20 ? 12 : 16);
+    F(8, k->stream, 32); F(9, k->start, 32);
+    wr32(k->n, 2);                                           /* Salsa20 */
+    F(10, k->n, 4);
+    F(0, "\r\n\r\n", 4);
+#undef F
+    if ((bad = h.bad)) goto out;
+    sha256(h.p, h.n, k->h);
+    if (!(hash = b64_encode(k->h, 32))) { bad = "memory"; goto out; }
+    if ((bad = plaintext(d, k->stream, hash, &xml))) goto out;
+    if (d->gzip) {
+        size_t n = 0;
+        uint8_t *z = gz_pack(xml.p, xml.n, kdbxw_max_plain + (kdbxw_max_plain >> 8) + 1024, &n);
+        sm_free(xml.p);
+        xml = (Buf){ z, n, n, 0, NULL };
+        if (!z) { bad = "memory"; goto out; }
+    }
+    p.max = xml.n + (xml.n / BLOCK + 2) * 40 + 48;
+    put(&p, k->start, 32);
+    uint32_t i = 0;
+    for (size_t at = 0; at < xml.n; at += BLOCK) {
+        size_t n = xml.n - at < BLOCK ? xml.n - at : BLOCK;
+        put32(&p, i++);
+        sha256(xml.p + at, n, k->h);
+        put(&p, k->h, 32);
+        put32(&p, (uint32_t)n);
+        put(&p, xml.p + at, n);
+    }
+    memset(k->h, 0, 32);
+    put32(&p, i); put(&p, k->h, 32); put32(&p, 0);           /* the empty block that ends the contents */
+    sha256_init(&k->s); sha256_update(&k->s, k->seed, 32); sha256_update(&k->s, k->tk, 32); sha256_final(&k->s, k->mk);
+    if ((bad = p.bad) || (bad = encrypt(d->cipher, k->mk, k->iv, &p))) goto out;
+    out->max = h.n + p.n;
+    put(out, h.p, h.n);
+    put(out, p.p, p.n);
+    bad = out->bad;
+out:
+    sm_free(k);
+    sm_free(hash);
+    sm_free(h.p);
+    sm_free(xml.p);
+    sm_free(p.p);
+    if (bad) { sm_free(out->p); out->p = NULL; }
+    return bad;
+}
+
 /* Encrypts plain (which it may change) into a whole file. */
 static const char *seal(const KdbxDoc *d, const uint8_t comp[32], Buf *plain, Buf *out) {
     Buf h = { .max = 64u << 20 };
     size_t kdf = 0, kdflen = 0;
     const uint8_t *seed = NULL, *iv = NULL;
-    struct { uint8_t tk[32], mk[32], hk[64], bk[64], mac[32], iv[16]; Sha512 s5; Sha256 s2; } *k = sm_alloc(sizeof *k);
+    struct { uint8_t tk[32], mk[32], hk[64], bk[64], mac[32]; Sha512 s5; Sha256 s2; } *k = sm_alloc(sizeof *k);
     char err[32] = "";
     static const char *const known[] = { "memory", "too-big", NULL };
     KdbxReady *rd = d->ready;
     int use = rd && rd->ok && !d->kdfxlen && rd->kdf.alg == d->kdf.alg && rd->kdf.iter == d->kdf.iter && rd->kdf.mem_kib == d->kdf.mem_kib &&
               rd->kdf.lanes == d->kdf.lanes && vc_equal(rd->comp, comp, 32);
-    const char *bad = k ? header(d, use ? rd->salt : NULL, &h, &kdf, &kdflen, &seed, &iv) : "memory";
+    const char *bad = k ? header(d, d->minor > 0 || needs_41(d->root), use ? rd->salt : NULL, &h, &kdf, &kdflen, &seed, &iv) : "memory";
     if (bad) goto out;
     if (use) { memcpy(k->tk, rd->tk, 32); rd->ok = 0; }
     else if (kdbx_transform(h.p + kdf, kdflen, comp, k->tk, err, sizeof err)) {
@@ -1155,16 +1575,7 @@ static const char *seal(const KdbxDoc *d, const uint8_t comp[32], Buf *plain, Bu
     uint8_t one = 1, idx[8];
     sha256_init(&k->s2); sha256_update(&k->s2, seed, 32); sha256_update(&k->s2, k->tk, 32); sha256_final(&k->s2, k->mk);
     sha512_init(&k->s5); sha512_update(&k->s5, seed, 32); sha512_update(&k->s5, k->tk, 32); sha512_update(&k->s5, &one, 1); sha512_final(&k->s5, k->hk);
-    if (d->cipher == KDBX_CHACHA20) crypto_chacha20_ietf(plain->p, plain->p, plain->n, k->mk, iv, 0);
-    else {
-        uint8_t pad[16];
-        size_t m = 16 - plain->n % 16;
-        memset(pad, (int)m, 16);
-        put(plain, pad, m);
-        memcpy(k->iv, iv, 16);
-        if (plain->bad) { bad = plain->bad; goto out; }
-        if (aes256_cbc(1, k->mk, k->iv, plain->p, plain->p, plain->n)) { bad = "memory"; goto out; }
-    }
+    if ((bad = encrypt(d->cipher, k->mk, iv, plain))) goto out;
     out->max = h.n + 64 + plain->n + (plain->n / BLOCK + 2) * 36;
     put(out, h.p, h.n);
     sha256(h.p, h.n, k->mac);
@@ -1202,10 +1613,18 @@ int kdbxw_write(KdbxDoc *d, const uint8_t comp[32], uint8_t **out, size_t *outle
     *out = NULL;
     *outlen = 0;
     if (!d->root) return fail(err, errn, "corrupt");
-    if (d->cipher < 0 || d->cipher > 1 || d->kdf.alg < 0 || d->kdf.alg > 2) return fail(err, errn, "bad-kdf");
+    if (d->cipher < 0 || d->cipher > KDBX_TWOFISH || d->kdf.alg < 0 || d->kdf.alg > 2) return fail(err, errn, "bad-kdf");
     if (d->kdf.mem_kib > 0x7fffffffull || d->nouter > KDBX_MAX_FIELDS || d->ninner > KDBX_MAX_FIELDS) return fail(err, errn, "too-big");
+    if (d->major == 3 && (d->kdf.alg != KDBX_KDF_AES || d->kdfxlen || d->nouter || d->ninner)) return fail(err, errn, "old-format");
     const char *bad = check(d->root, 1, &nodes);
-    if (!bad) bad = plaintext(d, &plain);
+    if (!bad && d->major == 3) {
+        bad = write_v3(d, comp, &file);
+        if (bad) return fail(err, errn, bad);
+        *out = file.p;
+        *outlen = file.n;
+        return 0;
+    }
+    if (!bad) bad = plaintext(d, NULL, NULL, &plain);
     if (!bad && d->gzip) {
         size_t n = 0;
         uint8_t *z = gz_pack(plain.p, plain.n, kdbxw_max_plain + (kdbxw_max_plain >> 8) + 1024, &n);
@@ -1245,7 +1664,7 @@ static int same_node(Cmp *c, const XNode *x, const XNode *y) {
         int i = bin_ref(x), j = bin_ref(y);
         if (i < 0 || j < 0 || i >= c->a->nbins || j >= c->b->nbins) return differs(c, x);
         const KdbxBin *p = &c->a->bins[i], *q = &c->b->bins[j];
-        if (p->len != q->len || p->flags != q->flags || memcmp(p->data, q->data, p->len)) return differs(c, x);
+        if (!same_bin(p, q)) return differs(c, x);
     }
     for (int i = 0; i < x->nattrs; i++) {
         const char *k = x->attrs[i].name, *v = x->attrs[i].value ? x->attrs[i].value : "", *w = xml_attr(y, k);
@@ -1277,6 +1696,8 @@ int kdbxw_equal(const KdbxDoc *a, const KdbxDoc *b, char *where, size_t n) {
         (a->kdfxlen && memcmp(a->kdfx, b->kdfx, a->kdfxlen)) || !same_fields(a->outer, a->nouter, b->outer, b->nouter, 12) ||
         !same_fields(a->inner, a->ninner, b->inner, b->ninner, 4)) return 0;
     if (!same_node(&c, a->root, b->root)) return 0;
+    if (where && n) snprintf(where, n, "attachments");
+    if (!same_loose(a, b)) return 0;
     if (where && n) where[0] = 0;
     return 1;
 }

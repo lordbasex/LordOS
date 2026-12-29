@@ -3,7 +3,7 @@
  * picks what the rest is.
  *   0  a file as it comes
  *   1  the decrypted contents (inner header and XML) of a 4.1 file
- *   2  the XML of a 3.1 file
+ *   2  the XML of a 3.1 file, which is written back as 3.1 and then as 4.1
  *   3  public custom data and KDF items for the header, and then changes to them
  *   4  a series of calls to the tree's setters
  *   5  header fields of a 4.1 file, as id, size and value
@@ -43,7 +43,7 @@ static void again(KdbxDoc *d) {
     r = kdbxw_equal(d, &b, where, sizeof where);
     if (!r) fprintf(stderr, "differs at %s\n", where);
     NEED(r);
-    NEED(!(b.notes & (KDBXW_CANT_WRITE | KDBXW_LOST_REF | KDBXW_WAS_V3)));
+    NEED(!(b.notes & (KDBXW_CANT_WRITE | KDBXW_LOST_REF)) && b.major == d->major && !(b.notes & KDBXW_WAS_V3) == (d->major == 4) && b.minor >= (d->minor > 0));
     kdbxw_free(&b);
     sm_free(f);
     written++;
@@ -55,6 +55,7 @@ static void open_and_again(const uint8_t *f, size_t n) {
     if (kdbxw_open(&d, f, n, COMP, err, sizeof err)) { NEED(*err); NEED(!d.root); return; }
     opened++;
     again(&d);
+    if (d.major == 3) { kdbxw_to4(&d); again(&d); }
     kdbxw_free(&d);
 }
 
@@ -94,7 +95,8 @@ static void calls(In in) {
     char a[64], b[64];
     small(&d);
     uint8_t cw = take(&in);
-    d.cipher = cw & 1;
+    d.cipher = cw & 1 ? KDBX_CHACHA20 : cw & 4 ? KDBX_TWOFISH : KDBX_AES256;
+    twofish_plain = cw >> 1 & 1;
     aes_hw_off = cw >> 1 & 1;                                /* the processor's AES or the tables */
     d.gzip = take(&in) & 1;
     for (int steps = 0; in.n && steps < 400; steps++) {
@@ -194,7 +196,7 @@ static void one(const uint8_t *p, size_t n) {
             d.nouter++;
             in.p += l; in.n -= l;
         }
-        NEED(!plaintext(&d, &plain));
+        NEED(!plaintext(&d, NULL, NULL, &plain));
         d.gzip = 0;
         plain.max += 64;
         NEED(!seal(&d, COMP, &plain, &out));
@@ -259,14 +261,38 @@ static void make_seeds(void) {
         char err[64];
         kdbx_composite("lordos-prueba", NULL, 0, comp, err, sizeof err);
         if (n && !kdbxw_open(&d, b, n, comp, err, sizeof err)) {
-            if (!plaintext(&d, &pl)) seed(1, pl.p, pl.n);
+            if (!plaintext(&d, NULL, NULL, &pl)) seed(1, pl.p, pl.n);
             sm_free(pl.p);
             kdbxw_free(&d);
         }
     }
     seed(1, odd, sizeof odd - 1);
     seed(2, v3, sizeof v3 - 1);
+    /* 3.1: what LordOS notes in entries, where it goes there and where 4.x has it, versions with the same date, odd dates */
+    static const char notes[] = "<KeePassFile><Meta><SettingsChanged>0001-01-01T00:00:00Z</SettingsChanged><CustomData><Item><Key>LordOS_In:AAAAAAAAAAAAAAAAAAAAAg==:now:0:LordOS_Item</Key><Value>a</Value></Item>"
+        "<Item><Key>LordOS_In:AAAAAAAAAAAAAAAAAAAAAg==:1709078400:1:LordOS_Item</Key><Value>b</Value></Item><Item><Key>LordOS_In:AAAAAAAAAAAAAAAAAAAAAg==:now:0:PreviousParentGroup</Key><Value>AAAAAAAAAAAAAAAAAAAAAQ==</Value></Item>"
+        "<Item><Key>P</Key><Value>v</Value></Item></CustomData></Meta><Root><Group><UUID>AAAAAAAAAAAAAAAAAAAAAQ==</UUID><CustomData><Item><Key>LordOS_Category</Key><Value>c</Value></Item></CustomData><Entry><UUID>AAAAAAAAAAAAAAAAAAAAAg==</UUID>"
+        "<CustomData><Item><Key>LordOS_X</Key><Value/></Item><Item><Key>Q</Key><Value>q</Value></Item></CustomData><CustomData/><Tags>t</Tags><Times><LastModificationTime>1970-01-01T00:00:00Z</LastModificationTime><ExpiryTime>2023-02-31T00:00:00Z</ExpiryTime>"
+        "<CreationTime>AAAAAAAAAAA=</CreationTime></Times><History><Entry><UUID>AAAAAAAAAAAAAAAAAAAAAg==</UUID><Times><LastModificationTime>2024-02-28T00:00:00Z</LastModificationTime></Times></Entry><Entry><UUID>AAAAAAAAAAAAAAAAAAAAAg==</UUID>"
+        "<Times><LastModificationTime>2024-02-28T00:00:00Z</LastModificationTime></Times><CustomData><Item><Key>LordOS_Item</Key><Value>c</Value></Item></CustomData></Entry></History></Entry></Group></Root></KeePassFile>";
+    seed(2, notes, sizeof notes - 1);
+    /* notes that lie (kdbxw_test.c, test_v3_lies): entries inside them, which others name; one inside what it names; two for one; and
+     * entries beside Root */
+#define N(u, name, more) "<Item><Key>LordOS_In:AAAAAAAAAAAAAAAAAAAAA" u "==:now:0:" name "</Key><Value>v</Value>" more "</Item>"
+#define E(u, more) "<Entry><UUID>AAAAAAAAAAAAAAAAAAAAA" u "==</UUID>" more "</Entry>"
+    static const char lies[] = "<KeePassFile><Meta><CustomData>" N("g", "LordOS_Item", E("w", "") E("w", "")) N("w", "LordOS_Item", "") N("w", "PreviousParentGroup", "") N("g", "LordOS_Item", "") N("g", "LordOS_Item", "")
+        N("w", "LordOS_X", E("g", "<CustomData>" N("w", "LordOS_X", "") "</CustomData>")) "</CustomData><CustomData>" N("A", "LordOS_Category", "<Group><UUID>AAAAAAAAAAAAAAAAAAAAAA==</UUID></Group>") "</CustomData></Meta><Root><Group><UUID>AAAAAAAAAAAAAAAAAAAAAQ==</UUID>"
+        E("g", "<CustomData><Item><Key>LordOS_Item</Key><Value>v</Value></Item></CustomData><History>" E("g", "") "</History>") "</Group></Root><Other>" E("g", "<CustomData><Item><Key>LordOS_Item</Key><Value>v</Value></Item></CustomData>") "</Other></KeePassFile>";
+#undef N
+#undef E
+    seed(2, lies, sizeof lies - 1);
     seed(3, dicts, sizeof dicts - 1);
+    /* contents that no entry uses: in Meta, and in the inner header, two of them the same */
+    static const char alone3[] = "<KeePassFile><Meta><Binaries><Binary ID='7'>bG9vc2U=</Binary><Binary ID='1'>aGk=</Binary><Binary ID='4' Protected='True'></Binary></Binaries></Meta>"
+        "<Root><Group><Entry><Binary><Key>f</Key><Value Ref='1'/></Binary></Entry></Group></Root></KeePassFile>";
+    static const char alone4[] = "\1\4\0\0\0\3\0\0\0\2\4\0\0\0abcd\3\3\0\0\0\1hi\3\2\0\0\0\0z\3\2\0\0\0\0z\3\1\0\0\0\1\0\0\0\0\0<KeePassFile><Meta/><Root><Group><Entry><Binary><Key>f</Key><Value Ref='1'/></Binary></Entry></Group></Root></KeePassFile>";
+    seed(2, alone3, sizeof alone3 - 1);
+    seed(1, alone4, sizeof alone4 - 1);
     /* many attachments, each a small gzip of a lot; and one that says less than it holds */
     Buf z = { .max = MAXN };
     uint8_t *zero = sm_alloc(1u << 20);

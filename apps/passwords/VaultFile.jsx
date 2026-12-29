@@ -198,7 +198,7 @@ export function FileTab({ onSheet }) {
   const [leave, setLeave] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [sure, setSure] = useState(null);         // 'back' | 'delete'
+  const [sure, setSure] = useState(null);         // 'back' | 'delete' | 'to4'
   const run = async (fn) => { setBusy(true); setErr(''); try { await fn(); } catch (e) { setErr(errorText(e.code)); } setBusy(false); };
   const pick = (kind, then) => { setErr(''); try { const p = kind === 'save' ? askPlace('save', place.name || (kdbx ? suggestedName() : 'contrasenas.lvault')) : askPlace('open'); if (p) then(p); } catch (e) { setErr(errorText(e.code)); } };
   return (
@@ -214,7 +214,16 @@ export function FileTab({ onSheet }) {
           <Button small label={t('passwords.file.other')} onClick={() => { setErr(''); try { openAnother(kdbx, onSheet); } catch (e) { setErr(errorText(e.code)); } }} />
           {kdbx ? <Button small label={t('passwords.file.joinDots')} onClick={() => joinCopy()} /> : null}
         </View>
-        {kdbx ? (
+        {kdbx && m.v3 ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingVertical: 7 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontSize: 13, color: th.text }}>{t('passwords.file.v31')}</Text>
+              <Text style={{ fontSize: 11, color: th.textDim, lineHeight: 15 }}>{t('passwords.file.v31Hint')}</Text>
+            </View>
+            <Button small label={t('passwords.file.convertDots')} onClick={() => setSure('to4')} />
+          </View>
+        ) : null}
+        {kdbx && !m.v3 ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingVertical: 7 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={{ fontSize: 13, color: th.text }}>{t('passwords.file.work')}</Text>
@@ -266,6 +275,7 @@ export function FileTab({ onSheet }) {
             <Button label={t('passwords.cancel')} onClick={() => setSure(null)} />
             {sure === 'back' ? <Button label={t('passwords.file.backAsWas')} onClick={() => run(async () => { await req('place-back'); await refreshStatus(); })} /> : null}
             {sure === 'back' ? <Button primary label={t('passwords.file.backWith')} onClick={() => onSheet('back')} />
+              : sure === 'to4' ? <Button primary label={busy ? t('passwords.saving') : t('passwords.file.convertDots')} onClick={() => run(async () => { await req('vault-to4'); setSure(null); await refreshStatus(); })} />
               : <Button destructive label={t('passwords.file.delete')} onClick={() => run(async () => { await req('old-delete'); setSure(null); await refreshStatus(); })} />}
           </View>
         </View>
