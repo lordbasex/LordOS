@@ -3,7 +3,7 @@
 // and taking one out of the list. With one vault nothing of this is seen, but "Add a Vault…" in the File menu.
 import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, usePassword, samePasswords, Segmented, Dropdown, ScrollView, ToolbarButton, Overlay, useNarrow, useKeyboard, hasTextFocus, direction, t } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
-import { app, reqOf, reqSecretOf, PLAIN, vaultCall, vaultOf, several, goTo, choose, ordered, lockAll, vsheet, loadVaults, askPlace, attachKey, errorText, toast, refreshStatus } from './api.js';
+import { app, reqOf, reqSecretOf, PLAIN, vaultCall, vaultOf, several, goTo, choose, ordered, lockAll, vsheet, loadVaults, askPlace, attachKey, errorText, toast, refreshStatus, withVault } from './api.js';
 import { COLORS, vaultNames } from './templates.js';
 import { Sheet, Hint, Warning, Group, StrengthBar, Check, FilePicker, RED, fileReq, fileName } from './ui.jsx';
 import { Glyph, Tile } from './glyphs.jsx';
@@ -282,9 +282,11 @@ export function AddVault({ onClose }) {
   const bring = () => { setErr(''); setLoose(false); try { take(vaultCall('bring', t('passwords.file.name'))); } catch (e) { setErr(errorText(String(e.code).replace(/^vaults-/, 'place-'))); } };
   const pickPlace = () => { setErr(''); try { const p = askPlace('save', `${look.title.trim() || t('passwords.file.name')}.kdbx`); if (p) setPlace(p); } catch (e) { setErr(errorText(e.code)); } };
   const clear = () => { pw.clear(); pw2.clear(); pin.clear(); };
+  const named = () => !makes && touched;         // a file there was: a name typed for it is only for this computer
   const finish = async (no) => {                 // it is in the list: the first one takes its name now, and the window shows the new one
     fresh.current = null;
     if (first) { try { vaultCall('set', 0, own.title.trim() || V('first'), own.color, own.icon, true); } catch (e) { /* */ } }
+    try { vaultCall('set', no, look.title.trim(), look.color, look.icon, named()); } catch (e) { /* */ }
     loadVaults();
     app.set((s) => ({ ...s, order: s.order.includes(no) ? s.order : [...s.order, no] }));
     onClose();
@@ -304,9 +306,9 @@ export function AddVault({ onClose }) {
     let no = fresh.current;
     try {
       const looks = [look.title.trim(), look.color, look.icon];
-      if (no) vaultCall('set', no, ...looks, true);
+      if (no) vaultCall('set', no, ...looks, named());
       else { no = vaultCall('new', ...looks).no; fresh.current = no; vaultCall('open', no); }
-      await reqOf(no, 'prepare', makes ? { what: 'create', to: where.token, title: look.title.trim(), names: vaultNames() } : { what: 'open', to: file.token, leave: true, names: vaultNames() });
+      await reqOf(no, 'prepare', makes ? { what: 'create', to: where.token, title: look.title.trim(), color: look.color, icon: look.icon, names: vaultNames() } : { what: 'open', to: file.token, leave: true, names: vaultNames() });
       const args = { method }, native = pw.native, fields = {};
       if (needPw) { if (native) { fields.password = pw.take(); if (makes) fields.repeat = pw2.take(); } else args.password = pw.text; }
       if (method === 'fido') { await attachKey(no); if (pin.filled) { if (native) fields.pin = pin.take(); else args.pin = pin.text; } }
@@ -376,16 +378,23 @@ export function VaultsSettings({ onClose }) {
   const st = useStore(app);
   const [edit, setEdit] = useState(null);        // the one unfolded, as it is being changed
   const [err, setErr] = useState('');
-  const save = (e) => {
+  const inFile = (v) => /\.kdbx$/i.test(v.file || '');      // the name goes in the file, which is written only while it is open
+  const save = async (e) => {
     if (!e || !e.title.trim()) return true;
-    const v = vaultOf(e.no);
-    if (!v || (v.title === e.title.trim() && v.color === e.color && v.icon === e.icon)) return true;
-    try { vaultCall('set', e.no, e.title.trim(), e.color, e.icon, true); loadVaults(); return true; } catch (x) { setErr(errorText(x.code)); return false; }
+    const v = vaultOf(e.no), title = e.title.trim();
+    if (!v || (inFile(v) && !v.open) || (v.title === title && v.color === e.color && v.icon === e.icon)) return true;
+    try {
+      if (inFile(v)) await withVault(e.no, () => reqOf(e.no, 'vault-look', { title, color: e.color, icon: e.icon }));
+      vaultCall('set', e.no, title, e.color, e.icon, !inFile(v));
+      loadVaults();
+      if (e.no === app.get().cur) refreshStatus();
+      return true;
+    } catch (x) { setErr(errorText(x.code)); return false; }
   };
-  const fold = (v) => { setErr(''); if (save(edit)) setEdit(edit?.no === v.no ? null : { no: v.no, title: titleOf(v), color: v.color, icon: v.icon }); };
-  const done = () => { if (save(edit)) onClose(); };
+  const fold = async (v) => { setErr(''); if (await save(edit)) setEdit(edit?.no === v.no ? null : { no: v.no, title: titleOf(v), color: v.color, icon: v.icon }); };
+  const done = async () => { if (await save(edit)) onClose(); };
   return (
-    <Sheet title={V('settingsTitle')} onClose={done} width={600} footer={[<Button key="a" label={t('passwords.menu.addVault')} onClick={() => { if (save(edit)) vsheet('add'); }} />, <View key="s" style={{ flex: 1 }} />, <Button key="g" primary label={t('passwords.close')} onClick={done} />]}>
+    <Sheet title={V('settingsTitle')} onClose={done} width={600} footer={[<Button key="a" label={t('passwords.menu.addVault')} onClick={async () => { if (await save(edit)) vsheet('add'); }} />, <View key="s" style={{ flex: 1 }} />, <Button key="g" primary label={t('passwords.close')} onClick={done} />]}>
       <Group>{ordered(st).map((v) => (
         <View key={v.no} style={{ paddingVertical: 8, gap: 10 }}>
           <View onClick={() => fold(v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 36 }}>
@@ -399,11 +408,13 @@ export function VaultsSettings({ onClose }) {
           </View>
           {edit?.no === v.no ? (
             <View style={{ gap: 12, paddingTop: 4, paddingBottom: 6 }}>
-              <Looks value={edit} onChange={setEdit} />
+              {inFile(v) && !v.open ? (
+                <RowLine icon="lock" label={V('openToChange')}><Button small label={t('passwords.file.openDots')} onClick={() => { onClose(); enter(v.no); }} /></RowLine>
+              ) : <Looks value={edit} onChange={setEdit} />}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                <Button small label={V('itsSettings')} onClick={async () => { if (!save(edit)) return; onClose(); app.set((s) => ({ ...s, want: 'settings' })); await enter(v.no); }} />
+                <Button small label={V('itsSettings')} onClick={async () => { if (!(await save(edit))) return; onClose(); app.set((s) => ({ ...s, want: 'settings' })); await enter(v.no); }} />
                 <View style={{ flex: 1 }} />
-                {v.no ? <Button small label={V('removeDots')} onClick={() => { if (save(edit)) vsheet('remove', { no: v.no }); }} /> : null}
+                {v.no ? <Button small label={V('removeDots')} onClick={async () => { if (await save(edit)) vsheet('remove', { no: v.no }); }} /> : null}
               </View>
             </View>
           ) : null}

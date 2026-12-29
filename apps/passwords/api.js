@@ -46,6 +46,7 @@ export async function refreshStatus() {
     const st = await req('status');
     // (hold: a new vault's recovery key hasn't been shown yet, and an event gets here before the answer that has it)
     app.set((s) => ({ ...s, status: st, phase: s.hold ? s.phase : st.main.unlocked ? 'unlocked' : st.main.exists ? 'locked' : st.main.unreadable ? 'locked' : 'none' }));
+    follow(app.get().cur, st.main);
     if (st.main.unlocked && !app.get().hold) await reload();
     return st;
   } catch (e) {
@@ -230,6 +231,21 @@ export const curVault = (s = app.get()) => (several(s) ? vaultOf(s.cur, s) : nul
 export function loadVaults() {
   if (!vaultsOk()) return [];
   try { const l = vaultCall('list').vaults || []; app.set((s) => ({ ...s, vaults: l })); return l; } catch (e) { return app.get().vaults; }
+}
+// An open vault's name, color and icon are the ones in its file, which another computer or program may have changed: the list goes
+// after them, unless the person gave this one a name only for here (typed)
+function follow(no, main) {
+  const v = several() ? vaultOf(no) : null;
+  if (!v || v.typed || !main?.unlocked || main.format !== 'kdbx') return;
+  const title = (main.title || String(v.file || '').replace(/\.kdbx$/i, '')).trim() || v.title, color = main.color || v.color, icon = main.icon || v.icon;
+  if (title === v.title && color === v.color && icon === v.icon) return;
+  try { vaultCall('set', no, title, color, icon, false); loadVaults(); } catch (e) { /* the list keeps the one it has */ }
+}
+// Something asked of an open vault the window may not be showing: its channel is had only while it is asked
+export async function withVault(no, fn) {
+  const here = !no || no === app.get().cur;
+  if (!here) vaultCall('open', no);
+  try { return await fn(); } finally { if (!here && no !== app.get().cur) { try { vaultCall('left', no); } catch (e) { /* */ } } }
 }
 const NOTHING = { phase: 'loading', status: null, meta: {}, cats: [], tags: [], entries: [], login: { entries: [], unlocked: false }, touch: false, hold: false, error: null };
 

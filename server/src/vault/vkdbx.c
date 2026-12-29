@@ -4,6 +4,7 @@
 #include "kways.h"
 #include "smem.h"
 #include "vcrypto.h"
+#include "vlist.h"
 #include "../pkg/crypto.h"
 
 #include <dirent.h>
@@ -205,6 +206,7 @@ typedef struct {
     int later;                                           /* VA_COPY: the version that was the last when an older one was put back */
     int leave;                                           /* the vault before stays where it is, forgotten */
     char *names, *title;
+    KLook look;
     char slot[17];                                       /* VA_CHANGE: the way being taken off, or "" */
     KWKeep g[KWAYS_MAX]; uint8_t gid[KWAYS_MAX][8]; char gl[KWAYS_MAX][64]; int ng;     /* the ways that were proved, to keep */
 } Armed;
@@ -2042,7 +2044,7 @@ void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, cons
         }
     } else {
         vm_init(&m);
-        m.meta = sm_strdup("{\"autolock\":300,\"clip\":30}");
+        m.meta = kmap_look_put("{\"autolock\":300,\"clip\":30}", &arm->look);
         m.cats = sm_strdup("[]");
         m.tags = sm_strdup("[]");
         if (!m.meta || !m.cats || !m.tags) goto fail;
@@ -2508,6 +2510,10 @@ static void op_prepare(Chan *c, uint32_t id, const Vj *j, Vault *v) {
     arm->later = vj_getb(j, 0, "later", 0);
     arm->names = vj_gets(j, 0, "names");
     arm->title = vj_gets(j, 0, "title");
+    vj_getsbuf(j, 0, "color", arm->look.color, sizeof arm->look.color);
+    vj_getsbuf(j, 0, "icon", arm->look.icon, sizeof arm->look.icon);
+    if (!vlist_color_ok(arm->look.color)) arm->look.color[0] = 0;
+    if (!vlist_icon_ok(arm->look.icon)) arm->look.icon[0] = 0;
     vj_getsbuf(j, 0, "slot", arm->slot, sizeof arm->slot);
     VjB b;
     vb_init(&b);
@@ -2604,7 +2610,7 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
     Kd *k = v->k;
     if (v != &vaults[V_MAIN]) return 0;
     if (!strcmp(op, "prepare")) { op_prepare(c, id, j, v); return 1; }
-    static const char *const mine[] = { "place-move", "place-join", "place-back", "old-delete", "merge-list", "merge-choose", "place-again", "vault-kdf", "vault-to4", "place-accept", "recovery-seen", NULL };
+    static const char *const mine[] = { "place-move", "place-join", "place-back", "old-delete", "merge-list", "merge-choose", "place-again", "vault-kdf", "vault-to4", "vault-look", "place-accept", "recovery-seen", NULL };
     int m = 0;
     for (int i = 0; mine[i]; i++) m |= !strcmp(op, mine[i]);
     if (!m) return 0;
@@ -2656,6 +2662,28 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
         int r = o ? change_keys(v, o, 0, NULL, 0, err, sizeof err) : -1;
         slots_now(v);
         if (r) reply_err(c, id, err); else reply_ok(c, id);
+    } else if (!strcmp(op, "vault-look")) {              /* its name, colour and icon, in the file (docs/PASSWORDS-VAULTS.md 4) */
+        char raw[256] = "", name[VLIST_NAME];
+        KLook l, n = { .color = "" };
+        if (k->ro) { reply_err(c, id, "read-only"); return 1; }
+        vj_getsbuf(j, 0, "title", raw, sizeof raw);
+        vj_getsbuf(j, 0, "color", n.color, sizeof n.color);
+        vj_getsbuf(j, 0, "icon", n.icon, sizeof n.icon);
+        if (!vlist_name(raw, name) || !vlist_color_ok(n.color) || !vlist_icon_ok(n.icon)) { reply_err(c, id, "bad-json"); return 1; }
+        kmap_look(v->m.meta, &l);
+        XNode *m = kdbxw_meta(&k->d);
+        int same = !strcmp(name, xml_text(xml_child(m, "DatabaseName")));
+        if (same && !strcmp(l.color, n.color) && !strcmp(l.icon, n.icon)) { reply_ok(c, id); return 1; }
+        n.times = l.times + 1;
+        char *meta = kmap_look_put(v->m.meta ? v->m.meta : "{}", &n);
+        if (!meta || (!same && (kdbxw_child_set(m, "DatabaseName", name) || kdbxw_time_set(m, "DatabaseNameChanged", now_s())))) { sm_free(meta); reply_err(c, id, "memory"); return 1; }
+        sm_free(v->m.meta);
+        v->m.meta = meta;
+        v->m.dirty = 1;
+        int r = vault_save(v);
+        if (r != VF_OK) { reply_err(c, id, vf_strerror(r)); return 1; }
+        reply_ok(c, id);
+        vault_event("changed", V_MAIN);
     } else if (!strcmp(op, "merge-list")) {
         static const char *const kn[] = { "", "both", "deleted-there", "deleted-here" };
         VjB b;
@@ -2752,6 +2780,12 @@ void kd_status(VjB *b, Vault *v) {
     if (!k) return;
     static const char *const mn[] = { "password", "passkey", "keyfile", "recovery" };
     vb_ks(b, "mainKey", mn[k->o->main]);
+    char name[VLIST_NAME];
+    KLook l;
+    kmap_look(v->m.meta, &l);
+    if (vlist_name(xml_text(xml_child(kdbxw_meta(&k->d), "DatabaseName")), name)) vb_ks(b, "title", name);
+    if (vlist_color_ok(l.color)) vb_ks(b, "color", l.color);
+    if (l.icon[0] && vlist_icon_ok(l.icon)) vb_ks(b, "icon", l.icon);
     if (k->ro) vb_ks(b, "readOnly", k->why_ro);
     if (k->waiting) vb_ks(b, "waiting", k->why);
     if (k->older) vb_kb(b, "older", 1);

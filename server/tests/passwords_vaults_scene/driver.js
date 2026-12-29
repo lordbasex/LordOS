@@ -3,7 +3,7 @@
 //   1 one vault, as always       2 naming the one there is      3 adding one              4 its recovery key
 //   5 the switcher               6 the start, two               7 unlocking one           8 the start, six
 //   9 its disk is away          10 its file isn't there         11 the list of them       12 taking one out
-//  13 a file loose in the home  14 a copy of another
+//  13 a file loose in the home  14 a copy of another        15 changing one that is locked    16 a 3.1 file's ways    17 its password and keys
 // The wide window first; the ones that change with a narrow one again as 21…
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk'), rt = globalThis.__lordos.require('@lordos/runtime');
@@ -20,7 +20,7 @@
   const click = (id, dx) => { const b = box(id), x = b[0] + (dx ?? b[2] / 2), y = b[1] + b[3] / 2; for (const e of ['move', 'down', 'up']) globalThis.__lordEvent(e, id, x, y, 0); };
   const press = async (s, last) => { for (let i = 0; i < 20 && !has(s); i++) await sleep(200); const a = ids(s), id = last ? a[a.length - 1] : a[0]; if (!id) { step(`something to press: ${s}`, false); return; } click(id); await sleep(500); };
   const key = async (code, name, mods = 0) => { globalThis.__lordKey(code, 1, name, '', name, mods); globalThis.__lordKey(code, 0, name, '', '', mods); await sleep(250); };
-  const type = async (placeholder, text) => { for (let i = 0; i < 20 && !has(placeholder); i++) await sleep(200); const id = ids(placeholder).pop(); if (!id) { step(`a field to type in: ${placeholder}`, false); return; } click(id, 20); await sleep(200); for (const c of text) { globalThis.__lordKey(30, 1, c, c, c, 0); await sleep(12); globalThis.__lordKey(30, 0, c, '', '', 0); await sleep(12); } await sleep(300); };
+  const type = async (placeholder, text, end) => { for (let i = 0; i < 20 && !has(placeholder); i++) await sleep(200); const id = ids(placeholder).pop(); if (!id) { step(`a field to type in: ${placeholder}`, false); return; } click(id, 20); await sleep(200); if (end) await key(107, 'End'); for (const c of text) { globalThis.__lordKey(30, 1, c, c, c, 0); await sleep(12); globalThis.__lordKey(30, 0, c, '', '', 0); await sleep(12); } await sleep(300); };
   const shot = async (n, name) => {
     await sleep(800);
     let ok = false;
@@ -31,6 +31,7 @@
     } catch (e) { log(`shot ${n} ${name} error ${e && e.message}`); }
     step(`shot ${n} ${name}`, ok);
   };
+  const slotsOf = (type) => [{ id: '0000006d61696e00', type, main: true }];
   const asked = (op, no) => V.reqs.filter((q) => q.op === op && (no === undefined || q.vault === no)).pop();
   const called = (verb) => V.calls.filter((c) => c[0] === verb).pop();
   let w = 0;
@@ -64,7 +65,7 @@
     for (const f of [W('itsPassword'), P('create.repeat')]) await type(f, 'demo-demo-1');
     await shot(3, 'add a vault');
     await press(W('make'));
-    await wait('made in its own lord-vault, with its name in the file', () => { const no = called('new') && V.vaults[1]?.no; return no && asked('prepare', no)?.what === 'create' && asked('prepare', no).title === 'Work' && asked('create', no); });
+    await wait('made in its own lord-vault, with its name in the file', () => { const no = called('new') && V.vaults[1]?.no; return no && asked('prepare', no)?.what === 'create' && asked('prepare', no).title === 'Work' && /^#/.test(asked('prepare', no).color) && !!asked('prepare', no).icon && asked('create', no); });
     step('nothing was asked of the first one', !V.reqs.some((q) => !q.vault && ['prepare', 'create', 'edit', 'meta'].includes(q.op)));
     await wait('its recovery key', () => has(P('recovery.title')));
     await shot(4, 'its recovery key');
@@ -73,7 +74,7 @@
     const work = V.vaults[1];
     work.items = [E(11, 'Work mail', 'ana@company.example', 'email', { fav: true, totp: true }), E(12, 'Customer panel', 'ana.test', 'internet'), E(13, 'Test server', 'ana@10.0.0.20', 'ssh')];
     await wait('the window shows the new one, by its name', () => ids('Work').length > 0 && !has(P('side.login')) && !has('Demo Bank'));
-    step('and the first took its own', V.vaults[0].title === W('first') && V.vaults[0].typed);
+    step('and the first took its own, only in the list', V.vaults[0].title === W('first') && V.vaults[0].typed && !V.reqs.some((q) => q.op === 'vault-look') && !V.vaults[1].typed);
     V.add(2, 'Family', '#30d158', 'home', 'Family.kdbx', '~/Passwords', { items: [E(21, 'Streaming', 'family@example.test', 'internet')] });
     V.changed();
     await sleep(600);
@@ -144,6 +145,40 @@
     await press('Work', true);
     await wait('one unfolded', () => has(W('itsSettings')) && has(W('removeDots')));
     await shot(11, 'the list of them');
+    await type('Work', ' 2', true);
+    await press('Family');
+    await wait('its new name goes in its file, and the list says the same', () => asked('vault-look', 1)?.title === 'Work 2' && V.vaults[1].title === 'Work 2' && !V.vaults[1].typed);
+    await wait('one that is locked asks to be opened first', () => has(W('openToChange')) && !has(W('sameName')));
+    await shot(15, 'to change a locked one');
+    step('and its file isn’t asked for anything', !asked('vault-look', 2));
+    V.vaults[1].look = { title: 'Work', color: '#ff9f0a', icon: 'briefcase' };
+    await press(P('close'));
+    await again();
+    await wait('renamed in another computer: the list follows it', () => V.vaults[1].title === 'Work' && V.vaults[1].color === '#ff9f0a' && !V.vaults[1].typed && has('Work'));
+    // a 3.1 file
+    V.vaults[1].more = { v3: true, slots: slotsOf('password') };
+    await again();
+    await press('Work');
+    await press(W('settings'));
+    await press('Work', true);
+    await press(W('itsSettings'));
+    await wait('what a 3.1 file can’t have isn’t offered: Convert is', () => has(W('settingsOf', { name: 'Work' })) && has(P('file.v31')) && has(P('file.convertDots')) && !has(P('set.addFido')) && !has(P('set.change')));
+    await shot(16, 'a 3.1 file’s ways');
+    await press(P('file.convertDots'));
+    await wait('it is said before', () => has(P('file.sure.to4')));
+    await press(P('cancel'));
+    V.vaults[1].more = undefined;
+    await again();
+    await press('Work');
+    await press(W('settings'));
+    await press('Work', true);
+    await press(W('itsSettings'));
+    await wait('one of today: all of them, and a key is added to each vault', () => has(P('set.addFido')) && has(W('oneKeyMany')));
+    await shot(17, 'its password and keys');
+    await again();
+    await press('Work');
+    await press(W('settings'));
+    await press('Work', true);
     await press(W('removeDots'));
     await wait('taking one out', () => has(W('removeTitle', { name: 'Work' })));
     await shot(12, 'taking one out');

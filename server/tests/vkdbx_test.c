@@ -307,6 +307,7 @@ static void goes_on(int who) {
     ok(w == who && strstr(t, "one;") && strstr(t, "after;"), "for the same people, with everything in it");
     ok((w & OLD_PW) ? file_key_date() == KEY_DATE : file_key_date() > KEY_DATE, "and the key's date is still the one of its last change");
     if (w != who) printf("    %s-> %s\n", who_s(who), who_s(w));
+    if (V->k && (V->k->waiting || V->k->behind)) printf("    waiting %d behind %d; %s; it said %s\n", V->k->waiting, V->k->behind, last, t);
     if (V->k) ok(!V->k->waiting && !V->k->behind, "with nothing waiting");
 }
 
@@ -2544,9 +2545,58 @@ static void test_blank(void) {
     vault_lock(V);
 }
 
+/* its name, colour and icon, in the file (docs/PASSWORDS-VAULTS.md 4), failing at every step too */
+#define LOOK(t, c, i) "{\"op\":\"vault-look\",\"title\":\"" t "\",\"color\":\"" c "\",\"icon\":\"" i "\"}"
+static int looks(const char *t, const char *c, const char *i) {
+    char a[160];
+    ask("{\"op\":\"status\"}");
+    snprintf(a, sizeof a, "\"title\":\"%s\",\"color\":\"%s\",\"icon\":\"%s\"", t, c, i);
+    return strstr(last, a) != NULL;
+}
+static void test_look(void) {
+    uint8_t h1[32], h2[32];
+    struct timespec t1, t2;
+    snprintf(ctx, sizeof ctx, "look");
+    vault_up();
+    unlock_old();
+    ok(good_(ask("{\"op\":\"status\"}")) && !strstr(last, "\"color\"") && !strstr(last, "\"icon\""), "a file that doesn't say");
+    mark(P(FILE_), h1, &t1);
+    static const char *const no[] = { LOOK("", "#0a84ff", "home"), LOOK("  ", "#0a84ff", "home"), LOOK("Work", "red", "home"), LOOK("Work", "#0a84ff", "house"), "{\"op\":\"vault-look\",\"title\":3}", NULL };
+    for (int i = 0; no[i]; i++) ok(!good_(ask(no[i])), no[i]);
+    mark(P(FILE_), h2, &t2);
+    ok(!memcmp(h1, h2, 32) && !memcmp(&t1, &t2, sizeof t1), "refused, and the file isn't written");
+    ok(good_(ask(LOOK("Trabajo\\u0007 \\u202eA", "#0a84ff", "home"))) && looks("Trabajo A", "#0a84ff", "home"), "changed, without what can't be shown");
+    vault_lock(V);
+    unlock_old();
+    ok(looks("Trabajo A", "#0a84ff", "home"), "it is in the file");
+    mark(P(FILE_), h1, &t1);
+    ok(good_(ask(LOOK("Trabajo A", "#0a84ff", "home"))), "the same again");
+    mark(P(FILE_), h2, &t2);
+    ok(!memcmp(h1, h2, 32) && !memcmp(&t1, &t2, sizeof t1), "writes nothing");
+    ok(good_(ask("{\"op\":\"set-meta\",\"meta\":{\"autolock\":60,\"clip\":30,\"color\":\"#0a84ff\",\"icon\":\"home\",\"named\":1}}")) && looks("Trabajo A", "#0a84ff", "home"), "the other settings don't take it off");
+    for (at = 1; at < 200; at++) {
+        char q[160], now[24], before[24];
+        snprintf(now, sizeof now, "N%d", at);
+        snprintf(before, sizeof before, "N%d", at - 1);
+        snprintf(q, sizeof q, "{\"op\":\"vault-look\",\"title\":\"%s\",\"color\":\"#ff9f0a\",\"icon\":\"star\"}", now);
+        count = 0; where[0] = 0;
+        vkdbx_step = step_fail;
+        int g = good_(ask(q));
+        vkdbx_step = NULL;
+        snprintf(ctx, sizeof ctx, "look, failing: %d %s", at, where);
+        ok(save_t("one more") && looks(now, "#ff9f0a", "star"), "what was typed stays, and goes with the next save");
+        vault_lock(V);
+        unlock_old();
+        ok(looks(now, "#ff9f0a", "star") && has_title("one more"), "whole");
+        if (count < at) { ok(g, "done"); break; }
+    }
+    ok(at > 3 && at < 200, "every step");
+    vault_lock(V);
+}
+
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -2589,6 +2639,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "bare")) test_bare();
     if (!strcmp(argv[1], "v3")) test_v3();
     if (!strcmp(argv[1], "blank")) test_blank();
+    if (!strcmp(argv[1], "look")) test_look();
     if (!strncmp(argv[1], "lvault", 6)) test_lvault(argc > 2 ? atoi(argv[2]) : argv[1][6] ? argv[1][6] - '0' : 1, argc > 3 ? atoi(argv[3]) : 60);
     vault_lock(V);
     free(theirs);

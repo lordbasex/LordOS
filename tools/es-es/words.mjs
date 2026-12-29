@@ -43,7 +43,7 @@ export const VOSEO = {
   'ponele': 'ponle', 'apagala': 'apágala', 'activala': 'actívala', 'instalalo': 'instálalo', 'desbloqueala': 'desbloquéala',
   'pegalo': 'pégalo', 'dejalo': 'déjalo', 'guardalo': 'guárdalo', 'guardala': 'guárdala', 'apagalo': 'apágalo',
   'asegurate': 'asegúrate', 'iniciala': 'iníciala', 'desbloquealo': 'desbloquéalo', 'desmontalo': 'desmóntalo',
-  'activalo': 'actívalo', 'permitilo': 'permítelo', 'copialo': 'cópialo', 'elegilo': 'elígelo', 'probalo': 'pruébalo',
+  'activalo': 'actívalo', 'permitilo': 'permítelo', 'copialo': 'cópialo', 'elegilo': 'elígelo', 'convertilo': 'conviértelo', 'probalo': 'pruébalo',
   'importala': 'impórtala', 'conectate': 'conéctate', 'usalo': 'úsalo', 'fijate': 'fíjate', 'buscalas': 'búscalas',
   'escribilo': 'escríbelo', 'cambialo': 'cámbialo', 'hacela': 'hazla', 'desmontala': 'desmóntala', 'cambiale': 'cámbiale',
   'leelo': 'léelo', 'pasala': 'pásala', 'movela': 'muévela', 'abrilo': 'ábrelo', 'abrila': 'ábrela', 'decile': 'dile',

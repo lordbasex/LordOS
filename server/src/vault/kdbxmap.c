@@ -2382,6 +2382,38 @@ static int icon_used(const XNode *n, const char *icon) {
     return 0;
 }
 
+void kmap_look(const char *meta, KLook *l) {
+    Vj j;
+    memset(l, 0, sizeof *l);
+    if (!meta || vj_parse(&j, meta, strlen(meta))) return;
+    vj_getsbuf(&j, 0, "color", l->color, sizeof l->color);
+    vj_getsbuf(&j, 0, "icon", l->icon, sizeof l->icon);
+    double t = vj_getn(&j, 0, "named", 0);
+    l->times = t >= 0 && t < 1e9 ? (int)t : 0;
+    vj_free(&j);
+}
+char *kmap_look_put(const char *meta, const KLook *l) {
+    static const char *const mine[] = { "color", "icon", "named", NULL };
+    Vj j;
+    VjB b;
+    if (vj_parse(&j, meta, strlen(meta))) return NULL;
+    vb_init(&b);
+    vb_open(&b, '{');
+    for (int k = 1; vj_type(&j, 0) == VJ_OBJ && k < j.t[0].next; k = j.t[k + 1].next) {
+        char *name = vj_str(&j, k);
+        int s = j.t[k + 1].type == VJ_STR;
+        if (name && !one_of(name, mine)) { vb_sep(&b); vb_rawn(&b, j.s + j.t[k].start - 1, j.t[k].end - j.t[k].start + 2); vb_raw(&b, ":"); vb_rawn(&b, j.s + j.t[k + 1].start - s, j.t[k + 1].end - j.t[k + 1].start + (size_t)(2 * s)); }
+        sm_free(name);
+    }
+    if (l->color[0]) vb_ks(&b, "color", l->color);
+    if (l->icon[0]) vb_ks(&b, "icon", l->icon);
+    if (l->times) vb_ki(&b, "named", l->times);
+    vb_close(&b, '}');
+    vj_free(&j);
+    if (b.oom) { vb_free(&b); return NULL; }
+    return b.p;
+}
+
 /* tags ours has and theirs doesn't, after theirs */
 static char *tags_both(const char *t, const char *o) {
     Vj a, b;
@@ -2413,6 +2445,15 @@ static int merge_meta(Mg *g) {
         const char *o = kdbxw_custom(mo, META3[i]), *t = kdbxw_custom(mt, META3[i]);
         if (!o || seq(o, t) || (g->flip && !g->base && t && i != 1) || (g->base && !memcmp(g->base->mh[i], g->so.mh[i], 16) && (g->sure || t))) continue;
         char *both = i == 1 && t && !(g->base && !memcmp(g->base->mh[i], g->st.mh[i], 16)) ? tags_both(t, o) : NULL;
+        if (i == 0) {                                        /* how it looks: that of the one it was changed in more times */
+            KLook lo, lt;
+            const char *name = xml_text(xml_child(mo, "DatabaseName"));
+            kmap_look(o, &lo);
+            kmap_look(t, &lt);
+            if (lt.times > lo.times && !(both = kmap_look_put(o, &lt))) return -1;
+            if (lo.times > lt.times && !seq(name, xml_text(xml_child(mt, "DatabaseName"))) &&
+                (kdbxw_child_set(mt, "DatabaseName", name) || kdbxw_time_set(mt, "DatabaseNameChanged", g->now))) return -1;
+        }
         int bad = kdbxw_custom_set(mt, META3[i], both ? both : o);
         sm_free(both);
         if (bad) return -1;

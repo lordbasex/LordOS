@@ -24,11 +24,11 @@
     return v;
   };
   V.main = (v) => ({ exists: true, unlocked: v.open, count: v.items.length, autolock: 300, places: true, format: v.kind, mainKey: 'password', kdf: { alg: 'argon2', mib: 64, passes: 9 }, slots,
-    place: { ok: true, state: v.state, kind: v.kind, disk: v.disk, removable: v.removable, name: v.file, folder: v.folder }, ...v.more });
+    place: { ok: true, state: v.state, kind: v.kind, disk: v.disk, removable: v.removable, name: v.file, folder: v.folder }, ...(v.open ? v.look : null), ...v.more });
   V.items = E;
   const of = (no) => V.vaults.find((v) => v.no === no);
   const out = [];
-  const listed = () => V.vaults.filter((v) => v.no !== V.fresh).map(({ items, more, ...v }) => v);
+  const listed = () => V.vaults.filter((v) => v.no !== V.fresh).map(({ items, more, look, ...v }) => v);
   const event = (e, no) => out.push({ id: 0, kind: 'evt', data: e, ...(no ? { vault: no } : {}) });
   V.changed = () => out.push({ id: 0, kind: 'vaults', vault: 0, data: { max: 16, save: 0, vaults: listed() } });
   V.lock = (v) => { v.open = false; event({ ev: 'locked', v: 'main' }, v.no); V.changed(); };
@@ -38,6 +38,7 @@
     if (op in V.answers) { const a = V.answers[op], r = typeof a === 'function' ? a(q, no) : a; if (r) return r; }
     if (!v) return { ok: false, error: 'failed' };
     if (op === 'unlock' || op === 'create') { v.open = true; if (V.fresh === no) V.fresh = -1; event({ ev: 'unlocked', v: 'main' }, no); V.changed(); return op === 'create' ? { ok: true, recovery: 'ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH' } : { ok: true }; }
+    if (op === 'vault-look') { v.look = { title: q.title, color: q.color, icon: q.icon }; return { ok: true }; }
     if (op === 'lock') { V.lock(v); return { ok: true }; }
     return op === 'status' ? { ok: true, main: V.main(v), login: { exists: true, unlocked: true, slots: [] } }
       : op === 'list' ? { ok: true, meta: { kdbxOffer: 1 }, cats: [], tags: [], entries: q.v === 'login' ? [] : v.items }

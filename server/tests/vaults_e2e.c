@@ -280,6 +280,13 @@ static void gone(void) {
     const char *w = vc_vault_remove((unsigned)na, 1);
     check(w && !strcmp(w, "waiting") && count() == 2, "it isn't removed with it");
     check(!rename(P("Work2"), P("Work")) && wait_helpers(1) && !join_(&a, (unsigned)na) && ok(ask(&a, "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"clave de trabajo\"}", -1)) && ok(ask(&a, "{\"op\":\"list\"}", -1)) && strstr(last, "Espera"), "the next time it is in");
+    /* its name, in the file: what other programs show too */
+    check(ok(ask(&a, "{\"op\":\"vault-look\",\"title\":\"Obra ñ\",\"color\":\"#ff9f0a\",\"icon\":\"home\"}", -1)) && strstr(ask(&a, "{\"op\":\"status\"}", -1), "\"title\":\"Obra ñ\",\"color\":\"#ff9f0a\",\"icon\":\"home\""), "named in its file");
+    if (!access("/usr/bin/keepassxc-cli", X_OK)) {
+        char q[PATH_MAX + 260];
+        snprintf(q, sizeof q, "echo 'clave de trabajo' | HOME='%s' keepassxc-cli db-info -q '%s' 2>/dev/null | grep -qx 'Name: Obra ñ'", home, P("Work/G.kdbx"));
+        check(!system(q), "keepassxc-cli shows that name");
+    } else printf("skipped: needs keepassxc-cli\n");
     leave(&a);
     check(!vc_vault_remove((unsigned)na, 1), "and then it can be");
 }

@@ -8,7 +8,7 @@ import { allCategories, BUILTIN, ICONS, COLORS, FIELD_TYPES, catName, builtinByI
 import { Sheet, Label, Hint, Warning, FilePicker, Choice, CatIcon, StrengthBar, Group, Check, RED, GREEN, fileReq, fileName } from './ui.jsx';
 import { Glyph, iconKind } from './glyphs.jsx';
 import { RecoveryView } from './Lock.jsx';
-import { FileTab } from './VaultFile.jsx';
+import { FileTab, OldVersion } from './VaultFile.jsx';
 import { titleOf } from './Vaults.jsx';
 
 // The glyph of each way to unlock (drawn: glyphs.jsx).
@@ -20,6 +20,7 @@ export function SettingsSheet({ onClose, onSheet }) {
   const th = useTheme();
   const st = useStore(app);
   const [tab, setTab] = useState('unlock');
+  const [convert, setConvert] = useState(false);     // to the file's page, with that question
   const [add, setAdd] = useState(null);         // password | keyfile | passkey | fido | change
   // typed into secret fields in the app's own process (PasswordField, docs/TEXT-INPUT-SECRET.md "Isolated apps")
   const pw = usePassword(PLAIN), pw2 = usePassword(PLAIN), old = usePassword(PLAIN), pin = usePassword(PLAIN);
@@ -30,7 +31,7 @@ export function SettingsSheet({ onClose, onSheet }) {
   const [err, setErr] = useState('');
   const slots = st.status?.main?.slots || [];
   const meta = st.meta || {};
-  const kdbx = isKdbx(st), v = curVault(st);      // v: with several vaults, the one these settings are of
+  const kdbx = isKdbx(st), v3 = kdbx && !!st.status?.main?.v3, v = curVault(st);      // v: with several vaults, the one these settings are of
   const wipe = () => { pw.clear(); pw2.clear(); old.clear(); pin.clear(); };
   const reset = () => { setAdd(null); wipe(); setPath(''); setErr(''); };
   const done = async (msg) => { await refreshStatus(); toast(msg); reset(); };
@@ -60,8 +61,8 @@ export function SettingsSheet({ onClose, onSheet }) {
   if (rec) return <Sheet title={t('passwords.recovery.title')} onClose={() => setRec(null)} width={600}><RecoveryView code={rec} onDone={() => setRec(null)} /></Sheet>;
   return (
     <Sheet title={v ? t('passwords.vaults.settingsOf', { name: titleOf(v) }) : t('passwords.set.title')} onClose={onClose} width={560}>
-      <Segmented appearance="neutral" fill value={tab} onChange={setTab} options={[['unlock', t('passwords.set.tabUnlock')], ...(placesOk() ? [['file', t('passwords.file.tab')]] : []), ['prefs', t('passwords.set.tabPrefs')]]} />
-      {tab === 'file' ? <FileTab onSheet={onSheet} /> : tab === 'unlock' ? (
+      <Segmented appearance="neutral" fill value={tab} onChange={(x) => { setConvert(false); setTab(x); }} options={[['unlock', t('passwords.set.tabUnlock')], ...(placesOk() ? [['file', t('passwords.file.tab')]] : []), ['prefs', t('passwords.set.tabPrefs')]]} />
+      {tab === 'file' ? <FileTab onSheet={onSheet} first={convert ? 'to4' : null} /> : tab === 'unlock' ? (
         <View style={{ gap: 10 }}>
           {v ? <Hint>{t('passwords.vaults.onlyThis', { name: titleOf(v) })}</Hint> : kdbx ? null : <Hint>{t('passwords.set.unlockHint')}</Hint>}
           <Group>{slots.map((s) => (
@@ -77,8 +78,9 @@ export function SettingsSheet({ onClose, onSheet }) {
                 ? <Button small label={t('passwords.set.newRecovery')} onClick={() => kdbx ? onSheet('ways', { what: 'recovery' }) : run(async () => { const r = await req('recovery-new'); await refreshStatus(); setRec(r.recovery); })} />
                 : <Button small destructive label={t('passwords.set.remove')} onClick={() => kdbx ? onSheet('ways', { what: 'del', slot: s }) : run(async () => { await req('slot-del', { slot: s.id }); await done(t('passwords.set.removed')); })} />}
             </View>
-          ))}</Group>
-          {!add && (
+          ))}{v3 ? <OldVersion onConvert={() => { setConvert(true); setTab('file'); }} /> : null}</Group>
+          {v && !v3 ? <Hint>{t('passwords.vaults.oneKeyMany')}</Hint> : null}
+          {!add && !v3 && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {slots.some((s) => s.type === 'password') && <Button small label={t('passwords.set.change')} onClick={() => (kdbx ? onSheet('ways', { what: 'password' }) : setAdd('change'))} />}
               {!slots.some((s) => s.type === 'password') && <Button small label={t('passwords.set.addPassword')} onClick={() => (kdbx ? onSheet('ways', { what: 'password' }) : setAdd('password'))} />}
