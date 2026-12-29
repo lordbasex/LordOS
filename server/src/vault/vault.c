@@ -13,6 +13,7 @@
  * (≈0.5–1 s) runs in the loop, except a safe's, which has its own thread (safevault.c). */
 #include "vault_int.h"
 #include "vkdbx.h"
+#include "kdfgate.h"
 #include "vmove.h"
 #include "kdbx.h"
 #include "smem.h"
@@ -63,19 +64,6 @@ static unsigned next_serial = 1;
 static int fido_fd = -1;
 int vault_other;                       /* vkdbx.h */
 
-/* One lord-vault derives a key at a time (docs/PASSWORDS-VAULTS.md 10): each takes hundreds of MiB, and several could start at once.
- * The turn is the kernel's lock on an empty file that nobody can write, open here on its own: when a process ends, its turn does.
- * One that keeps it is waited for 15 s and no more: a vault's process can't stop another's. */
-static int turn_fd = -1;
-static void kdf_turn(int on) {
-    static pthread_mutex_t tmu = PTHREAD_MUTEX_INITIALIZER;
-    static int n;                      /* this process's threads at it: one turn for all of them */
-    if (turn_fd < 0) return;
-    pthread_mutex_lock(&tmu);
-    if (!on) { if (!--n) flock(turn_fd, LOCK_UN); }
-    else if (!n++) for (int i = 0; i < 300 && flock(turn_fd, LOCK_EX | LOCK_NB) && (errno == EWOULDBLOCK || errno == EINTR); i++) nanosleep(&(struct timespec){ 0, 50000000 }, NULL);
-    pthread_mutex_unlock(&tmu);
-}
 static char fido_name[128];
 static int debug;
 
@@ -93,8 +81,14 @@ void reply(Chan *c, uint32_t id, VjB *b) {
 }
 
 void reply_err(Chan *c, uint32_t id, const char *code) {
-    char buf[200];
-    int n = snprintf(buf, sizeof buf, "{\"error\":\"%s\"}", code);
+    char buf[200], more[80] = "";
+    if (!strncmp(code, "kdf-", 4) && kg_why()) {         /* how much it asks for, and how much there is */
+        uint64_t asks;
+        long avail;
+        kg_numbers(&asks, &avail);
+        snprintf(more, sizeof more, avail >= 0 ? ",\"asks\":%llu,\"free\":%ld" : ",\"asks\":%llu", (unsigned long long)asks, avail);
+    }
+    int n = snprintf(buf, sizeof buf, "{\"error\":\"%s\"%s}", code, more);
     vw_send(c->fd, VW_REP, id, buf, (size_t)n, NULL, 0);
 }
 
@@ -275,11 +269,12 @@ int vault_load_lvault(Vault *v, int fd, int type, const VFactors *f, char *err, 
     uint8_t *vk = sm_alloc(32);
     int slot = -1;
     double t0 = now_ms();
+    kg_begin();
     r = vk ? vf_open_slot(&h, type, f, vk, &slot) : VF_ENOMEM;
     double kdf_ms = now_ms() - t0;
     if (r != VF_OK) {
         sm_free(vk); vf_header_free(&h); free(d); close(fd);
-        snprintf(err, errn, "%s", r == VF_EBADKEY || r == VF_ENOSLOT ? "bad-key" : vf_strerror(r));
+        snprintf(err, errn, "%s", kg_why() ? kg_why() : r == VF_EBADKEY || r == VF_ENOSLOT ? "bad-key" : vf_strerror(r));
         return -1;
     }
     uint8_t *plain;
@@ -2155,7 +2150,7 @@ static void lockdown(void) {
     static const char *ro[] = { NULL };
     char name[20] = "lordos-vault";
     if (vault_other) snprintf(name, sizeof name, "lordos-vault-%d", vault_other);
-    SandboxHelperCfg cfg = { .name = name, .ro_paths = ro, .extra_syscalls = sys, .mem_max_mb = 1024, .rw_dir_fds = rw, .ro_dir_fds = NULL };
+    SandboxHelperCfg cfg = { .name = name, .ro_paths = ro, .extra_syscalls = sys, .mem_max_mb = KG_MAX_MB, .mem_no_high = 1, .rw_dir_fds = rw, .ro_dir_fds = NULL };
     int mask = sandbox_apply_helper(&cfg);
     if (debug) fprintf(stderr, "lord-vault[%d]: caja=%#x\n", getpid(), (unsigned)mask);
 }
@@ -2190,16 +2185,19 @@ int main(void) {
     /* {"op":"init","bus":…,"place":…,"first":…}: the session's bus, and the socket for the vault's own file (vkdbx.h), in that order. "place":
      * false: this lord-server keeps every vault in the folder. Fewer than it says (too many files open), or neither said: we
      * don't know where the vault is, and end; the next request starts another */
-    /* "other": this is one of the others' (vkdbx.h): its place among those open, for a memory limit of its own. "turn": last, the file whose lock is the turn to derive a key */
-    int bus = m.json && strstr(m.json, "\"bus\":true"), place = m.json && strstr(m.json, "\"place\":true"), turn = m.json && strstr(m.json, "\"turn\":true");
+    /* "other": this is one of the others' (vkdbx.h): its place among those open, for a memory limit of its own. "turn": the file whose lock is the turn to derive a key. "mem": last, /proc/meminfo to read (kdfgate.h) */
+    int bus = m.json && strstr(m.json, "\"bus\":true"), place = m.json && strstr(m.json, "\"place\":true"), turn = m.json && strstr(m.json, "\"turn\":true"), mem = m.json && strstr(m.json, "\"mem\":true");
     const char *oth = m.json ? strstr(m.json, "\"other\":") : NULL;
     if (oth) vault_other = oth[8] >= '1' && oth[8] <= '9' ? oth[8] - '0' : 9;
     vault_no_place = m.json && strstr(m.json, "\"place\":false");
     if (!m.json || !strstr(m.json, "\"first\":true")) kd_not_first();        /* another one ran in this session, or nobody says */
-    if (m.nfds != 1 + bus + place + turn || (!place && !vault_no_place) || (vault_other && (bus || !place))) { fprintf(stderr, "lord-vault: started without all it needs\n"); return 1; }
+    if (m.nfds != 1 + bus + place + turn + mem || (!place && !vault_no_place) || (vault_other && (bus || !place))) { fprintf(stderr, "lord-vault: started without all it needs\n"); return 1; }
     if (place) { vault_place_fd = m.fds[1 + bus]; m.fds[1 + bus] = -1; }
     if (bus) { busfd = m.fds[1]; m.fds[1] = -1; }
-    if (turn) { turn_fd = m.fds[1 + bus + place]; m.fds[1 + bus + place] = -1; kdbx_turn = kdf_turn; }
+    int turn_fd = -1, mem_fd = -1;
+    if (turn) { turn_fd = m.fds[1 + bus + place]; m.fds[1 + bus + place] = -1; }
+    if (mem) { mem_fd = m.fds[1 + bus + place + turn]; m.fds[1 + bus + place + turn] = -1; }
+    kg_init(turn_fd, mem_fd, broadcast_event);
     uint32_t init_id = m.id;
     vw_msg_free(&m, &smalloc);
     /* 2) confine ourselves before touching a vault */
@@ -2235,6 +2233,7 @@ int main(void) {
             vault_lock(mv);
         }
         kd_tick(mv);
+        if (!fj.busy) kd_room(mv);                           /* while a key is touched the vault stays as it is */
         if (r <= 0) { vmove_tick(); continue; }
         if (sfi >= 0 && (pf[sfi].revents & POLLIN)) safevault_dispatch();
         int k = 0;

@@ -7,7 +7,7 @@ import { app, req, reqSecret, PLAIN, refreshStatus, errorText, toast, askPlace, 
 import { vaultNames } from './templates.js';
 import { Sheet, Hint, Warning, FilePicker, Group, RED, ORANGE, GREEN, Check, fileReq, fileName } from './ui.jsx';
 import { Glyph } from './glyphs.jsx';
-import { ALL_WAYS, BothNote, RecoveryView, UnlockForm } from './Lock.jsx';
+import { ALL_WAYS, BothNote, RecoveryView, UnlockForm, WorkNote } from './Lock.jsx';
 import { VaultKey, KeyKept, useVaultKey, wantsPin } from './Key.jsx';
 
 const suggestedName = () => `${t('passwords.file.name')}.kdbx`;
@@ -91,11 +91,13 @@ export function VaultBars({ onSheet }) {
     ? <Button small label={t('passwords.file.ro.accept')} onClick={() => req('place-accept').then(refreshStatus).catch(() => {})} />
     : m.readOnly === 'ways' ? <Button small label={t('passwords.both.answer')} onClick={() => onSheet('wasit')} /> : null}</Bar>);
   if (m.otherKey) out.push(<Bar key="ok" text={t('passwords.file.otherKey')}><Button small label={t('passwords.file.typeIt')} onClick={() => onSheet('rekey')} /></Bar>);
+  else if (m.noRoom) out.push(<Bar key="nr" text={t('passwords.file.noRoom')} />);
   else if (m.damaged) out.push(<Bar key="dm" tone={RED} text={t('passwords.file.damaged')} />);
   else if (m.waiting) {
     out.push(<Bar key="wt" text={place.state === 'no-disk' ? t('passwords.file.waitDisk', { disk: place.disk }) : place.state === 'missing' ? t('passwords.file.waitGone') : t('passwords.file.wait', { why: errorText(m.waiting) })}>
       {place.state === 'missing' ? <Button small label={t('passwords.file.writeAgain')} onClick={again} /> : null}</Bar>);
   }
+  if (st.work[st.cur || 0]?.wait) out.push(<Bar key="kw" text={t('passwords.unlock.wait')} />);
   if (place.beside) out.push(<Bar key="bs" text={t('passwords.file.beside', { name: place.beside })}><Button small label={t('passwords.file.joinDots')} onClick={() => joinCopy()} /></Bar>);
   if (m.conflicts) out.push(<Bar key="cf" text={t('passwords.file.conflicts', { count: m.conflicts })}><Button small label={t('passwords.file.look')} onClick={() => onSheet('merge')} /></Bar>);
   if (m.older) out.push(<Bar key="od" text={t('passwords.file.older')}><Button small label={t('passwords.file.join')} onClick={() => joinCopy({ later: true })} /><Button small label={t('passwords.file.openLater')} onClick={() => onSheet('later')} /></Bar>);
@@ -453,6 +455,7 @@ export function WaysSheet({ what, slot, onClose }) {
         {what === 'fido' ? <VaultKey k={k} both={was} busy={busy && !!st.touch} autoFocus onSubmit={go} /> : null}
         {!adds ? <Warning tone="orange">{t(!leaves ? 'passwords.file.oldCopies' : what === 'del' ? 'passwords.file.oldCopiesKey' : 'passwords.file.oldRecovery')}</Warning> : null}
         {offers ? <Check on={change} onChange={setChange} label={t('passwords.file.changeToo')} /> : null}
+        {busy ? <WorkNote /> : null}
         <Err>{err}</Err>
       </>}
       {picking && <FilePicker save suggest="passwords.key" title={t('passwords.create.chooseKeyPath')} onClose={() => setPicking(false)} onPick={(p) => { setPath(p); setPicking(false); }} />}

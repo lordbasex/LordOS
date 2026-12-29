@@ -243,6 +243,23 @@
     await press(P('file.open'));
     await wait('the yes goes with that file', () => asked('prepare')?.sure === 'd'.repeat(64));
 
+    // a file that asks for a lot of memory: said before anything is typed, while it waits for another vault, and when it doesn't go in
+    await again({ exists: true, main: { asks: { mib: 1024, s: 12 } } });
+    await wait('it asks for a lot: how much, and how long', () => says('GB') && says('12 s'));
+    await shot(25, 'it asks for a lot');
+    await fill(P('unlock.password'), 9);
+    V.errors.unlock = { error: 'kdf-free', asks: 1024, free: 412, slow: 2500 };
+    await press(P('unlock.button'));
+    V.tell({ ev: 'kdf', wait: true });
+    await wait('it waits for another vault, and says so', () => has(P('unlock.wait')));
+    await shot(26, 'it waits for another vault');
+    V.tell({ ev: 'kdf' });
+    await wait('no memory for it: how much it asks for and how much there is', () => says('412 MB') && !has(P('unlock.wait')) && !says('12 s'));
+    await shot(27, 'no memory for it');
+    await again({ exists: true, open: true, main: { noRoom: true } });
+    await wait('changed by another program, and no memory to read it', () => has(P('file.noRoom')));
+    await shot(28, 'no memory to read what another program changed');
+
     // narrow
     await again({ exists: true, both: true, key: K }, 520);
     await wait('narrow: opening it', () => has(Z('sk.here')));

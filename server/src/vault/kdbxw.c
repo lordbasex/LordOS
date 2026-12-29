@@ -1,5 +1,6 @@
 /* kdbxw.c — KDBX writer and its read-write document (see kdbxw.h). */
 #include "kdbxw.h"
+#include "kdfgate.h"
 #include "smem.h"
 #include "twofish.h"
 #include "vcrypto.h"
@@ -696,6 +697,28 @@ const uint8_t *kdbxw_public(const KdbxDoc *d, const char *name, size_t *len) {
     return r < 0 ? NULL : v;
 }
 
+int kdbxw_kdf_of(const uint8_t *f, size_t n, KdbxKdf *k) {
+    if (n < 12 || memcmp(f, SIG, 8) || (f[10] != 4 && f[10] != 3) || f[11]) return -1;
+    const size_t hd = f[10] == 4 ? 5 : 3;
+    for (size_t p = 12; n - p >= hd;) {
+        uint8_t id = f[p];
+        size_t sz = hd == 5 ? rd32(f + p + 1) : (size_t)f[p + 1] | (size_t)f[p + 2] << 8;
+        p += hd;
+        if (!id || sz > n - p) return -1;
+        if (hd == 3 && id == 6 && sz == 8) { *k = (KdbxKdf){ KDBX_KDF_AES, rd64(f + p), 0, 1 }; return 0; }
+        if (hd == 5 && id == 11) {
+            KdbxDoc d;
+            memset(&d, 0, sizeof d);
+            int r = sz < 2 ? -1 : split_kdf(&d, f + p, sz);
+            sm_free(d.kdfx);
+            *k = d.kdf;
+            return r;
+        }
+        p += sz;
+    }
+    return -1;
+}
+
 const uint8_t *kdbxw_public_of(const uint8_t *f, size_t n, const char *name, size_t *len) {
     if (n < 12 || memcmp(f, SIG, 8) || f[10] != 4 || f[11]) return NULL;
     for (size_t p = 12; n - p >= 5;) {
@@ -1042,8 +1065,9 @@ static const char *check(const XNode *n, int depth, long *nodes) {
     return NULL;
 }
 
-static const char *header(const KdbxDoc *d, int minor, const uint8_t *salt, Buf *b, size_t *kdf, size_t *kdflen, const uint8_t **seed, const uint8_t **iv);
+static const char *header(const KdbxDoc *d, int minor, const uint8_t *salt, size_t saltlen, Buf *b, size_t *kdf, size_t *kdflen, const uint8_t **seed, const uint8_t **iv);
 
+static void again_from(KdbxDoc *d, const uint8_t *k, size_t n, const uint8_t comp[32]);
 static int open_known(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[32], const uint8_t *known, char *err, size_t errn) {
     KdbxRaw r;
     memset(d, 0, sizeof *d);
@@ -1063,6 +1087,7 @@ static int open_known(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t
     if (r.major == 4) {
         if (r.minor > 1) d->notes |= KDBXW_NEWER;
         bad = split_kdf(d, r.kdf, r.kdflen);
+        if (!bad && d->tk) again_from(d, r.kdf, r.kdflen, comp);
     } else {
         d->notes |= KDBXW_WAS_V3;
         d->kdf = (KdbxKdf){ KDBX_KDF_AES, r.rounds, 0, 1 };
@@ -1082,6 +1107,39 @@ static int open_known(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t
     long nodes = 0;
     if (check(d->root, 1, &nodes)) d->notes |= KDBXW_CANT_WRITE;
     return 0;
+}
+
+/* ---- a derivation used again (kdbxw.h KdbxAgain) ---- */
+/* which of them is this document's as it is now, for this key; -1: none. Its KDF counts too: more work with the same password is another */
+static int again_at(const KdbxDoc *d, const uint8_t comp[32]) {
+    uint8_t x[32];
+    sha256(d->kdfx ? d->kdfx : (const uint8_t *)"", d->kdfxlen, x);
+    for (int i = 0; d->again && i < KDBXW_AGAIN; i++) {
+        const KdbxAgain *a = d->again + i;
+        if (a->ok && vc_equal(a->comp, comp, 32) && a->kdf.alg == d->kdf.alg && a->kdf.iter == d->kdf.iter && a->kdf.mem_kib == d->kdf.mem_kib &&
+            a->kdf.lanes == d->kdf.lanes && !memcmp(a->x, x, 32)) return i;
+    }
+    return -1;
+}
+static const KdbxAgain *again_for(const KdbxDoc *d, const uint8_t comp[32]) { int i = again_at(d, comp); return i < 0 ? NULL : d->again + i; }
+static void again_put(KdbxDoc *d, const uint8_t comp[32], const uint8_t *salt, size_t saltlen, const uint8_t tk[32]) {
+    if (d->major != 4 || d->kdf.alg == KDBX_KDF_AES || saltlen > sizeof d->again->salt) return;
+    KdbxAgain n = { .ok = 1, .kdf = d->kdf, .saltlen = saltlen };
+    if (!d->again && !(d->again = sm_alloc(sizeof(KdbxAgain) * KDBXW_AGAIN))) return;         /* then there is none to use, and that is all */
+    memcpy(n.comp, comp, 32);
+    sha256(d->kdfx ? d->kdfx : (const uint8_t *)"", d->kdfxlen, n.x);
+    memcpy(n.salt, salt, saltlen);
+    memcpy(n.tk, tk, 32);
+    int i = again_at(d, comp);
+    if (i < 0) i = KDBXW_AGAIN - 1;                      /* the one used longest ago goes */
+    memmove(d->again + 1, d->again, sizeof *d->again * (size_t)i);
+    d->again[0] = n;
+    sm_wipe(&n, sizeof n);
+}
+static void again_from(KdbxDoc *d, const uint8_t *k, size_t n, const uint8_t comp[32]) {
+    size_t p = 2;
+    VdItem it;
+    while (vd_next(k, n, &p, &it) == 1) if (vd_is(&it, "S")) { again_put(d, comp, it.v, it.len, d->tk); return; }
 }
 
 int kdbxw_open(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[32], char *err, size_t errn) {
@@ -1108,7 +1166,7 @@ int kdbxw_ready(KdbxReady *r, const KdbxKdf *kdf, const uint8_t comp[32]) {
     if (vc_random(r->salt, 32) || kdf->alg < 0 || kdf->alg > 2) return -1;
     memcpy(r->comp, comp, 32);
     r->kdf = *kdf;
-    int bad = header(&d, 1, r->salt, &h, &at, &len, &seed, &iv) != NULL || kdbx_transform(h.p + at, len, comp, r->tk, NULL, 0);
+    int bad = header(&d, 1, r->salt, 32, &h, &at, &len, &seed, &iv) != NULL || kdbx_transform(h.p + at, len, comp, r->tk, NULL, 0);
     sm_free(h.p);
     r->ok = !bad;
     return bad ? -1 : 0;
@@ -1124,6 +1182,7 @@ void kdbxw_free(KdbxDoc *d) {
     kdbx_raw_free(&r);
     sm_free(d->kdfx);
     sm_free(d->tk);
+    sm_free(d->again);
     memset(d, 0, sizeof *d);
 }
 
@@ -1431,14 +1490,14 @@ out:
 }
 
 /* The header with fresh seeds (and salt, unless one is given: kdbxw_ready's, used once). *kdf: where the KDF's dictionary is in it. */
-static const char *header(const KdbxDoc *d, int minor, const uint8_t *salt, Buf *b, size_t *kdf, size_t *kdflen, const uint8_t **seed, const uint8_t **iv) {
+static const char *header(const KdbxDoc *d, int minor, const uint8_t *salt, size_t saltlen, Buf *b, size_t *kdf, size_t *kdflen, const uint8_t **seed, const uint8_t **iv) {
     struct { uint8_t seed[32], iv[16], salt[32]; } rnd;
     if (vc_random(&rnd, sizeof rnd)) return "random";
     uint8_t v[8];
     Buf k = { .max = 2u << 20 };
     put(&k, "\0\1", 2);
     put_item(&k, 0x42, "$UUID", U_KDF[d->kdf.alg], 16);
-    put_item(&k, 0x42, "S", salt ? salt : rnd.salt, 32);
+    put_item(&k, 0x42, "S", salt ? salt : rnd.salt, salt ? saltlen : 32);
     wr64(v, d->kdf.iter);
     put_item(&k, 0x05, d->kdf.alg == KDBX_KDF_AES ? "R" : "I", v, 8);
     if (d->kdf.alg != KDBX_KDF_AES) {
@@ -1508,7 +1567,12 @@ static const char *write_v3(KdbxDoc *d, const uint8_t comp[32], Buf *out) {
     if (bad) goto out;
     if (use) { memcpy(k->salt, rd->salt, 32); memcpy(k->tk, rd->tk, 32); rd->ok = 0; }
     else if (d->kdf.iter > kdbx_max_aes_rounds) { bad = "too-big"; goto out; }
-    else if (kdbx_aes_kdf(comp, k->salt, d->kdf.iter, k->tk)) { bad = "memory"; goto out; }
+    else {
+        kdf_enter(0, d->kdf.iter);                          /* it needs no memory, so it is never refused in this thread */
+        int r = kdbx_aes_kdf(comp, k->salt, d->kdf.iter, k->tk);
+        kdf_leave();
+        if (r) { bad = "memory"; goto out; }
+    }
     if (d->tk) memcpy(d->tk, k->tk, 32);
     put(&h, SIG, 8);
     put32(&h, 0x00030000 | (uint32_t)(d->minor > 0));
@@ -1566,25 +1630,33 @@ out:
 }
 
 /* Encrypts plain (which it may change) into a whole file. */
-static const char *seal(const KdbxDoc *d, const uint8_t comp[32], Buf *plain, Buf *out) {
+static const char *seal(KdbxDoc *d, const uint8_t comp[32], Buf *plain, Buf *out) {
     Buf h = { .max = 64u << 20 };
     size_t kdf = 0, kdflen = 0;
     const uint8_t *seed = NULL, *iv = NULL;
     struct { uint8_t tk[32], mk[32], hk[64], bk[64], mac[32]; Sha512 s5; Sha256 s2; } *k = sm_alloc(sizeof *k);
     char err[32] = "";
-    static const char *const known[] = { "memory", "too-big", "kdf-memory", NULL };
+    static const char *const known[] = { "memory", "too-big", "kdf-memory", "kdf-free", NULL };
     KdbxReady *rd = d->ready;
     int use = rd && rd->ok && !d->kdfxlen && rd->kdf.alg == d->kdf.alg && rd->kdf.iter == d->kdf.iter && rd->kdf.mem_kib == d->kdf.mem_kib &&
               rd->kdf.lanes == d->kdf.lanes && vc_equal(rd->comp, comp, 32);
-    const char *bad = k ? header(d, d->minor > 0 || needs_41(d->root), use ? rd->salt : NULL, &h, &kdf, &kdflen, &seed, &iv) : "memory";
+    const KdbxAgain *ag = use || !kg_heavy(d->kdf.mem_kib, d->kdf.iter) ? NULL : again_for(d, comp);
+    const int minor = d->minor > 0 || needs_41(d->root);
+    const char *bad = k ? header(d, minor, use ? rd->salt : ag ? ag->salt : NULL, ag ? ag->saltlen : 32, &h, &kdf, &kdflen, &seed, &iv) : "memory";
     if (bad) goto out;
     if (use) { memcpy(k->tk, rd->tk, 32); rd->ok = 0; }
-    else if (kdbx_transform(h.p + kdf, kdflen, comp, k->tk, err, sizeof err)) {
+    else if (!ag && kdbx_transform(h.p + kdf, kdflen, comp, k->tk, err, sizeof err)) {
         bad = "bad-kdf";
         for (int i = 0; known[i]; i++) if (!strcmp(err, known[i])) bad = known[i];
-        goto out;
+        /* no room for it now: an open vault saves all the same */
+        if ((strcmp(bad, "memory") && strcmp(bad, "kdf-free")) || !(ag = again_for(d, comp))) goto out;
+        sm_free(h.p);
+        h = (Buf){ .max = 64u << 20 };
+        if ((bad = header(d, minor, ag->salt, ag->saltlen, &h, &kdf, &kdflen, &seed, &iv))) goto out;
     }
+    if (ag) memcpy(k->tk, ag->tk, 32);
     if (d->tk) memcpy(d->tk, k->tk, 32);
+    again_from(d, h.p + kdf, kdflen, comp);
     uint8_t one = 1, idx[8];
     sha256_init(&k->s2); sha256_update(&k->s2, seed, 32); sha256_update(&k->s2, k->tk, 32); sha256_final(&k->s2, k->mk);
     sha512_init(&k->s5); sha512_update(&k->s5, seed, 32); sha512_update(&k->s5, k->tk, 32); sha512_update(&k->s5, &one, 1); sha512_final(&k->s5, k->hk);

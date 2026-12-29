@@ -68,6 +68,7 @@ int  kd_proved(Vault *v);                                  /* the person showed 
 void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f);
 void kd_gather_new(Chan *c, uint32_t id, Vault *v, const VFactors *f, const char *label, const VSlot *fido);      /* a key just made, for a vault that is to need both (va_both) */
 void kd_tick(Vault *v);                                    /* what was kept of a proof goes when the proof does */
+void kd_room(Vault *v);                         /* reads the file again if it didn't go in the memory there was, and now does */
 /* unlock while it is open: another vault, another program's password, or going back to the one before. 1: answered */
 int  kd_unlock_armed(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f);
 void vp_good(Vault *v);                                    /* an .lvault in a place of the person's, opened: whose it is */

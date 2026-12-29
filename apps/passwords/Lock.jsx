@@ -5,7 +5,7 @@
 // The passwords, the security key's PIN and the recovery key are typed into secret fields in the app's own process
 // (PasswordField, docs/TEXT-INPUT-SECRET.md "Isolated apps"): the session takes the keys and builds the request for
 // lord-vault from the fields; this code holds a count and a handle.
-import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, Segmented, Dropdown, print, fs, useNarrow, AskLess, LessWas, lessTitle, lessText, RecoveryKeyView, ScrollView, useMoreBelow, MoreBelow, useKeyboard, hasTextFocus, useAppWindow, wm, t } from '@lordos/sdk';
+import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, Segmented, Dropdown, print, fs, useNarrow, AskLess, LessWas, lessTitle, lessText, RecoveryKeyView, ScrollView, useMoreBelow, MoreBelow, useKeyboard, hasTextFocus, useAppWindow, wm, formatBytes, formatDuration, formatNumber, t } from '@lordos/sdk';
 import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { app, req, reqSecret, reqOf, reqSecretOf, PLAIN, refreshStatus, errorText, toast, appMode, placesOk, askPlace, curVault, vsheet, nextOffer, several, vaultOf, choose, shutVault } from './api.js';
@@ -169,11 +169,23 @@ export function UnlockForm({ prep, methods, button, onDone, onCancel, onCopy, sh
         <PasswordField field={rec} autoFocus placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" onSubmit={go} style={{ direction: 'ltr' }} />
       )}
       {err ? <Text style={{ fontSize: 12, color: RED, textAlign: 'center', lineHeight: 17 }}>{err}</Text> : null}
+      <WorkNote no={no} asks={prep || (err && /^kdf-/.test(last)) ? null : main.asks} />
       <Button primary disabled={!busy && needKey && !k.ready} label={busy ? (st.touch ? t('passwords.fido.touchShort') : t('passwords.unlock.working')) : button || t('passwords.unlock.button')} onClick={busy ? undefined : go} />
       {ms != null && <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'center' }}>{t('passwords.unlock.took', { ms })}</Text>}
       {picking && <FilePicker title={t('passwords.unlock.chooseKeyfile')} onClose={() => setPicking(false)} onPick={(p) => { setKeyfile(p); setPicking(false); }} />}
     </View>
   );
+}
+
+// A file may ask for a lot of memory, and take long: said before it starts, and while it goes on. Or it waits for another
+// vault's: one derives at a time (server/src/vault/kdfgate.h). asks: what the file says, before anything is typed
+export function WorkNote({ no = app.get().cur, asks }) {
+  const st = useStore(app);
+  const w = st.work[no || 0], a = w?.wait ? null : w || asks;
+  if (!w?.wait && !a) return null;
+  const n = w?.wait ? Object.keys(st.work).find((k) => Number(k) !== (no || 0) && st.work[k]?.s) : null, who = n == null ? null : titleOf(vaultOf(Number(n), st));
+  return <Hint>{w?.wait ? (who ? t('passwords.unlock.waitFor', { name: who }) : t('passwords.unlock.wait'))
+    : t('passwords.unlock.asks', { size: formatBytes((a.mib || 0) * 1048576), time: a.s < 90 ? `${formatNumber(a.s)} s` : formatDuration(a.s) })}</Hint>;
 }
 
 // what a vault is called in a question about it: its name in the list, or its file's

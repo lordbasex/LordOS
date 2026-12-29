@@ -3611,8 +3611,125 @@ static void test_whole(void) {
 }
 
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
+/* ---- no memory for a derivation (kdfgate.h): a change is made whole or not at all, an opening leaves nothing out, a save always works ---- */
+extern int kg_test_refuse, kg_test_seen;                   /* every file of this part uses Argon2: AES-KDF needs no memory */
+static void no_events(const char *j) { (void)j; }
+static void salt_seed(uint8_t salt[32], uint8_t seed[32]) {
+    int fd = open(P(FILE_), O_RDONLY);
+    size_t n = 0;
+    uint8_t *f = read_all(fd, &n);
+    close(fd);
+    for (size_t p = 12; f && p + 5 < n && f[p];) {
+        size_t sz = f[p + 1] | (size_t)f[p + 2] << 8 | (size_t)f[p + 3] << 16;
+        if (f[p] == 4) memcpy(seed, f + p + 5, 32);
+        if (f[p] == 11) for (size_t q = p + 5; q + 41 < p + 5 + sz; q++) if (f[q] == 0x42 && f[q + 1] == 1 && f[q + 5] == 'S' && f[q + 6] == 32) { memcpy(salt, f + q + 10, 32); break; }
+        p += 5 + sz;
+    }
+    free(f);
+}
+static const char *save_one(const char *title) { return askf("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"%s\",\"f\":[]}}", title); }
+static void test_room(void) {
+    char t[600];
+    uint8_t s[2][32], sd[2][32];
+    int n0 = 0, n1 = 0;
+    kg_init(-1, -1, no_events);
+    /* every change of keys */
+    for (size_t i = 0; i < sizeof changes / sizeof *changes; i++) {
+        const Change *c = &changes[i];
+        vkdbx_test_absent = FROM_BOTH(c);
+        use_both(FROM_BOTH(c));
+        for (int n = 1; n < 40; n++, n0++) {
+            vault_up(); unlock_old(); c->prep();
+            if (V->k) ready_join(V->k);
+            snprintf(ctx, sizeof ctx, "%s; no room at %d", c->name, n);
+            snprintf(where, sizeof where, "derivation %d", n);
+            kg_test_seen = 0;
+            kg_test_refuse = n;
+            const char *r = run(c);
+            int seen = kg_test_seen;
+            if (seen >= n && !good_(r)) {
+                ok(bad_(r, "kdf-free"), "it says why");
+                if (!bad_(r, "kdf-free")) printf("    %s\n", r);
+                char keep[400];
+                snprintf(keep, sizeof keep, "%s", r);
+                ok(good_(save_one("still")) && V->k && !V->k->waiting, "and with no room yet, the vault as it was saves");
+                r = strcpy(last, keep);
+            }
+            kg_test_refuse = 0;
+            after(c, r, 0);
+            if (seen < n) break;
+        }
+    }
+    vkdbx_test_absent = 0;
+    use_both(0);
+    /* saving: with the key of before and its salt, another seed each time; and with room again, a salt of its own */
+    snprintf(ctx, sizeof ctx, "saving with no room");
+    vault_up(); unlock_old();
+    ok(good_(save_one("a")), "saved with room");
+    salt_seed(s[0], sd[0]);
+    ready_drop(V->k);
+    const int all_ = who_file(P(FILE_), t, sizeof t, NULL, NULL);
+    ok((all_ & (OLD_PW | KEY_A | KEY_B)) == (OLD_PW | KEY_A | KEY_B), "the password and both keys open it");
+    for (int i = 0; i < 4; i++) {
+        kg_test_refuse = 1;
+        ok(good_(save_one(i & 1 ? "b" : "c")) && !V->k->waiting, "saved without");
+        kg_test_refuse = 0;
+        salt_seed(s[1], sd[1]);
+        ok(!memcmp(s[0], s[1], 32), "with the salt of before");
+        ok(memcmp(sd[0], sd[1], 32), "and a seed of its own");
+        memcpy(sd[0], sd[1], 32);
+        int w = who_file(P(FILE_), t, sizeof t, NULL, NULL);
+        ok(w == all_, "opened by all that opened it");
+        if (w != all_) printf("    %s\n", who_s(w));
+        if (V->k) ready_drop(V->k);
+    }
+    ok(good_(save_one("d")), "saved with room");
+    salt_seed(s[1], sd[1]);
+    ok(memcmp(s[0], s[1], 32), "with another salt");
+    /* opening, when a version of before has to be read too: whole, or not opened */
+    for (int way = 0; way < 2; way++) for (int n = 1; n < 30; n++, n1++) {
+        snprintf(ctx, sizeof ctx, "opening, %s; no room at %d", way ? "changes wait" : "ours was written over", n);
+        vault_up(); unlock_old(); outside_make();
+        if (way) rename(P("Docs"), P("Docs-away"));
+        ok(good_(save_one("mine0")), "changed");
+        if (way) { ok(V->k->waiting, "it waits"); vault_lock(V); rename(P("Docs-away"), P("Docs")); } else { vault_lock(V); outside_write(); }
+        kg_test_seen = 0;
+        kg_test_refuse = n;
+        const char *r = unlock_old();
+        int seen = kg_test_seen, g = good_(r);
+        kg_test_refuse = 0;
+        ok(g || (bad_(r, "kdf-free") && !V->unlocked), "it opens, or says why not");
+        if (!g && !bad_(r, "kdf-free")) printf("    %s\n", r);
+        if (!g) ok(good_(unlock_old()), "then it opens");
+        ok(has_title("one") && has_title("mine0") && (way || has_title("theirs")) && !V->k->unseen && !V->k->unmerged, "with everything");
+        ok(good_(save_one("after")), "and saves");
+        who_file(P(FILE_), t, sizeof t, NULL, NULL);
+        ok(strstr(t, "mine0;") && strstr(t, "after;") && (way || strstr(t, "theirs;")), "all of it in the file");
+        vault_lock(V);
+        if (seen < n) break;
+    }
+    /* another program writes it while it is open */
+    snprintf(ctx, sizeof ctx, "changed outside with no room");
+    vault_up(); unlock_old(); outside_make();
+    if (V->k) ready_join(V->k);
+    outside_write();
+    kg_test_refuse = 1;
+    kd_place_event("place-changed", "");
+    ask("{\"op\":\"status\"}");
+    ok(strstr(last, "\"noRoom\":true") && !strstr(last, "\"damaged\""), "it isn't damaged: there is no room to read it");
+    ok(good_(save_one("mine0")) && V->k->waiting, "what is changed meanwhile waits");
+    V->k->noroom_at = 0;
+    kg_test_refuse = 0;
+    kd_room(V);
+    ok(!V->k->noroom && !V->k->waiting && has_title("theirs") && has_title("mine0"), "and it is read by itself when there is");
+    who_file(P(FILE_), t, sizeof t, NULL, NULL);
+    ok(strstr(t, "theirs;") && strstr(t, "mine0;"), "both in the file");
+    vault_lock(V);
+    printf("  no room: %d in changes of keys, %d in openings\n", n0, n1);
+}
+
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "both", "ways", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "move", "whole", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3", "lv-outside", "key" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "both", "ways", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "move", "whole", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3", "lv-outside", "key", "room" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -3630,6 +3747,7 @@ int main(int argc, char **argv) {
     if (argc < 2) return all(argv[0]);
     char d[] = "build/vkdbx-test-XXXXXX", ram[] = "/dev/shm/vkdbx-test-XXXXXX";
     setvbuf(stdout, NULL, _IOLBF, 0);
+    vkdbx_test_argon = !strcmp(argv[1], "room");
     if (mkdtemp(ram)) { snprintf(root, sizeof root, "%s", ram); vplace_test_fs = "ext4"; }      /* in memory, taken for a disk (a vault isn't kept in one that is emptied) */
     else if (!mkdtemp(d) || !realpath(d, root)) return 1;
     snprintf(home, sizeof home, "%.1000s/home", root);
@@ -3642,6 +3760,7 @@ int main(int argc, char **argv) {
     outside_make();
     if (!strcmp(argv[1], "rules")) test_rules();
     if (!strcmp(argv[1], "key")) test_key();
+    if (!strcmp(argv[1], "room")) test_room();
     if (!strcmp(argv[1], "both")) test_both();
     if (!strcmp(argv[1], "ways")) test_ways();
     for (size_t i = 0; i < sizeof changes / sizeof *changes; i++) if ((argv[1][0] >= '0' && argv[1][0] <= '9' && atoi(argv[1]) == (int)i)) test_change(&changes[i]);

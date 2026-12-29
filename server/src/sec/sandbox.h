@@ -59,6 +59,8 @@ typedef struct {
     const int *extra_syscalls;      /* extra allowed syscalls; -1-terminated */
     int  allow_ioctl_classes;       /* OR of SANDBOX_IOCTL_* (hardware decoding) */
     long mem_max_mb;                /* memory cap (0 = no cap) */
+    int  mem_no_high;               /* 1: not slowed down from three quarters of the cap on, as the others are. Only lord-vault, whose one large
+                                     * area is a key derivation's: held back in the middle of it, it took minutes (kdfgate.h) */
     /* folders already opened by lord-server (directory fds), -1-terminated; NULL = none.
      * ro: read; rw: read + write/create files, folders and symlinks and delete
      * files (no truncation). That way the helper needs no path at all. */

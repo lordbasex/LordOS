@@ -124,6 +124,7 @@ int  vf_recovery_print(const char *typed, char out[48]);
 void vf_calibrate(int target_ms, VKdf *out, int *measured_ms);
 /* Derives with Argon2id (memory in smem). 0 ok. */
 int  vf_argon2id(const uint8_t *pass, size_t plen, const uint8_t salt[16], const VKdf *p, uint8_t out[32]);
+int  vf_argon2id_now(const uint8_t *pass, size_t plen, const uint8_t salt[16], const VKdf *p, uint8_t out[32]);   /* the caller has passed the gate (kdfgate.h) */
 const char *vf_strerror(int err);
 
 #endif

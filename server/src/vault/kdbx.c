@@ -3,6 +3,7 @@
  * Format reference: the KeePass 2.x code (KdbxFile.*) and KeePassXC (Kdbx3Reader,
  * Kdbx4Reader, KeePass2RandomStream). Everything decrypted goes in the secrets arena. */
 #include "kdbx.h"
+#include "kdfgate.h"
 #include "smem.h"
 #include "twofish.h"
 #include "vcrypto.h"
@@ -18,9 +19,9 @@
 #include <strings.h>
 
 uint64_t kdbx_max_aes_rounds = 500000000ull;
-/* what a file may ask for to be opened. lord-vault has 1 GB for everything, all of it locked, and over 768 MB the system holds it back: measured, 760 MiB take 1.2 s
- * and 860 don't end in 25 s, nor did they before this limit. Said, better than a window that never answers */
-uint64_t kdbx_max_argon_kib = 744ull * 1024, kdbx_max_argon_work = 128ull * 1024 * 1024;
+/* What a file may ask for to be opened: the numbers of 0.8.10.5, so as not to close a vault to somebody who opens it there. Whether the memory is there is
+ * the gate's to say (kdfgate.h). */
+uint64_t kdbx_max_argon_kib = 2ull * 1024 * 1024, kdbx_max_argon_work = 128ull * 1024 * 1024;
 
 size_t kdbx_max_payload = 512u * 1024 * 1024;
 
@@ -358,12 +359,17 @@ int kdbx_aes_kdf_ref(const uint8_t comp[32], const uint8_t seed[32], uint64_t ro
 int kdbx_aes_kdf(const uint8_t comp[32], const uint8_t seed[32], uint64_t rounds, uint8_t out[32]) { return aes_kdf(comp, seed, rounds, out); }
 
 static int transform_v4(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32], uint8_t out[32], ImpList *l);
+static int aes_kdf_gated(const uint8_t comp[32], const uint8_t *seed, uint64_t rounds, uint8_t out[32], ImpList *l) {
+    if (rounds > kdbx_max_aes_rounds) return fail(l, "too-big");
+    const char *no = kdf_enter(0, rounds);
+    if (no) return fail(l, no);
+    int r = aes_kdf(comp, seed, rounds, out);
+    kdf_leave();
+    return r;
+}
 
 static int transform(const Hdr *h, const uint8_t comp[32], uint8_t out[32], ImpList *l) {
-    if (h->major == 3) {
-        if (h->rounds > kdbx_max_aes_rounds) return fail(l, "too-big");
-        return aes_kdf(comp, h->tseed, h->rounds, out);
-    }
+    if (h->major == 3) return aes_kdf_gated(comp, h->tseed, h->rounds, out, l);
     return transform_v4(h->kdf, h->kdflen, comp, out, l);
 }
 
@@ -372,8 +378,7 @@ static int transform_v4(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32
     if (read_kdf(kdf, kdflen, &k) || !k.have_uuid) return fail(l, "corrupt");
     if (!memcmp(k.uuid, U_AESKDF, 16) || !memcmp(k.uuid, U_AESKDF4, 16)) {
         if (!k.salt || k.saltlen != 32) return fail(l, "corrupt");
-        if (k.rounds > kdbx_max_aes_rounds) return fail(l, "too-big");
-        return aes_kdf(comp, k.salt, k.rounds, out);
+        return aes_kdf_gated(comp, k.salt, k.rounds, out, l);
     }
     int alg = !memcmp(k.uuid, U_ARGON2D, 16) ? CRYPTO_ARGON2_D : !memcmp(k.uuid, U_ARGON2ID, 16) ? CRYPTO_ARGON2_ID : -1;
     if (alg < 0) return fail(l, "unsupported-kdf");
@@ -384,13 +389,16 @@ static int transform_v4(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32
     if (kib > kdbx_max_argon_kib) return fail(l, "kdf-memory");
     if (k.iter > kdbx_max_argon_work || k.iter * kib > kdbx_max_argon_work) return fail(l, "too-big");
     if (kib < 8ull * k.par) return fail(l, "corrupt");
+    const char *no = kdf_enter(kib, k.iter);
+    if (no) return fail(l, no);
     void *work = sm_alloc((size_t)kib * 1024);
-    if (!work) return fail(l, "memory");
+    if (!work) { kdf_leave(); return fail(l, "memory"); }
     crypto_argon2_config cfg = { (uint32_t)alg, (uint32_t)kib, (uint32_t)k.iter, k.par };
     crypto_argon2_inputs in = { comp, k.salt, 32, (uint32_t)k.saltlen };
     crypto_argon2_extras ex = { k.key, k.ad, (uint32_t)k.keylen, (uint32_t)k.adlen };
     crypto_argon2(out, 32, work, cfg, in, ex);
     sm_free(work);
+    kdf_leave();
     return 0;
 }
 
@@ -923,14 +931,10 @@ int kdbx_composite(const char *password, const uint8_t *keyfile, size_t kflen, u
     return give_err(composite(password, keyfile, kflen, comp, &l), &l, err, errn);
 }
 
-void (*kdbx_turn)(int on);
 int kdbx_transform(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32], uint8_t out[32], char *err, size_t errn) {
     ImpList l;
     memset(&l, 0, sizeof l);
-    if (kdbx_turn) kdbx_turn(1);
-    int r = transform_v4(kdf, kdflen, comp, out, &l);
-    if (kdbx_turn) kdbx_turn(0);
-    return give_err(r, &l, err, errn);
+    return give_err(transform_v4(kdf, kdflen, comp, out, &l), &l, err, errn);
 }
 
 int kdbx_read_raw(const uint8_t *d, size_t len, const uint8_t comp[32], const uint8_t *known, KdbxRaw *r, char *err, size_t errn) {

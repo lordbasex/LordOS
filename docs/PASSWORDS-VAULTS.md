@@ -372,7 +372,7 @@ Why not all in one process: `vault.c`, `vkdbx.c`, `safevault.c` and `mailkeys.c`
 of places, and changing them is the way to break the vault of somebody who only has one. And a `.kdbx` that comes from
 somebody else (a shared one, from work) is read by our parser: in a process of its own, a mistake there finds only that
 vault's keys. The cost is a few megabytes for each open vault, and up to 8 MiB of locked memory each. At most 8 open at once,
-and only one derives a key at a time.
+and only one derives a key at a time (`docs/PASSWORDS-KDBX.md` 3.6). The others say that they wait.
 
 `lord-server` has a table of vaults instead of one record (`vplace.c`), sends each request to its process (`vclient.c`), and
 never has a key. Passwords gets one channel for each open vault, asked with a closed operation that only that package has. Its

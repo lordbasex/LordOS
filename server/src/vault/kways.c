@@ -1,5 +1,6 @@
 /* kways.c — see kways.h. */
 #include "kways.h"
+#include "kdfgate.h"
 #include "both.h"
 #include "smem.h"
 #include "vcrypto.h"
@@ -172,12 +173,14 @@ int kways_pw_new(KWPw *p, uint32_t kib, uint32_t passes, uint32_t lanes) {
 
 int kways_pw_key(const KWPw *p, const char *password, uint8_t pwkey[32]) {
     if (!password || !password[0] || !pw_ok(p)) return -1;
+    if (kdf_enter(p->kib, p->passes)) return -1;          /* why: kg_why */
     void *work = sm_alloc((size_t)p->kib * 1024);
-    if (!work) return -1;
+    if (!work) { kdf_leave(); return -1; }
     crypto_argon2_config cfg = { .algorithm = CRYPTO_ARGON2_ID, .nb_blocks = p->kib, .nb_passes = p->passes, .nb_lanes = p->lanes };
     crypto_argon2_inputs in = { .pass = (const uint8_t *)password, .salt = p->salt, .pass_size = (uint32_t)strlen(password), .salt_size = 32 };
     crypto_argon2(pwkey, 32, work, cfg, in, crypto_argon2_no_extras);
     sm_free(work);
+    kdf_leave();
     return 0;
 }
 

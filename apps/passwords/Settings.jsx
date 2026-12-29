@@ -7,7 +7,7 @@ import { app, req, reqSecret, PLAIN, refreshStatus, reload, errorText, toast, is
 import { allCategories, BUILTIN, ICONS, COLORS, FIELD_TYPES, catName, builtinById } from './templates.js';
 import { Sheet, Label, Hint, Warning, FilePicker, Choice, CatIcon, StrengthBar, Group, Check, RED, GREEN, fileReq, fileName } from './ui.jsx';
 import { Glyph, iconKind } from './glyphs.jsx';
-import { RecoveryView } from './Lock.jsx';
+import { RecoveryView, WorkNote } from './Lock.jsx';
 import { VaultKey, useVaultKey } from './Key.jsx';
 import { FileTab, OldVersion } from './VaultFile.jsx';
 import { titleOf } from './Vaults.jsx';
@@ -236,6 +236,7 @@ export function ImportSheet({ onClose }) {
       )}
       {isKdbx && <Hint>{t('passwords.imp.kdbxHint')}</Hint>}
       {res ? null : <Hint>{t('passwords.imp.notBrought')}</Hint>}
+      {busy ? <WorkNote /> : null}
       {err ? <Text style={{ fontSize: 12, color: RED }}>{err}</Text> : null}
       {res && (
         <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: 'rgba(48,209,88,0.12)',

@@ -251,7 +251,7 @@ static int launch(const char *home, int fd, pid_t *p) {
     return r;
 }
 
-/* the turn to derive a key (vault.c kdf_turn): an empty file that nobody can write, opened again for each process so that each has
+/* the turn to derive a key (kdfgate.c): an empty file that nobody can write, opened again for each process so that each has
  * a lock of its own on it. -1: none, and they don't take turns */
 static int turn_open(void) {
     static int file = -1;
@@ -263,6 +263,9 @@ static int turn_open(void) {
     snprintf(p, sizeof p, "/proc/self/fd/%d", file);
     return file < 0 ? -1 : open(p, O_RDONLY | O_CLOEXEC);
 }
+/* how much memory is free, read by it each time before it derives a key: its sandbox can't open any path. Only numbers of the whole
+ * computer, that any program can read. -1: none, and it takes half of what there is */
+static int mem_open(void) { return open("/proc/meminfo", O_RDONLY | O_CLOEXEC); }
 static void others_told(unsigned no, const char *json);
 static void others_lock(void);
 static void others_no_key(unsigned but);
@@ -312,14 +315,15 @@ int vc_start(void) {
     close(sv[1]);
     if (r) { close(sv[0]); close(dfd); close(ps[0]); close(ps[1]); return -1; }
     pid = p;
-    /* the folder; the session's bus, if there is one; that socket; and the turn. It is told how many, and ends if it gets fewer */
-    int fds[4] = { dfd, connect_bus(), -1, -1 }, nf = fds[1] >= 0 ? 2 : 1, bus = nf == 2, turn = turn_open();
+    /* the folder; the session's bus, if there is one; that socket; the turn; and the free memory. It is told how many, and ends if it gets fewer */
+    int fds[5] = { dfd, connect_bus(), -1, -1, -1 }, nf = fds[1] >= 0 ? 2 : 1, bus = nf == 2, turn = turn_open(), mem = mem_open();
     fds[nf++] = ps[1];
     if (turn >= 0) fds[nf++] = turn;
+    if (mem >= 0) fds[nf++] = mem;
     /* and whether it is the first of this session: what the ones before knew (the keys added to the vault, vkdbx.c) died with them */
     static int before;
-    char init[112];
-    snprintf(init, sizeof init, "{\"op\":\"init\",\"bus\":%s,\"place\":true,\"turn\":%s,\"first\":%s}", bus ? "true" : "false", turn >= 0 ? "true" : "false", before ? "false" : "true");
+    char init[128];
+    snprintf(init, sizeof init, "{\"op\":\"init\",\"bus\":%s,\"place\":true,\"turn\":%s,\"mem\":%s,\"first\":%s}", bus ? "true" : "false", turn >= 0 ? "true" : "false", mem >= 0 ? "true" : "false", before ? "false" : "true");
     before = 1;
     int sr = vw_send(sv[0], VW_CTL, 0, init, strlen(init), fds, nf);
     if (!sr) sr = vw_send(sv[0], VW_CTL, 0, here_json(), strlen(here_json()), NULL, 0);
@@ -644,15 +648,18 @@ static int other_start(unsigned no) {
     int r = launch(home, sv[1], &p);
     close(sv[1]);
     if (r) { close(sv[0]); close(ps[0]); close(ps[1]); close(dfd); return -1; }
-    char init[128];
+    char init[144];
     turn = turn_open();
-    int fds[3] = { dfd, ps[1], turn };
-    snprintf(init, sizeof init, "{\"op\":\"init\",\"bus\":false,\"place\":true,\"other\":%d,\"turn\":%s,\"first\":%s}", (int)(o - others) + 1, turn >= 0 ? "true" : "false", first ? "true" : "false");
-    r = vw_send(sv[0], VW_CTL, 0, init, strlen(init), fds, turn >= 0 ? 3 : 2);
+    int mem = mem_open(), fds[4] = { dfd, ps[1], -1, -1 }, nf = 2;
+    if (turn >= 0) fds[nf++] = turn;
+    if (mem >= 0) fds[nf++] = mem;
+    snprintf(init, sizeof init, "{\"op\":\"init\",\"bus\":false,\"place\":true,\"other\":%d,\"turn\":%s,\"mem\":%s,\"first\":%s}", (int)(o - others) + 1, turn >= 0 ? "true" : "false", mem >= 0 ? "true" : "false", first ? "true" : "false");
+    r = vw_send(sv[0], VW_CTL, 0, init, strlen(init), fds, nf);
     if (!r) r = vw_send(sv[0], VW_CTL, 0, here_json(), strlen(here_json()), NULL, 0);
     close(dfd);
     close(ps[1]);
     if (turn >= 0) close(turn);
+    if (mem >= 0) close(mem);
     if (vplace_serve_of(no, ps[0])) r = -1;              /* its end closed: lord-vault ends too */
     OtherArg *a = r ? NULL : malloc(sizeof *a);
     pthread_t t;

@@ -281,8 +281,9 @@ and the sandbox. What touches Passwords:
 - The request JSON is received straight into the arena (`vw_feed` with the arena allocator) and
   the in-arena JSON reader (`vjson.c`) tokenises in place; stb_image (for QR images and photo
   previews) and the KDBX gzip inflate also allocate from the arena (`vstb.c`).
-- Argon2's work area (64–256 MiB) cannot be locked under the default limit; it is `DONTDUMP`
-  and wiped after each derivation. The test VM has no swap.
+- Argon2's work area (64–256 MiB, or what a file made elsewhere asks for) cannot be locked under the default limit; it is `DONTDUMP`
+  and wiped after each derivation. The test VM has no swap. How much a file may ask for, and what happens when it isn't there:
+  `docs/PASSWORDS-KDBX.md` 3.6.
 
 ## Clipboard
 

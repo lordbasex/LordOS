@@ -79,8 +79,14 @@ build/kways-test: tests/kways_test.c tests/kways_vectors.h tests/import_smem_shi
 	$(KDBXW_CC) $(KDBXW_SAN) $(KW_LOW) -DKWAYS_TEST -o $@ tests/kways_test.c tests/import_smem_shim.c src/vault/kways.c src/vault/both.c src/vault/kdbxw.c $(KDBXW_DEP) -lm
 	./$@ || { rm -f $@; exit 1; }
 test: build/kways-test
+# the one gate of every key derivation: the turn, the memory, the work (src/vault/kdfgate.c)
+build/kdfgate-test: tests/kdfgate_test.c src/vault/kdfgate.c src/vault/kdfgate.h src/vault/smem.c src/vault/kdbx.c $(KDBXW_DEP) $(KDBXW_HDR)
+	@mkdir -p build
+	$(KDBXW_CC) -o $@ tests/kdfgate_test.c src/vault/kdfgate.c src/vault/smem.c $(KDBXW_DEP) -lpthread -lm
+	./$@ || { rm -f $@; exit 1; }
+test: build/kdfgate-test
 # changing how a .kdbx vault opens, with a failure at every step (src/vault/vkdbx.c change_keys, with vplace.c)
-VKT_SRC := tests/vkdbx_test.c tests/import_smem_shim.c src/vault/vault.c src/vault/keyring.c src/vault/mailkeys.c src/vault/safevault.c src/vault/luks2.c src/vault/vimport.c src/vault/csvp.c src/vault/kdbx.c src/vault/twofish.c \
+VKT_SRC := tests/vkdbx_test.c tests/import_smem_shim.c src/vault/vault.c src/vault/keyring.c src/vault/kdfgate.c src/vault/mailkeys.c src/vault/safevault.c src/vault/luks2.c src/vault/vimport.c src/vault/csvp.c src/vault/kdbx.c src/vault/twofish.c \
   src/vault/xmlmini.c src/vault/vmove.c src/vault/kdbxmap.c src/vault/kdbxw.c src/vault/kways.c src/vault/both.c src/vault/qr.c src/vault/secretsvc.c src/vault/dbus.c src/vault/vcrypto.c \
   src/vault/vjson.c src/vault/vfile.c src/vault/vmodel.c src/vault/vgen.c src/vault/totp.c src/vault/vwire.c src/vault/vplace.c src/vault/vlist.c src/fsops.c src/sec/json.c \
   src/sec/sandbox.c src/sec/cgroup.c src/pkg/crypto.c

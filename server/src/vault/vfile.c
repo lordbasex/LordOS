@@ -1,5 +1,6 @@
 /* vfile.c — .lvault format (see vfile.h and docs/PASSWORDS.md). */
 #include "vfile.h"
+#include "kdfgate.h"
 #include "smem.h"
 #include "vcrypto.h"
 #include "monocypher.h"
@@ -57,7 +58,8 @@ static void blake_kdf(const uint8_t *key, size_t klen, const char *ctx, const ui
     crypto_blake2b_final(&c, out);
 }
 
-int vf_argon2id(const uint8_t *pass, size_t plen, const uint8_t salt[16], const VKdf *p, uint8_t out[32]) {
+/* ungated: for what measures how long it takes, which passes the gate itself, before its clock starts */
+int vf_argon2id_now(const uint8_t *pass, size_t plen, const uint8_t salt[16], const VKdf *p, uint8_t out[32]) {
     uint32_t blocks = p->m_kib;
     uint32_t lanes = p->lanes ? p->lanes : 1;
     if (blocks < 8 * lanes || blocks > (4u << 20) || p->t_cost < 1 || p->t_cost > 64 || lanes > 8) return -1;
@@ -68,6 +70,12 @@ int vf_argon2id(const uint8_t *pass, size_t plen, const uint8_t salt[16], const 
     crypto_argon2(out, 32, work, cfg, in, crypto_argon2_no_extras);
     sm_free(work);                         /* wiped (the blocks derive from the password) */
     return 0;
+}
+int vf_argon2id(const uint8_t *pass, size_t plen, const uint8_t salt[16], const VKdf *p, uint8_t out[32]) {
+    if (kdf_enter(p->m_kib, p->t_cost)) return -1;       /* why: kg_why */
+    int r = vf_argon2id_now(pass, plen, salt, p, out);
+    kdf_leave();
+    return r;
 }
 
 void vf_keyfile_hash(const uint8_t *data, size_t len, uint8_t out[32]) {
@@ -536,9 +544,11 @@ void vf_calibrate(int target_ms, VKdf *out, int *measured_ms) {
     if (target_ms < 100) target_ms = 100;
     uint8_t salt[16] = { 0 }, o[32];
     VKdf p = { 64 * 1024, 1, 1 };
+    int gate = !kdf_enter(p.m_kib, 1);              /* the turn is waited for before the clock starts */
     double t0 = now_ms();
-    vf_argon2id((const uint8_t *)"calibrar", 8, salt, &p, o);
+    vf_argon2id_now((const uint8_t *)"calibrar", 8, salt, &p, o);
     double t1 = now_ms() - t0;                      /* one pass with 64 MiB */
+    if (gate) kdf_leave();
     if (t1 < 1) t1 = 1;
     /* memory cap: one eighth of RAM, between 19 MiB and 256 MiB */
     struct sysinfo si;

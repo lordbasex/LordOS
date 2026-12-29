@@ -36,12 +36,13 @@
   const out = [];
   let id = 0;
   const event = (e) => out.push({ id: 0, kind: 'evt', data: e });
+  V.tell = event;
   V.plug = (k) => { V.key = k; out.push({ id: 0, kind: 'key' }); };
   const status = () => ({ ok: true, main: { exists: V.exists, unlocked: V.open, count: items.length, autolock: 300, places: true, format: 'kdbx', mainKey: V.both ? 'recovery' : 'password', both: V.both || undefined, kdf: { alg: 'argon2', mib: 64, passes: 9 },
     slots: V.exists ? V.slots[V.both ? 'both' : 'one'] : [], place: { ok: true, state: 'ok', kind: 'kdbx', name: 'Passwords.kdbx', folder: '~/Passwords' }, ...V.main }, login: { exists: true, unlocked: true, slots: [] } });
   // → [answer, does it need a touch]
   const answer = (op, q) => {
-    if (V.errors[op]) { const e = V.errors[op]; delete V.errors[op]; return [{ ok: false, error: e }]; }
+    if (V.errors[op]) { const e = V.errors[op]; delete V.errors[op]; return typeof e === 'object' ? [{ ok: false, ...e, slow: undefined }, false, false, e.slow] : [{ ok: false, error: e }]; }
     if (op === 'status') return [status()];
     if (op === 'key-state') return [V.key ? { ok: true, pin: V.key.pin, tries: V.key.tries ?? 8, min: 4, always: false, ...(V.key.noPin ? { canPin: false } : null) } : { ok: false, error: 'fido-no-device' }];
     if (op === 'key-pin') { V.key = { ...V.key, pin: true }; return [{ ok: true }]; }

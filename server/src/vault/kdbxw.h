@@ -42,6 +42,13 @@ enum {
  * saving doesn't wait for Argon2. It serves one write. In smem (it holds the key). */
 typedef struct { int ok; KdbxKdf kdf; uint8_t comp[32], salt[32], tk[32]; } KdbxReady;
 
+/* What a derivation of this document's gave, to be used again with its salt. ONLY by a save that would otherwise be refused, or
+ * whose file asks for a lot (kdfgate.h kg_heavy): an open vault has to be able to save. The header's seed and IV are new in every
+ * file, and the keys that encrypt come from the seed and this, so none is ever used twice; and to guess the password costs the
+ * same for one version of the file as for all of them. Any other save has a salt of its own. In smem. */
+#define KDBXW_AGAIN 3                   /* the key of now, and the ones of changes that were not made in the end */
+typedef struct { int ok; KdbxKdf kdf; uint8_t comp[32], x[32], salt[64], tk[32]; size_t saltlen; } KdbxAgain;
+
 typedef struct {
     XNode *root;                        /* <KeePassFile>; protected values in the clear */
     KdbxBin *bins; int nbins;           /* Ref="n" in the tree is an index here */
@@ -54,6 +61,7 @@ typedef struct {
     unsigned notes;
     uint8_t *tk;                        /* smem: what the KDF gave for the file last opened or written */
     KdbxReady *ready;                   /* the caller's, or NULL */
+    KdbxAgain *again;                   /* smem: KDBXW_AGAIN of them, the last used first; NULL: none */
 } KdbxDoc;
 
 extern size_t kdbxw_max_plain;          /* contents before encrypting, attachments included: 256 MiB */
@@ -131,6 +139,8 @@ int    kdbxw_delete(KdbxDoc *d, XNode *n, int64_t now);
  * v NULL: remove. get answers NULL if there is none or its dictionary isn't valid. */
 const uint8_t *kdbxw_public(const KdbxDoc *d, const char *name, size_t *len);
 /* the same from a file's own bytes, before it is opened (nothing of it is authenticated yet) */
+/* What a file's header says its KDF is, unchecked: before anybody has given its key. 0; -1: it doesn't say */
+int kdbxw_kdf_of(const uint8_t *file, size_t n, KdbxKdf *k);
 const uint8_t *kdbxw_public_of(const uint8_t *file, size_t n, const char *name, size_t *len);
 /* how long its header is, with its end; 0: it has none that can be read */
 size_t kdbxw_header_len(const uint8_t *file, size_t n);

@@ -159,6 +159,42 @@ the person's key and the person's password, but it changes a promise, so it is a
 `lord-vault` keeps refusing it to every LordOS app, as now; and in a file that wasn't made here, a "mail key" is an
 ordinary entry until the person imports it with the existing check, or a file someone sends could plant one.
 
+### 3.6 How much a file may ask for
+
+A `.kdbx` says how much memory and how many passes its derivation takes. Whoever made it chose them, and it may be a file made to
+harm. Every derivation of `lord-vault` (a `.kdbx` of either version, an `.lvault`, a key's way, an import, a safe's header) goes
+through one gate (`server/src/vault/kdfgate.h`), in this order:
+
+1. **The turn.** One vault derives at a time, in the whole session. One that waits says so on the screen after 0.3 s
+   ("Waiting for ..."), and goes in when the other ends. The turn is there for the memory, so one that asks for up to 128 MiB goes on without it after a
+   second where there is room for both, and after 15 s anywhere: the vault of always answers for Mail and Cloud too, and they don't wait
+   for long. One that asks for more goes on without it after 15 s, and only if there is room for both. So a process that hangs can't stop the others.
+2. **The memory.** Up to 128 MiB it is always tried. Over that, what it asks for has to be free now (`MemAvailable`) with a part
+   left for the desktop: an eighth of the computer's memory, 256 MB at least and 1 GB at most. If it isn't, nothing is
+   started: the window says how much the file asks for and how much is free. It is looked at with the turn taken, so nobody else is about to take the same.
+3. **The work.** Memory times passes, up to 128 GiB (1 GiB with 128 passes), as in 0.8.10.5.
+
+`lord-vault` may have 1.5 GB in all. It is a ceiling and not a reserve: what a derivation takes goes back when it ends. It isn't held
+back before the ceiling (0.8.10.5 did from 768 MB, which made a file that asked for more go on almost without moving). So a file that asks
+for more than about 1.4 GB never opens here, and the window says where to lower it.
+
+**A file that asks for a lot** (over 256 MiB, or 4 GiB of memory times passes, or 600 million rounds of the older derivation) says so
+before anything is typed, with about how long it takes on this computer. That is measured here, first with a small derivation and then with the
+file's own.
+
+**With the vault open, saving is never refused.** Each save makes a new salt for the derivation, and so derives again. When the file asks for a lot (Argon2),
+or there isn't room at that moment, the save uses the key it already has **with that key's own salt**: the file's own derivation, unchanged. The seed that is mixed
+with it to make the file's keys and the initial vector are new in every save, as always, so no two saves are encrypted with the same key. What is given up is
+that somebody who has two copies of the file knows, from the header, that the password is the same in both. `KdbxAgain` (`kdbxw.h`) keeps up
+to three of those keys in `lord-vault`'s locked memory, each with the whole derivation it came from, and they go when the vault locks. Any other
+save derives with a new salt. Changing the password, or adding or taking off a way, always derives, so it can be refused: then nothing has changed.
+
+**When another program changes the file** and there is no room to read it, the vault stays open with what it had, a bar says so, and it is tried again
+every five seconds. What is changed meanwhile waits in the open vault, and nothing is written over the other program's file.
+
+**For later:** stopping an opening that is under way (closing the window doesn't stop it), and offering to lower a file's memory from
+Passwords.
+
 ## 4. Ways to open
 
 KDBX has **one** key, made from the password, the key file, or both. It has no list of alternatives, which is what

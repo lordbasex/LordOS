@@ -2,7 +2,7 @@
 // Lo descifrado vive en lord-vault; acá llega solo lo que se muestra: la lista liviana (sin
 // secretos), la entrada abierta (los ocultos sin valor) y un valor cuando el usuario lo pide
 // (mostrar, copiar, editar). Ver docs/PASSWORDS.md.
-import { createStore, requestPermission, vaultRequest, vaultRequestSecret, onVaultEvent, clipboard, t } from '@lordos/sdk';
+import { createStore, requestPermission, vaultRequest, vaultRequestSecret, onVaultEvent, clipboard, formatBytes, t } from '@lordos/sdk';
 import { errorKeyOf } from './errormodel.js';
 
 export const APP_ID = 'passwords';
@@ -18,6 +18,7 @@ export const app = createStore({
   login: { entries: [], unlocked: false },
   toast: null,
   clip: null,                // the secret just copied: { label, left } (its countdown)
+  work: {},                  // by vault: { mib, s } while it derives a key that takes long, { wait } while it waits for its turn
   touch: false,              // the security key waits for a touch; 'again': the one asked without its PIN
   kept: '',                  // whether the key a way was just made with wants its PIN by itself: 'yes', 'no', 'unknown' (Key.jsx KeyKept)
   // several vaults (Vaults.jsx, docs/PASSWORDS-VAULTS.md); with one, cur is 0 and nothing of this is seen
@@ -32,10 +33,13 @@ export const app = createStore({
 
 // What the window asks is for the vault it shows. An answer that arrives when it shows another one is nobody's any more
 const whileHere = (no, p) => new Promise((ok, bad) => p.then((r) => { if (app.get().cur === no) ok(r); }, (e) => { if (app.get().cur === no) bad(e); }));
-export const req = (op, args, opts) => { const no = app.get().cur; return whileHere(no, vaultRequest(op, args, { ...opts, vault: no })); };
+// how much memory the file asked for and how much was free, of the last refusal (docs/PASSWORDS-KDBX.md 3.6): errorText says them
+let room = null;
+const noting = (p) => p.catch((e) => { if (/^kdf-/.test(String(e?.code))) room = e.data || null; throw e; });
+export const req = (op, args, opts) => { const no = app.get().cur; return whileHere(no, noting(vaultRequest(op, args, { ...opts, vault: no }))); };
 // …or for a vault by its number, whatever the window shows
-export const reqOf = (no, op, args, opts) => vaultRequest(op, args, { ...opts, vault: no });
-export const reqSecretOf = (no, verb, fields, args, opts) => vaultRequestSecret(verb, fields, args, { fds: opts?.fds, vault: no });
+export const reqOf = (no, op, args, opts) => noting(vaultRequest(op, args, { ...opts, vault: no }));
+export const reqSecretOf = (no, verb, fields, args, opts) => noting(vaultRequestSecret(verb, fields, args, { fds: opts?.fds, vault: no }));
 // A request whose passwords are typed into secret fields (docs/TEXT-INPUT-SECRET.md "Isolated apps"): only in the app's
 // own process, where the session builds the request from the fields (lord.vault.requestSecret). Anywhere else the
 // forms' password fields are ordinary ones (usePassword(PLAIN)) and send their text with req, as before.
@@ -218,7 +222,9 @@ export function wireEvents() {
   wired = true;
   onVaultEvent((ev, no) => {
     if (ev.ev === 'vaults') { const l = ev.list?.vaults || app.get().vaults, cur = app.get().cur; app.set((s) => ({ ...s, vaults: l })); if (l.length < 2 && cur && !app.get().vsheet) start(); return; }
-    if (no !== app.get().cur) return;
+    // a derivation that takes long, or that waits for another vault's; with neither, it ended
+    if (ev.ev === 'kdf' || ev.ev === 'crash') app.set((s) => ({ ...s, work: { ...s.work, [no || 0]: ev.wait || ev.s ? ev : undefined } }));
+    if (ev.ev === 'kdf' || no !== app.get().cur) return;
     if (ev.ev === 'crash' && no) { goTo(no, true).catch(() => {}); return; }
     if (ev.ev === 'locked' && ev.v === 'main') app.set((s) => ({ ...s, phase: s.phase === 'unlocked' ? 'locked' : s.phase, entries: [], touch: false }));
     else if (ev.ev === 'changed' && ev.v === 'login' && app.get().phase === 'unlocked') reloadLogin();
@@ -330,5 +336,6 @@ export function errorText(code) {
   // in LordOS's own folder it is there and can't be read now; where the person keeps it, it is that disk
   if (code === 'io' && (app.get().status?.main?.place?.state || 'none') === 'none') return t('passwords.unlock.unreadable');
   const key = errorKeyOf(String(code));
+  if (/^kdf-/.test(String(code))) return t(key, { asks: formatBytes((room?.asks || 0) * 1048576), free: formatBytes((room?.free || 0) * 1048576) });
   return key ? t(key) : t('passwords.err.other', { code: String(code || '?') });
 }

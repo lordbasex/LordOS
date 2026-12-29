@@ -826,6 +826,106 @@ static void test_oom(void) {
 }
 #endif
 
+/* A derivation used again: only by a save that has no room for one, or of a file that asks for a lot. The gate here counts and refuses */
+static int gate_in, gate_out, gate_no;
+static const char *gate_enter(uint64_t kib, uint64_t passes) { (void)kib; (void)passes; gate_in++; return gate_no ? "kdf-free" : NULL; }
+static void gate_leave(void) { gate_out++; }
+/* a file's parts by their number: 4 the seed, 7 the IV; 11 the KDF's, of which the salt */
+static const uint8_t *part_of(const uint8_t *f, int id, size_t *n) { for (size_t p = 12;; p += 5 + rd32(f + p + 1)) { if (f[p] == id) { *n = rd32(f + p + 1); return f + p + 5; } if (!f[p]) return NULL; } }
+static const uint8_t *salt_of(const uint8_t *f, size_t *n) {
+    size_t kn, p = 2;
+    const uint8_t *k = part_of(f, 11, &kn);
+    VdItem it;
+    while (vd_next(k, kn, &p, &it) == 1) if (vd_is(&it, "S")) { *n = it.len; return it.v; }
+    return NULL;
+}
+static int same_salt(const uint8_t *a, const uint8_t *b) { size_t n = 0, m = 0; const uint8_t *x = salt_of(a, &n), *y = salt_of(b, &m); return n == m && !memcmp(x, y, n); }
+static int same_part(const uint8_t *a, const uint8_t *b, int id) { size_t n = 0, m = 0; const uint8_t *x = part_of(a, id, &n), *y = part_of(b, id, &m); return n == m && !memcmp(x, y, n); }
+static void test_again(void) {
+    static const KdfGate g = { gate_enter, gate_leave };
+    static const uint8_t OTHER[32] = { 9, 9 };
+    const KdfGate *was = kdf_gate;
+    KdbxDoc d, b;
+    uint8_t *f[6] = { NULL };
+    size_t n[6];
+    char err[64] = "";
+    kdf_gate = &g;
+    kdbxw_new(&d, "T", NOW);
+    fill(&d);
+    d.kdf = (KdbxKdf){ KDBX_KDF_ARGON2ID, 2, 64, 1 };
+    gate_no = 1;
+    ok(kdbxw_write(&d, COMP, &f[0], &n[0], err, sizeof err) == -1 && eq(err, "kdf-free") && !f[0], "with no key derived yet there is none to use");
+    gate_no = 0;
+    ok(!kdbxw_write(&d, COMP, &f[0], &n[0], err, sizeof err) && !kdbxw_write(&d, COMP, &f[1], &n[1], err, sizeof err), "written twice");
+    ok(!same_salt(f[0], f[1]), "with room, each save has a salt of its own");
+    kdbxw_free(&d);
+    ok(!kdbxw_open(&d, f[1], n[1], COMP, err, sizeof err), "opened");
+    gate_no = 1;
+    ok(!kdbxw_write(&d, COMP, &f[2], &n[2], err, sizeof err) && !kdbxw_write(&d, COMP, &f[3], &n[3], err, sizeof err), "with no room it is written");
+    ok(same_salt(f[1], f[2]) && same_salt(f[2], f[3]), "with the salt of the file that was opened");
+    ok(!same_part(f[1], f[2], 4) && !same_part(f[2], f[3], 4) && !same_part(f[2], f[3], 7), "and a seed and an IV of its own each");
+    ok(!kdbxw_verify(&d, f[3], n[3], COMP, err, sizeof err), "it holds the same");
+    ok(kdbxw_write(&d, OTHER, &f[4], &n[4], err, sizeof err) == -1 && eq(err, "kdf-free"), "for another password it is refused");
+    d.kdf.iter = 3;
+    ok(kdbxw_write(&d, COMP, &f[4], &n[4], err, sizeof err) == -1 && eq(err, "kdf-free"), "for more work too");
+    d.kdf.iter = 2;
+    gate_no = 0;
+    /* changes that are derived and then not made: the one of now is still there after two */
+    d.kdf.iter = 3;
+    ok(!kdbxw_write(&d, COMP, &f[4], &n[4], err, sizeof err), "more work");
+    sm_free(f[4]);
+    d.kdf.iter = 2;
+    ok(!kdbxw_write(&d, OTHER, &f[4], &n[4], err, sizeof err), "another password");
+    sm_free(f[4]);
+    gate_no = 1;
+    ok(!kdbxw_write(&d, COMP, &f[4], &n[4], err, sizeof err) && same_salt(f[3], f[4]), "neither was made: what is open saves");
+    gate_no = 0;
+    ok(!kdbxw_open(&b, f[4], n[4], COMP, err, sizeof err) && kdbxw_equal(&d, &b, NULL, 0), "anybody opens it, with the key derived anew");
+    kdbxw_free(&b);
+    ok(!kdbxw_write(&d, COMP, &f[5], &n[5], err, sizeof err) && !same_salt(f[4], f[5]), "with room again, a salt of its own");
+    /* as if another program gave it a salt of 48 bytes, and items of the KDF that aren't ours */
+    uint8_t salt[48], tk[32];
+    size_t at = 0, len = 0;
+    const uint8_t *seed, *iv;
+    Buf h = { .max = 1u << 20 };
+    vc_random(salt, sizeof salt);
+    ok(!header(&d, 1, salt, 48, &h, &at, &len, &seed, &iv) && !kdbx_transform(h.p + at, len, COMP, tk, err, sizeof err), "a longer salt");
+    again_put(&d, COMP, salt, 48, tk);
+    sm_free(h.p);
+    sm_free(f[5]);
+    gate_no = 1;
+    ok(!kdbxw_write(&d, COMP, &f[5], &n[5], err, sizeof err), "is used again too");
+    size_t sn = 0;
+    ok(salt_of(f[5], &sn) && sn == 48, "whole");
+    gate_no = 0;
+    ok(!kdbxw_open(&b, f[5], n[5], COMP, err, sizeof err) && kdbxw_equal(&d, &b, NULL, 0), "and it opens");
+    kdbxw_free(&b);
+    kdbxw_free(&d);
+    for (int i = 0; i < 6; i++) sm_free(f[i]);
+    ok(gate_in > gate_out && gate_out > 5, "each one that entered left");
+    /* one that asks for a lot: derived once, for opening; its saves use it */
+    kdbxw_new(&d, "T", NOW);
+    d.kdf = (KdbxKdf){ KDBX_KDF_ARGON2D, 1, KG_HEAVY_KIB + 1024, 1 };
+    ok(!kdbxw_write(&d, COMP, &f[0], &n[0], err, sizeof err), "a heavy one");
+    kdbxw_free(&d);
+    gate_in = gate_out = 0;
+    ok(!kdbxw_open(&d, f[0], n[0], COMP, err, sizeof err) && gate_in == 1 && gate_out == 1, "derived to open it");
+    ok(!kdbxw_write(&d, COMP, &f[1], &n[1], err, sizeof err) && gate_in == 1 && same_salt(f[0], f[1]) && !same_part(f[0], f[1], 4), "and not again to save it");
+    ok(!kdbxw_verify(&d, f[1], n[1], COMP, err, sizeof err), "it holds the same");
+    kdbxw_free(&d);
+    sm_free(f[0]); sm_free(f[1]);
+    /* what its header says, before anybody has its key */
+    KdbxKdf k;
+    kdbxw_new(&d, "T", NOW);
+    d.kdf = (KdbxKdf){ KDBX_KDF_ARGON2D, 7, 1024, 3 };
+    ok(!kdbxw_write(&d, COMP, &f[0], &n[0], err, sizeof err) && !kdbxw_kdf_of(f[0], n[0], &k) && k.alg == KDBX_KDF_ARGON2D && k.iter == 7 && k.mem_kib == 1024 && k.lanes == 3, "told from the header");
+    for (size_t cut = 0; cut < 400 && cut < n[0]; cut++) { uint8_t *c = malloc(cut ? cut : 1); memcpy(c, f[0], cut); kdbxw_kdf_of(c, cut, &k); free(c); }
+    ok(kdbxw_kdf_of(f[0], 40, &k) == -1 && kdbxw_kdf_of((const uint8_t *)"", 0, &k) == -1, "one cut short says nothing");
+    sm_free(f[0]);
+    kdbxw_free(&d);
+    kdf_gate = was;
+}
+
 int main(void) {
 #ifdef KDBXW_ARENA
     SmStats s0, s1;
@@ -863,6 +963,7 @@ int main(void) {
     test_ready();
     test_fresh();
     test_limits();
+    test_again();
 #ifndef KDBXW_ARENA
     test_oom();
 #endif

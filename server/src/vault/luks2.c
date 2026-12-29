@@ -1,6 +1,7 @@
 /* luks2.c — LUKS2 headers (see luks2.h). Written from the LUKS2 On-Disk Format Specification 1.1
  * and checked both ways against Debian's cryptsetup (tests/luks2_cryptsetup.sh). */
 #include "luks2.h"
+#include "kdfgate.h"
 #include "smem.h"
 #include "vcrypto.h"
 #include "vjson.h"
@@ -273,12 +274,14 @@ int luks2_af_split(int h, const uint8_t *key, size_t klen, unsigned stripes, uin
 }
 
 static int argon2id(const uint8_t *pass, size_t plen, const Slot *s, uint8_t out[L2_VK_LEN]) {
+    if (kdf_enter(s->kib, s->passes)) return LUKS2_ENOMEM;      /* no room for it now (kdfgate.h) */
     void *work = sm_alloc((size_t)s->kib * 1024);
-    if (!work) return LUKS2_ENOMEM;
+    if (!work) { kdf_leave(); return LUKS2_ENOMEM; }
     crypto_argon2_config cfg = { .algorithm = CRYPTO_ARGON2_ID, .nb_blocks = s->kib, .nb_passes = s->passes, .nb_lanes = s->lanes };
     crypto_argon2_inputs in = { .pass = pass, .salt = s->salt, .pass_size = (uint32_t)plen, .salt_size = SALT };
     crypto_argon2(out, L2_VK_LEN, work, cfg, in, crypto_argon2_no_extras);
     sm_free(work);                             /* wiped */
+    kdf_leave();
     return LUKS2_OK;
 }
 
