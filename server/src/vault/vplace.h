@@ -89,7 +89,7 @@ unsigned vplace_suggested(const char *folder, const char *name, const char **why
 
 /* ---- a vault in step with an account (vcloud.c; docs/PASSWORDS-VAULTS.md 8) ----
  * By its identity, which is inside its file: the number may change. What lord-vault says of it is about that vault only. */
-enum { VPC_OPENED, VPC_SAVED, VPC_CLOSED };
+enum { VPC_OPENED, VPC_SAVED, VPC_CLOSED, VPC_GONE };      /* gone: that lord-vault ended, and another one of the same vault is there already */
 typedef struct {
     int  (*open)(const char *vault);                      /* what came from the account, to read (lord-vault's {"op":"read","cloud":true}); -1 */
     void (*done)(const char *vault, const char *result, const uint8_t sum[32], int choose);     /* and what it did with the file that has that sum ("cloud-done").

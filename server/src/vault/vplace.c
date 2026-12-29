@@ -1773,6 +1773,7 @@ static void *serve(void *arg) {
     pthread_mutex_lock(&V->mu);
     /* the next lord-vault may have its thread already: what is there is that one's */
     if (!--V->serving) { if (V->buf_fd >= 0) close(V->buf_fd); V->buf_fd = -1; cloud_event(VPC_CLOSED); }
+    else cloud_event(VPC_GONE);
     pthread_mutex_unlock(&V->mu);
     return NULL;
 }

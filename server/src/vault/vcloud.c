@@ -370,8 +370,13 @@ static void on_event(const char *vault, int what) {
         double at = mono() + (what == VPC_SAVED ? PACE(10) : PACE(1));
         if (what == VPC_OPENED && !v->open) v->open = v->doubt = 1;
         if (what == VPC_CLOSED) v->open = 0;
+        if ((what == VPC_CLOSED || what == VPC_GONE) && v->asked && !v->answered) {      /* the one that was asked won't answer */
+            snprintf(v->result, sizeof v->result, "%s", what == VPC_GONE ? "io" : "locked");
+            v->answered = 1;
+            pthread_cond_broadcast(&cv);
+        }
         if (what == VPC_SAVED) v->here_moved = 1;
-        if (what != VPC_CLOSED && at < v->due) { v->due = at; pthread_cond_broadcast(&cv); }
+        if (what != VPC_CLOSED && what != VPC_GONE && at < v->due) { v->due = at; pthread_cond_broadcast(&cv); }
     }
     pthread_mutex_unlock(&mu);
 }

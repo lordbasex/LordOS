@@ -2,7 +2,8 @@
  * of its own, lord-server's client (vclient.c, vplace.c, vcloud.c) and the real lord-vault; the phone is keepassxc-cli. They add, change and
  * delete items, lock, open and lose the network and uploads halfway, all at once. At the end the three files have to be the same one, with everything that was saved, and
  * then nobody sends anything any more. Made-up vaults in temporary folders; the account is a folder, and the service one that this program is too.
- *   vcloud_two_e2e [seconds, 60] [seed] */
+ *   vcloud_two_e2e [seconds, 60] [seed] [rclone's program [webdav]]: with it that service only cuts, delays and counts, and the real one does the rest, over
+ * the folder or over a WebDAV server of its own at 127.0.0.1 (run it with a network of its own: bwrap --unshare-net) */
 #include "test_home.h"
 #include "../src/cloud/cloud_int.h"
 #include "../src/fsops.h"
@@ -33,6 +34,8 @@
 #define ITEMS 4000
 static int fails, total;
 #define ok(c, ...) do { total++; if (!(c)) { fails++; printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+#define PACE_ 25                                             /* so many times faster than it is */
+#define LONGEST (3600.0 / PACE_)                             /* vc_wait's longest: after three rounds that failed in a row */
 static char top[200], adir[260];      /* short, as a socket's path has to be */
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
 static void nap(double s) { nanosleep(&(struct timespec){ (time_t)s, (long)((s - (double)(time_t)s) * 1e9) }, NULL); }
@@ -125,7 +128,7 @@ static int computer(char who, unsigned seed, int in, int outp) {
     snprintf(a->name, sizeof a->name, "Drive");
     a->k = &kind;
     vplace_test_fs = "ext4";
-    vcloud_test_pace = 25;
+    vcloud_test_pace = PACE_;
     unsigned no = 0;
     if (attach(&c, 0) || vcloud_init(home, vc_vaults_tell)) { printf("FAIL %c: start\n", who); return 1; }
     unsigned to = vplace_suggested("Passwords", who == 'A' ? "Work.kdbx" : "Mine.kdbx", &why, t, sizeof t);
@@ -204,8 +207,26 @@ static int nph, phone_n, sure = -1;                          /* items of the pho
 static char phone_state[ITEMS];                              /* 'x': replaced in the moment nobody can close */
 static char tell[2][65];                                     /* what each computer was told that is there, and when */
 static double told_at[2];
-typedef struct { int l, k; unsigned seed; } Srv;
+typedef struct { int l, k; unsigned seed; const char *raw; size_t nraw; } Srv;
+static char real[260];                                       /* the real rclone's socket, or nothing */
 static void path_of(char *o, size_t n, const JVal *j, const char *fs, const char *rem) { const char *f = json_str(j, fs); if (!strcmp(f, ACC ":")) snprintf(o, n, "%s/%s", adir, json_str(j, rem)); else snprintf(o, n, "%s/%s", f, json_str(j, rem)); }
+/* the same request, given to the real one; its answer's body in o. Its status, or -1 */
+static int forward(const Srv *s, char *o, size_t n) {
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    int f = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0), st = -1;
+    size_t k = 0;
+    ssize_t r;
+    snprintf(a.sun_path, sizeof a.sun_path, "%.100s", real);
+    char *b = malloc(70000);
+    if (f >= 0 && b && !connect(f, (struct sockaddr *)&a, sizeof a) && write(f, s->raw, s->nraw) == (ssize_t)s->nraw) {
+        char *body = NULL, *cl;
+        while (k < 69999 && (r = read(f, b + k, 69999 - k)) > 0) { k += (size_t)r; b[k] = 0; if ((body = strstr(b, "\r\n\r\n")) && (cl = strcasestr(b, "Content-Length:")) && cl < body && k >= (size_t)(body + 4 - b) + (size_t)atol(cl + 15)) break; }
+        if (body && sscanf(b, "HTTP/1.%*c %d", &st) == 1) snprintf(o, n, "%s", body + 4); else st = -1;
+    }
+    free(b);
+    if (f >= 0) close(f);
+    return st;
+}
 static int serve(Srv *s, const char *path, const JVal *j, char *o, size_t n) {
     char p[PATH_MAX], q[PATH_MAX], h[65];
     struct stat st;
@@ -217,11 +238,13 @@ static int serve(Srv *s, const char *path, const JVal *j, char *o, size_t n) {
         sum_of(p, h);
         snprintf(tell[s->k], 65, "%s", h);
         told_at[s->k] = now();
+        if (real[0]) return forward(s, o, n);
         if (lstat(p, &st)) snprintf(o, n, "{\"item\":null}");
         else snprintf(o, n, "{\"item\":{\"Path\":\"x\",\"Size\":%lld,\"ModTime\":\"%lld\",\"IsDir\":%s,\"Hashes\":{\"sha256\":\"%s\"}}}", (long long)st.st_size, (long long)st.st_mtime, S_ISDIR(st.st_mode) ? "true" : "false", h);
         return 200;
     }
     if (!strcmp(path, "/operations/list")) {
+        if (real[0]) return forward(s, o, n);
         path_of(p, sizeof p, j, "fs", "remote");
         DIR *d = opendir(p);
         if (!d) { snprintf(o, n, "{\"error\":\"directory not found\",\"status\":404}"); return 404; }
@@ -250,6 +273,12 @@ static int serve(Srv *s, const char *path, const JVal *j, char *o, size_t n) {
             sent++;
             if (r < 9) { spit(q, b, len / 2); free(b); return -1; }      /* cut halfway */
         } else { sum_of(p, h); for (int i = 0; i < nph; i++) if (!strcmp(ph[i].sum, h) && ph[i].upto > sure) sure = ph[i].upto; }
+        if (real[0]) {
+            free(b);
+            int st = forward(s, o, n);
+            if (up && st == 200) { char g[65]; sum_of(p, h); sum_of(q, g); if (strcmp(g, h)) { printf("the real one said that it was sent, and there is another\n"); fails++; } }
+            return st;
+        }
         int bad = spit(q, b, len);
         free(b);
         snprintf(o, n, bad ? "{\"error\":\"x\"}" : "{}");
@@ -273,6 +302,7 @@ static void *service(void *arg) {
         if (body && sscanf(b, "POST %79s", path) == 1 && !json_parse(body + 4, strlen(body + 4), &d, NULL, 0)) {
             nap((double)(rnd(&me->seed) % 60) / 1000.0);
             pthread_mutex_lock(&am);
+            me->raw = b; me->nraw = n;
             int st = serve(me, path, d.root, o, 70000);
             pthread_mutex_unlock(&am);
             char h[200];
@@ -357,6 +387,26 @@ int main(int argc, char **argv) {
         if (sv[i].l < 0 || pipe2(in[i], O_CLOEXEC) || pipe2(out[i], O_CLOEXEC)) { printf("no socket: %s\n", strerror(errno)); return 1; }
     }
     for (int i = 0; i < 2; i++) if (!(pid[i] = fork())) { for (int k = 0; k < 2; k++) { close(in[k][1]); close(out[k][0]); close(sv[k].l); } _exit(computer((char)('A' + i), seed * 31 + 5 + (unsigned)i, in[i][0], out[i][1])); }
+    pid_t rcl[2] = { 0, 0 };
+    if (argc > 3) {
+        int dav = argc > 4;
+        snprintf(real, sizeof real, "%.80s/rc", top);
+        setenv("RCLONE_CONFIG", "/dev/null", 1);
+        setenv("HOME", top, 1);
+        if (dav && !(rcl[1] = fork())) { execl(argv[3], "rclone", "serve", "webdav", adir, "--addr", "127.0.0.1:18089", "--dir-cache-time", "0s", "--log-level", "ERROR", (char *)NULL); _exit(127); }
+        if (!(rcl[0] = fork())) {
+            char ad[300];
+            setenv("RCLONE_CONFIG_C0000000A_TYPE", dav ? "webdav" : "alias", 1);
+            setenv(dav ? "RCLONE_CONFIG_C0000000A_URL" : "RCLONE_CONFIG_C0000000A_REMOTE", dav ? "http://127.0.0.1:18089" : adir, 1);
+            if (dav) setenv("RCLONE_CONFIG_C0000000A_VENDOR", "other", 1);      /* no hashes and no dates of its own: the bytes are all there is */
+            snprintf(ad, sizeof ad, "unix://%s", real);
+            execl(argv[3], "rclone", "rcd", "--rc-addr", ad, "--rc-user", "x", "--rc-pass", "y", "--log-level", "ERROR", (char *)NULL);
+            _exit(127);
+        }
+        for (int i = 0; i < 400 && access(real, F_OK); i++) nap(0.025);
+        nap(1);
+        printf("the real rclone, over %s\n", dav ? "WebDAV" : "a folder");
+    }
     calm = 1;                                                /* until both have it */
     for (int i = 0; i < 2; i++) { close(in[i][0]); close(out[i][1]); pthread_t t; pthread_create(&t, NULL, service, &sv[i]); }
     char c;
@@ -371,12 +421,14 @@ int main(int argc, char **argv) {
     snprintf(p[2], sizeof p[2], "%s/" OBJ, adir);
     for (int i = 0; up && i < 2; i++) if (write(in[i][1], "f", 1) != 1) up = 0;
     int same = 0, before = 0;
+    char was[2][40] = { "", "" };
     double t0 = now();
-    for (int calmed = 0; up && now() - t0 < 400;) {          /* quiet when the three are one and it stays so for more than it takes to look twice */
+    for (int calmed = 0; up && now() - t0 < 2 * LONGEST + 60;) {          /* quiet when the three are one and it stays so for more than it takes to look twice */
         for (int i = 0; i < 2; i++) if (write(in[i][1], "?", 1) != 1 || read(out[i][0], st[i], 40) != 40) up = 0;
+        for (int i = 0; i < 2; i++) if (strcmp(was[i], st[i])) { printf("  %.1f s, %c: %s\n", now() - t0, 'A' + i, st[i]); memcpy(was[i], st[i], 40); }
         for (int i = 0; i < 3; i++) sum_of(p[i], sum[i]);
         same = up && !strcmp(st[0], "ok ") && !strcmp(st[1], "ok ") && sum[0][0] != '-' && !strcmp(sum[0], sum[1]) && !strcmp(sum[1], sum[2]);
-        if (!same) { calmed = 0; before = sent; } else if (++calmed == 1) { printf("the three are one after %.1f s\n", now() - t0); before = sent; }
+        if (!same) { calmed = 0; before = sent; } else if (++calmed == 1) { printf("the three are one after %.1f s (%.0f min at its own pace)\n", now() - t0, (now() - t0) * PACE_ / 60); before = sent; }
         if (calmed > 60) break;
         nap(0.5);
     }
@@ -384,6 +436,7 @@ int main(int argc, char **argv) {
     ok(sent == before, "with nobody changing anything nothing is sent (%d)", (int)sent - before);
     for (int i = 0; i < 2; i++) { if (write(in[i][1], "e", 1) != 1) { /* it ended */ } }
     for (int i = 0; i < 2; i++) { int w = 0; waitpid(pid[i], &w, 0); ok(WIFEXITED(w) && !WEXITSTATUS(w), "%c ended well (%x)", 'A' + i, w); }
+    for (int i = 0; i < 2; i++) if (rcl[i] > 0) { kill(rcl[i], SIGTERM); waitpid(rcl[i], NULL, 0); }
     char x[PATH_MAX + 40];
     size_t n = 0;
     snprintf(x, sizeof x, "%s/all.xml", top);

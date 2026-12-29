@@ -174,7 +174,8 @@ static void *lv_job(void *u) {
         LV.slow = NULL;
         if (slow) slow();
         const char *say = LV.say;
-        if (say) lv_done(say);
+        if (say && !*say) { /* it was killed: nothing is said */ }
+        else if (say) lv_done(say);
         else if (n < 0 || doc_of(&d, b, (size_t)n)) lv_done("damaged");
         else if (d.vault != LV.vault) lv_done("other");
         else if (d.weak == 2 && !LV.use) lv_done("older");      /* an old one, that somebody put back */
@@ -216,10 +217,10 @@ static char planted[PATH_MAX + 300];
 /* somebody who can write in the vault's own folder, and is quick */
 static void plant_out(const char *src, const char *dst) { (void)dst; snprintf(planted, sizeof planted, "%s", src); }
 
+static int sv[2];                                            /* the channel of its lord-vault: vplace.c's end, and the other */
 static void begin(void) {
     char j[2000];
     const char *e = NULL;
-    static int sv[2];
     mkdir(P("Docs"), 0700);
     mkdir(P(".local"), 0700); mkdir(P(".local/share"), 0700); mkdir(P(".local/share/lordos"), 0700); mkdir(P(".local/share/lordos/vault"), 0700); mkdir(P(".local/share/lordos/vault/v-" VID), 0700);
     char w[26] = "LORDWAY2";
@@ -348,6 +349,24 @@ static void test_all(void) {
     ok(rest() && !is("ok") && !strchr(LV.has, '8'), "an answer about another file is nobody's: what came still waits");
     LV.say = NULL; lv_open();
     ok(rest() && is("ok") && strchr(LV.has, '8') && same(HERE, A(OBJ)), "and is joined when the vault says so of that one");
+    /* its lord-vault is killed while it joins: with another one there already, and with none */
+    for (int again = 1; again >= 0; again--) {
+        int old = sv[1], i = 0;
+        LV.say = "";
+        doc_put(A(OBJ), 'V', again ? "ab7" : "ab9", 0);
+        nudge();
+        while (i++ < 400 && !(is("join") && !LV.jobs)) usleep(5000);
+        usleep(50000);
+        ok(is("join"), "it is being joined");
+        if (again && !socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv)) vplace_serve(sv[0]);
+        usleep(50000);
+        close(old);
+        for (i = 0; i < 400 && is("join"); i++) usleep(5000);
+        ok(again ? is("wait") && why("later") : is("open") && why("theirs"), again ? "another one is there: soon" : "none: when it is opened");
+        LV.say = NULL;
+        if (!again && !socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv)) vplace_serve(sv[0]);
+        ok(lv_open() && rest() && is("ok") && strchr(LV.has, again ? '7' : '9') && same(HERE, A(OBJ)), "and it is joined");
+    }
     mkdir(A("d.kdbx"), 0700);
     vcloud_off(0);
     ok(!vcloud_on(0, "c0000000a", "d.kdbx") && rest() && is("wait") && files_in(A("d.kdbx")) == 0, "a folder with that name isn't a vault");

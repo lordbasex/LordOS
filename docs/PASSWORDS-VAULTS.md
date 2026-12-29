@@ -687,6 +687,7 @@ agent; the default changed and back), `tests/passwords_vaults_scene` (31 to 35),
   what is written down as sent, are those bytes, whatever happens to the vault's file meanwhile.
 - **An answer is about what was told.** *Use That One* and *Send the One Here* carry the sum of the version the person was told about. If another came
   since, nothing is done and it is looked at again. The same for what `lord-vault` says it joined.
+- **A `lord-vault` that ends while it joins** is told to that thread at once: it asks the next one, or waits until the vault is opened.
 - **A join that is cut is made again.** Which one was being joined is written down before (`v-<identity>/joining`), so after a power cut
   the same file isn't taken for an earlier version.
 - **Whose security keys stay.** Each change of the ways to open leaves a mark in the file (`LordOS_WaysAt`), the revision it was made on. The one
@@ -704,7 +705,8 @@ agent; the default changed and back), `tests/passwords_vaults_scene` (31 to 35),
 file and a pretend rclone: no network, signed out, full, cut in half, removed, another vault, an earlier version, changed between looking and sending, links put in the
 way; with `--rclone` and the path of a real one, the same over accounts that are folders of this computer), `build/vcloud-two-e2e` (two computers, each
 with its home and the real `lord-vault`, and `keepassxc-cli` as the phone, over one file at once: items added, changed and deleted, vaults locked, processes killed, uploads cut
-in half; at the end the three files are the same, with everything that was saved, and nobody sends any more), `vkdbx-test cloud`, `cloud-ways` and `cloud-fail` (what is joined, whose
+in half; at the end the three files are the same, with everything that was saved, and nobody sends any more;
+also with the real rclone, over a folder and over a WebDAV server of its own. It isn't in `make test`: it takes minutes and needs `keepassxc-cli`), `vkdbx-test cloud`, `cloud-ways` and `cloud-fail` (what is joined, whose
 keys stay, and a failure or a disk that goes at every step), `build/broker-restrict-test`, `build/fsops-test`, `tests/passwords_cloud_scene`.
 
 **Not tried:** a real account of any provider. Their limits, the names they give to conflict copies and which hash each one tells weren't checked against a real one.
