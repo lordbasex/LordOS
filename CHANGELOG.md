@@ -21,6 +21,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     and with them today's safe.
   - **When it closes** changes with Save and not at each press. **File and space:** its name and its place, changed with the safe closed, never over another file. **Copies and care:** whether Backups has it, the last copy, and
     whether there are some from before the last change, which open with what opened it then.
+  - **The window goes with its own safe.** It knows it by the number inside the file, not by its name or its place: renamed or moved, or with a folder above it moved, the window follows; another safe with the same
+    name is never taken for it. If the file can't be read any more, what was read last stays, with the reason and Try Again, and nothing can be changed meanwhile.
+  - **A change left in the middle says what opens the safe now,** by name, and what no longer does. Closing the window while a request is on its way takes off what it had added; from a remote desktop, that waits until you are
+    at this computer. Changing a password for the same one is said, and changes nothing.
+  - **"It isn't in your latest backups" is said only when all of them were read.** With several places, each is looked at; when one is locked or can't be read, the window says that it can't be known, and why.
   - **Only the person, and only at this computer:** what opens a safe and when it closes can't be changed by an AI agent, from a remote desktop or while the session is shared. The window says why. Opening, closing and using a safe
     from a remote desktop are as before.
   - **Written, and not shown until `lord-server` has the calls:** the password and the key together, one confirmation for a whole change, trying the recovery key, naming a key later, keeping the password in Passwords at any time, checking a safe, moving everything to a new one, and the key's own PIN. Tried only over a stand-in.

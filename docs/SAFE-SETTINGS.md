@@ -236,8 +236,10 @@ a safe can't be is refused with its reason (`placeFor`). *Achicar…* (#633) and
 **Copias y mantenimiento.**
 
 - Whether Backups copies it, its last copy, how many there are, and that it is copied while it is closed. The calls exist (`sdk/backup.js`): `config()` has what is left out, `list()` the
-  dates, and `ls()` the safe's folder in each backup, which is only names, sizes and dates. **With encrypted backups that are locked it can't count them**, and says *tus copias están
-  bloqueadas*, with the date of the last backup and nothing about this safe. The name of the job needs `feat/backup-jobs`.
+  dates, and `ls()` the safe's folder in each backup, which is only names, sizes and dates. **With encrypted backups that are locked it can't count them**, and says *no se puede saber:
+  tus copias están bloqueadas*, and where to open them.
+- **With several jobs and places, all of them are looked at** (`copiesOf` in `safesettingsmodel.js`). *No está en tus últimas copias* is said only when every place that should have it was read: one that is
+  locked, damaged, away, made with other keys or that couldn't be read is said as what it is, and never as "it isn't there". The newest copy, wherever it is, is the one that counts.
 - *Revisarla…*: today a safe is checked each time it opens. This would do it when asked, writing nothing (W7), and look at both copies of its header.
 - *Rescatar sus archivos…* (#633), only when a check couldn't repair it.
 - *Pasar todo a una caja fuerte nueva…* (U5): what to do after a loss.
@@ -448,7 +450,15 @@ which encrypts nothing. Every name, date and number is made up. Off screen, Span
 | The security key in a sheet (9.1) | `sdk/securitykey.jsx`, `sdk/securitykeymodel.js` (`tests/securitykey_model_test.mjs`) |
 
 - **Two paths.** Without `begin`, each request takes its own confirmation, and the choice *Las dos juntas* isn't there. With it, one confirmation serves for the whole change, 5 minutes at most; only
-  its last minute is said. Closing the sheet or the window in the middle takes off what the change had added.
+  its last minute is said. Closing the sheet or the window in the middle takes off what the change had added, also when the request was still on its way: then its answer is waited for. From a remote desktop
+  nothing can be taken off, so it is done when the person is alone at this computer again, while the change lasts.
+- **A change left in the middle says what opens the safe at that moment**, by name, and what no longer does. It is drawn from the list as it is, not from what the assistant meant to do: with the calls of 0.8.10.5
+  something of before may have gone already. Two ways with the same name are told apart by their date. When the window has gone, a notice says it.
+- **Whose window it is.** The window belongs to the safe with that LUKS uuid (`info`'s `uuid`), not to a path or a name. When a file or a folder above it is renamed or moved, it goes with it only if the file that is
+  there now has the same uuid, and only for moves made while it is open: *Papers* renamed *Old papers*, and a new *Papers* made after, are two safes. If the file goes, or another safe is in its place, what was read
+  last stays, with why and **Try Again**, and nothing can be changed. The person asking for it again at that path opens the safe that is there.
+- **What an agent does elsewhere doesn't touch it:** a read that is refused because an agent's input was being handled is made again a moment later, and the sheet that is open stays as it was.
+- **Changing a password for the same one changes nothing:** it is said, and nothing is asked of the safe.
 - **A recovery key made in a change that is then cancelled opens nothing.** The window says so, or the person would keep a paper that is no use.
 - **What `lord-server` can't be sure of is said.** A way that needs both and that another program may have changed (`unverified`) isn't counted as one: the window names its key, to set it up again or take it off. The same for a password that another
   program may have changed, which can only be taken off.

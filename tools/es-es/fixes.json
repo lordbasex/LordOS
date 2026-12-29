@@ -72,6 +72,7 @@
   "backup.line.full": [["no queda lugar", "no queda espacio"]],
   "safes.cfg.password.onceWhy": [["recién entonces", "solo entonces"]],
   "safes.cfg.pin.how": [["Recién cuando eso se probó", "Solo cuando se haya probado"]],
+  "safes.cfg.copies.lockedWhy": [["Abrilas", "Ábrelas"]],
   "safes.cfg.pin.onceWhy": [["recién entonces", "solo entonces"]],
   "safes.cfg.remove.try": [["recién entonces", "solo entonces"]],
   "safes.cfg.copies.lost": [["no alcanza con", "no basta con"], ["pasa todo ahí", "pasa todo allí"]],

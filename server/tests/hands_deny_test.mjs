@@ -694,7 +694,8 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   // its settings: a window of its own, never an agent's, and every change refused before it is asked, to an agent and to whoever isn't at this computer
   const safe = src('sdk/safe.js'), win = src('apps/safe-settings/index.jsx');
   yes('a safe\'s settings are never an agent\'s', appDeny('safe-settings') === 'never' && appDeny('safe-settings#s1') === 'never');
-  yes('nothing opens them for one', /export function openSafeSettings\(path, section = 'ways'\) \{\n  if \(!safesAvailable\(\) \|\| typeof path !== 'string' \|\| !path \|\| !mine\(\)\) return false;/.test(safe) && /if \(safeRefusesAgent\(\)\) return </.test(win));
+  // (that the window is the person's says it, not what it draws: an agent's input elsewhere doesn't draw the person's sheet again)
+  yes('nothing opens them for one', /export function openSafeSettings\(path, section = 'ways'\) \{\n  if \(!safesAvailable\(\) \|\| typeof path !== 'string' \|\| !path \|\| !mine\(\)\) return false;/.test(safe) && !/safeRefusesAgent/.test(win));
   yes('the i of Files\' status bar neither', /<DenyView handsDeny="never" handsSurface="safes" style=\{INFO_AT\}>\s+<View title=\{tr\('safes\.menu\.settings'\)\}/.test(files));
   yes('what changes how it opens or closes is refused away from this computer', /CHANGES = Object\.freeze\(\['addWay', 'removeWay', 'newRecovery', 'setClosing'/.test(safe) && /if \(CHANGES\.includes\(name\) && !safeChangeable\(\)\) \{ reject\(new SafeError\('afar'\)\); return; \}/.test(safe) && /setClosing: \(path, options\) => \{ if \(!mine\(\) \|\| !safeChangeable\(\)\) return false;/.test(safe));
   yes('nobody else answers whether to close it when the key is taken out', /function answerKey\(stay\) \{\n  if \(!mine\(\)\) return;\n  if \(!safeChangeable\(\)\)/.test(safe) && /keepOpen: \(path\) => \{ if \(!mine\(\) \|\| !safeChangeable\(\)/.test(safe));

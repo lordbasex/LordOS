@@ -157,6 +157,10 @@
     // another password: no spare has to be there
     X.plugged = D;
     await click('safes.new.change', null, 600);
+    await type(PW(), 16); await type(NEW(), 16); await type(T('safes.repeat'), 16);
+    await click('safes.cfg.next', null, 700);
+    step('the same one: said, and nothing changes', shown(T('safes.cfg.password.same')) && !X.at && X.ways(F).filter((w) => w.kind === 'both').length === 2);
+    await shot('n-password-same', true);
     await type(PW(), 16); await type(NEW(), 18); await type(T('safes.repeat'), 18);
     await shot('n-password', true);
     await click('safes.cfg.next', null, 1100);
@@ -282,6 +286,44 @@
     await shot('n-look', true);
     await click('files.close', null, 500);
     await shot('n-care');
+
+    // closed in the middle: what was added goes, also when the request was still on its way
+    const day = Date.now() - 86400e3 * 20, says = (x) => [...P.texts].some(([raw, y]) => String(y).includes(x) && box(P.parent.get(raw)));
+    const starts = (k) => T(k, { ways: '\u0001' }).split('\u0001')[0];               // up to the names
+    const both = async () => { set({ id: 'k', kind: 'key', label: D, dev: D, pin: false, added: day }); X.keys[D] = { pin: 0, tries: 8 }; await reopen(); };
+    // (as far as the new password with the key, asked for and not answered yet)
+    const joining = async () => {
+      await press(ids(T('safes.cfg.mode.both'))[0]); await click('safes.cfg.continue', null, 600); await click('safes.cfg.next', null, 900);
+      await type(REC, 47); await click('safes.cfg.next', null, 700);
+      await type(NEW(), 16); await type(T('safes.repeat'), 16); await click('safes.sk.without', null, 300);
+    };
+    await both();
+    await press(ids(T('safes.cfg.mode.both'))[0]); await click('safes.cfg.continue', null, 600);
+    S.set({ speed: 3 });
+    await click('safes.cfg.next', null, 60);
+    for (const w of settingsWindows()) sdk.wm.close(w.id, true);
+    await sleep(300); S.set({ speed: 0.15 }); await sleep(3500);
+    step('the window closed while a change begins: it doesn\'t stay begun', !X.at && (await kinds()) === 'key recovery', JSON.stringify(X.at));
+    await both(); await joining(); await click('safes.cfg.next', null, 900);
+    step('added', (await kinds()) === 'both key recovery', await kinds());
+    globalThis.SCENE_NO_KEYBOARD = true;
+    await sleep(1800);
+    await click('files.close', null, 700);
+    step('closed from a remote desktop: it can\'t be taken off from there, and what opens it now is said', (await kinds()) === 'both key recovery' && says(`${T('safes.cfg.halfway')} ${starts('safes.cfg.halfway.now')}${D}`) && !says(starts('safes.cfg.halfway.gone')), await kinds());
+    await shot('n-halfway-afar');
+    globalThis.SCENE_NO_KEYBOARD = false;
+    await sleep(3500);
+    step('and at this computer again it goes by itself, with what was said', (await kinds()) === 'key recovery' && !says(T('safes.cfg.halfway')), await kinds());
+    await both(); await joining(); await click('safes.cfg.next', null, 900);
+    X.fail('undo', 'failed');
+    await click('files.cancel', null, 1300);
+    step('it couldn\'t be taken off: every way that opens it now is named, with its date where two have one name', says(`${starts('safes.cfg.halfway.now')}${D} (`) && !says(starts('safes.cfg.halfway.gone')));
+    await shot('n-halfway');
+    X.set(F, X.ways(F).filter((w) => w.kind !== 'key'));
+    sdk.safeMoved(F, `${F}.x`);                                      // it looks where it went, and reads this one again
+    await sleep(900);
+    step('and what doesn\'t any more, as the list changes', says(starts('safes.cfg.halfway.now')) && says(`${starts('safes.cfg.halfway.gone')}${D} (`));
+    await shot('n-halfway-gone');
 
     // a change that was cut
     set({ id: 'k', kind: 'key', label: D, dev: D, pin: false }, { id: 'b', kind: 'both', label: D, dev: D, len: 16, pin: false });
@@ -569,6 +611,14 @@
     reset({ key: 'YubiKey 5C NFC', length: 17 });
     await reopen();
 
+    // the same one again
+    await click('safes.new.change', null, 700);
+    await type(T('passwords.method.password'), 17); await type(T('safes.cfg.password.new'), 17); await type(T('safes.repeat'), 17);
+    await click('safes.cfg.next', null, 900);
+    step('the same password: said, and nothing is asked of the safe', shown(T('safes.cfg.password.same')) && (await info()).ways.filter((w) => w.kind === 'password').length === 1);
+    await shot('password-same', true);
+    await click('files.cancel', null, 500);
+
     // from either to the password alone
     await press(ids(T('safes.cfg.mode.password'))[0]);
     await click('safes.cfg.continue', null, 700);
@@ -582,6 +632,16 @@
     await shot('assistant-remove', true);
     await click('safes.cfg.finish', null, 900);
     step('the key went, and only it', (await kinds()) === 'password recovery', await kinds());
+
+    // left in the middle, with a way of before gone already
+    reset({ key: 'YubiKey 5C NFC', length: 17 });
+    await reopen();
+    await press(ids(T('safes.cfg.mode.key'))[0]);
+    await click('safes.cfg.continue', null, 600);
+    await click('files.cancel', null, 400);
+    step('nothing had been done: nothing is said', !shown(T('safes.cfg.halfway')) && (await kinds()) === 'key password recovery');
+    reset({ length: 17 });
+    await reopen();
 
     // and to a key alone
     await press(ids(T('safes.cfg.mode.key'))[0]);
@@ -638,6 +698,8 @@
     // ---- its file ----
     await goTo('file');
     step('open, its name waits', shown(T('safes.cfg.file.openWhy')));
+    await press(ids('Papers').pop(), 0, 300); await typeText('9'); await sleep(200);
+    step('and can\'t be typed: a safe that is open keeps its name', !shown('Papers9') && !shown(T('safes.cfg.file.rename')) && there(F));
     await shot('file-open');
     await click('safes.cfg.closeNow', null, 900);
     step('Close It Now closes it', shown(T('safes.state.closed')) && !shown(T('safes.cfg.file.openWhy')));
@@ -674,6 +736,44 @@
     await reopen('care');
     step('its last copy, and one from before the last change', shown(T('safes.cfg.copies.copied')) && shown(T('safes.cfg.copies.old')));
     await shot('care');
+    // several places, as Backups answers with jobs: "it isn't there" only where every one was read
+    const old = { ...lord.backup }, err = (code) => Object.assign(new Error(code), { code });
+    const dest = (id, more) => ({ id, state: 'idle', why: '', available: true, checking: false, damaged: [], others: 0, newer: 0, unread: 0, ...more });
+    const places = async (dests, sets, ls) => {
+      Object.assign(lord.backup, { status: () => ({ state: 'idle', dest: '', checking: false, destAvailable: true, reads: 1, rev: 1, keySets: sets, jobs: [{ id: '00000000', dests }] }),
+        config: () => ({ rev: 1, jobs: [{ id: '00000000', name: '', sources: [''], exclude: [], dests: dests.map((d) => ({ id: d.id, include: null })) }] }), list: () => globalThis.__sceneBackup.snaps, ls });
+      sdk.backupStatus.set(null); sdk.backupStatus.set(lord.backup.status());
+      await reopen('care');
+    };
+    await places([dest('a'), dest('b', { keys: 's1' })], [{ id: 's1', open: 0 }], () => []);
+    step('a place with its keys locked: it isn\'t known', shown(T('safes.cfg.copies.unknown')) && shown(T('safes.cfg.copies.lockedWhy')) && !shown(T('safes.cfg.copies.never')));
+    await shot('care-locked');
+    await places([dest('a'), dest('b')], [], (id, dir, at) => { if (at.dest === 'b') throw err('backup.readFailed'); return []; });
+    step('one that can\'t be read: neither', shown(T('safes.cfg.copies.unknown')) && shown(T('safes.cfg.copies.unknownWhy')) && !shown(T('safes.cfg.copies.never')));
+    await shot('care-unknown');
+    await places([dest('a'), dest('b')], [], () => []);
+    step('every one was read, and it isn\'t in them', shown(T('safes.cfg.copies.never')));
+    await places([dest('a'), dest('b', { keys: 's1' })], [{ id: 's1', open: 1 }], (id, dir, at) => (at.dest === 'b' ? [{ name: 'Papers.safe', dir: false }] : []));
+    step('it is in the second one', shown(T('safes.cfg.copies.copied')));
+    Object.assign(lord.backup, old); sdk.backupStatus.set(null); sdk.backupStatus.set(lord.backup.status());
+
+    // ---- its file isn't there any more, or another safe is ----
+    await reopen();
+    lord.fs.rename(F, `${H}/Documents/2026/Away.safe`);
+    sdk.safeMoved(F, `${H}/Documents/2026/Nowhere.safe`);
+    await sleep(900);
+    step('what was read last stays, and says why it can\'t be read', shown('YubiKey 5C NFC') && shown(T('safes.err.missing')) && shown(T('safes.cfg.lastKnown')));
+    await press(last(T('safes.cfg.mode.either')), 0, 300);
+    if (last(T('safes.cfg.continue'))) await click('safes.cfg.continue', null, 500);
+    step('and nothing is begun', !shown(T('safes.cfg.password.new')));
+    await shot('gone');
+    lord.fs.rename(`${H}/Documents/Keys.safe`, F);
+    await click('remotedesk.tryAgain', null, 700);
+    step('another safe with its name isn\'t it', shown(T('safes.cfg.lastKnown')) && shown('YubiKey 5C NFC'));
+    lord.fs.rename(F, `${H}/Documents/Keys.safe`);
+    lord.fs.rename(`${H}/Documents/2026/Away.safe`, F);
+    await click('remotedesk.tryAgain', null, 700);
+    step('back in its place, it is read', !shown(T('safes.cfg.lastKnown')) && shown('YubiKey 5C NFC'));
 
     // ---- narrow ----
     await reopen();
