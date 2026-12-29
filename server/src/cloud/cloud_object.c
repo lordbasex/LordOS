@@ -202,41 +202,52 @@ static void copy_body(JBuf *b, const char *from, const char *fr, const char *to,
     jb_raw(b, ",\"dstRemote\":"); jb_str(b, tr);
     jb_raw(b, ",\"_config\":{\"IgnoreTimes\":true}}");       /* always sent: never "it has the same size and date, so it is the same" */
 }
-static int here_ok(const char *dir, const char *name) {
-    struct stat st;
-    return dir && dir[0] == '/' && !strstr(dir, "/../") && name && name[0] && !strchr(name, '/') && name[0] != '.' && !lstat(dir, &st) && S_ISDIR(st.st_mode) && st.st_uid == getuid();
+static int (*folder_fn)(unsigned, char *, size_t);
+void co_set_folder(int (*fn)(unsigned no, char *out, size_t n)) { folder_fn = fn; }
+const char *co_file(int which) { static const char *const f[] = { "out.kdbx", "in.kdbx", "back.kdbx" }; return which >= CO_OUT && which <= CO_BACK ? f[which] : NULL; }
+
+/* the vault's folder, open, and its path for rclone, which is the same one: nobody else can write in it, and no link is followed */
+static int folder(unsigned no, char *dir, size_t n) {
+    struct stat a, b;
+    if (!folder_fn || folder_fn(no, dir, n) || dir[0] != '/') return -1;
+    int d = open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (d >= 0 && (fstat(d, &a) || lstat(dir, &b) || a.st_ino != b.st_ino || a.st_dev != b.st_dev || a.st_uid != getuid() || (a.st_mode & 022))) { close(d); return -1; }
+    return d;
 }
-int co_bring(const char *id, const char *rel, const char *dir, const char *name, long long max, char why[16]) {
+int co_bring(const char *id, const char *rel, unsigned no, int which, long long max, char why[16]) {
     CoStat s;
     if (co_look(id, rel, &s, why)) return -1;
     if (!s.there) { snprintf(why, 16, "gone"); return -1; }
     if (s.size > max) { snprintf(why, 16, "big"); return -1; }
-    if (!here_ok(dir, name)) { snprintf(why, 16, "error"); return -1; }
-    int d = open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    char dir[PATH_MAX], fs[20], tmp[32];
+    int d = which == CO_IN || which == CO_BACK ? folder(no, dir, sizeof dir) : -1;
     if (d < 0) { snprintf(why, 16, "error"); return -1; }
-    char fs[20], tmp[80];
     snprintf(fs, sizeof fs, "%s:", id);
-    snprintf(tmp, sizeof tmp, "%.60s.part", name);
+    snprintf(tmp, sizeof tmp, "%s.part", co_file(which));
     unlinkat(d, tmp, 0);
     JBuf b;
     copy_body(&b, fs, rel, dir, tmp);
     int r = ask(RCM_COPYFILE, &b, NULL, MOVE_MS, why);
     struct stat st;
     int f = r ? -1 : openat(d, tmp, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
-    if (!r && (f < 0 || fstat(f, &st) || !S_ISREG(st.st_mode) || st.st_size > max || fsync(f) || renameat(d, tmp, d, name))) { r = -1; snprintf(why, 16, "error"); }
+    if (!r && (f < 0 || fstat(f, &st) || !S_ISREG(st.st_mode) || st.st_size > max || fsync(f) || renameat(d, tmp, d, co_file(which)))) { r = -1; snprintf(why, 16, "error"); }
     if (f >= 0) close(f);
     if (r) unlinkat(d, tmp, 0);
     fsync(d);
     close(d);
     return r;
 }
-int co_send(const char *id, const char *dir, const char *name, const char *rel, char why[16]) {
+int co_send(const char *id, unsigned no, const char *rel, char why[16]) {
+    char dir[PATH_MAX], fs[20];
+    struct stat st;
     co_account(id, why);
     if (why[0]) return -1;
-    if (!here_ok(dir, name) || !rel_ok(rel)) { snprintf(why, 16, "error"); return -1; }
-    char fs[20];
+    int d = rel_ok(rel) ? folder(no, dir, sizeof dir) : -1;
+    int bad = d < 0 || fstatat(d, co_file(CO_OUT), &st, AT_SYMLINK_NOFOLLOW) || !S_ISREG(st.st_mode) || st.st_nlink != 1;
+    if (d >= 0) close(d);
+    if (bad) { snprintf(why, 16, "error"); return -1; }
     snprintf(fs, sizeof fs, "%s:", id);
     JBuf b;
-    copy_body(&b, dir, name, fs, rel);
+    copy_body(&b, dir, co_file(CO_OUT), fs, rel);
     return ask(RCM_COPYFILE, &b, NULL, MOVE_MS, why);
 }

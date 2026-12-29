@@ -25,10 +25,15 @@ int   co_id_of(const char *name, char id[16]);
 /* 0, or -1 with why: "network", "signin", "full", "gone" (bring: it isn't there), "big" (more than max bytes), "error", or co_account's */
 int   co_look(const char *id, const char *rel, CoStat *s, char why[16]);
 int   co_same(const CoStat *a, const CoStat *b);          /* 1 nothing the provider says of it is different, and it says enough to know */
-/* that object into dir/name, a file of ours that the caller made the folder of: whole, or not at all */
-int   co_bring(const char *id, const char *rel, const char *dir, const char *name, long long max, char why[16]);
-/* dir/name there, in the place of what is there. Known to have arrived only when it is looked at again */
-int   co_send(const char *id, const char *dir, const char *name, const char *rel, char why[16]);
+/* The only place here that is read or written for that: the "cloud" folder of a vault, by its number (AGENTS.md "Several vaults", V5), and in it
+ * three names. The folder comes from who keeps the vaults (vplace.c), never from a caller; no other local path can be asked for */
+enum { CO_OUT, CO_IN, CO_BACK };                          /* out.kdbx: what goes; in.kdbx: what came; back.kdbx: what was sent, read again */
+void  co_set_folder(int (*fn)(unsigned no, char *out, size_t n));      /* 0 and its absolute path, made if it wasn't there */
+const char *co_file(int which);
+/* that object into the vault's folder: whole, or not at all */
+int   co_bring(const char *id, const char *rel, unsigned no, int which, long long max, char why[16]);
+/* the vault's out.kdbx there, in the place of what is there. Known to have arrived only when it is looked at again */
+int   co_send(const char *id, unsigned no, const char *rel, char why[16]);
 /* the names of the files of that one folder ("" the top), each given to one(); no other is looked into. 0, or -1 */
 int   co_names(const char *id, const char *folder, void (*one)(void *u, const char *name), void *u, char why[16]);
 /* rclone's words for a failure → one of the above. (Pure; tests/vcloud_test.c) */
