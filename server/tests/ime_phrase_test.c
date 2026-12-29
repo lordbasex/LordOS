@@ -207,7 +207,7 @@ static void phrases(void) {
  * chosen, so nothing is learned from one phrase to the next. */
 static void sets(void) {
     FILE *f = fopen("tests/ime-ja-sets.txt", "r");
-    char l[1024], name[200] = "";
+    char l[1024], name[sizeof l] = "";
     int n = 0, right = 0, least = 0, total = 0;
     if (!f) { check("tests/ime-ja-sets.txt", 0); return; }
     for (int more = 1; more;) {
@@ -225,7 +225,7 @@ static void sets(void) {
         char *want = strchr(l, '|'), *at = NULL;
         if (l[0] == '#' || !want) continue;
         *want++ = 0;
-        if (l[0] == '=') { snprintf(name, sizeof name, "%s", l + 1); least = atoi(want); continue; }
+        if (l[0] == '=') { strcpy(name, l + 1); least = atoi(want); continue; }
         type(l);
         type("_");
         for (char *w = strtok_r(want, "/", &at); w; w = strtok_r(NULL, "/", &at)) if (!strcmp(w, ime_state()->preedit)) { right++; break; }
