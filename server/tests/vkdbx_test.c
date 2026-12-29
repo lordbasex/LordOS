@@ -922,6 +922,53 @@ static void test_proof(void) {
     }
     vault_lock(V);
 }
+/* A forgotten password: the recovery key puts another one. The keys that stay go on without being touched, and one that is here can be tried with it */
+#define BY_REC() do { ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); ok(good_(askf("{\"op\":\"unlock\",\"method\":\"recovery\",\"recovery\":\"%s\"}", rec_old)) && kd_proved(V), "shown with the recovery key"); plugged = 0; } while (0)
+static int heard_of(const char *rec, const BothKey *b, const Opens *o) {      /* the rule itself, over the file of now */
+    size_t n = 0;
+    int fd = open(P(FILE_), O_RDONLY);
+    uint8_t *f = read_all(fd, &n);
+    close(fd);
+    KWKeep g;
+    int r = !kways_keep(&o->w, 0, o->ring, &g) && opens_right(f, n, o, NULL, &g, 1, b, rec);
+    free(f);
+    return r;
+}
+static void test_untouched(void) {
+    snprintf(ctx, sizeof ctx, "another password, with the recovery key");
+    vault_up(); unlock_old(); BY_REC();
+    ask("{\"op\":\"prepare\",\"what\":\"change\"}");
+    ok(good_(ask(PW_NEW "}")) && !strstr(last, "dropped") && opens_now() == (NEXT_A | NEXT_B | REC_NEW), "none is here: it is changed, and all of them go on");
+    vault_lock(V);
+    ok(less_is(NULL) && good_(both_open("new", 2)) && !V->k->ro, "one opens it later, with nothing asked");
+    vault_lock(V);
+    ok(good_(askf("{\"op\":\"unlock\",\"method\":\"recovery\",\"recovery\":\"%s\"}", rec_new)), "and so does the new recovery key");
+    /* one that is here, touched */
+    vault_up(); unlock_old(); BY_REC();
+    ask("{\"op\":\"prepare\",\"what\":\"change\"}");
+    ok(touch(2) && good_(ask(PW_NEW "}")) && V->k->both && V->k->both->n == 1 && opens_now() == (NEXT_A | NEXT_B | REC_NEW), "one is touched: it is tried with the new password");
+    /* with the password and a key there is always one that was tried; if none was, it is asked for before anything is written */
+    vault_up(); unlock_old(); who_now(1);
+    kd_drop_both(V->k);
+    uint8_t a[32], b[32];
+    sum_of(P(FILE_), a);
+    ask("{\"op\":\"prepare\",\"what\":\"change\"}");
+    ok(bad_(ask(PW_NEW "}"), "need-key") && !strstr(last, "recovery"), "it wasn't the recovery key: a key is asked for");
+    vkdbx_step = NULL;
+    sum_of(P(FILE_), b);
+    ok(!memcmp(a, b, 32) && access(own("known-next"), F_OK), "and nothing was written");
+    ok(touch(2) && good_(ask(PW_NEW "}")) && opens_now() == (NEXT_A | NEXT_B | REC_NEW), "touched, it goes on");
+    /* the rule that the new file is read back with */
+    vault_up(); unlock_old(); who_now(1);
+    ok(heard_of(NULL, V->k->both, V->k->o), "a key that opens it, with its password");
+    ok(!heard_of(NULL, &(BothKey){ .n = 0 }, V->k->o) && !heard_of(NULL, NULL, V->k->o), "none: no");
+    ok(heard_of(rec_old, &(BothKey){ .n = 0 }, V->k->o), "none, and the recovery key it says opens it");
+    ok(!heard_of("00000-00000-00000-00000-00000-00000-00000-00000", &(BothKey){ .n = 0 }, V->k->o), "one that doesn't open it isn't enough");
+    BothKey no = *V->k->both;
+    no.pwkey[0] ^= 1;
+    ok(!heard_of(rec_old, &no, V->k->o), "nor is it, when a key that is here doesn't open it");
+    vault_lock(V);
+}
 static void test_stay(void) {
     char k1[17], k2[17], p[80], wid[33];
     uint8_t a[32], b[32];
@@ -4176,7 +4223,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "rules")) test_rules();
     if (!strcmp(argv[1], "key")) test_key();
     if (!strcmp(argv[1], "both")) test_both();
-    if (!strcmp(argv[1], "proof")) { use_both(1); test_proof(); use_both(0); }
+    if (!strcmp(argv[1], "proof")) { use_both(1); test_proof(); test_untouched(); use_both(0); }
     if (!strcmp(argv[1], "lastway")) { test_lastway(); use_both(1); lastway_both(); }
     if (!strcmp(argv[1], "ways")) test_ways();
     for (size_t i = 0; i < sizeof changes / sizeof *changes; i++) if ((argv[1][0] >= '0' && argv[1][0] <= '9' && atoi(argv[1]) == (int)i)) test_change(&changes[i]);
