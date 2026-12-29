@@ -3751,19 +3751,20 @@ static void yk_lend(unsigned n) {
     if (yk_in && m.fds[0] >= 0) { close(m.fds[0]); yk_late++; } else lends += yk_in;      /* or it wasn't taken */
 }
 void vault_test_late(void);
+int vault_test_busy(void);
 static int yk_clock;                                         /* an answer that gets lost is waited for until its time is over */
 static void yk_hear(void) {
     for (struct pollfd p = { yk_sys, POLLIN, 0 }; poll(&p, 1, 0) > 0;) {
         VMsg r;
         unsigned n;
         if (vw_recv(yk_sys, &r, &vw_malloc)) break;
-        if (r.kind == VW_EVT && sscanf(r.json, "{\"ev\":\"otp-want\",\"n\":%u}", &n) == 1) { wants++; if (yk_meanwhile) yk_meanwhile(); yk_lend(n); if (yk_clock) vault_test_late(); }
+        if (r.kind == VW_EVT && sscanf(r.json, "{\"ev\":\"otp-want\",\"n\":%u}", &n) == 1) { wants++; if (yk_meanwhile) yk_meanwhile(); yk_lend(n); if (yk_clock && vault_test_busy()) { vault_test_late(); lends += !vault_test_busy(); } }
         if (r.kind == VW_EVT && !strncmp(r.json, "{\"ev\":\"otp-done\"", 16)) dones++;
         vw_msg_free(&r, &vw_malloc);
     }
 }
 static int yk_n(void) { int n = yk.asked[0] + yk.asked[1]; yk.asked[0] = yk.asked[1] = 0; return n; }
-static int lent(void) { yk_hear(); int n = wants; ok(lends == dones, "each one lent is given back"); wants = dones = lends = 0; return n; }
+static int lent(void) { yk_hear(); int n = wants; if (lends != dones) printf("  asked %d, lent %d, given back %d\n", wants, lends, dones); ok(lends == dones, "each one lent is given back"); wants = dones = lends = 0; return n; }
 static void yk_plug(int slot, const char *secret) {
     memset(&yk, 0, sizeof yk);
     yk.kind[slot - 1] = SOFT_HMAC_LT64;
