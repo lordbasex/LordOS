@@ -84,15 +84,15 @@ static size_t host_len(const char *s) {
 int web_origin(const char *t, WebAddr *a) {
     memset(a, 0, sizeof *a);
     if (!t || strlen(t) >= WEB_ORIGIN) return -1;
-    if (!strncmp(t, "https://", 8)) { a->https = 1; t += 8; }
-    else if (!strncmp(t, "http://", 7)) t += 7;
-    else return -1;
+    if (strncmp(t, "https://", 8)) return -1;
+    a->https = 1;
+    t += 8;
     size_t n = host_len(t);
     if (!n || n >= WEB_HOST) return -1;
     memcpy(a->host, t, n);
     if (!name_ok(a) || port_of(t + n, a)) return -1;
     if (t[n] && a->plain) return -1;                        /* a browser never writes the port it is anyway */
-    return a->https || a->local ? 0 : -1;
+    return 0;
 }
 
 /* ---- xn-- (RFC 3492) ---- */
@@ -296,10 +296,9 @@ const char *web_site(const char *host) {
 /* ---- the comparison ---- */
 
 int web_compare(const WebAddr *s, const WebAddr *p) {
-    if (!p->https && !p->local) return WM_NONE;
+    if (!p->https) return WM_NONE;
     if (!strcmp(s->host, p->host)) {
-        if (s->https && !p->https) return s->plain && p->plain ? WM_INSECURE : WM_NONE;
-        if (s->https == p->https) return s->port == p->port ? WM_EXACT : WM_NONE;
+        if (s->https) return s->port == p->port ? WM_EXACT : WM_NONE;
         return s->plain && p->plain ? WM_EXACT : WM_NONE;       /* http → https, default ports */
     }
     if (!s->https || !p->https || !s->plain || !p->plain || s->addr || p->addr) return WM_NONE;
@@ -358,4 +357,4 @@ int web_alike(const WebAddr *s, const WebAddr *p) {
     return (na >= 5 && one_off(b, nb, a, na)) || swapped(b, nb, a, na);
 }
 
-const char *web_kind(int k) { return k == WM_EXACT ? "exact" : k == WM_SITE ? "site" : k == WM_INSECURE ? "insecure" : ""; }
+const char *web_kind(int k) { return k == WM_EXACT ? "exact" : k == WM_SITE ? "site" : ""; }

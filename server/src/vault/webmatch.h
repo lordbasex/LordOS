@@ -4,11 +4,9 @@
  *
  *   exact     the same host, port and scheme; or saved for http and the page is that same host on https
  *   site      another host of the same registrable domain, both on https and the default port
- *   insecure  saved for https, and the page is this computer's own without it
  *   none      nothing to do with this page
  *
- * A page is https, or this computer's (localhost, *.localhost, 127.x.x.x, [::1]) on http: any other http page is none
- * (web_origin refuses it). Without the suffix list nothing is ever "site". */
+ * A page is https and nothing else, this computer's own included: web_origin refuses any other. Without the suffix list nothing is ever "site". */
 #ifndef LORD_VAULT_WEBMATCH_H
 #define LORD_VAULT_WEBMATCH_H
 
@@ -18,7 +16,7 @@
 #define WEB_ORIGIN 272                  /* "https://" + host + ":65535" + NUL */
 #define WEB_PSL_MAX (2u << 20)          /* the largest suffix list taken */
 
-enum { WM_NONE = 0, WM_INSECURE, WM_SITE, WM_EXACT };
+enum { WM_NONE = 0, WM_SITE, WM_EXACT };
 
 typedef struct {
     int https, port, plain;             /* plain: the scheme's own port */
@@ -27,7 +25,7 @@ typedef struct {
 } WebAddr;
 
 /* An origin exactly as a browser writes it ("https://www.example.com:8443"), and nothing else: no path, no user, no upper
- * case, no trailing dot. 0, or -1 (also an http page that isn't this computer's) */
+ * case, no trailing dot. https only. 0, or -1 */
 int  web_origin(const char *text, WebAddr *a);
 /* What a person wrote as an entry's address: no scheme means https; a path is dropped; one with a user name in it is
  * refused, and so is anything a browser would have to correct. 0, or -1 */
@@ -40,7 +38,7 @@ int  web_compare(const WebAddr *saved, const WebAddr *page);
  * ("www.example.com.entrar.test", "example-com.test"), one letter away, or with letters of another alphabet. Only for a warning
  * of LordOS's own prompt: nothing is ever filled for it, and it can't tell every such name */
 int  web_alike(const WebAddr *saved, const WebAddr *page);
-const char *web_kind(int k);            /* "exact", "site", "insecure" or "" */
+const char *web_kind(int k);            /* "exact", "site" or "" */
 
 /* publicsuffix.org's list, its text as Debian's publicsuffix ships it. It takes text (malloc'd, len bytes and a NUL after).
  * 0; -1: not such a list, text freed, and the one before stays */

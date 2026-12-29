@@ -2485,7 +2485,8 @@ case $? in
     77) skip "webpw-who" "build/lord-pwproxy" ;;
     *) bad "webpw-who"; tail -20 "$T/out" ;;
 esac
-if have node; then run "webmatch-pairs-test (lord-vault's src/vault/webmatch.c is never looser than the extension's match.js)" node tests/webmatch_test.mjs; fi
+if have node; then run "webmatch-pairs-test (lord-vault's src/vault/webmatch.c is never looser than the extension's match.js)" node tests/webmatch_test.mjs
+else skip "webmatch-pairs-test" "node"; fi
 # and on a disk that fails: each write and each sync of each change of its ways (about a minute and a half)
 timeout -k 5 600 build/failing/safe-vault-fail >"$T/out" 2>&1
 case $? in

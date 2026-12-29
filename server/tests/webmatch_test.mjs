@@ -7,7 +7,8 @@ import { compare } from '../../assets/browser/passwords/match.js';
 import { siteOf as small } from './pwext/standin.mjs';
 
 const bin = new URL('../build/webmatch-test', import.meta.url).pathname;
-if (!existsSync(bin)) { console.log('skipped: needs build/webmatch-test'); process.exit(0); }
+// never "skipped": lord-vault's side is ours to build, and without it nothing was compared
+if (!existsSync(bin)) { console.log('✗ build/webmatch-test isn\'t built: make -C server build/webmatch-test'); process.exit(1); }
 const list = process.argv[2];
 let siteOf = small;
 if (list) {                                 // the real list, read again here in another way

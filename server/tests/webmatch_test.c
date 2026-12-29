@@ -1,6 +1,6 @@
 /* webmatch_test.c — which saved login belongs to which page (src/vault/webmatch.c).
  *   webmatch-test                 its own cases and a fuzz pass (ASan and UBSan in the build)
- *   webmatch-test --pairs [list]  lines "saved<TAB>page" → "exact|site|insecure|-" (tests/webmatch_test.mjs runs match.js
+ *   webmatch-test --pairs [list]  lines "saved<TAB>page" → "exact|site|-" (tests/webmatch_test.mjs runs match.js
  *                                 over the same); list: a public suffix list instead of the tests' own */
 #include "../src/vault/webmatch.h"
 
@@ -126,13 +126,13 @@ int main(int argc, char **argv) {
 
     /* the origin: only as a browser writes it */
     WebAddr a;
-    static const char *const good[] = { "https://example.com", "https://example.com:8443", "http://localhost:3000", "http://127.0.0.1", "http://[::1]:8080",
-        "http://app.localhost", "https://[2001:db8::1]", "https://xn--exmple-cua.com", "https://192.168.1.1", "https://a_b.example.com" };
+    static const char *const good[] = { "https://example.com", "https://example.com:8443", "https://localhost:3000", "https://127.0.0.1", "https://[::1]:8080",
+        "https://app.localhost", "https://[2001:db8::1]", "https://xn--exmple-cua.com", "https://192.168.1.1", "https://a_b.example.com" };
     for (size_t i = 0; i < sizeof good / sizeof *good; i++) { OK(good[i], !web_origin(good[i], &a)); web_text(&a, out); OK("and back", !strcmp(out, good[i])); }
     static const char *const no[] = { "", "null", "example.com", "http://example.com", "http://192.168.1.1", "http://router.lan", "https://", "https://example.com/", "https://Example.com", "https://example.com.",
         "https://.example.com", "https://a..b", "https://user@example.com", "https://example.com:", "https://example.com:0", "https://example.com:443", "https://example.com:99999",
         "https://example.com:080", "https://example.com ", " https://example.com", "https://1", "https://0x7f.1", "https://127.1", "https://1.2.3.256", "https://01.2.3.4", "https://ex\xc3\xa4mple.com",
-        "http://127.0.0.1.evil.test", "http://localhost.evil.test", "http://notlocalhost", "https://[::1", "https://[zz]", "https://[1]", "https://example.com\n", "https://a%2eb", "file:///x", "ftp://example.com", "moz-extension://abc" };
+        "http://localhost", "http://localhost:3000", "http://127.0.0.1", "http://[::1]:8080", "http://app.localhost", "http://127.0.0.1.evil.test", "http://localhost.evil.test", "http://notlocalhost", "https://[::1", "https://[zz]", "https://[1]", "https://example.com\n", "https://a%2eb", "file:///x", "ftp://example.com", "moz-extension://abc" };
     for (size_t i = 0; i < sizeof no / sizeof *no; i++) OK(no[i], web_origin(no[i], &a) == -1);
     char big[600];
     memset(big, 'a', sizeof big);
