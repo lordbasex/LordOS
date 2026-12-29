@@ -67,6 +67,7 @@ static void tell(void) { event("{\"ev\":\"sheet\"}"); }
 /* ---- which vault each browser uses (wplinks.h) ---- */
 
 static WLinks L;                            /* as it was read just now: never used without reading it */
+static int L_bad;                           /* what links() said of it */
 static unsigned version;                    /* times it was written here */
 static struct { unsigned no; char mark[33]; } V[VLIST_MAX];      /* the vaults there are; the first one is V[0] */
 static int nv;
@@ -81,22 +82,26 @@ static int links_write(void) {
 static int links(void) {
     unsigned no[VLIST_MAX];
     char mark[VLIST_MAX][33], whose[33];
-    if (vc_start() || !vplace_count()) { memset(&L, 0, sizeof L); nv = 0; return -2; }
-    int bad = wl_read(&L), n = vplace_marks(no, mark, VLIST_MAX - 1);
+    if (vc_start() || !vplace_count()) { memset(&L, 0, sizeof L); nv = 0; return L_bad = -2; }
+    int n = vplace_marks(no, mark, VLIST_MAX - 1);
+    L_bad = wl_read(&L);
     vplace_whose(whose);
     if (wl_settle(&L, whose, mark, n) && L.n) links_write();
     V[0].no = 0;
     memcpy(V[0].mark, L.main, 33);
     for (int i = 0; i < n; i++) { V[i + 1].no = no[i]; memcpy(V[i + 1].mark, mark[i], 33); }
     nv = n + 1;
-    return bad;
+    return L_bad;
 }
 static const char *mark_of(unsigned no) { for (int i = 0; i < nv; i++) if (V[i].no == no) return V[i].mark; return ""; }
 static int vault_of(const WLink *l) { for (int i = 0; l && !l->end && i < nv; i++) if (V[i].mark[0] && !strcmp(V[i].mark, l->mark)) return (int)V[i].no; return -1; }
 
-/* what every question to a vault carries: ,"of":[…] the browsers that are linked to it now, and the one that is being */
-static size_t of_json(unsigned no, char *out, size_t cap) {
+/* what every question to a vault carries: ,"of":[…] the browsers that are linked to it now, and the one that is being. With a file that
+ * can't be read it isn't said (the vault would let them all go), but for a new link, which makes that file anew */
+static size_t of_json(unsigned no, char *out, size_t cap, int linking) {
     int n = 0;
+    out[0] = 0;
+    if (L_bad && !linking) return 0;
     size_t o = (size_t)snprintf(out, cap, ",\"of\":[");
     for (int i = 0; i < L.n + WEBPW_PEERS; i++) {
         const Peer *p = i < L.n ? NULL : &peers[i - L.n];
@@ -128,7 +133,7 @@ static void say_of(unsigned no) {
     char of[WL_MAX * 24], b[WL_MAX * 24 + 64];
     unsigned gen = vc_vault_open(no);
     if (!gen) return;
-    of_json(no, of, sizeof of);
+    of_json(no, of, sizeof of, 0);
     int id = vault_ask(no, b, (size_t)snprintf(b, sizeof b, "{\"op\":\"web-of\",\"v\":\"main\"%s}", of), NULL);
     if (id > 0) { pend[npend - 1].of = 1; pend[npend - 1].gen = gen; pend[npend - 1].version = version; }
 }
@@ -159,9 +164,10 @@ static void look_at_vaults(double now) {
     for (int i = 0; i < n; i++) {
         unsigned gen = vc_vault_open(no[i]);
         if (seen[i].no == no[i] && seen[i].gen == gen) continue;
+        if (gen && !fresh++ && links()) return;              /* when it can be read */
         seen[i].no = no[i];
         seen[i].gen = gen;
-        if (gen && (fresh++ || links() > -2)) say_of(no[i]);
+        if (gen) say_of(no[i]);
     }
 }
 
@@ -221,7 +227,7 @@ static void ask(Peer *p, int what, const char *verb, const char *with, const cha
     p->ask = what;
     p->st = VAULT;
     p->until = now_s() + VAULT_S;
-    of_json(p->no, t + o, sizeof t - o);
+    of_json(p->no, t + o, sizeof t - o, what == A_LINK);
     size_t n = wp_vault(p->r, verb, with, t, b, sizeof b);
     if (n && what == A_FILL && (fd = fcntl(p->fd, F_DUPFD_CLOEXEC, 3)) < 0) n = 0;
     p->vid = n ? vault_ask(p->no, b, n, fd >= 0 ? &fd : NULL) : -1;

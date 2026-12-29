@@ -92,7 +92,8 @@ int main(void) {
         snprintf(path + strlen(path), 5, ".saw");                 /* what it was told: never the browser's key */
         if ((f = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600)) >= 0) { if (write(f, m.json, m.len) != (ssize_t)m.len || write(f, "\n", 1) != 1) { /* */ } close(f); }
         path[strlen(path) - 4] = 0;
-        if (hello && strcmp(how, "die")) rep(m.id, l);
+        if (strstr(m.json, "\"web-of\"")) rep(m.id, !strcmp(how, "of-none") ? "{\"ok\":true,\"whole\":true,\"has\":[]}" : "{\"ok\":true,\"whole\":false,\"has\":[]}");
+        else if (hello && strcmp(how, "die")) rep(m.id, l);
         else if (!strcmp(how, "lie")) rep(m.id, l);
         else if (!strcmp(how, "wrong")) { for (uint32_t k = 1; k < 4; k++) { rep(m.id - k, l); rep(m.id + k, l); } rep(m.id, "{\"ok\":true,\"state\":\"ask\",\"never\":false}"); }
         else if (!strcmp(how, "unasked")) { for (uint32_t k = 1; k < 3000; k++) rep(k == m.id ? 0 : k, l); rep(m.id, "{\"ok\":true,\"state\":\"ask\",\"never\":false}"); }

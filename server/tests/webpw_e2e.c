@@ -316,6 +316,7 @@ static void categories(const char *key) {
     own("{\"op\":\"web-set\",\"id\":\"%s\",\"off\":false}", bid);
 }
 
+#ifndef WEBPW_LIB                           /* (webpw_vaults_e2e.c uses what is above) */
 /* ---- the file that says which vault each browser uses (wplinks.h), with this lord-vault ---- */
 static char LF[400], LB[400];                /* it, and what lord-vault keeps */
 static int sh(const char *f, ...) { char b[1400]; va_list v; va_start(v, f); vsnprintf(b, sizeof b, f, v); va_end(v); return system(b); }
@@ -444,7 +445,7 @@ int main(int argc, char **argv) {
     setenv("XDG_RUNTIME_DIR", c, 1);
     unsetenv("DBUS_SESSION_BUS_ADDRESS");
     fsops_init(home, "ana");
-    static const WebpwHooks h = { agent, lately, pressed, event, copy };
+    static const WebpwHooks h = { agent, lately, pressed, event, copy, NULL, NULL };
     if (!vc_available()) { printf("webpw-e2e: skipped: needs build/lord-vault\n"); return 77; }
     OK("the socket", !webpw_start(&h));
     snprintf(c, sizeof c, "%s/" WP_SOCK, getenv("XDG_RUNTIME_DIR"));
@@ -464,6 +465,7 @@ int main(int argc, char **argv) {
     }
     OK("a vault", fine(own("{\"op\":\"create\",\"method\":\"password\",\"password\":\"" PW "\",\"targetMs\":60}")));
     if (!fine(L)) printf("  %s\n", L);
+    own("{\"op\":\"set-meta\",\"meta\":{\"autolock\":3600,\"clip\":30}}");      /* (not in the middle of this, on a slow disk) */
     item("Tienda de ejemplo", "ana@example.com", SECRET, SITE "/ingresar", ",{\"k\":\"c1\",\"t\":\"totp\",\"v\":\"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ\"}", id1);
     item("Tienda, trabajo", "ana.trabajo@example.com", "canario-dos", SITE, "", id2);
     item("Banco", "ana", "canario-tres", "https://banco.example.net", "", id3);
@@ -735,10 +737,11 @@ int main(int argc, char **argv) {
     }
     OK("asking all the time doesn't: it locks on time", hello(key, "locked"));
     open_vault();
-    own("{\"op\":\"set-meta\",\"meta\":{\"autolock\":300,\"clip\":30}}");
+    own("{\"op\":\"set-meta\",\"meta\":{\"autolock\":3600,\"clip\":30}}");
     skew += 700;
 
     /* a lord-vault that doesn't answer: what is asked of it has an end, and the connections named to it are closed */
+    s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key); wait_sheet(); answer("pick", id2, "", 0); hear(s, 20);
     int vp = vault_pid(), fds0 = open_fds();
     OK("stopped", vp > 1 && !kill(vp, SIGSTOP));
     for (int i = 0; i < 40; i++) { close(ask("{" KO ",\"op\":\"fill\",\"id\":\"%s\",\"user\":\"x\",\"host\":\"x\",\"what\":\"login\"}", key, id2)); run(0.02); }
@@ -877,3 +880,4 @@ int main(int argc, char **argv) {
     printf("webpw-e2e (%s): %d checks, %d failed\n", kdbx ? ".kdbx" : ".lvault", n, bad);
     return bad != 0;
 }
+#endif

@@ -105,10 +105,10 @@ def scenario(level, seed_dir, seed):
         r = b.ask('hello')
         check('"locked"' in r, f'the vault is locked ({r})')
         # 1. the person comes to the computer (the agent had opened Notes: until then the input is its), opens it and asks
-        check('"refused"' in b.ask('unlock', key=''), 'the agent has opened an app: no window of Passwords for the browser')
+        check('"refused"' in b.ask('unlock'), 'the agent has opened an app: no window of Passwords for the browser')
         person_at(a, 640, 300)
         time.sleep(3.3)
-        s = b.start('unlock', key='')
+        s = b.start('unlock')
         time.sleep(4)
         type_as_person(a, seed['password'])
         r = b.end(s)
@@ -138,7 +138,7 @@ def scenario(level, seed_dir, seed):
             check('"refused"' in r, f'{when}: no code')
             r = b.ask('save', origin=SITE, user='x@example.com', password='made-up')
             check('"refused"' in r, f'{when}: nothing saved, nor asked')
-            r = [b.ask('pick', origin=SITE, what='login'), b.ask('generate'), b.ask('lock'), b.ask('pair', key=''), b.ask('open', key=''), b.ask('unlock', key='')]
+            r = [b.ask('pick', origin=SITE, what='login'), b.ask('generate'), b.ask('lock'), b.ask('pair'), b.ask('open'), b.ask('unlock')]
             check(all('"refused"' in x for x in r), f'{when}: no question, new password, lock, link or window ({[x[:40] for x in r if "refused" not in x]})')
             check('"ready"' in b.ask('hello'), f'{when}: the vault is as it was')
 
