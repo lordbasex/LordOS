@@ -805,15 +805,19 @@ memory above 4 GB, which among these Macs, as far as we know, only the Mac Pro a
 - **Why not `nokaslr`:** it also avoids the panic, by a fixed place low in memory. But it takes a protection away from the kernel, and the wrong map of the second fault stays, for
   every later call to the firmware. No other option of Linux is narrower: none limits only where the kernel goes, and none fixes the map.
 
-**What it costs.** The system can't read or change the firmware's variables:
+**What it costs,** for whoever uses one of these computers. Once LordOS is running it can't ask the firmware for anything:
 
-- **No boot entry of LordOS's.** It starts from `EFI/BOOT`. `efibootmgr` says "EFI variables are not supported on this system".
-- **No restart into the firmware's settings from the system** (`systemctl reboot --firmware-setup`). LordOS has no button for it on any computer. The boot menu's own
-  "UEFI Firmware Settings" doesn't depend on the option, since GRUB asks before Linux starts; it shows only if the firmware offers it.
-- **No firmware updates through `fwupd`'s UEFI way.** LordOS doesn't include `fwupd`.
-- **The clock works as before:** Linux reads and sets the computer's own clock chip (`rtc_cmos`), not the firmware's.
-- **Turning off and restarting** go through ACPI, as on other PCs. Some tablets of 2013 to 2015 without ordinary ACPI power control turn off through the firmware
-  (`efi_poweroff_required`); there the screen may stay on after turning off, and the power button has to be held. Not tried.
+| | With the option |
+|---|---|
+| Starting the installed LordOS, alone on the disk | It starts from `EFI/BOOT`, the place a firmware looks when it has no entry. Resetting the firmware (PRAM) doesn't break that. Tried in QEMU with empty firmware variables. On a real Mac: not tried |
+| Starting it beside macOS | Hold **Option** at power-on and choose the disk called "EFI Boot" (owners of other Linux systems describe it that way). Without the key, expect macOS to start. LordOS can't make itself the default, and doesn't say it does. Not tried on a Mac |
+| LordOS's name in the firmware's list | None. `efibootmgr` says "EFI variables are not supported on this system" |
+| The clock | As always: Linux reads and sets the computer's own clock chip (`rtc_cmos`), not the firmware's |
+| Restarting and turning off | As always, through ACPI. Some tablets of 2013 to 2015 turn off only through the firmware (`efi_poweroff_required`): there the screen may stay on, and the power button has to be held. Not tried |
+| "Restart into the firmware's settings" from the system (`systemctl reboot --firmware-setup`) | Doesn't work. LordOS has no button for it on any computer, and a Mac has no such settings. On a PC or a tablet, its own key at power-on still opens them, and so does "UEFI Firmware Settings" in the boot menu when the firmware offers it: GRUB asks before Linux starts |
+| Firmware updates through `fwupd`'s UEFI way | Not possible. LordOS doesn't include `fwupd` |
+
+An owner of a MacBook2,1 [reports](https://gist.github.com/schmonz/b1c7fe7c8f784f07de117a08412e3268) that Ubuntu starts by itself there after marking its loader for Apple's firmware with `hfs-bless`. LordOS doesn't do that.
 
 **Other systems' entries:** another Linux that LordOS's boot menu offers starts with its own options, so it can stop as described here.
 
