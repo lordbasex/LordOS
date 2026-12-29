@@ -4,7 +4,7 @@
 // ctx, from the window: { path, name, all: its ways now, info, ways(list): there are these now, reread(): the list is what the file says, note(text): said
 // over the list, or halfway(…), ask(a): a sheet of sdk/safesheets.jsx (the recovery key, busy…), live(): is the window still there }
 import { useEffect, useRef, useState } from 'react';
-import { safes, safeParts, safeModel as M, safeSettingsModel as S, notify, oweRecovery, formatDate, formatTime, direction, t as tr } from '@lordos/sdk';
+import { safes, safeParts, safeModel as M, safeSettingsModel as S, notify, oweRecovery, formatDate, formatTime, locale, t as tr } from '@lordos/sdk';
 
 export const { Secret, NewPassword, Unlock, useUnlock, useSafeKey, useKeyEntry, SafeKey, Step, Problem, Waiting } = safeParts;
 export const wayName = (w) => (w?.label ? w.label : tr(safeParts.WAY_LABEL[w?.kind] || safeParts.WAY_LABEL.key));
@@ -14,11 +14,11 @@ export const halfway = (was) => ({ was });
 // (all null: the file can't be read now, so what opens it isn't known)
 export function halfwayText({ was }, all) {
   if (!all) return tr('safes.cfg.halfway');
-  const { now, gone } = S.sinceThen(was, all), both = [...now, ...gone], date = (w) => (w.added ? new Date(w.added) : null);
+  const { now, gone } = S.sinceThen(was, all), both = [...now, ...gone], date = (w) => (w.added ? new Date(w.added) : null), lang = String(locale.get().lang).split('-')[0];
   // a key that needs the password too says it, or it would read as one that opens alone. Two with the same name are told apart by when they were added
   const called = (w) => (w.kind === 'both' && w.label ? tr('safes.cfg.halfway.both', { key: w.label }) : wayName(w));
   const name = (w) => { const n = called(w), d = date(w); return d && both.filter((x) => called(x) === n).length > 1 ? `${n} (${formatDate(d, 'numeric')} ${formatTime(d)})` : n; };
-  const list = (l) => l.map(name).join(direction() === 'rtl' ? '، ' : ', ');
+  const list = (l) => l.map(name).join(['ar', 'fa', 'ur'].includes(lang) ? '، ' : ['ja', 'zh'].includes(lang) ? '、' : ', ');
   return [tr('safes.cfg.halfway'), now.length ? tr('safes.cfg.halfway.now', { ways: list(now) }) : '', gone.length ? tr('safes.cfg.halfway.gone', { ways: list(gone) }) : ''].filter(Boolean).join(' ');
 }
 

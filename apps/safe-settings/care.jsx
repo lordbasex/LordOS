@@ -21,11 +21,11 @@ export function copyOf(path, info, st, api = backup) {
     now = () => ({ checking: st?.checking, available: st?.destAvailable });
   }
   const at = (a) => (a.job === undefined ? [] : [a]);
-  const c = copiesOf({ rel, jobs, now, sets: st?.keySets, list: (a) => api.list(...at(a)), ls: (id, dir, a) => api.ls(id, dir, ...at(a)), changed });
+  const c = copiesOf({ rel, jobs, now, sets: st?.keySets, list: (a) => api.list(...at(a)), ls: (id, dir, a) => api.ls(id, dir, ...at(a)), changed, partial: ['damaged', 'newer'].includes(st?.settings) });
   return { ...c, before: c.before ? changed : 0 };
 }
 
-export function Care({ ctx, open, locked, onCloseSafe, closing, onSheet }) {
+export function Care({ ctx, open, locked, gone, onCloseSafe, closing, onSheet }) {
   const st = useBackup(), narrow = useNarrow(640);
   const c = useMemo(() => (getApp('backup') ? copyOf(ctx.path, ctx.info, st) : { state: 'none' }), [ctx.path, ctx.info, st]);
   const when = c.time ? new Date(c.time * 1000) : null;
@@ -39,7 +39,7 @@ export function Care({ ctx, open, locked, onCloseSafe, closing, onSheet }) {
     {c.before ? <Note icon="copies" title={tr('safes.cfg.copies.old')}>{tr('safes.cfg.copies.oldWhy', { date: day(c.before) })}</Note> : null}
     {safeCan('check') || safeCan('renew') ? <Card title={tr('safes.cfg.care.title')}>
       {safeCan('check') ? <Item icon="care" stack={narrow} title={tr('safes.cfg.look.title')} last={!safeCan('renew')} sub={[tr('safes.cfg.look.each'), ctx.info?.checked ? tr('safes.cfg.look.last', { date: day(ctx.info.checked), time: formatTime(new Date(ctx.info.checked)) }) : ''].filter(Boolean).join(' ')}>
-        <Btn label={tr('safes.cfg.look.now')} disabled={open} onClick={() => onSheet({ kind: 'look' })} />
+        <Btn label={tr('safes.cfg.look.now')} disabled={open || gone} onClick={() => onSheet({ kind: 'look' })} />
       </Item> : null}
       {safeCan('renew') ? <Item icon="lock" stack={narrow} title={tr('safes.cfg.renew.title')} sub={tr('safes.cfg.renew.why')} last><Btn label={tr('safes.cfg.renew.make')} disabled={open || locked} onClick={() => onSheet({ kind: 'renew' })} /></Item> : null}
     </Card> : null}

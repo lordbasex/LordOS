@@ -45,7 +45,7 @@ export function File({ ctx, open, still, onCloseSafe, closing, onFolder }) {
         <SafeMeter space={space} />
         {info?.used ? <T s={12} dim>{tr('safes.cfg.space.file', { used: formatBytes(info.used), max: formatBytes(info.size) })}</T> : null}
       </View>
-      {safesGrow() && !open ? <Item stack={narrow} title={tr('safes.cfg.smaller')} sub={tr('safes.cfg.smallerWhy')} last><Btn label={tr('safes.menu.smaller')} onClick={() => ctx.ask({ kind: 'smaller', path })} /></Item> : null}
+      {safesGrow() && !open ? <Item stack={narrow} title={tr('safes.cfg.smaller')} sub={tr('safes.cfg.smallerWhy')} last><Btn label={tr('safes.menu.smaller')} disabled={still} onClick={() => ctx.ask({ kind: 'smaller', path })} /></Item> : null}
     </Card>
     <Card title={tr('safes.cfg.file.title')}>
       <Item stack={narrow} title={tr('safes.cfg.file.name')} sub={tr('safes.cfg.file.nameWhy')}>

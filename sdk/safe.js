@@ -248,8 +248,8 @@ const chain = (p, ok, bad) => { const q = p.then(ok, bad); q.cancel = p.cancel; 
 
 const idsOf = (l) => (Array.isArray(l) ? l.filter((x) => typeof x === 'string' || typeof x === 'number') : []);
 const codes = new Map();                              // a change → the recovery key it made
-// a change that is over with no answer to give: its key isn't kept any longer
-const forgets = (change) => (e) => { if (e?.code === 'change-gone') codes.delete(change); throw e; };
+// a change that is over with no answer to give: its key isn't kept any longer. (unsure: after an end or an undo; after a step it can still be undone)
+const forgets = (change, ...ends) => (e) => { if (['change-gone', ...ends].includes(e?.code)) codes.delete(change); throw e; };
 
 export const safes = {
   available: safesAvailable,
@@ -307,14 +307,14 @@ export const safes = {
     if (r.recovery) codes.set(args.change, r.recovery);
     return { ways: waysOf(r.ways), made: idsOf(r.made), bring: idsOf(r.bring), recovery: String(r.recovery || ''), noPin: r.noPin === true, left: leftOf('step', r.left) };
   }, forgets(args.change)),
-  finish: (path, args, fields, step) => chain(ask('finish', path, { args, fields, step }), (r) => { codes.delete(args.change); return { ways: waysOf(r.ways), kept: r.kept, left: leftOf('finish', r.left) }; }, forgets(args.change)),
+  finish: (path, args, fields, step) => chain(ask('finish', path, { args, fields, step }), (r) => { codes.delete(args.change); return { ways: waysOf(r.ways), kept: r.kept, left: leftOf('finish', r.left) }; }, forgets(args.change, 'unsure')),
   // → { ways, back }: back, the change had made a new recovery key, which opens nothing now: the one from before is the good one
   undo: (path, change) => chain(ask('undo', path, { args: { change } }), (r) => {
     const code = codes.get(change) || '';
     codes.delete(change);
     if (code) forgetKey(code);
     return { ways: waysOf(r.ways), back: r.recovery === 'before' || (!!code && r.recovery !== 'same'), left: leftOf('undo', r.left) };
-  }, forgets(change)),
+  }, forgets(change, 'unsure')),
   rename: (path, id, label) => { if (!mine() || !safeChangeable() || !safeCan('rename')) return false; try { return !!safeApi().rename(path, membersOf('rename', { id, label: fitLabel(label) })); } catch (e) { return false; } },
   tryWay: (path, args, fields, step) => ask('tryWay', path, { args, fields, step }),
   keep: (path, args, fields, step) => ask('keep', path, { args, fields, step }),

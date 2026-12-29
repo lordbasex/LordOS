@@ -372,6 +372,10 @@ win(null); await flush();
 {
   const OLD = `${HOME}/Old papers.safe`, A = `${HOME}/A/In/Papers.safe`, B = `${HOME}/B/In/Papers.safe`;
   let since = 0;
+  // of the window alone: what is under the last box that isn't over Passwords' list too
+  const up = (id) => { const l = []; for (let n = id; n; n = parents.get(n)) l.push(n); return l; };
+  const its = (id) => { const at = [...texts].filter(([i, x]) => i > since && x === 'safes.cfg.file' && inTree(i)).pop()?.[0], other = new Set(up([...texts].filter(([i, x]) => x === 'safes.menu.new' && inTree(i)).pop()?.[0])), root = up(at).filter((n) => !other.has(n)).pop(); return id > since && inTree(id) && up(id).includes(root); };
+  const inside = () => [...texts].filter(([id]) => its(id)).map(([, x]) => String(x));
   const now = () => [...texts].filter(([id]) => id > since && inTree(id)).map(([, x]) => String(x)), says = (k) => now().some((x) => x.includes(k));
   const settle = async () => { for (let i = 0; i < 4; i++) await flush(); }, asks = (p) => asked.filter((a) => a[0] === 'info' && a[1] === p).length;
   const move = async (from, to) => { files.delete(from); files.add(to); uuids.set(to, uuids.get(from) || ''); uuids.delete(from); S.safeMoved(from, to); await settle(); };
@@ -404,9 +408,37 @@ win(null); await flush();
   const gone = async () => { files.delete(DOC); S.safeMoved(DOC, `${HOME}/nowhere.safe`); await settle(); };
   await gone();
   check('one that was: its list stays, and says why it can\'t be read', says('The new one') && says('safes.err.missing') && says('safes.cfg.lastKnown') && says('remotedesk.tryAgain'), JSON.stringify(now()));
-  files.add(DOC); uuids.set(DOC, uuids.get(OLD));
+  // (what is on screen now, and not what was drawn before: only this window's tree)
+  uuids.set(DOC, ''); files.add(DOC); control.add(DOC, { length: 12, key: 'The new one', anew: true });
+  await open(); await press('safes.cfg.recovery.new');
+  check('a sheet is open', says('safes.cfg.next'), JSON.stringify(now()));
+  await gone();
+  check('it stays while its file can\'t be read', says('safes.cfg.next'), JSON.stringify(now()));
+  files.add(DOC); uuids.set(DOC, uuids.get(OLD)); control.openNow(DOC); await settle();
   S.safeMoved(`${HOME}/nowhere.safe`, DOC); await settle();
   check('another safe in its place isn\'t taken for it', says('The new one') && says('remotedesk.tryAgain'), JSON.stringify(now()));
+  check('the sheet that was open was for the other one: it is closed', !says('safes.cfg.next'), JSON.stringify(now()));
+  check('nor is that one\'s being open said of it', inside().includes('safes.state.closed') && !inside().includes('safes.state.open'), JSON.stringify(inside()));
+  {
+    // everything that can be pressed, in every section: that safe is read, and nothing else is asked of it
+    const from = asked.length, seen = new Set(), missed = [], last = Math.max(...texts.keys());
+    for (const s of ['ways', 'closing', 'file', 'care']) {
+      await press(`safes.cfg.${s}`);
+      for (const x of [...new Set(inside())]) if (!seen.has(`${s} ${x}`)) {
+        seen.add(`${s} ${x}`);
+        if (!inside().includes(x)) await press(`safes.cfg.${s}`);     // (one of the sidebar went to its section)
+        const n = parents.get([...texts].filter(([id, y]) => y === x && its(id)).pop()?.[0]);
+        if (!n) missed.push(`${s} ${x}`);
+        if (n) { for (const e of ['down', 'up', 'click']) globalThis.__lordEvent(e, n, 40, 150, 0, 0); await flush(); }
+      }
+    }
+    await settle();
+    const READS = ['info', 'list', 'mountOf', 'outside', 'seen', 'wasOpen', 'publish', 'rescued'], did = asked.slice(from).filter((a) => !READS.includes(a[0]));
+    // (nor opens a sheet that would: every one has its Cancel)
+    const begun = [...texts].filter(([id, x]) => id > last && (x === 'files.cancel' || String(x).startsWith('safes.smaller.'))).map(([, x]) => x);
+    check('and nothing in the window can ask anything of it', did.length === 0 && seen.size > 30 && !begun.length && !missed.length, JSON.stringify([did.map((a) => a[0]), seen.size, begun, missed]));
+  }
+  await S.safes.close(DOC); await settle();
 
   uuids.set(DOC, uuids.get(A) || ''); control.add(DOC, { length: 12, key: 'The new one', anew: true }); await open();
   await gone(); files.add(DOC); await press('remotedesk.tryAgain');
@@ -431,6 +463,20 @@ win(null); await flush();
   files.clear(); for (const f of before) files.add(f);
   uuids.clear(); for (const [k, v] of ids) uuids.set(k, v);
   control.add(DOC, { length: 12 }); S.forgetSafe(OLD); await flush();
+}
+
+// a guided change that is over without an answer to give: its new recovery key isn't kept for what comes after
+{
+  const native = lord.safe, CODE = '7KQ2M-XW4TB-9HRF3-C8VNZ-P5D1J-G6YSE-2TKMA-R4BXQ', ways = [{ id: 'r', kind: 'recovery' }], id = { n: 9000 };
+  const answer = (what, json) => () => { const n = ++id.n; setTimeout(() => globalThis.__lordSafe(n, what, JSON.stringify(json)), 0); return n; };
+  const after = async (code) => {
+    lord.safe = { ...native, step: answer('done', { ways, made: ['r'], bring: [], recovery: CODE }), finish: answer('error', { code }), undo: answer('done', { ways }), noted: () => true };
+    await S.safes.step(DOC, { change: 'c1', kind: 'recovery' }, {});
+    try { await S.safes.finish(DOC, { change: 'c1', proof: 'key' }, {}); } catch (e) { /* it is what is wanted */ }
+    return (await S.safes.undo(DOC, 'c1')).back;
+  };
+  check('kept while it can be undone, and not once it is over', await after('wrong') === true && await after('change-gone') === false && await after('unsure') === false);
+  lord.safe = native;
 }
 
 // a disk that fails in the middle of a change of its ways: what each answer says, and never a plain success (safenative.js `left`)

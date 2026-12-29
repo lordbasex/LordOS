@@ -341,6 +341,17 @@
     await sleep(900);
     step('and what doesn\'t any more, as the list changes', says(`${starts('safes.cfg.halfway.now')}${T('safes.cfg.halfway.both', { key: D })}`) && says(T('safes.cfg.halfway.gone', { ways: D })));
     await shot('n-halfway-gone');
+    // the window has gone, and what was added couldn't be taken off: a notice says the same
+    await both(); await joining(); await click('safes.cfg.next', null, 900);
+    X.fail('undo', 'failed');
+    const old = sdk.notifications.get().map((n) => n.id);
+    await shut();
+    const told = () => sdk.notifications.get().filter((n) => !old.includes(n.id)).map((n) => String(n.body).replace(/\u200f/g, ''));
+    await until(() => told().length > 0);
+    step('with no window it is told in a notice, with what opens it now', told().length === 1 && told()[0].startsWith(T('safes.cfg.halfway')) && told()[0].includes(T('safes.cfg.halfway.both', { key: D })), JSON.stringify(told()));
+    win = null;
+    await shot('n-halfway-notice');
+    for (const n of sdk.notifications.get()) sdk.dismissNotification(n.id);
 
     // a change that was cut
     set({ id: 'k', kind: 'key', label: D, dev: D, pin: false }, { id: 'b', kind: 'both', label: D, dev: D, len: 16, pin: false });

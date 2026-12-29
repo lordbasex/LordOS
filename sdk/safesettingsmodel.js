@@ -147,13 +147,15 @@ export function lastCopy(snaps, name, listed, max = 3) {
 //   'none' nothing makes backups   'outside' it is in none of them   'copied' the newest one that has it: time   'never' every one that was looked at was read, and it isn't in it
 //   'reading'   'away' its disk isn't here   'unknown' it can't be known: why 'locked' (encrypted, and not open now) or ''
 // jobs: [{ id, sources, exclude, dests: [{ id, include }] }], backup.config({ jobs: true })'s. now(job, dest): that destination's status; sets: status.keySets
+// partial: there are more jobs than these, that can't be read (status.settings)
 // list(at) and ls(id, dir, at): backup's. changed: ms, when the newest thing that opens the safe was added; before: a copy from before it was found
-export function copiesOf({ rel, jobs, now, sets = [], list, ls, changed = 0 }) {
+export function copiesOf({ rel, jobs, now, sets = [], list, ls, changed = 0, partial = false }) {
   const under = (x, p) => x === p || x === '' || p.startsWith(`${x}/`);
   const all = (jobs || []).flatMap((j) => (j.dests || []).map((d) => ({ j, d })));
-  if (!all.length) return { state: 'none' };
+  const more = { state: 'unknown', why: '' };
+  if (!all.length) return partial ? more : { state: 'none' };
   const its = all.filter(({ j, d }) => rel && j.sources.some((x) => under(x, rel)) && !(j.exclude || []).some((x) => under(x, rel)) && (!d.include || d.include.some((x) => under(x, rel))));
-  if (!its.length) return { state: 'outside' };
+  if (!its.length) return partial && rel ? more : { state: 'outside' };
   const cut = rel.lastIndexOf('/'), dir = cut < 0 ? '' : rel.slice(0, cut), name = rel.slice(cut + 1);
   let time = 0, before = false;
   const found = new Set();
@@ -182,6 +184,6 @@ export function copiesOf({ rel, jobs, now, sets = [], list, ls, changed = 0 }) {
   }
   if (time) return { state: 'copied', time, before };
   for (const x of ['reading', 'locked', 'unknown', 'away']) if (found.has(x)) return x === 'locked' || x === 'unknown' ? { state: 'unknown', why: x === 'locked' ? x : '' } : { state: x };
-  return { state: 'never' };
+  return partial ? more : { state: 'never' };
 }
 const UNREAD = ['backup.keysLost', 'backup.keysLeftOut', 'backup.keysUnread', 'backup.keysOther', 'backup.keysGone', 'backup.readFailed'];

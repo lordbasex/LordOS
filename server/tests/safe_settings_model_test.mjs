@@ -1,6 +1,7 @@
 // safe_settings_model_test.mjs — sdk/safesettingsmodel.js (docs/SAFE-SETTINGS.md): what a safe needs to be opened, and how to go from one to another.
 // The one that matters: in every change, after every step, something that isn't only the recovery key still opens it. `node tests/safe_settings_model_test.mjs`
 import * as S from '../../sdk/safesettingsmodel.js';
+import { readFileSync } from 'node:fs';
 import { fitLabel, waysOf } from '../../sdk/safemodel.js';
 
 let pass = 0, fail = 0;
@@ -143,6 +144,15 @@ same('where its file can go', [go({}), go({ to: '/a/P.safe' }), go({ taken: true
     same(`not known: ${what}`, copies({ a: no, b }), { state: 'unknown', why: '' });
   same('its disk isn\'t here', copies({ a: no, b: { ...no, is: { available: false } } }), { state: 'away' });
   same('not looked at yet', [copies({ a: no, b: { ...no, is: { available: null } } }), copies({ a: no, b: { ls: null } })], [{ state: 'reading' }, { state: 'reading' }]);
+  // over every status that Backups' own tests have, with their settings
+  const all = JSON.parse(readFileSync(new URL('./fixtures/backup-status-jobs.json', import.meta.url), 'utf8'));
+  const real = (x, ls, edit) => { const { config, status } = JSON.parse(JSON.stringify(x)); edit?.(status); return S.copiesOf({ rel: 'Documents/Clients/P.safe', jobs: config.jobs, sets: status.keySets, partial: ['damaged', 'newer'].includes(status.settings), list: () => [{ id: '1', time: 5 }], ls,
+    now: (j, d) => status.jobs.find((y) => y.id === j.id)?.dests.find((y) => y.id === d.id) || { available: null } }); };
+  const cases = Object.entries(all).filter(([, x]) => x?.config?.jobs && Array.isArray(x.status?.jobs)), has = () => [{ name: 'P.safe' }], none = () => [];
+  same('found, in each of them that has a place', cases.filter(([, x]) => real(x, has).state !== 'copied').map(([k, x]) => `${k} ${real(x, has).state}`), ['new none', 'left outside']);
+  same('never "it isn\'t there" while a place is away or wasn\'t looked at', [real(all.several, none).state, real(all.one, none).state], ['reading', 'never']);
+  same('Backups\' own settings can\'t be read whole: there may be more', [real(all.damaged, none), real(all.newer, none)], [{ state: 'unknown', why: '' }, { state: 'unknown', why: '' }]);
+  same('and with keys', [0, 1].map((open) => real(all.one, none, (s) => { s.jobs[0].dests[0].keys = 'k'; s.keySets = [{ id: 'k', open }]; })), [{ state: 'unknown', why: 'locked' }, { state: 'never' }]);
   const only = (rel, job) => S.copiesOf({ rel, jobs: [{ id: 'j', sources: ['Documents'], exclude: ['Documents/tmp'], dests: [D('a', { include: ['Documents/work'] })], ...job }], now: () => ok1, list: () => [], ls: () => [] }).state;
   same('what is copied', [only('Documents/work/P.safe'), only('Documents/P.safe'), only('Documents/tmp/P.safe'), only('Documents2/P.safe'), only(''), only('Documents/work/P.safe', { dests: [] })], ['never', 'outside', 'outside', 'outside', 'outside', 'none']);
 }

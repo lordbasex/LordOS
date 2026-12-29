@@ -28,22 +28,24 @@ function useHere() {
 }
 
 // Whose settings these are: the LUKS uuid in the header, never the path or the name, which another safe may have by now. The first that is read at the path
-// it was opened for is the one. → { own(info): is that file this safe, going: a move is being looked at, again(): read it once more }
+// it was opened for is the one. → { own(info): is that file this safe, wrong: it isn't, going: a move is being looked at,
+// again(): read it once more }. onOther(anew): what was begun was for the safe of before; anew, the window is now the other one's
 function useSame({ path, setPath, args, reread, onOther }) {
   const [uuid, setUuid] = useWindowState('uuid', '');
-  const [going, setGoing] = useState(false);
+  const [going, setGoing] = useState(false), [wrong, setWrong] = useState(false);
   const who = useRef(uuid), where = useRef(path), other = useRef(onOther), asked = useRef(args), afresh = useRef(false), again = useRef(reread);
   const to = useRef('');                                      // where it was said to go, until something of its own is read
   where.current = path; other.current = onOther;
   const own = (i) => {
     if (i.uuid && i.uuid !== who.current) {
-      if (who.current && !afresh.current) return false;
-      if (who.current) other.current();
+      if (who.current && !afresh.current) { setWrong(true); other.current(false); return false; }
+      if (who.current) other.current(true);
       who.current = i.uuid;
       setUuid(i.uuid);
     }
     afresh.current = false;
     to.current = '';
+    setWrong(false);
     return true;
   };
   // asked for again by the person: the safe that is at that path now, whichever it is
@@ -70,7 +72,7 @@ function useSame({ path, setPath, args, reread, onOther }) {
     });
     return () => { turn = -1; clearTimeout(timer); stop(); };
   }, []);
-  return { own, going, again: () => again.current() };
+  return { own, wrong, going, again: () => again.current() };
 }
 
 export default function SafeSettings() {
@@ -87,13 +89,14 @@ export default function SafeSettings() {
   const [folder, setFolder] = useState(null);              // the folder dialog: { title, start, pick(dir) }
   const [shutting, setShutting] = useState(false);
   const prefs = useSettings();
-  const reread = () => setRound((n) => n + 1), up = useRef(true);
+  const reread = () => setRound((n) => n + 1);
+  const up = useRef(true);
   useEffect(() => () => { up.current = false; }, []);
-  const same = useSame({ path, setPath, args, reread, onOther: () => { setSheet(null); setAsked(null); setPick(null); setDraft(null); setNote(''); } });
+  const same = useSame({ path, setPath, args, reread, onOther: (anew) => { setSheet(null); setAsked(null); setPick(null); setDraft(null); setFolder(null); if (anew) setNote(''); } });
   const [info, failed, patch] = safeParts.useInfo(path, round, same.own);
   const map = useSafes(), here = useHere();
   const side = useSidebar(760, 'safe');
-  const open = M.isOpenState(map[path]), name = M.safeName(path);
+  const open = !same.wrong && M.isOpenState(map[path]), name = M.safeName(path);
   useEffect(() => { settingsShows(id, path); return () => settingsShows(id, null); }, [id, path]);
   useEffect(() => { if (args?.section) { setPage(S.sectionOf(args.section)); setPick(null); } }, [args]);
   useEffect(() => { setError(''); }, [page]);
@@ -109,7 +112,7 @@ export default function SafeSettings() {
   const guard = useUnsavedClose(() => changed, { name, onSave: save });
   if (!path || (!info && failed)) return <EmptyState icon={<Icon />} title={name || tr('safes.cfg.title')} hint={safeParts.errText(failed || 'missing')} />;
   // it can't be read now, or isn't there any more: what was read last stays, and so does what is being said, but nothing is begun
-  const still = !here || !!failed || same.going;
+  const gone = !!failed || same.going, still = !here || gone;
   // one confirmation for a whole change, and the two together: where this lord-server can (sdk/safenative.js begin)
   const guided = safeCan('begin'), modes = S.modesFor({ both: guided }, S.modeOf(all).mode);
   const mode = S.modeOf(all).mode;
@@ -166,8 +169,8 @@ export default function SafeSettings() {
           {note ? <Note warn icon="lock" actions={<Pill label={tr('files.close')} onClick={() => setNote('')} />}>{typeof note === 'string' ? note : halfwayText(note, failed ? null : all)}</Note> : null}
           {failed ? <Note warn title={safeParts.errText(failed)} actions={<Pill label={tr('remotedesk.tryAgain')} disabled={same.going} onClick={same.again} />}>{tr('safes.cfg.lastKnown')}</Note> : null}
           {!info ? <safeParts.Waiting /> : page === 'closing' ? <Closing value={draft || closing} onChange={setDraft} locked={still} keys={S.keysOf(all).length > 0} />
-            : page === 'file' ? <File ctx={ctx} open={open} still={!!failed || same.going} onCloseSafe={shut} closing={shutting} onFolder={setFolder} />
-              : page === 'care' ? <Care ctx={ctx} open={open} locked={still} onCloseSafe={shut} closing={shutting} onSheet={setSheet} />
+            : page === 'file' ? <File ctx={ctx} open={open} still={gone} onCloseSafe={shut} closing={shutting} onFolder={setFolder} />
+              : page === 'care' ? <Care ctx={ctx} open={open} locked={still} gone={gone} onCloseSafe={shut} closing={shutting} onSheet={setSheet} />
                 : <Ways ctx={ctx} pick={pick} onPick={setPick} locked={still} modes={modes} leave={prefs.safes?.leavePin} onLeave={leaveIt} going={!!sheet} onSheet={(s) => { setNote(''); setSheet(s); }} />}
           <safeParts.Problem>{error}</safeParts.Problem>
         </ScrollView>

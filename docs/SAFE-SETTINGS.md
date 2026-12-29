@@ -239,7 +239,7 @@ a safe can't be is refused with its reason (`placeFor`). *Achicar…* (#633) and
   dates, and `ls()` the safe's folder in each backup, which is only names, sizes and dates. **With encrypted backups that are locked it can't count them**, and says *no se puede saber:
   tus copias están bloqueadas*, and where to open them.
 - **With several jobs and places, all of them are looked at** (`copiesOf` in `safesettingsmodel.js`). *No está en tus últimas copias* is said only when every place that should have it was read: one that is
-  locked, damaged, away, made with other keys or that couldn't be read is said as what it is, and never as "it isn't there". The newest copy, wherever it is, is the one that counts.
+  locked, damaged, away, made with other keys or that couldn't be read is said as what it is, and never as "it isn't there". The same when Backups' own list of jobs couldn't be read whole. The newest copy, wherever it is, is the one that counts.
 - *Revisarla…*: today a safe is checked each time it opens. This would do it when asked, writing nothing (W7), and look at both copies of its header.
 - *Rescatar sus archivos…* (#633), only when a check couldn't repair it.
 - *Pasar todo a una caja fuerte nueva…* (U5): what to do after a loss.
@@ -456,7 +456,7 @@ which encrypts nothing. Every name, date and number is made up. Off screen, Span
   something of before may have gone already. A key that opens only together with the password is called so. Two ways with the same name are told apart by their date. When the window has gone, a notice says it.
 - **Whose window it is.** The window belongs to the safe with that LUKS uuid (`info`'s `uuid`), not to a path or a name. When a file or a folder above it is renamed or moved, it goes with it only if the file that is
   there now has the same uuid, and only for moves made while it is open: *Papers* renamed *Old papers*, and a new *Papers* made after, are two safes. If the file goes, or another safe is in its place, what was read
-  last stays, with why and **Try Again**, and nothing can be changed. The person asking for it again at that path opens the safe that is there.
+  last stays, with why and **Try Again**, and nothing in the window acts on that file: a sheet that was open closes when it is another safe. The person asking for it again at that path opens the safe that is there.
 - **What an agent does elsewhere doesn't touch it:** a read that is refused because an agent's input was being handled is made again a moment later, and the sheet that is open stays as it was.
 - **Changing a password for the same one changes nothing:** it is said, and nothing is asked of the safe.
 - **A recovery key made in a change that is then cancelled opens nothing.** The window says so, or the person would keep a paper that is no use.
