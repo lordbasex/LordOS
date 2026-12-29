@@ -22,6 +22,7 @@ const NEVER_VAULT = {
   mailkey: 'the form of a mail key has no Save', denied: 'to another program than Passwords, or a request it doesn’t make',
   'bad-owner': 'the keyring’s, to a program', 'no-keyring': 'as bad-owner: sdk/vault.js has its own words for it',
   'no-key': 'to Mail’s own signing, in lord-server (mail/mailkeys.c)', 'no-vault': 'as no-key', pipe: 'as no-key',
+  stays: 'a safe or a mail key, which have no Move to Another Vault (Move.jsx canMove)', part: 'the window asks what to do, with what would be missing (Move.jsx)',
 };
 const NEVER_MAILPRIV = {
   'no-signing-key': 'to Mail’s own signing and reading, in lord-server (mail/mailkeys.c)', 'not-for-me': 'as no-signing-key', 'recipient-key': 'as no-signing-key',
@@ -57,9 +58,10 @@ export function checkNative({ quiet = false } = {}) {
   for (const f of here('assets/locales/en', /\.json$/)) for (const k of Object.keys(JSON.parse(fs.readFileSync(path.join(root, f), 'utf8')))) en[`${path.basename(f, '.json')}.${k}`] = 1;
   const problems = [];
 
-  const vault = words(here('server/src/vault', /^(vault|vkdbx|vmodel|vimport|keyring|mailkeys|kdbx|kdbxw|kdbxmap|kways)\.c$/), [
+  const vault = words(here('server/src/vault', /^(vault|vkdbx|vmodel|vimport|keyring|mailkeys|kdbx|kdbxw|kdbxmap|kways|vmove)\.c$/), [
     /\breply_err\(\w+, [^,;]+, ([^;]*);/g,                                     // the answer itself
     /\bsnprintf\((?:err|e2|l->err|k->why), [^,;]+, (?:"%s", )?([^;]*);/g,      // a reason on its way to one
+    /(?:\*|->)why = ([^;]*);/g, /\bwhy = ([^;]*);/g,                            // the same, by its pointer: tries_of (vkdbx.c), vmove.c
     /\breturn fail\(([^;]*);/g, /\bbad = ((?:(?!new_field|FAILS|own_path|carry_list)[^;])*);/g, /\breturn ("random");/g,
     /\bstatic const char \*\w+\([^)]*\) \{((?:(?!\n\})[\s\S])*?return "bad-text"[\s\S]*?)\n\}/g,   // kdbxw.c: what can't be written
   ]);

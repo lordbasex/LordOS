@@ -301,6 +301,10 @@ that is plugged in says *connected now*. That isn't in the file: `key-state` wit
 with `up` false, so without its PIN or a touch. It is asked when the list opens and when a key comes or goes, and only if the person has already let
 Passwords use keys. No row is marked when several keys are plugged in, or when the key doesn't answer without its PIN.
 
+**What can confirm a change.** A way that was added in this session opens the vault and doesn't show who is there (`new-key`), and where both are needed the key that is being
+taken off doesn't either. `status` says which ones were added (`fresh`), and the sheet that asks for proof doesn't offer them, whatever was used last; if the key that is plugged in
+is one of them it asks for another one, and not for its PIN. When none is left, the sheet says how to go on: with the recovery key, by changing the password.
+
 ### 4.4 A password and a security key, both
 
 *In development (0.8.10.6). Approved by the maintainer on 2026-12-28 (AGENTS.md, "The same for Passwords and Backups", U2).*

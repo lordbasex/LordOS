@@ -9,7 +9,7 @@ import { View, Text, useTheme, useStore, Button, usePassword, samePasswords, Seg
 import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { app, req, reqSecret, reqOf, reqSecretOf, PLAIN, refreshStatus, errorText, toast, appMode, placesOk, askPlace, curVault, vsheet, nextOffer, several, vaultOf, choose, shutVault } from './api.js';
-import { VaultKey, KeyKept, useVaultKey, wantsPin } from './Key.jsx';
+import { VaultKey, KeyKept, useVaultKey, useKeyRows, wantsPin } from './Key.jsx';
 import { vaultNames } from './templates.js';
 import { PlaceChoice, useSuggested } from './VaultFile.jsx';
 import { StrengthBar, Hint, Warning, FilePicker, Label, Sheet, RED, fileReq, fileName, PasswordField, useEscHere } from './ui.jsx';
@@ -89,21 +89,25 @@ function Shell({ children, wide, picker, back }) {
 export const ALL_WAYS = ['password', 'fido', 'both', 'passkey', 'keyfile', 'recovery'];
 const KIND = { fido: 'key' }, METHOD = { key: 'fido' };                       // what "More Options" calls each one (sdk/openwaysmodel.js), and lord-vault
 export const kindOf = (method) => KIND[method] || method, methodOf = (kind) => METHOD[kind] || kind;
-export function UnlockForm({ prep, methods, button, onDone, onCancel, onCopy, no = app.get().cur, of }) {      // no, of: another vault than the one being seen, and its status
+// without: with prep 'prove', the id of the way that is being taken off
+export function UnlockForm({ prep, methods, without, button, onDone, onCancel, onCopy, no = app.get().cur, of }) {      // no, of: another vault than the one being seen, and its status
   const th = useTheme();
   const st = useStore(app);
   const [seen, setSeen] = useState(null);          // another vault's status, asked again
   const main = seen || of || st.status?.main || {};
   const slots = main.slots || [], needsBoth = slots.some((s) => s.type === 'both');
+  // to confirm a change: a way added in this session doesn't, nor the one being taken off where both are needed. What can't confirm isn't offered, and no PIN is asked for it
+  const proves = prep?.what === 'prove', cant = proves ? slots.filter((s) => s.fresh || (s.type === 'both' && s.id === without)) : [];
+  const can = (type) => { const all = slots.filter((s) => s.type === type); return !all.length || all.some((s) => !cant.includes(s)); };
   const [tried, setTried] = useState(false);       // what was typed didn't open it
   // a .kdbx doesn't say from outside whether its password goes with a key file: another program may have changed it, so those are there too when what it had doesn't
   // open it. The recovery key is always a way in to one that asks for less than it did, whatever the file says of itself
-  const has = (type) => (methods ? methods.includes(type) : slots.some((s) => s.type === type) || (type === 'recovery' && !!main.less) || (tried && main.format === 'kdbx' && !needsBoth && !main.unlocked && ['password', 'passkey', 'keyfile'].includes(type)));
+  const has = (type) => can(type) && (methods ? methods.includes(type) : slots.some((s) => s.type === type) || (type === 'recovery' && !!main.less) || (tried && main.format === 'kdbx' && !needsBoth && !main.unlocked && ['password', 'passkey', 'keyfile'].includes(type)));
   // of a file that isn't known here only its password can be guessed; else the one it was made with (the first one is what the file's own key is made from)
   const made = methods ? methods[0] : needsBoth ? 'both' : slots[0]?.type || '';
   const [keyNow, setKeyNow] = useState(null);      // what is known of the key that is plugged in, once a way that uses it has asked
   // what was typed for another way doesn't stay
-  const w = useOpenWays({ ways: ALL_WAYS.filter(has).map((m) => ({ kind: kindOf(m) })), last: methods ? '' : kindOf(main.last), made: kindOf(made), key: keyNow, confirm: prep?.what === 'prove', onPick: () => { clear(); setErr(''); setLast(''); } });
+  const w = useOpenWays({ ways: ALL_WAYS.filter(has).map((m) => ({ kind: kindOf(m), strange: proves && !slots.some((s) => s.type === m && s.id !== without) && slots.some((s) => s.type === m) })), last: methods ? '' : kindOf(main.last), made: kindOf(made), key: keyNow, confirm: proves, onPick: () => { clear(); setErr(''); setLast(''); } });
   const method = methodOf(w.way) || 'password';
   const pw = usePassword(PLAIN), rec = usePassword(PLAIN);
   const [keyfile, setKeyfile] = useState('');
@@ -116,7 +120,8 @@ export function UnlockForm({ prep, methods, button, onDone, onCancel, onCopy, no
   const [again, setAgain] = useState(false);
   const [ask, setAsk] = useState('');              // open here, and somebody gave it another key: the mark of that file, until they say whether it was them
   const needKey = method === 'fido' || method === 'both', needPw = method === 'password' || method === 'passkey' || method === 'both', needFile = method === 'keyfile' || method === 'passkey';
-  const k = useVaultKey({ on: needKey, no, use: 'open', wants: methods && !slots.some((s) => s.type === method) ? undefined : wantsPin(slots, method), hold: busy, error: last });
+  const mine = useKeyRows({ on: proves && needKey && !!cant.length, no, slots }), wrong = mine.length > 0 && mine.every((id) => cant.some((s) => s.id === id));      // the key that is plugged in is one of those
+  const k = useVaultKey({ on: needKey, no, use: 'open', other: () => wrong, wants: methods && !slots.some((s) => s.type === method) ? undefined : wantsPin(slots.filter((s) => !cant.includes(s)), method), hold: busy, error: last });
   useEffect(() => { if (needKey) setKeyNow(k.key); }, [needKey, k.key.at, k.key.pin, k.key.tries]);
   useKeyboard((e) => { if (e.key === 'Escape' && w.open) w.hide(); });
   useEscHere(w.open);
@@ -170,6 +175,7 @@ export function UnlockForm({ prep, methods, button, onDone, onCancel, onCopy, no
       </View>
     );
   }
+  if (proves && !ALL_WAYS.some(has)) return <Text style={{ fontSize: 12, color: RED, lineHeight: 17 }}>{t('passwords.both.noneProves')}</Text>;
   return (
     <View style={{ gap: 14 }}>
       {needPw && (
@@ -178,7 +184,7 @@ export function UnlockForm({ prep, methods, button, onDone, onCancel, onCopy, no
       {needFile && (
         <FileRow file={keyfile} empty={t('passwords.unlock.noKeyfile')} button={t('passwords.unlock.chooseKeyfile')} onPick={() => setPicking(true)} />
       )}
-      {needKey ? <VaultKey k={k} both={method === 'both'} busy={busy && !!st.touch} autoFocus={method === 'fido'} onSubmit={go} /> : null}
+      {needKey ? <VaultKey k={k} both={method === 'both'} otherWhy={wrong ? errorText(mine.includes(without) ? 'that-key' : 'new-key') : ''} busy={busy && !!st.touch} autoFocus={method === 'fido'} onSubmit={go} /> : null}
       {method === 'recovery' && (
         // the recovery key opens the vault like its password: hidden as it is typed (it was in sight before 0.8.10)
         <PasswordField field={rec} autoFocus placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" onSubmit={go} style={{ direction: 'ltr' }} />

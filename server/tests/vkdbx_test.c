@@ -637,7 +637,9 @@ static void test_both(void) {
     ok(!V->k->both && !kd_proved(V), "what was kept to change it goes when the proof does");
     ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
     ok(bad_(both_open("old", 3), "new-key"), "the new one, with the password, isn't who was there");
+    ok(kd_new_ways(V) == 1u << (V->h.nslots - 1) && strstr(ask("{\"op\":\"status\"}"), "\"fresh\":true"), "and the list says which one that is");
     kd_not_first();
+    ok(kd_new_ways(V) == 1u << (V->h.nslots - 1), "the same then");
     ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
     ok(good_(both_open("old", 2)), "one that was there is, also when this isn't the session's first lord-vault");
     vkdbx_test_since(0);
@@ -1477,6 +1479,7 @@ static void test_rules(void) {
     V->k->proved = 0; vkdbx_test_since(0); kd_not_first();
     ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
     ok(bad_(ask("{\"op\":\"unlock\",\"method\":\"fido\"}"), "new-key") && !kd_proved(V), "started again in the same session: a key that was always there neither");
+    ok(kd_new_ways(V) == (1u << V->h.nslots) - 2, "and the list says so of each, but of its password");
     ask("{\"op\":\"prepare\",\"what\":\"change\"}");
     ok(touch(1) && !kd_proved(V) && bad_(ask("{\"op\":\"recovery-new\"}"), "prove"), "nor touched to keep it");
     ask("{\"op\":\"prepare\",\"what\":\"prove\"}");

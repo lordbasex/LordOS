@@ -36,6 +36,7 @@ unsigned va_gen(void);                                     /* it changes with ev
  * being taken off. A key that is left out is never the one that confirms, nor asked for its PIN or a touch */
 const char *va_outs(const Vault *v, const Vj *j);           /* why not, or NULL: an id that isn't one of its ways any more is refused, never passed over */
 int  va_out(const uint8_t id[8]);
+uint32_t kd_new_ways(const Vault *v);                       /* the slots that don't show who is there before a change: added in this session. One bit each, as kd_stays */
 uint32_t kd_stays(Vault *v);                                /* the slots that go on opening it after a change without being touched, one bit each */
 void va_tick(void);                                        /* one prepared a long time ago is forgotten */
 void va_disarm(void);
