@@ -3,13 +3,14 @@
 (function () {
   const texts = new Map(), parent = new Map();
   const wrap = (name, fn) => { const real = lord[name]; lord[name] = (...a) => { fn(...a); return real(...a); }; };
-  { const real = lord.createNode; lord.createNode = (...a) => { const id = real(...a); texts.delete(id); parent.delete(id); return id; }; }
+  { const real = lord.createNode; lord.createNode = (...a) => { const id = real(...a); texts.delete(id); parent.delete(id); deny.delete(id); return id; }; }
   wrap('setText', (id, s) => texts.set(id, String(s)));
   wrap('appendChild', (p, c) => parent.set(c, p));
   wrap('insertBefore', (p, c) => parent.set(c, p));
   wrap('destroy', (id) => { texts.delete(id); parent.delete(id); });
   wrap('removeChild', (p, c) => { if (parent.get(c) === p) parent.delete(c); });
-  { const real = lord.setProp; lord.setProp = (id, k, v) => (k === 'protected' ? undefined : real(id, k, v)); }
+  const deny = new Map();
+  { const real = lord.setProp; lord.setProp = (id, k, v) => { if (k === 'handsDeny') deny.set(id, v); return k === 'protected' ? undefined : real(id, k, v); }; }
   const info = lord.system.info;
   lord.system.info = (...a) => ({ ...info(...a), user: 'alex', fullName: 'Alex Demo', hostname: 'demo-pc', host: 'demo-pc', admin: true });
   if (lord.users) lord.users.list = () => ({ users: [{ name: 'alex', full: 'Alex Demo', uid: 1000, admin: true, self: true, color: '', image: null }], autologin: '' });
@@ -40,5 +41,5 @@
     for (const k of ['serve', 'stop', 'unhold', 'confirm', 'confirmCancel', 'auditSet', 'auditClear', 'almaAsk']) h[k] = () => 0;
     h.auditInfo = () => ({ ready: true, schema: 1, session: 'scene', lastSeq: 0, bytes: { actions: 4096, reads: 2048, control: 1024 }, dropped: 0, inputs: false, days: 90, mb: 64, limits: { daysMin: 1, daysMax: 3650, mbMin: 1, mbMax: 4096 } });
   }
-  globalThis.__appScene = { texts, parent };
+  globalThis.__appScene = { texts, parent, deny };
 })();

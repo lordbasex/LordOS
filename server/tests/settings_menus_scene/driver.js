@@ -37,7 +37,8 @@
     };
     const pg = (section, p, more = {}) => M && M.set({ page: { ...M.get().page, [section]: p }, list: false, ...more });
     const only = globalThis.MENU_ONLY;
-    if (M && globalThis.MENU_MONO) M.set({ mono: true });
+    const ROWS = {"screen": {"detail": "5"}, "camera": {"detail": "6"}, "mic": {"detail": "5", "dot": "#ff9f0a"}, "files": {"detail": "8"}, "clipboard": {"detail": "2"}, "remote": {"detail": "1"}, "keys": {"detail": "2"}, "apps": {"detail": "1"}, "usb": {"detail": "1"}, "bt": {"detail": "1"}, "vr": {"detail": "1"}, "net": {"detail": "9"}, "rules": {"detail": "3"}, "lists": {"detail": "2"}, "place": {"detail": "2"}, "notif": {"detail": "7"}, "baritem": {"detail": "1"}, "idle": {"detail": "2"}};
+    if (M) M.set({ rows: ROWS, mono: !!globalThis.MENU_MONO });
     const run = async (name, fn) => { if (!only || only.split(',').includes(name)) await fn(); };
     if (!M) {
       await run('privacy', async () => { await open('privacy', null, 1000, 800); await shot(id, 'antes-privacidad'); });
@@ -49,7 +50,7 @@
     await run('privacy', async () => {
       pg('privacy', 'camera'); await open('privacy', null, 1040, 1130); await shot(id, 'privacidad-camara');
       pg('privacy', 'screen'); await shot(id, 'privacidad-pantalla');
-      pg('privacy', 'screen3'); await shot(id, 'privacidad-pantalla-propuesta');
+      pg('privacy', 'screen', { three: true, rows: { ...ROWS, screen: { detail: '6' } } }); await shot(id, 'privacidad-pantalla-propuesta'); M.set({ three: false, rows: ROWS });
       pg('privacy', 'mic'); await shot(id, 'privacidad-microfono');
       pg('privacy', 'camera'); await open('privacy', null, 880, 600); await shot(id, 'privacidad-tamano-inicial');
     });
@@ -68,6 +69,20 @@
     await run('narrow', async () => {
       pg('privacy', 'camera', { list: true }); M.set({ list: true }); await open('privacy', null, 560, 860); M.set({ list: true }); await sleep(300); await shot(id, 'angosta-lista');
       M.set({ list: false }); await sleep(300); await shot(id, 'angosta-pagina');
+    });
+    // the live answer to "what may an agent touch": the strongest handsDeny over each row, in both widths
+    await run('deny', async () => {
+      const denyOf = (label) => ids(label).map((x) => { let d = ''; for (let p = x; p; p = P.parent.get(p)) { const v = P.deny.get(p); if (v === 'never') return 'never'; if (v) d = v; } return d || 'open'; }).join('+') || 'missing';
+      for (const [w, list] of [[1180, false], [560, true]]) {
+        const say = (what) => log(`deny ${w} ${what}`);
+        await open('ai', undefined, w, 940); M.set({ list }); await sleep(300);
+        say(`ai: Cerebro ${denyOf('Cerebro')}, Ajustes de Manos ${denyOf('Ajustes de Manos')}, Registro de acciones ${denyOf('Registro de acciones')}`);
+        pg('network', 'wifi'); await open('network', 'wifi', w, 700); M.set({ list }); await sleep(300); say(`network: VPN ${denyOf('VPN')}`);
+        pg('cloud', 'home'); await open('cloud', null, w, 740); M.set({ list }); await sleep(300); say(`cloud: Trabajo ${denyOf('Trabajo')}`);
+        pg('privacy', 'camera'); await open('privacy', null, w, 860); M.set({ list }); await sleep(300); say(`privacy: Portapapeles ${denyOf('Portapapeles')}`);
+      }
+      await open('ai', 'hands/claude', 560, 860); M.set({ list: false }); await sleep(300); log(`deny 560 back from Hands: ${denyOf('‹')}`);
+      await open('ai', 'brain', 560, 860); M.set({ list: false }); await sleep(300); log(`deny 560 back from Brain: ${denyOf('‹')}`);
     });
     await run('mono', async () => {
       for (const v of [false, true]) { M.set({ mono: v }); pg('privacy', 'camera'); await open('privacy', null, 900, 1130); await shot(id, v ? 'columna-un-color' : 'columna-colores'); }

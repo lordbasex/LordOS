@@ -6,20 +6,21 @@ import { mock, setMenuPage } from './menu.jsx';
 import { cloudView } from './Cloud.jsx';
 globalThis.__menuCloud = cloudView;
 
-const IN_USE = '#ff9f0a', OK = '#30d158', WARN = '#ff9f0a', OFF = '#8e8e93';
+const OK = '#30d158', WARN = '#ff9f0a', OFF = '#8e8e93';
 const PRIVACY = [
-  { title: 'Lo que ven y oyen', rows: [{ id: 'screen', icon: 'display', label: 'Pantalla', detail: '5' }, { id: 'camera', icon: 'camera', label: 'Cámara', detail: '6' }, { id: 'mic', icon: 'mic', label: 'Micrófono', detail: '5', dot: IN_USE }] },
-  { title: 'Tus cosas', rows: [{ id: 'files', icon: 'folder', label: 'Archivos y carpetas', detail: '8' }, { id: 'clipboard', icon: 'clipboard', label: 'Portapapeles', detail: '2' }] },
-  { title: 'Control de la computadora', rows: [{ id: 'remote', icon: 'remote', label: 'Control remoto', detail: '1' }, { id: 'keys', icon: 'keyboard', label: 'Atajos de teclado', detail: '2' }, { id: 'apps', icon: 'launch', label: 'Abrir otras apps', detail: '1' },
-    { id: 'usb', icon: 'usb', label: 'Dispositivos USB', detail: '1' }, { id: 'bt', icon: 'bluetooth', label: 'Bluetooth', detail: '1' }, { id: 'vr', icon: 'headset', label: 'Realidad virtual', detail: '1' }] },
-  { title: 'Conexión', rows: [{ id: 'net', icon: 'globe', label: 'Red', detail: '9' }, { id: 'rules', icon: 'rules', label: 'Reglas de red', detail: '3' }, { id: 'lists', icon: 'block', label: 'Listas de bloqueo', detail: '2' }, { id: 'activity', icon: 'activity', label: 'Actividad de red' }, { id: 'place', icon: 'location', label: 'Ubicación', detail: '2' }] },
-  { title: 'Avisos', rows: [{ id: 'notif', icon: 'bell', label: 'Notificaciones', detail: '7' }, { id: 'baritem', icon: 'baritem', label: 'Ícono junto al reloj', detail: '1' }, { id: 'idle', icon: 'away', label: 'Saber si no estás', detail: '2' }] },
+  { title: 'Lo que ven y oyen', rows: [{ id: 'screen', icon: 'display', label: 'Pantalla' }, { id: 'camera', icon: 'camera', label: 'Cámara' }, { id: 'mic', icon: 'mic', label: 'Micrófono' }] },
+  { title: 'Tus cosas', rows: [{ id: 'files', icon: 'folder', label: 'Archivos y carpetas' }, { id: 'clipboard', icon: 'clipboard', label: 'Portapapeles' }] },
+  { title: 'Control de la computadora', rows: [{ id: 'remote', icon: 'remote', label: 'Control remoto' }, { id: 'keys', icon: 'keyboard', label: 'Atajos de teclado' }, { id: 'apps', icon: 'launch', label: 'Abrir otras apps' },
+    { id: 'usb', icon: 'usb', label: 'Dispositivos USB' }, { id: 'bt', icon: 'bluetooth', label: 'Bluetooth' }, { id: 'vr', icon: 'headset', label: 'Realidad virtual' }] },
+  { title: 'Conexión', rows: [{ id: 'net', icon: 'globe', label: 'Red' }, { id: 'rules', icon: 'rules', label: 'Reglas de red' }, { id: 'lists', icon: 'block', label: 'Listas de bloqueo' }, { id: 'activity', icon: 'activity', label: 'Actividad de red' }, { id: 'place', icon: 'location', label: 'Ubicación' }] },
+  { title: 'Avisos', rows: [{ id: 'notif', icon: 'bell', label: 'Notificaciones' }, { id: 'baritem', icon: 'baritem', label: 'Ícono junto al reloj' }, { id: 'idle', icon: 'away', label: 'Saber si no estás' }] },
   { title: 'Seguridad', rows: [{ id: 'ai', icon: 'sparkle', label: 'Inteligencia artificial' }, { id: 'history', icon: 'history', label: 'Historial' }] },
 ];
 
 export function useMenu(section) {
   const m = useStore(mock), sub = useStore(subPage), v = useStore(cloudView), st = useCloud(), hs = useStore(handsStatus);
-  if (section === 'privacy') return { groups: m.page.privacy === 'screen3' ? PRIVACY.map((g) => ({ ...g, rows: g.rows.map((r) => (r.id === 'screen' ? { ...r, detail: '6' } : r)) })) : PRIVACY, page: m.page.privacy === 'screen3' ? 'screen' : m.page.privacy, pick: (p) => setMenuPage('privacy', p) };
+  // the counts and the dots are the scene's (server/tests/settings_menus_scene/driver.js)
+  if (section === 'privacy') return { groups: PRIVACY.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, ...(m.rows || {})[r.id] })) })), page: m.page.privacy, pick: (p) => setMenuPage('privacy', p) };
   if (section === 'ai') {
     const on = (hs.clients || []).some((c) => c.kind === 'claude' && c.state === 'granted');
     const groups = [

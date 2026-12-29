@@ -55,7 +55,6 @@ import { foldSearch, sectionWords, handsSearchFor } from './searchmodel.js';
 import { layoutWords, rowMatches } from './kbsearchmodel.js';
 import { mock, SettingsMenu, SettingsMenuPage, MenuBack, useMenuColumn, Sym } from './menu.jsx';
 import { useMenu } from './menus.jsx';
-import { PrivacyMock, PRIVACY_INTRO } from './PrivacyMock.jsx';
 const MONO = { general: 'general', appearance: 'appearance', wallpaper: 'image', dock: 'dock', displays: 'display', network: 'globe', bluetooth: 'bluetooth', sound: 'sound', notifications: 'bell', printers: 'printer', clipboard: 'clipboard', sharing: 'share', cloud: 'cloud', language: 'language', datetime: 'clock', keyboard: 'keyboard', trackpad: 'mouse', defaultapps: 'defaultapps', webapps: 'webapps', flatpak: 'box', android: 'phone', ai: 'sparkle', battery: 'battery', power: 'bolt', cooling: 'fan', firmware: 'cpu', gpus: 'gpu', privacy: 'lock', users: 'person', updates: 'refresh', session: 'exit' };
 
 export function Icon({ size: s }) {
@@ -624,7 +623,7 @@ const GROUPS = [
   [['general', General, '#8e8e93', 'i'], ['appearance', Appearance, '#3a3a3c', '◐'], ['wallpaper', WallpaperGallery, '#30b0c7', '▣'], ['dock', DockSettings, '#3a3a3c', '▁'], ['displays', DisplaysSettings, '#0a84ff', '▭']],
   [['network', NetworkSettings, '#0a84ff', '⇅'], ['bluetooth', BluetoothSettings, '#0a84ff', 'ᛒ'], ['sound', SoundSettings, '#ff375f', '♪'], ['notifications', NotificationsSettings, '#ff3b30', '◉'], ['printers', PrintersSettings, '#636366', '⎙'], ['clipboard', ClipboardSettings, '#5e5ce6', '⎘'], ['sharing', SharingSettings, '#34c759', '⇄'], ['cloud', CloudSettings, '#0a84ff', '☁']],
   [['language', LanguageRegion, '#30b0c7', 'A'], ['datetime', DateTimeSettings, '#0a84ff', '◷'], ['keyboard', Keyboard, '#8e8e93', '⌨'], ['trackpad', TrackpadSettings, '#8e8e93', '▭'], ['defaultapps', DefaultAppsSettings, '#8e8e93', '◫'], ['webapps', WebAppsSettings, '#5e5ce6', '◎'], ['flatpak', FlatpakSettings, '#4a86cf', '◇'], ['android', AndroidSettings, '#3ddc84', 'A'], ['ai', AISettings, '#bf5af2', '✦']],
-  [['battery', BatterySettings, '#30d158', '▮'], ['power', PowerSettings, '#30d158', BoltGlyph], ['cooling', CoolingSettings, '#32ade6', FanGlyph], ['firmware', FirmwareSettings, '#5e5ce6', ChipGlyph], ['gpus', GpusSettings, '#5e5ce6', GpuGlyph], ['privacy', PrivacyMock, '#0a84ff', LockGlyph], ['users', UsersSettings, '#0a84ff', '☺'], ['updates', Updates, '#8e8e93', '↻'], ['session', Session, '#ff453a', '↪']],
+  [['battery', BatterySettings, '#30d158', '▮'], ['power', PowerSettings, '#30d158', BoltGlyph], ['cooling', CoolingSettings, '#32ade6', FanGlyph], ['firmware', FirmwareSettings, '#5e5ce6', ChipGlyph], ['gpus', GpusSettings, '#5e5ce6', GpuGlyph], ['privacy', PrivacySettings, '#0a84ff', LockGlyph], ['users', UsersSettings, '#0a84ff', '☺'], ['updates', Updates, '#8e8e93', '↻'], ['session', Session, '#ff453a', '↪']],
 ];
 const SECTIONS = GROUPS.flat();
 // Pages whose every answer is the person's own (docs/HANDS.md "Never"; the list is sdk/handsdeny.js): an AI agent never
@@ -819,7 +818,7 @@ export default function Settings() {
           <View style={{ paddingHorizontal: pad, paddingTop: side.narrow ? spacing.l : spacing.xl, alignItems: 'center' }}>
             {/* Cloud's account page has two columns, Wallpaper, AI and (0.8.9.6.3) Appearance are galleries: they take a wider column on wide windows */}
             <DenyView handsDeny={denied} handsSurface={denied ? `settings:${section}` : undefined} style={{ width: '100%', maxWidth: section === 'cloud' ? 980 : section === 'wallpaper' || section === 'ai' || section === 'appearance' ? 1180 : 680 }}>
-              {menuFirst ? <View style={{ gap: 14 }}>{section === 'privacy' ? <Note style={{ fontSize: typeScale.callout }}>{PRIVACY_INTRO}</Note> : null}<SettingsMenuPage section={section} groups={menu.groups} onPick={menu.pick} /></View> : <Body page={section === 'network' || section === 'cloud' || section === 'ai' ? args?.page : undefined}
+              {menuFirst ? <View style={{ gap: 14 }}>{section === 'privacy' ? <Note style={{ fontSize: typeScale.callout }}>{tr('privacy.intro')}</Note> : null}<SettingsMenuPage section={section} groups={menu.groups} onPick={menu.pick} /></View> : <Body page={section === 'network' || section === 'cloud' || section === 'ai' ? args?.page : undefined}
                 sheet={section === 'cloud' ? args?.sheet : undefined} nonce={section === 'cloud' ? args?.nonce : undefined}
                 alert={section === 'ai' ? args?.alert : undefined} />}
             </DenyView>

@@ -1,4 +1,5 @@
-// MOCK-UP: Privacy's pages, hard-coded Spanish and invented apps; not for merging.
+// PICTURES ONLY: invented apps in hard-coded Spanish. prepare.sh puts it in place of apps/settings/Privacy.jsx in a
+// throwaway copy of the tree; no file of the app imports it, so Settings keeps the real Privacy page.
 import { View, Text, Segmented, Toggle, useTheme, useStore, spacing, typeScale } from '@lordos/sdk';
 import { useState } from 'react';
 import { Stack, Section, SettingRow, Note, StatusDot, PopUp } from './ui.jsx';
@@ -82,9 +83,8 @@ const PAGES = {
     </Section>
   </>),
 };
-export const PRIVACY_INTRO = 'Las apps solo acceden a la cámara, el micrófono, los archivos y más si vos lo permitís.';
-export function PrivacyMock() {
-  const page = useStore(mock, (m) => m.page.privacy);
+export function PrivacySettings() {
+  const page = useStore(mock, (m) => (m.page.privacy === 'screen' && m.three ? 'screen3' : m.page.privacy));
   const P = PAGES[page] || PAGES.camera;
   return <Stack><P /></Stack>;
 }
