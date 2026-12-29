@@ -583,10 +583,13 @@ that ask for another derivation; and opens another file in the middle of a trans
 | The question | `AddVault` with that file (`Vaults.jsx`); with no vault yet, the welcome screen (`Lock.jsx`) |
 | The row in Settings → Default Apps | `sdk/defaults.js`; for Linux apps, `packaging/desktop/open/lordos-passwords.desktop` |
 
-- **It only asks.** The app gets the name, the folder as text and a token. Reading the file's contents (`check`) with that token is
-  refused while somebody watches or controls the screen from another computer, or an agent is acting; a file chosen in the dialog
+- **It only asks.** The app gets the name, the folder as text and a token. Anything done with that token (reading the file's contents,
+  putting it in the list) is refused while somebody watches or controls the screen from another computer, or an agent is acting; a file chosen in the dialog
   isn't affected. The call itself refuses an agent, and with a viewer it says only that.
-- **One question at a time.** Another file waits for its turn (five at most), and the same one twice is one question. Cancel leaves
+- **One question at a time.** Another file waits for its turn (five at most), and the same one twice is one question. Two opened at once,
+  or while Passwords starts, both reach it: each opening brings the last ones too.
+- **The ways to open** in this sheet, and in *Add a Vault… → Open a .kdbx File*, are the file's own: password, key file, both, or a security key
+  that file already has. The recovery key is only in the welcome screen. Cancel leaves
   nothing in the list.
 - **With only the vault of always,** the question is about the file, not about that vault's name: once the file is added, it takes the name
   proposed for it, which can be changed in the list.
@@ -599,4 +602,5 @@ that ask for another derivation; and opens another file in the middle of a trans
   take it: *Automatic* is Passwords.
 
 **Its tests.** `build/vplaces-test` (each answer, nothing written or dated, a viewer), `tests/defaults_opener_test.mjs` (the path isn't given; an
-agent; the default changed and back), `tests/passwords_vaults_scene` (31 to 35) and `tests/settings_defaults_scene`.
+agent; the default changed and back), `tests/passwords_vaults_scene` (31 to 35), `tests/settings_defaults_scene`, `build/defaults-test` (the choice in the person's file), and
+`tests/passwords_offer_scene`: two files opened while Passwords isn't running, with the real isolated Passwords, broker and `lord-vault`.

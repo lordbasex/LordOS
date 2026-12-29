@@ -206,7 +206,7 @@ function Missing({ place, v, onOther }) {
 // ---- create ----
 
 export function CreateView() {
-  const th = useTheme();
+  const th = useTheme(), narrow = useNarrow(720);
   const st = useStore(app);
   const [method, setMethod] = useState('password');
   const pw = usePassword(PLAIN), pw2 = usePassword(PLAIN), pin = usePassword(PLAIN);
@@ -234,7 +234,7 @@ export function CreateView() {
     return (
       <Shell>
         <Head pic={<Padlock size={64} />} title={picked ? open.name : t('passwords.vaults.offerTitle')} sub={`${picked ? '' : `${open.name}\n`}${open.folder}\n${picked ? '' : `${t('passwords.vaults.openHint')}\n`}${t('passwords.file.flatpakHint')}`} />
-        <UnlockForm key={open.token} prep={{ what: 'open', to: open.token, leave: true, names: vaultNames() }} methods={['password', 'passkey', 'keyfile', 'fido', 'recovery']} button={t(picked ? 'passwords.file.open' : 'passwords.vaults.offerAdd')} />
+        <UnlockForm key={open.token} sheet={narrow} prep={{ what: 'open', to: open.token, leave: true, names: vaultNames() }} methods={['password', 'passkey', 'keyfile', 'fido', 'recovery']} button={t(picked ? 'passwords.file.open' : 'passwords.vaults.offerAdd')} />
         <Button label={t('passwords.cancel')} onClick={() => { if (picked) setOpen(null); else nextOffer(); }} />
       </Shell>
     );

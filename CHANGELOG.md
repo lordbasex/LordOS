@@ -12,6 +12,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Passwords opened twice while it was starting is one window.** Opening it again before its window was there, as two files at once do, started
+  a second one. And in its first screen, in a window narrower than 720 points, the ways to open a file no longer go beyond the edges.
 - **Passwords: a vault with too many attachments no longer stops opening.** In LordOS's earlier format (`.lvault`), each attachment has a limit but
   all of them together had none when saving. With more than about 768 MB of them the vault was saved, and after it was locked it didn't open
   again. Now the attachments of one vault can add up to 512 MB. One more says it is too big and isn't added, and everything else goes on being saved.
@@ -87,8 +89,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **A 3.1 file says why** it can't have a security key or a recovery key, with *Convert…* beside it.
   - A security key for several vaults is added in each, with its own touch; taking it out of one does nothing in another.
   - Fixed on the way: in a narrow window, the row with the ways to unlock was wider than the window.
-  - **Files knows a `.kdbx`:** its own icon and kind (*Password vault*), and a double click no longer opens it in TextEdit. An installed
-    program that says it opens them does; without one, Quick Preview shows what it is.
+  - **Files knows a `.kdbx`:** its own icon and kind (*Password vault*), and a double click no longer opens it in TextEdit but in
+    Passwords (below).
   - **Move an item to another vault.** *Move to Another Vault…*, in the item and in the right-click menu of the list; Ctrl or Shift picks
     several. It can be moved or copied, and a locked vault is opened right there with its own password. Its attachments, history,
     one-time codes and passkeys go with it. It is deleted from the first only after the other has saved it and read it back. If

@@ -229,6 +229,7 @@
     let nonce = 100;
     let last = [];
     const offer = (...l) => { last = [...last, ...l.map((o) => ({ nonce: ++nonce, ...o }))].slice(-5); sdk.wm.open('passwords', { args: { offers: last } }); };      // the last ones too, as it does
+    await sleep(3000);                          // the notice of the step before is gone
     const file = { token: 71, name: 'Old passwords.kdbx', folder: '~/Documents/Keys', removable: false };
     V.calls.length = 0; V.reqs.length = 0;
     offer(file);
