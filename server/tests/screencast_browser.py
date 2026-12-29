@@ -454,7 +454,7 @@ def case_slow(p):
 
 
 def case_late(p):
-    """Entire Screen, 32 s before Share: the choice is forgotten (CSM_TOKEN_CONN_MS), so the person is asked again"""
+    """Entire Screen, 32 s before Share: the choice is forgotten (CSM_TOKEN_MS), so the person is asked again"""
     p.ask()
     p.dialog('screen')
     p.chooser('share')

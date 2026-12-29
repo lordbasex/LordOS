@@ -46,23 +46,22 @@ typedef struct {
 /* Restore tokens: only in memory (never written anywhere), for the very sources the person picked and once: the next
  * session of whoever it was given to starts on the same sources without the chooser (Chromium asks twice for one share;
  * OBS restarts its capture right after the choice). A session answered from a token gets none, so a token never leads
- * to another. The indicator shows the share as always. Who one is given to, and for how long:
- *   an app LordOS verified (its launcher's scope; approved by the maintainer 2026-11-22): valid CSM_TOKEN_MS from when
- *     it was given;
+ * to another. The indicator shows the share as always. For how long (one rule for every program, approved by the
+ * maintainer 2026-12-29): CSM_TOKEN_MS from when it was given, the time to press Share in the program's own dialog, and
+ * once the program closes the session the person answered at most CSM_TOKEN_CLOSED_MS more (Chrome asks again within
+ * 0.2 s). Who one is given to:
+ *   an app LordOS verified (its launcher's scope; approved 2026-11-22): that app;
  *   a program LordOS can't tell (Chrome moves its browser process out of its scope; approved 2026-12-29): only the very
  *     bus connection the person just answered (csm_conn_key: the unique name and pid, which the bus gives and never
- *     reuses), never its name, its executable or its cgroup. Valid CSM_TOKEN_CONN_MS from when it was given, the time
- *     to press Share in the program's own dialog, and once the program closes the session the person answered at most
- *     CSM_TOKEN_CLOSED_MS more (Chrome asks again within 0.2 s). Gone too when the connection leaves the bus. */
+ *     reuses), never its name, its executable or its cgroup. Gone too when the connection leaves the bus. */
 #define CSM_TOKENS 8
-#define CSM_TOKEN_MS 10000
-#define CSM_TOKEN_CONN_MS 30000
+#define CSM_TOKEN_MS 30000
 #define CSM_TOKEN_CLOSED_MS 5000
 #define CSM_WHO_MAX 128
 #define CSM_TOKEN_BLOB 1024             /* the picked sources, as portal.c keeps them (opaque here) */
 typedef struct {
     char token[33], who[CSM_WHO_MAX];
-    int sess;                           /* a connection's: the session it was given in (csm_token_closed) */
+    int sess;                           /* the session it was given in (csm_token_closed) */
     uint64_t expires;
     int len;
     unsigned char blob[CSM_TOKEN_BLOB];
@@ -76,10 +75,10 @@ int csm_token_ok(const char *t);
  * (sec/appid.h). 0, or -1 (out "": no token) when the name isn't a connection's, the pid is 0 or it doesn't fit. */
 int csm_conn_key(const char *sender, unsigned pid, char *out, size_t n);
 /* A token for who (a verified identity or csm_conn_key, never "") and these sources (len bytes), from 16 random bytes,
- * valid until now_ms + CSM_TOKEN_MS (a connection's: CSM_TOKEN_CONN_MS). sess: the session it is given in. The one that
- * ends first goes when all CSM_TOKENS are held. 0 (out set) or CSM_E_ARGS. */
+ * valid until now_ms + CSM_TOKEN_MS. sess: the session it is given in. The one that ends first goes when all CSM_TOKENS
+ * are held. 0 (out set) or CSM_E_ARGS. */
 int csm_token_issue(CastSm *m, const char *who, int sess, const void *blob, int len, uint64_t now_ms, const unsigned char rnd[16], char out[33]);
-/* The program closed session sess itself: a connection's token given in it lasts CSM_TOKEN_CLOSED_MS more at most. */
+/* The program closed session sess itself: a token given in it lasts CSM_TOKEN_CLOSED_MS more at most. */
 void csm_token_closed(CastSm *m, int sess, uint64_t now_ms);
 /* That connection left the bus: its tokens go. How many. */
 int csm_token_gone(CastSm *m, const char *sender);

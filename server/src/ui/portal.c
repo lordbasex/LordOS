@@ -1665,8 +1665,8 @@ static void cast_close(CsSess *s, int closed) {
         dbus_flush(&conn);
     }
     /* the person's Stop, or a lock, a user switch or the helper's end: the app's restore tokens are revoked with it, so
-     * no share starts again without the chooser after the person ended one (an app's own Close keeps them: OBS; an
-     * unknown program's for a few seconds: Chrome) */
+     * no share starts again without the chooser after the person ended one (a program's own Close keeps them for
+     * a few seconds: Chrome, OBS) */
     if (closed && cast_app[cast_idx(s)].grant[0]) csm_token_drop(&csm, cast_app[cast_idx(s)].grant);
     else if (!closed) csm_token_closed(&csm, id, ms_now());
     memset(&cast_app[cast_idx(s)], 0, sizeof cast_app[0]);

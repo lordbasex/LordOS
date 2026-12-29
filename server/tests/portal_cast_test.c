@@ -322,7 +322,7 @@ static void test_unknown_token(void) {
     CHECK(!asks_again("p3", t2) && begun_src[0].display == 52);
     CHECK(!asks_again("p4", t) && begun_src[0].display == 51);
 
-    /* the program closed what was answered: a few seconds, not the whole CSM_TOKEN_CONN_MS */
+    /* the program closed what was answered: a few seconds, not the whole CSM_TOKEN_MS */
     shared("q1", s, t);
     session_close(s);
     pump(5200);                                                  /* CSM_TOKEN_CLOSED_MS */
@@ -700,6 +700,26 @@ int main(void) {
     pump(100);
     g = last_response();
     CHECK(g && g->code == 0 && !g->token[0]);                   /* a restored start gives none */
+    session_close(s2);
+
+    /* 2b. closed by the app and asked again after CSM_TOKEN_CLOSED_MS (5 s, the same for every program): the chooser */
+    emits_cast = 0;
+    cast_start("a2b", NULL, s2);
+    CHECK(emits_cast == 1);
+    portal_cast_chosen(json_id(), &mon, 1);
+    ngot = 0;
+    portal_cast_streams(begun_id, &info, 1);
+    pump(100);
+    g = last_response();
+    CHECK(g && g->code == 0 && strlen(g->token) == 32);
+    char late[64];
+    snprintf(late, sizeof late, "%s", g ? g->token : "");
+    session_close(s2);
+    pump(5200);
+    emits_cast = 0;
+    cast_start("a2c", late, s2);
+    CHECK(emits_cast == 1);
+    portal_cast_chosen(json_id(), NULL, 0);
     session_close(s2);
 
     /* 3. the same token again: spent, so the chooser */

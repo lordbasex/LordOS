@@ -1601,11 +1601,15 @@ sandboxed helper `lord-screencast`, the only binary that links `libpipewire-0.3`
   share itself, with the `restore_token` it was given if any. Without one the person was asked twice, and three times
   when the Window tab was opened on the way. Its "Choose a different screen" sends no token, so that one asks, as it
   should. Each tab the person opens still asks its own question: what may be picked is different.
-  - An app LordOS verified has the token for 10 s from the choice (approved 2026-11-22).
+  - How long, for every program (approved 2026-12-29; until 0.8.10.5 10 s from the choice, verified apps only): 30 s from
+    the choice, the time to press Share in the browser's own dialog, and at most 5 s once the program closed the session
+    it was given in. One share in a real Google Meet (Chrome, 0.8.10.5, 2026-12-29), from its calls' names and times: the
+    first chooser answered, the preview closed 5.06 s later, the next session 48 ms after that, all on one connection.
+    That second session was a second chooser; with these times it is answered by itself (`build/castsm-test` has the case).
+  - An app LordOS verified has it as that app (approved 2026-11-22).
   - Chrome's browser process leaves its app's scope, so LordOS can't tell it. Since 0.8.10.6 (in development; approved
     2026-12-29) such a program gets one too, tied to the bus connection the person answered (its unique name and pid,
-    from the bus): for 30 s from the choice, the time to press Share in the browser's own dialog, and at most 5 s once
-    the program closed the session it was given in. Another connection, even with the token's text, gets the chooser;
+    from the bus). Another connection, even with the token's text, gets the chooser;
     so does another kind of source. The indicator's Stop, a lock, a user switch, every share ending and the connection
     leaving the bus revoke it; the gate ("no screen capture") is asked first; a share started with one gives none.
 - **Not offered: `org.freedesktop.portal.RemoteDesktop`.** Nothing lets a Linux app move the pointer or type into

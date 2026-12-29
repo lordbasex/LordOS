@@ -168,7 +168,7 @@ int csm_token_issue(CastSm *m, const char *who, int sess, const void *blob, int 
     for (int i = 0; i < 16; i++) snprintf(t->token + 2 * i, 3, "%02x", rnd[i]);
     snprintf(t->who, sizeof t->who, "%s", who);
     t->sess = sess;
-    t->expires = now_ms + (is_conn(who) ? CSM_TOKEN_CONN_MS : CSM_TOKEN_MS);
+    t->expires = now_ms + CSM_TOKEN_MS;
     t->len = len;
     memcpy(t->blob, blob, (size_t)len);
     memcpy(out, t->token, 33);
@@ -193,7 +193,7 @@ int csm_token_take(CastSm *m, const char *who, const char *token, uint64_t now_m
 void csm_token_closed(CastSm *m, int sess, uint64_t now_ms) {
     for (int i = 0; i < CSM_TOKENS; i++) {
         CsToken *c = &m->tok[i];
-        if (c->token[0] && is_conn(c->who) && c->sess == sess && c->expires > now_ms + CSM_TOKEN_CLOSED_MS) c->expires = now_ms + CSM_TOKEN_CLOSED_MS;
+        if (c->token[0] && c->sess == sess && c->expires > now_ms + CSM_TOKEN_CLOSED_MS) c->expires = now_ms + CSM_TOKEN_CLOSED_MS;
     }
 }
 

@@ -43,6 +43,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **What changed.** What the person chose is remembered for a few seconds and only once for a program LordOS can't verify too: only for the same connection of that program to the session bus, only for the
     same screen or window, for 30 seconds from the choice and at most 5 once the preview is closed. Another program can't use it. Stop, a lock, a user switch and the program leaving
     forget it, "No screen capture" is checked first, and the indicator shows the share as always.
+  - **The same times for every program.** An app LordOS can verify (a Flatpak browser, OBS) had 10 seconds from the choice; it now has the same 30, and at most 5 once it
+    closes that share.
   - **What still asks.** Each of the tabs of Chrome's dialog that is opened (Window, Entire Screen) and "Choose a different screen" ask, because there is something else to choose; and
     Share asks again when more than 30 seconds went by.
   - Tests: `build/castsm-test`, `build/portal-cast-test`; with a real browser in a headless session of its own, `tests/screencast_browser.py`.

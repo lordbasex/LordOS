@@ -122,7 +122,7 @@ int main(void) {
     CHECK(csm_gate(0, 0, 1) == CSM_GATE_REFUSE);            /* it may be the restricted app, out of its scope */
     CHECK(csm_gate(0, 1, 1) == CSM_GATE_REFUSE);
 
-    /* restore tokens of verified apps (approved 2026-11-22): in memory, the same sources, ~10 s, once */
+    /* restore tokens of verified apps (approved 2026-11-22): in memory, the same sources, for seconds, once */
     {
         CastSm t;
         csm_init(&t);
@@ -139,7 +139,19 @@ int main(void) {
         CHECK(csm_token_issue(&t, "desktop:obs", 7, src, sizeof src, 5000, rnd, tok) == CSM_OK);
         CHECK(csm_token_take(&t, "desktop:obs", tok, 5000 + CSM_TOKEN_MS, got, sizeof got) == -1);     /* expired */
         CHECK(csm_token_take(&t, "desktop:obs", tok, 5001, got, sizeof got) == -1);                     /* and gone */
-        CHECK(CSM_TOKEN_MS == 10000);
+        /* the two limits, the same for every program (approved 2026-12-29) */
+        CHECK(CSM_TOKEN_MS == 30000 && CSM_TOKEN_CLOSED_MS == 5000);
+        CHECK(csm_token_issue(&t, "desktop:obs", 7, src, sizeof src, 5000, rnd, tok) == CSM_OK);
+        CHECK(csm_token_take(&t, "desktop:obs", tok, 5000 + CSM_TOKEN_MS - 1, got, sizeof got) == (int)sizeof src);
+        CHECK(csm_token_issue(&t, "desktop:obs", 7, src, sizeof src, 5000, rnd, tok) == CSM_OK);
+        csm_token_closed(&t, 8, 6000);                                                          /* another session's end */
+        CHECK(csm_token_take(&t, "desktop:obs", tok, 6000 + CSM_TOKEN_CLOSED_MS, got, sizeof got) == (int)sizeof src);
+        CHECK(csm_token_issue(&t, "desktop:obs", 7, src, sizeof src, 5000, rnd, tok) == CSM_OK);
+        csm_token_closed(&t, 7, 6000);
+        CHECK(csm_token_take(&t, "desktop:obs", tok, 6000 + CSM_TOKEN_CLOSED_MS, got, sizeof got) == -1);
+        CHECK(csm_token_issue(&t, "desktop:obs", 7, src, sizeof src, 5000, rnd, tok) == CSM_OK);
+        csm_token_closed(&t, 7, 6000);
+        CHECK(csm_token_take(&t, "desktop:obs", tok, 6000 + CSM_TOKEN_CLOSED_MS - 1, got, sizeof got) == (int)sizeof src);
         CHECK(!csm_token_ok("ABCDEF0123456789abcdef0123456789") && !csm_token_ok("abc") && !csm_token_ok(NULL));
         CHECK(csm_token_take(&t, "desktop:obs", "../../etc/passwd", 5001, got, sizeof got) == -1);
         /* full: the oldest goes */
@@ -192,11 +204,10 @@ int main(void) {
         CHECK(csm_token_take(&t, key, ta, 1001, got, sizeof got) == (int)sizeof src && !strcmp(got, src));
         CHECK(csm_token_take(&t, key, ta, 1002, got, sizeof got) == -1);
         /* the time to press Share in the program's own dialog... */
-        CHECK(CSM_TOKEN_CONN_MS == 30000 && CSM_TOKEN_CLOSED_MS == 5000);
         CHECK(csm_token_issue(&t, key, 3, src, sizeof src, 1000, rnd, ta) == CSM_OK);
-        CHECK(csm_token_take(&t, key, ta, 1000 + CSM_TOKEN_CONN_MS - 1, got, sizeof got) == (int)sizeof src);
+        CHECK(csm_token_take(&t, key, ta, 1000 + CSM_TOKEN_MS - 1, got, sizeof got) == (int)sizeof src);
         CHECK(csm_token_issue(&t, key, 3, src, sizeof src, 1000, rnd, ta) == CSM_OK);
-        CHECK(csm_token_take(&t, key, ta, 1000 + CSM_TOKEN_CONN_MS, got, sizeof got) == -1);
+        CHECK(csm_token_take(&t, key, ta, 1000 + CSM_TOKEN_MS, got, sizeof got) == -1);
         /* ...and a few seconds once it closed that session, never more than the first time */
         rnd[0] = 10;
         CHECK(csm_token_issue(&t, key, 3, src, sizeof src, 1000, rnd, ta) == CSM_OK);
@@ -206,12 +217,13 @@ int main(void) {
         CHECK(csm_token_take(&t, key, ta, 2000 + CSM_TOKEN_CLOSED_MS, got, sizeof got) == -1);
         CHECK(csm_token_take(&t, key, tb, 2000 + CSM_TOKEN_CLOSED_MS, got, sizeof got) == (int)sizeof src);     /* another session's */
         CHECK(csm_token_issue(&t, key, 3, src, sizeof src, 1000, rnd, ta) == CSM_OK);
-        csm_token_closed(&t, 3, 1000 + CSM_TOKEN_CONN_MS - 1000);
-        CHECK(csm_token_take(&t, key, ta, 1000 + CSM_TOKEN_CONN_MS, got, sizeof got) == -1);
-        /* a verified app's keeps its own time */
-        CHECK(csm_token_issue(&t, "desktop:obs", 3, src, sizeof src, 1000, rnd, ta) == CSM_OK);
-        csm_token_closed(&t, 3, 1001);
-        CHECK(csm_token_take(&t, "desktop:obs", ta, 1000 + CSM_TOKEN_MS - 1, got, sizeof got) == (int)sizeof src);
+        csm_token_closed(&t, 3, 1000 + CSM_TOKEN_MS - 1000);
+        CHECK(csm_token_take(&t, key, ta, 1000 + CSM_TOKEN_MS, got, sizeof got) == -1);
+        /* one share in a real Google Meet, its measured times (Chrome, 2026-12-29): the choice at 12.627 s from its first
+         * CreateSession, the preview closed at 17.683 (5.06 s after), Start of the share at 17.825 */
+        CHECK(csm_token_issue(&t, key, 3, src, sizeof src, 12627, rnd, ta) == CSM_OK);
+        csm_token_closed(&t, 3, 17683);
+        CHECK(csm_token_take(&t, key, ta, 17825, got, sizeof got) == (int)sizeof src && !strcmp(got, src));
         /* the connection leaves the bus: its tokens go, and only its own (":1.1" isn't ":1.10") */
         CHECK(csm_token_issue(&t, key, 3, src, sizeof src, 1000, rnd, ta) == CSM_OK);
         CHECK(csm_token_gone(&t, ":1.1") == 0 && csm_token_gone(&t, ":1.10") == 1);
