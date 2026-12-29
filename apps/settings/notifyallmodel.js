@@ -37,6 +37,21 @@ export function plan(apps, key, value) {
     ids: apps.filter((a) => !keeps(a) && valueOf(a, key) !== value).map((a) => a.id) };
 }
 
+// Whether a value keeps an app from showing anything: Deny, or the style None (which keeps it in the centre, unseen).
+export const hides = (key, value) => (key === 'allow' && value === 'off') || (key === 'style' && value === 'none');
+
+// The apps LordOS warns with: an address blocked after failed passwords, the firewall, a low battery (settings), updates (store), a
+// backup that failed (backup), a safe left open or a file not saved (files), LordOS's own code changed (about).
+export const WARNERS = Object.freeze(['settings', 'store', 'backup', 'files', 'about']);
+export const warns = (id) => WARNERS.includes(id);
+// Said before it is applied: some of those warnings won't be seen, and what still sounds (sdk/alarms.js).
+export const warningsHidden = (p) => hides(p.key, p.value) && p.ids.some(warns);
+export const alarmsStay = (p) => hides(p.key, p.value) && p.ids.includes('clock');
+
+// The person's to press, never an AI agent's (docs/HANDS.md): what hides warnings, and a package's "allow", which is its
+// permission. `value` is what is chosen, or what Undo takes back.
+export const finalFor = (apps, key, value) => hides(key, value) || (key === 'allow' && apps.some((a) => a.perm));
+
 // The writes of a plan, one per app: { id, key, from, to } for the stored settings (from/to undefined: no entry),
 // { id, perm: { from, to } } for a package's permission, { id, web: { from, to } } for a web app's sound.
 export function changesOf(apps, p) {

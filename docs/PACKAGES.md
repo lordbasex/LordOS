@@ -375,8 +375,8 @@ Discover, the first install and an app's page".
   Activate), Spotlight (Notes' notes too), Files' "Open With" and Settings → Default Apps. A file type
   whose default is a deactivated app opens with the next capable app; a file only that app opens gives
   the notice instead. `launchApp` and `wm.open` refuse it (`setOpenGate` in `sdk/windows.js`) and show
-  a small notice, "<App> is deactivated", with **Activate** (which then opens what was asked); session
-  restore leaves it closed. What it did in the background stops (`sdk/appsoffactions.js`):
+  a small notice, "<App> is deactivated", with **Activate** (which then opens what was asked; a short text without the button when the
+  Store's notifications don't show); session restore leaves it closed. What it did in the background stops (`sdk/appsoffactions.js`):
   - **Mail**: lord-maild stops syncing the mail accounts (`"mailPaused": true` in the mail config;
     `accounts_apply_config` stops their workers without dropping what they keep on disk), and there are
     no new-mail notices. With **Calendar, Contacts and Reminders** all off, the calendar-and-contacts

@@ -70,8 +70,27 @@
     // ---- Deny for all: LordOS's own warnings are said ----
     await press(t('all.mixed'), 0);
     await press(sdk.t('webapps.perm.deny'), -1);
-    step('Deny says LordOS\'s own warnings stop too', shown(t('all.offWarn')));
+    step('Deny says LordOS\'s own warnings won\'t show either', shown(t('all.offWarn')));
+    step('and that the alarms go on', shown(t('alarms')));
     await shot('deny');
+    await press(sdk.t('shell.dialog.cancel'));
+    await press(t('all.mixed'), 1);
+    await press(t('style.none'), -1);
+    step('None says it too', shown(t('all.offWarn')) && shown(t('alarms')));
+    await shot('none');
+    await press(sdk.t('shell.dialog.cancel'));
+
+    // ---- an alarm that rings with everything of Clock's denied: its Stop is there ----
+    sdk.wm.close((sdk.windows.get() || []).find((x) => x.app === 'settings')?.id);
+    sdk.setAppNotifyPrefs('clock', { allow: false });
+    sdk.timerStart(1);
+    await sleep(2500);
+    step('the timer rings with Clock denied: Stop is on the screen', shown(sdk.t('clock.alarm.stop')));
+    await shot('timer');
+    await press(sdk.t('clock.alarm.stop'));
+    P.played.length = 0;
+    await sleep(3500);
+    step('Stop stops it', !shown(sdk.t('clock.alarm.stop')) && P.played.length === 0, `${P.played.length}`);
     log('done');
   })().catch((e) => { log(`driver failed missing (${e && e.message})`); log('done'); });
 })();

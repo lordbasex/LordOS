@@ -30,6 +30,7 @@ lord.pkg = { available: () => false };
 const Icon = () => null, Component = () => null;
 const avail = { machines: () => !!lord.vm.available(), databases: () => !!lord.sql.available() };
 const own = sdk.listApps().filter((a) => a.id !== 'machines' && a.id !== 'databases');
+if (!own.some((a) => a.id === 'clock')) own.push({ id: 'clock', name: 'Clock', system: true, Icon, Component });
 sdk.configureWindows({ apps: [...own, ...[MACHINES, DATABASES].map((m) => ({ ...m, system: true, Icon, Component, available: avail[m.id] }))] });
 startAppsOff();
 
@@ -69,6 +70,24 @@ await flush();
 const dbName = sdk.appName(sdk.getApp('databases'));
 check('deactivated and missing: the notice asks to install, not to activate',
   [noticeTitles().includes(sdk.t('shell.optional.notice', { name: dbName })), noticeTitles().includes(sdk.t('store.off.notice', { name: dbName }))], [true, false]);
+// the Store's notifications denied, without a banner or under Do Not Disturb: the click still gets an answer, a short toast
+const quiet = { denied: { apps: { store: { allow: false } } }, 'style None': { apps: { store: { style: 'none' } } }, 'Do Not Disturb': { dnd: true, apps: {} } };
+const say = async (what, id, text) => {
+  sdk.toast.set(null);
+  sdk.wm.open(id);
+  await flush();
+  check(what, [sdk.toast.get(), opened(id)], [text, false]);
+};
+sdk.settings.set({ appsOff: ['clock'] });
+for (const [name, notifications] of Object.entries(quiet)) {
+  sdk.notifications.set([]);
+  sdk.settings.set({ notifications });
+  await say(`${name}: an app that isn't installed says so`, 'databases', sdk.t('shell.optional.notice', { name: dbName }));
+  await say(`${name}: a deactivated one too`, 'clock', sdk.t('store.off.notice', { name: sdk.appName(sdk.getApp('clock')) }));
+}
+sdk.settings.set({ notifications: undefined });
+await say('with the notice on the screen, no toast', 'databases', null);
+sdk.toast.set(null);
 sdk.settings.set({ appsOff: [] });
 check('Databases\' background work waits', started, 0);
 check('nothing changed: refreshing again is no change', sdk.refreshOptionalApps(), false);

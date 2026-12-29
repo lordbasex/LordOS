@@ -20,7 +20,8 @@
 //   - the others (Voice Recorder, Camera, Remote Desktop, Scanner…) only work in their window.
 import { settings } from './settings.js';
 import { t, appName } from './i18n.js';
-import { notify, dismissNotification } from './notify.js';
+import { notify, dismissNotification, onScreen } from './notify.js';
+import { toast } from './clipboard.js';
 import { wm, windows, getApp, appIdOf, setOpenGate } from './windows.js';
 import { launchApp } from './apps.js';
 import { dock } from './dock.js';
@@ -176,6 +177,7 @@ export function offerActivate(id, then) {
     onClose: () => shown.delete(id),
   });
   if (nid) shown.set(id, nid);
+  if (!onScreen(nid)) toast.set(t('store.off.notice', { name: label(id) }));      // the Store's notices are off: the click still gets an answer
 }
 
 let started = false;

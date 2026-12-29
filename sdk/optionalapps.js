@@ -11,7 +11,8 @@
 //   openStorePage(id)           that page
 import { createStore } from './store.js';
 import { t, appName } from './i18n.js';
-import { notify, dismissNotification } from './notify.js';
+import { notify, dismissNotification, onScreen } from './notify.js';
+import { toast } from './clipboard.js';
 import { wm, getApp, appRegistry, registeredApps } from './windows.js';
 import { optionalOf, isPresent, installable, storeArgs, presence, presenceChanged } from './optionalappsmodel.js';
 
@@ -70,4 +71,5 @@ export function offerInstall(id) {
     onClose: () => shown.delete(id),
   });
   if (nid) shown.set(id, nid);
+  if (!onScreen(nid)) toast.set(t('shell.optional.notice', { name }));      // the Store's notices are off: the click still gets an answer
 }

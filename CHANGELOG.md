@@ -43,6 +43,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - The pointer on the other monitor doesn't bring it any more. Being anywhere past that edge counted as touching it, so the Dock came out over the full-screen window.
   - In the Flow and Cube styles (Cube's row of apps did it with a monitor below). Classic, Luna and Workspaces, and the menu bars, were right already.
     Tested on two virtual monitors, not yet on real ones.
+- **LordOS says when updates stop arriving.** On a network that blocks or intercepts HTTPS, or with some of the package servers not answering, the daily check
+  failed every time and said nothing, or ended well with part of the updates missing (GitHub #637).
+  - When more than seven days go by without a check in which every source answered, a notification says so, with the date it is since and a button to the
+    Store, and again each week while it lasts. Checks made by hand or by another account count.
+  - A computer that was off for weeks tries again five minutes later before it says anything, and with the daily check turned off nothing is said.
+  - With the clock set before the last check the daily check never ran, so not even the clock was said. Now it asks, and the clock is.
+  - A set of updates counts as told only if the notification was given: with the Store's denied, it is told once they are allowed again.
+- **An alarm or the timer always has its Stop on the screen while it sounds.** With Clock's notifications denied (in Settings or in the firewall), its style on
+  None, Do Not Disturb on, or four newer notifications over it, it sounded for a minute with nothing to stop it. The rest of what Clock could notify follows
+  those settings as before. Settings → Notifications says that alarms go on.
+- **A click on an app that is deactivated or not installed always gets an answer,** a short text on the screen when the Store's notifications are
+  denied, without banners or under Do Not Disturb. Before, nothing happened.
+  - Tests of these three: `tests/updates_test.mjs`, `tests/alarms_ring_scene.mjs`, `tests/optional_apps_scene.mjs`.
 - **A newer kernel no longer stops updates on a computer with LordOS Studio's camera.** The camera that Linux apps see uses Debian's
   `v4l2loopback-dkms`, which is built again for each kernel. Debian 13's version builds up to Linux 6.15 but not on 6.16 or later. Installing
   Debian's backports kernel (7.3 now) ended half done, and then no update could be installed. This affected every version of
@@ -360,17 +373,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     back what it had, except an app changed again since.
   - Only the setting chosen changes; the others of each app stay. A web app told to use its own sound keeps it, and the page
     says so; None silences it too. An app that notifies for the first time later starts with the default settings, as before.
-  - Denying them for all says that LordOS's own warnings, such as a low battery, stop too.
+  - Deny, or the style None, for all says that LordOS's own warnings won't show up either (security, updates, failed backups, a low battery), and that Clock's
+    alarms go on.
+  - An AI agent can't press Change or Undo for those two, nor the switch and the style in the rows of the apps those warnings come from: only the person can.
   - The page now says what "Default" is: LordOS's usual sound, the same in every app. Another one is chosen for all or per app.
   - "Show on lock screen" is shown but can't be changed, as in each app: the lock screen doesn't show notifications yet.
-  - Tests: `tests/notify_all_test.mjs`, and `tests/settings_notify_all_scene` in every official theme, in Spanish, German and Arabic.
+  - Tests: `tests/notify_all_test.mjs`, `tests/notify_final_scene.mjs`, and `tests/settings_notify_all_scene` in every official theme, in Spanish, German and Arabic.
 - **Debian's packages come over HTTPS** (GitHub #637, reported by a user). The signatures already decided what is installed; HTTPS keeps
   anyone on the network from reading which packages a computer downloads.
   - **New systems:** the PC ISO, the systems installed from it and the Raspberry Pi image have Debian's sources as `https://`, and
     Raspberry Pi's own too.
   - **Systems already installed:** the update changes only the files that are, whole, what LordOS wrote, only if every list answers over HTTPS at
-    that moment, and keeps the old ones in `/var/lib/lordos/sources-http/`. A mirror, a cache, a line of yours or a proxy set up in apt:
-    nothing changes. If HTTPS doesn't answer during the update, the sources stay on HTTP and go on working; it isn't tried again later
+    that moment, and keeps the old ones in `/var/lib/lordos/sources-http/`. A mirror, a cache, a line of yours, or a proxy or
+    certificates of its own set up in apt: nothing changes. The new file is on the disk before it takes the old one's place, so a power cut leaves one of the two whole. If HTTPS doesn't answer during the update, the sources stay on HTTP and go on working; it isn't tried again later
     (docs/UPDATES.md, "Debian's sources over HTTPS", says how to do it by hand).
   - **A wrong clock is said.** With the wrong date no certificate can be checked (a Raspberry Pi has no clock battery). The Store now says what
     time the clock shows and where to set it, instead of only "No package source could be verified". The daily check tries again five

@@ -107,7 +107,7 @@ A valid id:
   | no Bluetooth | `no-bluetooth` | broker (the `bluetooth` permission; no Bluetooth API in app mode) | not offered (the desktop itself) | `lord-netperm` (`socket(AF_BLUETOOTH)`); BlueZ over D-Bus is not covered |
   | no access to your files | `no-files` | broker (file picker, camera saves, the `files` permission) | not offered (the desktop itself) | the launcher (own namespaces + Landlock), at the next launch |
   | no reading the clipboard | `no-clipboard` | broker (`BOP_CLIP_GET`, the `clipboard` permission) | not offered (the desktop itself) | not offered yet |
-  | no notifications | `no-notifications` | `sdk/notify.js` and the `notifications` permission | `sdk/notify.js` | `hw/notifyd.c` (by the caller's cgroup) |
+  | no notifications | `no-notifications` | `sdk/notify.js` and the `notifications` permission | `sdk/notify.js`, except an alarm or the timer while it rings (its Stop) | `hw/notifyd.c` (by the caller's cgroup) |
 
   For Linux apps the details, what each one doesn't cover and how it is tested are in
   [Linux apps](#linux-apps).

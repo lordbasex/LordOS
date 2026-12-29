@@ -100,10 +100,26 @@ eq('nothing to change', A.plan(list(['backup']), 'style', 'banner').ids, []);
   eq('undo leaves an app changed since', [st.apps.backup, st.apps.mail.sound], [{ sound: 'drop' }, 'chime']);
 }
 
+// what hides LordOS's own warnings: said, and the person's to press
+{
+  const p = (key, value, ids) => A.plan(list(ids), key, value);
+  st.apps.clock = {};
+  const all = ['settings', 'store', 'backup', 'clock', 'terminal'];
+  eq('Deny and None hide, nothing else does', [['allow', 'off'], ['style', 'none'], ['allow', 'on'], ['style', 'alert'], ['style', 'banner'], ['sound', 'none']].map(([k, v]) => A.hides(k, v)), [true, true, false, false, false, false]);
+  eq('the warnings are said for both', [A.warningsHidden(p('allow', 'off', all)), A.warningsHidden(p('style', 'none', all)), A.warningsHidden(p('style', 'alert', all)), A.warningsHidden(p('sound', 'none', all))], [true, true, false, false]);
+  for (const id of ['settings', 'store', 'backup', 'files', 'about']) eq(`${id} alone is enough`, A.warningsHidden(p('style', 'none', [id, 'terminal'])), true);
+  eq('and not when none of them changes', A.warningsHidden(p('style', 'none', ['terminal', 'mail'])), false);
+  eq('the alarms go on: said only when the clock changes', [A.alarmsStay(p('allow', 'off', all)), A.alarmsStay(p('allow', 'off', ['terminal'])), A.alarmsStay(p('style', 'alert', all))], [true, false, false]);
+  const plain = list(['settings', 'terminal']), pkg = list(['terminal', 'org.demo.pkg']);
+  eq('final: with no package in the list', [['allow', 'off'], ['style', 'none'], ['allow', 'on'], ['style', 'alert'], ['sound', 'none']].map(([k, v]) => A.finalFor(plain, k, v)), [true, true, false, false, false]);
+  eq('final: a package\'s allow is its permission, both ways', [A.finalFor(pkg, 'allow', 'on'), A.finalFor(pkg, 'allow', 'off'), A.finalFor(pkg, 'style', 'alert')], [true, true, false]);
+}
+
 // the texts, in every language
 for (const e of fs.readdirSync(path.join(root, 'assets/locales'), { withFileTypes: true }).filter((x) => x.isDirectory())) {
   const prefs = JSON.parse(fs.readFileSync(path.join(root, 'assets/locales', e.name, 'prefs.json'), 'utf8'));
   for (const k of ['title', 'footer', 'mixed', 'soundHint', 'ask', 'apply', 'done', 'offWarn', 'own']) eq(`${e.name}: prefs.notif.all.${k}`, prefs[`notif.all.${k}`] !== undefined, true);
+  eq(`${e.name}: prefs.notif.alarms`, !!prefs['notif.alarms'], true);
 }
 
 console.log(bad ? `notify-all: ${bad} of ${n} failed` : `notify-all: ${n}/${n} ok`);

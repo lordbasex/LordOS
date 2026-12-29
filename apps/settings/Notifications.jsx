@@ -39,6 +39,8 @@ function AppRow({ id, name, app, linux, web, tr }) {
   const webSound = web ? M.notifySoundOf(web) : null;
   const lordSound = !web || webSound === 'auto' || webSound === 'system';
   const tone = N.toneChoice(p.sound);
+  // the switch and the style of what LordOS warns with: the person's to press, as for all the apps at once
+  const mine = All.warns(id) || undefined;
   const summary = !p.allow ? tr('prefs.notif.off')
     : [tr(`prefs.notif.style.${p.style}`), web ? tr(`webapps.sound.${webSound}`) : tone !== 'none' ? tr('prefs.notif.sound') : null].filter(Boolean).join(', ');
   const set = (x) => setAppNotifyPrefs(id, x);
@@ -56,11 +58,11 @@ function AppRow({ id, name, app, linux, web, tr }) {
       </SettingRow>
       {open && (
         <View style={{ paddingBottom: 10, [direction() === 'rtl' ? 'paddingRight' : 'paddingLeft']: 40, gap: 2 }}>
-          <SettingRow label={tr('prefs.notif.allow')} hint={app?.package ? tr('prefs.notif.allowPackage') : ''}>
-            <Toggle small on={p.allow} onChange={(allow) => set({ allow })} />
+          <SettingRow label={tr('prefs.notif.allow')} hint={app?.package ? tr('prefs.notif.allowPackage') : id === 'clock' ? tr('prefs.notif.alarms') : ''}>
+            <Toggle small on={p.allow} final={mine} onChange={(allow) => set({ allow })} />
           </SettingRow>
           <SettingRow label={tr('prefs.notif.styleLabel')} hint={tr(`prefs.notif.styleHint.${p.style}`)} disabled={!p.allow}>
-            <Segmented small value={p.style} onChange={(style) => p.allow && set({ style })}
+            <Segmented small value={p.style} final={mine} onChange={(style) => p.allow && set({ style })}
               options={['none', 'banner', 'alert'].map((x) => [x, tr(`prefs.notif.style.${x}`)])} />
           </SettingRow>
           {web ? (
@@ -125,8 +127,6 @@ function AllApps({ rows, tr }) {
     All.apply(All.undoOf(appsNow(rows), last.done), writers);
     lastAll.set(null);
   };
-  // a package's "allow" is its permission: the person's to press, never an agent's (docs/HANDS.md)
-  const final = (key) => key === 'allow' && apps.some((a) => a.perm);
   const row = (key, hint) => {
     const [label, options] = labels[key];
     const now = All.common(apps, key);
@@ -153,15 +153,16 @@ function AllApps({ rows, tr }) {
           <Text style={[dim, { color: t.text }]}>{tr('prefs.notif.all.ask', { count: plan.ids.length })}</Text>
           <Text style={[dim, { numberOfLines: 2, textOverflow: 'ellipsis' }]}>{names}</Text>
           {plan.own ? <Text style={dim}>{tr('prefs.notif.all.own', { count: plan.own })}</Text> : null}
-          {want.key === 'allow' && want.value === 'off' && plan.ids.includes('settings') ? <Text style={[dim, { color: tint.warn }]}>{tr('prefs.notif.all.offWarn')}</Text> : null}
+          {All.warningsHidden(plan) ? <Text style={[dim, { color: tint.warn }]}>{tr('prefs.notif.all.offWarn')}</Text> : null}
+          {All.alarmsStay(plan) ? <Text style={dim}>{tr('prefs.notif.alarms')}</Text> : null}
           <Actions>
             <Button small label={tr('shell.dialog.cancel')} onClick={() => setWant(null)} />
-            <Button small primary label={tr('prefs.notif.all.apply')} disabled={!plan.ids.length} final={final(want.key)} onClick={applyNow} />
+            <Button small primary label={tr('prefs.notif.all.apply')} disabled={!plan.ids.length} final={All.finalFor(apps, want.key, want.value)} onClick={applyNow} />
           </Actions>
         </View>
       ) : last ? (
         <SettingRow label={says(last)} hint={tr('prefs.notif.all.done', { count: last.done.length })}>
-          <Button small label={tr('shell.edit.undo')} final={final(last.key)} onClick={undo} />
+          <Button small label={tr('shell.edit.undo')} final={All.finalFor(apps, last.key, last.value)} onClick={undo} />
         </SettingRow>
       ) : null}
     </GroupBox>
@@ -200,7 +201,7 @@ export function NotificationsSettings() {
   const fmt = (m) => { const d = new Date(); d.setHours(Math.floor(m / 60), m % 60, 0, 0); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   return (
     <Stack>
-      <GroupBox title={tr('prefs.notif.focus')} footer={tr('prefs.notif.dndFooter')}>
+      <GroupBox title={tr('prefs.notif.focus')} footer={`${tr('prefs.notif.dndFooter')} ${tr('prefs.notif.alarms')}`}>
         <SettingRow icon={<View style={{ width: 28, height: 28, borderRadius: 7, backgroundColor: '#5e5ce6', alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ fontSize: 15, color: '#fff' }}>☾</Text></View>}
           label={tr('prefs.notif.dnd')} hint={now ? tr('prefs.notif.dndOnHint') : tr('prefs.notif.dndOffHint')}>

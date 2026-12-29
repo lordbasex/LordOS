@@ -1092,7 +1092,8 @@ running, and so does its JS.
   after a long suspend). With no alarms and no timer there is no timer at all.
 - **When it rings:** a sticky [notification](#session-notifications-sdknotifyjs) with "Stop" and
   "Snooze 9 min", plus the `notify` sound from `lord.sound.play` every 2.5 s for one minute or until
-  the notification is touched. One-time alarms switch themselves off. The timer notifies the same
+  the notification is touched. Its banner is shown also with Clock's notifications denied, style None or Do Not Disturb
+  ([SETTINGS.md](SETTINGS.md), "Notifications"): closing it is what stops the sound. One-time alarms switch themselves off. The timer notifies the same
   way, with "Repeat".
 - **Menu bar:** `registerStatusItem('clock', …)` shows ⏱ with the time left on the timer (redrawn
   every second only while it runs) or ⏰ with the time of the next alarm if it rings within 24 h.

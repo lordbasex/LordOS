@@ -1642,6 +1642,8 @@ EOF
         run "sentinela-notify-scene (sdk/sentinela.js)" node tests/textfield_menu_test.mjs sentinela_notify_scene.mjs
         # (QA of 0.8.9.6.2) a banner whose time is up stays in the centre with its buttons and its icon
         run "notify-expiry-scene (sdk/notify.js)" node tests/textfield_menu_test.mjs notify_expiry_scene.mjs
+        # (GitHub #690) an alarm that rings always has its Stop on the screen, also with Clock's notifications denied or quiet
+        run "alarms-ring-scene (sdk/alarms.js)" node tests/textfield_menu_test.mjs alarms_ring_scene.mjs
         run "sentinela-settings-scene (apps/settings/Sentinela.jsx)" node tests/textfield_menu_test.mjs sentinela_settings_scene.mjs
     else skip "store-trademark-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.5) the Store's long lists load their next page near the end of the scroll
@@ -1756,6 +1758,8 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "settings-skin-scene (apps/settings regions, sdk/appskins.jsx)" node tests/menubar_test.mjs settings_skin_scene.mjs
         run "appearance-bar-scene (apps/settings/Appearance.jsx: the picked style and Apply under the page)" node tests/menubar_test.mjs appearance_bar_scene.mjs
+        # (GitHub #690) what would silence LordOS's own warnings is the person's to press, and the page says which ones
+        run "notify-final-scene (apps/settings/Notifications.jsx)" node tests/menubar_test.mjs notify_final_scene.mjs
         run "appearance-unsaved-scene (QA Round 12 TL-1: Apply asks before a switch would lose unsaved work; Switch anyway is the person's)" node tests/menubar_test.mjs appearance_unsaved_scene.mjs
     else skip "settings-skin-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) the Terminal with its tab bar, status bar and context menu stubbed: no skin action types into a session
