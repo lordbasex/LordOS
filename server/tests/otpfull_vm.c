@@ -1,6 +1,7 @@
 /* otpfull_vm.c — a .kdbx that a phone made with a password and a YubiKey, opened with everything real but the key: lord-vault's own program in its sandbox, lord-server's
  * client and decisions (vclient.c, vplace.c, brokerotp.c), lord-sessiond's lending (monitor.c) and the kernel's hidraw, in the machine of tests/otplend_vm.sh. The key is
- * tests/otpsoft.h's, behind /dev/uhid. Passwords is a channel here; whether it is in front, and its permission, are the test's. */
+ * tests/otpsoft.h's, behind /dev/uhid. Passwords is a channel here; whether it is in front, and its permission, are the test's.
+ * Two processes: root's, with the keys and the lending, and the person's, with the rest. */
 #define OTP_FULL
 #include "otplend_vm.c"
 
@@ -20,6 +21,8 @@
 #include <signal.h>
 
 /* ---- what brokerotp.c needs of the broker ---- */
+typedef struct { Dev fido, key; volatile int lent, out; } Both;
+static Both *B;                                             /* seen by the two processes */
 static int here = 1, perm_ = PERM_ALLOW, lends;
 const char *brokersrv_conn_app(int c) { return c == 0 ? "passwords" : NULL; }
 int brokersrv_conn_system(int c) { return c == 0; }
@@ -32,7 +35,7 @@ int brokersrv_ask_perm(int c, Perm p, void (*fn)(int)) { (void)c; (void)p; fn(1)
 static int front_(int pid) { return pid == 4242; }
 static int person_(void) { return here; }
 static int present_(void) { char n[16]; return otpdev_find(n, 0) >= 0; }
-static int lend_(unsigned seq, int on) { sd_mon_otp(seq, on); lends += on; return 0; }
+static int lend_(unsigned seq, int on) { unsigned m[2] = { seq, (unsigned)on }; lends += on; return send(session, m, sizeof m, 0) == sizeof m ? 0 : -1; }
 static double now_(void) { return rd_now() * 1000; }
 static const BrokerOtpHost host_ = { front_, person_, present_, lend_, vc_otp_key, now_ };
 
@@ -49,7 +52,6 @@ static const char *ask(int fd, const char *json) {
         struct pollfd p[3] = { { fd, POLLIN, 0 }, { brokerotp_pollfd(), POLLIN, 0 }, { session, POLLIN, 0 } };
         poll(p, 3, 100);
         brokerotp_tick();
-        sd_mon_otp_tick();
         if (p[2].revents & POLLIN) { unsigned n; int why, k = receive(&n, &why); brokerotp_lent(n, k, why); }
         if (!(p[0].revents & (POLLIN | POLLHUP))) continue;
         VMsg m;
@@ -61,7 +63,7 @@ static const char *ask(int fd, const char *json) {
         if (mine) break;
     }
     /* what lord-vault says when it has done */
-    for (int i = 0; i < 20 && otp_fd >= 0; i++) { usleep(20000); brokerotp_tick(); }
+    for (int i = 0; i < 50 && B->lent; i++) { usleep(20000); brokerotp_tick(); }
     return last;
 }
 static const char *askf(int fd, const char *f, ...) { char b[1000]; va_list a; va_start(a, f); vsnprintf(b, sizeof b, f, a); va_end(a); return ask(fd, b); }
@@ -95,35 +97,33 @@ static void phone(const char *path, const char *title) {
     kdbxw_free(&d);
 }
 
-int main(void) {
-    machine();
+/* root's half: until the person's ends */
+static void root_half(pid_t child) {
+    for (int st, out = 0;;) {
+        struct pollfd p = { conn, POLLIN, 0 };
+        unsigned m[2];
+        poll(&p, 1, 50);
+        if (p.revents & POLLIN && recv(conn, m, sizeof m, MSG_WAITALL) == sizeof m) sd_mon_otp(m[0], (int)m[1]);
+        sd_mon_otp_tick();
+        B->lent = otp_fd >= 0;
+        if (B->out && !out) { plug_out(&B->key); out = 1; B->out = 2; }
+        if (waitpid(child, &st, WNOHANG) == child) { if (!WIFEXITED(st) || WEXITSTATUS(st)) check(0, "the person's half ended well"); return; }
+    }
+}
+
+static void person_half(void) {
+    if (setgid(1000) || setuid(1000)) exit(3);
     signal(SIGPIPE, SIG_IGN);
-    mkdir("/tmp", 01777); mkdir("/run", 0755); mkdir("/home", 0755);
     snprintf(home, sizeof home, "/home/t");
-    mkdir(home, 0700);
     setenv("HOME", home, 1);
     setenv("XDG_RUNTIME_DIR", "/nonexistent", 1);
     mkdir(P("Work"), 0700);
     vplace_test_fs = "ext4";
     fsops_init(home, "tester");
-    int sp[2];
-    socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sp);
-    conn = sp[0];
-    session = sp[1];
-    drm = open("/dev/null", O_RDWR | O_CLOEXEC);
-    static Dev fido, key;
     brokerotp_init(&host_);
     vc_set_otp_hook(brokerotp_event);
     vc_person(1);
     check(vc_available(), "lord-vault is there");
-    plug_in(&fido, 0x0407, FIDO, sizeof FIDO, 0);
-    key.k.kind[0] = SOFT_OTHER;
-    key.k.kind[1] = SOFT_HMAC_LT64;
-    key.k.touch[1] = 1;
-    key.k.touch_ms = 500;
-    memcpy(key.k.secret[1], SECRET, 20);
-    plug_in(&key, 0x0407, KB, sizeof KB, 1);
-
     for (int turn = 0; turn < 2; turn++) {                   /* the principal vault, and another one, whose process is its own */
         const char *why = NULL, *f = turn ? "Work/two.kdbx" : "Work/one.kdbx";
         char j[9000];
@@ -137,13 +137,12 @@ int main(void) {
         unsigned to = vplace_candidate(P(f), 1, &why, j, sizeof j);
         check(to && ok_(askf(fd, "{\"op\":\"prepare\",\"what\":\"open\",\"to\":%u,\"leave\":true}", to)), "chosen");
         lends = 0;
-        skew += OTP_WINDOW_S + 1;
         check(err_(ask(fd, "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"another\"}"), "bad-key") && lends == 1, "another password");
         check(ok_(ask(fd, "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"pw\"}")) && lends == 2, "the password, and a touch");
         if (!ok_(last)) printf("  %s\n", last);
         check(strstr(ask(fd, "{\"op\":\"list\"}"), "from the phone") != NULL, "it is open");
         check(ok_(ask(fd, "{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"from here\",\"f\":[]}}")) && lends == 2, "and saved, without the key");
-        check(otp_fd < 0, "nothing is lent any more");
+        check(!B->lent, "nothing is lent any more");
         ask(fd, "{\"op\":\"lock\"}");
         check(err_(ask(fd, "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"another\"}"), "bad-key") && lends == 3, "locked: another password");
         here = 0;
@@ -156,15 +155,42 @@ int main(void) {
         perm_ = PERM_ALLOW;
         ask(fd, "{\"op\":\"lock\"}");
         if (turn) {
-            plug_out(&key);
+            for (B->out = 1; B->out == 1;) usleep(20000);
             check(err_(ask(fd, "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"pw\"}"), "no-device") && lends == 4, "without the key: it is what is missing");
         }
         close(fd);
         if (no > 0) vc_app_left((unsigned)no, tag);
-        check(!key.k.extra && !key.k.cmds[0], "nothing odd was sent");
+        check(!B->key.k.extra && !B->key.k.cmds[0], "nothing odd was sent");
         int cmds = 0;
-        for (int i = 0; i < 256; i++) if (i != 0x38 && i != 0x30) cmds += key.k.cmds[i];
-        check(!cmds && !fido.reports, "no other command, and nothing to its FIDO interface");
+        for (int i = 0; i < 256; i++) if (i != 0x38 && i != 0x30) cmds += B->key.k.cmds[i];
+        check(!cmds && !B->fido.reports, "no other command, and nothing to its FIDO interface");
     }
+}
+
+int main(void) {
+    machine();
+    chmod("/init", 0755);
+    mkdir("/tmp", 01777); mkdir("/run", 0755); mkdir("/home", 0755); mkdir("/home/t", 0700);
+    if (chown("/home/t", 1000, 1000)) return 2;
+    B = mmap(NULL, sizeof *B, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+    int *n = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0), sp[2];
+    socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sp);
+    fflush(stdout);
+    pid_t c = fork();
+    if (!c) { close(sp[0]); session = sp[1]; while (!B->key.fd) usleep(20000); usleep(400000); person_half(); n[0] = fails; n[1] = total; _exit(0); }
+    close(sp[1]);
+    conn = sp[0];
+    drm = open("/dev/null", O_RDWR | O_CLOEXEC);
+    plug_in(&B->fido, 0x0407, FIDO, sizeof FIDO, 0);
+    B->key.k.kind[0] = SOFT_OTHER;
+    B->key.k.kind[1] = SOFT_HMAC_LT64;
+    B->key.k.touch[1] = 1;
+    B->key.k.touch_ms = 500;
+    memcpy(B->key.k.secret[1], SECRET, 20);
+    plug_in(&B->key, 0x0407, KB, sizeof KB, 1);
+    root_half(c);
+    fails += n[0];
+    total += n[1];
+    check(n[1] > 20, "all of it was seen");
     machine_ends("otpfull-vm");
 }
