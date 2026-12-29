@@ -86,9 +86,9 @@ eq([K.minutesLeft({ open: 0 }), K.minutesLeft({ open: 1 }), K.minutesLeft({ open
 // what a destination's folder has that is told, and what of it can be deleted
 eq(K.folderNotes(null), []);
 eq(K.folderNotes({ damaged: [], others: 0, newer: 0, older: false }), []);
-eq(K.folderNotes({ damaged: ['2026-12-01_100000', '2026-12-02_100000'], others: 3, newer: 2, older: true }), [{ key: 'damaged', id: '2026-12-01_100000', more: 1 }, { key: 'newer' }, { key: 'older' }, { key: 'unsigned', count: 3 }]);
+eq(K.folderNotes({ damaged: ['2026-12-01-100000', '2026-12-02-100000'], others: 3, newer: 2, older: true }), [{ key: 'damaged', id: '2026-12-01-100000', more: 1 }, { key: 'newer' }, { key: 'older' }, { key: 'unsigned', count: 3 }]);
 eq(K.folderNotes({ newer: 1 }).some((x) => x.id), false, 'one of a newer LordOS is never offered to be deleted');
-eq([K.leftOut({ mine: true, outside: true }), K.leftOut({ mine: true }), K.leftOut({ mine: false, outside: true }), K.leftOut(null)], [true, false, false, false]);
+eq([K.mends({ why: 'backup.keysLeftOut' }), K.mends({ why: 'backup.keysLost', later: {} }), K.mends({ why: 'backup.keysLost', later: null }), K.mends({ why: 'backup.keysUnread' }), K.mends(null)], ['open', 'join', '', '', '']);
 eq(K.laterOf({ id: ID }, { later: { n: 5, mode: 'key', ways: [] }, replaced: true }).replaced, true);
 eq(K.changedAt({ code: 'changed', where: '/media/ana/Backup/LordOS-Backups/pc-ana~1.v2', later: { id: ID, n: 5, mode: 'both', ways: [] } }), { path: '/media/ana/Backup', folder: 'pc-ana~1.v2', disk: { open: 0, computers: [], id: ID, n: 5, mode: 'both', ways: [] } });
 eq([K.changedAt({ code: 'changed', where: '', later: null }), K.changedAt({ code: 'wrong', where: '/a/LordOS-Backups/b', later: {} }), K.changedAt(null)], [null, null, null]);

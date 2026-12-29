@@ -963,6 +963,7 @@ static void look_sealed(Dest *d, int fd, int writes, const SealedRead *was, Seal
             flock(fd, LOCK_UN);
         }
         o->older = doubt >= 0;
+        if (writes && bko_outside(d->keys)) o->why = "backup.keysLeftOut";      /* (said before a backup fails for it) */
     } else if (n > 0) {
         at = bko_pick(d->keys, v, n, &o->replaced);
         if (unread || at < 0) o->why = "backup.keysUnread";

@@ -211,17 +211,17 @@
   // computers that changed them apart, and what can be wrong in the folder or in this computer's own copy
   flows.apart = async () => {
     const said = (s) => [...P.texts.values()].some((v) => bare(v).includes(bare(s))), left = t('errors.backup.keysLeftOut');
-    b.key({ pin: true }); b.keyed('password', { outside: true }); await sleep(400); await shot('this computer was left out');
+    b.key({ pin: true }); b.keyed('password', { outside: true }, { state: 'refused', why: 'backup.keysLeftOut' }); await sleep(400); await shot('this computer was left out');
     step('it is said', said(left)); await click(x('do.openIt'), 0); step('opening them is what puts it back in', shown(x('do.open')));
-    await click(t('safes.fido.useRecovery')); await sleep(300); await shot('with the recovery key');
+    await click(x('useRecovery')); await sleep(300); await shot('with the recovery key');
     b.op({ st: 'error', code: 'password-needed' }); await sleep(300); await shot('back in with the recovery key: a new password'); step('why is said', shown(x('goesIn')) && shown(fresh));
     await click(t('backup.cancel'));
     // changed on a disk that this one hadn't seen
-    b.keyed('password'); await sleep(300); await click(x('change')); await beside(x('mode.password'), t('backup.change'), x('opensWith')); await sleep(300);
-    await type(pass, 12); await type(fresh, 16); await type(again, 16); await foot(x('ok.password'));
-    b.op({ st: 'error', code: 'changed', where: '/media/ana/Backup/LordOS-Backups/pc-ana~0a1b2c3d.v2', later: { ...b.WAYS('both'), n: 9 } }); await shot('another computer changed them first');
-    await click(x('do.openIt')); await sleep(300); await shot('and it is opened from there'); step('with what opens that one', shown(x('do.open')) && shown(pin));
-    await type(pass, 12); await type(pin, 6); await foot(x('ok.open')); step('that folder is the one asked', last()?.q.what === 'open' && last().q.folder === 'pc-ana~0a1b2c3d.v2' && last().q.job === undefined, JSON.stringify(last()?.q));
+    b.keyed('both'); await sleep(300); await click(x('change')); await beside(x('mode.password'), t('backup.change'), x('opensWith')); await sleep(300);
+    await type(pass, 12); await type(t('passwords.fido.pinOptional'), 6); await type(fresh, 16); await type(again, 16); await foot(x('ok.password'));
+    b.op({ st: 'error', code: 'changed', where: '/media/ana/Backup/LordOS-Backups/pc-ana~0a1b2c3d.v2', later: { ...b.WAYS('password'), n: 9 } }); await shot('another computer changed them first');
+    await click(x('do.openIt')); await sleep(300); await shot('and it is opened from there'); step('with what opens that one', shown(x('do.open')) && !shown(pin));
+    await type(pass, 12); await foot(x('ok.open')); step('that folder is the one asked', last()?.q.what === 'open' && last().q.folder === 'pc-ana~0a1b2c3d.v2' && last().q.job === undefined, JSON.stringify(last()?.q));
     b.op({ st: 'error', code: 'cancelled' }); await sleep(200); await click(t('backup.cancel')); await click(t('backup.protect.done'));
     // this computer lost its copy
     b.patch({ keySets: [] }); const id = b.cfg.jobs[0].dests[0].id;
@@ -233,7 +233,7 @@
     b.op({ st: 'error', code: 'cancelled' }); await sleep(200); await click(t('backup.cancel'));
     b.set(id, { why: 'backup.keysUnread', later: null, replaced: false }); await sleep(300); await shot('its copy cannot be read now');
     // the folder
-    const bad = b.st.jobs[0].dests[0].list?.[0]?.id || '2026-11-03_100000';
+    const bad = '2026-11-03-100000';
     b.keyed('password', {}, { why: '', state: 'idle', damaged: [bad], older: true, others: 2 }); await sleep(400); await shot('a damaged one, an earlier way and others');
     await click(t('backup.delete')); await shot('the damaged one is deleted: asked first'); step('it is asked', shown(t('backup.deleteTitle'))); await click(t('backup.cancel'));
     b.keyed('password', {}, { damaged: [], older: false, others: 0, newer: 1 }); await sleep(400); await shot('one of a newer LordOS'); step('nothing offers to delete it', shown(x('newer.title')) && !shown(t('backup.delete')));

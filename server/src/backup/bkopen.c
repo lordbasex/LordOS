@@ -216,6 +216,7 @@ int bko_unread(const char *hex) {
     pthread_mutex_unlock(&mu);
     return is && set_load(hex) == BKF_UNREAD;
 }
+int bko_outside(const char *hex) { pthread_mutex_lock(&mu); Set *s = set_of(hex); int r = s && s->mine && outside(&s->m); pthread_mutex_unlock(&mu); return r; }
 int bko_is_open(const char *hex) { pthread_mutex_lock(&mu); Set *s = set_of(hex); int r = s && s->keys; pthread_mutex_unlock(&mu); return r; }
 
 BkoUse *bko_use(const char *hex, const char *job, const char *state, int open) {

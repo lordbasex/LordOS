@@ -30,6 +30,8 @@ void  bko_lock(void);                   /* everything that is open, and a questi
 char *bko_sets_json(void);
 int   bko_is(const char *hex);          /* 1: this computer can make backups with that set; 0 */
 int   bko_is_open(const char *hex);
+/* 1: this computer has it and isn't among the ones that may sign with it: another one changed it without knowing of this one. bko_use answers EKEYREJECTED to BKO_TO_MAKE */
+int   bko_outside(const char *hex);
 /* 1: this computer's copy of that set couldn't be read, nor now: the disk or the memory failed. It isn't known what it has, so nothing is made with it nor over it */
 int   bko_unread(const char *hex);
 

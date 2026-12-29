@@ -15,8 +15,8 @@ export const ownSet = (st) => sets(st).find((s) => s.mine) || null;
 export const laterOf = (s, d) => (d?.later && typeof d.later === 'object' ? { id: s?.id || '', open: 0, computers: [], ways: [], ...d.later, replaced: !!d.replaced } : null);
 // (one of another computer's is known by its disk until it is opened)
 export const setOf = (st, c, d) => setById(st, c?.keys || d?.keys) || (c?.keys || d?.keys ? laterOf({ id: c?.keys || d.keys }, d) : null);
-// this computer has it and isn't among the ones that may make backups with it: another one changed it without knowing of this one. Opening it puts it back in
-export const leftOut = (s) => !!s?.mine && !!s.outside;
+// "refused" for what opening them mends: 'join' when this computer lost its copy, 'open' when another one changed them and left it out. '': nothing of that
+export const mends = (d) => (d?.why === 'backup.keysLeftOut' ? 'open' : d?.why === 'backup.keysLost' && d.later ? 'join' : '');
 // What a destination's folder has that the person has to know, first what stops something → [{ key, count?, id?, more? }]: key is a text of backup.keys.<key>
 export function folderNotes(d) {
   const r = [], bad = Array.isArray(d?.damaged) ? d.damaged : [];

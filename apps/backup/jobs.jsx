@@ -53,10 +53,9 @@ function DestCard({ job, c, st, vols, home, onSheet, onAsk, act }) {
   const add = (tone, text, title, action) => notes.push({ tone, text, title, action });
   // how these backups open: with the button that opens them, which is also what puts this computer back in when it was left out, or gives it back what it lost
   const openIt = (ask) => <Button small final={false} label={tr('backup.keys.do.openIt')} onClick={() => onSheet({ kind: 'keys', ask: { ...ask, job: job.id, dest: c.id } })} />;
-  const enc = d?.encrypted || c.encrypt, keyed = K.hasKeys(c, d), set = K.setOf(st, c, d), out = keyed && K.leftOut(set) && !c.restoreOnly;
-  if (v.key === 'refused') add('bad', errText(d.unreadable ? 'backup.encUnreadable' : d.why || last?.error), undefined, d.why === 'backup.keysLost' && d.later ? openIt({ what: 'join', later: true, set: set?.id }) : null);
-  if (out) add('bad', errText('backup.keysLeftOut'), undefined, openIt({ what: 'open', set: set.id }));
-  else if (v.key === 'failed' || v.key === 'full') add('bad', [errText(last?.error) || tr('backup.card.failed'), takesNoMore(last?.error) ? tr('backup.card.noMore') : ''].filter(Boolean).join('\n'));
+  const enc = d?.encrypted || c.encrypt, keyed = K.hasKeys(c, d), set = K.setOf(st, c, d), mends = K.mends(d);
+  if (v.key === 'refused') add('bad', errText(d.unreadable ? 'backup.encUnreadable' : d.why || last?.error), undefined, mends ? openIt({ what: mends, later: mends === 'join', set: set?.id }) : null);
+  if (v.key === 'failed' || v.key === 'full') add('bad', [errText(last?.error) || tr('backup.card.failed'), takesNoMore(last?.error) ? tr('backup.card.noMore') : ''].filter(Boolean).join('\n'));
   if (v.key === 'silent') add('bad', tr('backup.card.silent'));
   if (v.key === 'locked') add('warn', tr('backup.card.locked'));
   const plain = asksPlain(c, d), first = foundFirst(c, d, st, nowSec());
@@ -82,8 +81,9 @@ function DestCard({ job, c, st, vols, home, onSheet, onAsk, act }) {
   if (d?.later && d.why !== 'backup.keysLost') add('warn', tr('backup.keys.later.body'), tr('backup.keys.later.title'), openIt({ what: 'open', later: true, set: set?.id }));
   for (const n of keyed ? K.folderNotes(d) : []) {
     const day = n.id ? when(idTime(n.id)) : '';
+    const askDelete = () => onAsk({ title: tr('backup.deleteTitle'), ok: tr('backup.delete'), detail: tr('backup.deleteBody', { when: day }), run: () => backup.remove(n.id, at) });
     add('warn', tr(`backup.keys.${n.key}.body`, { count: formatNumber(n.count || 0, 0) }), tr(`backup.keys.${n.key}.title`, { when: day }), n.id && !c.restoreOnly
-      ? <Button small final={false} label={tr('backup.delete')} onClick={() => onAsk({ title: tr('backup.deleteTitle'), ok: tr('backup.delete'), detail: tr('backup.deleteBody', { when: day }), run: () => backup.remove(n.id, at) })} /> : null);
+      ? <Button small final={false} label={tr('backup.delete')} onClick={askDelete} /> : null);
   }
   return (
     <View style={{ flex: 1, borderRadius: th.groupRadius, padding: 16, gap: 8, backgroundColor: th.mode === 'dark' ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.028)', border: `1px solid ${th.separator}` }}>
