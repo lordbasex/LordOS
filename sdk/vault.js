@@ -75,7 +75,7 @@ export function vaultRequest(op, args = {}, { files, fds, vault = 0 } = {}) {
     // what the request itself answers keeps its own code; a file that can't be made is 'file', as one that can't be opened
     return intoNewFile(all[w].path, 'vault', (file) => {
       all[w].path = file;
-      return vaultRequest(op, given, { files: all }).then((ok) => ({ ok }), (failed) => ({ failed }));
+      return vaultRequest(op, given, { files: all, vault }).then((ok) => ({ ok }), (failed) => ({ failed }));
     }).then((r) => { if (r.failed) throw r.failed; return r.ok; }, (e) => { throw Object.assign(new Error(e.message), { code: 'file' }); });
   }
   // files: paths opened by lord-server (shell); fds: files picked in the system dialog (app process)
@@ -94,10 +94,8 @@ function unlockLoginSecret(handle) {
   try { id = has() && typeof lord.vault.unlockLogin === 'function' ? lord.vault.unlockLogin(handle) : 0; } catch (e) { id = 0; }
   if (!(id > 0)) return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
   startSlow();
-  return new Promise((resolve, reject) => {
-    waiting.set(id, { resolve, reject, vault: 0 });
-    if (!fast) fast = setInterval(pump, 8);
-  });
+  if (!fast) fast = setInterval(pump, 8);
+  return wire.wait(id, 0);
 }
 
 export function onVaultEvent(fn) {

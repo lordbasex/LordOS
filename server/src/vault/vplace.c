@@ -631,7 +631,8 @@ static int own_dir(const Where *w, int kept, int make) {
     if (!vault_ok(w->vault)) return -1;
     own_name(w->vault, n);
     int fd = down(vault_dir(V->no, make), n, make);
-    return kept ? down(fd, "kept", make) : fd;
+    if (kept) fd = down(fd, "kept", make);
+    return fd;
 }
 static DIR *kept_open(const Where *w, int make) {
     int fd = own_dir(w, 1, make);
