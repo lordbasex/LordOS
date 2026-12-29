@@ -15,6 +15,7 @@
 #include "vault/smem.h"
 #include "vault/vcrypto.h"
 
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,6 +30,8 @@ extern const char _binary_common_txt_start[], _binary_common_txt_end[];
 
 static int fails, total;
 static void check(int ok, const char *what) { total++; if (!ok) { fails++; printf("FAIL: %s\n", what); } }
+/* the processor's time that this program has used: what others do with the computer meanwhile doesn't count */
+static double cpu_ms(void) { struct timespec t; clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 
 static uint8_t *file_bytes(int fd, size_t *len) {
@@ -72,7 +75,7 @@ static int make_vault(VHeader *h, uint8_t vk[32], const char *path, int with_att
     s.cred_len = 3; s.cred[0] = 1; s.cred[1] = 2; s.cred[2] = 3; s.fido_pin = 1;
     check(vf_make_slot(h, &s, VS_FIDO2, &ff, vk, &fast, "YubiKey") == VF_OK, "FIDO2 slot");
     h->slots[h->nslots++] = s;
-    vf_recovery_new(recovery);
+    check(!vf_recovery_new(recovery), "a recovery key");
     VFactors fr = { .recovery = recovery };
     memset(&s, 0, sizeof s);
     check(vf_make_slot(h, &s, VS_RECOVERY, &fr, vk, &fast, "") == VF_OK, "recovery slot");
@@ -337,16 +340,16 @@ static void test_model(void) {
         vj_free(&j);
     }
     check(m.n == 10001, "10,000 entries");
-    /* each query's best of five: a computer busy with something else slows one repetition, and a slower search slows all of them */
+    /* each query's best of five, in the processor's time: the memory that a busy computer takes from it slows one repetition, and a slower search slows all of them */
     double best = 1e9, worst = 0, slowest = 0;
     const char *qs[] = { "tienda", "usuario9999", "sitio número 42", "zzz-no-existe", "correo5 banco", NULL };
     for (int q = 0; qs[q]; q++) {
         double mine = 1e9;
         for (int rep = 0; rep < 5; rep++) {
             vb_init(&b);
-            double t0 = now_ms();
+            double t0 = cpu_ms();
             vm_search_json(&b, &m, qs[q], 100000);
-            double t = now_ms() - t0;
+            double t = cpu_ms() - t0;
             vb_free(&b);
             if (t < mine) mine = t;
             if (t > worst) worst = t;
@@ -354,7 +357,7 @@ static void test_model(void) {
         if (mine < best) best = mine;
         if (mine > slowest) slowest = mine;
     }
-    printf("search across 10,001 entries: %.2f–%.2f ms; the slowest query's best of five: %.2f ms\n", best, worst, slowest);
+    printf("search across 10,001 entries: %.2f–%.2f ms of the processor; the slowest query's best of five: %.2f ms\n", best, worst, slowest);
     check(slowest < 10, "search < 10 ms");
     vb_init(&b);
     double t0 = now_ms();
@@ -523,6 +526,49 @@ static void test_mailkey(void) {
     vm_free(&n);
 }
 
+/* The system gives no random bytes, from the n-th time it is asked on. Nothing is made of what was in memory: no key, no salt, no nonce */
+static int no_random_after = -1;
+ssize_t __real_getrandom(void *p, size_t n, unsigned f);
+ssize_t __wrap_getrandom(void *p, size_t n, unsigned f) {
+    if (no_random_after == 0) { errno = ENOSYS; return -1; }
+    if (no_random_after > 0) no_random_after--;
+    return __real_getrandom(p, n, f);
+}
+static void test_random(void) {
+    char rec[48];
+    memset(rec, 'x', sizeof rec);
+    no_random_after = 0;
+    check(vf_recovery_new(rec) == -1 && !rec[0], "no recovery key without random bytes");
+    uint8_t vk[32] = { 1 }, id[16] = { 2 }, nonce[24], mac[16], ct[4];
+    check(vf_att_seal(vk, id, id, (const uint8_t *)"abcd", 4, ct, nonce, mac) == VF_ERANDOM, "nor an attachment sealed");
+    VHeader h;
+    memset(&h, 0, sizeof h);
+    VKdf k = { 64, 1, 1 };
+    VFactors f = { .password = "x" };
+    VSlot s;
+    int fd = open("build/vault-random.tmp", O_RDWR | O_CREAT | O_TRUNC, 0600);
+    check(vf_write_fd(fd, &h, vk, (const uint8_t *)"{}", 2, NULL, 0) == VF_ERANDOM && lseek(fd, 0, SEEK_END) == 0, "nor a vault written");
+    close(fd);
+    unlink("build/vault-random.tmp");
+    for (int n = 0; n < 4; n++) {
+        memset(&s, 0, sizeof s);
+        no_random_after = n;
+        int r = vf_make_slot(&h, &s, VS_PASSWORD, &f, vk, &k, "");
+        check(n < 3 ? r == VF_ERANDOM : r == VF_OK, "nor a way in, whichever of its three it was");
+    }
+    VGenOpts o = { .length = 20, .upper = 1, .lower = 1, .digits = 1 }, w = { .words = 5, .sep = "-" };
+    char out[256];
+    double bits;
+    for (int n = 0; n < 5; n++) {
+        no_random_after = n;
+        check(vg_generate(&o, out, sizeof out, &bits) && !out[0], "nor a password");
+        no_random_after = n;
+        check(vg_generate(&w, out, sizeof out, &bits) && !out[0], "nor one of words");
+    }
+    no_random_after = -1;
+    check(!vf_recovery_new(rec) && strlen(rec) == 47, "and with them, all as always");
+}
+
 int main(void) {
     sm_harden_process();
     test_json();
@@ -533,6 +579,7 @@ int main(void) {
     test_totp();
     test_gen();
     test_wire();
+    test_random();
     test_timing();
     printf("vault-test: %d/%d\n", total - fails, total);
     return fails ? 1 : 0;

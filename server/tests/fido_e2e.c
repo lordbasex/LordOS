@@ -105,7 +105,7 @@ int main(void) {
     check(fido_get_info(fd, &info) == 0 && info.pin_retries == 8, "correct PIN: retries back to 8");
     check(fido_hmac_secret(fd, FIDO_RP_ID, "1234", cred2, cl2, saltA, o2, 5000, NULL, NULL) == 0, "hmac-secret with PIN (UV)");
     check(fido_hmac_secret(fd, FIDO_RP_ID, NULL, cred2, cl2, saltA, o3, 5000, NULL, NULL) == 0, "hmac-secret of the same credential without PIN (touch only)");
-    printf("  (softfido is CTAP 2.0: with and without UV they give %s)\n", memcmp(o2, o3, 32) ? "different results" : "the same");
+    printf("  (with and without UV this key gives %s)\n", memcmp(o2, o3, 32) ? "different results" : "the same");
     check(fido_hmac_secret(fd, FIDO_RP_ID, NULL, cred, cl, saltA, o2, 5000, NULL, NULL) == 0 && !memcmp(o1, o2, 32), "the credential from before the PIN still gives the same");
     check(fido_hmac_secret(fd, FIDO_RP_ID, "9999", cred, cl, saltA, o2, 5000, NULL, NULL) == FIDO_ERR_PIN_INVALID, "hmac-secret with a wrong PIN → FIDO_ERR_PIN_INVALID");
 

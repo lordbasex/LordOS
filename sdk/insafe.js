@@ -9,7 +9,8 @@
 // folder) isn't added to the settings by that session; the ones that were there stay.
 //
 //   namesSafe(v)       does a value (a path, a window's args, a list…) have a path that isn't known to be outside?
-//   safeGate(first)    a function that gives a value without them, for one file: first, what the file has now
+//   safeGate(first)    a function that gives a value without them, for one file: first, what the file has now; its .text(v)
+//                      gives the JSON to write
 //   safeWasOpen()      has one been open? What is copied from then on stays in memory (clipboard.js)
 // The rules are safemodel.js's. No other import: settings.js uses it for every save.
 import { unknownPath, onlyKnown, pathTexts } from './safemodel.js';
@@ -19,10 +20,19 @@ export const safeWasOpen = () => { try { return !!lord.safe?.wasOpen?.(); } catc
 const asker = () => { const said = new Map(); return (p) => { let r = said.get(p); if (r === undefined) { try { r = lord.safe.outside(p) === true; } catch (e) { r = false; } said.set(p, r); } return r; }; };
 export const namesSafe = (v) => safeWasOpen() && unknownPath(v, asker());
 export function safeGate(first) {
-  let kept = pathTexts(first);
-  return (v) => {
-    const out = safeWasOpen() ? onlyKnown(v, asker(), kept) : v;
+  let kept = pathTexts(first), file = '';
+  // what the file has: while no safe has been open nobody asks, and the settings are written whole at each window opened
+  const has = () => { if (!kept) { kept = pathTexts(JSON.parse(file)); file = ''; } return kept; };
+  const gate = (v) => {
+    const out = safeWasOpen() ? onlyKnown(v, asker(), has()) : v;
     kept = pathTexts(out);
     return out;
   };
+  // the same for a file of JSON: its text. From the text and not from the value, which could be changed afterwards
+  gate.text = (v) => {
+    if (safeWasOpen()) return JSON.stringify(gate(v), null, 2);
+    kept = null;
+    return (file = JSON.stringify(v, null, 2));
+  };
+  return gate;
 }

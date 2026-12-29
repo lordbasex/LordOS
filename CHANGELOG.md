@@ -21,6 +21,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     copied, or uploaded, all of it. A new one is a few hundred MB long and gets longer while it is filled, up to the maximum chosen, on any disk, also on exFAT and FAT32. Nothing asks for the password
     again, and it is still LUKS2 with ext4, which any Linux opens. A program that writes faster than it grows waits a moment and gets no error; Files asks for the room before it copies (on a stick, for a first piece of it). What it had
     ahead when it closes stays in it, a few hundred MB, and never more than an eighth of what it holds once that is more. The safes there are go on opening as they are.
+    While the disk was still writing the longer file, LordOS's root side was asked for it over and over, also once it had taken all of it; now it isn't (`safe-grow-test`).
     When closing leaves a large free end (a gigabyte, and a fifth of its file) that is said once for that safe, with how much it is and a button for Make It Smaller. When programs wait because its file is being
     made longer, which on a slow stick takes seconds, the desktop goes on and says so ("Making room in …"). On exFAT, FAT32 and NTFS every byte is written twice as it grows, so filling it takes about twice as long as filling the stick.
     If the disk it is on has errors, or a stick is pulled out while it grows, that is said as errors of the disk and not as a lack of space, and a copy or Make It Smaller that was waiting for room ends
@@ -52,8 +53,36 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   went to the running desktop. The tests that speak on a session bus now start one of their own whatever they are given; the tools that need the bus they are given stop at once when it is the
   session's or a desktop already serves it; what needs a real session runs only in a virtual machine; and `make` and `tests/run_suites.sh` drop the session from the environment. Nothing turns it
   off (`tests/privbus.h`, `tests/privbus.sh`); `tests/privbus_test.sh` checks each one against a stand-in for the desktop, and that no new test comes without it.
+- **Half a second after a window opens, what moves no longer skips frames.** A video or an animation could stop for an instant then, more on a slow
+  computer: a frame came 47 ms late in one of eight tries on a test computer. LordOS was noting down where the window was and what was open, and told
+  some 90 parts of the desktop (the menus, the cube, the keyboard, the widgets…) that the settings had changed, though none of them shows either. Now they aren't told.
+  - Saving the settings is lighter too: they were searched for paths of a safe each time, even with no safe opened since signing in. With 100 KB of settings that took
+    11 to 19 ms on a fast computer. Now it is done only once a safe has been opened, and takes about half as long.
+  - In every theme. Not measured on a Raspberry Pi or on an old laptop.
+- **Passwords: a change of how a vault opens that can't be saved is undone.** With the disk full or read only, a new recovery key, a new password or a way added or taken off was told as
+  failed and stayed in memory, so a later save could write it. It is now put back as it was. And a vault with every place taken says so when there is none for a recovery key.
+- **Passwords: a key is never made without random bytes.** If the system couldn't give any, a recovery key, a generated password, a key file or a vault would have been made with
+  what was in memory at that moment. Linux gives them from the first seconds of starting up, so nobody is known to have met this. Now nothing is made, nothing is written, and it is said; a new
+  recovery key takes the place of today's only once it exists.
+- **Icons left blank until the end of the session on a busy computer:** an SVG icon that lord-media didn't draw within three seconds, because the disk or the processor was busy, was taken for a bad file and never asked for again, also after
+  closing its window and opening it. Now it is asked for again by itself, up to four times over six minutes, and only a file that lord-media refuses is given up at once. A file made to hang it can't keep it busy (docs/MEDIA.md,
+  "SVG icons"; `build/svgicon-test`).
+- **Backups remembers a failure that came before copying anything.** When everything a destination should copy was excluded, or its disk's
+  encryption couldn't be understood, the failure was shown but not saved: after signing out and in again the destination said nothing of it until
+  the next backup. And any failure is now saved before it is shown, not just after.
 - **半角/全角 on a Japanese keyboard switches the input source (#675)**, as ⌃⌥Space does, over LordOS's apps and Linux ones, with two
   or more input sources. Not tried on a real Japanese keyboard yet.
+- **Passwords says why a PIN isn't taken by a security key that has none.** It said "Wrong PIN."; now it says that the key has no PIN yet.
+- **A PIN typed for a security key that has none is no longer ignored when a safe is made or a key is added.** The safe was made, and the key opened it with a touch alone, without a word: whoever had typed a PIN could think
+  that it was asked for. Now nothing is made, and LordOS says that the key has no PIN yet: leave it empty, or set a PIN on the key first. A key that can't say what it is gives an error instead of
+  being taken for one without a PIN. Safes that are there open as before; to have the PIN asked for, set one on the key, add the key again and remove the old one.
+- **Two programs that change how a safe opens at the same time no longer undo each other's work.** Adding a way takes a second or more, and a way that another program (another session, or
+  `cryptsetup`) added to the same safe meanwhile could be lost, or the new one could, while both had said that all went well; the recovery key still opened it. Now the file is locked while it is changed, the header is
+  looked at again right before each write, and a new way is read once more before anything is removed. If another program has it, nothing is changed and LordOS says "Another program is using the file."
+  Tests: `luks2-test` (each step of a change with another program in it), `safe-srv-test`.
+- **Camera says so when the camera goes away.** With a camera that was taken off, or whose driver gave it up, Camera could stay on the last
+  picture and keep a processor busy. It now says that the camera stopped working. LordOS Studio and the camera for Android go back to their
+  card, as they did with one that was unplugged. Found with a made-up camera in a virtual machine.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
   open files 0.3 s after any program opens or closes one, and every 3 s while it is in use, a video call for example. It did so on the thread that
   draws: 26 ms each time on a fast desktop with some 800 processes. It has a thread of its own now; what the indicator shows is the
@@ -93,6 +122,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **Passwords: a `.kdbx` keeps attachments that no item uses,** and says when its key last changed: 0.8.10.5 wrote that date only when it
   made the file, so a program set to ask for a new password every so often counted from then. Tests: `build/kdbxw-test`, `build/kdbxmerge-test`,
   `build/vkdbx-test`.
+- **Japanese: loanwords, and the words around them** (#537, #697, started by yokotato). SKK's dictionary has few loanwords, and a phrase with one was cut into pieces: めーるです gave
+  目〜縷です. Now it gives メールです.
+  - A reading with ー, ゔ or a small ぁぃぅぇぉ that the dictionary doesn't have is one word, in katakana. The particles and endings around it stay out of it: メールの名前, このメール, コピーして.
+    A whole reading nothing is known of is offered in katakana too (アプリ).
+  - Auxiliaries and endings stay in hiragana: ていく, てしまう, てほしい, なければ, ながら, たり, たら, なら, ても… Where a noun or a verb is meant they still are one: 奈良に, 鱈を, 足りない, 手も足も.
+  - A verb before て, た, ない and たい is read as a verb: 教えてください (it was 押絵てください), 食べない, 起きて (it was 起き手).
+  - A word in the dictionary, or chosen before, still comes first: 珈琲です, and 奈良 after a noun once it was chosen there.
+  - Of 481 everyday phrases written for this, 109 came out right before and 261 now, with none of the 109 lost; 1,452 of 1,574 loanwords with a particle or an ending, taken from Debian's own Japanese translations, and none
+    before. Word frequencies are still missing, so 昨日 is still 機能 first. Tests: `build/ime-phrase-test` (new), `server/tests/ime-ja.txt`.
+- **Japanese: a long phrase no longer loses its end.** With more than 24 words in a phrase, what followed was one piece, cut at 31 kana when it was longer; so was a piece made longer than that with Shift+→, with half a character at the
+  end. What follows the 24th word now stays in hiragana, whole.
 
 ### Added
 
@@ -190,17 +230,31 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - In all 36 languages. Not in this change: a local archive, and choosing what to sync on the accounts that don't offer it yet.
     There is no "unsubscribe from everything": each press contacts one server.
 
-- **Drivers that Debian doesn't have for some Intel laptops and all-in-ones of 2016 to 2019** (docs/MAC-DRIVERS.md has the models).
+- **Drivers that Debian doesn't have for some Intel laptops and all-in-ones of 2013 to 2019** (docs/MAC-DRIVERS.md has the models).
   Nobody has tested them on one of those computers yet.
   - `lordos-mac-audio`: sound on 11 models (CS8409 chip), from the snd_hda_macbookpro project. It is built only for kernels whose
     private sound structures are known to be the ones it was written for.
+  - `lordos-mac-audio12`: sound on the three 12-inch laptops of 2015 to 2017 (CS4208 chip). Headphones and internal microphone on the
+    three; speakers only on the one of 2015, from Shih-Yuan Lee's kernel patch, which two owners report working. The driver holds them to half
+    of full scale, cuts what is under 180 Hz, keeps the amplifiers off unless something plays and checks that they went off; the desktop adds
+    a limiter and a low first volume. The speakers of the other two stay off until somebody knows how their amplifiers behave. No other
+    computer's sound changes.
   - `lordos-mac-bluetooth`: Bluetooth on 4 models where it is missing after many starts. It starts the chip in another order, and
     tries again when it doesn't answer.
   - `lordos-mac-touchbar`: the keys of the touch strip above the keyboard on 4 models: Escape, F1-F12, brightness, keyboard light,
     player and volume. No fingerprint reader. It needs the EFI partition the computer came with.
+  - `lordos-mac-camera`: the camera of 15 laptops of 2013 to 2017, from the facetimehd project, with 30 corrections. In our
+    tests with a made-up camera it no longer writes in memory that was given back to the computer, one that doesn't obey is
+    switched off and has to be reset before it is used again, what it sends is checked, and it may go away or fail after sleep
+    without taking the computer along. Nobody knows yet how a real one takes it: `docs/MAC-DRIVERS.md` lists what only an owner
+    can tell, and what to do if the computer freezes. It works only with the maker's own firmware, which LordOS doesn't have and
+    doesn't download: without that file nothing is loaded. `apple-file.sh` checks and unpacks one that you already have. Tested
+    with a made-up camera in a virtual machine: `tests/macdrv/camera.sh`, `tests/mac_camera_file_test.sh`.
   - `lordos-mac` installs them all. DKMS builds them from what is in the packages; nothing is downloaded.
   - Each driver is loaded only on the models in its list. On any other computer it isn't even tried, and none of Debian's drivers is
-    replaced. If one can't be built for a new kernel, the kernel is installed all the same.
+    replaced. If one can't be built for a new kernel, the kernel is installed all the same. An upgrade that is interrupted leaves the
+    driver that there was.
+  - The files of other projects that LordOS changes say so, with the date, and the packages have the patches.
 
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →

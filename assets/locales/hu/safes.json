@@ -153,6 +153,7 @@
   "err.other-key": "Ez a biztonsági kulcs nem nyitja ezt a széfet.",
   "err.pin": "A biztonsági kulcs PIN-kódja hibás.",
   "err.pin-needed": "Ennek a biztonsági kulcsnak van PIN-kódja. Írd be, és próbáld újra.",
+  "err.pin-unset": "Ennek a biztonsági kulcsnak még nincs PIN-kódja. Hagyd üresen a PIN-kódot, vagy előbb állíts be egyet a kulcson.",
   "err.pin-locked": "A biztonsági kulcs túl sok hibás PIN-kód után zárolta magát. Nyisd meg a széfet más módon.",
   "err.no-key": "Nincs csatlakoztatva biztonsági kulcs.",
   "err.no-touch": "A biztonsági kulcsot nem érintették meg időben. Próbáld újra.",

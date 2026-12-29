@@ -1,0 +1,88 @@
+From: LordOS
+Subject: v4l2: one kind of picture size in the list
+
+The list had a discrete size and then a range, which the API doesn't allow (v4l2-compliance: four errors) and which
+GStreamer reads as a size of 320x1280. The interval of 30 pictures a second was also given for a format and for sizes that
+the driver refuses.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_v4l2.c | 39 ++++++++++++++++++++-------------------
+ 1 file changed, 20 insertions(+), 19 deletions(-)
+
+diff --git a/fthd_v4l2.c b/fthd_v4l2.c
+index 5ac7e9d..02e63e3 100644
+--- a/fthd_v4l2.c
++++ b/fthd_v4l2.c
+@@ -768,39 +768,39 @@ static int fthd_v4l2_ioctl_g_selection(struct file *filp, void *priv,
+ 	return 0;
+ }
+ 
++/*
++ * Any size between 320x240 and the sensor's works (TRY_FMT says which), and the
++ * API has a way to say so, but Chromium skips cameras that only give a range
++ * (cf. raspberrypi/linux#1498), and a list with both kinds is not allowed:
++ * GStreamer takes the range for a picture of 320x1280. So: the sensor's own size
++ * first, and the usual smaller ones.
++ */
+ static int fthd_v4l2_ioctl_enum_framesizes(struct file *filp, void *priv,
+ 		struct v4l2_frmsizeenum *sizes)
+ {
++	static const struct { u16 w, h; } usual[] = { { 640, 480 }, { 640, 360 }, { 320, 240 } };
+ 	struct fthd_private *dev_priv = video_drvdata(filp);
+ 
+-	if (sizes->index > 1)
++	if (sizes->index > ARRAY_SIZE(usual))
+ 		return -EINVAL;
+ 
+ 	if (sizes->pixel_format != V4L2_PIX_FMT_YUYV)
+ 		return -EINVAL;
+ 
+-	/*
+-	 * Chromium-based browsers skip V4L2 devices that only advertise
+-	 * stepwise frame sizes, which leaves the camera invisible to them
+-	 * even though Firefox and native V4L2 clients work fine (cf.
+-	 * raspberrypi/linux#1498). Report the sensor's native size as a
+-	 * discrete entry first so Chromium detects the camera, and keep
+-	 * the stepwise range at index 1 for range-aware consumers.
+-	 */
++	sizes->type = V4L2_FRMSIZE_TYPE_DISCRETE;
+ 	if (!sizes->index) {
+-		sizes->type = V4L2_FRMSIZE_TYPE_DISCRETE;
+ 		sizes->discrete.width  = rounddown(dev_priv->sensor_width  ? : FTHD_MAX_WIDTH, 8);
+ 		sizes->discrete.height = dev_priv->sensor_height ? : FTHD_MAX_HEIGHT;
+ 		return 0;
+ 	}
+ 
+-	sizes->type = V4L2_FRMSIZE_TYPE_STEPWISE;
+-	sizes->stepwise.min_width  = FTHD_MIN_WIDTH;
+-	sizes->stepwise.max_width  = rounddown(dev_priv->sensor_width  ? : FTHD_MAX_WIDTH, 8);
+-	sizes->stepwise.step_width = 8;
+-	sizes->stepwise.min_height  = FTHD_MIN_HEIGHT;
+-	sizes->stepwise.max_height  = dev_priv->sensor_height ? : FTHD_MAX_HEIGHT;
+-	sizes->stepwise.step_height = 1;
++	sizes->discrete.width  = usual[sizes->index - 1].w;
++	sizes->discrete.height = usual[sizes->index - 1].h;
++	/* Largest first, so the ones that are too large for a sensor would leave
++	 * a hole at the start. No sensor is known for which that happens. */
++	if (sizes->discrete.width > (dev_priv->sensor_width ? : FTHD_MAX_WIDTH) ||
++	    sizes->discrete.height > (dev_priv->sensor_height ? : FTHD_MAX_HEIGHT))
++		return -EINVAL;
+ 
+ 	return 0;
+ }
+@@ -817,11 +817,12 @@ static int fthd_v4l2_ioctl_enum_frameintervals(struct file *filp, void *priv,
+ 	if (interval->index)
+ 		return -EINVAL;
+ 
+-	if (interval->pixel_format != V4L2_PIX_FMT_YUYV &&
+-	    interval->pixel_format != V4L2_PIX_FMT_NV16)
++	if (interval->pixel_format != V4L2_PIX_FMT_YUYV)
+ 		return -EINVAL;
+ 
+ 	if (interval->width & 7
++	    || interval->width < FTHD_MIN_WIDTH
++	    || interval->height < FTHD_MIN_HEIGHT
+ 	    || interval->width > max_w
+ 	    || interval->height > max_h)
+ 		return -EINVAL;

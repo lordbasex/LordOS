@@ -1,0 +1,42 @@
+From: LordOS
+Subject: isp: a limit for the size of a channel
+
+It was only limited by the chip's memory: four million entries, which are written one by one with interrupts off. In
+the logs that owners have published (facetimehd issues 49, 95 and 123) the firmware asks for 44865 bytes for its seven rings and
+their table, so none should have more than 701.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_isp.c     | 2 +-
+ fthd_ringbuf.h | 5 +++++
+ 2 files changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/fthd_isp.c b/fthd_isp.c
+index ab951b2..6e807b6 100644
+--- a/fthd_isp.c
++++ b/fthd_isp.c
+@@ -269,7 +269,7 @@ static int isp_fill_channel_info(struct fthd_private *dev_priv, u32 offset, int
+ 		/* All of it comes from the firmware: the ring must be inside
+ 		 * the chip's memory and the interrupt one of the four. */
+ 		if (info.type > FW_CHAN_TYPE_UNI_IN || info.source > 3 || !info.size ||
+-		    info.size > dev_priv->s2_mem_len / FTHD_RINGBUF_ENTRY_SIZE ||
++		    info.size > FTHD_RINGBUF_MAX_ENTRIES ||
+ 		    !fthd_s2_mem_ok(dev_priv, info.offset, info.size * FTHD_RINGBUF_ENTRY_SIZE)) {
+ 			dev_err(&dev_priv->pdev->dev,
+ 				"channel %d is not valid: type %u, source %u, size %u, offset %x\n",
+diff --git a/fthd_ringbuf.h b/fthd_ringbuf.h
+index a59fb5e..d30c292 100644
+--- a/fthd_ringbuf.h
++++ b/fthd_ringbuf.h
+@@ -12,6 +12,11 @@
+ 
+ #define FTHD_RINGBUF_ENTRY_SIZE 64
+ 
++/* A ring is cleared with interrupts off. In the logs that owners have published
++ * (issues 49, 95 and 123 of facetimehd) the firmware asks for 44865 bytes for its
++ * seven rings and their table together: less than 701 entries. */
++#define FTHD_RINGBUF_MAX_ENTRIES 1024
++
+ #define FTHD_RINGBUF_ADDRESS_FLAGS 0
+ #define FTHD_RINGBUF_REQUEST_SIZE 4
+ #define FTHD_RINGBUF_RESPONSE_SIZE 8

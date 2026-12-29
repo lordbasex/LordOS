@@ -153,6 +153,7 @@
   "err.other-key": "Bu güvenlik anahtarı bu kasayı açmıyor.",
   "err.pin": "Güvenlik anahtarının PIN’i yanlış.",
   "err.pin-needed": "Bu güvenlik anahtarının bir PIN’i var. Yazıp yeniden deneyin.",
+  "err.pin-unset": "Bu güvenlik anahtarının henüz bir PIN’i yok. PIN alanını boş bırakın veya önce anahtara bir PIN belirleyin.",
   "err.pin-locked": "Güvenlik anahtarı çok fazla yanlış PIN’den sonra kendini kilitledi. Kasayı başka bir yolla açın.",
   "err.no-key": "Takılı güvenlik anahtarı yok.",
   "err.no-touch": "Güvenlik anahtarına zamanında dokunulmadı. Yeniden deneyin.",

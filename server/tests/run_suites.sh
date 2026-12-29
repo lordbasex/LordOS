@@ -883,7 +883,7 @@ EOF
     # installed (docs/WAYLAND.md, "Frame timing")
     sh tests/wltiming_headless.sh >"$T/out" 2>&1
     case $? in
-        0) ok "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing and a blocked loop found late, errors, vkcube)" ;;
+        0) ok "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing and a blocked loop found late, errors, vkcube)$(sed -n 's/^skipped: this computer has no/; a control skipped: this computer has no/p' "$T/out" | head -1)" ;;
         77) skip "wltiming" "build/lord-server and the default theme (make, npm run build)" ;;
         *) bad "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing, errors, vkcube)" ;;
     esac
@@ -1192,6 +1192,8 @@ EOF
     if have dpkg-deb; then run "studio-package-test (lordos-studio-camera)" sh tests/studio_package_test.sh; else skip "studio-package-test" dpkg-deb; fi
     # the drivers for Intel Macs: packages built and inspected, the module compiled when the headers are there (never loaded)
     if have dpkg-deb && have patch; then run "mac-drivers-test (lordos-mac-*)" sh tests/mac_drivers_test.sh; else skip "mac-drivers-test" "dpkg-deb and patch"; fi
+    if have bwrap && have pipewire && have wireplumber && have pw-cat && have pw-dump && have pw-link && have dbus-run-session; then run "mac-audio12-profile-test (12-inch MacBooks' speaker filter)" python3 tests/mac_audio12_profile_test.py; else skip "mac-audio12-profile-test" "bwrap, pipewire, its tools, wireplumber and dbus-run-session"; fi
+    run "mac-camera-file-test (Apple's file for the camera, made up)" sh tests/mac_camera_file_test.sh
     if have node; then run "studio-model-test (sdk/studiomodel.js)" node tests/studio_model_test.mjs; else skip "studio-model-test" node; fi
     # the background catalog at 4K: every entry, license, size, hash and resolution (the publish folder with LORDOS_STUDIO_STAGE)
     if have node; then run "studio-catalog-test (assets/studio/backgrounds.json, tools/studio/bg-sources.json)" node tests/studio_catalog_test.mjs; else skip "studio-catalog-test" node; fi
@@ -2425,6 +2427,11 @@ else run "mail care scenario (one account's newsletter, to the Trash and back)" 
 if ! have python3; then skip "pim persist scenario" "python3"
 elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "pim persist scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
 else run "pim persist scenario (local calendars survive a late cache key)" python3 -I tests/mail_fixture/pim_persist_scenario.py; fi
+# safes: the test vectors of a password and a security key together are what the reference programs give (build/both-test holds our code to them)
+if python3 -c 'import argon2, cryptography' >/dev/null 2>&1; then
+    if python3 tests/both_vectors.py --check tests/both_vectors.json >"$T/out" 2>&1; then ok "both-vectors (tests/both_vectors.py)"; else bad "both-vectors (tests/both_vectors.py)"; fi
+else skip "both-vectors" "python3-argon2 and python3-cryptography"; fi
+
 # safes: LordOS's LUKS2 headers against Debian's cryptsetup, both ways (files only, no root), and the same library under
 # lord-vault's sandbox (build/luks2-test and build/luks2-fuzz run inside their own rules)
 sh tests/luks2_cryptsetup.sh >"$T/out" 2>&1

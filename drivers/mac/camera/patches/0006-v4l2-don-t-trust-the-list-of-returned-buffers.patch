@@ -1,0 +1,46 @@
+From: LordOS
+Subject: v4l2: don't trust the list of returned buffers
+
+Its count was not limited (the list holds four) and its tag, a kernel pointer that had been in the chip's memory, was
+followed: a read past the stack and a write through any address.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_v4l2.c | 20 ++++++++++++++++++--
+ 1 file changed, 18 insertions(+), 2 deletions(-)
+
+diff --git a/fthd_v4l2.c b/fthd_v4l2.c
+index df016ec..2fde92a 100644
+--- a/fthd_v4l2.c
++++ b/fthd_v4l2.c
+@@ -294,12 +294,28 @@ void fthd_buffer_return_handler(struct fthd_private *dev_priv, u32 offset, int s
+ {
+ 	struct dma_descriptor_list list;
+ 	struct h2t_buf_ctx *ctx;
+-	int i;
++	int i, j;
+ 
+ 	FTHD_S2_MEMCPY_FROMIO(&list, offset, sizeof(list));
+ 
++	if (list.count > ARRAY_SIZE(list.desc)) {
++		dev_warn_ratelimited(&dev_priv->pdev->dev,
++				     "firmware returns %u buffers at once\n", list.count);
++		return;
++	}
++
+ 	for(i = 0; i < list.count; i++) {
+-		ctx = (struct h2t_buf_ctx *)list.desc[i].tag;
++		/* The tag is the address of one of the contexts, but it has
++		 * been in the chip's memory: look it up, don't follow it. */
++		ctx = NULL;
++		for (j = 0; j < FTHD_BUFFERS; j++)
++			if ((u64)(uintptr_t)&dev_priv->h2t_bufs[j] == list.desc[i].tag)
++				ctx = &dev_priv->h2t_bufs[j];
++		if (!ctx) {
++			dev_warn_ratelimited(&dev_priv->pdev->dev,
++					     "firmware returns a buffer it was not given\n");
++			continue;
++		}
+ 		pr_debug("%d: field0: %d, count %d, pool %d, addr0 0x%08x, addr1 0x%08x tag 0x%08llx vb = %p, ctx = %p\n", i, list.field0,
+ 			 list.desc[i].count, list.desc[i].pool, list.desc[i].addr0, list.desc[i].addr1, list.desc[i].tag, ctx->vb, ctx);
+ 

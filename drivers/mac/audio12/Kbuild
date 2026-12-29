@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# build.sh copies the private headers of the kernel's series next to these files first.
+snd-hda-codec-cs4208-mac-y := cs4208-mac.o
+obj-m += snd-hda-codec-cs4208-mac.o

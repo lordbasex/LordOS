@@ -1,0 +1,175 @@
+From: LordOS
+Subject: LordOS: every changed file says so, and when
+
+The license asks for it (GPL-2.0, section 2a). The package also has all of these patches, so the original files can be made
+again from the changed ones.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_buffer.c  | 3 +++
+ fthd_buffer.h  | 3 +++
+ fthd_drv.c     | 3 +++
+ fthd_drv.h     | 3 +++
+ fthd_hw.c      | 3 +++
+ fthd_hw.h      | 3 +++
+ fthd_isp.c     | 3 +++
+ fthd_isp.h     | 3 +++
+ fthd_ringbuf.c | 3 +++
+ fthd_ringbuf.h | 3 +++
+ fthd_v4l2.c    | 3 +++
+ 11 files changed, 33 insertions(+)
+
+diff --git a/fthd_buffer.c b/fthd_buffer.c
+index a73522b..51aaf97 100644
+--- a/fthd_buffer.c
++++ b/fthd_buffer.c
+@@ -5,6 +5,9 @@
+  *
+  * Copyright (C) 2015 Sven Schnelle <svens@stackframe.org>
+  *
++ * Modified by the LordOS contributors, 2026-12-28 and 2026-12-29:
++ * see patches/, beside this file in the package lordos-mac-camera.
++ *
+  */
+ 
+ #include <linux/delay.h>
+diff --git a/fthd_buffer.h b/fthd_buffer.h
+index c953f62..c3a9c33 100644
+--- a/fthd_buffer.h
++++ b/fthd_buffer.h
+@@ -5,6 +5,9 @@
+  *
+  * Copyright (C) 2015 Sven Schnelle <svens@stackframe.org>
+  *
++ * Modified by the LordOS contributors, 2026-12-28 and 2026-12-29:
++ * see patches/, beside this file in the package lordos-mac-camera.
++ *
+  */
+ #ifndef FTHD_BUFFER_H
+ #define FTHD_BUFFER_H
+diff --git a/fthd_drv.c b/fthd_drv.c
+index 345a1d8..194edcd 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -5,6 +5,9 @@
+  *
+  * Copyright (C) 2014 Patrik Jakobsson (patrik.r.jakobsson@gmail.com)
+  *
++ * Modified by the LordOS contributors, 2026-12-28 and 2026-12-29:
++ * see patches/, beside this file in the package lordos-mac-camera.
++ *
+  */
+ 
+ #include <linux/delay.h>
+diff --git a/fthd_drv.h b/fthd_drv.h
+index 92e25b9..1a13722 100644
+--- a/fthd_drv.h
++++ b/fthd_drv.h
+@@ -5,6 +5,9 @@
+  *
+  * Copyright (C) 2014 Patrik Jakobsson (patrik.r.jakobsson@gmail.com)
+  *
++ * Modified by the LordOS contributors, 2026-12-28 and 2026-12-29:
++ * see patches/, beside this file in the package lordos-mac-camera.
++ *
+  */
+ 
+ #ifndef _FTHD_DRV_H
+diff --git a/fthd_hw.c b/fthd_hw.c
+index de395a2..2e71d49 100644
+--- a/fthd_hw.c
++++ b/fthd_hw.c
+@@ -5,6 +5,9 @@
+  *
+  * Copyright (C) 2014 Patrik Jakobsson (patrik.r.jakobsson@gmail.com)
+  *
++ * Modified by the LordOS contributors, 2026-12-28 and 2026-12-29:
++ * see patches/, beside this file in the package lordos-mac-camera.
++ *
+  */
+ 
+ #include <linux/delay.h>
+diff --git a/fthd_hw.h b/fthd_hw.h
+index 5b8a318..2687b1b 100644
+--- a/fthd_hw.h
++++ b/fthd_hw.h
+@@ -5,6 +5,9 @@
+  *
+  * Copyright (C) 2014 Patrik Jakobsson (patrik.r.jakobsson@gmail.com)
+  *
++ * Modified by the LordOS contributors, 2026-12-28 and 2026-12-29:
++ * see patches/, beside this file in the package lordos-mac-camera.
++ *
+  */
+ 
+ #ifndef _FTHD_HW_H
+diff --git a/fthd_isp.c b/fthd_isp.c
+index 6e807b6..b81c341 100644
+--- a/fthd_isp.c
++++ b/fthd_isp.c
+@@ -5,6 +5,9 @@
+  *
+  * Copyright (C) 2014 Patrik Jakobsson (patrik.r.jakobsson@gmail.com)
+  *
++ * Modified by the LordOS contributors, 2026-12-28 and 2026-12-29:
++ * see patches/, beside this file in the package lordos-mac-camera.
++ *
+  */
+ 
+ #include <linux/kernel.h>
+diff --git a/fthd_isp.h b/fthd_isp.h
+index 652bdd4..73af868 100644
+--- a/fthd_isp.h
++++ b/fthd_isp.h
+@@ -5,6 +5,9 @@
+  *
+  * Copyright (C) 2014 Patrik Jakobsson (patrik.r.jakobsson@gmail.com)
+  *
++ * Modified by the LordOS contributors, 2026-12-28 and 2026-12-29:
++ * see patches/, beside this file in the package lordos-mac-camera.
++ *
+  */
+ 
+ #ifndef _ISP_H
+diff --git a/fthd_ringbuf.c b/fthd_ringbuf.c
+index f69fbea..3ef5cc1 100644
+--- a/fthd_ringbuf.c
++++ b/fthd_ringbuf.c
+@@ -5,6 +5,9 @@
+  *
+  * Copyright (C) 2015 Sven Schnelle <svens@stackframe.org>
+  *
++ * Modified by the LordOS contributors, 2026-12-28 and 2026-12-29:
++ * see patches/, beside this file in the package lordos-mac-camera.
++ *
+  */
+ 
+ #include <linux/kernel.h>
+diff --git a/fthd_ringbuf.h b/fthd_ringbuf.h
+index d30c292..5db9b56 100644
+--- a/fthd_ringbuf.h
++++ b/fthd_ringbuf.h
+@@ -5,6 +5,9 @@
+  *
+  * Copyright (C) 2015 Sven Schnelle <svens@stackframe.org>
+  *
++ * Modified by the LordOS contributors, 2026-12-28 and 2026-12-29:
++ * see patches/, beside this file in the package lordos-mac-camera.
++ *
+  */
+ 
+ #ifndef _FTHD_RINGBUF_H
+diff --git a/fthd_v4l2.c b/fthd_v4l2.c
+index d326f58..3a489ea 100644
+--- a/fthd_v4l2.c
++++ b/fthd_v4l2.c
+@@ -5,6 +5,9 @@
+  *
+  * Copyright (C) 2015 Sven Schnelle <svens@stackframe.org>
+  *
++ * Modified by the LordOS contributors, 2026-12-28 and 2026-12-29:
++ * see patches/, beside this file in the package lordos-mac-camera.
++ *
+  */
+ 
+ #include <linux/kernel.h>

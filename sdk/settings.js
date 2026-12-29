@@ -232,17 +232,38 @@ function load() {
   }
 }
 
-export const settings = createStore(load());
+// What LordOS notes down by itself: session restore's list and each window's last place while windows open, move and close,
+// and the packaged apps seen, when they change. Nobody draws it: sessionrestore.jsx, windowmemory.js and packages.js read it
+// from settings.get(), and so must anyone else.
+const QUIET = ['sessionSaved', 'windowPlaces', 'packagedSeen'];
+const all = createStore(load());         // every change: only the file's save below hears it
+let heard = all.get();                   // the settings as of the last change that wasn't only those
+let looked = heard;                      // the settings last looked at
+export function heardSettings() {
+  const s = all.get();
+  if (s === looked) return heard;
+  looked = s;
+  for (const k of new Set([...Object.keys(heard), ...Object.keys(s)])) if (!QUIET.includes(k) && !Object.is(heard[k], s[k])) return (heard = s);
+  return heard;
+}
+// subscribe doesn't tell of a change of only those, and the hooks below don't render for it. Each window opened wrote two of
+// them about 0.75 s later: every bar item, the menu bar and the theme's root (through useDockEntries) drew the whole desktop
+// again twice, and then, with nothing drawn, some 90 subscribers (the menus, the cube, the keyboard, the widgets…) still looked at
+// all their settings twice: a frame 44 to 53 ms late for the window just opened, on a slow or a busy computer
+// (server/tests/settings_quiet_scene.mjs).
+const told = createStore(heard);
+all.subscribe(() => told.set(heardSettings));
+export const settings = { get: all.get, set: all.set, subscribe: told.subscribe };
 // Developer timing (settings.json "debugTiming": true, no UI): opening an app logs how long its
 // first window took (sdk/components.jsx AppHost, sdk/packages.js isolatedApp, docs/PRIVACY.md).
 globalThis.__lordTiming = !!settings.get().debugTiming;
 
 // the file's text: everything but the paths that may be inside a safe, whoever put them in the settings (insafe.js)
 const gate = safeGate(settings.get());
-export const settingsText = () => JSON.stringify(gate(settings.get()), null, 2);
+export const settingsText = () => gate.text(settings.get());
 
 let pending = 0;
-settings.subscribe(() => {
+all.subscribe(() => {
   clearTimeout(pending);
   pending = setTimeout(() => lord.settings.save(settingsText()), 300);
 });
@@ -255,21 +276,6 @@ export function saveSettingsNow(durable = false) {
   clearTimeout(pending);
   const text = settingsText();
   return durable === 'queued' ? lord.settings.save(text, false, true) : lord.settings.save(text, durable);
-}
-
-// What LordOS notes down by itself: session restore's list and each window's last place while windows open, move and close,
-// and the packaged apps seen, when they change. Nobody draws it (sessionrestore.jsx, windowmemory.js and packages.js read it
-// from settings.get(), and so must anyone else: the object the hooks give may hold these three as they were). The hooks below don't render for
-// it: each window opened wrote both about 0.75 s later, and every bar item, the menu bar and the theme's root (through
-// useDockEntries) drew the whole desktop again twice, 6 to 18 ms each on a fast computer; with
-// little processor to spare, a frame 44 to 53 ms late for the window just opened (server/tests/settings_quiet_scene.mjs).
-const QUIET = ['sessionSaved', 'windowPlaces', 'packagedSeen'];
-let heard = settings.get();              // the settings as of the last change that wasn't only those
-export function heardSettings() {
-  const s = settings.get();
-  if (s === heard) return heard;
-  for (const k of new Set([...Object.keys(heard), ...Object.keys(s)])) if (!QUIET.includes(k) && !Object.is(heard[k], s[k])) return (heard = s);
-  return heard;
 }
 
 // [settings, set]: the component renders again on every change to any setting (but the QUIET ones).

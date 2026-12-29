@@ -153,6 +153,7 @@
   "err.other-key": "Bu təhlükəsizlik açarı bu seyfi açmır.",
   "err.pin": "Təhlükəsizlik açarının PIN-i yanlışdır.",
   "err.pin-needed": "Bu təhlükəsizlik açarının PIN-i var. Onu yazın və yenidən cəhd edin.",
+  "err.pin-unset": "Bu təhlükəsizlik açarının hələ PIN-i yoxdur. PIN xanasını boş buraxın və ya əvvəlcə açara PIN təyin edin.",
   "err.pin-locked": "Təhlükəsizlik açarı həddən çox yanlış PIN-dən sonra kilidləndi. Seyfi başqa yolla açın.",
   "err.no-key": "Heç bir təhlükəsizlik açarı qoşulmayıb.",
   "err.no-touch": "Təhlükəsizlik açarına vaxtında toxunulmadı. Yenidən cəhd edin.",

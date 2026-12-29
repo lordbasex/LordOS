@@ -486,7 +486,9 @@ static int skk_cands(const uint8_t *l, size_t kl, const char *suffix, char (*lis
 
 /* --- phrase conversion: the reading is split into words --- */
 
-#define MAX_SEG 24
+#define WORD_SEG 24             /* words a phrase is split into; what is left after them stays as it is read, in pieces */
+#define MAX_SEG 30
+#define SEG_KANA 31             /* the longest segment: what a candidate holds (96 bytes) */
 #define SEG_CAND 24
 /* dict_first: where the dictionary's first candidate is (1 behind a word chosen before); -1 for an ending or a particle */
 typedef struct { int start, len, okuri, sel, ncand, dict_first; char cand[SEG_CAND][96]; } Seg;
@@ -510,6 +512,14 @@ static char okuri_letter(uint32_t cp) {
     return 0;
 }
 
+/* the vowel a kana ends in, or 0 */
+static char vowel(uint32_t cp) {
+    char s[5];
+    s[put_cp(s, cp)] = 0;
+    for (int i = 0; i < NROMAJI; i++) if (!strcmp(romaji[i][1], s)) { char v = romaji[i][0][strlen(romaji[i][0]) - 1]; return strchr("aiueo", v) ? v : 0; }
+    return 0;
+}
+
 static int is_particle(uint32_t cp) {
     static const uint16_t p[] = { 0x306F, 0x304C, 0x3092, 0x306B, 0x3067, 0x3068, 0x306E, 0x3078, 0x3082, 0x3084, 0x306D, 0x3088 };   /* は が を に で と の へ も や ね よ */
     for (size_t i = 0; i < sizeof p / sizeof *p; i++) if (p[i] == cp) return 1;
@@ -529,21 +539,76 @@ static const char *const function_words[] = {
     "そう", "よく", "すごく", "そして", "でも", "しかし", "また", "さん", "くん", "ちゃん", "さま",
     "しています", "していました", "している", "していた", "いません", "いませんでした", "ありません", "ありませんでした", "あります", "ありました",
 };
-enum { W_PLAIN = 2 };
+/* Auxiliaries and interjections that also stay in hiragana. */
+static const char *const auxiliaries[] = { "ていく", "てくる", "てしまう", "ておく", "てみる", "てほしい", "なければ", "なくて",
+    "えーと", "あのー", "うーん", "ふーん", "おーい", "やったー" };
+/* These, and なら, only go after another word: a phrase that starts with one is a noun or a verb (奈良に, 鱈を, 足りない, 手も
+ * 足も). These go after a verb or an adjective, so not after a particle either (お金が|足り|ない). */
+static const char *const endings[] = { "ながら", "たり", "だり", "たら", "ても", "くて", "くては" };
+/* What goes right after a noun: a loanword ends before one of these */
+static const char *const after_noun[] = {
+    "です", "でした", "ですね", "ですか", "でしょう", "だ", "だった", "する", "します", "しました", "して", "した", "しない",
+    "しています", "していました", "している", "していた", "される", "させる", "ください", "から", "まで", "より", "には", "では", "とは",
+    "への", "での", "との", "からの", "という", "など", "なら", "でも", "さん", "くん", "ちゃん", "さま",
+};
+enum { W_OKURI = 1, W_PLAIN, W_ICHIDAN, W_LOAN, W_ENDING };      /* W_ENDING: hiragana first too, unless another word was chosen for it before */
 
-static int is_function_word(const char *r) {
-    for (size_t k = 0; k < sizeof function_words / sizeof *function_words; k++) if (!strcmp(function_words[k], r)) return 1;
+#define IN_LIST(list, r) in_list(list, sizeof list / sizeof *list, r)
+static int in_list(const char *const *list, size_t n, const char *r) {
+    for (size_t k = 0; k < n; k++) if (!strcmp(list[k], r)) return 1;
     return 0;
+}
+static int is_function_word(const char *r) { return IN_LIST(function_words, r); }
+static int is_ending(int i, const char *r) {
+    uint32_t p = i > 0 ? kcp[i - 1] : 0;
+    if (IN_LIST(auxiliaries, r)) return 1;
+    if (!p) return 0;
+    uint32_t next = i + 2 < nk ? kcp[i + 2] : 0;
+    if (!strcmp(r, "たり") && (next == 0x306A || next == 0x307E || next == 0x308B || next == 0x3066)) return 0;    /* 足り|ない ます る て */
+    return !strcmp(r, "なら") || (p != 0x304C && p != 0x306F && p != 0x3092 && p != 0x3078 && p != 0x3082 && IN_LIST(endings, r));       /* が は を へ も */
+}
+
+/* a word at i that starts with て or た, which is no verb's ending there: 天気, 手紙, 手伝う, 手帳, 丁寧, 建物, 食べる, 高い… */
+static int starts_te_ta_word(int i) {
+    static const char *const start[] = { "てん", "てが", "てつ", "てち", "ていね", "たい", "たち", "ため", "たて", "たべ", "たかい", "たかく",
+                                         "たくさ", "たのし", "たまご", "たなか" };
+    char r[16];
+    kana_sub(i, 3, r, sizeof r);
+    for (size_t k = 0; k < sizeof start / sizeof *start; k++) if (!strncmp(r, start[k], strlen(start[k]))) return 1;
+    return 0;
+}
+
+/* The cost of a loanword that is not in the dictionary, for each kana, and what is added next to another word or taken off next to
+ * a particle or an ending. Measured with 1,514 loanwords of Debian's Japanese translations, alone and in phrases. Two kana of a
+ * loanword cost less than a word of two kana, and a particle by a loanword less than one more kana of it. */
+enum { LOAN_KANA = 450, BY_WORD = 1000, BY_PARTICLE = 400, BY_ENDING = 200 };
+
+/* ー and small ゃゅょぁぃぅぇぉ go on from the kana before: no word starts with one */
+static int goes_on(uint32_t cp) { return cp == 0x30FC || cp == 0x3083 || cp == 0x3085 || cp == 0x3087 || (cp >= 0x3041 && cp <= 0x3049 && (cp & 1)); }
+
+/* ー, small ぁぃぅぇぉ and ゔ are hardly ever in a Japanese word: a reading with one is most likely a loanword (こんぴゅーたー) */
+static int is_loanword(int i, int n) {
+    uint32_t first = kcp[i], last = kcp[i + n - 1];
+    if (n < 3 || first == 0x3063 || first == 0x3093 || last == 0x3063) return 0;            /* っ ん, or ending in っ */
+    int mark = 0;
+    for (int k = i; k < i + n; k++) {
+        uint32_t cp = kcp[k];
+        if (cp == 0x3092 || cp < 0x3041 || (cp > 0x3096 && cp != 0x30FC)) return 0;         /* を, punctuation */
+        mark |= cp == 0x3094 || cp == 0x30FC || (cp <= 0x3049 && (cp & 1));
+    }
+    return mark;
 }
 
 /* Cost of the word [i, i+n): dictionary or ending 10 (single kana 14), with okurigana 10,
  * particle 7, lone kana 15, minus the square of the length (with the same number of words the
- * partition with longer words wins); -1 if it is not a word. kind: 1 okurigana, W_PLAIN
- * ending that stays in hiragana. */
+ * partition with longer words wins); a loanword that is not in the dictionary, LOAN_KANA for each
+ * kana; -1 if it is not a word. kind: W_OKURI okurigana, W_PLAIN and W_ENDING endings that stay in
+ * hiragana, W_ICHIDAN a verb's stem, W_LOAN. */
 static int word_cost_(int i, int n, int *kind);
 static int word_cost(int i, int n, int *kind) {
     int c = word_cost_(i, n, kind);
     if (c >= 0 && n >= 2 && kcp[i + n - 1] == 0x3092) c += 1200;     /* を almost never ends a word */
+    if (c >= 0 && i > 0 && goes_on(kcp[i])) c += 1200;
     return c;
 }
 
@@ -554,6 +619,7 @@ static int word_cost_(int i, int n, int *kind) {
     kana_sub(i, n, r, sizeof r);
     int sq = n * n;
     if (is_function_word(r)) { *kind = W_PLAIN; return 1000 - sq; }
+    if (is_ending(i, r)) { *kind = W_ENDING; return 1000 - sq; }
     if (n == 1 && is_particle(kcp[i])) return 700 - sq;          /* particle: cheaper than a word */
     /* with okurigana (書く, 行き): preferred before ます/ました/ません ("いきます" → 行きます) */
     int okuri = 0;
@@ -565,7 +631,13 @@ static int word_cost_(int i, int n, int *kind) {
         if (l && sl + 2 < sizeof stem) { stem[sl] = l; stem[sl + 1] = 0; okuri = skk_line(stem, 1, &kl) != NULL; }
     }
     uint32_t n1 = i + n < nk ? kcp[i + n] : 0, n2 = i + n + 1 < nk ? kcp[i + n + 1] : 0;
-    int verb_follows = n1 == 0x307E && (n2 == 0x3059 || n2 == 0x3057 || n2 == 0x305B);     /* ます まし ませ */
+    uint32_t last = kcp[i + n - 1];
+    char row = vowel(last);
+    /* て and た go after い し え っ… (書いて, 話して, 食べて, 待って; 高くて), and not where a word starts with them */
+    int te_ta = (n1 == 0x3066 || n1 == 0x305F) && (row == 'i' || row == 'e' || last == 0x3063 || (last == 0x304F && n1 == 0x3066))
+        && !starts_te_ta_word(i + n);
+    int verb_follows = te_ta || (n1 == 0x307E && (n2 == 0x3059 || n2 == 0x3057 || n2 == 0x305B))             /* ます まし ませ */
+        || ((n1 == 0x306A || n1 == 0x305F) && n2 == 0x3044);                                /* ない たい */
     /* mid-phrase, a word that starts with a particle and whose rest is a verb or an
      * ending ("はいい" = は + いい, "へいき" = へ + 行き) is usually particle + word;
      * "にほん" (日本: the rest is a noun) is not */
@@ -585,13 +657,13 @@ static int word_cost_(int i, int n, int *kind) {
         }
     }
     int pen = starts_particle ? 1100 : tie;
-    if (okuri && verb_follows) { *kind = 1; return 1000 - sq - 30 + pen; }
+    if (okuri && verb_follows) { *kind = W_OKURI; return 1000 - sq - 30 + pen; }
     /* ichidan verbs before ます: "み" + ます → 見ます (in SKK: みr /見/) */
     if (verb_follows && !okuri) {
         char ich[256];
         kana_sub(i, n, ich, sizeof ich);
         size_t il = strlen(ich);
-        if (il + 2 < sizeof ich) { ich[il] = 'r'; ich[il + 1] = 0; if (skk_line(ich, 1, &kl)) { *kind = 3; return 1000 - sq - 30 + pen; } }
+        if (il + 2 < sizeof ich) { ich[il] = 'r'; ich[il + 1] = 0; if (skk_line(ich, 1, &kl)) { *kind = W_ICHIDAN; return 1000 - sq - 30 + pen; } }
     }
     if (skk_line(r, 0, &kl)) {
         int c = (n == 1 ? 1400 : 1000) - sq + pen;
@@ -604,40 +676,106 @@ static int word_cost_(int i, int n, int *kind) {
         }
         return c;
     }
-    if (okuri) { *kind = 1; return 1000 - sq + pen; }
+    if (okuri) { *kind = W_OKURI; return 1000 - sq + pen; }
+    if (is_loanword(i, n)) {
+        *kind = W_LOAN;
+        /* と ends many of them (のーと, すたーと): it is the particle when another word follows */
+        int to = kcp[i + n - 1] == 0x3068 && (!n1 || is_particle(n1));
+        int c = LOAN_KANA * n - (to ? BY_PARTICLE + 50 : 0);
+        for (int k = i + 1; k < i + n; k++) if (kcp[k] == 0x306F || kcp[k] == 0x304C || kcp[k] == 0x306B || kcp[k] == 0x3078 || kcp[k] == 0x306E) c += 300;   /* は が に へ の */
+        if (i > 0 && kcp[i] == 0x306E && !goes_on(kcp[i + 1])) c += 300;                /* のーと, but の|めーる */
+        return c;
+    }
+    /* the whole reading, unknown (あぷり): dearer than a split into words */
+    if (i == 0 && n == nk && n >= 3 && !strstr(r, "を")) { *kind = W_LOAN; return 900 * n; }
     return n == 1 ? 1500 - sq : -1;
+}
+
+/* い る た…: a verb or an adjective that may go before a noun (あたらしい|めーる), not a stem (いん|すとーる) */
+static int ends_adnominal(uint32_t cp) {
+    static const uint16_t e[] = { 0x3044, 0x3046, 0x304F, 0x3050, 0x3064, 0x306C, 0x3076, 0x3080, 0x308B, 0x305F };  /* い う く ぐ つ ぬ ぶ む る た */
+    for (size_t i = 0; i < sizeof e / sizeof *e; i++) if (e[i] == cp) return 1;
+    return 0;
+}
+
+/* What a word leaves behind it. A loanword goes next to particles and endings, seldom next to another word: "いんすとーる" is not
+ * いん + すとーる. before: what the word before [i, i+n) left, and before2 the one before that (S_PARTICLE at the start). Returns
+ * the cost of the word there; *state is what it leaves. */
+enum { S_WORD, S_PLAIN, S_PARTICLE, S_STEM, S_LOAN, NSTATE };
+static int join(int from, int before, int before2, int i, int n, int kind, int c, int *state) {
+    int particle = n == 1 && is_particle(kcp[i]);
+    *state = particle ? S_PARTICLE : kind == W_LOAN ? S_LOAN : kind == W_PLAIN || kind == W_ENDING ? S_PLAIN : kind ? S_STEM : S_WORD;
+    if (before == S_STEM && n == 1 && (kcp[i] == 0x3066 || kcp[i] == 0x305F) && !(i + 1 < nk && kcp[i + 1] == 0x3066)) {
+        *state = S_PLAIN;                                   /* とじ|て: its ending */
+        return c - 400;
+    }
+    if (i == from || (before != S_LOAN && kind != W_LOAN)) return c;
+    uint32_t p = kcp[i - 1];
+    if (kind == W_LOAN) {
+        if (before == S_WORD || before == S_LOAN) return c + BY_WORD;
+        if (before == S_PLAIN) return c;
+        if (before == S_STEM) return ends_adnominal(p) ? c : c + BY_WORD;
+        if (before2 == S_PARTICLE) return c + BY_WORD;           /* two particles in a row are rare: it is the word's own kana (の|もにたー) */
+        return p == 0x306E || p == 0x306F || p == 0x304C ? c - BY_PARTICLE : c;      /* の は が; the others start or are in many words (そふとうぇあ) */
+    }
+    if (particle) return kcp[i] == 0x3068 && (p == 0x30FC || p == 0x304F || p == 0x3093 || p == 0x3059) ? c : c - BY_PARTICLE;   /* ーと くと んと すと end many */
+    char r[256];
+    kana_sub(i, n, r, sizeof r);
+    return IN_LIST(after_noun, r) ? c - BY_ENDING : c + BY_WORD;
 }
 
 /* Dynamic programming: lowest total cost of [from, nk) split into words. */
 static void segment_from(int from) {
-    int best[161], prev[161], ok[161];
-    for (int i = from; i <= nk; i++) best[i] = 1 << 28;
-    best[from] = 0;
+    int best[161][NSTATE], prev[161][NSTATE], was[161][NSTATE], ok[161][NSTATE];
+    for (int i = from; i <= nk; i++) for (int k = 0; k < NSTATE; k++) best[i][k] = 1 << 28;
+    best[from][S_PARTICLE] = 0;
+    was[from][S_PARTICLE] = S_PARTICLE;
     for (int i = from; i < nk; i++) {
-        if (best[i] >= 1 << 28) continue;
         for (int n = 1; n <= 10 && i + n <= nk; n++) {
             int okr, c = word_cost(i, n, &okr);
             if (c < 0) continue;
-            /* at equal cost the one that leaves the previous word longer wins (やまだ|さん) */
-            if (best[i] + c < best[i + n] || (best[i] + c == best[i + n] && i > prev[i + n])) {
-                best[i + n] = best[i] + c;
-                prev[i + n] = i;
-                ok[i + n] = okr;
+            for (int k = 0; k < NSTATE; k++) {
+                if (best[i][k] >= 1 << 28) continue;
+                int to, j = i + n, t = best[i][k] + join(from, k, was[i][k], i, n, okr, c, &to);
+                /* at equal cost the one that leaves the previous word longer wins (やまだ|さん) */
+                if (t < best[j][to] || (t == best[j][to] && (i > prev[j][to] || (i == prev[j][to] && i > from && prev[i][k] > prev[i][was[j][to]])))) {
+                    best[j][to] = t;
+                    prev[j][to] = i;
+                    was[j][to] = k;
+                    ok[j][to] = okr;
+                }
             }
         }
     }
-    int stack[161], ns = 0;
-    for (int j = nk; j > from && ns < 160; j = prev[j]) stack[ns++] = j;
-    for (int start = from; ns-- > 0 && nseg < MAX_SEG;) {
+    int stack[161], kinds[161], ns = 0, k = 0;
+    for (int m = 1; m < NSTATE; m++) {
+        if (best[nk][m] >= 1 << 28) continue;
+        if (best[nk][m] < best[nk][k] || (best[nk][m] == best[nk][k] && prev[nk][m] > prev[nk][k])) k = m;
+    }
+    for (int j = nk; j > from && ns < 160;) {
+        stack[ns] = j;
+        kinds[ns++] = ok[j][k];
+        int p = prev[j][k];
+        k = was[j][k];
+        j = p;
+    }
+    for (int start = from; ns-- > 0 && nseg < WORD_SEG;) {
         int j = stack[ns];
         Seg *sg = &segs[nseg++];
         sg->start = start;
         sg->len = j - start;
-        sg->okuri = ok[j];
+        sg->okuri = kinds[ns];
         sg->sel = sg->ncand = 0;
         start = j;
     }
-    if (nseg == MAX_SEG && segs[nseg - 1].start + segs[nseg - 1].len < nk) segs[nseg - 1].len = nk - segs[nseg - 1].start;
+    for (int at = nseg ? segs[nseg - 1].start + segs[nseg - 1].len : from; at < nk && nseg < MAX_SEG;) {
+        Seg *sg = &segs[nseg++];
+        memset(sg, 0, sizeof *sg);
+        sg->start = at;
+        sg->len = nk - at < SEG_KANA ? nk - at : SEG_KANA;
+        sg->okuri = W_PLAIN;
+        at += sg->len;
+    }
 }
 
 /* --- the words chosen before (imelearn.h) --- */
@@ -698,6 +836,26 @@ static void learn_choice(const Seg *s, int mode) {
     imelearn_put(key, word, keep);
 }
 
+/* て or た right after a verb's stem (とじ|て): not 手 or 他 */
+static int ends_verb(const Seg *s) {
+    return s > segs && (kcp[s->start] == 0x3066 || kcp[s->start] == 0x305F) && (s[-1].okuri == W_OKURI || s[-1].okuri == W_ICHIDAN);
+}
+
+/* おくr is 送る, 贈る and 遅れる in SKK; the noun おくれ, 遅れ, says which verb has this ending. */
+static void as_noun_first(Seg *s, const char *r) {
+    char noun[1][96];
+    size_t kl;
+    int n = 0;
+    const uint8_t *l = skk_line(r, 0, &kl);
+    if (!l || !skk_cands(l, kl, "", noun, &n, 1)) return;
+    for (int i = 1; i < s->ncand; i++) {
+        if (strcmp(noun[0], s->cand[i])) continue;
+        memmove(s->cand[1], s->cand[0], sizeof s->cand[0] * (size_t)i);
+        memcpy(s->cand[0], noun[0], sizeof s->cand[0]);
+        return;
+    }
+}
+
 /* Candidates: endings and particles stay first in hiragana; the rest, with the
  * dictionary's first candidate, or the one chosen the last time. */
 static void seg_cands(Seg *s) {
@@ -706,7 +864,7 @@ static void seg_cands(Seg *s) {
     kana_sub(s->start, s->len, r, sizeof r);
     to_katakana(r, kata, sizeof kata);
     s->ncand = 0;
-    int plain_first = s->okuri == W_PLAIN || (s->len == 1 && is_particle(kcp[s->start]));
+    int plain_first = s->okuri == W_PLAIN || s->okuri == W_ENDING || (s->len == 1 && (is_particle(kcp[s->start]) || ends_verb(s)));
     if (plain_first) add_to(s->cand, &s->ncand, SEG_CAND, r);
     const uint8_t *l = s->okuri == 1 || s->okuri == 3 ? NULL : skk_line(r, 0, &kl);
     if (l) skk_cands(l, kl, "", s->cand, &s->ncand, SEG_CAND - 2);
@@ -726,13 +884,14 @@ static void seg_cands(Seg *s) {
         stem[sl] = okuri_letter(kcp[s->start + s->len - 1]);
         stem[sl + 1] = 0;
         if ((l = skk_line(stem, 1, &kl))) skk_cands(l, kl, suf, s->cand, &s->ncand, SEG_CAND - 2);
+        if (s->start + s->len < nk && kcp[s->start + s->len] != 0x307E) as_noun_first(s, r);        /* not before ます: きき is 効き first */
     }
     /* A reading with no dictionary candidate, or with a long-vowel mark, is most
      * likely a loanword: katakana comes before hiragana instead of last. */
     if (!plain_first && (s->ncand == 0 || strstr(r, "ー"))) add_to(s->cand, &s->ncand, SEG_CAND, kata);
     add_to(s->cand, &s->ncand, SEG_CAND, r);
     add_to(s->cand, &s->ncand, SEG_CAND, kata);
-    learned_first(s, plain_first);
+    learned_first(s, plain_first && s->okuri != W_ENDING);      /* なら: 奈良 when that was chosen */
 }
 
 static void conv_show(void) {
@@ -780,7 +939,7 @@ static void kana_convert(void) {
 static void conv_resize(int delta) {
     Seg *f = &segs[fseg];
     int len = f->len + delta;
-    if (len < 1 || f->start + len > nk) return;
+    if (len < 1 || len > SEG_KANA || f->start + len > nk || fseg >= WORD_SEG) return;
     f->len = len;
     f->okuri = 0;
     int w;
