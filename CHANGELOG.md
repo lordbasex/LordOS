@@ -35,6 +35,20 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Make It Smaller,** in the menu of a closed safe: a new one beside it with the same password and keys, as long as what it holds, and every file compared. The old one is only read, and
     only the person deletes it. Cancel, a sleep or a sign-out stops it at any moment, and nothing half made is left.
 
+- **Programs ask once to share the screen.** The first time Google Chrome, or another Linux program, wants to share the screen, LordOS asks only about the program:
+  "Allow Google Chrome to share your screen?", yes or no, with its name and icon. After that the person only chooses what to show.
+  - **One click to choose.** "Which screen do you want to show?", with a picture of each: a click shares it, with no second button. Two monitors side by side are called left and right.
+    A click in the first moments isn't taken, because it was meant for what was under it. A program that asks for several things at once keeps the Share button.
+  - **"Don't allow" is kept, and said.** The program is refused from then on, also its screenshots, however it was started, and what it was sharing ends. A notice says why it can't share, with a button to change it.
+  - **Settings → Privacy, Screen Recording,** lists those programs: Choose each time, or Don't allow.
+  - **Which program it is, for sure.** LordOS keeps a handle of the very process it started from the Dock, the launcher or a link, and compares it with the one the session bus names. Chrome was
+    "an unknown program" until now because it leaves the place LordOS knew it by. One started from a terminal, one with an entry in the home folder and one that is still a script (Python apps)
+    are still unknown: each request shows the chooser with its warning, and no permission is kept for them. A Flatpak app is known by its sandbox.
+  - **What it isn't.** Allowing never shows anything by itself, the chooser is always there. The limits, such as a program that changed Chrome's own files in the home folder, are in docs/LINUX-APP-PERMISSIONS.md.
+  - Tried with Google Chrome 159 in a virtual machine with two monitors: opened from the Dock and from a terminal, refused while it shared, its file replaced while it ran, a second Chrome started with
+    debugging options, and a monitor plugged in and out during a share. Not tried on a Raspberry Pi, nor with Firefox, OBS or Zoom.
+  - Tests: `build/launchid-test`, `build/castperm-test`, `build/portal-cast-test`, `tests/screencast_model_test.mjs`, `tests/screencast_scene.mjs`, `tests/privacy_model_test.mjs`.
+
 ### Fixed
 
 - **Sharing the screen from Google Chrome or Chromium asks once.** In a call (Google Meet, for example), LordOS's chooser opened twice for one share of the

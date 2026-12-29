@@ -988,13 +988,17 @@ No Linux app can copy the screen on its own: the compositor offers no capture pr
 *ask* through `org.freedesktop.portal.ScreenCast`, which lord-server serves itself (`server/src/ui/portal.c`, no
 `xdg-desktop-portal`). The consent rules:
 
+- **One question about the program, once** (0.8.10.6, in development): "Allow Google Chrome to share your screen?". It is kept under
+  Settings → Privacy, Screen Recording, as "Choose each time" or "Don't allow". Only for a program LordOS can tell for sure
+  ([LINUX-APP-PERMISSIONS.md](LINUX-APP-PERMISSIONS.md) 2.3). Yes shows nothing by itself. No holds for the program however it was started, for
+  screenshots too, and ends what it shares.
 - **A chooser for every share.** `Start` shows LordOS's own chooser (the displays and the open windows, each with a live
-  picture); nothing is shared until the person presses Share, and Cancel answers 1. A choice is never written down. It is
+  picture); nothing is shared until the person clicks one (and presses Share when the app asked for several), and Cancel answers 1. A choice is never written down. It is
   remembered for seconds and once, in memory, because browsers ask twice for one share: for the app LordOS verified, or,
   for a program it can't tell (since 0.8.10.6, in development), for the very connection the person answered and no other
   program. Stop, a lock or a user switch forget it (docs/WAYLAND.md, "One question for one share").
 - **Only a checked name.** The chooser names the app asking only by an identity LordOS checked (the app id of its
-  launcher's scope), never `/proc/<pid>/comm`; a process it can't identify is "An unknown program", with a warning.
+  launcher's scope, or the very process the launcher started), never `/proc/<pid>/comm`; a process it can't identify is "An unknown program", with a warning.
 - **The indicator first.** The screen-sharing indicator shows a pill with Stop for each session, and no frame is sent
   until that pill is on screen. Stop, a lock, a user switch, the shared window closing or the app leaving ends it.
 - **Protected windows stay hidden** (the protected fill), as in Screenshots: the frames are painted again in capture mode.

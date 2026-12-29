@@ -1,7 +1,7 @@
 # Permissions for Linux programs: screen, microphone and camera
 
-Status: **approved by the maintainer on 2026-12-29 for 0.8.10.6, not built yet** (the binding text is AGENTS.md's, under the
-ScreenCast portal's *Consent*). Written against `main` at `aa9d41d7f`;
+Status: **approved by the maintainer on 2026-12-29 for 0.8.10.6 (in development). Stage 1, the screen's question, is built and was tried in a
+virtual machine; the rest isn't built yet** (the binding text is AGENTS.md's, under the ScreenCast portal's *Consent*). Written against `main` at `aa9d41d7f`;
 file and line numbers are that commit's. Three kinds of statement are kept apart: what the code does today, what was
 *measured* (with where), and what is *proposed*. "Not tried" means not tried.
 
@@ -107,7 +107,7 @@ A request is that app's only if the bus's own pidfd of the connection (`GetConne
 still alive before and after the check.
 
 - Leaving the scope doesn't matter: the process is the same. Chrome's start script becomes Chrome with `exec`, in the same process
-  (read in the script; to be confirmed in the VM).
+  (read in the script, and confirmed in the VM).
 - The process is LordOS's own from its first moment. `ptrace_scope = 1` keeps the others out after.
 - An update while it runs changes nothing.
 - It says who the program is, not that nobody prepared it before (the table below).
@@ -119,7 +119,7 @@ still alive before and after the check.
   (`sh -c`), `flatpak`, `pkexec` or `xdg-open` isn't recognised;
 - the environment of the launch has no variable that loads code or changes what is run: `LD_*`, `GTK_MODULES`, `GTK_PATH`,
   `GTK_EXE_PREFIX`, `GIO_EXTRA_MODULES`, `GIO_MODULE_DIR`, `NODE_*`, `ELECTRON_*`, `CHROME_*`, `CHROMIUM_*`, `PYTHON*`, `PERL*`, `BASH_ENV`,
-  `ENV`, `VK_*`, `GST_PLUGIN*`. It is checked, not cleaned: a launch that has one works as always and isn't recognised;
+  `ENV`, `VK_*`, `GST_PLUGIN*`, `MOZ_*` except the session's own `MOZ_ENABLE_WAYLAND=1`, and others (the list is in `server/src/sec/launchid.c`). It is checked, not cleaned: a launch that has one works as always and isn't recognised;
 - when it asks, the process runs a program file of root's that isn't an interpreter. If the entry starts a script, it must have become
   another program by then (Chrome, Chromium and Firefox do). So a script that goes on into a file of the home folder (Steam's) isn't
   recognised, nor is a Python application: asked each time, as today.
@@ -129,8 +129,10 @@ A Flatpak program the launcher started passes by its root-owned scope.
 **If anything fails**, the program is unknown: today's chooser, nothing remembered. It happens with a Chrome started from a terminal, or
 one that restarted itself after an update.
 
-**Refusing is looser than allowing.** *Don't allow* also applies to the same program started another way, by its file. Blocking by
-mistake costs a click; allowing by mistake costs the screen.
+**Refusing is looser than allowing.** *Don't allow* also applies to the same program started another way, by its file: the program of the
+refused app's entry, or one its Debian package brought. Every entry that starts the same program counts as one (Chrome's package installs
+two). Blocking by mistake costs a click; allowing by mistake costs the screen. A program whose package leaves the running file to another
+package isn't found that way when it is started from a terminal: it gets the chooser with the warning.
 
 #### Ways around it that were looked at
 
@@ -138,7 +140,7 @@ mistake costs a click; allowing by mistake costs the screen.
 |---|---|
 | Entering the running Chrome, or taking its descriptors | **Refused**, *measured* with `ptrace_scope = 1` on a process that isn't one's child: `ptrace`, `pidfd_getfd` and writing `/proc/<pid>/mem` all fail. LordOS's launches are nobody's children. `PR_SET_DUMPABLE` isn't something LordOS can set for another program: `execve` sets it again |
 | Reading the memory Chrome shares with other processes | **Open.** *Measured*: the shared-memory files in `/proc/<chrome>/fd` can be opened by any program of the account. While Chrome is sharing, its frames may be read there. True today, with the chooser too |
-| A second `google-chrome --something` with the same profile | The new process hands its command line to the running one and ends. As far as we know the running one takes addresses, windows and profiles from it, not the switches it read at its own start (debugging port, extension to load, source chosen by itself). **Not tried yet:** the Chrome without a window used here doesn't hand over, it refuses |
+| A second `google-chrome --something` with the same profile | The new process hands its command line to the running one and ends. The running one takes the address from it, not the switches. *Tried* in the VM with Chrome 159 (`--remote-debugging-port`, `--load-extension`, `--auto-select-desktop-capture-source`): a tab opened, no port, no extension in the profile, and Chrome's own dialog asked as always |
 | The other way round: a Chrome of someone else's already running | LordOS's process hands over and ends. The running one isn't the process LordOS started: unknown |
 | Files of the person that add options | Google's script reads none. Debian's Chromium reads only `/etc/chromium.d`, root's; `~/.config/chromium-flags.conf` belongs to other distributions |
 | **Files of the person that load code** | **Open.** *Measured* with Google Chrome 159 and a temporary home: a library named in `~/.pki/nssdb/pkcs11.txt` was loaded into Chrome's main process at its start. GTK's and Vulkan's per-person settings are of the same kind (not tried) |
@@ -153,19 +155,19 @@ there. With "without asking" it isn't, so the text beside that value says it:
 
 #### Tests, one for each
 
-| Test | Where |
-|---|---|
-| Chrome opened from the Dock is recognised after it leaves its scope; from a terminal it isn't | VM |
-| Only the process LordOS started is recognised: the same program started by another process isn't | suite, private bus |
-| A process that isn't its child can't trace it, write its memory or take a descriptor | suite, and VM |
-| The running Chrome gets a second `google-chrome` with `--remote-debugging-port`, `--load-extension`, `--auto-select-desktop-capture-source`: no port, no extension, no share | VM |
-| Chrome already running from a terminal, then the Dock: unknown | VM |
-| An entry in the home folder, one with `env`, one with `sh -c`, a program in the home folder, a script that stays a script: unknown | suite |
-| Each variable of the list: unknown, and the program still starts | suite |
-| Chrome updated while it runs: still recognised | suite (file replaced), VM |
-| A second display plugged in while sharing: the same area; the shared one unplugged: the share ends | VM |
+All were tried on 2026-12-29. "VM" is a virtual machine with two monitors, LordOS with this branch, Google Chrome 159 and a page that shares.
 
-## 3. How it works
+| Test | Where | Result |
+|---|---|---|
+| Chrome opened from the Dock is recognised after it leaves its scope; from a terminal it isn't | VM | as written |
+| Only the process LordOS started is recognised: the same program started by another process isn't | `launchid-test` | passes |
+| A process that isn't its child can't trace it, write its memory or take a descriptor | by hand, `ptrace_scope` 1 | refused |
+| The running Chrome gets a second `google-chrome` with those switches | VM | no port, no extension, no share |
+| An entry in the home folder, one with `env`, one with `sh -c`, a program in the home folder, a script that stays a script: unknown | `launchid-test` | passes |
+| Each variable of the list: unknown. What the session itself sets: recognised | `launchid-test` | passes. The first VM run found that the list refused the session's own variable, and so every program |
+| Chrome's file replaced while it runs, as an update does: still recognised | VM | as written |
+| *Don't allow* while it shares: the share ends, the next request is refused with a notice, also for a Chrome started from a terminal | VM, `castperm-test`, `portal-cast-test` | as written. The VM found that the terminal's Chrome wasn't reached at first |
+| A second display plugged in while sharing: only the first is still shared; the shared one unplugged: the share ends | VM | as written |
 
 ## 3. How it works
 
@@ -392,7 +394,7 @@ system, a migration and its own security review.
 | Stage | What | Size | When |
 |---|---|---|---|
 | 0 | One chooser per choice (`fix/screencast-asks-once`) | done | 0.8.10.6 |
-| 1 | The identity of 2.3; the first question; the chooser with the name and one click; *Don't allow* with its note; Privacy's rows | M | 0.8.10.6, first |
+| 1 | The identity of 2.3; the first question; the chooser with the name and one click; *Don't allow* with its note; Privacy's rows | done | 0.8.10.6 |
 | 2 | The whole screen without asking, off | S after 1 | 0.8.10.6, once the identity is accepted |
 | 3 | The microphone's question | L | needs PipeWire clients that start without permissions |
 | 4 | The camera's question: the kernel's rule by program, the migration | L | after 3; a Camera portal later |
@@ -404,8 +406,8 @@ table of 1.2 and sections 3.4 and 3.5 say it does.
 ## 7. Not checked
 
 - That the process LordOS starts is the one that asks, for programs other than Chrome: one whose start script doesn't use `exec` will be
-  unknown. What lord-server's environment carries into a launch.
-- A display plugged in while sharing: read in the code, no test yet.
+  unknown.
+- A Chrome already running from a terminal and then opened from the Dock: read in the code, not tried.
 - Any program's behaviour with a held microphone (3.4), and which programs use the Camera portal by default.
 - Flatpak refusals one by one (1.2).
 - A Raspberry Pi: nothing here was run on one.

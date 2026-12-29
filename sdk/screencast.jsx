@@ -184,7 +184,7 @@ export function ScreenCastPrompt() {
   const area = () => { castAsk.set(null); shotArea$.set({ id, color: false, who: req.who || '' }); };
   const section = (title, items) => [
     !title ? null : h(Text, { key: `${title}-t`, style: { alignSelf: 'stretch', fontSize: 11, fontWeight: 700, color: th.textDim, textAlign: 'start', marginTop: 6 } }, title),
-    h(View, { key: `${title}-l`, style: { alignSelf: 'stretch', flexDirection: 'row', flexWrap: 'wrap', gap: 4 } }, items),
+    h(View, { key: `${title}-l`, style: { alignSelf: 'stretch', flexDirection: 'row', flexWrap: 'wrap', gap: 4, justifyContent: title ? 'flex-start' : 'center' } }, items),
   ];
   const screenLabel = (s) => {
     const at = castScreenLabel(screen.displays, s.index);
@@ -211,7 +211,7 @@ export function ScreenCastPrompt() {
       req.monitor ? section(both ? t('shell.cast.screens') : '', screens) : null,
       req.window ? section(both ? t('shell.cast.windows') : '', wins.length ? wins
         : [h(Text, { key: 'none', style: { fontSize: 12, color: th.textDim, textAlign: 'start', paddingVertical: 8 } }, t('shell.cast.noWindows'))]) : null),
-    h(View, { style: { flexDirection: 'row', gap: 10, marginTop: 8, alignSelf: 'stretch' } },
+    h(View, { style: { flexDirection: 'row', gap: 10, marginTop: 8, ...(one ? { width: 160 } : { alignSelf: 'stretch' }) } },
       h(Button, { th, label: t('shell.cast.cancel'), onClick: cancel }),
       req.shot ? h(Button, { th, label: t('shell.shot.area'), onClick: area }) : null,
       one ? null : h(Button, { th, primary: true, disabled: !picked.length, label: t(req.shot ? 'shell.shot.take' : 'shell.cast.share'), onClick: share }))));
