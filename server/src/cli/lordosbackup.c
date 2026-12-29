@@ -496,11 +496,27 @@ static int load_ids(int *session) {
     return 0;
 }
 
+static const JVal *dest_now(const JDoc *st, const char *job, const char *dest);
+/* There are no backups to name because their place can't be used (its folder is a link, or it is open to other computers): that is said, not
+ * that there are none. 1 when it was */
+static int said_why_none(int session) {
+    if (nids || !session) return 0;
+    JDoc d;
+    BkCliReq q = { .verb = BKCLI_STATUS };
+    if (ask_json(&q, &d, NULL)) return 0;
+    const JVal *e = dest_now(&d, at_job, at_dest);
+    const char *why = e ? json_str(e, "why") : NULL;
+    int yes = why && strchr(why, '.') != NULL;          /* (a code; "battery" and the like say why it waits) */
+    if (yes) fail_line(why, BKCLI_FAILED);
+    json_free(&d);
+    return yes;
+}
+
 /* BACKUP → its name (out, BKCLI_ID_LEN): exact, "latest", or a unique start. 0, else said why */
 static int resolve(const char *q, char *out, int *session) {
     int r = load_ids(session);
     if (r == -1) { fail_msg(BKCLI_FAILED, T("noDest")); return -1; }
-    if (r < 0) return -1;
+    if (r < 0 || said_why_none(*session)) return -1;
     if (!strcmp(q, "latest") || !strcmp(q, "last")) {
         if (!nids) { fail_msg(BKCLI_FAILED, T("noBackups")); return -1; }
         memcpy(out, ids[nids - 1], BKCLI_ID_LEN);
