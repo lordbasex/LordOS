@@ -50,7 +50,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     are still unknown: each request shows the chooser with its warning, and no permission is kept for them. A Flatpak app is known by its sandbox.
   - **What it isn't.** Allowing never shows anything by itself, the chooser is always there. The limits, such as a program that changed Chrome's own files in the home folder, are in docs/LINUX-APP-PERMISSIONS.md.
   - Tried with Google Chrome 159 in a virtual machine with two monitors: opened from the Dock and from a terminal, refused while it shared, its file replaced while it ran, a second Chrome started with
-    debugging options, and a monitor plugged in and out during a share. Also with Firefox ESR 153 and OBS Studio 30.2. Not tried on a Raspberry Pi, nor with Zoom.
+    debugging options, and a monitor plugged in and out during a share. Also with Chromium 156, Firefox ESR 153 and OBS Studio 30.2, a viewer of the remote desktop that clicks Allow, three cancelled choosers, and the screen locked with the question up. Not tried on a Raspberry Pi, nor with Zoom.
   - Tests: `build/launchid-test`, `build/castperm-test`, `build/portal-cast-test`, `build/portal-id-test` (real processes over a private bus, and a thousand requests), `build/castsm-test`, `build/viewerinput-test`,
     `tests/screencast_browser.py` (a real Chrome, fourteen cases), `tests/screencast_model_test.mjs`, `tests/screencast_scene.mjs`, `tests/privacy_model_test.mjs`.
 

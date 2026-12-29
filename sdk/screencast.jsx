@@ -95,7 +95,7 @@ export const castShown = (id) => { if (api()) lord.portal.castShown(id); };
 // May this click answer (lord.portal.castMay)? If not, the question stays and says why.
 function mayAnswer() {
   if (!api() || typeof lord.portal.castMay !== 'function') return true;
-  try { lord.portal.castMay(); return true; } catch (e) { castNote.set(errorText(e)); return false; }
+  try { lord.portal.castMay(); castNote.set(''); return true; } catch (e) { castNote.set(errorText(e)); return false; }
 }
 
 function answer(id, sources) {
@@ -177,7 +177,7 @@ function FirstAsk({ req, th }) {
       h(Button, { th, label: t('privacy.deny'), onClick: (e) => { if (clickOk(e)) allow(req, false); } }),
       h(Button, { th, primary: true, label: t('privacy.allow'), onClick: (e) => { if (clickOk(e)) allow(req, true); } })),
     // a viewer can't answer, but isn't left under it either: Cancel keeps nothing
-    note ? h(Button, { th, label: t('shell.cast.cancel'), onClick: () => answer(req.id, null) }) : null));
+    note ? h(View, { style: { alignSelf: 'stretch', flexDirection: 'row' } }, h(Button, { th, label: t('shell.cast.cancel'), onClick: () => answer(req.id, null) })) : null));
 }
 
 export function ScreenCastPrompt() {

@@ -180,6 +180,9 @@ All were tried on 2026-12-29. "VM" is a virtual machine with two monitors, LordO
 | Each variable of the list, and a `PATH` with a folder that isn't root's: unknown. What the session itself sets: recognised | `launchid-test` | passes. The first VM run found that the list refused the session's own variable, and so every program |
 | Chrome's file replaced while it runs, as an update does: still recognised | VM | as written |
 | *Don't allow* while it shares: the share ends, the next request is refused with a notice, also for a Chrome started from a terminal | VM, `castperm-test`, `portal-cast-test` | as written. The VM found that the terminal's Chrome wasn't reached at first |
+| A viewer of the remote desktop clicks *Allow*: nothing is allowed and the question says why; the person then allows | VM (`remote.sock`), `screencast_browser.py`, `hands-deny-test` | as written |
+| Three choosers cancelled: the fourth request is answered with nothing on screen, and a notice | VM, `castsm-test`, `portal-cast-test` | as written |
+| The screen locks with the question up: it is gone after signing in, nothing is kept | VM, `portal-cast-test` | as written |
 | A second display plugged in while sharing: only the first is still shared; the shared one unplugged: the share ends | VM | as written |
 
 ## 3. How it works
@@ -432,7 +435,7 @@ table of 1.2 and sections 3.4 and 3.5 say it does.
 - Any program's behaviour with a held microphone (3.4), and which programs use the Camera portal by default.
 - Flatpak refusals one by one (1.2).
 - A Raspberry Pi: nothing here was run on one.
-- Zoom. Firefox ESR 153 and OBS 30.2.3 were tried in the VM (2026-12-29), started from the launcher: each is told apart, the
+- Zoom. Chromium 156, Firefox ESR 153 and OBS 30.2.3 were tried in the VM (2026-12-29), started from the launcher: each is told apart, the
   first question comes once, and after that one click shares. OBS asks for a choice that lasts (`persist_mode` 2) and gets the
   same token as the others (30 s, at most 5 s after it closes the session), so opening it again shows the chooser, never the
   first question.
